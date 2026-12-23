@@ -543,8 +543,8 @@ func TestBooksAreKeptWithVersions(t *testing.T) {
 	s := newServer(t, nil)
 	// 起動したときに足したドキュメントは除いて比べる
 	if code, body := send(t, "GET", s.URL+"/api/data", "", nil); code != 200 ||
-		!strings.HasPrefix(withoutDocuments(body), `{"annotations":{},"bookAnnotations":{},"counters":{},"folders":[{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[]},"version":2},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":1},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":1}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginClosures":{},"pluginProblems":{"dropped":[],"owners":{},"warned":[],"unmet":{},"failed":{}},"plugins":[],"recordAnnotations":[],"records":{}`) ||
-		!strings.HasSuffix(withoutYardBooksJSON(body), `},"settings":null,"touched":{},"unreadableBooks":[]}`) {
+		!strings.HasPrefix(withoutDocuments(body), `{"annotations":{},"bookAnnotations":{},"counters":{},"folders":[{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[]},"version":2},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":1},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":1}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginClosures":{},"pluginProblems":{"dropped":[],"owners":{},"warned":[],"unmet":{},"failed":{}},"plugins":[],"recordAnnotations":[],"recordedCalls":{},"records":{}`) ||
+		!strings.HasSuffix(withoutYardBooksJSON(body), `},"settings":null,"tendedRecords":[],"touched":{},"unreadableBooks":[]}`) {
 		t.Fatalf("empty data = %d %s", code, body)
 	}
 	book := func(title string) string {
@@ -560,7 +560,7 @@ func TestBooksAreKeptWithVersions(t *testing.T) {
 		t.Fatalf("update = %d %s", code, body)
 	}
 	// 触れた時刻（touched）は書いた時刻なので、その前までを比べる
-	want := `{"annotations":{},"bookAnnotations":{},"counters":{},"folders":[{"id":"b1","folder":{"folderRole":"book","id":"b1","lineup":[],"title":"B"},"version":2},{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[{"id":"b1","kind":"book"}]},"version":3},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":1},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":1}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginClosures":{},"pluginProblems":{"dropped":[],"owners":{},"warned":[],"unmet":{},"failed":{}},"plugins":[],"recordAnnotations":[],"records":{}`
+	want := `{"annotations":{},"bookAnnotations":{},"counters":{},"folders":[{"id":"b1","folder":{"folderRole":"book","id":"b1","lineup":[],"title":"B"},"version":2},{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[{"id":"b1","kind":"book"}]},"version":3},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":1},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":1}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginClosures":{},"pluginProblems":{"dropped":[],"owners":{},"warned":[],"unmet":{},"failed":{}},"plugins":[],"recordAnnotations":[],"recordedCalls":{},"records":{}`
 	if code, body := send(t, "GET", s.URL+"/api/data", "", nil); code != 200 || !strings.HasPrefix(withoutDocuments(body), want) || !strings.Contains(withoutYardBooksJSON(body), `"touched":{"b1":"`) {
 		t.Fatalf("data = %d %s", code, withoutDocuments(body))
 	}
@@ -582,7 +582,7 @@ func TestResetForTestLeavesOnlyTheGivenBooks(t *testing.T) {
 		return `{"id":"` + id + `","folder":{"folderRole":"book","id":"` + id + `","lineup":[],"title":"` + id + `"},"version":1}`
 	}
 	// 触れた時刻（touched）は置いた時刻なので、その前までを比べる
-	want := `{"annotations":{},"bookAnnotations":{},"counters":{},"folders":[` + folder("b2") + `,` + folder("b3") + `,{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[{"id":"b3","kind":"book"},{"id":"b2","kind":"book"}]},"version":7},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":2},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":2}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginClosures":{},"pluginProblems":{"dropped":[],"owners":{},"warned":[],"unmet":{},"failed":{}},"plugins":[],"recordAnnotations":[],"records":{},"settings":null,"touched":{`
+	want := `{"annotations":{},"bookAnnotations":{},"counters":{},"folders":[` + folder("b2") + `,` + folder("b3") + `,{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[{"id":"b3","kind":"book"},{"id":"b2","kind":"book"}]},"version":7},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":2},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":2}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginClosures":{},"pluginProblems":{"dropped":[],"owners":{},"warned":[],"unmet":{},"failed":{}},"plugins":[],"recordAnnotations":[],"recordedCalls":{},"records":{},"settings":null,"tendedRecords":[],"touched":{`
 	if code, body := send(t, "GET", s.URL+"/api/data", "", nil); code != 200 || !strings.HasPrefix(withoutDocuments(body), want) {
 		t.Fatalf("data = %d %s", code, body)
 	}

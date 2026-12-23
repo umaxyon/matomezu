@@ -1,9 +1,9 @@
 // 受領時の Git の選択と受け手のモデルから、通知に添える場面を選ぶ。長い参加通知からの読み直しでも同じ選択を使う。
 import { z } from "zod"
 import { NO_WORKROOM, type RecordReader, workroomOfActor } from "../../plugin-api"
+import { aiProgramOf } from "../base"
 import { ASSIGNMENT } from "./assignment"
 import { kit } from "./kit"
-import { programOf } from "./program"
 import { delivery, promptText } from "./prompts"
 import {
   applies,
@@ -116,7 +116,7 @@ export const INSTRUCTIONS = {
   ): { text: string; short: string } | undefined {
     const event = EVENT.safeParse(n.event).data
     if (!event) return
-    const target = { program: programOf(n.ai), model: n.model.trim() || undefined }
+    const target = { program: aiProgramOf(n.ai), model: n.model.trim() || undefined }
     const text = instructions(read.record, n.room, event, target, n.admin)
     if (!text) return
     const arg = { event, ...target, admin: n.admin }

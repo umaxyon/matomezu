@@ -50,9 +50,9 @@ const point = (n: number, picture: string, title: string, figure: string, body: 
       scale: 1.5,
       props: { caption: "" },
     },
-    put(`title${n}`, "slide-text", x + 140, 233, 200, 47, { text: `**${title}**`, fontSize: 36 }),
-    put(`figure${n}`, "slide-text", x + 30, 345, 310, 63, { text: `**${figure}**`, fontSize: 48, color: "primary" }),
-    put(`body${n}`, "slide-text", x + 30, 430, 300, 58, { text: body, fontSize: 22, color: "muted" }),
+    put(`title${n}`, "slide-text", x + 140, 233, 215, 47, { text: `**${title}**`, fontSize: 36 }),
+    put(`figure${n}`, "slide-text", x + 30, 349, 320, 53, { text: `**${figure}**`, fontSize: 40, color: "primary" }),
+    put(`body${n}`, "slide-text", x + 30, 430, 300, 87, { text: body, fontSize: 22, color: "muted" }),
   ]
 }
 
@@ -70,7 +70,7 @@ export const THREE_POINTS_EXAMPLE: ExampleDef = {
       orientation: "landscape",
       slide: [
         ...heading(m("Changing our tools"), m("Three reasons to move to the new tool")),
-        ...point(0, "clock", m("Faster"), m("1 day → 10 minutes"), m("Time it takes to make a report")),
+        ...point(0, "clock", m("Faster"), m("1 day → 10 min"), m("Time it takes to make a report")),
         ...point(1, "family", m("Cheaper"), m("1 plan"), m("One plan for the whole team")),
         ...point(2, "lock", m("Safer"), m("All kept"), m("Every change is kept and can be undone")),
         put("when", "slide-text", 60, 615, 1160, 26, {
@@ -106,8 +106,8 @@ const step = (n: number, name: string, body: string, days: string, last: boolean
         ? { color: "#ffffff", box: { form: "rounded", fill: "primary", stroke: "none" } }
         : { box: { form: "rounded", fill: "#ffffff", stroke: "muted", width: 2 } }),
     }),
-    put(`about${n}`, "slide-text", x, 420, 300, 40, { text: body, fontSize: 22, align: "center", color: "muted" }),
-    put(`days${n}`, "slide-text", x + 90, 480, 120, 46, {
+    put(`about${n}`, "slide-text", x, 408, 300, 58, { text: body, fontSize: 22, align: "center", color: "muted" }),
+    put(`days${n}`, "slide-text", x + 75, 484, 150, 46, {
       text: `**${days}**`,
       fontSize: 20,
       align: "center",
@@ -212,14 +212,14 @@ const side = (
   points: readonly string[],
 ) => [
   put(`${id}-card`, "slide-rectangle", x, 190, 470, 380, { fill: look.fill, ...look.stroke }),
-  put(`${id}-label`, "slide-text", x + 30, 215, 140, 51, {
+  put(`${id}-label`, "slide-text", x + 30, 215, 170, 51, {
     text: `**${label}**`,
     fontSize: 22,
     align: "center",
     color: "#ffffff",
     box: { form: "rounded", fill: look.color, stroke: "none" },
   }),
-  put(`${id}-figure`, "slide-text", x + 30, 270, 260, 104, { text: `**${figure}**`, fontSize: 72, color: look.color }),
+  put(`${id}-figure`, "slide-text", x + 30, 270, 410, 104, { text: `**${figure}**`, fontSize: 72, color: look.color }),
   put(`${id}-meaning`, "slide-text", x + 30, 390, 410, 26, { text: meaning, fontSize: 20, color: "muted" }),
   put(`${id}-points`, "slide-text", x + 30, 460, 410, 68, {
     text: points.map(p => `- ${p}`).join("\n"),
@@ -258,7 +258,7 @@ export const BEFORE_AFTER_EXAMPLE: ExampleDef = {
           m("Now"),
           m("5 hours"),
           hours,
-          [m("Take them by mail"), m("Choose who handles each by hand")],
+          [m("Take them by mail"), m("Assign by hand")],
         ),
         put("change", "slide-block-arrow", 560, 385, 160, 80, {
           text: m("Change"),
@@ -273,15 +273,15 @@ export const BEFORE_AFTER_EXAMPLE: ExampleDef = {
           m("From now on"),
           m("2 hours"),
           hours,
-          [m("Take them by a form"), m("Choose who handles each automatically")],
+          [m("Take them by a form"), m("Assign automatically")],
         ),
-        put("point", "slide-callout", 1048, 290, 160, 60, {
+        put("point", "slide-callout", 962, 211, 228, 56, {
           text: `**${m("Less than half")}**`,
           fontSize: 22,
           align: "center",
           fill: "#fff7d6",
           stroke: "warn",
-          tail: { x: -0.25, y: 0.6 },
+          tail: { x: 0.12, y: 1.3 },
         }),
         put("when", "slide-text", 60, 615, 1160, 26, {
           text: m("One team tries it in December, and everyone uses it from January"),

@@ -265,11 +265,7 @@ func mustJSON(v any) []byte {
 
 // clipName は、名乗った名前を、レコードに入る 40 字までに切る
 func clipName(s string) string {
-	r := []rune(s)
-	if len(r) > 40 {
-		r = r[:40]
-	}
-	return string(r)
+	return cutRunes(s, 40)
 }
 
 func (h *Hub) userName() string {

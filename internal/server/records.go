@@ -166,6 +166,7 @@ func (h *Hub) applyRecords(plan *writePlan, out engine.Output) []map[string]any 
 		keys = append(keys, recordKey{put.subject, put.id})
 		changes = append(changes, map[string]any{"subject": put.subject, "id": put.id, "record": json.RawMessage(put.body), "version": put.version})
 	}
+	h.dropEndedCallsHeld()
 	for subject, scopes := range out.Counters {
 		if h.counters[subject] == nil {
 			h.counters[subject] = map[string]int64{}

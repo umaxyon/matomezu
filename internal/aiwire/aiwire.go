@@ -23,6 +23,8 @@ const (
 	SessionPidSpaceHeader = "X-Matomezu-Session-Pid-Space"
 	// ModelHeader は、MCP が、呼び出しが運んだモデルを添えるヘッダ（値は URL エンコード。参加の id と一緒に、呼び出しの _meta にモデルがあったときだけ）
 	ModelHeader = "X-Matomezu-Model"
+	// ToolHeader は、MCP が、いま処理している MCP 公開ツールの名前を添えるヘッダ（MCP のほかの物は添えない。常駐が呼び出しの記録に使う）
+	ToolHeader = "X-Matomezu-Tool"
 	// JoinedMaxHeader は、MCP が、呼び出しの返事に添える参加を伝える文の字数の上限を添えるヘッダ（AI のプログラムが名乗った値。0 か無ければ上限なし）
 	JoinedMaxHeader = "X-Matomezu-Joined-Max"
 	// ExeReplacedHeader は、MCP が、自分を動かす matomezu の本体（matomezu run の中なら、run の本体も）が、起動したあとに入れ替わったときに添えるヘッダ（値は 1。

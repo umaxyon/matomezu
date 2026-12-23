@@ -1,0 +1,201 @@
+/* 試験会場のダイアログ */
+.sky {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 74px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--skin-border);
+}
+.bird {
+  position: absolute;
+  background-color: transparent;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+.who {
+  position: absolute;
+  top: 14px;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.who > span,
+.heading > span,
+.asking > span,
+.program,
+.present,
+.when,
+.limits,
+.hint {
+  color: var(--skin-text-muted);
+  font-size: 12px;
+  font-weight: normal;
+}
+.about {
+  margin: 10px 0;
+  line-height: 1.6;
+}
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0 0 6px;
+}
+.nothing {
+  margin: 0 0 12px;
+  color: var(--skin-text-muted);
+}
+/* 長くなったら、表の中だけをスクロールする */
+.scroll {
+  max-height: 40vh;
+  overflow: auto;
+  border: 1px solid var(--skin-border);
+  border-radius: 6px;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: center;
+}
+.table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 6px 4px;
+  background: var(--skin-surface-muted);
+  color: var(--skin-text-muted);
+  font-size: 11px;
+  font-weight: normal;
+}
+.table th:first-child {
+  padding-left: 12px;
+  text-align: left;
+}
+.result {
+  cursor: pointer;
+}
+.result > * {
+  padding: 7px 4px;
+  border-top: 1px solid var(--skin-border);
+}
+.result:hover {
+  background: var(--skin-btn-hover);
+}
+.result[data-present="true"] {
+  background: var(--skin-accent-subtle);
+}
+.model {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: bold;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.present {
+  display: inline-block;
+  margin-left: 8px;
+}
+.program,
+.when > span {
+  display: block;
+}
+.score {
+  font-weight: bold;
+}
+.mark {
+  display: inline-block;
+  min-width: 20px;
+  font-weight: bold;
+}
+.mark[data-mark="passed"] {
+  color: var(--skin-success);
+}
+.mark[data-mark="stumbled"] {
+  color: var(--skin-warn);
+}
+.mark[data-mark="failed"] {
+  color: var(--skin-danger);
+}
+.mark[data-mark="unreached"] {
+  color: var(--skin-text-muted);
+}
+.detail {
+  padding: 8px 14px 12px;
+  background: var(--skin-surface-muted);
+  text-align: left;
+}
+.verdict {
+  margin: 4px 0;
+  font-weight: bold;
+}
+.items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.items > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--skin-border);
+}
+.points {
+  margin-left: auto;
+}
+.stumble {
+  flex-basis: 100%;
+  margin: 0 0 2px 28px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.stumble > span {
+  display: block;
+  color: var(--skin-text-muted);
+}
+.hint {
+  margin: 6px 0 0;
+}
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--skin-border);
+}
+.asking {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.6;
+}
+/* ようこそのダイアログの、試験会場の案内 */
+.entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--skin-border);
+  border-radius: 6px;
+  background: var(--skin-surface-muted);
+  text-align: left;
+}
+.entry > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

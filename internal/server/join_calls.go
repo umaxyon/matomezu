@@ -217,20 +217,34 @@ func (o Options) ai(h http.HandlerFunc) http.Handler {
 		if notice != "" {
 			w.Header().Set(aiwire.NoticeHeader, url.QueryEscape(o.Hub.shortMarked(notice)))
 		}
-		if refusal := o.Hub.fullRequest(r); refusal != "" {
-			http.Error(w, "ambiguous-id: "+refusal, http.StatusBadRequest)
-			return
-		}
-		if id != "" {
+		refusal := o.Hub.fullRequest(r)
+		if refusal == "" && id != "" {
 			w = &titledWriter{ResponseWriter: w, title: func() string { return o.Hub.ParticipantWorkTitle(id) }}
 		}
-		if !streamedPatterns[r.Pattern] {
-			short := &shortWriter{ResponseWriter: w, hub: o.Hub, values: shortenedPatterns[r.Pattern]}
-			h(short, r)
-			short.finish()
+		recording := o.recording(id, r)
+		if refusal == "" && streamedPatterns[r.Pattern] {
+			if !recording {
+				h(w, r)
+				return
+			}
+			head := &headWriter{ResponseWriter: w}
+			o.recorded(id, r, func() (int, []byte) { return head.code, head.head }, func() { h(head, r) })
 			return
 		}
-		h(w, r)
+		short := &shortWriter{ResponseWriter: w, hub: o.Hub, values: shortenedPatterns[r.Pattern]}
+		answer := func() {
+			if refusal != "" {
+				http.Error(short, "ambiguous-id: "+refusal, http.StatusBadRequest)
+				return
+			}
+			h(short, r)
+		}
+		if recording {
+			o.recorded(id, r, func() (int, []byte) { return short.code, short.body.Bytes() }, answer)
+		} else {
+			answer()
+		}
+		short.finish()
 	})
 }
 

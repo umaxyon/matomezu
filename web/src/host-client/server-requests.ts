@@ -28,6 +28,7 @@ import {
   movedOf,
   OkSchema,
   PAGE_USERS_ANSWER,
+  PERMISSION_CALL_ANSWER,
   PURGE_ANSWER,
   RUN_UPDATE_ANSWER,
   SCREEN_PLUGINS_DISABLED,
@@ -182,6 +183,16 @@ export function serverRequests(
     answerMessage: async (id, answer) => {
       const res = await sendWrite(`api/message/${answer}`, { id })
       if (!res?.ok) fail("E415", { id, answer, status: res ? `${res.status}` : "no answer" })
+      MESSAGE_ANSWER.parse(await res.json())
+    },
+    permissionCall: async id => {
+      const res = await net.fetch(`api/permission-asks/${encodeURIComponent(id)}`).catch(() => null)
+      if (!res?.ok) fail("E460", { id, request: "read", status: res ? `${res.status}` : "no answer" })
+      return PERMISSION_CALL_ANSWER.parse(await res.json()).call
+    },
+    answerPermission: async (id, answer) => {
+      const res = await sendWrite("api/permission-asks/answer", { id, ...answer })
+      if (!res?.ok) fail("E460", { id, request: "answer", status: res ? `${res.status}` : "no answer" })
       MESSAGE_ANSWER.parse(await res.json())
     },
     uninstallPlugin: async id => {

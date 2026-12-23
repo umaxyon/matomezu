@@ -44,6 +44,7 @@ type client struct {
 	recordLocks map[string][]string // 利用者がその窓で直しているレコード（対象の種類の id → レコードの id の並び。editlock.go）
 	// 利用者がその窓で直しているレコードのアノテーション（対象の種類の id → レコードの id → アノテーションの id の並び。editlock.go）
 	recordNoteLocks map[string]map[string][]string
+	tending         []string            // その窓が進めているレコードの id（tending.go）
 	bookNoteLocks   map[string][]string // 利用者がその窓で直しているブックのアノテーション（ブックかブックの外のバインダの id → アノテーションの id の並び。editlock.go）
 }
 
@@ -70,6 +71,9 @@ func (h *Hub) Join(owner string) *client {
 	// あるときだけ送る（窓は hello を受けたら持っている承認待ちを空にするので、常駐を起動し直したあとも前の承認待ちは残らない。host-client/server.ts）
 	if len(h.pending) > 0 {
 		h.send(c.conn, "pending-messages", h.pendingListHeld())
+	}
+	if asks := h.permissionAsksLocked(); len(asks) > 0 {
+		h.send(c.conn, "permission-asks", asks)
 	}
 	return c
 }
@@ -120,6 +124,7 @@ func (h *Hub) drop(c *conn) {
 	delete(h.windowWarnings, c.id)
 	delete(h.windowWarned, c.id)
 	close(c.ch)
+	h.tellTendedHeld()
 }
 
 // windowGrace は、つながっている窓が 0 になってから（起動してから）も、窓があるとみなす間。窓がリロードや常駐の起動し直しでつなぎ直すのを待つ
@@ -151,6 +156,8 @@ func (h *Hub) SetView(clientID string, view json.RawMessage, locks Locks, opened
 		c.recordLocks = locks.Records
 		c.recordNoteLocks = locks.RecordAnnotations
 		c.bookNoteLocks = locks.BookAnnotations
+		c.tending = locks.Tending
+		h.tellTendedHeld()
 		c.held = opened
 		if lang != "" {
 			c.lang = lang
@@ -397,6 +404,7 @@ func (h *Hub) CloseAll() {
 	for l := range h.wakeLines {
 		h.closeWakesLocked(l)
 	}
+	h.endAllWaitsLocked()
 }
 
 // broadcast は全部の窓に知らせる（ビジターの窓には届かない。h.mu を持って呼ぶ）

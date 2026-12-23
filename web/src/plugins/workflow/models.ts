@@ -2,9 +2,9 @@
 // AI が名乗っただけのモデルは残さない（参加中は画面が候補に足す。Workflow.tsx の useModels）。
 import { z } from "zod"
 import { type FollowStepDef, REMOVED } from "../../plugin-api"
+import { aiProgramOf } from "../base"
 import { INSTRUCTIONS } from "./instructions"
 import { kit } from "./kit"
-import { programOf } from "./program"
 import { sameTarget, type Target } from "./settings"
 export const MODELS = kit.defineSubject({
   id: "models",
@@ -30,7 +30,7 @@ export const REMEMBER: FollowStepDef<"@matomezu/base:participant"> = {
 }
 function addedModel(value: unknown, ai: string, model: string) {
   const models = MODELS.record.safeParse(value).data?.models ?? []
-  const target = { program: programOf(ai), model: model.trim() }
+  const target = { program: aiProgramOf(ai), model: model.trim() }
   if (!target.model || models.some((m: Target) => sameTarget(m, target))) return []
   return [{ subject: MODELS.id, id: "models", record: { id: "models", models: [...models, target] } }]
 }

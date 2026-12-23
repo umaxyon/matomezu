@@ -12,16 +12,33 @@ func IsCLI(name string) bool {
 	return name == "agy"
 }
 
-// ハブがサイドカーに渡す環境変数: agentapi を持つ実行ファイル（ハブの物）と、それがハブにつなぐ所と鍵
+// ハブがサイドカーに渡す環境変数: agentapi を持つ実行ファイル（ハブの物）と、それがハブにつなぐ所・鍵・版
 const (
 	agentAPIExeEnv  = "ANTIGRAVITY_AGENTAPI_EXE"
 	agentAPIAddrEnv = "ANTIGRAVITY_LS_ADDRESS"
 	agentAPITokEnv  = "ANTIGRAVITY_CSRF_TOKEN"
+	agentAPIVerEnv  = "ANTIGRAVITY_LS_VERSION"
 )
+
+// HubEnv は、ハブがサイドカーに渡すローカル接続情報（つなぐ所・鍵・ハブの版）。鍵はログやエラー文に出さない
+type HubEnv struct {
+	Address string
+	Token   string
+	Version string
+}
+
+// ReadHubEnv は、環境 getenv からハブのローカル接続情報を読む（つなぐ所か鍵が無ければ ok が偽）
+func ReadHubEnv(getenv func(string) string) (HubEnv, bool) {
+	addr, tok := getenv(agentAPIAddrEnv), getenv(agentAPITokEnv)
+	if addr == "" || tok == "" {
+		return HubEnv{}, false
+	}
+	return HubEnv{Address: addr, Token: tok, Version: getenv(agentAPIVerEnv)}, true
+}
 
 // AgentAPIExe は、環境 getenv から、agentapi を持つ実行ファイル（ハブのサイドカーの中でなければ空）
 func AgentAPIExe(getenv func(string) string) string {
-	if getenv(agentAPIAddrEnv) == "" || getenv(agentAPITokEnv) == "" {
+	if _, ok := ReadHubEnv(getenv); !ok {
 		return ""
 	}
 	return getenv(agentAPIExeEnv)

@@ -11,6 +11,7 @@ import type { NO_UNFINISHED, Unfinished } from "../core/unfinished"
 import type { WideSearchAnswer, WideSearchQuery } from "../core/wide-search"
 import type { Actions } from "./actions"
 import type {
+  AiProgram,
   ArchivePreviewAnswer,
   BackupConfigured,
   BackupList,
@@ -25,6 +26,9 @@ import type {
   ImportArchiveAnswer,
   InstalledStaged,
   PendingMessage,
+  PermissionAnswer,
+  PermissionAsk,
+  PermissionCall,
   PluginSource,
   Staged,
   Uninstalled,
@@ -41,6 +45,7 @@ import type {
   LibraryRows,
   ParticipantLive,
   ReadonlyStore,
+  RecordedCall,
   StaleBuild,
 } from "./state"
 
@@ -72,6 +77,8 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
       participantCalls?: Readonly<Record<string, string>>
       participantReady?: readonly string[]
       participantLive?: Readonly<Record<string, ParticipantLive>>
+      recordedCalls?: Readonly<Record<string, readonly RecordedCall[]>>
+      tendedRecords?: readonly string[]
     },
     replay: readonly DoneBulk[],
     change?: ForeignChange,
@@ -113,6 +120,8 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   setUpdateStatus(status: UpdateStatus): void
   // ホストどうしの入口の様子（hostStatus）を入れる。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
   setHostStatus(status: HostStatus): void
+  // 部品を配る AI のプログラム（aiPrograms）を入れる。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
+  setAiPrograms(programs: readonly AiProgram[]): void
   // ほかのホストの様子（hostPeers）を入れる。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
   setHostPeers(peers: HostPeers): void
   // このホストのプラグインの版（hostPlugins）を入れる。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
@@ -123,6 +132,8 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   addStoppedPlugins(plugins: readonly string[]): void
   // 承認待ちの AI 間メッセージを入れる（pendingMessages）。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
   setPendingMessages(messages: readonly PendingMessage[]): void
+  // 画面で答えられる許可の問いを入れる（permissionAsks）。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
+  setPermissionAsks(asks: readonly PermissionAsk[]): void
   // 書きかけ置き場（core/unfinished.ts）の、鍵 key（unfinishedKey）の書きかけ（無ければ NO_UNFINISHED）。描き直しを起こさない（打つたびに描き直さないため）。
   // 書きかけを預けるフック（ui/unfinished-hooks.ts）だけが使う（プラグインに渡す actions には入れない）
   unfinished(key: string): Unfinished | typeof NO_UNFINISHED
@@ -156,6 +167,8 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   pushing(): ReadonlySet<string>
   // 鍵 key の編集ロックを lock にする（null なら外す）。base のフック useEditLock を通して使う（プラグインに渡す actions には入れない）
   setEditLock(key: string, lock: EditLock | null): void
+  // 鍵 key の所が進めているレコードを ids にする（空なら外す）。フック useTendRecords を通して使う（プラグインに渡す actions には入れない）
+  setTending(key: string, ids: readonly string[]): void
   // 取り込んだ追加プラグイン added を足して組み直す（前に足したものと置き換える）。状態は作ったときの初めに戻し、最後に読んだ行（作ったときの行か、そのあと受けた行）を新しい台帳で読み直す。
   // 追加プラグインは並びの順に 1 つずつ試し、台帳アセンブルで食い違う物（check が投げたものも）は、そのあとを試す台帳に入れない。
   // 1 つでも食い違えば、何も当てずに（前の台帳のまま）E317 を投げる。details は食い違った物ごとの E318（並びの順。plugin は id、reason は中の error の文）
@@ -231,6 +244,10 @@ export interface HostCalls {
   log(text: string, ...more: unknown[]): void
   // 承認待ちの AI 間メッセージに、承認（approve）かキャンセル（cancel）を頼む。base のフックを通して使う。ホストが無いか、頼めなければ投げる
   answerMessage(id: string, answer: "approve" | "cancel"): Promise<void>
+  // 許可の問い id の中身を読む（もう答えを待っていなければ undefined）。base のフックを通して使う（プラグイン API には出さない）。ホストが無いか、読めなければ投げる
+  permissionCall(id: string): Promise<PermissionCall | undefined>
+  // 許可の問い id に、利用者として答える。base のフックを通して使う（プラグイン API には出さない）。ホストが無いか、頼めなければ投げる
+  answerPermission(id: string, answer: PermissionAnswer): Promise<void>
   // ほかのホストについてホストに頼む（様子はホストの知らせで入る）。base のフックを通して使う。ホストが無いか、頼めなければ投げる
   askHosts(request: HostRequest): Promise<void>
   // 画面コードを、ホストに出してもらう（前のコードは使えなくなる）。base のフックを通して使う。ホストが無いか、頼めなければ投げる

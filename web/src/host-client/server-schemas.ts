@@ -19,10 +19,12 @@ import type {
   HostStatus,
   ImportArchiveAnswer,
   PendingMessage,
+  PermissionAsk,
+  PermissionCall,
   PluginProblems,
   UpdateStatus,
 } from "../store/host-state"
-import type { Build } from "../store/state"
+import { type Build, NOT_RECORDED, type RecordedCall } from "../store/state"
 
 // 参加者の様子の、起こす知らせの通り道（core/settings.ts の WAKE_REACH のうち none でない物。none は省いて送る）
 const LIVE_WAKE = z.enum(["reaches", "lost", "ended"] satisfies LiveWake[])
@@ -299,6 +301,32 @@ export const ParticipantLiveFieldsSchema = z.object({
   waitingWakes: z.number().int().positive().optional(),
   askingPermission: z.literal(true).optional(),
 })
+// AI の呼び出し 1 回（store の RecordedCall）と、recorded-call の知らせ（record は役 recorded-calls のレコードの id。call が無ければ、そのレコードが無くなった）
+export const RecordedCallFieldsSchema = z
+  .object({
+    seq: z.number().int(),
+    time: z.string(),
+    tool: z.string(),
+    read: z.string().optional(),
+    actions: z.array(z.object({ action: z.string() })).optional(),
+    outcome: z.enum(["ok", "refused", "failed"]),
+    reason: z.string().optional(),
+    detail: z.string().optional(),
+    at: z.number().int().optional(),
+  })
+  .transform(
+    (c): RecordedCall => ({
+      ...c,
+      read: c.read ?? NOT_RECORDED,
+      actions: (c.actions ?? []).map(a => a.action),
+      reason: c.reason ?? NOT_RECORDED,
+      detail: c.detail ?? NOT_RECORDED,
+      at: c.at ?? NOT_RECORDED,
+    }),
+  )
+// どこかの窓が進めているレコードの id の知らせ
+export const TendedRecordsSchema = z.object({ records: z.array(z.string()) })
+export const RecordedCallSchema = z.object({ record: z.string(), call: RecordedCallFieldsSchema.optional() })
 // 常駐が知らせる warning 1 つ（core/warnings.ts の Warning。番号は表に在る物だけ）
 const WarningSchema = z.object({
   code: z.enum(Object.keys(WARNINGS) as [WarningCode, ...WarningCode[]]),
@@ -362,8 +390,14 @@ export const DataSchema = z.object({
   participantReady: z.array(z.string()).optional(),
   update: UpdateStatusSchema.optional(),
   host: HostStatusSchema.optional(),
+  // 部品を配る AI のプログラム（常駐の ai_programs.go）。古い常駐は送らない
+  aiPrograms: z
+    .array(z.object({ id: z.string(), title: z.string(), command: z.string(), asksHookTrust: z.boolean() }))
+    .optional(),
   hostPeers: HostPeersSchema.optional(),
   participantLive: z.record(z.string(), ParticipantLiveFieldsSchema).optional(),
+  recordedCalls: z.record(z.string(), z.array(RecordedCallFieldsSchema)).optional(), // 古い常駐は送らない
+  tendedRecords: z.array(z.string()).optional(), // 古い常駐は送らない
 })
 // build は常駐の版とデータの形の番号（移し替えの数）と、データを入れ替えた印（入れ替えたことが無ければ無い）。build の無い hello もある
 const BuildSchema = z.object({
@@ -502,5 +536,22 @@ export const PENDING_MESSAGES = z.array(
     at: z.string(),
   }),
 ) satisfies z.ZodType<readonly PendingMessage[]>
+// 画面で答えられる許可の問い（知らせ permission-asks の中身は、その並び）と、その中身の答え（もう答えを待っていなければ ok が false）
+export const PERMISSION_ASKS = z.array(
+  z.object({ id: z.string(), participant: z.string(), at: z.string() }),
+) satisfies z.ZodType<readonly PermissionAsk[]>
+export const PERMISSION_CALL_ANSWER = z.object({
+  ok: z.boolean(),
+  call: (
+    z.object({
+      kind: z.enum(["command", "edit", "tool"]),
+      name: z.string().optional(),
+      reason: z.string().optional(),
+      text: z.string(),
+      extra: z.string().optional(),
+      subagent: z.boolean().optional(),
+    }) satisfies z.ZodType<PermissionCall>
+  ).optional(),
+})
 // 承認・キャンセルの答え（not-pending なら ok が false。画面はどちらでも閉じる）
 export const MESSAGE_ANSWER = z.object({ ok: z.boolean(), reason: z.string().optional() })

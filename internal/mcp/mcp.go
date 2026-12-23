@@ -70,6 +70,8 @@ type conn struct {
 	participants map[string]string   // join の返事で受けた参加の id。join の呼び出しのセッション id（無ければ空）ごと
 	sessionID    string              // いま処理している呼び出しの _meta にあったセッション id
 	model        string              // いま処理している呼び出しの _meta にあったモデル（無ければ空）
+	tool         string              // いま処理している MCP 公開ツールの名前（呼び出しの外では空）
+	reached      bool                // いま処理している呼び出しが、常駐に届いたか
 	notice       string              // いま処理している呼び出しの返事で届いた知らせ
 	image        *imageBlock         // いま処理している呼び出しで、文のあとに渡す画像（read_image）
 }
@@ -86,15 +88,15 @@ func (c *conn) header() http.Header {
 		h.Set(aiwire.SessionPidHeader, c.sessionPid)
 		h.Set(aiwire.SessionPidSpaceHeader, c.pidSpace)
 	}
-	hostSession := c.hostSession
-	if hostSession == "" && c.callSession {
-		hostSession = c.sessionID
-	}
+	hostSession := c.programSession()
 	if hostSession != "" {
 		h.Set(aiwire.HostSessionHeader, hostSession)
 	}
 	if c.sessions && c.sessionID != "" {
 		h.Set(aiwire.CallSessionHeader, c.sessionID)
+	}
+	if c.tool != "" {
+		h.Set(aiwire.ToolHeader, c.tool)
 	}
 	if c.joinedMax > 0 {
 		h.Set(aiwire.JoinedMaxHeader, strconv.Itoa(c.joinedMax))
@@ -114,6 +116,14 @@ func (c *conn) header() http.Header {
 		}
 	}
 	return h
+}
+
+// programSession は、AI のプログラムが MCP を立てたときのセッション id（無ければ、名乗るときだけ、いま処理している呼び出しのセッション id）
+func (c *conn) programSession() string {
+	if c.hostSession == "" && c.callSession {
+		return c.sessionID
+	}
+	return c.hostSession
 }
 
 // participant は、いま処理している呼び出しの参加の id（無ければ空）。セッション id が同じ参加者があればそれ。
@@ -147,12 +157,14 @@ func (c *conn) heard(h http.Header) {
 }
 
 func (c *conn) Get(path string) (json.RawMessage, error) {
+	c.reached = true
 	out, h, err := c.api.Get(path, c.header())
 	c.heard(h)
 	return out, err
 }
 
 func (c *conn) Post(path string, body any) (json.RawMessage, error) {
+	c.reached = true
 	out, h, err := c.api.Post(path, body, c.header())
 	c.heard(h)
 	return out, err

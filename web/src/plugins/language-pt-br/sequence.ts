@@ -159,7 +159,5 @@ export const PT_BR_SEQUENCE = {
   "@matomezu/sequence:Draw an arrow from here": "Desenhar uma seta a partir daqui",
   "@matomezu/sequence:Change where it starts": "Alterar a origem",
   "@matomezu/sequence:Change where it ends": "Alterar o destino",
-  "@matomezu/sequence:None": "Nenhuma",
   "@matomezu/sequence:No icon": "Sem ícone",
-  "@matomezu/sequence:Any color": "Qualquer cor",
 } as const satisfies Partial<Record<MessageKey, string>>

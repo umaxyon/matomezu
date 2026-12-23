@@ -254,10 +254,18 @@ export const namesHomeOrFolder = (row: unknown): boolean => {
 
 // 置き場所から読んだままのフォルダ folders のうち、書庫ホーム・ゴミ箱・フォルダ（形に合う物だけ。合わない物は入らず、木の決まり treeHolds が破れて見える）
 export function homeAndFoldersOf(folders: readonly unknown[]): HomeOrFolder[] {
-  return folders.flatMap(f => {
-    const parsed = namesHomeOrFolder(f) ? HomeOrFolderSchema.safeParse(f) : undefined
-    return parsed?.success ? [parsed.data as HomeOrFolder] : []
-  })
+  return folders.flatMap(f => (namesHomeOrFolder(f) ? homeOrFolderOf(f as object) : []))
+}
+
+// 行の値ごとに、形を確かめた答えを 1 回だけ作る（ホストのエンジンは変わらない行を同じ値のまま使い回し、書き込みのたびに全部のフォルダを確かめるため）
+const homeOrFolderRead = new WeakMap<object, readonly HomeOrFolder[]>()
+function homeOrFolderOf(row: object): readonly HomeOrFolder[] {
+  const kept = homeOrFolderRead.get(row)
+  if (kept) return kept
+  const parsed = HomeOrFolderSchema.safeParse(row)
+  const read = parsed.success ? [parsed.data as HomeOrFolder] : []
+  homeOrFolderRead.set(row, read)
+  return read
 }
 
 // バインダの行の形（ブックの中でも外でも同じ: 名前・入れるページのタイプ・ページの id の並び・設定の項目の値。
