@@ -1,11 +1,11 @@
-// Package deliver は、opencode の会話に matomezu の起こす知らせを渡す（matomezu opencode deliver の中身）。
+// Package server は、動いている opencode のサーバーに頼む事: 会話に matomezu の起こす知らせを渡す（matomezu opencode deliver の中身）・一番上の会話を聞く（root.go）。
 // opencode の TUI は、マシンに 1 つのサーバー（opencode serve --service）につなぐ。サーバーは動いている間、状態のフォルダ（$XDG_STATE_HOME/opencode、
 // 無ければ ~/.local/state/opencode）の service.json に、待ち受けの url と Basic 認証の鍵を置く。そこへ POST /api/session/{セッション id}/synthetic で本文を送る。
 // 送った本文は利用者の発言でない入力（synthetic）としてその会話に入り（入力を待っている会話は動き出し、生成中の会話には割り込む）、TUI には説明（description）だけが出る。
 // サーバーは受け付けた時点で答える。本文には起こす知らせの印（WakeMetadata）を付け、clients/opencode のプラグインが、そのターンの最初のモデルの呼び出しで見分ける。
 // service.json が無い・サーバーにつながらない・会話が無いときは Absent（その AI のプログラムに会話が無い。matomezu は次の呼び出しの返事で渡す）。
 // つながったのに断られたときは Failed。matomezu の常駐やほかのパッケージは読まない（共に使う形の clients/agentio は除く）
-package deliver
+package server
 
 import (
 	"bytes"
@@ -53,26 +53,44 @@ type service struct {
 	Password string `json:"password"`
 }
 
+// readService は、service.json（path）を読む
+func readService(path string) (service, error) {
+	var s service
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return s, err
+	}
+	if err := json.Unmarshal(b, &s); err != nil || s.URL == "" {
+		return s, fmt.Errorf("%s has no url of the opencode server", path)
+	}
+	return s, nil
+}
+
+// request は、サーバー s の会話 session の口（/api/session/{セッション id} に rest を続けた所）への頼み
+func (s service) request(ctx context.Context, method, session, rest string, body io.Reader) (*http.Request, error) {
+	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(s.URL, "/")+"/api/session/"+url.PathEscape(session)+rest, body)
+	if err != nil {
+		return nil, err
+	}
+	req.SetBasicAuth(user, s.Password)
+	return req, nil
+}
+
 // Deliver は、service.json（path）のサーバーが持つ会話 session に、本文 text を渡す
 func Deliver(ctx context.Context, path, session, text string) (agentio.Result, error) {
 	if session == "" {
 		return agentio.Absent, errors.New("no session id of the conversation")
 	}
-	b, err := os.ReadFile(path)
+	s, err := readService(path)
 	if err != nil {
 		return agentio.Absent, err
 	}
-	var s service
-	if err := json.Unmarshal(b, &s); err != nil || s.URL == "" {
-		return agentio.Absent, fmt.Errorf("%s has no url of the opencode server", path)
-	}
 	body, _ := json.Marshal(map[string]any{"text": text, "description": description, "metadata": WakeMetadata, "delivery": delivery})
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(s.URL, "/")+"/api/session/"+url.PathEscape(session)+"/synthetic", bytes.NewReader(body))
+	req, err := s.request(ctx, http.MethodPost, session, "/synthetic", bytes.NewReader(body))
 	if err != nil {
 		return agentio.Absent, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.SetBasicAuth(user, s.Password)
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		// サーバーが止まって service.json だけが残っているときも、ここに来る
