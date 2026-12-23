@@ -5,7 +5,8 @@ import { wordingPlay } from "../../eval/follow/bare/plays"
 import { spread, wordingReport } from "../../eval/follow/bare/wording-report"
 import { USER } from "../../web/src/core/actor"
 import { READ } from "../../web/src/plugins/workflow/instructions"
-import { LIMIT, SAVE } from "../../web/src/plugins/workflow/settings"
+import { SAVE } from "../../web/src/plugins/workflow/save"
+import { LIMIT } from "../../web/src/plugins/workflow/settings"
 import { ai, world } from "../project-world"
 
 test("標準文の比較はお題と開始条件を揃え、文の違う回を混ぜない", () => {

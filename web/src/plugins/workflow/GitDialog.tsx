@@ -14,8 +14,9 @@ import {
 import { NO_BRANCH, refusalMessage } from "../base"
 import { ActionButton, Confirm, Dialog, HelpButton, Problem, useWorkroomRows } from "../base/ui"
 import { kit } from "./kit"
+import { SAVE } from "./save"
 import type { GitArgs } from "./screen"
-import { GIT, type Git, SAVE, WORKFLOW } from "./settings"
+import { GIT, type Git, WORKFLOW } from "./settings"
 import styles from "./Workflow.module.css"
 
 export function GitDialog({ args, onClose }: DialogProps<GitArgs>) {

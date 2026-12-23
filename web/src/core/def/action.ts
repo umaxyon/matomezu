@@ -390,8 +390,9 @@ export interface ActionDef<
   // 無ければ、書庫の全部のページの中身が要る
   // 決まったブックの中身だけを読むか変えるなら、引数からそのブックの id の並びを答える関数を書く。そのブックの中身が在れば窓で行い、ほかのページは中身が無いことがある
   readsPages?: T extends "library" ? "meta" | BooksOfArgs<A> : never
-  // アクションが読む利用者の設定の項目の id（その項目だけを ctx.setting で読める）
-  readsSettings?: readonly UserSettingId[]
+  // アクションが読む利用者の設定の項目の id（その項目だけを ctx.setting で読める）。どの項目を読むかが、ほかのプラグインの定義で決まるなら、
+  // 機能台帳から答える関数を書く
+  readsSettings?: readonly UserSettingId[] | ((catalog: CoreCatalog) => readonly string[])
   // レコードが対象のアクションが読むだけのブックの id を、引数から答える（そのブックだけが ctx.books に入る。無ければブックを読まない）
   readsBooks?: T extends SubjectId ? BooksOfArgs<A> : never
   args: z.ZodType<A, I> // 引数の形（AI にもこの形で見せる）

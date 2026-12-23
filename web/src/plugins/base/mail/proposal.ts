@@ -5,6 +5,7 @@
 // 少しでも違う・無いなら失敗にする。反映は 1 つのアクションで、乗せた変更を順に行い、1 つでも断られたら全部取り消す。
 // 送ると AI 編集チケットを作り、反映したら閉じ、失敗したら失敗にし、反映も失敗もしないまま郵便が消えたら消えたと記す（郵便箱の上限で消えたか、利用者が消したか。
 // 失敗と消えたことは、次の利用者トリガートークのときに AI に渡る）
+// 同じ種類の郵便に、もう 1 つの形がある: 利用者だけのアクションの許しを利用者に求める提案（ask.ts）
 
 import { z } from "zod"
 import { USER } from "../../../core/actor"
@@ -22,8 +23,14 @@ import { kit } from "../kit"
 import { SENT_BODY_MAX } from "./mail"
 import { ownChangedIn, ownValuesIn } from "./own-values"
 import {
+  type AnyProposal,
+  AnyProposalSchema,
+  type AskProps,
+  AskSchema,
   type Change,
   ChangesSchema,
+  DECLINE_REASON_MAX,
+  isAsk,
   outdated,
   PROPOSAL_KIND,
   type ProposalProps,
@@ -39,17 +46,18 @@ export const MAIL_PROPOSAL = kit.defineMail({
   id: PROPOSAL_KIND,
   title: "Mail proposal",
   aiDescription:
-    "Actions you could not do because the user was editing what they change (being-edited), sent for the user to apply with one press. Send it with proposal-send.",
-  props: ProposalSchema,
-  aiBrief: (p: ProposalProps) => p.title,
+    "Changes sent for the user to apply with one press. Either actions you could not do because the user was editing what they change (being-edited; send it with proposal-send), or one change only the user can make, which you ask the user to allow once (asked is the action, proposed what it changes; send it with proposal-ask).",
+  props: AnyProposalSchema,
+  aiBrief: (p: AnyProposal) => p.title,
   shown: {
-    title: (p: ProposalProps) => p.title,
-    body: (p: ProposalProps) => p.body,
+    title: (p: AnyProposal) => p.title,
+    // 許しを求める提案の理由は、変わる所と一緒に下の行が描く
+    body: (p: AnyProposal) => (isAsk(p) ? "" : p.body),
   },
   // 反映も失敗もしていない提案が消えたら、AI 編集チケットを消えたと記す（形の合わない郵便は直せないので、何もしない）
   ticketOnRemoved: (mail, cause) => {
     const p = proposalOf(mail)
-    return p && unsettled(p) ? { book: p.book, key: mail.id, outcome: REMOVED, cause } : undefined
+    return p && !isAsk(p) && unsettled(p) ? { book: p.book, key: mail.id, outcome: REMOVED, cause } : undefined
   },
   // 反映も失敗もしていない間は、利用者の答え（反映）を待つ
   awaitsUser: mail => {
@@ -205,8 +213,8 @@ export const PROPOSAL_SEND = kit.defineAction({
 })
 
 // 反映の断りの種類: 送ったあとに当たる物が変わった・無くなった（changed）、乗せた変更が断られた（refused）
-const PROPOSAL_CHANGED = kit.name("proposal-changed")
-const PROPOSAL_OUTDATED = kit.name("proposal-outdated")
+export const PROPOSAL_CHANGED = kit.name("proposal-changed")
+export const PROPOSAL_OUTDATED = kit.name("proposal-outdated")
 const PROPOSAL_REFUSED = kit.name("proposal-refused")
 
 const ApplyArgs = z.strictObject({
@@ -245,26 +253,44 @@ export const PROPOSAL_APPLY = kit.defineAction({
   },
 })
 
+// 結果ごとの引数: 失敗は、乗せた変更なら変わった物の changed、許しを求める提案なら行えなかったわけ failedBecause。断るのは、許しを求める提案だけ
+const SettleArgs = z.discriminatedUnion("outcome", [
+  z.strictObject({ outcome: z.literal("applied") }),
+  z.strictObject({
+    outcome: z.literal("failed"),
+    changed: z.array(z.string().min(1)).optional(),
+    failedBecause: AskSchema.shape.failedBecause,
+  }),
+  z.strictObject({ outcome: z.literal("declined"), reason: z.string().trim().max(DECLINE_REASON_MAX).optional() }),
+])
+
+// 許しを求める提案 p に、結果 args を時点 at で残した中身（AI に知らせるのは、郵便の変わりに応じるフォローステップ。ask.ts）
+function settledAsk(p: AskProps, args: z.output<typeof SettleArgs>, at: string): AskProps {
+  if (args.outcome === "applied") return { ...p, appliedAt: at }
+  if (args.outcome === "failed") return { ...p, failedAt: at, failedBecause: args.failedBecause ?? "refused" }
+  return { ...p, declinedAt: at, ...(args.reason ? { reason: args.reason } : {}) }
+}
+
 export const PROPOSAL_SETTLE = kit.defineAction({
   id: "proposal-settle",
   aiDescription:
-    "Done by the user's screen after the user applied the change proposal mail named by on.record (only the user): it was applied, or it failed (changed is what was changed or removed). Refused if it was settled.",
+    "Done by the user's screen when the user settles the change proposal mail named by on.record (only the user): it was applied (or allowed), it failed (changed is what was changed or removed; for a mail that asks to allow a change, failedBecause tells whether the change had changed or was refused), or, only for a mail that asks to allow a change, it was declined (reason is what the user wrote). Refused if it was settled.",
   title: "Settle a change proposal",
   target: MAIL.id,
   userOnly: true,
-  args: z.strictObject({
-    outcome: z.enum(["applied", "failed"]),
-    changed: z.array(z.string().min(1)).optional(),
-  }),
+  args: SettleArgs,
   run: (now, args, ctx) => {
     const found = now === NO_RECORD ? undefined : now
     const props = proposalOf(found)
     if (!found) return { declined: "name the change proposal mail with on.record" }
     if (!props) return { declined: `the mail ${idInText(found.id)} is not a change proposal` }
-    if (props.appliedAt || props.failedAt)
+    if (!unsettled(props))
       return {
-        declined: `the change proposal ${idInText(found.id)} was settled already (${props.appliedAt ? "applied" : "failed"})`,
+        declined: `the change proposal ${idInText(found.id)} was settled already (${props.appliedAt ? "applied" : props.failedAt ? "failed" : "declined"})`,
       }
+    if (isAsk(props)) return { next: { ...found, props: settledAsk(props, args, ctx.now) }, result: {} }
+    if (args.outcome === "declined")
+      return { declined: "only a proposal that asks the user to allow a change can be declined" }
     const next: ProposalProps =
       args.outcome === "applied"
         ? { ...props, appliedAt: ctx.now }

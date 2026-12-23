@@ -161,4 +161,6 @@ export const ZH_CN_WORKFLOW = {
   "@matomezu/workflow:showByMail": "不让 AI 打开画面，改用邮件告知位置",
   "@matomezu/workflow:showByMail help": "即使请 AI 显示书或页面，画面也不会切换。AI 会发送邮件，你可以随时从邮件打开。",
   "@matomezu/workflow:Changed": "其他窗口更改了 Git 使用方式。请取消编辑后重新打开。",
+  "@matomezu/workflow:Workflow of {name}": "工作流 {name}",
+  "@matomezu/workflow:Prompt": "提示",
 } as const satisfies Partial<Record<MessageKey, string>>
