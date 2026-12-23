@@ -353,6 +353,17 @@ func (h *Hub) CallParticipant(id, session string) string {
 // 返すときは、送り先エッジを、この呼び出しの AI のプログラム p とセッション id に書き直す（起動し直した AI のプログラムは、プロセス id が変わる）。
 // 今その参加者に届く起こす知らせの通り道があれば書き直さない（wakeReachKept。/clear のあとに立て直した MCP は新しいセッション id を添えるが、Claude Code の monitor は立てたときのセッション id を名乗り続ける）
 func (h *Hub) SessionParticipant(session string, p aiProgram) string {
+	return h.callerIn(session, p, true)
+}
+
+// ConversationParticipant は、呼び出しを運んだ会話 session に結ばれた参加者の id（SessionParticipant と同じだが、プロセス id では引かない:
+// 呼び出しごとに会話を名乗る AI のプログラム p は、1 つのプロセスがいくつもの会話を持ち、参加していない会話もある）
+func (h *Hub) ConversationParticipant(session string, p aiProgram) string {
+	return h.callerIn(session, p, false)
+}
+
+// callerIn は、SessionParticipant と ConversationParticipant の中身。byProgram なら、session に結ばれた参加者が無いとき、プロセス id で引く
+func (h *Hub) callerIn(session string, p aiProgram, byProgram bool) string {
 	if session == "" {
 		return ""
 	}
@@ -363,7 +374,7 @@ func (h *Hub) SessionParticipant(session string, p aiProgram) string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	found := h.sessionParticipantHeld(records, session)
-	if found == "" {
+	if found == "" && byProgram {
 		found = h.hostParticipantHeld(records, p)
 	}
 	if found == "" {
