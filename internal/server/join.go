@@ -54,7 +54,7 @@ type participantNote struct {
 	SessionID       string            `json:"sessionId,omitempty"`       // セッション id（join のときに MCP が添えたか、ターンの始まりの AI のフックが結んだ）
 	BoundBy         string            `json:"boundBy,omitempty"`         // セッション id を結んだ所（boundByJoin か boundByHook。空は boundByHook と同じ）
 	Told            bool              `json:"told,omitempty"`            // 参加（joined）を AI に伝えた
-	JoinedReply     *joinedReply      `json:"joinedReply,omitempty"`     // 呼び出しの返事に載せて、AI に渡ったかをまだ確かめていない「参加しました」（replied.go）
+	JoinedReply     *heldReply        `json:"joinedReply,omitempty"`     // 呼び出しの結果に載せて、AI に渡ったかをまだ確かめていない「参加しました」（replied.go）
 	Carried         bool              `json:"carried,omitempty"`         // 前の会話から移したことを、新しい会話の AI にまだ伝えていない
 	LeftSessions    []string          `json:"leftSessions,omitempty"`    // 移る前にいた会話のセッション id（carrySession。新しい方から leftSessionsMax 個まで）
 	ChatThread      string            `json:"chatThread,omitempty"`      // 結んだ会話を動かすチャットスレッドの id（フックが添える。中身は AI の事情で、常駐は照らすだけ）
