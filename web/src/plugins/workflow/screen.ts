@@ -31,3 +31,6 @@ export const TRANSFER_DIALOG = kit.defineDialogWith<TransferArgs>()({
   title: "Workflow",
   content: a => (a.mail ? { kind: "@matomezu/base:mail", id: a.mail } : { kind: PROJECT, id: a.project }),
 })
+
+// 見出しの行に、ほかのプラグインがボタンを足すスロット
+export const WORKFLOW_TOOLS = kit.name("workflow-tools")
