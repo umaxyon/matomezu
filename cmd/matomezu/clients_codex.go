@@ -331,6 +331,10 @@ type codexContextUseCmd struct{}
 func (codexContextUseCmd) Run() error {
 	codexDev()
 	hook := stdinHook()
+	if hook.HookEventName == codexprogram.PostCompactName && hook.AgentID != "" {
+		// サブエージェントのコンパクトは、親の会話に頼んだ会話のコンパクトが済んだのではない
+		return nil
+	}
 	run := findRun()
 	run.notify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID)
 	if hook.HookEventName == codexprogram.PermissionRequestName && codexprogram.AutoReviewed(hook.TranscriptPath) {

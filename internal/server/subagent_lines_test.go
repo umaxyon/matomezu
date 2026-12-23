@@ -9,7 +9,7 @@ import (
 )
 
 // サブエージェントが親の会話より先に呼んでも、親の会話に宛てた「参加しました」と AI 間メッセージは、親の会話にだけ 1 度渡る。
-// サブエージェントの呼び出しのモデルと、そのプロセスは、親の会話の物にしない
+// サブエージェントの呼び出しのモデルとブランチと、そのプロセスは、親の会話の物にしない
 func TestASubagentsCallLeavesTheNoticesToItsConversation(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
@@ -20,8 +20,8 @@ func TestASubagentsCallLeavesTheNoticesToItsConversation(t *testing.T) {
 		"the call names its conversation (opencode, Antigravity)": {
 			map[string]string{aiwire.CallSessionHeader: "SA"}, map[string]string{aiwire.CallSubagentHeader: "C1"}, ""},
 		"the call names its session, from a process of its own (Codex)": {
-			map[string]string{aiwire.HostSessionHeader: "SA", aiwire.SessionPidHeader: "11", aiwire.SessionPidSpaceHeader: "x", aiwire.ModelHeader: "big"},
-			map[string]string{aiwire.CallSubagentHeader: "C1", aiwire.SessionPidHeader: "22", aiwire.ModelHeader: "small"}, ""},
+			map[string]string{aiwire.HostSessionHeader: "SA", aiwire.SessionPidHeader: "11", aiwire.SessionPidSpaceHeader: "x", aiwire.ModelHeader: "big", aiwire.BranchHeader: "main"},
+			map[string]string{aiwire.CallSubagentHeader: "C1", aiwire.SessionPidHeader: "22", aiwire.ModelHeader: "small", aiwire.BranchHeader: "side"}, ""},
 		"the hook tells the call (Claude Code)": {
 			map[string]string{aiwire.HostSessionHeader: "SA"}, map[string]string{aiwire.CallToolUseHeader: "T1"}, `{"toolUse":"T1","subagent":"C1"}`},
 	} {
@@ -60,8 +60,8 @@ func TestASubagentsCallLeavesTheNoticesToItsConversation(t *testing.T) {
 			hub.mu.Lock()
 			n := hub.participantNotes[id]
 			hub.mu.Unlock()
-			if n.SessionPid != c.parent[aiwire.SessionPidHeader] || n.Model == "small" {
-				t.Errorf("the subagent's process or model was taken: %q, %q", n.SessionPid, n.Model)
+			if n.SessionPid != c.parent[aiwire.SessionPidHeader] || n.Model == "small" || n.Branch != c.parent[aiwire.BranchHeader] {
+				t.Errorf("the subagent's process, model or branch was taken: %q, %q, %q", n.SessionPid, n.Model, n.Branch)
 			}
 			if got := notice(nil); got != "" {
 				t.Errorf("the conversation was told again: %q", got)

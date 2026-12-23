@@ -118,8 +118,9 @@ func (h *Hub) Called(id string, says CallerSays, now time.Time) string {
 	var report string
 	defer func() { h.recordModel(id, report) }()
 	if says.Subagent != "" {
-		// モデルは親の会話と違うことがあり、MCP のプロセスもサブエージェントごとに立つことがある（その終わりは親の会話の終わりでない）
+		// モデルは親の会話と違うことがあり、MCP のプロセスもサブエージェントごとに立つことがある（その終わりは親の会話の終わりでなく、動くフォルダのブランチも親の会話の物とは限らない）
 		says.Model, says.SessionPid, says.SessionPidSpace = "", "", ""
+		says.Branch, says.BranchSent = "", false
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()

@@ -96,14 +96,14 @@ type hookInput struct {
 	Prompt         string          `json:"prompt"`           // 話しかけのフックの、ターンを始めた入力
 	ToolName       string          `json:"tool_name"`        // ツールを使う前・使い終えた・許可を求めたフックの、ツールの名前
 	ToolInput      json.RawMessage `json:"tool_input"`       // ツールを使い終えた・許可を求めたフックの、ツールに渡した入力
-	ToolUseID      string          `json:"tool_use_id"`      // ツールを使う前のフックの、ツールの呼び出しの id（Claude Code）
+	ToolUseID      string          `json:"tool_use_id"`      // ツールを使う前のフックの、ツールの呼び出しの id（Claude Code と Codex）
 	ToolCallID     string          `json:"-"`                // ツールの呼び出しの id（Antigravity など、許可待ちと PostToolUse で同じ呼び出し id を持つ AI の突き合わせ用）
 	EffortSetting  effortSetting   `json:"effort"`           // ツールを使い終えた・ターンが終わったフックの、モデルの effort（Claude Code と、opencode の部品のモデルの知らせ。effort の無いモデルなら無い）
 	Host           string          `json:"-"`                // AI のプログラムのプロセス id（フックが --host で渡す）
 	Woken          bool            `json:"-"`                // 起こす知らせで始まったターン（フックが --woken で渡す。渡せない AI のプログラムは、その AI の事情で入力から見分ける。hookPrompt。知らせをそのまま入力の道で受ける AI のプログラムは、talked に添える入力を常駐が照らす）
 	Titled         bool            `json:"-"`                // formatHook の答えに sessionTitle を書くか（それを読む AI のプログラムだけ。知らない項目のある JSON を断る AI がある）
 	Cwd            string          `json:"cwd"`              // AI のセッションのフォルダ
-	AgentID        string          `json:"agent_id"`         // サブエージェントの中のフックなら、そのサブエージェントの id（Claude Code）
+	AgentID        string          `json:"agent_id"`         // サブエージェントの中のフックなら、そのサブエージェントの id（Claude Code と Codex）
 	StopHookActive bool            `json:"stop_hook_active"` // ターンの終わりのフックが止めて続けさせた続きのターンの終わり（Claude Code）
 	// Rename は、作業名を ADE のワークスペースの表示名にも書く（dir は AI のセッションのフォルダ。答えを書いたあとに呼ぶ。nil なら書かない）
 	Rename func(dir, name string) `json:"-"`
