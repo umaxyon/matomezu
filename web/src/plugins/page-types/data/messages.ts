@@ -153,6 +153,10 @@ export const DATA_MESSAGES = defineMessages({
     ja: "{n} セルの {max} 字より後",
   },
   // 作例（dataset/examples.ts）
+  "The table a chart placed on a drawing is made from": {
+    en: "The table a chart placed on a drawing is made from",
+    ja: "図面に置くチャートの元になる表です",
+  },
   "Scores of the options": { en: "Scores of the options", ja: "案の評価" },
   "The table the radar chart of “Compare options and choose” uses": {
     en: "The table the radar chart of “Compare options and choose” uses",
