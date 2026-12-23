@@ -22,7 +22,7 @@ import { useActor, useCatalog, useInstance, useMatomezuState, useReadState } fro
 import { kit } from "../kit"
 import type { Workdesk } from "../participant/workdesks"
 import { useAddedPluginTitle } from "../settings/hooks"
-import { inTextAssist } from "../text/text-target"
+import { inTextAssist } from "../utils/text-assist-area"
 import { stageAboveLower } from "../window/lower-row"
 import { type Choosing, chooseLookOf, choosingNow } from "./choosing"
 import { type LibraryRow, NO_TITLE, rowsIn } from "./library-rows"

@@ -24,7 +24,7 @@ import { unreadableOwners } from "../core/unreadable-owners"
 import { type Warning, warning, warningText } from "../core/warnings"
 import { shownBackyardsOf } from "../plugins/base"
 import { type Assembled, type Catalog, warningsOf } from "../store/plugin"
-import { KEPT, withKeptRows } from "./kept-rows"
+import { KEPT, rowsOfKeys } from "./kept-rows"
 import { hostSource } from "./records"
 import { type RowChange, rowChanges } from "./wire"
 
@@ -34,8 +34,8 @@ declare const crypto: { randomUUID(): string }
 export function checkBookLines(of: Assembled, rows: string): string {
   const given = JSON.parse(rows) as { pages: unknown[]; folders: unknown[]; pageKeys?: string[]; folderKeys?: string[] }
   const books = rawBooksOf(
-    withKeptRows(KEPT.pages, given.pages, given.pageKeys),
-    withKeptRows(KEPT.folders, given.folders, given.folderKeys),
+    rowsOfKeys(KEPT.pages, given.pages, given.pageKeys),
+    rowsOfKeys(KEPT.folders, given.folders, given.folderKeys),
   )
   const read = checkBooks(of.catalog.core, books)
   const line = (n: Warning, unreadable: boolean) => ({
@@ -54,9 +54,9 @@ export function checkOutsidePageLines(of: Assembled, pages: string): string {
   return JSON.stringify(Object.fromEntries(found.map(n => [n.params.id ?? "", warningText(n)])))
 }
 
-// engine.ts の matomezuCheckLibrary の中身
-export function checkLibraryLine(folders: string, pages: string): string {
-  return rowsHoldTree(JSON.parse(folders) as unknown[], JSON.parse(pages) as string[])
+// engine.ts の matomezuCheckLibrary の中身。folderKeys はフォルダの行の鍵の並び（本文は、アクションを行うときと同じ覚えから引く）
+export function checkLibraryLine(folderKeys: string, pages: string): string {
+  return rowsHoldTree(rowsOfKeys(KEPT.folders, [], JSON.parse(folderKeys) as string[]), JSON.parse(pages) as string[])
     ? ""
     : warningText(warning("W030", "", {}))
 }

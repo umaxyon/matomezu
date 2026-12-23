@@ -1,8 +1,10 @@
 // サブミットした直後の ✓ を消すか: 消えたクエスチョンのページの間は残し、そのあと初めて見せたページを覚え、ページが替わったら消す
 import { expect, test } from "bun:test"
-import { NOT_SEEN, submittedShownNext } from "../../../web/src/plugins/base/answer-sheet/submitted"
+import { NO_RECORD } from "../../../web/src/core/records"
+import type { AnswerSheet } from "../../../web/src/plugins/base/answer-sheet/sheet"
+import { NOT_SEEN, resendOf, submittedShownNext } from "../../../web/src/plugins/base/answer-sheet/submitted"
 
-const fresh = { receipt: "s1", gone: ["p1", "p2"], seen: NOT_SEEN }
+const fresh = { stage: "submitted" as const, receipt: "s1", gone: ["p1", "p2"], seen: NOT_SEEN }
 
 test("消えたクエスチョンのページを見せている間は、そのまま残す", () => {
   expect(submittedShownNext(fresh, "p1")).toBe(fresh)
@@ -14,4 +16,27 @@ test("消えたあと初めて見せたページを覚え、同じページの�
   if (seen === "clear") throw new Error("unreachable")
   expect(submittedShownNext(seen, "p3")).toBe(seen)
   expect(submittedShownNext(seen, "p4")).toBe("clear")
+})
+
+test("断られたら、そのとき見せているページを覚え、そこから替わったら消す（隣のページへ移ったままでも）", () => {
+  const refused = { ...fresh, stage: "refused" as const }
+  for (const shown of ["p1", "p3"]) {
+    const seen = submittedShownNext(refused, shown)
+    expect(seen).toEqual({ ...refused, seen: shown })
+    if (seen === "clear") throw new Error("unreachable")
+    expect(submittedShownNext(seen, shown)).toBe(seen)
+    expect(submittedShownNext(seen, "p4")).toBe("clear")
+  }
+})
+
+test("送り直せるのは、シートが答えを待っていて、問うたワークルームが在るときだけ", () => {
+  const sheet: Pick<AnswerSheet, "state" | "consults"> = { state: "answering", consults: [] }
+  const now = { receipt: false, sheet, workroom: true }
+  expect(resendOf("refused", now)).toBe("again")
+  expect(resendOf("recheck", now)).toBe("recheck")
+  expect(resendOf("refused", { ...now, workroom: false })).toBe("no-workroom")
+  expect(resendOf("refused", { ...now, sheet: { ...sheet, state: "withdrawn" } })).toBe("not-asked")
+  expect(resendOf("refused", { ...now, sheet: NO_RECORD })).toBe("not-asked")
+  // 答えだけが届かず、控えが残っていれば、受け取られていた
+  expect(resendOf("refused", { ...now, sheet: NO_RECORD, receipt: true })).toBe("received")
 })
