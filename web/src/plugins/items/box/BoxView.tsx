@@ -195,8 +195,6 @@ const BoxBody = memo(function BoxBody({
   // バーを出すブロック（選んでいるブロックか、足すブロック）
   const chosen = adding ? blocks.find(b => b.id === NEW_BLOCK_ID) : stored.find(b => b.id === only)
   const area = boxTextArea(size, props)
-  // 列幅のつまみも、選んだブロックが使える幅で動かす。
-  const offset = props.icon && chosen && blockPosition(chosen, props.vAlign) === "top" ? BOX_ICON_SIDE : 0
   return (
     <div className={styles.frame} style={vars} data-theme={theme} data-outline={outline || undefined}>
       {adding && !drafted && <AddingDraft box={id} align={align} lines={lines} position={position} />}
@@ -214,9 +212,7 @@ const BoxBody = memo(function BoxBody({
       >
         <BlocksView
           blocks={blocks}
-          inner={area.inner - offset}
-          least={area.least - offset}
-          maxH={area.maxH}
+          {...boxTextArea(size, props, chosen)}
           layout={shown => boxLayout(shown, area.inner, area.least, area.maxH, props)}
           lineColor="var(--box-line)"
           blockAttrs={blockAttrs}

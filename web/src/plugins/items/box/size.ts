@@ -54,18 +54,19 @@ export function textInsets(props: TextProps = {}) {
     : { x: L.border + L.padX, y: L.border + L.padY }
 }
 
-export const boxTextArea = (size: Size, props?: TextProps) => {
+function iconOffset(block: Pick<BoxBlock, "vAlign"> | undefined, props?: TextProps) {
+  return props?.icon && block && blockPosition(block, props.vAlign) === "top" ? BOX_ICON_SIDE : 0
+}
+
+// つまみで幅を変えるときはそのブロックの列に使える範囲を返す。
+export const boxTextArea = (size: Size, props?: TextProps, block?: BoxBlock) => {
+  const offset = iconOffset(block, props)
   const { x, y } = textInsets(props)
-  return { inner: size.w - 2 * x, least: BOX_MIN.w - 2 * x, maxH: size.h - 2 * y }
+  return { inner: size.w - 2 * x - offset, least: BOX_MIN.w - 2 * x - offset, maxH: size.h - 2 * y }
 }
 
 export function placedWidth(blocks: readonly BoxBlock[], props?: TextProps): number {
-  return Math.max(
-    BOX_SIZE.w,
-    blocksPlaceWidth(blocks) +
-      (props?.icon && blocks[0] && blockPosition(blocks[0], props.vAlign) === "top" ? BOX_ICON_SIDE : 0) +
-      2 * textInsets(props).x,
-  )
+  return Math.max(BOX_SIZE.w, blocksPlaceWidth(blocks) + iconOffset(blocks[0], props) + 2 * textInsets(props).x)
 }
 
 type Positioned = BlockLook & Pick<BoxBlock, "vAlign">
@@ -91,7 +92,7 @@ export function boxLayout(
   if (!props?.icon && !blocks.some(b => b.vAlign)) return blocksLayout(blocks, inner, least, maxH)
   const { top, bottom } = blockGroups(blocks, props?.vAlign)
   // 絵の右に上の列を置く。下の列には左右いっぱいを使う。
-  const dx = props?.icon ? BOX_ICON_SIDE : 0
+  const dx = iconOffset({ vAlign: "top" }, props)
   const a = blocksLayout(top, inner - dx, least - dx, maxH)
   if (dx) for (const block of a.blocks) block.column.x += dx
   const used = Math.max(a.height, dx - textInsets(props).y)
@@ -127,9 +128,7 @@ export function boxTruncated(blocks: readonly BoxBlock[], size: Size, props?: Te
   const parts = boxLayout(blocks, inner, least, maxH, props).truncated
   if (parts.length === 0) return NOT_TRUNCATED
   const h = headHeight(blocks, size.w, props)
-  const singles = blocks
-    .filter(b => parts.includes(b.id))
-    .map(b => singleBlockWidth(b) + (props?.icon && blockPosition(b, props.vAlign) === "top" ? BOX_ICON_SIDE : 0))
+  const singles = blocks.filter(b => parts.includes(b.id)).map(b => singleBlockWidth(b) + iconOffset(b, props))
   const w = Math.max(0, ...singles) + 2 * textInsets(props).x
   return { parts, ...(w > size.w ? { w } : {}), ...(h > size.h ? { h } : {}) }
 }
