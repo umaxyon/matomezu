@@ -16,21 +16,17 @@ import (
 )
 
 // ReadContextUse は、会話の記録 transcript と、プロジェクトのフォルダ project（設定を重ねる所）、設定のフォルダ configDir、環境変数を引く getenv から、
-// 今のコンテキストの量と上限を読む。どちらかが分からなければ agentio.NoContextUse（圧縮の境目のあと・表に無いモデルなど）
+// 今のコンテキストの量と上限を読む。量が分からなければ agentio.NoContextUse（圧縮の境目のあとなど）
 func ReadContextUse(transcript, project, configDir string, getenv func(string) string) agentio.ContextUse {
 	last, ok := lastTurnUsage(transcript)
 	if !ok {
 		return agentio.NoContextUse
 	}
-	limit, ok := ModelLimit(last.model)
-	if !ok {
-		return agentio.NoContextUse
-	}
-	scale := limit
+	scale, _ := ModelLimit(last.model)
 	if window, ok := AutoCompactWindow(last.model, project, configDir, getenv); ok {
 		scale = window
 	}
-	return agentio.ContextUse{Used: last.used, AIScale: scale}
+	return agentio.WithScale(last.used, scale)
 }
 
 // ConfigDir は、Claude Code の設定のフォルダ（CLAUDE_CONFIG_DIR、無ければ ~/.claude。分からなければ空）

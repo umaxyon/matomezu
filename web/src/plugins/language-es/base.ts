@@ -701,8 +701,8 @@ export const ES_BASE = {
   "@matomezu/base:Decline a participant": "Rechazar a un participante",
   "@matomezu/base:Participation lasts": "La participación dura",
   "@matomezu/base:Context bar limit": "Límite de la barra de contexto",
-  "@matomezu/base:The amount at which the context bar is full. Auto: for Claude Code, where it starts compacting by itself (the model's limit when that is not set); for Codex, the limit Codex shows":
-    "La cantidad con la que la barra de contexto se llena. Auto: en Claude Code, donde empieza a compactar por sí mismo (el límite del modelo si no está definido); en Codex, el límite que muestra Codex",
+  "@matomezu/base:Auto uses the configured auto-compaction threshold when available, then the AI’s context limit, or 250K if neither is known. This setting only changes the bar.":
+    "El modo automático usa el umbral configurado de compactación automática o, en su defecto, el límite de contexto de la IA. Si se desconocen ambos, usa 250K como referencia. Este ajuste solo cambia la barra.",
   "@matomezu/base:200K": "200K",
   "@matomezu/base:300K": "300K",
   "@matomezu/base:500K": "500K",

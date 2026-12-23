@@ -21,6 +21,7 @@ import {
   GIT,
   LIMIT,
   PROJECT_SCENES,
+  promptLength,
   promptsFor,
   SAVE,
   type Settings,
@@ -136,6 +137,7 @@ test("全場面の初めの文が上限に収まり、確認を取り込む前�
       if (enabled(s, "review")) expect(initial(s, "review").includes("After the OK")).toBe(wait && git !== "none")
     }
 })
+
 test("通知からの読み直しは受け手の作業、受領時の Git と専用文を使い、切った場面を省く", () => {
   const x = setup()
   const read = (event: string, admin = false) =>
@@ -301,4 +303,10 @@ test("Git なしでは保存済みの前後指定にもかかわらず結果と�
       expect(work).not.toContain("ticket-complete")
     }
   }
+})
+
+test("promptLength は文字数・上限・超過文字数を返す", () => {
+  expect(promptLength("")).toEqual({ count: 0, limit: LIMIT, over: 0 })
+  expect(promptLength("a".repeat(LIMIT))).toEqual({ count: LIMIT, limit: LIMIT, over: 0 })
+  expect(promptLength("a".repeat(LIMIT + 12))).toEqual({ count: LIMIT + 12, limit: LIMIT, over: 12 })
 })
