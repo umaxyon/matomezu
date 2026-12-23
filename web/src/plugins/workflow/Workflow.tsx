@@ -26,6 +26,7 @@ import {
   Problem,
   Switch,
   TextArea,
+  TextAround,
   Tip,
   useAnchorsScroll,
   useWorkroomRows,
@@ -264,6 +265,16 @@ export function Workflow({
     if (pending && panel.current) panel.current.scrollTop = panel.current.scrollHeight
   }, [pending])
   const number = new Intl.NumberFormat(lang)
+  const lengthText = over
+    ? t("{count} / {limit} characters · {over} over", {
+        count: number.format(length.count),
+        limit: number.format(length.limit),
+        over: number.format(length.over),
+      })
+    : t("{count} / {limit} characters", {
+        count: number.format(length.count),
+        limit: number.format(length.limit),
+      })
   function title(s: Scene) {
     if (s === "review" && view.git === "none") return t("Result review")
     if (s !== "deliver") return t(s)
@@ -593,34 +604,11 @@ export function Workflow({
             </section>
           )}
           <div className={styles.row}>
-            {(() => {
-              const lengthText = over
-                ? t("{count} / {limit} characters · {over} over", {
-                    count: number.format(length.count),
-                    limit: number.format(length.limit),
-                    over: number.format(length.over),
-                  })
-                : t("{count} / {limit} characters", {
-                    count: number.format(length.count),
-                    limit: number.format(length.limit),
-                  })
-              const template = t("{length} · {total} on assignment", { total: number.format(total) })
-              const mark = "{length}"
-              const at = template.indexOf(mark)
-              return (
-                <small id={countId} role={over ? "status" : undefined}>
-                  {over && at >= 0 ? (
-                    <>
-                      {template.slice(0, at)}
-                      <span className={styles.over}>{lengthText}</span>
-                      {template.slice(at + mark.length)}
-                    </>
-                  ) : (
-                    t("{length} · {total} on assignment", { length: lengthText, total: number.format(total) })
-                  )}
-                </small>
-              )
-            })()}
+            <small id={countId} className={styles.count} role={over ? "status" : undefined}>
+              <TextAround text={t("{length} · {total} on assignment", { total: number.format(total) })} part="length">
+                <span className={over ? styles.over : undefined}>{lengthText}</span>
+              </TextAround>
+            </small>
             <span className={styles.space} />
             {stale && <Problem>{t("Changed")}</Problem>}
             {problem && <Problem>{problem}</Problem>}

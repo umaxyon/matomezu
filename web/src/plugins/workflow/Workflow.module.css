@@ -220,6 +220,15 @@
 .panel textarea[aria-invalid="true"]:focus {
   outline-color: var(--skin-danger);
 }
+.count {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.35em;
+}
+.count:lang(ja) {
+  column-gap: 0;
+}
 .over {
   color: var(--skin-danger);
   font-weight: 600;
