@@ -87,6 +87,15 @@ function residentOf(pid: number): Resident | undefined {
   return argv && cwd && home ? { pid, argv, cwd, home: resolve(cwd, home) } : undefined
 }
 
+// pid を止める。見つけてから止めるまでに終わっていれば何もしない
+function terminate(pid: number): void {
+  try {
+    process.kill(pid, "SIGTERM")
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ESRCH") throw e
+  }
+}
+
 async function waitFor(check: () => boolean, ms: number): Promise<boolean> {
   for (const end = Date.now() + ms; Date.now() < end; await Bun.sleep(300)) if (check()) return true
   return check()
@@ -116,15 +125,14 @@ export async function replaceResident(
   const bin = resolve(old.cwd, old.argv[0] ?? "")
   if ((await how.build(`${bin}.new`)) !== 0) throw new Error("常駐の go build に失敗した")
   renameSync(`${bin}.new`, bin)
-  const placed = true
   const log = join(old.home, "server.log")
   for (let start = 0; start < MAX_STARTS; start++) {
     const current = listener(addr)
     if (current !== undefined) {
-      process.kill(current, "SIGTERM")
+      terminate(current)
       // ポートが空くのは待たない（止まるとすぐ、ほかのプロセスが起動した常駐が待ち受けることがある）
       if (!(await waitFor(() => !alive(current), 30_000)))
-        return { said: `常駐 ${current} が止まらない（新しい本体は置いたが、動いているのは前の常駐）`, placed }
+        return { said: `常駐 ${current} が止まらない（新しい本体は置いたが、動いているのは前の常駐）`, placed: true }
     }
     const from = existsSync(log) ? statSync(log).size : 0
     const fd = openSync(log, "a")
@@ -137,17 +145,17 @@ export async function replaceResident(
     }).unref()
     closeSync(fd)
     if (!(await waitFor(() => listener(addr) !== undefined, 30_000)))
-      return { said: "常駐が起動しない（server.log を見る）", placed }
+      return { said: "常駐が起動しない（server.log を見る）", placed: true }
     const up = listener(addr)
     const now = up === undefined ? undefined : residentOf(up)
     // 止めた隙にほかのプロセスが起動した、別の引数か、置いた本体でない（古い版の）常駐なら、止めて立て直す
     if (!now || !sameArgs(now.argv, old.argv) || now.home !== old.home || !runs(now.pid, bin)) continue
     const added = readFileSync(log, "utf8").slice(from)
     if (/is not added/.test(added))
-      return { said: `常駐 ${now.pid} を起動した。server.log に「is not added」がある`, placed }
-    return { said: `常駐を入れ替えた（pid ${now.pid}）`, placed }
+      return { said: `常駐 ${now.pid} を起動した。server.log に「is not added」がある`, placed: true }
+    return { said: `常駐を入れ替えた（pid ${now.pid}）`, placed: true }
   }
-  return { said: `常駐を ${MAX_STARTS} 回立て直しても、同じ引数の新しい版で起動しなかった`, placed }
+  return { said: `常駐を ${MAX_STARTS} 回立て直しても、同じ引数の新しい版で起動しなかった`, placed: true }
 }
 
 function pluginCache(manifest: string, home: string): string | undefined {
