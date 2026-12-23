@@ -4,6 +4,7 @@
 // - ターンの始まり（prompt のフック）: matomezu opencode hook prompt を呼び（待つアノテーションは matomezu が添える）、
 //   AI に足す文を、その会話の文脈の項目（instructions の entry）に入れ、題名があれば会話の題名にする
 // - 起こす知らせで始まったターン（synthetic の入力。prompt のフックは走らない）: 最初のモデルの呼び出しの context のフックで、--woken を付けて同じことをする
+// - コンテキストの量（session.step.started と session.step.ended）: 直近の量とモデルの上限を matomezu opencode hook context-use で知らせる
 // - モデル（context のフック）: 会話のモデルが変わったら matomezu opencode hook model で知らせる
 // - 参加を伝える文: ターンごとの文とは別の文脈の項目に持ち続ける（ターンごとの項目は足す文が無いターンに消すので、opencode が「無視せよ」と会話に足す）。
 //   会話のコンパクト（compaction のフックで印を付ける）のあとの最初のモデルの呼び出しで、matomezu opencode hook compacted で取り直して置き換える
@@ -27,7 +28,6 @@ import {
   quietly,
   replaced,
   type Say,
-  type SessionApi,
   seen,
   sendModel,
   startOffscreen,
@@ -36,6 +36,8 @@ import {
   talked,
   tellMissing,
   toolEdited,
+  type UsageApi,
+  watchUsage,
   wokenTurn,
   worktreeTurn,
 } from "./matomezu"
@@ -68,9 +70,7 @@ const notices = Rpc.define({
   events: { [MESSAGE_EVENT]: { schema: Schema.Struct({ sessionID: Schema.String, message: Schema.String }) } },
 })
 
-type Context = {
-  location?: { directory?: string }
-  session: SessionApi
+type Context = UsageApi & {
   tool?: { hook(name: "execute.after", fn: (e: ToolAfterEvent) => Promise<void>): Promise<unknown> }
   mcp: { transform(fn: (draft: { set(name: string, server: McpServer): void }) => void): Promise<unknown> }
   rpc: {
@@ -112,6 +112,8 @@ export default {
       })
       .catch(() => undefined)
     const say: Say = async (sessionID, message) => rpc?.events.emit(MESSAGE_EVENT, { sessionID, message })
+    const usage = new AbortController()
+    void quietly(() => watchUsage(ctx, m, usage.signal))
     const stopWatch = startWatch(m)
     const stopOffscreen = startOffscreen(m)
     await ctx.session.hook("prompt", e => {
@@ -131,6 +133,7 @@ export default {
     await ctx.tool?.hook("execute.after", e => quietly(() => toolEdited(ctx.session, m, e, directory)))
     await ctx.session.hook("compaction", async e => onCompaction(e.sessionID))
     return () => {
+      usage.abort()
       stopWatch()
       stopOffscreen()
       void quietly(() => rpc?.dispose())
