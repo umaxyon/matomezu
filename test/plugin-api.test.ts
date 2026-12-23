@@ -148,6 +148,7 @@ test("matomezu が出す名前", () => {
     "NO_MODEL",
     "NO_NAME",
     "NO_OCCUPANT",
+    "NO_ON",
     "NO_ORIGIN",
     "NO_OUTERMOST",
     "NO_OUTSIDE_BINDER",

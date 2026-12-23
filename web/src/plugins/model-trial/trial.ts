@@ -1,6 +1,7 @@
 // モデル試験のレコード: 進行中の試験（trial。在る間だけ、常駐がその参加者の呼び出しの記録を持つ）と、
 // プログラム・モデル・effort の組ごとの結果（result）。印・点・判定は残さず、進みと断りから毎回答える（grade.ts）
 import { z } from "zod"
+import type { SubjectId } from "../../plugin-api"
 import { TRIAL_ITEMS, type TrialItem } from "./items"
 import { kit } from "./kit"
 
@@ -33,6 +34,8 @@ export const INTERRUPTIONS = ["stopped", "window-closed", "participant-left", "e
 const MODEL = z.string().min(1).max(80)
 export const EFFORT = z.string().min(1).max(40)
 
+const TICKET = "@matomezu/taskboard:ticket" satisfies SubjectId
+
 export const TRIAL = kit.defineSubject({
   id: "trial",
   title: "Model trial",
@@ -42,13 +45,24 @@ export const TRIAL = kit.defineSubject({
     id: z.string().min(1),
     participant: z.string().min(1), // 試験を受ける参加者（常駐が、この参加者の呼び出しを記録する）
     workroom: z.string().min(1), // 始めたときのワークルーム
+    project: z.string().min(1), // 試験用プロジェクト（試験を終えるときに消す）
+    ticket: z.string().min(1), // 試験のチケット（始めたとき、ワークルームの今の作業）
     program: z.string().min(1), // AI のプログラム（版は除く）
     model: MODEL,
     effort: EFFORT.optional(), // 分からないか、effort の無いモデルなら無い
     startedAt: z.string(),
     progress: ProgressSchema,
   }),
-  keys: { participant: { type: "text", of: t => t.participant } },
+  keys: { participant: { type: "text", of: t => t.participant }, ticket: { type: "text", of: t => t.ticket } },
+  // 試験のチケットの作業には、催促を送らない（手を止めた AI への催促は、試験を進める窓が行い、進みに残す）
+  aiNudgeRules: {
+    reads: [kit.name("trial")],
+    rulesFor: (_workroom, work, read) => {
+      const trying =
+        work.subject === TICKET && read.find(kit.name("trial"), [{ key: "ticket", eq: work.id }]).length > 0
+      return { merge: !trying, goOn: !trying, worktree: !trying }
+    },
+  },
 })
 export type Trial = z.output<typeof TRIAL.record>
 

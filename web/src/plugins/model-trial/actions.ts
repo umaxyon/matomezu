@@ -1,7 +1,7 @@
 // モデル試験を始める・進みを記録する・終えるアクション（利用者だけ。行うのは、試験を進める窓）。画面の履歴には入れない
 import { z } from "zod"
 import { idRef, NO_RECORD, REMOVED } from "../../plugin-api"
-import { aiProgramOf, PARTICIPANT } from "../base"
+import { aiProgramOf, PARTICIPANT, WORKROOM, workroomIn } from "../base"
 import { TRIAL_ITEMS } from "./items"
 import { kit } from "./kit"
 import {
@@ -20,7 +20,8 @@ import {
 export const TRIAL_START = kit.defineAction({
   id: "trial-start",
   title: "Start a model trial",
-  aiDescription: "Start a model trial for a participant that is in a workroom (only the user). Leave on out.",
+  aiDescription:
+    "Start a model trial for a participant that is in a workroom (only the user). project is the project of the trial and ticket its ticket, which is the current work of the workroom already. Refused when the workroom has a work to hand over, or a trial of the participant is running. Leave on out.",
   target: TRIAL.id,
   userOnly: true,
   history: false,
@@ -28,9 +29,13 @@ export const TRIAL_START = kit.defineAction({
     participant: idRef(z.string().min(1)),
     model: z.string().trim().min(1).max(80),
     effort: EFFORT.optional(),
+    project: idRef(z.string().min(1)),
+    ticket: idRef(z.string().min(1)),
   }),
   reads: args => [
     { subject: PARTICIPANT.id, id: args.participant },
+    // ワークルームは参加者のレコードで決まるので、種類で読む
+    { subject: WORKROOM.id, where: [], keysOnly: true },
     { subject: TRIAL.id, where: [{ key: "participant", eq: args.participant }] },
   ],
   run: (now, args, ctx) => {
@@ -40,10 +45,17 @@ export const TRIAL_START = kit.defineAction({
     if (!read.success || workroom === undefined) return { declined: "the participant is not in a workroom" }
     if (Object.keys(ctx.records?.[TRIAL.id] ?? {}).length > 0)
       return { declined: "a trial of the participant is running already" }
+    // 前の作業の引継ぎが残っていれば、試験の作業と混ざる。ほかの作業の途中なら、試験のチケットは今の作業にならない
+    const room = workroomIn({ record: (subject, id) => ctx.record?.(subject, id) }, workroom)
+    if (room === NO_RECORD || room.work?.id !== args.ticket)
+      return { declined: "the workroom is on other work: start the trial when it has no current work" }
+    if (room.handoffTarget) return { declined: "the workroom has a work to hand over: start the trial after that" }
     const trial: Trial = {
       id: ctx.newId(),
       participant: args.participant,
       workroom,
+      project: args.project,
+      ticket: args.ticket,
       program: aiProgramOf(read.data.ai),
       model: args.model,
       ...(args.effort === undefined ? {} : { effort: args.effort }),
@@ -53,6 +65,8 @@ export const TRIAL_START = kit.defineAction({
     return { next: trial, result: { trial: trial.id } }
   },
 })
+
+export type ArgsOfTrialStart = z.output<typeof TRIAL_START.args>
 
 export const TRIAL_STEP = kit.defineAction({
   id: "trial-step",
@@ -118,3 +132,4 @@ export const TRIAL_END = kit.defineAction({
     }
   },
 })
+export type ArgsOfTrialEnd = z.output<typeof TRIAL_END.args>
