@@ -48,6 +48,7 @@ export {
   type CodeSpan,
   ColorPicker,
   ColorRow,
+  ColorStand,
   CommitTextField,
   type CompactAnchor,
   CompactMarkdown,

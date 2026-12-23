@@ -109,6 +109,7 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Confirm dialog": "確認對話方塊",
   "@matomezu/base:Close dialog": "關閉對話方塊",
   "@matomezu/base:Choose a color": "選擇顏色",
+  "@matomezu/base:Any color": "任意顏色",
   "@matomezu/base:None": "無",
   "@matomezu/base:Saturation and brightness": "飽和度與亮度",
   "@matomezu/base:Hue": "色相",

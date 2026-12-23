@@ -634,6 +634,7 @@ test("matomezu/ui が出す名前", () => {
     "Choices",
     "ColorPicker",
     "ColorRow",
+    "ColorStand",
     "CommitTextField",
     "CompactMarkdown",
     "Confirm",

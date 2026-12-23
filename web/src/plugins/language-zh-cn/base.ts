@@ -109,6 +109,7 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Confirm dialog": "确认对话框",
   "@matomezu/base:Close dialog": "关闭对话框",
   "@matomezu/base:Choose a color": "选择颜色",
+  "@matomezu/base:Any color": "任意颜色",
   "@matomezu/base:None": "无",
   "@matomezu/base:Saturation and brightness": "饱和度和亮度",
   "@matomezu/base:Hue": "色相",

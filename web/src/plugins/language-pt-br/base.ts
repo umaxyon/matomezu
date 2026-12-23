@@ -113,6 +113,7 @@ export const PT_BR_BASE = {
   "@matomezu/base:Confirm dialog": "Caixa de diálogo de confirmação",
   "@matomezu/base:Close dialog": "Fechar caixa de diálogo",
   "@matomezu/base:Choose a color": "Escolher uma cor",
+  "@matomezu/base:Any color": "Qualquer cor",
   "@matomezu/base:None": "Nenhuma",
   "@matomezu/base:Saturation and brightness": "Saturação e brilho",
   "@matomezu/base:Hue": "Matiz",
