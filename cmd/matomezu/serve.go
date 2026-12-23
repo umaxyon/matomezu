@@ -23,6 +23,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/home"
 	"github.com/umaxyon/matomezu/internal/peer"
 	"github.com/umaxyon/matomezu/internal/plugin"
+	"github.com/umaxyon/matomezu/internal/ptyrun"
 	"github.com/umaxyon/matomezu/internal/server"
 	"github.com/umaxyon/matomezu/internal/storage"
 	"github.com/umaxyon/matomezu/web"
@@ -175,7 +176,11 @@ func (c *serveCmd) Run() error {
 	hub.SetCommand(typedName("matomezu"))
 	var programs []server.AIProgram
 	for _, p := range aiInstalls(typedName) {
-		programs = append(programs, server.AIProgram{ID: p.name, Title: p.title, Command: p.command, AsksHookTrust: p.asksHookTrust})
+		program := server.AIProgram{ID: p.name, Title: p.title, Command: p.command, AsksHookTrust: p.asksHookTrust}
+		if p.open != "" {
+			program.Open = &server.AIProgramOpen{Command: p.open, Here: ptyrun.Runs}
+		}
+		programs = append(programs, program)
 	}
 	hub.SetAIPrograms(programs)
 	hub.SetBackups(server.Backups{

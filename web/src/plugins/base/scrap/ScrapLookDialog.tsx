@@ -31,7 +31,7 @@ import { PAGE_UPDATE } from "../pages"
 import { canGrow, paperSize } from "../place/grow"
 import { PLACES_ON_RELEASE } from "../toolbox/release"
 import { useCanPlace } from "../toolbox/use-can-place"
-import { refusalMessage } from "../utils/refusal"
+import { refusalToast } from "../utils/refusal"
 import { fitView, moveHere } from "../zoom"
 import { useScrapFrame } from "./frame"
 import { SCRAP_LOOK, type ScrapLookArgs } from "./look"
@@ -208,8 +208,7 @@ function PlaceDialog({ scrap, onClose }: { scrap: Scrap | null; onClose: () => v
   const toggleGrows = () => {
     if (page === NO_PAGE) return
     const done = perform(PAGE_UPDATE.id, { grows: !growing }, { page: page.id })
-    if (!done.ok)
-      actions.showToast({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Variable page")) })
+    if (!done.ok) actions.showToast(refusalToast(catalog, done, kit.message("Variable page")))
   }
   return (
     <Dialog

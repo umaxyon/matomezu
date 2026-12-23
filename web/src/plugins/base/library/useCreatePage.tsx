@@ -9,10 +9,9 @@ import { useCatalog, useReadState } from "../../../ui/store-context"
 import { useActions } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import type { PAGE_ADD } from "../pages/page-add"
-import { refusalMessage } from "../utils"
 import { whenAnswered } from "../utils/performed"
-import { titleTaken } from "../utils/refusal"
 import { PAGE_CREATE, PAGE_CREATE_OVER } from "./page-create"
+import { libraryRefusalToast } from "./refused-toast"
 import { NOTHING_SHOWN } from "./shown-rows"
 import { LIBRARY_FOLDER, LIBRARY_PICKED } from "./state"
 import { openedFolderOf } from "./tree"
@@ -33,12 +32,7 @@ export function useCreatePage(): (folder: string, args: CreatePageArgs, then?: (
         : perform(PAGE_CREATE_OVER.id, { ...args, folder, replaces })
     whenAnswered(done, settled => {
       if (!settled.ok) {
-        const refused = kit.message("Could not create")
-        showToast(
-          titleTaken(settled)
-            ? { kind: "warn", message: refused, detail: { message: kit.message("The name is taken") } }
-            : { kind: "warn", message: refusalMessage(catalog, settled, refused) },
-        )
+        showToast(libraryRefusalToast(catalog, settled, kit.message("Could not create")))
         return then?.(false)
       }
       const made = settled.result.binder ?? settled.result.page

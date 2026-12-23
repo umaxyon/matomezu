@@ -4,7 +4,7 @@
 
 import type { CommandContext } from "../../../plugin-api"
 import { NOT_EDITING } from "../../../plugin-api"
-import { hasOpenedPage, refusalMessage, settingValue, whenPerformed } from "../../base"
+import { hasOpenedPage, refusalToast, settingValue, whenPerformed } from "../../base"
 import { NODE_ADD, NODE_REMOVE, NODE_UPDATE } from "./actions"
 import {
   ADDED_EDIT,
@@ -78,8 +78,8 @@ export const NODE_EDIT = kit.defineCommand({
 
 type CommandOps = Parameters<(typeof NODE_EDIT)["run"]>[1]
 // 断られたわけを知らせるトースト（認可ステップが止めたのでなければ、断られるのは紙に入らないとき）
-export const fitRefusal = (catalog: CommandContext["catalog"], done: Parameters<typeof refusalMessage>[1]) =>
-  ({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Does not fit on the paper")) }) as const
+export const fitRefusal = (catalog: CommandContext["catalog"], done: Parameters<typeof refusalToast>[1]) =>
+  refusalToast(catalog, done, kit.message("Does not fit on the paper"))
 
 type OpenedTree = NonNullable<ReturnType<typeof treeAt>>
 

@@ -8,14 +8,24 @@ import { TITLE_TAKEN } from "../../../core/entry-titles"
 export const deniedStep = (catalog: CoreCatalog, done: { reason: string; permission?: string | symbol }) =>
   done.reason === "denied" && typeof done.permission === "string" ? catalog.permissions.get(done.permission) : undefined
 
+// 断りの答えのうち、文言を決めるのに読む所
+interface RefusedAnswer {
+  reason: string
+  permission?: string | symbol
+  message?: MessageKey
+}
+
 // 認可ステップが止めたならそのステップの名前、run が画面の文言を添えて断ったならその文言、ほかの理由なら fallback（呼ぶ側がその操作で断られるわけを言う文言）
-export function refusalMessage(
-  catalog: CoreCatalog,
-  done: { reason: string; permission?: string | symbol; message?: MessageKey },
-  fallback: MessageKey,
-): MessageKey {
+export function refusalMessage(catalog: CoreCatalog, done: RefusedAnswer, fallback: MessageKey): MessageKey {
   return deniedStep(catalog, done)?.title ?? done.message ?? fallback
 }
+
+// 断りを知らせるトーストの値（文言は refusalMessage と同じ）。値を返すだけで、出すのは呼ぶ側の showToast
+export const refusalToast = (
+  catalog: CoreCatalog,
+  done: RefusedAnswer,
+  fallback: MessageKey,
+): { kind: "warn"; message: MessageKey } => ({ kind: "warn", message: refusalMessage(catalog, done, fallback) })
 
 // 同じフォルダの中に同じ名前の物が在って、断られたか
 export const titleTaken = (done: { ok: boolean; kind?: string | symbol }): boolean =>

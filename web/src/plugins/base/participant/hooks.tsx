@@ -14,7 +14,7 @@ import { useActions, useCoreCatalog, useUserSetting } from "../../../ui/view-hoo
 import { ANSWER_RECEIPT, type AnswerReceipt, isAnswerReceipt, type SheetOrReceipt } from "../answer-sheet/receipt"
 import { ANSWER_SHEET, type AnswerSheet } from "../answer-sheet/sheet"
 import { kit } from "../kit"
-import { refusalMessage } from "../utils/refusal"
+import { refusalToast } from "../utils/refusal"
 import { useNow } from "../utils/useNow"
 import {
   ADMIN_MARK,
@@ -179,14 +179,13 @@ export function useWorkroomActions(): WorkroomActions {
     const doing = perform as unknown as Do
     const settle = (done: ReturnType<Do>) => {
       if (!done.ok)
-        showToast({
-          kind: "warn",
-          message: refusalMessage(
+        showToast(
+          refusalToast(
             catalog,
             { reason: done.reason ?? "", ...(done.permission ? { permission: done.permission } : {}) },
             kit.message("Could not change the workroom"),
           ),
-        })
+        )
       return done.ok
     }
     return {
