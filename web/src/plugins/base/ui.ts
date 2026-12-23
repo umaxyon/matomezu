@@ -172,6 +172,7 @@ export { AddArtDialog, artIcon, artUiOf, artView, FigureCaption } from "./art/ui
 export {
   NO_PLUGIN_FILE,
   NOT_LOADED,
+  PluginImage,
   useAssetUrl,
   useImportAsset,
   useLoadedPluginFile,
@@ -378,6 +379,7 @@ export {
   useFilePasteAt,
 } from "./scrap/ui"
 export { type ScrollSurfaceRefs, useScrollSurface } from "./scroll-surface/ui"
+export { ServiceIconPicker, ServiceIconView } from "./service-icon/ui"
 export { ChoiceSetting, SettingLine, type SettingLineMode, SettingLinePlace, useRefusedLabel } from "./settings/ui"
 export { useContentHidden } from "./stage/ui"
 export {

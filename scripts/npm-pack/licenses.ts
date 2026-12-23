@@ -92,6 +92,7 @@ export function writeLicenses(out: string, packages?: Set<string>, target?: Targ
         section("Noto Emoji (excluding region flags) — Apache-2.0", join(root, "third_party/noto-emoji"), [
           "MATOMEZU.md",
         ]),
+        section("AWS icons — CC-BY-ND-2.0", join(root, "third_party/aws-icons"), ["MATOMEZU.md"]),
         section("Region flags", join(root, "third_party/noto-emoji/flags")),
       ]
     : []

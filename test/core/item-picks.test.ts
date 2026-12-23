@@ -20,6 +20,7 @@ import { BUILTIN_PARTS, CORE_CATALOG, pageTypeOf } from "../support"
 
 const ART = "@matomezu/base:art"
 const ART_IDS = ARTS.map(a => a.item.id)
+const SERVICE_ICON = "@matomezu/service-icon:shape-service-icon"
 const CAT = "@matomezu/art:shape-cat"
 
 // ビルトインの組の図面のタイプを、items（と slide）を書き換えた物にして組む
@@ -61,6 +62,7 @@ test("図面は印でシェイプを選び、組み上がった並びは、印�
     "@matomezu/class-er:shape-class",
     "@matomezu/class-er:shape-table",
     ...ART_IDS,
+    SERVICE_ICON,
     "@matomezu/rating:shape-rating",
     "@matomezu/scrap:shape-scrap-box",
     "@matomezu/line:connector-line",
@@ -84,6 +86,7 @@ test("印は、その場所に機能台帳の順で広げ、並べた物は二�
   expect(catalog.pageTypes.get(DRAWING)?.items.allowed).toEqual([
     CAT,
     ...ART_IDS.filter(id => id !== CAT),
+    SERVICE_ICON,
     "@ex/pictures:shape-whale",
     "@matomezu/line:connector-line",
   ])
@@ -146,11 +149,12 @@ test("スライドと背景の slide.allowed と slide.scaled は、どのタイ
       STAR,
       NUMBER_CIRCLE,
       ...ART_IDS,
+      SERVICE_ICON,
       "@matomezu/bundled-image:shape-bundled-image",
       "@matomezu/scrap:shape-scrap-box",
       ...SLIDE_SHAPES,
     ])
-    expect(slide?.scaled?.items).toEqual([LIST, ...BASIC_SHAPES, NUMBER_CIRCLE, ...ART_IDS])
+    expect(slide?.scaled?.items).toEqual([LIST, ...BASIC_SHAPES, NUMBER_CIRCLE, ...ART_IDS, SERVICE_ICON])
   }
 })
 
