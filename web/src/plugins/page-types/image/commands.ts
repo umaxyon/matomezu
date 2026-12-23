@@ -3,7 +3,7 @@
 // スクラップを作る: 右クリックした画像のページの、画像全体を倍率 1 で見るスクラップをスクラップトレイに入れる（base の scrap-cut）。画像のタイプでないページには出さない
 import type { ActionId } from "../../../plugin-api"
 import { NO_PAGE, type ScreenCommandContext } from "../../../plugin-api"
-import { refusalMessage, wholeScrapOf } from "../../base"
+import { refusalToast, wholeScrapOf } from "../../base"
 import { IMAGE, IMPORT_IMAGES_DIALOG, inImages } from "./image"
 import { kit } from "./kit"
 
@@ -57,7 +57,7 @@ export const SCRAP_MAKE = kit.defineScreenCommand({
       a.showToast(
         done.ok
           ? { kind: "success", message: kit.message("Put in the scrap tray") }
-          : { kind: "warn", message: refusalMessage(ctx.catalog, done, kit.message("Make a scrap")) },
+          : refusalToast(ctx.catalog, done, kit.message("Make a scrap")),
       )
     })
   },

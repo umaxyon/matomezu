@@ -14,7 +14,7 @@ import { useAnchorRef, useAnchorsScroll } from "../stand/anchor-context"
 import { OneLineText } from "../text/OneLineText"
 import { clampChars } from "../text/text"
 import { IconButton } from "../utils/IconButton"
-import { refusalMessage } from "../utils/refusal"
+import { refusalToast } from "../utils/refusal"
 import { shownTime } from "../utils/shown-time"
 import { Tip } from "../utils/Tip"
 import { MAIL_REMOVE } from "./actions"
@@ -136,7 +136,7 @@ export function RemoveChecked({ mails, onRemoved }: { mails: readonly Mail[]; on
     setAsking(false)
     const refused = mails.map(m => perform(MAIL_REMOVE.id, {}, { record: m.id })).find(done => !done.ok)
     if (refused && !refused.ok) {
-      showToast({ kind: "warn", message: refusalMessage(catalog, refused, kit.message("Could not remove the mail")) })
+      showToast(refusalToast(catalog, refused, kit.message("Could not remove the mail")))
       return
     }
     onRemoved()

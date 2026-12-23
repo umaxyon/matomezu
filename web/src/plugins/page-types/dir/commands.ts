@@ -7,7 +7,7 @@
 
 import type { CommandContext } from "../../../plugin-api"
 import { NOT_EDITING } from "../../../plugin-api"
-import { hasOpenedPage, refusalMessage, whenPerformed } from "../../base"
+import { hasOpenedPage, refusalToast, whenPerformed } from "../../base"
 import { FOLDER_CLOSE, FOLDER_SORT, NODE_ADD, NODE_REMOVE, NODE_UPDATE } from "./actions"
 import { DIR_KEY_SCOPE, NODE_SETTINGS_DIALOG } from "./dir"
 import { type AddAt, addAfter, addInto, afterRemove, nodeOf, type Order, parentOf, rowFrom, selectedIn } from "./edit"
@@ -16,8 +16,8 @@ import { dirRootOf, type Kind } from "./node"
 import { PENCIL_TOOL } from "./tools"
 
 // 断られたわけを知らせるトースト（認可ステップが止めたのでなければ、断られるのは紙に入らないとき）
-export const fitRefusal = (catalog: CommandContext["catalog"], done: Parameters<typeof refusalMessage>[1]) =>
-  ({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Does not fit on the paper")) }) as const
+export const fitRefusal = (catalog: CommandContext["catalog"], done: Parameters<typeof refusalToast>[1]) =>
+  refusalToast(catalog, done, kit.message("Does not fit on the paper"))
 
 // 開いているページと、その根（ディレクトリ構成図のページでなければ null）
 export function dirAt(ctx: CommandContext) {
@@ -54,7 +54,7 @@ const penciling = (ctx: CommandContext) =>
   ctx.stage.tool === PENCIL_TOOL.id && ctx.stage.editing === NOT_EDITING && dirAt(ctx) !== null
 
 // 断られたわけをトーストで知らせる
-const refused = (ctx: CommandContext, a: CommandActions, done: Parameters<typeof refusalMessage>[1]) =>
+const refused = (ctx: CommandContext, a: CommandActions, done: Parameters<typeof refusalToast>[1]) =>
   a.showToast(fitRefusal(ctx.catalog, done))
 
 // 足す所 at に、名前の空の kind を 1 つ足して選び、その場で名前を書き始める（閉じたフォルダの中なら先に開く。開けない・足せなければトーストで知らせる）

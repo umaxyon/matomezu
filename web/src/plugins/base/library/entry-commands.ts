@@ -13,7 +13,7 @@ import { kit } from "../kit"
 import { ENTRY_LOCK, ENTRY_UNLOCK } from "../lock"
 import { duplicateRefusal } from "../pages/commands"
 import { duplicatesPages } from "../pages/page-duplicate"
-import { refusalMessage } from "../utils/refusal"
+import { refusalToast } from "../utils/refusal"
 import { LIBRARY_ADD_PAGE_MENU } from "./commands"
 import {
   LIBRARY_NEW_BOOK_DIALOG,
@@ -168,7 +168,7 @@ const lockCommand = (
       const entry = lockSwitched(ctx, named, locked)
       if (entry === undefined) return
       const done = a.perform(action, { entry })
-      if (!done.ok) a.showToast({ kind: "warn", message: refusalMessage(ctx.catalog, done, kit.message(failed)) })
+      if (!done.ok) a.showToast(refusalToast(ctx.catalog, done, kit.message(failed)))
     },
     performsWith: (ctx, named) => {
       const entry = lockSwitched(ctx, named, locked)
@@ -229,7 +229,7 @@ export const LIBRARY_ENTRY_DUPLICATE = kit.defineScreenCommand({
 function trash(ctx: ScreenCommandContext, a: CommandActions, entry: string): void {
   const done = a.perform(ENTRY_TRASH.id, { entry })
   if (done.ok) a.updatePluginState(LIBRARY_PICKED, now => (now === entry ? NO_STATE : now))
-  else a.showToast({ kind: "warn", message: refusalMessage(ctx.catalog, done, kit.message("Could not move to trash")) })
+  else a.showToast(refusalToast(ctx.catalog, done, kit.message("Could not move to trash")))
 }
 
 // ゴミ箱に入れる: 書庫ホームかフォルダの直下の物。Delete キーからは、ブックやバインダの中の物なら、消す前に確かめるダイアログを開く（同じ範囲の同じキーは 1 つのコマンドにしか結べない。
@@ -290,7 +290,7 @@ function removeReferenceIn(
 ): void {
   const done = a.perform(LIBRARY_REFERENCE_REMOVE.id, at)
   if (done.ok) a.updatePluginState(LIBRARY_PICKED, now => (now === at.reference ? NO_STATE : now))
-  else a.showToast({ kind: "warn", message: refusalMessage(ctx.catalog, done, kit.message("Could not delete")) })
+  else a.showToast(refusalToast(ctx.catalog, done, kit.message("Could not delete")))
 }
 
 // 参照エントリの行の右クリックの「削除」: 確かめずに消す（指す先は変わらない）
@@ -343,8 +343,7 @@ export const LIBRARY_ENTRY_MOVE = kit.defineScreenCommand({
       typeof how === "object"
         ? a.perform(ENTRY_MOVE_OVER.id, { entry, into, index, replaces: how.replaces })
         : a.perform(ENTRY_MOVE.id, { entry, into, index, onConflict: how ?? "refuse" })
-    if (!done.ok)
-      return a.showToast({ kind: "warn", message: refusalMessage(ctx.catalog, done, kit.message("Could not move")) })
+    if (!done.ok) return a.showToast(refusalToast(ctx.catalog, done, kit.message("Could not move")))
     if (into !== openedIn(ctx)) a.updatePluginState(LIBRARY_PICKED, now => (now === entry ? NO_STATE : now))
   },
   // 引数を受け取らずに問われたら（押す前のボタンなど）、分からない
