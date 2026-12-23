@@ -154,6 +154,7 @@ export function useWorkroomRows(): readonly WorkroomRow[] {
   const admin = useAdminRoom()
   const ready = useParticipantReady()
   const live = useParticipantLive()
+  const denials = useMatomezuState(s => s.toolDenials)
   const calls = useParticipantCalls()
   // ビジターの窓には、shownToVisitors を書かない参加者のレコードを常駐が渡さない（いないのでなく、分からない）
   const unreached = isVisitor(useActor()) && catalog.subjects.get(PARTICIPANT.id)?.shownToVisitors !== true
@@ -161,8 +162,19 @@ export function useWorkroomRows(): readonly WorkroomRow[] {
     useShallow(s => Object.fromEntries(rooms.map(r => [r.id, workroomActivityOf(catalog, s.records, r.id)]))),
   )
   return useMemo(
-    () => workroomRows({ rooms, participants, admin, ready, live, calls, activities, ...(unreached && { unreached }) }),
-    [rooms, participants, admin, ready, live, calls, activities, unreached],
+    () =>
+      workroomRows({
+        rooms,
+        participants,
+        admin,
+        ready,
+        live,
+        denials,
+        calls,
+        activities,
+        ...(unreached && { unreached }),
+      }),
+    [rooms, participants, admin, ready, live, denials, calls, activities, unreached],
   )
 }
 

@@ -138,7 +138,6 @@ export interface ParticipantLive {
   readonly stalled?: true
   readonly waitingWakes?: number
   readonly askingPermission?: true
-  readonly toolDenied?: true
 }
 
 // 呼び出しの記録に、その値が無い（読む呼び出しでない・断られていない など）

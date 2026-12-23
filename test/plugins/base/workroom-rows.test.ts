@@ -38,6 +38,7 @@ const input = (over: Partial<Parameters<typeof workroomRows>[0]> = {}) => ({
   admin: undefined,
   ready: ["pa"],
   live: {},
+  denials: [],
   calls: {},
   activities: {},
   ...over,
@@ -174,8 +175,9 @@ test("許可を待っているかは、知らされた参加者の行だけが�
   const rows = workroomRows(input({ live: { pa: { askingPermission: true } } }))
   expect(rows.find(r => r.room.id === "a")?.askingPermission).toBe(true)
   expect(rows.find(r => r.room.id === "b")?.askingPermission).toBe(false)
-  expect(workroomRows(input({ live: { pa: { toolDenied: true } } })).find(r => r.room.id === "a")?.toolDenied).toBe(
-    true,
-  )
+  expect(
+    workroomRows(input({ denials: [{ id: "t1", participant: "pa", at: "t" }] })).find(r => r.room.id === "a")
+      ?.toolDenied,
+  ).toBe(true)
   expect(rows.find(r => r.room.id === "c")?.askingPermission).toBe(false)
 })

@@ -2,7 +2,7 @@ package server
 
 // 自動判定の断り: AI のプログラムの自動の判定（Claude Code の自動モードなど）がツールの使用を断ると、フックが POST /api/ai/tool-denied で知らせる。
 // AI が、断られたツールを最後にターンを終えたら、断られて止まったとする（ターンの終わりの知らせの lastTools と突き合わせる）。利用者を待っている様子の 1 つで、
-// 停滞・催促・会話のクリアの頼みを止め、窓に toolDenied と、止まった断りの並び（tool-denials。中身は載せない）を知らせる。
+// 停滞・催促・会話のクリアの頼みを止め、窓に、止まった断りの並び（tool-denials。中身は載せない）を知らせる。
 // 中身は、ダイアログを開いた窓が GET /api/tool-denials/{id} で読む。画面からは許せない（許すのは AI のプログラムの側）。
 //
 //   - 親の会話がツールを使い終えたら、止まっていないとする（サブエージェントのツールと、知らせでターンが始まっただけでは変えない）
@@ -39,7 +39,7 @@ type ToolDenialNote struct {
 
 // deniedLocked は、参加者 p が断られて止まっている断り（止まっていなければ nil。h.mu を持って呼ぶ）
 func (h *Hub) deniedLocked(p string) *toolDenial {
-	return h.stalls[p].deniedAt
+	return h.stalls[p].stoppedOn
 }
 
 // toolDenialsLocked は、断られて止まった参加者の断りの並び（古い順。h.mu を持って呼ぶ）
@@ -54,9 +54,8 @@ func (h *Hub) toolDenialsLocked() []ToolDenialNote {
 	return out
 }
 
-// toolDenialsChangedLocked は、参加者 p の止まった断りが変わったことを窓に知らせる（h.mu を持って呼ぶ）
-func (h *Hub) toolDenialsChangedLocked(p string) {
-	h.announceLive(p)
+// toolDenialsChangedLocked は、止まった断りが変わったことを窓に知らせる（h.mu を持って呼ぶ）
+func (h *Hub) toolDenialsChangedLocked() {
 	h.broadcast("tool-denials", h.toolDenialsLocked())
 }
 
@@ -66,14 +65,17 @@ func (h *Hub) setDeniedLocked(p string, denials []*toolDenial, at *toolDenial) {
 	if !ok && len(denials) == 0 {
 		return
 	}
-	was := st.deniedAt
-	st.denials, st.deniedAt = denials, at
+	was, stalled := st.stoppedOn, st.stalled
+	st.denials, st.stoppedOn = denials, at
 	if at != nil {
 		st.stalled = false
 	}
 	h.setStallLocked(p, st)
+	if stalled != st.stalled {
+		h.announceLive(p)
+	}
 	if was != at {
-		h.toolDenialsChangedLocked(p)
+		h.toolDenialsChangedLocked()
 	}
 }
 
@@ -111,7 +113,7 @@ func (h *Hub) HeardToolDenied(told aiwire.ToolDenied, now time.Time) {
 			continue
 		}
 		denials := append(slices.Clone(st.denials), &toolDenial{id: told.ID, at: now, call: told.Call, reason: told.Reason})
-		h.setDeniedLocked(p, denials[max(0, len(denials)-toolDenialsMax):], st.deniedAt)
+		h.setDeniedLocked(p, denials[max(0, len(denials)-toolDenialsMax):], st.stoppedOn)
 	}
 }
 

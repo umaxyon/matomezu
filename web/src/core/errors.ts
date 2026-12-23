@@ -273,7 +273,7 @@ export const ERRORS = {
   E456: 'usage tour {id}: {field} names {action}, whose target is the library, without readsPages: "meta" (a window does not hold the contents of every book, so the tour could not start)',
   E457: "usage tour {id}: {field} names {action}, which another plugin owns (a tour with scenes names the actions of its own plugin)",
   E458: "usage tour {id}: it makes its data with {action} more than once (what an action made is kept by its id)",
-  E459: "this window has no server to answer permission questions",
+  E459: "this window has no server for permission questions and refused tool uses",
   E460: "the server could not {request} the permission question {id}: {status}",
   E461: "the server could not {request} the refused tool use {id}: {status}",
 } as const
