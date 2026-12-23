@@ -4,7 +4,6 @@ import type { MessageKey } from "../../plugin-api"
 export const ES_DATA = {
   "@matomezu/data:Chart": "Gráfico",
   "@matomezu/data:Dataset": "Conjunto de datos",
-  "@matomezu/data:Datasets": "Conjuntos de datos",
   "@matomezu/data:No Data": "Sin datos",
   "@matomezu/data:Open": "Abrir",
   "@matomezu/data:Open dataset": "Abrir el conjunto de datos",
