@@ -138,6 +138,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:mail-watch",
       "@matomezu/base:join-request-watch",
       "@matomezu/network:pairing-request-watch",
+      "@matomezu/model-trial:trial-runner",
       "@matomezu/base:unreadable-notice",
       "@matomezu/base:edit-lock",
       "@matomezu/base:tool-picker",

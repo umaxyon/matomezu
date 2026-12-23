@@ -49,7 +49,7 @@
 //	                      {"ok"} か、直下に無ければ {"ok": false, "reason": "not-inside"}（何も書かない）  … 画面から
 //	POST /api/unreadable/if-off {"ids"} 追加プラグイン ids を無効にしたら読めない物のフォルダへ移る物と、依存先が足りなくなって止まる、今動いている追加プラグイン（書かない）。
 //	                      {"ok", "moved": [{"id", "kind", "holder", "code", "type"}], "stops": [id]} か、読めない物のフォルダの行が形に合わなければ {"ok": false, "reason": "broken", "stops"}  … 画面から
-//	POST /api/view        {"client", "view", "editLocks", "recordLocks", "recordNoteLocks", "bookNoteLocks", "opened", "focused", "seq", "lang"} 窓のカレントのステージが見ているもの（view）と、利用者が直している物（editLocks。
+//	POST /api/view        {"client", "view", "editLocks", "recordLocks", "recordNoteLocks", "bookNoteLocks", "tending", "opened", "focused", "seq", "lang"} 窓のカレントのステージが見ているもの（view）と、利用者が直している物（editLocks。
 //	                      ブックの id → 物の id の並び。AI のアクションがそれを変えるか消すなら断る。editlock.go）と、その窓がフォーカスされたか。
 //	                      seq は窓ごとに増やす番号で、受けたものより古い番号の view と editLocks は捨てる（届く順が入れ替わるため）。lang は窓の今の言語（window.go の UserLang）  … 画面から
 //	POST /api/hold        {"client", "entries"} 窓が中身を持つステージエントリ（ブックと、ブックの外のページ・バインダの id。hold.go）。{"pages": [{"id", "page", "version"}]}（その中の全部のページ。中身ごと）か、
@@ -483,7 +483,7 @@ func (o Options) data(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	records, counters := o.Hub.Records()
-	data := map[string]any{"pages": pages, "folders": folders, "settings": settings, "annotations": annotations, "records": records, "counters": counters, "plugins": plugins, "touched": o.Hub.Touched(), "participantCalls": o.Hub.ParticipantCalls(), "participantReady": o.Hub.ParticipantReady(), "participantLive": o.Hub.ParticipantLive(), "recordedCalls": o.Hub.RecordedCalls(), "unreadableBooks": unreadable, "pluginProblems": o.Hub.PluginProblems(), "pluginClosures": o.Hub.PluginClosures()}
+	data := map[string]any{"pages": pages, "folders": folders, "settings": settings, "annotations": annotations, "records": records, "counters": counters, "plugins": plugins, "touched": o.Hub.Touched(), "participantCalls": o.Hub.ParticipantCalls(), "participantReady": o.Hub.ParticipantReady(), "participantLive": o.Hub.ParticipantLive(), "recordedCalls": o.Hub.RecordedCalls(), "tendedRecords": o.Hub.TendedRecords(), "unreadableBooks": unreadable, "pluginProblems": o.Hub.PluginProblems(), "pluginClosures": o.Hub.PluginClosures()}
 	// 起動したときの移し替えは、知らせにつないだ窓（client を添えた読み）にだけ渡す（裏窓や、つながる前の確かめの読みには渡さず、取っておく）
 	if m := o.Hub.TakeStartMigrated(client); len(m) > 0 {
 		data["migrated"] = m
@@ -618,6 +618,7 @@ func (o Options) view(w http.ResponseWriter, r *http.Request) {
 		RecordNoteLocks map[string]map[string][]string `json:"recordNoteLocks"`
 		// 利用者が直しているブックのアノテーション（ブックかブックの外のバインダの id → アノテーションの id の並び。editlock.go）
 		BookNoteLocks map[string][]string `json:"bookNoteLocks"`
+		Tending       []string            `json:"tending"` // 窓が進めているレコードの id（tending.go）
 		// 窓のどこかのブックスクリーン（見えていない物も）のステージに開いているステージエントリの id（AI にゴミ箱に入れさせない。trash.go）
 		Opened []string `json:"opened"`
 		Lang   string   `json:"lang"` // 窓の今の言語（裏窓と AI のアクションの言語にする。window.go の UserLang）
@@ -625,7 +626,7 @@ func (o Options) view(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) || !o.ownClient(w, r, req.Client) {
 		return
 	}
-	if !o.Hub.SetView(req.Client, req.View, Locks{Edit: req.EditLocks, Records: req.RecordLocks, RecordAnnotations: req.RecordNoteLocks, BookAnnotations: req.BookNoteLocks}, req.Opened, req.Lang, req.Focused, req.Seq) {
+	if !o.Hub.SetView(req.Client, req.View, Locks{Edit: req.EditLocks, Records: req.RecordLocks, RecordAnnotations: req.RecordNoteLocks, BookAnnotations: req.BookNoteLocks, Tending: req.Tending}, req.Opened, req.Lang, req.Focused, req.Seq) {
 		http.Error(w, "unknown client", http.StatusNotFound)
 		return
 	}

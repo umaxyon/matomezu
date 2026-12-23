@@ -26,6 +26,7 @@ export const CONTROL_CENTER = kit.defineControlCenter({
     "@matomezu/favorites:favorite-remove",
     "@matomezu/model-trial:trial-start",
     "@matomezu/model-trial:trial-step",
+    "@matomezu/model-trial:trial-reply",
     "@matomezu/model-trial:trial-end",
     "@matomezu/base:print-preview-update",
     "@matomezu/base:page-create",

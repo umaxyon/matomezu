@@ -49,12 +49,18 @@ function ready() {
         workroom,
         start: { participant, model, ...(effort ? { effort } : {}) },
         projectName: "モデル試験",
-        ticket: { name: "試験", body: "本文" },
+        ticketName: "試験",
       }),
     )
   const trials = () => table<Trial>(TRIAL.id)
   const end = (args: Parameters<typeof cleanupSteps>[2] = { refusals: {} }) =>
-    bulk(cleanupSteps(trials()[0] as Trial, { record: (kind, id) => records(kind)[id] ?? "none" }, args))
+    bulk(
+      cleanupSteps(
+        trials()[0] as Trial,
+        { record: (kind, id) => records(kind)[id] ?? "none", find: kind => Object.values(records(kind)) },
+        args,
+      ),
+    )
   return {
     perform,
     participant,

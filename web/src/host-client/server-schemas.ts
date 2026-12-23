@@ -311,6 +311,8 @@ const RecordedCallFieldsSchema = z.object({
   detail: z.string().optional(),
   at: z.number().int().optional(),
 })
+// どこかの窓が進めているレコードの id の知らせ
+export const TendedRecordsSchema = z.object({ records: z.array(z.string()) })
 export const RecordedCallSchema = z.object({ record: z.string(), call: RecordedCallFieldsSchema.optional() })
 // 常駐が知らせる warning 1 つ（core/warnings.ts の Warning。番号は表に在る物だけ）
 const WarningSchema = z.object({
@@ -378,6 +380,7 @@ export const DataSchema = z.object({
   hostPeers: HostPeersSchema.optional(),
   participantLive: z.record(z.string(), ParticipantLiveFieldsSchema).optional(),
   recordedCalls: z.record(z.string(), z.array(RecordedCallFieldsSchema)).optional(), // 古い常駐は送らない
+  tendedRecords: z.array(z.string()).optional(), // 古い常駐は送らない
 })
 // build は常駐の版とデータの形の番号（移し替えの数）と、データを入れ替えた印（入れ替えたことが無ければ無い）。build の無い hello もある
 const BuildSchema = z.object({

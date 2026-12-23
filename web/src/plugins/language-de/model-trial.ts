@@ -8,5 +8,6 @@ export const DE_MODEL_TRIAL = {
   "@matomezu/model-trial:Model trial result": "Ergebnis des Modelltests",
   "@matomezu/model-trial:Start a model trial": "Modelltest starten",
   "@matomezu/model-trial:Record the progress of a model trial": "Fortschritt eines Modelltests festhalten",
+  "@matomezu/model-trial:Reply in a model trial": "Im Modelltest antworten",
   "@matomezu/model-trial:End a model trial": "Modelltest beenden",
 } as const satisfies Partial<Record<MessageKey, string>>

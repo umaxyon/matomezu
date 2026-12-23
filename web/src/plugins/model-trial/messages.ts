@@ -13,5 +13,6 @@ export const MODEL_TRIAL_MESSAGES = defineMessages({
     en: "Record the progress of a model trial",
     ja: "モデル試験の進みを記録する",
   },
+  "Reply in a model trial": { en: "Reply in a model trial", ja: "モデル試験で返信する" },
   "End a model trial": { en: "End a model trial", ja: "モデル試験を終える" },
 })
