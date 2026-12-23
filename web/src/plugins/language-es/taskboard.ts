@@ -277,7 +277,6 @@ export const ES_TASKBOARD = {
     "Cambiado en otro lugar. Abra la configuración de nuevo",
   "@matomezu/taskboard:Cancel": "Cancelar",
   "@matomezu/taskboard:Save": "Guardar",
-  "@matomezu/taskboard:Project info": "Información del proyecto",
   "@matomezu/taskboard:Release notes": "Notas de la versión",
   "@matomezu/taskboard:write release note": "Escribir una línea de las notas de la versión",
   "@matomezu/taskboard:kept release note line": "Línea de nota de versión de un ticket eliminado",

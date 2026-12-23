@@ -83,5 +83,5 @@ export const BUILTIN = [
   LANGUAGE_PT_BR_PLUGIN,
 ] as const
 
-// ビルトインのインスタンスの、コントロールセンター（画面とエンジンが同じものを使う）
+// ビルトインのインスタンスの、コントロールセンター（エンジンとテストが読む。画面は plugins/ui.ts の同じ値を読む）
 export const BUILTIN_CONTROL_CENTER = CONTROL_CENTER.id
