@@ -69,3 +69,23 @@ func TestPluginCommandsAreTheUsers(t *testing.T) {
 		}
 	}
 }
+
+// 確認の要る AI のプログラムには、初めて入れるときだけ訊き、はいのときだけ入れる
+func TestPluginAsksBeforeTheFirstInstall(t *testing.T) {
+	for _, c := range []struct {
+		name, ask, installed string
+		answer               bool
+		asked, refused       bool
+	}{
+		{"first, yes", "ok?", "", true, true, false},
+		{"first, no", "ok?", "", false, true, true},
+		{"an update", "ok?", "1.0.0", false, false, false},
+		{"nothing to ask", "", "", false, false, false},
+	} {
+		asked := false
+		err := aiPlugin{name: "a", program: "a", askFirst: c.ask}.mayInstall(c.installed, func(string) bool { asked = true; return c.answer })
+		if asked != c.asked || (err != nil) != c.refused {
+			t.Errorf("%s: asked %v, %v", c.name, asked, err)
+		}
+	}
+}
