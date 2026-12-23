@@ -9,7 +9,7 @@ export const EDIT_TOOL = kit.defineTool({
     kit.name("step-update"),
     kit.name("step-remove"),
     kit.name("step-move"),
-    kit.name("steps-wrap"),
+    kit.name("step-wrap"),
     kit.name("step-unwrap"),
     kit.name("section-add"),
     kit.name("lifeline-add"),

@@ -39,7 +39,7 @@ export const SEQUENCE_PLUGIN = defineBuiltin(
       actions.STEP_UPDATE,
       actions.STEP_REMOVE,
       actions.STEP_MOVE,
-      actions.STEPS_WRAP,
+      actions.STEP_WRAP,
       actions.STEP_UNWRAP,
       actions.SECTION_ADD,
       actions.LIFELINE_ADD,
@@ -102,7 +102,7 @@ declare module "../../../core/catalog" {
     "@matomezu/sequence:step-update": typeof actions.STEP_UPDATE
     "@matomezu/sequence:step-remove": typeof actions.STEP_REMOVE
     "@matomezu/sequence:step-move": typeof actions.STEP_MOVE
-    "@matomezu/sequence:steps-wrap": typeof actions.STEPS_WRAP
+    "@matomezu/sequence:step-wrap": typeof actions.STEP_WRAP
     "@matomezu/sequence:step-unwrap": typeof actions.STEP_UNWRAP
     "@matomezu/sequence:section-add": typeof actions.SECTION_ADD
     "@matomezu/sequence:lifeline-add": typeof actions.LIFELINE_ADD

@@ -182,3 +182,43 @@ test("番号を振ると字の頭に付く", () => {
   const l = lay(of(["a", "b"], [call("1", "a", "b", "送る")]), { numbers: true })
   expect(l.arrows[0]?.lines[0]?.runs.map(r => r.text).join("")).toBe("1. 送る")
 })
+
+test("1 本に付けた補足は、どのライフラインでも、どんなに長くても、隣の縦の線にかからず、図の左右の端からも出ない", () => {
+  const names = ["a", "b", "c", "d", "e"]
+  for (const count of [2, 3, 5])
+    for (const length of [1, 12, 40, 120])
+      for (const from of names.slice(0, count)) {
+        const remark: Step = { kind: "remark", id: "r", from, caption: "字".repeat(length) }
+        const l = lay(of(names.slice(0, count), [call("s", "a", "b"), remark]))
+        const r = l.remarks[0]!
+        for (const h of l.heads) if (h.id !== from) expect(h.cx > r.x && h.cx < r.x + r.w).toBe(false)
+        expect(r.x).toBeGreaterThanOrEqual(MARGIN)
+        expect(r.x + r.w).toBeLessThanOrEqual(PAPER.w - MARGIN)
+      }
+})
+
+test("1 本に付けた補足が 3 行で収まらなければ間を広げる。広げるのは紙 1 枚の幅に収まる間だけで、右へ増える紙でも紙をまたがせない", () => {
+  const names = ["a", "b", "c", "d", "e", "f"]
+  const right = { left: false, right: true, up: false, down: true }
+  const note = (from: string, length: number): Step => ({
+    kind: "remark",
+    id: from,
+    from,
+    caption: "字".repeat(length),
+  })
+  const three = (length: number) => lay(of(["a", "b", "c"], [note("b", length)]))
+  expect(gap(three(30), 0)).toBe(gap(three(1), 0))
+  expect(gap(three(50), 0)).toBeGreaterThan(gap(three(1), 0))
+  expect(three(50).remarks[0]!.lines).toHaveLength(3)
+  for (const grow of [NO_GROW, right] as const)
+    for (let count = 2; count <= 6; count++) {
+      const l = lay(
+        of(
+          names.slice(0, count),
+          names.slice(0, count).map(n => note(n, 70)),
+        ),
+        { grow },
+      )
+      expect(Math.max(...l.heads.map(h => h.x + h.w))).toBeLessThanOrEqual(PAPER.w - MARGIN)
+    }
+})

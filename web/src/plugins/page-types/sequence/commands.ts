@@ -13,7 +13,7 @@ import {
   STEP_REMOVE,
   STEP_UNWRAP,
   STEP_UPDATE,
-  STEPS_WRAP,
+  STEP_WRAP,
 } from "./actions"
 import { altWith } from "./edit"
 import { kit } from "./kit"
@@ -170,14 +170,14 @@ const wrapCommand = <
 ) =>
   kit.defineCommand({
     id,
-    performs: [STEPS_WRAP.id],
+    performs: [STEP_WRAP.id],
     permissionScope: "opened-page",
     title,
     run: (ctx, a) => {
       const open = sequenceAt(ctx)
       if (!open) return
       const steps = selectedSteps(open.data, ctx.stage.selection)
-      const done = a.perform(STEPS_WRAP.id, { steps, kind }, { page: open.page.id })
+      const done = a.perform(STEP_WRAP.id, { steps, kind }, { page: open.page.id })
       if (!done.ok) return cannot(ctx, a, done)
       whenPerformed(done, made => {
         a.select([made.step])
