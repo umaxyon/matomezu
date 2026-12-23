@@ -140,17 +140,18 @@ func TestLentStallNoticeWaitsForTheLine(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		result string
-		limits WakeLimits
+		ended  bool // 取りに来ないまま、起こされたターンが終わった
 		want   int
 	}{
-		{aiwire.WakeWoken, WakeLimits{}, 1},
-		{aiwire.WakeFailed, WakeLimits{}, 0},
-		{aiwire.WakeAbsent, WakeLimits{}, 0},
-		{aiwire.WakeHeld, WakeLimits{}, 0},
+		{aiwire.WakeWoken, false, 1},
+		{aiwire.WakeWoken, true, 0},
+		{aiwire.WakeFailed, false, 0},
+		{aiwire.WakeAbsent, false, 0},
+		{aiwire.WakeHeld, false, 0},
 	} {
 		w := newWorkingAI(t)
 		w.stall()
-		line := w.hub.OpenWakesWith("100", "", "", c.limits)
+		line := w.hub.OpenWakesWith("100", "", "", WakeLimits{})
 		var id string
 		for range 5 { // 作業が替わった知らせの後ろに居る
 			it, ok := w.hub.nextWake(line, time.Now())
@@ -166,6 +167,11 @@ func TestLentStallNoticeWaitsForTheLine(t *testing.T) {
 		w.startTurn()
 		w.want(c.result+": queued while lent", w.queued(stallText), 1)
 		w.hub.AckWake(line.id, id, c.result, time.Now())
+		if c.ended {
+			if err := w.hub.HeardHookEvent("SA", aiProgram{}, aiwire.EventTurnEnded, hookTool{}, time.Now()); err != nil {
+				t.Fatal(err)
+			}
+		}
 		w.want(c.result+": on the next reply", strings.Count(noticeOf(t, w.url, w.id), stallText), c.want)
 		w.want(c.result+": left in the queue", w.queued(stallText), 0)
 	}

@@ -8,9 +8,10 @@ package server
 import "slices"
 
 // untouched は、知らせ it を、まだ AI に何も渡していないか。通り道に貸している物・「届いた」だけを渡した物・決まり文で会話を起こした物は、
-// AI が中身を取りに来るので違う。呼び出しの結果に載せて、渡ったかを確かめている物も違う
+// AI が中身を取りに来るので違う。呼び出しの結果に載せて、渡ったかを確かめている物も違う。
+// 起こしたのに取りに来ないままターンが終わった物（unread）は、渡していない物とする
 func (it wakeItem) untouched() bool {
-	return !it.passing() && !it.pointed && it.wokenAt.IsZero()
+	return !it.passing() && (it.unread || (!it.pointed && it.wokenAt.IsZero()))
 }
 
 // passing は、知らせ it を渡している途中か（通り道に貸しているか、呼び出しの結果に載せて渡ったかを確かめている）。
@@ -81,9 +82,9 @@ func (h *Hub) mergeNudgeSpentLocked(it wakeItem) bool {
 	return !nudge || work == nil || *work != it.mergeOf.Work
 }
 
-// replaceNudgeLocked は、催促 it をキューに入れる。同じ種類の、まだ渡していない古い催促は、代わりに外す（h.mu を持って呼ぶ）
+// replaceNudgeLocked は、催促 it をキューに入れる。同じ種類の古い催促は、渡している途中の物のほかは、中身が渡っていないので代わりに外す（h.mu を持って呼ぶ）
 func (h *Hub) replaceNudgeLocked(it wakeItem) {
-	older := func(was wakeItem) bool { return was.kind == it.kind && was.untouched() }
+	older := func(was wakeItem) bool { return was.kind == it.kind && !was.passing() }
 	if q := h.wakeQueue[it.participant]; slices.ContainsFunc(q, older) {
 		h.putWakesLocked(it.participant, slices.DeleteFunc(slices.Clone(q), older))
 	}

@@ -95,7 +95,7 @@ export const FOLLOW_WORK_CHANGED: FollowStepDef = {
       hostMessages.push({
         workroom: room.id,
         text: workChangeText(now, from, to, idle, former("your workroom"), !!was && target === was),
-        ifReplaced: replacedChangeText(from, to, former("your workroom")),
+        ifReplaced: { about: "work", text: replacedChangeText(from, to, former("your workroom")) },
         ...(now.kind === "working" ? { briefing: "work" as const, request: "actor" as const } : {}),
       })
       const toldFrom = was && !unannounced(was) ? from : ""
