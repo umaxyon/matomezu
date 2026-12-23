@@ -15,7 +15,7 @@ import { NO_SERVICE_ICON, refusalMessage } from "../../base"
 import { ActionButton, Dialog, Form, Problem, ServiceIconPicker } from "../../base/ui"
 import { LIFELINE_UPDATE } from "./actions"
 import styles from "./FigureDialog.module.css"
-import { type Figure, figureShapes } from "./figure"
+import { type Figure, figureShapes, sameFigure } from "./figure"
 import { kit } from "./kit"
 import { sequenceOf } from "./steps"
 
@@ -36,6 +36,7 @@ export function FigureDialog({ args, onClose }: DialogProps<{ page: string; life
   const shape = figure && "shape" in figure ? figure.shape : undefined
   const service = figure && "serviceIcon" in figure ? figure.serviceIcon : NO_SERVICE_ICON
   const submit = () => {
+    if (sameFigure(figure, lifeline.figure)) return onClose()
     const done = perform(LIFELINE_UPDATE.id, { lifeline: lifeline.id, figure: figure ?? null }, { page: page.id })
     if (done.ok) onClose()
     else setRefused(refusalMessage(catalog, done, kit.message("Does not fit on the paper")))

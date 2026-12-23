@@ -1,7 +1,9 @@
 // シーケンス図のページ（@matomezu/sequence）: 作ってすぐは名前の箱 2 つと矢印 1 本。足して書く・線から線へ引いて結ぶ・動かして並べ替える・消して元に戻す
 import { expect, type Page, test } from "./fixtures"
+import { footerMenu } from "./helpers/footer-menu"
 import { newBook } from "./helpers/new-book"
 import { paper, settled } from "./helpers/paper"
+import { pickInFooterMenu } from "./helpers/stage-menu"
 import { openFirstBook } from "./helpers/url"
 
 const steps = (page: Page) => paper(page).locator("[data-step]")
@@ -133,12 +135,17 @@ test("フッタの「くり返し」を押して矢印の上から縦に引く�
   await expect(steps(page)).toHaveCount(2)
   const loop = page.getByRole("button", { name: "くり返し", exact: true })
   const area = paper(page).locator("[data-draw-area]")
-  await loop.click()
+  const press = () =>
+    pickInFooterMenu(page, async () => {
+      await footerMenu(page)
+      return loop
+    })
+  await press()
   await expect(loop).toHaveAttribute("aria-pressed", "true")
   await expect(area).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(area).toHaveCount(0)
-  await loop.click()
+  await press()
   const first = (await steps(page).nth(0).boundingBox())!
   const second = (await steps(page).nth(1).boundingBox())!
   await page.mouse.move(first.x + 30, first.y + first.height / 2)
@@ -152,6 +159,21 @@ test("フッタの「くり返し」を押して矢印の上から縦に引く�
   await expect(paper(page).getByText("3 回まで")).toBeVisible()
   await expect(steps(page)).toHaveCount(3)
   await expect(area).toHaveCount(0)
+  // 何も無い所を引くと、空の分岐が置かれ、1 つ目の区切りの字から書ける
+  await pickInFooterMenu(page, async () => {
+    await footerMenu(page)
+    return page.getByRole("button", { name: "分岐", exact: true })
+  })
+  const sheet = (await paper(page).boundingBox())!
+  await page.mouse.move(sheet.x + 200, sheet.y + 420)
+  await page.mouse.down()
+  await page.mouse.move(sheet.x + 240, sheet.y + 470, { steps: 5 })
+  await expect(paper(page).locator("[data-drop-line]")).toBeVisible()
+  await page.mouse.up()
+  await expect(paper(page).getByRole("textbox", { name: "字" })).toBeFocused()
+  await page.keyboard.type("在庫がある")
+  await page.keyboard.press("Enter")
+  await expect(paper(page).getByText("在庫がある")).toBeVisible()
 })
 
 test("名前の箱の右クリックから、シェイプの絵の下に名前を描く形に替え、箱に戻せる", async ({ page }) => {

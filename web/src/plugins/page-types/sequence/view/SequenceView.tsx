@@ -32,7 +32,7 @@ import {
   useStage,
   useStageArea,
 } from "../../../../plugin-api/ui"
-import { ART_TOKENS, growOf, NO_DRAFT, NO_GROW, pageContext, whenPerformed } from "../../../base"
+import { growOf, NO_DRAFT, NO_GROW, pageContext, whenPerformed } from "../../../base"
 import {
   NO_SWATCHES,
   NO_WRITING,
@@ -71,7 +71,7 @@ import {
   selectedIn,
   slotAt,
 } from "../select"
-import { LIFELINE_CONTEXT, NAME_FILL, SEQUENCE_CONTEXT, STEP_CONTEXT } from "../sequence"
+import { FIGURE_FILL, LIFELINE_CONTEXT, NAME_FILL, SEQUENCE_CONTEXT, STEP_CONTEXT } from "../sequence"
 import { isArrow, sequenceOf } from "../steps"
 import { captionOf, withCaption } from "../texts"
 import { EDIT_TOOL } from "../tools"
@@ -138,6 +138,7 @@ const Body = memo(function Body({
   // 変更を始めてよいか（認可ステップが止めていれば始めない）
   const where = page ? { page: page.id } : undefined
   const addable = useAllowed(STEP_ADD.id, where).ok
+  const wrappable = useAllowed(STEP_WRAP.id, where).ok
   const editable = useAllowed(STEP_UPDATE.id, where).ok
   const movable = useAllowed(STEP_MOVE.id, where).ok
   const lifelineEditable = useAllowed(LIFELINE_UPDATE.id, where).ok
@@ -150,7 +151,7 @@ const Body = memo(function Body({
   const drawn = frameDrawn(usePluginState(kit, FRAME_DRAW), stage, page?.id ?? NO_PAGE) // 引いて置く囲みの種類
   const endDraw = useResetPluginState(kit, FRAME_DRAW)
   const figured = selected?.kind === "lifeline" && selected.lifeline.figure !== undefined
-  const swatches = useSwatches(usePageTheme(), figured ? ART_TOKENS[0] : NAME_FILL) // 色のスタンドに並べる色
+  const swatches = useSwatches(usePageTheme(), figured ? FIGURE_FILL : NAME_FILL) // 色のスタンドに並べる色
   const writing = writingCaption({ stage }) && selected !== undefined
   const caption = useInPlaceInput(kit, SEQUENCE_DRAFT, {
     target: selected?.id ?? NO_WRITING,
@@ -428,7 +429,7 @@ const Body = memo(function Body({
           style={{ left: laid.extent.x, top: line.y - 1, width: laid.extent.w, height: 3 }}
         />
       )}
-      {drawn && (
+      {drawn && (wrappable || addable) && (
         <div
           className={styles.drawArea}
           data-draw-area
