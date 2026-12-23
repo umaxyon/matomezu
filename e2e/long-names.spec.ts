@@ -2,6 +2,7 @@
 import { expect, type Locator, type Page, test } from "./fixtures"
 import { aiPerform, fullIds, joinParticipant } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
+import { linesOf } from "./helpers/lines"
 import { directTab, tellStand } from "./helpers/note"
 import { onPaper } from "./helpers/paper"
 import { addProject, boardEntered } from "./helpers/taskboard"
@@ -9,13 +10,6 @@ import { bookScreen, CONTROL_CENTER_URL, openFirstBook, placeUrl } from "./helpe
 
 const NOW = "2026-12-16T00:00:00.000Z"
 const widthOf = async (l: Locator) => (await l.boundingBox())!.width
-// 字が何行で描かれているか
-const linesOf = (l: Locator) =>
-  l.evaluate(el => {
-    const range = document.createRange()
-    range.selectNodeContents(el)
-    return new Set([...range.getClientRects()].filter(r => r.width > 1).map(r => Math.round(r.bottom))).size
-  })
 
 test("クエスチョンの左の並びは、問いの題名が長くても広がらない", async ({ page }) => {
   await page.goto(CONTROL_CENTER_URL)
