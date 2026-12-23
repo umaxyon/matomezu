@@ -12,7 +12,7 @@ const REPO = resolve(import.meta.dir, "../../..")
 
 // Codex のアカウントに付いてくるプラグイン（利用者の Google Drive や公開のページに書き出す物がある）。機能の切り替えでは消えないので、名指して切る
 const ACCOUNT_PLUGINS = [
-  "gmail", "google-calendar", "google-contacts", "google-drive", "openai-templates", "pages",
+  "audiogen", "gmail", "google-calendar", "google-contacts", "google-drive", "openai-templates", "pages",
   "plugin-management", "sites", "video-tool", "visualize", "work-pets",
 ]
 const NO_ACCOUNT = [
