@@ -258,7 +258,7 @@ test("再開の会話に担当の番号・ワークルーム・Git方式・確�
     expect(restoredWork(s.replace(key, ""), "abcdef01-2345")).toBe(false)
 })
 
-test("low と従来設定を別々に起動し、指定したモデルと effort を記録する", () => {
+test("low と medium を別々に起動し、指定したモデルと effort を記録する", () => {
   expect(select(["haiku-low", "claude-weak", "luna-low", "codex-weak"])).toHaveLength(4)
   const haiku = models.get("haiku-low")!
   const args = haiku.command({ claudePlugin: "test" } as Lab)
