@@ -6,7 +6,7 @@
 import { type FollowStepDef, NO_RECORD, NO_WORKROOM, REMOVED } from "../../../plugin-api"
 import { adminWorkroom, READS_ADMIN, READS_WORKROOM_KEYS, recordIn } from "../../base"
 import { workroomsOf } from "../by"
-import { inWorkingLane, PROJECT } from "../project"
+import { inWorkingLane, isTrialProject, PROJECT } from "../project"
 import { TICKET, type Ticket } from "../ticket/ticket"
 import { currentWorksOf, NO_TICKET, READS_CURRENT_WORK, ticketText } from "./work"
 
@@ -35,7 +35,8 @@ export const NOTICE_ASSIGNEES: FollowStepDef<typeof TICKET.id> = {
       const work = works.find(c => c.id === w)?.ticket ?? NO_TICKET
       return project !== NO_RECORD && inWorkingLane(project, after.lane) && (work === NO_TICKET || work === after.id)
     }
-    const admin = adminWorkroom(ctx)
+    // 試験用プロジェクトのチケットの事は、管理者に知らせない
+    const admin = isTrialProject(project) ? NO_WORKROOM : adminWorkroom(ctx)
     const lines = new Map<string, string[]>()
     const tell = (w: string, text: string) => lines.set(w, [...(lines.get(w) ?? []), text])
     // 今の作業になるワークルームは、作業が替わった知らせが本人と管理者へ届くので、どちらへも送らない

@@ -29,6 +29,7 @@ test("窓が見ているものと、窓がフォーカスされたことと、�
       recordLocks: {},
       recordNoteLocks: {},
       bookNoteLocks: {},
+      tending: [],
       opened: ["b1"],
       lang: "ja",
       focused: true,
@@ -47,6 +48,7 @@ test("窓が見ているものと、窓がフォーカスされたことと、�
       recordLocks: {},
       recordNoteLocks: {},
       bookNoteLocks: {},
+      tending: [],
       opened: ["b1"],
       lang: "ja",
       focused: false,
@@ -60,6 +62,7 @@ test("窓が見ているものと、窓がフォーカスされたことと、�
       recordLocks: {},
       recordNoteLocks: {},
       bookNoteLocks: {},
+      tending: [],
       opened: ["b1"],
       lang: "ja",
       focused: true,
@@ -235,4 +238,17 @@ test("窓の中だけの書き込みの間は、窓の中だけで作ったペ�
   await flush()
   expect(JSON.stringify(s.sent.slice(from))).not.toContain(page)
   expect(s.store.state.getState().pages[page]).toBeUndefined()
+})
+
+test("窓が進めているレコードを常駐に知らせ、どこかの窓が進めているレコードを常駐から受ける", async () => {
+  const s = await connected()
+  s.store.setTending("a", ["t1", "t2"])
+  s.store.setTending("b", ["t2"])
+  await flush()
+  expect(s.sent.at(-1)).toMatchObject({ tending: ["t1", "t2"] })
+  s.store.setTending("a", [])
+  await flush()
+  expect(s.sent.at(-1)).toMatchObject({ tending: ["t2"] })
+  s.emit("tended-records", { records: ["t2", "t9"] })
+  expect(s.store.state.getState().tendedRecords).toEqual(["t2", "t9"])
 })

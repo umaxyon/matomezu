@@ -151,7 +151,7 @@ import { TOOL_ICONS, TOOL_SWITCH } from "./tool-switch/ui"
 import { TOOLBOX } from "./toolbox/ui"
 import { TOUR_HOST } from "./tour-run/ui"
 import { STALE_BUILD, UPDATE_CATEGORY } from "./update/ui"
-import { USAGE_TOUR_DIALOG_VIEWS, USAGE_TOUR_ICONS } from "./usage-tour/ui"
+import { USAGE_TOUR_DIALOG_SLOTS, USAGE_TOUR_DIALOG_VIEWS, USAGE_TOUR_ICONS } from "./usage-tour/ui"
 import { WAIT_NUDGE_ACTIONS } from "./wait-nudge/ui"
 import type { WideSearchModeProps } from "./wide-search/ui"
 import { FULL_TEXT_MODE, WIDE_SEARCH_TAB } from "./wide-search/ui"
@@ -414,7 +414,7 @@ export {
 export { usePlacesOnRelease } from "./toolbox/ui"
 export { NO_TOUR_DATA, useStartTour, useTourMade, useWindowOnlyWrites } from "./tour-run/ui"
 // 使い方のツアーの絵: 列挙 tour-picture の値に結ぶ、スキンの明暗で描き分ける絵
-export { TourPicture, useStartTourValue } from "./usage-tour/ui"
+export { TourPicture, UsageTourRow, useStartTourValue } from "./usage-tour/ui"
 export {
   defineWideSearchMode,
   useWideSearch,
@@ -593,7 +593,7 @@ export const BASE_UI = definePluginUi(BASE, {
     ...MAIL_DIALOG_VIEWS,
     ...IMAGE_ATTACH_DIALOG_VIEWS,
   },
-  dialogSlots: PARTICIPANT_DIALOG_SLOTS,
+  dialogSlots: { ...PARTICIPANT_DIALOG_SLOTS, ...USAGE_TOUR_DIALOG_SLOTS },
   settingViews: { ...BOOK_LOOK_SETTING_VIEWS, ...PRINT_PREVIEW_SETTING_VIEWS, ...STAGE_SETTING_VIEWS },
   userSettingViews: USER_SETTING_VIEWS,
   slots: ARRANGED_SLOTS,
@@ -733,6 +733,7 @@ declare module "../../core/catalog" {
     // ようこそのダイアログの、参加者の下に足す物（participant/WelcomeDialog.tsx）。受け入れた参加者の id と、ダイアログの主ボタンを受け持つ間に呼ぶ takePrimary
     // （返す関数で手放す。受け持つ物がある間は［閉じる］を主ボタンにしない）
     "@matomezu/base:participant-welcome-extras": { participant: string; takePrimary: () => () => void }
+    "@matomezu/base:usage-tour-rows": Record<string, never> // 使い方のツアーの一覧の先頭に足す行（UsageTourRow で描く。usage-tour/UsageToursDialog.tsx）
     "@matomezu/base:stage-top": Record<string, never>
     "@matomezu/base:stage-side": Record<string, never>
     "@matomezu/base:stage-body": Record<string, never>

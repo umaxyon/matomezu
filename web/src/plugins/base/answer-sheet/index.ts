@@ -371,6 +371,8 @@ export const ANSWER_SHEET_SETTLE = kit.defineAction({
   title: "Settle an answer sheet",
   target: "library",
   userOnly: true,
+  // サブミットは問いのページを読む。取り消しはページを読まない（窓は、どのブックの中身も持つとは限らない）
+  readsPages: args => (args.outcome === "submitted" ? [args.book] : []),
   // サブミットで変えるのは、クエスチョンが入っているブック
   permissionScope: { book: "book" },
   readsSubjects: () => [ANSWER_SHEET.id, WORKROOM.id, MAIL.id],

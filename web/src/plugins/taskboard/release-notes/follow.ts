@@ -6,7 +6,7 @@ import type { BackyardFollow, FollowStepDef } from "../../../plugin-api"
 import { NO_RECORD, NO_WORKROOM, pagesOf, REMOVED } from "../../../plugin-api"
 import { adminWorkroom, READS_ADMIN, recordIn, withBackyardPages } from "../../base"
 import { ticketText } from "../current-work/work"
-import { PROJECT } from "../project"
+import { isTrialProject, PROJECT } from "../project"
 import { TICKET } from "../ticket"
 import { RELEASE_NOTE_WRITE } from "./actions"
 import { PROJECT_INFO } from "./project-info"
@@ -40,6 +40,7 @@ export const NOTICE_RELEASE_NOTE: FollowStepDef<typeof TICKET.id> = {
     const admin = adminWorkroom(ctx)
     if (admin === NO_WORKROOM) return {}
     const project = recordIn(ctx, PROJECT, after.project)
+    if (isTrialProject(project)) return {}
     const text = `${ticketText(after, project)} was completed; its line of the release notes is not written yet. As the administrator, you decide it: perform ${RELEASE_NOTE_WRITE.id} with releaseNote { state: "written", text } (text: one short line, in the language of the project, of what changed for the user), or { state: "skipped" } when the ticket changed nothing the user sees.`
     return { hostMessages: [{ workroom: admin, text }] }
   },

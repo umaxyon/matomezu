@@ -225,6 +225,9 @@ const PROJECT_RECORD = z
     cardShows: CARD_SHOWS, // チケットカードに出す物
     laneShows: LANE_SHOWS, // レーンのタイトル帯に出す物
     storyPrefix: STORY_PREFIX, // ストーリープレフィクス（ストーリーの番号の頭）
+    // 試験用プロジェクトの印（モデル試験が、試験の間だけ作る。無ければ、ふつうのプロジェクト）。プロジェクトの一覧・タスクボード・最初の案内には出さず、
+    // チケットの作業は、管理者への知らせと引継ぎの対象にしない
+    trial: z.literal(true).optional(),
   })
   .refine(p => p.doneLane === undefined || !inWorkingLane(p, p.doneLane)) // 1 つのレーンが完了と作業中を兼ねない
 
@@ -247,11 +250,14 @@ function oneWorkingLane(record: unknown): unknown {
   }
 }
 
+// レコード record が試験用プロジェクトか（形に合わない物は、ふつうのプロジェクトとして数える）
+export const isTrialProject = (record: unknown): boolean => PROJECT_RECORD.safeParse(record).data?.trial === true
+
 export const PROJECT = kit.defineSubject({
   id: "project",
   shownToVisitors: true,
   title: "project",
-  aiDescription: `A project: one task board. It has a name, the prefix of its ticket numbers (such as T-), closed (no ticket can be added to a closed project, and the project cannot be changed but reopened), the lanes in order (each with a prompt that tells you how to handle the tickets in the lane; unsorted is a row of the lanes too), workingLane (the id of the working lane, one at most; absent when there is none; only a ticket in it can become the current ticket of its assignees' workrooms, and it stays current in the lanes after it, before the done lane, too (see current-work)), doneLane (the id of the lane where completed tickets are; absent when there is none; never the working lane; a ticket gets there only through ${kit.name("ticket-complete")}: the prompt of the done lane tells when a ticket is done, and then you complete it with ${kit.name("ticket-complete")}), the ticket tags (each with a prompt that tells you how to handle the tickets with the tag) and cardSize (large, medium or small: how big the ticket cards are drawn on the board; each lane has a cardSize too, where inherit takes the project's) and cardShows (what the ticket cards show besides the number and the name: priority, whether the card shows the ticket's priority, and volume, whether it shows the ticket's volume) and laneShows (what the title bars of the lanes show besides the name: count, whether the title bar shows how many ticket cards the lane shows) and storyPrefix (one letter: the head of the numbers of the project's stories, such as S for S01; never the same as a project's ticket prefix, whatever the case). A closed project is left out of the list by default: the list says how many it left out.`,
+  aiDescription: `A project: one task board. It has a name, the prefix of its ticket numbers (such as T-), closed (no ticket can be added to a closed project, and the project cannot be changed but reopened), the lanes in order (each with a prompt that tells you how to handle the tickets in the lane; unsorted is a row of the lanes too), workingLane (the id of the working lane, one at most; absent when there is none; only a ticket in it can become the current ticket of its assignees' workrooms, and it stays current in the lanes after it, before the done lane, too (see current-work)), doneLane (the id of the lane where completed tickets are; absent when there is none; never the working lane; a ticket gets there only through ${kit.name("ticket-complete")}: the prompt of the done lane tells when a ticket is done, and then you complete it with ${kit.name("ticket-complete")}), the ticket tags (each with a prompt that tells you how to handle the tickets with the tag) and cardSize (large, medium or small: how big the ticket cards are drawn on the board; each lane has a cardSize too, where inherit takes the project's) and cardShows (what the ticket cards show besides the number and the name: priority, whether the card shows the ticket's priority, and volume, whether it shows the ticket's volume) and laneShows (what the title bars of the lanes show besides the name: count, whether the title bar shows how many ticket cards the lane shows) and storyPrefix (one letter: the head of the numbers of the project's stories, such as S for S01; never the same as a project's ticket prefix, whatever the case). trial marks the project of a model trial: it is there only during the trial and is not shown among the user's projects. A closed project is left out of the list by default: the list says how many it left out.`,
   record: PROJECT_RECORD,
   version: 2, // 作業中のレーンを、レーンごとの印から workingLane の 1 つにした
   migrate: { 1: oneWorkingLane },
@@ -286,10 +292,10 @@ export const PROJECT = kit.defineSubject({
     if (was === NO_RECORD || now === NO_RECORD || was.prefix === now.prefix) return []
     return [{ subject: kit.name("ticket"), where: [{ key: "project", eq: now.id }] }]
   },
-  // 参加した AI に、プロジェクトが 1 つも無い（閉じた物も数える）ことを添える（利用者は参加を受け入れたときのダイアログやプロジェクトの一覧で作る）
+  // 参加した AI に、プロジェクトが 1 つも無い（閉じた物は数え、試験用プロジェクトは数えない）ことを添える（利用者は参加を受け入れたときのダイアログやプロジェクトの一覧で作る）
   aiJoinedWorkroomReads: [kit.name("project")],
   aiJoinedWorkroom: (_workroom, read) =>
-    read.find(kit.name("project"), []).length === 0
+    read.find(kit.name("project"), []).every(isTrialProject)
       ? "There is no project (task board) yet: the user makes one on the screen. When the user asks you to, make one with @matomezu/taskboard:project-add."
       : undefined,
 })

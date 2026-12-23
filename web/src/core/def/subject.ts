@@ -10,7 +10,7 @@ import type { REMOVED } from "../records"
 import type { Warning } from "../warnings"
 import type { Migrations } from "./migrate"
 
-// 常駐が種類で引く役。参加者（participants）とワークルーム（workrooms）は常駐（join・話しかけのフック）が読む。ペアリングしたホスト（paired-hosts）とペアリングの頼み（pairing-requests）は、ホストどうしの入口が読む。定義が役を名乗り、常駐は役で種類を引く。
+// 常駐が種類で引く役。参加者（participants）とワークルーム（workrooms）は常駐（join・話しかけのフック）が読む。ペアリングしたホスト（paired-hosts）とペアリングの頼み（pairing-requests）は、ホストどうしの入口が読む。呼び出しを記録する参加者（recorded-calls）は、常駐が、レコードが在る間その参加者の呼び出しを記録するのに読む。定義が役を名乗り、常駐は役で種類を引く。
 // core もワークルームの種類を role で引くが、見るのは消えたレコードの id だけ（core/mediator/bound-workroom.ts）。
 // 役ごとに 1 つの種類だけが名乗り、読むフィールドを record に持つ（SUBJECT_ROLE_FIELDS。台帳アセンブルのときに確かめる）
 export const SUBJECT_ROLE_FIELDS = {
@@ -43,6 +43,7 @@ export const SUBJECT_ROLE_FIELDS = {
     "avatar",
   ],
   "pairing-requests": ["id", "hostId", "name", "userName", "addr", "code", "requestedAt"],
+  "recorded-calls": ["participant"],
 } as const
 export type SubjectRole = keyof typeof SUBJECT_ROLE_FIELDS
 // 参加者（役 participants）の state の値: 要求中・受け入れ済みでワークルームに入っている。常駐もこの値で読む

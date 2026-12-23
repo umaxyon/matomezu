@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 // instructions は、つないだ AI に渡す matomezu の説明
@@ -453,8 +455,13 @@ func listTools() []map[string]any {
 // 断り（呼び方の誤り・できない理由）は失敗にせず、文で断りと直し方を言う。matomezu の側の失敗は、常駐につながらない・常駐の答えが読めないなど、AI が呼び方を直しても済まない物
 // 常駐の返事に AI への知らせ（参加しましたなど）があれば、どの MCP 公開ツールでも文の末尾に足す。文のあとに渡す画像（read_image）があれば、それも返す
 func callTool(c *conn, name string, raw json.RawMessage) (string, *imageBlock, bool) {
-	c.notice, c.image = "", nil
+	c.notice, c.image, c.tool, c.reached = "", nil, name, false
 	text, fault := dispatch(c, name, raw)
+	c.tool = ""
+	// 常駐に届く前に断った呼び出しは、常駐が参加者を引けるなら知らせる（呼び出しの記録。受ける口の無い古い常駐の断りは無視する）
+	if !c.reached && !fault && (c.participant() != "" || c.programSession() != "") {
+		_, _ = c.Post(aiwire.RefusedPath, aiwire.Refused{Tool: name, Text: text})
+	}
 	if c.notice != "" {
 		text += "\n" + c.notice
 	}

@@ -14,7 +14,7 @@ import {
   useSettings,
   useUpdatePluginState,
 } from "../../plugin-api/ui"
-import { NO_MODEL, NO_OCCUPANT, refusalMessage } from "../base"
+import { aiProgramOf, NO_MODEL, NO_OCCUPANT, refusalMessage } from "../base"
 import {
   ActionButton,
   BarButton,
@@ -33,7 +33,6 @@ import {
 } from "../base/ui"
 import { kit } from "./kit"
 import { MODELS } from "./models"
-import { programOf } from "./program"
 import { initial, promptText } from "./prompts"
 import { EDITS, type Edit, GIT_DIALOG, TRANSFER_DIALOG } from "./screen"
 import {
@@ -79,7 +78,7 @@ function useModels() {
   const rows = useWorkroomRows()
   for (const { participant, model } of rows) {
     if (participant === NO_OCCUPANT || model === NO_MODEL) continue
-    const target = { program: programOf(participant.ai), model }
+    const target = { program: aiProgramOf(participant.ai), model }
     if (!models.some(m => sameTarget(m, target))) models.push(target)
   }
   return models

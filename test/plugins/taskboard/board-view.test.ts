@@ -83,8 +83,8 @@ const line = (id: string, ticketId: string, at: string): HistoryRecord => ({
   by: { kind: "user" },
 })
 
-test("一覧は、利用者の並びにある物をその順に、並びに無い物は後ろに名前の順。閉じたプロジェクトは出さない", () => {
-  const all = [project("b"), project("a"), project("c"), project("z", { closed: true })]
+test("一覧は、利用者の並びにある物をその順に、並びに無い物は後ろに名前の順。閉じたプロジェクトと試験用プロジェクトは出さない", () => {
+  const all = [project("b"), project("a"), project("c"), project("z", { closed: true }), project("y", { trial: true })]
   expect(orderedProjects(all, ["c", "z", "gone", "b"]).map(p => p.id)).toEqual(["c", "b", "a"])
   expect(orderedProjects(all, []).map(p => p.id)).toEqual(["a", "b", "c"])
 })
