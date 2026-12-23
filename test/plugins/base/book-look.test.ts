@@ -3,7 +3,9 @@ import { pagesOf } from "../../../web/src/core/book"
 import { isLight, PALETTE } from "../../../web/src/core/color"
 import type { Book } from "../../../web/src/core/schema/book"
 import { pageTheme, pageTokens } from "../../../web/src/plugins/base/book-look/look"
+import { pageSchemeOf, shadesIn } from "../../../web/src/plugins/base/book-look/tokens"
 import { ownSettings } from "../../../web/src/plugins/base/book-settings"
+import { testPage } from "../../lineup"
 import { newStore } from "../../support"
 
 const book = (store: ReturnType<typeof newStore>) => store.state.getState().books.b1 as Book
@@ -49,6 +51,22 @@ test("ページのテーマは、テーマの項目（無いか、表に無い�
   // データに残った、タイプが使えないテーマも使わない（データは消さない）
   const doc = { ...page(store), settings: { [THEME]: "@matomezu/markdown:github-like" } }
   expect(pageTheme(catalog, doc)).toBe("@matomezu/base:calm")
+})
+
+test("標準テーマのシーケンス図は既定の白い紙では濃い字と線、暗い紙では明るい字と線になる", () => {
+  const catalog = newStore().catalog.core
+  const colors = (settings: Record<string, string>) => {
+    const tokens = pageTokens(catalog, testPage("@matomezu/sequence:sequence", "p1", { settings }))
+    const resolved = shadesIn(tokens, pageSchemeOf(tokens.paper))
+    return ["sequence-name-text", "sequence-text", "sequence-arrow", "sequence-name-fill"].map(
+      key => resolved[`@matomezu/sequence:${key}`],
+    )
+  }
+  const both = (value: string) => ({ light: value, dark: value })
+  const white = ["#1b1b1f", "#1b1b1f", "#3a3a40", "#ffffff"].map(both)
+  expect(colors({})).toEqual(white)
+  expect(colors({ [PAPER]: "#ffffff" })).toEqual(white)
+  expect(colors({ [PAPER]: "#1e1e28" })).toEqual(["#dedee8", "#dedee8", "#9696aa", "#282834"].map(both))
 })
 
 test("凪・活版・果実の紙と塗りには明暗どちらでも逆の明るさの文字を置く", () => {
