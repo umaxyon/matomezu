@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"time"
 )
@@ -61,4 +62,10 @@ func DaemonPID(home string) string {
 // OwnServer は、会話を持つ Codex のプロセス host（MCP の親）が、家 home の共有の常駐とは別の物か（デスクトップ版などが自分で立てた app-server。host が分からなければ偽）
 func OwnServer(home, host string) bool {
 	return host != "" && host != DaemonPID(home)
+}
+
+// ServesApp は、引数 args（先頭は実行ファイル）で起動した Codex が、ほかのアプリ（デスクトップ版・VS Code の拡張など）に会話を出す app-server か（共有の常駐は、daemon.pid で見分けられなくても --managed-daemon で除く。Codex 0.180.0 で見た）。
+// 端末の Codex は、共有の常駐を使わないとき（--no-daemon）、会話も MCP も自分のプロセスで持つ（Codex 0.169.0 と 0.180.0 で見た）
+func ServesApp(args []string) bool {
+	return len(args) > 1 && slices.Contains(args[1:], "app-server") && !slices.Contains(args, "--managed-daemon")
 }
