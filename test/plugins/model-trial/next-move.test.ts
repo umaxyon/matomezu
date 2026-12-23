@@ -43,6 +43,8 @@ const sight = (more: Partial<TrialSight> = {}, seconds = 11): TrialSight => ({
   here: true,
   blocked: false,
   running: { model: "haiku" },
+  quietSince: START,
+  completed: false,
   work: "trial",
   body: TICKET_BODY,
   notes: [],
