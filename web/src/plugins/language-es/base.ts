@@ -275,6 +275,18 @@ export const ES_BASE = {
     "Todo lo de la papelera se eliminará definitivamente",
   "@matomezu/base:The folder it was in is gone": "La carpeta donde estaba ya no existe",
   "@matomezu/base:The folder it was in is in the trash": "La carpeta donde estaba está en la papelera",
+  "@matomezu/base:Location": "Ubicación",
+  "@matomezu/base:Deleted book": "Libro que se elimina",
+  "@matomezu/base:Deleted folder": "Carpeta que se elimina",
+  "@matomezu/base:Deleted binder": "Carpeta de anillas que se elimina",
+  "@matomezu/base:Deleted page": "Página que se elimina",
+  "@matomezu/base:It does not go to the trash (undo in the library brings it back)":
+    "No va a la papelera (Deshacer en la biblioteca lo recupera)",
+  "@matomezu/base:Notes and marks on what is deleted do not come back with undo":
+    "Las notas y marcas de lo eliminado no vuelven al deshacer",
+  "@matomezu/base:References to it in other books are removed": "Se quitan las referencias en otros libros",
+  "@matomezu/base:Records tied to it, such as favorites, are deleted":
+    "Se eliminan los registros vinculados, como los favoritos",
   "@matomezu/base:Its print settings go back to the defaults":
     "Su configuración de impresión vuelve a los valores predeterminados",
   '@matomezu/base:It will go to "{folder}"': 'Irá a "{folder}"',

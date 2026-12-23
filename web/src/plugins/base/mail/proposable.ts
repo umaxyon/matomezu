@@ -6,7 +6,9 @@ import type { PaletteName } from "../../../core/color"
 import type { CatalogCheckDef, CoreCatalog } from "../../../core/core-catalog"
 import { type ActionContext, BASE_TARGETS, type Declined, type RecordRead } from "../../../core/def/action"
 import type { SettingDef } from "../../../core/def/setting"
+import type { Naming } from "../../../core/entry-titles"
 import { problem } from "../../../core/errors"
+import type { Library } from "../../../core/folders"
 import { NO_RECORD } from "../../../core/records"
 import { sameData } from "../../../core/same"
 import { settingSchema } from "../../../core/settings"
@@ -41,9 +43,15 @@ export interface ProposableRead {
   readonly keys: NonNullable<ActionContext["keys"]>
 }
 
+// 書庫を読む物（readsLibrary）が、変わる所を答えるときに受ける物: 読み口と、書庫のページメタと並びと、エントリの名前を引く決まり
+export interface ProposableLibraryRead extends ProposableRead {
+  readonly library: Library
+  readonly naming: Naming
+}
+
 export interface ProposableAction {
   // changes が読むレコード（on は宛先のレコードの id、宛先が無ければ none。宛先のレコードも書く）
-  reads(args: unknown, on: string | typeof NO_RECORD): readonly RecordRead[]
+  reads(args: unknown, on: string | typeof NO_RECORD, catalog: CoreCatalog): readonly RecordRead[]
   // 引数 args で行うと変わる所と、一緒に起きる事の全部。今の値から決め、行う事を試さない。頼めない引数なら断る（文は AI に見せる英語）
   changes(
     args: unknown,
@@ -52,10 +60,15 @@ export interface ProposableAction {
   ): readonly (ProposedChange | ProposedFollow)[] | Declined
 }
 
+// 書庫のページメタと並びも読んで答える物（書庫が対象のアクション。proposableInLibrary で作る）。changes の read は ProposableLibraryRead になる
+export interface ProposableInLibrary extends ProposableAction {
+  readsLibrary: true
+}
+
 declare module "../../../core/catalog" {
   interface ActionExtras {
     // AI が利用者に頼める、利用者だけのアクション（レコードか書庫が対象の物だけ。proposable で作る）
-    proposable?: ProposableAction
+    proposable?: ProposableAction | ProposableInLibrary
   }
   interface SettingExtras {
     // AI が利用者に頼める、利用者だけの設定の項目（今の値も AI に見せる）
@@ -89,6 +102,21 @@ export function proposable<A>(
       }
     },
   }
+}
+
+// 書庫が対象のアクションの proposable を作る（base の中だけで使う）。reads は機能台帳から、changes は読んだ書庫からも答える
+export function proposableInLibrary<A>(
+  args: z.ZodType<A>,
+  def: {
+    reads(catalog: CoreCatalog): readonly RecordRead[]
+    changes(args: A, read: ProposableLibraryRead): readonly (ProposedChange | ProposedFollow)[] | Declined
+  },
+): ProposableInLibrary {
+  const made = proposable(args, {
+    reads: () => [],
+    changes: (given, _on, read) => def.changes(given, read as ProposableLibraryRead),
+  })
+  return { ...made, readsLibrary: true, reads: (_args, _on, catalog) => def.reads(catalog) }
 }
 
 // 名前 where の所の値が before から after に変わるなら、その 1 つ（同じなら空）
@@ -138,9 +166,13 @@ export function settingChanges(
 }
 
 // アクションの文脈 ctx から、変わる所を答えるときの読み口を作る
-export const readerOf = (ctx: Pick<ActionContext, "records" | "keys">): ProposableRead => ({
+export const readerOf = (
+  ctx: Pick<ActionContext, "records" | "keys" | "library" | "naming">,
+): ProposableLibraryRead => ({
   record: (subject, id) => ctx.records?.[subject]?.[id] ?? NO_RECORD,
   keys: ctx.keys ?? {},
+  library: ctx.library ?? { pages: {}, folders: {} },
+  naming: ctx.naming,
 })
 
 // proposable は、利用者だけの物にだけ書ける: アクションは、窓の中だけの物でも、自分だけのアクションバルクで行う物（確かめと結果を一緒に行えない）でもなく、レコードか書庫が対象の物。設定の項目は、利用者の設定の項目

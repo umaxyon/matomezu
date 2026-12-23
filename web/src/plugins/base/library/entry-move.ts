@@ -9,6 +9,7 @@ import { retitled, titleOf } from "../../../core/entry-titles"
 import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
 import { kit } from "../kit"
+import { proposableInLibrary } from "../mail/proposable"
 import { titleDeclined } from "../pages/page-title"
 import { isMoveRefusal } from "../utils/placed-entry"
 import { declined } from "../utils/refusal"
@@ -28,6 +29,7 @@ import {
   REPLACES_NOTHING,
   withNewFolder,
 } from "./entries"
+import { boundReads, moveOverProposed } from "./move-over-proposed"
 import { carriedEntry, movedWithBinders, NEW_BINDER } from "./moves"
 
 export const FOLDER_CREATE = kit.defineAction({
@@ -94,12 +96,20 @@ export const ENTRY_MOVE = kit.defineAction({
   },
 })
 
+const MoveOverArgs = z.strictObject({
+  entry: idRef(z.string().min(1)),
+  into: idRef(z.string().min(1)),
+  index: z.number().int().min(0).optional(), // 同じ名前の物を消したあとの並びで数える
+  replaces: idRef(z.string().min(1)).optional(), // 消えると利用者が確かめた物の id（今 同じ名前で在る物がそれと違えば断る）
+})
+
 // 上書きの移動: 先のフォルダに同じ名前の物（同じ種類）が在れば、それを中身ごと消してから動かす（消えた物はゴミ箱に入らない。書庫の履歴の段 1 つで、両方戻る）。利用者だけ
 export const ENTRY_MOVE_OVER = kit.defineAction({
   id: "entry-move-over",
   userOnly: true,
+  lockedForUser: true, // 消える物をどこかの窓で直している最中なら断る
   aiDescription:
-    "Move an entry of the library like entry-move, replacing the entry with the same title in that folder: that entry is deleted with everything in it (it does not go to the trash). Only the user can do this.",
+    "Move an entry of the library like entry-move, replacing the entry with the same title in that folder: that entry is deleted with everything in it (it does not go to the trash). Only the user can do this; ask with proposal-ask, giving replaces (the id of the entry that is deleted; when nothing is replaced, use entry-move). To replace without asking, put that entry in the trash with entry-trash and then use entry-move.",
   title: "Move and replace",
   target: "library",
   // 上書きで消える物も、中身ごと変える物として名乗る（ロック中なら、行う前に分かる）
@@ -111,12 +121,8 @@ export const ENTRY_MOVE_OVER = kit.defineAction({
     ],
     creates: CREATES_NOTHING,
   }),
-  args: z.strictObject({
-    entry: idRef(z.string().min(1)),
-    into: idRef(z.string().min(1)),
-    index: z.number().int().min(0).optional(), // 同じ名前の物を消したあとの並びで数える
-    replaces: idRef(z.string().min(1)).optional(), // 消えると利用者が確かめた物の id（今 同じ名前で在る物がそれと違えば断る）
-  }),
+  args: MoveOverArgs,
+  proposable: proposableInLibrary(MoveOverArgs, { reads: boundReads, changes: moveOverProposed }),
   run: (library, args, ctx) => {
     const { catalog, naming } = ctx
     const newId = () => ctx.newId()

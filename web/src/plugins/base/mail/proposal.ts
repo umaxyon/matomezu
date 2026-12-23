@@ -32,7 +32,7 @@ import { sameData } from "../../../core/same"
 import type { Book } from "../../../core/schema/book"
 import { kit } from "../kit"
 import { SENT_BODY_MAX, type StagePlace } from "./mail"
-import { ownChangedIn, ownValuesOf } from "./own-values"
+import { type Compared, ownChangedIn, ownValuesOf } from "./own-values"
 import {
   type AnyProposal,
   AnyProposalSchema,
@@ -85,12 +85,11 @@ type CarryOn = Book | PageAt
 const isPageAt = (on: CarryOn): on is PageAt => "page" in on
 
 // 乗せる先 on の、自分の値を比べる値（ブックか、そのページ）
-function comparedOf(on: CarryOn): Book | ItemPage {
+function comparedOf(on: CarryOn): Compared {
   if (!isPageAt(on)) return on
   if (on.book === NOT_IN_BOOK) return on.held
   const found = findPage(on.book, on.page)
-  if (found === NO_PAGE) throw new Error(`no page ${on.page} in the book ${on.book.id}`)
-  return found.page
+  return found === NO_PAGE ? NO_PAGE : found.page
 }
 
 // 変更 c（アクションの定義 def）を、乗せる先 on に行うときに渡す対象（乗せられないなら、断りの英語の文）
@@ -127,7 +126,7 @@ function carry(
   changes: readonly Change[],
   ctx: RunContext,
   tried: boolean,
-): { after: Book | ItemPage } | { declined: string } {
+): { after: Compared } | { declined: string } {
   const { actor: _, library: __, records: ___, number: ____, ...rest } = ctx
   const user: ActionContext = { ...rest, actor: USER }
   let after = on
@@ -175,7 +174,7 @@ function carry(
 }
 
 // ブックかページ at の今の値が、送った時の値 snapshot から変わった・無くなった物の id
-export function proposalChanged(at: Book | ItemPage, snapshot: Snapshot): string[] {
+export function proposalChanged(at: Compared, snapshot: Snapshot): string[] {
   const now = ownValuesOf(at)
   return Object.entries(snapshot).flatMap(([within, values]) =>
     Object.entries(values)
@@ -243,7 +242,7 @@ export const PROPOSAL_SEND = kit.defineAction({
     const was = comparedOf(on)
     const carried = carry(on, args.changes, ctx, true)
     if ("declined" in carried) return carried
-    const touched = ownChangedIn(was, carried.after).filter(t => isPageAt(on) || t.id !== was.id)
+    const touched = ownChangedIn(was, carried.after).filter(t => t.id !== args.book)
     if (touched.length === 0) return { declined: "the changes change nothing" }
     const before = ownValuesOf(was)
     const snapshot: Record<string, Record<string, unknown>> = {}
@@ -252,7 +251,9 @@ export const PROPOSAL_SEND = kit.defineAction({
     const within = new Set(touched.map(t => t.within))
     const defVersions = versionsUsed(
       ctx.catalog,
-      [was, carried.after].flatMap(v => ("lineup" in v ? pagesOf(v) : [v])).filter(p => within.has(p.id)),
+      [was, carried.after]
+        .flatMap(v => (v === NO_PAGE ? [] : "lineup" in v ? pagesOf(v) : [v]))
+        .filter(p => within.has(p.id)),
     )
     // 郵便の行き先に添える物: 変えるページの中の、当たる物（ページそのものは除く）
     const things = touched.filter(t => t.within === args.page && t.id !== args.page).map(t => t.id)
@@ -299,7 +300,7 @@ function applied(
   on: CarryOn,
   args: z.output<typeof ApplyPageArgs>,
   ctx: RunContext,
-): { next: Book | ItemPage; result: {} } | { declined: string; kind: string } {
+): { next: Compared; result: object } | { declined: string; kind: string } {
   if (outdated(ctx.catalog, args.defVersions))
     return {
       declined: "the plugins were updated after it was sent, so this proposal cannot be used",
@@ -326,7 +327,8 @@ export const PROPOSAL_APPLY = kit.defineAction({
   permissionScope: (args: z.output<typeof ApplyArgs>) =>
     args.page ? { page: args.page, ids: Object.keys(args.snapshot[args.page] ?? {}) } : {},
   args: ApplyArgs,
-  run: (book, args, ctx) => applied(book, args, ctx) as { next: Book; result: {} } | { declined: string; kind: string },
+  run: (book, args, ctx) =>
+    applied(book, args, ctx) as { next: Book; result: object } | { declined: string; kind: string },
 })
 
 export const PROPOSAL_APPLY_PAGE = kit.defineAction({
@@ -342,7 +344,7 @@ export const PROPOSAL_APPLY_PAGE = kit.defineAction({
   args: ApplyPageArgs,
   run: (page, args, ctx) =>
     applied({ book: NOT_IN_BOOK, page: page.id, held: page, folders: [] }, args, ctx) as
-      | { next: ItemPage; result: {} }
+      | { next: ItemPage; result: object }
       | { declined: string; kind: string },
 })
 
