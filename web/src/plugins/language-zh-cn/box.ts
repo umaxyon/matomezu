@@ -6,6 +6,7 @@ export const ZH_CN_BOX = {
   "@matomezu/box:Cancel": "取消",
   "@matomezu/box:Edit box": "编辑框",
   "@matomezu/box:Service icon": "服务图标",
+  "@matomezu/box:Match icon color": "匹配图标颜色",
   "@matomezu/box:Choose": "选择",
   "@matomezu/box:Change": "更改",
   "@matomezu/box:Remove": "移除",

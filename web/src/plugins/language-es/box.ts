@@ -6,6 +6,7 @@ export const ES_BOX = {
   "@matomezu/box:Cancel": "Cancelar",
   "@matomezu/box:Edit box": "Editar cuadro",
   "@matomezu/box:Service icon": "Icono de servicio",
+  "@matomezu/box:Match icon color": "Usar el color del icono",
   "@matomezu/box:Choose": "Elegir",
   "@matomezu/box:Change": "Cambiar",
   "@matomezu/box:Remove": "Quitar",

@@ -3,6 +3,7 @@
 // 暗い紙で見えない絵は、配布元の暗い紙用の絵を darkFile に書く。
 // 値が機能台帳に無い（足したプラグインを外した）ときは、保存した id は残し、絵が無いと示す
 import { z } from "zod"
+import { HEX } from "../../../core/color"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { enumValuesOf } from "../../../core/enum"
 import { splitId } from "../../../core/names"
@@ -40,6 +41,9 @@ export const SERVICE_ICON = kit.defineEnum({
     group: z.enum(GROUPS),
     file: FileSchema,
     darkFile: FileSchema.optional(), // 暗い紙で代わりに描く絵
+    // 枠線の色を合わせるための絵の背景色。絵そのものには色を付けない
+    background: z.string().regex(HEX).optional(),
+    darkBackground: z.string().regex(HEX).optional(),
   }),
 })
 

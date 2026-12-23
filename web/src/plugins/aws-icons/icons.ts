@@ -3,21 +3,29 @@
 import { SERVICE_ICON, type ServiceIconGroup } from "../base"
 import { kit } from "./kit"
 
-// name は絵のファイルの名前（.png を除く）で、値の id にもなる。use は何に使うサービスか（AI 向け）。dark を渡した絵は、暗い紙用の絵 <name>-dark.png も持つ
+// name は絵のファイルの名前（.png を除く）で、値の id にもなる。use は何に使うサービスか（AI 向け）。dark が true の絵は、暗い紙用の絵 <name>-dark.png も持つ
 const icon = <const N extends string>(
   name: N,
   group: ServiceIconGroup,
   shown: string,
   fullName: string,
   use: string,
-  dark?: "dark",
+  { dark, background, darkBackground }: { dark?: boolean; background?: string; darkBackground?: string } = {},
 ) =>
   kit.defineEnumValue({
     id: name,
     enum: SERVICE_ICON.id,
     title: "AWS icon",
     aiDescription: fullName === shown ? `AWS: ${use}.` : `${fullName}: ${use}.`,
-    data: { name: shown, fullName, group, file: `${name}.png`, ...(dark && { darkFile: `${name}-dark.png` }) },
+    data: {
+      name: shown,
+      fullName,
+      group,
+      file: `${name}.png`,
+      ...(background && { background }),
+      ...(darkBackground && { darkBackground }),
+      ...(dark && { darkFile: `${name}-dark.png` }),
+    },
   })
 
 export const AWS_ICONS = [
@@ -65,18 +73,27 @@ export const AWS_ICONS = [
     "Elastic Load Balancing Network Load Balancer (NLB)",
     "TCP and UDP load balancer",
   ),
-  icon("aws-cloud", "network", "AWS Cloud", "AWS Cloud", "the AWS cloud boundary", "dark"),
-  icon("vpc", "network", "VPC", "Amazon Virtual Private Cloud", "an isolated virtual network"),
-  icon("public-subnet", "network", "Public Subnet", "Public Subnet", "a subnet with a route to an internet gateway"),
+  icon("aws-cloud", "network", "AWS Cloud", "AWS Cloud", "the AWS cloud boundary", {
+    dark: true,
+    background: "#242f3e",
+    darkBackground: "#ffffff",
+  }),
+  icon("vpc", "network", "VPC", "Amazon Virtual Private Cloud", "an isolated virtual network", {
+    background: "#8c4fff",
+  }),
+  icon("public-subnet", "network", "Public Subnet", "Public Subnet", "a subnet with a route to an internet gateway", {
+    background: "#7aa116",
+  }),
   icon(
     "private-subnet",
     "network",
     "Private Subnet",
     "Private Subnet",
     "a subnet without a direct route to an internet gateway",
+    { background: "#00a4a6" },
   ),
-  icon("region", "network", "Region", "AWS Region", "a geographic region"),
-  icon("aws-account", "network", "AWS Account", "AWS Account", "an AWS account boundary"),
+  icon("region", "network", "Region", "AWS Region", "a geographic region", { background: "#00a4a6" }),
+  icon("aws-account", "network", "AWS Account", "AWS Account", "an AWS account boundary", { background: "#e7157b" }),
   icon("internet-gateway", "network", "Internet Gateway", "Amazon VPC Internet Gateway", "a VPC's way to the internet"),
   icon("nat-gateway", "network", "NAT Gateway", "Amazon VPC NAT Gateway", "the way out of a private subnet"),
   icon("vpc-endpoints", "network", "VPC Endpoints", "Amazon VPC Endpoints", "private access to AWS services"),
@@ -106,8 +123,8 @@ export const AWS_ICONS = [
   icon("opensearch", "analytics", "OpenSearch", "Amazon OpenSearch Service", "search and log analysis"),
   icon("bedrock", "ai", "Bedrock", "Amazon Bedrock", "foundation models"),
   icon("sagemaker-ai", "ai", "SageMaker AI", "Amazon SageMaker AI", "building and running machine learning models"),
-  icon("user", "common", "User", "User", "a person using the system", "dark"),
-  icon("users", "common", "Users", "Users", "people using the system", "dark"),
-  icon("client", "common", "Client", "Client", "a user's computer", "dark"),
-  icon("internet", "common", "Internet", "Internet", "the internet", "dark"),
+  icon("user", "common", "User", "User", "a person using the system", { dark: true }),
+  icon("users", "common", "Users", "Users", "people using the system", { dark: true }),
+  icon("client", "common", "Client", "Client", "a user's computer", { dark: true }),
+  icon("internet", "common", "Internet", "Internet", "the internet", { dark: true }),
 ]
