@@ -405,12 +405,12 @@ func TestFromMeta(t *testing.T) {
 		{`{"x-turn":{"model":7}}`, "", ""},
 		{`"broken"`, "", ""},
 	} {
-		if s, m := fromMeta(json.RawMessage(c.meta), keys); s != c.session || m != c.model {
+		if s, _, m := fromMeta(json.RawMessage(c.meta), keys); s != c.session || m != c.model {
 			t.Errorf("fromMeta(%s) = %q, %q", c.meta, s, m)
 		}
 	}
 	// 置き場所を渡さなければ、AI のプログラムごとの置き場所は読まない
-	if s, m := fromMeta(json.RawMessage(`{"x.ai/session":"O1","x-turn":{"model":"m"}}`), Meta{}); s != "" || m != "" {
+	if s, _, m := fromMeta(json.RawMessage(`{"x.ai/session":"O1","x-turn":{"model":"m"}}`), Meta{}); s != "" || m != "" {
 		t.Errorf("fromMeta without keys = %q, %q", s, m)
 	}
 }
@@ -1002,5 +1002,32 @@ func TestCallsRefusedInTheMCPAreTold(t *testing.T) {
 	}
 	if len(nobody.refused) != 0 {
 		t.Fatalf("refused without a participant = %v", nobody.refused)
+	}
+}
+
+// 呼び出した会話が一番上の会話と違えば（サブエージェント）、自身の会話の id も添える。同じか、自身の id が分からなければ添えない
+func TestASubagentCallNamesItsOwnConversation(t *testing.T) {
+	root := func(session string) string { return strings.TrimPrefix(session, "child of ") }
+	own := Meta{Session: []string{"/root"}, Own: "/own"}
+	for _, c := range []struct {
+		name, meta, session, subagent string
+		options                       Options
+	}{
+		{"asked of the program", `{"sessionId":"child of A"}`, "A", "child of A", Options{RootSession: root}},
+		{"the root itself, asked", `{"sessionId":"A"}`, "A", "", Options{RootSession: root}},
+		{"in _meta", `{"root":"A","own":"C"}`, "A", "C", Options{Meta: own}},
+		{"the root itself, in _meta", `{"root":"A","own":"A"}`, "A", "", Options{Meta: own}},
+		{"no own id", `{"root":"A"}`, "A", "", Options{Meta: own}},
+	} {
+		api := &fakeAPI{}
+		o := c.options
+		o.Version, o.Branch, o.Host, o.Sessions = "v1", func() string { return "" }, "4242", true
+		line := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_books","arguments":{},"_meta":` + c.meta + `}}`
+		if err := Serve(strings.NewReader(line+"\n"), &bytes.Buffer{}, api, o); err != nil {
+			t.Fatal(err)
+		}
+		if h := api.headers[0]; h.Get(aiwire.CallSessionHeader) != c.session || h.Get(aiwire.CallSubagentHeader) != c.subagent {
+			t.Errorf("%s: headers = %v", c.name, h)
+		}
 	}
 }

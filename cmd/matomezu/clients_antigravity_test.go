@@ -347,7 +347,7 @@ func TestAgyForgetTools(t *testing.T) {
 // Antigravity の MCP は、選んだセッションの終わりを名乗り、呼び出しの _meta で会話を運ぶ
 func TestAntigravityMCP(t *testing.T) {
 	c := antigravityMCP("program", "/work")
-	if c.SessionEndsWith != "program" || !c.sessions || c.DevDir != "/work" || !slices.Equal(c.MetaSession, agyprogram.MetaSession) {
+	if c.SessionEndsWith != "program" || !c.sessions || c.DevDir != "/work" || !slices.Equal(c.MetaSession, agyprogram.MetaSession) || c.metaOwn != agyprogram.MetaOwnSession {
 		t.Fatalf("%+v", c)
 	}
 	if antigravityMCP("", "/work").SessionEndsWith != "" {

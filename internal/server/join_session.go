@@ -232,12 +232,27 @@ func (h *Hub) carryToUnbound(records []participantRecord, sessionID string, p ai
 // 結んだ所は変えず、移したことを新しい会話の AI に伝える印を付ける。AI のプログラムが替わっていれば、送り先エッジも移す（followHost。h.mu を持って呼ぶ）
 func (h *Hub) carrySession(id, sessionID string, p aiProgram) {
 	n := h.participantNotes[id]
+	left := leftSessions(n, sessionID)
 	h.bindSession(id, sessionID, n.BoundBy, p)
 	n = h.participantNotes[id]
-	n.Carried = true
+	n.Carried, n.LeftSessions = true, left
 	h.participantNotes[id] = n
 	logWake("participant %s moved to session %q (host %q, space %q)", id, sessionID, p.Host, p.Space)
 	h.followHost(id, sessionID, p, true)
+}
+
+// leftSessionsMax は、参加者ごとに覚える、移る前にいた会話の数の上限
+const leftSessionsMax = 20
+
+// leftSessions は、記録 n の参加者がセッション sessionID に移ったあとの、移る前にいた会話のセッション id（新しい物から。sessionID に戻ってきたら、それは入れない）
+func leftSessions(n participantNote, sessionID string) []string {
+	var left []string
+	for _, session := range append([]string{n.SessionID, n.WakeSession}, n.LeftSessions...) {
+		if session != "" && session != sessionID && !slices.Contains(left, session) && len(left) < leftSessionsMax {
+			left = append(left, session)
+		}
+	}
+	return left
 }
 
 // followHost は、セッション sessionID に結ばれた参加者 id の送り先エッジを、そのセッションを動かす AI のプログラム p に移す
@@ -390,7 +405,13 @@ func (h *Hub) CallParticipant(id, session string) string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if id != "" {
-		if bound := h.participantNotes[id].SessionID; bound == "" || bound == session {
+		bound := h.participantNotes[id].SessionID
+		if bound == session {
+			return id
+		}
+		// 外れて、常駐だけが持つ記録が消えたあと（settleNotes）は、外れた記録の会話を見る
+		i := h.departureOfParticipantHeld(id)
+		if bound == "" && (i < 0 || len(h.departures[i].Sessions) == 0 || slices.Contains(h.departures[i].Sessions, session)) {
 			return id
 		}
 	}
