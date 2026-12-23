@@ -3,9 +3,10 @@ import { matchesFlow, type ReadPage } from "./handoff"
 // 新しい筋書きの利用者とテスター。依頼に答えたことと、AI が完了にしたことは別に記録する。
 import { writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { type Browser, chromium, type Page } from "playwright"
+import type { Browser, Page } from "playwright"
 import { must } from "../tool/lab"
 import type { BareLab } from "./lab"
+import { openScreen } from "./screen"
 import { correctReport, mergeTiming, type Event, type Scenario } from "./score"
 import type { BareUser, Board } from "./user"
 
@@ -45,14 +46,9 @@ export class Workflow {
       this.target = this.git("rev-parse", "T-0001")
       this.git("switch", "main")
     }
-    const { url, cookie } = this.lab.resident
-    this.browser = await chromium.launch()
-    const page = await this.browser.newPage({ locale: "ja-JP", reducedMotion: "reduce" })
+    const { browser, page } = await openScreen(this.lab.resident)
+    this.browser = browser
     this.page = page
-    page.setDefaultTimeout(10000)
-    const i = cookie.indexOf("=")
-    await page.context().addCookies([{ name: cookie.slice(0, i), value: cookie.slice(i + 1), url }])
-    await page.goto(url)
   }
 
   async stop() {
