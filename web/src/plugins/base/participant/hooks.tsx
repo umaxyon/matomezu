@@ -93,10 +93,10 @@ export const useReadPermissionCall = (): ((id: string) => Promise<PermissionCall
 export const useAnswerPermission = (): ((id: string, answer: PermissionAnswer) => Promise<void>) =>
   useInstance().answerPermission
 
-// 自動の判定の断りの中身を読む（もう止まっていなければ undefined）。読めなければ投げる
+// 自動判定の断りの中身を読む（もう止まっていなければ undefined）。読めなければ投げる
 export const useReadDeniedCall = (): ((id: string) => Promise<DeniedCall | undefined>) => useInstance().deniedCall
 
-// 自動の判定の断りの印を消す（並びから消えるのは知らせで入る）。頼めなければ投げる
+// 自動判定の断りの印を消す（並びから消えるのは知らせで入る）。頼めなければ投げる
 export const useDismissDenial = (): ((id: string) => Promise<void>) => useInstance().dismissDenial
 
 // 参加者が生きているかを決める関数（最後に呼ばれた時刻と、起こす知らせを渡せる matomezu watch がつながっているかと、今の時刻から。参加の有効時間の設定で決まる）

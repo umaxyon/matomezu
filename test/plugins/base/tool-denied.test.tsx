@@ -1,4 +1,4 @@
-// 自動の判定の断りのダイアログ: 断られた操作とわけを見せ、「印を消す」で印を消す。止まっていなくなったら閉じる
+// 自動判定の断りのダイアログ: 断られた操作とわけを見せ、「印を消す」で印を消す。止まっていなくなったら閉じる
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"

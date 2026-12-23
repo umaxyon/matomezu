@@ -244,11 +244,11 @@ func (h *Hub) handoffAheadHeld(id string) (engine.Handoff, bool) {
 	return due, ok
 }
 
-// handoffGone は、キューの会話を空にする頼み it が、もう要らないか（空にする頼みを受けた・前の作業が替わった・無くなった。h.mu を持って呼ぶ）。
-// 要らない頼みを渡すと、空にしたあとの会話がもう一度空にしてしまう
+// handoffGone は、キューの会話を空にする頼み it が、もう要らないか（空にする頼みを受けた・前の作業が替わった・無くなった・自動判定の断りで止まった。h.mu を持って呼ぶ）。
+// 要らない頼みを渡すと、空にしたあとの会話がもう一度空にしてしまう。断りで止まった会話は利用者が見るまで空にさせず、また動いたらターンの終わりに頼み直す（TurnEndDue）
 func (h *Hub) handoffGone(it wakeItem) bool {
 	due, ok := h.handoffAheadHeld(it.participant)
-	return !ok || due.Target != it.handoff
+	return !ok || due.Target != it.handoff || h.deniedLocked(it.participant) != nil
 }
 
 // askHandoffAheadHeld は、このバルクで常駐メッセージを受けた参加者に、前の作業の事とノートを書いて会話を空にする頼みを先に渡す（同じ前の作業には 1 度。h.mu を持って呼ぶ）。

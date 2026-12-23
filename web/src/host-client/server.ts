@@ -482,7 +482,7 @@ export function serverClient(net: Net = browserNet): HostClient {
         pendingMessages = []
         instance?.setPendingMessages(pendingMessages)
       }
-      // 許可の問いと、自動の判定の断りも同じ
+      // 許可の問いと、自動判定の断りも同じ
       if (permissionAsks?.length) {
         permissionAsks = []
         instance?.setPermissionAsks(permissionAsks)
