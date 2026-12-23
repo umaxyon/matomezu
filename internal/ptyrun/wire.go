@@ -46,9 +46,17 @@ type Options struct {
 	// Answered は、利用者が、許可を求めている AI のプログラムの問いに答えるキーを押すたびに呼ぶ（許した・断ったは分からない。session は今の会話のセッション id、
 	// 分からなければ空）。キーを読むのを止めないよう、別の goroutine で呼ぶ。nil なら呼ばない
 	Answered func(session string)
+	// Newline は、文の改行を、中の AI のプログラムにどのキーで打つか（貼り付けの括弧が届かない OS だけで使う。空なら改行のまま書く）
+	Newline Newline
 	// Replaced は、matomezu run を動かす本体が、起動したあとに入れ替わったか（Hello で答える。中の MCP が、自分の本体と合わせて常駐に添える。nil なら答えない）
 	Replaced func() bool
 }
+
+// Newline は、AI のプログラムのCLIプロンプトで改行になるキー
+type Newline string
+
+// NewlineShiftEnter は、Shift+Enter で改行する
+const NewlineShiftEnter Newline = "shift-enter"
 
 // request は、matomezu run に送る 1 行。Event・Text・Hello のどれか
 type request struct {
@@ -285,7 +293,7 @@ func ownDir(dir string) error {
 	if err != nil {
 		return err
 	}
-	if !st.IsDir() || st.Mode().Perm()&0o077 != 0 || !ownedBySelf(st) {
+	if !st.IsDir() || !onlyMine(dir, st) {
 		return fmt.Errorf("%s is not a folder only this user can use", dir)
 	}
 	return nil

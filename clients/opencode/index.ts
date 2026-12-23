@@ -19,6 +19,7 @@
 import { Rpc } from "@opencode/plugin/rpc"
 import { Schema } from "effect"
 import {
+  clearsOf,
   compactedTurn,
   findMatomezu,
   ignore,
@@ -44,6 +45,10 @@ import {
 import {
   ARRIVED_METHOD,
   type ArrivedData,
+  CLAIM_METHOD,
+  CLEAR_EVENT,
+  type ClearData,
+  FAILED_METHOD,
   LEFT_METHOD,
   type LeftData,
   MESSAGE_EVENT,
@@ -57,9 +62,12 @@ import { onArrived, onLeft } from "./replaced"
 
 // TUI とのやり取りの RPC: 利用者に見せる文を TUI に届ける知らせと、TUI が離れた会話・出している会話を受けるメソッド
 const done = Schema.Struct({})
+const clearData = Schema.Struct({ sessionID: Schema.String, request: Schema.String })
 const notices = Rpc.define({
   id: RPC_ID,
   methods: {
+    [CLAIM_METHOD]: { input: clearData, output: Schema.Struct({ text: Schema.String }) },
+    [FAILED_METHOD]: { input: clearData, output: done },
     [LEFT_METHOD]: { input: Schema.Struct({ tui: Schema.String, from: Schema.String }), output: done },
     [ARRIVED_METHOD]: {
       input: Schema.Struct({ tui: Schema.String, sessionID: Schema.String, from: Schema.String }),
@@ -67,7 +75,10 @@ const notices = Rpc.define({
     },
     [SHOWN_METHOD]: { input: Schema.Struct({ sessionID: Schema.String }), output: done },
   },
-  events: { [MESSAGE_EVENT]: { schema: Schema.Struct({ sessionID: Schema.String, message: Schema.String }) } },
+  events: {
+    [CLEAR_EVENT]: { schema: clearData },
+    [MESSAGE_EVENT]: { schema: Schema.Struct({ sessionID: Schema.String, message: Schema.String }) },
+  },
 })
 
 type Context = UsageApi & {
@@ -77,11 +88,16 @@ type Context = UsageApi & {
     register(
       definition: typeof notices,
       handlers: {
+        [CLAIM_METHOD]: (input: ClearData) => Promise<object>
+        [FAILED_METHOD]: (input: ClearData) => Promise<object>
         [LEFT_METHOD]: (input: LeftData) => Promise<object>
         [ARRIVED_METHOD]: (input: ArrivedData) => Promise<object>
         [SHOWN_METHOD]: (input: ShownData) => Promise<object>
       },
-    ): Promise<{ dispose(): Promise<unknown>; events: { emit(name: string, data: MessageData): Promise<unknown> } }>
+    ): Promise<{
+      dispose(): Promise<unknown>
+      events: { emit(name: string, data: MessageData | ClearData): Promise<unknown> }
+    }>
   }
 }
 
@@ -97,6 +113,11 @@ export default {
     await quietly(() => ctx.mcp.transform(draft => draft.set("matomezu", mcpServer(m))))
     const rpc = await ctx.rpc
       .register(notices, {
+        [CLAIM_METHOD]: async input => ({ text: clearsOf(m)?.claim(input) ?? "" }),
+        [FAILED_METHOD]: async input => {
+          clearsOf(m)?.failed(input)
+          return {}
+        },
         [LEFT_METHOD]: async input => {
           onLeft(replaced(), input)
           return {}
@@ -113,7 +134,9 @@ export default {
       .catch(() => undefined)
     const say: Say = async (sessionID, message) => rpc?.events.emit(MESSAGE_EVENT, { sessionID, message })
     const usage = new AbortController()
-    void quietly(() => watchUsage(ctx, m, usage.signal))
+    void quietly(() =>
+      watchUsage(ctx, m, usage.signal, undefined, rpc ? data => rpc.events.emit(CLEAR_EVENT, data) : undefined),
+    )
     const stopWatch = startWatch(m)
     const stopOffscreen = startOffscreen(m)
     await ctx.session.hook("prompt", e => {
