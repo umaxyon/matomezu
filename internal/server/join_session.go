@@ -115,6 +115,7 @@ func (h *Hub) bindSession(id, sessionID, by string, p aiProgram) {
 	if !h.liveLocked(id).equal(before) {
 		h.announceLive(id)
 	}
+	h.signalWatchSessionsLocked()
 }
 
 // rebindByHost は、AI のプログラムが p で、セッション id が sessionID でない、参加（要求）中の参加者を、セッション sessionID に移す
