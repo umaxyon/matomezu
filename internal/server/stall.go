@@ -53,8 +53,8 @@ type mergeNudge struct {
 
 // mergeOf は、マージ催促の知らせが言う作業とブランチ（役目を終えたかを見直すのに使う。spent_notices.go）
 type mergeOf struct {
-	work   engine.WorkKey
-	branch engine.BranchFacts
+	Work   engine.WorkKey     `json:"work"`
+	Branch engine.BranchFacts `json:"branch"`
 }
 
 // CheckStalls は、時点 now の参加者それぞれの停滞を確かめ、変わった様子を窓に知らせ、停滞した AI にまだ知らせていなければ知らせる。
@@ -186,7 +186,7 @@ func (h *Hub) mergeNudgeLocked(p string, b aiwire.TurnBranch) error {
 	st.mergeNudged = to
 	st.noticed = true
 	h.setStallLocked(p, st)
-	h.replaceNudgeLocked(wakeItem{participant: p, kind: wakeMerge, line: pluginHostLine(plugin, notice), mergeOf: &mergeOf{work: *work, branch: engine.BranchFacts{Branch: b.Branch, Only: b.Only}}})
+	h.replaceNudgeLocked(wakeItem{participant: p, kind: wakeMerge, line: pluginHostLine(plugin, notice), mergeOf: &mergeOf{Work: *work, Branch: engine.BranchFacts{Branch: b.Branch, Only: b.Only}}})
 	return nil
 }
 

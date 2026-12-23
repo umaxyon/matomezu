@@ -88,7 +88,7 @@ type ifReplaced struct {
 }
 
 // replaceHostHeld は、参加者 id へ渡す常駐メッセージ m が代わる、キューの前の 1 通を外し、残す文を m の本文と IfReplaced の前に置いて返す（h.mu を持って呼ぶ）。
-// 渡している途中の物（通り道に貸した・返事に載せて確かめている）は、渡せずに戻ったら捨てるよう印を付ける。渡せたかがまだ分からないので、残す文はそれからも取る
+// 渡している途中の物（通り道に貸した・呼び出しの結果に載せて確かめている）は、渡せずに戻ったら捨てるよう印を付ける。渡せたかがまだ分からないので、残す文はそれからも取る
 func (h *Hub) replaceHostHeld(id string, m engine.HostMessage) engine.HostMessage {
 	if m.IfReplaced == "" {
 		return m
@@ -115,8 +115,9 @@ func (h *Hub) replaceHostHeld(id string, m engine.HostMessage) engine.HostMessag
 	return m
 }
 
-// ownHostNoticeHeld は、行った AI（参加者 self）のワークルームに宛てた常駐メッセージ（キューには入れない）を、起こす知らせと同じ行にして、結果の知らせ notice に足す（h.mu を持って呼ぶ。書き込みのあとに呼ぶ）
-func (h *Hub) ownHostNoticeHeld(messages []engine.HostMessage, actor *engine.Actor, self, notice string) string {
+// ownHostNoticeHeld は、行った AI のワークルームに宛てた常駐メッセージ（キューには入れない）を、起こす知らせと同じ行にして、結果の知らせ notice に足す（h.mu を持って呼ぶ。書き込みのあとに呼ぶ）。
+// キューの前の 1 通には代わらない（この結果は、サブエージェントが受けたり、AI に渡らなかったりしても、渡し直さない）
+func (h *Hub) ownHostNoticeHeld(messages []engine.HostMessage, actor *engine.Actor, notice string) string {
 	if actor == nil || actor.Kind != "ai" || actor.Workroom == "" {
 		return notice
 	}
@@ -126,9 +127,6 @@ func (h *Hub) ownHostNoticeHeld(messages []engine.HostMessage, actor *engine.Act
 		}
 		if notice != "" {
 			notice += " "
-		}
-		if self != "" {
-			m = h.replaceHostHeld(self, m)
 		}
 		notice += h.hostMessageLineHeld(m, false)
 	}
