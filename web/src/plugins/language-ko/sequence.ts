@@ -159,7 +159,5 @@ export const KO_SEQUENCE = {
   "@matomezu/sequence:Draw an arrow from here": "여기에서 화살표 그리기",
   "@matomezu/sequence:Change where it starts": "시작 위치 변경",
   "@matomezu/sequence:Change where it ends": "끝 위치 변경",
-  "@matomezu/sequence:None": "없음",
   "@matomezu/sequence:No icon": "아이콘 없음",
-  "@matomezu/sequence:Any color": "임의의 색",
 } as const satisfies Partial<Record<MessageKey, string>>
