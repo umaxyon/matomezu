@@ -67,7 +67,7 @@ const noStep = (id: string) => `there is no step ${id} on the page`
 // シーケンスステップでない id の断り（分岐の区切りなら、そう伝える）
 const notStep = (steps: readonly Step[], id: string) =>
   sectionOf(steps, id)
-    ? `${id} is a section of an alt, which cannot be moved or unwrapped by itself: move the steps in it with @matomezu/sequence:step-move`
+    ? `${id} is a section of an alt, not a step: give the alt itself, or the steps in the section`
     : noStep(id)
 const noLifeline = (id: string) => `there is no lifeline ${id} on the page`
 
@@ -197,7 +197,7 @@ export const STEP_MOVE = kit.defineAction({
   id: "step-move",
   attach: ON_SEQUENCES,
   aiDescription:
-    "Move a step of a sequence diagram, with the steps in it, to index of into (counted without the step; the end without index). Returns nothing. Refused if into is the step itself or in it.",
+    "Move a step of a sequence diagram, with the steps in it, to index of into (counted without the step; the end without index). Returns nothing. Refused if step is a section of an alt (move the steps in it instead), into is not on the page or is the step itself or in it, index is past the end, or the diagram would not fit on the paper.",
   title: "Move step",
   target: "page",
   args: z.strictObject({ step: ID, into: INTO, index: INDEX.optional() }),
@@ -222,7 +222,7 @@ export const STEP_WRAP = kit.defineAction({
   id: "step-wrap",
   attach: ON_SEQUENCES,
   aiDescription:
-    "Put steps that follow one another in the same place of a sequence diagram into a new loop, opt or alt, where they are (their ids stay). caption is how often or on what condition; an alt takes them into its first section, with that caption, and gets an empty second one. Returns the id of the new step in step.",
+    "Put steps that follow one another in the same place of a sequence diagram into a new loop, opt or alt, where they are (their ids stay). caption is how often or on what condition; an alt takes them into its first section, with that caption, and gets an empty second one. Returns the id of the new step in step. Refused if the steps do not follow one another in the same place, or the diagram would not fit on the paper.",
   title: "Wrap steps",
   target: "page",
   args: z.strictObject({
@@ -236,7 +236,7 @@ export const STEP_WRAP = kit.defineAction({
     if ("declined" in open) return open
     const { data } = open
     const lost = args.steps.find(id => !placeOf(data.steps, id))
-    if (lost !== undefined) return { declined: noStep(lost) }
+    if (lost !== undefined) return { declined: notStep(data.steps, lost) }
     const wrapped = wrapSteps(
       data.steps,
       args.steps,
@@ -253,7 +253,7 @@ export const STEP_UNWRAP = kit.defineAction({
   id: "step-unwrap",
   attach: ON_SEQUENCES,
   aiDescription:
-    "Take away a loop, an opt or an alt of a sequence diagram and leave the steps in it where they are (those of every section, for an alt). Returns nothing.",
+    "Take away a loop, an opt or an alt of a sequence diagram and leave the steps in it where they are (those of every section, for an alt). Returns nothing. Refused for a step that holds no steps and for a section of an alt.",
   title: "Unwrap steps",
   target: "page",
   args: z.strictObject({ step: ID }),
@@ -274,7 +274,7 @@ export const SECTION_ADD = kit.defineAction({
   id: "section-add",
   attach: ON_SEQUENCES,
   aiDescription:
-    "Add an empty section to an alt of a sequence diagram, at index among its sections (the end without it). caption is its condition. Returns its id in section: put steps in it with @matomezu/sequence:step-add or @matomezu/sequence:step-move.",
+    "Add an empty section to an alt of a sequence diagram, at index among its sections (the end without it). caption is its condition. Returns its id in section: put steps in it with @matomezu/sequence:step-add or @matomezu/sequence:step-move. Refused if alt is not an alt, index is past the end, or the diagram would not fit on the paper.",
   title: "Add section",
   target: "page",
   args: z.strictObject({ alt: ID, index: INDEX.optional(), caption: captionText().optional() }),
@@ -284,7 +284,7 @@ export const SECTION_ADD = kit.defineAction({
     if ("declined" in open) return open
     const { data } = open
     const alt = stepOf(data.steps, args.alt)
-    if (alt?.kind !== "alt") return { declined: alt ? `${args.alt} is not an alt` : noStep(args.alt) }
+    if (alt?.kind !== "alt") return { declined: alt ? `${args.alt} is not an alt` : notStep(data.steps, args.alt) }
     const index = args.index ?? alt.sections.length
     if (index > alt.sections.length) return { declined: `index ${index} is past the end` }
     const id = contentIdMaker(page, ctx.newId)()
@@ -331,7 +331,7 @@ export const LIFELINE_UPDATE = kit.defineAction({
   id: "lifeline-update",
   attach: ON_SEQUENCES,
   aiDescription:
-    "Change a lifeline of a sequence diagram: its name (caption), its icon and the color of its box (null removes them). Only what is given changes. Returns nothing.",
+    "Change a lifeline of a sequence diagram: its name (caption), its icon and the color of its box (null removes them). Only what is given changes. Returns nothing. Refused when the diagram would not fit on the paper.",
   title: "Update lifeline",
   target: "page",
   args: z.strictObject({
@@ -392,7 +392,7 @@ export const LIFELINE_MOVE = kit.defineAction({
   id: "lifeline-move",
   attach: ON_SEQUENCES,
   aiDescription:
-    "Move a lifeline of a sequence diagram to index from the left (counted without it). Its arrows follow. Returns nothing.",
+    "Move a lifeline of a sequence diagram to index from the left (counted without it). Its arrows follow. Returns nothing. Refused if index is past the end or the diagram would not fit on the paper.",
   title: "Move lifeline",
   target: "page",
   args: z.strictObject({ lifeline: ID, index: INDEX }),

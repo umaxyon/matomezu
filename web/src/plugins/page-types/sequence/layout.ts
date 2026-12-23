@@ -1,6 +1,7 @@
 // シーケンス図の並べ方: ライフラインとシーケンスステップの並びから、紙の上の名前の箱・縦の線・矢印・囲み・補足・処理バーの位置を決める（データに位置は持たない）。
-// 列の間隔は、名前の箱と、間を通る矢印の字が入る幅にする。離れた 2 本の間の字は、足りない分を間の列に同じだけ配る。紙の幅に入らなければ、
+// 列の間隔は、名前の箱と、間を通る矢印の字と、2 本にまたがる補足の字が入る幅にする。離れた 2 本の間の字は、足りない分を間の列に同じだけ配る。紙の幅に入らなければ、
 // 字を折り返す幅を段ごとに狭めて入る所を探す（TEXT_CHARS。右へ増える可変ページは狭めない）。紙の幅が余れば、全体を紙の横の真ん中に置く。
+// 1 本に付けた補足は、隣の縦の線にかからない幅で折り返す。REMARK_LINES 行で収まらなければ、紙 1 枚の幅に収まる間だけ列の間隔を広げ、残りは縦に伸ばす。
 // 高さは、字の行数で決まる行を上から積む。改ページ（breaks）を渡すと、印刷区画の境目をまたぐ行を次の印刷区画へ送る（印刷のときだけ）。
 // React を読まない。ビュー・ミニマップ・印刷・AI に見せる答えが、どれもこれを使う
 import type { CoreCatalog, ItemPage, Rect, Size } from "../../../plugin-api"
@@ -141,9 +142,10 @@ function headSize(l: Lifeline): { w: number; h: number; lines: RichLine[]; trunc
   const width = charsWidth(NAME_CHARS, NAME_FONT)
   const t = wrapped(l.caption, width, NAME_FONT)
   const lines = clampRich(t.lines, NAME_LINES, width, NAME_FONT)
+  const w = Math.ceil(Math.max(...lines.map(line => richWidth(line, NAME_FONT))))
   const icon = l.icon === undefined ? 0 : ICON_W + ICON_GAP
   return {
-    w: Math.max(NAME_MIN_W, t.w + icon + NAME_PAD_X * 2),
+    w: Math.max(NAME_MIN_W, w + icon + NAME_PAD_X * 2),
     h: lines.length * LINE + NAME_PAD_Y * 2,
     lines,
     truncated: t.lines.length > lines.length,

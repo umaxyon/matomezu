@@ -106,9 +106,7 @@ test("名前は Shift+Enter で改行し、Enter で確定する。3 行を超�
   page,
 }) => {
   await sequenceBook(page)
-  const server = lifelines(page).nth(1)
-  await strips(page).nth(1).waitFor()
-  await server.click()
+  await lifelines(page).nth(1).click()
   await page.keyboard.press("F2")
   const editor = paper(page).getByRole("textbox", { name: "字" })
   await expect(editor).toBeFocused()
@@ -120,6 +118,6 @@ test("名前は Shift+Enter で改行し、Enter で確定する。3 行を超�
   await expect(editor).toContainText("配送")
   await page.keyboard.press("Enter")
   await expect(editor).toHaveCount(0)
-  await expect(server).toContainText("会計…")
-  await expect(server).not.toContainText("配送")
+  await expect(paper(page)).toContainText("会計…")
+  await expect(paper(page)).not.toContainText("配送")
 })
