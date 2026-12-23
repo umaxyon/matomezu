@@ -417,6 +417,7 @@ export const KO_BASE = {
   "@matomezu/base:Remove note": "메모 제거",
   "@matomezu/base:Open note": "메모 열기",
   "@matomezu/base:Note…": "메모…",
+  "@matomezu/base:Note… (screenshots can be pasted)": "메모…\n스크린샷도 붙여넣을 수 있습니다",
   "@matomezu/base:Up to AI": "AI에게 맡김",
   "@matomezu/base:Hide": "숨기기",
   "@matomezu/base:Remove when read": "읽으면 제거",

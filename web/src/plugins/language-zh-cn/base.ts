@@ -411,6 +411,7 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Remove note": "移除便签",
   "@matomezu/base:Open note": "打开便签",
   "@matomezu/base:Note…": "便签…",
+  "@matomezu/base:Note… (screenshots can be pasted)": "便签…\n也可以粘贴截图",
   "@matomezu/base:Up to AI": "交给 AI",
   "@matomezu/base:Hide": "隐藏",
   "@matomezu/base:Remove when read": "已读后移除",
