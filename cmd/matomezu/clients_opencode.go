@@ -13,6 +13,7 @@ import (
 	"os"
 
 	opencodeprogram "github.com/umaxyon/matomezu/clients/opencode/program"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 // opencodeCmd は、opencode のプラグインが呼ぶコマンドの組
@@ -56,11 +57,12 @@ func (c opencodeWatchCmd) Run() error {
 }
 
 type opencodeHookCmd struct {
-	Prompt    opencodePromptCmd    `cmd:"" help:"The start of a turn ({session_id, prompt} on stdin): tell matomezu the user talked, and print what to show the user, what to add for AI (with the notes that wait for AI) and the conversation's title as one JSON (talked --format split)."`
-	Model     opencodeModelCmd     `cmd:"" help:"The conversation's model changed ({session_id, model} on stdin): tell matomezu (prints nothing)."`
-	Compacted opencodeCompactedCmd `cmd:"" help:"The conversation was compacted ({session_id} on stdin): tell matomezu, and print the text that tells the AI it joined, given again, as one JSON {joined} (the same field as hook prompt --joined=split), or nothing."`
-	Edit      opencodeEditCmd      `cmd:"" help:"A tool edited files ({session_id, cwd, paths} on stdin): tell matomezu the Git worktree of the files, and print, as one JSON {notice}, what to add to the tool's result when another AI is in that worktree (or nothing)."`
-	Offscreen opencodeOffscreenCmd `cmd:"" help:"The conversations of the opencode server that are shown in no TUI now ({sessions} on stdin, all of them each time): tell matomezu, which wakes none of them until they are shown again (prints nothing)."`
+	ContextUse opencodeContextUseCmd `cmd:"" name:"context-use" help:"Report the latest model response's context usage ({session_id, used, limit} on stdin)."`
+	Prompt     opencodePromptCmd     `cmd:"" help:"The start of a turn ({session_id, prompt} on stdin): tell matomezu the user talked, and print what to show the user, what to add for AI (with the notes that wait for AI) and the conversation's title as one JSON (talked --format split)."`
+	Model      opencodeModelCmd      `cmd:"" help:"The conversation's model changed ({session_id, model} on stdin): tell matomezu (prints nothing)."`
+	Compacted  opencodeCompactedCmd  `cmd:"" help:"The conversation was compacted ({session_id} on stdin): tell matomezu, and print the text that tells the AI it joined, given again, as one JSON {joined} (the same field as hook prompt --joined=split), or nothing."`
+	Edit       opencodeEditCmd       `cmd:"" help:"A tool edited files ({session_id, cwd, paths} on stdin): tell matomezu the Git worktree of the files, and print, as one JSON {notice}, what to add to the tool's result when another AI is in that worktree (or nothing)."`
+	Offscreen  opencodeOffscreenCmd  `cmd:"" help:"The conversations of the opencode server that are shown in no TUI now ({sessions} on stdin, all of them each time): tell matomezu, which wakes none of them until they are shown again (prints nothing)."`
 }
 
 // opencodePromptCmd は、ターンの始まりのフック。AI のプログラムのプロセス id は添えない（常駐は同じプロセスの新しいセッション id を同じ会話として結び直すが、opencode は 1 つのプロセスに会話がいくつもある）
@@ -95,6 +97,25 @@ func (opencodeCompactedCmd) Run() error {
 	if text := compacted(hook.SessionID, 0, runningAPI("api/ai/compacted")); text != "" {
 		_ = json.NewEncoder(os.Stdout).Encode(talkedSplit{Joined: text})
 	}
+	return nil
+}
+
+type opencodeContextUseCmd struct{}
+
+// Run は、プラグインが応答ごとに渡す量を、会話の id で知らせる。
+func (opencodeContextUseCmd) Run() error {
+	var in struct {
+		SessionID string `json:"session_id"`
+		Used      int64  `json:"used"`
+		Limit     int64  `json:"limit"`
+	}
+	if json.NewDecoder(io.LimitReader(os.Stdin, 1<<20)).Decode(&in) != nil {
+		return nil
+	}
+	sendContextUse(hookInput{SessionID: in.SessionID}, func(hookInput) (aiwire.ContextUse, bool) {
+		u := agentio.WithScale(in.Used, in.Limit)
+		return aiwire.ContextUse(u), u != agentio.NoContextUse
+	}, runningAPI("api/ai/context-use"))
 	return nil
 }
 

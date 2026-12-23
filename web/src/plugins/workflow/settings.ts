@@ -27,6 +27,11 @@ export const COMMON_SCENES = ["join", "admin", "note", "message"] as const
 export const SCENE = z.enum([...PROJECT_SCENES, ...COMMON_SCENES])
 export type Scene = z.infer<typeof SCENE>
 export const LIMIT = 600
+// 場面の文の文字数・上限・超過した文字数（上限以内なら over は 0）
+export function promptLength(text: string) {
+  const count = text.length
+  return { count, limit: LIMIT, over: Math.max(0, count - LIMIT) }
+}
 // ワークフローの守り（matomezu が仕組みで守る事）と、置く場面・初めの値。画面に出すのは、効く物だけ
 const GUARDS = {
   reportChecks: { scene: "review", initial: true },

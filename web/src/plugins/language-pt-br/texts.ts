@@ -28,6 +28,7 @@ import { PT_BR_QUESTION } from "./question"
 import { PT_BR_RATING } from "./rating"
 import { PT_BR_RELEASE_NOTES } from "./release-notes"
 import { PT_BR_SCRAP } from "./scrap"
+import { PT_BR_SEQUENCE } from "./sequence"
 import { PT_BR_SERVICE_ICON } from "./service-icon"
 import { PT_BR_SHAPE } from "./shape"
 import { PT_BR_SLIDE } from "./slide"
@@ -58,6 +59,7 @@ export const PT_BR_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
   ...PT_BR_DRAWING,
   ...PT_BR_FLOWCHART,
   ...PT_BR_TREE,
+  ...PT_BR_SEQUENCE,
   ...PT_BR_DIR,
   ...PT_BR_MARKDOWN,
   ...PT_BR_HTML,

@@ -1,0 +1,247 @@
+/* シーケンス図のビューの全体（右クリックを受ける）。紙・知らせはこの中に置く */
+.view {
+  position: absolute;
+  inset: 0;
+}
+/* 縦の線・囲み・処理バー・矢印（紙と同じ大きさの入れ物。字の下に描く） */
+.lines {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.lifeline {
+  fill: none;
+  stroke: var(--sequence-line);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 4;
+}
+.block {
+  fill: none;
+  stroke: var(--sequence-line);
+  stroke-width: 1.2;
+}
+.divider {
+  fill: none;
+  stroke: var(--sequence-line);
+  stroke-width: 1.2;
+  stroke-dasharray: 6 4;
+}
+.bar {
+  fill: var(--sequence-bar-fill);
+  stroke: var(--sequence-bar-line);
+  stroke-width: 1;
+}
+.arrow {
+  fill: none;
+  stroke: var(--sequence-arrow);
+  stroke-width: 1.5;
+}
+.lines [data-kind="reply"] .arrow {
+  stroke-dasharray: 5 4;
+}
+.tip {
+  fill: var(--sequence-arrow);
+}
+/* 字の組み（行は並べ方が決める。幅の計算と合わせる） */
+.head,
+.picture,
+.under,
+.text,
+.caption,
+.remark,
+.tag,
+.editor {
+  position: absolute;
+  box-sizing: border-box;
+  font-family: var(--page-font);
+  letter-spacing: 0;
+  font-kerning: none;
+  font-variant-ligatures: none;
+  font-feature-settings: var(--page-font-features);
+  text-spacing-trim: space-all;
+  text-autospace: no-autospace;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+  white-space: pre;
+  user-select: none;
+}
+/* 囲む範囲を引く間に、紙の上のどこからでも引けるように、全部の上で受ける */
+.drawArea {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+}
+/* 引いている範囲 */
+.range {
+  position: absolute;
+  border: 1px dashed var(--theme-accent);
+  background: color-mix(in srgb, var(--theme-accent) 12%, transparent);
+  pointer-events: none;
+}
+/* 2 枚目からの名前の箱の上と後ろ: 前の紙から続く縦の線と処理バーを隠す */
+.above {
+  position: absolute;
+  background: var(--theme-paper);
+}
+/* 名前の箱: 絵と名前 */
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--sequence-line);
+  border-radius: 6px;
+  background: var(--sequence-name-fill);
+  color: var(--sequence-name-text);
+  font-weight: 700;
+  text-align: center;
+}
+/* 箱の代わりの絵と、その下の名前（紙の上に直に描く） */
+.under {
+  color: var(--sequence-text);
+  font-weight: 700;
+  text-align: center;
+}
+.icon {
+  flex: none;
+}
+.icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* 矢印の字: 縦の線が字に重ならないように、紙の色を敷く */
+.text {
+  background: var(--theme-paper);
+  color: var(--sequence-text);
+  text-align: center;
+}
+.text[data-self="true"] {
+  text-align: left;
+}
+/* 囲みの種類の札 */
+.tag {
+  overflow: hidden;
+  padding: 1px 3px;
+  border: 1.2px solid var(--sequence-line);
+  border-radius: 6px 0 6px 0;
+  background: var(--theme-paper);
+  color: var(--sequence-text);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+/* 囲みの見出しの字: 矢印の字と同じく、縦の線が重ならないように紙の色を敷く */
+.caption {
+  background: var(--theme-paper);
+  color: var(--sequence-text);
+}
+.remark {
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: var(--sequence-remark-fill);
+  color: var(--sequence-remark-text);
+  text-align: center;
+}
+/* 押せる所（絵の上に重ねる） */
+.hit {
+  position: absolute;
+  border-radius: 4px;
+}
+/* 検索の当たり（今の当たりは濃く。色は base の --search-hit・--search-current） */
+.hit[data-search="hit"] {
+  box-shadow: 0 0 0 4px var(--search-hit);
+}
+.hit[data-search="current"] {
+  box-shadow: 0 0 0 4px var(--search-current);
+}
+/* 選んだ物の印 */
+.selected {
+  position: absolute;
+  border-radius: 6px;
+  outline: 2px solid var(--theme-accent);
+  outline-offset: 2px;
+  pointer-events: none;
+}
+/* 縦の線の上（ここにポインタが来ると、矢印を引き始める＋が出る） */
+.strip {
+  position: absolute;
+  width: 20px;
+}
+.target {
+  position: absolute;
+  border-radius: 6px;
+  outline: 2px dashed var(--theme-accent);
+  outline-offset: 3px;
+  pointer-events: none;
+}
+.pull {
+  stroke: var(--theme-accent);
+  stroke-width: 2;
+}
+.dropLine {
+  position: absolute;
+  border-radius: 2px;
+  background: var(--theme-accent);
+  box-shadow: 0 0 0 1px var(--theme-paper);
+  pointer-events: none;
+}
+.editor {
+  margin: 0;
+  border: 2px solid var(--theme-accent);
+  border-radius: 6px;
+  background: var(--theme-paper);
+  color: var(--theme-text);
+  outline: none;
+}
+.editor[data-kind="lifeline"] {
+  background: var(--sequence-name-fill);
+  color: var(--sequence-name-text);
+  font-weight: 700;
+}
+/* 選んだ矢印の端のつまみ */
+.end {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  padding: 0;
+  border: 2px solid var(--theme-accent);
+  border-radius: 50%;
+  background: var(--theme-paper);
+  cursor: grab;
+}
+/* ＋（押せる所は広く、見えるのは小さな丸） */
+.plus {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.plusMark {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--theme-accent);
+  box-shadow: 0 0 0 2px var(--theme-paper);
+}
+.plusMark svg {
+  stroke: var(--theme-paper);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.plus:focus-visible {
+  outline: 2px solid var(--theme-accent);
+  border-radius: 50%;
+}
