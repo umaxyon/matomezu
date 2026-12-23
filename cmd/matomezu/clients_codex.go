@@ -10,11 +10,13 @@ import (
 	codexdeliver "github.com/umaxyon/matomezu/clients/codex/deliver"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"os"
+	"path/filepath"
 	"slices"
 	"time"
 
 	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
 	codexsessionend "github.com/umaxyon/matomezu/clients/codex/sessionend"
+	"github.com/umaxyon/matomezu/internal/mcp"
 	"github.com/umaxyon/matomezu/internal/ptyrun"
 )
 
@@ -24,7 +26,7 @@ type codexCmd struct {
 	Hook       codexHookCmd       `cmd:"" hook:"" help:"Codex's hooks."`
 	Watch      codexWatchCmd      `cmd:"" hidden:"" help:"Hand the wake notices of the Codex process --host to its conversations (matomezu run starts it)."`
 	TrustHooks codexTrustHooksCmd `cmd:"" name:"trust-hooks" hidden:"" help:"Trust matomezu's hooks again for Codex after its plugin was copied from a folder, when Codex reads the same contents (the development tester runs it)."`
-	Deliver    deliverCodexCmd    `cmd:"" help:"Hand a wake notice to a Codex conversation: typed into its input by matomezu run when Codex runs in it, otherwise through the app-server (daemon) of CODEX_HOME (~/.codex when unset): the text on stdin, the conversation in MATOMEZU_SESSION. Exits 0 when delivered, 3 when the app-server does not have that conversation, 1 when it failed."`
+	Deliver    deliverCodexCmd    `cmd:"" help:"Hand a wake notice to a Codex conversation: typed into its input by matomezu run when Codex runs in it, otherwise through the app-server (daemon) of CODEX_HOME (~/.codex when unset): the text on stdin, the conversation in MATOMEZU_SESSION. With --host, a conversation that another app-server holds (such as the desktop app's) is woken through Codex's queue instead, with a fixed short text. Exits 0 when delivered, 3 when the conversation is not there, 4 when it was woken but the text was not handed (it comes with the AI's next matomezu call), 1 when it failed."`
 }
 
 // codexDev は、Codex のプラグインを matomezu のリポジトリから入れたなら、開発の常駐を使い（起動し直すことがある）、その根を返す
@@ -41,20 +43,25 @@ type codexMCPCmd struct{}
 // codexMCP は、Codex の MCP のコマンド: matomezu run の中で、matomezu run が watch を持つか（inRun）、プラグインを入れた元のフォルダ devDir。
 // どちらでも呼び出しの会話の id を添える（CallSession）: 会話を resume で開き直すと MCP が立て直され、join で受けた参加の id を失うため
 func codexMCP(inRun bool, devDir string) mcpCmd {
-	c := mcpCmd{SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), CallSession: true, Experimental: codexprogram.Experimental, MetaModel: codexprogram.MetaModel, DevDir: devDir, WatchArgs: codexprogram.WatchArgs, AdeWorkspace: adeWorkspaceName, JoinedMax: codexprogram.JoinedMax, StoppedFix: codexHooksStoppedFix}
+	c := mcpCmd{SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), CallSession: true, Experimental: codexprogram.Experimental, MetaModel: codexprogram.MetaModel, metaOwn: codexprogram.MetaOwnSession, DevDir: devDir, WatchArgs: codexprogram.WatchArgs, AdeWorkspace: adeWorkspaceName, JoinedMax: codexprogram.JoinedMax, StoppedFix: codexHooksStoppedFix}
 	if inRun {
 		c.SessionEndsWith, c.WatchArgs = codexSessionEndsWith(codexsessionend.WatchInRun()), nil
 	}
 	return c
 }
 
-// codexReopenInRun は、端末の Codex の会話 session を、利用者が matomezu run で開き直す操作（端末の Codex だと確かめられなければ空）。
-// matomezu run の外だと言い切れるときだけ使う
-func codexReopenInRun(session string) string {
-	if !codexprogram.InTerminal(codexprogram.Home(), session) {
-		return ""
+// codexRefuseJoin は、Codex の会話の join を断るかを見る関数。codex exec で動いていれば、matomezu run の中でも断る。
+// 端末の Codex は、matomezu run の外だと言い切れるとき（outside）だけ断る。どちらも確かめられなければ断らない
+func codexRefuseJoin(home string, outside bool) func(session string) *mcp.JoinRefusal {
+	return func(session string) *mcp.JoinRefusal {
+		switch {
+		case codexprogram.InExec(home, session):
+			return mcp.OneShotRun(codexprogram.ExecCommand, codexprogram.ReopenAfterExec(session))
+		case outside && codexprogram.InTerminal(home, session):
+			return mcp.NotInRun(codexprogram.ReopenInRun(session))
+		}
+		return nil
 	}
-	return codexprogram.ReopenInRun(session)
 }
 
 // codexSessionEndsWith は、codex-session-end の見立て watch を、mcp --session-ends-with の値に読み替える（分からなければ名乗らない）
@@ -115,7 +122,7 @@ func codexSettingsRequest(executable string) func(method string, params any) ([]
 		if result, err := codexdeliver.Request(ctx, socket, version, method, params); err == nil {
 			return result, nil
 		}
-		return codexprogram.Request(executable, os.Stderr, method, params)
+		return codexprogram.Request(executable, os.Stderr, 0, method, params)
 	}
 }
 
@@ -145,8 +152,18 @@ func codexAllowTools(request func(method string, params any) ([]byte, error), as
 }
 
 // codexHooksStoppedFix は、Codex の会話 thread（会話を持つ app-server の制御ソケットで読む）が matomezu のフックを、利用者が承認し直すまで止めているときの、利用者が直す操作（止めていないか、読めなければ空）。
-// Codex は MCP に CODEX_HOME を渡さないので、起こす知らせを渡すのと同じく、家は ~/.codex か matomezu の環境の CODEX_HOME
+// Codex は MCP に CODEX_HOME を渡さないので、起こす知らせを渡すのと同じく、家は ~/.codex か matomezu の環境の CODEX_HOME。
+// 共有の常駐とは別の app-server（デスクトップ版など）が持つ会話なら、その app-server には訊けないので、同じ設定を読む app-server を立てて、フォルダで頼んだ一覧だけを見る
 func codexHooksStoppedFix(thread string) string {
+	if host := hostProcess(); codexprogram.OwnServer(codexprogram.Home(), host) {
+		if !codexOwnServerHooksStopped(host) {
+			return ""
+		}
+		if runSocket() != "" {
+			return codexprogram.StoppedFix // matomezu run の中の Codex は、端末の Codex
+		}
+		return codexprogram.StoppedFixOwnServer
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	socket := codexdeliver.SocketPath(codexprogram.Home())
@@ -167,6 +184,32 @@ func codexHooksStoppedFix(thread string) string {
 	return codexprogram.StoppedFix
 }
 
+// codexHooksLimit は、join の答えに添えるフックの様子を、立てた app-server に訊くのを待つ上限（join の答えを長く待たせない）
+const codexHooksLimit = 5 * time.Second
+
+// codexOwnServerHooksStopped は、共有の常駐とは別の Codex のプロセス host と同じ設定を読む app-server を立てて訊いたとき、matomezu のフックが止まっているか（読めなければ偽）
+func codexOwnServerHooksStopped(host string) bool {
+	params, err := codexprogram.HooksListParams()
+	if err != nil {
+		return false
+	}
+	executable, err := codexExecutable(host)
+	if err != nil {
+		return false
+	}
+	list, err := codexprogram.Request(executable, os.Stderr, codexHooksLimit, "hooks/list", params)
+	return err == nil && codexprogram.HooksStopped(list)
+}
+
+// codexExecutable は、会話を持つ Codex のプロセス host の実行ファイル（読めないか Codex でなければ、PATH などで見つかる codex）。
+// 会話を持つ物と同じ版の app-server を立てるため（デスクトップ版だけを入れた人には、PATH に codex が無い）
+func codexExecutable(host string) (string, error) {
+	if path := processExecutable(host); procName(filepath.Base(path)) == "codex" {
+		return path, nil
+	}
+	return findProgram("codex")
+}
+
 // Run は、Codex の MCP を出し、起こす知らせを Codex の会話に渡す watch（codex watch）も子のプロセスで動かす。
 // matomezu run の中で、matomezu run が watch を持つなら、watch は動かさず、Codex のプロセスがこの会話の続きを持つ（/clear のあとも同じプロセス）と名乗る
 func (codexMCPCmd) Run() error {
@@ -175,9 +218,7 @@ func (codexMCPCmd) Run() error {
 	if root := codexDev(); root != "" {
 		c.serverFlags = devServerFlags(root)
 	}
-	if outsideRun() {
-		c.ReopenInRun = codexReopenInRun
-	}
+	c.RefuseJoin = codexRefuseJoin(codexprogram.Home(), outsideRun())
 	if run.host != "" {
 		// 開き直した会話には、最初のターンまでフックが来ない。matomezu run に Codex のプロセス id を知らせ、どの会話かを調べさせる（ptyrun.Options.Reopened）
 		go run.notify(string(ptyrun.EventOther), "")
@@ -185,9 +226,9 @@ func (codexMCPCmd) Run() error {
 	return c.Run()
 }
 
-// codexDeliver は、起こす知らせを Codex の会話に渡すコマンド
-func codexDeliver() []string {
-	return append([]string{selfExecutable()}, codexprogram.DeliverArgs...)
+// codexDeliver は、起こす知らせを、Codex のプロセス host の会話に渡すコマンド
+func codexDeliver(host string) []string {
+	return append(append([]string{selfExecutable()}, codexprogram.DeliverArgs...), "--host", host)
 }
 
 type codexWatchCmd struct {
@@ -208,7 +249,7 @@ func (c codexWatchCmd) watch() *watchCmd {
 		look.sessions = func() []string { return codexStillOpen(c.Host, c.Opened) }
 		look.endWithHost = codexsessionend.WatchInRun() == codexsessionend.Program
 	}
-	return &watchCmd{Host: c.Host, MaxNotice: typedMost(), Deliver: codexDeliver(), Opened: look}
+	return &watchCmd{Host: c.Host, MaxNotice: typedMost(), Deliver: codexDeliver(c.Host), Opened: look}
 }
 
 // codexStillOpen は、会話を 1 つずつしか持たない Codex のプロセス host が、起動のときに開き直した会話 session を今も開いていれば、その id
@@ -331,6 +372,10 @@ type codexContextUseCmd struct{}
 func (codexContextUseCmd) Run() error {
 	codexDev()
 	hook := stdinHook()
+	if hook.HookEventName == codexprogram.PostCompactName && hook.AgentID != "" {
+		// サブエージェントのコンパクトは、親の会話に頼んだ会話のコンパクトが済んだのではない
+		return nil
+	}
 	run := findRun()
 	run.notify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID)
 	if hook.HookEventName == codexprogram.PermissionRequestName && codexprogram.AutoReviewed(hook.TranscriptPath) {
@@ -441,18 +486,28 @@ var codexRun = &ptyProgram{
 	notice:      func(body string) ptyrun.Event { return ptyrun.Event(codexprogram.NoticeEvent(body)) },
 }
 
-type deliverCodexCmd struct{}
+type deliverCodexCmd struct {
+	Host string `help:"Process id of the Codex that holds the conversation. When it is not the shared daemon, its conversations are woken through Codex's queue."`
+}
 
 // Run は、標準入力の本文を、MATOMEZU_SESSION の Codex の会話に渡す。matomezu run の疑似端末の中なら、matomezu run にCLIプロンプトへ打たせる
 // （ターンが動いている間など、打てないあいだと、打ってもターンが始まらなかったときは失敗と答え、常駐が間を置いて渡し直す。始まらなかったときは、matomezu run が次のターンの終わりまで打たない）。
-// でなければ共有の常駐（app-server）に渡す
-func (deliverCodexCmd) Run() error {
-	return deliverWith("codex deliver", func(ctx context.Context, session, text string) (delivered, absent bool, err error) {
+// でなければ共有の常駐（app-server）に渡す。そこに会話が無く、会話を持つ Codex（Host）が共有の常駐とは別の物なら、Codex のキューに決まり文を積んで起こす（本文は、AI の次の呼び出しの結果で渡る）
+func (c deliverCodexCmd) Run() error {
+	return deliverWith("codex deliver", func(ctx context.Context, session, text string) (agentio.Result, error) {
 		if socket := runSocket(); socket != "" {
 			got, err := ptyrun.Type(ctx, socket, session, text)
-			return got == ptyrun.Delivered, got == ptyrun.Absent, err
+			return agentio.Result(got), err
 		}
-		got, err := codexdeliver.Deliver(ctx, codexdeliver.SocketPath(os.Getenv("CODEX_HOME")), session, text, version)
-		return got == agentio.Delivered, got == agentio.Absent, err
+		home := codexprogram.Home()
+		got, err := codexdeliver.Deliver(ctx, codexdeliver.SocketPath(home), session, text, version)
+		if got != agentio.Absent || !codexprogram.OwnServer(home, c.Host) {
+			return got, err
+		}
+		executable, err := codexExecutable(c.Host)
+		if err != nil {
+			return agentio.Absent, err
+		}
+		return codexprogram.WakeByQueue(ctx, executable, home, session, aiwire.WakeCallText, os.Stderr)
 	})
 }

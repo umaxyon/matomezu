@@ -216,17 +216,18 @@ func TestJoinRulesAndRequest(t *testing.T) {
 	if textOf(stopped[0]) != `{"participant":"p7"}`+"\n"+aiwire.PartsStopped("type /fix.") || textOf(running[0]) != `{"participant":"p7"}` || !slices.Equal(asked, []string{"S2", "S3"}) {
 		t.Fatalf("join = %v / %v, asked = %v", stopped[0], running[0], asked)
 	}
-	// matomezu run で開き直してもらう会話の join は、常駐に送らずに、開き直す操作を添えて断る
-	joining.ReopenInRun = func(session string) string {
+	// 開き方のために断る会話の join は、常駐に送らずに、符号と文を返す
+	refusal := OneShotRun("tool once", "Close it.")
+	joining.Refuse = func(session string) *JoinRefusal {
 		if session == "S4" {
-			return "Close it."
+			return refusal
 		}
-		return ""
+		return nil
 	}
 	sent := len(api.posts)
 	outside := talkAt(t, api, func() string { return "" }, joining, fmt.Sprintf(join, "S4"))
-	if text := textOf(outside[0]); text != "not-in-matomezu-run: "+notInRun("Close it.") || len(api.posts) != sent {
-		t.Fatalf("join outside matomezu run = %q, posts = %v", text, api.posts[sent:])
+	if text := textOf(outside[0]); text != "one-shot-run: "+refusal.text || len(api.posts) != sent {
+		t.Fatalf("refused join = %q, posts = %v", text, api.posts[sent:])
 	}
 	inside := talkAt(t, api, func() string { return "" }, joining, fmt.Sprintf(join, "S5"))
 	if textOf(inside[0]) != `{"participant":"p7"}` || len(api.posts) != sent+1 {
@@ -405,12 +406,12 @@ func TestFromMeta(t *testing.T) {
 		{`{"x-turn":{"model":7}}`, "", ""},
 		{`"broken"`, "", ""},
 	} {
-		if s, m := fromMeta(json.RawMessage(c.meta), keys); s != c.session || m != c.model {
+		if s, _, m, _ := fromMeta(json.RawMessage(c.meta), keys); s != c.session || m != c.model {
 			t.Errorf("fromMeta(%s) = %q, %q", c.meta, s, m)
 		}
 	}
 	// 置き場所を渡さなければ、AI のプログラムごとの置き場所は読まない
-	if s, m := fromMeta(json.RawMessage(`{"x.ai/session":"O1","x-turn":{"model":"m"}}`), Meta{}); s != "" || m != "" {
+	if s, _, m, _ := fromMeta(json.RawMessage(`{"x.ai/session":"O1","x-turn":{"model":"m"}}`), Meta{}); s != "" || m != "" {
 		t.Errorf("fromMeta without keys = %q, %q", s, m)
 	}
 }
@@ -1002,5 +1003,58 @@ func TestCallsRefusedInTheMCPAreTold(t *testing.T) {
 	}
 	if len(nobody.refused) != 0 {
 		t.Fatalf("refused without a participant = %v", nobody.refused)
+	}
+}
+
+// 呼び出した会話が一番上の会話と違えば（サブエージェント）、自身の会話の id も添える。同じか、自身の id が分からなければ添えない
+func TestASubagentCallNamesItsOwnConversation(t *testing.T) {
+	root := func(session string) string { return strings.TrimPrefix(session, "child of ") }
+	own := Meta{Session: []string{"/root"}, Own: "/own"}
+	for _, c := range []struct {
+		name, meta, session, subagent string
+		options                       Options
+	}{
+		{"asked of the program", `{"sessionId":"child of A"}`, "A", "child of A", Options{RootSession: root}},
+		{"the root itself, asked", `{"sessionId":"A"}`, "A", "", Options{RootSession: root}},
+		{"in _meta", `{"root":"A","own":"C"}`, "A", "C", Options{Meta: own}},
+		{"the root itself, in _meta", `{"root":"A","own":"A"}`, "A", "", Options{Meta: own}},
+		{"no own id", `{"root":"A"}`, "A", "", Options{Meta: own}},
+	} {
+		api := &fakeAPI{}
+		o := c.options
+		o.Version, o.Branch, o.Host, o.Sessions = "v1", func() string { return "" }, "4242", true
+		line := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_books","arguments":{},"_meta":` + c.meta + `}}`
+		if err := Serve(strings.NewReader(line+"\n"), &bytes.Buffer{}, api, o); err != nil {
+			t.Fatal(err)
+		}
+		if h := api.headers[0]; h.Get(aiwire.CallSessionHeader) != c.session || h.Get(aiwire.CallSubagentHeader) != c.subagent {
+			t.Errorf("%s: headers = %v", c.name, h)
+		}
+	}
+}
+
+// 会話の id を呼び出しごとに名乗らない AI のプログラムでも、サブエージェントの呼び出しには自身の会話の id か、フックの知らせと照らすツールの呼び出しの id を添える
+func TestASubagentCallIsToldWithoutACallSession(t *testing.T) {
+	codex := Options{CallSession: true, Meta: Meta{Own: "/threadId"}}
+	for _, c := range []struct {
+		name, meta, session, subagent, toolUse string
+		options                                Options
+	}{
+		{"Codex, a subagent", `{"sessionId":"A","threadId":"C"}`, "A", "C", "", codex},
+		{"Codex, the conversation", `{"sessionId":"A","threadId":"A"}`, "A", "", "", codex},
+		{"Codex without sessionId", `{"threadId":"A"}`, "A", "", "", codex},
+		{"Claude Code", `{"claudecode/toolUseId":"T"}`, "A", "", "T", Options{HostSession: "A", Meta: Meta{ToolUse: "/claudecode~1toolUseId"}}},
+	} {
+		api := &fakeAPI{}
+		o := c.options
+		o.Version, o.Branch, o.Host = "v1", func() string { return "" }, "4242"
+		line := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_books","arguments":{},"_meta":` + c.meta + `}}`
+		if err := Serve(strings.NewReader(line+"\n"), &bytes.Buffer{}, api, o); err != nil {
+			t.Fatal(err)
+		}
+		h := api.headers[0]
+		if h.Get(aiwire.HostSessionHeader) != c.session || h.Get(aiwire.CallSubagentHeader) != c.subagent || h.Get(aiwire.CallToolUseHeader) != c.toolUse {
+			t.Errorf("%s: headers = %v", c.name, h)
+		}
 	}
 }

@@ -369,6 +369,7 @@ import {
   REFRESH_ASK,
   REFRESH_REQUEST,
   SESSION_RENAME,
+  TOOL_DENIED_DIALOG,
   TOUR_AI_MAKE,
   WAIT_ALLOW,
   WORK_SUBJECTS_CHECK,
@@ -1443,6 +1444,7 @@ export const BASE = defineBuiltin(
       PARTICIPANT_WELCOME_DIALOG,
       PENDING_MESSAGE_DIALOG,
       PERMISSION_ASK_DIALOG,
+      TOOL_DENIED_DIALOG,
       RECEIPT_DIALOG,
     ],
     libraryAppearances: [LIBRARY_APPEARANCE],
@@ -2004,6 +2006,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:participant-welcome": typeof PARTICIPANT_WELCOME_DIALOG
     "@matomezu/base:pending-message": typeof PENDING_MESSAGE_DIALOG
     "@matomezu/base:permission-ask": typeof PERMISSION_ASK_DIALOG
+    "@matomezu/base:tool-denied": typeof TOOL_DENIED_DIALOG
     "@matomezu/base:answer-receipt": typeof RECEIPT_DIALOG
     "@matomezu/base:book-new": typeof NEW_BOOK_DIALOG
     "@matomezu/base:library-book-new": typeof LIBRARY_NEW_BOOK_DIALOG

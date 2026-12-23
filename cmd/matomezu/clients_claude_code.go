@@ -10,6 +10,7 @@ import (
 	"os"
 	"runtime"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
@@ -89,16 +90,51 @@ func (claudeMCPCmd) Run() error {
 
 // claudeMCP は、Claude Code の MCP の mcp コマンド（endsWith は --session-ends-with の値）。Claude Code が渡すセッション id と、起動のされ方から決めた AI の UI を添える
 func claudeMCP(endsWith string) mcpCmd {
-	return mcpCmd{SessionEndsWith: endsWith, Session: os.Getenv(claudeprogram.SessionEnv), DevDir: claudeProjectDir(), AdeWorkspace: adeWorkspaceName, AiUi: claudeprogram.AiUi(os.Getenv(claudeprogram.EntrypointEnv)), JoinedMax: claudeprogram.JoinedMax, PartWatchesExe: claudeprogram.PartWatchesExe}
+	return mcpCmd{SessionEndsWith: endsWith, metaToolUse: claudeprogram.MetaToolUse, Session: os.Getenv(claudeprogram.SessionEnv), DevDir: claudeProjectDir(), AdeWorkspace: adeWorkspaceName, AiUi: claudeprogram.AiUi(os.Getenv(claudeprogram.EntrypointEnv)), JoinedMax: claudeprogram.JoinedMax, PartWatchesExe: claudeprogram.PartWatchesExe}
 }
 
 type claudeHookCmd struct {
 	Prompt     claudePromptCmd     `cmd:"" help:"UserPromptSubmit: tell matomezu the user talked, and add the notes that wait for AI."`
 	Model      claudeModelCmd      `cmd:"" help:"SessionStart and PostModelSwitch: tell matomezu the session's model."`
-	Permission claudePermissionCmd `cmd:"" help:"PreToolUse: let the matomezu tools that only read be used without asking."`
+	Permission claudePermissionCmd `cmd:"" help:"PreToolUse: let the matomezu tools that only read be used without asking, and tell matomezu when a subagent is the one calling."`
 	Edit       claudeEditCmd       `cmd:"" help:"PreToolUse of the tools that edit files: tell matomezu the Git worktree of the file, and, when another AI is in that worktree, tell this AI to check with it (the edit is not stopped)."`
 	Stop       claudeStopCmd       `cmd:"" help:"Stop: write the work title to the display name of the ADE workspace this session runs in, if any, tell matomezu the session's model, how much context the session uses and how many commits only its git branch has, and keep the turn going once when the session's AI must write what belongs to the work it left and have its conversation cleared first (refresh-request) or be told its conversation could not be cleared, or, once for each work, be told to go on with the work it holds while not waiting for the user."`
+	Denied     claudeDeniedCmd     `cmd:"" help:"PermissionDenied: tell matomezu that auto mode refused a tool, so that the screen can show it when this AI stops there."`
 	ContextUse claudeContextUseCmd `cmd:"" name:"context-use" help:"PostToolUse, PermissionRequest and Interrupt, and the matomezu mod when the user lets a tool run: tell matomezu how much context the session uses, read from its transcript, the session's model (PostToolUse), and that a tool was used, the user is asked for leave to use one, or the user answered that (prints nothing: the user is asked as usual)."`
+}
+
+type claudeDeniedCmd struct{}
+
+// Run は、自動モードがツールの使用を断った事を知らせる（何も書き出さない。サブエージェントの中の断りは、親の会話が続くので知らせない）
+func (claudeDeniedCmd) Run() error {
+	claudeDev()
+	sendDenied(stdinHook(), runningAPI(aiwire.ToolDeniedPath))
+	return nil
+}
+
+// sendDenied は、自動モードがツールの使用を断ったフック hook の中身を常駐に送る
+func sendDenied(hook hookInput, api hookAPI) {
+	if api == nil || hook.HookEventName != claudeprogram.PermissionDeniedName || hook.SessionID == "" || hook.ToolUseID == "" || hook.AgentID != "" {
+		return
+	}
+	call, ok := claudeprogram.PermissionCall(hook.ToolName, hook.ToolInput)
+	if !ok {
+		call = agentio.ToolCall(hook.ToolName, hook.ToolInput)
+	}
+	call.Text, call.Extra = cutText(call.Text), cutText(call.Extra)
+	b, err := json.Marshal(aiwire.ToolDenied{SessionID: hook.SessionID, ID: hook.ToolUseID, Call: aiwire.PermissionCall(call), Reason: cutText(hook.Reason)})
+	if err != nil {
+		return
+	}
+	_, _ = api(b)
+}
+
+// cutText は、見せるだけの文 s を permissionTextMax で切る（切ったら末尾に … を付ける）
+func cutText(s string) string {
+	if len(s) <= permissionTextMax {
+		return s
+	}
+	return strings.ToValidUTF8(s[:permissionTextMax], "") + "…"
 }
 
 type claudeStopCmd struct{}
@@ -111,6 +147,7 @@ func (claudeStopCmd) Run() error {
 	hookStop(hook)
 	hook.Effort = &hook.EffortSetting.Level
 	claudeModelNow(hook, runningAPI("api/ai/model"))
+	hook.LastTools = claudeprogram.LastTools(hook.TranscriptPath)
 	sendContextUse(hook, claudeContextUse, runningAPI("api/ai/context-use"))
 	blockForHandoff(os.Stdout, hook, runningAPI("api/ai/handoff-due"), agentio.KeepTurnGoing)
 	return nil
@@ -256,10 +293,28 @@ func (claudeEditCmd) Run() error {
 	return nil
 }
 
-// Run は、読むだけの matomezu の MCP 公開ツールを、聞かずに使ってよいと答える（常駐を使わない）
+// Run は、読むだけの matomezu の MCP 公開ツールを、聞かずに使ってよいと答える。サブエージェントの呼び出しなら、先に常駐に知らせる
 func (claudePermissionCmd) Run() error {
-	claudePermission(os.Stdout, stdinHook())
+	claudeDev()
+	hook := stdinHook()
+	claudeSubagentCall(hook, func() hookAPI { return runningAPI(aiwire.SubagentCallPath) })
+	claudePermission(os.Stdout, hook)
 	return nil
+}
+
+// claudeSubagentCall は、サブエージェントが matomezu の MCP 公開ツールを使うところなら、その呼び出しの id を常駐 api に知らせ、答えを待つ（Claude Code はフックが終わってから MCP を呼ぶ）。
+// 親の会話の呼び出しでは api も呼ばない
+func claudeSubagentCall(hook hookInput, api func() hookAPI) {
+	if hook.AgentID == "" || hook.ToolUseID == "" {
+		return
+	}
+	if _, ok := claudeprogram.MatomezuTool(hook.ToolName); !ok {
+		return
+	}
+	if post := api(); post != nil {
+		b, _ := json.Marshal(aiwire.SubagentCall{ToolUse: hook.ToolUseID, Subagent: hook.AgentID})
+		_, _ = post(b)
+	}
 }
 
 type claudeWatchCmd struct {

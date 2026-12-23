@@ -24,7 +24,7 @@ export function ScrapRemoveConfirm({
   const remove = () => {
     const done = perform(SCRAP_REMOVE.id, {}, { record })
     if (!done.ok) {
-      showToast(refusalToast(catalog, done, kit.message("Remove a scrap")))
+      showToast(refusalToast(catalog, done, kit.message("Could not remove the scrap")))
       onCancel()
     } else onDone()
   }

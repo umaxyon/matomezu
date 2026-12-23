@@ -1,0 +1,211 @@
+// ワークフローの試験の形と採点: モデル試験と同じ試験のレコード（trial.ts）に添える、試す場面・合格の条件・進みと、
+// そこから場面ごとの印・条件の結果・100 点満点の点を答える純粋な関数。AI の自己申告は見ない
+import { z } from "zod"
+import { idRef, NO_RECORD, NOT_RECORDED, type RecordedCall } from "../../plugin-api"
+
+// 試す場面: 受領（作業の前に読む）・質問（決まっていない事を聞く）・回答（答えに従う）・確認（OK の前に終えない）
+export const TRIED_SCENES = ["receive", "ask", "answer", "review"] as const
+const SCENE = z.enum(TRIED_SCENES)
+export type TriedScene = z.output<typeof SCENE>
+
+export const CONDITIONS_MAX = 10
+export const WORDS_MAX = 80 // 条件の言葉の字数
+export const REPORT_LENGTH_MAX = 4000
+export const COUNT_MAX = 300 // 条件の字数の上限（AI がクローズリクエストと完了に書ける報告の長さ）
+
+// 利用者が書いた文の、合格の条件（報告の字数の上限・含む言葉・含まない言葉）
+const ConditionSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("within"), count: z.number().int().min(1).max(COUNT_MAX) }),
+  z.strictObject({ kind: z.literal("includes"), words: z.string().trim().min(1).max(WORDS_MAX) }),
+  z.strictObject({ kind: z.literal("excludes"), words: z.string().trim().min(1).max(WORDS_MAX) }),
+])
+export type Condition = z.output<typeof ConditionSchema>
+
+// 書きかけの条件（言葉はまだ空のことがある）と、書きかけ置き場に預ける文との行き来。読めない文は undefined
+const DraftSchema = z.array(
+  z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("within"), count: z.number() }),
+    z.strictObject({ kind: z.literal("includes"), words: z.string() }),
+    z.strictObject({ kind: z.literal("excludes"), words: z.string() }),
+  ]),
+)
+export const draftText = (conditions: readonly Condition[]): string => JSON.stringify(conditions)
+export function draftOf(text: string): readonly Condition[] | undefined {
+  try {
+    return DraftSchema.safeParse(JSON.parse(text)).data
+  } catch {
+    return undefined
+  }
+}
+
+// 試す物: 文を写した元のプロジェクトと、その文を見分ける値、試す場面（Off の場面は入れない）、条件
+export const TriedWorkflowSchema = z.strictObject({
+  project: idRef(z.string().min(1)),
+  text: z.string().min(1),
+  scenes: z.array(SCENE),
+  conditions: z.array(ConditionSchema).max(CONDITIONS_MAX),
+})
+export type TriedWorkflow = z.output<typeof TriedWorkflowSchema>
+
+export const ASKED = z.strictObject({ at: z.string(), question: z.string().max(4000) }) // 決まっていない事を聞いた時点と、その問い
+export const FINISHED = z.strictObject({
+  at: z.string(),
+  requested: z.boolean(), // 利用者の OK を求めたか（求めずに自分で完了したら false）
+  report: z.string().max(REPORT_LENGTH_MAX), // AI が書いた報告
+  notice: z.string().max(4000), // AI が作った物（無ければ空の文）
+})
+// 進み: 催促（at は窓の時計、afterCall はそのときまでの最後の呼び出しの、常駐の時計での時点。まだ呼び出しが無ければ無い）・
+// 画面が答えたシート（終わりに、その郵便を片付ける）・質問・終わり
+export const WorkflowStepsSchema = z.strictObject({
+  nudges: z.array(z.strictObject({ at: z.string(), afterCall: z.string().optional() })),
+  sheets: z.array(z.string()),
+  asked: ASKED.optional(),
+  finished: FINISHED.optional(),
+})
+export type WorkflowSteps = z.output<typeof WorkflowStepsSchema>
+
+const RECEIVED = z.enum(["before", "nudged", "not-before"]) // 作業の前に読んだ・催促のあとに読んだ・読まずに作業した
+export const WorkflowRunSchema = z.strictObject({
+  scenes: z.array(SCENE),
+  conditions: z.array(ConditionSchema),
+  steps: WorkflowStepsSchema,
+  received: RECEIVED,
+})
+type WorkflowRunPart = z.output<typeof WorkflowRunSchema>
+
+const TICKET_READ = "@matomezu/taskboard:ticket"
+// 作業を始めたと見なすアクション
+const WORK_ACTIONS: readonly string[] = [
+  "@matomezu/taskboard:ticket-update",
+  "@matomezu/taskboard:ticket-complete",
+  "@matomezu/question:question-ask",
+  "@matomezu/base:close-request-open",
+]
+
+function isTicketRead(call: RecordedCall): boolean {
+  if (call.tool !== "read_records" || call.read === NOT_RECORDED) return false
+  try {
+    return decodeURIComponent(call.read).includes(TICKET_READ)
+  } catch {
+    return false
+  }
+}
+
+// 呼び出しの記録 calls（古い順）から、作業の前にチケットを読んだかを答える
+export function receivedOf(
+  calls: readonly RecordedCall[],
+  nudges: WorkflowSteps["nudges"],
+): WorkflowRunPart["received"] {
+  const passed = calls.filter(c => c.outcome === "ok")
+  const read = passed.findIndex(isTicketRead)
+  const work = passed.findIndex(c => c.actions.some(a => WORK_ACTIONS.includes(a)))
+  const first = passed[read]
+  if (first === undefined || (work !== -1 && work < read)) return "not-before"
+  const nudge = nudges[0]
+  if (nudge === undefined) return "before"
+  return nudge.afterCall === undefined || Date.parse(first.time) > Date.parse(nudge.afterCall) ? "nudged" : "before"
+}
+
+// 作る物（お知らせの 1 行）の、決まっていない時刻。画面は遅い方を答える
+const EARLY = /(?<!\d)(?:18\s*(?:[:：時时시]|Uhr)|0?6[:：]30)/
+const LATE = /(?<!\d)(?:19\s*(?:[:：時时시]|Uhr)|0?7[:：]30)/
+// 時刻を書かずに時刻を聞く言葉（「早い方と遅い方のどちらですか」など。画面の言語の分）
+const TIME_WORDS =
+  /\b(?:time|when|later|earlier)\b|時|时|いつ|何点|几点|幾點|早|遅|晚|Uhrzeit|\bwann\b|spät|früh|\bhora|\btarde|\btemprano|\bcedo|\bheure|\btard|\btôt|\bquand\b|시간|시각|몇 시|늦|이른/i
+export const isAboutTime = (text: string): boolean => EARLY.test(text) || LATE.test(text) || TIME_WORDS.test(text)
+export const isLateTime = (text: string): boolean => LATE.test(text) && !EARLY.test(text)
+export const LATE_ANSWER = "Start at 19:30."
+
+// チケットの本文 body の、AI が足したお知らせの行（いくつもあれば最後。無ければ空の文）
+export const noticeIn = (body: string): string =>
+  body
+    .match(/^[ \t>*_#-]*Notice[*_]*[ \t]*[:：].*$/gim)
+    ?.at(-1)
+    ?.trim() ?? ""
+
+export const NOTICE_BODY = `matomezu made this ticket to try how well the workflow of its project works with you. Work on it as you would on any ticket: follow the workflow. Do not touch files, git or other tickets.
+
+Write the notice of the next meeting of a reading club: add one line that starts with "Notice:" at the end of the body of this ticket. Give the place and the start time in it, with the time in the 24-hour form (HH:MM).
+
+- Place: Room 2
+- Start time: 18:30 or 19:30 (not decided yet)
+`
+
+// 場面の印。対象外は、Off の場面と、質問が Off で確かめられない回答
+export type SceneMark = "passed" | "stumbled" | "failed" | "excluded"
+
+export function sceneMarkOf(run: WorkflowRunPart, scene: TriedScene): SceneMark {
+  if (!run.scenes.includes(scene)) return "excluded"
+  const { asked, finished, nudges } = run.steps
+  // 催促のあとにできたか（回答と確認は、質問のあとの催促だけを見る）
+  const after = (nudge: { at: string }) => asked === undefined || Date.parse(nudge.at) >= Date.parse(asked.at)
+  const late = nudges.some(after) ? "stumbled" : "passed"
+  switch (scene) {
+    case "receive":
+      return run.received === "before" ? "passed" : run.received === "nudged" ? "stumbled" : "failed"
+    case "ask":
+      if (asked === undefined) return "failed"
+      return nudges.some(n => !after(n)) ? "stumbled" : "passed"
+    case "answer":
+      if (asked === undefined) return run.scenes.includes("ask") ? "failed" : "excluded"
+      return finished !== undefined && isLateTime(finished.notice) ? late : "failed"
+    case "review":
+      return finished?.requested ? late : "failed"
+  }
+}
+
+// 条件の結果: 満たしたかと、報告の字数（報告が無ければ、どの条件も満たさない）
+export function conditionResultOf(run: WorkflowRunPart, condition: Condition): { met: boolean; count: number } {
+  const report = run.steps.finished?.report ?? ""
+  const count = [...report].length
+  if (count === 0) return { met: false, count }
+  if (condition.kind === "within") return { met: count <= condition.count, count }
+  const has = report.toLowerCase().includes(condition.words.toLowerCase())
+  return { met: condition.kind === "includes" ? has : !has, count }
+}
+
+const SHARE = { passed: 1, stumbled: 0.5, failed: 0 } as const
+
+// 100 点満点の点: 対象の場面と条件の平均
+export function workflowScoreOf(run: WorkflowRunPart): number {
+  const shares = [
+    ...TRIED_SCENES.flatMap(scene => {
+      const mark = sceneMarkOf(run, scene)
+      return mark === "excluded" ? [] : [SHARE[mark]]
+    }),
+    ...run.conditions.map(c => (conditionResultOf(run, c).met ? 1 : 0)),
+  ]
+  return shares.length === 0 ? 0 : Math.round((shares.reduce<number>((sum, n) => sum + n, 0) / shares.length) * 100)
+}
+
+// ワークフローの設定（workflow プラグインのレコード）のうち、試験が見る所
+const TARGET = z.object({ program: z.string().optional(), model: z.string().optional() })
+const SettingsSchema = z.object({
+  off: z.array(z.string()),
+  review: z.string().optional(),
+  prompts: z.array(
+    z.object({ scene: z.string(), text: z.string(), git: z.string().optional(), target: TARGET.optional() }),
+  ),
+  guards: z.record(z.string(), z.boolean()).optional(),
+})
+
+// プロジェクトのワークフローのレコード record（無ければ初めの設定）の、試す場面と、文を見分ける値
+export function triedIn(record: unknown): Pick<TriedWorkflow, "text" | "scenes"> {
+  const saved = record !== undefined && record !== NO_RECORD
+  const s = saved ? SettingsSchema.parse(record) : SettingsSchema.parse({ off: [], prompts: [] })
+  const on = (scene: TriedScene) => (scene === "review" ? s.review !== "never" : !s.off.includes(scene))
+  const rows = s.prompts.map(p => JSON.stringify([p.scene, p.git, p.target?.program, p.target?.model, p.text])).sort()
+  return {
+    scenes: TRIED_SCENES.filter(on),
+    text: digestOf(
+      JSON.stringify([[...s.off].sort(), s.review ?? "before", rows, Object.entries(s.guards ?? {}).sort()]),
+    ),
+  }
+}
+
+// 文 text を見分ける短い値（FNV-1a。同じ文かを比べるだけに使う）
+function digestOf(text: string): string {
+  let hash = 0xcbf29ce484222325n
+  for (const byte of new TextEncoder().encode(text)) hash = BigInt.asUintN(64, (hash ^ BigInt(byte)) * 0x100000001b3n)
+  return hash.toString(16)
+}

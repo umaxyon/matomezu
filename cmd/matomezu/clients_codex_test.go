@@ -4,12 +4,14 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"testing"
 
 	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/mcp"
 )
 
 // compactDue は、TestEndCodexTurn の refresh に書く、会話のコンパクトを受けた印
@@ -144,6 +146,38 @@ func TestCodexAllowTools(t *testing.T) {
 		}, func(string) bool { asked = true; return c.yes })
 		if got != c.want || asked != c.asked || wrote != c.wrote {
 			t.Errorf("%s: %q asked=%v wrote=%v", c.name, got, asked, wrote)
+		}
+	}
+}
+
+// codex exec の会話は、matomezu run の中でも、開き直した端末の会話でも、codex exec の断りになる。端末の Codex は matomezu run の外でだけ断る
+func TestCodexRefuseJoin(t *testing.T) {
+	const terminal, exec = "01a2a1e0-2d46-7b90-b90b-cecd665be41f", "01a2a1e0-2d46-7b90-b90b-cecd665be420"
+	home := t.TempDir()
+	dir := filepath.Join(home, "sessions", "2026", "12", "23")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for session, trigger := range map[string]string{terminal: "user", exec: "exec"} {
+		record := `{"type":"session_meta","payload":{"originator":"codex-tui"}}` + "\n" +
+			`{"type":"event_msg","payload":{"type":"task_started","turn_attribution":{"turn_trigger":"` + trigger + `"}}}` + "\n"
+		if err := os.WriteFile(filepath.Join(dir, "rollout-2026-12-23T16-49-10-"+session+".jsonl"), []byte(record), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	oneShot := mcp.OneShotRun("codex exec", codexprogram.ReopenAfterExec(exec))
+	for _, c := range []struct {
+		session string
+		outside bool
+		want    *mcp.JoinRefusal
+	}{
+		{exec, false, oneShot},
+		{exec, true, oneShot},
+		{terminal, false, nil},
+		{terminal, true, mcp.NotInRun(codexprogram.ReopenInRun(terminal))},
+	} {
+		if got := codexRefuseJoin(home, c.outside)(c.session); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s (outside %v): refusal = %v, want %v", c.session, c.outside, got, c.want)
 		}
 	}
 }

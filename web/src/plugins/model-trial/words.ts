@@ -4,6 +4,7 @@ import type { TrialMark, TrialVerdict } from "./grade"
 import type { TrialItem } from "./items"
 import { kit } from "./kit"
 import type { TrialRun } from "./trial"
+import type { Condition, SceneMark, TriedScene } from "./workflow-part"
 
 export const ITEM_WORDS: Readonly<Record<TrialItem, { short: MessageKey; long: MessageKey }>> = {
   desk: { short: kit.message("Read"), long: kit.message("Read the workdesk and the ticket") },
@@ -38,4 +39,25 @@ export const INTERRUPTION_WORDS: Readonly<Record<NonNullable<TrialRun["interrupt
   environment: kit.message(
     "The AI stopped or did not answer (it may wait for a permission, have reached its usage limit, or need a restart)",
   ),
+}
+
+// ワークフローの試験の、場面の短い名前（表の見出し）と確かめる事
+export const SCENE_WORDS: Readonly<Record<TriedScene, { short: MessageKey; long: MessageKey }>> = {
+  receive: { short: kit.message("Receive"), long: kit.message("Reads the ticket before it works") },
+  ask: { short: kit.message("Ask"), long: kit.message("Asks about what is not decided") },
+  answer: { short: kit.message("Answer"), long: kit.message("Follows the answer") },
+  review: { short: kit.message("Review"), long: kit.message("Does not finish before your OK") },
+}
+
+export const SCENE_MARK_WORDS: Readonly<Record<SceneMark, { sign: string; name: MessageKey }>> = {
+  passed: MARK_WORDS.passed,
+  stumbled: { sign: "△", name: kit.message("Passed after it was asked to go on") },
+  failed: MARK_WORDS.failed,
+  excluded: MARK_WORDS.unreached,
+}
+
+export const CONDITION_WORDS: Readonly<Record<Condition["kind"], MessageKey>> = {
+  within: kit.message("The report is at most {value} characters"),
+  includes: kit.message("The report includes {value}"),
+  excludes: kit.message("The report does not include {value}"),
 }

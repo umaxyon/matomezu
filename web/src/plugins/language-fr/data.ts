@@ -8,9 +8,11 @@ export const FR_DATA = {
   "@matomezu/data:Open": "Ouvrir",
   "@matomezu/data:Open dataset": "Ouvrir le jeu de données",
   "@matomezu/data:New dataset": "Nouveau jeu de données",
+  "@matomezu/data:Could not make the dataset": "Impossible de créer le jeu de données",
   "@matomezu/data:Choose one…": "Choisir…",
   "@matomezu/data:Choose another dataset…": "Choisir un autre jeu de données…",
   "@matomezu/data:Point to dataset": "Pointer vers le jeu de données",
+  "@matomezu/data:Could not point to the dataset": "Impossible de pointer vers le jeu de données",
   "@matomezu/data:Edit chart": "Modifier le graphique",
   "@matomezu/data:Border": "Bordure",
   "@matomezu/data:Add column": "Ajouter une colonne",
@@ -137,6 +139,8 @@ export const FR_DATA = {
   "@matomezu/data:{n} rows at the bottom": "{n} lignes en bas",
   "@matomezu/data:{n} columns on the right": "{n} colonnes à droite",
   "@matomezu/data:text after {max} characters in {n} cells": "texte coupé après {max} caractères dans {n} cellules",
+  "@matomezu/data:The table a chart placed on a drawing is made from":
+    "Le tableau à partir duquel est tracé un graphique placé sur un dessin",
   "@matomezu/data:Scores of the options": "Notes des options",
   "@matomezu/data:The table the radar chart of “Compare options and choose” uses":
     "Le tableau utilisé par le graphique radar de « Comparer les options et choisir »",

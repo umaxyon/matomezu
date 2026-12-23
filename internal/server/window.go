@@ -75,6 +75,9 @@ func (h *Hub) Join(owner string) *client {
 	if asks := h.permissionAsksLocked(); len(asks) > 0 {
 		h.send(c.conn, "permission-asks", asks)
 	}
+	if denials := h.toolDenialsLocked(); len(denials) > 0 {
+		h.send(c.conn, "tool-denials", denials)
+	}
 	return c
 }
 
