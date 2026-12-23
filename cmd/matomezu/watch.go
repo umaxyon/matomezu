@@ -47,6 +47,10 @@ type watchCmd struct {
 	Opened *openedLook `kong:"-"`
 	// OnSessions は、この通り道に届く参加中の会話のセッション id 一覧を受け取る（非 nil なら sessions=1 を添えて event: sessions を受ける）
 	OnSessions func([]string) `kong:"-"`
+	// Refresh は、この通り道が受けられるリフレッシュリクエストのやり方（aiwire.RefreshClear 等。空でなければ refresh=... を添える）
+	Refresh []string `kong:"-"`
+	// OnRefresh は、event: refresh で届いたリフレッシュリクエストを受け取る（非 nil なら呼ぶ）
+	OnRefresh func(ctx context.Context, s *home.Server, r aiwire.WatchRefresh) `kong:"-"`
 	// OnConnected は、常駐につなぎ直したたびに接続中だけの ctx と常駐のつなぎ方を受けて動く（別の goroutine。nil なら何もしない）
 	OnConnected func(ctx context.Context, s *home.Server) `kong:"-"`
 	Resident    bool                                      `help:"Start the command after -- once and keep it running: write one JSON line {id, session, text} to its stdin for each notice, and read one JSON line {id, result} (delivered, absent or failed) from its stdout."`
@@ -83,7 +87,7 @@ func (c *watchCmd) Run() error {
 	exe := startedExecutable()
 	for alive() {
 		if s := runningServer(); s != nil {
-			_ = watchOnce(s, c.query(), alive, d, c.onConnected, c.OnSessions)
+			_ = watchOnce(s, c.query(), alive, d, c.onConnected, c.OnSessions, c.OnRefresh)
 		}
 		time.Sleep(watchRetry)
 		if target, ok := exe.replacedBy(installedExecutable(exe.path)); ok {
@@ -202,6 +206,9 @@ func (c *watchCmd) query() string {
 	if c.OnSessions != nil {
 		q.Set("sessions", "1")
 	}
+	if len(c.Refresh) > 0 {
+		q.Set("refresh", strings.Join(c.Refresh, ","))
+	}
 	return q.Encode()
 }
 
@@ -215,8 +222,8 @@ func (c *watchCmd) alive() func() bool {
 }
 
 // watchOnce は、常駐 s の起こす知らせ（問い合わせ query）につなぎ、切れるまで、届いた知らせを d で渡して、結果を常駐に返す。alive が false になったら終える。
-// つながったら、切れるまでの ctx で connected を呼ぶ（別の goroutine）。onSessions が非 nil なら event: sessions も渡す
-func watchOnce(s *home.Server, query string, alive func() bool, d deliverer, connected func(ctx context.Context, s *home.Server), onSessions func([]string)) error {
+// つながったら、切れるまでの ctx で connected を呼ぶ（別の goroutine）。onSessions・onRefresh が非 nil なら event: sessions・event: refresh も渡す
+func watchOnce(s *home.Server, query string, alive func() bool, d deliverer, connected func(ctx context.Context, s *home.Server), onSessions func([]string), onRefresh func(ctx context.Context, s *home.Server, r aiwire.WatchRefresh)) error {
 	res, err := request(s, http.MethodGet, "api/ai/watch?"+query, nil, 0, nil)
 	if err != nil {
 		return err
@@ -228,6 +235,12 @@ func watchOnce(s *home.Server, query string, alive func() bool, d deliverer, con
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go connected(ctx, s)
+	var handleRefresh func(aiwire.WatchRefresh)
+	if onRefresh != nil {
+		handleRefresh = func(r aiwire.WatchRefresh) {
+			onRefresh(ctx, s, r)
+		}
+	}
 	return readWatch(res.Body, alive, func(w aiwire.WakeOut) {
 		result := d.deliver(w)
 		if result == deliverLater {
@@ -236,7 +249,7 @@ func watchOnce(s *home.Server, query string, alive func() bool, d deliverer, con
 		if r, err := request(s, http.MethodPost, aiwire.WatchAckPath, ackBody(w.Line, w.ID, result), 10*time.Second, nil); err == nil {
 			r.Body.Close()
 		}
-	}, onSessions)
+	}, onSessions, handleRefresh)
 }
 
 func (c *watchCmd) onConnected(ctx context.Context, s *home.Server) {
@@ -297,11 +310,11 @@ func watchAck(line int64, id, result string, api hookAPI) error {
 
 // readWakes は、SSE の流れ r の wake の知らせを 1 つずつ on に渡す（ほかの知らせは読み捨てる）。行を読むたびに still を聞き、偽なら終える（keep が間を置いて届く）
 func readWakes(r io.Reader, still func() bool, on func(aiwire.WakeOut)) error {
-	return readWatch(r, still, on, nil)
+	return readWatch(r, still, on, nil, nil)
 }
 
-// readWatch は、SSE の流れ r の wake を on に、sessions を onSessions に渡す（ほかの知らせは読み捨てる）
-func readWatch(r io.Reader, still func() bool, on func(aiwire.WakeOut), onSessions func([]string)) error {
+// readWatch は、SSE の流れ r の wake を on に、sessions を onSessions に、refresh を onRefresh に渡す（ほかの知らせは読み捨てる）
+func readWatch(r io.Reader, still func() bool, on func(aiwire.WakeOut), onSessions func([]string), onRefresh func(aiwire.WatchRefresh)) error {
 	scan := bufio.NewScanner(r)
 	scan.Buffer(make([]byte, 64*1024), 1<<20)
 	name := ""
@@ -319,6 +332,11 @@ func readWatch(r io.Reader, still func() bool, on func(aiwire.WakeOut), onSessio
 			var ws aiwire.WatchSessions
 			if json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &ws) == nil {
 				onSessions(ws.Sessions)
+			}
+		case strings.HasPrefix(line, "data: ") && name == "refresh" && onRefresh != nil:
+			var wr aiwire.WatchRefresh
+			if json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &wr) == nil && wr.Mode != "" {
+				onRefresh(wr)
 			}
 		case line == "":
 			name = ""

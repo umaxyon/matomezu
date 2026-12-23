@@ -33,7 +33,9 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
@@ -101,6 +103,7 @@ const (
 	wakeAwaiting         = "awaiting"          // 利用者が窓で、送り先の AI の応えを待つ物（伝言・マーク）を付けた・再送した（wake_awaiting.go）
 	wakeDropped          = "dropped"           // 送り手の AI へ: 送った AI 間メッセージを、受け取られる前に捨てた（leavers.go）
 	wakeHandoff          = "handoff"           // 前の作業の事とノートを書いて会話を空にする頼みを、作業が替わった常駐メッセージのあとに先に渡す（refresh.go）
+	wakeRefreshFailed    = "refresh-failed"    // watch 側でのリフレッシュに失敗した事を、元の会話へ 1 度知らせる（refresh.go）
 )
 
 // asUserMark は、利用者の頼みと扱ってよい知らせの行の、頭に付ける印（requests が as-user のホストから届いた行・利用者が承認した行・利用者の選んだ管理者のワークルームからの行・利用者が画面で押した頼みの行）
@@ -131,7 +134,15 @@ func (o Options) aiWatch(w http.ResponseWriter, r *http.Request) {
 		n, _ := strconv.Atoi(q.Get(name))
 		return max(n, 0)
 	}
-	line := o.Hub.OpenWakesWith(host, q.Get("hostSpace"), q.Get("session"), WakeLimits{MaxLine: number("maxLine"), MaxNotice: number("maxNotice"), Gap: time.Duration(number("gap")) * time.Millisecond, Breaks: q.Get("breaks") == "1", Ahead: q.Get("ahead") == "1", Sessions: q.Get("sessions") == "1"})
+	line := o.Hub.OpenWakesWith(host, q.Get("hostSpace"), q.Get("session"), WakeLimits{
+		MaxLine:   number("maxLine"),
+		MaxNotice: number("maxNotice"),
+		Gap:       time.Duration(number("gap")) * time.Millisecond,
+		Breaks:    q.Get("breaks") == "1",
+		Ahead:     q.Get("ahead") == "1",
+		Sessions:  q.Get("sessions") == "1",
+		Refresh:   parseRefreshQuery(q.Get("refresh")),
+	})
 	defer o.Hub.CloseWakes(line)
 	out, ok := openSSE(w)
 	if !ok {
@@ -145,6 +156,17 @@ func (o Options) aiWatch(w http.ResponseWriter, r *http.Request) {
 			if sessions, ok := o.Hub.nextWatchSessions(line); ok {
 				data, _ := json.Marshal(aiwire.WatchSessions{Sessions: sessions})
 				if out.send("sessions", data) != nil {
+					return
+				}
+			}
+			for {
+				ref, ok := o.Hub.nextWatchRefresh(line)
+				if !ok {
+					break
+				}
+				data, _ := json.Marshal(ref)
+				if out.send("refresh", data) != nil {
+					o.Hub.rollbackWatchRefresh(ref.Session, ref.Mode, ref.Text)
 					return
 				}
 			}
@@ -179,6 +201,21 @@ func (o Options) aiWatch(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func parseRefreshQuery(raw string) []string {
+	if raw == "" {
+		return nil
+	}
+	var out []string
+	for _, p := range strings.Split(raw, ",") {
+		p = strings.TrimSpace(p)
+		if (p == aiwire.RefreshClear || p == aiwire.RefreshCompact) && !slices.Contains(out, p) {
+			out = append(out, p)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
 func (o Options) aiWatchAck(w http.ResponseWriter, r *http.Request) {
 	var ack aiwire.WakeAck
 	if !readJSON(w, r, &ack) {
@@ -191,5 +228,21 @@ func (o Options) aiWatchAck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	o.Hub.AckWake(ack.Line, ack.ID, ack.Result, time.Now())
+	writeJSON(w, struct{}{})
+}
+
+func (o Options) aiWatchRefreshAck(w http.ResponseWriter, r *http.Request) {
+	var ack aiwire.RefreshAck
+	if !readJSON(w, r, &ack) {
+		return
+	}
+	if ack.Result != aiwire.WakeFailed {
+		http.Error(w, "result is failed", http.StatusBadRequest)
+		return
+	}
+	if err := o.Hub.AckWatchRefresh(ack.Session, ack.Mode); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
 	writeJSON(w, struct{}{})
 }
