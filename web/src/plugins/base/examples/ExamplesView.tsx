@@ -41,7 +41,7 @@ const NEAR_PX = 2 * THUMB_H
 
 declare module "../../../core/catalog" {
   interface PresentationViewExtras {
-    // 作例を見るだけに描くビュー: ページを絵に描かないプレゼンテーション（drawn: false）が、作例を名乗るときに書く。
+    // 作例を見るだけに描くビュー: 作例を名乗るタイプのプレゼンテーションが、ページを絵に描かない（drawn: false）ときに書く。
     // 渡されたページだけから、中身の大きさで描く（サンプルの画面が測って、広さに収まるよう縮める）。書かなければ、タイプのアイコンと名前だけが出る
     exampleView?: ComponentType<{ page: ItemPage }>
   }
