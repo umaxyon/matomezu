@@ -4,7 +4,7 @@ import { expect, test } from "bun:test"
 import { HOME_ID, type PageRow, pageMetaRowOf } from "../../web/src/core/folders"
 import { deepFreeze } from "../../web/src/core/freeze"
 import { perform } from "../../web/src/engine/host-perform"
-import { KEPT, keptRows, withKeptRows } from "../../web/src/engine/kept-rows"
+import { KEPT, keptRows, rowsOfKeys, withKeptRows } from "../../web/src/engine/kept-rows"
 import { checkBookLines } from "../../web/src/engine/library"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { assemble } from "../../web/src/store/plugin"
@@ -114,4 +114,27 @@ test("ページメタだけの行で行っても、前に受けた本物の行�
   expect(perform(ASSEMBLED, meta).ok).toBe(true)
   expect(KEPT.pages.byKey.has(key)).toBe(true)
   expect(KEPT.pages.keyOf.get("p1")).toBe(key)
+})
+
+test("鍵だけを受けたら、覚えに無い行の本文だけを 1 回で引く。変わらない行の 2 回目は引かない", () => {
+  const host = globalThis as { matomezuHostRows?: (keys: string) => string }
+  const bodies: Record<string, unknown> = { k1: { id: "p1" }, k2: { id: "p2" }, k3: { id: "p2", title: "後" } }
+  const asked: string[][] = []
+  host.matomezuHostRows = keys => {
+    asked.push(JSON.parse(keys) as string[])
+    return JSON.stringify((JSON.parse(keys) as string[]).map(k => bodies[k]))
+  }
+  try {
+    const kept = keptRows()
+    const first = rowsOfKeys(kept, [], ["k1", "k2"])
+    expect(first).toEqual([{ id: "p1" }, { id: "p2" }])
+    const again = rowsOfKeys(kept, [], ["k1", "k2"])
+    expect(again[0]).toBe(first[0])
+    expect(asked).toEqual([["k1", "k2"]])
+    // 変わった行だけを引く
+    expect(rowsOfKeys(kept, [], ["k1", "k3"])).toEqual([{ id: "p1" }, { id: "p2", title: "後" }])
+    expect(asked).toEqual([["k1", "k2"], ["k3"]])
+  } finally {
+    delete host.matomezuHostRows
+  }
 })

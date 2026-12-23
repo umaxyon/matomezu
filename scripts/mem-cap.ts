@@ -96,6 +96,16 @@ const scopeHead = (name: SliceName): string[] => [
   "OOMPolicy=continue",
 ]
 
+// 開発の常駐に付ける、CPU の重み（ほかの scope は 100）。同じセッションの枠の中のテストや typecheck と取り合っても、利用者の操作を先に行えるように。
+// テストの枠とは、枠どうしの重みが同じなので半分ずつになり、常駐 1 つには足りる
+export const RESIDENT_WEIGHT = 1000
+
+// 開発の常駐を起こす cmd を、セッションの枠の中で、重みを付けて動かす形にする（使えない所では cmd のまま）
+export function residentInSlice(cmd: string[], can = sliceReady("sessions")): string[] {
+  if (!can) return cmd
+  return [...scopeHead("sessions"), "-p", `CPUWeight=${RESIDENT_WEIGHT}`, ...cmd]
+}
+
 // cmd を、枠 name の中で動かす形にする（段ごとの上限は付けない。使えない所では cmd のまま）
 export function inSlice(cmd: string[], name: SliceName, can = capUsable() && prepareSlice(name)): string[] {
   if (!can) return cmd
