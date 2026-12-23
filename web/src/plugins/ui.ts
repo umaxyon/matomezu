@@ -45,8 +45,8 @@ import { TASKBOARD_UI } from "./taskboard/ui"
 import { TOUR_UI } from "./tour/ui"
 import { WORKFLOW_UI } from "./workflow/ui"
 
-// 画面の並び。土台の言語（英語・日本語）のほかの言語パックは、自分の名前と説明・システムフォルダの名前のほかの訳を持たず、builtinsIn が使う言語の訳だけを読み込んで入れる
-export const BUILTIN_UI = [
+// 土台とコントロールセンターと、ページに置く物・ページのタイプの見た目
+const PAGE_PARTS_UI = [
   BASE_UI,
   CONTROL_CENTER_UI,
   PAPER_UI,
@@ -74,6 +74,10 @@ export const BUILTIN_UI = [
   DATA_UI,
   RELEASE_NOTES_UI,
   WORKROOM_NOTE_UI,
+] as const
+
+// 作業の機能と言語パックの見た目
+const FEATURES_UI = [
   PROJECT_GLOSSARY_UI,
   WORKFLOW_UI,
   TASKBOARD_UI,
@@ -91,6 +95,10 @@ export const BUILTIN_UI = [
   LANGUAGE_ES_UI,
   LANGUAGE_PT_BR_UI,
 ] as const
+
+// 画面の並び。土台の言語（英語・日本語）のほかの言語パックは、自分の名前と説明・システムフォルダの名前のほかの訳を持たず、builtinsIn が使う言語の訳だけを読み込んで入れる
+// 型は、2 つの並びの型を指して書く（1 つの並びから推論させると、tsc が宣言ファイルに書き出せる長さを超える）
+export const BUILTIN_UI: readonly [...typeof PAGE_PARTS_UI, ...typeof FEATURES_UI] = [...PAGE_PARTS_UI, ...FEATURES_UI]
 
 // ビルトインのインスタンスの、コントロールセンター（画面の入口が読む。plugins/index.ts から読むと、全部の言語の訳が画面に入る）
 export const BUILTIN_CONTROL_CENTER = CONTROL_CENTER.id
@@ -165,7 +173,11 @@ export const DEFAULT_LAYOUT = defineLayout({
     "@matomezu/control-center:workroom-columns": ["@matomezu/taskboard:workroom-columns"],
     "@matomezu/control-center:workroom-row-line": ["@matomezu/taskboard:workroom-current-line"],
     "@matomezu/taskboard:project-settings-general": ["@matomezu/project-glossary:project-settings-row"],
-    "@matomezu/base:participant-welcome-extras": ["@matomezu/taskboard:first-project-welcome"],
+    "@matomezu/base:participant-welcome-extras": [
+      "@matomezu/model-trial:venue-welcome",
+      "@matomezu/taskboard:first-project-welcome",
+    ],
+    "@matomezu/base:usage-tour-rows": ["@matomezu/model-trial:venue-tour-row"],
     "@matomezu/taskboard:first-project-steps": [
       "@matomezu/workflow:welcome-step",
       "@matomezu/project-glossary:welcome-step",

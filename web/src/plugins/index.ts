@@ -43,7 +43,8 @@ import { TASKBOARD_PLUGIN } from "./taskboard"
 import { TOUR_PLUGIN } from "./tour"
 import { WORKFLOW_PLUGIN } from "./workflow"
 
-export const BUILTIN = [
+// 土台とコントロールセンターと、ページに置く物・ページのタイプのプラグイン
+const PAGE_PARTS = [
   BASE,
   CONTROL_CENTER_PLUGIN,
   PAPER_PLUGIN,
@@ -71,6 +72,10 @@ export const BUILTIN = [
   DATA_PLUGIN,
   RELEASE_NOTES_PLUGIN,
   WORKROOM_NOTE_PLUGIN,
+] as const
+
+// 作業の機能と言語パックのプラグイン
+const FEATURES = [
   PROJECT_GLOSSARY_PLUGIN,
   WORKFLOW_PLUGIN,
   TASKBOARD_PLUGIN,
@@ -88,6 +93,9 @@ export const BUILTIN = [
   LANGUAGE_ES_PLUGIN,
   LANGUAGE_PT_BR_PLUGIN,
 ] as const
+
+// 型は、2 つの並びの型を指して書く（1 つの並びから推論させると、tsc が宣言ファイルに書き出せる長さを超える）
+export const BUILTIN: readonly [...typeof PAGE_PARTS, ...typeof FEATURES] = [...PAGE_PARTS, ...FEATURES]
 
 // ビルトインのインスタンスの、コントロールセンター（エンジンとテストが読む。画面は plugins/ui.ts の同じ値を読む）
 export const BUILTIN_CONTROL_CENTER = CONTROL_CENTER.id

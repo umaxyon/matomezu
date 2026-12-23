@@ -57,7 +57,7 @@ export function useStartTrial(): (
 }
 
 // 試験を終える（interrupted があれば、点を付けずに）。片付けられなければ false。only なら、片付けずに試験だけを終える
-function useEndTrial(trial: Trial): (interrupted?: ArgsOfTrialEnd["interrupted"], only?: "only") => boolean {
+export function useEndTrial(trial: Trial): (interrupted?: ArgsOfTrialEnd["interrupted"], only?: "only") => boolean {
   const { runBulk } = useActions()
   const read = useRecordReader(READ_BY_STEPS)
   const calls = useRecordedCalls(trial.id)
