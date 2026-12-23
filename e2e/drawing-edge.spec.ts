@@ -73,3 +73,100 @@ test("縁を指定し、角から辺を移動して外す", async ({ page }, inf
   await expect(lb).toBeVisible()
   await page.screenshot({ path: info.outputPath("detached.png") })
 })
+
+test("内包ボックスの左上にサービスアイコンを付け、変更して外す", async ({ page }, info) => {
+  await openFirstBook(page)
+  const a = page.locator('[data-shape][data-item="a"]')
+  const lb = page.locator('[data-shape][data-item="lb"]')
+  await expect(a).toBeVisible()
+  const box = (await a.boundingBox())!
+  const text = a.locator('[data-block="aa"]')
+  const original = (await text.boundingBox())!
+  await lb.click({ button: "right" })
+  await page.getByText("縁に付ける", { exact: true }).click()
+  await page.mouse.click(box.x + 6, box.y)
+  await expect(a.locator('[data-item="lb"]')).toHaveCount(1)
+  const edit = async () => {
+    await a.click({ button: "right", position: { x: 100, y: 130 } })
+    await page.getByRole("menuitem", { name: "設定" }).click()
+  }
+  const button = (name: string) => page.getByRole("dialog").getByRole("button", { name, exact: true })
+  await edit()
+  await button("選ぶ").click()
+  await page.getByRole("searchbox").fill("VPC")
+  await button("VPC").click()
+  await button("確定").click()
+  const icon = a.locator("img").first()
+  await expect(icon).toBeVisible()
+  await expect.poll(async () => (await icon.boundingBox())!.x).toBeCloseTo(box.x, 0)
+  const before = await icon.getAttribute("src")
+  const image = (await icon.boundingBox())!
+  expect(image.y).toBeCloseTo(box.y, 0)
+  expect(image.width / box.width).toBeCloseTo(24 / 240, 2)
+  expect((await text.boundingBox())!.x).toBeGreaterThan(image.x + image.width)
+  const moved = (await lb.boundingBox())!
+  expect(moved.y >= image.y + image.height - 0.1 || moved.x >= original.x + 80).toBe(true)
+  await page.mouse.move(10, 10)
+  await page.screenshot({ path: info.outputPath("box-icon.png") })
+  await edit()
+  await page.screenshot({ path: info.outputPath("box-icon-edit.png") })
+  await button("変更").click()
+  await page.getByRole("searchbox").fill("Subnet")
+  await expect(button("Private Subnet")).toBeVisible()
+  await page.screenshot({ path: info.outputPath("box-icon-choose.png") })
+  await button("Public Subnet").click()
+  await button("確定").click()
+  await expect(icon).toBeVisible()
+  await expect(icon).not.toHaveAttribute("src", before!)
+  await edit()
+  await button("外す").click()
+  await button("確定").click()
+  await expect(icon).toHaveCount(0)
+  expect(await text.boundingBox()).toEqual(original)
+})
+
+test.describe("囲み用のサービスアイコン", () => {
+  const icons = [
+    ["aws-cloud", "AWS Cloud", "#242f3e"],
+    ["aws-account", "AWS Account", "#cc1879"],
+    ["region", "Region", "#007f8b"],
+    ["vpc", "VPC", "#8352d1"],
+    ["public-subnet", "Public Subnet", "#699e16"],
+    ["private-subnet", "Private Subnet", "#008d83"],
+  ] as const
+  test.use({
+    books: [
+      testBook("b1", "構成図", [
+        drawingPage("p1", {
+          items: icons.map(([icon, text, color], i) => ({
+            id: icon,
+            item: "@matomezu/box:shape-nest-box",
+            x: 100 + (i % 3) * 212,
+            y: 120 + Math.floor(i / 3) * 122,
+            w: 192,
+            h: 102,
+            props: { icon: "@matomezu/aws-icons:" + icon, fillMode: "outline", outlineWidth: 2, color },
+            blocks: [{ id: "name-" + icon, text, align: "left" }],
+          })),
+        }),
+      ]),
+    ],
+  })
+  test("6 種類とも枠の外端にそろい、子のない箱でも名前は上に並ぶ", async ({ page }, info) => {
+    await openFirstBook(page)
+    for (const [icon] of icons) {
+      const box = page.locator(`[data-shape][data-item="${icon}"]`)
+      const picture = box.locator("img")
+      await expect(picture).toBeVisible()
+      await expect.poll(() => picture.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+      const frame = (await box.boundingBox())!
+      const image = (await picture.boundingBox())!
+      const name = (await box.locator("[data-block]").boundingBox())!
+      expect(image.x).toBeCloseTo(frame.x, 1)
+      expect(image.y).toBeCloseTo(frame.y, 1)
+      expect(name.x).toBeGreaterThan(image.x + image.width)
+      expect(name.y).toBeLessThan(image.y + image.height)
+    }
+    await page.screenshot({ path: info.outputPath("six-icons.png") })
+  })
+})
