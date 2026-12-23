@@ -157,12 +157,16 @@ test("サブミットは、常駐が答えるまで「送っています」を�
 
   // 1 度目だけ、無いシートに替えて常駐に断らせる。どちらも、放すまで常駐へ送らない
   let refuse = true
-  let release = () => {}
+  const held: (() => void)[] = []
+  const release = async (nth: number) => {
+    await expect.poll(() => held.length).toBe(nth) // 送った物が届いて止まるのを待ってから放す
+    held[nth - 1]?.()
+  }
   await page.route("**/api/perform", async route => {
     const body = route.request().postData() ?? ""
     if (!body.includes("answer-sheet-settle")) return route.continue()
     await new Promise<void>(go => {
-      release = go
+      held.push(go)
     })
     const sent = refuse ? body.replace('"outcome":"submitted"', '"outcome":"submitted","sheet":"nope"') : body
     refuse = false
@@ -173,14 +177,14 @@ test("サブミットは、常駐が答えるまで「送っています」を�
   await page.getByRole("button", { name: "サブミット", exact: true }).click()
   await expect(sending).toBeVisible()
   await expect(answered).toHaveCount(0)
-  release()
+  await release(1)
   await expect(page.getByText("送れませんでした", { exact: true })).toBeVisible()
   await expect(page.getByText("選んだ答えは残っています")).toBeVisible()
   await expect(answered).toHaveCount(0)
 
   await page.getByRole("button", { name: "もう一度サブミット" }).click()
   await expect(sending).toBeVisible()
-  release()
+  await release(2)
   await expect(answered).toBeVisible()
   await expect(page.getByRole("button", { name: "閉じる", exact: true })).toBeVisible()
 })
