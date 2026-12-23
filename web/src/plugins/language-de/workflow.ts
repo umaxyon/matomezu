@@ -137,7 +137,9 @@ export const DE_WORKFLOW = {
   "@matomezu/workflow:Add": "Modell hinzufügen",
   "@matomezu/workflow:Empty": "Keine weiteren Modelle beigetreten",
   "@matomezu/workflow:Discard": "Änderungen verwerfen?",
-  "@matomezu/workflow:{left} characters left · {total} on assignment": "{left} Zeichen frei · {total} bei Zuweisung",
+  "@matomezu/workflow:{count} / {limit} characters": "{count} / {limit} Zeichen",
+  "@matomezu/workflow:{count} / {limit} characters · {over} over": "{count} / {limit} Zeichen · {over} zu viel",
+  "@matomezu/workflow:{length} · {total} on assignment": "{length} · {total} bei Zuweisung",
   "@matomezu/workflow:About workflows": "Über Workflows",
   "@matomezu/workflow:About PRs": "Über Pull Requests",
   "@matomezu/workflow:Help":
