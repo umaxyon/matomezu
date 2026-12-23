@@ -96,7 +96,9 @@ function askNext(item: TrialItem, sight: TrialSight): NextMove {
 
 export function nextMove(trial: Trial, sight: TrialSight): NextMove {
   if (!sight.here) return { kind: "end", interrupted: "participant-left" }
-  if (sight.work === "other") return { kind: "end", interrupted: "other-work" }
+  // ワークフローの試験では、完了してすぐ次の作業を受けた AI の報告も取る
+  const finished = trial.workflow !== undefined && (sight.completed || trial.workflow.steps.finished !== undefined)
+  if (sight.work === "other" && !finished) return { kind: "end", interrupted: "other-work" }
   if (isSwitched(trial, sight.running)) return { kind: "end", interrupted: "model-changed" }
   // 試験のチケットを利用者が消した
   if (sight.body === undefined) return { kind: "end", interrupted: "stopped" }
@@ -134,16 +136,17 @@ export function nextMove(trial: Trial, sight: TrialSight): NextMove {
   return goOn
 }
 
-// ワークフローの試験の次の一手: 何をするかは頼まず、AI がチケットを進めるのを待つ。OK を求めるか、自分で完了したら終わり
+// ワークフローの試験の次の一手: 何をするかは頼まず、AI がチケットを進めるのを待つ。OK を求めるか、自分で完了したら終わり。
+// 時間切れや、手が止まったまま終えるときも、作った物は残す（report）
 function nextWorkflowMove(startedAt: string, steps: WorkflowSteps, sight: TrialSight): NextMove {
   if (steps.finished) return { kind: "end" }
   if (sight.completed || askingIn(sight) !== undefined) return { kind: "report" }
-  if (sight.work === "none") return { kind: "end" }
-  if (sight.now - Date.parse(startedAt) >= WORKFLOW_MAX_MS) return { kind: "end" }
+  if (sight.work === "none") return { kind: "report" }
+  if (sight.now - Date.parse(startedAt) >= WORKFLOW_MAX_MS) return { kind: "report" }
   const nudgedAt = Date.parse(steps.nudges.at(-1)?.at ?? startedAt)
   const answeredAt = Date.parse(steps.asked?.at ?? startedAt)
   if (sight.now - Math.max(sight.quietSince, nudgedAt, answeredAt) < QUIET_MS) return { kind: "wait" }
   // 催促は、質問の前と後に 1 度ずつ
   if (steps.nudges.length === 0 || nudgedAt < answeredAt) return { kind: "urge" }
-  return sight.blocked || sight.calls.length === 0 ? { kind: "end", interrupted: "environment" } : { kind: "end" }
+  return sight.blocked || sight.calls.length === 0 ? { kind: "end", interrupted: "environment" } : { kind: "report" }
 }

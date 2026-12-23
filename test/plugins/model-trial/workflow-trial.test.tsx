@@ -21,6 +21,7 @@ const run = (n: number, more: Partial<Run> = {}): Run => ({
   conditions: [],
   steps: {
     nudges: [],
+    sheets: [],
     asked: { at: day(n), question: "何時からですか" },
     finished: { at: day(n), requested: true, report: "できた", notice: "Notice: Room 2, 19:30" },
   },

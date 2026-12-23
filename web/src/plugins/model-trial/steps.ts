@@ -112,7 +112,7 @@ const PAGE = z.object({
   choices: z.object({ options: z.array(z.object({ id: z.string(), label: z.string() })) }).optional(),
 })
 
-// ワークフローの試験で、アンサーシート sheet の問い pages に答える手順。決まっていない時刻の問いには遅い方を答え、初めて聞いたことを進みに残す。
+// ワークフローの試験で、アンサーシート sheet の問い pages に答える手順。決まっていない時刻の問いには遅い方を答え、答えたことを進みに残す。
 // ほかの問いには、選択肢があれば最初の物、無ければ任せると答える
 export function workflowAnswerSteps(
   trial: Trial,
@@ -138,9 +138,15 @@ export function workflowAnswerSteps(
       step("@matomezu/base:answer-sheet-answer", sheet.id, { book: sheet.book, page: p.id, answer: p.answer }),
     ),
     settled(sheet, "submitted"),
-    ...(about && trial.workflow?.steps.asked === undefined
-      ? [workflowStep(trial, { kind: "asked", question: about.text.slice(0, REPORT_LENGTH_MAX) }, running)]
-      : []),
+    workflowStep(
+      trial,
+      {
+        kind: "answered",
+        sheet: sheet.id,
+        ...(about ? { question: about.text.slice(0, REPORT_LENGTH_MAX) } : {}),
+      },
+      running,
+    ),
   ]
 }
 
@@ -260,7 +266,8 @@ export function cleanupSteps(trial: Trial, read: Read, { clear, ...end }: ArgsOf
   const made = roomRecordsOf(trial, read)
   const sheets = made.work === "trial" ? openSheetsOf(trial, made) : []
   const receipts = made.work === "trial" ? receiptsFrom(trial, made, trial.startedAt) : []
-  const asked = new Set([...sheets, ...receipts, ...made.requests].map(r => r.id))
+  const answered = trial.workflow?.steps.sheets ?? []
+  const asked = new Set([...[...sheets, ...receipts, ...made.requests].map(r => r.id), ...answered])
   const mails = trialMailsOf(trial, read, asked)
   return [
     ...sheets.map(sheet => settled(sheet, "cancelled")),

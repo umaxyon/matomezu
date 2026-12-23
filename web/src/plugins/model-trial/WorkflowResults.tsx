@@ -1,7 +1,7 @@
 // ワークフローの試験の結果の表: 1 行に、モデルと文の組 1 つの、点の付いた最後の回。行を押すと、その下に場面と条件の結果・AI が書いた文・ほかの回を開く
 import { Fragment } from "react"
 import { useMessages, useSettings } from "../../plugin-api/ui"
-import { dateTimeText } from "../base"
+import { dateTimeText, numberText } from "../base"
 import { kit } from "./kit"
 import venueStyles from "./TrialVenue.module.css"
 import { scoreOfWorkflow, type WorkflowRun } from "./trial"
@@ -134,7 +134,7 @@ function RunDetail({ run }: { run: WorkflowRun }) {
           ))}
         </ul>
       )}
-      {nudges.length > 0 && <p>{t("It was asked to go on: {count}", { count: nudges.length })}</p>}
+      {nudges.length > 0 && <p>{t("It was asked to go on: {count}", { count: numberText(nudges.length, lang) })}</p>}
       <dl className={styles.texts}>
         {texts.map(({ title, text }) => (
           <Fragment key={title}>
@@ -150,6 +150,7 @@ function RunDetail({ run }: { run: WorkflowRun }) {
 
 function ConditionRow({ run, condition }: { run: WorkflowRun; condition: Condition }) {
   const t = useMessages(kit)
+  const { lang } = useSettings()
   const { met, count } = conditionResultOf(run, condition)
   const mark = met ? "passed" : "failed"
   const found = (condition.kind === "includes") === met // 言葉が報告に在ったか
@@ -160,14 +161,14 @@ function ConditionRow({ run, condition }: { run: WorkflowRun; condition: Conditi
       </span>
       <span>
         {t(CONDITION_WORDS[condition.kind], {
-          value: condition.kind === "within" ? condition.count : `“${condition.words}”`,
+          value: condition.kind === "within" ? numberText(condition.count, lang) : `“${condition.words}”`,
         })}
       </span>
       <span className={venueStyles.points}>
         {count === 0
           ? t("There was no report")
           : condition.kind === "within"
-            ? t("{count} characters", { count })
+            ? t("{count} characters", { count: numberText(count, lang) })
             : t(found ? "It was there" : "It was not there")}
       </span>
     </li>

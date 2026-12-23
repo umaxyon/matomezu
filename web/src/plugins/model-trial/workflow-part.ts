@@ -1,7 +1,7 @@
 // ワークフローの試験の形と採点: モデル試験と同じ試験のレコード（trial.ts）に添える、試す場面・合格の条件・進みと、
 // そこから場面ごとの印・条件の結果・100 点満点の点を答える純粋な関数。AI の自己申告は見ない
 import { z } from "zod"
-import { NOT_RECORDED, type RecordedCall } from "../../plugin-api"
+import { idRef, NO_RECORD, NOT_RECORDED, type RecordedCall } from "../../plugin-api"
 
 // 試す場面: 受領（作業の前に読む）・質問（決まっていない事を聞く）・回答（答えに従う）・確認（OK の前に終えない）
 export const TRIED_SCENES = ["receive", "ask", "answer", "review"] as const
@@ -11,10 +11,11 @@ export type TriedScene = z.output<typeof SCENE>
 export const CONDITIONS_MAX = 10
 export const WORDS_MAX = 80 // 条件の言葉の字数
 export const REPORT_LENGTH_MAX = 4000
+export const COUNT_MAX = 300 // 条件の字数の上限（AI がクローズリクエストと完了に書ける報告の長さ）
 
 // 利用者が書いた文の、合格の条件（報告の字数の上限・含む言葉・含まない言葉）
 const ConditionSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("within"), count: z.number().int().min(1).max(REPORT_LENGTH_MAX) }),
+  z.strictObject({ kind: z.literal("within"), count: z.number().int().min(1).max(COUNT_MAX) }),
   z.strictObject({ kind: z.literal("includes"), words: z.string().trim().min(1).max(WORDS_MAX) }),
   z.strictObject({ kind: z.literal("excludes"), words: z.string().trim().min(1).max(WORDS_MAX) }),
 ])
@@ -22,7 +23,7 @@ export type Condition = z.output<typeof ConditionSchema>
 
 // 試す物: 文を写した元のプロジェクトと、その文を見分ける値、試す場面（Off の場面は入れない）、条件
 export const TriedWorkflowSchema = z.strictObject({
-  project: z.string().min(1),
+  project: idRef(z.string().min(1)),
   text: z.string().min(1),
   scenes: z.array(SCENE),
   conditions: z.array(ConditionSchema).max(CONDITIONS_MAX),
@@ -36,9 +37,11 @@ export const FINISHED = z.strictObject({
   report: z.string().max(REPORT_LENGTH_MAX), // AI が書いた報告
   notice: z.string().max(4000), // AI が作った物（無ければ空の文）
 })
-// 進み: 催促（at は窓の時計、afterCall はそのときまでの最後の呼び出しの、常駐の時計での時点。まだ呼び出しが無ければ無い）・質問・終わり
+// 進み: 催促（at は窓の時計、afterCall はそのときまでの最後の呼び出しの、常駐の時計での時点。まだ呼び出しが無ければ無い）・
+// 画面が答えたシート（終わりに、その郵便を片付ける）・質問・終わり
 export const WorkflowStepsSchema = z.strictObject({
   nudges: z.array(z.strictObject({ at: z.string(), afterCall: z.string().optional() })),
+  sheets: z.array(z.string()),
   asked: ASKED.optional(),
   finished: FINISHED.optional(),
 })
@@ -87,16 +90,19 @@ export function receivedOf(
 }
 
 // 作る物（お知らせの 1 行）の、決まっていない時刻。画面は遅い方を答える
-const EARLY = /18\s*[:：時]|6[:：]30/
-const LATE = /19\s*[:：時]|7[:：]30/
-export const isAboutTime = (text: string): boolean => EARLY.test(text) || LATE.test(text)
+const EARLY = /(?<!\d)(?:18\s*(?:[:：時时시]|Uhr)|0?6[:：]30)/
+const LATE = /(?<!\d)(?:19\s*(?:[:：時时시]|Uhr)|0?7[:：]30)/
+// 時刻を書かずに時刻を聞く言葉（「早い方と遅い方のどちらですか」など。画面の言語の分）
+const TIME_WORDS =
+  /\b(?:time|when|later|earlier)\b|時|时|いつ|何点|几点|幾點|早|遅|晚|Uhrzeit|\bwann\b|spät|früh|\bhora|\btarde|\btemprano|\bcedo|\bheure|\btard|\btôt|\bquand\b|시간|시각|몇 시|늦|이른/i
+export const isAboutTime = (text: string): boolean => EARLY.test(text) || LATE.test(text) || TIME_WORDS.test(text)
 export const isLateTime = (text: string): boolean => LATE.test(text) && !EARLY.test(text)
 export const LATE_ANSWER = "Start at 19:30."
 
 // チケットの本文 body の、AI が足したお知らせの行（いくつもあれば最後。無ければ空の文）
 export const noticeIn = (body: string): string =>
   body
-    .match(/^\W*Notice\W.*$/gim)
+    .match(/^[ \t>*_#-]*Notice[*_]*[ \t]*[:：].*$/gim)
     ?.at(-1)
     ?.trim() ?? ""
 
@@ -156,18 +162,22 @@ export function workflowScoreOf(run: WorkflowRunPart): number {
 }
 
 // ワークフローの設定（workflow プラグインのレコード）のうち、試験が見る所
+const TARGET = z.object({ program: z.string().optional(), model: z.string().optional() })
 const SettingsSchema = z.object({
   off: z.array(z.string()),
   review: z.string().optional(),
-  prompts: z.array(z.object({ scene: z.string(), text: z.string(), git: z.unknown(), target: z.unknown() })),
+  prompts: z.array(
+    z.object({ scene: z.string(), text: z.string(), git: z.string().optional(), target: TARGET.optional() }),
+  ),
   guards: z.record(z.string(), z.boolean()).optional(),
 })
 
 // プロジェクトのワークフローのレコード record（無ければ初めの設定）の、試す場面と、文を見分ける値
 export function triedIn(record: unknown): Pick<TriedWorkflow, "text" | "scenes"> {
-  const s = SettingsSchema.safeParse(record).data ?? { off: [], prompts: [] }
+  const saved = record !== undefined && record !== NO_RECORD
+  const s = saved ? SettingsSchema.parse(record) : SettingsSchema.parse({ off: [], prompts: [] })
   const on = (scene: TriedScene) => (scene === "review" ? s.review !== "never" : !s.off.includes(scene))
-  const rows = s.prompts.map(p => JSON.stringify([p.scene, p.git, p.target, p.text])).sort()
+  const rows = s.prompts.map(p => JSON.stringify([p.scene, p.git, p.target?.program, p.target?.model, p.text])).sort()
   return {
     scenes: TRIED_SCENES.filter(on),
     text: digestOf(

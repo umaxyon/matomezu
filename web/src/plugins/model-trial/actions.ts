@@ -22,7 +22,7 @@ import {
   type WorkflowResult,
   type WorkflowRun,
 } from "./trial"
-import { ASKED, FINISHED, TriedWorkflowSchema, WorkflowRunSchema } from "./workflow-part"
+import { ASKED, FINISHED, TriedWorkflowSchema, WorkflowRunSchema, type WorkflowSteps } from "./workflow-part"
 
 export const TRIAL_START = kit.defineAction({
   id: "trial-start",
@@ -73,7 +73,7 @@ export const TRIAL_START = kit.defineAction({
         .filter(s => s.workroom === workroom && s.state === "answering")
         .map(s => s.id),
       progress: {},
-      ...(args.workflow === undefined ? {} : { workflow: { ...args.workflow, steps: { nudges: [] } } }),
+      ...(args.workflow === undefined ? {} : { workflow: { ...args.workflow, steps: { nudges: [], sheets: [] } } }),
     }
     return { next: trial, result: { trial: trial.id } }
   },
@@ -162,39 +162,63 @@ export const WORKFLOW_STEP = kit.defineAction({
   id: "workflow-step",
   title: "Record the progress of a workflow trial",
   aiDescription:
-    "Record the progress of the workflow trial named by on.record (only the user): nudged tells the AI on trial to go on, asked records that it asked about what is not decided, finished records its report. afterCall: the time of the last recorded call when it is nudged. running: the model and effort the result is kept for.",
+    "Record the progress of the workflow trial named by on.record (only the user): nudged tells the AI on trial to go on, answered records a question sheet the screen answered (question: its text, when it asks about what is not decided), finished records its report. afterCall: the time of the last recorded call when it is nudged. running: the model and effort the result is kept for.",
   target: TRIAL.id,
   userOnly: true,
   history: false,
   args: z.strictObject({
     step: z.discriminatedUnion("kind", [
       z.strictObject({ kind: z.literal("nudged"), afterCall: z.string().optional() }),
-      ASKED.omit({ at: true }).extend({ kind: z.literal("asked") }),
+      z.strictObject({
+        kind: z.literal("answered"),
+        sheet: idRef(z.string()),
+        question: ASKED.shape.question.optional(),
+      }),
       FINISHED.omit({ at: true }).extend({ kind: z.literal("finished") }),
     ]),
     running: z.strictObject({ model: MODEL, effort: EFFORT.optional() }),
   }),
   reads: () => [{ subject: WORKROOM.id, where: [] }],
-  run: (now, { step: { kind, ...given }, running }, ctx) => {
+  run: (now, { step: given, running }, ctx) => {
     if (now === NO_RECORD) return { declined: "name the trial with on.record" }
     if (!now.workflow) return { declined: "it is not a trial of a workflow" }
     const { steps } = now.workflow
     if (steps.finished) return { declined: "the work is finished already" }
-    if (kind === "asked" && steps.asked) return { declined: "it asked already" }
-    const entry = { ...given, at: ctx.now }
-    const next = kind === "nudged" ? { ...steps, nudges: [...steps.nudges, entry] } : { ...steps, [kind]: entry }
+    const next = stepped(steps, given, ctx.now)
     const name = workroomNameIn(ctx, now.workroom)
     if (typeof name !== "string") return { declined: "the workroom of the trial is gone" }
     return {
       next: { ...now, ...running, workflow: { ...now.workflow, steps: next } },
       result: {},
-      ...(kind === "nudged"
+      ...(given.kind === "nudged"
         ? { payloads: [{ to: { workroom: name, participant: now.participant }, text: WORKFLOW_NUDGE_TEXT }] }
         : {}),
     }
   },
 })
 export type ArgsOfWorkflowStep = z.output<typeof WORKFLOW_STEP.args>
+
+// 進み steps に、時点 at の 1 歩を足した物（決まっていない事は、初めて聞いた時だけを残す）
+function stepped(steps: WorkflowSteps, given: ArgsOfWorkflowStep["step"], at: string): WorkflowSteps {
+  switch (given.kind) {
+    case "nudged": {
+      const { kind: _, ...nudge } = given
+      return { ...steps, nudges: [...steps.nudges, { ...nudge, at }] }
+    }
+    case "answered": {
+      const { sheet, question } = given
+      return {
+        ...steps,
+        sheets: [...steps.sheets, sheet],
+        ...(steps.asked === undefined && question !== undefined ? { asked: { at, question } } : {}),
+      }
+    }
+    case "finished": {
+      const { kind: _, ...finished } = given
+      return { ...steps, finished: { ...finished, at } }
+    }
+  }
+}
 
 const EndArgsSchema = z.strictObject({
   refusals: RefusalsSchema,
