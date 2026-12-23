@@ -722,6 +722,10 @@ export const PT_BR_BASE = {
     "Se o {name} pedir para confiar nos hooks na primeira conversa, permita",
   "@matomezu/base:Open a new session in the AI program and ask it this":
     "Abra uma nova sessão no programa de IA e peça isto",
+  "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":
+    "Em um terminal na pasta em que você trabalha, abra o {name} com este comando",
+  "@matomezu/base:Ask the {name} you opened this": "Peça isto ao {name} que você abriu",
+  "@matomezu/base:Open {name} in WSL with {command}": "No WSL, abra o {name} com {command}",
   "@matomezu/base:Join matomezu": "Entre no matomezu",
   "@matomezu/base:Accept the join request that arrives on this screen":
     "Aceite o pedido de entrada que chega nesta tela",
@@ -1236,7 +1240,7 @@ export const PT_BR_BASE = {
     "{room} ficou parada por {minutes} minutos em {work}, aguardando sua resposta. Está aguardando:",
   "@matomezu/base:Tour picture": "Imagem do tour",
   "@matomezu/base:Usage tour": "Tour guiado",
-  "@matomezu/base:Usage tours": "Tours guiados",
+  "@matomezu/base:Usage tours": "Central de ajuda do matomezu",
   "@matomezu/base:{count} spots": "{count} passos",
   "@matomezu/base:{count} scenes": "{count} cenas",
   "@matomezu/base:Start the tour": "Iniciar",

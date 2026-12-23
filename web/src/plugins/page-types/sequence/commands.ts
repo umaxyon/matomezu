@@ -3,7 +3,7 @@
 // 編集の道具の間だけ。キーはシーケンス図のキーの範囲で探す
 import type { CommandContext } from "../../../plugin-api"
 import { NOT_EDITING } from "../../../plugin-api"
-import { hasOpenedPage, refusalMessage, whenPerformed } from "../../base"
+import { hasOpenedPage, refusalToast, whenPerformed } from "../../base"
 import {
   LIFELINE_ADD,
   LIFELINE_REMOVE,
@@ -49,10 +49,10 @@ const selecting = (fits: (s: Selected | undefined, data: Sequence) => boolean) =
 }
 
 // 断られたわけを知らせるトースト（認可ステップが止めたのでなければ、断られるのは紙に入らないとき）
-export const fitRefusal = (catalog: CommandContext["catalog"], done: Parameters<typeof refusalMessage>[1]) =>
-  ({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Does not fit on the paper")) }) as const
+export const fitRefusal = (catalog: CommandContext["catalog"], done: Parameters<typeof refusalToast>[1]) =>
+  refusalToast(catalog, done, kit.message("Does not fit on the paper"))
 
-const cannot = (ctx: CommandContext, a: Pick<Ops, "showToast">, why: Parameters<typeof refusalMessage>[1]) =>
+const cannot = (ctx: CommandContext, a: Pick<Ops, "showToast">, why: Parameters<typeof refusalToast>[1]) =>
   a.showToast(fitRefusal(ctx.catalog, why))
 
 // シーケンスステップを 1 つ足して選び、続けて字を書き始める

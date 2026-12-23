@@ -54,7 +54,7 @@ export const FR_SLIDE_PAGE = {
   "@matomezu/slide-page:Hours until the answer": "Heures avant la réponse",
   "@matomezu/slide-page:Now": "Maintenant",
   "@matomezu/slide-page:5 hours": "5 heures",
-  "@matomezu/slide-page:Take them by mail": "Les recevoir par courrier",
+  "@matomezu/slide-page:Take them by mail": "Les recevoir par e-mail",
   "@matomezu/slide-page:Assign by hand": "Attribuer à la main",
   "@matomezu/slide-page:Change": "Changer",
   "@matomezu/slide-page:From now on": "Désormais",

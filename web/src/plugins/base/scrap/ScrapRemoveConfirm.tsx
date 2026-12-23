@@ -6,7 +6,7 @@ import { useCatalog } from "../../../ui/store-context"
 import { useActions } from "../../../ui/view-hooks"
 import { Confirm } from "../dialog-host/Confirm"
 import { kit } from "../kit"
-import { refusalMessage } from "../utils/refusal"
+import { refusalToast } from "../utils/refusal"
 import { SCRAP_REMOVE } from "./scrap"
 
 export function ScrapRemoveConfirm({
@@ -24,7 +24,7 @@ export function ScrapRemoveConfirm({
   const remove = () => {
     const done = perform(SCRAP_REMOVE.id, {}, { record })
     if (!done.ok) {
-      showToast({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Remove a scrap")) })
+      showToast(refusalToast(catalog, done, kit.message("Remove a scrap")))
       onCancel()
     } else onDone()
   }

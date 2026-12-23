@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/alecthomas/kong"
+
+	"github.com/umaxyon/matomezu/internal/ptyrun"
 )
 
 const description = "Diagrams you and your AI read and edit together."
@@ -63,8 +65,18 @@ func firstSteps(typed func(string) string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "1. Open the screen in your browser (this also starts matomezu):\n     %s open\n", matomezu)
 	b.WriteString("2. Add matomezu to your AI program (once), then open a new session in it:\n")
-	for _, p := range aiInstalls(typed) {
+	installs := aiInstalls(typed)
+	for _, p := range installs {
 		fmt.Fprintf(&b, "     %-14s %s\n", p.title, p.command)
+	}
+	for _, p := range installs {
+		switch {
+		case p.open == "":
+		case ptyrun.Runs:
+			fmt.Fprintf(&b, "   Open %s with this command:\n     %s\n", p.title, p.open)
+		default:
+			fmt.Fprintf(&b, "   In WSL, open %s with this command:\n     %s\n", p.title, p.open)
+		}
 	}
 	b.WriteString("3. Tell your AI \"Join matomezu\", then accept it on the screen.\n")
 	return b.String()
@@ -76,18 +88,27 @@ type aiInstall struct {
 	title         string // 利用者に見せる名前
 	command       string // 端末で打つコマンド
 	asksHookTrust bool   // 初めの会話でフックの承認を利用者に聞くか
+	open          string // 参加する会話を開く、端末で打つコマンド（決まった開き方が無ければ空）。matomezu run が動かない OS では、WSL で打つ物
 }
 
 // aiInstalls は、部品を配る AI のプログラムと、部品を入れるコマンドの並び（短い使い方と、画面の「AI を参加させる」が出す）。matomezu のコマンドで入れる物が先
 func aiInstalls(typed func(string) string) []aiInstall {
 	var own, others []aiInstall
 	for _, c := range aiClients {
+		open := ""
+		if c.opensInRun {
+			name := "matomezu" // WSL で打つ名前
+			if ptyrun.Runs {
+				name = typed(name)
+			}
+			open = name + " run " + c.typed
+		}
 		switch {
 		case c.plugin != nil:
-			own = append(own, aiInstall{name: c.name, title: c.title, command: typed("matomezu") + " plugin install " + c.typed, asksHookTrust: c.asksHookTrust})
+			own = append(own, aiInstall{name: c.name, title: c.title, command: typed("matomezu") + " plugin install " + c.typed, asksHookTrust: c.asksHookTrust, open: open})
 		case c.parts != nil:
 			add := c.parts.add("")
-			others = append(others, aiInstall{name: c.name, title: c.title, command: strings.Join(append([]string{typed(add[0])}, add[1:]...), " "), asksHookTrust: c.asksHookTrust})
+			others = append(others, aiInstall{name: c.name, title: c.title, command: strings.Join(append([]string{typed(add[0])}, add[1:]...), " "), asksHookTrust: c.asksHookTrust, open: open})
 		}
 	}
 	return append(own, others...)

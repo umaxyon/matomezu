@@ -20,7 +20,7 @@ import {
   NO_SIZE,
   pasteFromClipboard,
   placedSize,
-  refusalMessage,
+  refusalToast,
   shapeDefOf,
   shapesText,
   whenPerformed,
@@ -76,11 +76,7 @@ function pasteAt(
     { page: page.id },
   )
   if (!done.ok) {
-    if (!quiet)
-      a.showToast({
-        kind: "warn",
-        message: refusalMessage(ctx.catalog, done, kit.message("Does not fit on the paper")),
-      })
+    if (!quiet) a.showToast(refusalToast(ctx.catalog, done, kit.message("Does not fit on the paper")))
     return false
   }
   whenPerformed(done, placed => a.select(placed.items))

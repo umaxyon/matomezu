@@ -1,7 +1,7 @@
 // 使い方のツアー: matomezu に入っている、利用者に画面の使い方を教えるツアー。base が列挙 usage-tour を宣言し、案内する物を描くプラグインが値を足す。
 // 値は、スポットの並び（spots: 文 text は足したプラグインの文言の鍵で、Markdown、landmark は指すランドマーク、view は見せる前に窓に出す画面、
 // picture は文の横（pictureBelow なら文の下）に出す絵（列挙 tour-picture の値の id）、madeBook は見せる前にツアーのスクリーンに開く、ツアー用データのブック、madeScreen は見せる前にツアーのスクリーンとして開く、ツアー用データを見せるスクリーン）。題は値の title。
-// 利用者は使い方のツアーのダイアログから選んで、どこからでも始める（案内する画面は、スポットの view で窓に出す）。
+// 利用者はヘルプセンターから選んで、どこからでも始める（案内する画面は、スポットの view で窓に出す）。
 // 見せる物を持たない利用者のために、値はツアー用データ（tourData）を名指せる: ツアーを始めるとき、値を足したプラグインのアクション（利用者だけが行い、コマンドに結ばない物）が、
 // 窓の中だけの書き込みで郵便・プロジェクト・ブックなどを作り、終えると消える。
 // スポットの並びの代わりに、ツアーの場面の並び（scenes）を持つツアーは、ツアー用データの上で、本物の画面の決まった所だけを利用者に押させて進む
@@ -106,7 +106,7 @@ export const USAGE_TOUR = kit.defineEnum({
   id: "usage-tour",
   title: "Usage tour",
   aiDescription:
-    "The tours built into matomezu that teach the user how to use its screens. The user starts one from the usage tours dialog, anywhere: its spots show the screens they guide, or its scenes let the user press the real screens on data made only for the tour.",
+    "The tours built into matomezu that teach the user how to use its screens. The user starts one from the matomezu Help Center, anywhere: its spots show the screens they guide, or its scenes let the user press the real screens on data made only for the tour.",
   value: z.union([SPOT_TOUR, SCENE_TOUR]),
 })
 export type SpotTourData = z.output<typeof SPOT_TOUR>
@@ -200,13 +200,13 @@ const mayName = (tour: string, action: string): boolean =>
   splitId(tour).owner === splitId(action).owner || (isBuiltinId(tour) && isBuiltinId(action))
 const isBuiltinId = (id: string): boolean => id.startsWith("@matomezu/")
 
-// 使い方のツアーのダイアログ（入っているツアーを並べ、選んで始める）
+// ヘルプセンター（入っているツアーを並べ、選んで始める）
 export const USAGE_TOURS_DIALOG = kit.defineDialog({ id: "usage-tours", title: "Usage tours" })
 
-// 使い方のツアーの一覧の先頭に、ほかのプラグインが足す行を置くスロット（行は UsageTourRow で描く）。出すかは置いたウィジェットが決める
+// ヘルプセンターの一覧の先頭に、ほかのプラグインが足す行を置くスロット（行は UsageTourRow で描く）。出すかは置いたウィジェットが決める
 export const USAGE_TOUR_ROWS = kit.name("usage-tour-rows")
 
-// 使い方のツアーのダイアログを開く（ようこそのダイアログ・ウェルカムステッパー・利用者パネルの ? が呼ぶ）
+// ヘルプセンターを開く（ようこそのダイアログ・ウェルカムステッパー・利用者パネルの ? が呼ぶ）
 export const USAGE_TOURS_OPEN = kit.defineScreenCommand({
   id: "usage-tours-open",
   title: "Usage tours",

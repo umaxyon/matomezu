@@ -4,14 +4,14 @@ import { defineMessages } from "../../plugin-api"
 export const CONTROL_CENTER_MESSAGES = defineMessages({
   "Control center": { en: "Control center", ja: "コントロールセンター" },
   "Global settings": { en: "Global settings", ja: "全体設定" },
-  "Usage tours": { en: "Usage tours", ja: "使い方のツアー" },
+  "Usage tours": { en: "matomezu Help Center", ja: "matomezu ヘルプセンター" },
   "Control center screen buttons": { en: "Control center screen buttons", ja: "コントロールセンターの画面のボタン" },
   "Control center content area": { en: "Control center content area", ja: "コントロールセンターのコンテンツエリア" },
   "Participant list": { en: "Participant list", ja: "参加者リスト" },
-  "Usage tours button": { en: "Usage tours button", ja: "使い方のツアーのボタン" },
+  "Usage tours button": { en: "matomezu Help Center button", ja: "matomezu ヘルプセンターのボタン" },
   "Global settings and usage tours buttons": {
-    en: "Global settings and usage tours buttons",
-    ja: "全体設定と使い方のツアーのボタン",
+    en: "Global settings and matomezu Help Center buttons",
+    ja: "全体設定と matomezu ヘルプセンターのボタン",
   },
   "Projects button": { en: "Projects button", ja: "プロジェクトのボタン" },
   "Mailbox button": { en: "Mailbox button", ja: "郵便箱のボタン" },

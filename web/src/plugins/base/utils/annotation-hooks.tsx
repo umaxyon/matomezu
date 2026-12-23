@@ -20,7 +20,7 @@ import {
   usePage,
   usePerform,
 } from "../../../ui/view-hooks"
-import { refusalMessage } from "./refusal"
+import { refusalMessage, refusalToast } from "./refusal"
 import { usableAnnotations } from "./usable-annotations"
 import { useNow } from "./useNow"
 
@@ -129,7 +129,7 @@ export function usePerformOrToast(refused: MessageKey): PerformOrToast {
     // 常駐へ送ったなら、結果はまだ無い（常駐が断れば、そのときトーストに出す）
     if (done?.ok && "confirmed" in done) {
       void done.confirmed.then(d => {
-        if (!d.ok) showToast({ kind: "warn", message: refusalMessage(catalog, d, refused) })
+        if (!d.ok) showToast(refusalToast(catalog, d, refused))
       })
       return {}
     }

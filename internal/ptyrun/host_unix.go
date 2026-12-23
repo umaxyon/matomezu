@@ -28,6 +28,9 @@ const refusedTries = 10
 // outputDrain は、AI のプログラムが終わってから、画面に残りの出力を書き終えるのを待つ上限
 const outputDrain = 2 * time.Second
 
+// Runs は、matomezu run がこの OS で動くか
+const Runs = true
+
 // runner は、matomezu run の動いている間の覚え（疑似端末・打ってよいかの覚え）
 type runner struct {
 	mu   sync.Mutex // gate と、疑似端末への書き込み

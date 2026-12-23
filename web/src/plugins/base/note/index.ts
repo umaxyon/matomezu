@@ -20,6 +20,7 @@ import {
   textField,
 } from "../../../core/annotation"
 import type { BookOn } from "../../../core/book-annotation"
+import type { ActionId } from "../../../core/catalog"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { ActionOn } from "../../../core/def/action"
 import { NO_STATE } from "../../../core/def/plugin-state"
@@ -30,7 +31,7 @@ import { type AnnotatedRecord, type RecordOn, recordAnnotationAllowed } from "..
 import { GONE } from "../../../core/text-span"
 import { NO_TOOL_SET } from "../../../core/tools"
 import type { UnfinishedOn } from "../../../core/unfinished"
-import { type BulkStep, NO_ON, type RanBulk } from "../../../store/actions"
+import { type BulkStep, NO_ON, type Performed, type RanBulk } from "../../../store/actions"
 import {
   type CommandActions,
   type CommandContext,
@@ -46,7 +47,7 @@ import { carrySpan } from "../stand/anchor-text"
 import { AnchorsArg } from "../utils/anchors"
 import { freshId } from "../utils/ids"
 import { hasOpenedPage } from "../utils/opened-page"
-import { refusalMessage } from "../utils/refusal"
+import { refusalToast } from "../utils/refusal"
 import { NOTE_EXPIRY, noteExpiresAt } from "./expiry"
 import { NEW_NOTE } from "./ids"
 import { type NoteRequest, NoteRequestSchema, noteRequestBrief, noteRequestRefusal } from "./request"
@@ -727,13 +728,10 @@ function sent(
   ctx: ScreenCommandContext,
   a: CommandActions,
   send: NonNullable<ReturnType<typeof noteSendOf>>,
-  done: { ok: boolean },
+  done: RanBulk | Performed<ActionId>,
 ) {
   if (!done.ok) {
-    a.showToast({
-      kind: "warn",
-      message: refusalMessage(ctx.catalog, done as never, kit.message("The note was refused")),
-    })
+    a.showToast(refusalToast(ctx.catalog, done, kit.message("The note was refused")))
     return
   }
   const stand = ctx.pluginState(NOTE_STAND)
@@ -751,7 +749,7 @@ const screenRecordOnOf = (ctx: ScreenCommandContext, on: ScreenOn): RecordOn | u
 }
 
 // アクションバルクの並び steps を行う（1 つなら perform。画面が中身を持たない行を読むときは常駐へ先に送れる）
-const runSteps = (a: CommandActions, steps: readonly BulkStep[]): RanBulk | { ok: boolean } => {
+const runSteps = (a: CommandActions, steps: readonly BulkStep[]): RanBulk | Performed<ActionId> => {
   const [only, ...rest] = steps
   if (only === undefined || rest.length > 0) return a.runBulk(steps)
   return a.perform(only.action as never, only.args as never, (only.on === NO_ON ? undefined : only.on) as never)

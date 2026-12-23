@@ -761,6 +761,10 @@ export const KO_BASE = {
     "첫 대화에서 {name}가 훅 승인을 물으면 허용합니다",
   "@matomezu/base:Open a new session in the AI program and ask it this":
     "AI 프로그램에서 새 세션을 열고 이렇게 부탁합니다",
+  "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":
+    "작업하는 폴더의 터미널에서 이 명령으로 {name}를 엽니다",
+  "@matomezu/base:Ask the {name} you opened this": "연 {name}에 이렇게 부탁합니다",
+  "@matomezu/base:Open {name} in WSL with {command}": "WSL의 {name}는 {command}로 엽니다",
   "@matomezu/base:Join matomezu": "matomezu에 참가해 줘",
   "@matomezu/base:Accept the join request that arrives on this screen": "도착한 참가 요청을 이 화면에서 수락합니다",
   "@matomezu/base:Decline a participant": "참가자 거절",
@@ -1273,7 +1277,7 @@ export const KO_BASE = {
     "{room}이(가) {work}에서 답변을 기다리며 {minutes}분 동안 멈춰 있습니다. 대기 중인 내용:",
   "@matomezu/base:Tour picture": "투어 그림",
   "@matomezu/base:Usage tour": "사용법 투어",
-  "@matomezu/base:Usage tours": "사용법 투어",
+  "@matomezu/base:Usage tours": "matomezu 도움말 센터",
   "@matomezu/base:{count} spots": "지점 {count}개",
   "@matomezu/base:{count} scenes": "장면 {count}개",
   "@matomezu/base:Start the tour": "시작",
