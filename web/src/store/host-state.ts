@@ -304,6 +304,31 @@ export interface PendingMessage {
   at: string
 }
 
+// 画面で答えられる許可の問い 1 件（AI のプログラムのフックが答えを待っている。常駐だけが持つ）。participant は許可を求めた参加者の id。中身は開いたときに読む（PermissionCall）
+export interface PermissionAsk {
+  id: string
+  participant: string
+  at: string
+}
+
+// 許可の問いの中身: AI がしようとしている、ツールの 1 回の使用。command はコマンドの実行（text はコマンド）、edit はファイルの編集（name はファイル、
+// text は変わる所。頭が - の行は消え、+ の行は足す）、tool はほかのツールの使用（name はツールの名前、text は渡す入力）。
+// reason は AI が書いた、何のための使用か。extra はほかの所に出していない入力。subagent はサブエージェントの使用か
+export interface PermissionCall {
+  kind: "command" | "edit" | "tool"
+  name?: string | undefined
+  reason?: string | undefined
+  text: string
+  extra?: string | undefined
+  subagent?: boolean | undefined
+}
+
+// 許可の問いへの利用者の答え: その 1 回を許す（allow）か断る（deny。message は断るわけ）
+export interface PermissionAnswer {
+  decision: "allow" | "deny"
+  message?: string
+}
+
 // ほかのホストについてホストに頼む事: pair は addr（番地:ポート）のホストにペアリングを頼む（manual は利用者が手で入れたか）、end-pairing は頼んでいるのをやめる（終わった様子も消す）、
 // check はペアリングしたホストとつながっているか確かめる、discover は mDNS で今すぐ問う、repick-port は覚えたポートが使われているとき別の番号で開き直す（repick-screen-port は LAN の画面の入口の分）、
 // restart-wsl-proxy は止まった WSLプロキシを立て直す

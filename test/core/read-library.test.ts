@@ -6,7 +6,7 @@ import { treeHolds } from "../../web/src/core/folders-tree"
 import { rawBooksOf } from "../../web/src/core/folders-unreadable"
 import type { AnyPage } from "../../web/src/core/schema/book"
 import { warningText } from "../../web/src/core/warnings"
-import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../lineup"
+import { currentDrawingPage as drawingPage, SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { CORE_CATALOG, OFF_CATALOG, worldRows } from "../support"
 
 const UNKNOWN = "@foo/stamps:board"

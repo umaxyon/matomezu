@@ -216,6 +216,7 @@ export const STAY: unique symbol = Symbol("stay")
 // ドラッグで形 id を、紙の上の点 at で離したときに入れる先（dropTarget。ページなら PAGE_ITSELF）。今の親と同じ・無い形なら STAY
 export function reparentTarget(catalog: CoreCatalog, page: ItemPage, id: string, at: Point): ShapeParent | typeof STAY {
   const found = findShape(page, id)
+  if (found !== NO_ITEM && found.shape.edgeAttachment) return STAY
   const under = dropTarget(catalog, page, id, at) ?? PAGE_ITSELF
   return found !== NO_ITEM && under !== found.parent ? under : STAY
 }

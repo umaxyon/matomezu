@@ -29,6 +29,7 @@ import { DE_QUESTION } from "./question"
 import { DE_RATING } from "./rating"
 import { DE_RELEASE_NOTES } from "./release-notes"
 import { DE_SCRAP } from "./scrap"
+import { DE_SEQUENCE } from "./sequence"
 import { DE_SERVICE_ICON } from "./service-icon"
 import { DE_SHAPE } from "./shape"
 import { DE_SLIDE } from "./slide"
@@ -59,6 +60,7 @@ export const DE_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
   ...DE_DRAWING,
   ...DE_FLOWCHART,
   ...DE_TREE,
+  ...DE_SEQUENCE,
   ...DE_DIR,
   ...DE_MARKDOWN,
   ...DE_HTML,

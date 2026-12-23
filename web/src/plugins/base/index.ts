@@ -363,6 +363,7 @@ import {
   PARTICIPANT_REQUEST,
   PARTICIPANT_WELCOME_DIALOG,
   PENDING_MESSAGE_DIALOG,
+  PERMISSION_ASK_DIALOG,
   REFRESH_ASK,
   REFRESH_REQUEST,
   SESSION_RENAME,
@@ -590,6 +591,7 @@ export {
 } from "./answer-sheet"
 export {
   ART_LOOK,
+  ART_TOKENS,
   type ArtProps,
   defineArt,
   type FigureLayout,
@@ -825,6 +827,8 @@ export {
   CHILD_AREA,
   childOrigin,
   commitChildren,
+  edgePoint,
+  edgesFit,
   endOwners,
   evenGap,
   extentOf,
@@ -858,6 +862,7 @@ export {
   NO_SHAPE_DEF,
   NO_SIZE,
   NO_SPOT,
+  nearestEdge,
   newClash,
   nextItemId,
   PLACE_OFFSET,
@@ -888,6 +893,7 @@ export {
   segmentThroughRect,
   settleChildren,
   settledShape,
+  settleEdges,
   shapeContentOf,
   shapeDefOf,
   shapeDialogsOf,
@@ -1432,6 +1438,7 @@ export const BASE = defineBuiltin(
       PARTICIPANT_JOIN_DIALOG,
       PARTICIPANT_WELCOME_DIALOG,
       PENDING_MESSAGE_DIALOG,
+      PERMISSION_ASK_DIALOG,
       RECEIPT_DIALOG,
     ],
     libraryAppearances: [LIBRARY_APPEARANCE],
@@ -1990,6 +1997,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:participant-join": typeof PARTICIPANT_JOIN_DIALOG
     "@matomezu/base:participant-welcome": typeof PARTICIPANT_WELCOME_DIALOG
     "@matomezu/base:pending-message": typeof PENDING_MESSAGE_DIALOG
+    "@matomezu/base:permission-ask": typeof PERMISSION_ASK_DIALOG
     "@matomezu/base:answer-receipt": typeof RECEIPT_DIALOG
     "@matomezu/base:book-new": typeof NEW_BOOK_DIALOG
     "@matomezu/base:library-book-new": typeof LIBRARY_NEW_BOOK_DIALOG

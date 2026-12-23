@@ -34,6 +34,7 @@ import { IMAGE_PLUGIN } from "./page-types/image"
 import { MARKDOWN_PLUGIN } from "./page-types/markdown"
 import { QUESTION_PLUGIN } from "./page-types/question"
 import { RELEASE_NOTES_PLUGIN } from "./page-types/release-notes"
+import { SEQUENCE_PLUGIN } from "./page-types/sequence"
 import { SLIDE_PAGE_PLUGIN } from "./page-types/slide-page"
 import { TREE_PLUGIN } from "./page-types/tree"
 import { WORKROOM_NOTE_PLUGIN } from "./page-types/workroom-note"
@@ -43,8 +44,53 @@ import { TASKBOARD_PLUGIN } from "./taskboard"
 import { TOUR_PLUGIN } from "./tour"
 import { WORKFLOW_PLUGIN } from "./workflow"
 
-// 土台とコントロールセンターと、ページに置く物・ページのタイプのプラグイン
-const PAGE_PARTS = [
+// 型も 1 つずつ名前で書く（書かないと、全部のプラグインの型が 1 つに展開され、プラグイン SDK の型の書き出しが長さの上限を超える）
+export const BUILTIN: readonly [
+  typeof BASE,
+  typeof CONTROL_CENTER_PLUGIN,
+  typeof PAPER_PLUGIN,
+  typeof BOX_PLUGIN,
+  typeof LIST_PLUGIN,
+  typeof LINE_PLUGIN,
+  typeof CLASS_ER_PLUGIN,
+  typeof SHAPE_PLUGIN,
+  typeof ART_PLUGIN,
+  typeof SERVICE_ICON_PLUGIN,
+  typeof AWS_ICONS_PLUGIN,
+  typeof RATING_PLUGIN,
+  typeof BUNDLED_IMAGE_PLUGIN,
+  typeof SCRAP_BOX_PLUGIN,
+  typeof SLIDE_PLUGIN,
+  typeof DRAWING_PLUGIN,
+  typeof FLOWCHART_PLUGIN,
+  typeof TREE_PLUGIN,
+  typeof SEQUENCE_PLUGIN,
+  typeof DIR_PLUGIN,
+  typeof MARKDOWN_PLUGIN,
+  typeof HTML_PLUGIN,
+  typeof QUESTION_PLUGIN,
+  typeof SLIDE_PAGE_PLUGIN,
+  typeof IMAGE_PLUGIN,
+  typeof DATA_PLUGIN,
+  typeof RELEASE_NOTES_PLUGIN,
+  typeof WORKROOM_NOTE_PLUGIN,
+  typeof PROJECT_GLOSSARY_PLUGIN,
+  typeof WORKFLOW_PLUGIN,
+  typeof TASKBOARD_PLUGIN,
+  typeof NETWORK_PLUGIN,
+  typeof EMOJI_PLUGIN,
+  typeof TOUR_PLUGIN,
+  typeof MANUAL_PLUGIN,
+  typeof FAVORITES_PLUGIN,
+  typeof MODEL_TRIAL_PLUGIN,
+  typeof LANGUAGE_DE_PLUGIN,
+  typeof LANGUAGE_KO_PLUGIN,
+  typeof LANGUAGE_ZH_CN_PLUGIN,
+  typeof LANGUAGE_ZH_TW_PLUGIN,
+  typeof LANGUAGE_FR_PLUGIN,
+  typeof LANGUAGE_ES_PLUGIN,
+  typeof LANGUAGE_PT_BR_PLUGIN,
+] = [
   BASE,
   CONTROL_CENTER_PLUGIN,
   PAPER_PLUGIN,
@@ -63,6 +109,7 @@ const PAGE_PARTS = [
   DRAWING_PLUGIN,
   FLOWCHART_PLUGIN,
   TREE_PLUGIN,
+  SEQUENCE_PLUGIN,
   DIR_PLUGIN,
   MARKDOWN_PLUGIN,
   HTML_PLUGIN,
@@ -72,10 +119,6 @@ const PAGE_PARTS = [
   DATA_PLUGIN,
   RELEASE_NOTES_PLUGIN,
   WORKROOM_NOTE_PLUGIN,
-] as const
-
-// 作業の機能と言語パックのプラグイン
-const FEATURES = [
   PROJECT_GLOSSARY_PLUGIN,
   WORKFLOW_PLUGIN,
   TASKBOARD_PLUGIN,
@@ -92,10 +135,7 @@ const FEATURES = [
   LANGUAGE_FR_PLUGIN,
   LANGUAGE_ES_PLUGIN,
   LANGUAGE_PT_BR_PLUGIN,
-] as const
-
-// 型は、2 つの並びの型を指して書く（1 つの並びから推論させると、tsc が宣言ファイルに書き出せる長さを超える）
-export const BUILTIN: readonly [...typeof PAGE_PARTS, ...typeof FEATURES] = [...PAGE_PARTS, ...FEATURES]
+]
 
 // ビルトインのインスタンスの、コントロールセンター（エンジンとテストが読む。画面は plugins/ui.ts の同じ値を読む）
 export const BUILTIN_CONTROL_CENTER = CONTROL_CENTER.id

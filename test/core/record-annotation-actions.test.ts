@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test"
 import { USER } from "../../web/src/core/actor"
 import type { Annotation } from "../../web/src/core/annotation"
-import { bulkActionOf, performBulk } from "../../web/src/core/bulk"
+import { type BulkAction, bulkActionOf, performBulk } from "../../web/src/core/bulk"
 import { performIn, type World } from "../../web/src/core/perform-world"
 import { recordAnnotationsIn } from "../../web/src/core/record-annotation"
 import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
@@ -150,6 +150,49 @@ test("ワークルームが消えると、そこへ送ったレコードの伝�
   const done = performIn(world, "@matomezu/base:workroom-remove", {}, { record: empty }, { ...ctx, ...one })
   if (!done.ok) throw new Error(JSON.stringify(done))
   expect(done.recordAnnotations).toEqual([{ subject: TICKET, id: ticket, annotations: [note("b", room)] }])
+})
+
+test("バルクの前のアクションがページを変えても、レコードの伝言を付け足しても、消えたワークルームへ送ったレコードの伝言は消える", () => {
+  const { perform, store, room, ticket, worldWith } = ready()
+  const empty = perform("@matomezu/base:workroom-add", { name: "空き", bird: "@matomezu/base:bird-kind-inko" }).result
+    .workroom as string
+  const note = (id: string, workroom: string): Annotation => ({
+    id,
+    annotation: "@matomezu/base:note",
+    anchors: [ticket],
+    props: { workroom, text: "x", bubble: true, addedAt: one.now, removeOnRead: false },
+  })
+  const notes = { [TICKET]: { [ticket]: [note("a", empty)] } }
+  const { pages, folders } = store.state.getState()
+  const world: World = {
+    ...worldWith(notes),
+    pages,
+    folders,
+    allRecordAnnotations: () => [{ subject: TICKET, id: ticket, annotations: notes[TICKET][ticket] ?? [] }],
+  }
+  const step = (action: string, args: unknown, on: BulkAction["on"]) => ({
+    action,
+    args,
+    ...one,
+    ...(on ? { on } : {}),
+  })
+  const done = performBulk(
+    world,
+    [
+      step("@matomezu/base:page-update", { title: "改め" }, { page: "p1" }),
+      step(
+        ADD,
+        { workroom: room, anchors: [ticket], text: "見て", removeOnRead: false },
+        { record: ticket, subject: TICKET },
+      ),
+      step("@matomezu/base:workroom-remove", {}, { record: empty }),
+    ],
+    ctx,
+  )
+  if (!done.ok) throw new Error(JSON.stringify(done))
+  expect(done.recordAnnotations?.map(c => c.annotations.map(a => (a.props as { workroom: string }).workroom))).toEqual([
+    [room],
+  ])
 })
 
 test("画面で伝言を付けると、ストアのレコードのアノテーションに入り、常駐から受けた並びで入れ替わる", () => {

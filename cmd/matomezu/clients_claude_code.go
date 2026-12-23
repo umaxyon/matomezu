@@ -3,12 +3,14 @@ package main
 // Claude Code のコマンド（matomezu claude-code ...）。AI を問わない部分は clients.go
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"os"
 	"runtime"
 	"slices"
+	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/mcp"
@@ -124,8 +126,19 @@ func (claudeContextUseCmd) Run() error {
 	hook.Effort = &hook.EffortSetting.Level
 	claudeModelNow(hook, runningAPI("api/ai/model"))
 	sendContextUse(hook, claudeContextUse, runningAPI("api/ai/context-use"))
+	if hook.HookEventName == claudeprogram.PermissionRequestName {
+		// 待つ間も端末で答えられるので、長く待ってよい（端末で答えたら、常駐が待ちを終える）
+		if call, ok := claudeprogram.PermissionCall(hook.ToolName, hook.ToolInput); ok {
+			ctx, cancel := context.WithTimeout(context.Background(), claudePermissionWait)
+			defer cancel()
+			waitPermission(ctx, os.Stdout, hook, call, permissionAPI())
+		}
+	}
 	return nil
 }
+
+// claudePermissionWait は、許可を求めたフックが、利用者が画面で答えるのを待つ上限（clients/claude-code/hooks/hooks.json の PermissionRequest の timeout より短く）
+const claudePermissionWait = 12*time.Hour - time.Minute
 
 // claudeModelNow は、ツールを使い終えた・ターンが終わったフックの入力にある今のモデルを、effort と一緒に知らせる。
 // SessionStart の入力のモデルは、会話のクリアのあとなどに無い（Claude Code 2.1.355 で確かめた）ので、そのままだと前のモデルか、参加を頼んだ AI が名乗ったモデルが残る。

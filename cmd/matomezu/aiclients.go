@@ -92,6 +92,7 @@ var aiClients = []aiClient{
 					return codexprogram.SetPluginEnabled(executable, enabled, os.Stderr)
 				},
 				afterUpdate: func(executable, bundle string) string { return codexTrustUpdatedHooks(executable, bundle, false) },
+				installNote: func(executable string) string { return codexAllowTools(codexSettingsRequest(executable), askYes) },
 			}
 		},
 	},
@@ -104,7 +105,7 @@ var aiClients = []aiClient{
 		plugin: func() aiPlugin {
 			return aiPlugin{
 				name: "antigravity", program: "agy", manifest: agyprogram.ManifestDir,
-				list: agyprogram.ListPlugins, installFolder: agyprogram.InstallPlugin, installNote: antigravityAfterInstall,
+				list: agyprogram.ListPlugins, installFolder: agyprogram.InstallPlugin, installNote: func(string) string { return antigravityAfterInstall() },
 				status: agyprogram.PluginStatus,
 				setEnabled: func(executable string, enabled bool) error {
 					return runPluginCommand(executable, agyprogram.SetEnabledArgs(enabled)...)

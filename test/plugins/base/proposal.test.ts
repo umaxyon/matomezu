@@ -126,8 +126,8 @@ test("送った時の、変えるページの物の定義の版を持ち、今�
   send([rename(one, "AI")])
   const versions = props().defVersions ?? {}
   expect(Object.values(versions).length).toBeGreaterThan(0)
-  expect(Object.values(versions).every(v => v === 1)).toBe(true)
-  const outdated = Object.fromEntries(Object.keys(versions).map(id => [id, 2]))
+  expect(versions["@matomezu/drawing:drawing"]).toBe(2)
+  const outdated = Object.fromEntries(Object.entries(versions).map(([id, v]) => [id, v + 1]))
   expect(apply({ defVersions: outdated })).toMatchObject({ ok: false, kind: "@matomezu/base:proposal-outdated" })
   expect(caption(one)).toBe("一")
   expect(apply()).toMatchObject({ ok: true })

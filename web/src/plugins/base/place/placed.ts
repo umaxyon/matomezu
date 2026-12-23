@@ -92,6 +92,8 @@ declare module "../../../core/catalog" {
     childOrigin?(item: D): Point
     // 子の形を持つ形の、子の領域の下に空ける高さ（キャプションや本文を底に置くときなど）。無ければ NEST_PADDING
     childBottom?(item: D): number
+    // 縁に付ける形が避ける所（親の左上から）。無ければ縁のどこでもよい
+    edgeObstacles?(item: D, size: Size): readonly Rect[]
     // 大きさを変えられる向き（紙とスライドのつまみと、大きさを変えるアクションが読む）: "width" なら幅だけ（高さは中身から決まる形。つかめるのは左右の辺だけで、高さは置いた大きさのまま）。
     // "ratio" なら幅と高さの比を保つ（つかめるのは角だけ。高さは幅から決まる）。無ければ幅も高さも。
     // 置いた所で変える形は、紙の上（items）とスライドの並び（slide。スライドと背景）ごとに書く（書かない所は幅も高さも）
@@ -172,6 +174,7 @@ export function childrenSize(catalog: CoreCatalog, item: PlacedShape): Size | nu
   const bottom = def.childBottom?.(item as ShapeData) ?? NEST_PADDING
   return item.shapes.reduce<Size>(
     (size, child) => {
+      if (child.edgeAttachment) return size
       const c = placedSize(catalog, child as PlacedShape)
       if (c === NO_SIZE) return size
       return { w: Math.max(size.w, child.x + c.w + NEST_PADDING), h: Math.max(size.h, child.y + c.h + bottom) }
@@ -321,4 +324,11 @@ export function tidyConnectors<P extends ItemPage>(catalog: CoreCatalog, page: P
     return c ? [c] : []
   })
   return items.length === now.length && items.every((i, k) => i === now[k]) ? page : { ...page, items }
+}
+
+export function edgeObstacles(catalog: CoreCatalog, parent: ShapeData): readonly Rect[] {
+  const def = shapeDefOf(catalog, parent.item)
+  if (def === NO_SHAPE_DEF || !def.edgeObstacles) return []
+  const size = placedSize(catalog, parent as PlacedShape)
+  return size === NO_SIZE ? [] : def.edgeObstacles(parent, size)
 }

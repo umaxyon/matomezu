@@ -29,6 +29,7 @@ import { ES_QUESTION } from "./question"
 import { ES_RATING } from "./rating"
 import { ES_RELEASE_NOTES } from "./release-notes"
 import { ES_SCRAP } from "./scrap"
+import { ES_SEQUENCE } from "./sequence"
 import { ES_SERVICE_ICON } from "./service-icon"
 import { ES_SHAPE } from "./shape"
 import { ES_SLIDE } from "./slide"
@@ -59,6 +60,7 @@ export const ES_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
   ...ES_DRAWING,
   ...ES_FLOWCHART,
   ...ES_TREE,
+  ...ES_SEQUENCE,
   ...ES_DIR,
   ...ES_MARKDOWN,
   ...ES_HTML,

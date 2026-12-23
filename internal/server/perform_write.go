@@ -230,6 +230,7 @@ func rowNotice(field string, put rowPut) map[string]any {
 
 // applyWrites は、書き終えた物をメモリに当て、窓に changed の知らせ 1 つで知らせる（何も変わらなければ知らせない）。失敗しない（h.mu を持って呼ぶ）
 func (h *Hub) applyWrites(plan *writePlan, out engine.Output, p Perform, by, act string) {
+	h.dropAwaitingEnded(out.AwaitingEnded) // wakeOnAwaited より先（wake_awaiting.go）
 	// 木が変わりうる書き込み（ページかフォルダの行が増えた・消えた、書庫ホーム・ゴミ箱・フォルダの行を書いた）のあとは、木の決まりを確かめ直す
 	tree := false
 	// ビジターの窓に見せない物を決める行（バックヤード・ゴミ箱・読めない物のフォルダ）を書いたか

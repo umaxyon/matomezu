@@ -10,9 +10,11 @@ package server
 import (
 	"errors"
 	"fmt"
-	"github.com/umaxyon/matomezu/internal/aiwire"
+	"maps"
+	"slices"
 	"time"
 
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
@@ -31,7 +33,8 @@ type stallNote struct {
 	// ツールごとに持つのは、並んで動くサブエージェントのほかのツールが終わっても、許可を待つツールの印を下ろさないため。
 	// 問いに答えた事を伝えない部品では、許されてもツールが失敗したとき（使い終えたフックが来ない）は、ターンが終わるまで残る。
 	// ほかの覚えと同じく起動し直すと消えるので、許可を待つ間に常駐を起動し直すと、利用者が答えるまでに停滞になることがある
-	askingTools map[string]bool
+	// 値は、その問いに利用者が窓で答えるのを待っているフック（端末だけで答えられる問いなら空。permission_ask.go）
+	askingTools map[string][]*permissionWait
 	// mergeNudged は、マージを催促した作業のレコードとブランチの先頭のコミット（同じ物には催促し直さない。作業が替わるか先頭が進めば、また催促する）
 	mergeNudged mergeNudge
 	// goOnNudged は、今の作業を続けるよう促した作業のレコード（同じ作業には促し直さない。作業が替わって戻っても）。
@@ -108,7 +111,12 @@ func (h *Hub) checkStallsLocked(now time.Time) ([]engine.HostPerform, error) {
 	h.pruneWorktreesLocked(occupant)
 	for p := range h.stalls {
 		if !seen[p] {
+			waits := waitsOf(h.stalls[p].askingTools)
+			endWaitsLocked(waits)
 			delete(h.stalls, p)
+			if len(waits) > 0 {
+				h.permissionAsksChangedLocked()
+			}
 		}
 	}
 	return h.engine.WaitNudges(rooms, now, hubSource{h})
@@ -224,20 +232,28 @@ func (h *Hub) turnStartedLocked(p string, now time.Time) {
 	stalled, asking := h.stalledLocked(p), h.askingPermissionLocked(p)
 	st := h.stalls[p]
 	st.turnStartedAt = now.UTC().Format(time.RFC3339Nano)
+	ended := waitsOf(st.askingTools)
+	endWaitsLocked(ended)
 	st.askingTools = nil
 	st.stalled = false
 	h.setStallLocked(p, st)
 	h.askingMovedLocked(p, stalled, asking)
+	if len(ended) > 0 {
+		h.permissionAsksChangedLocked()
+	}
+}
+
+// waitsOf は、許可を求めているツールの覚え asking の、待っているフックの全部
+func waitsOf(asking map[string][]*permissionWait) []*permissionWait {
+	return slices.Concat(slices.Collect(maps.Values(asking))...)
 }
 
 // permissionAskedLocked は、参加者 p の AI のプログラムが、鍵 tool のツールの使用の許可を利用者に求めたことを覚え、停滞を解く（利用者を待っている。h.mu を持って呼ぶ）
 func (h *Hub) permissionAskedLocked(p, tool string) {
 	stalled, was := h.stalledLocked(p), h.askingPermissionLocked(p)
 	st := h.stalls[p]
-	asking := map[string]bool{tool: true}
-	for k := range st.askingTools {
-		asking[k] = true
-	}
+	asking := map[string][]*permissionWait{tool: nil}
+	maps.Copy(asking, st.askingTools)
 	st.askingTools = asking
 	st.stalled = false
 	h.setStallLocked(p, st)
@@ -264,16 +280,18 @@ func (h *Hub) permissionAnsweredLocked(p, tool string) {
 	if !ok || len(st.askingTools) == 0 {
 		return
 	}
-	asking := map[string]bool{}
+	asking, ended := map[string][]*permissionWait{}, waitsOf(st.askingTools)
 	if tool != "" {
-		for k := range st.askingTools {
-			if k != tool {
-				asking[k] = true
-			}
-		}
+		asking = maps.Clone(st.askingTools)
+		delete(asking, tool)
+		ended = st.askingTools[tool]
 	}
+	endWaitsLocked(ended)
 	st.askingTools = asking
 	h.stalls[p] = st
+	if len(ended) > 0 {
+		h.permissionAsksChangedLocked()
+	}
 	if len(asking) == 0 {
 		h.announceLive(p)
 	}

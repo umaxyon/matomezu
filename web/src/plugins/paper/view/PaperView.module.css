@@ -35,6 +35,24 @@
 .drawing[data-placing="true"] {
   cursor: copy;
 }
+.drawing[data-edge-pick="true"],
+.drawing[data-edge-pick="true"] * {
+  cursor: crosshair;
+}
+.edgeTarget {
+  position: absolute;
+  pointer-events: none;
+  outline: 2px solid var(--theme-accent);
+  z-index: 2;
+}
+.edgeTarget span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--theme-accent);
+}
 /* 印刷区画 1 つのビューで、つなぐもののビューを包む箱（ページの原点から。大きさはビューが決める） */
 .connectorArea {
   position: absolute;

@@ -77,3 +77,10 @@
 | `client-dark.png` | `dist/General/Client_Dark.png` | `400885a4efcd1ee0747088a25645c71d849c75e5c87b0a557df6e5c8e6ec22a4` |
 | `internet.png` | `dist/General/Internet.png` | `5fa295497d8cd5c137e7b46e64a06e138ccd1e7e0a50bec159c269128cb56aab` |
 | `internet-dark.png` | `dist/General/Internet_Dark.png` | `b9ecd6a56224a745bf711317f54255e8852338a6019100b81ea1a99a0187cbdd` |
+| `aws-cloud.png` | `dist/Groups/AWSCloud.png` | `814a5f864ed6bef9b5caa434175a760a4a8ae11abea7a3d1b9bbb84333ad690f` |
+| `aws-cloud-dark.png` | `dist/Groups/AWSCloud_Dark.png` | `15e3f08b50550d4854f574b8c1265afef61bc0252023a1731f0d9ab2c6e64c0a` |
+| `vpc.png` | `dist/Groups/VPC.png` | `a96043dbd64b1c98e4ec646d6638324de278e97cf9662c2fe5228e6c23e891a2` |
+| `public-subnet.png` | `dist/Groups/PublicSubnet.png` | `dd897b4ec4098f9c735e36510393a020a077878938c4c8526303a7365ee83418` |
+| `private-subnet.png` | `dist/Groups/PrivateSubnet.png` | `2e0f6d007363fda4528a6ce31853fd0b1227c0685de6056b3184823adc0c632f` |
+| `region.png` | `dist/Groups/Region.png` | `9ef52917bc98dfd72fd7c29869e667a90d9b25bb73856dc378632465f4d07612` |
+| `aws-account.png` | `dist/Groups/AWSAccount.png` | `38894362cb9954dadf6b1768a5c2858a8efa013ccdef596b576da9f7a23c0aa3` |

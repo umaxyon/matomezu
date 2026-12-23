@@ -137,12 +137,13 @@ export const KO_WORKFLOW = {
   "@matomezu/workflow:Add": "모델 추가",
   "@matomezu/workflow:Empty": "다른 참여 모델이 없습니다",
   "@matomezu/workflow:Discard": "변경 사항을 버릴까요?",
-  "@matomezu/workflow:{left} characters left · {total} on assignment": "{left}자 남음 · 티켓 수신 시 총 {total}자",
+  "@matomezu/workflow:{count} / {limit} characters": "{count} / {limit}자",
+  "@matomezu/workflow:{count} / {limit} characters · {over} over": "{count} / {limit}자 · {over}자 초과",
+  "@matomezu/workflow:{length} · {total} on assignment": "{length} · 티켓 수신 시 총 {total}자",
   "@matomezu/workflow:About workflows": "워크플로 설명",
   "@matomezu/workflow:About PRs": "PR 설명",
   "@matomezu/workflow:Help":
     "matomezu에 참여한 AI에 전달할 지침을 워크플로로 정의합니다. AI의 능력에 따라 직접 알려 줘야 할 수도 있습니다.",
-  "@matomezu/workflow:Guards": "matomezu가 지키는 것",
   "@matomezu/workflow:reportChecks": "확인한 것·확인하지 않은 것을 쓰지 않은 확인은 AI에게 다시 쓰게 함",
   "@matomezu/workflow:reportChecks help":
     "종료 요청에는 확인한 내용과 확인하지 못한 내용을 적어야 합니다. 반영 전 질문에는 항상 스크린샷이나 보고가 필요합니다.",

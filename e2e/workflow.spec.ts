@@ -426,3 +426,33 @@ test("設定の書き出しと取り込み。版と Git の違いを確認し、
     .toMatchObject([{ id: project, git: "pr", review: "never", source: "file", prompts: [file.settings.prompts[0]] }])
   await expect(page.getByText(/最後の取り込み/)).toBeVisible()
 })
+
+test("600 字を超える文も切らずに貼れ、最大文字数と超過数を出して保存を止める", async ({ page }) => {
+  const { button, board, project } = await openWorkflow(page)
+  await button("取り込む").click()
+  const sheet = board.getByRole("region", { name: "取り込む" })
+  const input = sheet.getByRole("textbox", { name: "取り込む" })
+  const save = sheet.getByRole("button", { name: "保存", exact: true })
+  await expect(sheet).toContainText("/ 600 字")
+
+  const over = "a".repeat(612)
+  await input.fill(over)
+  await expect(input).toHaveValue(over)
+  await expect(input).toBeEditable()
+  await expect(input).toHaveAttribute("aria-invalid", "true")
+  await expect(sheet).toContainText("612 / 600 字・12 字超えています")
+  await expect(save).toBeDisabled()
+
+  const exact = "b".repeat(600)
+  await input.fill(exact)
+  await expect(input).toHaveAttribute("aria-invalid", "false")
+  await expect(sheet).toContainText("600 / 600 字")
+  await expect(sheet).not.toContainText("超えています")
+  await expect(save).toBeEnabled()
+  await save.click()
+  await page.getByRole("alertdialog").getByRole("button", { name: "保存" }).click()
+  await expect(sheet).toHaveCount(0)
+  await expect
+    .poll(() => storedRecords(page.request, "@matomezu/workflow:workflow"))
+    .toMatchObject([{ id: project, prompts: [{ scene: "deliver", text: exact }] }])
+})

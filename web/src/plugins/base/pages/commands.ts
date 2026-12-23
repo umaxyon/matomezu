@@ -32,7 +32,7 @@ import { pageStays } from "./stays"
 
 declare module "../../../core/catalog" {
   interface PageTypeExtras {
-    // ページを複製できるか（無ければ複製できず、複製のコマンドも出さない）。宣言できるのは、ページの中の物の id を指すフィールドが、つなぐものの端と、survivesRenewedIds: false の形の中だけのタイプ（その形のあるページは、複製を断る）
+    // ページを複製できるか（無ければ複製できず、複製のコマンドも出さない）。宣言できるのは、ページの中の物の id を指すフィールドが、つなぐものの端と、タイプが足したフィールドの中の、id 1 つを文字列で持つ from・to と、survivesRenewedIds: false の形の中だけのタイプ（その形のあるページは、複製を断る）
     duplicatesPages?: boolean
   }
 }

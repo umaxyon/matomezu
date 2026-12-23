@@ -7,6 +7,8 @@ export const ZH_CN_PAPER = {
   "@matomezu/paper:Update item": "更新项目",
   "@matomezu/paper:Resize item": "调整项目大小",
   "@matomezu/paper:Remove items": "移除项目",
+  "@matomezu/paper:Attach to edge": "附着到边缘",
+  "@matomezu/paper:Detach from edge": "从边缘分离",
   "@matomezu/paper:Reparent item": "更改项目的上级",
   "@matomezu/paper:Paste items": "粘贴项目",
   "@matomezu/paper:Cut": "剪切",

@@ -304,9 +304,10 @@ func (h agyHooks) stop(in agyprogram.Input) []byte {
 	return agyprogram.Empty
 }
 
-// agyContextUse は、Antigravity の会話のコンテキストの量（会話の記録にモデルの上限が無いので、読めないとする）
-func agyContextUse(hookInput) (aiwire.ContextUse, bool) {
-	return aiwire.ContextUse{}, false
+// agyContextUse は、Antigravity の会話のコンテキストの量と棒の上限を読む
+func agyContextUse(hook hookInput) (aiwire.ContextUse, bool) {
+	u := agyprogram.ReadContextUse(hook.TranscriptPath, os.Getenv)
+	return aiwire.ContextUse(u), u != agentio.NoContextUse
 }
 
 type antigravityPromptCmd struct{}

@@ -68,7 +68,7 @@ interface Ended {
 }
 
 // 変わったページの並び changed のうち、前の並び before で送り先の AI の応えを待っていて、待たなくなった物（読んだ・送り先を変えた。消えたなら after は removed）。
-// sentAnnotations の裏返し（待たなくなったアノテーションを見るフォローステップに渡す物）
+// sentAnnotations の裏返し（待たなくなったアノテーションを見るフォローステップと、常駐に渡す物）
 export function awaitingEnded(catalog: CoreCatalog, before: Annotations, changed: Annotations): Ended[] {
   return Object.entries(changed).flatMap(([page, list]) =>
     (before[page] ?? []).flatMap((was): Ended[] => {
@@ -83,35 +83,34 @@ export function awaitingEnded(catalog: CoreCatalog, before: Annotations, changed
   )
 }
 
-// 送り先の AI の応えを新しく待つようになったアノテーション（送り先のワークルームの id と、付いているページか、付いているレコードか、付いているブックかブックの外のバインダ（後の 2 つはページが空））
-export interface Awaited {
-  workroom: string
+// 応えを待つアノテーションの付いている所: 付いているページか、付いているレコードか、付いているブックかブックの外のバインダ（後の 2 つはページが空）
+export interface AwaitedAt {
   page: string
   record?: { subject: string; id: string }
   book?: string
+}
+
+// 送り先の AI の応えを新しく待つようになったアノテーション（送り先のワークルームの id と、付いている所）
+export interface Awaited extends AwaitedAt {
+  workroom: string
   annotation: Annotation
 }
 
-// 変わったページの並び changed のうち、送り先を持ち、AI の応えを待っていて（種類の awaits）、前の並び before では待っていなかった物（新しく付けた・再送した物）
-export function newlyAwaiting(catalog: CoreCatalog, before: Annotations, changed: Annotations): Awaited[] {
-  return Object.entries(changed).flatMap(([page, list]) =>
-    newlyAwaitingIn(catalog, before[page], list).map(({ workroom, annotation }) => ({ workroom, page, annotation })),
-  )
-}
-
-// 変わったレコードの並び changed（前の並びは before で引く）のうち、newlyAwaiting と同じ物
-export function newlyAwaitingOnRecords(
+// 変わった所ごとの並び changed のうち、送り先を持ち、AI の応えを待っていて（種類の awaits）、前の並び before では待っていなかった物（新しく付けた・再送した物）。page は changed の鍵
+export function newlyAwaiting(
   catalog: CoreCatalog,
-  before: (subject: string, id: string) => readonly Annotation[],
-  changed: readonly { subject: string; id: string; annotations: readonly Annotation[] }[],
-): Awaited[] {
-  return changed.flatMap(c =>
-    newlyAwaitingIn(catalog, before(c.subject, c.id), c.annotations).map(({ workroom, annotation }) => ({
-      workroom,
-      page: "",
-      record: { subject: c.subject, id: c.id },
-      annotation,
-    })),
+  before: Annotations,
+  changed: Annotations,
+): { page: string; workroom: string; annotation: Annotation }[] {
+  return Object.entries(changed).flatMap(([page, list]) =>
+    list.flatMap(a => {
+      const workroom = recipientOf(catalog, a)
+      if (workroom === undefined || !awaits(catalog, a)) return []
+      const was = before[page]?.find(b => b.id === a.id && b.annotation === a.annotation)
+      return was !== undefined && awaits(catalog, was) && recipientOf(catalog, was) === workroom
+        ? []
+        : [{ page, workroom, annotation: a }]
+    }),
   )
 }
 
@@ -120,20 +119,4 @@ function awaits(catalog: CoreCatalog, a: Annotation): boolean {
   const def = catalog.annotations.get(a.annotation)
   const parsed = def?.awaits ? def.props.safeParse(a.props) : undefined
   return parsed?.success === true && def?.awaits?.(parsed.data) === true
-}
-
-// 1 つの並び list のうち、送り先を持ち、AI の応えを待っていて、前の並び before では待っていなかった物
-function newlyAwaitingIn(
-  catalog: CoreCatalog,
-  before: readonly Annotation[] | undefined,
-  list: readonly Annotation[],
-): { workroom: string; annotation: Annotation }[] {
-  return list.flatMap(a => {
-    const workroom = recipientOf(catalog, a)
-    if (workroom === undefined || !awaits(catalog, a)) return []
-    const was = before?.find(b => b.id === a.id && b.annotation === a.annotation)
-    return was !== undefined && awaits(catalog, was) && recipientOf(catalog, was) === workroom
-      ? []
-      : [{ workroom, annotation: a }]
-  })
 }
