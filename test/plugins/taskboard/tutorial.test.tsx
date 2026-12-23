@@ -57,7 +57,7 @@ async function started(prepare: (store: Store) => void = () => {}) {
   act(() => prepare(store))
   const before = { records: store.state.getState().records, screen: currentScreen(store.state.getState().window).def }
   act(() => store.actions.openDialog("s1", USAGE_TOURS_DIALOG.id))
-  const row = within(screen.getByRole("dialog", { name: "使い方のツアー" }))
+  const row = within(screen.getByRole("dialog", { name: "matomezu ヘルプセンター" }))
     .getAllByRole("listitem")
     .find(li => li.textContent?.includes("基本のチュートリアル"))!
   fireEvent.click(within(row).getByRole("button", { name: "始める" }))

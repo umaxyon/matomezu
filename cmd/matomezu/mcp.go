@@ -37,6 +37,8 @@ type mcpCmd struct {
 	Session string `kong:"-"`
 	// DevDir は、配る版が開発のリポジトリの中で呼ばれたかを見るフォルダ（AI が開いているプロジェクト）。空なら今いるフォルダ
 	DevDir string `kong:"-"`
+	// rootSession は、呼び出しの会話の id を一番上の会話の id に替える（mcp.Options.RootSession。AI のプログラムごとのコマンドが入れる）
+	rootSession func(session string) string
 	// AdeWorkspace は、join のときに、AI が動いている ADE のワークスペースの名前を読む（clients/ade の部品を、AI のプログラムごとのコマンドが入れる。nil なら読まない）
 	AdeWorkspace func() string `kong:"-"`
 	// AiUi は、join のときに添える AI の UI（端末・Desktop など。clients の部品で決めた値を、AI のプログラムごとのコマンドが入れる。空なら添えない）。
@@ -84,6 +86,7 @@ func (c *mcpCmd) Run() error {
 		HostSession:  session,
 		CallSession:  c.CallSession,
 		Sessions:     c.sessions,
+		RootSession:  c.rootSession,
 		SessionPid:   sessionPid(c.SessionEndsWith, host),
 		PidSpace:     sessionPidSpace(c.SessionEndsWith),
 		Meta:         mcp.Meta{Session: c.MetaSession, Model: c.MetaModel},

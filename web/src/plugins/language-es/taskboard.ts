@@ -361,7 +361,7 @@ export const ES_TASKBOARD = {
   "@matomezu/taskboard:{n} stories": "{n} historias",
   "@matomezu/taskboard:{n} priorities": "{n} prioridades",
   "@matomezu/taskboard:{n} volumes": "{n} volúmenes",
-  "@matomezu/taskboard:Usage tours…": "Recorridos guiados…",
+  "@matomezu/taskboard:Usage tours…": "Centro de ayuda de matomezu…",
   "@matomezu/taskboard:Projects screen": "Pantalla de proyectos",
   "@matomezu/taskboard:Board switch": "Cambio de tablero",
   "@matomezu/taskboard:Task board": "Tablero de tareas",
