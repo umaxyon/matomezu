@@ -426,6 +426,7 @@ export const DE_BASE = {
   "@matomezu/base:Remove note": "Notiz entfernen",
   "@matomezu/base:Open note": "Notiz öffnen",
   "@matomezu/base:Note…": "Notiz…",
+  "@matomezu/base:Note… (screenshots can be pasted)": "Notiz…\nScreenshots können auch eingefügt werden",
   "@matomezu/base:Up to AI": "Der KI überlassen",
   "@matomezu/base:Hide": "Ausblenden",
   "@matomezu/base:Remove when read": "Nach dem Lesen entfernen",
