@@ -83,6 +83,7 @@ export {
   PARTICIPANT_JOIN_DIALOG,
   PARTICIPANT_WELCOME_DIALOG,
   PENDING_MESSAGE_DIALOG,
+  PERMISSION_ASK_DIALOG,
 } from "./dialogs"
 export { modelText, NO_EFFORT } from "./live"
 export {
