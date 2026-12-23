@@ -89,7 +89,7 @@ func (claudeMCPCmd) Run() error {
 
 // claudeMCP は、Claude Code の MCP の mcp コマンド（endsWith は --session-ends-with の値）。Claude Code が渡すセッション id と、起動のされ方から決めた AI の UI を添える
 func claudeMCP(endsWith string) mcpCmd {
-	return mcpCmd{SessionEndsWith: endsWith, Session: os.Getenv(claudeprogram.SessionEnv), DevDir: claudeProjectDir(), AdeWorkspace: adeWorkspaceName, AiUi: claudeprogram.AiUi(os.Getenv(claudeprogram.EntrypointEnv)), JoinedMax: claudeprogram.JoinedMax, PartWatchesExe: claudeprogram.PartWatchesExe}
+	return mcpCmd{SessionEndsWith: endsWith, metaToolUse: claudeprogram.MetaToolUse, Session: os.Getenv(claudeprogram.SessionEnv), DevDir: claudeProjectDir(), AdeWorkspace: adeWorkspaceName, AiUi: claudeprogram.AiUi(os.Getenv(claudeprogram.EntrypointEnv)), JoinedMax: claudeprogram.JoinedMax, PartWatchesExe: claudeprogram.PartWatchesExe}
 }
 
 type claudeHookCmd struct {
@@ -256,10 +256,28 @@ func (claudeEditCmd) Run() error {
 	return nil
 }
 
-// Run は、読むだけの matomezu の MCP 公開ツールを、聞かずに使ってよいと答える（常駐を使わない）
+// Run は、読むだけの matomezu の MCP 公開ツールを、聞かずに使ってよいと答える。サブエージェントの呼び出しなら、先に常駐に知らせる
 func (claudePermissionCmd) Run() error {
-	claudePermission(os.Stdout, stdinHook())
+	claudeDev()
+	hook := stdinHook()
+	claudeSubagentCall(hook, func() hookAPI { return runningAPI(aiwire.SubagentCallPath) })
+	claudePermission(os.Stdout, hook)
 	return nil
+}
+
+// claudeSubagentCall は、サブエージェントが matomezu の MCP 公開ツールを使うところなら、その呼び出しの id を常駐 api に知らせ、答えを待つ（Claude Code はフックが終わってから MCP を呼ぶ）。
+// 親の会話の呼び出しでは api も呼ばない
+func claudeSubagentCall(hook hookInput, api func() hookAPI) {
+	if hook.AgentID == "" || hook.ToolUseID == "" {
+		return
+	}
+	if _, ok := claudeprogram.MatomezuTool(hook.ToolName); !ok {
+		return
+	}
+	if post := api(); post != nil {
+		b, _ := json.Marshal(aiwire.SubagentCall{ToolUse: hook.ToolUseID, Subagent: hook.AgentID})
+		_, _ = post(b)
+	}
 }
 
 type claudeWatchCmd struct {

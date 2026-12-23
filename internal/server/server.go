@@ -376,6 +376,7 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/ai/replied-notices", o.ai(o.aiRepliedNotices))
 	mux.Handle("POST /api/ai/replied-notices/heard", o.ai(o.aiHeardReplies))
 	mux.Handle("POST /api/ai/model", o.ai(o.aiModel))
+	mux.Handle("POST /"+aiwire.SubagentCallPath, o.auth(o.aiSubagentCall))
 	mux.Handle("POST /api/ai/offscreen", o.ai(o.aiOffscreen))
 	mux.Handle("POST /"+aiwire.RefusedPath, o.ai(o.aiRefused))
 	mux.Handle("POST /"+aiwire.OpenedPath, o.ai(o.aiOpened))

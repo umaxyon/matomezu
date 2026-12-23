@@ -26,6 +26,10 @@ const (
 // 超えると先頭の 2,000 字しか AI に届かない。フックが同じ値に足す文（待つアノテーションなど）の分を空けて、9,000 字にする。MCP の呼び出しの返事に添える知らせも同じ値で収める
 const JoinedMax = 9000
 
+// MetaToolUse は、Claude Code が MCP のツールの呼び出しの _meta に添える、ツールの呼び出しの id の置き場所（JSON Pointer。フックの tool_use_id と同じ値）。
+// _meta にはサブエージェントの印が無く、フックにだけある（agent_id）ので、この id で照らす
+const MetaToolUse = "/claudecode~1toolUseId"
+
 // PartWatchesExe は、Claude Code の部品が MCP の本体の入れ替わりを自分で見るか（真: プラグインの印に本体の印も入り、話しかけのフックが比べる。
 // 読み直せば MCP も新しい本体で立て直し、読み直せないときは起動し直しが要ると常駐に知らせる。だから MCP は入れ替わりを添えない）
 const PartWatchesExe = true
