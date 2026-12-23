@@ -2,6 +2,20 @@
 import type { MessageKey } from "../../plugin-api"
 
 export const ES_DRAWING = {
+  "@matomezu/drawing:AWS serverless API": "API sin servidor en AWS",
+  "@matomezu/drawing:To trace an API request from the client to storage":
+    "Para seguir una solicitud de API desde el cliente hasta el almacenamiento",
+  "@matomezu/drawing:AWS web app with a VPN": "Aplicación web de AWS con VPN",
+  "@matomezu/drawing:To show a web app across two zones and its connection to a data center":
+    "Para mostrar una aplicación web en dos zonas y su conexión con un centro de datos",
+  "@matomezu/drawing:Client": "Cliente",
+  "@matomezu/drawing:Users": "Usuarios",
+  "@matomezu/drawing:Tokyo Region": "Región de Tokio",
+  "@matomezu/drawing:Public subnet": "Subred pública",
+  "@matomezu/drawing:Private subnet": "Subred privada",
+  "@matomezu/drawing:Primary": "Principal",
+  "@matomezu/drawing:Standby": "En espera",
+  "@matomezu/drawing:Data center": "Centro de datos",
   "@matomezu/drawing:How a system is built": "Cómo está construido un sistema",
   "@matomezu/drawing:To show what a system is made of and what passes between its parts":
     "Para mostrar de qué se compone un sistema y qué pasa entre sus partes",
