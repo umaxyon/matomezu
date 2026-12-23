@@ -90,6 +90,10 @@ const store = createMatomezu({
     revoke: id => client.revokeBrowser(id),
   },
   messageHost: { answer: (id, answer) => client.answerMessage(id, answer) },
+  permissionHost: {
+    call: id => client.permissionCall(id),
+    answer: (id, answer) => client.answerPermission(id, answer),
+  },
   log: (text, ...more) => client.log(text, ...more),
   ...browserWindowIo(fonts),
   reloadWindow: () => client.reload(),

@@ -5,11 +5,12 @@
 import { z } from "zod"
 import type { ShapeEditArgs, Size } from "../../../plugin-api"
 import { SHOWN_KINDS } from "../../../plugin-api"
-import { type BlockLines, BlockSchema, blocksLabel, ColorSchema, NEST_PADDING } from "../../base"
+import { type BlockLines, BlockSchema, blocksLabel, ColorSchema, enumRef, NEST_PADDING, SERVICE_ICON } from "../../base"
 import { kit } from "./kit"
 import { paintVars } from "./paint"
 import {
   BLOCK_POSITIONS,
+  BOX_ICON_SIDE,
   BOX_MIN,
   BOX_SIZE,
   type BoxBlock,
@@ -58,7 +59,7 @@ const BoxPropsSchema = z
       .enum(VALIGNS)
       .optional()
       .describe(
-        "Where the blocks sit together in the box: top, middle or bottom. Without it, middle when the box has at most one block and no children, else top. In a nest box holding children, middle is drawn as top, and bottom puts the children's area above the blocks",
+        "Where the blocks sit together in the box: top, middle or bottom. Without it, middle when the box has at most one block, no children and no icon, else top. In a nest box with children or an icon, middle is drawn as top, and bottom puts the children's area above the blocks",
       ),
   })
   .describe(
@@ -68,6 +69,11 @@ const BoxPropsSchema = z
 // 内包ボックスだけ、塗る代わりに色を枠線に使える。太さは枠線だけのときに効く
 export const OUTLINE_WIDTHS = [1, 2, 3, 4] as const
 const NestBoxPropsSchema = BoxPropsSchema.extend({
+  icon: enumRef(SERVICE_ICON.id)
+    .optional()
+    .describe(
+      "Service icon at the top left, flush with the outer edges (24 px). Top blocks start to its right. Nearby edge attachments move clear.",
+    ),
   textPadding: z
     .enum(["standard", "compact"])
     .optional()
@@ -187,7 +193,12 @@ const BOX_BASE = {
   // AI に見せる重なりが見る、ブロックごとの字の在る所（子があれば並びは上）
   partRectsOf: (box: BoxShape & { shapes?: readonly unknown[] }, size: Size) => {
     const blocks = box.blocks ?? []
-    return boxPartRects(blocks, size, vAlignOf(box.props.vAlign, blocks, (box.shapes ?? []).length > 0), box.props)
+    return boxPartRects(
+      blocks,
+      size,
+      vAlignOf(box.props.vAlign, blocks, !!box.props.icon || (box.shapes ?? []).length > 0),
+      box.props,
+    )
   },
 
   // 箱の名前は最初の空白だけでない行、ブロックの名前はそのブロックの最初の空白だけでない行（base の labelOf）
@@ -223,7 +234,9 @@ type BoxData = BoxShape & { shapes?: readonly { y: number }[] }
 function reserved(box: BoxData, side: "top" | "bottom") {
   const blocks = box.blocks ?? []
   const group = blockGroups(blocks, box.props.vAlign)[side]
-  return group.length ? headHeight(group, box.w ?? placedWidth(blocks, box.props), box.props) : NEST_PADDING
+  const props = side === "top" ? box.props : { ...box.props, icon: undefined }
+  if (!group.length) return props.icon ? BOX_ICON_SIDE : NEST_PADDING
+  return headHeight(group, box.w ?? placedWidth(blocks, box.props), props)
 }
 
 // 上下の切り替え・余白の変更で子の並びを崩さず移す。通常の文字編集は settleChildren に任せる。
@@ -242,10 +255,21 @@ export const NEST_BOX = kit.defineShape({
   dialogs: { edit: BOX_EDIT_DIALOG.id },
   childOrigin: box => ({ x: NEST_PADDING, y: reserved(box, "top") }),
   childBottom: box => reserved(box, "bottom"),
+  edgeObstacles: (box, size) => {
+    if (!box.props.icon) return []
+    const blocks = box.blocks ?? []
+    const top = new Set(blockGroups(blocks, box.props.vAlign).top.map(b => b.id))
+    const text = boxPartRects(blocks, size, vAlignOf(box.props.vAlign, blocks, true), box.props)
+    return [
+      { x: 0, y: 0, w: BOX_ICON_SIDE, h: BOX_ICON_SIDE },
+      ...text.filter(b => top.has(b.part) && b.rect.w > 0).map(b => b.rect),
+    ]
+  },
   settle: (settling, before) => {
     const box = blocksSettled(settling)
     return before &&
       (box.props.vAlign !== before.props.vAlign ||
+        box.props.icon !== before.props.icon ||
         box.props.textPadding !== before.props.textPadding ||
         box.props.fillMode !== before.props.fillMode ||
         box.props.outlineWidth !== before.props.outlineWidth)

@@ -19,6 +19,8 @@ import type {
   HostRequest,
   ImportArchiveAnswer,
   InstalledStaged,
+  PermissionAnswer,
+  PermissionCall,
   PluginSource,
   Staged,
   Uninstalled,
@@ -133,6 +135,10 @@ export interface ServerRequests {
   revokeBrowser(id: string): Promise<boolean>
   // 承認待ちの AI 間メッセージに、承認（approve）かキャンセル（cancel）を頼む（答えは知らせでも入る）。not-pending で断られても投げない（もう承認待ちでない）。常駐が断るか（200 でない）つながらなければ E415 を投げる
   answerMessage(id: string, answer: "approve" | "cancel"): Promise<void>
+  // 許可の問い id の中身（GET /api/permission-asks/{id}。もう答えを待っていなければ undefined）。常駐が断るか（200 でない）つながらなければ E460 を投げる
+  permissionCall(id: string): Promise<PermissionCall | undefined>
+  // 許可の問い id に答える（POST /api/permission-asks/answer）。not-pending で断られても投げない（もう答えを待っていない）。常駐が断るか（200 でない）つながらなければ E460 を投げる
+  answerPermission(id: string, answer: PermissionAnswer): Promise<void>
 }
 
 // disableScreenPlugins の答え

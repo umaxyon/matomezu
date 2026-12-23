@@ -292,6 +292,7 @@ func (h *runner) handle(conn net.Conn) {
 		got.Can = h.can()
 		h.mu.Lock()
 		got.Pending = h.settled != h.asked
+		got.Away = h.gate.Away
 		h.mu.Unlock()
 		got.Replaced = h.opts.Replaced != nil && h.opts.Replaced()
 	case req.Compact && req.Clear != "":

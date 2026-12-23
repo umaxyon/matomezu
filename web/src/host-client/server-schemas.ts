@@ -19,6 +19,8 @@ import type {
   HostStatus,
   ImportArchiveAnswer,
   PendingMessage,
+  PermissionAsk,
+  PermissionCall,
   PluginProblems,
   UpdateStatus,
 } from "../store/host-state"
@@ -506,5 +508,22 @@ export const PENDING_MESSAGES = z.array(
     at: z.string(),
   }),
 ) satisfies z.ZodType<readonly PendingMessage[]>
+// 画面で答えられる許可の問い（知らせ permission-asks の中身は、その並び）と、その中身の答え（もう答えを待っていなければ ok が false）
+export const PERMISSION_ASKS = z.array(
+  z.object({ id: z.string(), participant: z.string(), at: z.string() }),
+) satisfies z.ZodType<readonly PermissionAsk[]>
+export const PERMISSION_CALL_ANSWER = z.object({
+  ok: z.boolean(),
+  call: (
+    z.object({
+      kind: z.enum(["command", "edit", "tool"]),
+      name: z.string().optional(),
+      reason: z.string().optional(),
+      text: z.string(),
+      extra: z.string().optional(),
+      subagent: z.boolean().optional(),
+    }) satisfies z.ZodType<PermissionCall>
+  ).optional(),
+})
 // 承認・キャンセルの答え（not-pending なら ok が false。画面はどちらでも閉じる）
 export const MESSAGE_ANSWER = z.object({ ok: z.boolean(), reason: z.string().optional() })
