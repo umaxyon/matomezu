@@ -1,8 +1,9 @@
-// 外を押すか Esc で閉じるフック（useCloseOnPressOutsideOrEscape）: 中と見る物はいくつでも渡せ、閉じている間と外したあとは何も受けず、変換中の Esc では閉じない
+// 外を押すか Esc で閉じるフック（useCloseOnPressOutsideOrEscape）: 中と見る物はいくつでも渡せ、閉じている間と外したあとは何も受けず、変換中の Esc と、入力補助の所の押しと Esc では閉じない
 import { afterEach, expect, test } from "bun:test"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { useRef } from "react"
 import { useCloseOnPressOutsideOrEscape } from "../../../web/src/plugins/base/utils/open-until-press-outside"
+import { bindAssistArea } from "../../../web/src/plugins/base/utils/text-assist-area"
 
 afterEach(cleanup)
 
@@ -63,6 +64,25 @@ test("閉じている間と、外したあとは、押しも Esc も受けない
     expect(both()).toBe(true)
     expect(closes).toEqual([])
   } finally {
+    opener.remove()
+  }
+})
+
+test("入力補助の所の中の押しと Esc では閉じず、Esc は止めずに通す", () => {
+  const { closes, opener } = setup()
+  const panel = document.createElement("div")
+  document.body.append(panel)
+  const unbind = bindAssistArea(panel, "field")
+  const keys: string[] = []
+  panel.addEventListener("keydown", e => keys.push(e.key))
+  try {
+    fireEvent.pointerDown(panel)
+    expect(fireEvent.keyDown(panel, { key: "Escape" })).toBe(true)
+    expect(keys).toEqual(["Escape"])
+    expect(closes).toEqual([])
+  } finally {
+    unbind()
+    panel.remove()
     opener.remove()
   }
 })

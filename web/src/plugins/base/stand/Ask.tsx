@@ -57,7 +57,7 @@ export function Ask({
   useEffect(() => {
     onAsking?.(asking)
   }, [asking])
-  // Esc は止めない（ポインタを乗せただけで出ることがあるので、右サイドパネルなどの Esc も同じ 1 回で効かせる）
+  // Esc は止めない（右サイドパネルなどの Esc も同時に効く）
   useEffect(() => {
     if (!asking) return
     const onKeyDown = (e: KeyboardEvent) => {
