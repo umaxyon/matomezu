@@ -16,9 +16,9 @@ import { MAIL_VISITED } from "./actions"
 import { awaitsUserReadsOf, inboxRowsOf } from "./awaits"
 import { useSetBirdVisitAt } from "./bird-visit"
 import { isOutboxTab, type MailboxTab, shownSection, unreadOf } from "./inbox"
-import { isRecordPlace, type Mail } from "./mail"
+import { isRecordPlace, type Mail, placeId } from "./mail"
 import { OUTBOX_LETTER_KEEP } from "./outbox-letter"
-import { placeNow } from "./place"
+import { openToOf, placeNow } from "./place"
 import { MAILBOX_OPEN, MAILBOX_SCREEN } from "./screen"
 import { MAILBOX_UNREAD, unreadChoiceOf } from "./unread-setting"
 
@@ -47,8 +47,8 @@ export function useInboxRows(tab: MailboxTab): readonly Mail[] {
 
 let visits = 0 // 行き先を開いた回の番号（bird-visit.tsx の seq）
 
-// ステージ target に、郵便 mail の行き先（今の場所）を開く関数: そのステージを見せ（行き先のブックがもう開いていても、ブックスクリーンをカレントスクリーンにする）、
-// ブックとページを開き、行き先の物を見せて鳥を連れてくる。行き先の無い郵便・行き先がレコードの郵便（RecordPlaceButton が開く）なら何もしない
+// ステージ target に、郵便 mail の行き先（今の場所）を開く関数: そのステージを見せ（行き先のステージエントリがもう開いていても、ブックスクリーンをカレントスクリーンにする）、
+// 行き先のステージエントリとページを開き、行き先の物を見せて鳥を連れてくる。行き先の無い郵便・行き先がレコードの郵便（RecordPlaceButton が開く）なら何もしない
 export function useShowMailPlaceAt(): (target: string, mail: Mail) => void {
   const read = useReadState()
   const showSpotAt = useShowSpotAt()
@@ -60,7 +60,7 @@ export function useShowMailPlaceAt(): (target: string, mail: Mail) => void {
       const ids = to.ids ?? []
       // 物を指さない郵便も、鳥を紙に連れてくる（行き先がもう出ていても、開いたと分かる）
       showSpotAt(target, to, () =>
-        bringBird(target, { mail: mail.id, seq: ++visits, book: to.book, page: to.page ?? null, ids }),
+        bringBird(target, { mail: mail.id, seq: ++visits, book: placeId(to), page: to.page ?? null, ids }),
       )
     },
     [read, showSpotAt, bringBird],
@@ -76,7 +76,7 @@ export function useShowMailPlaceInWindow(): (mail: Mail) => void {
     mail => {
       const to = placeNow(mail, read())
       if (!to || isRecordPlace(to)) return
-      const target = actions.showBookStage(to.book)
+      const target = actions.openToStage(openToOf(to, read()), NO_STAGE)
       if (target === NO_STAGE) return
       showPlaceAt(target, mail)
       if (!mail.visitedAt) actions.perform(MAIL_VISITED.id, {}, { record: mail.id })

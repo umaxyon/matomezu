@@ -110,15 +110,19 @@ func (h *Hub) planWrites(out engine.Output, by, act, at, workroom string) (*writ
 	plan.batch.RemovedBooks = plan.removed
 	// AI 編集チケット: 消すブックと、消すブックの外のページ・バインダの分を外し、AI のアクションなら 1 つ開く（変えたページとフォルダ。消す物と、書庫ホーム・ゴミ箱・フォルダは入れない）
 	tickets, ticketsChanged := h.aiEditTickets, false
-	removedBooks, goneRows := map[string]bool{}, map[string]bool{}
+	removedTargets, goneRows := map[string]bool{}, map[string]bool{}
 	for _, id := range plan.removed {
-		removedBooks[id] = true
+		removedTargets[id] = true
 		for _, row := range h.rowsUnder(id) {
 			goneRows[row] = true
 		}
 	}
 	for _, c := range out.Pages {
-		if c.Removed && h.bookOfEntry(c.ID) == "" {
+		if !c.Removed {
+			continue
+		}
+		removedTargets[c.ID] = true
+		if h.bookOfEntry(c.ID) == "" {
 			goneRows[c.ID] = true
 		}
 	}
@@ -127,8 +131,8 @@ func (h *Hub) planWrites(out engine.Output, by, act, at, workroom string) (*writ
 			goneRows[c.ID] = true
 		}
 	}
-	if len(goneRows) > 0 {
-		tickets, ticketsChanged = prunedTickets(tickets, removedBooks, goneRows)
+	if len(removedTargets) > 0 || len(goneRows) > 0 {
+		tickets, ticketsChanged = prunedTickets(tickets, removedTargets, goneRows)
 	}
 	if by == "ai" {
 		// フォローステップだけがバックヤードの中で変えた物は、窓が見えたと返さない（まだ見ていない変更に入れない）ので、待たない

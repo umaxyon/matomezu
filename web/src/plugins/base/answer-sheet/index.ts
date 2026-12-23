@@ -158,12 +158,12 @@ export const ANSWER_SHEET_OPEN = kit.defineAction({
   // 同じバインダのシートの、索引キーだけ（答えている物があれば断る）と、クエスチョン郵便を足すのに読む物（郵便箱の索引キーと、送り手のワークルーム）
   // 郵便の本文に出す、送り手のワークルームの今の作業の名前を引くのに読む種類も
   reads: (args, actor, _on, catalog) => answerSheetOpenReads(args.binder, actor, catalog),
-  readsBooks: args => [args.book],
+  readsLibrary: args => [args.book],
   writes: [MAIL.id],
   args: z.strictObject({ book: BOOK, binder: idRef(z.string().min(1)) }),
   run: (now, args, ctx) => {
     if (now !== NO_RECORD) return { declined: "this opens a new answer sheet: leave on out" }
-    const book = ctx.books?.[args.book]
+    const book = ctx.library && bookOf(ctx.library, args.book)
     if (!book) return { declined: `there is no book ${idInText(args.book)}` }
     const opened = answerSheetOpened(ctx, book, args.binder)
     if ("declined" in opened) return opened
@@ -295,7 +295,7 @@ function sheetPages(
 ): { book: StageLineup; pages: readonly ItemPage[] } | { declined: string } {
   if (book !== sheet.book)
     return { declined: `the question of the sheet is in book ${idInText(sheet.book)}, not ${idInText(book)}` }
-  const lineup = ctx.books?.[book]
+  const lineup = ctx.library && bookOf(ctx.library, book)
   if (!lineup) return { declined: `there is no book ${idInText(book)}` }
   const pages = questionPages(ctx.catalog, lineup, sheet.binder)
   return typeof pages === "string" ? { declined: pages } : { book: lineup, pages }
@@ -309,7 +309,7 @@ export const ANSWER_SHEET_ANSWER = kit.defineAction({
   target: ANSWER_SHEET.id,
   userOnly: true,
   // クエスチョンが入っているブック（画面が渡す。シートのブックと違えば断る）
-  readsBooks: args => [args.book],
+  readsLibrary: args => [args.book],
   args: z.strictObject({ book: BOOK, page: idRef(z.string().min(1)), answer: z.unknown().optional() }),
   run: (now, args, ctx) => {
     const sheet = answering(now)
@@ -531,7 +531,7 @@ export const TOUR_ANSWER_SHEET_OPEN = kit.defineAction({
     if (asked === NOT_MADE || ai === NOT_MADE) return []
     return answerSheetOpenReads(asked.binder, { kind: "ai", workroom: { id: ai.workroom } }, catalog)
   },
-  readsBooks: ({ made }) => {
+  readsLibrary: ({ made }) => {
     const asked = lastMade(made, TourQuestionSchema)
     return asked === NOT_MADE ? [] : [asked.book]
   },
@@ -542,7 +542,7 @@ export const TOUR_ANSWER_SHEET_OPEN = kit.defineAction({
     const ai = lastMade(made, TourAISchema)
     if (asked === NOT_MADE || ai === NOT_MADE)
       return { declined: "the tour has made no practice AI or no question yet, so there is nothing to open" }
-    const book = ctx.books?.[asked.book]
+    const book = ctx.library && bookOf(ctx.library, asked.book)
     if (!book) return { declined: `there is no book ${idInText(asked.book)}` }
     const opened = answerSheetOpenedBy(ctx, ai.workroom, book, asked.binder, mail =>
       tourMailAdded(mailNumbered(ctx), ai, mail),

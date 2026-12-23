@@ -274,6 +274,22 @@ export const DE_BASE = {
   "@matomezu/base:Everything in the trash will be deleted for good": "Alles im Papierkorb wird endgültig gelöscht",
   "@matomezu/base:The folder it was in is gone": "Der ursprüngliche Ordner existiert nicht mehr",
   "@matomezu/base:The folder it was in is in the trash": "Der ursprüngliche Ordner liegt im Papierkorb",
+  "@matomezu/base:Location": "Ort",
+  "@matomezu/base:Deleted book": "Gelöschtes Buch",
+  "@matomezu/base:Deleted folder": "Gelöschter Ordner",
+  "@matomezu/base:Deleted binder": "Gelöschte Mappe",
+  "@matomezu/base:Deleted page": "Gelöschte Seite",
+  "@matomezu/base:It does not go to the trash (undo in the library brings it back)":
+    "Es kommt nicht in den Papierkorb (Rückgängig in der Bibliothek holt es zurück)",
+  "@matomezu/base:Notes and marks on what is deleted do not come back with undo":
+    "Notizen und Markierungen am Gelöschten kommen mit Rückgängig nicht zurück",
+  "@matomezu/base:References to it in other books are removed": "Verweise darauf in anderen Büchern werden entfernt",
+  "@matomezu/base:Records tied to it, such as favorites, are deleted":
+    "Damit verknüpfte Einträge wie Favoriten werden gelöscht",
+  "@matomezu/base:The binder {name} it leaves empty is deleted too":
+    "Die dadurch leere Mappe {name} wird ebenfalls gelöscht",
+  "@matomezu/base:References in other books to what is moved are removed":
+    "Verweise in anderen Büchern auf das Verschobene werden entfernt",
   "@matomezu/base:Its print settings go back to the defaults":
     "Die Druckeinstellungen werden auf die Standardwerte zurückgesetzt",
   '@matomezu/base:It will go to "{folder}"': "Es wird nach „{folder}“ verschoben",

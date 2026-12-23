@@ -277,6 +277,22 @@ export const FR_BASE = {
     "Tout le contenu de la corbeille sera supprimé définitivement",
   "@matomezu/base:The folder it was in is gone": "Le dossier où il se trouvait n'existe plus",
   "@matomezu/base:The folder it was in is in the trash": "Le dossier où il se trouvait est dans la corbeille",
+  "@matomezu/base:Location": "Emplacement",
+  "@matomezu/base:Deleted book": "Livre supprimé",
+  "@matomezu/base:Deleted folder": "Dossier supprimé",
+  "@matomezu/base:Deleted binder": "Classeur supprimé",
+  "@matomezu/base:Deleted page": "Page supprimée",
+  "@matomezu/base:It does not go to the trash (undo in the library brings it back)":
+    "Il ne va pas dans la corbeille (Annuler dans la bibliothèque le rétablit)",
+  "@matomezu/base:Notes and marks on what is deleted do not come back with undo":
+    "Les notes et marques sur ce qui est supprimé ne reviennent pas avec Annuler",
+  "@matomezu/base:References to it in other books are removed": "Les références dans d'autres livres sont retirées",
+  "@matomezu/base:Records tied to it, such as favorites, are deleted":
+    "Les enregistrements liés, comme les favoris, sont supprimés",
+  "@matomezu/base:The binder {name} it leaves empty is deleted too":
+    "Le classeur {name}, qui se retrouve vide, est aussi supprimé",
+  "@matomezu/base:References in other books to what is moved are removed":
+    "Les références dans d'autres livres à ce qui est déplacé sont retirées",
   "@matomezu/base:Its print settings go back to the defaults":
     "Ses paramètres d'impression reviennent aux valeurs par défaut",
   '@matomezu/base:It will go to "{folder}"': "Il ira dans « {folder} »",

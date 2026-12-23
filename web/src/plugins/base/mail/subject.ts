@@ -19,9 +19,10 @@ import {
   type Mail,
   MailSchema,
   mailsInOrder,
+  placeId,
   recordPlaceKinds,
 } from "./mail"
-import { isAsk, proposalOf, unsettled } from "./proposal-props"
+import { isAsk, proposalOf, proposedEntry, unsettled } from "./proposal-props"
 import { shownImagesOf } from "./shown"
 
 // 郵便のレコードの種類。AI は read_records で読む: 一覧は新しい順に 20 通（題と、種類・送り手・送り手が AI か人か・届いた時点・行き先・既読の 2 つ）、中身（props）は id を指して読む
@@ -39,12 +40,12 @@ export const MAIL = kit.defineSubject({
   check: (record, catalog) => checkMail(catalog, record),
   // 郵便が添えた画像（種類の shown が答える。郵便を消せば、ほかから指されない画像は次の起動で消える）
   assetsOf: (record, catalog) => shownImagesOf(catalog, record),
-  // 届いた順の番号、利用者が見た時点（見ていなければ無い）、行き先を見た時点（見ていなければ無い）、行き先のブックかレコードの id（行き先が無ければ無い）
+  // 届いた順の番号、利用者が見た時点（見ていなければ無い）、行き先を見た時点（見ていなければ無い）、行き先が名指す物（ブック・バインダ・ページ・レコード）の id（行き先が無ければ無い）
   keys: {
     order: { type: "number", of: m => m.order },
     seenAt: { type: "text", of: m => m.seenAt },
     visitedAt: { type: "text", of: m => m.visitedAt },
-    to: { type: "text", of: m => (m.to === undefined ? undefined : isRecordPlace(m.to) ? m.to.id : m.to.book) },
+    to: { type: "text", of: m => (m.to === undefined ? undefined : placeId(m.to)) },
   },
   aiList: { order: { key: "order", dir: "desc" }, limit: 20 },
   // 一覧の題は、郵便の種類が答えた 1 行（種類が機能台帳に無い・形が合わない・答えなければ無し）
@@ -69,7 +70,9 @@ export const MAIL = kit.defineSubject({
       const mail = MailSchema.safeParse(r).data
       const p = mail?.sender?.workroom === workroom ? proposalOf(mail) : undefined
       if (!mail || !p || !unsettled(p)) return []
-      const what = isAsk(p) ? `asking the user to allow ${p.asked.action}` : `on book ${idInText(p.book)}`
+      const what = isAsk(p)
+        ? `asking the user to allow ${p.asked.action}`
+        : `on ${p.book ? "book" : "page"} ${idInText(proposedEntry(p))}`
       return [`- mail ${idInText(mail.id)} "${p.title}" ${what}`]
     })
     return lines.length > 0

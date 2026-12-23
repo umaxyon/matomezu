@@ -9,26 +9,25 @@ import { retitled, titleOf } from "../../../core/entry-titles"
 import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
 import { kit } from "../kit"
+import { proposable } from "../mail/proposable"
 import { titleDeclined } from "../pages/page-title"
 import { isMoveRefusal } from "../utils/placed-entry"
 import { declined } from "../utils/refusal"
 import { withDateFolder } from "./date-folder"
 import {
   holdsEntries,
-  isNotOverwritten,
   MOVES,
   moveDeclined,
   moveIntoCheck,
   notMovedIntoDeclined,
   notPlacedDeclined,
   numbered,
-  overwriteDeclined,
-  overwritten,
   placedOutsideTrash,
-  REPLACES_NOTHING,
   withNewFolder,
 } from "./entries"
-import { carriedEntry, movedWithBinders, NEW_BINDER } from "./moves"
+import { movedOver } from "./move-over"
+import { boundReads, moveOverProposed } from "./move-over-proposed"
+import { movedWithBinders } from "./moves"
 
 export const FOLDER_CREATE = kit.defineAction({
   id: "folder-create",
@@ -94,12 +93,20 @@ export const ENTRY_MOVE = kit.defineAction({
   },
 })
 
+const MoveOverArgs = z.strictObject({
+  entry: idRef(z.string().min(1)),
+  into: idRef(z.string().min(1)),
+  index: z.number().int().min(0).optional(), // 同じ名前の物を消したあとの並びで数える
+  replaces: idRef(z.string().min(1)).optional(), // 消えると利用者が確かめた物の id（今 同じ名前で在る物がそれと違えば断る）
+})
+
 // 上書きの移動: 先のフォルダに同じ名前の物（同じ種類）が在れば、それを中身ごと消してから動かす（消えた物はゴミ箱に入らない。書庫の履歴の段 1 つで、両方戻る）。利用者だけ
 export const ENTRY_MOVE_OVER = kit.defineAction({
   id: "entry-move-over",
   userOnly: true,
+  lockedForUser: true, // 消える物をどこかの窓で直している最中なら断る
   aiDescription:
-    "Move an entry of the library like entry-move, replacing the entry with the same title in that folder: that entry is deleted with everything in it (it does not go to the trash). Only the user can do this.",
+    "Move an entry of the library like entry-move, replacing the entry with the same title in that folder: that entry is deleted with everything in it (it does not go to the trash). Only the user can do this; ask with proposal-ask, giving replaces (the id of the entry that is deleted; when nothing is replaced, use entry-move). To replace without asking, put that entry in the trash with entry-trash and then use entry-move.",
   title: "Move and replace",
   target: "library",
   // 上書きで消える物も、中身ごと変える物として名乗る（ロック中なら、行う前に分かる）
@@ -111,41 +118,16 @@ export const ENTRY_MOVE_OVER = kit.defineAction({
     ],
     creates: CREATES_NOTHING,
   }),
-  args: z.strictObject({
-    entry: idRef(z.string().min(1)),
-    into: idRef(z.string().min(1)),
-    index: z.number().int().min(0).optional(), // 同じ名前の物を消したあとの並びで数える
-    replaces: idRef(z.string().min(1)).optional(), // 消えると利用者が確かめた物の id（今 同じ名前で在る物がそれと違えば断る）
+  args: MoveOverArgs,
+  proposable: proposable(MoveOverArgs, {
+    reads: (_args, _on, catalog) => boundReads(catalog),
+    readsLibrary: args => ({ withContents: [args.entry] }), // 動かす物の印刷の設定は中身に在る
+    changes: (args, _on, read) => moveOverProposed(args, read),
   }),
   run: (library, args, ctx) => {
-    const { catalog, naming } = ctx
-    const newId = () => ctx.newId()
-    const replaces = args.replaces ?? REPLACES_NOTHING
-    const why = moveIntoCheck(catalog, library, args.entry, args.into)
-    if (why !== MOVES) return notMovedIntoDeclined(why, args.entry, args.into)
-    const carried = carriedEntry(catalog, library, args.entry, args.into)
-    if (!carried) return { declined: `entry: ${idInText(args.entry)} is not in any folder` }
-    // 作るバインダの名前は重なりに番号を付けるので、消す物は無い（entry-move と同じ結果）
-    if (carried === NEW_BINDER) {
-      const done =
-        replaces === REPLACES_NOTHING &&
-        movedWithBinders(catalog, library, args.entry, args.into, args.index, naming, newId)
-      if (!done)
-        return {
-          declined: `replaces: moving ${idInText(args.entry)} into ${idInText(args.into)} makes a new binder with a free title, which replaces nothing, so replaces is not taken`,
-        }
-      if (isMoveRefusal(done)) return moveDeclined(done, args.entry, args.into)
-      if (!done.made) return { declined: `moving ${idInText(args.entry)} into ${idInText(args.into)} made no binder` }
-      return { next: done.next, result: madeResult(done.made) }
-    }
-    if (placeOf(library.folders, carried.id)?.holder.id === args.into)
-      return {
-        declined: `into: ${idInText(carried.id)} is in ${idInText(args.into)} already, so nothing is replaced (to change its position, use entry-move)`,
-      }
-    const cleared = overwritten(library, carried.kind, carried.id, args.into, replaces, naming)
-    if (isNotOverwritten(cleared)) return overwriteDeclined(cleared, carried.id, args.into, replaces)
-    const done = movedWithBinders(catalog, cleared, args.entry, args.into, args.index, naming, newId)
-    return isMoveRefusal(done) ? moveDeclined(done, args.entry, args.into) : { next: done.next, result: NO_RESULT }
+    const done = movedOver(library, args, ctx.naming, () => ctx.newId())
+    if ("declined" in done) return done
+    return { next: done.next, result: done.made ? madeResult(done.made) : NO_RESULT }
   },
 })
 

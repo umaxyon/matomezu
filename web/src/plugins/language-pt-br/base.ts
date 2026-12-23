@@ -273,6 +273,22 @@ export const PT_BR_BASE = {
   "@matomezu/base:Everything in the trash will be deleted for good": "Tudo na lixeira será excluído definitivamente",
   "@matomezu/base:The folder it was in is gone": "A pasta onde estava não existe mais",
   "@matomezu/base:The folder it was in is in the trash": "A pasta onde estava está na lixeira",
+  "@matomezu/base:Location": "Local",
+  "@matomezu/base:Deleted book": "Livro excluído",
+  "@matomezu/base:Deleted folder": "Pasta excluída",
+  "@matomezu/base:Deleted binder": "Fichário excluído",
+  "@matomezu/base:Deleted page": "Página excluída",
+  "@matomezu/base:It does not go to the trash (undo in the library brings it back)":
+    "Não vai para a lixeira (Desfazer na biblioteca o recupera)",
+  "@matomezu/base:Notes and marks on what is deleted do not come back with undo":
+    "Notas e marcas do que é excluído não voltam ao desfazer",
+  "@matomezu/base:References to it in other books are removed": "As referências em outros livros são removidas",
+  "@matomezu/base:Records tied to it, such as favorites, are deleted":
+    "Os registros vinculados, como favoritos, são excluídos",
+  "@matomezu/base:The binder {name} it leaves empty is deleted too":
+    "O fichário {name}, que fica vazio, também é excluído",
+  "@matomezu/base:References in other books to what is moved are removed":
+    "As referências em outros livros ao que é movido são removidas",
   "@matomezu/base:Its print settings go back to the defaults": "As configurações de impressão voltam ao padrão",
   '@matomezu/base:It will go to "{folder}"': 'Irá para "{folder}"',
   '@matomezu/base:"{folder}" has "{name}"': '"{folder}" tem "{name}"',
