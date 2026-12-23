@@ -22,7 +22,7 @@ import { inSlice } from "./mem-cap"
 import { type Options, run } from "./merge-queue"
 import { notGoPackage } from "./plugin-copy"
 import { stampPlugin } from "./plugin-stamp"
-import { argvOf, cwdOf, envOf } from "./proc"
+import { argvOf, cwdOf, envOf, runs } from "./proc"
 import { BUNDLED_DIR, installs, rebuildsWeb } from "./rebuild-files"
 
 const MAX_STARTS = 3
@@ -94,32 +94,41 @@ async function waitFor(check: () => boolean, ms: number): Promise<boolean> {
 
 const sameArgs = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
 
-// 常駐を同じ引数・作業フォルダ・MATOMEZU_HOME で入れ替え、したことの 1 行 said と、新しい本体を置けたか placed を返す。止めるのは pid で、起動は別のプロセス
-async function replaceResident(main: string, addr: string): Promise<{ said: string; placed: boolean }> {
-  let placed = false
-  if (portOf(addr) === "") return { said: "常駐の入れ替えが要る（main の .dev-home に立っている常駐が無い）", placed }
+// 常駐の組み立て方と起こし方（テストが差し替える）
+type How = { build: (out: string) => Promise<number>; wrap: (cmd: string[]) => string[] }
+
+// 常駐を同じ引数・作業フォルダ・MATOMEZU_HOME で入れ替え、したことの 1 行 said と、新しい本体を置けたか placed を返す。止めるのは pid で、起動は別のプロセス。
+// 常駐が止まると、開いている AI の会話の matomezu も常駐を起動する（cmd/matomezu/serve.go の ensure）。それが古い版にならないように、新しい本体を置いてから止める
+export async function replaceResident(
+  main: string,
+  addr: string,
+  how: How = {
+    build: out => goBuild({ out, cwd: main, stdio: "ignore" }),
+    // 開発の常駐はセッションの枠の中で起こす（scripts/mem-cap.ts。呼んだ側の枠を継がないように）
+    wrap: cmd => inSlice(cmd, "sessions"),
+  },
+): Promise<{ said: string; placed: boolean }> {
+  if (portOf(addr) === "")
+    return { said: "常駐の入れ替えが要る（main の .dev-home に立っている常駐が無い）", placed: false }
   const pid = listener(addr)
   const old = pid === undefined ? undefined : residentOf(pid)
-  if (!old) return { said: `常駐の入れ替えが要る（${addr} に MATOMEZU_HOME の分かる常駐が無い）`, placed }
+  if (!old) return { said: `常駐の入れ替えが要る（${addr} に MATOMEZU_HOME の分かる常駐が無い）`, placed: false }
   const bin = resolve(old.cwd, old.argv[0] ?? "")
-  if ((await goBuild({ out: `${bin}.new`, cwd: main, stdio: "ignore" })) !== 0)
-    throw new Error("常駐の go build に失敗した")
+  if ((await how.build(`${bin}.new`)) !== 0) throw new Error("常駐の go build に失敗した")
+  renameSync(`${bin}.new`, bin)
+  const placed = true
   const log = join(old.home, "server.log")
   for (let start = 0; start < MAX_STARTS; start++) {
     const current = listener(addr)
     if (current !== undefined) {
       process.kill(current, "SIGTERM")
-      if (!(await waitFor(() => !alive(current) && listener(addr) === undefined, 30_000)))
-        return { said: `常駐 ${current} が止まらない`, placed }
-    }
-    if (existsSync(`${bin}.new`)) {
-      renameSync(`${bin}.new`, bin)
-      placed = true
+      // ポートが空くのは待たない（止まるとすぐ、ほかのプロセスが起動した常駐が待ち受けることがある）
+      if (!(await waitFor(() => !alive(current), 30_000)))
+        return { said: `常駐 ${current} が止まらない（新しい本体は置いたが、動いているのは前の常駐）`, placed }
     }
     const from = existsSync(log) ? statSync(log).size : 0
     const fd = openSync(log, "a")
-    // 開発の常駐はセッションの枠の中で起こす（scripts/mem-cap.ts。呼んだ側の枠を継がないように）
-    const [bin0 = "", ...rest] = inSlice(["setsid", "nohup", ...old.argv], "sessions")
+    const [bin0 = "", ...rest] = how.wrap(["setsid", "nohup", ...old.argv])
     spawn(bin0, rest, {
       cwd: old.cwd,
       env: { ...process.env, MATOMEZU_HOME: old.home },
@@ -131,14 +140,14 @@ async function replaceResident(main: string, addr: string): Promise<{ said: stri
       return { said: "常駐が起動しない（server.log を見る）", placed }
     const up = listener(addr)
     const now = up === undefined ? undefined : residentOf(up)
-    // 止めた隙にほかのセッションが別の引数で起動した常駐なら、止めて立て直す
-    if (!now || !sameArgs(now.argv, old.argv) || now.home !== old.home) continue
+    // 止めた隙にほかのプロセスが起動した、別の引数か、置いた本体でない（古い版の）常駐なら、止めて立て直す
+    if (!now || !sameArgs(now.argv, old.argv) || now.home !== old.home || !runs(now.pid, bin)) continue
     const added = readFileSync(log, "utf8").slice(from)
     if (/is not added/.test(added))
       return { said: `常駐 ${now.pid} を起動した。server.log に「is not added」がある`, placed }
     return { said: `常駐を入れ替えた（pid ${now.pid}）`, placed }
   }
-  return { said: `常駐を ${MAX_STARTS} 回立て直しても同じ引数で起動しなかった`, placed }
+  return { said: `常駐を ${MAX_STARTS} 回立て直しても、同じ引数の新しい版で起動しなかった`, placed }
 }
 
 function pluginCache(manifest: string, home: string): string | undefined {
