@@ -87,6 +87,7 @@ export {
   PARTICIPANT_WELCOME_DIALOG,
   PENDING_MESSAGE_DIALOG,
   PERMISSION_ASK_DIALOG,
+  TOOL_DENIED_DIALOG,
 } from "./dialogs"
 export { modelText, NO_EFFORT } from "./live"
 export {

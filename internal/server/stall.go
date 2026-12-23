@@ -35,6 +35,9 @@ type stallNote struct {
 	// ほかの覚えと同じく起動し直すと消えるので、許可を待つ間に常駐を起動し直すと、利用者が答えるまでに停滞になることがある
 	// 値は、その問いに利用者が窓で答えるのを待っているフック（端末だけで答えられる問いなら空。permission_ask.go）
 	askingTools map[string][]*permissionWait
+	// denials は、自動の判定が断った、覚えているツールの使用（古い順）。deniedAt は、そのうち AI が断られて止まった物（止まっていなければ nil。tool_denial.go）
+	denials  []*toolDenial
+	deniedAt *toolDenial
 	// mergeNudged は、マージを催促した作業のレコードとブランチの先頭のコミット（同じ物には催促し直さない。作業が替わるか先頭が進めば、また催促する）
 	mergeNudged mergeNudge
 	// goOnNudged は、今の作業を続けるよう促した作業のレコード（同じ作業には促し直さない。作業が替わって戻っても）。
@@ -113,7 +116,11 @@ func (h *Hub) checkStallsLocked(now time.Time) ([]engine.HostPerform, error) {
 		if !seen[p] {
 			waits := waitsOf(h.stalls[p].askingTools)
 			endWaitsLocked(waits)
+			denied := h.stalls[p].deniedAt != nil
 			delete(h.stalls, p)
+			if denied {
+				h.broadcast("tool-denials", h.toolDenialsLocked())
+			}
 			if len(waits) > 0 {
 				h.permissionAsksChangedLocked()
 			}
@@ -199,7 +206,11 @@ func (h *Hub) goOnNudgeLocked(p string) (string, error) {
 // stallFactsLocked は、参加者 p の、常駐だけが知る様子（alive は生きているか。h.mu を持って呼ぶ）
 func (h *Hub) stallFactsLocked(p string, alive bool) engine.StallFacts {
 	st := h.stalls[p]
-	return engine.StallFacts{CalledAt: h.participantNotes[p].Called, Alive: alive, AskingPermission: len(st.askingTools) > 0, TalkedOn: st.talkedOn, TurnStartedAt: st.turnStartedAt}
+	denied := ""
+	if d := h.deniedLocked(p); d != nil {
+		denied = d.id
+	}
+	return engine.StallFacts{ToolDenied: denied, CalledAt: h.participantNotes[p].Called, Alive: alive, AskingPermission: len(st.askingTools) > 0, TalkedOn: st.talkedOn, TurnStartedAt: st.turnStartedAt}
 }
 
 // setStallLocked は、参加者 p の停滞の様子を st にする（h.mu を持って呼ぶ）
@@ -297,8 +308,9 @@ func (h *Hub) permissionAnsweredLocked(p, tool string) {
 	}
 }
 
-// userTalkedOnLocked は、ワークルーム room の参加者 p に利用者トリガートークがあったので、そのときの作業のレコードを覚える（h.mu を持って呼ぶ）
+// userTalkedOnLocked は、ワークルーム room の参加者 p に利用者トリガートークがあったので、そのときの作業のレコードを覚え、自動モードの断りを忘れる（h.mu を持って呼ぶ）
 func (h *Hub) userTalkedOnLocked(p, room string) {
+	h.forgetDenialsLocked(p)
 	key, err := h.engine.WorkroomWorkKey(room, hubSource{h})
 	if err != nil {
 		return

@@ -12,6 +12,7 @@ import {
   PARTICIPANT_WELCOME_EXTRAS,
   PENDING_MESSAGE_DIALOG,
   PERMISSION_ASK_DIALOG,
+  TOOL_DENIED_DIALOG,
 } from "./dialogs"
 import { ParticipantJoinDialog } from "./JoinDialog"
 import { JoinRequestBookmarks } from "./JoinRequestBookmarks"
@@ -20,6 +21,8 @@ import { JoinRequestWatch } from "./JoinRequestWatch"
 import { PendingMessageDialog } from "./PendingMessageDialog"
 import { PermissionAskDialog } from "./PermissionAskDialog"
 import { PermissionBookmarks } from "./PermissionBookmarks"
+import { ToolDeniedBookmarks } from "./ToolDeniedBookmarks"
+import { ToolDeniedDialog } from "./ToolDeniedDialog"
 import { ParticipantWelcomeDialog } from "./WelcomeDialog"
 
 export { WORKER_BIRDS } from "./WorkerBirds"
@@ -32,6 +35,11 @@ export const JOIN_REQUEST_BOOKMARKS = defineBookmarks({
 export const PERMISSION_BOOKMARKS = defineBookmarks({
   id: kit.name("permission-bookmarks"),
   view: PermissionBookmarks,
+})
+
+export const TOOL_DENIED_BOOKMARKS = defineBookmarks({
+  id: kit.name("tool-denied-bookmarks"),
+  view: ToolDeniedBookmarks,
 })
 
 export const JOIN_REQUEST_WATCH = defineWidget({
@@ -47,6 +55,7 @@ export const PARTICIPANT_DIALOG_VIEWS = {
   [PARTICIPANT_WELCOME_DIALOG.id]: ParticipantWelcomeDialog,
   [PENDING_MESSAGE_DIALOG.id]: PendingMessageDialog,
   [PERMISSION_ASK_DIALOG.id]: PermissionAskDialog,
+  [TOOL_DENIED_DIALOG.id]: ToolDeniedDialog,
 }
 
 // 参加者のダイアログのビューが描くスロット（ようこそのダイアログのスロット participant-welcome-extras）

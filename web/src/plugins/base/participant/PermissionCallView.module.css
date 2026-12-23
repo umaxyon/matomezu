@@ -1,0 +1,42 @@
+.about {
+  margin: 0 0 6px;
+  color: var(--skin-text-muted);
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.kind {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 700;
+}
+/* 長い中身も省かず、枠の中で送って全部見せる */
+.text,
+.extra {
+  max-height: min(40vh, 360px);
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 1px solid var(--skin-border);
+  border-radius: 6px;
+  background: var(--skin-surface-sunken);
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.extra {
+  max-height: 90px;
+  color: var(--skin-text-muted);
+  font-size: 12px;
+}
+.line {
+  display: block;
+}
+.line[data-mark="removed"] {
+  background: color-mix(in srgb, var(--skin-danger) 14%, transparent);
+}
+.line[data-mark="added"] {
+  background: color-mix(in srgb, var(--skin-success) 14%, transparent);
+}

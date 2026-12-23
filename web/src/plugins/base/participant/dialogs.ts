@@ -49,3 +49,10 @@ export const PERMISSION_ASK_DIALOG = kit.defineDialogWith<{ ask: string }>()({
   id: "permission-ask",
   title: "An AI asks for permission",
 })
+
+// 自動の判定の断りのダイアログ（断られた操作とわけを見せる。しおりと、待ち催促の郵便から開く。denial は断りの id）。
+// 鳥レンジ表示対象は書かない: 断られた操作の中身を、ほかの AI に見せない
+export const TOOL_DENIED_DIALOG = kit.defineDialogWith<{ denial: string }>()({
+  id: "tool-denied",
+  title: "An AI is stopped: auto mode refused it",
+})

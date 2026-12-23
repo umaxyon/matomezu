@@ -203,7 +203,7 @@ func TestContextUseHookSendsTheUse(t *testing.T) {
 	want := []string{
 		`{"contextUse":{"used":120000,"aiScale":300000},"event":"tool-used","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1","tool":"` + bash + `"}`,
 		`{"contextUse":"unknown","event":"turn-ended","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1"}`,
-		`{"event":"tool-used","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1"}`,
+		`{"event":"tool-used","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1","subagent":true}`,
 		`{"event":"permission-asked","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1","tool":"` + sub + `"}`,
 		`{"event":"permission-answered","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1","tool":"` + bash + `"}`,
 		`{"event":"permission-answered","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1","tool":"` + sub + `"}`,
