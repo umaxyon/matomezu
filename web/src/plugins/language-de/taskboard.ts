@@ -582,4 +582,15 @@ export const DE_TASKBOARD = {
   "@matomezu/taskboard:Start the tutorial": "Tutorial starten",
   "@matomezu/taskboard:Start the practice ticket": "Das Übungsticket beginnen",
   "@matomezu/taskboard:Practice request": "Ich möchte das Lerntreffen nächste Woche vorbereiten",
+  "@matomezu/taskboard:Project {name}": "Projekt {name}",
+  "@matomezu/taskboard:Lane “{name}”": "Bahn „{name}“",
+  "@matomezu/taskboard:Tag “{name}”": "Tag „{name}“",
+  "@matomezu/taskboard:Story “{name}”": "Story „{name}“",
+  "@matomezu/taskboard:Tickets in the lane “{name}” become unsorted": "Tickets der Bahn „{name}“ werden unsortiert",
+  "@matomezu/taskboard:The current work of workrooms may be chosen again":
+    "Die aktuelle Arbeit von Arbeitsräumen wird möglicherweise neu gewählt",
+  "@matomezu/taskboard:Tag color": "Farbe",
+  "@matomezu/taskboard:Tag in use": "In Verwendung",
+  "@matomezu/taskboard:Done lane": "Erledigt-Bahn",
+  "@matomezu/taskboard:Working lane": "Arbeitsbahn",
 } as const satisfies Partial<Record<MessageKey, string>>

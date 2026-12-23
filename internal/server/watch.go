@@ -8,6 +8,7 @@ package server
 //   - 起こす知らせの通り道（wakeLine。この中では「通り道」と略す）: AI の側が matomezu watch でこの口につなぐ。watch は届いた知らせを AI に渡し（標準出力に書くか、渡すコマンドを呼ぶ）、
 //     結果を POST /api/ai/watch/ack で返す。常駐は知らせを通り道に貸し、結果が返るまで、ほかの道（ほかの通り道・呼び出しの返事）では渡さない:
 //     delivered（渡せた）ならキューから外し、absent（その AI のプログラムにその会話が無い）なら通り道には流さず呼び出しの返事だけで渡し、
+//     woken（決まり文で会話を起こせたが、中身は渡していない）なら、その参加者に溜まっている物を全部、呼び出しの結果だけで渡し、
 //     failed（失敗）なら間を置いて流し直す。通り道が切れたら、貸していた知らせを戻す（渡せたのに結果が届かなかった物は、もう一度渡る）。
 //     同じ参加者の知らせは一度に 1 つだけ貸す（順を守る）。ただし、同じアクションバルクから出た続きの知らせは、改行を含む知らせを受ける通り道になら、
 //     1 回の知らせに入るだけ一緒に貸し（行ごとの送り手の頭は保つ。送った順のまま）、結果も全部に同じに当てる（同じ書き込みで同じ AI を何度も起こさない）。
@@ -15,6 +16,7 @@ package server
 //     MCP と通り道の両方が、AI のプログラムが立てたときのセッション id を添えていれば、それも合う通り道だけ（プロセス id が別の AI のプログラムに使い回されたときに届けない）。
 //     流す知らせには、送り先の参加者に結んだセッション id を添える（渡すコマンドが、どの会話に渡すかを決める）
 //   - 参加者が決まった /api/ai の呼び出しの返事（aiwire.NoticeHeader。join_calls.go の Called）: 参加の知らせのほかを渡す（参加の知らせは、その呼び出しが返す「参加しました」が兼ねる）。
+//     サブエージェントの呼び出しだと分かるときは、呼び出しの結果に載せずキューに残す（送り先は親の会話。親の次の呼び出しか、通り道で渡る）。
 //     返事に載せた物は渡せたとする。返事に載せた物が AI に渡ったかをフックが確かめると名乗ったセッションの参加者には、確かめた答えが来るまで持つ（replied.go）
 //
 // 通り道ごとに、受け取る側が名乗った形で流す（常駐は AI の種類を知らない）: 1 行の上限（maxLine。超える行は改行で分ける）、1 回の知らせの上限（maxNotice）、
@@ -26,7 +28,7 @@ package server
 //	GET  /api/ai/watch?host=<プロセス id>&session=<立てたときのセッション id>（どちらか一方は要る）[&hostSpace=<host が通じる範囲の印>][&maxLine=<字>][&maxNotice=<字>][&gap=<ミリ秒>][&breaks=1][&sessions=1]
 //	     SSE。event: wake、data: {"line", "id", "session", "text"}（text は改行を含みうる。session は送り先の参加者に結んだセッション id、分からなければ空）。
 //	     sessions=1 を添えると、この通り道に届く参加中の会話のセッション id 一覧も、つながった直後と変わったときに event: sessions、data: {"sessions": [...]} で流す
-//	POST /api/ai/watch/ack {"line", "id", "result"}  result は delivered・absent・failed。{} を返す
+//	POST /api/ai/watch/ack {"line", "id", "result"}  result は delivered・absent・failed・held・woken。{} を返す
 
 import (
 	"encoding/json"
@@ -53,7 +55,9 @@ type wakeItem struct {
 	asUser      bool         // 頭に as-user の印が付いている
 	body        string       // AI 間メッセージの本文（JSON の文字列にした物。改行を受ける通り道には、送り手の行のあとの行で流す）
 	pointed     bool         // 1 回の知らせに入りきらず、通り道に「届いた」だけを渡した（本文は呼び出しの返事で渡す）
-	replyOnly   bool         // 通り道の AI のプログラムにその会話が無かった（absent）。呼び出しの返事だけで渡す
+	replyOnly   bool         // 通り道の AI のプログラムにその会話が無かった（absent）。呼び出しの結果だけで渡す（決まり文で起こした物も）
+	wokenAt     time.Time    // 決まり文で会話を起こした（WakeWoken）時点（起こしていなければゼロ）。中身は呼び出しの結果を待つ
+	unread      bool         // 起こしたのに、AI が MCP 公開ツールを呼ばずにターンを終えた（未配達と数える。起こし直さない）
 	lentTo      int64        // 貸している通り道の番号（0 は貸していない）
 	lentPointer bool         // 貸したのが「届いた」だけの知らせか
 	notBefore   time.Time    // 失敗のあと、次に流せる時点
@@ -222,9 +226,9 @@ func (o Options) aiWatchAck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch ack.Result {
-	case aiwire.WakeDelivered, aiwire.WakeAbsent, aiwire.WakeFailed, aiwire.WakeHeld:
+	case aiwire.WakeDelivered, aiwire.WakeAbsent, aiwire.WakeFailed, aiwire.WakeHeld, aiwire.WakeWoken:
 	default:
-		http.Error(w, "result is delivered, absent, failed or held", http.StatusBadRequest)
+		http.Error(w, "result is delivered, absent, failed, held or woken", http.StatusBadRequest)
 		return
 	}
 	o.Hub.AckWake(ack.Line, ack.ID, ack.Result, time.Now())

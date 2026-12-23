@@ -189,13 +189,23 @@ func (h *Hub) AckWake(line int64, id, result string, now time.Time) {
 				it.pointed = true
 			case aiwire.WakeAbsent:
 				it.replyOnly = true
+			case aiwire.WakeWoken: // 溜まっているほかの知らせと一緒に、下で印を付ける
 			default:
 				it.notBefore = now.Add(wakeRetry)
 			}
 			kept = append(kept, it)
 		}
+		if result == aiwire.WakeWoken {
+			// 起きた AI の次の呼び出しの結果で全部渡るので、溜まっているほかの知らせでは起こさない
+			for i := range kept {
+				if it := &kept[i]; it.lentTo == 0 && it.replied.IsZero() {
+					it.replyOnly, it.wokenAt, it.unread = true, now, false
+				}
+			}
+			time.AfterFunc(wakeUnreadAfter, h.recheckWakes)
+		}
 		switch result {
-		case aiwire.WakeDelivered:
+		case aiwire.WakeDelivered, aiwire.WakeWoken:
 			if h.wakeAbsent[participant][line] {
 				delete(h.wakeAbsent[participant], line)
 				defer h.noteWakesLocked()
@@ -221,6 +231,20 @@ func (h *Hub) AckWake(line int64, id, result string, now time.Time) {
 		h.dropReturnedHeld(participant)
 		h.signalWakes(participant)
 		return
+	}
+}
+
+// noteUnreadWakesHeld は、参加者 id のターンが終わったとき、会話を起こしたのに残っている知らせに、AI が MCP 公開ツールを呼ばなかった印を付ける（未配達のメッセージと数える。h.mu を持って呼ぶ）
+func (h *Hub) noteUnreadWakesHeld(id string) {
+	q := slices.Clone(h.wakeQueue[id])
+	changed := false
+	for i := range q {
+		if !q[i].wokenAt.IsZero() && !q[i].unread && q[i].replied.IsZero() {
+			q[i].unread, changed = true, true
+		}
+	}
+	if changed {
+		h.putWakesLocked(id, q)
 	}
 }
 

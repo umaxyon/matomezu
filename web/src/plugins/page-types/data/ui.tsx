@@ -5,7 +5,7 @@ import { DATA_PLUGIN } from "."
 import { CHART, CHART_EDIT_DIALOG } from "./chart"
 import { ChartItemView, EditChartDialog } from "./chart/ui"
 import { DATASET, DATASET_CONTEXT, DATASET_PRESENTATION, DATASET_ROW_CONTEXT, DATASETS } from "./dataset"
-import { DatasetView } from "./dataset/ui"
+import { DatasetExample, DatasetView } from "./dataset/ui"
 import { kit } from "./kit"
 import { MENU_ROW_ICONS } from "./menu-icons"
 
@@ -44,7 +44,11 @@ export const DATA_UI = definePluginUi(DATA_PLUGIN, {
     ),
   },
   presentationViews: {
-    [DATASET_PRESENTATION.id]: { view: DatasetView, contextMenus: [DATASET_CONTEXT, DATASET_ROW_CONTEXT] },
+    [DATASET_PRESENTATION.id]: {
+      view: DatasetView,
+      exampleView: DatasetExample,
+      contextMenus: [DATASET_CONTEXT, DATASET_ROW_CONTEXT],
+    },
   },
   items: { [CHART.id]: { view: ChartItemView, icon: CHART_ICON } },
   dialogViews: { [CHART_EDIT_DIALOG.id]: EditChartDialog },

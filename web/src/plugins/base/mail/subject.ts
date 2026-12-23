@@ -21,7 +21,7 @@ import {
   mailsInOrder,
   recordPlaceKinds,
 } from "./mail"
-import { proposalOf, unsettled } from "./proposal-props"
+import { isAsk, proposalOf, unsettled } from "./proposal-props"
 import { shownImagesOf } from "./shown"
 
 // 郵便のレコードの種類。AI は read_records で読む: 一覧は新しい順に 20 通（題と、種類・送り手・送り手が AI か人か・届いた時点・行き先・既読の 2 つ）、中身（props）は id を指して読む
@@ -68,7 +68,9 @@ export const MAIL = kit.defineSubject({
     const lines = read.find(kit.name("mail"), []).flatMap(r => {
       const mail = MailSchema.safeParse(r).data
       const p = mail?.sender?.workroom === workroom ? proposalOf(mail) : undefined
-      return mail && p && unsettled(p) ? [`- mail ${idInText(mail.id)} "${p.title}" on book ${idInText(p.book)}`] : []
+      if (!mail || !p || !unsettled(p)) return []
+      const what = isAsk(p) ? `asking the user to allow ${p.asked.action}` : `on book ${idInText(p.book)}`
+      return [`- mail ${idInText(mail.id)} "${p.title}" ${what}`]
     })
     return lines.length > 0
       ? `Change proposal mails your workroom sent that the user has not applied yet:\n${lines.join("\n")}`

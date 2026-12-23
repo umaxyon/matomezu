@@ -15,6 +15,7 @@ func TestAgentioResultsMatchAiwire(t *testing.T) {
 		agentio.Delivered: aiwire.WakeDelivered,
 		agentio.Absent:    aiwire.WakeAbsent,
 		agentio.Failed:    aiwire.WakeFailed,
+		agentio.Woken:     aiwire.WakeWoken,
 	} {
 		if string(got) != want {
 			t.Errorf("agentio %q, aiwire %q", got, want)
