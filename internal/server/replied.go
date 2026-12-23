@@ -3,6 +3,7 @@ package server
 // 呼び出しの返事に載せた知らせが、AI に渡ったかを確かめる: AI のプログラムには、ツールの返事を自分のスクリプトで受け、その一部だけを AI に渡す物がある。
 // 返事に載せただけでは渡せたと言えないので、渡ったかをフックが確かめると名乗った（checksReplies）セッションの参加者には、返事に載せた知らせを、確かめた答えが来るまでキューに残す（wakeItem の replied）。
 // ターンの終わりのフックが、確かめていない知らせを訊き（RepliedNotices）、会話の記録と照らして答える（HeardReplies）。渡っていた物はキューから外し、渡っていない物は起こす知らせとして流し直す。
+// 外れた参加者の会話に結果で伝えた、外れた事の知らせも同じに確かめる（departure.go の Reply。キューでなく、外れた参加者の記録が持つ）。
 // 名乗らないセッションの参加者には、返事に載せたら渡せたとする。会話を空にする頼みは、ターンの終わりの問いへの答えでも渡すので、残さない（refresh.go）。
 //
 //	POST /api/ai/replied-notices        {"sessionId"} そのセッションの参加者の、返事に載せてまだ確かめていない知らせ {"since", "notices": [{"id", "text"}]}（since は一番古い物を載せた時点。無ければ notices は空）
@@ -17,8 +18,8 @@ import (
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
-// joinedReply は、呼び出しの返事に載せて、まだ確かめていない「参加しました」の文
-type joinedReply struct {
+// heldReply は、呼び出しの結果に載せて、まだ確かめていない「参加しました」か、外れた事の知らせの文
+type heldReply struct {
 	ID   int64     `json:"id"` // 知らせの番号（キューの知らせと同じ並びから振る）
 	Text string    `json:"text"`
 	At   time.Time `json:"at"` // 返事に載せた時点
@@ -84,14 +85,21 @@ func (h *Hub) RepliedNotices(sessionID string) aiwire.RepliedNotices {
 			}
 		}
 	}
+	if i := h.departureOfSessionHeld(sessionID); i >= 0 {
+		if r := h.departures[i].Reply; r != nil {
+			add(r.ID, r.Text, r.At)
+		}
+	}
 	return out
 }
 
 // HeardReplies は、セッション sessionID の参加者の、呼び出しの返事に載せた知らせのうち、AI に渡っていた物 heard と渡っていなかった物 unheard を受ける。
-// 渡っていなかった「参加しました」は、伝えていないことに戻して、参加の知らせで起こす
+// 渡っていなかった「参加しました」は、伝えていないことに戻して、参加の知らせで起こす。
+// 渡っていなかった、外れた事の知らせも、伝えていないことに戻す（heardDepartureHeld）
 func (h *Hub) HeardReplies(sessionID string, heard, unheard []string) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.heardDepartureHeld(h.departureOfSessionHeld(sessionID), heard, unheard)
 	for _, id := range h.repliedSessionHeld(sessionID) {
 		if err := h.heardJoinedHeld(id, heard, unheard); err != nil {
 			return err
@@ -165,13 +173,13 @@ func (h *Hub) heardJoinedHeld(id string, heard, unheard []string) error {
 	return nil
 }
 
-// joinedReplyHeld は、参加者 id への呼び出しの返事に載せる「参加しました」の文 text の、渡ったと確かめるまでの控え（確かめると名乗っていなければ nil。h.mu を持って呼ぶ）
-func (h *Hub) joinedReplyHeld(id, text string, now time.Time) *joinedReply {
-	if !h.checksReplies[id] {
+// heldReplyHeld は、呼び出しの結果に載せる文 text の、渡ったと確かめるまでの控え（その会話のフックが確かめると名乗っていなければ（checks）nil。h.mu を持って呼ぶ）
+func (h *Hub) heldReplyHeld(checks bool, text string, now time.Time) *heldReply {
+	if !checks {
 		return nil
 	}
 	h.wakeSeq++
-	return &joinedReply{ID: h.wakeSeq, Text: text, At: now}
+	return &heldReply{ID: h.wakeSeq, Text: text, At: now}
 }
 
 // HeardChecksReplies は、セッション sessionID のフックが、呼び出しの返事に載せた知らせが AI に渡ったかを確かめると名乗ったことを受ける
@@ -183,6 +191,10 @@ func (h *Hub) HeardChecksReplies(sessionID string) {
 			h.checksReplies = map[string]bool{}
 		}
 		h.checksReplies[id] = true
+	}
+	if i := h.departureOfSessionHeld(sessionID); i >= 0 && !h.departures[i].ChecksReplies {
+		h.departures[i].ChecksReplies = true
+		h.saveDeparturesHeld()
 	}
 }
 

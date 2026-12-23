@@ -51,6 +51,12 @@ type mergeNudge struct {
 	head string
 }
 
+// mergeOf は、マージ催促の知らせが言う作業とブランチ（役目を終えたかを見直すのに使う。spent_notices.go）
+type mergeOf struct {
+	Work   engine.WorkKey     `json:"work"`
+	Branch engine.BranchFacts `json:"branch"`
+}
+
 // CheckStalls は、時点 now の参加者それぞれの停滞を確かめ、変わった様子を窓に知らせ、停滞した AI にまだ知らせていなければ知らせる。
 // 続けて待ち催促で行う物を、利用者として行う（行うのは h.mu を外してから。断られたり失敗したりしても、ほかの物は行う）
 func (h *Hub) CheckStalls(now time.Time) error {
@@ -103,7 +109,7 @@ func (h *Hub) checkStallsLocked(now time.Time) ([]engine.HostPerform, error) {
 		// 知らせないとき（told が false）は、停滞の印だけを出し、AI には知らせない（続行催促が止められている）
 		if stalled && !st.noticed && told {
 			st.noticed = true
-			h.enqueueWake(wakeItem{participant: p, kind: wakeHost, line: pluginHostLine(plugin, notice) + h.noticeSuffixHeld("stall", "", p)})
+			h.replaceNudgeLocked(wakeItem{participant: p, kind: wakeStall, line: pluginHostLine(plugin, notice) + h.noticeSuffixHeld("stall", "", p)})
 		}
 		h.setStallLocked(p, st)
 		if changed {
@@ -150,7 +156,13 @@ func (h *Hub) HeardTurnBranch(sessionID string, p aiProgram, b aiwire.TurnBranch
 // マージを催促する（同じ作業と先頭のコミットの組には続けて催促しない。h.mu を持って呼ぶ）。催促したら停滞の知らせを重ねない（停滞を知らせた覚えを立て、AI がツールを使えば消える）
 func (h *Hub) mergeNudgeLocked(p string, b aiwire.TurnBranch) error {
 	room := h.actorOfParticipantHeld(p).Workroom
-	if room == "" || b.Only <= 0 || b.Head == "" {
+	if room == "" {
+		return nil
+	}
+	if b.Only <= 0 || b.Head != h.stalls[p].mergeNudged.head {
+		h.dropMergeNudgeLocked(p) // 取り込まれたか先頭が進んだので、前の先頭への催促は合わない
+	}
+	if b.Only <= 0 || b.Head == "" {
 		return nil
 	}
 	st := h.stalls[p]
@@ -174,7 +186,7 @@ func (h *Hub) mergeNudgeLocked(p string, b aiwire.TurnBranch) error {
 	st.mergeNudged = to
 	st.noticed = true
 	h.setStallLocked(p, st)
-	h.deliverHost(hostEnvelope{participant: p, message: engine.HostMessage{Text: notice, Plugin: plugin}})
+	h.replaceNudgeLocked(wakeItem{participant: p, kind: wakeMerge, line: pluginHostLine(plugin, notice), mergeOf: &mergeOf{Work: *work, Branch: engine.BranchFacts{Branch: b.Branch, Only: b.Only}}})
 	return nil
 }
 
@@ -213,12 +225,16 @@ func (h *Hub) stallFactsLocked(p string, alive bool) engine.StallFacts {
 	return engine.StallFacts{ToolDenialID: denied, CalledAt: h.participantNotes[p].Called, Alive: alive, AskingPermission: len(st.askingTools) > 0, TalkedOn: st.talkedOn, TurnStartedAt: st.turnStartedAt}
 }
 
-// setStallLocked は、参加者 p の停滞の様子を st にする（h.mu を持って呼ぶ）
+// setStallLocked は、参加者 p の停滞の様子を st にし、停滞が解けたなら、まだ渡していない停滞の知らせを捨てる（h.mu を持って呼ぶ）
 func (h *Hub) setStallLocked(p string, st stallNote) {
 	if h.stalls == nil {
 		h.stalls = map[string]stallNote{}
 	}
+	was := h.stalls[p].stalled
 	h.stalls[p] = st
+	if was && !st.stalled {
+		h.dropSpentNoticesLocked(p)
+	}
 }
 
 // stallMovedLocked は、参加者 p が呼ばれた（動いた）ので、停滞を解いて窓に知らせる。usedTool は、AI がツールを使ったか（停滞を知らせた覚えも消す）（h.mu を持って呼ぶ）
@@ -232,7 +248,7 @@ func (h *Hub) stallMovedLocked(p string, usedTool bool) {
 	if usedTool {
 		st.noticed = false
 	}
-	h.stalls[p] = st
+	h.setStallLocked(p, st)
 	if was {
 		h.announceLive(p)
 	}

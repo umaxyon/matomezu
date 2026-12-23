@@ -95,6 +95,10 @@ export const FOLLOW_WORK_CHANGED: FollowStepDef = {
       hostMessages.push({
         workroom: room.id,
         text: workChangeText(now, from, to, idle, former("your workroom"), !!was && target === was),
+        ifReplaced: {
+          about: "work",
+          text: replacedChangeText(from, to, former("your workroom"), !!was && target === was),
+        },
         ...(now.kind === "working" ? { briefing: "work" as const, request: "actor" as const } : {}),
       })
       const toldFrom = was && !unannounced(was) ? from : ""
@@ -129,6 +133,20 @@ function adminLine(name: string, from: string, to: string, former: string): stri
   return from
     ? `${name}: its current work changed from ${from} to ${to}.${former}`
     : `${name}: its current work is now ${to}.`
+}
+
+// 作業が替わった知らせを渡さないうちにまた替わったとき、後の知らせの前に置く文（引数は workChangeText の同じ名前の物と同じ）。渡さなかった知らせの作業を始めないよう添える。
+// 後の知らせが書くよう頼むのは直前の作業の分だけなので、handoff なら、from の分も書くよう頼む
+function replacedChangeText(from: string, to: string, former: string, handoff: boolean): string {
+  const change = to
+    ? from
+      ? `Before this, your current work had changed from ${from} to ${to}.`
+      : `Before this, your current work had become ${to}.`
+    : `Before this, your workroom had no current work${from ? ` (it was ${from})` : ""}.`
+  const write = handoff
+    ? ` If you have not written yet what belongs to ${from} in its record, write it before your conversation is cleared.`
+    : ""
+  return `${change}${former} That change is past: go by what follows.${write}`
 }
 
 // 作業が now に替わったときの AI への文。from は替わる前の作業の名前（空きから替わったなら空）、to は今の作業の名前（空きなら空）、

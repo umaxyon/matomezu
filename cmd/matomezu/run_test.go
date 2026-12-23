@@ -27,11 +27,44 @@ func TestAncestorPIDs(t *testing.T) {
 	if got := ancestorPIDs(70, table); len(got) != 0 {
 		t.Errorf("ancestorPIDs(70) = %v, want none", got)
 	}
-	if _, whole := ancestry(50, table); !whole {
+	if _, whole, _ := ancestry(50, table); !whole {
 		t.Error("ancestry(50) did not reach the root")
 	}
-	if _, whole := ancestry(70, table); whole {
+	if _, whole, _ := ancestry(70, table); whole {
 		t.Error("ancestry(70) reached the root through a reused process id")
+	}
+}
+
+// もう居ない親は、根とみなす OS でだけ根になり、id も列に入る。プロセスを引けないときは、根までたどれたとしない
+func TestRootLine(t *testing.T) {
+	table := func(pid int) (procInfo, bool) {
+		p, ok := map[int]procInfo{
+			50: {parent: 40, started: 5},
+			40: {parent: 30, started: 4}, // 30 はもう居ない
+			70: {parent: 60, started: 1},
+			60: {parent: 1, started: 6}, // 使い回された id
+		}[pid]
+		return p, ok
+	}
+	cases := []struct {
+		name       string
+		self       int
+		goneIsRoot bool
+		pids       []int
+		whole      bool
+	}{
+		{"gone parent", 50, true, []int{40, 30}, true},
+		{"gone parent where it is not the root", 50, false, []int{40}, false},
+		{"reused parent id", 70, true, []int{60}, true},
+		{"unreadable", 99, true, nil, false},
+	}
+	for _, c := range cases {
+		if pids, whole := rootLine(c.self, table, c.goneIsRoot); !slices.Equal(pids, c.pids) || whole != c.whole {
+			t.Errorf("%s: rootLine = %v, %v, want %v, %v", c.name, pids, whole, c.pids, c.whole)
+		}
+	}
+	if got := ancestorPIDs(50, table); !slices.Equal(got, []int{40}) {
+		t.Errorf("ancestorPIDs(50) = %v, want the gone parent left out", got)
 	}
 }
 
