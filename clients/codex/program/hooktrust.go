@@ -155,7 +155,7 @@ func ReapproveText() string {
 // reopenConversation は、開いている会話を開き直す操作
 const reopenConversation = "close it and open it again (in the terminal: " + resumeCommand + ")"
 
-// StoppedFix は、共有の常駐が持つ会話の matomezu のフックが止まっているときに、利用者がそれを直す操作（join の答えに添える文の終わり）
+// StoppedFix は、共有の常駐か、matomezu run の外の端末の Codex が持つ会話の matomezu のフックが止まっているときに、利用者がそれを直す操作（join の答えに添える文の終わり）
 const StoppedFix = "type /hooks in this Codex conversation and press t to trust them all (or restart Codex and choose Trust all and continue)."
 
 // StoppedFixInRun は、matomezu run の中の会話 session の StoppedFix

@@ -179,7 +179,7 @@ func codexHooksStoppedFix(thread string) string {
 			return codexprogram.StoppedFixInRun(thread)
 		}
 		if codexAtTerminal() {
-			return codexprogram.StoppedFix // 共有の常駐を使わない端末の Codex（matomezu run の中など）
+			return codexprogram.StoppedFix // matomezu run の外で、共有の常駐を使わない端末の Codex
 		}
 		return codexprogram.StoppedFixOwnServer
 	}
