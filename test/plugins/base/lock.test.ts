@@ -12,7 +12,7 @@ import type { Book } from "../../../web/src/core/schema/book"
 import { NO_PLACING } from "../../../web/src/core/stage"
 import { screenOf } from "../../../web/src/core/window"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
-import { refusalMessage } from "../../../web/src/plugins/base"
+import { refusalMessage, refusalToast } from "../../../web/src/plugins/base"
 import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
 import { LOCK } from "../../../web/src/plugins/base/lock"
 import { addPageIn } from "../../../web/src/plugins/base/pages/add-page"
@@ -289,6 +289,7 @@ test("断りの文言は、認可ステップが止めたならそのステッ�
   const fallback = "@matomezu/tree:Does not fit on the paper" as MessageKey
   expect(done.ok || refusalMessage(CORE_CATALOG, done, fallback)).toBe(LOCK.title)
   expect(refusalMessage(CORE_CATALOG, { reason: "refused" }, fallback)).toBe(fallback)
+  expect(refusalToast(CORE_CATALOG, { reason: "refused" }, fallback)).toEqual({ kind: "warn", message: fallback })
 })
 
 test("バックヤードのブックとその中のページは、利用者もロックできない（ロックの掛かった物をバックヤードに入れる変わりも止める）", () => {

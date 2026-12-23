@@ -14,7 +14,7 @@ import { ImageThumbs } from "../image-attach/ImageThumbs"
 import { kit } from "../kit"
 import { NO_AVATAR } from "../settings"
 import { AvatarView } from "../settings/AvatarView"
-import { refusalMessage } from "../utils/refusal"
+import { refusalToast } from "../utils/refusal"
 import { dateTimeText, shownTime } from "../utils/shown-time"
 import { type Addressee, addresseeOf, useAddressees } from "./addressees"
 import { OUTBOX_LETTER_WRITE_DIALOG } from "./dialogs"
@@ -114,8 +114,7 @@ function LetterReader({ letter }: { letter: OutboxLetter }) {
   const remove = () => {
     setAsking(false)
     const done = perform(OUTBOX_LETTER_REMOVE.id, {}, { record: letter.id })
-    if (!done.ok)
-      showToast({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Could not remove the letter")) })
+    if (!done.ok) showToast(refusalToast(catalog, done, kit.message("Could not remove the letter")))
   }
   return (
     <article className={styles.letter}>
