@@ -53,6 +53,8 @@ export interface MatomezuState {
   participantReady: readonly string[] // 準備中でない参加者の id（常駐だけが持つ参加者の記録。ホストが知らせる。受け入れ済みの参加者の準備中を見分けるのに使う）
   // 参加者の id → AI のフックが知らせたモデルと、MCP が添えた git のブランチ（常駐だけが持つ参加者の記録。ホストが知らせる。どちらも無い参加者は持たない）
   participantLive: Readonly<Record<string, ParticipantLive>>
+  // 役 recorded-calls のレコードの id → その参加者の呼び出し（古い順。常駐がメモリだけに持つ。ホストが知らせる。ビジターの窓には来ない）
+  recordedCalls: Readonly<Record<string, readonly RecordedCall[]>>
   trash: Readonly<Record<string, Book>> // ゴミ箱かその中のブックの id ごと
   offline: boolean // 常駐とのつながりが、しばらく切れたままか（ホストクライアントが知らせる）
   // つなぎ直した常駐が、窓を開いたときと別の版か（ホストクライアントが知らせる。無ければ null）。データの形が違えば、アクションもキーも断る
@@ -120,6 +122,19 @@ export interface ParticipantLive {
   readonly stalled?: true
   readonly waitingWakes?: number
   readonly askingPermission?: true
+}
+
+// AI の MCP 公開ツールの呼び出し 1 回と、その結末（常駐の recorded_calls.go）
+export interface RecordedCall {
+  readonly seq: number // 常駐が振る番号（常駐を起動し直すと 1 から）
+  readonly time: string
+  readonly tool: string
+  readonly read?: string // 読んだ先（読む呼び出しだけ）
+  readonly actions?: readonly { readonly action: string; readonly on?: unknown }[] // perform で頼んだアクション（引数の中身は無い）
+  readonly outcome: "ok" | "refused" | "failed" // 通った・呼び方への断り・matomezu の側の失敗
+  readonly reason?: string
+  readonly detail?: string
+  readonly at?: number // 並べて頼んだアクションのうち、断られた物の番号
 }
 
 // 会話の今のコンテキストの量（used）と、AI の側の上限（aiScale。自動で縮める所、無ければモデルの上限）。どちらもトークン
@@ -254,6 +269,7 @@ export function initialState(
     participantCalls: {},
     participantReady: [],
     participantLive: {},
+    recordedCalls: {},
     trash,
     offline: false,
     staleBuild: null,

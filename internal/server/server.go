@@ -4,7 +4,7 @@
 //	/                     画面（ビルドした web/dist）。そのほかの API に当たらない道はファイルとして配る
 //	GET  /api/ping        {"version", "pid"} 立っているかの確認                                  … 要合言葉
 //	POST /api/stop        常駐を止める                                                          … 要合言葉
-//	GET  /api/data        （?client= に窓の id を添えると、その窓が中身を持たないページの page はページメタだけの行。窓の接続が無ければ全ページの中身を返す） {"pages": [{"id", "page", "version"}], "folders": [{"id", "folder", "version"}], "settings", "annotations": {ページの id: [...]}, "records": {種類: {id: レコード}}, "counters": {種類: {区切り: 次の番号}}, "plugins": [{"id", "version", "title", "description", "ui", "css", "disabled", "installed"}], "enabledPlugins": [{"id", "version"}]（このホストの有効のプラグイン。ビルトインプラグインの版は常駐の版。SetBuild の前は無い）, "touched": {id: 時刻}, "participantCalls": {参加者の id: 最後に呼ばれた時刻}, "participantReady": [準備中でない参加者の id], "participantLive": {参加者の id: 様子（join.go の participantLive。"model"・"branch"・"wake"・"waitingWakes" など）}, "update": 新しい版の確かめの結果（update.go の UpdateStatus。SetUpdateCheck の前は無い）, "host": ホストどうしの入口の様子（hosts.go の HostStatus。SetHostEntrance の前は無い）, "unreadableBooks": [{"code", "plugin", "params"}]（読めないブックの warning。ゴミ箱の中も入り、読めない物のフォルダの中は入らない。行と同じ時点の物）, "pluginProblems": {"dropped": [{"id", "folder"}], "owners": {読めない物のフォルダの直下の物の id: [プラグインの id]}, "warned": [プラグインの id], "unmet": {プラグインの id: [足りない依存先]}}（設定画面の追加プラグインの行に出す問題。plugin_problems.go）, "pluginClosures": {プラグインの id: [依存先の id]}（画面が、追加プラグインごとにビルトインプラグインと依存先だけで見た目を組めるかを確かめる。plugin.Closures）, "recordAnnotations": [{"subject", "id", "annotations"}]（アノテーションの有るレコード。ビジターの窓には、見せる種類のレコードの見せる種類の物だけ）, "bookAnnotations": {ブックかブックの外のバインダの id: [...]}（ビジターの窓には、見せるブックの見せる種類の物だけ）, "migrated": [{"plugin", "pages"}]（起動したときに版を移し替えたページの数。client を添えて最初に読んだ窓にだけ）} 置いてあるブック（ゴミ箱のブックも）と設定、
+//	GET  /api/data        （?client= に窓の id を添えると、その窓が中身を持たないページの page はページメタだけの行。窓の接続が無ければ全ページの中身を返す） {"pages": [{"id", "page", "version"}], "folders": [{"id", "folder", "version"}], "settings", "annotations": {ページの id: [...]}, "records": {種類: {id: レコード}}, "counters": {種類: {区切り: 次の番号}}, "plugins": [{"id", "version", "title", "description", "ui", "css", "disabled", "installed"}], "enabledPlugins": [{"id", "version"}]（このホストの有効のプラグイン。ビルトインプラグインの版は常駐の版。SetBuild の前は無い）, "touched": {id: 時刻}, "participantCalls": {参加者の id: 最後に呼ばれた時刻}, "participantReady": [準備中でない参加者の id], "recordedCalls": {役 recorded-calls のレコードの id: [呼び出し]（recorded_calls.go）}, "participantLive": {参加者の id: 様子（join.go の participantLive。"model"・"branch"・"wake"・"waitingWakes" など）}, "update": 新しい版の確かめの結果（update.go の UpdateStatus。SetUpdateCheck の前は無い）, "host": ホストどうしの入口の様子（hosts.go の HostStatus。SetHostEntrance の前は無い）, "unreadableBooks": [{"code", "plugin", "params"}]（読めないブックの warning。ゴミ箱の中も入り、読めない物のフォルダの中は入らない。行と同じ時点の物）, "pluginProblems": {"dropped": [{"id", "folder"}], "owners": {読めない物のフォルダの直下の物の id: [プラグインの id]}, "warned": [プラグインの id], "unmet": {プラグインの id: [足りない依存先]}}（設定画面の追加プラグインの行に出す問題。plugin_problems.go）, "pluginClosures": {プラグインの id: [依存先の id]}（画面が、追加プラグインごとにビルトインプラグインと依存先だけで見た目を組めるかを確かめる。plugin.Closures）, "recordAnnotations": [{"subject", "id", "annotations"}]（アノテーションの有るレコード。ビジターの窓には、見せる種類のレコードの見せる種類の物だけ）, "bookAnnotations": {ブックかブックの外のバインダの id: [...]}（ビジターの窓には、見せるブックの見せる種類の物だけ）, "migrated": [{"plugin", "pages"}]（起動したときに版を移し替えたページの数。client を添えて最初に読んだ窓にだけ）} 置いてあるブック（ゴミ箱のブックも）と設定、
 //	                      ブックごとのアノテーション、レコード（郵便も）と番号の表、追加プラグイン（ui と css は画面が読む道。css は無ければ空）、ブックに触れた（開いたか書いた）時刻（touched.go）  … 画面から
 //	GET  /api/plugins/{id}/ui.js   追加プラグイン id（道の 1 段に包む）の、画面で import() する JS（道には ?v= で追加プラグインの版を付けて配る）  … 画面から
 //	GET  /api/plugins/{id}/ui.css  追加プラグイン id の CSS                                                                          … 画面から
@@ -106,6 +106,7 @@
 //	                         どちらも {"welcomes", "unbound", "workTitle"} を返す（セッションと参加者の結びつけと「参加しました」の知らせと、作業名。talk_session.go）。prompt が貸した知らせの文（幾つかを改行でつないだ物も。WokenBy）なら、利用者の言葉でないと AI に伝える文の forAi も返す
 //	POST /api/ai/model       {"sessionId", "model", "host", "hostSpace"} AI のフックがセッションのモデルを知らせる（model.go）。{} を返す
 //	POST /api/ai/offscreen     {"host", "hostSpace", "sessions"} AI の側の部品が、利用者と話している所に出ていないセッションの集まりを伝える（offscreen.go）。{} を返す
+//	POST /api/ai/refused       {"tool", "text"} MCP の中で断って常駐に届かなかった呼び出しを知らせる（recorded_calls.go）。{} を返す
 //	POST /api/ai/opened        {"host", "hostSpace", "sessions", "endWithHost"} AI の側の部品が、AI のプログラムが今開いている会話を伝える（opened.go）。{} を返す
 //	POST /api/ai/context-use {"sessionId", "host", "hostSpace", "contextUse", "event", "tool"} AI のフックがセッションの今のコンテキストの量と上限（{"used", "aiScale"}、読めなければ "unknown"）と、
 //	ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めた事（event）とそのツールの鍵（tool）を知らせる（context_use.go）。{} を返す
@@ -372,6 +373,7 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/ai/replied-notices/heard", o.ai(o.aiHeardReplies))
 	mux.Handle("POST /api/ai/model", o.ai(o.aiModel))
 	mux.Handle("POST /api/ai/offscreen", o.ai(o.aiOffscreen))
+	mux.Handle("POST /"+aiwire.RefusedPath, o.ai(o.aiRefused))
 	mux.Handle("POST /"+aiwire.OpenedPath, o.ai(o.aiOpened))
 	mux.Handle("POST /api/ai/context-use", o.ai(o.aiContextUse))
 	mux.Handle("POST /api/ai/worktree-edit", o.ai(o.aiWorktreeEdit))
@@ -481,7 +483,7 @@ func (o Options) data(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	records, counters := o.Hub.Records()
-	data := map[string]any{"pages": pages, "folders": folders, "settings": settings, "annotations": annotations, "records": records, "counters": counters, "plugins": plugins, "touched": o.Hub.Touched(), "participantCalls": o.Hub.ParticipantCalls(), "participantReady": o.Hub.ParticipantReady(), "participantLive": o.Hub.ParticipantLive(), "unreadableBooks": unreadable, "pluginProblems": o.Hub.PluginProblems(), "pluginClosures": o.Hub.PluginClosures()}
+	data := map[string]any{"pages": pages, "folders": folders, "settings": settings, "annotations": annotations, "records": records, "counters": counters, "plugins": plugins, "touched": o.Hub.Touched(), "participantCalls": o.Hub.ParticipantCalls(), "participantReady": o.Hub.ParticipantReady(), "participantLive": o.Hub.ParticipantLive(), "recordedCalls": o.Hub.RecordedCalls(), "unreadableBooks": unreadable, "pluginProblems": o.Hub.PluginProblems(), "pluginClosures": o.Hub.PluginClosures()}
 	// 起動したときの移し替えは、知らせにつないだ窓（client を添えた読み）にだけ渡す（裏窓や、つながる前の確かめの読みには渡さず、取っておく）
 	if m := o.Hub.TakeStartMigrated(client); len(m) > 0 {
 		data["migrated"] = m

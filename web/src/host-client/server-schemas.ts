@@ -299,6 +299,19 @@ export const ParticipantLiveFieldsSchema = z.object({
   waitingWakes: z.number().int().positive().optional(),
   askingPermission: z.literal(true).optional(),
 })
+// AI の呼び出し 1 回（store の RecordedCall）と、recorded-call の知らせ（record は役 recorded-calls のレコードの id。call が無ければ、そのレコードが無くなった）
+const RecordedCallFieldsSchema = z.object({
+  seq: z.number().int(),
+  time: z.string(),
+  tool: z.string(),
+  read: z.string().optional(),
+  actions: z.array(z.object({ action: z.string(), on: z.unknown().optional() })).optional(),
+  outcome: z.enum(["ok", "refused", "failed"]),
+  reason: z.string().optional(),
+  detail: z.string().optional(),
+  at: z.number().int().optional(),
+})
+export const RecordedCallSchema = z.object({ record: z.string(), call: RecordedCallFieldsSchema.optional() })
 // 常駐が知らせる warning 1 つ（core/warnings.ts の Warning。番号は表に在る物だけ）
 const WarningSchema = z.object({
   code: z.enum(Object.keys(WARNINGS) as [WarningCode, ...WarningCode[]]),
@@ -364,6 +377,7 @@ export const DataSchema = z.object({
   host: HostStatusSchema.optional(),
   hostPeers: HostPeersSchema.optional(),
   participantLive: z.record(z.string(), ParticipantLiveFieldsSchema).optional(),
+  recordedCalls: z.record(z.string(), z.array(RecordedCallFieldsSchema)).optional(), // 古い常駐は送らない
 })
 // build は常駐の版とデータの形の番号（移し替えの数）と、データを入れ替えた印（入れ替えたことが無ければ無い）。build の無い hello もある
 const BuildSchema = z.object({
