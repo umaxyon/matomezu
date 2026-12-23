@@ -8,7 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/umaxyon/matomezu/clients/agentio"
-	opencodedeliver "github.com/umaxyon/matomezu/clients/opencode/deliver"
+	opencodeserver "github.com/umaxyon/matomezu/clients/opencode/server"
 	"io"
 	"os"
 
@@ -41,8 +41,15 @@ type opencodeMCPCmd struct {
 
 // Run は、opencode の MCP を出す
 func (c opencodeMCPCmd) Run() error {
-	m := mcpCmd{serverFlags: c.serverFlags, MetaSession: opencodeprogram.MetaSession, AdeWorkspace: adeWorkspaceName, sessions: true}
+	m := opencodeMCP(c.serverFlags)
 	return m.Run()
+}
+
+// opencodeMCP は、opencode の MCP のコマンド: 常駐の立て方 f。呼び出しは _meta で会話を運ぶ（sessions）。
+// サブエージェントの会話の呼び出しは自分の会話の id を運ぶので、opencode のサーバーに聞いて、一番上の会話の id に替える
+func opencodeMCP(f serverFlags) mcpCmd {
+	roots := opencodeserver.NewRoots(opencodeserver.ServicePath(os.Getenv("XDG_STATE_HOME")))
+	return mcpCmd{serverFlags: f, MetaSession: opencodeprogram.MetaSession, AdeWorkspace: adeWorkspaceName, sessions: true, rootSession: roots.Root}
 }
 
 // opencodeWatchCmd は、opencode のサーバーのプロセスに 1 つの watch（そのプロセスの会話への起こす知らせを、会話に渡す）
@@ -178,7 +185,7 @@ type deliverOpencodeCmd struct{}
 // Run は、標準入力の本文を、MATOMEZU_SESSION の opencode の会話に渡す
 func (deliverOpencodeCmd) Run() error {
 	return deliverWith("opencode deliver", func(ctx context.Context, session, text string) (delivered, absent bool, err error) {
-		got, err := opencodedeliver.Deliver(ctx, opencodedeliver.ServicePath(os.Getenv("XDG_STATE_HOME")), session, text)
+		got, err := opencodeserver.Deliver(ctx, opencodeserver.ServicePath(os.Getenv("XDG_STATE_HOME")), session, text)
 		return got == agentio.Delivered, got == agentio.Absent, err
 	})
 }

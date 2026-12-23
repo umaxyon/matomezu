@@ -10,7 +10,7 @@ import (
 	"os"
 	"path/filepath"
 
-	agyperm "github.com/umaxyon/matomezu/clients/antigravity/permission"
+	agyhub "github.com/umaxyon/matomezu/clients/antigravity/hub"
 )
 
 const agyPermBrokenFile = "antigravity-permission-broken.json"
@@ -22,7 +22,7 @@ type agyPermBrokenRecord struct {
 }
 
 // noteAgyPermBroken は、非公開の口の壊れを記録する（同じハブ版・口・種類の組み合わせをすでに報告済みなら上書きしない）
-func noteAgyPermBroken(homeDir string, err agyperm.HubError) {
+func noteAgyPermBroken(homeDir string, err agyhub.HubError) {
 	if homeDir == "" {
 		return
 	}

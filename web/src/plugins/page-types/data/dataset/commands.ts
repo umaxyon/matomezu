@@ -2,7 +2,7 @@
 // 格子の変わりに書く差分があれば page-update で書き、書けたときだけ格子を変える（断られたらトースト）
 import type { ActionId, CommandContext } from "../../../../plugin-api"
 import { NO_CLIP_EVENT, NO_PAGE, NO_STATE } from "../../../../plugin-api"
-import { refusalMessage } from "../../../base"
+import { refusalToast } from "../../../base"
 import { kit } from "../kit"
 import { DATASET, tableOf } from "./dataset"
 import { type ColumnPlan, type ColumnRefusal, columnsApplied, type Draft, draftArgs, parseTsv, toDraft } from "./draft"
@@ -56,10 +56,7 @@ function write(ctx: CommandContext, a: Actions, page: string, fields: object | u
   if (fields) {
     const done = a.perform(PAGE_UPDATE, { fields: fields as Record<string, unknown> }, { page })
     if (!done.ok) {
-      a.showToast({
-        kind: "warn",
-        message: refusalMessage(ctx.catalog, done, kit.message("Could not write the cells")),
-      })
+      a.showToast(refusalToast(ctx.catalog, done, kit.message("Could not write the cells")))
       return
     }
   }
