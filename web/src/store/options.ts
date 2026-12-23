@@ -21,6 +21,8 @@ import type {
   HostRequest,
   ImportArchiveAnswer,
   InstalledStaged,
+  PermissionAnswer,
+  PermissionCall,
   PluginSource,
   Staged,
   Uninstalled,
@@ -131,6 +133,11 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   redeemCode?: (code: string) => Promise<boolean>
   // 承認待ちの AI 間メッセージの承認・キャンセルをホストに頼む口。無ければ、頼むと投げる（E414）
   messageHost?: { answer(id: string, answer: "approve" | "cancel"): Promise<void> }
+  // 許可の問いの中身を読み、利用者の答えを渡す口。無ければ、頼むと投げる（E459）
+  permissionHost?: {
+    call(id: string): Promise<PermissionCall | undefined>
+    answer(id: string, answer: PermissionAnswer): Promise<void>
+  }
   // 読めない物のフォルダについてホストに頼む口（完全に消す・無効にしたら移る物を数える）。無ければ、頼むと投げる（E406）
   unreadableHost?: {
     purge(id: string): Promise<Purged>

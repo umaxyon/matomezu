@@ -13,3 +13,5 @@ export const BOOK_LOOK_SETTING_VIEWS = {
 export const BOOK_LOOK_ICONS = {
   [BOOK_SETTINGS.id]: GEAR_ICON,
 }
+
+export { usePageDark } from "./use-dark-scheme"

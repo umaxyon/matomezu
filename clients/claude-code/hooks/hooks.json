@@ -12,7 +12,9 @@
       }
     ],
     "PostToolUse": [{ "hooks": [{ "type": "command", "command": "matomezu claude-code hook context-use" }] }],
-    "PermissionRequest": [{ "hooks": [{ "type": "command", "command": "matomezu claude-code hook context-use" }] }],
+    "PermissionRequest": [
+      { "hooks": [{ "type": "command", "command": "matomezu claude-code hook context-use", "timeout": 43200 }] }
+    ],
     "Interrupt": [{ "hooks": [{ "type": "command", "command": "matomezu claude-code hook context-use" }] }],
     "UserPromptSubmit": [
       {
