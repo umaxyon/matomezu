@@ -18,6 +18,7 @@ import (
 
 	"github.com/umaxyon/matomezu/clients/agentio"
 	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
+	grokprogram "github.com/umaxyon/matomezu/clients/grok/program"
 )
 
 // claudeCodeCmd は、Claude Code のプラグインが呼ぶコマンドの組
@@ -85,7 +86,18 @@ func (claudeMCPCmd) Run() error {
 	if root := claudeDev(); root != "" {
 		c.serverFlags = devServerFlags(root)
 	}
+	if inGrok() {
+		c.readOnly = grokprogram.ClaudePartText
+	}
 	return c.Run()
+}
+
+// AfterApply は、Claude Code に入れたプラグインのフックを Grok が動かしたら、何も出さずに終える（Grok の会話を、Claude Code の会話として知らせない）
+func (claudeHookCmd) AfterApply() error {
+	if inGrok() {
+		os.Exit(0)
+	}
+	return nil
 }
 
 // claudeMCP は、Claude Code の MCP の mcp コマンド（endsWith は --session-ends-with の値）。Claude Code が渡すセッション id と、起動のされ方から決めた AI の UI を添える

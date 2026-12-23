@@ -23,6 +23,7 @@ func TestPluginRemove(t *testing.T) {
 			"codex plugin remove matomezu@matomezu", "codex plugin marketplace remove matomezu",
 			"opencode plugin remove matomezu-opencode",
 			"agy plugin uninstall matomezu",
+			"grok plugin uninstall matomezu",
 		}},
 		{name: "only the named", ai: []string{"codex"}, ran: []string{
 			"codex plugin remove matomezu@matomezu", "codex plugin marketplace remove matomezu",
@@ -31,6 +32,7 @@ func TestPluginRemove(t *testing.T) {
 			"codex plugin remove matomezu@matomezu", "codex plugin marketplace remove matomezu",
 			"opencode plugin remove matomezu-opencode",
 			"agy plugin uninstall matomezu",
+			"grok plugin uninstall matomezu",
 		}},
 		{name: "goes on after a failure", ai: []string{"claude-code", "opencode"}, fails: "claude plugin uninstall matomezu@matomezu", wantErr: true, ran: []string{
 			"claude plugin uninstall matomezu@matomezu", "claude plugin marketplace remove matomezu",

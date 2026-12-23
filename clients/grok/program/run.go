@@ -7,9 +7,23 @@ import (
 
 // matomezu run grok で、Grok Build（端末）を matomezu の疑似端末の中で起動するときの、Grok の事情
 
-// RunCommand は、Grok を起動する実行ファイルと引数（args は利用者が続けて書いた grok の引数。そのまま渡す）
+// RunCommand は、Grok を起動する実行ファイルと引数（args は利用者が続けて書いた grok の引数。そのまま渡す）。
+// --no-leader は、ほかの窓と裏方のプロセスを分け合わせない（分け合うと、フックと MCP が matomezu run の外で動く）
 func RunCommand(args []string) []string {
-	return append([]string{"grok"}, args...)
+	return append([]string{"grok", "--no-leader"}, args...)
+}
+
+// OneTurnCommand は、頼まれたターンが終わると閉じる Grok の起動
+const OneTurnCommand = "`grok -p`"
+
+// OneTurn は、引数 args で起動した Grok が、頼まれたターンが終わると閉じるか
+func OneTurn(args []string) bool {
+	for _, a := range args {
+		if a == "-p" || a == "--single" || strings.HasPrefix(a, "--single=") {
+			return true
+		}
+	}
+	return false
 }
 
 // ReopenInRun は、会話 session（分からなければ空）を matomezu run で開き直す操作（join を断る文に入れる）
@@ -85,16 +99,20 @@ const (
 	RunEventSession   = "session"
 	RunEventTurn      = "turn"
 	RunEventTool      = "tool"
+	RunEventAsk       = "ask"
 	RunEventIdle      = "idle"
 	RunEventOther     = "other"
 	RunEventCompacted = "compacted"
 )
 
 // RunEvent は、Grok のフックの入力 in を、matomezu run に知らせる出来事に読み替える。
-// サブエージェントのフックは、一番上の会話のターンの頭・終わりにしない
+// サブエージェントのフックは、一番上の会話のターンの様子を変えない（一番上の会話のターンが終わったあとも動く）
 func RunEvent(in Input) string {
 	if in.Subagent() {
-		return RunEventTool
+		return RunEventOther
+	}
+	if in.AsksPermission() {
+		return RunEventAsk
 	}
 	switch in.HookEventName {
 	case "SessionStart":

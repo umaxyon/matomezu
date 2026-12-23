@@ -1,0 +1,180 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	grokprogram "github.com/umaxyon/matomezu/clients/grok/program"
+	"github.com/umaxyon/matomezu/internal/aiwire"
+)
+
+// fakeGrok は、答え replies（パス → 答えの JSON）を返す作り物の常駐と matomezu run を使う口と、受けた事の並び
+func fakeGrok(t *testing.T, replies map[string]string) (grokHooks, *[]string) {
+	did := &[]string{}
+	add := func(s string) { *did = append(*did, s) }
+	return grokHooks{
+		api: func(path string) hookAPI {
+			return func(body []byte) ([]byte, error) {
+				var b struct {
+					Event string `json:"event"`
+				}
+				_ = json.Unmarshal(body, &b)
+				add(strings.TrimSpace(strings.TrimPrefix(path, "api/ai/") + " " + b.Event))
+				return []byte(replies[path]), nil
+			}
+		},
+		notes:   func(string) string { return "" },
+		ren:     func(string, string) {},
+		host:    "42",
+		run:     func(event, session string) { add("run " + event + " " + session) },
+		refresh: []string{aiwire.RefreshClear, aiwire.RefreshCompact},
+		clear:   func(session, text string) { add("clear " + session + " " + text) },
+		compact: func(session string) { add("compact " + session) },
+		held:    t.TempDir(),
+	}, did
+}
+
+func grokIn(s string) grokprogram.Input { return grokprogram.ReadInput([]byte(s)) }
+
+// 話しかけのフックで受けた文は、次に使った道具のあとか、使わなければターンの終わりに 1 度だけ渡す。ほかの会話には渡さない
+func TestGrokHandsTheHeldText(t *testing.T) {
+	const talk = `{"forAi":"from matomezu"}`
+	tool := func(session string) grokprogram.Input {
+		return grokIn(`{"hook_event_name":"PostToolUse","sessionId":"` + session + `","toolName":"read_file"}`)
+	}
+	stop := grokIn(`{"hook_event_name":"Stop","sessionId":"A"}`)
+	talked := func(h grokHooks) {
+		h.prompt(grokIn(`{"hook_event_name":"UserPromptSubmit","sessionId":"A","prompt":"hi"}`))
+	}
+
+	h, _ := fakeGrok(t, map[string]string{"api/ai/talked": talk})
+	talked(h)
+	if got := h.contextUse(tool("B")); got != nil {
+		t.Errorf("another conversation got %s", got)
+	}
+	if got := string(h.contextUse(tool("A"))); !strings.Contains(got, `"additionalContext":"from matomezu"`) {
+		t.Errorf("after a tool: %s", got)
+	}
+	if got := h.stop(stop); got != nil {
+		t.Errorf("handed twice: %s", got)
+	}
+
+	h, did := fakeGrok(t, map[string]string{"api/ai/talked": talk})
+	talked(h)
+	if got := string(h.stop(stop)); !strings.Contains(got, `"decision":"block"`) || !strings.Contains(got, "from matomezu") {
+		t.Errorf("at the end of the turn: %s", got)
+	}
+	if slices.Contains(*did, "run idle A") {
+		t.Errorf("told idle while the turn goes on: %q", *did)
+	}
+
+	// 利用者が中断した・失敗した終わりでは続けさせず、次に渡せるまで持つ
+	h, _ = fakeGrok(t, map[string]string{"api/ai/talked": talk})
+	talked(h)
+	for _, event := range []string{"StopCancelled", "StopFailure"} {
+		if got := h.stop(grokIn(`{"hook_event_name":"` + event + `","sessionId":"A"}`)); got != nil {
+			t.Errorf("%s: %s", event, got)
+		}
+	}
+	if got := string(h.contextUse(tool("A"))); !strings.Contains(got, "from matomezu") {
+		t.Errorf("lost by the interruption: %q", got)
+	}
+}
+
+// 1 度に渡せる長さを超えた文は、残りを次のフックで渡す
+func TestGrokHandsALongTextInParts(t *testing.T) {
+	h, _ := fakeGrok(t, nil)
+	long := strings.Repeat("a", grokprogram.TextMost) + "END"
+	h.hold("A", long)
+	first, second := h.take("A"), h.take("A")
+	if first+second != long || len(first) > grokprogram.TextMost || h.take("A") != "" {
+		t.Errorf("parts of %d and %d", len(first), len(second))
+	}
+	h.hold("../A", "x")
+	if got := h.take("../A"); got != "" {
+		t.Errorf("a session id outside the folder: %q", got)
+	}
+}
+
+func TestGrokHooksTellMatomezuAndRun(t *testing.T) {
+	cases := []struct {
+		name, in string
+		want     []string
+	}{
+		{"a tool", `{"hook_event_name":"PostToolUse","sessionId":"A","toolName":"read_file"}`, []string{"run tool A", "context-use tool-used"}},
+		{"a permission", `{"hook_event_name":"Notification","notificationType":"permission_prompt","sessionId":"A"}`, []string{"run ask A", "context-use permission-asked"}},
+		{"another notification", `{"hook_event_name":"Notification","notificationType":"idle_prompt","sessionId":"A"}`, nil},
+		{"compacted", `{"hook_event_name":"PostCompact","sessionId":"A"}`, []string{"run compacted A", "compacted"}},
+		{"a tool of a subagent", `{"hook_event_name":"PostToolUse","sessionId":"C","subagentType":"explore"}`, nil},
+	}
+	for _, c := range cases {
+		h, did := fakeGrok(t, nil)
+		h.contextUse(grokIn(c.in))
+		if got := strings.Join(*did, "|"); got != strings.Join(c.want, "|") {
+			t.Errorf("%s: %q, want %q", c.name, *did, c.want)
+		}
+	}
+}
+
+func TestGrokStopRefreshes(t *testing.T) {
+	due := map[string]string{"api/ai/refresh-due": `{"mode":"` + aiwire.RefreshClear + `","text":"go on"}`}
+	for _, c := range []struct {
+		name, in string
+		pending  bool
+		clears   bool
+	}{
+		{"the end of a turn", `{"hook_event_name":"Stop","sessionId":"A"}`, false, true},
+		{"interrupted", `{"hook_event_name":"StopCancelled","sessionId":"A"}`, false, false},
+		{"already asked", `{"hook_event_name":"Stop","sessionId":"A"}`, true, false},
+		{"a subagent", `{"hook_event_name":"Stop","sessionId":"C","subagentType":"explore"}`, false, false},
+	} {
+		h, did := fakeGrok(t, due)
+		h.pending = c.pending
+		h.stop(grokIn(c.in))
+		if got := slices.Contains(*did, "clear A go on"); got != c.clears {
+			t.Errorf("%s: %q", c.name, *did)
+		}
+	}
+	h, did := fakeGrok(t, map[string]string{"api/ai/handoff-due": `{"text":"write the notes"}`, "api/ai/refresh-due": due["api/ai/refresh-due"]})
+	if got := string(h.stop(grokIn(`{"hook_event_name":"Stop","sessionId":"A"}`))); !strings.Contains(got, "write the notes") || slices.Contains(*did, "clear A go on") {
+		t.Errorf("handoff: %s, %q", got, *did)
+	}
+}
+
+func TestGrokRefusesJoinOutsideRun(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		args    []string
+		outside bool
+		refused bool
+	}{
+		{"in matomezu run", []string{"grok", "--no-leader"}, false, false},
+		{"outside", []string{"grok"}, true, true},
+		{"one turn in matomezu run", []string{"grok", "-p", "hi"}, false, true},
+	} {
+		if got := grokRefuseJoin(c.args, c.outside)("S1"); (got != nil) != c.refused {
+			t.Errorf("%s: %v", c.name, got)
+		}
+	}
+}
+
+func TestGrokPluginStatus(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "installed-plugins", "grok-1")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "plugin.json"), []byte(`{"name":"matomezu","version":"1.2.3"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := json.Marshal(map[string]any{"plugins": []any{map[string]any{"name": "matomezu", "path": dir, "enabled": true}}})
+	if v, enabled, err := grokPluginStatus(list); v != "1.2.3" || !enabled || err != nil {
+		t.Errorf("installed: %q %v %v", v, enabled, err)
+	}
+	if v, _, err := grokPluginStatus([]byte(`{"plugins":[]}`)); v != "" || err != nil {
+		t.Errorf("none: %q %v", v, err)
+	}
+}

@@ -1102,3 +1102,18 @@ func TestASubagentCallIsToldWithoutACallSession(t *testing.T) {
 		}
 	}
 }
+
+func TestOnlyReadsWhenReadOnly(t *testing.T) {
+	const text = "only reads here"
+	for tool, refused := range map[string]bool{"view": false, "join_rules": false, "join": true, "perform": true, "send_message": true} {
+		api := &fakeAPI{}
+		var out bytes.Buffer
+		line := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"` + tool + `","arguments":{}}}`
+		if err := Serve(strings.NewReader(line+"\n"), &out, api, Options{Version: "v1", Branch: func() string { return "" }, ReadOnly: text}); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(out.String(), text); got != refused || (refused && len(api.headers) != 0) {
+			t.Errorf("%s: refused %v, calls %d", tool, got, len(api.headers))
+		}
+	}
+}

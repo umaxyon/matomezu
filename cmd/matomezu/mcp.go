@@ -52,6 +52,10 @@ type mcpCmd struct {
 	StoppedFix func(session string) string `kong:"-"`
 	// RefuseJoin は、join のときに、AI のプログラムの開き方のために断るかを見る（mcp.Joining.Refuse。AI のプログラムごとのコマンドが入れる。nil なら見ない）
 	RefuseJoin func(session string) *mcp.JoinRefusal `kong:"-"`
+	// ai は、参加者の表に載せる AI の名前（mcp.Options.AI。AI のプログラムごとのコマンドが入れる）
+	ai string
+	// readOnly は、読むだけでない道具を断る文（mcp.Options.ReadOnly。AI のプログラムごとのコマンドが入れる）
+	readOnly string
 	// Experimental は、AI のプログラムごとの口の名乗り（mcp.Options.Experimental。AI のプログラムごとのコマンドが入れる）
 	Experimental map[string]any `kong:"-"`
 }
@@ -97,6 +101,8 @@ func (c *mcpCmd) Run() error {
 		PidSpace:     sessionPidSpace(c.SessionEndsWith),
 		Meta:         mcp.Meta{Session: c.MetaSession, Own: c.metaOwn, Model: c.MetaModel, ToolUse: c.metaToolUse},
 		CallArg:      c.callArg,
+		AI:           c.ai,
+		ReadOnly:     c.readOnly,
 		JoinedMax:    c.JoinedMax,
 		Replaced:     c.replaced(runSocket()),
 		Note:         joinNotes(devNotUsedNote(c.devDir()), devStaleNote(devRoot(c.devDir()), s), usedNote(h, s)),

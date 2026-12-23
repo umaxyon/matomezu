@@ -19,7 +19,7 @@ import (
 )
 
 type runCmd struct {
-	Program string   `arg:"" enum:"codex,antigravity,agy" help:"The AI program to start: codex or antigravity (agy)."`
+	Program string   `arg:"" enum:"codex,antigravity,agy,grok" help:"The AI program to start: codex, antigravity (agy) or grok."`
 	Args    []string `arg:"" optional:"" passthrough:"" help:"The AI program's own options and arguments, passed to it as they are."`
 }
 
@@ -50,6 +50,7 @@ func (c runCmd) Run() error {
 		Keeps:          run.keeps,
 		PromptShown:    run.promptShown,
 		InterruptIdles: run.interruptIdles,
+		Many:           run.many,
 		Watches:        true,
 		Noted:          func(_ ptyrun.Event, _, host string) { w.start(host) },
 		Reopened:       reopened,
@@ -83,6 +84,8 @@ type ptyProgram struct {
 	newline ptyrun.Newline
 	// interruptIdles は、割り込まれたターンの終わりにフックが来ない（ptyrun.Options.InterruptIdles）
 	interruptIdles bool
+	// many は、いくつもの会話を同時に動かす（ptyrun.Options.Many）
+	many bool
 }
 
 // runWatch は、matomezu run が立てる、中の AI のプログラムの起こす知らせの watch。

@@ -64,6 +64,8 @@ type conn struct {
 	sessionPid   string              // セッションと同じだけ生きるプロセスの id（空は名乗らない）
 	pidSpace     string              // sessionPid が通じる範囲の印（sessionPid を名乗るとき）
 	meta         Meta                // _meta のセッション id とモデルの置き場所
+	aiTitle      string              // 参加者の表に載せる AI の名前（空なら clientInfo の名前）
+	readOnly     string              // 読むだけでない道具を断る文（空なら断らない）
 	callArg      CallArg             // _meta の代わりに、AI の側のフックが会話を書き足す引数（Name が空なら使わない）
 	note         string              // AI に渡す説明の後ろに足す文（空なら足さない）
 	joinedMax    int                 // 呼び出しの返事に添える、参加を伝える文の字数の上限（0 は上限なし）
@@ -226,6 +228,10 @@ type Options struct {
 	SessionPid, PidSpace string
 	Meta                 Meta    // 呼び出しの _meta のどこにセッション id とモデルがあるか
 	CallArg              CallArg // 呼び出しの _meta に会話が無く、AI の側のフックが引数に書き足すとき（Name が空なら使わない）
+	// AI は、参加者の表に載せる AI の名前（clientInfo にほかの名前を書く AI のプログラムのとき。空なら clientInfo の名前と版）
+	AI string
+	// ReadOnly は、読むだけでない道具（join も）を断る文（空なら断らない）
+	ReadOnly string
 	// CallSession は、HostSession が無いとき、呼び出しの _meta のセッション id を代わりに添えるか（常駐がそれに結ばれた参加者を引き、
 	// 無ければ Host の参加者を引く。AI のプログラムのプロセスがいくつもの会話を持つなら、SessionPid で会話ごとのプロセスを名乗るときだけ。でないと、同じプロセス id のほかの会話の参加者を引く）
 	CallSession bool
@@ -242,7 +248,7 @@ type Options struct {
 
 // Serve は in から頼みを読み、out に答えを書く。in が終わると戻る
 func Serve(in io.Reader, out io.Writer, api API, o Options) error {
-	c := &conn{api: api, version: o.Version, callArg: o.CallArg, experimental: o.Experimental, ai: "unknown", joining: o.Joining, branch: o.Branch, host: o.Host, hostSpace: o.HostSpace, hostSession: o.HostSession, callSession: o.CallSession, sessions: o.Sessions, rootSession: o.RootSession, sessionPid: o.SessionPid, pidSpace: o.PidSpace, meta: o.Meta, note: o.Note, joinedMax: o.JoinedMax, replaced: o.Replaced, participants: map[string]string{}}
+	c := &conn{api: api, version: o.Version, callArg: o.CallArg, readOnly: o.ReadOnly, aiTitle: o.AI, experimental: o.Experimental, ai: aiName(o.AI, ""), joining: o.Joining, branch: o.Branch, host: o.Host, hostSpace: o.HostSpace, hostSession: o.HostSession, callSession: o.CallSession, sessions: o.Sessions, rootSession: o.RootSession, sessionPid: o.SessionPid, pidSpace: o.PidSpace, meta: o.Meta, note: o.Note, joinedMax: o.JoinedMax, replaced: o.Replaced, participants: map[string]string{}}
 	var mu sync.Mutex
 	enc := json.NewEncoder(out)
 	write := func(r response) {
@@ -282,7 +288,9 @@ func handle(req request, c *conn) (any, *rpcError) {
 			} `json:"clientInfo"`
 		}
 		_ = json.Unmarshal(req.Params, &p)
-		c.ai = aiName(p.ClientInfo.Name, p.ClientInfo.Version)
+		if c.aiTitle == "" {
+			c.ai = aiName(p.ClientInfo.Name, p.ClientInfo.Version)
+		}
 		v := p.ProtocolVersion
 		if v == "" {
 			v = protocolVersion
@@ -309,6 +317,9 @@ func handle(req request, c *conn) (any, *rpcError) {
 		}
 		if err := json.Unmarshal(req.Params, &p); err != nil {
 			return nil, &rpcError{-32602, "invalid params"}
+		}
+		if c.readOnly != "" && !ReadOnly(p.Name) {
+			return map[string]any{"content": []map[string]any{{"type": "text", "text": c.readOnly}}, "isError": true}, nil
 		}
 		if c.callArg.Name != "" {
 			p.Arguments, p.Meta = c.callArg.take(p.Arguments)
