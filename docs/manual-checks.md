@@ -72,17 +72,17 @@ matomezu だけでは解けず、利用者の対応が要る事。利用者向�
 | 2 | デスクトップ版の Antigravity が、git などのコマンドの許可を求めて止まる | 許可にコマンドを足す | ○ | △ CLI だけ | 許可待ちを鳥に出す（No 7） |
 | 3 | Claude Code の自動モードが、コマンドを断る | 自分で実行するか、設定に許可を足す | ○ | △ | 無し（問わずに断るので、答える問いが無い） |
 | 4 | Antigravity が、matomezu のツールのたびに許可を求める | matomezu plugin install の問いに y | ○ | △ WSL だけ | ほかの OS で確かめる |
-| 5 | Codex が、matomezu の書き込むツールで許可を求める | 許可の画面で、次から聞かない方を選ぶ | ○ | ○ | 部品を入れるときに訊いて設定に書く（No 4 と同じ形） |
+| 5 | Codex が、matomezu の書き込むツールで許可を求める | 部品を入れる・更新するときの問いに y。または、許可の画面で次から聞かない方を選ぶ | ○ | ○ | 無し（M-0826 で、入れるときに訊いて設定に書くようにした） |
 | 6 | 更新で Codex のフックが変わると、承認し直すまで知らせが届かない | 更新のときの [Y/n] に y。開いている会話は /hooks で t | ○ | ○ | 無し（作ってある） |
 | 7 | Antigravity と、許可を求める設定にした opencode は、許可を待っていても鳥に「?」が出ない | AI のプログラムの画面を見る | △ | － | Antigravity はハブの会話の状態 WAITING が読める（M-0779）。サイドカーから読めるかは未確認 |
 | 8 | 端末で直に起動した Antigravity は、知らせで動き出さない | matomezu run antigravity で起動する | ○ | ○ | 無し |
-| 9 | --no-daemon の付いた Codex は、知らせで動き出さない（Orca の端末は自動で付ける） | command codex で起動する | ○ | － | 無し |
+| 9 | --no-daemon の付いた Codex は、知らせで動き出さない（Orca の端末は自動で付ける） | command codex で起動する | ○ | － | matomezu run codex 以外の join を断って案内する（M-0832） |
 | 10 | Windows で管理者として起動した Codex は、知らせで動き出さない | 管理者でなく起動する | － | － | 先に、起きるかを確かめる |
 | 11 | Claude Desktop は、メモリが少ないと手の空いた会話を止める | その会話を画面で開く | ○ | ○ | 無し |
 | 12 | 中断した Claude Code の会話は、知らせを受けない | 話しかける | ○ | ○ | 無し |
 | 13 | matomezu run の中で、書きかけの文や別の画面があると、知らせが入らない | 送るか消す。画面を閉じる | △ | △ | 無し（打つと書きかけを壊す） |
 | 14 | Codex の使用量が多いとき、モデルの切り替えを勧める画面が知らせを吸い、モデルが変わることがある | モデルを確かめて、話しかける | ○ | － | 無し（届け直しは作ってある） |
-| 15 | Windows では matomezu run が使えない | AI のプログラムを直に起動する | ○ | △ | Windows の端末の包みを作る（大きい） |
+| 15 | Windows では matomezu run が使えない | AI のプログラムを直に起動する | ○ | △ | M-0831 |
 | 16 | デスクトップ版の Antigravity は、新しい会話に参加が引き継がれない | 新しい会話で参加し直す | ○ | － | 未調査 |
 | 17 | opencode を閉じた直後は、同じ名前で参加できない | 30 秒ほど待つ | ○ | ○ | 無し |
 | 18 | matomezu の更新のあと、開いている会話の MCP が古いまま動く（Codex・opencode・Antigravity） | 会話を終えて起動し直す | △ | － | 無し（印は作ってある） |
@@ -97,6 +97,8 @@ matomezu だけでは解けず、利用者の対応が要る事。利用者向�
 | 27 | Node.js を入れた直後の Claude Desktop（Windows）が、matomezu につながらない | トレイからも終えて、起動し直す | ○ | ○ | 無し（案内は出る） |
 | 28 | Windows の Codex は、終えてもプロセスが残る | codex app-server daemon stop | ○ | ○ | 無し |
 
+表に無い限界: シェルでの編集は、worktree 重複通知が見ない（M-0747 でユーザーが受け入れると決めた）。
+
 ### 設定で避けられる許可（No 1〜5）
 
 2026-12-23 に、WSL の一時リポジトリの git worktree で、1 回だけ動かす形（codex exec・agy -p・claude -p）で試した。会話を開いた画面と、デスクトップ版では試していない。
@@ -104,9 +106,28 @@ matomezu だけでは解けず、利用者の対応が要る事。利用者向�
 | AI のプログラム | git のコマンド | matomezu のツール |
 |---|---|---|
 | Claude Code 2.1.356 | Auto モードで git commit が通る。手動では断られ、permissions.allow の `Bash(git commit *)` で通る | Auto モードで、書き込む偽の MCP のツールが通る。手動では断られ、`mcp__<サーバー>__*` で通る |
-| Codex 0.179.0 | サンドボックスは .git を読み取り専用にするので、許可が無いと落ちる。`approvals_reviewer = "auto_review"` か、rules の `prefix_rule(pattern=["git", ["add", "commit"]], decision="allow")` で通る。switch・fetch も同じ書き方で通る | 偽の MCP の書き込むツールは、利用者に聞く設定では止まり、`default_tools_approval_mode = "approve"` か自動の判定で通る。プラグインの MCP には config.toml の `[plugins."matomezu@matomezu".mcp_servers.matomezu]` に書く（公式の説明） |
+| Codex 0.179.0 | サンドボックスは .git を読み取り専用にするので、許可が無いと落ちる。`approvals_reviewer = "auto_review"` か、rules の `prefix_rule(pattern=["git", ["add", "commit"]], decision="allow")` で通る。switch・fetch も同じ書き方で通る | 偽の MCP の書き込むツールは、利用者に聞く設定では止まり、`default_tools_approval_mode = "approve"` か自動の判定で通る。プラグインの MCP では config.toml の `[plugins."matomezu@matomezu".mcp_servers.matomezu]` のキーで、`matomezu plugin install codex`・`matomezu update` が訊いてから書く（WSL の一時の CODEX_HOME で、断る・許す・2 度目は訊かない・外すと消える、を確かめた） |
 | Antigravity CLI 1.6.2 | 既定の Auto では git tag と git commit が通る。accept-edits では git tag が断られ、`command(git tag)` で通る。add・commit・switch・fetch も `command(git …)` の許可がある設定で通った | 公式の説明では Auto でも聞く。`mcp(matomezu_matomezu/<ツール>)` を許す（M-0779） |
 | opencode v2 | 公式の説明では、初めから全部許す。試していない | 同左 |
+
+#### 推奨設定
+
+Auto の形を基本にし、全部を許す形（Claude Code の bypassPermissions、Codex の danger-full-access、Antigravity の Turbo）は勧めない。git で許してよいと勧めるのは add と commit だけ。
+
+| AI のプログラム | 基本 | matomezu のツール | git（Auto を使わない人だけ） |
+|---|---|---|---|
+| Claude Code | ~/.claude/settings.json の `permissions.defaultMode` を `"auto"`（会話の中なら Shift+Tab） | Auto なら足す物は無い。使わないなら `permissions.allow` に `mcp__plugin_matomezu_matomezu__*` | `permissions.allow` に `Bash(git add *)`・`Bash(git commit *)` |
+| Codex | ~/.codex/config.toml の最上段に `approvals_reviewer = "auto_review"` | `matomezu plugin install codex` の問いに y | ~/.codex/rules/default.rules に `prefix_rule(pattern=["git", ["add", "commit"]], decision="allow")` |
+| Antigravity | デスクトップ版は Settings > Permissions の Auto、CLI は既定の auto | `matomezu plugin install antigravity` の問いに y | 許可に `command(git add)`・`command(git commit)`。CLI は ~/.gemini/antigravity-cli/settings.json の `permissions.allow` |
+| opencode | 初めの設定のまま（全部許す） | 同左 | 同左 |
+
+push・switch・fetch は、次の事を伝えたうえで利用者の判断にゆだねる:
+
+- push: 外に出る。強制の push も同じ頭の並びなので通る
+- switch: `--discard-changes` を付けると、コミットしていない変更が消える
+- fetch: 手元のファイルは変えないが、サンドボックスの外でネットワークに出る
+
+#### 分かっている限り
 
 - つなげたコマンドは、全部が許されていないと止まる（`git add … && git commit …` は通り、`touch … && git add … && git commit …` は Codex・Antigravity とも止まった）
 - Codex のルールは頭からの一致なので、`git -C <フォルダ> commit` には当たらない。ルールで許したコマンドはサンドボックスの外で動く
