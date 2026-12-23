@@ -157,7 +157,5 @@ export const ZH_CN_SEQUENCE = {
   "@matomezu/sequence:Draw an arrow from here": "从这里绘制箭头",
   "@matomezu/sequence:Change where it starts": "更改起点",
   "@matomezu/sequence:Change where it ends": "更改终点",
-  "@matomezu/sequence:None": "无",
   "@matomezu/sequence:No icon": "无图标",
-  "@matomezu/sequence:Any color": "任意颜色",
 } as const satisfies Partial<Record<MessageKey, string>>

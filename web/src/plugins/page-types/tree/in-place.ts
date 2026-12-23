@@ -3,9 +3,9 @@
 // 書き終えたとき、することは edit.ts の editEnd（空の子なら消す・書く）が決め、書き分け（根はページのフィールド、子は node-update）は write.ts の nodeWrite。
 // 書き換えが紙に入らず断られたら、トーストで知らせる
 import type { CommandContext } from "../../../plugin-api"
-import { endInPlace, type InPlaceDraft, inPlaceText, NO_DRAFT, refusalMessage } from "../../base"
+import { endInPlace, type InPlaceDraft, inPlaceText, NO_DRAFT } from "../../base"
 import { NODE_REMOVE, NODE_UPDATE } from "./actions"
-import { treeAt } from "./commands"
+import { fitRefusal, treeAt } from "./commands"
 import { ADDED_EDIT, afterRemove, CAPTION_EDIT, editEnd, selectedIn } from "./edit"
 import { kit } from "./kit"
 import { EDIT_TOOL } from "./tools"
@@ -46,11 +46,7 @@ function endEdit(ctx: CommandContext, a: Actions, commit: boolean): void {
     const w = nodeWrite(todo.kind === "root", selected, { caption: todo.caption })
     const done = a.perform(w.action, w.args, on)
     // 書けない字は書かず、元のキャプションのまま
-    if (!done.ok)
-      a.showToast({
-        kind: "warn",
-        message: refusalMessage(ctx.catalog, done, kit.message("Does not fit on the paper")),
-      })
+    if (!done.ok) a.showToast(fitRefusal(ctx.catalog, done))
   })
 }
 
