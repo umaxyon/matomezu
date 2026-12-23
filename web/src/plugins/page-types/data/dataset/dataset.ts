@@ -53,6 +53,7 @@ export const DATASET = kit.definePageType({
   version: 1,
   title: "Dataset",
   examples: [OPTION_SCORES_EXAMPLE, INQUIRIES_BY_MONTH_EXAMPLE, OPEN_INQUIRIES_EXAMPLE],
+  examplesDescription: kit.message("The table a chart placed on a drawing is made from"),
   duplicatesPages: true, // 中の物は無く、写しは同じ表を持つ（チャートは元のデータセットを指したまま）
   grouping: "none",
   grow: { always: { up: false, down: true, left: false, right: false } },

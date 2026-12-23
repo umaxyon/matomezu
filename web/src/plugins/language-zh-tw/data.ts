@@ -136,6 +136,7 @@ export const ZH_TW_DATA = {
   "@matomezu/data:{n} rows at the bottom": "最下方的 {n} 列",
   "@matomezu/data:{n} columns on the right": "最右側的 {n} 欄",
   "@matomezu/data:text after {max} characters in {n} cells": "{n} 個儲存格中第 {max} 字以後的文字",
+  "@matomezu/data:The table a chart placed on a drawing is made from": "放在圖紙上的圖表所依據的表格",
   "@matomezu/data:Scores of the options": "各方案的評分",
   "@matomezu/data:The table the radar chart of “Compare options and choose” uses":
     "「比較方案並選擇」的雷達圖所用的表格",
