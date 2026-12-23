@@ -2,7 +2,7 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useMessages } from "../../../ui/i18n"
 import { kit } from "../kit"
-import { onPressAnywhere } from "../utils/iframes"
+import { useOpenUntilPressOutside } from "../utils/open-until-press-outside"
 import styles from "./Ask.module.css"
 import { STAND_LAYER_SELECTOR } from "./layer"
 import { STAND_MARGIN } from "./stand-place"
@@ -44,7 +44,7 @@ export function Ask({
   const t = useMessages(kit)
   const ref = useRef<HTMLDivElement>(null)
   const bubble = useRef<HTMLDivElement>(null)
-  const [asking, setAsking] = useState(false)
+  const [asking, setAsking] = useOpenUntilPressOutside(ref)
   const [shown, setShown] = useState<AskPlace>(place)
   // 出すたびに、まず place に出して、上に入らなければ下へ移す
   useLayoutEffect(() => {
@@ -57,21 +57,15 @@ export function Ask({
   useEffect(() => {
     onAsking?.(asking)
   }, [asking])
+  // Esc は止めない（右サイドパネルなどの Esc も同時に効く）
   useEffect(() => {
     if (!asking) return
-    const onPointerDown = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setAsking(false)
-    }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") setAsking(false)
     }
-    const stopPress = onPressAnywhere(onPointerDown)
     window.addEventListener("keydown", onKeyDown)
-    return () => {
-      stopPress()
-      window.removeEventListener("keydown", onKeyDown)
-    }
-  }, [asking])
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [asking, setAsking])
   // ポインタが離れたら少し待って隠す（押す物と吹き出しの間の隙間を通って「はい」へ行けるように。戻れば隠さない）
   const leaving = useRef<ReturnType<typeof setTimeout>>(undefined)
   const stay = () => clearTimeout(leaving.current)
