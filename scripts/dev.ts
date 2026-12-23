@@ -13,7 +13,7 @@ import { renameSync, rmSync, writeFileSync } from "node:fs"
 import { envPerFolder } from "./bun-env"
 import { DEV_HEAD, followFor, printsOf, sameBytes } from "./dev-follow"
 import { goBuild as goBuildWith } from "./go-build"
-import { adoptEvery, inSlice, selfInMatomezu } from "./mem-cap"
+import { adoptEvery, residentInSlice, selfInMatomezu } from "./mem-cap"
 import { copyPluginFiles, webBuild } from "./web-build"
 
 const args = process.argv.slice(2)
@@ -68,7 +68,7 @@ const startServe = () =>
   watched(
     Bun.spawn(
       outside
-        ? inSlice([exe, "serve", "--web", "web/dist", ...args], "sessions")
+        ? residentInSlice([exe, "serve", "--web", "web/dist", ...args])
         : [exe, "serve", "--web", "web/dist", ...args],
       {
         ...inherit,
