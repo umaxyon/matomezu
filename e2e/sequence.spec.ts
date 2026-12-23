@@ -212,6 +212,7 @@ test("囲むボタンを押したままハンドで紙をずらしても続き�
     return page.getByRole("button", { name: "条件", exact: true })
   })
   await expect(area).toBeVisible()
+  await page.mouse.move(640, 400) // フッタメニューを下げる（上がっている間は、左下の道具の輪が隠れる）
   await switchTool(page, "@matomezu/base:hand")
   await expect(area).toHaveCount(0)
   await switchTool(page, "@matomezu/sequence:edit")
