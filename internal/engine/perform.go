@@ -145,11 +145,11 @@ func rowBodies(rows map[string]json.RawMessage, keys string) string {
 	return b.String()
 }
 
-// ActionNeeds は、アクションが対象にする種類（レコードが対象でなければ空）と、読むだけのブックの id（アクションが引数から答える）と、
-// 書庫からは名前だけを読むか（そうなら、ページはページメタだけの行で渡せる）
+// ActionNeeds は、アクションが対象にする種類（レコードが対象でなければ空）と、読むだけの物の id（ブック・バインダ・ページ。アクションが引数から答える）と、
+// 書庫からはページメタだけを読むか（そうなら、ページはページメタだけの行で渡せる）
 type ActionNeeds struct {
 	Subject string   `json:"subject"`
-	Books   []string `json:"books"`
+	Entries []string `json:"entries"`
 	Names   bool     `json:"names"`
 	Counted []string `json:"counted"` // 番号の表を渡す種類（対象の種類と writes の種類のうち、番号を振る物）
 }
