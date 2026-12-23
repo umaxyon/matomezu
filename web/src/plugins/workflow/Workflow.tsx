@@ -3,6 +3,7 @@ import { useId, useLayoutEffect, useRef, useState } from "react"
 import { NO_RECORD } from "../../plugin-api"
 import {
   PROBE_ARG,
+  Slot,
   useActions,
   useAllowedOn,
   useCommand,
@@ -34,7 +35,7 @@ import {
 import { kit } from "./kit"
 import { MODELS } from "./models"
 import { initial, promptText } from "./prompts"
-import { EDITS, type Edit, GIT_DIALOG, TRANSFER_DIALOG } from "./screen"
+import { EDITS, type Edit, GIT_DIALOG, TRANSFER_DIALOG, WORKFLOW_TOOLS } from "./screen"
 import {
   applies,
   COMMON,
@@ -393,6 +394,7 @@ export function Workflow({
             <b>{t("Workflow")}</b>
             <HelpButton text={t("Help")} label={t("About workflows")} />
             <span className={styles.space} />
+            <Slot name={WORKFLOW_TOOLS} props={{ project, disabled: saving, leave }} />
             {(["export", "import"] as const).map(mode => {
               const title = t(mode === "export" ? "Export workflow" : "Import workflow")
               return (
