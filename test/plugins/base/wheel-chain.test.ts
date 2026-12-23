@@ -27,4 +27,10 @@ test("回しを受ける物: 始めはスクロールできる物があればそ
   // 紙をずらしている一続きの回しの間は、ポインタの下にスクロールできる物が来ても紙のまま
   expect(wheelTaker({ taker: "stage", at: 1000 }, 1100, true)).toBe("stage")
   expect(wheelTaker({ taker: "stage", at: 1000 }, 1000 + WHEEL_GAP, true)).toBe("inner")
+  // fallback が turn のとき: 中の物が端に着いたら手を止めてから turn へ、stage で端に着いたときも同じ
+  expect(wheelTaker(null, 1000, false, "turn")).toBe("turn")
+  expect(wheelTaker({ taker: "inner", at: 1000 }, 1000 + WHEEL_GAP - 1, false, "turn")).toBe("inner")
+  expect(wheelTaker({ taker: "inner", at: 1000 }, 1000 + WHEEL_GAP, false, "turn")).toBe("turn")
+  expect(wheelTaker({ taker: "stage", at: 1000 }, 1000 + WHEEL_GAP - 1, false, "turn")).toBe("stage")
+  expect(wheelTaker({ taker: "stage", at: 1000 }, 1000 + WHEEL_GAP, false, "turn")).toBe("turn")
 })
