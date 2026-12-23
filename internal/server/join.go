@@ -129,6 +129,7 @@ func (h *Hub) liveLocked(id string) participantLive {
 	if w := h.wakeStateLocked(id, now); w != engine.WakeNone {
 		l.Wake = w
 	}
+	l.RefreshModes = h.refreshModesLocked(id)
 	l.Stalled = h.stalledLocked(id)
 	l.AskingPermission = h.askingPermissionLocked(id)
 	l.WaitingWakes = h.waitingWakesLocked(id, now, h.joinedParticipantsHeld())

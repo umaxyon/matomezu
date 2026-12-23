@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	agyperm "github.com/umaxyon/matomezu/clients/antigravity/permission"
+	agyhub "github.com/umaxyon/matomezu/clients/antigravity/hub"
 	agyprogram "github.com/umaxyon/matomezu/clients/antigravity/program"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/home"
@@ -101,7 +101,7 @@ func TestAntigravityHooks(t *testing.T) {
 		{name: "subagent tool used", sample: "PostToolUse", edit: func(in *agyprogram.Input) { in.ConversationID = "child" }, run: agyHooks.contextUse, paths: []string{"api/ai/context-use"}},
 		{name: "turn end", sample: "Stop", run: agyHooks.stop, paths: []string{"api/ai/work-title", "api/ai/context-use", "api/ai/handoff-due"}, keep: "go on with the work"},
 		{name: "kept turn end", sample: "Stop", edit: func(in *agyprogram.Input) { in.ContinuationActive = true }, run: agyHooks.stop,
-			paths: []string{"api/ai/work-title", "api/ai/context-use"}},
+			paths: []string{"api/ai/work-title", "api/ai/context-use", aiwire.RefreshReadyPath}},
 		{name: "cancelled turn end", sample: "Stop", edit: func(in *agyprogram.Input) { in.TerminationReason = "USER_CANCELED" }, run: agyHooks.stop,
 			paths: []string{"api/ai/work-title", "api/ai/context-use"}},
 	}
@@ -385,7 +385,7 @@ func TestPostAgyPermission(t *testing.T) {
 // 開発ビルドでは、非公開の口の壊れを 1 度だけターンの頭で AI に伝え、回復または別の壊れで再び伝えられるようにする
 func TestAgyPermBrokenNoticeAndLog(t *testing.T) {
 	dir := t.TempDir()
-	err1 := agyperm.HubError{HubVersion: "hub-2.43.0", Endpoint: "GetSteps", Kind: "status-501"}
+	err1 := agyhub.HubError{HubVersion: "hub-2.43.0", Endpoint: "GetSteps", Kind: "status-501"}
 	logAgyPerm(dir, "broken: "+err1.String())
 	rawLog, err := os.ReadFile(filepath.Join(dir, agyPermLogFile))
 	if err != nil || !strings.Contains(string(rawLog), "status-501") {
@@ -412,5 +412,120 @@ func TestAgyPermBrokenNoticeAndLog(t *testing.T) {
 	noteAgyPermBroken(dir, err1)
 	if out3 := agyInjected(t, h.prompt(agySample(t, "PreInvocation"))); !strings.Contains(out3, "status-501") {
 		t.Fatalf("after recovery notice = %q", out3)
+	}
+}
+
+// CLI（matomezu run）では prompt が clear/compact を名乗り、stop で refresh-due に応じて typeAfterClear / typeCompact を呼ぶ。
+// runPending が真のときは handoff-due も refresh-due も呼ばない
+func TestAntigravityCLIRefreshAndCompact(t *testing.T) {
+	inPrompt := agySample(t, "PreInvocation")
+	h, calls := fakeAgyHooks(map[string]string{"api/ai/talked": `{}`})
+	h.refresh = []string{aiwire.RefreshClear, aiwire.RefreshCompact}
+	h.prompt(inPrompt)
+	foundModes := false
+	for _, c := range *calls {
+		if c.path == "api/ai/talked" {
+			modes, _ := c.body["refreshModes"].([]any)
+			if len(modes) == 2 && modes[0] == aiwire.RefreshClear && modes[1] == aiwire.RefreshCompact {
+				foundModes = true
+			}
+		}
+	}
+	if !foundModes {
+		t.Fatalf("talked did not send refreshModes: %v", *calls)
+	}
+
+	// clear
+	var cleared string
+	hClear, _ := fakeAgyHooks(map[string]string{"api/ai/refresh-due": `{"mode":"clear","text":"matomezu: refreshed"}`})
+	hClear.clearThen = func(_, text string) { cleared = text }
+	hClear.stop(agySample(t, "Stop"))
+	if cleared != "matomezu: refreshed" {
+		t.Fatalf("cleared = %q", cleared)
+	}
+
+	// compact
+	compactedCalled := false
+	hCompact, _ := fakeAgyHooks(map[string]string{"api/ai/refresh-due": `{"mode":"compact"}`})
+	hCompact.compact = func(string) { compactedCalled = true }
+	hCompact.stop(agySample(t, "Stop"))
+	if !compactedCalled {
+		t.Fatal("compact was not called")
+	}
+
+	// runPending=true では handoff-due も refresh-due も呼ばない
+	hPending, pCalls := fakeAgyHooks(map[string]string{"api/ai/handoff-due": `{"text":"keep"}`, "api/ai/refresh-due": `{"mode":"clear","text":"x"}`})
+	hPending.runPending = true
+	hPending.clearThen = func(_, _ string) { t.Fatal("clearThen should not run while pending") }
+	hPending.stop(agySample(t, "Stop"))
+	for _, c := range *pCalls {
+		if c.path == "api/ai/handoff-due" || c.path == "api/ai/refresh-due" {
+			t.Fatalf("unexpected %s while runPending", c.path)
+		}
+	}
+}
+
+// /compact 完了の Stop（TERMINAL_CUSTOM_HOOK + 新規 CHECKPOINT）で compacted と RunEventCompacted を通知し、
+// 次の PreInvocation（ターン頭・途中とも）で新規 CHECKPOINT を検知して参加文を 1 度だけ注入する
+func TestAntigravityCheckpointCompactedFlow(t *testing.T) {
+	dir := t.TempDir()
+	tp := filepath.Join(dir, "transcript_full.jsonl")
+	if err := os.WriteFile(tp, []byte("{\"step_index\":4,\"type\":\"CHECKPOINT\"}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stopIn := agySample(t, "Stop")
+	stopIn.ArtifactDirectoryPath = dir
+	stopIn.TranscriptPath = tp
+	stopIn.TerminationReason = "TERMINAL_CUSTOM_HOOK"
+
+	h, calls := fakeAgyHooks(map[string]string{"api/ai/compacted": `{"text":"rejoined after compact"}`})
+	var runEvents []string
+	h.run = func(ev, _ string) { runEvents = append(runEvents, ev) }
+	h.stop(stopIn)
+	if !slices.Equal(runEvents, []string{agyprogram.RunEventCompacted}) {
+		t.Fatalf("runEvents = %v", runEvents)
+	}
+	sawCompacted := false
+	for _, c := range *calls {
+		if c.path == "api/ai/compacted" {
+			sawCompacted = true
+		}
+	}
+	if !sawCompacted {
+		t.Fatalf("stop did not call api/ai/compacted: %v", *calls)
+	}
+
+	// 次の PreInvocation-later（ターン途中自動コンパクト相当）でも 1 度だけ参加文を注入し、2 回目は繰り返さない
+	later := agySample(t, "PreInvocation-later")
+	later.ArtifactDirectoryPath = dir
+	later.TranscriptPath = tp
+	h2, _ := fakeAgyHooks(map[string]string{"api/ai/compacted": `{"text":"rejoined after compact"}`})
+	if out := agyInjected(t, h2.prompt(later)); !strings.Contains(out, "rejoined after compact") {
+		t.Fatalf("first PreInvocation after checkpoint = %q", out)
+	}
+	if out := agyInjected(t, h2.prompt(later)); out != "" {
+		t.Fatalf("second PreInvocation should not duplicate compacted text, got %q", out)
+	}
+}
+
+// サイドカーの agyRefreshRunner は失敗時に鍵を漏らさずログを残し、refresh-ack（failed）を送る
+func TestAgyRefreshRunnerFailureAcksAndLogs(t *testing.T) {
+	homeDir := t.TempDir()
+	var acks []string
+	r := newAgyRefreshRunner(
+		agyhub.Client{Address: "example.com:443", Token: "secret-tok", HubVersion: "2.43.0"},
+		func(string) string { return "gemini-4-neon-high" },
+		homeDir,
+	)
+	r.ack = func(_ *home.Server, session, mode, result string) {
+		acks = append(acks, session+":"+mode+":"+result)
+	}
+	r.runOne(t.Context(), nil, aiwire.WatchRefresh{Session: "c1", Mode: aiwire.RefreshClear, Text: "matomezu: refreshed"})
+	if !slices.Equal(acks, []string{"c1:clear:failed"}) {
+		t.Fatalf("acks = %v", acks)
+	}
+	raw, err := os.ReadFile(filepath.Join(homeDir, agyRefreshLogFile))
+	if err != nil || !strings.Contains(string(raw), "non-loopback") || strings.Contains(string(raw), "secret-tok") {
+		t.Fatalf("log = %q err=%v", raw, err)
 	}
 }

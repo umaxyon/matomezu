@@ -1,4 +1,4 @@
-// チュートリアル: 使い方のツアーの一覧から始め、本当の画面の明るくした所だけを押して 4 つのツアーの場面を通す。
+// チュートリアル: ヘルプセンターの一覧から始め、本当の画面の明るくした所だけを押して 4 つのツアーの場面を通す。
 // ツアーの場面 2 は、個別指示で練習用の AI を担当にする道と、管理者に［振ってください］と頼む道がある。
 // 練習で作った物は常駐に届かず、終えると画面からも消える
 import type { Locator } from "@playwright/test"
@@ -37,9 +37,9 @@ async function start(page: Page) {
   expect(
     await userPerform(page, "@matomezu/base:admin-set", { workroom: rooms.find(r => r.name === "e2e")!.id }),
   ).toMatchObject({ ok: true })
-  await page.getByRole("button", { name: "使い方のツアー" }).click()
+  await page.getByRole("button", { name: "matomezu ヘルプセンター" }).click()
   const row = page
-    .getByRole("dialog", { name: "使い方のツアー" })
+    .getByRole("dialog", { name: "matomezu ヘルプセンター" })
     .getByRole("listitem")
     .filter({ hasText: "基本のチュートリアル" })
   await row.getByRole("button", { name: "始める" }).click()

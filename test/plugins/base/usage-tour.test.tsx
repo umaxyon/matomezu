@@ -1,5 +1,5 @@
 // 使い方のツアーの値の表: 組み込みのプラグインが足した値ごとに、スポットの文の鍵が英語と日本語の訳を持ち（どちらもスポットの文の長さに収まる）、指すランドマークと見せる画面（スクリーンの定義か、スクリーンが viewsInside に名乗った画面）が機能台帳に在る。
-// 使い方のツアーのダイアログ: どこからでも始められ、案内する画面はスポットが窓に出す
+// ヘルプセンター: どこからでも始められ、案内する画面はスポットが窓に出す
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { enumValuesOf } from "../../../web/src/core/enum"
@@ -36,7 +36,7 @@ test("組み込みのプラグインは使い方のツアーを足している",
   expect(tours.map(v => v.id)).toContain("@matomezu/taskboard:taskboard-tour")
 })
 
-test("使い方のツアーの一覧は、画面のあらまし・基本のチュートリアル・ページの直し方・タスクボード・チケット・ストーリーマップ・郵便の読み方の順に並ぶ", () => {
+test("ヘルプセンターの一覧は、画面のあらまし・基本のチュートリアル・ページの直し方・タスクボード・チケット・ストーリーマップ・郵便の読み方の順に並ぶ", () => {
   expect(usageToursOf(CORE_CATALOG).map(v => v.id)).toEqual([
     "@matomezu/control-center:overview-tour",
     "@matomezu/taskboard:tutorial",
@@ -119,7 +119,7 @@ test("ブックスクリーンで画面のあらましを始めると、最初�
   const current = () => currentScreen(store.state.getState().window).def
   const bookScreen = current()
   act(() => store.actions.openDialog("s1", USAGE_TOURS_DIALOG.id))
-  const row = within(screen.getByRole("dialog", { name: "使い方のツアー" }))
+  const row = within(screen.getByRole("dialog", { name: "matomezu ヘルプセンター" }))
     .getAllByRole("listitem")
     .find(li => li.textContent?.includes("画面のあらまし"))!
   fireEvent.click(within(row).getByRole("button", { name: "始める" }))

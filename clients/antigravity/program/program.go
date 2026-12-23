@@ -259,6 +259,29 @@ func RememberModel(dir, model string) {
 	_ = os.WriteFile(filepath.Join(dir, modelFile), []byte(model), 0o600)
 }
 
+// ReadDesktopModel は、デスクトップ版の会話 convID の成果物フォルダに書き留めたモデル名を返す（無ければ空）。
+// ANTIGRAVITY_APP_DATA_DIR があればその下の brain/<convID>、無ければ ~/.gemini/antigravity/brain/<convID> を読む
+func ReadDesktopModel(getenv func(string) string, homeDir, convID string) string {
+	if convID == "" || strings.ContainsAny(convID, `/\`) || convID == "." || convID == ".." {
+		return ""
+	}
+	base := ""
+	if getenv != nil {
+		base = getenv("ANTIGRAVITY_APP_DATA_DIR")
+	}
+	if base == "" {
+		if homeDir == "" {
+			return ""
+		}
+		base = filepath.Join(homeDir, ".gemini", "antigravity")
+	}
+	b, err := os.ReadFile(filepath.Join(base, "brain", convID, modelFile))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
+}
+
 // HandWrittenServers は、Antigravity の MCP の設定 data（~/.gemini/config/mcp_config.json）で、matomezu を起動する手書きの項目の名前（名前の順。読めなければ無し）。
 // プラグインの MCP と同じツールが二重に出るので、利用者に消してもらう
 func HandWrittenServers(data []byte) []string {
