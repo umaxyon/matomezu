@@ -2,7 +2,6 @@
 import type { MessageKey } from "../../plugin-api"
 
 export const DE_FAVORITES = {
-  "@matomezu/favorites:Favorites": "Favoriten",
   "@matomezu/favorites:Favorites of the library": "Favoriten der Bibliothek",
   "@matomezu/favorites:Favorite": "Favorit",
   "@matomezu/favorites:Add to favorites": "Zu Favoriten hinzufügen",

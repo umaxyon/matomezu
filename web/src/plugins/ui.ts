@@ -2,6 +2,7 @@
 import { defineLayout, type LayoutDef } from "../plugin-api/ui"
 import { AWS_ICONS_UI } from "./aws-icons/ui"
 import { BASE_UI } from "./base/ui"
+import { CONTROL_CENTER } from "./control-center"
 import { CONTROL_CENTER_UI } from "./control-center/ui"
 import { EMOJI_UI } from "./emoji/ui"
 import { FAVORITES_UI } from "./favorites/ui"
@@ -16,13 +17,13 @@ import { SCRAP_BOX_UI } from "./items/scrap/ui"
 import { SERVICE_ICON_UI } from "./items/service-icon/ui"
 import { SHAPE_UI } from "./items/shape/ui"
 import { SLIDE_UI } from "./items/slide/ui"
-import { LANGUAGE_DE_UI } from "./language-de/ui"
-import { LANGUAGE_ES_UI } from "./language-es/ui"
-import { LANGUAGE_FR_UI } from "./language-fr/ui"
-import { LANGUAGE_KO_UI } from "./language-ko/ui"
-import { LANGUAGE_PT_BR_UI } from "./language-pt-br/ui"
-import { LANGUAGE_ZH_CN_UI } from "./language-zh-cn/ui"
-import { LANGUAGE_ZH_TW_UI } from "./language-zh-tw/ui"
+import { LANGUAGE_DE_LOADER, LANGUAGE_DE_UI } from "./language-de/ui"
+import { LANGUAGE_ES_LOADER, LANGUAGE_ES_UI } from "./language-es/ui"
+import { LANGUAGE_FR_LOADER, LANGUAGE_FR_UI } from "./language-fr/ui"
+import { LANGUAGE_KO_LOADER, LANGUAGE_KO_UI } from "./language-ko/ui"
+import { LANGUAGE_PT_BR_LOADER, LANGUAGE_PT_BR_UI } from "./language-pt-br/ui"
+import { LANGUAGE_ZH_CN_LOADER, LANGUAGE_ZH_CN_UI } from "./language-zh-cn/ui"
+import { LANGUAGE_ZH_TW_LOADER, LANGUAGE_ZH_TW_UI } from "./language-zh-tw/ui"
 import { MANUAL_UI } from "./manual/ui"
 import { NETWORK_UI } from "./network/ui"
 import { DATA_UI } from "./page-types/data/ui"
@@ -43,6 +44,7 @@ import { TASKBOARD_UI } from "./taskboard/ui"
 import { TOUR_UI } from "./tour/ui"
 import { WORKFLOW_UI } from "./workflow/ui"
 
+// 画面の並び。土台の言語（英語・日本語）のほかの言語パックは、自分の名前と説明・システムフォルダの名前のほかの訳を持たず、builtinsIn が使う言語の訳だけを読み込んで入れる
 export const BUILTIN_UI = [
   BASE_UI,
   CONTROL_CENTER_UI,
@@ -87,6 +89,29 @@ export const BUILTIN_UI = [
   LANGUAGE_ES_UI,
   LANGUAGE_PT_BR_UI,
 ] as const
+
+// ビルトインのインスタンスの、コントロールセンター（画面の入口が読む。plugins/index.ts から読むと、全部の言語の訳が画面に入る）
+export const BUILTIN_CONTROL_CENTER = CONTROL_CENTER.id
+
+// 訳を分けて持つ言語の、訳の入った見た目の読み込み
+const LOADERS = [
+  LANGUAGE_DE_LOADER,
+  LANGUAGE_KO_LOADER,
+  LANGUAGE_ZH_CN_LOADER,
+  LANGUAGE_ZH_TW_LOADER,
+  LANGUAGE_FR_LOADER,
+  LANGUAGE_ES_LOADER,
+  LANGUAGE_PT_BR_LOADER,
+]
+
+// 訳を分けて持つ言語（窓は、開くときの言語の訳だけを読み込む）
+export const SPLIT_LANGS: readonly string[] = LOADERS.map(l => l.lang)
+
+// 言語 lang の訳を読み込んで入れた、画面の並び（分けて持つ言語でなければ、そのまま）
+export async function builtinsIn(lang: string): Promise<typeof BUILTIN_UI> {
+  const loaded = await LOADERS.find(l => l.lang === lang)?.load()
+  return BUILTIN_UI.map(p => (p.id === loaded?.id ? loaded : p)) as unknown as typeof BUILTIN_UI
+}
 
 // 画面の分割: 画面を分割（分割中は出さず、右クリックしたステージを閉じるを出す）
 const SPLIT_ROWS = ["@matomezu/base:stage-split", "@matomezu/base:stage-close"] as const
