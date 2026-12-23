@@ -763,6 +763,7 @@ test("matomezu/ui が出す名前", () => {
     "Panel",
     "PaperFrame",
     "PendingBalloon",
+    "PermissionBalloon",
     "PickStore",
     "PluginImage",
     "PluginViewBoundary",

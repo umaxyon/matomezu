@@ -1,7 +1,7 @@
-/* 題の帯の題と同じ行の高さ（16px）に収める、字の小さなボタン（帯を太らせない） */
+/* 題の帯の高さに収まる、字の小さなボタン（帯を太らせない） */
 .add {
   gap: 2px;
-  padding: 1px 6px;
+  padding: 2px 6px;
   font-size: 11px;
   line-height: 12px;
   background: var(--skin-accent);
