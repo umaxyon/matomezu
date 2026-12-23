@@ -41,6 +41,8 @@ declare module "../../../core/catalog" {
   interface PageTypeExtras {
     // そのタイプの作例（並べる順）。名乗れるのは、ページを写せるタイプ（duplicatesPages）だけ
     examples?: readonly ExampleDef[]
+    // そのタイプが何の物かの短い説明（文言）。サンプルの画面が、タイプの見出しの下と、作例を大きく見る所に出す。書かなければ出ない
+    examplesDescription?: MessageKey
   }
   interface ActionExtras {
     // そのアクションの使い方の例として名指す作例の id（actions のアクションの全文で AI に見せる）
