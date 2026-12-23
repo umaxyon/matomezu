@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strings"
 
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
@@ -88,6 +90,7 @@ func (h *Hub) bindSession(id, sessionID, by string, p aiProgram) {
 	if n.SessionID != sessionID {
 		n.ContextUse = h.contextOfLocked(sessionID)
 		n.Effort = ""
+		delete(h.wakeAbsent, id)
 	}
 	h.heardContexts.forget(sessionID)
 	n.SessionID = sessionID
@@ -151,19 +154,58 @@ func (h *Hub) rebindByThread(records []participantRecord, sessionID string, p ai
 }
 
 // rebindReplaced は、まだ誰にも結ばれていないセッション sessionID に、AI の側の部品がそれに置き換えられたと名指した前の会話 replaces に結ばれた参加（要求）中の参加者を移す
-// （opencode の /new と /clear: 1 つのプロセスがいくつもの会話を持つので、プロセス id では前の会話が分からない）。
-// join でセッション id を運んだ参加者も移す: 推し量らず、前の会話を名指されているから。移したか（置き場所には書かない。h.mu を持って呼ぶ）
+// （opencode の /new と /clear、およびデスクトップ版 Antigravity のリフレッシュ: 1 つのプロセスがいくつもの会話を持つので、プロセス id では前の会話が分からない）。
+// join でセッション id を運んだ参加者も移す: 推し量らず、前の会話を名指されているから。同一ハブ内で WakeSession が replaces のまま残ると departure.go と衝突するため、あわせて更新する。
+// 移したか（置き場所には書かない。h.mu を持って呼ぶ）
 func (h *Hub) rebindReplaced(records []participantRecord, sessionID string, p aiProgram, replaces string) bool {
 	if replaces == "" || replaces == sessionID {
 		return false
 	}
 	return h.carryToUnbound(records, sessionID, p, func(_ string, n participantNote) bool {
 		return n.SessionID == replaces
+	}, func(id string) {
+		n := h.participantNotes[id]
+		if n.WakeSession == replaces {
+			n.WakeSession = sessionID
+			h.participantNotes[id] = n
+		}
 	})
 }
 
+// rebindRefreshed は、まだ誰にも結ばれていないセッション sessionID の最初の入力 prompt が、同じ AI のプログラムの参加者に貸し出した
+// 会話のクリアの文（RefreshLent）と一致するとき、その参加者を前の会話から sessionID へ移す（rebindReplaced と同じく WakeSession も更新する）。
+// 新会話の 1 ターン目のフックと新規会話作成の応答が前後しても競合なく引き継ぐため、CarrySession のロック内で判定する（h.mu を持って呼ぶ）
+func (h *Hub) rebindRefreshed(records []participantRecord, sessionID string, p aiProgram, prompt string) bool {
+	prompt = strings.TrimSpace(prompt)
+	if sessionID == "" || prompt == "" || p.Host == "" {
+		return false
+	}
+	var oldSession string
+	for _, s := range records {
+		if !s.sitting() {
+			continue
+		}
+		n := h.participantNotes[s.ID]
+		if n.RefreshLent.Mode != aiwire.RefreshClear || n.RefreshLent.Text != prompt {
+			continue
+		}
+		if n.RefreshLent.Session == "" || n.RefreshLent.Session == sessionID || n.SessionID != n.RefreshLent.Session {
+			continue
+		}
+		if !p.is(n.program()) && !p.is(n.wakeTarget()) {
+			continue
+		}
+		oldSession = n.RefreshLent.Session
+		break
+	}
+	if oldSession == "" {
+		return false
+	}
+	return h.rebindReplaced(records, sessionID, p, oldSession)
+}
+
 // carryToUnbound は、セッション sessionID がまだ誰にも結ばれていなければ、moves が選ぶ参加（要求）中の参加者をそのセッションへ移す。移したか（h.mu を持って呼ぶ）
-func (h *Hub) carryToUnbound(records []participantRecord, sessionID string, p aiProgram, moves func(id string, n participantNote) bool) bool {
+func (h *Hub) carryToUnbound(records []participantRecord, sessionID string, p aiProgram, moves func(id string, n participantNote) bool, after ...func(id string)) bool {
 	if sessionID == "" {
 		return false
 	}
@@ -176,6 +218,9 @@ func (h *Hub) carryToUnbound(records []participantRecord, sessionID string, p ai
 	for _, s := range records {
 		if s.sitting() && moves(s.ID, h.participantNotes[s.ID]) {
 			h.carrySession(s.ID, sessionID, p)
+			for _, fn := range after {
+				fn(s.ID)
+			}
 			changed = true
 		}
 	}
@@ -247,9 +292,10 @@ func (h *Hub) followHosts(records []participantRecord, sessionID string, p aiPro
 }
 
 // CarrySession は、ターンの始まりに、会話のセッション sessionID（AI のプログラム p、チャットスレッドの id thread）へ参加者を移す: 同じプロセスの参加者（rebindByHost）と、
-// 誰にも結ばれていなければ、同じチャットスレッドの参加者（rebindByThread）か、AI の側の部品が置き換えられたと名指した前の会話 replaces の参加者（rebindReplaced）。結ばれた参加者の送り先エッジも host に移す（followHosts）。
+// 誰にも結ばれていなければ、同じチャットスレッドの参加者（rebindByThread）か、AI の側の部品が置き換えられたと名指した前の会話 replaces の参加者（rebindReplaced）か、
+// 会話のクリアの文 prompt に一致する参加者（rebindRefreshed）。結ばれた参加者の送り先エッジも host に移す（followHosts）。
 // 利用者トリガートークの数え直し（UserTalkedIn）より前に呼ぶ（移した参加者のラリーも数え直す）
-func (h *Hub) CarrySession(sessionID string, p aiProgram, thread, replaces string) error {
+func (h *Hub) CarrySession(sessionID string, p aiProgram, thread, replaces, prompt string) error {
 	if sessionID == "" {
 		return nil
 	}
@@ -262,6 +308,7 @@ func (h *Hub) CarrySession(sessionID string, p aiProgram, thread, replaces strin
 	changed := h.rebindByHost(records, sessionID, p)
 	changed = h.rebindByThread(records, sessionID, p, thread) || changed
 	changed = h.rebindReplaced(records, sessionID, p, replaces) || changed
+	changed = h.rebindRefreshed(records, sessionID, p, prompt) || changed
 	changed = h.followHosts(records, sessionID, p) || changed
 	if !changed {
 		return nil
@@ -326,6 +373,7 @@ func (h *Hub) settleNotes() error {
 		if !known[id] {
 			delete(h.participantNotes, id)
 			delete(h.checksReplies, id)
+			delete(h.refreshReady, id)
 		}
 	}
 	return h.putParticipantNotes()
