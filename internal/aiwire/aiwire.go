@@ -15,7 +15,7 @@ const (
 	// HostSessionHeader は、MCP が、AI のプログラムが MCP を立てたときのセッション id（分かるときだけ。/clear では変わらず、/clear のあとに MCP を立て直すと新しいセッション id になる）か、それが無く mcp.Options.CallSession なら、呼び出しが運んだ会話のセッション id を添えるヘッダ（送り先エッジに書く物で、参加の id が無い呼び出しでは、常駐がこれに結ばれた参加者を呼び出しの参加者にする）
 	HostSessionHeader = "X-Matomezu-Host-Session"
 	// CallSessionHeader は、呼び出しが会話の id を運ぶ（プロセスがいくつもの会話を持つことがある）AI のプログラムの MCP が、呼び出しを運んだ会話のセッション id を添えるヘッダ（_meta にあるときだけ。
-	// 常駐は、呼び出しの参加者をその会話に結ばれた参加者に限る: 参加の id がほかの会話に結ばれていれば外し、無ければその会話に結ばれた参加者を引く。opencode の /new で参加者が移ったあとのため）
+	// 常駐は、呼び出しの参加者をその会話に結ばれた参加者に限る: 参加の id がほかの会話に結ばれていれば外し、無ければその会話に結ばれた参加者を引く。プロセス id では引かない。opencode の /new で参加者が移ったあとと、同じプロセスの参加していない会話のため）
 	CallSessionHeader = "X-Matomezu-Call-Session"
 	// SessionPidHeader は、MCP が、セッションと同じだけ生きるプロセスの id を名乗るヘッダ（居なくなればセッションが終わった。名乗らない MCP の参加者は、プロセスでは見ない）
 	SessionPidHeader = "X-Matomezu-Session-Pid"
