@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
@@ -48,8 +49,9 @@ type WakeLimits struct {
 	MaxNotice int           // 1 回の知らせの上限（字。分けた改行も数える）
 	Gap       time.Duration // 知らせと知らせの間
 	Breaks   bool // 改行を含む知らせを 1 つの知らせで受ける（AI 間メッセージは、送り手の行と本文の行に分けて流す）
-	Ahead    bool // 貸した知らせの結果を待たずに、続きの知らせも流す（受け取る側は、会話に入ったかが分かるまで結果を返さない。AI のターンの間は入らない）
-	Sessions bool // この通り道に届く参加中の会話のセッション id 一覧を event: sessions で流す（sessions=1）
+	Ahead    bool     // 貸した知らせの結果を待たずに、続きの知らせも流す（受け取る側は、会話に入ったかが分かるまで結果を返さない。AI のターンの間は入らない）
+	Sessions bool     // この通り道に届く参加中の会話のセッション id 一覧を event: sessions で流す（sessions=1）
+	Refresh  []string // この通り道が受けられるリフレッシュリクエストのやり方（aiwire.RefreshClear・RefreshCompact。refresh=...）
 }
 
 // shape は、行 line を 1 行の上限で改行で分けた文
@@ -260,16 +262,31 @@ func (h *Hub) noteWakesLocked() {
 			time.AfterFunc(wakeLostGrace, h.recheckWakes)
 		}
 		state := h.wakeStateLocked(id, now)
-		if state == h.wakeShown[id] || (state == engine.WakeNone && h.wakeShown[id] == "") {
+		modes := h.refreshModesLocked(id)
+		stateChanged := state != h.wakeShown[id] && !(state == engine.WakeNone && h.wakeShown[id] == "")
+		modesChanged := !slices.Equal(modes, h.refreshShown[id])
+		if !stateChanged && !modesChanged {
 			continue
 		}
-		if h.wakeShown == nil {
-			h.wakeShown = map[string]string{}
+		if stateChanged {
+			if h.wakeShown == nil {
+				h.wakeShown = map[string]string{}
+			}
+			if state == engine.WakeNone {
+				delete(h.wakeShown, id)
+			} else {
+				h.wakeShown[id] = state
+			}
 		}
-		if state == engine.WakeNone {
-			delete(h.wakeShown, id)
-		} else {
-			h.wakeShown[id] = state
+		if modesChanged {
+			if h.refreshShown == nil {
+				h.refreshShown = map[string][]string{}
+			}
+			if len(modes) == 0 {
+				delete(h.refreshShown, id)
+			} else {
+				h.refreshShown[id] = modes
+			}
 		}
 		h.announceLive(id)
 		changed = true
@@ -279,6 +296,11 @@ func (h *Hub) noteWakesLocked() {
 	for id := range h.wakeShown {
 		if _, ok := h.participantNotes[id]; !ok {
 			delete(h.wakeShown, id)
+		}
+	}
+	for id := range h.refreshShown {
+		if _, ok := h.participantNotes[id]; !ok {
+			delete(h.refreshShown, id)
 		}
 	}
 	for id := range h.waitingShown {
@@ -295,6 +317,33 @@ func (h *Hub) noteWakesLocked() {
 		h.kickRooms()
 	}
 	h.signalWatchSessionsLocked()
+}
+
+// refreshModesLocked は、参加者 id が受けられるリフレッシュリクエストのやり方（フックが名乗ったやり方と、
+// 届いている通り道が名乗ったやり方の和集合。固定順・重複なし。準備中か終わったセッションなら空。h.mu を持って呼ぶ）
+func (h *Hub) refreshModesLocked(id string) []string {
+	n := h.participantNotes[id]
+	if !n.ready() || n.Ended {
+		return nil
+	}
+	var modes []string
+	add := func(m string) {
+		if (m == aiwire.RefreshClear || m == aiwire.RefreshCompact) && !slices.Contains(modes, m) {
+			modes = append(modes, m)
+		}
+	}
+	for _, m := range n.RefreshModes {
+		add(m)
+	}
+	for l := range h.wakeLines {
+		if len(l.limits.Refresh) > 0 && h.lendsTo(l, n) && !h.wakeAbsent[id][l.id] {
+			for _, m := range l.limits.Refresh {
+				add(m)
+			}
+		}
+	}
+	slices.Sort(modes)
+	return modes
 }
 
 // signalWatchSessionsLocked は、参加中セッション一覧を受ける通り道（sessions=1）に、見直す合図を送る（h.mu を持って呼ぶ）

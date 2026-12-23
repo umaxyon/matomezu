@@ -18,7 +18,7 @@ import (
 
 	"github.com/umaxyon/matomezu/clients/agentio"
 	agydeliver "github.com/umaxyon/matomezu/clients/antigravity/deliver"
-	agyperm "github.com/umaxyon/matomezu/clients/antigravity/permission"
+	agyhub "github.com/umaxyon/matomezu/clients/antigravity/hub"
 	agyprogram "github.com/umaxyon/matomezu/clients/antigravity/program"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/home"
@@ -98,7 +98,7 @@ func (antigravitySidecarCmd) Run() error {
 			defer srvMu.RUnlock()
 			return activeSrv
 		}
-		watcher := agyperm.New(agyperm.Config{
+		watcher := agyhub.New(agyhub.Config{
 			Address:    hubEnv.Address,
 			Token:      hubEnv.Token,
 			HubVersion: hubEnv.Version,
@@ -108,7 +108,7 @@ func (antigravitySidecarCmd) Run() error {
 			OnAnswered: func(session, tool string) {
 				postAgyPermission(getSrv(), host, session, aiwire.EventPermissionAnswered, tool)
 			},
-			OnHubError: func(err agyperm.HubError) {
+			OnHubError: func(err agyhub.HubError) {
 				logAgyPerm(homeDir, "broken: "+err.String())
 				noteAgyPermBroken(homeDir, err)
 			},
@@ -118,6 +118,16 @@ func (antigravitySidecarCmd) Run() error {
 			},
 		})
 		w.OnSessions = watcher.SetSessions
+		if agyhub.IsLoopbackAddress(hubEnv.Address) {
+			userHome, _ := os.UserHomeDir()
+			refresher := newAgyRefreshRunner(
+				agyhub.Client{Address: hubEnv.Address, Token: hubEnv.Token, HubVersion: hubEnv.Version},
+				func(session string) string { return agyprogram.ReadDesktopModel(os.Getenv, userHome, session) },
+				homeDir,
+			)
+			w.Refresh = []string{aiwire.RefreshClear}
+			w.OnRefresh = refresher.handle
+		}
 		w.OnConnected = func(ctx context.Context, s *home.Server) {
 			srvMu.Lock()
 			activeSrv = s
@@ -127,6 +137,95 @@ func (antigravitySidecarCmd) Run() error {
 		}
 	}
 	return w.Run()
+}
+
+// agyRefreshRunner は、デスクトップ版のサイドカーが受けた会話のクリアを、同一セッションの重複を防ぎつつ非同期で実行する
+type agyRefreshRunner struct {
+	client    agyhub.Client
+	readModel func(session string) string
+	homeDir   string
+	ack       func(s *home.Server, session, mode, result string)
+	mu        sync.Mutex
+	inFlight  map[string]bool
+}
+
+func newAgyRefreshRunner(client agyhub.Client, readModel func(string) string, homeDir string) *agyRefreshRunner {
+	return &agyRefreshRunner{
+		client:    client,
+		readModel: readModel,
+		homeDir:   homeDir,
+		ack:       postAgyRefreshAck,
+		inFlight:  map[string]bool{},
+	}
+}
+
+func (r *agyRefreshRunner) handle(ctx context.Context, s *home.Server, req aiwire.WatchRefresh) {
+	if req.Mode != aiwire.RefreshClear || req.Session == "" || req.Text == "" {
+		return
+	}
+	r.mu.Lock()
+	if r.inFlight[req.Session] {
+		r.mu.Unlock()
+		return
+	}
+	r.inFlight[req.Session] = true
+	r.mu.Unlock()
+	go func() {
+		defer func() {
+			r.mu.Lock()
+			delete(r.inFlight, req.Session)
+			r.mu.Unlock()
+		}()
+		r.runOne(ctx, s, req)
+	}()
+}
+
+func (r *agyRefreshRunner) runOne(ctx context.Context, s *home.Server, req aiwire.WatchRefresh) {
+	callCtx, cancel := context.WithTimeout(ctx, agyhub.DefaultRefreshTimeout)
+	defer cancel()
+	model := ""
+	if r.readModel != nil {
+		model = r.readModel(req.Session)
+	}
+	_, hubErr := r.client.Refresh(callCtx, agyhub.RefreshRequest{
+		OldConversationID: req.Session,
+		Prompt:            req.Text,
+		Model:             model,
+		Title:             req.Title,
+	})
+	if hubErr != nil {
+		logAgyRefresh(r.homeDir, "failed: "+hubErr.String())
+		if r.ack != nil {
+			r.ack(s, req.Session, req.Mode, aiwire.WakeFailed)
+		}
+	}
+}
+
+func postAgyRefreshAck(s *home.Server, session, mode, result string) {
+	if s == nil || session == "" {
+		return
+	}
+	b, err := json.Marshal(aiwire.RefreshAck{Session: session, Mode: mode, Result: result})
+	if err != nil {
+		return
+	}
+	_, _, _, _ = send(s, http.MethodPost, aiwire.RefreshAckPath, b, nil)
+}
+
+const agyRefreshLogFile = "antigravity-refresh.log"
+
+func logAgyRefresh(homeDir, line string) {
+	ts := time.Now().UTC().Format(time.RFC3339)
+	fmt.Fprintf(os.Stderr, "%s antigravity-refresh: %s\n", ts, line)
+	if homeDir == "" {
+		return
+	}
+	f, err := os.OpenFile(filepath.Join(homeDir, agyRefreshLogFile), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	_, _ = fmt.Fprintf(f, "%s %s\n", ts, line)
+	_ = f.Close()
 }
 
 // postAgyPermission は、サイドカーが検出した許可待ちの始まり・終わりを常駐の POST /api/ai/context-use に伝える
@@ -217,12 +316,16 @@ type antigravityHookCmd struct {
 
 // agyHooks は、Antigravity のフックが使う常駐への口（テストで差し替える）
 type agyHooks struct {
-	api   func(path string) hookAPI   // 常駐の POST path を呼ぶ口（立っていなければ nil を返す）
-	notes func(session string) string // 待つアノテーションの文
-	ren   func(dir, name string)      // 作業名を ADE のワークスペースの表示名に書く（nil なら書かない）
-	part  *aiwire.PartMismatch        // 部品が、それを動かすこの matomezu より新しい事（新しくない・分からないなら nil）
+	api        func(path string) hookAPI   // 常駐の POST path を呼ぶ口（立っていなければ nil を返す）
+	notes      func(session string) string // 待つアノテーションの文
+	ren        func(dir, name string)      // 作業名を ADE のワークスペースの表示名に書く（nil なら書かない）
+	part       *aiwire.PartMismatch        // 部品が、それを動かすこの matomezu より新しい事（新しくない・分からないなら nil）
 	host       string                      // 常駐に添える Antigravity のプロセス id（分からなければ空）
 	run        func(event, session string) // matomezu run にフックの出来事を知らせる（中でなければ何もしない。nil なら知らせない）
+	runPending bool                        // matomezu run が会話のクリアかコンパクトの頼みを待っているか
+	refresh    []string                    // matomezu run ができるリフレッシュリクエストのやり方（CLI 用）
+	clearThen  func(session, text string)  // matomezu run に会話のクリアをしてから text を打つよう頼む（nil なら CLI 実行なし）
+	compact    func(session string)        // matomezu run に会話のコンパクトを頼む（nil なら CLI 実行なし）
 	permNotice func() string               // 開発用: 許可待ち監視の壊れを 1 度だけ返す（nil なら何も返さない）
 }
 
@@ -236,17 +339,22 @@ func (h agyHooks) input(in agyprogram.Input) hookInput {
 	return hook
 }
 
-// liveAgyHooks は、立っている常駐を使う口
-func liveAgyHooks(part *aiwire.PartMismatch) agyHooks {
+// liveAgyHooks は、立っている常駐を使う口（askRun が真なら matomezu run の機能と待ち状態も訊く）
+func liveAgyHooks(part *aiwire.PartMismatch, askRun bool) agyHooks {
 	run := findRun()
+	if askRun {
+		run = run.asked()
+	}
 	host := run.host
 	if host == "" {
 		host = hostProcess()
 	}
-	return agyHooks{
-		host: host,
-		run:  run.notify,
-		api:  runningAPI,
+	h := agyHooks{
+		host:       host,
+		run:        run.notify,
+		runPending: run.pending,
+		refresh:    run.refreshModes(),
+		api:        runningAPI,
 		notes: func(session string) string {
 			var b bytes.Buffer
 			writeAnnotations(&b, session)
@@ -262,6 +370,17 @@ func liveAgyHooks(part *aiwire.PartMismatch) agyHooks {
 			return takeAgyPermBrokenNotice(h.Dir)
 		},
 	}
+	if run.clears() {
+		h.clearThen = func(session, text string) {
+			run.typeAfterClear(session, ptyrun.Clear{Command: ptyrun.Command{Line: agyprogram.ClearCommand, Wait: agyprogram.ClearWait}}, text)
+		}
+	}
+	if run.compacts() {
+		h.compact = func(session string) {
+			run.typeCompact(session, ptyrun.Compact{Command: ptyrun.Command{Line: agyprogram.CompactCommand, Wait: agyprogram.ClearWait}, Most: agyprogram.CompactMost})
+		}
+	}
+	return h
 }
 
 // agyHookInputEnv は、開発の実行ファイルへ起動し直すフックが、読み終えた入力を子に渡す環境変数
@@ -320,6 +439,7 @@ func antigravityHookInput(in agyprogram.Input) hookInput {
 // prompt は、モデルの呼び出しの前のフック: ターンの頭の呼び出しか、会話のモデルが変わっていれば、モデルを知らせる（常駐は、参加していない会話のモデルを
 // メモリにだけ持ち、起動し直すと忘れるので、ターンの頭では変わっていなくても知らせる）。ターンの頭の呼び出しなら、待つアノテーションの文を添えてターンの始まりを知らせ、
 // 常駐が AI に渡す文を会話に足す答えを返す（サブエージェントの会話のターンは、利用者が話しかけたのでないので知らせない）。
+// 自動・手動のコンパクト（transcript の新規 CHECKPOINT）を検知したら、参加を伝える文を渡し直す（ターンの途中の自動コンパクトも次のモデル呼び出しで拾う）。
 // 編集の直後に書き留めた worktree 重複通知があれば、どの呼び出しでも（サブエージェントの会話でも）会話に足す
 func (h agyHooks) prompt(in agyprogram.Input) []byte {
 	held := agyprogram.TakeWorktreeNotice(in.ArtifactDirectoryPath)
@@ -330,12 +450,21 @@ func (h agyHooks) prompt(in agyprogram.Input) []byte {
 	if in.TurnStart() || agyprogram.ModelChanged(in.ArtifactDirectoryPath, in.ModelName) {
 		h.sendModel(hook, in)
 	}
+	extra := held
+	if stepIdx, ok := agyprogram.NewCheckpoint(in.ArtifactDirectoryPath, in.TranscriptPath); ok {
+		if api := h.api("api/ai/compacted"); api != nil {
+			if note := compacted(hook.SessionID, 0, api); note != "" {
+				extra = strings.TrimSpace(note + "\n" + extra)
+			}
+			agyprogram.RememberCheckpoint(in.ArtifactDirectoryPath, stepIdx)
+		}
+	}
 	if !in.TurnStart() {
-		return agyprogram.Inject(held)
+		return agyprogram.Inject(extra)
 	}
 	hook.Rename = h.ren
 	hook.PartMismatch = h.part
-	extra := held
+	hook.RefreshModes = h.refresh
 	if h.permNotice != nil {
 		if note := h.permNotice(); note != "" {
 			extra = strings.TrimSpace(extra + "\n" + note)
@@ -385,16 +514,28 @@ func (h agyHooks) contextUse(in agyprogram.Input) []byte {
 }
 
 // stop は、ターンの終わりのフック: 作業名を ADE のワークスペースの表示名に書き、ターンの終わりを知らせる。
-// 利用者が中断したのでないターンの終わりに、AI がする事が残っていれば、1 度だけ続けさせる
+// /compact 完了の Stop なら常駐と matomezu run にコンパクト完了を知らせる（参加文の渡し直しは次の PreInvocation で行う）。
+// 利用者が中断したのでないターンの終わりに、AI がする事が残っていれば、1 度だけ続けさせ、続けさせないときにリフレッシュリクエストを実行（または watch へ合図）する
 func (h agyHooks) stop(in agyprogram.Input) []byte {
 	hook := h.input(in)
+	if !in.Subagent() && agyprogram.CompactedTurnEnd(in) {
+		if _, ok := agyprogram.NewCheckpoint(in.ArtifactDirectoryPath, in.TranscriptPath); ok {
+			sendContextUse(hook, agyContextUse, h.api("api/ai/context-use"))
+			compacted(hook.SessionID, 0, h.api("api/ai/compacted"))
+			if h.run != nil {
+				h.run(agyprogram.RunEventCompacted, hook.SessionID)
+			}
+			return agyprogram.Empty
+		}
+	}
 	if !in.Subagent() {
 		hook.Rename = h.ren
 		workTitle(hook, h.api("api/ai/work-title"))
 	}
 	sendContextUse(hook, agyContextUse, h.api("api/ai/context-use"))
+	keepable := !in.Subagent() && !h.runPending && in.KeepableTurnEnd()
 	var keep []byte
-	if in.KeepableTurnEnd() {
+	if keepable {
 		blockForHandoff(io.Discard, hook, h.api("api/ai/handoff-due"), func(_ io.Writer, reason string) {
 			keep = agyprogram.KeepTurnGoing(reason)
 		})
@@ -404,6 +545,22 @@ func (h agyHooks) stop(in agyprogram.Input) []byte {
 	}
 	if h.run != nil && agyprogram.RunEvent(in) == agyprogram.RunEventIdle {
 		h.run(agyprogram.RunEventIdle, hook.SessionID)
+	}
+	if keepable {
+		if h.clearThen != nil || h.compact != nil {
+			switch due := refreshDue(hook.SessionID, h.api("api/ai/refresh-due")); due.Mode {
+			case aiwire.RefreshClear:
+				if h.clearThen != nil {
+					h.clearThen(hook.SessionID, due.Text)
+				}
+			case aiwire.RefreshCompact:
+				if h.compact != nil {
+					h.compact(hook.SessionID)
+				}
+			}
+		} else {
+			refreshReady(hook.SessionID, h.api(aiwire.RefreshReadyPath))
+		}
 	}
 	return agyprogram.Empty
 }
@@ -418,7 +575,7 @@ type antigravityPromptCmd struct{}
 
 // Run は、モデルの呼び出しの前のフックの答えを出す（フックは何があっても 0 で終える）
 func (antigravityPromptCmd) Run(call partCall) error {
-	_, _ = os.Stdout.Write(liveAgyHooks(call.newerPart()).prompt(stdinAgyInput()))
+	_, _ = os.Stdout.Write(liveAgyHooks(call.newerPart(), true).prompt(stdinAgyInput()))
 	return nil
 }
 
@@ -426,7 +583,7 @@ type antigravityModelCmd struct{}
 
 // Run は、会話の始まりのフックの答えを出す
 func (antigravityModelCmd) Run() error {
-	_, _ = os.Stdout.Write(liveAgyHooks(nil).model(stdinAgyInput()))
+	_, _ = os.Stdout.Write(liveAgyHooks(nil, false).model(stdinAgyInput()))
 	return nil
 }
 
@@ -434,7 +591,7 @@ type antigravityContextUseCmd struct{}
 
 // Run は、ツールを使い終えたフックの答えを出す
 func (antigravityContextUseCmd) Run() error {
-	_, _ = os.Stdout.Write(liveAgyHooks(nil).contextUse(stdinAgyInput()))
+	_, _ = os.Stdout.Write(liveAgyHooks(nil, false).contextUse(stdinAgyInput()))
 	return nil
 }
 
@@ -442,7 +599,7 @@ type antigravityStopCmd struct{}
 
 // Run は、ターンの終わりのフックの答えを出す
 func (antigravityStopCmd) Run() error {
-	_, _ = os.Stdout.Write(liveAgyHooks(nil).stop(stdinAgyInput()))
+	_, _ = os.Stdout.Write(liveAgyHooks(nil, true).stop(stdinAgyInput()))
 	return nil
 }
 
