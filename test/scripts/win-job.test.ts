@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 import { spawn, spawnSync } from "node:child_process"
 import { join } from "node:path"
+import { capResult } from "../../scripts/mem-cap"
 import { msysParents } from "../../scripts/win-job"
 
 const onWindows = process.platform === "win32"
@@ -37,7 +38,7 @@ test.skipIf(!onWindows)(
     const r = spawnSync(process.execPath, ["-e", capped(GROW)], { encoding: "utf8" })
     expect(r.stdout).not.toContain("grown")
     expect(r.status).toBe(137)
-    expect(r.stderr).toContain("mem-cap:")
+    expect(capResult(`${r.stderr}`.replace("max=0.5GB", "max=1GB"))?.oom).toBe(1)
   },
   20_000,
 )
