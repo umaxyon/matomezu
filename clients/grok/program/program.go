@@ -46,6 +46,9 @@ const ClaudePartText = "This matomezu plugin was installed for Claude Code, but 
 // ListPlugins は、読み込むプラグインを JSON で出させる grok の引数（plugin list には、切ってあるかが出ない）
 var ListPlugins = []string{"inspect", "--json"}
 
+// AskInstall は、初めて入れる前に利用者に訊く文（InstallPlugin の --trust が、grok の同じ確認を省く）
+const AskInstall = "Grok Build will run the matomezu plugin's hooks and MCP server, with your permissions. Trust this plugin and install it? [Y/n] "
+
 // InstallPlugin は、フォルダ dir のプラグインを入れる grok の引数
 func InstallPlugin(dir string) []string { return []string{"plugin", "install", "--trust", dir} }
 
