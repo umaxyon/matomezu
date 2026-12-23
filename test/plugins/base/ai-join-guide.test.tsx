@@ -47,20 +47,13 @@ test("タブで選んだ AI のコマンドを見せ、フックの注意は承�
   expect(d.getByText(HOOKS)).toBeTruthy()
 })
 
-test("決まった開き方のある AI は、常駐の OS で動くなら開くコマンドの手順を、動かないなら WSL の開き方の一言を出す", () => {
-  const codex = (here: boolean) => ({ ...PROGRAMS[1]!, open: { command: "matomezu run codex", here } })
-  const first = open([codex(true)])
-  first.press()
-  const here = within(first.guide()!)
-  expect(here.getAllByRole("listitem")).toHaveLength(4)
-  expect(here.getByText("matomezu run codex")).toBeTruthy()
-  expect(here.getByText("開いた Codex に、こう頼みます")).toBeTruthy()
-  cleanup()
-  const second = open([codex(false)])
-  second.press()
-  const wsl = within(second.guide()!)
-  expect(wsl.getAllByRole("listitem")).toHaveLength(3)
-  expect(wsl.getByText("WSL の Codex は matomezu run codex で開きます")).toBeTruthy()
+test("決まった開き方のある AI は、開くコマンドの手順を出す", () => {
+  const got = open([{ ...PROGRAMS[1]!, open: "matomezu run codex" }])
+  got.press()
+  const guide = within(got.guide()!)
+  expect(guide.getAllByRole("listitem")).toHaveLength(4)
+  expect(guide.getByText("matomezu run codex")).toBeTruthy()
+  expect(guide.getByText("開いた Codex に、こう頼みます")).toBeTruthy()
 })
 
 test("開く前から在った参加要求では閉じず、新しく届くと閉じる", () => {

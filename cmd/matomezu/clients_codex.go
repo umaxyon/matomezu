@@ -233,9 +233,7 @@ func (codexMCPCmd) Run() error {
 	if root := codexDev(); root != "" {
 		c.serverFlags = devServerFlags(root)
 	}
-	if ptyrun.Runs { // matomezu run で開き直せない OS では断らない
-		c.RefuseJoin = codexRefuseJoin(codexprogram.Home(), outsideRun(), codexAtTerminal)
-	}
+	c.RefuseJoin = codexRefuseJoin(codexprogram.Home(), outsideRun(), codexAtTerminal)
 	if run.host != "" {
 		// 開き直した会話には、最初のターンまでフックが来ない。matomezu run に Codex のプロセス id を知らせ、どの会話かを調べさせる（ptyrun.Options.Reopened）
 		go run.notify(string(ptyrun.EventOther), "")
@@ -266,7 +264,7 @@ func (c codexWatchCmd) watch() *watchCmd {
 		look.sessions = func() []string { return codexStillOpen(c.Host, c.Opened) }
 		look.endWithHost = codexsessionend.WatchInRun() == codexsessionend.Program
 	}
-	return &watchCmd{Host: c.Host, Deliver: codexDeliver(c.Host), Opened: look}
+	return &watchCmd{Host: c.Host, MaxNotice: typedMost(), Deliver: codexDeliver(c.Host), Opened: look}
 }
 
 // codexStillOpen は、会話を 1 つずつしか持たない Codex のプロセス host が、起動のときに開き直した会話 session を今も開いていれば、その id
@@ -499,6 +497,7 @@ var codexRun = &ptyProgram{
 	clears:      codexprogram.ClearCommands,
 	keeps:       codexprogram.KeepCommands,
 	promptShown: codexprogram.PromptShown,
+	newline:     ptyrun.Newline(codexprogram.RunNewline),
 	notice:      func(body string) ptyrun.Event { return ptyrun.Event(codexprogram.NoticeEvent(body)) },
 }
 

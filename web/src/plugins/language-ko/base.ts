@@ -782,7 +782,6 @@ export const KO_BASE = {
   "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":
     "작업하는 폴더의 터미널에서 이 명령으로 {name}를 엽니다",
   "@matomezu/base:Ask the {name} you opened this": "연 {name}에 이렇게 부탁합니다",
-  "@matomezu/base:Open {name} in WSL with {command}": "WSL의 {name}는 {command}로 엽니다",
   "@matomezu/base:Join matomezu": "matomezu에 참가해 줘",
   "@matomezu/base:Accept the join request that arrives on this screen": "도착한 참가 요청을 이 화면에서 수락합니다",
   "@matomezu/base:Decline a participant": "참가자 거절",

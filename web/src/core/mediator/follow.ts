@@ -113,6 +113,7 @@ export function followChanges(
         text: m.text,
         ...(m.briefing ? { briefing: m.briefing } : {}),
         ...(m.request ? { request: m.request } : {}),
+        ...(m.ifReplaced ? { ifReplaced: m.ifReplaced } : {}),
         plugin,
       })),
     )
