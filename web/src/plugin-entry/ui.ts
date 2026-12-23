@@ -333,6 +333,7 @@ export {
   useOpenSettings,
   useOutboxLetterWritable,
   useOutermostOf,
+  usePageDark,
   usePageFont,
   usePageTheme,
   usePageThemes,

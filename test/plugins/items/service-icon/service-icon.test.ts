@@ -1,6 +1,7 @@
 // サービスアイコン: ピクトは縦横の比を保ち、キャプションは選んだ絵の呼び名が入って、書き換えた字は残る
 import { expect, test } from "bun:test"
 import { pagesOf } from "../../../../web/src/core/book"
+import { NOT_SET } from "../../../../web/src/core/def/setting"
 import { shapesOf } from "../../../../web/src/core/placed"
 import type { Book } from "../../../../web/src/core/schema/book"
 import { placedSize, SERVICE_ICON, serviceIconOf } from "../../../../web/src/plugins/base"
@@ -64,4 +65,10 @@ test("絵のファイルは files/ の直下の静止画の名前だけを受け
   expect(SERVICE_ICON.value.safeParse({ ...data, file: "x.png" }).success).toBe(true)
   for (const file of ["https://example.org/x.png", "../x.png", "a/x.png", "x.svg"])
     expect(SERVICE_ICON.value.safeParse({ ...data, file }).success).toBe(false)
+})
+
+test("絵に背景色がないときと、暗い紙でも同じ色のとき、色が切り替わるとき", () => {
+  expect(iconOf(EC2)).toMatchObject({ background: NOT_SET, darkBackground: NOT_SET })
+  expect(iconOf("@matomezu/aws-icons:vpc")).toMatchObject({ background: "#8c4fff", darkBackground: "#8c4fff" })
+  expect(iconOf("@matomezu/aws-icons:aws-cloud")).toMatchObject({ background: "#242f3e", darkBackground: "#ffffff" })
 })
