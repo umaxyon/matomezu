@@ -143,7 +143,7 @@ func TestDepartureReasons(t *testing.T) {
 	}
 }
 
-// conversationNotice は、会話 session が運んだ呼び出し（1 つのプロセスがいくつもの会話を持つ AI のプログラム。参加の id は participant、無ければ空）の返事の知らせ
+// conversationNotice は、会話 session が運んだ呼び出し（1 つのプロセスがいくつもの会話を持つ AI のプログラム。参加の id は participant、無ければ空）の結果に載る知らせ
 func conversationNotice(t *testing.T, srv, session, participant string) string {
 	t.Helper()
 	headers := map[string]string{aiwire.HostHeader: "100", aiwire.CallSessionHeader: session}
@@ -155,7 +155,7 @@ func conversationNotice(t *testing.T, srv, session, participant string) string {
 	return text
 }
 
-// 呼び出しごとに会話を名乗る AI のプログラムの MCP が起動し直して参加の id を失っても、外れた会話の呼び出しの返事で 1 度だけ伝わる。
+// 呼び出しごとに会話を名乗る AI のプログラムの MCP が起動し直して参加の id を失っても、外れた会話の呼び出しの結果で 1 度だけ伝わる。
 // 同じプログラムのほかの会話の呼び出しには伝えず、1 度きりの知らせも使わない
 func TestDepartedConversationIsToldOnceOnItsCall(t *testing.T) {
 	t.Parallel()
