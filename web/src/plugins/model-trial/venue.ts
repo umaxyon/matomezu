@@ -44,6 +44,10 @@ export const isResultOf = (result: TrialResult, c: Candidate): boolean =>
   result.model === c.model &&
   result.effort === (c.effort === NO_EFFORT ? undefined : c.effort)
 
+// 結果 result が、試験 trial の回を持つ物か
+export const isResultOfTrial = (result: TrialResult, trial: Trial): boolean =>
+  result.program === trial.program && result.model === trial.model && result.effort === trial.effort
+
 // 結果の表の 1 行（run は表に出す回、present は参加している AI の物か）
 export interface ResultRow {
   readonly result: TrialResult

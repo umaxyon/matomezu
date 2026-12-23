@@ -1,5 +1,5 @@
 // モデル試験の判定: 進みと断りから、項目ごとの印・点・判定を答える純粋な関数。AI の自己申告は見ない
-import type { RecordedCall } from "../../plugin-api"
+import { NOT_RECORDED, type RecordedCall } from "../../plugin-api"
 import { ITEM_RULES, refusedIn, TRIAL_ITEMS, type TrialItem } from "./items"
 import {
   REFUSAL_TEXT_MAX,
@@ -47,21 +47,25 @@ export function verdictOf(run: TrialRun): TrialVerdict {
   return score >= PASSED_FROM && !marks.includes("failed") && !marks.includes("unreached") ? "passed" : "stumbled"
 }
 
-// 呼び出しの記録 calls から、項目ごとの断り（頼んでから、できるまでか試験の終わりまでの、その項目の操作の断り）を拾う
+// 呼び出しの記録 calls から、項目ごとの断り（頼んでから、次の項目を頼むか試験が終わるまでの、その項目の操作の断り）を拾う
 export function refusalsOf(progress: TrialProgress, calls: readonly RecordedCall[]): Refusals {
   const out: Partial<Record<TrialItem, TrialRefusal[]>> = {}
-  for (const item of TRIAL_ITEMS) {
+  const callsUntil = (step: { afterCall?: string | undefined }) =>
+    step.afterCall === undefined ? Number.NEGATIVE_INFINITY : Date.parse(step.afterCall)
+  for (const [i, item] of TRIAL_ITEMS.entries()) {
     const step = progress[item]
     if (step === undefined) continue
-    const from = Date.parse(step.askedAt)
-    const to = step.doneAt === undefined ? Number.POSITIVE_INFINITY : Date.parse(step.doneAt)
+    const next = TRIAL_ITEMS[i + 1]
+    const nextStep = next && progress[next]
+    const from = callsUntil(step)
+    const to = nextStep ? callsUntil(nextStep) : Number.POSITIVE_INFINITY
     const found = calls
-      .filter(c => Date.parse(c.time) >= from && Date.parse(c.time) <= to && refusedIn(item, c))
+      .filter(c => Date.parse(c.time) > from && Date.parse(c.time) <= to && refusedIn(item, c))
       .slice(0, REFUSALS_MAX)
       .map(c => ({
-        operation: (c.actions?.[c.at ?? 0]?.action ?? c.tool).slice(0, REFUSAL_TEXT_MAX),
-        ...(c.reason ? { reason: c.reason.slice(0, REFUSAL_TEXT_MAX) } : {}),
-        ...(c.detail ? { detail: c.detail.slice(0, REFUSAL_TEXT_MAX) } : {}),
+        operation: (c.actions[c.at === NOT_RECORDED ? 0 : c.at] ?? c.tool).slice(0, REFUSAL_TEXT_MAX),
+        ...(c.reason !== NOT_RECORDED ? { reason: c.reason.slice(0, REFUSAL_TEXT_MAX) } : {}),
+        ...(c.detail !== NOT_RECORDED ? { detail: c.detail.slice(0, REFUSAL_TEXT_MAX) } : {}),
       }))
     if (found.length > 0) out[item] = found
   }

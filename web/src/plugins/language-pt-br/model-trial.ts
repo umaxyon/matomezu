@@ -34,6 +34,10 @@ export const PT_BR_MODEL_TRIAL = {
   "@matomezu/model-trial:This model is not advised": "Este modelo não é recomendado",
   "@matomezu/model-trial:The trial was cut short, so there is no score":
     "O teste foi interrompido, por isso não há pontuação",
+  "@matomezu/model-trial:The AI got other work, so the trial ended without answering for you":
+    "A IA recebeu outro trabalho, por isso o teste terminou sem responder por você",
+  "@matomezu/model-trial:The trial could not stop. Try again in a moment.":
+    "Não foi possível parar o teste. Tente novamente em instantes.",
   "@matomezu/model-trial:You stopped the trial": "Você interrompeu o teste",
   "@matomezu/model-trial:The window that ran the trial was closed or reloaded":
     "A janela que conduzia o teste foi fechada ou recarregada",

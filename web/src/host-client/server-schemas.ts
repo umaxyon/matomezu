@@ -24,7 +24,7 @@ import type {
   PluginProblems,
   UpdateStatus,
 } from "../store/host-state"
-import type { Build } from "../store/state"
+import { type Build, NOT_RECORDED, type RecordedCall } from "../store/state"
 
 // 参加者の様子の、起こす知らせの通り道（core/settings.ts の WAKE_REACH のうち none でない物。none は省いて送る）
 const LIVE_WAKE = z.enum(["reaches", "lost", "ended"] satisfies LiveWake[])
@@ -302,17 +302,28 @@ export const ParticipantLiveFieldsSchema = z.object({
   askingPermission: z.literal(true).optional(),
 })
 // AI の呼び出し 1 回（store の RecordedCall）と、recorded-call の知らせ（record は役 recorded-calls のレコードの id。call が無ければ、そのレコードが無くなった）
-const RecordedCallFieldsSchema = z.object({
-  seq: z.number().int(),
-  time: z.string(),
-  tool: z.string(),
-  read: z.string().optional(),
-  actions: z.array(z.object({ action: z.string(), on: z.unknown().optional() })).optional(),
-  outcome: z.enum(["ok", "refused", "failed"]),
-  reason: z.string().optional(),
-  detail: z.string().optional(),
-  at: z.number().int().optional(),
-})
+export const RecordedCallFieldsSchema = z
+  .object({
+    seq: z.number().int(),
+    time: z.string(),
+    tool: z.string(),
+    read: z.string().optional(),
+    actions: z.array(z.object({ action: z.string() })).optional(),
+    outcome: z.enum(["ok", "refused", "failed"]),
+    reason: z.string().optional(),
+    detail: z.string().optional(),
+    at: z.number().int().optional(),
+  })
+  .transform(
+    (c): RecordedCall => ({
+      ...c,
+      read: c.read ?? NOT_RECORDED,
+      actions: (c.actions ?? []).map(a => a.action),
+      reason: c.reason ?? NOT_RECORDED,
+      detail: c.detail ?? NOT_RECORDED,
+      at: c.at ?? NOT_RECORDED,
+    }),
+  )
 // どこかの窓が進めているレコードの id の知らせ
 export const TendedRecordsSchema = z.object({ records: z.array(z.string()) })
 export const RecordedCallSchema = z.object({ record: z.string(), call: RecordedCallFieldsSchema.optional() })

@@ -3,7 +3,7 @@ import { expect, test } from "bun:test"
 import { markOf, NO_SCORE, refusalsOf, scoreOf, verdictOf } from "../../../web/src/plugins/model-trial/grade"
 import { ITEM_RULES, refusedIn, TRIAL_ITEMS, type TrialItem } from "../../../web/src/plugins/model-trial/items"
 import type { TrialProgress, TrialRun } from "../../../web/src/plugins/model-trial/trial"
-import type { RecordedCall } from "../../../web/src/store/state"
+import { NOT_RECORDED, type RecordedCall } from "../../../web/src/store/state"
 
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 23, 0, minute)).toISOString()
 const NOTE_READ = "@matomezu/base:note-read"
@@ -29,6 +29,11 @@ const call = (part: Partial<RecordedCall>): RecordedCall => ({
   time: at(0),
   tool: "perform",
   outcome: "refused",
+  read: NOT_RECORDED,
+  actions: [],
+  reason: NOT_RECORDED,
+  detail: NOT_RECORDED,
+  at: NOT_RECORDED,
   ...part,
 })
 
@@ -71,11 +76,11 @@ test("課題まで通っても、できない項目があればつまずいた�
 })
 
 test("断りは、その項目の操作だけを数える。並べた perform は断られたアクションだけを見る", () => {
-  const asked = [{ action: "@matomezu/workroom-note:note-line-add" }, { action: NOTE_READ }]
+  const asked = ["@matomezu/workroom-note:note-line-add", NOTE_READ]
   expect(refusedIn("message", call({ actions: asked, at: 1 }))).toBe(true)
   expect(refusedIn("message", call({ actions: asked, at: 0 }))).toBe(false)
-  expect(refusedIn("message", call({ actions: [{ action: NOTE_READ }], outcome: "ok" }))).toBe(false)
-  expect(refusedIn("message", call({ actions: [{ action: NOTE_READ }], outcome: "failed" }))).toBe(false)
+  expect(refusedIn("message", call({ actions: [NOTE_READ], outcome: "ok" }))).toBe(false)
+  expect(refusedIn("message", call({ actions: [NOTE_READ], outcome: "failed" }))).toBe(false)
   expect(refusedIn("message", call({ tool: "actions" }))).toBe(false)
   // MCP が形を断った perform は、perform で行う項目だけに数える
   expect(refusedIn("message", call({}))).toBe(true)
@@ -83,14 +88,15 @@ test("断りは、その項目の操作だけを数える。並べた perform �
   expect(refusedIn("reply", call({ tool: "send_message" }))).toBe(true)
 })
 
-test("断りは、頼んでからできるまでの間の物を、5 つまで拾う", () => {
+test("断りは、頼んでから次の項目を頼むまでの間の物を（呼び出しの時計だけで比べて）、5 つまで拾う", () => {
   const progress: TrialProgress = {
-    record: { askedAt: at(2), doneAt: at(4) },
-    close: { askedAt: at(5) },
+    // 頼んだ時点は窓の時計なので、呼び出しの時計とずれていてよい
+    record: { askedAt: at(40), doneAt: at(44), afterCall: at(2) },
+    close: { askedAt: at(45), afterCall: at(4) },
   }
   const refused = (minute: number, reason: string) =>
-    call({ time: at(minute), actions: [{ action: TICKET_UPDATE }], at: 0, reason, detail: "d" })
-  expect(refusalsOf(progress, [refused(1, "early"), refused(3, "bad-args"), refused(6, "late")])).toEqual({
+    call({ time: at(minute), actions: [TICKET_UPDATE], at: 0, reason, detail: "d" })
+  expect(refusalsOf(progress, [refused(2, "early"), refused(3, "bad-args"), refused(6, "late")])).toEqual({
     record: [{ operation: TICKET_UPDATE, reason: "bad-args", detail: "d" }],
   })
   expect(

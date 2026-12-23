@@ -34,6 +34,10 @@ export const ES_MODEL_TRIAL = {
   "@matomezu/model-trial:This model is not advised": "Este modelo no es recomendable",
   "@matomezu/model-trial:The trial was cut short, so there is no score":
     "La prueba se interrumpió, así que no hay puntuación",
+  "@matomezu/model-trial:The AI got other work, so the trial ended without answering for you":
+    "La IA recibió otro trabajo, así que la prueba terminó sin responder por usted",
+  "@matomezu/model-trial:The trial could not stop. Try again in a moment.":
+    "No se pudo detener la prueba. Inténtelo de nuevo en un momento.",
   "@matomezu/model-trial:You stopped the trial": "Usted detuvo la prueba",
   "@matomezu/model-trial:The window that ran the trial was closed or reloaded":
     "La ventana que llevaba la prueba se cerró o se recargó",

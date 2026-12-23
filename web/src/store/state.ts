@@ -129,17 +129,19 @@ export interface ParticipantLive {
   readonly askingPermission?: true
 }
 
+// 呼び出しの記録に、その値が無い（読む呼び出しでない・断られていない など）
+export const NOT_RECORDED: unique symbol = Symbol("not recorded")
 // AI の MCP 公開ツールの呼び出し 1 回と、その結末（常駐の recorded_calls.go）
 export interface RecordedCall {
   readonly seq: number // 常駐が振る番号（常駐を起動し直すと 1 から）
   readonly time: string
   readonly tool: string
-  readonly read?: string // 読んだ先（読む呼び出しだけ）
-  readonly actions?: readonly { readonly action: string; readonly on?: unknown }[] // perform で頼んだアクション（引数の中身は無い）
+  readonly read: string | typeof NOT_RECORDED // 読んだ先（読む呼び出しだけ）
+  readonly actions: readonly string[] // perform で頼んだアクションの id（perform でないか、分からなければ空）
   readonly outcome: "ok" | "refused" | "failed" // 通った・呼び方への断り・matomezu の側の失敗
-  readonly reason?: string
-  readonly detail?: string
-  readonly at?: number // 並べて頼んだアクションのうち、断られた物の番号
+  readonly reason: string | typeof NOT_RECORDED
+  readonly detail: string | typeof NOT_RECORDED
+  readonly at: number | typeof NOT_RECORDED // 並べて頼んだアクションのうち、断られた物の番号
 }
 
 // 会話の今のコンテキストの量（used）と、棒の自動設定で使う上限（aiScale。自動圧縮の設定、AI の上限、共通の目安 250K の順）。どちらもトークン

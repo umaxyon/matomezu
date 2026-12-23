@@ -1,4 +1,4 @@
-// 試験を最初から最後まで: 進行係の手（nextMove と手順）と、頼まれた事をする AI のアクションを、同じ世界に交互に行う
+// 試験を最初から最後まで: 試験を進める窓の手（nextMove と手順）と、頼まれた事をする AI のアクションを、同じ世界に交互に行う
 import { expect, test } from "bun:test"
 import { type Actor, USER } from "../../../web/src/core/actor"
 import { performBulk } from "../../../web/src/core/bulk"
@@ -6,7 +6,7 @@ import { backyardIdOf } from "../../../web/src/core/folders"
 import type { World } from "../../../web/src/core/perform-world"
 import { recordAnnotationsIn } from "../../../web/src/core/record-annotation"
 import { REMOVED, withCounters, withRecords } from "../../../web/src/core/records"
-import { type BulkStep, NO_ON, type RecordedCall } from "../../../web/src/plugin-api"
+import { type BulkStep, NO_ON, NOT_RECORDED, type RecordedCall } from "../../../web/src/plugin-api"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { markOf, refusalsOf, scoreOf, verdictOf } from "../../../web/src/plugins/model-trial/grade"
 import { TRIAL_ITEMS } from "../../../web/src/plugins/model-trial/items"
@@ -17,10 +17,9 @@ import {
   moveSteps,
   prepareSteps,
   roomRecordsOf,
-  TICKET,
 } from "../../../web/src/plugins/model-trial/steps"
 import { logMarkOf } from "../../../web/src/plugins/model-trial/tasks"
-import { RESULT, TRIAL, type Trial, type TrialResult } from "../../../web/src/plugins/model-trial/trial"
+import { RESULT, TICKET, TRIAL, type Trial, type TrialResult } from "../../../web/src/plugins/model-trial/trial"
 import { ai } from "../../project-world"
 import { CORE_CATALOG, libraryWith } from "../../support"
 
@@ -52,6 +51,13 @@ function trialWorld() {
   let ids = 0
   let clock = Date.parse("2026-12-23T00:00:00.000Z")
   let calls: RecordedCall[] = []
+  const none = {
+    read: NOT_RECORDED,
+    actions: [],
+    reason: NOT_RECORDED,
+    detail: NOT_RECORDED,
+    at: NOT_RECORDED,
+  } as const
   const sent: Payload[] = []
   // steps を 1 つのバルクで行い、結果を世界に重ねる（received は、レシーバーに届いた 1 通）
   const run = (actor: Actor, steps: readonly Step[], received?: object) => {
@@ -129,18 +135,19 @@ function trialWorld() {
   const aiDoes = (step: Step, received?: object) => {
     const done = run(ai(workroom), [step], received)
     calls.push({
+      ...none,
       seq: calls.length + 1,
       time: new Date(clock).toISOString(),
       tool: received ? "send_message" : "perform",
-      ...(received ? {} : { actions: [{ action: step.action }] }),
+      ...(received ? {} : { actions: [step.action] }),
       outcome: done.ok ? "ok" : "refused",
       ...(done.ok ? {} : { reason: done.reason, detail: done.detail, at: 0 }),
     })
     return done
   }
   const aiReads = (tool: string, path: string) =>
-    calls.push({ seq: calls.length + 1, time: new Date(clock).toISOString(), tool, read: path, outcome: "ok" })
-  // 進行係の 1 手
+    calls.push({ ...none, seq: calls.length + 1, time: new Date(clock).toISOString(), tool, read: path, outcome: "ok" })
+  // 窓の 1 手
   const move = (): NextMove => {
     const next = nextMove(trial(), sight())
     if (next.kind === "answer") {
@@ -159,8 +166,15 @@ function trialWorld() {
         ),
       )
     } else if (next.kind === "end")
-      must(USER, cleanupSteps(trial(), read, { refusals: refusalsOf(trial().progress, calls), clear: true }))
-    else if (next.kind !== "wait") must(USER, moveSteps(trial(), next))
+      must(
+        USER,
+        cleanupSteps(trial(), read, {
+          refusals: refusalsOf(trial().progress, calls),
+          clear: true,
+          ...(next.interrupted === undefined ? {} : { interrupted: next.interrupted }),
+        }),
+      )
+    else if (next.kind !== "wait") must(USER, moveSteps(trial(), next, calls))
     return next
   }
   return {
@@ -225,7 +239,7 @@ function good(x: ReturnType<typeof trialWorld>, item: string) {
   }
 }
 
-// 終わるまで流し、進行係の手の並びを返す
+// 終わるまで流し、窓の手の並びを返す
 function play(x: ReturnType<typeof trialWorld>, does: (item: string, kind: "ask" | "nudge") => void): string[] {
   const moves: string[] = []
   for (let n = 0; n < 200; n++) {
@@ -322,4 +336,32 @@ test("返信は、待っている間に、試験を受けている AI から 1 �
   expect(reply(ai(x.workroom))).toBe(true)
   expect(x.trial().progress.reply?.doneAt).toBeDefined()
   expect(reply(ai(x.workroom))).toBe(false)
+})
+
+test("試験の途中にほかの作業が入ったら、その問いに答えず、シートも控えも残して終える", () => {
+  const x = trialWorld()
+  while (x.move().kind !== "ask");
+  good(x, "desk")
+  x.must(USER, [
+    { action: "@matomezu/taskboard:project-add", args: { name: "本物" } },
+    {
+      action: "@matomezu/taskboard:ticket-add",
+      args: { name: "本物の作業", body: "", assignees: [x.workroom] },
+      fill: [
+        { into: "args.project", result: 0, path: "project" },
+        { into: "args.lane", result: 0, path: "lanes.1.id" },
+      ],
+    },
+  ])
+  const real = Object.values(x.table(TICKET)).find(t => (t as { name: string }).name === "本物の作業") as { id: string }
+  x.must(ai(x.workroom), [{ action: "@matomezu/taskboard:ticket-start", args: {}, on: { record: real.id } }])
+  const room = () => x.table(B("workroom"))[x.workroom] as { work?: { id: string } }
+  expect(room().work?.id).toBe(real.id)
+  good(x, "question")
+  expect(x.move()).toEqual({ kind: "end", interrupted: "other-work" })
+  expect(resultOf(x).interrupted).toBe("other-work")
+  const sheets = Object.values(x.table(B("answer-sheet"))) as { state: string }[]
+  expect(sheets.map(s => s.state)).toEqual(["answering"])
+  expect(room().work?.id).toBe(real.id)
+  expect(Object.keys(x.table(TICKET))).toEqual([real.id])
 })

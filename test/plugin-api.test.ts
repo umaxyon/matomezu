@@ -107,6 +107,7 @@ test("matomezu が出す名前", () => {
     "NOT_IN_LIBRARY",
     "NOT_MADE",
     "NOT_REQUESTED",
+    "NOT_RECORDED",
     "NOT_SET",
     "NOT_STALLED",
     "NOT_TITLED",

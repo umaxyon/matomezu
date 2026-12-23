@@ -47,6 +47,14 @@ export const MODEL_TRIAL_MESSAGES = defineMessages({
     en: "The trial was cut short, so there is no score",
     ja: "途中で終わったので、点はありません",
   },
+  "The AI got other work, so the trial ended without answering for you": {
+    en: "The AI got other work, so the trial ended without answering for you",
+    ja: "AI にほかの作業が入ったので、代わりに答えずに終えました",
+  },
+  "The trial could not stop. Try again in a moment.": {
+    en: "The trial could not stop. Try again in a moment.",
+    ja: "試験をやめられませんでした。少し待ってから、もう一度押してください。",
+  },
   "You stopped the trial": { en: "You stopped the trial", ja: "あなたが試験をやめました" },
   "The window that ran the trial was closed or reloaded": {
     en: "The window that ran the trial was closed or reloaded",
