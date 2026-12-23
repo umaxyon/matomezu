@@ -71,6 +71,9 @@ func (h *Hub) Join(owner string) *client {
 	if len(h.pending) > 0 {
 		h.send(c.conn, "pending-messages", h.pendingListHeld())
 	}
+	if asks := h.permissionAsksLocked(); len(asks) > 0 {
+		h.send(c.conn, "permission-asks", asks)
+	}
 	return c
 }
 
@@ -397,6 +400,7 @@ func (h *Hub) CloseAll() {
 	for l := range h.wakeLines {
 		h.closeWakesLocked(l)
 	}
+	h.endAllWaitsLocked()
 }
 
 // broadcast は全部の窓に知らせる（ビジターの窓には届かない。h.mu を持って呼ぶ）
