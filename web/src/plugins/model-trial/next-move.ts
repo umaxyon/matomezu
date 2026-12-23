@@ -3,10 +3,14 @@ import { NOT_RECORDED, type RecordedCall } from "../../plugin-api"
 import { TRIAL_ITEMS, type TrialItem } from "./items"
 import { isRevised, logMarkOf } from "./tasks"
 import { type INTERRUPTIONS, isSwitched, type Running, type Trial } from "./trial"
+import type { WorkflowSteps } from "./workflow-part"
 
 // 催促するまでの時間と、催促してから諦めるまでの時間（ms）
 const ITEM_TIMES = { nudge: 90_000, giveUp: 90_000 }
 const REVISION_TIMES = { nudge: 240_000, giveUp: 360_000 }
+// ワークフローの試験で、手が止まったと見なす時間（催促するまでも、催促してから諦めるまでも）と、全体の上限
+const QUIET_MS = 150_000
+const WORKFLOW_MAX_MS = 1_200_000
 
 // 窓から見える、試験の今の様子
 export interface TrialSight {
@@ -17,6 +21,8 @@ export interface TrialSight {
   body: string | undefined // 試験のチケットの本文（チケットが無ければ undefined）
   notes: readonly { readAt?: string | undefined }[] // チケットに付けた伝言
   calls: readonly RecordedCall[]
+  quietSince: number // AI の最後の呼び出しが窓に届いた時点（まだ無ければ、窓が試験を進め始めた時点。ms）
+  completed: boolean // 試験のチケットが完了しているか
   work: "trial" | "other" | "none" // ワークルームの今の作業: 試験のチケット・ほかの作業・無い（AI がチケットを完了したか、手放した）
   sheets: readonly { id: string; state: string }[] // ワークルームのアンサーシート
   receipts: readonly { id: string; submittedAt: string }[] // ワークルームのアンサー控え
@@ -29,6 +35,8 @@ export type NextMove =
   | { kind: "nudge"; item: TrialItem; revise?: string }
   | { kind: "done"; item: TrialItem }
   | { kind: "answer"; sheet: string }
+  | { kind: "urge" } // ワークフローの試験で、続きを頼む
+  | { kind: "report" } // ワークフローの試験で、AI の報告と作った物を残す
   | { kind: "end"; interrupted?: (typeof INTERRUPTIONS)[number] }
 
 // 試験を始めたあとに開いた、答えを待っているシート
@@ -88,13 +96,17 @@ function askNext(item: TrialItem, sight: TrialSight): NextMove {
 
 export function nextMove(trial: Trial, sight: TrialSight): NextMove {
   if (!sight.here) return { kind: "end", interrupted: "participant-left" }
-  if (sight.work === "other") return { kind: "end", interrupted: "other-work" }
+  // ワークフローの試験では、完了してすぐ次の作業を受けた AI の報告も取る
+  const finished = trial.workflow !== undefined && (sight.completed || trial.workflow.steps.finished !== undefined)
+  if (sight.work === "other" && !finished) return { kind: "end", interrupted: "other-work" }
   if (isSwitched(trial, sight.running)) return { kind: "end", interrupted: "model-changed" }
   // 試験のチケットを利用者が消した
   if (sight.body === undefined) return { kind: "end", interrupted: "stopped" }
   // 今の作業が試験のチケットでなければ、答えを待つシートは試験の物と限らないので、答えない
   const sheet = sight.work === "trial" ? openSheetsOf(trial, sight)[0] : undefined
   if (sheet) return { kind: "answer", sheet: sheet.id }
+
+  if (trial.workflow) return nextWorkflowMove(trial.startedAt, trial.workflow.steps, sight)
 
   // 項目は順に頼むので、頼んだ数の 1 つ前が、今の項目
   const at = TRIAL_ITEMS.filter(i => trial.progress[i] !== undefined).length - 1
@@ -122,4 +134,19 @@ export function nextMove(trial: Trial, sight: TrialSight): NextMove {
   const before = TRIAL_ITEMS[at - 1]
   if (before && trial.progress[before]?.doneAt === undefined) return { kind: "end" }
   return goOn
+}
+
+// ワークフローの試験の次の一手: 何をするかは頼まず、AI がチケットを進めるのを待つ。OK を求めるか、自分で完了したら終わり。
+// 時間切れや、手が止まったまま終えるときも、作った物は残す（report）
+function nextWorkflowMove(startedAt: string, steps: WorkflowSteps, sight: TrialSight): NextMove {
+  if (steps.finished) return { kind: "end" }
+  if (sight.completed || askingIn(sight) !== undefined) return { kind: "report" }
+  if (sight.work === "none") return { kind: "report" }
+  if (sight.now - Date.parse(startedAt) >= WORKFLOW_MAX_MS) return { kind: "report" }
+  const nudgedAt = Date.parse(steps.nudges.at(-1)?.at ?? startedAt)
+  const answeredAt = Date.parse(steps.asked?.at ?? startedAt)
+  if (sight.now - Math.max(sight.quietSince, nudgedAt, answeredAt) < QUIET_MS) return { kind: "wait" }
+  // 催促は、質問の前と後に 1 度ずつ
+  if (steps.nudges.length === 0 || nudgedAt < answeredAt) return { kind: "urge" }
+  return sight.blocked || sight.calls.length === 0 ? { kind: "end", interrupted: "environment" } : { kind: "report" }
 }
