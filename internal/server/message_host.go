@@ -78,25 +78,25 @@ func (h *Hub) hostMessageLineHeld(m engine.HostMessage, asUser bool) string {
 // deliverHost は、常駐メッセージ e を送り先の参加者のキューに入れる（h.mu を持って呼ぶ。書き込みのあとに呼ぶ）
 func (h *Hub) deliverHost(e hostEnvelope) {
 	m := h.replaceHostHeld(e.participant, e.message)
-	h.enqueueWake(wakeItem{participant: e.participant, kind: wakeHost, line: h.hostMessageLineHeld(m, e.asUser), ifReplaced: ifReplaced{Plugin: m.Plugin, Text: m.IfReplaced}})
+	h.enqueueWake(wakeItem{participant: e.participant, kind: wakeHost, line: h.hostMessageLineHeld(m, e.asUser), ifReplaced: ifReplaced{Plugin: m.Plugin, IfReplaced: m.IfReplaced}})
 }
 
-// ifReplaced は、常駐メッセージの後の 1 通が代わったときに残す文 Text と、書いたプラグイン Plugin（Text が空なら、代わらない 1 通）
+// ifReplaced は、常駐メッセージの後の 1 通が代わったときに残す物と、書いたプラグイン Plugin
 type ifReplaced struct {
 	Plugin string `json:"plugin"`
-	Text   string `json:"text"`
+	engine.IfReplaced
 }
 
 // replaceHostHeld は、参加者 id へ渡す常駐メッセージ m が代わる、キューの前の 1 通を外し、残す文を m の本文と IfReplaced の前に置いて返す（h.mu を持って呼ぶ）。
 // 渡している途中の物（通り道に貸した・呼び出しの結果に載せて確かめている）は、渡せずに戻ったら捨てるよう印を付ける。渡せたかがまだ分からないので、残す文はそれからも取る
 func (h *Hub) replaceHostHeld(id string, m engine.HostMessage) engine.HostMessage {
-	if m.IfReplaced == "" {
+	if m.IfReplaced.Text == "" {
 		return m
 	}
 	var kept []wakeItem
 	var past []string
 	for _, it := range h.wakeQueue[id] {
-		if it.ifReplaced.Text == "" || it.ifReplaced.Plugin != m.Plugin || it.superseded {
+		if it.ifReplaced.Text == "" || it.ifReplaced.Plugin != m.Plugin || it.ifReplaced.About != m.IfReplaced.About || it.superseded {
 			kept = append(kept, it)
 			continue
 		}
@@ -111,7 +111,7 @@ func (h *Hub) replaceHostHeld(id string, m engine.HostMessage) engine.HostMessag
 	}
 	h.putWakesLocked(id, kept)
 	before := strings.Join(past, " ") + " "
-	m.Text, m.IfReplaced = before+m.Text, before+m.IfReplaced
+	m.Text, m.IfReplaced.Text = before+m.Text, before+m.IfReplaced.Text
 	return m
 }
 
