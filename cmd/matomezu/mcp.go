@@ -48,8 +48,8 @@ type mcpCmd struct {
 	AiUi string `kong:"-"`
 	// StoppedFix は、join のときに、AI のプログラムがその会話の matomezu の部品を止めているかを見る（clients の部品の事情を、AI のプログラムごとのコマンドが入れる。nil なら見ない）
 	StoppedFix func(session string) string `kong:"-"`
-	// ReopenInRun は、join のときに、その会話の AI のプログラムを matomezu run で開き直してもらうかを見る（mcp.Joining.ReopenInRun。AI のプログラムごとのコマンドが入れる。nil なら見ない）
-	ReopenInRun func(session string) string `kong:"-"`
+	// RefuseJoin は、join のときに、AI のプログラムの開き方のために断るかを見る（mcp.Joining.Refuse。AI のプログラムごとのコマンドが入れる。nil なら見ない）
+	RefuseJoin func(session string) *mcp.JoinRefusal `kong:"-"`
 	// Experimental は、AI のプログラムごとの口の名乗り（mcp.Options.Experimental。AI のプログラムごとのコマンドが入れる）
 	Experimental map[string]any `kong:"-"`
 }
@@ -83,7 +83,7 @@ func (c *mcpCmd) Run() error {
 	return mcp.Serve(os.Stdin, os.Stdout, &httpAPI{s: s, reconnect: func() (*home.Server, error) { return ensure(h, c.serverFlags) }, titled: newTitleWriter(renameAdeHere)}, mcp.Options{
 		Version:      version,
 		Experimental: c.Experimental,
-		Joining:      mcp.Joining{Env: envName(), AdeWorkspace: c.AdeWorkspace, AiUi: c.AiUi, StoppedFix: c.StoppedFix, ReopenInRun: c.ReopenInRun},
+		Joining:      mcp.Joining{Env: envName(), AdeWorkspace: c.AdeWorkspace, AiUi: c.AiUi, StoppedFix: c.StoppedFix, Refuse: c.RefuseJoin},
 		Branch:       gitBranch,
 		Host:         host,
 		HostSpace:    hostSpace(host),
