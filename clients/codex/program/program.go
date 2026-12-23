@@ -4,6 +4,7 @@ package program
 
 import (
 	"bufio"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -21,6 +22,21 @@ const JoinedMax = 9000
 
 // MetaModel は、Codex が MCP のツールの呼び出しの _meta に添えるモデルの置き場所（matomezu mcp --meta-model の値。JSON Pointer）
 const MetaModel = "/x-codex-turn-metadata/model"
+
+// UserTurn は、Codex が MCP のツールの呼び出しに添えた _meta から、利用者の入力（matomezu run が打った文も）で始まったターンの id を読む。
+// ほかの物が始めたターン（目標の続きなど）は、話しかけのフックが走らないので空
+func UserTurn(meta []byte) string {
+	var m struct {
+		Turn struct {
+			ID      string `json:"turn_id"`
+			Trigger string `json:"turn_trigger"`
+		} `json:"x-codex-turn-metadata"`
+	}
+	if json.Unmarshal(meta, &m) != nil || m.Turn.Trigger != "user" {
+		return ""
+	}
+	return m.Turn.ID
+}
 
 // MetaOwnSession は、Codex が MCP のツールの呼び出しの _meta に添える、呼び出した会話自身の id の置き場所（JSON Pointer。サブエージェントの呼び出しなら、一番上の会話の id（/sessionId）と違う）
 const MetaOwnSession = "/threadId"

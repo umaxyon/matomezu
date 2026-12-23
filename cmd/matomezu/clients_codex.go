@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"github.com/umaxyon/matomezu/clients/agentio"
 	codexdeliver "github.com/umaxyon/matomezu/clients/codex/deliver"
@@ -96,36 +97,36 @@ func codexTrustUpdatedHooks(executable, bundle string, yes bool) string {
 	content, err := codexprogram.BundleHash(bundle)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "matomezu could not read its plugin for Codex:", err)
-		return codexprogram.ReapproveText
+		return codexprogram.ReapproveText()
 	}
 	request := codexSettingsRequest(executable)
 	params, err := codexprogram.HooksListParams()
 	if err != nil {
-		return codexprogram.ReapproveText
+		return codexprogram.ReapproveText()
 	}
 	list, err := request("hooks/list", params)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "matomezu could not read its hooks in Codex:", err)
-		return codexprogram.ReapproveText
+		return codexprogram.ReapproveText()
 	}
 	edits, foreign, err := codexprogram.ChangedHooks(list, content)
 	switch {
 	case err != nil:
 		fmt.Fprintln(os.Stderr, "matomezu could not read its hooks in Codex:", err)
-		return codexprogram.ReapproveText
+		return codexprogram.ReapproveText()
 	case foreign:
-		return fmt.Sprintf(codexprogram.ForeignText, bundle) + " " + codexprogram.ReapproveText
+		return fmt.Sprintf(codexprogram.ForeignText, bundle) + " " + codexprogram.ReapproveText()
 	case len(edits) == 0:
 		return ""
 	}
 	if !yes && !askYes(codexprogram.AskText) {
-		return codexprogram.ReapproveText
+		return codexprogram.ReapproveText()
 	}
 	if _, err := request("config/batchWrite", codexprogram.TrustParams(edits)); err != nil {
 		fmt.Fprintln(os.Stderr, "matomezu could not trust its hooks in Codex:", err)
-		return codexprogram.ReapproveText
+		return codexprogram.ReapproveText()
 	}
-	return codexprogram.TrustedText
+	return codexprogram.TrustedText()
 }
 
 // codexSettingsRequest は、Codex の app-server に頼みを 1 つ送る物: 会話を持つ app-server（CODEX_HOME の制御ソケット）があればそこへ、無ければ立てた app-server へ
@@ -174,8 +175,11 @@ func codexHooksStoppedFix(thread string) string {
 		if !codexOwnServerHooksStopped(host) {
 			return ""
 		}
+		if runSocket() != "" {
+			return codexprogram.StoppedFixInRun(thread)
+		}
 		if codexAtTerminal() {
-			return codexprogram.StoppedFix // 共有の常駐を使わない端末の Codex（matomezu run の中など）
+			return codexprogram.StoppedFix // matomezu run の外で、共有の常駐を使わない端末の Codex
 		}
 		return codexprogram.StoppedFixOwnServer
 	}
@@ -197,6 +201,20 @@ func codexHooksStoppedFix(thread string) string {
 		return ""
 	}
 	return codexprogram.StoppedFix
+}
+
+// codexStoppedInTurn は、matomezu run の中の Codex が、呼び出し（_meta が meta）のターンで matomezu のフックを動かしていないときの、利用者が直す操作を返す関数（動かしたか分からなければ空。中でなければ nil）。
+// 承認し直したあとも、開いていた会話だけは止まったままになり、設定を読む app-server に訊いても分からないので、そのターンのフックを matomezu run が聞いたかで見る
+func codexStoppedInTurn(run runPlace) func(session string, meta json.RawMessage) string {
+	if run.socket == "" {
+		return nil
+	}
+	return func(session string, meta json.RawMessage) string {
+		if turn := codexprogram.UserTurn(meta); turn == "" || !run.missed(turn) {
+			return ""
+		}
+		return codexprogram.StoppedFixInRun(session)
+	}
 }
 
 // codexHooksLimit は、join の答えに添えるフックの様子を、立てた app-server に訊くのを待つ上限（join の答えを長く待たせない）
@@ -233,10 +251,11 @@ func (codexMCPCmd) Run() error {
 	if root := codexDev(); root != "" {
 		c.serverFlags = devServerFlags(root)
 	}
+	c.StoppedInTurn = codexStoppedInTurn(run)
 	c.RefuseJoin = codexRefuseJoin(codexprogram.Home(), outsideRun(), codexAtTerminal)
 	if run.host != "" {
 		// 開き直した会話には、最初のターンまでフックが来ない。matomezu run に Codex のプロセス id を知らせ、どの会話かを調べさせる（ptyrun.Options.Reopened）
-		go run.notify(string(ptyrun.EventOther), "")
+		go run.notify(string(ptyrun.EventOther), "", "")
 	}
 	return c.Run()
 }
@@ -322,7 +341,7 @@ func (codexStopCmd) Run() error {
 	hook.Effort = codexprogram.Effort(hook.TranscriptPath)
 	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
 	_, _ = os.Stdout.Write(endCodexTurn(event, keepable, refreshable, codexTurnEnd{
-		notify: func(event string) { run.notify(event, hook.SessionID) },
+		notify: func(event string) { run.notify(event, hook.SessionID, hook.TurnID) },
 		keep: func() []byte {
 			var keep bytes.Buffer
 			blockForHandoff(&keep, hook, runningAPI("api/ai/handoff-due"), agentio.KeepTurnGoing)
@@ -392,7 +411,7 @@ func (codexContextUseCmd) Run() error {
 		return nil
 	}
 	run := findRun()
-	run.notify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID)
+	run.notify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID, hook.TurnID)
 	if hook.HookEventName == codexprogram.PermissionRequestName && codexprogram.AutoReviewed(hook.TranscriptPath) {
 		// 問いには Codex の自動の判定が答え、利用者の画面には出ない（鳥に許可待ちの印を出さない）
 		return nil
@@ -437,7 +456,7 @@ func codexPermission(hook hookInput, run runPlace) {
 	}()
 	if waitPermission(ctx, os.Stdout, hook, call, permissionAPI()) {
 		// 端末に問いは出ない。matomezu run に、キーを問いへの答えと見るのをやめさせる
-		run.notify(codexprogram.RunEventTool, hook.SessionID)
+		run.notify(codexprogram.RunEventTool, hook.SessionID, hook.TurnID)
 	}
 }
 
@@ -466,7 +485,7 @@ func (codexPromptCmd) Run(call partCall) error {
 		refresh:   run.refreshModes(),
 		joinedMax: codexprogram.JoinedMax,
 		seen: func(hook hookInput) {
-			run.notify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID)
+			run.notify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID, hook.TurnID)
 		},
 	})
 	return nil
@@ -480,7 +499,7 @@ func (codexModelCmd) Run() error {
 	codexDev()
 	hook := stdinHook()
 	run := findRun()
-	run.notify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID)
+	run.notify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID, hook.TurnID)
 	hook.Host = codexHookHost(run)
 	hookModel(hook)
 	hook.ChecksReplies = true
