@@ -46,7 +46,52 @@ import { TOUR_UI } from "./tour/ui"
 import { WORKFLOW_UI } from "./workflow/ui"
 
 // 画面の並び。土台の言語（英語・日本語）のほかの言語パックは、自分の名前と説明・システムフォルダの名前のほかの訳を持たず、builtinsIn が使う言語の訳だけを読み込んで入れる
-export const BUILTIN_UI = [
+// 型も 1 つずつ名前で書く（書かないと、全部のプラグインの型が 1 つに展開され、プラグイン SDK の型の書き出しが長さの上限を超える）
+export const BUILTIN_UI: readonly [
+  typeof BASE_UI,
+  typeof CONTROL_CENTER_UI,
+  typeof PAPER_UI,
+  typeof BOX_UI,
+  typeof LIST_UI,
+  typeof LINE_UI,
+  typeof CLASS_ER_UI,
+  typeof SHAPE_UI,
+  typeof ART_UI,
+  typeof SERVICE_ICON_UI,
+  typeof AWS_ICONS_UI,
+  typeof RATING_UI,
+  typeof BUNDLED_IMAGE_UI,
+  typeof SCRAP_BOX_UI,
+  typeof SLIDE_UI,
+  typeof DRAWING_UI,
+  typeof FLOWCHART_UI,
+  typeof TREE_UI,
+  typeof SEQUENCE_UI,
+  typeof DIR_UI,
+  typeof MARKDOWN_UI,
+  typeof HTML_UI,
+  typeof QUESTION_UI,
+  typeof SLIDE_PAGE_UI,
+  typeof IMAGE_UI,
+  typeof DATA_UI,
+  typeof RELEASE_NOTES_UI,
+  typeof WORKROOM_NOTE_UI,
+  typeof PROJECT_GLOSSARY_UI,
+  typeof WORKFLOW_UI,
+  typeof TASKBOARD_UI,
+  typeof NETWORK_UI,
+  typeof EMOJI_UI,
+  typeof TOUR_UI,
+  typeof MANUAL_UI,
+  typeof FAVORITES_UI,
+  typeof LANGUAGE_DE_UI,
+  typeof LANGUAGE_KO_UI,
+  typeof LANGUAGE_ZH_CN_UI,
+  typeof LANGUAGE_ZH_TW_UI,
+  typeof LANGUAGE_FR_UI,
+  typeof LANGUAGE_ES_UI,
+  typeof LANGUAGE_PT_BR_UI,
+] = [
   BASE_UI,
   CONTROL_CENTER_UI,
   PAPER_UI,
@@ -90,7 +135,7 @@ export const BUILTIN_UI = [
   LANGUAGE_FR_UI,
   LANGUAGE_ES_UI,
   LANGUAGE_PT_BR_UI,
-] as const
+]
 
 // ビルトインのインスタンスの、コントロールセンター（画面の入口が読む。plugins/index.ts から読むと、全部の言語の訳が画面に入る）
 export const BUILTIN_CONTROL_CENTER = CONTROL_CENTER.id
