@@ -312,6 +312,40 @@ func TestTheConversationReopenedAfterAClearIsNotToldOfTheDeparture(t *testing.T)
 	}
 }
 
+// 移った先の会話への結果に載せた文が渡っていなくても、クリアの前の会話には伝えず、控えも見せない
+func TestAnUnheardDepartureIsNotToldToTheConversationLeftBehind(t *testing.T) {
+	t.Parallel()
+	s, _ := joinWorld(t, joinStore(t))
+	id := joinedIn(t, s.URL, "LA", "100", "S1", "ひよこ")
+	call(t, "GET", s.URL+"/api/ai/books", "", map[string]string{aiwire.HostHeader: "100", aiwire.HostSessionHeader: "S1", aiwire.SessionPidHeader: "100"})
+	talkedAs(t, s.URL, `{"sessionId":"S2","host":"100"}`)
+	checksRepliesOf(t, s.URL, "100", "S2")
+	windowPerform(t, s.URL, "@matomezu/base:participant-remove", `{}`, id)
+	told := sessionNotice(t, s.URL, "S2")
+	got := repliedOf(t, s.URL, "S2")
+	if len(got.Notices) != 1 || got.Notices[0].Text != told {
+		t.Fatalf("replied = %+v, want %q", got, told)
+	}
+	leftAlone := func(when string) {
+		t.Helper()
+		if left := repliedOf(t, s.URL, "S1"); len(left.Notices) != 0 {
+			t.Fatalf("%s: the conversation left behind is asked: %+v", when, left)
+		}
+		if out := talkedAs(t, s.URL, `{"sessionId":"S1","host":"200"}`); out.ForAI != "" {
+			t.Fatalf("%s: the conversation left behind was told: %+v", when, out)
+		}
+		if n := sessionNotice(t, s.URL, "S1"); n != "" {
+			t.Fatalf("%s: the call of the conversation left behind was told: %q", when, n)
+		}
+	}
+	leftAlone("before the answer")
+	answerReplies(t, s.URL, "S2", nil, []string{got.Notices[0].ID})
+	leftAlone("after the answer")
+	if out := talkedAs(t, s.URL, `{"sessionId":"S2","host":"100"}`); out.ForAI != told {
+		t.Fatalf("the conversation it moved to was not told again: %+v", out)
+	}
+}
+
 // 会話のクリアで移ったあと、フックより先に、また新しい会話の呼び出しがプロセス id で参加者になっていても、外れたことはその会話のターンの始まりに伝わる
 func TestTheConversationHeldByItsProgramAfterAClearIsToldOfTheDeparture(t *testing.T) {
 	t.Parallel()
