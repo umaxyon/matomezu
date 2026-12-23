@@ -1,6 +1,6 @@
 // プロジェクトのアクション。プロジェクトを作る・閉じる・開け直すは AI も行え、プロジェクトを直す（レーン・タグのプロンプトは AI への指示なので）は利用者だけ
 import { z as zod } from "zod"
-import { type ActionContext, NO_RECORD, REMOVED } from "../../../plugin-api"
+import { type ActionContext, isUser, NO_RECORD, REMOVED } from "../../../plugin-api"
 import { type Records, readRecord } from "../by"
 import { kit } from "../kit"
 import {
@@ -57,7 +57,7 @@ function prefixesTaken(ctx: Records, prefix: string, story: string, except?: str
 // 新しいプロジェクト（雛形のレーンとタグを、アクターの言語で入れた物）。プレフィクスが空いているかは、呼ぶ側が確かめる
 export const newProject = (
   ctx: Pick<ActionContext, "newId" | "catalog" | "lang">,
-  given: Pick<Project, "name" | "prefix" | "storyPrefix">,
+  given: Pick<Project, "name" | "prefix" | "storyPrefix" | "trial">,
 ): Project => ({
   id: ctx.newId(),
   name: given.name,
@@ -65,13 +65,14 @@ export const newProject = (
   closed: false,
   ...templateOf(sayIn(ctx.catalog.messages, ctx.lang), ctx.newId),
   storyPrefix: given.storyPrefix,
+  ...(given.trial ? { trial: given.trial } : {}),
 })
 
 export const PROJECT_ADD = kit.defineAction({
   id: "project-add",
   title: "add project",
   aiDescription:
-    "Add a project (a task board) with the lanes and the ticket tags of the template: to do, in progress and done, the tags task and bug, each with a prompt. name is up to 30 characters. prefix is the head of the ticket numbers: 1 to 3 letters and at most one hyphen at the end, such as T- or ABC (when left out, the first of A-, B-, …, Z-, AA-, … that is free); not the same as another project's ticket prefix or story prefix, whatever the case. storyPrefix (one letter, the head of the story numbers such as S01; S when left out) is not the same as a project's ticket prefix, whatever the case. Returns the project's id, its prefix, and its lanes and tags as {id, name} (point at a lane or tag by its id or name; a lane named like the reserved unsorted is pointed at by its id).",
+    "Add a project (a task board) with the lanes and the ticket tags of the template: to do, in progress and done, the tags task and bug, each with a prompt. name is up to 30 characters. prefix is the head of the ticket numbers: 1 to 3 letters and at most one hyphen at the end, such as T- or ABC (when left out, the first of A-, B-, …, Z-, AA-, … that is free); not the same as another project's ticket prefix or story prefix, whatever the case. storyPrefix (one letter, the head of the story numbers such as S01; S when left out) is not the same as a project's ticket prefix, whatever the case. Returns the project's id, its prefix, and its lanes and tags as {id, name} (point at a lane or tag by its id or name; a lane named like the reserved unsorted is pointed at by its id). trial is only for the user's screen (a project of a model trial, not shown among the projects).",
   target: PROJECT.id,
   // プレフィクスを省けば、空いた物を探すのに全部のプロジェクトの索引キーを読む
   reads: args =>
@@ -82,15 +83,18 @@ export const PROJECT_ADD = kit.defineAction({
     name: zod.string().trim().min(1).max(PROJECT_NAME_MAX),
     prefix: PREFIX.optional(),
     storyPrefix: STORY_PREFIX.optional(),
+    trial: zod.literal(true).optional(),
   }),
   run: (now, args, ctx) => {
     if (now !== NO_RECORD) return { declined: "this adds a new project: leave on out" }
+    // 一覧に出ないプロジェクトを、AI には作らせない
+    if (args.trial && !isUser(ctx.actor)) return { declined: "trial is only for the user's screen: leave it out" }
     const prefix = args.prefix ?? freePrefix(prefixesRead(ctx))
     if (prefix === "") return { declined: "every prefix of up to 3 letters is used: give one" }
     const storyPrefix = args.storyPrefix ?? STORY_PREFIX_DEFAULT
     const refusal = prefixesTaken(ctx, prefix, storyPrefix)
     if (refusal !== undefined) return { declined: refusal }
-    const project = newProject(ctx, { name: args.name, prefix, storyPrefix })
+    const project = newProject(ctx, { name: args.name, prefix, storyPrefix, trial: args.trial })
     const lanes = project.lanes.flatMap(l => (l.kind === "lane" ? [{ id: l.id, name: l.name }] : []))
     const tags = project.tags.map(t => ({ id: t.id, name: t.name }))
     return { next: project, result: { project: project.id, prefix: project.prefix, lanes, tags } }

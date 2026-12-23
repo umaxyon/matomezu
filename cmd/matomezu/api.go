@@ -94,7 +94,7 @@ func (a *httpAPI) do(method, path string, body []byte, header http.Header) (json
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	out, reply, stale, err := send(a.s, method, path, body, header)
-	if stale {
+	if stale && path != aiwire.RefusedPath { // MCP の中で断った知らせのためには、常駐を立て直さない
 		s, rerr := a.reconnect()
 		if rerr != nil {
 			return nil, nil, errors.Join(err, rerr)

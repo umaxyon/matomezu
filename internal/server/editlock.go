@@ -11,12 +11,13 @@ import (
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
-// Locks は、窓が知らせた、利用者が直している物
+// Locks は、窓が知らせた、利用者が直している物と、窓が進めているレコード
 type Locks struct {
 	Edit              map[string][]string            // ページかブックの id → その中の物の id の並び
 	Records           map[string][]string            // 対象の種類の id → レコードの id の並び
 	RecordAnnotations map[string]map[string][]string // 対象の種類の id → レコードの id → アノテーションの id の並び
 	BookAnnotations   map[string][]string            // ブックかブックの外のバインダの id → アノテーションの id の並び
+	Tending           []string                       // その窓が進めているレコードの id（tending.go。編集は断らない）
 }
 
 // watched は、どこかの窓で利用者が直している物（ページかブックの id → その中の物の id。無ければ nil。h.mu を持って呼ぶ）

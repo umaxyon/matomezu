@@ -39,6 +39,7 @@ export { type AiJoinedPage, type AiWorkLibrary, type BriefingPart, joinedBriefin
 export { LISTED_WORKROOMS_SETTING } from "./listed-workrooms"
 export { myWorkdeskIn } from "./my-workdesk"
 export { JOINED_MESSAGE, PARTICIPANT, readsParticipantsIn } from "./participant-subject"
+export { aiProgramOf } from "./program"
 export { REFRESH_ASK } from "./refresh-ask"
 export { handoffDueIn, REFRESH_REQUEST } from "./refresh-request"
 export { showRefusalIn } from "./show-rule"

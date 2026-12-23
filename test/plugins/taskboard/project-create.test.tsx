@@ -22,8 +22,11 @@ afterEach(cleanup)
 const projects = (store: ReturnType<typeof renderScreen>) =>
   Object.values(store.state.getState().records[PROJECT.id] ?? {}) as { name: string; prefix: string }[]
 
-test("最初のプロジェクトを作る所は、既定の UI マッピングで参加を受け入れたときのダイアログのスロットに置く", () => {
-  expect(DEFAULT_LAYOUT.slots["@matomezu/base:participant-welcome-extras"]).toEqual([FIRST_PROJECT_WELCOME.id])
+test("最初のプロジェクトを作る所は、既定の UI マッピングで参加を受け入れたときのダイアログのスロットに、試験会場の入り口の下に置く", () => {
+  expect(DEFAULT_LAYOUT.slots["@matomezu/base:participant-welcome-extras"]).toEqual([
+    "@matomezu/model-trial:venue-welcome",
+    FIRST_PROJECT_WELCOME.id,
+  ])
 })
 
 test("ダイアログは名前が空の間は作れず、名前とプレフィクス A- で作って閉じる", async () => {

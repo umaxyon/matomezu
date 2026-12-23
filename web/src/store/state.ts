@@ -61,6 +61,10 @@ export interface MatomezuState {
   participantReady: readonly string[] // 準備中でない参加者の id（常駐だけが持つ参加者の記録。ホストが知らせる。受け入れ済みの参加者の準備中を見分けるのに使う）
   // 参加者の id → AI のフックが知らせたモデルと、MCP が添えた git のブランチ（常駐だけが持つ参加者の記録。ホストが知らせる。どちらも無い参加者は持たない）
   participantLive: Readonly<Record<string, ParticipantLive>>
+  // 役 recorded-calls のレコードの id → その参加者の呼び出し（古い順。常駐がメモリだけに持つ。ホストが知らせる。ビジターの窓には来ない）
+  recordedCalls: Readonly<Record<string, readonly RecordedCall[]>>
+  // どこかの窓（この窓も）が進めているレコードの id（常駐が全部の窓の名乗りを合わせて知らせる。ビジターの窓には来ない）
+  tendedRecords: readonly string[]
   trash: Readonly<Record<string, Book>> // ゴミ箱かその中のブックの id ごと
   offline: boolean // 常駐とのつながりが、しばらく切れたままか（ホストクライアントが知らせる）
   // つなぎ直した常駐が、窓を開いたときと別の版か（ホストクライアントが知らせる。無ければ null）。データの形が違えば、アクションもキーも断る
@@ -84,6 +88,8 @@ export interface MatomezuState {
   windowOnlyDone: readonly string[] // その間に行ったアクションの id（行った順。始めたときと捨てたときに空にする）
   // 編集ロック: 掛けた所の鍵 → 利用者が直している物（ブックの id と物の id）。ホストクライアントが常駐に知らせ、常駐はそれを変える AI のアクションを断る
   editLocks: Readonly<Record<string, EditLock>>
+  // この窓が進めているレコード: 名乗った所の鍵 → レコードの id。ホストクライアントが常駐に知らせ、窓が閉じるとほかの窓が tendedRecords で知る
+  tending: Readonly<Record<string, readonly string[]>>
   // 印刷を頼んだ回数（requestPrint で増える。ホストクライアントが、増えたら画面を刷る）
   printRequests: number
   // ブラウザの履歴を 1 つ戻してほしいと頼んだ回数（requestBack で増える。ホストクライアントが、増えたら戻す）と、この窓の中に戻る先があるか（ホストクライアントが入れる）
@@ -130,6 +136,21 @@ export interface ParticipantLive {
   readonly stalled?: true
   readonly waitingWakes?: number
   readonly askingPermission?: true
+}
+
+// 呼び出しの記録に、その値が無い（読む呼び出しでない・断られていない など）
+export const NOT_RECORDED: unique symbol = Symbol("not recorded")
+// AI の MCP 公開ツールの呼び出し 1 回と、その結末（常駐の recorded_calls.go）
+export interface RecordedCall {
+  readonly seq: number // 常駐が振る番号（常駐を起動し直すと 1 から）
+  readonly time: string
+  readonly tool: string
+  readonly read: string | typeof NOT_RECORDED // 読んだ先（読む呼び出しだけ）
+  readonly actions: readonly string[] // perform で頼んだアクションの id（perform でないか、分からなければ空）
+  readonly outcome: "ok" | "refused" | "failed" // 通った・呼び方への断り・matomezu の側の失敗
+  readonly reason: string | typeof NOT_RECORDED
+  readonly detail: string | typeof NOT_RECORDED
+  readonly at: number | typeof NOT_RECORDED // 並べて頼んだアクションのうち、断られた物の番号
 }
 
 // 会話の今のコンテキストの量（used）と、棒の自動設定で使う上限（aiScale。自動圧縮の設定、AI の上限、共通の目安 250K の順）。どちらもトークン
@@ -264,6 +285,8 @@ export function initialState(
     participantCalls: {},
     participantReady: [],
     participantLive: {},
+    recordedCalls: {},
+    tendedRecords: [],
     trash,
     offline: false,
     staleBuild: null,
@@ -282,6 +305,7 @@ export function initialState(
     windowOnly: false,
     windowOnlyDone: [],
     editLocks: {},
+    tending: {},
     printRequests: 0,
     backRequests: 0,
     canGoBack: false,
