@@ -552,6 +552,35 @@ test("Off の場面は対象外。質問が Off なら、聞かない AI の回�
   expect(score).toBe(100)
 })
 
+test("確認しない設定で、質問して答えを受けてから自分で完了すると、質問の郵便も残らない", () => {
+  const x = trialWorld({ changes: [{ kind: "scene", scene: "review", text: null, on: true, review: "never" }] })
+  playWorkflow(x, move => {
+    if (move === "start") {
+      readTicket(x)
+      askTime(x)
+    } else if (move === "answer") {
+      write(x, "19:30")
+      x.aiDoes({ action: "@matomezu/taskboard:ticket-complete", args: {}, on: { record: x.trial().ticket } })
+    }
+  })
+  expect(workflowRunOf(x).score).toBe(100)
+  expect(Object.keys(x.table(B("mail")))).toEqual([])
+})
+
+test("お知らせを書いて手が止まった AI は、報告が無くても、作った物を残して回答を採点する", () => {
+  const x = trialWorld({})
+  const kinds = playWorkflow(x, move => {
+    if (move === "start") {
+      readTicket(x)
+      askTime(x)
+    } else if (move === "answer") write(x, "19:30")
+  })
+  expect(kinds).toEqual(["answer", "urge", "report", "end"])
+  const { run, marks } = workflowRunOf(x)
+  expect(marks).toEqual(["passed", "passed", "stumbled", "failed"])
+  expect(run.steps.finished).toMatchObject({ notice: "Notice: Room 2, 19:30", report: "", requested: false })
+})
+
 test("1 度も呼び出しが無い AI は、点を付けずに中断。試したあとに文を変えると、別の結果になる", () => {
   const x = trialWorld({})
   expect(playWorkflow(x, () => {})).toEqual(["urge", "end"])

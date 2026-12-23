@@ -23,7 +23,7 @@ import { NONE_OPEN, WorkflowResults } from "./WorkflowResults"
 import styles from "./WorkflowTrial.module.css"
 import { CONDITION_WORDS, SCENE_WORDS } from "./words"
 import { WORKFLOW_TRIAL_DIALOG, type WorkflowTrialArgs } from "./workflow-dialog"
-import { CONDITIONS_MAX, type Condition, REPORT_LENGTH_MAX, TRIED_SCENES, triedIn, WORDS_MAX } from "./workflow-part"
+import { CONDITIONS_MAX, COUNT_MAX, type Condition, TRIED_SCENES, triedIn, WORDS_MAX } from "./workflow-part"
 import { isResultOfWorkflowTrial, lastConditionsOf, workflowRowsOf } from "./workflow-rows"
 
 export function WorkflowTrialButton({
@@ -57,7 +57,9 @@ export function WorkflowTrialDialog({ args: { project }, onClose }: DialogProps<
   const [edited, setConditions] = useState<readonly Condition[]>()
   const chosen = chosenOf(candidates, trials, picked)
   const trial = chosen === NOBODY ? undefined : trials.find(x => x.participant === chosen.participant)
-  const conditions = trial?.workflow?.conditions ?? edited ?? lastConditionsOf(results)
+  // 選んでいる AI が、ほかのプロジェクトの文を試していることもある
+  const here = trial?.workflow?.project === project ? trial.workflow : undefined
+  const conditions = here?.conditions ?? edited ?? lastConditionsOf(results)
   // 見ている間に試験が終わったら、その結果の行を開く
   const seen = useRef(trial)
   useEffect(() => {
@@ -182,9 +184,9 @@ function Conditions({
                     label={name}
                     value={c.count}
                     min={1}
-                    max={REPORT_LENGTH_MAX}
+                    max={COUNT_MAX}
                     disabled={fixed}
-                    accepts={n => Number.isInteger(n) && n >= 1 && n <= REPORT_LENGTH_MAX}
+                    accepts={n => Number.isInteger(n) && n >= 1 && n <= COUNT_MAX}
                     onTyped={count => put(i, { ...c, count })}
                   />
                 ) : (

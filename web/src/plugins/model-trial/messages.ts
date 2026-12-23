@@ -172,7 +172,7 @@ export const MODEL_TRIAL_MESSAGES = defineMessages({
   "It takes a few minutes and uses the usage limit of this AI. The screen answers in your place. When it ends, this AI is asked to clear its conversation. Keep this window open.":
     {
       en: "It takes a few minutes and uses the usage limit of this AI. The screen answers in your place. When it ends, this AI is asked to clear its conversation. Keep this window open.",
-      ja: "数分かかり、この AI の利用枠を使います。質問への答えと OK は、画面が代わりに行います。終わったら会話をクリアします。この窓は開いたままにしてください。",
+      ja: "数分かかり、この AI の利用枠を使います。質問には画面が代わりに答えます。終わったら会話をクリアします。この窓は開いたままにしてください。",
     },
   "Write a notice (workflow trial)": {
     en: "Write a notice (workflow trial)",
