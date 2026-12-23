@@ -244,6 +244,20 @@ const bookAnnotationsOver =
   book =>
     Object.hasOwn(changed, book) ? (changed[book] ?? []) : of(book)
 
+// アノテーションの有るレコードの全部の読み口 all に、バルクの中で変えたレコードの並び changed を重ねた読み口（引くまで読まない）
+const allRecordAnnotationsOver =
+  (
+    all: () => readonly RecordAnnotationsChange[],
+    changed: ReadonlyMap<string, RecordAnnotationsChange>,
+  ): (() => readonly RecordAnnotationsChange[]) =>
+  () => [...all().filter(c => !changed.has(`${c.subject}\n${c.id}`)), ...changed.values()]
+
+// ページが書庫に在るかの読み口 has（バルクの前の様子を答える）に、バルクの中で変えたページ changed を重ねた読み口
+const hasPageOver =
+  (has: (id: string) => boolean, changed: TableChanges["pages"]): ((id: string) => boolean) =>
+  id =>
+    Object.hasOwn(changed, id) ? changed[id] !== REMOVED : has(id)
+
 // アクション 1 つを行った後に、そのアクションを断るかを問う所（常駐の編集ロックなど。before と after はそのアクションの前と後の状態）
 export type BulkCheck<R> = (i: number, before: World, after: World, done: Done) => R | undefined
 
@@ -293,6 +307,10 @@ export function performBulk<R extends { ok: false } = never>(
         ...(world.allBookAnnotations
           ? { allBookAnnotations: allAnnotationsOf(world.allBookAnnotations, bookNotes) }
           : {}),
+        ...(world.allRecordAnnotations
+          ? { allRecordAnnotations: allRecordAnnotationsOver(world.allRecordAnnotations, recordNotes) }
+          : {}),
+        ...(world.hasPage ? { hasPage: hasPageOver(world.hasPage, pages) } : {}),
       },
       step.action,
       resolved.args,
@@ -307,7 +325,8 @@ export function performBulk<R extends { ok: false } = never>(
     )
     if (!done.ok) return { ...done, at: i }
     const after: World = {
-      ...(done.changes ? withChanges(now, done.changes) : now),
+      ...now,
+      ...(done.changes ? withChanges(now, done.changes) : {}),
       settings: done.settings ?? now.settings,
       annotations: withAnnotations(now.annotations, done.annotations),
       records: withRecords(now.records, done.records ?? []),
