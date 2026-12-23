@@ -142,7 +142,6 @@ export const ZH_TW_WORKFLOW = {
   "@matomezu/workflow:About workflows": "工作流程說明",
   "@matomezu/workflow:About PRs": "PR 說明",
   "@matomezu/workflow:Help": "為加入 matomezu 的 AI 定義工作流程指示。執行效果取決於 AI 的能力，有時需要直接提醒。",
-  "@matomezu/workflow:Guards": "matomezu 保證的事項",
   "@matomezu/workflow:reportChecks": "未寫明已確認和未確認事項的確認，讓 AI 重寫",
   "@matomezu/workflow:reportChecks help": "關閉請求必須列出已檢查和未檢查的內容。合併前的問題一律需要螢幕截圖或報告。",
   "@matomezu/workflow:stopUnaskedClose": "阻止 AI 在沒有使用者 OK 的情況下完成",

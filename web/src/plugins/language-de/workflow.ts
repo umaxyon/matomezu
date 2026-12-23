@@ -144,7 +144,6 @@ export const DE_WORKFLOW = {
   "@matomezu/workflow:About PRs": "Über Pull Requests",
   "@matomezu/workflow:Help":
     "Legen Sie Anweisungen für KIs fest, die matomezu beitreten. Je nach Fähigkeiten der KI müssen Sie sie eventuell direkt ansprechen.",
-  "@matomezu/workflow:Guards": "Was matomezu sicherstellt",
   "@matomezu/workflow:reportChecks": "Unvollständige Prüfanfragen von der KI neu schreiben lassen",
   "@matomezu/workflow:reportChecks help":
     "Abschlussanfragen müssen geprüfte und ungeprüfte Punkte nennen. Fragen vor der Übergabe erfordern immer ein Bildschirmfoto oder einen Bericht.",

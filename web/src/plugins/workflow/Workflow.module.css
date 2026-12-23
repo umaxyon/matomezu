@@ -280,9 +280,6 @@
 .unused {
   opacity: 0.5;
 }
-.guards b {
-  color: var(--skin-accent);
-}
 @container (width < 900px) {
   .flow,
   .steps,

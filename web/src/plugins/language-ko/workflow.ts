@@ -144,7 +144,6 @@ export const KO_WORKFLOW = {
   "@matomezu/workflow:About PRs": "PR 설명",
   "@matomezu/workflow:Help":
     "matomezu에 참여한 AI에 전달할 지침을 워크플로로 정의합니다. AI의 능력에 따라 직접 알려 줘야 할 수도 있습니다.",
-  "@matomezu/workflow:Guards": "matomezu가 지키는 것",
   "@matomezu/workflow:reportChecks": "확인한 것·확인하지 않은 것을 쓰지 않은 확인은 AI에게 다시 쓰게 함",
   "@matomezu/workflow:reportChecks help":
     "종료 요청에는 확인한 내용과 확인하지 못한 내용을 적어야 합니다. 반영 전 질문에는 항상 스크린샷이나 보고가 필요합니다.",
