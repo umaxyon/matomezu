@@ -5,13 +5,14 @@
 // 常駐の matomezu 保管庫フォルダは .dev-home（利用者が使っている matomezu 保管庫フォルダに触らない）。
 // HEAD が動いたら（pull・コミット・切り替え）作り直す: Go は作り直した実行ファイルが今の物と違うときだけ常駐を立て直し、package.json・bun.lock が変われば bun install、
 // 画面のビルドのスクリプトか絵文字の画像が変われば画面の watch を立て直す（scripts/dev-follow.ts）。作り直せなければ今の常駐のまま続ける。コミットする前の Go の直しは、起動し直して試す
-// 常駐を作れた HEAD を .dev-home/dev-head に書く（integration の常駐の --has が読む。scripts/integration-dev.ts）
+// 常駐の起動を確かめた HEAD と常駐の印 を .dev-home/dev-head に書く（integration の常駐の --has が読む。scripts/integration-dev.ts）
 // メモリの枠（scripts/mem-cap.ts）: 常駐はセッションの枠の中で起こす。起動した時と 30 秒ごとに、このリポジトリの worktree で枠の外に動く
 // AI のセッションを枠へ移す（claude は SessionStart のフックで移るが、codex にはフックが無い。テスターも同じく拾う）。
 // 自分がすでに matomezu.slice の下にいる時（integration の常駐）は、どちらもしない
-import { renameSync, rmSync, writeFileSync } from "node:fs"
+import { rmSync } from "node:fs"
 import { envPerFolder } from "./bun-env"
-import { DEV_HEAD, followFor, printsOf, sameBytes } from "./dev-follow"
+import { followFor, printsOf, sameBytes } from "./dev-follow"
+import { placeDev, runningExe, startDev, writeHead } from "./dev-resident"
 import { goBuild as goBuildWith } from "./go-build"
 import { adoptEvery, inSlice, selfInMatomezu } from "./mem-cap"
 import { copyPluginFiles, webBuild } from "./web-build"
@@ -51,9 +52,9 @@ if (fonts !== 0) process.exit(fonts)
 const stopped = new WeakSet<Bun.Subprocess>()
 let watch: Bun.Subprocess
 let serve: Bun.Subprocess
-const end = (code: number) => {
+const end = (code: number): never => {
   watch.kill()
-  serve.kill()
+  serve?.kill()
   process.exit(code)
 }
 const watched = (p: Bun.Subprocess) => {
@@ -64,31 +65,43 @@ const watched = (p: Bun.Subprocess) => {
 }
 const startWatch = () => watched(Bun.spawn([...build, "--watch", "--no-clear-screen"], inherit))
 const outside = !selfInMatomezu()
-const startServe = () =>
-  watched(
-    Bun.spawn(
-      outside
-        ? inSlice([exe, "serve", "--web", "web/dist", ...args], "sessions")
-        : [exe, "serve", "--web", "web/dist", ...args],
-      {
-        ...inherit,
-        env: { ...process.env, MATOMEZU_HOME: ".dev-home" },
-      },
-    ),
+const startServe = async (replacing: boolean) => {
+  const server = await startDev(
+    ".dev-home",
+    exe,
+    () => {
+      serve = Bun.spawn(
+        outside
+          ? inSlice([exe, "serve", "--web", "web/dist", ...args], "sessions")
+          : [exe, "serve", "--web", "web/dist", ...args],
+        {
+          ...inherit,
+          env: { ...process.env, MATOMEZU_HOME: ".dev-home" },
+        },
+      )
+      return serve
+    },
+    replacing,
   )
+  watched(serve)
+  return server
+}
 const stop = async (p: Bun.Subprocess) => {
   stopped.add(p)
   p.kill()
   await p.exited
 }
 watch = startWatch()
-serve = startServe()
 if (outside) adoptEvery(30_000)
 // 止められたら子も止める（子を残すと、ポートを持ったままの常駐が残る）
 process.on("SIGINT", () => end(130))
 process.on("SIGTERM", () => end(143))
 
-const writeHead = (head: string) => writeFileSync(`.dev-home/${DEV_HEAD}`, `${head}\n`)
+const failed = (e: unknown): never => {
+  console.error(e)
+  return end(1)
+}
+let server = await startServe(false).catch(failed)
 
 // HEAD が動いたときの作り直し。失敗しても HEAD は進めたことにする（同じ失敗を繰り返さない。古いままの常駐は、開発の版の MCP が AI に知らせる）。
 // built は、常駐を作れたか（作れなければ dev-head を書かない）
@@ -110,18 +123,22 @@ async function follow(
   if ((await goBuild(fresh)) !== 0) {
     say("常駐の go build に失敗した。今の常駐のまま続ける")
     built = false
-  } else if (sameBytes(fresh, exe)) {
+  } else if (sameBytes(fresh, exe) && runningExe(server.pid, exe)) {
     rmSync(fresh, { force: true })
   } else {
     say("常駐を作り直したので立て直す")
-    // Windows は動いている実行ファイルを置き換えられないので、止めてから置き換える
-    await stop(serve)
+    let cleanup: (() => void) | undefined
     try {
-      renameSync(fresh, exe)
+      cleanup = placeDev(fresh, exe)
     } catch (e) {
-      say(`作り直した常駐を置けなかった（${e instanceof Error ? e.message : String(e)}）。前の常駐を立て直す`)
+      say(`作り直した常駐を置けなかった（${e instanceof Error ? e.message : String(e)}）。今の常駐のまま続ける`)
+      built = false
     }
-    serve = startServe()
+    if (cleanup) {
+      await stop(serve)
+      cleanup()
+      server = await startServe(true).catch(failed)
+    }
   }
   if (todo.rewatch) {
     say("画面のビルドが変わったので、画面の watch を立て直す")
@@ -132,7 +149,7 @@ async function follow(
   return { prints: now, built }
 }
 
-writeHead(head)
+writeHead(".dev-home", head, server)
 let following = false
 setInterval(async () => {
   if (following) return
@@ -143,7 +160,7 @@ setInterval(async () => {
     say(`HEAD が ${head.slice(0, 9)} から ${now.slice(0, 9)} に動いた`)
     const r = await follow(prints)
     prints = r.prints
-    if (r.built) writeHead(now)
+    if (r.built) writeHead(".dev-home", now, server)
   } finally {
     head = now
     following = false
