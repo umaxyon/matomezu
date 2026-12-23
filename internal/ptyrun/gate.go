@@ -221,6 +221,9 @@ func (g *Gate) Keys(b []byte, now time.Time) (answered bool) {
 // Check は、時刻 now に、セッション session の会話へ文を打ってよいか
 func (g *Gate) Check(session string, now time.Time) Verdict {
 	if g.Session != "" && session != "" && g.Session != session {
+		if g.Many && g.heard[session] {
+			return VerdictGiveUp // 裏で動いている会話。前に戻れば打てるので、無いとは答えない
+		}
 		return VerdictAbsent
 	}
 	if (g.Session == "" && !g.Fresh) || !g.free(now) {

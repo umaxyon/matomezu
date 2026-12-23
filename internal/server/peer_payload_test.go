@@ -72,7 +72,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 	}{
 		{name: "the user's payload to a workroom on the other host",
 			payloads: fmt.Sprintf(`[{"to":{"workroom":"s2","hostId":%q},"text":"やあ"}]`, bID), ok: true,
-			wakes: []string{`matomezu from the user on host "` + la + `" ` + asUserMark + `: "やあ"`}, pending: "やあ"},
+			wakes: []string{`matomezu from the user on host "` + la + `" ` + aiwire.AsUserMark + `: "やあ"`}, pending: "やあ"},
 		{name: "nobody is in the workroom on the other host",
 			payloads: fmt.Sprintf(`[{"to":{"workroom":"だれもいない","hostId":%q},"id":"w1","text":"t",%s}]`, bID, undelivered), ok: true,
 			log: "undelivered:w1:no-recipient"},
@@ -84,7 +84,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 		// host にホストエイリアスを書けば、常駐が書き込みのときにホスト id に引く。引けなければ、届かなかった結果の先を書いていても断る
 		{name: "the payload names the host by its alias",
 			payloads: fmt.Sprintf(`[{"to":{"workroom":"s2","host":%q},"text":"エイリアスで"}]`, lb), ok: true,
-			wakes: []string{`matomezu from the user on host "` + la + `" ` + asUserMark + `: "エイリアスで"`}, pending: "エイリアスで"},
+			wakes: []string{`matomezu from the user on host "` + la + `" ` + aiwire.AsUserMark + `: "エイリアスで"`}, pending: "エイリアスで"},
 		{name: "a receiver on the other host named by its alias",
 			payloads: fmt.Sprintf(`[{"to":{"receiver":"ex16:tally-receive","host":%q},"id":"w5","args":{"n":1,"next":[]},%s}]`, lb, undelivered), ok: true,
 			log: "undelivered:w5:not-accepted"},
@@ -138,7 +138,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 	rallied := b.rallies[rallyKey{fromHost: a.selfHostID(), fromRoom: "s1", to: s2}]
 	b.mu.Unlock()
 	_, fromAI := approve("from the AI", "AIから")
-	if !slices.Equal(fromAI, []string{`matomezu from AI "s1" on host "` + la + `" ` + asUserMark + `: "AIから"` + messageWorkflow}) || rallied != 1 {
+	if !slices.Equal(fromAI, []string{`matomezu from AI "s1" on host "` + la + `" ` + aiwire.AsUserMark + `: "AIから"` + messageWorkflow}) || rallied != 1 {
 		t.Fatalf("from the AI = %q, rallied %d", fromAI, rallied)
 	}
 	// レシーバー宛て: 受ける側の利用者が受けるにするまでは not-accepted。受けるにすると、そのペアリングしたホストをアクターにしてレシーバーを行い、
@@ -169,7 +169,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 	}{
 		{id: "r2", n: 2, next: `[]`, bLog: "user::r2:@" + aID},
 		{id: "r3", n: -1, next: `[]`, aLog: "undelivered:r3:refused"},
-		{id: "r4", n: 1, next: `[{"to":{"workroom":"s2"},"text":"届いた"}]`, bLog: "user::r4:@" + aID, wake: `matomezu from the user on host "` + la + `" ` + asUserMark + `: "届いた"`},
+		{id: "r4", n: 1, next: `[{"to":{"workroom":"s2"},"text":"届いた"}]`, bLog: "user::r4:@" + aID, wake: `matomezu from the user on host "` + la + `" ` + aiwire.AsUserMark + `: "届いた"`},
 		{id: "r5", n: 1, next: fmt.Sprintf(`[{"to":{"workroom":"s1","hostId":%q},"text":"返す"}]`, aID), aLog: "undelivered:r5:refused"},
 	} {
 		if out, err := a.Perform(fromWindow(toB(c.id, c.n, c.next), id)); err != nil || !out.OK {
@@ -224,7 +224,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 		t.Fatalf("ask = %+v, %v", out, err)
 	}
 	_, got := approve("the question", "いくつ？")
-	if !slices.Equal(got, []string{`matomezu from the user on host "` + la + `" ` + asUserMark + `: "いくつ？" (replyTo "q1")`}) {
+	if !slices.Equal(got, []string{`matomezu from the user on host "` + la + `" ` + aiwire.AsUserMark + `: "いくつ？" (replyTo "q1")`}) {
 		t.Fatalf("question = %q", got)
 	}
 	reply := func() MessageSent {

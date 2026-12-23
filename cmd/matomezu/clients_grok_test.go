@@ -85,6 +85,28 @@ func TestGrokHandsTheHeldText(t *testing.T) {
 	}
 }
 
+// 知らせで始まったターンだという文は、そのターンに使った道具のあとにだけ渡す（ターンを続けさせず、次のターンへ残さない）
+func TestGrokTellsAWokenTurnOnlyInTheTurn(t *testing.T) {
+	woken, _ := json.Marshal(map[string]string{"forAi": aiwire.WokenText})
+	prompt := grokIn(`{"hook_event_name":"UserPromptSubmit","sessionId":"A","prompt":"hi"}`)
+	tool := grokIn(`{"hook_event_name":"PostToolUse","sessionId":"A","toolName":"read_file"}`)
+	replies := map[string]string{"api/ai/talked": string(woken)}
+	h, _ := fakeGrok(t, replies)
+	h.prompt(prompt)
+	if got := string(h.contextUse(tool)); !strings.Contains(got, "started by a matomezu notice") {
+		t.Errorf("after a tool: %q", got)
+	}
+	h.prompt(prompt)
+	if got := h.stop(grokIn(`{"hook_event_name":"Stop","sessionId":"A"}`)); got != nil {
+		t.Errorf("at the end of the turn: %s", got)
+	}
+	replies["api/ai/talked"] = `{}`
+	h.prompt(prompt)
+	if got := h.contextUse(tool); got != nil {
+		t.Errorf("in the next turn: %s", got)
+	}
+}
+
 // 1 度に渡せる長さを超えた文は、残りを次のフックで渡す
 func TestGrokHandsALongTextInParts(t *testing.T) {
 	h, _ := fakeGrok(t, nil)

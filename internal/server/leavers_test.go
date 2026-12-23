@@ -69,7 +69,7 @@ func TestContinuingMovesThePending(t *testing.T) {
 	if !hub.ApprovePending("m1") {
 		t.Fatal("m1 is not pending")
 	}
-	if got := noticeOf(t, s.URL, next); !strings.Contains(got, asUserMark+`: "いくつ？" (replyTo "m1")`) {
+	if got := noticeOf(t, s.URL, next); !strings.Contains(got, aiwire.AsUserMark+`: "いくつ？" (replyTo "m1")`) {
 		t.Fatalf("notice = %q", got)
 	}
 	hub.mu.Lock()
