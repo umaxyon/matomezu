@@ -2,6 +2,7 @@ package program
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -93,13 +94,30 @@ func TestRunEvent(t *testing.T) {
 		{Input{HookEventName: "Stop"}, RunEventIdle, true},
 		{Input{HookEventName: "StopCancelled"}, RunEventIdle, false},
 		{Input{HookEventName: "StopFailure"}, RunEventIdle, false},
+		{Input{HookEventName: "Notification", NotificationType: "permission_prompt"}, RunEventAsk, false},
+		{Input{HookEventName: "Notification", NotificationType: "idle_prompt"}, RunEventOther, false},
 		{Input{HookEventName: "PostCompact"}, RunEventCompacted, false},
-		{Input{HookEventName: "UserPromptSubmit", SubagentType: "general-purpose"}, RunEventTool, false},
-		{Input{HookEventName: "Stop", SubagentType: "general-purpose"}, RunEventTool, false},
+		{Input{HookEventName: "UserPromptSubmit", SubagentType: "general-purpose"}, RunEventOther, false},
+		{Input{HookEventName: "Stop", SubagentType: "general-purpose"}, RunEventOther, false},
 	}
 	for _, c := range cases {
 		if got := RunEvent(c.in); got != c.want || c.in.KeepableTurnEnd() != c.keep {
 			t.Errorf("%s (%s): %s, keepable %v", c.in.HookEventName, c.in.SubagentType, got, c.in.KeepableTurnEnd())
+		}
+	}
+}
+
+func TestEditPaths(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{`{"toolName":"search_replace","toolInput":{"file_path":"/a/b.go"}}`, "/a/b.go"},
+		{`{"toolName":"search_replace","cwd":"/a","toolInput":{"file_path":"c.go"}}`, "c.go"},
+		{`{"toolName":"Write","toolInput":{"path":"/a/d.go"}}`, "/a/d.go"},
+		{`{"toolName":"read_file","toolInput":{"target_file":"/a/c.go"}}`, ""},
+		{`{"toolName":"search_replace","toolInput":null}`, ""},
+	} {
+		got := strings.Join(ReadInput([]byte(c.in)).EditPaths(), ",")
+		if got != c.want {
+			t.Errorf("%s: %q", c.in, got)
 		}
 	}
 }

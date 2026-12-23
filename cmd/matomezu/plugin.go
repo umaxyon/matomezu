@@ -22,7 +22,7 @@ type pluginCmd struct {
 }
 
 type pluginInstallCmd struct {
-	AI string `arg:"" enum:"claude,claude-code,codex,antigravity,agy" help:"The AI program: claude (or claude-code), codex or antigravity (or agy)."`
+	AI string `arg:"" enum:"claude,claude-code,codex,antigravity,agy,grok" help:"The AI program: claude (or claude-code), codex, antigravity (or agy) or grok."`
 }
 
 func (c *pluginInstallCmd) Run() error {

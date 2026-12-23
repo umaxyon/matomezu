@@ -123,6 +123,41 @@ func TestFindHostSkipsTheRelays(t *testing.T) {
 			want: 0,
 		},
 		{
+			name: "Grok のフック（窓の裏方の node の下）",
+			tree: tree{
+				9:  {parent: 0, name: "matomezu", started: 1},
+				10: {parent: 9, name: "grok", started: 2},
+				11: {parent: 10, name: "sh", started: 3},
+				12: {parent: 11, name: "node", started: 4},
+				13: {parent: 12, name: "sh", started: 5},
+				14: {parent: 13, name: "matomezu", started: 6},
+			},
+			want: 10,
+		},
+		{
+			name: "Grok の端末から起動した、node で動く AI のプログラム",
+			tree: tree{
+				10: {parent: 0, name: "grok", started: 1},
+				11: {parent: 10, name: "sh", started: 2},
+				12: {parent: 11, name: "node", started: 3},
+				13: {parent: 12, name: "bash", started: 4},
+				14: {parent: 13, name: "node", started: 5},
+				15: {parent: 14, name: "matomezu", started: 6},
+			},
+			want: 14,
+		},
+		{
+			name: "Grok の下の Claude Code",
+			tree: tree{
+				10: {parent: 0, name: "grok", started: 1},
+				12: {parent: 10, name: "node", started: 2},
+				13: {parent: 12, name: "claude", started: 3},
+				14: {parent: 13, name: "sh", started: 4},
+				15: {parent: 14, name: "matomezu", started: 5},
+			},
+			want: 13,
+		},
+		{
 			name: "知らない中継は AI のプログラムとみなす",
 			tree: tree{
 				10: {parent: 0, name: "claude.exe", started: 1},

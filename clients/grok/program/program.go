@@ -10,14 +10,26 @@ import (
 // PluginName は、Grok に入れる matomezu のプラグインの名前（MCP のサーバーの名前も同じ）
 const PluginName = "matomezu"
 
+// Title は、利用者に見せる名前（Grok は、MCP に Cursor と名乗る）
+const Title = "Grok Build"
+
 // PackageFolder は、npm の matomezu のパッケージの中の、Grok のプラグインのフォルダ
-const PackageFolder = "grok"
+const PackageFolder = "grok-plugin"
 
 // PluginRootEnvs は、Grok がプラグインのフックに渡す、プラグインの置き場所の環境変数
 var PluginRootEnvs = []string{"GROK_PLUGIN_ROOT"}
 
 // Remove は、Grok から matomezu のプラグインを外すコマンド
 var Remove = [][]string{{"grok", "plugin", "uninstall", PluginName}}
+
+// WorkspaceEnv は、Grok がフックに渡す、開いているプロジェクトのフォルダの環境変数
+const WorkspaceEnv = "GROK_WORKSPACE_ROOT"
+
+// IsProgram は、プロセスの名前 name（小文字、.exe を除いた物）が Grok か（インストーラは、同じ物を agent の名前でも置く）
+func IsProgram(name string) bool { return name == "grok" || name == "agent" }
+
+// ClaudePartText は、Claude Code に入れた matomezu のプラグインが Grok の中で動いたとき、書き込む道具を断る文
+const ClaudePartText = "This matomezu plugin was installed for Claude Code, but it runs in Grok Build, where matomezu cannot tell its conversations apart, so it only reads here: joining and changing things are refused. Tell the user, in the user's language, to do this: 1. Run `matomezu plugin install grok` in a terminal. 2. Close this Grok Build and open it with `matomezu run grok`."
 
 // ListPlugins は、読み込むプラグインを JSON で出させる grok の引数（plugin list には、切ってあるかが出ない）
 var ListPlugins = []string{"inspect", "--json"}
@@ -80,6 +92,7 @@ type Input struct {
 	Source           string          `json:"source"`
 	StopHookActive   bool            `json:"stopHookActive"`
 	NotificationType string          `json:"notificationType"`
+	Prompt           string          `json:"prompt"`
 }
 
 // ReadInput は、フックの標準入力 data を読む（読めなければ空）
@@ -100,10 +113,44 @@ func (in Input) MatomezuCall() bool {
 // KeepableTurnEnd は、続けさせてよいターンの終わりか（利用者が中断したのでも、失敗したのでも、サブエージェントの終わりでもない）
 func (in Input) KeepableTurnEnd() bool { return in.HookEventName == "Stop" && !in.Subagent() }
 
+// TurnEnd は、ターンの終わりのフックか（失敗した・利用者が中断したときも）
+func (in Input) TurnEnd() bool {
+	return in.HookEventName == "Stop" || in.HookEventName == "StopFailure" || in.HookEventName == "StopCancelled"
+}
+
 // AsksPermission は、道具を使う許可を利用者に求めたことを知らせるフックか（何の許可かは来ない）
 func (in Input) AsksPermission() bool {
 	return in.HookEventName == "Notification" && in.NotificationType == "permission_prompt"
 }
+
+// editTools は、ファイルを編集する Grok の道具の名前
+var editTools = map[string]bool{"search_replace": true, "hashline_edit": true, "StrReplace": true, "Write": true}
+
+// EditPaths は、使い終えた道具が編集したファイルのパス（in.Cwd からの相対のこともある。編集の道具でない・読めなければ無い）
+func (in Input) EditPaths() []string {
+	if !editTools[in.ToolName] {
+		return nil
+	}
+	var input struct {
+		FilePath string `json:"file_path"`
+		Path     string `json:"path"`
+	}
+	if json.Unmarshal(in.ToolInput, &input) != nil {
+		return nil
+	}
+	for _, p := range []string{input.FilePath, input.Path} {
+		if p != "" {
+			return []string{p}
+		}
+	}
+	return nil
+}
+
+// TextMost は、フックの答えで AI に渡せる文の字数（Grok は 10,000 字で切る）
+const TextMost = 9500
+
+// JoinedMax は、参加を伝える文の字数の上限（常駐に名乗り、常駐が収める。ほかの文も同じ答えに載るので、TextMost より短くする）
+const JoinedMax = 9000
 
 // hookOutput は、フックの答えの、出来事ごとの部分
 type hookOutput struct {
@@ -117,16 +164,25 @@ func answer(out hookOutput) []byte {
 	return append(b, '\n')
 }
 
+// TakesText は、出来事 event のフックの答えで、AI に文を渡せるか（道具を使う前とあとだけ）
+func TakesText(event string) bool {
+	return event == "PreToolUse" || event == "PostToolUse" || event == "PostToolUseFailure"
+}
+
+// HeldFile は、会話 session の AI に渡す文を書き留めるファイルの名前（ファイルの名前にできない id なら空）
+func HeldFile(session string) string {
+	if session == "" || strings.ContainsAny(session, `/\:`) || strings.HasPrefix(session, ".") {
+		return ""
+	}
+	return session
+}
+
 // Inject は、出来事 event のフックの答えで AI に文 text を渡す。渡せるのは道具を使う前とあとだけ（ほかの出来事と、空の text では nil）
 func Inject(event, text string) []byte {
-	if strings.TrimSpace(text) == "" {
+	if strings.TrimSpace(text) == "" || !TakesText(event) {
 		return nil
 	}
-	switch event {
-	case "PreToolUse", "PostToolUse", "PostToolUseFailure":
-		return answer(hookOutput{HookEventName: event, AdditionalContext: text})
-	}
-	return nil
+	return answer(hookOutput{HookEventName: event, AdditionalContext: text})
 }
 
 // AddCall は、matomezu の MCP の呼び出し in の引数に、会話を書き足すフックの答え（AI が同じ名前の引数を書いていれば置き換える。読めない引数なら nil）。

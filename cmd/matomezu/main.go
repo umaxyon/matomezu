@@ -46,6 +46,7 @@ type cli struct {
 	Codex           codexCmd           `cmd:"" part:"" help:"Commands that matomezu's Codex plugin runs (its MCP, hooks, and the command that hands wake notices to a Codex conversation)."`
 	Opencode        opencodeCmd        `cmd:"" part:"" help:"Commands that matomezu's opencode plugin runs (its MCP, hooks and watch, and the command that hands wake notices to an opencode conversation)."`
 	Antigravity     antigravityCmd     `cmd:"" part:"" help:"Commands that matomezu's Antigravity plugin runs (its MCP and hooks)."`
+	Grok            grokCmd            `cmd:"" part:"" help:"Commands that matomezu's Grok Build plugin runs (its MCP and hooks)."`
 	InstallApp      installAppCmd      `cmd:"" name:"install-app" hidden:"" help:"Put the matomezu of this unpacked package in its folder and add the folder to your PATH (install.ps1 and matomezu update run this)."`
 	WSLProxy        wslProxyCmd        `cmd:"" name:"wsl-proxy" hidden:"" help:"On Windows: for the server of WSL that started this, read and write the Windows firewall rules, and while asked, forward the entrance for other hosts to it and announce it with mDNS (the server of WSL with NAT networking starts it on stdin and stdout, and it ends when stdin closes)."`
 }
