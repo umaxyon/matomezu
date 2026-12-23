@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/umaxyon/matomezu/clients/agentio"
@@ -168,18 +167,6 @@ func queued(call appServerCall, thread string) ([]queuedSubmission, error) {
 		}
 		params["cursor"] = page.Next
 	}
-}
-
-// rolloutOf は、Codex の家 home の会話 thread の記録（無いか、1 つに決まらなければ空）
-func rolloutOf(home, thread string) string {
-	if home == "" || !conversationID.MatchString(thread) {
-		return ""
-	}
-	files, _ := filepath.Glob(filepath.Join(home, "sessions", "*", "*", "*", "rollout-*-"+thread+".jsonl"))
-	if len(files) != 1 {
-		return ""
-	}
-	return files[0]
 }
 
 // rolloutState は、会話の記録の大きさと、最後に書かれた時点（読めなければゼロ）
