@@ -162,9 +162,17 @@ export const WORKFLOW_MESSAGES = defineMessages({
   Add: { en: "Add a model", ja: "モデルを足す" },
   Empty: { en: "No other models have joined", ja: "ほかに参加したモデルはありません" },
   Discard: { en: "Discard changes?", ja: "変更を破棄しますか？" },
-  "{left} characters left · {total} on assignment": {
-    en: "{left} characters left · {total} on assignment",
-    ja: "残り {left} 字・チケット受領時の合計 {total} 字",
+  "{count} / {limit} characters": {
+    en: "{count} / {limit} characters",
+    ja: "{count} / {limit} 字",
+  },
+  "{count} / {limit} characters · {over} over": {
+    en: "{count} / {limit} characters · {over} over",
+    ja: "{count} / {limit} 字・{over} 字超えています",
+  },
+  "{length} · {total} on assignment": {
+    en: "{length} · {total} on assignment",
+    ja: "{length}・チケット受領時の合計 {total} 字",
   },
   "About workflows": { en: "About workflows", ja: "ワークフローの説明" },
   "About PRs": { en: "About PRs", ja: "PR の説明" },
@@ -173,7 +181,6 @@ export const WORKFLOW_MESSAGES = defineMessages({
     ja: "matomezuにjoinしたAIに渡す指示をワークフローとして定義できます。従うかどうかはAIの賢さによるため、伝わらない場合は直接声掛けが必要な場合もあります",
   },
   "Complete after OK": { en: "Complete after OK", ja: "OK のあとに完了" },
-  Guards: { en: "What matomezu enforces", ja: "matomezu が守る事" },
   reportChecks: {
     en: "Have the AI rewrite a review request that does not tell what it checked and did not check",
     ja: "確かめた事・確かめていない事を書かない確認は、AI に書き直させる",
