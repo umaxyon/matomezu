@@ -103,6 +103,12 @@ test("AI に見せるページの settings の形は、ページのタイプの�
     "@matomezu/markdown:markdown": ["@matomezu/base:page-theme", "@matomezu/base:page-paper-color"],
     "@matomezu/question:question": null,
     "@matomezu/release-notes:release-notes": null,
+    "@matomezu/sequence:sequence": [
+      "@matomezu/base:page-theme",
+      "@matomezu/base:page-paper-color",
+      "@matomezu/sequence:numbers",
+      "@matomezu/sequence:repeat-names",
+    ],
     "@matomezu/slide-page:slide": [
       "@matomezu/base:page-theme",
       "@matomezu/base:page-paper-color",

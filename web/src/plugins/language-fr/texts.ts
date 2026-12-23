@@ -28,6 +28,7 @@ import { FR_QUESTION } from "./question"
 import { FR_RATING } from "./rating"
 import { FR_RELEASE_NOTES } from "./release-notes"
 import { FR_SCRAP } from "./scrap"
+import { FR_SEQUENCE } from "./sequence"
 import { FR_SERVICE_ICON } from "./service-icon"
 import { FR_SHAPE } from "./shape"
 import { FR_SLIDE } from "./slide"
@@ -58,6 +59,7 @@ export const FR_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
   ...FR_DRAWING,
   ...FR_FLOWCHART,
   ...FR_TREE,
+  ...FR_SEQUENCE,
   ...FR_DIR,
   ...FR_MARKDOWN,
   ...FR_HTML,
