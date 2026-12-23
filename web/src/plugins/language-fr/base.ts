@@ -430,6 +430,7 @@ export const FR_BASE = {
   "@matomezu/base:Remove note": "Retirer la note",
   "@matomezu/base:Open note": "Ouvrir la note",
   "@matomezu/base:Note…": "Note…",
+  "@matomezu/base:Note… (screenshots can be pasted)": "Note…\nVous pouvez aussi coller des captures d'écran",
   "@matomezu/base:Up to AI": "À l'IA de décider",
   "@matomezu/base:Hide": "Masquer",
   "@matomezu/base:Remove when read": "Retirer quand lue",
