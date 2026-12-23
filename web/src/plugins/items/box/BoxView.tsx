@@ -22,12 +22,13 @@ import {
   useResetPluginState,
   useStagePick,
 } from "../../../plugin-api/ui"
-import { type Block, DRAG_START, FULL_WIDTH } from "../../base"
+import { type Block, DRAG_START, FULL_WIDTH, serviceIconOf } from "../../base"
 import {
   BlocksView,
   modPressed,
   NO_THEME,
   type RichInputHandle,
+  ServiceIconView,
   useAnchorRef,
   useStableHandlers,
   useThemeVars,
@@ -42,7 +43,7 @@ import { addLookOf, type BlockBarLook, BOX_ADD_LOOK, BOX_SET_ADD_LOOK, BOX_WRITE
 import { kit } from "./kit"
 import { paintVars } from "./paint"
 import { selectsBlock } from "./select"
-import { type BoxBlock, blockPosition, boxLayout, boxTextArea, textInsets, vAlignOf } from "./size"
+import { BOX_ICON_SIDE, type BoxBlock, blockPosition, boxLayout, boxTextArea, textInsets, vAlignOf } from "./size"
 
 type BoxProps = ItemProps<typeof NEST_BOX.id>
 
@@ -119,6 +120,7 @@ const BoxBody = memo(function BoxBody({
   commands,
 }: BodyProps) {
   const stored = content.blocks ?? []
+  const catalog = useCoreCatalog()
   const theme = props.theme
   const outline = props.fillMode === "outline"
   const vars = useThemeVars(theme ?? NO_THEME, BOX_TOKENS)
@@ -189,9 +191,12 @@ const BoxBody = memo(function BoxBody({
   })
   const inset = textInsets(props)
   const edge = outline ? 0 : 1
-  const vAlign = vAlignOf(props.vAlign, blocks, hasChildren)
+  const vAlign = vAlignOf(props.vAlign, blocks, hasChildren || !!props.icon)
   // バーを出すブロック（選んでいるブロックか、足すブロック）
   const chosen = adding ? blocks.find(b => b.id === NEW_BLOCK_ID) : stored.find(b => b.id === only)
+  const area = boxTextArea(size, props)
+  // 列幅のつまみも、選んだブロックが使える幅で動かす。
+  const offset = props.icon && chosen && blockPosition(chosen, props.vAlign) === "top" ? BOX_ICON_SIDE : 0
   return (
     <div className={styles.frame} style={vars} data-theme={theme} data-outline={outline || undefined}>
       {adding && !drafted && <AddingDraft box={id} align={align} lines={lines} position={position} />}
@@ -209,8 +214,10 @@ const BoxBody = memo(function BoxBody({
       >
         <BlocksView
           blocks={blocks}
-          {...boxTextArea(size, props)}
-          layout={(shown, inner, least, maxH) => boxLayout(shown, inner, least, maxH, props.vAlign)}
+          inner={area.inner - offset}
+          least={area.least - offset}
+          maxH={area.maxH}
+          layout={shown => boxLayout(shown, area.inner, area.least, area.maxH, props)}
           lineColor="var(--box-line)"
           blockAttrs={blockAttrs}
           attrs={{ "data-key-scope": BOX_BLOCKS_SCOPE, tabIndex: -1, ref: list }}
@@ -228,6 +235,11 @@ const BoxBody = memo(function BoxBody({
           }
         />
       </div>
+      {props.icon && (
+        <div className={styles.icon}>
+          <ServiceIconView icon={serviceIconOf(catalog, props.icon)} side={BOX_ICON_SIDE} />
+        </div>
+      )}
       {only === id && !adding && <BoxBar box={id} vAlign={vAlign} individual={blocks.some(b => b.vAlign)} />}
       {chosen && (
         <BlockBar

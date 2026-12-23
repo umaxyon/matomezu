@@ -168,7 +168,7 @@ test("上下の並びごとに区切り線を置き、文字の位置・切れ�
   expect(vAlignOf("middle", blocks, false)).toBe("top")
   const size = { w: 120, h: 160 }
   const { inner, least, maxH } = boxTextArea(size, props)
-  const layout = boxLayout(blocks, inner, least, maxH, props.vAlign)
+  const layout = boxLayout(blocks, inner, least, maxH, props)
   expect(layout.rules).toHaveLength(2)
   expect(boxShownLines(blocks, size, props).map(line => line.part)).toEqual(layout.blocks.map(b => b.id))
   expect(layout.blocks.map(b => b.id)).toEqual([a!.id, c!.id, b!.id, d!.id])
@@ -183,4 +183,19 @@ test("上下の並びごとに区切り線を置き、文字の位置・切れ�
   expect(boxTruncated(blocks, small, props).parts).toEqual([c!.id, b!.id, d!.id])
   expect(boxShownLines(blocks, small, props).map(l => l.part)).toEqual([a!.id])
   expect(textInsets({ ...props, fillMode: "outline", outlineWidth: 4 })).toEqual({ x: 5, y: 5 })
+})
+
+test("絵がある内包ボックスは上の文字だけを右へ寄せ、下の文字には幅を残す", () => {
+  const [a, b] = blocksOf("a", "VPC", "172.16.0.0/16")
+  const blocks = [
+    { ...a!, align: "left" as const },
+    { ...b!, vAlign: "bottom" as const },
+  ]
+  const size = { w: 200, h: 120 }
+  for (const textPadding of ["standard", "compact"] as const) {
+    const plain = boxPartRects(blocks, size, "top", { textPadding })
+    const icon = boxPartRects(blocks, size, "top", { textPadding, icon: "@matomezu/aws-icons:vpc" })
+    expect(icon[0]!.rect.x).toBe(plain[0]!.rect.x + 24)
+    expect(icon[1]).toEqual(plain[1])
+  }
 })

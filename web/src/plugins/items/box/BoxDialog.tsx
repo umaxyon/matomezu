@@ -12,7 +12,8 @@ import {
   type ShapeEditArgs,
   WRITTEN,
 } from "../../../plugin-api"
-import { type DialogProps, useItem, useMessages, useSettings } from "../../../plugin-api/ui"
+import { type DialogProps, useCoreCatalog, useItem, useMessages, useSettings } from "../../../plugin-api/ui"
+import { NO_SERVICE_ICON, serviceIconOf } from "../../base"
 import {
   ActionButton,
   Choices,
@@ -23,6 +24,8 @@ import {
   Form,
   Problem,
   pairClass,
+  ServiceIconPicker,
+  ServiceIconView,
   ThemeSelect,
   useDialogPreview,
   useOutermostOf,
@@ -32,11 +35,12 @@ import {
 } from "../../base/ui"
 import { BOX, BOX_FILL, BOX_TEXT, NEST_BOX, OUTLINE_WIDTHS } from "./box"
 import { kit } from "./kit"
+import { BOX_ICON_SIDE } from "./size"
 
 type BoxProps = ItemProps<typeof NEST_BOX.id>
 
 // 選んだそばから箱に見せる項目（テーマの undefined はページのテーマ、色の undefined はテーマの塗り）
-type Look = Pick<BoxProps, "theme" | "color" | "fillMode" | "outlineWidth" | "textPadding">
+type Look = Pick<BoxProps, "theme" | "color" | "fillMode" | "outlineWidth" | "textPadding" | "icon">
 
 export function EditBoxDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
   const t = useMessages(kit)
@@ -50,6 +54,9 @@ export function EditBoxDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
   const nestBox = useItem(args.page, args.item, NEST_BOX.id)
   const start = box !== NO_ITEM ? box.props : nestBox !== NO_ITEM ? nestBox.props : undefined
   const nest = nestBox === NO_ITEM ? undefined : nestBox.props
+  const catalog = useCoreCatalog()
+  const [icon, setIcon] = useState(nest?.icon)
+  const [picking, setPicking] = useState(false)
   const startPadding = nest?.textPadding ?? "standard"
   const [textPadding, setTextPadding] = useState(startPadding)
   const startMode = nest?.fillMode ?? "filled"
@@ -64,6 +71,7 @@ export function EditBoxDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
   const outline = fillMode === "outline"
   const swatches = useSwatches(theme || pageTheme, outline ? BOX_TEXT : BOX_FILL)
   const changed =
+    icon !== nest?.icon ||
     textPadding !== startPadding ||
     theme !== startTheme ||
     color !== start?.color ||
@@ -71,14 +79,36 @@ export function EditBoxDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
     outlineWidth !== startWidth
   const preview = useDialogPreview<Look>(args.item)
   useEffect(() => {
-    preview(changed ? { theme: theme || undefined, color, ...(nest && { fillMode, outlineWidth, textPadding }) } : null)
-  }, [changed, theme, color, nest, fillMode, outlineWidth, textPadding, preview])
+    preview(
+      changed ? { theme: theme || undefined, color, ...(nest && { fillMode, outlineWidth, textPadding, icon }) } : null,
+    )
+  }, [changed, theme, color, nest, fillMode, outlineWidth, textPadding, icon, preview])
   if (outermost === NO_OUTERMOST || !start) return null
+  if (picking) {
+    const back = () => setPicking(false)
+    return (
+      <Dialog
+        title={t("Service icon")}
+        width={520}
+        onClose={back}
+        actions={<ActionButton onClick={back}>{t("Cancel")}</ActionButton>}
+      >
+        <ServiceIconPicker
+          value={icon ?? NO_SERVICE_ICON}
+          onPick={choice => {
+            setIcon(choice.id)
+            back()
+          }}
+        />
+      </Dialog>
+    )
+  }
   const update = () => {
     // 「ページのテーマ」・色の「なし」に戻したら、箱のテーマ・色の項目を消す。テーマは変えたときだけ送る（使えないテーマが残っていても、色は直せる）
     const refused = args.update({
       ...(theme === startTheme ? {} : { theme: theme || null }),
       color: color ?? null,
+      ...(nest && icon !== nest.icon && { icon: icon ?? null }),
       ...(nest && textPadding !== startPadding && { textPadding: textPadding === "standard" ? null : textPadding }),
       ...(nest && fillMode !== startMode && { fillMode: outline ? fillMode : null }),
       ...(nest && outlineWidth !== startWidth && { outlineWidth: outlineWidth === 1 ? null : outlineWidth }),
@@ -141,6 +171,14 @@ export function EditBoxDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
               ]}
               onChange={setTextPadding}
             />
+          </div>
+        )}
+        {nest && (
+          <div className={pairClass}>
+            <span>{t("Service icon")}</span>
+            {icon && <ServiceIconView icon={serviceIconOf(catalog, icon)} side={BOX_ICON_SIDE} />}
+            <ActionButton onClick={() => setPicking(true)}>{icon ? t("Change") : t("Choose")}</ActionButton>
+            {icon && <ActionButton onClick={() => setIcon(undefined)}>{t("Remove")}</ActionButton>}
           </div>
         )}
         <ColorRow swatches={swatches} value={color} onPick={setColor} onClear={() => setColor(undefined)} />
