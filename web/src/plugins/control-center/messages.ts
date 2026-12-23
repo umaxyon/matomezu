@@ -174,8 +174,8 @@ export const CONTROL_CENTER_MESSAGES = defineMessages({
     ja: "コンテキストを減らす指示を送りますか？",
   },
   "What the instruction to reduce the context sends": {
-    en: "Sends the AI: bring the notes up to date at a good point, then ask for the conversation to be cleared, or summarized to go on, as chosen. Whether and when it does depends on the model. Works with Claude Code and Codex (matomezu run).",
-    ja: "AI に「切りのよい所でノートを直し、選んだやり方（クリアか、要約して続ける）の頼みを出して」と送ります。従うか・いつかはモデル次第です。Claude Code と Codex（matomezu run）で使えます。",
+    en: "Sends the AI: bring the notes up to date at a good point, then ask for the conversation to be cleared, or summarized to go on, as chosen. Whether and when it does depends on the model. Works with Claude Code and Codex (matomezu run). In the opencode terminal, only clearing is available.",
+    ja: "AI に「切りのよい所でノートを直し、選んだやり方（クリアか、要約して続ける）の頼みを出して」と送ります。従うか・いつかはモデル次第です。Claude Code と Codex（matomezu run）で使えます。opencode の端末ではクリアのみ使えます。",
   },
   "How to reduce the context": { en: "How to reduce the context", ja: "減らし方" },
   "Clear (/clear)": { en: "Clear (/clear)", ja: "クリア (/clear)" },

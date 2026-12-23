@@ -501,3 +501,15 @@ func (r *residentDeliverer) close() {
 	_ = r.cmd.Wait()
 	r.cmd = nil
 }
+
+// postRefreshAck は、watch で受けたリフレッシュの失敗を常駐へ返す。
+func postRefreshAck(s *home.Server, session, mode, result string) {
+	if s == nil || session == "" {
+		return
+	}
+	b, err := json.Marshal(aiwire.RefreshAck{Session: session, Mode: mode, Result: result})
+	if err != nil {
+		return
+	}
+	_, _, _, _ = send(s, http.MethodPost, aiwire.RefreshAckPath, b, nil)
+}
