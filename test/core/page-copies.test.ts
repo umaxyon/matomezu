@@ -4,7 +4,7 @@ import { z } from "zod"
 import type { CoreCatalog } from "../../web/src/core/core-catalog"
 import { matchPageCopies } from "../../web/src/core/records"
 import { NEST_BOX as BOX, boxData } from "../boxes"
-import { drawingPage } from "../lineup"
+import { DRAWING, currentDrawingPage as drawingPage } from "../lineup"
 import { CORE_CATALOG } from "../support"
 
 const HOLDER = "@ex/holder:holder"
@@ -50,7 +50,7 @@ test("古い版の物を持つ写しは移し替えて今の版を記し、写�
   const pages = (done.migrated[0]!.record as { pages: { items: { props: object }[]; defVersions?: object }[] }).pages
   for (const p of pages) {
     expect(p.items[0]!.props).not.toHaveProperty("legacy")
-    expect(p.defVersions).toEqual({ [BOX]: 2 })
+    expect(p.defVersions).toEqual({ [BOX]: 2, [DRAWING]: 2 })
   }
   expect(done.counts).toEqual([{ plugin: BOX.split(":")[0]!, pages: 2 }])
 })
