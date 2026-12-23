@@ -1,39 +1,41 @@
-// サブミットした直後の ✓ のレイヤー（スロット book-layers に置くウィジェット）: サブミットを押したステージを覆い、真ん中に ✓ と「回答済み」と、
-// 問うたワーカーブックの作業のレコードへのリンク（WorkRecordLink）と［閉じる］を出す。ステージのページが替わったら消す（submitted.ts）。
+// サブミットした直後のレイヤー（スロット book-layers に置くウィジェット）: サブミットを押したステージを覆う。常駐の答えを待つ間は「送っています」、
+// 断られたら「送れませんでした」と［答えに戻る］［もう一度サブミット］（送り直しても通らないなら、その理由と［答えに戻る］だけ）を出す。
+// 受け取られたら、真ん中に ✓ と「回答済み」と、問うたワーカーブックの作業のレコードへのリンク（WorkRecordLink）と［閉じる］を出す。ステージのページが替わったら消す（submitted.ts）。
 // ［閉じる］は、ステージを分けていればこのステージを閉じ、分けていなければブックスクリーンを閉じる（ステージの下の行の閉じると同じ）。
 // どちらも出せない（窓の最後の 1 枚）ときは ✓ だけを消す
 import { useCallback, useEffect } from "react"
 import { NO_STATE } from "../../../core/def/plugin-state"
+import { NO_RECORD } from "../../../core/records"
 import { NO_STAGE, shownPageId } from "../../../core/stage"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
-import { usePluginState, useResetPluginState, useSetPluginState } from "../../../ui/plugin-state-hooks"
+import {
+  usePluginState,
+  useReadPluginState,
+  useResetPluginState,
+  useSetPluginState,
+} from "../../../ui/plugin-state-hooks"
+import { useRecord } from "../../../ui/record-hooks"
 import { useMatomezuState } from "../../../ui/store-context"
 import { useActions, useStage } from "../../../ui/view-hooks"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { WORKROOM } from "../participant"
 import { WorkRecordLink } from "../record-open/WorkRecordLink"
 import { STAGE_CLOSE } from "../stage"
 import { BOOK_SCREEN_CLOSE } from "../window"
 import { ANSWER_SHEET_SETTLE, TOUR_ANSWER_SHEET_SUBMIT } from "./index"
 import { ANSWER_RECEIPT } from "./receipt"
 import styles from "./SubmittedLayer.module.css"
-import { NOT_SEEN, SUBMITTED_SHOWN, submittedShownNext } from "./submitted"
+import { ANSWER_SHEET } from "./sheet"
+import { NOT_SEEN, resendOf, SUBMITTED_SHOWN, type SubmittedShown, submittedShownNext } from "./submitted"
 
 export function SubmittedLayer() {
-  const t = useMessages(kit)
   const stage = useStage()
   const value = usePluginState(kit, SUBMITTED_SHOWN)
   const set = useSetPluginState(kit, SUBMITTED_SHOWN)
   const reset = useResetPluginState(kit, SUBMITTED_SHOWN)
-  const closeStage = useCommand(STAGE_CLOSE.id)
-  const closeScreen = useCommand(BOOK_SCREEN_CLOSE.id)
   const shown = stage === NO_STAGE ? NOT_SEEN : shownPageId(stage.opened)
-  const book = useMatomezuState(s =>
-    value === NO_STATE
-      ? undefined
-      : ANSWER_RECEIPT.record.safeParse(s.records[ANSWER_RECEIPT.id]?.[value.receipt]).data?.book,
-  )
   useEffect(() => {
     if (value === NO_STATE) return
     const next = submittedShownNext(value, shown)
@@ -41,40 +43,117 @@ export function SubmittedLayer() {
     else if (next !== value) set(next)
   }, [value, shown, set, reset])
   if (value === NO_STATE) return null
-  const close = () => {
-    reset()
-    if (closeStage.shown) closeStage.run()
-    else if (closeScreen.shown) closeScreen.run()
-  }
   return (
     <div className={styles.cover}>
       <div className={styles.column}>
-        <div className={styles.body}>
-          <span className={styles.mark} aria-hidden="true">
-            ✓
-          </span>
-          <p className={styles.text}>{t("Answered")}</p>
-          {book === undefined ? null : <WorkRecordLink book={book} />}
-          <ActionButton onClick={close}>{t("Close")}</ActionButton>
+        <div className={styles.body} role="status">
+          <Said value={value} />
         </div>
       </div>
     </div>
   )
 }
 
-// アンサーシート sheet（ブック book のクエスチョン。ページ pages）をサブミットし、通ったらこのステージに ✓ を出す関数。通ったか
-export function useSubmitAnswers(): (sheet: string, book: string, pages: readonly string[]) => boolean {
+function Said({ value }: { value: SubmittedShown }) {
+  if (value.stage === "sending") return <Sending />
+  if (value.stage === "submitted") return <Answered receipt={value.receipt} />
+  return <Refused value={value} stage={value.stage} />
+}
+
+function Mark({ mark, text }: { mark: string; text: string }) {
+  return (
+    <>
+      <span className={styles.mark} aria-hidden="true">
+        {mark}
+      </span>
+      <p className={styles.text}>{text}</p>
+    </>
+  )
+}
+
+function Sending() {
+  const t = useMessages(kit)
+  return <Mark mark="…" text={t("Sending the answers")} />
+}
+
+function Answered({ receipt }: { receipt: string }) {
+  const t = useMessages(kit)
+  const reset = useResetPluginState(kit, SUBMITTED_SHOWN)
+  const closeStage = useCommand(STAGE_CLOSE.id)
+  const closeScreen = useCommand(BOOK_SCREEN_CLOSE.id)
+  const book = useMatomezuState(
+    s => ANSWER_RECEIPT.record.safeParse(s.records[ANSWER_RECEIPT.id]?.[receipt]).data?.book,
+  )
+  const close = () => {
+    reset()
+    if (closeStage.shown) closeStage.run()
+    else if (closeScreen.shown) closeScreen.run()
+  }
+  return (
+    <>
+      <Mark mark="✓" text={t("Answered")} />
+      {book === undefined ? null : <WorkRecordLink book={book} />}
+      <ActionButton onClick={close}>{t("Close")}</ActionButton>
+    </>
+  )
+}
+
+const REFUSED_NOTE = {
+  again: kit.message("Your answers are kept"),
+  recheck: kit.message("Check the answers and submit again"),
+  "not-asked": kit.message("This question no longer takes answers"),
+  "no-workroom": kit.message("The workroom that asked is gone"),
+} as const
+
+function Refused({ value, stage }: { value: SubmittedShown; stage: "refused" | "recheck" }) {
+  const t = useMessages(kit)
+  const reset = useResetPluginState(kit, SUBMITTED_SHOWN)
+  const submit = useSubmitAnswers()
+  const sheet = useRecord(ANSWER_SHEET.id, value.receipt)
+  const asker = useRecord(WORKROOM.id, sheet === NO_RECORD ? "" : sheet.workroom)
+  const receipt = useRecord(ANSWER_RECEIPT.id, value.receipt)
+  const resend = resendOf(stage, { receipt: receipt !== NO_RECORD, sheet, workroom: asker !== NO_RECORD })
+  if (resend === "received") return <Answered receipt={value.receipt} />
+  return (
+    <>
+      <Mark mark="!" text={t("The answers were not sent")} />
+      <p className={styles.note}>{t(REFUSED_NOTE[resend])}</p>
+      <div className={styles.buttons}>
+        <ActionButton onClick={() => reset()}>{t("Back to the answers")}</ActionButton>
+        {resend === "again" && sheet !== NO_RECORD ? (
+          <ActionButton primary onClick={() => submit(value.receipt, sheet.book, value.gone)}>
+            {t("Submit again")}
+          </ActionButton>
+        ) : null}
+      </div>
+    </>
+  )
+}
+
+// アンサーシート sheet（ブック book のクエスチョン。ページ pages）をサブミットし、このステージの覆いに様子を出す関数。常駐が受け取ったか。
+// 答えが来る前に覆いが消えていれば（ステージを閉じた・ページを替えた）、覆いは出し直さず、断られたことをトーストで知らせる
+export function useSubmitAnswers(): (sheet: string, book: string, pages: readonly string[]) => Promise<boolean> {
   const actions = useActions()
   const set = useSetPluginState(kit, SUBMITTED_SHOWN)
+  const read = useReadPluginState(kit, SUBMITTED_SHOWN)
   const inTour = useMatomezuState(s => s.windowOnly)
   return useCallback(
-    (sheet, book, pages) => {
-      const done = inTour
-        ? actions.perform(TOUR_ANSWER_SHEET_SUBMIT.id, { sheet, book })
-        : actions.perform(ANSWER_SHEET_SETTLE.id, { sheet, book, outcome: "submitted" })
-      if (done.ok) set({ receipt: sheet, gone: pages, seen: NOT_SEEN })
+    async (sheet, book, pages) => {
+      const shown = { receipt: sheet, gone: pages, seen: NOT_SEEN }
+      if (inTour) {
+        const done = actions.perform(TOUR_ANSWER_SHEET_SUBMIT.id, { sheet, book })
+        if (done.ok) set({ ...shown, stage: "submitted" })
+        return done.ok
+      }
+      set({ ...shown, stage: "sending" })
+      const done = await actions.performConfirmed(ANSWER_SHEET_SETTLE.id, { sheet, book, outcome: "submitted" })
+      const now = read()
+      if (now !== NO_STATE && now.receipt === sheet) {
+        if (done.ok) set({ ...now, stage: "submitted" })
+        else set({ ...shown, stage: "by" in done ? "refused" : "recheck" })
+      } else if (!done.ok) actions.showToast({ kind: "warn", message: kit.message("The answers were not sent") })
       return done.ok
     },
-    [actions, set, inTour],
+    [actions, set, read, inTour],
   )
 }

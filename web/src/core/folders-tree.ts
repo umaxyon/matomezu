@@ -167,8 +167,26 @@ export function treeHolds({ pages, folders }: Library): boolean {
 }
 
 // エントリ entry が、ゴミ箱の中（何段下でも）に在るか。ゴミ箱そのものは中でない
-export const inTrash = (folders: Folders, entry: string): boolean =>
-  foldersOver(folders, entry).some(f => f.folderRole === "trash")
+export const inTrash = (folders: Folders, entry: string): boolean => trashedIn(folders).has(entry)
+
+// ゴミ箱の中（何段下でも）に在るエントリの id の全部。書き込みの確かめが全部のページとフォルダについて聞くので、フォルダの表ごとに 1 回で集める
+const trashedKept = new WeakMap<Folders, ReadonlySet<string>>()
+function trashedIn(folders: Folders): ReadonlySet<string> {
+  const kept = trashedKept.get(folders)
+  if (kept) return kept
+  const places = placesOf(folders)
+  const inside = new Set<string>()
+  const open: Folder[] = Object.values(folders).filter(f => f.folderRole === "trash")
+  for (let f = open.pop(); f; f = open.pop())
+    for (const r of containedRefsOf(f)) {
+      if (inside.has(r.id) || places.get(r.id) !== f.id) continue
+      inside.add(r.id)
+      const next = folders[r.id]
+      if (next) open.push(next)
+    }
+  trashedKept.set(folders, inside)
+  return inside
+}
 
 // エントリ entry が、書庫 library で無い物として扱う物か: ゴミ箱の中に在るか、隠して無い物にした物（isHiddenEntry）か。
 // 読む・開く・宛先にする所はこれで決め、ゴミ箱に在るかだけを見る所（ゴミ箱の並び・ゴミ箱へ入れる・出す）は inTrash で決める

@@ -23,12 +23,14 @@ func (e *Engine) CheckBooks(pages, folders []json.RawMessage) (out []BookWarning
 		Folders    []json.RawMessage `json:"folders"`
 		PageKeys   []string          `json:"pageKeys"`
 		FolderKeys []string          `json:"folderKeys"`
-	}{append([]json.RawMessage{}, pages...), append([]json.RawMessage{}, folders...), rowKeys(pages), rowKeys(folders)}
+	}{[]json.RawMessage{}, []json.RawMessage{}, rowKeys(pages), rowKeys(folders)}
 	b, err := json.Marshal(rows)
 	if err != nil {
 		return nil, err
 	}
 	defer e.lock(&err)()
+	e.rows = keyedRows(rows.PageKeys, pages, rows.FolderKeys, folders)
+	defer func() { e.rows = nil }()
 	err = json.Unmarshal([]byte(e.check(string(b))), &out)
 	return out, err
 }
@@ -52,7 +54,8 @@ func (e *Engine) checked(bodies []json.RawMessage, check func(string) string, ou
 // CheckLibrary は、フォルダの行の全部（書庫ホーム・ゴミ箱・フォルダ・ブック・バインダ）とページの行の id の全部 pages が木の決まりを守るかを確かめ、破れていれば warning（W030）の 1 行を、守っていれば空の文字列を返す
 // （データには手を付けない）
 func (e *Engine) CheckLibrary(folders []json.RawMessage, pages []string) (line string, err error) {
-	b, err := json.Marshal(folders)
+	keys := rowKeys(folders)
+	b, err := json.Marshal(keys)
 	if err != nil {
 		return "", err
 	}
@@ -62,6 +65,8 @@ func (e *Engine) CheckLibrary(folders []json.RawMessage, pages []string) (line s
 		return "", err
 	}
 	defer e.lock(&err)()
+	e.rows = keyedRows(nil, nil, keys, folders)
+	defer func() { e.rows = nil }()
 	return e.checkTree(string(b), string(ids)), nil
 }
 
