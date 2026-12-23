@@ -861,6 +861,50 @@ func TestTheCallSessionHeaderGoesForManyConversations(t *testing.T) {
 	}
 }
 
+// AI の側のフックが引数に書き足した会話は、引数の確かめの前に抜き取って常駐に添え、無い呼び出しは常駐に届けずに断る
+func TestTheConversationComesInAnArgumentAHookAdds(t *testing.T) {
+	const missing = "the hook did not run"
+	cases := []struct {
+		name, args, meta string
+		session, sub     string // 常駐に添えた会話の id と、サブエージェントの id
+		refused          bool
+	}{
+		{"added", `{"matomezu_call":{"sessionId":"S2"}}`, "", "S2", "", false},
+		{"a subagent", `{"matomezu_call":{"sessionId":"S2","own":"A1"}}`, "", "S2", "A1", false},
+		{"not added", `{}`, "", "", "", true},
+		{"no arguments", `null`, "", "", "", true},
+		{"no session in it", `{"matomezu_call":{"own":"A1"}}`, "", "", "", true},
+		{"not an object", `{"matomezu_call":"S2"}`, "", "", "", true},
+		{"only in _meta", `{}`, `,"_meta":{"sessionId":"S2"}`, "", "", true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			api := &fakeAPI{}
+			var out bytes.Buffer
+			line := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"view","arguments":` + c.args + c.meta + `}}`
+			o := Options{Version: "v1", Branch: func() string { return "" }, Host: "4242", Sessions: true, Meta: Meta{Own: "/own"}, CallArg: CallArg{Name: "matomezu_call", Missing: missing}}
+			if err := Serve(strings.NewReader(line+"\n"), &out, api, o); err != nil {
+				t.Fatal(err)
+			}
+			if c.refused {
+				if len(api.headers) != 0 || !strings.Contains(out.String(), missing) {
+					t.Fatalf("calls = %d, answer = %s", len(api.headers), out.String())
+				}
+				return
+			}
+			if len(api.headers) != 1 {
+				t.Fatalf("calls = %d, answer = %s", len(api.headers), out.String())
+			}
+			if got := api.headers[0].Get("X-Matomezu-Call-Session"); got != c.session {
+				t.Errorf("call session = %q, want %q", got, c.session)
+			}
+			if got := api.headers[0].Get("X-Matomezu-Call-Subagent"); got != c.sub {
+				t.Errorf("subagent = %q, want %q", got, c.sub)
+			}
+		})
+	}
+}
+
 // errAPI は、どの呼び出しにも err で答える常駐（answer があれば答えの代わりに返す）
 type errAPI struct {
 	err    error

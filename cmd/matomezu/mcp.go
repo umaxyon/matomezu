@@ -21,14 +21,15 @@ type mcpCmd struct {
 	// sessions は、呼び出しが会話の id を運ぶ（AI のプログラムのプロセスがいくつもの会話を持つことがある。AI ごとの MCP のコマンドが決める。mcp.Options.Sessions）
 	sessions bool `kong:"-"`
 	// metaOwn は、呼び出した会話自身のセッション id の、_meta の中の置き場所（AI ごとの MCP のコマンドが決める。mcp.Meta.Own）
-	metaOwn         string   `kong:"-"`
-	metaToolUse     string   `kong:"-"` // ツールの呼び出しの id の、_meta の中の置き場所（mcp.Meta.ToolUse）
-	CallSession     bool     `name:"call-session" help:"When there is no session id from the AI program, send the session id of each tool call instead, so matomezu finds the participant of that conversation (when the AI's program process holds many conversations at once, only with --session-ends-with mcp)."`
-	SessionEndsWith string   `enum:"program,mcp," default:"" help:"Say which process lives as long as this session, so that when it is gone the session has ended and matomezu may remove the participant: program is the AI's program (when it runs this one session only), mcp is this MCP's own process (or the entry that started it). Leave it out when neither can be said."`
-	MetaSession     []string `name:"meta-session" help:"Where in a tool call's _meta the AI program puts its session id (a JSON Pointer such as /ai.opencode~1sessionID), looked at after /sessionId and /threadId. Repeat for more."`
-	JoinedMax       int      `name:"joined-max" help:"The longest text that tells the AI it joined matomezu, which comes with a call's answer (characters). matomezu leaves out the largest parts of it to fit, naming them so that the AI reads them. 0 for no limit."`
-	MetaModel       string   `name:"meta-model" help:"Where in a tool call's _meta the AI program puts its model (a JSON Pointer such as /x-codex-turn-metadata/model)."`
-	Deliver         []string `arg:"" optional:"" passthrough:"" help:"A command (after --) that hands each wake notice to the AI, as watch does with it. The MCP then also watches for the notices of its host program while it runs (for an AI program that has no background monitor)."`
+	metaOwn         string      `kong:"-"`
+	callArg         mcp.CallArg `kong:"-"` // _meta の代わりに、AI の側のフックが会話を書き足す引数（mcp.Options.CallArg）
+	metaToolUse     string      `kong:"-"` // ツールの呼び出しの id の、_meta の中の置き場所（mcp.Meta.ToolUse）
+	CallSession     bool        `name:"call-session" help:"When there is no session id from the AI program, send the session id of each tool call instead, so matomezu finds the participant of that conversation (when the AI's program process holds many conversations at once, only with --session-ends-with mcp)."`
+	SessionEndsWith string      `enum:"program,mcp," default:"" help:"Say which process lives as long as this session, so that when it is gone the session has ended and matomezu may remove the participant: program is the AI's program (when it runs this one session only), mcp is this MCP's own process (or the entry that started it). Leave it out when neither can be said."`
+	MetaSession     []string    `name:"meta-session" help:"Where in a tool call's _meta the AI program puts its session id (a JSON Pointer such as /ai.opencode~1sessionID), looked at after /sessionId and /threadId. Repeat for more."`
+	JoinedMax       int         `name:"joined-max" help:"The longest text that tells the AI it joined matomezu, which comes with a call's answer (characters). matomezu leaves out the largest parts of it to fit, naming them so that the AI reads them. 0 for no limit."`
+	MetaModel       string      `name:"meta-model" help:"Where in a tool call's _meta the AI program puts its model (a JSON Pointer such as /x-codex-turn-metadata/model)."`
+	Deliver         []string    `arg:"" optional:"" passthrough:"" help:"A command (after --) that hands each wake notice to the AI, as watch does with it. The MCP then also watches for the notices of its host program while it runs (for an AI program that has no background monitor)."`
 	// WatchArgs は、AI のプログラムの起こす知らせを渡す watch のコマンドの、matomezu の実行ファイルに続く引数（MCP が --host を足して子のプロセスで立てる。
 	// AI ごとのコマンドが入れ、あれば Deliver の代わりに使う。渡すコマンドの場所は、その watch が自分の本体から決めるので、本体が別の版のフォルダに入れ替わっても古い場所を呼ばない）
 	WatchArgs []string `kong:"-"`
@@ -95,6 +96,7 @@ func (c *mcpCmd) Run() error {
 		SessionPid:   sessionPid(c.SessionEndsWith, host),
 		PidSpace:     sessionPidSpace(c.SessionEndsWith),
 		Meta:         mcp.Meta{Session: c.MetaSession, Own: c.metaOwn, Model: c.MetaModel, ToolUse: c.metaToolUse},
+		CallArg:      c.callArg,
 		JoinedMax:    c.JoinedMax,
 		Replaced:     c.replaced(runSocket()),
 		Note:         joinNotes(devNotUsedNote(c.devDir()), devStaleNote(devRoot(c.devDir()), s), usedNote(h, s)),
