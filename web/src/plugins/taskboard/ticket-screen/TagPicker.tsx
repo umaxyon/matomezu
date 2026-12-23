@@ -1,8 +1,8 @@
 // チケットスクリーンの頭の行のタグ: 付いたタグのバッヂ（プロジェクトの順）。直せるときは、バッヂの × で外し、「＋」で一覧を開いて、まだ付いていない有効なタグを付ける。
 // 一覧は外を押すか Esc で閉じる
-import { useEffect, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import { useMessages } from "../../../plugin-api/ui"
-import { FLOATING_WINDOW, onPressAnywhere } from "../../base/ui"
+import { FLOATING_WINDOW, useCloseOnPressOutsideOrEscape } from "../../base/ui"
 import type { TagRecord } from "../board/shown"
 import { TagBadge } from "../board/TagBadge"
 import { PlusIcon } from "../icons"
@@ -24,25 +24,7 @@ export function TagPicker({
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLSpanElement>(null)
   const ids = tags.map(tag => tag.id)
-  useEffect(() => {
-    if (!open) return
-    const down = (e: PointerEvent) => {
-      if (e.target instanceof Node && ref.current?.contains(e.target)) return
-      setOpen(false)
-    }
-    // Esc は一覧を閉じるだけにする（窓のキーの操作へは渡さない）
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return
-      e.stopPropagation()
-      setOpen(false)
-    }
-    const stopPress = onPressAnywhere(down)
-    document.addEventListener("keydown", key, true)
-    return () => {
-      stopPress()
-      document.removeEventListener("keydown", key, true)
-    }
-  }, [open])
+  useCloseOnPressOutsideOrEscape(open, [ref], () => setOpen(false))
   return (
     <span ref={ref} className={styles.tags}>
       {tags.map(tag => (

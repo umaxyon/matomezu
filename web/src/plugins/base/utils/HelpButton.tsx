@@ -1,12 +1,12 @@
 // 「？」の丸いボタン: 押すと、短い説明 text の吹き出しを、ボタンの下（入らなければ上。side で逆にできる）に窓の上に重ねて出す。
 // 押したボタンがモーダルのダイアログの中なら、吹き出しもその中に出す（layer.tsx の layerOf。描く所の原点を引いて置く）。もう一度押すか、外を押すか、Esc で閉じる（Esc はダイアログまで届かせない）。ボタンがスクロールで隠れても閉じる。焦点はボタンに残す。見た目はほかの吹き出しと同じ（スキンの bubble・枠・角丸・影）
-import { type RefObject, useEffect, useId, useRef, useState } from "react"
+import { type RefObject, useId, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { belowOf } from "./ChoiceBubble"
 import type { BubbleAt } from "./fit"
 import styles from "./HelpButton.module.css"
-import { onPressAnywhere } from "./iframes"
 import { layerOf, useLayerOrigin } from "./layer"
+import { useCloseOnPressOutsideOrEscape } from "./open-until-press-outside"
 import { useCloseWhenScrolledOut } from "./scroll-clip"
 import { usePlacedBubble } from "./use-placed-bubble"
 
@@ -27,11 +27,6 @@ export function HelpButton({ text, label, side = "below" }: { text: string; labe
         aria-expanded={at !== null}
         aria-controls={at ? id : undefined}
         onClick={e => setAt(at ? null : { ...belowOf(e.currentTarget), side })}
-        onKeyDown={e => {
-          if (e.key !== "Escape" || !at) return
-          e.stopPropagation()
-          close()
-        }}
       >
         ?
       </button>
@@ -58,24 +53,7 @@ function HelpBubble({
   const layer = anchor.current ? layerOf(anchor.current) : document.body
   const origin = useLayerOrigin(layer)
   useCloseWhenScrolledOut(anchor.current, onClose)
-  useEffect(() => {
-    // ボタンを押したときは、ボタンの onClick が閉じる（ここで閉じると、続く onClick がまた開く）
-    const outside = (e: PointerEvent) => {
-      const target = e.target as Node
-      if (!box.current?.contains(target) && !anchor.current?.contains(target)) onClose()
-    }
-    const onEscape = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return
-      e.stopPropagation()
-      onClose()
-    }
-    const stopPress = onPressAnywhere(outside)
-    document.addEventListener("keydown", onEscape, true)
-    return () => {
-      stopPress()
-      document.removeEventListener("keydown", onEscape, true)
-    }
-  }, [anchor, onClose])
+  useCloseOnPressOutsideOrEscape(true, [box, anchor], onClose)
   return createPortal(
     <div
       ref={box}
