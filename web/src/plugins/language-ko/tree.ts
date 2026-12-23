@@ -69,8 +69,6 @@ export const KO_TREE = {
   "@matomezu/tree:Elbow": "꺾은선",
   "@matomezu/tree:Curve": "곡선",
   "@matomezu/tree:Node color": "노드 색",
-  "@matomezu/tree:None": "없음",
-  "@matomezu/tree:Any color": "임의의 색",
   "@matomezu/tree:Cancel": "취소",
   "@matomezu/tree:OK": "확인",
   "@matomezu/tree:Grows": "선 너비",

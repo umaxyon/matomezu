@@ -74,8 +74,6 @@ export const PT_BR_TREE = {
   "@matomezu/tree:Elbow": "Em cotovelo",
   "@matomezu/tree:Curve": "Curva",
   "@matomezu/tree:Node color": "Cor dos nós",
-  "@matomezu/tree:None": "Nenhuma",
-  "@matomezu/tree:Any color": "Qualquer cor",
   "@matomezu/tree:Cancel": "Cancelar",
   "@matomezu/tree:OK": "OK",
   "@matomezu/tree:Grows": "Espessura da linha",

@@ -9,14 +9,19 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/umaxyon/matomezu/clients/agentio"
 	agydeliver "github.com/umaxyon/matomezu/clients/antigravity/deliver"
+	agyperm "github.com/umaxyon/matomezu/clients/antigravity/permission"
 	agyprogram "github.com/umaxyon/matomezu/clients/antigravity/program"
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/home"
 	"github.com/umaxyon/matomezu/internal/mcp"
 	"github.com/umaxyon/matomezu/internal/ptyrun"
 )
@@ -60,7 +65,8 @@ func (c antigravityWatchCmd) Run() error {
 
 type antigravitySidecarCmd struct{}
 
-// Run は、デスクトップ版の Antigravity のハブのサイドカーとして、ハブの会話の起こす知らせを渡す watch を立てる。
+// Run は、デスクトップ版の Antigravity のハブのサイドカーとして、ハブの会話の起こす知らせを渡す watch を立て、
+// あわせて参加中の会話がツールの許可を待っているかをハブから定期に見張って常駐へ伝える。
 // CLI の本体（agy）の下で立ったときと、ハブが分からないときは、親が居なくなるまで何もせず待つ（すぐ終えると、ハブが立て直し続ける）
 func (antigravitySidecarCmd) Run() error {
 	host, name := hostProgram()
@@ -75,7 +81,90 @@ func (antigravitySidecarCmd) Run() error {
 	if root := agyDevRoot(wd, selfExecutable()); root != "" {
 		useDev(root)
 	}
-	return (&watchCmd{Host: host, MaxNotice: agyprogram.MaxNotice, Deliver: append([]string{selfExecutable()}, agyprogram.DeliverArgs...)}).Run()
+	w := &watchCmd{
+		Host:      host,
+		MaxNotice: agyprogram.MaxNotice,
+		Deliver:   append([]string{selfExecutable()}, agyprogram.DeliverArgs...),
+	}
+	if hubEnv, ok := agyprogram.ReadHubEnv(os.Getenv); ok {
+		homeDir := ""
+		if h, err := openHome(); err == nil {
+			homeDir = h.Dir
+		}
+		var srvMu sync.RWMutex
+		var activeSrv *home.Server
+		getSrv := func() *home.Server {
+			srvMu.RLock()
+			defer srvMu.RUnlock()
+			return activeSrv
+		}
+		watcher := agyperm.New(agyperm.Config{
+			Address:    hubEnv.Address,
+			Token:      hubEnv.Token,
+			HubVersion: hubEnv.Version,
+			OnAsked: func(session, tool string) {
+				postAgyPermission(getSrv(), host, session, aiwire.EventPermissionAsked, tool)
+			},
+			OnAnswered: func(session, tool string) {
+				postAgyPermission(getSrv(), host, session, aiwire.EventPermissionAnswered, tool)
+			},
+			OnHubError: func(err agyperm.HubError) {
+				logAgyPerm(homeDir, "broken: "+err.String())
+				noteAgyPermBroken(homeDir, err)
+			},
+			OnHubRecovered: func() {
+				logAgyPerm(homeDir, "recovered")
+				clearAgyPermBroken(homeDir)
+			},
+		})
+		w.OnSessions = watcher.SetSessions
+		w.OnConnected = func(ctx context.Context, s *home.Server) {
+			srvMu.Lock()
+			activeSrv = s
+			srvMu.Unlock()
+			watcher.ResetReported()
+			watcher.Run(ctx)
+		}
+	}
+	return w.Run()
+}
+
+// postAgyPermission は、サイドカーが検出した許可待ちの始まり・終わりを常駐の POST /api/ai/context-use に伝える
+func postAgyPermission(s *home.Server, host, session, event, tool string) {
+	if s == nil || session == "" || event == "" {
+		return
+	}
+	body := map[string]any{
+		"sessionId": session,
+		"host":      host,
+		"hostSpace": hostSpace(host),
+		"event":     event,
+	}
+	if tool != "" {
+		body["tool"] = tool
+	}
+	b, err := json.Marshal(body)
+	if err != nil {
+		return
+	}
+	_, _, _, _ = send(s, http.MethodPost, "api/ai/context-use", b, nil)
+}
+
+const agyPermLogFile = "antigravity-permission.log"
+
+// logAgyPerm は、Antigravity デスクトップ版の許可待ち監視の状態変化（鍵を含まない 1 行）を stderr と保管庫フォルダのログに残す
+func logAgyPerm(homeDir, line string) {
+	ts := time.Now().UTC().Format(time.RFC3339)
+	fmt.Fprintf(os.Stderr, "%s antigravity-permission: %s\n", ts, line)
+	if homeDir == "" {
+		return
+	}
+	f, err := os.OpenFile(filepath.Join(homeDir, agyPermLogFile), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	_, _ = fmt.Fprintf(f, "%s %s\n", ts, line)
+	_ = f.Close()
 }
 
 type antigravityDeliverCmd struct{}
@@ -132,8 +221,9 @@ type agyHooks struct {
 	notes func(session string) string // 待つアノテーションの文
 	ren   func(dir, name string)      // 作業名を ADE のワークスペースの表示名に書く（nil なら書かない）
 	part  *aiwire.PartMismatch        // 部品が、それを動かすこの matomezu より新しい事（新しくない・分からないなら nil）
-	host  string                      // 常駐に添える Antigravity のプロセス id（分からなければ空）
-	run   func(event, session string) // matomezu run にフックの出来事を知らせる（中でなければ何もしない。nil なら知らせない）
+	host       string                      // 常駐に添える Antigravity のプロセス id（分からなければ空）
+	run        func(event, session string) // matomezu run にフックの出来事を知らせる（中でなければ何もしない。nil なら知らせない）
+	permNotice func() string               // 開発用: 許可待ち監視の壊れを 1 度だけ返す（nil なら何も返さない）
 }
 
 // input は、フックの入力 in を、常駐に添える Antigravity のプロセス id を付けて読み替え、matomezu run にフックの出来事を知らせる（ターンの終わりは stop が知らせる）
@@ -164,6 +254,13 @@ func liveAgyHooks(part *aiwire.PartMismatch) agyHooks {
 		},
 		ren:  renameAdeWorkspace,
 		part: part,
+		permNotice: func() string {
+			h, err := openHome()
+			if err != nil {
+				return ""
+			}
+			return takeAgyPermBrokenNotice(h.Dir)
+		},
 	}
 }
 
@@ -210,6 +307,7 @@ func antigravityHookInput(in agyprogram.Input) hookInput {
 		Prompt:         in.LastUserInput,
 		ToolName:       in.ToolCall.Name,
 		ToolInput:      in.ToolCall.Args,
+		ToolCallID:     in.ToolCall.ID,
 		Cwd:            in.Cwd,
 		StopHookActive: in.ContinuationActive,
 	}
@@ -237,13 +335,19 @@ func (h agyHooks) prompt(in agyprogram.Input) []byte {
 	}
 	hook.Rename = h.ren
 	hook.PartMismatch = h.part
+	extra := held
+	if h.permNotice != nil {
+		if note := h.permNotice(); note != "" {
+			extra = strings.TrimSpace(extra + "\n" + note)
+		}
+	}
 	var out bytes.Buffer
 	talked(&out, hook, h.notes(hook.SessionID), formatSplit, h.api("api/ai/talked"))
 	var split talkedSplit
 	if json.Unmarshal(out.Bytes(), &split) != nil {
-		return agyprogram.Inject(held)
+		return agyprogram.Inject(extra)
 	}
-	return agyprogram.Inject(strings.TrimSpace(split.ForAI + "\n" + held))
+	return agyprogram.Inject(strings.TrimSpace(split.ForAI + "\n" + extra))
 }
 
 // model は、会話の始まりのフック: 会話のモデルとコンテキストの量を知らせる（サブエージェントの会話のモデルは知らせない）

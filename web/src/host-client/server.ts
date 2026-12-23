@@ -31,6 +31,7 @@ import { restoreCounters, restoreRecords, withCounters, withRecords } from "../c
 import type { Unfinished } from "../core/unfinished"
 import type { Warning } from "../core/warnings"
 import type {
+  AiProgram,
   HostPeers,
   HostPlugins,
   HostStatus,
@@ -124,6 +125,7 @@ export function serverClient(net: Net = browserNet): HostClient {
   let pendingMessages: readonly PendingMessage[] | undefined // 承認待ちの AI 間メッセージ（知らされた物。つなぐときに入れる）
   let updateStatus: UpdateStatus | undefined // 新しい版の確かめの結果（読んだか知らされた物）
   let hostStatus: HostStatus | undefined // ホストどうしの入口の様子（読んだか知らされた物）
+  let aiPrograms: readonly AiProgram[] | undefined // 部品を配る AI のプログラム（読んだ物）
   let hostPeers: HostPeers | undefined // ほかのホストの様子（読んだか知らされた物）
   let hostPlugins: HostPlugins | undefined // このホストのプラグインの版（読んだ物。常駐が組まなければ無い）
   let participantReady: string[] = [] // 準備中でない参加者の id（増えるだけ）
@@ -307,6 +309,10 @@ export function serverClient(net: Net = browserNet): HostClient {
     if (data.host) {
       hostStatus = data.host
       instance?.setHostStatus(data.host)
+    }
+    if (data.aiPrograms) {
+      aiPrograms = data.aiPrograms
+      instance?.setAiPrograms(data.aiPrograms)
     }
     if (data.hostPeers) {
       hostPeers = data.hostPeers
@@ -827,6 +833,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       }
       if (updateStatus) next.setUpdateStatus(updateStatus)
       if (hostStatus) next.setHostStatus(hostStatus)
+      if (aiPrograms) next.setAiPrograms(aiPrograms)
       if (hostPeers) next.setHostPeers(hostPeers)
       if (hostPlugins) next.setHostPlugins(hostPlugins)
       if (pendingMessages) next.setPendingMessages(pendingMessages)
