@@ -1,4 +1,4 @@
-// 参加を受け入れたときのダイアログ（base のスロット participant-welcome-extras）に足す「matomezu へようこそ」の所: プロジェクトが 1 つも無い（閉じた物も数える）間だけ出す、
+// 参加を受け入れたときのダイアログ（base のスロット participant-welcome-extras）に足す「matomezu へようこそ」の所: プロジェクトが 1 つも無い（閉じた物も数え、試験用プロジェクトは数えない）間だけ出す、
 // 最初のプロジェクトを作るウェルカムステッパー。ウェルカムステッパーの段は、作成（useProjectCreate の入力と［作る］）・スロット first-project-steps に置いた段（並びの順）・完了。上に段の並びを出す。
 // 段を決めたら次の段へ進み、戻らない（作ったプロジェクトは戻せない）。作ったあとは、同じダイアログの間はステッパーを出し続ける。
 // 次の段では、前の段で済んだ事の 1 文を出し、完了の段では済んだ事を全部並べる。完了の段の前は、ダイアログの主ボタンを受け持つ。プロジェクトを作れない窓には出さない
@@ -15,7 +15,7 @@ import {
 } from "../../../plugin-api/ui"
 import { ActionButton, EmojiText, useStartTourValue } from "../../base/ui"
 import { kit } from "../kit"
-import { PROJECT } from "../project"
+import { isTrialProject, PROJECT } from "../project"
 import { PROJECT_ADD } from "../project/actions"
 import { TUTORIAL } from "../tutorial"
 import { FIRST_PROJECT_STEPS, type FirstProjectStepProps } from "."
@@ -50,7 +50,7 @@ export function FirstProjectWelcome({
         : t("Made the project {name}.", { name: m.name }),
     ])
   })
-  const shown = !(!making.ok && making.hidden) && (made !== null || projects.length === 0)
+  const shown = !(!making.ok && making.hidden) && (made !== null || projects.every(isTrialProject))
   const at = done.length
   // 完了の段から、使い方のツアーの一覧を開く（ようこそのダイアログは一覧に替わって閉じる）
   const usageTours = useCommand("@matomezu/base:usage-tours-open")

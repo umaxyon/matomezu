@@ -23,6 +23,7 @@ type fakeAPI struct {
 	sent    []string      // 呼び出しごとに添えた参加の id
 	headers []http.Header // 呼び出しごとに添えたヘッダ
 	replied http.Header   // 返事に付けるヘッダ
+	refused []string      // MCP の中で断ったと知らされた呼び出し（ほかの頼みとは別に覚える）
 }
 
 const aiCatalogJSON = `{"actions":[
@@ -81,6 +82,11 @@ func (f *fakeAPI) Get(path string, header http.Header) (json.RawMessage, http.He
 }
 
 func (f *fakeAPI) Post(path string, body any, header http.Header) (json.RawMessage, http.Header, error) {
+	if path == aiwire.RefusedPath {
+		b, _ := json.Marshal(body)
+		f.refused = append(f.refused, header.Get(aiwire.ParticipantHeader)+" "+string(b))
+		return json.RawMessage("{}"), nil, nil
+	}
 	f.sent = append(f.sent, header.Get("X-Matomezu-Participant"))
 	f.headers = append(f.headers, header)
 	b, _ := json.Marshal(body)
@@ -355,7 +361,7 @@ func TestBranchAndModelGoWithTheParticipantOrSessionAndHostAlways(t *testing.T) 
 	if err := Serve(strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"view","arguments":{}}}`+"\n"), &out, bare, Options{Version: "v1", Joining: Joining{Env: "wsl-linux"}, Branch: func() string { return "main" }, Host: "4242", Meta: testMeta}); err != nil {
 		t.Fatal(err)
 	}
-	if h := bare.headers[0]; len(h) != 1 || h.Get("X-Matomezu-Host") != "4242" {
+	if h := bare.headers[0]; len(h) != 2 || h.Get("X-Matomezu-Host") != "4242" || h.Get(aiwire.ToolHeader) != "view" {
 		t.Fatalf("a call with neither = %v", h)
 	}
 	// 参加を伝える文の字数の上限は、名乗ったときだけ、いつも添える
@@ -933,5 +939,35 @@ func TestInitializeDeclaresExperimentalOnlyWhenGiven(t *testing.T) {
 		if got := strings.Contains(out.String(), `"experimental":{"x/y":{"z":false}}`); got != c.want || strings.Contains(out.String(), "experimental") != c.want {
 			t.Fatalf("given %v: %s", c.given, out.String())
 		}
+	}
+}
+
+// 呼び出しにはツールの名前を添える。MCP の中で断って常駐に届かなかった呼び出しだけを、断りの文と一緒に常駐に知らせる
+func TestCallsRefusedInTheMCPAreTold(t *testing.T) {
+	bad := `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"perform","arguments":{"args":{}}}}`
+	api := &fakeAPI{answer: `{"ok":true,"participant":"p1"}`}
+	talk(t, api,
+		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"join","arguments":{"model":"m","link":"L1"}}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_books","arguments":{}}}`,
+		bad)
+	if want := `p1 {"tool":"perform","text":"bad-args: give action (with args), or actions, not both"}`; len(api.refused) != 1 || api.refused[0] != want {
+		t.Fatalf("refused = %v", api.refused)
+	}
+	if h := api.headers[len(api.headers)-1]; h.Get(aiwire.ToolHeader) != "list_books" {
+		t.Fatalf("headers = %v", h)
+	}
+	// MCP が起動し直されて参加の id を失っていても、常駐がセッションから引けるので知らせる
+	again := &fakeAPI{}
+	talk(t, again, bad)
+	if len(again.refused) != 1 {
+		t.Fatalf("refused after a restart = %v", again.refused)
+	}
+	// 参加者を引く物が何も無ければ知らせない
+	nobody := &fakeAPI{}
+	if err := Serve(strings.NewReader(bad+"\n"), &bytes.Buffer{}, nobody, Options{Version: "v1", Branch: func() string { return "" }, Meta: testMeta}); err != nil {
+		t.Fatal(err)
+	}
+	if len(nobody.refused) != 0 {
+		t.Fatalf("refused without a participant = %v", nobody.refused)
 	}
 }

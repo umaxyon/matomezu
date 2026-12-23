@@ -25,6 +25,7 @@ import { LANGUAGE_PT_BR_LOADER, LANGUAGE_PT_BR_UI } from "./language-pt-br/ui"
 import { LANGUAGE_ZH_CN_LOADER, LANGUAGE_ZH_CN_UI } from "./language-zh-cn/ui"
 import { LANGUAGE_ZH_TW_LOADER, LANGUAGE_ZH_TW_UI } from "./language-zh-tw/ui"
 import { MANUAL_UI } from "./manual/ui"
+import { MODEL_TRIAL_UI } from "./model-trial/ui"
 import { NETWORK_UI } from "./network/ui"
 import { DATA_UI } from "./page-types/data/ui"
 import { DIR_UI } from "./page-types/dir/ui"
@@ -84,6 +85,7 @@ export const BUILTIN_UI: readonly [
   typeof TOUR_UI,
   typeof MANUAL_UI,
   typeof FAVORITES_UI,
+  typeof MODEL_TRIAL_UI,
   typeof LANGUAGE_DE_UI,
   typeof LANGUAGE_KO_UI,
   typeof LANGUAGE_ZH_CN_UI,
@@ -128,6 +130,7 @@ export const BUILTIN_UI: readonly [
   TOUR_UI,
   MANUAL_UI,
   FAVORITES_UI,
+  MODEL_TRIAL_UI,
   LANGUAGE_DE_UI,
   LANGUAGE_KO_UI,
   LANGUAGE_ZH_CN_UI,
@@ -183,6 +186,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:mail-watch",
       "@matomezu/base:join-request-watch",
       "@matomezu/network:pairing-request-watch",
+      "@matomezu/model-trial:trial-runner",
       "@matomezu/base:unreadable-notice",
       "@matomezu/base:edit-lock",
       "@matomezu/base:tool-picker",
@@ -209,7 +213,11 @@ export const DEFAULT_LAYOUT = defineLayout({
     "@matomezu/control-center:workroom-columns": ["@matomezu/taskboard:workroom-columns"],
     "@matomezu/control-center:workroom-row-line": ["@matomezu/taskboard:workroom-current-line"],
     "@matomezu/taskboard:project-settings-general": ["@matomezu/project-glossary:project-settings-row"],
-    "@matomezu/base:participant-welcome-extras": ["@matomezu/taskboard:first-project-welcome"],
+    "@matomezu/base:participant-welcome-extras": [
+      "@matomezu/model-trial:venue-welcome",
+      "@matomezu/taskboard:first-project-welcome",
+    ],
+    "@matomezu/base:usage-tour-rows": ["@matomezu/model-trial:venue-tour-row"],
     "@matomezu/taskboard:first-project-steps": [
       "@matomezu/workflow:welcome-step",
       "@matomezu/project-glossary:welcome-step",

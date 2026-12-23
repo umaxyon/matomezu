@@ -16,6 +16,7 @@ import { uncertain, watchClock } from "./clock"
 import { type BareLab, clearLoginCopies, makeBareLab, STATE } from "./lab"
 import { type Play, PLAYS } from "./plays"
 import { leaks, roomOf, type Tokens, testRuns, tokensOf } from "./records"
+import { runModelTrial } from "./model-trial"
 import { score } from "./score"
 import { transcript } from "./transcript"
 import { Workflow } from "./workflow"
@@ -157,7 +158,7 @@ async function runOnce(play: Play, name: string, binary: string, n: number, chec
       await workflow.start()
       if (play.wording) await user.wording(play.wording.texts)
       if (play.toggle) await user.switchForTrial(play.toggle, p.client === "agy" ? "agy" : p.client === "codex" ? "Codex" : "Claude", p.model)
-    } else await user.open(play.project)
+    } else if (!play.modelTrial) await user.open(play.project)
     const deadline = t0 + play.minutes * 60_000
 
     // 画面の問いを進める。進めたら true
@@ -247,6 +248,14 @@ async function runOnce(play: Play, name: string, binary: string, n: number, chec
     }
     if (checkOnly) {
       result.end = "checked"
+    } else if (play.modelTrial) {
+      const trial = await runModelTrial(lab, user, async () => { for (const s of seats) await pressed(s) }, log)
+      const run = trial.result.runs[0]
+      Object.assign(result, { end: "closed", trial, grade: run?.interrupted
+        ? { outcome: "invalid", reasons: [run.interrupted] }
+        : { outcome: "graded", reasons: [] } })
+      log(trial.screen.replaceAll("\n", " / "))
+      writeFileSync(join(dir, "data.json"), JSON.stringify(await user.raw()))
     } else {
       for (const [i, t] of play.tickets.entries()) await user.put(t, play.assign && i === 0 ? seats[0]?.roomId : undefined)
       if (workflow) workflow.ticket = (await user.board()).tickets[0]?.id ?? ""
@@ -464,12 +473,12 @@ const setup = new Map(names.map(name => {
   const p = registry.get(name)!
   return [name, conditions(p, play, product, p.version())]
 }))
-const path = join(import.meta.dir, "../results", play.wording ? "wording-v1.jsonl" : play.scenario ? "workflow-v1.jsonl" : "bare.jsonl")
+const path = join(import.meta.dir, "../results", play.modelTrial ? "model-trial-v1.jsonl" : play.wording ? "wording-v1.jsonl" : play.scenario ? "workflow-v1.jsonl" : "bare.jsonl")
 const rows: Row[] = resume && existsSync(path) ? read(path).trim().split("\n").filter(Boolean).map(l => JSON.parse(l)) : []
 const cache = join(STATE, ".cache", product)
 mkdirSync(cache, { recursive: true })
 const binary = await ensureBinary(cache, args.includes("--rebuild"))
-const screen = play.scenario ? await ensureScreen(cache, args.includes("--rebuild")) : undefined
+const screen = play.scenario || play.modelTrial ? await ensureScreen(cache, args.includes("--rebuild")) : undefined
 const attempts = args.includes("--no-retry") ? 1 : 2
 const check = args.includes("--check")
 for (let n = 1; n <= times; n++) {
@@ -482,7 +491,9 @@ for (let n = 1; n <= times; n++) {
         if (r.end !== "checked") process.exitCode = 1
         return
       }
-      const summary = play.scenario ? { key: r.key, conditions: r.conditions, measurement: r.measurement, evidence: r.evidence, condition: r.condition, play: r.play, program: name, client: r.client, permission: r.permission, capabilities: r.capabilities, version: r.version, model: r.model, models: r.models, effort: r.effort, commit: r.commit, grade: r.grade, tokens: r.tokens } : r
+      const summary = play.scenario ? { key: r.key, conditions: r.conditions, measurement: r.measurement, evidence: r.evidence, condition: r.condition, play: r.play, program: name, client: r.client, permission: r.permission, capabilities: r.capabilities, version: r.version, model: r.model, models: r.models, effort: r.effort, commit: r.commit, grade: r.grade, tokens: r.tokens }
+        : play.modelTrial ? { key: r.key, conditions: r.conditions, program: name, client: r.client, version: r.version, model: r.model, models: r.models, effort: r.effort, commit: r.commit, grade: r.grade, trial: r.trial, error: r.error, tokens: r.tokens }
+        : r
       appendFileSync(path, JSON.stringify(summary) + "\n")
       rows.push(summary as unknown as Row)
       if ((r.grade as { outcome: string } | undefined)?.outcome !== "invalid") return

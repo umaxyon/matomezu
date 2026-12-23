@@ -203,6 +203,9 @@ const isBuiltinId = (id: string): boolean => id.startsWith("@matomezu/")
 // 使い方のツアーのダイアログ（入っているツアーを並べ、選んで始める）
 export const USAGE_TOURS_DIALOG = kit.defineDialog({ id: "usage-tours", title: "Usage tours" })
 
+// 使い方のツアーの一覧の先頭に、ほかのプラグインが足す行を置くスロット（行は UsageTourRow で描く）。出すかは置いたウィジェットが決める
+export const USAGE_TOUR_ROWS = kit.name("usage-tour-rows")
+
 // 使い方のツアーのダイアログを開く（ようこそのダイアログ・ウェルカムステッパー・利用者パネルの ? が呼ぶ）
 export const USAGE_TOURS_OPEN = kit.defineScreenCommand({
   id: "usage-tours-open",

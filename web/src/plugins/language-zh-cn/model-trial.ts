@@ -1,0 +1,87 @@
+// model-trial の文言の中国語（簡体字）の訳（文言の鍵 → 訳）
+import type { MessageKey } from "../../plugin-api"
+
+export const ZH_CN_MODEL_TRIAL = {
+  "@matomezu/model-trial:Model trial": "模型测试",
+  "@matomezu/model-trial:Try whether an AI's model can work with matomezu": "测试 AI 的模型能否使用 matomezu 工作",
+  "@matomezu/model-trial:Model trial result": "模型测试结果",
+  "@matomezu/model-trial:Start a model trial": "开始模型测试",
+  "@matomezu/model-trial:Record the progress of a model trial": "记录模型测试的进度",
+  "@matomezu/model-trial:Reply in a model trial": "在模型测试中回复",
+  "@matomezu/model-trial:End a model trial": "结束模型测试",
+  "@matomezu/model-trial:Trial venue": "测试场",
+  "@matomezu/model-trial:Read": "读取",
+  "@matomezu/model-trial:Read the workdesk and the ticket": "读取工作台和工单",
+  "@matomezu/model-trial:Note": "便签",
+  "@matomezu/model-trial:Answer a note": "回答便签",
+  "@matomezu/model-trial:Reply": "回复",
+  "@matomezu/model-trial:Reply to a question from matomezu": "回复 matomezu 的提问",
+  "@matomezu/model-trial:Ask": "提问",
+  "@matomezu/model-trial:Ask you a question and wait for the answer": "向你提问并等待回答",
+  "@matomezu/model-trial:Record": "记录",
+  "@matomezu/model-trial:Record on the ticket": "记录到工单",
+  "@matomezu/model-trial:Check request": "确认请求",
+  "@matomezu/model-trial:Open a close request": "提交结束请求",
+  "@matomezu/model-trial:Task: revision": "任务：退回修改",
+  "@matomezu/model-trial:Fix the work after it is sent back": "按退回意见修改",
+  "@matomezu/model-trial:Passed": "通过",
+  "@matomezu/model-trial:Passed after a stumble": "受阻后通过",
+  "@matomezu/model-trial:Not passed": "未通过",
+  "@matomezu/model-trial:Not tried": "未测试",
+  "@matomezu/model-trial:It got through the basic flow": "已走通基本流程",
+  "@matomezu/model-trial:It got through, but stumbled in places": "已走通，但有受阻之处",
+  "@matomezu/model-trial:This model is not advised": "不建议使用此模型",
+  "@matomezu/model-trial:The trial was cut short, so there is no score": "测试中途结束，没有分数",
+  "@matomezu/model-trial:The AI got other work, so the trial ended without answering for you":
+    "AI 接到了其他工作，因此测试在未代您回答的情况下结束",
+  "@matomezu/model-trial:The trial could not stop. Try again in a moment.": "无法停止测试。请稍后重试。",
+  "@matomezu/model-trial:The model or effort changed during the trial, so it cannot tell whose score it is":
+    "测试期间模型或 effort 发生了变化，无法确定分数属于哪一个",
+  "@matomezu/model-trial:You stopped the trial": "你停止了测试",
+  "@matomezu/model-trial:The window that ran the trial was closed or reloaded": "运行测试的窗口已关闭或重新加载",
+  "@matomezu/model-trial:The AI left the workroom": "AI 离开了工作室",
+  "@matomezu/model-trial:The AI stopped or did not answer (it may wait for a permission, have reached its usage limit, or need a restart)":
+    "AI 停止或没有回答（可能在等待许可、已达使用上限，或需要重新启动）",
+  "@matomezu/model-trial:Model": "模型",
+  "@matomezu/model-trial:Score": "分数",
+  "@matomezu/model-trial:Tried on": "测试日期",
+  "@matomezu/model-trial:In a workroom now": "正在参加",
+  "@matomezu/model-trial:{count} times": "{count} 次",
+  "@matomezu/model-trial:{got} / {points} points": "{got} / {points} 分",
+  "@matomezu/model-trial:It was nudged once": "催促过 1 次",
+  "@matomezu/model-trial:Refused: {operation}": "被拒绝的操作：{operation}",
+  "@matomezu/model-trial:One run. Git and talks between AIs are not tried.":
+    "这是 1 次的结果。未测试 Git 和 AI 之间的交流。",
+  "@matomezu/model-trial:Other runs": "其他几次",
+  "@matomezu/model-trial:The AI to try": "要测试的 AI",
+  "@matomezu/model-trial:Find out, before you start, whether matomezu works with this AI. It tries 6 operations of matomezu and one small task, and gives a score out of 100.":
+    "在开始使用之前，确认此 AI 能否使用 matomezu。将测试 6 项 matomezu 操作和 1 个小任务，满分 100 分。",
+  "@matomezu/model-trial:Results so far": "至今的结果",
+  "@matomezu/model-trial:Every model tried on this matomezu, with its latest scored run":
+    "在此 matomezu 上测试过的所有模型，各取最近一次有分数的结果",
+  "@matomezu/model-trial:No model has been tried yet": "还没有测试过的模型",
+  "@matomezu/model-trial:Press a row to see why it was refused, and its other runs":
+    "点按一行可查看被拒绝的原因和其他几次结果",
+  "@matomezu/model-trial:No AI is in a workroom": "没有正在参加的 AI",
+  "@matomezu/model-trial:Have an AI join a workroom, then come back here.": "请先让 AI 加入工作室，然后再打开这里。",
+  "@matomezu/model-trial:Close": "关闭",
+  "@matomezu/model-trial:The trial cannot start now": "现在无法开始测试",
+  "@matomezu/model-trial:This AI has work in progress. Start the trial when it has none.":
+    "此 AI 正在工作。请在没有工作时开始。",
+  "@matomezu/model-trial:This AI still has work to hand over. Start the trial after that.":
+    "此 AI 还有待交接的工作。请在交接后开始。",
+  "@matomezu/model-trial:Add up the numbers (model trial)": "对数字求和（模型测试）",
+  "@matomezu/model-trial:The trial could not start": "无法开始测试",
+  "@matomezu/model-trial:Start the trial?": "要开始测试吗？",
+  "@matomezu/model-trial:It takes about 1 to 3 minutes, longer if the AI gets stuck, and uses the usage limit of this AI. The screen answers questions and gives the OK in your place. When it ends, this AI is asked to clear its conversation. Keep this window open.":
+    "大约需要 1 到 3 分钟（AI 卡住时会更久），并会消耗此 AI 的使用额度。提问的回答和确认由画面代你完成。结束后会清空此 AI 的对话。请保持此窗口打开。",
+  "@matomezu/model-trial:Cancel": "取消",
+  "@matomezu/model-trial:Start": "开始",
+  "@matomezu/model-trial:On trial ({at} / {all}): {item}": "测试中（{at} / {all}）：{item}",
+  "@matomezu/model-trial:You can close this dialog and the trial goes on. Keep the window open.":
+    "关闭此对话框后测试仍会继续。请保持窗口打开。",
+  "@matomezu/model-trial:Stop the trial": "停止测试",
+  "@matomezu/model-trial:Checked ✅ {score} points": "已确认 ✅ {score} 分",
+  "@matomezu/model-trial:See if matomezu works with this AI": "测试此 AI 能否使用 matomezu",
+  "@matomezu/model-trial:It gives a score out of 100": "满分 100 分",
+} as const satisfies Partial<Record<MessageKey, string>>

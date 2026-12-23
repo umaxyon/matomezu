@@ -48,6 +48,11 @@ declare module "../../../core/catalog" {
     workRecordName?(record: unknown, read: RecordReader): WorkRecordName | undefined
     // workRecordName が読む種類
     workRecordNameReads?: readonly SubjectId[]
+    // 作業のレコード record を、管理者への知らせと引継ぎの対象にしないか（workroomWorkSubjects に書かれた種類が書く。無ければ、対象にする）。
+    // read はレコードの読み口で、読めるのは workUnannouncedReads に書いた種類だけ（ほかは none と空）
+    workUnannounced?(record: unknown, read: RecordReader): boolean
+    // workUnannounced が読む種類
+    workUnannouncedReads?: readonly SubjectId[]
   }
 }
 
@@ -84,6 +89,21 @@ export function workRecordNameOf(catalog: CoreCatalog, read: RecordReader, key: 
   if (!def?.workRecordName) return undefined
   const record = read.record(key.subject, key.id)
   return record === NO_RECORD ? undefined : def.workRecordName(record, narrowed(read, def.workRecordNameReads ?? []))
+}
+
+// 機能台帳 catalog で、作業のレコードを管理者への知らせと引継ぎの対象にしないかを決めるのに読む種類
+export const workUnannouncedReadsOf = (catalog: CoreCatalog): readonly string[] => [
+  ...new Set(
+    [...catalog.subjects.values()].flatMap(s => (s.workUnannounced ? [s.id, ...(s.workUnannouncedReads ?? [])] : [])),
+  ),
+]
+
+// 読み口 read から、作業のレコード key を、管理者への知らせと引継ぎの対象にしないか（答えない種類と、無いレコードは、対象にする）
+export function workUnannouncedIn(catalog: CoreCatalog, read: RecordReader, key: WorkKey): boolean {
+  const def = catalog.subjects.get(key.subject)
+  if (!def?.workUnannounced) return false
+  const record = read.record(key.subject, key.id)
+  return record !== NO_RECORD && def.workUnannounced(record, narrowed(read, def.workUnannouncedReads ?? []))
 }
 
 // 機能台帳 catalog で、ワークルームの作業を答えるのに読む種類（どの種類の workroomWorkReads も合わせた物）

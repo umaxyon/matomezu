@@ -39,6 +39,15 @@ type WakeAck struct {
 	Result string `json:"result"`
 }
 
+// RefusedPath は、MCP の中で断られて常駐に届かなかった呼び出しを受ける常駐の口（本文は Refused）
+const RefusedPath = "api/ai/refused"
+
+// Refused は、MCP が断った呼び出しの MCP 公開ツールの名前 Tool と、AI に返した断りの文 Text
+type Refused struct {
+	Tool string `json:"tool"`
+	Text string `json:"text"`
+}
+
 // OpenedPath は、AI のプログラムが今開いている会話を受ける常駐の口（本文は Opened）
 const OpenedPath = "api/ai/opened"
 
