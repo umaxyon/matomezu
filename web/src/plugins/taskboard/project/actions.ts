@@ -150,8 +150,27 @@ const UPDATE_ARGS = zod.strictObject({
 })
 type UpdateArgs = zod.output<typeof UPDATE_ARGS>
 
-// プロジェクト now を引数 args で直した物（プレフィクスの重なりと、完了のレーンにチケットがいるかは、ほかのレコードが要るので見ない）。新しいレーンとタグの id は newId で振る
-function projectUpdated(now: Project, args: UpdateArgs, newId: () => string): { next: Project } | Declined {
+// projectUpdated が見る索引キー: プレフィクスの重なりのほか、完了のレーンが変わりうるとき（doneLane か lanes があるとき）は、前と後の完了のレーンにチケットがいないかを確かめるために、プロジェクト on のチケットの索引キー
+// （project は ticket を読まない向きなので、id だけを書く）
+const readsUpdate = (args: UpdateArgs, on: string | undefined) => [
+  ...(args.prefix === undefined ? [] : readsPrefix(args.prefix)),
+  ...(args.storyPrefix === undefined ? [] : readsPrefix(args.storyPrefix)),
+  ...(on === undefined || (args.doneLane === undefined && args.lanes === undefined)
+    ? []
+    : [{ subject: TICKET_ID, where: [{ key: "project" as const, eq: on }], keysOnly: true as const }]),
+]
+
+// プロジェクト now を引数 args で直した物。read は readsUpdate で読んだ索引キー。新しいレーンとタグの id は newId で振る
+function projectUpdated(
+  now: Project,
+  args: UpdateArgs,
+  read: Pick<Records, "keys">,
+  newId: () => string,
+): { next: Project } | Declined {
+  if (args.prefix !== undefined || args.storyPrefix !== undefined) {
+    const refusal = prefixesTaken(read, args.prefix ?? now.prefix, args.storyPrefix ?? now.storyPrefix, now.id)
+    if (refusal !== undefined) return { declined: refusal }
+  }
   const knownLanes = new Set(now.lanes.flatMap(l => (l.kind === "lane" ? [l.id] : [])))
   if (args.lanes?.some(l => l.kind === "lane" && l.id !== undefined && !knownLanes.has(l.id)))
     return { declined: "a lane has an id that is not in the project: leave the id out to make a new lane" }
@@ -191,18 +210,29 @@ function projectUpdated(now: Project, args: UpdateArgs, newId: () => string): { 
     cardShows: { ...now.cardShows, ...args.cardShows },
     laneShows: { ...now.laneShows, ...args.laneShows },
   }
+  const was = now.doneLane ?? NO_LANE
+  const after = next.doneLane ?? NO_LANE
+  if (after !== was) {
+    // 完了のレーンは、前と後のレーンにチケットがいないときだけ変わる（完了のレーンへ入る道を ticket-complete だけにし、完了でなくなるチケットを作らない）
+    const lanesOfTickets = new Set(Object.values(read.keys?.[TICKET_ID] ?? {}).map(k => k.lane))
+    if ([was, after].some(l => l !== NO_LANE && lanesOfTickets.has(l)))
+      return {
+        declined:
+          "the done lane changes only while neither the old nor the new done lane has tickets: move them to another lane with ticket-update first",
+      }
+  }
   return { next }
 }
 
 // AI が頼むときに、変わる所を答える（changes.ts の projectChanges が、直す前と後の全部のフィールドを比べる）
 const PROPOSABLE_PROJECT_UPDATE = proposable(UPDATE_ARGS, {
-  reads: (_, on) => (on === NO_RECORD ? [] : [{ subject: PROJECT.id, id: on }]),
+  reads: (args, on) => (on === NO_RECORD ? [] : [{ subject: PROJECT.id, id: on }, ...readsUpdate(args, on)]),
   changes: (args, on, read) => {
-    const now = on === NO_RECORD ? NO_RECORD : parsedRecord(PROJECT, read(PROJECT.id, on))
+    const now = on === NO_RECORD ? NO_RECORD : parsedRecord(PROJECT, read.record(PROJECT.id, on))
     if (now === NO_RECORD) return { declined: "name the project to change with on.record" }
     if (now.closed) return { declined: "the project is closed: it cannot be changed until it is reopened" }
     let made = 0
-    const updated = projectUpdated(now, args, () => `new-${++made}`)
+    const updated = projectUpdated(now, args, read, () => `new-${++made}`)
     return "declined" in updated ? updated : projectChanges(now, updated.next)
   },
 })
@@ -212,40 +242,15 @@ export const PROJECT_UPDATE = kit.defineAction({
   title: "update project",
   aiDescription: `Change the name, the prefix, the story prefix (storyPrefix; both as in project-add), the lanes, the ticket tags, the card size (cardSize: large, medium or small; each lane row has cardSize too, inherit or a size), what the cards show (cardShows: priority and volume, each true or false; a field left out stays as it is), what the title bars of the lanes show (laneShows: count, true or false; a field left out stays as it is), the working lane (workingLane: a lane of the new lanes by its id or name, or none; one at most, and never the done lane) or the done lane (doneLane: a lane of the new lanes by its id or name, or none; refused while the old or the new done lane has tickets, also when the done lane's row is left out of lanes, and when that lane is the working lane) of the project named by on.record (only the user, because the prompts of the lanes and the tags tell you how to work; refused while the project is closed). lanes and tags are the whole new lists: a row with an id keeps that lane or tag, a row without an id is new. Changing the working lane, the done lane or the order of the lanes, or removing a lane, changes the workrooms' current work as moving the tickets would (see current-work). A lane or tag left out is removed; the tickets keep it and read as unsorted, or without that tag. The names of lanes and tags are up to ${LANE_NAME_MAX} wide: a full-width character (such as a kanji or a kana) counts 1.6, any other 1.`,
   target: PROJECT.id,
-  // 完了のレーンが変わりうるとき（doneLane か lanes があるとき）は、前と後の完了のレーンにチケットがいないかを確かめるために、プロジェクトのチケットの索引キーを読む
-  // （project は ticket を読まない向きなので、id だけを書く）
   // （作業中のレーンが変わったときのカレントワークの直しは、プロジェクトの変わりに応じるフォローステップが行う）
-  reads: (args, _actor, on) => [
-    ...(args.prefix === undefined ? [] : readsPrefix(args.prefix)),
-    ...(args.storyPrefix === undefined ? [] : readsPrefix(args.storyPrefix)),
-    ...(on === undefined || (args.doneLane === undefined && args.lanes === undefined)
-      ? []
-      : [{ subject: TICKET_ID, where: [{ key: "project" as const, eq: on }], keysOnly: true as const }]),
-  ],
+  reads: (args, _actor, on) => readsUpdate(args, on),
   userOnly: true,
   args: UPDATE_ARGS,
   proposable: PROPOSABLE_PROJECT_UPDATE,
   run: (now, args, ctx) => {
     if (now === NO_RECORD) return { declined: "name the project to change with on.record" }
-    if (args.prefix !== undefined || args.storyPrefix !== undefined) {
-      const refusal = prefixesTaken(ctx, args.prefix ?? now.prefix, args.storyPrefix ?? now.storyPrefix, now.id)
-      if (refusal !== undefined) return { declined: refusal }
-    }
-    const updated = projectUpdated(now, args, ctx.newId)
-    if ("declined" in updated) return updated
-    const { next } = updated
-    const was = now.doneLane ?? NO_LANE
-    const done = next.doneLane ?? NO_LANE
-    if (done !== was) {
-      // 完了のレーンは、前と後のレーンにチケットがいないときだけ変わる（完了のレーンへ入る道を ticket-complete だけにし、完了でなくなるチケットを作らない）
-      const lanesOfTickets = new Set(Object.values(ctx.keys?.[TICKET_ID] ?? {}).map(k => k.lane))
-      if ([was, done].some(l => l !== NO_LANE && lanesOfTickets.has(l)))
-        return {
-          declined:
-            "the done lane changes only while neither the old nor the new done lane has tickets: move them to another lane with ticket-update first",
-        }
-    }
-    return { next, result: {} }
+    const updated = projectUpdated(now, args, ctx, ctx.newId)
+    return "declined" in updated ? updated : { next: updated.next, result: {} }
   },
 })
 

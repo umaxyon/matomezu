@@ -664,7 +664,6 @@ export { PAPER_IDS } from "./looks"
 // 郵便を 1 通足す（ほかのプラグインが、自分の種類の郵便を送るのに使う。MAIL を宛先か writes に書き、writes なら ctx を mailNumbered に通す。
 // 読む物は、レコードが対象なら reads に readsMailSender、書庫が対象なら readsSubjects に MAIL_SENDER_SUBJECTS）
 export {
-  changedAt,
   MAIL,
   MAIL_SENDER_SUBJECTS,
   type Mail,
@@ -678,6 +677,7 @@ export {
   type ProposedText,
   proposable,
   proposableSettings,
+  proposedChange,
   READS_MAIL_SENDER_ROOMS,
   readsMailSender,
   workroomNameIn,

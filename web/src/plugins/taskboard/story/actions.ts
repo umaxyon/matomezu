@@ -4,7 +4,7 @@
 
 import { z as zod } from "zod"
 import { type ActionContext, idInText, idRef, NO_RECORD, parsedRecord, REMOVED } from "../../../plugin-api"
-import { changedAt, proposable } from "../../base"
+import { proposable, proposedChange } from "../../base"
 import { byOf, readsBy } from "../by"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
@@ -185,9 +185,9 @@ export const STORY_PROMPT = kit.defineAction({
   proposable: proposable(PROMPT_ARGS, {
     reads: (_, on) => (on === NO_RECORD ? [] : [{ subject: STORY.id, id: on }]),
     changes: (args, on, read) => {
-      const now = on === NO_RECORD ? NO_RECORD : parsedRecord(STORY, read(STORY.id, on))
+      const now = on === NO_RECORD ? NO_RECORD : parsedRecord(STORY, read.record(STORY.id, on))
       if (now === NO_RECORD) return { declined: "name the story with on.record" }
-      return changedAt(
+      return proposedChange(
         [{ message: kit.message("Story “{name}”"), params: { name: now.name } }, { message: kit.message("Prompt") }],
         { text: now.prompt },
         { text: args.prompt },

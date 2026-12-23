@@ -76,7 +76,7 @@ test("a locked card is neither changed nor removed except by unlocking. Only the
 test("an AI can ask the user to allow the rename of a shelf: it answers the name now and the name after, and nothing when they are the same", () => {
   const shelf = { id: "s1", name: "old", closed: false }
   const changes = (args: unknown, on: string) =>
-    SHELF_RENAME.proposable!.changes(args, on, (_subject, id) => (id === "s1" ? shelf : "none"))
+    SHELF_RENAME.proposable!.changes(args, on, { record: (_subject, id) => (id === "s1" ? shelf : "none"), keys: {} })
   expect(changes({ name: "new" }, "s1")).toEqual([
     {
       where: [{ message: "ex9:shelf {name}", params: { name: "old" } }],

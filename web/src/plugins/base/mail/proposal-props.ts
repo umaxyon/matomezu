@@ -65,7 +65,7 @@ export const AskSchema = z.strictObject({
   declinedAt: z.string().optional(), // 断った時点
   reason: z.string().max(DECLINE_REASON_MAX).optional(), // 断った理由（書かなければ無い）
   failedAt: z.string().optional(), // 許したが行えなかった時点
-  why: z.enum(["changed", "refused"]).optional(), // 行えなかったわけ: 送ったあとに変わっていた・アクションが断られた
+  failedBecause: z.enum(["changed", "refused"]).optional(), // 行えなかったわけ: 送ったあとに変わっていた・アクションが断られた
 })
 export type AskProps = z.output<typeof AskSchema>
 

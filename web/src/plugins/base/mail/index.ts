@@ -18,13 +18,13 @@ export {
 } from "./outbox-letter"
 export { MAIL_KIND_OWNER } from "./owner"
 export {
-  changedAt,
   onOffText,
   PROPOSABLE_CHECK,
   type ProposedChange,
   type ProposedText,
   proposable,
   proposableSettings,
+  proposedChange,
 } from "./proposable"
 export { MAIL_PROPOSAL, PROPOSAL_APPLY, PROPOSAL_SEND, PROPOSAL_SETTLE } from "./proposal"
 export {

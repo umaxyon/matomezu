@@ -1,6 +1,6 @@
 // Cards and shelves of ex9: subjects (records) of actions it adds itself. Cards are numbered (one numbering scope). Names do not repeat (checked by reading the index key of cards with the same name in reads).
 // A card points to a shelf (refers); adding a card to a closed shelf is stopped by the permission step (CLOSED_SHELF), based on the actual references after the action runs
-import { changedAt, proposable, z } from "matomezu"
+import { proposable, proposedChange, z } from "matomezu"
 import { kit } from "./kit"
 
 export const SHELF = kit.defineSubject({
@@ -70,10 +70,10 @@ export const SHELF_RENAME = kit.defineAction({
   proposable: proposable(SHELF_NAME, {
     reads: (_args, on) => (on === "none" ? [] : [{ subject: SHELF.id, id: on }]),
     changes: (args, on, read) => {
-      const shelf = SHELF.record.safeParse(on === "none" ? on : read(SHELF.id, on))
+      const shelf = SHELF.record.safeParse(on === "none" ? on : read.record(SHELF.id, on))
       if (!shelf.success) return { declined: "name the shelf to rename with on.record" }
       const { name } = shelf.data
-      return changedAt(
+      return proposedChange(
         [{ message: kit.message("shelf {name}"), params: { name } }],
         { text: name },
         { text: args.name },

@@ -99,7 +99,7 @@ test("送ったあとに変わる所の値が変わっていれば、許して�
   expect(x.act(USER, user.action, user.args, user.on).ok).toBe(true)
   expect(x.allow()).toMatchObject({ ok: false, kind: B("proposal-changed") })
   expect(x.promptNow()).toBe("利用者の文")
-  const done = x.settle({ outcome: "failed", why: "changed" })
+  const done = x.settle({ outcome: "failed", failedBecause: "changed" })
   expect(x.told(done)[0]?.text).toContain("was changed after you sent it")
 
   // 並びごと渡す変更は、送ったあとに利用者が直した別のレーンの名前も戻してしまう
@@ -158,6 +158,22 @@ test("頼める物は、決めたアクション 3 つと設定の項目 3 つ�
       .map(s => s.id)
       .sort(),
   ).toEqual([B("session-rename"), B("update-check"), "@matomezu/emoji:skin-tone"])
+})
+
+test("許しても必ず断られる頼み（ほかのプロジェクトと重なるプレフィクス・チケットのいる完了のレーンの付け替え）は、送るときに断る", () => {
+  const x = setup()
+  const on = { record: x.project }
+  expect(x.act(USER, T("project-add"), { name: "R", prefix: "R-" }).ok).toBe(true)
+  const taken = x.ask({ action: T("project-update"), args: { prefix: "R-" }, on })
+  expect(detailOf(taken)).toContain("has the prefix")
+  const now = x.projectNow()
+  const lane = now.lanes.flatMap(l =>
+    l.kind === "lane" && l.id !== now.doneLane && l.id !== now.workingLane ? [l.id] : [],
+  )[0]
+  expect(x.act(USER, T("ticket-add"), { project: x.project, name: "t", lane }).ok).toBe(true)
+  const done = x.ask({ action: T("project-update"), args: { doneLane: lane }, on })
+  expect(detailOf(done)).toContain("has tickets")
+  expect(x.records(B("mail"))).toHaveLength(0)
 })
 
 test("設定の項目は 1 つずつ頼む。許すと変わり、送ったあとに変わっていれば行わない", () => {
@@ -339,7 +355,7 @@ test("proposable を、利用者だけでない物・窓だけの物・レコー
     ...CORE_CATALOG,
     actions: new Map([[SAVE.id, { ...save, ...over } as typeof save]]) as CoreCatalog["actions"],
   })
-  for (const over of [{ userOnly: undefined }, { windowOnly: true }, { target: "book" }])
+  for (const over of [{ userOnly: undefined }, { windowOnly: true }, { bulk: "alone" }, { target: "book" }])
     expect(codes(actionAs(over))).toEqual([["E461", { id: SAVE.id }]])
   const tone = CORE_CATALOG.userSettings.get("@matomezu/emoji:skin-tone")!
   const settings = new Map([[tone.id, { ...tone, userOnly: undefined }]]) as unknown as CoreCatalog["userSettings"]

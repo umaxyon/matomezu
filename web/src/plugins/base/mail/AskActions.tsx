@@ -137,7 +137,7 @@ function Decide({ mail, props }: MailActionsProps & { props: AskProps }) {
     }
     const kind = "kind" in done ? done.kind : undefined
     const changed = kind === PROPOSAL_CHANGED || kind === PROPOSAL_OUTDATED
-    actions.perform(PROPOSAL_SETTLE.id, { outcome: "failed", why: changed ? "changed" : "refused" }, target)
+    actions.perform(PROPOSAL_SETTLE.id, { outcome: "failed", failedBecause: changed ? "changed" : "refused" }, target)
     actions.showToast({
       kind: "warn",
       message: kit.message("Could not apply"),

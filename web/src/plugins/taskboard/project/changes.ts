@@ -1,9 +1,9 @@
 // プロジェクトを直すと変わる所（AI が利用者に頼むときに、変更提案郵便が利用者に見せる。base の proposable）: 直す前と後の全部のフィールドを比べる。
 // 利用者はこれを見て許すので、フィールドを足したら、ここの表にも足す（足さなければ型検査が落ちる）
 import { PALETTE } from "../../../plugin-api"
-import { changedAt, onOffText, type ProposedChange, type ProposedText } from "../../base"
+import { onOffText, type ProposedChange, type ProposedText, proposedChange } from "../../base"
 import { kit } from "../kit"
-import { type CardSize, INHERIT_CARD_SIZE, type Project } from "./project"
+import { type CardShows, type CardSize, INHERIT_CARD_SIZE, type LaneShows, type Project } from "./project"
 
 type Lane = Extract<Project["lanes"][number], { kind: "lane" }>
 type Tag = Project["tags"][number]
@@ -25,6 +25,15 @@ const CARD_SIZE_TITLES = {
 const sizeText = (size: Lane["cardSize"] | undefined): ProposedText =>
   size === undefined ? NOTHING : { message: CARD_SIZE_TITLES[size] }
 
+const CARD_SHOWS_TITLES = {
+  priority: kit.message("Show priority"),
+  volume: kit.message("Show volume"),
+} as const satisfies Record<keyof CardShows, string>
+const LANE_SHOWS_TITLES = { count: kit.message("Show ticket counts") } as const satisfies Record<
+  keyof LaneShows,
+  string
+>
+
 // 変更提案郵便に出す、プロジェクトの所
 const projectPlace = (name: string): ProposedText => ({
   message: kit.message("Project {name}"),
@@ -42,7 +51,11 @@ function pairs<T extends { id: string }>(
 
 export function projectChanges(before: Project, after: Project): Changes {
   const project = projectPlace(before.name)
-  const at = (message: ProposedText, b: ProposedText, a: ProposedText) => changedAt([project, message], b, a)
+  const at = (message: ProposedText, b: ProposedText, a: ProposedText) => proposedChange([project, message], b, a)
+
+  // 入り切りの並び（名前 titles の全部）
+  const switches = <K extends string>(titles: Record<K, string>, b: Record<K, boolean>, a: Record<K, boolean>) =>
+    (Object.keys(titles) as K[]).flatMap(k => at({ message: titles[k] }, onOffText(b[k]), onOffText(a[k])))
 
   // レーン 1 つの、並びのほかの変わる所（kind と id は変わらない）
   const lane = (b: Lane | undefined, a: Lane | undefined): Changes => {
@@ -50,10 +63,15 @@ export function projectChanges(before: Project, after: Project): Changes {
     const of = {
       kind: () => [],
       id: () => [],
-      name: () => changedAt([...place, { message: kit.message("Lane name") }], textOf(b?.name), textOf(a?.name)),
-      prompt: () => changedAt([...place, { message: kit.message("Prompt") }], textOf(b?.prompt), textOf(a?.prompt)),
+      name: () => proposedChange([...place, { message: kit.message("Lane name") }], textOf(b?.name), textOf(a?.name)),
+      prompt: () =>
+        proposedChange([...place, { message: kit.message("Prompt") }], textOf(b?.prompt), textOf(a?.prompt)),
       cardSize: () =>
-        changedAt([...place, { message: kit.message("Ticket size") }], sizeText(b?.cardSize), sizeText(a?.cardSize)),
+        proposedChange(
+          [...place, { message: kit.message("Ticket size") }],
+          sizeText(b?.cardSize),
+          sizeText(a?.cardSize),
+        ),
     } satisfies Record<keyof Lane, () => Changes>
     return Object.values(of).flatMap(f => f())
   }
@@ -62,10 +80,11 @@ export function projectChanges(before: Project, after: Project): Changes {
     const enabled = (t: Tag | undefined) => (t ? onOffText(t.enabled) : NOTHING)
     const of = {
       id: () => [],
-      name: () => changedAt([...place, { message: kit.message("Tag name") }], textOf(b?.name), textOf(a?.name)),
-      color: () => changedAt([...place, { message: kit.message("Tag color") }], colorText(b), colorText(a)),
-      enabled: () => changedAt([...place, { message: kit.message("Tag in use") }], enabled(b), enabled(a)),
-      prompt: () => changedAt([...place, { message: kit.message("Prompt") }], textOf(b?.prompt), textOf(a?.prompt)),
+      name: () => proposedChange([...place, { message: kit.message("Tag name") }], textOf(b?.name), textOf(a?.name)),
+      color: () => proposedChange([...place, { message: kit.message("Tag color") }], colorText(b), colorText(a)),
+      enabled: () => proposedChange([...place, { message: kit.message("Tag in use") }], enabled(b), enabled(a)),
+      prompt: () =>
+        proposedChange([...place, { message: kit.message("Prompt") }], textOf(b?.prompt), textOf(a?.prompt)),
     } satisfies Record<keyof Tag, () => Changes>
     return Object.values(of).flatMap(f => f())
   }
@@ -111,24 +130,8 @@ export function projectChanges(before: Project, after: Project): Changes {
             laneName(after, after.workingLane),
           ),
     cardSize: () => at({ message: kit.message("Ticket size") }, sizeText(before.cardSize), sizeText(after.cardSize)),
-    cardShows: () => [
-      ...at(
-        { message: kit.message("Show priority") },
-        onOffText(before.cardShows.priority),
-        onOffText(after.cardShows.priority),
-      ),
-      ...at(
-        { message: kit.message("Show volume") },
-        onOffText(before.cardShows.volume),
-        onOffText(after.cardShows.volume),
-      ),
-    ],
-    laneShows: () =>
-      at(
-        { message: kit.message("Show ticket counts") },
-        onOffText(before.laneShows.count),
-        onOffText(after.laneShows.count),
-      ),
+    cardShows: () => switches(CARD_SHOWS_TITLES, before.cardShows, after.cardShows),
+    laneShows: () => switches(LANE_SHOWS_TITLES, before.laneShows, after.laneShows),
   } satisfies Record<keyof Project, () => Changes>
   return Object.values(of).flatMap(f => f())
 }

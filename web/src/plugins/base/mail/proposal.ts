@@ -26,6 +26,7 @@ import {
   type AnyProposal,
   AnyProposalSchema,
   type AskProps,
+  AskSchema,
   type Change,
   ChangesSchema,
   DECLINE_REASON_MAX,
@@ -252,34 +253,32 @@ export const PROPOSAL_APPLY = kit.defineAction({
   },
 })
 
+// 結果ごとの引数: 失敗は、乗せた変更なら変わった物の changed、許しを求める提案なら行えなかったわけ failedBecause。断るのは、許しを求める提案だけ
+const SettleArgs = z.discriminatedUnion("outcome", [
+  z.strictObject({ outcome: z.literal("applied") }),
+  z.strictObject({
+    outcome: z.literal("failed"),
+    changed: z.array(z.string().min(1)).optional(),
+    failedBecause: AskSchema.shape.failedBecause,
+  }),
+  z.strictObject({ outcome: z.literal("declined"), reason: z.string().trim().max(DECLINE_REASON_MAX).optional() }),
+])
+
 // 許しを求める提案 p に、結果 args を時点 at で残した中身（AI に知らせるのは、郵便の変わりに応じるフォローステップ。ask.ts）
-function settledAsk(
-  p: AskProps,
-  args: {
-    outcome: "applied" | "failed" | "declined"
-    why?: "changed" | "refused" | undefined
-    reason?: string | undefined
-  },
-  at: string,
-): AskProps {
+function settledAsk(p: AskProps, args: z.output<typeof SettleArgs>, at: string): AskProps {
   if (args.outcome === "applied") return { ...p, appliedAt: at }
-  if (args.outcome === "failed") return { ...p, failedAt: at, why: args.why ?? "refused" }
+  if (args.outcome === "failed") return { ...p, failedAt: at, failedBecause: args.failedBecause ?? "refused" }
   return { ...p, declinedAt: at, ...(args.reason ? { reason: args.reason } : {}) }
 }
 
 export const PROPOSAL_SETTLE = kit.defineAction({
   id: "proposal-settle",
   aiDescription:
-    "Done by the user's screen when the user settles the change proposal mail named by on.record (only the user): it was applied (or allowed), it failed (changed is what was changed or removed; for a mail that asks to allow a change, why tells whether the change had changed or was refused), or, only for a mail that asks to allow a change, it was declined (reason is what the user wrote). Refused if it was settled.",
+    "Done by the user's screen when the user settles the change proposal mail named by on.record (only the user): it was applied (or allowed), it failed (changed is what was changed or removed; for a mail that asks to allow a change, failedBecause tells whether the change had changed or was refused), or, only for a mail that asks to allow a change, it was declined (reason is what the user wrote). Refused if it was settled.",
   title: "Settle a change proposal",
   target: MAIL.id,
   userOnly: true,
-  args: z.strictObject({
-    outcome: z.enum(["applied", "failed", "declined"]),
-    changed: z.array(z.string().min(1)).optional(),
-    why: z.enum(["changed", "refused"]).optional(),
-    reason: z.string().trim().max(DECLINE_REASON_MAX).optional(),
-  }),
+  args: SettleArgs,
   run: (now, args, ctx) => {
     const found = now === NO_RECORD ? undefined : now
     const props = proposalOf(found)
