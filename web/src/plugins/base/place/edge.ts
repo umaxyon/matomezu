@@ -1,11 +1,9 @@
 // 親の縁に付けた形。辺と割合から、通常の形と同じ親基準の左上を求める。
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { ShapeData } from "../../../core/def/item"
-import type { Point, Rect, Size } from "../../../core/geom"
-import { type ItemPage, isShape, type PlacedShape, walkShapes } from "../../../core/placed"
-import { roomOf } from "./grow"
+import type { Point, Size } from "../../../core/geom"
+import { type ItemPage, isShape, type PlacedShape } from "../../../core/placed"
 import { NO_FIGURE, NO_SIZE, placedSize, shapeFigureOf } from "./placed"
-import { inPaper, tooClose } from "./push"
 
 type Attachment = NonNullable<ShapeData["edgeAttachment"]>
 
@@ -49,20 +47,4 @@ export function settleEdges<P extends ItemPage>(catalog: CoreCatalog, page: P): 
   }
   const items = page.items.map(s => (isShape(s) ? settle(s) : s))
   return items.some((s, i) => s !== page.items?.[i]) ? { ...page, items } : page
-}
-
-// 箱は押さない。別の親に付いた形も含め、縁に付けた形どうしと紙の端を確かめる。
-export function edgesFit(catalog: CoreCatalog, page: ItemPage): boolean {
-  const occupied: Rect[] = []
-  let paper: Size | undefined
-  for (const { shape, at } of walkShapes(page)) {
-    if (!shape.edgeAttachment) continue
-    const size = placedSize(catalog, shape)
-    if (size === NO_SIZE) continue
-    const rect = { ...at, ...size }
-    paper ??= roomOf(catalog, page)
-    if (!inPaper(rect, paper) || occupied.some(r => tooClose(r, rect, 0))) return false
-    occupied.push(rect)
-  }
-  return true
 }
