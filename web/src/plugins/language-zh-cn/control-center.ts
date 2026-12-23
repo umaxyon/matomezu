@@ -20,6 +20,8 @@ export const ZH_CN_CONTROL_CENTER = {
   "@matomezu/control-center:Open library in control center": "在控制中心打开书库",
   "@matomezu/control-center:Open projects in control center": "在控制中心打开项目",
   "@matomezu/control-center:Workrooms": "工作室 / 参与者",
+  "@matomezu/control-center:When an AI joins, it is listed here.": "AI 加入后会显示在这里。",
+  "@matomezu/control-center:Add an AI": "让 AI 加入",
   "@matomezu/control-center:No workrooms": "没有工作室",
   "@matomezu/control-center:(empty)": "（空）",
   "@matomezu/control-center:(preparing)": "（准备中）",

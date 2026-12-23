@@ -1,6 +1,17 @@
 // 参加者のダイアログの id（参加要求・受け入れ・ようこそは参加者の id を、承認待ちの確認は AI 間メッセージの id を受け取る）
 import { kit } from "../kit"
 
+// AI を参加させる手順のダイアログ
+export const AI_JOIN_GUIDE_DIALOG = kit.defineDialog({ id: "ai-join-guide", title: "Add an AI" })
+
+// AI を参加させる手順を開く（参加者リストの下のボタンが呼ぶ）。ビジターの窓は参加を受け入れられないので、呼べない
+export const AI_JOIN_GUIDE_OPEN = kit.defineScreenCommand({
+  id: "ai-join-guide-open",
+  title: "Add an AI",
+  run: (_ctx, a) => a.openDialog(AI_JOIN_GUIDE_DIALOG.id),
+  when: () => true,
+})
+
 // 参加要求のダイアログ（要求の中身と、断る・受け入れる。しおりから開く）
 export const JOIN_REQUEST_DIALOG = kit.defineDialogWith<{ participant: string }>()({
   id: "join-request",

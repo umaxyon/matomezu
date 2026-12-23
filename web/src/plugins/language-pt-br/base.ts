@@ -683,6 +683,16 @@ export const PT_BR_BASE = {
   "@matomezu/base:The participant is not here any more": "O participante não está mais aqui",
   "@matomezu/base:Accept by taking over": "Aceitar assumindo",
   "@matomezu/base:Accept a participant": "Aceitar um participante",
+  "@matomezu/base:Add an AI": "Adicionar uma IA",
+  "@matomezu/base:In the terminal where you installed matomezu, run this command":
+    "No terminal em que você instalou o matomezu, execute este comando",
+  "@matomezu/base:If Codex asks you to trust hooks in the first conversation, allow it":
+    "Se o Codex pedir para confiar nos hooks na primeira conversa, permita",
+  "@matomezu/base:Open a new session in the AI program and ask it this":
+    "Abra uma nova sessão no programa de IA e peça isto",
+  "@matomezu/base:Join matomezu": "Entre no matomezu",
+  "@matomezu/base:Accept the join request that arrives on this screen":
+    "Aceite o pedido de entrada que chega nesta tela",
   "@matomezu/base:Decline a participant": "Recusar um participante",
   "@matomezu/base:Participation lasts": "A participação dura",
   "@matomezu/base:Context bar limit": "Limite da barra de contexto",
