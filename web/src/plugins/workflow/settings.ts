@@ -162,6 +162,7 @@ export const SAVE = kit.defineAction({
   userOnly: true,
   history: false,
   permissionScope: "unknown",
+  readsPages: "meta",
   readsSubjects: () => [PROJECT, WORKFLOW.id],
   writes: [WORKFLOW.id],
   args: z.strictObject({ project: z.string().min(1), change: CHANGE }),

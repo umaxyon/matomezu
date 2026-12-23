@@ -66,6 +66,8 @@ test("課題まで通っても、できない項目があればつまずいた�
   )
   expect(scoreOf(runOf({ interrupted: "stopped" }))).toBe(NO_SCORE)
   expect(verdictOf(runOf({ interrupted: "stopped" }))).toBe("interrupted")
+  // 中断した時に途中だった項目は、できなかったとしない
+  expect(markOf(runOf({ interrupted: "stopped", progress: progressOf("revision") }), "revision")).toBe("unreached")
 })
 
 test("断りは、その項目の操作だけを数える。並べた perform は断られたアクションだけを見る", () => {

@@ -5,6 +5,7 @@ import { TRIAL_END, TRIAL_REPLY, TRIAL_START, TRIAL_STEP } from "./actions"
 import { kit } from "./kit"
 import { RUNNING } from "./running"
 import { RESULT, TRIAL } from "./trial"
+import { TRIAL_VENUE_DIALOG } from "./venue-dialog"
 
 export const MODEL_TRIAL_PLUGIN = defineBuiltin(
   kit.plugin({
@@ -12,6 +13,7 @@ export const MODEL_TRIAL_PLUGIN = defineBuiltin(
     description: "Try whether an AI's model can work with matomezu",
     subjects: [TRIAL, RESULT],
     actions: [TRIAL_START, TRIAL_STEP, TRIAL_REPLY, TRIAL_END],
+    dialogs: [TRIAL_VENUE_DIALOG],
     pluginStates: [RUNNING],
   }),
 )
@@ -26,6 +28,9 @@ declare module "../../core/catalog" {
     "@matomezu/model-trial:trial-step": typeof TRIAL_STEP
     "@matomezu/model-trial:trial-reply": typeof TRIAL_REPLY
     "@matomezu/model-trial:trial-end": typeof TRIAL_END
+  }
+  interface DialogTable {
+    "@matomezu/model-trial:trial-venue": typeof TRIAL_VENUE_DIALOG
   }
   interface PluginStateTable {
     "@matomezu/model-trial:running": typeof RUNNING
