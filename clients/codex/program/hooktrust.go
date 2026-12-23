@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 )
 
 // Codex の app-server が答えるフックの承認の様子（hooks/list の trustStatus）
@@ -106,9 +107,9 @@ func TrustParams(edits map[string]any) map[string]any {
 	}
 }
 
-// Request は、Codex の app-server を立てて、頼み method を 1 つ送り、答えの result を返す（会話を持つ app-server が無いとき）
-func Request(executable string, diagnostics io.Writer, method string, params any) (result []byte, err error) {
-	err = withAppServer(executable, diagnostics, func(call appServerCall) error {
+// Request は、Codex の app-server を立てて、頼み method を 1 つ送り、答えの result を返す（会話を持つ app-server につなげないとき）。limit は打ち切るまで（0 は既定）
+func Request(executable string, diagnostics io.Writer, limit time.Duration, method string, params any) (result []byte, err error) {
+	err = withAppServer(appServer{executable: executable, diagnostics: diagnostics, limit: limit}, func(call appServerCall) error {
 		result, err = call(method, params)
 		return err
 	})
@@ -139,3 +140,6 @@ const (
 
 // StoppedFix は、会話の matomezu のフックが止まっているときに、利用者がそれを直す操作（join の答えに添える文の終わり）
 const StoppedFix = "type /hooks in this Codex conversation and press t to trust them all (or restart Codex and choose Trust all and continue)."
+
+// StoppedFixOwnServer は、共有の常駐でない app-server が持つ会話（デスクトップ版など）での StoppedFix（デスクトップ版では /hooks と打てない）
+const StoppedFixOwnServer = "in the Codex desktop app, open Plugins → matomezu → Hooks and trust them. Where there is no such screen (such as the VS Code extension), type /hooks in Codex in the terminal and press t."

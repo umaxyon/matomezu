@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"github.com/umaxyon/matomezu/internal/aiwire"
@@ -109,6 +110,8 @@ func TestMain(m *testing.M) {
 		switch string(text) {
 		case "absent":
 			os.Exit(deliverAbsentExit)
+		case "woken":
+			os.Exit(deliverWokenExit)
 		case "fail":
 			os.Exit(1)
 		}
@@ -122,6 +125,9 @@ func TestMain(m *testing.M) {
 			var in struct{ ID, Session, Text string }
 			_ = json.Unmarshal(scan.Bytes(), &in)
 			result := "delivered"
+			if in.Text == "woken" {
+				result = "woken"
+			}
 			if in.Text == "absent" {
 				result = "absent"
 			} else if in.Session != "S1" {
@@ -146,9 +152,10 @@ func TestDeliverCommands(t *testing.T) {
 			d.deliver(aiwire.WakeOut{ID: "1", Session: "S1", Text: "hello"}),
 			d.deliver(aiwire.WakeOut{ID: "2", Session: "S1", Text: "absent"}),
 			d.deliver(aiwire.WakeOut{ID: "3", Session: "S2", Text: "hello"}),
+			d.deliver(aiwire.WakeOut{ID: "4", Session: "S1", Text: "woken"}),
 		}
 		d.close()
-		if strings.Join(got, ",") != "delivered,absent,failed" {
+		if strings.Join(got, ",") != "delivered,absent,failed,woken" {
 			t.Fatalf("%s: %v", mode, got)
 		}
 	}
@@ -231,5 +238,38 @@ func TestReadWatchDeliversSessionsAndQuery(t *testing.T) {
 	}
 	if len(refreshes) != 1 || refreshes[0].Session != "s1" || refreshes[0].Mode != aiwire.RefreshClear || refreshes[0].Text != "matomezu: refreshed" || refreshes[0].Title != "work" {
 		t.Fatalf("refreshes = %+v", refreshes)
+	}
+}
+
+// fixedDeliverer は、いつも同じ結果を答える渡し方
+type fixedDeliverer string
+
+func (d fixedDeliverer) deliver(aiwire.WakeOut) string { return string(d) }
+func (fixedDeliverer) close()                          {}
+
+// 結果 woken を知らない古い常駐（400 で断る）には、absent を返し直す。知っている常駐には 1 度だけ返す
+func TestWatchTellsAnOldServerAbsent(t *testing.T) {
+	for _, c := range []struct {
+		old  bool
+		want string
+	}{{true, "woken,absent"}, {false, "woken"}} {
+		var got []string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodGet {
+				fmt.Fprint(w, "event: wake\ndata: {\"line\":1,\"id\":\"2\",\"text\":\"a\"}\n\n")
+				return
+			}
+			var ack aiwire.WakeAck
+			_ = json.NewDecoder(r.Body).Decode(&ack)
+			got = append(got, ack.Result)
+			if c.old && ack.Result == aiwire.WakeWoken {
+				http.Error(w, "result is delivered, absent, failed or held", http.StatusBadRequest)
+			}
+		}))
+		err := watchOnce(&home.Server{URL: srv.URL + "/"}, "", func() bool { return true }, fixedDeliverer(aiwire.WakeWoken), func(context.Context, *home.Server) {}, nil, nil)
+		srv.Close()
+		if err != nil || strings.Join(got, ",") != c.want {
+			t.Errorf("old %v: %v, %v", c.old, got, err)
+		}
 	}
 }
