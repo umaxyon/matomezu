@@ -276,14 +276,24 @@ func (r runPlace) asked() runPlace {
 	return r
 }
 
-// notify は、フックの出来事 event（セッション id session）を matomezu run に知らせる（中でない・届かなくても黙って続ける）
-func (r runPlace) notify(event, session string) {
+// notify は、フックの出来事 event（セッション id session、ターンの id turn）を matomezu run に知らせる（中でない・届かなくても黙って続ける）
+func (r runPlace) notify(event, session, turn string) {
 	if r.socket == "" {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	_ = ptyrun.Notify(ctx, r.socket, ptyrun.Event(event), session, r.host)
+	_ = ptyrun.Notify(ctx, r.socket, ptyrun.Event(event), session, turn, r.host)
+}
+
+// missed は、matomezu run r が、ターン turn のフックを 1 つも聞いていないか（中でない・答えない・分からないなら偽）
+func (r runPlace) missed(turn string) bool {
+	if r.socket == "" {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	return ptyrun.TurnMissed(ctx, r.socket, turn)
 }
 
 // away は、利用者が端末の前にいないと matomezu run が分かるか（中でない・答えない・分からないなら偽）

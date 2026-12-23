@@ -63,7 +63,7 @@ func TestSleepingProcess(t *testing.T) {
 func TestTypeThroughSocket(t *testing.T) {
 	h, out, socket := serveHost(t, 5*time.Second)
 	ctx := context.Background()
-	if err := Notify(ctx, socket, EventIdle, "s1", ""); err != nil {
+	if err := Notify(ctx, socket, EventIdle, "s1", "", ""); err != nil {
 		t.Fatal(err)
 	}
 	go turnAfterEnter(t, out, socket, "s1")
@@ -86,7 +86,7 @@ func TestTypeThroughSocket(t *testing.T) {
 func turnAfterEnter(t *testing.T, out *lockedBuffer, socket, session string) {
 	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
 		if strings.HasSuffix(out.String(), "\r") {
-			if err := Notify(context.Background(), socket, EventTurn, session, ""); err != nil {
+			if err := Notify(context.Background(), socket, EventTurn, session, "", ""); err != nil {
 				t.Error(err)
 			}
 			return
@@ -100,7 +100,7 @@ func turnAfterEnter(t *testing.T, out *lockedBuffer, socket, session string) {
 func TestTypeUnstarted(t *testing.T) {
 	_, out, socket := serveHost(t, 300*time.Millisecond)
 	ctx := context.Background()
-	if err := Notify(ctx, socket, EventIdle, "s1", ""); err != nil {
+	if err := Notify(ctx, socket, EventIdle, "s1", "", ""); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := Type(ctx, socket, "s1", "x"); err != nil || got != Unstarted {
@@ -136,7 +136,7 @@ func TestTypeHeld(t *testing.T) {
 			h, out, socket := serveHost(t, 2*time.Second)
 			ctx := context.Background()
 			for _, e := range c.events {
-				if err := Notify(ctx, socket, e, "s1", ""); err != nil {
+				if err := Notify(ctx, socket, e, "s1", "", ""); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -162,10 +162,10 @@ func TestTypeWhenTheTurnEndsSoon(t *testing.T) {
 	h, out, socket := serveHost(t, 5*time.Second)
 	h.busyWait = 3 * time.Second
 	ctx := context.Background()
-	if err := Notify(ctx, socket, EventTurn, "s1", ""); err != nil {
+	if err := Notify(ctx, socket, EventTurn, "s1", "", ""); err != nil {
 		t.Fatal(err)
 	}
-	time.AfterFunc(400*time.Millisecond, func() { _ = Notify(ctx, socket, EventIdle, "s1", "") })
+	time.AfterFunc(400*time.Millisecond, func() { _ = Notify(ctx, socket, EventIdle, "s1", "", "") })
 	go turnAfterEnter(t, out, socket, "s1")
 	if got, err := Type(ctx, socket, "s1", "x"); err != nil || got != Delivered {
 		t.Errorf("%s %v, want delivered", got, err)
@@ -184,7 +184,7 @@ func TestTypeAfterClear(t *testing.T) {
 	}}
 	h, out, socket := serveHostWith(t, 2*time.Second, opts)
 	ctx := context.Background()
-	if err := Notify(ctx, socket, EventIdle, "s1", "77"); err != nil {
+	if err := Notify(ctx, socket, EventIdle, "s1", "", "77"); err != nil {
 		t.Fatal(err)
 	}
 	mu.Lock()
@@ -194,6 +194,12 @@ func TestTypeAfterClear(t *testing.T) {
 	mu.Unlock()
 	if got, err := Hello(ctx, socket); err != nil || !slices.Equal(got.Can, []Can{CanClear, CanCompact, CanWatch}) || got.Pending {
 		t.Errorf("hello: %+v %v", got, err)
+	}
+	if err := Notify(ctx, socket, EventOther, "s1", "t1", ""); err != nil {
+		t.Fatal(err)
+	}
+	if TurnMissed(ctx, socket, "t1") || !TurnMissed(ctx, socket, "t2") || TurnMissed(ctx, socket+".gone", "t2") {
+		t.Error("TurnMissed, want true only for a turn whose hooks matomezu run did not hear")
 	}
 	if err := TypeAfterClear(ctx, socket, "s1", Clear{Command{Line: "/clear", Wait: 50 * time.Millisecond}}, "go on", 0); err != nil {
 		t.Fatal(err)
@@ -260,7 +266,7 @@ func TestFindSocket(t *testing.T) {
 func TestTypeAfterClearWaitsForDraft(t *testing.T) {
 	h, out, socket := serveHost(t, 100*time.Millisecond)
 	ctx := context.Background()
-	if err := Notify(ctx, socket, EventIdle, "s1", ""); err != nil {
+	if err := Notify(ctx, socket, EventIdle, "s1", "", ""); err != nil {
 		t.Fatal(err)
 	}
 	h.mu.Lock()
@@ -300,7 +306,7 @@ func TestTypeAfterClearWaitsForDraft(t *testing.T) {
 func TestTypeAfterClearComesFirst(t *testing.T) {
 	_, out, socket := serveHost(t, 3*time.Second)
 	ctx := context.Background()
-	if err := Notify(ctx, socket, EventIdle, "s1", ""); err != nil {
+	if err := Notify(ctx, socket, EventIdle, "s1", "", ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := TypeAfterClear(ctx, socket, "s1", Clear{Command{Line: "/clear", Wait: 500 * time.Millisecond}}, "handoff", 0); err != nil {
@@ -328,7 +334,7 @@ func TestTypeAfterClearComesFirst(t *testing.T) {
 func TestTypeAfterClearWaitsForTheAsker(t *testing.T) {
 	_, out, socket := serveHost(t, 3*time.Second)
 	ctx := context.Background()
-	if err := Notify(ctx, socket, EventIdle, "s1", ""); err != nil {
+	if err := Notify(ctx, socket, EventIdle, "s1", "", ""); err != nil {
 		t.Fatal(err)
 	}
 	asker := exec.Command(os.Args[0], "-test.run=^TestSleepingProcess$")
@@ -426,7 +432,7 @@ func TestTypeAfterClearRefused(t *testing.T) {
 			h.ptmx = cli
 			go h.output(r, io.Discard)
 			ctx := context.Background()
-			if err := Notify(ctx, socket, EventIdle, "s1", ""); err != nil {
+			if err := Notify(ctx, socket, EventIdle, "s1", "", ""); err != nil {
 				t.Fatal(err)
 			}
 			if err := TypeAfterClear(ctx, socket, "s1", Clear{Command{Line: "/clear", Refused: "is disabled while a task is in progress", Wait: 100 * time.Millisecond}}, "go on", 0); err != nil {
@@ -454,7 +460,7 @@ func TestTypeAfterClearRefused(t *testing.T) {
 func TestTypeCompact(t *testing.T) {
 	h, out, socket := serveHostWith(t, 300*time.Millisecond, Options{})
 	ctx := context.Background()
-	if err := Notify(ctx, socket, EventIdle, "s1", ""); err != nil {
+	if err := Notify(ctx, socket, EventIdle, "s1", "", ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := TypeCompact(ctx, socket, "s1", Compact{Command: Command{Line: "/compact", Wait: 50 * time.Millisecond}, Most: time.Minute}, 0); err != nil {
@@ -475,7 +481,7 @@ func TestTypeCompact(t *testing.T) {
 	if got, err := Type(ctx, socket, "s1", "x"); err != nil || got != Held {
 		t.Errorf("while compacting: %s %v, want held", got, err)
 	}
-	if err := Notify(ctx, socket, EventCompacted, "s1", ""); err != nil {
+	if err := Notify(ctx, socket, EventCompacted, "s1", "", ""); err != nil {
 		t.Fatal(err)
 	}
 	deadline = time.Now().Add(2 * time.Second)
@@ -497,14 +503,14 @@ func TestTypeCompact(t *testing.T) {
 
 	// 済んだ知らせが来なくても、ターンが始まれば待つのをやめる
 	_, _, socket3 := serveHostWith(t, 300*time.Millisecond, Options{})
-	if err := Notify(ctx, socket3, EventIdle, "s1", ""); err != nil {
+	if err := Notify(ctx, socket3, EventIdle, "s1", "", ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := TypeCompact(ctx, socket3, "s1", Compact{Command: Command{Line: "/compact", Wait: 50 * time.Millisecond}, Most: time.Minute}, 0); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(200 * time.Millisecond)
-	if err := Notify(ctx, socket3, EventTurn, "s1", ""); err != nil {
+	if err := Notify(ctx, socket3, EventTurn, "s1", "", ""); err != nil {
 		t.Fatal(err)
 	}
 	deadline = time.Now().Add(2 * time.Second)
@@ -520,7 +526,7 @@ func TestTypeCompact(t *testing.T) {
 
 	// 済んだ知らせが来なければ、上限で待つのをやめる
 	_, _, socket2 := serveHostWith(t, 300*time.Millisecond, Options{})
-	if err := Notify(ctx, socket2, EventIdle, "s1", ""); err != nil {
+	if err := Notify(ctx, socket2, EventIdle, "s1", "", ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := TypeCompact(ctx, socket2, "s1", Compact{Command: Command{Line: "/compact", Wait: 50 * time.Millisecond}, Most: 200 * time.Millisecond}, 0); err != nil {
@@ -628,7 +634,7 @@ func TestReopenedConversationIsTypedInto(t *testing.T) {
 		Reopened: func(host string) string { asked <- host; return "S1" },
 		Noted:    func(_ Event, _, host string) { noted <- host },
 	})
-	if err := Notify(ctx, socket, EventOther, "", "42"); err != nil {
+	if err := Notify(ctx, socket, EventOther, "", "", "42"); err != nil {
 		t.Fatal(err)
 	}
 	if got := <-noted; got != "42" || len(asked) != 1 {
@@ -638,7 +644,7 @@ func TestReopenedConversationIsTypedInto(t *testing.T) {
 	if got, err := Type(ctx, socket, "S1", "hello"); err != nil || got != Delivered {
 		t.Fatalf("%s %v, want delivered", got, err)
 	}
-	if err := Notify(ctx, socket, EventOther, "", "42"); err != nil {
+	if err := Notify(ctx, socket, EventOther, "", "", "42"); err != nil {
 		t.Fatal(err)
 	}
 	<-noted
