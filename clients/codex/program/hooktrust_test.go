@@ -3,6 +3,7 @@ package program
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -69,5 +70,32 @@ func TestBundleHash(t *testing.T) {
 	}[filepath.Separator]
 	if err != nil || got != want {
 		t.Fatalf("BundleHash = %q, %v, want %q", got, err, want)
+	}
+}
+
+// 直し方の文は、matomezu run で開き直すコマンドを出す
+func TestReopenTexts(t *testing.T) {
+	for _, text := range []string{TrustedText(), ReapproveText()} {
+		if !strings.Contains(text, "matomezu run codex resume") {
+			t.Errorf("text = %q", text)
+		}
+	}
+	if fix := StoppedFixInRun("S1"); !strings.Contains(fix, "`matomezu run codex resume S1`") {
+		t.Errorf("fix = %q", fix)
+	}
+}
+
+// 呼び出しの _meta からは、利用者の入力で始まったターンの id だけを読む（値は Codex 0.180.0 の物）
+func TestUserTurn(t *testing.T) {
+	for meta, want := range map[string]string{
+		`{"x-codex-turn-metadata":{"turn_id":"t1","turn_trigger":"user"}}`: "t1",
+		`{"x-codex-turn-metadata":{"turn_id":"t1","turn_trigger":"goal"}}`: "",
+		`{"x-codex-turn-metadata":{"turn_id":"t1"}}`:                       "",
+		`{"threadId":"S1"}`: "",
+		``:                  "",
+	} {
+		if got := UserTurn([]byte(meta)); got != want {
+			t.Errorf("%s: %q, want %q", meta, got, want)
+		}
 	}
 }

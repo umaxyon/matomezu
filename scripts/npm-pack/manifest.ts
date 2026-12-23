@@ -134,7 +134,7 @@ export const pluginSdkPackageJson = (version: string, installed: Record<string, 
   }
 }
 
-/** プラグインの plugin.json の版を、本体の版に合わせる（版が同じままだと、入れ済みのプラグインに更新が届かないため） */
+/** プラグインの plugin.json の版を、本体の版に合わせる（版が同じままだと、入れ済みのプラグインに更新が届かないため。Codex の物は中身から決める: plugin-stamp.ts の withContentVersion） */
 export const withPluginVersion = (pluginJson: string, version: string) => {
   const j = JSON.parse(pluginJson) as { version?: string }
   j.version = version

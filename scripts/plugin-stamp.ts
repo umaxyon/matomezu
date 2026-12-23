@@ -1,3 +1,5 @@
+// プラグインの写しに、中身から決まる印を書く: Claude Code のプラグインの行の印（stampPlugin）と、Codex のプラグインの版（withContentVersion）。
+//
 // Claude Code のプラグインの写しに、中身の印を書く（開発のテスター（main-rebuild.ts の rebuild） と、リリースの包みの npm-pack.ts が使う。git の中のファイルには書かない）。
 // 動いている会話は、起動したときの hooks.json の行と .mcp.json の引数を持ち続けるので、話しかけのフックがその行の印を、今入っているプラグインの印と比べて、
 // 会話が読み込んだプラグインの古さを知る（clients/claude-code/program/stamp.go）。
@@ -32,6 +34,21 @@ function files(dir: string, under = ""): string[] {
       const rel = under === "" ? e.name : `${under}/${e.name}`
       return e.isDirectory() ? files(dir, rel) : e.isFile() ? [rel] : []
     })
+}
+
+// withContentVersion は、Codex のプラグインの写し dir の plugin.json（dir からの相対が manifest）の中身を、版を「書いてある版+中身の印」に替えて返す。
+// Codex はフォルダの中身が 1 つでも変わると、利用者が承認し直すまでフックを止めるので、本体の版は書かない（中身が同じなら、どのリリースでも同じ版で、同じ中身になる）
+export function withContentVersion(dir: string, manifest: string): string {
+  const j = JSON.parse(readFileSync(join(dir, manifest), "utf8")) as { version: string }
+  const base = j.version.split("+")[0]
+  const h = createHash("sha256")
+  for (const rel of files(dir)) {
+    h.update(`${rel}\0`)
+    h.update(rel === manifest ? JSON.stringify({ ...j, version: base }) : readFileSync(join(dir, rel)))
+    h.update("\0")
+  }
+  j.version = `${base}+${h.digest("hex").slice(0, 12)}`
+  return `${JSON.stringify(j, null, 2)}\n`
 }
 
 // withoutFlag は、引数の並び args から、値を取る引数 flag とその値を外す

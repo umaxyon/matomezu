@@ -47,6 +47,10 @@ type Gate struct {
 	LastKey  time.Time // 利用者が最後にキーを押した時
 	Away     bool      // 利用者の端末からフォーカスが外れている（端末がフォーカスの知らせを送ったときだけ分かる）
 	Turns    int       // 話しかけのフック（EventTurn）が知らせた数（打った文でターンが始まったかを、増えたかで見る）
+	// heard は、フックが知らせたターンの id（新しい物が後ろ。heardMost まで。サブエージェントのターンも混ざるので、最後の 1 つでは足りない）
+	heard []string
+	// unnamed は、ターンの id を添えない話しかけのフックがあった（ターンの id を知らない古い本体のフックなど。どのターンを聞いたかを言えない）
+	unnamed bool
 	// Compactions は、会話のコンパクトが済んだ知らせ（EventCompacted）の数（打った会話のコンパクトのコマンドが済んだかを、増えたかで見る）
 	Compactions int
 	// InterruptIdles は、中の AI のプログラムが、割り込まれたターンの終わりにフックを出さない（Options.InterruptIdles）
@@ -97,6 +101,27 @@ func (g *Gate) Note(event Event, session string) {
 	case EventIdle:
 		g.Phase = PhaseIdle
 	}
+}
+
+// heardMost は、覚えておくターンの id の数
+const heardMost = 1000
+
+// NoteTurn は、フックの出来事 event がターン turn（空なら、フックが添えなかった）の物だったと覚える
+func (g *Gate) NoteTurn(event Event, turn string) {
+	switch {
+	case turn == "":
+		g.unnamed = g.unnamed || event == EventTurn
+	case !slices.Contains(g.heard, turn):
+		g.heard = append(g.heard, turn)
+		if len(g.heard) > heardMost {
+			g.heard = g.heard[1:]
+		}
+	}
+}
+
+// Missed は、ターン turn のフックを 1 つも聞いていないと言えるか
+func (g *Gate) Missed(turn string) bool {
+	return turn != "" && !g.unnamed && !slices.Contains(g.heard, turn)
 }
 
 // Unheard は、中のフックの知らせがまだ無く、会話を空にもしていないか（どの会話が開いているか分からない）
