@@ -53,22 +53,35 @@ var joinSchema = map[string]any{
 
 const joinDescription = "Ask to join the user's workroom as a participant. The user accepts it on the screen; until then you are requested, and asking again is refused (already-requested). If the user declines, tell the user, and do not ask again unless the user asks. If the user cancels, tell the user; you may ask again when the user asks. " +
 	"After the user accepts, you are not counted as a participant (your calls do not count, and no notice comes) until the hook that runs when the user talks to you tells them and you your workroom name (with matomezu's background watch, such as its Claude Code plugin, a turn starts by itself when the user accepts, and that turn's hook tells it); an AI whose calls carry the session id is counted as soon as it is accepted, and the notice comes with a later answer. Until then you can read, but every action is refused (not-allowed, reason not-joined), books and annotations too. An AI program with no such hook is counted only if its calls carry the session id; otherwise it can only read. " +
-	"It is refused with not-in-matomezu-run when your AI program must be opened with matomezu run first: tell the user the steps the refusal gives, and stop. " +
+	"It is refused with not-in-matomezu-run when your AI program must be opened with matomezu run first, and with one-shot-run when it closes after this turn: tell the user the steps the refusal gives, and stop. " +
 	"Read join_rules for the participation procedure. " +
 	"With workroom, you say which workroom you would like to continue (the name you were given when you joined before) or the name you would like for a new one: it is refused with workroom-in-use while the workroom has a participant who is alive. Otherwise the user chooses on the screen whether you take over a participant who joined before or start new."
 
-// notInRun は、matomezu run の外で動く AI のプログラムの join を断る文。reopen は、利用者が開き直す操作（AI のプログラムごとに、その側が渡す）
-func notInRun(reopen string) string {
-	return "your AI program was not opened with matomezu run, so matomezu cannot be sure to wake this conversation with its notices, and cannot clear or compact it. " +
-		"Your request to join was not sent; do not ask again in this conversation as it is open now. Tell the user, in the user's language, what happened and what to do: " +
-		reopen + " Then the user asks you again to join."
+// JoinRefusal は、AI のプログラムの開き方のために join を断る答え（符号と、AI に見せる文）
+type JoinRefusal struct{ code, text string }
+
+// NotInRun は、matomezu run の外で動く AI のプログラムの join の断り。reopen は、利用者が開き直す操作（AI のプログラムごとに、その側が渡す）
+func NotInRun(reopen string) *JoinRefusal {
+	return &JoinRefusal{"not-in-matomezu-run", "your AI program was not opened with matomezu run, so matomezu cannot be sure to wake this conversation with its notices, and cannot clear or compact it. " +
+		"Your request to join was not sent; do not ask again in this conversation as it is open now. " + tellSteps(reopen)}
+}
+
+// OneShotRun は、頼まれたターンが終わると閉じるコマンド command で動く AI のプログラムの join の断り。reopen は NotInRun と同じ
+func OneShotRun(command, reopen string) *JoinRefusal {
+	return &JoinRefusal{"one-shot-run", "you are running in " + command + ", which closes when this turn ends, so you could not receive matomezu's notices after joining (also when it was started inside matomezu run). " +
+		"Your request to join was not sent; do not ask again in this run. " + tellSteps(reopen)}
+}
+
+// tellSteps は、利用者がする操作 reopen を伝えさせる文
+func tellSteps(reopen string) string {
+	return "Tell the user, in the user's language, what happened and what to do: " + reopen + " Then the user asks you again to join."
 }
 
 // join は参加を頼む。AI の名前と環境は MCP が埋め、受けた参加の id を、この呼び出しのセッション id に結んで以後の呼び出しに添える
 func join(c *conn, args map[string]any) (string, bool) {
-	if c.joining.ReopenInRun != nil {
-		if reopen := c.joining.ReopenInRun(c.sessionID); reopen != "" {
-			return refusalText("not-in-matomezu-run", notInRun(reopen)), false
+	if c.joining.Refuse != nil {
+		if refusal := c.joining.Refuse(c.sessionID); refusal != nil {
+			return refusalText(refusal.code, refusal.text), false
 		}
 	}
 	model, _ := args["model"].(string)

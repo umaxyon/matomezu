@@ -5,8 +5,14 @@ export const SCRAP_MESSAGES = defineMessages({
   Scrap: { en: "Scrap", ja: "スクラップ" },
   "Scrap tray": { en: "Scrap tray", ja: "スクラップトレイ" },
   "Cut out a scrap": { en: "Cut out a scrap", ja: "スクラップを切り抜く" },
+  "Could not cut out the scrap": { en: "Could not cut out the scrap", ja: "スクラップを切り抜けませんでした" },
   "Cut out a scrap…": { en: "Cut out a scrap…", ja: "スクラップを切り抜く…" },
   "Remove a scrap": { en: "Remove a scrap", ja: "スクラップを消す" },
+  "Could not change the variable page setting": {
+    en: "Could not change the variable page setting",
+    ja: "可変ページの設定を変えられませんでした",
+  },
+  "Could not remove the scrap": { en: "Could not remove the scrap", ja: "スクラップを消せませんでした" },
   "Look at the scrap": { en: "Look at the scrap", ja: "スクラップを見る" },
   "It is not a kind of file that can be placed": {
     en: "It is not a kind of file that can be placed",

@@ -4,7 +4,15 @@ import { USER } from "../../../web/src/core/actor"
 import { comparisonRows } from "../../../web/src/plugins/workflow/comparison"
 import { SAVE } from "../../../web/src/plugins/workflow/save"
 import { COMMON, empty, type Settings, WORKFLOW } from "../../../web/src/plugins/workflow/settings"
-import { combined, DISTRIBUTED, exported, IMPORT, inspect, snapshot } from "../../../web/src/plugins/workflow/transfer"
+import {
+  COPY,
+  combined,
+  DISTRIBUTED,
+  exported,
+  IMPORT,
+  inspect,
+  snapshot,
+} from "../../../web/src/plugins/workflow/transfer"
 import { ai, world } from "../../project-world"
 
 const original: Settings = {
@@ -119,4 +127,21 @@ test("Git なしの確認時期と保存値を区別し、消える専用文も�
   expect(right.get("branch")?.value).toContain("Inactive")
   expect(keys.some(k => left.get(k)?.value.endsWith("\nbranch") && !right.has(k))).toBe(true)
   expect([...comparisonRows(key => key, after).right.values()].some(row => row.value.includes("Initial"))).toBe(false)
+})
+test("写すと、出どころと Git の使い方を除いた設定がそのまま入り、元は変わらない。AI は写せない", () => {
+  const x = world()
+  const change = (c: object) => expect(x.act(USER, SAVE.id, { project: x.project, change: c }).ok).toBe(true)
+  change({ kind: "scene", scene: "ask", text: "聞く", on: true })
+  change({ kind: "git", git: "pr" })
+  const added = x.act(USER, "@matomezu/taskboard:project-add", { name: "写し先" }) as { result?: { project?: string } }
+  const project = added.result?.project as string
+  const args = { from: x.project, project }
+  const settingsOf = (id: string) => x.records<Settings>(WORKFLOW.id).find(s => s.id === id)
+  const before = settingsOf(x.project)
+  expect(x.act(ai(x.a), COPY.id, args).ok).toBe(false)
+  expect(x.act(USER, COPY.id, { ...args, from: "gone" }).ok).toBe(false)
+  expect(x.act(USER, COPY.id, args)).toMatchObject({ ok: true })
+  const { source: _, ...rest } = before as Settings
+  expect(settingsOf(project)).toEqual({ ...rest, id: project, git: "none" })
+  expect(settingsOf(x.project)).toEqual(before as Settings)
 })

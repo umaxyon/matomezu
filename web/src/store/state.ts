@@ -27,6 +27,7 @@ import type {
   HostStatus,
   PendingMessage,
   PermissionAsk,
+  ToolDenial,
   UpdateStatus,
 } from "./host-state"
 import type { OpenedPicker } from "./picker"
@@ -77,6 +78,7 @@ export interface MatomezuState {
   stoppedPlugins: ReadonlySet<string> // この窓で、描く所が止まったプラグイン（窓ごとに覚え、読み直すと消える。設定のプラグインの行が警告を出す）
   pendingMessages: readonly PendingMessage[] // 承認待ちの AI 間メッセージ（常駐だけが持つ。ホストクライアントが知らせる。無ければ空）
   permissionAsks: readonly PermissionAsk[] // 画面で答えられる許可の問い（古い順。常駐だけが持つ。ホストクライアントが知らせる。無ければ空）
+  toolDenials: readonly ToolDenial[] // 自動の判定に断られて止まっている AI の、その断り（古い順。常駐だけが持つ。ホストクライアントが知らせる。無ければ空）
   // 開いていないのに、一時に中身を頼んだステージエントリの id（withContentsOf・holdContents。頼んだ数だけ並ぶ。heldEntries に入り、済んだら・手放したら外す）
   askedContents: readonly string[]
   lastWindow: boolean // この窓が、最後にフォーカスされた窓か（ホストクライアントが、常駐のレコードの知らせに添えられた値で入れる）
@@ -298,6 +300,7 @@ export function initialState(
     stoppedPlugins: new Set(),
     pendingMessages: [],
     permissionAsks: [],
+    toolDenials: [],
     askedContents: [],
     lastWindow: false,
     history: {},

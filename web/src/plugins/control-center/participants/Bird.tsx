@@ -3,16 +3,18 @@
 // 停滞している（作業中のまま動かない。base の stall.ts）参加者の鳥も、眠っている鳥と同じに描き、乗せると動いていない分を出す。
 // 起きている参加者の AI のプログラムが、ツールの使用の許可を利用者に求めていて、利用者がまだ答えていなければ（常駐が決める）、右上に黄色い「?」の吹き出しを添え、
 // 鳥に乗せると、許可を待っていることと、答える場所（AI の UI が端末かデスクトップのアプリかで言い分ける）を出す。管理者の鳥にも添える（利用者が答えないと進まない）。
+// 起きている参加者が、AI のプログラムの自動の判定にツールの使用を断られて止まっていれば（常駐が決める）、同じ所に同じ色の「!」を添え、鳥に乗せるとその事と、見る場所を出す。
 // 起きている空き（今の作業が無い。activity が idle）の参加者の鳥は、右上に「…」の吹き出しを添える（すぐ仕事を振れる印）。管理者の鳥は、仕事を配る側なので添えない。
-// 右上の吹き出しは 1 つだけで、先に当たる物を出す: 会話が終わった ×、眠っている zz、許可を待っている ?、空きの …
+// 右上の吹き出しは 1 つだけで、先に当たる物を出す: 会話が終わった ×、眠っている zz、許可を待っている ?、自動の判定に断られて止まった !、空きの …
 // （停滞は作業中のときだけなので、空きと重ならない。許可を待っている間は、常駐が停滞にしない）。
 // 未配達のメッセージ（AI 未達）（起こす知らせのキューに溜まったまま AI に渡せない物。常駐が数える）があれば、右下に数の丸を添える（10 以上は 9+）。
 // 丸に乗せると、数と、渡すには AI に声をかければよいこと（AI の UI が端末かデスクトップのアプリかで言い分ける）を出す。
 // 空室は中が空の点線の丸。様子が分からなければ（ビジターの窓）何も出さない
 
+import type { ReactNode } from "react"
 import { useMessages } from "../../../plugin-api/ui"
 import { NOT_STALLED, type WorkroomRow } from "../../base"
-import { AdminCrown, BirdFaceView, Tip, useAliveNow, useStalledMinutes } from "../../base/ui"
+import { AdminCrown, BirdFaceView, PermissionBalloon, Tip, useAliveNow, useStalledMinutes } from "../../base/ui"
 import { kit } from "../kit"
 import styles from "./Bird.module.css"
 
@@ -30,12 +32,37 @@ const ANSWER_AT = {
   desktop: "Answer in the AI's app",
   other: "Answer the AI",
 } as const
+const CHECK_AT = {
+  terminal: "Check the AI's terminal",
+  desktop: "Check the AI's app",
+  other: "Check the AI",
+} as const
 const byUi = <T,>(aiUi: WorkroomRow["aiUi"], texts: { terminal: T; desktop: T; other: T }): T =>
   aiUi === "terminal" ? texts.terminal : aiUi === "desktop" ? texts.desktop : texts.other
+
+// 鳥に「!」を出すとき（自動判定の断りで止まっていて、眠っておらず、許可も待っていない）の説明（出さなければ undefined）
+function useDeniedText(row: WorkroomRow): string | undefined {
+  const t = useMessages(kit)
+  const alive = useAliveNow(row)
+  return row.state === "ready" && row.toolDenied && alive && !row.stalled && !row.askingPermission
+    ? `${t("Stopped: auto mode refused it")}\n${t(byUi(row.aiUi, CHECK_AT))}`
+    : undefined
+}
+
+// 鳥に重ねる、押せる「?」（許可の問い）と「!」（自動判定の断り）
+export function BirdBalloon({ row, children }: { row: WorkroomRow; children: ReactNode }) {
+  const denied = useDeniedText(row)
+  return (
+    <PermissionBalloon row={row} {...(denied && { denied })}>
+      {children}
+    </PermissionBalloon>
+  )
+}
 
 export function Bird({ row, size = BIRD_SIZE }: { row: WorkroomRow; size?: number }) {
   const alive = useAliveNow(row)
   const stalledMinutes = useStalledMinutes(row)
+  const denied = useDeniedText(row)
   const t = useMessages(kit)
   if (row.state === "unknown") return null
   if (row.state === "empty")
@@ -68,6 +95,10 @@ export function Bird({ row, size = BIRD_SIZE }: { row: WorkroomRow; size?: numbe
         <span className={styles.asking} aria-hidden="true">
           ?
         </span>
+      ) : denied ? (
+        <span className={styles.asking} aria-hidden="true">
+          !
+        </span>
       ) : idle ? (
         <span className={styles.idle} aria-hidden="true">
           …
@@ -93,6 +124,10 @@ export function Bird({ row, size = BIRD_SIZE }: { row: WorkroomRow; size?: numbe
     </Tip>
   ) : asking ? (
     <Tip text={`${t("Waiting for permission to use a tool")}\n${t(byUi(row.aiUi, ANSWER_AT))}`} align="start">
+      {bird}
+    </Tip>
+  ) : denied ? (
+    <Tip text={denied} align="start">
       {bird}
     </Tip>
   ) : (

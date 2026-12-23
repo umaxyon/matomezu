@@ -1,0 +1,21 @@
+.head {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.text {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.warn {
+  margin: 0 0 12px;
+  color: var(--skin-danger);
+  font-size: 12px;
+}
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+}

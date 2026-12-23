@@ -1,5 +1,5 @@
 // 待ち催促の郵便の、郵便箱の画面の選んだ郵便の下の行（スロット mail-actions）: AI待機対象ごとに、題と開く口を並べる。ボタンは置かない（開く口だけ）。
-// 答えを待つ郵便は［郵便を開く］（郵便箱で選ぶ）、郵便が消えても答えを待つ物は［開く］（バインダを開く）、
+// 答えを待つ郵便は［郵便を開く］（郵便箱で選ぶ）、郵便が消えても答えを待つ物は［開く］（バインダを開く）、自動判定の断りは［開く］（断りのダイアログを開く）、
 // ツールの使用の許可は AI の画面で答え、配布された設定の案内があればそのブックを開ける。答えた AI待機対象（今は待っていない物）と、AI待機対象に全部答えた郵便（answeredAt）は、口の代わりに「答えた」を出す
 
 import { backyardBookOf } from "../../../core/entries"
@@ -14,9 +14,11 @@ import { useMailboxScreen, useShowBookInWindow } from "../mail/hooks"
 import { shownOf } from "../mail/shown"
 import type { MailActionsProps } from "../mail/slots"
 import { mailboxOf } from "../mail/subject"
+import { TOOL_DENIED_DIALOG } from "../participant/dialogs"
 import { useParticipants } from "../participant/hooks"
 import { type UserWait, userWaitReadsOf, userWaitsIn } from "../stall/stall"
 import { OneLineText } from "../text/OneLineText"
+import { useOpenDialogInRecentStage } from "../utils/open-dialog-in-recent-stage"
 import { waitNudgeMailOf } from "./mail"
 import styles from "./WaitNudge.module.css"
 
@@ -52,10 +54,12 @@ function WaitRow({ wait, workroom, settled }: { wait: UserWait; workroom: string
   )
   const mailbox = useMailboxScreen()
   const showBook = useShowBookInWindow()
-  // 今も待っているか（鍵が今の AI待機対象にあるか。許可は画面が知らないので、郵便が回答済みになるまで待っているとする）
+  const openDialog = useOpenDialogInRecentStage()
+  // 今も待っているか（鍵が今の AI待機対象にあるか。許可は画面が鍵で見分けられないので、郵便が回答済みになるまで待っているとする）
   const waiting = useMatomezuState(s => {
     if (settled) return false
     if (wait.kind === "permission") return true
+    if (wait.kind === "tool-denied") return s.toolDenials.some(d => d.id === wait.denial)
     const read = readerOf(catalog, sourceOf(s.records), userWaitReadsOf(catalog))
     const facts = { askingPermission: false }
     return userWaitsIn(catalog, read, workroom, facts).some(w => w.key === wait.key)
@@ -76,11 +80,13 @@ function WaitRow({ wait, workroom, settled }: { wait: UserWait; workroom: string
       if (!host) return t("Message waiting for approval")
       return t("Message from {room} waiting for approval", { room: t("The user on host {host}", { host }) })
     }
+    if (wait.kind === "tool-denied") return t("Stopped: auto mode refused a tool")
     return t("Permission to use a tool")
   })
   const open = () => {
     if (wait.kind === "mail") mailbox.show(wait.mail)
     else if (wait.kind === "binder") showBook(wait.book, wait.binder)
+    else if (wait.kind === "tool-denied") openDialog(TOOL_DENIED_DIALOG.id, { denial: wait.denial })
   }
   return (
     <li className={styles.wait}>

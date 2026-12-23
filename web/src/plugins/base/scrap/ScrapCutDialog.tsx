@@ -51,7 +51,7 @@ export function ScrapCutDialog({ args, onClose }: DialogProps<{ page: string }>)
           if (!value) return
           const done = perform(SCRAP_CUT.id, value)
           if (!done.ok) {
-            showToast(refusalToast(catalog, done, kit.message("Cut out a scrap")))
+            showToast(refusalToast(catalog, done, kit.message("Could not cut out the scrap")))
             return
           }
           onClose()

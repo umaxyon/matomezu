@@ -215,3 +215,5 @@ bun eval/follow/bare/run.ts probe haiku-low --no-retry
 ```sh
 bun eval/follow/bare/run.ts model-trial claude-haiku-5-5 --rebuild --no-retry
 ```
+
+`workflow-trial` は、製品のワークフローの試験を同じように流す。プロジェクトを 1 つ作って作業の場面の文を書き換え、ワークフローの画面の［この文を試す］から、その文どおりの報告を合格の条件にして始める。結果は `results/workflow-trial-v1.jsonl` に書く。

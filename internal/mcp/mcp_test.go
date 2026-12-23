@@ -216,17 +216,18 @@ func TestJoinRulesAndRequest(t *testing.T) {
 	if textOf(stopped[0]) != `{"participant":"p7"}`+"\n"+aiwire.PartsStopped("type /fix.") || textOf(running[0]) != `{"participant":"p7"}` || !slices.Equal(asked, []string{"S2", "S3"}) {
 		t.Fatalf("join = %v / %v, asked = %v", stopped[0], running[0], asked)
 	}
-	// matomezu run で開き直してもらう会話の join は、常駐に送らずに、開き直す操作を添えて断る
-	joining.ReopenInRun = func(session string) string {
+	// 開き方のために断る会話の join は、常駐に送らずに、符号と文を返す
+	refusal := OneShotRun("tool once", "Close it.")
+	joining.Refuse = func(session string) *JoinRefusal {
 		if session == "S4" {
-			return "Close it."
+			return refusal
 		}
-		return ""
+		return nil
 	}
 	sent := len(api.posts)
 	outside := talkAt(t, api, func() string { return "" }, joining, fmt.Sprintf(join, "S4"))
-	if text := textOf(outside[0]); text != "not-in-matomezu-run: "+notInRun("Close it.") || len(api.posts) != sent {
-		t.Fatalf("join outside matomezu run = %q, posts = %v", text, api.posts[sent:])
+	if text := textOf(outside[0]); text != "one-shot-run: "+refusal.text || len(api.posts) != sent {
+		t.Fatalf("refused join = %q, posts = %v", text, api.posts[sent:])
 	}
 	inside := talkAt(t, api, func() string { return "" }, joining, fmt.Sprintf(join, "S5"))
 	if textOf(inside[0]) != `{"participant":"p7"}` || len(api.posts) != sent+1 {

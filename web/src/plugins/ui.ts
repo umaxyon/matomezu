@@ -224,6 +224,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/taskboard:first-project-admin-step",
     ],
     "@matomezu/taskboard:workflow-view": ["@matomezu/workflow:workflow"],
+    "@matomezu/workflow:workflow-tools": ["@matomezu/model-trial:workflow-trial-button"],
     "@matomezu/taskboard:story-map-footer": [
       "@matomezu/taskboard:release-notes-button",
       "@matomezu/workflow:story-map-button",
@@ -325,6 +326,7 @@ export const DEFAULT_LAYOUT = defineLayout({
     ],
     "@matomezu/base:bookmarks": [
       "@matomezu/base:permission-bookmarks",
+      "@matomezu/base:tool-denied-bookmarks",
       "@matomezu/base:join-request-bookmarks",
       "@matomezu/network:pairing-request-bookmarks",
       "@matomezu/base:mail-bookmarks",

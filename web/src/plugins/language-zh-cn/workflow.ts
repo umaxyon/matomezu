@@ -20,6 +20,7 @@ export const ZH_CN_WORKFLOW = {
   "@matomezu/workflow:Recheck": "设置已改变，请重新确认。",
   "@matomezu/workflow:Reload": "重新加载",
   "@matomezu/workflow:Export workflow": "导出设置",
+  "@matomezu/workflow:Copy workflow": "复制工作流",
   "@matomezu/workflow:Import workflow": "导入设置",
   "@matomezu/workflow:Export": "导出",
   "@matomezu/workflow:Import": "导入",

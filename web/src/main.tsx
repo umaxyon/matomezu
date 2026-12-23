@@ -93,6 +93,8 @@ const store = createMatomezu({
   permissionHost: {
     call: id => client.permissionCall(id),
     answer: (id, answer) => client.answerPermission(id, answer),
+    denied: id => client.deniedCall(id),
+    dismiss: id => client.dismissDenial(id),
   },
   log: (text, ...more) => client.log(text, ...more),
   ...browserWindowIo(fonts),

@@ -6,6 +6,7 @@ export const DE_IMAGE = {
   "@matomezu/image:Import images…": "Bilder importieren…",
   "@matomezu/image:Import images": "Bilder importieren",
   "@matomezu/image:Make a scrap": "Ausschnitt erstellen",
+  "@matomezu/image:Could not make the scrap": "Ausschnitt konnte nicht erstellt werden",
   "@matomezu/image:Put in the scrap tray": "In die Ausschnittablage legen",
   "@matomezu/image:No image": "Kein Bild",
   "@matomezu/image:Could not import {name}": "{name} konnte nicht importiert werden",

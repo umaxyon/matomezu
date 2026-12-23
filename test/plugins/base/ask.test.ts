@@ -374,10 +374,10 @@ test("proposable を、利用者だけでない物・窓だけの物・レコー
     actions: new Map([[SAVE.id, { ...save, ...over } as typeof save]]) as CoreCatalog["actions"],
   })
   for (const over of [{ userOnly: undefined }, { windowOnly: true }, { bulk: "alone" }, { target: "book" }])
-    expect(codes(actionAs(over))).toEqual([["E461", { id: SAVE.id }]])
+    expect(codes(actionAs(over))).toEqual([["E462", { id: SAVE.id }]])
   const tone = CORE_CATALOG.userSettings.get("@matomezu/emoji:skin-tone")!
   const settings = new Map([[tone.id, { ...tone, userOnly: undefined }]]) as unknown as CoreCatalog["userSettings"]
-  expect(codes({ ...CORE_CATALOG, userSettings: settings })).toEqual([["E462", { id: tone.id }]])
+  expect(codes({ ...CORE_CATALOG, userSettings: settings })).toEqual([["E463", { id: tone.id }]])
 })
 
 const MAILS = 200 // 郵便箱の上限
