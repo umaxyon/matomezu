@@ -1,6 +1,6 @@
 package hub
 
-// 会話のクリア（M-0842）:
+// 会話のクリア:
 // 公式組み込みスキル conversations 記載の口（product.v1.ConversationService）を使い、
 // 元の会話から projectId・environmentId を引き継いで新しい会話を作り、prompt を直接渡して 1 ターン目を始める。
 // 失敗しても元の会話は消さず変更もしない

@@ -599,6 +599,12 @@ func TestWatchRefreshFlowAndRebind(t *testing.T) {
 	if got := hub.CallParticipant(a, "SA"); got != "" {
 		t.Fatalf("old session SA still resolved participant %q", got)
 	}
+	if got := hub.ConversationParticipant("SA", aiProgram{Host: "100"}); got != "" {
+		t.Fatalf("ConversationParticipant(SA) = %q, want empty", got)
+	}
+	if got := hub.ConversationParticipant("SB", aiProgram{Host: "100"}); got != a {
+		t.Fatalf("ConversationParticipant(SB) = %q, want %q", got, a)
+	}
 
 	// 保留していた通常 wake が新会話 SB 宛てで届く
 	select {

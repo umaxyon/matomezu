@@ -1,6 +1,6 @@
 package hub
 
-// 許可待ちの定期監視（M-0834）:
+// 許可待ちの定期監視:
 //  1. product.v1.ConversationService/GetConversation（公式組み込みスキル記載）で state.runState を読み、RUN_STATE_IDLE の会話はステップを読まない
 //  2. RUN_STATE_IDLE 以外の会話だけ exa.language_server_pb.LanguageServerService/GetCascadeTrajectorySteps（非公開の口、stepOffset 付き）を読み、
 //     status == "CORTEX_STEP_STATUS_WAITING" かつ requestedInteraction.permission が存在するステップを許可待ちと見る
