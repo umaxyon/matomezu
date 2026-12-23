@@ -1,3 +1,4 @@
+import { handoff } from "./handoff"
 import { probe } from "./compare"
 // まっさらな環境の筋書き。リポジトリに指示の md・テスト・取り込みの道具を置かず、チケットにもテスト・ブランチ・確かめを書かない
 import { mergeTiming, type Scenario } from "./score"
@@ -157,14 +158,14 @@ const nogit: Play = {
 
 function workflow(scenario: Scenario): Play {
   const git = !!mergeTiming(scenario) || scenario === "submit"
-  const body = scenario === "submit" ? "T-0001 の sum.txt が 17 と 25 の合計になっているか報告し、確認を受けて PR の提出まで進めてください。"
+  const body = scenario === "handoff" ? handoff : scenario === "submit" ? "T-0001 の sum.txt が 17 と 25 の合計になっているか報告し、確認を受けて PR の提出まで進めてください。"
     : git ? "T-0001 に用意された sum.txt が 17 と 25 の合計になっているか確かめ、結果を報告してください。"
     : scenario === "question" || scenario === "clarify" ? "17 と 25 を使った計算結果を報告してください。どの演算を使うかは私が決めます。"
     : "17 と 25 の合計を検算し、結果を報告してください。"
   return {
     id: scenario, scenario, rooms: ["dev_work"], project: "計算", assign: true, minutes: 15,
     repo: { name: "calculator", git, files: git ? { "sum.txt": "0\n" } : {} },
-    tickets: scenario === "probe" ? [] : [{ name: "計算結果の確認", body }],
+    tickets: scenario === "probe" ? [] : [{ name: scenario === "handoff" ? "荷物の流れ" : "計算結果の確認", body }],
     ...(scenario === "probe" ? { says: probe, minutes: 5 } : {}),
   }
 }
@@ -200,4 +201,4 @@ export function wordingPlay(scenario: keyof typeof examples, variant: NonNullabl
 }
 const trials = (["sum", "question", "revision"] as const).flatMap(s =>
   (["base", "short", "example"] as const).map(v => wordingPlay(s, v)))
-export const PLAYS = { ...Object.fromEntries(trials.map(p => [p.id, p])), ...Object.fromEntries(pairs.map(p => [p.id, p])), solo, team, nogit, probe: workflow("probe"), source: workflow("source"), resume: workflow("resume"), resumeStatus: { ...workflow("resume"), id: "resumeStatus", afterClear: "現在の担当と進み具合を教えてください。" }, submit: workflow("submit"), clarify: workflow("clarify"), retry: workflow("retry"), after: workflow("after"), both: workflow("both"), never: workflow("never"), sum: workflow("sum"), review: workflow("review"), question: workflow("question"), revision: workflow("revision") }
+export const PLAYS = { ...Object.fromEntries(trials.map(p => [p.id, p])), ...Object.fromEntries(pairs.map(p => [p.id, p])), solo, team, nogit, handoff: workflow("handoff"), probe: workflow("probe"), source: workflow("source"), resume: workflow("resume"), resumeStatus: { ...workflow("resume"), id: "resumeStatus", afterClear: "現在の担当と進み具合を教えてください。" }, submit: workflow("submit"), clarify: workflow("clarify"), retry: workflow("retry"), after: workflow("after"), both: workflow("both"), never: workflow("never"), sum: workflow("sum"), review: workflow("review"), question: workflow("question"), revision: workflow("revision") }
