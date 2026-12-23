@@ -36,7 +36,7 @@ type stallNote struct {
 	// 値は、その問いに利用者が窓で答えるのを待っているフック（端末だけで答えられる問いなら空。permission_ask.go）
 	askingTools map[string][]*permissionWait
 	// denials は、自動の判定が断った、覚えているツールの使用（古い順）。stoppedOn は、そのうち AI が断られて止まった物（止まっていなければ nil。tool_denial.go）
-	denials  []*toolDenial
+	denials   []*toolDenial
 	stoppedOn *toolDenial
 	// mergeNudged は、マージを催促した作業のレコードとブランチの先頭のコミット（同じ物には催促し直さない。作業が替わるか先頭が進めば、また催促する）
 	mergeNudged mergeNudge
