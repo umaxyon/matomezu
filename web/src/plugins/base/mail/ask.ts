@@ -15,7 +15,7 @@ import { sameData } from "../../../core/same"
 import { kit } from "../kit"
 import { SETTINGS_SET } from "../settings/actions"
 import { SENT_BODY_MAX } from "./mail"
-import { type ProposedChange, proposableSettings, readOf, settingChanges } from "./proposable"
+import { type ProposedChange, proposableSettings, readerOf, settingChanges } from "./proposable"
 import { MAIL_PROPOSAL, PROPOSAL_CHANGED, PROPOSAL_OUTDATED } from "./proposal"
 import {
   type Asked,
@@ -51,7 +51,7 @@ function proposedOf(change: Asked, ctx: ActionContext): readonly ProposedChange[
       return { declined: 'to ask for a setting, give args {"values": {"<setting id>": <value>}} with one setting' }
     proposed = settingChanges(ctx.catalog, only[0], only[1], id => ctx.setting?.(id))
   } else if (def.proposable)
-    proposed = def.proposable.changes(change.args, change.on?.record ?? NO_RECORD, readOf(ctx.records))
+    proposed = def.proposable.changes(change.args, change.on?.record ?? NO_RECORD, readerOf(ctx))
   else
     return {
       declined: def.userOnly
@@ -150,7 +150,7 @@ function toldOf(id: string, p: AskProps, gone: boolean): string | undefined {
   if (p.declinedAt)
     return `The user declined ${what}: nothing was changed.${p.reason ? ` The reason the user wrote: ${JSON.stringify(p.reason)}` : ""}`
   if (p.failedAt)
-    return p.why === "changed"
+    return p.failedBecause === "changed"
       ? `The user allowed ${what}, but it was not done: what it changes was changed after you sent it. Nothing was changed by it. Read it again before you ask again.`
       : `The user allowed ${what}, but it was not done: the change was refused. Nothing was changed by it.`
   return gone

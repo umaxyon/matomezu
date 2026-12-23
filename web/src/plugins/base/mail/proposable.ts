@@ -3,7 +3,7 @@
 // 答えていない所が変わってはいけない）。設定の項目は、項目の名前と値から base が変わる所を作る
 import type { z } from "zod"
 import type { CatalogCheckDef, CoreCatalog } from "../../../core/core-catalog"
-import { BASE_TARGETS, type Declined, type RecordRead } from "../../../core/def/action"
+import { type ActionContext, BASE_TARGETS, type Declined, type RecordRead } from "../../../core/def/action"
 import type { SettingDef } from "../../../core/def/setting"
 import { problem } from "../../../core/errors"
 import { NO_RECORD } from "../../../core/records"
@@ -25,8 +25,11 @@ export interface ProposedChange {
   after: ProposedText
 }
 
-// 変わる所を答えるときの読み口: reads が答えたレコードを 1 件読む（無ければ none）
-export type ProposableRead = (subject: string, id: string) => unknown
+// 変わる所を答えるときの読み口（reads が答えた物だけが読める）: レコード 1 件（無ければ none）と、keysOnly で読んだ種類の索引キー（id → キー）
+export interface ProposableRead {
+  record(subject: string, id: string): unknown
+  readonly keys: NonNullable<ActionContext["keys"]>
+}
 
 export interface ProposableAction {
   // changes が読むレコード（on は宛先のレコードの id、宛先が無ければ none。宛先のレコードも書く）
@@ -71,7 +74,7 @@ export function proposable<A>(
 }
 
 // 名前 where の所の値が before から after に変わるなら、その 1 つ（同じなら空）
-export const changedAt = (
+export const proposedChange = (
   where: readonly ProposedText[],
   before: ProposedText,
   after: ProposedText,
@@ -109,26 +112,29 @@ export function settingChanges(
     return {
       declined: `the value of ${id} does not fit the setting: ${parsed.error.issues[0]?.message ?? "wrong form"}`,
     }
-  return changedAt(
+  return proposedChange(
     [{ message: def.title }],
     settingText(def, setting(id)),
     settingText(def, parsed ? parsed.data : def.default),
   )
 }
 
-// レコード records（種類 → id → レコード）を読む口
-export const readOf =
-  (records: Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined): ProposableRead =>
-  (subject, id) =>
-    records?.[subject]?.[id] ?? NO_RECORD
+// アクションの文脈 ctx から、変わる所を答えるときの読み口を作る
+export const readerOf = (ctx: Pick<ActionContext, "records" | "keys">): ProposableRead => ({
+  record: (subject, id) => ctx.records?.[subject]?.[id] ?? NO_RECORD,
+  keys: ctx.keys ?? {},
+})
 
-// proposable は、利用者だけの物にだけ書ける: アクションは、窓の中だけの物でなく、レコードか書庫が対象の物。設定の項目は、利用者の設定の項目
+// proposable は、利用者だけの物にだけ書ける: アクションは、窓の中だけの物でも、自分だけのアクションバルクで行う物（確かめと結果を一緒に行えない）でもなく、レコードか書庫が対象の物。設定の項目は、利用者の設定の項目
 export const PROPOSABLE_CHECK: CatalogCheckDef = catalog => [
   ...[...catalog.actions.values()]
     .filter(
       a =>
         a.proposable &&
-        (!a.userOnly || a.windowOnly || (a.target !== "library" && BASE_TARGETS.includes(a.target as string))),
+        (!a.userOnly ||
+          a.windowOnly ||
+          a.bulk === "alone" ||
+          (a.target !== "library" && BASE_TARGETS.includes(a.target as string))),
     )
     .map(a => problem("E461", { id: a.id })),
   ...[...catalog.userSettings.values(), ...catalog.settings.values()]

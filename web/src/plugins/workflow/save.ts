@@ -1,7 +1,7 @@
 // ワークフローの設定を保存するアクション（利用者だけ）と、AI がそれを利用者に頼むときに変わる所
 import { z } from "zod"
 import { idRef, NO_RECORD, parsedRecord } from "../../plugin-api"
-import { changedAt, proposable } from "../base"
+import { proposable, proposedChange } from "../base"
 import { kit } from "./kit"
 import { promptText } from "./prompts"
 import {
@@ -76,12 +76,12 @@ const PROPOSABLE_SAVE = proposable(SAVE_ARGS, {
     { subject: WORKFLOW.id, id: settingsIdOf(project, change) },
   ],
   changes: ({ project, change }, _on, read) => {
-    const found = read(PROJECT, project) as { name?: unknown } | typeof NO_RECORD
+    const found = read.record(PROJECT, project) as { name?: unknown } | typeof NO_RECORD
     if (project === COMMON || found === NO_RECORD) return { declined: "the project is gone" }
     if (change.kind !== "scene")
       return { declined: "you can ask only for the prompt text of a scene (change.kind scene)" }
     const id = settingsIdOf(project, change)
-    const old = parsedRecord(WORKFLOW, read(WORKFLOW.id, id))
+    const old = parsedRecord(WORKFLOW, read.record(WORKFLOW.id, id))
     const now = old === NO_RECORD ? empty(id) : old
     const next = changed(now, change)
     if (!next)
@@ -95,13 +95,15 @@ const PROPOSABLE_SAVE = proposable(SAVE_ARGS, {
         declined: `you can ask only for the prompt text: give on ${enabled(now, scene)}${scene === "review" ? `, review ${now.review ?? "before"}` : ""}, and leave prOnly out`,
       }
     // AI に渡る文で比べる（保存していない場面は、標準の文か、程度の広い対象の文が渡る）
-    return changedAt(
+    return proposedChange(
       [
         id === COMMON
           ? { message: kit.message("Common") }
           : { message: kit.message("Workflow of {name}"), params: { name: String(found.name ?? "") } },
         { message: scene === "deliver" && now.git ? DELIVER_TITLES[now.git] : SCENE_TITLES[scene] },
-        ...(target ? [{ text: target.model ?? target.program }] : []),
+        ...(target
+          ? [{ text: [target.program, ...(target.model === undefined ? [] : [target.model])].join(" ") }]
+          : []),
         { message: kit.message("Prompt") },
       ],
       { text: promptText(now, scene, target) },
