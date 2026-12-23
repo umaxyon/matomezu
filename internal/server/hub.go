@@ -27,6 +27,7 @@ package server
 //	plugins   {"version"} 追加プラグインが変わった（plugins.go）。窓は読み直す
 //	participant-calls {"participant", "at"} 参加者の最後に呼ばれた時刻（join_calls.go。30 秒以上あいたときだけ知らせる）
 //	participant-ready {"participant"} 参加者が準備中でなくなった（フックが参加を伝えた、または join で MCP がセッション id を運んだ。join_session.go）
+//	recorded-call {"record", "call"} 役 recorded-calls のレコード record の参加者が、MCP 公開ツールを呼び終えた（call はその呼び出しと結末。無ければ、レコードが無くなったので窓も消す。recorded_calls.go）
 //	participant-live {"participant", "model", "branch", "wake", "contextUse"} 参加者のモデル・ブランチ・起こす知らせの通り道・コンテキストの量（{"used", "aiScale"}）のどれかが変わった（そのときの全部。無い物は省く。join.go・model.go・context_use.go）
 //	touched   {"book", "at"} ブックに触れた時刻（開いた・変えた。touched.go）
 //	update-status {"state", "version", "latest"?, "checkedAt"?, "run"?} 新しい版の確かめの結果が変わった（update.go）
@@ -140,6 +141,8 @@ type Hub struct {
 	recordTables           map[string]map[string]recordEntry     // 対象の定義が足した種類のレコード（種類の id → id → レコード。records.go）
 	kinds                  map[string]engine.Kind                // 今のプラグインのレコードの種類（種類の id → 索引キーの宣言と、AI に見せる一覧の決まり。records.go の syncKinds）
 	counters               map[string]map[string]int64           // 番号を振る種類の、区切り → 次の番号（種類の id → 区切り → 次の番号。records.go）
+	recordedCalls          map[string][]recordedCall             // 役 recorded-calls のレコードの id → その参加者の呼び出し（古い順。メモリだけ。recorded_calls.go）
+	recordedCallSeq        int64                                 // 記録した呼び出しの番号の最後（recorded_calls.go）
 	participantNotes       map[string]participantNote            // 参加者の id → 常駐だけが持つ参加者の記録（join.go。結ぶのは join_session.go、呼ばれたのは join_calls.go）
 	joinMu                 sync.Mutex                            // 参加の頼みを 1 つずつ受ける（join.go）
 	rejoin                 rejoinPasses                          // 開発用の、前もって承認した再参加（rejoin_pass.go。リリースの実行ファイルには無い）

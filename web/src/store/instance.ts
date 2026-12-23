@@ -41,6 +41,7 @@ import type {
   LibraryRows,
   ParticipantLive,
   ReadonlyStore,
+  RecordedCall,
   StaleBuild,
 } from "./state"
 
@@ -72,6 +73,7 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
       participantCalls?: Readonly<Record<string, string>>
       participantReady?: readonly string[]
       participantLive?: Readonly<Record<string, ParticipantLive>>
+      recordedCalls?: Readonly<Record<string, readonly RecordedCall[]>>
     },
     replay: readonly DoneBulk[],
     change?: ForeignChange,

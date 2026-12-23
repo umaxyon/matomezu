@@ -811,6 +811,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       participantCalls?: MatomezuState["participantCalls"] | undefined
       participantReady?: MatomezuState["participantReady"] | undefined
       participantLive?: MatomezuState["participantLive"] | undefined
+      recordedCalls?: MatomezuState["recordedCalls"] | undefined
     },
   ) => {
     const now = getState()
@@ -832,11 +833,13 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     const participantCalls = kept(also.participantCalls, now.participantCalls)
     const participantReady = kept(also.participantReady, now.participantReady)
     const participantLive = kept(also.participantLive, now.participantLive)
+    const recordedCalls = kept(also.recordedCalls, now.recordedCalls)
     commit({
       ...(touched === now.touched ? {} : { touched }),
       ...(participantCalls === now.participantCalls ? {} : { participantCalls }),
       ...(participantReady === now.participantReady ? {} : { participantReady }),
       ...(participantLive === now.participantLive ? {} : { participantLive }),
+      ...(recordedCalls === now.recordedCalls ? {} : { recordedCalls }),
       ...(tables.pages === now.pages ? {} : { pages: tables.pages }),
       ...(tables.folders === now.folders ? {} : { folders: tables.folders }),
       ...(trash === now.trash ? {} : { trash }),
@@ -912,6 +915,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         participantCalls: world.participantCalls,
         participantReady: world.participantReady,
         participantLive: world.participantLive,
+        recordedCalls: world.recordedCalls,
       })
     },
     startWindowOnly: () => {

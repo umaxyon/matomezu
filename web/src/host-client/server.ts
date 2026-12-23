@@ -45,6 +45,7 @@ import type { HostClient, Loaded } from "./client"
 import { createHolding, type HoldAnswer } from "./hold"
 import { createLinkWatch } from "./link-watch"
 import { browserNet, type Events, type Net } from "./net"
+import { type RecordedCalls, withCall, withoutCalls, withReadCalls } from "./recorded-calls"
 import { createSendQueue, RETRY_MS } from "./send-queue"
 import { serverRequests } from "./server-requests"
 import {
@@ -63,6 +64,7 @@ import {
   PENDING_MESSAGES,
   PluginsSchema,
   RecordAnnotationsSchema,
+  RecordedCallSchema,
   ShowSchema,
   TouchedSchema,
   UpdateStatusSchema,
@@ -125,6 +127,7 @@ export function serverClient(net: Net = browserNet): HostClient {
   let hostPlugins: HostPlugins | undefined // このホストのプラグインの版（読んだ物。常駐が組まなければ無い）
   let participantReady: string[] = [] // 準備中でない参加者の id（増えるだけ）
   let participantLive: Record<string, ParticipantLive> = {} // 参加者の id → 様子（モデル・ブランチ・起こす知らせの通り道・コンテキストの量・会話を空にできるという名乗り。どれも無い参加者は持たない）
+  let recordedCalls: RecordedCalls = {} // 役 recorded-calls のレコードの id → 呼び出しの記録
   // 無効の物には ui が無い（コードを読まない）
   let plugins: {
     id: string
@@ -193,6 +196,7 @@ export function serverClient(net: Net = browserNet): HostClient {
         participantCalls,
         participantReady,
         participantLive,
+        recordedCalls,
       },
       queue.bulks(),
       change,
@@ -342,6 +346,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       const l = liveOf(live)
       if (l) participantLive[id] = l
     }
+    recordedCalls = withReadCalls(recordedCalls, data.recordedCalls ?? {})
   }
   // 読み直す前の窓が運んだ書きかけ（インスタンスとつなぐ前に読み直す窓（起動エラーの画面）は、これを運び直す）
   let carriedIn: readonly Unfinished[] = []
@@ -640,6 +645,11 @@ export function serverClient(net: Net = browserNet): HostClient {
       const { [e.participant]: _, ...rest } = participantLive
       const l = liveOf(e)
       participantLive = l ? { ...rest, [e.participant]: l } : rest
+      show()
+    })
+    on("recorded-call", data => {
+      const e = RecordedCallSchema.parse(JSON.parse(data))
+      recordedCalls = e.call ? withCall(recordedCalls, e.record, e.call) : withoutCalls(recordedCalls, e.record)
       show()
     })
     on("touched", data => {
