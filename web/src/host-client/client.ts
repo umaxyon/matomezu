@@ -140,9 +140,9 @@ export interface ServerRequests {
   permissionCall(id: string): Promise<PermissionCall | undefined>
   // 許可の問い id に答える（POST /api/permission-asks/answer）。not-pending で断られても投げない（もう答えを待っていない）。常駐が断るか（200 でない）つながらなければ E460 を投げる
   answerPermission(id: string, answer: PermissionAnswer): Promise<void>
-  // 自動の判定の断り id の中身（GET /api/tool-denials/{id}。もう止まっていなければ undefined）。常駐が断るか（200 でない）つながらなければ E461 を投げる
+  // 自動判定の断り id の中身（GET /api/tool-denials/{id}。もう止まっていなければ undefined）。常駐が断るか（200 でない）つながらなければ E461 を投げる
   deniedCall(id: string): Promise<DeniedCall | undefined>
-  // 自動の判定の断り id の印を消す（POST /api/tool-denials/dismiss）。もう止まっていなくても投げない。常駐が断るか（200 でない）つながらなければ E461 を投げる
+  // 自動判定の断り id の印を消す（POST /api/tool-denials/dismiss）。もう止まっていなくても投げない。常駐が断るか（200 でない）つながらなければ E461 を投げる
   dismissDenial(id: string): Promise<void>
 }
 

@@ -7,7 +7,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
-// 自動モードの断りは、操作の中身とわけと呼び出しの id を送る。サブエージェントの中の断りは送らない
+// 自動判定の断りは、操作の中身とわけと呼び出しの id を送る。サブエージェントの中の断りは送らない
 func TestTheRefusalOfAutoModeIsSent(t *testing.T) {
 	var sent []aiwire.ToolDenied
 	api := func(body []byte) ([]byte, error) {

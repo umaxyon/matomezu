@@ -1,4 +1,4 @@
-// 自動の判定の断りのしおり（ウィジェット tool-denied-bookmarks。スロット bookmarks に置く）: 断られて止まっている参加者 1 人に 1 つずつ、しおりの置き場に渡す。
+// 自動判定の断りのしおり（ウィジェット tool-denied-bookmarks。スロット bookmarks に置く）: 断られて止まっている参加者 1 人に 1 つずつ、しおりの置き場に渡す。
 // 「!」を描き、押すと、断りのダイアログを開く。参加者が止まっていなくなると消える
 import { useMemo } from "react"
 import { useMessages } from "../../../ui/i18n"

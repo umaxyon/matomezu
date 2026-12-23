@@ -308,7 +308,7 @@ func (h *Hub) permissionAnsweredLocked(p, tool string) {
 	}
 }
 
-// userTalkedOnLocked は、ワークルーム room の参加者 p に利用者トリガートークがあったので、そのときの作業のレコードを覚え、自動モードの断りを忘れる（h.mu を持って呼ぶ）
+// userTalkedOnLocked は、ワークルーム room の参加者 p に利用者トリガートークがあったので、そのときの作業のレコードを覚え、自動判定の断りを忘れる（h.mu を持って呼ぶ）
 func (h *Hub) userTalkedOnLocked(p, room string) {
 	h.forgetDenialsLocked(p)
 	key, err := h.engine.WorkroomWorkKey(room, hubSource{h})

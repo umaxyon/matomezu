@@ -1,4 +1,4 @@
-// ツールの使用 1 回の中身（何の操作か・名前・何のための使用か・中身の全部）。許可の問いのダイアログと、自動の判定の断りのダイアログが描く
+// ツールの使用 1 回の中身（何の操作か・名前・何のための使用か・中身の全部）。許可の問いのダイアログと、自動判定の断りのダイアログが描く
 import type { PermissionCall } from "../../../store/host-state"
 import { useMessages } from "../../../ui/i18n"
 import { kit } from "../kit"
