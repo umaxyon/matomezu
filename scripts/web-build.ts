@@ -15,6 +15,8 @@ export const webBuild = (out: string, mode: "production" | "development") => [
   out,
   "--entry-naming",
   "[name].[ext]",
+  // 使うときに読み込む物（言語ごとの訳）を、別のファイルに分ける
+  "--splitting",
   ...(mode === "production" ? ["--production"] : []),
 ]
 
