@@ -105,7 +105,7 @@ function Untended({ trial }: { trial: Trial }) {
 
 function Running({ trial }: { trial: Trial }) {
   useTendRecords([trial.id])
-  const { runBulk, withContentsOf } = useActions()
+  const { runBulk, withContentsOf, holdContents } = useActions()
   const read = useRecordReader(READ_BY_STEPS)
   const calls = useRecordedCalls(trial.id)
   const notes = useRecordAnnotationsOf(TICKET, trial.ticket, "@matomezu/base:note")
@@ -113,7 +113,10 @@ function Running({ trial }: { trial: Trial }) {
   const end = useEndTrial(trial)
   const made = roomRecordsOf(trial, read)
   const sheet = openSheetsOf(trial, made)[0]
-  const book = useBookById(sheet?.book ?? "")
+  const asked = sheet?.book
+  const book = useBookById(asked ?? "")
+  // 問いのブックは開いていないので、答えるまで中身を持つ
+  useEffect(() => (asked === undefined ? undefined : holdContents([asked])), [asked, holdContents])
   const tried = useRef({ move: "", at: 0, times: 0 })
 
   const sight = (): TrialSight => ({
@@ -146,7 +149,7 @@ function Running({ trial }: { trial: Trial }) {
   }
   useEverySecond(() => {
     const move = nextMove(trial, sight())
-    if (move.kind === "wait") return
+    if (move.kind === "wait" || (move.kind === "answer" && book === NO_BOOK)) return // 問いのブックが届くのを待つ
     const key = JSON.stringify(move)
     const same = tried.current.move === key
     if (same && Date.now() - tried.current.at < RETRY_MS) return

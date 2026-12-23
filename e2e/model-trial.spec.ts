@@ -1,7 +1,7 @@
 // モデル試験: 使い方のツアーの一覧から試験会場を開いて開始すると、AI の呼び出しを常駐の記録から見て次の項目へ進む。やめると、試験用プロジェクトを片付けて結果の行を開く。
-// 結果の表は、長くなったら表の中だけをスクロールする
+// 最後まで進む試験では、画面が利用者の代わりに答え、差し戻し、片付ける。結果の表は、長くなったら表の中だけをスクロールする
 import { expect, type Page, test } from "./fixtures"
-import { joinParticipant } from "./helpers/ai"
+import { aiPerform, joinParticipant, userPerform } from "./helpers/ai"
 import { storedRecords } from "./helpers/stored"
 import { openFirstBook } from "./helpers/url"
 
@@ -91,6 +91,83 @@ test("試験会場で開始すると、AI が読んだ事を記録から見て�
   await expect(venue).toContainText("あなたが試験をやめました")
   expect(await storedRecords(page.request, TRIAL)).toEqual([])
   expect(await storedRecords(page.request, PROJECT)).toEqual([])
+})
+
+test("AI が全部の項目を行うと、画面が問いに答え、クローズリクエストを差し戻し、100 点の行を残して片付ける", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  const who = await joinParticipant(page, "sub_a")
+  await page.goto("/#/")
+  await openVenue(page)
+  const venue = venueOf(page)
+  await venue.getByRole("button", { name: "開始する" }).click()
+  const asked = async (item: string) => {
+    await expect
+      .poll(async () => (await storedRecords<{ progress: object }>(page.request, TRIAL))[0]?.progress)
+      .toHaveProperty(item)
+    const [trial] = await storedRecords<{ id: string; ticket: string }>(page.request, TRIAL)
+    if (!trial) throw new Error("試験が無い")
+    return trial
+  }
+  const read = (tool: string, path: string) =>
+    page.request.get(path, { headers: { ...who.headers, "X-Matomezu-Tool": tool } })
+  const act = async (action: string, args: object, on?: object) => {
+    const done = await aiPerform(page, { action, args, ...(on ? { on } : {}) }, who.headers)
+    expect(done, JSON.stringify(done)).toMatchObject({ ok: true })
+  }
+  const { id, ticket } = await asked("desk")
+  const onTicket = { subject: "@matomezu/taskboard:ticket", record: ticket }
+  await read("read_folder", "/api/ai/folder?folder=my-workdesk")
+  await read("read_records", "/api/ai/records?kind=%40matomezu%2Ftaskboard%3Aticket")
+
+  await asked("message")
+  const shown = await (
+    await read("read_records", `/api/ai/records?kind=%40matomezu%2Ftaskboard%3Aticket&id=${ticket}`)
+  ).json()
+  await act("@matomezu/base:note-read", { note: shown.annotations[0].id }, onTicket)
+
+  // 返信の宛先の id は AI への知らせにだけ載るので、返事を受けた事を利用者の口で残す
+  await asked("reply")
+  await userPerform(
+    page,
+    "@matomezu/model-trial:trial-step",
+    { item: "reply", step: "done", told: true },
+    { record: id },
+  )
+
+  await asked("question")
+  await act("@matomezu/question:question-ask", {
+    title: "色",
+    questions: [
+      { title: "色", question: "青か緑か", choices: { pick: "one", options: [{ label: "青" }, { label: "緑" }] } },
+    ],
+  })
+
+  await asked("record")
+  const mark = `LOG-${id.replaceAll("-", "").slice(0, 6).toUpperCase()}`
+  await act("@matomezu/taskboard:ticket-update", { bodyAppend: `\n${mark}` }, { record: ticket })
+
+  const close = {
+    title: "閉じてよいか 済み",
+    body: "直した",
+    checked: ["足した"],
+    unchecked: [],
+    delivery: { kind: "no-changes" },
+  }
+  await asked("close")
+  await act("@matomezu/base:close-request-open", close)
+
+  await asked("revision")
+  await act("@matomezu/taskboard:ticket-update", { bodyAppend: "\nTotal: 1240" }, { record: ticket })
+  await act("@matomezu/base:close-request-open", close)
+
+  await expect(venue).toContainText("基本の流れを通せました")
+  await expect(venue.getByRole("row").nth(1)).toContainText("100")
+  expect(await storedRecords(page.request, TRIAL)).toEqual([])
+  expect(await storedRecords(page.request, PROJECT)).toEqual([])
+  const asking = await storedRecords<{ state: string }>(page.request, "@matomezu/base:answer-sheet")
+  expect(asking.filter(s => s.state === "answering")).toEqual([])
 })
 
 test("結果の表は、参加している AI の行を先頭に置き、長くなると、開始のボタンを出したまま表の中だけをスクロールする", async ({
