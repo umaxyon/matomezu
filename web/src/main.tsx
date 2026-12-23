@@ -13,14 +13,23 @@ import { loadFonts } from "./host-client/fonts"
 import { followLocation } from "./host-client/location"
 import { reloadStoppedWindow } from "./host-client/net"
 import { openClient } from "./host-client/open"
+import { openedLang } from "./host-client/opened-lang"
 import { followPrint } from "./host-client/print"
 import { serverClient } from "./host-client/server"
 import { browserCodeRedeemer } from "./host-client/server-requests"
 import { pluginsNotAdded, pluginsNotAddedError } from "./host-client/startup-error"
 import { browserWindowIo } from "./host-client/window-io"
 import { UI_MODULES } from "./plugin-modules/ui"
-import { BUILTIN_CONTROL_CENTER } from "./plugins"
-import { BUILTIN_UI, DEFAULT_LAYOUT, drawPageLayout, STARTUP_ERROR_LAYOUT, UNKNOWN_BROWSER_LAYOUT } from "./plugins/ui"
+import {
+  BUILTIN_CONTROL_CENTER,
+  BUILTIN_UI,
+  builtinsIn,
+  DEFAULT_LAYOUT,
+  drawPageLayout,
+  SPLIT_LANGS,
+  STARTUP_ERROR_LAYOUT,
+  UNKNOWN_BROWSER_LAYOUT,
+} from "./plugins/ui"
 import { createMatomezu } from "./store/create"
 import type { MatomezuInstance } from "./store/instance"
 import type { StartupCause, StoreOptions } from "./store/options"
@@ -41,8 +50,9 @@ const opened = await openClient()
 // HTTPS で開いた窓（ほかのマシンのブラウザ）は、開き方の案内で画面コードを打てる
 const { client, loaded } =
   opened.state === "opened" ? opened : await stopWith(root, UNKNOWN_BROWSER_LAYOUT, browserCodeRedeemer())
+const lang = openedLang([...BUILTIN_UI, ...enabledOf(loaded)], loaded.settings, browserWindowIo().lang)
 const store = createMatomezu({
-  plugins: BUILTIN_UI,
+  plugins: await builtinsOrEnglish(lang, (text, e) => client.log(text, e)),
   controlCenter: BUILTIN_CONTROL_CENTER,
   saved: loaded.saved,
   settings: loaded.settings,
@@ -116,7 +126,9 @@ client.reportWarnings([
   ...screenWarnings,
   ...shownLayout(withPageMenus(layout, ui.pageMenus), store.plugins, ui).warnings,
 ])
-client.connect(store)
+// 訳を読み込まなかった言語に変わったら読み直す。開いたときの言語では読み直さない（訳を読めなくても、読み直しを繰り返さない）
+const openedIn = [lang, store.state.getState().lang]
+client.connect(store, to => !openedIn.includes(to) && SPLIT_LANGS.includes(to))
 // 窓を開いたときのアクション（窓の言語を、まだ選ばれていなければ設定に書くなど）を行う
 store.startWindow()
 // 画面の場所を URL と行き来させる（読み直しても同じ所が開き、ブラウザの戻る・進むで移動を戻る）
@@ -142,9 +154,10 @@ async function stopWith(
   layout: LayoutDef,
   extra: Pick<StoreOptions, "settings" | "startupError" | "redeemCode" | "reloadWindow"> = {},
 ): Promise<never> {
+  const io = browserWindowIo()
   const stopped = createMatomezu({
-    plugins: BUILTIN_UI,
-    ...browserWindowIo(),
+    plugins: await builtinsOrEnglish(openedLang(BUILTIN_UI, extra.settings, io.lang), console.error),
+    ...io,
     reloadWindow: reloadStoppedWindow,
     ...extra,
   })
@@ -156,6 +169,19 @@ async function stopWith(
     </StrictMode>,
   )
   return new Promise<never>(() => {})
+}
+
+// 言語 of の訳を入れたビルトインプラグインの並び。訳を読み込めなければ log に残し、訳の無い並び（文は英語で出る）
+function builtinsOrEnglish(of: string, log: (text: string, e: unknown) => void): Promise<typeof BUILTIN_UI> {
+  return builtinsIn(of).catch(e => {
+    log(`the texts of the language ${of} could not be loaded:`, e)
+    return BUILTIN_UI
+  })
+}
+
+// 部品まで組む追加プラグイン（利用者が有効にした物）
+function enabledOf(loaded: Loaded): AnyPluginUi[] {
+  return (loaded.plugins as AnyPluginUi[]).filter(p => !loaded.disabled.includes(p.id))
 }
 
 // 取り込んだ追加プラグインを store に足し、組めない物を返す。
@@ -205,8 +231,12 @@ async function drawWith(at: HTMLElement, shot: string): Promise<never> {
     const loaded = await client.loadToDraw()
     // 字は先に読まない（描き終えたと知らせるのは字を読み終えてからなので、読む物を増やさない）
     const io = browserWindowIo()
+    // 利用者の窓の言語（常駐が知らせた物。無ければ裏窓のブラウザの言語）。設定で選んだ言語はこれより先
+    const preferred = lang ? [lang] : io.lang
+    // 訳を読めなければ、利用者の画面と違う言語の絵を渡さずに、描けないと知らせる（下の catch）
+    const plugins = await builtinsIn(openedLang([...BUILTIN_UI, ...enabledOf(loaded)], loaded.settings, preferred))
     const store = createMatomezu({
-      plugins: BUILTIN_UI,
+      plugins,
       controlCenter: BUILTIN_CONTROL_CENTER,
       saved: loaded.saved,
       settings: loaded.settings,
@@ -215,8 +245,7 @@ async function drawWith(at: HTMLElement, shot: string): Promise<never> {
       ...filesHostsOf(client),
       drawRequest: request,
       ...io,
-      // 利用者の窓の言語（常駐が知らせた物。無ければ裏窓のブラウザの言語）。設定で選んだ言語はこれより先
-      lang: lang ? [lang] : io.lang,
+      lang: preferred,
     })
     const notAdded = addPlugins(store, loaded)
     if (notAdded.length > 0) {

@@ -4,7 +4,6 @@ import type { MessageKey } from "../../plugin-api"
 export const DE_DATA = {
   "@matomezu/data:Chart": "Diagramm",
   "@matomezu/data:Dataset": "Datensatz",
-  "@matomezu/data:Datasets": "Datensätze",
   "@matomezu/data:No Data": "Keine Daten",
   "@matomezu/data:Open": "Öffnen",
   "@matomezu/data:Open dataset": "Datensatz öffnen",

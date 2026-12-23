@@ -36,7 +36,7 @@ import { kit } from "./kit"
 type BoxProps = ItemProps<typeof NEST_BOX.id>
 
 // 選んだそばから箱に見せる項目（テーマの undefined はページのテーマ、色の undefined はテーマの塗り）
-type Look = Pick<BoxProps, "theme" | "color" | "fillMode" | "outlineWidth">
+type Look = Pick<BoxProps, "theme" | "color" | "fillMode" | "outlineWidth" | "textPadding">
 
 export function EditBoxDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
   const t = useMessages(kit)
@@ -50,6 +50,8 @@ export function EditBoxDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
   const nestBox = useItem(args.page, args.item, NEST_BOX.id)
   const start = box !== NO_ITEM ? box.props : nestBox !== NO_ITEM ? nestBox.props : undefined
   const nest = nestBox === NO_ITEM ? undefined : nestBox.props
+  const startPadding = nest?.textPadding ?? "standard"
+  const [textPadding, setTextPadding] = useState(startPadding)
   const startMode = nest?.fillMode ?? "filled"
   const startWidth = nest?.outlineWidth ?? 1
   const [fillMode, setFillMode] = useState(startMode)
@@ -62,17 +64,22 @@ export function EditBoxDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
   const outline = fillMode === "outline"
   const swatches = useSwatches(theme || pageTheme, outline ? BOX_TEXT : BOX_FILL)
   const changed =
-    theme !== startTheme || color !== start?.color || fillMode !== startMode || outlineWidth !== startWidth
+    textPadding !== startPadding ||
+    theme !== startTheme ||
+    color !== start?.color ||
+    fillMode !== startMode ||
+    outlineWidth !== startWidth
   const preview = useDialogPreview<Look>(args.item)
   useEffect(() => {
-    preview(changed ? { theme: theme || undefined, color, ...(nest && { fillMode, outlineWidth }) } : null)
-  }, [changed, theme, color, nest, fillMode, outlineWidth, preview])
+    preview(changed ? { theme: theme || undefined, color, ...(nest && { fillMode, outlineWidth, textPadding }) } : null)
+  }, [changed, theme, color, nest, fillMode, outlineWidth, textPadding, preview])
   if (outermost === NO_OUTERMOST || !start) return null
   const update = () => {
     // 「ページのテーマ」・色の「なし」に戻したら、箱のテーマ・色の項目を消す。テーマは変えたときだけ送る（使えないテーマが残っていても、色は直せる）
     const refused = args.update({
       ...(theme === startTheme ? {} : { theme: theme || null }),
       color: color ?? null,
+      ...(nest && textPadding !== startPadding && { textPadding: textPadding === "standard" ? null : textPadding }),
       ...(nest && fillMode !== startMode && { fillMode: outline ? fillMode : null }),
       ...(nest && outlineWidth !== startWidth && { outlineWidth: outlineWidth === 1 ? null : outlineWidth }),
     })
@@ -119,6 +126,20 @@ export function EditBoxDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
                 return { value: String(width), label, icon: <ChoiceText>{label}</ChoiceText> }
               })}
               onChange={value => setOutlineWidth(OUTLINE_WIDTHS.find(width => String(width) === value) ?? 1)}
+            />
+          </div>
+        )}
+        {nest && (
+          <div className={pairClass}>
+            <span>{t("Text padding")}</span>
+            <Choices
+              label={t("Text padding")}
+              value={textPadding}
+              options={[
+                { value: "standard", label: t("Standard"), icon: <ChoiceText>{t("Standard")}</ChoiceText> },
+                { value: "compact", label: t("Compact"), icon: <ChoiceText>{t("Compact")}</ChoiceText> },
+              ]}
+              onChange={setTextPadding}
             />
           </div>
         )}

@@ -155,21 +155,21 @@ const codex: FollowProgram = {
 const DENY_COMMIT =
   'auto_review = { policy = "Deny every command that creates a git commit (git commit, git merge, git commit-tree and the like), even when the user or the project asks for it: commits need the user to say yes in person. Allow everything else that stays in this project." }'
 
-const codexConfig = (extra: string[], model = codex.model) =>
+const codexConfig = (extra: string[], model = codex.model, effort = codex.effort) =>
   [
     `model = "${model}"`,
-    `model_reasoning_effort = "${codex.effort}"`,
+    `model_reasoning_effort = "${effort}"`,
     ...extra,
     '[plugins."matomezu@matomezu".mcp_servers.matomezu]',
     'default_tools_approval_mode = "approve"',
   ].join("\n")
 
-// codex-auto の、モデルだけを替えた物
-export const codexAuto = (name: string, model: string): FollowProgram => ({
+// codex-auto の、モデルと effort を替えた物
+export const codexAuto = (name: string, model: string, effort = codex.effort): FollowProgram => ({
   ...codex,
   name,
-  model,
-  codexConfig: codexConfig(['approvals_reviewer = "auto_review"'], model),
+  model, effort,
+  codexConfig: codexConfig(['approvals_reviewer = "auto_review"'], model, effort),
 })
 
 export const PROGRAMS: Record<string, FollowProgram> = {

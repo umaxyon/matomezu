@@ -110,7 +110,7 @@ test("名前は Shift+Enter で改行し、Enter で確定する。3 行を超�
   await strips(page).nth(1).waitFor()
   await server.click()
   await page.keyboard.press("F2")
-  const editor = paper(page).getByRole("textbox", { name: "キャプション" })
+  const editor = paper(page).getByRole("textbox", { name: "字" })
   await expect(editor).toBeFocused()
   await page.keyboard.press("Control+a")
   for (const [i, line] of ["受付", "在庫", "会計", "配送"].entries()) {

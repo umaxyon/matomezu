@@ -3,7 +3,6 @@ import type { MessageKey } from "../../plugin-api"
 
 export const KO_IMAGE = {
   "@matomezu/image:Image": "이미지",
-  "@matomezu/image:Images": "이미지",
   "@matomezu/image:Import images…": "이미지 가져오기…",
   "@matomezu/image:Import images": "이미지 가져오기",
   "@matomezu/image:Make a scrap": "스크랩 만들기",

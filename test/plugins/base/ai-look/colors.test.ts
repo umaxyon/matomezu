@@ -18,6 +18,7 @@ import { BUILTIN_PARTS, CORE_CATALOG } from "../../../support"
 
 // 既定だけでは置けないアイテムの項目
 const NEEDS: Record<string, object> = {
+  "@matomezu/service-icon:shape-service-icon": { icon: "@matomezu/aws-icons:lambda" },
   "@matomezu/scrap:shape-scrap-box": { page: "q", area: { x: 0, y: 0, w: 100, h: 100 }, scale: 1 },
 }
 
@@ -86,9 +87,8 @@ test("アイテムの aiPaint が読む CSS 変数は、どれもそのプラグ
     if (!paint) continue
     const owner = def.id.slice(0, def.id.indexOf(":"))
     // シェイプ（base の部品 defineArt で作った形）のビューは base の art
-    const dir = def.capabilities.includes("@matomezu/base:art")
-      ? join(import.meta.dir, "../../../../web/src/plugins/base/art")
-      : folderOf(owner)
+    const dir =
+      owner === "@matomezu/art" ? join(import.meta.dir, "../../../../web/src/plugins/base/art") : folderOf(owner)
     expect(dir, owner).toBeDefined()
     const sources = [...new Glob("**/*.{module.css,ts,tsx}").scanSync({ cwd: dir as string })]
       .map(f => readFileSync(join(dir as string, f), "utf8"))
@@ -103,7 +103,9 @@ test("アイテムの aiPaint が読む CSS 変数は、どれもそのプラグ
 })
 
 // 色の確かめ（AI_COLORS_CHECK）の warning
-const check = (catalog: unknown) => CHECK(catalog as never) as Warning[]
+const checkAdded = (catalog: unknown) => CHECK(catalog as never) as Warning[]
+// どのプラグインもビルトインと数えずに全部の組を確かめる（台帳アセンブルでは、ビルトインだけで決まる組を飛ばす）
+const check = (catalog: object) => checkAdded({ ...catalog, builtinPlugins: new Set() })
 
 test("計算できない書き方の色を持つテーマでは、色が unknown になるアイテムとそのテーマの組を、値を書いたテーマの持ち主の warning（W038）にする", () => {
   expect(check(CORE_CATALOG)).toEqual([])
@@ -145,4 +147,38 @@ test("アイテムのプラグインが宣言したテーマキーの値が計�
   } as never)
   expect(byItem.length).toBeGreaterThan(0)
   expect(byItem.every(w => w.plugin === "@matomezu/list" && w.params.item === LIST)).toBe(true)
+})
+
+test("台帳アセンブルでは、タイプ・テーマ・アイテムのどれかが追加プラグインの物の組だけを確かめる", () => {
+  const LIST = "@matomezu/list:shape-list"
+  const DRAWING = "@matomezu/drawing:drawing"
+  const broken = { ...CORE_CATALOG.items.get(LIST as never)!, aiPaint: { roles: { line: "var(--no-such-var)" } } }
+  const items = new Map<string, unknown>([...CORE_CATALOG.items, [LIST, broken]])
+  expect(checkAdded({ ...CORE_CATALOG, items })).toEqual([])
+  // テーマが追加
+  const [first] = CORE_CATALOG.themes.values()
+  const themes = new Map<string, unknown>([
+    ...CORE_CATALOG.themes,
+    ["@test/x:t", { ...first, id: "@test/x:t", themeTypes: "all" }],
+  ])
+  const byTheme = checkAdded({ ...CORE_CATALOG, items, themes })
+  expect(byTheme.length).toBeGreaterThan(0)
+  expect(byTheme.every(w => w.params.theme === "@test/x:t")).toBe(true)
+  // タイプが追加
+  const drawing = CORE_CATALOG.pageTypes.get(DRAWING as never)!
+  const pageTypes = new Map<string, unknown>([
+    ...CORE_CATALOG.pageTypes,
+    ["@test/x:p", { ...drawing, id: "@test/x:p" }],
+  ])
+  expect(checkAdded({ ...CORE_CATALOG, items, pageTypes }).length).toBeGreaterThan(0)
+  // アイテムが追加（タイプに置ける物に足す）
+  const own = "@test/x:list"
+  const placed = { ...drawing, items: { ...drawing.items, allowed: [...drawing.items.allowed, own] } }
+  const byItem = checkAdded({
+    ...CORE_CATALOG,
+    items: new Map<string, unknown>([...CORE_CATALOG.items, [own, { ...broken, id: own }]]),
+    pageTypes: new Map<string, unknown>([...CORE_CATALOG.pageTypes, [DRAWING, placed]]),
+  })
+  expect(byItem.length).toBeGreaterThan(0)
+  expect(byItem.every(w => w.params.item === own)).toBe(true)
 })
