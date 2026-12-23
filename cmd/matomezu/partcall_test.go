@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/alecthomas/kong"
+	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
 	opencodeprogram "github.com/umaxyon/matomezu/clients/opencode/program"
 )
 
@@ -278,6 +279,30 @@ func TestNewerOpencodePart(t *testing.T) {
 		m := call.newerPart()
 		if (m != nil) != c.newer || m != nil && (m.PartVersion != "1.2.0" || !strings.Contains(m.Text(), "opencode plugin remove")) {
 			t.Errorf("matomezu %s: %+v", c.self, m)
+		}
+	}
+}
+
+// Codex の部品の版は中身から決まるので、matomezu の版より数が大きくても、部品のほうが新しいとしない。知らない引数があれば知らせる
+func TestCodexPartVersionIsNotCompared(t *testing.T) {
+	was := version
+	t.Cleanup(func() { version = was })
+	root := t.TempDir()
+	manifest := filepath.Join(root, codexprogram.ManifestDir, "plugin.json")
+	if err := os.MkdirAll(filepath.Dir(manifest), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(manifest, []byte(`{"name":"matomezu","version":"0.2.1+0123456789ab"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(codexprogram.PluginRootEnvs[0], root)
+	for _, self := range []string{"0.1.0", "0.0.0-lab.20261223", "0.3.0"} {
+		version = self
+		if m := (partCall{program: "codex", hook: true}).newerPart(); m != nil {
+			t.Errorf("matomezu %s: %+v, want nothing to tell", self, m)
+		}
+		if m := (partCall{program: "codex", hook: true, skipped: []string{"--x-future"}}).newerPart(); m == nil || m.PartVersion != "0.2.1+0123456789ab" {
+			t.Errorf("matomezu %s with an unknown flag: %+v, want the newer part", self, m)
 		}
 	}
 }

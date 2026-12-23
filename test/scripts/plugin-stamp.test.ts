@@ -2,7 +2,8 @@ import { expect, test } from "bun:test"
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { pluginStamps, RELOAD_FLAG, RESTART_FLAG, stampPlugin } from "../../scripts/plugin-stamp"
+import { notGoPackage } from "../../scripts/plugin-copy"
+import { pluginStamps, RELOAD_FLAG, RESTART_FLAG, stampPlugin, withContentVersion } from "../../scripts/plugin-stamp"
 
 const copy = () => {
   const dir = mkdtempSync(join(tmpdir(), "plugin-stamp-"))
@@ -44,4 +45,21 @@ test("the stamp flag names match the Go side", () => {
   const clients = readFileSync("cmd/matomezu/clients_claude_code.go", "utf8")
   expect(clients).toContain(`name:"${RELOAD_FLAG.slice(2)}"`)
   expect(clients).toContain(`name:"${RESTART_FLAG.slice(2)}"`)
+})
+
+test("the version of the Codex plugin follows its contents: it stays the same when nothing changed, so the hooks stay trusted", () => {
+  const manifest = ".codex-plugin/plugin.json"
+  const dir = mkdtempSync(join(tmpdir(), "codex-version-"))
+  cpSync("clients/codex", dir, { recursive: true, filter: notGoPackage })
+  const written = JSON.parse(readFileSync(join(dir, manifest), "utf8")).version as string
+  const first = withContentVersion(dir, manifest)
+  const version = JSON.parse(first).version as string
+  expect(version).toMatch(/^\d+\.\d+\.\d+\+[0-9a-f]{12}$/)
+  expect(version.startsWith(`${written}+`)).toBe(true)
+  // 書いたあとの写しからも同じ（前の印は数えない）
+  writeFileSync(join(dir, manifest), first)
+  expect(withContentVersion(dir, manifest)).toBe(first)
+  const hooks = readFileSync(join(dir, "hooks/hooks.json"), "utf8")
+  writeFileSync(join(dir, "hooks/hooks.json"), `${hooks}\n`)
+  expect(JSON.parse(withContentVersion(dir, manifest)).version).not.toBe(version)
 })

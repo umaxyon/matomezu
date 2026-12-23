@@ -48,7 +48,7 @@ import (
 type wakeItem struct {
 	seq         int64        // キューの中で見分ける番号
 	participant string       // 送り先の参加者の id
-	kind        string       // wakeAccepted・wakeDeclined・wakeCancelled・wakeMessage・wakeHost・wakeRally・wakeMessageCancelled・wakeAwaiting・wakeHandoff
+	kind        string       // wakeAccepted・wakeDeclined・wakeCancelled・wakeMessage・wakeStall・wakeMerge・wakeHost・wakeRally・wakeMessageCancelled・wakeAwaiting・wakeHandoff
 	line        string       // 流す 1 行
 	head        string       // AI 間メッセージの、送り手を名乗る頭（messageHead・remoteMessageHead）
 	peer        string       // ほかのホストから届いた AI 間メッセージの、送り手のホスト id
@@ -82,6 +82,14 @@ type wakeItem struct {
 	// handoff は、会話を空にする頼み（wakeHandoff）の前の作業（refresh.go）
 	handoff engine.WorkKey
 
+	// ifReplaced は、渡す前に後の 1 通が代わったら、その本文の前に置く文と、書いたプラグイン（代わる物でなければ空）。
+	// superseded は、渡している途中に後の 1 通が代わった（渡せずに戻ったら捨てる。message_host.go の replaceHostHeld）
+	ifReplaced ifReplaced
+	superseded bool
+
+	// mergeOf は、マージ催促（wakeMerge）をした作業とブランチ（役目を終えたかを見直すのに使う。spent_notices.go）
+	mergeOf *mergeOf
+
 	// act は、この知らせを出したアクションバルクの番号（アクションバルクから出た物でなければ空。残さない。起動し直したあとは一緒に貸さない）
 	act string
 	// lentWith は、一緒に貸した知らせの頭の番号（頭そのものと、一緒に貸していない物は 0。結果は頭の番号で返る）
@@ -100,6 +108,8 @@ const (
 	wakeDeclined  = "declined"  // 参加の要求が断られた
 	wakeCancelled = "cancelled" // 参加の要求を利用者がキャンセルした
 	wakeMessage   = "message"   // AI 間メッセージと、利用者が送り手の matomezu ペイロード
+	wakeStall     = "stall"     // 停滞の知らせ（stall.go）
+	wakeMerge     = "merge"     // マージ催促（stall.go）
 	wakeHost      = "host"      // 常駐メッセージ（フォローステップが返した、常駐からの知らせ。message.go）
 	wakeRally     = "rally"     // AI ラリーを上限で止め、送り先に届けなかったという知らせ（rally.go）
 

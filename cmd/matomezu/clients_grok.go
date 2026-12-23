@@ -140,7 +140,7 @@ func liveGrokHooks(part *aiwire.PartMismatch) grokHooks {
 			writeAnnotations(&b, session)
 			return b.String()
 		},
-		run: run.notify, pending: run.pending, refresh: run.refreshModes(),
+		run: func(event, session string) { run.notify(event, session, "") }, pending: run.pending, refresh: run.refreshModes(),
 		clear: func(session, text string) {
 			run.typeAfterClear(session, ptyrun.Clear{Command: ptyrun.Command{Line: grokprogram.ClearCommand, Wait: grokprogram.ClearWait}}, text)
 		},

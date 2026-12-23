@@ -1,6 +1,7 @@
 package ptyrun
 
 import (
+	"fmt"
 	"testing"
 	"time"
 )
@@ -385,5 +386,44 @@ func TestGateManyConversations(t *testing.T) {
 				t.Errorf("%s: %s is %s, want %s", c.name, session, got, want)
 			}
 		}
+	}
+}
+
+// ターンのフックを聞いたかは、ターンの id で見る（サブエージェントのターンが間に入っても、前のターンを忘れない）。言えないときは、聞いていないとしない
+func TestMissed(t *testing.T) {
+	named := func() *Gate {
+		g := &Gate{}
+		g.NoteTurn(EventSession, "")
+		g.NoteTurn(EventTurn, "t1")
+		g.NoteTurn(EventTurn, "sub")
+		g.NoteTurn(EventTool, "t2")
+		return g
+	}
+	old := named()
+	old.NoteTurn(EventTurn, "")
+	full := named()
+	for i := range heardMost {
+		full.NoteTurn(EventTurn, fmt.Sprint("n", i))
+	}
+	for _, c := range []struct {
+		name string
+		g    *Gate
+		turn string
+		want bool
+	}{
+		{"heard, with a subagent's turn after it", named(), "t1", false},
+		{"heard only from a tool", named(), "t2", false},
+		{"not heard", named(), "t3", true},
+		{"nothing heard yet", &Gate{}, "t1", true},
+		{"no turn id asked", named(), "", false},
+		{"a hook that does not tell its turn", old, "t3", false},
+		{"older than what is kept", full, "n0", false},
+	} {
+		if got := c.g.Missed(c.turn); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+	if len(full.heard) != heardMost {
+		t.Errorf("kept %d turns, want %d", len(full.heard), heardMost)
 	}
 }

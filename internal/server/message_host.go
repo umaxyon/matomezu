@@ -4,6 +4,8 @@ package server
 
 import (
 	"math"
+	"slices"
+	"strings"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
@@ -76,11 +78,54 @@ func (h *Hub) hostMessageLineHeld(m engine.HostMessage, asUser bool) string {
 
 // deliverHost は、常駐メッセージ e を送り先の参加者のキューに入れる（h.mu を持って呼ぶ。書き込みのあとに呼ぶ）
 func (h *Hub) deliverHost(e hostEnvelope) {
-	h.enqueueWake(wakeItem{participant: e.participant, kind: wakeHost, line: h.hostMessageLineHeld(e.message, e.asUser)})
+	m := h.replaceHostHeld(e.participant, e.message)
+	h.enqueueWake(wakeItem{participant: e.participant, kind: wakeHost, line: h.hostMessageLineHeld(m, e.asUser), ifReplaced: ifReplaced{Plugin: m.Plugin, IfReplaced: m.IfReplaced}})
 }
 
-// ownHostNoticeHeld は、行った AI のワークルームに宛てた常駐メッセージ（キューには入れない）を、起こす知らせと同じ行にして、結果の知らせ notice に足す（h.mu を持って呼ぶ。書き込みのあとに呼ぶ）
-func (h *Hub) ownHostNoticeHeld(messages []engine.HostMessage, actor *engine.Actor, notice string) string {
+// ifReplaced は、常駐メッセージの後の 1 通が代わったときに残す物と、書いたプラグイン Plugin
+type ifReplaced struct {
+	Plugin string `json:"plugin"`
+	engine.IfReplaced
+}
+
+// replacedBy は、キューの知らせ it が、常駐メッセージ m に代わられる前の 1 通か
+func (it wakeItem) replacedBy(m engine.HostMessage) bool {
+	return m.IfReplaced.Text != "" && it.ifReplaced.Text != "" && !it.superseded &&
+		it.ifReplaced.Plugin == m.Plugin && it.ifReplaced.About == m.IfReplaced.About
+}
+
+// replaceHostHeld は、参加者 id へ渡す常駐メッセージ m が代わる、キューの前の 1 通を外し、残す文を m の本文と IfReplaced の前に置いて返す（h.mu を持って呼ぶ）。
+// 渡している途中の物（通り道に貸した・呼び出しの結果に載せて確かめている）は、渡せずに戻ったら捨てるよう印を付ける。渡せたかがまだ分からないので、残す文はそれからも取る
+func (h *Hub) replaceHostHeld(id string, m engine.HostMessage) engine.HostMessage {
+	if m.IfReplaced.Text == "" {
+		return m
+	}
+	var kept []wakeItem
+	var past []string
+	for _, it := range h.wakeQueue[id] {
+		if !it.replacedBy(m) {
+			kept = append(kept, it)
+			continue
+		}
+		past = append(past, it.ifReplaced.Text)
+		if it.passing() {
+			it.superseded = true
+			kept = append(kept, it)
+		}
+	}
+	if len(past) == 0 {
+		return m
+	}
+	h.putWakesLocked(id, kept)
+	before := strings.Join(past, " ") + " "
+	m.Text, m.IfReplaced.Text = before+m.Text, before+m.IfReplaced.Text
+	return m
+}
+
+// ownHostNoticeHeld は、行った AI のワークルームに宛てた常駐メッセージ（キューには入れない）を、起こす知らせと同じ行にして、結果の知らせ notice に足す（h.mu を持って呼ぶ。書き込みのあとに呼ぶ）。
+// この結果は、サブエージェントが受けたり、AI に渡らなかったりしても渡し直さないので、これが代わる前の 1 通が行った参加者 self のキューに残っていれば、
+// キューにも入れて代わらせる（合わなくなった前の 1 通が、あとから届かないように。同じ知らせが 2 度届くことがある）
+func (h *Hub) ownHostNoticeHeld(messages []engine.HostMessage, actor *engine.Actor, self, notice string) string {
 	if actor == nil || actor.Kind != "ai" || actor.Workroom == "" {
 		return notice
 	}
@@ -92,6 +137,9 @@ func (h *Hub) ownHostNoticeHeld(messages []engine.HostMessage, actor *engine.Act
 			notice += " "
 		}
 		notice += h.hostMessageLineHeld(m, false)
+		if slices.ContainsFunc(h.wakeQueue[self], func(it wakeItem) bool { return it.replacedBy(m) }) {
+			h.deliverHost(hostEnvelope{participant: self, message: m})
+		}
 	}
 	return notice
 }
