@@ -9,7 +9,7 @@ package main
 //   - -- のあとに渡すコマンドを付けると、知らせごとにそのコマンドを起動する。本文は標準入力、送り先エッジのセッション id は環境変数 MATOMEZU_SESSION、
 //     知らせの id は MATOMEZU_WAKE_ID で渡す。終わりの値が 0 なら渡せた、3 なら送り先エッジのセッションがその AI のプログラムに無い、ほかは失敗
 //   - --resident を付けると、渡すコマンドを 1 度だけ起動して立てたままにし、知らせごとに標準入力に 1 行の JSON {"id", "session", "text"} を書き、
-//     標準出力の 1 行の JSON {"id", "result"}（result は delivered・absent・failed）で答えを受ける
+//     標準出力の 1 行の JSON {"id", "result"}（result は delivered・woken・absent・failed）で答えを受ける
 // 渡すコマンドが deliverTimeout までに答えなければ、止めて失敗とする。
 // 受け取る AI のプログラムの上限（1 行・1 回の知らせ）と知らせの間は、--max-line・--max-notice・--gap で名乗る（常駐が合わせて流す）。
 // --host の AI のプログラムのプロセス id から join した参加者への知らせだけが届く
@@ -53,8 +53,8 @@ type watchCmd struct {
 	OnRefresh func(ctx context.Context, s *home.Server, r aiwire.WatchRefresh) `kong:"-"`
 	// OnConnected は、常駐につなぎ直したたびに接続中だけの ctx と常駐のつなぎ方を受けて動く（別の goroutine。nil なら何もしない）
 	OnConnected func(ctx context.Context, s *home.Server) `kong:"-"`
-	Resident    bool                                      `help:"Start the command after -- once and keep it running: write one JSON line {id, session, text} to its stdin for each notice, and read one JSON line {id, result} (delivered, absent or failed) from its stdout."`
-	Deliver  []string    `arg:"" optional:"" passthrough:"" help:"A command (after --) that hands each notice to the AI, instead of printing it: started for each notice with the text on stdin, the session id of the conversation in MATOMEZU_SESSION and the notice id in MATOMEZU_WAKE_ID; exit 0 when delivered, 3 when the AI's program does not have that conversation, anything else when it failed."`
+	Resident    bool                                      `help:"Start the command after -- once and keep it running: write one JSON line {id, session, text} to its stdin for each notice, and read one JSON line {id, result} (delivered, absent, woken or failed) from its stdout."`
+	Deliver     []string                                  `arg:"" optional:"" passthrough:"" help:"A command (after --) that hands each notice to the AI, instead of printing it: started for each notice with the text on stdin, the session id of the conversation in MATOMEZU_SESSION and the notice id in MATOMEZU_WAKE_ID; exit 0 when delivered, 3 when the AI's program does not have that conversation, 4 when it woke the conversation without handing the text (matomezu then hands it with the AI's next call), anything else when it failed."`
 }
 
 // deliverLater は、結果をまだ返さない（行を読んだ側が、渡せたかが分かったときに返す。常駐には送らない）
@@ -62,6 +62,9 @@ const deliverLater = ""
 
 // deliverAbsentExit は、知らせごとに起動する渡すコマンドが「送り先エッジのセッションがその AI のプログラムに無い」と答える終わりの値
 const deliverAbsentExit = 3
+
+// deliverWokenExit は、渡すコマンドが「会話を起こせたが、本文は渡していない（AI の次の呼び出しの結果で渡る）」と答える終わりの値
+const deliverWokenExit = 4
 
 // deliverTimeout は、渡すコマンドの答えを待つ上限
 const deliverTimeout = time.Minute
@@ -246,10 +249,20 @@ func watchOnce(s *home.Server, query string, alive func() bool, d deliverer, con
 		if result == deliverLater {
 			return
 		}
-		if r, err := request(s, http.MethodPost, aiwire.WatchAckPath, ackBody(w.Line, w.ID, result), 10*time.Second, nil); err == nil {
-			r.Body.Close()
+		if status := sendAck(s, w, result); status == http.StatusBadRequest && result == aiwire.WakeWoken {
+			sendAck(s, w, aiwire.WakeAbsent) // woken を知らない古い常駐。absent でも、中身は次の呼び出しの結果で渡る
 		}
 	}, onSessions, handleRefresh)
+}
+
+// sendAck は、知らせ w の結果 result を常駐 s に返し、答えの HTTP の状態を返す（届かなければ 0）
+func sendAck(s *home.Server, w aiwire.WakeOut, result string) int {
+	r, err := request(s, http.MethodPost, aiwire.WatchAckPath, ackBody(w.Line, w.ID, result), 10*time.Second, nil)
+	if err != nil {
+		return 0
+	}
+	r.Body.Close()
+	return r.StatusCode
 }
 
 func (c *watchCmd) onConnected(ctx context.Context, s *home.Server) {
@@ -400,6 +413,8 @@ func (c commandDeliverer) deliver(w aiwire.WakeOut) string {
 		return aiwire.WakeDelivered
 	case errors.As(err, &exit) && exit.ExitCode() == deliverAbsentExit:
 		return aiwire.WakeAbsent
+	case errors.As(err, &exit) && exit.ExitCode() == deliverWokenExit:
+		return aiwire.WakeWoken
 	default:
 		return aiwire.WakeFailed
 	}
@@ -465,7 +480,7 @@ func (r *residentDeliverer) deliver(w aiwire.WakeOut) string {
 				continue
 			}
 			switch got.Result {
-			case aiwire.WakeDelivered, aiwire.WakeAbsent:
+			case aiwire.WakeDelivered, aiwire.WakeAbsent, aiwire.WakeWoken:
 				return got.Result
 			default:
 				return aiwire.WakeFailed
