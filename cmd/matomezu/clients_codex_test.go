@@ -171,17 +171,19 @@ func TestCodexRefuseJoin(t *testing.T) {
 	}
 	oneShot := mcp.OneShotRun("codex exec", codexprogram.ReopenAfterExec(exec))
 	for _, c := range []struct {
-		session string
-		outside bool
-		want    *mcp.JoinRefusal
+		session    string
+		outside    bool
+		atTerminal bool
+		want       *mcp.JoinRefusal
 	}{
-		{exec, false, oneShot},
-		{exec, true, oneShot},
-		{terminal, false, nil},
-		{terminal, true, mcp.NotInRun(codexprogram.ReopenInRun(terminal))},
+		{exec, false, false, oneShot},
+		{exec, true, false, oneShot},
+		{terminal, false, true, nil},
+		{terminal, true, false, nil},
+		{terminal, true, true, mcp.NotInRun(codexprogram.ReopenInRun(terminal))},
 	} {
-		if got := codexRefuseJoin(home, c.outside)(c.session); !reflect.DeepEqual(got, c.want) {
-			t.Errorf("%s (outside %v): refusal = %v, want %v", c.session, c.outside, got, c.want)
+		if got := codexRefuseJoin(home, c.outside, func() bool { return c.atTerminal })(c.session); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s (outside %v, at the terminal %v): refusal = %v, want %v", c.session, c.outside, c.atTerminal, got, c.want)
 		}
 	}
 }

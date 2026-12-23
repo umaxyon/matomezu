@@ -20,7 +20,7 @@ const terminalOriginator = "codex-tui"
 const sessionMetaMost = 4 << 20
 
 // InTerminal は、Codex の家 home の会話 session を端末の Codex が作ったか（記録が読めなければ偽）。
-// 会話の記録の originator は、ほかで開き直しても作った物のまま。端末で作った会話をデスクトップ版か VS Code で開いているのは、記録から見分けられない
+// 会話の記録の originator は、ほかで開き直しても作った物のまま。端末で作った会話をデスクトップ版か VS Code で開いているのは、記録からは見分けられない（会話を持つプロセスで見る。ServesApp）
 func InTerminal(home, session string) bool {
 	rollout := rolloutOf(home, session)
 	if rollout == "" {
