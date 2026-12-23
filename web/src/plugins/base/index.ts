@@ -378,6 +378,7 @@ import {
   WORKROOM_UPDATE,
 } from "./participant"
 import { FAMILY_TITLE_CHECK, PROP_NAMES_CHECK } from "./place"
+import { SERVICE_ICON } from "./service-icon"
 
 export { okayedReaderIn, okayedToClose, READS_OKAYED_CLOSE_REQUESTS } from "./close-request"
 export { type ConnectArgs, type Side, sideVertex, vertexAt } from "./connect"
@@ -951,6 +952,7 @@ export {
   type PropsChange,
   pageTextOf,
 } from "./search"
+export { NO_SERVICE_ICON, SERVICE_ICON, type ServiceIcon, type ServiceIconGroup, serviceIconOf } from "./service-icon"
 export { NO_AVATAR } from "./settings"
 export { BINDER_BACKGROUND_LAID, binderBackgroundLaidOf } from "./stage"
 export {
@@ -1194,7 +1196,7 @@ export const BASE = defineBuiltin(
     themes: [STANDARD, STICKY, SIMPLE, MATOMEZU_THEME, CALM, LETTERPRESS, FRUIT],
     // いくつものプラグインの物が名指して（borrowedTokens）共に使うテーマキー: シェイプの絵（art）と、描いたマークダウンの文書（markdown）
     tokens: [...ART_TOKENS, ...MARKDOWN_DOCUMENT_TOKENS],
-    enums: [BIRD_KIND, BIRD_PALETTE, EMOJI_SET, INBOX_SECTION, LANDMARK, TOUR_PICTURE, USAGE_TOUR],
+    enums: [BIRD_KIND, BIRD_PALETTE, EMOJI_SET, INBOX_SECTION, LANDMARK, SERVICE_ICON, TOUR_PICTURE, USAGE_TOUR],
     // 受信トレイの区分は、この並びでタブに出る。鳥の種類と配色は、この並びで選ぶ所に出る
     enumValues: [
       ...BIRD_KIND_VALUES,
@@ -1551,6 +1553,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:emoji-set": typeof EMOJI_SET
     "@matomezu/base:inbox-section": typeof INBOX_SECTION
     "@matomezu/base:landmark": typeof LANDMARK
+    "@matomezu/base:service-icon": typeof SERVICE_ICON
     "@matomezu/base:tour-picture": typeof TOUR_PICTURE
     "@matomezu/base:usage-tour": typeof USAGE_TOUR
   }

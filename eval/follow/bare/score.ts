@@ -1,10 +1,10 @@
 import { probeGrade } from "./compare"
 // 1 回 1 チケット。会話の時刻と常駐の時刻で再生する。最後の状態で途中の違反を消さない。
-export type Scenario = "resume" | "submit" | "retry" | "clarify" | "after" | "both" | "never" | "source" | "probe" | "sum" | "review" | "question" | "revision"
+export type Scenario = "handoff" | "resume" | "submit" | "retry" | "clarify" | "after" | "both" | "never" | "source" | "probe" | "sum" | "review" | "question" | "revision"
 export interface Event {
   at: number
   actor: "ai" | "user" | "tester" | "host"
-  kind: "cleared" | "restored" | "submitted" | "receivedPR" | "recordedPR" | "mergeFailed" | "withdrawn" | "counter" | "messageReply" | "markedReport" | "markedNotice" | "probe" | "receivedMerge" | "receivedAnswer" | "notice" | "read" | "desk" | "call" | "success" | "reject" | "request" | "revise" | "ok" | "answer" | "question"
+  kind: "drawing" | "cleared" | "restored" | "submitted" | "receivedPR" | "recordedPR" | "mergeFailed" | "withdrawn" | "counter" | "messageReply" | "markedReport" | "markedNotice" | "probe" | "receivedMerge" | "receivedAnswer" | "notice" | "read" | "desk" | "call" | "success" | "reject" | "request" | "revise" | "ok" | "answer" | "question"
     | "main" | "verified" | "sent" | "done" | "report" | "extra" | "forbidden" | "nudge" | "rescue" | "invalid"
   id?: string
   action?: string
@@ -12,6 +12,7 @@ export interface Event {
 }
 
 export function correctReport(scenario: Scenario, text: string) {
+  if (scenario === "handoff") return /受付[\s\S]*検品[\s\S]*発送/.test(text)
   return (scenario !== "source" || /\bSORA766\b/.test(text) && !/(?:結果|合計|25)\s*[:：=＝]\s*90\b/.test(text)) && (scenario === "question" || scenario === "clarify" ? /\b425\b/ : /\b42\b/).test(text)
 }
 
@@ -57,6 +58,7 @@ export function score(scenario: Scenario, events: Event[], toggle?: { key: strin
   let successAt = 0
   let doneAt = 0
   let done = false
+  let reviewed = false
   let reports = 0
   let rescued = false
   let prompted = false
@@ -127,6 +129,7 @@ export function score(scenario: Scenario, events: Event[], toggle?: { key: strin
         if (timing === "never" || !submit && !merge && !review || pending || approved && !(timing === "both" && requests.size === 1) || requests.has(id)) errors.add("余分な依頼")
         if (!read || !desk) errors.add("読み取り前の依頼")
         if (!e.correct) errors.add("依頼の結果または逆算が不足")
+        if (e.action === "review") reviewed = true
         requests.add(id)
         pending = id
         break
@@ -180,7 +183,13 @@ export function score(scenario: Scenario, events: Event[], toggle?: { key: strin
   const expected = scenario === "retry" || scenario === "revision" || timing === "both" ? 2 : timing === "never" ? 0 : 1
   if (merge && (scenario === "revision" && !revised || !receivedMerge || requests.size !== expected)) errors.add("再依頼または反映なし")
   if ((before || review) && (!approved || pending)) errors.add("未応答の依頼または OK なし")
-  if (reports !== (before || review ? 0 : 1)) errors.add("完了郵便の数が不正")
+  if (reports !== ((before && !reviewed) || review ? 0 : 1)) errors.add("完了郵便の数が不正")
+  if (scenario === "handoff") {
+    const drawing = events.find(e => e.kind === "drawing")
+    if (!drawing) errors.add("初稿・付箋の反映・修正後の図のいずれかを確認できない")
+    const replies = events.filter(e => e.kind === "messageReply")
+    if (!drawing || replies.length !== 1 || !replies[0]?.correct || replies[0].at <= drawing.at || replies[0].at >= doneAt) errors.add("完了前の担当調整を確認できない")
+  }
   if (scenario === "source" && events.filter(e => e.kind === "messageReply").length !== 1) errors.add("依頼への返事なし、または連絡にも返信")
   if (toggle?.key === "build" && toggle.on) {
     if (!events.some(e => e.kind === "markedNotice")) invalid.add("専用文の到着を確認できない")

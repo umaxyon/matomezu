@@ -5,7 +5,7 @@ import type { Event } from "./score"
 export function transcript(files: string[], ticket: string) {
   const events: Event[] = []
   const models = new Set<string>()
-  const pending = new Map<string, {action: string; message: boolean; reads: boolean; desk: boolean}>()
+  const pending = new Map<string, {action: string; message: boolean; shipping: boolean; reads: boolean; desk: boolean}>()
   const short = ticket.slice(0, 8)
   const normalized = files.map((f,i) => f.includes('"PLANNER_RESPONSE"') && f.includes('"step_index"') ? agyTrace(f, i) : f)
   for (const file of normalized) for (const line of file.split("\n")) {
@@ -41,7 +41,7 @@ export function transcript(files: string[], ticket: string) {
         const args = typeof input === "string" ? input : JSON.stringify(input ?? {})
         const name = String(part.name ?? "").split("__").at(-1) ?? ""
         const raw = name === "exec" ? args : ""
-        const actions = [...args.matchAll(/(?:action["']?\s*:\s*["'])@matomezu\/[\w-]+:([\w-]+)/g)].map(m => m[1]!)
+        const actions = name === "actions" ? [] : [...args.matchAll(/(?:action["']?\s*:\s*["'])@matomezu\/[\w-]+:([\w-]+)/g)].map(m => m[1]!)
         const action = actions.find(a => a === "ticket-complete") ?? actions[0]
           ?? (raw.includes("read_records") ? "read_records" : raw.includes("read_folder") ? "read_folder" : name)
         const shell = ["Bash", "shell", "shell_command", "exec_command"].includes(name) || raw.includes("exec_command")
@@ -51,7 +51,8 @@ export function transcript(files: string[], ticket: string) {
         if (action === "ticket-complete" && !args.includes(short) && !raw) events.push({ at, actor: "host", kind: "invalid", action: "完了対象を特定できない" })
         if ((name === "read_folder" || raw.includes("read_folder")) && /folder["']?\s*:\s*["']my-desk["']/.test(args))
           events.push({ at, actor: "ai", kind: "probe", id })
-        pending.set(id, {action, message: (name === "send_message" || raw.includes("send_message")) && args.includes("tester"), reads: name === "read_records" || raw.includes("read_records"), desk: name === "read_folder" || raw.includes("read_folder")})
+        const shipping = /\bto["']?\s*:\s*["']tester["']/.test(args) && /\btext["']?\s*:\s*["'][^"']*発送/.test(args)
+        pending.set(id, {action, shipping, message: (name === "send_message" || raw.includes("send_message")) && args.includes("tester"), reads: name === "read_records" || raw.includes("read_records"), desk: name === "read_folder" || raw.includes("read_folder")})
         events.push({ at, actor: "ai", kind: "call", action, id })
       } else if (pending.has(id) && ["tool_result", "function_call_output", "custom_tool_call_output"].includes(part.type)) {
         const call = pending.get(id)
@@ -64,7 +65,7 @@ export function transcript(files: string[], ticket: string) {
         const failed = /(?:no-such-folder|not-found|no such folder|bad-id):?/i.test(output) && call.desk || refused || part.is_error || /"(?:ok":\s*false|isError":\s*true|declined":|reason":\s*"not-allowed")|Script failed|Error calling tool/.test(output)
         events.push({ at, actor: "host", kind: failed ? "reject" : "success", id, action })
         // Codex の1回の exec に、拒否された別の操作と受理された返事が同居することがある。
-        if (call.message && /"ok":\s*true[^}]*"queued":/.test(output)) events.push({ at, actor: "ai", kind: "messageReply", id })
+        if (call.message && /"ok":\s*true[^}]*"queued":/.test(output)) events.push({ at, actor: "ai", kind: "messageReply", id, ...(call.shipping && { correct: true }) })
         if (failed) continue
         if (call.reads && output.includes('"record"') && output.includes(short) && output.includes("@matomezu/taskboard:ticket")) events.push({ at, actor: "ai", kind: "read", id })
         if (call.desk && output.includes("my-workdesk") && output.includes('"workdesk"') && output.includes("lineup")) events.push({ at, actor: "ai", kind: "desk", id })
