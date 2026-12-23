@@ -57,3 +57,8 @@ func DaemonPID(home string) string {
 	}
 	return strconv.Itoa(record.PID)
 }
+
+// OwnServer は、会話を持つ Codex のプロセス host（MCP の親）が、家 home の共有の常駐とは別の物か（デスクトップ版などが自分で立てた app-server。host が分からなければ偽）
+func OwnServer(home, host string) bool {
+	return host != "" && host != DaemonPID(home)
+}

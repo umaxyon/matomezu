@@ -99,7 +99,7 @@
 //	POST /api/ai/replied-notices {"sessionId"} そのセッションの参加者への返事に載せた知らせのうち、AI に渡ったかを確かめていない物 {"since", "notices": [{"id", "text"}]}（ターンの終わりのフックが訊く。replied.go）
 //	POST /api/ai/replied-notices/heard {"sessionId", "heard", "unheard"} 確かめた答え（知らせの id。渡っていない物は流し直す）。{} を返す
 //	POST /api/ai/work-title {"sessionId"} そのセッションの作業名 {"workTitle"}（読むだけ。ターンの終わりのフックが読む。書かないなら空。talk_session.go の WorkTitle）
-//	POST /api/ai/watch/ack   {"line", "id", "result"} 起こす知らせの通り道に流した知らせを渡せたか（delivered・absent・held・failed）。{} を返す（watch.go）
+//	POST /api/ai/watch/ack   {"line", "id", "result"} 起こす知らせの通り道に流した知らせを渡せたか（delivered・woken・absent・held・failed）。{} を返す（watch.go）
 //	POST /api/ai/reload-due  {"sessionId"} そのセッションの AI ごとの部品が今自分で読み直すか {"reload"}（AI のプログラムの部品がターンの終わりに訊く。client_update.go）
 //	POST /api/ai/talked      {"sessionId", "host", "hostSpace", "candidates", "woken", "prompt", "refreshModes", "refreshable", "pendingUpdate", "installed"} AI のターンが始まった（AI のフックが知らせる）。candidates が無く woken でなければ、利用者トリガートークのときに行うアクションを、アノテーションのあるブックごとに行い、AI に渡した、見られる前に消えた AI の変更を消す。 refreshModes は、AI ごとの部品ができるリフレッシュリクエストのやり方（無く refreshable なら会話のクリアだけ。refreshable は古い部品の名乗り）。
 //	                         woken は、利用者トリガートークでなく、裏の知らせ（watch の 1 行など）で始まったターンのフック（結びつけと「参加しました」の知らせだけを行う）。prompt（ターンの入力）が起こす知らせの通り道に貸した知らせの文（幾つかを改行でつないだ物も。WokenBy）でも同じ。

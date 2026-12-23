@@ -207,6 +207,7 @@ func (h *Hub) heardEventLocked(records []participantRecord, id, event string, to
 		return h.calledByToolLocked(records, id, now)
 	case aiwire.EventTurnEnded:
 		h.permissionAnsweredLocked(id, "")
+		h.noteUnreadWakesHeld(id)
 		h.turnEndedOnLocked(id, tool.last)
 		h.retryWakesHeld(id)
 	case aiwire.EventPermissionAsked:
