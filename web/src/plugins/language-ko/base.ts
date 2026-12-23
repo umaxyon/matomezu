@@ -269,6 +269,20 @@ export const KO_BASE = {
   "@matomezu/base:Everything in the trash will be deleted for good": "휴지통의 모든 것이 완전히 삭제됩니다",
   "@matomezu/base:The folder it was in is gone": "원래 있던 폴더가 없습니다",
   "@matomezu/base:The folder it was in is in the trash": "원래 있던 폴더가 휴지통에 있습니다",
+  "@matomezu/base:Location": "위치",
+  "@matomezu/base:Deleted book": "삭제되는 북",
+  "@matomezu/base:Deleted folder": "삭제되는 폴더",
+  "@matomezu/base:Deleted binder": "삭제되는 바인더",
+  "@matomezu/base:Deleted page": "삭제되는 페이지",
+  "@matomezu/base:It does not go to the trash (undo in the library brings it back)":
+    "휴지통에 들어가지 않습니다(서재에서 실행 취소하면 되돌릴 수 있습니다)",
+  "@matomezu/base:Notes and marks on what is deleted do not come back with undo":
+    "삭제되는 항목의 메모와 표시는 실행 취소해도 돌아오지 않습니다",
+  "@matomezu/base:References to it in other books are removed": "다른 북에 있는 참조가 제거됩니다",
+  "@matomezu/base:Records tied to it, such as favorites, are deleted": "연결된 기록(즐겨찾기 등)도 삭제됩니다",
+  "@matomezu/base:The binder {name} it leaves empty is deleted too": "비게 되는 원래 바인더 {name}도 삭제됩니다",
+  "@matomezu/base:References in other books to what is moved are removed":
+    "다른 북에 있는, 이동하는 항목의 참조가 제거됩니다",
   "@matomezu/base:Its print settings go back to the defaults": "인쇄 설정이 기본값으로 돌아갑니다",
   '@matomezu/base:It will go to "{folder}"': '"{folder}"(으)로 이동합니다',
   '@matomezu/base:"{folder}" has "{name}"': '"{folder}"에 "{name}"이(가) 있습니다',

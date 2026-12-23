@@ -5,7 +5,7 @@ import { FIRST_TAB, type MailboxTab } from "./inbox"
 export interface BirdVisit {
   mail: string // 行き先を開いた郵便の id
   seq: number // 開いた回ごとに増える番号（同じ郵便をもう一度開いたら、鳥を連れてき直す）
-  book: string
+  book: string // 開いたステージエントリの id
   page: string | null
   ids: readonly string[] // 空なら、物でなくページ（鳥は紙に来る）
 }

@@ -1,6 +1,7 @@
 // 物の自分の値: 変更提案郵便が、送った時と反映する時の当たる物を比べるのに使う
-import { pagesOf } from "../../../core/book"
+import { NO_PAGE, pagesOf } from "../../../core/book"
 import { objectsById } from "../../../core/ids"
+import type { ItemPage } from "../../../core/placed"
 import { sameData } from "../../../core/same"
 import type { Book } from "../../../core/schema/book"
 
@@ -22,7 +23,7 @@ function ownOf(value: unknown, top: boolean): unknown {
 
 // ブック book の、id を持つ物ごとの自分の値を、その物のある所ごとにまとめた表（所の id → 物の id → 値）。
 // ページの中の物とページそのものは、そのページの id の所に、バインダとブックそのものは、ブックの id の所に入れる（物の id は、ページの中でだけ重ならない）
-export function ownValuesIn(book: Book): Map<string, Map<string, unknown>> {
+function ownValuesIn(book: Book): Map<string, Map<string, unknown>> {
   const all = new Map<string, Map<string, unknown>>()
   const pages = pagesOf(book)
   for (const page of pages) all.set(page.id, ownValues(page))
@@ -32,10 +33,19 @@ export function ownValuesIn(book: Book): Map<string, Map<string, unknown>> {
   return all
 }
 
-// ブック before にある、id を持つ物のうち、after で自分の値（ownValuesIn）が変わったか無くなった物（その物のある所 within と、物の id）
-export function ownChangedIn(before: Book, after: Book): { within: string; id: string }[] {
-  const now = ownValuesIn(after)
-  return [...ownValuesIn(before)].flatMap(([within, values]) =>
+// 自分の値を比べる所: ブックか、ページ 1 枚（無くなったページは NO_PAGE で、物を持たない）
+export type Compared = Book | ItemPage | typeof NO_PAGE
+
+// ブックか、ページ 1 枚の、id を持つ物ごとの自分の値（所の id → 物の id → 値）
+export function ownValuesOf(at: Compared): Map<string, Map<string, unknown>> {
+  if (at === NO_PAGE) return new Map()
+  return "lineup" in at ? ownValuesIn(at) : new Map([[at.id, ownValues(at)]])
+}
+
+// ブックかページ before にある、id を持つ物のうち、after で自分の値（ownValuesOf）が変わったか無くなった物（その物のある所 within と、物の id）
+export function ownChangedIn(before: Compared, after: Compared): { within: string; id: string }[] {
+  const now = ownValuesOf(after)
+  return [...ownValuesOf(before)].flatMap(([within, values]) =>
     [...values]
       .filter(([id, v]) => !now.get(within)?.has(id) || !sameData(v, now.get(within)?.get(id)))
       .map(([id]) => ({ within, id })),

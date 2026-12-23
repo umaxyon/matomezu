@@ -4,7 +4,7 @@ import { usePluginState } from "../../../ui/plugin-state-hooks"
 import { useScreenIdHere } from "../../../ui/screen-context"
 import { useReadState, useStoreActions } from "../../../ui/store-context"
 import { kit } from "../kit"
-import { showBookInUpperRow } from "../window/lower-row"
+import { openInUpperRow } from "../window/lower-row"
 import { SPLIT_ROWS, withWide } from "../window/split"
 import { SCRAP_LOOK } from "./look"
 
@@ -27,7 +27,7 @@ export function useOpenPageInUpperRow(): (outermost: string, page: string) => vo
   const here = useScreenIdHere()
   return (outermost, page) => {
     if (here === undefined) return
-    const stage = showBookInUpperRow(store, () => read().window, here, outermost)
+    const stage = openInUpperRow(store, () => read().window, here, { to: "book", book: outermost })
     store.openPageById(stage, page)
   }
 }

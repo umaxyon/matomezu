@@ -155,7 +155,7 @@ const peek = defineAction({
   args: z.strictObject({}),
   run: (page, _args, ctx) => ({
     next: page,
-    result: (["books", "records", "received", "number", "permittedPages"] as const).filter(k => k in ctx),
+    result: (["library", "records", "received", "number", "permittedPages"] as const).filter(k => k in ctx),
   }),
 })
 
@@ -262,7 +262,7 @@ test("アクションデリゲートは、ページのタイプと付く先で�
         ...ctxOf(),
         naming: undefined as never,
         records: {},
-        books: {},
+        library: { pages: {}, folders: {} },
         number: () => 1,
         permittedPages: ["p1"],
         received: { plugin: "x" } as never,
