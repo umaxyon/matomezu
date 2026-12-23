@@ -60,6 +60,59 @@ AI のプログラムや OS・LAN での動きを変える課題は、同じコ�
 - worktree 重複通知: 2 つの会話を参加させ、片方がターンを終えた worktree（その下のフォルダでも）で、もう片方に編集のツールでファイルを足させる。編集した AI に文が届き、居る AI には次の呼び出しで届くか。同じ組に 2 度出ないか。同じリポジトリの別の worktree・git の無いフォルダでは出ないか。守りを切ると出ないか。Windows のドライブの上の worktree（WSL の /mnt/c）でも出るか。Windows の常駐と WSL の常駐をペアリングし、Windows の AI と WSL の AI が同じ /mnt/c の worktree に居るとき、編集した AI にだけ、相手のホストエイリアスつきで届くか（居るだけの AI には届かない）
 - MCP の本体: 会話を開いたまま matomezu update（開発は取り込み）で本体を替え、ツールを 1 度使うと参加者リストに起動し直しの印が出るか・起動し直した会話のツールで消えるか・その間も起こす知らせが届くか。Windows では、入れ替えのあとも MCP が答え続けるか
 
+## AI のプログラムや OS の側で決まっている事（M-0826）
+
+matomezu だけでは解けず、利用者の対応が要る事。利用者向けマニュアルにそのまま載せる表ではない。
+「起きる」「効く」は、その事が起きるか・対応が効くかの記録: ○ 本物で確かめた、△ 一部の環境や版だけ、－ 記録が無いか推測。
+「余地」は、matomezu の側でまだ出来そうな事（2026-12-23 の見立て。作ると決めた物ではない）。
+
+| No | 起きる事 | 利用者がする対応 | 起きる | 効く | 余地 |
+|---|---|---|---|---|---|
+| 1 | Codex が、git などのコマンドの許可を求めて止まる | 自動の判定にするか、コマンドを許すルールを足す | ○ | ○ | 許可の問いに画面から答える（M-0032） |
+| 2 | デスクトップ版の Antigravity が、git などのコマンドの許可を求めて止まる | 許可にコマンドを足す | ○ | △ CLI だけ | 許可待ちを鳥に出す（No 7） |
+| 3 | Claude Code の自動モードが、コマンドを断る | 自分で実行するか、設定に許可を足す | ○ | △ | 許可の問いに画面から答える（M-0032） |
+| 4 | Antigravity が、matomezu のツールのたびに許可を求める | matomezu plugin install の問いに y | ○ | △ WSL だけ | 無し（作ってある） |
+| 5 | Codex が、matomezu の書き込むツールで許可を求める | 許可の画面で、次から聞かない方を選ぶ | ○ | ○ | 部品を入れるときに訊いて設定に書く（No 4 と同じ形） |
+| 6 | 更新で Codex のフックが変わると、承認し直すまで知らせが届かない | 更新のときの [Y/n] に y。開いている会話は /hooks で t | ○ | ○ | 無し（作ってある） |
+| 7 | Antigravity と opencode は、許可を待っていても鳥に「?」が出ない | AI のプログラムの画面を見る | △ | － | Antigravity はハブの会話の状態 WAITING が読める（M-0779）。サイドカーから読めるかは未確認 |
+| 8 | 端末で直に起動した Antigravity は、知らせで動き出さない | matomezu run antigravity で起動する | ○ | ○ | 無し |
+| 9 | --no-daemon の付いた Codex は、知らせで動き出さない（Orca の端末は自動で付ける） | command codex で起動する | ○ | － | 無し |
+| 10 | Windows で管理者として起動した Codex は、知らせで動き出さない | 管理者でなく起動する | － | － | 先に、起きるかを確かめる |
+| 11 | Claude Desktop は、メモリが少ないと手の空いた会話を止める | その会話を画面で開く | ○ | ○ | 無し |
+| 12 | 中断した Claude Code の会話は、知らせを受けない | 話しかける | ○ | ○ | 無し |
+| 13 | matomezu run の中で、書きかけの文や別の画面があると、知らせが入らない | 送るか消す。画面を閉じる | △ | △ | 無し（打つと書きかけを壊す） |
+| 14 | Codex の使用量が多いとき、モデルの切り替えを勧める画面が知らせを吸い、モデルが変わることがある | モデルを確かめて、話しかける | ○ | － | 無し（届け直しは作ってある） |
+| 15 | Windows では matomezu run が使えない | AI のプログラムを直に起動する | ○ | △ | Windows の端末の包みを作る（大きい） |
+| 16 | デスクトップ版の Antigravity は、新しい会話に参加が引き継がれない | 新しい会話で参加し直す | ○ | － | 未調査 |
+| 17 | opencode を閉じた直後は、同じ名前で参加できない | 30 秒ほど待つ | ○ | ○ | 無し |
+| 18 | matomezu の更新のあと、開いている会話の MCP が古いまま動く（Codex・opencode・Antigravity） | 会話を終えて起動し直す | △ | － | 無し（印は作ってある） |
+| 19 | opencode で手元のモデルを使うと、説明が入りきらないことがある | Context Length を上げて読み込む | △ 1 つのモデル | △ | 無し |
+| 20 | opencode と Antigravity は、コンテキストの量が matomezu に出ない | AI のプログラムの画面で見る | － | － | M-0828 |
+| 21 | Windows のファイアウォールで許可するまで、LAN でつながらない | 画面で許可を押す | － | － | 無し（作ってある） |
+| 22 | Mac のファイアウォールでブロックすると、更新のあともつながらない | システム設定で許可する | ○ | － | 無し（直し方は出る） |
+| 23 | Mac で、起動したアプリによって LAN へ出られない | 別のアプリから起動する | △ 1 台 | △ 1 台 | 無し |
+| 24 | WSL の AI から Windows の matomezu を使うには、WSL の設定が要る | networkingMode=mirrored を書き、WSL を止めて起動し直す | － | － | 無し（直し方は出る） |
+| 25 | Claude Desktop の Windows の会話から、WSL の matomezu に参加できない | Code タブで WSL の環境を選ぶ | － | △ | 無し |
+| 26 | PowerShell が matomezu や npm のコマンドを断る | 実行ポリシーを変えるか、matomezu.cmd と打つ | ○ | ○ | 無し（案内は .cmd の名前で出る） |
+| 27 | Node.js を入れた直後の Claude Desktop（Windows）が、matomezu につながらない | トレイからも終えて、起動し直す | ○ | ○ | 無し（案内は出る） |
+| 28 | Windows の Codex は、終えてもプロセスが残る | codex app-server daemon stop | ○ | ○ | 無し |
+
+### 設定で避けられる許可（No 1〜5）
+
+2026-12-23 に、WSL の一時リポジトリの git worktree で、1 回だけ動かす形（codex exec・agy -p・claude -p）で試した。会話を開いた画面と、デスクトップ版では試していない。
+
+| AI のプログラム | git のコマンド | matomezu のツール |
+|---|---|---|
+| Claude Code 2.1.356 | Auto モードで git commit が通る。手動では断られ、permissions.allow の `Bash(git commit *)` で通る | Auto モードで、書き込む偽の MCP のツールが通る。手動では断られ、`mcp__<サーバー>__*` で通る |
+| Codex 0.179.0 | サンドボックスは .git を読み取り専用にするので、許可が無いと落ちる。`approvals_reviewer = "auto_review"` か、rules の `prefix_rule(pattern=["git", ["add", "commit"]], decision="allow")` で通る | 公式の説明では config.toml の `[plugins."matomezu@matomezu".mcp_servers.matomezu]` に `default_tools_approval_mode = "approve"`。今回は試していない |
+| Antigravity CLI 1.6.2 | 既定の Auto では git tag が通る。accept-edits では断られ、`command(git tag)` で通る | 公式の説明では Auto でも聞く。`mcp(matomezu_matomezu/<ツール>)` を許す（M-0779） |
+| opencode v2 | 公式の説明では、初めから全部許す。試していない | 同左 |
+
+- つなげたコマンドは、全部が許されていないと止まる（`git add … && git commit …` は通り、`touch … && git add … && git commit …` は Codex・Antigravity とも止まった）
+- Codex のルールは頭からの一致なので、`git -C <フォルダ> commit` には当たらない。ルールで許したコマンドはサンドボックスの外で動く
+- Claude Code の Auto モードは、強制の push や git reset --hard などを断る。`autoMode.allow` は利用者の設定（~/.claude/settings.json）だけから読まれ、`"$defaults"` を入れないと既定の許しが消える（公式の説明）
+- Antigravity の優先は Deny > Ask > Allow。Windows ではコマンドの許可が全文の一致か正規表現でしか効かない（公式の説明）
+
 ## ファイアウォールと LAN
 
 ### Windows（直に動く常駐）
