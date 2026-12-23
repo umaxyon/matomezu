@@ -8,7 +8,7 @@ import { z } from "zod"
 import { NO_RECORD, parsedRecord, REMOVED } from "../../../plugin-api"
 import { BY, migrateByIn, WORKROOM_SUBJECT } from "../by"
 import { kit } from "../kit"
-import { PROJECT, UNSORTED } from "../project"
+import { isTrialProject, PROJECT, UNSORTED } from "../project"
 import { STORY, storyLabelIn } from "../story"
 import { leadOf } from "./current"
 import { storyTicketLabel, ticketLabel } from "./label"
@@ -150,6 +150,12 @@ export const TICKET = kit.defineSubject({
   workRecordName: (record, read) => {
     const t = parsedRecord({ record: TICKET_RECORD }, record)
     return t === NO_RECORD ? { label: "", name: "" } : { label: labelOf(t, read.record), name: t.name }
+  },
+  // 試験用プロジェクトのチケットは、管理者への知らせと引継ぎの対象にしない
+  workUnannouncedReads: [PROJECT.id],
+  workUnannounced: (record, read) => {
+    const t = parsedRecord({ record: TICKET_RECORD }, record)
+    return t !== NO_RECORD && isTrialProject(read.record(PROJECT.id, t.project))
   },
 })
 
