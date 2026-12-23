@@ -20,6 +20,8 @@ export const KO_CONTROL_CENTER = {
   "@matomezu/control-center:Open library in control center": "컨트롤 센터에서 서재 열기",
   "@matomezu/control-center:Open projects in control center": "컨트롤 센터에서 프로젝트 열기",
   "@matomezu/control-center:Workrooms": "작업실 / 참가자",
+  "@matomezu/control-center:When an AI joins, it is listed here.": "AI가 참가하면 여기에 표시됩니다.",
+  "@matomezu/control-center:Add an AI": "AI 참가시키기",
   "@matomezu/control-center:No workrooms": "작업실 없음",
   "@matomezu/control-center:(empty)": "(비어 있음)",
   "@matomezu/control-center:(preparing)": "(준비 중)",

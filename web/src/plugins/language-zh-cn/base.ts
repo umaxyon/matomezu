@@ -666,6 +666,14 @@ export const ZH_CN_BASE = {
   "@matomezu/base:The participant is not here any more": "该参与者已不在",
   "@matomezu/base:Accept by taking over": "接管并接受",
   "@matomezu/base:Accept a participant": "接受参与者",
+  "@matomezu/base:Add an AI": "让 AI 加入",
+  "@matomezu/base:In the terminal where you installed matomezu, run this command":
+    "在安装了 matomezu 的终端中运行此命令",
+  "@matomezu/base:If Codex asks you to trust hooks in the first conversation, allow it":
+    "如果 Codex 在首次对话中询问是否信任钩子，请允许",
+  "@matomezu/base:Open a new session in the AI program and ask it this": "在 AI 程序中打开新会话，并这样请求",
+  "@matomezu/base:Join matomezu": "加入 matomezu",
+  "@matomezu/base:Accept the join request that arrives on this screen": "在此画面上接受收到的加入请求",
   "@matomezu/base:Decline a participant": "拒绝参与者",
   "@matomezu/base:Participation lasts": "参与持续时间",
   "@matomezu/base:Context bar limit": "上下文条上限",

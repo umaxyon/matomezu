@@ -9,6 +9,12 @@
   overflow: auto;
   list-style: none;
 }
+/* 並びのすぐ下に置く。並びが長ければ、並びだけがスクロールしてボタンは残る */
+.addAi {
+  display: grid;
+  flex: none;
+  margin-top: 8px;
+}
 .row {
   position: relative;
   border-bottom: 1px solid var(--skin-border);

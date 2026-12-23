@@ -11,6 +11,7 @@ import type { NO_UNFINISHED, Unfinished } from "../core/unfinished"
 import type { WideSearchAnswer, WideSearchQuery } from "../core/wide-search"
 import type { Actions } from "./actions"
 import type {
+  AiProgram,
   ArchivePreviewAnswer,
   BackupConfigured,
   BackupList,
@@ -113,6 +114,8 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   setUpdateStatus(status: UpdateStatus): void
   // ホストどうしの入口の様子（hostStatus）を入れる。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
   setHostStatus(status: HostStatus): void
+  // 部品を配る AI のプログラム（aiPrograms）を入れる。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
+  setAiPrograms(programs: readonly AiProgram[]): void
   // ほかのホストの様子（hostPeers）を入れる。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
   setHostPeers(peers: HostPeers): void
   // このホストのプラグインの版（hostPlugins）を入れる。ホストクライアントだけが使う（プラグインに渡す actions には入れない）

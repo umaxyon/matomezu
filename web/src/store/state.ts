@@ -20,7 +20,7 @@ import type { Warning } from "../core/warnings"
 import { newWindow, type WindowState } from "../core/window"
 import type { OpenedContextMenu } from "./context-menus"
 import type { OpenedDialog } from "./dialogs"
-import type { HostPeers, HostPlugins, HostStatus, PendingMessage, UpdateStatus } from "./host-state"
+import type { AiProgram, HostPeers, HostPlugins, HostStatus, PendingMessage, UpdateStatus } from "./host-state"
 import type { OpenedPicker } from "./picker"
 import { NO_PLUGIN_STATES, type PluginValues } from "./plugin-state"
 
@@ -59,6 +59,7 @@ export interface MatomezuState {
   staleBuild: StaleBuild | null
   updateStatus: UpdateStatus | null // 新しい版の確かめの結果（常駐だけが持つ。ホストクライアントが知らせる。無ければ null）
   hostStatus: HostStatus | null // ホストどうしの入口の様子（常駐だけが持つ。ホストクライアントが知らせる。無ければ null）
+  aiPrograms: readonly AiProgram[] // 部品を配る AI のプログラム（常駐が渡す。ホストクライアントが知らせる。届くまでと、ビジターの窓では空）
   hostPeers: HostPeers | null // ほかのホストの様子（常駐だけが持つ。ホストクライアントが知らせる。無ければ null）
   hostPlugins: HostPlugins | null // このホストのプラグインの版（常駐が組む。ホストクライアントが知らせる。無ければ null）
   stoppedPlugins: ReadonlySet<string> // この窓で、描く所が止まったプラグイン（窓ごとに覚え、読み直すと消える。設定のプラグインの行が警告を出す）
@@ -259,6 +260,7 @@ export function initialState(
     staleBuild: null,
     updateStatus: null,
     hostStatus: null,
+    aiPrograms: [],
     hostPeers: null,
     hostPlugins: null,
     stoppedPlugins: new Set(),

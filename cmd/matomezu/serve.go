@@ -173,6 +173,11 @@ func (c *serveCmd) Run() error {
 		}
 	}
 	hub.SetCommand(typedName("matomezu"))
+	var programs []server.AIProgram
+	for _, p := range aiInstalls(typedName) {
+		programs = append(programs, server.AIProgram{ID: p.name, Title: p.title, Command: p.command})
+	}
+	hub.SetAIPrograms(programs)
 	hub.SetBackups(server.Backups{
 		Database:   db.Shown(),
 		Dir:        h.BackupsDir,
