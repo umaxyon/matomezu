@@ -935,3 +935,20 @@ func TestInitializeDeclaresExperimentalOnlyWhenGiven(t *testing.T) {
 		}
 	}
 }
+
+// RootSession があれば、呼び出しの会話の id を替えてから、ヘッダにも join の本文にも使う
+func TestTheCallIsNamedByItsRootConversation(t *testing.T) {
+	api := &fakeAPI{}
+	var out bytes.Buffer
+	line := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"join","arguments":{"model":"m","link":"L"},"_meta":{"sessionId":"child"}}}`
+	root := func(session string) string { return "root of " + session }
+	if err := Serve(strings.NewReader(line+"\n"), &out, api, Options{Version: "v1", Joining: Joining{Env: "wsl-linux"}, Branch: func() string { return "" }, Host: "4242", Sessions: true, RootSession: root}); err != nil {
+		t.Fatal(err)
+	}
+	if len(api.headers) != 1 || api.headers[0].Get("X-Matomezu-Call-Session") != "root of child" {
+		t.Fatalf("headers = %v", api.headers)
+	}
+	if body := strings.Join(api.posts, "\n"); !strings.Contains(body, "root of child") {
+		t.Fatalf("join = %s", body)
+	}
+}

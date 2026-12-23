@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url"
 import { newSeen, offscreenOf, type Seen } from "./offscreen"
 import { newReplaced, type Replaced, replacesOf } from "./replaced"
 
-// 起こす知らせの印（clients/opencode/deliver の WakeMetadata と同じ。Go のテストが見張る）
+// 起こす知らせの印（clients/opencode/server の WakeMetadata と同じ。Go のテストが見張る）
 const WAKE_KEY = "matomezu"
 const WAKE_VALUE = "wake"
 
@@ -491,7 +491,21 @@ export const editedPaths = (tool: string, input: unknown): string[] => {
 // 会話ごとの、次のモデルの呼び出しで AI に渡す worktree 重複通知の文
 const worktreeNotices = shared<string>("worktreeNotices")
 
-// toolEdited は、ファイルを編集したツール（e）のあとに、編集先の worktree を matomezu m に知らせ（matomezu opencode hook edit。サブエージェントの会話なら、参加者の結ばれた親の会話で）、
+// rootOf は、会話 sessionID の一番上の会話（サブエージェントの会話なら、親をたどった先。聞けなければ sessionID）
+const rootOf = async (session: SessionApi, sessionID: string) => {
+  const passed = new Set<string>()
+  let at = sessionID
+  while (!passed.has(at)) {
+    passed.add(at)
+    const info = await session.get({ sessionID: at }).catch(() => undefined)
+    if (info === undefined) return sessionID
+    if (!info.parentID) return at
+    at = info.parentID
+  }
+  return sessionID
+}
+
+// toolEdited は、ファイルを編集したツール（e）のあとに、編集先の worktree を matomezu m に知らせ（matomezu opencode hook edit。サブエージェントの会話なら、参加者の結ばれた一番上の会話で）、
 // 答えの文を、その会話の次のモデルの呼び出しで渡すよう覚える（opencode には、編集の前に AI へ文を渡す口が無い）。directory は会話を開いたフォルダ
 export const toolEdited = async (
   session: SessionApi,
@@ -502,11 +516,10 @@ export const toolEdited = async (
 ) => {
   const paths = editedPaths(e.tool, e.input)
   if (paths.length === 0 || (e.status !== undefined && e.status !== "completed")) return
-  const parent = (await session.get({ sessionID: e.sessionID }).catch(() => undefined))?.parentID
   const ran = await p.run(
     m,
     ["opencode", "hook", "edit"],
-    JSON.stringify({ session_id: parent ?? e.sessionID, cwd: directory, paths }),
+    JSON.stringify({ session_id: await rootOf(session, e.sessionID), cwd: directory, paths }),
   )
   if (ran.failed !== undefined) return
   const notice = (readAnswer(ran.out) as { notice?: string }).notice

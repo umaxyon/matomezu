@@ -51,26 +51,27 @@ type caller interface {
 type conn struct {
 	api          API
 	version      string
-	experimental map[string]any    // capabilities.experimental に載せる物（Options.Experimental）
-	ai           string            // initialize で届いた clientInfo の名前と版
-	joining      Joining           // join で常駐に添える事柄（環境名・ADE のワークスペース・AI の UI）
-	branch       func() string     // 呼び出しのたびに git のブランチを読む（読めなければ空）
-	host         string            // AI のプログラムのプロセス id
-	hostSpace    string            // host が通じる範囲の印（分からなければ空）
-	hostSession  string            // AI のプログラムが MCP を立てたときのセッション id（分からなければ空）
-	callSession  bool              // hostSession が無いとき、呼び出しの _meta のセッション id を代わりに添えるか
-	sessions     bool              // 呼び出しが会話の id を運ぶ（プロセスがいくつもの会話を持つことがある）: 呼び出しの _meta のセッション id を CallSessionHeader で添える
-	sessionPid   string            // セッションと同じだけ生きるプロセスの id（空は名乗らない）
-	pidSpace     string            // sessionPid が通じる範囲の印（sessionPid を名乗るとき）
-	meta         Meta              // _meta のセッション id とモデルの置き場所
-	note         string            // AI に渡す説明の後ろに足す文（空なら足さない）
-	joinedMax    int               // 呼び出しの返事に添える、参加を伝える文の字数の上限（0 は上限なし）
-	replaced     func() bool       // 呼び出しのたびに、この MCP を動かす本体が起動したあとに入れ替わったかを見る（nil なら見ない）
-	participants map[string]string // join の返事で受けた参加の id。join の呼び出しのセッション id（無ければ空）ごと
-	sessionID    string            // いま処理している呼び出しの _meta にあったセッション id
-	model        string            // いま処理している呼び出しの _meta にあったモデル（無ければ空）
-	notice       string            // いま処理している呼び出しの返事で届いた知らせ
-	image        *imageBlock       // いま処理している呼び出しで、文のあとに渡す画像（read_image）
+	experimental map[string]any      // capabilities.experimental に載せる物（Options.Experimental）
+	ai           string              // initialize で届いた clientInfo の名前と版
+	joining      Joining             // join で常駐に添える事柄（環境名・ADE のワークスペース・AI の UI）
+	branch       func() string       // 呼び出しのたびに git のブランチを読む（読めなければ空）
+	host         string              // AI のプログラムのプロセス id
+	hostSpace    string              // host が通じる範囲の印（分からなければ空）
+	hostSession  string              // AI のプログラムが MCP を立てたときのセッション id（分からなければ空）
+	callSession  bool                // hostSession が無いとき、呼び出しの _meta のセッション id を代わりに添えるか
+	sessions     bool                // 呼び出しが会話の id を運ぶ（プロセスがいくつもの会話を持つことがある）: 呼び出しの _meta のセッション id を CallSessionHeader で添える
+	rootSession  func(string) string // 呼び出しの _meta のセッション id を、一番上の会話の id に替える（nil なら替えない）
+	sessionPid   string              // セッションと同じだけ生きるプロセスの id（空は名乗らない）
+	pidSpace     string              // sessionPid が通じる範囲の印（sessionPid を名乗るとき）
+	meta         Meta                // _meta のセッション id とモデルの置き場所
+	note         string              // AI に渡す説明の後ろに足す文（空なら足さない）
+	joinedMax    int                 // 呼び出しの返事に添える、参加を伝える文の字数の上限（0 は上限なし）
+	replaced     func() bool         // 呼び出しのたびに、この MCP を動かす本体が起動したあとに入れ替わったかを見る（nil なら見ない）
+	participants map[string]string   // join の返事で受けた参加の id。join の呼び出しのセッション id（無ければ空）ごと
+	sessionID    string              // いま処理している呼び出しの _meta にあったセッション id
+	model        string              // いま処理している呼び出しの _meta にあったモデル（無ければ空）
+	notice       string              // いま処理している呼び出しの返事で届いた知らせ
+	image        *imageBlock         // いま処理している呼び出しで、文のあとに渡す画像（read_image）
 }
 
 func (c *conn) header() http.Header {
@@ -205,16 +206,19 @@ type Options struct {
 	// 無ければ Host の参加者を引く。AI のプログラムのプロセスがいくつもの会話を持つなら、SessionPid で会話ごとのプロセスを名乗るときだけ。でないと、同じプロセス id のほかの会話の参加者を引く）
 	CallSession bool
 	// Sessions は、呼び出しが会話の id を運ぶか（AI のプログラムのプロセスがいくつもの会話を持つことがある。呼び出しの _meta のセッション id を、常駐に CallSessionHeader で添える）
-	Sessions  bool
-	Note      string // AI に渡す説明（instructions）の後ろに足す文（空なら足さない）
-	JoinedMax int    // 呼び出しの返事に添える、参加を伝える文の字数の上限（常駐に名乗る。0 は上限なし）
+	Sessions bool
+	// RootSession は、呼び出しの _meta のセッション id を、一番上の会話の id に替える（サブエージェントの会話の呼び出しを、それを始めた会話の参加者として数えるため。
+	// _meta にサブエージェント自身の会話の id しか無い AI のプログラムのとき。nil なら替えない）
+	RootSession func(session string) string
+	Note        string // AI に渡す説明（instructions）の後ろに足す文（空なら足さない）
+	JoinedMax   int    // 呼び出しの返事に添える、参加を伝える文の字数の上限（常駐に名乗る。0 は上限なし）
 	// Replaced は、この MCP を動かす本体が、起動したあとに入れ替わったか（呼び出しのたびに見て、そうなら常駐に ExeReplacedHeader で添える。nil なら見ない）
 	Replaced func() bool
 }
 
 // Serve は in から頼みを読み、out に答えを書く。in が終わると戻る
 func Serve(in io.Reader, out io.Writer, api API, o Options) error {
-	c := &conn{api: api, version: o.Version, experimental: o.Experimental, ai: "unknown", joining: o.Joining, branch: o.Branch, host: o.Host, hostSpace: o.HostSpace, hostSession: o.HostSession, callSession: o.CallSession, sessions: o.Sessions, sessionPid: o.SessionPid, pidSpace: o.PidSpace, meta: o.Meta, note: o.Note, joinedMax: o.JoinedMax, replaced: o.Replaced, participants: map[string]string{}}
+	c := &conn{api: api, version: o.Version, experimental: o.Experimental, ai: "unknown", joining: o.Joining, branch: o.Branch, host: o.Host, hostSpace: o.HostSpace, hostSession: o.HostSession, callSession: o.CallSession, sessions: o.Sessions, rootSession: o.RootSession, sessionPid: o.SessionPid, pidSpace: o.PidSpace, meta: o.Meta, note: o.Note, joinedMax: o.JoinedMax, replaced: o.Replaced, participants: map[string]string{}}
 	var mu sync.Mutex
 	enc := json.NewEncoder(out)
 	write := func(r response) {
@@ -283,6 +287,9 @@ func handle(req request, c *conn) (any, *rpcError) {
 			return nil, &rpcError{-32602, "invalid params"}
 		}
 		c.sessionID, c.model = fromMeta(p.Meta, c.meta)
+		if c.rootSession != nil {
+			c.sessionID = c.rootSession(c.sessionID)
+		}
 		text, image, fault := callTool(c, p.Name, p.Arguments)
 		content := []map[string]any{{"type": "text", "text": text}}
 		if image != nil {
