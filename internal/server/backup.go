@@ -246,23 +246,8 @@ func (h *Hub) NoteRestoredDepartures(before storage.Storage, at time.Time) error
 	}
 	when := storage.Stamp(at)
 	for _, p := range gone {
-		var sessions []string
-		for _, s := range []string{notes[p.ID].SessionID, notes[p.ID].WakeSession} {
-			if s != "" && !slices.Contains(sessions, s) {
-				sessions = append(sessions, s)
-			}
-		}
 		// その会話が、リストアしたデータでも参加（要求）中なら伝えない
-		if len(sessions) > 0 && !slices.ContainsFunc(sessions, func(s string) bool { return !h.sessionSittingHeld(s) }) {
-			continue
-		}
-		h.departures = slices.DeleteFunc(h.departures, func(o departure) bool {
-			return o.Participant == p.ID || slices.ContainsFunc(o.Sessions, func(x string) bool { return slices.Contains(sessions, x) })
-		})
-		h.departures = append(h.departures, departure{Participant: p.ID, Sessions: sessions, Workroom: rooms[p.Workroom], Why: departRestored, At: when})
-	}
-	if over := len(h.departures) - departuresMax; over > 0 {
-		h.departures = slices.Delete(h.departures, 0, over)
+		h.addDepartureHeld(departure{Participant: p.ID, Workroom: rooms[p.Workroom], Why: departRestored, At: when}, notes[p.ID])
 	}
 	h.saveDeparturesHeld()
 	return nil
