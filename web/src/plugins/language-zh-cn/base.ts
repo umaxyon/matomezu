@@ -669,8 +669,8 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Decline a participant": "拒绝参与者",
   "@matomezu/base:Participation lasts": "参与持续时间",
   "@matomezu/base:Context bar limit": "上下文条上限",
-  "@matomezu/base:Auto uses the configured auto-compaction threshold when available, then the AI’s context limit, or 200K if neither is known. This setting only changes the bar.":
-    "自动模式优先使用已设置的自动压缩阈值，其次使用 AI 的上下文上限。两者都未知时，以 20 万为参考。此设置仅影响进度条的显示。",
+  "@matomezu/base:Auto uses the configured auto-compaction threshold when available, then the AI’s context limit, or 250K if neither is known. This setting only changes the bar.":
+    "自动模式优先使用已设置的自动压缩阈值，其次使用 AI 的上下文上限。两者都未知时，以 25 万为参考。此设置仅影响进度条的显示。",
   "@matomezu/base:200K": "200K",
   "@matomezu/base:300K": "300K",
   "@matomezu/base:500K": "500K",

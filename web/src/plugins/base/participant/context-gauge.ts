@@ -18,7 +18,7 @@ export const CONTEXT_SCALE = kit.defineSetting({
   id: "context-scale",
   title: "Context bar limit",
   help: kit.message(
-    "Auto uses the configured auto-compaction threshold when available, then the AI’s context limit, or 200K if neither is known. This setting only changes the bar.",
+    "Auto uses the configured auto-compaction threshold when available, then the AI’s context limit, or 250K if neither is known. This setting only changes the bar.",
   ),
   schema: z.union([z.literal("auto"), ...CONTEXT_SCALE_CHOICES.map(n => z.literal(n))]),
   default: "auto",

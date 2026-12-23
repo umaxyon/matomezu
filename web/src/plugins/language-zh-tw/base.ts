@@ -669,8 +669,8 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Decline a participant": "拒絕參與者",
   "@matomezu/base:Participation lasts": "參與持續時間",
   "@matomezu/base:Context bar limit": "上下文列上限",
-  "@matomezu/base:Auto uses the configured auto-compaction threshold when available, then the AI’s context limit, or 200K if neither is known. This setting only changes the bar.":
-    "自動模式優先使用已設定的自動壓縮門檻，其次使用 AI 的上下文上限。兩者都不明時，以 20 萬為參考。此設定只影響長條的顯示。",
+  "@matomezu/base:Auto uses the configured auto-compaction threshold when available, then the AI’s context limit, or 250K if neither is known. This setting only changes the bar.":
+    "自動模式優先使用已設定的自動壓縮門檻，其次使用 AI 的上下文上限。兩者都不明時，以 25 萬為參考。此設定只影響長條的顯示。",
   "@matomezu/base:200K": "200K",
   "@matomezu/base:300K": "300K",
   "@matomezu/base:500K": "500K",

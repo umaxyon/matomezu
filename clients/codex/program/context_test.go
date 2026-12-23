@@ -49,7 +49,7 @@ func TestReadContextUse(t *testing.T) {
 		"after compacted": {lines(countLine, compactedLine, messageLine), agentio.NoContextUse},
 		"count after it":  {lines(countLine, compactedLine, laterLine), agentio.ContextUse{Used: 20158, AIScale: 475000}},
 		"compact count":   {lines(countLine, compactedLine, compactLine), agentio.ContextUse{Used: 31000, AIScale: 475000}},
-		"no window":       {lines(countLine, noWindowLine), agentio.ContextUse{Used: 5, AIScale: 200000}},
+		"no window":       {lines(countLine, noWindowLine), agentio.ContextUse{Used: 5, AIScale: 250000}},
 		"no info":         {lines(countLine, noInfoLine), agentio.ContextUse{Used: 237957, AIScale: 475000}},
 		"half written":    {lines(countLine) + laterLine[:60], agentio.ContextUse{Used: 237957, AIScale: 475000}},
 		"only half":       {countLine[:50], agentio.NoContextUse},

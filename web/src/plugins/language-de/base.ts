@@ -738,8 +738,8 @@ export const DE_BASE = {
   "@matomezu/base:Decline a participant": "Teilnehmer ablehnen",
   "@matomezu/base:Participation lasts": "Teilnahmedauer",
   "@matomezu/base:Context bar limit": "Grenze der Kontextleiste",
-  "@matomezu/base:Auto uses the configured auto-compaction threshold when available, then the AI’s context limit, or 200K if neither is known. This setting only changes the bar.":
-    "Automatisch verwendet zuerst den eingestellten Schwellenwert für die automatische Komprimierung, dann das Kontextlimit der KI. Ist beides unbekannt, gelten 200K als Richtwert. Die Einstellung ändert nur die Anzeige.",
+  "@matomezu/base:Auto uses the configured auto-compaction threshold when available, then the AI’s context limit, or 250K if neither is known. This setting only changes the bar.":
+    "Automatisch verwendet zuerst den eingestellten Schwellenwert für die automatische Komprimierung, dann das Kontextlimit der KI. Ist beides unbekannt, gelten 250K als Richtwert. Die Einstellung ändert nur die Anzeige.",
   "@matomezu/base:200K": "200K",
   "@matomezu/base:300K": "300K",
   "@matomezu/base:500K": "500K",

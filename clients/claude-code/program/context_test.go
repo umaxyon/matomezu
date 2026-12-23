@@ -160,7 +160,7 @@ func TestReadContextUse(t *testing.T) {
 	if got := ReadContextUse(other, project, config, noEnv); got.AIScale != 300000 {
 		t.Errorf("unknown model with override: %+v", got)
 	}
-	if got := ReadContextUse(other, project, config, off); got != (agentio.ContextUse{Used: 112000, AIScale: 200000}) {
+	if got := ReadContextUse(other, project, config, off); got != (agentio.ContextUse{Used: 112000, AIScale: 250000}) {
 		t.Errorf("unknown model: %+v", got)
 	}
 	if got := ReadContextUse(writeTranscript(t, lines(plainLine, boundaryLine)), project, config, noEnv); got != agentio.NoContextUse {
