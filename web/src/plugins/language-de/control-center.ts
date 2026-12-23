@@ -83,7 +83,7 @@ export const DE_CONTROL_CENTER = {
   "@matomezu/control-center:Send the instruction to reduce the context?":
     "Anweisung zum Verkleinern des Kontexts senden?",
   "@matomezu/control-center:What the instruction to reduce the context sends":
-    "Sendet der KI: Notizen an einer passenden Stelle aktualisieren und dann, je nach Auswahl, darum bitten, die Unterhaltung zu leeren oder zusammenzufassen und fortzusetzen. Ob und wann sie das tut, hängt vom Modell ab. Funktioniert mit Claude Code und Codex (matomezu run).",
+    "Sendet der KI: Notizen an einer passenden Stelle aktualisieren und dann, je nach Auswahl, darum bitten, die Unterhaltung zu leeren oder zusammenzufassen und fortzusetzen. Ob und wann sie das tut, hängt vom Modell ab. Funktioniert mit Claude Code und Codex (matomezu run). Im opencode-Terminal ist nur das Leeren möglich.",
   "@matomezu/control-center:How to reduce the context": "Art des Verkleinerns",
   "@matomezu/control-center:Clear (/clear)": "Leeren (/clear)",
   "@matomezu/control-center:Summarize and go on (/compact)": "Zusammenfassen und fortsetzen (/compact)",
