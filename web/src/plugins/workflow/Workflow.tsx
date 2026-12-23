@@ -46,9 +46,9 @@ import {
   guarded,
   guardsOf,
   isCommon,
-  LIMIT,
   PROJECT,
   PROJECT_SCENES,
+  promptLength,
   promptsFor,
   reviewTime,
   SAVE,
@@ -132,6 +132,7 @@ export function Workflow({
   const setDraft = (next: Edit["draft"]) => put({ scene, target, after: edit?.after, draft: next })
   const setTarget = (next: Target | undefined) => put({ scene, target: next, after: edit?.after, draft: {} })
   const radio = useId()
+  const countId = useId()
   const list = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLElement>(null)
   const listScroll = useAnchorsScroll(kit.name("steps"))
@@ -159,6 +160,8 @@ export function Workflow({
     scene,
   )
   const text = value ?? inherited?.text ?? original
+  const length = promptLength(text)
+  const over = length.over > 0
   const change = {
     kind: "scene" as const,
     scene,
@@ -242,8 +245,7 @@ export function Workflow({
     if (!result.ok) setProblem(t(refusalMessage(catalog, result, kit.message("Failed"))))
   }
   async function save() {
-    if (!allowed) return
-    if (stale) return
+    if (!allowed || stale || over) return
     // 答えが届くとシートを閉じるので、待つ間はほかへ移るボタンを押せない見た目にする（ボードの切り替えは onSaving で頼む）
     setSaving(true)
     onSaving(true)
@@ -563,8 +565,9 @@ export function Workflow({
           <TextArea
             className={unused ? `${controlClass} ${styles.unused}` : controlClass}
             aria-label={title(scene)}
+            aria-invalid={over}
+            aria-describedby={countId}
             rows={6}
-            maxLength={LIMIT}
             readOnly={!allowed || !editing || saving}
             value={text}
             onChange={e => setDraft({ ...draft, git, text: e.target.value })}
@@ -590,12 +593,34 @@ export function Workflow({
             </section>
           )}
           <div className={styles.row}>
-            <small>
-              {t("{left} characters left · {total} on assignment", {
-                left: number.format(LIMIT - text.length),
-                total: number.format(total),
-              })}
-            </small>
+            {(() => {
+              const lengthText = over
+                ? t("{count} / {limit} characters · {over} over", {
+                    count: number.format(length.count),
+                    limit: number.format(length.limit),
+                    over: number.format(length.over),
+                  })
+                : t("{count} / {limit} characters", {
+                    count: number.format(length.count),
+                    limit: number.format(length.limit),
+                  })
+              const template = t("{length} · {total} on assignment", { total: number.format(total) })
+              const mark = "{length}"
+              const at = template.indexOf(mark)
+              return (
+                <small id={countId} role={over ? "status" : undefined}>
+                  {over && at >= 0 ? (
+                    <>
+                      {template.slice(0, at)}
+                      <span className={styles.over}>{lengthText}</span>
+                      {template.slice(at + mark.length)}
+                    </>
+                  ) : (
+                    t("{length} · {total} on assignment", { length: lengthText, total: number.format(total) })
+                  )}
+                </small>
+              )
+            })()}
             <span className={styles.space} />
             {stale && <Problem>{t("Changed")}</Problem>}
             {problem && <Problem>{problem}</Problem>}
@@ -629,7 +654,7 @@ export function Workflow({
                 </ActionButton>
                 <ActionButton
                   primary
-                  disabled={!allowed || !dirty || saving || stale || (value != null && !value.trim())}
+                  disabled={!allowed || !dirty || saving || stale || over || (value != null && !value.trim())}
                   onClick={() => setConfirming(true)}
                 >
                   {t("Save")}

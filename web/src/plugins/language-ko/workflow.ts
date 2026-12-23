@@ -137,7 +137,9 @@ export const KO_WORKFLOW = {
   "@matomezu/workflow:Add": "모델 추가",
   "@matomezu/workflow:Empty": "다른 참여 모델이 없습니다",
   "@matomezu/workflow:Discard": "변경 사항을 버릴까요?",
-  "@matomezu/workflow:{left} characters left · {total} on assignment": "{left}자 남음 · 티켓 수신 시 총 {total}자",
+  "@matomezu/workflow:{count} / {limit} characters": "{count} / {limit}자",
+  "@matomezu/workflow:{count} / {limit} characters · {over} over": "{count} / {limit}자 · {over}자 초과",
+  "@matomezu/workflow:{length} · {total} on assignment": "{length} · 티켓 수신 시 총 {total}자",
   "@matomezu/workflow:About workflows": "워크플로 설명",
   "@matomezu/workflow:About PRs": "PR 설명",
   "@matomezu/workflow:Help":

@@ -214,6 +214,16 @@
   resize: none;
   min-height: 96px;
 }
+.panel textarea[aria-invalid="true"] {
+  border-color: var(--skin-danger);
+}
+.panel textarea[aria-invalid="true"]:focus {
+  outline-color: var(--skin-danger);
+}
+.over {
+  color: var(--skin-danger);
+  font-weight: 600;
+}
 .tabs {
   gap: 6px;
 }
