@@ -47,6 +47,7 @@ export const STORY_MESSAGES = defineMessages({
   "Story body": { en: "Body", ja: "本文" },
   "write story prompt": { en: "Write a story prompt", ja: "ストーリープロンプトを書く" },
   "Story prompt": { en: "Story prompt", ja: "ストーリープロンプト" },
+  "Story “{name}”": { en: "Story “{name}”", ja: "ストーリー「{name}」" },
   Prompt: { en: "Prompt", ja: "プロンプト" },
   "Write the story prompt": { en: "Write the story prompt", ja: "ストーリープロンプトを書く" },
   "The story has a prompt": { en: "Written", ja: "書いてある" },

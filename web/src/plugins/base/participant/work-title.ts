@@ -17,7 +17,8 @@ export const SESSION_RENAME = kit.defineSetting({
   help: kit.message("Name each AI's conversation by its work name, made from its workroom's name and its current work"),
   schema: z.boolean(),
   default: true,
-  userOnly: true, // 利用者が自分の見え方のために決める（AI が読む設定にも出さず、AI に変えさせない）
+  userOnly: true, // 利用者が自分の見え方のために決める（AI は変えられず、頼むだけ）
+  proposable: true,
 })
 
 const IDLE_TITLE = kit.message("{name} (idle)")

@@ -35,6 +35,7 @@ import {
 import { kit } from "./kit"
 import { MODELS } from "./models"
 import { initial, promptText } from "./prompts"
+import { SAVE } from "./save"
 import { EDITS, type Edit, GIT_DIALOG, TRANSFER_DIALOG, WORKFLOW_TOOLS } from "./screen"
 import {
   applies,
@@ -52,7 +53,6 @@ import {
   promptLength,
   promptsFor,
   reviewTime,
-  SAVE,
   type Scene,
   sameTarget,
   sceneGit,

@@ -14,7 +14,11 @@ import { CORE_CATALOG, libraryWith } from "./support"
 export const PROJECT_INFO = "@matomezu/taskboard:project-info"
 export const G = (id: string) => `@matomezu/project-glossary:${id}`
 export const ai = (room: string): Actor => ({ kind: "ai", workroom: { id: room } })
-type Done = PerformedIn & { result?: Record<string, unknown>; payloads?: readonly { to: object; text: string }[] }
+type Done = PerformedIn & {
+  result?: Record<string, unknown>
+  payloads?: readonly { to: object; text: string }[]
+  hostMessages?: readonly { workroom: string; text: string }[]
+}
 
 const withRows = <T>(rows: Record<string, T>, changes: Record<string, unknown> | undefined) => {
   const next = { ...rows }
@@ -68,6 +72,7 @@ export function world() {
         folders: withRows(w.folders, done.changes?.folders as Record<string, unknown> | undefined),
         ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
         counters: withCounters(w.counters, done.counters),
+        settings: done.settings ?? w.settings,
       }
     if (done.ok)
       for (const r of done.recordAnnotations ?? [])
@@ -99,13 +104,14 @@ export function world() {
     )?.id as string
   }
   // actions を 1 つのアクションバルクで行う（全部通るか、全部断られる）
-  const bulk = (actor: Actor, actions: readonly { action: string; args: unknown }[]) => {
+  const bulk = (actor: Actor, actions: readonly { action: string; args: unknown; on?: { record?: string } }[]) => {
     const at = { newId: () => `n${++n}`, now: "2026-12-07T00:00:00.000Z", today: "2026-12-07" }
-    const done = performBulk(
-      w,
-      actions.map(a => ({ ...a, ...at })),
-      { catalog: CORE_CATALOG, controlCenter: BUILTIN_CONTROL_CENTER as never, lang: "ja", actor },
-    )
+    const done = performBulk(w, actions.map(a => ({ ...a, ...at })) as never, {
+      catalog: CORE_CATALOG,
+      controlCenter: BUILTIN_CONTROL_CENTER as never,
+      lang: "ja",
+      actor,
+    })
     if (done.ok)
       w = {
         ...w,
@@ -113,8 +119,9 @@ export function world() {
         folders: withRows(w.folders, done.changes?.folders as Record<string, unknown> | undefined),
         ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
         counters: withCounters(w.counters, done.counters),
+        settings: done.settings ?? w.settings,
       }
-    return done as { ok: boolean; payloads?: Done["payloads"] }
+    return done as { ok: boolean; kind?: string; payloads?: Done["payloads"]; hostMessages?: Done["hostMessages"] }
   }
   const turn = (actor: Actor, state: "on" | "off") => act(actor, G("glossary-switch"), { project, state })
   // 画面の Off: 用語集を空にして隠す（同じアクションバルクで）
