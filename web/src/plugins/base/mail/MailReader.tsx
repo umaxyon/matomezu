@@ -17,7 +17,7 @@ import { BirdFaceView } from "../participant/BirdFaceView"
 import { AvatarView } from "../settings/AvatarView"
 import { OneLineText } from "../text/OneLineText"
 import { dateTimeText } from "../utils/shown-time"
-import { showBookInUpperRow, stageAboveLower } from "../window/lower-row"
+import { openInUpperRow, stageAboveLower } from "../window/lower-row"
 import { MAIL_VISITED } from "./actions"
 import { usePersonSender } from "./addressees"
 import type { MailSenderBird } from "./bookmark-display"
@@ -143,8 +143,8 @@ function useOpenPlace(mail: Mail): { choices: OpenChoices; run: (choice: OpenCho
     const target =
       choice === "here" || !ws
         ? here === undefined
-          ? actions.showBookStage(to.book)
-          : showBookInUpperRow(actions, () => read().window, here, to.book)
+          ? actions.openToStage({ to: "book", book: to.book }, NO_STAGE)
+          : openInUpperRow(actions, () => read().window, here, { to: "book", book: to.book })
         : openStageOf(ws, start, choice)
     if (!target || target === NO_STAGE) return
     showPlace(target, mail)
