@@ -25,6 +25,27 @@ export const PARTICIPANT_MESSAGES = defineMessages({
   "Allow this once": { en: "Allow", ja: "許す" },
   "The question could not be read": { en: "The question could not be read", ja: "問いを読めませんでした" },
   "The answer could not be sent": { en: "The answer could not be sent", ja: "返事を送れませんでした" },
+  "An AI is stopped: auto mode refused it": {
+    en: "An AI is stopped: auto mode refused it",
+    ja: "AI が自動モードに断られて止まっています",
+  },
+  "{name} is stopped: auto mode refused it": {
+    en: "{name} is stopped: auto mode refused it",
+    ja: "{name} が自動モードに断られて止まっています",
+  },
+  "What was refused": { en: "What was refused", ja: "断られた操作" },
+  Why: { en: "Why", ja: "わけ" },
+  "To let it go on": { en: "To let it go on", ja: "続けさせるには" },
+  "How to let a refused AI go on": {
+    en: "If the AI's terminal shows a question, allow it there.\nIf not, tell the AI that it may do this.",
+    ja: "AI の端末に問いが出ていれば、そこで許します。\n出ていなければ、この操作をしてよいと AI に伝えます。",
+  },
+  "What was refused could not be read": {
+    en: "What was refused could not be read",
+    ja: "断られた操作を読めませんでした",
+  },
+  "The mark could not be cleared": { en: "The mark could not be cleared", ja: "印を消せませんでした" },
+  "Clear the mark": { en: "Clear the mark", ja: "印を消す" },
   "Request to participate": { en: "Request to participate", ja: "参加を要求する" },
   "Write a rejoin": { en: "Write a rejoin", ja: "参加の頼み直しを書く" },
   "Name sessions by work": { en: "Name sessions by work", ja: "セッション名を作業名に" },
