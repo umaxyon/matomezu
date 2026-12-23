@@ -138,6 +138,7 @@ func TestAVisitorReadsOnlyWhatVisitorsSee(t *testing.T) {
 	}
 	cleanup(t, func() { store.Close() })
 	s, hub := newServerOn(t, Options{Cookies: p}, store)
+	hub.SetAIPrograms([]AIProgram{{ID: "x", Title: "X", Command: "x add"}})
 	code, _ := p.NewBrowserCode()
 	secret, _ := p.RedeemBrowserCode(code, Visit{})
 	visitor := map[string]string{"Cookie": strings.Split(testCookie(s.URL), "=")[0] + "=" + secret}
@@ -154,6 +155,9 @@ func TestAVisitorReadsOnlyWhatVisitorsSee(t *testing.T) {
 		if !slices.Contains(visitorDataKeys, k) {
 			t.Errorf("a visitor reads %s", k)
 		}
+	}
+	if got := string(user["aiPrograms"]); got != `[{"id":"x","title":"X","command":"x add","asksHookTrust":false}]` {
+		t.Errorf("the user's aiPrograms = %s", got)
 	}
 	if _, ok := user["participantCalls"]; !ok {
 		t.Fatal("the user's data has no participantCalls; the test reads nothing hidden")

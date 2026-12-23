@@ -72,8 +72,6 @@ export const DE_TREE = {
   "@matomezu/tree:Elbow": "Eckig",
   "@matomezu/tree:Curve": "Kurve",
   "@matomezu/tree:Node color": "Knotenfarbe",
-  "@matomezu/tree:None": "Keine",
-  "@matomezu/tree:Any color": "Beliebige Farbe",
   "@matomezu/tree:Cancel": "Abbrechen",
   "@matomezu/tree:OK": "OK",
   "@matomezu/tree:Grows": "Zeilenbreite",

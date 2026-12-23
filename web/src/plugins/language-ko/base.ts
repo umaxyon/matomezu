@@ -110,6 +110,7 @@ export const KO_BASE = {
   "@matomezu/base:Confirm dialog": "대화 상자 확인",
   "@matomezu/base:Close dialog": "대화 상자 닫기",
   "@matomezu/base:Choose a color": "색 선택",
+  "@matomezu/base:Any color": "임의의 색",
   "@matomezu/base:None": "없음",
   "@matomezu/base:Saturation and brightness": "채도와 명도",
   "@matomezu/base:Hue": "색상",
@@ -742,6 +743,15 @@ export const KO_BASE = {
   "@matomezu/base:The participant is not here any more": "참가자가 더 이상 없습니다",
   "@matomezu/base:Accept by taking over": "이어받아 수락",
   "@matomezu/base:Accept a participant": "참가자 수락",
+  "@matomezu/base:Add an AI": "AI 참가시키기",
+  "@matomezu/base:In the terminal where you installed matomezu, run this command":
+    "matomezu를 설치한 터미널에서 이 명령을 실행합니다",
+  "@matomezu/base:If {name} asks you to trust hooks in the first conversation, allow it":
+    "첫 대화에서 {name}가 훅 승인을 물으면 허용합니다",
+  "@matomezu/base:Open a new session in the AI program and ask it this":
+    "AI 프로그램에서 새 세션을 열고 이렇게 부탁합니다",
+  "@matomezu/base:Join matomezu": "matomezu에 참가해 줘",
+  "@matomezu/base:Accept the join request that arrives on this screen": "도착한 참가 요청을 이 화면에서 수락합니다",
   "@matomezu/base:Decline a participant": "참가자 거절",
   "@matomezu/base:Participation lasts": "참가 유지 시간",
   "@matomezu/base:Context bar limit": "컨텍스트 막대 한도",

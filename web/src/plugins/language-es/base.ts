@@ -113,6 +113,7 @@ export const ES_BASE = {
   "@matomezu/base:Confirm dialog": "Confirmar el cuadro de diálogo",
   "@matomezu/base:Close dialog": "Cerrar el cuadro de diálogo",
   "@matomezu/base:Choose a color": "Elegir un color",
+  "@matomezu/base:Any color": "Cualquier color",
   "@matomezu/base:None": "Ninguno",
   "@matomezu/base:Saturation and brightness": "Saturación y brillo",
   "@matomezu/base:Hue": "Tono",
@@ -706,6 +707,16 @@ export const ES_BASE = {
   "@matomezu/base:The participant is not here any more": "El participante ya no está aquí",
   "@matomezu/base:Accept by taking over": "Aceptar retomando",
   "@matomezu/base:Accept a participant": "Aceptar a un participante",
+  "@matomezu/base:Add an AI": "Añadir una IA",
+  "@matomezu/base:In the terminal where you installed matomezu, run this command":
+    "En el terminal donde instaló matomezu, ejecute este comando",
+  "@matomezu/base:If {name} asks you to trust hooks in the first conversation, allow it":
+    "Si {name} le pide confiar en los hooks en la primera conversación, permítalo",
+  "@matomezu/base:Open a new session in the AI program and ask it this":
+    "Abra una sesión nueva en el programa de IA y pídale esto",
+  "@matomezu/base:Join matomezu": "Únete a matomezu",
+  "@matomezu/base:Accept the join request that arrives on this screen":
+    "Acepte la solicitud de participación que llega a esta pantalla",
   "@matomezu/base:Decline a participant": "Rechazar a un participante",
   "@matomezu/base:Participation lasts": "La participación dura",
   "@matomezu/base:Context bar limit": "Límite de la barra de contexto",

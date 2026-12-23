@@ -69,8 +69,6 @@ export const ZH_CN_TREE = {
   "@matomezu/tree:Elbow": "折线",
   "@matomezu/tree:Curve": "曲线",
   "@matomezu/tree:Node color": "节点颜色",
-  "@matomezu/tree:None": "无",
-  "@matomezu/tree:Any color": "任意颜色",
   "@matomezu/tree:Cancel": "取消",
   "@matomezu/tree:OK": "确定",
   "@matomezu/tree:Grows": "连线宽度",

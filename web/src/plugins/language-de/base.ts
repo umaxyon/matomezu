@@ -114,6 +114,7 @@ export const DE_BASE = {
   "@matomezu/base:Confirm dialog": "Dialog bestätigen",
   "@matomezu/base:Close dialog": "Dialog schließen",
   "@matomezu/base:Choose a color": "Farbe wählen",
+  "@matomezu/base:Any color": "Beliebige Farbe",
   "@matomezu/base:None": "Keine",
   "@matomezu/base:Saturation and brightness": "Sättigung und Helligkeit",
   "@matomezu/base:Hue": "Farbton",
@@ -756,6 +757,16 @@ export const DE_BASE = {
   "@matomezu/base:The participant is not here any more": "Der Teilnehmer ist nicht mehr da",
   "@matomezu/base:Accept by taking over": "Durch Übernahme annehmen",
   "@matomezu/base:Accept a participant": "Teilnehmer annehmen",
+  "@matomezu/base:Add an AI": "Eine KI hinzufügen",
+  "@matomezu/base:In the terminal where you installed matomezu, run this command":
+    "Führen Sie in dem Terminal, in dem Sie matomezu installiert haben, diesen Befehl aus",
+  "@matomezu/base:If {name} asks you to trust hooks in the first conversation, allow it":
+    "Wenn {name} im ersten Gespräch fragt, ob Hooks vertraut werden soll, erlauben Sie es",
+  "@matomezu/base:Open a new session in the AI program and ask it this":
+    "Öffnen Sie im KI-Programm eine neue Sitzung und bitten Sie darum",
+  "@matomezu/base:Join matomezu": "Tritt matomezu bei",
+  "@matomezu/base:Accept the join request that arrives on this screen":
+    "Nehmen Sie die Beitrittsanfrage an, die auf diesem Bildschirm eintrifft",
   "@matomezu/base:Decline a participant": "Teilnehmer ablehnen",
   "@matomezu/base:Participation lasts": "Teilnahmedauer",
   "@matomezu/base:Context bar limit": "Grenze der Kontextleiste",

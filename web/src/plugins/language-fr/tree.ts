@@ -74,8 +74,6 @@ export const FR_TREE = {
   "@matomezu/tree:Elbow": "Coudée",
   "@matomezu/tree:Curve": "Courbe",
   "@matomezu/tree:Node color": "Couleur des nœuds",
-  "@matomezu/tree:None": "Aucune",
-  "@matomezu/tree:Any color": "Couleur au choix",
   "@matomezu/tree:Cancel": "Annuler",
   "@matomezu/tree:OK": "OK",
   "@matomezu/tree:Grows": "Épaisseur des lignes",

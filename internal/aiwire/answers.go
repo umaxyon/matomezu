@@ -24,6 +24,11 @@ type WakeOut struct {
 	With []string `json:"with,omitempty"`
 }
 
+// WatchSessions は、常駐が起こす知らせの通り道（GET /api/ai/watch?sessions=1）に流す、その通り道に届く参加中の会話のセッション id 一覧（event: sessions）
+type WatchSessions struct {
+	Sessions []string `json:"sessions"`
+}
+
 // WatchAckPath は、知らせを渡せたかを受ける常駐の口（本文は WakeAck）
 const WatchAckPath = "api/ai/watch/ack"
 

@@ -23,8 +23,9 @@ package server
 // 流す前に、もう役目の終わった知らせは捨てる: 受け入れは参加を伝え済み（Told）なら、断り・キャンセルは伝え済み（記録が無いか、伝えた印がある。departure.go）なら。参加者が受け入れ済みでなくなった AI 間メッセージも捨てる。
 // 参加の知らせの行は英語の短い文で、中身（「参加しました」）は、話しかけのフックか、その参加者の次の呼び出しの返事が添える
 //
-//	GET  /api/ai/watch?host=<プロセス id>&session=<立てたときのセッション id>（どちらか一方は要る）[&hostSpace=<host が通じる範囲の印>][&maxLine=<字>][&maxNotice=<字>][&gap=<ミリ秒>][&breaks=1]
-//	     SSE。event: wake、data: {"line", "id", "session", "text"}（text は改行を含みうる。session は送り先の参加者に結んだセッション id、分からなければ空）
+//	GET  /api/ai/watch?host=<プロセス id>&session=<立てたときのセッション id>（どちらか一方は要る）[&hostSpace=<host が通じる範囲の印>][&maxLine=<字>][&maxNotice=<字>][&gap=<ミリ秒>][&breaks=1][&sessions=1]
+//	     SSE。event: wake、data: {"line", "id", "session", "text"}（text は改行を含みうる。session は送り先の参加者に結んだセッション id、分からなければ空）。
+//	     sessions=1 を添えると、この通り道に届く参加中の会話のセッション id 一覧も、つながった直後と変わったときに event: sessions、data: {"sessions": [...]} で流す
 //	POST /api/ai/watch/ack {"line", "id", "result"}  result は delivered・absent・failed。{} を返す
 
 import (
@@ -130,7 +131,7 @@ func (o Options) aiWatch(w http.ResponseWriter, r *http.Request) {
 		n, _ := strconv.Atoi(q.Get(name))
 		return max(n, 0)
 	}
-	line := o.Hub.OpenWakesWith(host, q.Get("hostSpace"), q.Get("session"), WakeLimits{MaxLine: number("maxLine"), MaxNotice: number("maxNotice"), Gap: time.Duration(number("gap")) * time.Millisecond, Breaks: q.Get("breaks") == "1", Ahead: q.Get("ahead") == "1"})
+	line := o.Hub.OpenWakesWith(host, q.Get("hostSpace"), q.Get("session"), WakeLimits{MaxLine: number("maxLine"), MaxNotice: number("maxNotice"), Gap: time.Duration(number("gap")) * time.Millisecond, Breaks: q.Get("breaks") == "1", Ahead: q.Get("ahead") == "1", Sessions: q.Get("sessions") == "1"})
 	defer o.Hub.CloseWakes(line)
 	out, ok := openSSE(w)
 	if !ok {
@@ -141,6 +142,12 @@ func (o Options) aiWatch(w http.ResponseWriter, r *http.Request) {
 	for {
 		select {
 		case <-line.ready:
+			if sessions, ok := o.Hub.nextWatchSessions(line); ok {
+				data, _ := json.Marshal(aiwire.WatchSessions{Sessions: sessions})
+				if out.send("sessions", data) != nil {
+					return
+				}
+			}
 			for {
 				wake, ok := o.Hub.nextWake(line, time.Now())
 				if !ok {
