@@ -7,6 +7,8 @@ export const PT_BR_PAPER = {
   "@matomezu/paper:Update item": "Atualizar item",
   "@matomezu/paper:Resize item": "Redimensionar item",
   "@matomezu/paper:Remove items": "Remover itens",
+  "@matomezu/paper:Attach to edge": "Fixar na borda",
+  "@matomezu/paper:Detach from edge": "Soltar da borda",
   "@matomezu/paper:Reparent item": "Mudar o item pai",
   "@matomezu/paper:Paste items": "Colar itens",
   "@matomezu/paper:Cut": "Recortar",

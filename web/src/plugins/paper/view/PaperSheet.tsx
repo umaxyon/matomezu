@@ -77,6 +77,7 @@ function SheetItem({ catalog, zoom, item }: { catalog: CoreCatalog; zoom: number
     <div
       className={styles.item}
       style={{
+        zIndex: item.edgeAttachment ? 1 : undefined,
         left: item.x,
         top: item.y,
         width: size !== NO_SIZE ? size.w : undefined,

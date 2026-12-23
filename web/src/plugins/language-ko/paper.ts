@@ -7,6 +7,8 @@ export const KO_PAPER = {
   "@matomezu/paper:Update item": "아이템 업데이트",
   "@matomezu/paper:Resize item": "아이템 크기 변경",
   "@matomezu/paper:Remove items": "아이템 제거",
+  "@matomezu/paper:Attach to edge": "가장자리에 붙이기",
+  "@matomezu/paper:Detach from edge": "가장자리에서 떼기",
   "@matomezu/paper:Reparent item": "아이템 상위 변경",
   "@matomezu/paper:Paste items": "아이템 붙여넣기",
   "@matomezu/paper:Cut": "잘라내기",
