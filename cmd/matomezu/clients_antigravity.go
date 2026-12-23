@@ -342,7 +342,7 @@ func liveAgyHooks(part *aiwire.PartMismatch, askRun bool) agyHooks {
 	}
 	h := agyHooks{
 		host:       host,
-		run:        run.notify,
+		run:        func(event, session string) { run.notify(event, session, "") },
 		runPending: run.pending,
 		refresh:    run.refreshModes(),
 		api:        runningAPI,

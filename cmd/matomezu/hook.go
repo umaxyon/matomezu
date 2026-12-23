@@ -88,6 +88,7 @@ type effortSetting struct {
 // hookInput はフックの標準入力の JSON のうち、使う所
 type hookInput struct {
 	SessionID      string          `json:"session_id"`
+	TurnID         string          `json:"turn_id"` // フックが走ったターンの id（Codex）
 	TranscriptPath string          `json:"transcript_path"`
 	HookEventName  string          `json:"hook_event_name"`  // 話しかけのフックのイベント名（答えに同じ名前を書く。無ければ UserPromptSubmit）
 	Model          string          `json:"model"`            // SessionStart と、ツールを使い終えた・ターンが終わったフックのモデル
