@@ -37,7 +37,8 @@ const NAME_FONT = TEXT_LOOK.caption
 const FONT = TEXT_LOOK.body
 const LINE = TEXT_LOOK.line
 const FULL_WIDTH = "国" // 字の数で幅を決めるときの 1 字（全角）
-const TEXT_CHARS = [20, 16, 12, 9, 7] as const // 字を折り返す幅の候補（全角の字の数。広い順）
+const NARROWEST = 7 // いちばん狭く折り返すときの字の数
+const TEXT_CHARS = [20, 16, 12, 9, NARROWEST] as const // 字を折り返す幅の候補（全角の字の数。広い順）
 const NAME_CHARS = 10 // 名前の箱の、1 行の最大の字の数
 const NAME_MIN_W = 72
 const NAME_PAD_X = 12
@@ -56,6 +57,8 @@ const SELF_TEXT = 8 // 自分への矢印と、その字の間
 const REMARK_PAD_X = 10
 const REMARK_PAD_Y = 4
 const REMARK_OVER = 24 // 2 本にまたがる補足が、両端のライフラインから外へ出る長さ
+const REMARK_CLEAR = 10 // 1 本に付けた補足と、隣の縦の線の間
+const REMARK_LINES = 3 // 1 本に付けた補足の行がこれを超えるなら、ライフラインの間を広げる
 const BLOCK_SIDE = 6 // 囲みが、名前の箱より外へ出る長さ
 const BLOCK_INSET = 10 // 中の囲みを内へ寄せる長さ
 export const TAG_H = 22 // 囲みの種類の札の高さ
@@ -160,8 +163,23 @@ export interface LayoutOptions {
   breaks?: { repeat: boolean }
 }
 
-// 縦の線の位置と、図の左右の端。chars は矢印の字を折り返す字の数
-function columns(data: Sequence, heads: readonly { w: number }[], chars: number, texts: ReadonlyMap<string, string>) {
+// 1 本に付けた補足の字の幅: 行が REMARK_LINES までに収まる、いちばん狭い幅（字の数 chars までで収まらなければ、その幅）
+const fewLines = (caption: string, chars: number): number => {
+  for (let n = NARROWEST; n < chars; n++) {
+    const t = wrapped(caption, charsWidth(n))
+    if (t.lines.length <= REMARK_LINES) return t.w
+  }
+  return wrapped(caption, charsWidth(chars)).w
+}
+
+// 縦の線の位置と、図の左右の端。chars は矢印の字を折り返す字の数。remarkChars は、1 本に付けた補足のために間を広げるときの字の数（0 なら広げない）
+function columns(
+  data: Sequence,
+  heads: readonly { w: number }[],
+  texts: ReadonlyMap<string, string>,
+  chars: number,
+  remarkChars: number,
+) {
   const max = charsWidth(chars)
   const at = new Map(data.lifelines.map((l, i) => [l.id, i]))
   const gaps = heads.slice(1).map((h, i) => Math.max(COLUMN_MIN, ((heads[i]?.w ?? 0) + h.w) / 2 + COLUMN_GAP))
@@ -179,6 +197,15 @@ function columns(data: Sequence, heads: readonly { w: number }[], chars: number,
       const need = BAR_W / 2 + BAR_SHIFT * 2 + SELF_W + SELF_TEXT + w
       if (from < gaps.length) spans.push({ a: from, b: from + 1, need: need + BAR_W })
       else tail = Math.max(tail, need)
+    } else if (gaps.length > 0 && remarkChars > 0) {
+      const need = fewLines(s.caption, remarkChars) + REMARK_PAD_X * 2
+      const inner = from > 0 && from < gaps.length
+      const edge = (heads[from]?.w ?? 0) / 2
+      spans.push({
+        a: Math.max(0, from - 1),
+        b: Math.min(gaps.length, from + 1),
+        need: inner ? need + REMARK_CLEAR * 2 : need + REMARK_CLEAR - edge,
+      })
     }
   }
   for (const s of spans.sort((x, y) => x.b - x.a - (y.b - y.a))) {
@@ -204,8 +231,11 @@ export function layoutSequence(data: Sequence, { paper, grow, numbers, breaks }:
   const growing = grow !== NO_GROW
   const room = paper.w - MARGIN * 2
   const narrower = growing ? [] : TEXT_CHARS.slice(1)
-  let cols = columns(data, sizes, TEXT_CHARS[0], captions)
-  for (const chars of narrower) if (cols.width > room) cols = columns(data, sizes, chars, captions)
+  // 補足のために間を広げるのは、紙 1 枚の幅に収まる間だけ（右へ増える紙でも）。収まらなければ、補足は行を増やして縦に伸びる
+  let cols = columns(data, sizes, captions, TEXT_CHARS[0], TEXT_CHARS[0])
+  for (const n of [...TEXT_CHARS.slice(1), 0])
+    if (cols.width > room) cols = columns(data, sizes, captions, TEXT_CHARS[0], n)
+  for (const chars of narrower) if (cols.width > room) cols = columns(data, sizes, captions, chars, 0)
   const left = MARGIN + cols.side + Math.max(0, (room - cols.width) / 2)
   const right = left + cols.right
   const headH = Math.max(...sizes.map(s => s.h))
@@ -299,13 +329,19 @@ export function layoutSequence(data: Sequence, { paper, grow, numbers, breaks }:
     const b = cxOf.get(s.to ?? s.from) ?? a
     const over = a !== b
     const width = Math.abs(b - a) + REMARK_OVER * 2
-    const t = wrapped(s.caption, over ? width - REMARK_PAD_X * 2 : cols.max)
+    // 1 本に付けた補足は、両隣の縦の線にかからない所（端のライフラインなら、図の端まで）に収める
+    const i = heads.findIndex(h => h.id === s.from)
+    const before = heads[i - 1]
+    const after = heads[i + 1]
+    const from = before ? before.cx + REMARK_CLEAR : left
+    const to = after ? after.cx - REMARK_CLEAR : Math.max(right, a)
+    const alone = heads.length === 1 ? cols.max : Math.min(cols.max, to - from - REMARK_PAD_X * 2)
+    const t = wrapped(s.caption, over ? width - REMARK_PAD_X * 2 : alone)
     const w = over ? width : t.w + REMARK_PAD_X * 2
     const h = t.h + REMARK_PAD_Y * 2
     make(h)
-    // 端のライフラインの上の補足は、図の左右の端からはみ出さない所へ寄せる
-    const x = over ? Math.min(a, b) - REMARK_OVER : Math.max(MARGIN, Math.min(a - w / 2, Math.max(right, a) - w))
-    remarks.push({ id: s.id, x: over ? x : Math.min(x, a - 12), y, w, h, lines: t.lines })
+    const x = over ? Math.min(a, b) - REMARK_OVER : Math.max(from, Math.min(a - w / 2, to - w))
+    remarks.push({ id: s.id, x, y, w, h, lines: t.lines })
     y += h
     return y - h
   }

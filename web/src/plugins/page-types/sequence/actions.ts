@@ -218,8 +218,8 @@ export const STEP_MOVE = kit.defineAction({
   },
 })
 
-export const STEPS_WRAP = kit.defineAction({
-  id: "steps-wrap",
+export const STEP_WRAP = kit.defineAction({
+  id: "step-wrap",
   attach: ON_SEQUENCES,
   aiDescription:
     "Put steps that follow one another in the same place of a sequence diagram into a new loop, opt or alt, where they are (their ids stay). caption is how often or on what condition; an alt takes them into its first section, with that caption, and gets an empty second one. Returns the id of the new step in step.",
