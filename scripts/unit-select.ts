@@ -3,6 +3,7 @@
 //   matomezu の名前の import（test/added-plugins/tsconfig.json の paths）を辿り、変わったファイルに届くテストを選ぶ。
 //   test/rules の下は fs でリポジトリを読むので、辿れなくてもいつも流す。
 //   bun test のどのテストも読む物（preload とそこから辿れる物・設定と依存）が変われば、全部を流す
+//   （Windows だけで働く preload の scripts/test-cap.ts は数えない。取り込みの確かめは Linux で流れる）
 import { existsSync, readFileSync, statSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
 import { filesBelow, importsIn, moduleOf, repoPathsIn, slashed } from "./import-graph"

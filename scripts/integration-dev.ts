@@ -11,10 +11,10 @@
 //   bun scripts/integration-dev.ts --has <コミット>  そのコミットが 5301 に入ったか
 // integration で DB の版を上げるコミットが外されたあとは、写しが先の版のまま開けないことがある。そのときは --refresh で立て直す
 import { Database } from "bun:sqlite"
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs"
+import { cpSync, existsSync, mkdirSync, renameSync, rmSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { envPerFolder } from "./bun-env"
-import { DEV_HEAD } from "./dev-follow"
+import { runningHead, serverOf } from "./dev-resident"
 import { commonDir, git } from "./git-main"
 import { inSlice } from "./mem-cap"
 
@@ -65,25 +65,6 @@ function hasLine(has: Has, url: string, home: string): string {
   return `5301 に入っている: ${url}（画面は数秒遅れて作り直されるので、読み直して見る。初めてのブラウザは MATOMEZU_HOME=${home} ${join(home, "matomezu")} open で開く）`
 }
 
-// serverOf は、保管庫フォルダ home に立っている常駐の URL（立っていなければ空）
-function serverOf(home: string): string {
-  try {
-    const s = JSON.parse(readFileSync(join(home, "server.json"), "utf8")) as { url: string; pid: number }
-    process.kill(s.pid, 0)
-    return s.url
-  } catch {
-    return ""
-  }
-}
-
-const readHead = (home: string) => {
-  try {
-    return readFileSync(join(home, DEV_HEAD), "utf8").trim()
-  } catch {
-    return ""
-  }
-}
-
 const isAncestor = (dir: string, a: string, b: string) =>
   Bun.spawnSync(["git", "merge-base", "--is-ancestor", a, b], { cwd: dir }).exitCode === 0
 
@@ -107,8 +88,11 @@ if (import.meta.main) {
       console.error("bun scripts/integration-dev.ts --has <コミット>")
       process.exit(2)
     }
-    const url = serverOf(home)
-    const has = hasOf(url !== "", readHead(home), built => isAncestor(worktree, asked, built))
+    const server = serverOf(home)
+    const url = server?.url ?? ""
+    const has = hasOf(url !== "", server ? await runningHead(home, server) : "", built =>
+      isAncestor(worktree, asked, built),
+    )
     console.log(hasLine(has, url, home))
     process.exit(has === "in" ? 0 : 1)
   }
@@ -125,7 +109,7 @@ if (import.meta.main) {
     say(`worktree ${worktree} を作る`)
     git(main, "worktree", "add", "--detach", worktree, BRANCH)
   }
-  if (serverOf(home) !== "") {
+  if (serverOf(home)) {
     console.error(`5301 の常駐がもう立っている（${home}）。写し直すなら止めてから打つ`)
     process.exit(1)
   }

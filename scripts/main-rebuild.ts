@@ -18,7 +18,7 @@ import { homedir, tmpdir } from "node:os"
 import { join, relative, resolve } from "node:path"
 import { git, short } from "./git-main"
 import { goBuild } from "./go-build"
-import { inSlice } from "./mem-cap"
+import { residentInSlice } from "./mem-cap"
 import { type Options, run } from "./merge-queue"
 import { notGoPackage } from "./plugin-copy"
 import { stampPlugin } from "./plugin-stamp"
@@ -114,7 +114,7 @@ export async function replaceResident(
   how: How = {
     build: out => goBuild({ out, cwd: main, stdio: "ignore" }),
     // 開発の常駐はセッションの枠の中で起こす（scripts/mem-cap.ts。呼んだ側の枠を継がないように）
-    wrap: cmd => inSlice(cmd, "sessions"),
+    wrap: cmd => residentInSlice(cmd),
   },
 ): Promise<{ said: string; placed: boolean }> {
   if (portOf(addr) === "")
