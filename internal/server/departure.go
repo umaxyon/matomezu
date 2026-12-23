@@ -3,7 +3,7 @@ package server
 // 外れた参加者の記録: 参加者のレコードがアクションで消えたとき（受け入れで別の会話に替えた・利用者が外した・セッションが終わったと見た・要求を断った・キャンセルした）、
 // その会話に伝えるまで、参加者の id とセッション id で引ける記録を持つ。置き場所に残すので、常駐や MCP が起動し直しても（--resume など）伝わる。
 // 伝えるのは、その参加者の id を名乗る呼び出しの結果か、そのセッションのターンの始まりのフック（talked）か、そのセッション id を運ぶ呼び出しの結果の、先に来た方の 1 度だけ。
-// サブエージェントの呼び出しだと分かるときは、会話に伝えるまでは、サブエージェントごとに別に 1 度ずつ伝え、会話には数えない。会話から会話へ移った参加者は、移った先の会話だけに伝える。
+// サブエージェントの呼び出しだと分かるときは、会話に伝えるまでは、サブエージェントごとに別に 1 度ずつ伝え、会話には数えない。参加者が移る前にいた会話には伝えない。
 // ワークルームから外れた会話には、次のターンの始まりのフックで、外れたと分かるセッション名も 1 度だけ書かせる
 
 import (
@@ -20,7 +20,7 @@ import (
 // departure は、外れた参加者 1 人の記録
 type departure struct {
 	Participant   string   `json:"participant"`
-	Sessions      []string `json:"sessions,omitempty"` // 結ばれていたセッション id と、送り先エッジのセッション id（空は省く。会話から会話へ移った参加者は、移った先の会話のセッション id だけ）
+	Sessions      []string `json:"sessions,omitempty"` // 結ばれていたセッション id と、送り先エッジのセッション id（空と、参加者が移る前にいた会話は省く）
 	Workroom      string   `json:"workroom,omitempty"` // 入っていたワークルームの名前（要求中は空）
 	Why           string   `json:"why"`                // departTaken など
 	At            string   `json:"at"`
@@ -118,15 +118,11 @@ func (h *Hub) noteDepartures(leaving map[string]participantRecord, rooms map[str
 }
 
 // addDepartureHeld は、外れた参加者の記録 d に、常駐だけが持っていた記録 n のセッション id を入れて足し、足したかを返す（置き場所には書かない。h.mu を持って呼ぶ）。
-// 会話から会話へ移った参加者は、移った先の会話だけを入れる: 移ったあとも送り先エッジは前の会話を指すことがあり、開き直した前の会話が 1 度だけの知らせを使ってしまう。
+// 参加者が移る前にいた会話は入れない: 移ったあとも送り先エッジは前の会話を指すことがあり、開き直した前の会話が 1 度だけの知らせを使ってしまう。
 // その会話がどれも参加（要求）中なら足さない。同じ参加者と同じ会話の前の記録は、新しい記録に置き換える
 func (h *Hub) addDepartureHeld(d departure, n participantNote) bool {
-	sessions := []string{n.SessionID}
-	if !n.Moved {
-		sessions = append(sessions, n.WakeSession)
-	}
-	for _, session := range sessions {
-		if session != "" && !slices.Contains(d.Sessions, session) {
+	for _, session := range []string{n.SessionID, n.WakeSession} {
+		if session != "" && !slices.Contains(d.Sessions, session) && !slices.Contains(n.LeftSessions, session) {
 			d.Sessions = append(d.Sessions, session)
 		}
 	}
