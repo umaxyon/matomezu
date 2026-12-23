@@ -288,14 +288,14 @@ func (h *Hub) performHeld(p Perform) (Performed, []pendingReceive, error) {
 }
 
 // performInputs は、バルク in.Actions を行う前に、エンジンへ渡すページ・フォルダ・アノテーション・レコード・番号の表を in に入れる（h.mu を持って呼ぶ）。
-// アクションごとに要るブック（レコードが対象なら引数から答えた読むだけのブック、宛先があればそのブック）の和と、そのアノテーションと、それらのブックから書庫の一番上までのフォルダを渡す。
+// アクションごとに要るブック（レコードが対象なら引数から答えた読むだけの物、宛先があればそのブック）の和と、そのアノテーションと、それらのブックから書庫の一番上までのフォルダを渡す。
 // 宛先がブックに入っていないページなら、そのページ（バインダの中なら、そのバインダと中のページの全部）と、そのアノテーションと、そこから書庫ホームまでのフォルダを渡す。
 // 一覧のアクション（宛先が無く、レコードが対象でない）か、宛先がブックの外のバインダのアクションか、0 番目でなく宛先が置き場所に無い（バルクの前のアクションが作ったページなど）アクションを含むなら、
 // 全部のブックと、ブックに入っていないページとバインダの全部（ゴミ箱の中の物も）と、アノテーションの全部と、書庫ホーム・ゴミ箱・フォルダ・バックヤードの全部
 // （バックヤードは、バックヤードにまだ無いブックを作って置くアクションのため）
 func (h *Hub) performInputs(in *engine.Input) error {
 	all := false
-	names := 0     // 書庫から名前だけを読むアクションの数（バルクの全部がそうなら、ページはページメタだけの行で渡す）
+	names := 0     // 書庫からページメタだけを読むアクションの数（バルクの全部がそうなら、ページはページメタだけの行で渡す）
 	yards := false // レコードが対象のアクションがある（フォローステップがバックヤードの中のブックを引くので、バックヤードの行も渡す）
 	books := []string{}
 	entries := []string{} // 宛先のページがブックに入っていないときの、渡すエントリ（そのページか、それを持つバインダ）
@@ -304,6 +304,24 @@ func (h *Hub) performInputs(in *engine.Input) error {
 	add := func(id string) {
 		if id != "" && !slices.Contains(books, id) && !h.inUnreadable(id) {
 			books = append(books, id)
+		}
+	}
+	// 読むだけの物: ブックか、ブックの中の物ならそのブック。ブックに入っていなければ、そのバインダか、そのページ（バインダの中なら、そのバインダ）
+	addEntry := func(id string) {
+		book := id
+		if !h.hasBook(id) {
+			book = h.bookOfEntry(id)
+		}
+		if book != "" {
+			add(book)
+			return
+		}
+		e := id
+		if !h.binderNotInBook(id) {
+			e = h.entryNotInBook(id)
+		}
+		if e != "" && !slices.Contains(entries, e) {
+			entries = append(entries, e)
 		}
 	}
 	for i, step := range in.Actions {
@@ -316,15 +334,17 @@ func (h *Hub) performInputs(in *engine.Input) error {
 			all = true
 		}
 		h.counterInputs(in, needs)
-		switch {
-		case needs.Names:
+		if needs.Names {
 			names++
+		}
+		switch {
 		case needs.Subject != "":
-			for _, id := range needs.Books {
-				add(id)
+			for _, id := range needs.Entries {
+				addEntry(id)
 			}
 			h.recordInputs(in, needs, step.On)
 			yards = true
+		case needs.Names:
 		case step.On == nil:
 			all = true
 		case step.On.Subject != "":

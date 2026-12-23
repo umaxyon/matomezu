@@ -5,6 +5,7 @@ import { expect, test } from "bun:test"
 import { AI, USER } from "../../../web/src/core/actor"
 import { pagesOf } from "../../../web/src/core/book"
 import { NO_CONTROL_CENTER } from "../../../web/src/core/def/action"
+import type { Library } from "../../../web/src/core/folders"
 import { performIn } from "../../../web/src/core/perform-world"
 import { readerOf, sourceOf } from "../../../web/src/core/record-source"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
@@ -164,12 +165,12 @@ test("反映と結果を残すのは利用者だけ。送るのは AI もでき�
   expect(settle).toMatchObject({ ok: false })
 })
 
-test("送るときに読むのは、引数 book のブック 1 冊だけ（readsBooks）。送ると AI 編集チケットを作り、結果を残すと閉じる・失敗にする", () => {
+test("送るときに読むのは、引数 book のブック 1 冊だけ（readsLibrary）。送ると AI 編集チケットを作り、結果を残すと閉じる・失敗にする", () => {
   const { store, send, one, rename, mail } = ready()
   const s = store.state.getState()
   const def = CORE_CATALOG.actions.get(SEND)
-  expect(def?.readsBooks?.({ book: "b1" } as never)).toEqual(["b1"])
-  // 読んだブックを見張る: ほかのブックは ctx.books に入らない
+  expect(def?.readsLibrary?.({ book: "b1" } as never, CORE_CATALOG as never)).toEqual(["b1"])
+  // 読んだブックを見張る: ほかのブックは ctx.library に入らない
   const seen: string[][] = []
   const watching = {
     ...CORE_CATALOG,
@@ -179,8 +180,8 @@ test("送るときに読むのは、引数 book のブック 1 冊だけ（reads
         SEND,
         {
           ...def,
-          run: (now: never, args: never, ctx: { books?: Record<string, unknown> }) => {
-            seen.push(Object.keys(ctx.books ?? {}))
+          run: (now: never, args: never, ctx: { library?: Library }) => {
+            seen.push(Object.values(ctx.library?.folders ?? {}).flatMap(f => (f.folderRole === "book" ? [f.id] : [])))
             return (def as { run: (...a: unknown[]) => unknown }).run(now, args, ctx)
           },
         },

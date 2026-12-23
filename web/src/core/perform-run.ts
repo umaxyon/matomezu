@@ -218,7 +218,7 @@ const DELEGATED_TARGETS: readonly ActionTarget[] = ["book", "page"]
 function delegateOf(ctx: ActionContext): ActionDelegate {
   const {
     permittedPages: _pages,
-    books: _books,
+    library: _library,
     records: _records,
     keys: _keys,
     record: _record,

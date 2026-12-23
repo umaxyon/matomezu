@@ -12,6 +12,7 @@ import { USER } from "../../../core/actor"
 import { pagesOf } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { type ActionContext, actionIdShape, type RunContext } from "../../../core/def/action"
+import { bookOf } from "../../../core/folders-books"
 import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
 import { versionsUsed } from "../../../core/page-versions"
@@ -76,7 +77,7 @@ function carry(
   ctx: RunContext,
   tried: boolean,
 ): { after: Book } | { declined: string } {
-  const { actor: _, books: __, records: ___, number: ____, ...rest } = ctx
+  const { actor: _, library: __, records: ___, number: ____, ...rest } = ctx
   const user: ActionContext = { ...rest, actor: USER }
   let after = book
   for (const [i, c] of changes.entries()) {
@@ -155,7 +156,7 @@ export const PROPOSAL_SEND = kit.defineAction({
   target: MAIL.id,
   reads: (_, actor) => readsMailSender(actor),
   // 読むのは、変えるブック 1 冊だけ
-  readsBooks: args => [args.book],
+  readsLibrary: args => [args.book],
   args: z.strictObject({
     from: z.string().trim().min(1).max(40),
     title: ProposalSchema.shape.title,
@@ -167,7 +168,7 @@ export const PROPOSAL_SEND = kit.defineAction({
   argsShapeFor: (args, catalog) => z.looseObject({ changes: changesIdShape(args, catalog) }),
   run: (now, args, ctx) => {
     if (now !== NO_RECORD) return { declined: "this sends a new mail: leave on out" }
-    const book = ctx.books?.[args.book]
+    const book = ctx.library && bookOf(ctx.library, args.book)
     if (!book) return { declined: "there is no book with that id (see list_books)" }
     const carried = carry(book, args.changes, ctx, true)
     if ("declined" in carried) return carried

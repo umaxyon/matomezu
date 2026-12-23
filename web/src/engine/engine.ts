@@ -629,8 +629,8 @@ const settingsForAI = (catalog: CoreCatalog, settings: Settings): Settings => ({
   args,
 ) => actionIdPathsOf(assembled, action, args)
 
-// アクションを行うのに常駐が渡す物: 対象の種類（レコードが対象でなければ null）と、読むだけのブックの id（アクションの readsBooks が引数 args〈JSON〉から答えた物。
-// 引数が形に合わなければ空）と、書庫からは名前だけを読むか（names。そうならページはページメタだけの行で渡せる）。常駐が、行う前にどのレコードとブックを渡すかを決めるのに引く
+// アクションを行うのに常駐が渡す物: 対象の種類（レコードが対象でなければ null）と、中身を読む物の id（entries。アクションの readsLibrary が引数 args〈JSON〉から答えた並び。
+// 引数が形に合わなければ空）と、書庫からはページメタだけを読むか（names。そうならページはページメタだけの行で渡せる）。常駐が、行う前にどのレコードとページを渡すかを決めるのに引く
 ;(globalThis as { matomezuActionNeeds?: (action: string, args: string) => string }).matomezuActionNeeds = (
   action,
   args,

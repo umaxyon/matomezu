@@ -1,0 +1,40 @@
+// レコードが対象のアクションが、書庫から読むだけの物（定義の readsLibrary が答えた物）を、ctx.library に渡す形にする
+
+import type { CoreCatalog } from "./core-catalog"
+import type { LibraryRead } from "./def/action"
+import { containedRefsOf, type Folder, type Library, type PageRow, pageMetaRowOf } from "./folders"
+import { foldersOver } from "./folders-tree"
+import { libraryWithoutHiddenOf } from "./hidden-library"
+
+// アクション id が引数 args で書庫から読む物（readsLibrary を書いていないか、引数が形に合わなければ undefined）
+export function libraryReadOf(catalog: CoreCatalog, id: string, args: unknown): LibraryRead | undefined {
+  const action = catalog.actions.get(id)
+  if (!action?.readsLibrary) return undefined
+  const parsed = action.args.safeParse(args)
+  if (!parsed.success) return undefined
+  return (action.readsLibrary as (args: unknown, catalog: CoreCatalog) => LibraryRead)(parsed.data, catalog)
+}
+
+// 書庫 library のうち、read が答えた物だけの書庫。"meta" なら、窓と常駐で同じ物が見えるように、持っている中身も落とす
+export function libraryRead(library: Library, read: LibraryRead): Library {
+  if (read === "meta") {
+    const { pages, folders } = libraryWithoutHiddenOf(library)
+    return { pages: Object.fromEntries(Object.entries(pages).map(([id, row]) => [id, pageMetaRowOf(row)])), folders }
+  }
+  const pages: Record<string, PageRow> = {}
+  const folders: Record<string, Folder> = {}
+  const add = (id: string) => {
+    const page = library.pages[id]
+    if (page) pages[id] = page
+    const folder = library.folders[id]
+    if (!folder || folders[id]) return
+    folders[id] = folder
+    if (folder.folderRole === "book" || folder.folderRole === "binder")
+      for (const ref of containedRefsOf(folder)) if (ref.kind !== "reference") add(ref.id)
+  }
+  for (const id of read) {
+    add(id)
+    for (const over of foldersOver(library.folders, id)) folders[over.id] ??= over
+  }
+  return { pages, folders }
+}

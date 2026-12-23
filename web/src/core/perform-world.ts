@@ -5,7 +5,6 @@ import type { BookAnnotationsOf } from "./book-annotation"
 import type { CoreCatalog } from "./core-catalog"
 import {
   type ActionContext,
-  type ActionDef,
   type ActionOn,
   type ActionTarget,
   type AIEditTicketChange,
@@ -31,7 +30,7 @@ import {
   permissionFoldersOf,
 } from "./folders-tree"
 import { idInText } from "./id-in-text"
-import type { Books } from "./library"
+import { libraryRead, libraryReadOf } from "./library-read"
 import { ARGS_BYTES_MAX, jsonOver, pageGrewPastLimits, recordGrewPastLimit } from "./limits"
 import { brokenRecipient } from "./mediator"
 import { stampVersions } from "./page-versions"
@@ -162,10 +161,8 @@ function unheldFor(
     return unheldIn(world, bookIdOf(world.folders, page) ?? page)
   }
   if (target === undefined || !isRecordTarget(catalog, target)) return []
-  const action = catalog.actions.get(id)
-  const parsed = action?.readsBooks ? action.args.safeParse(args) : undefined
-  if (!action?.readsBooks || !parsed?.success) return []
-  return (action.readsBooks as (args: unknown) => readonly string[])(parsed.data).flatMap(b => unheldIn(world, b))
+  const read = libraryReadOf(catalog, id, args)
+  return read === undefined || read === "meta" ? [] : read.flatMap(b => unheldIn(world, b))
 }
 
 // on.record に指した id のレコードが無いときの断り: どの種類のどの id が無いか。AI に見える種類なら、直し方（一覧の引き方）と種類の説明（id が何の id か）も
@@ -491,7 +488,7 @@ function numbering(world: World, ctx: ActionContext, id: string) {
 }
 
 // レコードが対象のアクションを行う: on の record のレコード（無ければ新しく作る）を渡し、宛先と、run が返したほかのレコード（同じ種類か writes の種類）を変えた結果を返す。
-// 作るレコードの id は今ある id と重ならない。readsBooks を書いたアクションには、引数が答えた id のブックだけを ctx.books に渡す
+// 作るレコードの id は今ある id と重ならない。readsLibrary を書いたアクションには、答えた物だけを ctx.library に渡す
 function performRecord(
   world: World,
   target: string,
@@ -517,7 +514,7 @@ function performRecord(
     records: read.records,
     keys: read.keys,
     record: read.record,
-    ...(action?.readsBooks ? { books: booksRead(world, action, args) } : {}),
+    ...(action?.readsLibrary ? { library: libraryRead(world, libraryReadOf(ctx.catalog, id, args) ?? []) } : {}),
     ...(def?.numbered ? { number: (scope: string) => numberIn(target, scope) } : {}),
     ...numberOf,
   }
@@ -548,19 +545,6 @@ function performRecord(
     ...(done.payloads ? { payloads: done.payloads } : {}),
     ...(done.refreshRequest ? { refreshRequest: done.refreshRequest } : {}),
   }
-}
-
-// アクション action が引数 args から答えた、読むだけのブック（world にあるブックだけ。引数が形に合わなければ無し）
-function booksRead(world: World, action: ActionDef, args: unknown): Books {
-  const parsed = action.args.safeParse(args)
-  if (!parsed.success || !action.readsBooks) return {}
-  const ids = (action.readsBooks as (args: unknown) => readonly string[])(parsed.data)
-  return Object.fromEntries(
-    ids.flatMap(id => {
-      const book = bookOf(world, id)
-      return book ? [[id, book]] : []
-    }),
-  )
 }
 
 // 認可ステップが読む、状態 world のレコードの読み口と書庫のフォルダ（アクションの文脈に、core の中だけで引く鍵で持たせる）
