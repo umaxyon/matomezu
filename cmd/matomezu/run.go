@@ -246,6 +246,9 @@ func (r runPlace) notify(event, session string) {
 	_ = ptyrun.Notify(ctx, r.socket, ptyrun.Event(event), session, r.host)
 }
 
+// away は、利用者が端末の前にいないと matomezu run が分かるか（中でない・答えない・分からないなら偽）
+func (r runPlace) away() bool { return r.socket != "" && runHello(r.socket).Away }
+
 // clears は、matomezu run が会話を空にしてから文を打てるか（AI のプログラムがたどれないときは、その会話の物と言えないので空にしない）
 func (r runPlace) clears() bool {
 	return r.host != "" && slices.Contains(r.can, ptyrun.CanClear)

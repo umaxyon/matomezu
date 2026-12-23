@@ -329,6 +329,9 @@ func (codexContextUseCmd) Run() error {
 	hook.ChecksReplies = true
 	hook.Effort = codexprogram.Effort(hook.TranscriptPath)
 	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
+	if hook.HookEventName == codexprogram.PermissionRequestName {
+		codexPermission(hook, run)
+	}
 	// ファイルを編集したあと: 編集先の worktree を知らせ、答えの文を AI に渡す（Codex には編集の前に文を渡すフックが無い）
 	if hook.HookEventName == "PostToolUse" && hook.ToolName == codexprogram.ApplyPatchName {
 		if notice := worktreeEditNotice(hook, codexprogram.PatchPaths(hook.ToolInput), runningAPI("api/ai/worktree-edit")); notice != "" {
@@ -340,6 +343,34 @@ func (codexContextUseCmd) Run() error {
 	}
 	return nil
 }
+
+// codexPermissionWait は、許可を求めたフックが、利用者が画面で答えるのを待つ上限（Codex がフックを待つ、初めの 600 秒より短く。延ばすとフックの定義が変わり、利用者が承認し直すことになる）
+const codexPermissionWait = 570 * time.Second
+
+// codexPermission は、許可を求めたフックで、利用者が画面で答えるのを待ち、その答えを Codex に返す。
+// Codex は、フックが終わるまで端末に問いを出さないので、待つのは、利用者が端末の前にいないと matomezu run が分かる間だけ
+func codexPermission(hook hookInput, run runPlace) {
+	call, ok := codexprogram.PermissionCall(hook.ToolName, hook.ToolInput)
+	if !ok || !run.away() {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), codexPermissionWait)
+	defer cancel()
+	go func() {
+		// 利用者が端末に戻ったら、待つのをやめる（Codex が端末に問いを出す）
+		for run.away() {
+			time.Sleep(codexAwayEvery)
+		}
+		cancel()
+	}()
+	if waitPermission(ctx, os.Stdout, hook, call, permissionAPI()) {
+		// 端末に問いは出ない。matomezu run に、キーを問いへの答えと見るのをやめさせる
+		run.notify(codexprogram.RunEventTool, hook.SessionID)
+	}
+}
+
+// codexAwayEvery は、利用者が端末に戻ったかを matomezu run に訊く間
+const codexAwayEvery = 300 * time.Millisecond
 
 // codexContextUse は、Codex の会話の記録（rollout）から、今のコンテキストの量と上限を読む（codexprogram の context.go）
 func codexContextUse(hook hookInput) (aiwire.ContextUse, bool) {
