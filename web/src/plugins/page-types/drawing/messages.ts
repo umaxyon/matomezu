@@ -2,6 +2,24 @@
 import { defineMessages } from "../../../plugin-api"
 
 export const DRAWING_MESSAGES = defineMessages({
+  "AWS serverless API": { en: "AWS serverless API", ja: "AWS のサーバーレス API" },
+  "To trace an API request from the client to storage": {
+    en: "To trace an API request from the client to storage",
+    ja: "API へのリクエストをクライアントからデータの保存まで追うとき",
+  },
+  "AWS web app with a VPN": { en: "AWS web app with a VPN", ja: "VPN で社内とつなぐ AWS の Web アプリ" },
+  "To show a web app across two zones and its connection to a data center": {
+    en: "To show a web app across two zones and its connection to a data center",
+    ja: "2 つのゾーンで動く Web アプリと社内データセンターの接続を見せるとき",
+  },
+  Client: { en: "Client", ja: "クライアント" },
+  Users: { en: "Users", ja: "利用者" },
+  "Tokyo Region": { en: "Tokyo Region", ja: "東京リージョン" },
+  "Public subnet": { en: "Public subnet", ja: "パブリックサブネット" },
+  "Private subnet": { en: "Private subnet", ja: "プライベートサブネット" },
+  Primary: { en: "Primary", ja: "主系" },
+  Standby: { en: "Standby", ja: "待機系" },
+  "Data center": { en: "Data center", ja: "社内データセンター" },
   "How a system is built": { en: "How a system is built", ja: "仕組みの構成" },
   "To show what a system is made of and what passes between its parts": {
     en: "To show what a system is made of and what passes between its parts",

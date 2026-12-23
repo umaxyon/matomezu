@@ -1,6 +1,7 @@
 // 図面のページのタイプ: ページを持ち、ページごとに紙を置き、紙の上にアイテム（形と、形どうしを結ぶ線）を置く。見た目（テーマと紙の色）は base の設定の項目で変えられる
 import { DIAGRAM_THEME_TYPE, edgesFit, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
 import { COMPARE_OPTIONS_EXAMPLE, SYSTEM_EXAMPLE, TALK_WITH_NUMBERS_EXAMPLE, USECASE_EXAMPLE } from "./examples"
+import { AWS_API_EXAMPLE, AWS_WEB_EXAMPLE } from "./examples-aws"
 import { CLASS_EXAMPLE, ER_EXAMPLE } from "./examples-class-er"
 import { kit } from "./kit"
 
@@ -40,6 +41,8 @@ export const DRAWING = kit.definePageType({
   title: "Drawing",
   examples: [
     SYSTEM_EXAMPLE,
+    AWS_API_EXAMPLE,
+    AWS_WEB_EXAMPLE,
     USECASE_EXAMPLE,
     COMPARE_OPTIONS_EXAMPLE,
     TALK_WITH_NUMBERS_EXAMPLE,
