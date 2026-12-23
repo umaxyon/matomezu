@@ -644,8 +644,12 @@ export const PT_BR_BASE = {
   "@matomezu/base:{n} more": "Mais {n}",
   "@matomezu/base:Scrap": "Recorte",
   "@matomezu/base:Cut out a scrap": "Fazer um recorte",
+  "@matomezu/base:Could not cut out the scrap": "Não foi possível fazer o recorte",
   "@matomezu/base:Cut out a scrap…": "Fazer um recorte…",
   "@matomezu/base:Remove a scrap": "Remover um recorte",
+  "@matomezu/base:Could not change the variable page setting":
+    "Não foi possível alterar a configuração de página variável",
+  "@matomezu/base:Could not remove the scrap": "Não foi possível remover o recorte",
   "@matomezu/base:Look at the scrap": "Ver o recorte",
   "@matomezu/base:It is not a kind of file that can be placed": "Não é um tipo de arquivo que possa ser colocado",
   "@matomezu/base:It could not be made": "Não foi possível criá-lo",
