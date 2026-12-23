@@ -65,3 +65,23 @@ func TestOwnServer(t *testing.T) {
 		t.Error("no shared daemon: want true")
 	}
 }
+
+// ほかのアプリに会話を出す app-server だけに当たり、端末の Codex には当たらない
+func TestServesApp(t *testing.T) {
+	for _, c := range []struct {
+		args []string
+		want bool
+	}{
+		{nil, false},
+		{[]string{"codex"}, false},
+		{[]string{"codex", "--no-daemon", "resume"}, false},
+		{[]string{"/opt/app-server/codex", "resume"}, false},
+		{[]string{"codex", "app-server", "--listen", "unix://", "--managed-daemon"}, false},
+		{[]string{"codex", "app-server"}, true},
+		{[]string{"codex", "-c", "features.x=true", "app-server", "--analytics-default-enabled"}, true},
+	} {
+		if got := ServesApp(c.args); got != c.want {
+			t.Errorf("%q: %v", c.args, got)
+		}
+	}
+}
