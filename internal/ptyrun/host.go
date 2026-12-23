@@ -41,7 +41,7 @@ type runner struct {
 	settled int
 	// refusal は、会話のクリアかコンパクトのコマンドを打ったあとの出力に、その断りが出たかを見る
 	refusal textWatch
-	// screen は、opts.PromptShown があるときの、利用者の端末に出ている画面の写し（無ければ nil）
+	// screen は、opts.PromptShown があるときと slow のときの、利用者の端末に出ている画面の写し（無ければ nil）
 	screen *screen
 	// slow は、文が 1 字ずつのキーとして届き、読み終えるまで Enter が改行になりうる疑似端末か（Windows）
 	slow bool
@@ -553,7 +553,7 @@ func (h *runner) paste(text string, turn bool) error {
 	return err
 }
 
-// newlines は、slow のとき、文の改行を、中の AI のプログラムが改行と読むキーに直す（opts.Newline。貼り付けの括弧が届かないので、改行のままだと消えるか、送られる）
+// newlines は、slow のとき、文の改行を、中の AI のプログラムが改行と読むキーに直す（opts.Newline。キーを 1 つずつ読むプログラムには貼り付けの括弧が届かず、改行のままだと消えるか、送られる。空なら、改行のままで読める）
 func (h *runner) newlines(text string) string {
 	if !h.slow || h.opts.Newline != NewlineShiftEnter {
 		return text

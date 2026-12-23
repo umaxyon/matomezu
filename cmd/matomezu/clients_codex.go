@@ -208,7 +208,7 @@ func (c codexWatchCmd) watch() *watchCmd {
 		look.sessions = func() []string { return codexStillOpen(c.Host, c.Opened) }
 		look.endWithHost = codexsessionend.WatchInRun() == codexsessionend.Program
 	}
-	return &watchCmd{Host: c.Host, MaxNotice: ptyrun.MaxNotice, Deliver: codexDeliver(), Opened: look}
+	return &watchCmd{Host: c.Host, MaxNotice: typedMost(), Deliver: codexDeliver(), Opened: look}
 }
 
 // codexStillOpen は、会話を 1 つずつしか持たない Codex のプロセス host が、起動のときに開き直した会話 session を今も開いていれば、その id
