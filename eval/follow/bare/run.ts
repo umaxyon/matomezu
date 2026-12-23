@@ -159,6 +159,7 @@ async function runOnce(play: Play, name: string, binary: string, n: number, chec
       if (play.wording) await user.wording(play.wording.texts)
       if (play.toggle) await user.switchForTrial(play.toggle, p.client === "agy" ? "agy" : p.client === "codex" ? "Codex" : "Claude", p.model)
     } else if (!play.modelTrial) await user.open(play.project)
+    if (play.workflowTrial) await user.wording({ build: play.workflowTrial.text })
     const deadline = t0 + play.minutes * 60_000
 
     // 画面の問いを進める。進めたら true
@@ -248,8 +249,8 @@ async function runOnce(play: Play, name: string, binary: string, n: number, chec
     }
     if (checkOnly) {
       result.end = "checked"
-    } else if (play.modelTrial) {
-      const trial = await runModelTrial(lab, user, async () => { for (const s of seats) await pressed(s) }, log)
+    } else if (play.modelTrial || play.workflowTrial) {
+      const trial = await runModelTrial(lab, user, async () => { for (const s of seats) await pressed(s) }, log, play.workflowTrial)
       const run = trial.result.runs[0]
       Object.assign(result, { end: "closed", trial, grade: run?.interrupted
         ? { outcome: "invalid", reasons: [run.interrupted] }
@@ -473,12 +474,12 @@ const setup = new Map(names.map(name => {
   const p = registry.get(name)!
   return [name, conditions(p, play, product, p.version())]
 }))
-const path = join(import.meta.dir, "../results", play.modelTrial ? "model-trial-v1.jsonl" : play.wording ? "wording-v1.jsonl" : play.scenario ? "workflow-v1.jsonl" : "bare.jsonl")
+const path = join(import.meta.dir, "../results", play.modelTrial ? "model-trial-v1.jsonl" : play.workflowTrial ? "workflow-trial-v1.jsonl" : play.wording ? "wording-v1.jsonl" : play.scenario ? "workflow-v1.jsonl" : "bare.jsonl")
 const rows: Row[] = resume && existsSync(path) ? read(path).trim().split("\n").filter(Boolean).map(l => JSON.parse(l)) : []
 const cache = join(STATE, ".cache", product)
 mkdirSync(cache, { recursive: true })
 const binary = await ensureBinary(cache, args.includes("--rebuild"))
-const screen = play.scenario || play.modelTrial ? await ensureScreen(cache, args.includes("--rebuild")) : undefined
+const screen = play.scenario || play.modelTrial || play.workflowTrial ? await ensureScreen(cache, args.includes("--rebuild")) : undefined
 const attempts = args.includes("--no-retry") ? 1 : 2
 const check = args.includes("--check")
 for (let n = 1; n <= times; n++) {
@@ -492,7 +493,7 @@ for (let n = 1; n <= times; n++) {
         return
       }
       const summary = play.scenario ? { key: r.key, conditions: r.conditions, measurement: r.measurement, evidence: r.evidence, condition: r.condition, play: r.play, program: name, client: r.client, permission: r.permission, capabilities: r.capabilities, version: r.version, model: r.model, models: r.models, effort: r.effort, commit: r.commit, grade: r.grade, tokens: r.tokens }
-        : play.modelTrial ? { key: r.key, conditions: r.conditions, program: name, client: r.client, version: r.version, model: r.model, models: r.models, effort: r.effort, commit: r.commit, grade: r.grade, trial: r.trial, error: r.error, tokens: r.tokens }
+        : play.modelTrial || play.workflowTrial ? { key: r.key, conditions: r.conditions, program: name, client: r.client, version: r.version, model: r.model, models: r.models, effort: r.effort, commit: r.commit, grade: r.grade, trial: r.trial, error: r.error, tokens: r.tokens }
         : r
       appendFileSync(path, JSON.stringify(summary) + "\n")
       rows.push(summary as unknown as Row)
