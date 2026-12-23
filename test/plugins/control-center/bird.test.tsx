@@ -248,5 +248,5 @@ test("断られて止まった起きた鳥は、右上に「!」の吹き出し�
   )
   const bird = container.querySelector("[data-asleep]")
   if (bird) fireEvent.pointerEnter(bird)
-  expect(document.body.textContent).toContain("自動モードに断られて停止AI の端末で許せます")
+  expect(document.body.textContent).toContain("自動モードに断られて停止AI端末を確認下さい")
 })

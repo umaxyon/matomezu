@@ -11,9 +11,10 @@
 // 丸に乗せると、数と、渡すには AI に声をかければよいこと（AI の UI が端末かデスクトップのアプリかで言い分ける）を出す。
 // 空室は中が空の点線の丸。様子が分からなければ（ビジターの窓）何も出さない
 
+import type { ReactNode } from "react"
 import { useMessages } from "../../../plugin-api/ui"
 import { NOT_STALLED, type WorkroomRow } from "../../base"
-import { AdminCrown, BirdFaceView, Tip, useAliveNow, useStalledMinutes } from "../../base/ui"
+import { AdminCrown, BirdFaceView, PermissionBalloon, Tip, useAliveNow, useStalledMinutes } from "../../base/ui"
 import { kit } from "../kit"
 import styles from "./Bird.module.css"
 
@@ -31,17 +32,37 @@ const ANSWER_AT = {
   desktop: "Answer in the AI's app",
   other: "Answer the AI",
 } as const
-const ALLOW_AT = {
-  terminal: "You can allow it in the AI's terminal",
-  desktop: "You can allow it in the AI's app",
-  other: "You can allow it where the AI runs",
+const CHECK_AT = {
+  terminal: "Check the AI's terminal",
+  desktop: "Check the AI's app",
+  other: "Check the AI",
 } as const
 const byUi = <T,>(aiUi: WorkroomRow["aiUi"], texts: { terminal: T; desktop: T; other: T }): T =>
   aiUi === "terminal" ? texts.terminal : aiUi === "desktop" ? texts.desktop : texts.other
 
+// 鳥に「!」を出すとき（自動判定の断りで止まっていて、眠っておらず、許可も待っていない）の説明（出さなければ undefined）
+function useDeniedText(row: WorkroomRow): string | undefined {
+  const t = useMessages(kit)
+  const alive = useAliveNow(row)
+  return row.state === "ready" && row.toolDenied && alive && !row.stalled && !row.askingPermission
+    ? `${t("Stopped: auto mode refused it")}\n${t(byUi(row.aiUi, CHECK_AT))}`
+    : undefined
+}
+
+// 鳥に重ねる、押せる「?」（許可の問い）と「!」（自動判定の断り）
+export function BirdBalloon({ row, children }: { row: WorkroomRow; children: ReactNode }) {
+  const denied = useDeniedText(row)
+  return (
+    <PermissionBalloon row={row} {...(denied && { denied })}>
+      {children}
+    </PermissionBalloon>
+  )
+}
+
 export function Bird({ row, size = BIRD_SIZE }: { row: WorkroomRow; size?: number }) {
   const alive = useAliveNow(row)
   const stalledMinutes = useStalledMinutes(row)
+  const denied = useDeniedText(row)
   const t = useMessages(kit)
   if (row.state === "unknown") return null
   if (row.state === "empty")
@@ -50,7 +71,6 @@ export function Bird({ row, size = BIRD_SIZE }: { row: WorkroomRow; size?: numbe
   const asleep = row.state === "ready" && (!alive || stalled)
   const ended = asleep && !stalled && row.wake === "ended"
   const asking = row.state === "ready" && !asleep && row.askingPermission
-  const denied = row.state === "ready" && !asleep && !asking && row.toolDenied
   const idle = row.state === "ready" && !asleep && row.activity === "idle" && !row.admin
   const waiting = row.state === "ready" ? row.waitingWakes : 0
   const bird = (
@@ -107,7 +127,7 @@ export function Bird({ row, size = BIRD_SIZE }: { row: WorkroomRow; size?: numbe
       {bird}
     </Tip>
   ) : denied ? (
-    <Tip text={`${t("Stopped: auto mode refused it")}\n${t(byUi(row.aiUi, ALLOW_AT))}`} align="start">
+    <Tip text={denied} align="start">
       {bird}
     </Tip>
   ) : (

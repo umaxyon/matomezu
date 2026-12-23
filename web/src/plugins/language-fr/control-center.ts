@@ -58,9 +58,9 @@ export const FR_CONTROL_CENTER = {
   "@matomezu/control-center:Answer in the AI's app": "Répondre dans l'application de l'IA",
   "@matomezu/control-center:Answer the AI": "Répondre à l'IA",
   "@matomezu/control-center:Stopped: auto mode refused it": "Arrêtée : refus du mode automatique",
-  "@matomezu/control-center:You can allow it in the AI's terminal": "Vous pouvez l'autoriser dans le terminal de l'IA",
-  "@matomezu/control-center:You can allow it in the AI's app": "Vous pouvez l'autoriser dans l'application de l'IA",
-  "@matomezu/control-center:You can allow it where the AI runs": "Vous pouvez l'autoriser là où l'IA s'exécute",
+  "@matomezu/control-center:Check the AI's terminal": "Vérifiez le terminal de l'IA",
+  "@matomezu/control-center:Check the AI's app": "Vérifiez l'application de l'IA",
+  "@matomezu/control-center:Check the AI": "Vérifiez l'IA",
   "@matomezu/control-center:matomezu update, AI session restart needed":
     "Mise à jour de matomezu\nRedémarrage de la session IA nécessaire",
   "@matomezu/control-center:How to restart the AI session": "Arrêter la session de l'IA et la relancer",

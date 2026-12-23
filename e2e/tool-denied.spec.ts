@@ -1,10 +1,10 @@
-// 自動判定の断り: 断られて AI が止まると、しおりと鳥の「!」が出る。しおりから開いたダイアログで断られた操作とわけを見て、「印を消す」と消える
+// 自動判定の断り: 断られて AI が止まると、しおりと鳥の「!」が出る。どちらからも開くダイアログで断られた操作とわけを見て、「印を消す」と消える
 import { aiAuth, expect, test } from "./fixtures"
 import { aiView, joinParticipant } from "./helpers/ai"
 import { pickFromMenu } from "./helpers/stage-menu"
 import { openFirstBook } from "./helpers/url"
 
-test("断られて止まった AI のしおりから、断られた操作とわけを見て、印を消す", async ({ page }) => {
+test("断られて止まった AI の鳥の「!」としおりから、断られた操作とわけを見て、印を消す", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await openFirstBook(page)
   const { headers } = await joinParticipant(page, "ひよこ")
@@ -23,14 +23,20 @@ test("断られて止まった AI のしおりから、断られた操作とわ�
 
   await pickFromMenu(page, "コントロールセンター")
   const row = page.getByRole("listitem").filter({ hasText: "ひよこ" })
-  await expect(row.getByText("!", { exact: true })).toBeVisible()
+  const mark = row.getByRole("button", { name: "自動モードに断られて停止" })
+  await mark.hover()
+  await expect(page.getByText("自動モードに断られて停止").first()).toBeVisible()
+  await mark.click()
+  const dialog = page.getByRole("dialog", { name: "ひよこ が自動モードに断られて止まっています" })
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(dialog).toHaveCount(0)
 
   await bookmark.click()
-  const dialog = page.getByRole("dialog", { name: "ひよこ が自動モードに断られて止まっています" })
   await expect(dialog).toContainText("bun scripts/merge-request.ts --ticket M-0841 --done")
   await expect(dialog).toContainText("[No rule named]")
   await dialog.getByRole("button", { name: "印を消す" }).click()
   await expect(dialog).toHaveCount(0)
   await expect(bookmark).toHaveCount(0)
-  await expect(row.getByText("!", { exact: true })).toHaveCount(0)
+  await expect(mark).toHaveCount(0)
 })
