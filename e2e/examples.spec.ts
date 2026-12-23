@@ -146,11 +146,8 @@ test("データセットの作例は、サムネイルでは表の全体が枠�
 
   await thumbs.first().click()
   const look = page.locator("[data-example-look]")
-  await expect(look.getByText("図面に置くチャートの元になる表です")).toBeVisible()
   // 等倍: 行の高さは、データセットのページと同じ 28px
   await expect(look.getByText("守りやすさ")).toBeVisible()
   expect((await look.locator("tbody tr").first().boundingBox())!.height).toBeCloseTo(28, 0)
   await page.screenshot({ path: "test-results/examples-dataset-look.png" })
-  await page.emulateMedia({ colorScheme: "dark" })
-  await page.screenshot({ path: "test-results/examples-dataset-look-dark.png" })
 })

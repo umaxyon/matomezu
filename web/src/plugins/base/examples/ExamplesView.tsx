@@ -75,7 +75,7 @@ export function ExamplesView() {
       {types.map(type => (
         <section key={type}>
           <h3 className={styles.heading}>{typeTitle(catalog.pageTypes.get(type)?.title)}</h3>
-          <TypeNote type={type} />
+          <TypeDescription type={type} />
           <ul className={styles.grid}>
             {shown
               .filter(e => e.type === type)
@@ -153,20 +153,22 @@ function ExampleLook({ example, lang }: { example: Example; lang: Lang }) {
           </button>
         )}
       </div>
-      <TypeNote type={example.type} />
+      <TypeDescription type={example.type} />
       <div ref={area} className={styles.lookPage}>
-        {room.w > 0 && room.h > 0 && <Drawn page={page} lang={lang} width={room.w} height={room.h} />}
+        {room.w > 0 && room.h > 0 && (
+          <Drawn key={example.def.id} page={page} lang={lang} width={room.w} height={room.h} />
+        )}
       </div>
       <WhenToUse text={t(example.def.whenToUse)} name={page.title} />
     </div>
   )
 }
 
-// ページのタイプ type が作例に添える注釈（examplesNote。無ければ出さない）
-function TypeNote({ type }: { type: string }) {
+// ページのタイプ type が作例に添える説明（examplesDescription。無ければ出さない）
+function TypeDescription({ type }: { type: string }) {
   const t = useMessages(kit)
-  const note = useCatalog().core.pageTypes.get(type)?.examplesNote
-  return note === undefined ? null : <p className={styles.note}>{t(note)}</p>
+  const description = useCatalog().core.pageTypes.get(type)?.examplesDescription
+  return description === undefined ? null : <p className={styles.description}>{t(description)}</p>
 }
 
 // いつ使うかと、その横の「？」のボタン（押すと、作例が AI の参考の図だと出す）。name は作例の名前（ボタンの読み上げの名前）

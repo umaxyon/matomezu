@@ -77,12 +77,12 @@
   width: 40px;
   height: 40px;
 }
-.note {
+.description {
   margin: 0 0 8px;
   color: var(--skin-text-muted);
   font-size: 13px;
 }
-.look .note {
+.look .description {
   margin: 0;
 }
 .name {
