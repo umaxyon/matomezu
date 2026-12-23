@@ -10,7 +10,7 @@ import {
   useSettings,
   useUnfinishedText,
 } from "../../../../plugin-api/ui"
-import { numberText, refusalMessage } from "../../../base"
+import { numberText, refusalToast } from "../../../base"
 import { ActionButton, Dialog, TextArea } from "../../../base/ui"
 import { NOTE_LINE_ADD, NOTE_LINE_UPDATE } from "../actions"
 import type { LineDialogArgs } from "../dialogs"
@@ -54,7 +54,7 @@ export function LineDialog({ args, onClose }: DialogProps<LineDialogArgs>) {
         ? perform(NOTE_LINE_ADD.id, { kind, text: trimmed, ...args.to })
         : perform(NOTE_LINE_UPDATE.id, { line: args.line, text: trimmed, ...(kind !== args.kind ? { kind } : {}) })
     if (!done.ok) {
-      showToast({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Could not write the line")) })
+      showToast(refusalToast(catalog, done, kit.message("Could not write the line")))
       return
     }
     settle()

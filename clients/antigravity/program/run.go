@@ -9,6 +9,15 @@ func RunCommand(args []string) []string {
 	return append([]string{"agy"}, args...)
 }
 
+// ReopenInRun は、会話 session（分からなければ空）を matomezu run で開き直す操作（join を断る文に入れる）
+func ReopenInRun(session string) string {
+	fresh := "`matomezu run antigravity`"
+	if session == "" {
+		return "1. Close this Antigravity CLI. 2. Run " + fresh + " in the terminal."
+	}
+	return "1. Close this Antigravity CLI. 2. Run `matomezu run antigravity --conversation " + session + "` in the terminal to go on with this conversation, or " + fresh + " for a new conversation."
+}
+
 // WatchArgs は、Antigravity のプロセスの起こす知らせを渡す watch のコマンドの、matomezu の実行ファイルに続く引数（matomezu run が --host を足して立てる）
 var WatchArgs = []string{"antigravity", "watch"}
 

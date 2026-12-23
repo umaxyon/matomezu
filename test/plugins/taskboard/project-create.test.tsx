@@ -126,7 +126,7 @@ const makeFirstAndSkipGit = async () => {
   fireEvent.click(screen.getByRole("button", { name: "キャンセル" }))
 }
 
-test("ウェルカムステッパーは、プロジェクトが無い間だけ作成・Git・用語集・管理者・完了の段で出て、完了の段の前まで主ボタンを受け持つ。完了の段には使い方のツアーの一覧を開くボタン", async () => {
+test("ウェルカムステッパーは、プロジェクトが無い間だけ作成・Git・用語集・管理者・完了の段で出て、完了の段の前まで主ボタンを受け持つ。完了の段にはヘルプセンターの一覧を開くボタン", async () => {
   const { store, primary } = renderWelcome()
   expect(screen.getByText("matomezu へようこそ")).toBeTruthy()
   expect(stepStates()).toEqual([
@@ -148,12 +148,12 @@ test("ウェルカムステッパーは、プロジェクトが無い間だけ�
   expect(screen.getByText("W が管理者になりました。")).toBeTruthy()
   expect(screen.queryByRole("button", { name: "W を管理者にする" })).toBeNull()
   expect(primary.taken).toBe(1)
-  expect(screen.queryByRole("button", { name: "使い方のツアー…" })).toBeNull()
+  expect(screen.queryByRole("button", { name: "matomezu ヘルプセンター…" })).toBeNull()
   fireEvent.click(screen.getByRole("button", { name: "次へ" }))
   expect(stepStates()).toEqual(["✓作成:done", "✓Git の使い方:done", "✓用語集:done", "✓管理者:done", "★完了:current"])
   expect(screen.getByText("準備ができました！")).toBeTruthy()
-  // 完了の段には、使い方のツアーの一覧を開くボタン
-  expect(screen.getByRole("button", { name: "使い方のツアー…" })).toBeTruthy()
+  // 完了の段には、ヘルプセンターの一覧を開くボタン
+  expect(screen.getByRole("button", { name: "matomezu ヘルプセンター…" })).toBeTruthy()
   expect(
     screen
       .getAllByRole("listitem")
@@ -168,7 +168,7 @@ test("ウェルカムステッパーは、プロジェクトが無い間だけ�
   expect(primary.taken).toBe(0)
 })
 
-test("ようこそのダイアログの見出しの ? は、ウェルカムステッパーの途中は出さず、完了の段で出す。押すと使い方のツアーの一覧に替わる", async () => {
+test("ようこそのダイアログの見出しの ? は、ウェルカムステッパーの途中は出さず、完了の段で出す。押すとヘルプセンターの一覧に替わる", async () => {
   const store = renderScreen({ books: [] })
   const room = joinedWorkroom(store)
   const participant =
@@ -180,7 +180,7 @@ test("ようこそのダイアログの見出しの ? は、ウェルカムス�
     ).find(p => p.workroom === room)?.id ?? ""
   act(() => store.actions.openDialog("c1", PARTICIPANT_WELCOME_DIALOG.id, { participant }))
   const welcome = screen.getByRole("dialog", { name: "ようこそ" })
-  const help = () => within(welcome).queryByRole("button", { name: "使い方のツアー" })
+  const help = () => within(welcome).queryByRole("button", { name: "matomezu ヘルプセンター" })
   expect(help()).toBeNull()
   await makeFirstAndSkipGit()
   fireEvent.click(screen.getByRole("button", { name: "使わない" }))
@@ -189,7 +189,7 @@ test("ようこそのダイアログの見出しの ? は、ウェルカムス�
   expect(screen.getByText("準備ができました！")).toBeTruthy()
   fireEvent.click(help()!)
   expect(screen.queryByRole("dialog", { name: "ようこそ" })).toBeNull()
-  expect(screen.getByRole("dialog", { name: "使い方のツアー" })).toBeTruthy()
+  expect(screen.getByRole("dialog", { name: "matomezu ヘルプセンター" })).toBeTruthy()
 })
 
 test("完了の段の［チュートリアルを始める］で、ようこそのダイアログを閉じて、最初のツアーの場面の説明を出す", async () => {

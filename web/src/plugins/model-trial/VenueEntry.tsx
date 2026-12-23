@@ -1,4 +1,4 @@
-// 試験会場の入り口: ようこそのダイアログの参加者の下（VenueWelcome）と、使い方のツアーの一覧の行（VenueTourRow）。
+// 試験会場の入り口: ようこそのダイアログの参加者の下（VenueWelcome）と、ヘルプセンターの行（VenueTourRow）。
 // 試験済みのモデルなら「確認済み✅」と点を添える。窓の中だけの書き込みの間とビジターの窓には出さない
 import { useRef } from "react"
 import { useActions, useMessages, useRecords } from "../../plugin-api/ui"

@@ -160,24 +160,42 @@ func runSocket() string {
 
 // ancestorPIDs は、プロセス self の親たち（近い順）。親が子より後に起動した（プロセス id が使い回された）所で止める
 func ancestorPIDs(self int, table procTable) []int {
+	pids, _ := ancestry(self, table)
+	return pids
+}
+
+// ancestry は、ancestorPIDs の列と、根まで全部たどれたか
+func ancestry(self int, table procTable) (pids []int, whole bool) {
 	child, ok := table(self)
 	if !ok {
-		return nil
+		return nil, false
 	}
-	var pids []int
 	for range maxAncestry {
 		parent := child.parent
 		if parent <= 1 {
-			break
+			return pids, true
 		}
 		p, ok := table(parent)
 		if !ok || p.started > child.started {
-			break
+			return pids, false
 		}
 		pids = append(pids, parent)
 		child = p
 	}
-	return pids
+	return pids, false
+}
+
+// outsideRun は、matomezu run が動く OS で、このプロセスが matomezu run の外で動いていると言い切れるか（確かめられなければ偽）
+func outsideRun() bool {
+	if !ptyrun.Runs {
+		return false
+	}
+	dir, err := home.RunDir()
+	if err != nil {
+		return false
+	}
+	pids, whole := ancestry(os.Getpid(), osProcTable)
+	return whole && ptyrun.Outside(dir, pids)
 }
 
 // runHost は、このプロセスが matomezu run の疑似端末の中なら、そのソケットのパスと、たどった AI のプログラムのプロセス id host（matomezu run より下に

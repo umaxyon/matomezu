@@ -734,7 +734,7 @@ declare module "../../core/catalog" {
     // ようこそのダイアログの、参加者の下に足す物（participant/WelcomeDialog.tsx）。受け入れた参加者の id と、ダイアログの主ボタンを受け持つ間に呼ぶ takePrimary
     // （返す関数で手放す。受け持つ物がある間は［閉じる］を主ボタンにしない）
     "@matomezu/base:participant-welcome-extras": { participant: string; takePrimary: () => () => void }
-    "@matomezu/base:usage-tour-rows": Record<string, never> // 使い方のツアーの一覧の先頭に足す行（UsageTourRow で描く。usage-tour/UsageToursDialog.tsx）
+    "@matomezu/base:usage-tour-rows": Record<string, never> // ヘルプセンターの一覧の先頭に足す行（UsageTourRow で描く。usage-tour/UsageToursDialog.tsx）
     "@matomezu/base:stage-top": Record<string, never>
     "@matomezu/base:stage-side": Record<string, never>
     "@matomezu/base:stage-body": Record<string, never>

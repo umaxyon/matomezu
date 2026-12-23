@@ -12,6 +12,6 @@ func joinRules(command string) string {
 	return `# Joining matomezu
 
 1. Request to join from the conversation that the user asked to connect. Pass its model name if known or "unknown" otherwise. Pass the workroom only if the user named it or asked to continue a known workroom. Pass the session's name if known.
-2. Call the matomezu MCP join tool once for the participation request, with a fresh UUID as link. Keep the UUID in the tool call so the client hook can find it. If asking again from the same conversation (after the user cancelled the request), reuse its link. For workroom-in-use or already-requested (your request is still waiting for the user's answer), tell the user and stop.
+2. Call the matomezu MCP join tool once for the participation request, with a fresh UUID as link. Keep the UUID in the tool call so the client hook can find it. If asking again from the same conversation (after the user cancelled the request), reuse its link. For workroom-in-use or already-requested (your request is still waiting for the user's answer), tell the user and stop. For not-in-matomezu-run, give the user the steps in the refusal as they are, and stop.
 3. A successful request is awaiting approval unless participation has already been confirmed. Ask the user to approve it on the matomezu screen. If they need to open that screen, tell them to run ` + command + ` open.`
 }
