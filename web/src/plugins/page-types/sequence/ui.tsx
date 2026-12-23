@@ -11,8 +11,7 @@ import { NewSequencePane } from "./NewSequencePane"
 import { SwitchSetting } from "./SwitchSetting"
 import { LIFELINE_FIGURE_DIALOG, SEQUENCE, SEQUENCE_PRESENTATION } from "./sequence"
 import { NUMBERS, REPEAT_NAMES } from "./settings"
-import { FrameTools } from "./view/FrameTools"
-import { SEQUENCE_VIEW } from "./view/ui"
+import { FrameTools, SEQUENCE_VIEW } from "./view/ui"
 
 const FRAME_TOOLS = defineWidget({
   id: kit.name("frame-tools"),

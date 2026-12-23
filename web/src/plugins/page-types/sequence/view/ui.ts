@@ -9,3 +9,5 @@ export const SEQUENCE_VIEW = {
   printSheet: SequenceSheet,
   contextMenus: [SEQUENCE_CONTEXT, LIFELINE_CONTEXT, STEP_CONTEXT],
 } as const satisfies PresentationViewDef
+
+export { FrameTools } from "./FrameTools"

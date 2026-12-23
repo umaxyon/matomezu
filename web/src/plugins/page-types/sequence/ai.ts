@@ -13,7 +13,7 @@ import {
 } from "../../base"
 import { kit } from "./kit"
 import { laidPage } from "./layout"
-import { headPaint } from "./paint"
+import { figurePaint, headPaint } from "./paint"
 
 const laidOf = (catalog: CoreCatalog, page: ItemPage) =>
   laidPage(catalog, page, { setting: pageContext(catalog, page).setting, grow: growOf(catalog, page) })
@@ -35,7 +35,9 @@ export function sequenceAiBrokenWords(catalog: CoreCatalog, page: ItemPage): AiB
 // 物の種類ごとの描く色（SequenceView.module.css と同じ）
 const KINDS = {
   lifeline: { fill: "var(--sequence-name-fill)", text: "var(--sequence-name-text)", line: "var(--sequence-line)" },
-  figure: { text: "var(--sequence-text)" }, // 箱の代わりに絵を描くライフライン（名前は紙の上）
+  // 箱の代わりに絵を描くライフライン（名前は紙の上）。サービスアイコンの絵の色は決まっているので、名前だけ
+  shape: { fill: "var(--art-fill)", text: "var(--sequence-text)", line: "var(--art-line)" },
+  "service-icon": { text: "var(--sequence-text)" },
   arrow: { text: "var(--sequence-text)", line: "var(--sequence-arrow)" },
   block: { text: "var(--sequence-text)", line: "var(--sequence-line)" },
   remark: { fill: "var(--sequence-remark-fill)", text: "var(--sequence-remark-text)" },
@@ -45,11 +47,12 @@ export function sequenceAiColors(catalog: CoreCatalog, page: ItemPage, setting: 
   const laid = laidOf(catalog, page)
   const painted = laid
     ? [
-        ...laid.heads.map(h =>
-          h.figure
-            ? { id: h.id, kind: "figure", own: {} }
-            : { id: h.id, kind: "lifeline", own: headPaint(h.color) ?? {} },
-        ),
+        ...laid.heads.map(h => {
+          if (!h.figure) return { id: h.id, kind: "lifeline", own: headPaint(h.color) ?? {} }
+          return "shape" in h.figure.of
+            ? { id: h.id, kind: "shape", own: figurePaint(h.color) }
+            : { id: h.id, kind: "service-icon", own: {} }
+        }),
         ...laid.arrows.map(a => ({ id: a.id, kind: "arrow", own: {} })),
         ...laid.blocks.map(b => ({ id: b.id, kind: "block", own: {} })),
         ...laid.remarks.map(r => ({ id: r.id, kind: "remark", own: {} })),
