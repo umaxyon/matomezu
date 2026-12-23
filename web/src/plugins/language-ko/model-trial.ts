@@ -8,5 +8,6 @@ export const KO_MODEL_TRIAL = {
   "@matomezu/model-trial:Model trial result": "모델 테스트 결과",
   "@matomezu/model-trial:Start a model trial": "모델 테스트 시작",
   "@matomezu/model-trial:Record the progress of a model trial": "모델 테스트 진행 상황 기록",
+  "@matomezu/model-trial:Reply in a model trial": "모델 테스트에서 답장",
   "@matomezu/model-trial:End a model trial": "모델 테스트 종료",
 } as const satisfies Partial<Record<MessageKey, string>>

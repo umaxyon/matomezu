@@ -7,5 +7,6 @@ export const ZH_TW_MODEL_TRIAL = {
   "@matomezu/model-trial:Model trial result": "模型測試結果",
   "@matomezu/model-trial:Start a model trial": "開始模型測試",
   "@matomezu/model-trial:Record the progress of a model trial": "記錄模型測試的進度",
+  "@matomezu/model-trial:Reply in a model trial": "在模型測試中回覆",
   "@matomezu/model-trial:End a model trial": "結束模型測試",
 } as const satisfies Partial<Record<MessageKey, string>>

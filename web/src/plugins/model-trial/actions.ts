@@ -1,9 +1,10 @@
 // モデル試験を始める・進みを記録する・終えるアクション（利用者だけ。行うのは、試験を進める窓）。画面の履歴には入れない
 import { z } from "zod"
-import { idRef, NO_RECORD, REMOVED } from "../../plugin-api"
-import { aiProgramOf, PARTICIPANT, WORKROOM, workroomIn } from "../base"
+import { idRef, NO_RECORD, REMOVED, workroomOfActor } from "../../plugin-api"
+import { aiProgramOf, PARTICIPANT, WORKROOM, workroomIn, workroomNameIn } from "../base"
 import { TRIAL_ITEMS } from "./items"
 import { kit } from "./kit"
+import { askText, CLEAR_TEXT, nudgeText } from "./tasks"
 import {
   EFFORT,
   INTERRUPTIONS,
@@ -68,41 +69,96 @@ export const TRIAL_START = kit.defineAction({
 
 export type ArgsOfTrialStart = z.output<typeof TRIAL_START.args>
 
+// 返信の項目の返事を受けるレシーバー: できた時点を残す（答えの正しさは問わない。返し方だけを試す）
+export const TRIAL_REPLY = kit.defineAction({
+  id: "trial-reply",
+  title: "Reply in a model trial",
+  aiDescription: "Takes the reply of the AI on trial (only from a reply that came; not done directly).",
+  target: TRIAL.id,
+  receives: "messages",
+  history: false,
+  args: z.object({ answer: z.string().trim().min(1).max(200).describe("Your answer") }),
+  run: (now, _args, ctx) => {
+    if (now === NO_RECORD) return { declined: "the trial is over" }
+    if (ctx.actor.kind !== "ai" || workroomOfActor(ctx.actor) !== now.workroom)
+      return { declined: "only the AI on trial replies" }
+    const at = now.progress.reply
+    if (at === undefined || at.doneAt !== undefined) return { declined: "the trial is not waiting for a reply" }
+    return { next: { ...now, progress: { ...now.progress, reply: { ...at, doneAt: ctx.now } } }, result: {} }
+  },
+})
+
 export const TRIAL_STEP = kit.defineAction({
   id: "trial-step",
   title: "Record the progress of a model trial",
   aiDescription:
-    "Record that an item of the model trial named by on.record was asked, nudged or done (only the user). Items are asked in order, one after another.",
+    "Record that an item of the model trial named by on.record was asked, nudged or done, and tell the AI on trial what to do when it is asked or nudged (only the user). Items are asked in order, one after another. told: the AI is told in the same write in another way (a note, a close request).",
   target: TRIAL.id,
   userOnly: true,
   history: false,
-  args: z.strictObject({ item: z.enum(TRIAL_ITEMS), step: z.enum(["asked", "nudged", "done"]) }),
+  args: z.strictObject({
+    item: z.enum(TRIAL_ITEMS),
+    step: z.enum(["asked", "nudged", "done"]),
+    told: z.literal(true).optional(),
+  }),
+  reads: () => [{ subject: WORKROOM.id, where: [] }],
   run: (now, args, ctx) => {
     if (now === NO_RECORD) return { declined: "name the trial with on.record" }
     const at = now.progress[args.item]
+    const name = workroomNameIn(ctx, now.workroom)
+    if (typeof name !== "string") return { declined: "the workroom of the trial is gone" }
+    const tell = (text: string) =>
+      args.told
+        ? {}
+        : {
+            payloads: [
+              {
+                to: { workroom: name, participant: now.participant },
+                text,
+                ...(args.item === "reply" ? { replyReceiver: { receiver: TRIAL_REPLY.id, on: now.id } } : {}),
+              },
+            ],
+          }
     if (args.step === "asked") {
       if (!isNextItem(now.progress, args.item)) return { declined: "it is not the next item" }
-      return { next: { ...now, progress: { ...now.progress, [args.item]: { askedAt: ctx.now } } }, result: {} }
+      return {
+        next: { ...now, progress: { ...now.progress, [args.item]: { askedAt: ctx.now } } },
+        result: {},
+        ...tell(askText(now, args.item)),
+      }
     }
     if (at === undefined) return { declined: "the item was not asked yet" }
     if (at.doneAt !== undefined) return { declined: "the item is done already" }
     if (args.step === "nudged" && at.nudgedAt !== undefined) return { declined: "the item was nudged already" }
     const step = args.step === "nudged" ? { ...at, nudgedAt: ctx.now } : { ...at, doneAt: ctx.now }
-    return { next: { ...now, progress: { ...now.progress, [args.item]: step } }, result: {} }
+    return {
+      next: { ...now, progress: { ...now.progress, [args.item]: step } },
+      result: {},
+      ...(args.step === "nudged" ? tell(nudgeText(now, args.item)) : {}),
+    }
   },
 })
+
+export type ArgsOfTrialStep = z.output<typeof TRIAL_STEP.args>
 
 export const TRIAL_END = kit.defineAction({
   id: "trial-end",
   title: "End a model trial",
   aiDescription:
-    "End the model trial named by on.record and keep its result (only the user). interrupted: why it ended without a score.",
+    "End the model trial named by on.record and keep its result (only the user). interrupted: why it ended without a score. clear: ask the AI on trial to have its conversation cleared.",
   target: TRIAL.id,
   userOnly: true,
   history: false,
   writes: [RESULT.id],
-  args: z.strictObject({ refusals: RefusalsSchema, interrupted: z.enum(INTERRUPTIONS).optional() }),
-  reads: () => [{ subject: RESULT.id, where: [] }],
+  args: z.strictObject({
+    refusals: RefusalsSchema,
+    interrupted: z.enum(INTERRUPTIONS).optional(),
+    clear: z.literal(true).optional(),
+  }),
+  reads: () => [
+    { subject: RESULT.id, where: [] },
+    { subject: WORKROOM.id, where: [] },
+  ],
   run: (now, args, ctx) => {
     if (now === NO_RECORD) return { declined: "name the trial with on.record" }
     const run: TrialRun = {
@@ -125,10 +181,23 @@ export const TRIAL_END = kit.defineAction({
       ...(now.effort === undefined ? {} : { effort: now.effort }),
       runs: [run, ...(before?.runs ?? [])].slice(0, RUNS_MAX),
     }
+    const name = workroomNameIn(ctx, now.workroom)
     return {
       next: REMOVED,
       others: [{ subject: RESULT.id, id: result.id, record: result }],
       result: { result: result.id },
+      // AI がもう居なければ、送らずに終える
+      ...(args.clear && typeof name === "string"
+        ? {
+            payloads: [
+              {
+                to: { workroom: name, participant: now.participant },
+                text: CLEAR_TEXT,
+                noRecipient: "skip" as const,
+              },
+            ],
+          }
+        : {}),
     }
   },
 })

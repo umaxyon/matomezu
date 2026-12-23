@@ -812,6 +812,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       participantReady?: MatomezuState["participantReady"] | undefined
       participantLive?: MatomezuState["participantLive"] | undefined
       recordedCalls?: MatomezuState["recordedCalls"] | undefined
+      tendedRecords?: MatomezuState["tendedRecords"] | undefined
     },
   ) => {
     const now = getState()
@@ -834,12 +835,14 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     const participantReady = kept(also.participantReady, now.participantReady)
     const participantLive = kept(also.participantLive, now.participantLive)
     const recordedCalls = kept(also.recordedCalls, now.recordedCalls)
+    const tendedRecords = kept(also.tendedRecords, now.tendedRecords)
     commit({
       ...(touched === now.touched ? {} : { touched }),
       ...(participantCalls === now.participantCalls ? {} : { participantCalls }),
       ...(participantReady === now.participantReady ? {} : { participantReady }),
       ...(participantLive === now.participantLive ? {} : { participantLive }),
       ...(recordedCalls === now.recordedCalls ? {} : { recordedCalls }),
+      ...(tendedRecords === now.tendedRecords ? {} : { tendedRecords }),
       ...(tables.pages === now.pages ? {} : { pages: tables.pages }),
       ...(tables.folders === now.folders ? {} : { folders: tables.folders }),
       ...(trash === now.trash ? {} : { trash }),
@@ -916,6 +919,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         participantReady: world.participantReady,
         participantLive: world.participantLive,
         recordedCalls: world.recordedCalls,
+        tendedRecords: world.tendedRecords,
       })
     },
     startWindowOnly: () => {
@@ -978,6 +982,12 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       if (!lock) {
         if (now) setState({ editLocks: rest })
       } else if (!now || !sameData(now, lock)) setState({ editLocks: { ...rest, [key]: lock } })
+    },
+    setTending: (key, ids) => {
+      const { [key]: now, ...rest } = getState().tending
+      if (ids.length === 0) {
+        if (now) setState({ tending: rest })
+      } else if (!now || !sameData(now, ids)) setState({ tending: { ...rest, [key]: ids } })
     },
     startWindow: () => {
       const perform = actions.perform as (id: string, args: unknown) => unknown

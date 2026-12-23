@@ -55,6 +55,8 @@ export interface MatomezuState {
   participantLive: Readonly<Record<string, ParticipantLive>>
   // 役 recorded-calls のレコードの id → その参加者の呼び出し（古い順。常駐がメモリだけに持つ。ホストが知らせる。ビジターの窓には来ない）
   recordedCalls: Readonly<Record<string, readonly RecordedCall[]>>
+  // どこかの窓（この窓も）が進めているレコードの id（常駐が全部の窓の名乗りを合わせて知らせる。ビジターの窓には来ない）
+  tendedRecords: readonly string[]
   trash: Readonly<Record<string, Book>> // ゴミ箱かその中のブックの id ごと
   offline: boolean // 常駐とのつながりが、しばらく切れたままか（ホストクライアントが知らせる）
   // つなぎ直した常駐が、窓を開いたときと別の版か（ホストクライアントが知らせる。無ければ null）。データの形が違えば、アクションもキーも断る
@@ -76,6 +78,8 @@ export interface MatomezuState {
   windowOnlyDone: readonly string[] // その間に行ったアクションの id（行った順。始めたときと捨てたときに空にする）
   // 編集ロック: 掛けた所の鍵 → 利用者が直している物（ブックの id と物の id）。ホストクライアントが常駐に知らせ、常駐はそれを変える AI のアクションを断る
   editLocks: Readonly<Record<string, EditLock>>
+  // この窓が進めているレコード: 名乗った所の鍵 → レコードの id。ホストクライアントが常駐に知らせ、窓が閉じるとほかの窓が tendedRecords で知る
+  tending: Readonly<Record<string, readonly string[]>>
   // 印刷を頼んだ回数（requestPrint で増える。ホストクライアントが、増えたら画面を刷る）
   printRequests: number
   // ブラウザの履歴を 1 つ戻してほしいと頼んだ回数（requestBack で増える。ホストクライアントが、増えたら戻す）と、この窓の中に戻る先があるか（ホストクライアントが入れる）
@@ -270,6 +274,7 @@ export function initialState(
     participantReady: [],
     participantLive: {},
     recordedCalls: {},
+    tendedRecords: [],
     trash,
     offline: false,
     staleBuild: null,
@@ -286,6 +291,7 @@ export function initialState(
     windowOnly: false,
     windowOnlyDone: [],
     editLocks: {},
+    tending: {},
     printRequests: 0,
     backRequests: 0,
     canGoBack: false,
