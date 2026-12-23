@@ -704,6 +704,16 @@ export const FR_BASE = {
   "@matomezu/base:The participant is not here any more": "Le participant n'est plus là",
   "@matomezu/base:Accept by taking over": "Accepter en reprenant",
   "@matomezu/base:Accept a participant": "Accepter un participant",
+  "@matomezu/base:Add an AI": "Ajouter une IA",
+  "@matomezu/base:In the terminal where you installed matomezu, run this command":
+    "Dans le terminal où vous avez installé matomezu, exécutez cette commande",
+  "@matomezu/base:If {name} asks you to trust hooks in the first conversation, allow it":
+    "Si {name} demande d'approuver les hooks lors de la première conversation, acceptez",
+  "@matomezu/base:Open a new session in the AI program and ask it this":
+    "Ouvrez une nouvelle session dans le programme d'IA et demandez-lui ceci",
+  "@matomezu/base:Join matomezu": "Rejoins matomezu",
+  "@matomezu/base:Accept the join request that arrives on this screen":
+    "Acceptez la demande de participation qui arrive sur cet écran",
   "@matomezu/base:Decline a participant": "Refuser un participant",
   "@matomezu/base:Participation lasts": "La participation dure",
   "@matomezu/base:Context bar limit": "Limite de la barre de contexte",
