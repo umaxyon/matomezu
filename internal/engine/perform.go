@@ -152,6 +152,7 @@ type Output struct {
 	Payloads          []Payload                   `json:"payloads,omitempty"`          // レコードが対象のアクションが返した、送る matomezu ペイロード（行ったのは利用者か参加の確定した AI。常駐が書き込みと一緒に送る）
 	HostMessages      []HostMessage               `json:"hostMessages,omitempty"`      // フォローステップが返した、送る常駐メッセージ（常駐が書き込みと一緒に送る）
 	Awaited           []Awaited                   `json:"awaited,omitempty"`           // 送り先の AI の応えを新しく待つようになったアノテーション（窓のアクションなら、常駐が送り先の AI を起こす）
+	AwaitingEnded     []AwaitingEnded             `json:"awaitingEnded,omitempty"`     // 送り先の AI の応えを待たなくなったアノテーション（常駐が、待つ間の知らせから外す）
 	// RefreshRequest は、書庫かレコードが対象のアクションが返したリフレッシュリクエスト（行ったのはワークルームに入っている AI。バルクに 1 つまで。常駐が、書き込めたら行った参加者に覚える）
 	RefreshRequest *RefreshRequest `json:"refreshRequest,omitempty"`
 	Needs          []string        `json:"needs,omitempty"` // 断りが needs-rows のとき、行を足して行い直すブックの id（フォローステップがバックヤードの中に行う事の先）
@@ -397,6 +398,14 @@ type Awaited struct {
 	Record     *RecordRef      `json:"record,omitempty"` // 付いているレコード（ほかに付いた物は無い）
 	Book       string          `json:"book,omitempty"`   // 付いているブックかブックの外のバインダ（ほかに付いた物は空）
 	Annotation json.RawMessage `json:"annotation"`
+}
+
+// AwaitingEnded は、送り先の AI の応えを待たなくなった（読まれた・送り先が変わった・消えた）アノテーション 1 つ: 付いている所（Awaited と同じ）と、アノテーションの id
+type AwaitingEnded struct {
+	Page   string     `json:"page"`
+	Record *RecordRef `json:"record,omitempty"`
+	Book   string     `json:"book,omitempty"`
+	ID     string     `json:"id"`
 }
 
 // RecordRef は、レコード 1 件の種類と id
