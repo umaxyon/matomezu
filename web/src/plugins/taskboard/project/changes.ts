@@ -1,5 +1,6 @@
 // プロジェクトを直すと変わる所（AI が利用者に頼むときに、変更提案郵便が利用者に見せる。base の proposable）: 直す前と後の全部のフィールドを比べる。
 // 利用者はこれを見て許すので、フィールドを足したら、ここの表にも足す（足さなければ型検査が落ちる）
+import { PALETTE } from "../../../plugin-api"
 import { changedAt, onOffText, type ProposedChange, type ProposedText } from "../../base"
 import { kit } from "../kit"
 import { type CardSize, INHERIT_CARD_SIZE, type Project } from "./project"
@@ -10,6 +11,9 @@ type Changes = readonly ProposedChange[]
 
 const NOTHING: ProposedText = { text: "" }
 const textOf = (text: string | undefined): ProposedText => ({ text: text ?? "" })
+// タグの色は、設定の画面と同じ名前（色 1・色 2…）で出す
+const colorText = (tag: Tag | undefined): ProposedText =>
+  tag ? { message: kit.message("Color {n}"), params: { n: PALETTE.indexOf(tag.color) + 1 } } : NOTHING
 const lanesOf = (p: Project): Lane[] => p.lanes.flatMap(l => (l.kind === "lane" ? [l] : []))
 
 const CARD_SIZE_TITLES = {
@@ -59,7 +63,7 @@ export function projectChanges(before: Project, after: Project): Changes {
     const of = {
       id: () => [],
       name: () => changedAt([...place, { message: kit.message("Tag name") }], textOf(b?.name), textOf(a?.name)),
-      color: () => changedAt([...place, { message: kit.message("Tag color") }], textOf(b?.color), textOf(a?.color)),
+      color: () => changedAt([...place, { message: kit.message("Tag color") }], colorText(b), colorText(a)),
       enabled: () => changedAt([...place, { message: kit.message("Tag in use") }], enabled(b), enabled(a)),
       prompt: () => changedAt([...place, { message: kit.message("Prompt") }], textOf(b?.prompt), textOf(a?.prompt)),
     } satisfies Record<keyof Tag, () => Changes>

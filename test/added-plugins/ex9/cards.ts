@@ -1,6 +1,6 @@
 // Cards and shelves of ex9: subjects (records) of actions it adds itself. Cards are numbered (one numbering scope). Names do not repeat (checked by reading the index key of cards with the same name in reads).
 // A card points to a shelf (refers); adding a card to a closed shelf is stopped by the permission step (CLOSED_SHELF), based on the actual references after the action runs
-import { z } from "matomezu"
+import { changedAt, proposable, z } from "matomezu"
 import { kit } from "./kit"
 
 export const SHELF = kit.defineSubject({
@@ -56,6 +56,34 @@ export const SHELF_CLOSE = kit.defineAction({
     now === "none"
       ? { declined: "name the shelf to close with on.record" }
       : { next: { ...now, closed: true }, result: {} },
+})
+
+// Rename a shelf: only the user does it, but an AI can ask the user to allow it once (proposable answers everything the args change, and the user sees it)
+const SHELF_NAME = z.strictObject({ name: z.string().trim().min(1).max(40) })
+export const SHELF_RENAME = kit.defineAction({
+  id: "shelf-rename",
+  title: "rename shelf",
+  aiDescription: "Rename the shelf named by on.record (only the user; you can ask for it).",
+  target: SHELF.id,
+  userOnly: true,
+  args: SHELF_NAME,
+  proposable: proposable(SHELF_NAME, {
+    reads: (_args, on) => (on === "none" ? [] : [{ subject: SHELF.id, id: on }]),
+    changes: (args, on, read) => {
+      const shelf = SHELF.record.safeParse(on === "none" ? on : read(SHELF.id, on))
+      if (!shelf.success) return { declined: "name the shelf to rename with on.record" }
+      const { name } = shelf.data
+      return changedAt(
+        [{ message: kit.message("shelf {name}"), params: { name } }],
+        { text: name },
+        { text: args.name },
+      )
+    },
+  }),
+  run: (now, args) =>
+    now === "none"
+      ? { declined: "name the shelf to rename with on.record" }
+      : { next: { ...now, name: args.name }, result: {} },
 })
 
 // Lock and unlock a card (a locked card refuses every action except these two; only the user can unlock)

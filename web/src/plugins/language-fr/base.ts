@@ -1362,7 +1362,7 @@ export const FR_BASE = {
   "@matomezu/base:Ask to allow a change": "Demander l'autorisation d'une modification",
   "@matomezu/base:Check a change to allow": "Vérifier une modification à autoriser",
   "@matomezu/base:Why the AI asks": "Raison donnée par l'IA",
-  "@matomezu/base:What changes": "Ce qui change",
+  "@matomezu/base:What changes": "Ce qui change (comparé par matomezu à la valeur actuelle)",
   "@matomezu/base:Empty value": "(vide)",
   "@matomezu/base:Switched on": "Activé",
   "@matomezu/base:Switched off": "Désactivé",

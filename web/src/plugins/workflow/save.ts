@@ -16,6 +16,8 @@ import {
   PROJECT,
   type Scene,
   SETTINGS,
+  type Settings,
+  sameTarget,
   sceneGit,
   WORKFLOW,
 } from "./settings"
@@ -53,6 +55,20 @@ const SCENE_TITLES = {
   message: kit.message("message"),
 } as const satisfies Record<Scene, string>
 
+// 設定 s から、変更 c の場面・対象のプロンプト 1 つを除いた残りの全部（書いていない事と、初めの値を書いた事は同じ。項目を足したら、ここにも足す）
+function othersOf(s: Settings, c: Extract<z.infer<typeof CHANGE>, { kind: "scene" }>): string {
+  return JSON.stringify({
+    id: s.id,
+    git: s.git,
+    review: s.review ?? "before",
+    prOnly: s.prOnly ?? false,
+    guards: s.guards ?? {},
+    off: [...s.off].sort(),
+    source: s.source,
+    prompts: s.prompts.filter(p => p.scene !== c.scene || p.git !== c.git || !sameTarget(p.target, c.target)),
+  } satisfies { [K in keyof Required<Settings>]: unknown })
+}
+
 // AI が利用者に頼めるのは、場面のプロンプトの文だけ（守り・Git・場面の入り切り・確認の時期・PR までかは頼めない。どれも今のままになる引数でなければ断る）
 const PROPOSABLE_SAVE = proposable(SAVE_ARGS, {
   reads: ({ project, change }) => [
@@ -73,10 +89,7 @@ const PROPOSABLE_SAVE = proposable(SAVE_ARGS, {
         declined: `this scene is not used now, or git is wrong: change.git must be ${sceneGit(change.scene, now) ?? "left out"} for this scene`,
       }
     const { scene, target } = change
-    const same =
-      enabled(now, scene) === enabled(next, scene) &&
-      (now.review ?? "before") === (next.review ?? "before") &&
-      (now.prOnly ?? false) === (next.prOnly ?? false)
+    const same = othersOf(now, change) === othersOf(next, change)
     if (!same)
       return {
         declined: `you can ask only for the prompt text: give on ${enabled(now, scene)}${scene === "review" ? `, review ${now.review ?? "before"}` : ""}, and leave prOnly out`,

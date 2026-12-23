@@ -1301,7 +1301,7 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Ask to allow a change": "請求允許變更",
   "@matomezu/base:Check a change to allow": "檢查要允許的變更",
   "@matomezu/base:Why the AI asks": "AI 寫的理由",
-  "@matomezu/base:What changes": "變更之處",
+  "@matomezu/base:What changes": "變更之處（由 matomezu 與目前的值比較得出）",
   "@matomezu/base:Empty value": "（空）",
   "@matomezu/base:Switched on": "開",
   "@matomezu/base:Switched off": "關",
