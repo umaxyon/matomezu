@@ -207,6 +207,18 @@ func (h grokHooks) take(session string) string {
 	return head
 }
 
+// turnSuffix は、そのターンの間だけ要る文（ターンの始まり方。aiwire.WokenText）を書き留めるファイルの名前の終わり
+const turnSuffix = ".turn"
+
+// takeTurn は、会話 session の、そのターンの間だけ要る文を読んで消す。ターンの終わりには渡さない（これだけのために続けさせない）
+func (h grokHooks) takeTurn(session string) string {
+	name := grokprogram.HeldFile(session)
+	if name == "" {
+		return ""
+	}
+	return agentio.TakeText(h.held, name+turnSuffix)
+}
+
 // prompt は、話しかけのフック: ターンの始まりを常駐に知らせ、AI に渡す文を書き留める（Grok は、このフックの答えを AI に渡さない）
 func (h grokHooks) prompt(in grokprogram.Input) {
 	h.run(grokprogram.RunEvent(in), in.SessionID)
@@ -216,8 +228,12 @@ func (h grokHooks) prompt(in grokprogram.Input) {
 	var out bytes.Buffer
 	talked(&out, h.input(in), h.notes(in.SessionID), formatSplit, h.api("api/ai/talked"))
 	var split talkedSplit
-	if json.Unmarshal(out.Bytes(), &split) == nil {
-		h.hold(in.SessionID, split.ForAI)
+	_ = json.Unmarshal(out.Bytes(), &split)
+	h.takeTurn(in.SessionID) // 前のターンの物
+	text, woken := strings.CutPrefix(split.ForAI, aiwire.WokenText)
+	h.hold(in.SessionID, text)
+	if name := grokprogram.HeldFile(in.SessionID); woken && name != "" {
+		agentio.HoldText(h.held, name+turnSuffix, aiwire.WokenText)
 	}
 }
 
@@ -250,7 +266,7 @@ func (h grokHooks) contextUse(in grokprogram.Input) []byte {
 	if paths := in.EditPaths(); len(paths) > 0 {
 		h.hold(in.SessionID, worktreeEditNotice(hook, paths, h.api("api/ai/worktree-edit")))
 	}
-	return grokprogram.Inject(in.HookEventName, h.take(in.SessionID))
+	return grokprogram.Inject(in.HookEventName, strings.TrimSpace(h.takeTurn(in.SessionID)+"\n"+h.take(in.SessionID)))
 }
 
 // stop は、ターンの終わりのフックの答え。続けさせてよい終わりに、AI に渡していない文か、AI がする事が残っていれば、1 度だけターンを続けさせる。

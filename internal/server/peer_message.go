@@ -40,7 +40,7 @@ func remoteMessageHead(from, host string, asUser bool) string {
 		head = "matomezu from the user on host " + quote(host)
 	}
 	if asUser {
-		head += " " + asUserMark
+		head += " " + aiwire.AsUserMark
 	}
 	return head + ":"
 }

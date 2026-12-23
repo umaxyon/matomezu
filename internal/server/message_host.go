@@ -112,5 +112,5 @@ func pluginHostLine(plugin, text string) string {
 
 // pluginRequestLine は、pluginHostLine の行に、利用者の頼みの印を付けた 1 行（行った利用者か管理者の頼みを伝える常駐メッセージ）
 func pluginRequestLine(plugin, text string) string {
-	return "matomezu (from plugin " + plugin + ") " + asUserMark + ": " + quote(text)
+	return "matomezu (from plugin " + plugin + ") " + aiwire.AsUserMark + ": " + quote(text)
 }

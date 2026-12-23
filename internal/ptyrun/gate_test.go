@@ -363,10 +363,10 @@ func TestGateManyConversations(t *testing.T) {
 		want  map[string]Verdict
 	}{
 		{"one conversation goes on by its own hooks", true, []note{{EventSession, "A"}, {EventTurn, "A"}}, "hi\r", []note{{EventIdle, "A"}}, map[string]Verdict{"A": VerdictType}},
-		{"the one behind does not take the front", true, []note{{EventSession, "A"}, {EventSession, "B"}, {EventTurn, "B"}, {EventIdle, "B"}, {EventTool, "A"}}, "", nil, map[string]Verdict{"A": VerdictAbsent, "B": VerdictType}},
-		{"a new one in front of a running turn takes input", true, []note{{EventSession, "A"}, {EventTurn, "A"}, {EventSession, "B"}}, "", nil, map[string]Verdict{"A": VerdictAbsent, "B": VerdictType}},
+		{"the one behind does not take the front", true, []note{{EventSession, "A"}, {EventSession, "B"}, {EventTurn, "B"}, {EventIdle, "B"}, {EventTool, "A"}}, "", nil, map[string]Verdict{"A": VerdictGiveUp, "B": VerdictType, "C": VerdictAbsent}},
+		{"a new one in front of a running turn takes input", true, []note{{EventSession, "A"}, {EventTurn, "A"}, {EventSession, "B"}}, "", nil, map[string]Verdict{"A": VerdictGiveUp, "B": VerdictType}},
 		{"unknown front stays unknown", true, []note{{EventSession, "A"}, {EventSession, "B"}, {EventIdle, "B"}}, "/resume\r", []note{{EventIdle, "A"}}, map[string]Verdict{"A": VerdictWait, "B": VerdictWait}},
-		{"a turn brings the one behind to the front", true, []note{{EventSession, "A"}, {EventSession, "B"}, {EventIdle, "B"}}, "/resume\r", []note{{EventTurn, "A"}, {EventIdle, "A"}}, map[string]Verdict{"A": VerdictType, "B": VerdictAbsent}},
+		{"a turn brings the one behind to the front", true, []note{{EventSession, "A"}, {EventSession, "B"}, {EventIdle, "B"}}, "/resume\r", []note{{EventTurn, "A"}, {EventIdle, "A"}}, map[string]Verdict{"A": VerdictType, "B": VerdictGiveUp}},
 		{"other programs follow every hook", false, []note{{EventSession, "A"}, {EventSession, "B"}, {EventIdle, "A"}}, "", nil, map[string]Verdict{"A": VerdictType, "B": VerdictAbsent}},
 	}
 	for _, c := range cases {
