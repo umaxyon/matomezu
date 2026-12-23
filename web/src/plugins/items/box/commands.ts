@@ -3,11 +3,11 @@
 import type { ActionId } from "../../../plugin-api"
 import { type CommandContext, findShape, NO_ITEM, WRITTEN } from "../../../plugin-api"
 import { type Block, type Decoration, hasOpenedPage, parseRich, refusalMessage, stringifyRich } from "../../base"
-import { BLOCK_REMOVE, BLOCK_UPDATE } from "./actions"
+import { ALIGN_BLOCKS, BLOCK_REMOVE, BLOCK_UPDATE } from "./actions"
 import { BOX_BLOCKS_SCOPE, BOX_EDIT_DIALOG, type BoxShape } from "./box"
 import { kit } from "./kit"
 import { selectedBlocks } from "./select"
-import type { VAlign } from "./size"
+import type { BlockPosition, VAlign } from "./size"
 
 const ITEM_UPDATE = "@matomezu/paper:item-update" satisfies ActionId
 
@@ -31,11 +31,15 @@ export function decoratedAll(text: string, d: Decoration): string {
 // 箱 box の縦の位置を vAlign にする（null は消して自動に戻す）
 export const BOX_SET_VALIGN = kit.defineCommand({
   id: "box-set-valign",
-  performs: [ITEM_UPDATE],
+  performs: [ITEM_UPDATE, ALIGN_BLOCKS.id],
   permissionScope: "opened-page",
   title: "Vertical position",
   run: (ctx, a, { box, vAlign }: { box: string; vAlign: VAlign | null }) => {
-    if (hasOpenedPage(ctx)) a.perform(ITEM_UPDATE, { item: box, props: { vAlign } }, { page: ctx.page.id })
+    if (!hasOpenedPage(ctx)) return
+    const found = findShape(ctx.page, box)
+    if (found !== NO_ITEM && (found.shape as BoxShape).blocks?.some(b => b.vAlign))
+      a.perform(ALIGN_BLOCKS.id, { box, vAlign }, { page: ctx.page.id })
+    else a.perform(ITEM_UPDATE, { item: box, props: { vAlign } }, { page: ctx.page.id })
   },
   when: hasOpenedPage,
 })
@@ -75,7 +79,12 @@ export const BOX_SET_BLOCK = kit.defineCommand({
     }: {
       box: string
       block: string
-      props: { align?: Block["align"]; width?: number | null; lines?: Block["lines"] | null }
+      props: {
+        vAlign?: BlockPosition | undefined
+        align?: Block["align"]
+        width?: number | null
+        lines?: Block["lines"] | null
+      }
     },
   ) => {
     if (hasOpenedPage(ctx)) a.perform(BLOCK_UPDATE.id, { box, block, props }, { page: ctx.page.id })

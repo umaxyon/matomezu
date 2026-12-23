@@ -2,6 +2,7 @@
 // 実装は常駐に頼むもの（server.ts）。テストはメモリに持つもの（test/host-client/memory.ts）を使う
 
 import type { AssetPut } from "../core/assets"
+import type { Lang } from "../core/i18n/i18n"
 import type { IfOff, IfUninstalled, Purged, UnreadableNotice } from "../core/library-settle"
 import type { PageUsers } from "../core/page-users"
 import type { Unfinished } from "../core/unfinished"
@@ -49,7 +50,9 @@ export interface HostClient extends ServerRequests {
   observe(bulk: DoneBulk, answered: boolean): Promise<HostAnswer> // 画面で行ったアクションバルクを渡し、ホストが確かめた答えを待つ（createMatomezu の observe に渡す。answered もそこと同じ）
   // 窓を読み直す（つないだインスタンスの書きかけ置き場の書きかけを運ぶ。つなぐ前なら、読み直す前の窓が運んだ書きかけを運び直す。createMatomezu の reloadWindow に渡す）
   reload(): void
-  connect(instance: MatomezuInstance): () => void // load で読んだもので作ったインスタンスとつなぐ（外の変化を入れ、残す）。切る関数を返す
+  // load で読んだもので作ったインスタンスとつなぐ（外の変化を入れ、残す）。切る関数を返す
+  // needsReload は、言語 lang の訳をこの窓が持たないか。言語の設定がその言語に変わったことを常駐に確かめたら、窓を読み直す
+  connect(instance: MatomezuInstance, needsReload?: (lang: Lang) => boolean): () => void
   // 画面が見つけた warning（UI マッピングの W010・置かなかったウィジェットの W016 など）をホストに知らせる。前に知らせたものと入れ替え、
   // つなぎ直すたびに知らせ直す（ホストは窓ごとに持ち、ほかの warning と集めてログと AI に出す）
   reportWarnings(warnings: readonly Warning[]): void

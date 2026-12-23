@@ -5,7 +5,6 @@ export const DE_MANUAL = {
   "@matomezu/manual:Added plugin: {plugin}": "Zusatzplugin: {plugin}",
   "@matomezu/manual:Removing manuals":
     "Bei der Deinstallation werden die Handbücher dieses Plugins samt Notizen und Markierungen gelöscht. Eine erneute Installation stellt Notizen und Markierungen nicht wieder her.",
-  "@matomezu/manual:Manuals": "Handbücher",
   "@matomezu/manual:Read-only": "Schreibgeschützt",
   "@matomezu/manual:Codex settings": "Codex-Einstellungen",
   "@matomezu/manual:matomezu intro slides": "matomezu-Einführungsfolien",

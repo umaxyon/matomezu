@@ -19,6 +19,7 @@
 import type { z } from "zod"
 import { fail, matomezuError, problem } from "../core/errors"
 import { namesPageMetaRow, type PageRow, pageMetaRowOf } from "../core/folders"
+import type { Lang } from "../core/i18n/i18n"
 import type { UnreadableNotice } from "../core/library-settle"
 import {
   type RecordAnnotations,
@@ -176,7 +177,7 @@ export function serverClient(net: Net = browserNet): HostClient {
   const { lost, heard, checkQuiet } = watch
 
   // change は、この窓のでない変更の知らせのとき（その変更を、まだ見ていない画面の履歴の段にする）
-  const show = (change?: ForeignChange) =>
+  const show = (change?: ForeignChange) => {
     instance?.receive(
       {
         pages: [...confirmed.pages.values()].map(e => e.row),
@@ -196,6 +197,14 @@ export function serverClient(net: Net = browserNet): HostClient {
       queue.bulks(),
       change,
     )
+    followLang()
+  }
+  // 言語が、この窓の訳を持たない言語に変わっていれば、窓を読み直す。まだ確かめられていないアクションがある間と、窓の中だけの書き込みの間は待つ
+  // （先に読み直すと、次の窓が古い言語で開いて、もう一度読み直す。窓の中だけの書き込みは、読み直すと消える）
+  const followLang = () => {
+    if (!instance || reloading || queue.count() > 0 || instance.windowOnly()) return
+    if (needsReload(instance.state.getState().lang)) reloadWindow()
+  }
   // ページ page のアノテーションを list にした、ページごとのアノテーション（空の並びなら、そのページを持たない）
   // id → アノテーションの並びの all に、id の新しい並び list を当てた物（空の並びなら外す）
   const withListOf = (all: Record<string, unknown>, id: string, list: unknown) => {
@@ -341,6 +350,7 @@ export function serverClient(net: Net = browserNet): HostClient {
   // 読み直す前の窓が運んだ、まだ列に戻すか捨てるかを決めていないアクションバルク（最初の hello を待つ間に読み直したら、運び直す）
   let carriedBulks: Unconfirmed | undefined
   let reloading = false
+  let needsReload: (lang: Lang) => boolean = () => false // connect で渡された、この窓が訳を持たない言語か
   // 運ぶ物: 書きかけと知らせ notice と、まだ確かめられていないアクションバルク（形が違う常駐につながった窓は、もう捨てている）
   const carry = (notice?: UnreadableNotice) => {
     const unfinished = instance?.unfinishedToCarry() ?? carriedIn
@@ -793,8 +803,9 @@ export function serverClient(net: Net = browserNet): HostClient {
     role: () => role,
     reportAIEditTicket: change => queue.reportAIEditTicket(change),
     reload: () => reloadWindow(),
-    connect: next => {
+    connect: (next, unloaded = () => false) => {
       instance = next
+      needsReload = unloaded
       show()
       // 読み直す前の窓から運んだアクションバルクを送る。運べなかった・送らずに捨てた物があれば、送れなかったときと同じトーストで 1 回知らせる
       void pump()
@@ -863,9 +874,13 @@ export function serverClient(net: Net = browserNet): HostClient {
         tell(net.focused())
         tellHeld()
       }
+      let windowOnly = next.windowOnly()
       const stopView = next.state.subscribe(() => {
         tell(false)
         tellHeld()
+        // 窓の中だけの書き込みの間に変わった言語は、終わってから確かめる
+        if (windowOnly && !next.windowOnly()) followLang()
+        windowOnly = next.windowOnly()
       })
       const stopFocus = net.onFocus(() => {
         checkQuiet()

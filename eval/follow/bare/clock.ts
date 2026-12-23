@@ -38,7 +38,7 @@ export function elapsedAt(time: number, jumps: Jump[]) {
   return result
 }
 
-// 逆行の範囲に完了以外の道具の記録しかなく、同じ呼び出しの前後も保たれた場合は、常駐との前後も区間も変わらない。
+// 採点に使う前後関係だけを調べる。区間の実時間は elapsedAt で別に判定する。
 export function uncertain(
   jumps: Jump[],
   cli: { at: number; kind: string; id?: string; action?: string }[],
@@ -46,8 +46,14 @@ export function uncertain(
 ) {
   return jumps.some(j => {
     const overlaps = (e: { at: number }) => j.from <= e.at && e.at <= j.to
-    if (other.some(overlaps)) return true
     const rows = cli.filter(overlaps)
+    const count = other.filter(overlaps).length
+    // 1件だけなら区間内で順序は入れ替わらない。割当通知だけの重複も採点に影響しない。
+    if (rows.length + count <= 1) return false
+    if (count) return true
+    if (rows.every(e => e.kind === "notice")) return false
+    // 作業机の訂正は、拒否を受けてから別の呼び出しをしたことが必要。
+    if (cli.some(e => e.kind === "probe") && rows.some(e => e.kind === "reject") && rows.some(e => e.kind === "call")) return true
     return rows.some(
       (e, i) =>
         !e.id ||

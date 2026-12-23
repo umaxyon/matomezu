@@ -5,7 +5,6 @@ export const FR_MANUAL = {
   "@matomezu/manual:Added plugin: {plugin}": "Plugin ajouté : {plugin}",
   "@matomezu/manual:Removing manuals":
     "La désinstallation supprime les manuels du plugin et leurs notes et marques. La réinstallation ne rétablit ni les notes ni les marques.",
-  "@matomezu/manual:Manuals": "Manuels",
   "@matomezu/manual:Read-only": "Lecture seule",
   "@matomezu/manual:Codex settings": "Paramètres de Codex",
   "@matomezu/manual:matomezu intro slides": "Diapositives de présentation de matomezu",

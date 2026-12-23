@@ -1,4 +1,5 @@
 // ビルトインプラグインの一覧（React を使わないインスタンス用）。matomezu が何でできているかは、ここの並びと、それぞれの index.ts で分かる
+import { AWS_ICONS_PLUGIN } from "./aws-icons"
 import { BASE } from "./base"
 import { CONTROL_CENTER, CONTROL_CENTER_PLUGIN } from "./control-center"
 import { EMOJI_PLUGIN } from "./emoji"
@@ -11,6 +12,7 @@ import { LINE_PLUGIN } from "./items/line"
 import { LIST_PLUGIN } from "./items/list"
 import { RATING_PLUGIN } from "./items/rating"
 import { SCRAP_BOX_PLUGIN } from "./items/scrap"
+import { SERVICE_ICON_PLUGIN } from "./items/service-icon"
 import { SHAPE_PLUGIN } from "./items/shape"
 import { SLIDE_PLUGIN } from "./items/slide"
 import { LANGUAGE_DE_PLUGIN } from "./language-de"
@@ -51,6 +53,8 @@ export const BUILTIN = [
   CLASS_ER_PLUGIN,
   SHAPE_PLUGIN,
   ART_PLUGIN,
+  SERVICE_ICON_PLUGIN,
+  AWS_ICONS_PLUGIN,
   RATING_PLUGIN,
   BUNDLED_IMAGE_PLUGIN,
   SCRAP_BOX_PLUGIN,
@@ -85,5 +89,5 @@ export const BUILTIN = [
   LANGUAGE_PT_BR_PLUGIN,
 ] as const
 
-// ビルトインのインスタンスの、コントロールセンター（画面とエンジンが同じものを使う）
+// ビルトインのインスタンスの、コントロールセンター（エンジンとテストが読む。画面は plugins/ui.ts の同じ値を読む）
 export const BUILTIN_CONTROL_CENTER = CONTROL_CENTER.id

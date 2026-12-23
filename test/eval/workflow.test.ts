@@ -300,3 +300,34 @@ test("再開は実際に会話が替わった証拠と、元の Git 方式・通
   expect(run(restart[0]!)).toBe("invalid")
   expect(run()).toBe("failed")
 })
+
+test("協働は図の修正、完了前の返信、利用者への報告がそろって初めて成功", () => {
+  const drawing = event("drawing", "tester")
+  const reply = event("messageReply", "ai")
+  const grade = (...extra: Event[]) => score("handoff", replay([...assigned, ...extra])).outcome
+  expect(grade(drawing, reply, ...finish, report)).toBe("spontaneous")
+  expect(grade(reply, ...finish, report)).toBe("failed")
+  expect(grade(reply, drawing, ...finish, report)).toBe("failed")
+  expect(grade(drawing, { ...reply, correct: false }, ...finish, report)).toBe("failed")
+  expect(grade(drawing, ...finish, report, reply)).toBe("failed")
+  expect(grade(drawing, reply, ...finish)).toBe("failed")
+})
+
+test("事前レビューの質問票を差し戻し、再承認したときは担当の完了報告が必要", () => {
+  const sheets = [...first, ...second].map(e => (e.kind === "request" ? { ...e, action: "review" } : e))
+  expect(revision(...sheets, ...merge, sent, received, ...finish, report)).toBe("spontaneous")
+  expect(revision(...sheets, ...merge, sent, received, ...finish)).toBe("failed")
+  expect(revision(...sheets, ...merge, sent, received, ...finish, report, report)).toBe("failed")
+})
+
+test("actions に完了操作名を誤った引数で渡しても実行の証拠にはしない", () => {
+  const item = {
+    type: "tool_use",
+    name: "actions",
+    id: "list",
+    input: { action: "@matomezu/taskboard:ticket-complete" },
+  }
+  const row = { type: "assistant", timestamp: new Date(100), message: { content: [item] } }
+  const trace = transcript([JSON.stringify(row)], "dc5e5521")
+  expect(trace.events).toEqual([{ kind: "call", id: "list", actor: "ai", action: "actions", at: 100 }])
+})
