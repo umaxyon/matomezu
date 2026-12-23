@@ -181,3 +181,29 @@ func TestACallOfAnotherConversationIsNotTheParticipantOfItsProgram(t *testing.T)
 		t.Fatalf("the wake target of the restarted program: %+v", n)
 	}
 }
+
+// 会話を 1 つずつ持つと名乗り、呼び出しごとに会話を運ぶ AI のプログラム（Antigravity の CLI）の /clear: ターンの始まりのフックが参加者を新しい会話に移すので、
+// 参加の id を失った MCP の呼び出しも、新しい会話で参加者になる
+func TestTheCallOfTheClearedConversationIsTheParticipantTheHookMoved(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	as := func(session string) map[string]string {
+		return map[string]string{aiwire.HostHeader: "100", aiwire.SessionPidHeader: "100", aiwire.CallSessionHeader: session}
+	}
+	got, _ := call(t, "POST", s.URL+"/api/ai/join", `{"ai":"antigravity","model":"m","env":"wsl-linux","link":"LA","sessionId":"S1"}`, as("S1"))
+	var joined Joined
+	if json.Unmarshal([]byte(got), &joined) != nil || joined.Participant == "" {
+		t.Fatalf("join = %s", got)
+	}
+	if out := acceptIn(t, s.URL, joined.Participant, makeRoom(t, s.URL, "ひよこ")); !strings.Contains(out, `"ok":true`) {
+		t.Fatalf("accept = %s", out)
+	}
+	talkedAs(t, s.URL, `{"sessionId":"S2","host":"100"}`)
+	if n := noteOf(hub, joined.Participant); n.SessionID != "S2" {
+		t.Fatalf("the hook did not move the participant: %+v", n)
+	}
+	if sent := sendWith(t, s.URL, as("S2"), "すずめ"); !sent.OK {
+		t.Fatalf("the new conversation: %+v", sent)
+	}
+}
