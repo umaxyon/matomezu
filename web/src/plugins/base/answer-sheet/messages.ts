@@ -32,6 +32,23 @@ export const ANSWER_SHEET_MESSAGES = defineMessages({
   },
   "Mail question": { en: "Question mail", ja: "クエスチョン郵便" },
   Answered: { en: "Answered", ja: "回答済み" },
+  "Sending the answers": { en: "Sending the answers", ja: "送っています" },
+  "The answers were not sent": { en: "The answers were not sent", ja: "送れませんでした" },
+  "Your answers are kept": { en: "Your answers are kept", ja: "選んだ答えは残っています" },
+  "Check the answers and submit again": {
+    en: "Check the answers and submit again",
+    ja: "答えを確かめて、サブミットし直してください",
+  },
+  "This question no longer takes answers": {
+    en: "This question no longer takes answers",
+    ja: "この問いは、もう答えを受け付けていません",
+  },
+  "The workroom that asked is gone": {
+    en: "The workroom that asked is gone",
+    ja: "問うたワークルームが無くなりました",
+  },
+  "Back to the answers": { en: "Back to the answers", ja: "答えに戻る" },
+  "Submit again": { en: "Submit again", ja: "もう一度サブミット" },
   Submitted: { en: "Submitted", ja: "サブミットした" },
   "“{title}”": { en: "“{title}”", ja: "「{title}」" },
   "See the receipt": { en: "See the receipt", ja: "控えを見る" },

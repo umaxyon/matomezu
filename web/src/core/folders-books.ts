@@ -7,6 +7,7 @@ import {
   type BookLineupRef,
   containedRefsOf,
   type Folder,
+  type Folders,
   isHeld,
   type Library,
   type PageMeta,
@@ -228,6 +229,19 @@ function builtBook<T extends Book | BookMeta>(
 // 表のブックを全部組んだ一覧（ブックの id → ブック。ゴミ箱のブックも。中身を持っていないページの在るブックは入らない）。前に組んだ一覧と中身が同じなら、同じ値を返す
 let lastLibrary: Readonly<Record<string, Book>> = {}
 export function libraryOf(tables: Library): Readonly<Record<string, Book>> {
+  const byFolders = librariesKept.get(tables.pages) ?? new WeakMap<Folders, Readonly<Record<string, Book>>>()
+  librariesKept.set(tables.pages, byFolders)
+  const kept = byFolders.get(tables.folders)
+  if (kept) return kept
+  const made = builtLibrary(tables)
+  byFolders.set(tables.folders, made)
+  return made
+}
+
+// ページの表とフォルダの表の組ごとの、組んだ一覧（1 回の書き込みの確かめが、同じ表から何度も組むため）
+const librariesKept = new WeakMap<Pages, WeakMap<Folders, Readonly<Record<string, Book>>>>()
+
+function builtLibrary(tables: Library): Readonly<Record<string, Book>> {
   const next: Record<string, Book> = {}
   for (const f of Object.values(tables.folders)) {
     const book = f.folderRole === "book" ? bookOf(tables, f.id) : undefined

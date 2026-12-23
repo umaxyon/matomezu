@@ -12,9 +12,9 @@ import (
 )
 
 // refreshRefused は、リフレッシュリクエスト req を、参加者 participant の頼みとして受けられないときの断り（受けられる・頼みが無いなら nil）。
-// 受けるのは、結んだ会話の AI のプログラムが、そのやり方ができると名乗った参加者だけ（h.mu を持って呼ぶ）
+// 受けるのは、結んだ会話の AI のプログラム（フックか起こす知らせの通り道）が、そのやり方ができると名乗った参加者だけ（h.mu を持って呼ぶ）
 func (h *Hub) refreshRefused(req *engine.RefreshRequest, participant string) *Performed {
-	if req == nil || slices.Contains(h.participantNotes[participant].RefreshModes, req.Mode) {
+	if req == nil || slices.Contains(h.refreshModesLocked(participant), req.Mode) {
 		return nil
 	}
 	if req.Mode == aiwire.RefreshCompact {
@@ -43,6 +43,7 @@ func (h *Hub) keepRefresh(req *engine.RefreshRequest, participant string) {
 		n.HandoffAsked = nil
 	}
 	n.RefreshLent = refreshLent{}
+	delete(h.refreshReady, participant)
 	h.participantNotes[participant] = n
 	if err := h.putParticipantNotes(); err != nil {
 		h.participantNotes[participant] = was
@@ -95,6 +96,7 @@ func (h *Hub) TakeRefresh(session string) (refreshDue, error) {
 	}
 	n.RefreshDue = refreshDue{}
 	n.RefreshLent = refreshLent{Mode: due.Mode, Text: due.Text, Session: session}
+	delete(h.refreshReady, id)
 	h.participantNotes[id] = n
 	if err := h.putParticipantNotes(); err != nil {
 		return refreshDue{}, err
@@ -154,6 +156,7 @@ func (h *Hub) RefreshStarted(session, prompt string) error {
 		}
 		n.RefreshLent = refreshLent{}
 		h.participantNotes[id] = n
+		h.signalWakes(id)
 		return h.putParticipantNotes()
 	}
 	return nil
@@ -183,6 +186,175 @@ const refreshFailedText = "Your conversation could not be cleared after you aske
 // compactFailedText は、部品に渡したのに会話のコンパクトが済んだと知らせが来ないまま次のターンが終わったとき、AI に 1 度だけ渡す文
 const compactFailedText = "Your conversation could not be compacted after you asked for it. Tell the user, in the user's language: the conversation could not be compacted; if the amount of context matters, run /compact."
 
+// watchRefreshFailedText は、watch 側（サイドカー等）が会話のクリアに失敗したとき、元の会話へ 1 度だけ送る知らせの文
+const watchRefreshFailedText = noticeHead + "Your conversation could not be cleared after you asked for it. Tell the user, in the user's language: the conversation could not be cleared; start a new conversation and join matomezu again if the amount of context matters."
+
+// clearingOldSessionLocked は、参加者 id が watch 側の会話クリア準備中か、旧会話から新会話への切り替え待ちか（h.mu を持って呼ぶ）
+func (h *Hub) clearingOldSessionLocked(id string) bool {
+	n := h.participantNotes[id]
+	if h.refreshReady[id] && n.RefreshDue.Mode == aiwire.RefreshClear {
+		return true
+	}
+	return n.RefreshLent.Mode == aiwire.RefreshClear && n.RefreshLent.Session != "" && n.RefreshLent.Session == n.SessionID
+}
+
+// MarkRefreshReady は、セッション session のターンが正常終了し、watch 側のリフレッシュを実行してよいと覚える。
+// その時点で通り道が一時切断中でも準備印を立てておき、再接続時に（次のターンが始まる前なら）拾わせる
+func (h *Hub) MarkRefreshReady(session string) {
+	id := h.joinedOfSession(session)
+	if id == "" {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	n := h.participantNotes[id]
+	if n.RefreshDue.Mode == "" {
+		return
+	}
+	if h.refreshReady == nil {
+		h.refreshReady = map[string]bool{}
+	}
+	h.refreshReady[id] = true
+	for l := range h.wakeLines {
+		if slices.Contains(l.limits.Refresh, n.RefreshDue.Mode) && h.lendsTo(l, n) && !h.wakeAbsent[id][l.id] {
+			select {
+			case l.ready <- struct{}{}:
+			default:
+			}
+		}
+	}
+}
+
+// ClearRefreshReady は、セッション session で新しいターンが始まったときに、未実行の watch リフレッシュ準備印を下ろす（ターン途中の切り替えを防ぐ）
+func (h *Hub) ClearRefreshReady(session string) {
+	id := h.joinedOfSession(session)
+	if id == "" {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.refreshReady[id] {
+		delete(h.refreshReady, id)
+		h.signalWakes(id)
+	}
+}
+
+// nextWatchRefresh は、通り道 l へ流す準備済みのリフレッシュリクエストを 1 件選び、RefreshDue → RefreshLent へ原子的に移して返す（無ければ false）
+func (h *Hub) nextWatchRefresh(l *wakeLine) (aiwire.WatchRefresh, bool) {
+	if len(l.limits.Refresh) == 0 {
+		return aiwire.WatchRefresh{}, false
+	}
+	joined := h.joinedParticipants()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if _, ok := h.wakeLines[l]; !ok {
+		return aiwire.WatchRefresh{}, false
+	}
+	ids := make([]string, 0, len(h.refreshReady))
+	for id := range h.refreshReady {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	for _, id := range ids {
+		if !joined[id] {
+			delete(h.refreshReady, id)
+			continue
+		}
+		n := h.participantNotes[id]
+		if !n.ready() || n.Ended || n.SessionID == "" || n.RefreshDue.Mode == "" {
+			delete(h.refreshReady, id)
+			continue
+		}
+		if !slices.Contains(l.limits.Refresh, n.RefreshDue.Mode) || !h.lendsTo(l, n) || h.wakeAbsent[id][l.id] {
+			continue
+		}
+		due := n.RefreshDue
+		if due.Mode == aiwire.RefreshClear {
+			due.Text = h.shortMarkedHeld(due.Text)
+		}
+		was := n
+		n.RefreshDue = refreshDue{}
+		n.RefreshLent = refreshLent{Mode: due.Mode, Text: due.Text, Session: n.SessionID}
+		h.participantNotes[id] = n
+		if err := h.putParticipantNotes(); err != nil {
+			h.participantNotes[id] = was
+			fmt.Fprintf(os.Stderr, "%s could not take watch refresh of %s: %v\n", stamp(), id, err)
+			return aiwire.WatchRefresh{}, false
+		}
+		delete(h.refreshReady, id)
+		if due.Mode == aiwire.RefreshClear {
+			h.rememberLent(due.Text)
+		}
+		return aiwire.WatchRefresh{
+			Session: n.SessionID,
+			Mode:    due.Mode,
+			Text:    due.Text,
+			Title:   h.participantWorkTitleHeld(id),
+		}, true
+	}
+	return aiwire.WatchRefresh{}, false
+}
+
+// rollbackWatchRefresh は、SSE 書き込み失敗時に RefreshLent を RefreshDue へ戻し、次の再接続で拾い直せるようにする
+func (h *Hub) rollbackWatchRefresh(session, mode, text string) {
+	if session == "" || mode == "" {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for id, n := range h.participantNotes {
+		if n.RefreshLent.Session != session || n.RefreshLent.Mode != mode || n.RefreshLent.Text != text || n.RefreshDue.Mode != "" {
+			continue
+		}
+		n.RefreshDue = refreshDue{Mode: mode, Text: text}
+		n.RefreshLent = refreshLent{}
+		h.participantNotes[id] = n
+		if h.refreshReady == nil {
+			h.refreshReady = map[string]bool{}
+		}
+		h.refreshReady[id] = true
+		if err := h.putParticipantNotes(); err != nil {
+			fmt.Fprintf(os.Stderr, "%s could not rollback watch refresh of %s: %v\n", stamp(), id, err)
+		}
+		return
+	}
+}
+
+// AckWatchRefresh は、watch 側がリフレッシュに失敗した報告を受け、RefreshLent を消して元の会話へ失敗の知らせを 1 度だけ積む
+func (h *Hub) AckWatchRefresh(session, mode string) error {
+	if session == "" {
+		return nil
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for id, n := range h.participantNotes {
+		if n.RefreshLent.Session != session || (mode != "" && n.RefreshLent.Mode != mode) {
+			continue
+		}
+		n.RefreshLent = refreshLent{}
+		h.participantNotes[id] = n
+		if err := h.putParticipantNotes(); err != nil {
+			return err
+		}
+		h.enqueueWake(wakeItem{participant: id, kind: wakeRefreshFailed, line: watchRefreshFailedText})
+		h.signalWakes(id)
+		return nil
+	}
+	return nil
+}
+
+// aiRefreshReady は、ターンの終わりのフックが「watch 側のリフレッシュを実行してよい」と常駐に伝える口（{"sessionId"}）
+func (o Options) aiRefreshReady(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		SessionID string `json:"sessionId"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	o.Hub.MarkRefreshReady(req.SessionID)
+	writeJSON(w, struct{}{})
+}
+
 // TurnEndDue は、会話のセッション session に結んだ参加者が、ターンを終える前にする事（AI に渡す英語の文。無ければ空）。
 // リフレッシュリクエストのやり方を名乗った参加者には: 部品に渡したのに済まなかった頼みがあれば、それを伝える文（やり方ごと。1 度だけ。渡したら消す）。
 // 頼みをまだ部品が受け取っていなければ空（このターンの終わりに部品が受け取る）。会話のクリアを名乗った参加者には、ワークルームの引継ぎ対象チケットの事とノートを書いて会話のクリアを頼む文
@@ -196,26 +368,26 @@ func (h *Hub) TurnEndDue(session string) (string, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	n := h.participantNotes[id]
+	modes := h.refreshModesLocked(id)
 	failed := ""
-	if len(n.RefreshModes) > 0 {
-		if n.RefreshDue.Mode != "" {
-			return "", nil
+	if n.RefreshDue.Mode != "" && len(modes) > 0 {
+		return "", nil
+	}
+	if n.RefreshLent.lent() {
+		failed = refreshFailedText
+		if n.RefreshLent.Mode == aiwire.RefreshCompact {
+			failed = compactFailedText
 		}
-		if n.RefreshLent.lent() {
-			failed = refreshFailedText
-			if n.RefreshLent.Mode == aiwire.RefreshCompact {
-				failed = compactFailedText
-			}
-			n.RefreshLent = refreshLent{}
-			h.participantNotes[id] = n
-			if err := h.putParticipantNotes(); err != nil {
-				return "", err
-			}
-		} else if room := h.actorOfParticipantHeld(id).Workroom; room != "" && slices.Contains(n.RefreshModes, aiwire.RefreshClear) {
-			due, _, err := h.engine.HandoffDue(room, hubSource{h})
-			if err != nil || due.Text != "" {
-				return due.Text, err
-			}
+		n.RefreshLent = refreshLent{}
+		h.participantNotes[id] = n
+		if err := h.putParticipantNotes(); err != nil {
+			return "", err
+		}
+		h.signalWakes(id)
+	} else if room := h.actorOfParticipantHeld(id).Workroom; room != "" && slices.Contains(modes, aiwire.RefreshClear) {
+		due, _, err := h.engine.HandoffDue(room, hubSource{h})
+		if err != nil || due.Text != "" {
+			return due.Text, err
 		}
 	}
 	start, err := h.goOnNudgeLocked(id)
@@ -229,7 +401,7 @@ func (h *Hub) TurnEndDue(session string) (string, error) {
 // 会話のクリアを名乗った参加者で、リフレッシュリクエストを受けていない（部品に渡していない・済んでいない）間の、ワークルームの引継ぎ対象チケットへの頼み
 func (h *Hub) handoffAheadHeld(id string) (engine.Handoff, bool) {
 	n := h.participantNotes[id]
-	if !slices.Contains(n.RefreshModes, aiwire.RefreshClear) || n.RefreshDue.Mode != "" || n.RefreshLent.lent() {
+	if !slices.Contains(h.refreshModesLocked(id), aiwire.RefreshClear) || n.RefreshDue.Mode != "" || n.RefreshLent.lent() {
 		return engine.Handoff{}, false
 	}
 	room := h.actorOfParticipantHeld(id).Workroom

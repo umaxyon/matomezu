@@ -217,7 +217,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/model-trial:venue-welcome",
       "@matomezu/taskboard:first-project-welcome",
     ],
-    "@matomezu/base:usage-tour-rows": ["@matomezu/model-trial:venue-tour-row"],
+    "@matomezu/base:usage-tour-rows": ["@matomezu/model-trial:venue-tour-row", "@matomezu/manual:manuals-row"],
     "@matomezu/taskboard:first-project-steps": [
       "@matomezu/workflow:welcome-step",
       "@matomezu/project-glossary:welcome-step",

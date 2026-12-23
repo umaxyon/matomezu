@@ -9,7 +9,7 @@ import { type AnnotationActionId, useActions, useCoreCatalog } from "../../../ui
 import { SCREEN_RECORD, screenRecordIn } from "../screen-record"
 import { useAnchoredRecords, useHeldRegions } from "../stand/anchor-context"
 import { usePerformOrToast } from "../utils/annotation-hooks"
-import { refusalMessage } from "../utils/refusal"
+import { refusalToast } from "../utils/refusal"
 import { isScreenOn, type NoteOn, noteStepsOf, noteToOf } from "."
 
 const SCREEN_RECORD_ONLY = [SCREEN_RECORD.id]
@@ -35,7 +35,7 @@ export function useRunOnNote(
     const to = noteToOf(on, screenRecord)
     if (to !== undefined) return run(action, args, to) !== false
     const done = runBulk(noteStepsOf(on, screenRecord, action, args))
-    if (!done.ok) showToast({ kind: "warn", message: refusalMessage(catalog, done as never, refused) })
+    if (!done.ok) showToast(refusalToast(catalog, done, refused))
     return done.ok
   }
 }

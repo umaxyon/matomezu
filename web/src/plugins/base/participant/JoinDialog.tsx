@@ -16,7 +16,7 @@ import { ActionButton, controlClass, Field, Form, Problem } from "../dialog-host
 import { kit } from "../kit"
 import { EmojiText } from "../text/EmojiText"
 import { TextField } from "../text/TextField"
-import { refusalMessage } from "../utils/refusal"
+import { refusalToast } from "../utils/refusal"
 import { dateTimeText } from "../utils/shown-time"
 import { useNow } from "../utils/useNow"
 import { PARTICIPANT_ACCEPT, PARTICIPANT_CANCEL, WORKROOM_NAME_MAX, type Workroom } from "."
@@ -75,8 +75,8 @@ function JoinForm({ participant, onClose }: { participant: string; onClose: () =
   const allowedAccept = useAllowedOn(PARTICIPANT_ACCEPT.id, { workroom: PROBE_ARG }, { record: participant }).ok
   const choice = joinChoice({ mode, rooms, quiet, name, chosen, allowedNew, allowedAccept })
   const { inUse, sameQuiet, ready } = choice
-  const refused = (done: Parameters<typeof refusalMessage>[1]) =>
-    showToast({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Could not answer the request")) })
+  const refused = (done: Parameters<typeof refusalToast>[1]) =>
+    showToast(refusalToast(catalog, done, kit.message("Could not answer the request")))
   const allowedCancel = useAllowedOn(PARTICIPANT_CANCEL.id, {}, { record: participant }).ok
   // ［キャンセル］: 要求を終える（断りと違い、AI は言われたら頼み直してよい）
   const cancel = () => {

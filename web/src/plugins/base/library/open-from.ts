@@ -17,7 +17,7 @@ import {
 import { NO_STAGE } from "../../../store/dialogs"
 import { kit } from "../kit"
 import { whenPerformed } from "../utils/performed"
-import { refusalMessage } from "../utils/refusal"
+import { refusalToast } from "../utils/refusal"
 import { showBookSplit } from "../window/apply-split"
 import { stageAboveLower } from "../window/lower-row"
 import { SCREEN_FLASH } from "../window/split"
@@ -79,10 +79,7 @@ export function placeChosen(
 ): void {
   const done = a.perform(LIBRARY_REFERENCE_ADD.id, chosen)
   if (!done.ok) {
-    a.showToast({
-      kind: "warn",
-      message: refusalMessage(ctx.catalog, done, kit.message("Could not place the reference")),
-    })
+    a.showToast(refusalToast(ctx.catalog, done, kit.message("Could not place the reference")))
     return
   }
   a.resetPluginState(LIBRARY_CHOOSING)

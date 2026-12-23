@@ -259,6 +259,26 @@ func FindSocket(dir string, ancestors func() []int) string {
 	return ""
 }
 
+// Outside は、置き場 dir と、根までたどれた親の列 ancestors から、matomezu run の外だと言い切れるか。
+// 置き場を確かめられない・親の名前のソケットがある（つながらなくても）なら、言い切れないとして偽
+func Outside(dir string, ancestors []int) bool {
+	if dir == "" {
+		return false
+	}
+	if _, err := os.Lstat(dir); errors.Is(err, os.ErrNotExist) {
+		return true // 置き場は matomezu run が作る
+	}
+	if ownDir(dir) != nil {
+		return false
+	}
+	for _, pid := range ancestors {
+		if _, err := os.Lstat(SocketPath(dir, pid)); !errors.Is(err, os.ErrNotExist) {
+			return false
+		}
+	}
+	return true
+}
+
 // ownDir は、dir が自分の持つフォルダで、ほかの利用者が触れないか（でなければ誤り）
 func ownDir(dir string) error {
 	st, err := os.Lstat(dir)

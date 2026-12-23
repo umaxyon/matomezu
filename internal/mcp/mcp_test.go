@@ -216,6 +216,22 @@ func TestJoinRulesAndRequest(t *testing.T) {
 	if textOf(stopped[0]) != `{"participant":"p7"}`+"\n"+aiwire.PartsStopped("type /fix.") || textOf(running[0]) != `{"participant":"p7"}` || !slices.Equal(asked, []string{"S2", "S3"}) {
 		t.Fatalf("join = %v / %v, asked = %v", stopped[0], running[0], asked)
 	}
+	// matomezu run で開き直してもらう会話の join は、常駐に送らずに、開き直す操作を添えて断る
+	joining.ReopenInRun = func(session string) string {
+		if session == "S4" {
+			return "Close it."
+		}
+		return ""
+	}
+	sent := len(api.posts)
+	outside := talkAt(t, api, func() string { return "" }, joining, fmt.Sprintf(join, "S4"))
+	if text := textOf(outside[0]); text != "not-in-matomezu-run: "+notInRun("Close it.") || len(api.posts) != sent {
+		t.Fatalf("join outside matomezu run = %q, posts = %v", text, api.posts[sent:])
+	}
+	inside := talkAt(t, api, func() string { return "" }, joining, fmt.Sprintf(join, "S5"))
+	if textOf(inside[0]) != `{"participant":"p7"}` || len(api.posts) != sent+1 {
+		t.Fatalf("join = %v, posts = %v", inside[0], api.posts[sent:])
+	}
 }
 
 func TestActionsReturnsTheAICatalog(t *testing.T) {
@@ -939,6 +955,23 @@ func TestInitializeDeclaresExperimentalOnlyWhenGiven(t *testing.T) {
 		if got := strings.Contains(out.String(), `"experimental":{"x/y":{"z":false}}`); got != c.want || strings.Contains(out.String(), "experimental") != c.want {
 			t.Fatalf("given %v: %s", c.given, out.String())
 		}
+	}
+}
+
+// RootSession があれば、呼び出しの会話の id を替えてから、ヘッダにも join の本文にも使う
+func TestTheCallIsNamedByItsRootConversation(t *testing.T) {
+	api := &fakeAPI{}
+	var out bytes.Buffer
+	line := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"join","arguments":{"model":"m","link":"L"},"_meta":{"sessionId":"child"}}}`
+	root := func(session string) string { return "root of " + session }
+	if err := Serve(strings.NewReader(line+"\n"), &out, api, Options{Version: "v1", Joining: Joining{Env: "wsl-linux"}, Branch: func() string { return "" }, Host: "4242", Sessions: true, RootSession: root}); err != nil {
+		t.Fatal(err)
+	}
+	if len(api.headers) != 1 || api.headers[0].Get("X-Matomezu-Call-Session") != "root of child" {
+		t.Fatalf("headers = %v", api.headers)
+	}
+	if body := strings.Join(api.posts, "\n"); !strings.Contains(body, "root of child") {
+		t.Fatalf("join = %s", body)
 	}
 }
 

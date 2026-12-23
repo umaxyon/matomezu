@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/dop251/goja"
@@ -47,6 +48,7 @@ type Input struct {
 	Pages   []json.RawMessage `json:"pages"`
 	Folders []json.RawMessage `json:"folders"`
 	// PageKeys と FolderKeys は、Pages と Folders と同じ順の、行の鍵（本文のバイト列のハッシュ。Perform が付ける。
+	// 本文は渡さず、鍵だけを渡す。エンジンは覚えに無い行の本文だけを matomezuHostRows で引く。
 	// エンジンは同じ鍵の行を前に読んだ物で使い回し、変わらない行から組んだブックを確かめ直さない）
 	PageKeys   []string `json:"pageKeys,omitempty"`
 	FolderKeys []string `json:"folderKeys,omitempty"`
@@ -107,6 +109,40 @@ type RecordChange struct {
 	Record  json.RawMessage `json:"record"`
 	Keys    map[string]any  `json:"keys,omitempty"`   // 索引キーの値（名前 → 文字か数。索引キーの無い種類と、消したレコードには無い）
 	Search  *SearchText     `json:"search,omitempty"` // 横断検索に使う文字（searchTexts を持つ種類だけ。消したレコードには無い）
+}
+
+// keyedRows は、ページとフォルダの行を、鍵から引けるようにした表
+func keyedRows(pageKeys []string, pages []json.RawMessage, folderKeys []string, folders []json.RawMessage) map[string]json.RawMessage {
+	rows := make(map[string]json.RawMessage, len(pages)+len(folders))
+	for i, k := range pageKeys {
+		rows[k] = pages[i]
+	}
+	for i, k := range folderKeys {
+		rows[k] = folders[i]
+	}
+	return rows
+}
+
+// rowBodies は、鍵の並び keys（JSON）と同じ順の、表 rows の本文の並び（JSON）。表に無い鍵は null
+func rowBodies(rows map[string]json.RawMessage, keys string) string {
+	var asked []string
+	if json.Unmarshal([]byte(keys), &asked) != nil {
+		return "[]"
+	}
+	var b strings.Builder
+	b.WriteByte('[')
+	for i, k := range asked {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		if body := rows[k]; len(body) > 0 {
+			b.Write(body)
+		} else {
+			b.WriteString("null")
+		}
+	}
+	b.WriteByte(']')
+	return b.String()
 }
 
 // ActionNeeds は、アクションが対象にする種類（レコードが対象でなければ空）と、読むだけのブックの id（アクションが引数から答える）と、
@@ -252,7 +288,8 @@ const DefaultTimeoutSec = 5
 // runTick は、アクションが走った時間を数える刻み
 const runTick = 100 * time.Millisecond
 
-// runTickMax は、1 回の刻みで走った時間に足す上限。刻みが大きく遅れたのは、プロセスが丸ごと止まっていた（スリープ・VM の一時停止・重い負荷）からなので、その間は数えない
+// runTickMax は、1 回の刻みで走った時間に足す上限。刻みが大きく遅れたのは、プロセスが丸ごと止まっていた（スリープ・VM の一時停止など）からなので、その間は数えない。
+// ほかのプロセスと CPU を取り合って遅くなった分は、刻みが遅れないので数える
 const runTickMax = 250 * time.Millisecond
 
 // runStep は、前の刻みから実時間で gap 過ぎたときに、走った時間に足す分
@@ -336,14 +373,16 @@ func (e *Engine) PerformWith(in Input, src Source) (out Output, err error) {
 		seconds = DefaultTimeoutSec
 	}
 	in.PageKeys, in.FolderKeys = rowKeys(in.Pages), rowKeys(in.Folders)
+	rows := keyedRows(in.PageKeys, in.Pages, in.FolderKeys, in.Folders)
+	in.Pages, in.Folders = nil, nil // 本文は渡さず、エンジンが覚えに無い行だけを matomezuHostRows で引く
 	b, err := json.Marshal(in)
 	if err != nil {
 		return Output{}, err
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	e.source = src
-	defer func() { e.source = nil }()
+	e.source, e.rows = src, rows
+	defer func() { e.source, e.rows = nil, nil }()
 	stop := interruptAfterRun(e.vm, time.Duration(seconds)*time.Second)
 	defer func() {
 		stop()
