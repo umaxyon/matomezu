@@ -24,7 +24,7 @@ test("明暗で違う色は light-dark() の CSS 変数になる（どちらで�
   ) as Record<string, string>
   expect(vars["--theme-paper"]).toBe("light-dark(#ffffff, #26262b)")
   expect(vars[tokenVarName("@matomezu/box:box-fill")]).toBe("light-dark(#ffffff, #26262b)")
-  expect(vars["--theme-text"]).toBe(STANDARD.base.text)
+  expect(vars["--theme-palette-primary"]).toBe(STANDARD.palette.primary)
   expect(vars.colorScheme).toBeUndefined()
 })
 
@@ -55,5 +55,5 @@ test("テーマキーの値は、テーマの上書き、宣言のテーマご�
   const at = (theme: string) => resolveTokens(catalog, theme, [def])["@matomezu/box:box-fill"]?.light
   expect(at("@matomezu/base:sticky")).toBe("#333333")
   expect(at("@matomezu/base:simple")).toBe("#222222")
-  expect(at("@matomezu/base:standard")).toBe(STANDARD.base.fill)
+  expect(at("@matomezu/base:standard")).toBe(STANDARD.base.fill.light)
 })
