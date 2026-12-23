@@ -80,9 +80,12 @@ func toolEvent(event string) bool {
 	return event == aiwire.EventToolUsed || event == aiwire.EventPermissionAsked || event == aiwire.EventPermissionAnswered
 }
 
-// toolKey は、許可を求めたツールと、それを使い終えたツールを突き合わせる鍵（サブエージェントの id・ツールの名前・入力から作る。ツールの名前が無ければ空）。
-// 許可を求めたフックの入力にはツールの呼び出しの id が無いので、入力で見分ける（入力は、キーを並べ直して同じ物を同じ鍵にする）
+// toolKey は、許可を求めたツールと、それを使い終えたツールを突き合わせる鍵（呼び出し id を持つ AI はその id、無ければサブエージェントの id・ツールの名前・入力から作る。ツールの名前が無ければ空）。
+// 許可を求めたフックの入力にはツールの呼び出しの id が無い AI では、入力で見分ける（入力は、キーを並べ直して同じ物を同じ鍵にする）
 func toolKey(hook hookInput) string {
+	if hook.ToolCallID != "" {
+		return hook.ToolCallID
+	}
 	if hook.ToolName == "" {
 		return ""
 	}
