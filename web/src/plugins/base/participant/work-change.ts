@@ -3,6 +3,7 @@
 // 引継ぎ対象チケットは、レコードが在る作業だけを指す（消えた作業は写さず、指していた物も外す。FOLLOW_HANDOFF_GONE）。
 // 誰が替えても（その AI 自身・利用者・ほかの AI）ここが動く。行った AI には、常駐がアクションの答えの notice で渡す。
 // 管理者のワークルームの AI にも、替わったワークルーム（管理者のでない物）の全部を 1 通にまとめて知らせる（管理者が自分で替えたとき・管理者がいないときは常駐が送らない）。
+// 作業の種類が知らせの対象にしないと答えた作業（workUnannounced）は、管理者には無い物として知らせ、引継ぎ対象チケットにも写さない。
 // 引継ぎ対象チケットができたら、会話のクリアを名乗った AI には、常駐がこの常駐メッセージのすぐ後ろで、その作業の事とノートを書いて会話を空にする（refresh-request）よう頼む。
 // 頼むまでは、ターンの終わりに AI のプログラムの部品も止めて頼ませる（どちらも handoffDueIn）
 import type { CoreCatalog } from "../../../core/core-catalog"
@@ -23,6 +24,8 @@ import {
   workroomWorkIn,
   workroomWorkReadsOf,
   workTitleOf,
+  workUnannouncedIn,
+  workUnannouncedReadsOf,
 } from "./activity"
 import { ADMIN_MARK } from "./admin-mark"
 import { REFRESH_REQUEST } from "./refresh-request"
@@ -35,6 +38,7 @@ const readsOf = (catalog: CoreCatalog): string[] => [
     ...workroomWorkReadsOf(catalog),
     ...workRecordNameReadsOf(catalog),
     ...aiFormerWorkReadsOf(catalog),
+    ...workUnannouncedReadsOf(catalog),
     ...[...catalog.subjects.values()].flatMap(s => s.aiWorkroomIdleReads ?? []),
   ]),
 ]
@@ -64,7 +68,8 @@ export const FOLLOW_WORK_CHANGED: FollowStepDef = {
       if (sameWorkKey(was, key)) continue
       // 引継ぎ対象チケットには、レコードが在る作業だけを写す（消した作業の事は書く先が無い）
       const present = (k: WorkKey | undefined) => (k && read.record(k.subject, k.id) !== NO_RECORD ? k : undefined)
-      const target = was ? present(was) : present(room.handoffTarget)
+      const unannounced = (k: WorkKey) => workUnannouncedIn(ctx.catalog, read, k)
+      const target = was ? (unannounced(was) ? undefined : present(was)) : present(room.handoffTarget)
       // 会話を空にしたあとに始めるか待つかは、引継ぎ対象チケットと同じ間だけ、直近の切り替えで決めた物を持つ
       const afterSwitch = target && now.kind === "working" ? now.afterSwitch : undefined
       const { work: _work, handoffTarget: _handoffTarget, afterSwitch: _then, waitAllowedAt: _allowed, ...rest } = room
@@ -92,11 +97,14 @@ export const FOLLOW_WORK_CHANGED: FollowStepDef = {
         text: workChangeText(now, from, to, idle, former("your workroom"), !!was && target === was),
         ...(now.kind === "working" ? { briefing: "work" as const, request: "actor" as const } : {}),
       })
-      rooms.push({
-        id: room.id,
-        name: room.name,
-        line: adminLine(room.name, from, to, former(room.name)),
-      })
+      const toldFrom = was && !unannounced(was) ? from : ""
+      const toldTo = key && !unannounced(key) ? to : ""
+      if (toldFrom || toldTo)
+        rooms.push({
+          id: room.id,
+          name: room.name,
+          line: adminLine(room.name, toldFrom, toldTo, toldFrom ? former(room.name) : ""),
+        })
     }
     const admin = adminRoomOf(
       read.find(ADMIN_MARK.id, []).flatMap(m => {

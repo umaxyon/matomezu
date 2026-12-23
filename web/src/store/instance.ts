@@ -11,6 +11,7 @@ import type { NO_UNFINISHED, Unfinished } from "../core/unfinished"
 import type { WideSearchAnswer, WideSearchQuery } from "../core/wide-search"
 import type { Actions } from "./actions"
 import type {
+  AiProgram,
   ArchivePreviewAnswer,
   BackupConfigured,
   BackupList,
@@ -44,6 +45,7 @@ import type {
   LibraryRows,
   ParticipantLive,
   ReadonlyStore,
+  RecordedCall,
   StaleBuild,
 } from "./state"
 
@@ -75,6 +77,8 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
       participantCalls?: Readonly<Record<string, string>>
       participantReady?: readonly string[]
       participantLive?: Readonly<Record<string, ParticipantLive>>
+      recordedCalls?: Readonly<Record<string, readonly RecordedCall[]>>
+      tendedRecords?: readonly string[]
     },
     replay: readonly DoneBulk[],
     change?: ForeignChange,
@@ -116,6 +120,8 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   setUpdateStatus(status: UpdateStatus): void
   // ホストどうしの入口の様子（hostStatus）を入れる。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
   setHostStatus(status: HostStatus): void
+  // 部品を配る AI のプログラム（aiPrograms）を入れる。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
+  setAiPrograms(programs: readonly AiProgram[]): void
   // ほかのホストの様子（hostPeers）を入れる。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
   setHostPeers(peers: HostPeers): void
   // このホストのプラグインの版（hostPlugins）を入れる。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
@@ -161,6 +167,8 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   pushing(): ReadonlySet<string>
   // 鍵 key の編集ロックを lock にする（null なら外す）。base のフック useEditLock を通して使う（プラグインに渡す actions には入れない）
   setEditLock(key: string, lock: EditLock | null): void
+  // 鍵 key の所が進めているレコードを ids にする（空なら外す）。フック useTendRecords を通して使う（プラグインに渡す actions には入れない）
+  setTending(key: string, ids: readonly string[]): void
   // 取り込んだ追加プラグイン added を足して組み直す（前に足したものと置き換える）。状態は作ったときの初めに戻し、最後に読んだ行（作ったときの行か、そのあと受けた行）を新しい台帳で読み直す。
   // 追加プラグインは並びの順に 1 つずつ試し、台帳アセンブルで食い違う物（check が投げたものも）は、そのあとを試す台帳に入れない。
   // 1 つでも食い違えば、何も当てずに（前の台帳のまま）E317 を投げる。details は食い違った物ごとの E318（並びの順。plugin は id、reason は中の error の文）

@@ -202,3 +202,28 @@ func TestTellOpened(t *testing.T) {
 		t.Fatalf("connected again: %+v", got)
 	}
 }
+
+// OnSessions が設定された watch はクエリに sessions=1 を添え、SSE の event: sessions を受け取る
+func TestReadWatchDeliversSessionsAndQuery(t *testing.T) {
+	space := url.QueryEscape(process.Space())
+	c := &watchCmd{Host: "42", OnSessions: func([]string) {}}
+	if got := c.query(); got != "host=42&hostSpace="+space+"&session=&sessions=1" {
+		t.Fatalf("query = %s", got)
+	}
+	in := "event: sessions\ndata: {\"sessions\":[\"s1\",\"s2\"]}\n\nevent: wake\ndata: {\"text\":\"hi\"}\n\nevent: sessions\ndata: {\"sessions\":[]}\n\n"
+	var wakes []string
+	var sessions [][]string
+	if err := readWatch(strings.NewReader(in), func() bool { return true }, func(w aiwire.WakeOut) {
+		wakes = append(wakes, w.Text)
+	}, func(list []string) {
+		sessions = append(sessions, list)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(wakes, []string{"hi"}) {
+		t.Fatalf("wakes = %v", wakes)
+	}
+	if len(sessions) != 2 || !slices.Equal(sessions[0], []string{"s1", "s2"}) || len(sessions[1]) != 0 {
+		t.Fatalf("sessions = %v", sessions)
+	}
+}

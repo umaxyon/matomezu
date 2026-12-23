@@ -24,7 +24,7 @@ import type {
   PluginProblems,
   UpdateStatus,
 } from "../store/host-state"
-import type { Build } from "../store/state"
+import { type Build, NOT_RECORDED, type RecordedCall } from "../store/state"
 
 // 参加者の様子の、起こす知らせの通り道（core/settings.ts の WAKE_REACH のうち none でない物。none は省いて送る）
 const LIVE_WAKE = z.enum(["reaches", "lost", "ended"] satisfies LiveWake[])
@@ -301,6 +301,32 @@ export const ParticipantLiveFieldsSchema = z.object({
   waitingWakes: z.number().int().positive().optional(),
   askingPermission: z.literal(true).optional(),
 })
+// AI の呼び出し 1 回（store の RecordedCall）と、recorded-call の知らせ（record は役 recorded-calls のレコードの id。call が無ければ、そのレコードが無くなった）
+export const RecordedCallFieldsSchema = z
+  .object({
+    seq: z.number().int(),
+    time: z.string(),
+    tool: z.string(),
+    read: z.string().optional(),
+    actions: z.array(z.object({ action: z.string() })).optional(),
+    outcome: z.enum(["ok", "refused", "failed"]),
+    reason: z.string().optional(),
+    detail: z.string().optional(),
+    at: z.number().int().optional(),
+  })
+  .transform(
+    (c): RecordedCall => ({
+      ...c,
+      read: c.read ?? NOT_RECORDED,
+      actions: (c.actions ?? []).map(a => a.action),
+      reason: c.reason ?? NOT_RECORDED,
+      detail: c.detail ?? NOT_RECORDED,
+      at: c.at ?? NOT_RECORDED,
+    }),
+  )
+// どこかの窓が進めているレコードの id の知らせ
+export const TendedRecordsSchema = z.object({ records: z.array(z.string()) })
+export const RecordedCallSchema = z.object({ record: z.string(), call: RecordedCallFieldsSchema.optional() })
 // 常駐が知らせる warning 1 つ（core/warnings.ts の Warning。番号は表に在る物だけ）
 const WarningSchema = z.object({
   code: z.enum(Object.keys(WARNINGS) as [WarningCode, ...WarningCode[]]),
@@ -364,8 +390,14 @@ export const DataSchema = z.object({
   participantReady: z.array(z.string()).optional(),
   update: UpdateStatusSchema.optional(),
   host: HostStatusSchema.optional(),
+  // 部品を配る AI のプログラム（常駐の ai_programs.go）。古い常駐は送らない
+  aiPrograms: z
+    .array(z.object({ id: z.string(), title: z.string(), command: z.string(), asksHookTrust: z.boolean() }))
+    .optional(),
   hostPeers: HostPeersSchema.optional(),
   participantLive: z.record(z.string(), ParticipantLiveFieldsSchema).optional(),
+  recordedCalls: z.record(z.string(), z.array(RecordedCallFieldsSchema)).optional(), // 古い常駐は送らない
+  tendedRecords: z.array(z.string()).optional(), // 古い常駐は送らない
 })
 // build は常駐の版とデータの形の番号（移し替えの数）と、データを入れ替えた印（入れ替えたことが無ければ無い）。build の無い hello もある
 const BuildSchema = z.object({

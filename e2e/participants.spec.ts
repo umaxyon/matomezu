@@ -311,11 +311,22 @@ test("フックが知らせた会話のコンテキストの量は、参加者�
   await expect(bar).toHaveCount(0)
 })
 
-test("保留中の参加要求は参加者の一覧に出ず、一覧が空のうちは空と出る", async ({ page }) => {
+test("一覧が空のうちは案内とボタンを出し、手順のダイアログは参加要求が届くと閉じてしおりを押せる。保留中の参加要求は一覧に出ない", async ({
+  page,
+}) => {
   await page.goto("/")
-  await expect(page.getByText("ワークルームはありません")).toBeVisible()
+  const empty = page.getByText("AI が参加すると、ここに並びます。")
+  await expect(empty).toBeVisible()
+  await page.getByRole("button", { name: "AI を参加させる" }).click()
+  const guide = page.getByRole("dialog", { name: "AI を参加させる" })
+  await expect(guide.getByText("matomezu plugin install claude")).toBeVisible()
+  await guide.getByRole("tab", { name: "opencode" }).click()
+  await expect(guide.getByText("opencode plugin add matomezu-opencode")).toBeVisible()
   await join(page, "e2e-link-2")
-  await expect(page.getByText("ワークルームはありません")).toBeVisible()
+  await expect(guide).toHaveCount(0)
+  await expect(empty).toBeVisible()
+  await page.getByRole("button", { name: "AI エージェントから参加要求が届きました" }).click()
+  await expect(page.getByRole("dialog", { name: "AI エージェントから参加要求が届きました" })).toBeVisible()
 })
 
 test("断るを押すとダイアログとしおりが消え、参加者の表から消える。AI は次の呼び出しで断られたと知る（1 度だけ）", async ({

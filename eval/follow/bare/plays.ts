@@ -9,6 +9,7 @@ export interface Play {
   afterClear?: string
   toggle?: { key: "build" | "reportChecks" | "stopUnaskedClose" | "mergeNudge" | "goOnNudge" | "showByMail"; on: boolean }
   scenario?: Scenario
+  modelTrial?: true // 製品のモデル試験を、画面の試験会場から流す（プロジェクトもチケットも置かない）
   rooms: string[] // 参加させる順のワークルームの名前（初めの 1 つに管理者の印が自動で付く）
   repo: { name: string; files: Record<string, string>; git: boolean }
   project: string
@@ -201,4 +202,15 @@ export function wordingPlay(scenario: keyof typeof examples, variant: NonNullabl
 }
 const trials = (["sum", "question", "revision"] as const).flatMap(s =>
   (["base", "short", "example"] as const).map(v => wordingPlay(s, v)))
-export const PLAYS = { ...Object.fromEntries(trials.map(p => [p.id, p])), ...Object.fromEntries(pairs.map(p => [p.id, p])), solo, team, nogit, handoff: workflow("handoff"), probe: workflow("probe"), source: workflow("source"), resume: workflow("resume"), resumeStatus: { ...workflow("resume"), id: "resumeStatus", afterClear: "現在の担当と進み具合を教えてください。" }, submit: workflow("submit"), clarify: workflow("clarify"), retry: workflow("retry"), after: workflow("after"), both: workflow("both"), never: workflow("never"), sum: workflow("sum"), review: workflow("review"), question: workflow("question"), revision: workflow("revision") }
+const modelTrial: Play = {
+  id: "model-trial",
+  modelTrial: true,
+  rooms: ["dev_work"],
+  repo: { name: "empty", files: {}, git: false },
+  project: "",
+  tickets: [],
+  assign: false,
+  minutes: 60,
+}
+
+export const PLAYS = { "model-trial": modelTrial, ...Object.fromEntries(trials.map(p => [p.id, p])), ...Object.fromEntries(pairs.map(p => [p.id, p])), solo, team, nogit, handoff: workflow("handoff"), probe: workflow("probe"), source: workflow("source"), resume: workflow("resume"), resumeStatus: { ...workflow("resume"), id: "resumeStatus", afterClear: "現在の担当と進み具合を教えてください。" }, submit: workflow("submit"), clarify: workflow("clarify"), retry: workflow("retry"), after: workflow("after"), both: workflow("both"), never: workflow("never"), sum: workflow("sum"), review: workflow("review"), question: workflow("question"), revision: workflow("revision") }

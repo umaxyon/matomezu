@@ -21,6 +21,7 @@ import { ZH_CN_LINE } from "./line"
 import { ZH_CN_LIST } from "./list"
 import { ZH_CN_MANUAL } from "./manual"
 import { ZH_CN_MARKDOWN } from "./markdown"
+import { ZH_CN_MODEL_TRIAL } from "./model-trial"
 import { ZH_CN_NETWORK } from "./network"
 import { ZH_CN_PAPER } from "./paper"
 import { ZH_CN_PROJECT_GLOSSARY } from "./project-glossary"
@@ -78,6 +79,7 @@ export const ZH_CN_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
   ...ZH_CN_EMOJI,
   ...ZH_CN_TOUR,
   ...ZH_CN_FAVORITES,
+  ...ZH_CN_MODEL_TRIAL,
   "@matomezu/language-de:German": "德语",
   "@matomezu/language-ko:Korean": "韩语",
   "@matomezu/language-de:Shows the screen in German": "以德语显示界面",

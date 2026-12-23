@@ -11,6 +11,7 @@ export {
   inDoneLane,
   inOngoingLane,
   inWorkingLane,
+  isTrialProject,
   LANE,
   LANE_NAME_MAX,
   laneToWorkOn,

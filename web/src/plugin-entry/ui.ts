@@ -264,6 +264,7 @@ export {
   ToolSwitch,
   TourPicture,
   tabEntry,
+  UsageTourRow,
   UserSettings,
   unfixable,
   useAddressees,
