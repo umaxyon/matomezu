@@ -343,7 +343,7 @@ func (codexContextUseCmd) Run() error {
 
 // codexContextUse は、Codex の会話の記録（rollout）から、今のコンテキストの量と上限を読む（codexprogram の context.go）
 func codexContextUse(hook hookInput) (aiwire.ContextUse, bool) {
-	u := codexprogram.ReadContextUse(hook.TranscriptPath)
+	u := codexprogram.ReadContextUse(hook.TranscriptPath, codexprogram.Home())
 	if u == agentio.NoContextUse {
 		return aiwire.ContextUse{}, false
 	}
