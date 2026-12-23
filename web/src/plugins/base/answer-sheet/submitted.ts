@@ -9,7 +9,7 @@ import { type AnswerSheet, sheetAwaits, sheetTakesAnswers } from "./sheet"
 export const NOT_SEEN = ""
 
 // 送った様子: 常駐の答えを待っている・受け取られた・常駐が断った・画面で断った（答えを直さないと送れない）
-export type SubmitStage = "sending" | "submitted" | "refused" | "recheck"
+type SubmitStage = "sending" | "submitted" | "refused" | "recheck"
 
 export interface SubmittedShown {
   stage: SubmitStage

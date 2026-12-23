@@ -240,7 +240,7 @@ test("説明のページ（detail）があれば、問いの文の下に「詳�
   expect(screen.getByText("説明のページは在りません")).toBeTruthy()
 })
 
-test("サブミットすると、クエスチョンが消えて隣のページへ移っても、ステージを覆って ✓「回答済み」を出す。ページを替えると消える", () => {
+test("サブミットすると、クエスチョンが消えて隣のページへ移っても、ステージを覆って ✓「回答済み」を出す。ページを替えると消える", async () => {
   const other = testPage(QUESTION, "p3", { title: "次", orientation: "portrait", question: "次の問い" } as never)
   const more = testPage(QUESTION, "p4", { title: "その次", orientation: "portrait", question: "その次の問い" } as never)
   const book = testBook("b1", "相談", [
@@ -255,13 +255,15 @@ test("サブミットすると、クエスチョンが消えて隣のページ�
   }
   const { store } = setup(answering, book, undefined, undefined, {}, ROOMS)
   submit()
+  expect(screen.getByText("送っています")).toBeTruthy() // 答えを待つ間
+  await act(async () => {})
   expect(store.state.getState().records[SHEET]?.s1).toBeUndefined()
   expect(screen.getByText("回答済み")).toBeTruthy()
   act(() => store.actions.openPage("s1", "p4"))
   expect(screen.queryByText("回答済み")).toBeNull()
 })
 
-test("サブミットした直後の ✓ の［閉じる］は、ステージを分けていなければブックスクリーンを閉じる", () => {
+test("サブミットした直後の ✓ の［閉じる］は、ステージを分けていなければブックスクリーンを閉じる", async () => {
   const other = testPage(QUESTION, "p3", { title: "次", orientation: "portrait", question: "次の問い" } as never)
   const book = testBook("b1", "相談", [
     testBinder("q1", "クエスチョン", QUESTION, first, second),
@@ -272,6 +274,7 @@ test("サブミットした直後の ✓ の［閉じる］は、ステージを
   fireEvent.click(screen.getByRole("button", { name: "次へ" }))
   fireEvent.click(screen.getByRole("button", { name: "次へ" }))
   fireEvent.click(screen.getByRole("button", { name: "サブミット" }))
+  await act(async () => {})
   expect(screen.getByText("回答済み")).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: "閉じる" }))
   expect(store.state.getState().window.screens.map(s => s.def)).toEqual(["@matomezu/control-center:screen"])
