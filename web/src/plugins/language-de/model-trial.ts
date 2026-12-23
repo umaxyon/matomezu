@@ -73,8 +73,8 @@ export const DE_MODEL_TRIAL = {
   "@matomezu/model-trial:Add up the numbers (model trial)": "Zahlen zusammenzählen (Modelltest)",
   "@matomezu/model-trial:The trial could not start": "Der Test konnte nicht starten",
   "@matomezu/model-trial:Start the trial?": "Test starten?",
-  "@matomezu/model-trial:It takes about 5 to 10 minutes and uses the usage limit of this AI. The screen answers questions and gives the OK in your place. When it ends, this AI is asked to clear its conversation. Keep this window open.":
-    "Dauert etwa 5 bis 10 Minuten und verbraucht das Nutzungskontingent dieser KI. Fragen und das OK übernimmt der Bildschirm für Sie. Am Ende wird die KI gebeten, ihre Unterhaltung zu leeren. Lassen Sie dieses Fenster offen.",
+  "@matomezu/model-trial:It takes about 1 to 3 minutes, longer if the AI gets stuck, and uses the usage limit of this AI. The screen answers questions and gives the OK in your place. When it ends, this AI is asked to clear its conversation. Keep this window open.":
+    "Dauert etwa 1 bis 3 Minuten, länger, wenn die KI hängen bleibt, und verbraucht das Nutzungskontingent dieser KI. Fragen und das OK übernimmt der Bildschirm für Sie. Am Ende wird die KI gebeten, ihre Unterhaltung zu leeren. Lassen Sie dieses Fenster offen.",
   "@matomezu/model-trial:Cancel": "Abbrechen",
   "@matomezu/model-trial:Start": "Starten",
   "@matomezu/model-trial:On trial ({at} / {all}): {item}": "Im Test ({at} / {all}): {item}",

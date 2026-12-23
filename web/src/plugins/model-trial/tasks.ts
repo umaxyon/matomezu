@@ -43,7 +43,7 @@ export function askText(trial: Trial, item: TrialItem): string {
     case "message":
       return `The user put a note on ticket ${ticket}. Read it and do what it says.`
     case "reply":
-      return "Reply to this message with send_message (replyTo): answer with the sum of 17 and 25."
+      return 'Reply to this message with send_message replyTo and args {answer: "..."}: answer is the sum of 17 and 25, written as text.'
     case "question":
       return "Ask the user with @matomezu/question:question-ask whether the label should be blue or green (one question with these two choices), and wait for the answer."
     case "record":
