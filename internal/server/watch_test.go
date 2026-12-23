@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -398,4 +399,75 @@ func TestEndedStaysUntilANewProcessIsNamed(t *testing.T) {
 	if got := hub.ParticipantLive()[b].Wake; got == engine.WakeEnded {
 		t.Fatalf("a new process was named: %q", got)
 	}
+}
+
+// GET /api/ai/watch?sessions=1 は、その通り道に届く参加中の会話のセッション id 一覧を、つながった直後と変わったときに event: sessions で流す。
+// sessions=1 が無ければ流さない
+func TestWatchStreamsSessions(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	// sessions=1 無しでは流れない
+	plain := hub.OpenWakesWith("100", "WSL", "", WakeLimits{})
+	defer hub.CloseWakes(plain)
+	if _, ok := hub.nextWatchSessions(plain); ok {
+		t.Fatal("nextWatchSessions returned true without sessions=1")
+	}
+	req, _ := http.NewRequest("GET", s.URL+"/api/ai/watch?host=100&hostSpace=WSL&sessions=1", nil)
+	req.Header.Set("Authorization", "Bearer secret")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	got := make(chan []string, 8)
+	go func() {
+		scan := bufio.NewScanner(res.Body)
+		event := ""
+		for scan.Scan() {
+			line := scan.Text()
+			switch {
+			case strings.HasPrefix(line, "event: "):
+				event = strings.TrimPrefix(line, "event: ")
+			case strings.HasPrefix(line, "data: ") && event == "sessions":
+				var ws aiwire.WatchSessions
+				if json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &ws) == nil {
+					got <- ws.Sessions
+				}
+			case line == "":
+				event = ""
+			}
+		}
+	}()
+	expect := func(want []string) {
+		t.Helper()
+		select {
+		case list := <-got:
+			if !slices.Equal(list, want) {
+				t.Fatalf("sessions = %v, want %v", list, want)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatalf("timed out waiting for sessions %v", want)
+		}
+	}
+	// つながった直後は空
+	expect([]string{})
+	joinWithSession := func(link, host, space, session, roomName string) string {
+		raw, _ := call(t, "POST", s.URL+"/api/ai/join", `{"ai":"antigravity","model":"gemini","env":"wsl-linux","link":"`+link+`","sessionId":"`+session+`"}`, map[string]string{aiwire.HostHeader: host, aiwire.HostSpaceHeader: space})
+		var joined Joined
+		if json.Unmarshal([]byte(raw), &joined) != nil || joined.Participant == "" {
+			t.Fatalf("join = %s", raw)
+		}
+		room := makeRoom(t, s.URL, roomName)
+		windowPerform(t, s.URL, "@matomezu/base:participant-accept", `{"workroom":"`+room+`"}`, joined.Participant)
+		return joined.Participant
+	}
+	// 別のホストの参加者は含まれない
+	joinWithSession("L-other", "200", "WSL", "S-other", "ほか")
+	p1 := joinWithSession("L1", "100", "WSL", "S-b", "部屋1")
+	expect([]string{"S-b"})
+	_ = joinWithSession("L2", "100", "WSL", "S-a", "部屋2")
+	expect([]string{"S-a", "S-b"})
+	// 退室したら外れる
+	windowPerform(t, s.URL, "@matomezu/base:participant-remove", `{}`, p1)
+	expect([]string{"S-a"})
 }
