@@ -43,7 +43,7 @@ import {
 } from "../plugins/base"
 import type { Assembled } from "../store/plugin"
 import { aiSchema, badArgsText } from "./ai-schema"
-import { KEPT, withKeptRows } from "./kept-rows"
+import { KEPT, rowsOfKeys } from "./kept-rows"
 import {
   hostAllBookAnnotations,
   hostAllRecordAnnotations,
@@ -217,8 +217,8 @@ export function perform(of: Assembled, input: Input): Output {
   const metaGiven = (input.metaPages?.length ?? 0) + (input.metaFolders?.length ?? 0) > 0
   const read = readLibrary(
     catalog,
-    [...withKeptRows(KEPT.pages, input.pages ?? [], input.pageKeys), ...(input.metaPages ?? [])],
-    [...withKeptRows(KEPT.folders, input.folders ?? [], input.folderKeys), ...(input.metaFolders ?? [])],
+    [...rowsOfKeys(KEPT.pages, input.pages ?? [], input.pageKeys), ...(input.metaPages ?? [])],
+    [...rowsOfKeys(KEPT.folders, input.folders ?? [], input.folderKeys), ...(input.metaFolders ?? [])],
     metaGiven ? { metaRows: true } : {},
   )
   const books = Object.fromEntries(read.books.map(b => [b.id, b]))

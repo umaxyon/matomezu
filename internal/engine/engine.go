@@ -59,6 +59,7 @@ func PrintOf(b []byte) string {
 type Engine struct {
 	mu             sync.Mutex
 	vm             *goja.Runtime
+	rows           map[string]json.RawMessage              // 行っている間だけある、その回に鍵で渡した行（行の鍵 → 本文。keyedRows）
 	source         Source                                  // 行っている間だけある、レコードを引く口（PerformWith）
 	bookOf         func(id string) (json.RawMessage, bool) // 参加の文を組む間だけある、書庫のブック（組んだ物）を引く口（JoinedBriefing）
 	kinds          func() string
@@ -180,6 +181,10 @@ func New() (*Engine, error) {
 		}
 		return string(body)
 	}); err != nil {
+		return nil, err
+	}
+	// engine.js が、鍵だけで受けた行のうち覚えに無い物の本文を引く口（鍵の並びの JSON → 同じ順の本文の並びの JSON）
+	if err := vm.Set("matomezuHostRows", func(keys string) string { return rowBodies(e.rows, keys) }); err != nil {
 		return nil, err
 	}
 	// engine.js が行っている間と AI に見せる間に書庫のページを引く口（ページの JSON。口を渡されていないときと、無いページは空の文字）
