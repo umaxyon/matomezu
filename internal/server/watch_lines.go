@@ -20,7 +20,9 @@ type wakeLine struct {
 	session       string          // AI のプログラムが立てたときのセッション id（分からなければ空）
 	laterSessions map[string]bool // 同じ AI のプログラムが、立てたあとに動かした会話のセッション id（NoteLaterSession）。Hub の programSessions の物を、同じプログラムの通り道で分け持つ
 	limits        WakeLimits      // 受け取る側が名乗った流し方
-	ready         chan struct{}   // 送り先のキューに何か入った合図（1 つだけ持つ）
+	sessionsSent  bool            // sessions=1 の通り道に 1 度でも参加中セッション一覧を流したか
+	lastSessions  []string        // sessions=1 の通り道に最後に流した参加中セッション一覧（同じ並びなら流し直さない）
+	ready         chan struct{}   // 送り先のキューに何か入った・参加中セッション一覧が変わりうる合図（1 つだけ持つ）
 	closed        chan struct{}   // 通り道を外した（常駐を止めるとき）
 }
 
@@ -45,8 +47,9 @@ type WakeLimits struct {
 	MaxLine   int           // 1 行の上限（字）。超える行は改行で分ける
 	MaxNotice int           // 1 回の知らせの上限（字。分けた改行も数える）
 	Gap       time.Duration // 知らせと知らせの間
-	Breaks    bool          // 改行を含む知らせを 1 つの知らせで受ける（AI 間メッセージは、送り手の行と本文の行に分けて流す）
-	Ahead     bool          // 貸した知らせの結果を待たずに、続きの知らせも流す（受け取る側は、会話に入ったかが分かるまで結果を返さない。AI のターンの間は入らない）
+	Breaks   bool // 改行を含む知らせを 1 つの知らせで受ける（AI 間メッセージは、送り手の行と本文の行に分けて流す）
+	Ahead    bool // 貸した知らせの結果を待たずに、続きの知らせも流す（受け取る側は、会話に入ったかが分かるまで結果を返さない。AI のターンの間は入らない）
+	Sessions bool // この通り道に届く参加中の会話のセッション id 一覧を event: sessions で流す（sessions=1）
 }
 
 // shape は、行 line を 1 行の上限で改行で分けた文
@@ -291,6 +294,52 @@ func (h *Hub) noteWakesLocked() {
 	if changed {
 		h.kickRooms()
 	}
+	h.signalWatchSessionsLocked()
+}
+
+// signalWatchSessionsLocked は、参加中セッション一覧を受ける通り道（sessions=1）に、見直す合図を送る（h.mu を持って呼ぶ）
+func (h *Hub) signalWatchSessionsLocked() {
+	for l := range h.wakeLines {
+		if l.limits.Sessions {
+			select {
+			case l.ready <- struct{}{}:
+			default:
+			}
+		}
+	}
+}
+
+// nextWatchSessions は、sessions=1 を名乗った通り道 l に流す、その通り道に届く参加中の会話のセッション id 一覧（前回から変わっていなければ ok が偽）。
+// 受け入れ済みで準備中でなく、セッションが終わっていない参加者の SessionID を重複なく並べ替えて返す（h.mu を持たずに呼ぶ）
+func (h *Hub) nextWatchSessions(l *wakeLine) ([]string, bool) {
+	if !l.limits.Sessions {
+		return nil, false
+	}
+	joined := h.joinedParticipants()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if _, ok := h.wakeLines[l]; !ok {
+		return nil, false
+	}
+	seen := map[string]bool{}
+	sessions := []string{}
+	for id := range joined {
+		n := h.participantNotes[id]
+		if !n.ready() || n.Ended || n.SessionID == "" || !l.reaches(n) {
+			continue
+		}
+		if !seen[n.SessionID] {
+			seen[n.SessionID] = true
+			sessions = append(sessions, n.SessionID)
+		}
+	}
+	slices.Sort(sessions)
+	if l.sessionsSent && slices.Equal(l.lastSessions, sessions) {
+		return nil, false
+	}
+	l.sessionsSent = true
+	l.lastSessions = sessions
+	return sessions, true
 }
 
 // recheckWakes は、通り道の様子を見直す（猶予が過ぎたときと、参加者の見回り。h.mu を持たずに呼ぶ）

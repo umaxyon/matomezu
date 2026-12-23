@@ -77,6 +77,10 @@ export const NODE_EDIT = kit.defineCommand({
 })
 
 type CommandOps = Parameters<(typeof NODE_EDIT)["run"]>[1]
+// 断られたわけを知らせるトースト（認可ステップが止めたのでなければ、断られるのは紙に入らないとき）
+export const fitRefusal = (catalog: CommandContext["catalog"], done: Parameters<typeof refusalMessage>[1]) =>
+  ({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Does not fit on the paper")) }) as const
+
 type OpenedTree = NonNullable<ReturnType<typeof treeAt>>
 
 // 開いているツリーに、アクション node-add で節を足し、足した最初の節 added を受ける（常駐へ送ったなら、常駐が足したあとで）。紙に入らず断られたら、トーストで知らせる
@@ -89,10 +93,7 @@ export function addNodesTo(
 ): void {
   const done = a.perform(NODE_ADD.id, args, { page: tree.page.id })
   const cannot = (why: { reason: string; permission?: string }) => {
-    a.showToast({
-      kind: "warn",
-      message: refusalMessage(ctx.catalog, why, kit.message("Does not fit on the paper")),
-    })
+    a.showToast(fitRefusal(ctx.catalog, why))
   }
   if (!done.ok) {
     cannot(done)

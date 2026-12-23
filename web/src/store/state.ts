@@ -20,7 +20,15 @@ import type { Warning } from "../core/warnings"
 import { newWindow, type WindowState } from "../core/window"
 import type { OpenedContextMenu } from "./context-menus"
 import type { OpenedDialog } from "./dialogs"
-import type { HostPeers, HostPlugins, HostStatus, PendingMessage, UpdateStatus } from "./host-state"
+import type {
+  AiProgram,
+  HostPeers,
+  HostPlugins,
+  HostStatus,
+  PendingMessage,
+  PermissionAsk,
+  UpdateStatus,
+} from "./host-state"
 import type { OpenedPicker } from "./picker"
 import { NO_PLUGIN_STATES, type PluginValues } from "./plugin-state"
 
@@ -59,10 +67,12 @@ export interface MatomezuState {
   staleBuild: StaleBuild | null
   updateStatus: UpdateStatus | null // 新しい版の確かめの結果（常駐だけが持つ。ホストクライアントが知らせる。無ければ null）
   hostStatus: HostStatus | null // ホストどうしの入口の様子（常駐だけが持つ。ホストクライアントが知らせる。無ければ null）
+  aiPrograms: readonly AiProgram[] // 部品を配る AI のプログラム（常駐が渡す。ホストクライアントが知らせる。届くまでと、ビジターの窓では空）
   hostPeers: HostPeers | null // ほかのホストの様子（常駐だけが持つ。ホストクライアントが知らせる。無ければ null）
   hostPlugins: HostPlugins | null // このホストのプラグインの版（常駐が組む。ホストクライアントが知らせる。無ければ null）
   stoppedPlugins: ReadonlySet<string> // この窓で、描く所が止まったプラグイン（窓ごとに覚え、読み直すと消える。設定のプラグインの行が警告を出す）
   pendingMessages: readonly PendingMessage[] // 承認待ちの AI 間メッセージ（常駐だけが持つ。ホストクライアントが知らせる。無ければ空）
+  permissionAsks: readonly PermissionAsk[] // 画面で答えられる許可の問い（古い順。常駐だけが持つ。ホストクライアントが知らせる。無ければ空）
   // 開いていないのに、一時に中身を頼んだステージエントリの id（withContentsOf・holdContents。頼んだ数だけ並ぶ。heldEntries に入り、済んだら・手放したら外す）
   askedContents: readonly string[]
   lastWindow: boolean // この窓が、最後にフォーカスされた窓か（ホストクライアントが、常駐のレコードの知らせに添えられた値で入れる）
@@ -259,10 +269,12 @@ export function initialState(
     staleBuild: null,
     updateStatus: null,
     hostStatus: null,
+    aiPrograms: [],
     hostPeers: null,
     hostPlugins: null,
     stoppedPlugins: new Set(),
     pendingMessages: [],
+    permissionAsks: [],
     askedContents: [],
     lastWindow: false,
     history: {},

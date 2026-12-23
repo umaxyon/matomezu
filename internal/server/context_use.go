@@ -207,7 +207,7 @@ func (h *Hub) heardEventLocked(records []participantRecord, id, event, tool stri
 		if !h.askingPermissionLocked(id) {
 			return false
 		}
-		if tool == "" || h.stalls[id].askingTools[tool] {
+		if _, asked := h.stalls[id].askingTools[tool]; tool == "" || asked {
 			h.permissionAnsweredLocked(id, tool)
 		}
 		return h.calledByToolLocked(records, id, now)

@@ -31,11 +31,13 @@ import { restoreCounters, restoreRecords, withCounters, withRecords } from "../c
 import type { Unfinished } from "../core/unfinished"
 import type { Warning } from "../core/warnings"
 import type {
+  AiProgram,
   HostPeers,
   HostPlugins,
   HostStatus,
   InstallOrigin,
   PendingMessage,
+  PermissionAsk,
   UpdateStatus,
 } from "../store/host-state"
 import type { MatomezuInstance } from "../store/instance"
@@ -61,6 +63,7 @@ import {
   ParticipantLiveSchema,
   ParticipantReadySchema,
   PENDING_MESSAGES,
+  PERMISSION_ASKS,
   PluginsSchema,
   RecordAnnotationsSchema,
   ShowSchema,
@@ -118,9 +121,11 @@ export function serverClient(net: Net = browserNet): HostClient {
   let counters: unknown = {} // 番号を振る種類の、区切りごとの次の番号
   let touched: Record<string, string> = {} // ブックの id → 触れた（開いたか書いた）時刻
   let participantCalls: Record<string, string> = {} // 参加者の id → 最後に呼ばれた時刻
+  let permissionAsks: readonly PermissionAsk[] | undefined // 画面で答えられる許可の問い（知らされた物。つなぐときに入れる）
   let pendingMessages: readonly PendingMessage[] | undefined // 承認待ちの AI 間メッセージ（知らされた物。つなぐときに入れる）
   let updateStatus: UpdateStatus | undefined // 新しい版の確かめの結果（読んだか知らされた物）
   let hostStatus: HostStatus | undefined // ホストどうしの入口の様子（読んだか知らされた物）
+  let aiPrograms: readonly AiProgram[] | undefined // 部品を配る AI のプログラム（読んだ物）
   let hostPeers: HostPeers | undefined // ほかのホストの様子（読んだか知らされた物）
   let hostPlugins: HostPlugins | undefined // このホストのプラグインの版（読んだ物。常駐が組まなければ無い）
   let participantReady: string[] = [] // 準備中でない参加者の id（増えるだけ）
@@ -305,6 +310,10 @@ export function serverClient(net: Net = browserNet): HostClient {
       hostStatus = data.host
       instance?.setHostStatus(data.host)
     }
+    if (data.aiPrograms) {
+      aiPrograms = data.aiPrograms
+      instance?.setAiPrograms(data.aiPrograms)
+    }
     if (data.hostPeers) {
       hostPeers = data.hostPeers
       instance?.setHostPeers(data.hostPeers)
@@ -460,6 +469,11 @@ export function serverClient(net: Net = browserNet): HostClient {
         pendingMessages = []
         instance?.setPendingMessages(pendingMessages)
       }
+      // 許可の問いも同じ
+      if (permissionAsks?.length) {
+        permissionAsks = []
+        instance?.setPermissionAsks(permissionAsks)
+      }
       if (first) {
         build = hello.build
         role = hello.role ?? "user"
@@ -590,6 +604,10 @@ export function serverClient(net: Net = browserNet): HostClient {
     on("pending-messages", data => {
       pendingMessages = PENDING_MESSAGES.parse(JSON.parse(data))
       instance?.setPendingMessages(pendingMessages)
+    })
+    on("permission-asks", data => {
+      permissionAsks = PERMISSION_ASKS.parse(JSON.parse(data))
+      instance?.setPermissionAsks(permissionAsks)
     })
     on("host-peers", data => {
       const peers = HostPeersSchema.parse(JSON.parse(data))
@@ -815,9 +833,11 @@ export function serverClient(net: Net = browserNet): HostClient {
       }
       if (updateStatus) next.setUpdateStatus(updateStatus)
       if (hostStatus) next.setHostStatus(hostStatus)
+      if (aiPrograms) next.setAiPrograms(aiPrograms)
       if (hostPeers) next.setHostPeers(hostPeers)
       if (hostPlugins) next.setHostPlugins(hostPlugins)
       if (pendingMessages) next.setPendingMessages(pendingMessages)
+      if (permissionAsks) next.setPermissionAsks(permissionAsks)
       let told = ""
       let viewSeq = 0 // 知らせの番号（届く順が入れ替わっても、常駐が古い方を捨てられるように増やす）
       // 見ているものと、利用者が直している物（どちらかが変わったときと、フォーカスされたときに知らせる）。

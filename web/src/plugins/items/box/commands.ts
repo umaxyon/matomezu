@@ -9,6 +9,10 @@ import { kit } from "./kit"
 import { selectedBlocks } from "./select"
 import type { BlockPosition, VAlign } from "./size"
 
+// 断られたわけを知らせるトースト（認可ステップが止めたのでなければ、断られるのは紙に入らないとき）
+export const fitRefusal = (catalog: CommandContext["catalog"], done: Parameters<typeof refusalMessage>[1]) =>
+  ({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Does not fit on the paper")) }) as const
+
 const ITEM_UPDATE = "@matomezu/paper:item-update" satisfies ActionId
 
 // 本文 text の字の全部に装飾 d を付けた本文。全部にもう付いていれば外す（太字・マーカー・同じ色）。違う色なら替える（装飾のボックスで範囲に付けるのと同じ）

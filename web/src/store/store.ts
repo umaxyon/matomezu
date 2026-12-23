@@ -986,6 +986,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     setStaleBuild: staleBuild => setState({ staleBuild }),
     setUpdateStatus: updateStatus => setState({ updateStatus }),
     setHostStatus: hostStatus => setState({ hostStatus }),
+    setAiPrograms: aiPrograms => setState({ aiPrograms }),
     setHostPeers: hostPeers => setState({ hostPeers }),
     setHostPlugins: hostPlugins => setState({ hostPlugins }),
     setPickerMenu: pickerMenu => {
@@ -1001,6 +1002,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       setState({ stoppedPlugins: new Set([...stoppedPlugins, ...plugins]) })
     },
     setPendingMessages: pendingMessages => setState({ pendingMessages }),
+    setPermissionAsks: permissionAsks => setState({ permissionAsks }),
     unfinished: key => unfinished.get(key) ?? NO_UNFINISHED,
     holdUnfinished: u => {
       unfinished.set(unfinishedKey(u), u)
