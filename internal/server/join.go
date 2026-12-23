@@ -56,7 +56,7 @@ type participantNote struct {
 	Told            bool              `json:"told,omitempty"`            // 参加（joined）を AI に伝えた
 	JoinedReply     *joinedReply      `json:"joinedReply,omitempty"`     // 呼び出しの返事に載せて、AI に渡ったかをまだ確かめていない「参加しました」（replied.go）
 	Carried         bool              `json:"carried,omitempty"`         // 前の会話から移したことを、新しい会話の AI にまだ伝えていない
-	Moved           bool              `json:"moved,omitempty"`           // 前の会話から移ったことがある（carrySession。Carried と違い、伝えても消さない）
+	LeftSessions    []string          `json:"leftSessions,omitempty"`    // 移る前にいた会話のセッション id（carrySession。新しい方から leftSessionsMax 個まで）
 	ChatThread      string            `json:"chatThread,omitempty"`      // 結んだ会話を動かすチャットスレッドの id（フックが添える。中身は AI の事情で、常駐は照らすだけ）
 	Called          string            `json:"called,omitempty"`          // 最後に呼ばれた時点（置き場所に残す。生きているかも、この時刻で決める。書くのは窓に知らせ直すときだけ）
 	Model           string            `json:"model,omitempty"`           // AI のフックが知らせたか、MCP が添えたモデル（あとに届いた方）

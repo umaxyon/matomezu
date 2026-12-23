@@ -311,3 +311,23 @@ func TestTheConversationReopenedAfterAClearIsNotToldOfTheDeparture(t *testing.T)
 		t.Errorf("the conversation it moved to was not told: %+v", out)
 	}
 }
+
+// 会話のクリアで移ったあと、フックより先に、また新しい会話の呼び出しがプロセス id で参加者になっていても、外れたことはその会話のターンの始まりに伝わる
+func TestTheConversationHeldByItsProgramAfterAClearIsToldOfTheDeparture(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	id := joinedIn(t, s.URL, "LA", "100", "S1", "ひよこ")
+	held := func(session string) {
+		call(t, "GET", s.URL+"/api/ai/books", "", map[string]string{aiwire.HostHeader: "100", aiwire.HostSessionHeader: session, aiwire.SessionPidHeader: "100"})
+	}
+	held("S1")
+	talkedAs(t, s.URL, `{"sessionId":"S2","host":"100"}`)
+	held("S3")
+	if n := noteOf(hub, id); n.SessionID != "S2" || n.WakeSession != "S3" {
+		t.Fatalf("the participant held by its program: %+v", n)
+	}
+	windowPerform(t, s.URL, "@matomezu/base:participant-remove", `{}`, id)
+	if out := talkedAs(t, s.URL, `{"sessionId":"S3","host":"100"}`); !strings.Contains(out.ForAI, "the user removed you") {
+		t.Fatalf("talked = %+v", out)
+	}
+}
