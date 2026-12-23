@@ -51,6 +51,8 @@ export function hostCallsOf(
     preloadFont: family => options.preloadFont?.(family),
     log: (text, ...more) => (options.log ? options.log(text, ...more) : console.error(text, ...more)),
     answerMessage: async (id, answer) => await need(options.messageHost, "E414").answer(id, answer),
+    permissionCall: async id => await need(options.permissionHost, "E459").call(id),
+    answerPermission: async (id, answer) => await need(options.permissionHost, "E459").answer(id, answer),
     askHosts: async request => await need(options.hostsHost, "E412").ask(request),
     browserCode: async () => await need(options.browsersHost, "E421").code(),
     browsersInUse: async () => await need(options.browsersHost, "E421").list(),

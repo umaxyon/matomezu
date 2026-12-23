@@ -183,6 +183,7 @@ export {
   type PeerLive,
   type PeerState,
   PendingBalloon,
+  PermissionBalloon,
   type PieceHit,
   PluginImage,
   type PrintMeasured,
