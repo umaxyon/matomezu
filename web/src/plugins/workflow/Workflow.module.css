@@ -207,12 +207,38 @@
 .panel > * {
   flex-shrink: 0;
 }
+.field {
+  flex: 1 0 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
 .panel textarea {
   flex: 1 0 96px;
   width: 100%;
   line-height: 1.55;
   resize: none;
   min-height: 96px;
+}
+.panel textarea[aria-invalid="true"] {
+  border-color: var(--skin-danger);
+}
+.panel textarea[aria-invalid="true"]:focus {
+  outline-color: var(--skin-danger);
+}
+.count {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.35em;
+}
+.count:lang(ja) {
+  column-gap: 0;
+}
+.over {
+  color: var(--skin-danger);
+  font-weight: 600;
 }
 .tabs {
   gap: 6px;
@@ -253,9 +279,6 @@
 }
 .unused {
   opacity: 0.5;
-}
-.guards b {
-  color: var(--skin-accent);
 }
 @container (width < 900px) {
   .flow,
