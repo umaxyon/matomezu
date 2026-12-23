@@ -230,6 +230,9 @@ test("名前の箱は 1 行 10 字で折り返し、改行も行にする。3 �
   expect(rows("一\n二\n三")).toEqual(["一", "二", "三"])
   expect(head("一\n二\n三").truncated).toBe(false)
   expect(rows("一\n二\n三\n四")).toEqual(["一", "二", "三…"])
+  // 箱の幅は、切ったあとの字で決める
+  expect(head(`一\n二\n三\n${"字".repeat(10)}`).w).toBe(head("一\n二\n三").w)
+  expect(head(`一\n二\n${"字".repeat(6)}\n四`).w).toBeGreaterThan(head(`一\n二\n${"字".repeat(6)}`).w)
   expect(head("字".repeat(31))).toMatchObject({
     truncated: true,
     h: head("字".repeat(30)).h,

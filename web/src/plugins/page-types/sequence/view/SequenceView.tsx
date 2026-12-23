@@ -50,7 +50,7 @@ import {
   useSearchOpen,
   useSwatches,
 } from "../../../base/ui"
-import { LIFELINE_ADD, LIFELINE_MOVE, LIFELINE_UPDATE, STEP_ADD, STEP_MOVE, STEP_UPDATE } from "../actions"
+import { LIFELINE_MOVE, LIFELINE_UPDATE, STEP_ADD, STEP_MOVE, STEP_UPDATE } from "../actions"
 import { ARROW_ADD, fitRefusal, LIFELINE_NEW } from "../commands"
 import { SEQUENCE_DRAFT, SEQUENCE_EDIT_COMMIT, SEQUENCE_EDIT_KEY_SCOPE, writingCaption } from "../in-place"
 import { kit } from "../kit"
@@ -138,7 +138,6 @@ const Body = memo(function Body({
   const movable = useAllowed(STEP_MOVE.id, where).ok
   const lifelineEditable = useAllowed(LIFELINE_UPDATE.id, where).ok
   const lifelineMovable = useAllowed(LIFELINE_MOVE.id, where).ok
-  const lifelineAddable = useAllowed(LIFELINE_ADD.id, where).ok
   const refused = (done: Parameters<typeof fitRefusal>[1]) => showToast(fitRefusal(catalog, done))
 
   const data = sequenceOf(page)
@@ -346,10 +345,12 @@ const Body = memo(function Body({
               if (args) add(args)
             }}
           />
-          <Plus name={t("Add arrow below")} x={middle} y={row.bottom + 14} onClick={() => addBelow.run()} />
+          {addBelow.enabled && (
+            <Plus name={t("Add arrow below")} x={middle} y={row.bottom + 14} onClick={() => addBelow.run()} />
+          )}
         </>
       )}
-      {idle && lifelineAddable && last && (
+      {idle && addLifeline.enabled && last && (
         <Plus
           name={t("Add lifeline")}
           x={last.x + last.w + 14}
