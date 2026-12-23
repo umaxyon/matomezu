@@ -52,19 +52,6 @@
 .caption,
 .remark,
 .tag,
-/* 囲む範囲を引く間に、紙の上のどこからでも引けるように、全部の上で受ける */
-.drawArea {
-  position: absolute;
-  inset: 0;
-  cursor: crosshair;
-}
-/* 引いている範囲 */
-.range {
-  position: absolute;
-  border: 1px dashed var(--theme-accent);
-  background: color-mix(in srgb, var(--theme-accent) 12%, transparent);
-  pointer-events: none;
-}
 .editor {
   position: absolute;
   box-sizing: border-box;
@@ -80,6 +67,19 @@
   line-height: 18px;
   white-space: pre;
   user-select: none;
+}
+/* 囲む範囲を引く間に、紙の上のどこからでも引けるように、全部の上で受ける */
+.drawArea {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+}
+/* 引いている範囲 */
+.range {
+  position: absolute;
+  border: 1px dashed var(--theme-accent);
+  background: color-mix(in srgb, var(--theme-accent) 12%, transparent);
+  pointer-events: none;
 }
 /* 2 枚目からの名前の箱の上と後ろ: 前の紙から続く縦の線と処理バーを隠す */
 .above {

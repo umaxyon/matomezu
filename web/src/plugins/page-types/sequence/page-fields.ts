@@ -4,7 +4,7 @@
 import { z } from "zod"
 import type { CoreCatalog } from "../../../plugin-api"
 import { ColorSchema, enumRef, type PageFieldsWay, pageFieldsWay } from "../../base"
-import { FigureSchema, figureProblem } from "./figure"
+import { figureProblem, figureSchemaIn } from "./figure"
 import { LIFELINE_ICON_ID } from "./lifeline-icon"
 import { giveStepIds, lifelinesNamed, NewStepSchema } from "./new-step"
 import { type Lifeline, nameText } from "./steps"
@@ -15,10 +15,11 @@ const newLifelineSchema = (catalog: CoreCatalog) =>
     caption: nameText(),
     icon: enumRef(LIFELINE_ICON_ID).optional(),
     color: ColorSchema.optional(),
-    figure: FigureSchema.superRefine((figure, on) => {
-      const problem = figureProblem(catalog, figure)
-      if (problem !== null) on.addIssue({ code: "custom", message: problem })
-    })
+    figure: figureSchemaIn(catalog)
+      .superRefine((figure, on) => {
+        const problem = figureProblem(catalog, figure)
+        if (problem !== null) on.addIssue({ code: "custom", message: problem })
+      })
       .optional()
       .describe("A picture to draw with the name under it, instead of a box."),
   })

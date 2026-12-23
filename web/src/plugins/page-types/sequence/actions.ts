@@ -19,7 +19,7 @@ import {
   unwrapStep,
   wrapSteps,
 } from "./edit"
-import { FigureSchema, figureProblem } from "./figure"
+import { type Figure, FigureSchema, figureProblem, figureSchemaIn } from "./figure"
 import { overflowOf } from "./fit"
 import { kit } from "./kit"
 import { LIFELINE_ICON_ID } from "./lifeline-icon"
@@ -301,6 +301,23 @@ export const SECTION_ADD = kit.defineAction({
   },
 })
 
+const lifelineAddArgs = (figure: z.ZodType<Figure>) =>
+  z.strictObject({
+    index: INDEX.optional(),
+    caption: nameText(),
+    icon: enumRef(LIFELINE_ICON_ID).optional(),
+    color: ColorSchema.optional(),
+    figure: figure.optional(),
+  })
+const lifelineUpdateArgs = (figure: z.ZodType<Figure>) =>
+  z.strictObject({
+    lifeline: ID,
+    caption: nameText().optional(),
+    icon: enumRef(LIFELINE_ICON_ID).nullable().optional(),
+    color: ColorSchema.nullable().optional(),
+    figure: figure.nullable().optional(),
+  })
+
 export const LIFELINE_ADD = kit.defineAction({
   id: "lifeline-add",
   attach: ON_SEQUENCES,
@@ -308,13 +325,8 @@ export const LIFELINE_ADD = kit.defineAction({
     "Add a lifeline (one who takes part) to a sequence diagram, at index from the left (the right end without it). figure draws a picture with the name under it instead of a box. Returns its id in lifeline. Refused if index is past the end or the diagram would not fit on the paper.",
   title: "Add lifeline",
   target: "page",
-  args: z.strictObject({
-    index: INDEX.optional(),
-    caption: nameText(),
-    icon: enumRef(LIFELINE_ICON_ID).optional(),
-    color: ColorSchema.optional(),
-    figure: FigureSchema.optional(),
-  }),
+  args: lifelineAddArgs(FigureSchema),
+  describeArgs: catalog => lifelineAddArgs(figureSchemaIn(catalog)),
   permissionScope: "page",
   run: (page, { index, ...rest }, ctx) => {
     const open = openSequence(page, ctx.catalog)
@@ -338,13 +350,8 @@ export const LIFELINE_UPDATE = kit.defineAction({
     "Change a lifeline of a sequence diagram: its name (caption), its figure (a picture with the name under it instead of a box; null for the box), the icon in the box, and the color of the box or of the shape (a service icon keeps its own colors). null removes them. Only what is given changes. Returns nothing. Refused when the diagram would not fit on the paper.",
   title: "Update lifeline",
   target: "page",
-  args: z.strictObject({
-    lifeline: ID,
-    caption: nameText().optional(),
-    icon: enumRef(LIFELINE_ICON_ID).nullable().optional(),
-    color: ColorSchema.nullable().optional(),
-    figure: FigureSchema.nullable().optional(),
-  }),
+  args: lifelineUpdateArgs(FigureSchema),
+  describeArgs: catalog => lifelineUpdateArgs(figureSchemaIn(catalog)),
   permissionScope: "page",
   run: (page, args, ctx) => {
     const open = openSequence(page, ctx.catalog)

@@ -5,12 +5,22 @@ import { z } from "zod"
 import type { CoreCatalog, Size } from "../../../plugin-api"
 import { enumRef, NO_SERVICE_ICON, SERVICE_ICON, serviceIconOf } from "../../base"
 
-export const FigureSchema = z.union([
-  z.strictObject({
-    shape: z.string().min(1).describe("The id of an item with the capability @matomezu/base:art, such as a person."),
-  }),
-  z.strictObject({ serviceIcon: enumRef(SERVICE_ICON.id) }),
-])
+// ids は、AI に見せる、絵として選べるシェイプの id
+const figureOf = (ids?: readonly string[]) =>
+  z.union([
+    z.strictObject({
+      shape: z
+        .string()
+        .min(1)
+        .describe(
+          `The id of a shape (an item with the capability @matomezu/base:art)${ids ? `: ${ids.join(", ")}` : ""}.`,
+        ),
+    }),
+    z.strictObject({ serviceIcon: enumRef(SERVICE_ICON.id) }),
+  ])
+export const FigureSchema = figureOf()
+// AI に見せる形（選べるシェイプは機能台帳で変わる）
+export const figureSchemaIn = (catalog: CoreCatalog) => figureOf(figureShapes(catalog).map(d => d.id))
 export type Figure = z.infer<typeof FigureSchema>
 
 export const SERVICE_SIDE = 56 // サービスアイコンの一辺

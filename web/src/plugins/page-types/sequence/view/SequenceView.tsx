@@ -106,7 +106,7 @@ export function SequenceView() {
   )
 }
 
-// 動かしている物: 名前の箱・シーケンスステップ・選んだ矢印の端・縦の線の＋から引く矢印・囲む範囲（id は囲みの種類、at は引き始めた所）
+// 動かしている物: 名前の箱・シーケンスステップ・選んだ矢印の端・縦の線の＋から引く矢印・囲む範囲（id は囲みの種類、from は引き始めた所）
 type Press =
   | { kind: "lifeline" | "step"; id: string }
   | { kind: "end"; id: string; end: "from" | "to" }
