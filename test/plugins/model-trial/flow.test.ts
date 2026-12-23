@@ -127,6 +127,7 @@ function trialWorld() {
     ...roomRecordsOf(trial(), read),
     now: clock,
     here: true,
+    running: { model: "claude-haiku-5-5", effort: "low" }, // フックが知らせた名前（始めたときは、AI が名乗った haiku）
     blocked: false,
     notes: (notes[TICKET]?.[trial().ticket] ?? []).map(n => n.props as { readAt?: string }),
     calls,
@@ -174,7 +175,7 @@ function trialWorld() {
           ...(next.interrupted === undefined ? {} : { interrupted: next.interrupted }),
         }),
       )
-    else if (next.kind !== "wait") must(USER, moveSteps(trial(), next, calls))
+    else if (next.kind !== "wait") must(USER, moveSteps(trial(), next, sight()))
     return next
   }
   return {
@@ -278,6 +279,8 @@ test("頼まれた事を全部する AI は 100 点で終わり、試験の物�
     "end",
   ])
   const run = resultOf(x)
+  const kept = Object.values(x.table(RESULT.id)) as TrialResult[]
+  expect(kept.map(r => [r.model, r.effort])).toEqual([["claude-haiku-5-5", "low"]])
   expect(run.refusals).toEqual({})
   expect(scoreOf(run)).toBe(100)
   expect(verdictOf(run)).toBe("passed")

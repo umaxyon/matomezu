@@ -4,7 +4,7 @@ import { NOT_RECORDED, type RecordedCall } from "../../../web/src/plugin-api"
 import { TRIAL_ITEMS, type TrialItem } from "../../../web/src/plugins/model-trial/items"
 import { nextMove, type TrialSight } from "../../../web/src/plugins/model-trial/next-move"
 import { isRevised, logMarkOf, TICKET_BODY } from "../../../web/src/plugins/model-trial/tasks"
-import type { Trial, TrialProgress } from "../../../web/src/plugins/model-trial/trial"
+import { runningOf, type Trial, type TrialProgress } from "../../../web/src/plugins/model-trial/trial"
 
 const START = Date.parse("2026-12-23T00:00:00.000Z")
 const at = (seconds: number) => new Date(START + seconds * 1000).toISOString()
@@ -42,6 +42,7 @@ const sight = (more: Partial<TrialSight> = {}, seconds = 11): TrialSight => ({
   now: START + seconds * 1000,
   here: true,
   blocked: false,
+  running: { model: "haiku" },
   work: "trial",
   body: TICKET_BODY,
   notes: [],
@@ -111,6 +112,23 @@ test("止まったら 1 度催促し、時間が過ぎたら次へ進む。2 つ
   // AI の側で止まっているか、1 度も呼び出しが無ければ、点を付けない
   for (const more of [{ blocked: true }, { calls: [] }])
     expect(nextMove(asked("record", nudged), sight(more, 200))).toEqual({ kind: "end", interrupted: "environment" })
+})
+
+test("始めてすぐは今のモデルに合わせ、2 つ目の項目を頼んだあとに替わったら中断にする", () => {
+  const now = (model: string, effort?: string) => ({ running: { model, ...(effort ? { effort } : {}) } })
+  // AI が名乗った名前を、フックが知らせた名前に直す
+  expect(nextMove(asked("desk"), sight(now("claude-haiku-5-5", "low"))).kind).toBe("wait")
+  expect(runningOf(asked("desk"), now("claude-haiku-5-5", "low").running)).toEqual({
+    model: "claude-haiku-5-5",
+    effort: "low",
+  })
+  const switched = { kind: "end", interrupted: "model-changed" } as const
+  expect(nextMove(asked("message"), sight(now("claude-haiku-5-6")))).toEqual(switched)
+  // effort があとから分かったら足し、替わったら中断にする
+  expect(nextMove(asked("message"), sight(now("haiku", "low"))).kind).toBe("wait")
+  expect(runningOf(asked("message"), now("haiku", "low").running)).toEqual({ model: "haiku", effort: "low" })
+  expect(nextMove({ ...asked("message"), effort: "low" }, sight(now("haiku", "high")))).toEqual(switched)
+  expect(nextMove({ ...asked("message"), effort: "low" }, sight()).kind).toBe("wait")
 })
 
 test("AI が外れたか、ほかの作業に替わったか、試験のチケットが消えたら、中断にする", () => {

@@ -55,6 +55,10 @@ export const MODEL_TRIAL_MESSAGES = defineMessages({
     en: "The trial could not stop. Try again in a moment.",
     ja: "試験をやめられませんでした。少し待ってから、もう一度押してください。",
   },
+  "The model or effort changed during the trial, so it cannot tell whose score it is": {
+    en: "The model or effort changed during the trial, so it cannot tell whose score it is",
+    ja: "途中でモデルか effort が替わったので、どちらの点か決められず終えました",
+  },
   "You stopped the trial": { en: "You stopped the trial", ja: "あなたが試験をやめました" },
   "The window that ran the trial was closed or reloaded": {
     en: "The window that ran the trial was closed or reloaded",
