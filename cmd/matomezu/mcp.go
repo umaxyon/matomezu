@@ -19,7 +19,9 @@ type mcpCmd struct {
 	serverFlags
 	Resident bool `help:"With a deliver command: start it once and keep it running (as watch --resident)."`
 	// sessions は、呼び出しが会話の id を運ぶ（AI のプログラムのプロセスがいくつもの会話を持つことがある。AI ごとの MCP のコマンドが決める。mcp.Options.Sessions）
-	sessions        bool     `kong:"-"`
+	sessions bool `kong:"-"`
+	// metaOwn は、呼び出した会話自身のセッション id の、_meta の中の置き場所（AI ごとの MCP のコマンドが決める。mcp.Meta.Own）
+	metaOwn         string   `kong:"-"`
 	CallSession     bool     `name:"call-session" help:"When there is no session id from the AI program, send the session id of each tool call instead, so matomezu finds the participant of that conversation (when the AI's program process holds many conversations at once, only with --session-ends-with mcp)."`
 	SessionEndsWith string   `enum:"program,mcp," default:"" help:"Say which process lives as long as this session, so that when it is gone the session has ended and matomezu may remove the participant: program is the AI's program (when it runs this one session only), mcp is this MCP's own process (or the entry that started it). Leave it out when neither can be said."`
 	MetaSession     []string `name:"meta-session" help:"Where in a tool call's _meta the AI program puts its session id (a JSON Pointer such as /ai.opencode~1sessionID), looked at after /sessionId and /threadId. Repeat for more."`
@@ -91,7 +93,7 @@ func (c *mcpCmd) Run() error {
 		RootSession:  c.rootSession,
 		SessionPid:   sessionPid(c.SessionEndsWith, host),
 		PidSpace:     sessionPidSpace(c.SessionEndsWith),
-		Meta:         mcp.Meta{Session: c.MetaSession, Model: c.MetaModel},
+		Meta:         mcp.Meta{Session: c.MetaSession, Own: c.metaOwn, Model: c.MetaModel},
 		JoinedMax:    c.JoinedMax,
 		Replaced:     c.replaced(runSocket()),
 		Note:         joinNotes(devNotUsedNote(c.devDir()), devStaleNote(devRoot(c.devDir()), s), usedNote(h, s)),

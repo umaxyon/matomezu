@@ -145,11 +145,11 @@ func TestNoteRestoredDeparturesTellsTheAIsTheDataDoesNotHave(t *testing.T) {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	text := h.tellDepartureHeld(h.departureOfParticipantHeld(id))
+	text := h.tellDepartureHeld(h.departureOfParticipantHeld(id), "")
 	if !strings.Contains(text, "restored matomezu's data to the backup taken at 2026-12-01T09:00:00.000Z") || !strings.Contains(text, "not-joined") {
 		t.Fatalf("text = %q", text)
 	}
-	if again := h.tellDepartureHeld(h.departureOfParticipantHeld(id)); again != "" {
+	if again := h.tellDepartureHeld(h.departureOfParticipantHeld(id), ""); again != "" {
 		t.Fatalf("told twice: %q", again)
 	}
 }
