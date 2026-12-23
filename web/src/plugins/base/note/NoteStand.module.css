@@ -150,10 +150,10 @@
   margin: 0;
   font-weight: 600;
 }
-/* 依頼アクションの、利用者が選べる引数の選ぶ箱（見出しと箱の 2 列） */
+/* 依頼アクションの、利用者が選べる引数の選ぶ箱（見出しと箱の 2 列）。箱は列の幅に収め、長い選択肢の名前で見出しの列を縮めない */
 .requestChoices {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
   gap: 4px 8px;
 }
@@ -164,6 +164,10 @@
 .requestChoice {
   display: contents;
 }
+.requestChoice > select {
+  width: 100%;
+  min-width: 0;
+}
 .requestMany {
   display: flex;
   flex-direction: column;
@@ -171,6 +175,7 @@
 }
 .requestMany > button {
   text-align: left;
+  overflow-wrap: anywhere;
 }
 .requestMany fieldset {
   display: flex;
@@ -184,7 +189,7 @@
 /* 付けた伝言の、選んだ引数を読むだけの行 */
 .requestChosen {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 2px 8px;
   margin: 0;
   color: var(--skin-text-muted);
@@ -194,6 +199,7 @@
 }
 .requestChosen dd {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 /* 伝言を付ける物の所（枠は描かない）。toldWithBird は、その物と、上の辺を歩く鳥を囲む箱 */
 .told {

@@ -14,14 +14,9 @@ import { EmojiText } from "../text/EmojiText"
 import { TextField } from "../text/TextField"
 import { useAnswerPermission, useParticipants, useReadPermissionCall, useWorkrooms } from "./hooks"
 import styles from "./PermissionAskDialog.module.css"
+import { PermissionCallView } from "./PermissionCallView"
 
 const READ_MS = 500
-
-const KIND_TITLES = {
-  command: "Run a command",
-  edit: "Edit a file",
-  tool: "Use a tool",
-} as const satisfies Record<PermissionCall["kind"], string>
 
 export function PermissionAskDialog({ args, onClose }: DialogProps<{ ask: string }>) {
   const asks = useMatomezuState(s => s.permissionAsks)
@@ -116,7 +111,7 @@ function Asked({
       <p className={styles.who}>
         <EmojiText text={call?.subagent ? t("A subagent of {name} ({ai})", names) : t("{name} ({ai})", names)} />
       </p>
-      {call === undefined ? null : <Call call={call} />}
+      {call === undefined ? null : <PermissionCallView call={call} />}
       {problem === "read" ? <p className={styles.warn}>{t("The question could not be read")}</p> : null}
       <TextField
         className={styles.reason}
@@ -137,35 +132,4 @@ function Asked({
       </div>
     </Dialog>
   )
-}
-
-function Call({ call }: { call: PermissionCall }) {
-  const t = useMessages(kit)
-  return (
-    <>
-      <p className={styles.kind}>{t(KIND_TITLES[call.kind])}</p>
-      {call.name ? (
-        <p className={styles.about}>
-          <EmojiText text={call.name} />
-        </p>
-      ) : null}
-      {call.reason ? (
-        <p className={styles.about}>
-          <EmojiText text={call.reason} />
-        </p>
-      ) : null}
-      <pre className={styles.text}>{call.kind === "edit" ? <Changes text={call.text} /> : call.text}</pre>
-      {call.extra ? <pre className={styles.extra}>{call.extra}</pre> : null}
-    </>
-  )
-}
-
-// 編集の変わる所: 消える行（-）と足す行（+）の地に色を付ける
-function Changes({ text }: { text: string }) {
-  return text.split("\n").map((line, i) => (
-    // biome-ignore lint/suspicious/noArrayIndexKey: 行は並べ替わらない
-    <span key={i} className={styles.line} data-mark={line[0] === "-" ? "removed" : line[0] === "+" ? "added" : "same"}>
-      {`${line}\n`}
-    </span>
-  ))
 }

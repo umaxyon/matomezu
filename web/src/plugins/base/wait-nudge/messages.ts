@@ -10,6 +10,7 @@ export const WAIT_NUDGE_MESSAGES = defineMessages({
     ja: "{room} からの承認待ちのメッセージ",
   },
   "Permission to use a tool": { en: "Permission to use a tool", ja: "ツールの使用の許可" },
+  "Stopped: auto mode refused a tool": { en: "Stopped: auto mode refused a tool", ja: "自動モードに断られた" },
   "Answer it on the screen of the AI program": {
     en: "Answer it on the screen of the AI program (it cannot be opened here)",
     ja: "AI のプログラムの画面で答えてください（ここには開く口がありません）",

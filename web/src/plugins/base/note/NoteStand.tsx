@@ -475,7 +475,7 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
             images={images}
             onImagesAdded={added => set({ ...latest.current, images: imagesAdded(latest.current.images, added) })}
             onImageRemove={asset => set({ ...latest.current, images: imageRemoved(latest.current.images, asset) })}
-            placeholder={t("Note…")}
+            placeholder={t("Note… (screenshots can be pasted)")}
             label={t("Note")}
             autoFocus
           />
@@ -643,7 +643,7 @@ function NoteEditor({
               images={images}
               onImagesAdded={added => set({ ...latest.current, images: imagesAdded(imagesNow(), added) })}
               onImageRemove={asset => set({ ...latest.current, images: imageRemoved(imagesNow(), asset) })}
-              placeholder={t("Note…")}
+              placeholder={t(updatable ? "Note… (screenshots can be pasted)" : "Note…")}
               label={t("Note")}
               readOnly={!updatable}
             />

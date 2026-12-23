@@ -144,6 +144,16 @@ func TestHandoffDueAsksForARefreshUntilTheConversationIsCleared(t *testing.T) {
 	if got := text("/api/ai/handoff-due"); !strings.Contains(got, "@matomezu/base:refresh-request") {
 		t.Fatalf("handoff-due with a handoff target = %q", got)
 	}
+	// 自動判定の断りで止まっている間は頼まず、止まっていなくなればまた頼む
+	call(t, "POST", s.URL+"/api/ai/tool-denied", `{"sessionId":"SA","id":"t1","call":{"kind":"tool","text":"{}"}}`, nil)
+	call(t, "POST", s.URL+"/api/ai/context-use", `{"sessionId":"SA","event":"turn-ended","lastTools":["t1"]}`, nil)
+	if got := text("/api/ai/handoff-due"); got != "" {
+		t.Fatalf("handoff-due while stopped by a refusal = %q", got)
+	}
+	call(t, "POST", s.URL+"/api/tool-denials/dismiss", `{"id":"t1"}`, nil)
+	if got := text("/api/ai/handoff-due"); !strings.Contains(got, "@matomezu/base:refresh-request") {
+		t.Fatalf("handoff-due after the mark was cleared = %q", got)
+	}
 	refresh := `{"action":"@matomezu/base:refresh-request","args":{}}`
 	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", refresh, as); !strings.HasPrefix(got, `{"ok":true`) {
 		t.Fatalf("refresh-request = %s", got)

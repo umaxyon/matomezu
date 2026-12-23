@@ -35,7 +35,7 @@ test("箱の右クリックの「AIに伝える」で箱のそばにスタンド
   await openTell(page, box)
   const text = noteText(tellStand(page))
   await expect(text).toBeFocused()
-  await expect(text).toHaveAttribute("placeholder", "AI に伝えることを書く…")
+  await expect(text).toHaveAttribute("placeholder", "AI に伝えることを書く…\nスクショも貼れます")
   // スタンドは箱の右
   const b = (await box.locator("[data-block]").boundingBox())! // 箱の中の字を押したので、付ける先はブロック
   expect((await tellStand(page).boundingBox())!.x).toBeGreaterThanOrEqual(b.x + b.width - 1)

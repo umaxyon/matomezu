@@ -18,6 +18,7 @@ import type {
   BackupSettings,
   BrowserCode,
   BrowserListed,
+  DeniedCall,
   HostRequest,
   ImportArchiveAnswer,
   InstalledStaged,
@@ -133,10 +134,12 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   redeemCode?: (code: string) => Promise<boolean>
   // 承認待ちの AI 間メッセージの承認・キャンセルをホストに頼む口。無ければ、頼むと投げる（E414）
   messageHost?: { answer(id: string, answer: "approve" | "cancel"): Promise<void> }
-  // 許可の問いの中身を読み、利用者の答えを渡す口。無ければ、頼むと投げる（E459）
+  // 許可の問いの中身を読み（call）、利用者の答えを渡し（answer）、自動判定の断りの中身を読み（denied）、その印を消す（dismiss）口。無ければ、頼むと投げる（E459）
   permissionHost?: {
     call(id: string): Promise<PermissionCall | undefined>
     answer(id: string, answer: PermissionAnswer): Promise<void>
+    denied(id: string): Promise<DeniedCall | undefined>
+    dismiss(id: string): Promise<void>
   }
   // 読めない物のフォルダについてホストに頼む口（完全に消す・無効にしたら移る物を数える）。無ければ、頼むと投げる（E406）
   unreadableHost?: {
