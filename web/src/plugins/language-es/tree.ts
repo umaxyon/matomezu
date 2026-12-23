@@ -74,8 +74,6 @@ export const ES_TREE = {
   "@matomezu/tree:Elbow": "En ángulo",
   "@matomezu/tree:Curve": "Curva",
   "@matomezu/tree:Node color": "Color del nodo",
-  "@matomezu/tree:None": "Ninguno",
-  "@matomezu/tree:Any color": "Cualquier color",
   "@matomezu/tree:Cancel": "Cancelar",
   "@matomezu/tree:OK": "Aceptar",
   "@matomezu/tree:Grows": "Grosor de línea",
