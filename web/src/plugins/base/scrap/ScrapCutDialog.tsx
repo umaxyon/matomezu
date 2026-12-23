@@ -11,7 +11,7 @@ import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton, Form } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { LIBRARY_SYSTEM_FOLDER_OPEN } from "../library/screen"
-import { refusalMessage } from "../utils/refusal"
+import { refusalToast } from "../utils/refusal"
 import { ScrapForm } from "./ScrapForm"
 import { SCRAP_CUT, SCRAP_TRAY, type Scrap, wholePage } from "./scrap"
 
@@ -51,7 +51,7 @@ export function ScrapCutDialog({ args, onClose }: DialogProps<{ page: string }>)
           if (!value) return
           const done = perform(SCRAP_CUT.id, value)
           if (!done.ok) {
-            showToast({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Cut out a scrap")) })
+            showToast(refusalToast(catalog, done, kit.message("Cut out a scrap")))
             return
           }
           onClose()

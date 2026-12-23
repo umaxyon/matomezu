@@ -4,7 +4,7 @@ import type { OpenTo } from "../../../store/actions"
 import { kit } from "../kit"
 import { openFromLibrary } from "../library/open-from"
 import { whenAnswered } from "../utils/performed"
-import { refusalMessage } from "../utils/refusal"
+import { refusalToast } from "../utils/refusal"
 import { EXAMPLE_COPY } from "./example-copy"
 import { examplesOf } from "./examples"
 
@@ -17,11 +17,7 @@ export const EXAMPLE_COPY_OPEN = kit.defineScreenCommand({
     args === undefined ? [] : [{ action: EXAMPLE_COPY.id, args: { example: args.example } }],
   run: (ctx, a, { example }: { example: string }) =>
     whenAnswered(a.perform(EXAMPLE_COPY.id, { example }), done => {
-      if (!done.ok)
-        return a.showToast({
-          kind: "warn",
-          message: refusalMessage(ctx.catalog, done, kit.message("Could not copy the sample")),
-        })
+      if (!done.ok) return a.showToast(refusalToast(ctx.catalog, done, kit.message("Could not copy the sample")))
       const made = done.result
       const to: OpenTo = made.binder
         ? { to: "binder", binder: made.binder, page: made.page }

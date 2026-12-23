@@ -1,9 +1,11 @@
-// 使い方のツアーのダイアログ: 先頭にほかのプラグインがスロット usage-tour-rows に置いた行、その下に、並びの番号の順に、使い方のツアーの題とスポットの数と［始める］を並べる。
+// ヘルプセンター: 先頭にほかのプラグインがスロット usage-tour-rows に置いた行、その下に、並びの番号の順に、使い方のツアーの題とスポットの数と［始める］を並べる。
 // ［始める］はダイアログを閉じて、その場でツアーを始める（案内する画面は、スポットが窓に出す）
 import { useMessages } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
 import { Slot } from "../../../ui/Slot"
 import { useCatalog } from "../../../ui/store-context"
+import { frameStyle } from "../birds/BirdWalk"
+import { useBirdSheet } from "../birds/use-bird-sheet"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
@@ -11,6 +13,16 @@ import { useMakesTourData, useStartTourValue } from "./start"
 import { UsageTourRow } from "./UsageTourRow"
 import styles from "./UsageTours.module.css"
 import { isSceneTour, USAGE_TOUR_ROWS, usageToursOf, WITHOUT_TOUR_DATA } from "./usage-tour"
+
+// 左のインコは右向き、右のフクロウは左向きのコマで題を挟む
+function GuideBird({ bird }: { bird: "inko" | "fukurou" }) {
+  const sheet = useBirdSheet(kit.name(`bird-kind-${bird}`))
+  return (
+    <span className={styles.bird} aria-hidden="true">
+      {sheet && <span style={frameStyle(sheet.url, bird === "inko" ? 6 : 5, 58)} />}
+    </span>
+  )
+}
 
 export function UsageToursDialog({ onClose }: DialogProps) {
   const t = useMessages(kit)
@@ -29,12 +41,18 @@ export function UsageToursDialog({ onClose }: DialogProps) {
     startTour(id)
   }
   return (
-    <Dialog title={t("Usage tours")} width={420} onClose={onClose}>
+    <Dialog title={t("Usage tours")} width={700} headless onClose={onClose}>
+      <h2 className={styles.heading}>
+        <GuideBird bird="inko" />
+        <span>{t("Usage tours")}</span>
+        <GuideBird bird="fukurou" />
+      </h2>
       <ul className={styles.list}>
         <Slot name={USAGE_TOUR_ROWS} props={{}} />
         {tours.map(tour => (
           <UsageTourRow
             key={tour.id}
+            tour
             title={t(tour.title)}
             note={
               isSceneTour(tour.data)

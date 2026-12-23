@@ -1,4 +1,4 @@
-// AI を参加させる手順のダイアログ: AI のプログラムをタブで選び、部品を入れるコマンド・AI に頼む言葉・画面で受け入れることを順に見せる。
+// AI を参加させる手順のダイアログ: AI のプログラムをタブで選び、部品を入れるコマンド・開くコマンド（決まった開き方がある物だけ）・AI に頼む言葉・画面で受け入れることを順に見せる。
 // 並びとコマンドは常駐が渡す（端末の短い使い方と同じ表）。開いている間に新しい参加要求が届いたら閉じる（要求のしおりは後ろにあり、開いたままでは押せない）
 import { useEffect, useState } from "react"
 import { useMessages } from "../../../ui/i18n"
@@ -45,8 +45,21 @@ export function AiJoinGuideDialog({ onClose }: DialogProps) {
                   </p>
                 ) : null}
               </li>
+              {shown.open?.here ? (
+                <li>
+                  {t("In a terminal in the folder you work in, open {name} with this command", { name: shown.title })}
+                  <CopyLine text={shown.open.command} />
+                </li>
+              ) : null}
               <li>
-                {t("Open a new session in the AI program and ask it this")}
+                {shown.open?.here
+                  ? t("Ask the {name} you opened this", { name: shown.title })
+                  : t("Open a new session in the AI program and ask it this")}
+                {shown.open && !shown.open.here ? (
+                  <p className={styles.note}>
+                    {t("Open {name} in WSL with {command}", { name: shown.title, command: shown.open.command })}
+                  </p>
+                ) : null}
                 <CopyLine text={t("Join matomezu")} />
               </li>
               <li>{t("Accept the join request that arrives on this screen")}</li>

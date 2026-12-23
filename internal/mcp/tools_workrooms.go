@@ -53,11 +53,24 @@ var joinSchema = map[string]any{
 
 const joinDescription = "Ask to join the user's workroom as a participant. The user accepts it on the screen; until then you are requested, and asking again is refused (already-requested). If the user declines, tell the user, and do not ask again unless the user asks. If the user cancels, tell the user; you may ask again when the user asks. " +
 	"After the user accepts, you are not counted as a participant (your calls do not count, and no notice comes) until the hook that runs when the user talks to you tells them and you your workroom name (with matomezu's background watch, such as its Claude Code plugin, a turn starts by itself when the user accepts, and that turn's hook tells it); an AI whose calls carry the session id is counted as soon as it is accepted, and the notice comes with a later answer. Until then you can read, but every action is refused (not-allowed, reason not-joined), books and annotations too. An AI program with no such hook is counted only if its calls carry the session id; otherwise it can only read. " +
+	"It is refused with not-in-matomezu-run when your AI program must be opened with matomezu run first: tell the user the steps the refusal gives, and stop. " +
 	"Read join_rules for the participation procedure. " +
 	"With workroom, you say which workroom you would like to continue (the name you were given when you joined before) or the name you would like for a new one: it is refused with workroom-in-use while the workroom has a participant who is alive. Otherwise the user chooses on the screen whether you take over a participant who joined before or start new."
 
+// notInRun は、matomezu run の外で動く AI のプログラムの join を断る文。reopen は、利用者が開き直す操作（AI のプログラムごとに、その側が渡す）
+func notInRun(reopen string) string {
+	return "your AI program was not opened with matomezu run, so matomezu cannot be sure to wake this conversation with its notices, and cannot clear or compact it. " +
+		"Your request to join was not sent; do not ask again in this conversation as it is open now. Tell the user, in the user's language, what happened and what to do: " +
+		reopen + " Then the user asks you again to join."
+}
+
 // join は参加を頼む。AI の名前と環境は MCP が埋め、受けた参加の id を、この呼び出しのセッション id に結んで以後の呼び出しに添える
 func join(c *conn, args map[string]any) (string, bool) {
+	if c.joining.ReopenInRun != nil {
+		if reopen := c.joining.ReopenInRun(c.sessionID); reopen != "" {
+			return refusalText("not-in-matomezu-run", notInRun(reopen)), false
+		}
+	}
 	model, _ := args["model"].(string)
 	if reported := strings.TrimSpace(c.model); reported != "" && len(utf16.Encode([]rune(reported))) <= 80 {
 		model = reported

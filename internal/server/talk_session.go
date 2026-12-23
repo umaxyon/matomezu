@@ -299,6 +299,11 @@ func (h *Hub) soleWorkerHeld(sessionID string) (participant, room, name string, 
 func (h *Hub) ParticipantWorkTitle(id string) string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	return h.participantWorkTitleHeld(id)
+}
+
+// participantWorkTitleHeld は、参加者 id のセッション名に書く作業名（h.mu を持って呼ぶ）
+func (h *Hub) participantWorkTitleHeld(id string) string {
 	room := h.actorOfParticipantHeld(id).Workroom
 	if room == "" {
 		return ""
@@ -381,7 +386,8 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 	o.Hub.NoteLaterSession(req.SessionID, p)
 	lent := false
 	if len(req.Candidates) == 0 {
-		if err := o.Hub.CarrySession(req.SessionID, p, req.ChatThread, req.Replaces); err != nil {
+		o.Hub.ClearRefreshReady(req.SessionID)
+		if err := o.Hub.CarrySession(req.SessionID, p, req.ChatThread, req.Replaces, req.Prompt); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}

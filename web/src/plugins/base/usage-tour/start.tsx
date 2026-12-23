@@ -1,5 +1,5 @@
 // 使い方のツアーを、値の id で始めるフック: 値の文の鍵を利用者の言語の文にし、スポットの並びかツアーの場面の並びとして見せる。
-// 使い方のツアーのダイアログと、ようこそのダイアログが使う
+// ヘルプセンターと、ようこそのダイアログが使う
 import { useCallback } from "react"
 import { isVisitor } from "../../../core/actor"
 import type { MessageKey } from "../../../core/catalog"
