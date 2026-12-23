@@ -123,7 +123,7 @@ var aiClients = []aiClient{
 		packageFolder: grokprogram.PackageFolder, pluginRootEnvs: grokprogram.PluginRootEnvs, partManifest: "plugin.json",
 		plugin: func() aiPlugin {
 			return aiPlugin{
-				name: "grok", program: "grok", list: grokprogram.ListPlugins, installFolder: grokprogram.InstallPlugin, status: grokPluginStatus,
+				name: "grok", program: "grok", list: grokprogram.ListPlugins, installFolder: grokprogram.InstallPlugin, replaceFirst: grokprogram.Remove[0][1:], status: grokPluginStatus,
 				setEnabled: func(executable string, enabled bool) error {
 					return runPluginCommand(executable, grokprogram.SetEnabledArgs(enabled)...)
 				},

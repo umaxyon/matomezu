@@ -99,8 +99,10 @@ func (c pluginTarget) change(enabled bool) error {
 type aiPlugin struct {
 	name, program, manifest                 string
 	list, listMarketplaces, install, update []string
-	// installFolder は、置き場所（marketplace）を登録せず、プラグインのフォルダを渡して入れる（入っている物も同じ引数で替わる）AI のプログラムの、入れる引数（置き場所を使うなら nil）
+	// installFolder は、置き場所（marketplace）を登録せず、プラグインのフォルダを渡して入れる（入っている物も同じ引数で替わる。替わらなければ replaceFirst）AI のプログラムの、入れる引数（置き場所を使うなら nil）
 	installFolder   func(dir string) []string
+	// replaceFirst は、同じ引数で入れ直しても入っている物が替わらない AI のプログラムで、先にそれを外す引数（無ければ外さない）
+	replaceFirst    []string
 	status          func([]byte) (string, bool, error)
 	marketplacePath func([]byte) (string, bool, error)
 	setEnabled      func(string, bool) error
@@ -250,6 +252,11 @@ func (p aiPlugin) installFromFolder(executable, dir, installed, bundled string) 
 		fmt.Fprintf(os.Stderr, "Installing the bundled matomezu plugin in your %s settings.\n", p.program)
 	} else {
 		fmt.Fprintf(os.Stderr, "Updating the matomezu plugin for %s from %s to %s.\n", p.program, installed, bundled)
+	}
+	if installed != "" && p.replaceFirst != nil {
+		if err := runPluginCommand(executable, p.replaceFirst...); err != nil {
+			return err
+		}
 	}
 	if err := runPluginCommand(executable, p.installFolder(dir)...); err != nil {
 		return err
