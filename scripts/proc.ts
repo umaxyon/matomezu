@@ -1,6 +1,6 @@
 // Linux（WSL）の /proc からプロセスを読む部品。読めない（終えた・権限が無い・/proc の無い macOS）ときは undefined か空を返す。
 // 負荷の測り（queue-load.ts）は、測る物が違うので自分で読む
-import { readdirSync, readFileSync, readlinkSync } from "node:fs"
+import { readdirSync, readFileSync, readlinkSync, statSync } from "node:fs"
 
 // /proc/<pid>/<file> の中身
 export function procFile(pid: number, file: string): string | undefined {
@@ -61,4 +61,15 @@ export function envIn(environ: string, name: string): string | undefined {
 export function envOf(pid: number, name: string): string | undefined {
   const environ = procFile(pid, "environ")
   return environ === undefined ? undefined : envIn(environ, name)
+}
+
+// プロセスが動かしている実行ファイルが、今 file に置かれている物か（起動のあとに file が置き換えられていれば false）
+export function runs(pid: number, file: string): boolean {
+  try {
+    const exe = statSync(`/proc/${pid}/exe`)
+    const placed = statSync(file)
+    return exe.dev === placed.dev && exe.ino === placed.ino
+  } catch {
+    return false
+  }
 }
