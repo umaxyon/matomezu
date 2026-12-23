@@ -103,3 +103,20 @@ func TestHelpListsGroupedCommands(t *testing.T) {
 		t.Errorf("db --help lost its details:\n%s", db)
 	}
 }
+
+// --help の一覧の install-plugin は、入れられる物を折り返さずに並べる
+func TestHelpTellsWhatInstallPluginTakes(t *testing.T) {
+	t.Parallel()
+	for _, l := range strings.Split(helpOf(t), "\n") {
+		if !strings.HasPrefix(l, "  install-plugin ") {
+			continue
+		}
+		for _, source := range []string{"folder", "zip", "npm", "URL"} {
+			if !strings.Contains(l, source) {
+				t.Errorf("%s is missing: %q", source, l)
+			}
+		}
+		return
+	}
+	t.Error("install-plugin is not listed")
+}
