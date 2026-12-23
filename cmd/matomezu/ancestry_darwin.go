@@ -12,3 +12,12 @@ func osProcTable(pid int) (procInfo, bool) {
 	name := unix.ByteSliceToString(k.Proc.P_comm[:])
 	return procInfo{parent: int(k.Eproc.Ppid), name: name, started: t.Sec*1_000_000 + int64(t.Usec)}, true
 }
+
+// goneParentIsRoot は、親がもう居ないとき、根に着いたのと同じとみなすか（親が先に終わると根の子になるので、居ない親には着かない）
+const goneParentIsRoot = false
+
+// procTableNow は、プロセスを引く口（引くたびに読む）
+func procTableNow() procTable { return osProcTable }
+
+// topProcess は、matomezu run より下に来ない、OS のプロセスか（根までたどれるので、名前では決めない）
+func topProcess(string) bool { return false }

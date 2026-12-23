@@ -13,6 +13,7 @@ import {
 import { READ } from "../../../web/src/plugins/workflow/instructions"
 import { MODELS } from "../../../web/src/plugins/workflow/models"
 import { initial } from "../../../web/src/plugins/workflow/prompts"
+import { SAVE } from "../../../web/src/plugins/workflow/save"
 import {
   COMMON,
   COMMON_SCENES,
@@ -23,7 +24,6 @@ import {
   PROJECT_SCENES,
   promptLength,
   promptsFor,
-  SAVE,
   type Settings,
   selected,
   TIMES,

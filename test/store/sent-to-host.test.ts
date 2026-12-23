@@ -53,7 +53,7 @@ const TOUCH = kit.defineAction({
   target: TOUCHED.id,
   bulk: "alone",
   args: z.strictObject({ book: z.string() }),
-  readsBooks: (args: { book: string }) => [args.book],
+  readsLibrary: (args: { book: string }) => [args.book],
   run: (now: unknown) => (now === "none" ? null : { next: now, result: { touched: true } }),
   // 機能台帳の型（core/catalog.ts）に書き足さない、試しのプラグインの種類なので、型は通さない
 } as never)

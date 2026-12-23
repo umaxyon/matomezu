@@ -6,6 +6,11 @@
 import {
   ARRIVED_METHOD,
   type ArrivedData,
+  CLAIM_METHOD,
+  CLEAR_EVENT,
+  type ClearData,
+  EXECUTION_ENDED,
+  FAILED_METHOD,
   LEFT_METHOD,
   type LeftData,
   MESSAGE_EVENT,
@@ -21,13 +26,24 @@ export type Route = { type: string; sessionID?: string; location?: { directory?:
 // TUI のプラグインの setup が受け取る物のうち、使う所
 type Api = {
   client: {
+    session: {
+      get(input: { sessionID: string }): Promise<{ location: { directory: string }; model?: unknown; agent?: string }>
+      create(input: { location: { directory: string }; model?: unknown; agent?: string }): Promise<{ id: string }>
+      synthetic(input: {
+        sessionID: string
+        text: string
+        description: string
+        metadata: Record<string, string>
+        delivery: string
+      }): Promise<unknown>
+    }
     event: { subscribe(input: { signal: AbortSignal }): AsyncIterable<{ type: string; data?: unknown }> }
     rpc: {
       call(input: { rpcID: string; method: string; location?: { directory: string }; input: unknown }): Promise<unknown>
     }
   }
   ui: {
-    router: { current(): Route }
+    router: { current(): Route; navigate(route: Route): unknown }
     toast: { show(input: { message: string }): void }
   }
 }
@@ -65,11 +81,6 @@ export const watchRoutes = (tui: string, moves: Moves) => {
 
 // EXECUTION_STARTED は会話の実行が始まった知らせ、EXECUTION_ENDED は終わった知らせの種類（opencode のサーバーのイベント）
 const EXECUTION_STARTED = "session.execution.started"
-const EXECUTION_ENDED = new Set([
-  "session.execution.succeeded",
-  "session.execution.failed",
-  "session.execution.interrupted",
-])
 
 // watchRunning は、サーバーのイベントを受けるたびに呼ぶ関数を返す: 実行中の会話の集まり running を、実行の始まりと終わりで直す
 export const watchRunning = (running: Set<string>) => (event: { type: string; data?: unknown }) => {
@@ -96,6 +107,43 @@ export const watchShown = (shown: (sessionID: string) => void) => {
   }
 }
 
+// clearShown は、表示中で止まっている会話だけを引き受ける。非同期の操作の間に利用者が移ったら追いかけない。
+export const clearShown = async (api: Api, running: Set<string>, data: ClearData) => {
+  const { sessionID, request } = data
+  const { router } = api.ui
+  const { session, rpc } = api.client
+  const showing = (id: string) => {
+    const here = router.current()
+    return here.type === "session" && here.sessionID === id
+  }
+  const ready = () => showing(sessionID) && !running.has(sessionID)
+  if (!ready()) return
+  const call = (method: string) => rpc.call({ rpcID: RPC_ID, method, input: data })
+  const {
+    output: { text },
+  } = (await call(CLAIM_METHOD)) as { output: { text: string } }
+  if (!text) return
+  let next: string | undefined
+  try {
+    const { location, model, agent } = await session.get({ sessionID })
+    if (!ready()) throw new Error("session changed")
+    next = (await session.create({ location, model, agent })).id
+    if (!ready()) throw new Error("session changed")
+    await router.navigate({ type: "session", sessionID: next })
+    if (!showing(next) || running.has(sessionID) || running.has(next)) throw new Error("session changed")
+    await session.synthetic({
+      sessionID: next,
+      text,
+      description: "matomezu",
+      metadata: { matomezu: "wake", from: sessionID, request },
+      delivery: "steer",
+    })
+  } catch {
+    if (next && showing(next) && !running.has(next)) await router.navigate({ type: "session", sessionID })
+    await call(FAILED_METHOD)
+  }
+}
+
 export default {
   id: "matomezu",
   async setup(api: Api) {
@@ -105,6 +153,10 @@ export default {
     void (async () => {
       for await (const event of api.client.event.subscribe({ signal: stop.signal })) {
         ran(event)
+        if (event.type === `rpc.${RPC_ID}.${CLEAR_EVENT}`) {
+          void clearShown(api, running, event.data as ClearData).catch(() => {})
+          continue
+        }
         if (event.type !== TYPE) continue
         const data = event.data as MessageData
         const here = api.ui.router.current()

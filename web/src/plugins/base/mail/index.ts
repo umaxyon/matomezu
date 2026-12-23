@@ -3,6 +3,7 @@
 // 既読は 2 つ: 利用者が郵便を開いて見た時点 seenAt（画面の未読の数はこれで数える）と、郵便が示した物を見た時点 visitedAt（AI は read_records でこれを知る）
 
 export { MAIL_LETTER, MAIL_REMOVE, MAIL_SEEN, MAIL_SEND, MAIL_VISITED } from "./actions"
+export { FOLLOW_ASK_TOLD, PROPOSAL_ASK, PROPOSAL_CHECK } from "./ask"
 export { OUTBOX_LETTER_WRITE_DIALOG } from "./dialogs"
 export { INBOX_AI, INBOX_SECTION, INBOX_SECTION_CHECK, INBOX_USER } from "./inbox-section"
 export { FOLLOW_MAILBOX_LIMIT } from "./limit"
@@ -16,7 +17,17 @@ export {
   OUTBOX_LETTER_UNDELIVERED,
 } from "./outbox-letter"
 export { MAIL_KIND_OWNER } from "./owner"
-export { MAIL_PROPOSAL, PROPOSAL_APPLY, PROPOSAL_SEND, PROPOSAL_SETTLE } from "./proposal"
+export {
+  onOffText,
+  PROPOSABLE_CHECK,
+  type ProposedChange,
+  type ProposedFollow,
+  type ProposedText,
+  proposable,
+  proposableSettings,
+  proposedChange,
+} from "./proposable"
+export { MAIL_PROPOSAL, PROPOSAL_APPLY, PROPOSAL_APPLY_PAGE, PROPOSAL_SEND, PROPOSAL_SETTLE } from "./proposal"
 export {
   MAIL,
   MAIL_SENDER_SUBJECTS,

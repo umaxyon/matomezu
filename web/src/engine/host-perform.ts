@@ -38,6 +38,7 @@ import {
   NO_AI_BROKEN_WORDS,
   NO_AI_OVERLAPS,
   NO_AI_TRUNCATED,
+  PROPOSAL_ASK,
   pageBackgroundTextsOf,
   pageTextOf,
 } from "../plugins/base"
@@ -58,7 +59,7 @@ import {
 import { userLangIn } from "./texts"
 import { type RowChange, rowChanges } from "./wire"
 
-// 受けるもの。pages と folders は対象のアクションが要るブックのページとフォルダ（置き場所から読んだまま。一覧のアクションなら全部、レコードが対象のアクションなら readsBooks が答えたブックの分。matomezuActionNeeds の books）、
+// 受けるもの。pages と folders は対象のアクションが要るブックのページとフォルダ（置き場所から読んだまま。一覧のアクションなら全部、レコードが対象のアクションなら readsLibrary が答えた物の分。matomezuActionNeeds の entries）、
 // ids は振る id のもと（画面で先に行ったときの値。尽きたら randomUUID）
 // アクションバルクの中のアクション 1 つ
 interface WireBulkAction {
@@ -163,6 +164,8 @@ const AI_REFUSALS: Record<Exclude<Exclude<PerformedIn, { ok: true }>["reason"], 
   "needs-rows": "matomezu could not read what the action changes; try again",
 }
 
+const ASK_TO_ALLOW = `ask the user to allow it once with ${PROPOSAL_ASK.id}`
+
 // 断りに、AI への説明を添える（action は断られたアクションの id）
 function refusal(
   catalog: CoreCatalog,
@@ -192,10 +195,13 @@ function refusal(
   if ("setting" in done && done.setting !== undefined) {
     const detail =
       done.because === "user-only"
-        ? `the setting ${done.setting} is changed only by the user; ask the user in the chat`
+        ? `the setting ${done.setting} is changed only by the user; ${catalog.userSettings.get(done.setting)?.proposable ? ASK_TO_ALLOW : "ask the user in the chat"}`
         : `the control center keeps the setting ${done.setting} fixed`
     return { ok: false, reason: done.reason, detail }
   }
+  // AI が利用者に頼めるアクション（利用者だけの物）を直に行おうとしたら、頼み方を言う
+  if (done.reason === "not-allowed" && def?.proposable)
+    return { ok: false, reason: done.reason, detail: `${def.id} is only for the user; ${ASK_TO_ALLOW}` }
   // 断りの種類（run が添えた名前か、土台の種類）は、そのまま添える
   const kind = "kind" in done && done.kind !== undefined ? { kind: done.kind } : {}
   // 画面に出す断りの文言の鍵も、そのまま添える

@@ -113,7 +113,8 @@ func TestWakeByQueueLooksAtTheRecordFirst(t *testing.T) {
 		t.Errorf("working: %s, %v", got, err)
 	}
 	// 途中で落ちた会話（作業中のまま動かない記録）には積んでみる。立てられなくても、作業中の記録なので Absent にしない
-	old := time.Now().Add(-turnStaleAfter)
+	// 流す間に壁時計が戻っても古いままになるよう、2 倍前にする
+	old := time.Now().Add(-2 * turnStaleAfter)
 	if err := os.Chtimes(filepath.Join(dir, "rollout-2026-12-23T00-00-00-"+thread+".jsonl"), old, old); err != nil {
 		t.Fatal(err)
 	}

@@ -170,6 +170,7 @@ import {
 // 拡張ポイントに書き足したフィールド shown の型（mail/shown.ts の declare module）
 import type {} from "./mail"
 import {
+  FOLLOW_ASK_TOLD,
   FOLLOW_MAILBOX_LIMIT,
   INBOX_AI,
   type INBOX_AI_TAB_LANDMARK,
@@ -219,7 +220,11 @@ import {
   OUTBOX_LETTER_UNDELIVERED,
   OUTBOX_LETTER_WRITE_DIALOG,
   type OUTBOX_WRITE_LANDMARK,
+  PROPOSABLE_CHECK,
   PROPOSAL_APPLY,
+  PROPOSAL_APPLY_PAGE,
+  PROPOSAL_ASK,
+  PROPOSAL_CHECK,
   PROPOSAL_SEND,
   PROPOSAL_SETTLE,
   type QUESTION_OPEN_BUTTON_LANDMARK,
@@ -668,6 +673,14 @@ export {
   mailNumbered,
   type NewMail,
   OUTBOX_LETTER_WRITE_DIALOG,
+  onOffText,
+  PROPOSAL_ASK,
+  type ProposedChange,
+  type ProposedFollow,
+  type ProposedText,
+  proposable,
+  proposableSettings,
+  proposedChange,
   READS_MAIL_SENDER_ROOMS,
   readsMailSender,
   workroomNameIn,
@@ -1132,7 +1145,10 @@ export const BASE = defineBuiltin(
       SCRAP_CUT,
       SCRAP_REMOVE,
       PROPOSAL_SEND,
+      PROPOSAL_ASK,
+      PROPOSAL_CHECK,
       PROPOSAL_APPLY,
+      PROPOSAL_APPLY_PAGE,
       PROPOSAL_SETTLE,
       ANSWER_SHEET_OPEN,
       TOUR_ANSWER_SHEET_OPEN,
@@ -1254,6 +1270,7 @@ export const BASE = defineBuiltin(
       FOLLOW_WORK_CHANGED,
       FOLLOW_CLOSE_REQUEST_SETTLED,
       FOLLOW_MAILBOX_LIMIT,
+      FOLLOW_ASK_TOLD,
       FOLLOW_CONSULT_ASK,
       FOLLOW_CONSULT_SEEN,
     ],
@@ -1286,6 +1303,7 @@ export const BASE = defineBuiltin(
       DRAWN_CHECK,
       TYPE_SETTING_LINES_CHECK,
       OPTION_TITLES_CHECK,
+      PROPOSABLE_CHECK,
       THEME_TEXT_COLORS_CHECK,
       THEME_MARKER_COLOR_CHECK,
       THEME_TYPES_CHECK,
@@ -1682,7 +1700,10 @@ declare module "../../core/catalog" {
     "@matomezu/base:scrap-cut": typeof SCRAP_CUT
     "@matomezu/base:scrap-remove": typeof SCRAP_REMOVE
     "@matomezu/base:proposal-send": typeof PROPOSAL_SEND
+    "@matomezu/base:proposal-ask": typeof PROPOSAL_ASK
+    "@matomezu/base:proposal-check": typeof PROPOSAL_CHECK
     "@matomezu/base:proposal-apply": typeof PROPOSAL_APPLY
+    "@matomezu/base:proposal-apply-page": typeof PROPOSAL_APPLY_PAGE
     "@matomezu/base:proposal-settle": typeof PROPOSAL_SETTLE
     "@matomezu/base:answer-sheet-open": typeof ANSWER_SHEET_OPEN
     "@matomezu/base:tour-answer-sheet-open": typeof TOUR_ANSWER_SHEET_OPEN

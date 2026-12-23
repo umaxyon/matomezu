@@ -11,13 +11,14 @@ import {
   SHELF,
   SHELF_ADD,
   SHELF_CLOSE,
+  SHELF_RENAME,
 } from "./cards"
 import { kit } from "./kit"
 
 export const EX9 = definePlugin(
   kit.plugin({
     subjects: [SHELF, CARD],
-    actions: [SHELF_ADD, SHELF_CLOSE, CARD_ADD, CARD_RENAME, CARD_REMOVE, CARD_LOCK, CARD_UNLOCK],
+    actions: [SHELF_ADD, SHELF_CLOSE, SHELF_RENAME, CARD_ADD, CARD_RENAME, CARD_REMOVE, CARD_LOCK, CARD_UNLOCK],
     permissions: [CLOSED_SHELF],
   }),
 )
@@ -35,6 +36,7 @@ declare module "matomezu/catalog" {
   interface ActionTable {
     "ex9:shelf-add": typeof SHELF_ADD
     "ex9:shelf-close": typeof SHELF_CLOSE
+    "ex9:shelf-rename": typeof SHELF_RENAME
     "ex9:card-lock": typeof CARD_LOCK
     "ex9:card-unlock": typeof CARD_UNLOCK
     "ex9:card-add": typeof CARD_ADD

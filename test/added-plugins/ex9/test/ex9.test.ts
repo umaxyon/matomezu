@@ -2,6 +2,7 @@
 import { expect, test } from "bun:test"
 import { BUILTIN, BUILTIN_CONTROL_CENTER, createMatomezu } from "matomezu/testing"
 import EX9 from ".."
+import { SHELF_RENAME } from "../cards"
 
 const make = () =>
   createMatomezu({
@@ -70,4 +71,25 @@ test("a locked card is neither changed nor removed except by unlocking. Only the
   // The user can unlock. Once unlocked, it can be edited
   expect(perform("ex9:card-unlock", {}, locked).ok).toBe(true)
   expect(perform("ex9:card-rename", { name: "b" }, locked).ok).toBe(true)
+})
+
+test("an AI can ask the user to allow the rename of a shelf: it answers the name now and the name after, and nothing when they are the same", () => {
+  const shelf = { id: "s1", name: "old", closed: false }
+  const changes = (args: unknown, on: string) =>
+    SHELF_RENAME.proposable!.changes(args, on, {
+      record: (_subject, id) => (id === "s1" ? shelf : "none"),
+      keys: {},
+      library: { pages: {}, folders: {} },
+      naming: { catalog: make().catalog.core, lang: "en" },
+    })
+  expect(changes({ name: "new" }, "s1")).toEqual([
+    {
+      where: [{ message: "ex9:shelf {name}", params: { name: "old" } }],
+      before: { text: "old" },
+      after: { text: "new" },
+    },
+  ])
+  expect(changes({ name: "old" }, "s1")).toEqual([])
+  expect(changes({ name: 1 }, "s1")).toMatchObject({ declined: expect.stringContaining("name") })
+  expect(changes({ name: "new" }, "none")).toMatchObject({ declined: expect.any(String) })
 })

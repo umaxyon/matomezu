@@ -339,12 +339,27 @@ export const LIBRARY_ENTRY_MOVE = kit.defineScreenCommand({
   run: (ctx, a, { entry, to, how }: Moving) => {
     if (to.to === "trash") return trash(ctx, a, entry)
     const { into, index } = to
-    const done =
-      typeof how === "object"
-        ? a.perform(ENTRY_MOVE_OVER.id, { entry, into, index, replaces: how.replaces })
-        : a.perform(ENTRY_MOVE.id, { entry, into, index, onConflict: how ?? "refuse" })
-    if (!done.ok) return a.showToast(refusalToast(ctx.catalog, done, kit.message("Could not move")))
-    if (into !== openedIn(ctx)) a.updatePluginState(LIBRARY_PICKED, now => (now === entry ? NO_STATE : now))
+    const refused = (done: Parameters<typeof refusalToast>[1]) =>
+      a.showToast(refusalToast(ctx.catalog, done, kit.message("Could not move")))
+    const unpick = () => {
+      if (into !== openedIn(ctx)) a.updatePluginState(LIBRARY_PICKED, now => (now === entry ? NO_STATE : now))
+    }
+    if (typeof how === "object") {
+      // 消える物をほかの窓で直している最中かは常駐だけが知るので、答えを待って知らせる
+      void a.performConfirmed(ENTRY_MOVE_OVER.id, { entry, into, index, replaces: how.replaces }).then(done => {
+        if (done.ok) return unpick()
+        if (done.reason !== "being-edited") return refused(done)
+        a.showToast({
+          kind: "warn",
+          message: kit.message("Could not move"),
+          detail: { message: kit.message("It is being edited") },
+        })
+      })
+      return
+    }
+    const done = a.perform(ENTRY_MOVE.id, { entry, into, index, onConflict: how ?? "refuse" })
+    if (!done.ok) return refused(done)
+    unpick()
   },
   // 引数を受け取らずに問われたら（押す前のボタンなど）、分からない
   performsWith: (_ctx, moving?: Moving) => {

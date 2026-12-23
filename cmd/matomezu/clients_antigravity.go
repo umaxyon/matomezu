@@ -60,7 +60,7 @@ type antigravityWatchCmd struct {
 
 // Run は、Antigravity のプロセス Host の起こす知らせを、その会話に渡す
 func (c antigravityWatchCmd) Run() error {
-	return (&watchCmd{Host: c.Host, Deliver: append([]string{selfExecutable()}, agyprogram.DeliverArgs...)}).Run()
+	return (&watchCmd{Host: c.Host, MaxNotice: typedMost(), Deliver: append([]string{selfExecutable()}, agyprogram.DeliverArgs...)}).Run()
 }
 
 type antigravitySidecarCmd struct{}
@@ -154,7 +154,7 @@ func newAgyRefreshRunner(client agyhub.Client, readModel func(string) string, ho
 		client:    client,
 		readModel: readModel,
 		homeDir:   homeDir,
-		ack:       postAgyRefreshAck,
+		ack:       postRefreshAck,
 		inFlight:  map[string]bool{},
 	}
 }
@@ -199,17 +199,6 @@ func (r *agyRefreshRunner) runOne(ctx context.Context, s *home.Server, req aiwir
 			r.ack(s, req.Session, req.Mode, aiwire.WakeFailed)
 		}
 	}
-}
-
-func postAgyRefreshAck(s *home.Server, session, mode, result string) {
-	if s == nil || session == "" {
-		return
-	}
-	b, err := json.Marshal(aiwire.RefreshAck{Session: session, Mode: mode, Result: result})
-	if err != nil {
-		return
-	}
-	_, _, _, _ = send(s, http.MethodPost, aiwire.RefreshAckPath, b, nil)
 }
 
 const agyRefreshLogFile = "antigravity-refresh.log"
@@ -353,7 +342,7 @@ func liveAgyHooks(part *aiwire.PartMismatch, askRun bool) agyHooks {
 	}
 	h := agyHooks{
 		host:       host,
-		run:        run.notify,
+		run:        func(event, session string) { run.notify(event, session, "") },
 		runPending: run.pending,
 		refresh:    run.refreshModes(),
 		api:        runningAPI,
