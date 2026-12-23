@@ -30,7 +30,7 @@ import {
   permissionFoldersOf,
 } from "./folders-tree"
 import { idInText } from "./id-in-text"
-import { libraryRead, libraryReadOf } from "./library-read"
+import { entryToRead, libraryRead, libraryReadOf } from "./library-read"
 import { ARGS_BYTES_MAX, jsonOver, pageGrewPastLimits, recordGrewPastLimit } from "./limits"
 import { brokenRecipient } from "./mediator"
 import { stampVersions } from "./page-versions"
@@ -117,8 +117,8 @@ type NoBook = { ok: false; reason: "no-book"; detail?: string }
 // ページかアノテーションが対象のアクションの宛先（on のページ）と、そのページを持っているブック（どのブックにも入っていなければ、そのページと、認可ステップに見せるフォルダの列）。
 // performIn と permittedIn で同じ決まりを使う。無い物として扱うページ（isAbsent。ゴミ箱のブックのページも）は、無いものとする
 // built はブックを組む関数（行うときは bookOf、行う前に問うだけなら、中身を持っていないブックも組む bookMetaOf）
-function targetPageIn(
-  world: World,
+export function targetPageIn(
+  world: Library,
   on: ActionOn | undefined,
   built: (library: Library, id: string) => Book | BookMeta | undefined = bookOf,
 ): PageAt | NoPage {
@@ -162,7 +162,7 @@ function unheldFor(
   }
   if (target === undefined || !isRecordTarget(catalog, target)) return []
   const read = libraryReadOf(catalog, id, args)
-  return read === undefined || read === "meta" ? [] : read.flatMap(b => unheldIn(world, b))
+  return read === undefined || read === "meta" ? [] : read.flatMap(b => unheldIn(world, entryToRead(world, b)))
 }
 
 // on.record に指した id のレコードが無いときの断り: どの種類のどの id が無いか。AI に見える種類なら、直し方（一覧の引き方）と種類の説明（id が何の id か）も
