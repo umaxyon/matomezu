@@ -260,15 +260,16 @@ test("「揃える」のパネルは、分けて狭くなったステージで�
   await page.setViewportSize({ width: 1024, height: 768 })
   await openFirstBook(page)
   await splitWith(page, "スライド")
-  const stage = page.getByRole("region", { name: "ステージ" }).first()
+  expect(
+    (await userPerform(page, "@matomezu/base:settings-set", { values: { "@matomezu/base:lang": SPANISH } })).ok,
+  ).toBe(true)
+  // 言語を変えると窓を読み直し、選択が外れるので、スペイン語の画面になってから形を選ぶ
+  const stage = page.getByRole("region", { name: "Escenario" }).first()
+  await expect(stage).toBeVisible()
   const right = (await stage.boundingBox())!.x + (await stage.boundingBox())!.width
   // 左のステージの形を 2 つ選ぶ（バーは右の形の右の端にそろい、パネルをそのまま開くとステージの外へ出る）
   await stage.locator('[data-item="e1"]').click()
   await stage.locator('[data-item="e2"]').click({ modifiers: ["ControlOrMeta"] })
-  expect(
-    (await userPerform(page, "@matomezu/base:settings-set", { values: { "@matomezu/base:lang": SPANISH } })).ok,
-  ).toBe(true)
-  await expect(page.locator("html")).toHaveAttribute("lang", "es")
   await page.locator("[data-bar]").getByRole("button", { name: "Alinear" }).click()
   const menu = page.getByRole("menu", { name: "Alinear" })
   await expect(menu).toBeVisible()

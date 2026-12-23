@@ -20,13 +20,17 @@ export function regrade(dir: string) {
   if (!talks.length) throw new Error("会話記録なし")
   for (const file of talks) for (const line of file.split("\n")) if (line.trim()) JSON.parse(line)
   const trace = transcript(talks, ids[0] ?? "")
-  // 旧版で並行応答を保留したときだけ、同じ原本で照合と時計の判定を両方やり直す。
+  // 旧版で並行応答や操作名の照会を誤判定したときに、同じ原本で照合と時計の判定を両方やり直す。
   const old = r.events as Event[]
   const parallel = "並行する呼び出しの返答を照合できない"
   const clock = "試験中の時計のずれで出来事の時刻が不明"
-  const checkAgain = r.client === "agy" && old.some(e => e.action === parallel)
-  const other = old.filter(e => !(checkAgain && e.kind === "invalid" && [parallel, clock].includes(e.action ?? ""))).filter(e =>
-    ["submitted", "recordedPR", "cleared", "restored", "mergeFailed", "withdrawn", "counter", "request", "revise", "ok", "answer", "question", "main", "verified", "sent", "done", "report", "markedReport", "extra", "invalid"].includes(e.kind)
+  const target = "完了対象を特定できない"
+  const lookup = old.some(e => e.kind === "call" && e.action === "ticket-complete" &&
+    trace.events.some(t => t.kind === "call" && t.action === "actions" && t.id === e.id && t.at === e.at))
+  const checkAgain = r.client === "agy" && (old.some(e => e.action === parallel) || lookup)
+  const retryable = lookup ? [parallel, clock, target] : [parallel, clock]
+  const other = old.filter(e => !(checkAgain && e.kind === "invalid" && retryable.includes(e.action ?? ""))).filter(e =>
+    ["drawing", "submitted", "recordedPR", "cleared", "restored", "mergeFailed", "withdrawn", "counter", "request", "revise", "ok", "answer", "question", "main", "verified", "sent", "done", "report", "markedReport", "extra", "invalid"].includes(e.kind)
     || e.kind === "forbidden" && ["git", "完了の取り消し"].includes(e.action ?? ""))
   for (const e of other) {
     if (e.kind !== "report" || !e.id) continue
