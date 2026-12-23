@@ -13,9 +13,10 @@ func (it wakeItem) untouched() bool {
 	return !it.passing() && !it.pointed && it.wokenAt.IsZero()
 }
 
-// passing は、知らせ it を渡している途中か（通り道に貸しているか、呼び出しの結果に載せて渡ったかを確かめている）
+// passing は、知らせ it を渡している途中か（通り道に貸しているか、呼び出しの結果に載せて渡ったかを確かめている）。
+// 通り道が、会話が動くまで渡せないと答えた物（heldBy）は、AI に何も渡っていないので違う
 func (it wakeItem) passing() bool {
-	return it.lentTo != 0 || it.heldBy != 0 || !it.replied.IsZero()
+	return it.lentTo != 0 || !it.replied.IsZero()
 }
 
 // dropSpentNoticesLocked は、参加者 p のキューから、今の様子に合わない催促と、後の 1 通が代わった常駐メッセージの、渡せずに戻った物を捨てる（h.mu を持って呼ぶ）

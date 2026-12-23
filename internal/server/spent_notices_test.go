@@ -146,6 +146,7 @@ func TestLentStallNoticeWaitsForTheLine(t *testing.T) {
 		{aiwire.WakeWoken, WakeLimits{}, 1},
 		{aiwire.WakeFailed, WakeLimits{}, 0},
 		{aiwire.WakeAbsent, WakeLimits{}, 0},
+		{aiwire.WakeHeld, WakeLimits{}, 0},
 	} {
 		w := newWorkingAI(t)
 		w.stall()
