@@ -76,7 +76,7 @@ export const ZH_CN_CONTROL_CENTER = {
   "@matomezu/control-center:Send the instruction to reduce the context": "发送缩减上下文\n的指示",
   "@matomezu/control-center:Send the instruction to reduce the context?": "发送缩减上下文的指示？",
   "@matomezu/control-center:What the instruction to reduce the context sends":
-    "向 AI 发出指示：在合适的时机更新笔记，然后按所选方式请求清除对话，或总结后继续。是否执行及何时执行取决于模型。适用于 Claude Code 和 Codex（matomezu run）。",
+    "向 AI 发出指示：在合适的时机更新笔记，然后按所选方式请求清除对话，或总结后继续。是否执行及何时执行取决于模型。适用于 Claude Code 和 Codex（matomezu run）。在 opencode 终端中只能清空会话。",
   "@matomezu/control-center:How to reduce the context": "缩减上下文的方式",
   "@matomezu/control-center:Clear (/clear)": "清除（/clear）",
   "@matomezu/control-center:Summarize and go on (/compact)": "总结并继续（/compact）",

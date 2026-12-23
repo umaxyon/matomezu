@@ -154,7 +154,7 @@ func newAgyRefreshRunner(client agyhub.Client, readModel func(string) string, ho
 		client:    client,
 		readModel: readModel,
 		homeDir:   homeDir,
-		ack:       postAgyRefreshAck,
+		ack:       postRefreshAck,
 		inFlight:  map[string]bool{},
 	}
 }
@@ -199,17 +199,6 @@ func (r *agyRefreshRunner) runOne(ctx context.Context, s *home.Server, req aiwir
 			r.ack(s, req.Session, req.Mode, aiwire.WakeFailed)
 		}
 	}
-}
-
-func postAgyRefreshAck(s *home.Server, session, mode, result string) {
-	if s == nil || session == "" {
-		return
-	}
-	b, err := json.Marshal(aiwire.RefreshAck{Session: session, Mode: mode, Result: result})
-	if err != nil {
-		return
-	}
-	_, _, _, _ = send(s, http.MethodPost, aiwire.RefreshAckPath, b, nil)
 }
 
 const agyRefreshLogFile = "antigravity-refresh.log"
