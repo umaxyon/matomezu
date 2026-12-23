@@ -29,8 +29,8 @@ import { useLayout, useUiCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { NOT_AWAY, StandAt, useStandAway } from "../stand/anchors"
 import { STAND_LAYER_SELECTOR } from "../stand/layer"
-import { onPressAnywhere } from "../utils/iframes"
 import { KEEP_INSIDE } from "../utils/keep-inside"
+import { useCloseOnPressOutsideOrEscape } from "../utils/open-until-press-outside"
 import { type PlaceInSlot, placeIn } from "../utils/place-in"
 import styles from "./corner.module.css"
 import { cornersByAnchor, type CornerEntry as Entry, type PlacedCorner as Placed } from "./corner-order"
@@ -251,25 +251,7 @@ function Corner({ corners, group }: { corners: Corners; group: readonly PlacedCo
       clearTimeout(leaving.current)
     }
   }, [many, away, show, hide])
-  // 開いている間に、ほかを押すか Esc なら閉じる（Esc は吹き出しを閉じるだけにし、右サイドパネルなどへは渡さない）
-  useEffect(() => {
-    if (!open) return
-    const onPointerDown = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) hide()
-    }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return
-      e.stopPropagation()
-      e.preventDefault()
-      hide()
-    }
-    const stopPress = onPressAnywhere(onPointerDown)
-    document.addEventListener("keydown", onKeyDown, true)
-    return () => {
-      stopPress()
-      document.removeEventListener("keydown", onKeyDown, true)
-    }
-  }, [open, hide])
+  useCloseOnPressOutsideOrEscape(open, [ref], hide)
   if (away !== NOT_AWAY) return <>{group.find(g => g.entry.pointer)?.entry.pointer ?? null}</>
   if (!many) {
     const only = group[0] as PlacedCorner

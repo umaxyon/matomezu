@@ -924,6 +924,7 @@ test("matomezu/ui が出す名前", () => {
     "useClipPaste",
     "useClipPasteAt",
     "useCloseLeftSidePanel",
+    "useCloseOnPressOutsideOrEscape",
     "useCloseRightSidePanel",
     "useCommand",
     "useCommandsShown",
