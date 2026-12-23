@@ -16,6 +16,7 @@ import {
   walkShapes,
 } from "../../../plugin-api"
 import {
+  edgesFit,
   extentOf,
   growOf,
   hasOpenedPage,
@@ -27,6 +28,7 @@ import {
   pathTextSizes,
   pickLeastTangled,
   placedSize,
+  settleEdges,
   tangleScore,
   tidyPage,
   unpinPage,
@@ -58,6 +60,7 @@ function arranged(
   const level = (shapes: readonly ShapeData[]): ShapeData[] => {
     const inner = shapes.map(s => (s.shapes ? { ...s, shapes: level(s.shapes) } : s))
     const sized = inner.flatMap(s => {
+      if (s.edgeAttachment) return []
       const size = placedSize(catalog, s as PlacedShape)
       return size === NO_SIZE ? [] : [{ id: s.id, x: s.x, y: s.y, ...size }]
     })
@@ -82,6 +85,7 @@ function arranged(
 
 // ページ page の形を、全体ずらして紙の中に入れたページ。入らなければ null（grows なら、紙の右と下へはみ出してよい）
 function onPaper(catalog: CoreCatalog, page: ItemPage, grows: boolean): ItemPage | null {
+  page = settleEdges(catalog, page)
   const ext = extentOf(catalog, page, pageContext(catalog, page).setting)
   if (ext === NO_EXTENT) return page
   const paper = paperSize(catalog, page)
@@ -111,7 +115,7 @@ function alignedPage(catalog: CoreCatalog, page: ItemPage, unpinEnds: boolean): 
         const laid = onPaper(catalog, ends(arranged(catalog, page, captions, { ...gaps, edge, pack })), grows)
         const placed = laid && tidyPage(catalog, laid)
         const key = placed && JSON.stringify(walkShapes(placed).map(s => [s.at.x, s.at.y]))
-        if (placed && key && !seen.has(key)) {
+        if (placed && edgesFit(catalog, placed) && key && !seen.has(key)) {
           seen.add(key)
           fit.push(placed)
         }

@@ -70,7 +70,7 @@ describe("版を合わせて読む", () => {
     const { catalog } = catalogV2()
     const newer = { ...drawingPage("p1"), defVersions: { [DRAWING]: 3 } }
     expect(unreadableCodeOf(catalog, newer, false)).toBe("W041")
-    expect(unreadableCodeOf(CORE_CATALOG, { ...drawingPage("p2"), defVersions: { [DRAWING]: 2 } }, false)).toBe("W041")
+    expect(unreadableCodeOf(CORE_CATALOG, { ...drawingPage("p2"), defVersions: { [DRAWING]: 3 } }, false)).toBe("W041")
     const misfit = drawingPage("p3", { items: [{ ...oldBox(), props: { legacy: 1, nope: 2 } }] } as never)
     expect(unreadableCodeOf(catalog, misfit, false)).toBe("W028")
   })
@@ -146,7 +146,7 @@ describe("版を記す", () => {
       { page: "p1" },
       actionCtx(),
     )
-    expect(plain.ok ? plain.changes?.pages.p1 : undefined).not.toHaveProperty("defVersions")
+    expect(plain.ok ? plain.changes?.pages.p1 : undefined).toHaveProperty("defVersions", { [DRAWING]: 2 })
   })
 })
 
