@@ -101,6 +101,7 @@ func (h *Hub) ParticipantCalls() map[string]string {
 // 1 度だけ返す「参加しました」の知らせ（伝えたと印を付ける）を返す。参加が済んでいない（要求中か準備中）id は何も残さず、知らせも返さない。
 // 表に無い id（外された・断られた・キャンセルされた）には、その記録があれば 1 度だけ、訳を言う知らせを返す（departure.go）。
 // id が空なら何もしない。最後に呼ばれた時刻は、前に知らせてから callsAnnounceGap 以上たっていたときだけ窓に知らせる。
+// サブエージェントの呼び出し（says.Subagent）には、親の会話に宛てた知らせを渡さず、残しておく。
 // says のブランチ・AI のプログラムのプロセス id・モデル・MCP の本体の入れ替わりも、参加が済んだ参加者にだけ残す。ブランチかモデルか入れ替わりが変わったら、すぐに置き場所に書いて窓に知らせる
 func (h *Hub) Called(id string, says CallerSays, now time.Time) string {
 	if id == "" {
@@ -116,6 +117,11 @@ func (h *Hub) Called(id string, says CallerSays, now time.Time) string {
 	}
 	var report string
 	defer func() { h.recordModel(id, report) }()
+	if says.Subagent != "" {
+		// モデルは親の会話と違うことがあり、MCP のプロセスもサブエージェントごとに立つことがある（その終わりは親の会話の終わりでなく、動くフォルダのブランチも親の会話の物とは限らない）
+		says.Model, says.SessionPid, says.SessionPidSpace = "", "", ""
+		says.Branch, says.BranchSent = "", false
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for _, s := range records {
@@ -137,7 +143,7 @@ func (h *Hub) Called(id string, says CallerSays, now time.Time) string {
 			report = n.Model
 			moved = true
 		}
-		if n.MCPExeReplaced != says.ExeReplaced {
+		if says.Subagent == "" && n.MCPExeReplaced != says.ExeReplaced {
 			n.MCPExeReplaced = says.ExeReplaced
 			moved = true
 		}
@@ -165,6 +171,10 @@ func (h *Hub) Called(id string, says CallerSays, now time.Time) string {
 			if err := h.putParticipantNotes(); err != nil {
 				fmt.Fprintln(os.Stderr, "could not save the last call of participant", id, ":", err)
 			}
+		}
+		// サブエージェントの呼び出しには、親の会話に宛てた知らせを渡さない（渡すと、親の会話に渡らないまま渡し終えた事になる）
+		if says.Subagent != "" {
+			return ""
 		}
 		// キューの AI 間メッセージも、この返事で渡す（watch.go。起こす知らせの通り道で先に渡った物はキューに無い）
 		notices := h.takeCallLines(id)
@@ -211,6 +221,9 @@ func (o Options) ai(h http.HandlerFunc) http.Handler {
 		}
 		r = r.WithContext(context.WithValue(r.Context(), participantKey{}, id))
 		says := callerSays(r.Header)
+		if says.Subagent == "" {
+			says.Subagent = o.Hub.subagentOfCall(r.Header.Get(aiwire.CallToolUseHeader))
+		}
 		notice := o.Hub.Called(id, says, time.Now())
 		if id == "" {
 			// 誰にも結ばれていない会話: そのセッションの参加者が外れていれば、1 度だけ伝える（MCP が起動し直して参加の id を失った会話。departure.go）
