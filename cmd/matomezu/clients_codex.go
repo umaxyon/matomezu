@@ -67,7 +67,7 @@ func codexTrustUpdatedHooks(executable, bundle string, yes bool) string {
 		fmt.Fprintln(os.Stderr, "matomezu could not read its plugin for Codex:", err)
 		return codexprogram.ReapproveText
 	}
-	request := codexHooksRequest(executable)
+	request := codexSettingsRequest(executable)
 	params, err := codexprogram.HooksListParams()
 	if err != nil {
 		return codexprogram.ReapproveText
@@ -97,8 +97,8 @@ func codexTrustUpdatedHooks(executable, bundle string, yes bool) string {
 	return codexprogram.TrustedText
 }
 
-// codexHooksRequest は、Codex の app-server に頼みを 1 つ送る物: 会話を持つ app-server（CODEX_HOME の制御ソケット）があればそこへ、無ければ立てた app-server へ
-func codexHooksRequest(executable string) func(method string, params any) ([]byte, error) {
+// codexSettingsRequest は、Codex の app-server に頼みを 1 つ送る物: 会話を持つ app-server（CODEX_HOME の制御ソケット）があればそこへ、無ければ立てた app-server へ
+func codexSettingsRequest(executable string) func(method string, params any) ([]byte, error) {
 	socket := codexdeliver.SocketPath(codexprogram.Home())
 	return func(method string, params any) ([]byte, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -108,6 +108,31 @@ func codexHooksRequest(executable string) func(method string, params any) ([]byt
 		}
 		return codexprogram.Request(executable, os.Stderr, method, params)
 	}
+}
+
+// codexAllowTools は、Codex の設定に matomezu の MCP 公開ツールの許可の形が決めてなければ、ask で訊いてから聞かずに呼ぶ形を書き、利用者に伝える文を返す（決めてあれば空）。
+// request は Codex の app-server に頼みを 1 つ送る物
+func codexAllowTools(request func(method string, params any) ([]byte, error), ask func(question string) bool) string {
+	config, err := request("config/read", codexprogram.ReadConfigParams())
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "matomezu could not read the Codex settings:", err)
+		return codexprogram.AllowFixText
+	}
+	set, err := codexprogram.ToolsApprovalSet(config)
+	switch {
+	case err != nil:
+		fmt.Fprintln(os.Stderr, "matomezu could not read the Codex settings:", err)
+		return codexprogram.AllowFixText
+	case set:
+		return ""
+	case !ask(codexprogram.AllowAsk):
+		return codexprogram.AllowFixText
+	}
+	if _, err := request("config/batchWrite", codexprogram.AllowToolsParams()); err != nil {
+		fmt.Fprintln(os.Stderr, "matomezu could not write the Codex settings:", err)
+		return codexprogram.AllowFixText
+	}
+	return codexprogram.AllowedText
 }
 
 // codexHooksStoppedFix は、Codex の会話 thread（会話を持つ app-server の制御ソケットで読む）が matomezu のフックを、利用者が承認し直すまで止めているときの、利用者が直す操作（止めていないか、読めなければ空）。
