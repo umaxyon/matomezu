@@ -1,9 +1,11 @@
 // シーケンス図のページ（@matomezu/sequence）: 作ってすぐは名前の箱 2 つと矢印 1 本。足して書く・線から線へ引いて結ぶ・動かして並べ替える・消して元に戻す
 import { expect, type Page, test } from "./fixtures"
+import { aiPerform, aiView } from "./helpers/ai"
 import { footerMenu } from "./helpers/footer-menu"
 import { newBook } from "./helpers/new-book"
 import { paper, settled } from "./helpers/paper"
 import { pickInFooterMenu } from "./helpers/stage-menu"
+import { switchTool } from "./helpers/tool-picker"
 import { openFirstBook } from "./helpers/url"
 
 const steps = (page: Page) => paper(page).locator("[data-step]")
@@ -200,4 +202,30 @@ test("名前の箱の右クリックから、シェイプの絵の下に名前�
   await choose("箱")
   await expect(paper(page).locator("svg [data-part]")).toHaveCount(0)
   expect(await height()).toBe(before)
+})
+
+test("囲むボタンを押したままハンドで紙をずらしても続きから囲め、別のページへ移ると解ける", async ({ page }) => {
+  await sequenceBook(page)
+  const area = paper(page).locator("[data-draw-area]")
+  await pickInFooterMenu(page, async () => {
+    await footerMenu(page)
+    return page.getByRole("button", { name: "条件", exact: true })
+  })
+  await expect(area).toBeVisible()
+  await switchTool(page, "@matomezu/base:hand")
+  await expect(area).toHaveCount(0)
+  await switchTool(page, "@matomezu/sequence:edit")
+  await expect(area).toBeVisible()
+  const book = (await aiView(page)).entry.id
+  const added = await aiPerform(page, {
+    action: "@matomezu/base:page-add",
+    on: { book },
+    args: { type: "@matomezu/drawing:drawing", title: "別の紙" },
+  })
+  expect(added.ok).toBe(true)
+  await page.getByRole("tab", { name: "別の紙" }).click()
+  await expect(page.getByRole("tab", { name: "別の紙" })).toHaveAttribute("aria-selected", "true")
+  await page.getByRole("tab", { name: "ページ 1" }).click()
+  await expect(steps(page)).toHaveCount(1)
+  await expect(area).toHaveCount(0)
 })

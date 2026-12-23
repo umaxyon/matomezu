@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test"
 import { NO_STATE, NOT_EDITING } from "../../../../web/src/plugin-api"
 import { NO_GROW } from "../../../../web/src/plugins/base/place/grow"
-import { enclosed, frameDrawn } from "../../../../web/src/plugins/page-types/sequence/frame-draw"
+import { drawEnds, enclosed, frameDrawn } from "../../../../web/src/plugins/page-types/sequence/frame-draw"
 import { layoutSequence } from "../../../../web/src/plugins/page-types/sequence/layout"
 import {
   moveArgs,
@@ -97,6 +97,17 @@ test("引いて置く間は、押したページの編集の道具の間だけ�
   expect(frameDrawn(drawn, stage, "p")).toBe("alt")
   expect(frameDrawn(NO_STATE, stage, "p")).toBeUndefined()
   expect(frameDrawn(drawn, stage, "q")).toBeUndefined()
-  for (const other of [{ tool: "@matomezu/base:hand" }, { edits: "background" }, { editing: "caption" }])
+  for (const other of [{ tool: "@matomezu/base:hand" }, { edits: "slide" }, { editing: "caption" }])
     expect(frameDrawn(drawn, { ...stage, ...other } as never, "p")).toBeUndefined()
+})
+
+test("別の事（ほかのページ・背景編集・字を書く・鳥ツール）を始めると引く間は終わり、ハンドの間は残る", () => {
+  const stage = { tool: "@matomezu/sequence:edit", edits: "items", editing: NOT_EDITING } as const
+  const drawn = { page: "p", kind: "loop" } as const
+  expect(drawEnds(NO_STATE, stage, "p")).toBe(false)
+  expect(drawEnds(drawn, stage, "p")).toBe(false)
+  expect(drawEnds(drawn, { ...stage, tool: "@matomezu/base:hand" }, "p")).toBe(false)
+  expect(drawEnds(drawn, stage, "q")).toBe(true)
+  for (const other of [{ tool: "@matomezu/base:bird" }, { edits: "slide" }, { editing: "caption" }])
+    expect(drawEnds(drawn, { ...stage, ...other } as never, "p")).toBe(true)
 })

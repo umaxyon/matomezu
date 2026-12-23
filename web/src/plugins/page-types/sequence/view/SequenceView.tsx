@@ -26,8 +26,6 @@ import {
   useCoreCatalog,
   useMessages,
   usePerform,
-  usePluginState,
-  useResetPluginState,
   useShownPage,
   useStage,
   useStageArea,
@@ -54,7 +52,7 @@ import {
 } from "../../../base/ui"
 import { LIFELINE_MOVE, LIFELINE_UPDATE, STEP_ADD, STEP_MOVE, STEP_UPDATE, STEP_WRAP } from "../actions"
 import { ARROW_ADD, fitRefusal, LIFELINE_NEW } from "../commands"
-import { emptyFrame, enclosed, FRAME_DRAW, type FrameKind, frameDrawn } from "../frame-draw"
+import { emptyFrame, enclosed, type FrameKind } from "../frame-draw"
 import { SEQUENCE_DRAFT, SEQUENCE_EDIT_COMMIT, SEQUENCE_EDIT_KEY_SCOPE, writingCaption } from "../in-place"
 import { kit } from "../kit"
 import { laidArea, laidPage, SELF_H, type Slot } from "../layout"
@@ -79,6 +77,7 @@ import { frameOf, type Hit, hitsOf } from "./hits"
 import { LookStand } from "./LookStand"
 import { SequenceLayoutView } from "./SequenceLayoutView"
 import styles from "./SequenceView.module.css"
+import { useFrameDraw } from "./useFrameDraw"
 import { useKeptInView } from "./useKeptInView"
 
 export function SequenceView() {
@@ -148,8 +147,7 @@ const Body = memo(function Body({
   const data = sequenceOf(page)
   const usingEdit = stage.tool === EDIT_TOOL.id
   const selected = data && selectedIn(data, stage.selection)
-  const drawn = frameDrawn(usePluginState(kit, FRAME_DRAW), stage, page?.id ?? NO_PAGE) // 引いて置く囲みの種類
-  const endDraw = useResetPluginState(kit, FRAME_DRAW)
+  const { drawn, endDraw } = useFrameDraw(stage, page?.id ?? NO_PAGE) // 引いて置く囲みの種類
   const pictured = selected?.kind === "lifeline" && selected.lifeline.picture !== undefined
   const swatches = useSwatches(usePageTheme(), pictured ? PICTURE_FILL : NAME_FILL) // 色のスタンドに並べる色
   const writing = writingCaption({ stage }) && selected !== undefined
