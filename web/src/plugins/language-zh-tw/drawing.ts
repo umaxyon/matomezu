@@ -2,6 +2,19 @@
 import type { MessageKey } from "../../plugin-api"
 
 export const ZH_TW_DRAWING = {
+  "@matomezu/drawing:AWS serverless API": "AWS 無伺服器 API",
+  "@matomezu/drawing:To trace an API request from the client to storage": "追蹤從用戶端發出 API 請求到儲存資料的過程",
+  "@matomezu/drawing:AWS web app with a VPN": "透過 VPN 連線的 AWS 網頁應用程式",
+  "@matomezu/drawing:To show a web app across two zones and its connection to a data center":
+    "展示跨兩個可用區的網頁應用程式及其與資料中心的連線",
+  "@matomezu/drawing:Client": "用戶端",
+  "@matomezu/drawing:Users": "使用者",
+  "@matomezu/drawing:Tokyo Region": "東京區域",
+  "@matomezu/drawing:Public subnet": "公有子網路",
+  "@matomezu/drawing:Private subnet": "私有子網路",
+  "@matomezu/drawing:Primary": "主要執行個體",
+  "@matomezu/drawing:Standby": "待命執行個體",
+  "@matomezu/drawing:Data center": "資料中心",
   "@matomezu/drawing:How a system is built": "系統的組成",
   "@matomezu/drawing:To show what a system is made of and what passes between its parts":
     "呈現系統由什麼組成，以及各部分之間傳遞什麼",
