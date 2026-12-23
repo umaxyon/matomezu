@@ -35,9 +35,9 @@ type stallNote struct {
 	// ほかの覚えと同じく起動し直すと消えるので、許可を待つ間に常駐を起動し直すと、利用者が答えるまでに停滞になることがある
 	// 値は、その問いに利用者が窓で答えるのを待っているフック（端末だけで答えられる問いなら空。permission_ask.go）
 	askingTools map[string][]*permissionWait
-	// denials は、自動の判定が断った、覚えているツールの使用（古い順）。deniedAt は、そのうち AI が断られて止まった物（止まっていなければ nil。tool_denial.go）
+	// denials は、自動の判定が断った、覚えているツールの使用（古い順）。stoppedOn は、そのうち AI が断られて止まった物（止まっていなければ nil。tool_denial.go）
 	denials  []*toolDenial
-	deniedAt *toolDenial
+	stoppedOn *toolDenial
 	// mergeNudged は、マージを催促した作業のレコードとブランチの先頭のコミット（同じ物には催促し直さない。作業が替わるか先頭が進めば、また催促する）
 	mergeNudged mergeNudge
 	// goOnNudged は、今の作業を続けるよう促した作業のレコード（同じ作業には促し直さない。作業が替わって戻っても）。
@@ -116,10 +116,10 @@ func (h *Hub) checkStallsLocked(now time.Time) ([]engine.HostPerform, error) {
 		if !seen[p] {
 			waits := waitsOf(h.stalls[p].askingTools)
 			endWaitsLocked(waits)
-			denied := h.stalls[p].deniedAt != nil
+			denied := h.stalls[p].stoppedOn != nil
 			delete(h.stalls, p)
 			if denied {
-				h.broadcast("tool-denials", h.toolDenialsLocked())
+				h.toolDenialsChangedLocked()
 			}
 			if len(waits) > 0 {
 				h.permissionAsksChangedLocked()
@@ -210,7 +210,7 @@ func (h *Hub) stallFactsLocked(p string, alive bool) engine.StallFacts {
 	if d := h.deniedLocked(p); d != nil {
 		denied = d.id
 	}
-	return engine.StallFacts{ToolDenied: denied, CalledAt: h.participantNotes[p].Called, Alive: alive, AskingPermission: len(st.askingTools) > 0, TalkedOn: st.talkedOn, TurnStartedAt: st.turnStartedAt}
+	return engine.StallFacts{ToolDenialID: denied, CalledAt: h.participantNotes[p].Called, Alive: alive, AskingPermission: len(st.askingTools) > 0, TalkedOn: st.talkedOn, TurnStartedAt: st.turnStartedAt}
 }
 
 // setStallLocked は、参加者 p の停滞の様子を st にする（h.mu を持って呼ぶ）

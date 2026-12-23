@@ -56,7 +56,7 @@ func TestAnAIStoppedByARefusalIsTold(t *testing.T) {
 		hub.mu.Lock()
 		notes := hub.toolDenialsLocked()
 		hub.mu.Unlock()
-		if (len(notes) == 1) != c.want || hub.ParticipantLive()[p].ToolDenied != c.want {
+		if (len(notes) == 1) != c.want {
 			t.Fatalf("%v: denials %v, want stopped %v", c.steps, notes, c.want)
 		}
 		// 中身は、止まっている間だけ窓が読める

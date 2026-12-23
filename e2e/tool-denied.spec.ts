@@ -1,4 +1,4 @@
-// 自動モードの断り: 断られて AI が止まると、しおりと鳥の「!」が出る。しおりから開いたダイアログで断られた操作とわけを見て、「印を消す」と消える
+// 自動判定の断り: 断られて AI が止まると、しおりと鳥の「!」が出る。しおりから開いたダイアログで断られた操作とわけを見て、「印を消す」と消える
 import { aiAuth, expect, test } from "./fixtures"
 import { joinParticipant } from "./helpers/ai"
 import { pickFromMenu } from "./helpers/stage-menu"

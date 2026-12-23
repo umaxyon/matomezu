@@ -26,11 +26,11 @@ export function workroomWaitNudgeFrom(
   const called = msOf(facts.calledAt)
   if (Number.isNaN(called) || nowMs - called < WAIT_NUDGE_AFTER_MS) return undefined
   const read = readerOf(catalog, source, stallReadsOf(catalog))
-  const { toolDenied, ...rest } = facts
+  const { toolDenialId, ...rest } = facts
   const state = waitStateIn(catalog, read, workroom, {
     ...rest,
     askingPermission: facts.alive && facts.askingPermission,
-    ...(facts.alive && toolDenied ? { toolDenied } : {}),
+    ...(facts.alive && toolDenialId ? { toolDenialId } : {}),
   })
   if (state.kind !== "waiting-user") return undefined
   const record = workroomIn(read, workroom)

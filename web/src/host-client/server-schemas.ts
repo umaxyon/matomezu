@@ -302,7 +302,6 @@ export const ParticipantLiveFieldsSchema = z.object({
   stalled: z.literal(true).optional(),
   waitingWakes: z.number().int().positive().optional(),
   askingPermission: z.literal(true).optional(),
-  toolDenied: z.literal(true).optional(),
 })
 // AI の呼び出し 1 回（store の RecordedCall）と、recorded-call の知らせ（record は役 recorded-calls のレコードの id。call が無ければ、そのレコードが無くなった）
 export const RecordedCallFieldsSchema = z

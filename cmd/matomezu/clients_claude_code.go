@@ -10,6 +10,7 @@ import (
 	"os"
 	"runtime"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
@@ -120,14 +121,20 @@ func sendDenied(hook hookInput, api hookAPI) {
 	if !ok {
 		call = agentio.ToolCall(hook.ToolName, hook.ToolInput)
 	}
-	if len(call.Text)+len(call.Extra) > permissionTextMax {
-		call.Text, call.Extra = "", ""
-	}
-	b, err := json.Marshal(aiwire.ToolDenied{SessionID: hook.SessionID, ID: hook.ToolUseID, Call: aiwire.PermissionCall(call), Reason: hook.Reason})
+	call.Text, call.Extra = cutText(call.Text), cutText(call.Extra)
+	b, err := json.Marshal(aiwire.ToolDenied{SessionID: hook.SessionID, ID: hook.ToolUseID, Call: aiwire.PermissionCall(call), Reason: cutText(hook.Reason)})
 	if err != nil {
 		return
 	}
 	_, _ = api(b)
+}
+
+// cutText は、見せるだけの文 s を permissionTextMax で切る（切ったら末尾に … を付ける）
+func cutText(s string) string {
+	if len(s) <= permissionTextMax {
+		return s
+	}
+	return strings.ToValidUTF8(s[:permissionTextMax], "") + "…"
 }
 
 type claudeStopCmd struct{}

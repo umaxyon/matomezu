@@ -140,7 +140,7 @@ type StallFacts struct {
 	CalledAt         string   `json:"calledAt,omitempty"`
 	Alive            bool     `json:"alive"`
 	AskingPermission bool     `json:"askingPermission"`
-	ToolDenied       string   `json:"toolDenied,omitempty"` // 自動の判定に断られて止まっている、その断りの id
+	ToolDenialID     string   `json:"toolDenialId,omitempty"` // 自動の判定に断られて止まっている、その断りの id
 	TalkedOn         *WorkKey `json:"talkedOn,omitempty"`
 	TurnStartedAt    string   `json:"turnStartedAt,omitempty"`
 }

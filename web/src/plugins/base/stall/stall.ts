@@ -92,7 +92,7 @@ export interface StallFacts {
   // AI のプログラムがツールの使用の許可を利用者に求めていて、まだ答えが出ていないか（利用者を待っている）
   readonly askingPermission: boolean
   // AI のプログラムの自動の判定にツールの使用を断られて止まっているなら、その断りの id（利用者を待っている）
-  readonly toolDenied?: string
+  readonly toolDenialId?: string
   // 最後の利用者トリガートークのときの作業のレコード（無ければ無い）
   readonly talkedOn?: WorkKey
   // 最後にターンが始まった時刻（無ければ無い）
@@ -137,7 +137,7 @@ export const userWaitReadsOf = (catalog: CoreCatalog): readonly string[] => [
 
 // 利用者への AI待機対象を決めるのに要る、常駐だけが知る様子（待ち催促の郵便の画面は、許可を待っているかで出し分けないので askingPermission を false で渡す。
 // 鳥の許可待ちの印は、常駐が participant-live で知らせる別の物）
-type UserWaitFacts = Pick<StallFacts, "askingPermission" | "toolDenied" | "turnStartedAt">
+type UserWaitFacts = Pick<StallFacts, "askingPermission" | "toolDenialId" | "turnStartedAt">
 
 // 読み口 read から、ワークルーム workroom の参加者の利用者への AI待機対象の並び（facts は常駐だけが知る様子）。AI待機対象の鍵はここだけで作る。
 // 待ち催促の判定と、待ち催促の郵便の画面（今も待っているか）が共に使う
@@ -162,8 +162,8 @@ export function userWaitsIn(
     })),
   ]
   if (facts.askingPermission) waits.push({ kind: "permission", key: `permission:${facts.turnStartedAt ?? ""}` })
-  if (facts.toolDenied)
-    waits.push({ kind: "tool-denied", key: `tool-denied:${facts.toolDenied}`, denial: facts.toolDenied })
+  if (facts.toolDenialId)
+    waits.push({ kind: "tool-denied", key: `tool-denied:${facts.toolDenialId}`, denial: facts.toolDenialId })
   return waits
 }
 

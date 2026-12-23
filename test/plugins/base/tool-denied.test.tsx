@@ -2,11 +2,15 @@
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { TOOL_DENIED_DIALOG } from "../../../web/src/plugins/base/participant/dialogs"
 import { ToolDeniedDialog } from "../../../web/src/plugins/base/participant/ToolDeniedDialog"
+import { WAIT_NUDGE_MAIL } from "../../../web/src/plugins/base/wait-nudge/mail"
+import { WaitNudgeActions } from "../../../web/src/plugins/base/wait-nudge/WaitNudgeActions"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
 import { DialogViewScope } from "../../../web/src/ui/dialog-view-scope"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
+import { showFirstBook, worldRows } from "../../support"
 
 afterEach(cleanup)
 
@@ -48,4 +52,38 @@ test("断られた操作とわけを見せ、「印を消す」は断りの id �
   await act(async () => void fireEvent.click(clear))
   await waitFor(() => expect(closed).toBeGreaterThan(0))
   expect(dismissed).toEqual(["t1"])
+})
+
+test("待ち催促の郵便の断りの行は、［開く］でダイアログを開き、止まっていなくなると「答えた」になる", () => {
+  const store = createMatomezu({ lang: "ja", plugins: BUILTIN_UI })
+  act(() => store.receive({ ...worldRows([]), settings: {}, records: {} }, []))
+  showFirstBook(store)
+  store.setToolDenials([{ id: "t1", participant: "p1", at: "2026-12-23T00:00:00Z" }])
+  const mail = {
+    id: "nudge",
+    mail: WAIT_NUDGE_MAIL.id,
+    from: "matomezu",
+    senderKind: "matomezu" as const,
+    sentAt: "2026-12-23T01:00:00Z",
+    order: 1,
+    props: {
+      workroom: "w",
+      room: "あ",
+      work: { subject: "@matomezu/taskboard:ticket", id: "t" },
+      workTitle: "T",
+      minutes: 60,
+      waits: [{ kind: "tool-denied", key: "tool-denied:t1", denial: "t1" }],
+    },
+  }
+  render(
+    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+      <WaitNudgeActions mail={mail} />
+    </MatomezuProvider>,
+  )
+  expect(document.body.textContent).toContain("自動モードに断られた")
+  fireEvent.click(screen.getByRole("button", { name: "開く", hidden: true }))
+  expect(store.state.getState().dialog).toMatchObject({ id: TOOL_DENIED_DIALOG.id, args: { denial: "t1" } })
+  act(() => store.setToolDenials([]))
+  expect(screen.queryByRole("button", { name: "開く", hidden: true })).toBeNull()
+  expect(document.body.textContent).toContain("回答済み")
 })
