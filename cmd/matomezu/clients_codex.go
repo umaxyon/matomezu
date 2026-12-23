@@ -15,6 +15,7 @@ import (
 
 	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
 	codexsessionend "github.com/umaxyon/matomezu/clients/codex/sessionend"
+	"github.com/umaxyon/matomezu/internal/mcp"
 	"github.com/umaxyon/matomezu/internal/ptyrun"
 )
 
@@ -48,13 +49,18 @@ func codexMCP(inRun bool, devDir string) mcpCmd {
 	return c
 }
 
-// codexReopenInRun は、端末の Codex の会話 session を、利用者が matomezu run で開き直す操作（端末の Codex だと確かめられなければ空）。
-// matomezu run の外だと言い切れるときだけ使う
-func codexReopenInRun(session string) string {
-	if !codexprogram.InTerminal(codexprogram.Home(), session) {
-		return ""
+// codexRefuseJoin は、Codex の会話の join を断るかを見る関数。codex exec で動いていれば、matomezu run の中でも断る。
+// 端末の Codex は、matomezu run の外だと言い切れるとき（outside）だけ断る。どちらも確かめられなければ断らない
+func codexRefuseJoin(home string, outside bool) func(session string) *mcp.JoinRefusal {
+	return func(session string) *mcp.JoinRefusal {
+		switch {
+		case codexprogram.InExec(home, session):
+			return mcp.OneShotRun(codexprogram.ExecCommand, codexprogram.ReopenAfterExec(session))
+		case outside && codexprogram.InTerminal(home, session):
+			return mcp.NotInRun(codexprogram.ReopenInRun(session))
+		}
+		return nil
 	}
-	return codexprogram.ReopenInRun(session)
 }
 
 // codexSessionEndsWith は、codex-session-end の見立て watch を、mcp --session-ends-with の値に読み替える（分からなければ名乗らない）
@@ -175,8 +181,8 @@ func (codexMCPCmd) Run() error {
 	if root := codexDev(); root != "" {
 		c.serverFlags = devServerFlags(root)
 	}
-	if outsideRun() {
-		c.ReopenInRun = codexReopenInRun
+	if ptyrun.Runs { // matomezu run で開き直せない OS では断らない
+		c.RefuseJoin = codexRefuseJoin(codexprogram.Home(), outsideRun())
 	}
 	if run.host != "" {
 		// 開き直した会話には、最初のターンまでフックが来ない。matomezu run に Codex のプロセス id を知らせ、どの会話かを調べさせる（ptyrun.Options.Reopened）
