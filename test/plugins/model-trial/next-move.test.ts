@@ -42,7 +42,7 @@ const sight = (more: Partial<TrialSight> = {}, seconds = 11): TrialSight => ({
   now: START + seconds * 1000,
   here: true,
   blocked: false,
-  otherWork: false,
+  work: "trial",
   body: TICKET_BODY,
   notes: [],
   calls: [call("view")],
@@ -115,8 +115,11 @@ test("止まったら 1 度催促し、時間が過ぎたら次へ進む。2 つ
 
 test("AI が外れたか、ほかの作業に替わったか、試験のチケットが消えたら、中断にする", () => {
   // 答えを待つシートがあっても、ほかの作業の物かもしれないので答えない
-  const real = { otherWork: true, sheets: [{ id: "s", state: "answering" }] }
-  expect(nextMove(asked("desk"), sight(real))).toEqual({ kind: "end", interrupted: "other-work" })
+  const sheets = [{ id: "s", state: "answering" }]
+  expect(nextMove(asked("desk"), sight({ work: "other", sheets }))).toEqual({ kind: "end", interrupted: "other-work" })
+  // AI がチケットを自分で完了したか手放したら、できた項目は残し、答えずにそこまでの点で終える
+  expect(nextMove(asked("record"), sight({ work: "none", sheets }))).toEqual({ kind: "end" })
+  expect(nextMove(asked("message"), sight({ work: "none", notes: [{ readAt: at(11) }] })).kind).toBe("done")
   expect(nextMove(asked("desk"), sight({ here: false }))).toEqual({ kind: "end", interrupted: "participant-left" })
   expect(nextMove(asked("desk"), sight({ body: undefined }))).toEqual({ kind: "end", interrupted: "stopped" })
 })

@@ -48,6 +48,8 @@ export function TrialVenueDialog({ args, onClose }: DialogProps<TrialVenueArgs>)
     seen.current = undefined
     setOpen(result.id)
   }, [trial, trials, results])
+  // やめた試験の id。やめたのにまだ在れば、片付けが断られている
+  const [stopped, setStopped] = useState("")
   const close = () => {
     if (args.welcome && args.participant !== undefined)
       openDialog("@matomezu/base:participant-welcome", { participant: args.participant })
@@ -115,7 +117,12 @@ export function TrialVenueDialog({ args, onClose }: DialogProps<TrialVenueArgs>)
           onClose={close}
         />
       ) : trial ? (
-        <RunningFooter trial={trial} onClose={close} />
+        <RunningFooter
+          trial={trial}
+          failed={stopped === trial.id}
+          onStop={() => setStopped(trial.id)}
+          onClose={close}
+        />
       ) : (
         <StartFooter key={chosen.participant} chosen={chosen} onClose={close} />
       )}
@@ -203,10 +210,23 @@ function StartFooter({ chosen, onClose }: { chosen: Candidate; onClose: () => vo
   )
 }
 
-function RunningFooter({ trial, onClose }: { trial: Trial; onClose: () => void }) {
+function RunningFooter({
+  trial,
+  failed,
+  onStop,
+  onClose,
+}: {
+  trial: Trial
+  failed: boolean
+  onStop: () => void
+  onClose: () => void
+}) {
   const t = useMessages(kit)
   const { finish } = useEndTrial(trial)
-  const [failed, setFailed] = useState(false)
+  const stop = () => {
+    finish("stopped")
+    onStop()
+  }
   const asked = TRIAL_ITEMS.filter(item => trial.progress[item] !== undefined)
   const now = asked.at(-1) ?? TRIAL_ITEMS[0]
   return (
@@ -222,7 +242,7 @@ function RunningFooter({ trial, onClose }: { trial: Trial; onClose: () => void }
         close={t("Close")}
         onClose={onClose}
       >
-        <ActionButton danger onClick={() => setFailed(!finish("stopped"))}>
+        <ActionButton danger onClick={stop}>
           {t("Stop the trial")}
         </ActionButton>
       </Footer>

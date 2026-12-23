@@ -127,15 +127,17 @@ const TICKET_STATE = z.object({ id: z.string(), body: z.string().default(""), co
 const PROJECT_STATE = z.object({ closed: z.boolean() })
 const ticketOf = (trial: Trial, read: Read) => TICKET_STATE.safeParse(read.record(TICKET, trial.ticket)).data
 
-// 試験のチケットの本文と、試験を受けているワークルームのシート・控え・試験のチケットのクローズリクエストと、ほかの作業に替わったか
+// 試験のチケットの本文と、試験を受けているワークルームのシート・控え・試験のチケットのクローズリクエストと、今の作業
 export function roomRecordsOf(trial: Trial, read: Read) {
   const where = [{ key: "workroom", eq: trial.workroom }]
   const room = workroomIn(read, trial.workroom)
   const requests = read.find(CLOSE_REQUEST, where) as readonly (TrialSight["requests"][number] & {
     work: { id: string }
   })[]
+  const current = room === NO_RECORD ? undefined : room.work?.id
+  const work: TrialSight["work"] = current === undefined ? "none" : current === trial.ticket ? "trial" : "other"
   return {
-    otherWork: room !== NO_RECORD && room.work !== undefined && room.work.id !== trial.ticket,
+    work,
     body: ticketOf(trial, read)?.body,
     sheets: read.find(ANSWER_SHEET.id, where) as readonly AnswerSheet[],
     receipts: read.find(ANSWER_RECEIPT.id, where) as readonly AnswerReceipt[],
@@ -167,12 +169,12 @@ export function leftoverSteps(id: string, read: Read): BulkStep[] {
 }
 
 // 片付け: 答えを待つシートを取り消し、チケットを完了し、試験で届いた郵便と試験用プロジェクトを消し、試験を終えて結果を残す（最後の手順）。
-// 済んでいる物と、もう無い物は飛ばす。ほかの作業に替わっていれば、その作業の物かもしれないシートと控えには触れず、会話のクリアも頼まない
+// 済んでいる物と、もう無い物は飛ばす。今の作業が試験のチケットでなければ、試験の物と限らないシートと控えには触れない。ほかの作業に替わっていれば、会話のクリアも頼まない
 export function cleanupSteps(trial: Trial, read: Read, { clear, ...end }: ArgsOfTrialEnd): BulkStep[] {
   const { finish, remove } = projectSteps(trial.project, read)
   const made = roomRecordsOf(trial, read)
-  const sheets = made.otherWork ? [] : openSheetsOf(trial, made)
-  const receipts = made.otherWork ? [] : receiptsFrom(trial, made, trial.startedAt)
+  const sheets = made.work === "trial" ? openSheetsOf(trial, made) : []
+  const receipts = made.work === "trial" ? receiptsFrom(trial, made, trial.startedAt) : []
   const asked = new Set([...sheets, ...receipts, ...made.requests].map(r => r.id))
   const mails = (
     read.find(MAIL.id, []) as readonly { id: string; props: { sheet?: string; request?: string } }[]
@@ -182,6 +184,6 @@ export function cleanupSteps(trial: Trial, read: Read, { clear, ...end }: ArgsOf
     ...finish,
     ...mails.map(m => step("@matomezu/base:mail-remove", m.id)),
     ...remove,
-    step(kit.name("trial-end"), trial.id, { ...end, ...(clear && !made.otherWork ? { clear } : {}) }),
+    step(kit.name("trial-end"), trial.id, { ...end, ...(clear && made.work !== "other" ? { clear } : {}) }),
   ]
 }
