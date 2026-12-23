@@ -68,7 +68,7 @@ export const DE_SEQUENCE = {
   "@matomezu/sequence:Make it a call": "In Aufruf ändern",
   "@matomezu/sequence:Make it a loop": "In Schleife ändern",
   "@matomezu/sequence:Make it a condition": "In Bedingung ändern",
-  "@matomezu/sequence:Frame buttons": "Rahmen-Schaltflächen",
+  "@matomezu/sequence:Frame buttons": "Schaltflächen für Schleife, Bedingung und Verzweigung",
   "@matomezu/sequence:Stop drawing the frame": "Rahmenzeichnen beenden",
   "@matomezu/sequence:Box or picture": "Kasten oder Bild",
   "@matomezu/sequence:Box": "Kasten",

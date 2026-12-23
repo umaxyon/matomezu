@@ -68,7 +68,7 @@ export const PT_BR_SEQUENCE = {
   "@matomezu/sequence:Make it a call": "Transformar em chamada",
   "@matomezu/sequence:Make it a loop": "Transformar em loop",
   "@matomezu/sequence:Make it a condition": "Transformar em condição",
-  "@matomezu/sequence:Frame buttons": "Botões de moldura",
+  "@matomezu/sequence:Frame buttons": "Botões de loop, condição e ramo",
   "@matomezu/sequence:Stop drawing the frame": "Parar de desenhar a moldura",
   "@matomezu/sequence:Box or picture": "Caixa ou imagem",
   "@matomezu/sequence:Box": "Caixa",

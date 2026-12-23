@@ -68,7 +68,7 @@ export const ZH_TW_SEQUENCE = {
   "@matomezu/sequence:Make it a call": "改為呼叫",
   "@matomezu/sequence:Make it a loop": "改為迴圈",
   "@matomezu/sequence:Make it a condition": "改為條件",
-  "@matomezu/sequence:Frame buttons": "外框按鈕",
+  "@matomezu/sequence:Frame buttons": "迴圈、條件和分支按鈕",
   "@matomezu/sequence:Stop drawing the frame": "停止繪製外框",
   "@matomezu/sequence:Box or picture": "選擇框或圖片",
   "@matomezu/sequence:Box": "框",

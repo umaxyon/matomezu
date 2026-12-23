@@ -52,6 +52,9 @@ export const LIFELINE_FIGURE_DIALOG = kit.defineDialogWith<{ page: string; lifel
   edits: a => [a.lifeline],
 })
 
+// シェイプの絵の塗りのテーマキー（箱の代わりの絵の色を選ぶときの「なし」の色）
+export const FIGURE_FILL = ART_TOKENS.find(t => t.id === "@matomezu/base:art-fill") ?? ART_TOKENS[0]
+
 // 名前の箱の塗りのテーマキー（色を選ぶときの「なし」の色）
 export const NAME_FILL = { id: kit.name("sequence-name-fill"), fallback: "fill" } as const
 

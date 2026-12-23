@@ -1,5 +1,7 @@
 // シーケンス図のアクション（plugins/page-types/sequence/actions.ts・page-fields.ts）: 作る・足す・書き換える・消す・断り、ページの複製で from・to も新しい id に付け替わる
 import { expect, test } from "bun:test"
+import { z } from "zod"
+import { figureProps, figureSize, LOST_SIDE } from "../../../../web/src/plugins/page-types/sequence/figure"
 import { flatSteps, isArrow, type Sequence, sequenceOf } from "../../../../web/src/plugins/page-types/sequence/steps"
 import { newStore } from "../../../support"
 
@@ -179,4 +181,25 @@ test("作るときも絵を選べる。無い絵は断る", () => {
   refusal(drawn({ serviceIcon: "none" }))
   expect(drawn({ shape: "@matomezu/art:shape-db" })).toMatchObject({ ok: true })
   expect(dataOf(store, pages(store)[0]!.id).lifelines[0]?.figure).toEqual({ shape: "@matomezu/art:shape-db" })
+})
+
+test("シェイプの絵は、項目の形を通して描く（既定の値が入り、色の項目が無ければ色なし）。機能台帳に無い絵は、枠の大きさ", () => {
+  const def = (props: z.ZodType) => ({
+    kind: "shape",
+    capabilities: ["@matomezu/base:art"],
+    props,
+    size: { w: 9, h: 9 },
+  })
+  const catalog = {
+    items: new Map([
+      ["x:plain", def(z.strictObject({ caption: z.string(), look: z.string().default("soft") }))],
+      ["x:colored", def(z.strictObject({ caption: z.string(), color: z.string().optional() }))],
+      ["x:needy", def(z.strictObject({ caption: z.string(), icon: z.string() }))],
+    ]),
+  } as unknown as Parameters<typeof figureProps>[0]
+  expect(figureProps(catalog, "x:plain", "#123456")).toEqual({ caption: "", look: "soft" })
+  expect(figureProps(catalog, "x:colored", "#123456")).toEqual({ caption: "", color: "#123456" })
+  expect(figureProps(catalog, "x:needy")).toBeUndefined()
+  expect(figureSize(catalog, { shape: "x:plain" })).toEqual({ w: 9, h: 9 })
+  expect(figureSize(catalog, { shape: "x:gone" })).toEqual({ w: LOST_SIDE, h: LOST_SIDE })
 })

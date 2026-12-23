@@ -1,7 +1,8 @@
 // シーケンス図の選びと足す所（plugins/page-types/sequence/select.ts）
 import { expect, test } from "bun:test"
+import { NO_STATE, NOT_EDITING } from "../../../../web/src/plugin-api"
 import { NO_GROW } from "../../../../web/src/plugins/base/place/grow"
-import { enclosed } from "../../../../web/src/plugins/page-types/sequence/frame-draw"
+import { enclosed, frameDrawn } from "../../../../web/src/plugins/page-types/sequence/frame-draw"
 import { layoutSequence } from "../../../../web/src/plugins/page-types/sequence/layout"
 import {
   moveArgs,
@@ -88,4 +89,14 @@ test("何にも触れなければ、引いた所に一番近い、入れられ�
   expect(enclosed(data, laid, ng.y + ng.headH + 1, ng.y + ng.h - 1)).toMatchObject({ slot: { into: "ng", index: 0 } })
   const under = row("s3").bottom + 40
   expect(enclosed(data, laid, under, under + 60)).toMatchObject({ slot: { index: 3 } })
+})
+
+test("引いて置く間は、押したページの編集の道具の間だけ（ほかのページ・道具・背景編集・字を書く間は効かない）", () => {
+  const stage = { tool: "@matomezu/sequence:edit", edits: "items", editing: NOT_EDITING } as const
+  const drawn = { page: "p", kind: "alt" } as const
+  expect(frameDrawn(drawn, stage, "p")).toBe("alt")
+  expect(frameDrawn(NO_STATE, stage, "p")).toBeUndefined()
+  expect(frameDrawn(drawn, stage, "q")).toBeUndefined()
+  for (const other of [{ tool: "@matomezu/base:hand" }, { edits: "background" }, { editing: "caption" }])
+    expect(frameDrawn(drawn, { ...stage, ...other } as never, "p")).toBeUndefined()
 })

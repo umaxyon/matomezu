@@ -6,6 +6,9 @@
   max-height: min(230px, 30vh);
   overflow-y: auto;
   margin-bottom: 10px;
+  border: 1px solid var(--skin-border);
+  border-radius: 6px;
+  padding: 8px;
 }
 .cell {
   all: unset;

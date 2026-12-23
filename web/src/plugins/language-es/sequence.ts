@@ -68,7 +68,7 @@ export const ES_SEQUENCE = {
   "@matomezu/sequence:Make it a call": "Convertir en llamada",
   "@matomezu/sequence:Make it a loop": "Convertir en bucle",
   "@matomezu/sequence:Make it a condition": "Convertir en condición",
-  "@matomezu/sequence:Frame buttons": "Botones de marco",
+  "@matomezu/sequence:Frame buttons": "Botones de bucle, condición y rama",
   "@matomezu/sequence:Stop drawing the frame": "Dejar de dibujar el marco",
   "@matomezu/sequence:Box or picture": "Cuadro o imagen",
   "@matomezu/sequence:Box": "Cuadro",
