@@ -60,6 +60,24 @@
 .line[data-kind="added"]::before {
   content: "+";
 }
+.swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: -2px;
+}
+.follows {
+  margin: 0;
+  padding: 8px 12px 8px 28px;
+  border: 1px solid var(--skin-warn);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--skin-warn) 12%, transparent);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
 .decide {
   display: flex;
   flex-direction: column;

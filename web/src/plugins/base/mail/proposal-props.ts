@@ -1,5 +1,6 @@
 // 変更提案郵便の中身の形と、それを読む小さな口（proposal.ts と、郵便の対象の定義 subject.ts の両方が読む。subject.ts を読まない）
 import { z } from "zod"
+import { PALETTE } from "../../../core/color"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { idRef } from "../../../core/id-ref"
 import { kit } from "../kit"
@@ -48,7 +49,11 @@ const WordSchema = z.union([
   z.strictObject({ message: z.string().min(1) }),
   z.strictObject({ message: z.string().min(1), params: z.record(z.string(), z.union([z.string(), z.number()])) }),
 ])
-const TextSchema = z.union([WordSchema, z.strictObject({ list: z.array(WordSchema).readonly() })])
+const TextSchema = z.union([
+  WordSchema,
+  z.strictObject({ list: z.array(WordSchema).readonly() }),
+  z.strictObject({ color: z.enum(PALETTE), label: WordSchema }),
+])
 
 // 利用者が断るときに書ける理由の長さの上限
 export const DECLINE_REASON_MAX = 300
@@ -58,8 +63,13 @@ export const AskSchema = z.strictObject({
   body: z.string().trim().min(1).max(4000), // AI が書いた理由
   asked: AskedSchema, // 利用者が許せば、窓が利用者として行うアクション
   proposed: z
-    .array(z.strictObject({ where: z.array(TextSchema).min(1).readonly(), before: TextSchema, after: TextSchema }))
-    .min(1), // 送った時に作った、変わる所の全部
+    .array(
+      z.union([
+        z.strictObject({ where: z.array(TextSchema).min(1).readonly(), before: TextSchema, after: TextSchema }),
+        z.strictObject({ follows: TextSchema }),
+      ]),
+    )
+    .min(1), // 送った時に作った、変わる所と、一緒に起きる事の全部
   defVersions: ProposalSchema.shape.defVersions, // 読んだレコードの種類の、送った時の定義の版（種類の id → 版）
   appliedAt: z.string().optional(), // 許して行った時点
   declinedAt: z.string().optional(), // 断った時点

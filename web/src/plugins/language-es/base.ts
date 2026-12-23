@@ -1352,6 +1352,7 @@ export const ES_BASE = {
   "@matomezu/base:Ask to allow a change": "Pedir permiso para un cambio",
   "@matomezu/base:Check a change to allow": "Comprobar un cambio por permitir",
   "@matomezu/base:Why the AI asks": "Motivo que da la IA",
+  "@matomezu/base:What happens along with it": "Qué ocurre además",
   "@matomezu/base:What changes": "Qué cambia (matomezu lo compara con el valor actual)",
   "@matomezu/base:Empty value": "(vacío)",
   "@matomezu/base:Switched on": "Activado",

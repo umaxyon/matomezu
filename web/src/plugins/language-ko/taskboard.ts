@@ -565,6 +565,9 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:Lane “{name}”": "레인 ‘{name}’",
   "@matomezu/taskboard:Tag “{name}”": "태그 ‘{name}’",
   "@matomezu/taskboard:Story “{name}”": "스토리 ‘{name}’",
+  "@matomezu/taskboard:Tickets in the lane “{name}” become unsorted": "레인 ‘{name}’의 티켓은 미분류가 됩니다",
+  "@matomezu/taskboard:The current work of workrooms may be chosen again":
+    "작업실의 현재 작업이 다시 선택될 수 있습니다",
   "@matomezu/taskboard:Tag color": "색",
   "@matomezu/taskboard:Tag in use": "사용",
   "@matomezu/taskboard:Done lane": "완료 레인",

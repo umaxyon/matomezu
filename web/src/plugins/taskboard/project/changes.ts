@@ -1,9 +1,18 @@
 // プロジェクトを直すと変わる所（AI が利用者に頼むときに、変更提案郵便が利用者に見せる。base の proposable）: 直す前と後の全部のフィールドを比べる。
 // 利用者はこれを見て許すので、フィールドを足したら、ここの表にも足す（足さなければ型検査が落ちる）
 import { PALETTE } from "../../../plugin-api"
-import { onOffText, type ProposedChange, type ProposedText, proposedChange } from "../../base"
+import { onOffText, type ProposedChange, type ProposedFollow, type ProposedText, proposedChange } from "../../base"
 import { kit } from "../kit"
-import { type CardShows, type CardSize, INHERIT_CARD_SIZE, type LaneShows, type Project } from "./project"
+import {
+  type CardShows,
+  type CardSize,
+  INHERIT_CARD_SIZE,
+  inOngoingLane,
+  inWorkingLane,
+  type LaneShows,
+  type Project,
+  UNSORTED,
+} from "./project"
 
 type Lane = Extract<Project["lanes"][number], { kind: "lane" }>
 type Tag = Project["tags"][number]
@@ -11,9 +20,14 @@ type Changes = readonly ProposedChange[]
 
 const NOTHING: ProposedText = { text: "" }
 const textOf = (text: string | undefined): ProposedText => ({ text: text ?? "" })
-// タグの色は、設定の画面と同じ名前（色 1・色 2…）で出す
+// タグの色は、設定の画面と同じ色見本と名前（色 1・色 2…）で出す
 const colorText = (tag: Tag | undefined): ProposedText =>
-  tag ? { message: kit.message("Color {n}"), params: { n: PALETTE.indexOf(tag.color) + 1 } } : NOTHING
+  tag
+    ? {
+        color: tag.color,
+        label: { message: kit.message("Color {n}"), params: { n: PALETTE.indexOf(tag.color) + 1 } },
+      }
+    : NOTHING
 const lanesOf = (p: Project): Lane[] => p.lanes.flatMap(l => (l.kind === "lane" ? [l] : []))
 
 const CARD_SIZE_TITLES = {
@@ -49,7 +63,23 @@ function pairs<T extends { id: string }>(
   return [...before.map(b => [b, after.find(a => a.id === b.id)] as const), ...added.map(a => [undefined, a] as const)]
 }
 
-export function projectChanges(before: Project, after: Project): Changes {
+// プロジェクトを直すと、一緒に起きる事: 消すレーンのチケットは未分類になる。チケットのいられるレーンの、作業中か・作業の続くレーンかが変わると、
+// ワークルームのカレントワークが選び直されることがある（current-work のフォローステップ）
+function projectFollows(before: Project, after: Project): readonly ProposedFollow[] {
+  const removed = lanesOf(before).filter(b => !lanesOf(after).some(a => a.id === b.id))
+  const turns = [UNSORTED, ...lanesOf(before).map(l => l.id)].some(
+    id =>
+      inWorkingLane(before, id) !== inWorkingLane(after, id) || inOngoingLane(before, id) !== inOngoingLane(after, id),
+  )
+  return [
+    ...removed.map(l => ({
+      follows: { message: kit.message("Tickets in the lane “{name}” become unsorted"), params: { name: l.name } },
+    })),
+    ...(turns ? [{ follows: { message: kit.message("The current work of workrooms may be chosen again") } }] : []),
+  ]
+}
+
+export function projectChanges(before: Project, after: Project): readonly (ProposedChange | ProposedFollow)[] {
   const project = projectPlace(before.name)
   const at = (message: ProposedText, b: ProposedText, a: ProposedText) => proposedChange([project, message], b, a)
 
@@ -133,5 +163,5 @@ export function projectChanges(before: Project, after: Project): Changes {
     cardShows: () => switches(CARD_SHOWS_TITLES, before.cardShows, after.cardShows),
     laneShows: () => switches(LANE_SHOWS_TITLES, before.laneShows, after.laneShows),
   } satisfies Record<keyof Project, () => Changes>
-  return Object.values(of).flatMap(f => f())
+  return [...Object.values(of).flatMap(f => f()), ...projectFollows(before, after)]
 }

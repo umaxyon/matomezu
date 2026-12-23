@@ -15,7 +15,7 @@ import { sameData } from "../../../core/same"
 import { kit } from "../kit"
 import { SETTINGS_SET } from "../settings/actions"
 import { SENT_BODY_MAX } from "./mail"
-import { type ProposedChange, proposableSettings, readerOf, settingChanges } from "./proposable"
+import { type ProposedChange, type ProposedFollow, proposableSettings, readerOf, settingChanges } from "./proposable"
 import { MAIL_PROPOSAL, PROPOSAL_CHANGED, PROPOSAL_OUTDATED } from "./proposal"
 import {
   type Asked,
@@ -36,14 +36,14 @@ function readsAsked(change: Asked, catalog: CoreCatalog): readonly RecordRead[] 
 
 const SettingArgs = z.strictObject({ values: z.record(z.string(), z.unknown()) })
 
-// 乗せる change を行うと変わる所の全部。頼めない・何も変わらないなら断る
-function proposedOf(change: Asked, ctx: ActionContext): readonly ProposedChange[] | Declined {
+// 乗せる change を行うと変わる所と、一緒に起きる事の全部。頼めない・何も変わらないなら断る
+function proposedOf(change: Asked, ctx: ActionContext): readonly (ProposedChange | ProposedFollow)[] | Declined {
   const def = ctx.catalog.actions.get(change.action)
   if (!def) return { declined: `there is no action ${change.action} (see actions)` }
   if (def.target === "library" || def.target === "settings") {
     if (change.on) return { declined: `leave change.on out: ${change.action} takes no on` }
   }
-  let proposed: readonly ProposedChange[] | Declined
+  let proposed: readonly (ProposedChange | ProposedFollow)[] | Declined
   if (def.id === SETTINGS_SET.id) {
     const values = Object.entries(SettingArgs.safeParse(change.args).data?.values ?? {})
     const [only] = values
@@ -105,7 +105,7 @@ export const PROPOSAL_ASK = kit.defineAction({
         title: args.title,
         body: args.body,
         asked: args.change,
-        proposed: proposed.map(p => ({ ...p, where: [...p.where] })),
+        proposed: proposed.map(p => ("follows" in p ? p : { ...p, where: [...p.where] })),
         ...(Object.keys(defVersions).length > 0 ? { defVersions } : {}),
       } satisfies AskProps,
     })

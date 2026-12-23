@@ -544,6 +544,8 @@ export const ZH_CN_TASKBOARD = {
   "@matomezu/taskboard:Lane “{name}”": "泳道“{name}”",
   "@matomezu/taskboard:Tag “{name}”": "标签“{name}”",
   "@matomezu/taskboard:Story “{name}”": "故事“{name}”",
+  "@matomezu/taskboard:Tickets in the lane “{name}” become unsorted": "泳道“{name}”中的工单将变为未分类",
+  "@matomezu/taskboard:The current work of workrooms may be chosen again": "工作室的当前工作可能会重新选择",
   "@matomezu/taskboard:Tag color": "颜色",
   "@matomezu/taskboard:Tag in use": "使用",
   "@matomezu/taskboard:Done lane": "完成泳道",

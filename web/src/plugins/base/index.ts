@@ -674,6 +674,7 @@ export {
   onOffText,
   PROPOSAL_ASK,
   type ProposedChange,
+  type ProposedFollow,
   type ProposedText,
   proposable,
   proposableSettings,

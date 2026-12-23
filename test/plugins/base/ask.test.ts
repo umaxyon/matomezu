@@ -60,6 +60,7 @@ function setup() {
   return { ...x, projectNow, lanePrompt, ask, mail, on, settle, allow, told, promptNow }
 }
 
+const whereOf = (p: AskProps["proposed"][number] | undefined) => (p && "where" in p ? p.where : [])
 const detailOf = (done: object) => (done as { detail?: string }).detail ?? ""
 
 test("頼んだだけでは何も変わらず、変わる所の今の値と変えたあとの値が郵便に入る。許すと 1 度だけ行い、頼んだ AI に知らせる", () => {
@@ -70,7 +71,7 @@ test("頼んだだけでは何も変わらず、変わる所の今の値と変�
   const { proposed } = x.mail().props
   expect(proposed).toHaveLength(1)
   expect(proposed[0]).toMatchObject({ before: { text: before }, after: { text: "新しい文" } })
-  expect(proposed[0]?.where).toHaveLength(3)
+  expect(whereOf(proposed[0])).toHaveLength(3)
   const done = x.allow()
   expect(done).toMatchObject({ ok: true })
   expect(x.promptNow()).toBe("新しい文")
@@ -176,6 +177,23 @@ test("許しても必ず断られる頼み（ほかのプロジェクトと重�
   expect(x.records(B("mail"))).toHaveLength(0)
 })
 
+test("レーンを消す頼みは一緒に起きる事も出し、名前だけの変更では出さない。タグの色は色見本と名前で出す", () => {
+  const x = setup()
+  const on = { record: x.project }
+  const ask = (args: object) => {
+    expect(x.ask({ action: T("project-update"), args, on }).ok).toBe(true)
+    return JSON.stringify(x.mail().props.proposed.filter((p: object) => "follows" in p))
+  }
+  const { lanes, workingLane, tags } = x.projectNow()
+  const removed = ask({ lanes: lanes.filter(l => l.kind !== "lane" || l.id !== workingLane), workingLane: "none" })
+  expect(removed).toContain("become unsorted")
+  expect(removed).toContain("may be chosen again")
+  expect(ask({ lanes: lanes.map(l => (l.kind === "lane" ? { ...l, name: `${l.name}2` } : l)) })).toBe("[]")
+  const color = tags[0]?.color === "danger" ? "warn" : "danger"
+  expect(ask({ tags: tags.map((t, i) => (i === 0 ? { ...t, color } : t)) })).toBe("[]")
+  expect(x.mail().props.proposed).toMatchObject([{ after: { color, label: { params: { n: expect.any(Number) } } } }])
+})
+
 test("設定の項目は 1 つずつ頼む。許すと変わり、送ったあとに変わっていれば行わない", () => {
   const x = setup()
   const tone = (value: string): Change => ({
@@ -224,7 +242,7 @@ test("ワークフローで頼めるのはプロンプトの文だけ。守り�
   const target = { program: "Claude" }
   expect(save({ ...scene, target, text: "Claude の文" })).toMatchObject({ ok: true })
   expect(x.mail().props.proposed).toMatchObject([{ before: { text: "頼む文" }, after: { text: "Claude の文" } }])
-  expect(JSON.stringify(x.mail().props.proposed[0]?.where)).toContain('"Claude"')
+  expect(JSON.stringify(whereOf(x.mail().props.proposed[0]))).toContain('"Claude"')
   expect(x.allow()).toMatchObject({ ok: true })
   expect(
     settings()
@@ -237,7 +255,7 @@ test("ワークフローで頼めるのはプロンプトの文だけ。守り�
   expect(settings().prompts.map(p => p.text)).toEqual(["頼む文"])
   // 全プロジェクト共通の場面は、共通と見せる
   expect(save({ ...scene, scene: "note" })).toMatchObject({ ok: true })
-  expect(x.mail().props.proposed[0]?.where[0]).toEqual({ message: "@matomezu/workflow:Common" })
+  expect(whereOf(x.mail().props.proposed[0])[0]).toEqual({ message: "@matomezu/workflow:Common" })
 })
 
 test("ストーリープロンプトを頼める", () => {

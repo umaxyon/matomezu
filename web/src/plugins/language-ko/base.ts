@@ -1331,6 +1331,7 @@ export const KO_BASE = {
   "@matomezu/base:Ask to allow a change": "변경 허용 요청",
   "@matomezu/base:Check a change to allow": "허용할 변경 확인",
   "@matomezu/base:Why the AI asks": "AI가 쓴 이유",
+  "@matomezu/base:What happens along with it": "함께 일어나는 일",
   "@matomezu/base:What changes": "바뀌는 곳 (matomezu가 지금 값과 비교해 표시)",
   "@matomezu/base:Empty value": "(비어 있음)",
   "@matomezu/base:Switched on": "켜짐",
