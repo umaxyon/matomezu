@@ -49,20 +49,44 @@ func TestReadContextUse(t *testing.T) {
 		"after compacted": {lines(countLine, compactedLine, messageLine), agentio.NoContextUse},
 		"count after it":  {lines(countLine, compactedLine, laterLine), agentio.ContextUse{Used: 20158, AIScale: 475000}},
 		"compact count":   {lines(countLine, compactedLine, compactLine), agentio.ContextUse{Used: 31000, AIScale: 475000}},
-		"no window":       {lines(countLine, noWindowLine), agentio.NoContextUse},
+		"no window":       {lines(countLine, noWindowLine), agentio.ContextUse{Used: 5, AIScale: 200000}},
 		"no info":         {lines(countLine, noInfoLine), agentio.ContextUse{Used: 237957, AIScale: 475000}},
 		"half written":    {lines(countLine) + laterLine[:60], agentio.ContextUse{Used: 237957, AIScale: 475000}},
 		"only half":       {countLine[:50], agentio.NoContextUse},
 		"no count":        {lines(messageLine), agentio.NoContextUse},
 	} {
-		if got := ReadContextUse(writeRollout(t, c.text)); got != c.want {
+		if got := ReadContextUse(writeRollout(t, c.text), ""); got != c.want {
 			t.Errorf("%s: got %+v, want %+v", name, got, c.want)
 		}
 	}
-	if got := ReadContextUse(""); got != agentio.NoContextUse {
+	if got := ReadContextUse("", ""); got != agentio.NoContextUse {
 		t.Errorf("no transcript_path = %+v", got)
 	}
-	if got := ReadContextUse(filepath.Join(t.TempDir(), "none.jsonl")); got != agentio.NoContextUse {
+	if got := ReadContextUse(filepath.Join(t.TempDir(), "none.jsonl"), ""); got != agentio.NoContextUse {
 		t.Errorf("a missing rollout = %+v", got)
+	}
+}
+
+func TestCompactLimit(t *testing.T) {
+	home := t.TempDir()
+	rollout := writeRollout(t, lines(countLine))
+	for _, c := range []struct {
+		settings string
+		want     int64
+	}{
+		{"model_auto_compact_token_limit = 180_000 # tokens", 180000},
+		{"model_auto_compact_token_limit = 180000\nmodel_auto_compact_token_limit_scope='body_after_prefix'", 475000},
+		{"profile='work'\nmodel_auto_compact_token_limit=80000\n[profiles.work]\nmodel_auto_compact_token_limit=99000", 99000},
+		{"[profiles.other]\nmodel_auto_compact_token_limit=9000", 475000},
+		{"model_auto_compact_token_limit = -1", 475000},
+		{"model_auto_compact_token_limit = 600000", 475000},
+		{"model_auto_compact_token_limit = broken", 475000},
+	} {
+		if err := os.WriteFile(filepath.Join(home, "config.toml"), []byte(c.settings), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if got := ReadContextUse(rollout, home); got.AIScale != c.want || got.Used != 237957 {
+			t.Errorf("%s: %+v", c.settings, got)
+		}
 	}
 }

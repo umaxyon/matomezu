@@ -31,10 +31,10 @@ export const PARTICIPANT_MESSAGES = defineMessages({
   "Decline a participant": { en: "Decline a participant", ja: "参加者を断る" },
   "Participation lasts": { en: "Participation lasts", ja: "参加の有効時間" },
   "Context bar limit": { en: "Context bar limit", ja: "コンテキストバー上限" },
-  "The amount at which the context bar is full. Auto: for Claude Code, where it starts compacting by itself (the model's limit when that is not set); for Codex, the limit Codex shows":
+  "Auto uses the configured auto-compaction threshold when available, then the AI’s context limit, or 200K if neither is known. This setting only changes the bar.":
     {
-      en: "The amount at which the context bar is full. Auto: for Claude Code, where it starts compacting by itself (the model's limit when that is not set); for Codex, the limit Codex shows",
-      ja: "コンテキストバーをいっぱいとする量。自動なら、Claude Code は自動で要約を始める量（決めていなければモデルの上限）、Codex は Codex が示す上限",
+      en: "Auto uses the configured auto-compaction threshold when available, then the AI’s context limit, or 200K if neither is known. This setting only changes the bar.",
+      ja: "自動では、読み取れた自動圧縮の設定値、AI の上限の順に使い、どちらも分からなければ 20 万を目安にします。この設定で変わるのは棒の表示だけです。",
     },
   "200K": { en: "200K", ja: "20 万" },
   "300K": { en: "300K", ja: "30 万" },

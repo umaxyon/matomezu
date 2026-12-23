@@ -122,7 +122,7 @@ export interface ParticipantLive {
   readonly askingPermission?: true
 }
 
-// 会話の今のコンテキストの量（used）と、AI の側の上限（aiScale。自動で縮める所、無ければモデルの上限）。どちらもトークン
+// 会話の今のコンテキストの量（used）と、棒の自動設定で使う上限（aiScale。自動圧縮の設定、AI の上限、共通の目安 200K の順）。どちらもトークン
 export interface ContextUse {
   readonly used: number
   readonly aiScale: number
