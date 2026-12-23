@@ -42,7 +42,7 @@ function selectedRating(page: ItemPage, selection: readonly string[]): string | 
 }
 
 // 書き換えが断られたときのトースト
-const refused = (catalog: CommandContext["catalog"], done: Parameters<typeof refusalMessage>[1]) =>
+const fitRefusal = (catalog: CommandContext["catalog"], done: Parameters<typeof refusalMessage>[1]) =>
   ({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Does not fit on the paper")) }) as const
 const selectedIn = (ctx: CommandContext): string | null =>
   hasOpenedPage(ctx) ? selectedRating(ctx.page, ctx.stage.selection) : null
@@ -56,7 +56,7 @@ export const RATING_SET = kit.defineCommand({
   run: (ctx, a, { item, props }: { item: string; props: RatingChange }) => {
     if (!hasOpenedPage(ctx)) return
     const done = a.perform(ITEM_UPDATE, { item, props: { ...props } }, { page: ctx.page.id })
-    if (!done.ok) a.showToast(refused(ctx.catalog, done))
+    if (!done.ok) a.showToast(fitRefusal(ctx.catalog, done))
   },
   when: hasOpenedPage,
 })
@@ -84,7 +84,7 @@ function endWrite(ctx: CommandContext, a: Actions, commit: boolean): void {
   endInPlace(ctx, a, RATING_DRAFT, false, () => {
     if (draft === NO_DRAFT) return
     const done = a.perform(ITEM_UPDATE, { item, props: { caption: draft } }, { page })
-    if (!done.ok) a.showToast(refused(ctx.catalog, done))
+    if (!done.ok) a.showToast(fitRefusal(ctx.catalog, done))
   })
 }
 

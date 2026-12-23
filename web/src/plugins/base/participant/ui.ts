@@ -3,7 +3,9 @@
 import { defineWidget } from "../../../ui/layout"
 import { defineBookmarks } from "../bookmarks/ui"
 import { kit } from "../kit"
+import { AiJoinGuideDialog } from "./AiJoinGuideDialog"
 import {
+  AI_JOIN_GUIDE_DIALOG,
   JOIN_REQUEST_DIALOG,
   PARTICIPANT_JOIN_DIALOG,
   PARTICIPANT_WELCOME_DIALOG,
@@ -39,6 +41,7 @@ export const JOIN_REQUEST_WATCH = defineWidget({
 })
 
 export const PARTICIPANT_DIALOG_VIEWS = {
+  [AI_JOIN_GUIDE_DIALOG.id]: AiJoinGuideDialog,
   [JOIN_REQUEST_DIALOG.id]: JoinRequestDialog,
   [PARTICIPANT_JOIN_DIALOG.id]: ParticipantJoinDialog,
   [PARTICIPANT_WELCOME_DIALOG.id]: ParticipantWelcomeDialog,

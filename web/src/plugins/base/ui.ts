@@ -248,6 +248,7 @@ export { ImageTextArea, ImageThumbs } from "./image-attach/ui"
 export {
   ALIGN_ICONS,
   ColorRow,
+  ColorStand,
   NO_SWATCHES,
   NO_THEME,
   type Swatches,

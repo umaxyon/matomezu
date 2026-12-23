@@ -69,6 +69,7 @@ test("ビジターの窓は見るだけ: 札を出し、書く物を出さず、
   await expect(v.getByText("見るだけ", { exact: true })).toBeVisible()
   await expect(v.getByRole("button", { name: "郵便箱" })).toHaveCount(0)
   await expect(v.getByRole("button", { name: "全体設定" })).toHaveCount(0)
+  await expect(v.getByRole("button", { name: "AI を参加させる" })).toHaveCount(0)
   await expect(v.getByRole("region", { name: "郵便箱" })).toHaveCount(0)
   await expect(v.getByRole("button", { name: "プロジェクト", pressed: true })).toBeVisible()
   // ワークルームの一覧: 参加者の様子は届かないので、部屋の名前だけ（空室とも空きとも出さない）

@@ -99,8 +99,6 @@ export const TREE_MESSAGES = defineMessages({
   Elbow: { en: "Elbow", ja: "折れ線" },
   Curve: { en: "Curve", ja: "曲線" },
   "Node color": { en: "Node color", ja: "節の色" },
-  None: { en: "None", ja: "なし" },
-  "Any color": { en: "Any color", ja: "好きな色" },
   Cancel: { en: "Cancel", ja: "キャンセル" },
   OK: { en: "OK", ja: "確定" },
   Grows: { en: "Line width", ja: "1 行の幅" },

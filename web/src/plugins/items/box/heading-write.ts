@@ -5,7 +5,8 @@
 // 書いた字は置いた操作と同じ画面の履歴の段に入る）。書き換えが断られたら、トーストで知らせる
 import type { ActionId, CommandContext, ItemPage } from "../../../plugin-api"
 import { findShape, NO_ITEM } from "../../../plugin-api"
-import { endInPlace, hasOpenedPage, type InPlaceDraft, inPlaceText, NO_DRAFT, refusalMessage } from "../../base"
+import { endInPlace, hasOpenedPage, type InPlaceDraft, inPlaceText, NO_DRAFT } from "../../base"
+import { fitRefusal } from "./commands"
 import { HEADING, HEADING_PLACED_WRITE, HEADING_WRITE } from "./heading"
 import { kit } from "./kit"
 
@@ -67,11 +68,7 @@ export const HEADING_WRITE_END = kit.defineCommand({
     endInPlace(ctx, a, HEADING_DRAFT, ctx.stage.editing === HEADING_PLACED_WRITE, () => {
       if (draft === NO_DRAFT) return
       const done = a.perform(ITEM_UPDATE, { item, props: { text: draft } }, { page })
-      if (!done.ok)
-        a.showToast({
-          kind: "warn",
-          message: refusalMessage(ctx.catalog, done, kit.message("Does not fit on the paper")),
-        })
+      if (!done.ok) a.showToast(fitRefusal(ctx.catalog, done))
     })
   },
   when: writing,
