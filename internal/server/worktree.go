@@ -1,7 +1,7 @@
 package server
 
 // worktree 重複通知: 参加者が、ほかの参加者の居る Git の worktree を編集したとき（編集の前のフックか、編集のすぐあとのフックが知らせる）、
-// 編集した AI にはフックへの答えで、居る AI には起こさずに次の呼び出しの返事で、相手と確かめるよう知らせる（文と、止めるかは base が決める）。
+// 編集した AI にはフックへの答えで（サブエージェントが編集したら、答えはサブエージェントに渡るので、親の会話にも次の呼び出しの返事で）、居る AI には起こさずに次の呼び出しの返事で、相手と確かめるよう知らせる（文と、止めるかは base が決める）。
 // 居る所は、ターンの終わりと編集のフックが、AI のプログラムが動くディレクトリから読んだ worktree の値。
 // 同じ環境（プロセス id の範囲の印が同じ）の参加者どうしは Local を、違う環境どうしは Cross を比べる。
 // 組ごとに 1 度だけ知らせる覚えは、常駐だけが持つ記録（起動し直すと消える）。同機ホストの参加者との組は worktree_far.go
@@ -24,6 +24,7 @@ func (o Options) aiWorktreeEdit(w http.ResponseWriter, r *http.Request) {
 		HostSpace string           `json:"hostSpace"`
 		At        *aiwire.Worktree `json:"at"`
 		Edit      aiwire.Worktree  `json:"edit"`
+		Subagent  string           `json:"subagent"` // 編集したのがサブエージェントなら、その id
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -34,7 +35,7 @@ func (o Options) aiWorktreeEdit(w http.ResponseWriter, r *http.Request) {
 	}
 	p := aiProgram{req.Host, req.HostSpace}
 	o.Hub.NoteLaterSession(req.SessionID, p)
-	notice, err := o.Hub.HeardWorktreeEdit(req.SessionID, p, req.At, req.Edit, time.Now())
+	notice, err := o.Hub.HeardWorktreeEdit(req.SessionID, p, req.At, req.Edit, req.Subagent != "", time.Now())
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -79,7 +80,7 @@ func (h *Hub) HeardWorktreeAt(sessionID string, p aiProgram, w aiwire.Worktree) 
 
 // HeardWorktreeEdit は、セッション sessionID のフックが知らせた編集先の worktree の値 edit（at は、読めたら AI のプログラムが動くディレクトリの値）を受け、
 // 結ばれた参加者が、ほかの生きている参加者の居る worktree を編集したなら、組ごとに 1 度、相手には起こさずに知らせ、編集した AI に渡す文を答える（無ければ空）
-func (h *Hub) HeardWorktreeEdit(sessionID string, p aiProgram, at *aiwire.Worktree, edit aiwire.Worktree, now time.Time) (string, error) {
+func (h *Hub) HeardWorktreeEdit(sessionID string, p aiProgram, at *aiwire.Worktree, edit aiwire.Worktree, subagent bool, now time.Time) (string, error) {
 	var notice string
 	var err error
 	bound := false
@@ -88,10 +89,11 @@ func (h *Hub) HeardWorktreeEdit(sessionID string, p aiProgram, at *aiwire.Worktr
 		occupant := h.occupants(records)
 		h.pruneWorktreesLocked(occupant)
 		for _, id := range ids {
-			if at != nil {
+			// サブエージェントは、親の会話と別の worktree で動くことがある
+			if at != nil && !subagent {
 				h.setWorktreeAtLocked(id, *at)
 			}
-			line, e := h.worktreeNudgeLocked(id, edit, occupant, now)
+			line, e := h.worktreeNudgeLocked(id, edit, subagent, occupant, now)
 			if e != nil {
 				err = e
 			}
@@ -111,7 +113,7 @@ func (h *Hub) HeardWorktreeEdit(sessionID string, p aiProgram, at *aiwire.Worktr
 		return notice, err
 	}
 	// 同機ホストに問えなくても、同じホストの組の文は渡す（その組はもう知らせ済みにした）
-	far, ferr := h.heardFarWorktreeEdit(sessionID, p, edit)
+	far, ferr := h.heardFarWorktreeEdit(sessionID, p, edit, subagent)
 	if ferr != nil {
 		fmt.Fprintln(os.Stderr, "worktree: could not tell about the same-machine hosts:", ferr)
 	}
@@ -126,7 +128,7 @@ func (h *Hub) HeardWorktreeEdit(sessionID string, p aiProgram, at *aiwire.Worktr
 
 // worktreeNudgeLocked は、参加者 editor が worktree edit を編集したとき、そこに居るほかの生きている参加者（ワークルームの占め手 occupant の中）との組に、
 // まだ知らせていなければ知らせる。editor に渡す行を答える（h.mu を持って呼ぶ）
-func (h *Hub) worktreeNudgeLocked(editor string, edit aiwire.Worktree, occupant map[string]string, now time.Time) (string, error) {
+func (h *Hub) worktreeNudgeLocked(editor string, edit aiwire.Worktree, subagent bool, occupant map[string]string, now time.Time) (string, error) {
 	editorRoom := h.actorOfParticipantHeld(editor).Workroom
 	if editorRoom == "" {
 		return "", nil
@@ -148,7 +150,7 @@ func (h *Hub) worktreeNudgeLocked(editor string, edit aiwire.Worktree, occupant 
 		if !alive {
 			continue
 		}
-		toEditor, toOther, plugin, err := h.engine.WorktreeNudge(
+		notices, err := h.engine.WorktreeNudge(
 			engine.WorktreeSide{Workroom: editorRoom, Name: h.roomNameHeld(editorRoom), Branch: h.participantNotes[editor].Branch},
 			engine.WorktreeSide{Workroom: room, Name: h.roomNameHeld(room), Branch: h.participantNotes[other].Branch},
 			hubSource{h},
@@ -156,7 +158,7 @@ func (h *Hub) worktreeNudgeLocked(editor string, edit aiwire.Worktree, occupant 
 		if err != nil {
 			return lines, err
 		}
-		if toEditor == "" && toOther == "" {
+		if notices.Editor == "" && notices.Other == "" {
 			// 守りで止めた組は知らせ済みにしない（守りを入れ直したあとの編集で知らせる）
 			continue
 		}
@@ -164,17 +166,26 @@ func (h *Hub) worktreeNudgeLocked(editor string, edit aiwire.Worktree, occupant 
 			h.worktreeTold = map[worktreePair]bool{}
 		}
 		h.worktreeTold[pairOf(editor, other)] = true
-		if toOther != "" {
-			h.enqueueWake(wakeItem{participant: other, kind: wakeHost, line: pluginHostLine(plugin, toOther), replyOnly: true})
+		if notices.Other != "" {
+			h.enqueueWake(wakeItem{participant: other, kind: wakeHost, line: pluginHostLine(notices.Plugin, notices.Other), replyOnly: true})
 		}
-		if toEditor != "" {
+		if notices.Editor != "" {
 			if lines != "" {
 				lines += "\n"
 			}
-			lines += pluginHostLine(plugin, toEditor)
+			lines += h.editorLineLocked(editor, notices, subagent)
 		}
 	}
 	return lines, nil
+}
+
+// editorLineLocked は、編集した側 editor に渡す行を答える。編集したのがサブエージェントなら、答える行はサブエージェントに渡るので、
+// 親の会話には、次の呼び出しの返事で別の文を渡すよう積む（h.mu を持って呼ぶ）
+func (h *Hub) editorLineLocked(editor string, notices engine.WorktreeNotices, subagent bool) string {
+	if subagent {
+		h.enqueueWake(wakeItem{participant: editor, kind: wakeHost, line: pluginHostLine(notices.Plugin, notices.Conversation), replyOnly: true})
+	}
+	return pluginHostLine(notices.Plugin, notices.Editor)
 }
 
 // setWorktreeAtLocked は、参加者 id の居る所を w にする（h.mu を持って呼ぶ）
