@@ -1,6 +1,6 @@
 // まっさらな環境の試し場: 利用者のホームの外に、作業フォルダ・保管庫フォルダと、AI ごとの Codex の家を作る。
 // ホームの中に置くと、AI のプログラムが親のフォルダの利用者の指示（~/.claude/CLAUDE.md）を拾う
-import { chmodSync, cpSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join, resolve } from "node:path"
 import type { Resident } from "../../drawing/tool/programs"
@@ -24,7 +24,7 @@ export interface BareLab {
   dir: string
   work: string
   resident: Resident
-  seat(room: string, codexConfig: string): Lab // AI 1 人分（同じ作業フォルダ・同じ常駐、Codex の家は別）
+  seat(room: string, codexConfig: string, claude: boolean): Lab // AI 1 人分（同じ作業フォルダ・同じ常駐、Codex の家は別）
 }
 
 export async function makeBareLab(
@@ -77,18 +77,23 @@ export async function makeBareLab(
     dir,
     work,
     resident,
-    seat(room, codexConfig) {
+    seat(room, codexConfig, claude) {
       const codexHome = join(dir, `codex-${room}`)
       if (codexConfig === "") {
-        // Claude Code はログインのため本物のホームで動かす（利用者の設定は --setting-sources で読まない）
-        return { dir, work, bin, codexHome, claudePlugin, env: { ...base, HOME: homedir() }, resident }
+        const HOME = join(dir, "claude-home")
+        if (claude && !existsSync(HOME)) {
+          mkdirSync(join(HOME, ".claude"), { recursive: true, mode: 0o700 })
+          cpSync(join(homedir(), ".claude/.credentials.json"), join(HOME, ".claude/.credentials.json"))
+          writeFileSync(join(HOME, ".claude.json"), JSON.stringify({ hasCompletedOnboarding: true, theme: "dark" }))
+        }
+        return { dir, work, bin, codexHome, claudePlugin, env: { ...base, HOME }, resident }
       }
       // Codex はホームも空のフォルダにする（~/.agents/skills に利用者のスキルがあるため）
       const emptyHome = join(dir, `home-${room}`)
       mkdirSync(codexHome, { recursive: true })
       mkdirSync(emptyHome, { recursive: true })
       const env = { ...base, HOME: emptyHome, CODEX_HOME: codexHome }
-      symlinkSync(join(homedir(), ".codex/auth.json"), join(codexHome, "auth.json"))
+      cpSync(join(homedir(), ".codex/auth.json"), join(codexHome, "auth.json"))
       writeFileSync(
         join(codexHome, "config.toml"),
         `${codexConfig}\n${NO_ACCOUNT}\n[tui]\nscreen_reader_detection_done = true\n[projects."${work}"]\ntrust_level = "trusted"\n`,
@@ -98,4 +103,16 @@ export async function makeBareLab(
       return { dir, work, bin, codexHome, claudePlugin, env, resident }
     },
   }
+}
+
+// 専用ホームに複製したログイン情報だけを片付ける。試験記録は残す。
+export function clearLoginCopies(dir: string, rooms: string[]) {
+  for (const file of [
+    "claude-home/.claude/.credentials.json",
+    ...rooms.map(room => "codex-" + room + "/auth.json"),
+    "agy-home/.config/antigravity/credential-user-scope",
+    "agy-home/.gemini/antigravity-cli/antigravity-oauth-token-unified",
+    "agy-home/.gemini/antigravity-cli/antigravity-oauth-token",
+    "agy-home/.gemini/jetski-standalone-oauth-token-unified",
+  ]) rmSync(join(dir, file), { force: true })
 }
