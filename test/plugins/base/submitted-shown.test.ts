@@ -18,14 +18,15 @@ test("消えたあと初めて見せたページを覚え、同じページの�
   expect(submittedShownNext(seen, "p4")).toBe("clear")
 })
 
-test("断られたら、戻ったクエスチョンのページを覚え、そこから替わったら消す", () => {
+test("断られたら、そのとき見せているページを覚え、そこから替わったら消す（隣のページへ移ったままでも）", () => {
   const refused = { ...fresh, stage: "refused" as const }
-  expect(submittedShownNext(refused, "p3")).toBe(refused) // まだ戻っていない
-  const back = submittedShownNext(refused, "p1")
-  expect(back).toEqual({ ...refused, seen: "p1" })
-  if (back === "clear") throw new Error("unreachable")
-  expect(submittedShownNext(back, "p1")).toBe(back)
-  expect(submittedShownNext(back, "p3")).toBe("clear")
+  for (const shown of ["p1", "p3"]) {
+    const seen = submittedShownNext(refused, shown)
+    expect(seen).toEqual({ ...refused, seen: shown })
+    if (seen === "clear") throw new Error("unreachable")
+    expect(submittedShownNext(seen, shown)).toBe(seen)
+    expect(submittedShownNext(seen, "p4")).toBe("clear")
+  }
 })
 
 test("送り直せるのは、シートが答えを待っていて、問うたワークルームが在るときだけ", () => {

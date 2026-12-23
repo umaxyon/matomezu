@@ -1,6 +1,6 @@
 // サブミットを押したステージの覆い: 控えの id と、消えたクエスチョンのページと、送った様子を覚える（ステージの範囲。画面の場所に入れないので、ステージを閉じる・読み直すと消える）。
 // クエスチョンが消えてステージが隣のページへ移ったのでは消さず、そのあとステージのページが替わったら（利用者が開いた・AI が見せた・戻る、どれでも）消す。［閉じる］でも消す。
-// 断られるとクエスチョンが戻るので、戻ったページを覚え、そのページから替わったら消す
+// 断られるとクエスチョンは戻るが、ステージは移った隣のページのままのことがある。断られたときのページを覚え、そこから替わったら消す
 import { NO_RECORD } from "../../../core/records"
 import { kit } from "../kit"
 import { type AnswerSheet, sheetAwaits, sheetTakesAnswers } from "./sheet"
@@ -15,7 +15,7 @@ export interface SubmittedShown {
   stage: SubmitStage
   receipt: string // 控えの id（サブミットしたアンサーシートの id）
   gone: readonly string[] // サブミットで消えたクエスチョンのページの id
-  seen: string // 消えたあとに初めて見せたページ（まだなら NOT_SEEN）
+  seen: string // 消えたあと（断られたなら、断られたあと）に初めて見せたページ（まだなら NOT_SEEN）
 }
 
 export const SUBMITTED_SHOWN = kit.definePluginStateOf<SubmittedShown>()({
@@ -26,8 +26,8 @@ export const SUBMITTED_SHOWN = kit.definePluginStateOf<SubmittedShown>()({
 // ステージがページ shown を見せたときの、覚えた物 value の次（"clear" なら消す。同じなら value をそのまま返す）
 export function submittedShownNext(value: SubmittedShown, shown: string): SubmittedShown | "clear" {
   if (value.stage === "refused" || value.stage === "recheck") {
-    if (value.gone.includes(shown) && value.seen === NOT_SEEN) return { ...value, seen: shown }
-    return value.seen === NOT_SEEN || value.seen === shown ? value : "clear"
+    if (value.seen === shown) return value
+    return value.seen === NOT_SEEN ? { ...value, seen: shown } : "clear"
   }
   if (value.gone.includes(shown)) return value
   if (value.seen === NOT_SEEN) return { ...value, seen: shown }
