@@ -81,7 +81,7 @@ matomezu だけでは解けず、利用者の対応が要る事。利用者向�
 | 3 | Claude Code のAuto モードが、コマンドを断る | 自分で実行するか、設定に許可を足す | ○ | △ | 無し（問わずに断るので、答える問いが無い） |
 | 4 | Antigravity が、MCP 公開ツールのたびに許可を求める | matomezu plugin install の問いに y | ○ | △ WSL だけ | ほかの OS で確かめる |
 | 5 | Codex が、書き込む MCP 公開ツールで許可を求める | 部品を入れる・更新するときの問いに y。または、許可の画面で次から聞かない方を選ぶ | ○ | △ WSL だけ | 無し（M-0826 で、入れるときに訊いて設定に書くようにした） |
-| 6 | 更新で Codex のフックが変わると、承認し直すまで知らせが届かない | 更新のときの [Y/n] に y。開いている matomezu run の会話は、閉じて matomezu run codex resume で開き直す | ○ | ○ | 無し（作ってある） |
+| 6 | 更新で Codex のフックが変わると、承認し直すまで知らせが届かない | 更新のときの [Y/n] に y。開いている matomezu run の会話は、閉じて matomezu run codex resume で開き直す。共有の常駐が持つ会話は y で動き、n と答えたら /hooks で t か、起動し直す | ○ | ○ | 無し（作ってある） |
 | 7 | Antigravity CLI と、許可を求める設定にした opencode は、許可を待っていても鳥に「?」が出ない | AI のプログラムの画面を見る | △ | 未確認 | デスクトップ版の Antigravity はサイドカーの定期監視で対応済み（M-0834。サブエージェント子会話と CLI は未対応） |
 | 8 | 端末で直に起動した Antigravity は、知らせで動き出さない | matomezu run antigravity で起動する（外からの join は断って、開き直し方を伝える。M-0832） | ○ | ○ | 無し |
 | 9 | --no-daemon の付いた Codex は、知らせで動き出さない（Orca の端末は自動で付ける） | matomezu run codex で起動する（外からの join は断って、開き直し方を伝える。Windows では断らない。M-0832） | ○ | ○ | Windows は M-0831 |

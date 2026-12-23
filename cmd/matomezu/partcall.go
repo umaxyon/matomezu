@@ -112,14 +112,14 @@ func (c partCall) mismatch(failed string) aiwire.PartMismatch {
 }
 
 // newerPart は、部品がこの matomezu より新しいと分かるなら、その中身を返す（分からない・新しくないなら nil）。
-// 知らない引数を読み飛ばしたか、部品の版がこの matomezu の版より新しい（どちらもリリースの版のときだけ比べる。
-// Codex の部品の版は中身から決まり、matomezu の版と比べられないので、知らない引数だけで分かる）
+// 知らない引数を読み飛ばしたか、部品の版がこの matomezu の版より新しい（どちらもリリースの版で、比べられる部品のときだけ比べる）
 func (c partCall) newerPart() *aiwire.PartMismatch {
 	if c.program == "" {
 		return nil
 	}
 	m := c.mismatch("")
-	if len(c.skipped) == 0 && (m.Dev || m.PartVersion == "" || !versionLess(version, m.PartVersion)) {
+	p, _ := aiClientNamed(c.program)
+	if len(c.skipped) == 0 && (m.Dev || p.partVersionByContents || m.PartVersion == "" || !versionLess(version, m.PartVersion)) {
 		return nil
 	}
 	return &m
