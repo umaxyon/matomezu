@@ -20,3 +20,11 @@ export type ArrivedData = { tui: string; sessionID: string; from: string }
 // TUI が、出している会話をサーバーのプラグインに知らせ直す RPC のメソッドの名前（offscreen.ts）と、その中身: どの会話を出しているか
 export const SHOWN_METHOD = "shown"
 export type ShownData = { sessionID: string }
+
+// 会話のクリアの知らせ。本文は最初に引き受けた TUI だけに返す。
+export const CLEAR_EVENT = "clear"
+export const CLAIM_METHOD = "claimClear"
+export const FAILED_METHOD = "clearFailed"
+export const SUCCEEDED = "session.execution.succeeded"
+export const EXECUTION_ENDED = new Set([SUCCEEDED, "session.execution.failed", "session.execution.interrupted"])
+export type ClearData = { sessionID: string; request: string }

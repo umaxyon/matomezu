@@ -78,7 +78,7 @@ export const KO_CONTROL_CENTER = {
   "@matomezu/control-center:Send the instruction to reduce the context": "컨텍스트 줄이기\n지시 보내기",
   "@matomezu/control-center:Send the instruction to reduce the context?": "컨텍스트를 줄이는 지시를 보낼까요?",
   "@matomezu/control-center:What the instruction to reduce the context sends":
-    "AI에게 적당한 시점에 메모를 최신으로 정리한 뒤, 선택에 따라 대화를 비우거나 요약해 이어가도록 요청하는 지시를 보냅니다. 실행 여부와 시점은 모델에 따라 다릅니다. Claude Code와 Codex(matomezu run)에서 작동합니다.",
+    "AI에게 적당한 시점에 메모를 최신으로 정리한 뒤, 선택에 따라 대화를 비우거나 요약해 이어가도록 요청하는 지시를 보냅니다. 실행 여부와 시점은 모델에 따라 다릅니다. Claude Code와 Codex(matomezu run)에서 작동합니다. opencode 터미널에서는 대화 지우기만 가능합니다.",
   "@matomezu/control-center:How to reduce the context": "컨텍스트를 줄이는 방법",
   "@matomezu/control-center:Clear (/clear)": "비우기 (/clear)",
   "@matomezu/control-center:Summarize and go on (/compact)": "요약하고 계속 (/compact)",

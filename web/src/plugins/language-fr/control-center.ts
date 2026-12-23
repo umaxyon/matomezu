@@ -82,7 +82,7 @@ export const FR_CONTROL_CENTER = {
   "@matomezu/control-center:Send the instruction to reduce the context?":
     "Envoyer l'instruction de réduire le contexte ?",
   "@matomezu/control-center:What the instruction to reduce the context sends":
-    "Dit à l'IA de mettre les notes à jour à un bon moment, puis de demander à vider la conversation ou à la résumer pour continuer, selon le choix. Que cela se fasse et quand dépend du modèle. Fonctionne avec Claude Code et Codex (matomezu run).",
+    "Dit à l'IA de mettre les notes à jour à un bon moment, puis de demander à vider la conversation ou à la résumer pour continuer, selon le choix. Que cela se fasse et quand dépend du modèle. Fonctionne avec Claude Code et Codex (matomezu run). Dans le terminal opencode, seul l’effacement de la conversation est disponible.",
   "@matomezu/control-center:How to reduce the context": "Comment réduire le contexte",
   "@matomezu/control-center:Clear (/clear)": "Vider (/clear)",
   "@matomezu/control-center:Summarize and go on (/compact)": "Résumer et continuer (/compact)",

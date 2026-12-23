@@ -14,6 +14,7 @@ import (
 
 	opencodeprogram "github.com/umaxyon/matomezu/clients/opencode/program"
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/home"
 )
 
 // opencodeCmd は、opencode のプラグインが呼ぶコマンドの組
@@ -60,7 +61,44 @@ type opencodeWatchCmd struct {
 // Run は、起こす知らせを matomezu opencode deliver で opencode の会話に渡し続ける
 func (c opencodeWatchCmd) Run() error {
 	w := watchCmd{Host: c.Host, Deliver: append([]string{selfExecutable()}, opencodeprogram.DeliverArgs...)}
+	// 標準入出力をつないだ新しいプラグインだけが、会話のクリアを受け取れる。
+	if os.Getenv("MATOMEZU_OPENCODE_CLEAR") == "1" {
+		w.Refresh = []string{aiwire.RefreshClear}
+		out := json.NewEncoder(os.Stdout)
+		w.OnRefresh = func(_ context.Context, s *home.Server, r aiwire.WatchRefresh) {
+			if err := out.Encode(r); err != nil {
+				postRefreshAck(s, r.Session, r.Mode, aiwire.WakeFailed)
+			}
+		}
+		go readOpencodeRefresh(os.Stdin, runningAPI)
+	}
 	return w.Run()
+}
+
+// readOpencodeRefresh は、プラグインから届くターンの正常終了と、クリアできなかった知らせを常駐へ渡す。
+func readOpencodeRefresh(in io.Reader, api func(string) hookAPI) {
+	dec := json.NewDecoder(in)
+	for {
+		var row struct {
+			Session string `json:"session"`
+			Result  string `json:"result"`
+		}
+		if dec.Decode(&row) != nil {
+			return
+		}
+		if row.Session == "" {
+			continue
+		}
+		switch row.Result {
+		case "ready":
+			refreshReady(row.Session, api(aiwire.RefreshReadyPath))
+		case aiwire.WakeFailed:
+			if send := api(aiwire.RefreshAckPath); send != nil {
+				b, _ := json.Marshal(aiwire.RefreshAck{Session: row.Session, Mode: aiwire.RefreshClear, Result: aiwire.WakeFailed})
+				_, _ = send(b)
+			}
+		}
+	}
 }
 
 type opencodeHookCmd struct {
