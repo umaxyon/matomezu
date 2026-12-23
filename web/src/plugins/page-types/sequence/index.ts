@@ -22,7 +22,7 @@ import {
   LIFELINE_ICON,
   LIFELINE_ICONS,
 } from "./lifeline-icon"
-import { LIFELINE_FIGURE_DIALOG, SEQUENCE, SEQUENCE_KEY_SCOPE, SEQUENCE_PRESENTATION } from "./sequence"
+import { LIFELINE_PICTURE_DIALOG, SEQUENCE, SEQUENCE_KEY_SCOPE, SEQUENCE_PRESENTATION } from "./sequence"
 import { NUMBERS, REPEAT_NAMES } from "./settings"
 import { EDIT_TOOL, SEQUENCE_TOOLS } from "./tools"
 import { SEQUENCE_SETTINGS } from "./type-settings"
@@ -30,7 +30,7 @@ import { SEQUENCE_SETTINGS } from "./type-settings"
 export const SEQUENCE_PLUGIN = defineBuiltin(
   kit.plugin({
     pageTypes: [SEQUENCE],
-    dialogs: [LIFELINE_FIGURE_DIALOG],
+    dialogs: [LIFELINE_PICTURE_DIALOG],
     enums: [LIFELINE_ICON],
     enumValues: [...LIFELINE_ICONS, SEQUENCE_DIR_ICON],
     pluginStates: [SEQUENCE_DRAFT, FRAME_DRAW],
@@ -67,7 +67,7 @@ export const SEQUENCE_PLUGIN = defineBuiltin(
       commands.LIFELINE_NEW,
       commands.LIFELINE_LOOK,
       commands.LIFELINE_COLOR,
-      commands.LIFELINE_FIGURE,
+      commands.LIFELINE_PICTURE,
       commands.DELETE,
       ...DRAW_FRAMES,
       DRAW_CANCEL,
@@ -134,7 +134,7 @@ declare module "../../../core/catalog" {
     "@matomezu/sequence:lifeline-new": typeof commands.LIFELINE_NEW
     "@matomezu/sequence:lifeline-look": typeof commands.LIFELINE_LOOK
     "@matomezu/sequence:lifeline-color": typeof commands.LIFELINE_COLOR
-    "@matomezu/sequence:lifeline-figure": typeof commands.LIFELINE_FIGURE
+    "@matomezu/sequence:lifeline-picture": typeof commands.LIFELINE_PICTURE
     "@matomezu/sequence:delete": typeof commands.DELETE
     "@matomezu/sequence:draw-loop": (typeof DRAW_FRAMES)[0]
     "@matomezu/sequence:draw-opt": (typeof DRAW_FRAMES)[1]
@@ -144,7 +144,7 @@ declare module "../../../core/catalog" {
     "@matomezu/sequence:edit-cancel": typeof SEQUENCE_EDIT_CANCEL
   }
   interface DialogTable {
-    "@matomezu/sequence:lifeline-figure": typeof LIFELINE_FIGURE_DIALOG
+    "@matomezu/sequence:lifeline-picture": typeof LIFELINE_PICTURE_DIALOG
   }
   interface PluginStateTable {
     "@matomezu/sequence:in-place-draft": typeof SEQUENCE_DRAFT

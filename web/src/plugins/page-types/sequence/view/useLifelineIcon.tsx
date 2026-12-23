@@ -2,7 +2,7 @@
 import type { ReactNode } from "react"
 import { useUiCatalog } from "../../../../plugin-api/ui"
 
-export function useLifelinePicture(): (id: string) => ReactNode {
+export function useLifelineIcon(): (id: string) => ReactNode {
   const icons = useUiCatalog().enumValueIcons
   return id => {
     const icon = icons.get(id)

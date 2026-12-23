@@ -41,7 +41,7 @@ const drawn = (children: ReactNode) => (
   </svg>
 )
 
-export const LIFELINE_PICTURES = {
+export const LIFELINE_ICON_VIEWS = {
   [ICON_PERSON.id]: drawn(
     <>
       <circle cx="12" cy="7.5" r="4" />

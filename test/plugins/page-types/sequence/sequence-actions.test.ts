@@ -1,7 +1,7 @@
 // シーケンス図のアクション（plugins/page-types/sequence/actions.ts・page-fields.ts）: 作る・足す・書き換える・消す・断り、ページの複製で from・to も新しい id に付け替わる
 import { expect, test } from "bun:test"
 import { z } from "zod"
-import { figureProps, figureSize, LOST_SIDE } from "../../../../web/src/plugins/page-types/sequence/figure"
+import { LOST_SIDE, pictureProps, pictureSize } from "../../../../web/src/plugins/page-types/sequence/picture"
 import { flatSteps, isArrow, type Sequence, sequenceOf } from "../../../../web/src/plugins/page-types/sequence/steps"
 import { newStore } from "../../../support"
 
@@ -155,38 +155,38 @@ test("ライフラインは、シェイプの絵かサービスアイコンの�
   const person = { shape: "@matomezu/art:shape-person" }
   const change = (args: object) => act("lifeline-update", { lifeline: u!.id, ...args })
   expect(change({ icon, color: "#336699" })).toMatchObject({ ok: true })
-  expect(change({ figure: person })).toMatchObject({ ok: true })
-  expect(data().lifelines[0]).toMatchObject({ icon, color: "#336699", figure: person })
+  expect(change({ picture: person })).toMatchObject({ ok: true })
+  expect(data().lifelines[0]).toMatchObject({ icon, color: "#336699", picture: person })
   expect(change({ caption: "客" })).toMatchObject({ ok: true })
-  expect(data().lifelines[0]?.figure).toEqual(person)
+  expect(data().lifelines[0]?.picture).toEqual(person)
   const service = { serviceIcon: "@matomezu/aws-icons:lambda" }
-  expect(change({ figure: service })).toMatchObject({ ok: true })
-  expect(data().lifelines[0]?.figure).toEqual(service)
-  for (const figure of [
+  expect(change({ picture: service })).toMatchObject({ ok: true })
+  expect(data().lifelines[0]?.picture).toEqual(service)
+  for (const picture of [
     { shape: "@matomezu/art:shape-none" },
     { shape: "@matomezu/box:shape-box" },
     { shape: "@matomezu/service-icon:shape-service-icon" }, // 絵を選ばないと置けないシェイプ
     { serviceIcon: "@matomezu/aws-icons:none" },
   ])
-    refusal(change({ figure }))
-  refusal(act("lifeline-add", { caption: "x", figure: { shape: "none" } }))
-  expect(change({ figure: null })).toMatchObject({ ok: true })
+    refusal(change({ picture }))
+  refusal(act("lifeline-add", { caption: "x", picture: { shape: "none" } }))
+  expect(change({ picture: null })).toMatchObject({ ok: true })
   expect(data().lifelines[0]).toEqual({ id: u!.id, caption: "客", icon, color: "#336699" })
 })
 
 test("作るときも絵を選べる。無い絵は断る", () => {
   const store = newStore()
-  const drawn = (figure: object) => add(store, { lifelines: [{ key: "u", caption: "u", figure }] })
+  const drawn = (picture: object) => add(store, { lifelines: [{ key: "u", caption: "u", picture }] })
   refusal(drawn({ shape: "none" }))
   refusal(drawn({ serviceIcon: "none" }))
   expect(drawn({ shape: "@matomezu/art:shape-db" })).toMatchObject({ ok: true })
-  expect(dataOf(store, pages(store)[0]!.id).lifelines[0]?.figure).toEqual({ shape: "@matomezu/art:shape-db" })
+  expect(dataOf(store, pages(store)[0]!.id).lifelines[0]?.picture).toEqual({ shape: "@matomezu/art:shape-db" })
 })
 
 test("シェイプの絵は、項目の形を通して描く（既定の値が入り、色の項目が無ければ色なし）。機能台帳に無い絵は、枠の大きさ", () => {
   const def = (props: z.ZodType) => ({
     kind: "shape",
-    capabilities: ["@matomezu/base:art"],
+    capabilities: ["@matomezu/base:art", "@matomezu/slide:on-slide"],
     props,
     size: { w: 9, h: 9 },
   })
@@ -196,10 +196,10 @@ test("シェイプの絵は、項目の形を通して描く（既定の値が�
       ["x:colored", def(z.strictObject({ caption: z.string(), color: z.string().optional() }))],
       ["x:needy", def(z.strictObject({ caption: z.string(), icon: z.string() }))],
     ]),
-  } as unknown as Parameters<typeof figureProps>[0]
-  expect(figureProps(catalog, "x:plain", "#123456")).toEqual({ caption: "", look: "soft" })
-  expect(figureProps(catalog, "x:colored", "#123456")).toEqual({ caption: "", color: "#123456" })
-  expect(figureProps(catalog, "x:needy")).toBeUndefined()
-  expect(figureSize(catalog, { shape: "x:plain" })).toEqual({ w: 9, h: 9 })
-  expect(figureSize(catalog, { shape: "x:gone" })).toEqual({ w: LOST_SIDE, h: LOST_SIDE })
+  } as unknown as Parameters<typeof pictureProps>[0]
+  expect(pictureProps(catalog, "x:plain", "#123456")).toEqual({ caption: "", look: "soft" })
+  expect(pictureProps(catalog, "x:colored", "#123456")).toEqual({ caption: "", color: "#123456" })
+  expect(pictureProps(catalog, "x:needy")).toBeUndefined()
+  expect(pictureSize(catalog, { shape: "x:plain" })).toEqual({ w: 9, h: 9 })
+  expect(pictureSize(catalog, { shape: "x:gone" })).toEqual({ w: LOST_SIDE, h: LOST_SIDE })
 })

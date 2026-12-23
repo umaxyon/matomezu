@@ -365,7 +365,7 @@ export const DEFAULT_LAYOUT = defineLayout({
     ],
     "@matomezu/sequence:lifeline-context": [
       "@matomezu/sequence:caption-write",
-      "@matomezu/sequence:lifeline-figure",
+      "@matomezu/sequence:lifeline-picture",
       "@matomezu/sequence:lifeline-look",
       "@matomezu/sequence:lifeline-color",
       "@matomezu/sequence:remark-add",

@@ -11,7 +11,7 @@ import { kit } from "../kit"
 import { LIFELINE_ICON_ID } from "../lifeline-icon"
 import type { Lifeline } from "../steps"
 import styles from "./LookStand.module.css"
-import { useLifelinePicture } from "./useLifelinePicture"
+import { useLifelineIcon } from "./useLifelineIcon"
 
 export function LookStand({
   page,
@@ -25,7 +25,7 @@ export function LookStand({
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
   const tr = useT() // ほかのプラグインが足した絵の名前も引く
-  const pictureOf = useLifelinePicture()
+  const iconOf = useLifelineIcon()
   const perform = usePerform()
   const { setEditing, showToast } = useActions()
   const allowed = useAllowed(LIFELINE_UPDATE.id, { page }).ok
@@ -62,9 +62,9 @@ export function LookStand({
   }, [setEditing])
 
   return (
-    <Stand anchor={lifeline.id} label={t(lifeline.figure ? "Color" : "Icon and color")}>
+    <Stand anchor={lifeline.id} label={t(lifeline.picture ? "Color" : "Icon and color")}>
       <div ref={ref} className={styles.panel}>
-        {!lifeline.figure && (
+        {!lifeline.picture && (
           <div className={styles.row}>
             {enumValuesOf(catalog, LIFELINE_ICON_ID).map(v => {
               return (
@@ -78,7 +78,7 @@ export function LookStand({
                   disabled={!allowed}
                   onClick={() => write({ icon: v.id })}
                 >
-                  {pictureOf(v.id)}
+                  {iconOf(v.id)}
                 </button>
               )
             })}

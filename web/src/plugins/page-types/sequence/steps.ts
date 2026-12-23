@@ -5,8 +5,8 @@
 import { z } from "zod"
 import { NO_PAGE } from "../../../plugin-api"
 import { ColorSchema, enumRef, richText } from "../../base"
-import { FigureSchema } from "./figure"
 import { LIFELINE_ICON_ID } from "./lifeline-icon"
+import { PictureSchema } from "./picture"
 
 export const nameText = () =>
   richText(
@@ -22,7 +22,7 @@ export const LifelineSchema = z.strictObject({
   caption: nameText(),
   icon: enumRef(LIFELINE_ICON_ID).optional(), // 絵（列挙 lifeline-icon の値の id。機能台帳に無い値も残し、絵なしで描く）
   color: ColorSchema.optional(),
-  figure: FigureSchema.optional(), // 上に絵、下に名前の形で描く絵（無ければ箱。在る間は icon を描かず、サービスアイコンなら color も使わない）
+  picture: PictureSchema.optional(), // 上に絵、下に名前の形で描く絵（無ければ箱。在る間は icon を描かず、サービスアイコンなら color も使わない）
 })
 export type Lifeline = z.infer<typeof LifelineSchema>
 

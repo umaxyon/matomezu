@@ -4,18 +4,28 @@ import type { Size } from "../../../../plugin-api"
 import { type ItemViewProps, TokenScope, useCoreCatalog, useUiCatalog } from "../../../../plugin-api/ui"
 import { NO_SERVICE_ICON, serviceIconOf } from "../../../base"
 import { ServiceIconView } from "../../../base/ui"
-import { type Figure, figureProps, LOST_SIDE, SERVICE_SIDE } from "../figure"
+import { LOST_SIDE, type Picture, pictureProps, SERVICE_SIDE } from "../picture"
 
-export function HeadFigure({ id, figure, color, size }: { id: string; figure: Figure; color?: string; size: Size }) {
+export function HeadPicture({
+  id,
+  picture,
+  color,
+  size,
+}: {
+  id: string
+  picture: Picture
+  color?: string
+  size: Size
+}) {
   const catalog = useCoreCatalog()
   const items = useUiCatalog().items
-  if ("serviceIcon" in figure)
-    return <ServiceIconView icon={serviceIconOf(catalog, figure.serviceIcon)} side={SERVICE_SIDE} />
-  const props = figureProps(catalog, figure.shape, color)
-  const View = items.get(figure.shape)?.view as ComponentType<ItemViewProps<object>> | undefined
+  if ("serviceIcon" in picture)
+    return <ServiceIconView icon={serviceIconOf(catalog, picture.serviceIcon)} side={SERVICE_SIDE} />
+  const props = pictureProps(catalog, picture.shape, color)
+  const View = items.get(picture.shape)?.view as ComponentType<ItemViewProps<object>> | undefined
   if (!View || !props) return <ServiceIconView icon={NO_SERVICE_ICON} side={LOST_SIDE} />
   return (
-    <TokenScope def={figure.shape}>
+    <TokenScope def={picture.shape}>
       <View props={props} size={size} id={id} content={{}} zoom={1} hasChildren={false} />
     </TokenScope>
   )

@@ -29,7 +29,7 @@ import {
   selectedIn,
   selectedSteps,
 } from "./select"
-import { LIFELINE_FIGURE_DIALOG, SEQUENCE_KEY_SCOPE } from "./sequence"
+import { LIFELINE_PICTURE_DIALOG, SEQUENCE_KEY_SCOPE } from "./sequence"
 import { holdersOf, isBlock, type Sequence, sequenceOf } from "./steps"
 import { EDIT_TOOL } from "./tools"
 
@@ -255,7 +255,7 @@ export const LIFELINE_LOOK = kit.defineCommand({
   permissionScope: "opened-page",
   title: "Icon and color",
   run: (_ctx, a) => a.setEditing(LOOK_PICK),
-  when: selecting(s => s?.kind === "lifeline" && !s.lifeline.figure),
+  when: selecting(s => s?.kind === "lifeline" && !s.lifeline.picture),
 })
 // シェイプの絵の色を選び始める（サービスアイコンは色を変えない）
 export const LIFELINE_COLOR = kit.defineCommand({
@@ -264,12 +264,12 @@ export const LIFELINE_COLOR = kit.defineCommand({
   permissionScope: "opened-page",
   title: "Color",
   run: (_ctx, a) => a.setEditing(LOOK_PICK),
-  when: selecting(s => s?.kind === "lifeline" && s.lifeline.figure !== undefined && "shape" in s.lifeline.figure),
+  when: selecting(s => s?.kind === "lifeline" && s.lifeline.picture !== undefined && "shape" in s.lifeline.picture),
 })
 
 // 選んでいるライフラインを、箱で描くか、絵の下に名前を描くかを選ぶダイアログを開く
-export const LIFELINE_FIGURE = kit.defineCommand({
-  id: "lifeline-figure",
+export const LIFELINE_PICTURE = kit.defineCommand({
+  id: "lifeline-picture",
   performs: [LIFELINE_UPDATE.id],
   permissionScope: "opened-page",
   title: "Box or picture",
@@ -277,7 +277,7 @@ export const LIFELINE_FIGURE = kit.defineCommand({
     const open = sequenceAt(ctx)
     if (!open) return
     const s = selectedIn(open.data, ctx.stage.selection)
-    if (s?.kind === "lifeline") a.openDialog(LIFELINE_FIGURE_DIALOG.id, { page: open.page.id, lifeline: s.id })
+    if (s?.kind === "lifeline") a.openDialog(LIFELINE_PICTURE_DIALOG.id, { page: open.page.id, lifeline: s.id })
   },
   when: selecting(s => s?.kind === "lifeline"),
 })

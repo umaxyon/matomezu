@@ -71,7 +71,7 @@ import {
   selectedIn,
   slotAt,
 } from "../select"
-import { FIGURE_FILL, LIFELINE_CONTEXT, NAME_FILL, SEQUENCE_CONTEXT, STEP_CONTEXT } from "../sequence"
+import { LIFELINE_CONTEXT, NAME_FILL, PICTURE_FILL, SEQUENCE_CONTEXT, STEP_CONTEXT } from "../sequence"
 import { isArrow, sequenceOf } from "../steps"
 import { captionOf, withCaption } from "../texts"
 import { EDIT_TOOL } from "../tools"
@@ -150,8 +150,8 @@ const Body = memo(function Body({
   const selected = data && selectedIn(data, stage.selection)
   const drawn = frameDrawn(usePluginState(kit, FRAME_DRAW), stage, page?.id ?? NO_PAGE) // 引いて置く囲みの種類
   const endDraw = useResetPluginState(kit, FRAME_DRAW)
-  const figured = selected?.kind === "lifeline" && selected.lifeline.figure !== undefined
-  const swatches = useSwatches(usePageTheme(), figured ? FIGURE_FILL : NAME_FILL) // 色のスタンドに並べる色
+  const pictured = selected?.kind === "lifeline" && selected.lifeline.picture !== undefined
+  const swatches = useSwatches(usePageTheme(), pictured ? PICTURE_FILL : NAME_FILL) // 色のスタンドに並べる色
   const writing = writingCaption({ stage }) && selected !== undefined
   const caption = useInPlaceInput(kit, SEQUENCE_DRAFT, {
     target: selected?.id ?? NO_WRITING,

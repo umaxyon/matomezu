@@ -4,9 +4,9 @@
 import { z } from "zod"
 import type { CoreCatalog } from "../../../plugin-api"
 import { ColorSchema, enumRef, type PageFieldsWay, pageFieldsWay } from "../../base"
-import { figureProblem, figureSchemaIn } from "./figure"
 import { LIFELINE_ICON_ID } from "./lifeline-icon"
 import { giveStepIds, lifelinesNamed, NewStepSchema } from "./new-step"
+import { pictureProblem, pictureSchemaIn } from "./picture"
 import { type Lifeline, nameText } from "./steps"
 
 const newLifelineSchema = (catalog: CoreCatalog) =>
@@ -15,9 +15,9 @@ const newLifelineSchema = (catalog: CoreCatalog) =>
     caption: nameText(),
     icon: enumRef(LIFELINE_ICON_ID).optional(),
     color: ColorSchema.optional(),
-    figure: figureSchemaIn(catalog)
-      .superRefine((figure, on) => {
-        const problem = figureProblem(catalog, figure)
+    picture: pictureSchemaIn(catalog)
+      .superRefine((picture, on) => {
+        const problem = pictureProblem(catalog, picture)
         if (problem !== null) on.addIssue({ code: "custom", message: problem })
       })
       .optional()

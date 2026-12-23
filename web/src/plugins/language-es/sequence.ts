@@ -69,7 +69,7 @@ export const ES_SEQUENCE = {
   "@matomezu/sequence:Make it a loop": "Convertir en bucle",
   "@matomezu/sequence:Make it a condition": "Convertir en condición",
   "@matomezu/sequence:Frame buttons": "Botones de bucle, condición y rama",
-  "@matomezu/sequence:Stop drawing the frame": "Dejar de dibujar el marco",
+  "@matomezu/sequence:Stop placing the loop, condition or branch": "Dejar de colocar el bucle, la condición o la rama",
   "@matomezu/sequence:Box or picture": "Cuadro o imagen",
   "@matomezu/sequence:Box": "Cuadro",
   "@matomezu/sequence:Color": "Color",

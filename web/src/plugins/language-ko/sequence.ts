@@ -69,7 +69,7 @@ export const KO_SEQUENCE = {
   "@matomezu/sequence:Make it a loop": "반복으로 변경",
   "@matomezu/sequence:Make it a condition": "조건으로 변경",
   "@matomezu/sequence:Frame buttons": "반복·조건·분기 버튼",
-  "@matomezu/sequence:Stop drawing the frame": "묶음 그리기 중지",
+  "@matomezu/sequence:Stop placing the loop, condition or branch": "반복·조건·분기 놓기 중지",
   "@matomezu/sequence:Box or picture": "박스 또는 그림",
   "@matomezu/sequence:Box": "박스",
   "@matomezu/sequence:Color": "색",
