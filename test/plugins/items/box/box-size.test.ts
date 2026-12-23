@@ -197,5 +197,11 @@ test("絵がある内包ボックスは上の文字だけを右へ寄せ、下�
     const icon = boxPartRects(blocks, size, "top", { textPadding, icon: "@matomezu/aws-icons:vpc" })
     expect(icon[0]!.rect.x).toBe(plain[0]!.rect.x + 24)
     expect(icon[1]).toEqual(plain[1])
+    const props = { textPadding, icon: "@matomezu/aws-icons:vpc" }
+    const upper = boxTextArea(size, props, blocks[0])
+    const lower = boxTextArea(size, props, blocks[1])
+    expect(lower).toEqual(boxTextArea(size, { textPadding }))
+    expect(upper.inner).toBe(lower.inner - 24)
+    expect(upper.least).toBe(lower.least - 24)
   }
 })
