@@ -1,9 +1,10 @@
-// AI に見せる、シーケンス図の描いた結果（read_page に添える。base の aiBrokenWords・aiColors）: 語の途中で折り返した所と、描いた色。
-// 字は切らずに折り返すので、全部は出ない字（aiTruncated）は無い
+// AI に見せる、シーケンス図の描いた結果（read_page に添える。base の aiTruncated・aiBrokenWords・aiColors）: … で切れた名前と、語の途中で折り返した所と、描いた色。
+// 名前の箱の大きさは変えられないので、直すアクションは添えない（ほかの字は切らずに折り返す）
 import type { CoreCatalog, ItemPage } from "../../../plugin-api"
 import {
   type AiBrokenWord,
   type AiColors,
+  type AiTruncated,
   brokenWordsOf,
   growOf,
   ownedPiece,
@@ -16,6 +17,12 @@ import { headPaint } from "./paint"
 
 const laidOf = (catalog: CoreCatalog, page: ItemPage) =>
   laidPage(catalog, page, { setting: pageContext(catalog, page).setting, grow: growOf(catalog, page) })
+
+// 名前の箱の行の上限を超えて、… で切れた名前
+export const sequenceAiTruncated = (catalog: CoreCatalog, page: ItemPage): AiTruncated[] =>
+  (laidOf(catalog, page)?.heads ?? []).flatMap(h =>
+    h.truncated ? [{ id: h.id, parts: [ownedPiece(h.id, "caption")] }] : [],
+  )
 
 export function sequenceAiBrokenWords(catalog: CoreCatalog, page: ItemPage): AiBrokenWord[] {
   const laid = laidOf(catalog, page)

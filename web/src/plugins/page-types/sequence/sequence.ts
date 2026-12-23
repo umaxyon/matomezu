@@ -3,7 +3,7 @@
 
 import { z } from "zod"
 import { DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
-import { sequenceAiBrokenWords, sequenceAiColors } from "./ai"
+import { sequenceAiBrokenWords, sequenceAiColors, sequenceAiTruncated } from "./ai"
 import { LOGIN_EXAMPLE, ORDER_EXAMPLE } from "./examples"
 import { overflowOf } from "./fit"
 import { kit } from "./kit"
@@ -33,6 +33,7 @@ export const SEQUENCE_PRESENTATION = kit.definePresentation({
   minimap: sequenceMinimap,
   printSheets: sequencePrintSheets,
   search: SEQUENCE_SEARCH,
+  aiTruncated: sequenceAiTruncated,
   aiBrokenWords: sequenceAiBrokenWords,
   aiColors: sequenceAiColors,
 })

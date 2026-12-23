@@ -222,3 +222,17 @@ test("1 本に付けた補足が 3 行で収まらなければ間を広げる。
       expect(Math.max(...l.heads.map(h => h.x + h.w))).toBeLessThanOrEqual(PAPER.w - MARGIN)
     }
 })
+
+test("名前の箱は 1 行 10 字で折り返し、改行も行にする。3 行を超えた分は … で切り、切れた事を残す", () => {
+  const head = (caption: string) => lay({ lifelines: [{ id: "a", caption }], steps: [] }).heads[0]!
+  const rows = (caption: string) => head(caption).lines.map(l => l.runs.map(r => r.text).join(""))
+  expect(rows("字".repeat(25)).map(r => r.length)).toEqual([10, 10, 5])
+  expect(rows("一\n二\n三")).toEqual(["一", "二", "三"])
+  expect(head("一\n二\n三").truncated).toBe(false)
+  expect(rows("一\n二\n三\n四")).toEqual(["一", "二", "三…"])
+  expect(head("字".repeat(31))).toMatchObject({
+    truncated: true,
+    h: head("字".repeat(30)).h,
+    w: head("字".repeat(30)).w,
+  })
+})

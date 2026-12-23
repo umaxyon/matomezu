@@ -101,3 +101,25 @@ test("矢印を上へ動かすと順番が、名前の箱を左へ動かすと�
   await expect(lifelines(page)).toHaveCount(2)
   await expect(steps(page)).toHaveCount(2)
 })
+
+test("名前は Shift+Enter で改行し、Enter で確定する。3 行を超えた分は … で切れ、書いている間は全部見える", async ({
+  page,
+}) => {
+  await sequenceBook(page)
+  const server = lifelines(page).nth(1)
+  await strips(page).nth(1).waitFor()
+  await server.click()
+  await page.keyboard.press("F2")
+  const editor = paper(page).getByRole("textbox", { name: "キャプション" })
+  await expect(editor).toBeFocused()
+  await page.keyboard.press("Control+a")
+  for (const [i, line] of ["受付", "在庫", "会計", "配送"].entries()) {
+    if (i > 0) await page.keyboard.press("Shift+Enter")
+    await page.keyboard.type(line)
+  }
+  await expect(editor).toContainText("配送")
+  await page.keyboard.press("Enter")
+  await expect(editor).toHaveCount(0)
+  await expect(server).toContainText("会計…")
+  await expect(server).not.toContainText("配送")
+})

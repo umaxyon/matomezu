@@ -151,6 +151,7 @@ const Body = memo(function Body({
     active: writing,
     keyScope: SEQUENCE_EDIT_KEY_SCOPE.id,
     commit: SEQUENCE_EDIT_COMMIT.id,
+    multiline: selected?.kind === "lifeline", // 名前は Shift+Enter で改行できる（Enter は確定）
   })
   const editor = useRef<RichInputHandle>(null)
   // 装飾のボックスを立てる所（書いている入力Form の要素）
@@ -425,6 +426,10 @@ const Body = memo(function Body({
             style={{
               ...box(editorRect(at.text)),
               textAlign: at.align,
+              // 上限を超える名前も、書いている間は全部見せる
+              ...(selected.kind === "lifeline"
+                ? { height: "auto", minHeight: editorRect(at.text).h, alignContent: "center" }
+                : {}),
               ...(caption.composing !== NOT_COMPOSING ? { minWidth: at.text.w } : {}),
             }}
           />

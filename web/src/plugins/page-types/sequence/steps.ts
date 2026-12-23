@@ -7,7 +7,11 @@ import { NO_PAGE } from "../../../plugin-api"
 import { ColorSchema, enumRef, richText } from "../../base"
 import { LIFELINE_ICON_ID } from "./lifeline-icon"
 
-export const nameText = () => richText("Name, drawn in bold.", "rich")
+export const nameText = () =>
+  richText(
+    "Name, drawn in bold: it wraps, and is cut with … after 3 lines of about 10 full-width (20 half-width) characters.",
+    "rich",
+  )
 export const captionText = () => richText("Caption, drawn in normal weight.", "rich")
 
 const ID = z.string().min(1)
