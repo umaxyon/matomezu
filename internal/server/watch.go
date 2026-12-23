@@ -82,7 +82,12 @@ type wakeItem struct {
 	// handoff は、会話を空にする頼み（wakeHandoff）の前の作業（refresh.go）
 	handoff engine.WorkKey
 
-	// mergeOf は、マージ催促（wakeMerge）をした作業とブランチ（残さない。起動し直したあとは無く、役目を終えた物とする。stall_spent.go）
+	// ifReplaced は、渡す前に後の 1 通が代わったら、その本文の前に置く文と、書いたプラグイン（代わる物でなければ空）。
+	// superseded は、渡している途中に後の 1 通が代わった（渡せずに戻ったら捨てる。message_host.go の replaceHostHeld）
+	ifReplaced ifReplaced
+	superseded bool
+
+	// mergeOf は、マージ催促（wakeMerge）をした作業とブランチ（残さない。起動し直したあとは無く、役目を終えた物とする。spent_notices.go）
 	mergeOf *mergeOf
 
 	// act は、この知らせを出したアクションバルクの番号（アクションバルクから出た物でなければ空。残さない。起動し直したあとは一緒に貸さない）

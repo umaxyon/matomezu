@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -218,6 +219,34 @@ func TestEndedNoteIsNotOnAReply(t *testing.T) {
 		hub.mu.Unlock()
 		if got := noticeOf(t, s.URL, a); strings.Contains(got, "note/mark") == ended {
 			t.Errorf("ended %v: notice = %q", ended, got)
+		}
+	}
+}
+
+// 渡さないうちに今の作業がまた替わったら、知らせは後の 1 通にまとまり、前の作業がどうなったかだけが頭に残る。
+// 渡している途中だった前の 1 通は、渡せずに戻ったら捨てる
+func TestWorkChangesWaitAsOneNotice(t *testing.T) {
+	t.Parallel()
+	const reading = "Read it: read_records"
+	for _, lent := range []bool{false, true} {
+		w := newWorkingAI(t)
+		noticeOf(t, w.url, w.id)
+		w.work("二")
+		var line *wakeLine
+		var out aiwire.WakeOut
+		if lent {
+			line = w.hub.OpenWakesWith("100", "", "", WakeLimits{})
+			out, _ = w.hub.nextWake(line, time.Now())
+		}
+		w.work("三")
+		w.work("四")
+		if lent {
+			w.hub.AckWake(line.id, out.ID, aiwire.WakeFailed, time.Now())
+		}
+		got := noticeOf(t, w.url, w.id)
+		w.want("notices that tell what to read", strings.Count(got, reading), 1)
+		for _, part := range []string{"had changed from T-0001 鳥 to T-0002 二. T-0001 鳥 is", "had changed from T-0002 二 to T-0003 三.", "Your current work changed from T-0003 三 to T-0004 四."} {
+			w.want("lent "+strconv.FormatBool(lent)+": "+part, strings.Count(got, part), 1)
 		}
 	}
 }
