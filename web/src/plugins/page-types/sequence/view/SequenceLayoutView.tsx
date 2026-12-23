@@ -9,6 +9,7 @@ import { barRect } from "../activation"
 import { kit } from "../kit"
 import { ICON_W, type LaidArrow, type LaidHead, MARGIN, SELF_H, SELF_W, type SequenceLayout, TAG_W } from "../layout"
 import { headPaint } from "../paint"
+import { HeadFigure } from "./HeadFigure"
 import styles from "./SequenceView.module.css"
 import { useLifelinePicture } from "./useLifelinePicture"
 
@@ -38,11 +39,26 @@ function ArrowLine({ arrow: a }: { arrow: LaidArrow }) {
   )
 }
 
-function Head({ head: h, y, hidden }: { head: LaidHead; y: number; hidden: boolean }) {
+// down は、紙の頭からの場所をずらす量（2 枚目から描く名前の箱）
+function Head({ head: h, down, hidden }: { head: LaidHead; down: number; hidden: boolean }) {
   const pictureOf = useLifelinePicture()
   const picture = h.icon === undefined ? undefined : pictureOf(h.icon)
+  if (h.figure) {
+    const { of, rect } = h.figure
+    const { text } = h
+    return (
+      <>
+        <div className={styles.figure} style={{ left: rect.x, top: rect.y + down, width: rect.w, height: rect.h }}>
+          <HeadFigure id={h.id} figure={of} color={h.color} size={{ w: rect.w, h: rect.h }} />
+        </div>
+        <div className={styles.under} style={{ left: text.x, top: text.y + down, width: text.w, height: text.h }}>
+          {!hidden && <Lines lines={h.lines} />}
+        </div>
+      </>
+    )
+  }
   return (
-    <div className={styles.head} style={{ left: h.x, top: y, width: h.w, height: h.h, ...headPaint(h.color) }}>
+    <div className={styles.head} style={{ left: h.x, top: h.y + down, width: h.w, height: h.h, ...headPaint(h.color) }}>
       {picture && (
         <span className={styles.icon} style={{ width: ICON_W, height: ICON_W }}>
           {picture}
@@ -113,11 +129,15 @@ export function SequenceLayoutView({ laid, paper, writing }: { laid: SequenceLay
       ))}
       {laid.repeats.map(y =>
         laid.heads.map(h => (
-          <div key={`${y}-${h.id}`} className={styles.above} style={at({ x: h.x, y: y - MARGIN, w: h.w, h: MARGIN })} />
+          <div
+            key={`${y}-${h.id}`}
+            className={styles.above}
+            style={at({ x: h.x, y: y - MARGIN, w: h.w, h: h.y + h.h })}
+          />
         )),
       )}
-      {[laid.heads[0]?.y ?? 0, ...laid.repeats].map(y =>
-        laid.heads.map(h => <Head key={`${y}-${h.id}`} head={h} y={y} hidden={writing === h.id} />),
+      {[MARGIN, ...laid.repeats].map(y =>
+        laid.heads.map(h => <Head key={`${y}-${h.id}`} head={h} down={y - MARGIN} hidden={writing === h.id} />),
       )}
     </>
   )

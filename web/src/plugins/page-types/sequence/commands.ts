@@ -1,5 +1,5 @@
 // シーケンス図のコマンド: 矢印のキーで選ぶ物を替え、Enter・F2 で字を書き始め、Tab で下に矢印を足し、Delete で消す。右クリックのメニューで、
-// 呼び出しと返事を替える・囲む・囲みを外す・分岐の区切りを足す・補足を足す・ライフラインを足す・ライフラインの絵と色を選ぶ。
+// 呼び出しと返事を替える・囲む・囲みを外す・分岐の区切りを足す・補足を足す・ライフラインを足す・ライフラインの箱か絵・箱の絵と色を選ぶ。
 // 編集の道具の間だけ。キーはシーケンス図のキーの範囲で探す
 import type { CommandContext } from "../../../plugin-api"
 import { NOT_EDITING } from "../../../plugin-api"
@@ -29,7 +29,7 @@ import {
   selectedIn,
   selectedSteps,
 } from "./select"
-import { SEQUENCE_KEY_SCOPE } from "./sequence"
+import { LIFELINE_FIGURE_DIALOG, SEQUENCE_KEY_SCOPE } from "./sequence"
 import { holdersOf, isBlock, type Sequence, sequenceOf } from "./steps"
 import { EDIT_TOOL } from "./tools"
 
@@ -180,8 +180,8 @@ const wrapCommand = <
       const done = a.perform(STEP_WRAP.id, { steps, kind }, { page: open.page.id })
       if (!done.ok) return cannot(ctx, a, done)
       whenPerformed(done, made => {
-        a.select([made.step])
-        if (kind !== "alt") a.setEditing(ADDED_EDIT)
+        a.select([made.sections[0] ?? made.step]) // 分岐は、1 つ目の区切りの字から書く
+        a.setEditing(ADDED_EDIT)
       })
     },
     when: selecting(s => s?.kind === "step"),
@@ -255,6 +255,30 @@ export const LIFELINE_LOOK = kit.defineCommand({
   permissionScope: "opened-page",
   title: "Icon and color",
   run: (_ctx, a) => a.setEditing(LOOK_PICK),
+  when: selecting(s => s?.kind === "lifeline" && !s.lifeline.figure),
+})
+// シェイプの絵の色を選び始める（サービスアイコンは色を変えない）
+export const LIFELINE_COLOR = kit.defineCommand({
+  id: "lifeline-color",
+  performs: [LIFELINE_UPDATE.id],
+  permissionScope: "opened-page",
+  title: "Color",
+  run: (_ctx, a) => a.setEditing(LOOK_PICK),
+  when: selecting(s => s?.kind === "lifeline" && s.lifeline.figure !== undefined && "shape" in s.lifeline.figure),
+})
+
+// 選んでいるライフラインを、箱で描くか、絵の下に名前を描くかを選ぶダイアログを開く
+export const LIFELINE_FIGURE = kit.defineCommand({
+  id: "lifeline-figure",
+  performs: [LIFELINE_UPDATE.id],
+  permissionScope: "opened-page",
+  title: "Box or picture",
+  run: (ctx, a) => {
+    const open = sequenceAt(ctx)
+    if (!open) return
+    const s = selectedIn(open.data, ctx.stage.selection)
+    if (s?.kind === "lifeline") a.openDialog(LIFELINE_FIGURE_DIALOG.id, { page: open.page.id, lifeline: s.id })
+  },
   when: selecting(s => s?.kind === "lifeline"),
 })
 

@@ -4,6 +4,7 @@ import { defineBuiltin } from "../../../plugin-api/builtin"
 import * as actions from "./actions"
 import * as commands from "./commands"
 import { SEQUENCE_DIR_ICON } from "./dir-icon"
+import { DRAW_CANCEL, DRAW_FRAMES, DRAW_KEYS, FRAME_DRAW } from "./frame-draw"
 import {
   SEQUENCE_DRAFT,
   SEQUENCE_EDIT_CANCEL,
@@ -21,7 +22,7 @@ import {
   LIFELINE_ICON,
   LIFELINE_ICONS,
 } from "./lifeline-icon"
-import { SEQUENCE, SEQUENCE_KEY_SCOPE, SEQUENCE_PRESENTATION } from "./sequence"
+import { LIFELINE_FIGURE_DIALOG, SEQUENCE, SEQUENCE_KEY_SCOPE, SEQUENCE_PRESENTATION } from "./sequence"
 import { NUMBERS, REPEAT_NAMES } from "./settings"
 import { EDIT_TOOL, SEQUENCE_TOOLS } from "./tools"
 import { SEQUENCE_SETTINGS } from "./type-settings"
@@ -29,9 +30,10 @@ import { SEQUENCE_SETTINGS } from "./type-settings"
 export const SEQUENCE_PLUGIN = defineBuiltin(
   kit.plugin({
     pageTypes: [SEQUENCE],
+    dialogs: [LIFELINE_FIGURE_DIALOG],
     enums: [LIFELINE_ICON],
     enumValues: [...LIFELINE_ICONS, SEQUENCE_DIR_ICON],
-    pluginStates: [SEQUENCE_DRAFT],
+    pluginStates: [SEQUENCE_DRAFT, FRAME_DRAW],
     presentations: [SEQUENCE_PRESENTATION],
     settings: [NUMBERS, REPEAT_NAMES],
     actions: [
@@ -64,11 +66,15 @@ export const SEQUENCE_PLUGIN = defineBuiltin(
       commands.BRANCH_ADD,
       commands.LIFELINE_NEW,
       commands.LIFELINE_LOOK,
+      commands.LIFELINE_COLOR,
+      commands.LIFELINE_FIGURE,
       commands.DELETE,
+      ...DRAW_FRAMES,
+      DRAW_CANCEL,
       SEQUENCE_EDIT_COMMIT,
       SEQUENCE_EDIT_CANCEL,
     ],
-    keys: [...commands.SEQUENCE_KEYS, ...SEQUENCE_EDIT_KEYS],
+    keys: [...commands.SEQUENCE_KEYS, ...DRAW_KEYS, ...SEQUENCE_EDIT_KEYS],
     keyScopes: [SEQUENCE_KEY_SCOPE, SEQUENCE_EDIT_KEY_SCOPE],
     tools: [EDIT_TOOL],
     toolSets: [SEQUENCE_TOOLS],
@@ -127,12 +133,22 @@ declare module "../../../core/catalog" {
     "@matomezu/sequence:branch-add": typeof commands.BRANCH_ADD
     "@matomezu/sequence:lifeline-new": typeof commands.LIFELINE_NEW
     "@matomezu/sequence:lifeline-look": typeof commands.LIFELINE_LOOK
+    "@matomezu/sequence:lifeline-color": typeof commands.LIFELINE_COLOR
+    "@matomezu/sequence:lifeline-figure": typeof commands.LIFELINE_FIGURE
     "@matomezu/sequence:delete": typeof commands.DELETE
+    "@matomezu/sequence:draw-loop": (typeof DRAW_FRAMES)[0]
+    "@matomezu/sequence:draw-opt": (typeof DRAW_FRAMES)[1]
+    "@matomezu/sequence:draw-alt": (typeof DRAW_FRAMES)[2]
+    "@matomezu/sequence:draw-cancel": typeof DRAW_CANCEL
     "@matomezu/sequence:edit-commit": typeof SEQUENCE_EDIT_COMMIT
     "@matomezu/sequence:edit-cancel": typeof SEQUENCE_EDIT_CANCEL
   }
+  interface DialogTable {
+    "@matomezu/sequence:lifeline-figure": typeof LIFELINE_FIGURE_DIALOG
+  }
   interface PluginStateTable {
     "@matomezu/sequence:in-place-draft": typeof SEQUENCE_DRAFT
+    "@matomezu/sequence:frame-draw": typeof FRAME_DRAW
   }
   interface KeyScopeTable {
     "@matomezu/sequence:sequence": typeof SEQUENCE_KEY_SCOPE

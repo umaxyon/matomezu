@@ -2,6 +2,7 @@
 // 列の間隔は、名前の箱と、間を通る矢印の字と、2 本にまたがる補足の字が入る幅にする。離れた 2 本の間の字は、足りない分を間の列に同じだけ配る。紙の幅に入らなければ、
 // 字を折り返す幅を段ごとに狭めて入る所を探す（TEXT_CHARS。右へ増える可変ページは狭めない）。紙の幅が余れば、全体を紙の横の真ん中に置く。
 // 1 本に付けた補足は、隣の縦の線にかからない幅で折り返す。REMARK_LINES 行で収まらなければ、紙 1 枚の幅に収まる間だけ列の間隔を広げ、残りは縦に伸ばす。
+// 名前の箱は、箱どうしの高さをそろえ、上に絵・下に名前の形（figure）は自分の高さのまま、下の端を箱とそろえる。
 // 高さは、字の行数で決まる行を上から積む。改ページ（breaks）を渡すと、印刷区画の境目をまたぐ行を次の印刷区画へ送る（印刷のときだけ）。
 // React を読まない。ビュー・ミニマップ・印刷・AI に見せる答えが、どれもこれを使う
 import type { CoreCatalog, ItemPage, Rect, Size } from "../../../plugin-api"
@@ -21,6 +22,7 @@ import {
   wrapRich,
 } from "../../base"
 import { BAR_SHIFT, BAR_W, type Bar, barEdges, barsOf } from "./activation"
+import { type Figure, figureSize } from "./figure"
 import { NUMBERS } from "./settings"
 import {
   type Arrow,
@@ -46,6 +48,7 @@ const NAME_LINES = 3 // 名前の箱の最大の行の数（超えた分は … 
 const NAME_MIN_W = 72
 const NAME_PAD_X = 12
 const NAME_PAD_Y = 8
+const FIGURE_PAD_X = 4 // 絵の下の名前の、左右の余白
 export const ICON_W = 18
 const ICON_GAP = 6
 const COLUMN_GAP = 24 // 隣り合う名前の箱の間
@@ -74,6 +77,8 @@ export interface LaidHead extends Rect {
   id: string
   cx: number // 縦の線の位置
   lines: RichLine[]
+  text: Rect // 名前を書く所
+  figure?: { of: Figure; rect: Rect } // 箱の代わりに描く絵
   truncated: boolean // 名前が … で切れているか
   icon?: string
   color?: string
@@ -138,17 +143,31 @@ const wrapped = (caption: string, width: number, font: typeof FONT | typeof NAME
 const charsWidth = (chars: number, font: typeof FONT | typeof NAME_FONT = FONT) =>
   textWidth(FULL_WIDTH.repeat(chars), font)
 
-function headSize(l: Lifeline): { w: number; h: number; lines: RichLine[]; truncated: boolean } {
+function headSize(
+  l: Lifeline,
+  sizeOf: LayoutOptions["figureSize"],
+): { w: number; h: number; lines: RichLine[]; truncated: boolean; figure?: { of: Figure; size: Size } } {
   const width = charsWidth(NAME_CHARS, NAME_FONT)
   const t = wrapped(l.caption, width, NAME_FONT)
   const lines = clampRich(t.lines, NAME_LINES, width, NAME_FONT)
   const w = Math.ceil(Math.max(...lines.map(line => richWidth(line, NAME_FONT))))
+  const truncated = t.lines.length > lines.length
+  if (l.figure) {
+    const size = sizeOf(l.figure)
+    return {
+      w: Math.max(size.w, w + FIGURE_PAD_X * 2),
+      h: size.h + lines.length * LINE,
+      lines,
+      truncated,
+      figure: { of: l.figure, size },
+    }
+  }
   const icon = l.icon === undefined ? 0 : ICON_W + ICON_GAP
   return {
     w: Math.max(NAME_MIN_W, w + icon + NAME_PAD_X * 2),
     h: lines.length * LINE + NAME_PAD_Y * 2,
     lines,
-    truncated: t.lines.length > lines.length,
+    truncated,
   }
 }
 
@@ -171,6 +190,7 @@ export interface LayoutOptions {
   paper: Size
   grow: GrowSides | typeof NO_GROW
   numbers: boolean
+  figureSize: (figure: Figure) => Size // 箱の代わりの絵の大きさ
   // 改ページ: 印刷区画の境目をまたぐ行を送る。repeat なら、送った先の頭に名前の箱の場所を空ける
   breaks?: { repeat: boolean }
 }
@@ -232,8 +252,11 @@ function columns(
   return { xs, right, side, width: right + side * 2, max }
 }
 
-export function layoutSequence(data: Sequence, { paper, grow, numbers, breaks }: LayoutOptions): SequenceLayout {
-  const sizes = data.lifelines.map(headSize)
+export function layoutSequence(
+  data: Sequence,
+  { paper, grow, numbers, figureSize, breaks }: LayoutOptions,
+): SequenceLayout {
+  const sizes = data.lifelines.map(l => headSize(l, figureSize))
   const order = numbers ? arrowNumbers(data.steps) : new Map<string, number>()
   const captions = new Map(
     flatSteps(data.steps).flatMap(s =>
@@ -251,16 +274,20 @@ export function layoutSequence(data: Sequence, { paper, grow, numbers, breaks }:
   const left = MARGIN + cols.side + Math.max(0, (room - cols.width) / 2)
   const right = left + cols.right
   const headH = Math.max(...sizes.map(s => s.h))
+  const boxH = Math.max(0, ...sizes.map(s => (s.figure ? 0 : s.h)))
   const heads: LaidHead[] = data.lifelines.map((l, i) => {
-    const s = sizes[i] ?? { w: 0, h: 0, lines: [], truncated: false }
+    const s: ReturnType<typeof headSize> = sizes[i] ?? { w: 0, h: 0, lines: [], truncated: false }
     const cx = left + (cols.xs[i] ?? 0)
+    const h = s.figure ? s.h : boxH
+    const y = MARGIN + headH - h
+    const box = { x: cx - s.w / 2, y, w: s.w, h }
+    const pic = s.figure?.size
     return {
       id: l.id,
       cx,
-      x: cx - s.w / 2,
-      y: MARGIN,
-      w: s.w,
-      h: headH,
+      ...box,
+      text: pic ? { ...box, y: y + pic.h, h: h - pic.h } : box,
+      ...(s.figure && pic ? { figure: { of: s.figure.of, rect: { x: cx - pic.w / 2, y, ...pic } } } : {}),
       lines: s.lines,
       truncated: s.truncated,
       ...(l.icon === undefined ? {} : { icon: l.icon }),
@@ -441,6 +468,7 @@ export function laidPage(
     paper: paperSize(catalog, page),
     grow: on.grow,
     numbers: on.setting(NUMBERS),
+    figureSize: figure => figureSize(catalog, figure),
     ...(on.breaks ? { breaks: on.breaks } : {}),
   })
 }

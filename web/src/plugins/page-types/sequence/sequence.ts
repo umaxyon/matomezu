@@ -2,7 +2,8 @@
 // 位置は持たず、並びから決める（layout.ts）。紙に置けるアイテムは無い。番号を振るか・印刷の 2 枚目からも名前の箱を描くかは、ページの設定の項目（settings.ts）
 
 import { z } from "zod"
-import { DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
+import { SHOWN_KINDS } from "../../../plugin-api"
+import { ART_TOKENS, DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
 import { sequenceAiBrokenWords, sequenceAiColors, sequenceAiTruncated } from "./ai"
 import { LOGIN_EXAMPLE, ORDER_EXAMPLE } from "./examples"
 import { overflowOf } from "./fit"
@@ -43,6 +44,14 @@ export const SEQUENCE_CONTEXT = kit.name("sequence-context")
 export const LIFELINE_CONTEXT = kit.name("lifeline-context")
 export const STEP_CONTEXT = kit.name("step-context")
 
+// ライフラインの名前を、箱で描くか、上に絵・下に名前の形で描くか
+export const LIFELINE_FIGURE_DIALOG = kit.defineDialogWith<{ page: string; lifeline: string }>()({
+  id: "lifeline-figure",
+  title: "Box or picture",
+  content: a => ({ kind: SHOWN_KINDS.item, id: a.lifeline, page: a.page }),
+  edits: a => [a.lifeline],
+})
+
 // 名前の箱の塗りのテーマキー（色を選ぶときの「なし」の色）
 export const NAME_FILL = { id: kit.name("sequence-name-fill"), fallback: "fill" } as const
 
@@ -80,6 +89,7 @@ export const SEQUENCE = kit.definePageType({
   theme: "@matomezu/base:standard",
   themeTypes: [DIAGRAM_THEME_TYPE],
   presentation: SEQUENCE_PRESENTATION.id,
+  borrowedTokens: ART_TOKENS.map(t => t.id), // 名前の箱の代わりに描く、シェイプの絵の色
   tokens: [
     NAME_FILL,
     { id: "sequence-name-text", fallback: "text" },

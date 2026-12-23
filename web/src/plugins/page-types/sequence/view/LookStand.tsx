@@ -62,39 +62,41 @@ export function LookStand({
   }, [setEditing])
 
   return (
-    <Stand anchor={lifeline.id} label={t("Icon and color")}>
+    <Stand anchor={lifeline.id} label={t(lifeline.figure ? "Color" : "Icon and color")}>
       <div ref={ref} className={styles.panel}>
-        <div className={styles.row}>
-          {enumValuesOf(catalog, LIFELINE_ICON_ID).map(v => {
-            return (
-              <button
-                key={v.id}
-                type="button"
-                className={styles.icon}
-                aria-label={tr(v.title)}
-                title={tr(v.title)}
-                aria-pressed={lifeline.icon === v.id}
-                disabled={!allowed}
-                onClick={() => write({ icon: v.id })}
-              >
-                {pictureOf(v.id)}
-              </button>
-            )
-          })}
-          <button
-            type="button"
-            className={styles.icon}
-            aria-label={t("No icon")}
-            title={t("No icon")}
-            aria-pressed={lifeline.icon === undefined}
-            disabled={!allowed}
-            onClick={() => write({ icon: null })}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6 12H18" fill="none" stroke="currentColor" strokeWidth="2" />
-            </svg>
-          </button>
-        </div>
+        {!lifeline.figure && (
+          <div className={styles.row}>
+            {enumValuesOf(catalog, LIFELINE_ICON_ID).map(v => {
+              return (
+                <button
+                  key={v.id}
+                  type="button"
+                  className={styles.icon}
+                  aria-label={tr(v.title)}
+                  title={tr(v.title)}
+                  aria-pressed={lifeline.icon === v.id}
+                  disabled={!allowed}
+                  onClick={() => write({ icon: v.id })}
+                >
+                  {pictureOf(v.id)}
+                </button>
+              )
+            })}
+            <button
+              type="button"
+              className={styles.icon}
+              aria-label={t("No icon")}
+              title={t("No icon")}
+              aria-pressed={lifeline.icon === undefined}
+              disabled={!allowed}
+              onClick={() => write({ icon: null })}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 12H18" fill="none" stroke="currentColor" strokeWidth="2" />
+              </svg>
+            </button>
+          </div>
+        )}
         <div className={styles.row}>
           {swatches.palette.map(s => (
             <button

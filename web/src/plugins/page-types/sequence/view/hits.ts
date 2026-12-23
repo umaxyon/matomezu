@@ -49,7 +49,7 @@ export function hitsOf(laid: SequenceLayout): Hit[] {
     ...laid.remarks.map(
       (r): Hit => ({ id: r.id, kind: "step", rect: box(r), text: { ...wide(box(r)) }, align: "center" }),
     ),
-    ...laid.heads.map((h): Hit => ({ id: h.id, kind: "lifeline", rect: box(h), text: wide(box(h)), align: "center" })),
+    ...laid.heads.map((h): Hit => ({ id: h.id, kind: "lifeline", rect: box(h), text: wide(h.text), align: "center" })),
   ]
 }
 

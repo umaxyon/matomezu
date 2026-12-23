@@ -145,3 +145,38 @@ test("ページを複製すると、中の id が振り直され、from・to も
   expect(arrows).toHaveLength(2)
   for (const a of arrows) expect([own.has(a.from), own.has(a.to)]).toEqual([true, true])
 })
+
+test("ライフラインは、シェイプの絵かサービスアイコンの下に名前を描く形にでき、null で箱に戻る。色と箱の絵は残る。無い絵は断る", () => {
+  const { act, data } = made()
+  const [u] = data().lifelines
+  const icon = "@matomezu/sequence:lifeline-icon-person"
+  const person = { shape: "@matomezu/art:shape-person" }
+  const change = (args: object) => act("lifeline-update", { lifeline: u!.id, ...args })
+  expect(change({ icon, color: "#336699" })).toMatchObject({ ok: true })
+  expect(change({ figure: person })).toMatchObject({ ok: true })
+  expect(data().lifelines[0]).toMatchObject({ icon, color: "#336699", figure: person })
+  expect(change({ caption: "客" })).toMatchObject({ ok: true })
+  expect(data().lifelines[0]?.figure).toEqual(person)
+  const service = { serviceIcon: "@matomezu/aws-icons:lambda" }
+  expect(change({ figure: service })).toMatchObject({ ok: true })
+  expect(data().lifelines[0]?.figure).toEqual(service)
+  for (const figure of [
+    { shape: "@matomezu/art:shape-none" },
+    { shape: "@matomezu/box:shape-box" },
+    { shape: "@matomezu/service-icon:shape-service-icon" }, // 絵を選ばないと置けないシェイプ
+    { serviceIcon: "@matomezu/aws-icons:none" },
+  ])
+    refusal(change({ figure }))
+  refusal(act("lifeline-add", { caption: "x", figure: { shape: "none" } }))
+  expect(change({ figure: null })).toMatchObject({ ok: true })
+  expect(data().lifelines[0]).toEqual({ id: u!.id, caption: "客", icon, color: "#336699" })
+})
+
+test("作るときも絵を選べる。無い絵は断る", () => {
+  const store = newStore()
+  const drawn = (figure: object) => add(store, { lifelines: [{ key: "u", caption: "u", figure }] })
+  refusal(drawn({ shape: "none" }))
+  refusal(drawn({ serviceIcon: "none" }))
+  expect(drawn({ shape: "@matomezu/art:shape-db" })).toMatchObject({ ok: true })
+  expect(dataOf(store, pages(store)[0]!.id).lifelines[0]?.figure).toEqual({ shape: "@matomezu/art:shape-db" })
+})
