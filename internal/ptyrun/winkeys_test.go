@@ -51,17 +51,21 @@ func TestWinKeys(t *testing.T) {
 	}
 }
 
-// 1 字ずつのキーで届いた貼り付けの括弧も、貼り付けとして読む
-func TestWinKeysPaste(t *testing.T) {
+// 1 字ずつになって届いた列（矢印・貼り付けの括弧）は、元の列に戻す
+func TestJoinChars(t *testing.T) {
 	var in strings.Builder
-	for _, r := range "\x1b[200~x\ny\x1b[201~" {
+	for _, r := range "\x1b[B\x1b[200~xy\x1b[201~" {
 		in.WriteString("\x1b[0;0;")
 		in.WriteString(itoa(int(r)))
 		in.WriteString(";1;0;1_")
 	}
-	var k winKeys
-	if got := string(k.plain([]byte(in.String()))); got != "\x1b[200~x\ny\x1b[201~" {
+	if got := string(joinChars([]byte(in.String()))); got != "\x1b[B\x1b[200~xy\x1b[201~" {
 		t.Errorf("%q", got)
+	}
+	for _, same := range []string{"\x1b[27;1;27;1;0;1_", "\x1b[0;0;26085;1;0;1_", "\x1b[65;30;97;1;0;1_"} {
+		if got := string(joinChars([]byte(same))); got != same {
+			t.Errorf("%q became %q", same, got)
+		}
 	}
 }
 
@@ -146,5 +150,26 @@ func waitFor(t *testing.T, ok func() bool) {
 		if time.Now().After(end) {
 			t.Fatal("timed out")
 		}
+	}
+}
+
+// 切れて届いたキーの列はつなぎ、Esc だけのキーは少し待ってからそのまま渡す
+func TestWholeKeys(t *testing.T) {
+	chunks := make(chan []byte, 6)
+	for _, s := range []string{"\x1b", "[4", "0;80;0;1;256;1_", "\x1b[0;0;27;1;0;1_", "\x1b[0;0;91;1;0;1_\x1b[0;0;66;1;0;1_", "a"} {
+		chunks <- []byte(s)
+	}
+	for _, want := range []string{"\x1b[40;80;0;1;256;1_", "\x1b[B", "a"} {
+		if got, ok := wholeKeys(chunks); !ok || string(got) != want {
+			t.Errorf("%q, %v, want %q", got, ok, want)
+		}
+	}
+	chunks <- []byte("\x1b")
+	if got, ok := wholeKeys(chunks); !ok || string(got) != "\x1b" {
+		t.Errorf("Esc alone: %q, %v", got, ok)
+	}
+	close(chunks)
+	if _, ok := wholeKeys(chunks); ok {
+		t.Error("read after the end")
 	}
 }
