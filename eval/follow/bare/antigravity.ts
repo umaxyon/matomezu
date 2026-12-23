@@ -1,5 +1,5 @@
 // Antigravity CLI の接続試験。既定のモデルは SessionStart の modelName で確認する。
-import { cpSync, mkdirSync, symlinkSync, readdirSync, existsSync } from "node:fs"
+import { cpSync, mkdirSync, readdirSync, existsSync } from "node:fs"
 import { homedir } from "node:os"
 import { join, resolve } from "node:path"
 
@@ -18,7 +18,7 @@ export function isolateAgy(lab: Lab) {
   mkdirSync(join(home, ".config/antigravity"), { recursive: true })
   cpSync(join(homedir(), ".config/antigravity/credential-user-scope"), join(home, ".config/antigravity/credential-user-scope"))
   for (const auth of ["antigravity-cli/antigravity-oauth-token-unified", "antigravity-cli/antigravity-oauth-token", "jetski-standalone-oauth-token-unified"])
-    symlinkSync(join(homedir(), ".gemini", auth), join(root, auth))
+    if (existsSync(join(homedir(), ".gemini", auth))) cpSync(join(homedir(), ".gemini", auth), join(root, auth))
   const env = { ...lab.env, HOME: home }
   return { ...lab, env }
 }
@@ -57,4 +57,9 @@ export function agyKey(screen: string, work: string) {
   if (screen.includes(work) && screen.includes("> Yes, I trust this folder")) return "Enter"
   if (/^matomezu_matomezu\/[a-z_]+\s*$/m.test(screen) && screen.includes("Allow calling this tool?") && screen.includes("> 1. Yes, allow tool call")) return "Enter"
   return ""
+}
+
+// 主会話では effort 込み、現行のフックではモデルと effort が別々に届く。
+export function agyMatches(requested: string, reported?: string, effort?: string) {
+  return !!reported && (effort ? reported + "-" + effort === requested : reported === requested)
 }
