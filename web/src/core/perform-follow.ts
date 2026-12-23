@@ -34,7 +34,7 @@ import { REMOVED, type RecordChange } from "./records"
 
 // アノテーションの変わった結果 done の、変わった所ごとの付いている所 on と、行う前の並び was と後の並び now（状態 world は行う前）。ページ・レコード・ブックの物を同じ形にする
 type AnnotationsDone = Pick<Extract<PerformedIn, { ok: true }>, "annotations" | "recordAnnotations" | "bookAnnotations">
-function changedPlaces(
+export function changedPlaces(
   world: World,
   done: AnnotationsDone,
 ): { on: AnnotatedOn; was: readonly Annotation[]; now: readonly Annotation[] }[] {
