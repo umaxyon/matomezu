@@ -236,29 +236,31 @@ type WorktreeSide struct {
 	Branch   string `json:"branch,omitempty"`
 }
 
-// WorktreeNudge は、ワークルームの参加者 editor が、参加者 other の居る worktree を編集したときに、それぞれへ送る文（送らない側は空）と、文を書いたプラグイン plugin。
+// WorktreeNotices は、worktree 重複通知の、それぞれへ送る文（送らない側は空）と、文を書いたプラグイン Plugin。
+// 編集したのがサブエージェントなら、Editor はそのサブエージェントに、Conversation は親の会話に送る
+type WorktreeNotices struct {
+	Plugin       string `json:"plugin"`
+	Editor       string `json:"editor"`
+	Conversation string `json:"conversation"`
+	Other        string `json:"other"`
+}
+
+// WorktreeNudge は、ワークルームの参加者 editor が、参加者 other の居る worktree を編集したときに送る文。
 // 作業はレコードから決まるので、レコードを引く口 src を渡す
-func (e *Engine) WorktreeNudge(editor, other WorktreeSide, src Source) (toEditor, toOther, plugin string, err error) {
+func (e *Engine) WorktreeNudge(editor, other WorktreeSide, src Source) (got WorktreeNotices, err error) {
 	a, err := json.Marshal(editor)
 	if err != nil {
-		return "", "", "", err
+		return got, err
 	}
 	b, err := json.Marshal(other)
 	if err != nil {
-		return "", "", "", err
+		return got, err
 	}
 	defer e.lock(&err)()
 	e.source = src
 	defer func() { e.source = nil }()
-	var got struct {
-		Plugin string `json:"plugin"`
-		Editor string `json:"editor"`
-		Other  string `json:"other"`
-	}
-	if err := json.Unmarshal([]byte(e.worktreeNudge(string(a), string(b))), &got); err != nil {
-		return "", "", "", err
-	}
-	return got.Editor, got.Other, got.Plugin, nil
+	err = json.Unmarshal([]byte(e.worktreeNudge(string(a), string(b))), &got)
+	return got, err
 }
 
 // WorkroomGoOnNudge は、ターンを終えようとするワークルーム workroom の参加者に、今の作業を続けるよう促すか（促すなら、その AI に渡す文 notice と、

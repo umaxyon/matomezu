@@ -299,10 +299,12 @@ export interface WorktreeSide {
   readonly branch?: string
 }
 
-// worktree 重複通知の答え: 編集した側 editor と、その worktree に居る側 other のそれぞれに送る文（送らない側は無い）。文を書いたプラグインは plugin
+// worktree 重複通知の答え: 編集した側 editor と、その worktree に居る側 other のそれぞれに送る文（送らない側は無い）。文を書いたプラグインは plugin。
+// 編集したのがサブエージェントなら、editor はそのサブエージェントに、conversation は親の会話に送る
 export interface WorktreeNudgeAnswer {
   readonly plugin: string
   readonly editor?: string
+  readonly conversation?: string
   readonly other?: string
 }
 
@@ -324,7 +326,9 @@ export function worktreeNudgeFrom(
   }
   return {
     plugin: kit.id,
-    ...(allowed(editor) ? { editor: worktreeEditorNoticeOf(other) } : {}),
+    ...(allowed(editor)
+      ? { editor: worktreeEditorNoticeOf(other), conversation: worktreeConversationNoticeOf(other) }
+      : {}),
     ...(allowed(other) ? { other: worktreeOtherNoticeOf(editor) } : {}),
   }
 }
@@ -339,6 +343,13 @@ const worktreeEditorNoticeOf = (other: WorktreeSide): string =>
   `You are editing files in a Git worktree where the ${worktreeSideOf(other)} is working too. ` +
   "Before you go on editing there, ask that AI with send_message whether it edits the same worktree, and agree on who edits which files. " +
   "If it only reads or consults there, go on. matomezu does not stop your edits and tells you this once for that AI."
+
+// worktree 重複通知の、サブエージェントが編集した会話への文（サブエージェントには worktreeEditorNoticeOf を渡してある。相手の返事は、サブエージェントでなく会話に届く）
+const worktreeConversationNoticeOf = (other: WorktreeSide): string =>
+  `Your subagent is editing files in a Git worktree where the ${worktreeSideOf(other)} is working too. ` +
+  "The subagent was told to ask that AI with send_message, but the answer comes to you, not to the subagent: " +
+  "agree with that AI on who edits which files, and tell your subagent. " +
+  "If that AI only reads or consults there, go on. matomezu does not stop the edits and tells you this once for that AI."
 
 // worktree 重複通知の、その worktree に居る側への文（editor は編集した側）
 const worktreeOtherNoticeOf = (editor: WorktreeSide): string =>
