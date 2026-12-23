@@ -117,11 +117,12 @@ test("許す・断る・確かめるのは利用者だけ。頼んだ AI も、�
   x.ask(x.lanePrompt("新しい文"))
   for (const actor of [ai(x.a), ai(x.b), AI_NOT_JOINED, PAIRED_HOST, VISITOR]) {
     const { asked } = x.mail().props
-    expect(x.act(actor, B("proposal-check"), { change: asked }, x.on())).toMatchObject({ ok: false })
-    expect(x.act(actor, asked.action, asked.args, asked.on as never)).toMatchObject({ ok: false })
-    expect(x.settle({ outcome: "applied" }, actor)).toMatchObject({ ok: false })
-    expect(x.settle({ outcome: "declined" }, actor)).toMatchObject({ ok: false })
-    expect(x.allow(actor)).toMatchObject({ ok: false })
+    const denied = { ok: false, reason: "not-allowed" }
+    expect(x.act(actor, B("proposal-check"), { change: asked }, x.on())).toMatchObject(denied)
+    expect(x.act(actor, asked.action, asked.args, asked.on as never)).toMatchObject(denied)
+    expect(x.settle({ outcome: "applied" }, actor)).toMatchObject(denied)
+    expect(x.settle({ outcome: "declined" }, actor)).toMatchObject(denied)
+    expect(x.allow(actor)).toMatchObject(denied)
   }
   expect(x.promptNow()).toBe(before)
   expect(x.mail().props.appliedAt).toBeUndefined()
@@ -202,6 +203,21 @@ test("ワークフローで頼めるのはプロンプトの文だけ。守り�
   expect(x.mail().props.proposed).toMatchObject([{ after: { text: "頼む文" } }])
   expect(x.allow()).toMatchObject({ ok: true })
   expect({ ...settings(), prompts: [] }).toEqual({ ...before, prompts: [] })
+  expect(settings().prompts.map(p => p.text)).toEqual(["頼む文"])
+  // AI の種類ごとの文は、その対象を見せ、ほかの文を変えない。text null は、いま渡っている共通の文に戻る
+  const target = { program: "Claude" }
+  expect(save({ ...scene, target, text: "Claude の文" })).toMatchObject({ ok: true })
+  expect(x.mail().props.proposed).toMatchObject([{ before: { text: "頼む文" }, after: { text: "Claude の文" } }])
+  expect(JSON.stringify(x.mail().props.proposed[0]?.where)).toContain('"Claude"')
+  expect(x.allow()).toMatchObject({ ok: true })
+  expect(
+    settings()
+      .prompts.map(p => p.text)
+      .sort(),
+  ).toEqual(["Claude の文", "頼む文"].sort())
+  expect(save({ ...scene, target, text: null })).toMatchObject({ ok: true })
+  expect(x.mail().props.proposed).toMatchObject([{ before: { text: "Claude の文" }, after: { text: "頼む文" } }])
+  expect(x.allow()).toMatchObject({ ok: true })
   expect(settings().prompts.map(p => p.text)).toEqual(["頼む文"])
   // 全プロジェクト共通の場面は、共通と見せる
   expect(save({ ...scene, scene: "note" })).toMatchObject({ ok: true })
@@ -328,4 +344,55 @@ test("proposable を、利用者だけでない物・窓だけの物・レコー
   const tone = CORE_CATALOG.userSettings.get("@matomezu/emoji:skin-tone")!
   const settings = new Map([[tone.id, { ...tone, userOnly: undefined }]]) as unknown as CoreCatalog["userSettings"]
   expect(codes({ ...CORE_CATALOG, userSettings: settings })).toEqual([["E462", { id: tone.id }]])
+})
+
+const MAILS = 200 // 郵便箱の上限
+test("常駐の口（engine）でも、利用者が決めると、頼んだ AI のワークルームへ常駐メッセージが出る。AI 自身の次の郵便で押し出されても出る", () => {
+  const x = setup()
+  x.ask(x.lanePrompt("新しい文"))
+  const engine = globalThis as unknown as { matomezuPerform(input: string): string }
+  const perform = (actions: object[], over: object = {}) =>
+    JSON.parse(
+      engine.matomezuPerform(
+        JSON.stringify({
+          actions: actions.map(a => ({ ...a, now: "2026-12-07T01:00:00.000Z" })),
+          settings: x.now().settings,
+          records: x.now().records,
+          counters: x.now().counters,
+          ...over,
+        }),
+      ),
+    )
+  const settled = perform([{ action: B("proposal-settle"), args: { outcome: "declined" }, on: x.on() }])
+  expect(settled).toMatchObject({ ok: true, hostMessages: [{ workroom: x.b }] })
+  expect(settled.hostMessages[0].text).toContain("The user declined")
+
+  // 郵便箱がいっぱいのとき、同じ AI が郵便を足すと、いちばん古いこの郵便が消える
+  const { id } = x.mail()
+  const full = Object.fromEntries(
+    Array.from({ length: MAILS }, (_, i) => [
+      `m${i}`,
+      {
+        id: `m${i}`,
+        mail: B("letter"),
+        from: "x",
+        sentAt: "2026-12-07T00:00:00.000Z",
+        order: i + 2,
+        senderKind: "ai",
+        props: { title: "t", body: "b" },
+      },
+    ]),
+  )
+  // 上限で消えるのは、見た郵便の古い物から
+  const seen = { ...x.mail(), seenAt: "2026-12-07T00:30:00.000Z" }
+  const records = { ...x.now().records, [B("mail")]: { ...full, [id]: seen } }
+  const change = x.lanePrompt("別の文")
+  const pushed = perform([{ action: B("proposal-ask"), args: { from: "b", title: "次", body: "理由", change } }], {
+    records,
+    counters: { ...x.now().counters, [B("mail")]: { mail: MAILS + 5 } },
+    actor: { kind: "ai", workroom: x.b },
+  })
+  expect(pushed).toMatchObject({ ok: true })
+  expect(JSON.stringify(pushed)).toContain(id)
+  expect(JSON.stringify(pushed)).toContain("was removed from the mailbox before the user decided")
 })

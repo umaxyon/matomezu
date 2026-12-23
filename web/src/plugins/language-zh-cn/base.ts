@@ -1302,7 +1302,7 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Ask to allow a change": "请求允许更改",
   "@matomezu/base:Check a change to allow": "检查要允许的更改",
   "@matomezu/base:Why the AI asks": "AI 写的理由",
-  "@matomezu/base:What changes": "更改之处",
+  "@matomezu/base:What changes": "更改之处（由 matomezu 与当前值比较得出）",
   "@matomezu/base:Empty value": "（空）",
   "@matomezu/base:Switched on": "开",
   "@matomezu/base:Switched off": "关",

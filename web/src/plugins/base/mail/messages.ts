@@ -21,7 +21,10 @@ export const MAIL_MESSAGES = defineMessages({
   "Ask to allow a change": { en: "Ask to allow a change", ja: "変更の許しを求める" },
   "Check a change to allow": { en: "Check a change to allow", ja: "許す変更を確かめる" },
   "Why the AI asks": { en: "Reason written by the AI", ja: "AI が書いた理由" },
-  "What changes": { en: "What changes", ja: "変わる所" },
+  "What changes": {
+    en: "What changes (compared by matomezu with what is there now)",
+    ja: "変わる所（matomezu が今の値と比べて出す）",
+  },
   "Empty value": { en: "(None)", ja: "（なし）" },
   "Switched on": { en: "On", ja: "オン" },
   "Switched off": { en: "Off", ja: "オフ" },

@@ -4,6 +4,7 @@
 import { useState } from "react"
 import { hunksOf } from "../../../core/patch"
 import { useMessages, useT } from "../../../ui/i18n"
+import { useUnfinishedText } from "../../../ui/unfinished-hooks"
 import { useActions, useAllowedOn, useCoreCatalog, useSettings } from "../../../ui/view-hooks"
 import { ActionButton, controlClass } from "../dialog-host/FormParts"
 import { kit } from "../kit"
@@ -17,6 +18,7 @@ import type { ProposedChange, ProposedText } from "./proposable"
 import { PROPOSAL_CHANGED, PROPOSAL_OUTDATED, PROPOSAL_SETTLE } from "./proposal"
 import { type AskProps, askOutdated, DECLINE_REASON_MAX } from "./proposal-props"
 import type { MailActionsProps } from "./slots"
+import { MAIL } from "./subject"
 
 export function AskActions({ mail, props }: MailActionsProps & { props: AskProps }) {
   const t = useMessages(kit)
@@ -93,7 +95,9 @@ function Decide({ mail, props }: MailActionsProps & { props: AskProps }) {
   const t = useMessages(kit)
   const actions = useActions()
   const catalog = useCoreCatalog()
-  const [reason, setReason] = useState("")
+  // 書きかけ置き場にも預ける（読み直しても、同じ郵便を開くと戻る）
+  const at = { on: { record: { kind: MAIL.id, id: mail.id } }, form: "decline-reason" }
+  const [reason, setReason, settleReason] = useUnfinishedText(kit, at, "")
   const [asking, setAsking] = useState(false)
   const { action, args, on } = props.asked
   const applicable = useAllowedOn(action as never, args as never, on as never).ok
@@ -122,7 +126,7 @@ function Decide({ mail, props }: MailActionsProps & { props: AskProps }) {
     const ran = checked.ok ? actions.performById(action, args, on) : checked
     const done = ran.ok ? await actions.performConfirmed(PROPOSAL_SETTLE.id, { outcome: "applied" }, target) : ran
     setAsking(false)
-    if (done.ok) return
+    if (done.ok) return settleReason()
     if (done.reason === "being-edited") {
       actions.showToast({
         kind: "warn",
@@ -142,7 +146,12 @@ function Decide({ mail, props }: MailActionsProps & { props: AskProps }) {
   }
   const decline = () => {
     const written = reason.trim()
-    actions.perform(PROPOSAL_SETTLE.id, { outcome: "declined", ...(written ? { reason: written } : {}) }, target)
+    const done = actions.perform(
+      PROPOSAL_SETTLE.id,
+      { outcome: "declined", ...(written ? { reason: written } : {}) },
+      target,
+    )
+    if (done.ok) settleReason()
   }
   return (
     <div className={styles.decide}>
