@@ -161,6 +161,14 @@ func runSocket() string {
 	return ptyrun.FindSocket(dir, func() []int { return ancestorPIDs(os.Getpid(), osProcTable) })
 }
 
+// typedMost は、このプロセスの渡す起こす知らせの字数の上限（matomezu run の疑似端末に打つときだけの物。0 は上限なし）
+func typedMost() int {
+	if runSocket() == "" {
+		return 0
+	}
+	return ptyrun.MaxNotice
+}
+
 // ancestorPIDs は、プロセス self の親たち（近い順）。親が子より後に起動した（プロセス id が使い回された）所で止める
 func ancestorPIDs(self int, table procTable) []int {
 	pids, _ := ancestry(self, table)
