@@ -2,6 +2,7 @@
 // 訳語は terms.md の対訳表にそろえる。訳す先ごとの表は鍵が重ならない（1 つの鍵は 1 つの表にだけある）
 import type { MessageKey } from "../../plugin-api"
 import { DE_ART } from "./art"
+import { DE_AWS_ICONS } from "./aws-icons"
 import { DE_BASE } from "./base"
 import { DE_BOX } from "./box"
 import { DE_BUNDLED_IMAGE } from "./bundled-image"
@@ -27,6 +28,7 @@ import { DE_QUESTION } from "./question"
 import { DE_RATING } from "./rating"
 import { DE_RELEASE_NOTES } from "./release-notes"
 import { DE_SCRAP } from "./scrap"
+import { DE_SERVICE_ICON } from "./service-icon"
 import { DE_SHAPE } from "./shape"
 import { DE_SLIDE } from "./slide"
 import { DE_SLIDE_PAGE } from "./slide-page"
@@ -48,6 +50,8 @@ export const DE_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
   ...DE_CLASS_ER,
   ...DE_SHAPE,
   ...DE_ART,
+  ...DE_SERVICE_ICON,
+  ...DE_AWS_ICONS,
   ...DE_RATING,
   ...DE_SCRAP,
   ...DE_SLIDE,
