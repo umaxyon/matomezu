@@ -2,7 +2,10 @@
 import { execFile, spawn } from "node:child_process"
 import { accessSync, constants, existsSync } from "node:fs"
 import { delimiter, dirname, join } from "node:path"
+import { createInterface } from "node:readline"
 import { fileURLToPath } from "node:url"
+import { newClears } from "./clear"
+import { type ClearData, EXECUTION_ENDED, SUCCEEDED } from "./names"
 import { newSeen, offscreenOf, type Seen } from "./offscreen"
 import { newReplaced, type Replaced, replacesOf } from "./replaced"
 
@@ -30,7 +33,9 @@ export type Matomezu = { bin: string; root?: string; home?: string }
 export const ignore = () => {}
 
 // opencode のサーバーのプロセスに 1 つの、matomezu ごとの watch
-type Watch = { child?: WatchChild; users: number }
+type Watch = { child?: WatchChild; users: number; clears?: ReturnType<typeof newClears> }
+const watchKey = (m: Matomezu) => `${m.bin}\n${m.home ?? ""}`
+export const clearsOf = (m: Matomezu) => watches().get(watchKey(m))?.clears
 const watches = shared<Watch>("watches")
 
 // shared は、opencode のサーバーのプロセスに 1 つの表 name（フォルダごとの setup は、モジュールを読み直すので globalThis に持つ）
@@ -57,7 +62,13 @@ const executable = (path: string) => {
 }
 
 // 立てた watch のうち、使う所
-export type WatchChild = { exitCode: number | null; signalCode: string | null; kill(): unknown }
+export type WatchChild = {
+  stdin?: NodeJS.WritableStream | null
+  stdout?: NodeJS.ReadableStream | null
+  exitCode: number | null
+  signalCode: string | null
+  kill(): unknown
+}
 
 // Ran は、matomezu を動かした答え: 標準出力 out（失敗・時間切れは空）と、0 でない値で終わったときの訳 failed（標準エラーの最初の行。
 // 時間切れと、起動できなかったときは無い）
@@ -81,7 +92,10 @@ const processes: Processes = {
       child.stdin?.end(input)
     }),
   spawn: (m, args) => {
-    const child = spawn(m.bin, args, { env: envOf(m), stdio: "ignore" })
+    const child = spawn(m.bin, args, {
+      env: { ...envOf(m), MATOMEZU_OPENCODE_CLEAR: "1" },
+      stdio: ["pipe", "pipe", "ignore"],
+    })
     child.on("error", ignore)
     return child
   },
@@ -175,12 +189,17 @@ export const tellMissing = async (session: SessionApi, m: Missing, e: PromptEven
 
 // startWatch は、matomezu m の watch を（無いか止まっていれば）起こし、使う数を 1 つ増やす。返す関数で 1 つ減らし、0 になったら止める
 export const startWatch = (m: Matomezu, p: Processes = processes) => {
-  const key = `${m.bin}\n${m.home ?? ""}`
+  const key = watchKey(m)
   const all = watches()
   const w = all.get(key) ?? { users: 0 }
   all.set(key, w)
   if (w.child === undefined || w.child.exitCode !== null || w.child.signalCode !== null) {
-    w.child = p.spawn(m, ["opencode", "watch", "--host", String(process.pid)])
+    const child = p.spawn(m, ["opencode", "watch", "--host", String(process.pid)])
+    w.child = child
+    child.stdin?.on("error", ignore)
+    const clears = newClears((session, result) => child.stdin?.write(`${JSON.stringify({ session, result })}\n`))
+    w.clears = clears
+    if (child.stdout) createInterface({ input: child.stdout }).on("line", clears.receive)
   }
   w.users++
   let released = false
@@ -297,7 +316,7 @@ const applyEntries = async (session: SessionApi, sessionID: string, answer: Talk
 // JOINED_NONE は、答えの joinedState の、会話に参加者が結ばれていない値（aiwire.JoinedNone と同じ）
 const JOINED_NONE = "none"
 
-// answerTurn は、ターンの始まり turn を matomezu m に知らせ、答えを会話に当てて（文脈の項目・題名・利用者に見せる文）、このモデルの呼び出しに足す文を返す
+// answerTurn は、ターンの始まり turn を matomezu m に知らせ、答えを会話に当てて（文脈の項目・題名・利用者に見せる文）、このモデルの呼び出しに足す文と参加の有無を返す
 const answerTurn = async (session: SessionApi, m: Matomezu, say: Say, turn: Turn, p: Processes) => {
   // 待つアノテーションは matomezu が添える。--host は渡さない（matomezu opencode hook prompt）
   const args = ["opencode", "hook", "prompt"]
@@ -310,7 +329,7 @@ const answerTurn = async (session: SessionApi, m: Matomezu, say: Say, turn: Turn
   if (title) await quietly(() => session.update({ sessionID: turn.sessionID, title }))
   const message = answer.message
   if (message) await quietly(() => say(turn.sessionID, message))
-  return texts
+  return { texts, held: answer.joinedState === "held" }
 }
 
 const marked = (metadata: Record<string, unknown> | undefined) => metadata?.[WAKE_KEY] === WAKE_VALUE
@@ -358,7 +377,7 @@ export const sendOffscreen = (s: Seen, p: Processes = processes, now = Date.now(
 
 // startOffscreen は、matomezu m に出ていない会話の集まりを送り始める（使う数を 1 つ増やす。サーバーのプロセスに 1 つのタイマーで見る）。返す関数で 1 つ減らし、0 になったら送らない
 export const startOffscreen = (m: Matomezu, p: Processes = processes) => {
-  const key = `${m.bin}\n${m.home ?? ""}`
+  const key = watchKey(m)
   const all = senders()
   const w = all.get(key) ?? { m, users: 0, at: 0 }
   all.set(key, w)
@@ -430,7 +449,15 @@ export const wokenTurn = async (
   wakes().set(last.id, true)
   if (await isChild(session, e.sessionID)) return
   const prompt = (last.content ?? []).map(c => c.text ?? "").join("")
-  const texts = await answerTurn(session, m, say, { sessionID: e.sessionID, prompt, woken: true }, p)
+  const move = clearsOf(m)?.handoff(last.metadata, prompt)
+  const { texts, held } = await answerTurn(
+    session,
+    m,
+    say,
+    { sessionID: e.sessionID, prompt, woken: true, replaces: move?.from },
+    p,
+  )
+  move?.done(held)
   for (const text of texts) e.system?.push({ type: "text", text })
 }
 
@@ -505,7 +532,7 @@ const rootOf = async (session: SessionApi, sessionID: string) => {
   return sessionID
 }
 
-// toolEdited は、ファイルを編集したツール（e）のあとに、編集先の worktree を matomezu m に知らせ（matomezu opencode hook edit。サブエージェントの会話なら、参加者の結ばれた一番上の会話で）、
+// toolEdited は、ファイルを編集したツール（e）のあとに、編集先の worktree を matomezu m に知らせ（matomezu opencode hook edit。サブエージェントの会話なら、参加者の結ばれた一番上の会話で、サブエージェントの id を添える）、
 // 答えの文を、その会話の次のモデルの呼び出しで渡すよう覚える（opencode には、編集の前に AI へ文を渡す口が無い）。directory は会話を開いたフォルダ
 export const toolEdited = async (
   session: SessionApi,
@@ -516,10 +543,12 @@ export const toolEdited = async (
 ) => {
   const paths = editedPaths(e.tool, e.input)
   if (paths.length === 0 || (e.status !== undefined && e.status !== "completed")) return
+  const root = await rootOf(session, e.sessionID)
+  const subagent = root === e.sessionID ? {} : { agent_id: e.sessionID }
   const ran = await p.run(
     m,
     ["opencode", "hook", "edit"],
-    JSON.stringify({ session_id: await rootOf(session, e.sessionID), cwd: directory, paths }),
+    JSON.stringify({ session_id: root, ...subagent, cwd: directory, paths }),
   )
   if (ran.failed !== undefined) return
   const notice = (readAnswer(ran.out) as { notice?: string }).notice
@@ -558,13 +587,27 @@ export type UsageApi = {
   model: { list(): Promise<{ data: (StepModel & { limit?: { context?: number } })[] }> }
 }
 
-export const watchUsage = async (ctx: UsageApi, m: Matomezu, signal: AbortSignal, p: Processes = processes) => {
+export const watchUsage = async (
+  ctx: UsageApi,
+  m: Matomezu,
+  signal: AbortSignal,
+  p: Processes = processes,
+  offer?: (data: ClearData) => Promise<unknown>,
+) => {
   const active = new Map<string, Step["data"]>()
-  const events = await ctx.event.subscribe({ types: [STEP_STARTED, STEP_ENDED], signal })
+  // v2.3.0 の execution の終わりには location が無い。このフォルダで応答した会話だけを扱う。
+  const answered = new Set<string>()
+  const events = await ctx.event.subscribe({ types: [STEP_STARTED, STEP_ENDED, ...EXECUTION_ENDED], signal })
   for await (const e of events) {
     if (signal.aborted) break
-    if (ctx.location?.directory && e.location?.directory !== ctx.location.directory) continue
     const { sessionID, assistantMessageID, tokens } = e.data
+    if (EXECUTION_ENDED.has(e.type)) {
+      active.delete(sessionID)
+      if (answered.delete(sessionID) && e.type === SUCCEEDED && offer)
+        clearsOf(m)?.ready(sessionID, data => offer(data))
+      continue
+    }
+    if (ctx.location?.directory && e.location?.directory !== ctx.location.directory) continue
     if (e.type === STEP_STARTED) {
       active.set(sessionID, e.data)
       continue
@@ -574,6 +617,7 @@ export const watchUsage = async (ctx: UsageApi, m: Matomezu, signal: AbortSignal
     active.delete(sessionID)
     await quietly(async () => {
       if (await isChild(ctx.session, sessionID)) return
+      answered.add(sessionID)
       const used = tokens ? tokens.input + tokens.output + tokens.reasoning + tokens.cache.read + tokens.cache.write : 0
       const models = await ctx.model.list().catch(() => undefined)
       const model = models?.data.find(x => x.providerID === start.model?.providerID && x.id === start.model.id)

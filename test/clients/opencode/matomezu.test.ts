@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test"
 import { delimiter, join } from "node:path"
+import { PassThrough } from "node:stream"
 import {
+  clearsOf,
   compactedTurn,
   editedPaths,
   envOf,
@@ -381,7 +383,7 @@ describe("worktree 重複通知", () => {
     expect(runs).toEqual([
       {
         args: ["opencode", "hook", "edit"],
-        input: JSON.stringify({ session_id: "parent", cwd: "/w", paths: ["/w/a"] }),
+        input: JSON.stringify({ session_id: "parent", agent_id: "child", cwd: "/w", paths: ["/w/a"] }),
       },
     ])
     const system: unknown[] = []
@@ -389,6 +391,77 @@ describe("worktree 重複通知", () => {
     worktreeTurn({ sessionID: "child", system })
     expect(system).toEqual([{ type: "text", text: "CHECK" }])
   })
+})
+
+test("クリア後の起こす知らせで参加が移らなければ、元の会話へ一度だけ失敗を返す", async () => {
+  for (const answer of ["", '{"joinedState":"none"}', '{"joinedState":"held"}']) {
+    const { p, runs } = fakeProcesses(answer)
+    const stdin = new PassThrough()
+    p.spawn = () => ({ stdin, exitCode: null, signalCode: null, kill() {} })
+    const stop = startWatch(m, p)
+    try {
+      const clears = clearsOf(m)!
+      let request = ""
+      clears.ready("old", async data => {
+        request = data.request
+        clears.claim(data)
+      })
+      clears.receive(JSON.stringify({ mode: "clear", session: "old", text: "next" }))
+      const last = {
+        role: "user",
+        id: crypto.randomUUID(),
+        metadata: { matomezu: "wake", request, from: "old" },
+        content: [{ text: "next" }],
+      }
+      const event = { sessionID: "new", messages: [last] }
+      await wokenTurn(fakeSession().session, m, async () => {}, event, p)
+      expect(runs[0]?.args).toContain("--replaces=old")
+      clears.failed({ sessionID: "old", request })
+      stdin.end()
+      let report = ""
+      for await (const chunk of stdin) report += chunk
+      const rows = report
+        .trim()
+        .split("\n")
+        .map((s: string) => JSON.parse(s).result)
+      expect(rows).toEqual(answer.includes("held") ? ["ready"] : ["ready", "failed"])
+    } finally {
+      stop()
+    }
+  }
+})
+
+test("クリアの準備は同じフォルダで応答した会話の正常終了だけ。終了の知らせにはフォルダがない", async () => {
+  const { p } = fakeProcesses()
+  const stdin = new PassThrough()
+  p.spawn = () => ({ stdin, exitCode: null, signalCode: null, kill() {} })
+  const stop = startWatch(m, p)
+  try {
+    const location = { directory: "/one" }
+    const event = {
+      async subscribe() {
+        return (async function* () {
+          for (const [sessionID, result] of [
+            ["other", "succeeded"],
+            ["interrupted", "interrupted"],
+            ["failed", "failed"],
+            ["own", "succeeded"],
+          ] as const) {
+            const data = { sessionID, assistantMessageID: "a" }
+            const folder = sessionID === "other" ? { directory: "/two" } : location
+            yield { type: "session.step.started", data, location: folder }
+            yield { type: "session.step.ended", data, location: folder }
+            yield { type: `session.execution.${result}`, data }
+          }
+        })()
+      },
+    }
+    const api = { session: fakeSession().session, location, event, model: { list: async () => ({ data: [] }) } }
+    await watchUsage(api, m, new AbortController().signal, p, async () => {})
+    expect(stdin.read()?.toString()).toBe('{"session":"own","result":"ready"}\n')
+  } finally {
+    stop()
+  }
 })
 
 test("opencode は同じ呼び出しの開始と完了を組にし、直近の量とそのモデルの上限を送る", async () => {

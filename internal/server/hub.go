@@ -52,6 +52,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/npmreg"
 	"github.com/umaxyon/matomezu/internal/plugin"
@@ -164,6 +165,7 @@ type Hub struct {
 	wakeLines              map[*wakeLine]struct{}                // AI を起こす知らせの通り道（watch.go）
 	programSessions        map[startedProgram]programSessions    // 起こす知らせの通り道を開いた AI のプログラム → 立てたあとに動かした会話（watch.go。置き場所に残す。wake_kept.go）
 	checksReplies          map[string]bool                       // 参加者の id → 呼び出しの返事に載せた知らせが AI に渡ったかを、フックが確かめると名乗った（replied.go）
+	subagentCalls          []aiwire.SubagentCall                 // フックが知らせた、サブエージェントの呼び出し（古い順。subagent_calls.go）
 	wakeQueue              map[string][]wakeItem                 // 参加者の id → 受け取られるまで持つ、起こす知らせのキュー（watch.go）
 	wakeSeq                int64                                 // 起こす知らせの番号の最後（watch.go）
 	wakeAct                string                                // 今配っている知らせを出したアクションバルクの番号（perform.go が配る間だけ。キューに入れる知らせに付ける。watch.go）

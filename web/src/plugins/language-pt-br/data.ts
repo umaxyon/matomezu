@@ -140,6 +140,8 @@ export const PT_BR_DATA = {
   "@matomezu/data:{n} rows at the bottom": "{n} linhas no final",
   "@matomezu/data:{n} columns on the right": "{n} colunas à direita",
   "@matomezu/data:text after {max} characters in {n} cells": "texto após {max} caracteres em {n} células",
+  "@matomezu/data:The table a chart placed on a drawing is made from":
+    "A tabela que dá origem a um gráfico colocado em um desenho",
   "@matomezu/data:Scores of the options": "Notas das opções",
   "@matomezu/data:The table the radar chart of “Compare options and choose” uses":
     'A tabela usada pelo gráfico de radar de "Comparar opções e escolher"',

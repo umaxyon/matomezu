@@ -737,7 +737,6 @@ export const FR_BASE = {
   "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":
     "Dans un terminal ouvert dans votre dossier de travail, ouvrez {name} avec cette commande",
   "@matomezu/base:Ask the {name} you opened this": "Demandez ceci au {name} que vous avez ouvert",
-  "@matomezu/base:Open {name} in WSL with {command}": "Dans WSL, ouvrez {name} avec {command}",
   "@matomezu/base:Join matomezu": "Rejoins matomezu",
   "@matomezu/base:Accept the join request that arrives on this screen":
     "Acceptez la demande de participation qui arrive sur cet écran",
@@ -1374,4 +1373,19 @@ export const FR_BASE = {
   "@matomezu/base:Last mail of the tour": "Dernier courrier de la visite",
   "@matomezu/base:Open what the mail of the tour points at": "Ouvrir ce que désigne le courrier de la visite",
   "@matomezu/base:Close the work of the tour": "Clôturer le travail de la visite",
+  "@matomezu/base:Ask to allow a change": "Demander l'autorisation d'une modification",
+  "@matomezu/base:Check a change to allow": "Vérifier une modification à autoriser",
+  "@matomezu/base:Why the AI asks": "Raison donnée par l'IA",
+  "@matomezu/base:What happens along with it": "Ce qui se passe en même temps",
+  "@matomezu/base:What changes": "Ce qui change (comparé par matomezu à la valeur actuelle)",
+  "@matomezu/base:Empty value": "(vide)",
+  "@matomezu/base:Switched on": "Activé",
+  "@matomezu/base:Switched off": "Désactivé",
+  "@matomezu/base:Reason to decline a change": "Raison du refus (facultatif, transmise à l'IA)",
+  "@matomezu/base:Decline the change": "Refuser",
+  "@matomezu/base:Allow this change once": "Autoriser cette fois",
+  "@matomezu/base:Change allowed": "Autorisée",
+  "@matomezu/base:Change declined": "Refusée",
+  "@matomezu/base:Allow after finishing the edit": "Autoriser après la fin de la modification",
+  "@matomezu/base:The change was refused": "La modification a été refusée",
 } as const satisfies Partial<Record<MessageKey, string>>

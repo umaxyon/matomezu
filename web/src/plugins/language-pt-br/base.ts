@@ -730,7 +730,6 @@ export const PT_BR_BASE = {
   "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":
     "Em um terminal na pasta em que você trabalha, abra o {name} com este comando",
   "@matomezu/base:Ask the {name} you opened this": "Peça isto ao {name} que você abriu",
-  "@matomezu/base:Open {name} in WSL with {command}": "No WSL, abra o {name} com {command}",
   "@matomezu/base:Join matomezu": "Entre no matomezu",
   "@matomezu/base:Accept the join request that arrives on this screen":
     "Aceite o pedido de entrada que chega nesta tela",
@@ -1358,4 +1357,19 @@ export const PT_BR_BASE = {
   "@matomezu/base:Last mail of the tour": "Última correspondência do tour",
   "@matomezu/base:Open what the mail of the tour points at": "Abrir o que a correspondência do tour indica",
   "@matomezu/base:Close the work of the tour": "Encerrar o trabalho do tour",
+  "@matomezu/base:Ask to allow a change": "Pedir permissão para uma alteração",
+  "@matomezu/base:Check a change to allow": "Verificar uma alteração a permitir",
+  "@matomezu/base:Why the AI asks": "Motivo dado pela IA",
+  "@matomezu/base:What happens along with it": "O que acontece junto",
+  "@matomezu/base:What changes": "O que muda (comparado pelo matomezu com o valor atual)",
+  "@matomezu/base:Empty value": "(vazio)",
+  "@matomezu/base:Switched on": "Ativado",
+  "@matomezu/base:Switched off": "Desativado",
+  "@matomezu/base:Reason to decline a change": "Motivo da recusa (opcional, enviado à IA)",
+  "@matomezu/base:Decline the change": "Recusar",
+  "@matomezu/base:Allow this change once": "Permitir desta vez",
+  "@matomezu/base:Change allowed": "Permitido",
+  "@matomezu/base:Change declined": "Recusado",
+  "@matomezu/base:Allow after finishing the edit": "Permitir após terminar a edição",
+  "@matomezu/base:The change was refused": "A alteração foi recusada",
 } as const satisfies Partial<Record<MessageKey, string>>

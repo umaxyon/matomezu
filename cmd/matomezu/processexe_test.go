@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"slices"
 	"strconv"
 	"testing"
 )
@@ -17,6 +18,16 @@ func TestProcessExecutable(t *testing.T) {
 		t.Fatalf("%q: %v", path, err)
 	}
 	if got := processExecutable("0"); got != "" {
+		t.Fatalf("no such process: %q", got)
+	}
+}
+
+// 自分のプロセスの引数が、渡されたとおりに読め、無いプロセスは空
+func TestProcessArgs(t *testing.T) {
+	if got := processArgs(strconv.Itoa(os.Getpid())); !slices.Equal(got, os.Args) {
+		t.Fatalf("%q, want %q", got, os.Args)
+	}
+	if got := processArgs("0"); len(got) != 0 {
 		t.Fatalf("no such process: %q", got)
 	}
 }

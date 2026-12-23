@@ -6,8 +6,9 @@ import { kit } from "./kit"
 import { FAILURE, RECEIVE, SEND, UNDELIVERED, WORKFLOW_MAIL } from "./mail"
 import { MODELS, REMEMBER } from "./models"
 import { CLOSE_AFTER_OK } from "./permission"
+import { SAVE } from "./save"
 import { EDITS, GIT_DIALOG, TRANSFER_DIALOG } from "./screen"
-import { SAVE, WORKFLOW } from "./settings"
+import { WORKFLOW } from "./settings"
 import { ATTACHMENT, COPY, DISTRIBUTED, IMPORT } from "./transfer"
 export const WORKFLOW_PLUGIN = defineBuiltin(
   kit.plugin({

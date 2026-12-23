@@ -393,6 +393,7 @@ var shortenedPatterns = map[string]bool{
 	"POST /api/ai/reload-due":                 false,
 	"POST /api/ai/handoff-due":                false,
 	"POST /api/ai/model":                      false,
+	"POST /" + aiwire.SubagentCallPath:        false,
 	"POST /api/ai/replied-notices":            false,
 	"POST /api/ai/replied-notices/heard":      false,
 	"POST /api/ai/offscreen":                  false,

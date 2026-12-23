@@ -31,6 +31,9 @@ func worktreeEditNotice(hook hookInput, paths []string, api hookAPI) string {
 		}
 		seen[edit.Local] = true
 		body := map[string]any{"sessionId": hook.SessionID, "host": hook.Host, "hostSpace": hostSpace(hook.Host), "edit": edit}
+		if hook.AgentID != "" {
+			body["subagent"] = hook.AgentID
+		}
 		if atOK {
 			body["at"] = at
 		}

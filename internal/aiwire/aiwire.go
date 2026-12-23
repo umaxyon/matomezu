@@ -17,9 +17,12 @@ const (
 	// CallSessionHeader は、呼び出しが会話の id を運ぶ（プロセスがいくつもの会話を持つことがある）AI のプログラムの MCP が、呼び出しを運んだ会話のセッション id を添えるヘッダ（_meta にあるときだけ。
 	// 常駐は、呼び出しの参加者をその会話に結ばれた参加者に限る: 参加の id がほかの会話に結ばれていれば外し、無ければその会話に結ばれた参加者を引く。プロセス id では引かない。opencode の /new で参加者が移ったあとと、同じプロセスの参加していない会話のため）
 	CallSessionHeader = "X-Matomezu-Call-Session"
-	// CallSubagentHeader は、CallSessionHeader を添える MCP が、呼び出したのがその会話のサブエージェントだと分かるとき、サブエージェント自身の会話のセッション id を添えるヘッダ
-	// （常駐は、参加が外れた知らせをサブエージェントに伝えても、親の会話に伝えたとは数えない）
+	// CallSubagentHeader は、MCP が、呼び出したのが会話のサブエージェントだと分かるとき、サブエージェント自身の会話のセッション id を添えるヘッダ
+	// （常駐は、親の会話に宛てた知らせをサブエージェントに渡さない。参加が外れた知らせはサブエージェントにも伝えるが、親の会話に伝えたとは数えない）
 	CallSubagentHeader = "X-Matomezu-Call-Subagent"
+	// CallToolUseHeader は、MCP が、呼び出しが運んだツールの呼び出しの id を添えるヘッダ（呼び出したのがサブエージェントかを、MCP でなくフックが知る AI のプログラムだけ。
+	// 常駐は、フックが SubagentCallPath で知らせた id と照らす）
+	CallToolUseHeader = "X-Matomezu-Call-Tool-Use"
 	// SessionPidHeader は、MCP が、セッションと同じだけ生きるプロセスの id を名乗るヘッダ（居なくなればセッションが終わった。名乗らない MCP の参加者は、プロセスでは見ない）
 	SessionPidHeader = "X-Matomezu-Session-Pid"
 	// SessionPidSpaceHeader は、セッションのプロセスを名乗った MCP が、プロセス id が通じる範囲の印を添えるヘッダ（ホストが同じ印のときだけ、居るかを確かめる）
@@ -104,3 +107,12 @@ const (
 	// どの問いへの答えか部品に分からなければ空で、求めている問いの全部）。答えた事が分かる部品だけが知らせる
 	EventPermissionAnswered = "permission-answered"
 )
+
+// SubagentCallPath は、ツールを使う前のフックが、サブエージェントの呼び出しだと知らせる入口（POST。SubagentCall）。フックは答えを待ってから終わるので、MCP の呼び出しより先に届く
+const SubagentCallPath = "api/ai/subagent-call"
+
+// SubagentCall は、ツールの呼び出し ToolUse を、サブエージェント Subagent がする知らせ
+type SubagentCall struct {
+	ToolUse  string `json:"toolUse"`
+	Subagent string `json:"subagent"`
+}

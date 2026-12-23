@@ -242,6 +242,9 @@ test("worktree 重複通知は、空き・作業中のどちらにも、相手�
   expect(nudge()).toEqual({
     plugin: "@matomezu/base",
     editor: expect.stringContaining("AI of workroom い on host hostB is working too"),
+    conversation: expect.stringMatching(
+      /^Your subagent is editing files .*AI of workroom い on host hostB is working too/,
+    ),
   })
   act(ai(room), "ticket-start", {}, { record: ticket() })
   expect(nudge().editor).toBeDefined()

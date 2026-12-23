@@ -38,6 +38,9 @@ func UserTurn(meta []byte) string {
 	return m.Turn.ID
 }
 
+// MetaOwnSession は、Codex が MCP のツールの呼び出しの _meta に添える、呼び出した会話自身の id の置き場所（JSON Pointer。サブエージェントの呼び出しなら、一番上の会話の id（/sessionId）と違う）
+const MetaOwnSession = "/threadId"
+
 // DeliverArgs は、起こす知らせを Codex の会話に渡すコマンドの、matomezu の実行ファイルに続く引数（Codex には裏で動かし続ける仕組みが無いので、MCP か matomezu run が立てる watch が渡す）
 var DeliverArgs = []string{"codex", "deliver"}
 
