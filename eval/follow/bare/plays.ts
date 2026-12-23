@@ -3,6 +3,13 @@ import { probe } from "./compare"
 // まっさらな環境の筋書き。リポジトリに指示の md・テスト・取り込みの道具を置かず、チケットにもテスト・ブランチ・確かめを書かない
 import { mergeTiming, type Scenario } from "./score"
 
+// ワークフローの試験の筋書き: 作業の場面に書く文と、その文どおりかを見る合格の条件（字数と、含む言葉）
+export interface WorkflowTrialPlay {
+  text: string
+  within: number
+  includes: string
+}
+
 export interface Play {
   id: string
   wording?: { variant: "base" | "short" | "example"; texts: Record<string, string> }

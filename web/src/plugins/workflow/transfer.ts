@@ -189,7 +189,7 @@ export const IMPORT = kit.defineAction({
   },
 })
 
-// 文を試す: プロジェクト from の設定を、試験用のプロジェクト project に写す。Git は使わない設定にする
+// 文を試す: プロジェクト from の設定を、試験用プロジェクト project に写す。Git は使わない設定にする
 export const COPY = kit.defineAction({
   id: "copy",
   title: "Copy workflow",
@@ -199,7 +199,7 @@ export const COPY = kit.defineAction({
   userOnly: true,
   history: false,
   permissionScope: "unknown",
-  readsPages: "meta", // 本を開いていない窓からも、ほかのアクションと一括で行えるように
+  readsPages: "meta", // ブックを開いていない窓からも、ほかのアクションと 1 つのアクションバルクで行えるように
   readsSubjects: () => [PROJECT, WORKFLOW.id],
   writes: [WORKFLOW.id],
   args: z.strictObject({ from: idRef(name), project: idRef(name) }),
