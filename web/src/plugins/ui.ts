@@ -25,6 +25,7 @@ import { LANGUAGE_PT_BR_LOADER, LANGUAGE_PT_BR_UI } from "./language-pt-br/ui"
 import { LANGUAGE_ZH_CN_LOADER, LANGUAGE_ZH_CN_UI } from "./language-zh-cn/ui"
 import { LANGUAGE_ZH_TW_LOADER, LANGUAGE_ZH_TW_UI } from "./language-zh-tw/ui"
 import { MANUAL_UI } from "./manual/ui"
+import { MODEL_TRIAL_UI } from "./model-trial/ui"
 import { NETWORK_UI } from "./network/ui"
 import { DATA_UI } from "./page-types/data/ui"
 import { DIR_UI } from "./page-types/dir/ui"
@@ -81,6 +82,7 @@ export const BUILTIN_UI = [
   TOUR_UI,
   MANUAL_UI,
   FAVORITES_UI,
+  MODEL_TRIAL_UI,
   LANGUAGE_DE_UI,
   LANGUAGE_KO_UI,
   LANGUAGE_ZH_CN_UI,
