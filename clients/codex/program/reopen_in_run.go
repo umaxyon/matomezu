@@ -19,17 +19,14 @@ const terminalOriginator = "codex-tui"
 // sessionMetaMost は、会話の記録の 1 行目（指示の全文が入る）を読む上限
 const sessionMetaMost = 4 << 20
 
-// InTerminal は、Codex の家 home の会話 session を端末の Codex が作り、今のターンが codex exec の物でないか（記録が読めなければ偽）。
+// InTerminal は、Codex の家 home の会話 session を端末の Codex が作ったか（記録が読めなければ偽）。
 // 会話の記録の originator は、ほかで開き直しても作った物のまま。端末で作った会話をデスクトップ版か VS Code で開いているのは、記録から見分けられない
 func InTerminal(home, session string) bool {
-	if home == "" || !conversationID.MatchString(session) {
+	rollout := rolloutOf(home, session)
+	if rollout == "" {
 		return false
 	}
-	files, _ := filepath.Glob(filepath.Join(home, "sessions", "*", "*", "*", "rollout-*-"+session+".jsonl"))
-	if len(files) != 1 {
-		return false
-	}
-	f, err := os.Open(files[0])
+	f, err := os.Open(rollout)
 	if err != nil {
 		return false
 	}
@@ -44,11 +41,30 @@ func InTerminal(home, session string) bool {
 			Originator string `json:"originator"`
 		} `json:"payload"`
 	}
-	return json.Unmarshal(line, &meta) == nil && meta.Type == "session_meta" && meta.Payload.Originator == terminalOriginator && !startedByExec(files[0])
+	return json.Unmarshal(line, &meta) == nil && meta.Type == "session_meta" && meta.Payload.Originator == terminalOriginator
 }
 
-// startedByExec は、会話の記録 rollout の一番新しいターンを codex exec が始めたか
-func startedByExec(rollout string) bool {
+// rolloutOf は、Codex の家 home の会話 session の記録のファイル（1 つに決まらなければ空）
+func rolloutOf(home, session string) string {
+	if home == "" || !conversationID.MatchString(session) {
+		return ""
+	}
+	files, _ := filepath.Glob(filepath.Join(home, "sessions", "*", "*", "*", "rollout-*-"+session+".jsonl"))
+	if len(files) != 1 {
+		return ""
+	}
+	return files[0]
+}
+
+// ExecCommand は、頼まれたターンが終わると閉じる Codex のコマンド
+const ExecCommand = "codex exec"
+
+// InExec は、Codex の家 home の会話 session の一番新しいターンを codex exec（codex exec resume も）が始めたか（記録が読めなければ偽。--ephemeral は記録を残さない）
+func InExec(home, session string) bool {
+	rollout := rolloutOf(home, session)
+	if rollout == "" {
+		return false
+	}
 	exec := false
 	agentio.ScanBackward(rollout, func(line []byte) bool {
 		var l struct {
@@ -68,9 +84,19 @@ func startedByExec(rollout string) bool {
 	return exec
 }
 
-// ReopenInRun は、会話 session を matomezu run で開き直す操作（join を断る文に入れる）。
-// 閉じた会話は、共有の常駐が 1 分ほど持ち続け、その間は開けない（Codex 0.180.0 で 63 秒）
+// ReopenInRun は、会話 session を matomezu run で開き直す操作（join を断る文に入れる）
 func ReopenInRun(session string) string {
-	return "1. Close this Codex. 2. Run `matomezu run codex resume " + session + "` in the terminal to go on with this conversation " +
+	return "1. Close this Codex. 2. " + resumeInRun(session)
+}
+
+// ReopenAfterExec は、codex exec で動いている会話 session を、終わってから matomezu run で開き直す操作（join を断る文に入れる）
+func ReopenAfterExec(session string) string {
+	return "1. Wait until this " + ExecCommand + " ends. 2. " + resumeInRun(session)
+}
+
+// resumeInRun は、閉じた会話 session の続きを matomezu run で開く操作。
+// 閉じた会話は、共有の常駐が 1 分ほど持ち続け、その間は開けない（Codex 0.180.0 で 63 秒）
+func resumeInRun(session string) string {
+	return "Run `matomezu run codex resume " + session + "` in the terminal to go on with this conversation " +
 		"(if Codex says that it is open in another app, wait about a minute and press R), or `matomezu run codex` for a new conversation."
 }
