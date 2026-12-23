@@ -88,7 +88,7 @@ function sending(others: "held" | "metas" = "held") {
 
 function start(store: Store, title: string) {
   act(() => store.actions.openDialog("s1", USAGE_TOURS_DIALOG.id))
-  const row = within(screen.getByRole("dialog", { name: "使い方のツアー" }))
+  const row = within(screen.getByRole("dialog", { name: "matomezu ヘルプセンター" }))
     .getAllByRole("listitem")
     .find(li => li.textContent?.includes(title))!
   fireEvent.click(within(row).getByRole("button", { name: "始める" }))
@@ -300,7 +300,7 @@ test("ツアー用データのあるツアーを途中でやめるとき、［�
 test("ビジターの窓では、ツアー用データなしで出せると名乗らないツアーを一覧に出さない", () => {
   const store = renderScreen({ actor: VISITOR })
   act(() => store.actions.openDialog("s1", USAGE_TOURS_DIALOG.id))
-  const list = screen.getByRole("dialog", { name: "使い方のツアー" })
+  const list = screen.getByRole("dialog", { name: "matomezu ヘルプセンター" })
   expect(list.textContent).toContain("画面のあらまし")
   expect(list.textContent).not.toContain("ページの直し方")
 })
@@ -356,7 +356,7 @@ test("ツアー用データに作例が要るツアーは、名乗る作例が�
   const listed = (plugins: readonly AnyPluginUi[]) => {
     const store = renderScreen({ plugins })
     act(() => store.actions.openDialog("s1", USAGE_TOURS_DIALOG.id))
-    const text = screen.getByRole("dialog", { name: "使い方のツアー" }).textContent
+    const text = screen.getByRole("dialog", { name: "matomezu ヘルプセンター" }).textContent
     cleanup()
     return text
   }

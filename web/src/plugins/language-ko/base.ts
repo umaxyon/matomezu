@@ -1262,7 +1262,7 @@ export const KO_BASE = {
     "{room}이(가) {work}에서 답변을 기다리며 {minutes}분 동안 멈춰 있습니다. 대기 중인 내용:",
   "@matomezu/base:Tour picture": "투어 그림",
   "@matomezu/base:Usage tour": "사용법 투어",
-  "@matomezu/base:Usage tours": "사용법 투어",
+  "@matomezu/base:Usage tours": "matomezu 도움말 센터",
   "@matomezu/base:{count} spots": "지점 {count}개",
   "@matomezu/base:{count} scenes": "장면 {count}개",
   "@matomezu/base:Start the tour": "시작",

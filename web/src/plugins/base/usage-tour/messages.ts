@@ -4,7 +4,7 @@ import { defineMessages } from "../../../core/i18n/messages"
 export const USAGE_TOUR_MESSAGES = defineMessages({
   "Usage tour": { en: "Usage tour", ja: "使い方のツアー" },
   "Tour picture": { en: "Tour picture", ja: "ツアーの絵" },
-  "Usage tours": { en: "Usage tours", ja: "使い方のツアー" },
+  "Usage tours": { en: "matomezu Help Center", ja: "matomezu ヘルプセンター" },
   "{count} spots": { en: "{count} spots", ja: "{count} スポット" },
   "{count} scenes": { en: "{count} scenes", ja: "{count} 場面" },
   "Start the tour": { en: "Start", ja: "始める" },
