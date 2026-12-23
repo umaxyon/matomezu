@@ -66,9 +66,13 @@ type promptClient struct {
 	seen func(hook hookInput)
 }
 
-// hookPrompt は、話しかけのフック: 待つアノテーションの文を添えて、ターンの始まりを常駐に知らせ、フックの答えを出す（c は AI のプログラムごとの事情）
+// hookPrompt は、話しかけのフック: 待つアノテーションの文を添えて、ターンの始まりを常駐に知らせ、フックの答えを出す（c は AI のプログラムごとの事情）。
+// サブエージェントの中のフックなら何もしない（ここで渡す文は親の会話に宛てた物で、1 度しか渡らない）
 func hookPrompt(c promptClient) {
 	hook := stdinHook()
+	if hook.AgentID != "" {
+		return
+	}
 	if c.seen != nil {
 		c.seen(hook)
 	}

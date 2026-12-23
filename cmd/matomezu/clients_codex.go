@@ -44,7 +44,7 @@ type codexMCPCmd struct{}
 // codexMCP は、Codex の MCP のコマンド: matomezu run の中で、matomezu run が watch を持つか（inRun）、プラグインを入れた元のフォルダ devDir。
 // どちらでも呼び出しの会話の id を添える（CallSession）: 会話を resume で開き直すと MCP が立て直され、join で受けた参加の id を失うため
 func codexMCP(inRun bool, devDir string) mcpCmd {
-	c := mcpCmd{SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), CallSession: true, Experimental: codexprogram.Experimental, MetaModel: codexprogram.MetaModel, DevDir: devDir, WatchArgs: codexprogram.WatchArgs, AdeWorkspace: adeWorkspaceName, JoinedMax: codexprogram.JoinedMax, StoppedFix: codexHooksStoppedFix}
+	c := mcpCmd{SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), CallSession: true, Experimental: codexprogram.Experimental, MetaModel: codexprogram.MetaModel, metaOwn: codexprogram.MetaOwnSession, DevDir: devDir, WatchArgs: codexprogram.WatchArgs, AdeWorkspace: adeWorkspaceName, JoinedMax: codexprogram.JoinedMax, StoppedFix: codexHooksStoppedFix}
 	if inRun {
 		c.SessionEndsWith, c.WatchArgs = codexSessionEndsWith(codexsessionend.WatchInRun()), nil
 	}
@@ -52,17 +52,32 @@ func codexMCP(inRun bool, devDir string) mcpCmd {
 }
 
 // codexRefuseJoin は、Codex の会話の join を断るかを見る関数。codex exec で動いていれば、matomezu run の中でも断る。
-// 端末の Codex は、matomezu run の外だと言い切れるとき（outside）だけ断る。どちらも確かめられなければ断らない
-func codexRefuseJoin(home string, outside bool) func(session string) *mcp.JoinRefusal {
+// 端末の Codex は、matomezu run の外だと言い切れるとき（outside）だけ断る。どちらも確かめられなければ断らない。
+// 端末で作った会話でも、今も端末の Codex が持っていると確かめられたとき（atTerminal）だけ断る（デスクトップ版などで開き直した物は断らない）
+func codexRefuseJoin(home string, outside bool, atTerminal func() bool) func(session string) *mcp.JoinRefusal {
 	return func(session string) *mcp.JoinRefusal {
 		switch {
 		case codexprogram.InExec(home, session):
 			return mcp.OneShotRun(codexprogram.ExecCommand, codexprogram.ReopenAfterExec(session))
-		case outside && codexprogram.InTerminal(home, session):
+		case outside && codexprogram.InTerminal(home, session) && atTerminal():
 			return mcp.NotInRun(codexprogram.ReopenInRun(session))
 		}
 		return nil
 	}
+}
+
+// codexAtTerminal は、会話を持つ Codex（MCP の親）が、端末の Codex の物（共有の常駐か、端末の Codex のプロセス）か。
+// デスクトップ版・VS Code の拡張などの app-server と、確かめられないときは偽
+func codexAtTerminal() bool {
+	host := hostProcess()
+	if host == "" {
+		return false
+	}
+	if !codexprogram.OwnServer(codexprogram.Home(), host) {
+		return true
+	}
+	args := processArgs(host)
+	return len(args) > 0 && !codexprogram.ServesApp(args)
 }
 
 // codexSessionEndsWith は、codex-session-end の見立て watch を、mcp --session-ends-with の値に読み替える（分からなければ名乗らない）
@@ -82,36 +97,36 @@ func codexTrustUpdatedHooks(executable, bundle string, yes bool) string {
 	content, err := codexprogram.BundleHash(bundle)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "matomezu could not read its plugin for Codex:", err)
-		return codexprogram.ReapproveText(ptyrun.Runs)
+		return codexprogram.ReapproveText()
 	}
 	request := codexSettingsRequest(executable)
 	params, err := codexprogram.HooksListParams()
 	if err != nil {
-		return codexprogram.ReapproveText(ptyrun.Runs)
+		return codexprogram.ReapproveText()
 	}
 	list, err := request("hooks/list", params)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "matomezu could not read its hooks in Codex:", err)
-		return codexprogram.ReapproveText(ptyrun.Runs)
+		return codexprogram.ReapproveText()
 	}
 	edits, foreign, err := codexprogram.ChangedHooks(list, content)
 	switch {
 	case err != nil:
 		fmt.Fprintln(os.Stderr, "matomezu could not read its hooks in Codex:", err)
-		return codexprogram.ReapproveText(ptyrun.Runs)
+		return codexprogram.ReapproveText()
 	case foreign:
-		return fmt.Sprintf(codexprogram.ForeignText, bundle) + " " + codexprogram.ReapproveText(ptyrun.Runs)
+		return fmt.Sprintf(codexprogram.ForeignText, bundle) + " " + codexprogram.ReapproveText()
 	case len(edits) == 0:
 		return ""
 	}
 	if !yes && !askYes(codexprogram.AskText) {
-		return codexprogram.ReapproveText(ptyrun.Runs)
+		return codexprogram.ReapproveText()
 	}
 	if _, err := request("config/batchWrite", codexprogram.TrustParams(edits)); err != nil {
 		fmt.Fprintln(os.Stderr, "matomezu could not trust its hooks in Codex:", err)
-		return codexprogram.ReapproveText(ptyrun.Runs)
+		return codexprogram.ReapproveText()
 	}
-	return codexprogram.TrustedText(ptyrun.Runs)
+	return codexprogram.TrustedText()
 }
 
 // codexSettingsRequest は、Codex の app-server に頼みを 1 つ送る物: 会話を持つ app-server（CODEX_HOME の制御ソケット）があればそこへ、無ければ立てた app-server へ
@@ -162,6 +177,9 @@ func codexHooksStoppedFix(thread string) string {
 		}
 		if runSocket() != "" {
 			return codexprogram.StoppedFixInRun(thread)
+		}
+		if codexAtTerminal() {
+			return codexprogram.StoppedFix // 共有の常駐を使わない端末の Codex（matomezu run の中など）
 		}
 		return codexprogram.StoppedFixOwnServer
 	}
@@ -234,9 +252,7 @@ func (codexMCPCmd) Run() error {
 		c.serverFlags = devServerFlags(root)
 	}
 	c.StoppedInTurn = codexStoppedInTurn(run)
-	if ptyrun.Runs { // matomezu run で開き直せない OS では断らない
-		c.RefuseJoin = codexRefuseJoin(codexprogram.Home(), outsideRun())
-	}
+	c.RefuseJoin = codexRefuseJoin(codexprogram.Home(), outsideRun(), codexAtTerminal)
 	if run.host != "" {
 		// 開き直した会話には、最初のターンまでフックが来ない。matomezu run に Codex のプロセス id を知らせ、どの会話かを調べさせる（ptyrun.Options.Reopened）
 		go run.notify(string(ptyrun.EventOther), "", "")
@@ -267,7 +283,7 @@ func (c codexWatchCmd) watch() *watchCmd {
 		look.sessions = func() []string { return codexStillOpen(c.Host, c.Opened) }
 		look.endWithHost = codexsessionend.WatchInRun() == codexsessionend.Program
 	}
-	return &watchCmd{Host: c.Host, Deliver: codexDeliver(c.Host), Opened: look}
+	return &watchCmd{Host: c.Host, MaxNotice: typedMost(), Deliver: codexDeliver(c.Host), Opened: look}
 }
 
 // codexStillOpen は、会話を 1 つずつしか持たない Codex のプロセス host が、起動のときに開き直した会話 session を今も開いていれば、その id
@@ -390,6 +406,10 @@ type codexContextUseCmd struct{}
 func (codexContextUseCmd) Run() error {
 	codexDev()
 	hook := stdinHook()
+	if hook.HookEventName == codexprogram.PostCompactName && hook.AgentID != "" {
+		// サブエージェントのコンパクトは、親の会話に頼んだ会話のコンパクトが済んだのではない
+		return nil
+	}
 	run := findRun()
 	run.notify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID, hook.TurnID)
 	if hook.HookEventName == codexprogram.PermissionRequestName && codexprogram.AutoReviewed(hook.TranscriptPath) {
@@ -496,6 +516,7 @@ var codexRun = &ptyProgram{
 	clears:      codexprogram.ClearCommands,
 	keeps:       codexprogram.KeepCommands,
 	promptShown: codexprogram.PromptShown,
+	newline:     ptyrun.Newline(codexprogram.RunNewline),
 	notice:      func(body string) ptyrun.Event { return ptyrun.Event(codexprogram.NoticeEvent(body)) },
 }
 

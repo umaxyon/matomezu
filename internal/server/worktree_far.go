@@ -151,7 +151,7 @@ type farAnswer struct {
 
 // worktreeFarLinesLocked は、参加者 editor が worktree を編集したとき、同機ホストの答え far の、まだ知らせていないワークルームとの組ごとに、
 // editor に渡す行を答える（相手のホストの AI には送らない。h.mu を持って呼ぶ）
-func (h *Hub) worktreeFarLinesLocked(editor string, far map[string]farAnswer) (string, error) {
+func (h *Hub) worktreeFarLinesLocked(editor string, far map[string]farAnswer, subagent bool) (string, error) {
 	editorRoom := h.actorOfParticipantHeld(editor).Workroom
 	if editorRoom == "" {
 		return "", nil
@@ -169,7 +169,7 @@ func (h *Hub) worktreeFarLinesLocked(editor string, far map[string]farAnswer) (s
 			if h.worktreeFarTold[key] {
 				continue
 			}
-			toEditor, _, plugin, err := h.engine.WorktreeNudge(
+			notices, err := h.engine.WorktreeNudge(
 				engine.WorktreeSide{Workroom: editorRoom, Name: h.roomNameHeld(editorRoom), Branch: h.participantNotes[editor].Branch},
 				engine.WorktreeSide{Name: room.Name, Host: a.label, Branch: room.Branch},
 				hubSource{h},
@@ -177,7 +177,7 @@ func (h *Hub) worktreeFarLinesLocked(editor string, far map[string]farAnswer) (s
 			if err != nil {
 				return lines, err
 			}
-			if toEditor == "" {
+			if notices.Editor == "" {
 				continue // 守りで止めた組は知らせ済みにしない
 			}
 			if h.worktreeFarTold == nil {
@@ -187,14 +187,14 @@ func (h *Hub) worktreeFarLinesLocked(editor string, far map[string]farAnswer) (s
 			if lines != "" {
 				lines += "\n"
 			}
-			lines += pluginHostLine(plugin, toEditor)
+			lines += h.editorLineLocked(editor, notices, subagent)
 		}
 	}
 	return lines, nil
 }
 
 // heardFarWorktreeEdit は、セッション sessionID の参加者が、環境をまたぐ値のある worktree edit を編集したとき、同機ホストに問い、編集した AI に渡す行を答える
-func (h *Hub) heardFarWorktreeEdit(sessionID string, p aiProgram, edit aiwire.Worktree) (string, error) {
+func (h *Hub) heardFarWorktreeEdit(sessionID string, p aiProgram, edit aiwire.Worktree, subagent bool) (string, error) {
 	if edit.Cross == "" {
 		return "", nil
 	}
@@ -206,7 +206,7 @@ func (h *Hub) heardFarWorktreeEdit(sessionID string, p aiProgram, edit aiwire.Wo
 	var err error
 	herr := h.heardHook(sessionID, p, func(_ []participantRecord, ids []string) bool {
 		for _, id := range ids {
-			line, e := h.worktreeFarLinesLocked(id, far)
+			line, e := h.worktreeFarLinesLocked(id, far, subagent)
 			if e != nil {
 				err = e
 			}

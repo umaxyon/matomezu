@@ -142,23 +142,18 @@ const resumeCommand = "matomezu run codex resume"
 // trustWhenAsked は、開き直した Codex がフックの承認を訊いたときの答え方（起動の画面の選択肢の名前）
 const trustWhenAsked = "choose \"Trust all and continue\" if Codex asks about the hooks"
 
-// TrustedText は、代わりに承認したことと、開いている会話の直し方（runs は、この OS で matomezu run が動くか）
-func TrustedText(runs bool) string {
-	return "Codex trusts matomezu's hooks again. If a Codex conversation that is open now shows \"Hook failed\", " + reopen(runs) + "."
+// TrustedText は、代わりに承認したことと、開いている会話の直し方
+func TrustedText() string {
+	return "Codex trusts matomezu's hooks again. If a Codex conversation that is open now shows \"Hook failed\", " + reopenConversation + "."
 }
 
-// ReapproveText は、承認しなかった・できなかったときの直し方（runs は、この OS で matomezu run が動くか）
-func ReapproveText(runs bool) string {
-	return "Codex runs matomezu's hooks only after you trust them again. In each Codex conversation that is open now, " + reopen(runs) + ", and " + trustWhenAsked + ". In the Codex desktop app, trust them in Plugins → matomezu → Hooks."
+// ReapproveText は、承認しなかった・できなかったときの直し方
+func ReapproveText() string {
+	return "Codex runs matomezu's hooks only after you trust them again. In each Codex conversation that is open now, " + reopenConversation + ", and " + trustWhenAsked + ". In the Codex desktop app, trust them in Plugins → matomezu → Hooks."
 }
 
-// reopen は、開いている会話を開き直す操作
-func reopen(runs bool) string {
-	if !runs {
-		return "close it and open it again"
-	}
-	return "close it and open it again (in the terminal: " + resumeCommand + ")"
-}
+// reopenConversation は、開いている会話を開き直す操作
+const reopenConversation = "close it and open it again (in the terminal: " + resumeCommand + ")"
 
 // StoppedFix は、共有の常駐が持つ会話の matomezu のフックが止まっているときに、利用者がそれを直す操作（join の答えに添える文の終わり）
 const StoppedFix = "type /hooks in this Codex conversation and press t to trust them all (or restart Codex and choose Trust all and continue)."

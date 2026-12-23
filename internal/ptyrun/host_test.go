@@ -1,5 +1,3 @@
-//go:build !windows
-
 package ptyrun
 
 import (
@@ -52,6 +50,13 @@ func serveHostWith(t *testing.T, wait time.Duration, opts Options) (*runner, *lo
 	h := &runner{ptmx: out, wait: wait, startWait: 300 * time.Millisecond, busyWait: 300 * time.Millisecond, opts: opts}
 	go h.serve(ln)
 	return h, out, socket
+}
+
+// ほかのテストが、動いているプロセスとして起動する物
+func TestSleepingProcess(t *testing.T) {
+	if os.Getenv("PTYRUN_TEST_SLEEP") != "" {
+		time.Sleep(10 * time.Second)
+	}
 }
 
 // 入力を待っている会話には、括弧付きの貼り付けと Enter を書く。文の中の ESC・制御文字はキーとして効かないよう除き、打ったあとは次の頼みを重ねない
@@ -224,7 +229,7 @@ func TestTypeAfterClear(t *testing.T) {
 // matomezu run のソケットは、親たちのうち近い物から探す。自分の物でないフォルダ・ソケットでないファイル・つながらないソケットは使わない
 func TestFindSocket(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "run")
-	if err := os.Mkdir(dir, 0o700); err != nil {
+	if err := makeOwnDir(dir); err != nil {
 		t.Fatal(err)
 	}
 	ln, err := net.Listen("unix", SocketPath(dir, 30))
@@ -251,9 +256,7 @@ func TestFindSocket(t *testing.T) {
 	if got := FindSocket(filepath.Join(dir, "missing"), func() []int { t.Error("walked the ancestors without the folder"); return nil }); got != "" {
 		t.Errorf("FindSocket without the folder = %q", got)
 	}
-	if err := os.Chmod(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
+	openToOthers(t, dir)
 	if got := FindSocket(dir, ancestors(30)); got != "" {
 		t.Errorf("FindSocket in a folder others can read = %q, want none", got)
 	}
@@ -334,7 +337,8 @@ func TestTypeAfterClearWaitsForTheAsker(t *testing.T) {
 	if err := Notify(ctx, socket, EventIdle, "s1", "", ""); err != nil {
 		t.Fatal(err)
 	}
-	asker := exec.Command("sleep", "10")
+	asker := exec.Command(os.Args[0], "-test.run=^TestSleepingProcess$")
+	asker.Env = append(os.Environ(), "PTYRUN_TEST_SLEEP=1")
 	if err := asker.Start(); err != nil {
 		t.Fatal(err)
 	}

@@ -233,12 +233,12 @@ func TestLibraryAndSettingsActions(t *testing.T) {
 	}
 }
 
-// AI が読む設定は、利用者の設定の項目の値（無いか形に合わなければ既定）で、機能台帳に無い項目は出さない
+// AI が読む設定は、利用者の設定の項目の値（無いか形に合わなければ既定）で、機能台帳に無い項目は出さない。利用者だけの項目は、AI が利用者に頼める物だけを出す
 func TestAISettings(t *testing.T) {
 	t.Parallel()
 	e := newEngine(t)
 	got, err := e.AISettings(json.RawMessage(`{"@matomezu/base:lang":"matomezu:ja","@gone/x:y":1,"@matomezu/base:skin":"nothing"}`))
-	if err != nil || string(got) != `{"@matomezu/base:lang":"matomezu:ja","@matomezu/base:skin":"auto","@matomezu/base:keys":{"added":[],"removed":[]},"@matomezu/base:text-colors":{},"@matomezu/base:emoji-set":"@matomezu/base:emoji-set-noto","@matomezu/base:tool-picker-hold":"250","@matomezu/base:note-expiry":"60","@matomezu/base:mailbox-unread":"all","@matomezu/base:participant-alive":"60","@matomezu/base:context-scale":"auto","@matomezu/base:soft-break":"line-break","@matomezu/markdown:tab-key":{"writes":"tab","spaces":4},"@matomezu/markdown:line-numbers":true,"@matomezu/markdown:current-line":false,"@matomezu/markdown:show-whitespace":true,"@matomezu/workroom-note:workroom-note-limit":3000,"@matomezu/workroom-note:operations-note-limit":2000,"@matomezu/workroom-note:admin-note-limit":2000,"@matomezu/workroom-note:project-admin-note-limit":2000}` {
+	if err != nil || string(got) != `{"@matomezu/base:lang":"matomezu:ja","@matomezu/base:skin":"auto","@matomezu/base:keys":{"added":[],"removed":[]},"@matomezu/base:text-colors":{},"@matomezu/base:emoji-set":"@matomezu/base:emoji-set-noto","@matomezu/base:tool-picker-hold":"250","@matomezu/base:note-expiry":"60","@matomezu/base:mailbox-unread":"all","@matomezu/base:participant-alive":"60","@matomezu/base:context-scale":"auto","@matomezu/base:soft-break":"line-break","@matomezu/markdown:tab-key":{"writes":"tab","spaces":4},"@matomezu/markdown:line-numbers":true,"@matomezu/markdown:current-line":false,"@matomezu/markdown:show-whitespace":true,"@matomezu/workroom-note:workroom-note-limit":3000,"@matomezu/workroom-note:operations-note-limit":2000,"@matomezu/workroom-note:admin-note-limit":2000,"@matomezu/workroom-note:project-admin-note-limit":2000,"@matomezu/base:session-rename":true,"@matomezu/base:update-check":true,"@matomezu/emoji:skin-tone":"none"}` {
 		t.Fatalf("ai settings = %s, %v", got, err)
 	}
 	if got, err := e.AISettings(nil); err != nil || !strings.Contains(string(got), `"@matomezu/base:skin":"auto"`) {

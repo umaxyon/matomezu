@@ -1,5 +1,3 @@
-//go:build !windows
-
 package ptyrun
 
 import (
@@ -12,15 +10,13 @@ import (
 func TestOutside(t *testing.T) {
 	root := t.TempDir()
 	own, open := filepath.Join(root, "own"), filepath.Join(root, "open")
-	if err := os.Mkdir(own, 0o700); err != nil {
+	if err := makeOwnDir(own); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Mkdir(open, 0o700); err != nil {
+	if err := makeOwnDir(open); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chmod(open, 0o755); err != nil {
-		t.Fatal(err)
-	}
+	openToOthers(t, open)
 	if err := os.WriteFile(SocketPath(own, 30), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}

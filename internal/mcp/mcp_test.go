@@ -406,12 +406,12 @@ func TestFromMeta(t *testing.T) {
 		{`{"x-turn":{"model":7}}`, "", ""},
 		{`"broken"`, "", ""},
 	} {
-		if s, _, m := fromMeta(json.RawMessage(c.meta), keys); s != c.session || m != c.model {
+		if s, _, m, _ := fromMeta(json.RawMessage(c.meta), keys); s != c.session || m != c.model {
 			t.Errorf("fromMeta(%s) = %q, %q", c.meta, s, m)
 		}
 	}
 	// 置き場所を渡さなければ、AI のプログラムごとの置き場所は読まない
-	if s, _, m := fromMeta(json.RawMessage(`{"x.ai/session":"O1","x-turn":{"model":"m"}}`), Meta{}); s != "" || m != "" {
+	if s, _, m, _ := fromMeta(json.RawMessage(`{"x.ai/session":"O1","x-turn":{"model":"m"}}`), Meta{}); s != "" || m != "" {
 		t.Errorf("fromMeta without keys = %q, %q", s, m)
 	}
 }
@@ -1066,5 +1066,31 @@ func TestStoppedInTurnIsToldOnce(t *testing.T) {
 	}
 	if !slices.Equal(told, []int{0, 1, 0, 1, 1, 0}) {
 		t.Errorf("told = %v", told)
+	}
+}
+
+// 会話の id を呼び出しごとに名乗らない AI のプログラムでも、サブエージェントの呼び出しには自身の会話の id か、フックの知らせと照らすツールの呼び出しの id を添える
+func TestASubagentCallIsToldWithoutACallSession(t *testing.T) {
+	codex := Options{CallSession: true, Meta: Meta{Own: "/threadId"}}
+	for _, c := range []struct {
+		name, meta, session, subagent, toolUse string
+		options                                Options
+	}{
+		{"Codex, a subagent", `{"sessionId":"A","threadId":"C"}`, "A", "C", "", codex},
+		{"Codex, the conversation", `{"sessionId":"A","threadId":"A"}`, "A", "", "", codex},
+		{"Codex without sessionId", `{"threadId":"A"}`, "A", "", "", codex},
+		{"Claude Code", `{"claudecode/toolUseId":"T"}`, "A", "", "T", Options{HostSession: "A", Meta: Meta{ToolUse: "/claudecode~1toolUseId"}}},
+	} {
+		api := &fakeAPI{}
+		o := c.options
+		o.Version, o.Branch, o.Host = "v1", func() string { return "" }, "4242"
+		line := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_books","arguments":{},"_meta":` + c.meta + `}}`
+		if err := Serve(strings.NewReader(line+"\n"), &bytes.Buffer{}, api, o); err != nil {
+			t.Fatal(err)
+		}
+		h := api.headers[0]
+		if h.Get(aiwire.HostSessionHeader) != c.session || h.Get(aiwire.CallSubagentHeader) != c.subagent || h.Get(aiwire.CallToolUseHeader) != c.toolUse {
+			t.Errorf("%s: headers = %v", c.name, h)
+		}
 	}
 }

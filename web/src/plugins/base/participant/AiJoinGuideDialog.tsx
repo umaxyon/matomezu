@@ -45,21 +45,16 @@ export function AiJoinGuideDialog({ onClose }: DialogProps) {
                   </p>
                 ) : null}
               </li>
-              {shown.open?.here ? (
+              {shown.open ? (
                 <li>
                   {t("In a terminal in the folder you work in, open {name} with this command", { name: shown.title })}
-                  <CopyLine text={shown.open.command} />
+                  <CopyLine text={shown.open} />
                 </li>
               ) : null}
               <li>
-                {shown.open?.here
+                {shown.open
                   ? t("Ask the {name} you opened this", { name: shown.title })
                   : t("Open a new session in the AI program and ask it this")}
-                {shown.open && !shown.open.here ? (
-                  <p className={styles.note}>
-                    {t("Open {name} in WSL with {command}", { name: shown.title, command: shown.open.command })}
-                  </p>
-                ) : null}
                 <CopyLine text={t("Join matomezu")} />
               </li>
               <li>{t("Accept the join request that arrives on this screen")}</li>

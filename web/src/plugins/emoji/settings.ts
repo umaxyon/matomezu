@@ -30,5 +30,6 @@ export const SKIN_TONE = kit.defineSetting({
   schema: z.enum(SKIN_TONE_VALUES),
   default: "none",
   userOnly: true,
+  proposable: true,
   optionTitles: SKIN_TONE_TITLES,
 })

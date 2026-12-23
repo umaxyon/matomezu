@@ -136,6 +136,7 @@ export const ZH_CN_DATA = {
   "@matomezu/data:{n} rows at the bottom": "底部的 {n} 行",
   "@matomezu/data:{n} columns on the right": "右侧的 {n} 列",
   "@matomezu/data:text after {max} characters in {n} cells": "{n} 个单元格中超过 {max} 个字符的文本",
+  "@matomezu/data:The table a chart placed on a drawing is made from": "放在图纸上的图表所依据的表格",
   "@matomezu/data:Scores of the options": "各方案的评分",
   "@matomezu/data:The table the radar chart of “Compare options and choose” uses": "“比较方案并选择”的雷达图所用的表格",
   "@matomezu/data:Point": "要点",

@@ -24,7 +24,7 @@ func TestWorktreeNudgeIsToldOncePerPairWhenEditingWhereAnotherIs(t *testing.T) {
 	lines(b)
 	edit := func(at, to string) string {
 		t.Helper()
-		got, err := hub.HeardWorktreeEdit("SA", aiProgram{}, &aiwire.Worktree{Local: at}, aiwire.Worktree{Local: to}, time.Now())
+		got, err := hub.HeardWorktreeEdit("SA", aiProgram{}, &aiwire.Worktree{Local: at}, aiwire.Worktree{Local: to}, false, time.Now())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -50,12 +50,43 @@ func TestWorktreeNudgeIsToldOncePerPairWhenEditingWhereAnotherIs(t *testing.T) {
 		t.Fatalf("told twice for the same pair: %s", got)
 	}
 	// 相手が編集しても、同じ組には知らせ直さない
-	got, err := hub.HeardWorktreeEdit("SB", aiProgram{}, nil, aiwire.Worktree{Local: "A"}, time.Now())
+	got, err := hub.HeardWorktreeEdit("SB", aiProgram{}, nil, aiwire.Worktree{Local: "A"}, false, time.Now())
 	if err != nil || got != "" {
 		t.Fatalf("told again when the other edited: %q %v", got, err)
 	}
 	if got := lines(a); strings.Contains(got, "started editing") {
 		t.Fatalf("told the pair again: %s", got)
+	}
+}
+
+// サブエージェントが編集したら、答え（サブエージェントに渡る）のほかに、親の会話にも次の呼び出しの結果で別の文を 1 度だけ渡す。サブエージェントの居る所は、親の会話の居る所にしない
+func TestWorktreeNudgeOfASubagentIsAlsoToldToItsConversation(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	noticeOf(t, s.URL, a)
+	noticeOf(t, s.URL, b)
+	if err := hub.HeardWorktreeAt("SB", aiProgram{}, aiwire.Worktree{Local: "W"}); err != nil {
+		t.Fatal(err)
+	}
+	edit := `{"sessionId":"SA","host":"100","at":{"local":"SUB"},"edit":{"local":"W"},"subagent":"C1"}`
+	if got, _ := call(t, "POST", s.URL+"/api/ai/worktree-edit", edit, nil); !strings.Contains(got, "You are editing files") || strings.Contains(got, "Your subagent") {
+		t.Fatalf("the subagent was not told: %q", got)
+	}
+	if got := noticeOf(t, s.URL, a); !strings.Contains(got, "Your subagent is editing files") || !strings.Contains(got, "workroom すずめ is working too") {
+		t.Fatalf("the conversation was not told: %q", got)
+	}
+	if got, _ := call(t, "POST", s.URL+"/api/ai/worktree-edit", edit, nil); strings.Contains(got, "notice") {
+		t.Fatalf("told again: %q", got)
+	}
+	if got := noticeOf(t, s.URL, a); got != "" {
+		t.Fatalf("the conversation was told again: %q", got)
+	}
+	hub.mu.Lock()
+	defer hub.mu.Unlock()
+	if at, ok := hub.worktreeAt[a]; ok {
+		t.Fatalf("the subagent's worktree was taken as the conversation's: %+v", at)
 	}
 }
 
@@ -108,7 +139,7 @@ func TestWorktreeEditOverTheAPI(t *testing.T) {
 		t.Fatalf("an edit without a value was not refused: %s", got)
 	}
 	// 生きていない相手には知らせない（知らせ済みにもしない）
-	if got, err := hub.HeardWorktreeEdit("SA", aiProgram{}, nil, aiwire.Worktree{Local: "W"}, time.Now().Add(48*time.Hour)); err != nil || got != "" {
+	if got, err := hub.HeardWorktreeEdit("SA", aiProgram{}, nil, aiwire.Worktree{Local: "W"}, false, time.Now().Add(48*time.Hour)); err != nil || got != "" {
 		t.Fatalf("told about an AI that is not alive: %q %v", got, err)
 	}
 	project := projectOf(t, s.URL)
@@ -188,7 +219,7 @@ func TestWorktreeNudgeReachesSameMachineHosts(t *testing.T) {
 		}
 		edit := func() string {
 			t.Helper()
-			got, err := a.HeardWorktreeEdit("SA", aiProgram{}, nil, aiwire.Worktree{Local: "LA", Cross: "C"}, time.Now())
+			got, err := a.HeardWorktreeEdit("SA", aiProgram{}, nil, aiwire.Worktree{Local: "LA", Cross: "C"}, true, time.Now())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -218,6 +249,10 @@ func TestWorktreeNudgeReachesSameMachineHosts(t *testing.T) {
 		got := edit()
 		if !strings.Contains(got, "workroom すずめ on host "+aliasIn(t, a)+" is working too") {
 			t.Fatalf("the editor was not told about the same-machine host: %q", got)
+		}
+		// 編集したのはサブエージェントなので、親の会話にも別の文を渡す
+		if got := noticeOf(t, as.URL, pa); !strings.Contains(got, "Your subagent is editing files") || !strings.Contains(got, "on host "+aliasIn(t, a)) {
+			t.Fatalf("the conversation was not told about the same-machine host: %q", got)
 		}
 		if again := edit(); again != "" {
 			t.Fatalf("told twice: %s", again)

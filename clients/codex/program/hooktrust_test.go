@@ -73,11 +73,11 @@ func TestBundleHash(t *testing.T) {
 	}
 }
 
-// 直し方の文: matomezu run が動く OS でだけ、matomezu run のコマンドを出す
+// 直し方の文は、matomezu run で開き直すコマンドを出す
 func TestReopenTexts(t *testing.T) {
-	for _, text := range []func(bool) string{TrustedText, ReapproveText} {
-		if !strings.Contains(text(true), "matomezu run codex resume") || strings.Contains(text(false), "matomezu run") || !strings.Contains(text(false), "open it again") {
-			t.Errorf("texts = %q / %q", text(true), text(false))
+	for _, text := range []string{TrustedText(), ReapproveText()} {
+		if !strings.Contains(text, "matomezu run codex resume") {
+			t.Errorf("text = %q", text)
 		}
 	}
 	if fix := StoppedFixInRun("S1"); !strings.Contains(fix, "`matomezu run codex resume S1`") {
