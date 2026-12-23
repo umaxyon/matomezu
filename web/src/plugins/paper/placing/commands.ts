@@ -29,6 +29,7 @@ import {
   NO_FIGURE,
   PLACE_OFFSET,
   refusalMessage,
+  refusalToast,
   shapeDialogsOf,
   shapeFigureOf,
   toPaperDelta,
@@ -167,7 +168,7 @@ export const PAPER_DROP = kit.defineCommand({
         { page: ctx.page.id },
       )
       if (done.ok) whenPerformed(done, placed => choosePlaced(ctx, a, placed.item, args.item))
-      else a.showToast({ kind: "warn", message: refusalMessage(ctx.catalog, done, kit.message("No free spot")) })
+      else a.showToast(refusalToast(ctx.catalog, done, kit.message("No free spot")))
       return
     }
     const at = ctx.toPaper(args.pointer)

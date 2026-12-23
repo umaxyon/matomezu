@@ -1192,7 +1192,7 @@ export const ZH_TW_BASE = {
     "{room} 在 {work} 已 {minutes} 分鐘沒有動作，正在等待您的回答。等待的是：",
   "@matomezu/base:Tour picture": "導覽圖片",
   "@matomezu/base:Usage tour": "使用導覽",
-  "@matomezu/base:Usage tours": "使用導覽",
+  "@matomezu/base:Usage tours": "matomezu 說明中心",
   "@matomezu/base:{count} spots": "{count} 個站點",
   "@matomezu/base:{count} scenes": "{count} 個場景",
   "@matomezu/base:Start the tour": "開始",

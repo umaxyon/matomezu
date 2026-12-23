@@ -7,7 +7,7 @@ import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { EmojiText } from "../text/EmojiText"
-import { refusalMessage } from "../utils/refusal"
+import { refusalToast } from "../utils/refusal"
 import { PARTICIPANT_ACCEPT, PARTICIPANT_DECLINE } from "."
 import { PARTICIPANT_JOIN_DIALOG } from "./dialogs"
 import { useParticipantLive, useParticipants } from "./hooks"
@@ -28,8 +28,7 @@ export function JoinRequestDialog({ args, onClose }: DialogProps<{ participant: 
   const decline = () => {
     const done = perform(PARTICIPANT_DECLINE.id, {}, { record: id })
     if (done.ok) onClose()
-    else
-      showToast({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Could not answer the request")) })
+    else showToast(refusalToast(catalog, done, kit.message("Could not answer the request")))
   }
   const accept = () => {
     onClose()

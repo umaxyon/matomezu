@@ -128,7 +128,7 @@
   background: var(--skin-accent-subtle);
   color: var(--skin-accent);
 }
-/* 題の行の右: 全体設定の歯車と、使い方のツアーの一覧を開く ? */
+/* 題の行の右: 全体設定の歯車と、ヘルプセンターを開く ? */
 .titleTools {
   display: flex;
   align-items: center;

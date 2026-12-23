@@ -1233,7 +1233,7 @@ export const ES_BASE = {
     "{room} no se ha movido en {minutes} minutos en {work}, a la espera de su respuesta. Espera:",
   "@matomezu/base:Tour picture": "Imagen del recorrido",
   "@matomezu/base:Usage tour": "Recorrido guiado",
-  "@matomezu/base:Usage tours": "Recorridos guiados",
+  "@matomezu/base:Usage tours": "Centro de ayuda de matomezu",
   "@matomezu/base:{count} spots": "{count} pasos",
   "@matomezu/base:{count} scenes": "{count} escenas",
   "@matomezu/base:Start the tour": "Iniciar",

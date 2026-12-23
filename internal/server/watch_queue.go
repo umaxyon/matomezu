@@ -101,6 +101,10 @@ func (h *Hub) nextWake(l *wakeLine, now time.Time) (aiwire.WakeOut, bool) {
 			if it.replyOnly || !it.replied.IsZero() || (it.pointed && !l.limits.fits(it.line)) {
 				continue
 			}
+			// 会話のクリア準備中・新会話立ち上げ待ちの間は、旧会話への通常 wake を抑止する（失敗通知 wakeRefreshFailed は除く）
+			if it.kind != wakeRefreshFailed && h.clearingOldSessionLocked(id) {
+				break
+			}
 			if l.limits.Ahead && it.lentTo == l.id {
 				continue
 			}

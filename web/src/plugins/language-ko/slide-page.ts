@@ -50,7 +50,7 @@ export const KO_SLIDE_PAGE = {
   "@matomezu/slide-page:Hours until the answer": "답변까지 걸리는 시간",
   "@matomezu/slide-page:Now": "현재",
   "@matomezu/slide-page:5 hours": "5시간",
-  "@matomezu/slide-page:Take them by mail": "우편으로 접수",
+  "@matomezu/slide-page:Take them by mail": "이메일로 접수",
   "@matomezu/slide-page:Assign by hand": "담당자를 수동으로 선택",
   "@matomezu/slide-page:Change": "변경",
   "@matomezu/slide-page:From now on": "앞으로",

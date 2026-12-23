@@ -2,7 +2,15 @@
 // 選んだブロックを消す（ブロックの並びに焦点があるときの Delete・Backspace）
 import type { ActionId } from "../../../plugin-api"
 import { type CommandContext, findShape, NO_ITEM, WRITTEN } from "../../../plugin-api"
-import { type Block, type Decoration, hasOpenedPage, parseRich, refusalMessage, stringifyRich } from "../../base"
+import {
+  type Block,
+  type Decoration,
+  hasOpenedPage,
+  parseRich,
+  refusalMessage,
+  refusalToast,
+  stringifyRich,
+} from "../../base"
 import { ALIGN_BLOCKS, BLOCK_REMOVE, BLOCK_UPDATE } from "./actions"
 import { BOX_BLOCKS_SCOPE, BOX_EDIT_DIALOG, type BoxShape } from "./box"
 import { kit } from "./kit"
@@ -10,8 +18,8 @@ import { selectedBlocks } from "./select"
 import type { BlockPosition, VAlign } from "./size"
 
 // 断られたわけを知らせるトースト（認可ステップが止めたのでなければ、断られるのは紙に入らないとき）
-export const fitRefusal = (catalog: CommandContext["catalog"], done: Parameters<typeof refusalMessage>[1]) =>
-  ({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Does not fit on the paper")) }) as const
+export const fitRefusal = (catalog: CommandContext["catalog"], done: Parameters<typeof refusalToast>[1]) =>
+  refusalToast(catalog, done, kit.message("Does not fit on the paper"))
 
 const ITEM_UPDATE = "@matomezu/paper:item-update" satisfies ActionId
 

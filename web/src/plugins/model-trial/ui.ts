@@ -1,4 +1,4 @@
-// モデル試験の見た目: 試験を進めるウィジェット（何も描かない）・試験会場のダイアログ・試験会場の入り口（ようこそのダイアログと、使い方のツアーの一覧）
+// モデル試験の見た目: 試験を進めるウィジェット（何も描かない）・試験会場のダイアログ・試験会場の入り口（ようこそのダイアログと、ヘルプセンター）
 import { definePluginUi, defineWidget } from "../../plugin-api/ui"
 import { MODEL_TRIAL_PLUGIN } from "."
 import { kit } from "./kit"

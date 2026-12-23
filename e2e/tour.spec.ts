@@ -245,13 +245,13 @@ test("ツアーは始めたスクリーンに触らず一時スクリーンで�
   await expect(title).toBeVisible()
 })
 
-test("利用者パネルの ? で使い方のツアーの一覧を開き、「画面のあらまし」を［始める］で始めると、一覧は閉じ、画面のボタンを 1 つずつ囲んでその画面を出し、前へで戻っても出し直し、終わると元の画面に戻す", async ({
+test("利用者パネルの ? でヘルプセンターの一覧を開き、「画面のあらまし」を［始める］で始めると、一覧は閉じ、画面のボタンを 1 つずつ囲んでその画面を出し、前へで戻っても出し直し、終わると元の画面に戻す", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  await page.getByRole("button", { name: "使い方のツアー" }).click()
-  const list = page.getByRole("dialog", { name: "使い方のツアー" })
+  await page.getByRole("button", { name: "matomezu ヘルプセンター" }).click()
+  const list = page.getByRole("dialog", { name: "matomezu ヘルプセンター" })
   const overview = list.getByRole("listitem").filter({ hasText: "画面のあらまし" })
   await expect(overview).toContainText("12 スポット")
   await overview.getByRole("button", { name: "始める" }).click()
@@ -364,8 +364,8 @@ const MAIL_SHOWN: Record<number, { tab: RegExp; text: string }> = {
 
 // 「郵便の読み方」を一覧から始め、全部のスポットを進める。どのスポットも指す物を囲む（指す物が無く真ん中に出ることは無い）
 async function takeMailTour(page: Page) {
-  await page.getByRole("button", { name: "使い方のツアー" }).click()
-  const list = page.getByRole("dialog", { name: "使い方のツアー" })
+  await page.getByRole("button", { name: "matomezu ヘルプセンター" }).click()
+  const list = page.getByRole("dialog", { name: "matomezu ヘルプセンター" })
   const mailTour = list.getByRole("listitem").filter({ hasText: "郵便の読み方" })
   await expect(mailTour).toContainText(`${MAIL_SPOTS} スポット`)
   await mailTour.getByRole("button", { name: "始める" }).click()
@@ -444,9 +444,9 @@ test("窓が低くて指す物がスクロールの外にあれば、見える�
   await joinedAiAuth()
   await page.setViewportSize({ width: 1266, height: 500 })
   await page.goto(CONTROL_CENTER_URL)
-  await page.getByRole("button", { name: "使い方のツアー" }).click()
+  await page.getByRole("button", { name: "matomezu ヘルプセンター" }).click()
   const row = page
-    .getByRole("dialog", { name: "使い方のツアー" })
+    .getByRole("dialog", { name: "matomezu ヘルプセンター" })
     .getByRole("listitem")
     .filter({ hasText: /^画面のあらまし/ })
   await row.getByRole("button", { name: "始める" }).click()
@@ -485,9 +485,9 @@ test("窓が低くて指す物がスクロールの外にあれば、見える�
 test("画面の動かないスポットへ進む間は、幕だけにならず、どこかを抜いたままにする", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" })
   await page.goto(CONTROL_CENTER_URL)
-  await page.getByRole("button", { name: "使い方のツアー" }).click()
+  await page.getByRole("button", { name: "matomezu ヘルプセンター" }).click()
   const row = page
-    .getByRole("dialog", { name: "使い方のツアー" })
+    .getByRole("dialog", { name: "matomezu ヘルプセンター" })
     .getByRole("listitem")
     .filter({ hasText: /^タスクボード/ })
   await row.getByRole("button", { name: "始める" }).click()
@@ -548,9 +548,9 @@ for (const [name, spots] of [
   }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" })
     await page.goto(CONTROL_CENTER_URL)
-    await page.getByRole("button", { name: "使い方のツアー" }).click()
+    await page.getByRole("button", { name: "matomezu ヘルプセンター" }).click()
     const row = page
-      .getByRole("dialog", { name: "使い方のツアー" })
+      .getByRole("dialog", { name: "matomezu ヘルプセンター" })
       .getByRole("listitem")
       .filter({ hasText: new RegExp(`^${name}`) })
     const seen = await recordBubbles(page)
@@ -580,9 +580,9 @@ test("窓が小さく、どこに出しても指す物を隠す吹き出しは�
   await page.setViewportSize({ width: 1017, height: 635 })
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  await page.getByRole("button", { name: "使い方のツアー" }).click()
+  await page.getByRole("button", { name: "matomezu ヘルプセンター" }).click()
   const row = page
-    .getByRole("dialog", { name: "使い方のツアー" })
+    .getByRole("dialog", { name: "matomezu ヘルプセンター" })
     .getByRole("listitem")
     .filter({ hasText: /^タスクボード/ })
   await row.getByRole("button", { name: "始める" }).click()
@@ -613,9 +613,9 @@ test("使い方のツアー「タスクボード」は、プロジェクトが�
   const projects = () => storedRecords<{ id: string }>(page.request, "@matomezu/taskboard:project")
   const before = await projects()
   const { sent, failed } = watchRequests(page)
-  await page.getByRole("button", { name: "使い方のツアー" }).click()
+  await page.getByRole("button", { name: "matomezu ヘルプセンター" }).click()
   const row = page
-    .getByRole("dialog", { name: "使い方のツアー" })
+    .getByRole("dialog", { name: "matomezu ヘルプセンター" })
     .getByRole("listitem")
     .filter({ hasText: /^タスクボード/ })
   await expect(row).toContainText(`${TASKBOARD_SPOTS} スポット`)
@@ -666,9 +666,9 @@ test("使い方のツアー「ストーリーマップ」は、スポットご�
   const projects = () => storedRecords<{ id: string }>(page.request, "@matomezu/taskboard:project")
   const before = await projects()
   const { sent, failed } = watchRequests(page)
-  await page.getByRole("button", { name: "使い方のツアー" }).click()
+  await page.getByRole("button", { name: "matomezu ヘルプセンター" }).click()
   const row = page
-    .getByRole("dialog", { name: "使い方のツアー" })
+    .getByRole("dialog", { name: "matomezu ヘルプセンター" })
     .getByRole("listitem")
     .filter({ hasText: /^ストーリーマップ/ })
   await row.getByRole("button", { name: "始める" }).click()
@@ -722,9 +722,9 @@ test("使い方のツアー「チケット」は、ツアー用のチケット�
   await page.goto(CONTROL_CENTER_URL)
   const tickets = () => storedRecords<{ id: string }>(page.request, "@matomezu/taskboard:ticket")
   const before = await tickets()
-  await page.getByRole("button", { name: "使い方のツアー" }).click()
+  await page.getByRole("button", { name: "matomezu ヘルプセンター" }).click()
   const row = page
-    .getByRole("dialog", { name: "使い方のツアー" })
+    .getByRole("dialog", { name: "matomezu ヘルプセンター" })
     .getByRole("listitem")
     .filter({ hasText: /^チケット/ })
   await row.getByRole("button", { name: "始める" }).click()
@@ -808,8 +808,8 @@ async function holeHolds(page: Page, points: string) {
 
 // 「ページの直し方」を一覧から始めて、最初のスポットを出す
 async function startPageTour(page: Page) {
-  await page.getByRole("button", { name: "使い方のツアー" }).click()
-  const list = page.getByRole("dialog", { name: "使い方のツアー" })
+  await page.getByRole("button", { name: "matomezu ヘルプセンター" }).click()
+  const list = page.getByRole("dialog", { name: "matomezu ヘルプセンター" })
   const row = list.getByRole("listitem").filter({ hasText: /^ページの直し方/ })
   await expect(row).toContainText(`${PAGE_TOUR_SPOTS} スポット`)
   await row.getByRole("button", { name: "始める" }).click()

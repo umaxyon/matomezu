@@ -1,4 +1,4 @@
-// 試験会場: 結果の表の並び、開始の確認から試験を始めてやめるまで、始められない AI、入り口（ようこそのダイアログと、使い方のツアーの一覧）
+// 試験会場: 結果の表の並び、開始の確認から試験を始めてやめるまで、始められない AI、入り口（ようこそのダイアログと、ヘルプセンターの一覧）
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { TRIAL_ITEMS } from "../../../web/src/plugins/model-trial/items"
@@ -161,10 +161,10 @@ test("ようこそのダイアログから開いた試験会場は、閉じる�
   expect(welcome().getByRole("button", { name: "試験会場" })).toBeTruthy()
 })
 
-test("使い方のツアーの一覧の先頭に、試験会場の行を出す", () => {
+test("ヘルプセンターの一覧の先頭に、試験会場の行を出す", () => {
   const x = joined()
   act(() => x.store.actions.openDialog("s1", "@matomezu/base:usage-tours"))
-  const rows = within(screen.getByRole("dialog", { name: "使い方のツアー" })).getAllByRole("listitem")
+  const rows = within(screen.getByRole("dialog", { name: "matomezu ヘルプセンター" })).getAllByRole("listitem")
   expect(rows[0]?.textContent).toContain("モデル試験")
   fireEvent.click(within(rows[0] as HTMLElement).getByRole("button", { name: "試験会場" }))
   expect(venue().getByText("試験を開始してよいですか？")).toBeTruthy()
