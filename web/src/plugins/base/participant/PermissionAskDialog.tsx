@@ -6,6 +6,7 @@ import type { PermissionAsk, PermissionCall } from "../../../store/host-state"
 import { useMessages } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
 import { useMatomezuState } from "../../../ui/store-context"
+import { useUnfinishedText } from "../../../ui/unfinished-hooks"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
@@ -75,7 +76,7 @@ function Asked({
   const room = useWorkrooms().find(r => r.id === who?.workroom)
   const [call, setCall] = useState<PermissionCall>()
   const [ready, setReady] = useState(false)
-  const [reason, setReason] = useState("")
+  const [reason, setReason] = useUnfinishedText(kit, { form: `permission-decline:${id}` }, "")
   const [problem, setProblem] = useState<"none" | "read" | "answer">("none")
   useEffect(() => {
     let live = true
@@ -143,8 +144,16 @@ function Call({ call }: { call: PermissionCall }) {
   return (
     <>
       <p className={styles.kind}>{t(KIND_TITLES[call.kind])}</p>
-      {call.name ? <p className={styles.about}>{call.name}</p> : null}
-      {call.reason ? <p className={styles.about}>{call.reason}</p> : null}
+      {call.name ? (
+        <p className={styles.about}>
+          <EmojiText text={call.name} />
+        </p>
+      ) : null}
+      {call.reason ? (
+        <p className={styles.about}>
+          <EmojiText text={call.reason} />
+        </p>
+      ) : null}
       <pre className={styles.text}>{call.kind === "edit" ? <Changes text={call.text} /> : call.text}</pre>
       {call.extra ? <pre className={styles.extra}>{call.extra}</pre> : null}
     </>
