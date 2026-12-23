@@ -7,8 +7,11 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* 郵便箱では、本文の続きとして本文と同じ字の大きさと行の高さで描く。本文の無い吹き出しでは、まわりの字に合わせる */
 .report {
   order: -1;
+  font-size: var(--mail-body-font-size, inherit);
+  line-height: var(--mail-body-line-height, inherit);
 }
 .report b {
   display: block;
