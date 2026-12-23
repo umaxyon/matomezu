@@ -2,7 +2,8 @@
 // 名前の横に、承認待ちの吹き出しと、そのワークルームから届いた答えを待つ郵便の封筒を並べる。名前の下は、参加済みと空室ではスロット workroom-row-line に置かれたウィジェットが出す（今のタスクなど。空室かも渡す）。行を選ぶボタンは行の全体に敷き、
 // その上に見た目を重ねる（スロットの物が自分のボタンを持てるように。見た目のうちボタンだけが押しを受け、ほかの所の押しは下の選ぶボタンへ通す）。
 // 行のいちばん下に、参加者の会話の今のコンテキストの量を、行幅の細い棒と数（120k。k は千）で出す（利用者の設定の上限の 9 割以上で赤。量が分からなければ出さない）。
-// 選ぶのは、選んでいる物（PICKED）の 1 つ
+// 選ぶのは、選んでいる物（PICKED）の 1 つ。
+// 並びの下に、AI を参加させる手順を開くボタンをいつも置く（呼べないビジターの窓には出さない）
 import { useMemo, useRef, useState } from "react"
 import type { PageTypeId } from "../../../plugin-api"
 import { NO_STATE } from "../../../plugin-api"
@@ -10,6 +11,7 @@ import {
   Slot,
   useActions,
   useAllowedOn,
+  useCommand,
   useMessages,
   usePluginState,
   useSetPluginState,
@@ -17,6 +19,7 @@ import {
 } from "../../../plugin-api/ui"
 import { NO_ADMIN_BOOK, NO_CONTEXT_USE, NO_OCCUPANT, type WorkroomRow } from "../../base"
 import {
+  ActionButton,
   Band,
   CrownIcon,
   MailNotice,
@@ -77,6 +80,7 @@ export function ParticipantListView() {
   const rowsScroll = useAnchorsScroll(kit.name("participant-rows")) // 行のアンカーの物を、並びのスクロールで見せる（並びは画面区画）
   const picked = usePluginState(kit, PICKED)
   const setPicked = useSetPluginState(kit, PICKED)
+  const guide = useCommand("@matomezu/base:ai-join-guide-open")
   const isPicked = (kind: string, id: string) => picked !== NO_STATE && picked.kind === kind && picked.id === id
   const detailText = (d: RowDetail) => (d === "preparing" ? t("(preparing)") : null)
   return (
@@ -84,7 +88,9 @@ export function ParticipantListView() {
       <Band>
         <h2 className={text.heading}>{t("Workrooms")}</h2>
       </Band>
-      {rows.length === 0 ? <p className={text.note}>{t("No workrooms")}</p> : null}
+      {rows.length === 0 ? (
+        <p className={text.note}>{t(guide.shown ? "When an AI joins, it is listed here." : "No workrooms")}</p>
+      ) : null}
       <ul ref={rowsScroll} className={styles.rows} onPointerEnter={hold} onPointerLeave={() => setHeld(null)}>
         {rows.map(row => {
           const kind = rowDetail(row)
@@ -142,6 +148,11 @@ export function ParticipantListView() {
           )
         })}
       </ul>
+      {guide.shown ? (
+        <div className={styles.addAi}>
+          <ActionButton onClick={() => guide.run()}>{t("Add an AI")}</ActionButton>
+        </div>
+      ) : null}
     </Panel>
   )
 }

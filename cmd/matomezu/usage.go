@@ -63,19 +63,32 @@ func firstSteps(typed func(string) string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "1. Open the screen in your browser (this also starts matomezu):\n     %s open\n", matomezu)
 	b.WriteString("2. Add matomezu to your AI program (once), then open a new session in it:\n")
-	line := func(title, command string) { fmt.Fprintf(&b, "     %-14s %s\n", title, command) }
-	// matomezu のコマンドで入れる物を先に並べる
-	for _, c := range aiClients {
-		if c.plugin != nil {
-			line(c.title, matomezu+" plugin install "+c.typed)
-		}
-	}
-	for _, c := range aiClients {
-		if c.parts != nil {
-			add := c.parts.add("")
-			line(c.title, strings.Join(append([]string{typed(add[0])}, add[1:]...), " "))
-		}
+	for _, p := range aiInstalls(typed) {
+		fmt.Fprintf(&b, "     %-14s %s\n", p.title, p.command)
 	}
 	b.WriteString("3. Tell your AI \"Join matomezu\", then accept it on the screen.\n")
 	return b.String()
+}
+
+// aiInstall は、部品を配る AI のプログラム 1 つと、部品を入れるコマンド
+type aiInstall struct {
+	name          string // 部品の組の名前（aiClient の name）
+	title         string // 利用者に見せる名前
+	command       string // 端末で打つコマンド
+	asksHookTrust bool   // 初めの会話でフックの承認を利用者に聞くか
+}
+
+// aiInstalls は、部品を配る AI のプログラムと、部品を入れるコマンドの並び（短い使い方と、画面の「AI を参加させる」が出す）。matomezu のコマンドで入れる物が先
+func aiInstalls(typed func(string) string) []aiInstall {
+	var own, others []aiInstall
+	for _, c := range aiClients {
+		switch {
+		case c.plugin != nil:
+			own = append(own, aiInstall{name: c.name, title: c.title, command: typed("matomezu") + " plugin install " + c.typed, asksHookTrust: c.asksHookTrust})
+		case c.parts != nil:
+			add := c.parts.add("")
+			others = append(others, aiInstall{name: c.name, title: c.title, command: strings.Join(append([]string{typed(add[0])}, add[1:]...), " "), asksHookTrust: c.asksHookTrust})
+		}
+	}
+	return append(own, others...)
 }
