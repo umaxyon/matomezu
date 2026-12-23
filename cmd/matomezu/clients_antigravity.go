@@ -199,6 +199,9 @@ func (antigravityMCPCmd) Run() error {
 		c.DevDir = root
 		c.serverFlags = devServerFlags(root)
 	}
+	if _, name := hostProgram(); agyprogram.IsCLI(procName(name)) && outsideRun() {
+		c.ReopenInRun = agyprogram.ReopenInRun
+	}
 	return c.Run()
 }
 

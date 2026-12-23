@@ -457,6 +457,7 @@ test("matomezu が出す名前", () => {
     "rectsOf",
     "reducedMotion",
     "refusalMessage",
+    "refusalToast",
     "removeBinder",
     "removeItems",
     "removePage",

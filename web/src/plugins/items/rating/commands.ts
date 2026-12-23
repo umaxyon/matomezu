@@ -4,7 +4,7 @@
 // 書き始めは、字のダブルクリックと、星の段階評価を 1 つだけ選んで焦点がある間の Enter（キーの範囲 RATING_KEY_SCOPE）。書き換えが断られたら、トーストで知らせる
 import type { ActionId, CommandContext, ItemPage } from "../../../plugin-api"
 import { findShape, NO_ITEM } from "../../../plugin-api"
-import { endInPlace, hasOpenedPage, type InPlaceDraft, inPlaceText, NO_DRAFT, refusalMessage } from "../../base"
+import { endInPlace, hasOpenedPage, type InPlaceDraft, inPlaceText, NO_DRAFT, refusalToast } from "../../base"
 import { kit } from "./kit"
 import { RATING, type RatingProps } from "./rating"
 
@@ -42,8 +42,8 @@ function selectedRating(page: ItemPage, selection: readonly string[]): string | 
 }
 
 // 書き換えが断られたときのトースト
-const fitRefusal = (catalog: CommandContext["catalog"], done: Parameters<typeof refusalMessage>[1]) =>
-  ({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Does not fit on the paper")) }) as const
+const fitRefusal = (catalog: CommandContext["catalog"], done: Parameters<typeof refusalToast>[1]) =>
+  refusalToast(catalog, done, kit.message("Does not fit on the paper"))
 const selectedIn = (ctx: CommandContext): string | null =>
   hasOpenedPage(ctx) ? selectedRating(ctx.page, ctx.stage.selection) : null
 

@@ -27,6 +27,12 @@ func TestAncestorPIDs(t *testing.T) {
 	if got := ancestorPIDs(70, table); len(got) != 0 {
 		t.Errorf("ancestorPIDs(70) = %v, want none", got)
 	}
+	if _, whole := ancestry(50, table); !whole {
+		t.Error("ancestry(50) did not reach the root")
+	}
+	if _, whole := ancestry(70, table); whole {
+		t.Error("ancestry(70) reached the root through a reused process id")
+	}
 }
 
 // Codex のフックの名前は、matomezu run の出来事の名前に読み替わる
