@@ -29,6 +29,28 @@ type WatchSessions struct {
 	Sessions []string `json:"sessions"`
 }
 
+// WatchRefresh は、常駐が起こす知らせの通り道（GET /api/ai/watch?refresh=...）に流すリフレッシュリクエスト 1 件（event: refresh）。
+// Mode は RefreshClear か RefreshCompact、Text は会話のクリアのあとの新しい会話に送る文、Title は常駐の作業名（無ければ空）
+type WatchRefresh struct {
+	Session string `json:"session"`
+	Mode    string `json:"mode"`
+	Text    string `json:"text,omitempty"`
+	Title   string `json:"title,omitempty"`
+}
+
+// RefreshReadyPath は、ターンの終わりのフックが「watch 側のリフレッシュを実行してよい」と常駐に伝える口（本文は {"sessionId"}）
+const RefreshReadyPath = "api/ai/refresh-ready"
+
+// RefreshAckPath は、watch 側がリフレッシュの失敗を常駐に返す口（本文は RefreshAck）
+const RefreshAckPath = "api/ai/watch/refresh-ack"
+
+// RefreshAck は、watch 側で受けたリフレッシュの結果を常駐に返す本文（Result は WakeFailed）
+type RefreshAck struct {
+	Session string `json:"session"`
+	Mode    string `json:"mode"`
+	Result  string `json:"result"`
+}
+
 // WatchAckPath は、知らせを渡せたかを受ける常駐の口（本文は WakeAck）
 const WatchAckPath = "api/ai/watch/ack"
 
