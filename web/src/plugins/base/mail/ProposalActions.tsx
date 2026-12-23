@@ -2,7 +2,6 @@
 // トーストで知らせて郵便は残す（直し終えてから押せる）。送ったあとに当たる物が変わっていた・変更が断られたなら、失敗したと残してトーストで知らせ、反映は押せなくなる。
 // 反映した・失敗した郵便は、ボタンを出さずに、その時刻を出す
 
-import { NO_PAGE } from "../../../core/book"
 import { NO_OUTERMOST, outermostOf } from "../../../core/folders-tree"
 import { useMessages } from "../../../ui/i18n"
 import { useReadState } from "../../../ui/store-context"
@@ -76,8 +75,7 @@ function Proposal({ mail, props }: MailActionsProps & { props: ProposalProps }) 
     // 郵便箱はステージの外なので、宛先のブックかページの中身は一時に取ってから比べる
     const outermost = outermostOf(read(), proposedEntry(props))
     actions.withContentsOf(outermost === NO_OUTERMOST ? [] : [outermost.id], pageOf => {
-      const held = book ? undefined : pageOf(page ?? "")
-      const now = book ? read().books[book] : held === NO_PAGE ? undefined : held
+      const now = book ? read().books[book] : pageOf(page ?? "")
       const changed = now ? proposalChanged(now, props.snapshot) : snapshotIds(props.snapshot)
       actions.perform(PROPOSAL_SETTLE.id, { outcome: "failed", changed }, { record: mail.id })
       actions.showToast({

@@ -1,5 +1,5 @@
 // 物の自分の値: 変更提案郵便が、送った時と反映する時の当たる物を比べるのに使う
-import { pagesOf } from "../../../core/book"
+import { NO_PAGE, pagesOf } from "../../../core/book"
 import { objectsById } from "../../../core/ids"
 import type { ItemPage } from "../../../core/placed"
 import { sameData } from "../../../core/same"
@@ -33,12 +33,17 @@ function ownValuesIn(book: Book): Map<string, Map<string, unknown>> {
   return all
 }
 
+// 自分の値を比べる所: ブックか、ページ 1 枚（無くなったページは NO_PAGE で、物を持たない）
+export type Compared = Book | ItemPage | typeof NO_PAGE
+
 // ブックか、ページ 1 枚の、id を持つ物ごとの自分の値（所の id → 物の id → 値）
-export const ownValuesOf = (at: Book | ItemPage): Map<string, Map<string, unknown>> =>
-  "lineup" in at ? ownValuesIn(at) : new Map([[at.id, ownValues(at)]])
+export function ownValuesOf(at: Compared): Map<string, Map<string, unknown>> {
+  if (at === NO_PAGE) return new Map()
+  return "lineup" in at ? ownValuesIn(at) : new Map([[at.id, ownValues(at)]])
+}
 
 // ブックかページ before にある、id を持つ物のうち、after で自分の値（ownValuesOf）が変わったか無くなった物（その物のある所 within と、物の id）
-export function ownChangedIn(before: Book | ItemPage, after: Book | ItemPage): { within: string; id: string }[] {
+export function ownChangedIn(before: Compared, after: Compared): { within: string; id: string }[] {
   const now = ownValuesOf(after)
   return [...ownValuesOf(before)].flatMap(([within, values]) =>
     [...values]

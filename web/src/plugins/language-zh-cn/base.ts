@@ -266,6 +266,17 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Everything in the trash will be deleted for good": "回收站中的所有内容将被永久删除",
   "@matomezu/base:The folder it was in is gone": "其所在的文件夹已不存在",
   "@matomezu/base:The folder it was in is in the trash": "其所在的文件夹在回收站中",
+  "@matomezu/base:Location": "位置",
+  "@matomezu/base:Deleted book": "将删除的册",
+  "@matomezu/base:Deleted folder": "将删除的文件夹",
+  "@matomezu/base:Deleted binder": "将删除的活页夹",
+  "@matomezu/base:Deleted page": "将删除的页面",
+  "@matomezu/base:It does not go to the trash (undo in the library brings it back)":
+    "不会进入回收站（可在书库中撤销来恢复）",
+  "@matomezu/base:Notes and marks on what is deleted do not come back with undo":
+    "所删内容上的便签和标记无法通过撤销恢复",
+  "@matomezu/base:References to it in other books are removed": "其他册中对它的引用将被移除",
+  "@matomezu/base:Records tied to it, such as favorites, are deleted": "与其关联的记录（如收藏）也会删除",
   "@matomezu/base:Its print settings go back to the defaults": "其打印设置将恢复为默认值",
   '@matomezu/base:It will go to "{folder}"': "将移到“{folder}”",
   '@matomezu/base:"{folder}" has "{name}"': "“{folder}”中已有“{name}”",
