@@ -51,17 +51,32 @@ func codexMCP(inRun bool, devDir string) mcpCmd {
 }
 
 // codexRefuseJoin は、Codex の会話の join を断るかを見る関数。codex exec で動いていれば、matomezu run の中でも断る。
-// 端末の Codex は、matomezu run の外だと言い切れるとき（outside）だけ断る。どちらも確かめられなければ断らない
-func codexRefuseJoin(home string, outside bool) func(session string) *mcp.JoinRefusal {
+// 端末の Codex は、matomezu run の外だと言い切れるとき（outside）だけ断る。どちらも確かめられなければ断らない。
+// 端末で作った会話でも、今も端末の Codex が持っていると確かめられたとき（atTerminal）だけ断る（デスクトップ版などで開き直した物は断らない）
+func codexRefuseJoin(home string, outside bool, atTerminal func() bool) func(session string) *mcp.JoinRefusal {
 	return func(session string) *mcp.JoinRefusal {
 		switch {
 		case codexprogram.InExec(home, session):
 			return mcp.OneShotRun(codexprogram.ExecCommand, codexprogram.ReopenAfterExec(session))
-		case outside && codexprogram.InTerminal(home, session):
+		case outside && codexprogram.InTerminal(home, session) && atTerminal():
 			return mcp.NotInRun(codexprogram.ReopenInRun(session))
 		}
 		return nil
 	}
+}
+
+// codexAtTerminal は、会話を持つ Codex（MCP の親）が、端末の Codex の物（共有の常駐か、端末の Codex のプロセス）か。
+// デスクトップ版・VS Code の拡張などの app-server と、確かめられないときは偽
+func codexAtTerminal() bool {
+	host := hostProcess()
+	if host == "" {
+		return false
+	}
+	if !codexprogram.OwnServer(codexprogram.Home(), host) {
+		return true
+	}
+	args := processArgs(host)
+	return len(args) > 0 && !codexprogram.ServesApp(args)
 }
 
 // codexSessionEndsWith は、codex-session-end の見立て watch を、mcp --session-ends-with の値に読み替える（分からなければ名乗らない）
@@ -159,8 +174,8 @@ func codexHooksStoppedFix(thread string) string {
 		if !codexOwnServerHooksStopped(host) {
 			return ""
 		}
-		if runSocket() != "" {
-			return codexprogram.StoppedFix // matomezu run の中の Codex は、端末の Codex
+		if codexAtTerminal() {
+			return codexprogram.StoppedFix // 共有の常駐を使わない端末の Codex（matomezu run の中など）
 		}
 		return codexprogram.StoppedFixOwnServer
 	}
@@ -219,7 +234,7 @@ func (codexMCPCmd) Run() error {
 		c.serverFlags = devServerFlags(root)
 	}
 	if ptyrun.Runs { // matomezu run で開き直せない OS では断らない
-		c.RefuseJoin = codexRefuseJoin(codexprogram.Home(), outsideRun())
+		c.RefuseJoin = codexRefuseJoin(codexprogram.Home(), outsideRun(), codexAtTerminal)
 	}
 	if run.host != "" {
 		// 開き直した会話には、最初のターンまでフックが来ない。matomezu run に Codex のプロセス id を知らせ、どの会話かを調べさせる（ptyrun.Options.Reopened）
