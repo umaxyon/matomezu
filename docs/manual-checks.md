@@ -24,6 +24,7 @@ AI のプログラムや OS・LAN での動きを変える課題は、同じコ�
 | 今のモデルを伝える | できる（2026-12-22 に 2.1.355 で確かめた。M-0786）。SessionStart と PostModelSwitch（hook model）のほかに、PostToolUse（hook context-use）と Stop（hook stop）の入力の model でも伝える。会話のクリアのあとと -p の SessionStart には model が無い。サブエージェントの中のフックは伝えない | できる。SessionStart（hook model）と、MCP の呼び出しの _meta | できる。モデルの呼び出しの前の context のフックで、前に伝えた物と違えば（hook model）。サブエージェントの会話は伝えない | できる。会話の始まりとターンの頭と、モデルが変わったときの PreInvocation。サブエージェントの会話は伝えない |
 | 許可を求めたを伝える | できる。PermissionRequest（hook context-use） | できる。PermissionRequest（hook context-use）。Codex の自動の判定（turn_context の approvals_reviewer が auto_review）が答えるときも来るので、伝えない（利用者の画面に問いが出ない。Codex 0.177.4 で見た） | できない。フックが無い | できない。許可の画面にフックが来ない（M-0756 で確かめた） |
 | 許可の問いに答えたを伝える（鳥の許可待ちの印を下ろす） | 作った。未確認（M-0701）。許したときのフックが無いので、mod が tool.check で問いになった呼び出しを覚え、tool.run（許されて動き出す前）で hook context-use に PermissionAnswered を渡す（Web の取得・検索は tool.run を聞かないので、終わるまで印が残る）。断ったときは Interrupt（reason permission_denied。hook context-use）。mod の無い古い版は、ツールが終わる（PostToolUse）まで残る | 作った。未確認（M-0701。matomezu run の中だけ）。run が、許可を求めている間に問いに答えるキー（文字・Enter・Esc・Ctrl+C）を読んだら伝える（許した・断ったは見分けない）。matomezu run の外は、許したらツールが終わる（PostToolUse）まで、断ったら Interrupt（ターンの終わり）まで残る | できない。フックが無い | できない。許可の問いに答えたときのフックを使っていない |
+| 許可の問いに画面から答える（許す・断る） | できる（2026-12-23 に 2.1.357 で確かめた。M-0032）。PermissionRequest のフックが画面の答えを待ち、その間も端末に問いが出ている。画面で許すと実行し、断ると理由が AI に届く。端末で許すと PostToolUse の知らせで、端末で断るとフックが SIGTERM で止められて、画面の問いも消える | できる（2026-12-23 に 0.180.0 で確かめた。M-0032）。matomezu run の中で、端末のフォーカスが外れている間だけ待つ（待つ間は端末に問いが出ない）。フォーカスが戻ると端末の問いに替わる。フォーカスの出入りは打ち込んで試した。利用者の端末（Windows Terminal・Orca など）が出入りを送るかは未確認 | できない。フックが無い | できない。許可の画面にフックが来ない |
 | ターンの始まりを伝える | できる。UserPromptSubmit（hook prompt）。知らせで始まったターンは入力の文で見分ける | できる。UserPromptSubmit（hook prompt） | できる。session.hook("prompt")（hook prompt。知らせのターンは印 WakeMetadata で見分ける） | できる（M-0756 で確かめた）。PreInvocation の invocationNum が 0 の呼び出し（hook prompt）。入力は lastUserInput。サブエージェントの会話のターンは伝えない |
 | ターンの終わりを伝える | できる。Stop（hook stop） | できる。Stop と、Esc で割り込んだときの Interrupt を Stop として伝える | できない。フックが無い | できる（M-0756 で確かめた）。Stop（hook stop。terminationReason は NO_TOOL_CALL、fullyIdle は true だった）。サブエージェントの会話の Stop はターンの終わりにしない（未確認） |
 | 中断したターンでは続けさせない | 未確認。部品は見分けない。Claude Code が中断で Stop を起こさない事に頼る | できる。Interrupt では続けさせず、会話も空にしない（ClearableTurnEnd） | —（続けさせる仕組みが無い） | できる（M-0756 で確かめた）。Esc で割り込むと Stop が来ないので、続けさせる事が無い |
@@ -70,7 +71,7 @@ matomezu だけでは解けず、利用者の対応が要る事。利用者向�
 
 | No | 起きる事 | 利用者がする対応 | 起きる | 効く | 余地 |
 |---|---|---|---|---|---|
-| 1 | Codex が、git などのコマンドの許可を求めて止まる | 自動の判定にするか、コマンドを許すルールを足す（ルールが当たらない形は下） | ○ | ○ | 許可の問いに画面から答える（M-0032） |
+| 1 | Codex が、git などのコマンドの許可を求めて止まる | 自動の判定にするか、コマンドを許すルールを足す（ルールが当たらない形は下） | ○ | ○ | 無し（端末から離れている間は、許可の問いに画面から答えられる。M-0032） |
 | 2 | デスクトップ版の Antigravity が、git などのコマンドの許可を求めて止まる | 許可にコマンドを足す | ○ | △ CLI だけ | 許可待ちを鳥に出す（No 7） |
 | 3 | Claude Code のAuto モードが、コマンドを断る | 自分で実行するか、設定に許可を足す | ○ | △ | 無し（問わずに断るので、答える問いが無い） |
 | 4 | Antigravity が、MCP 公開ツールのたびに許可を求める | matomezu plugin install の問いに y | ○ | △ WSL だけ | ほかの OS で確かめる |

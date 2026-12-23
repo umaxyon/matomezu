@@ -7,7 +7,7 @@ import type { WorkKey } from "../../../core/folders"
 import { parsedRecord, readerOf, sourceOf } from "../../../core/record-source"
 import { NO_RECORD, type Records } from "../../../core/records"
 import { isParticipantAlive } from "../../../core/settings"
-import type { PendingMessage } from "../../../store/host-state"
+import type { PendingMessage, PermissionAnswer, PermissionAsk, PermissionCall } from "../../../store/host-state"
 import type { ContextUse, ParticipantLive } from "../../../store/state"
 import { useActor, useInstance, useMatomezuState } from "../../../ui/store-context"
 import { useActions, useCoreCatalog, useUserSetting } from "../../../ui/view-hooks"
@@ -74,6 +74,18 @@ export const usePendingMessageById = (id: string): PendingMessage | undefined =>
 // 承認・キャンセルを常駐に頼む（答えは知らせでも入る）。頼めなければ投げる
 export const useAnswerMessage = (): ((id: string, answer: "approve" | "cancel") => Promise<void>) =>
   useInstance().answerMessage
+
+// 参加者の、画面で答えられる許可の問いのうち、いちばん古い物（無ければ undefined）
+export const usePermissionAskOf = (participant: string): PermissionAsk | undefined =>
+  useMatomezuState(s => s.permissionAsks.find(a => a.participant === participant))
+
+// 許可の問いの中身を読む（もう答えを待っていなければ undefined）。読めなければ投げる
+export const useReadPermissionCall = (): ((id: string) => Promise<PermissionCall | undefined>) =>
+  useInstance().permissionCall
+
+// 許可の問いに答える（並びから消えるのは知らせで入る）。頼めなければ投げる
+export const useAnswerPermission = (): ((id: string, answer: PermissionAnswer) => Promise<void>) =>
+  useInstance().answerPermission
 
 // 参加者が生きているかを決める関数（最後に呼ばれた時刻と、起こす知らせを渡せる matomezu watch がつながっているかと、今の時刻から。参加の有効時間の設定で決まる）
 export function useIsAlive(): (presence: Presence, nowMs: number) => boolean {

@@ -23,6 +23,7 @@ import {
   OneLineText,
   Panel,
   PendingBalloon,
+  PermissionBalloon,
   pageTypeIconOf,
   Tip,
   useAdminBook,
@@ -106,7 +107,13 @@ export function ParticipantListView() {
               <div className={styles.face}>
                 {row.state === "unknown" ? null : (
                   <span className={styles.lead}>
-                    {row.state === "empty" ? <Bird row={row} /> : <BirdButton row={row} />}
+                    {row.state === "empty" ? (
+                      <Bird row={row} />
+                    ) : (
+                      <PermissionBalloon row={row}>
+                        <BirdButton row={row} />
+                      </PermissionBalloon>
+                    )}
                   </span>
                 )}
                 <span className={styles.who}>
