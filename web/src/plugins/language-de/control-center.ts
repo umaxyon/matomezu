@@ -59,9 +59,9 @@ export const DE_CONTROL_CENTER = {
   "@matomezu/control-center:Answer in the AI's app": "In der App der KI antworten",
   "@matomezu/control-center:Answer the AI": "Der KI antworten",
   "@matomezu/control-center:Stopped: auto mode refused it": "Angehalten: vom Auto-Modus abgelehnt",
-  "@matomezu/control-center:You can allow it in the AI's terminal": "Im Terminal der KI erlauben",
-  "@matomezu/control-center:You can allow it in the AI's app": "In der App der KI erlauben",
-  "@matomezu/control-center:You can allow it where the AI runs": "Dort erlauben, wo die KI läuft",
+  "@matomezu/control-center:Check the AI's terminal": "Prüfen Sie das Terminal der KI",
+  "@matomezu/control-center:Check the AI's app": "Prüfen Sie die App der KI",
+  "@matomezu/control-center:Check the AI": "Prüfen Sie die KI",
   "@matomezu/control-center:matomezu update, AI session restart needed":
     "matomezu-Aktualisierung\nNeustart der KI-Sitzung nötig",
   "@matomezu/control-center:How to restart the AI session": "KI-Sitzung beenden und neu starten",
