@@ -19,6 +19,7 @@ import type {
   BackupSettings,
   BrowserCode,
   BrowserListed,
+  DeniedCall,
   HostPeers,
   HostPlugins,
   HostRequest,
@@ -31,6 +32,7 @@ import type {
   PermissionCall,
   PluginSource,
   Staged,
+  ToolDenial,
   Uninstalled,
   UpdateStatus,
 } from "./host-state"
@@ -134,6 +136,8 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   setPendingMessages(messages: readonly PendingMessage[]): void
   // 画面で答えられる許可の問いを入れる（permissionAsks）。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
   setPermissionAsks(asks: readonly PermissionAsk[]): void
+  // 自動の判定に断られて止まっている AI の断りを入れる（toolDenials）。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
+  setToolDenials(denials: readonly ToolDenial[]): void
   // 書きかけ置き場（core/unfinished.ts）の、鍵 key（unfinishedKey）の書きかけ（無ければ NO_UNFINISHED）。描き直しを起こさない（打つたびに描き直さないため）。
   // 書きかけを預けるフック（ui/unfinished-hooks.ts）だけが使う（プラグインに渡す actions には入れない）
   unfinished(key: string): Unfinished | typeof NO_UNFINISHED
@@ -248,6 +252,10 @@ export interface HostCalls {
   permissionCall(id: string): Promise<PermissionCall | undefined>
   // 許可の問い id に、利用者として答える。base のフックを通して使う（プラグイン API には出さない）。ホストが無いか、頼めなければ投げる
   answerPermission(id: string, answer: PermissionAnswer): Promise<void>
+  // 断り id の中身を読む（もう止まっていなければ undefined）。base のフックを通して使う（プラグイン API には出さない）。ホストが無いか、読めなければ投げる
+  deniedCall(id: string): Promise<DeniedCall | undefined>
+  // 断り id の印を消す。base のフックを通して使う（プラグイン API には出さない）。ホストが無いか、頼めなければ投げる
+  dismissDenial(id: string): Promise<void>
   // ほかのホストについてホストに頼む（様子はホストの知らせで入る）。base のフックを通して使う。ホストが無いか、頼めなければ投げる
   askHosts(request: HostRequest): Promise<void>
   // 画面コードを、ホストに出してもらう（前のコードは使えなくなる）。base のフックを通して使う。ホストが無いか、頼めなければ投げる

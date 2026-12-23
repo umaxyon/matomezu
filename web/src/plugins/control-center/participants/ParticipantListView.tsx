@@ -26,7 +26,6 @@ import {
   OneLineText,
   Panel,
   PendingBalloon,
-  PermissionBalloon,
   pageTypeIconOf,
   Tip,
   useAdminBook,
@@ -43,7 +42,7 @@ import { kit } from "../kit"
 import { WORKROOM_ROW_LINE } from "../slots"
 import text from "../text.module.css"
 import { PARTICIPANTS_LANDMARK } from "../usage-tour"
-import { Bird } from "./Bird"
+import { Bird, BirdBalloon } from "./Bird"
 import styles from "./ParticipantListView.module.css"
 import { orderHeld, orderRows, type RowDetail, rowDetail } from "./rows"
 import { useSettledOrder } from "./useSettledOrder"
@@ -116,9 +115,9 @@ export function ParticipantListView() {
                     {row.state === "empty" ? (
                       <Bird row={row} />
                     ) : (
-                      <PermissionBalloon row={row}>
+                      <BirdBalloon row={row}>
                         <BirdButton row={row} />
-                      </PermissionBalloon>
+                      </BirdBalloon>
                     )}
                   </span>
                 )}

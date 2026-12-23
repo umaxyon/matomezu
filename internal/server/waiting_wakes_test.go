@@ -156,7 +156,7 @@ func TestWokenGoesByCall(t *testing.T) {
 	waiting(0, "woken")
 	ended := func() {
 		t.Helper()
-		if err := hub.HeardHookEvent("SB", aiProgram{}, aiwire.EventTurnEnded, "", time.Now()); err != nil {
+		if err := hub.HeardHookEvent("SB", aiProgram{}, aiwire.EventTurnEnded, hookTool{}, time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}
