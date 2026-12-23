@@ -3,7 +3,6 @@ import type { MessageKey } from "../../plugin-api"
 
 export const FR_IMAGE = {
   "@matomezu/image:Image": "Image",
-  "@matomezu/image:Images": "Images",
   "@matomezu/image:Import images…": "Importer des images…",
   "@matomezu/image:Import images": "Importer des images",
   "@matomezu/image:Make a scrap": "Créer un extrait",

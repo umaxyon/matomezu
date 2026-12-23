@@ -279,7 +279,6 @@ export const DE_TASKBOARD = {
   "@matomezu/taskboard:Changed elsewhere: open the settings again": "Anderswo geändert. Einstellungen erneut öffnen",
   "@matomezu/taskboard:Cancel": "Abbrechen",
   "@matomezu/taskboard:Save": "Speichern",
-  "@matomezu/taskboard:Project info": "Projektinfo",
   "@matomezu/taskboard:Release notes": "Versionshinweise",
   "@matomezu/taskboard:write release note": "Zeile der Versionshinweise schreiben",
   "@matomezu/taskboard:kept release note line": "Versionshinweis-Zeile eines entfernten Tickets",

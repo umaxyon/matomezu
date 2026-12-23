@@ -243,6 +243,28 @@ test("設定画面の「全体」で言語とスキンを変えると、画面�
   await expect(page.locator("body")).toHaveCSS("font-family", /^system-ui/)
 })
 
+test("設定で韓国語に変えると、開いている窓がどれも 1 回だけ読み直し、同じ画面が韓国語で開く", async ({
+  page,
+  context,
+}) => {
+  await openFirstBook(page)
+  const other = await context.newPage()
+  await openFirstBook(other)
+  const general = await openGeneral(page)
+  let loads = 0
+  let otherLoads = 0
+  page.on("load", () => loads++)
+  other.on("load", () => otherLoads++)
+  await general.getByLabel("言語").selectOption("@matomezu/language-ko:ko")
+  await expect(page.locator("html")).toHaveAttribute("lang", "ko")
+  await expect(other.locator("html")).toHaveAttribute("lang", "ko")
+  // 設定を開いた窓はコントロールセンター、もう 1 つの窓はブックのまま
+  await expect(page.getByRole("heading", { name: "컨트롤 센터" })).toBeVisible()
+  await expect(other.getByRole("img", { name: "용지" })).toBeVisible()
+  await expect(await fromMenu(other, "인쇄 미리 보기")).toBeVisible()
+  expect([loads, otherLoads]).toEqual([1, 1])
+})
+
 test("ブックの名前のボタンにマウスを乗せるとメニューがせり上がり、離れると下がる。押しても出る", async ({ page }) => {
   await openFirstBook(page)
   const trigger = page.getByRole("button", { name: "まとめ図の構想" })
