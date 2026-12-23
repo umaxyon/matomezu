@@ -81,7 +81,7 @@ const introImages = (Object.keys(INTRO_IMAGES) as IntroImage[]).map(id =>
   }),
 )
 type IntroImageTable = { [K in (typeof introImages)[number]["id"]]: (typeof introImages)[number] }
-const FOLDER = kit.defineSystemFolder({
+export const FOLDER = kit.defineSystemFolder({
   id: "manuals",
   title: "Manuals",
   holdsNothing: true,

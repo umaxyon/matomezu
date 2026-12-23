@@ -1,4 +1,4 @@
-// 使い方の ?（丸の中の ?）: 使い方のツアーの一覧を開くコマンドのアイコン HELP_ICON と、ボタンに置く HelpIcon（同じ形）
+// 使い方の ?（丸の中の ?）: ヘルプセンターを開くコマンドのアイコン HELP_ICON と、ボタンに置く HelpIcon（同じ形）
 import { icon, LineIcon } from "./icon"
 
 const HELP = (
