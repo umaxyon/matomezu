@@ -4,7 +4,7 @@
 // テストの枠には CPU の上限も置き、機械のコアの 1/3 を、ほかの物（WSL なら Windows の側も）に残す（TESTS_CPU_SHARE）。
 // 枠の上限は、使う前に毎回 systemctl --user set-property --runtime で置く（/run に置かれ、機械を起動し直すと消える）。
 // 段ごとの上限（capped の gb）は、枠の中で、その段だけが使い切らないように付ける。
-// 使えない所（macOS・Windows・systemd の無い Linux）では上限を付けずに流す。
+// 使えない所（macOS・Windows・systemd の無い Linux）では上限を付けずに流す。Windows の bun test と queue-lock.ts の上限は scripts/win-job.ts。
 // capped で流し終えたら、使ったメモリの最大と、止められた数と、自分の上限に達した回数を、標準エラーに 1 行（MEM_CAP_MARK で始まる）書く。
 // 枠と段の上限は scripts のスクリプトが選び、手では選ばない（規約の「作業の進め方」の「テスト」）。
 //   bun scripts/mem-cap.ts --prepare <枠>            枠の上限を置き、その枠で起こすときにコマンドの頭に付ける語を 1 行に 1 つ書く（scripts/relay-log/relay.sh がセッションを起こす前に使う）
@@ -95,6 +95,16 @@ const scopeHead = (name: SliceName): string[] => [
   "-p",
   "OOMPolicy=continue",
 ]
+
+// 開発の常駐に付ける、CPU の重み（ほかの scope は 100）。同じセッションの枠の中のテストや typecheck と取り合っても、利用者の操作を先に行えるように。
+// テストの枠とは、枠どうしの重みが同じなので半分ずつになり、常駐 1 つには足りる
+export const RESIDENT_WEIGHT = 1000
+
+// 開発の常駐を起こす cmd を、セッションの枠の中で、重みを付けて動かす形にする（使えない所では cmd のまま）
+export function residentInSlice(cmd: string[], can = sliceReady("sessions")): string[] {
+  if (!can) return cmd
+  return [...scopeHead("sessions"), "-p", `CPUWeight=${RESIDENT_WEIGHT}`, ...cmd]
+}
 
 // cmd を、枠 name の中で動かす形にする（段ごとの上限は付けない。使えない所では cmd のまま）
 export function inSlice(cmd: string[], name: SliceName, can = capUsable() && prepareSlice(name)): string[] {

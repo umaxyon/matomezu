@@ -1,32 +1,4 @@
-// 入力補助パネル（絵文字のパネル・: の入力サジェストなど）から見た入力Form の扱い（補助のポップオーバーの名乗り、選びの範囲の書き換え、書く所の位置）。入力Form の名乗りと焦点は focus.ts
-// 補助のポップオーバー（パネル・入力サジェスト）は、どの入力Form の物かを要素に付く表で名乗る。入力Form は、焦点がそこへ移っても離れたと扱わない（その場の編集を終えない）
-
-const assistAreas = new WeakMap<Element, string>()
-
-// 要素 el が、キー key の入力Form の補助のポップオーバーだと名乗る（返す関数で外す）
-export function bindAssistArea(el: Element, key: string): () => void {
-  assistAreas.set(el, key)
-  return () => {
-    if (assistAreas.get(el) === key) assistAreas.delete(el)
-  }
-}
-
-// 押した所 at が、どれかの入力Form の補助のポップオーバー（入力補助パネル・入力サジェスト・装飾の帯）の中か。
-// 入力Form の外を押したら書き終える所は、ここを押したときに書き終えない
-export function inTextAssist(at: Element): boolean {
-  for (let e: Element | null = at; e; e = e.parentElement) {
-    if (assistAreas.has(e)) return true
-  }
-  return false
-}
-
-// 焦点の移る先 next が、キー key の入力Form の補助のポップオーバーの中か（離れたと扱わない）
-export function staysWithTarget(key: string, next: EventTarget | null): boolean {
-  for (let e = next instanceof Element ? next : null; e; e = e.parentElement) {
-    if (assistAreas.get(e) === key) return true
-  }
-  return false
-}
+// 入力補助パネル（絵文字のパネル・: の入力サジェストなど）から見た入力Form の扱い（選びの範囲の書き換え、書く所の位置）。入力Form の名乗りと焦点は focus.ts、補助のポップオーバーの名乗りは utils/text-assist-area.tsx
 
 // 選びの範囲（字の位置。input・textarea は UTF-16 の位置）
 export interface FieldRange {
