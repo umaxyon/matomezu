@@ -20,9 +20,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// Runs は、matomezu run がこの OS で動くか
-const Runs = true
-
 // keyByKey は、疑似端末に書いた文が 1 字ずつのキーとして届くか（Windows の疑似端末は、貼り付けの括弧を外す）
 const keyByKey = true
 

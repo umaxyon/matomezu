@@ -398,7 +398,7 @@ export const DataSchema = z.object({
         title: z.string(),
         command: z.string(),
         asksHookTrust: z.boolean(),
-        open: z.object({ command: z.string(), here: z.boolean() }).optional(),
+        open: z.string().optional(),
       }),
     )
     .optional(),
