@@ -54,7 +54,7 @@ type watchCmd struct {
 	// OnConnected は、常駐につなぎ直したたびに接続中だけの ctx と常駐のつなぎ方を受けて動く（別の goroutine。nil なら何もしない）
 	OnConnected func(ctx context.Context, s *home.Server) `kong:"-"`
 	Resident    bool                                      `help:"Start the command after -- once and keep it running: write one JSON line {id, session, text} to its stdin for each notice, and read one JSON line {id, result} (delivered, absent or failed) from its stdout."`
-	Deliver  []string    `arg:"" optional:"" passthrough:"" help:"A command (after --) that hands each notice to the AI, instead of printing it: started for each notice with the text on stdin, the session id of the conversation in MATOMEZU_SESSION and the notice id in MATOMEZU_WAKE_ID; exit 0 when delivered, 3 when the AI's program does not have that conversation, anything else when it failed."`
+	Deliver     []string                                  `arg:"" optional:"" passthrough:"" help:"A command (after --) that hands each notice to the AI, instead of printing it: started for each notice with the text on stdin, the session id of the conversation in MATOMEZU_SESSION and the notice id in MATOMEZU_WAKE_ID; exit 0 when delivered, 3 when the AI's program does not have that conversation, anything else when it failed."`
 }
 
 // deliverLater は、結果をまだ返さない（行を読んだ側が、渡せたかが分かったときに返す。常駐には送らない）
@@ -485,4 +485,16 @@ func (r *residentDeliverer) close() {
 	_ = r.cmd.Process.Kill()
 	_ = r.cmd.Wait()
 	r.cmd = nil
+}
+
+// postRefreshAck は、watch で受けたリフレッシュの失敗を常駐へ返す。
+func postRefreshAck(s *home.Server, session, mode, result string) {
+	if s == nil || session == "" {
+		return
+	}
+	b, err := json.Marshal(aiwire.RefreshAck{Session: session, Mode: mode, Result: result})
+	if err != nil {
+		return
+	}
+	_, _, _, _ = send(s, http.MethodPost, aiwire.RefreshAckPath, b, nil)
 }
