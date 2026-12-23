@@ -5,6 +5,7 @@
 // React を読まない。ビュー・ミニマップ・印刷・AI に見せる答えが、どれもこれを使う
 import type { CoreCatalog, ItemPage, Rect, Size } from "../../../plugin-api"
 import {
+  clampRich,
   EMPTY_LINE,
   type GrowSides,
   grownArea,
@@ -40,6 +41,7 @@ const FULL_WIDTH = "国" // 字の数で幅を決めるときの 1 字（全角�
 const NARROWEST = 7 // いちばん狭く折り返すときの字の数
 const TEXT_CHARS = [20, 16, 12, 9, NARROWEST] as const // 字を折り返す幅の候補（全角の字の数。広い順）
 const NAME_CHARS = 10 // 名前の箱の、1 行の最大の字の数
+const NAME_LINES = 3 // 名前の箱の最大の行の数（超えた分は … で切る）
 const NAME_MIN_W = 72
 const NAME_PAD_X = 12
 const NAME_PAD_Y = 8
@@ -71,6 +73,7 @@ export interface LaidHead extends Rect {
   id: string
   cx: number // 縦の線の位置
   lines: RichLine[]
+  truncated: boolean // 名前が … で切れているか
   icon?: string
   color?: string
 }
@@ -134,10 +137,17 @@ const wrapped = (caption: string, width: number, font: typeof FONT | typeof NAME
 const charsWidth = (chars: number, font: typeof FONT | typeof NAME_FONT = FONT) =>
   textWidth(FULL_WIDTH.repeat(chars), font)
 
-function headSize(l: Lifeline): { w: number; h: number; lines: RichLine[] } {
-  const t = wrapped(l.caption, charsWidth(NAME_CHARS, NAME_FONT), NAME_FONT)
+function headSize(l: Lifeline): { w: number; h: number; lines: RichLine[]; truncated: boolean } {
+  const width = charsWidth(NAME_CHARS, NAME_FONT)
+  const t = wrapped(l.caption, width, NAME_FONT)
+  const lines = clampRich(t.lines, NAME_LINES, width, NAME_FONT)
   const icon = l.icon === undefined ? 0 : ICON_W + ICON_GAP
-  return { w: Math.max(NAME_MIN_W, t.w + icon + NAME_PAD_X * 2), h: t.h + NAME_PAD_Y * 2, lines: t.lines }
+  return {
+    w: Math.max(NAME_MIN_W, t.w + icon + NAME_PAD_X * 2),
+    h: lines.length * LINE + NAME_PAD_Y * 2,
+    lines,
+    truncated: t.lines.length > lines.length,
+  }
 }
 
 // 番号を振る設定のときの、矢印の番号（上から順。1 から）
@@ -240,7 +250,7 @@ export function layoutSequence(data: Sequence, { paper, grow, numbers, breaks }:
   const right = left + cols.right
   const headH = Math.max(...sizes.map(s => s.h))
   const heads: LaidHead[] = data.lifelines.map((l, i) => {
-    const s = sizes[i] ?? { w: 0, h: 0, lines: [] }
+    const s = sizes[i] ?? { w: 0, h: 0, lines: [], truncated: false }
     const cx = left + (cols.xs[i] ?? 0)
     return {
       id: l.id,
@@ -250,6 +260,7 @@ export function layoutSequence(data: Sequence, { paper, grow, numbers, breaks }:
       w: s.w,
       h: headH,
       lines: s.lines,
+      truncated: s.truncated,
       ...(l.icon === undefined ? {} : { icon: l.icon }),
       ...(l.color === undefined ? {} : { color: l.color }),
     }
