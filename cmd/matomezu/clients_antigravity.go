@@ -60,7 +60,7 @@ type antigravityWatchCmd struct {
 
 // Run は、Antigravity のプロセス Host の起こす知らせを、その会話に渡す
 func (c antigravityWatchCmd) Run() error {
-	return (&watchCmd{Host: c.Host, Deliver: append([]string{selfExecutable()}, agyprogram.DeliverArgs...)}).Run()
+	return (&watchCmd{Host: c.Host, MaxNotice: typedMost(), Deliver: append([]string{selfExecutable()}, agyprogram.DeliverArgs...)}).Run()
 }
 
 type antigravitySidecarCmd struct{}

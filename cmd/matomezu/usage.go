@@ -8,8 +8,6 @@ import (
 	"strings"
 
 	"github.com/alecthomas/kong"
-
-	"github.com/umaxyon/matomezu/internal/ptyrun"
 )
 
 const description = "Diagrams you and your AI read and edit together."
@@ -70,12 +68,8 @@ func firstSteps(typed func(string) string) string {
 		fmt.Fprintf(&b, "     %-14s %s\n", p.title, p.command)
 	}
 	for _, p := range installs {
-		switch {
-		case p.open == "":
-		case ptyrun.Runs:
+		if p.open != "" {
 			fmt.Fprintf(&b, "   Open %s with this command:\n     %s\n", p.title, p.open)
-		default:
-			fmt.Fprintf(&b, "   In WSL, open %s with this command:\n     %s\n", p.title, p.open)
 		}
 	}
 	b.WriteString("3. Tell your AI \"Join matomezu\", then accept it on the screen.\n")
@@ -88,7 +82,7 @@ type aiInstall struct {
 	title         string // 利用者に見せる名前
 	command       string // 端末で打つコマンド
 	asksHookTrust bool   // 初めの会話でフックの承認を利用者に聞くか
-	open          string // 参加する会話を開く、端末で打つコマンド（決まった開き方が無ければ空）。matomezu run が動かない OS では、WSL で打つ物
+	open          string // 参加する会話を開く、端末で打つコマンド（決まった開き方が無ければ空）
 }
 
 // aiInstalls は、部品を配る AI のプログラムと、部品を入れるコマンドの並び（短い使い方と、画面の「AI を参加させる」が出す）。matomezu のコマンドで入れる物が先
@@ -97,11 +91,7 @@ func aiInstalls(typed func(string) string) []aiInstall {
 	for _, c := range aiClients {
 		open := ""
 		if c.opensInRun {
-			name := "matomezu" // WSL で打つ名前
-			if ptyrun.Runs {
-				name = typed(name)
-			}
-			open = name + " run " + c.typed
+			open = typed("matomezu") + " run " + c.typed
 		}
 		switch {
 		case c.plugin != nil:
