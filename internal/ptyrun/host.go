@@ -105,7 +105,7 @@ func Run(args []string, dir string, opts Options) (int, error) {
 	defer c.close()
 	h := &runner{ptmx: c, wait: TypeWait, startWait: StartWait, busyWait: BusyWait, opts: opts, slow: keyByKey}
 	h.gate.Clears = opts.Clears
-	h.gate.Many = opts.Many
+	h.gate.ManyConversations = opts.ManyConversations
 	if opts.PromptShown != nil {
 		h.gate.Keeps = opts.Keeps
 		h.gate.InterruptIdles = opts.InterruptIdles

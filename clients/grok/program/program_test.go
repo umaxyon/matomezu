@@ -65,8 +65,49 @@ func TestAddCall(t *testing.T) {
 	if got := args(`{"tool_name":"matomezu__join"}`); got[CallArg] == nil {
 		t.Errorf("no arguments: %v", got)
 	}
-	if got := args(`null`); got != nil {
-		t.Errorf("unreadable: %v", got)
+	for _, tool := range []string{`null`, `{"tool_name":"matomezu__join","tool_input":"a"}`, `{"tool_name":"matomezu__join","tool_input":null}`} {
+		if got := args(tool); got != nil {
+			t.Errorf("unreadable %s: %v", tool, got)
+		}
+	}
+	big := AddCall(ReadInput([]byte(`{"sessionId":"S1","toolInput":{"tool_input":{"n":9007199254740993}}}`)))
+	if !strings.Contains(string(big), `"n":9007199254740993`) {
+		t.Errorf("a large number changed: %s", big)
+	}
+}
+
+// Grok の実行ファイルは grok と agent の名前で起動される。agent は、ほかの製品の物なら Grok としない
+func TestIsProgram(t *testing.T) {
+	for _, c := range []struct {
+		name, exe string
+		want      bool
+	}{
+		{"grok", "", true},
+		{"agent-host-2.0", "", true},
+		{"agent", "/home/u/.grok/downloads/agent-host-2.0.25-linux-x86_64", true},
+		{"agent", `C:\Users\u\.grok\bin\agent.exe`, true},
+		{"agent", "/home/u/.local/bin/agent", false},
+		{"agent", "", false},
+		{"claude", "/home/u/.grok/bin/claude", false},
+	} {
+		if got := IsProgram(c.name, func() string { return c.exe }); got != c.want {
+			t.Errorf("%s %s: %v", c.name, c.exe, got)
+		}
+	}
+}
+
+func TestJoinsFromSubagent(t *testing.T) {
+	for _, c := range []struct {
+		tool, subagent string
+		want           bool
+	}{{"matomezu__join", "explore", true}, {"matomezu__join", "", false}, {"matomezu__join_rules", "explore", false}, {"other__join", "explore", false}} {
+		in := Input{HookEventName: "PreToolUse", ToolName: c.tool, SubagentType: c.subagent}
+		if in.JoinsFromSubagent() != c.want {
+			t.Errorf("%s of %q", c.tool, c.subagent)
+		}
+	}
+	if got := string(DenyCall("why")); !strings.Contains(got, `"permissionDecision":"deny","permissionDecisionReason":"why"`) {
+		t.Errorf("%s", got)
 	}
 }
 
@@ -91,14 +132,13 @@ func TestRunEvent(t *testing.T) {
 		{Input{HookEventName: "UserPromptSubmit"}, RunEventTurn, false},
 		{Input{HookEventName: "PreToolUse"}, RunEventOther, false},
 		{Input{HookEventName: "PostToolUse"}, RunEventTool, false},
-		{Input{HookEventName: "Stop"}, RunEventIdle, true},
+		{Input{HookEventName: "Stop", Reason: "end_turn"}, RunEventIdle, true},
+		{Input{HookEventName: "Stop", Reason: "shutdown"}, RunEventIdle, false},
 		{Input{HookEventName: "StopCancelled"}, RunEventIdle, false},
 		{Input{HookEventName: "StopFailure"}, RunEventIdle, false},
 		{Input{HookEventName: "Notification", NotificationType: "permission_prompt"}, RunEventAsk, false},
-		{Input{HookEventName: "Notification", NotificationType: "idle_prompt"}, RunEventOther, false},
+		{Input{HookEventName: "Notification", NotificationType: "idle_prompt"}, RunEventIdle, false},
 		{Input{HookEventName: "PostCompact"}, RunEventCompacted, false},
-		{Input{HookEventName: "UserPromptSubmit", SubagentType: "general-purpose"}, RunEventOther, false},
-		{Input{HookEventName: "Stop", SubagentType: "general-purpose"}, RunEventOther, false},
 	}
 	for _, c := range cases {
 		if got := RunEvent(c.in); got != c.want || c.in.KeepableTurnEnd() != c.keep {

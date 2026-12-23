@@ -8,7 +8,7 @@ import (
 // matomezu run grok で、Grok Build（端末）を matomezu の疑似端末の中で起動するときの、Grok の事情
 
 // RunCommand は、Grok を起動する実行ファイルと引数（args は利用者が続けて書いた grok の引数。そのまま渡す）。
-// --no-leader は、ほかの窓と裏方のプロセスを分け合わせない（分け合うと、フックと MCP が matomezu run の外で動く）
+// --no-leader は、ほかの Grok と裏方のプロセスを分け合わせない（分け合うと、フックと MCP が matomezu run の外で動く）
 func RunCommand(args []string) []string {
 	return append([]string{"grok", "--no-leader"}, args...)
 }
@@ -105,14 +105,13 @@ const (
 	RunEventCompacted = "compacted"
 )
 
-// RunEvent は、Grok のフックの入力 in を、matomezu run に知らせる出来事に読み替える。
-// サブエージェントのフックは、一番上の会話のターンの様子を変えない（一番上の会話のターンが終わったあとも動く）
+// RunEvent は、Grok のフックの入力 in（サブエージェントの物は除いておく）を、matomezu run に知らせる出来事に読み替える
 func RunEvent(in Input) string {
-	if in.Subagent() {
-		return RunEventOther
-	}
 	if in.AsksPermission() {
 		return RunEventAsk
+	}
+	if in.TurnEnd() {
+		return RunEventIdle
 	}
 	switch in.HookEventName {
 	case "SessionStart":
@@ -121,8 +120,6 @@ func RunEvent(in Input) string {
 		return RunEventTurn
 	case "PostToolUse", "PostToolUseFailure":
 		return RunEventTool
-	case "Stop", "StopFailure", "StopCancelled":
-		return RunEventIdle
 	case "PostCompact":
 		return RunEventCompacted
 	}

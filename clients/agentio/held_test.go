@@ -1,8 +1,11 @@
 package agentio
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestHeldText(t *testing.T) {
@@ -34,5 +37,19 @@ func TestCutText(t *testing.T) {
 		if head, rest := CutText(c.text, 10); head != c.head || rest != c.rest {
 			t.Errorf("%q: %q, %q", c.text, head, rest)
 		}
+	}
+}
+
+func TestDropHeldTexts(t *testing.T) {
+	dir := t.TempDir()
+	HoldText(dir, "old", "a")
+	HoldText(dir, "new", "b")
+	before := time.Now().Add(-2 * time.Hour)
+	if err := os.Chtimes(filepath.Join(dir, "old"), before, before); err != nil {
+		t.Fatal(err)
+	}
+	DropHeldTexts(dir, time.Hour)
+	if old, kept := TakeText(dir, "old"), TakeText(dir, "new"); old != "" || kept != "b" {
+		t.Errorf("old %q, new %q", old, kept)
 	}
 }

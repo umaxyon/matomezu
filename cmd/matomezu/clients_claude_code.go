@@ -88,6 +88,7 @@ func (claudeMCPCmd) Run() error {
 	}
 	if inGrok() {
 		c.readOnly = grokprogram.ClaudePartText
+		c.Session = "" // Claude Code の端末から開いた Grok が、環境変数で受け継いだ外側の会話
 	}
 	return c.Run()
 }

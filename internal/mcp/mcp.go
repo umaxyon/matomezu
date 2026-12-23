@@ -68,7 +68,7 @@ type conn struct {
 	pidSpace      string              // sessionPid が通じる範囲の印（sessionPid を名乗るとき）
 	meta          Meta                // _meta のセッション id とモデルの置き場所
 	aiTitle       string              // 参加者の表に載せる AI の名前（空なら clientInfo の名前）
-	readOnly      string              // 読むだけでない道具を断る文（空なら断らない）
+	readOnly      string              // 読むだけでない MCP 公開ツールを断る文（空なら断らない）
 	callArg       CallArg             // _meta の代わりに、AI の側のフックが会話を書き足す引数（Name が空なら使わない）
 	note          string              // AI に渡す説明の後ろに足す文（空なら足さない）
 	joinedMax     int                 // 呼び出しの返事に添える、参加を伝える文の字数の上限（0 は上限なし）
@@ -236,7 +236,7 @@ type Options struct {
 	CallArg       CallArg // 呼び出しの _meta に会話が無く、AI の側のフックが引数に書き足すとき（Name が空なら使わない）
 	// AI は、参加者の表に載せる AI の名前（clientInfo にほかの名前を書く AI のプログラムのとき。空なら clientInfo の名前と版）
 	AI string
-	// ReadOnly は、読むだけでない道具（join も）を断る文（空なら断らない）
+	// ReadOnly は、読むだけでない MCP 公開ツール（join も）を断る文（空なら断らない）
 	ReadOnly string
 	// CallSession は、HostSession が無いとき、呼び出しの _meta のセッション id を代わりに添えるか（常駐がそれに結ばれた参加者を引き、
 	// 無ければ Host の参加者を引く。AI のプログラムのプロセスがいくつもの会話を持つなら、SessionPid で会話ごとのプロセスを名乗るときだけ。でないと、同じプロセス id のほかの会話の参加者を引く）
@@ -325,7 +325,7 @@ func handle(req request, c *conn) (any, *rpcError) {
 			return nil, &rpcError{-32602, "invalid params"}
 		}
 		if c.readOnly != "" && !ReadOnly(p.Name) {
-			return map[string]any{"content": []map[string]any{{"type": "text", "text": c.readOnly}}, "isError": true}, nil
+			return map[string]any{"content": []map[string]any{{"type": "text", "text": c.readOnly}}}, nil
 		}
 		if c.callArg.Name != "" {
 			p.Arguments, p.Meta = c.callArg.take(p.Arguments)
@@ -333,7 +333,7 @@ func handle(req request, c *conn) (any, *rpcError) {
 		var own string
 		c.sessionID, own, c.model, c.toolUse = fromMeta(p.Meta, c.meta)
 		if c.callArg.Name != "" && c.sessionID == "" {
-			return map[string]any{"content": []map[string]any{{"type": "text", "text": c.callArg.Missing}}, "isError": true}, nil
+			return map[string]any{"content": []map[string]any{{"type": "text", "text": c.callArg.Missing}}}, nil
 		}
 		if c.rootSession != nil {
 			c.sessionID = c.rootSession(c.sessionID)

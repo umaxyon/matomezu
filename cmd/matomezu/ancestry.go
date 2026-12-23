@@ -8,8 +8,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-
-	grokprogram "github.com/umaxyon/matomezu/clients/grok/program"
 )
 
 // procInfo は、プロセス 1 つの、たどるのに使う所
@@ -78,8 +76,8 @@ func lineage(self int, table procTable, entry int) ([]ancestor, int, string) {
 	return line, 0, ""
 }
 
-// serviceOwner は、当たったプロセス pid（p）が、Grok の窓が立てた裏方の node（フックと MCP はその下で動く）なら、Grok のプロセス（でなければ 0）。
-// node で動くほかの AI のプログラムと取り違えないよう、中継だけを挟んだ親が Grok のときだけ
+// serviceOwner は、当たったプロセス pid（p）が、AI のプログラムが立てた裏方の node（フックと MCP はその下で動く。nodeHosts）なら、その AI のプログラム（でなければ 0）。
+// node で動くほかの AI のプログラムと取り違えないよう、中継だけを挟んだ親がその AI のプログラムのときだけ
 func serviceOwner(pid int, p procInfo, table procTable) (line []ancestor, owner int, name string) {
 	if procName(p.name) != "node" {
 		return nil, 0, ""
@@ -94,8 +92,10 @@ func serviceOwner(pid int, p procInfo, table procTable) (line []ancestor, owner 
 			return nil, 0, ""
 		}
 		line = append(line, ancestor{pid: up, started: q.started})
-		if grokprogram.IsProgram(procName(q.name)) {
-			return line, up, q.name
+		for _, is := range nodeHosts {
+			if is(strconv.Itoa(up), q.name) {
+				return line, up, q.name
+			}
 		}
 		if !relayNames[procName(q.name)] {
 			return nil, 0, ""

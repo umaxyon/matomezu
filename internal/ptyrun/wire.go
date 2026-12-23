@@ -37,8 +37,8 @@ type Options struct {
 	// InterruptIdles は、中の AI のプログラムが、割り込まれたターンの終わりにフックを出さないか（真なら、ターンが動いている間に Esc か Ctrl+C を押したあと、
 	// 空の CLIプロンプトが画面に出たら、ターンが終わったと見る。PromptShown が nil なら使わない）
 	InterruptIdles bool
-	// Many は、中の AI のプログラムが、いくつもの会話を同時に動かすか（真なら、前に出ていない会話のフックで、文を打つ会話を取り違えない）
-	Many bool
+	// ManyConversations は、中の AI のプログラムが、いくつもの会話を同時に動かすか（真なら、前に出ていない会話のフックで、文を打つ会話を取り違えない）
+	ManyConversations bool
 	// Watches は、使う側が中の AI のプログラムの起こす知らせの watch を持つか（Hello で CanWatch と答える）
 	Watches bool
 	// Notice は、中の AI のプログラムが書いた端末の知らせ（OSC 9）の本文を、出来事に読み替える（許可を求めた知らせなら EventAsk）。

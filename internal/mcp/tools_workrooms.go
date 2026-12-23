@@ -60,6 +60,9 @@ const joinDescription = "Ask to join the user's workroom as a participant. The u
 // JoinRefusal は、AI のプログラムの開き方のために join を断る答え（符号と、AI に見せる文）
 type JoinRefusal struct{ code, text string }
 
+// SubagentJoinText は、サブエージェントの join を断る文
+const SubagentJoinText = "You are a subagent, and only the conversation the user talks to can join matomezu. Your request to join was not sent; do not ask again, and tell the AI that started you to call join itself."
+
 // NotInRun は、matomezu run の外で動く AI のプログラムの join の断り。reopen は、利用者が開き直す操作（AI のプログラムごとに、その側が渡す）
 func NotInRun(reopen string) *JoinRefusal {
 	return &JoinRefusal{"not-in-matomezu-run", "your AI program was not opened with matomezu run, so matomezu cannot be sure to wake this conversation with its notices, and cannot clear or compact it. " +

@@ -46,15 +46,15 @@ func (c runCmd) Run() error {
 		}
 	}
 	code, err := ptyrun.Run(run.command(c.Args), dir, ptyrun.Options{
-		Clears:         run.clears,
-		Keeps:          run.keeps,
-		PromptShown:    run.promptShown,
-		InterruptIdles: run.interruptIdles,
-		Many:           run.many,
-		Watches:        true,
-		Noted:          func(_ ptyrun.Event, _, host string) { w.start(host) },
-		Reopened:       reopened,
-		Notice:         run.notice,
+		Clears:            run.clears,
+		Keeps:             run.keeps,
+		PromptShown:       run.promptShown,
+		InterruptIdles:    run.interruptIdles,
+		ManyConversations: run.many,
+		Watches:           true,
+		Noted:             func(_ ptyrun.Event, _, host string) { w.start(host) },
+		Reopened:          reopened,
+		Notice:            run.notice,
 		Answered: func(session string) {
 			sendContextUse(hookInput{SessionID: session, Host: w.hostID(), HookEventName: PermissionAnsweredName}, nil, runningAPI("api/ai/context-use"))
 		},
@@ -84,7 +84,7 @@ type ptyProgram struct {
 	newline ptyrun.Newline
 	// interruptIdles は、割り込まれたターンの終わりにフックが来ない（ptyrun.Options.InterruptIdles）
 	interruptIdles bool
-	// many は、いくつもの会話を同時に動かす（ptyrun.Options.Many）
+	// many は、いくつもの会話を同時に動かす（ptyrun.Options.ManyConversations）
 	many bool
 }
 

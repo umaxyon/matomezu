@@ -11,6 +11,16 @@
             "failClosed": true
           }
         ]
+      },
+      {
+        "matcher": "^(search_replace|hashline_edit|StrReplace|Write)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "matomezu grok hook edit",
+            "timeout": 30
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [
@@ -70,6 +80,7 @@
     ],
     "Notification": [
       {
+        "matcher": "^(permission_prompt|idle_prompt)$",
         "hooks": [
           {
             "type": "command",
@@ -107,6 +118,17 @@
           {
             "type": "command",
             "command": "matomezu grok hook stop",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "matomezu grok hook subagent",
             "timeout": 30
           }
         ]
