@@ -764,6 +764,10 @@ export const DE_BASE = {
     "Wenn {name} im ersten Gespräch fragt, ob Hooks vertraut werden soll, erlauben Sie es",
   "@matomezu/base:Open a new session in the AI program and ask it this":
     "Öffnen Sie im KI-Programm eine neue Sitzung und bitten Sie darum",
+  "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":
+    "Öffnen Sie {name} in einem Terminal in Ihrem Arbeitsordner mit diesem Befehl",
+  "@matomezu/base:Ask the {name} you opened this": "Bitten Sie das geöffnete {name} darum",
+  "@matomezu/base:Open {name} in WSL with {command}": "{name} in WSL öffnen Sie mit {command}",
   "@matomezu/base:Join matomezu": "Tritt matomezu bei",
   "@matomezu/base:Accept the join request that arrives on this screen":
     "Nehmen Sie die Beitrittsanfrage an, die auf diesem Bildschirm eintrifft",
