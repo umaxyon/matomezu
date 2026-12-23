@@ -1,0 +1,17 @@
+/* 作例の表: データセットのページと同じ寸法で、列の幅だけ、--col を下限に中の字に合わせて広げる */
+.example {
+  --row-head: 48px;
+  --col: 120px;
+  --head: 40px;
+  --line: 28px;
+  border-top: 1px solid var(--skin-border);
+  border-left: 1px solid var(--skin-border);
+  color: var(--skin-text);
+}
+.example table {
+  table-layout: auto;
+}
+.example :is(td, thead th:not(:first-child)) {
+  width: auto;
+  max-width: none;
+}
