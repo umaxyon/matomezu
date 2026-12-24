@@ -112,11 +112,6 @@
 .plugin {
   width: 220px;
 }
-.table .cut {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .row {
   cursor: pointer;
 }
