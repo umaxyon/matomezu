@@ -46,6 +46,7 @@ export interface WorkroomRow {
   stalled: boolean // 参加者が停滞しているか（常駐が決める。stall.ts。空室なら偽）
   waitingWakes: number // 未配達のメッセージ（AI 未達）（起こす知らせのキューに溜まったまま AI に渡せない物）の数（常駐が決める。会話を動かせば渡る。空室なら 0）
   askingPermission: boolean // 参加者の AI のプログラムが、ツールの使用の許可を利用者に求めていて、利用者がまだ答えていないか（常駐が決める。空室なら偽）
+  workingUnreached: boolean // 参加者が、起こす知らせの通り道が切れたまま、ターンの途中か（常駐が決める。最近動いたかは useWorkingUnreached。空室なら偽）
   toolDenied: boolean // 参加者が、AI のプログラムの自動の判定にツールの使用を断られて止まっているか（常駐が決める。空室なら偽）
 }
 
@@ -115,6 +116,7 @@ export function workroomRows(input: {
       stalled: live?.stalled === true,
       waitingWakes: live?.waitingWakes ?? 0,
       askingPermission: live?.askingPermission === true,
+      workingUnreached: live?.workingUnreached === true,
       toolDenied: participant !== undefined && input.denials.some(d => d.participant === participant.id),
     }
   })
