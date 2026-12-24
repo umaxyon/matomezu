@@ -55,6 +55,9 @@ func OpenSQLiteWith(path string, o OpenOptions) (Storage, error) {
 
 // openSQLiteAt は path の SQLite を開き（無ければ作り）、表の形を形 form まで移し替える（backups は migrate と同じ）
 func openSQLiteAt(path string, form int, backups string) (*sqlStorage, error) {
+	if path != ":memory:" {
+		makeDataPrivate(path)
+	}
 	// 道筋はそのまま渡す（file: の URI にすると、Windows の \ の道筋の読み方が変わる）
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
@@ -659,12 +662,15 @@ func (s *sqlStorage) Close() error {
 
 func (s *sqlStorage) BackupTo(path string) error {
 	if s.pg == nil {
-		_, err := s.db.DB.Exec(`VACUUM INTO ?`, path) // 書いた数にも、書いていない印にも数えない
-		return err
+		return vacuumInto(s.db.DB, path) // 書いた数にも、書いていない印にも数えない
 	}
 	// PostgreSQL のデータベースも、SQLite の 1 ファイルとして取る（一覧・リストアは SQLite と同じ）
+	if err := createPrivate(path); err != nil {
+		return err
+	}
 	dst, err := openSQLiteAt(path, DataVersion(), "")
 	if err != nil {
+		os.Remove(path)
 		return err
 	}
 	if err := Copy(dst, s); err != nil {
@@ -708,8 +714,7 @@ func CopyData(src, dst string) error {
 		return err
 	}
 	defer db.Close()
-	_, err = db.Exec(`VACUUM INTO ?`, dst)
-	return err
+	return vacuumInto(db, dst)
 }
 
 // versionTables は、db の、版（version の列）を持つ表の名前
