@@ -265,7 +265,7 @@ export const ERRORS = {
   E448: "the server could not import the archive: {status}",
   E449: "this window cannot read files",
   E450: "could not read the file {url}: {status}",
-  E451: "the file {url} is not in the place of this window",
+  E451: "the file {url} is not a picture or a font that this window may read",
   E452: "usage tour {id}: {field} names {action}, which is not an action",
   E453: "usage tour {id}: {field} names {action}, which is not both userOnly and windowOnly (only the user makes the data of a tour, and it stays in the window)",
   E454: "usage tour {id}: spot {spot} opens what {action} made, which is not in its tourData",

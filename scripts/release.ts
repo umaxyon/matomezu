@@ -2,9 +2,10 @@
 //   bun scripts/release.ts --draft
 //     origin/main の先頭が次の版に入れるチケット（前の版のタグからの、Done: true の取り込みのチケット）と、次の版（前の版の Z を 1 上げた物）を出す。
 //     初めての版（前の版のタグが無い）はチケットを出さない（リリースの本文は初めての版の紹介だけ）
-//   bun scripts/release.ts vX.Y.Z --notes-page <ページの id> [--raise-reason <訳>]
+//   bun scripts/release.ts vX.Y.Z --notes-page <ページの id> [--raise-reason <訳>] [--accept-vuln <脆弱性の番号>=<訳>]...
 //     ユーザーが確かめたリリースの本文のページ（main の worktree の開発の常駐のマークダウンのページ）の文で、origin/main の先頭に注釈付きのタグを付けて push する。
 //     プラグイン API の版の上げ方が公開の npm の一番新しい SDK から 1 つだけでなければ止める。型が同じなのに上げた回（意味だけを変えた）は --raise-reason で訳を言うと通る。
+//     配る実行ファイルに届く既知の脆弱性（release/vulns.ts）があれば止める。ユーザーがその回のリリースで名指しで認めた物だけを --accept-vuln で通す（--draft でも調べて知らせる）
 //     push で .github/workflows/release.yml が動く（npm に出す前に environment release でユーザーの承認を待つ）
 //   bun scripts/release.ts --check <タグ> --main <ref> / --check-form <タグ>
 //     release.yml の初めの段が流す（形・前の版より大きいか・main に入っているか / 形だけ）
@@ -27,6 +28,7 @@ import {
   releaseTags,
   versionProblem,
 } from "./release/version"
+import { acceptedVulns, scanVulns, vulnProblem } from "./release/vulns"
 
 const NPM_REGISTRY = "https://registry.npmjs.org/"
 const MAIN = "origin/main"
@@ -39,6 +41,7 @@ const fail = (message: string): never => {
   console.error(message)
   process.exit(1)
 }
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const repo = process.cwd()
 
 const form = arg("--check-form")
@@ -68,6 +71,11 @@ if (process.argv.includes("--draft")) {
   if (untested) console.log(`注意: ${untested}`)
   console.log(`前の版: ${previous ?? "無し（初めての版）"}`)
   console.log(`次の版（言われなければ）: ${nextPatchTag(previous)}`)
+  // 直しは integration とテスターを通るので、タグを付ける前より早く知らせる
+  const vulns = gitOk(repo, "diff", "--quiet", tip)
+    ? await scanVulns(repo).then(found => vulnProblem(found, new Map()), errorText)
+    : `この worktree の中身が ${MAIN} と違うので、既知の脆弱性を調べていない`
+  console.log(vulns ? `注意: ${vulns}` : "配る実行ファイルに届く既知の脆弱性（Go の標準ライブラリとモジュール）: 無し")
   if (previous === undefined) {
     console.log("初めての版なので、リリースの本文は初めての版の紹介だけにする（チケットの行は載せない）")
     process.exit(0)
@@ -89,7 +97,16 @@ if (process.argv.includes("--draft")) {
 const tag = process.argv[2]
 const page = arg("--notes-page")
 if (tag === undefined || tag.startsWith("--") || page === undefined)
-  fail("usage: bun scripts/release.ts --draft | vX.Y.Z --notes-page <page id> [--raise-reason <why>]")
+  fail(
+    "usage: bun scripts/release.ts --draft | vX.Y.Z --notes-page <page id> [--raise-reason <why>] [--accept-vuln <GO-YYYY-NNNN>=<why>]...",
+  )
+const accepted = (() => {
+  try {
+    return acceptedVulns(process.argv.flatMap((a, i) => (a === "--accept-vuln" ? [process.argv[i + 1] ?? ""] : [])))
+  } catch (e) {
+    return fail(`--accept-vuln: ${errorText(e)}`)
+  }
+})()
 const problem = versionProblem(tag as string, previous)
 if (problem) fail(problem)
 if (untested) fail(untested)
@@ -120,6 +137,11 @@ if (latestSdk !== undefined) {
   })
   if (sdkProblem) fail(`${PLUGIN_SDK_NAME}: ${sdkProblem}`)
 }
+
+const vulns = await scanVulns(repo).catch(e => fail(errorText(e)))
+const vulnerable = vulnProblem(vulns, accepted)
+if (vulnerable) fail(vulnerable)
+for (const v of vulns) console.log(`${v.id} は、ユーザーが認めたので通す: ${accepted.get(v.id)}`)
 
 tagRelease(repo, tag as string, tip, text)
 git(repo, "push", "origin", `refs/tags/${tag}`)

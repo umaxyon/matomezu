@@ -48,6 +48,31 @@
           "level": "error",
           "options": { "inputComponents": ["TextField", "TextArea", "NumberInput", "ThemeSelect"] }
         }
+      },
+      "style": {
+        "noRestrictedGlobals": {
+          "level": "error",
+          "options": {
+            "deniedGlobals": {
+              "close": "window の物。変数の書き間違いか、消した変数の残りでないか確かめる",
+              "open": "window の物。変数の書き間違いか、消した変数の残りでないか確かめる",
+              "stop": "window の物。変数の書き間違いか、消した変数の残りでないか確かめる",
+              "print": "window の物。変数の書き間違いか、消した変数の残りでないか確かめる",
+              "focus": "window の物。変数の書き間違いか、消した変数の残りでないか確かめる",
+              "blur": "window の物。変数の書き間違いか、消した変数の残りでないか確かめる",
+              "find": "window の物。変数の書き間違いか、消した変数の残りでないか確かめる",
+              "scroll": "window の物。変数の書き間違いか、消した変数の残りでないか確かめる",
+              "name": "window の物。変数の書き間違いか、消した変数の残りでないか確かめる",
+              "status": "window の物。変数の書き間違いか、消した変数の残りでないか確かめる",
+              "origin": "window の物。変数の書き間違いか、消した変数の残りでないか確かめる",
+              "parent": "window の物。変数の書き間違いか、消した変数の残りでないか確かめる",
+              "top": "window の物。変数の書き間違いか、消した変数の残りでないか確かめる",
+              "length": "window の物。変数の書き間違いか、消した変数の残りでないか確かめる",
+              "external": "window の物。変数の書き間違いか、消した変数の残りでないか確かめる",
+              "moveTo": "window の物。変数の書き間違いか、消した変数の残りでないか確かめる"
+            }
+          }
+        }
       }
     }
   },

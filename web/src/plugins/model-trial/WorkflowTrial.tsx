@@ -22,10 +22,10 @@ import {
   useWorkroomRows,
 } from "../base/ui"
 import { kit } from "./kit"
-import { ChosenAi, Footer, RunningFooter, StartFooter } from "./TrialParts"
+import { ChosenAi, Footer, RunningFooter, StartFooter, UnscoredTrials } from "./TrialParts"
 import venueStyles from "./TrialVenue.module.css"
 import { PROJECT, TRIAL, WORKFLOW_RESULT } from "./trial"
-import { candidatesOf, chosenOf, NOBODY } from "./venue"
+import { candidatesOf, chosenOf, NOBODY, resultWithRunOf } from "./venue"
 import { NONE_OPEN, WorkflowResults } from "./WorkflowResults"
 import styles from "./WorkflowTrial.module.css"
 import { CONDITION_WORDS, SCENE_WORDS } from "./words"
@@ -91,10 +91,9 @@ export function WorkflowTrialDialog({ args: { project }, onClose }: DialogProps<
     }
     const ended = seen.current
     if (ended === undefined || trials.some(x => x.id === ended.id)) return
-    const result = results.find(r => isResultOfWorkflowTrial(r, ended))
-    if (result === undefined) return
     seen.current = undefined
-    setOpen(result.id)
+    const result = resultWithRunOf(results, ended, isResultOfWorkflowTrial)
+    if (result) setOpen(result.id)
   }, [trial, trials, results])
   const blank = conditions.some(c => c.kind !== "within" && c.words.trim() === "")
   const missing = blank
@@ -148,11 +147,11 @@ export function WorkflowTrialDialog({ args: { project }, onClose }: DialogProps<
       ) : (
         <WorkflowResults rows={rows} now={tried.text} open={open} onOpen={setOpen} />
       )}
+      <UnscoredTrials project={project} />
       {chosen === NOBODY ? (
         <Footer
           title={t("No AI is in a workroom")}
           text={t("Have an AI join a workroom, then come back here.")}
-          close={t("Close")}
           onClose={onClose}
         />
       ) : trial ? (

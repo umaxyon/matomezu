@@ -456,7 +456,7 @@ test("web/src のファイルどうしは、値で読む輪を作らない（型
 
 // Go のパッケージ（conventions/architecture.md の「Go のパッケージ」）: internal/ のパッケージは、決めたパッケージだけを読む（テストのファイルは除く）
 const GO_ALLOWED: Record<string, readonly string[]> = {
-  storage: [],
+  storage: ["privatefile"],
   plugin: [],
   engine: ["plugin"],
   server: ["aiwire", "engine", "firewall", "npmreg", "peer", "plugin", "process", "storage"],
@@ -468,7 +468,8 @@ const GO_ALLOWED: Record<string, readonly string[]> = {
   peer: [],
   firewall: [],
   npmreg: [],
-  ptyrun: [],
+  ptyrun: ["privatefile"],
+  privatefile: [],
   bundled: [],
 }
 

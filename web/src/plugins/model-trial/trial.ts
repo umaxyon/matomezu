@@ -4,7 +4,7 @@ import { z } from "zod"
 import { REMOVED, type SubjectId } from "../../plugin-api"
 import { TRIAL_ITEMS, type TrialItem } from "./items"
 import { kit } from "./kit"
-import { TriedWorkflowSchema, WorkflowRunSchema, WorkflowStepsSchema, workflowScoreOf } from "./workflow-part"
+import { TriedWorkflowSchema, WorkflowRunSchema, WorkflowStepsSchema } from "./workflow-part"
 
 export const REFUSALS_MAX = 5 // 1 つの項目に残す断りの数
 export const REFUSAL_TEXT_MAX = 600 // 断りの文の字数
@@ -31,7 +31,7 @@ export type TrialRefusal = z.output<typeof RefusalSchema>
 export const RefusalsSchema = z.partialRecord(z.enum(TRIAL_ITEMS), z.array(RefusalSchema).min(1).max(REFUSALS_MAX))
 export type Refusals = z.output<typeof RefusalsSchema>
 
-// 点を付けずに終えた訳: 利用者が止めた・窓が閉じた・AI が外れた・AI にほかの作業が入った・途中でモデルか effort が替わった・環境のせいで止まった（許可待ち・利用上限・つながりが切れた）
+// 点を付けずに終えた訳（結果には残さない）: 利用者が止めた・窓が閉じた・AI が外れた・AI にほかの作業が入った・途中でモデルか effort が替わった・環境のせいで止まった（許可待ち・利用上限・つながりが切れた）
 export const INTERRUPTIONS = [
   "stopped",
   "window-closed",
@@ -40,6 +40,7 @@ export const INTERRUPTIONS = [
   "model-changed",
   "environment",
 ] as const
+export type Interruption = (typeof INTERRUPTIONS)[number]
 
 export const MODEL = z.string().min(1).max(80)
 export const EFFORT = z.string().min(1).max(40)
@@ -88,20 +89,28 @@ const RunSchema = z.strictObject({
   endedAt: z.string(),
   progress: ProgressSchema,
   refusals: RefusalsSchema,
-  interrupted: z.enum(INTERRUPTIONS).optional(), // 点を付けない回だけ
 })
 export type TrialRun = z.output<typeof RunSchema>
+
+// 版 1 の結果は、点を付けなかった回（interrupted のある回）も持っていた。その回を除く（1 つも残らなければ、回の無い結果になり、表に出さない）
+const isScored = (run: unknown): boolean => typeof run !== "object" || run === null || !("interrupted" in run)
+export const scoredOnly = (result: unknown): unknown =>
+  typeof result === "object" && result !== null && "runs" in result && Array.isArray(result.runs)
+    ? { ...result, runs: result.runs.filter(isScored) }
+    : result
 
 export const RESULT = kit.defineSubject({
   id: "result",
   title: "Model trial result",
-  aiDescription: "The results of the model trials of one AI program, model and effort.",
+  aiDescription: "The scored results of the model trials of one AI program, model and effort.",
+  version: 2,
+  migrate: { 1: scoredOnly },
   record: z.strictObject({
     id: z.string().min(1),
     program: z.string().min(1),
     model: MODEL,
     effort: EFFORT.optional(),
-    runs: z.array(RunSchema).min(1).max(RUNS_MAX), // 新しい順
+    runs: z.array(RunSchema).max(RUNS_MAX), // 新しい順
   }),
   keys: {
     program: { type: "text", of: r => r.program },
@@ -114,14 +123,15 @@ export type TrialResult = z.output<typeof RESULT.record>
 const WorkflowRunOf = WorkflowRunSchema.extend({
   startedAt: z.string(),
   endedAt: z.string(),
-  interrupted: z.enum(INTERRUPTIONS).optional(),
 })
 export type WorkflowRun = z.output<typeof WorkflowRunOf>
 
 export const WORKFLOW_RESULT = kit.defineSubject({
   id: "workflow-result",
   title: "Workflow trial result",
-  aiDescription: "The results of the trials of a project's workflow with one AI program, model and effort.",
+  aiDescription: "The scored results of the trials of a project's workflow with one AI program, model and effort.",
+  version: 2,
+  migrate: { 1: scoredOnly },
   record: z.strictObject({
     id: z.string().min(1),
     project: z.string().min(1),
@@ -129,7 +139,7 @@ export const WORKFLOW_RESULT = kit.defineSubject({
     model: MODEL,
     effort: EFFORT.optional(),
     text: z.string().min(1), // 試した文を見分ける値
-    runs: z.array(WorkflowRunOf).min(1).max(RUNS_MAX), // 新しい順
+    runs: z.array(WorkflowRunOf).max(RUNS_MAX), // 新しい順
   }),
   keys: { project: { type: "text", of: r => r.project } },
   refers: r => [{ subject: PROJECT, id: r.project }],
@@ -138,14 +148,6 @@ export const WORKFLOW_RESULT = kit.defineSubject({
   ],
 })
 export type WorkflowResult = z.output<typeof WORKFLOW_RESULT.record>
-
-// ワークフローの試験の回の点（中断した回は無い）
-export const scoreOfWorkflow = (run: WorkflowRun): number | undefined =>
-  run.interrupted === undefined ? workflowScoreOf(run) : undefined
-
-// 結果の表に出す回: 点の付いた最後の回（1 つも無ければ、最後の回）
-export const shownRunOf = <R extends Pick<TrialRun, "interrupted">>(result: { runs: readonly R[] }): R =>
-  result.runs.find(run => run.interrupted === undefined) ?? (result.runs[0] as R)
 
 // 試験を受けている AI のモデルと effort（分からないか、effort の無いモデルなら無い）
 export type Running = Pick<Trial, "model" | "effort">

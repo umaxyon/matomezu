@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 
 	"github.com/umaxyon/matomezu/clients/agentio"
 )
@@ -90,6 +91,19 @@ func InExec(home, session string) bool {
 	})
 	return exec
 }
+
+// scriptLauncher は、スクリプトを実行するプログラムの名前。python3.12 など版が付く物もある
+var scriptLauncher = regexp.MustCompile(`^(pythonw?|pypy|node(js)?|bun|deno|ruby|perl)([0-9]+(\.[0-9]+)*)?$`)
+
+// OtherLauncher は、中継を除いた MCP の親（小文字、.exe なし）が Codex 以外と分かるか。
+// OS が名前を途中で切ることもあるので、知らない名前だけでは断らない。
+func OtherLauncher(name string) bool {
+	return scriptLauncher.MatchString(name)
+}
+
+// ReopenWithPlugin は、会話の外で起動した MCP からの参加を断るとき、利用者に頼む操作
+const ReopenWithPlugin = "Check that the matomezu plugin is installed and enabled in the CODEX_HOME you use for Codex. " +
+	"If it is missing, run `matomezu plugin install codex` there. Close Codex and reopen it with `matomezu run codex`."
 
 // ReopenInRun は、会話 session を matomezu run で開き直す操作（join を断る文に入れる）
 func ReopenInRun(session string) string {

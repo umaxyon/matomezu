@@ -1,6 +1,6 @@
 // ツールボックスのビュー（ウィジェット toolbox）: ステージのブックのツールボックス（toolbox.ts）を横に並べる。出すツールが無いか、この窓が置けない（ビジターの窓）なら何も描かない。
 // 押すとそのアイテムを置こうとし（もう一度押すと取り消す）、置こうとしているものは押されている見た目にする。
-// シェイプパネルに並べるアイテムがあれば、最後に「形」のボタンを 1 つ出す。押すと、その上に形のアイコンの格子（パネル）を開き、
+// シェイプパネルに並べるアイテムがあれば、「形」のボタンを 1 つ、並びの中（toolbox.ts の shapesButtonAt）に出す。押すと、その上に形のアイコンの格子（パネル）を開き、
 // パネルが切られて見えなくなる所（窓の端など）にはみ出すなら、はみ出す分だけ左右にずらして開く。
 // 形を押すとその形を置こうとして、パネルを閉じる（フッタメニューの中ならフッタメニューも下げる）。パネルの外を押すか Escape でも閉じる。
 // 置いた所が狭くて入り切らなければ、入るだけを並べ、残りのツールとシェイプパネルの物を「その他のツール」の 1 つのパネルにまとめる。
@@ -22,7 +22,7 @@ import { TOOLBOX_LANDMARK } from "../usage-tour/page-tour-landmarks"
 import { useOpenUntilPressOutside } from "../utils/open-until-press-outside"
 import { Tip } from "../utils/Tip"
 import styles from "./ToolboxView.module.css"
-import { panelOf, placesHere, toolboxOf } from "./toolbox"
+import { panelOf, placesHere, shapesButtonAt, toolboxOf } from "./toolbox"
 import { useCanPlace } from "./use-can-place"
 
 export function ToolboxView() {
@@ -45,9 +45,21 @@ export function ToolboxView() {
   const folds = room < full
   // 畳むときは、最後の 1 つを畳んだ物のボタンに使う
   const shown = folds ? tools.slice(0, Math.max(0, room - 1)) : tools
+  const shapesAt = folds || type === NO_PAGE_TYPE ? shown.length : shapesButtonAt(catalog, type, edits)
   const pick = (id: ItemId) => {
     if (placing !== id) togglePlacing(id)
   }
+  const buttons = (ids: readonly ItemId[]) =>
+    ids.map(id => (
+      <ToolButton
+        key={id}
+        id={id}
+        className={styles.tool}
+        pressed={placing === id}
+        disabled={!canPlace && placing !== id}
+        onClick={() => togglePlacing(id)}
+      />
+    ))
   return (
     <div
       ref={el => {
@@ -59,16 +71,7 @@ export function ToolboxView() {
       role="toolbar"
       aria-label={t("Tools")}
     >
-      {shown.map(id => (
-        <ToolButton
-          key={id}
-          id={id}
-          className={styles.tool}
-          pressed={placing === id}
-          disabled={!canPlace && placing !== id}
-          onClick={() => togglePlacing(id)}
-        />
-      ))}
+      {buttons(shown.slice(0, shapesAt))}
       {folds ? (
         <ToolPanel
           label={t("More tools")}
@@ -90,6 +93,7 @@ export function ToolboxView() {
           />
         )
       )}
+      {buttons(shown.slice(shapesAt))}
     </div>
   )
 }
