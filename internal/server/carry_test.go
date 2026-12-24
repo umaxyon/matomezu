@@ -377,6 +377,15 @@ func TestMovedConversationCarriesTheParticipant(t *testing.T) {
 	hub.wakeLostAt[a] = time.Now().Add(-2 * wakeLostGrace)
 	hub.watchToldAt = map[string]time.Time{a: time.Now()}
 	hub.mu.Unlock()
+	if got, _ := call(t, "POST", s.URL+"/api/ai/context-use", `{"sessionId":"S1","event":"tool-used","tool":"A"}`, nil); got != "{}" {
+		t.Fatalf("tool-used = %q", got)
+	}
+	stays("the earlier conversation works without its watch", moved)
+	hub.mu.Lock()
+	n := hub.participantNotes[a]
+	n.Called = time.Now().Add(-3 * wakeLostGrace).Format(time.RFC3339Nano)
+	hub.participantNotes[a] = n
+	hub.mu.Unlock()
 	out := talkedAs(t, s.URL, moved)
 	if !strings.HasPrefix(out.Carried, carriedText) || out.Joined != aiwire.JoinedHeld || noteOf(hub, a).SessionID != "S2" {
 		t.Fatalf("not moved: %+v, %+v", out, noteOf(hub, a))

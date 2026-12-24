@@ -74,7 +74,7 @@ func (h desktopHooks) input(event string, in grokdesktop.Input) hookInput {
 	}
 }
 
-// talkSuffix は、利用者が話しかけた会話の印のファイルの名前の終わり（サブエージェントの親の会話を、ターンの id と見分ける）
+// talkSuffix は、利用者の会話（話しかけられたか、記録を読んで引き継ぎを見終えた会話）の印のファイルの名前の終わり（サブエージェントの親の会話を、ターンの id と見分ける）
 const talkSuffix = ".talk"
 
 func (h desktopHooks) remember(session string) {
@@ -96,7 +96,7 @@ func (h desktopHooks) known(session string) bool {
 const movedSuffix = ".moved"
 
 // carryMoved は、利用者がまだ話しかけていない会話（作業フォルダを移すと、アプリは会話を新しい id で作り直して続ける）なら、記録にある join の link を常駐に知らせて、
-// 前の会話の参加者を移させる。前の会話の見張りはすぐには閉じないので、移るまでフックのたびに頼む（link は書き留めて、記録は読み直さない）
+// 前の会話の参加者を移させる。前の会話の watch はすぐには閉じないので、移るまでフックのたびに頼む（link は書き留めて、記録は読み直さない）
 func (h desktopHooks) carryMoved(in grokdesktop.Input) {
 	session := in.ConversationID
 	name := grokprogram.HeldFile(session)

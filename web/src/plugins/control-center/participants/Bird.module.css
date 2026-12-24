@@ -41,7 +41,7 @@
   font-size: 6px;
   vertical-align: 1px;
 }
-/* 作業中でも起こす知らせが届かない印（鈴に斜線）は注意の色にする */
+/* ターンの途中でも起こす知らせが届かない印（鈴に斜線）は注意の色にする */
 .unreached {
   display: inline-flex;
   padding: 0 1px;

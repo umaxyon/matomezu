@@ -126,3 +126,10 @@ export function workroomRows(input: {
 // 管理者か: 管理者の印が指すワークルームに入っているワーカー（admin は adminRoomOf が答えるワークルームの id）
 export const isAdminParticipant = (p: Participant, admin: string | undefined): boolean =>
   p.state === "joined" && admin !== undefined && p.workroom === admin
+
+// 通り道が切れたままターンの途中の参加者を、動いていると見せ続ける、最後に動いてからの長さ（ターンの終わりが届かないまま止まった AI を、見せ続けない）
+const TURN_SHOWN_MS = 10 * 60_000
+
+// 起こす知らせの通り道が切れた参加者が、時点 nowMs でターンの途中と見せるか（ターンの途中で、最近動いた）。知らせは届かないので、生きているとはしない
+export const isWorkingUnreached = (row: Pick<WorkroomRow, "workingUnreached" | "calledAt">, nowMs: number): boolean =>
+  row.workingUnreached && nowMs - Date.parse(row.calledAt) < TURN_SHOWN_MS
