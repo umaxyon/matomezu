@@ -675,7 +675,12 @@ func (s *sqlStorage) BackupTo(path string) error {
 		return err
 	}
 	// 写す間、置き場に付き物（-wal・-shm・-journal）を置かない
-	if _, err := dst.db.DB.Exec(`PRAGMA journal_mode = MEMORY`); err != nil {
+	var mode string
+	err = dst.db.DB.QueryRow(`PRAGMA journal_mode = MEMORY`).Scan(&mode)
+	if err == nil && mode != "memory" {
+		err = fmt.Errorf("the backup keeps its journal in %s", mode)
+	}
+	if err != nil {
 		dst.Close()
 		os.Remove(path)
 		return err
