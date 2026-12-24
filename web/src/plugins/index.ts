@@ -45,14 +45,15 @@ import { TOUR_PLUGIN } from "./tour"
 import { WORKFLOW_PLUGIN } from "./workflow"
 
 // 型も 1 つずつ名前で書く（書かないと、全部のプラグインの型が 1 つに展開され、プラグイン SDK の型の書き出しが長さの上限を超える）
+// items/ の並びは、機能台帳の順でアイテムを選ぶ所（スライドと背景のツールボックスなど）の順も決める: 描画シェイプ、シェイプパネルの形、リスト
 export const BUILTIN: readonly [
   typeof BASE,
   typeof CONTROL_CENTER_PLUGIN,
   typeof PAPER_PLUGIN,
   typeof BOX_PLUGIN,
-  typeof LIST_PLUGIN,
   typeof LINE_PLUGIN,
   typeof CLASS_ER_PLUGIN,
+  typeof SLIDE_PLUGIN,
   typeof SHAPE_PLUGIN,
   typeof ART_PLUGIN,
   typeof SERVICE_ICON_PLUGIN,
@@ -60,7 +61,7 @@ export const BUILTIN: readonly [
   typeof RATING_PLUGIN,
   typeof BUNDLED_IMAGE_PLUGIN,
   typeof SCRAP_BOX_PLUGIN,
-  typeof SLIDE_PLUGIN,
+  typeof LIST_PLUGIN,
   typeof DRAWING_PLUGIN,
   typeof FLOWCHART_PLUGIN,
   typeof TREE_PLUGIN,
@@ -95,9 +96,9 @@ export const BUILTIN: readonly [
   CONTROL_CENTER_PLUGIN,
   PAPER_PLUGIN,
   BOX_PLUGIN,
-  LIST_PLUGIN,
   LINE_PLUGIN,
   CLASS_ER_PLUGIN,
+  SLIDE_PLUGIN,
   SHAPE_PLUGIN,
   ART_PLUGIN,
   SERVICE_ICON_PLUGIN,
@@ -105,7 +106,7 @@ export const BUILTIN: readonly [
   RATING_PLUGIN,
   BUNDLED_IMAGE_PLUGIN,
   SCRAP_BOX_PLUGIN,
-  SLIDE_PLUGIN,
+  LIST_PLUGIN,
   DRAWING_PLUGIN,
   FLOWCHART_PLUGIN,
   TREE_PLUGIN,
