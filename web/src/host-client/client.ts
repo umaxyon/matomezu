@@ -1,7 +1,7 @@
 // ホストクライアント: 画面がホスト（常駐サーバー）とブラウザに頼むこと（読む・行ったアクションを渡す・外の変化を受ける）を 1 つの型にまとめる。画面のコードは、この口からしか外に触らない。
 // 実装は常駐に頼むもの（server.ts）。テストはメモリに持つもの（test/host-client/memory.ts）を使う
 
-import type { AssetPut } from "../core/assets"
+import type { AssetPut, CarryPacked } from "../core/assets"
 import type { Lang } from "../core/i18n/i18n"
 import type { IfOff, IfUninstalled, Purged, UnreadableNotice } from "../core/library-settle"
 import type { PageUsers } from "../core/page-users"
@@ -74,6 +74,8 @@ export interface ServerRequests {
   search(query: WideSearchQuery): Promise<WideSearchAnswer>
   // 画像のバイト列を、アセットの置き場に置く（POST /api/assets）。受けなければ訳を返す。常駐が断るか（200 でない）つながらなければ E417 を投げる。画面には createMatomezu の assetsHost で渡す
   putAsset(bytes: Blob): Promise<AssetPut>
+  // 書庫の物 entry を、郵便添付の運搬ファイルにまとめる（POST /api/carry-files）。添えられなければ訳を返す。常駐が断るか（200 でない）つながらなければ E465 を投げる
+  packCarryFile(entry: string): Promise<CarryPacked>
   // アセット id の中身を読む URL（GET /api/assets/{id}）
   assetUrl(id: string): string
   // プラグイン plugin が配るファイル path を読む URL。ビルトインプラグインは、ビルドが画面の隣の files/<名前>/ に写した物、追加プラグインは常駐が配る api/plugins/<id>/files/ の物。道が外を指すか、id がどちらにも当たらなければ NO_PLUGIN_FILE_URL

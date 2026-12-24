@@ -248,6 +248,7 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/settings/reset-ui-mapping", o.auth(o.resetUiMapping))
 	mux.Handle("POST /api/perform", o.screen(o.perform))
 	mux.Handle("POST /api/assets", o.screen(o.importAsset, octetStream))
+	mux.Handle("POST /api/carry-files", o.screen(o.packCarryFile))
 	mux.Handle("GET /api/assets/{id}", o.screenForDrawing(o.serveAsset))
 	mux.Handle("POST /api/view", o.screen(o.view))
 	mux.Handle("POST /api/hold", o.screenForVisitors(o.hold))

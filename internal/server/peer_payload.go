@@ -184,6 +184,7 @@ func (h *Hub) toHostHeld(m engine.Payload, id string, sender engine.PayloadSende
 		env.Receiver = &engine.ReceiverDestination{Receiver: m.To.Receiver, On: m.To.On}
 		env.Args = m.Args
 		env.Assets = m.Assets
+		env.CarryFile = m.CarryFile
 	} else {
 		env.Reply = m.ReplyReceiver != nil
 		if sender.Kind == "ai" {
@@ -211,6 +212,9 @@ func (h *Hub) receiveFromHost(e *hostEntrance, env Envelope) MessageSent {
 	return h.receiveOnce(env.ID, func() MessageSent {
 		if err := h.fetchEnvelopeAssets(e, host, env); err != nil {
 			return MessageSent{Reason: reasonRefused, Detail: "the receiving host could not take the images the payload names from host " + label + ": " + err.Error()}
+		}
+		if err := h.fetchEnvelopeCarryFile(e, host, env); err != nil {
+			return MessageSent{Reason: reasonRefused, Detail: "the receiving host could not take the carry file the payload names from host " + label + ": " + err.Error()}
 		}
 		spent := env.Spent
 		from := engine.PayloadSender{Kind: env.Sender, Workroom: env.From.Workroom, HostID: host}
@@ -299,7 +303,7 @@ func (h *Hub) carryOne(d delivery) {
 		h.notCarried(d, Performed{OK: false, Reason: reasonUnreachable, Detail: "where host " + d.host + " listens is not known"})
 		return
 	}
-	if len(d.envelope.Assets) > 0 {
+	if len(d.envelope.Assets) > 0 || d.envelope.CarryFile != "" {
 		c = carrying(c)
 	}
 	done := h.lendAssets(d)

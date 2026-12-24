@@ -133,6 +133,7 @@ export function memoryClient(books: readonly Book[] = [], settings?: Settings): 
       assets.push(bytes)
       return { ok: true, asset: assets.length.toString(16).padStart(64, "0"), mime: bytes.type, width: 1, height: 1 }
     },
+    packCarryFile: async () => ({ ok: false, reason: "no-entry" }), // 常駐を持たないので、まとめられない
     assetUrl: id => `memory:${id}`,
     pluginFileUrl,
     // ファイルを配らない（読むと E424）

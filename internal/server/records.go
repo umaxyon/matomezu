@@ -482,6 +482,21 @@ func (s hubSource) HasAsset(id string) bool {
 	return err != nil || has
 }
 
+// HasCarryFile は、運搬ファイル id がこのホストに在るか（引けなかったときは在るとする）
+func (s hubSource) HasCarryFile(id string) bool {
+	has, err := s.h.store.HasCarryFile(id)
+	return err != nil || has
+}
+
+// CarryFile は、運搬ファイル id の中身（無い・引けなければ空）
+func (s hubSource) CarryFile(id string) string {
+	f, err := s.h.store.CarryFile(id)
+	if err != nil || f == nil {
+		return ""
+	}
+	return string(f.Bytes)
+}
+
 // Page は、書庫のページ id の本文（h.mu を持って呼ばれる）
 func (s hubSource) Page(id string) (json.RawMessage, bool) {
 	r, ok := s.h.pages[id]

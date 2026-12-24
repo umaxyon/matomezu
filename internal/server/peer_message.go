@@ -213,9 +213,10 @@ func fitsBody(env Envelope) bool {
 	if env.Receiver != nil {
 		return env.Receiver.Receiver != "" && len(env.Receiver.Receiver) <= envelopeIDMax && len(env.Receiver.On) <= envelopeIDMax && env.Plugin != "" && len(env.Plugin) <= envelopeIDMax &&
 			env.To.Workroom == "" && env.Text == "" && env.Cancel == "" && env.InReplyTo == "" &&
-			env.Hops >= 0 && env.Hops <= hopLimit && env.Spent >= 0 && env.Spent <= receivesMax && fitsAssets(env.Assets)
+			env.Hops >= 0 && env.Hops <= hopLimit && env.Spent >= 0 && env.Spent <= receivesMax && fitsAssets(env.Assets) &&
+			(env.CarryFile == "" || assetIDPattern.MatchString(env.CarryFile))
 	}
-	if len(env.Assets) > 0 {
+	if len(env.Assets) > 0 || env.CarryFile != "" {
 		return false
 	}
 	// 届かなかった結果の先を行う送り手へのキャンセルの知らせは、送り手が利用者ならワークルームが無い

@@ -13,10 +13,10 @@ import type { CommandActions, ScreenCommandContext } from "../../../store/comman
 import { pasteFromClipboard, windowClipIn } from "../clip-paste"
 import { kit } from "../kit"
 import { duplicateRefusal } from "../pages/commands"
-import { placedOutsideTrash } from "./entries"
-import { typeDuplicates } from "./entry-commands"
+import { duplicatesPages } from "../pages/page-duplicate"
+import { copyable } from "./entries"
 import { ENTRY_DUPLICATE } from "./entry-duplicate"
-import { entryOf, findsNamed, type Named, openedIn, shownIn } from "./screen-reads"
+import { entryOf, findsNamed, type Named, openedIn, shownIn, typeIn } from "./screen-reads"
 import { libraryShownReadsOf } from "./shown-rows"
 import { holdsNothing } from "./system-folders"
 import { realOf } from "./workdesk-rows"
@@ -32,12 +32,12 @@ function realRowOf(ctx: ScreenCommandContext, named?: Named): string | undefined
   return entry === undefined ? undefined : realOf(shownIn(ctx).desks, ctx.folders, entry)
 }
 
-// コピーする物: ゴミ箱の外に在るページ・バインダ・ブック（フォルダは写さない）。ページ・バインダは、そのタイプが複製を名乗るとき（複製と同じ）
-function copiedOf(ctx: ScreenCommandContext, named?: Named): string | undefined {
+// コピーする物・郵便で送る物（copyable）
+export function copiedOf(ctx: ScreenCommandContext, named?: Named): string | undefined {
   const real = realRowOf(ctx, named)
-  if (real === undefined) return undefined
-  const kind = placedOutsideTrash(ctx.folders, real)?.ref.kind
-  return (kind === "page" || kind === "binder" || kind === "book") && typeDuplicates(ctx, real) ? real : undefined
+  return real !== undefined && copyable(ctx.folders, real, typeIn(ctx), type => duplicatesPages(ctx.catalog, type))
+    ? real
+    : undefined
 }
 
 // 写しを入れられるフォルダか: 書庫ホーム・フォルダ・ブック・バインダで、ゴミ箱の中でなく、物を置かせないシステムフォルダでない物

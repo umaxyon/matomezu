@@ -21,7 +21,7 @@ type sqlStorage struct {
 	kinds  map[string]kind // 種類の id → その種類の表（kinds.go）
 	// defVersions は、種類の id → 今の対象の定義の版（SetKinds で伝えられた物。kinds.go）
 	defVersions map[string]int
-	pg     *pgParts        // PostgreSQL のデータベースだけが持つ物（SQLite なら nil）
+	pg          *pgParts // PostgreSQL のデータベースだけが持つ物（SQLite なら nil）
 }
 
 // OpenSQLite は path の SQLite を開き（無ければ作り）、表の形を最新にする

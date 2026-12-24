@@ -43,6 +43,7 @@ export function hostCallsOf(
     stagePlugin: async source => await need(options.installHost, "E440").stage(source),
     installStaged: async (staged, id) => await need(options.installHost, "E440").install(staged, id),
     unstagePlugin: async staged => await need(options.installHost, "E440").unstage(staged),
+    packCarryFile: async entry => await need(options.packCarryFile, "E464")(entry),
     pageUsers: async ids => await need(options.pageUsers, "E418")(ids),
     setWindowTitle: title => options.setWindowTitle?.(title),
     windowTitle: () => options.windowTitle?.() ?? "",

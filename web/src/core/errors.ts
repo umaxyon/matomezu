@@ -214,6 +214,7 @@ export const ERRORS = {
   E343: "plugin {plugin}: subject {id} has archive, which only a builtin plugin may have",
   E344: "language {lang} has different screenFonts",
   E346: "plugin {plugin}: {id} runsOnCatalog must be a built-in user-only library action with lockedForUser",
+  E347: "plugin {plugin}: only built-in plugins may use carry files ({id})",
   E345: "{id}: {tag} is not a BCP 47 language tag (such as en, ja or zh-CN)",
 
   E401: "the server could not give the data: {status}",
@@ -276,6 +277,8 @@ export const ERRORS = {
   E459: "this window has no server for permission questions and refused tool uses",
   E460: "the server could not {request} the permission question {id}: {status}",
   E461: "the server could not {request} the refused tool use {id}: {status}",
+  E464: "this window has no server to pack library entries for a mail",
+  E465: "the server could not pack the entry {id}: {status}",
   E462: "action {id}: proposable is only for a userOnly action whose target is a record or the library, and that is neither windowOnly nor bulk 'alone'",
   E463: "setting {id}: proposable is only for a user setting with userOnly",
 } as const

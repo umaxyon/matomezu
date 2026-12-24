@@ -135,6 +135,8 @@ export interface ActionContext {
   record?(subject: string, id: string): unknown
   // 書庫が対象のアクションが、readsSubjects に書いた種類のレコードのうち、索引キーの条件 where に合う物を読む（ほかの種類は空。ほかの対象のアクションには無い）
   find?(subject: string, where: readonly Condition[]): readonly unknown[]
+  // carryFiles に "reads" を書いたアクションが、readsSubjects に書いた種類のレコード 1 件の指す運搬ファイルの中身を読む（指していない・無ければ undefined。ほかのアクションには無い）
+  carryFile?(subject: string, id: string): string | undefined
   // 番号を振る種類（対象の定義の numbered）のアクションが、宛先の種類の区切り scope の次の番号を受け取る。常駐が決めた値で、使い回さない（ほかのアクションには無い）
   number?(scope: string): number
   // レコードか書庫が対象のアクションが、writes に書いた番号を振る種類 subject の、区切り scope の次の番号を受け取る（決め方は number と同じ。
@@ -374,6 +376,9 @@ export interface ActionDef<
   // 留守受けレシーバー（receives が messages の物だけ。ビルトインプラグインだけ）: ペアリングしたホストからの 1 通を、窓が無い間も、
   // 利用者がそのホストのプラグインメッセージを受けるにしていなくても行う。そのため matomezu ペイロードを返せない（返せば断る）
   unattended?: T extends SubjectId ? true : never
+  // 運搬ファイルを扱うアクション（ビルトインプラグインだけが書ける）: reads は、書庫が対象のアクションが、readsSubjects に書いた種類のレコードの指す運搬ファイルの中身を ctx.carryFile で読む
+  // （中身を持つのは常駐だけなので、画面は先に行わずに常駐へ送る）。sends は、レコードが対象のアクションが、送る 1 通に運搬ファイルを添える
+  carryFiles?: T extends "library" ? "reads" : T extends SubjectId ? "sends" : never
   runsOnCatalog?: T extends "library" ? string : never // 起動・台帳・言語変更時、指定の列挙の値ごとに行う
   // 画面の窓を開いて常駐につながったときに、その窓のアクターとして 1 度行う（ビジターの窓では visitorLocal の物だけが通る）。窓から決まる事（WindowStart）と機能台帳を受けて、行う引数を答える（行わないなら null）。
   // 窓から決まる値〈窓の言語など〉を、まだ無いときだけ書くなど。窓がいくつ開いても、行う前に在る物は変えない作りにする（行うかの条件は run の中で確かめる）

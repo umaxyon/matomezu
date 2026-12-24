@@ -9,7 +9,6 @@ package server
 import (
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 
@@ -75,24 +74,22 @@ func (h *Hub) keepPeerAvatar(c *http.Client, base, was, told string) string {
 
 // fetchPeerAsset は、c で url（ペアリングしたホストのアセットを配る口）から画像を取り、置き場に入れる。置いた物の id が want でなければ断る（置いた物は、指す物が無いので次の起動で消える）
 func (h *Hub) fetchPeerAsset(c *http.Client, url, want string) error {
-	resp, err := c.Get(url)
+	_, err := h.fetchPeerAssetWithin(c, url, want, maxAsset)
+	return err
+}
+
+// fetchPeerAssetWithin は、fetchPeerAsset と同じに、most バイトまでの画像を取って置き場に入れ、その大きさを返す
+func (h *Hub) fetchPeerAssetWithin(c *http.Client, url, want string, most int) (int, error) {
+	b, err := fetchPeerBytes(c, url, most)
 	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("it answered %d", resp.StatusCode)
-	}
-	b, err := io.ReadAll(io.LimitReader(resp.Body, maxAsset+1))
-	if err != nil {
-		return err
+		return 0, err
 	}
 	info, err := h.ImportAsset(b)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if info.Asset != want {
-		return errors.New("the image is not the one it told")
+		return 0, errors.New("the image is not the one it told")
 	}
-	return nil
+	return len(b), nil
 }

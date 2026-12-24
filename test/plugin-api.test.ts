@@ -1578,6 +1578,7 @@ test("base の入口が出す名前は、どれもプラグイン API からも�
   const own = [
     "BASE",
     "examplePage",
+    "packedForMail",
     "examplesOf",
     "BASE_UI",
     "JOINED_MESSAGE",

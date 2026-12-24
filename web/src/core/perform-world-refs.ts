@@ -1,7 +1,7 @@
 // 書き込みで新しく入った参照の先が在るかの確かめ（performIn が、行ったあとに見る）。
 // 見るのは定義が答える参照だけ: 形の drawsFrom のページ・対象の定義の refers のレコード・assetsOf のアセット（ページのタイプ・対象の定義・利用者の設定の項目・アノテーションの種類が答える）
 import type { Annotations } from "./annotation"
-import { type AssetsInUse, annotationAssets, pageAssets, recordAssets, settingAssets } from "./assets"
+import { type AssetsInUse, annotationAssets, pageAssets, recordAssets, recordCarryFiles, settingAssets } from "./assets"
 import type { CoreCatalog } from "./core-catalog"
 import { isHeld } from "./folders"
 import { idInText } from "./id-in-text"
@@ -16,6 +16,8 @@ const RECORD_GONE = (subject: string, record: string, to: { subject: string; id:
   `${subject} ${idInText(record)} would refer to ${to.subject} ${idInText(to.id)}, which does not exist`
 const ASSET_GONE = (where: string, asset: string) =>
   `${where} would point at image ${idInText(asset)}, which is not on this host (import it first)`
+const CARRY_FILE_GONE = (where: string, file: string) =>
+  `${where} would point at carry file ${idInText(file)}, which is not on this host`
 const UNANSWERED = (where: string) =>
   `${where} cannot be written: its plugin could not tell what it would point at (its drawsFrom, refers or assetsOf threw)`
 
@@ -26,7 +28,12 @@ const UNANSWERED = (where: string) =>
 // 定義が機能台帳に無い物（外したプラグインの付箋など）は数えない（ほかの物の書き込みを止めない）。消す書き込みは見ない
 export function goneReferredIn(catalog: CoreCatalog, world: World, done: PerformedIn): string | undefined {
   if (!done.ok) return undefined
-  return gonePagesIn(catalog, world, done) ?? goneRecordsIn(catalog, world, done) ?? goneAssetsIn(catalog, world, done)
+  return (
+    gonePagesIn(catalog, world, done) ??
+    goneRecordsIn(catalog, world, done) ??
+    goneCarryFilesIn(catalog, world, done) ??
+    goneAssetsIn(catalog, world, done)
+  )
 }
 
 type Done = Extract<PerformedIn, { ok: true }>
@@ -108,6 +115,23 @@ function goneRecordsIn(catalog: CoreCatalog, world: World, done: Done): string |
       const to = recordOf(r.subject, r.id)
       if (to === undefined || to === REMOVED || to === NO_RECORD) return RECORD_GONE(c.subject, c.id, r)
     }
+  }
+  return undefined
+}
+
+// 新しく指した運搬ファイルが、このホストに無いレコードの断り（在るかの読み口〈world.hasCarryFile〉があるときだけ見る）
+function goneCarryFilesIn(catalog: CoreCatalog, world: World, done: Done): string | undefined {
+  const has = world.hasCarryFile
+  if (!has) return undefined
+  for (const c of done.records ?? []) {
+    if (c.record === REMOVED || !catalog.subjects.get(c.subject)?.carryFilesOf) continue
+    const where = `${c.subject} ${idInText(c.id)}`
+    const of = (record: unknown) =>
+      absent(record) ? EMPTY : unsureAsThrew(recordCarryFiles(catalog, c.subject, record))
+    const fresh = freshIn(of(recordBefore(world, c.subject, c.id)), of(c.record), same)
+    if (fresh === THREW) return UNANSWERED(where)
+    const gone = fresh.find(id => !has(id))
+    if (gone !== undefined) return CARRY_FILE_GONE(where, gone)
   }
   return undefined
 }
