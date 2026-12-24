@@ -420,10 +420,12 @@ func (h *Hub) broadcast(name string, v any) {
 	}
 }
 
-// broadcastAll は、ビジターの窓も含めて全部のつながりに知らせる（ビジターの窓に見せる物の変わりだけ。visitor.go。h.mu を持って呼ぶ）
-func (h *Hub) broadcastAll(name string, v any) {
-	for _, c := range h.conns {
-		h.send(c, name, v)
+// broadcastVisitors は、ビジターの窓に知らせる（v は、ビジターの窓に見せる物だけで組む。利用者の窓には broadcast。h.mu を持って呼ぶ）
+func (h *Hub) broadcastVisitors(name string, v any) {
+	for id, c := range h.conns {
+		if _, window := h.clients[id]; !window {
+			h.send(c, name, v)
+		}
 	}
 }
 
