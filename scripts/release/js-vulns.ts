@@ -25,7 +25,8 @@ export const devOnly = (all: readonly Vuln[], shipped: readonly Vuln[]) =>
 async function audit(root: string, registry: string, ...flags: string[]): Promise<Vuln[]> {
   const proc = Bun.spawn([process.execPath, "audit", "--json", ...flags], {
     cwd: root,
-    env: { ...process.env, NPM_CONFIG_REGISTRY: registry },
+    // bun は BUN_CONFIG_REGISTRY を先に見る
+    env: { ...process.env, BUN_CONFIG_REGISTRY: registry, NPM_CONFIG_REGISTRY: registry },
     stdout: "pipe",
     stderr: "pipe",
   })

@@ -89,13 +89,15 @@ test("bun audit が一覧に届かなければ、無しとせずに投げる", (
   expect(() => auditedVulns("", "ConnectionRefused")).toThrow("ConnectionRefused")
 })
 
-test("プラグインSDK が使う外のライブラリは、開発だけに使う物に入れない", () => {
+test("配る物に入る外のライブラリは、開発だけに使う物に入れない（プラグインSDK の依存・書体と絵文字の表の元）", () => {
   const depsOf = (file: string) =>
     Object.keys(
       (JSON.parse(readFileSync(file, "utf8")) as { dependencies?: Record<string, string> }).dependencies ?? {},
     )
   const direct = depsOf(join(ROOT, "package.json"))
   const shipped = new Set([...direct, ...direct.flatMap(n => depsOf(join(ROOT, "node_modules", n, "package.json")))])
+  const { devDependencies } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"))
+  expect(Object.keys(devDependencies).filter(n => /^(@fontsource\/|emojibase)/.test(n))).toEqual([])
   expect([...PLUGIN_SDK_DEPENDENCIES, ...PLUGIN_SDK_PEERS].filter(n => !shipped.has(n))).toEqual([])
 })
 
@@ -109,10 +111,17 @@ test("third_party の写しを go.mod の replace から読み、写しの説明
 
 test("写しの元の版の脆弱性を読む。見つかるはずの物が返らなければ、無しとせずに投げる", async () => {
   const known = { vulns: [{ id: "CVE-2026-77299", summary: "Memory" }] }
-  const found = await scanCopyVulns(ROOT, async () => known)
+  const commitOf = async () => "c0"
+  const found = await scanCopyVulns(ROOT, { ask: async () => known, commitOf })
   expect(found).toEqual([
     { id: "CVE-2026-77299", summary: "Memory", about: `third_party/regexp2 の元の版 ${copiesOf(GO_MOD)[0]?.version}` },
   ])
-  expect(await scanCopyVulns(ROOT, async (_, v) => (v === "v2.2.2" ? known : {}))).toEqual([])
-  expect(scanCopyVulns(ROOT, async () => ({}))).rejects.toThrow("cannot be trusted")
+  const onlyOld = async (q: { version?: string }) => (q.version === "v2.2.2" ? known : {})
+  expect(await scanCopyVulns(ROOT, { ask: onlyOld, commitOf })).toEqual([])
+  const byCommit = async (q: { version?: string; commit?: string }) =>
+    q.commit === "c0" ? { vulns: [{ id: "CVE-1" }] } : onlyOld(q)
+  expect((await scanCopyVulns(ROOT, { ask: byCommit, commitOf })).map(v => v.id)).toEqual(["CVE-1"])
+  await expect(scanCopyVulns(ROOT, { ask: async () => ({}), commitOf })).rejects.toThrow("cannot be trusted")
+  const part = async () => ({ ...known, next_page_token: "x" })
+  await expect(scanCopyVulns(ROOT, { ask: part, commitOf })).rejects.toThrow("only a part")
 })

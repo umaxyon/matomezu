@@ -1,4 +1,4 @@
-// 既知の脆弱性を、Go・JS の外のライブラリ・third_party の写しの 3 つで調べて集める
+// 既知の脆弱性を、Go・JS の外のライブラリ・third_party の Go の写しの 3 つで調べて集める
 import { scanCopyVulns } from "./copy-vulns"
 import { scanGoVulns } from "./go-vulns"
 import { scanJsVulns } from "./js-vulns"
@@ -31,7 +31,7 @@ export async function scanVulns(root: string, registry: string): Promise<Scan> {
     ),
     collect("JS の外のライブラリ", scanJsVulns(root, registry)),
     collect(
-      "third_party の写し",
+      "third_party の Go の写し",
       scanCopyVulns(root).then(shipped => ({ shipped })),
     ),
   ])

@@ -85,7 +85,7 @@ if (process.argv.includes("--draft")) {
     const shipped = vulnProblem(found.shipped, new Map())
     for (const p of [shipped, ...found.failed]) if (p) console.log(`注意: ${p}`)
     if (!shipped && found.failed.length === 0)
-      console.log("配る物の既知の脆弱性（Go・JS の外のライブラリ・third_party の写し）: 無し")
+      console.log("配る物の既知の脆弱性（Go・JS の外のライブラリ・third_party の Go の写し）: 無し")
     tellDevVulns(found.dev)
   } else console.log(`注意: この worktree の中身が ${MAIN} と違うので、既知の脆弱性を調べていない`)
   if (previous === undefined) {
