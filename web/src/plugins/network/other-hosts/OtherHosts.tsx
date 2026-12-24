@@ -58,7 +58,7 @@ function Section({ picked }: { picked: { kind: string; id: string } | typeof NO_
     void ask({ kind: "check" }).catch(() => {})
   }, [ask])
   return (
-    <Panel className={styles.section}>
+    <Panel data-participants="" className={styles.section}>
       <Band spread>
         <h2 className={styles.heading}>{t("Other hosts")}</h2>
         <span className={styles.tools}>

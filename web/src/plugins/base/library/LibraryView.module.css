@@ -615,3 +615,16 @@
 .guide code {
   user-select: all;
 }
+.library[data-single] .left {
+  width: 100%;
+  border: none;
+}
+.library[data-single] .treeSplitter,
+.library[data-single="tree"] .right,
+.library[data-single="contents"] .left,
+.creates[data-folded="true"] {
+  display: none;
+}
+.back {
+  padding: 6px 12px 0;
+}

@@ -2,6 +2,8 @@
 import type { MessageKey } from "../../plugin-api"
 
 export const ZH_TW_BASE = {
+  "@matomezu/base:Folder tree": "資料夾樹",
+  "@matomezu/base:New item": "新增",
   "@matomezu/base:Split screen": "分割畫面",
   "@matomezu/base:Close stage": "關閉舞台",
   "@matomezu/base:Widen stage": "加寬舞台",

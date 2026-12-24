@@ -83,7 +83,7 @@ export function ParticipantListView() {
   const isPicked = (kind: string, id: string) => picked !== NO_STATE && picked.kind === kind && picked.id === id
   const detailText = (d: RowDetail) => (d === "preparing" ? t("(preparing)") : null)
   return (
-    <Panel className={styles.list} ref={landmark}>
+    <Panel data-participants="" className={styles.list} ref={landmark}>
       <Band>
         <h2 className={text.heading}>{t("Workrooms")}</h2>
       </Band>
