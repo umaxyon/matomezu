@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"testing"
 
+	codexdeliver "github.com/umaxyon/matomezu/clients/codex/deliver"
 	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/mcp"
@@ -150,33 +151,46 @@ func TestCodexAllowTools(t *testing.T) {
 	}
 }
 
-// codex exec の会話は、matomezu run の中でも、開き直した端末の会話でも、codex exec の断りになる。端末の Codex は matomezu run の外でだけ断る
+// codex exec の会話は、matomezu run の中でも、開き直した端末の会話でも、codex exec の断りになる。端末の Codex は matomezu run の外でだけ断る。
+// 共有の常駐に matomezu が先につなぎ、記録の originator が matomezu の名前になっても（named）同じ
 func TestCodexRefuseJoin(t *testing.T) {
 	const terminal, exec = "01a2a1e0-2d46-7b90-b90b-cecd665be41f", "01a2a1e0-2d46-7b90-b90b-cecd665be420"
+	const named, namedExec = "01a2a1e0-2d46-7b90-b90b-cecd665be421", "01a2a1e0-2d46-7b90-b90b-cecd665be422"
 	home := t.TempDir()
 	dir := filepath.Join(home, "sessions", "2026", "12", "23")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for session, trigger := range map[string]string{terminal: "user", exec: "exec"} {
-		record := `{"type":"session_meta","payload":{"originator":"codex-tui"}}` + "\n" +
-			`{"type":"event_msg","payload":{"type":"task_started","turn_attribution":{"turn_trigger":"` + trigger + `"}}}` + "\n"
-		if err := os.WriteFile(filepath.Join(dir, "rollout-2026-12-23T16-49-10-"+session+".jsonl"), []byte(record), 0o600); err != nil {
+	for _, r := range []struct{ session, originator, trigger string }{
+		{terminal, "codex-tui", "user"},
+		{exec, "codex-tui", "exec"},
+		{named, codexdeliver.ClientName, "user"},
+		{namedExec, codexdeliver.ClientName, "exec"},
+	} {
+		record := `{"type":"session_meta","payload":{"originator":"` + r.originator + `"}}` + "\n" +
+			`{"type":"event_msg","payload":{"type":"task_started","turn_attribution":{"turn_trigger":"` + r.trigger + `"}}}` + "\n"
+		if err := os.WriteFile(filepath.Join(dir, "rollout-2026-12-23T16-49-10-"+r.session+".jsonl"), []byte(record), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	oneShot := mcp.OneShotRun("codex exec", codexprogram.ReopenAfterExec(exec))
+	oneShot := func(session string) *mcp.JoinRefusal {
+		return mcp.OneShotRun("codex exec", codexprogram.ReopenAfterExec(session))
+	}
 	for _, c := range []struct {
 		session    string
 		outside    bool
 		atTerminal bool
 		want       *mcp.JoinRefusal
 	}{
-		{exec, false, false, oneShot},
-		{exec, true, false, oneShot},
+		{exec, false, false, oneShot(exec)},
+		{exec, true, false, oneShot(exec)},
+		{namedExec, true, true, oneShot(namedExec)},
 		{terminal, false, true, nil},
 		{terminal, true, false, nil},
 		{terminal, true, true, mcp.NotInRun(codexprogram.ReopenInRun(terminal))},
+		{named, false, true, nil},
+		{named, true, false, nil},
+		{named, true, true, mcp.NotInRun(codexprogram.ReopenInRun(named))},
 	} {
 		if got := codexRefuseJoin(home, c.outside, func() bool { return c.atTerminal })(c.session); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s (outside %v, at the terminal %v): refusal = %v, want %v", c.session, c.outside, c.atTerminal, got, c.want)

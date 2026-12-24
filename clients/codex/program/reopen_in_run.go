@@ -16,6 +16,10 @@ import (
 // （デスクトップ版は Codex Desktop、VS Code の拡張は codex_vscode、codex exec は codex_exec。Codex の文書には無い、Codex 0.180.0 までの記録で見た値）
 const terminalOriginator = "codex-tui"
 
+// firstOriginator は、共有の常駐に端末の Codex より先に matomezu がつないだときの、端末の Codex が作った会話の記録の originator。
+// 常駐は、最初につないだ相手の名前を、そのあと作る会話の全部に書く（Codex 0.180.0 で見た）。deliver の ClientName と同じ値
+const firstOriginator = "matomezu"
+
 // sessionMetaMost は、会話の記録の 1 行目（指示の全文が入る）を読む上限
 const sessionMetaMost = 4 << 20
 
@@ -41,7 +45,10 @@ func InTerminal(home, session string) bool {
 			Originator string `json:"originator"`
 		} `json:"payload"`
 	}
-	return json.Unmarshal(line, &meta) == nil && meta.Type == "session_meta" && meta.Payload.Originator == terminalOriginator
+	if json.Unmarshal(line, &meta) != nil || meta.Type != "session_meta" {
+		return false
+	}
+	return meta.Payload.Originator == terminalOriginator || meta.Payload.Originator == firstOriginator
 }
 
 // rolloutOf は、Codex の家 home の会話 session の記録のファイル（1 つに決まらなければ空）
