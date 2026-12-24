@@ -47,3 +47,7 @@ export function targetText(call: DeveloperLogCall, names: Readonly<Record<string
     .map(([kind, id]) => `${names[kind] ?? kind} ${id}`)
     .join(", ")
 }
+
+// 秒までの時刻（02:03:04 など。画面の言語 lang の書き方）
+export const clockText = (at: string, lang: string): string =>
+  new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date(at))
