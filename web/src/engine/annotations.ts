@@ -20,7 +20,7 @@ import { splitId } from "../core/names"
 import type { ItemPage } from "../core/placed"
 import { recordAnnotationsForAi } from "../core/record-annotation"
 import { restoreSettings } from "../core/settings"
-import { warningText } from "../core/warnings"
+import { type WarningLine, warningLine } from "../core/warnings"
 import { examplesOf } from "../plugins/base"
 import type { Assembled } from "../store/plugin"
 
@@ -48,10 +48,10 @@ function pagesOfAnnotated(catalog: CoreCatalog, p: Annotated): readonly ItemPage
 // 答えは、warning の有るページの id → その 1 行ずつ
 export function checkAnnotationLines(of: Assembled, pairs: string): string {
   const catalog = of.catalog.core
-  const lines: Record<string, string[]> = {}
+  const lines: Record<string, WarningLine[]> = {}
   for (const p of JSON.parse(pairs) as Annotated[])
     for (const page of pagesOfAnnotated(catalog, p) ?? []) {
-      const found = checkAnnotations(catalog, page, restoreAnnotations(p.annotations[page.id])).map(warningText)
+      const found = checkAnnotations(catalog, page, restoreAnnotations(p.annotations[page.id])).map(warningLine)
       if (found.length > 0) lines[page.id] = found
     }
   return JSON.stringify(lines)

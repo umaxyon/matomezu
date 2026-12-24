@@ -275,7 +275,7 @@ func TestPagesInABinderOutsideBooksAreChecked(t *testing.T) {
 		t.Fatal(err)
 	}
 	s, hub := newServerOn(t, Options{}, store)
-	if got := hub.Warnings(); !slices.Contains(got, "W018 @matomezu/note: page n1b: annotation c-n1b is a @matomezu/note:note, which is not in the catalog (kept as it is, not used)") {
+	if got := warningTexts(hub); !slices.Contains(got, "W018 @matomezu/note: page n1b: annotation c-n1b is a @matomezu/note:note, which is not in the catalog (kept as it is, not used)") {
 		t.Fatalf("warnings = %s", strings.Join(got, "\n"))
 	}
 	if _, got := send(t, "GET", s.URL+"/api/ai/folder?folder=n1", "", ai); strings.Contains(got, "n1c") || !strings.Contains(got, `"id":"n1b"`) {

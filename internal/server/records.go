@@ -203,9 +203,9 @@ func (h *Hub) checkRecords() error {
 // 効かないレコードは、種類が無い W024・形が合わない W025（郵便は W022・W023）。新しい warning は常駐のログに書く（h.mu を持って呼ぶ）
 func (h *Hub) checkRecordsOf(keys []recordKey) error {
 	if h.recordLines == nil {
-		h.recordLines = map[recordKey][]string{}
+		h.recordLines = map[recordKey][]engine.Warning{}
 	}
-	found := make(map[recordKey][]string, len(keys))
+	found := make(map[recordKey][]engine.Warning, len(keys))
 	for _, k := range keys {
 		e, ok := h.recordTables[k.subject][k.id]
 		if !ok {
@@ -319,7 +319,7 @@ func (h *Hub) matchRecordVersions(before map[string]engine.Kind) error {
 	if err != nil {
 		return err
 	}
-	lines := []string{}
+	lines := []engine.Warning{}
 	hidden := map[recordKey]bool{}
 	for _, r := range other {
 		hidden[recordKey{r.Subject, r.ID}] = true
@@ -379,7 +379,7 @@ func (h *Hub) matchRecordVersions(before map[string]engine.Kind) error {
 func (h *Hub) matchPageCopies(kinds []engine.Kind) error {
 	var writes []storage.RecordWrite
 	var counts []engine.Migrated
-	var lines []string
+	var lines []engine.Warning
 	for _, k := range kinds {
 		table := h.recordTables[k.Subject]
 		if !k.PageCopies || len(table) == 0 {

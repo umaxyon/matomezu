@@ -90,7 +90,7 @@ func (h *Hub) settleLibrary(quiet bool) (moved []MovedCount, returned int, migra
 		h.holdSettleFailure("write", err)
 		return nil, 0, nil
 	}
-	h.settleWarning = ""
+	h.settleWarning = engine.Warning{}
 	h.unreadableOwners = done.Owners
 	for _, m := range done.Moved {
 		fmt.Fprintln(os.Stderr, "moved to the unreadable folder:", m.ID, m.Code)

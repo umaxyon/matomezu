@@ -37,7 +37,7 @@ import {
   visitorSettings,
   WAKE_REACH,
 } from "../core/settings"
-import { warningText } from "../core/warnings"
+import { warningLine } from "../core/warnings"
 import { MODULES } from "../plugin-modules"
 import { uiExports } from "../plugin-modules/exports" with { type: "macro" }
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../plugins"
@@ -152,7 +152,7 @@ function use(added: readonly Plugin[], settings?: string, alsoOff?: string, clos
   assembled = next
   lastAdded = added
   return JSON.stringify({
-    warnings: warningsOf(next.catalog).map(warningText),
+    warnings: warningsOf(next.catalog).map(warningLine),
     ai,
     disabled,
     warned: warnedPluginsOf(next.catalog),
@@ -377,7 +377,7 @@ const settingsForAI = (catalog: CoreCatalog, settings: Settings): Settings => ({
 // 使わない物の warning の 1 行ずつ（W042・W025）と、移し替えた数（種類のプラグインごと）。常駐が種類を伝えたあとに引き、migrated を 1 回で書く
 ;(globalThis as { matomezuMatchRecordVersions?: (rows: string) => string }).matomezuMatchRecordVersions = rows => {
   const done = matchRecordVersions(assembled.catalog.core, JSON.parse(rows))
-  return JSON.stringify({ ...done, warnings: done.warnings.map(warningText) })
+  return JSON.stringify({ ...done, warnings: done.warnings.map(warningLine) })
 }
 
 // ページの写しを持つ種類 subject（kinds の pageCopies）のレコード records（JSON。id → レコード）の写しを、今の定義の版に合わせた物: 書き直す物 migrated と、
@@ -387,12 +387,12 @@ const settingsForAI = (catalog: CoreCatalog, settings: Settings): Settings => ({
   records,
 ) => {
   const done = matchPageCopies(assembled.catalog.core, subject, JSON.parse(records))
-  return JSON.stringify({ ...done, warnings: done.warnings.map(warningText) })
+  return JSON.stringify({ ...done, warnings: done.warnings.map(warningLine) })
 }
 
 // 残したレコードを今の機能台帳で確かめ、効かないレコード（種類が無い W024・形が合わない W025。形のほかの確かめを書いた種類はその warning。郵便なら、郵便の種類が無い W022・形が合わない W023）の warning の 1 行ずつを返す（常駐がログに書く）
 ;(globalThis as { matomezuCheckRecords?: (records: string) => string }).matomezuCheckRecords = records =>
-  JSON.stringify(checkRecords(assembled.catalog.core, restoreRecords(JSON.parse(records))).map(warningText))
+  JSON.stringify(checkRecords(assembled.catalog.core, restoreRecords(JSON.parse(records))).map(warningLine))
 
 // ステージエントリ（ブックか、ブックの外のページ）とそのページごとのアノテーションの組ごとに、AI に見せる並び（annotationsForAi。付いているページと、AI の応えを待っているか。ブックのページの順）を返す。
 // 読めないブックのページのアノテーションは、待たないものとして返す
