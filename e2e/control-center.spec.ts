@@ -325,7 +325,7 @@ test("参加者の情報は、ブランチと、モデルと effort を 1 行ず
   // 長い名前は … で切り、乗せると全部が出る
   const long = "provider/a-very-long-model-name-with-many-parts-and-a-date-20261224"
   await tell(long, "feature/a-very-long-branch-name-that-does-not-fit-in-one-line")
-  await expect(facts.filter({ hasText: long })).toHaveAttribute("title", `${long} · medium`)
+  await expect(facts.getByTitle(`${long} · medium`)).toBeVisible()
   await expect(facts.filter({ hasText: "feature/a-very-long" })).toBeVisible()
   expect(await measure()).toEqual({ ...fits, cut: 2 })
   await page.setViewportSize({ width: 760, height: 800 })

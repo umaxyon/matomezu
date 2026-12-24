@@ -238,8 +238,8 @@ function RefreshAskButton({ workroom, participant }: { workroom: string; partici
 // 長さを決められない事柄（ブランチ・モデル）。枠の高さは決まっているので行を増やさず、収まらなければ … で切り、乗せると全部を出す
 function LongFact({ text }: { text: string }) {
   return (
-    <dd title={text}>
-      <OneLineText as="div" text={text} />
+    <dd>
+      <OneLineText as="div" text={text} title={text} />
     </dd>
   )
 }
