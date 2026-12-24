@@ -121,3 +121,29 @@ test("シーケンス図の字: ライフラインを押すと、変換中の字
   await expect(paper(page).getByText("次のながれ")).toBeVisible()
   await expect(paper(page).getByText("利用者")).toBeVisible()
 })
+
+test(
+  "範囲を選ばずに太字を押してから変換した字は、変換中にほかの節を押しても太字で残る",
+  composing,
+  async ({ page }) => {
+    await openFirstBook(page)
+    const add = await newBook(page, "木", "ツリー")
+    await add.getByLabel("根のキャプション").fill("根")
+    await add.getByRole("button", { name: "作成" }).click()
+    await expect(paper(page)).toBeVisible()
+    await paper(page).getByRole("button", { name: "子を足す" }).click()
+    const input = paper(page).getByRole("textbox", { name: "キャプション" })
+    await expect(input).toBeFocused()
+    await page.keyboard.insertText("次の")
+    await page.getByRole("toolbar", { name: "文字の装飾" }).getByRole("button", { name: "太字" }).click()
+    await expect(input).toBeFocused()
+    await imeCompose(page, "ながれ")
+    await expect(input).toHaveText("次のながれ")
+    await paper(page).locator('[data-root="true"]').click()
+    await expect(input).toHaveCount(0)
+    const child = paper(page).locator('[data-node]:not([data-root="true"])')
+    await expect(child).toHaveText("次のながれ")
+    // 太字は、押したあとに書いた「ながれ」だけに付く
+    await expect(child.getByText("ながれ", { exact: true })).toHaveCSS("font-weight", "700")
+  },
+)

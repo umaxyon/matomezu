@@ -186,17 +186,20 @@ export function RichInput({
     select(el.current, { start: chars.current.length, end: chars.current.length })
   }, [autoFocus])
 
-  // 入力Form の字を読み、範囲を選ばずに付けた装飾があれば、その所から書いた字に付ける
+  // 入力Form の字を読み、範囲を選ばずに付けた装飾があれば、その所から書いた字に付ける（付けたかは dressed）
+  const read = (root: HTMLElement) => {
+    const chars = readChars(root, multiline)
+    const sel = selectionOf(root) ?? { start: chars.length, end: chars.length }
+    const p = pending.current
+    if (!p || sel.start !== sel.end || sel.start <= p.at) return { chars, sel, dressed: false }
+    const next = chars.map((c, i) => (i >= p.at && i < sel.start && c.ch !== "\n" ? { ...c, ...p.style } : c))
+    return { chars: next, sel, dressed: true }
+  }
   const sync = (before: Selection) => {
     const root = el.current
     if (!root) return
-    let next = readChars(root, multiline)
-    const sel = selectionOf(root) ?? { start: next.length, end: next.length }
-    const p = pending.current
-    if (p && sel.start === sel.end && sel.start > p.at) {
-      next = next.map((c, i) => (i >= p.at && i < sel.start && c.ch !== "\n" ? { ...c, ...p.style } : c))
-      pending.current = null
-    }
+    const { chars: next, sel, dressed } = read(root)
+    if (dressed) pending.current = null
     commit(next, sel, before)
   }
 
@@ -294,7 +297,7 @@ export function RichInput({
     }
     const onInput = (e: Event) => {
       if (composing.current || (e as InputEvent).isComposing) {
-        compose.current?.(textOf(readChars(root, multiline), marks))
+        compose.current?.(textOf(read(root).chars, marks))
         return
       }
       sync(before.current)
