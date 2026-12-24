@@ -27,6 +27,10 @@ import (
 // toolName は、toolOutput の名前（Codex の会話の記録に、この名前のツールの結果として残る）
 const toolName = "matomezu_notice"
 
+// ClientName は、app-server に名乗る名前。
+// 共有の常駐に最初につなぐと、そのあと端末の Codex が作る会話の記録の originator もこの名前になる（program の InTerminal が見る）
+const ClientName = "matomezu"
+
 const (
 	readyTimeout = 2 * time.Second
 	readyRetry   = 150 * time.Millisecond
@@ -88,7 +92,7 @@ func Request(ctx context.Context, socket, version, method string, params any) (j
 	defer conn.Close(websocket.StatusNormalClosure, "")
 	conn.SetReadLimit(-1)
 	rpc := &session{conn: conn}
-	if _, err := rpc.call(ctx, "initialize", map[string]any{"clientInfo": map[string]string{"name": "matomezu", "version": version}}); err != nil {
+	if _, err := rpc.call(ctx, "initialize", map[string]any{"clientInfo": map[string]string{"name": ClientName, "version": version}}); err != nil {
 		return nil, err
 	}
 	if err := rpc.write(ctx, map[string]any{"method": "initialized"}); err != nil {
@@ -134,7 +138,7 @@ func connectToThread(ctx context.Context, client *http.Client, thread, version s
 }
 
 func (s *session) checkThread(ctx context.Context, thread, version string) error {
-	if _, err := s.call(ctx, "initialize", map[string]any{"clientInfo": map[string]string{"name": "matomezu", "version": version}}); err != nil {
+	if _, err := s.call(ctx, "initialize", map[string]any{"clientInfo": map[string]string{"name": ClientName, "version": version}}); err != nil {
 		return err
 	}
 	if err := s.write(ctx, map[string]any{"method": "initialized"}); err != nil {
