@@ -7,6 +7,9 @@ func TestPromptShown(t *testing.T) {
 	frame := func(prompt, hint string) []string {
 		return []string{side + "   ❯ an earlier message", side + "╭────╮", side + "│ ❯" + prompt + "   │", side + "╰──── Grok 4.7 (high) ─╯", side, side[:39], hint, ""}
 	}
+	windows := func(prompt, hint string) []string {
+		return []string{"     > an earlier message", "     Worked for 30s", "  ┌────┐", "  │ >" + prompt + "   │", "  └────┘", "  " + hint}
+	}
 	cases := []struct {
 		name string
 		rows []string
@@ -18,6 +21,9 @@ func TestPromptShown(t *testing.T) {
 		{"a draft on the first screen", frame(" draft text", side+"work ▾  Local ▾   [unified]"), false},
 		{"in a turn", frame("", side+"Shift+Tab:mode  │  Ctrl+c:cancel  │  Ctrl+x:shortcuts"), false},
 		{"a permission question", []string{side + "┃  3 (●) Yes", side + "2/5:select  │  Tab:next option  │  Ctrl+c:cancel  │  Esc:scrollback"}, false},
+		{"idle and empty on Windows", windows("", "Shift+Tab:mode  │  Ctrl+x:shortcuts"), true},
+		{"a draft on Windows", windows(" abc", "Enter:send  │  Alt+Enter:newline  │  Shift+Tab:mode  │  Ctrl+x:shortcuts"), false},
+		{"in a turn on Windows", windows("", "Shift+Tab:mode  │  Ctrl+c:cancel  │  Ctrl+x:shortcuts"), false},
 		{"no prompt", []string{side + "text", side + "Shift+Tab:mode"}, false},
 		{"nothing", nil, false},
 	}
