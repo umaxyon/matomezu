@@ -57,7 +57,7 @@ export type WorkroomPayload = WhenUndelivered<WorkroomDestination> & {
   replyReceiver?: ReceiverDestination
 }
 
-// レシーバーへの 1 通: 引数 args（レシーバーの args の形で確かめる）。id は封筒の id（run が ctx.newId で振る。届かなかった結果とレシーバーの ctx.received に載る）。
+// レシーバーへの 1 通: 引数 args（レシーバーの args の形で確かめる）。id は封筒の id（run が ctx.newId で振る。届いたか分からない 1 通を、送り先も中身も変えずに送り直すときだけ、前の id。届かなかった結果とレシーバーの ctx.received に載る）。
 // assets は添えるアセットの id（PAYLOAD_ASSETS_MAX まで）: ほかのホストへ送るなら、受けるホストがレシーバーを行う前にこのホストから取る（取れなければ届かなかった 1 通）。
 // レシーバーが断ったときも、届かなかった 1 通になる
 export type ReceiverPayload = WhenUndelivered<ReceiverDestination> & {
