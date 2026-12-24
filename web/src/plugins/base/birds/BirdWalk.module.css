@@ -48,3 +48,10 @@
   cursor: pointer;
   pointer-events: auto;
 }
+/* 縁にまとめたマークポインタの中の鳥の顔 */
+.gathered {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background-size: 18px 18px;
+}

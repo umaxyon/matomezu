@@ -1174,6 +1174,7 @@ export const KO_BASE = {
   "@matomezu/base:Corner": "코너",
   "@matomezu/base:Things at the corner": "코너의 항목",
   "@matomezu/base:Show the {n} things at the corner": "코너의 항목 {n}개 표시",
+  "@matomezu/base:Show the nearest of {n} hidden things": "숨겨진 항목 {n}개 중 가장 가까운 항목 표시",
   "@matomezu/base:Stage top row": "스테이지 위쪽 줄",
   "@matomezu/base:Stage bottom row": "스테이지 아래쪽 줄",
   "@matomezu/base:Stage side": "스테이지 옆쪽",

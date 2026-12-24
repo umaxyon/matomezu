@@ -27,13 +27,15 @@ import { useActions, useStage } from "../../../ui/view-hooks"
 import { useHighlightRanges } from "../utils/highlight-ranges"
 import { KEEP_INSIDE } from "../utils/keep-inside"
 import { showAnchors, useStandContext } from "./anchor-context"
-import { isPaper, onKey, placeOf, rangesIn, type StandContext, type StandOn } from "./anchor-find"
+import { isPaper, onKey, PAPER, placeOf, rangesIn, type StandContext, type StandOn } from "./anchor-find"
 import { noSubscribe, zero } from "./anchor-table"
 import { NO_CARET } from "./anchor-text"
 import styles from "./anchors.module.css"
 import { useAnchorRect } from "./stand-measure"
 import {
   clipPathOf,
+  type Edge,
+  edgeOut,
   intersectRect,
   noArea,
   pointInto,
@@ -69,7 +71,7 @@ export function AnchorFrame({
   const measured = useAnchorRect(ctx, anchors, true)
   if (!ctx?.layer || !measured) return null
   const { rect, clip } = measured
-  if (clip && noArea(clip)) return null
+  if (clip && (clip.lost || noArea(clip.seen))) return null
   return createPortal(
     <div
       className={className}
@@ -78,7 +80,7 @@ export function AnchorFrame({
         top: rect.y,
         width: rect.w,
         height: rect.h,
-        clipPath: clip ? clipPathOf(rect, clip) : undefined,
+        clipPath: clip ? clipPathOf(rect, clip.seen) : undefined,
       }}
       data-anchor-frame={children === undefined ? true : undefined}
     >
@@ -112,6 +114,20 @@ export interface StandAway {
 // アンカーの上の辺が見える所の外に出ていない（か、edgePinned のスタンドの中でない）ときの値（useStandAway）
 export const NOT_AWAY = "none"
 const AwayContext = createContext<StandAway | typeof NOT_AWAY>(NOT_AWAY)
+
+// 囲むスクロール（Revealable）の外に出たアンカーの、マークポインタをまとめる縁: 縁と、縁からの遠さと、スクロールの見える所 seen（スタンドの左上から）と、
+// 同じ縁の物に共通の鍵 key と、アンカーの鍵。スクロールの外でなければ null（紙の上で画面の外に出たときなど。まとめずに 1 つずつ縁に付ける）
+export interface StandEdge {
+  edge: Edge
+  distance: number
+  seen: Rect
+  key: string
+  anchor: string
+}
+const EdgeContext = createContext<StandEdge | null>(null)
+export const useStandEdge = (): StandEdge | null => useContext(EdgeContext)
+const edgeKey = (edge: Edge, seen: Rect): string =>
+  [edge, ...[seen.x, seen.y, seen.w, seen.h].map(Math.round)].join(" ")
 
 // スタンドを置いた所から見たアンカーの四角（スタンドの左上から）と、スタンドの大きさと、side のいつもの立ち位置から置ける範囲の端までの余地 room（roomBeside）。
 // 中の物が、アンカーの方を指したり（吹き出しの尾など）、幅を合わせたりするのに使う（測り終えるまで null）
@@ -188,12 +204,14 @@ export function StandAt({
     return () => observer.disconnect()
   })
   if (!ctx?.layer || !measured || pointerAway) return null
-  const { rect, clip, area } = measured
+  const { rect, area } = measured
+  const clip = measured.clip?.seen
+  const lost = measured.clip?.lost ?? null
   const whole = { x: 0, y: 0, ...area }
-  const hidden = clip !== null && noArea(clip) // 囲むスクロールの見える所ごと隠れている（縁の印も出さない）
   const room = roomBeside(rect, area, side)
   const out =
-    edgePinned && (topEdgeOut(rect, clip ? intersectRect(clip, whole) : whole) || (pannable && room < minRoom))
+    edgePinned &&
+    (lost !== null || topEdgeOut(rect, clip ? intersectRect(clip, whole) : whole) || (pannable && room < minRoom))
   const centered = { ...rect, x: (area.w - rect.w) / 2, y: (area.h - rect.h) / 2 }
   const at = !size
     ? { x: rect.x, y: rect.y + rect.h }
@@ -222,6 +240,18 @@ export function StandAt({
         afterShow: roomBeside(centered, area, side) < minRoom ? "pointer" : "stand",
       }
     : NOT_AWAY
+  // 囲むスクロールの外にあり、そのスクロールが見えていれば、その縁にまとめる
+  const shown = clip ? intersectRect(clip, whole) : null
+  const beyond = out && shown && !noArea(shown) ? edgeOut(rect, { seen: shown, lost }) : null
+  const gather: StandEdge | null =
+    beyond && shown
+      ? {
+          ...beyond,
+          seen: { ...shown, x: shown.x - at.x, y: shown.y - at.y },
+          key: edgeKey(beyond.edge, shown),
+          anchor: onKey(anchors[anchors.length - 1] ?? PAPER),
+        }
+      : null
   return createPortal(
     // biome-ignore lint/a11y/useSemanticElements: スタンドは中身を束ねる箱で、入力Formのまとまり（fieldset）ではない
     <div
@@ -233,16 +263,18 @@ export function StandAt({
         left: at.x,
         top: at.y,
         width: span ? rect.w : undefined,
-        visibility: size && !hidden ? undefined : "hidden",
+        visibility: size ? undefined : "hidden",
         ...(through ? { pointerEvents: "none" } : {}),
       }}
       data-stand
       {...KEEP_INSIDE}
     >
       <AwayContext.Provider value={away}>
-        <ShapeContext.Provider value={shape}>
-          <FacingContext.Provider value={facing}>{children}</FacingContext.Provider>
-        </ShapeContext.Provider>
+        <EdgeContext.Provider value={gather}>
+          <ShapeContext.Provider value={shape}>
+            <FacingContext.Provider value={facing}>{children}</FacingContext.Provider>
+          </ShapeContext.Provider>
+        </EdgeContext.Provider>
       </AwayContext.Provider>
     </div>,
     ctx.layer,

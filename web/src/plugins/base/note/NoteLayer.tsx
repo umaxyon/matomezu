@@ -177,6 +177,14 @@ function NotePointer({
       label={opens ? t("Open note") : show}
       className={styles.pointer}
       onPress={opens ? onOpen : undefined}
+      gathered={{
+        look: "note",
+        icon: (
+          <span className={styles.gatheredNote}>
+            <NoteIcon />
+          </span>
+        ),
+      }}
     >
       <NoteIcon />
     </StandPointer>
@@ -192,6 +200,14 @@ function ReadPointer({ anchor, center }: { anchor: Anchor; center: { x: number; 
       size={POINTER}
       label={t("Show {name}", { name: useAnchorName(anchor) })}
       className={`${styles.readCheck} ${styles.readPointer}`}
+      gathered={{
+        look: "read",
+        icon: (
+          <span className={`${styles.readCheck} ${styles.gatheredRead}`}>
+            <ReadCheckIcon />
+          </span>
+        ),
+      }}
     >
       <ReadCheckIcon />
     </StandPointer>
