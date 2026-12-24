@@ -25,11 +25,11 @@ import {
   type ScreenBox,
   type ScreenNamed,
 } from "./bird-range"
-import type { GatheredPointers } from "./gathered-pointers"
+import type { Gathered } from "./gathered-pointers"
 import { inStandLayer } from "./layer"
 import { revealablesAround } from "./revealable"
 import { seenBoxIn } from "./seen-box"
-import { intersectRect, type SeenThrough, seenThrough, unionRect } from "./stand-place"
+import { type SeenThrough, seenThrough, unionRect } from "./stand-place"
 
 // スタンドと枠を立てる先: アンカーの物か、開いているページの紙 PAPER（行き先がページそのものの郵便の鳥と枠など）。
 // 紙はアンカーではない（押した物・四角で囲んだ物としては拾わず、アノテーションも付かない）
@@ -103,7 +103,7 @@ export interface Place {
   el: Element
   boxes: readonly (Element | Range)[]
   rects?: readonly ScreenRect[] // 要素や字でない所（鳥レンジ）の、測った画面の四角
-  seen?: readonly ScreenRect[] // 鳥レンジを持つ画面区画の並びの、見えている中の箱（Revealable と同じく、見える所を切る）
+  regions?: ReadonlyMap<Element, ScreenRect> // 鳥レンジを持つ画面区画の要素と、見えている中の箱（Revealable と同じく、見える所を切る）
   hover: boolean // 乗せている間だけ立てる字のアンカーの上か
 }
 
@@ -188,7 +188,7 @@ function rangePlaceOf(anchors: Anchors, range: BirdRange): Place | undefined {
         el: inner.el,
         boxes: [],
         rects: [{ left: box.left, top: box.top, width: box.right - box.left, height: box.bottom - box.top }],
-        seen: measured.map(m => ({ left: m.left, top: m.top, width: m.width, height: m.height })),
+        regions: new Map(chain.map((c, i) => [c.el, measured[i] as RegionMeasure])),
         hover: false,
       }
     : undefined
@@ -204,7 +204,7 @@ export interface StandContext {
   place: OpenedPlace
   frame: RefObject<HTMLElement | null> | undefined // ダイアログの枠か道具を使うスクリーンが包むなら、その表示領域の要素
   anchors: Anchors
-  gathered: GatheredPointers // 縁にまとめるマークポインタ
+  gathered: Gathered // 縁にまとめるマークポインタ
   layer: HTMLDivElement | null
   setLayer: (el: HTMLDivElement | null) => void
 }
@@ -223,6 +223,33 @@ export interface Measured {
   path: readonly Point[] | null
   area: Size
 }
+
+// 物を描いた所 place を囲む Revealable（outer の内側だけ）と、鳥レンジを持つ画面区画（内から外の順。両方を名乗る要素は 1 つ）
+function scrollsAround(place: Place, outer: Element): Element[] {
+  const around = revealablesAround(place.el, outer)
+  if (!place.regions) return around
+  return [...new Set([...around, ...place.regions.keys()])].sort((a, b) => (a.contains(b) ? 1 : -1))
+}
+
+// 立てる先 anchor が鳥レンジなら、その四角が見えるように、囲む Revealable と画面区画を内から外の順にスクロールする（Revealable は物を id で探すので、id の無い四角は送れない）
+export function scrollToRange(anchors: Anchors, anchor: StandOn, outer: Element): void {
+  if (isPaper(anchor) || !isRangeAnchor(anchor)) return
+  const place = rangePlaceOf(anchors, anchor)
+  if (!place) return
+  for (const el of scrollsAround(place, outer)) {
+    const box = rangePlaceOf(anchors, anchor)?.rects?.[0]
+    if (!box) return
+    const seen = el.getBoundingClientRect()
+    el.scrollBy({
+      left: overshoot(box.left, box.width, seen.left, seen.width),
+      top: overshoot(box.top, box.height, seen.top, seen.height),
+      behavior: "instant",
+    })
+  }
+}
+// 長さ size の区間 at を、長さ room の区間 from に収めるのに送る長さ（収まらなければ頭をそろえる）
+const overshoot = (at: number, size: number, from: number, room: number): number =>
+  at < from || size > room ? at - from : Math.max(0, at + size - (from + room))
 
 // 物を描いた所 places（描かれていない物は undefined）の箱をまとめて囲む四角（layer の左上から。どれも無ければ null）。
 // outer を渡せば、囲む要素を囲む Revealable（outer の内側だけ。中の物の見え方を自分で変える物）の四角を重ねて、物ごとの見える所をまとめた物も測る
@@ -246,10 +273,7 @@ export function measureIn(
   const area = { w: layer.clientWidth, h: layer.clientHeight }
   if (!outer) return { rect, clip: null, path, area }
   const through = found.map(p => {
-    const [first, ...rest] = revealablesAround(p.el, outer).map(at => local(at.getBoundingClientRect()))
-    // 鳥レンジは、画面区画の見える箱と重ねるだけにする（区画と Revealable は同じ要素のことがあり、内と外の順に並ばない）
-    if (p.seen)
-      return { seen: [...(first ? [first, ...rest] : []), ...p.seen.map(local)].reduce(intersectRect), lost: null }
+    const [first, ...rest] = scrollsAround(p, outer).map(at => local(p.regions?.get(at) ?? at.getBoundingClientRect()))
     return first ? seenThrough([first, ...rest]) : null
   })
   if (through.every(c => c === "closed")) return null

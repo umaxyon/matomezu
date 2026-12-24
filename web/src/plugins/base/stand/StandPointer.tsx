@@ -3,7 +3,7 @@
 import type { MouseEvent, ReactNode } from "react"
 import type { Point } from "../../../core/geom"
 import { NOT_AWAY, useStandAway, useStandEdge } from "./anchors"
-import { GatheredPointer } from "./GatheredPointer"
+import { type GatheredLook, JoinGathered } from "./gathered-pointers"
 import { STAND_MARGIN } from "./stand-place"
 
 export function StandPointer({
@@ -20,13 +20,13 @@ export function StandPointer({
   label: string // 押すと何をするか（「〇〇を見せる」など）
   className?: string
   onPress?: (e: MouseEvent<HTMLButtonElement>) => void
-  gathered: { look: string; icon: ReactNode } // まとめた印に出す絵と、その種類
+  gathered: GatheredLook
   children: ReactNode
 }) {
   const away = useStandAway()
   const edge = useStandEdge()
   if (away === NOT_AWAY) return null
-  if (edge) return <GatheredPointer at={edge} {...gathered} label={label} onPress={onPress ?? away.show} />
+  if (edge) return <JoinGathered at={edge} {...gathered} show={away.show} />
   const at = away.pin(center, size / 2 + STAND_MARGIN)
   return (
     <div

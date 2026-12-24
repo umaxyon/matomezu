@@ -31,6 +31,7 @@ import { isPaper, onKey, PAPER, placeOf, rangesIn, type StandContext, type Stand
 import { noSubscribe, zero } from "./anchor-table"
 import { NO_CARET } from "./anchor-text"
 import styles from "./anchors.module.css"
+import { GatheredPointers } from "./GatheredPointers"
 import { useAnchorRect } from "./stand-measure"
 import {
   clipPathOf,
@@ -47,13 +48,16 @@ import {
   type StandTurn,
   standAt,
   standBeside,
-  topEdgeOut,
 } from "./stand-place"
 
 // スタンドのレイヤー（ウィジェット stand-layer）: スタンドを描く所。ポインタは、中のスタンドだけが受ける
 export function StandLayer() {
-  const setLayer = useStandContext()?.setLayer
-  return <div ref={setLayer} className={styles.layer} data-stand-layer />
+  const ctx = useStandContext()
+  return (
+    <div ref={ctx?.setLayer} className={styles.layer} data-stand-layer>
+      {ctx && <GatheredPointers gathered={ctx.gathered} />}
+    </div>
+  )
 }
 
 // 立てる先 anchor（アンカーの物か紙）に重ねる枠（スタンドのレイヤーに描き、ポインタは通す）。物が動けば付いて動き、囲む Revealable の見える所で切れる。見た目は className が決める。描かれていなければ出さない
@@ -115,11 +119,11 @@ export interface StandAway {
 export const NOT_AWAY = "none"
 const AwayContext = createContext<StandAway | typeof NOT_AWAY>(NOT_AWAY)
 
-// 囲むスクロール（Revealable）の外に出たアンカーの、マークポインタをまとめる縁: 縁と、縁からの遠さと、スクロールの見える所 seen（スタンドの左上から）と、
-// 同じ縁の物に共通の鍵 key と、アンカーの鍵。スクロールの外でなければ null（紙の上で画面の外に出たときなど。まとめずに 1 つずつ縁に付ける）
+// 囲むスクロール（Revealable）の外に出たアンカーの、マークポインタをまとめる縁: 縁と、縁への近さ near（edgeOut）と、スクロールの見える所 seen
+// （レイヤーの左上から）と、同じ縁の物に共通の鍵 key と、アンカーの鍵。囲むスクロールが無いか、それごと画面の外なら null（1 つずつ画面の縁に付ける）
 export interface StandEdge {
   edge: Edge
-  distance: number
+  near: readonly number[]
   seen: Rect
   key: string
   anchor: string
@@ -209,9 +213,9 @@ export function StandAt({
   const lost = measured.clip?.lost ?? null
   const whole = { x: 0, y: 0, ...area }
   const room = roomBeside(rect, area, side)
-  const out =
-    edgePinned &&
-    (lost !== null || topEdgeOut(rect, clip ? intersectRect(clip, whole) : whole) || (pannable && room < minRoom))
+  const seen = clip ? intersectRect(clip, whole) : whole
+  const beyond = edgePinned ? edgeOut(rect, { seen, lost }) : null
+  const out = beyond !== null || (edgePinned && pannable && room < minRoom)
   const centered = { ...rect, x: (area.w - rect.w) / 2, y: (area.h - rect.h) / 2 }
   const at = !size
     ? { x: rect.x, y: rect.y + rect.h }
@@ -241,16 +245,9 @@ export function StandAt({
       }
     : NOT_AWAY
   // 囲むスクロールの外にあり、そのスクロールが見えていれば、その縁にまとめる
-  const shown = clip ? intersectRect(clip, whole) : null
-  const beyond = out && shown && !noArea(shown) ? edgeOut(rect, { seen: shown, lost }) : null
   const gather: StandEdge | null =
-    beyond && shown
-      ? {
-          ...beyond,
-          seen: { ...shown, x: shown.x - at.x, y: shown.y - at.y },
-          key: edgeKey(beyond.edge, shown),
-          anchor: onKey(anchors[anchors.length - 1] ?? PAPER),
-        }
+    beyond && clip && !noArea(seen)
+      ? { ...beyond, seen, key: edgeKey(beyond.edge, seen), anchor: onKey(anchors[anchors.length - 1] ?? PAPER) }
       : null
   return createPortal(
     // biome-ignore lint/a11y/useSemanticElements: スタンドは中身を束ねる箱で、入力Formのまとまり（fieldset）ではない
