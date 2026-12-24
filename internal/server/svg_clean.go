@@ -1,7 +1,7 @@
 package server
 
 // SVG の落とし方: 許す要素と属性の表に無い物を落として書き直す（スクリプト・イベントの属性・外への読み込み・foreignObject・アニメーションなど）。
-// 指す先（href・url()）は、同じ文書の中（#…）だけを残す。DOCTYPE・処理命令・コメントは捨てる。根が svg の要素でなければ受けない
+// 指す先（href・url()）は、同じ文書の中（#…）だけを残す。DOCTYPE・処理命令・コメントは捨てる。根が svg の要素でない物と、style の CSS が外へ読みに行く物は受けない
 
 import (
 	"bytes"
@@ -54,12 +54,18 @@ func toSet(names ...string) map[string]bool {
 	return out
 }
 
-// cleanSVG は、b を SVG として読み、落とした後の文書と幅・高さを返す（SVG として読めなければ ok false）
+// openElement は、開いている要素（text は style だけが持つ、直下の文字をつないだ物。コメントや子の要素で分かれた字も、ブラウザは 1 つの CSS として読む）
+type openElement struct {
+	name string
+	text []byte
+}
+
+// cleanSVG は、b を SVG として読み、落とした後の文書と幅・高さを返す（SVG として読めないか、style の CSS が外へ読みに行けば ok false）
 func cleanSVG(b []byte) ([]byte, int, int, bool) {
 	d := xml.NewDecoder(bytes.NewReader(b))
 	var out bytes.Buffer
-	skip := 0          // 落とした要素の中にいる深さ
-	open := []string{} // 開いている要素の名前
+	skip := 0 // 落とした要素の中にいる深さ
+	open := []openElement{}
 	w, h := 0, 0
 	root := false
 	for {
@@ -89,7 +95,7 @@ func cleanSVG(b []byte) ([]byte, int, int, bool) {
 				continue
 			}
 			writeSVGStart(&out, t, len(open) == 0)
-			open = append(open, t.Name.Local)
+			open = append(open, openElement{name: t.Name.Local})
 		case xml.EndElement:
 			if skip > 0 {
 				skip--
@@ -98,19 +104,22 @@ func cleanSVG(b []byte) ([]byte, int, int, bool) {
 			if len(open) == 0 {
 				return nil, 0, 0, false
 			}
+			// style の中の CSS が外へ読みに行くなら、SVG ごと受けない（その規則だけを落とすと、見た目が黙って変わる）
+			if last := open[len(open)-1]; last.name == "style" && !safeCSS(string(last.text)) {
+				return nil, 0, 0, false
+			}
 			open = open[:len(open)-1]
 			out.WriteString("</" + t.Name.Local + ">")
 		case xml.CharData:
 			if skip > 0 || len(open) == 0 {
 				continue
 			}
-			in := open[len(open)-1]
-			if !svgElements[in] {
+			in := &open[len(open)-1]
+			if !svgElements[in.name] {
 				continue
 			}
-			// style の中の CSS が外へ読みに行くなら、SVG ごと受けない（その規則だけを落とすと、見た目が黙って変わる）
-			if in == "style" && !safeCSS(string(t)) {
-				return nil, 0, 0, false
+			if in.name == "style" {
+				in.text = append(in.text, t...)
 			}
 			_ = xml.EscapeText(&out, t)
 		}
@@ -152,7 +161,7 @@ func attributeName(n xml.Name) (string, bool) {
 	return "", false
 }
 
-// safeValue は、属性の値が外を指さないか（href は #… だけ、ほかは url(#…) のほかの url() を持たない）
+// safeValue は、属性の値が外を指さないか（href は #… だけ、ほかは safeCSS で確かめる）
 func safeValue(name, v string) bool {
 	if name == "href" || name == "xlink:href" {
 		return strings.HasPrefix(strings.TrimSpace(v), "#")
@@ -160,20 +169,76 @@ func safeValue(name, v string) bool {
 	return safeCSS(v)
 }
 
+// outsideCSS は、文書の外へ読みに行くか、スクリプトを動かす CSS の書き方（url() のほか。image-set(・image(・src( は、場所を文字列でも受ける）
+var outsideCSS = []string{"@import", "expression(", "javascript:", "image-set(", "image(", "src("}
+
 // safeCSS は、値（style の中も）が、文書の外へ読みに行かないか
 func safeCSS(v string) bool {
-	low := strings.ToLower(v)
-	if strings.Contains(low, "@import") || strings.Contains(low, "expression(") || strings.Contains(low, "javascript:") {
-		return false
+	low := strings.ToLower(unescapeCSS(v))
+	for _, s := range outsideCSS {
+		if strings.Contains(low, s) {
+			return false
+		}
 	}
 	for i := strings.Index(low, "url("); i >= 0; i = strings.Index(low, "url(") {
-		rest := strings.TrimLeft(low[i+4:], " \t\n\r'\"")
+		low = low[i+4:]
+		rest := strings.TrimLeft(low, cssSpace)
+		if rest != "" && (rest[0] == '"' || rest[0] == '\'') {
+			rest = strings.TrimLeft(rest[1:], cssSpace)
+		}
 		if !strings.HasPrefix(rest, "#") {
 			return false
 		}
-		low = low[i+4:]
 	}
 	return true
+}
+
+const cssSpace = " \t\n\r\f"
+
+// unescapeCSS は、CSS のエスケープのうち、名前に使う字で safeCSS が探す言葉に出る物（英数字と -）を表す物を、その字に戻す。
+// ほかの字は \ を付けて残す（エスケープした引用符や括弧は、区切りとして働かないため）
+func unescapeCSS(v string) string {
+	if !strings.Contains(v, "\\") {
+		return v
+	}
+	r := []rune(v)
+	var out strings.Builder
+	for i := 0; i < len(r); i++ {
+		if r[i] != '\\' || i+1 == len(r) {
+			out.WriteRune(r[i])
+			continue
+		}
+		i++
+		c := r[i]
+		if isHex(c) {
+			// 16 進は 6 桁まで。続く空白 1 つ（CRLF は 1 つと数える）はエスケープの終わりの印
+			end := i
+			for end < len(r) && end < i+6 && isHex(r[end]) {
+				end++
+			}
+			n, _ := strconv.ParseInt(string(r[i:end]), 16, 32)
+			c = rune(n)
+			if end+1 < len(r) && r[end] == '\r' && r[end+1] == '\n' {
+				end += 2
+			} else if end < len(r) && strings.ContainsRune(cssSpace, r[end]) {
+				end++
+			}
+			i = end - 1
+		}
+		if !isNameChar(c) {
+			out.WriteByte('\\')
+		}
+		out.WriteRune(c)
+	}
+	return out.String()
+}
+
+func isHex(c rune) bool {
+	return '0' <= c && c <= '9' || 'a' <= c && c <= 'f' || 'A' <= c && c <= 'F'
+}
+
+func isNameChar(c rune) bool {
+	return '0' <= c && c <= '9' || 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || c == '-'
 }
 
 // svgSize は、根の幅と高さ（width・height を px で読み、無ければ viewBox、それも無ければ 300×150）
