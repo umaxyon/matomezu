@@ -1,4 +1,4 @@
-// 書庫の画面: 左にツリー（書庫ホームとゴミ箱が一番上に並ぶ）、右にパンくずと、開いているフォルダの中身。
+// 書庫の画面: 左にツリー（一番上に並ぶ行は topRowsOf）、右にパンくずと、開いているフォルダの中身。
 // 1 回押すと選び（ツリーのフォルダ・ブック・バインダは、中身の一覧にその中身を出す）、2 回押すと開く（フォルダは中へ入り、ブックとその中のページ・バインダは窓に出す）。
 // ブックスクリーンに開く行（ページの在るブック・ワーカーブックと、ブックの中のページ）は、1 回押すと選んで「開く／分割で開く」を出し、2 回押すと全画面で開く（「画面を分割」で出した書庫のスクリーンでは出さない）。
 // ゴミ箱は、ツリーでは中を出さず、中身の一覧に捨てた物の一覧を出す（TrashView.tsx）。読めない物は、選べるだけ。開いているフォルダは画面の場所に入り、選んでいる行は入らない（state.ts）
@@ -80,9 +80,8 @@ import {
   openedShownOf,
   pathTo,
   shownFolderOf,
-  TOPS,
-  TOPS_WITH_UNREADABLE,
   tabStopOf,
+  topRowsOf,
   treeCurrentOf,
   treeRowsOf,
   unfoldable,
@@ -344,7 +343,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
             tabIndex={-1}
           >
             <ul className={styles.rows}>
-              {(unreadableShown ? TOPS_WITH_UNREADABLE : TOPS).map(top => (
+              {topRowsOf(unreadableShown, libraryShown).map(top => (
                 <TreeNode key={top.id} row={top} holder={top.id} depth={0} handlers={handlers} />
               ))}
             </ul>

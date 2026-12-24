@@ -1,0 +1,74 @@
+/* 郵便添付の札 */
+.card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--skin-border);
+  border-radius: 8px;
+  font-size: 12px;
+}
+.icon {
+  flex: none;
+  display: flex;
+  margin-top: 1px;
+}
+.what {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.title {
+  font-size: 13px;
+}
+.facts {
+  color: var(--skin-text-muted);
+  overflow-wrap: anywhere;
+}
+.facts > span:not(:first-child)::before {
+  content: "・";
+}
+.note {
+  margin: 0;
+  color: var(--skin-text-muted);
+  overflow-wrap: anywhere;
+}
+/* 全部並べた一緒に送る物（多くても、札が伸びすぎないように中を送る） */
+.all {
+  max-height: 140px;
+  overflow-y: auto;
+}
+.more {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--skin-accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.lack {
+  margin: 0;
+  color: var(--skin-warn);
+  overflow-wrap: anywhere;
+}
+/* 置いた所の名前と、置く・開くボタン */
+.place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.remove {
+  flex: none;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--skin-text-muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}

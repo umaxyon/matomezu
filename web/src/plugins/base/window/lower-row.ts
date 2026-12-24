@@ -57,6 +57,15 @@ export function openInLowerRow(
   def: ScreenId,
 ): string | typeof SCREEN_REFUSED {
   if (viewInsideOf(ctx.catalog, ctx.screen.def, def) !== undefined) return calledScreenIdOf(ctx)
+  return openBelowCaller(ctx, a, def)
+}
+
+// openInLowerRow と同じ。ただし、呼んだスクリーンが def の画面を中に描いていても、下の行に出す（呼んだ所を見せたまま、下で選ばせるとき）
+export function openBelowCaller(
+  ctx: ScreenCommandContext,
+  a: CommandActions,
+  def: ScreenId,
+): string | typeof SCREEN_REFUSED {
   const store = storeActionsOf(a)
   const screens = screensOf(ctx)
   const below = screens.find(s => s.def === def)?.id ?? store.openScreenId(def, {})

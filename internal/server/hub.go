@@ -158,7 +158,7 @@ type Hub struct {
 	heardContexts          recent[heardContext]                  // セッション id → 誰にも結ばれていないうちにフックが知らせたコンテキストの量（heardContextsMax 件まで。context_use.go。残さない）
 	clients                map[string]*client                    // 窓（window.go）
 	conns                  map[string]*conn                      // 画面とのつながりの全部（窓のつながりも）。知らせと中身を持つ物はこちらで見る
-	visitorAssets          map[string]bool                       // ビジターに見せてよいと分かったアセットの id（visitor.go。増えるだけ）
+	visitorAssets          map[string]bool                       // ビジターに見せてよいと分かったアセットの id（visitor.go。見せない物を決め直すと忘れる）
 	visitorHanded          map[string]bool                       // ビジターの窓に渡したページとフォルダの行の id（visitor.go。見せない所へ移るか消えたときだけ、消した知らせを送る。窓ごとでなく、ビジターの窓が 1 つも無くなると捨てる）
 	visitorHidden          map[string]bool                       // ビジターの窓に見せない書庫の id（visitor.go。一番上のフォルダの行かプラグインが変わると決め直す。決められなければ nil）
 	visitorAnnotationKinds map[string]bool                       // ビジターの窓に見せるアノテーションの種類の id（visitor.go。同じ）
@@ -208,7 +208,7 @@ type Hub struct {
 	plugins                []*plugin.Bundle          // 足した追加プラグイン（plugins.go）
 	dropped                []droppedPlugin           // 立つときに読めずに外した追加プラグイン（plugin_problems.go）
 	unreadableOwners       map[string][]string       // 読めない物のフォルダの直下の物ごとの、読めない原因の定義のプラグイン（書庫を整えるたびに組む。plugin_problems.go）
-	startMigrated          []engine.Migrated         // 起動したときに版を移し替えたページとレコードの数（最初にデータを読んだ窓に 1 回だけ知らせる。TakeStartMigrated）
+	startMigrated          []engine.Migrated         // 起動したときに版を移し替えたページとレコードの数（最初にデータを読んだ利用者の窓に 1 回だけ知らせる。TakeStartMigrated）
 	recordsMigrated        []engine.Migrated         // 種類を伝えたときに版を移し替えたレコードの数（まだ窓への知らせに添えていない物。records.go の matchRecordVersions）
 	versionLines           []engine.Warning          // 今の定義と違う版で書いて使わないレコードの warning の 1 行ずつ（W042・W025。records.go の matchRecordVersions）
 	copyLines              []engine.Warning          // 移し替えられないページの写しを持つレコードの warning の 1 行ずつ（W043。records.go の matchPageCopies）

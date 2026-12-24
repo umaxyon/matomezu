@@ -12,7 +12,7 @@ import { type SubjectDef, shownToAI } from "../core/def/subject"
 import { aiBackyardBooksOf } from "../core/entries"
 import { rowsLibraryOf } from "../core/folders-tree"
 import { contentsRead, libraryReadOf } from "../core/library-read"
-import { readsOnlyNames } from "../core/perform-world"
+import { readsOnlyNames, type World } from "../core/perform-world"
 import {
   type RecordAnnotationsChange,
   type RecordAnnotationsOf,
@@ -72,6 +72,18 @@ const hostAssetOf = globalThis as { matomezuHostAsset?: (id: string) => boolean 
 export function hostHasAsset(): ((id: string) => boolean) | null {
   const one = hostAssetOf.matomezuHostAsset
   return one ? id => one(id) : null
+}
+
+// ホストが置いた、運搬ファイルがこのホストに在るかと、その中身（無ければ空の文字）を引く口（常駐が行う間だけ答える）
+const hostCarryFileOf = globalThis as {
+  matomezuHostHasCarryFile?: (id: string) => boolean
+  matomezuHostCarryFile?: (id: string) => string
+}
+
+// 運搬ファイルの読み口（ホストが口を置いていなければ null）
+export function hostCarryFiles(): Pick<World, "hasCarryFile" | "carryFile"> | null {
+  const { matomezuHostHasCarryFile: has, matomezuHostCarryFile: read } = hostCarryFileOf
+  return has && read ? { hasCarryFile: id => has(id), carryFile: id => read(id) || undefined } : null
 }
 
 // ホストが置いた、レコード 1 件のアノテーションを引く口（常駐が行う間だけ答える。並びの JSON。無ければ空の文字）

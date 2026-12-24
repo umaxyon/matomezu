@@ -8,8 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"time"
+
+	"github.com/pelletier/go-toml/v2"
 )
 
 const PluginID = "matomezu@matomezu"
@@ -22,6 +26,69 @@ var PluginRootEnvs = []string{"PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT"}
 var ListPlugins = []string{"plugin", "list", "--marketplace", "matomezu", "--json"}
 var ListMarketplaces = []string{"plugin", "marketplace", "list", "--json"}
 var InstallPlugin = []string{"plugin", "add", PluginID}
+
+// CheckRunPlugin は、有効にした登録だけが別の CODEX_HOME に引き継がれ、本体が無いときに起動を止める。
+// codex plugin list は通信を待つことがあるので、起動時は設定と同じ家のファイルだけを見る。
+func CheckRunPlugin() error {
+	home := Home()
+	if home == "" {
+		return nil
+	}
+	data, err := os.ReadFile(filepath.Join(home, "config.toml"))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var config struct {
+		Marketplaces map[string]struct{} `toml:"marketplaces"`
+		Plugins map[string]struct {
+			Enabled bool `toml:"enabled"`
+		} `toml:"plugins"`
+	}
+	// 設定の誤りは Codex が知らせる
+	if toml.Unmarshal(data, &config) != nil || !config.Plugins[PluginID].Enabled {
+		return nil
+	}
+	root := filepath.Join(home, "plugins", "cache", "matomezu", "matomezu")
+	versions, err := os.ReadDir(root)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	install := "matomezu plugin install codex"
+	for _, version := range versions {
+		if !version.IsDir() && version.Type()&os.ModeSymlink == 0 {
+			continue
+		}
+		ok, err := hasPluginFiles(filepath.Join(root, version.Name()))
+		if err != nil || ok {
+			return err
+		}
+		// 版のフォルダだけでも Codex は導入済みと答え、matomezu plugin install は同じ版を入れ直さない
+		if _, registered := config.Marketplaces["matomezu"]; registered {
+			install = "codex plugin add " + PluginID
+		}
+	}
+	return fmt.Errorf("the matomezu plugin is missing or incomplete in CODEX_HOME \"%s\". Run `%s` with the same CODEX_HOME, then run `matomezu run codex` again", home, install)
+}
+
+// hasPluginFiles は、同じ版にマニフェストと MCP の設定がそろっているか
+func hasPluginFiles(dir string) (bool, error) {
+	for _, name := range []string{filepath.Join(ManifestDir, "plugin.json"), ".mcp.json"} {
+		info, err := os.Stat(filepath.Join(dir, name))
+		if errors.Is(err, os.ErrNotExist) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		if !info.Mode().IsRegular() {
+			return false, nil
+		}
+	}
+	return true, nil
+}
 
 // PluginStatus は、現在の場所で見える matomezu の版と有効・無効を CLI の一覧から読む。
 func PluginStatus(data []byte) (version string, enabled bool, err error) {

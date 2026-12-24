@@ -90,7 +90,7 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
   await home.getByRole("button", { name: "メニューの試しの所" }).dblclick()
   const inside = page.getByRole("list", { name: "メニューの試しの所 の中身" })
   await expect(inside.getByRole("button", { name: "メニューで作った所" })).toBeVisible()
-  // ブックの行: 開く・中にページを作る・名前の変更・コピー・貼り付け・複製・お気に入り・ゴミ箱。名前を変える
+  // ブックの行: 開く・中にページを作る・名前の変更・コピー・貼り付け・複製・郵便で送る…・お気に入り・ゴミ箱。名前を変える
   await inside.getByRole("button", { name: "メニューの試しのブック" }).click({ button: "right" })
   await expect(menu.getByRole("menuitem")).toHaveText([
     "右プレスメニューSpace",
@@ -101,6 +101,7 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
     `コピー${keyLabel("Mod+C")}`,
     `貼り付け${keyLabel("Mod+V")}`,
     "複製",
+    "郵便で送る…",
     "お気に入りに追加",
     "ゴミ箱に入れるDelete",
   ])
@@ -133,7 +134,7 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
   await tree.getByRole("button", { name: "メニューで作った所", exact: true }).click({ button: "right" })
   await menu.getByRole("menuitem", { name: "ゴミ箱に入れる" }).click()
   await expect(tree.getByRole("button", { name: "メニューで作った所", exact: true })).toHaveCount(0)
-  // ブックの中のページは、開く・名前の変更・コピー・貼り付け・複製・参照を置く…・お気に入り（ページの在るブックで確かめる）
+  // ブックの中のページは、開く・名前の変更・コピー・貼り付け・複製・参照を置く…・郵便で送る…・お気に入り（ページの在るブックで確かめる）
   const books = (await storedBooks(page.request)) as { id: string; title: string }[]
   const first = books[0]!
   await tree.getByRole("button", { name: `${first.title} の中を出す` }).click()
@@ -149,6 +150,7 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
     `貼り付け${keyLabel("Mod+V")}`,
     "複製",
     "参照を置く…",
+    "郵便で送る…",
     "お気に入りに追加",
     "削除…",
   ])

@@ -32,6 +32,11 @@ func (c runCmd) Run() error {
 		return fmt.Errorf("matomezu run does not know %q", c.Program)
 	}
 	run := client.run
+	if run.check != nil {
+		if err := run.check(); err != nil {
+			return err
+		}
+	}
 	dir, err := home.RunDir()
 	if err != nil {
 		return err
@@ -72,6 +77,8 @@ func (c runCmd) Run() error {
 // ptyProgram は、matomezu run が疑似端末の中で起動する AI のプログラムの事情: 起動する実行ファイルと引数（command。args は利用者が続けて書いた引数）、
 // 起こす知らせの watch の、matomezu の実行ファイルに続く引数（watch。--host を足す）、会話を空にするコマンド（clears）、会話を替えないコマンド（keeps）、画面から CLIプロンプトが空かの読み方（promptShown）、中のフックの知らせの読み方（notice）、割り込みにフックが来ないか（interruptIdles）
 type ptyProgram struct {
+	// check は、疑似端末を開く前に部品を確かめる（nil なら調べない）
+	check       func() error
 	command     func(args []string) []string
 	watch       []string
 	clears      []string

@@ -29,6 +29,7 @@ func TestInTerminal(t *testing.T) {
 		want       bool
 	}{
 		{"terminal", `{"type":"session_meta","payload":{"originator":"codex-tui","source":"vscode"}}` + "\n", true},
+		{"terminal, after matomezu connected first", `{"type":"session_meta","payload":{"originator":"matomezu","source":"vscode"}}` + "\n", true},
 		{"desktop", `{"type":"session_meta","payload":{"originator":"Codex Desktop"}}` + "\n", false},
 		{"exec", `{"type":"session_meta","payload":{"originator":"codex_exec"}}` + "\n", false},
 		{"not written whole", `{"type":"session_meta","payload":{"originator":"codex-tui"`, false},

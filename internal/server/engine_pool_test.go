@@ -10,9 +10,58 @@ import (
 )
 
 // testEngines は、テストが使い終えたエンジンの溜め置き。engine.New は重い（engine.js を動かす）ので、テストどうしで使い回す
-var testEngines struct {
+var testEngines enginePool
+
+type enginePool struct {
 	mu   sync.Mutex
 	idle []*engine.Engine
+}
+
+func (p *enginePool) take() *engine.Engine {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	n := len(p.idle)
+	if n == 0 {
+		return nil
+	}
+	e := p.idle[n-1]
+	p.idle[n-1] = nil // 追加プラグインを動かして戻らない物を、配列が掴み続けないようにする
+	p.idle = p.idle[:n-1]
+	return e
+}
+
+// 複数の常駐を立てるテストが重なっても、並べるテストの数を超えた分まで残さない
+func (p *enginePool) put(e *engine.Engine) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.idle) < parallelTests {
+		p.idle = append(p.idle, e)
+	}
+}
+
+func TestEnginePoolLimitsIdleEnginesAndReleasesTakenOnes(t *testing.T) {
+	t.Parallel()
+	var pool enginePool
+	for range parallelTests + 1 {
+		pool.put(new(engine.Engine))
+	}
+	if len(pool.idle) != parallelTests {
+		t.Fatalf("idle engines = %d, want %d", len(pool.idle), parallelTests)
+	}
+	slots := pool.idle
+	for i := range slots {
+		if pool.take() == nil {
+			t.Fatalf("pool empty after taking %d engines", i)
+		}
+	}
+	if pool.take() != nil {
+		t.Fatal("empty pool returned an engine")
+	}
+	for _, e := range slots {
+		if e != nil {
+			t.Fatal("pool still holds a taken engine")
+		}
+	}
 }
 
 // testEngine は、溜め置きから出したエンジン（無ければ作る）。テストの終わりに、組をビルトインプラグインだけに戻して返す。
@@ -21,13 +70,7 @@ var testEngines struct {
 // ほかの cleanup より先に呼ぶ（t.Cleanup は逆順に走るので、Hub の片付けのあとに返る）
 func testEngine(t *testing.T) *engine.Engine {
 	t.Helper()
-	testEngines.mu.Lock()
-	var e *engine.Engine
-	if n := len(testEngines.idle); n > 0 {
-		e = testEngines.idle[n-1]
-		testEngines.idle = testEngines.idle[:n-1]
-	}
-	testEngines.mu.Unlock()
+	e := testEngines.take()
 	if e == nil {
 		var err error
 		if e, err = engine.New(); err != nil {
@@ -41,9 +84,7 @@ func testEngine(t *testing.T) *engine.Engine {
 		if _, err := e.UseFor(nil, nil, nil, nil); err != nil {
 			return
 		}
-		testEngines.mu.Lock()
-		testEngines.idle = append(testEngines.idle, e)
-		testEngines.mu.Unlock()
+		testEngines.put(e)
 	})
 	return e
 }

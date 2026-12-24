@@ -119,3 +119,13 @@ test("archive は、ビルトインプラグインだけが書ける（追加プ
   const extra = { id: "@ex/keep", subjects: [{ ...root, id: "@ex/keep:box" }] } as unknown as Plugin
   expect(() => assemble(BUILTIN, [extra])).toThrow("E343")
 })
+
+test("運搬ファイルの口（carryFilesOf・carryFiles）は、ビルトインプラグインだけが書ける（追加プラグインが書けば E468）", () => {
+  const subject = BUILTIN_PARTS.subjects.find(s => s.carryFilesOf !== undefined)
+  const action = BUILTIN_PARTS.actions.find(a => a.carryFiles !== undefined)
+  if (!subject || !action) throw new Error("no definition with carry files")
+  const withSubject = { id: "@ex/keep", subjects: [{ ...subject, id: "@ex/keep:box" }] } as unknown as Plugin
+  const withAction = { id: "@ex/keep", actions: [{ ...action, id: "@ex/keep:put" }] } as unknown as Plugin
+  expect(() => assemble(BUILTIN, [withSubject])).toThrow("E468")
+  expect(() => assemble(BUILTIN, [withAction])).toThrow("E468")
+})

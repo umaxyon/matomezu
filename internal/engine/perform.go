@@ -249,8 +249,9 @@ type Payload struct {
 	ID            string               `json:"id,omitempty"`
 	Args          json.RawMessage      `json:"args,omitempty"`
 	Undelivered   *ReceiverDestination `json:"undelivered,omitempty"`
-	Assets        []string             `json:"assets,omitempty"` // レシーバー宛ての 1 通が添えるアセットの id（ほかのホストへ送るときは、受けるホストがこのホストから取る）
-	Plugin        string               `json:"plugin"`           // それを返したアクションのプラグイン（core が添える）
+	Assets        []string             `json:"assets,omitempty"`    // レシーバー宛ての 1 通が添えるアセットの id（ほかのホストへ送るときは、受けるホストがこのホストから取る）
+	CarryFile     string               `json:"carryFile,omitempty"` // レシーバー宛ての 1 通が添える運搬ファイルの id（受けるホストが、中の物が指すアセットごと取る）
+	Plugin        string               `json:"plugin"`              // それを返したアクションのプラグイン（core が添える）
 }
 
 // Received は、レシーバーを、届いた 1 通から行うときの、その 1 通（core の Received）
@@ -356,6 +357,9 @@ type Source interface {
 	AllBookAnnotations() map[string]json.RawMessage
 	// HasAsset は、アセット id がこのホストに在るか。書き込みで新しく指したアセットが無ければ、その書き込みを断るのに使う
 	HasAsset(id string) bool
+	// HasCarryFile は、運搬ファイル id がこのホストに在るか。CarryFile はその中身（無い・引けなければ空）
+	HasCarryFile(id string) bool
+	CarryFile(id string) string
 }
 
 // RecordAnnotations は Output の、レコード 1 件のアノテーションの並びの置き換え

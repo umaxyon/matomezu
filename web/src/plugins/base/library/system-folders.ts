@@ -160,3 +160,7 @@ export function freePageTitleIn(
   })
   return freeTitle(name, taken)
 }
+
+// タイプ type のページだけを置くシステムフォルダの印（無ければ undefined）
+export const systemFolderOfType = (catalog: Pick<CoreCatalog, "systemFolders">, type: string): string | undefined =>
+  [...catalog.systemFolders.values()].find(f => f.holdsPageType === type)?.id

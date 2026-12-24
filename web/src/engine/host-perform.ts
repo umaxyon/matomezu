@@ -50,6 +50,7 @@ import {
   hostAllRecordAnnotations,
   hostAnnotations,
   hostBookAnnotations,
+  hostCarryFiles,
   hostHasAsset,
   hostHasPage,
   hostRecordAnnotations,
@@ -258,6 +259,7 @@ export function perform(of: Assembled, input: Input): Output {
     ...(allBookAnnotations ? { allBookAnnotations } : {}),
     ...(hasAsset ? { hasAsset } : {}),
     ...(hasPage ? { hasPage } : {}),
+    ...hostCarryFiles(),
   }
   // 時点が渡されなかったアクションの時点（その日付も、bulkActionOf がこの同じ時点から決める）
   const at = new Date().toISOString()

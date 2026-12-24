@@ -251,6 +251,7 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/settings/reset-ui-mapping", o.auth(o.resetUiMapping))
 	mux.Handle("POST /api/perform", o.screen(o.perform))
 	mux.Handle("POST /api/assets", o.screen(o.importAsset, octetStream))
+	mux.Handle("POST /api/carry-files", o.screen(o.packCarryFile))
 	mux.Handle("GET /api/assets/{id}", o.screenForDrawing(o.serveAsset))
 	mux.Handle("POST /api/view", o.screen(o.view))
 	mux.Handle("POST /api/hold", o.screenForVisitors(o.hold))
@@ -499,7 +500,7 @@ func (o Options) data(w http.ResponseWriter, r *http.Request) {
 	}
 	records, counters := o.Hub.Records()
 	data := map[string]any{"pages": pages, "folders": folders, "settings": settings, "annotations": annotations, "records": records, "counters": counters, "plugins": plugins, "touched": o.Hub.Touched(), "participantCalls": o.Hub.ParticipantCalls(), "participantReady": o.Hub.ParticipantReady(), "participantLive": o.Hub.ParticipantLive(), "recordedCalls": o.Hub.RecordedCalls(), "tendedRecords": o.Hub.TendedRecords(), "unreadableBooks": unreadable, "pluginProblems": o.Hub.PluginProblems(), "pluginClosures": o.Hub.PluginClosures()}
-	// 起動したときの移し替えは、知らせにつないだ窓（client を添えた読み）にだけ渡す（裏窓や、つながる前の確かめの読みには渡さず、取っておく）
+	// 起動したときの移し替えは、知らせにつないだ利用者の窓（client を添えた読み）にだけ渡す（ビジターの窓・裏窓や、つながる前の確かめの読みには渡さず、取っておく）
 	if m := o.Hub.TakeStartMigrated(client); len(m) > 0 {
 		data["migrated"] = m
 	}

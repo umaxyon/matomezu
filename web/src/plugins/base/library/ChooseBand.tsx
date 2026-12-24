@@ -7,7 +7,7 @@ import { useCatalog, useMatomezuState } from "../../../ui/store-context"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { OneLineText } from "../text/OneLineText"
-import type { Choosing, ChoosingPage } from "./choosing"
+import type { Choosing, ChoosingAttached, ChoosingPage } from "./choosing"
 import { useNameOf, useReadNaming } from "./hooks"
 import styles from "./LibraryView.module.css"
 import { NO_TITLE } from "./library-rows"
@@ -16,6 +16,8 @@ import { LIBRARY_CHOOSE_CANCEL } from "./screen"
 export function ChooseBand({ choosing }: { choosing: Choosing }) {
   return choosing.choose === "page" ? (
     <ChoosePageBand choosing={choosing} />
+  ) : choosing.choose === "attached" ? (
+    <ChooseAttachedBand />
   ) : (
     <ChooseReferenceBand choosing={choosing} />
   )
@@ -39,7 +41,21 @@ function ChoosePageBand({ choosing }: { choosing: ChoosingPage }) {
   )
 }
 
-function ChooseReferenceBand({ choosing }: { choosing: Exclude<Choosing, ChoosingPage> }) {
+// 郵便に添える物を選んでいる間の帯
+function ChooseAttachedBand() {
+  const t = useMessages(kit)
+  const cancel = useCommand(LIBRARY_CHOOSE_CANCEL.id)
+  return (
+    <div className={styles.chooseBand} role="status">
+      <OneLineText className={styles.chooseWhat} text={t("Choose what to attach")} />
+      <ActionButton raised onClick={() => cancel.run()}>
+        {t("Cancel choosing")}
+      </ActionButton>
+    </div>
+  )
+}
+
+function ChooseReferenceBand({ choosing }: { choosing: Exclude<Choosing, ChoosingPage | ChoosingAttached> }) {
   const t = useMessages(kit)
   const nameOf = useNameOf()
   const naming = useReadNaming()
