@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/plugin"
 )
 
@@ -20,7 +21,7 @@ import (
 type droppedPlugin struct {
 	id   string
 	dir  string
-	line string
+	line engine.Warning
 }
 
 // NoteDropped は、立つときに変換できずに外した追加プラグインのフォルダ dir と訳 reason を覚える（cmd が NewHub のあとに呼ぶ）
@@ -35,19 +36,19 @@ func (h *Hub) noteDropped(dir, id string, reason error) {
 	if abs, err := filepath.Abs(dir); err == nil {
 		dir = abs
 	}
-	line := ""
+	line := engine.Warning{}
 	n, err := json.Marshal([]map[string]any{{
 		"code":   "W035",
 		"plugin": id,
 		"params": map[string]string{"dir": dir, "reason": reason.Error()},
 	}})
 	if err == nil {
-		var lines []string
+		var lines []engine.Warning
 		if lines, err = h.engine.WarningLines(n); err == nil && len(lines) == 1 {
 			line = lines[0]
 		}
 	}
-	if line == "" {
+	if line == (engine.Warning{}) {
 		fmt.Fprintln(os.Stderr, "engine: could not write the warning of a dropped plugin:", err)
 	}
 	h.dropped = append(h.dropped, droppedPlugin{id: id, dir: dir, line: line})
@@ -83,7 +84,7 @@ type DroppedPlugin struct {
 var windowWarnedCodes = []string{"W016", "W017"}
 
 // failedLines は、利用者が有効にしたのに組めない追加プラグインの warning W037 の 1 行ずつ（id の順。h.mu を持って呼ぶ）
-func (h *Hub) failedLines() []string {
+func (h *Hub) failedLines() []engine.Warning {
 	if len(h.failed) == 0 {
 		return nil
 	}
@@ -93,7 +94,7 @@ func (h *Hub) failedLines() []string {
 	}
 	n, err := json.Marshal(list)
 	if err == nil {
-		var lines []string
+		var lines []engine.Warning
 		if lines, err = h.engine.WarningLines(n); err == nil {
 			return lines
 		}

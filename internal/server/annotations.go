@@ -17,7 +17,7 @@ import (
 // 新しい warning は常駐のログに書く（h.mu を持って呼ぶ）
 func (h *Hub) checkAnnotations() error {
 	pairs, _ := h.annotatedIn(nil)
-	lines := map[string][]string{}
+	lines := map[string][]engine.Warning{}
 	if len(pairs) > 0 {
 		found, err := h.engine.CheckAnnotations(pairs)
 		if err != nil {
@@ -37,8 +37,8 @@ func (h *Hub) checkAnnotations() error {
 }
 
 // annotationWarningLines は、効かないアノテーションの warning の 1 行ずつ（ページの id の順。h.mu を持って呼ぶ）
-func (h *Hub) annotationWarningLines() []string {
-	out := []string{}
+func (h *Hub) annotationWarningLines() []engine.Warning {
+	out := []engine.Warning{}
 	for _, page := range slices.Sorted(maps.Keys(h.annotationWarnings)) {
 		out = append(out, h.annotationWarnings[page]...)
 	}
