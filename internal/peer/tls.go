@@ -60,14 +60,21 @@ var ErrKeyMismatch = errors.New("peer: the host key does not match")
 // Client は、ほかのホストの入口へ頼む HTTP のクライアント（expect は ClientConfig と同じ）。どの頼みにも常駐間通信プロトコルの版 proto を見出し ProtocolHeader で載せ、
 // 相手の包みの断り（版が合わない・ペアリングしていない）は、答えでなく error（ProtocolMismatchError・ErrNotPaired）で返す
 func Client(id *Identity, expect string, proto int, timeout time.Duration) *http.Client {
+	return hostClient(timeout, proto, &http.Transport{
+		TLSClientConfig:   ClientConfig(id, expect),
+		ForceAttemptHTTP2: true,
+		DialContext:       (&net.Dialer{Timeout: timeout}).DialContext,
+		IdleConnTimeout:   ClientIdleClose,
+	})
+}
+
+// hostClient は、base の上でホストへ頼むクライアント（Client と ReverseClient に共通）。リダイレクトは追わず、その答え（3xx）をそのまま返す。
+// 頼みを送る番地は、頼んだ側だけが決める
+func hostClient(timeout time.Duration, proto int, base http.RoundTripper) *http.Client {
 	return &http.Client{
-		Timeout: timeout,
-		Transport: &versioned{proto: proto, base: &http.Transport{
-			TLSClientConfig:   ClientConfig(id, expect),
-			ForceAttemptHTTP2: true,
-			DialContext:       (&net.Dialer{Timeout: timeout}).DialContext,
-			IdleConnTimeout:   ClientIdleClose,
-		}},
+		Timeout:       timeout,
+		Transport:     &versioned{proto: proto, base: base},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 }
 
