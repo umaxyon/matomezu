@@ -15,7 +15,7 @@ package server
 //	POST /api/message/cancel  {"id"}  同じ答え
 //
 // キャンセルは、取り消す封筒の id（Envelope.Cancel）と本文の頭を載せた封筒で送り手のホストへ運び、
-// そのホストが送り手に知らせる（sendCancelToHost・receiveCancelHeld）。
+// そのホストが送り手に知らせる（sendCancelToHost・receiveCancelHeld）。知らせの文と相手は、送り手のホストが、送った 1 通の控え（sentAway。leavers.go）から決める。
 
 import (
 	"encoding/json"
@@ -113,7 +113,7 @@ func (h *Hub) enqueuePeerMessage(p pendingMessage, unapproved bool) {
 
 // cancelledSenderLine は、キャンセルされた AI 間メッセージ id（本文の頭 gist）を送り手に流す 1 行（to は送り先のワークルームの名前、host はそのホストのホストエイリアス）
 func cancelledSenderLine(id, gist, to, host string) string {
-	return noticeHead + "the user cancelled message " + id + " you sent to AI " + quote(to) + " on host " + quote(host) + ": " + quote(gist) + "; that AI did not get it"
+	return noticeHead + "the user cancelled message " + quote(id) + " you sent to AI " + quote(to) + " on host " + quote(host) + ": " + quote(gist) + "; that AI did not get it"
 }
 
 // pendingListHeld は、承認待ちの並び（画面に出す形）
@@ -339,7 +339,7 @@ func (h *Hub) sendCancelToHost(p pendingMessage, dropped string) {
 		ID:      newEnvelopeID(),
 		From:    WorkroomAddress{Host: e.config.Identity.HostID, Workroom: p.toRoom},
 		To:      WorkroomAddress{Host: p.SenderHost, Workroom: p.SenderRoom},
-		Text:    gistOf(p.Body), // 送り手のホストは送った本文を持たないので、どの 1 通かを示す頭を運ぶ
+		Text:    gistOf(p.Body), // 封筒の形の決まり。受けたホストは使わず、自分の控えの頭を見せる
 		SentAt:  storage.Stamp(time.Now()),
 		Sender:  "ai", // 送り手は、取り消された元の 1 通の送り先の参加者の AI
 		Cancel:  p.ID,
@@ -353,13 +353,14 @@ func (h *Hub) sendCancelToHost(p pendingMessage, dropped string) {
 	}
 }
 
-// receiveCancelHeld は、ほかのホスト（ホストエイリアス host）から届いた、キャンセルを運ぶ封筒 env を、送り先（このホストの送り手）の参加者 to に知らせる。
-// 同じ id の封筒は 1 度だけ（h.mu を持って呼ぶ）
-func (h *Hub) receiveCancelHeld(to string, env Envelope, host string) {
-	if !h.markSeenHeld(env.ID) {
+// receiveCancelHeld は、ほかのホスト（ホストエイリアス host）から届いた、キャンセルを運ぶ封筒 env を、送った 1 通の控えにある送り手の参加者に知らせる。
+// 文も控えから作り、控えに無ければ何もしない。同じ id の封筒は 1 度だけ（h.mu を持って呼ぶ）
+func (h *Hub) receiveCancelHeld(env Envelope, host string) {
+	sent, ok := h.takeSentAwayHeld(env.From.Host, env.Cancel)
+	if !ok || !h.markSeenHeld(env.ID) {
 		return
 	}
-	h.enqueueWake(wakeItem{participant: to, kind: wakeMessageCancelled, line: cancelledSenderLine(env.Cancel, gistOf(env.Text), env.From.Workroom, host), peer: env.From.Host, cancelEnvelope: env.ID})
+	h.enqueueWake(wakeItem{participant: sent.from, kind: wakeMessageCancelled, line: cancelledSenderLine(env.Cancel, sent.gist, sent.to, host), peer: env.From.Host, cancelEnvelope: env.ID})
 }
 
 // approveMessage と cancelMessage は、画面の口（承認・キャンセル）。答えは ok か not-pending
