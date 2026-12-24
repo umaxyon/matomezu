@@ -7,6 +7,7 @@ import { MEM_CAP_MARK } from "../../scripts/mem-cap"
 import {
   e2eStep,
   GENERATED,
+  goTestCmd,
   runStep,
   STEPS,
   type Step,
@@ -291,6 +292,18 @@ test("テスターは storage を PostgreSQL のデータベースでも流し�
   expect(pg?.rerun?.(fs)?.[0]).toContain("^(TestX)$")
   expect(pg?.missing?.("Docker is not running: start Docker Desktop")).toContain("Docker Desktop")
   expect(pg?.missing?.(out)).toBeUndefined()
+})
+
+test("Go は差分・全体・PostgreSQL と流し直しで 1 パッケージの上限を 20 分にする", () => {
+  const cmd = ["go", "test", "-json", "-timeout=20m"]
+  expect(goTestCmd(["./a", "./b"])).toEqual([...cmd, "./a", "./b"])
+  const pg = STEPS.light.find(s => s.step === "go-postgres")
+  expect(pg?.cmd).toEqual([...cmd, "./internal/storage"])
+  expect(STEPS.go.cmd).toEqual([...cmd, "./..."])
+  for (const step of [STEPS.go, pg]) {
+    const again = step?.rerun?.([{ step: step.step, where: "example/storage", title: "TestX" }])
+    expect(again).toEqual([[...cmd, "example/storage", "-run", "^(TestX)$"]])
+  }
 })
 
 test("単体のテストは、まとめて流すときも落ちたテストを流し直すときも、同じ 1 件の上限を付ける", () => {

@@ -4,3 +4,6 @@ const EDITABLE = "input, textarea, select, [contenteditable]:not([contenteditabl
 
 // 要素 el か、その祖先の入力Form（無ければ null）
 export const editableOf = (el: Element | null): Element | null => el?.closest(EDITABLE) ?? null
+
+// 要素 el か、その祖先が入力Formか
+export const isEditable = (el: Element): boolean => editableOf(el) !== null

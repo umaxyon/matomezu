@@ -876,6 +876,7 @@ test("matomezu/ui が出す名前", () => {
     "inStandLayer",
     "inTextAssist",
     "inlineClass",
+    "isEditable",
     "joinRefs",
     "layerOf",
     "markdownDocumentOnSkin",

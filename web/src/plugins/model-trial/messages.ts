@@ -43,10 +43,6 @@ export const MODEL_TRIAL_MESSAGES = defineMessages({
     ja: "通せましたが、つまずいた所があります",
   },
   "This model is not advised": { en: "This model is not advised", ja: "このモデルでは勧めません" },
-  "The trial was cut short, so there is no score": {
-    en: "The trial was cut short, so there is no score",
-    ja: "途中で終わったので、点はありません",
-  },
   "The AI got other work, so the trial ended without answering for you": {
     en: "The AI got other work, so the trial ended without answering for you",
     ja: "AI にほかの作業が入ったので、代わりに答えずに終えました",
@@ -59,11 +55,7 @@ export const MODEL_TRIAL_MESSAGES = defineMessages({
     en: "The model or effort changed during the trial, so it cannot tell whose score it is",
     ja: "途中でモデルか effort が替わったので、どちらの点か決められず終えました",
   },
-  "You stopped the trial": { en: "You stopped the trial", ja: "あなたが試験をやめました" },
-  "The window that ran the trial was closed or reloaded": {
-    en: "The window that ran the trial was closed or reloaded",
-    ja: "試験を進めていた窓が、閉じられたか読み込み直されました",
-  },
+  "{name}: ended without a score": { en: "{name}: ended without a score", ja: "{name}: 点が付かずに終わりました" },
   "The AI left the workroom": { en: "The AI left the workroom", ja: "AI がワークルームを離れました" },
   "The AI stopped or did not answer (it may wait for a permission, have reached its usage limit, or need a restart)": {
     en: "The AI stopped or did not answer (it may wait for a permission, have reached its usage limit, or need a restart)",
@@ -121,7 +113,6 @@ export const MODEL_TRIAL_MESSAGES = defineMessages({
       en: "It takes about 1 to 3 minutes, longer if the AI gets stuck, and uses the usage limit of this AI. The screen answers questions and gives the OK in your place. When it ends, this AI is asked to clear its conversation. Keep this window open.",
       ja: "1〜3 分ほど（AI がつまずくと、もっと長く）かかり、この AI の利用枠を使います。質問への答えと OK は、画面があなたの代わりに行います。終わったら、この AI の会話をクリアします。この窓は開いたままにしてください。",
     },
-  Cancel: { en: "Cancel", ja: "やめる" },
   Start: { en: "Start", ja: "開始する" },
   "On trial ({at} / {all}): {item}": { en: "On trial ({at} / {all}): {item}", ja: "試験中（{at} / {all}）: {item}" },
   "You can close this dialog and the trial goes on. Keep the window open.": {
