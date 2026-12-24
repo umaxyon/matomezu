@@ -28,6 +28,7 @@ package server
 //	participant-calls {"participant", "at"} 参加者の最後に呼ばれた時刻（join_calls.go。30 秒以上あいたときだけ知らせる）
 //	participant-ready {"participant"} 参加者が準備中でなくなった（フックが参加を伝えた、または join で MCP がセッション id を運んだ。join_session.go）
 //	recorded-call {"record", "call"} 役 recorded-calls のレコード record の参加者が、MCP 公開ツールを呼び終えた（call はその呼び出しと結末。無ければ、レコードが無くなったので窓も消す。recorded_calls.go）
+//	developer-log {} 実行ログに呼び出しが足されたか消されたか、窓の warning が変わった（入の間だけ。developer_log.go。中身は GET /api/developer-log で読む。ビジターの窓には送らない）
 //	tended-records {"records"} どこかの窓が進めているレコードの id の並びが変わった（そのときの全部。tending.go）
 //	participant-live {"participant", "model", "branch", "wake", "contextUse"} 参加者のモデル・ブランチ・起こす知らせの通り道・コンテキストの量（{"used", "aiScale"}）のどれかが変わった（そのときの全部。無い物は省く。join.go・model.go・context_use.go）
 //	touched   {"book", "at"} ブックに触れた時刻（開いた・変えた。touched.go）
@@ -147,6 +148,7 @@ type Hub struct {
 	counters               map[string]map[string]int64           // 番号を振る種類の、区切り → 次の番号（種類の id → 区切り → 次の番号。records.go）
 	recordedCalls          map[string][]recordedCall             // 役 recorded-calls のレコードの id → その参加者の呼び出し（古い順。メモリだけ。recorded_calls.go）
 	tended                 []string                              // どこかの窓が進めているレコードの id（最後に窓へ知らせた並び。tending.go）
+	developerLog           developerLog                          // 実行ログの持ち物（メモリだけ。developer_log.go）
 	recordedCallSeq        int64                                 // 記録した呼び出しの番号の最後（recorded_calls.go）
 	participantNotes       map[string]participantNote            // 参加者の id → 常駐だけが持つ参加者の記録（join.go。結ぶのは join_session.go、呼ばれたのは join_calls.go）
 	joinMu                 sync.Mutex                            // 参加の頼みを 1 つずつ受ける（join.go）
@@ -156,7 +158,7 @@ type Hub struct {
 	heardContexts          recent[heardContext]                  // セッション id → 誰にも結ばれていないうちにフックが知らせたコンテキストの量（heardContextsMax 件まで。context_use.go。残さない）
 	clients                map[string]*client                    // 窓（window.go）
 	conns                  map[string]*conn                      // 画面とのつながりの全部（窓のつながりも）。知らせと中身を持つ物はこちらで見る
-	visitorAssets          map[string]bool                       // ビジターに見せてよいと分かったアセットの id（visitor.go。増えるだけ）
+	visitorAssets          map[string]bool                       // ビジターに見せてよいと分かったアセットの id（visitor.go。見せない物を決め直すと忘れる）
 	visitorHanded          map[string]bool                       // ビジターの窓に渡したページとフォルダの行の id（visitor.go。見せない所へ移るか消えたときだけ、消した知らせを送る。窓ごとでなく、ビジターの窓が 1 つも無くなると捨てる）
 	visitorHidden          map[string]bool                       // ビジターの窓に見せない書庫の id（visitor.go。一番上のフォルダの行かプラグインが変わると決め直す。決められなければ nil）
 	visitorAnnotationKinds map[string]bool                       // ビジターの窓に見せるアノテーションの種類の id（visitor.go。同じ）
@@ -205,10 +207,10 @@ type Hub struct {
 	plugins                []*plugin.Bundle          // 足した追加プラグイン（plugins.go）
 	dropped                []droppedPlugin           // 立つときに読めずに外した追加プラグイン（plugin_problems.go）
 	unreadableOwners       map[string][]string       // 読めない物のフォルダの直下の物ごとの、読めない原因の定義のプラグイン（書庫を整えるたびに組む。plugin_problems.go）
-	startMigrated          []engine.Migrated         // 起動したときに版を移し替えたページとレコードの数（最初にデータを読んだ窓に 1 回だけ知らせる。TakeStartMigrated）
+	startMigrated          []engine.Migrated         // 起動したときに版を移し替えたページとレコードの数（最初にデータを読んだ利用者の窓に 1 回だけ知らせる。TakeStartMigrated）
 	recordsMigrated        []engine.Migrated         // 種類を伝えたときに版を移し替えたレコードの数（まだ窓への知らせに添えていない物。records.go の matchRecordVersions）
-	versionLines           []string                  // 今の定義と違う版で書いて使わないレコードの warning の 1 行ずつ（W042・W025。records.go の matchRecordVersions）
-	copyLines              []string                  // 移し替えられないページの写しを持つレコードの warning の 1 行ずつ（W043。records.go の matchPageCopies）
+	versionLines           []engine.Warning          // 今の定義と違う版で書いて使わないレコードの warning の 1 行ずつ（W042・W025。records.go の matchRecordVersions）
+	copyLines              []engine.Warning          // 移し替えられないページの写しを持つレコードの warning の 1 行ずつ（W043。records.go の matchPageCopies）
 	hiddenRecords          map[recordKey]bool        // 今の定義と違う版で書いて使わないレコード（読む口に出ない。同じ id へ書くアクションは断る。records.go の matchRecordVersions）
 	windowWarned           map[string][]string       // 窓ごとの、その窓が見つけた定義の warning（置けなかったウィジェット）のあるプラグイン（plugin_problems.go）
 	pluginsVersion         int64                     // 追加プラグインが変わるたびに進む
@@ -230,21 +232,21 @@ type Hub struct {
 	bookWarnings     map[string]engine.BookWarning
 	// warning のあるブックの外のページの id → その warning の 1 行（読めるが機能台帳に無い物を持つ W007）。起動したときとプラグインが変わったときに全部、
 	// ページを書いたとき・ブックの外のページになったときにそのページを確かめ直し、ブックの外のページでなくなったら外す
-	pageWarnings map[string]string
+	pageWarnings map[string]engine.Warning
 	// 効かないアノテーション（種類が無い W018・形が合わない W019）の warning の、付いているページの id → 1 行ずつ。起動したとき・プラグインが変わったとき・
 	// ゴミ箱や読めない物のフォルダから物が出たときに全部、warning の有るページのアノテーションを書いたときにそのページを確かめ直す（holdAnnotations）
-	annotationWarnings map[string][]string
+	annotationWarnings map[string][]engine.Warning
 	// 書庫の木の決まりが破れているときの warning の 1 行（W030。守っていれば空。tables.go の checkLibrary）
-	libraryWarning string
+	libraryWarning engine.Warning
 	// unreadableWarning は、読めない物のフォルダに物が在れば、その warning（W032）の 1 行（無ければ空。unreadable.go）
-	unreadableWarning string
+	unreadableWarning engine.Warning
 	// settleWarning は、書庫を整える（読めない物を移す・戻す）のに失敗している間の warning（W033）の 1 行（失敗していなければ空。unreadable.go）
-	settleWarning string
+	settleWarning engine.Warning
 	// 効かないレコード（種類が無い W024・形が合わない W025。郵便は種類が無い W022・形が合わない W023）の warning の 1 行ずつ（レコードごと）。
 	// 起動したとき・プラグインが変わったときに全部、アクションがレコードを変えたときに変えたレコードだけを確かめ直す（records.go）
-	recordLines map[recordKey][]string
+	recordLines map[recordKey][]engine.Warning
 	// 窓が見つけて知らせた warning（窓のつながりの id → warning の 1 行ずつ。warnings.go）。窓が離れたら消す
-	windowWarnings map[string][]string
+	windowWarnings map[string][]engine.Warning
 	touched        map[string]string // ブックの id → 触れた時刻（touched.go）
 	performed      recent[Performed] // 最近行ったアクションバルクの番号（Perform の Key）→ その結果（performedKeys 件まで）
 	acts           int64             // 行ったアクションの数（changed の知らせの act の後ろ。1 回の Perform に 1 つの印）
@@ -343,7 +345,7 @@ func NewHubReinstalled(store storage.Storage, eng *engine.Engine, reinstalled []
 			return nil, fmt.Errorf("the AI edit tickets cannot be read: %w", err)
 		}
 	}
-	h := &Hub{store: store, engine: eng, books: map[string]entry{}, pageWarnings: map[string]string{}, settings: settings, annotations: annotations, recordAnnotations: recordAnnotations, bookAnnotations: bookAnnotations, participantNotes: notes, departures: departures, clients: map[string]*client{}, conns: map[string]*conn{}, visitorHanded: map[string]bool{}, windowsGoneAt: time.Now(), viewed: make(chan struct{}), bookWarnings: map[string]engine.BookWarning{}, windowWarnings: map[string][]string{}, windowWarned: map[string][]string{}, touched: touched, aiEditTickets: aiEditTickets, actPrefix: strconv.FormatInt(time.Now().UnixNano(), 36)}
+	h := &Hub{store: store, engine: eng, books: map[string]entry{}, pageWarnings: map[string]engine.Warning{}, settings: settings, annotations: annotations, recordAnnotations: recordAnnotations, bookAnnotations: bookAnnotations, participantNotes: notes, departures: departures, clients: map[string]*client{}, conns: map[string]*conn{}, visitorHanded: map[string]bool{}, windowsGoneAt: time.Now(), viewed: make(chan struct{}), bookWarnings: map[string]engine.BookWarning{}, windowWarnings: map[string][]engine.Warning{}, windowWarned: map[string][]string{}, touched: touched, aiEditTickets: aiEditTickets, actPrefix: strconv.FormatInt(time.Now().UnixNano(), 36)}
 	if err := h.loadTables(); err != nil {
 		return nil, err
 	}
@@ -418,7 +420,7 @@ func (h *Hub) checkOutsidePages(ids []string) error {
 	for _, id := range h.pagesNotInBooks() {
 		outside[id] = true
 	}
-	maps.DeleteFunc(h.pageWarnings, func(id string, _ string) bool { return !outside[id] })
+	maps.DeleteFunc(h.pageWarnings, func(id string, _ engine.Warning) bool { return !outside[id] })
 	ids = slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return !outside[id] })
 	if len(ids) == 0 {
 		return nil

@@ -117,6 +117,9 @@ export function memoryClient(books: readonly Book[] = [], settings?: Settings): 
     takeBackup: async () => fail("E443"),
     configureBackups: async () => fail("E443"),
     restoreBackup: async () => fail("E443"),
+    developerLog: async () => fail("E464"), // 常駐を持たないので、実行ログも無い
+    clearDeveloperLog: async () => fail("E464"),
+    watchDeveloperLog: () => () => {},
     exportArchive: async () => fail("E446", { status: "no server" }), // 常駐を持たないので、アーカイブも無い
     previewArchive: async () => fail("E447", { status: "no server" }),
     importArchive: async () => fail("E448", { status: "no server" }),

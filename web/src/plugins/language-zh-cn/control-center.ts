@@ -16,6 +16,8 @@ export const ZH_CN_CONTROL_CENTER = {
   "@matomezu/control-center:Show mailbox": "显示邮箱",
   "@matomezu/control-center:Show library": "显示书库",
   "@matomezu/control-center:Show projects": "显示项目",
+  "@matomezu/control-center:Execution log": "执行日志",
+  "@matomezu/control-center:Show execution log": "显示执行日志",
   "@matomezu/control-center:Open mailbox in control center": "在控制中心打开邮箱",
   "@matomezu/control-center:Open library in control center": "在控制中心打开书库",
   "@matomezu/control-center:Open projects in control center": "在控制中心打开项目",

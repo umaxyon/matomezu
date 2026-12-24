@@ -1,7 +1,7 @@
 package server
 
 // AI の呼び出しの記録: 役 recorded-calls の種類のレコードが在る間だけ、そのレコードの参加者の MCP 公開ツールの呼び出しと、その結末（通った・断られた・失敗した）をメモリに持つ。
-// レコードが消えるか、常駐を起動し直すと消える。常駐に届いた呼び出しは ai の包みが、MCP の中で断られて届かなかった呼び出しは MCP が知らせた物（aiwire.RefusedPath）が足す。
+// レコードが消えるか、常駐を起動し直すと消える。同じ入口が、実行ログ（developer_log.go）にも足す。常駐に届いた呼び出しは ai の包みが、MCP の中で断られて届かなかった呼び出しは MCP が知らせた物（aiwire.RefusedPath）が足す。
 // 常駐が答えたあとに MCP が断った物（答えが長すぎるなど）は、通ったとする。窓だけに知らせる（ビジターの窓には渡さない）
 
 import (
@@ -68,17 +68,18 @@ func (h *Hub) recordingOfHeld(id string) []string {
 	return out
 }
 
-// recordsCalls は、参加者 id の呼び出しを今記録するか
+// recordsCalls は、参加者 id の呼び出しを今記録するか（試験の記録か、実行ログ）
 func (h *Hub) recordsCalls(id string) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return len(h.recordingOfHeld(id)) > 0
+	return h.developerLogOnHeld() || len(h.recordingOfHeld(id)) > 0
 }
 
-// noteCall は、参加者 id の呼び出し call を足し、窓に知らせる（記録していなければ何もしない）
-func (h *Hub) noteCall(id string, call recordedCall) {
+// noteCall は、参加者 id の呼び出し call を、試験の記録と実行ログ（developer_log.go。extras はそこだけが持つ物）に足し、窓に知らせる（どちらも記録していなければ何もしない）
+func (h *Hub) noteCall(id string, call recordedCall, extras callExtras) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.logCallHeld(id, call, extras)
 	h.dropEndedCallsHeld()
 	for _, record := range h.recordingOfHeld(id) {
 		if h.recordedCalls == nil {
@@ -121,18 +122,23 @@ func (h *Hub) RecordedCalls() map[string][]recordedCall {
 // recorded は、AI の口 next を包み、記録する参加者 id の呼び出しなら、answered が返す答え（状態と本文）の結末を足す。ツールの名前の無い呼び出し（フックなど）は記録しない
 func (o Options) recorded(id string, r *http.Request, answered func() (int, []byte), next func()) {
 	call := recordedCall{Time: time.Now().UTC().Format(recordedTime), Tool: cutRunes(r.Header.Get(aiwire.ToolHeader), recordedToolMax)}
+	var args []json.RawMessage
 	if r.Method == http.MethodGet {
 		call.Read = cutRunes(strings.TrimPrefix(r.URL.RequestURI(), "/api/ai/"), recordedTextMax)
 	} else if r.Pattern == "POST /api/ai/perform" {
-		call.Actions = askedActions(r)
+		call.Actions, args = askedActions(r)
 	}
 	next()
 	code, body := answered()
 	if bytes.Contains(body, []byte(idMarkOpen)) {
 		body = []byte(o.Hub.shortMarked(string(body))) // AI に渡す文と同じに、id の印を外す
 	}
-	call.Outcome, call.Reason, call.Detail, call.At = outcomeOf(code, body)
-	o.Hub.noteCall(id, call)
+	var extras callExtras
+	call.Outcome, call.Reason, call.Detail, call.At, extras.permission = outcomeOf(code, body)
+	if call.Outcome != callOK {
+		extras.args, extras.argsCut = developerLogArgs(args, call.At)
+	}
+	o.Hub.noteCall(id, call, extras)
 }
 
 // recording は、参加者 id の呼び出し r を記録するか
@@ -159,55 +165,64 @@ func (w *headWriter) Write(b []byte) (int, error) {
 
 func (w *headWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
-// askedActions は、perform の頼み r のアクションの並び（読めなければ空）。本文は、あとで読めるよう戻す。
+// askedActions は、perform の頼み r のアクションの並びと、同じ順のその引数（読めなければ空）。本文は、あとで読めるよう戻す。
 // 上限を超えた本文は、読んだ分の後ろに残りをつないで戻す（断るのは口の側）
-func askedActions(r *http.Request) []recordedAction {
+func askedActions(r *http.Request) (actions []recordedAction, args []json.RawMessage) {
 	body := r.Body
 	b, err := io.ReadAll(io.LimitReader(body, maxBody))
 	r.Body = struct {
 		io.Reader
 		io.Closer
 	}{io.MultiReader(bytes.NewReader(b), body), body}
-	var asked struct {
+	type one struct {
 		recordedAction
-		Actions []recordedAction `json:"actions"`
+		Args json.RawMessage `json:"args"`
+	}
+	var asked struct {
+		one
+		Actions []one `json:"actions"`
 	}
 	if err != nil || json.Unmarshal(b, &asked) != nil {
-		return nil
+		return nil, nil
 	}
-	if len(asked.Actions) == 0 {
-		return []recordedAction{asked.recordedAction}
+	list := asked.Actions[:min(len(asked.Actions), aiwire.BulkMax)]
+	if len(list) == 0 {
+		list = []one{asked.one}
 	}
-	return asked.Actions[:min(len(asked.Actions), aiwire.BulkMax)]
+	for _, a := range list {
+		actions, args = append(actions, a.recordedAction), append(args, a.Args)
+	}
+	return actions, args
 }
 
-// outcomeOf は、口の答え（状態 code と本文 body）の結末と、断りの理由・説明・断られたアクションの番号
-func outcomeOf(code int, body []byte) (outcome, reason, detail string, at *int) {
+// outcomeOf は、口の答え（状態 code と本文 body）の結末と、断りの理由・説明・断られたアクションの番号・止めた認可ステップの id
+func outcomeOf(code int, body []byte) (outcome, reason, detail string, at *int, permission string) {
 	switch code {
 	case 0, http.StatusOK:
 		var answer struct {
-			OK      *bool  `json:"ok"`
-			Reason  string `json:"reason"`
-			Detail  string `json:"detail"`
-			At      *int   `json:"at"`
-			Refused string `json:"refused"` // 作業机を読む口の断り（「理由: 説明」の形）
+			OK         *bool  `json:"ok"`
+			Reason     string `json:"reason"`
+			Detail     string `json:"detail"`
+			At         *int   `json:"at"`
+			Permission string `json:"permission"`
+			Refused    string `json:"refused"` // 作業机を読む口の断り（「理由: 説明」の形）
 		}
 		if json.Unmarshal(body, &answer) != nil {
-			return callOK, "", "", nil
+			return callOK, "", "", nil, ""
 		}
 		if answer.Refused != "" {
 			reason, detail = refusalParts(answer.Refused)
-			return callRefused, reason, detail, nil
+			return callRefused, reason, detail, nil, ""
 		}
 		if answer.OK == nil || *answer.OK {
-			return callOK, "", "", nil
+			return callOK, "", "", nil, ""
 		}
-		return callRefused, answer.Reason, cutRunes(answer.Detail, recordedTextMax), answer.At
+		return callRefused, answer.Reason, cutRunes(answer.Detail, recordedTextMax), answer.At, answer.Permission
 	case http.StatusBadRequest, http.StatusNotFound:
 		reason, detail = refusalParts(string(body))
-		return callRefused, reason, detail, nil
+		return callRefused, reason, detail, nil, ""
 	default:
-		return callFailed, "", cutRunes(strings.TrimSpace(string(body)), recordedTextMax), nil
+		return callFailed, "", cutRunes(strings.TrimSpace(string(body)), recordedTextMax), nil, ""
 	}
 }
 
@@ -238,6 +253,6 @@ func (o Options) aiRefused(w http.ResponseWriter, r *http.Request) {
 	reason, detail := refusalParts(refused.Text)
 	o.Hub.noteCall(participantOf(r), recordedCall{
 		Time: time.Now().UTC().Format(recordedTime), Tool: cutRunes(refused.Tool, recordedToolMax), Outcome: callRefused, Reason: reason, Detail: detail,
-	})
+	}, callExtras{})
 	writeJSON(w, struct{}{})
 }

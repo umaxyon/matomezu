@@ -276,6 +276,62 @@ test("枠の右下の、退室の左の丸い矢印はどの参加者にも出�
   expect(told).toContain("with mode compact")
 })
 
+test("参加者の情報は、ブランチと、モデルと effort を 1 行ずつで出す。名前が長くても狭い窓でも行は増えず、最後の行は枠の内に収まり、右下のボタンと重ならない", async ({
+  page,
+}) => {
+  await page.goto(CONTROL_CENTER_URL)
+  const { headers } = await joinParticipant(page, "sub_a", { aiUi: "desktop", now: NOW })
+  const tell = async (model: string, branch: string) => {
+    const data = { sessionId: "s-sub_a", model, effort: "medium" }
+    const res = await page.request.post("/api/ai/model", { headers, data })
+    expect(res.ok(), await res.text()).toBe(true)
+    await page.request.get("/api/ai/settings", { headers: { ...headers, "X-Matomezu-Branch": branch } })
+  }
+  await row(page, "sub_a").getByRole("button", { name: "sub_a", exact: true }).click()
+  const facts = roomPanel(page).getByRole("definition")
+  // 行の数と、いちばん高い行の高さが 1 行分か、切れた行の数、最後の行が枠の内か、字とボタンの重なり
+  const measure = () =>
+    roomPanel(page).evaluate(panel => {
+      const lines = [...panel.querySelectorAll("dd")]
+      const texts = lines.map(dd => {
+        const range = document.createRange()
+        range.selectNodeContents(dd)
+        const { left, top, bottom } = range.getBoundingClientRect()
+        return {
+          left,
+          top,
+          bottom,
+          right: Math.min(range.getBoundingClientRect().right, dd.getBoundingClientRect().right),
+        }
+      })
+      const buttons = [...panel.querySelectorAll("dl + span button")].map(b => b.getBoundingClientRect())
+      const heights = lines.map(dd => dd.getBoundingClientRect().height)
+      return {
+        lines: lines.length,
+        oneLine: Math.max(...heights) < Math.min(...heights) * 1.5,
+        cut: lines.filter(dd => dd.firstElementChild && dd.firstElementChild.scrollWidth > dd.clientWidth).length,
+        inside: Math.max(...texts.map(b => b.bottom)) <= panel.getBoundingClientRect().bottom,
+        overlaps: texts.some(a =>
+          buttons.some(b => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom),
+        ),
+      }
+    })
+  const fits = { lines: 5, oneLine: true, inside: true, overlaps: false }
+  // ふつうの長さの名前は、切れずに 1 行に収まる
+  await tell("claude-sonnet-5-6", "main")
+  await expect(facts.filter({ hasText: "claude-sonnet-5-6 · medium" })).toBeVisible()
+  await expect(facts.filter({ hasText: /^main$/ })).toBeVisible()
+  expect(await measure()).toEqual({ ...fits, cut: 0 })
+  // 長い名前は … で切り、乗せると全部が出る
+  const long = "provider/a-very-long-model-name-with-many-parts-and-a-date-20261224"
+  await tell(long, "feature/a-very-long-branch-name-that-does-not-fit-in-one-line")
+  await expect(facts.getByTitle(`${long} · medium`)).toBeVisible()
+  await expect(facts.filter({ hasText: "feature/a-very-long" })).toBeVisible()
+  expect(await measure()).toEqual({ ...fits, cut: 2 })
+  await page.setViewportSize({ width: 760, height: 800 })
+  await expect.poll(measure).toEqual({ ...fits, cut: 2 })
+})
+
 test("起動し直さないと更新が入らない参加者は、枠の王冠の左に上向きの矢印が出て、乗せると訳が出る。クリアのダイアログには送れない訳が出る。ほかの参加者には出ない", async ({
   page,
 }) => {

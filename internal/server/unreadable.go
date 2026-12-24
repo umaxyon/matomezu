@@ -90,7 +90,7 @@ func (h *Hub) settleLibrary(quiet bool) (moved []MovedCount, returned int, migra
 		h.holdSettleFailure("write", err)
 		return nil, 0, nil
 	}
-	h.settleWarning = ""
+	h.settleWarning = engine.Warning{}
 	h.unreadableOwners = done.Owners
 	for _, m := range done.Moved {
 		fmt.Fprintln(os.Stderr, "moved to the unreadable folder:", m.ID, m.Code)
@@ -114,14 +114,14 @@ func (h *Hub) settleLibrary(quiet bool) (moved []MovedCount, returned int, migra
 	return movedCounts(done.Moved, done.Owners), len(done.Returned), done.Migrated
 }
 
-// TakeStartMigrated は、起動したときに版を移し替えたページの数を返し、忘れる（最初にデータを読んだ窓だけが知らせる）。
-// 窓の id client が無い読み（裏窓・つながる前の確かめ）には返さず、取っておく
+// TakeStartMigrated は、起動したときに版を移し替えたページの数を返し、忘れる（最初にデータを読んだ、利用者の窓だけが知らせる）。
+// client が利用者の窓の id でない読み（ビジターの窓・裏窓・つながる前の確かめ）には返さず、取っておく
 func (h *Hub) TakeStartMigrated(client string) []engine.Migrated {
-	if client == "" {
-		return nil
-	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if h.clients[client] == nil {
+		return nil
+	}
 	m := h.startMigrated
 	h.startMigrated = nil
 	return m

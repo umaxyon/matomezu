@@ -4,6 +4,7 @@
 import type { ReactNode } from "react"
 import type { MessageKey } from "../../../core/i18n/i18n"
 import { defineWidget } from "../../../ui/layout"
+import { DEVELOPER_LOG } from "../developer-log"
 import { kit } from "../kit"
 import { NOTE_EXPIRY } from "../note/expiry"
 import { PARTICIPANT_ALIVE } from "../participant/alive"
@@ -58,11 +59,11 @@ export const WORKROOM_CATEGORY = defineSettingsCategory({
   settings: [NOTE_EXPIRY.id, PARTICIPANT_ALIVE.id, CONTEXT_SCALE.id, SESSION_RENAME.id, LISTED_WORKROOMS_SETTING.id],
 })
 
-// プラグイン: 追加プラグインの有効・無効
+// プラグイン: 追加プラグインの有効・無効と、作る人向けの実行ログ
 export const PLUGINS_CATEGORY = defineSettingsCategory({
   id: kit.name("settings-plugins"),
   title: kit.message("Plugins"),
-  settings: [ENABLED_PLUGINS.id],
+  settings: [ENABLED_PLUGINS.id, DEVELOPER_LOG.id],
 })
 
 // パーツポジション: 利用者が並べ替え・隠せるスロット・メニューと、項目を隠せる右クリックのメニュー（UI マッピングの差分）

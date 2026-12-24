@@ -17,6 +17,8 @@ export const FR_CONTROL_CENTER = {
   "@matomezu/control-center:Show mailbox": "Afficher la boîte aux lettres",
   "@matomezu/control-center:Show library": "Afficher la bibliothèque",
   "@matomezu/control-center:Show projects": "Afficher les projets",
+  "@matomezu/control-center:Execution log": "Journal d’exécution",
+  "@matomezu/control-center:Show execution log": "Afficher le journal d’exécution",
   "@matomezu/control-center:Open mailbox in control center": "Ouvrir la boîte aux lettres dans le centre de contrôle",
   "@matomezu/control-center:Open library in control center": "Ouvrir la bibliothèque dans le centre de contrôle",
   "@matomezu/control-center:Open projects in control center": "Ouvrir les projets dans le centre de contrôle",

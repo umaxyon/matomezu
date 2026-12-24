@@ -320,7 +320,7 @@ func TestAPluginThatCannotBeAssembledIsTurnedOffWithItsReason(t *testing.T) {
 		t.Helper()
 		on, ids, failed := pluginStates(h), enabledIDs(t, h), h.PluginProblems().Failed
 		if !on["ex9"] || on["ex14"] || !slices.Equal(ids, []string{"ex9"}) || !strings.Contains(failed["ex14"], "E326") ||
-			!slices.ContainsFunc(h.Warnings(), func(l string) bool { return strings.HasPrefix(l, "W037 ex14") }) {
+			!slices.ContainsFunc(warningTexts(h), func(l string) bool { return strings.HasPrefix(l, "W037 ex14") }) {
 			t.Fatalf("%s: on = %v, enabled = %v, failed = %v", when, on, ids, failed)
 		}
 	}

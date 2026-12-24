@@ -31,7 +31,7 @@ func TestReferencesSurviveStorage(t *testing.T) {
 	}
 	b := h.Book("B")
 	if b == nil {
-		t.Fatalf("book B is not readable: %v", h.Warnings())
+		t.Fatalf("book B is not readable: %v", warningTexts(h))
 	}
 	lineup := lineupOf(b.Body)
 	if len(lineup) != 2 {

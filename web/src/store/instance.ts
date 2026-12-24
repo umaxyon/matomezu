@@ -20,6 +20,7 @@ import type {
   BrowserCode,
   BrowserListed,
   DeniedCall,
+  DeveloperLog,
   HostPeers,
   HostPlugins,
   HostRequest,
@@ -283,6 +284,11 @@ export interface HostCalls {
   takeBackup(): Promise<BackupList>
   configureBackups(settings: BackupSettings): Promise<BackupConfigured>
   restoreBackup(name: string): Promise<BackupRestoring>
+  // 実行ログをホストに聞く（epoch と after は、前に読んだ物の epoch と最後の番号。続きだけが来る）・呼び出しを全部消す・変わったかもしれないと知らされる（返す関数でやめる）。
+  // base のフックを通して使う。ホストが無いか、頼めなければ投げる
+  developerLog(epoch: number, after: number): Promise<DeveloperLog>
+  clearDeveloperLog(): Promise<void>
+  watchDeveloperLog(told: () => void): () => void
   // 種類 subject の id のレコードのアーカイブ（zip）をホストに頼む。base のフックを通して使う。ホストが無いか、頼めなければ投げる
   exportArchive(subject: string, id: string): Promise<Blob>
   // プロジェクトアーカイブの zip file の、元のレコードのフィールドを edits で直した、インポートの下見をホストに頼む。base のフックを通して使う。ホストが無いか、頼めなければ投げる

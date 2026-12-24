@@ -17,6 +17,7 @@ import type {
   BrowserCode,
   BrowserListed,
   DeniedCall,
+  DeveloperLog,
   HostRequest,
   ImportArchiveAnswer,
   InstalledStaged,
@@ -47,6 +48,8 @@ export interface Loaded {
 
 export interface HostClient extends ServerRequests {
   load(): Promise<Loaded>
+  // 実行ログ（呼び出しか warning）が変わったかもしれないときに知らせる（返す関数でやめる）
+  watchDeveloperLog(told: () => void): () => void
   // 裏窓（AI に頼まれてページを描くために常駐が見えない形で起こしたブラウザの窓）で読む: 知らせにつながらず（窓に数えられない）、書きかけも運ばずに、ブックと設定とプラグインを読む
   loadToDraw(): Promise<Loaded>
   log(text: string, ...more: unknown[]): void // 調べるための記録を、画面のコンソールに出し、常駐のログにも残す（createMatomezu の log に渡す）
@@ -120,6 +123,9 @@ export interface ServerRequests {
   takeBackup(): Promise<BackupList>
   configureBackups(settings: BackupSettings): Promise<BackupConfigured>
   restoreBackup(name: string): Promise<BackupRestoring>
+  // 実行ログ（GET /api/developer-log。epoch と after は前に読んだ物の続き）・呼び出しを消す。常駐が断るか（200 でない）つながらなければ E465 を投げる
+  developerLog(epoch: number, after: number): Promise<DeveloperLog>
+  clearDeveloperLog(): Promise<void>
   // 種類 subject の id のレコードのアーカイブ（zip。GET /api/archive）。常駐が断るか（200 でない）つながらなければ E446 を投げる
   exportArchive(subject: string, id: string): Promise<Blob>
   // プロジェクトアーカイブの zip file の、元のレコードのフィールドを edits で直した、インポートの下見（POST /api/archive/preview）。

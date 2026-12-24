@@ -207,6 +207,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/control-center:library-area",
       "@matomezu/control-center:projects-area",
       "@matomezu/control-center:wide-search-tile",
+      "@matomezu/control-center:developer-log-area",
     ],
     "@matomezu/control-center:footer-frames": ["@matomezu/control-center:workroom-footer"],
     "@matomezu/control-center:projects": ["@matomezu/taskboard:taskboard"],

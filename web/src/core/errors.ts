@@ -1,6 +1,6 @@
-// matomezu の error の表。番号は一度付けたら変えず、消した番号も使い回さない（利用者が調べる手がかりと、テストの照合に使う）。
+// matomezu の error の表。番号は一度付けたら変えない（利用者が調べる手がかりと、テストの照合に使う）。
+// 新しい番号は、消した物も含めて、今までに付けたいちばん大きい番号の次にする。いちばん大きい番号を消すときは、その番号をコメントで表に残す。
 // 文は開発者に向けたもので、画面には出さない（画面の文言は i18n の表。起動エラーの画面だけは、起動を止めた理由の文として出す）。{name} は渡す値で置き換える。
-// 番号の範囲: E0xx 定義の組の食い違い（機能台帳）、E1xx 表に無いものを引いた・前提の状態が無い、E2xx 画面の組み立て、E3xx プラグイン、E4xx ホストとブラウザとのやり取り
 export const ERRORS = {
   E001: "{kind} {id}: id is registered twice",
   E004: "pageType {id}: unknown paper {paper}",
@@ -214,7 +214,6 @@ export const ERRORS = {
   E343: "plugin {plugin}: subject {id} has archive, which only a builtin plugin may have",
   E344: "language {lang} has different screenFonts",
   E346: "plugin {plugin}: {id} runsOnCatalog must be a built-in user-only library action with lockedForUser",
-  E347: "plugin {plugin}: only built-in plugins may use carry files ({id})",
   E345: "{id}: {tag} is not a BCP 47 language tag (such as en, ja or zh-CN)",
 
   E401: "the server could not give the data: {status}",
@@ -277,10 +276,13 @@ export const ERRORS = {
   E459: "this window has no server for permission questions and refused tool uses",
   E460: "the server could not {request} the permission question {id}: {status}",
   E461: "the server could not {request} the refused tool use {id}: {status}",
-  E464: "this window has no server to pack library entries for a mail",
-  E465: "the server could not pack the entry {id}: {status}",
   E462: "action {id}: proposable is only for a userOnly action whose target is a record or the library, and that is neither windowOnly nor bulk 'alone'",
   E463: "setting {id}: proposable is only for a user setting with userOnly",
+  E464: "this window has no server to ask about the execution log",
+  E465: "the server could not {request} the execution log: {status}",
+  E466: "this window has no server to pack library entries for a mail",
+  E467: "the server could not pack the entry {id}: {status}",
+  E468: "plugin {plugin}: only built-in plugins may use carry files ({id})",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

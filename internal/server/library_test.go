@@ -288,10 +288,10 @@ func TestABrokenLibraryTreeIsAWarning(t *testing.T) {
 	}
 	s, hub := newServerOn(t, Options{}, store)
 	has := func() bool {
-		return slices.ContainsFunc(hub.Warnings(), func(l string) bool { return strings.HasPrefix(l, "W030") })
+		return slices.ContainsFunc(warningTexts(hub), func(l string) bool { return strings.HasPrefix(l, "W030") })
 	}
 	if !has() {
-		t.Fatalf("the warnings have no W030: %v", hub.Warnings())
+		t.Fatalf("the warnings have no W030: %v", warningTexts(hub))
 	}
 	if _, list := send(t, "GET", s.URL+"/api/data", "", nil); !strings.Contains(list, `"id":"b1"`) || !strings.Contains(list, `"id":"b2"`) {
 		t.Fatalf("the books are not both readable: %s", list)
@@ -315,15 +315,15 @@ func TestABrokenLibraryTreeIsAWarning(t *testing.T) {
 	hub.checkLibrary()
 	hub.mu.Unlock()
 	if has() {
-		t.Fatalf("the warning stays after the tree is whole: %v", hub.Warnings())
+		t.Fatalf("the warning stays after the tree is whole: %v", warningTexts(hub))
 	}
 	// ブックを足す書き込みのあとにも、確かめ直す
 	hub.mu.Lock()
-	hub.libraryWarning = "W030 stale"
+	hub.libraryWarning = engine.Warning{Code: "W030", Text: "stale"}
 	hub.mu.Unlock()
 	send(t, "PUT", s.URL+"/api/books-for-test/b9", `{"book":`+strings.Replace(strings.Replace(boxed, `"b1"`, `"b9"`, 1), `"p1"`, `"p9"`, 1)+`,"base":0}`, nil)
 	if has() {
-		t.Fatalf("the library is not checked after a write that adds a book: %v", hub.Warnings())
+		t.Fatalf("the library is not checked after a write that adds a book: %v", warningTexts(hub))
 	}
 }
 

@@ -139,25 +139,20 @@ export interface TreeRow {
 }
 export const NOT_UNFOLDABLE = "not-unfoldable"
 
-// ツリーの一番上に並ぶ行の id: 書庫ホームとゴミ箱と、読めない物のフォルダを出す設定 unreadableShown がオンなら読めない物のフォルダ
-const TOP_IDS: readonly string[] = [HOME_ID, TRASH_ID]
-const TOP_IDS_WITH_UNREADABLE: readonly string[] = [...TOP_IDS, UNREADABLE_ID]
-const topIdsOf = (unreadableShown: boolean): readonly string[] => (unreadableShown ? TOP_IDS_WITH_UNREADABLE : TOP_IDS)
+// ツリーの一番上に並ぶ行: 書庫ホームとゴミ箱と、読めない物のフォルダを出す設定 unreadableShown がオンなら読めない物のフォルダ
+// （名前は画面が付ける）。ビジターの窓で出さない物（shown.hiddenFromVisitors）は除く。描く所と、ツリーの行の間を移るキーが、同じ物を使う
+const TOP_ROWS: readonly LibraryRow[] = [HOME_ID, TRASH_ID, UNREADABLE_ID].map(id => ({
+  kind: "folder",
+  id,
+  title: NO_TITLE,
+  type: NO_TYPE,
+  readable: true,
+  locked: false,
+}))
+export const topRowsOf = (unreadableShown: boolean, shown: LibraryShown): readonly LibraryRow[] =>
+  TOP_ROWS.filter(r => (unreadableShown || r.id !== UNREADABLE_ID) && !shown.hiddenFromVisitors.has(r.id))
 
-// 一番上に並ぶフォルダの行（書庫ホームとゴミ箱と、設定がオンなら読めない物のフォルダ。名前は画面が付ける）
-const topRowsOf = (unreadableShown: boolean): readonly LibraryRow[] =>
-  topIdsOf(unreadableShown).map(id => ({
-    kind: "folder",
-    id,
-    title: NO_TITLE,
-    type: NO_TYPE,
-    readable: true,
-    locked: false,
-  }))
-export const TOPS = topRowsOf(false)
-export const TOPS_WITH_UNREADABLE = topRowsOf(true)
-
-// ツリーに出ている行（上から順）: 一番上の行（topIdsOf）と、中を出しているフォルダ unfolded の下の行
+// ツリーに出ている行（上から順）: 一番上の行（topRowsOf）と、中を出しているフォルダ unfolded の下の行
 // （ワークルームのフォルダの下は、作業机とその下の行。バックヤードを映すシステムフォルダの下は、そのバックヤードの中のブック。shown が映す物）
 export function treeRowsOf(
   folders: Folders,
@@ -182,7 +177,7 @@ export function treeRowsOf(
     return [{ id, holder, holds, unfolded: true }, ...below.flatMap(c => under(c.id, inner, c.holds, c.childRows))]
   }
   // 一番上の行は、表に行が無くても（何も入れた事のないゴミ箱）、中へ入れる
-  return topIdsOf(unreadableShown).flatMap(id => under(id, id, true))
+  return topRowsOf(unreadableShown, shown).flatMap(({ id }) => under(id, id, true))
 }
 
 // 行の並び ids のうち、Tab で止まる行: 止めたい行 want が並びに在ればそれ、無ければ fallback（言わなければ最初の行。並びが空なら undefined）

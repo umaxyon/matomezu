@@ -10,27 +10,28 @@ interface TopRow {
   lineup?: unknown
 }
 
-// 並びの要素の、元のエントリの id と、在ったフォルダから上への id の列（ゴミ箱は要素そのもの、読めない物のフォルダは entry が元のエントリ）
-function movedOf(role: unknown, element: unknown): { id: string; from: readonly unknown[] } | undefined {
+// 読めない物のフォルダの並びの要素の、元のエントリの id と、在ったフォルダから上への id の列
+function movedOf(element: unknown): { id: string; from: readonly unknown[] } | undefined {
   if (typeof element !== "object" || element === null) return undefined
-  const e = element as { id?: unknown; entry?: { id?: unknown }; from?: unknown }
-  const id = role === "unreadable" ? e.entry?.id : e.id
+  const e = element as { entry?: { id?: unknown }; from?: unknown }
+  const id = e.entry?.id
   return typeof id === "string" && Array.isArray(e.from) ? { id, from: e.from } : undefined
 }
 
-// ビジターの窓に見せない書庫の id: 中を見せると名乗らないバックヤード（定義の無い物も）の行と、そこから
-// ゴミ箱か読めない物のフォルダへ移った物（中の物は、常駐が上のフォルダから決める）
+// ビジターの窓に見せない書庫の id: ゴミ箱と、中を見せると名乗らないバックヤード（定義の無い物も）の行と、そこから
+// 読めない物のフォルダへ移った物（中の物は、常駐が上のフォルダから決める）
 export function visitorHiddenOf(catalog: CoreCatalog, rows: readonly TopRow[]): string[] {
-  const yards = rows.filter(
+  const unshown = rows.filter(
     r =>
-      r.folderRole === "backyard" &&
       typeof r.id === "string" &&
-      !(typeof r.backyard === "string" && catalog.backyards.get(r.backyard)?.shownToVisitors === true),
+      (r.folderRole === "trash" ||
+        (r.folderRole === "backyard" &&
+          !(typeof r.backyard === "string" && catalog.backyards.get(r.backyard)?.shownToVisitors === true))),
   )
-  const hidden = new Set(yards.map(r => r.id as string))
+  const hidden = new Set(unshown.map(r => r.id as string))
   const moved = rows
-    .filter(r => (r.folderRole === "trash" || r.folderRole === "unreadable") && Array.isArray(r.lineup))
-    .flatMap(r => (r.lineup as unknown[]).flatMap(e => movedOf(r.folderRole, e) ?? []))
+    .filter(r => r.folderRole === "unreadable" && Array.isArray(r.lineup))
+    .flatMap(r => (r.lineup as unknown[]).flatMap(e => movedOf(e) ?? []))
     .filter(m => m.from.some(at => typeof at === "string" && hidden.has(at)))
     .map(m => m.id)
   return [...hidden, ...moved]
