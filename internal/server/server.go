@@ -465,6 +465,20 @@ func sameOriginWith(media string, h http.HandlerFunc) http.Handler {
 	})
 }
 
+// screenPlugin は、GET /api/data で利用者の窓に渡す追加プラグイン 1 つ（ビジターの窓に渡すのは visitorPlugin）
+type screenPlugin struct {
+	ID          string `json:"id"`
+	Version     string `json:"version"`               // プラグインの版（matomezu.json の version）
+	Title       string `json:"title"`                 // プラグインの名前（matomezu.json の title）
+	Description string `json:"description,omitempty"` // プラグインの概要（matomezu.json の description）
+	UI          string `json:"ui,omitempty"`          // 無効の物には無い（画面はコードを読まない）
+	CSS         string `json:"css,omitempty"`
+	// 無効の追加プラグイン（画面も、コードを動かさず id だけで組む）
+	Disabled bool `json:"disabled,omitempty"`
+	// インストール元（保管庫フォルダに入れた物で、記録のある物だけ）
+	Origin *plugin.Origin `json:"origin,omitempty"`
+}
+
 func (o Options) data(w http.ResponseWriter, r *http.Request) {
 	settings, annotations := o.Hub.Data()
 	client := r.URL.Query().Get("client")
@@ -474,18 +488,6 @@ func (o Options) data(w http.ResponseWriter, r *http.Request) {
 	pages, folders, unreadable := o.Hub.ScreenRows(client)
 	if settings == nil {
 		settings = json.RawMessage("null")
-	}
-	type screenPlugin struct {
-		ID          string `json:"id"`
-		Version     string `json:"version"`               // プラグインの版（matomezu.json の version）
-		Title       string `json:"title"`                 // プラグインの名前（matomezu.json の title）
-		Description string `json:"description,omitempty"` // プラグインの概要（matomezu.json の description）
-		UI          string `json:"ui,omitempty"`          // 無効の物には無い（画面はコードを読まない）
-		CSS         string `json:"css,omitempty"`
-		// 無効の追加プラグイン（画面も、コードを動かさず id だけで組む）
-		Disabled bool `json:"disabled,omitempty"`
-		// インストール元（保管庫フォルダに入れた物で、記録のある物だけ）
-		Origin *plugin.Origin `json:"origin,omitempty"`
 	}
 	files, v := o.Hub.Plugins()
 	plugins := make([]screenPlugin, len(files))
