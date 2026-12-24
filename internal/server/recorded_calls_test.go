@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -85,6 +86,42 @@ func TestCallsAreRecordedWhileTheRecordExists(t *testing.T) {
 	}
 	if got := told(); len(got) != 1 || got[0] != `{"record":"r1"}` {
 		t.Fatalf("told after the record is gone = %v", got)
+	}
+}
+
+// 通った読む呼び出しは読んだ先だけを、断られた物は引数も残す
+func TestPassedReadsKeepOnlyTheTarget(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	id := joinedID(t, s.URL, joinBody("L1", ""))
+	acceptRoom(t, s.URL, id, "すずめ")
+	recordFor(hub, "r1", id)
+	for _, c := range []struct{ tool, path, outcome, read string }{
+		{"search", "search?limit=5&term=secret", callOK, "search"},
+		{"read_folder", "folder?folder=library-home", callOK, "folder?folder=library-home"},
+		{"list_workrooms", "workrooms?name=secret", callOK, "workrooms"},
+		{"read_records", "records?kind=%40matomezu%2Ftaskboard%3Aticket&where.project=secret", callOK, "records?kind=%40matomezu%2Ftaskboard%3Aticket"},
+		{"read_records", "records?kind=no%3Asuch&where.name=secret", callRefused, "records?kind=no%3Asuch&where.name=secret"},
+	} {
+		answer, _ := call(t, "GET", s.URL+"/api/ai/"+c.path, "", map[string]string{aiwire.ParticipantHeader: id, aiwire.ToolHeader: c.tool})
+		calls := hub.RecordedCalls()["r1"]
+		if got := calls[len(calls)-1]; got.Tool != c.tool || got.Outcome != c.outcome || got.Read != c.read {
+			t.Errorf("%s = %+v, want %s %q (answer %.200s)", c.path, got, c.outcome, c.read, answer)
+		}
+	}
+}
+
+func TestReadTarget(t *testing.T) {
+	t.Parallel()
+	u, err := url.Parse("/api/ai/records?where.name=secret&is.lane=absent&before=r9&limit=5&kind=%40foo%2Fbar%3Aticket&ids=a&ids=b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := readTarget(u, true); got != "records?ids=a&ids=b&kind=%40foo%2Fbar%3Aticket" {
+		t.Errorf("target = %q", got)
+	}
+	if got := readTarget(u, false); got != "records?"+u.RawQuery {
+		t.Errorf("whole = %q", got)
 	}
 }
 

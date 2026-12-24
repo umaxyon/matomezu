@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -37,7 +38,7 @@ type recordedAction struct {
 	On     *engine.On `json:"on,omitempty"`
 }
 
-// recordedCall は、AI の呼び出し 1 回。Tool は MCP 公開ツールの名前、Read は読んだ先（読む呼び出しの、常駐の口のパスと絞り込み）、
+// recordedCall は、AI の呼び出し 1 回。Tool は MCP 公開ツールの名前、Read は読んだ先（読む呼び出しの、常駐の口のパスとクエリ。通った呼び出しは readTarget が絞る）、
 // Reason・Detail は断りの理由と説明、At は並べて頼んだアクションのうち断られた物の番号
 type recordedCall struct {
 	Seq     int64            `json:"seq"`
@@ -124,7 +125,7 @@ func (o Options) recorded(id string, r *http.Request, answered func() (int, []by
 	call := recordedCall{Time: time.Now().UTC().Format(recordedTime), Tool: cutRunes(r.Header.Get(aiwire.ToolHeader), recordedToolMax)}
 	var args []json.RawMessage
 	if r.Method == http.MethodGet {
-		call.Read = cutRunes(strings.TrimPrefix(r.URL.RequestURI(), "/api/ai/"), recordedTextMax)
+		call.Read = readTarget(r.URL, false)
 	} else if r.Pattern == "POST /api/ai/perform" {
 		call.Actions, args = askedActions(r)
 	}
@@ -135,10 +136,34 @@ func (o Options) recorded(id string, r *http.Request, answered func() (int, []by
 	}
 	var extras callExtras
 	call.Outcome, call.Reason, call.Detail, call.At, extras.permission = outcomeOf(code, body)
+	if call.Outcome == callOK && r.Method == http.MethodGet {
+		call.Read = readTarget(r.URL, true)
+	}
 	if call.Outcome != callOK {
 		extras.args, extras.argsCut = developerLogArgs(args, call.At)
 	}
 	o.Hub.noteCall(id, call, extras)
+}
+
+// readTargetKeys は、読む口のクエリのうち、読んだ先を指す物（種類と id）。ほかの引数（検索の言葉・絞り込みの値など）には、利用者の文章が入りうる
+var readTargetKeys = []string{"kind", "id", "ids", "folder", "item"}
+
+// readTarget は、読む呼び出しの、常駐の口のパスとクエリ。targetOnly なら、クエリは読んだ先を指す物だけ（通った呼び出しには、ほかの引数を残さない）
+func readTarget(u *url.URL, targetOnly bool) string {
+	path, query := strings.TrimPrefix(u.EscapedPath(), "/api/ai/"), u.RawQuery
+	if targetOnly {
+		kept := url.Values{}
+		for _, k := range readTargetKeys {
+			if v, ok := u.Query()[k]; ok {
+				kept[k] = v
+			}
+		}
+		query = kept.Encode()
+	}
+	if query != "" {
+		path += "?" + query
+	}
+	return cutRunes(path, recordedTextMax)
 }
 
 // recording は、参加者 id の呼び出し r を記録するか
