@@ -39,7 +39,7 @@ func (h *Hub) keepRefresh(req *engine.RefreshRequest, participant string) {
 	n := was
 	n.RefreshDue = refreshDue{Mode: req.Mode}
 	if req.Mode == aiwire.RefreshClear {
-		n.RefreshDue.Text = noticeHead + req.Text // AI のプログラムがクリアしたあとの新しい会話に打つ（利用者の話には数えない）
+		n.RefreshDue.Text = noticeHead + markNextLines(req.Text) // AI のプログラムがクリアしたあとの新しい会話に打つ（利用者の話には数えない）
 		n.HandoffAsked = nil
 	}
 	n.RefreshLent = refreshLent{}
@@ -386,8 +386,11 @@ func (h *Hub) TurnEndDue(session string) (string, error) {
 		h.signalWakes(id)
 	} else if room := h.actorOfParticipantHeld(id).Workroom; room != "" && slices.Contains(modes, aiwire.RefreshClear) && h.deniedLocked(id) == nil {
 		due, _, err := h.engine.HandoffDue(room, hubSource{h})
-		if err != nil || due.Text != "" {
-			return due.Text, err
+		if err != nil {
+			return "", err
+		}
+		if due.Text != "" {
+			return pluginHostLine(due.Plugin, due.Text), nil
 		}
 	}
 	start, err := h.goOnNudgeLocked(id)
