@@ -43,11 +43,12 @@ func loadResident(store storage.Storage, name string, v any) (json.RawMessage, e
 	return body, nil
 }
 
-// 置き場所の常駐だけが持つ記録のうち、返事を待つ 1 通と、承認を待つかもしれない 1 通と、ほかのホストから受けた封筒の名前
+// 置き場所の常駐だけが持つ記録のうち、返事を待つ 1 通と、承認を待つかもしれない 1 通と、ほかのホストから受けた封筒と、ほかのホストへ運んだ 1 通の控えの名前
 const (
 	repliesRecord          = "reply-waits"
 	undeliveredWaitsRecord = "approval-waits"
 	receivedRecord         = "received-envelopes"
+	sentAwayRecord         = "sent-away"
 )
 
 // keptReply は、置き場所に残す返事を待つ 1 通（封筒の id と replyWait）
@@ -165,6 +166,38 @@ func (h *Hub) saveUndeliveredWaitsLocked() {
 		kept = append(kept, keepReceive(key, r))
 	})
 	putResident(h.store, undeliveredWaitsRecord, kept, &h.undeliveredWaitsKept)
+}
+
+// keptSentAway は、置き場所に残す、ほかのホストへ運んだ 1 通の控え（鍵と sentAway）
+type keptSentAway struct {
+	Key  string `json:"key"`
+	From string `json:"from"`
+	To   string `json:"to"`
+	Gist string `json:"gist"`
+}
+
+// loadSentAway は、置き場所に残した、ほかのホストへ運んだ 1 通の控えを、入れた順に読み込み、変えたら書くようにする（h を作るときに呼ぶ）
+func (h *Hub) loadSentAway() error {
+	h.sentAway.changed = h.saveSentAwayLocked
+	var kept []keptSentAway
+	body, err := loadResident(h.store, sentAwayRecord, &kept)
+	if err != nil || body == nil {
+		return err
+	}
+	for _, k := range kept {
+		h.sentAway.load(k.Key, sentAway{from: k.From, to: k.To, gist: k.Gist})
+	}
+	h.sentAwayKept = body
+	return nil
+}
+
+// saveSentAwayLocked は、ほかのホストへ運んだ 1 通の控えを、前に書いた物と違えば置き場所に書く（h.mu を持って呼ぶ）
+func (h *Hub) saveSentAwayLocked() {
+	kept := []keptSentAway{}
+	h.sentAway.each(func(key string, s sentAway) {
+		kept = append(kept, keptSentAway{Key: key, From: s.from, To: s.to, Gist: s.gist})
+	})
+	putResident(h.store, sentAwayRecord, kept, &h.sentAwayKept)
 }
 
 // receivedPerHost は、二度行わないために覚えておく、1 つのホストから受けたレシーバー宛ての封筒の数
