@@ -45,6 +45,7 @@ const row = (over: Partial<WorkroomRow>): WorkroomRow => ({
   waitingWakes: 0,
   askingPermission: false,
   toolDenied: false,
+  workingUnreached: false,
   ...over,
 })
 
@@ -249,4 +250,34 @@ test("断られて止まった起きた鳥は、右上に「!」の吹き出し�
   const bird = container.querySelector("[data-asleep]")
   if (bird) fireEvent.pointerEnter(bird)
   expect(document.body.textContent).toContain("自動モードに断られて停止AI端末を確認下さい")
+})
+
+test("起こす知らせの通り道が切れていても、ターンの途中で最近動いた鳥は眠らず、鈴に斜線の印。10 分動きが無ければ zz、許可待ちは「?」が先、終わった会話は ×", () => {
+  setSystemTime(new Date(NOW))
+  const store = createMatomezu({ controlCenter: CONTROL_CENTER.id, books: [], lang: "ja", plugins: BUILTIN_UI })
+  const look = (r: WorkroomRow) => {
+    const { container } = render(
+      <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+        <Bird row={r} />
+      </MatomezuProvider>,
+    )
+    const bird = container.querySelector("[data-asleep]")
+    if (bird) fireEvent.pointerEnter(bird)
+    const got = {
+      asleep: bird?.getAttribute("data-asleep"),
+      bell: bird?.querySelector(":scope > [aria-hidden] > svg") != null,
+      tip: (document.body.textContent ?? "").includes("作業中です。知らせは届いていません"),
+    }
+    cleanup()
+    return got
+  }
+  const working = { calledAt: "2026-11-25T11:55:00.000Z", wake: "lost" as const, workingUnreached: true }
+  expect(look(row(working))).toEqual({ asleep: "false", bell: true, tip: true })
+  expect(look(row({ ...working, calledAt: "2026-11-25T11:49:00.000Z" }))).toEqual({
+    asleep: "true",
+    bell: false,
+    tip: false,
+  })
+  expect(balloon(row({ ...working, askingPermission: true })).text).toBe("?")
+  expect(balloon(row({ ...working, wake: "ended", workingUnreached: false })).text).toBe("×")
 })
