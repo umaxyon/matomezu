@@ -479,6 +479,7 @@ test("名前が生きていない参加者と同じなら、最後に引き継�
   await dialog.getByRole("radio", { name: "文鳥", exact: true }).check({ force: true })
   await dialog.getByRole("button", { name: "受け入れる" }).click()
   await expect(dialog).toContainText("ひよこ を引き継ぎますか。前のを破棄して新しく始めますか")
+  await expect(dialog).toContainText("破棄すると、前のワークルームを削除して新しく始めます。元に戻せません。")
   await dialog.getByRole("button", { name: "前のを破棄して新しく始める" }).click()
   await expect(dialog).toHaveCount(0)
   await closeWelcome(page)

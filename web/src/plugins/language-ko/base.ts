@@ -855,8 +855,8 @@ export const KO_BASE = {
   "@matomezu/base:Take over {name}, or discard it and start new?":
     "{name}을(를) 이어받거나, 버리고 새로 시작하시겠습니까?",
   "@matomezu/base:A quiet participant has this name": "이 이름의 작업실을 이어받을 수 있습니다",
-  "@matomezu/base:Taking over keeps its name, bird and palette. Discarding removes it and starts a new one.":
-    "이어받으면 이름, 새, 팔레트가 유지됩니다. 버리면 제거하고 새로 시작합니다.",
+  "@matomezu/base:Discarding deletes the previous workroom and starts a new one. This cannot be undone.":
+    "버리면 이전 작업실을 삭제하고 새로 시작합니다. 되돌릴 수 없습니다.",
   "@matomezu/base:{name} to be removed: {n}": "제거될 {name}: {n}개",
   "@matomezu/base:Pages to be removed: {n}": "제거될 페이지: {n}개",
   "@matomezu/base:Removed counts separator": "  ",
