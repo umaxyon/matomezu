@@ -1,0 +1,19 @@
+/* 設定「実行ログ」の行: 名前の列のある並びの、幅の全部を使う */
+.setting {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--skin-border);
+}
+.name {
+  font-weight: 600;
+}
+.help {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--skin-text-muted);
+  font-size: 12px;
+}

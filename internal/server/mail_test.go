@@ -92,14 +92,14 @@ func TestUnknownMailIsAWarning(t *testing.T) {
 		t.Fatal(err)
 	}
 	records, _ := h.Records()
-	if got := strings.Join(h.Warnings(), "\n"); !strings.Contains(got, "W022") || !strings.Contains(got, "mail m1") || records[mailKind]["m1"] == nil {
+	if got := strings.Join(warningTexts(h), "\n"); !strings.Contains(got, "W022") || !strings.Contains(got, "mail m1") || records[mailKind]["m1"] == nil {
 		t.Fatalf("warnings = %s, records = %v", got, records)
 	}
 	// 書くたびに確かめ直すのは変えたレコードだけ。ほかの郵便が届いても、m1 の warning は残る
 	if done, err := h.Perform(Perform{Actions: []engine.BulkAction{{Action: "@matomezu/base:mail-send", Args: json.RawMessage(`{"from":"x","title":"t"}`)}}}); err != nil || !done.OK {
 		t.Fatalf("mail-send = %+v, %v", done, err)
 	}
-	if got := strings.Join(h.Warnings(), "\n"); strings.Count(got, "W022") != 1 || !strings.Contains(got, "mail m1") {
+	if got := strings.Join(warningTexts(h), "\n"); strings.Count(got, "W022") != 1 || !strings.Contains(got, "mail m1") {
 		t.Fatalf("warnings after a new letter = %s", got)
 	}
 }

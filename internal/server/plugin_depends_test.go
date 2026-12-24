@@ -153,7 +153,7 @@ func TestAPluginNamingAnUndeclaredPluginStaysOff(t *testing.T) {
 		}
 		files, _ := h.Plugins()
 		failed = h.PluginProblems().Failed
-		warnings = strings.Join(h.Warnings(), "\n")
+		warnings = strings.Join(warningTexts(h), "\n")
 		on := map[string]bool{}
 		for _, f := range files {
 			on[f.ID] = !f.Disabled

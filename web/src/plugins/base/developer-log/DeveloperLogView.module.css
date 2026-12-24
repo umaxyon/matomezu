@@ -1,0 +1,180 @@
+/* 実行ログの画面: 上にタブと絞り込み、残りの高さで一覧がスクロールする */
+.log {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--skin-surface);
+  color: var(--skin-text);
+  font-size: 13px;
+}
+.head,
+.filters {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 4px 12px;
+}
+.head {
+  padding-bottom: 0;
+  border-bottom: 1px solid var(--skin-border);
+}
+.filters {
+  min-height: 36px;
+}
+.tabs {
+  display: flex;
+  gap: 2px;
+}
+.tab {
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--skin-text-muted);
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tab:hover {
+  background: var(--skin-btn-hover);
+}
+.tab[aria-selected="true"] {
+  border-bottom-color: var(--skin-accent);
+  color: var(--skin-accent);
+  font-weight: 600;
+}
+.filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.filter select {
+  min-width: 200px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--skin-border-strong);
+  border-radius: 5px;
+  background: var(--skin-surface);
+  color: var(--skin-text);
+  font: inherit;
+}
+.space {
+  flex: 1;
+}
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.empty {
+  margin: 12px;
+  color: var(--skin-text-muted);
+}
+.table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.table th {
+  position: sticky;
+  top: 0;
+  padding: 4px 12px;
+  background: var(--skin-surface);
+  color: var(--skin-text-muted);
+  font-weight: normal;
+  text-align: left;
+}
+.table td {
+  padding: 5px 12px;
+  border-top: 1px solid var(--skin-border);
+  vertical-align: baseline;
+  overflow-wrap: anywhere;
+}
+.time {
+  width: 100px;
+}
+.room {
+  width: 130px;
+}
+.outcome {
+  width: 80px;
+}
+.reason {
+  width: 180px;
+}
+.code {
+  width: 80px;
+}
+.plugin {
+  width: 220px;
+}
+.row {
+  cursor: pointer;
+}
+.row:hover {
+  background: var(--skin-btn-hover);
+}
+.row[data-open="true"],
+.opened {
+  background: var(--skin-accent-subtle);
+}
+/* 時刻の字のまま、行を開くボタンにする（行のどこを押しても開く） */
+.opener {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.ok {
+  color: var(--skin-success);
+  font-weight: 600;
+}
+.refused {
+  color: var(--skin-danger);
+  font-weight: 600;
+}
+.failed {
+  color: var(--skin-warn);
+  font-weight: 600;
+}
+.table .opened td {
+  border-top: 0;
+}
+.detail {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0 0 6px 100px;
+}
+.detail dt {
+  color: var(--skin-text-muted);
+}
+.detail dd {
+  margin: 0;
+  user-select: text;
+}
+.args {
+  max-height: 240px;
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  border: 1px solid var(--skin-border);
+  border-radius: 4px;
+  background: var(--skin-surface);
+  font-family: monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+.mono {
+  font-family: monospace;
+}
+.note {
+  color: var(--skin-text-muted);
+  font-size: 12px;
+}

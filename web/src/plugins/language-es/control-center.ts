@@ -17,6 +17,8 @@ export const ES_CONTROL_CENTER = {
   "@matomezu/control-center:Show mailbox": "Mostrar el buzón",
   "@matomezu/control-center:Show library": "Mostrar la biblioteca",
   "@matomezu/control-center:Show projects": "Mostrar los proyectos",
+  "@matomezu/control-center:Execution log": "Registro de ejecución",
+  "@matomezu/control-center:Show execution log": "Mostrar el registro de ejecución",
   "@matomezu/control-center:Open mailbox in control center": "Abrir el buzón en el centro de control",
   "@matomezu/control-center:Open library in control center": "Abrir la biblioteca en el centro de control",
   "@matomezu/control-center:Open projects in control center": "Abrir los proyectos en el centro de control",
