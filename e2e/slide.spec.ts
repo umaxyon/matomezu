@@ -3,7 +3,7 @@ import { SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup
 import { expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
-import { items, onPaper, paper } from "./helpers/paper"
+import { items, onPaper, paper, zoomOf } from "./helpers/paper"
 import { selectText } from "./helpers/rich"
 import { pickFromMenu } from "./helpers/stage-menu"
 import { openFirstBook } from "./helpers/url"
@@ -108,6 +108,30 @@ const WIDE_WIDTH = 1280
 async function strokeOf(page: Page, selector: string): Promise<string> {
   return page.locator(selector).evaluate(el => getComputedStyle(el).stroke)
 }
+
+test("文字枠の角を縦に引くと字ごと大きくなり、下の空きは広がらない。引いている間と離したあとで同じ大きさ", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  const text = items(page).filter({ hasText: "題名のスライド" })
+  await text.click()
+  await expect(page.locator("[data-grip]")).toHaveCount(4)
+  const z = await zoomOf(page)
+  const grip = (await page.locator('[data-grip="bottom-right"]').boundingBox())!
+  const from = { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 }
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x, from.y + 63 * z, { steps: 5 })
+  // 字 48px の 1 行に合う高さは 63。そこから 63 引いて 2 倍（枠の高さ 80 は、下が空いていた）
+  const size = async () => {
+    const box = (await text.boundingBox())!
+    return [Math.round(box.width / z), Math.round(box.height / z)]
+  }
+  await expect.poll(size).toEqual([1000, 126])
+  await page.mouse.up()
+  await expect(page.locator("[data-grip]")).toHaveCount(4)
+  await expect.poll(size).toEqual([1000, 126])
+})
 
 test.describe("スライドの操作", () => {
   test.use({ books: [EMPTY] })
