@@ -13,7 +13,7 @@ import {
   type Rect,
   type StageView,
 } from "../../../../plugin-api"
-import { useActions, useCommand, useCoreCatalog, useToPaper } from "../../../../plugin-api/ui"
+import { isEditable, useActions, useCommand, useCoreCatalog, useToPaper } from "../../../../plugin-api/ui"
 import { NO_FIGURE, PLACE_OFFSET, slideFigureOf } from "../../../base"
 import { modPressed, usePlacesOnRelease } from "../../../base/ui"
 import { initialScaleOf } from "../actions"
@@ -139,7 +139,7 @@ export function useSlidePointer({
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || stage.pans) return
     const target = e.target as Element
-    if (target.closest("[data-bar], textarea")) return
+    if (target.closest("[data-bar]") || isEditable(target)) return
     e.currentTarget.focus({ preventScroll: true }) // 消すキーは、このビューが焦点を持つ間に効く
     const at = paperAt(e)
     if (!at) return

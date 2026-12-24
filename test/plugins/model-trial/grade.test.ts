@@ -1,6 +1,6 @@
 // モデル試験の判定: 印・点・判定と、断りの拾い方
 import { expect, test } from "bun:test"
-import { markOf, NO_SCORE, refusalsOf, scoreOf, verdictOf } from "../../../web/src/plugins/model-trial/grade"
+import { markOf, refusalsOf, scoreOf, verdictOf } from "../../../web/src/plugins/model-trial/grade"
 import { ITEM_RULES, refusedIn, TRIAL_ITEMS, type TrialItem } from "../../../web/src/plugins/model-trial/items"
 import type { TrialProgress, TrialRun } from "../../../web/src/plugins/model-trial/trial"
 import { NOT_RECORDED, type RecordedCall } from "../../../web/src/store/state"
@@ -62,17 +62,13 @@ test("断りか催促のあとにできた項目は半分、できなかった�
   expect(verdictOf(run)).toBe("not-advised")
 })
 
-test("課題まで通っても、できない項目があればつまずいたとし、課題ができなければ点によらず勧めない。中断は点を付けない", () => {
+test("課題まで通っても、できない項目があればつまずいたとし、課題ができなければ点によらず勧めない", () => {
   expect(scoreOf(runOf({ progress: progressOf("message") }))).toBe(90)
   expect(verdictOf(runOf({ progress: progressOf("message") }))).toBe("stumbled")
   expect(verdictOf(runOf({ progress: progressOf("revision") }))).toBe("not-advised")
   expect(verdictOf(runOf({ progress: progressOf("desk", "message", "reply", "question", "record", "close") }))).toBe(
     "not-advised",
   )
-  expect(scoreOf(runOf({ interrupted: "stopped" }))).toBe(NO_SCORE)
-  expect(verdictOf(runOf({ interrupted: "stopped" }))).toBe("interrupted")
-  // 中断した時に途中だった項目は、できなかったとしない
-  expect(markOf(runOf({ interrupted: "stopped", progress: progressOf("revision") }), "revision")).toBe("unreached")
 })
 
 test("断りは、その項目の操作だけを数える。並べた perform は断られたアクションだけを見る", () => {

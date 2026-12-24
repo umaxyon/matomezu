@@ -566,6 +566,42 @@ test.describe("スライドの操作", () => {
     await expect(items(page)).toHaveText("abcdef")
   })
 
+  test("文字枠を書き換えている間、文の中を押すと編集を続けたままキャレットが移り、ドラッグとダブルクリックで字を選べる。枠の外を押すと終わる", async ({
+    page,
+  }) => {
+    await openFirstBook(page)
+    await putTextAt(page, 200, 200)
+    await page.keyboard.type("hello world")
+    const editor = page.getByRole("textbox", { name: "文字枠", includeHidden: true })
+    await expect(editor).toBeFocused()
+    const box = (await editor.boundingBox())!
+    await page.mouse.click(box.x + box.width * 0.35, box.y + box.height / 2)
+    await expect(editor).toBeFocused()
+    await page.keyboard.type("X")
+    await expect(editor).not.toHaveText("hello worldX")
+    await expect(editor).toContainText("X")
+    const afterClick = (await editor.boundingBox())!
+    await page.mouse.move(afterClick.x + 4, afterClick.y + afterClick.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(afterClick.x + afterClick.width * 0.45, afterClick.y + afterClick.height / 2, { steps: 6 })
+    await page.mouse.up()
+    await expect(editor).toBeFocused()
+    await page.keyboard.type("Q")
+    await expect(editor).toContainText("Q")
+    await expect(editor).not.toHaveText(/hello world/)
+    await editor.dblclick()
+    await expect(editor).toBeFocused()
+    await page.keyboard.type("Z")
+    await expect(editor).toContainText("Z")
+    const origin = await onPaper(page, 0, 0)
+    const z = (await paper(page).boundingBox())!.width / WIDE_WIDTH
+    await page.mouse.click(origin.x + 40 * z, origin.y + 40 * z)
+    await expect(editor).toHaveCount(0)
+    await expect(items(page).first()).toContainText("Z")
+    await page.keyboard.press("ControlOrMeta+z")
+    await expect(items(page)).toHaveCount(0)
+  })
+
   test("文字枠のバーに角度の入力は無く、「水平に戻す」は角度が付くと押せて、押すと真正面に戻る。楕円も同じで、直線には角度の入力がある", async ({
     page,
   }) => {
