@@ -65,6 +65,29 @@ func TestReadDatabaseSettingsRestrictsFile(t *testing.T) {
 	wantPerm(t, path, 0o600)
 }
 
+// database.json がリンクなら、その先は利用者が置いた別の物なので変えない
+func TestReadDatabaseSettingsKeepsLinkTarget(t *testing.T) {
+	dir := t.TempDir()
+	h, err := Open(filepath.Join(dir, "vault"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(dir, "shared.json")
+	if err := os.WriteFile(target, []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(target, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, h.DatabaseSettingsPath()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.ReadDatabaseSettings(); err != nil {
+		t.Fatal(err)
+	}
+	wantPerm(t, target, 0o644)
+}
+
 func openDir(t *testing.T, dir string) {
 	t.Helper()
 	if err := os.Mkdir(dir, 0o700); err != nil {

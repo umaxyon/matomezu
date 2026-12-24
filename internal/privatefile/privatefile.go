@@ -11,7 +11,7 @@ import (
 // 権限を付けて作れないときは、ふつうのファイルを作る（守れなければ困る物は、使う側で確かめる）
 func Create(path string) error { return create(path) }
 
-// Restrict は、在るファイル path を、ほかの利用者が触れないように直す（リンクなら、その先を直す）。
+// Restrict は、在る path（ファイルかフォルダ。Windows ではファイルだけ）を、ほかの利用者が触れないように直す（リンクなら、その先を直す）。
 // Linux と macOS では、本人の分を変えない。Windows では、許可の表を、作るときと同じ物に置き換える。
 // ファイルごとの権限を付けられない置き場では、変えないか、誤りを返す
 func Restrict(path string) error { return restrict(path) }

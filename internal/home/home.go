@@ -58,22 +58,28 @@ type Home struct {
 
 // Open はフォルダを本人だけが読み書きできる権限で作り、開く。
 // 在れば、既定の場所の物だけ本人だけに直す（Linux と macOS。直せなくても開く）。EnvHome で選ばれた在るフォルダは、ほかの物も入っていることがあるので変えない。
-// Windows の既定の場所は、許可をホームから継がせる（本人だけに絞ると、ほかの OS 利用者として動く AI のプログラムのサンドボックスから使えなくなる）
+// Windows でホームの下に作る物は、許可をホームから継がせる（本人だけに絞ると、ほかの OS 利用者として動く AI のプログラムのサンドボックスから使えなくなる）
 func Open(dir string) (*Home, error) {
-	def, err := defaultDir()
-	isDefault := err == nil && dir == def
-	if isDefault && runtime.GOOS == "windows" {
-		err = os.MkdirAll(dir, 0o700)
-	} else {
-		err = privatefile.CreateDir(dir)
+	create := privatefile.CreateDir
+	if runtime.GOOS == "windows" && inUserHome(dir) {
+		create = func(dir string) error { return os.MkdirAll(dir, 0o700) }
 	}
-	if err != nil {
+	if err := create(dir); err != nil {
 		return nil, err
 	}
-	if isDefault {
+	if def, err := defaultDir(); err == nil && dir == def {
 		_ = privatefile.RestrictMine(dir)
 	}
 	return &Home{Dir: dir}, nil
+}
+
+func inUserHome(dir string) bool {
+	h, err := os.UserHomeDir()
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(h, dir)
+	return err == nil && filepath.IsLocal(rel)
 }
 
 // ErrRunning は、常駐がすでに立っていること
