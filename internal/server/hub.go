@@ -207,7 +207,7 @@ type Hub struct {
 	plugins                []*plugin.Bundle          // 足した追加プラグイン（plugins.go）
 	dropped                []droppedPlugin           // 立つときに読めずに外した追加プラグイン（plugin_problems.go）
 	unreadableOwners       map[string][]string       // 読めない物のフォルダの直下の物ごとの、読めない原因の定義のプラグイン（書庫を整えるたびに組む。plugin_problems.go）
-	startMigrated          []engine.Migrated         // 起動したときに版を移し替えたページとレコードの数（最初にデータを読んだ窓に 1 回だけ知らせる。TakeStartMigrated）
+	startMigrated          []engine.Migrated         // 起動したときに版を移し替えたページとレコードの数（最初にデータを読んだ利用者の窓に 1 回だけ知らせる。TakeStartMigrated）
 	recordsMigrated        []engine.Migrated         // 種類を伝えたときに版を移し替えたレコードの数（まだ窓への知らせに添えていない物。records.go の matchRecordVersions）
 	versionLines           []engine.Warning          // 今の定義と違う版で書いて使わないレコードの warning の 1 行ずつ（W042・W025。records.go の matchRecordVersions）
 	copyLines              []engine.Warning          // 移し替えられないページの写しを持つレコードの warning の 1 行ずつ（W043。records.go の matchPageCopies）
