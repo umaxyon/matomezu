@@ -167,11 +167,11 @@ function Occupied({ row }: { row: WorkroomRow }) {
           {row.branch !== NO_BRANCH ? (
             <>
               <dt>{t("Branch:")}</dt>
-              <dd>{row.branch}</dd>
+              <LongFact text={row.branch} />
             </>
           ) : null}
           <dt>{t("Model:")}</dt>
-          <dd>{row.model !== NO_MODEL ? modelText(row.model, row.effort) : ""}</dd>
+          <LongFact text={row.model !== NO_MODEL ? modelText(row.model, row.effort) : ""} />
           <dt>{t("Environment:")}</dt>
           <dd>{participant !== NO_OCCUPANT ? participant.env : ""}</dd>
           <AiUiFact aiUi={row.aiUi} />
@@ -232,6 +232,15 @@ function RefreshAskButton({ workroom, participant }: { workroom: string; partici
         <ClearIcon />
       </IconButton>
     </Tip>
+  )
+}
+
+// 長さを決められない事柄（ブランチ・モデル）。枠の高さは決まっているので行を増やさず、収まらなければ … で切り、乗せると全部を出す
+function LongFact({ text }: { text: string }) {
+  return (
+    <dd>
+      <OneLineText as="div" text={text} title={text} />
+    </dd>
   )
 }
 
