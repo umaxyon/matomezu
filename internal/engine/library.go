@@ -51,7 +51,7 @@ func (e *Engine) checked(bodies []json.RawMessage, check func(string) string, ou
 	return json.Unmarshal([]byte(check(string(b))), out)
 }
 
-// CheckLibrary は、フォルダの行の全部（書庫ホーム・ゴミ箱・フォルダ・ブック・バインダ）とページの行の id の全部 pages が木の決まりを守るかを確かめ、破れていれば warning（W030）の 1 行を、守っていれば空の文字列を返す
+// CheckLibrary は、フォルダの行の全部（書庫ホーム・ゴミ箱・フォルダ・ブック・バインダ）とページの行の id の全部 pages が木の決まりを守るかを確かめ、破れていれば warning（W030）の 1 行を、守っていればゼロ値を返す
 // （データには手を付けない）
 func (e *Engine) CheckLibrary(folders []json.RawMessage, pages []string) (line Warning, err error) {
 	keys := rowKeys(folders)

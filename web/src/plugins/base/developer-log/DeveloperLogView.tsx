@@ -7,10 +7,18 @@ import { useSettings } from "../../../ui/view-hooks"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { OneLineText } from "../text/OneLineText"
-import { clockText } from "../utils/shown-time"
 import styles from "./DeveloperLogView.module.css"
 import { useDeveloperLog } from "./hooks"
-import { ALL_PLUGINS, calledText, pluginsIn, pluginsOfCall, shownCalls, shownWarnings, targetText } from "./log"
+import {
+  ALL_PLUGINS,
+  calledText,
+  clockText,
+  pluginsIn,
+  pluginsOfCall,
+  shownCalls,
+  shownWarnings,
+  targetText,
+} from "./log"
 
 const OUTCOMES = { ok: "Call succeeded", refused: "Call refused", failed: "Call failed" } as const
 

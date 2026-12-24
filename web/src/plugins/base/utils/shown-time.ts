@@ -13,10 +13,6 @@ export const dateTimeText = (at: string, lang: string, timeZone?: string): strin
 export const timeText = (at: string, lang: string, timeZone?: string): string =>
   format(at, lang, { hour: "2-digit", minute: "2-digit", timeZone })
 
-// 秒までの時刻（02:03:04 など）
-export const clockText = (at: string, lang: string): string =>
-  format(at, lang, { hour: "2-digit", minute: "2-digit", second: "2-digit" })
-
 // 数（1,000・1.000 など）
 export const numberText = (n: number, lang: string): string => new Intl.NumberFormat(lang).format(n)
 

@@ -28,7 +28,7 @@ package server
 //	participant-calls {"participant", "at"} 参加者の最後に呼ばれた時刻（join_calls.go。30 秒以上あいたときだけ知らせる）
 //	participant-ready {"participant"} 参加者が準備中でなくなった（フックが参加を伝えた、または join で MCP がセッション id を運んだ。join_session.go）
 //	recorded-call {"record", "call"} 役 recorded-calls のレコード record の参加者が、MCP 公開ツールを呼び終えた（call はその呼び出しと結末。無ければ、レコードが無くなったので窓も消す。recorded_calls.go）
-//	developer-log {} 実行ログに呼び出しが足されたか、消された（developer_log.go。中身は GET /api/developer-log で読む。ビジターの窓には送らない）
+//	developer-log {} 実行ログに呼び出しが足されたか消されたか、窓の warning が変わった（入の間だけ。developer_log.go。中身は GET /api/developer-log で読む。ビジターの窓には送らない）
 //	tended-records {"records"} どこかの窓が進めているレコードの id の並びが変わった（そのときの全部。tending.go）
 //	participant-live {"participant", "model", "branch", "wake", "contextUse"} 参加者のモデル・ブランチ・起こす知らせの通り道・コンテキストの量（{"used", "aiScale"}）のどれかが変わった（そのときの全部。無い物は省く。join.go・model.go・context_use.go）
 //	touched   {"book", "at"} ブックに触れた時刻（開いた・変えた。touched.go）
