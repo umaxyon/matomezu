@@ -13,7 +13,7 @@ export function TitledArea({
   className,
   children,
 }: {
-  title: string
+  title: ReactNode
   actions?: ReactNode
   center?: ReactNode
   maximized: boolean
@@ -31,14 +31,14 @@ export function TitledArea({
             {actions}
           </>
         ) : (
-          <>
+          <div className={styles.row}>
             <div className={styles.side}>
               <h3 className={styles.title}>{title}</h3>
               {actions}
             </div>
             <div className={styles.center}>{center}</div>
             <div className={styles.side} />
-          </>
+          </div>
         )}
       </Band>
       {children}

@@ -2,6 +2,7 @@
 import { expect, type Page, test } from "./fixtures"
 import { aiPerform, joinInNewWorkroom, userPerform } from "./helpers/ai"
 import { readyToMail } from "./helpers/mail-hosts"
+import { addProject, boardEntered } from "./helpers/taskboard"
 
 function button(page: Page, name: string) {
   return page.getByRole("button", { name, exact: true }).first()
@@ -148,4 +149,47 @@ test("検索結果から木へ戻り、検索語を消しても続けて入力�
   await expect(field).toBeFocused()
   await page.keyboard.type("next")
   await expect(field).toHaveValue("next")
+})
+
+test("タスクボードの題と操作は収まらなければ二段になり、レーンだけ横に送れる", async ({ page }) => {
+  await addProject(page, { name: "ヘルプセンター" })
+  const board = page.locator("[data-board]").first()
+  await boardEntered(board)
+  const title = board.getByRole("heading", { name: "ヘルプセンター" })
+  const tabs = board.locator("[data-board-switch]")
+  const lanes = board.locator("[data-lane-max]")
+  const top = () => title.evaluate(el => el.getBoundingClientRect().top)
+  const line = () => tabs.evaluate(el => el.getBoundingClientRect().top)
+  await expect.poll(async () => (await line()) - (await top())).toBeGreaterThan(15)
+  const before = await title.boundingBox()
+  expect(before!.height).toBeLessThanOrEqual(18)
+  await lanes.evaluate(el => {
+    el.scrollLeft = el.scrollWidth
+  })
+  expect(await lanes.evaluate(el => el.scrollLeft)).toBeGreaterThan(0)
+  expect(await title.boundingBox()).toEqual(before)
+  expect(await board.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
+  const last = board.locator("[data-lane]").last()
+  await last.getByRole("button", { name: "最大化" }).click()
+  await expect(lanes).toHaveAttribute("data-lane-max", "true")
+  await expect(button(page, "参加者")).toBeHidden()
+  await last.getByRole("button", { name: "元の大きさに戻す" }).click()
+  await expect(button(page, "参加者")).toBeVisible()
+  for (const width of [768, 1280]) {
+    await page.setViewportSize({ width, height: width === 768 ? 1024 : 800 })
+    await expect.poll(async () => Math.abs((await line()) - (await top()))).toBeLessThan(4)
+  }
+})
+
+test("長いプロジェクト名でも操作を帯の中に残す", async ({ page }) => {
+  const name = "書庫と郵便箱の使い方を紹介するヘルプセンターの更新作業"
+  await addProject(page, { name })
+  const board = page.locator("[data-board]").first()
+  await boardEntered(board)
+  const title = board.getByRole("heading", { name })
+  await expect(title).toBeVisible()
+  expect((await title.boundingBox())!.height).toBeLessThanOrEqual(18)
+  await expect(button(page, "チケット追加")).toBeInViewport({ ratio: 1 })
+  await expect(button(page, "ストーリーマップ")).toBeInViewport({ ratio: 1 })
+  expect(await board.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
 })
