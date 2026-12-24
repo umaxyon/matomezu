@@ -653,6 +653,7 @@ test("matomezu/ui が出す名前", () => {
     "CopyButton",
     "CornerCount",
     "CrownIcon",
+    "DeveloperLogView",
     "Dialog",
     "DividerField",
     "DragGhost",

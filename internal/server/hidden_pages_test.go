@@ -220,13 +220,13 @@ func TestAnnotationsAreCheckedWhenAPageIsShownAgain(t *testing.T) {
 		h.applyWrites(plan, engine.Output{}, Perform{}, "", "")
 	}
 	// 隠したまま書き直しても、確かめ直さない
-	h.annotationWarnings = map[string][]string{"hidden": {"stale"}}
+	h.annotationWarnings = map[string][]engine.Warning{"hidden": {{Code: "stale"}}}
 	write(`{"kind":"page","id":"hidden","type":"t","title":"renamed","hidden":true}`)
-	if !slices.Contains(h.annotationWarnings["hidden"], "stale") {
+	if !slices.Contains(h.annotationWarnings["hidden"], engine.Warning{Code: "stale"}) {
 		t.Error("the annotations were checked again though the page stayed hidden")
 	}
 	write(`{"kind":"page","id":"hidden","type":"t","title":"hidden"}`)
-	if slices.Contains(h.annotationWarnings["hidden"], "stale") {
+	if slices.Contains(h.annotationWarnings["hidden"], engine.Warning{Code: "stale"}) {
 		t.Error("the annotations were not checked again after the page was shown again")
 	}
 }

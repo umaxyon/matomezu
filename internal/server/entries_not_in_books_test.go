@@ -92,7 +92,7 @@ func TestRowsNotInBooksGoToTheEngine(t *testing.T) {
 	_, hub := newServerOn(t, Options{}, entriesStore(t))
 	hub.mu.Lock()
 	defer hub.mu.Unlock()
-	if hub.libraryWarning != "" {
+	if hub.libraryWarning != (engine.Warning{}) {
 		t.Fatalf("library warning %q", hub.libraryWarning)
 	}
 	for page, want := range map[string]string{"h1": "h1", "g1": "g1", "n1a": "n1", "n1b": "n1", "p1": "", "s1": "", "t1": "", "tn1": "", "dt1": "", "none": "", "n1": ""} {

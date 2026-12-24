@@ -151,6 +151,11 @@ export function listedWorkroomsOf(catalog: CoreCatalog, settings: Settings): (ty
   return byRole(catalog, settings, "listed-workrooms") === "recent" ? "recent" : "all"
 }
 
+// 実行ログが入か: role が developer-log の項目の値が true（項目が無ければ入でない）
+export function developerLogOn(catalog: CoreCatalog, settings: Settings): boolean {
+  return byRole(catalog, settings, "developer-log") === true
+}
+
 // 常駐が新しい版を自分で確かめるか: role が update-check の項目の値が true（項目が無ければ確かめない）
 export function updateCheckOn(catalog: CoreCatalog, settings: Settings): boolean {
   return byRole(catalog, settings, "update-check") === true

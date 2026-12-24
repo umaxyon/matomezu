@@ -452,33 +452,170 @@ func TestALaterVisitorIsNotToldOfWhatMovedIntoAnUnshownBackyardWhileNoVisitorWas
 	}
 }
 
-// 見せないバックヤードからゴミ箱か読めない物のフォルダへ移った物は、ビジターの窓に見せない（並びからも除く）
-func TestAVisitorDoesNotSeeWhatLeftAnUnshownBackyard(t *testing.T) {
+// ゴミ箱とその中の物は、どこから捨てた物でもビジターの窓に見せない。見せないバックヤードかゴミ箱から、読めない物のフォルダへ移った物も見せない（並びからも除く）
+func TestAVisitorDoesNotSeeTheTrashNorWhatLeftAnUnshownPlace(t *testing.T) {
 	t.Parallel()
 	h := emptyHub(t)
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.folders["hidden-yard"] = newFolderRow(json.RawMessage(`{"folderRole":"backyard","id":"hidden-yard","backyard":"@someone/else:secret","lineup":[]}`), 1)
 	h.folders[storage.TrashID] = newFolderRow(json.RawMessage(`{"folderRole":"trash","id":"`+storage.TrashID+`","lineup":[`+
-		`{"kind":"book","id":"secret-book","trashed":"t","from":["hidden-yard"]},{"kind":"book","id":"open-book","trashed":"t","from":["`+storage.HomeID+`"]}]}`), 1)
+		`{"kind":"book","id":"secret-book","trashed":"t","from":["hidden-yard"]},{"kind":"book","id":"thrown-book","trashed":"t","from":["`+storage.HomeID+`"]}]}`), 1)
 	h.folders[storage.UnreadableID] = newFolderRow(json.RawMessage(`{"folderRole":"unreadable","id":"`+storage.UnreadableID+`","lineup":[`+
-		`{"entry":{"kind":"book","id":"lost-book","workKey":{"subject":"s","id":"r"}},"from":["hidden-yard"],"after":"none","code":"W027","moved":"t"}]}`), 1)
-	for _, id := range []string{"secret-book", "open-book"} {
+		`{"entry":{"kind":"book","id":"lost-book","workKey":{"subject":"s","id":"r"}},"from":["hidden-yard"],"after":"none","code":"W027","moved":"t"},`+
+		`{"entry":{"kind":"book","id":"lost-thrown","trashed":"t","from":["`+storage.HomeID+`"]},"from":["`+storage.TrashID+`"],"after":"none","code":"W027","moved":"t"},`+
+		`{"entry":{"kind":"book","id":"lost-open"},"from":["`+storage.HomeID+`"],"after":"none","code":"W027","moved":"t"}]}`), 1)
+	for id, at := range map[string]string{
+		"secret-book": storage.TrashID, "thrown-book": storage.TrashID,
+		"lost-book": storage.UnreadableID, "lost-thrown": storage.UnreadableID, "lost-open": storage.UnreadableID,
+	} {
 		h.folders[id] = newFolderRow(json.RawMessage(`{"folderRole":"book","id":"`+id+`","lineup":[]}`), 1)
-		h.places[id] = storage.TrashID
+		h.places[id] = at
 	}
 	if err := h.loadVisitorShown(); err != nil {
 		t.Fatal(err)
 	}
 	_, folders := h.tables()
 	data, _ := json.Marshal(h.forVisitor(map[string]any{"folders": folders}, visitorDataKeys))
-	for _, hidden := range []string{"secret-book", "lost-book", "hidden-yard"} {
+	for _, hidden := range []string{"secret-book", "thrown-book", "lost-book", "lost-thrown", "hidden-yard", `"id":"` + storage.TrashID} {
 		if strings.Contains(string(data), hidden) {
 			t.Errorf("a visitor window got %s: %s", hidden, data)
 		}
 	}
-	if !strings.Contains(string(data), "open-book") {
-		t.Errorf("a visitor window did not get open-book: %s", data)
+	if !strings.Contains(string(data), "lost-open") {
+		t.Errorf("a visitor window did not get lost-open: %s", data)
+	}
+}
+
+// ブックを捨てると、開いているビジターの窓に、ブックの行も中のページも消した知らせが届き、戻すと、どちらの行もまた届く
+func TestAVisitorWindowLosesATrashedBookAndGetsItBack(t *testing.T) {
+	t.Parallel()
+	hub, _, c := bulkHub(t)
+	v := hub.JoinVisitor("k")
+	cleanup(t, func() { hub.Leave(v) })
+	<-v.ch // hello
+	hub.mu.Lock()
+	pages, folders := hub.tables()
+	hub.forVisitor(map[string]any{"pages": pages, "folders": folders}, visitorDataKeys) // 窓が読み物を読んだ
+	inside := []string{}
+	for id := range hub.pages {
+		if slices.Contains(hub.foldersAbove(id), "b1") {
+			inside = append(inside, id)
+		}
+	}
+	hub.mu.Unlock()
+	if len(inside) == 0 {
+		t.Fatal("the book has no page: the test checks nothing")
+	}
+	type rowOf struct {
+		ID      string
+		Removed bool
+		Page    json.RawMessage
+		Folder  json.RawMessage
+	}
+	perform := func(action, args string) map[string]rowOf {
+		t.Helper()
+		if done, err := hub.Perform(Perform{Actions: []engine.BulkAction{step(action, args, nil)}, Client: c.id}); err != nil || !done.OK {
+			t.Fatalf("%s = %+v, %v", action, done, err)
+		}
+		got := drained(&client{conn: v})
+		if len(got) != 1 || got[0].name != "changed" {
+			t.Fatalf("after %s a visitor window got %v", action, got)
+		}
+		var changed struct{ Pages, Folders []rowOf }
+		if err := json.Unmarshal(got[0].data, &changed); err != nil {
+			t.Fatal(err)
+		}
+		rows := map[string]rowOf{}
+		for _, r := range slices.Concat(changed.Pages, changed.Folders) {
+			rows[r.ID] = r
+		}
+		if strings.Contains(string(got[0].data), `"version":null`) {
+			t.Errorf("after %s a visitor window got a row the screen cannot read: %s", action, got[0].data)
+		}
+		if _, told := rows[storage.TrashID]; told {
+			t.Errorf("after %s a visitor window was told of the trash: %s", action, got[0].data)
+		}
+		return rows
+	}
+	thrown := perform("@matomezu/base:entry-trash", `{"entry":"b1"}`)
+	for _, id := range append([]string{"b1"}, inside...) {
+		if !thrown[id].Removed {
+			t.Errorf("after trashing, a visitor window was not told that %s is gone: %+v", id, thrown)
+		}
+	}
+	back := perform("@matomezu/base:entry-restore", `{"entry":"b1"}`)
+	if back["b1"].Folder == nil {
+		t.Errorf("after restoring, a visitor window did not get the book: %+v", back)
+	}
+	for _, id := range inside {
+		if back[id].Page == nil {
+			t.Errorf("after restoring, a visitor window did not get %s: %+v", id, back)
+		}
+	}
+}
+
+// フォルダごと捨てて戻したブックは、捨てたあとに来たビジターの窓に、触った時刻も届く
+func TestAVisitorWindowGetsTheTouchedTimeOfABookThatCameBackInsideAFolder(t *testing.T) {
+	t.Parallel()
+	hub, _, _ := bulkHub(t)
+	perform := func(action, args string) json.RawMessage {
+		t.Helper()
+		done, err := hub.Perform(performOne(action, json.RawMessage(args), nil))
+		if err != nil || !done.OK {
+			t.Fatalf("%s = %+v, %v", action, done, err)
+		}
+		return done.Result
+	}
+	var made struct{ Folder string }
+	if err := json.Unmarshal(perform("@matomezu/base:folder-create", `{"title":"F","into":"`+storage.HomeID+`"}`), &made); err != nil || made.Folder == "" {
+		t.Fatalf("folder-create = %+v, %v", made, err)
+	}
+	perform("@matomezu/base:entry-move", `{"entry":"b1","into":"`+made.Folder+`"}`)
+	hub.mu.Lock()
+	hub.touch("b1", "9")
+	hub.mu.Unlock()
+	perform("@matomezu/base:entry-trash", `{"entry":"`+made.Folder+`"}`)
+	v := hub.JoinVisitor("k")
+	cleanup(t, func() { hub.Leave(v) })
+	perform("@matomezu/base:entry-restore", `{"entry":"`+made.Folder+`"}`)
+	for {
+		select {
+		case e := <-v.ch:
+			if e.name == "touched" && strings.Contains(string(e.data), `"b1"`) {
+				return
+			}
+		default:
+			t.Fatal("a visitor window did not get the touched time of b1")
+		}
+	}
+}
+
+// 捨てたページだけが指す画像は、捨てる前にビジターに返した物でも、ビジターに返さない
+func TestAVisitorDoesNotGetTheImageOfATrashedPage(t *testing.T) {
+	t.Parallel()
+	_, h := joinWorld(t, joinStore(t))
+	put, err := h.ImportAsset(rasterBytes(t, "png", 6, 3))
+	if err != nil {
+		t.Fatal(err)
+	}
+	args, _ := json.Marshal(map[string]any{"folder": imagesFolder(t, h), "type": "@matomezu/image:image", "title": "a", "fields": map[string]any{"asset": put.Asset, "width": put.Width, "height": put.Height}})
+	out, err := h.Perform(performOne("@matomezu/base:page-create", args, nil))
+	if err != nil || !out.OK {
+		t.Fatalf("page-create: %v %+v", err, out)
+	}
+	var made struct{ Page string }
+	if err := json.Unmarshal(out.Result, &made); err != nil {
+		t.Fatal(err)
+	}
+	if seen, err := h.VisitorSeesAsset(put.Asset); err != nil || !seen {
+		t.Fatalf("before trashing, a visitor sees the image = %v, %v", seen, err)
+	}
+	if done, err := h.Perform(Perform{Actions: []engine.BulkAction{step("@matomezu/base:entry-trash", `{"entry":"`+made.Page+`"}`, nil)}}); err != nil || !done.OK {
+		t.Fatalf("entry-trash: %v %+v", err, done)
+	}
+	if seen, err := h.VisitorSeesAsset(put.Asset); err != nil || seen {
+		t.Fatalf("after trashing, a visitor sees the image = %v, %v", seen, err)
 	}
 }
 

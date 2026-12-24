@@ -15,6 +15,7 @@ import type {
   BrowserCode,
   BrowserListed,
   DeniedCall,
+  DeveloperLog,
   EnabledPlugin,
   HostPeers,
   HostStatus,
@@ -487,6 +488,29 @@ export const RecordAnnotationsSchema = z.object({ recordAnnotations: z.unknown()
 export const BookAnnotationsSchema = z.object({ bookAnnotations: z.record(z.string(), z.unknown()) })
 // 版を上げる頼みの答え（ok が偽なら、上げられないか、もう上げている）と、最後に版を上げたときの出力
 export const RUN_UPDATE_ANSWER = z.object({ ok: z.boolean() })
+// 実行ログ（常駐の developer_log.go）
+export const DeveloperLogSchema = z.object({
+  on: z.boolean(),
+  epoch: z.number(),
+  calls: z.array(
+    z.object({
+      seq: z.number().int(),
+      time: z.string(),
+      tool: z.string(),
+      read: z.string().optional(),
+      actions: z.array(z.object({ action: z.string(), on: z.record(z.string(), z.unknown()).optional() })).default([]),
+      outcome: z.enum(["ok", "refused", "failed"]),
+      reason: z.string().optional(),
+      detail: z.string().optional(),
+      at: z.number().int().optional(),
+      workroom: z.string().optional(),
+      permission: z.string().optional(),
+      args: z.string().optional(),
+      argsCut: z.boolean().optional(),
+    }),
+  ),
+  warnings: z.array(z.object({ code: z.string(), plugin: z.string(), text: z.string() })),
+}) satisfies z.ZodType<DeveloperLog>
 // バックアップの一覧と設定（常駐の backup.go の BackupList）、設定を変えた答え、リストアを頼んだ答え
 export const BackupListSchema = z.object({
   database: z.string(),

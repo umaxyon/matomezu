@@ -131,7 +131,7 @@ func TestUnreadableThingsMoveToTheUnreadableFolderAtStart(t *testing.T) {
 	if got := lock("p1"); !strings.Contains(got, `"reason":"no-page"`) {
 		t.Fatalf("perform on a moved page = %s", got)
 	}
-	warnings := h.Warnings()
+	warnings := warningTexts(h)
 	if !slices.ContainsFunc(warnings, func(w string) bool { return strings.Contains(w, "W032") && strings.Contains(w, "(W027 x 1, W028 x 1)") }) ||
 		slices.ContainsFunc(warnings, func(w string) bool { return strings.HasPrefix(w, "W027") || strings.HasPrefix(w, "W028") }) {
 		t.Fatalf("warnings = %v", warnings)
@@ -212,8 +212,8 @@ func TestAPurgedUnreadableBookDoesNotComeBack(t *testing.T) {
 	if r, err := h.store.Record("@matomezu/base:answer-sheet", "s1"); err != nil || r != nil {
 		t.Fatalf("the answer sheet bound to d1 = %v %v", r, err)
 	}
-	if rowOf(h, "p1") == nil || len(unreadableRefs(t, h)) != 0 || slices.ContainsFunc(h.Warnings(), func(w string) bool { return strings.Contains(w, "W032") }) {
-		t.Fatalf("after purging: p1 %s, unreadable %v, warnings %v", rowOf(h, "p1"), unreadableRefs(t, h), h.Warnings())
+	if rowOf(h, "p1") == nil || len(unreadableRefs(t, h)) != 0 || slices.ContainsFunc(warningTexts(h), func(w string) bool { return strings.Contains(w, "W032") }) {
+		t.Fatalf("after purging: p1 %s, unreadable %v, warnings %v", rowOf(h, "p1"), unreadableRefs(t, h), warningTexts(h))
 	}
 	s.Close()
 	h.CloseAll()
@@ -254,8 +254,8 @@ func TestPurgingAReadableBookKeepsThePagesAMovedBookShares(t *testing.T) {
 		t.Fatalf("the unreadable folder = %v", got)
 	}
 	// 移ったブックが分け合う行を持っていても、書庫の木の決まりは破れない（読めない物のフォルダの中の物が持つ行は数えない）
-	if slices.ContainsFunc(h.Warnings(), func(l string) bool { return strings.HasPrefix(l, "W030") }) {
-		t.Fatalf("the warnings have W030: %v", h.Warnings())
+	if slices.ContainsFunc(warningTexts(h), func(l string) bool { return strings.HasPrefix(l, "W030") }) {
+		t.Fatalf("the warnings have W030: %v", warningTexts(h))
 	}
 	perform := func(action, args string) string {
 		_, got := postPerform(t, s.URL, `{"action":"@matomezu/base:`+action+`","args":`+args+`,"lang":"ja","now":"2026-10-29T00:00:00.000Z"}`)
@@ -402,8 +402,8 @@ func TestAnUnreadableBookLeftInTheLibraryIsHiddenFromAI(t *testing.T) {
 	if _, got := send(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:page-lock","args":{},"on":{"page":"p2"}}`, ai); !strings.Contains(got, `"reason":"no-page"`) {
 		t.Fatalf("page-lock p2 = %s", got)
 	}
-	if !slices.ContainsFunc(h.Warnings(), func(l string) bool { return strings.HasPrefix(l, "W027") && strings.Contains(l, "f1") }) {
-		t.Fatalf("the warnings = %v", h.Warnings())
+	if !slices.ContainsFunc(warningTexts(h), func(l string) bool { return strings.HasPrefix(l, "W027") && strings.Contains(l, "f1") }) {
+		t.Fatalf("the warnings = %v", warningTexts(h))
 	}
 }
 
@@ -432,10 +432,10 @@ func TestAFailedSettleIsAWarningUntilItSucceeds(t *testing.T) {
 	}
 	s, h := newServerOn(t, Options{}, store)
 	failed := func() []string {
-		return slices.DeleteFunc(h.Warnings(), func(l string) bool { return !strings.HasPrefix(l, "W033") })
+		return slices.DeleteFunc(warningTexts(h), func(l string) bool { return !strings.HasPrefix(l, "W033") })
 	}
 	if got := failed(); len(got) != 1 || !strings.Contains(got[0], "the unreadable folder does not fit its shape") {
-		t.Fatalf("the warnings = %v", h.Warnings())
+		t.Fatalf("the warnings = %v", warningTexts(h))
 	}
 	if _, body := get(t, s.URL+"/api/ai/catalog", "secret"); !strings.Contains(body, "W033") {
 		t.Fatalf("actions = %s", body)
@@ -475,8 +475,8 @@ func TestAFailedSettleWithAnUnreadableBookLeftRefusesActionsOnTheLibrary(t *test
 		t.Fatal(err)
 	}
 	s, h := newServerOn(t, Options{}, store)
-	if !slices.ContainsFunc(h.Warnings(), func(l string) bool { return strings.HasPrefix(l, "W033") }) {
-		t.Fatalf("the warnings = %v", h.Warnings())
+	if !slices.ContainsFunc(warningTexts(h), func(l string) bool { return strings.HasPrefix(l, "W033") }) {
+		t.Fatalf("the warnings = %v", warningTexts(h))
 	}
 	ai := writerAI(t, s.URL)
 	if _, got := send(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:folder-create","args":{"title":"失敗の間の所","into":"library-home"}}`, ai); !strings.Contains(got, `"reason":"refused"`) {
@@ -520,7 +520,7 @@ func TestTheScreenDisablesThePluginsItCouldNotAdd(t *testing.T) {
 	if _, got := send(t, "POST", s.URL+"/api/screen-plugins/disable", `{"plugins":[{"id":"ex2","reason":"E331 x"}]}`, nil); got != `{"ok":true}` {
 		t.Fatalf("disable = %s", got)
 	}
-	if got := strings.Join(h.Warnings(), "\n"); !strings.Contains(got, "W037 ex2: added plugin: the user turned it on, but it could not be assembled, so matomezu turned it off (E331 x)") {
+	if got := strings.Join(warningTexts(h), "\n"); !strings.Contains(got, "W037 ex2: added plugin: the user turned it on, but it could not be assembled, so matomezu turned it off (E331 x)") {
 		t.Fatalf("warnings after disabling ex2 = %s", got)
 	}
 	if on, ids := pluginStates(h), enabledIDs(t, h); len(on) != 1 || on["ex2"] || len(ids) != 0 {
@@ -697,30 +697,45 @@ func TestMovedCountsSplitByTheirOwners(t *testing.T) {
 	}
 }
 
-// 起動したときに版を移し替えた数は、知らせにつないだ窓（client を添えた読み）の最初の 1 回にだけ渡す。裏窓など client の無い読みは取らない
-func TestTheStartMigrationIsToldOnceToTheFirstConnectedWindow(t *testing.T) {
+// 起動したときに版を移し替えた数は、知らせにつないだ利用者の窓（client を添えた読み）の最初の 1 回にだけ渡す。裏窓など client の無い読みと、ビジターの窓の読みは取らない
+func TestTheStartMigrationIsToldOnceToTheFirstConnectedUserWindow(t *testing.T) {
 	t.Parallel()
 	store, err := storage.OpenSQLite(filepath.Join(t.TempDir(), "data.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	cleanup(t, func() { store.Close() })
-	s, hub := newServerOn(t, Options{}, store)
+	cookies := NewScreenCookies(nil, nil)
+	s, hub := newServerOn(t, Options{Cookies: cookies}, store)
 	hub.mu.Lock()
 	hub.startMigrated = []engine.Migrated{{Plugin: "@matomezu/box", Pages: 2}}
 	hub.mu.Unlock()
 	mine := hub.Join(hashOf(strings.SplitN(testCookie(s.URL), "=", 2)[1]))
 	cleanup(t, func() { hub.Leave(mine.conn) })
-	cookie := map[string]string{"Cookie": testCookie(s.URL)}
-	read := func(path string) string {
-		_, body := send(t, "GET", s.URL+path, "", cookie)
+	code, _ := cookies.NewBrowserCode()
+	secret, _ := cookies.RedeemBrowserCode(code, Visit{})
+	visitor := hub.JoinVisitor(hashOf(secret))
+	cleanup(t, func() { hub.Leave(visitor) })
+	readWith := func(cookie, path string) string {
+		t.Helper()
+		status, body := send(t, "GET", s.URL+path, "", map[string]string{"Cookie": cookie})
+		if status != 200 {
+			t.Fatalf("%s = %d %s", path, status, body)
+		}
 		return body
+	}
+	read := func(path string) string {
+		t.Helper()
+		return readWith(testCookie(s.URL), path)
 	}
 	if got := read("/api/data"); strings.Contains(got, `"migrated"`) {
 		t.Fatalf("a read without a window took it: %s", got)
 	}
+	if got := readWith(strings.Split(testCookie(s.URL), "=")[0]+"="+secret, "/api/data?client="+visitor.id); strings.Contains(got, `"migrated"`) {
+		t.Fatalf("a visitor window got it: %s", got)
+	}
 	if got := read("/api/data?client=" + mine.id); !strings.Contains(got, `"migrated":[{"plugin":"@matomezu/box","pages":2}]`) {
-		t.Fatalf("the first window did not get it: %.300s", got)
+		t.Fatalf("the first user window did not get it: %.300s", got)
 	}
 	if got := read("/api/data?client=" + mine.id); strings.Contains(got, `"migrated"`) {
 		t.Fatalf("told twice: %s", got)

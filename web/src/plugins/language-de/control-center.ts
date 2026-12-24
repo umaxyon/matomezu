@@ -17,6 +17,8 @@ export const DE_CONTROL_CENTER = {
   "@matomezu/control-center:Show mailbox": "Postfach anzeigen",
   "@matomezu/control-center:Show library": "Bibliothek anzeigen",
   "@matomezu/control-center:Show projects": "Projekte anzeigen",
+  "@matomezu/control-center:Execution log": "Ausführungsprotokoll",
+  "@matomezu/control-center:Show execution log": "Ausführungsprotokoll anzeigen",
   "@matomezu/control-center:Open mailbox in control center": "Postfach im Kontrollzentrum öffnen",
   "@matomezu/control-center:Open library in control center": "Bibliothek im Kontrollzentrum öffnen",
   "@matomezu/control-center:Open projects in control center": "Projekte im Kontrollzentrum öffnen",

@@ -15,6 +15,7 @@ import {
 } from "../base/ui"
 import { CONTROL_CENTER_PLUGIN } from "."
 import {
+  DEVELOPER_LOG_AREA_SHOW,
   LIBRARY_AREA_GO,
   LIBRARY_AREA_SHOW,
   MAILBOX_AREA_GO,
@@ -22,7 +23,7 @@ import {
   PROJECTS_AREA_GO,
   PROJECTS_AREA_SHOW,
 } from "./content-areas"
-import { LibraryArea, MailboxArea, ProjectsArea } from "./content-areas/ui"
+import { DeveloperLogArea, LibraryArea, MailboxArea, ProjectsArea } from "./content-areas/ui"
 import {
   ADMIN_SET_DIALOG,
   CONTROL_CENTER_SCREEN,
@@ -31,7 +32,7 @@ import {
   WORKROOM_LEAVE_DIALOG,
   WORKROOM_PALETTE_DIALOG,
 } from "./control-center"
-import { LibraryIcon, MailIcon, ProjectIcon, SearchIcon } from "./icons"
+import { DeveloperLogIcon, LibraryIcon, MailIcon, ProjectIcon, SearchIcon } from "./icons"
 import { kit } from "./kit"
 import type { RowOccupancy } from "./participants"
 import { ParticipantListView } from "./participants/ui"
@@ -39,6 +40,7 @@ import { ControlCenterScreen, UserPanel } from "./screen/ui"
 import {
   CONTENT_AREA_TILE,
   CONTENT_AREAS,
+  DEVELOPER_LOG_AREA,
   FOOTER_FRAMES,
   LIBRARY_AREA,
   MAILBOX_AREA,
@@ -153,6 +155,18 @@ const MAILBOX_AREA_WIDGET = defineWidget({
   view: MailboxArea,
 })
 
+const DEVELOPER_LOG_AREA_WIDGET = defineWidget({
+  id: DEVELOPER_LOG_AREA,
+  title: kit.message("Execution log"),
+  slots: [CONTENT_AREAS],
+  [CONTENT_AREA_TILE]: {
+    title: kit.message("Execution log"),
+    icon: <DeveloperLogIcon />,
+    command: DEVELOPER_LOG_AREA_SHOW.id,
+  },
+  view: DeveloperLogArea,
+})
+
 // スロット content-areas に置く物の、利用者パネルのボタンの名前（文言の鍵）と絵。ボタンは、次のどれか 1 つ:
 // - コンテンツエリアに画面を出す（ウィジェットのビューが画面）。footer はフッタフレームに出すウィジェット（スロット footer-frames に置いた物の id。書かなければフッタフレームを出さず、コンテンツエリアの全部を使う）。
 //   dialog（引数を取らないダイアログの id）を書けば、ボタンは画面を替えずにそのダイアログを開く（何をどこに出すかをダイアログで選んでから画面を替える物。画面はコマンドや戻るで出る）
@@ -179,6 +193,7 @@ export const CONTROL_CENTER_UI = definePluginUi(CONTROL_CENTER_PLUGIN, {
     PROJECTS_AREA_WIDGET,
     LIBRARY_AREA_WIDGET,
     MAILBOX_AREA_WIDGET,
+    DEVELOPER_LOG_AREA_WIDGET,
     WORKROOM_FOOTER_WIDGET,
   ],
   // 利用者がパーツポジションで並べ替え・隠せるスロット
@@ -219,6 +234,7 @@ declare module "../../core/catalog" {
     "@matomezu/control-center:wide-search-tile": typeof WIDE_SEARCH_TILE_WIDGET
     "@matomezu/control-center:projects-area": typeof PROJECTS_AREA_WIDGET
     "@matomezu/control-center:library-area": typeof LIBRARY_AREA_WIDGET
+    "@matomezu/control-center:developer-log-area": typeof DEVELOPER_LOG_AREA_WIDGET
     "@matomezu/control-center:mailbox-area": typeof MAILBOX_AREA_WIDGET
     "@matomezu/control-center:workroom-footer": typeof WORKROOM_FOOTER_WIDGET
   }
