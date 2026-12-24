@@ -107,8 +107,8 @@ func (y *noteYard) bookOf(key json.RawMessage) string {
 	_ = json.Unmarshal(key, &want)
 	for _, ref := range y.lineup {
 		var e struct {
-			Kind    string `json:"kind"`
-			ID      string `json:"id"`
+			Kind    string                        `json:"kind"`
+			ID      string                        `json:"id"`
 			WorkKey *struct{ Subject, ID string } `json:"workKey"`
 		}
 		if json.Unmarshal(ref, &e) == nil && e.Kind == "book" && e.WorkKey != nil && *e.WorkKey == want {

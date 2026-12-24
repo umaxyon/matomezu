@@ -206,7 +206,7 @@ func (o Options) serveAsset(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(a.Bytes)
 }
 
-// dropUnusedAssets は、どのページ（ゴミ箱・読めない物のフォルダ・バックヤードの中も）からも、どの利用者の設定の値・レコード・アノテーションからも指されないアセットを消す（起動したときに 1 度。h.mu を持って呼ぶ）。
+// dropUnusedAssets は、どのページ（ゴミ箱・読めない物のフォルダ・バックヤードの中も）からも、どの利用者の設定の値・レコード・アノテーションからも指されないアセットと、どのレコードからも指されない運搬ファイルを消す（指される運搬ファイルの中の物が指すアセットは残す。起動したときに 1 度。h.mu を持って呼ぶ）。
 // 数えきれないとき（読めない物のフォルダに物が在る・書庫を整えられていない・答えられないページか値かレコードかアノテーションが在る・エンジンが答えない）は消さない
 func (h *Hub) dropUnusedAssets() {
 	if h.unreadableWarning != (engine.Warning{}) || h.settleWarning != (engine.Warning{}) {
@@ -222,9 +222,28 @@ func (h *Hub) dropUnusedAssets() {
 		fmt.Fprintln(os.Stderr, "the assets cannot be read:", err)
 		return
 	}
+	files, err := h.store.CarryFileAssets()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "the carry files cannot be read:", err)
+		return
+	}
 	kept := map[string]bool{}
 	for _, id := range used.IDs {
 		kept[id] = true
+	}
+	unusedFiles := []string{}
+	for file, assets := range files {
+		if !slices.Contains(used.CarryFiles, file) {
+			unusedFiles = append(unusedFiles, file)
+			continue
+		}
+		for _, id := range assets {
+			kept[id] = true
+		}
+	}
+	if err := h.store.RemoveCarryFiles(unusedFiles); err != nil {
+		fmt.Fprintln(os.Stderr, "the unused carry files cannot be removed:", err)
+		return
 	}
 	unused := slices.DeleteFunc(ids, func(id string) bool { return kept[id] })
 	if len(unused) == 0 {

@@ -18,4 +18,6 @@ export const IMAGE_ATTACH_MESSAGES = defineMessages({
   "The image": { en: "The image", ja: "画像" },
   "Adding…": { en: "Adding…", ja: "足しています…" },
   "Attach +": { en: "Attach +", ja: "添付＋" },
+  "Image file…": { en: "Image file…", ja: "画像ファイル…" },
+  "From the library…": { en: "From the library…", ja: "書庫の物…" },
 })
