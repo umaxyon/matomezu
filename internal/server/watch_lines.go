@@ -54,18 +54,23 @@ type WakeLimits struct {
 	Refresh  []string // この通り道が受けられるリフレッシュリクエストのやり方（aiwire.RefreshClear・RefreshCompact。refresh=...）
 }
 
-// shape は、行 line を 1 行の上限で改行で分けた文
-func (lim WakeLimits) shape(line string) string {
-	r := []rune(line)
-	if lim.MaxLine <= 0 || len(r) <= lim.MaxLine {
-		return line
+// shape は、知らせ text のうち 1 行の上限を超える行を、改行で分けた文。続きの行の頭には、知らせの頭にならない印を付ける（印も上限に数える。上限が印より短ければ 1 字ずつ）
+func (lim WakeLimits) shape(text string) string {
+	if lim.MaxLine <= 0 {
+		return text
 	}
 	var parts []string
-	for len(r) > lim.MaxLine {
-		parts = append(parts, string(r[:lim.MaxLine]))
-		r = r[lim.MaxLine:]
+	for line := range strings.SplitSeq(text, "\n") {
+		r := []rune(line)
+		head, width := "", lim.MaxLine
+		for len(r) > width {
+			parts = append(parts, head+string(r[:width]))
+			r = r[width:]
+			head, width = aiwire.NoHeadMark, max(lim.MaxLine-len(aiwire.NoHeadMark), 1)
+		}
+		parts = append(parts, head+string(r))
 	}
-	return strings.Join(append(parts, string(r)), "\n")
+	return strings.Join(parts, "\n")
 }
 
 // fits は、行 line が 1 回の知らせに入るか
