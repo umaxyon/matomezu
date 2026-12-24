@@ -1,0 +1,251 @@
+package main
+
+// Grok Build のアプリ（デスクトップ版）のコマンド（matomezu grok desktop ...）。端末の Grok のコマンドは clients_grok.go
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/umaxyon/matomezu/clients/agentio"
+	grokdesktop "github.com/umaxyon/matomezu/clients/grok/desktop"
+	grokprogram "github.com/umaxyon/matomezu/clients/grok/program"
+	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/mcp"
+)
+
+type grokDesktopCmd struct {
+	MCP   grokDesktopMCPCmd   `cmd:"" name:"mcp" help:"Serve the MCP tools for the Grok Build app."`
+	Hook  grokDesktopHookCmd  `cmd:"" hook:"" help:"The Grok Build app's hooks (the hook's JSON on stdin)."`
+	Watch grokDesktopWatchCmd `cmd:"" help:"Print a line when a notice waits for this conversation (the AI keeps it running)."`
+}
+
+type grokDesktopMCPCmd struct{}
+
+// Run は、アプリの MCP を出す。会話は、ツールを使う前のフックが、入力の形に出した引数に書き足す。
+// 起こす知らせの watch は会話の id だけを名乗るので、参加の送り先にも会話の id を添える（CallSession）
+func (grokDesktopMCPCmd) Run() error {
+	c := mcpCmd{
+		ai:       grokprogram.Title,
+		callArg:  mcp.CallArg{Name: grokprogram.CallArg, Missing: grokdesktop.CallArgMissing, Hint: grokdesktop.CallArgHint},
+		sessions: true, CallSession: true, AiUi: "desktop",
+	}
+	c.metaOwn = grokdesktop.CallOwn
+	return c.Run()
+}
+
+type grokDesktopHookCmd struct {
+	SessionStart grokDesktopSessionStartCmd `cmd:"" name:"session-start" help:"sessionStart: tell matomezu the conversation's model."`
+	Prompt       grokDesktopPromptCmd       `cmd:"" help:"beforeSubmitPrompt: tell matomezu the user talked."`
+	PreTool      grokDesktopPreToolCmd      `cmd:"" name:"pre-tool" help:"preToolUse: write the conversation into matomezu's calls, and look at the worktree of an edit."`
+	PostTool     grokDesktopPostToolCmd     `cmd:"" name:"post-tool" help:"postToolUse: hand the AI the texts that wait for it."`
+	Stop         grokDesktopStopCmd         `cmd:"" help:"stop: tell matomezu the turn ended, and keep it going when texts wait for the AI."`
+}
+
+// AfterApply は、端末の Grok が ~/.cursor/hooks.json の行を動かしたら、何も出さずに終える（端末の Grok には、自分のプラグインのフックがある）
+func (grokDesktopHookCmd) AfterApply() error {
+	if inGrok() {
+		os.Exit(0)
+	}
+	return nil
+}
+
+// desktopHooks は、アプリのフックが使う口（文の書き留めは、端末の Grok と同じ物を使う）
+type desktopHooks struct{ grokHooks }
+
+func liveDesktopHooks(part *aiwire.PartMismatch) desktopHooks {
+	// アプリの 1 つのプロセスがいくつもの会話を持つので、プロセス id は名乗らない
+	live := liveGrokHooks(part)
+	return desktopHooks{grokHooks{api: live.api, notes: live.notes, part: part, held: live.held}}
+}
+
+func stdinDesktopInput() grokdesktop.Input {
+	if st, err := os.Stdin.Stat(); err != nil || st.Mode()&os.ModeCharDevice != 0 {
+		return grokdesktop.Input{}
+	}
+	b, _ := io.ReadAll(io.LimitReader(os.Stdin, 16<<20))
+	return grokdesktop.ReadInput(b)
+}
+
+// input は、フック event の入力 in を、AI を問わないフックの入力に読み替える
+func (h desktopHooks) input(event string, in grokdesktop.Input) hookInput {
+	return hookInput{
+		SessionID: in.ConversationID, HookEventName: event, Model: in.ModelName(), Prompt: in.Prompt, ToolName: in.ToolName, ToolInput: in.ToolInput,
+		Cwd: in.Folder(), StopHookActive: in.Kept(), PartMismatch: h.part, JoinedMax: grokprogram.JoinedMax,
+	}
+}
+
+// talkSuffix は、利用者が話しかけた会話の印のファイルの名前の終わり（サブエージェントの親の会話を、ターンの id と見分ける）
+const talkSuffix = ".talk"
+
+func (h desktopHooks) remember(session string) {
+	if name := grokprogram.HeldFile(session); name != "" && h.held != "" {
+		_ = os.WriteFile(filepath.Join(h.held, name+talkSuffix), nil, 0o600)
+	}
+}
+
+func (h desktopHooks) known(session string) bool {
+	name := grokprogram.HeldFile(session)
+	if name == "" || h.held == "" {
+		return false
+	}
+	_, err := os.Stat(filepath.Join(h.held, name+talkSuffix))
+	return err == nil
+}
+
+// watchDue は、会話 session の AI に、起こす知らせの watch を動かすよう伝える文（要らなければ空）
+func (h desktopHooks) watchDue(session string) string {
+	if !askWatchDue(session, h.api(aiwire.WatchDuePath)).Due {
+		return ""
+	}
+	return aiwire.StartWatchText(grokdesktop.WatchCommand, grokdesktop.WatchHow)
+}
+
+func askWatchDue(session string, api hookAPI) (due aiwire.WatchDue) {
+	if api == nil || session == "" {
+		return due
+	}
+	body, _ := json.Marshal(map[string]string{"sessionId": session})
+	if got, err := api(body); err != nil || json.Unmarshal(got, &due) != nil {
+		return aiwire.WatchDue{}
+	}
+	return due
+}
+
+func (h desktopHooks) sessionStart(in grokdesktop.Input) []byte {
+	agentio.DropHeldTexts(h.held, heldFor)
+	sendSession(h.input("SessionStart", in), h.api("api/ai/model"))
+	return nil
+}
+
+// prompt は、話しかけのフックの答え（ターンの始まりを常駐に知らせ、AI に渡す文を添える）
+func (h desktopHooks) prompt(in grokdesktop.Input) []byte {
+	session := in.ConversationID
+	h.remember(session)
+	var out strings.Builder
+	talked(&out, h.input("UserPromptSubmit", in), h.notes(session), formatSplit, h.api("api/ai/talked"))
+	var split talkedSplit
+	_ = json.Unmarshal([]byte(out.String()), &split)
+	h.hold(session, split.Joined)
+	h.hold(session, split.ForAI)
+	h.hold(session, h.watchDue(session))
+	return grokdesktop.Inject(h.take(session))
+}
+
+// preTool は、ツールを使う前のフックの答え。ほかの AI が同じ worktree に居ることを伝える文は、この答えでは渡せないので書き留める
+func (h desktopHooks) preTool(in grokdesktop.Input) []byte {
+	parent := in.ParentOfTool(h.known)
+	if in.MatomezuCall() {
+		if parent != "" && in.Joins() {
+			return grokdesktop.DenyCall(mcp.SubagentJoinText)
+		}
+		return grokdesktop.AddCall(in, parent)
+	}
+	if paths := in.EditPaths(); len(paths) > 0 {
+		hook := h.input("PreToolUse", in)
+		if parent != "" {
+			hook.SessionID, hook.AgentID = parent, in.ConversationID
+		}
+		h.hold(in.ConversationID, worktreeEditNotice(hook, paths, h.api("api/ai/worktree-edit")))
+	}
+	return nil
+}
+
+func (h desktopHooks) postTool(in grokdesktop.Input) []byte {
+	session := in.ConversationID
+	if in.ParentOfTool(h.known) == "" {
+		sendContextUse(h.input("PostToolUse", in), grokContextUse, h.api("api/ai/context-use"))
+		h.hold(session, h.watchDue(session))
+	}
+	return grokdesktop.Inject(h.take(session))
+}
+
+// stop は、ターンの終わりのフックの答え。続けさせてよい終わりに、AI に渡していない文か、AI がする事が残っていれば、1 度だけターンを続けさせる
+func (h desktopHooks) stop(in grokdesktop.Input) []byte {
+	hook := h.input("Stop", in)
+	sendContextUse(hook, grokContextUse, h.api("api/ai/context-use"))
+	if !in.Completed() || in.Kept() {
+		return nil
+	}
+	blockForHandoff(io.Discard, hook, h.api("api/ai/handoff-due"), func(_ io.Writer, reason string) { h.hold(in.ConversationID, reason) })
+	if text := h.take(in.ConversationID); text != "" {
+		return grokdesktop.KeepTurnGoing(text)
+	}
+	return nil
+}
+
+func answerDesktopHook(part *aiwire.PartMismatch, answer func(desktopHooks, grokdesktop.Input) []byte) error {
+	in := stdinDesktopInput()
+	if in.ConversationID == "" {
+		return nil
+	}
+	_, _ = os.Stdout.Write(answer(liveDesktopHooks(part), in))
+	return nil
+}
+
+type grokDesktopSessionStartCmd struct{}
+
+func (grokDesktopSessionStartCmd) Run() error {
+	return answerDesktopHook(nil, desktopHooks.sessionStart)
+}
+
+type grokDesktopPromptCmd struct{}
+
+func (grokDesktopPromptCmd) Run(call partCall) error {
+	return answerDesktopHook(call.newerPart(), desktopHooks.prompt)
+}
+
+type grokDesktopPreToolCmd struct{}
+
+func (grokDesktopPreToolCmd) Run() error { return answerDesktopHook(nil, desktopHooks.preTool) }
+
+type grokDesktopPostToolCmd struct{}
+
+func (grokDesktopPostToolCmd) Run() error { return answerDesktopHook(nil, desktopHooks.postTool) }
+
+type grokDesktopStopCmd struct{}
+
+func (grokDesktopStopCmd) Run() error { return answerDesktopHook(nil, desktopHooks.stop) }
+
+type grokDesktopWatchCmd struct{}
+
+// Run は、このコマンドを動かした会話に知らせがあるたびに、決まり文を 1 行書く（中身は、AI の次の呼び出しの結果で渡る）
+func (grokDesktopWatchCmd) Run() error {
+	session := os.Getenv(grokdesktop.ConversationEnv)
+	if session == "" {
+		return errors.New("only the AI in the Grok Build app can run this command: the conversation is not known here")
+	}
+	if askWatchDue(session, runningAPI(aiwire.WatchDuePath)).Reaches {
+		fmt.Println("The watch command of this conversation is already running.")
+		return nil
+	}
+	d := &wakingDeliverer{out: os.Stdout, most: grokdesktop.WatchMost}
+	return (&watchCmd{Session: session, Hand: d, Enough: d.enough}).Run()
+}
+
+// wakingDeliverer は、決まり文を 1 行書いて会話を起こす。most 回目には、動かし直すよう書き添える（そのあと watch を終える）
+type wakingDeliverer struct {
+	out   io.Writer
+	most  int
+	woken int
+}
+
+func (d *wakingDeliverer) deliver(aiwire.WakeOut) string {
+	line := aiwire.WakeCallText
+	if d.woken+1 >= d.most {
+		line += " The watch command ends now: start it again the same way."
+	}
+	if _, err := fmt.Fprintln(d.out, line); err != nil {
+		return aiwire.WakeFailed
+	}
+	d.woken++
+	return aiwire.WakeWoken
+}
+
+func (d *wakingDeliverer) enough() bool { return d.woken >= d.most }
+
+func (*wakingDeliverer) close() {}
