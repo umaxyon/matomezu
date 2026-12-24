@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { PlacedShape, Rect } from "../../../../plugin-api"
 import { useCoreCatalog, useMessages } from "../../../../plugin-api/ui"
 import {
+  NOT_COMPOSING,
   RichBar,
   RichInput,
   type RichInputHandle,
@@ -93,7 +94,7 @@ type TextShape = PlacedShape & { props: { text: string; align?: "left" | "center
 
 // 文字枠・吹き出しの文字を書き換える入力Form（文字の装飾を見たまま書く。上に装飾のボックス。文字枠と同じ文字の大きさ・そろえ）。外へ出ると決める。やめるのは、入力Form が名乗る範囲 SLIDE_TEXT_KEY_SCOPE の
 // Escape のキーバインド（書き換えを終えて、この入力Form を外す。外したあとに焦点が外れても決めない）。書いている間に決められなくなったら（ロックなど）、字を捨てて終える。
-// 書いている間、枠を文字の幅と高さに寄せる（増えれば広がり、減れば縮む。左上の角は動かない）。
+// 書いている間、枠を文字の幅と高さに寄せる（増えれば広がり、減れば縮む。左上の角は動かない。日本語の変換中は、確定する前の字も入れて寄せる）。
 // 始めから折り返している枠（狭くした枠）は幅を変えず、高さだけを文字に寄せる。文字を変えるまでは枠を変えない
 function TextEditor({
   shape,
@@ -110,6 +111,7 @@ function TextEditor({
   const props = shape.props
   const look = rule.look(props)
   const [text, setText] = useState(props.text)
+  const [composing, setComposing] = useState<string | typeof NOT_COMPOSING>(NOT_COMPOSING) // 変換中の字も入れた全部の字（枠を寄せるのにだけ使う）
   const [wraps, setWraps] = useState<boolean | null>(null) // 始めから折り返している枠か（始めに 1 度だけ測る）
   const ended = useRef(false) // 書き換えが外で終わり、この入力Form を外しているところ
   useLayoutEffect(() => {
@@ -135,11 +137,12 @@ function TextEditor({
     textAlign: props.align ?? "left",
     whiteSpace: wraps === true ? ("pre-wrap" as const) : ("pre" as const),
   }
+  const shown = composing === NOT_COMPOSING ? text : composing
   // 今の字に寄せた枠の大きさ（文字を変えるまでと、折り返す枠かを測る前は、始めの大きさ）
   const fit =
-    wraps === null || text === first.current
+    wraps === null || shown === first.current
       ? { w: base.current.w, h: base.current.h }
-      : textFitSize(text, look, wraps ? base.current.w : null)
+      : textFitSize(shown, look, wraps ? base.current.w : null)
   // biome-ignore lint/correctness/useExhaustiveDependencies: 寄せた大きさが変わったときと、折り返す枠かが決まったときに寄せる
   useLayoutEffect(() => {
     if (wraps === null) {
@@ -175,6 +178,7 @@ function TextEditor({
         style={style}
         data={{ "data-key-scope": SLIDE_TEXT_KEY_SCOPE.id }}
         onChange={setText}
+        onCompose={setComposing}
         onBlur={() => {
           if (!ended.current) onCommit(text)
         }}
