@@ -22,7 +22,7 @@ const AllowTools = "matomezu-app:*"
 // AllowText は、アプリが matomezu の呼び出しを止めないように、利用者がアプリの許可リストに足す物。
 // matomezu は書かない: 書ける所（~/.cursor/permissions.json）に書くと、利用者がアプリの画面で決めた許可リストが使われなくなる
 const AllowText = "The app may stop to ask before matomezu's calls; while it asks, a notice cannot wake the conversation. " +
-	"To let them run without asking, open Settings > Agents in the app and add these to its allowlists:\n" +
+	"To make it ask less, open Settings > Agents in the app and add these to its allowlists:\n" +
 	"  commands:  " + WatchCommand + "\n" +
 	"  MCP tools: " + AllowTools + "\n" +
 	"If ~/.cursor/permissions.json has terminalAllowlist or mcpAllowlist, add the line there instead: the app does not use its own list of that kind then."
