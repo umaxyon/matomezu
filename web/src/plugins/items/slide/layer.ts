@@ -24,16 +24,19 @@ import {
   movedHandleProps,
   NOT_LINE,
   NOT_PLACED_ALONG,
+  NOT_TEXT_ITEM,
   placedAlong,
   type Reframe,
   scalesText,
   selectionRuleOf,
   squarable,
+  textItemRuleOf,
   writesText,
 } from "./item-rules"
 import {
   drawnBoundsOf,
   drawnRect,
+  fittedRect,
   type Grip,
   isCorner,
   type Keep,
@@ -48,7 +51,7 @@ import {
   unionOf,
 } from "./rect"
 import { MIN_SIZE, ROTATES } from "./slide"
-import { DEFAULT_FONT_SIZE } from "./text-fit"
+import { DEFAULT_FONT_SIZE, textFitSize } from "./text-fit"
 
 // 押しただけとみなす動き（紙の上の px）と、自由な線の点の間引きの間
 export const CLICK = 4
@@ -75,6 +78,24 @@ function gripMinOf(catalog: CoreCatalog, selected: PlacedShape, grip: Grip): num
   return selected.scale !== undefined && !isCorner(grip)
     ? scaledMinOf(catalog, selected.item, selected.scale)
     : minSizeOf(catalog, selected.item)
+}
+
+// 箱の無い文字枠か（枠は字に合わせるので、四隅のつまみだけを出す）
+function isBareText(catalog: CoreCatalog, shape: PlacedShape): boolean {
+  const rule = textItemRuleOf(catalog, shape.item)
+  return rule !== NOT_TEXT_ITEM && !rule.look(shapeProps(shape)).box
+}
+
+// つまみ grip で大きさを変え始める枠。箱の無い文字枠の角は、高さを字に合わせた枠から始める（字の下の空きを、字と一緒に拡大しない）
+function gripRectOf(catalog: CoreCatalog, selected: PlacedShape, grip: Grip): Rect {
+  const rect = rectOf(selected)
+  const rule = textItemRuleOf(catalog, selected.item)
+  if (rule === NOT_TEXT_ITEM || !isCorner(grip)) return rect
+  const props = shapeProps(selected)
+  const look = rule.look(props)
+  if (look.box) return rect
+  const { h } = textFitSize(typeof props.text === "string" ? props.text : "", look, rect.w)
+  return fittedRect(rect, rotationOf(selected), { w: rect.w, h })
 }
 
 // 拡大率 scale で描く形 item の、紙の上の一番小さい幅と高さ（base の slideMinOf。定義に無ければ minSizeOf に拡大率をかける）
@@ -199,7 +220,7 @@ export function groupOf(shown: readonly PlacedShape[], selection: readonly strin
   )
 }
 
-// 選んだ 1 つのつまみとバーに渡す物（選んだ 1 つが無ければ null）: 回せるか（ケイパビリティ ROTATES）と、大きさを変えられる向き（base の stretch）と、拡大率を持つかも
+// 選んだ 1 つのつまみとバーに渡す物（選んだ 1 つが無ければ null）: 回せるか（ケイパビリティ ROTATES）と、大きさを変えられる向き（base の stretch。箱の無い文字枠は角だけ）と、拡大率を持つかも
 export function selectedItemOf(catalog: CoreCatalog, current: PlacedShape | undefined) {
   return current
     ? {
@@ -209,7 +230,7 @@ export function selectedItemOf(catalog: CoreCatalog, current: PlacedShape | unde
         kind: current.item,
         props: shapeProps(current),
         rotates: catalog.items.get(current.item)?.capabilities.includes(ROTATES) ?? false,
-        stretch: stretchOf(catalog, current.item, "slide"),
+        stretch: isBareText(catalog, current) ? ("ratio" as const) : stretchOf(catalog, current.item, "slide"),
         scaled: current.scale !== undefined,
         // ピクトの大きさを変えられる形だけ、ピクトの角のつまみを出す
         figure: figureResizable(catalog, current) ? slideFigureOf(catalog, current) : NO_FIGURE,
@@ -250,7 +271,7 @@ export type Drag =
       grip: Grip
       min: number | Size
       withContent: boolean // 角を引くと中身も拡大する（文字枠の文字と、拡大率を持つ形の拡大率）
-      keep: Keep // 角を引くとき: ratio は比を保つ形（スクラップ・拡大率を持つ形）、square は楕円・長方形（Ctrl か Command で縦横をそろえられる）。across は上下の辺で真ん中の線を留める（矢印）
+      keep: Keep // 角を引くとき: ratio は比を保つ形（スクラップ・拡大率を持つ形・字ごと拡大する文字枠と吹き出し）、square は楕円・長方形（Ctrl か Command で縦横をそろえられる）。across は上下の辺で真ん中の線を留める（矢印）
     }
   | { kind: "rotate"; pointer: number; item: string; start: Point; center: Point; rotation: number; rect: Rect }
   | { kind: "draw"; pointer: number; item: ItemId; start: Point }
@@ -331,14 +352,16 @@ export function dragOnPress(
         pointer,
         item: selected.id,
         start: at,
-        rect: rectOf(selected),
+        rect: gripRectOf(catalog, selected, press.grip),
         rotation: rotationOf(selected),
         grip: press.grip,
         // 拡大率を持つ形の辺は枠を変える（中身を描く大きさが一番小さい大きさより小さくならないよう、base の slideMinOf の幅と高さで止める）
         min: gripMinOf(catalog, selected, press.grip),
         withContent: scalesText(catalog, selected.item) || selected.scale !== undefined,
         keep:
-          stretchOf(catalog, selected.item, "slide") === "ratio" || selected.scale !== undefined
+          stretchOf(catalog, selected.item, "slide") === "ratio" ||
+          selected.scale !== undefined ||
+          scalesText(catalog, selected.item)
             ? "ratio"
             : selectionRuleOf(catalog, selected.item).grips === "height"
               ? "across"

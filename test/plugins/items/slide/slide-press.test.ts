@@ -1,8 +1,16 @@
 // スライドのレイヤーで押した所から始めるドラッグ: 置く・つまみ・線の点・回す・選んで動かす・選びに足す・ドラッグ枠
 import { expect, test } from "bun:test"
 import type { ItemId, PlacedShape } from "../../../../web/src/plugin-api"
-import { dragOnPress, type Press, type PressScene } from "../../../../web/src/plugins/items/slide/layer"
-import { ELLIPSE, STRAIGHT_LINE, TEXT_FRAME } from "../../../../web/src/plugins/items/slide/slide"
+import {
+  dragOnPress,
+  type Press,
+  type PressScene,
+  selectedItemOf,
+  shownShapes,
+} from "../../../../web/src/plugins/items/slide/layer"
+import { resizedRect } from "../../../../web/src/plugins/items/slide/rect"
+import { CALLOUT, ELLIPSE, STRAIGHT_LINE, TEXT_FRAME } from "../../../../web/src/plugins/items/slide/slide"
+import { textFitSize } from "../../../../web/src/plugins/items/slide/text-fit"
 import { CORE_CATALOG } from "../../../support"
 
 const shape = (id: string, item: string, props: Record<string, unknown> = {}): PlacedShape =>
@@ -54,7 +62,16 @@ test("選んだ 1 つのつまみは大きさを変え、楕円は角で縦横�
   const onEllipse = dragOnPress(CORE_CATALOG, press({ grip }), scene(["a"])).drag
   expect(onEllipse).toMatchObject({ kind: "grip", item: "a", grip, keep: "square", withContent: false })
   const onText = dragOnPress(CORE_CATALOG, press({ grip }), scene(["b"])).drag
-  expect(onText).toMatchObject({ kind: "grip", item: "b", keep: "free", withContent: true })
+  expect(onText).toMatchObject({ kind: "grip", item: "b", keep: "ratio", withContent: true })
+})
+
+test("箱の無い文字枠は角のつまみだけを出し、箱のある文字枠・吹き出し・楕円は辺のつまみも出す", () => {
+  const stretch = (s: PlacedShape) => selectedItemOf(CORE_CATALOG, s)?.stretch
+  expect(stretch(B)).toBe("ratio")
+  const both = stretch(A)
+  expect(both).not.toBe("ratio")
+  expect(stretch(shape("b", TEXT_FRAME.id, { text: "", box: {} }))).toBe(both)
+  expect(stretch(shape("c", CALLOUT.id, { text: "" }))).toBe(both)
 })
 
 test("つまみ・線の点・回すつまみは、押せるコマンドが無ければ、その下の物の押しになる", () => {
@@ -116,4 +133,53 @@ test("選びに足す押しは、アイテムを選びに足すか外し、何�
   expect(dragOnPress(CORE_CATALOG, press({ additive: true }), scene(["b"]))).toEqual({
     drag: { kind: "dragFrame", pointer: 1, start: { x: 50, y: 30 }, base: ["b"] },
   })
+})
+
+// 選んだ 1 つ on のつまみ grip を by だけ引いている途中の、描く形
+const gripped = (on: PlacedShape, grip: Press["grip"], by: { x: number; y: number }) => {
+  const { drag } = dragOnPress(CORE_CATALOG, press({ grip }), scene([], { shapes: [on], chosen: [on], selected: on }))
+  if (drag?.kind !== "grip") throw new Error("no grip drag")
+  const rect = resizedRect(drag.rect, drag.rotation, drag.grip, by, drag.min, drag.keep)
+  const [shown] = shownShapes(CORE_CATALOG, [on], null, { item: on.id, rect, withContent: drag.withContent })
+  return { drag, shown: shown as PlacedShape & { w: number; h: number; props: { text: string; fontSize: number } } }
+}
+const CORNER = { right: true, bottom: true }
+const fitted = (over: Record<string, unknown> = {}) => {
+  const props = { text: "matomezu", fontSize: 24 }
+  return { ...shape("t", TEXT_FRAME.id, props), ...textFitSize(props.text, props, null), ...over } as PlacedShape & {
+    w: number
+    h: number
+  }
+}
+
+test("文字枠の角を縦に引いても横に引いても、字が大きくなり、枠は字に合ったまま", () => {
+  const on = fitted()
+  const down = gripped(on, CORNER, { x: 0, y: on.h }).shown
+  expect([down.w, down.h, down.props.fontSize]).toEqual([on.w * 2, on.h * 2, 48])
+  const across = gripped(on, CORNER, { x: on.w, y: 0 }).shown
+  expect([across.w, across.h, across.props.fontSize]).toEqual([on.w * 2, on.h * 2, 48])
+  expect(Math.abs(down.h - textFitSize(down.props.text, down.props, down.w).h)).toBeLessThanOrEqual(1)
+})
+
+test("下が空いている文字枠の角は、高さを字に合わせた枠から拡大する。傾けた枠でも左上は動かない", () => {
+  const on = fitted()
+  const { drag, shown } = gripped({ ...on, h: 200 }, CORNER, { x: 0, y: on.h })
+  expect(drag.rect).toEqual({ x: 10, y: 20, w: on.w, h: on.h })
+  expect([shown.h, shown.props.fontSize]).toEqual([on.h * 2, 48])
+  // 90 度傾けた枠: 左上の角は、中心から右へ高さの半分、上へ幅の半分の所
+  const turned = { ...on, h: 200, props: { ...on.props, rotation: 90 } } as PlacedShape
+  const from = gripped(turned, CORNER, { x: 0, y: 0 }).drag.rect
+  expect(from.h).toBe(on.h)
+  expect(from.x + from.w / 2 + from.h / 2).toBeCloseTo(10 + on.w / 2 + 100)
+  expect(from.y + from.h / 2 - from.w / 2).toBeCloseTo(20 + 100 - on.w / 2)
+})
+
+test("箱のある文字枠と吹き出しの角は、余白ごと同じ倍率で拡大する。辺のつまみは枠だけを変える", () => {
+  const props = { text: "a", fontSize: 24 }
+  for (const on of [shape("t", TEXT_FRAME.id, { ...props, box: {} }), shape("c", CALLOUT.id, props)]) {
+    const { shown } = gripped(on, CORNER, { x: 0, y: 40 })
+    expect([shown.w, shown.h, shown.props.fontSize]).toEqual([200, 80, 48])
+    const { drag } = gripped(on, { bottom: true }, { x: 0, y: 40 })
+    expect(resizedRect(drag.rect, 0, drag.grip, { x: 0, y: 40 }, drag.min, drag.keep)).toMatchObject({ w: 100, h: 80 })
+  }
 })
