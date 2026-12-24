@@ -91,8 +91,8 @@ export function TaskboardView() {
   }, [reveal, root, shownIds, ordered, settings, phases, done])
   const maximized = maximizedAmong(maximizedNow, shownIds)
   useControlCenterMaximize(maximized !== NO_STATE)
-  const motion = useMaximizeMotion(maximized)
   const rendered = ordered.filter(p => p.id in phases)
+  const motion = useMaximizeMotion(maximized, rendered.length > 1)
   const openSettings = useOpenProjectSettings()
   const tour = useTaskboardTourRefs(shownIds[0], storiesOf(stories, shownIds[0] ?? ""))
   const whole = tour.whole

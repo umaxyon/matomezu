@@ -29,7 +29,11 @@ export function movedTo(now: MaximizeMotion, next: Maximized | typeof NO_STATE):
   return { seq: now.seq + 1, maximized: next, moving: true, lanes: [...lanes] }
 }
 
-// 切り替え seq の動きが終わったあとの様子（そのあとにまた切り替えていたら、now のまま）
+// 切り替え seq のレーンの広がり（縮み）が終わったあとの様子（ほかのタスクボードは、まだ動いている）
+export const lanesSettledAt = (now: MaximizeMotion, seq: number): MaximizeMotion =>
+  now.seq === seq && now.lanes.length > 0 ? { ...now, lanes: [] } : now
+
+// 切り替え seq の動きが全部終わったあとの様子（そのあとにまた切り替えていたら、now のまま）
 export const settledAt = (now: MaximizeMotion, seq: number): MaximizeMotion =>
   now.seq === seq && now.moving ? { ...now, moving: false, lanes: [] } : now
 

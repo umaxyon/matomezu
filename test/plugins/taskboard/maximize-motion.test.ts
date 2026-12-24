@@ -3,6 +3,7 @@ import { expect, test } from "bun:test"
 import { NO_STATE } from "../../../web/src/plugin-api"
 import {
   laneInMotion,
+  lanesSettledAt,
   movedTo,
   outOfReach,
   settledAt,
@@ -30,6 +31,9 @@ test("動く途中でもう一度切り替えると、前の終わりでは止�
   expect(settledAt(back, x.seq)).toBe(back)
   const y = movedTo(back, { board: "b", lane: "y" })
   expect(y.lanes).toEqual([laneInMotion("a", "x"), laneInMotion("b", "y")])
+  // レーンが先に止まり、ほかのタスクボードはまだ動いている
+  expect(lanesSettledAt(y, x.seq)).toBe(y)
+  expect(lanesSettledAt(y, y.seq)).toMatchObject({ moving: true, lanes: [] })
   expect(settledAt(y, y.seq)).toMatchObject({ moving: false, lanes: [] })
 })
 
