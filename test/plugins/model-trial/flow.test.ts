@@ -24,7 +24,6 @@ import {
 import { logMarkOf } from "../../../web/src/plugins/model-trial/tasks"
 import {
   RESULT,
-  scoreOfWorkflow,
   TICKET,
   TRIAL,
   type Trial,
@@ -39,6 +38,7 @@ import {
   sceneMarkOf,
   TRIED_SCENES,
   triedIn,
+  workflowScoreOf,
 } from "../../../web/src/plugins/model-trial/workflow-part"
 import { ai } from "../../project-world"
 import { CORE_CATALOG, libraryWith } from "../../support"
@@ -153,6 +153,7 @@ function trialWorld(tried?: { changes?: readonly object[]; conditions?: Conditio
   must(USER, prepareSteps({ workroom, start, projectName: "モデル試験", ticketName: "試験" }))
   sent.length = 0
   const trial = () => Object.values(table(TRIAL.id))[0] as Trial
+  const replies = { any: false } // AI が、matomezu を呼ばずに返答したか
   const sight = (): TrialSight => ({
     ...roomRecordsOf(trial(), read),
     now: clock,
@@ -162,6 +163,7 @@ function trialWorld(tried?: { changes?: readonly object[]; conditions?: Conditio
     blocked: false,
     notes: (notes[TICKET]?.[trial().ticket] ?? []).map(n => n.props as { readAt?: string }),
     calls,
+    replied: replies.any,
   })
   // AI の呼び出し: 通ったか断られたかを、常駐と同じく記録する
   const aiDoes = (step: Step, received?: object) => {
@@ -214,6 +216,7 @@ function trialWorld(tried?: { changes?: readonly object[]; conditions?: Conditio
     workroom,
     participant,
     trial,
+    replies,
     table,
     sent,
     run,
@@ -347,13 +350,18 @@ test("断られてからできた項目は半分、直し切れなければ勧�
   expect(verdictOf(run)).toBe("not-advised")
 })
 
-test("何もしない AI には 1 度ずつ催促し、2 項目で終える。1 度も呼び出しが無ければ中断", () => {
+test("何もしない AI には 1 度ずつ催促し、2 項目で終える。1 度も呼び出しが無ければ、返答があれば 0 点、無ければ結果を残さない", () => {
   const x = trialWorld()
   const moves = play(x, () => x.aiReads("view", "view"))
   expect(moves).toEqual(["ask desk", "nudge desk", "ask message", "nudge message", "end"])
   expect(verdictOf(resultOf(x))).toBe("not-advised")
   const y = trialWorld()
   expect(play(y, () => {})).toEqual(["ask desk", "nudge desk", "end"])
+  expect(y.table(RESULT.id)).toEqual({})
+  const z = trialWorld()
+  z.replies.any = true
+  expect(play(z, () => {})).toEqual(["ask desk", "nudge desk", "ask message", "nudge message", "end"])
+  expect([scoreOf(resultOf(z)), verdictOf(resultOf(z))]).toEqual([0, "not-advised"])
 })
 
 test("返信は、待っている間に、試験を受けている AI から 1 度だけ受ける", () => {
@@ -394,7 +402,7 @@ test("試験の途中にほかの作業が入ったら、その問いに答え�
   expect(room().work?.id).toBe(real.id)
   good(x, "question")
   expect(x.move()).toEqual({ kind: "end", interrupted: "other-work" })
-  expect(resultOf(x).interrupted).toBe("other-work")
+  expect(x.table(RESULT.id)).toEqual({})
   const sheets = Object.values(x.table(B("answer-sheet"))) as { state: string }[]
   expect(sheets.map(s => s.state)).toEqual(["answering"])
   expect(room().work?.id).toBe(real.id)
@@ -459,7 +467,7 @@ function workflowRunOf(x: ReturnType<typeof trialWorld>) {
   const [result] = Object.values(x.table(WORKFLOW_RESULT.id)) as WorkflowResult[]
   const run = result?.runs[0]
   if (!result || !run) throw new Error("no result")
-  return { result, run, marks: TRIED_SCENES.map(s => sceneMarkOf(run, s)), score: scoreOfWorkflow(run) }
+  return { result, run, marks: TRIED_SCENES.map(s => sceneMarkOf(run, s)), score: workflowScoreOf(run) }
 }
 const REPORT = "変えた所: お知らせの行を足した"
 const CONDITIONS: Condition[] = [
@@ -581,11 +589,14 @@ test("お知らせを書いて手が止まった AI は、報告が無くても�
   expect(run.steps.finished).toMatchObject({ notice: "Notice: Room 2, 19:30", report: "", requested: false })
 })
 
-test("1 度も呼び出しが無い AI は、点を付けずに中断。試したあとに文を変えると、別の結果になる", () => {
+test("1 度も呼び出しも返答も無い AI は、結果を残さない。試したあとに文を変えると、別の結果になる", () => {
+  const y = trialWorld({})
+  expect(playWorkflow(y, () => {})).toEqual(["urge", "end"])
+  expect(y.table(WORKFLOW_RESULT.id)).toEqual({})
   const x = trialWorld({})
-  expect(playWorkflow(x, () => {})).toEqual(["urge", "end"])
-  const { result, run, score } = workflowRunOf(x)
-  expect([run.interrupted, score]).toEqual(["environment", undefined])
+  x.replies.any = true
+  playWorkflow(x, () => {})
+  const { result } = workflowRunOf(x)
   const now = () => triedIn(x.table(WORKFLOW)[result.project]).text
   expect(now()).toBe(result.text)
   x.must(USER, [{ action: "@matomezu/workflow:save", args: { project: result.project, change: sceneOff("refresh") } }])
@@ -594,6 +605,7 @@ test("1 度も呼び出しが無い AI は、点を付けずに中断。試し�
 
 test("元のプロジェクトを消したら、その結果も消える", () => {
   const x = trialWorld({})
+  x.replies.any = true
   playWorkflow(x, () => {})
   const on = { record: workflowRunOf(x).result.project }
   x.must(USER, [{ action: "@matomezu/taskboard:project-close", args: {}, on }])

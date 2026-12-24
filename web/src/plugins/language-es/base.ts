@@ -1145,6 +1145,7 @@ export const ES_BASE = {
   "@matomezu/base:Corner": "Esquina",
   "@matomezu/base:Things at the corner": "Elementos de la esquina",
   "@matomezu/base:Show the {n} things at the corner": "Mostrar los {n} elementos de la esquina",
+  "@matomezu/base:Show the nearest of {n} hidden things": "Mostrar el más cercano de los {n} elementos ocultos",
   "@matomezu/base:Stage top row": "Fila superior del escenario",
   "@matomezu/base:Stage bottom row": "Fila inferior del escenario",
   "@matomezu/base:Stage side": "Lado del escenario",

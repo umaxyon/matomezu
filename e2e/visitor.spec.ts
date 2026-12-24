@@ -108,18 +108,22 @@ test("ビジターの窓のタスクボードは、ストーリーの地図に�
   await expect(side.getByRole("button", { name: "名前を編集" })).toHaveCount(0)
 })
 
-test("利用者がブックを捨てると、開いているビジターの窓から消え、あとで開いたビジターにも渡らない。戻すと、また読める", async ({
+test("利用者がブックを捨てると、開いているビジターの窓から消え、あとで開いたビジターにも渡らない。戻すと、また読める（捨てたときに消えた伝言は出ない）", async ({
   page,
   newVisitorPage,
 }) => {
   await page.goto(bookScreenUrl("b1", "p1"))
   await addBox(page, 300, 120, "受注")
+  await page.keyboard.press("Escape")
+  await writeNote(page, items(page).filter({ hasText: "受注" }), "ここを直してほしい")
   // ブックを開いているビジターと、書庫を見ているビジター
   const reading = await newVisitorPage()
   await reading.goto(bookScreenUrl("b1", "p1"))
   await expect(items(reading).filter({ hasText: "受注" })).toBeVisible()
+  await expect(reading.getByRole("button", { name: "伝言を開く" })).toBeVisible()
   const looking = await newVisitorPage()
   await looking.goto(CONTROL_CENTER_URL)
+  await looking.evaluate(() => Object.assign(window, { stillOpen: true }))
   await openLibraryScreen(looking)
   const tree = looking.getByRole("navigation", { name: "フォルダ" })
   const row = tree.getByRole("button", { name: "まとめ図の構想", exact: true })
@@ -144,4 +148,9 @@ test("利用者がブックを捨てると、開いているビジターの窓�
   await expect(row).toBeVisible()
   await reading.goto(bookScreenUrl("b1", "p1"))
   await expect(items(reading).filter({ hasText: "受注" })).toBeVisible()
+  // 捨てる前から開いている窓で、読み直さずにブックを開く（読み直した窓には、消えた伝言は初めから無い）
+  await looking.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "まとめ図の構想" }).dblclick()
+  await expect(items(looking).filter({ hasText: "受注" })).toBeVisible()
+  expect(await looking.evaluate(() => "stillOpen" in window)).toBe(true)
+  await expect(looking.getByRole("button", { name: "伝言を開く" })).toHaveCount(0)
 })

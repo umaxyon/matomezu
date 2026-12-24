@@ -75,9 +75,54 @@ export function facingY(anchor: Rect, at: Point, size: Size, inset: number, min:
   return clamp(bottom, min, Math.max(min, size.h - inset))
 }
 
-// アンカーの四角 anchor の上の辺が、見える所 seen の外にあるか（辺が見える所と重ならなければ外）
-export function topEdgeOut(anchor: Rect, seen: Rect): boolean {
-  return anchor.y < seen.y || anchor.y > seen.y + seen.h || anchor.x + anchor.w < seen.x || anchor.x > seen.x + seen.w
+// 四角 seen に広さが無いか
+export const noArea = (seen: Rect): boolean => seen.w <= 0 || seen.h <= 0
+
+// 物を囲むスクロールの四角 boxes（内から外）を重ねた見える所 seen。中の並びごと外へ出て見えないときは、見えている一番内のスクロールの見える所にし、
+// 外へ出た並びの四角を lost に入れる。畳んで広さの無い物があれば closed（送っても見えない）
+export interface SeenThrough {
+  seen: Rect
+  lost: Rect | null
+}
+export function seenThrough(boxes: readonly [Rect, ...Rect[]]): SeenThrough | "closed" {
+  if (boxes.some(noArea)) return "closed"
+  let seen = boxes[boxes.length - 1] as Rect
+  for (let i = boxes.length - 2; i >= 0; i--) {
+    const box = boxes[i] as Rect
+    const both = intersectRect(box, seen)
+    if (noArea(both)) return { seen, lost: box }
+    seen = both
+  }
+  return { seen, lost: null }
+}
+
+// 四角 rect の上の辺が、見える所 seen のどの縁の向こうか（外でなければ null。中の並びごと外へ出たときは、その四角 lost で見る）と、
+// 縁への近さ near（前から比べる数の並び: 外へ出た四角の遠さ・物そのものの遠さ・上から・左から）
+export type Edge = "top" | "bottom" | "left" | "right"
+export function edgeOut(
+  rect: Rect,
+  { seen, lost }: SeenThrough,
+): { edge: Edge; near: readonly [number, number, number, number] } | null {
+  const overOf = (at: Rect): Record<Edge, number> => ({
+    top: seen.y - (at.y + at.h),
+    bottom: at.y - (seen.y + seen.h),
+    left: seen.x - (at.x + at.w),
+    right: at.x - (seen.x + seen.w),
+  })
+  const own = overOf({ ...rect, h: 0 })
+  const over = lost ? overOf(lost) : own
+  const edges: readonly Edge[] = ["top", "bottom", "left", "right"]
+  const edge = edges.find(e => (lost ? over[e] >= 0 : over[e] > 0))
+  return edge === undefined ? null : { edge, near: [over[edge], own[edge], rect.y, rect.x] }
+}
+
+// 四角 rect の物を、見える所 seen で切る clip-path（辺の外に描く線は、見える所の中なら OUTLINE まで見せる）
+const OUTLINE = 8
+export function clipPathOf(rect: Rect, seen: Rect): string {
+  const cut = (over: number) => `${Math.max(over, -OUTLINE).toString()}px`
+  const right = rect.x + rect.w - (seen.x + seen.w)
+  const bottom = rect.y + rect.h - (seen.y + seen.h)
+  return `inset(${cut(seen.y - rect.y)} ${cut(right)} ${cut(bottom)} ${cut(seen.x - rect.x)})`
 }
 
 // 点 p を、四角 box の端から pad だけ内側に収めた点

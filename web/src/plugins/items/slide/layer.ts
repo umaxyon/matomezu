@@ -3,6 +3,7 @@
 import type { CoreCatalog, ItemId, PlacedShape, Point, Rect, Size } from "../../../plugin-api"
 import {
   CANNOT_RESIZE,
+  clamp,
   figureResizable,
   NO_FIGURE,
   NO_SIZE,
@@ -24,20 +25,24 @@ import {
   movedHandleProps,
   NOT_LINE,
   NOT_PLACED_ALONG,
+  NOT_TEXT_ITEM,
   placedAlong,
   type Reframe,
   scalesText,
   selectionRuleOf,
   squarable,
+  textItemRuleOf,
   writesText,
 } from "./item-rules"
 import {
   drawnBoundsOf,
   drawnRect,
+  fittedRect,
   type Grip,
   isCorner,
   type Keep,
   rectOf,
+  resizedRect,
   rotationOf,
   round,
   roundRect,
@@ -48,7 +53,7 @@ import {
   unionOf,
 } from "./rect"
 import { MIN_SIZE, ROTATES } from "./slide"
-import { DEFAULT_FONT_SIZE } from "./text-fit"
+import { DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE, textBoxPad, textFitSize, textScaledSize } from "./text-fit"
 
 // 押しただけとみなす動き（紙の上の px）と、自由な線の点の間引きの間
 export const CLICK = 4
@@ -59,7 +64,8 @@ export interface Live {
   item: string
   rect: Rect
   rotation?: number
-  withContent?: boolean // 角を引いて、中身も拡大している
+  withContent?: boolean // 角を引いて、中身も拡大している（拡大率を持つ形）
+  textProps?: Record<string, unknown> // 角を引いて変えている途中の、字の大きさと余白の項目（文字枠・吹き出し）
   points?: Point[] // つまみで動かしている途中の点（枠の中の割合。handlePointsOf）
   figure?: PlacedShape // ピクトの角のつまみで、ピクトの大きさを変えている途中の形（figureDragged）
 }
@@ -75,6 +81,24 @@ function gripMinOf(catalog: CoreCatalog, selected: PlacedShape, grip: Grip): num
   return selected.scale !== undefined && !isCorner(grip)
     ? scaledMinOf(catalog, selected.item, selected.scale)
     : minSizeOf(catalog, selected.item)
+}
+
+// 箱の無い文字枠か（枠は字に合わせるので、四隅のつまみだけを出す）
+function isBareText(catalog: CoreCatalog, shape: PlacedShape): boolean {
+  const rule = textItemRuleOf(catalog, shape.item)
+  return rule !== NOT_TEXT_ITEM && !rule.look(shapeProps(shape)).box
+}
+
+// つまみ grip で大きさを変え始める枠。箱の無い文字枠の角は、高さを字に合わせた枠から始める（字の下の空きを、字と一緒に拡大しない）
+function gripRectOf(catalog: CoreCatalog, selected: PlacedShape, grip: Grip): Rect {
+  const rect = rectOf(selected)
+  const rule = textItemRuleOf(catalog, selected.item)
+  if (rule === NOT_TEXT_ITEM || !isCorner(grip)) return rect
+  const props = shapeProps(selected)
+  const look = rule.look(props)
+  if (look.box) return rect
+  const { h } = textFitSize(typeof props.text === "string" ? props.text : "", look, rect.w)
+  return fittedRect(rect, rotationOf(selected), { w: rect.w, h })
 }
 
 // 拡大率 scale で描く形 item の、紙の上の一番小さい幅と高さ（base の slideMinOf。定義に無ければ minSizeOf に拡大率をかける）
@@ -164,10 +188,6 @@ export function shownShapes(
       )
     }
     const props = shapeProps(s)
-    const scaledSize =
-      live.withContent && scalesText(catalog, s.item) && s.w
-        ? { fontSize: scaledFontSize((props.fontSize as number | undefined) ?? DEFAULT_FONT_SIZE, live.rect.w, s.w) }
-        : {}
     // 拡大率を持つ形は、中身も拡大するなら拡大率を変える（base の slideResized）
     const scale =
       s.scale !== undefined && live.withContent
@@ -179,7 +199,7 @@ export function shownShapes(
       ...scale,
       props: {
         ...props,
-        ...scaledSize,
+        ...live.textProps,
         ...(live.rotation === undefined ? {} : { rotation: live.rotation }),
         ...(live.points ? movedHandleProps(s.item, live.points, { props, size: live.rect, catalog }) : {}),
       },
@@ -199,7 +219,7 @@ export function groupOf(shown: readonly PlacedShape[], selection: readonly strin
   )
 }
 
-// 選んだ 1 つのつまみとバーに渡す物（選んだ 1 つが無ければ null）: 回せるか（ケイパビリティ ROTATES）と、大きさを変えられる向き（base の stretch）と、拡大率を持つかも
+// 選んだ 1 つのつまみとバーに渡す物（選んだ 1 つが無ければ null）: 回せるか（ケイパビリティ ROTATES）と、大きさを変えられる向き（base の stretch。箱の無い文字枠は角だけ）と、拡大率を持つかも
 export function selectedItemOf(catalog: CoreCatalog, current: PlacedShape | undefined) {
   return current
     ? {
@@ -209,7 +229,7 @@ export function selectedItemOf(catalog: CoreCatalog, current: PlacedShape | unde
         kind: current.item,
         props: shapeProps(current),
         rotates: catalog.items.get(current.item)?.capabilities.includes(ROTATES) ?? false,
-        stretch: stretchOf(catalog, current.item, "slide"),
+        stretch: isBareText(catalog, current) ? ("ratio" as const) : stretchOf(catalog, current.item, "slide"),
         scaled: current.scale !== undefined,
         // ピクトの大きさを変えられる形だけ、ピクトの角のつまみを出す
         figure: figureResizable(catalog, current) ? slideFigureOf(catalog, current) : NO_FIGURE,
@@ -249,13 +269,38 @@ export type Drag =
       rotation: number
       grip: Grip
       min: number | Size
-      withContent: boolean // 角を引くと中身も拡大する（文字枠の文字と、拡大率を持つ形の拡大率）
-      keep: Keep // 角を引くとき: ratio は比を保つ形（スクラップ・拡大率を持つ形）、square は楕円・長方形（Ctrl か Command で縦横をそろえられる）。across は上下の辺で真ん中の線を留める（矢印）
+      withContent: boolean // 角を引くと中身も拡大する（拡大率を持つ形の拡大率）
+      text?: PlacedShape // 角を引くと字の大きさが変わる形（文字枠・吹き出し）。引く前の形
+      keep: Keep // 角を引くとき: ratio は比を保つ形（スクラップ・拡大率を持つ形）、sum は文字枠と吹き出し（幅と高さの和の倍率で字を拡大し、枠は textGripped が字に合わせて決める）、square は楕円・長方形（Ctrl か Command で縦横をそろえられる）。across は上下の辺で真ん中の線を留める（矢印）
     }
   | { kind: "rotate"; pointer: number; item: string; start: Point; center: Point; rotation: number; rect: Rect }
   | { kind: "draw"; pointer: number; item: ItemId; start: Point }
   // ピクトを持つ形の、ピクトの角のつまみ（ピクトの大きさを変える。figureDragged）
   | { kind: "figure"; pointer: number; start: Point; shape: PlacedShape; grip: Grip }
+
+// 文字枠・吹き出しの角のつまみを by だけ引いたときの、枠と項目: 字は枠の幅と高さの和の倍率で拡大し、枠は字が占める分だけ広げる（字の右と下の空きと、箱の余白は、引く前の大きさのまま）
+export function textGripped(
+  catalog: CoreCatalog,
+  drag: Extract<Drag, { kind: "grip" }> & { text: PlacedShape },
+  by: Point,
+): { rect: Rect; textProps: Record<string, unknown> } {
+  const { rect, rotation, grip } = drag
+  const props = shapeProps(drag.text)
+  const now = (props.fontSize as number | undefined) ?? DEFAULT_FONT_SIZE
+  const scaled = resizedRect(rect, rotation, grip, by, drag.min, drag.keep)
+  // 項目が持てない大きさにしない（離したとき、字を変えるアクションだけが断られて、枠だけが変わる）
+  const fontSize = clamp(scaledFontSize(now, scaled.w, rect.w), MIN_FONT_SIZE, MAX_FONT_SIZE)
+  const rule = textItemRuleOf(catalog, drag.text.item)
+  if (rule === NOT_TEXT_ITEM) return { rect: scaled, textProps: { fontSize } }
+  const look = rule.look(props)
+  const textProps = { fontSize, ...(look.box ? { pad: textBoxPad(look) } : {}) }
+  const text = typeof props.text === "string" ? props.text : ""
+  const size = textScaledSize(text, look, rule.look({ ...props, ...textProps }), rect)
+  // 縮めても、下限（初めから下限より小さい枠は、今の大きさ）を割らない
+  const least = typeof drag.min === "number" ? { w: drag.min, h: drag.min } : drag.min
+  const held = { w: Math.max(size.w, Math.min(least.w, rect.w)), h: Math.max(size.h, Math.min(least.h, rect.h)) }
+  return { rect: fittedRect(rect, rotation, held, grip), textProps }
+}
 
 // ピクトの角のつまみを start から at へ動かしたときの形（ピクトは真ん中にあるので幅は両側へ変わり、上の角ならピクトの下の辺を保つ）。
 // 動かした量は、形の角度を戻して拡大率で割る（ピクトの大きさは拡大率をかける前の大きさ）
@@ -331,14 +376,16 @@ export function dragOnPress(
         pointer,
         item: selected.id,
         start: at,
-        rect: rectOf(selected),
+        rect: gripRectOf(catalog, selected, press.grip),
         rotation: rotationOf(selected),
         grip: press.grip,
         // 拡大率を持つ形の辺は枠を変える（中身を描く大きさが一番小さい大きさより小さくならないよう、base の slideMinOf の幅と高さで止める）
         min: gripMinOf(catalog, selected, press.grip),
-        withContent: scalesText(catalog, selected.item) || selected.scale !== undefined,
-        keep:
-          stretchOf(catalog, selected.item, "slide") === "ratio" || selected.scale !== undefined
+        withContent: selected.scale !== undefined,
+        ...(scalesText(catalog, selected.item) && isCorner(press.grip) ? { text: selected } : {}),
+        keep: scalesText(catalog, selected.item)
+          ? "sum"
+          : stretchOf(catalog, selected.item, "slide") === "ratio" || selected.scale !== undefined
             ? "ratio"
             : selectionRuleOf(catalog, selected.item).grips === "height"
               ? "across"

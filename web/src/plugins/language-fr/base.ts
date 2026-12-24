@@ -1158,6 +1158,7 @@ export const FR_BASE = {
   "@matomezu/base:Corner": "Coin",
   "@matomezu/base:Things at the corner": "Éléments du coin",
   "@matomezu/base:Show the {n} things at the corner": "Afficher les {n} éléments du coin",
+  "@matomezu/base:Show the nearest of {n} hidden things": "Afficher le plus proche des {n} éléments masqués",
   "@matomezu/base:Stage top row": "Rangée du haut de la scène",
   "@matomezu/base:Stage bottom row": "Rangée du bas de la scène",
   "@matomezu/base:Stage side": "Côté de la scène",

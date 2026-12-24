@@ -28,7 +28,16 @@ import { useActions, usePage } from "../../../ui/view-hooks"
 import { aboutKey, type ScreenAbout } from "../screen-record"
 import { closestOut } from "../utils/iframes"
 import { useFrameShown } from "../window/maximize"
-import { measureIn, onKey, type Place, placeOf, type StandContext, type StandOn, viewOf } from "./anchor-find"
+import {
+  measureIn,
+  onKey,
+  type Place,
+  placeOf,
+  type StandContext,
+  type StandOn,
+  scrollToRange,
+  viewOf,
+} from "./anchor-find"
 import {
   ANCHOR_ATTR,
   type AnchorHow,
@@ -44,6 +53,7 @@ import {
 } from "./anchor-table"
 import { type AnchorText, heldText, NO_SPAN } from "./anchor-text"
 import type { BirdContent } from "./bird-range"
+import { newGathered } from "./gathered-table"
 import { glidePan } from "./glide-pan"
 import { useClearRevealRequest, useRevealRequest } from "./reveal-request"
 import { revealAround, useRevealable } from "./revealable"
@@ -57,7 +67,7 @@ const Context = createContext<StandContext | null>(null)
 export const useStandContext = (): StandContext | null => useContext(Context)
 
 // ステージのビューが開いたブックのレイヤーを、スクリーンを描く所が道具を使うスクリーンとそのレイヤーを、ダイアログの枠がダイアログの中身とそのレイヤーを包む
-// （place は開いた所。ダイアログの枠は、自分の表示領域の要素 frame も渡す）
+// （place は開いた所。ダイアログの枠と道具を使うスクリーンは、中身を描く表示領域の要素 frame も渡す）
 export function AnchorsProvider({
   place,
   frame,
@@ -68,11 +78,12 @@ export function AnchorsProvider({
   children: ReactNode
 }) {
   const anchors = useMemo(newAnchors, [])
+  const gathered = useMemo(newGathered, [])
   const [layer, setLayer] = useState<HTMLDivElement | null>(null)
   const { stage, screen } = place
   const value = useMemo(
-    () => ({ place: { stage, screen }, frame, anchors, layer, setLayer }),
-    [stage, screen, frame, anchors, layer],
+    () => ({ place: { stage, screen }, frame, anchors, gathered, layer, setLayer }),
+    [stage, screen, frame, anchors, gathered, layer],
   )
   return (
     <Context.Provider value={value}>
@@ -265,6 +276,7 @@ export function showAnchors(
   const layer = ctx.layer
   const view = viewOf(ctx)
   if (!layer || !view) return false
+  for (const id of ids) scrollToRange(ctx.anchors, id, view)
   const found = ids.flatMap(anchor => {
     const place = placeOf(ctx.anchors, anchor)
     return place ? [{ place, id: onKey(anchor) }] : []

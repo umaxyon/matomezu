@@ -1,13 +1,16 @@
 // スタンドの置き場所（plugins/base/stand/stand-place.ts）: アンカーのどちら側に立て、入らなければどこへ回すか。上の辺が外に出たか・点を範囲に収める
 import { describe, expect, test } from "bun:test"
 import {
+  clipPathOf,
+  edgeOut,
   facingY,
   intersectRect,
+  noArea,
   pointInto,
   revealShift,
   roomBeside,
+  seenThrough,
   standAt,
-  topEdgeOut,
   unionRect,
 } from "../../../web/src/plugins/base/stand/stand-place"
 
@@ -52,12 +55,12 @@ describe("スタンドの置き場所", () => {
 describe("画面の外に出たアンカー", () => {
   const box = { x: 0, y: 0, ...area }
   test("上の辺が置ける範囲と重ならなければ外（物の一部が見えていても、上の辺が外なら外）", () => {
-    expect(topEdgeOut({ x: 50, y: 50, w: 80, h: 30 }, box)).toBe(false)
-    expect(topEdgeOut({ x: 50, y: -10, w: 80, h: 30 }, box)).toBe(true)
-    expect(topEdgeOut({ x: 50, y: 310, w: 80, h: 30 }, box)).toBe(true)
-    expect(topEdgeOut({ x: -100, y: 50, w: 80, h: 30 }, box)).toBe(true)
-    expect(topEdgeOut({ x: -40, y: 50, w: 80, h: 30 }, box)).toBe(false) // 上の辺の一部が見えている
-    expect(topEdgeOut({ x: 420, y: 50, w: 80, h: 30 }, box)).toBe(true)
+    expect(edgeOut({ x: 50, y: 50, w: 80, h: 30 }, { seen: box, lost: null })).toBeNull()
+    expect(edgeOut({ x: 50, y: -10, w: 80, h: 30 }, { seen: box, lost: null })).not.toBeNull()
+    expect(edgeOut({ x: 50, y: 310, w: 80, h: 30 }, { seen: box, lost: null })).not.toBeNull()
+    expect(edgeOut({ x: -100, y: 50, w: 80, h: 30 }, { seen: box, lost: null })).not.toBeNull()
+    expect(edgeOut({ x: -40, y: 50, w: 80, h: 30 }, { seen: box, lost: null })).toBeNull() // 上の辺の一部が見えている
+    expect(edgeOut({ x: 420, y: 50, w: 80, h: 30 }, { seen: box, lost: null })).not.toBeNull()
   })
   test("見せるときのずらす量: 上に辺のスタンド（鳥）の分の余白 52px を足した四角の真ん中を、範囲の真ん中へ。範囲より大きい向きは、端から 4px の所に上の辺（左の辺。上は余白を足した所）をそろえる", () => {
     expect(revealShift({ x: 50, y: -200, w: 80, h: 40 }, area)).toEqual({ x: 110, y: 356 })
@@ -75,9 +78,9 @@ describe("画面の外に出たアンカー", () => {
   })
   test("見える所がスクロールする物（リストの行の並び）の中なら、上の辺がその物の外に出たら外", () => {
     const rows = { x: 50, y: 100, w: 200, h: 120 }
-    expect(topEdgeOut({ x: 60, y: 150, w: 180, h: 30 }, rows)).toBe(false)
-    expect(topEdgeOut({ x: 60, y: 240, w: 180, h: 30 }, rows)).toBe(true) // リストの下に隠れた行
-    expect(topEdgeOut({ x: 60, y: 80, w: 180, h: 30 }, rows)).toBe(true) // リストの上に隠れた行
+    expect(edgeOut({ x: 60, y: 150, w: 180, h: 30 }, { seen: rows, lost: null })).toBeNull()
+    expect(edgeOut({ x: 60, y: 240, w: 180, h: 30 }, { seen: rows, lost: null })).not.toBeNull() // リストの下に隠れた行
+    expect(edgeOut({ x: 60, y: 80, w: 180, h: 30 }, { seen: rows, lost: null })).not.toBeNull() // リストの上に隠れた行
   })
   test("四角の重なり（重ならなければ大きさ 0）", () => {
     expect(intersectRect({ x: 0, y: 0, w: 100, h: 100 }, { x: 50, y: -20, w: 100, h: 60 })).toEqual({
@@ -106,4 +109,38 @@ test("いつもの立ち位置から範囲の端までの余地: 右なら立ち
   expect(roomBeside({ x: 380, y: 10, w: 50, h: 20 }, area, "right")).toBeLessThan(0)
   expect(roomBeside({ x: 100, y: 10, w: 50, h: 20 }, area, "below")).toBe(300 - 4 - 36)
   expect(roomBeside({ x: 100, y: 10, w: 50, h: 20 }, area, "left")).toBe(100 - 6 - 4)
+})
+
+describe("見える所で切る", () => {
+  const seen = { x: 0, y: 100, w: 200, h: 100 }
+  test("はみ出した辺は見える所で切り、中の辺は外に描く線の分（8px）だけ、見える所の端を越えずに見せる", () => {
+    expect(clipPathOf({ x: 50, y: 80, w: 100, h: 60 }, seen)).toBe("inset(20px -8px -8px -8px)")
+    expect(clipPathOf({ x: 3, y: 105, w: 100, h: 95 }, seen)).toBe("inset(-5px -8px 0px -3px)")
+  })
+  test("重なりの無い見える所には、何も残らない", () => {
+    expect(noArea(intersectRect(seen, { x: 0, y: 300, w: 200, h: 50 }))).toBe(true)
+    expect(noArea(intersectRect(seen, { x: 0, y: 150, w: 200, h: 100 }))).toBe(false)
+  })
+})
+
+describe("囲むスクロールの外に隠れた物の縁", () => {
+  const lane = { x: 0, y: 100, w: 200, h: 100 }
+  const root = { x: 0, y: 0, w: 500, h: 180 }
+  test("並びが見えていれば、並びと外のスクロールの重なりの、どの縁の向こうか", () => {
+    const seen = seenThrough([lane, root])
+    if (seen === "closed") throw new Error("closed")
+    expect(seen).toEqual({ seen: { x: 0, y: 100, w: 200, h: 80 }, lost: null })
+    expect(edgeOut({ x: 5, y: 70, w: 100, h: 60 }, seen)).toEqual({ edge: "top", near: [30, 30, 70, 5] })
+    expect(edgeOut({ x: 5, y: 190, w: 100, h: 60 }, seen)).toEqual({ edge: "bottom", near: [10, 10, 190, 5] })
+    expect(edgeOut({ x: 5, y: 110, w: 100, h: 60 }, seen)).toBeNull()
+  })
+  test("並びごと外へ出れば、見えている外のスクロールの縁（物の位置でなく並びの位置で見る）", () => {
+    const seen = seenThrough([{ ...lane, y: 300 }, root])
+    if (seen === "closed") throw new Error("closed")
+    expect(seen).toEqual({ seen: root, lost: { ...lane, y: 300 } })
+    expect(edgeOut({ x: 5, y: 50, w: 100, h: 60 }, seen)).toEqual({ edge: "bottom", near: [120, -130, 50, 5] })
+  })
+  test("畳んで広さの無い並びの物は、送っても見えない", () => {
+    expect(seenThrough([{ ...lane, h: 0 }, root])).toBe("closed")
+  })
 })

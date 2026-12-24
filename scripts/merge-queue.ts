@@ -172,19 +172,17 @@ const readPwJson = (logs: string) => (existsSync(pwJson(logs, "e2e")) ? readFile
 export const LINT = ["bun", "run", "lint", "--reporter=github"]
 export const TYPECHECK = ["bun", "run", "typecheck"]
 
+// Go のテスト 1 パッケージの上限。負荷が高いと internal/server は進み続けていても既定の 10 分を超える。
+// 取り込みの確かめと全部のテストだけで延ばし、手で流す go test は既定のままにする
+const GO_TEST_TIMEOUT = "20m"
+export const goTestCmd = (pkgs: string[]) => ["go", "test", "-json", `-timeout=${GO_TEST_TIMEOUT}`, ...pkgs]
+
 // 落ちた Go のテストを、パッケージごとに流し直すコマンド（テストの外の落ちがあれば流し直さない）
 const goRerun = (fs: Failure[]): string[][] | undefined => {
   if (fs.some(f => f.title === "")) return undefined
   const byPkg = new Map<string, Failure[]>()
   for (const f of fs) byPkg.set(f.where, [...(byPkg.get(f.where) ?? []), f])
-  return [...byPkg].map(([pkg, list]) => [
-    "go",
-    "test",
-    "-json",
-    pkg,
-    "-run",
-    `^(${list.map(f => f.title).join("|")})$`,
-  ])
+  return [...byPkg].map(([pkg, list]) => [...goTestCmd([pkg]), "-run", `^(${list.map(f => f.title).join("|")})$`])
 }
 
 // storage を PostgreSQL のデータベースでも流す（PostgreSQL のサーバーか Docker が要る。テストが Docker のコンテナで立てる）。
@@ -192,7 +190,7 @@ const goRerun = (fs: Failure[]): string[][] | undefined => {
 const GO_POSTGRES_MEM_GB = 2
 const goPostgresStep: Step = {
   step: "go-postgres",
-  cmd: ["go", "test", "-json", "./internal/storage"],
+  cmd: goTestCmd(["./internal/storage"]),
   memGB: GO_POSTGRES_MEM_GB,
   env: () => ({ MATOMEZU_TEST_STORE: "postgres" }),
   // 文は internal/storage/store_test.go の startTestPGInDocker が出す物
@@ -244,7 +242,7 @@ const LIGHT_STEPS: Step[] = [
 
 const goStep: Step = {
   step: "go",
-  cmd: ["go", "test", "-json", "./..."],
+  cmd: goTestCmd(["./..."]),
   memGB: GO_MEM_GB,
   failures: goFailures,
   rerun: goRerun,

@@ -1105,6 +1105,7 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Corner": "角落",
   "@matomezu/base:Things at the corner": "角落的内容",
   "@matomezu/base:Show the {n} things at the corner": "显示角落的 {n} 项内容",
+  "@matomezu/base:Show the nearest of {n} hidden things": "显示 {n} 个隐藏项中最近的一个",
   "@matomezu/base:Stage top row": "舞台上排",
   "@matomezu/base:Stage bottom row": "舞台下排",
   "@matomezu/base:Stage side": "舞台侧边",

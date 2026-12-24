@@ -61,6 +61,7 @@ import {
   appendHistory,
   GENERATED,
   GO_MEM_GB,
+  goTestCmd,
   LINT,
   queueDir,
   regenerateWith,
@@ -260,7 +261,7 @@ async function checks(
   if (unit.kind === "all" || unit.tests.length > 0)
     await step("unit", inTests(unitCmd(unit.kind === "all" ? TEST_ROOTS : unit.tests, UNIT_CHECK_WORKERS)), bunFailures)
   const pkgs = goPackages(tree, changed)
-  if (pkgs.length > 0) await step("go", capped(["go", "test", "-json", ...pkgs], GO_MEM_GB), goFailures)
+  if (pkgs.length > 0) await step("go", capped(goTestCmd(pkgs), GO_MEM_GB), goFailures)
   return out
 }
 

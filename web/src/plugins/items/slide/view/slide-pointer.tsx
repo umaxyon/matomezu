@@ -13,7 +13,7 @@ import {
   type Rect,
   type StageView,
 } from "../../../../plugin-api"
-import { useActions, useCommand, useCoreCatalog, useToPaper } from "../../../../plugin-api/ui"
+import { isEditable, useActions, useCommand, useCoreCatalog, useToPaper } from "../../../../plugin-api/ui"
 import { NO_FIGURE, PLACE_OFFSET, slideFigureOf } from "../../../base"
 import { modPressed, usePlacesOnRelease } from "../../../base/ui"
 import { initialScaleOf } from "../actions"
@@ -28,6 +28,7 @@ import {
   type Live,
   movesBy,
   sweptSelection,
+  textGripped,
 } from "../layer"
 import {
   isCorner,
@@ -139,7 +140,7 @@ export function useSlidePointer({
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || stage.pans) return
     const target = e.target as Element
-    if (target.closest("[data-bar], textarea")) return
+    if (target.closest("[data-bar]") || isEditable(target)) return
     e.currentTarget.focus({ preventScroll: true }) // 消すキーは、このビューが焦点を持つ間に効く
     const at = paperAt(e)
     if (!at) return
@@ -202,6 +203,8 @@ export function useSlidePointer({
       const to = e.shiftKey && neighbour ? snappedTo45(neighbour, at) : at
       const moved = d.reframe({ rect: d.rect, rotation: d.rotation }, d.points, d.index, to, d.min)
       setLive({ item: d.item, rect: moved.rect, points: moved.points, rotation: moved.rotation })
+    } else if (d.kind === "grip" && d.text) {
+      setLive({ item: d.item, ...textGripped(catalog, { ...d, text: d.text }, by) })
     } else if (d.kind === "grip") {
       const keep = d.keep === "square" && !(e.ctrlKey || e.metaKey) ? "free" : d.keep
       const to = resizedRect(d.rect, d.rotation, d.grip, by, d.min, keep)
@@ -258,7 +261,12 @@ export function useSlidePointer({
           })
       }
     } else if (d.kind === "grip" && l)
-      reshape.run({ item: d.item, rect: roundRect(l.rect), withContent: l.withContent === true })
+      reshape.run({
+        item: d.item,
+        rect: roundRect(l.rect),
+        withContent: l.withContent === true,
+        ...(l.textProps === undefined ? {} : { props: l.textProps }),
+      })
     else if (d.kind === "figure" && l?.figure) {
       const figure = slideFigureOf(catalog, l.figure)
       if (figure !== NO_FIGURE)

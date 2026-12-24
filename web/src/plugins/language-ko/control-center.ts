@@ -56,6 +56,8 @@ export const KO_CONTROL_CENTER = {
   "@matomezu/control-center:Talk to the AI in its terminal": "AI의 터미널에서 대화",
   "@matomezu/control-center:Talk to the AI in its app": "AI의 앱에서 대화",
   "@matomezu/control-center:Talk to the AI": "AI와 대화",
+  "@matomezu/control-center:Working": "작업 중입니다",
+  "@matomezu/control-center:Notices are not reaching it": "알림이 전달되지 않고 있습니다",
   "@matomezu/control-center:Waiting for permission to use a tool": "도구 사용 허가를 기다리는 중",
   "@matomezu/control-center:Answer in the AI's terminal": "AI의 터미널에서 답하기",
   "@matomezu/control-center:Answer in the AI's app": "AI의 앱에서 답하기",

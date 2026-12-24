@@ -1209,6 +1209,7 @@ export const DE_BASE = {
   "@matomezu/base:Corner": "Ecke",
   "@matomezu/base:Things at the corner": "Elemente in der Ecke",
   "@matomezu/base:Show the {n} things at the corner": "Die {n} Elemente in der Ecke anzeigen",
+  "@matomezu/base:Show the nearest of {n} hidden things": "Das nächste von {n} verborgenen Elementen anzeigen",
   "@matomezu/base:Stage top row": "Obere Zeile der Bühne",
   "@matomezu/base:Stage bottom row": "Untere Zeile der Bühne",
   "@matomezu/base:Stage side": "Seite der Bühne",
