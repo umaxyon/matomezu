@@ -82,6 +82,9 @@ test("引いて置くと引いた向きに回って字を打て、選ぶと根�
   const body = (await items(page).first().boundingBox())!
   await page.mouse.dblclick(body.x + body.width / 2, body.y + body.height / 2)
   await expect(input).toBeFocused()
+  const textBox = (await input.boundingBox())!
+  await page.mouse.click(textBox.x + textBox.width * 0.35, textBox.y + textBox.height / 2)
+  await expect(input).toBeFocused()
   await page.keyboard.press("ControlOrMeta+a")
   await page.keyboard.type("次へ")
   await page.mouse.click(away.x, away.y)
