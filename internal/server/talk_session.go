@@ -6,7 +6,9 @@ package server
 //
 // host があれば、会話の記録に link が無くても、同じ AI のプログラムのプロセス id で参加者を新しいセッションに結び直せる。
 //
-//	POST /api/ai/talked  {"sessionId", "host", "candidates", "woken", "prompt", "chatThread", "replaces", "joinedMax", "joined"}
+// moved があれば、会話を新しい id で作り直して続けるアプリの部品が、候補の link を前の会話から写った物として送っている: 前の会話に結ばれた参加者を移す（CarryMoved）。
+//
+//	POST /api/ai/talked  {"sessionId", "host", "candidates", "woken", "prompt", "chatThread", "replaces", "joinedMax", "joined", "moved"}
 //	  joinedMax は、フックが AI に渡せる、参加を伝える文の字数の上限（AI のプログラムが名乗る。無ければ上限なし。joinedTextHeld）
 //	  joined が aiwire.JoinedApart なら、前の会話から移した参加者を伝える文を forAi に混ぜずに carried で返し、
 //	  その会話に受け入れ済みの参加者が結ばれているかを joined で返す（参加を伝える文を持ち続ける部品が、持つのをやめる時を知る）
@@ -358,8 +360,10 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 		Host       string   `json:"host"`
 		HostSpace  string   `json:"hostSpace"` // host が通じるプロセス id の範囲の印
 		Candidates []string `json:"candidates"`
-		Woken      bool     `json:"woken"`  // 裏の知らせで始まったターン（利用者トリガートークでない）
-		Prompt     string   `json:"prompt"` // ターンの入力
+		// Moved は、AI の側の部品が、この会話は前の会話から作り直されたかもしれず、Candidates はその記録にあった join の link だと名乗った印（CarryMoved）
+		Moved  bool   `json:"moved"`
+		Woken  bool   `json:"woken"`  // 裏の知らせで始まったターン（利用者トリガートークでない）
+		Prompt string `json:"prompt"` // ターンの入力
 		// ChatThread は、この会話を動かすチャットスレッドの id（AI の側の部品が読む。分からなければ空）
 		ChatThread string `json:"chatThread"`
 		// Replaces は、AI の側の部品が、この会話に置き換えられたと名指した前の会話のセッション id（opencode の /new と /clear。分からなければ空。rebindReplaced）
@@ -401,6 +405,12 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
+		}
+	}
+	if req.Moved {
+		if err := o.Hub.CarryMoved(req.SessionID, p, req.Candidates); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
 		}
 	}
 	done, err := o.Hub.TalkedBy(req.SessionID, p, req.Candidates, req.JoinedMax, req.Joined == aiwire.JoinedApart)

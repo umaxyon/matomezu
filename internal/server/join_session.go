@@ -7,6 +7,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
@@ -154,9 +155,9 @@ func (h *Hub) rebindByThread(records []participantRecord, sessionID string, p ai
 	})
 }
 
-// rebindReplaced は、まだ誰にも結ばれていないセッション sessionID に、AI の側の部品がそれに置き換えられたと名指した前の会話 replaces に結ばれた参加（要求）中の参加者を移す
+// rebindReplaced は、まだ誰にも結ばれていないセッション sessionID に、それに置き換えられたと決まった前の会話 replaces（AI の側の部品が名指したか、CarryMoved が選んだ）に結ばれた参加（要求）中の参加者を移す
 // （opencode の /new と /clear、およびデスクトップ版 Antigravity のリフレッシュ: 1 つのプロセスがいくつもの会話を持つので、プロセス id では前の会話が分からない）。
-// join でセッション id を運んだ参加者も移す: 推し量らず、前の会話を名指されているから。同一ハブ内で WakeSession が replaces のまま残ると departure.go と衝突するため、あわせて更新する。
+// join でセッション id を運んだ参加者も移す: どの会話から移すかが決まっているから。同一ハブ内で WakeSession が replaces のまま残ると departure.go と衝突するため、あわせて更新する。
 // 移したか（置き場所には書かない。h.mu を持って呼ぶ）
 func (h *Hub) rebindReplaced(records []participantRecord, sessionID string, p aiProgram, replaces string) bool {
 	if replaces == "" || replaces == sessionID {
@@ -205,6 +206,52 @@ func (h *Hub) rebindRefreshed(records []participantRecord, sessionID string, p a
 	return h.rebindReplaced(records, sessionID, p, oldSession)
 }
 
+// CarryMoved は、AI の側の部品が、作り直されたかもしれないと名乗った会話のセッション sessionID に、その記録にあった join の link の並び links のどれかで参加した
+// 参加（要求）中の参加者を、前の会話から移す（Grok Build のアプリは、作業フォルダを移すと会話を新しい id で作り直し、前の会話の id を伝えない。rebindReplaced）。
+// 前の会話がまだ動いているかもしれない間（起こす知らせの通り道がある・切れてか常駐が起動して wakeLostGrace が過ぎていない・通り道が切れたあともツールを使っている）と、sessionID が移る前にいた会話のときと、
+// 合う参加者が 1 人に決まらないときは移さない（会話の複製の記録にも、同じ link がある）
+func (h *Hub) CarryMoved(sessionID string, p aiProgram, links []string) error {
+	if sessionID == "" || len(links) == 0 {
+		return nil
+	}
+	records, err := h.records()
+	if err != nil {
+		return err
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var found []string
+	for _, s := range records {
+		if s.sitting() && slices.ContainsFunc(links, func(link string) bool { return strings.EqualFold(link, s.Link) }) {
+			found = append(found, s.ID)
+		}
+	}
+	if len(found) != 1 {
+		return nil
+	}
+	id := found[0]
+	n := h.participantNotes[id]
+	if slices.Contains(n.LeftSessions, sessionID) || h.wakeReachLocked(id) == engine.WakeReaches ||
+		time.Since(h.startedAt) < wakeLostGrace || time.Since(h.wakeLostAt[id]) < wakeLostGrace ||
+		h.workedSinceLostLocked(id) {
+		return nil
+	}
+	if !h.rebindReplaced(records, sessionID, p, n.SessionID) {
+		return nil
+	}
+	h.noteWakesLocked()
+	return h.putParticipantNotes()
+}
+
+// movedQuiet は、通り道が切れたあともターンの途中だった会話を、もう動いていないとする、最後に呼ばれてからの長さ
+const movedQuiet = 10 * time.Minute
+
+// workedSinceLostLocked は、参加者 id の会話が、起こす知らせの通り道が切れたあとも動いていて、今もターンの途中と見るか（h.mu を持って呼ぶ）
+func (h *Hub) workedSinceLostLocked(id string) bool {
+	called, err := time.Parse(time.RFC3339Nano, h.participantNotes[id].Called)
+	return err == nil && h.stalls[id].inTurn && called.After(h.wakeLostAt[id].Add(wakeLostGrace)) && time.Since(called) < movedQuiet
+}
+
 // carryToUnbound は、セッション sessionID がまだ誰にも結ばれていなければ、moves が選ぶ参加（要求）中の参加者をそのセッションへ移す。移したか（h.mu を持って呼ぶ）
 func (h *Hub) carryToUnbound(records []participantRecord, sessionID string, p aiProgram, moves func(id string, n participantNote) bool, after ...func(id string)) bool {
 	if sessionID == "" {
@@ -237,6 +284,7 @@ func (h *Hub) carrySession(id, sessionID string, p aiProgram) {
 	n = h.participantNotes[id]
 	n.Carried, n.LeftSessions = true, left
 	h.participantNotes[id] = n
+	delete(h.watchToldAt, id) // 前の会話に伝えた事は、新しい会話の AI には伝わっていない
 	logWake("participant %s moved to session %q (host %q, space %q)", id, sessionID, p.Host, p.Space)
 	h.followHost(id, sessionID, p, true)
 }
