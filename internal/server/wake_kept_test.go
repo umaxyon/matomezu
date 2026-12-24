@@ -210,16 +210,23 @@ func TestKeptEnvelopesAreSeenAfterARestart(t *testing.T) {
 	cancel := Envelope{ID: "c1", Cancel: "x1", From: WorkroomAddress{Host: "H2", Workroom: "ひよこ"}, Text: "取り消し"}
 	hub.mu.Lock()
 	hub.deliver(queued)
-	hub.receiveCancelHeld(b, cancel, "h2")
+	keep := func(id string) {
+		hub.sentAway.keep(sentAwayKey("H2", id), sentAway{from: b, to: "ひよこ", gist: "頼み"}, seenEnvelopesMax)
+	}
+	keep("x1")
+	keep("x2")
+	hub.receiveCancelHeld(cancel, "h2")
 	hub.mu.Unlock()
 	_, again := joinWorld(t, store)
 	again.mu.Lock()
 	again.deliver(queued)
 	again.deliver(remoteDelivery(b, "p1", "承認待ちだけ"))
-	again.receiveCancelHeld(b, cancel, "h2")
+	again.receiveCancelHeld(cancel, "h2")
+	// 送った控えも残るので、起動し直したあとに初めて届いたキャンセルも知らせる
+	again.receiveCancelHeld(Envelope{ID: "c2", Cancel: "x2", From: cancel.From}, "h2")
 	again.mu.Unlock()
 	got := wakesWith(again, "200", "")
-	if len(got) != 2 || !strings.Contains(got[0], "キューだけ") || !strings.Contains(got[1], "cancelled message x1") {
+	if len(got) != 3 || !strings.Contains(got[0], "キューだけ") || !strings.Contains(got[1], `cancelled message "x1"`) || !strings.Contains(got[2], `cancelled message "x2"`) {
 		t.Fatalf("wakes = %q", got)
 	}
 	if n := len(pendingNow(again)); n != 1 {

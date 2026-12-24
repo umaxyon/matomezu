@@ -11,8 +11,8 @@ package server
 // キャンセルの知らせの封筒に捨てた訳（Envelope.Dropped）を載せて運ぶ。
 // 承認待ちのまま捨てた 1 通は、承認待ちの片付け（pending_message.go）が送り手のホストに知らせる
 //
-// 運ぶのは封筒の id と訳だけで、知らせの文は送り手のホストが、運べた 1 通の控え（sentAway）から作る（ペアリングした相手が、こちらの AI への知らせに文を差し込めない）。
-// 控えに無い id（常駐を起動し直す前に送った物・古い物から忘れた物・ほかのホストへ送った物）は知らせない。知らせる相手は、送った参加者がまだ受け入れ済みのときだけその参加者
+// 運ぶのは封筒の id と訳だけで、知らせの文は送り手のホストが、運んだ 1 通の控え（sentAway）から作る（ペアリングした相手が、こちらの AI への知らせに文を差し込めない）。
+// 控えに無い id（古い物から忘れた物・ほかのホストへ送った物）は知らせない。控えは置き場所に残す（起動し直しても残る。resident_kept.go）。知らせる相手は、送った参加者がまだ受け入れ済みのときだけその参加者
 //
 //	POST /peer/v1/message-dropped {"id", "why"}  {}。why は left（送り先の AI が受け取る前に外れた）か overflow（送り先に待つ知らせが多すぎた）。形の合わない物は 400
 
@@ -23,6 +23,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/peer"
@@ -216,7 +217,7 @@ type droppedNotice struct {
 	Why string `json:"why"` // dropLeft・dropOverflow
 }
 
-// sentAway は、ほかのホストへ運べた、AI が送り手の AI 間メッセージの控え（捨てたと知らされたときに、送り手に流す文を作る）
+// sentAway は、ほかのホストへ運んだ（届いていないと確かな物を除く）、AI が送り手の AI 間メッセージの控え（捨てたかキャンセルしたと知らされたときに、送り手に流す文を作る）
 type sentAway struct {
 	from string // 送り手の参加者 id
 	to   string // 送り先のワークルームの名前（送り先のホストの）
@@ -226,7 +227,21 @@ type sentAway struct {
 // sentAwayKey は、ホスト hostID へ運んだ封筒 id の控えの鍵
 func sentAwayKey(hostID, id string) string { return hostID + ":" + id }
 
-// keepSentAwayHeld は、ほかのホストへ運べた 1 通 d が、AI が送り手の AI 間メッセージなら控えを持つ（h.mu を持って呼ぶ）
+// sentAwayHost は、控えの鍵 k のホスト id
+func sentAwayHost(k string) string { host, _, _ := strings.Cut(k, ":"); return host }
+
+// takeSentAwayHeld は、ホスト hostID へ運んだ封筒 id の控えを取り出す（同じ 1 通は 1 度だけ。控えに無い・送り手が受け入れ済みでなければ偽。h.mu を持って呼ぶ）
+func (h *Hub) takeSentAwayHeld(hostID, id string) (sentAway, bool) {
+	key := sentAwayKey(hostID, id)
+	sent, ok := h.sentAway.get(key)
+	if !ok {
+		return sentAway{}, false
+	}
+	h.sentAway.forget(key)
+	return sent, h.acceptedHeld(sent.from)
+}
+
+// keepSentAwayHeld は、ほかのホストへ運ぶ 1 通 d が、AI が送り手の AI 間メッセージなら控えを持つ（h.mu を持って呼ぶ）
 func (h *Hub) keepSentAwayHeld(d delivery) {
 	e := d.envelope
 	if e.Sender != "ai" || d.from == "" || e.To.Workroom == "" || e.Cancel != "" {
@@ -259,7 +274,7 @@ func (h *Hub) peerDropped(w http.ResponseWriter, r *http.Request) {
 	fromHost, _ := peer.RequestHost(r)
 	var n droppedNotice
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, envelopeBodyMax)).Decode(&n); err != nil ||
-		n.ID == "" || len(n.ID) > envelopeIDMax || dropReason(n.Why) == "" {
+		!fitsEnvelopeID(n.ID) || dropReason(n.Why) == "" {
 		http.Error(w, "bad notice", http.StatusBadRequest)
 		return
 	}
@@ -281,13 +296,8 @@ func (h *Hub) tellSentDroppedHeld(fromHost string, n droppedNotice) {
 	if e == nil {
 		return
 	}
-	key := sentAwayKey(fromHost, n.ID)
-	sent, ok := h.sentAway.get(key)
+	sent, ok := h.takeSentAwayHeld(fromHost, n.ID)
 	if !ok {
-		return
-	}
-	h.sentAway.forget(key)
-	if !h.acceptedHeld(sent.from) {
 		return
 	}
 	label, _, _ := e.peers.labelOf(fromHost)

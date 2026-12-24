@@ -314,13 +314,11 @@ func (h *Hub) carryOne(d delivery) {
 		c = carrying(c)
 	}
 	done := h.lendAssets(d)
-	sent, _ := h.carryEnvelope(e, c, d.toHost, d.host, base, d.envelope)
+	sent, _ := h.carryRecorded(e, c, d, base)
 	done()
 	if !sent.OK {
 		h.notCarried(d, Performed{OK: false, Reason: undeliveredReason(sent.Reason), Detail: sent.Detail})
-		return
 	}
-	h.carried(d)
 }
 
 // notCarriedText は、ほかのホストへの 1 通 d が届かなかった（理由 why）ことを、送り手の AI に知らせる文
