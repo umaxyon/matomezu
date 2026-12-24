@@ -124,6 +124,7 @@ test("利用者がブックを捨てると、開いているビジターの窓�
   const tree = looking.getByRole("navigation", { name: "フォルダ" })
   const row = tree.getByRole("button", { name: "まとめ図の構想", exact: true })
   await expect(row).toBeVisible()
+  await expect(tree.getByRole("button", { name: "ゴミ箱", exact: true })).toHaveCount(0)
   const idsGiven = async () => {
     const data = await (await looking.request.get("/api/data")).json()
     return [...data.pages, ...data.folders].map((r: { id: string }) => r.id)
