@@ -16,6 +16,14 @@ func Create(path string) error { return create(path) }
 // ファイルごとの権限を付けられない置き場では、変えないか、誤りを返す
 func Restrict(path string) error { return restrict(path) }
 
+// RestrictMine は、在る path（ファイルかフォルダ）がリンクでなく自分の持ち物なら、ほかの利用者が触れないように直す（でなければ変えない）。
+// Windows では何もしない（許可は、置いたフォルダから継ぐ）
+func RestrictMine(path string) error { return restrictMine(path) }
+
+// CreateDir は、dir が無ければ、ほかの利用者が触れないフォルダとして作る。在れば変えない。
+// 権限を付けて作れないときは、ふつうのフォルダを作る（守れなければ困る物は MakeDir を使う）
+func CreateDir(dir string) error { return createDir(dir) }
+
 // MakeDir は、dir を、ほかの利用者が触れないフォルダとして作る（既に在れば CheckDir で確かめるだけ）
 func MakeDir(dir string) error {
 	if err := makeDir(dir); err != nil {
