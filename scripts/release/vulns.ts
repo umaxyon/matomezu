@@ -1,6 +1,6 @@
 // 配る実行ファイルに届く既知の脆弱性の確かめ。scripts/release.ts が git のタグを付ける前に、配る先（npm-pack/manifest.ts の TARGETS）ごとに govulncheck で調べる。
 // 見るのは、Go の標準ライブラリと取り寄せた Go のモジュールのうち、本体から呼び出しの届く物。リポジトリに写して持つ物（third_party）と、画面の JS の依存は見ない
-import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { TARGETS } from "../npm-pack/manifest"
@@ -92,6 +92,9 @@ async function run(cmd: string[], cwd: string, env: Record<string, string | unde
 export async function scanVulns(root: string): Promise<Vuln[]> {
   const version = /^go (\S+)$/m.exec(readFileSync(join(root, "go.mod"), "utf8"))?.[1]
   if (version === undefined) throw new Error("go.mod has no go version")
+  // ビルドタグ embed は web/dist を埋め込むので、無いと govulncheck がコードを読めない
+  if (!existsSync(join(root, "web", "dist")))
+    throw new Error("既知の脆弱性を調べられなかった（web/dist が無い）。bun run build を流してからやり直す")
   const { GOOS: _os, GOARCH: _arch, ...own } = process.env
   // 手元の Go が go.mod より新しいと、配る物に残る標準ライブラリの脆弱性を見逃す
   const env = { ...own, GOTOOLCHAIN: `go${version}`, CGO_ENABLED: "0" }
