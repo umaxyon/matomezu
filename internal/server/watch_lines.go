@@ -259,6 +259,7 @@ func (h *Hub) noteWakesLocked() {
 		switch {
 		case reaches:
 			delete(h.wakeLostAt, id)
+			delete(h.watchTold, id)
 		case h.wakeShown[id] == engine.WakeReaches:
 			if h.wakeLostAt == nil {
 				h.wakeLostAt = map[string]time.Time{}
@@ -316,6 +317,11 @@ func (h *Hub) noteWakesLocked() {
 	for id := range h.wakeLostAt {
 		if _, ok := h.participantNotes[id]; !ok {
 			delete(h.wakeLostAt, id)
+		}
+	}
+	for id := range h.watchTold {
+		if _, ok := h.participantNotes[id]; !ok {
+			delete(h.watchTold, id)
 		}
 	}
 	if changed {

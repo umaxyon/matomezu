@@ -44,6 +44,8 @@ type aiClient struct {
 	plugin func() aiPlugin
 	// parts は、同梱のプラグインでなく、AI のプログラムの設定に npm のパッケージを書いて部品を入れる物（uninstall と update が扱う。plugin と一緒には持たない）
 	parts *configParts
+	// app は、plugin とは別に部品を入れるデスクトップアプリ（無ければ nil）
+	app func() *aiApp
 	// desktop は、コマンドが PATH に無いときに使う、デスクトップアプリが置いた CLI（無ければ nil）
 	desktop *desktopCLI
 	// run は、matomezu run が疑似端末の中で起動するときの事情（matomezu run で起動しないなら nil）
@@ -125,6 +127,7 @@ var aiClients = []aiClient{
 	},
 	{
 		name: "grok", typed: "grok", title: grokprogram.Title, remove: grokprogram.Remove, hookFailed: grokPartFailed, run: grokRun, opensInRun: true,
+		app: grokApp, afterRemove: func() []string { return grokApp().afterRemove() },
 		packageFolder: grokprogram.PackageFolder, pluginRootEnvs: grokprogram.PluginRootEnvs, partManifest: "plugin.json",
 		plugin: func() aiPlugin {
 			return aiPlugin{
