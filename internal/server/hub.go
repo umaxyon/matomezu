@@ -175,6 +175,7 @@ type Hub struct {
 	refreshShown           map[string][]string                   // 参加者の id → 窓に知らせた、リフレッシュリクエストのやり方（watch_lines.go の refreshModesLocked）
 	refreshReady           map[string]bool                       // 参加者の id → ターンが正常終了し、watch 側へリフレッシュリクエストを流してよい状態（メモリだけ。refresh.go）
 	wakeLostAt             map[string]time.Time                  // 参加者の id → つながっていた通り道が切れた時点（つながるか、呼ばれたら消す。watch.go）
+	watchTold              map[string]bool                       // 参加者の id → 通り道が無いので watch を動かすよう、AI に伝えた（つながったら消す。watch_due.go）
 	offscreen              map[aiProgram]offscreenSet            // AI のプログラム → 利用者と話している所のどこにも出ていないと伝えたセッションの集まり（メモリだけ。offscreen.go）
 	offscreenTold          map[string]bool                       // 最後に知らせた、出ていないセッションの集まり（offscreen.go）
 	offscreenTimer         *time.Timer                           // 次に出ていないセッションの集まりが古くなる時点のタイマー（offscreen.go）

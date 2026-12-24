@@ -55,6 +55,7 @@ func fakeUpdater(found map[string]bool, plugins map[string]bool, opencode bool) 
 			return "2.0.0", nil
 		},
 		pluginInstalled: func(ai, _ string) bool { return plugins[ai] },
+		appInstalled:    func(aiClient) bool { return false },
 		partsInstalled:  func(aiClient) bool { return opencode },
 		restartServer: func() error {
 			ran = append(ran, "restart the server")

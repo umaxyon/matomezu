@@ -1,0 +1,120 @@
+package main
+
+import (
+	"bytes"
+	"errors"
+	"strings"
+	"testing"
+
+	grokdesktop "github.com/umaxyon/matomezu/clients/grok/desktop"
+	"github.com/umaxyon/matomezu/internal/aiwire"
+)
+
+// testDesktopHooks は、常駐の代わりに answers（POST の path → 答え）を使う口
+func testDesktopHooks(t *testing.T, answers map[string]string) desktopHooks {
+	return desktopHooks{grokHooks{
+		held:  t.TempDir(),
+		notes: func(string) string { return "" },
+		api: func(path string) hookAPI {
+			return func([]byte) ([]byte, error) {
+				if a, ok := answers[path]; ok {
+					return []byte(a), nil
+				}
+				return []byte("{}"), nil
+			}
+		},
+	}}
+}
+
+func TestDesktopPromptAsksForTheWatch(t *testing.T) {
+	h := testDesktopHooks(t, map[string]string{"api/ai/talked": `{"forAi":"hello from matomezu"}`, aiwire.WatchDuePath: `{"due":true}`})
+	got := string(h.prompt(grokdesktop.Input{ConversationID: "C"}))
+	for _, want := range []string{"additional_context", "hello from matomezu", grokdesktop.WatchCommand} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q is missing: %s", want, got)
+		}
+	}
+	if got := h.postTool(grokdesktop.Input{ConversationID: "C"}); !strings.Contains(string(got), grokdesktop.WatchCommand) {
+		t.Errorf("after a tool: %s", got)
+	}
+}
+
+func TestDesktopSubagentCallsCountAsTheParent(t *testing.T) {
+	h := testDesktopHooks(t, nil)
+	h.prompt(grokdesktop.Input{ConversationID: "P"})
+	in := grokdesktop.ReadInput([]byte(`{"conversation_id":"S","generation_id":"P","tool_name":"MCP:view","tool_input":{"matomezu_call":{}}}`))
+	if got := string(h.preTool(in)); !strings.Contains(got, `"sessionId":"P"`) || !strings.Contains(got, `"own":"S"`) {
+		t.Errorf("view: %s", got)
+	}
+	in.ToolName = "MCP:join"
+	if got := string(h.preTool(in)); !strings.Contains(got, `"deny"`) {
+		t.Errorf("join: %s", got)
+	}
+	in.ToolInput = []byte(`{}`)
+	if got := h.preTool(in); got != nil {
+		t.Errorf("another MCP's join: %s", got)
+	}
+}
+
+func TestDesktopStopKeepsTheTurnOnce(t *testing.T) {
+	h := testDesktopHooks(t, nil)
+	h.hold("C", "waiting text")
+	for _, in := range []grokdesktop.Input{{Status: "aborted"}, {Status: "completed", LoopCount: 1}} {
+		in.ConversationID, in.Event = "C", "stop"
+		if got := h.stop(in); got != nil {
+			t.Errorf("%+v: %s", in, got)
+		}
+	}
+	if got := string(h.stop(grokdesktop.Input{ConversationID: "C", Event: "stop", Status: "completed"})); !strings.Contains(got, "waiting text") {
+		t.Errorf("completed: %s", got)
+	}
+}
+
+func TestWakingDelivererEndsAfterItsMost(t *testing.T) {
+	var out bytes.Buffer
+	d := &wakingDeliverer{out: &out, most: 2}
+	for i := range 2 {
+		if d.enough() {
+			t.Fatalf("enough after %d", i)
+		}
+		if got := d.deliver(aiwire.WakeOut{Text: "secret"}); got != aiwire.WakeWoken {
+			t.Fatal(got)
+		}
+	}
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if !d.enough() || len(lines) != 2 || lines[0] != aiwire.WakeCallText || !strings.Contains(lines[1], "start it again") || strings.Contains(out.String(), "secret") {
+		t.Errorf("%q", lines)
+	}
+}
+
+func TestInstallWithApp(t *testing.T) {
+	missing := errors.New("grok was not found")
+	for _, c := range []struct {
+		name                string
+		terminal, app, had  bool
+		installedOnly, yes  bool
+		wantPut, wantFailed bool
+	}{
+		{name: "nothing here", wantFailed: true},
+		{name: "terminal only", terminal: true},
+		{name: "app only, yes", app: true, yes: true, wantPut: true},
+		{name: "app only, no", app: true, wantFailed: true},
+		{name: "update does not add", terminal: true, app: true, installedOnly: true, yes: true},
+		{name: "update refreshes", app: true, had: true, installedOnly: true, wantPut: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			put, ran := false, false
+			app := &aiApp{title: "the app", exists: func() bool { return c.app }, installed: func() bool { return c.had }, install: func() error { put = true; return nil }}
+			var terminal func() error
+			if c.terminal {
+				terminal = func() error { ran = true; return nil }
+			}
+			err := installWithApp(app, terminal, missing, func() error {
+				return app.put(&bytes.Buffer{}, c.installedOnly, "install", func(string) bool { return c.yes })
+			})
+			if put != c.wantPut || ran != c.terminal || (err != nil) != c.wantFailed {
+				t.Errorf("put %v, terminal %v, err %v", put, ran, err)
+			}
+		})
+	}
+}

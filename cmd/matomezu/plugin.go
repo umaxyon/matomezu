@@ -23,6 +23,8 @@ type pluginCmd struct {
 
 type pluginInstallCmd struct {
 	AI string `arg:"" enum:"claude,claude-code,codex,antigravity,agy,grok" help:"The AI program: claude (or claude-code), codex, antigravity (or agy) or grok."`
+	// InstalledOnly は、入っている部品を新しくするだけにする（matomezu update が付ける）
+	InstalledOnly bool `hidden:"" help:"Only update what is installed (for matomezu update)."`
 }
 
 func (c *pluginInstallCmd) Run() error {
@@ -30,11 +32,25 @@ func (c *pluginInstallCmd) Run() error {
 	if err != nil {
 		return err
 	}
-	executable, err := findProgram(client.program)
-	if err != nil {
-		return err
-	}
-	return withPluginLock(func() error { return client.installBundled(executable) })
+	ai, _ := aiClientNamed(c.AI)
+	app := appOf(ai)
+	executable, missing := findProgram(client.program)
+	return withPluginLock(func() error {
+		var terminal func() error
+		if missing == nil {
+			terminal = func() error {
+				if c.InstalledOnly {
+					if v, _, err := client.installed(executable); err != nil || v == "" {
+						return err
+					}
+				}
+				return client.installBundled(executable)
+			}
+		}
+		return installWithApp(app, terminal, missing, func() error {
+			return app.put(os.Stdout, c.InstalledOnly, "matomezu plugin install "+ai.typed, askYes)
+		})
+	})
 }
 
 type pluginTarget struct {
@@ -73,23 +89,33 @@ func withPluginLock(run func() error) error {
 }
 
 func (c pluginTarget) change(enabled bool) error {
-	var targets []aiPlugin
+	var targets []aiClient
 	if c.AI == "" {
 		for _, ai := range aiClients {
 			if withPlugin(ai) {
-				targets = append(targets, ai.plugin())
+				targets = append(targets, ai)
 			}
 		}
 	} else {
-		client, err := aiPluginFor(c.AI)
-		if err != nil {
+		if _, err := aiPluginFor(c.AI); err != nil {
 			return err
 		}
-		targets = []aiPlugin{client}
+		ai, _ := aiClientNamed(c.AI)
+		targets = []aiClient{ai}
 	}
 	var failures []error
-	for _, client := range targets {
-		if err := client.changeEnabled(enabled, c.AI != ""); err != nil {
+	for _, ai := range targets {
+		client, required := ai.plugin(), c.AI != ""
+		if app := appOf(ai); app != nil && app.installed() {
+			required = false
+			// アプリの部品には使う・使わないの切り替えが無いので、使わないなら外す
+			if !enabled {
+				for _, text := range app.takeOut() {
+					fmt.Printf("%s: %s To use it there again: matomezu plugin install %s\n", client.program, text, ai.typed)
+				}
+			}
+		}
+		if err := client.changeEnabled(enabled, required); err != nil {
 			failures = append(failures, fmt.Errorf("%s: %w", client.program, err))
 		}
 	}

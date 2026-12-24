@@ -26,6 +26,7 @@ type grokCmd struct {
 	MCP     grokMCPCmd     `cmd:"" name:"mcp" help:"Serve the MCP tools for Grok Build."`
 	Hook    grokHookCmd    `cmd:"" hook:"" help:"Grok Build's hooks (the hook's JSON on stdin)."`
 	Watch   grokWatchCmd   `cmd:"" hidden:"" help:"Hand the wake notices of the Grok Build process --host to its conversations (matomezu run starts it)."`
+	Desktop grokDesktopCmd `cmd:"" hidden:"" help:"What matomezu for the Grok Build app calls."`
 	Deliver grokDeliverCmd `cmd:"" help:"Hand a wake notice to a Grok Build conversation: typed into its input by matomezu run (the text on stdin, the conversation in MATOMEZU_SESSION)."`
 }
 

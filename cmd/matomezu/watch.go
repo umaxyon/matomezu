@@ -51,6 +51,10 @@ type watchCmd struct {
 	Refresh []string `kong:"-"`
 	// OnRefresh は、event: refresh で届いたリフレッシュリクエストを受け取る（非 nil なら呼ぶ）
 	OnRefresh func(ctx context.Context, s *home.Server, r aiwire.WatchRefresh) `kong:"-"`
+	// Hand は、知らせの渡し方（AI ごとのコマンドが入れる。nil なら Deliver と、標準出力の書き方の旗で決める）
+	Hand deliverer `kong:"-"`
+	// Enough は、もう渡し終えたので終えるか（nil なら、見ずに続ける）
+	Enough func() bool `kong:"-"`
 	// OnConnected は、常駐につなぎ直したたびに接続中だけの ctx と常駐のつなぎ方を受けて動く（別の goroutine。nil なら何もしない）
 	OnConnected func(ctx context.Context, s *home.Server) `kong:"-"`
 	Resident    bool                                      `help:"Start the command after -- once and keep it running: write one JSON line {id, session, text} to its stdin for each notice, and read one JSON line {id, result} (delivered, absent, woken or failed) from its stdout."`
@@ -153,6 +157,9 @@ func (e executable) replacedBy(target string) (string, bool) {
 
 // deliverer は、引数で決めた渡し方
 func (c *watchCmd) deliverer(out io.Writer) deliverer {
+	if c.Hand != nil {
+		return c.Hand
+	}
 	args := deliverCommand(c.Deliver)
 	switch {
 	case len(args) == 0:
@@ -220,6 +227,9 @@ func (c *watchCmd) alive() func() bool {
 	ancestors := ancestorsAlive()
 	printing := len(deliverCommand(c.Deliver)) == 0
 	return func() bool {
+		if c.Enough != nil && c.Enough() {
+			return false
+		}
 		return ancestors() && (c.Host == "" || process.Alive(c.Host)) && (!printing || stdoutRead())
 	}
 }
