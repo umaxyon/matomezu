@@ -5,7 +5,7 @@ import { z } from "zod"
 import type { CoreCatalog } from "../core/core-catalog"
 import { detectLang, type Lang, translate } from "../core/i18n/i18n"
 import { langOf, restoreSettings } from "../core/settings"
-import { WARNINGS, warning, warningText } from "../core/warnings"
+import { WARNINGS, type WarningLine, warning, warningLine } from "../core/warnings"
 import { JOINED_MESSAGE, leftTitleIn } from "../plugins/base"
 import type { Assembled } from "../store/plugin"
 
@@ -41,11 +41,11 @@ const WindowWarningSchema = z.object({
 
 // engine.ts の matomezuWarningLines の中身
 export function windowWarningLines(warnings: string): string {
-  const lines: string[] = []
+  const lines: WarningLine[] = []
   for (const raw of z.array(z.unknown()).catch([]).parse(JSON.parse(warnings))) {
     const n = WindowWarningSchema.safeParse(raw)
     if (n.success && Object.hasOwn(WARNINGS, n.data.code))
-      lines.push(warningText(warning(n.data.code as keyof typeof WARNINGS, n.data.plugin, n.data.params)))
+      lines.push(warningLine(warning(n.data.code as keyof typeof WARNINGS, n.data.plugin, n.data.params)))
   }
   return JSON.stringify(lines)
 }

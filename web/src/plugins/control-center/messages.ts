@@ -83,6 +83,8 @@ export const CONTROL_CENTER_MESSAGES = defineMessages({
   "Control center side column": { en: "Control center side column", ja: "コントロールセンターのサイドカラム" },
   "Show mailbox": { en: "Show mailbox", ja: "郵便箱を出す" },
   "Show library": { en: "Show library", ja: "書庫を出す" },
+  "Execution log": { en: "Execution log", ja: "実行ログ" },
+  "Show execution log": { en: "Show execution log", ja: "実行ログを出す" },
   "Show projects": { en: "Show projects", ja: "プロジェクトを出す" },
   "Open mailbox in control center": { en: "Open mailbox in control center", ja: "コントロールセンターの郵便箱を開く" },
   "Open library in control center": { en: "Open library in control center", ja: "コントロールセンターの書庫を開く" },

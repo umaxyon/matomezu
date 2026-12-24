@@ -369,9 +369,9 @@ func (o Options) aiFolder(w http.ResponseWriter, r *http.Request) {
 		}
 		switch e.Kind {
 		case storage.KindBook:
-			f.Lineup[i].Warning = books[e.ID].Warning
+			f.Lineup[i].Warning = books[e.ID].Warning.String()
 		case storage.KindPage:
-			f.Lineup[i].Warning = pages[e.ID]
+			f.Lineup[i].Warning = pages[e.ID].String()
 		}
 	}
 	writeJSON(w, f)

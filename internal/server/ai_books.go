@@ -37,7 +37,7 @@ func (o Options) aiBooks(w http.ResponseWriter, r *http.Request) {
 		_ = json.Unmarshal(b.Body, &body)
 		h := head{ID: b.ID, Title: body.Title, Version: b.Version, Awaits: len(pick(annotations[b.ID], awaiting)) + len(pick(bookAnnotations[b.ID].Annotations, awaiting))}
 		if n, ok := warnings[b.ID]; ok {
-			h.Warning = n.Warning
+			h.Warning = n.Warning.String()
 		}
 		heads = append(heads, h)
 	}

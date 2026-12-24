@@ -393,6 +393,7 @@ export { okayedReaderIn, okayedToClose, READS_OKAYED_CLOSE_REQUESTS } from "./cl
 export { type ConnectArgs, type Side, sideVertex, vertexAt } from "./connect"
 export { workEnded } from "./participant"
 
+import { DEVELOPER_LOG } from "./developer-log"
 import {
   DRAWN_CHECK,
   MEASURES_STATES,
@@ -1215,6 +1216,7 @@ export const BASE = defineBuiltin(
       SOFT_BREAK,
       SHOW_UNREADABLE_FOLDER,
       UPDATE_CHECK,
+      DEVELOPER_LOG,
     ],
     themes: [STANDARD, STICKY, SIMPLE, MATOMEZU_THEME, CALM, LETTERPRESS, FRUIT],
     // いくつものプラグインの物が名指して（borrowedTokens）共に使うテーマキー: シェイプの絵（art）と、描いたマークダウンの文書（markdown）
@@ -1563,6 +1565,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:participant-alive": typeof PARTICIPANT_ALIVE
     "@matomezu/base:context-scale": typeof CONTEXT_SCALE
     "@matomezu/base:update-check": typeof UPDATE_CHECK
+    "@matomezu/base:developer-log": typeof DEVELOPER_LOG
     "@matomezu/base:user-name": typeof USER_NAME
     "@matomezu/base:avatar": typeof AVATAR
     "@matomezu/base:session-rename": typeof SESSION_RENAME

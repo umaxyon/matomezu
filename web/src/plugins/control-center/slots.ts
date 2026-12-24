@@ -23,6 +23,7 @@ export const CONTENT_AREAS = kit.name("content-areas")
 export const PROJECTS_AREA = kit.name("projects-area")
 export const LIBRARY_AREA = kit.name("library-area")
 export const MAILBOX_AREA = kit.name("mailbox-area")
+export const DEVELOPER_LOG_AREA = kit.name("developer-log-area")
 // コントロールセンターがスロット content-areas に置く、横断検索を開け閉めするボタンのウィジェットの id
 export const WIDE_SEARCH_TILE = kit.name("wide-search-tile")
 // スロット content-areas に置くウィジェットの定義に書き足すフィールドの名前（WidgetExtras。中身は control-center の ui の ContentAreaTile）

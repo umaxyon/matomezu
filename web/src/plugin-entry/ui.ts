@@ -63,6 +63,7 @@ export {
   CrownIcon,
   compactControlClass,
   controlClass,
+  DeveloperLogView,
   Dialog,
   DividerField,
   defineBookmarks,

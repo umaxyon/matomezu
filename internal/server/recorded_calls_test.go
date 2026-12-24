@@ -93,9 +93,9 @@ func TestRecordedCallsAreLimited(t *testing.T) {
 	t.Parallel()
 	_, hub := joinWorld(t, joinStore(t))
 	recordFor(hub, "r1", "p1")
-	hub.noteCall("p2", recordedCall{Tool: "view", Outcome: callOK})
+	hub.noteCall("p2", recordedCall{Tool: "view", Outcome: callOK}, callExtras{})
 	for i := range recordedCallsMax + 3 {
-		hub.noteCall("p1", recordedCall{Tool: fmt.Sprint(i), Outcome: callOK})
+		hub.noteCall("p1", recordedCall{Tool: fmt.Sprint(i), Outcome: callOK}, callExtras{})
 	}
 	got := hub.RecordedCalls()["r1"]
 	if len(got) != recordedCallsMax || got[0].Tool != "3" {
@@ -121,12 +121,12 @@ func TestOutcomeOfAnAnswer(t *testing.T) {
 		`{"id":"library-home"}`:                        callOK + "//",
 		`{"ok":true,"data":"UE5`:                       callOK + "//", // 途中までの画像
 	} {
-		outcome, reason, detail, _ := outcomeOf(200, []byte(body))
+		outcome, reason, detail, _, _ := outcomeOf(200, []byte(body))
 		if got := outcome + "/" + reason + "/" + detail; got != want {
 			t.Errorf("%s = %s", body, got)
 		}
 	}
-	if outcome, _, _, _ := outcomeOf(500, []byte("broken")); outcome != callFailed {
+	if outcome, _, _, _, _ := outcomeOf(500, []byte("broken")); outcome != callFailed {
 		t.Errorf("500 = %s", outcome)
 	}
 }

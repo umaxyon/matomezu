@@ -21,6 +21,8 @@
 //	                      変わったものは /api/events で知らせる                                     … 画面から
 //	POST /api/warnings     {"client", "warnings": [{"code", "plugin", "params"}]} 窓が見つけた warning（その窓の分を入れ替える）。常駐が集めてログと、MCP 公開ツールの actions が返す物に出す  … 画面から
 //	POST /api/log         {"client", "lines": [{"at", "text"}]} 窓が書き残した事（つながりが切れた・読み直せなかったなど。at は窓の時刻）。常駐のログに出す  … 画面から
+//	GET  /api/developer-log?epoch=&after=  実行ログ {"on", "epoch", "calls", "warnings"}（calls は番号 after より後の物。epoch が今と違えば全部。developer_log.go）  … 画面から
+//	POST /api/developer-log/clear  {} 実行ログの呼び出しを全部消す                    … 画面から
 //	POST /api/ai-edit-tickets  {"act", "places", "outcome", "entry", "lost"} 窓が、AI の変更のうちページとフォルダ places を見た（seen）・見られる前に消えた（lost。ステージエントリ entry の、消えた所と AI の値）（ai_edit_tickets.go）  … 画面から
 //	POST /api/screen-plugins/disable {"plugins": [{"id", "reason"}]} 利用者の窓が組み込めなかった追加プラグインを、並びの順に無効に戻す（アノテーションは残す。
 //	                      窓が開く前に行い、断られたら起動エラーの画面のボタンで）。理由 reason は、常駐が自分で組めなかった物と同じく W037 に残す。
@@ -255,6 +257,8 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/asset-pages", o.screen(o.assetPages))
 	mux.Handle("POST /api/warnings", o.screen(o.warnings))
 	mux.Handle("POST /api/log", o.screen(o.windowLog))
+	mux.Handle("GET /api/developer-log", o.screen(o.readDeveloperLog))
+	mux.Handle("POST /api/developer-log/clear", o.screen(o.clearDeveloperLog))
 	mux.Handle("POST /api/ai-edit-tickets", o.screen(o.aiEditTicket))
 	mux.Handle("POST /api/screen-plugins/disable", o.screen(o.disablePluginsFromScreen))
 	mux.Handle("POST /api/screen-plugins/uninstall", o.screen(o.uninstallPlugin))
