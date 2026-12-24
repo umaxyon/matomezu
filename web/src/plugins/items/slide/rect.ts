@@ -109,12 +109,18 @@ export function resizedRect(
   return { x: c.x + shift.x - w / 2, y: c.y + shift.y - h / 2, w, h }
 }
 
-// 枠 f を、幅 w・高さ h に合わせた枠（右と下が動き、左上の角は、角度をかけたあとの紙の上で動かない。広がることも縮むこともある）
-export function fittedRect(f: Rect, rotation: number, need: { w: number; h: number }): Rect {
+// 枠 f を、幅 w・高さ h に合わせた枠（つかんだ角 grip の側が動き、向かいの角は、角度をかけたあとの紙の上で動かない。grip が無ければ右と下が動く。広がることも縮むこともある）
+export function fittedRect(
+  f: Rect,
+  rotation: number,
+  need: { w: number; h: number },
+  grip: Grip = { right: true, bottom: true },
+): Rect {
   const dw = need.w - f.w
   const dh = need.h - f.h
   if (dw === 0 && dh === 0) return f
-  const { x, y, w, h } = resizedRect(f, rotation, { right: true, bottom: true }, turn({ x: dw, y: dh }, rotation), 0)
+  const by = turn({ x: grip.left ? -dw : dw, y: grip.top ? -dh : dh }, rotation)
+  const { x, y, w, h } = resizedRect(f, rotation, grip, by, 0)
   return { x, y, w, h }
 }
 

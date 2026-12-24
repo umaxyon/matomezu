@@ -109,7 +109,7 @@ async function strokeOf(page: Page, selector: string): Promise<string> {
   return page.locator(selector).evaluate(el => getComputedStyle(el).stroke)
 }
 
-test("文字枠の角を縦に引くと字ごと大きくなり、下の空きは広がらない。引いている間と離したあとで同じ大きさ", async ({
+test("文字枠の角を縦に引くと字ごと大きくなり、右と下の空きは広がらない。引いている間と離したあとで同じ大きさ。元に戻すは 1 回", async ({
   page,
 }) => {
   await openFirstBook(page)
@@ -122,15 +122,18 @@ test("文字枠の角を縦に引くと字ごと大きくなり、下の空き�
   await page.mouse.move(from.x, from.y)
   await page.mouse.down()
   await page.mouse.move(from.x, from.y + 112.6 * z, { steps: 5 })
-  // 字 48px の 1 行に合う高さは 63（枠の高さ 80 は、下が空いていた）。幅 500 との和 563 の 0.2 倍だけ引いて 1.2 倍
+  // 字 48px の 1 行に合う高さは 63（枠の高さ 80 は、下が空いていた）。幅 500 との和 563 の 0.2 倍だけ引いて字は 1.2 倍。
+  // 枠は字の幅が 338 から 406 に、高さが 63 から 75 になった分だけ広がる
   const size = async () => {
     const box = (await text.boundingBox())!
     return [Math.round(box.width / z), Math.round(box.height / z)]
   }
-  await expect.poll(size).toEqual([600, 76])
+  await expect.poll(size).toEqual([568, 75])
   await page.mouse.up()
   await expect(page.locator("[data-grip]")).toHaveCount(4)
-  await expect.poll(size).toEqual([600, 76])
+  await expect.poll(size).toEqual([568, 75])
+  await page.keyboard.press("ControlOrMeta+z")
+  await expect.poll(size).toEqual([500, 80])
 })
 
 test.describe("スライドの操作", () => {

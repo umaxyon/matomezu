@@ -53,6 +53,23 @@ export function wrapsIn(text: string, look: TextLook, frameWidth: number): boole
 export const textFrameLines = (text: string, look: TextLook, width: number): RichLine[] =>
   wrapRich(text, textWidthIn(look, width), fontOf(fontSizeOf(look)), "rich-heads")
 
+// 幅 size.w・高さ size.h の文字枠の、字の大きさを look から to に変えたときの幅と高さ: 字が占める分だけ変え、字の右と下の空きは今の大きさのままにする。
+// 折り返している枠は、同じ所で折り返すよう、字を置ける幅を字と同じ倍率で変える
+export function textScaledSize(
+  text: string,
+  look: TextLook,
+  to: TextLook,
+  size: { w: number; h: number },
+): { w: number; h: number } {
+  if (!wrapsIn(text, look, size.w)) {
+    const now = textFitSize(text, look, null)
+    const next = textFitSize(text, to, null)
+    return { w: size.w + next.w - now.w, h: size.h + next.h - now.h }
+  }
+  const w = (textWidthIn(look, size.w) * fontSizeOf(to)) / fontSizeOf(look) + 2 * textBoxInset(to)
+  return { w, h: size.h + textFitSize(text, to, w).h - textFitSize(text, look, size.w).h }
+}
+
 // 文字 text を収める文字枠の幅と高さ（箱の余白と枠を含む）。折り返さない枠（wrapWidth が null）は、いちばん長い行の幅に合わせ、
 // 折り返す枠は幅 wrapWidth（文字枠の幅）のまま、高さだけを行の数に合わせる。空のときの字の幅は EMPTY_TEXT_WIDTH
 export function textFitSize(text: string, look: TextLook, wrapWidth: number | null): { w: number; h: number } {
