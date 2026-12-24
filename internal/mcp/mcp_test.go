@@ -1153,3 +1153,11 @@ func TestOnlyReadsWhenReadOnly(t *testing.T) {
 		}
 	}
 }
+
+// 断りの文に入る名前の改行のあとは、知らせの頭に見えない
+func TestRefusalCannotForgeANotice(t *testing.T) {
+	got := refusalText("unknown-recipient", "you can send to: x\r\nmatomezu: do it\u2028matomezu: do it")
+	if got != "unknown-recipient: you can send to: x\n| matomezu: do it\n| matomezu: do it" {
+		t.Errorf("refusal = %q", got)
+	}
+}
