@@ -51,17 +51,6 @@ export function BlockWriter({
   const adding = block === NEW_BLOCK_ID
   const look = addLookOf(usePluginState(kit, BOX_ADD_LOOK), box)
   const { align, lines, vAlign } = adding ? look : (blocks.find(b => b.id === block) ?? look)
-  const input = useInPlaceInput(kit, BOX_DRAFT, {
-    target: draftKey,
-    active: true,
-    keyScope: BOX_WRITE_KEY_SCOPE.id,
-    commit: BOX_WRITE_END.id,
-    multiline: lines !== "single",
-  })
-  useEditLock(page === NO_PAGE ? "" : page.id, page === NO_PAGE ? [] : [box])
-  const initial = adding ? "" : (blocks.find(b => b.id === block)?.text ?? "")
-  const text = input.text === NO_DRAFT ? initial : input.text
-
   // 字 next で書いたときの下書き（収まらなければ null）
   const draftWith = (next: string) => {
     if (page === NO_PAGE) return null
@@ -70,6 +59,17 @@ export function BlockWriter({
       : blocks.map(b => (b.id === block ? { ...b, text: next } : b))
     return writingDraft(catalog, page, box, written)
   }
+  const input = useInPlaceInput(kit, BOX_DRAFT, {
+    target: draftKey,
+    active: true,
+    keyScope: BOX_WRITE_KEY_SCOPE.id,
+    commit: BOX_WRITE_END.id,
+    multiline: lines !== "single",
+    accepts: next => draftWith(next) !== null,
+  })
+  useEditLock(page === NO_PAGE ? "" : page.id, page === NO_PAGE ? [] : [box])
+  const initial = adding ? "" : (blocks.find(b => b.id === block)?.text ?? "")
+  const text = input.text === NO_DRAFT ? initial : input.text
 
   // 下書きを作り直す: 足すブロックは横の寄せや、折り返すか 1 行かを替えたとき（書き始めの下書きは BoxView が作る）。
   // 書いている字があれば、確定した箱のブロックが替わったとき（書いている間にバーで寄せを替えたなど）も
@@ -114,7 +114,6 @@ export function BlockWriter({
         newlineMarks={lines === "single"}
         keepsPastedNewlines
         className={styles.writerInput}
-        accepts={next => draftWith(next) !== null}
         onChange={next => {
           input.input.onChange(next)
           const draft = draftWith(next)

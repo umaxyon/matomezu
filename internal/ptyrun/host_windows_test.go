@@ -4,7 +4,6 @@ package ptyrun
 
 import (
 	"io"
-	"os"
 	"os/exec"
 	"strings"
 	"testing"
@@ -44,23 +43,5 @@ func TestStartChild(t *testing.T) {
 		}
 	case <-time.After(10 * time.Second):
 		t.Error("the output did not end")
-	}
-}
-
-// ふつうに作ったフォルダ（親の許可を継ぐ）でなく、自分だけの許可で作ったフォルダを使う
-func TestMakeOwnDir(t *testing.T) {
-	dir := t.TempDir() + `\new\run`
-	if err := makeOwnDir(dir); err != nil {
-		t.Fatal(err)
-	}
-	if err := makeOwnDir(dir); err != nil {
-		t.Errorf("the second time: %v", err)
-	}
-	if err := os.WriteFile(dir+`\x`, nil, 0o600); err != nil {
-		t.Errorf("cannot write in it: %v", err)
-	}
-	openToOthers(t, dir)
-	if err := makeOwnDir(dir); err == nil {
-		t.Error("took a folder others can read")
 	}
 }

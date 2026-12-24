@@ -14,6 +14,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/umaxyon/matomezu/internal/privatefile"
 )
 
 // lockedBuffer は、matomezu run が疑似端末に書いたバイトを受ける
@@ -229,7 +231,7 @@ func TestTypeAfterClear(t *testing.T) {
 // matomezu run のソケットは、親たちのうち近い物から探す。自分の物でないフォルダ・ソケットでないファイル・つながらないソケットは使わない
 func TestFindSocket(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "run")
-	if err := makeOwnDir(dir); err != nil {
+	if err := privatefile.MakeDir(dir); err != nil {
 		t.Fatal(err)
 	}
 	ln, err := net.Listen("unix", SocketPath(dir, 30))
