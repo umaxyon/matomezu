@@ -48,6 +48,31 @@
           "level": "error",
           "options": { "inputComponents": ["TextField", "TextArea", "NumberInput", "ThemeSelect"] }
         }
+      },
+      "style": {
+        "noRestrictedGlobals": {
+          "level": "error",
+          "options": {
+            "deniedGlobals": {
+              "close": "window の物。使うなら window.close と書く",
+              "open": "window の物。使うなら window.open と書く",
+              "stop": "window の物。使うなら window.stop と書く",
+              "print": "window の物。使うなら window.print と書く",
+              "focus": "window の物。使うなら window.focus と書く",
+              "blur": "window の物。使うなら window.blur と書く",
+              "find": "window の物。使うなら window.find と書く",
+              "scroll": "window の物。使うなら window.scroll と書く",
+              "name": "window の物。使うなら window.name と書く",
+              "status": "window の物。使うなら window.status と書く",
+              "origin": "window の物。使うなら window.origin と書く",
+              "parent": "window の物。使うなら window.parent と書く",
+              "top": "window の物。使うなら window.top と書く",
+              "length": "window の物。使うなら window.length と書く",
+              "external": "window の物。使うなら window.external と書く",
+              "moveTo": "window の物。使うなら window.moveTo と書く"
+            }
+          }
+        }
       }
     }
   },

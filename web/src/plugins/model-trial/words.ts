@@ -1,9 +1,9 @@
-// 試験会場に出す言葉: 項目の短い名前（表の見出し）と長い名前、印、判定、点を付けなかった訳
+// 試験会場に出す言葉: 項目の短い名前（表の見出し）と長い名前、印、判定、点を付けずに終わった訳
 import type { MessageKey } from "../../plugin-api"
 import type { TrialMark, TrialVerdict } from "./grade"
 import type { TrialItem } from "./items"
 import { kit } from "./kit"
-import type { TrialRun } from "./trial"
+import type { ShownInterruption } from "./running"
 import type { Condition, SceneMark, TriedScene } from "./workflow-part"
 
 export const ITEM_WORDS: Readonly<Record<TrialItem, { short: MessageKey; long: MessageKey }>> = {
@@ -27,12 +27,9 @@ export const VERDICT_WORDS: Readonly<Record<TrialVerdict, MessageKey>> = {
   passed: kit.message("It got through the basic flow"),
   stumbled: kit.message("It got through, but stumbled in places"),
   "not-advised": kit.message("This model is not advised"),
-  interrupted: kit.message("The trial was cut short, so there is no score"),
 }
 
-export const INTERRUPTION_WORDS: Readonly<Record<NonNullable<TrialRun["interrupted"]>, MessageKey>> = {
-  stopped: kit.message("You stopped the trial"),
-  "window-closed": kit.message("The window that ran the trial was closed or reloaded"),
+export const INTERRUPTION_WORDS: Readonly<Record<ShownInterruption, MessageKey>> = {
   "participant-left": kit.message("The AI left the workroom"),
   "other-work": kit.message("The AI got other work, so the trial ended without answering for you"),
   "model-changed": kit.message("The model or effort changed during the trial, so it cannot tell whose score it is"),

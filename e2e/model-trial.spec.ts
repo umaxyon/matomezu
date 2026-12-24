@@ -1,4 +1,4 @@
-// モデル試験: ヘルプセンターの一覧から試験会場を開いて開始すると、AI の呼び出しを常駐の記録から見て次の項目へ進む。やめると、試験用プロジェクトを片付けて結果の行を開く。
+// モデル試験: ヘルプセンターの一覧から試験会場を開いて開始すると、AI の呼び出しを常駐の記録から見て次の項目へ進む。やめると、試験用プロジェクトを片付け、結果は残さない。
 // 最後まで進む試験では、画面が利用者の代わりに答え、差し戻し、片付ける。結果の表は、長くなったら表の中だけをスクロールする
 import { expect, type Page, test } from "./fixtures"
 import { aiPerform, joinParticipant, userPerform } from "./helpers/ai"
@@ -73,7 +73,7 @@ async function leaveResult(page: Page, who: { participant: string; room: string 
   expect(await ended.json()).toMatchObject({ ok: true })
 }
 
-test("試験会場で開始すると、AI が読んだ事を記録から見て次の項目へ進み、やめると片付けて、その AI の行を開く", async ({
+test("試験会場で開始すると、AI が読んだ事を記録から見て次の項目へ進み、やめると片付けて、結果を残さない", async ({
   page,
 }) => {
   await openFirstBook(page)
@@ -94,7 +94,7 @@ test("試験会場で開始すると、AI が読んだ事を記録から見て�
   await read("read_records", "/api/ai/records?kind=%40matomezu%2Ftaskboard%3Aticket")
   await expect(venue).toContainText("試験中（2 / 7）: 伝言に答える")
   await venue.getByRole("button", { name: "試験をやめる" }).click()
-  await expect(venue).toContainText("あなたが試験をやめました")
+  await expect(venue).toContainText("まだ試したモデルはありません")
   expect(await storedRecords(page.request, TRIAL)).toEqual([])
   expect(await storedRecords(page.request, PROJECT)).toEqual([])
 })

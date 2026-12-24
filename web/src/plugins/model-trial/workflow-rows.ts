@@ -1,7 +1,7 @@
 // ワークフローの試験のダイアログが見せる物を決める純粋な関数: 結果の表の並びと、初めに入れておく条件
-import { scoreOfWorkflow, shownRunOf, type Trial, type WorkflowResult, type WorkflowRun } from "./trial"
+import type { Trial, WorkflowResult, WorkflowRun } from "./trial"
 import { type Candidate, isResultOf, isResultOfTrial, NOBODY } from "./venue"
-import type { Condition } from "./workflow-part"
+import { type Condition, workflowScoreOf } from "./workflow-part"
 
 // 結果 result が、ワークフローの試験 trial の回を持つ物か
 export const isResultOfWorkflowTrial = (result: WorkflowResult, trial: Trial): boolean =>
@@ -18,11 +18,11 @@ export function lastConditionsOf(results: readonly WorkflowResult[]): readonly C
   return last[0]?.conditions ?? []
 }
 
-// 結果の表の 1 行（run は表に出す回、present は参加している AI の物か）
+// 結果の表の 1 行（run は最後の回、present は参加している AI の物か）
 export interface WorkflowRow {
   readonly result: WorkflowResult
   readonly run: WorkflowRun
-  readonly score: number | undefined // 点の無い回（中断）だけなら undefined
+  readonly score: number
   readonly present: boolean
 }
 
@@ -34,9 +34,11 @@ export function workflowRowsOf(
 ): WorkflowRow[] {
   const rank = (row: WorkflowRow) => (chosen !== NOBODY && isResultOf(row.result, chosen) ? 0 : row.present ? 1 : 2)
   return results
-    .map((result): WorkflowRow => {
-      const run = shownRunOf(result)
-      return { result, run, score: scoreOfWorkflow(run), present: candidates.some(c => isResultOf(result, c)) }
+    .flatMap((result): WorkflowRow[] => {
+      const run = result.runs[0]
+      return run
+        ? [{ result, run, score: workflowScoreOf(run), present: candidates.some(c => isResultOf(result, c)) }]
+        : []
     })
     .sort((a, b) => rank(a) - rank(b) || Date.parse(b.run.startedAt) - Date.parse(a.run.startedAt))
 }

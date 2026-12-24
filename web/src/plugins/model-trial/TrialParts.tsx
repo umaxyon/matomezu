@@ -1,15 +1,17 @@
-// 試験会場とワークフローの試験のダイアログが、どちらも使う部品: 選んでいる AI の帯と、一番下の段（開始の確認・試験中）
+// 試験会場とワークフローの試験のダイアログが、どちらも使う部品: 選んでいる AI の帯と、点が付かずに終わった訳と、一番下の段（開始の確認・試験中）
 import { type ReactNode, useState } from "react"
-import { useMessages } from "../../plugin-api/ui"
+import { NO_STATE } from "../../plugin-api"
+import { useMessages, usePluginState, useRecords } from "../../plugin-api/ui"
 import { modelText, NO_EFFORT } from "../base"
 import { ActionButton, BirdWalk, controlClass, EmojiText, Problem, useRefusalText } from "../base/ui"
 import { TRIAL_ITEMS } from "./items"
 import { kit } from "./kit"
+import { RUNNING } from "./running"
 import { useEndTrial, useStartTrial } from "./TrialRunner"
 import styles from "./TrialVenue.module.css"
-import type { Trial } from "./trial"
+import { TRIAL, type Trial } from "./trial"
 import { type Candidate, readinessOf } from "./venue"
-import { ITEM_WORDS } from "./words"
+import { INTERRUPTION_WORDS, ITEM_WORDS } from "./words"
 import type { TriedWorkflow } from "./workflow-part"
 
 // 選んでいる AI の鳥・名前・モデル。ほかにも参加していれば選び替えられる（試験中は fixed で替えない）
@@ -61,30 +63,47 @@ export function ChosenAi({
   )
 }
 
-// 一番下の段: 見出しと説明、右に［閉じる］と、もう 1 つのボタン
+// 一番下の段: 見出しと説明、右に［閉じる］（onClose があれば）と、もう 1 つのボタン
 export function Footer({
   title,
   text,
-  close,
   onClose,
   children,
 }: {
   title: string
   text: string
-  close: string
-  onClose: () => void
+  onClose?: () => void
   children?: ReactNode
 }) {
+  const t = useMessages(kit)
   return (
     <div className={styles.footer}>
       <div className={styles.asking}>
         <b>{title}</b>
         <span>{text}</span>
       </div>
-      <ActionButton onClick={onClose}>{close}</ActionButton>
+      {onClose && <ActionButton onClick={onClose}>{t("Close")}</ActionButton>}
       {children}
     </div>
   )
+}
+
+// この窓が進めて、点が付かずに終わった試験の訳（次に試験を始めるまで出す）。project はワークフローの試験のダイアログのプロジェクト（試験会場なら undefined）
+export function UnscoredTrials({ project }: { project: string | undefined }) {
+  const t = useMessages(kit)
+  const running = usePluginState(kit, RUNNING)
+  const trials = useRecords(TRIAL.id, { where: [] })
+  if (running === NO_STATE) return null
+  // 常駐が片付けを断って試験が続いていれば、まだ終わっていない
+  return running.unscored
+    .filter(u => u.project === project && !trials.some(x => x.id === u.trial))
+    .map(u => (
+      <Problem key={u.trial}>
+        <b>{t("{name}: ended without a score", { name: u.name })}</b>
+        <br />
+        {t(INTERRUPTION_WORDS[u.interrupted])}
+      </Problem>
+    ))
 }
 
 // 開始の確認。text は掛かる時間などの説明、workflow はワークフローの試験で試す物、missing は始める前に足りない物（あれば押せない）
@@ -119,7 +138,6 @@ export function StartFooter({
             ? t("This AI has work in progress. Start the trial when it has none.")
             : t("This AI still has work to hand over. Start the trial after that.")
         }
-        close={t("Close")}
         onClose={onClose}
       />
     )
@@ -143,7 +161,7 @@ export function StartFooter({
   return (
     <>
       {problem !== "" && <Problem>{problem}</Problem>}
-      <Footer title={t("Start the trial?")} text={missing || text} close={t("Cancel")} onClose={onClose}>
+      <Footer title={t("Start the trial?")} text={missing || text}>
         <ActionButton primary disabled={missing !== ""} onClick={begin}>
           {t("Start")}
         </ActionButton>
@@ -178,7 +196,6 @@ export function RunningFooter({ trial, onClose }: { trial: Trial; onClose: () =>
               })
         }
         text={t("You can close this dialog and the trial goes on. Keep the window open.")}
-        close={t("Close")}
         onClose={onClose}
       >
         <ActionButton danger onClick={stop}>

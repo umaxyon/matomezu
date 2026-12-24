@@ -21,6 +21,7 @@ export interface TrialSight {
   body: string | undefined // 試験のチケットの本文（チケットが無ければ undefined）
   notes: readonly { readAt?: string | undefined }[] // チケットに付けた伝言
   calls: readonly RecordedCall[]
+  replied: boolean // 試験を始めてから、AI が返答したか（会話の量が変わったか。量を知らせない AI のプログラムでは、いつも偽）
   quietSince: number // AI の最後の呼び出しが窓に届いた時点（まだ無ければ、窓が試験を進め始めた時点。ms）
   completed: boolean // 試験のチケットが完了しているか
   work: "trial" | "other" | "none" // ワークルームの今の作業: 試験のチケット・ほかの作業・無い（AI がチケットを完了したか、手放した）
@@ -94,6 +95,9 @@ function askNext(item: TrialItem, sight: TrialSight): NextMove {
   return { kind: "ask", item, ...(revise === undefined ? {} : { revise }) }
 }
 
+// AI が動いていないか: 呼び出しも返答も無ければ、頼んだ文が届いていない（利用上限・起こせない）。返答だけがあるなら、AI が matomezu を使えなかった
+const isSilent = (sight: TrialSight): boolean => sight.calls.length === 0 && !sight.replied
+
 export function nextMove(trial: Trial, sight: TrialSight): NextMove {
   if (!sight.here) return { kind: "end", interrupted: "participant-left" }
   // ワークフローの試験では、完了してすぐ次の作業を受けた AI の報告も取る
@@ -127,9 +131,7 @@ export function nextMove(trial: Trial, sight: TrialSight): NextMove {
   if (step.nudgedAt === undefined)
     return sight.now - Date.parse(step.askedAt) >= times.nudge ? { kind: "nudge", item } : { kind: "wait" }
   if (sight.now - Date.parse(step.nudgedAt) < times.giveUp) return { kind: "wait" }
-  // 1 度も呼び出しが無ければ、頼んだ文が AI に届いていない（利用上限・起こせない）
-  const silent = sight.calls.length === 0
-  if (sight.blocked || silent) return { kind: "end", interrupted: "environment" }
+  if (sight.blocked || isSilent(sight)) return { kind: "end", interrupted: "environment" }
   // 2 つ続けてできなければ、残りは頼まずに終える
   const before = TRIAL_ITEMS[at - 1]
   if (before && trial.progress[before]?.doneAt === undefined) return { kind: "end" }
@@ -148,5 +150,5 @@ function nextWorkflowMove(startedAt: string, steps: WorkflowSteps, sight: TrialS
   if (sight.now - Math.max(sight.quietSince, nudgedAt, answeredAt) < QUIET_MS) return { kind: "wait" }
   // 催促は、質問の前と後に 1 度ずつ
   if (steps.nudges.length === 0 || nudgedAt < answeredAt) return { kind: "urge" }
-  return sight.blocked || sight.calls.length === 0 ? { kind: "end", interrupted: "environment" } : { kind: "report" }
+  return sight.blocked || isSilent(sight) ? { kind: "end", interrupted: "environment" } : { kind: "report" }
 }
