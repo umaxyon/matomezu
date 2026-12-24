@@ -208,6 +208,36 @@ func TestAVisitorLineupFollowsPagesHiddenOrShownAgain(t *testing.T) {
 	}
 }
 
+// 隠しページでなくなったページのアノテーションは、ビジターの窓への知らせに添える（見せる種類の物だけ。無ければ、窓に残る前の物を消す空の並び）。
+// 2 枚を同時に戻しても、入れているフォルダの行を同じ書き込みで書いても添える。前から見せているページには添えない
+func TestAVisitorGetsTheAnnotationsOfPagesShownAgain(t *testing.T) {
+	t.Parallel()
+	h := hiddenPagesHub(t)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.visitorAnnotationKinds = map[string]bool{"@matomezu/base:note": true}
+	note := `{"id":"n1","annotation":"@matomezu/base:note","anchors":[],"props":{}}`
+	list := json.RawMessage(`[` + note + `,{"id":"n2","annotation":"@someone/else:secret","anchors":[],"props":{}}]`)
+	h.visitorHanded["shown"], h.visitorHanded["b"] = true, true
+	h.annotations["shown"], h.annotations["hidden"] = list, list
+	pages := []map[string]any{}
+	for _, id := range []string{"shown", "hidden", "hslide"} {
+		h.pages[id] = newPageRow(json.RawMessage(`{"kind":"page","id":"`+id+`","type":"t","title":"`+id+`"}`), 2)
+		pages = append(pages, map[string]any{"id": id, "page": h.pages[id].body, "version": int64(2)})
+	}
+	folders := []map[string]any{{"id": "b", "folder": h.folders["b"].body, "version": int64(1)}}
+	got, _ := h.changedForVisitor(map[string]any{"pages": pages, "folders": folders, "annotations": map[string]json.RawMessage{}})["annotations"].(map[string]json.RawMessage)
+	if string(got["hidden"]) != `[`+note+`]` {
+		t.Errorf("annotations of a page shown again = %s, want only the note", got["hidden"])
+	}
+	if string(got["hslide"]) != "[]" {
+		t.Errorf("annotations of a page shown again without any = %q, want []", got["hslide"])
+	}
+	if list, ok := got["shown"]; ok {
+		t.Errorf("annotations of a page visitors already had = %s, want none sent", list)
+	}
+}
+
 // 隠しページでなくなったページ（ブックの中も）にアノテーションが在れば、書いたあとにアノテーションを確かめ直す
 func TestAnnotationsAreCheckedWhenAPageIsShownAgain(t *testing.T) {
 	t.Parallel()

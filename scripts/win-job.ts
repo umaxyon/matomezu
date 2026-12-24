@@ -62,7 +62,8 @@ export function msysParents(out: string): Map<number, number> {
   )
 }
 
-// 今居る先祖のハンドル。親の pid が使い回されていたら（子より後に始まっていたら）そこで止める
+// 今居る先祖のハンドル。親の pid が使い回されていたら（子より後に始まっていたら）そこで止める。
+// もう終わっている先祖は数えずに、その上へ辿る。誰かがハンドルを持つ間は、終わったプロセスも開ける（explorer.exe の親など）
 function ancestors(k: Kernel): Parent[] {
   const nt = dlopen("ntdll.dll", {
     NtQueryInformationProcess: { args: [i64, i32, pointer, u32, pointer], returns: i32 },
@@ -104,9 +105,11 @@ function ancestors(k: Kernel): Parent[] {
       k.CloseHandle(handle)
       break
     }
-    out.push({ pid, handle })
+    const above = msysParent(pid, imageOf(handle)) ?? windowsParent(handle)
+    if (k.WaitForSingleObject(handle, 0) === 0) k.CloseHandle(handle)
+    else out.push({ pid, handle })
     childStart = start
-    pid = msysParent(pid, imageOf(handle)) ?? windowsParent(handle)
+    pid = above
   }
   return out
 }
