@@ -156,7 +156,8 @@ func Inject(text string) []byte {
 // CallOwn は、AddCall が書き足す物のうち、呼び出した会話自身の id の置き場所（サブエージェントの呼び出しだけにある）
 const CallOwn = "/own"
 
-// AddCall は、matomezu の MCP の呼び出し in の引数に、会話を書き足す答え（parent は、サブエージェントの呼び出しなら、始めた側の会話。読めない引数なら nil）
+// AddCall は、matomezu の MCP の呼び出し in の引数に、会話を書き足す答え（parent は、サブエージェントの呼び出しなら、始めた側の会話。読めない引数なら nil）。
+// 許可（permission）は答えない: 呼び出しを許すかは、アプリの設定と利用者が決める
 func AddCall(in Input, parent string) []byte {
 	var args map[string]json.RawMessage
 	if in.ConversationID == "" || json.Unmarshal(in.ToolInput, &args) != nil || args == nil {
@@ -167,7 +168,7 @@ func AddCall(in Input, parent string) []byte {
 		call = map[string]string{"sessionId": parent, "own": in.ConversationID}
 	}
 	args[CallArg], _ = json.Marshal(call)
-	return answer(map[string]any{"permission": "allow", "updated_input": args})
+	return answer(map[string]any{"updated_input": args})
 }
 
 // DenyCall は、ツールの呼び出しを、わけ reason を AI に伝えて断る答え

@@ -24,7 +24,7 @@ func TestAddCall(t *testing.T) {
 	in := ReadInput([]byte(`{"conversation_id":"C","tool_name":"MCP:perform","tool_input":{"action":"a","matomezu_call":{"sessionId":"other"}}}`))
 	for parent, want := range map[string]map[string]string{"": {"sessionId": "C"}, "P": {"sessionId": "P", "own": "C"}} {
 		var got struct {
-			Permission string `json:"permission"`
+			Permission *string `json:"permission"`
 			Input      struct {
 				Action string            `json:"action"`
 				Call   map[string]string `json:"matomezu_call"`
@@ -33,7 +33,7 @@ func TestAddCall(t *testing.T) {
 		if err := json.Unmarshal(AddCall(in, parent), &got); err != nil {
 			t.Fatal(err)
 		}
-		if got.Permission != "allow" || got.Input.Action != "a" || len(got.Input.Call) != len(want) || got.Input.Call["sessionId"] != want["sessionId"] || got.Input.Call["own"] != want["own"] {
+		if got.Permission != nil || got.Input.Action != "a" || len(got.Input.Call) != len(want) || got.Input.Call["sessionId"] != want["sessionId"] || got.Input.Call["own"] != want["own"] {
 			t.Errorf("parent %q: %+v", parent, got)
 		}
 	}
