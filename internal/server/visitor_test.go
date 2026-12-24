@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -10,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
@@ -490,22 +492,42 @@ func TestAVisitorDoesNotSeeTheTrashNorWhatLeftAnUnshownPlace(t *testing.T) {
 // ブックを捨てると、開いているビジターの窓に、ブックの行も中のページも消した知らせが届き、戻すと、どちらの行もまた届く
 func TestAVisitorWindowLosesATrashedBookAndGetsItBack(t *testing.T) {
 	t.Parallel()
-	hub, _, c := bulkHub(t)
+	path := filepath.Join(t.TempDir(), "data.db")
+	store, err := storage.OpenSQLite(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	putBook(t, store, boxed)
+	store.Close()
+	hub, s := hubAt(t, path)
+	room := hub.workroomOfParticipant(joinedAI(t, s)[aiwire.ParticipantHeader])
+	c := hub.Join("")
+	cleanup(t, func() { hub.Leave(c.conn) })
+	if done, err := hub.Perform(Perform{Actions: []engine.BulkAction{
+		step("@matomezu/base:note-add", `{"workroom":"`+room+`","anchors":["a"],"text":"x","removeOnRead":false}`, &engine.On{Page: "p1"}, "n1"),
+		step("@matomezu/base:note-add", `{"workroom":"`+room+`","anchors":["b1"],"text":"x","removeOnRead":false}`, &engine.On{Book: "b1"}, "n2"),
+	}, Client: c.id}); err != nil || !done.OK {
+		t.Fatalf("note-add = %+v, %v", done, err)
+	}
 	v := hub.JoinVisitor("k")
 	cleanup(t, func() { hub.Leave(v) })
 	<-v.ch // hello
 	hub.mu.Lock()
-	pages, folders := hub.tables()
-	hub.forVisitor(map[string]any{"pages": pages, "folders": folders}, visitorDataKeys) // 窓が読み物を読んだ
 	inside := []string{}
 	for id := range hub.pages {
 		if slices.Contains(hub.foldersAbove(id), "b1") {
 			inside = append(inside, id)
 		}
 	}
+	pages, folders := hub.tables()
+	hub.forVisitor(map[string]any{"pages": pages, "folders": folders}, visitorDataKeys)               // 窓が読み物を読んだ
+	notes := map[string]json.RawMessage{"p1": hub.annotations["p1"], "b1": hub.bookAnnotations["b1"]} // 窓が持つアノテーション（画面と同じく、届いた並びで入れ替える。行が消えても残る）
 	hub.mu.Unlock()
 	if len(inside) == 0 {
 		t.Fatal("the book has no page: the test checks nothing")
+	}
+	if notes["p1"] == nil || notes["b1"] == nil {
+		t.Fatalf("the notes were not put: %s", notes)
 	}
 	type rowOf struct {
 		ID      string
@@ -522,10 +544,15 @@ func TestAVisitorWindowLosesATrashedBookAndGetsItBack(t *testing.T) {
 		if len(got) != 1 || got[0].name != "changed" {
 			t.Fatalf("after %s a visitor window got %v", action, got)
 		}
-		var changed struct{ Pages, Folders []rowOf }
+		var changed struct {
+			Pages, Folders               []rowOf
+			Annotations, BookAnnotations map[string]json.RawMessage
+		}
 		if err := json.Unmarshal(got[0].data, &changed); err != nil {
 			t.Fatal(err)
 		}
+		maps.Copy(notes, changed.Annotations)
+		maps.Copy(notes, changed.BookAnnotations)
 		rows := map[string]rowOf{}
 		for _, r := range slices.Concat(changed.Pages, changed.Folders) {
 			rows[r.ID] = r
@@ -544,6 +571,11 @@ func TestAVisitorWindowLosesATrashedBookAndGetsItBack(t *testing.T) {
 			t.Errorf("after trashing, a visitor window was not told that %s is gone: %+v", id, thrown)
 		}
 	}
+	hub.mu.Lock()
+	if hub.annotations["p1"] != nil || hub.bookAnnotations["b1"] != nil {
+		t.Errorf("trashing kept the notes: %s, %s", hub.annotations["p1"], hub.bookAnnotations["b1"])
+	}
+	hub.mu.Unlock()
 	back := perform("@matomezu/base:entry-restore", `{"entry":"b1"}`)
 	if back["b1"].Folder == nil {
 		t.Errorf("after restoring, a visitor window did not get the book: %+v", back)
@@ -551,6 +583,12 @@ func TestAVisitorWindowLosesATrashedBookAndGetsItBack(t *testing.T) {
 	for _, id := range inside {
 		if back[id].Page == nil {
 			t.Errorf("after restoring, a visitor window did not get %s: %+v", id, back)
+		}
+	}
+	// ゴミ箱に入れたときに消えたアノテーションは、戻しても窓に出ない
+	for id, list := range notes {
+		if string(list) != "[]" {
+			t.Errorf("after restoring, a visitor window still has the notes of %s: %s", id, list)
 		}
 	}
 }
