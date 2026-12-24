@@ -19,7 +19,7 @@ const ASSET_GONE = (where: string, asset: string) =>
 const CARRY_FILE_GONE = (where: string, file: string) =>
   `${where} would point at carry file ${idInText(file)}, which is not on this host`
 const UNANSWERED = (where: string) =>
-  `${where} cannot be written: its plugin could not tell what it would point at (its drawsFrom, refers or assetsOf threw)`
+  `${where} cannot be written: its plugin could not tell what it would point at (its drawsFrom, refers, assetsOf or carryFilesOf threw)`
 
 // 行った結果 done で新しく入った参照（前の答えに無かった物）の先が無ければ、その断りの文（無ければ undefined）。前から在る切れた参照は断らない。
 // ページは書庫のどこか（ゴミ箱・読めない物のフォルダの中も。常駐では world.hasPage で引く）に在れば在るとし、同じ書き込みで足した物も在る・消した物は無いとする。

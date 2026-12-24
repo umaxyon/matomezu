@@ -2,7 +2,7 @@
 // 運搬ファイルは引数で受けず、手紙のレコードから引く。置いた写しが書庫に在る間は置き直せない（消すか元に戻せば、また置ける）
 import { z } from "zod"
 import { ANY_PAGE_TYPE } from "../../../core/def/action"
-import { CREATES_NOTHING } from "../../../core/def/permission-scope"
+import type { LibraryTargets } from "../../../core/def/permission-scope"
 import type { Library } from "../../../core/folders"
 import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
@@ -28,7 +28,12 @@ export const MAIL_ATTACHMENT_PLACE = kit.defineAction({
   readsPages: "meta",
   readsSubjects: () => [MAIL.id],
   writes: [MAIL.id],
-  permissionScope: () => ({ books: [], pages: [{ creates: ANY_PAGE_TYPE }], creates: CREATES_NOTHING }),
+  // 添えた物がブックなら、新しいブックを作る（引数からは分からないので、いつも問う）
+  permissionScope: (): LibraryTargets => ({
+    books: [],
+    pages: [{ creates: ANY_PAGE_TYPE }],
+    creates: [{ kind: "book" }],
+  }),
   args: z.strictObject({ mail: idRef(z.string().min(1)) }),
   run: (library, { mail: id }, ctx) => {
     const mail = MailSchema.safeParse(ctx.record?.(MAIL.id, id)).data
