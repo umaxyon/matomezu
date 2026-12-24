@@ -32,13 +32,13 @@ func (h *Hub) VisitorData(data map[string]any) map[string]any {
 
 // changedForVisitor は、changed の知らせ event の、ビジターの窓に送る物（h.mu を持って呼ぶ）。
 // 隠しページになった・隠しページでなくなったページを入れているフォルダ（ブック・バインダを含む）の行も、並びを直すために添える。
-// 見せる所と見せない所の間を移った物の、中の物も添える（withMovedInside）
+// 見せる所と見せない所の間を移った物の、中の物も添え（withMovedInside）、新しく見せる物にはアノテーションも添える（withAnnotationsOfShown）
 func (h *Hub) changedForVisitor(event map[string]any) map[string]any {
-	return h.forVisitor(h.withMovedInside(h.withHoldersOfFlipped(event)), visitorChangedKeys)
+	return h.forVisitor(h.withAnnotationsOfShown(h.withMovedInside(h.withHoldersOfFlipped(event))), visitorChangedKeys)
 }
 
 // withMovedInside は、知らせ event がビジターの窓に見せない物を決める行（hidesFromVisitors）を書いた物なら、見せるかが変わった（前に渡したかと、今見せるかが違う）
-// ページとフォルダの行（見せなくなった物は、消した行）を足した物（移した知らせには、移した物の行も中の物の行も載らない）。アノテーションも添える
+// ページとフォルダの行（見せなくなった物は、消した行）を足した物（移した知らせには、移した物の行も中の物の行も載らない）
 // （足す物が無ければ event のまま。h.mu を持って呼ぶ）
 func (h *Hub) withMovedInside(event map[string]any) map[string]any {
 	pages, _ := event["pages"].([]map[string]any)
@@ -56,14 +56,10 @@ func (h *Hub) withMovedInside(event map[string]any) map[string]any {
 		}
 	}
 	out := maps.Clone(event)
-	annotations, bookAnnotations := map[string]json.RawMessage{}, map[string]json.RawMessage{}
-	add := func(rows []map[string]any, field, id string, r row, list json.RawMessage, notes map[string]json.RawMessage) []map[string]any {
+	add := func(rows []map[string]any, field, id string, r row) []map[string]any {
 		sees := h.visitorSees(id)
 		if sees == h.visitorHanded[id] {
 			return rows
-		}
-		if sees && list != nil {
-			notes[id] = list
 		}
 		switch {
 		case named[id]:
@@ -75,19 +71,41 @@ func (h *Hub) withMovedInside(event map[string]any) map[string]any {
 	}
 	pages, folders = slices.Clone(pages), slices.Clone(folders)
 	for _, id := range slices.Sorted(maps.Keys(h.pages)) {
-		pages = add(pages, "page", id, h.pages[id], h.annotations[id], annotations)
+		pages = add(pages, "page", id, h.pages[id])
 	}
 	for _, id := range slices.Sorted(maps.Keys(h.folders)) {
-		folders = add(folders, "folder", id, h.folders[id].row, h.bookAnnotations[id], bookAnnotations)
+		folders = add(folders, "folder", id, h.folders[id].row)
 	}
 	out["pages"], out["folders"] = pages, folders
-	for k, more := range map[string]map[string]json.RawMessage{"annotations": annotations, "bookAnnotations": bookAnnotations} {
+	return out
+}
+
+// withAnnotationsOfShown は、知らせ event に、載っている行のうちビジターの窓に新しく見せる物（今見せて、前に渡していない物）のアノテーションの並びを足した物
+// （h.mu を持って呼ぶ）。無い物にも空の並びを足す: 窓は、消えた行のアノテーションを持ち続け、見せない間に消えた事は知らされない
+func (h *Hub) withAnnotationsOfShown(event map[string]any) map[string]any {
+	out := maps.Clone(event)
+	for _, k := range []struct {
+		rows, annotations string
+		held              map[string]json.RawMessage
+	}{{"pages", "annotations", h.annotations}, {"folders", "bookAnnotations", h.bookAnnotations}} {
+		rows, _ := event[k.rows].([]map[string]any)
+		more := map[string]json.RawMessage{}
+		for _, r := range rows {
+			id, _ := r["id"].(string)
+			if removed, _ := r["removed"].(bool); removed || !h.visitorSees(id) || h.visitorHanded[id] {
+				continue
+			}
+			more[id] = json.RawMessage("[]")
+			if list, ok := k.held[id]; ok {
+				more[id] = list
+			}
+		}
 		if len(more) == 0 {
 			continue
 		}
-		written, _ := event[k].(map[string]json.RawMessage)
+		written, _ := event[k.annotations].(map[string]json.RawMessage)
 		maps.Copy(more, written) // この書き込みで変わった並びが勝つ
-		out[k] = more
+		out[k.annotations] = more
 	}
 	return out
 }
