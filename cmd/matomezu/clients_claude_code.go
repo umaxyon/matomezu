@@ -18,6 +18,7 @@ import (
 
 	"github.com/umaxyon/matomezu/clients/agentio"
 	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
+	grokdesktop "github.com/umaxyon/matomezu/clients/grok/desktop"
 	grokprogram "github.com/umaxyon/matomezu/clients/grok/program"
 )
 
@@ -86,6 +87,7 @@ func (claudeMCPCmd) Run() error {
 	if root := claudeDev(); root != "" {
 		c.serverFlags = devServerFlags(root)
 	}
+	c.readOnlyFor = grokdesktop.ClaudePart
 	if inGrok() {
 		c.readOnly = grokprogram.ClaudePartText
 		c.Session = "" // Claude Code の端末から開いた Grok が、環境変数で受け継いだ外側の会話

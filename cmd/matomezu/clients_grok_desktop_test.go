@@ -1,0 +1,213 @@
+package main
+
+import (
+	"bytes"
+	"errors"
+	"io"
+	"strings"
+	"testing"
+
+	"github.com/alecthomas/kong"
+	grokdesktop "github.com/umaxyon/matomezu/clients/grok/desktop"
+	"github.com/umaxyon/matomezu/internal/aiwire"
+)
+
+// testDesktopHooks は、常駐の代わりに answers（POST の path → 答え）を使う口
+func testDesktopHooks(t *testing.T, answers map[string]string) desktopHooks {
+	return desktopHooks{grokHooks{
+		held:  t.TempDir(),
+		notes: func(string) string { return "" },
+		api: func(path string) hookAPI {
+			return func([]byte) ([]byte, error) {
+				if a, ok := answers[path]; ok {
+					return []byte(a), nil
+				}
+				return []byte("{}"), nil
+			}
+		},
+	}}
+}
+
+func TestDesktopPromptAsksForTheWatch(t *testing.T) {
+	h := testDesktopHooks(t, map[string]string{"api/ai/talked": `{"forAi":"hello from matomezu"}`, aiwire.WatchDuePath: `{"due":true}`})
+	got := string(h.prompt(grokdesktop.Input{ConversationID: "C"}))
+	for _, want := range []string{"additional_context", "hello from matomezu", grokdesktop.WatchCommand} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q is missing: %s", want, got)
+		}
+	}
+	if got := h.postTool(grokdesktop.Input{ConversationID: "C"}); !strings.Contains(string(got), grokdesktop.WatchCommand) {
+		t.Errorf("after a tool: %s", got)
+	}
+}
+
+func TestDesktopSubagentCallsCountAsTheParent(t *testing.T) {
+	h := testDesktopHooks(t, nil)
+	h.prompt(grokdesktop.Input{ConversationID: "P"})
+	in := grokdesktop.ReadInput([]byte(`{"conversation_id":"S","generation_id":"P","tool_name":"MCP:view","tool_input":{"matomezu_call":{}}}`))
+	if got := string(h.preTool(in)); !strings.Contains(got, `"sessionId":"P"`) || !strings.Contains(got, `"own":"S"`) {
+		t.Errorf("view: %s", got)
+	}
+	in.ToolName = "MCP:join"
+	if got := string(h.preTool(in)); !strings.Contains(got, `"deny"`) {
+		t.Errorf("join: %s", got)
+	}
+	in.ToolInput = []byte(`{}`)
+	if got := h.preTool(in); got != nil {
+		t.Errorf("another MCP's join: %s", got)
+	}
+}
+
+// 会話のコンパクトのあと、参加を伝える文を、次のツールのあとに 1 度だけ渡し直す
+func TestDesktopCompactHandsTheJoinedTextAgain(t *testing.T) {
+	h := testDesktopHooks(t, map[string]string{"api/ai/compacted": `{"text":"you joined matomezu"}`})
+	in := grokdesktop.Input{ConversationID: "C"}
+	if got := h.preCompact(in); got != nil {
+		t.Errorf("preCompact: %s", got)
+	}
+	if got := string(h.postTool(in)); !strings.Contains(got, "you joined matomezu") {
+		t.Errorf("after a tool: %s", got)
+	}
+	if got := h.postTool(in); got != nil {
+		t.Errorf("given twice: %s", got)
+	}
+}
+
+// 使わないならアプリの部品を外し、使うなら、名指したときだけ訊いて入れ直す
+func TestAppChange(t *testing.T) {
+	for name, c := range map[string]struct {
+		app, had, enabled, named, yes   bool
+		wantPut, wantRemoved, wantAsked bool
+		wantFailed                      bool
+		wantOut                         string
+	}{
+		"disable takes it out":           {app: true, had: true, named: true, wantRemoved: true, wantOut: "matomezu plugin enable grok"},
+		"disable without the part":       {app: true, named: true},
+		"enable asks and puts it back":   {app: true, enabled: true, named: true, yes: true, wantAsked: true, wantPut: true, wantOut: "what to allow"},
+		"enable, answered no":            {app: true, enabled: true, named: true, wantAsked: true, wantFailed: true},
+		"enable for every AI only tells": {app: true, enabled: true, yes: true, wantOut: "matomezu plugin enable grok"},
+		"enable with the part there":     {app: true, had: true, enabled: true, named: true, yes: true},
+		"no app":                         {enabled: true, named: true, yes: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			put, removed, asked := false, false, false
+			app := &aiApp{
+				title: "the app", then: "what to allow", exists: func() bool { return c.app }, installed: func() bool { return c.had },
+				install: func() error { put = true; return nil }, remove: func() (bool, error) { removed = c.had; return c.had, nil },
+			}
+			var out bytes.Buffer
+			err := app.change(&out, c.enabled, c.named, "grok", func(string) bool { asked = true; return c.yes })
+			if put != c.wantPut || removed != c.wantRemoved || asked != c.wantAsked || (err != nil) != c.wantFailed {
+				t.Errorf("put %v, removed %v, asked %v, err %v", put, removed, asked, err)
+			}
+			if got := out.String(); (c.wantOut == "") != (got == "") || !strings.Contains(got, c.wantOut) {
+				t.Errorf("out: %q", got)
+			}
+		})
+	}
+	if err := (*aiApp)(nil).change(io.Discard, true, true, "claude", nil); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestAppTakeOutTellsItsFailure(t *testing.T) {
+	broken := &aiApp{title: "the app", remove: func() (bool, error) { return false, errors.New("unreadable") }}
+	if text, err := broken.takeOut(); text != "" || err == nil {
+		t.Errorf("%q, %v", text, err)
+	}
+	if got := broken.afterRemove(); len(got) != 1 || !strings.Contains(got[0], "unreadable") {
+		t.Errorf("after remove: %v", got)
+	}
+}
+
+func TestDesktopStopKeepsTheTurnOnce(t *testing.T) {
+	h := testDesktopHooks(t, nil)
+	h.hold("C", "waiting text")
+	for _, in := range []grokdesktop.Input{{Status: "aborted"}, {Status: "completed", LoopCount: 1}} {
+		in.ConversationID, in.Event = "C", "stop"
+		if got := h.stop(in); got != nil {
+			t.Errorf("%+v: %s", in, got)
+		}
+	}
+	if got := string(h.stop(grokdesktop.Input{ConversationID: "C", Event: "stop", Status: "completed"})); !strings.Contains(got, "waiting text") {
+		t.Errorf("completed: %s", got)
+	}
+}
+
+func TestWakingDelivererEndsAfterItsMost(t *testing.T) {
+	var out bytes.Buffer
+	d := &wakingDeliverer{out: &out, most: 2}
+	for i := range 2 {
+		if d.enough() {
+			t.Fatalf("enough after %d", i)
+		}
+		if got := d.deliver(aiwire.WakeOut{Text: "secret"}); got != aiwire.WakeWoken {
+			t.Fatal(got)
+		}
+	}
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if !d.enough() || len(lines) != 2 || lines[0] != aiwire.WakeCallText || !strings.Contains(lines[1], "start it again") || strings.Contains(out.String(), "secret") {
+		t.Errorf("%q", lines)
+	}
+}
+
+func TestInstallWithApp(t *testing.T) {
+	missing := errors.New("grok was not found")
+	for _, c := range []struct {
+		name                string
+		terminal, app, had  bool
+		installedOnly, yes  bool
+		wantPut, wantFailed bool
+	}{
+		{name: "nothing here", wantFailed: true},
+		{name: "terminal only", terminal: true},
+		{name: "app only, yes", app: true, yes: true, wantPut: true},
+		{name: "app only, no", app: true, wantFailed: true},
+		{name: "update does not add", terminal: true, app: true, installedOnly: true, yes: true},
+		{name: "update refreshes", app: true, had: true, installedOnly: true, wantPut: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			put, ran := false, false
+			app := &aiApp{title: "the app", exists: func() bool { return c.app }, installed: func() bool { return c.had }, install: func() error { put = true; return nil }, then: "what to allow"}
+			var out bytes.Buffer
+			var terminal func() error
+			if c.terminal {
+				terminal = func() error { ran = true; return nil }
+			}
+			err := installWithApp(app, terminal, missing, func() error {
+				return app.put(&out, c.installedOnly, "install", func(string) bool { return c.yes })
+			})
+			if put != c.wantPut || ran != c.terminal || (err != nil) != c.wantFailed {
+				t.Errorf("put %v, terminal %v, err %v", put, ran, err)
+			}
+			if told := strings.Contains(out.String(), "what to allow"); told != (c.wantPut && !c.installedOnly) {
+				t.Errorf("told what to allow: %v", told)
+			}
+		})
+	}
+}
+
+// アプリの部品の知らないフックの行は、アプリの形で、話しかけのフックにだけ直し方を渡し、終わりの値を 0 にする
+func TestDesktopUnknownHookLine(t *testing.T) {
+	parser, err := kong.New(&cli{}, cliOptions()...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, call := partArgs(parser.Model, []string{"grok", "desktop", "hook", "x-future", "--y"})
+	if !call.hook || !call.app || len(call.skipped) != 1 {
+		t.Fatalf("%+v", call)
+	}
+	if m := call.mismatch("x"); m.Remove != "matomezu plugin remove grok" {
+		t.Errorf("remove = %q", m.Remove)
+	}
+	for data, want := range map[string]string{
+		`{"conversation_id":"C","hook_event_name":"beforeSubmitPrompt"}`: "additional_context",
+		`{"conversation_id":"C","hook_event_name":"preToolUse"}`:         "",
+	} {
+		var out bytes.Buffer
+		answerGrokPartFailed(&out, []byte(data), "how to fix")
+		if got := out.String(); (want == "") != (got == "") || !strings.Contains(got, want) {
+			t.Errorf("%s: %s", data, got)
+		}
+	}
+}
