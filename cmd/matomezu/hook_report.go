@@ -10,13 +10,19 @@ import (
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
-// sendModel は、フックが知らせるモデルを常駐に送る（部品が effort を読んでいれば添える）。モデルもセッション id も無いか、常駐が立っていなければ何もしない（答えは読まない）
+// sendModel は、フックが知らせるモデルを常駐に送る（部品が effort を読んでいれば添える）。モデルかセッション id が無いか、常駐が立っていなければ何もしない（答えは読まない）
 func sendModel(hook hookInput, api hookAPI) {
-	model := hook.model()
-	if api == nil || model == "" || hook.SessionID == "" {
+	if hook.model() != "" {
+		sendSession(hook, api)
+	}
+}
+
+// sendSession は、セッションが AI のプログラムのどのプロセスで動いているかを、分かればモデルを添えて常駐に送る（モデルが空なら、常駐は参加者の結び直しだけを行う）
+func sendSession(hook hookInput, api hookAPI) {
+	if api == nil || hook.SessionID == "" {
 		return
 	}
-	body := map[string]any{"sessionId": hook.SessionID, "model": model, "host": hook.Host, "hostSpace": hostSpace(hook.Host)}
+	body := map[string]any{"sessionId": hook.SessionID, "model": hook.model(), "host": hook.Host, "hostSpace": hostSpace(hook.Host)}
 	if hook.Effort != nil {
 		body["effort"] = *hook.Effort
 	}

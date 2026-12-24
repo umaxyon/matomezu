@@ -35,6 +35,7 @@ var grokRun = &ptyProgram{
 	watch:       grokprogram.WatchArgs,
 	clears:      grokprogram.ClearCommands,
 	promptShown: grokprogram.PromptShown,
+	newline:     ptyrun.Newline(grokprogram.RunNewline),
 	many:        true,
 }
 
@@ -244,16 +245,14 @@ func (h grokHooks) prompt(in grokprogram.Input) {
 	}
 }
 
-// model は、会話の始まりのフック: 会話のモデルを知らせる
+// model は、会話の始まりのフック: 会話がこのプロセスで動いている事と、分かれば会話のモデルを知らせる（開き直した会話は、モデルが来なくても、話しかける前から起こす知らせが届くように）
 func (h grokHooks) model(in grokprogram.Input) {
 	if in.Subagent() {
 		return
 	}
 	agentio.DropHeldTexts(h.held, heldFor)
 	h.run(grokprogram.RunEvent(in), in.SessionID)
-	if in.ModelID != "" {
-		sendModel(h.input(in), h.api("api/ai/model"))
-	}
+	sendSession(h.input(in), h.api("api/ai/model"))
 }
 
 // edit は、ファイルを編集するツールを使う前のフックの答え（ほかの AI が同じ worktree に居ることを伝える文。無ければ nil）
