@@ -232,10 +232,13 @@
   opacity: 0;
   transition-duration: 0.1s;
 }
-/* 最大化・元に戻すで動いている間の、見える所から遠いカード（useRestingCards が高さと一緒に付ける）: 箱だけを残して、中身を描かない */
-.card[data-resting] {
+/* 最大化・元に戻すで動いている間の、見える所から遠いカード（useRestingCards が付ける）: 続くカードの分の高さを持つ箱だけの 1 枚と、箱も無くす残り */
+.card[data-resting="stand-in"] {
   flex: none;
   content-visibility: hidden;
+}
+.card[data-resting="gone"] {
+  display: none;
 }
 /* 上下に分けて見せているチケットのカード */
 .card[data-open="true"] {

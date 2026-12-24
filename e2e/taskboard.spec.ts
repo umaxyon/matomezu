@@ -2,8 +2,10 @@
 import { expect, joinedAiAuth, test } from "./fixtures"
 import { aiPerform, fullIds, userPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
+import { noteText, tellStand } from "./helpers/note"
 import { storedRecords } from "./helpers/stored"
 import { addProject, boardEntered } from "./helpers/taskboard"
+import { picker, pickTool } from "./helpers/tool-picker"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
 type Row = {
@@ -361,7 +363,7 @@ test("ワークルームの枠の履歴に、そのワークルームが関わ�
   await expect(page.locator("[data-card-visit]")).toBeVisible({ timeout: 10_000 })
 })
 
-test("カードの多いレーンを途中までスクロールしてボードを最大化・元に戻すと、動く間だけ遠いカードの中身を描かず、位置も高さも変わらずに全部戻る", async ({
+test("カードの多いレーンを途中までスクロールしてボードを最大化・元に戻すと、動く間だけ遠いカードの中身を描かず、位置も高さも変わらずに全部戻り、遠いカードの伝言はどこにも出ない", async ({
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
@@ -380,7 +382,19 @@ test("カードの多いレーンを途中までスクロールしてボード�
   const board = page.locator(`[data-board="${project.id}"]`)
   const cards = board.locator(`[data-lane="${lane}"] [data-settling]`)
   await expect(cards.locator("[data-card]")).toHaveCount(60)
-  await boardEntered(board)
+  const box = await boardEntered(board)
+  // 上から 2 枚目のカード（休ませる間、箱も無くなる）に伝言を付けてから、そのカードが見えない所までスクロールする
+  await page.mouse.move(box.x + box.width - 20, box.y + box.height - 20)
+  await page.mouse.down({ button: "right" })
+  await expect(picker(page)).toBeVisible()
+  await page.mouse.up({ button: "right" })
+  await pickTool(page, "鳥ツール")
+  await cards.locator("[data-card]").nth(1).click()
+  await noteText(tellStand(page)).fill("遠いカードの伝言")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  await expect(bubble).toBeVisible()
   await cards.evaluate(e => {
     e.scrollTop = e.scrollHeight / 2
     // 動く間に中身を描かなかったカードの数の、いちばん多い時
@@ -398,6 +412,17 @@ test("カードの多いレーンを途中までスクロールしてボード�
       seen.__resting = 0
       return most
     })
+  await expect(bubble).toHaveCount(0)
+  // 動く間も含めて、伝言の吹き出しが描かれた回数
+  await page.evaluate(() => {
+    const seen = window as unknown as { __notes: number }
+    seen.__notes = 0
+    const look = () => {
+      if (document.querySelector('button[aria-label="伝言を開く"]')?.checkVisibility()) seen.__notes++
+      requestAnimationFrame(look)
+    }
+    look()
+  })
   const before = await place()
   for (const name of ["最大化", "元の大きさに戻す"]) {
     await board.getByRole("button", { name, exact: true }).first().click()
@@ -406,4 +431,5 @@ test("カードの多いレーンを途中までスクロールしてボード�
     expect(await resting()).toBeGreaterThan(0)
     expect(await place()).toEqual(before)
   }
+  expect(await page.evaluate(() => (window as unknown as { __notes: number }).__notes)).toBe(0)
 })
