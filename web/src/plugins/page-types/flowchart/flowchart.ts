@@ -17,10 +17,10 @@ export const FLOW_DIRECTION = kit.defineSetting({
   default: "down",
 })
 
-// ツールボックスに出す順: 始まりと終わりの角丸、処理の箱、分岐のひし形、ほかの形、シェイプ（形はシェイプパネルに並ぶ）、線
+// ツールボックスに出す順: 処理の箱、始まりと終わりの角丸、分岐のひし形、ほかの形、シェイプ（形はシェイプパネルに並ぶ）、線
 const ITEMS = [
-  "@matomezu/shape:shape-rounded",
   "@matomezu/box:shape-box",
+  "@matomezu/shape:shape-rounded",
   "@matomezu/shape:shape-diamond",
   "@matomezu/shape:shape-parallelogram",
   "@matomezu/shape:shape-parallelogram-reversed",
