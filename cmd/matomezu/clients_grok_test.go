@@ -144,6 +144,19 @@ func TestGrokHooksTellMatomezuAndRun(t *testing.T) {
 	}
 }
 
+func TestGrokTellsTheReopenedSessionWithoutAModel(t *testing.T) {
+	h, did := fakeGrok(t, nil)
+	h.model(grokIn(`{"hook_event_name":"SessionStart","sessionId":"A","source":"load"}`))
+	if want := []string{"run session A", "model"}; !slices.Equal(*did, want) {
+		t.Errorf("did %q, want %q", *did, want)
+	}
+	h, did = fakeGrok(t, nil)
+	h.model(grokIn(`{"hook_event_name":"SessionStart","sessionId":"A","subagentType":"explore"}`))
+	if len(*did) != 0 {
+		t.Errorf("told of a subagent: %q", *did)
+	}
+}
+
 func TestGrokStopRefreshes(t *testing.T) {
 	due := map[string]string{"api/ai/refresh-due": `{"mode":"` + aiwire.RefreshClear + `","text":"go on"}`}
 	for _, c := range []struct {
