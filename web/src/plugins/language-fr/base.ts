@@ -2,6 +2,8 @@
 import type { MessageKey } from "../../plugin-api"
 
 export const FR_BASE = {
+  "@matomezu/base:Folder tree": "Arborescence",
+  "@matomezu/base:New item": "Nouveau",
   "@matomezu/base:Split screen": "Diviser l'écran",
   "@matomezu/base:Close stage": "Fermer la scène",
   "@matomezu/base:Widen stage": "Élargir la scène",

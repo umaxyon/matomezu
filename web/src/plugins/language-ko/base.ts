@@ -2,6 +2,8 @@
 import type { MessageKey } from "../../plugin-api"
 
 export const KO_BASE = {
+  "@matomezu/base:Folder tree": "폴더 트리",
+  "@matomezu/base:New item": "새로 만들기",
   "@matomezu/base:Split screen": "화면 분할",
   "@matomezu/base:Close stage": "스테이지 닫기",
   "@matomezu/base:Widen stage": "스테이지 넓히기",

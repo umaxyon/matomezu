@@ -2,6 +2,8 @@
 import type { MessageKey } from "../../plugin-api"
 
 export const PT_BR_CONTROL_CENTER = {
+  "@matomezu/control-center:Participants": "Participantes",
+  "@matomezu/control-center:Menu": "Menu",
   "@matomezu/control-center:Control center": "Central de controle",
   "@matomezu/control-center:Global settings": "Configurações globais",
   "@matomezu/control-center:An update is available": "Há uma atualização disponível",

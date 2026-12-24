@@ -2,6 +2,7 @@
 // 管理者の王冠（管理者なら金、ほかは薄い灰色。押すと管理者にする）と、情報（最終アクセス・ブランチ（あれば）・モデル・環境・インターフェース（あれば））。
 // 情報の列の右下に、ノートを直して会話を空にするよう AI に頼むアイコン（確かめのダイアログを開く）と退室のアイコン。情報の列の右には、スロット workroom-columns に置かれたウィジェットの列が並ぶ。
 // 空室なら、名前と（空室）と、管理者の部屋なら王冠と、部屋を削除するアイコン。ワークルームのほかの種類を選んでいれば、スロット picked-detail のその種類の物が枠の中を描く
+import { useContext } from "react"
 import { KindSlot, Slot, useActions, useAllowedOn, useMessages, useT } from "../../../plugin-api/ui"
 import {
   aiUiText,
@@ -29,6 +30,7 @@ import { ClearIcon, LeaveIcon } from "../icons"
 import { kit } from "../kit"
 import { Bird, BirdBalloon } from "../participants/Bird"
 import { lastAccessOf } from "../participants/rows"
+import { Disclosure } from "../screen/compact"
 import { PICKED_DETAIL, WORKROOM_COLUMNS } from "../slots"
 import text from "../text.module.css"
 import { WORKROOM_BUTTONS_LANDMARK } from "../usage-tour"
@@ -45,18 +47,51 @@ export function WorkroomView({
   frameRef?: (el: HTMLElement | null) => void
 }) {
   const t = useMessages(kit)
-  return (
-    <Panel className={styles.room} data-workroom-panel ref={frameRef}>
-      {detail ? (
-        <KindSlot name={PICKED_DETAIL} kind={detail.kind} props={{ id: detail.id }} />
-      ) : row && row.state === "unknown" ? (
-        <Unknown row={row} />
-      ) : row && row.state === "empty" ? (
-        <Empty row={row} />
-      ) : row ? (
-        <Occupied row={row} />
-      ) : (
+  const disclosure = useContext(Disclosure)
+  if (disclosure && !row && !detail) {
+    return (
+      <Panel className={styles.room} data-workroom-panel ref={frameRef}>
         <p className={text.note}>{t("Workroom information")}</p>
+      </Panel>
+    )
+  }
+  return (
+    <Panel className={styles.room} data-workroom-panel ref={frameRef} data-single={!!disclosure}>
+      {disclosure && (
+        <button
+          type="button"
+          className={styles.summary}
+          aria-expanded={disclosure.expanded}
+          onClick={disclosure.toggle}
+        >
+          {detail ? (
+            <KindSlot name={PICKED_DETAIL} kind={detail.kind} props={{ id: detail.id, summary: true }} />
+          ) : row ? (
+            <>
+              <Bird row={row} />
+              <EmojiText text={row.room.name} />
+              {row.admin && <CrownIcon />}
+            </>
+          ) : (
+            t("Workroom information")
+          )}
+          <span className={styles.arrow}>{disclosure.expanded ? "⌄" : "⌃"}</span>
+        </button>
+      )}
+      {(!disclosure || disclosure.expanded) && (
+        <>
+          {detail ? (
+            <KindSlot name={PICKED_DETAIL} kind={detail.kind} props={{ id: detail.id }} />
+          ) : row && row.state === "unknown" ? (
+            <Unknown row={row} />
+          ) : row && row.state === "empty" ? (
+            <Empty row={row} />
+          ) : row ? (
+            <Occupied row={row} />
+          ) : (
+            <p className={text.note}>{t("Workroom information")}</p>
+          )}
+        </>
       )}
     </Panel>
   )

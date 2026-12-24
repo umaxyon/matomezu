@@ -6,17 +6,20 @@
 // 送り手の鳥は、送り手が今も参加しているときだけ出す。
 // 行き先のボタンは、上下に並んでいるブックスクリーンのカレントのステージを起点に「開く／分割で開く／左に開く／右に開く」、並んでいなければ「開く」1 つ（ブックを窓に出す）。開いても閉じない
 
-import { useMemo, useState } from "react"
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { enumValuesOf } from "../../../core/enum"
 import { useMessages, useT } from "../../../ui/i18n"
 import { usePluginState, useSetPluginState } from "../../../ui/plugin-state-hooks"
+import { useMatomezuState } from "../../../ui/store-context"
 import { useActions, useAllowedOnRecords, useCoreCatalog } from "../../../ui/view-hooks"
+import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { useParticipants, useWorkrooms } from "../participant/hooks"
 import { useScreenRootRegionRef } from "../stand/anchor-context"
 import { IconButton } from "../utils/IconButton"
 import { joinRefs } from "../utils/join-refs"
+import { useSinglePane } from "../utils/useSinglePane"
 import { MAIL_REMOVE, MAIL_SEEN } from "./actions"
 import { mailSenderBird } from "./bookmark-display"
 import { OUTBOX_LETTER_WRITE_DIALOG } from "./dialogs"
@@ -39,6 +42,7 @@ import styles from "./MailboxView.module.css"
 import { MailReader } from "./MailReader"
 import type { Mail } from "./mail"
 import { OutboxLetterReader, OutboxLetterRows } from "./OutboxLetterView"
+import { OUTBOX_LETTER } from "./outbox-letter"
 import { MAILBOX_SCOPE, MAILBOX_SCREEN } from "./screen"
 import { MAILBOX_PICKED, MAILBOX_TAB } from "./states"
 import { useMailTourRefs } from "./tour-refs"
@@ -55,7 +59,7 @@ const OLDER = (
   </svg>
 )
 
-export function MailboxView({ className }: { className?: string }) {
+export function MailboxView({ className, onRead }: { className?: string; onRead?: () => void }) {
   const t = useMessages(kit)
   const titleOf = useT()
   // 郵便箱の画面を名乗る（コントロールセンターの中に描いても、囲んだ所は郵便箱のスクリーンの物）
@@ -95,15 +99,37 @@ export function MailboxView({ className }: { className?: string }) {
     setChecked(only)
     return () => setChecked(now => (now === only ? checked : now))
   })
-  const rootRef = useMemo(() => joinRefs<HTMLElement>(screenRef, tour.whole), [screenRef, tour.whole])
+  const pane = useRef<HTMLElement>(null)
+  const single = useSinglePane(pane)
+  const rootRef = useMemo(
+    () =>
+      joinRefs<HTMLElement>(screenRef, tour.whole, el => {
+        pane.current = el
+      }),
+    [screenRef, tour.whole],
+  )
   const from = inboxFrom(rows, pickedState, shown)
   // 今のタブに無い・消えた郵便は、選んでいないのと同じ
   const picked = pickedState === NO_STATE ? undefined : rows.find(m => m.id === pickedState)
+  // 一覧へ戻っても選択と範囲はそのまま。外から別の郵便が選ばれたら本文を出す。
+  const [returned, setReturned] = useState<string>()
+  if (returned !== undefined && pickedState !== returned) setReturned(undefined)
+  const letter = useMatomezuState(
+    s => outbox && pickedState !== NO_STATE && !!s.records[OUTBOX_LETTER.id]?.[pickedState],
+  )
+  const reading = pickedState !== NO_STATE && pickedState !== returned && (letter || !!picked)
+  // 既に郵便箱を開いていても、しおりで郵便を選び直したら本文を前に出す。
+  const showReader = useEffectEvent(() => onRead?.())
+  useEffect(() => {
+    if (pickedState !== NO_STATE) showReader()
+  }, [pickedState])
   const pick = (m: Mail) => {
+    setReturned(undefined)
     setPicked(m.id)
     if (!m.seenAt) perform(MAIL_SEEN.id, {}, { record: m.id })
   }
   const switchTab = (next: MailboxTab) => {
+    setReturned(undefined)
     setTab(next)
     setShown(FIRST_SHOWN)
     setChecked(new Set())
@@ -131,6 +157,7 @@ export function MailboxView({ className }: { className?: string }) {
   return (
     <section
       ref={rootRef}
+      data-single={single ? (reading ? "reader" : "list") : undefined}
       className={`${styles.pane} ${className ?? ""}`}
       aria-label={t("Mailbox")}
       data-key-scope={MAILBOX_SCOPE}
@@ -178,7 +205,7 @@ export function MailboxView({ className }: { className?: string }) {
         {/* 一覧を包む箱（郵便が無くても描かれ、ツアーが指す） */}
         <div ref={tour.list} className={styles.list}>
           {outbox ? (
-            <OutboxLetterRows />
+            <OutboxLetterRows onRead={() => setReturned(undefined)} />
           ) : rows.length === 0 ? (
             <p className={styles.empty}>{t("No mail")}</p>
           ) : (
@@ -222,6 +249,13 @@ export function MailboxView({ className }: { className?: string }) {
           </div>
         )}
       </section>
+      {single && reading && (
+        <div className={styles.back}>
+          <ActionButton raised onClick={() => setReturned(pickedState)}>
+            ‹ {outbox ? t("Mail outbox") : t("Inbox")}
+          </ActionButton>
+        </div>
+      )}
       <section ref={tour.opened} className={styles.reader}>
         {outbox ? <OutboxLetterReader /> : picked && <MailReader mail={picked} bird={birdOf(picked)} />}
       </section>

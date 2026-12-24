@@ -1,0 +1,138 @@
+// コントロールセンターを狭めても、既に開いている画面と選択を保つ。
+import { expect, type Page, test } from "./fixtures"
+import { aiPerform, joinInNewWorkroom, userPerform } from "./helpers/ai"
+import { readyToMail } from "./helpers/mail-hosts"
+
+function button(page: Page, name: string) {
+  return page.getByRole("button", { name, exact: true }).first()
+}
+test.beforeEach(async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.setViewportSize({ width: 420, height: 900 })
+  await page.goto("/")
+})
+
+test("参加者を開いて幅を戻すと、選んだ部屋と書庫の入力が残る", async ({ page }) => {
+  await joinInNewWorkroom(page, { name: "sub6_work", bird: "@matomezu/base:bird-kind-inko" })
+  await button(page, "書庫").click()
+  const field = page.getByRole("textbox", { name: "名前で検索" })
+  await field.fill("入力途中")
+  await button(page, "参加者").click()
+  await button(page, "sub6_work").click()
+  const room = page.locator("[data-workroom-panel]")
+  await expect(room).toContainText("sub6_work")
+  await room.getByRole("button").first().click()
+  await expect(room.getByRole("button").first()).toHaveAttribute("aria-expanded", "true")
+  await page.setViewportSize({ width: 768, height: 1024 })
+  await expect(page.getByRole("heading", { name: "ワークルーム/参加者" })).toBeVisible()
+  await page.setViewportSize({ width: 999, height: 550 })
+  await expect(button(page, "参加者")).toBeVisible()
+  await page.setViewportSize({ width: 1000, height: 550 })
+  await expect(button(page, "参加者")).toBeHidden()
+  await expect(field).toHaveValue("入力途中")
+  await expect(room).toContainText("sub6_work")
+  await expect(room).toBeInViewport({ ratio: 1 })
+})
+
+test("書庫の木と中身を行き来し、最大化を戻す", async ({ page }) => {
+  await button(page, "書庫").click()
+  const tree = page.getByRole("navigation", { name: "フォルダ", exact: true })
+  await tree.getByRole("button", { name: "書庫", exact: true }).click()
+  await button(page, "新規作成 ⌄").click()
+  await expect(button(page, "フォルダ新規作成")).toBeVisible()
+  await button(page, "‹ フォルダの木").click()
+  await expect(tree).toBeVisible()
+  await button(page, "最大化").click()
+  await expect(button(page, "参加者")).toBeHidden()
+  await button(page, "元の大きさに戻す").click()
+  await expect(button(page, "参加者")).toBeVisible()
+  await page.setViewportSize({ width: 768, height: 1024 })
+  await expect(tree).toBeVisible()
+  await expect(button(page, "ブック新規作成")).toBeVisible()
+})
+
+test("郵便一覧に戻って同じ郵便を開き直せる", async ({ page }) => {
+  const { headers } = await joinInNewWorkroom(page, { name: "sub6_work", bird: "@matomezu/base:bird-kind-inko" })
+  await aiPerform(
+    page,
+    {
+      action: "@matomezu/base:mail-send",
+      args: { from: "sub6_work", title: "目次の確認", body: "見出しを確認してください。" },
+    },
+    headers,
+  )
+  await button(page, "郵便箱").click()
+  const mail = page.getByRole("region", { name: "郵便箱", exact: true })
+  const title = mail.getByText("目次の確認", { exact: true }).filter({ visible: true })
+  await title.click()
+  await expect(mail.getByText("見出しを確認してください。")).toBeVisible()
+  await button(page, "‹ 受信トレイ").click()
+  await title.click()
+  await expect(mail.getByText("見出しを確認してください。")).toBeVisible()
+  await page.setViewportSize({ width: 768, height: 1024 })
+  await expect(title).toHaveCount(2)
+})
+
+test("長い参加者一覧とほかのホストは一緒に送り、詳細は固定する", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await readyToMail(page)
+  for (let n = 0; n < 15; n++) {
+    await userPerform(page, "@matomezu/base:workroom-add", { name: "room" + n, bird: "@matomezu/base:bird-kind-inko" })
+  }
+  await page.setViewportSize({ width: 420, height: 560 })
+  await button(page, "参加者").click()
+  const list = page.locator('[data-mode="people"]')
+  const host = page.locator("[data-paired-host]")
+  const arrow = host.locator("button[aria-expanded]")
+  await arrow.click()
+  await expect(arrow).toHaveAttribute("aria-expanded", "true")
+  expect(await list.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+  await host.getByRole("button", { name: /つながっていない ?taro/ }).click()
+  const room = page.locator("[data-workroom-panel]")
+  await expect(room).toContainText("taro")
+  await room.getByRole("button").first().click()
+  await expect(room.getByRole("button", { name: "このホストの様子" })).toBeVisible()
+  await expect(room).toBeInViewport({ ratio: 1 })
+  await expect(arrow).toBeInViewport({ ratio: 1 })
+  await page.setViewportSize({ width: 1000, height: 800 })
+  await expect(host).toHaveAttribute("data-selected", "true")
+  await expect(arrow).toHaveAttribute("aria-expanded", "true")
+})
+
+test("郵便箱の実幅が640pxを境に切り替わり、メニューから設定に届く", async ({ page }) => {
+  await button(page, "メニュー").click()
+  await expect(button(page, "全体設定")).toBeVisible()
+  await button(page, "メニュー").click()
+  await button(page, "郵便箱").click()
+  const mail = page.getByRole("region", { name: "郵便箱", exact: true })
+  await expect(mail).toHaveAttribute("data-single", "list")
+  const frame = 420 - (await mail.evaluate(el => el.clientWidth))
+  await page.setViewportSize({ width: frame + 639, height: 900 })
+  await expect(mail).toHaveAttribute("data-single", "list")
+  await page.setViewportSize({ width: frame + 640, height: 900 })
+  await expect(mail).not.toHaveAttribute("data-single", "list")
+})
+
+test("しおりが5本と残数でも、参加者と郵便箱を押せる", async ({ page }) => {
+  const { headers } = await joinInNewWorkroom(page, { name: "sub6_work", bird: "@matomezu/base:bird-kind-inko" })
+  for (const n of [1, 2, 3, 4, 5, 6]) {
+    await aiPerform(
+      page,
+      { action: "@matomezu/base:mail-send", args: { from: "sub6_work", title: "お知らせ" + n, body: "本文" + n } },
+      headers,
+    )
+  }
+  await expect(button(page, "ほか 1 件")).toBeVisible()
+  const people = button(page, "参加者")
+  const first = button(page, "お知らせ1")
+  await expect
+    .poll(async () => await people.evaluate(el => el.getBoundingClientRect().right))
+    .toBeLessThanOrEqual(await first.evaluate(el => el.getBoundingClientRect().left))
+  await button(page, "郵便箱").click()
+  await people.click()
+  await first.click()
+  await expect(
+    page.getByRole("region", { name: "郵便箱", exact: true }).getByText("本文1", { exact: true }),
+  ).toBeVisible()
+  await expect(people).toHaveAttribute("aria-pressed", "false")
+})

@@ -2,6 +2,8 @@
 import type { MessageKey } from "../../plugin-api"
 
 export const KO_CONTROL_CENTER = {
+  "@matomezu/control-center:Participants": "참여자",
+  "@matomezu/control-center:Menu": "메뉴",
   "@matomezu/control-center:Control center": "컨트롤 센터",
   "@matomezu/control-center:Global settings": "전체 설정",
   "@matomezu/control-center:An update is available": "업데이트가 있습니다",
