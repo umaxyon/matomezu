@@ -130,6 +130,15 @@ export function useStalledMinutes(row: { stalled: boolean; calledAt: string }): 
   return Math.max(0, Math.floor((nowMs - called) / 60_000))
 }
 
+// ターンの途中の参加者を、作業中と見せ続ける、最後に動いてからの長さ（ターンの終わりが届かないまま止まった AI を、作業中と見せ続けない）
+const WORKING_SHOWN_MS = 10 * 60_000
+
+// 起こす知らせの通り道が切れた参加者が、それでも作業中か（ターンの途中で、最近動いた。30 秒ごとに見直す）。知らせは届かないので、生きているとはしない
+export function useWorkingUnreached(row: { workingUnreached: boolean; calledAt: string }): boolean {
+  const nowMs = useNow(30_000)
+  return row.workingUnreached && nowMs - Date.parse(row.calledAt) < WORKING_SHOWN_MS
+}
+
 // 参加者の id → 生きているかを決める様子
 export function usePresenceOf(): (participant: string) => Presence {
   const calls = useParticipantCalls()

@@ -27,6 +27,7 @@ type stallNote struct {
 	noticed       bool            // 停滞を AI に知らせ、そのあと AI がまだツールを使っていない
 	talkedOn      *engine.WorkKey // 最後の利用者トリガートークのときの作業のレコード（作業中でなければ nil）
 	turnStartedAt string          // 最後にターンが始まった時刻（RFC 3339。無ければ空）
+	inTurn        bool            // ターンの途中か（ターンが始まるかツールを使い終えてから、ターンが終わった知らせが来ていない。inTurnLocked）
 	// askingTools は、AI のプログラムが使用の許可を利用者に求めていて、まだ使い終えていないツールの鍵（フックの tool。許可を求めたフックで足し、
 	// 利用者がその問いに答えた知らせかそのツールを使い終えたフックで外し、問いに答えた知らせ（どの問いか分からない物）・ターンが終わった・始まったときに全部外す。
 	// permissionAskedLocked・permissionAnsweredLocked）。1 つでもあれば利用者を待っている（窓に askingPermission と知らせ、鳥に許可待ちの印を出す）。
@@ -268,6 +269,25 @@ func (h *Hub) turnStartedLocked(p string, now time.Time) {
 	if len(ended) > 0 {
 		h.permissionAsksChangedLocked()
 	}
+	h.inTurnLocked(p, true)
+}
+
+// inTurnLocked は、参加者 p がターンの途中か in を覚え、窓に見せる様子（workingUnreachedLocked）が変われば知らせる（h.mu を持って呼ぶ）
+func (h *Hub) inTurnLocked(p string, in bool) {
+	st := h.stalls[p]
+	if st.inTurn == in {
+		return
+	}
+	st.inTurn = in
+	h.setStallLocked(p, st)
+	if h.wakeStateLocked(p, time.Now()) == engine.WakeLost {
+		h.announceLive(p)
+	}
+}
+
+// workingUnreachedLocked は、起こす知らせの通り道の様子が wake の参加者 p が、通り道が切れたままターンの途中か（フックの知らせは通り道と別に届く。h.mu を持って呼ぶ）
+func (h *Hub) workingUnreachedLocked(p, wake string) bool {
+	return wake == engine.WakeLost && h.stalls[p].inTurn
 }
 
 // waitsOf は、許可を求めているツールの覚え asking の、待っているフックの全部

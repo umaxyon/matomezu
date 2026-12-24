@@ -719,3 +719,36 @@ func TestMergeNudgeComesWhenGoOnNudgeIsOff(t *testing.T) {
 		t.Fatalf("merge nudge while it is off: %s", got)
 	}
 }
+
+// 起こす知らせの通り道が切れたままでも、ターンの途中なら窓に知らせ、ターンが終われば下ろす。通り道があるうちは知らせない
+func TestWorkingWhileUnreachedIsToldToTheWindow(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	p := joinedIn(t, s.URL, "L1", "100", "S1", "ひよこ")
+	post := func(event string) {
+		t.Helper()
+		if got, _ := call(t, "POST", s.URL+"/api/ai/context-use", `{"sessionId":"S1","event":"`+event+`","tool":"A"}`, nil); got != "{}" {
+			t.Fatalf("%s = %q", event, got)
+		}
+	}
+	working := func() bool { return hub.ParticipantLive()[p].WorkingUnreached }
+	post("tool-used")
+	if working() {
+		t.Error("told while the line is not lost")
+	}
+	hub.mu.Lock()
+	hub.wakeLostAt = map[string]time.Time{p: time.Now().Add(-wakeLostGrace)}
+	hub.mu.Unlock()
+	if !working() {
+		t.Error("not told while a turn runs and the line is lost")
+	}
+	live := watchEvents(hub, "participant-live")
+	post("turn-ended")
+	if told := live(); working() || len(told) != 1 || strings.Contains(told[0], "workingUnreached") {
+		t.Errorf("after the turn: working %v, told %v", working(), told)
+	}
+	post("tool-used")
+	if told := live(); !working() || len(told) != 1 || !strings.Contains(told[0], `"workingUnreached":true`) {
+		t.Errorf("working again: %v, told %v", working(), told)
+	}
+}

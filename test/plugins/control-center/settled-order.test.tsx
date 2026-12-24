@@ -40,6 +40,7 @@ const row = (id: string, state: WorkroomRow["state"], requestedAt?: string): Wor
   waitingWakes: 0,
   askingPermission: false,
   toolDenied: false,
+  workingUnreached: false,
 })
 
 const ids = (rows: readonly WorkroomRow[]) => rows.map(r => r.room.id)
