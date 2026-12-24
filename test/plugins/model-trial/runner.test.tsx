@@ -1,12 +1,15 @@
 // 試験を進めるウィジェット: 始めた窓は試験を名乗って項目を頼む。ほかの窓は、どの窓も名乗らないまま時間が過ぎた試験を、中断にして片付ける
 import { afterEach, expect, jest, test } from "bun:test"
-import { act, cleanup, render } from "@testing-library/react"
+import { act, cleanup, render, screen } from "@testing-library/react"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { scoreOf } from "../../../web/src/plugins/model-trial/grade"
 import { prepareSteps } from "../../../web/src/plugins/model-trial/steps"
+import { UnscoredTrials } from "../../../web/src/plugins/model-trial/TrialParts"
 import { TrialRunner, useStartTrial } from "../../../web/src/plugins/model-trial/TrialRunner"
 import { PROJECT, RESULT, TRIAL, type Trial, type TrialResult } from "../../../web/src/plugins/model-trial/trial"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
+import type { ParticipantLive } from "../../../web/src/store/state"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
 
 afterEach(() => {
@@ -35,8 +38,9 @@ function ready() {
     return { workroom, start: { participant, model }, projectName: "モデル試験", ticketName: "試験" }
   }
   const given = join("すずめ", "haiku")
+  let begin: ReturnType<typeof useStartTrial> | undefined
+  const start = (one: typeof given) => act(() => void begin?.(one))
   const draw = (...starts: (typeof given)[]) => {
-    let begin: ReturnType<typeof useStartTrial> | undefined
     function Starter() {
       begin = useStartTrial()
       return null
@@ -45,18 +49,30 @@ function ready() {
       <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
         <Starter />
         <TrialRunner />
+        <UnscoredTrials project={undefined} />
       </MatomezuProvider>,
     )
-    for (const start of starts) act(() => void begin?.(start))
+    starts.forEach(start)
   }
   const rows = <T,>(kind: string) => Object.values(store.state.getState().records[kind] ?? {}) as T[]
   const writable = store.state as unknown as { setState(change: { tendedRecords: readonly string[] }): void }
+  const live = store.state as unknown as {
+    setState(change: { participantLive: Record<string, ParticipantLive> }): void
+  }
   return {
     store,
     join,
     draw,
     tended: (tendedRecords: readonly string[]) => act(() => writable.setState({ tendedRecords })),
     given,
+    begin: start,
+    // AI のフックが、会話の量を知らせる
+    used: (used: number) =>
+      act(() =>
+        live.setState({
+          participantLive: { [given.start.participant]: { contextUse: { used, aiScale: 200_000 } } as ParticipantLive },
+        }),
+      ),
     projects: () => rows<{ id: string }>(PROJECT),
     trials: () => rows<Trial>(TRIAL.id),
     results: () => rows<TrialResult>(RESULT.id),
@@ -75,8 +91,27 @@ test("始めた窓は、試験を名乗って最初の項目を頼み、催促�
   expect(x.trials()[0]?.progress.desk?.nudgedAt).toBeDefined()
   x.pass(95_000)
   expect(x.trials()).toEqual([])
-  expect(x.results()[0]?.runs[0]?.interrupted).toBe("environment")
+  expect(x.results()).toEqual([])
   expect(Object.values(x.store.state.getState().tending)).toEqual([])
+  expect(screen.getByRole("alert").textContent).toMatch(
+    /^すずめ: 点が付かずに終わりましたAI が止まったか、答えませんでした/,
+  )
+  // 次に試験を始めたら、訳を消す
+  x.begin(x.given)
+  expect(x.trials().length).toBe(1)
+  expect(screen.queryByRole("alert")).toBeNull()
+})
+
+test("matomezu を 1 度も呼ばなくても、会話の量が変わっていれば、AI が使えなかったとして 0 点を残す", () => {
+  const x = ready()
+  x.used(1000)
+  x.draw(x.given)
+  x.pass(1500)
+  x.used(1500)
+  for (let n = 0; n < 5; n++) x.pass(92_000)
+  expect(x.trials()).toEqual([])
+  expect(x.results().map(r => r.runs.map(scoreOf))).toEqual([[0]])
+  expect(screen.queryByRole("alert")).toBeNull()
 })
 
 test("ほかの窓は、進める窓が居る間は触らず、居なくなって時間が過ぎたら片付ける", () => {
@@ -92,7 +127,7 @@ test("ほかの窓は、進める窓が居る間は触らず、居なくなっ�
   expect(x.trials().length).toBe(1)
   x.pass(12_000)
   expect(x.trials()).toEqual([])
-  expect(x.results()[0]?.runs[0]?.interrupted).toBe("window-closed")
+  expect(x.results()).toEqual([])
 })
 
 test("同じ窓で 2 つの試験を始めたら、どちらも進める", () => {
