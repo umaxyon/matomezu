@@ -23,6 +23,7 @@ import (
 type partCall struct {
 	program string   // 部品の組の名前（claude-code など）
 	hook    bool     // フックの行
+	app     bool     // デスクトップアプリに別に入れた部品の行（`app:""` の付いた組の下）
 	skipped []string // 読み飛ばした引数の名前
 }
 
@@ -37,10 +38,11 @@ func partArgs(app *kong.Application, args []string) ([]string, partCall) {
 		return args, partCall{}
 	}
 	call := partCall{program: group.Name}
-	if len(args) > 1 {
-		if sub := childNamed(group, args[1]); sub != nil && sub.Tag.Has("hook") {
-			call.hook = true
+	for sub, rest := group, args[1:]; len(rest) > 0 && !call.hook; rest = rest[1:] {
+		if sub = childNamed(sub, rest[0]); sub == nil {
+			break
 		}
+		call.hook, call.app = sub.Tag.Has("hook"), call.app || sub.Tag.Has("app")
 	}
 	known := map[string]*kong.Flag{}
 	for _, f := range app.Flags {
@@ -107,6 +109,9 @@ func (c partCall) mismatch(failed string) aiwire.PartMismatch {
 	m := aiwire.PartMismatch{Program: c.program, Exe: selfExecutable(), Version: version, Dev: version == devVersion, Failed: failed}
 	if p, ok := aiClientNamed(c.program); ok {
 		m.Program, m.PartVersion, m.Remove = p.title, partVersion(p), strings.Join(p.remove[0], " ")
+		if c.app {
+			m.Remove = "matomezu plugin remove " + p.typed
+		}
 	}
 	return m
 }
