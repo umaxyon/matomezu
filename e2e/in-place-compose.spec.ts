@@ -137,7 +137,9 @@ test(
     await page.keyboard.insertText("次の")
     await page.getByRole("toolbar", { name: "文字の装飾" }).getByRole("button", { name: "太字" }).click()
     await expect(input).toBeFocused()
-    await imeCompose(page, "ながれ")
+    // 打ち進めてから文節を選び直した形（カーソルが、変換中の字の頭にある）
+    await imeCompose(page, "なが")
+    await imeCompose(page, "ながれ", 0)
     await expect(input).toHaveText("次のながれ")
     await paper(page).locator('[data-root="true"]').click()
     await expect(input).toHaveCount(0)
