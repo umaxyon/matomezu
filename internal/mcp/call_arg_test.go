@@ -5,9 +5,9 @@ import (
 	"testing"
 )
 
-// Hint のある引数は、どのツールの入力の形にも必須で出て、もとの形は変わらない
-func TestCallArgHintIsInEveryTool(t *testing.T) {
-	arg := CallArg{Name: "who", Hint: "a hook fills it in"}
+// Shown の引数は、どのツールの入力の形にも必須で出て、もとの形は変わらない
+func TestShownCallArgIsInEveryTool(t *testing.T) {
+	arg := CallArg{Name: "who", Shown: true}
 	plain, _ := json.Marshal(listTools(CallArg{Name: "who"}))
 	for _, tool := range listTools(arg) {
 		schema := tool["inputSchema"].(map[string]any)

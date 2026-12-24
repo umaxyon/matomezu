@@ -523,3 +523,16 @@ func postRefreshAck(s *home.Server, session, mode, result string) {
 	}
 	_, _, _, _ = send(s, http.MethodPost, aiwire.RefreshAckPath, b, nil)
 }
+
+// 知らせの watch のコマンドが、動かした AI に向けて書く文
+const (
+	watchRunningText = "The watch command of this conversation is already running."
+	watchEndsText    = "The watch command ends now: start it again the same way."
+)
+
+// startWatchText は、起こす知らせの watch のコマンド command を、how のとおりに動かすよう AI に伝える文
+func startWatchText(command, how string) string {
+	return fmt.Sprintf("matomezu cannot wake this conversation now: its notices wait until your next matomezu call. "+
+		"Before you end this turn, start `%s` %s, and leave it running (do not wait for it to end). "+
+		"A line it prints means that a notice waits for you.", command, how)
+}

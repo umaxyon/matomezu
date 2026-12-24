@@ -57,6 +57,31 @@ func TestDesktopSubagentCallsCountAsTheParent(t *testing.T) {
 	}
 }
 
+// 会話のコンパクトのあと、参加を伝える文を、次のツールのあとに 1 度だけ渡し直す
+func TestDesktopCompactHandsTheJoinedTextAgain(t *testing.T) {
+	h := testDesktopHooks(t, map[string]string{"api/ai/compacted": `{"text":"you joined matomezu"}`})
+	in := grokdesktop.Input{ConversationID: "C"}
+	if got := h.preCompact(in); got != nil {
+		t.Errorf("preCompact: %s", got)
+	}
+	if got := string(h.postTool(in)); !strings.Contains(got, "you joined matomezu") {
+		t.Errorf("after a tool: %s", got)
+	}
+	if got := h.postTool(in); got != nil {
+		t.Errorf("given twice: %s", got)
+	}
+}
+
+func TestAppTakeOutTellsItsFailure(t *testing.T) {
+	broken := &aiApp{title: "the app", remove: func() (bool, error) { return false, errors.New("unreadable") }}
+	if text, err := broken.takeOut(); text != "" || err == nil {
+		t.Errorf("%q, %v", text, err)
+	}
+	if got := broken.afterRemove(); len(got) != 1 || !strings.Contains(got[0], "unreadable") {
+		t.Errorf("after remove: %v", got)
+	}
+}
+
 func TestDesktopStopKeepsTheTurnOnce(t *testing.T) {
 	h := testDesktopHooks(t, nil)
 	h.hold("C", "waiting text")

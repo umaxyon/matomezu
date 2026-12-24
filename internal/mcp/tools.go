@@ -443,7 +443,7 @@ func ToolNames() []string {
 	return names
 }
 
-// listTools は MCP 公開ツールの一覧。追加プラグインを足しても変わらない。arg に Hint があれば、どのツールの入力の形にも arg を必須で足す
+// listTools は MCP 公開ツールの一覧。追加プラグインを足しても変わらない。arg が Shown なら、どのツールの入力の形にも arg を必須で足す
 func listTools(arg CallArg) []map[string]any {
 	list := []map[string]any{}
 	for _, t := range tools {
@@ -453,16 +453,19 @@ func listTools(arg CallArg) []map[string]any {
 	return list
 }
 
-// withCallArg は、入力の形 schema に、引数 arg を必須で足した写し（Hint が無ければ schema のまま）
+// callArgHint は、ツールの入力の形に出す CallArg の説明
+const callArgHint = "Always give {}. A matomezu hook fills it in."
+
+// withCallArg は、入力の形 schema に、引数 arg を必須で足した写し（Shown でなければ schema のまま）
 func withCallArg(schema map[string]any, arg CallArg) map[string]any {
-	if arg.Hint == "" {
+	if !arg.Shown {
 		return schema
 	}
 	out, properties := maps.Clone(schema), map[string]any{}
 	if p, ok := schema["properties"].(map[string]any); ok {
 		properties = maps.Clone(p)
 	}
-	properties[arg.Name] = map[string]any{"type": "object", "description": arg.Hint}
+	properties[arg.Name] = map[string]any{"type": "object", "description": callArgHint}
 	required, _ := schema["required"].([]string)
 	out["properties"], out["required"] = properties, append(slices.Clone(required), arg.Name)
 	return out

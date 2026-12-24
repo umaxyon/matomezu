@@ -127,7 +127,7 @@ var aiClients = []aiClient{
 	},
 	{
 		name: "grok", typed: "grok", title: grokprogram.Title, remove: grokprogram.Remove, hookFailed: grokPartFailed, run: grokRun, opensInRun: true,
-		app: grokApp, afterRemove: func() []string { return grokApp().takeOut() },
+		app: grokApp, afterRemove: func() []string { return grokApp().afterRemove() },
 		packageFolder: grokprogram.PackageFolder, pluginRootEnvs: grokprogram.PluginRootEnvs, partManifest: "plugin.json",
 		plugin: func() aiPlugin {
 			return aiPlugin{

@@ -110,7 +110,10 @@ func (c pluginTarget) change(enabled bool) error {
 			required = false
 			// アプリの部品には使う・使わないの切り替えが無いので、使わないなら外す
 			if !enabled {
-				for _, text := range app.takeOut() {
+				text, err := app.takeOut()
+				if err != nil {
+					failures = append(failures, fmt.Errorf("%s: %w", client.program, err))
+				} else if text != "" {
 					fmt.Printf("%s: %s To use it there again: matomezu plugin install %s\n", client.program, text, ai.typed)
 				}
 			}
