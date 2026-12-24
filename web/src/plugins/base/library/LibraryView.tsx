@@ -213,7 +213,8 @@ export function LibraryView({ className }: { className?: string } = {}) {
   const [lastPlace, setLastPlace] = useState({ opened, query, listed })
   if (opened !== lastPlace.opened || query !== lastPlace.query || listed !== lastPlace.listed) {
     setLastPlace({ opened, query, listed })
-    setContents(true)
+    // 木へ戻って検索語を消しただけなら、続けて入力できるよう木を残す。
+    if (query !== undefined || opened !== lastPlace.opened || listed !== lastPlace.listed) setContents(true)
     setCreating(false)
   }
   const searchForm = useId()

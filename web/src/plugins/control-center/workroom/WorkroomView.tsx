@@ -78,21 +78,18 @@ export function WorkroomView({
           <span className={styles.arrow}>{disclosure.expanded ? "⌄" : "⌃"}</span>
         </button>
       )}
-      {(!disclosure || disclosure.expanded) && (
-        <>
-          {detail ? (
-            <KindSlot name={PICKED_DETAIL} kind={detail.kind} props={{ id: detail.id }} />
-          ) : row && row.state === "unknown" ? (
-            <Unknown row={row} />
-          ) : row && row.state === "empty" ? (
-            <Empty row={row} />
-          ) : row ? (
-            <Occupied row={row} />
-          ) : (
-            <p className={text.note}>{t("Workroom information")}</p>
-          )}
-        </>
-      )}
+      {(!disclosure || disclosure.expanded) &&
+        (detail ? (
+          <KindSlot name={PICKED_DETAIL} kind={detail.kind} props={{ id: detail.id }} />
+        ) : row && row.state === "unknown" ? (
+          <Unknown row={row} />
+        ) : row && row.state === "empty" ? (
+          <Empty row={row} />
+        ) : row ? (
+          <Occupied row={row} />
+        ) : (
+          <p className={text.note}>{t("Workroom information")}</p>
+        ))}
     </Panel>
   )
 }
