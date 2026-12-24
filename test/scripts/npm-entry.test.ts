@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { BIN_DIR, binEntry, INSTALLED_NAME } from "../../scripts/npm-pack/manifest"
@@ -53,6 +53,18 @@ test("入口が同時に何本動いても、どれも写した物を最後ま�
   expect(await Promise.all(ps.map(p => p.exited))).toEqual(ps.map(() => 0))
   const copied = join(home, ...BIN_DIR, "2.0.0", "matomezu")
   for (const o of outs) expect(o.trim()).toBe(`${copied} version`)
+})
+
+test("入口が先に作る保管庫フォルダは、本人だけの権限になる", async () => {
+  if (process.platform === "win32") return
+  const { entry, home } = installed("1.0.0")
+  const was = process.umask(0o022)
+  try {
+    expect(await run(entry, home).exited).toBe(0)
+  } finally {
+    process.umask(was)
+  }
+  expect(statSync(join(home, BIN_DIR[0]!)).mode & 0o777).toBe(0o700)
 })
 
 const pkg = `@matomezu/cli-${process.platform}-${process.arch}`
