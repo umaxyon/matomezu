@@ -298,13 +298,13 @@ export const SLIDE_MOVE = kit.defineAction({
   },
 })
 
-// 大きさを変える。w か h の一方だけ書けば、もう一方は今のまま。at を書けば左上もその場所にする（左や上の辺を引いたとき）。withContent なら中身も幅の倍率で拡大する（文字枠の文字の大きさと、拡大率を持つ形の拡大率。角のつまみ）。
+// 大きさを変える。w か h の一方だけ書けば、もう一方は今のまま。at を書けば左上もその場所にする（左や上の辺を引いたとき）。withContent なら中身も幅の倍率で拡大する（文字枠の文字の大きさと、拡大率を持つ形の拡大率）。
 // figureW・figureH は、ピクトを持つ形の絵の描いた大きさ（拡大率をかけた大きさ。枠の真ん中と上を保ち、at を書けばその左上）。w・h も書けば、絵を変えてから枠を変える
 export const SLIDE_RESIZE = kit.defineAction({
   id: "slide-resize",
   attach: ON_SLIDE,
   aiDescription:
-    "Change a slide item's frame: w and/or h in pixels (the top-left stays, or moves to at). withContent: true also enlarges the content by the width's change (a corner drag): a text frame's fontSize, or the scale of an item that holds scale (its height follows the width). Without it only the frame changes: the text wraps again, and an item that holds scale is drawn again at the frame's size divided by scale. For an item with its caption under its picture (as read_page's placed tells by figure), w is the widest its caption may be, and figureW and figureH change the picture's size as drawn (width and height apart; the item keeps its middle and its top, or moves to at).",
+    "Change a slide item's frame: w and/or h in pixels (the top-left stays, or moves to at). withContent: true also enlarges the content by the width's change: a text frame's fontSize, or the scale of an item that holds scale (its height follows the width). Without it only the frame changes: the text wraps again, and an item that holds scale is drawn again at the frame's size divided by scale. For an item with its caption under its picture (as read_page's placed tells by figure), w is the widest its caption may be, and figureW and figureH change the picture's size as drawn (width and height apart; the item keeps its middle and its top, or moves to at).",
   title: "Resize on slide",
   target: "page",
   args: z.strictObject({

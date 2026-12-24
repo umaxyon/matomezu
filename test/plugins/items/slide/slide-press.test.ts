@@ -199,18 +199,18 @@ test("字の右と下の空きは、角を引いて字を拡大しても縮め�
     [TEXT_FRAME.id, { box: {} }],
     [CALLOUT.id, { box: {} }],
   ] as const) {
-    const on = shape("t", id, { text, fontSize: 24, ...(id === TEXT_FRAME.id ? look : {}) })
+    const on = { ...shape("t", id, { text, fontSize: 24, ...(id === TEXT_FRAME.id ? look : {}) }), h: 90 }
     const blank = (w: number, h: number, fontSize: number) => {
       const fit = textFitSize(text, { ...look, fontSize }, null)
       return [w - fit.w, h - fit.h]
     }
     const before = blank(on.w ?? 0, on.h ?? 0, 24)
     for (const by of [
-      { x: -100, y: -40 }, // 左上の角を外へ: 2 倍
-      { x: 30, y: 0 }, // 内へ
+      { x: -100, y: -90 }, // 左上の角を外へ: 2 倍
+      { x: 38, y: 0 }, // 内へ: 0.8 倍
     ]) {
       const { shown } = gripped(on, { left: true, top: true }, by)
-      expect(shown.props.fontSize).toBe(by.x < 0 ? 48 : 18.86)
+      expect(shown.props.fontSize).toBe(by.x < 0 ? 48 : 19.2)
       const after = blank(shown.w, shown.h, shown.props.fontSize)
       expect(after[0]).toBeCloseTo(before[0]!)
       expect(after[1]).toBeCloseTo(before[1]!)
@@ -231,6 +231,26 @@ test("折り返している文字枠は、角を引いても同じ所で折り�
     expect(lines(shown.w, shown.props.fontSize)).toEqual(before)
     expect(shown.h).toBe(textFitSize(text, shown.props, shown.w).h)
   }
+})
+
+test("字がはみ出している枠の角を縮めても、枠は字と同じ倍率で縮み、下限を割らない", () => {
+  const on = shape("c", CALLOUT.id, { text: "a\nb\nc\nd\ne", fontSize: 24 })
+  const { shown } = gripped(on, CORNER, { x: -56, y: 0 })
+  expect(shown.props.fontSize).toBeCloseTo(14.4)
+  expect(shown.h).toBeCloseTo(24)
+  const least = gripped(on, CORNER, { x: -500, y: -500 })
+  expect(least.drag.min).toBeGreaterThan(0)
+  expect(least.shown.h).toBeGreaterThanOrEqual(least.drag.min as number)
+  expect(least.shown.w).toBeGreaterThanOrEqual(least.drag.min as number)
+  // 箱の余白より狭い枠は、引き始めに広がらない
+  const narrow = { ...on, w: 20, h: 60 }
+  expect(gripped(narrow, CORNER, { x: 0, y: 0 }).shown.w).toBeCloseTo(20)
+})
+
+test("角を引いて変える字の大きさは、項目が持てる 1〜1000 で止まる", () => {
+  const big = { ...shape("t", TEXT_FRAME.id, { text: "a", fontSize: 24, box: {} }), w: 400, h: 300 }
+  expect(gripped(big, CORNER, { x: -9000, y: -9000 }).shown.props.fontSize).toBe(1)
+  expect(gripped(big, CORNER, { x: 90000, y: 90000 }).shown.props.fontSize).toBe(1000)
 })
 
 test("箱のある文字枠と吹き出しの辺のつまみは、枠だけを変える", () => {

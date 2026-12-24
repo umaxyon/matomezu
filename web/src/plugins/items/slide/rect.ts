@@ -169,7 +169,7 @@ export function thinned(points: readonly Point[], dist: number): Point[] {
   return out
 }
 
-// 角のつまみで幅が oldW から w になったときの、文字の大きさ fontSize の新しい値（幅の倍率で変え、小数 2 桁に丸める）
+// 枠の幅を oldW から w にする倍率で拡大したときの、文字の大きさ fontSize の新しい値（幅の倍率で変え、小数 2 桁に丸める）
 export const scaledFontSize = (fontSize: number, w: number, oldW: number): number =>
   Math.round(((fontSize * w) / oldW) * 100) / 100
 

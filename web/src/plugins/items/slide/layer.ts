@@ -3,6 +3,7 @@
 import type { CoreCatalog, ItemId, PlacedShape, Point, Rect, Size } from "../../../plugin-api"
 import {
   CANNOT_RESIZE,
+  clamp,
   figureResizable,
   NO_FIGURE,
   NO_SIZE,
@@ -52,7 +53,7 @@ import {
   unionOf,
 } from "./rect"
 import { MIN_SIZE, ROTATES } from "./slide"
-import { DEFAULT_FONT_SIZE, textFitSize, textScaledSize } from "./text-fit"
+import { DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE, textFitSize, textScaledSize } from "./text-fit"
 
 // 押しただけとみなす動き（紙の上の px）と、自由な線の点の間引きの間
 export const CLICK = 4
@@ -286,13 +287,17 @@ export function textGripped(
   const { rect, rotation, grip } = drag
   const props = shapeProps(drag.text)
   const now = (props.fontSize as number | undefined) ?? DEFAULT_FONT_SIZE
-  const scaled = resizedRect(rect, rotation, grip, by, drag.min, "sum")
-  const fontSize = scaledFontSize(now, scaled.w, rect.w)
+  const scaled = resizedRect(rect, rotation, grip, by, drag.min, drag.keep)
+  // 項目が持てない大きさにしない（離したとき、字を変えるアクションだけが断られて、枠だけが変わる）
+  const fontSize = clamp(scaledFontSize(now, scaled.w, rect.w), MIN_FONT_SIZE, MAX_FONT_SIZE)
   const rule = textItemRuleOf(catalog, drag.text.item)
   if (rule === NOT_TEXT_ITEM) return { rect: scaled, fontSize }
   const text = typeof props.text === "string" ? props.text : ""
   const size = textScaledSize(text, rule.look(props), rule.look({ ...props, fontSize }), rect)
-  return { rect: fittedRect(rect, rotation, size, grip), fontSize }
+  // 縮めても、下限（初めから下限より小さい枠は、今の大きさ）を割らない
+  const least = typeof drag.min === "number" ? { w: drag.min, h: drag.min } : drag.min
+  const held = { w: Math.max(size.w, Math.min(least.w, rect.w)), h: Math.max(size.h, Math.min(least.h, rect.h)) }
+  return { rect: fittedRect(rect, rotation, held, grip), fontSize }
 }
 
 // ピクトの角のつまみを start から at へ動かしたときの形（ピクトは真ん中にあるので幅は両側へ変わり、上の角ならピクトの下の辺を保つ）。

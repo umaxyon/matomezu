@@ -5,7 +5,7 @@ import type { Size } from "../../../plugin-api"
 import { bodyText, ColorSchema, enumRef, OUTLINE_RULES, type Outline, type OutlineForm } from "../../base"
 import { ARROW_HEADS } from "./block-arrow"
 import { CORNERS, type Corner, PATTERN, PATTERN_DOTS, SPACING } from "./pattern"
-import { DEFAULT_STROKE_WIDTH, NO_OUTLINE, type TextLook, textBoxPad } from "./text-fit"
+import { DEFAULT_STROKE_WIDTH, MAX_FONT_SIZE, MIN_FONT_SIZE, NO_OUTLINE, type TextLook, textBoxPad } from "./text-fit"
 
 // どのアイテムも持つ項目
 const FRAME = {
@@ -97,7 +97,7 @@ export const calloutLook = (props: z.output<typeof CalloutProps>): TextLook & { 
 
 export const TextFrameProps = z.strictObject({
   text: bodyText(),
-  fontSize: z.number().min(1).max(1000).optional().describe("Text size in pixels. Without it, 24"),
+  fontSize: z.number().min(MIN_FONT_SIZE).max(MAX_FONT_SIZE).optional().describe("Text size in pixels. Without it, 24"),
   align: z.enum(["left", "center", "right"]).optional().describe("Without it, left"),
   color: ColorSchema.optional().describe("Text color. Without it, the text color of the theme"),
   box: TextBoxSchema.optional().describe(
@@ -114,7 +114,7 @@ export const TAIL_RANGE = { min: -1000, max: 1000 } as const
 
 export const CalloutProps = z.strictObject({
   text: bodyText(),
-  fontSize: z.number().min(1).max(1000).optional().describe("Text size in pixels. Without it, 24"),
+  fontSize: z.number().min(MIN_FONT_SIZE).max(MAX_FONT_SIZE).optional().describe("Text size in pixels. Without it, 24"),
   align: z.enum(["left", "center", "right"]).optional().describe("Without it, left"),
   color: ColorSchema.optional().describe("Text color. Without it, the text color of the theme"),
   form: z.enum(TEXT_BOX_FORMS).optional().describe("The body's outline. Without it, rounded"),
