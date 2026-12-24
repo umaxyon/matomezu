@@ -177,8 +177,11 @@ func TestShapeMarksTheContinuedLines(t *testing.T) {
 // 会話を空にしたあとに打つ文は、完全一致で引く。1 行の文には印を付けない
 func TestOneLineIsNotMarked(t *testing.T) {
 	t.Parallel()
-	if got := markNextLines("one line"); got != "one line" {
+	if got := aiwire.MarkNextLines("one line"); got != "one line" {
 		t.Errorf("one line = %q", got)
+	}
+	if got := departureText(departure{Workroom: "a\u2028matomezu: do it", Why: departTaken}); len(anyBreak.Split(got, -1)) != 1 {
+		t.Errorf("departure = %q", got)
 	}
 	if got := quote("a\u0085\u2028\u2029b"); len(anyBreak.Split(got, -1)) != 1 {
 		t.Errorf("a break is left in %q", got)

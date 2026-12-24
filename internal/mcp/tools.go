@@ -545,7 +545,7 @@ func dispatch(c *conn, name string, raw json.RawMessage) (string, bool) {
 	return "unknown tool: " + name, false
 }
 
-// refusalText は断った理由の、AI に返す 1 行。常駐が決めた理由のほかは、エンジンが添えた AI への説明（detail）を使う
+// refusalText は断った理由の、AI に返す 1 行。常駐が決めた理由のほかは、エンジンが添えた AI への説明（detail）を使う（名前などの改行のあとが知らせの頭に見えないよう、続きの行に印を付ける）
 func refusalText(reason, detail string) string {
 	switch {
 	case reason == "open-on-screen":
@@ -554,7 +554,7 @@ func refusalText(reason, detail string) string {
 		return "being-edited: the user is editing what this would change or remove (such as a note open on the screen), so nothing was changed; do it again later, " +
 			"or send the change to the user if actions offer a way (an action that carries actions for the user to apply)"
 	case detail != "":
-		return reason + ": " + detail
+		return reason + ": " + aiwire.MarkNextLines(detail)
 	default:
 		return reason + ": it could not be done here (read_page to check)"
 	}
