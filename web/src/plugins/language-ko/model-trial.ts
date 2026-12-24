@@ -32,16 +32,13 @@ export const KO_MODEL_TRIAL = {
   "@matomezu/model-trial:It got through the basic flow": "기본 흐름을 통과했습니다",
   "@matomezu/model-trial:It got through, but stumbled in places": "통과했지만 막힌 곳이 있습니다",
   "@matomezu/model-trial:This model is not advised": "이 모델은 권하지 않습니다",
-  "@matomezu/model-trial:The trial was cut short, so there is no score": "도중에 끝나 점수가 없습니다",
   "@matomezu/model-trial:The AI got other work, so the trial ended without answering for you":
     "AI에 다른 작업이 들어와 대신 답하지 않고 시험을 끝냈습니다",
   "@matomezu/model-trial:The trial could not stop. Try again in a moment.":
     "시험을 중지하지 못했습니다. 잠시 후 다시 시도하세요.",
   "@matomezu/model-trial:The model or effort changed during the trial, so it cannot tell whose score it is":
     "시험 중에 모델이나 effort가 바뀌어 어느 쪽 점수인지 정할 수 없습니다",
-  "@matomezu/model-trial:You stopped the trial": "사용자가 시험을 멈췄습니다",
-  "@matomezu/model-trial:The window that ran the trial was closed or reloaded":
-    "시험을 진행하던 창이 닫혔거나 새로 고쳐졌습니다",
+  "@matomezu/model-trial:{name}: ended without a score": "{name}: 점수 없이 끝났습니다",
   "@matomezu/model-trial:The AI left the workroom": "AI가 작업실을 떠났습니다",
   "@matomezu/model-trial:The AI stopped or did not answer (it may wait for a permission, have reached its usage limit, or need a restart)":
     "AI가 멈췄거나 답하지 않았습니다(허가를 기다리거나, 사용 한도에 도달했거나, 다시 시작해야 할 수 있습니다)",
@@ -79,7 +76,6 @@ export const KO_MODEL_TRIAL = {
   "@matomezu/model-trial:Start the trial?": "시험을 시작할까요?",
   "@matomezu/model-trial:It takes about 1 to 3 minutes, longer if the AI gets stuck, and uses the usage limit of this AI. The screen answers questions and gives the OK in your place. When it ends, this AI is asked to clear its conversation. Keep this window open.":
     "1~3분 정도(AI가 막히면 더 오래) 걸리며 이 AI의 사용 한도를 씁니다. 질문에 대한 답과 OK는 화면이 대신합니다. 끝나면 이 AI의 대화를 비웁니다. 이 창은 열어 두세요.",
-  "@matomezu/model-trial:Cancel": "취소",
   "@matomezu/model-trial:Start": "시작",
   "@matomezu/model-trial:On trial ({at} / {all}): {item}": "시험 중({at} / {all}): {item}",
   "@matomezu/model-trial:You can close this dialog and the trial goes on. Keep the window open.":
