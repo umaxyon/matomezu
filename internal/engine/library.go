@@ -225,8 +225,9 @@ func (e *Engine) PurgedRows(pages, folders []json.RawMessage, id string, src Sou
 
 // AssetsInUse は、ページの行の全部と利用者の設定とレコードとアノテーションが指すアセットの id（Ids）と、全部で答えられたか（Sure。答えられないページか値かレコードかアノテーションがあれば false で、消してはいけない）
 type AssetsInUse struct {
-	IDs  []string `json:"ids"`
-	Sure bool     `json:"sure"`
+	IDs        []string `json:"ids"`
+	CarryFiles []string `json:"carryFiles"` // レコードが指す運搬ファイルの id（中の物が指すアセットは Ids に入らない）
+	Sure       bool     `json:"sure"`
 }
 
 // PageUsers は、頼んだページの id → それを使っている見える所のページの id の並び（Users。使われていないページは載せない）と、全部のページで答えられたか（Sure）

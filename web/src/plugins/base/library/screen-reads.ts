@@ -14,6 +14,7 @@ import {
   inVisitorWindow,
   type ScreenCommandContext,
 } from "../../../store/commands/def"
+import { duplicatesPages } from "../pages/page-duplicate"
 import { workdesksOf } from "../participant/workdesks"
 import { type Choosing, chooseLookOf } from "./choosing"
 import {
@@ -193,11 +194,13 @@ export function splitOpening(ctx: ScreenCommandContext, named?: Named): BookOpen
 // 選んでいる物 choosing での、扱う行の扱い（chooseLookOf。行が無ければ undefined）
 export function lookIn(ctx: ScreenCommandContext, choosing: Choosing, named?: Named) {
   const entry = named && "folder" in named ? undefined : entryOf(ctx, named)
-  return entry === undefined ? undefined : chooseLookOf(ctx.folders, choosing, entry, shownIn(ctx), typeIn(ctx))
+  return entry === undefined
+    ? undefined
+    : chooseLookOf(ctx.folders, choosing, entry, shownIn(ctx), typeIn(ctx), type => duplicatesPages(ctx.catalog, type))
 }
 
 // ページ id のタイプを引く口（読めないページは undefined）
-const typeIn =
+export const typeIn =
   (ctx: ScreenCommandContext) =>
   (page: string): string | undefined => {
     const meta = ctx.pageMeta(page)

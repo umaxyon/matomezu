@@ -117,7 +117,8 @@ export function renamedRefs<T>(catalog: CoreCatalog, value: T, renamed: Readonly
 function renamedAt(schema: Parameters<typeof idRefPaths>[0], props: unknown, renamed: ReadonlyMap<string, string>) {
   const paths = idRefPaths(schema, props).filter(path => renamed.has(valueAt(props, path) as string))
   if (paths.length === 0) return props
-  const next = structuredClone(props) as Record<string | number, unknown>
+  // 常駐のエンジン（goja）に structuredClone は無い
+  const next = JSON.parse(JSON.stringify(props)) as Record<string | number, unknown>
   for (const path of paths) {
     const last = path.at(-1)
     const holder = valueAt(next, path.slice(0, -1)) as Record<string | number, unknown>
