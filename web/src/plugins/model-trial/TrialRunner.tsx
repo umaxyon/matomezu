@@ -112,12 +112,16 @@ export function useEndTrial(trial: Trial): {
 function useEndUnscored(trial: Trial): ReturnType<typeof useEndTrial> {
   const { finish, drop } = useEndTrial(trial)
   const updateRunning = useUpdatePluginState(kit, RUNNING)
-  const rooms = useWorkroomRows()
+  // ワークルームごと消えて終わることもあるので、最後に見えていた名前を使う
+  const seenName = useWorkroomRows().find(r => r.room.id === trial.workroom)?.room.name
+  const name = useRef(seenName ?? "")
+  useEffect(() => {
+    if (seenName !== undefined) name.current = seenName
+  }, [seenName])
   const noting = (end: (interrupted?: Interrupted) => boolean) => (interrupted?: Interrupted) => {
     const ended = end(interrupted)
     if (ended && isShown(interrupted)) {
-      const name = rooms.find(r => r.room.id === trial.workroom)?.room.name ?? ""
-      const unscored = { trial: trial.id, name, project: trial.workflow?.project, interrupted }
+      const unscored = { trial: trial.id, name: name.current, project: trial.workflow?.project, interrupted }
       updateRunning(now => {
         const kept = now === NO_STATE ? NOTHING_RUN : now
         return { ...kept, unscored: [...kept.unscored.filter(u => u.trial !== trial.id), unscored] }

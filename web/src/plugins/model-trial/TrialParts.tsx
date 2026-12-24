@@ -98,11 +98,12 @@ export function UnscoredTrials({ project }: { project: string | undefined }) {
   return running.unscored
     .filter(u => u.project === project && !trials.some(x => x.id === u.trial))
     .map(u => (
-      <Problem key={u.trial}>
-        <b>{t("{name}: ended without a score", { name: u.name })}</b>
-        <br />
+      <p key={u.trial} role="alert" className={styles.unscored}>
+        <b>
+          <EmojiText text={t("{name}: ended without a score", { name: u.name })} />
+        </b>
         {t(INTERRUPTION_WORDS[u.interrupted])}
-      </Problem>
+      </p>
     ))
 }
 
