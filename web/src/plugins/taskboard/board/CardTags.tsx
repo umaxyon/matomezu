@@ -15,11 +15,11 @@ export function CardTags({ tags }: { tags: readonly TagRecord[] }) {
   const [shown, setShown] = useState(tags.length)
   const key = tags.map(t => t.id).join(" ")
 
-  // 並びの幅を見張る（幅は外の枠で決まり、中のバッヂの数では変わらない）
+  // 並びの幅を見張る（幅は外の枠で決まり、中のバッヂの数では変わらない。描かれていない間の 0 は、幅ではない）
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    const watch = new ResizeObserver(() => setWidth(w => (w === el.clientWidth ? w : el.clientWidth)))
+    const watch = new ResizeObserver(() => setWidth(w => el.clientWidth || w))
     watch.observe(el)
     return () => watch.disconnect()
   }, [])
