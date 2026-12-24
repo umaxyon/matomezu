@@ -60,6 +60,9 @@ function clipPathOf(rect: Rect, seen: Rect): string {
   return `inset(${cut(seen.y - rect.y)} ${cut(right)} ${cut(bottom)} ${cut(seen.x - rect.x)})`
 }
 
+// 見える所 seen が残っていないか（囲むスクロールが、ほかのスクロールの外へ出たときなど）
+const noArea = (seen: Rect): boolean => seen.w <= 0 || seen.h <= 0
+
 // 立てる先 anchor（アンカーの物か紙）に重ねる枠（スタンドのレイヤーに描き、ポインタは通す）。物が動けば付いて動き、囲む Revealable の見える所で切れる。見た目は className が決める。描かれていなければ出さない
 export function AnchorFrame({
   anchor,
@@ -75,6 +78,7 @@ export function AnchorFrame({
   const measured = useAnchorRect(ctx, anchors, true)
   if (!ctx?.layer || !measured) return null
   const { rect, clip } = measured
+  if (clip && noArea(clip)) return null
   return createPortal(
     <div
       className={className}
@@ -195,6 +199,7 @@ export function StandAt({
   if (!ctx?.layer || !measured || pointerAway) return null
   const { rect, clip, area } = measured
   const whole = { x: 0, y: 0, ...area }
+  const hidden = clip !== null && noArea(clip) // 囲むスクロールの見える所ごと隠れている（縁の印も出さない）
   const room = roomBeside(rect, area, side)
   const out =
     edgePinned && (topEdgeOut(rect, clip ? intersectRect(clip, whole) : whole) || (pannable && room < minRoom))
@@ -237,7 +242,7 @@ export function StandAt({
         left: at.x,
         top: at.y,
         width: span ? rect.w : undefined,
-        visibility: size ? undefined : "hidden",
+        visibility: size && !hidden ? undefined : "hidden",
         ...(through ? { pointerEvents: "none" } : {}),
       }}
       data-stand
