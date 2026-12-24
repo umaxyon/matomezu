@@ -711,6 +711,8 @@ export const ZH_CN_BASE = {
   "@matomezu/base:{name} (left)": "{name}（已离开）",
   "@matomezu/base:Joined matomezu. Workroom name: {name}": "已加入 matomezu。工作室名称：{name}",
   "@matomezu/base:Welcome": "欢迎",
+  "@matomezu/base:How to use matomezu": "使用方法请看这里",
+  "@matomezu/base:Help Center": "帮助中心",
   "@matomezu/base:{name} joined": "{name} 已加入",
   "@matomezu/base:The participant is not here any more": "该参与者已不在",
   "@matomezu/base:Accept by taking over": "接管并接受",

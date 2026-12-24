@@ -1,7 +1,7 @@
 // ようこそのダイアログ: 受け入れた参加者を知らせる（受け入れたら、受け入れのダイアログに替えて出す）。
 // 鳥（ワークルームの。管理者は王冠を重ねる）、「〇〇が参加しました」、モデルを出し、その下にほかのプラグインがスロット participant-welcome-extras に置いた物。
 // ［閉じる］は主ボタン（置いた物が主ボタンを受け持つ間は、ふつうのボタン）。
-// 見出しの行の ? は、ヘルプセンターを開く（ようこそのダイアログは一覧に替わって閉じる）。置いた物が主ボタンを受け持つ間（ウェルカムステッパーの途中）は出さない
+// 下の「使い方はこちら」の行の［ヘルプセンター］は、ヘルプセンターを開く（ようこそのダイアログは一覧に替わって閉じる）。置いた物が主ボタンを受け持つ間（ウェルカムステッパーの途中）は出さない
 import { useCallback, useState } from "react"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
@@ -12,8 +12,6 @@ import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { EmojiText } from "../text/EmojiText"
 import { USAGE_TOURS_OPEN } from "../usage-tour/usage-tour"
-import { HelpIcon } from "../utils/help-icon"
-import { IconButton } from "../utils/IconButton"
 import { AdminCrown } from "./AdminCrown"
 import { BirdFaceView } from "./BirdFaceView"
 import { PARTICIPANT_WELCOME_EXTRAS } from "./dialogs"
@@ -36,14 +34,8 @@ export function ParticipantWelcomeDialog({ args, onClose }: DialogProps<{ partic
     return () => setTaken(n => n - 1)
   }, [])
   const usageTours = useCommand(USAGE_TOURS_OPEN.id)
-  const help =
-    taken === 0 && usageTours.shown ? (
-      <IconButton label={t("Usage tours")} onClick={() => usageTours.run()}>
-        <HelpIcon />
-      </IconButton>
-    ) : undefined
   return (
-    <Dialog title={t("Welcome")} width={360} maxWidth={720} onClose={onClose} actions={help}>
+    <Dialog title={t("Welcome")} width={360} maxWidth={720} onClose={onClose}>
       {who && who.state === "joined" ? (
         <div className={styles.welcome}>
           {bird ? (
@@ -62,6 +54,12 @@ export function ParticipantWelcomeDialog({ args, onClose }: DialogProps<{ partic
         </div>
       ) : (
         <p>{t("The participant is not here any more")}</p>
+      )}
+      {taken === 0 && usageTours.shown && (
+        <div className={styles.welcomeHelp}>
+          <b>{t("How to use matomezu")}</b>
+          <ActionButton onClick={() => usageTours.run()}>{t("Help Center")}</ActionButton>
+        </div>
       )}
       <div className={styles.buttons}>
         <ActionButton primary={taken === 0} onClick={onClose}>

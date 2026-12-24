@@ -768,6 +768,8 @@ export const KO_BASE = {
   "@matomezu/base:{name} (left)": "{name} (퇴장)",
   "@matomezu/base:Joined matomezu. Workroom name: {name}": "matomezu에 참가했습니다. 작업실 이름: {name}",
   "@matomezu/base:Welcome": "환영합니다",
+  "@matomezu/base:How to use matomezu": "사용법은 여기에서",
+  "@matomezu/base:Help Center": "도움말 센터",
   "@matomezu/base:{name} joined": "{name} 참가",
   "@matomezu/base:The participant is not here any more": "참가자가 더 이상 없습니다",
   "@matomezu/base:Accept by taking over": "이어받아 수락",
