@@ -1,6 +1,7 @@
 // 状態（World）から対象を選んでアクションを行い、変わった物だけの形にする。行う前の問い（permittedIn）も同じ対象の選び方で
 
 import type { Annotation, Annotations, BookAnnotations, PageAnnotations, RecordAnnotations } from "./annotation"
+import { recordCarryFiles } from "./assets"
 import type { BookAnnotationsOf } from "./book-annotation"
 import type { CoreCatalog } from "./core-catalog"
 import {
@@ -75,6 +76,9 @@ export interface World extends Library {
   hasPage?: (id: string) => boolean
   // アセットがこのホストに在るかの読み口（無ければ見ない。アセットを持つのは常駐だけで、画面は見ない）
   hasAsset?: (id: string) => boolean
+  // 運搬ファイルがこのホストに在るかと、その中身の読み口（どちらも常駐だけが持つ。中身の無い窓は、読むアクションを常駐へ送る）
+  hasCarryFile?: (id: string) => boolean
+  carryFile?: (id: string) => string | undefined
 }
 
 // performIn の結果。変わったものだけを持つ（changes は変わった・足した・無くなったページとフォルダ。ブック・ページ・書庫が対象のアクションで、何も変わらなければ無い。
@@ -398,6 +402,8 @@ function performed(
   if (target === "annotations" && on && "book" in on) return performOnBook(world, on, id, args, ctx)
   const unheld = unheldFor(ctx.catalog, world, target, id, args, on)
   if (unheld.length > 0) return { ok: false, reason: "needs-rows", books: unheld }
+  if (ctx.catalog.actions.get(id)?.carryFiles === "reads" && !world.carryFile)
+    return { ok: false, reason: "needs-rows", books: [] }
   if (target !== undefined && isRecordTarget(ctx.catalog, target))
     return performRecord(world, target, id, args, on, ctx)
   if (target === "book") {
@@ -433,6 +439,9 @@ function performed(
     const done = performById(library, id, args, {
       ...ctx,
       ...(read ? { record: read.record, find: read.find } : {}),
+      ...(read && ctx.catalog.actions.get(id)?.carryFiles === "reads"
+        ? { carryFile: carryFileOf(ctx.catalog, world, read.record) }
+        : {}),
       ...numberOf,
     })
     const changed = changedLibrary(naming, world, done, born)
@@ -461,6 +470,16 @@ function performed(
   const changes = rowChanges(library, freed)
   return { ok: true, result: done.result, settings: next, ...(noChanges(changes) ? {} : { changes }) }
 }
+
+// 読み口 record で引いたレコードの指す運搬ファイル（種類の carryFilesOf が答えた 1 つ目）の中身を、状態 world から読む口（指していない・無ければ undefined）
+const carryFileOf =
+  (catalog: CoreCatalog, world: World, record: (subject: string, id: string) => unknown) =>
+  (subject: string, id: string): string | undefined => {
+    const now = record(subject, id)
+    if (now === NO_RECORD || now === undefined) return undefined
+    const [file] = recordCarryFiles(catalog, subject, now).ids
+    return file === undefined ? undefined : world.carryFile?.(file)
+  }
 
 // アクション id が番号を受け取る口: 種類 subject の区切り scope の次の番号（numberIn）と、writes に書いた番号を振る種類が在れば ctx に足す numberOf、
 // 進めた番号（used。種類の id → 区切り → 次の番号）。番号は状態 world の番号の表から進める

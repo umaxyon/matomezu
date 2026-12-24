@@ -60,6 +60,7 @@ export { PAGE_CREATE, PAGE_CREATE_OVER } from "./page-create"
 export { LIBRARY_REFERENCE_ADD, LIBRARY_REFERENCE_REMOVE } from "./reference-actions"
 export { LIBRARY_REVERT } from "./revert"
 export {
+  LIBRARY_ATTACHED_CHOOSE,
   LIBRARY_CHOOSE_CANCEL,
   LIBRARY_OPEN,
   LIBRARY_PAGE_CHOOSE,

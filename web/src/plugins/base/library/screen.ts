@@ -29,9 +29,16 @@ import {
 import { NO_STAGE } from "../../../store/dialogs"
 import { kit } from "../kit"
 import { workdesksOf } from "../participant/workdesks"
-import { BELOW_CALLER, closeInLowerRow, expandLowerRow, openInLowerRow, stageAboveLower } from "../window/lower-row"
+import {
+  BELOW_CALLER,
+  closeInLowerRow,
+  expandLowerRow,
+  openBelowCaller,
+  openInLowerRow,
+  stageAboveLower,
+} from "../window/lower-row"
 import { splitOf } from "../window/split"
-import { type Choosing, type ChoosingPage, choosingNow, stagesIn } from "./choosing"
+import { type Choosing, type ChoosingAttached, type ChoosingPage, choosingNow, stagesIn } from "./choosing"
 import { entryPlaceOf, type LibraryPlace, NO_LIBRARY_PLACE } from "./open-target"
 import { shownRowsOf } from "./shown-row-defs"
 import { libraryShownFrom, libraryShownReadsOf } from "./shown-rows"
@@ -218,6 +225,48 @@ export const LIBRARY_PAGE_CHOOSE = kit.defineCommand({
   accepts: (ctx, args) => pageChoosingOf(ctx, args) !== undefined,
 })
 
+// 添える物を選ぶ: 書庫のスクリーンを下の行に出し（コントロールセンターからでも）、写せるページ・バインダ・ブックを選び始める。
+// 選ぶか取消すと、書庫のスクリーンを閉じ、選び始めたスクリーンでスクリーンのコマンド command を呼ぶ（endAttached）
+export const LIBRARY_ATTACHED_CHOOSE = kit.defineScreenCommand({
+  id: "library-attached-choose",
+  title: "Choose what to attach from the library",
+  run: (ctx, a, { command, args }: z.infer<typeof pageChooseArgs>) => {
+    const library = openBelowCaller(ctx, a, LIBRARY_SCREEN.id)
+    if (library === SCREEN_REFUSED) return
+    updatePluginStateAtOf(a)(library, LIBRARY_CHOOSING, () => ({
+      choose: "attached" as const,
+      from: calledScreenIdOf(ctx),
+      command,
+      args,
+    }))
+    const reset = resetPluginStateAtOf(a)
+    reset(library, LIBRARY_PICKED)
+    reset(library, LIBRARY_QUERY)
+    reset(library, LIBRARY_LIST_KEPT)
+  },
+  when: () => true,
+  accepts: (_, args) => pageChooseArgs.safeParse(args).success,
+})
+
+// 添える物を選ぶのを終える（chosen は選んだ物。取消したなら渡さない）。書庫の画面から選び始めたか、選び始めたスクリーンがもう無ければ、
+// 書庫を閉じずに、そこでコマンドを呼ぶ（コマンドの開くダイアログは、開いたスクリーンと一緒に閉じるため）
+export function endAttached(
+  ctx: ScreenCommandContext,
+  a: CommandActions,
+  { from, command, args }: ChoosingAttached,
+  chosen?: string,
+): void {
+  a.resetPluginState(LIBRARY_CHOOSING)
+  a.resetPluginState(LIBRARY_PICKED)
+  const here = calledScreenIdOf(ctx)
+  const back = from !== here && screensOf(ctx).some(s => s.id === from)
+  const store = storeActionsOf(a)
+  if (back) closeLibrary(store, screensOf(ctx), arrangementValueIn(ctx), here)
+  // 呼ぶコマンドは選び始めた側が渡した物で、引数の形はそのコマンドの accepts が確かめる
+  const run = store.command as (screen: string, id: CommandId, args: unknown) => boolean
+  run(back ? from : here, command as CommandId, { ...args, ...(chosen === undefined ? {} : { chosen }) })
+}
+
 // 選ぶのをやめる（選んでいる間の帯の［取消］と、書庫の画面の中の Esc）。置く参照エントリの指す先を選んでいた（ページタブの＋から始めた）か、コマンドに渡すページを選んでいたなら、書庫のスクリーンも閉じる
 export const LIBRARY_CHOOSE_CANCEL = kit.defineScreenCommand({
   id: "library-choose-cancel",
@@ -225,6 +274,7 @@ export const LIBRARY_CHOOSE_CANCEL = kit.defineScreenCommand({
   run: (ctx, a) => {
     const now = ctx.pluginState(LIBRARY_CHOOSING)
     if (now === NO_STATE) return
+    if (now.choose === "attached") return endAttached(ctx, a, now)
     a.resetPluginState(LIBRARY_CHOOSING)
     if (now.choose !== "book" && ctx.screen.def === LIBRARY_SCREEN.id)
       closeLibrary(storeActionsOf(a), screensOf(ctx), arrangementValueIn(ctx), calledScreenIdOf(ctx))

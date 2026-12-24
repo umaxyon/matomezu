@@ -68,7 +68,9 @@ export function RowPressOf({
             ? CHOOSE_AT_ONCE
             : choose.choosing.choose === "referred"
               ? "Add reference"
-              : "Place here"
+              : choose.choosing.choose === "attached"
+                ? "Attach this"
+                : "Place here"
         }
         click={click}
       >
@@ -113,7 +115,7 @@ function ChoosePress({
   children,
 }: {
   row: string
-  place: "Add reference" | "Place here" | typeof CHOOSE_AT_ONCE
+  place: "Add reference" | "Attach this" | "Place here" | typeof CHOOSE_AT_ONCE
   click: () => void
   children: (p: RowPress) => ReactNode
 }) {

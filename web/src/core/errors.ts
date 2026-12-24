@@ -280,6 +280,9 @@ export const ERRORS = {
   E463: "setting {id}: proposable is only for a user setting with userOnly",
   E464: "this window has no server to ask about the execution log",
   E465: "the server could not {request} the execution log: {status}",
+  E466: "this window has no server to pack library entries for a mail",
+  E467: "the server could not pack the entry {id}: {status}",
+  E468: "plugin {plugin}: only built-in plugins may use carry files ({id})",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

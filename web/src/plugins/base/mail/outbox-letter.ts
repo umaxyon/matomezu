@@ -11,6 +11,7 @@ import { NO_RECORD, REMOVED } from "../../../core/records"
 import { kit } from "../kit"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
 import { LetterImagesSchema, type LetterProps, MAIL_LETTER } from "./actions"
+import { attachedFileIn, cardToSend, MailAttachmentSchema } from "./attachment"
 import { imagesIn } from "./image-ids"
 import { LETTER_BODY_MAX, LETTER_IMAGES_MAX, LETTER_TITLE_MAX } from "./mail"
 import { MAIL, mailAdded, READS_MAILBOX_KEYS } from "./subject"
@@ -27,6 +28,7 @@ const OutboxLetterSchema = z.object({
   title: z.string().trim().max(LETTER_TITLE_MAX), // 下書きでは空のこともある
   body: z.string().max(LETTER_BODY_MAX),
   images: LetterImagesSchema.optional(),
+  attachment: MailAttachmentSchema.optional(), // 郵便添付（書庫のページ・バインダ・ブックのどれか 1 つ）
   state: z.enum(OUTBOX_LETTER_STATES),
   writtenAt: z.string(), // 書いた（送った・下書きに戻った）時点。送信箱はこの新しい順
   undelivered: z.string().optional(), // 下書きに戻ったときの、届かなかった理由（届かなかった結果の reason。画面が短い文にする）
@@ -60,6 +62,7 @@ export const OUTBOX_LETTER = kit.defineSubject({
   }),
   // 添えた画像は、レターがある間は消さない（下書きを送り直すときと、受け手のホストが取りに来るときに使う）
   assetsOf: record => imagesIn((record as { images?: unknown } | null)?.images),
+  carryFilesOf: attachedFileIn,
 })
 
 // 受け手が受ける 1 通の形（郵便を受けるレシーバーの引数）
@@ -68,6 +71,7 @@ const ReceivedLetterArgs = z.strictObject({
   title: SENT_TITLE,
   body: OutboxLetterSchema.shape.body,
   images: LetterImagesSchema.optional(),
+  attachment: MailAttachmentSchema.optional(),
 })
 
 // 受け手のホストの郵便を受けるレシーバー: そのホストの利用者が送った 1 通を、手紙の郵便にして郵便箱に入れる。
@@ -92,6 +96,7 @@ export const MAIL_RECEIVE = kit.defineAction({
         title: args.title,
         body: args.body,
         ...(args.images?.length ? { images: args.images } : {}),
+        ...(args.attachment ? { attachment: args.attachment } : {}),
       } satisfies LetterProps,
     })
     if ("declined" in added) return added
@@ -121,17 +126,19 @@ export const OUTBOX_LETTER_SEND = kit.defineAction({
   id: "outbox-letter-send",
   title: "Send letter",
   aiDescription:
-    "Done by the user's screen to send a letter to the user of a paired host (only the user): addressee (the paired host's id), title, body and images (asset ids, up to " +
+    "Done by the user's screen to send a letter to the user of a paired host (only the user): addressee (the paired host's id), title, body, attachment (a page, a binder or a book of the library, as the screen packed it) and images (asset ids, up to " +
     LETTER_IMAGES_MAX +
     "). Without on.record it makes a new letter; with a draft in on.record it sends that draft as given. Returns the letter's id.",
   target: OUTBOX_LETTER.id,
   userOnly: true,
+  carryFiles: "sends",
   reads: () => [{ subject: OUTBOX_LETTER.id, where: [], keysOnly: true as const }],
   args: z.strictObject({
     addressee: z.string().min(1),
     title: SENT_TITLE,
     body: OutboxLetterSchema.shape.body,
     images: LetterImagesSchema.optional(),
+    attachment: MailAttachmentSchema.optional(),
   }),
   run: (now, args, ctx) => {
     if (now !== NO_RECORD && now.state !== "draft")
@@ -140,12 +147,14 @@ export const OUTBOX_LETTER_SEND = kit.defineAction({
       }
     const id = now === NO_RECORD ? ctx.newId() : now.id
     const images = args.images?.length ? args.images : undefined
+    const { attachment } = args
     const next: OutboxLetter = {
       id,
       addressee: args.addressee,
       title: args.title,
       body: args.body,
       ...(images ? { images } : {}),
+      ...(attachment ? { attachment } : {}),
       state: "sent",
       writtenAt: ctx.now,
     }
@@ -157,8 +166,15 @@ export const OUTBOX_LETTER_SEND = kit.defineAction({
         {
           id: ctx.newId(),
           to: { receiver: MAIL_RECEIVE.id, hostId: args.addressee },
-          args: { title: args.title, body: args.body, ...(images ? { images } : {}) },
+          // 郵便添付を知らない版のホストは、この引数を断る（黙って落とさない）
+          args: {
+            title: args.title,
+            body: args.body,
+            ...(images ? { images } : {}),
+            ...(attachment ? { attachment: cardToSend(attachment) } : {}),
+          },
           ...(images ? { assets: images } : {}),
+          ...(attachment ? { carryFile: attachment.file } : {}),
           undelivered: { receiver: OUTBOX_LETTER_UNDELIVERED.id, on: id },
         },
       ],
@@ -179,7 +195,7 @@ export const OUTBOX_LETTER_KEEP = kit.defineAction({
   id: "outbox-letter-keep",
   title: "Keep letter as draft",
   aiDescription:
-    "Done by the user's screen to keep a letter being written as a draft in the outbox (only the user): addressee (optional), title (may be empty), body and images. Without on.record it makes a new draft; with a draft in on.record it changes that draft. Returns the letter's id.",
+    "Done by the user's screen to keep a letter being written as a draft in the outbox (only the user): addressee (optional), title (may be empty), body, images and attachment. Without on.record it makes a new draft; with a draft in on.record it changes that draft. Returns the letter's id.",
   target: OUTBOX_LETTER.id,
   userOnly: true,
   args: z.strictObject({
@@ -187,6 +203,7 @@ export const OUTBOX_LETTER_KEEP = kit.defineAction({
     title: OutboxLetterSchema.shape.title,
     body: OutboxLetterSchema.shape.body,
     images: LetterImagesSchema.optional(),
+    attachment: MailAttachmentSchema.optional(),
   }),
   run: (now, args, ctx) => {
     if (now !== NO_RECORD && now.state !== "draft")
@@ -200,6 +217,7 @@ export const OUTBOX_LETTER_KEEP = kit.defineAction({
       title: args.title,
       body: args.body,
       ...(args.images?.length ? { images: args.images } : {}),
+      ...(args.attachment ? { attachment: args.attachment } : {}),
       state: "draft",
       writtenAt: ctx.now,
     }

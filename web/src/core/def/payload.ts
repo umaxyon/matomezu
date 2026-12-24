@@ -64,6 +64,8 @@ export type ReceiverPayload = WhenUndelivered<ReceiverDestination> & {
   id: string
   args: unknown
   assets?: readonly string[]
+  // 添える運搬ファイルの id（carryFiles に "sends" を書いた、ビルトインプラグインのアクションだけ）: assets と同じに、受けるホストがレシーバーを行う前に、中の物が指すアセットごと取る
+  carryFile?: string
 }
 
 // レシーバーへの 1 通が添えられるアセットの数の上限（常駐の封筒の上限と同じ）
