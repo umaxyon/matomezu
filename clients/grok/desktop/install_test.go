@@ -1,10 +1,32 @@
 package desktop
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
+
+// 許可リストに足す名前は、アプリに入れる MCP サーバーの名前
+func TestAllowText(t *testing.T) {
+	var servers struct{ McpServers map[string]any }
+	data, err := pluginFiles.ReadFile("plugin/mcp.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &servers); err != nil {
+		t.Fatal(err)
+	}
+	for server := range servers.McpServers {
+		if want := server + ":*"; AllowTools != want {
+			t.Errorf("%s, want %s", AllowTools, want)
+		}
+	}
+	if len(servers.McpServers) != 1 || !strings.Contains(AllowText, AllowTools) || !strings.Contains(AllowText, WatchCommand) {
+		t.Error(AllowText)
+	}
+}
 
 func TestAppInstallAndRemove(t *testing.T) {
 	a := App{t.TempDir()}
