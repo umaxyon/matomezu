@@ -59,6 +59,8 @@ type mcpCmd struct {
 	ai string `kong:"-"`
 	// readOnly は、読むだけでない MCP 公開ツールを断る文（mcp.Options.ReadOnly。AI のプログラムごとのコマンドが入れる）
 	readOnly string `kong:"-"`
+	// readOnlyFor は、MCP で名乗った名前から readOnly を決める（mcp.Options.ReadOnlyFor）
+	readOnlyFor func(client string) string `kong:"-"`
 	// Experimental は、AI のプログラムごとの口の名乗り（mcp.Options.Experimental。AI のプログラムごとのコマンドが入れる）
 	Experimental map[string]any `kong:"-"`
 }
@@ -107,6 +109,7 @@ func (c *mcpCmd) Run() error {
 		CallArg:       c.callArg,
 		AI:            c.ai,
 		ReadOnly:      c.readOnly,
+		ReadOnlyFor:   c.readOnlyFor,
 		JoinedMax:     c.JoinedMax,
 		Replaced:      c.replaced(runSocket()),
 		Note:          joinNotes(devNotUsedNote(c.devDir()), devStaleNote(devRoot(c.devDir()), s), usedNote(h, s)),

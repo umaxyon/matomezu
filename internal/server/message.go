@@ -311,13 +311,13 @@ func (h *Hub) chosenAdminWorkroomHeld(id string) bool {
 	return err == nil && chosen
 }
 
-// quote は、文字列を JSON の文字列にする（< > & を逃がさない）
+// quote は、文字列を JSON の文字列にする（< > & を逃がさない。改行と見うる字は U+0085 も逃がす。ほかは encoding/json が逃がす）
 func quote(s string) string {
 	var b strings.Builder
 	enc := json.NewEncoder(&b)
 	enc.SetEscapeHTML(false)
 	_ = enc.Encode(s)
-	return strings.TrimSuffix(b.String(), "\n")
+	return strings.ReplaceAll(strings.TrimSuffix(b.String(), "\n"), "\u0085", `\u0085`)
 }
 
 // newEnvelopeID は、封筒の id

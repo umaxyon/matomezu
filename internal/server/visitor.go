@@ -456,7 +456,7 @@ func (h *Hub) visitorCounters(v any) any {
 }
 
 // VisitorSeesAsset は、アセット id を、ビジターに返してよいか: ビジターの窓に見せるどれかのページか、値を渡す設定の項目か、見せる種類のレコードが指すか。
-// 一度返してよいと分かった id は覚え、覚えていない id のときだけ数え直す（指す物を完全に消しても返す。見せない物を決め直すと忘れる: loadVisitorShown）
+// 一度返してよいと分かった id は覚え、覚えていない id のときだけ数え直す（指す物を完全に消しても返す。見せない物を決め直すか〈loadVisitorShown〉、隠しページかが変わる〈applyWrites〉と忘れる）
 func (h *Hub) VisitorSeesAsset(id string) (bool, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()

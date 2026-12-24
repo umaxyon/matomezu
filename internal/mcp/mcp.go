@@ -69,6 +69,7 @@ type conn struct {
 	meta          Meta                // _meta のセッション id とモデルの置き場所
 	aiTitle       string              // 参加者の表に載せる AI の名前（空なら clientInfo の名前）
 	readOnly      string              // 読むだけでない MCP 公開ツールを断る文（空なら断らない）
+	readOnlyFor   func(string) string // 名乗った名前から readOnly を決める（nil なら見ない）
 	callArg       CallArg             // _meta の代わりに、AI の側のフックが会話を書き足す引数（Name が空なら使わない）
 	note          string              // AI に渡す説明の後ろに足す文（空なら足さない）
 	joinedMax     int                 // 呼び出しの返事に添える、参加を伝える文の字数の上限（0 は上限なし）
@@ -238,8 +239,10 @@ type Options struct {
 	AI string
 	// ReadOnly は、読むだけでない MCP 公開ツール（join も）を断る文（空なら断らない）
 	ReadOnly string
+	// ReadOnlyFor は、initialize で名乗った AI のプログラムの名前 client から、ReadOnly と同じ文を決める（空なら断らない。nil なら見ない）
+	ReadOnlyFor func(client string) string
 	// CallSession は、HostSession が無いとき、呼び出しの _meta のセッション id を代わりに添えるか（常駐がそれに結ばれた参加者を引き、
-	// 無ければ Host の参加者を引く。AI のプログラムのプロセスがいくつもの会話を持つなら、SessionPid で会話ごとのプロセスを名乗るときだけ。でないと、同じプロセス id のほかの会話の参加者を引く）
+	// 無ければ Host の参加者を引く。AI のプログラムのプロセスがいくつもの会話を持つなら、SessionPid で会話ごとのプロセスを名乗るか、Sessions も立てる（常駐が Host で引かなくなる）ときだけ。でないと、同じプロセス id のほかの会話の参加者を引く）
 	CallSession bool
 	// Sessions は、呼び出しが会話の id を運ぶか（AI のプログラムのプロセスがいくつもの会話を持つことがある。呼び出しの _meta のセッション id を、常駐に CallSessionHeader で添える）
 	Sessions bool
@@ -254,7 +257,7 @@ type Options struct {
 
 // Serve は in から頼みを読み、out に答えを書く。in が終わると戻る
 func Serve(in io.Reader, out io.Writer, api API, o Options) error {
-	c := &conn{api: api, version: o.Version, callArg: o.CallArg, readOnly: o.ReadOnly, aiTitle: o.AI, experimental: o.Experimental, ai: aiName(o.AI, ""), joining: o.Joining, stoppedInTurn: o.StoppedInTurn, toldStopped: map[string]bool{}, branch: o.Branch, host: o.Host, hostSpace: o.HostSpace, hostSession: o.HostSession, callSession: o.CallSession, sessions: o.Sessions, rootSession: o.RootSession, sessionPid: o.SessionPid, pidSpace: o.PidSpace, meta: o.Meta, note: o.Note, joinedMax: o.JoinedMax, replaced: o.Replaced, participants: map[string]string{}}
+	c := &conn{api: api, version: o.Version, callArg: o.CallArg, readOnly: o.ReadOnly, readOnlyFor: o.ReadOnlyFor, aiTitle: o.AI, experimental: o.Experimental, ai: aiName(o.AI, ""), joining: o.Joining, stoppedInTurn: o.StoppedInTurn, toldStopped: map[string]bool{}, branch: o.Branch, host: o.Host, hostSpace: o.HostSpace, hostSession: o.HostSession, callSession: o.CallSession, sessions: o.Sessions, rootSession: o.RootSession, sessionPid: o.SessionPid, pidSpace: o.PidSpace, meta: o.Meta, note: o.Note, joinedMax: o.JoinedMax, replaced: o.Replaced, participants: map[string]string{}}
 	var mu sync.Mutex
 	enc := json.NewEncoder(out)
 	write := func(r response) {
@@ -297,6 +300,9 @@ func handle(req request, c *conn) (any, *rpcError) {
 		if c.aiTitle == "" {
 			c.ai = aiName(p.ClientInfo.Name, p.ClientInfo.Version)
 		}
+		if c.readOnly == "" && c.readOnlyFor != nil {
+			c.readOnly = c.readOnlyFor(p.ClientInfo.Name)
+		}
 		v := p.ProtocolVersion
 		if v == "" {
 			v = protocolVersion
@@ -314,7 +320,7 @@ func handle(req request, c *conn) (any, *rpcError) {
 	case "ping":
 		return map[string]any{}, nil
 	case "tools/list":
-		return map[string]any{"tools": listTools()}, nil
+		return map[string]any{"tools": listTools(c.callArg)}, nil
 	case "tools/call":
 		var p struct {
 			Name      string          `json:"name"`
@@ -372,6 +378,8 @@ type Meta struct {
 type CallArg struct {
 	Name    string // 引数の名前
 	Missing string // 無いときに AI に返す文
+	// Shown なら、この引数を必須としてツールの入力の形に出す（フックに来るツールの名前だけでは、どの MCP の物か分からない AI のプログラムで、この引数のある呼び出しだけをフックが書き換える）
+	Shown bool
 }
 
 // take は、引数 args から Name の物を抜き取り、残りの引数と、抜き取った物を返す（オブジェクトとして無ければ、args のままと nil）

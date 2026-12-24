@@ -328,6 +328,7 @@ func (h *Hub) departedTitleHeld(session string) string {
 
 // departureText は、外れた記録 d を AI に伝える英語の文
 func departureText(d departure) string {
+	d.Workroom = oneLineName(d.Workroom)
 	in := ""
 	if d.Workroom != "" {
 		in = " (workroom " + d.Workroom + ")"
