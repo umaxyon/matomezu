@@ -86,8 +86,6 @@ export const KO_MODEL_TRIAL = {
     "이 대화 상자를 닫아도 시험은 계속됩니다. 창은 열어 두세요.",
   "@matomezu/model-trial:Stop the trial": "시험 멈추기",
   "@matomezu/model-trial:Checked ✅ {score} points": "확인됨 ✅ {score}점",
-  "@matomezu/model-trial:See if matomezu works with this AI": "이 AI로 matomezu를 쓸 수 있는지 시험하기",
-  "@matomezu/model-trial:It gives a score out of 100": "100점 만점으로 나옵니다",
   "@matomezu/model-trial:Workflow trial": "워크플로 테스트",
   "@matomezu/model-trial:Workflow trial result": "워크플로 테스트 결과",
   "@matomezu/model-trial:Record the progress of a workflow trial": "워크플로 테스트의 진행을 기록",

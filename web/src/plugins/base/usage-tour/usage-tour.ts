@@ -206,7 +206,7 @@ export const USAGE_TOURS_DIALOG = kit.defineDialog({ id: "usage-tours", title: "
 // ヘルプセンターの一覧の先頭に、ほかのプラグインが足す行を置くスロット（行は UsageTourRow で描く）。出すかは置いたウィジェットが決める
 export const USAGE_TOUR_ROWS = kit.name("usage-tour-rows")
 
-// ヘルプセンターを開く（ようこそのダイアログ・ウェルカムステッパー・利用者パネルの ? が呼ぶ）
+// ヘルプセンターを開く
 export const USAGE_TOURS_OPEN = kit.defineScreenCommand({
   id: "usage-tours-open",
   title: "Usage tours",

@@ -1,4 +1,4 @@
-// 試験会場: 結果の表の並び、開始の確認から試験を始めてやめるまで、始められない AI、入り口（ようこそのダイアログと、ヘルプセンターの一覧）
+// 試験会場: 結果の表の並び、開始の確認から試験を始めてやめるまで、始められない AI、入り口（ヘルプセンターの一覧の行）
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { TRIAL_ITEMS } from "../../../web/src/plugins/model-trial/items"
@@ -92,8 +92,7 @@ function joined() {
     write,
     trials: () => rows<Trial>(TRIAL.id),
     results: () => rows<TrialResult>(RESULT.id),
-    open: (args: { participant?: string; welcome?: true } = {}) =>
-      act(() => store.actions.openDialog("s1", TRIAL_VENUE_DIALOG.id, args)),
+    open: () => act(() => store.actions.openDialog("s1", TRIAL_VENUE_DIALOG.id)),
   }
 }
 const venue = () => within(screen.getByRole("dialog", { name: "試験会場" }))
@@ -146,26 +145,17 @@ test("作業の途中の AI では始められず、参加している AI が居
   expect(venue().queryByRole("button", { name: "開始する" })).toBeNull()
   cleanup()
   const store = renderScreen()
-  act(() => store.actions.openDialog("s1", TRIAL_VENUE_DIALOG.id, {}))
+  act(() => store.actions.openDialog("s1", TRIAL_VENUE_DIALOG.id))
   expect(venue().getByText("参加している AI がいません")).toBeTruthy()
 })
 
-test("ようこそのダイアログから開いた試験会場は、閉じるとようこそに戻る。試験済みなら、入り口に点を添える", () => {
+test("ヘルプセンターの一覧の先頭に、試験会場の行を出す。試験済みなら点を添える", () => {
   const x = joined()
   x.write([result("r", "haiku", [run(7)])])
-  act(() => x.store.actions.openDialog("s1", "@matomezu/base:participant-welcome", { participant: x.participant }))
-  const welcome = () => within(screen.getByRole("dialog", { name: "ようこそ" }))
-  expect(welcome().getByText("確認済み✅ 100 点")).toBeTruthy()
-  fireEvent.click(welcome().getByRole("button", { name: "試験会場" }))
-  fireEvent.click(venue().getByRole("button", { name: "やめる" }))
-  expect(welcome().getByRole("button", { name: "試験会場" })).toBeTruthy()
-})
-
-test("ヘルプセンターの一覧の先頭に、試験会場の行を出す", () => {
-  const x = joined()
   act(() => x.store.actions.openDialog("s1", "@matomezu/base:usage-tours"))
   const rows = within(screen.getByRole("dialog", { name: "matomezu ヘルプセンター" })).getAllByRole("listitem")
   expect(rows[0]?.textContent).toContain("モデル試験")
+  expect(rows[0]?.textContent).toContain("確認済み✅ 100 点")
   fireEvent.click(within(rows[0] as HTMLElement).getByRole("button", { name: "試験会場" }))
   expect(venue().getByText("試験を開始してよいですか？")).toBeTruthy()
 })
