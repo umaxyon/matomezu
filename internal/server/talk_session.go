@@ -358,8 +358,10 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 		Host       string   `json:"host"`
 		HostSpace  string   `json:"hostSpace"` // host が通じるプロセス id の範囲の印
 		Candidates []string `json:"candidates"`
-		Woken      bool     `json:"woken"`  // 裏の知らせで始まったターン（利用者トリガートークでない）
-		Prompt     string   `json:"prompt"` // ターンの入力
+		// Moved は、AI の側の部品が、この会話は前の会話から作り直されたかもしれず、Candidates はその記録にあった join の link だと名乗った印（CarryMoved）
+		Moved  bool   `json:"moved"`
+		Woken  bool   `json:"woken"`  // 裏の知らせで始まったターン（利用者トリガートークでない）
+		Prompt string `json:"prompt"` // ターンの入力
 		// ChatThread は、この会話を動かすチャットスレッドの id（AI の側の部品が読む。分からなければ空）
 		ChatThread string `json:"chatThread"`
 		// Replaces は、AI の側の部品が、この会話に置き換えられたと名指した前の会話のセッション id（opencode の /new と /clear。分からなければ空。rebindReplaced）
@@ -401,6 +403,12 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
+		}
+	}
+	if req.Moved {
+		if err := o.Hub.CarryMoved(req.SessionID, p, req.Candidates); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
 		}
 	}
 	done, err := o.Hub.TalkedBy(req.SessionID, p, req.Candidates, req.JoinedMax, req.Joined == aiwire.JoinedApart)

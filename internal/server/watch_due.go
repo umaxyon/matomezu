@@ -8,8 +8,11 @@ import (
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
+// watchToldEvery は、通り道が無いままの会話の AI に、watch を動かすよう伝え直すまでの間（AI が聞き流しても、watch の起動に失敗しても、切れたままにしない）
+const watchToldEvery = 10 * time.Minute
+
 // TakeWatchDue は、セッション session に結ばれた参加（要求）中の参加者に、起こす知らせの通り道があるかと、無い事を今伝えるかを答える。
-// 伝えるのは、通り道が切れるごとに 1 度だけ（つながると noteWakesLocked が印を消す）。切れてすぐ（wakeLostGrace）は、つなぎ直すのを待つ
+// 切れたままなら watchToldEvery ごとに伝え直す（つながると noteWakesLocked が、会話が移ると carrySession が、伝えた時点を消す）。切れてすぐ（wakeLostGrace）は、つなぎ直すのを待つ
 func (h *Hub) TakeWatchDue(session string) (aiwire.WatchDue, error) {
 	if session == "" {
 		return aiwire.WatchDue{}, nil
@@ -30,13 +33,13 @@ func (h *Hub) TakeWatchDue(session string) (aiwire.WatchDue, error) {
 			got.Reaches = true
 			continue
 		}
-		if at, ok := h.wakeLostAt[s.ID]; h.watchTold[s.ID] || ok && time.Since(at) < wakeLostGrace {
+		if time.Since(h.wakeLostAt[s.ID]) < wakeLostGrace || time.Since(h.watchToldAt[s.ID]) < watchToldEvery {
 			continue
 		}
-		if h.watchTold == nil {
-			h.watchTold = map[string]bool{}
+		if h.watchToldAt == nil {
+			h.watchToldAt = map[string]time.Time{}
 		}
-		h.watchTold[s.ID] = true
+		h.watchToldAt[s.ID] = time.Now()
 		got.Due = true
 	}
 	return got, nil

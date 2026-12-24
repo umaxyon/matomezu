@@ -7,6 +7,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
@@ -205,6 +206,42 @@ func (h *Hub) rebindRefreshed(records []participantRecord, sessionID string, p a
 	return h.rebindReplaced(records, sessionID, p, oldSession)
 }
 
+// CarryMoved は、AI の側の部品が、作り直されたかもしれないと名乗った会話のセッション sessionID に、その記録にあった join の link の並び links のどれかで参加した
+// 参加（要求）中の参加者を、前の会話から移す（Grok Build のアプリは、作業フォルダを移すと会話を新しい id で作り直し、前の会話の id を伝えない。rebindReplaced）。
+// 前の会話がまだ動いているかもしれない間（起こす知らせの通り道がある・切れてか常駐が起動して wakeLostGrace が過ぎていない）と、sessionID が移る前にいた会話のときと、
+// 合う参加者が 1 人に決まらないときは移さない（会話の複製の記録にも、同じ link がある）
+func (h *Hub) CarryMoved(sessionID string, p aiProgram, links []string) error {
+	if sessionID == "" || len(links) == 0 {
+		return nil
+	}
+	records, err := h.records()
+	if err != nil {
+		return err
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var found []string
+	for _, s := range records {
+		if s.sitting() && slices.ContainsFunc(links, func(link string) bool { return strings.EqualFold(link, s.Link) }) {
+			found = append(found, s.ID)
+		}
+	}
+	if len(found) != 1 {
+		return nil
+	}
+	id := found[0]
+	n := h.participantNotes[id]
+	if slices.Contains(n.LeftSessions, sessionID) || h.wakeReachLocked(id) == engine.WakeReaches ||
+		time.Since(h.startedAt) < wakeLostGrace || time.Since(h.wakeLostAt[id]) < wakeLostGrace {
+		return nil
+	}
+	if !h.rebindReplaced(records, sessionID, p, n.SessionID) {
+		return nil
+	}
+	h.noteWakesLocked()
+	return h.putParticipantNotes()
+}
+
 // carryToUnbound は、セッション sessionID がまだ誰にも結ばれていなければ、moves が選ぶ参加（要求）中の参加者をそのセッションへ移す。移したか（h.mu を持って呼ぶ）
 func (h *Hub) carryToUnbound(records []participantRecord, sessionID string, p aiProgram, moves func(id string, n participantNote) bool, after ...func(id string)) bool {
 	if sessionID == "" {
@@ -237,6 +274,7 @@ func (h *Hub) carrySession(id, sessionID string, p aiProgram) {
 	n = h.participantNotes[id]
 	n.Carried, n.LeftSessions = true, left
 	h.participantNotes[id] = n
+	delete(h.watchToldAt, id) // 前の会話に伝えた事は、新しい会話の AI には伝わっていない
 	logWake("participant %s moved to session %q (host %q, space %q)", id, sessionID, p.Host, p.Space)
 	h.followHost(id, sessionID, p, true)
 }
