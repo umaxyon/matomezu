@@ -138,9 +138,9 @@ export const PARTICIPANT_MESSAGES = defineMessages({
     en: "A room with this name can be taken over",
     ja: "この名前の、引き継げる部屋があります",
   },
-  "Taking over keeps its name, bird and palette. Discarding removes it and starts a new one.": {
-    en: "Taking over keeps its name, bird and palette. Discarding removes it and starts a new one.",
-    ja: "引き継ぐと、名前・鳥・配色が前のままになります。破棄すると、前の参加者を外して新しく始めます。",
+  "Discarding deletes the previous workroom and starts a new one. This cannot be undone.": {
+    en: "Discarding deletes the previous workroom and starts a new one. This cannot be undone.",
+    ja: "破棄すると、前のワークルームを削除して新しく始めます。元に戻せません。",
   },
   "{name} to be removed: {n}": { en: "{name} to be removed: {n}", ja: "消える{name}: {n}" },
   "Pages to be removed: {n}": { en: "Pages to be removed: {n}", ja: "消えるページ: {n}" },

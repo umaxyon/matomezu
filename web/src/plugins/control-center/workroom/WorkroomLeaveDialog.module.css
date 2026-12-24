@@ -35,3 +35,8 @@
 .modes {
   margin: -6px 0 18px;
 }
+/* 削除の確認の、消える物の行 */
+.removed {
+  margin: 0;
+  color: var(--skin-text-muted);
+}

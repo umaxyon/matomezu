@@ -765,8 +765,8 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Take over {name}?": "要接手 {name} 嗎？",
   "@matomezu/base:Take over {name}, or discard it and start new?": "要接手 {name}，還是捨棄並重新開始？",
   "@matomezu/base:A quiet participant has this name": "可以接手同名的房間",
-  "@matomezu/base:Taking over keeps its name, bird and palette. Discarding removes it and starts a new one.":
-    "接手會保留名稱、鳥與調色盤。捨棄則會將其移除並重新開始。",
+  "@matomezu/base:Discarding deletes the previous workroom and starts a new one. This cannot be undone.":
+    "捨棄則會刪除先前的工作室並重新開始。此操作無法復原。",
   "@matomezu/base:{name} to be removed: {n}": "將移除的{name}：{n}",
   "@matomezu/base:Pages to be removed: {n}": "將移除的頁面：{n}",
   "@matomezu/base:Removed counts separator": "  ",
