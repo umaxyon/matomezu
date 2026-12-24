@@ -48,11 +48,11 @@ test("結果は、選んでいる AI・参加している AI・ほかの順で�
     result("gone", "gone", [run(20)]),
     result("other", "other", [run(11)], { effort: "low" }),
     result("mine-old", "small", [run(10)], { effort: "low", text: "before" }),
-    result("mine", "small", [run(12, { interrupted: "stopped" }), run(9)], { effort: "low" }),
+    result("mine", "small", [run(12), run(9)], { effort: "low" }),
     result("last", "last", [run(21, { conditions })]),
   ]
   const rows = workflowRowsOf(results, [chosen, ai("p2", "other")], chosen)
-  expect(rows.map(r => r.result.id)).toEqual(["mine-old", "mine", "other", "last", "gone"])
+  expect(rows.map(r => r.result.id)).toEqual(["mine", "mine-old", "other", "last", "gone"])
   expect(rows.map(r => r.score)).toEqual([100, 100, 100, 100, 100])
   expect(lastConditionsOf(results)).toEqual(conditions)
   expect(lastConditionsOf([])).toEqual([])
@@ -103,7 +103,7 @@ function opened() {
 const dialog = () => within(screen.getByRole("dialog", { name: "ワークフローの試験" }))
 const start = () => dialog().getByRole("button", { name: "開始する" }) as HTMLButtonElement
 
-test("条件を足して始めると、その条件と場面で試験が進み、やめると結果の行を開く。言葉の無い条件があれば始められない", () => {
+test("条件を足して始めると、その条件と場面で試験が進み、やめても条件は残り、結果は残さない。言葉の無い条件があれば始められない", () => {
   const x = opened()
   x.open()
   expect(dialog().getByText("このプロジェクトの文は、まだ試していません")).toBeTruthy()
@@ -130,8 +130,7 @@ test("条件を足して始めると、その条件と場面で試験が進み�
   expect(dialog().queryByRole("combobox", { name: "合格の条件を足す" })).toBeNull()
   fireEvent.click(dialog().getByRole("button", { name: "試験をやめる" }))
   expect(x.trials()).toEqual([])
-  expect(dialog().getByRole("button", { name: "haiku" }).getAttribute("aria-expanded")).toBe("true")
-  expect(dialog().getByText(/あなたが試験をやめました/)).toBeTruthy()
+  expect(dialog().getByText("このプロジェクトの文は、まだ試していません")).toBeTruthy()
   // やめたあとも、試した条件が残る
   expect((dialog().getByRole("textbox", { name: "報告に … を含まない" }) as HTMLInputElement).value).toBe("たぶん")
 })

@@ -1,13 +1,20 @@
-// ワークフローの試験の結果の表: 1 行に、モデルと文の組 1 つの、点の付いた最後の回。行を押すと、その下に場面と条件の結果・AI が書いた文・ほかの回を開く
+// ワークフローの試験の結果の表: 1 行に、モデルと文の組 1 つの、最後の回。行を押すと、その下に場面と条件の結果・AI が書いた文・ほかの回を開く
 import { Fragment } from "react"
 import { useMessages, useSettings } from "../../plugin-api/ui"
 import { dateTimeText, numberText } from "../base"
 import { kit } from "./kit"
 import venueStyles from "./TrialVenue.module.css"
-import { scoreOfWorkflow, type WorkflowRun } from "./trial"
+import type { WorkflowRun } from "./trial"
 import styles from "./WorkflowTrial.module.css"
-import { CONDITION_WORDS, INTERRUPTION_WORDS, SCENE_MARK_WORDS, SCENE_WORDS } from "./words"
-import { type Condition, conditionResultOf, sceneMarkOf, TRIED_SCENES, type TriedScene } from "./workflow-part"
+import { CONDITION_WORDS, SCENE_MARK_WORDS, SCENE_WORDS } from "./words"
+import {
+  type Condition,
+  conditionResultOf,
+  sceneMarkOf,
+  TRIED_SCENES,
+  type TriedScene,
+  workflowScoreOf,
+} from "./workflow-part"
 import type { WorkflowRow } from "./workflow-rows"
 
 // どの行も開いていないときの値
@@ -61,7 +68,7 @@ export function WorkflowResults({
                       {[result.program, ...(result.effort === undefined ? [] : [result.effort])].join(" / ")}
                     </span>
                   </th>
-                  <td className={venueStyles.score}>{score ?? "—"}</td>
+                  <td className={venueStyles.score}>{score}</td>
                   {TRIED_SCENES.map(scene => (
                     <td key={scene}>
                       <Mark run={run} scene={scene} />
@@ -87,10 +94,10 @@ export function WorkflowResults({
   )
 }
 
-// 場面の印（中断した回は、どの場面も確かめ切れていないので「—」）
+// 場面の印
 function Mark({ run, scene }: { run: WorkflowRun; scene: TriedScene }) {
   const t = useMessages(kit)
-  const mark = run.interrupted === undefined ? sceneMarkOf(run, scene) : "excluded"
+  const mark = sceneMarkOf(run, scene)
   return (
     <span
       className={venueStyles.mark}
@@ -115,25 +122,20 @@ function RunDetail({ run }: { run: WorkflowRun }) {
   ]
   return (
     <>
-      <p>
-        {dateTimeText(run.startedAt, lang)}
-        {run.interrupted !== undefined && ` ${t(INTERRUPTION_WORDS[run.interrupted])}`}
-      </p>
-      {run.interrupted === undefined && (
-        <ul className={venueStyles.items}>
-          {TRIED_SCENES.map(scene => (
-            <li key={scene}>
-              <Mark run={run} scene={scene} />
-              <span>{t(SCENE_WORDS[scene].short)}</span>
-              <span className={venueStyles.points}>{t(SCENE_WORDS[scene].long)}</span>
-            </li>
-          ))}
-          {run.conditions.map((c, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: 残した条件は並びが変わらず、同じ条件が 2 つあることもある
-            <ConditionRow key={i} run={run} condition={c} />
-          ))}
-        </ul>
-      )}
+      <p>{dateTimeText(run.startedAt, lang)}</p>
+      <ul className={venueStyles.items}>
+        {TRIED_SCENES.map(scene => (
+          <li key={scene}>
+            <Mark run={run} scene={scene} />
+            <span>{t(SCENE_WORDS[scene].short)}</span>
+            <span className={venueStyles.points}>{t(SCENE_WORDS[scene].long)}</span>
+          </li>
+        ))}
+        {run.conditions.map((c, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: 残した条件は並びが変わらず、同じ条件が 2 つあることもある
+          <ConditionRow key={i} run={run} condition={c} />
+        ))}
+      </ul>
       {nudges.length > 0 && <p>{t("It was asked to go on: {count}", { count: numberText(nudges.length, lang) })}</p>}
       <dl className={styles.texts}>
         {texts.map(({ title, text }) => (
@@ -186,8 +188,7 @@ function EarlierRuns({ runs }: { runs: readonly WorkflowRun[] }) {
         {runs.map(run => (
           <li key={run.startedAt}>
             <span>{dateTimeText(run.startedAt, lang)}</span>
-            {run.interrupted !== undefined && <span>{t(INTERRUPTION_WORDS[run.interrupted])}</span>}
-            <span className={venueStyles.points}>{scoreOfWorkflow(run) ?? "—"}</span>
+            <span className={venueStyles.points}>{workflowScoreOf(run)}</span>
           </li>
         ))}
       </ul>
