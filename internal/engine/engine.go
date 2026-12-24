@@ -91,6 +91,7 @@ type Engine struct {
 	alive          func(string, string, string, float64) bool
 	lapsesAt       func(string, string) float64
 	updateCheck    func(string) bool
+	developerLogOn func(string) bool
 	hostSettings   func(string) string
 	assetsInUse    func(string, string, string, string) string
 	assetPages     func(string, string) string
@@ -350,6 +351,7 @@ func New() (*Engine, error) {
 		{"matomezuParticipantAlive", &e.alive},
 		{"matomezuParticipantLapsesAt", &e.lapsesAt},
 		{"matomezuUpdateCheck", &e.updateCheck},
+		{"matomezuDeveloperLogOn", &e.developerLogOn},
 		{"matomezuHostSettings", &e.hostSettings},
 		{"matomezuAssetsInUse", &e.assetsInUse},
 		{"matomezuAssetPages", &e.assetPages},

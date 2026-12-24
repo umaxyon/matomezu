@@ -278,6 +278,8 @@ export const ERRORS = {
   E461: "the server could not {request} the refused tool use {id}: {status}",
   E462: "action {id}: proposable is only for a userOnly action whose target is a record or the library, and that is neither windowOnly nor bulk 'alone'",
   E463: "setting {id}: proposable is only for a user setting with userOnly",
+  E464: "this window has no server to ask about the execution log",
+  E465: "the server could not {request} the execution log: {status}",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

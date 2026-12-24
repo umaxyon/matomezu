@@ -138,6 +138,11 @@ export function serverClient(net: Net = browserNet): HostClient {
   let participantReady: string[] = [] // 準備中でない参加者の id（増えるだけ）
   let participantLive: Record<string, ParticipantLive> = {} // 参加者の id → 様子（モデル・ブランチ・起こす知らせの通り道・コンテキストの量・会話を空にできるという名乗り。どれも無い参加者は持たない）
   let tendedRecords: readonly string[] = [] // どこかの窓が進めているレコードの id
+  // 実行ログを出している画面。呼び出しが足された・消されたときと、書庫などが変わった（warning が変わりうる）ときと、読み直したときに知らせる
+  const developerLogWatchers = new Set<() => void>()
+  const tellDeveloperLog = () => {
+    for (const told of developerLogWatchers) told()
+  }
   let recordedCalls: RecordedCalls = {} // 役 recorded-calls のレコードの id → 呼び出しの記録
   // 無効の物には ui が無い（コードを読まない）
   let plugins: {
@@ -364,6 +369,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     }
     recordedCalls = withReadCalls(recordedCalls, data.recordedCalls ?? {})
     tendedRecords = data.tendedRecords ?? []
+    tellDeveloperLog()
   }
   // 読み直す前の窓が運んだ書きかけ（インスタンスとつなぐ前に読み直す窓（起動エラーの画面）は、これを運び直す）
   let carriedIn: readonly Unfinished[] = []
@@ -544,6 +550,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     })
     on("changed", data => {
       const e = ChangedSchema.parse(JSON.parse(data))
+      tellDeveloperLog()
       const put = (
         what: string,
         rows: Rows,
@@ -686,6 +693,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       recordedCalls = e.call ? withCall(recordedCalls, e.record, e.call) : withoutCalls(recordedCalls, e.record)
       show()
     })
+    on("developer-log", () => tellDeveloperLog())
     on("tended-records", data => {
       tendedRecords = TendedRecordsSchema.parse(JSON.parse(data)).records
       show()
@@ -847,6 +855,10 @@ export function serverClient(net: Net = browserNet): HostClient {
     },
     closeEvents: () => closeEvents(),
     ...requests,
+    watchDeveloperLog: told => {
+      developerLogWatchers.add(told)
+      return () => developerLogWatchers.delete(told)
+    },
     visible: () => net.visible(),
     role: () => role,
     reportAIEditTicket: change => queue.reportAIEditTicket(change),

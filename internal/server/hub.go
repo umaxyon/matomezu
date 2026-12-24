@@ -28,6 +28,7 @@ package server
 //	participant-calls {"participant", "at"} 参加者の最後に呼ばれた時刻（join_calls.go。30 秒以上あいたときだけ知らせる）
 //	participant-ready {"participant"} 参加者が準備中でなくなった（フックが参加を伝えた、または join で MCP がセッション id を運んだ。join_session.go）
 //	recorded-call {"record", "call"} 役 recorded-calls のレコード record の参加者が、MCP 公開ツールを呼び終えた（call はその呼び出しと結末。無ければ、レコードが無くなったので窓も消す。recorded_calls.go）
+//	developer-log {} 実行ログに呼び出しが足されたか、消された（developer_log.go。中身は GET /api/developer-log で読む。ビジターの窓には送らない）
 //	tended-records {"records"} どこかの窓が進めているレコードの id の並びが変わった（そのときの全部。tending.go）
 //	participant-live {"participant", "model", "branch", "wake", "contextUse"} 参加者のモデル・ブランチ・起こす知らせの通り道・コンテキストの量（{"used", "aiScale"}）のどれかが変わった（そのときの全部。無い物は省く。join.go・model.go・context_use.go）
 //	touched   {"book", "at"} ブックに触れた時刻（開いた・変えた。touched.go）
@@ -147,6 +148,7 @@ type Hub struct {
 	counters               map[string]map[string]int64           // 番号を振る種類の、区切り → 次の番号（種類の id → 区切り → 次の番号。records.go）
 	recordedCalls          map[string][]recordedCall             // 役 recorded-calls のレコードの id → その参加者の呼び出し（古い順。メモリだけ。recorded_calls.go）
 	tended                 []string                              // どこかの窓が進めているレコードの id（最後に窓へ知らせた並び。tending.go）
+	developerLog           developerLog                          // 実行ログの持ち物（メモリだけ。developer_log.go）
 	recordedCallSeq        int64                                 // 記録した呼び出しの番号の最後（recorded_calls.go）
 	participantNotes       map[string]participantNote            // 参加者の id → 常駐だけが持つ参加者の記録（join.go。結ぶのは join_session.go、呼ばれたのは join_calls.go）
 	joinMu                 sync.Mutex                            // 参加の頼みを 1 つずつ受ける（join.go）
