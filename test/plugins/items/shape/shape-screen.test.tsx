@@ -22,8 +22,8 @@ const FLOW_SHAPES = SHAPES.filter(s => s !== STAR && s !== NUMBER_CIRCLE)
 
 test("フローチャートのツールボックス（下の行のフッタメニュー）には箱と「形」のボタンが並び、「形」で開くパネルにフローチャートの中に文字を書く形と、どの絵のシェイプも並ぶ。形を押すとパネルを閉じてその形を置こうとする", () => {
   const { store } = flowchart()
-  expect(screen.getByRole("button", { name: "箱", hidden: true })).toBeTruthy()
-  expect(screen.queryByRole("button", { name: "角丸", hidden: true })).toBeNull()
+  const tools = within(screen.getByRole("toolbar", { name: "ツール", hidden: true }))
+  expect(tools.getAllByRole("button", { hidden: true }).map(b => b.getAttribute("aria-label"))).toEqual(["箱", "形"])
   fireEvent.click(screen.getByRole("button", { name: "形", hidden: true }))
   const panel = screen.getByRole("group", { name: "形", hidden: true })
   const shapes = ["角丸", "ひし形", "平行四辺形", "平行四辺形（逆）", "台形", "台形（逆）", "六角形", "円"]

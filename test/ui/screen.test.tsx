@@ -61,6 +61,16 @@ test("ステージに紙が 1 枚あり、下の行のフッタメニューに�
   expect(screen.getByRole("button", { name: "まとめ図の構想" }).getAttribute("aria-expanded")).toBe("false")
 })
 
+test("スライドのツールボックスは、描画シェイプ、「形」、リストの順に並ぶ", () => {
+  renderScreen({ books: [testBook("b1", "資料", [testBinder("bi1", "スライド", SLIDE, testPage(SLIDE, "p1"))])] })
+  const tools = screen.getByRole("toolbar", { name: "ツール", hidden: true })
+  expect(
+    within(tools)
+      .getAllByRole("button", { hidden: true })
+      .map(b => b.getAttribute("aria-label")),
+  ).toEqual(["文字枠", "長方形", "楕円", "直線", "ブロック矢印", "吹き出し", "模様", "自由な線", "形", "リスト"])
+})
+
 // 下に出た書庫のスクリーンの、中身の一覧
 const lowerLibrary = () => screen.getAllByRole("list", { name: "書庫 の中身", hidden: true }).at(-1)!
 
