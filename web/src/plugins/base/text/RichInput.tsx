@@ -186,17 +186,23 @@ export function RichInput({
     select(el.current, { start: chars.current.length, end: chars.current.length })
   }, [autoFocus])
 
-  // 入力Form の字を読み、範囲を選ばずに付けた装飾があれば、その所から書いた字に付ける
+  // 入力Form の字を読み、範囲を選ばずに付けた装飾があれば、その所から書いた字に付ける（付けたかは dressed）。
+  // 書いた字の終わりは、増えた字の数で決める（変換中のカーソルは、文節を選ぶと書いた字の途中や頭に来る）
+  const read = (root: HTMLElement) => {
+    const next = readChars(root, multiline)
+    const sel = selectionOf(root) ?? { start: next.length, end: next.length }
+    const p = pending.current
+    const added = next.length - chars.current.length
+    if (!p || added <= 0) return { chars: next, sel, dressed: false }
+    const dress = (c: StyledChar, i: number) =>
+      i >= p.at && i < p.at + added && c.ch !== "\n" ? { ...c, ...p.style } : c
+    return { chars: next.map(dress), sel, dressed: true }
+  }
   const sync = (before: Selection) => {
     const root = el.current
     if (!root) return
-    let next = readChars(root, multiline)
-    const sel = selectionOf(root) ?? { start: next.length, end: next.length }
-    const p = pending.current
-    if (p && sel.start === sel.end && sel.start > p.at) {
-      next = next.map((c, i) => (i >= p.at && i < sel.start && c.ch !== "\n" ? { ...c, ...p.style } : c))
-      pending.current = null
-    }
+    const { chars: next, sel, dressed } = read(root)
+    if (dressed) pending.current = null
     commit(next, sel, before)
   }
 
@@ -294,7 +300,7 @@ export function RichInput({
     }
     const onInput = (e: Event) => {
       if (composing.current || (e as InputEvent).isComposing) {
-        compose.current?.(textOf(readChars(root, multiline), marks))
+        compose.current?.(textOf(read(root).chars, marks))
         return
       }
       sync(before.current)
@@ -303,7 +309,8 @@ export function RichInput({
     const onCompositionStart = () => {
       const sel = selectionOf(root)
       if (sel) before.current = sel
-      if (pending.current && sel && pending.current.at !== sel.start) pending.current = null
+      // 範囲を選んで書き換えるときは、replace と同じに、付けておいた装飾を使わない
+      if (sel && (sel.start !== sel.end || pending.current?.at !== sel.start)) pending.current = null
       composing.current = true
     }
     const onCompositionEnd = () => {
