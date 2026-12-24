@@ -6,9 +6,17 @@
 // ［＋ ストーリー］は、ストーリーをすぐには足さず、最初の空いた目に未登録のストーリーカード（この窓の中だけ。番号は振らない）を置いて選ぶ。
 // 右の枠の入力Formを変えて離れたときに初めて足す（番号が決まる）。選びを外すと、何も足さずに消える（動かす・矢印・ボードへは無い）
 // 動かす・矢印を引く・外すは、行えるストーリーにだけ始めさせ、断られたら下の帯の上に出す
-import { type KeyboardEvent, type Ref, useRef, useState } from "react"
+import { type KeyboardEvent, type Ref, useMemo, useRef, useState } from "react"
 import { PROBE_ARG, useActions, useAllowedOn, useAllowedOnRecords, useMessages } from "../../../plugin-api/ui"
-import { NOT_DRAGGING, type PointerDrag, Problem, SplitHandle, usePointerDrag } from "../../base/ui"
+import {
+  joinRefs,
+  NOT_DRAGGING,
+  type PointerDrag,
+  Problem,
+  SplitHandle,
+  useAnchorsScroll,
+  usePointerDrag,
+} from "../../base/ui"
 import { kit } from "../kit"
 import type { Project } from "../project"
 import type { Ticket } from "../ticket"
@@ -70,6 +78,14 @@ export function StoryMap({
     setSelected(NOTHING)
     setPicked(NO_ARROWS)
   })
+  const scroll = useAnchorsScroll() // 中の物の伝言や印を、スクロールで見えている所だけに出す
+  const viewportRef = useMemo(
+    () =>
+      joinRefs<HTMLDivElement>(el => {
+        viewport.current = el
+      }, scroll),
+    [viewport, scroll],
+  )
   const adding = useAllowedOn(STORY_ADD.id, { project: project.id, name: PROBE_ARG })
   const canAdd = adding.ok
   const ids = stories.map(s => s.id)
@@ -151,7 +167,7 @@ export function StoryMap({
     <div ref={ref} className={styles.root} data-story-map={project.id}>
       <div ref={main} className={styles.main}>
         <div
-          ref={viewport}
+          ref={viewportRef}
           role="application"
           aria-label={t("Story map")}
           className={styles.viewport}
