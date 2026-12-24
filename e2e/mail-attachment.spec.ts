@@ -47,6 +47,32 @@ test("書庫の行の［郵便で送る…］で札を添えて送ると、送�
   await expect(pane.locator("article").getByRole("region", { name: "郵便添付" })).toContainText("案を比べて選ぶ")
 })
 
+test("一緒に送る物が多いと 5 件まで名前を出し、「ほか N 件」を押すと全部見える", async ({ page }) => {
+  await readyToMail(page)
+  await chartPage(page)
+  // まとめた答えの一緒に送る物だけを増やす
+  await page.route("**/api/carry-files", async route => {
+    const response = await route.fetch()
+    const packed = (await response.json()) as { attachment: object }
+    const together = Array.from({ length: 8 }, (_, i) => ({ type: "@matomezu/data:dataset", title: `表 ${i + 1}` }))
+    await route.fulfill({ response, json: { ...packed, attachment: { ...packed.attachment, together } } })
+  })
+  await openLibraryScreen(page)
+  const contents = page.getByRole("list", { name: / の中身$/ })
+  await contents.getByRole("button", { name: "ドキュメント", exact: true }).dblclick()
+  await contents.getByRole("button", { name: /^\d{4}-\d{2}-\d{2}$/ }).dblclick()
+  await contents.getByRole("button", { name: "案を比べて選ぶ", exact: true }).click({ button: "right" })
+  await page.getByRole("menuitem", { name: "郵便で送る…" }).click()
+  const card = page.getByRole("dialog", { name: "郵便を書く" }).getByRole("region", { name: "郵便添付" })
+  await expect(card).toContainText("「表 5」")
+  await expect(card).not.toContainText("「表 6」")
+  await page.screenshot({ path: "e2e/.results/mail-attachment-more.png" })
+  await card.getByRole("button", { name: "ほか 3 件" }).click()
+  await expect(card).toContainText("「表 8」")
+  await expect(card.getByRole("button", { name: /ほか/ })).toHaveCount(0)
+  await page.screenshot({ path: "e2e/.results/mail-attachment-all.png" })
+})
+
 test("書くダイアログの［添付＋］の「書庫の物…」で、書庫で選んだ物が書きかけの郵便に付く。取消しても書いた物は残る", async ({
   page,
 }) => {
