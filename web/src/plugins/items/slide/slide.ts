@@ -371,13 +371,14 @@ export const BLOCK_ARROW = kit.defineShape({
   },
 })
 
+// 並びは機能台帳の順になり、スライドと背景のツールボックスに並ぶ順を決める
 export const SLIDE_ITEMS = [
   TEXT_FRAME,
-  CALLOUT,
-  FREE_LINE,
-  STRAIGHT_LINE,
-  ELLIPSE,
   RECTANGLE,
+  ELLIPSE,
+  STRAIGHT_LINE,
   BLOCK_ARROW,
+  CALLOUT,
   PATTERN_SHAPE,
+  FREE_LINE,
 ] as const
