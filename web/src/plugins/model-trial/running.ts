@@ -8,14 +8,14 @@ export const isShown = (interrupted: Interruption | undefined): interrupted is S
   interrupted !== undefined && interrupted !== "stopped" && interrupted !== "window-closed"
 
 // 点が付かずに終わった試験 1 つ
-interface Unscored {
+type Unscored = {
   readonly trial: string
   readonly name: string // 受けていた AI のワークルームの名前
   readonly project: string | undefined // ワークフローの試験なら、文を試したプロジェクト
   readonly interrupted: ShownInterruption
 }
 
-interface RunningTrials {
+type RunningTrials = {
   readonly trials: readonly string[]
   readonly unscored: readonly Unscored[]
 }
