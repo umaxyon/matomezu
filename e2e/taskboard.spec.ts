@@ -1,5 +1,5 @@
 // タスクボード: コントロールセンターの左の一覧でプロジェクトのタスクボードを出す・隠す、レーンにチケットのチケットカードが並ぶ、レーンの最大化と並べ方の一覧
-import { expect, test } from "./fixtures"
+import { expect, joinedAiAuth, test } from "./fixtures"
 import { aiPerform, fullIds, userPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { storedRecords } from "./helpers/stored"
@@ -359,4 +359,51 @@ test("ワークルームの枠の履歴に、そのワークルームが関わ�
   await history.getByRole("button", { name: /0001$/ }).first().click()
   await expect(page.locator(`[data-card="${ticket}"]`)).toBeVisible()
   await expect(page.locator("[data-card-visit]")).toBeVisible({ timeout: 10_000 })
+})
+
+test("カードの多いレーンを途中までスクロールしてボードを最大化・元に戻すと、動く間だけ遠いカードの中身を描かず、位置も高さも変わらずに全部戻る", async ({
+  page,
+}) => {
+  await page.goto(CONTROL_CENTER_URL)
+  await addProject(page)
+  const project = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
+  const lane = project.lanes!.find(l => l.kind === "lane")!.id
+  const headers = await joinedAiAuth()
+  for (let k = 0; k < 6; k++) {
+    const actions = Array.from({ length: 10 }, (_, i) => ({
+      action: "@matomezu/taskboard:ticket-add",
+      args: { project: project.id, name: `チケット ${k * 10 + i}`, lane },
+    }))
+    const added = await (await page.request.post("/api/ai/perform", { headers, data: { actions } })).json()
+    expect(added.ok, JSON.stringify(added)).toBe(true)
+  }
+  const board = page.locator(`[data-board="${project.id}"]`)
+  const cards = board.locator(`[data-lane="${lane}"] [data-settling]`)
+  await expect(cards.locator("[data-card]")).toHaveCount(60)
+  await boardEntered(board)
+  await cards.evaluate(e => {
+    e.scrollTop = e.scrollHeight / 2
+    // 動く間に中身を描かなかったカードの数の、いちばん多い時
+    const seen = window as unknown as { __resting: number }
+    seen.__resting = 0
+    new MutationObserver(() => {
+      seen.__resting = Math.max(seen.__resting, e.querySelectorAll("[data-resting]").length)
+    }).observe(e, { subtree: true, attributes: true, attributeFilter: ["data-resting"] })
+  })
+  const place = () => cards.evaluate(e => ({ top: e.scrollTop, height: e.scrollHeight }))
+  const resting = () =>
+    page.evaluate(() => {
+      const seen = window as unknown as { __resting: number }
+      const most = seen.__resting
+      seen.__resting = 0
+      return most
+    })
+  const before = await place()
+  for (const name of ["最大化", "元の大きさに戻す"]) {
+    await board.getByRole("button", { name, exact: true }).first().click()
+    await boardEntered(board)
+    await expect(cards.locator("[data-resting]")).toHaveCount(0)
+    expect(await resting()).toBeGreaterThan(0)
+    expect(await place()).toEqual(before)
+  }
 })
