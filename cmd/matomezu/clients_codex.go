@@ -510,6 +510,7 @@ func (codexModelCmd) Run() error {
 
 // codexRun は、matomezu run codex の事情
 var codexRun = &ptyProgram{
+	check:       codexprogram.CheckRunPlugin,
 	command:     codexprogram.RunCommand,
 	watch:       codexprogram.WatchArgs,
 	reopened:    codexReopened,
