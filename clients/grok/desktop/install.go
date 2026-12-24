@@ -40,7 +40,7 @@ func (a App) Installed() bool {
 	return err == nil || a.hooks().Installed()
 }
 
-// Install は、フックの行とプラグインのフォルダを今の形にする（フックのファイルが読めなければ、何も置かずに失敗する）
+// Install は、フックの行とプラグインのフォルダを、この matomezu が配る形にする（フックのファイルが読めなければ、何も置かずに失敗する）
 func (a App) Install() error {
 	if _, err := a.hooks().Add(); err != nil {
 		return fmt.Errorf("%s was left as it is: %w", a.HooksPath(), err)

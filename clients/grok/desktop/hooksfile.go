@@ -32,7 +32,7 @@ func UserHooks(home string) HooksFile {
 	return HooksFile{filepath.Join(home, ".cursor", "hooks.json")}
 }
 
-// Add は、matomezu の行を今の形で書き、変えたかを返す（ほかの行はそのまま。読めない中身なら触らずに失敗する）
+// Add は、matomezu の行を、この matomezu が配る形で書き、変えたかを返す（ほかの行はそのまま。読めない中身なら触らずに失敗する）
 func (f HooksFile) Add() (bool, error) { return f.change(true) }
 
 // Remove は、matomezu の行だけを消し、変えたかを返す（読めない中身なら触らずに失敗する）
