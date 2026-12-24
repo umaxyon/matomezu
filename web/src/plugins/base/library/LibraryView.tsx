@@ -24,7 +24,7 @@ import { ActionButton, controlClass } from "../dialog-host/FormParts"
 import { useSampleLookPrepare } from "../examples/hooks"
 import { kit } from "../kit"
 import { useLandmarkRef } from "../landmark/landmarks"
-import { useScreenRegionRef, useScreenRootRegionRef } from "../stand/anchor-context"
+import { useAnchorsScroll, useScreenRootRegionRef } from "../stand/anchor-context"
 import { EmojiText } from "../text/EmojiText"
 import { TextField } from "../text/TextField"
 import { LIBRARY_NEW_LANDMARK } from "../usage-tour/page-tour-landmarks"
@@ -143,8 +143,8 @@ export function LibraryView({ className }: { className?: string } = {}) {
   // 書庫の画面を名乗る（コントロールセンターの中に描いても、囲んだ所は書庫のスクリーンの物）。鳥レンジ表示対象は開いているフォルダか、
   // その中身の代わりに出すビューが答える物（検索の間はビューを出さないので、開いているフォルダ）
   // フォルダの木と中身の並びはそれぞれスクロールするので、画面区画を名乗る（鳥ツールで囲んだ所が行と一緒に動く）
-  const treeRegion = useScreenRegionRef(kit.name("library-tree"))
-  const contentsRegion = useScreenRegionRef(kit.name("library-contents"))
+  const treeRegion = useAnchorsScroll(kit.name("library-tree"))
+  const contentsRegion = useAnchorsScroll(kit.name("library-contents"))
   const screenRegion = useScreenRootRegionRef(
     { kind: "screen", id: LIBRARY_SCREEN.id },
     { name: kit.name("library-view"), content: query === undefined ? viewShown : openedShown },

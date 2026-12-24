@@ -133,6 +133,8 @@ export const CONTROL_CENTER_MESSAGES = defineMessages({
   "Talk to the AI in its terminal": { en: "Talk to the AI in its terminal", ja: "AI のターミナルに声をかけてください" },
   "Talk to the AI in its app": { en: "Talk to the AI in its app", ja: "AI のアプリに声をかけてください" },
   "Talk to the AI": { en: "Talk to the AI", ja: "AI に声をかけてください" },
+  Working: { en: "Working", ja: "作業中です。" },
+  "Notices are not reaching it": { en: "Notices are not reaching it", ja: "知らせは届いていません" },
   "Waiting for permission to use a tool": {
     en: "Waiting for permission to use a tool",
     ja: "ツールの許可を待っています",

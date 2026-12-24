@@ -408,7 +408,8 @@ func (h *Hub) useAssembled(a assembled, by string) {
 	if by != "" && (len(moved) > 0 || returned > 0 || len(migrated) > 0) {
 		told["by"] = by
 	}
-	h.broadcastAll("plugins", told)
+	h.broadcast("plugins", told)
+	h.broadcastVisitors("plugins", map[string]any{"version": h.pluginsVersion}) // 読み直すだけ（移した物などは渡さない）
 }
 
 // enabledLocked は、有効のプラグイン ids の id と版: 追加プラグインは matomezu.json の version、ビルトインプラグインは builtin（h.mu を持って呼ぶ）

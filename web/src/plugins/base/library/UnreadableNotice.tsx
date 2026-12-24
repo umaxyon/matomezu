@@ -1,16 +1,15 @@
 // 読めない物が移った・戻ったときと、データの形を移し替えたときの知らせ（窓が読み直したあと 1 回）: 移った物の数と訳ごとの数（多い順に 3 行まで、残りは「ほか」）と、戻った物の数と、
 // 移し替えたページとレコードの数（プラグインごと）のダイアログ。
 // 移った物が在れば［閉じる］［見る］（読めない物のフォルダを開く）、戻っただけなら［閉じる］だけ。訳に無効のプラグインが在れば、間に［設定を開く］
-// （設定画面のプラグインの設定カテゴリを開く。無効のプラグインが 1 つなら、その行に絞る。ビジターの窓では出さない）。閉じたら、同じ窓では二度と出さない（閉じた印はプラグイン状態 unreadable-notice-closed）。
-// 何を知らせるかはホストクライアントが決めて運ぶ（自分の設定で無効にして移った分は除いてある）
+// （設定画面のプラグインの設定カテゴリを開く。無効のプラグインが 1 つなら、その行に絞る）。閉じたら、同じ窓では二度と出さない（閉じた印はプラグイン状態 unreadable-notice-closed）。
+// 何を知らせるかはホストクライアントが決めて運ぶ（自分の設定で無効にして移った分は除いてある。ビジターの窓には常駐が渡さないので、このダイアログは出ない）
 
-import { isVisitor } from "../../../core/actor"
 import { currentScreen } from "../../../core/window"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import { defineWidget } from "../../../ui/layout"
 import { usePluginState, useSetPluginState } from "../../../ui/plugin-state-hooks"
-import { useActor, useMatomezuState } from "../../../ui/store-context"
+import { useMatomezuState } from "../../../ui/store-context"
 import { Confirm, Notice } from "../dialog-host/Confirm"
 import { kit } from "../kit"
 import { PLUGINS_CATEGORY } from "../settings/categories"
@@ -33,7 +32,6 @@ function UnreadableNoticeView() {
   const t = useMessages(kit)
   const reasonOf = useReasonOf()
   const reasonText = useReasonText()
-  const settable = !isVisitor(useActor())
   const pluginTitle = usePluginTitle()
   const items = (notice?.moved ?? []).map(m => ({
     reason: reasonOf(m.code, m.type ?? NO_TYPE, m.owners ?? []),
@@ -96,7 +94,7 @@ function UnreadableNoticeView() {
       ok={t("View")}
       cancel={t("Close")}
       others={
-        settable && disabled.length > 0
+        disabled.length > 0
           ? [
               {
                 label: t("Open settings"),

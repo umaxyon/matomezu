@@ -109,7 +109,7 @@ async function strokeOf(page: Page, selector: string): Promise<string> {
   return page.locator(selector).evaluate(el => getComputedStyle(el).stroke)
 }
 
-test("文字枠の角を縦に引くと字ごと大きくなり、下の空きは広がらない。引いている間と離したあとで同じ大きさ", async ({
+test("文字枠の角を縦に引くと字ごと大きくなり、右と下の空きは広がらない。引いている間と離したあとで同じ大きさ。元に戻すは 1 回", async ({
   page,
 }) => {
   await openFirstBook(page)
@@ -121,16 +121,40 @@ test("文字枠の角を縦に引くと字ごと大きくなり、下の空き�
   const from = { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 }
   await page.mouse.move(from.x, from.y)
   await page.mouse.down()
-  await page.mouse.move(from.x, from.y + 63 * z, { steps: 5 })
-  // 字 48px の 1 行に合う高さは 63。そこから 63 引いて 2 倍（枠の高さ 80 は、下が空いていた）
+  await page.mouse.move(from.x, from.y + 112.6 * z, { steps: 5 })
+  // 字 48px の 1 行に合う高さは 63（枠の高さ 80 は、下が空いていた）。幅 500 との和 563 の 0.2 倍だけ引いて字は 1.2 倍。
+  // 枠は字の幅が 338 から 406 に、高さが 63 から 75 になった分だけ広がる
   const size = async () => {
     const box = (await text.boundingBox())!
     return [Math.round(box.width / z), Math.round(box.height / z)]
   }
-  await expect.poll(size).toEqual([1000, 126])
+  await expect.poll(size).toEqual([568, 75])
   await page.mouse.up()
   await expect(page.locator("[data-grip]")).toHaveCount(4)
-  await expect.poll(size).toEqual([1000, 126])
+  await expect.poll(size).toEqual([568, 75])
+  await page.keyboard.press("ControlOrMeta+z")
+  await expect.poll(size).toEqual([500, 80])
+})
+
+test("押してある外形のボタンをもう一度押すと、文字枠の箱が外れる。付けても外しても、字は動かない", async ({ page }) => {
+  await openFirstBook(page)
+  const text = items(page).filter({ hasText: "題名のスライド" })
+  await text.click()
+  const form = page.locator("[data-bar]").getByRole("button", { name: "長方形", exact: true })
+  await expect(form).toHaveAttribute("aria-pressed", "false")
+  const line = async () => {
+    const box = (await text.getByText("題名のスライド").first().boundingBox())!
+    return [Math.round(box.x), Math.round(box.y)]
+  }
+  const at = await line()
+  await form.click()
+  await expect(form).toHaveAttribute("aria-pressed", "true")
+  await expect(text.locator("svg")).toHaveCount(1)
+  await expect.poll(line).toEqual(at)
+  await form.click()
+  await expect(form).toHaveAttribute("aria-pressed", "false")
+  await expect(text.locator("svg")).toHaveCount(0)
+  await expect.poll(line).toEqual(at)
 })
 
 test.describe("スライドの操作", () => {

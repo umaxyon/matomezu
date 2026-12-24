@@ -56,6 +56,7 @@ type Input struct {
 	WorkspaceRoots []string        `json:"workspace_roots"`
 	Status         string          `json:"status"`
 	LoopCount      int             `json:"loop_count"`
+	TranscriptPath string          `json:"transcript_path"`
 }
 
 // ReadInput は、フックの標準入力 data を読む（読めなければ空）

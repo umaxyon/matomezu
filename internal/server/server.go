@@ -103,7 +103,7 @@
 //	POST /api/ai/work-title {"sessionId"} そのセッションの作業名 {"workTitle"}（読むだけ。ターンの終わりのフックが読む。書かないなら空。talk_session.go の WorkTitle）
 //	POST /api/ai/watch/ack   {"line", "id", "result"} 起こす知らせの通り道に流した知らせを渡せたか（delivered・woken・absent・held・failed）。{} を返す（watch.go）
 //	POST /api/ai/reload-due  {"sessionId"} そのセッションの AI ごとの部品が今自分で読み直すか {"reload"}（AI のプログラムの部品がターンの終わりに訊く。client_update.go）
-//	POST /api/ai/watch-due   {"sessionId"} そのセッションに起こす知らせの通り道が無い事を、AI に今伝えるか {"due", "reaches"}（AI が自分で watch を動かす AI のプログラムのフックが訊く。watch_due.go）
+//	POST /api/ai/watch-due   {"sessionId", "talked"} そのセッションに起こす知らせの通り道が無い事を、AI に今伝えるか {"due", "reaches"}（AI が自分で watch を動かす AI のプログラムのフックが訊く。watch_due.go）
 //	POST /api/ai/talked      {"sessionId", "host", "hostSpace", "candidates", "woken", "prompt", "refreshModes", "refreshable", "pendingUpdate", "installed"} AI のターンが始まった（AI のフックが知らせる）。candidates が無く woken でなければ、利用者トリガートークのときに行うアクションを、アノテーションのあるブックごとに行い、AI に渡した、見られる前に消えた AI の変更を消す。 refreshModes は、AI ごとの部品ができるリフレッシュリクエストのやり方（無く refreshable なら会話のクリアだけ。refreshable は古い部品の名乗り）。
 //	                         woken は、利用者トリガートークでなく、裏の知らせ（watch の 1 行など）で始まったターンのフック（結びつけと「参加しました」の知らせだけを行う）。prompt（ターンの入力）が起こす知らせの通り道に貸した知らせの文（幾つかを改行でつないだ物も。WokenBy）でも同じ。
 //	                         どちらも {"welcomes", "unbound", "workTitle"} を返す（セッションと参加者の結びつけと「参加しました」の知らせと、作業名。talk_session.go）。prompt が貸した知らせの文（幾つかを改行でつないだ物も。WokenBy）なら、利用者の言葉でないと AI に伝える文の forAi も返す
@@ -465,6 +465,20 @@ func sameOriginWith(media string, h http.HandlerFunc) http.Handler {
 	})
 }
 
+// screenPlugin は、GET /api/data で利用者の窓に渡す追加プラグイン 1 つ（ビジターの窓に渡すのは visitorPlugin）
+type screenPlugin struct {
+	ID          string `json:"id"`
+	Version     string `json:"version"`               // プラグインの版（matomezu.json の version）
+	Title       string `json:"title"`                 // プラグインの名前（matomezu.json の title）
+	Description string `json:"description,omitempty"` // プラグインの概要（matomezu.json の description）
+	UI          string `json:"ui,omitempty"`          // 無効の物には無い（画面はコードを読まない）
+	CSS         string `json:"css,omitempty"`
+	// 無効の追加プラグイン（画面も、コードを動かさず id だけで組む）
+	Disabled bool `json:"disabled,omitempty"`
+	// インストール元（保管庫フォルダに入れた物で、記録のある物だけ）
+	Origin *plugin.Origin `json:"origin,omitempty"`
+}
+
 func (o Options) data(w http.ResponseWriter, r *http.Request) {
 	settings, annotations := o.Hub.Data()
 	client := r.URL.Query().Get("client")
@@ -474,18 +488,6 @@ func (o Options) data(w http.ResponseWriter, r *http.Request) {
 	pages, folders, unreadable := o.Hub.ScreenRows(client)
 	if settings == nil {
 		settings = json.RawMessage("null")
-	}
-	type screenPlugin struct {
-		ID          string `json:"id"`
-		Version     string `json:"version"`               // プラグインの版（matomezu.json の version）
-		Title       string `json:"title"`                 // プラグインの名前（matomezu.json の title）
-		Description string `json:"description,omitempty"` // プラグインの概要（matomezu.json の description）
-		UI          string `json:"ui,omitempty"`          // 無効の物には無い（画面はコードを読まない）
-		CSS         string `json:"css,omitempty"`
-		// 無効の追加プラグイン（画面も、コードを動かさず id だけで組む）
-		Disabled bool `json:"disabled,omitempty"`
-		// インストール元（保管庫フォルダに入れた物で、記録のある物だけ）
-		Origin *plugin.Origin `json:"origin,omitempty"`
 	}
 	files, v := o.Hub.Plugins()
 	plugins := make([]screenPlugin, len(files))

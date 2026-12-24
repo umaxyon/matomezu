@@ -448,7 +448,7 @@ func backupBeforeMigrate(db *sql.DB, backups string, form int) error {
 	if err := os.MkdirAll(backups, 0o700); err != nil {
 		return err
 	}
-	if _, err := db.Exec(`VACUUM INTO ?`, filepath.Join(backups, BackupName(BackupBeforeForm, time.Now(), form))); err != nil {
+	if err := vacuumInto(db, filepath.Join(backups, BackupName(BackupBeforeForm, time.Now(), form))); err != nil {
 		return fmt.Errorf("back up the data before changing its form: %w", err)
 	}
 	return nil
