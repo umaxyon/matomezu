@@ -22,11 +22,8 @@ afterEach(cleanup)
 const projects = (store: ReturnType<typeof renderScreen>) =>
   Object.values(store.state.getState().records[PROJECT.id] ?? {}) as { name: string; prefix: string }[]
 
-test("最初のプロジェクトを作る所は、既定の UI マッピングで参加を受け入れたときのダイアログのスロットに、試験会場の入り口の下に置く", () => {
-  expect(DEFAULT_LAYOUT.slots["@matomezu/base:participant-welcome-extras"]).toEqual([
-    "@matomezu/model-trial:venue-welcome",
-    FIRST_PROJECT_WELCOME.id,
-  ])
+test("最初のプロジェクトを作る所は、既定の UI マッピングで参加を受け入れたときのダイアログのスロットに置く", () => {
+  expect(DEFAULT_LAYOUT.slots["@matomezu/base:participant-welcome-extras"]).toEqual([FIRST_PROJECT_WELCOME.id])
 })
 
 test("ダイアログは名前が空の間は作れず、名前とプレフィクス A- で作って閉じる", async () => {
@@ -126,7 +123,7 @@ const makeFirstAndSkipGit = async () => {
   fireEvent.click(screen.getByRole("button", { name: "キャンセル" }))
 }
 
-test("ウェルカムステッパーは、プロジェクトが無い間だけ作成・Git・用語集・管理者・完了の段で出て、完了の段の前まで主ボタンを受け持つ。完了の段にはヘルプセンターの一覧を開くボタン", async () => {
+test("ウェルカムステッパーは、プロジェクトが無い間だけ作成・Git・用語集・管理者・完了の段で出て、完了の段の前まで主ボタンを受け持つ", async () => {
   const { store, primary } = renderWelcome()
   expect(screen.getByText("matomezu へようこそ")).toBeTruthy()
   expect(stepStates()).toEqual([
@@ -148,12 +145,9 @@ test("ウェルカムステッパーは、プロジェクトが無い間だけ�
   expect(screen.getByText("W が管理者になりました。")).toBeTruthy()
   expect(screen.queryByRole("button", { name: "W を管理者にする" })).toBeNull()
   expect(primary.taken).toBe(1)
-  expect(screen.queryByRole("button", { name: "matomezu ヘルプセンター…" })).toBeNull()
   fireEvent.click(screen.getByRole("button", { name: "次へ" }))
   expect(stepStates()).toEqual(["✓作成:done", "✓Git の使い方:done", "✓用語集:done", "✓管理者:done", "★完了:current"])
   expect(screen.getByText("準備ができました！")).toBeTruthy()
-  // 完了の段には、ヘルプセンターの一覧を開くボタン
-  expect(screen.getByRole("button", { name: "matomezu ヘルプセンター…" })).toBeTruthy()
   expect(
     screen
       .getAllByRole("listitem")
@@ -168,7 +162,7 @@ test("ウェルカムステッパーは、プロジェクトが無い間だけ�
   expect(primary.taken).toBe(0)
 })
 
-test("ようこそのダイアログの見出しの ? は、ウェルカムステッパーの途中は出さず、完了の段で出す。押すとヘルプセンターの一覧に替わる", async () => {
+test("ようこそのダイアログの［ヘルプセンター］は、ウェルカムステッパーの途中は出さず、完了の段で出す。押すとヘルプセンターの一覧に替わる", async () => {
   const store = renderScreen({ books: [] })
   const room = joinedWorkroom(store)
   const participant =
@@ -180,7 +174,7 @@ test("ようこそのダイアログの見出しの ? は、ウェルカムス�
     ).find(p => p.workroom === room)?.id ?? ""
   act(() => store.actions.openDialog("c1", PARTICIPANT_WELCOME_DIALOG.id, { participant }))
   const welcome = screen.getByRole("dialog", { name: "ようこそ" })
-  const help = () => within(welcome).queryByRole("button", { name: "matomezu ヘルプセンター" })
+  const help = () => within(welcome).queryByRole("button", { name: "ヘルプセンター" })
   expect(help()).toBeNull()
   await makeFirstAndSkipGit()
   fireEvent.click(screen.getByRole("button", { name: "使わない" }))

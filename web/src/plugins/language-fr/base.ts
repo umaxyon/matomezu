@@ -770,6 +770,8 @@ export const FR_BASE = {
   "@matomezu/base:Joined matomezu. Workroom name: {name}":
     "Vous avez rejoint matomezu. Nom de la salle de travail : {name}",
   "@matomezu/base:Welcome": "Bienvenue",
+  "@matomezu/base:How to use matomezu": "Pour savoir comment l’utiliser",
+  "@matomezu/base:Help Center": "Centre d’aide",
   "@matomezu/base:{name} joined": "{name} a rejoint",
   "@matomezu/base:The participant is not here any more": "Le participant n'est plus là",
   "@matomezu/base:Accept by taking over": "Accepter en reprenant",

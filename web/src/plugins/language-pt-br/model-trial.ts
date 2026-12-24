@@ -87,8 +87,6 @@ export const PT_BR_MODEL_TRIAL = {
     "Você pode fechar este diálogo e o teste continua. Mantenha a janela aberta.",
   "@matomezu/model-trial:Stop the trial": "Interromper o teste",
   "@matomezu/model-trial:Checked ✅ {score} points": "Verificado ✅ {score} pontos",
-  "@matomezu/model-trial:See if matomezu works with this AI": "Ver se o matomezu funciona com esta IA",
-  "@matomezu/model-trial:It gives a score out of 100": "Dá uma pontuação de até 100",
   "@matomezu/model-trial:Workflow trial": "Teste do fluxo de trabalho",
   "@matomezu/model-trial:Workflow trial result": "Resultado do teste do fluxo de trabalho",
   "@matomezu/model-trial:Record the progress of a workflow trial":
