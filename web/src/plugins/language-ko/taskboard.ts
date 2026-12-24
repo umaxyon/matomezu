@@ -356,7 +356,6 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:{n} stories": "스토리 {n}개",
   "@matomezu/taskboard:{n} priorities": "우선순위 {n}개",
   "@matomezu/taskboard:{n} volumes": "규모 {n}개",
-  "@matomezu/taskboard:Usage tours…": "matomezu 도움말 센터…",
   "@matomezu/taskboard:Projects screen": "프로젝트 화면",
   "@matomezu/taskboard:Board switch": "보드 전환",
   "@matomezu/taskboard:Task board": "작업 보드",
