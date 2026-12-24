@@ -1,12 +1,41 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
 	"github.com/umaxyon/matomezu/internal/ptyrun"
 )
+
+// いつもの家に本体があっても、開く家に登録だけがあるなら疑似端末を開く前に止める
+func TestCodexRunMissingPlugin(t *testing.T) {
+	base := t.TempDir()
+	t.Setenv("HOME", base)
+	t.Setenv("USERPROFILE", base)
+	dir := filepath.Join(base, ".codex", "plugins", "cache", "matomezu", "matomezu", "1")
+	if err := os.MkdirAll(filepath.Join(dir, ".codex-plugin"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{".codex-plugin/plugin.json", ".mcp.json"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("{}"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	home := t.TempDir()
+	t.Setenv("CODEX_HOME", home)
+	t.Setenv("PATH", "")
+	if err := os.WriteFile(filepath.Join(home, "config.toml"), []byte("[plugins.\"matomezu@matomezu\"]\nenabled = true\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err := (runCmd{Program: "codex"}).Run()
+	if err == nil || !strings.Contains(err.Error(), home) || !strings.Contains(err.Error(), "matomezu plugin install codex") {
+		t.Fatalf("got %v, want the selected home and install command", err)
+	}
+}
 
 // 親たちは近い順で、プロセス id が使い回された所で止まる
 func TestAncestorPIDs(t *testing.T) {
