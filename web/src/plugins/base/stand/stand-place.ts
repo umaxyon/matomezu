@@ -80,6 +80,18 @@ export function topEdgeOut(anchor: Rect, seen: Rect): boolean {
   return anchor.y < seen.y || anchor.y > seen.y + seen.h || anchor.x + anchor.w < seen.x || anchor.x > seen.x + seen.w
 }
 
+// 見える所 seen が残っていないか（囲むスクロールが、ほかのスクロールの外へ出たときなど）
+export const noArea = (seen: Rect): boolean => seen.w <= 0 || seen.h <= 0
+
+// 四角 rect の物を、見える所 seen で切る clip-path（辺の外に描く線は、見える所の中なら OUTLINE まで見せる）
+const OUTLINE = 8
+export function clipPathOf(rect: Rect, seen: Rect): string {
+  const cut = (over: number) => `${Math.max(over, -OUTLINE).toString()}px`
+  const right = rect.x + rect.w - (seen.x + seen.w)
+  const bottom = rect.y + rect.h - (seen.y + seen.h)
+  return `inset(${cut(seen.y - rect.y)} ${cut(right)} ${cut(bottom)} ${cut(seen.x - rect.x)})`
+}
+
 // 点 p を、四角 box の端から pad だけ内側に収めた点
 export function pointInto(p: Point, box: Rect, pad: number): Point {
   return { x: clamp(p.x, box.x + pad, box.x + box.w - pad), y: clamp(p.y, box.y + pad, box.y + box.h - pad) }
