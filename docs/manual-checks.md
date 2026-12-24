@@ -119,7 +119,7 @@ matomezu だけでは解けず、利用者の対応が要る事。利用者向�
 | Codex 0.179.0 | サンドボックスは .git を読み取り専用にするので、許可が無いと落ちる。`approvals_reviewer = "auto_review"` か、rules の `prefix_rule(pattern=["git", ["add", "commit"]], decision="allow")` で通る。switch・fetch も同じ書き方で通る | 偽の MCP の書き込むツールは、利用者に聞く設定では止まり、`default_tools_approval_mode = "approve"` か自動の判定で通る。プラグインの MCP では config.toml の `[plugins."matomezu@matomezu".mcp_servers.matomezu]` のキーで、`matomezu plugin install codex`・`matomezu update` が訊いてから書く（WSL の一時の CODEX_HOME で、断る・許す・2 度目は訊かない・外すと消える、を確かめた） |
 | Antigravity CLI 1.6.2 | 既定の Auto では git tag と git commit が通る。accept-edits では git tag が断られ、`command(git tag)` で通る。add・commit・switch・fetch も `command(git …)` の許可がある設定で通った | 公式の説明では Auto でも聞く。`mcp(matomezu_matomezu/<ツール>)` を許す（M-0779） |
 | opencode v2 | 公式の説明では、初めから全部許す。試していない | 同左 |
-| Grok Build のデスクトップ版 3.36.4（2026-12-24、Windows、Auto-Review） | 試していない | send_message が 2 回止められた。フックの permission では省けない。許可リストの MCP に `matomezu-app:*` を足すと、6 回続けて通った（前に止められたのと同じ文も）。`plugin-matomezu-matomezu-app:*` では当たらない。`matomezu grok desktop watch` も 1 度止められた（コマンドの許可リストで省けるかは未確認。アプリのコードでは、smart allowlist が働いている間は、許可リストに当たっても自動の判定が止める） |
+| Grok Build のデスクトップ版 3.36.4（2026-12-24、Windows、Auto-Review） | 試していない | send_message が 2 回止められた。フックの permission では省けない。許可リストの MCP に `matomezu-app:*` を足すと、6 回続けて通った（前に止められたのと同じ文も）。`plugin-matomezu-matomezu-app:*` では当たらない。`matomezu grok desktop watch` も 1 度止められた（コマンドの許可リストに足したあとの新しい会話では、1 回試して訊かれなかった。アプリのコードでは、smart allowlist が働いている間は、許可リストに当たっても自動の判定が止める） |
 
 #### 推奨設定
 
