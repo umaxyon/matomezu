@@ -28,13 +28,13 @@ const result = (id: string, model: string, runs: TrialRun[], effort?: string): T
   runs,
 })
 
-test("結果の表は、選んでいる AI・ほかの参加している AI・ほかの順に並べ、ほかは点の高い順で、点の無い物を後ろに置く", () => {
+test("結果の表は、選んでいる AI・ほかの参加している AI・ほかの順に並べ、ほかは点の高い順に並べる。回の無い結果は出さない", () => {
   const ai = (participant: string, model: string) =>
     ({ participant, program: "Claude", model, effort: "low" }) as Candidate
   const chosen = ai("p1", "small")
   const rows = resultRowsOf(
     [
-      result("cut", "cut", [run(2, { interrupted: "stopped" })]),
+      result("empty", "empty", []),
       result("half", "half", [run(3)]),
       result("full", "full", [run(7)]),
       result("other", "other", [run(1)], "low"),
@@ -44,8 +44,8 @@ test("結果の表は、選んでいる AI・ほかの参加している AI・�
     [ai("p2", "other"), chosen],
     chosen,
   )
-  expect(rows.map(r => r.result.id)).toEqual(["mine", "other", "full", "mine-high", "half", "cut"])
-  expect(rows.map(r => r.present)).toEqual([true, true, false, false, false, false])
+  expect(rows.map(r => r.result.id)).toEqual(["mine", "other", "full", "mine-high", "half"])
+  expect(rows.map(r => r.present)).toEqual([true, true, false, false, false])
   expect(candidatesOf([])).toEqual([])
   expect(resultRowsOf([], [], NOBODY)).toEqual([])
 })
@@ -97,7 +97,7 @@ function joined() {
 }
 const venue = () => within(screen.getByRole("dialog", { name: "試験会場" }))
 
-test("［開始する］で試験を始め、進みを見せ、［試験をやめる］で終えて、その AI の行を開く", () => {
+test("［開始する］で試験を始め、進みを見せ、［試験をやめる］で終える。やめた試験は結果に残さず、訳も出さない", () => {
   const x = joined()
   x.open()
   expect(venue().getByText("まだ試したモデルはありません")).toBeTruthy()
@@ -106,9 +106,9 @@ test("［開始する］で試験を始め、進みを見せ、［試験をや�
   expect(venue().getByText("試験中（1 / 7）: 作業机とチケットを読む")).toBeTruthy()
   fireEvent.click(venue().getByRole("button", { name: "試験をやめる" }))
   expect(x.trials()).toEqual([])
-  expect(x.results()[0]?.runs[0]?.interrupted).toBe("stopped")
-  expect(venue().getByRole("button", { name: "haiku" }).getAttribute("aria-expanded")).toBe("true")
-  expect(venue().getByText("あなたが試験をやめました")).toBeTruthy()
+  expect(x.results()).toEqual([])
+  expect(venue().getByText("まだ試したモデルはありません")).toBeTruthy()
+  expect(venue().queryByRole("alert")).toBeNull()
 })
 
 test("行を押すと、断られた理由とほかの回を開き、もう 1 度押すと閉じる", () => {
@@ -116,14 +116,14 @@ test("行を押すと、断られた理由とほかの回を開き、もう 1 �
   x.write([
     result("r", "haiku", [
       run(7, { refusals: { question: [{ operation: "question-ask", reason: "bad-args", detail: "two options" }] } }),
-      run(1, { startedAt: "2026-12-19T01:00:00.000Z", interrupted: "window-closed" }),
+      run(1, { startedAt: "2026-12-19T01:00:00.000Z" }),
     ]),
   ])
   x.open()
   expect(venue().getByText("95")).toBeTruthy()
   fireEvent.click(venue().getByRole("button", { name: "haiku" }))
   expect(venue().getByText("two options")).toBeTruthy()
-  expect(venue().getByText("試験を進めていた窓が、閉じられたか読み込み直されました")).toBeTruthy()
+  expect(venue().getByText("ほかの回")).toBeTruthy()
   fireEvent.click(venue().getByRole("button", { name: "haiku" }))
   expect(venue().queryByText("two options")).toBeNull()
 })
@@ -143,10 +143,33 @@ test("作業の途中の AI では始められず、参加している AI が居
   x.open()
   expect(venue().getByText("この AI は作業の途中です。作業が無いときに始めてください。")).toBeTruthy()
   expect(venue().queryByRole("button", { name: "開始する" })).toBeNull()
+  fireEvent.click(venue().getByRole("button", { name: "閉じる" }))
+  expect(screen.queryByRole("dialog", { name: "試験会場" })).toBeNull()
   cleanup()
   const store = renderScreen()
   act(() => store.actions.openDialog("s1", TRIAL_VENUE_DIALOG.id))
   expect(venue().getByText("参加している AI がいません")).toBeTruthy()
+})
+
+test("開始の確認には［開始する］だけを出し、試験中と、AI が居ないときの［閉じる］は、ダイアログを閉じる", () => {
+  const closes = () => {
+    fireEvent.click(venue().getByRole("button", { name: "閉じる" }))
+    expect(screen.queryByRole("dialog", { name: "試験会場" })).toBeNull()
+  }
+  const x = joined()
+  x.open()
+  expect(
+    venue()
+      .getAllByRole("button")
+      .map(b => b.textContent),
+  ).toEqual(["開始する"])
+  fireEvent.click(venue().getByRole("button", { name: "開始する" }))
+  closes()
+  expect(x.trials()).toHaveLength(1)
+  cleanup()
+  const store = renderScreen()
+  act(() => store.actions.openDialog("s1", TRIAL_VENUE_DIALOG.id))
+  closes()
 })
 
 test("ヘルプセンターの一覧の先頭に、試験会場の行を出す。試験済みなら点を添える", () => {

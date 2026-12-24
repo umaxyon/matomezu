@@ -1,7 +1,7 @@
 // 試験会場が見せる物を決める純粋な関数: 試験を受けられる AI・始められない訳・結果の表の並び
 import { aiProgramOf, NO_EFFORT, NO_MODEL, NO_OCCUPANT, type WorkroomRow } from "../base"
-import { NO_SCORE, scoreOf } from "./grade"
-import { shownRunOf, type Trial, type TrialResult, type TrialRun } from "./trial"
+import { scoreOf } from "./grade"
+import type { Trial, TrialResult, TrialRun } from "./trial"
 
 // 参加している AI 1 つ（ワークルームの行のうち、参加者とモデルが分かる物）
 export interface Candidate {
@@ -50,28 +50,32 @@ export const isResultOf = (result: ResultOwner, c: Candidate): boolean =>
 export const isResultOfTrial = (result: ResultOwner, trial: Trial): boolean =>
   result.program === trial.program && result.model === trial.model && result.effort === trial.effort
 
-// 結果の表の 1 行（run は表に出す回、present は参加している AI の物か）
+// 見ていた試験 ended が終わったあと、開く結果: その回を持つ物（点が付かずに終わったら、残らないので無い）
+export const resultWithRunOf = <R extends { runs: readonly { startedAt: string }[] }>(
+  results: readonly R[],
+  ended: Trial,
+  isOwner: (result: R, trial: Trial) => boolean,
+): R | undefined => results.find(r => isOwner(r, ended) && r.runs.some(run => run.startedAt === ended.startedAt))
+
+// 結果の表の 1 行（run は最後の回、present は参加している AI の物か）
 export interface ResultRow {
   readonly result: TrialResult
   readonly run: TrialRun
-  readonly score: number | typeof NO_SCORE
+  readonly score: number
   readonly present: boolean
 }
 
-// 結果の表の並び: 選んでいる AI、ほかの参加している AI、ほかの順。同じ組の中は点の高い順（点の無い物は後ろ）、同じ点なら新しい順
+// 結果の表の並び: 選んでいる AI、ほかの参加している AI、ほかの順。同じ組の中は点の高い順、同じ点なら新しい順
 export function resultRowsOf(
   results: readonly TrialResult[],
   candidates: readonly Candidate[],
   chosen: Candidate | typeof NOBODY,
 ): ResultRow[] {
   const rank = (row: ResultRow) => (chosen !== NOBODY && isResultOf(row.result, chosen) ? 0 : row.present ? 1 : 2)
-  const points = (row: ResultRow) => (row.score === NO_SCORE ? -1 : row.score)
   return results
-    .map((result): ResultRow => {
-      const run = shownRunOf(result)
-      return { result, run, score: scoreOf(run), present: candidates.some(c => isResultOf(result, c)) }
+    .flatMap((result): ResultRow[] => {
+      const run = result.runs[0]
+      return run ? [{ result, run, score: scoreOf(run), present: candidates.some(c => isResultOf(result, c)) }] : []
     })
-    .sort(
-      (a, b) => rank(a) - rank(b) || points(b) - points(a) || Date.parse(b.run.startedAt) - Date.parse(a.run.startedAt),
-    )
+    .sort((a, b) => rank(a) - rank(b) || b.score - a.score || Date.parse(b.run.startedAt) - Date.parse(a.run.startedAt))
 }

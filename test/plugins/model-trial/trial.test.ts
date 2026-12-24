@@ -5,7 +5,7 @@ import { cleanupSteps, prepareSteps } from "../../../web/src/plugins/model-trial
 import {
   RESULT,
   RUNS_MAX,
-  shownRunOf,
+  scoredOnly,
   TRIAL,
   type Trial,
   type TrialResult,
@@ -155,7 +155,7 @@ test("片付けると、試験用プロジェクトもチケットも試験も�
   expect([trials(), table(PROJECT)]).toEqual([[], []])
 })
 
-test("結果は、プログラム・モデル・effort の組ごとに新しい回から残る", () => {
+test("結果は、プログラム・モデル・effort の組ごとに新しい回から残る。点を付けずに終えた回は残さず、前の版で残した物も除く", () => {
   const { accept, start, end, results } = ready()
   accept()
   const run = (model: string, effort: string | undefined, args: Parameters<typeof end>[0]) => {
@@ -167,13 +167,14 @@ test("結果は、プログラム・モデル・effort の組ごとに新しい�
   expect(results().length).toBe(2)
   expect(run("haiku", "low", { refusals: {}, interrupted: "stopped" }).ok).toBe(true)
   const low = results().find(r => r.effort === "low") as TrialResult
-  expect(low.runs.map(r => r.interrupted)).toEqual(["stopped", undefined])
-  // 表に出すのは、点の付いた最後の回
-  expect(shownRunOf(low).refusals.desk?.[0]?.reason).toBe("x")
-  for (let n = 0; n < RUNS_MAX + 2; n++) run("haiku", "low", { refusals: {}, interrupted: "stopped" })
+  expect(low.runs.map(r => r.refusals.desk?.[0]?.reason)).toEqual(["x"])
+  for (let n = 0; n < RUNS_MAX + 2; n++) run("haiku", "low", { refusals: {} })
   const kept = results().find(r => r.effort === "low") as TrialResult
   expect(kept.runs.length).toBe(RUNS_MAX)
-  expect(shownRunOf(kept)).toEqual(kept.runs[0] as TrialResult["runs"][number])
+  const [scored] = low.runs
+  const cut = { ...scored, interrupted: "stopped" }
+  expect(scoredOnly({ ...low, runs: [cut, scored, cut] })).toEqual(low)
+  expect(RESULT.record.parse(scoredOnly({ ...low, runs: [cut] })).runs).toEqual([])
 })
 
 test("試験のチケットの作業には、催促を送らない。ほかの作業は止めない", () => {
