@@ -181,3 +181,8 @@ test("許可を待っているかは、知らされた参加者の行だけが�
   ).toBe(true)
   expect(rows.find(r => r.room.id === "c")?.askingPermission).toBe(false)
 })
+
+test("通り道が切れたまま作業中かは、知らされた参加者の行だけが持つ", () => {
+  const rows = workroomRows(input({ live: { pa: { wake: "lost", workingUnreached: true } } }))
+  expect(rows.map(r => [r.room.id, r.workingUnreached]).filter(([, w]) => w)).toEqual([["a", true]])
+})

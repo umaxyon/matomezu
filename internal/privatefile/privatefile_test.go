@@ -68,6 +68,25 @@ func TestMakeDir(t *testing.T) {
 	}
 }
 
+// 無いフォルダは、開いた親の中でも自分だけの物として作り、中に作る物も守る。在るフォルダは、開いていても断らず変えない
+func TestCreateDir(t *testing.T) {
+	dir := filepath.Join(openDir(t), "vault")
+	if err := CreateDir(dir); err != nil {
+		t.Fatal(err)
+	}
+	wantOnlyMine(t, dir)
+	inner := filepath.Join(dir, "x")
+	if err := os.WriteFile(inner, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	wantOnlyMine(t, inner)
+	openToOthers(t, dir)
+	if err := CreateDir(dir); err != nil {
+		t.Fatal(err)
+	}
+	wantOpen(t, dir)
+}
+
 func wantOnlyMine(t *testing.T, path string) {
 	t.Helper()
 	if othersCan(t, path) {
