@@ -22,6 +22,7 @@ import {
   BookIcon,
   LockToggle,
   useAnchorRef,
+  useAnchorsScroll,
   useRecordEditLock,
   useSheetQuestions,
   useShowBook,
@@ -106,6 +107,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   useRecordEditLock(TICKET.id, editing ? [id] : [])
   // 頭の行（番号とタグ）は、チケットそれ自身のアンカー（鳥ツールで押すと、伝言はチケットに付く）
   const anchor = useAnchorRef()
+  const scroll = useAnchorsScroll() // 中の物の伝言や印を、スクロールで見えている所だけに出す
   const tour = useTicketTour(id)
   const allowed = useAllowedOn(TICKET_UPDATE.id, {}, { record: id })
   const locked = ticket.locked === true
@@ -174,7 +176,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
               </span>
             )}
           </div>
-          <div className={styles.content} inert={view.maximized}>
+          <div ref={scroll} className={styles.content} inert={view.maximized}>
             <div className={styles.head} ref={anchor(id, { subject: TICKET.id, id })}>
               <span className={styles.numbered}>
                 <span ref={tour?.number} className={styles.id}>

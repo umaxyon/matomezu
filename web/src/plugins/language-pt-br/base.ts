@@ -1142,6 +1142,7 @@ export const PT_BR_BASE = {
   "@matomezu/base:Corner": "Canto",
   "@matomezu/base:Things at the corner": "Itens do canto",
   "@matomezu/base:Show the {n} things at the corner": "Mostrar os {n} itens do canto",
+  "@matomezu/base:Show the nearest of {n} hidden things": "Mostrar o mais próximo dos {n} itens ocultos",
   "@matomezu/base:Stage top row": "Linha superior do palco",
   "@matomezu/base:Stage bottom row": "Linha inferior do palco",
   "@matomezu/base:Stage side": "Lateral do palco",

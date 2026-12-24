@@ -16,7 +16,7 @@ import {
   SLIDE_RESIZE,
   SLIDE_UPDATE,
 } from "../../../../web/src/plugins/items/slide/actions"
-import { SLIDE_DROP, SLIDE_RESHAPE, SLIDE_SET } from "../../../../web/src/plugins/items/slide/commands"
+import { SLIDE_DROP, SLIDE_RESHAPE, SLIDE_SET, SLIDE_SET_BOX } from "../../../../web/src/plugins/items/slide/commands"
 import { shownShapes } from "../../../../web/src/plugins/items/slide/layer"
 import { calloutLook } from "../../../../web/src/plugins/items/slide/props"
 import { textFitSize } from "../../../../web/src/plugins/items/slide/text-fit"
@@ -193,24 +193,70 @@ test("続けている画面の履歴の段には、コマンド（slide-set）�
   expect(slide()[0]?.props.width).toBeUndefined()
 })
 
-test("コマンド slide-set の each は、アイテムごとに違う項目を 1 段で変え、元に戻すは 1 回で両方が戻る", async () => {
+test("コマンド slide-set-box は、選んだ文字枠ごとに箱を変え、字が紙の上で動かないよう枠を余白の分だけ外へ広げる。外すと元の枠に戻り、付け直すと同じ余白になる。元に戻すは 1 回", async () => {
+  const store = newStore({ books: [slideBook()] })
+  type Frame = { id: string; x: number; y: number; w: number; h: number; props: Record<string, unknown> }
+  const slide = () => (pagesOf(store.state.getState().books.b1!)[0]!.slide ?? []) as unknown as Frame[]
+  const frames = () => slide().map(({ x, y, w, h }) => ({ x, y, w, h }))
+  store.actions.perform(
+    SLIDE_PLACE.id,
+    { item: TEXT, at: { x: 50, y: 60 }, w: 200, h: 40, props: { text: "a", rotation: 30 } },
+    { page: "p1" },
+  )
+  store.actions.perform(
+    SLIDE_PLACE.id,
+    { item: TEXT, at: { x: 50, y: 160 }, w: 200, h: 90, props: { text: "b", box: { fill: "#ffffff" }, pad: 5 } },
+    { page: "p1" },
+  )
+  await Promise.resolve()
+  const items = slide().map(s => s.id)
+  const before = slide()
+  const set = async (patch: Record<string, unknown> | null) => {
+    store.actions.command("s1", SLIDE_SET_BOX.id, { items, patch })
+    await Promise.resolve()
+  }
+  // 余白 12 と枠の太さ 1 の分だけ外へ。b は余白 5 と太さ 1 のまま、外形だけが変わる
+  await set({ form: "rounded" })
+  expect(frames()).toEqual([
+    { x: 37, y: 47, w: 226, h: 66 },
+    { x: 50, y: 160, w: 200, h: 90 },
+  ])
+  expect(slide().map(s => s.props.box)).toEqual([{ form: "rounded" }, { fill: "#ffffff", form: "rounded" }])
+  store.actions.command("s1", "@matomezu/base:undo")
+  expect(slide()).toEqual(before)
+  await set({ form: "rounded" })
+  const boxed = frames()
+  await set(null)
+  expect(frames()).toEqual([
+    { x: 50, y: 60, w: 200, h: 40 },
+    { x: 56, y: 166, w: 188, h: 78 },
+  ])
+  expect(slide().map(s => [s.props.box, s.props.pad])).toEqual([
+    [undefined, 12],
+    [undefined, 5],
+  ])
+  await set({ form: null })
+  expect(frames()).toEqual(boxed)
+})
+
+test("字より低い箱つきの枠から箱を外しても、字は動かず、枠は字が切れない高さになる", async () => {
   const store = newStore({ books: [slideBook()] })
   const slide = () =>
-    (pagesOf(store.state.getState().books.b1!)[0]!.slide ?? []) as unknown as { id: string; props: { box?: unknown } }[]
-  for (const x of [10, 100])
-    store.actions.perform(SLIDE_PLACE.id, { item: TEXT, at: { x, y: 10 }, props: { text: "a" } }, { page: "p1" })
+    (pagesOf(store.state.getState().books.b1!)[0]!.slide ?? []) as unknown as {
+      id: string
+      x: number
+      y: number
+      h: number
+    }[]
+  store.actions.perform(
+    SLIDE_PLACE.id,
+    { item: TEXT, at: { x: 50, y: 60 }, w: 200, h: 32, props: { text: "a", box: {} } },
+    { page: "p1" },
+  )
   await Promise.resolve()
-  const [a, b] = slide().map(s => s.id) as [string, string]
-  store.actions.command("s1", SLIDE_SET.id, {
-    each: [
-      { item: a, props: { box: { fill: "#ffffff" } } },
-      { item: b, props: { box: { fill: "#000000" } } },
-    ],
-  })
+  store.actions.command("s1", SLIDE_SET_BOX.id, { items: slide().map(s => s.id), patch: null })
   await Promise.resolve()
-  expect(slide().map(s => s.props.box)).toEqual([{ fill: "#ffffff" }, { fill: "#000000" }])
-  store.actions.command("s1", "@matomezu/base:undo")
-  expect(slide().map(s => s.props.box)).toEqual([undefined, undefined])
+  expect(slide()[0]).toMatchObject({ x: 63, y: 73, w: 174, h: 32 })
 })
 
 test("線の点と枠を slide-reshape で一緒に変えると、元に戻すは 1 回で点も枠も戻る", async () => {

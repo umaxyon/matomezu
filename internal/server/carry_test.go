@@ -329,3 +329,80 @@ func TestReplacedConversationCarriesOnlyIntoAnUnboundOne(t *testing.T) {
 		}
 	}
 }
+
+// 作り直された会話（前の会話の id は分からず、記録に join の link だけがある）: 前の会話の通り道が切れて戻らなければ、参加者が移り、新しい会話の AI に watch を動かすよう伝える
+func TestMovedConversationCarriesTheParticipant(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	got, _ := call(t, "POST", s.URL+"/api/ai/join", `{"ai":"grok","model":"grok-build","env":"windows","link":"LA","sessionId":"S1"}`, map[string]string{aiwire.HostHeader: "100", aiwire.HostSessionHeader: "S1"})
+	var joined Joined
+	if json.Unmarshal([]byte(got), &joined) != nil || joined.Participant == "" {
+		t.Fatalf("join = %s", got)
+	}
+	a := joined.Participant
+	if out := acceptIn(t, s.URL, a, makeRoom(t, s.URL, "ひよこ")); !strings.Contains(out, `"ok":true`) {
+		t.Fatalf("accept = %s", out)
+	}
+	talkedAs(t, s.URL, `{"sessionId":"S1"}`)
+	joinedIn(t, s.URL, "LB", "100", "SB", "すずめ")
+	started := func(ago time.Duration) {
+		hub.mu.Lock()
+		hub.startedAt = time.Now().Add(-ago)
+		hub.mu.Unlock()
+	}
+	watchDue := func(session string) string {
+		got, _ := call(t, "POST", s.URL+"/api/ai/watch-due", `{"sessionId":"`+session+`"}`, nil)
+		return got
+	}
+	stays := func(when, body string) {
+		t.Helper()
+		if out := talkedAs(t, s.URL, body); out.Carried != "" || noteOf(hub, a).SessionID != "S1" {
+			t.Fatalf("%s: moved: %+v, %+v", when, out, noteOf(hub, a))
+		}
+	}
+	const moved = `{"sessionId":"S2","candidates":["LA"],"moved":true,"joined":"apart"}`
+	stays("matomezu has just started", moved)
+	started(2 * wakeLostGrace)
+	if got := watchDue("S1"); !strings.Contains(got, `"due":true`) {
+		t.Fatalf("the first conversation was not told: %s", got)
+	}
+	stays("not told to be moved", `{"sessionId":"S2","candidates":["LA"],"joined":"apart"}`)
+	stays("the conversation has a participant", `{"sessionId":"SB","candidates":["LA"],"moved":true,"joined":"apart"}`)
+	stays("two participants fit", `{"sessionId":"S2","candidates":["LA","LB"],"moved":true,"joined":"apart"}`)
+	line := hub.OpenWakesWith("", "", "S1", WakeLimits{})
+	stays("the earlier conversation is watched", moved)
+	hub.CloseWakes(line)
+	stays("the watch was just lost", moved)
+	hub.mu.Lock()
+	hub.wakeLostAt[a] = time.Now().Add(-2 * wakeLostGrace)
+	hub.watchToldAt = map[string]time.Time{a: time.Now()}
+	hub.mu.Unlock()
+	if got, _ := call(t, "POST", s.URL+"/api/ai/context-use", `{"sessionId":"S1","event":"tool-used","tool":"A"}`, nil); got != "{}" {
+		t.Fatalf("tool-used = %q", got)
+	}
+	stays("the earlier conversation works without its watch", moved)
+	hub.mu.Lock()
+	n := hub.participantNotes[a]
+	n.Called = time.Now().Add(-3 * wakeLostGrace).Format(time.RFC3339Nano)
+	hub.participantNotes[a] = n
+	hub.mu.Unlock()
+	out := talkedAs(t, s.URL, moved)
+	if !strings.HasPrefix(out.Carried, carriedText) || out.Joined != aiwire.JoinedHeld || noteOf(hub, a).SessionID != "S2" {
+		t.Fatalf("not moved: %+v, %+v", out, noteOf(hub, a))
+	}
+	if got := watchDue("S2"); !strings.Contains(got, `"due":true`) {
+		t.Fatalf("the new conversation was not told to start the watch: %s", got)
+	}
+	line = hub.OpenWakesWith("", "", "S2", WakeLimits{})
+	if got := watchDue("S2"); !strings.Contains(got, `"reaches":true`) {
+		t.Fatalf("the watch of the new conversation does not reach: %s", got)
+	}
+	hub.CloseWakes(line)
+	hub.mu.Lock()
+	hub.wakeLostAt[a] = time.Now().Add(-2 * wakeLostGrace)
+	hub.mu.Unlock()
+	talkedAs(t, s.URL, `{"sessionId":"S1","candidates":["LA"],"moved":true,"joined":"apart"}`)
+	if n := noteOf(hub, a); n.SessionID != "S2" {
+		t.Fatalf("moved back: %+v", n)
+	}
+}

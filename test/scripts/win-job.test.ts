@@ -1,8 +1,10 @@
 import { expect, test } from "bun:test"
 import { spawn, spawnSync } from "node:child_process"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { capResult } from "../../scripts/mem-cap"
-import { msysParents } from "../../scripts/win-job"
+import { kernel32, msysParents } from "../../scripts/win-job"
 
 const onWindows = process.platform === "win32"
 const MODULE = JSON.stringify(join(import.meta.dir, "../../scripts/win-job.ts"))
@@ -74,4 +76,52 @@ test.skipIf(!onWindows)(
     expect(await Promise.all(pids.map(gone))).toEqual([true, true])
   },
   20_000,
+)
+
+// 起動元 → 途中 → 流す物、の順に起こし、途中だけを先に終わらせる。途中のハンドルをここで持つので、終わったあとも開ける
+test.skipIf(!onWindows)(
+  "もう終わっている先祖は数えず、その上の親が終わると止まる",
+  async () => {
+    const dir = mkdtempSync(join(tmpdir(), "win-job-"))
+    const go = join(dir, "go")
+    const waitGo = `const { existsSync } = require("node:fs"); while (!existsSync(${JSON.stringify(go)})) await Bun.sleep(50);`
+    const runner = `${waitGo} const { capSelf } = await import(${MODULE}); capSelf(0.5); console.log("capped"); setInterval(() => {}, 1000)`
+    const middle = `const c = require("node:child_process").spawn(process.execPath, ["-e", ${JSON.stringify(runner)}], { detached: true, stdio: ["ignore", "inherit", "ignore"] }); console.log(process.pid + " " + c.pid); process.stdin.once("data", () => process.exit(0))`
+    const launcher = spawn(process.execPath, [
+      "-e",
+      `const m = Bun.spawn([process.execPath, "-e", ${JSON.stringify(middle)}], { stdin: "pipe", stdout: "inherit", stderr: "ignore" }); process.stdin.once("data", () => { m.stdin.write("x"); m.stdin.flush() }); setInterval(() => {}, 1000)`,
+    ])
+    const k = kernel32()
+    let held = 0n
+    let runnerPid = 0
+    try {
+      let out = ""
+      launcher.stdout.on("data", d => {
+        out += d
+      })
+      const until = async (done: () => boolean) => {
+        for (let i = 0; i < 100 && !done(); i++) await Bun.sleep(50)
+        expect(done()).toBe(true)
+      }
+      await until(() => /^\d+ \d+\s/.test(out))
+      const [middlePid = 0, pid = 0] = out.trim().split(" ").map(Number)
+      runnerPid = pid
+      held = k.OpenProcess(0x100000, 0, middlePid)
+      expect(held).not.toBe(0n)
+      launcher.stdin.write("x")
+      await until(() => k.WaitForSingleObject(held, 0) === 0)
+      writeFileSync(go, "")
+      await until(() => out.includes("capped"))
+      await Bun.sleep(1500)
+      expect(alive(runnerPid)).toBe(true)
+      launcher.kill()
+      expect(await gone(runnerPid)).toBe(true)
+    } finally {
+      launcher.kill()
+      if (runnerPid && alive(runnerPid)) process.kill(runnerPid)
+      if (held) k.CloseHandle(held)
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+  30_000,
 )

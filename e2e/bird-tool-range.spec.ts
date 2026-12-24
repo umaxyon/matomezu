@@ -181,6 +181,10 @@ test("高さを決めたダイアログの中身を囲んで付けた伝言の�
   await expect(pointer).toBeVisible()
   await expect(bubble).toHaveCount(0)
   await expect.poll(async () => (await pointer.boundingBox())!.y).toBeGreaterThanOrEqual(seen.y - 1)
+  // 押すと、囲んだ所まで中身が戻って吹き出しが出る
+  await pointer.click()
+  await expect(bubble).toHaveCount(1)
+  await expect(pointer).toHaveCount(0)
 })
 
 test("高さを決めないダイアログが窓より高く、ダイアログごとスクロールしても、囲んだ所の吹き出しは一緒に動く", async ({

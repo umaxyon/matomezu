@@ -1,6 +1,7 @@
 // その場の編集の入力Form（RichInput。multiline なら複数行、既定は 1 行）に渡す物: 書いている字はプラグインのステージごとのプラグイン状態 state に置く（確定・取り消しのコマンドが読む）。
 // 確定（Enter）と取り消し（Escape）は、入力Formが名乗るキーの範囲 keyScope のキーバインドで受ける（プラグインがその範囲に置く）。焦点が外れたら確定のコマンド commit を行う。
-// active はその場の編集をしている間、target は書いている物の id。変換中の字（確定する前）は、入力Formの幅を決めるのにだけ使うので、ここで持つ。
+// active はその場の編集をしている間、target は書いている物の id。変換中の字（確定する前）は、入力Formの幅を決めるのと、変換の終わりより先に確定する（settle）のに使うので、ここで持つ。
+// accepts は書き換えた本文を受け付けるか（省けばどれも受け付ける。RichInput にも渡る。settle は、受け付けない変換中の字を入れずに確定する）。
 // 書いている途中で確定のコマンドを押せなくなった（認可ステップが止めた）ら、字を捨ててその場の編集を終え、トーストで 1 回知らせる（useEndWhenBlocked）。
 // その場の編集が確定・取り消しのほかで終わった（選びや道具が替わったなど）ら、残った字を捨てる（土台はプラグイン状態を読まないので、ここで捨てる）
 
@@ -34,7 +35,15 @@ export function useInPlaceInput(
     keyScope,
     commit,
     multiline = false,
-  }: { target: string | typeof NO_WRITING; active: boolean; keyScope: string; commit: CommandId; multiline?: boolean },
+    accepts = () => true,
+  }: {
+    target: string | typeof NO_WRITING
+    active: boolean
+    keyScope: string
+    commit: CommandId
+    multiline?: boolean
+    accepts?: (text: string) => boolean
+  },
 ) {
   const draft = usePluginState(owner, state)
   const setDraft = useSetPluginState(owner, state)
@@ -45,6 +54,9 @@ export function useInPlaceInput(
   useEffect(() => {
     if (left) resetDraft()
   }, [left, resetDraft])
+  // 変換中に入力Formが外れると変換の終わりは届かないので、書く物が替わったら変換中の字を捨てる（次に書く物へ入れない）
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 書く物が替わったときに捨てる
+  useEffect(() => setComposing(NOT_COMPOSING), [active, target])
   const text = active && target !== NO_WRITING && draft !== NO_STATE && draft.target === target ? draft.text : NO_DRAFT
   const written: InPlaceWritten = {
     text, // 書いている字（書いていない・まだ変えていなければ NO_DRAFT）
@@ -56,6 +68,7 @@ export function useInPlaceInput(
     input: {
       autoFocus: true,
       multiline,
+      accepts,
       data: { "data-key-scope": keyScope },
       onChange: (next: string) => {
         if (target !== NO_WRITING) setDraft({ target, text: next })
@@ -67,9 +80,14 @@ export function useInPlaceInput(
         if (active) finish.run()
       },
     },
-    // 書いている途中なら確定する（ほかの物を押したとき、入力Formが外れるより先に選びが替わるので、押したときに確定する）
+    // 書いている途中なら確定する（ほかの物を押したとき、入力Formが外れるより先に選びが替わるので、押したときに確定する）。
+    // 押したときは変換がまだ終わっていないことがあるので、変換中の字も入れて確定する
     settle: () => {
-      if (active) finish.run()
+      if (!active) return
+      if (composing !== NOT_COMPOSING && target !== NO_WRITING && accepts(composing))
+        setDraft({ target, text: composing })
+      setComposing(NOT_COMPOSING)
+      finish.run()
     },
   }
 }

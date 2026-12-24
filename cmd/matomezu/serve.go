@@ -108,6 +108,9 @@ func (c *serveCmd) Run() error {
 	if err := storage.PruneBackups(h.BackupsDir(), storage.KeepBeforeChange, storage.BackupBeforeForm); err != nil {
 		fmt.Fprintln(os.Stderr, "backup:", err)
 	}
+	if err := storage.MakeBackupsPrivate(h.BackupsDir()); err != nil {
+		fmt.Fprintln(os.Stderr, "backup:", err)
+	}
 	daily, err := storage.NewDailyBackups(store, func() storage.BackupPolicy { return backupPolicy(h) }, dirty)
 	if err != nil {
 		return err
