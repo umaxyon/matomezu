@@ -321,6 +321,14 @@ func (h *Hub) applyWrites(plan *writePlan, out engine.Output, p Perform, by, act
 			h.touch(id, stamp())
 		}
 	}
+	// ゴミ箱や読めない物のフォルダから出たブックは、触った時刻も知らせ直す（ビジターの窓には、中に在る間は渡していない）
+	if tops && !plan.quiet {
+		for _, id := range h.order {
+			if at, ok := h.touched[id]; ok && !was[id] && !h.outOfSight(id) {
+				h.broadcastAllAbout(id, "touched", map[string]any{"book": id, "at": at})
+			}
+		}
+	}
 	h.checkWritten(plan, was, flipped)
 	if plan.tickets != nil {
 		h.aiEditTickets = *plan.tickets

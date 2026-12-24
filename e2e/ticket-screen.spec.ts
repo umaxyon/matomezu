@@ -309,7 +309,15 @@ test("カードのタグは、M でも L でも 2 行に入るだけ並び、入
   const tags = names.map(name => ({ name, color: "primary", enabled: true, prompt: "" }))
   const name = "タグの多いチケット".repeat(5)
   expect(
-    (await userPerform(page, "@matomezu/taskboard:project-update", { tags }, { record: result.project }, AT_NOW)).ok,
+    (
+      await userPerform(
+        page,
+        "@matomezu/taskboard:project-update",
+        { tags, cardSize: "medium" },
+        { record: result.project },
+        AT_NOW,
+      )
+    ).ok,
   ).toBe(true)
   const added = await userPerform(
     page,

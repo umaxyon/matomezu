@@ -18,7 +18,8 @@ type Project = {
   id: string
   prefix: string
   closed: boolean
-  lanes: { kind: string; id?: string; name?: string }[]
+  cardSize: string
+  lanes: { kind: string; id?: string; name?: string; cardSize?: string }[]
   tags: { id: string; name: string; enabled: boolean }[]
   cardShows: { priority: boolean; volume: boolean }
   laneShows: { count: boolean }
@@ -73,6 +74,14 @@ test("プロジェクトを作ると、テンプレのレーン（未着手・�
   expect(p?.prefix).toBe("A-")
   expect(p?.lanes.map(l => l.name ?? l.kind)).toEqual(["未着手", "作業中", "完了", "unsorted"])
   expect(p?.tags.map(t => t.name)).toEqual(["タスク", "バグ"])
+  // チケットサイズは L で、レーンは継承、完了のレーンだけ S
+  expect(p?.cardSize).toBe("large")
+  expect(p?.lanes.map(l => (l.kind === "lane" ? l.cardSize : l.kind))).toEqual([
+    "inherit",
+    "inherit",
+    "small",
+    "unsorted",
+  ])
 })
 
 test("プロジェクトを作るときは名前が要る（既定の名前は無い）", () => {
