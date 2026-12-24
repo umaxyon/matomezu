@@ -1,0 +1,143 @@
+// スライドの文字枠に日本語を書いている間（変換を確定する前）も、枠が字に寄る
+import { SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
+import { expect, type Page, test } from "./fixtures"
+import { pickFooterMenuTool } from "./helpers/footer-menu"
+import { imeCompose } from "./helpers/ime"
+import { onPaper, zoomOf } from "./helpers/paper"
+import { openFirstBook } from "./helpers/url"
+
+const TEXT = "@matomezu/slide:slide-text"
+
+// 箱のある文字枠 boxed と、折り返している文字枠 wrapped
+const BOOK = testBook("b1", "スライド", [
+  testBinder(
+    "b1-slides",
+    "スライド",
+    SLIDE,
+    withSlide(testPage(SLIDE, "p1", { title: "1" }), [
+      { id: "boxed", x: 80, y: 60, item: TEXT, w: 74, h: 58, props: { text: "箱字", box: {} } },
+      { id: "wrapped", x: 80, y: 200, item: TEXT, w: 100, h: 63, props: { text: "折り返している字" } },
+    ]),
+  ),
+])
+
+test.use({ books: [BOOK] })
+
+const editor = (page: Page) => page.getByRole("textbox", { name: "文字枠", includeHidden: true })
+
+async function sizeOf(page: Page, id: string) {
+  const z = await zoomOf(page)
+  const box = (await page.locator(`[data-item="${id}"]`).boundingBox())!
+  return { w: Math.round(box.width / z), h: Math.round(box.height / z) }
+}
+
+test("置いたばかりの文字枠は、変換中の字の幅に広がり、変換をやめると戻り、確定した字に寄る", {
+  tag: "@chromium",
+}, async ({ page }) => {
+  await openFirstBook(page)
+  await pickFooterMenuTool(page, "文字枠")
+  const at = await onPaper(page, 80, 400)
+  await page.mouse.click(at.x, at.y)
+  const width = () => editor(page).evaluate(el => el.clientWidth)
+  const clipped = () => editor(page).evaluate(el => el.scrollWidth > el.clientWidth + 1)
+  await expect.poll(width).toBe(12)
+  await imeCompose(page, "にほんごの")
+  await expect.poll(width).toBeGreaterThan(110)
+  expect(await clipped()).toBe(false)
+  await imeCompose(page, "")
+  await expect.poll(width).toBe(12)
+  await imeCompose(page, "にほんごのじ")
+  await expect.poll(width).toBeGreaterThan(130)
+  await page.keyboard.insertText("日本")
+  await expect.poll(width).toBeLessThan(60)
+  expect(await clipped()).toBe(false)
+})
+
+test("箱のある文字枠は変換中も幅が広がり、折り返している文字枠は幅を変えずに高さだけ広がる", {
+  tag: "@chromium",
+}, async ({ page }) => {
+  await openFirstBook(page)
+  const boxed = await sizeOf(page, "boxed")
+  await page.locator('[data-item="boxed"]').dblclick()
+  await expect(editor(page)).toBeFocused()
+  await imeCompose(page, "へんかんちゅう")
+  await expect.poll(async () => (await sizeOf(page, "boxed")).w).toBeGreaterThan(boxed.w + 120)
+  await page.keyboard.insertText("変換")
+  await page.mouse.click(1, 1)
+  const wrapped = await sizeOf(page, "wrapped")
+  await page.locator('[data-item="wrapped"]').dblclick()
+  await expect(editor(page)).toBeFocused()
+  await imeCompose(page, "へんかんちゅうのじ")
+  await expect.poll(async () => (await sizeOf(page, "wrapped")).h).toBeGreaterThan(wrapped.h + 50)
+  expect((await sizeOf(page, "wrapped")).w).toBe(wrapped.w)
+})
+
+test("変換中に文の中を押しても、書いた字と編集が残って枠が字に合う。ドラッグとダブルクリックのあとの変換でも合い、外を押すと決まる", {
+  tag: "@chromium",
+}, async ({ page }) => {
+  await openFirstBook(page)
+  await pickFooterMenuTool(page, "文字枠")
+  const at = await onPaper(page, 80, 400)
+  await page.mouse.click(at.x, at.y)
+  const text = editor(page)
+  // 枠の幅と字の幅が合っているか（はみ出しも、余りも無い）
+  const fits = () =>
+    text.evaluate(el => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      const zoom = el.getBoundingClientRect().width / el.clientWidth
+      const spare = el.clientWidth - range.getBoundingClientRect().width / zoom
+      return spare > -1 && spare < 6
+    })
+  const inText = async (rate: number) => {
+    const box = (await text.boundingBox())!
+    return { x: box.x + box.width * rate, y: box.y + box.height / 2 }
+  }
+  await page.keyboard.insertText("日本語の文字")
+  await imeCompose(page, "へんかん")
+  await expect(text).toHaveText("日本語の文字へんかん")
+  await expect.poll(fits).toBe(true)
+
+  const middle = await inText(0.25)
+  await page.mouse.click(middle.x, middle.y)
+  await expect(text).toBeFocused()
+  await expect(text).toHaveText("日本語の文字へんかん")
+  await expect.poll(fits).toBe(true)
+  // CDP の変換は、OS の日本語入力と違って押しても確定しないので、同じ字で確定してから押し直す
+  await page.keyboard.insertText("へんかん")
+  await page.mouse.click(middle.x, middle.y)
+  await expect(text).toBeFocused()
+  await imeCompose(page, "なか")
+  await expect(text).toHaveText(/^日.*なか.*へんかん$/)
+  await expect.poll(fits).toBe(true)
+  await page.keyboard.insertText("中")
+  await expect.poll(fits).toBe(true)
+
+  const from = await inText(0.02)
+  const to = await inText(0.5)
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(to.x, to.y, { steps: 6 })
+  await page.mouse.up()
+  await expect(text).toBeFocused()
+  await imeCompose(page, "え")
+  await expect(text).toHaveText(/^え.*へんかん$/)
+  await expect.poll(fits).toBe(true)
+  await page.keyboard.insertText("絵")
+
+  const word = await inText(0.7)
+  await page.mouse.dblclick(word.x, word.y)
+  await expect(text).toBeFocused()
+  await imeCompose(page, "ご")
+  await expect.poll(fits).toBe(true)
+  const written = (await text.textContent())!
+  const wide = (await text.boundingBox())!.width
+
+  const outside = await onPaper(page, 700, 500)
+  await page.mouse.click(outside.x, outside.y)
+  await expect(text).toHaveCount(0)
+  // 変換中のまま外を押しても、書いていた字が残り、枠もその字に合う
+  const placed = page.locator("[data-item]").filter({ hasText: written })
+  await expect(placed).toHaveCount(1)
+  expect(Math.abs((await placed.boundingBox())!.width - wide)).toBeLessThan(2)
+})
