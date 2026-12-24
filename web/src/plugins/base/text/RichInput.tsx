@@ -309,7 +309,8 @@ export function RichInput({
     const onCompositionStart = () => {
       const sel = selectionOf(root)
       if (sel) before.current = sel
-      if (pending.current && sel && pending.current.at !== sel.start) pending.current = null
+      // 範囲を選んで書き換えるときは、replace と同じに、付けておいた装飾を使わない
+      if (sel && (sel.start !== sel.end || pending.current?.at !== sel.start)) pending.current = null
       composing.current = true
     }
     const onCompositionEnd = () => {

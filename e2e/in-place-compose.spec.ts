@@ -149,3 +149,30 @@ test(
     await expect(child.getByText("ながれ", { exact: true })).toHaveCSS("font-weight", "700")
   },
 )
+
+test("太字を押してから範囲を選び直して変換すると、書いた字は太字にならない", composing, async ({ page }) => {
+  await openFirstBook(page)
+  const add = await newBook(page, "木", "ツリー")
+  await add.getByLabel("根のキャプション").fill("根")
+  await add.getByRole("button", { name: "作成" }).click()
+  await expect(paper(page)).toBeVisible()
+  await paper(page).getByRole("button", { name: "子を足す" }).click()
+  const input = paper(page).getByRole("textbox", { name: "キャプション" })
+  await expect(input).toBeFocused()
+  await page.keyboard.insertText("あいうえ")
+  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowLeft")
+  await page.getByRole("toolbar", { name: "文字の装飾" }).getByRole("button", { name: "太字" }).click()
+  await expect(input).toBeFocused()
+  // 「いう」を選んで書き換える
+  for (let i = 0; i < 2; i++) await page.keyboard.press("Shift+ArrowRight")
+  await imeCompose(page, "かきくけ")
+  await expect(input).toHaveText("あかきくけえ")
+  await paper(page).locator('[data-root="true"]').click()
+  await expect(input).toHaveCount(0)
+  const child = paper(page).locator('[data-node]:not([data-root="true"])')
+  await expect(child).toHaveText("あかきくけえ")
+  const bold = await child
+    .locator("*")
+    .evaluateAll(els => els.filter(e => getComputedStyle(e).fontWeight === "700").map(e => e.textContent))
+  expect(bold).toEqual([])
+})
