@@ -349,6 +349,46 @@ func TestGateReopened(t *testing.T) {
 	}
 }
 
+func TestGateManyConversations(t *testing.T) {
+	now := time.Now()
+	type note struct {
+		event   Event
+		session string
+	}
+	cases := []struct {
+		name  string
+		many  bool
+		notes []note
+		sent  string // 利用者が送った文（notes のあと）
+		after []note
+		want  map[string]Verdict
+	}{
+		{"one conversation goes on by its own hooks", true, []note{{EventSession, "A"}, {EventTurn, "A"}}, "hi\r", []note{{EventIdle, "A"}}, map[string]Verdict{"A": VerdictType}},
+		{"the one behind does not take the front", true, []note{{EventSession, "A"}, {EventSession, "B"}, {EventTurn, "B"}, {EventIdle, "B"}, {EventTool, "A"}}, "", nil, map[string]Verdict{"A": VerdictGiveUp, "B": VerdictType, "C": VerdictAbsent}},
+		{"a new one in front of a running turn takes input", true, []note{{EventSession, "A"}, {EventTurn, "A"}, {EventSession, "B"}}, "", nil, map[string]Verdict{"A": VerdictGiveUp, "B": VerdictType}},
+		{"unknown front stays unknown", true, []note{{EventSession, "A"}, {EventSession, "B"}, {EventIdle, "B"}}, "/resume\r", []note{{EventIdle, "A"}}, map[string]Verdict{"A": VerdictWait, "B": VerdictWait}},
+		{"a turn brings the one behind to the front", true, []note{{EventSession, "A"}, {EventSession, "B"}, {EventIdle, "B"}}, "/resume\r", []note{{EventTurn, "A"}, {EventIdle, "A"}}, map[string]Verdict{"A": VerdictType, "B": VerdictGiveUp}},
+		{"other programs follow every hook", false, []note{{EventSession, "A"}, {EventSession, "B"}, {EventIdle, "A"}}, "", nil, map[string]Verdict{"A": VerdictType, "B": VerdictAbsent}},
+	}
+	for _, c := range cases {
+		g := &Gate{ManyConversations: c.many}
+		for _, n := range c.notes {
+			g.Note(n.event, n.session)
+		}
+		if c.sent != "" {
+			g.Keys([]byte(c.sent), now.Add(-2*Quiet))
+		}
+		for _, n := range c.after {
+			g.Note(n.event, n.session)
+		}
+		for session, want := range c.want {
+			if got := g.Check(session, now); got != want {
+				t.Errorf("%s: %s is %s, want %s", c.name, session, got, want)
+			}
+		}
+	}
+}
+
 // ターンのフックを聞いたかは、ターンの id で見る（サブエージェントのターンが間に入っても、前のターンを忘れない）。言えないときは、聞いていないとしない
 func TestMissed(t *testing.T) {
 	named := func() *Gate {

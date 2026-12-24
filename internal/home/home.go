@@ -238,6 +238,11 @@ func (h *Home) RestoreLogPath() string {
 	return filepath.Join(h.Dir, "restore.log")
 }
 
+// HeldTextPath は、AI のプログラム ai のフックが、AI に渡せるまで文を書き留めるフォルダ
+func (h *Home) HeldTextPath(ai string) string {
+	return filepath.Join(h.Dir, ai+"-held")
+}
+
 // UpdateLogPath は、画面から版を上げたときの出力を書くファイル（上げるたびに書き直す）
 func (h *Home) UpdateLogPath() string {
 	return filepath.Join(h.Dir, "update.log")

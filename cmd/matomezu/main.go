@@ -23,7 +23,7 @@ type cli struct {
 	Serve           serveCmd           `cmd:"" group:"start" help:"Run the server in this terminal."`
 	Plugin          pluginCmd          `cmd:"" group:"ai" help:"Add matomezu to an AI program, turn it on or off, or remove it (install, enable, disable, remove)."`
 	PluginPath      pluginPathCmd      `cmd:"" group:"ai" name:"plugin-path" help:"Print the folder of matomezu's plugin for an AI program." detail:"To add the plugin from it with the commands of the AI program (such as claude plugin marketplace add)."`
-	Run             runCmd             `cmd:"" group:"ai" help:"Start an AI program (codex or antigravity) so that matomezu can wake its conversation." detail:"The AI program runs in matomezu's terminal, so that its conversation can be woken even without the shared background server. Pass the program's own options after its name. Not available on Windows."`
+	Run             runCmd             `cmd:"" group:"ai" help:"Start an AI program (codex, antigravity or grok) so that matomezu can wake its conversation." detail:"The AI program runs in matomezu's terminal, so that its conversation can be woken even without the shared background server. Pass the program's own options after its name. Not available on Windows."`
 	Update          updateCmd          `cmd:"" group:"update" help:"Update matomezu and its plugins in your AI programs." detail:"Update matomezu the way it was installed (npm, Volta, pnpm, bun or install.ps1), update the plugins of the AI programs to the same version, and start the server again with the new version."`
 	Uninstall       uninstallCmd       `cmd:"" group:"update" help:"Remove matomezu (installed with npm: print the steps)." detail:"Remove matomezu installed with install.ps1 (Windows): the server, the plugins of the AI programs, the PATH entry and matomezu itself. Your books stay. For matomezu installed with npm, print the steps."`
 	Version         versionCmd         `cmd:"" group:"update" help:"Print the version."`
@@ -46,6 +46,7 @@ type cli struct {
 	Codex           codexCmd           `cmd:"" part:"" help:"Commands that matomezu's Codex plugin runs (its MCP, hooks, and the command that hands wake notices to a Codex conversation)."`
 	Opencode        opencodeCmd        `cmd:"" part:"" help:"Commands that matomezu's opencode plugin runs (its MCP, hooks and watch, and the command that hands wake notices to an opencode conversation)."`
 	Antigravity     antigravityCmd     `cmd:"" part:"" help:"Commands that matomezu's Antigravity plugin runs (its MCP and hooks)."`
+	Grok            grokCmd            `cmd:"" part:"" help:"Commands that matomezu's Grok Build plugin runs (its MCP and hooks)."`
 	InstallApp      installAppCmd      `cmd:"" name:"install-app" hidden:"" help:"Put the matomezu of this unpacked package in its folder and add the folder to your PATH (install.ps1 and matomezu update run this)."`
 	WSLProxy        wslProxyCmd        `cmd:"" name:"wsl-proxy" hidden:"" help:"On Windows: for the server of WSL that started this, read and write the Windows firewall rules, and while asked, forward the entrance for other hosts to it and announce it with mDNS (the server of WSL with NAT networking starts it on stdin and stdout, and it ends when stdin closes)."`
 }
