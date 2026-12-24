@@ -24,14 +24,17 @@ export interface TextLook {
   box?: TextBox
 }
 
-// 箱の余白と角丸の丸み（字の大きさに対する倍率）。角のつまみで文字枠を広げると字の大きさと一緒に広がる
+// 箱の余白と角丸の丸みの、大きさ（box の pad）が書かれていないときの値（字の大きさに対する倍率）
 const BOX_PAD = 0.5
+// 書ける余白（px）の上限（いちばん大きい字の、書かれていないときの余白）
+export const MAX_BOX_PAD = MAX_FONT_SIZE * BOX_PAD
 
 // 箱の枠の太さ（枠を描かなければ 0）
 const boxStrokeWidth = (box: TextBox): number => (box.stroke === NO_OUTLINE ? 0 : (box.width ?? DEFAULT_STROKE_WIDTH))
 
 // 箱の余白（角丸の丸みも同じ）
-export const textBoxPad = (look: TextLook): number => (look.box ? (look.fontSize ?? DEFAULT_FONT_SIZE) * BOX_PAD : 0)
+export const textBoxPad = (look: TextLook): number =>
+  look.box ? (look.box.pad ?? (look.fontSize ?? DEFAULT_FONT_SIZE) * BOX_PAD) : 0
 
 // 字を置く所の、文字枠の端からの空き（箱が無ければ 0。箱は余白と枠の太さ）。描く・書く・寄せる・折り返しを測る所が使う
 export const textBoxInset = (look: TextLook): number => (look.box ? textBoxPad(look) + boxStrokeWidth(look.box) : 0)
@@ -57,7 +60,7 @@ export const textFrameLines = (text: string, look: TextLook, width: number): Ric
   wrapRich(text, textWidthIn(look, width), fontOf(fontSizeOf(look)), "rich-heads")
 
 // 幅 size.w・高さ size.h の文字枠の、字の大きさを look から to に変えたときの幅と高さ: 字が占める分だけ変え、字の右と下の空きは今の大きさのままにする。
-// 折り返している枠は、同じ所で折り返すよう、字を置ける幅を字と同じ倍率で変える。字がはみ出している向きは、保つ空きが無いので、枠を字と同じ倍率で変える
+// 折り返している枠は、同じ所で折り返すよう、字を置ける幅を字と同じ倍率で変える。字がはみ出している向きは、保つ空きが無いので、字を置ける幅か高さを字と同じ倍率で変える
 export function textScaledSize(
   text: string,
   look: TextLook,
@@ -65,11 +68,15 @@ export function textScaledSize(
   size: { w: number; h: number },
 ): { w: number; h: number } {
   const ratio = fontSizeOf(to) / fontSizeOf(look)
+  // 字を置ける所（余白の内側）を字と同じ倍率で変えた、枠の大きさ whole の新しい値（余白だけで埋まっている枠は、枠ごと変える）
+  const scaled = (whole: number) => {
+    const room = whole - 2 * textBoxInset(look)
+    return room > 0 ? room * ratio + 2 * textBoxInset(to) : whole * ratio
+  }
   // now（字が占める大きさ）が next になったときの、枠の大きさ whole の新しい値
-  const kept = (whole: number, now: number, next: number) => (whole < now ? whole * ratio : whole + next - now)
-  // 字を置ける幅を字と同じ倍率で変えた枠の幅。離したときの丸め（小数 2 桁）で折り返しが変わらないよう、切り上げる
-  const room = textWidthIn(look, size.w)
-  const scaledW = Math.ceil((room > 0 ? room * ratio + 2 * textBoxInset(to) : size.w * ratio) * 100) / 100
+  const kept = (whole: number, now: number, next: number) => (whole < now ? scaled(whole) : whole + next - now)
+  // 離したときの丸め（小数 2 桁）で折り返しが変わらないよう、切り上げる
+  const scaledW = Math.ceil(scaled(size.w) * 100) / 100
   if (!wrapsIn(text, look, size.w)) {
     const now = textFitSize(text, look, null)
     const next = textFitSize(text, to, null)

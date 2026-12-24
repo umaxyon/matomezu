@@ -77,9 +77,10 @@ export const movedLineProps = (rule: LinePointRule, points: readonly FractionPoi
   rotation: null,
 })
 
-// 枠を字に寄せて書く形（文字枠と吹き出し）。look は字の置き方、tail は書き換えている間も描く尾の先（吹き出し）、title は書き換えの入力Form の名前
+// 枠を字に寄せて書く形（文字枠と吹き出し）。look は字の置き方、padded は字のまわりの余白を pad（px）に決める項目（余白の無い枠なら空）、tail は書き換えている間も描く尾の先（吹き出し）、title は書き換えの入力Form の名前
 export interface TextItemRule {
   look(props: Props): TextLook
+  padded(props: Props, pad: number): Record<string, unknown>
   tail?(props: Props): FractionPoint
   title: "Text frame" | "Callout"
 }

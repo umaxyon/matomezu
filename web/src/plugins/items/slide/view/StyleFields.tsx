@@ -83,6 +83,8 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
       each: subjects.map(s => ({ item: s.id, props: { box: changedBox(s.props.box as TextBox | undefined, patch) } })),
     })
   }
+  // 箱を外す（選んだ文字枠のすべて）
+  const removeBox = () => set.run({ items: subjects.map(s => s.id), props: { box: null } })
   const str = (key: string) => (typeof subject.props[key] === "string" ? (subject.props[key] as string) : undefined)
   const num = (key: string) => (typeof subject.props[key] === "number" ? (subject.props[key] as number) : undefined)
   // 外形のボタン（now が押した形。shown でなければどれも押していない）
@@ -175,8 +177,9 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
               />
             )
           case "box-form":
+            // 押してある外形をもう一度押すと、箱を外す
             return formField(field, box?.form ?? "rect", box !== undefined, form =>
-              changeBox({ form: form === "rect" ? null : form }),
+              box && (box.form ?? "rect") === form ? removeBox() : changeBox({ form: form === "rect" ? null : form }),
             )
           case "form":
             return formField(field, str("form") ?? "rounded", true, form =>
