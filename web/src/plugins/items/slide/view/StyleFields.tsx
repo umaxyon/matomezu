@@ -1,6 +1,6 @@
 // バーに並ぶ、選んだアイテムの見た目の入力Form: 文字枠=文字色と箱（塗り・枠の色・枠の太さ・外形）、吹き出し=文字色と本体の塗り・枠の色・枠の太さ・外形、線=色・太さ・点線（直線だけ矢印）、楕円・長方形=塗り・枠の色・枠の太さ、
 // ブロック矢印=文字色・塗り・枠の色・枠の太さ・矢じり、模様=模様の種類・色・起点の隅（間隔は図の上のつまみで変える）。
-// アイテムの種類に合う物だけを出し、変えるのはコマンド slide-set（行えなければ押せない）。色は「なし」（塗りは塗らない。枠の色は枠なし）か、テーマの代表色か、好きな色
+// アイテムの種類に合う物だけを出し、変えるのはコマンド slide-setか、文字枠の箱なら slide-set-box（行えなければ押せない）。色は「なし」（塗りは塗らない。枠の色は枠なし）か、テーマの代表色か、好きな色
 import { type ReactNode, useRef } from "react"
 import { type CoreCatalog, NO_OUTERMOST } from "../../../../plugin-api"
 import { useActions, useCommand, useCoreCatalog, useMessages } from "../../../../plugin-api/ui"
