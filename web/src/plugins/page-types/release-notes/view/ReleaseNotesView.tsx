@@ -17,6 +17,7 @@ import {
   RecordOpenButton,
   TicketStubIcon,
   useAnchorRef,
+  useAnchorsScroll,
 } from "../../../base/ui"
 import { kit } from "../kit"
 import { notesReadsOf, type ReleaseNoteLine, releaseNoteDaysOf } from "../lines"
@@ -30,12 +31,13 @@ export function ReleaseNotesView() {
   const catalog = useCoreCatalog()
   const read = useRecordReader(entry === NO_BACKYARD_ENTRY ? NO_READS : notesReadsOf(catalog, entry))
   const t = useMessages(kit)
+  const scroll = useAnchorsScroll() // 中の物の伝言や印を、スクロールで見えている所だけに出す
   const days = useMemo(
     () => (entry === NO_BACKYARD_ENTRY ? [] : releaseNoteDaysOf(catalog, entry, read)),
     [entry, catalog, read],
   )
   return (
-    <div className={styles.notes}>
+    <div ref={scroll} className={styles.notes}>
       <div className={styles.column}>
         {days.length === 0 ? <p className={styles.empty}>{t("No lines yet")}</p> : null}
         {days.map(day => (

@@ -146,6 +146,48 @@ func TestCleanSVG(t *testing.T) {
 	}
 }
 
+// 外へ読みに行く CSS は、エスケープや、文字列で場所を渡す関数で書いても残さない。中だけを指す物とふつうのエスケープは残す
+func TestSafeCSS(t *testing.T) {
+	t.Parallel()
+	for _, v := range []string{
+		"fill:url(http://x/a)", "@import 'a.css'", `fill:u\72l(http://x/a)`, `fill:\000075 rl(http://x/a)`, `fill:\U\R\L(http://x/a)`,
+		`@\69mport 'a.css'`, "@\\69\r\nmport 'a.css'", `background:image-set("http://x/a" 1x)`, `background:-webkit-image-set("http://x/a" 1x)`,
+		`background:image\2dset("http://x/a" 1x)`, `background:image("http://x/a")`, `fill:src("http://x/a")`, `fill:url("'#a")`, `fill:url(\"#a)`,
+	} {
+		if safeCSS(v) {
+			t.Errorf("kept: %s", v)
+		}
+	}
+	for _, v := range []string{
+		"fill:url(#a)", `fill:URL( "#a" )`, "fill:url('#a');stroke:url(#b)", `.\31 0{fill:red}`, `.w-1\/2{width:50%}`,
+		`font-family:"\6e38\30b4"`, `content:"\201c"`, "font-family:a\\", "@font-face{src:local(a)}",
+	} {
+		if !safeCSS(v) {
+			t.Errorf("dropped: %s", v)
+		}
+	}
+}
+
+// style の中が、コメント・CDATA・落とす要素・残す要素で分かれていても、つないだ形で確かめる
+func TestCleanSVGStyleInPieces(t *testing.T) {
+	t.Parallel()
+	svg := func(style string) []byte {
+		return []byte(`<svg xmlns="http://www.w3.org/2000/svg"><style>` + style + `</style></svg>`)
+	}
+	for _, style := range []string{
+		"@im<!-- -->port 'a.css';", "@im<![CDATA[port 'a.css';]]>", "@im<?a b?>port 'a.css';", "@im<script/>port 'a.css';",
+		"@im<g/>port 'a.css';", "@im<style>a</style>port 'a.css';", `a{fill:u\7<!-- -->2l(http://x/a)}`,
+	} {
+		if out, _, _, ok := cleanSVG(svg(style)); ok {
+			t.Errorf("%s: kept as %s", style, out)
+		}
+	}
+	want := `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><style>a{fill:url(#b)}</style></svg>`
+	if out, _, _, ok := cleanSVG(svg("a{fill:u<!-- -->rl(#b)}")); !ok || string(out) != want {
+		t.Errorf("got %s (%v)\nwant %s", out, ok, want)
+	}
+}
+
 func TestServeAsset(t *testing.T) {
 	t.Parallel()
 	_, s := hubAt(t, filepath.Join(t.TempDir(), "data.db"))

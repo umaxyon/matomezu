@@ -16,7 +16,7 @@ import {
   useResetPluginState,
   useUpdatePluginState,
 } from "../../../plugin-api/ui"
-import { GearIcon, IconButton, TitledArea, useControlCenterMaximize } from "../../base/ui"
+import { GearIcon, IconButton, TitledArea, useAnchorsScroll, useControlCenterMaximize } from "../../base/ui"
 import { WORKROOM_SUBJECT } from "../by"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
@@ -44,6 +44,7 @@ import { WORKFLOW_VIEW } from "./slots"
 import styles from "./TaskboardView.module.css"
 import { useBoardPhases } from "./useBoardPhases"
 import { useBoardSettings } from "./useBoardSettings"
+import { useMaximizeMotion } from "./useMaximizeMotion"
 
 export function TaskboardView() {
   const t = useMessages(kit)
@@ -91,17 +92,20 @@ export function TaskboardView() {
   const maximized = maximizedAmong(maximizedNow, shownIds)
   useControlCenterMaximize(maximized !== NO_STATE)
   const rendered = ordered.filter(p => p.id in phases)
+  const motion = useMaximizeMotion(maximized, rendered.length > 1)
   const openSettings = useOpenProjectSettings()
   const tour = useTaskboardTourRefs(shownIds[0], storiesOf(stories, shownIds[0] ?? ""))
   const whole = tour.whole
   const tourSettings = useTourSettings(openSettings)
+  const scroll = useAnchorsScroll() // カードの伝言や印を、画面の縦のスクロールで見えている所だけに出す
   const tourRoot = useCallback(
     (el: HTMLDivElement | null) => {
       setRoot(el)
       whole(el)
       tourSettings(el)
+      scroll(el)
     },
-    [whole, tourSettings],
+    [whole, tourSettings, scroll],
   )
   // 最大化しているレーンが、見せているボードに出なくなったら（絞りを外して未分類が消えた・設定でレーンを消したなど）、レーンの最大化を解く
   const maxBoardLanes = lanesOfMaxBoard(maximized, rendered, shownBoards, stories, tickets, filter)
@@ -208,6 +212,7 @@ export function TaskboardView() {
                       workrooms={workrooms}
                       stories={projectStories}
                       laneMax={laneMax}
+                      motion={motion}
                       onToggleMaximize={lane => updateMaximized(now => toggleLane(now, project.id, lane))}
                     />
                   )

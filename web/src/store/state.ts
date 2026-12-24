@@ -138,6 +138,7 @@ export interface ParticipantLive {
   readonly stalled?: true
   readonly waitingWakes?: number
   readonly askingPermission?: true
+  readonly workingUnreached?: true // 起こす知らせの通り道が切れたまま、ターンの途中か（常駐が決める。そうでなければ持たない）
 }
 
 // 呼び出しの記録に、その値が無い（読む呼び出しでない・断られていない など）

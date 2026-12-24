@@ -1101,6 +1101,7 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Corner": "角落",
   "@matomezu/base:Things at the corner": "角落的項目",
   "@matomezu/base:Show the {n} things at the corner": "顯示角落的 {n} 個項目",
+  "@matomezu/base:Show the nearest of {n} hidden things": "顯示 {n} 個隱藏項目中最近的一個",
   "@matomezu/base:Stage top row": "舞台上列",
   "@matomezu/base:Stage bottom row": "舞台下列",
   "@matomezu/base:Stage side": "舞台側邊",

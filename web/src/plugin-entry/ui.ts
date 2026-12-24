@@ -388,6 +388,7 @@ export {
   useWindowTitle,
   useWorkerBook,
   useWorkerBookAsks,
+  useWorkingUnreached,
   useWorkroomActions,
   useWorkroomRows,
   useWorkroomWorkerBook,

@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"github.com/umaxyon/matomezu/internal/privatefile"
 )
 
 // BackupEntry はフォルダの中のバックアップ 1 つ
@@ -91,6 +93,9 @@ func ListBackups(dir string) ([]BackupEntry, error) {
 	return out, nil
 }
 
+// partSuffix は、写している途中のバックアップのファイル名（頭に . ）の終わり
+const partSuffix = ".part"
+
 // TakeBackup は、store の今のデータを、きっかけ kind のバックアップとして dir に取る（写し終えるまでは別の名前で書き、終えてから名前を付ける）
 func TakeBackup(store Storage, dir, kind string, now time.Time) (BackupEntry, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -106,7 +111,7 @@ func TakeBackup(store Storage, dir, kind string, now time.Time) (BackupEntry, er
 	if mark != nil {
 		p = mark.point()
 	}
-	tmp := filepath.Join(dir, "."+name+".part")
+	tmp := filepath.Join(dir, "."+name+partSuffix)
 	os.Remove(tmp)
 	if err := store.BackupTo(tmp); err != nil {
 		os.Remove(tmp)
@@ -174,7 +179,7 @@ func RestoreData(dataPath, dir, src string, now time.Time) (string, error) {
 		before = filepath.Join(dir, BackupName(BackupBeforeRestore, now, formOrZero(dataPath)))
 		if err := CopyData(dataPath, before); err != nil {
 			os.Remove(before)
-			if err := copyBackupFile(dataPath, before); err != nil {
+			if err := copyBackupPrivately(dataPath, before); err != nil {
 				return "", fmt.Errorf("back up the data before restoring: %w", err)
 			}
 		}
@@ -210,6 +215,18 @@ func formOrZero(path string) int {
 		return 0
 	}
 	return form
+}
+
+// copyBackupPrivately は、ファイル src をそのまま、本人だけの新しいファイル dst へ写す。写せなければ dst を残さない
+func copyBackupPrivately(src, dst string) error {
+	if err := privatefile.Create(dst); err != nil {
+		return err
+	}
+	if err := copyBackupFile(src, dst); err != nil {
+		os.Remove(dst)
+		return err
+	}
+	return nil
 }
 
 func copyBackupFile(src, dst string) error {

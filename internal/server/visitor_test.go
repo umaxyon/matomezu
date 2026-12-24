@@ -2,9 +2,11 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -100,7 +102,7 @@ func TestAVisitorWindowIsNotAWindow(t *testing.T) {
 	}
 	h.mu.Lock()
 	h.pendingChangedHeld()
-	h.broadcastAll("touched", map[string]any{})
+	h.broadcastVisitors("touched", map[string]any{})
 	h.mu.Unlock()
 	if e := <-v.ch; e.name != "touched" {
 		t.Errorf("a visitor window got %s", e.name)
@@ -154,7 +156,7 @@ func TestAVisitorReadsOnlyWhatVisitorsSee(t *testing.T) {
 	}
 	user, seen := read(nil), read(visitor)
 	for k := range seen {
-		if !slices.Contains(visitorDataKeys, k) {
+		if !slices.Contains([]string{"pages", "folders", "settings", "annotations", "recordAnnotations", "bookAnnotations", "records", "counters", "plugins", "enabledPlugins", "pluginClosures", "touched", "unreadableBooks"}, k) {
 			t.Errorf("a visitor reads %s", k)
 		}
 	}
@@ -187,7 +189,48 @@ func TestAVisitorReadsOnlyWhatVisitorsSee(t *testing.T) {
 	}
 }
 
-// ビジターの窓には、全部の窓への知らせ（参加者の様子など）は届かず、ビジターの窓にも見せる物の知らせ（broadcastAll）だけが届く
+// ビジターの窓に渡す追加プラグインは、有効の物の、画面を組むのに要る物だけ（利用者の窓には、どの物も、インストール元も渡す）
+func TestAVisitorReadsOnlyWhatDrawsThePlugins(t *testing.T) {
+	t.Parallel()
+	p := NewScreenCookies(nil, nil)
+	s, hub := newServerOn(t, Options{Cookies: p}, joinStore(t))
+	on, off := copyDir(t, ex2Dir, func(_, text string) string { return text }), copyDir(t, "../../test/added-plugins/ex3", func(_, text string) string { return text })
+	installAt(t, s, on)
+	if _, err := hub.InstallPlugin(pathSource(off), false); err != nil {
+		t.Fatal(err)
+	}
+	if got := pluginStates(hub); len(got) != 2 || !got["ex2"] || got["ex3"] {
+		t.Fatalf("plugins on = %v", got)
+	}
+	code, _ := p.NewBrowserCode()
+	secret, _ := p.RedeemBrowserCode(code, Visit{})
+	_, user := send(t, "GET", s.URL+"/api/data", "", nil)
+	status, body := send(t, "GET", s.URL+"/api/data", "", map[string]string{"Cookie": strings.Split(testCookie(s.URL), "=")[0] + "=" + secret})
+	var seen struct {
+		Plugins        []map[string]any    `json:"plugins"`
+		PluginClosures map[string][]string `json:"pluginClosures"`
+	}
+	if status != 200 || json.Unmarshal([]byte(body), &seen) != nil {
+		t.Fatalf("data = %d %s", status, body)
+	}
+	for _, text := range []string{filepath.Base(filepath.Dir(on)), "ex3"} {
+		if !strings.Contains(user, text) {
+			t.Fatalf("the user's data has no %q; the test reads nothing hidden", text)
+		}
+		if strings.Contains(body, text) {
+			t.Errorf("a visitor's data has %q", text)
+		}
+	}
+	_, version := hub.Plugins()
+	if want := []map[string]any{{"id": "ex2", "version": "1.0.0", "title": "Example 2", "ui": fmt.Sprintf("api/plugins/ex2/ui.js?v=%d", version)}}; !reflect.DeepEqual(seen.Plugins, want) {
+		t.Errorf("plugins for a visitor = %v, want %v", seen.Plugins, want)
+	}
+	if want := map[string][]string{"ex2": {}}; !reflect.DeepEqual(seen.PluginClosures, want) {
+		t.Errorf("closures for a visitor = %#v, want %#v", seen.PluginClosures, want)
+	}
+}
+
+// ビジターの窓には、全部の窓への知らせ（参加者の様子など）は届かず、ビジターの窓にも見せる物の知らせ（broadcastVisitors）だけが届く
 func TestAVisitorWindowGetsOnlyWhatVisitorsSee(t *testing.T) {
 	t.Parallel()
 	h := emptyHub(t)
@@ -196,7 +239,7 @@ func TestAVisitorWindowGetsOnlyWhatVisitorsSee(t *testing.T) {
 	<-v.ch // hello
 	h.mu.Lock()
 	h.broadcast("participant-calls", map[string]any{})
-	h.broadcastAll("touched", map[string]any{})
+	h.broadcastVisitors("touched", map[string]any{})
 	// 見せる物の無い知らせは送らない
 	h.broadcastChanged(map[string]any{"pages": []map[string]any{}, "window": "c1",
 		"records": []map[string]any{{"subject": "@matomezu/base:mail", "id": "m", "record": json.RawMessage(`{}`)}}})
@@ -213,6 +256,44 @@ func TestAVisitorWindowGetsOnlyWhatVisitorsSee(t *testing.T) {
 	}
 	if _, ok := changed["window"]; ok || string(changed["records"]) != "[]" || string(changed["counters"]) != "{}" {
 		t.Errorf("changed for a visitor = %s", e.data)
+	}
+}
+
+// プラグインの変わりの知らせは、利用者の窓には移した物なども届き、ビジターの窓には版だけが届く
+func TestAVisitorWindowIsToldOnlyThatThePluginsChanged(t *testing.T) {
+	t.Parallel()
+	store := joinStore(t)
+	putBook(t, store, `{"id":"flow","title":"F","lineup":[{"kind":"page","id":"fp","type":"ex2:flow","title":"P","paper":"@matomezu/base:a4","orientation":"landscape","items":[]}]}`)
+	h, err := NewHub(store, testEngine(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.SetPluginsDir(filepath.Join(t.TempDir(), "plugins"))
+	if _, err := h.InstallPlugin(pathSource(ex2Dir), false); err != nil {
+		t.Fatal(err)
+	}
+	user := h.Join("k")
+	visitor := h.JoinVisitor("k")
+	cleanup(t, func() { h.Leave(user.conn); h.Leave(visitor) })
+	told := func(ch <-chan event) string {
+		for {
+			select {
+			case e := <-ch:
+				if e.name == "plugins" {
+					return string(e.data)
+				}
+			case <-time.After(10 * time.Second):
+				t.Fatal("no plugins notice came")
+			}
+		}
+	}
+	enablePlugins(t, h, `["ex2"]`)
+	if got := told(user.ch); !strings.Contains(got, `"returned":1`) {
+		t.Errorf("the user's window is told %s", got)
+	}
+	_, version := h.Plugins()
+	if got, want := told(visitor.ch), fmt.Sprintf(`{"version":%d}`, version); got != want {
+		t.Errorf("a visitor window is told %s, want %s", got, want)
 	}
 }
 
@@ -322,7 +403,7 @@ func TestAVisitorDoesNotSeeTheInsideOfAnUnshownBackyard(t *testing.T) {
 		"pages": pages, "folders": folders,
 		"annotations": map[string]json.RawMessage{"hidden-page": json.RawMessage(`[]`), "shown-page": json.RawMessage(`[]`)},
 		"touched":     map[string]string{"hidden-book": "t", "shown-book": "t"},
-	}, visitorDataKeys)
+	}, visitorData)
 	h.broadcastChanged(map[string]any{
 		"pages": []map[string]any{
 			{"id": "hidden-page", "page": json.RawMessage(`{}`), "version": 2},
@@ -478,7 +559,7 @@ func TestAVisitorDoesNotSeeTheTrashNorWhatLeftAnUnshownPlace(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, folders := h.tables()
-	data, _ := json.Marshal(h.forVisitor(map[string]any{"folders": folders}, visitorDataKeys))
+	data, _ := json.Marshal(h.forVisitor(map[string]any{"folders": folders}, visitorData))
 	for _, hidden := range []string{"secret-book", "thrown-book", "lost-book", "lost-thrown", "hidden-yard", `"id":"` + storage.TrashID} {
 		if strings.Contains(string(data), hidden) {
 			t.Errorf("a visitor window got %s: %s", hidden, data)
@@ -520,7 +601,7 @@ func TestAVisitorWindowLosesATrashedBookAndGetsItBack(t *testing.T) {
 		}
 	}
 	pages, folders := hub.tables()
-	hub.forVisitor(map[string]any{"pages": pages, "folders": folders}, visitorDataKeys)               // 窓が読み物を読んだ
+	hub.forVisitor(map[string]any{"pages": pages, "folders": folders}, visitorData)                   // 窓が読み物を読んだ
 	notes := map[string]json.RawMessage{"p1": hub.annotations["p1"], "b1": hub.bookAnnotations["b1"]} // 窓が持つアノテーション（画面と同じく、届いた並びで入れ替える。行が消えても残る）
 	hub.mu.Unlock()
 	if len(inside) == 0 {
@@ -712,7 +793,7 @@ func TestAVisitorSeesOnlyTheAnnotationsShownToVisitors(t *testing.T) {
 	<-v.ch // hello
 	list := json.RawMessage(`[{"id":"a1","annotation":"@matomezu/base:note","anchors":[],"props":{}},{"id":"a2","annotation":"@someone/else:secret","anchors":[],"props":{}}]`)
 	h.mu.Lock()
-	data := h.forVisitor(map[string]any{"annotations": map[string]json.RawMessage{"p": list}}, visitorDataKeys)
+	data := h.forVisitor(map[string]any{"annotations": map[string]json.RawMessage{"p": list}}, visitorData)
 	h.broadcastAnnotations("p", list)
 	h.mu.Unlock()
 	shown, _ := data["annotations"].(map[string]json.RawMessage)
