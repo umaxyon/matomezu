@@ -25,7 +25,13 @@ import { useAddressees } from "./addressees"
 import { usePackAttachment } from "./hooks"
 import { LETTER_BODY_MAX, LETTER_IMAGES_MAX, LETTER_TITLE_MAX } from "./mail"
 import styles from "./OutboxLetterWrite.module.css"
-import { OUTBOX_LETTER, OUTBOX_LETTER_KEEP, OUTBOX_LETTER_SEND, type OutboxLetter } from "./outbox-letter"
+import {
+  OUTBOX_LETTER,
+  OUTBOX_LETTER_KEEP,
+  OUTBOX_LETTER_SEND,
+  type OutboxLetter,
+  sameLetterContents,
+} from "./outbox-letter"
 import { LETTER_WRITE_ON } from "./write-commands"
 
 const AVATAR = 18
@@ -108,11 +114,7 @@ export function OutboxLetterWriteDialog({
     const addressee = to === NO_CHOICE ? undefined : to
     const unchanged =
       draft !== undefined &&
-      draft.addressee === addressee &&
-      draft.title === title.trim() &&
-      draft.body === body &&
-      (draft.images ?? []).join() === images.join() &&
-      draft.attachment?.file === attachment?.file
+      sameLetterContents(draft, { addressee, title: title.trim(), body, images: [...images], attachment })
     if (!written || unchanged) return { ok: true, ...(draft ? { id: draft.id } : {}) } as const
     const kept = perform(
       OUTBOX_LETTER_KEEP.id,

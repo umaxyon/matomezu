@@ -79,7 +79,7 @@ func TestJoinRulesAndAdeWorkspace(t *testing.T) {
 	var reply struct {
 		Rules string `json:"rules"`
 	}
-	if err := json.Unmarshal([]byte(rules), &reply); err != nil || !strings.Contains(reply.Rules, "matomezu open") {
+	if err := json.Unmarshal([]byte(rules), &reply); err != nil || !strings.Contains(reply.Rules, "matomezu open") || !strings.Contains(reply.Rules, "Do not start an MCP server yourself") {
 		t.Fatalf("join rules = %s", rules)
 	}
 	if rows := table(t, s.URL); len(rows) != 0 {
