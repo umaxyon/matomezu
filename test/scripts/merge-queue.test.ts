@@ -172,6 +172,8 @@ test("表のファイルを、テストが流すコードが読まない", () =>
   }
   expect([...found].sort()).toEqual(
     [
+      // Grok Build のアプリに入れるプラグインのスキル
+      "clients/grok/desktop/install_test.go SKILL.md",
       // README.md はディレクトリ図のテストの中の名前
       "e2e/dir.spec.ts README.md",
       "test/plugins/page-types/dir/dir-edit.test.ts README.md",
