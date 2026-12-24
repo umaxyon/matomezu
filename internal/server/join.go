@@ -107,13 +107,16 @@ type participantLive struct {
 	WaitingWakes  int               `json:"waitingWakes,omitempty"` // 未配達のメッセージ（AI 未達）の数（waiting_wakes.go。0 は省く）
 	// AskingPermission は、AI のプログラムがツールの使用の許可を利用者に求めていて、利用者がまだ答えていない（stall.go の askingTools）
 	AskingPermission bool `json:"askingPermission,omitempty"`
+	// WorkingUnreached は、起こす知らせの通り道が切れたまま、ターンの途中か（stall.go の workingUnreachedLocked）
+	WorkingUnreached bool `json:"workingUnreached,omitempty"`
 }
 
 // equal は、様子 l と o が同じか（RefreshModes は並びで比べる。項目を足したら、ここにも足す）
 func (l participantLive) equal(o participantLive) bool {
 	return l.Model == o.Model && l.Effort == o.Effort && l.Branch == o.Branch && l.Wake == o.Wake && l.ContextUse == o.ContextUse &&
 		slices.Equal(l.RefreshModes, o.RefreshModes) && l.PendingUpdate == o.PendingUpdate && l.Stalled == o.Stalled &&
-		l.WaitingWakes == o.WaitingWakes && l.AskingPermission == o.AskingPermission
+		l.WaitingWakes == o.WaitingWakes && l.AskingPermission == o.AskingPermission &&
+		l.WorkingUnreached == o.WorkingUnreached
 }
 
 // isZero は、知らせる様子が何も無いか
@@ -132,6 +135,7 @@ func (h *Hub) liveLocked(id string) participantLive {
 	l.RefreshModes = h.refreshModesLocked(id)
 	l.Stalled = h.stalledLocked(id)
 	l.AskingPermission = h.askingPermissionLocked(id)
+	l.WorkingUnreached = h.workingUnreachedLocked(id, l.Wake)
 	l.WaitingWakes = h.waitingWakesLocked(id, now, h.joinedParticipantsHeld())
 	return l
 }

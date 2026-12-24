@@ -22,6 +22,7 @@
 }
 .zzz,
 .ended,
+.unreached,
 .idle {
   position: absolute;
   top: -7px;
@@ -39,6 +40,12 @@
 .zzz > span {
   font-size: 6px;
   vertical-align: 1px;
+}
+/* ターンの途中でも起こす知らせが届かない印（鈴に斜線）は注意の色にする */
+.unreached {
+  display: inline-flex;
+  padding: 0 1px;
+  color: var(--skin-warn);
 }
 /* 会話が終わった（もう戻らない）吹き出しの × は赤くする */
 .ended {

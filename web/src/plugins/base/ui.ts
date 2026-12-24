@@ -351,6 +351,7 @@ export {
   useStalledMinutes,
   useWorkerBook,
   useWorkerBookAsks,
+  useWorkingUnreached,
   useWorkroomActions,
   useWorkroomRows,
   useWorkroomWorkerBook,
