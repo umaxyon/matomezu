@@ -12,7 +12,7 @@ import (
 )
 
 // ビジターの窓に渡す物: ビジターの窓（JoinVisitor でつないだつながり）には、見せると決めた物だけを渡す（並びに無い物は渡さない）。
-// 書庫（ページ・フォルダ）とアノテーションは、中を見せると名乗らないバックヤード（定義の shownToVisitors。定義の無い物も）の行と中の物を除いた物、プラグインは全部、
+// 書庫（ページ・フォルダ）とアノテーションは、ゴミ箱と、中を見せると名乗らないバックヤード（定義の shownToVisitors。定義の無い物も）の行と中の物を除いた物、プラグインは全部、
 // レコードは見せる種類（定義が shownToVisitors を書いた種類）だけ、
 // 利用者の設定は値を渡す項目（同じく定義が名乗る）だけ。参加者の様子・ホスト・更新・承認待ちの AI 間メッセージなどは渡さない。
 // 読み物（GET /api/data）と変わりの知らせ（changed）は、ここで削る。ほかの知らせは、broadcastAll で送る物だけがビジターの窓に届く
@@ -31,9 +31,65 @@ func (h *Hub) VisitorData(data map[string]any) map[string]any {
 }
 
 // changedForVisitor は、changed の知らせ event の、ビジターの窓に送る物（h.mu を持って呼ぶ）。
-// 隠しページになった・隠しページでなくなったページを入れているフォルダ（ブック・バインダを含む）の行も、並びを直すために添える
+// 隠しページになった・隠しページでなくなったページを入れているフォルダ（ブック・バインダを含む）の行も、並びを直すために添える。
+// 見せる所と見せない所の間を移った物の、中の物も添える（withMovedInside）
 func (h *Hub) changedForVisitor(event map[string]any) map[string]any {
-	return h.forVisitor(h.withHoldersOfFlipped(event), visitorChangedKeys)
+	return h.forVisitor(h.withMovedInside(h.withHoldersOfFlipped(event)), visitorChangedKeys)
+}
+
+// withMovedInside は、知らせ event がビジターの窓に見せない物を決める行（hidesFromVisitors）を書いた物なら、見せるかが変わった（前に渡したかと、今見せるかが違う）
+// ページとフォルダの行（見せなくなった物は、消した行）を足した物（移した知らせには、移した物の行も中の物の行も載らない）。アノテーションも添える
+// （足す物が無ければ event のまま。h.mu を持って呼ぶ）
+func (h *Hub) withMovedInside(event map[string]any) map[string]any {
+	pages, _ := event["pages"].([]map[string]any)
+	folders, _ := event["folders"].([]map[string]any)
+	if !slices.ContainsFunc(folders, func(f map[string]any) bool {
+		id, _ := f["id"].(string)
+		return hidesFromVisitors(h.folders[id].role)
+	}) {
+		return event
+	}
+	named := map[string]bool{}
+	for _, r := range slices.Concat(pages, folders) {
+		if id, ok := r["id"].(string); ok {
+			named[id] = true
+		}
+	}
+	out := maps.Clone(event)
+	annotations, bookAnnotations := map[string]json.RawMessage{}, map[string]json.RawMessage{}
+	add := func(rows []map[string]any, field, id string, r row, list json.RawMessage, notes map[string]json.RawMessage) []map[string]any {
+		sees := h.visitorSees(id)
+		if sees == h.visitorHanded[id] {
+			return rows
+		}
+		if sees && list != nil {
+			notes[id] = list
+		}
+		switch {
+		case named[id]:
+			return rows
+		case sees:
+			return append(rows, map[string]any{"id": id, field: r.body, "version": r.version})
+		}
+		return append(rows, map[string]any{"id": id, "removed": true})
+	}
+	pages, folders = slices.Clone(pages), slices.Clone(folders)
+	for _, id := range slices.Sorted(maps.Keys(h.pages)) {
+		pages = add(pages, "page", id, h.pages[id], h.annotations[id], annotations)
+	}
+	for _, id := range slices.Sorted(maps.Keys(h.folders)) {
+		folders = add(folders, "folder", id, h.folders[id].row, h.bookAnnotations[id], bookAnnotations)
+	}
+	out["pages"], out["folders"] = pages, folders
+	for k, more := range map[string]map[string]json.RawMessage{"annotations": annotations, "bookAnnotations": bookAnnotations} {
+		if len(more) == 0 {
+			continue
+		}
+		written, _ := event[k].(map[string]json.RawMessage)
+		maps.Copy(more, written) // この書き込みで変わった並びが勝つ
+		out[k] = more
+	}
+	return out
 }
 
 // withHoldersOfFlipped は、知らせ event に、ビジターの窓に見せるかが変わるページ（前に渡したかと、今見せるかが違う物）を入れているフォルダの行を足した物
@@ -109,9 +165,10 @@ func hidesFromVisitors(role string) bool {
 }
 
 // loadVisitorShown は、ビジターの窓に見せない書庫の id と見せるアノテーションの種類を、一番上のフォルダの行と今の機能台帳から決め直す
-// （決められなければ、どのバックヤード・ゴミ箱・読めない物のフォルダの中も、どのアノテーションも見せない。h.mu を持って呼ぶ）
+// （決められなければ、どのバックヤード・ゴミ箱・読めない物のフォルダの中も、どのアノテーションも見せない）。
+// 見せてよいと覚えたアセットも忘れる（見せない所へ移った物だけが指すアセットを返さない。h.mu を持って呼ぶ）
 func (h *Hub) loadVisitorShown() error {
-	h.visitorHidden, h.visitorAnnotationKinds = nil, map[string]bool{}
+	h.visitorHidden, h.visitorAnnotationKinds, h.visitorAssets = nil, map[string]bool{}, nil
 	rows := []json.RawMessage{}
 	for _, id := range slices.Sorted(maps.Keys(h.folders)) {
 		if f := h.folders[id]; hidesFromVisitors(f.role) {
@@ -165,7 +222,7 @@ func (h *Hub) broadcastAllAbout(id, name string, v any) {
 
 // visitorRows は、ページかフォルダの行（読み物の storage.Page・storage.Folder の並びか、知らせの {id, page か folder, version} の並び）の、ビジターの窓に渡す物。
 // 見せない行は除く。ただし、前にビジターの窓に渡した行（visitorHanded）が見せない所へ移ったか消えたなら、消した知らせにする（窓から消える）。
-// ゴミ箱と読めない物のフォルダの行は、並びから見せない物を除く（ほかの形なら nil。h.mu を持って呼ぶ）
+// 読めない物のフォルダの行は、並びから見せない物を除く（ほかの形なら nil。h.mu を持って呼ぶ）
 func (h *Hub) visitorRows(v any) any {
 	switch rows := v.(type) {
 	case []storage.Page:
@@ -197,7 +254,7 @@ func (h *Hub) visitorRows(v any) any {
 				out = append(out, r)
 			case h.visitorHanded[id]:
 				delete(h.visitorHanded, id)
-				out = append(out, map[string]any{"id": id, "removed": true, "version": r["version"]})
+				out = append(out, map[string]any{"id": id, "removed": true}) // 消した物に版は無い（rowNotice と同じ形）
 			}
 		}
 		return out
@@ -205,10 +262,10 @@ func (h *Hub) visitorRows(v any) any {
 	return nil
 }
 
-// visitorLineup は、フォルダの行 body の、並びから見せない物を除いた行: ゴミ箱と読めない物のフォルダは見せない物の全部、ほかの役は見せないページ（隠しページ）を除く（読めない行はそのまま。h.mu を持って呼ぶ）
+// visitorLineup は、フォルダの行 body の、並びから見せない物を除いた行: バックヤードと読めない物のフォルダは見せない物の全部、ほかの役は見せないページ（隠しページ）を除く（読めない行はそのまま。h.mu を持って呼ぶ）
 func (h *Hub) visitorLineup(body json.RawMessage) json.RawMessage {
 	role := storage.RoleOf(body)
-	every := role == storage.RoleBackyard || role == storage.RoleTrash || role == storage.RoleUnreadable
+	every := hidesFromVisitors(role)
 	var fields map[string]json.RawMessage
 	var lineup []json.RawMessage
 	if json.Unmarshal(body, &fields) != nil || json.Unmarshal(fields["lineup"], &lineup) != nil {
@@ -399,7 +456,7 @@ func (h *Hub) visitorCounters(v any) any {
 }
 
 // VisitorSeesAsset は、アセット id を、ビジターに返してよいか: ビジターの窓に見せるどれかのページか、値を渡す設定の項目か、見せる種類のレコードが指すか。
-// 一度返してよいと分かった id は覚える（ビジターはもう見た物なので、指す物が消えても返す）。覚えていない id のときだけ数え直す
+// 一度返してよいと分かった id は覚え、覚えていない id のときだけ数え直す（指す物を完全に消しても返す。見せない物を決め直すと忘れる: loadVisitorShown）
 func (h *Hub) VisitorSeesAsset(id string) (bool, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
