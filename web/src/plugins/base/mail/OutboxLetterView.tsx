@@ -1,5 +1,5 @@
 // 郵便箱の画面の「送信箱」タブの中身: 左に、利用者がペアリングしたホストの利用者へ書いたレターの行（新しい順。受け手・題・時刻と、状態「送った」「下書き」）、
-// 右に、選んだレターの受け手・題・本文・画像と、下書きなら届かなかった訳と［直して送る］（書くダイアログを開く）、［消す］（確かめてから）。
+// 右に、選んだレターの受け手・題・本文・画像と、下書きなら届かなかった訳と［直して送る］（書くダイアログを開く。届いたか分からない物には、同じ中身のまま送る［もう一度送る］も）、［消す］（確かめてから）。
 // 選んでいるレターは、郵便箱の画面の選んでいる郵便と同じプラグイン状態（送信箱に無い id なら、選んでいないのと同じ）
 import { useState } from "react"
 import { useShallow } from "zustand/react/shallow"
@@ -26,6 +26,7 @@ import {
   OUTBOX_LETTER,
   OUTBOX_LETTER_KEEP,
   OUTBOX_LETTER_REMOVE,
+  OUTBOX_LETTER_SEND,
   type OutboxLetter,
   outboxInOrder,
 } from "./outbox-letter"
@@ -44,6 +45,7 @@ const UNDELIVERED_TEXT = {
   "no-window": "Could not reach that host",
   refused: "That host refused it",
   "not-accepted": "That host refused it",
+  "no-answer": "That host did not answer",
 } as const
 const undeliveredText = (reason: string) =>
   reason in UNDELIVERED_TEXT ? UNDELIVERED_TEXT[reason as keyof typeof UNDELIVERED_TEXT] : undefined
@@ -112,6 +114,27 @@ function LetterReader({ letter }: { letter: OutboxLetter }) {
   const why = letter.undelivered ? undeliveredText(letter.undelivered) : undefined
   const removable = useAllowedOn(OUTBOX_LETTER_REMOVE.id, {}, { record: letter.id }).ok
   const fixable = useAllowedOn(OUTBOX_LETTER_KEEP.id, { title: PROBE_ARG, body: PROBE_ARG }, { record: letter.id }).ok
+  // 届いたか分からない下書きを、同じ中身のまま送り直す引数（送り先が無ければ undefined）
+  const again =
+    letter.state === "draft" && letter.unanswered && letter.addressee
+      ? {
+          addressee: letter.addressee,
+          title: letter.title,
+          body: letter.body,
+          ...(letter.images ? { images: letter.images } : {}),
+          ...(letter.attachment ? { attachment: letter.attachment } : {}),
+        }
+      : undefined
+  const sendable = useAllowedOn(
+    OUTBOX_LETTER_SEND.id,
+    { addressee: PROBE_ARG, title: PROBE_ARG, body: PROBE_ARG },
+    { record: letter.id },
+  ).ok
+  const sendAgain = () => {
+    if (!again) return
+    const done = perform(OUTBOX_LETTER_SEND.id, again, { record: letter.id })
+    if (!done.ok) showToast(refusalToast(catalog, done, kit.message("Could not send the letter")))
+  }
   const remove = () => {
     setAsking(false)
     const done = perform(OUTBOX_LETTER_REMOVE.id, {}, { record: letter.id })
@@ -135,7 +158,11 @@ function LetterReader({ letter }: { letter: OutboxLetter }) {
       <div className={styles.actions}>
         {letter.state === "draft" && (
           <p className={own.gone}>
-            {letter.undelivered ? t("It did not arrive") : t("Not sent yet")}
+            {letter.unanswered
+              ? t("It may have arrived")
+              : letter.undelivered
+                ? t("It did not arrive")
+                : t("Not sent yet")}
             {why && (
               <>
                 <br />
@@ -145,9 +172,14 @@ function LetterReader({ letter }: { letter: OutboxLetter }) {
           </p>
         )}
         <div className={own.buttons}>
+          {again && (
+            <ActionButton primary disabled={!sendable || !to?.sendable} onClick={sendAgain}>
+              {t("Send again")}
+            </ActionButton>
+          )}
           {letter.state === "draft" && (
             <ActionButton
-              primary
+              primary={!again}
               disabled={!fixable}
               onClick={() => openDialog(OUTBOX_LETTER_WRITE_DIALOG.id, { draft: letter.id })}
             >
