@@ -85,7 +85,7 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 - An older version than the installed one is refused without `--downgrade`.
 - An npm package must have the plugin's `id` as its `name` and the plugin's `version` as its `version`. Its dependencies are not installed for you, and no script in it runs.
 - `matomezu uninstall-plugin <id>` removes it, with its annotations.
-- If the screen cannot assemble an enabled plugin, the user's window turns it off and opens again, and the plugin's row in the settings tells that it could not be turned on (the reason is in the warnings the AI reads). A visitor's window stops on the startup error screen instead.
+- If the screen cannot assemble an enabled plugin, the user's window turns it off and opens again, and the plugin's row in the settings tells that it could not be turned on (the reason is in the warnings: the AI reads them, and the user sees them in the Execution log while it is on in the Plugins settings). A visitor's window stops on the startup error screen instead.
 - If a plugin breaks the screen, `matomezu list-plugins` lists the installed plugins, `matomezu disable-plugin <id>` turns one off (turn it on again in the settings), and `matomezu reset-ui-mapping` puts the screen's parts back to the default arrangement (the parts you moved or hid are put back too). Run them yourself in a terminal: they refuse when an AI program runs them.
 - To give the plugin to others, `matomezu pack-plugin <folder>` writes a zip they install in the settings or with install-plugin. Use install-plugin with the folder while you make it.
 

@@ -6,6 +6,35 @@ import type { IfOff } from "../core/library-settle"
 // 新しい版の確かめの結果: state は unchecked（まだ）・current（今の版が一番新しい）・newer（新しい版 latest がある）・dev（開発の版なので確かめない）。
 // checkedAt は最後に聞けた時刻（ISO 8601 の UTC）。
 // run は画面から版を上げる様子: ready（上げられる）・running（上げている）・failed（上げられなかったか、上げる途中でできなかった事がある。もう一度上げられる）。無ければ、画面から上げられない
+// 実行ログ（常駐の developer_log.go の DeveloperLog）: on は設定が入か、epoch は消すたびに変わる番号、calls は呼び出し（古い順）、warnings は今の warning。
+// 呼び出しの workroom は呼んだときのワークルームの名前、at は並べて頼んだアクションのうち断られた物の番号、permission は止めた認可ステップの id、
+// args は断られた・失敗したアクションの引数の文（argsCut なら長いので途中まで）。無いフィールドは、その事が無い
+export interface DeveloperLogCall {
+  seq: number
+  time: string
+  tool: string
+  read?: string | undefined
+  actions: readonly { action: string; on?: Readonly<Record<string, unknown>> | undefined }[]
+  outcome: "ok" | "refused" | "failed"
+  reason?: string | undefined
+  detail?: string | undefined
+  at?: number | undefined
+  workroom?: string | undefined
+  permission?: string | undefined
+  args?: string | undefined
+  argsCut?: boolean | undefined
+}
+export interface DeveloperLogWarning {
+  code: string
+  plugin: string
+  text: string
+}
+export interface DeveloperLog {
+  on: boolean
+  epoch: number
+  calls: readonly DeveloperLogCall[]
+  warnings: readonly DeveloperLogWarning[]
+}
 // バックアップの一覧と設定（常駐の backup.go の BackupList）: database は常駐が使う データベースの接続文字列（パスワードは伏せた物）、daily は毎日取るか、keep は残す数（毎日の分と今すぐ取った分）、dir は今の置き場、
 // defaultDir は既定の置き場。entries は今の置き場のバックアップ（新しい順）: name は常駐がリストアする物を見分ける名前、kind は取ったきっかけ、
 // at は取った時刻（ISO 8601）、size はバイト数、newer はこの版より新しい版のデータの形（リストアできない）。

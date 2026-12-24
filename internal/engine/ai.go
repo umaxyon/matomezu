@@ -82,7 +82,7 @@ func (e *Engine) AIBackgroundIDs(page json.RawMessage) (ids []string, ok bool, e
 
 // WarningLines は、窓が見つけて送ってきた warning（{code, plugin, params} の並び）を、warning の表の 1 行ずつにする。
 // 表に無い番号・形の合わないものは捨てる（窓が作った文は使わない）
-func (e *Engine) WarningLines(warnings json.RawMessage) (out []string, err error) {
+func (e *Engine) WarningLines(warnings json.RawMessage) (out []Warning, err error) {
 	defer e.lock(&err)()
 	if err := json.Unmarshal([]byte(e.lines(string(warnings))), &out); err != nil {
 		return nil, err

@@ -16,6 +16,8 @@ export const KO_CONTROL_CENTER = {
   "@matomezu/control-center:Show mailbox": "우편함 표시",
   "@matomezu/control-center:Show library": "서재 표시",
   "@matomezu/control-center:Show projects": "프로젝트 표시",
+  "@matomezu/control-center:Execution log": "실행 로그",
+  "@matomezu/control-center:Show execution log": "실행 로그 표시",
   "@matomezu/control-center:Open mailbox in control center": "컨트롤 센터에서 우편함 열기",
   "@matomezu/control-center:Open library in control center": "컨트롤 센터에서 서재 열기",
   "@matomezu/control-center:Open projects in control center": "컨트롤 센터에서 프로젝트 열기",

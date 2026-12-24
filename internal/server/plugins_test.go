@@ -44,8 +44,8 @@ func TestPluginsGivenAtTheStartAreInTheFirstChecks(t *testing.T) {
 		var out []string
 		for _, lines := range h.recordLines {
 			for _, line := range lines {
-				if strings.HasPrefix(line, "W024") {
-					out = append(out, line)
+				if strings.HasPrefix(line.String(), "W024") {
+					out = append(out, line.String())
 				}
 			}
 		}

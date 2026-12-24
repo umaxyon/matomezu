@@ -78,6 +78,11 @@ const store = createMatomezu({
     configure: settings => client.configureBackups(settings),
     restore: name => client.restoreBackup(name),
   },
+  developerLogHost: {
+    read: (epoch, after) => client.developerLog(epoch, after),
+    clear: () => client.clearDeveloperLog(),
+    watch: told => client.watchDeveloperLog(told),
+  },
   archiveHost: {
     export: (subject, id) => client.exportArchive(subject, id),
     preview: (file, edits) => client.previewArchive(file, edits),

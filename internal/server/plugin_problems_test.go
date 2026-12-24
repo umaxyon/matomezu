@@ -42,7 +42,7 @@ func TestDroppedPluginsAreRemembered(t *testing.T) {
 	if !slices.Equal(got.Dropped, want) {
 		t.Fatalf("dropped = %+v, want %+v", got.Dropped, want)
 	}
-	warnings := h.Warnings()
+	warnings := warningTexts(h)
 	for _, w := range []struct{ id, reason string }{{"@foo/stamps", "semver"}} {
 		if !slices.ContainsFunc(warnings, func(l string) bool {
 			return strings.HasPrefix(l, "W035 "+w.id+": added plugin in "+dir+":") && strings.Contains(l, "could not be read when the host started") && strings.Contains(l, w.reason)
@@ -102,8 +102,8 @@ func TestDroppedPluginIsForgottenWhenItsFolderIsAdded(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := h.PluginProblems()
-	if len(got.Dropped) != 0 || slices.ContainsFunc(h.Warnings(), func(l string) bool { return strings.HasPrefix(l, "W035") }) {
-		t.Fatalf("dropped = %+v, warnings = %v", got.Dropped, h.Warnings())
+	if len(got.Dropped) != 0 || slices.ContainsFunc(warningTexts(h), func(l string) bool { return strings.HasPrefix(l, "W035") }) {
+		t.Fatalf("dropped = %+v, warnings = %v", got.Dropped, warningTexts(h))
 	}
 }
 
