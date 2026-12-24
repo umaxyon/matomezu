@@ -36,6 +36,20 @@
   color: var(--skin-text-muted);
   overflow-wrap: anywhere;
 }
+/* 全部並べた一緒に送る物（多くても、札が伸びすぎないように中を送る） */
+.all {
+  max-height: 140px;
+  overflow-y: auto;
+}
+.more {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--skin-accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
 .lack {
   margin: 0;
   color: var(--skin-warn);

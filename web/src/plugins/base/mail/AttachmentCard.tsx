@@ -53,7 +53,7 @@ export function AttachmentCard({
 }
 
 // 事実の並び（間の点は CSS が描く）
-export const Facts = ({ of }: { of: readonly string[] }) => (
+export const Facts = ({ of }: { of: readonly ReactNode[] }) => (
   <span className={styles.facts}>
     {of.map((f, i) => (
       // biome-ignore lint/suspicious/noArrayIndexKey: 同じ文字の事実が並ぶことがあり、並び替えも状態も無い
