@@ -1,6 +1,6 @@
 // warning の表: 止めるほどではない間違い。止めずに、その物（定義の 1 行・ブック 1 冊など）だけを効かなくする。
 // error（core/errors.ts）と違い、止めない（インスタンスは作り、ほかは動く）。
-// 番号は一度付けたら変えず、消した番号も使い回さない。文は開発者に向けたもので、画面には出さない。{name} は渡す値で置き換える
+// 番号の決まりは error の表と同じ（いちばん大きい番号を消すときに、コメントで表に残すのも）。文は開発者に向けたもので、画面には出さない（実行ログには出す）。{name} は渡す値で置き換える
 export const WARNINGS = {
   W001: "pageType {type}: without names {action}, which is not attached to it",
   W002: "pageType {type}: add names {action}, which is already attached to it",
