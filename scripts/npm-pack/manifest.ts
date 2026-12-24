@@ -186,7 +186,8 @@ const copied = () => {
   const dir = path.join(os.homedir(), ${JSON.stringify(BIN_DIR[0])}, ${JSON.stringify(BIN_DIR[1])})
   const to = path.join(dir, version, exe)
   if (!fs.existsSync(to)) {
-    fs.mkdirSync(path.dirname(to), { recursive: true })
+    // 本体より先に保管庫フォルダを作ることがあるので、本人だけの権限で作る
+    fs.mkdirSync(path.dirname(to), { recursive: true, mode: 0o700 })
     put(to, tmp => {
       fs.copyFileSync(bin, tmp)
       fs.chmodSync(tmp, 0o755)
