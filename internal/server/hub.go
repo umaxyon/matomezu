@@ -197,6 +197,8 @@ type Hub struct {
 	worktreeTold           map[worktreePair]bool                 // worktree 重複通知を送った参加者の組（worktree.go）
 	worktreeFarTold        map[worktreeFar]bool                  // worktree 重複通知を送った、参加者と同機ホストのワークルームの組（worktree_far.go）
 	pending                []pendingMessage                      // 承認待ちの AI 間メッセージ（届いた順。置き場所に残す。pending_message.go）
+	received               recentKept[receivedID]                // ほかのホストから受けた、レシーバー宛ての封筒（ホストごとに receivedPerHost 件まで。peer_asset.go の receiveOnce。置き場所に残す。resident_kept.go）
+	receivedKept           json.RawMessage                       // 置き場所に書いた、受けた封筒の残す形（resident_kept.go）
 	repliesKept            json.RawMessage                       // 置き場所に書いた、返事を待つ 1 通の残す形（resident_kept.go）
 	undeliveredWaitsKept   json.RawMessage                       // 置き場所に書いた、承認を待つかもしれない 1 通の残す形（resident_kept.go）
 	pendingKept            json.RawMessage                       // 置き場所に書いた、承認待ちの残す形（pending_message.go）
@@ -360,6 +362,9 @@ func NewHubReinstalled(store storage.Storage, eng *engine.Engine, reinstalled []
 	}
 	h.markKeptEnvelopesSeen()
 	if err := h.loadReplies(); err != nil {
+		return nil, err
+	}
+	if err := h.loadReceived(); err != nil {
 		return nil, err
 	}
 	h.settleKeptMessages()
