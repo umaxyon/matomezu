@@ -48,8 +48,8 @@ function Question({ book, binder, page }: { book: string; binder: QuestionBinder
   const [reviewing, setReviewing] = useState(false)
   const open = sheet !== NO_ANSWER_SHEET && sheet.state === "answering" ? sheet : NO_ANSWER_SHEET
   const openMenu = useContextMenu(QUESTION_CONTEXT)
-  // 書く所の右クリックは、文字の右クリックのまま
   const scroll = useAnchorsScroll() // 中の物の伝言や印を、スクロールで見えている所だけに出す
+  // 書く所の右クリックは、文字の右クリックのまま
   const menu = (e: MouseEvent) => {
     if (e.target instanceof HTMLTextAreaElement) return
     openMenu(e, {})
