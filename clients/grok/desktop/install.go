@@ -12,8 +12,11 @@ import (
 //go:embed all:plugin
 var pluginFiles embed.FS
 
-// AskInstall は、初めてアプリに入れる前に利用者に訊く文（%s は、行を足すフックのファイル）
-const AskInstall = "The Grok Build app was found. matomezu will add its hooks to %s (other hooks stay) and its MCP server to the app. They run with your permissions. Install it in the app? [Y/n] "
+// askInstall は、初めてアプリに入れる前に利用者に訊く文（%s は、行を足すフックのファイルと、プラグインを置くフォルダ）
+const askInstall = "The Grok Build app was found. matomezu will add its hooks to %s (other hooks stay) and its MCP server to %s. The Cursor editor reads these too, so they may also run there. They run with your permissions. Install them? [Y/n] "
+
+// AskInstall は、初めて a に入れる前に利用者に訊く文
+func (a App) AskInstall() string { return fmt.Sprintf(askInstall, a.HooksPath(), a.pluginDir()) }
 
 // AllowTools は、アプリの許可リストに書く、matomezu の MCP 公開ツール全部の名前。
 // アプリが許可リストと比べるのは mcp.json の MCP サーバーの名前で、アプリのほかの所に出る plugin-matomezu-matomezu-app ではない
