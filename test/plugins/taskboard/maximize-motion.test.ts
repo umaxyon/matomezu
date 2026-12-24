@@ -6,6 +6,7 @@ import {
   lanesSettledAt,
   movedTo,
   outOfReach,
+  runsOf,
   settledAt,
   stillAt,
 } from "../../../web/src/plugins/taskboard/board/maximize-motion"
@@ -45,4 +46,13 @@ test("中身を描かないのは、伸びたあとの高さでも見えない�
   expect(far(1501)).toBe(true)
   expect(far(-930)).toBe(false) // 下の端までスクロールしていると、伸びたときに上のカードも出る
   expect(far(-931)).toBe(true)
+})
+
+test("続けて休ませるカードを、1 つのまとまりにする", () => {
+  expect(runsOf([])).toEqual([])
+  expect(runsOf([true, true, false, true, false, false, true, true, true])).toEqual([
+    { first: 0, last: 1 },
+    { first: 3, last: 3 },
+    { first: 6, last: 8 },
+  ])
 })
