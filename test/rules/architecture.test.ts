@@ -461,7 +461,7 @@ const GO_ALLOWED: Record<string, readonly string[]> = {
   engine: ["plugin"],
   server: ["aiwire", "engine", "firewall", "npmreg", "peer", "plugin", "process", "storage"],
   mcp: ["aiwire"],
-  home: [],
+  home: ["privatefile"],
   browser: [],
   aiwire: [],
   process: [],

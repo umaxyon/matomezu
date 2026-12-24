@@ -13,9 +13,12 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"time"
 
 	"github.com/gofrs/flock"
+
+	"github.com/umaxyon/matomezu/internal/privatefile"
 )
 
 // EnvHome は matomezu 保管庫フォルダを指定する環境変数。テストと開発で、利用者が使っている matomezu 保管庫フォルダに触らないために使う
@@ -37,6 +40,10 @@ func Dir() (string, error) {
 	if d := os.Getenv(EnvHome); d != "" {
 		return filepath.Abs(d)
 	}
+	return defaultDir()
+}
+
+func defaultDir() (string, error) {
 	h, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
@@ -49,12 +56,30 @@ type Home struct {
 	Dir string
 }
 
-// Open はフォルダを本人だけが読み書きできる権限で作り（あればそのまま）、開く
+// Open はフォルダを本人だけが読み書きできる権限で作り、開く。
+// 在れば、既定の場所の物だけ本人だけに直す（Linux と macOS。直せなくても開く）。EnvHome で選ばれた在るフォルダは、ほかの物も入っていることがあるので変えない。
+// Windows でホームの下に作る物は、許可をホームから継がせる（本人だけに絞ると、ほかの OS 利用者として動く AI のプログラムのサンドボックスから使えなくなる）
 func Open(dir string) (*Home, error) {
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	create := privatefile.CreateDir
+	if runtime.GOOS == "windows" && inUserHome(dir) {
+		create = func(dir string) error { return os.MkdirAll(dir, 0o700) }
+	}
+	if err := create(dir); err != nil {
 		return nil, err
 	}
+	if def, err := defaultDir(); err == nil && dir == def {
+		_ = privatefile.RestrictMine(dir)
+	}
 	return &Home{Dir: dir}, nil
+}
+
+func inUserHome(dir string) bool {
+	h, err := os.UserHomeDir()
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(h, dir)
+	return err == nil && filepath.IsLocal(rel)
 }
 
 // ErrRunning は、常駐がすでに立っていること
