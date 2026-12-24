@@ -50,4 +50,16 @@ func TestWatchDueTellsAgainWhileLost(t *testing.T) {
 	hub.mu.Unlock()
 	want("still lost", "SA", "true", "false")
 	want("still lost, told again", "SA", "false", "false")
+	talk := func() string {
+		got, _ := call(t, "POST", s.URL+"/api/ai/watch-due", `{"sessionId":"SA","talked":true}`, nil)
+		return got
+	}
+	if first, again := talk(), talk(); !strings.Contains(first, `"due":true`) || !strings.Contains(again, `"due":true`) {
+		t.Fatalf("the user talked: %s, then %s", first, again)
+	}
+	want("after the user talked", "SA", "false", "false")
+	hub.OpenWakesWith("", "", "SA", WakeLimits{})
+	if got := talk(); !strings.Contains(got, `"due":false`) {
+		t.Fatalf("the user talked while the watch reaches: %s", got)
+	}
 }

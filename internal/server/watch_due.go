@@ -12,8 +12,8 @@ import (
 const watchToldEvery = 10 * time.Minute
 
 // TakeWatchDue は、セッション session に結ばれた参加（要求）中の参加者に、起こす知らせの通り道があるかと、無い事を今伝えるかを答える。
-// 切れたままなら watchToldEvery ごとに伝え直す（つながると noteWakesLocked が、会話が移ると carrySession が、伝えた時点を消す）。切れてすぐ（wakeLostGrace）は、つなぎ直すのを待つ
-func (h *Hub) TakeWatchDue(session string) (aiwire.WatchDue, error) {
+// 切れたままなら watchToldEvery ごとに、利用者が話しかけたとき（talked）は毎回、伝え直す（つながると noteWakesLocked が、会話が移ると carrySession が、伝えた時点を消す）。切れてすぐ（wakeLostGrace）は、つなぎ直すのを待つ
+func (h *Hub) TakeWatchDue(session string, talked bool) (aiwire.WatchDue, error) {
 	if session == "" {
 		return aiwire.WatchDue{}, nil
 	}
@@ -33,7 +33,7 @@ func (h *Hub) TakeWatchDue(session string) (aiwire.WatchDue, error) {
 			got.Reaches = true
 			continue
 		}
-		if time.Since(h.wakeLostAt[s.ID]) < wakeLostGrace || time.Since(h.watchToldAt[s.ID]) < watchToldEvery {
+		if time.Since(h.wakeLostAt[s.ID]) < wakeLostGrace || (!talked && time.Since(h.watchToldAt[s.ID]) < watchToldEvery) {
 			continue
 		}
 		if h.watchToldAt == nil {
@@ -49,11 +49,12 @@ func (h *Hub) TakeWatchDue(session string) (aiwire.WatchDue, error) {
 func (o Options) aiWatchDue(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		SessionID string `json:"sessionId"`
+		Talked    bool   `json:"talked"` // 利用者が話しかけたターンの始まりか
 	}
 	if !readJSON(w, r, &req) {
 		return
 	}
-	due, err := o.Hub.TakeWatchDue(req.SessionID)
+	due, err := o.Hub.TakeWatchDue(req.SessionID, req.Talked)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
