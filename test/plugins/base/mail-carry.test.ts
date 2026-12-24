@@ -116,6 +116,16 @@ test("表の行がまだ渡っていなければ、要る物の id を答える�
   expect(packedForMail(CORE_CATALOG, library, "docs", ["docs"])).toEqual({ refused: "no-entry" })
 })
 
+test("写せないタイプのページは、一緒に送る物の中にあっても送れない（送れたのに相手が置けない、とならない）", () => {
+  const { library, result } = copied(COMPARE)
+  const table = linesOf(library, linesOf(library, "sets")[0]!.id)[0]!.id
+  const type = [...CORE_CATALOG.pageTypes.values()].find(t => t.duplicatesPages !== true)!.id
+  const pages = { ...library.pages, [table]: { ...library.pages[table]!, type } }
+  expect(packedForMail(CORE_CATALOG, { ...library, pages } as Library, result.page!, [result.page!])).toEqual({
+    refused: "type",
+  })
+})
+
 test("バインダは中のページごと置く。中のスライド 1 枚だけを送れば、新しいバインダに入れて置く", () => {
   const { library, result } = copied("@matomezu/slide-page:three-points")
   const binder = linesOf(library, result.folder!)[0]!.id
@@ -180,10 +190,12 @@ test("足りないプラグイン・新しい版・壊れた中身は、何も�
     }),
   ).toMatchObject({ kind: CARRY_UNREADABLE })
   // 送る側が入れない物（送れないタイプのページ・隠しページ・持ち主を言えない定義）は、相手が書いても置かない
+  // 中身は同じまま、タイプだけが写せない物だったとき
+  const chart = CORE_CATALOG.pageTypes.get("@matomezu/flowchart:flowchart")!
+  const pageTypes = new Map(CORE_CATALOG.pageTypes).set(chart.id, { ...chart, duplicatesPages: undefined } as never)
+  expect(placedCarried(emptyLibrary(), file, ctx("b"))).toHaveProperty("entry")
   expect(
-    edited(b => {
-      b.main.page.type = [...CORE_CATALOG.pageTypes.values()].find(t => t.duplicatesPages !== true)!.id
-    }),
+    placedCarried(emptyLibrary(), file, { ...ctx("b"), catalog: { ...CORE_CATALOG, pageTypes } } as ActionContext),
   ).toMatchObject({ kind: CARRY_UNREADABLE })
   expect(
     edited(b => {

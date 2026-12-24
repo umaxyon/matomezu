@@ -301,10 +301,36 @@ func TestACarryFileFromAnotherHostIsChecked(t *testing.T) {
 	}
 	env := Envelope{ID: "e1", CarryFile: id}
 	defer a.lendAssets(delivery{toHost: b.selfHostID(), envelope: env})()
-	if err := b.fetchEnvelopeCarryFile(b.entrance.Load(), a.selfHostID(), env); err == nil {
-		t.Fatal("took a carry file that is not the one it told")
+	if err := b.fetchEnvelopeCarryFile(b.entrance.Load(), a.selfHostID(), env); !errors.Is(err, errCarryOther) {
+		t.Fatalf("a carry file that is not the one it told = %v", err)
 	}
 	if has, err := b.store.HasCarryFile(id); err != nil || has {
 		t.Fatalf("kept it: %v, %v", has, err)
+	}
+}
+
+// 運ぶ大きさの上限は、中身と画像の合計で見る。ちょうどなら添えられ、1 バイトでも超えれば何も置かずに断る
+func TestAnAttachmentCountsItsImagesInTheLimit(t *testing.T) {
+	t.Parallel()
+	_, h := joinWorld(t, joinStore(t))
+	page, asset := imagePage(t, h)
+	packed, err := h.packedEntry(page)
+	if err != nil || packed.Refused != "" {
+		t.Fatalf("packed = %+v, %v", packed.Refused, err)
+	}
+	a, err := h.store.Asset(asset)
+	if err != nil || a == nil {
+		t.Fatal("no image", err)
+	}
+	all := len(packed.File) + len(a.Bytes)
+	var not errNotCarried
+	if _, err := h.packCarryFileWithin(page, all-1); !errors.As(err, &not) || not.reason != carryTooLarge {
+		t.Fatalf("over the limit = %v", err)
+	}
+	if files, err := h.store.CarryFileAssets(); err != nil || len(files) != 0 {
+		t.Fatalf("kept %v, %v", files, err)
+	}
+	if _, err := h.packCarryFileWithin(page, all); err != nil {
+		t.Fatalf("at the limit = %v", err)
 	}
 }
