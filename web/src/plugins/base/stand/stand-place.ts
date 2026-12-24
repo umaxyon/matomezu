@@ -75,11 +75,6 @@ export function facingY(anchor: Rect, at: Point, size: Size, inset: number, min:
   return clamp(bottom, min, Math.max(min, size.h - inset))
 }
 
-// アンカーの四角 anchor の上の辺が、見える所 seen の外にあるか（辺が見える所と重ならなければ外）
-export function topEdgeOut(anchor: Rect, seen: Rect): boolean {
-  return anchor.y < seen.y || anchor.y > seen.y + seen.h || anchor.x + anchor.w < seen.x || anchor.x > seen.x + seen.w
-}
-
 // 四角 seen に広さが無いか
 export const noArea = (seen: Rect): boolean => seen.w <= 0 || seen.h <= 0
 
@@ -101,19 +96,24 @@ export function seenThrough(boxes: readonly [Rect, ...Rect[]]): SeenThrough | "c
   return { seen, lost: null }
 }
 
-// 見える所 seen の外にある四角 rect が、どの縁の向こうか（lost は、中の並びごと外へ出た四角。無ければ rect の上の辺で見る。外でなければ null）と、縁からの遠さ
+// 四角 rect の上の辺が、見える所 seen のどの縁の向こうか（外でなければ null。中の並びごと外へ出たときは、その四角 lost で見る）と、
+// 縁への近さ near（前から比べる数の並び: 外へ出た四角の遠さ・物そのものの遠さ・上から・左から）
 export type Edge = "top" | "bottom" | "left" | "right"
-export function edgeOut(rect: Rect, { seen, lost }: SeenThrough): { edge: Edge; distance: number } | null {
-  const at = lost ?? { ...rect, h: 0 }
-  const over: Record<Edge, number> = {
+export function edgeOut(
+  rect: Rect,
+  { seen, lost }: SeenThrough,
+): { edge: Edge; near: readonly [number, number, number, number] } | null {
+  const overOf = (at: Rect): Record<Edge, number> => ({
     top: seen.y - (at.y + at.h),
     bottom: at.y - (seen.y + seen.h),
     left: seen.x - (at.x + at.w),
     right: at.x - (seen.x + seen.w),
-  }
+  })
+  const own = overOf({ ...rect, h: 0 })
+  const over = lost ? overOf(lost) : own
   const edges: readonly Edge[] = ["top", "bottom", "left", "right"]
   const edge = edges.find(e => (lost ? over[e] >= 0 : over[e] > 0))
-  return edge === undefined ? null : { edge, distance: over[edge] }
+  return edge === undefined ? null : { edge, near: [over[edge], own[edge], rect.y, rect.x] }
 }
 
 // 四角 rect の物を、見える所 seen で切る clip-path（辺の外に描く線は、見える所の中なら OUTLINE まで見せる）

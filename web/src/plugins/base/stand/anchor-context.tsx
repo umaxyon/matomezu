@@ -28,7 +28,16 @@ import { useActions, usePage } from "../../../ui/view-hooks"
 import { aboutKey, type ScreenAbout } from "../screen-record"
 import { closestOut } from "../utils/iframes"
 import { useFrameShown } from "../window/maximize"
-import { measureIn, onKey, type Place, placeOf, type StandContext, type StandOn, viewOf } from "./anchor-find"
+import {
+  measureIn,
+  onKey,
+  type Place,
+  placeOf,
+  type StandContext,
+  type StandOn,
+  scrollToRange,
+  viewOf,
+} from "./anchor-find"
 import {
   ANCHOR_ATTR,
   type AnchorHow,
@@ -44,7 +53,7 @@ import {
 } from "./anchor-table"
 import { type AnchorText, heldText, NO_SPAN } from "./anchor-text"
 import type { BirdContent } from "./bird-range"
-import { newGatheredPointers } from "./gathered-pointers"
+import { newGathered } from "./gathered-pointers"
 import { glidePan } from "./glide-pan"
 import { useClearRevealRequest, useRevealRequest } from "./reveal-request"
 import { revealAround, useRevealable } from "./revealable"
@@ -69,7 +78,7 @@ export function AnchorsProvider({
   children: ReactNode
 }) {
   const anchors = useMemo(newAnchors, [])
-  const gathered = useMemo(newGatheredPointers, [])
+  const gathered = useMemo(newGathered, [])
   const [layer, setLayer] = useState<HTMLDivElement | null>(null)
   const { stage, screen } = place
   const value = useMemo(
@@ -267,6 +276,7 @@ export function showAnchors(
   const layer = ctx.layer
   const view = viewOf(ctx)
   if (!layer || !view) return false
+  for (const id of ids) scrollToRange(ctx.anchors, id, view)
   const found = ids.flatMap(anchor => {
     const place = placeOf(ctx.anchors, anchor)
     return place ? [{ place, id: onKey(anchor) }] : []

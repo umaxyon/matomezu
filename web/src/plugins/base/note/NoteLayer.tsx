@@ -179,6 +179,7 @@ function NotePointer({
       onPress={opens ? onOpen : undefined}
       gathered={{
         look: "note",
+        label: show,
         icon: (
           <span className={styles.gatheredNote}>
             <NoteIcon />
@@ -194,14 +195,16 @@ function NotePointer({
 // AI が読んだ伝言の、付けた物が見える所の外にある間のマークポインタ（緑の丸のチェック。押すと付けた物を見せる）
 function ReadPointer({ anchor, center }: { anchor: Anchor; center: { x: number; y: number } }) {
   const t = useMessages(kit)
+  const show = t("Show {name}", { name: useAnchorName(anchor) })
   return (
     <StandPointer
       center={center}
       size={POINTER}
-      label={t("Show {name}", { name: useAnchorName(anchor) })}
+      label={show}
       className={`${styles.readCheck} ${styles.readPointer}`}
       gathered={{
         look: "read",
+        label: show,
         icon: (
           <span className={`${styles.readCheck} ${styles.gatheredRead}`}>
             <ReadCheckIcon />

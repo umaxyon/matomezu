@@ -7,7 +7,7 @@
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { Point } from "../../../core/geom"
 import { NOT_AWAY, useStandAway, useStandEdge, useStandShape } from "../stand/anchors"
-import { GatheredPointer } from "../stand/GatheredPointer"
+import { JoinGathered } from "../stand/gathered-pointers"
 import { STAND_LAYER_SELECTOR } from "../stand/layer"
 import { STAND_MARGIN } from "../stand/stand-place"
 import { reducedMotion } from "../utils/reduced-motion"
@@ -184,12 +184,12 @@ function Walker({
     if (gathers && edge)
       return (
         <div ref={area} className={styles.walk} data-bird-walk>
-          <GatheredPointer
+          <JoinGathered
             at={edge}
             look={`bird ${face ?? ""}`}
             icon={<span className={styles.gathered} style={face ? { backgroundImage: `url(${face})` } : undefined} />}
             label={awayLabel}
-            onPress={away.show}
+            show={away.show}
           />
         </div>
       )
