@@ -5,13 +5,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/umaxyon/matomezu/internal/privatefile"
 )
 
 // matomezu run（Run）と、その中の AI のプログラムのフック・渡すコマンドとのやり取り。
@@ -260,7 +261,7 @@ func SocketPid(socket string) int {
 // FindSocket は、置き場 dir で、親の列 ancestors（近い順のプロセス id）のうち、つながる matomezu run のソケットがある最初の物のパス（無ければ空）。
 // 置き場が自分の物で、ほかの利用者が触れないときだけ探す。つながらないソケット（matomezu run が片付けずに終わった残り）は飛ばす
 func FindSocket(dir string, ancestors func() []int) string {
-	if dir == "" || ownDir(dir) != nil {
+	if dir == "" || privatefile.CheckDir(dir) != nil {
 		return ""
 	}
 	for _, pid := range ancestors() {
@@ -287,7 +288,7 @@ func Outside(dir string, ancestors []int) bool {
 	if _, err := os.Lstat(dir); errors.Is(err, os.ErrNotExist) {
 		return true // 置き場は matomezu run が作る
 	}
-	if ownDir(dir) != nil {
+	if privatefile.CheckDir(dir) != nil {
 		return false
 	}
 	for _, pid := range ancestors {
@@ -296,16 +297,4 @@ func Outside(dir string, ancestors []int) bool {
 		}
 	}
 	return true
-}
-
-// ownDir は、dir が自分の持つフォルダで、ほかの利用者が触れないか（でなければ誤り）
-func ownDir(dir string) error {
-	st, err := os.Lstat(dir)
-	if err != nil {
-		return err
-	}
-	if !st.IsDir() || !onlyMine(dir, st) {
-		return fmt.Errorf("%s is not a folder only this user can use", dir)
-	}
-	return nil
 }

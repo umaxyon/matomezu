@@ -105,20 +105,6 @@ func onStop(f func(os.Signal)) func() {
 	return func() { signal.Stop(stop) }
 }
 
-// makeOwnDir は、dir を、この利用者だけが触れるフォルダとして作る（既にあれば確かめるだけ）
-func makeOwnDir(dir string) error {
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	return ownDir(dir)
-}
-
-// onlyMine は、フォルダ dir（様子 st）が自分の物で、ほかの利用者が触れないか
-func onlyMine(_ string, st os.FileInfo) bool {
-	sys, ok := st.Sys().(*syscall.Stat_t)
-	return ok && int(sys.Uid) == os.Getuid() && st.Mode().Perm()&0o077 == 0
-}
-
 // running は、プロセス id pid のプロセスが動いているか
 func running(pid int) bool {
 	err := syscall.Kill(pid, 0)
