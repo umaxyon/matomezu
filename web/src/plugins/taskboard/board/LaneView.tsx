@@ -1,7 +1,7 @@
 // タスクボードのレーン 1 列: タイトル帯（左端に並べ方のボタン。押すと一覧。真ん中に名前と、プロジェクトの laneShows.count がオンなら「/ 数」。右端に最大化のボタン）と、ほかのプラグインの枠（スロット lane-frames）と、並べ方のとおりに並べたチケットカード。
 // 最大化すると、このレーンだけでタスクボードの幅いっぱいに広がり、ほかのレーンは畳まれる。最大化・元に戻すで動いている間はチケットカードを隠し、動き終わってから、折り返す並びにして出す
 // （動いている間に折り返すと、高さが変わるたびにチケットカードが別の列へ移り直して、ちらつくため）
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { useLayoutEffect, useMemo, useRef, useState } from "react"
 import { NO_STATE } from "../../../plugin-api"
 import { Slot, useContextMenu, useMessages, usePluginState, useUpdatePluginState } from "../../../plugin-api/ui"
 import type { GripProps, useGripDrag } from "../../base/ui"
@@ -9,7 +9,6 @@ import { joinRefs, OneLineText, useAnchorRef } from "../../base/ui"
 import { useWorkingOf } from "../current-ticket/useCurrentTickets"
 import { MaximizeIcon, RestoreIcon, SortIcon } from "../icons"
 import { kit } from "../kit"
-import { LANE_SETTLE_MS } from "../motion"
 import { PROJECT, type Project, UNSORTED } from "../project"
 import type { Story } from "../story"
 import { TICKET, type Ticket } from "../ticket"
@@ -21,11 +20,13 @@ import { useLaneTourRefs } from "../tour/tour-refs"
 import { usePracticeProject } from "../tour/useTourProject"
 import { CARD_VISIT, LANE_SORTS, TICKET_CONTEXT } from "."
 import styles from "./LaneView.module.css"
+import { laneInMotion, type MaximizeMotion } from "./maximize-motion"
 import { SortTray } from "./SortTray"
 import { cardSizeOf, type LaneInfo, type WorkroomRecord } from "./shown"
 import { LANE_FRAMES } from "./slots"
 import { DEFAULT_SORT, type SortRules, sortActive, sortTickets } from "./sort"
 import { type CardActions, TicketCardView } from "./TicketCardView"
+import { useRestingCards } from "./useMaximizeMotion"
 
 // レーンの入れ替えのドラッグ: レーンの枠に rowProps と markClass、タイトル帯に gripProps（useGripDrag の物）
 export interface LaneDrag {
@@ -44,6 +45,7 @@ export function LaneView({
   stories,
   maximized,
   folded,
+  motion,
   onToggleMaximize,
   drag,
 }: {
@@ -56,6 +58,7 @@ export function LaneView({
   stories: readonly Story[] // プロジェクトのストーリー（チケットの番号の頭に付ける）
   maximized: boolean // このレーンだけで広がる
   folded: boolean // ほかのレーンが最大化されている間（畳んで消す）
+  motion: MaximizeMotion // 最大化・元に戻すの動き
   onToggleMaximize: () => void
   drag?: LaneDrag // タイトル帯のドラッグでレーンを入れ替える（入れ替えられないときは無い）
 }) {
@@ -70,18 +73,9 @@ export function LaneView({
   const practicing = usePracticeProject() === project.id
   const [trayOpen, setTrayOpen] = useState(false)
   const [opener, setOpener] = useState<HTMLButtonElement | null>(null)
-  const [settling, setSettling] = useState(false)
-  const first = useRef(true)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: maximized が変わったときだけ（最初の描画では隠さない）
-  useEffect(() => {
-    if (first.current) {
-      first.current = false
-      return
-    }
-    setSettling(true)
-    const timer = window.setTimeout(() => setSettling(false), LANE_SETTLE_MS)
-    return () => window.clearTimeout(timer)
-  }, [maximized])
+  const settling = motion.lanes.includes(laneInMotion(project.id, lane.id))
+  const cards = useRef<HTMLDivElement>(null)
+  useRestingCards(cards, motion.moving)
   const name = lane.name ?? t("Unsorted")
   const size = cardSizeOf(project, lane.id)
   const anchor = useAnchorRef()
@@ -159,7 +153,7 @@ export function LaneView({
           <SortTray rules={rules} opener={opener} onChange={setRules} onClose={() => setTrayOpen(false)} />
         ) : null}
       </div>
-      <div className={styles.cards} data-wrap={maximized && !settling} data-settling={settling}>
+      <div ref={cards} className={styles.cards} data-wrap={maximized && !settling} data-settling={settling}>
         <Slot name={LANE_FRAMES} props={{ project: project.id, lane: lane.id, top }} />
         {sortTickets(
           tickets,
