@@ -82,13 +82,9 @@ func (h *Hub) carryOrHold(e *hostEntrance, d delivery, now time.Time) MessageSen
 		sent, _ := h.addHeldMessage(d, now, MessageSent{Reason: reasonNoRoute})
 		return sent
 	}
-	sent, later := h.carryEnvelope(e, c, d.toHost, d.host, base, d.envelope)
+	sent, later := h.carryRecorded(e, c, d, base)
 	if later {
 		sent, _ = h.addHeldMessage(d, now, sent)
-		return sent
-	}
-	if sent.OK {
-		h.carried(d)
 	}
 	return sent
 }
@@ -234,7 +230,6 @@ func (h *Hub) settleResent(hostID string, hq *heldQueue, m heldMessage, sent Mes
 	}
 	switch {
 	case sent.OK:
-		h.carried(m.d)
 	case drop != nil:
 		h.dropHeldMessage(m.d, drop.reason, drop.detail)
 	case expired != "":
@@ -258,7 +253,7 @@ func (h *Hub) resendOne(m heldMessage, now time.Time) (sent MessageSent, later b
 	if !ok {
 		return MessageSent{Reason: reasonNoRoute}, true, ""
 	}
-	sent, later = h.carryEnvelope(e, c, m.d.toHost, m.d.host, base, m.d.envelope)
+	sent, later = h.carryRecorded(e, c, m.d, base)
 	return sent, later, ""
 }
 

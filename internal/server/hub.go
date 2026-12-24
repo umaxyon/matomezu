@@ -186,7 +186,7 @@ type Hub struct {
 	wakesKept              json.RawMessage                       // 置き場所に書いた、起こす知らせのキューの残す形（変わったときだけ書く。wake_kept.go）
 	lentWakes              []string                              // 起こす知らせの通り道に貸した知らせの文の、新しい物（watch_lent.go の WokenBy が照らす）
 	seenEnvelopes          recent[struct{}]                      // キューに入れた AI 間メッセージの封筒の id（seenEnvelopesMax 件まで。message.go。二度入れない）
-	sentAway               recent[sentAway]                      // ほかのホストへ運べた、AI が送り手の AI 間メッセージの控え（送り先のホストと封筒の id から。seenEnvelopesMax 件まで。leavers.go）
+	sentAway               recentKept[sentAway]                  // ほかのホストへ運んだ、AI が送り手の AI 間メッセージの控え（送り先のホストと封筒の id から。seenEnvelopesMax 件まで。leavers.go。置き場所に残す。resident_kept.go）
 	replies                recentKept[replyWait]                 // 返事を待つ AI 宛ての封筒の id → 返事を受けるレシーバーと受けた参加者（repliesMax 件まで。receiver.go。置き場所に残す。resident_kept.go）
 	rallies                map[rallyKey]int                      // AI ラリーの向き → 利用者トリガートークの後に起こした数（rally.go）
 	ralliesStopped         map[rallyKey]bool                     // 上限で止め、送り先に知らせた AI ラリーの向き（rally.go）
@@ -201,6 +201,7 @@ type Hub struct {
 	received               recentKept[receivedID]                // ほかのホストから受けた、レシーバー宛ての封筒（ホストごとに receivedPerHost 件まで。peer_asset.go の receiveOnce。置き場所に残す。resident_kept.go）
 	receivedKept           json.RawMessage                       // 置き場所に書いた、受けた封筒の残す形（resident_kept.go）
 	repliesKept            json.RawMessage                       // 置き場所に書いた、返事を待つ 1 通の残す形（resident_kept.go）
+	sentAwayKept           json.RawMessage                       // 置き場所に書いた、AI が送り手の 1 通の控えの残す形（resident_kept.go）
 	undeliveredWaitsKept   json.RawMessage                       // 置き場所に書いた、承認を待つかもしれない 1 通の残す形（resident_kept.go）
 	pendingKept            json.RawMessage                       // 置き場所に書いた、承認待ちの残す形（pending_message.go）
 	next                   int
@@ -370,6 +371,9 @@ func NewHubReinstalled(store storage.Storage, eng *engine.Engine, reinstalled []
 	}
 	h.settleKeptMessages()
 	if err := h.loadUndeliveredWaits(); err != nil {
+		return nil, err
+	}
+	if err := h.loadSentAway(); err != nil {
 		return nil, err
 	}
 	if err := h.loadHeldMessages(); err != nil {

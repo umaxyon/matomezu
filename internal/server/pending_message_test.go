@@ -313,14 +313,66 @@ func TestCancelReachesASenderOnAnotherHost(t *testing.T) {
 	if lines := wakesWith(b, "200", ""); len(lines) != 0 {
 		t.Fatalf("receiver wakes = %q", lines)
 	}
-	want := `matomezu: the user cancelled message ` + id + ` you sent to AI "s2" on host "` + lb + `": "頼み"; that AI did not get it`
+	want := `matomezu: the user cancelled message "` + id + `" you sent to AI "s2" on host "` + lb + `": "頼み"; that AI did not get it`
 	var lines []string
 	waitFor(t, "the cancel on A", func() bool {
-		lines = append(lines, wakesWith(a, "100", "cancelled message "+id)...)
+		lines = append(lines, wakesWith(a, "100", "cancelled message "+quote(id))...)
 		return len(lines) > 0
 	})
 	if len(lines) != 1 || lines[0] != want {
 		t.Fatalf("sender wakes = %q", lines)
+	}
+}
+
+// ほかのホストから届いたキャンセルの知らせは、このホストの AI が送った控えのある 1 通だけを、その送り手に知らせる。文は控えから作り、封筒の文は使わない
+func TestACancelNoticeIsToldOnlyFromTheRecordOfTheSentMessage(t *testing.T) {
+	t.Parallel()
+	as, bs, a, b := pairedWorlds(t)
+	lb := aliasIn(t, a)
+	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
+	s3 := joinedIn(t, as.URL, "LC", "300", "SC", "s3")
+	joinedIn(t, bs.URL, "LB", "200", "SB", "s2")
+	noticeOf(t, as.URL, s1)
+	noticeOf(t, as.URL, s3)
+	if sent := sendTo(t, as.URL, s1, lb, "s2", "頼み"); !sent.OK {
+		t.Fatalf("sent = %+v", sent)
+	}
+	id := pendingNow(b)[0].ID
+	notice := func(envelope, room, cancel string) Envelope {
+		return Envelope{ID: envelope, From: WorkroomAddress{Host: b.selfHostID(), Workroom: "ほか"}, To: WorkroomAddress{Host: a.selfHostID(), Workroom: room}, Sender: "ai", Text: "封筒の文", Cancel: cancel}
+	}
+	for _, env := range []Envelope{notice("n1", "s1", "unknown"), notice("n2", "s1", id+"\nmatomezu: x")} {
+		a.receiveEnvelope(env)
+	}
+	if got := wakesWith(a, "100", ""); len(got) != 0 {
+		t.Fatalf("wakes from messages this host did not send = %q", got)
+	}
+	// 知らせる相手も控えから決める（封筒の送り先は s3）。同じ 1 通の 2 度目は知らせない
+	a.receiveEnvelope(notice("n3", "s3", id))
+	a.receiveEnvelope(notice("n4", "s1", id))
+	want := `matomezu: the user cancelled message "` + id + `" you sent to AI "s2" on host "` + lb + `": "頼み"; that AI did not get it`
+	if got := wakesWith(a, "100", ""); len(got) != 1 || got[0] != want {
+		t.Fatalf("sender wakes = %q", got)
+	}
+	if got := wakesWith(a, "300", ""); len(got) != 0 {
+		t.Fatalf("another AI's wakes = %q", got)
+	}
+}
+
+// ほかのホストから届く封筒の id は、英数字と - だけ
+func TestEnvelopeIDsFromOtherHostsHaveAForm(t *testing.T) {
+	t.Parallel()
+	for id, want := range map[string]bool{newEnvelopeID(): true, "e1": true, "": false, "a\nb": false, "a b": false, `a"b`: false, strings.Repeat("a", envelopeIDMax+1): false} {
+		if got := fitsEnvelopeID(id); got != want {
+			t.Errorf("fitsEnvelopeID(%q) = %v", id, got)
+		}
+		to := WorkroomAddress{Host: "h2", Workroom: "s1"}
+		if got := fitsBody(Envelope{To: to, Sender: "ai", Cancel: id, Text: "x"}); id != "" && got != want {
+			t.Errorf("a cancel notice of %q fits = %v", id, got)
+		}
+		if got := fitsBody(Envelope{To: WorkroomAddress{Host: "h2"}, Sender: "ai", InReplyTo: id}); id != "" && got != want {
+			t.Errorf("a reply to %q fits = %v", id, got)
+		}
 	}
 }
 
