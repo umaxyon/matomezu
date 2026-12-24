@@ -181,21 +181,3 @@
   gap: 2px;
   line-height: 1.6;
 }
-/* ようこそのダイアログの、試験会場の案内 */
-.entry {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 12px;
-  padding: 10px 14px;
-  border: 1px solid var(--skin-border);
-  border-radius: 6px;
-  background: var(--skin-surface-muted);
-  text-align: left;
-}
-.entry > div {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
