@@ -145,6 +145,7 @@ function langTagWarnings(parts: CoreCatalogParts): Warning[] {
   return [...shadowed.map(s => at("W044", s)), ...shared.map(s => at("W045", s))]
 }
 
+// merged は、同じ parts から作った文言の表（もう作ってあるなら渡す）
 export function checkCoreCatalog(parts: CoreCatalogParts, merged: Messages = mergeMessages(parts)): Problem[] {
   const problems: Problem[] = []
   const papers = byId(parts.papers)
