@@ -18,9 +18,16 @@ func onlyMineRule(me *windows.SID, inherit string) string {
 }
 
 func create(path string) error {
-	if !keepsRules(path) {
-		return createPlain(path)
+	if keepsRules(path) {
+		if err := createWithRule(path); err == nil || errors.Is(err, os.ErrExist) {
+			return err
+		}
 	}
+	// 許可を付けて作れない置き場でも、書くことは止めない
+	return createPlain(path)
+}
+
+func createWithRule(path string) error {
 	me, err := mySID()
 	if err != nil {
 		return err
