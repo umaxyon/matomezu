@@ -85,7 +85,7 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   copyText?: (text: string) => Promise<void> // ブラウザのクリップボードに文字を書く。無ければ、書けないとして投げる（E404）
   downloadText?: (name: string, text: string) => void // 文字をファイルにしてブラウザのダウンロードで落とす。無ければ、落とせないとして投げる（E431）
   downloadFile?: (name: string, file: Blob) => void // 中身をファイルにしてブラウザのダウンロードで落とす。無ければ、落とせないとして投げる（E431）
-  readFile?: (url: string) => Promise<Blob> // 画面の文書と同じ所の url の中身を読む（アセット・字のファイル）。無ければ、読めないとして投げる（E449）
+  readFile?: (url: string) => Promise<Blob> // 画面の文書と同じ所の、画像か字のファイル url の中身を読む。無ければ、読めないとして投げる（E449）
   // ブラウザに copy のイベントを起こしてもらう（メニューから呼んだコピーを、キーと同じクリップボードの道で行うため）。起きたか返す。無ければ起こせない
   requestCopyEvent?: () => boolean
   // キー key でブラウザが起こすクリップボードのイベント（起こさなければ undefined）。無ければ、どのキーも起こさないとして、クリップボードを使うコマンドもその場で行う
