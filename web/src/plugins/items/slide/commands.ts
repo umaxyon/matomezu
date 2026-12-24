@@ -371,7 +371,7 @@ export const SLIDE_SET_BOX = kit.defineCommand({
       const w = Math.max(moved.w, MIN_SIZE)
       const h = Math.max(moved.h, look.box && !box ? textFitSize(text, bare, w).h : MIN_SIZE)
       const rect = roundRect(fittedRect(moved, rotationOf(shape), { w, h }))
-      if (rect.w === from.w && rect.h === from.h) continue
+      if (rect.x === from.x && rect.y === from.y && rect.w === from.w && rect.h === from.h) continue
       a.perform(RESIZE, { item: shape.id, at: { x: rect.x, y: rect.y }, w: rect.w, h: rect.h }, on)
     }
   },
