@@ -19,7 +19,7 @@
 
 ## integration を持つホストから、確かめだけを頼むとき
 
-Mac でしか流せないテスト（WebKit の e2e など）を、integration へ入れる前に流してもらうとき。
+Mac でしか流せないテスト（WebKit の e2e など）を、integration へ入れる前に流してもらうとき。WebKit の e2e をいつ流すかと、落ちたときの扱いは、workflow.md の「テスト」のとおり。
 
 1. 確かめる作業のブランチだけを origin に push する（main と integration は push しない）
 2. 頼む側の担当が mac_work に send_message で、ブランチ名・先頭のコミット・流すテストを知らせる。受けた側は流して結果を返し、直しもコミットもしない
