@@ -121,11 +121,12 @@ test("プロジェクト設定でチケットサイズを変えると、ボー�
   const card = board.locator("[data-card]").filter({ hasText: "大きさを見る" })
   const dialog = page.getByRole("dialog", { name: "プロジェクト設定" })
 
-  // 全般で L にすると、継承のレーンのカードが L になる
-  await board.getByRole("button", { name: "プロジェクト設定" }).click()
-  await dialog.getByTitle("大: 題を折り返す").click()
-  await dialog.getByRole("button", { name: "保存" }).click()
+  // 初期値は L。全般で M にすると、継承のレーンのカードが M になる
   await expect(card).toHaveAttribute("data-size", "large")
+  await board.getByRole("button", { name: "プロジェクト設定" }).click()
+  await dialog.getByTitle("中: 題を 1 行で").click()
+  await dialog.getByRole("button", { name: "保存" }).click()
+  await expect(card).toHaveAttribute("data-size", "medium")
 
   // レーンで S にすると、そのレーンのカードは S になる
   await board.getByRole("button", { name: "プロジェクト設定" }).click()
