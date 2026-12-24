@@ -238,7 +238,7 @@ func TestLongMessageFollowsTheLineLimits(t *testing.T) {
 			t.Fatalf("line too long: %d", len([]rune(line)))
 		}
 	}
-	if strings.ReplaceAll(got[0], "\n", "") != `matomezu from AI "ひよこ": "`+strings.Repeat("あ", 150)+`"`+strings.TrimPrefix(messageWorkflow, "\n") {
+	if strings.ReplaceAll(strings.ReplaceAll(got[0], "\n| ", ""), "\n", "") != `matomezu from AI "ひよこ": "`+strings.Repeat("あ", 150)+`"`+strings.TrimPrefix(messageWorkflow, "\n") {
 		t.Fatalf("first = %q", got[0])
 	}
 	if !strings.Contains(got[1], "too long") || strings.Contains(got[1], "い") {
