@@ -19,10 +19,10 @@ export function useMaximizeMotion(maximized: Maximized | typeof NO_STATE, severa
     const timers: number[] = []
     // 動きは、切り替えたあとの最初のコマから始まる
     const frame = requestAnimationFrame(() => {
-      timers.push(
-        window.setTimeout(() => setHeld(now => lanesSettledAt(now, seq)), LANE_SETTLE_MS),
-        window.setTimeout(() => setHeld(now => settledAt(now, seq)), restMs),
-      )
+      // 同じ時に終わるなら 1 回で進める（並びの折り返しだけが先に変わるコマを作らない）
+      if (restMs > LANE_SETTLE_MS)
+        timers.push(window.setTimeout(() => setHeld(now => lanesSettledAt(now, seq)), LANE_SETTLE_MS))
+      timers.push(window.setTimeout(() => setHeld(now => settledAt(now, seq)), restMs))
     })
     return () => {
       cancelAnimationFrame(frame)
