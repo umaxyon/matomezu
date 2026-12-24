@@ -67,14 +67,15 @@ export function textScaledSize(
   const ratio = fontSizeOf(to) / fontSizeOf(look)
   // now（字が占める大きさ）が next になったときの、枠の大きさ whole の新しい値
   const kept = (whole: number, now: number, next: number) => (whole < now ? whole * ratio : whole + next - now)
+  // 字を置ける幅を字と同じ倍率で変えた枠の幅。離したときの丸め（小数 2 桁）で折り返しが変わらないよう、切り上げる
+  const room = textWidthIn(look, size.w)
+  const scaledW = Math.ceil((room > 0 ? room * ratio + 2 * textBoxInset(to) : size.w * ratio) * 100) / 100
   if (!wrapsIn(text, look, size.w)) {
     const now = textFitSize(text, look, null)
     const next = textFitSize(text, to, null)
-    return { w: kept(size.w, now.w, next.w), h: kept(size.h, now.h, next.h) }
+    return { w: size.w < now.w ? scaledW : kept(size.w, now.w, next.w), h: kept(size.h, now.h, next.h) }
   }
-  const room = textWidthIn(look, size.w)
-  const w = room > 0 ? room * ratio + 2 * textBoxInset(to) : size.w * ratio
-  return { w, h: kept(size.h, textFitSize(text, look, size.w).h, textFitSize(text, to, w).h) }
+  return { w: scaledW, h: kept(size.h, textFitSize(text, look, size.w).h, textFitSize(text, to, scaledW).h) }
 }
 
 // 文字 text を収める文字枠の幅と高さ（箱の余白と枠を含む）。折り返さない枠（wrapWidth が null）は、いちばん長い行の幅に合わせ、

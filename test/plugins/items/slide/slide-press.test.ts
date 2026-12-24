@@ -9,7 +9,7 @@ import {
   shownShapes,
   textGripped,
 } from "../../../../web/src/plugins/items/slide/layer"
-import { resizedRect } from "../../../../web/src/plugins/items/slide/rect"
+import { resizedRect, roundRect } from "../../../../web/src/plugins/items/slide/rect"
 import { CALLOUT, ELLIPSE, STRAIGHT_LINE, TEXT_FRAME } from "../../../../web/src/plugins/items/slide/slide"
 import { textFitSize, textFrameLines } from "../../../../web/src/plugins/items/slide/text-fit"
 import { CORE_CATALOG } from "../../../support"
@@ -228,7 +228,7 @@ test("折り返している文字枠は、角を引いても同じ所で折り�
   expect(before.length).toBeGreaterThan(2)
   for (const x of [-35, 7, 33, 101, 240]) {
     const { shown } = gripped(on, CORNER, { x, y: 0 })
-    expect(lines(shown.w, shown.props.fontSize)).toEqual(before)
+    expect(lines(roundRect(shown).w, shown.props.fontSize)).toEqual(before)
     expect(shown.h).toBe(textFitSize(text, shown.props, shown.w).h)
   }
 })
@@ -245,6 +245,17 @@ test("字がはみ出している枠の角を縮めても、枠は字と同じ�
   // 箱の余白より狭い枠は、引き始めに広がらない
   const narrow = { ...on, w: 20, h: 60 }
   expect(gripped(narrow, CORNER, { x: 0, y: 0 }).shown.w).toBeCloseTo(20)
+})
+
+test("字にぴったりより少し狭い箱の枠は、角を縮めても 1 行のまま", () => {
+  const props = { text: "matomezu", fontSize: 24, box: {} }
+  const fit = textFitSize(props.text, props, null)
+  const on = { ...shape("t", TEXT_FRAME.id, props), w: fit.w - 2, h: fit.h }
+  expect(textFrameLines(props.text, props, on.w)).toHaveLength(1)
+  for (const x of [-20, -40, -70]) {
+    const { shown } = gripped(on, CORNER, { x, y: 0 })
+    expect(textFrameLines(props.text, shown.props, shown.w)).toHaveLength(1)
+  }
 })
 
 test("角を引いて変える字の大きさは、項目が持てる 1〜1000 で止まる", () => {
