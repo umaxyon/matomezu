@@ -10,11 +10,11 @@ test("対応環境はオフラインで日英を切り替えても製品、ア�
   const rows = page.locator("tbody tr")
   await expect(rows.locator("th")).toHaveText(["Claude Code", "Codex", "Antigravity", "Grok Build", "OpenCode"])
   await expect(rows.locator("img")).toHaveCount(5)
-  await page.locator("img").evaluateAll(images => Promise.all(images.map(image => image.decode())))
+  await page.evaluate(() => Promise.all(Array.from(document.images, image => image.decode())))
   for (const [lang, desktop, terminal] of [
     ["ja", "デスクトップ", "ターミナル"],
     ["en", "Desktop", "Terminal"],
-  ]) {
+  ] as const) {
     await expect(page.locator("html")).toHaveAttribute("lang", lang)
     await expect(page.locator("th[scope=colgroup]")).toHaveText([desktop, terminal], { useInnerText: true })
     await expect(rows.nth(0).locator("td")).toHaveText(["✓", "✓", "✓", "✓", "", "✓"])
