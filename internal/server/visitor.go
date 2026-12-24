@@ -12,29 +12,58 @@ import (
 )
 
 // ビジターの窓に渡す物: ビジターの窓（JoinVisitor でつないだつながり）には、見せると決めた物だけを渡す（並びに無い物は渡さない）。
-// 書庫（ページ・フォルダ）とアノテーションは、ゴミ箱と、中を見せると名乗らないバックヤード（定義の shownToVisitors。定義の無い物も）の行と中の物を除いた物、プラグインは全部、
+// 書庫（ページ・フォルダ）とアノテーションは、ゴミ箱と、中を見せると名乗らないバックヤード（定義の shownToVisitors。定義の無い物も）の行と中の物を除いた物、追加プラグインは、有効の物の、画面を組むのに要る物だけ、
 // レコードは見せる種類（定義が shownToVisitors を書いた種類）だけ、
 // 利用者の設定は値を渡す項目（同じく定義が名乗る）だけ。参加者の様子・ホスト・更新・承認待ちの AI 間メッセージなどは渡さない。
-// 読み物（GET /api/data）と変わりの知らせ（changed）は、ここで削る。ほかの知らせは、broadcastAll で送る物だけがビジターの窓に届く
+// 読み物（GET /api/data）と変わりの知らせ（changed）は、ここで削る。ほかの知らせは、broadcastVisitors か broadcastAllAbout などで、ビジターの窓に見せる物を分けて送る物だけが届く
 
-// visitorDataKeys は、ビジターの窓が読む GET /api/data の項目
-var visitorDataKeys = []string{"pages", "folders", "settings", "annotations", "recordAnnotations", "bookAnnotations", "records", "counters", "plugins", "enabledPlugins", "pluginClosures", "touched", "unreadableBooks"}
+// visitorTrims は、読み物か知らせの項目 → ビジターの窓に渡す物だけにする関数（渡せない形なら nil。h.mu を持って呼ぶ）。
+// 項目を渡すには、ここに削り方を書く（書いていない項目は渡らない）
+type visitorTrims map[string]func(h *Hub, v any) any
 
-// visitorChangedKeys は、ビジターの窓に送る changed の項目（行った窓だけに要る物と、AI の変わりを知らせる物は渡さない）
-var visitorChangedKeys = []string{"pages", "folders", "books", "annotations", "recordAnnotations", "bookAnnotations", "records", "counters", "settings", "unreadableBooks"}
+// visitorData は、ビジターの窓が読む GET /api/data の項目
+var visitorData = visitorTrims{
+	"pages":             (*Hub).visitorRows,
+	"folders":           (*Hub).visitorRows,
+	"settings":          (*Hub).visitorSettings,
+	"annotations":       (*Hub).visitorAnnotations,
+	"recordAnnotations": (*Hub).visitorRecordAnnotations,
+	"bookAnnotations":   (*Hub).visitorAnnotations,
+	"records":           (*Hub).visitorRecords,
+	"counters":          (*Hub).visitorCounters,
+	"plugins":           (*Hub).visitorPlugins,
+	"enabledPlugins":    (*Hub).visitorEnabledPlugins,
+	"pluginClosures":    (*Hub).visitorClosures,
+	"touched":           (*Hub).visitorByID,
+	"unreadableBooks":   (*Hub).visitorUnreadable,
+}
+
+// visitorChanged は、ビジターの窓に送る changed の項目（行った窓だけに要る物と、AI の変わりを知らせる物は渡さない）
+var visitorChanged = visitorTrims{
+	"pages":             (*Hub).visitorRows,
+	"folders":           (*Hub).visitorRows,
+	"books":             (*Hub).visitorIDs,
+	"annotations":       (*Hub).visitorAnnotations,
+	"recordAnnotations": (*Hub).visitorRecordAnnotations,
+	"bookAnnotations":   (*Hub).visitorAnnotations,
+	"records":           (*Hub).visitorRecords,
+	"counters":          (*Hub).visitorCounters,
+	"settings":          (*Hub).visitorSettings,
+	"unreadableBooks":   (*Hub).visitorUnreadable,
+}
 
 // VisitorData は、GET /api/data の読み物 data から、ビジターの窓に渡す物だけにした物
 func (h *Hub) VisitorData(data map[string]any) map[string]any {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.forVisitor(data, visitorDataKeys)
+	return h.forVisitor(data, visitorData)
 }
 
 // changedForVisitor は、changed の知らせ event の、ビジターの窓に送る物（h.mu を持って呼ぶ）。
 // 隠しページになった・隠しページでなくなったページを入れているフォルダ（ブック・バインダを含む）の行も、並びを直すために添える。
 // 見せる所と見せない所の間を移った物の、中の物も添え（withMovedInside）、新しく見せる物にはアノテーションも添える（withAnnotationsOfShown）
 func (h *Hub) changedForVisitor(event map[string]any) map[string]any {
-	return h.forVisitor(h.withAnnotationsOfShown(h.withMovedInside(h.withHoldersOfFlipped(event))), visitorChangedKeys)
+	return h.forVisitor(h.withAnnotationsOfShown(h.withMovedInside(h.withHoldersOfFlipped(event))), visitorChanged)
 }
 
 // withMovedInside は、知らせ event がビジターの窓に見せない物を決める行（hidesFromVisitors）を書いた物なら、見せるかが変わった（前に渡したかと、今見せるかが違う）
@@ -139,40 +168,73 @@ func (h *Hub) withHoldersOfFlipped(event map[string]any) map[string]any {
 	return out
 }
 
-// forVisitor は、読み物か知らせ data の、項目 keys だけを、見せる種類のレコードと値を渡す設定の項目だけにした物。
+// forVisitor は、読み物か知らせ data の、trims に在る項目だけを、それぞれの削り方で削った物。
 // 削れない形の項目は渡さず、常駐のログに書く（ほかの項目は渡す。h.mu を持って呼ぶ）
-func (h *Hub) forVisitor(data map[string]any, keys []string) map[string]any {
-	out := make(map[string]any, len(keys))
-	for _, k := range keys {
+func (h *Hub) forVisitor(data map[string]any, trims visitorTrims) map[string]any {
+	out := make(map[string]any, len(trims))
+	for _, k := range slices.Sorted(maps.Keys(trims)) {
 		v, ok := data[k]
 		if !ok {
 			continue
 		}
-		switch k {
-		case "pages", "folders":
-			v = h.visitorRows(v)
-		case "books":
-			v = h.visitorIDs(v)
-		case "annotations", "bookAnnotations":
-			v = h.visitorAnnotations(v)
-		case "recordAnnotations":
-			v = h.visitorRecordAnnotations(v)
-		case "touched":
-			v = h.visitorByID(v)
-		case "settings":
-			v = h.visitorSettings(v)
-		case "records":
-			v = h.visitorRecords(v)
-		case "counters":
-			v = h.visitorCounters(v)
-		case "unreadableBooks":
-			v = h.visitorUnreadable(v)
-		}
-		if v == nil {
+		if v = trims[k](h, v); v == nil {
 			fmt.Fprintln(os.Stderr, stamp(), "left out", k, "for visitor windows")
 			continue
 		}
 		out[k] = v
+	}
+	return out
+}
+
+// visitorPlugin は、ビジターの窓に渡す追加プラグイン 1 つ: 画面を組むのに要る物だけ
+type visitorPlugin struct {
+	ID      string `json:"id"`
+	Version string `json:"version"`
+	Title   string `json:"title"`
+	UI      string `json:"ui,omitempty"`
+	CSS     string `json:"css,omitempty"`
+}
+
+// visitorPlugins は、画面に配る追加プラグインのうち、有効の物の、画面を組むのに要る物（ほかの形なら nil）
+func (h *Hub) visitorPlugins(v any) any {
+	plugins, ok := v.([]screenPlugin)
+	if !ok {
+		return nil
+	}
+	out := []visitorPlugin{}
+	for _, p := range plugins {
+		if !p.Disabled {
+			out = append(out, visitorPlugin{ID: p.ID, Version: p.Version, Title: p.Title, UI: p.UI, CSS: p.CSS})
+		}
+	}
+	return out
+}
+
+// visitorEnabledPlugins は、有効のプラグインの id と版の並び（どれも渡す。ほかの形なら nil）
+func (h *Hub) visitorEnabledPlugins(v any) any {
+	enabled, ok := v.([]EnabledPlugin)
+	if !ok {
+		return nil
+	}
+	out := make([]EnabledPlugin, len(enabled))
+	for i, p := range enabled {
+		out[i] = EnabledPlugin{ID: p.ID, Version: p.Version}
+	}
+	return out
+}
+
+// visitorClosures は、追加プラグインごとの依存先のうち、有効の物の行と依存先（ほかの形なら nil。h.mu を持って呼ぶ）
+func (h *Hub) visitorClosures(v any) any {
+	closures, ok := v.(map[string][]string)
+	if !ok {
+		return nil
+	}
+	disabled := func(id string) bool { return slices.Contains(h.disabled, id) }
+	out := make(map[string][]string, len(closures))
+	for id, deps := range closures {
+		if !disabled(id) {
+			out[id] = slices.DeleteFunc(slices.Clone(deps), disabled)
+		}
 	}
 	return out
 }
