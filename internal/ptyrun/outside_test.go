@@ -4,16 +4,18 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/umaxyon/matomezu/internal/privatefile"
 )
 
 // 外だと言い切るのは、置き場を確かめられて、親の名前のソケットが無いときだけ
 func TestOutside(t *testing.T) {
 	root := t.TempDir()
 	own, open := filepath.Join(root, "own"), filepath.Join(root, "open")
-	if err := makeOwnDir(own); err != nil {
+	if err := privatefile.MakeDir(own); err != nil {
 		t.Fatal(err)
 	}
-	if err := makeOwnDir(open); err != nil {
+	if err := privatefile.MakeDir(open); err != nil {
 		t.Fatal(err)
 	}
 	openToOthers(t, open)
