@@ -5,8 +5,6 @@ package desktop
 import (
 	"encoding/json"
 	"strings"
-
-	"github.com/umaxyon/matomezu/clients/grok/program"
 )
 
 // mcpClientPrefix は、アプリが MCP の initialize で名乗る名前の頭（Cursor と cursor-vscode。大文字と小文字は分けない）
@@ -35,10 +33,13 @@ func ClaudePart(client string) string {
 // claudePartText は、Claude Code に入れた matomezu のプラグインをアプリが動かしたとき、読むだけでない MCP 公開ツールを断る文
 const claudePartText = "This matomezu plugin was installed for Claude Code, but it runs in the Grok Build app, where matomezu cannot tell its conversations apart, so it only reads here: joining and changing things are refused. If the MCP server matomezu-app is there, use its tools instead. If not, tell the user, in the user's language, to do this: 1. Run `matomezu plugin install grok` in a terminal and answer yes for the app. 2. Close the Grok Build app and open it again."
 
+// CallArg は、フックが会話を書き足す、MCP 公開ツールの引数の名前
+const CallArg = "matomezu_call"
+
 // CallArgMissing は、会話の書き足されていない呼び出しに返す文
 const CallArgMissing = "matomezu cannot tell which conversation this call comes from, because its hook did not run in the Grok Build app. Ask the user to do this: 1. Run `matomezu plugin install grok` in a terminal. 2. Close the Grok Build app and open it again."
 
-// CallArgHint は、ツールの入力の形に出す program.CallArg の説明（この引数のある呼び出しだけを、フックが書き換える）
+// CallArgHint は、ツールの入力の形に出す CallArg の説明（この引数のある呼び出しだけを、フックが書き換える）
 const CallArgHint = "Always give {}. A matomezu hook fills it in."
 
 // mcpTool は、フックに来る MCP のツールの名前の頭（どのサーバーの物かは来ない）
@@ -89,7 +90,7 @@ func (in Input) Completed() bool { return in.Event == "stop" && in.Status == "co
 func (in Input) Kept() bool { return in.LoopCount > 0 }
 
 // MatomezuCall は、matomezu の MCP 公開ツールの呼び出しか。ツールの名前だけではほかの MCP と見分けられないので、
-// 入力の形に出した program.CallArg があるかで見る
+// 入力の形に出した CallArg があるかで見る
 func (in Input) MatomezuCall() bool {
 	if !strings.HasPrefix(in.ToolName, mcpTool) {
 		return false
@@ -98,7 +99,7 @@ func (in Input) MatomezuCall() bool {
 	if json.Unmarshal(in.ToolInput, &args) != nil {
 		return false
 	}
-	_, ok := args[program.CallArg]
+	_, ok := args[CallArg]
 	return ok
 }
 
@@ -164,7 +165,7 @@ func AddCall(in Input, parent string) []byte {
 	if parent != "" {
 		call = map[string]string{"sessionId": parent, "own": in.ConversationID}
 	}
-	args[program.CallArg], _ = json.Marshal(call)
+	args[CallArg], _ = json.Marshal(call)
 	return answer(map[string]any{"permission": "allow", "updated_input": args})
 }
 

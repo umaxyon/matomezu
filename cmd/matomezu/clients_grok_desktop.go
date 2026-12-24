@@ -31,7 +31,7 @@ type grokDesktopMCPCmd struct{}
 func (grokDesktopMCPCmd) Run() error {
 	c := mcpCmd{
 		ai:       grokprogram.Title,
-		callArg:  mcp.CallArg{Name: grokprogram.CallArg, Missing: grokdesktop.CallArgMissing, Hint: grokdesktop.CallArgHint},
+		callArg:  mcp.CallArg{Name: grokdesktop.CallArg, Missing: grokdesktop.CallArgMissing, Hint: grokdesktop.CallArgHint},
 		sessions: true, CallSession: true, AiUi: "desktop",
 	}
 	c.metaOwn = grokdesktop.CallOwn
