@@ -469,7 +469,9 @@ func TestAnEngineBackToTheBuiltinsLooksNew(t *testing.T) {
 			t.Fatalf("%s = %v, want %v", what, got, want)
 		}
 	}
-	same("warnings", e.Warnings(), fresh.Warnings())
+	if !slices.Equal(e.Warnings(), fresh.Warnings()) {
+		t.Fatalf("warnings = %v, want %v", e.Warnings(), fresh.Warnings())
+	}
 	same("disabled", e.Disabled(), fresh.Disabled())
 	same("warned", e.Warned(), fresh.Warned())
 	same("enabled", e.Enabled(), fresh.Enabled())
@@ -501,7 +503,7 @@ func TestAnAddedPluginIsOffUntilTheUserTurnsItOn(t *testing.T) {
 		"ex2:thing":  {"t1": json.RawMessage(`{"id":"t1"}`)},
 		"gone:thing": {"t2": json.RawMessage(`{"id":"t2"}`)},
 	}
-	if lines, err := e.CheckRecords(left); err != nil || len(lines) != 1 || !strings.Contains(lines[0], "record t2") {
+	if lines, err := e.CheckRecords(left); err != nil || len(lines) != 1 || !strings.Contains(lines[0].String(), "record t2") {
 		t.Fatalf("records left by an off plugin and a removed plugin = %v, %v", lines, err)
 	}
 	on := json.RawMessage(`{"@matomezu/base:enabled-plugins":["ex2"]}`)
@@ -642,8 +644,8 @@ func TestWarningLinesUseTheTable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(lines) != 2 || lines[0] != "W016 acme: widget acme:w: place names acme:x in slot top, which is not there (not placed)" ||
-		lines[1] != "W010 acme: layout default: widget acme:w is skipped, as its plugin is not there" {
+	if len(lines) != 2 || lines[0].String() != "W016 acme: widget acme:w: place names acme:x in slot top, which is not there (not placed)" ||
+		lines[1].String() != "W010 acme: layout default: widget acme:w is skipped, as its plugin is not there" {
 		t.Fatalf("lines = %q", lines)
 	}
 }
@@ -662,7 +664,7 @@ func TestCheckBooksSaysWhetherABookIsUnreadable(t *testing.T) {
 	got := map[string]BookWarning{}
 	params := map[string]map[string]string{}
 	for _, n := range found {
-		n.Warning = ""
+		n.Warning = Warning{}
 		params[n.Code] = n.Params
 		n.Params = nil
 		got[n.Code] = n
@@ -992,7 +994,7 @@ func TestChecksALibraryWithNoPages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if line != "" {
+	if line != (Warning{}) {
 		t.Fatalf("a library of the home alone has a warning: %q", line)
 	}
 }

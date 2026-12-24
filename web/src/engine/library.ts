@@ -21,7 +21,7 @@ import { entryGoneChanges } from "../core/mediator"
 import type { RecordChange } from "../core/records"
 import { restoreSettings, type Settings } from "../core/settings"
 import { unreadableOwners } from "../core/unreadable-owners"
-import { type Warning, warning, warningText } from "../core/warnings"
+import { type Warning, type WarningLine, warning, warningLine } from "../core/warnings"
 import { shownBackyardsOf } from "../plugins/base"
 import { type Assembled, type Catalog, warningsOf } from "../store/plugin"
 import { KEPT, rowsOfKeys } from "./kept-rows"
@@ -41,7 +41,7 @@ export function checkBookLines(of: Assembled, rows: string): string {
   const line = (n: Warning, unreadable: boolean) => ({
     book: n.params.book ?? "",
     code: n.code,
-    warning: warningText(n),
+    warning: warningLine(n),
     unreadable,
     params: n.params,
   })
@@ -51,14 +51,14 @@ export function checkBookLines(of: Assembled, rows: string): string {
 // engine.ts の matomezuCheckOutsidePages の中身。答えは、warning の有るページの id → その 1 行
 export function checkOutsidePageLines(of: Assembled, pages: string): string {
   const found = checkOutsidePages(of.catalog.core, JSON.parse(pages) as unknown[])
-  return JSON.stringify(Object.fromEntries(found.map(n => [n.params.id ?? "", warningText(n)])))
+  return JSON.stringify(Object.fromEntries(found.map(n => [n.params.id ?? "", warningLine(n)])))
 }
 
 // engine.ts の matomezuCheckLibrary の中身。folderKeys はフォルダの行の鍵の並び（本文は、アクションを行うときと同じ覚えから引く）
 export function checkLibraryLine(folderKeys: string, pages: string): string {
   return rowsHoldTree(rowsOfKeys(KEPT.folders, [], JSON.parse(folderKeys) as string[]), JSON.parse(pages) as string[])
-    ? ""
-    : warningText(warning("W030", "", {}))
+    ? "null"
+    : JSON.stringify(warningLine(warning("W030", "", {})))
 }
 
 // engine.ts の matomezuSystemFolders の中身: システムフォルダの定義の id ごとに、AI に見せる名前（英語）と、中に映すバックヤードの行の id（映さなければ書かない）
@@ -148,10 +148,14 @@ const SETTLE_FAILURES: Readonly<Record<"engine" | "broken" | "write", string>> =
 
 // engine.ts の matomezuSettleFailed の中身
 export function settleFailedLine(reason: string): string {
-  return warningText(
-    warning("W033", "", {
-      reason: Object.hasOwn(SETTLE_FAILURES, reason) ? SETTLE_FAILURES[reason as keyof typeof SETTLE_FAILURES] : reason,
-    }),
+  return JSON.stringify(
+    warningLine(
+      warning("W033", "", {
+        reason: Object.hasOwn(SETTLE_FAILURES, reason)
+          ? SETTLE_FAILURES[reason as keyof typeof SETTLE_FAILURES]
+          : reason,
+      }),
+    ),
   )
 }
 
@@ -187,11 +191,11 @@ function rowWrites(writes: RowWrites): { pages: RowChange[]; folders: RowChange[
   return { pages: of(writes.pages, writes.removedPages), folders: of(writes.folders, writes.removedFolders) }
 }
 
-// 書いた後の読めない物のフォルダの行 written（書かなければ、置き場所の行 folders の物）の warning W032 の 1 行（読めない物が無ければ空）
-function warningLineOf(written: unknown, folders: readonly unknown[]): string {
+// 書いた後の読めない物のフォルダの行 written（書かなければ、置き場所の行 folders の物）の warning W032（読めない物が無ければ null）
+function warningLineOf(written: unknown, folders: readonly unknown[]): WarningLine | null {
   const folder = unreadableFolderOf(written === undefined ? folders : [written])
   const found = folder === BROKEN ? undefined : unreadableWarning(folder)
-  return found ? warningText(found) : ""
+  return found ? warningLine(found) : null
 }
 
 // 読めない物のフォルダの直下の物ごとの、読めない原因の定義のプラグイン（core/unreadable-owners.ts。持ち主の分からない物は入れない）。

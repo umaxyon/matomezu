@@ -26,7 +26,7 @@ func TestAWindowCutForAFullBufferTakesItsWarnings(t *testing.T) {
 	if ok, err := h.SetWindowWarnings(c.id, json.RawMessage(`[{"code":"W016","plugin":"acme","params":{"widget":"acme:w","target":"acme:x","slot":"top"}}]`)); !ok || err != nil {
 		t.Fatalf("set = %v %v", ok, err)
 	}
-	if got := strings.Join(h.Warnings(), "\n"); !strings.Contains(got, "W016 acme") {
+	if got := strings.Join(warningTexts(h), "\n"); !strings.Contains(got, "W016 acme") {
 		t.Fatalf("warnings before = %s", got)
 	}
 	h.mu.Lock()
@@ -34,7 +34,16 @@ func TestAWindowCutForAFullBufferTakesItsWarnings(t *testing.T) {
 		h.send(c.conn, "ping", nil)
 	}
 	h.mu.Unlock()
-	if got := strings.Join(h.Warnings(), "\n"); strings.Contains(got, "W016") {
+	if got := strings.Join(warningTexts(h), "\n"); strings.Contains(got, "W016") {
 		t.Fatalf("warnings after the window was cut = %s", got)
 	}
+}
+
+// warningTexts は、今の warning の 1 行ずつ（AI の actions に出す形）
+func warningTexts(h *Hub) []string {
+	out := []string{}
+	for _, w := range h.Warnings() {
+		out = append(out, w.String())
+	}
+	return out
 }

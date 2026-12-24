@@ -18,6 +18,10 @@ import { WindowRoot } from "../../../web/src/ui/WindowRoot"
 
 afterEach(cleanup)
 
+// プラグインの行のスイッチ（同じ設定カテゴリの、実行ログのスイッチは除く）
+const pluginSwitches = (panel: HTMLElement) =>
+  (within(panel).getAllByRole("switch") as HTMLElement[]).filter(b => b.getAttribute("aria-label") !== "実行ログ")
+
 const kit = pluginKit("@ex/frame", defineMessages({}))
 const EX = definePluginUi(kit.plugin({}), {})
 
@@ -51,7 +55,7 @@ function openPlugins(
   fireEvent.click(screen.getByRole("button", { name: "全体設定", hidden: true }))
   fireEvent.click(screen.getByRole("tab", { name: "プラグイン" }))
   const panel = screen.getByRole("tabpanel", { name: "プラグイン" })
-  const boxes = within(panel).getAllByRole("switch") as HTMLElement[]
+  const boxes = pluginSwitches(panel)
   const enabled = () => userSetting(store.catalog.core, store.state.getState().settings, ENABLED_PLUGINS.id)
   return { store, boxes, enabled }
 }
@@ -153,10 +157,7 @@ test("無効にすると読めなくなる物が在れば、件数と在る所�
 test("常駐が数えた問題を行の下に出し（無効の行には出さない）、立つときに外した物は押せないスイッチの行にする", () => {
   const { store } = openPlugins()
   const panel = () => screen.getByRole("tabpanel", { name: "プラグイン" })
-  const rows = () =>
-    within(panel())
-      .getAllByRole("switch")
-      .map(b => b.parentElement?.textContent)
+  const rows = () => pluginSwitches(panel()).map(b => b.parentElement?.textContent)
   const problems = {
     dropped: [{ id: "@ex/frame", folder: "frame-old" }, { folder: "broken" }],
     owners: {},
@@ -166,7 +167,7 @@ test("常駐が数えた問題を行の下に出し（無効の行には出さ�
   const removed =
     "⚠ 起動のときに読めなかったので外しました。ほかの版にして起動し直すか、作り手に知らせてください。理由は AI に聞くと分かります"
   expect(rows()).toEqual(["@ex/frame", `@ex/frame（frame-old）${removed}`, `broken${removed}`])
-  const boxes = within(panel()).getAllByRole("switch") as HTMLElement[]
+  const boxes = pluginSwitches(panel()) as HTMLElement[]
   expect(boxes.map(b => (b as HTMLButtonElement).disabled)).toEqual([false, true, true])
   enable(boxes[0] as HTMLElement)
   expect(rows()[0]).toEqual("@ex/frame⚠ 定義の一部が効いていません。詳しくは AI に聞いてください")

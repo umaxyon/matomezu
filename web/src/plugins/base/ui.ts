@@ -27,6 +27,7 @@ import { ARRANGED_CONTEXT_MENUS, ARRANGED_MENUS, ARRANGED_PICKER_MENU, ARRANGED_
 import { DATABASE_CATEGORY } from "./backup/ui"
 
 export { useTakeBackup } from "./backup/ui"
+export { DeveloperLogView } from "./developer-log/ui"
 
 import { BOOK_LOOK_ICONS, BOOK_LOOK_SETTING_VIEWS } from "./book-look/ui"
 import { BOOK_NAME } from "./book-name/ui"

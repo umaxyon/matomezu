@@ -127,7 +127,7 @@ func (e *Engine) ParentsOf(subject string, records map[string]json.RawMessage) (
 }
 
 // CheckRecords はレコード（種類の id → id → レコード）を今の機能台帳で確かめ、効かないレコード（種類が無い・形が合わない）の warning の 1 行ずつを返す（データには手を付けない）
-func (e *Engine) CheckRecords(records map[string]map[string]json.RawMessage) (out []string, err error) {
+func (e *Engine) CheckRecords(records map[string]map[string]json.RawMessage) (out []Warning, err error) {
 	body, err := json.Marshal(records)
 	if err != nil {
 		return nil, err
@@ -214,7 +214,7 @@ type RecordsMatched struct {
 		ID      string          `json:"id"`
 		Record  json.RawMessage `json:"record"`
 	} `json:"migrated"`
-	Warnings []string   `json:"warnings"`
+	Warnings []Warning  `json:"warnings"`
 	Counts   []Migrated `json:"counts"`
 }
 
@@ -236,7 +236,7 @@ type PageCopiesMatched struct {
 		ID      string          `json:"id"`
 		Record  json.RawMessage `json:"record"`
 	} `json:"migrated"`
-	Warnings []string   `json:"warnings"`
+	Warnings []Warning  `json:"warnings"`
 	Counts   []Migrated `json:"counts"`
 }
 

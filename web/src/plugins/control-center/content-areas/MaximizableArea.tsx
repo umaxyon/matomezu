@@ -1,9 +1,9 @@
 // コントロールセンターの、最大化できる画面（スロット content-areas に置く）: 題の帯と最大化ボタンの下に、中身（base のビュー）を描く。背景はプロジェクトの領域と同じ奥の面。
-// 最大化している間は、画面いっぱいを使うと名乗る（見えている間だけ数えられる）。書庫の画面（LibraryArea）と郵便箱の画面（MailboxArea）
+// 最大化している間は、画面いっぱいを使うと名乗る（見えている間だけ数えられる）。書庫の画面（LibraryArea）・郵便箱の画面（MailboxArea）・実行ログの画面（DeveloperLogArea）
 import type { ReactNode } from "react"
 import { useMessages, usePluginState, useSetPluginState } from "../../../plugin-api/ui"
-import { LibraryView, MailboxView, Panel, TitledArea, useControlCenterMaximize } from "../../base/ui"
-import { LIBRARY_MAXIMIZED, MAILBOX_MAXIMIZED } from "../control-center"
+import { DeveloperLogView, LibraryView, MailboxView, Panel, TitledArea, useControlCenterMaximize } from "../../base/ui"
+import { DEVELOPER_LOG_MAXIMIZED, LIBRARY_MAXIMIZED, MAILBOX_MAXIMIZED } from "../control-center"
 import { kit } from "../kit"
 import styles from "./MaximizableArea.module.css"
 
@@ -12,8 +12,8 @@ function MaximizableArea({
   maximizedState,
   children,
 }: {
-  title: "Library" | "Mailbox"
-  maximizedState: typeof LIBRARY_MAXIMIZED | typeof MAILBOX_MAXIMIZED
+  title: "Library" | "Mailbox" | "Execution log"
+  maximizedState: typeof DEVELOPER_LOG_MAXIMIZED | typeof LIBRARY_MAXIMIZED | typeof MAILBOX_MAXIMIZED
   children: ReactNode
 }) {
   const t = useMessages(kit)
@@ -46,6 +46,14 @@ export function MailboxArea() {
   return (
     <MaximizableArea title="Mailbox" maximizedState={MAILBOX_MAXIMIZED}>
       <MailboxView className={`${styles.content} ${styles.fill}`} />
+    </MaximizableArea>
+  )
+}
+
+export function DeveloperLogArea() {
+  return (
+    <MaximizableArea title="Execution log" maximizedState={DEVELOPER_LOG_MAXIMIZED}>
+      <DeveloperLogView className={`${styles.content} ${styles.fill}`} />
     </MaximizableArea>
   )
 }

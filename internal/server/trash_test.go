@@ -49,7 +49,7 @@ func TestTheTrashHoldsWhatIsBelowIt(t *testing.T) {
 	defer hub.mu.Unlock()
 	// プロジェクト情報のブックは除いて見る
 	yard := yardBooksHeld(hub)
-	if !slices.Equal(withoutYardBooks(yard, hub.order), []string{"b1", "b2"}) || len(hub.books) != 2+len(yard) || hub.libraryWarning != "" {
+	if !slices.Equal(withoutYardBooks(yard, hub.order), []string{"b1", "b2"}) || len(hub.books) != 2+len(yard) || hub.libraryWarning != (engine.Warning{}) {
 		t.Fatalf("order = %v, books %d, library warning %q", hub.order, len(hub.books), hub.libraryWarning)
 	}
 	for id, want := range map[string]bool{"d2": true, "b2": true, "f1": true, "s1": true, "d1": false, "b1": false, "p1": false, storage.TrashID: false, storage.HomeID: false} {
@@ -121,7 +121,7 @@ func TestTrashLineupPlacesItsEntries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if entries["b1"] != storage.TrashID || hub.places["b1"] != storage.TrashID || !hub.inTrash("b1") || hub.inTrash("b2") || hub.libraryWarning != "" {
+	if entries["b1"] != storage.TrashID || hub.places["b1"] != storage.TrashID || !hub.inTrash("b1") || hub.inTrash("b2") || hub.libraryWarning != (engine.Warning{}) {
 		t.Fatalf("entries %v, places %v, library warning %q", entries, hub.places, hub.libraryWarning)
 	}
 	for _, ticket := range hub.aiEditTickets {
@@ -157,7 +157,7 @@ func TestBooksInABackyardAreNotListedForTheAI(t *testing.T) {
 	hub.mu.Lock()
 	warning := hub.libraryWarning
 	hub.mu.Unlock()
-	if warning != "" || hub.Book("b2") == nil {
+	if warning != (engine.Warning{}) || hub.Book("b2") == nil {
 		t.Fatalf("library warning %q, book b2 %v", warning, hub.Book("b2"))
 	}
 }
