@@ -15,6 +15,17 @@ var pluginFiles embed.FS
 // AskInstall は、初めてアプリに入れる前に利用者に訊く文（%s は、行を足すフックのファイル）
 const AskInstall = "The Grok Build app was found. matomezu will add its hooks to %s (other hooks stay) and its MCP server to the app. They run with your permissions. Install it in the app? [Y/n] "
 
+// AllowTools は、アプリの許可リストに書く、matomezu の MCP 公開ツール全部の名前。
+// アプリが許可リストと比べるのは mcp.json の MCP サーバーの名前で、アプリのほかの所に出る plugin-matomezu-matomezu-app ではない
+const AllowTools = "matomezu-app:*"
+
+// AllowText は、アプリが matomezu の呼び出しを止めないように、利用者がアプリの許可リストに足す物。
+// matomezu は書かない: 書ける所（~/.cursor/permissions.json）に書くと、利用者がアプリの画面で決めた許可リストが使われなくなる
+const AllowText = "The app may stop to ask before matomezu's calls; while it asks, a notice cannot wake the conversation. " +
+	"To let them run without asking, open Settings > Agents in the app and add these to its allowlists:\n" +
+	"  commands:  " + WatchCommand + "\n" +
+	"  MCP tools: " + AllowTools
+
 // App は、利用者のホームフォルダ Home に入った Grok Build のアプリ
 type App struct{ Home string }
 

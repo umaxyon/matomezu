@@ -105,16 +105,20 @@ func TestInstallWithApp(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			put, ran := false, false
-			app := &aiApp{title: "the app", exists: func() bool { return c.app }, installed: func() bool { return c.had }, install: func() error { put = true; return nil }}
+			app := &aiApp{title: "the app", exists: func() bool { return c.app }, installed: func() bool { return c.had }, install: func() error { put = true; return nil }, then: "what to allow"}
+			var out bytes.Buffer
 			var terminal func() error
 			if c.terminal {
 				terminal = func() error { ran = true; return nil }
 			}
 			err := installWithApp(app, terminal, missing, func() error {
-				return app.put(&bytes.Buffer{}, c.installedOnly, "install", func(string) bool { return c.yes })
+				return app.put(&out, c.installedOnly, "install", func(string) bool { return c.yes })
 			})
 			if put != c.wantPut || ran != c.terminal || (err != nil) != c.wantFailed {
 				t.Errorf("put %v, terminal %v, err %v", put, ran, err)
+			}
+			if told := strings.Contains(out.String(), "what to allow"); told != (c.wantPut && !c.installedOnly) {
+				t.Errorf("told what to allow: %v", told)
 			}
 		})
 	}

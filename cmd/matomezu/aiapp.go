@@ -18,6 +18,7 @@ type aiApp struct {
 	install   func() error
 	remove    func() (removed bool, err error)
 	ask       string // 初めて入れる前に利用者に訊く文
+	then      string // 入れたあとに、利用者がアプリでする事を伝える文
 }
 
 // grokApp は、Grok Build のアプリ（ホームフォルダが分からなければ nil）
@@ -29,7 +30,7 @@ func grokApp() *aiApp {
 	a := grokdesktop.App{Home: home}
 	return &aiApp{
 		title: "the " + grokprogram.Title + " app", exists: a.Exists, installed: a.Installed, install: a.Install, remove: a.Remove,
-		ask: fmt.Sprintf(grokdesktop.AskInstall, a.HooksPath()),
+		ask: fmt.Sprintf(grokdesktop.AskInstall, a.HooksPath()), then: grokdesktop.AllowText,
 	}
 }
 
@@ -58,6 +59,9 @@ func (a *aiApp) put(out io.Writer, installedOnly bool, command string, yes func(
 		return fmt.Errorf("%s: %w", a.title, err)
 	}
 	fmt.Fprintf(out, "matomezu is installed in %s. Close the app and open it again to apply the change.\n", a.title)
+	if !installedOnly {
+		fmt.Fprintln(out, a.then)
+	}
 	return nil
 }
 
