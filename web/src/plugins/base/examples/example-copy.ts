@@ -17,7 +17,7 @@ import { kit } from "../kit"
 import { withDateFolder } from "../library/date-folder"
 import { placeDeclined, withNewFolder } from "../library/entries"
 import { placedMade } from "../library/moves"
-import { systemFolderIdOf } from "../library/system-folders"
+import { systemFolderIdOf, systemFolderOfType } from "../library/system-folders"
 import { renewedIds } from "../utils/ids"
 import { isMoveRefusal } from "../utils/placed-entry"
 import { type Example, examplePage, examplesOf, examplesWith, renamedRefs } from "./examples"
@@ -98,7 +98,7 @@ function placeFor(
   today: string,
   id: string,
 ): { library: Library; folder: string } | null {
-  const mark = [...catalog.systemFolders.values()].find(f => f.holdsPageType === example.type)?.id
+  const mark = systemFolderOfType(catalog, example.type)
   if (mark === undefined) return withDateFolder(library, today, id)
   const into = systemFolderIdOf(library.folders, mark)
   if (into === undefined) return null

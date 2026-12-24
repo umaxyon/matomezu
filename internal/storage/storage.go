@@ -231,6 +231,16 @@ type Storage interface {
 	// AssetIDs は置いてある全部のアセットの id、RemoveAssets は ids のアセットを消す
 	AssetIDs() ([]string, error)
 	RemoveAssets(ids []string) error
+	// PutCarryFile は運搬ファイルを置く（同じ id がもう在れば何もしない）
+	PutCarryFile(f CarryFile) error
+	// CarryFile は id の運搬ファイル（中身も。無ければ nil）
+	CarryFile(id string) (*CarryFile, error)
+	// HasCarryFile は、id の運搬ファイルが置いてあるか、AssetsOfCarryFile は、その中の物が指すアセットの id（無ければ空）。どちらも中身は読まない
+	HasCarryFile(id string) (bool, error)
+	AssetsOfCarryFile(id string) ([]string, error)
+	// CarryFileAssets は、置いてある全部の運搬ファイルの id と、その中の物が指すアセットの id、RemoveCarryFiles は ids の運搬ファイルを消す
+	CarryFileAssets() (map[string][]string, error)
+	RemoveCarryFiles(ids []string) error
 	// Open は、ブック id を開いた時刻を at にする
 	Open(id, at string) error
 	// BackupTo は、今のデータの全部を、無いファイル path へ写す（在れば断る）

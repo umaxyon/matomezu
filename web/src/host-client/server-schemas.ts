@@ -1,7 +1,7 @@
 // 常駐とやり取りする JSON の形（zod）: 読み込みの答え・知らせごとの中身・API の答え
 
 import { z } from "zod"
-import type { AssetPut } from "../core/assets"
+import type { AssetPut, CarryPacked } from "../core/assets"
 import { BROKEN, MOVED_CODES } from "../core/folders"
 import { NOT_INSIDE } from "../core/library-settle"
 import type { PageUsers } from "../core/page-users"
@@ -160,6 +160,12 @@ export const ASSET_PUT = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(true), asset: z.string(), mime: z.string(), width: z.number(), height: z.number() }),
   z.object({ ok: z.literal(false), reason: z.enum(["too-large", "not-image"]) }),
 ]) satisfies z.ZodType<AssetPut>
+
+// 書庫の物を運搬ファイルにまとめた答え（常駐の carry_pack.go の packCarryFile。札の形は base の郵便が確かめる）
+export const CARRY_PACKED = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true), attachment: z.unknown() }),
+  z.object({ ok: z.literal(false), reason: z.enum(["no-entry", "type", "broken", "unsure", "too-large"]) }),
+]) satisfies z.ZodType<CarryPacked>
 
 // 有効のプラグイン 1 つ（id と版）。GET api/data の enabledPlugins と、ペアリングしたホストの enabledPlugins
 const EnabledPluginSchema = z.object({ id: z.string(), version: z.string() }) satisfies z.ZodType<EnabledPlugin>

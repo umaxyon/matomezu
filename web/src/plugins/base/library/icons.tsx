@@ -6,6 +6,7 @@ import { EXAMPLES_FOLDER } from "../examples/examples-folder"
 import { REDO_ICON, UNDO_ICON } from "../history/icons"
 import { kit } from "../kit"
 import { LockIcon } from "../lock/LockIcon"
+import { WriteMailIcon } from "../mail/WriteMailIcon"
 import { FileIcon } from "../pages/FileIcon"
 import { pageTypeIconOf } from "../pages/page-type-icon"
 import { ReferenceIcon } from "../pages/ReferenceIcon"
@@ -149,6 +150,7 @@ export const LIBRARY_COMMAND_ICONS = {
   [kit.name("library-entry-copy")]: MENU_ICONS.copy,
   [kit.name("library-entry-paste")]: MENU_ICONS.paste,
   [kit.name("library-entry-duplicate")]: MENU_ICONS.duplicate,
+  [kit.name("entry-mail")]: <WriteMailIcon />,
   [kit.name("library-reference-place")]: MENU_ROW_ICONS.reference,
   [kit.name("library-entry-trash")]: MENU_ICONS.delete,
   [kit.name("library-entry-remove")]: MENU_ICONS.delete,

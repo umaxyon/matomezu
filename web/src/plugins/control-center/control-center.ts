@@ -19,6 +19,7 @@ export const CONTROL_CENTER = kit.defineControlCenter({
     "@matomezu/base:entry-lock",
     "@matomezu/base:entry-unlock",
     "@matomezu/base:entry-duplicate",
+    "@matomezu/base:mail-attachment-place",
     "@matomezu/base:entry-remove",
     "@matomezu/base:library-reference-add",
     "@matomezu/base:library-reference-remove",

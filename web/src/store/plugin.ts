@@ -277,6 +277,8 @@ export function assemble(
     for (const a of p.actions ?? [])
       if (a.runsOnCatalog !== undefined && (!isBuiltin(p) || !a.userOnly || a.target !== "library" || !a.lockedForUser))
         fail("E346", { plugin: p.id, id: a.id })
+    for (const d of [...(p.actions ?? []).filter(a => a.carryFiles), ...(p.subjects ?? []).filter(s => s.carryFilesOf)])
+      if (!isBuiltin(p)) fail("E347", { plugin: p.id, id: d.id })
     for (const a of p.actions ?? []) if (a.unattended && !isBuiltin(p)) fail("E328", { plugin: p.id, id: a.id })
     for (const a of p.actions ?? []) if (a.restores && !isBuiltin(p)) fail("E337", { plugin: p.id, id: a.id })
     for (const s of p.subjects ?? []) if (s.archive && !isBuiltin(p)) fail("E343", { plugin: p.id, id: s.id })

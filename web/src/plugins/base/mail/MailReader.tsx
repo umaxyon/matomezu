@@ -18,7 +18,8 @@ import { AvatarView } from "../settings/AvatarView"
 import { OneLineText } from "../text/OneLineText"
 import { dateTimeText } from "../utils/shown-time"
 import { openInUpperRow, stageAboveLower } from "../window/lower-row"
-import { MAIL_VISITED } from "./actions"
+import { AttachmentArrived } from "./AttachmentArrived"
+import { MAIL_LETTER, MAIL_VISITED } from "./actions"
 import { usePersonSender } from "./addressees"
 import type { MailSenderBird } from "./bookmark-display"
 import { OUTBOX_LETTER_WRITE_DIALOG } from "./dialogs"
@@ -62,6 +63,7 @@ export function MailReader({ mail, bird }: { mail: Mail; bird: MailSenderBird | 
   const writable = useOutboxLetterWritable()
   const person = usePersonSender(mail)
   const images = shown?.images ?? []
+  const letter = mail.mail === MAIL_LETTER.id ? MAIL_LETTER.props.safeParse(mail.props).data : undefined
   const tour = useMailReaderTour(mail.id)
   return (
     <article className={styles.letter}>
@@ -90,6 +92,11 @@ export function MailReader({ mail, bird }: { mail: Mail; bird: MailSenderBird | 
         <div className={own.images}>
           <ImageThumbs images={images} />
           <SaveImages images={images} title={shown?.title ?? t("Mail")} />
+        </div>
+      )}
+      {letter?.attachment && (
+        <div className={own.images}>
+          <AttachmentArrived mail={mail.id} letter={letter} attachment={letter.attachment} />
         </div>
       )}
       <div className={styles.actions}>

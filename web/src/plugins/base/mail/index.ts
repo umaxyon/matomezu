@@ -4,6 +4,8 @@
 
 export { MAIL_LETTER, MAIL_REMOVE, MAIL_SEEN, MAIL_SEND, MAIL_VISITED } from "./actions"
 export { FOLLOW_ASK_TOLD, PROPOSAL_ASK, PROPOSAL_CHECK } from "./ask"
+export { MAIL_ATTACHMENT_PLACE } from "./attachment-place"
+export { packedForMail } from "./carry"
 export { OUTBOX_LETTER_WRITE_DIALOG } from "./dialogs"
 export { INBOX_AI, INBOX_SECTION, INBOX_SECTION_CHECK, INBOX_USER } from "./inbox-section"
 export { FOLLOW_MAILBOX_LIMIT } from "./limit"
@@ -39,6 +41,8 @@ export {
   readsMailSender,
   workroomNameIn,
 } from "./subject"
+
+export { ENTRY_MAIL, LETTER_WRITE_ON } from "./write-commands"
 
 import type {} from "./awaits"
 import type {} from "./shown"

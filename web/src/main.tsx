@@ -65,6 +65,7 @@ const store = createMatomezu({
   ...(loaded.unreadableNotice ? { unreadableNotice: loaded.unreadableNotice } : {}),
   unreadableHost: { purge: id => client.purgeUnreadable(id), movedIfOff: ids => client.movedIfOff(ids) },
   pageUsers: ids => client.pageUsers(ids),
+  packCarryFile: entry => client.packCarryFile(entry),
   uninstallHost: { uninstall: id => client.uninstallPlugin(id), ifUninstalled: id => client.ifUninstalled(id) },
   installHost: {
     stage: source => client.stagePlugin(source),

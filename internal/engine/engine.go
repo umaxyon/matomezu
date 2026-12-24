@@ -106,6 +106,7 @@ type Engine struct {
 	settleFail     func(string) string
 	purge          func(string, string, string) string
 	archiveScope   func(string, string, string) string
+	packedForMail  func(string) string
 	archivePreview func(string) string
 	archiveImport  func(string) string
 	records        func(string) string
@@ -261,6 +262,20 @@ func New() (*Engine, error) {
 	}); err != nil {
 		return nil, err
 	}
+	// engine.js が行っている間に、運搬ファイル id がこのホストに在るかと、その中身を引く口（行っていない間と、口を渡されていないときは、在ると答え、中身は空）
+	if err := vm.Set("matomezuHostHasCarryFile", func(id string) bool {
+		return e.source == nil || e.source.HasCarryFile(id)
+	}); err != nil {
+		return nil, err
+	}
+	if err := vm.Set("matomezuHostCarryFile", func(id string) string {
+		if e.source == nil {
+			return ""
+		}
+		return e.source.CarryFile(id)
+	}); err != nil {
+		return nil, err
+	}
 	// engine.js が行っている間に、レコード 1 件のアノテーションを引く口（並びの JSON。無ければ、行っていない間と口を渡されていないときも、空の文字）
 	if err := vm.Set("matomezuHostRecordAnnotations", func(subject, id string) string {
 		if e.source == nil {
@@ -363,6 +378,7 @@ func New() (*Engine, error) {
 		{"matomezuMovedIfOff", &e.movedIfOff},
 		{"matomezuPurgedRows", &e.purge},
 		{"matomezuArchiveScope", &e.archiveScope},
+		{"matomezuPackedForMail", &e.packedForMail},
 		{"matomezuArchivePreview", &e.archivePreview},
 		{"matomezuArchiveImport", &e.archiveImport},
 		{"matomezuSubjectRoles", &e.roles},
