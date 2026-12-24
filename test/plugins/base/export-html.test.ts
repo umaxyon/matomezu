@@ -64,7 +64,7 @@ const reader = (asked: string[]) => async (url: string) => {
 
 test("紙を写すと、画像は data: に、スクリプトは外し、枠は中の文書を CSP 無しで srcdoc に入れる", async () => {
   const asked: string[] = []
-  const captured = await captureOutput(drawOutput(), reader(asked), "")
+  const captured = await captureOutput(drawOutput(), reader(asked), "", "")
   expect(captured.sheets.map(s => s.page)).toEqual(["p1", "p2"])
   const [first, second] = captured.sheets.map(s => s.html)
   expect(first).toContain('src="data:image/png;base64,eA=="')
@@ -77,6 +77,36 @@ test("紙を写すと、画像は data: に、スクリプトは外し、枠は�
   expect(second).not.toContain("Content-Security-Policy")
   expect(asked.sort()).toEqual(["/api/assets/a1", "/api/assets/a2", "/api/assets/a3"])
   expect(captured.worldStyle).toBe("--theme-paper: #fff")
+})
+
+test("CSP を持つ枠の中は、字のファイルのほかを読まず空にする。枠の外で読んだ物も入れない。CSP の無い枠は枠の外と同じに読む", async () => {
+  const image = "http://localhost/api/assets/a1"
+  const output = document.createElement("div")
+  output.innerHTML = `<div data-print-sheet="s" data-sheet-page="p1"><img src="${image}"><iframe></iframe><iframe></iframe></div>`
+  document.body.append(output)
+  const frames = Array.from(output.querySelectorAll("iframe"))
+  for (const [i, frame] of frames.entries()) {
+    const inner = document.implementation.createHTMLDocument("")
+    if (i === 0) inner.head.innerHTML = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'">'
+    inner.body.innerHTML = [
+      `<img src="${image}"><p style="background: url(${image})">中</p>`,
+      '<i style="background: url(http://localhost/fonts/a.woff2)"></i><b style="background: url(data:image/png;base64,QUJD)"></b>',
+    ].join("")
+    Object.defineProperty(frame, "contentDocument", { value: inner })
+  }
+  const asked: string[] = []
+  const captured = await captureOutput(output, reader(asked), "http://localhost/fonts/page-fonts.css", "")
+  const copy = document.createElement("div")
+  copy.innerHTML = captured.sheets[0]?.html ?? ""
+  const read = "data:image/png;base64,eA=="
+  expect(copy.querySelector("img")?.getAttribute("src")).toBe(read)
+  const [closed = "", open = ""] = Array.from(copy.querySelectorAll("iframe")).map(f => f.getAttribute("srcdoc") ?? "")
+  const count = (html: string) => html.split(read).length - 1
+  expect(closed).toContain('<img src="">')
+  expect(count(closed)).toBe(1) // 字のファイルだけ
+  expect(count(open)).toBe(3)
+  for (const html of [closed, open]) expect(html).toContain("data:image/png;base64,QUJD")
+  expect(asked.sort()).toEqual(["/api/assets/a1", "/fonts/a.woff2"])
 })
 
 test("見た目の明暗の @media は今当たる物だけ中身を残し、印刷の @media は残す。字は使う字の範囲の物だけ入れる", async () => {
@@ -94,7 +124,7 @@ test("見た目の明暗の @media は今当たる物だけ中身を残し、印
   const output = document.createElement("div")
   output.innerHTML = '<div data-print-sheet="s" data-sheet-page="p1">あ</div>'
   document.body.append(output)
-  const captured = await captureOutput(output, reader(asked), "")
+  const captured = await captureOutput(output, reader(asked), "", "")
   const dark = window.matchMedia("(prefers-color-scheme: dark)").matches
   expect(captured.css).toContain(dark ? "color: white" : "color: black")
   expect(captured.css).not.toContain(dark ? "color: black" : "color: white")
