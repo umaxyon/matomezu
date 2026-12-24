@@ -146,7 +146,7 @@ func ReverseClient(ctx context.Context, conn net.Conn, id *Identity, expect stri
 		nc.Close()
 		return nil, nil, err
 	}
-	return &http.Client{Timeout: timeout, Transport: &versioned{proto: proto, base: cc}}, nc.done, nil
+	return hostClient(timeout, proto, cc), nc.done, nil
 }
 
 // CloseReverse は、ReverseClient で作ったクライアントの接続を閉じる

@@ -7,6 +7,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 
 	"github.com/umaxyon/matomezu/internal/engine"
@@ -42,10 +43,12 @@ func loadResident(store storage.Storage, name string, v any) (json.RawMessage, e
 	return body, nil
 }
 
-// 置き場所の常駐だけが持つ記録のうち、返事を待つ 1 通と、承認を待つかもしれない 1 通の名前
+// 置き場所の常駐だけが持つ記録のうち、返事を待つ 1 通と、承認を待つかもしれない 1 通と、ほかのホストから受けた封筒と、ほかのホストへ運んだ 1 通の控えの名前
 const (
 	repliesRecord          = "reply-waits"
 	undeliveredWaitsRecord = "approval-waits"
+	receivedRecord         = "received-envelopes"
+	sentAwayRecord         = "sent-away"
 )
 
 // keptReply は、置き場所に残す返事を待つ 1 通（封筒の id と replyWait）
@@ -163,4 +166,87 @@ func (h *Hub) saveUndeliveredWaitsLocked() {
 		kept = append(kept, keepReceive(key, r))
 	})
 	putResident(h.store, undeliveredWaitsRecord, kept, &h.undeliveredWaitsKept)
+}
+
+// keptSentAway は、置き場所に残す、ほかのホストへ運んだ 1 通の控え（鍵と sentAway）
+type keptSentAway struct {
+	Key  string `json:"key"`
+	From string `json:"from"`
+	To   string `json:"to"`
+	Gist string `json:"gist"`
+}
+
+// loadSentAway は、置き場所に残した、ほかのホストへ運んだ 1 通の控えを、入れた順に読み込み、変えたら書くようにする（h を作るときに呼ぶ）
+func (h *Hub) loadSentAway() error {
+	h.sentAway.changed = h.saveSentAwayLocked
+	var kept []keptSentAway
+	body, err := loadResident(h.store, sentAwayRecord, &kept)
+	if err != nil || body == nil {
+		return err
+	}
+	for _, k := range kept {
+		h.sentAway.load(k.Key, sentAway{from: k.From, to: k.To, gist: k.Gist})
+	}
+	h.sentAwayKept = body
+	return nil
+}
+
+// saveSentAwayLocked は、ほかのホストへ運んだ 1 通の控えを、前に書いた物と違えば置き場所に書く（h.mu を持って呼ぶ）
+func (h *Hub) saveSentAwayLocked() {
+	kept := []keptSentAway{}
+	h.sentAway.each(func(key string, s sentAway) {
+		kept = append(kept, keptSentAway{Key: key, From: s.from, To: s.to, Gist: s.gist})
+	})
+	putResident(h.store, sentAwayRecord, kept, &h.sentAwayKept)
+}
+
+// receivedPerHost は、二度行わないために覚えておく、1 つのホストから受けたレシーバー宛ての封筒の数
+const receivedPerHost = 1000
+
+// receivedID は、ほかのホスト Host から届いた封筒の id
+type receivedID struct {
+	Host string `json:"host"`
+	ID   string `json:"id"`
+}
+
+func (r receivedID) key() string { return r.Host + "\n" + r.ID }
+
+// keepReceivedHeld は、封筒 r を受けた物として覚える。同じホストの物が receivedPerHost 件を超えたら、そのホストの古い物から忘れる（h.mu を持って呼ぶ）
+func (h *Hub) keepReceivedHeld(r receivedID) {
+	n, oldest := 0, ""
+	h.received.each(func(key string, had receivedID) {
+		if had.Host != r.Host {
+			return
+		}
+		if n == 0 {
+			oldest = key
+		}
+		n++
+	})
+	if n >= receivedPerHost {
+		h.received.forget(oldest)
+	}
+	h.received.keep(r.key(), r, math.MaxInt)
+}
+
+// loadReceived は、置き場所に残した受けた封筒を、入れた順に読み込み、変えたら書くようにする（h を作るときに呼ぶ）
+func (h *Hub) loadReceived() error {
+	h.received.changed = h.saveReceivedLocked
+	var kept []receivedID
+	body, err := loadResident(h.store, receivedRecord, &kept)
+	if err != nil || body == nil {
+		return err
+	}
+	for _, r := range kept {
+		h.received.load(r.key(), r)
+	}
+	h.receivedKept = body
+	return nil
+}
+
+// saveReceivedLocked は、受けた封筒を、前に書いた物と違えば置き場所に書く（h.mu を持って呼ぶ）
+func (h *Hub) saveReceivedLocked() {
+	kept := []receivedID{}
+	h.received.each(func(_ string, r receivedID) { kept = append(kept, r) })
+	putResident(h.store, receivedRecord, kept, &h.receivedKept)
 }
