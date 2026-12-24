@@ -238,9 +238,22 @@ test("吹き出しと郵便箱で確認項目・チケット表示・返事の�
     // 主ボタンと枠付きボタンは高さが違うので、上下の中央で比べる
     if (view === letter) expect(changes!.y + changes!.height / 2).toBeCloseTo(answer!.y + answer!.height / 2, 0)
   }
+  const textSize = (view: typeof bubble, text: string) =>
+    view.getByText(text, { exact: true }).evaluate(el => {
+      const { fontSize, lineHeight } = getComputedStyle(el)
+      return { fontSize, lineHeight }
+    })
   await checkRows(bubble)
+  // 吹き出しには本文が無いので、確かめた事・確かめていない事は題と同じ字の大きさ
+  const titleSize = await textSize(bubble, "ならびの確かめ 済み")
+  for (const text of ["確かめた事", "実機の画面"])
+    expect((await textSize(bubble, text)).fontSize, text).toBe(titleSize.fontSize)
   await bubble.getByRole("button", { name: "ならびの確かめ 済み" }).click()
   await checkRows(letter)
+  // 確かめた事・確かめていない事は、本文の続きとして同じ字の大きさと行の高さで読める
+  const bodySize = await textSize(letter, "変更内容です")
+  for (const text of ["確かめた事", "単体テスト", "確かめていない事", "実機の画面"])
+    expect(await textSize(letter, text), text).toEqual(bodySize)
   await letter.getByRole("button", { name: label }).click()
   await expect(letter.getByRole("button", { name: label })).toHaveCount(0)
 })
