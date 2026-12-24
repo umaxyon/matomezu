@@ -31,14 +31,12 @@ export const ZH_CN_MODEL_TRIAL = {
   "@matomezu/model-trial:It got through the basic flow": "已走通基本流程",
   "@matomezu/model-trial:It got through, but stumbled in places": "已走通，但有受阻之处",
   "@matomezu/model-trial:This model is not advised": "不建议使用此模型",
-  "@matomezu/model-trial:The trial was cut short, so there is no score": "测试中途结束，没有分数",
   "@matomezu/model-trial:The AI got other work, so the trial ended without answering for you":
     "AI 接到了其他工作，因此测试在未代您回答的情况下结束",
   "@matomezu/model-trial:The trial could not stop. Try again in a moment.": "无法停止测试。请稍后重试。",
   "@matomezu/model-trial:The model or effort changed during the trial, so it cannot tell whose score it is":
     "测试期间模型或 effort 发生了变化，无法确定分数属于哪一个",
-  "@matomezu/model-trial:You stopped the trial": "你停止了测试",
-  "@matomezu/model-trial:The window that ran the trial was closed or reloaded": "运行测试的窗口已关闭或重新加载",
+  "@matomezu/model-trial:{name}: ended without a score": "{name}：结束时没有得分",
   "@matomezu/model-trial:The AI left the workroom": "AI 离开了工作室",
   "@matomezu/model-trial:The AI stopped or did not answer (it may wait for a permission, have reached its usage limit, or need a restart)":
     "AI 停止或没有回答（可能在等待许可、已达使用上限，或需要重新启动）",
@@ -75,7 +73,6 @@ export const ZH_CN_MODEL_TRIAL = {
   "@matomezu/model-trial:Start the trial?": "要开始测试吗？",
   "@matomezu/model-trial:It takes about 1 to 3 minutes, longer if the AI gets stuck, and uses the usage limit of this AI. The screen answers questions and gives the OK in your place. When it ends, this AI is asked to clear its conversation. Keep this window open.":
     "大约需要 1 到 3 分钟（AI 卡住时会更久），并会消耗此 AI 的使用额度。提问的回答和确认由画面代你完成。结束后会清空此 AI 的对话。请保持此窗口打开。",
-  "@matomezu/model-trial:Cancel": "取消",
   "@matomezu/model-trial:Start": "开始",
   "@matomezu/model-trial:On trial ({at} / {all}): {item}": "测试中（{at} / {all}）：{item}",
   "@matomezu/model-trial:You can close this dialog and the trial goes on. Keep the window open.":

@@ -31,11 +31,9 @@ type hostQueues struct {
 	running map[string]bool       // ホスト id → 運ぶ者が動いているか
 	held    map[string]*heldQueue // ホスト id → 未配達のメッセージ（held_message.go）
 	// heldKept は、置き場所に書いた、未配達のメッセージ（ホスト接続待ち）の残す形（held_message.go）
-	heldKept json.RawMessage
-	lent     map[string]lentAssets // 封筒の id → 運んで答えを待つ間、受けるホストに配るアセット（peer_asset.go）
-	// 封筒の id → ほかのホストから届いたレシーバー宛ての封筒を行った答えと、覚えた順（peer_asset.go の receiveOnce）
-	received      map[string]*receivedOnce
-	receivedOrder []string
+	heldKept  json.RawMessage
+	lent      map[string]lentAssets        // 封筒の id → 運んで答えを待つ間、受けるホストに配るアセット（peer_asset.go）
+	receiving map[receivedID]*receivedOnce // ほかのホストから届き、行っている最中のレシーバー宛ての封筒（peer_asset.go の receiveOnce）
 	// 未配達のメッセージ（ホスト接続待ち）を送り直してみる最初の間と上限（0 なら heldRetryFirst・heldRetryMax）
 	retryFirst, retryMax time.Duration
 	log                  io.Writer // 未配達のメッセージの出来事を書く所（nil なら常駐のログ。テストが替える。held_message.go の heldLog）
@@ -209,7 +207,7 @@ func (h *Hub) receiveFromHost(e *hostEntrance, env Envelope) MessageSent {
 	if r.ReceiverPayloads != receiverPayloadsAccepted && !h.unattendedReceiver(env) {
 		return MessageSent{Reason: reasonNotAccepted, Detail: "the user of the receiving host does not take payloads to plugins from host " + label}
 	}
-	return h.receiveOnce(env.ID, func() MessageSent {
+	return h.receiveOnce(host, env.ID, func() MessageSent {
 		if err := h.fetchEnvelopeAssets(e, host, env); err != nil {
 			return MessageSent{Reason: reasonRefused, Detail: "the receiving host could not take the images the payload names from host " + label + ": " + err.Error()}
 		}
@@ -218,9 +216,14 @@ func (h *Hub) receiveFromHost(e *hostEntrance, env Envelope) MessageSent {
 		}
 		spent := env.Spent
 		from := engine.PayloadSender{Kind: env.Sender, Workroom: env.From.Workroom, HostID: host}
-		done, more := h.receiveOne(pendingReceive{envelope: env.ID, to: *env.Receiver, args: env.Args, pairedHost: host, from: from, hops: env.Hops, spent: &spent, plugin: env.Plugin})
+		r := pendingReceive{envelope: env.ID, to: *env.Receiver, args: env.Args, pairedHost: host, from: from, hops: env.Hops, spent: &spent, plugin: env.Plugin}
+		done, more := h.receiveOne(r)
 		go h.receiveAll(more)
 		if !done.OK {
+			// 断った答えは覚えない: 断りの元が直ったあとに同じ封筒が送り直されたら、行い直す
+			h.mu.Lock()
+			h.performed.forget(receiveKey("envelope", r))
+			h.mu.Unlock()
 			return MessageSent{Reason: done.Reason, Detail: done.Detail}
 		}
 		return MessageSent{OK: true}
@@ -248,6 +251,10 @@ func (h *Hub) carryLaterHeld(ds []delivery) {
 	for _, d := range ds {
 		if d.reply != nil {
 			h.keepReplyHeld(d.envelope.ID, replyWait{to: *d.reply, plugin: d.plugin, peer: d.toHost})
+		}
+		if d.failed != nil {
+			// 前と同じ封筒の id で送り直した 1 通は、また届かなければ、届かなかった結果の先をもう一度行う
+			h.performed.forget(receiveKey("undelivered", *d.failed))
 		}
 		if d.failed != nil && d.envelope.Receiver == nil {
 			h.undeliveredWaits.keep(undeliveredWaitKey(d.toHost, d.envelope.ID), *d.failed, undeliveredWaitsMax)
@@ -307,13 +314,11 @@ func (h *Hub) carryOne(d delivery) {
 		c = carrying(c)
 	}
 	done := h.lendAssets(d)
-	sent, _ := h.carryEnvelope(e, c, d.toHost, d.host, base, d.envelope)
+	sent, _ := h.carryRecorded(e, c, d, base)
 	done()
 	if !sent.OK {
 		h.notCarried(d, Performed{OK: false, Reason: undeliveredReason(sent.Reason), Detail: sent.Detail})
-		return
 	}
-	h.carried(d)
 }
 
 // notCarriedText は、ほかのホストへの 1 通 d が届かなかった（理由 why）ことを、送り手の AI に知らせる文

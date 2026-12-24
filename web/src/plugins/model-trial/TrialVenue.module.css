@@ -166,6 +166,20 @@
 .hint {
   margin: 6px 0 0;
 }
+.unscored {
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  border: 1px solid var(--skin-danger);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--skin-danger) 8%, transparent);
+  color: var(--skin-danger);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.unscored > b {
+  display: block;
+  font-size: 13px;
+}
 .footer {
   display: flex;
   align-items: center;

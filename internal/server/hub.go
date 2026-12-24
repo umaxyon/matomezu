@@ -15,7 +15,7 @@ package server
 //	          books はそれらを持つブックの id（書庫ホームとフォルダは入らない）。library は、書庫の履歴に入るアクションが変えたページとフォルダごとの前と後（{"pages": {id: {"before", "after"}}, "folders": 同じ}。無い側は "none"）。送った窓は、先に行わなかったアクションを持つバルクの、書庫の履歴の段にする。
 //	          actionRows は、フォローステップがバックヤードの中で変えたページとフォルダごとの、バルクの前と、アクションが自分で変えた分だけを当てた後（library と同じ形）。窓は、その後の値までを、まだ見ていない変更にする。
 //	          client と seq は頼んだ窓とその番号（窓の外からなら空）。by は頼んだ物（"ai"・"window"・常駐が自分で行ったなら "host"）、act は 1 回の Perform の印、actions は行ったアクションの id の並び。
-//	          settings は変わったときだけ、新しい設定。annotations はアノテーションが変わったページの id → 新しい並び（空の並びなら全部無くなった）。
+//	          settings は変わったときだけ、新しい設定。annotations はアノテーションが変わったページの id → 新しい並び（空の並びなら全部無くなった。ビジターの窓には、新しく見せるページの並びも。無ければ空の並び。bookAnnotations も同じ）。
 //	          records は変えたレコード（郵便も。records.go）、counters は進めた番号の区切り（種類 → 区切り → 次の番号。進めたときだけ）。window は最後にフォーカスされた窓（無ければ空）。
 //	          recordAnnotations はアノテーションが変わったレコードの新しい並び（[{"subject", "id", "annotations"}]。空の並びなら全部無くなった。変わったときだけ。ビジターの窓には、見せる種類のレコードの見せる種類の物だけ）
 //	annotations {"page", "annotations"} Perform の外でページのアノテーションが変わった（並びが空なら全部無くなった）
@@ -186,7 +186,7 @@ type Hub struct {
 	wakesKept              json.RawMessage                       // 置き場所に書いた、起こす知らせのキューの残す形（変わったときだけ書く。wake_kept.go）
 	lentWakes              []string                              // 起こす知らせの通り道に貸した知らせの文の、新しい物（watch_lent.go の WokenBy が照らす）
 	seenEnvelopes          recent[struct{}]                      // キューに入れた AI 間メッセージの封筒の id（seenEnvelopesMax 件まで。message.go。二度入れない）
-	sentAway               recent[sentAway]                      // ほかのホストへ運べた、AI が送り手の AI 間メッセージの控え（送り先のホストと封筒の id から。seenEnvelopesMax 件まで。leavers.go）
+	sentAway               recentKept[sentAway]                  // ほかのホストへ運んだ、AI が送り手の AI 間メッセージの控え（送り先のホストと封筒の id から。seenEnvelopesMax 件まで。leavers.go。置き場所に残す。resident_kept.go）
 	replies                recentKept[replyWait]                 // 返事を待つ AI 宛ての封筒の id → 返事を受けるレシーバーと受けた参加者（repliesMax 件まで。receiver.go。置き場所に残す。resident_kept.go）
 	rallies                map[rallyKey]int                      // AI ラリーの向き → 利用者トリガートークの後に起こした数（rally.go）
 	ralliesStopped         map[rallyKey]bool                     // 上限で止め、送り先に知らせた AI ラリーの向き（rally.go）
@@ -198,7 +198,10 @@ type Hub struct {
 	worktreeTold           map[worktreePair]bool                 // worktree 重複通知を送った参加者の組（worktree.go）
 	worktreeFarTold        map[worktreeFar]bool                  // worktree 重複通知を送った、参加者と同機ホストのワークルームの組（worktree_far.go）
 	pending                []pendingMessage                      // 承認待ちの AI 間メッセージ（届いた順。置き場所に残す。pending_message.go）
+	received               recentKept[receivedID]                // ほかのホストから受けた、レシーバー宛ての封筒（ホストごとに receivedPerHost 件まで。peer_asset.go の receiveOnce。置き場所に残す。resident_kept.go）
+	receivedKept           json.RawMessage                       // 置き場所に書いた、受けた封筒の残す形（resident_kept.go）
 	repliesKept            json.RawMessage                       // 置き場所に書いた、返事を待つ 1 通の残す形（resident_kept.go）
+	sentAwayKept           json.RawMessage                       // 置き場所に書いた、AI が送り手の 1 通の控えの残す形（resident_kept.go）
 	undeliveredWaitsKept   json.RawMessage                       // 置き場所に書いた、承認を待つかもしれない 1 通の残す形（resident_kept.go）
 	pendingKept            json.RawMessage                       // 置き場所に書いた、承認待ちの残す形（pending_message.go）
 	next                   int
@@ -363,8 +366,14 @@ func NewHubReinstalled(store storage.Storage, eng *engine.Engine, reinstalled []
 	if err := h.loadReplies(); err != nil {
 		return nil, err
 	}
+	if err := h.loadReceived(); err != nil {
+		return nil, err
+	}
 	h.settleKeptMessages()
 	if err := h.loadUndeliveredWaits(); err != nil {
+		return nil, err
+	}
+	if err := h.loadSentAway(); err != nil {
 		return nil, err
 	}
 	if err := h.loadHeldMessages(); err != nil {

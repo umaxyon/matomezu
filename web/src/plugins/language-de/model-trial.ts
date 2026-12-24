@@ -33,17 +33,13 @@ export const DE_MODEL_TRIAL = {
   "@matomezu/model-trial:It got through the basic flow": "Der grundlegende Ablauf hat geklappt",
   "@matomezu/model-trial:It got through, but stumbled in places": "Es hat geklappt, aber mit Stolperern",
   "@matomezu/model-trial:This model is not advised": "Dieses Modell ist nicht zu empfehlen",
-  "@matomezu/model-trial:The trial was cut short, so there is no score":
-    "Der Test wurde abgebrochen, daher gibt es keine Punkte",
   "@matomezu/model-trial:The AI got other work, so the trial ended without answering for you":
     "Die KI hat andere Arbeit bekommen, daher endete der Test, ohne für Sie zu antworten",
   "@matomezu/model-trial:The trial could not stop. Try again in a moment.":
     "Der Test konnte nicht beendet werden. Versuchen Sie es gleich noch einmal.",
   "@matomezu/model-trial:The model or effort changed during the trial, so it cannot tell whose score it is":
     "Modell oder Effort hat sich während des Tests geändert, daher ist unklar, wem die Punkte gehören",
-  "@matomezu/model-trial:You stopped the trial": "Sie haben den Test beendet",
-  "@matomezu/model-trial:The window that ran the trial was closed or reloaded":
-    "Das Fenster, in dem der Test lief, wurde geschlossen oder neu geladen",
+  "@matomezu/model-trial:{name}: ended without a score": "{name}: ohne Punktzahl beendet",
   "@matomezu/model-trial:The AI left the workroom": "Die KI hat den Arbeitsraum verlassen",
   "@matomezu/model-trial:The AI stopped or did not answer (it may wait for a permission, have reached its usage limit, or need a restart)":
     "Die KI hat angehalten oder nicht geantwortet (vielleicht wartet sie auf eine Erlaubnis, hat ihr Nutzungslimit erreicht oder muss neu gestartet werden)",
@@ -81,7 +77,6 @@ export const DE_MODEL_TRIAL = {
   "@matomezu/model-trial:Start the trial?": "Test starten?",
   "@matomezu/model-trial:It takes about 1 to 3 minutes, longer if the AI gets stuck, and uses the usage limit of this AI. The screen answers questions and gives the OK in your place. When it ends, this AI is asked to clear its conversation. Keep this window open.":
     "Dauert etwa 1 bis 3 Minuten, länger, wenn die KI hängen bleibt, und verbraucht das Nutzungskontingent dieser KI. Fragen und das OK übernimmt der Bildschirm für Sie. Am Ende wird die KI gebeten, ihre Unterhaltung zu leeren. Lassen Sie dieses Fenster offen.",
-  "@matomezu/model-trial:Cancel": "Abbrechen",
   "@matomezu/model-trial:Start": "Starten",
   "@matomezu/model-trial:On trial ({at} / {all}): {item}": "Im Test ({at} / {all}): {item}",
   "@matomezu/model-trial:You can close this dialog and the trial goes on. Keep the window open.":

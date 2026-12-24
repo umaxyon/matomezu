@@ -10,37 +10,32 @@ import {
   type TrialRun,
 } from "./trial"
 
-// 項目の印: できた・つまずいてからできた（断りか催促のあと）・できなかった・そこまで進まなかった（中断した時に途中だった項目も。AI ができなかったとは言えない）
+// 項目の印: できた・つまずいてからできた（断りか催促のあと）・できなかった・そこまで進まなかった
 export type TrialMark = "passed" | "stumbled" | "failed" | "unreached"
 
-export function markOf(run: Pick<TrialRun, "progress" | "refusals" | "interrupted">, item: TrialItem): TrialMark {
+export function markOf(run: Pick<TrialRun, "progress" | "refusals">, item: TrialItem): TrialMark {
   const step = run.progress[item]
   if (step === undefined) return "unreached"
-  if (step.doneAt === undefined) return run.interrupted === undefined ? "failed" : "unreached"
+  if (step.doneAt === undefined) return "failed"
   return step.nudgedAt !== undefined || (run.refusals[item]?.length ?? 0) > 0 ? "stumbled" : "passed"
 }
-
-// 点を付けない回（中断）の点
-export const NO_SCORE: unique symbol = Symbol("no score")
 
 const SHARE: Readonly<Record<TrialMark, number>> = { passed: 1, stumbled: 0.5, failed: 0, unreached: 0 }
 
 // 項目 item で取れた点
-export const pointsOf = (run: Pick<TrialRun, "progress" | "refusals" | "interrupted">, item: TrialItem): number =>
+export const pointsOf = (run: Pick<TrialRun, "progress" | "refusals">, item: TrialItem): number =>
   ITEM_RULES[item].points * SHARE[markOf(run, item)]
 
-// 100 点満点の点。中断した回（環境のせいで止まった回も）は点を付けない
-export const scoreOf = (run: TrialRun): number | typeof NO_SCORE =>
-  run.interrupted === undefined ? TRIAL_ITEMS.reduce((sum, item) => sum + pointsOf(run, item), 0) : NO_SCORE
+// 100 点満点の点
+export const scoreOf = (run: TrialRun): number => TRIAL_ITEMS.reduce((sum, item) => sum + pointsOf(run, item), 0)
 
-// 判定: 基本の流れを通せた・通せたがつまずいた・勧めない・中断。区切りの点は PASSED_FROM と ADVISED_FROM
-export type TrialVerdict = "passed" | "stumbled" | "not-advised" | "interrupted"
+// 判定: 基本の流れを通せた・通せたがつまずいた・勧めない。区切りの点は PASSED_FROM と ADVISED_FROM
+export type TrialVerdict = "passed" | "stumbled" | "not-advised"
 const PASSED_FROM = 80
 const ADVISED_FROM = 50
 
 export function verdictOf(run: TrialRun): TrialVerdict {
   const score = scoreOf(run)
-  if (score === NO_SCORE) return "interrupted"
   const marks = TRIAL_ITEMS.map(item => markOf(run, item))
   const revision = markOf(run, "revision")
   if (revision === "failed" || revision === "unreached" || score < ADVISED_FROM) return "not-advised"

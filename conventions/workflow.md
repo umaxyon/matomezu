@@ -78,11 +78,12 @@
 - コミットのたびに、フック（`.githooks/pre-commit`）が、ステージした物に format を当ててから lint を流し、誤りがあればコミットを止める。format と lint は自分では流さず、止められたら lint の誤りだけを直す。フックは `git config core.hooksPath .githooks` で入れる（リポジトリに 1 回。全部の worktree に効く）
 - AGENT.md の「利用者向けマニュアル」のとおりサブエージェント manual-creator（`.claude/agents/manual-creator.md`）が書き足した下書きは、書き足しを終えたらコミットする。返ってきた問いには答えるかユーザーに聞き、使い方の不備はユーザーに伝える
 - メッセージは英語で、何をどう変えたかを書く。Co-Authored-By を付けない
-- `docs/`（`docs/concept.md`・`docs/usecase.md` のほか）・`_old_docs/`・`tmp/` はコミットしない
+- `docs/`（`docs/concept.md`・`docs/usecase.md`・`docs/manual-checks.md` のほか）・`_old_docs/`・`tmp/` はコミットしない
 
 ## リリース
 
 - リリースは、git のタグ `vX.Y.Z` で始まる。タグは、ユーザーに「出して」と言われた main_manager が `scripts/release.ts` で、全部のテストを通した main の先頭に付けて push する。公開の npm への publish・GitHub Releases の作成・リリースの git のタグの push を手でしない。npm に出す前の GitHub の承認（environment `release`）はユーザーがし、AI はしない
+- 配る実行ファイルに届く既知の脆弱性があれば（`scripts/release.ts` が止める）、直してから出す。直さずに出すのは、ユーザーがその回のリリースで、その脆弱性を名指しで認めたときだけ（「出して」だけでは認めたことにしない）
 - matomezu の版は、ユーザーが 1.0.0 にすると決めるまで `0.Y.Z` で、npm の dist-tag `latest` に出す。版の後ろに `-rc` などを付けない。版の数はユーザーが言い、言われなければ Z を 1 上げる。公開の npm に初めて出すのは、ユーザーが決めた初めての版からで、それまでは内部のレジストリ（Verdaccio）で試す
 - リリースの本文は、版ごとに main_manager が書き、ユーザーが確かめた物だけを出す。版に入るチケット（`release.ts --draft`）のリリースノートの行を材料に、英語の段と日本語の段の下書きを自分のワーカーブックのマークダウンのページに書く。未記入のリリースノートの行があれば先に記入する。下書きへの OK と「出して」は別で、OK だけでは git のタグを付けない。初めての版の本文は、初めての版の紹介だけにする
 - チケットのリリースノートの行はプロジェクトの言葉だけで書き、ほかの言語の訳を持たせない（英語はリリースの本文の下書きで書く）
