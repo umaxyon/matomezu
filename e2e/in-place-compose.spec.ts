@@ -6,8 +6,6 @@ import { newBook } from "./helpers/new-book"
 import { items, onPaper, paper, settled } from "./helpers/paper"
 import { openFirstBook } from "./helpers/url"
 
-const composing = { tag: "@chromium" }
-
 // 書いている入力Form input に「次の」と確定してから「ながれ」を変換中にする
 async function composeIn(page: Page, input: Locator) {
   await expect(input).toBeFocused()
@@ -21,7 +19,7 @@ async function pressPaper(page: Page) {
   await page.mouse.click(at.x, at.y)
 }
 
-test("見出し: 紙の上を押すと、変換中の字まで残る", composing, async ({ page }) => {
+test("見出し: 紙の上を押すと、変換中の字まで残る", { tag: "@chromium" }, async ({ page }) => {
   await openFirstBook(page)
   await pickFooterMenuTool(page, "見出し")
   const at = await onPaper(page, 200, 150)
@@ -33,31 +31,29 @@ test("見出し: 紙の上を押すと、変換中の字まで残る", composing
   await expect(items(page)).toHaveText("次のながれ")
 })
 
-test(
-  "箱: 紙の上を押すと、足したブロックにも書き直したブロックにも、変換中の字まで残る",
-  composing,
-  async ({ page }) => {
-    await openFirstBook(page)
-    await pickFooterMenuTool(page, "箱")
-    const at = await onPaper(page, 200, 150)
-    await page.mouse.click(at.x, at.y)
-    const input = page.getByLabel("ブロックを書く")
-    await composeIn(page, input)
-    await pressPaper(page)
-    await expect(input).toHaveCount(0)
-    await expect(items(page)).toHaveText("次のながれ")
+test("箱: 紙の上を押すと、足したブロックにも書き直したブロックにも、変換中の字まで残る", { tag: "@chromium" }, async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  await pickFooterMenuTool(page, "箱")
+  const at = await onPaper(page, 200, 150)
+  await page.mouse.click(at.x, at.y)
+  const input = page.getByLabel("ブロックを書く")
+  await composeIn(page, input)
+  await pressPaper(page)
+  await expect(input).toHaveCount(0)
+  await expect(items(page)).toHaveText("次のながれ")
 
-    await items(page).locator("[data-block]").dblclick()
-    await expect(input).toBeFocused()
-    await page.keyboard.press("ControlOrMeta+a")
-    await composeIn(page, input)
-    await pressPaper(page)
-    await expect(input).toHaveCount(0)
-    await expect(items(page)).toHaveText("次のながれ")
-  },
-)
+  await items(page).locator("[data-block]").dblclick()
+  await expect(input).toBeFocused()
+  await page.keyboard.press("ControlOrMeta+a")
+  await composeIn(page, input)
+  await pressPaper(page)
+  await expect(input).toHaveCount(0)
+  await expect(items(page)).toHaveText("次のながれ")
+})
 
-test("星の段階評価: 紙の上を押すと、変換中の字まで残る", composing, async ({ page }) => {
+test("星の段階評価: 紙の上を押すと、変換中の字まで残る", { tag: "@chromium" }, async ({ page }) => {
   await openFirstBook(page)
   await pickFooterMenuTool(page, "形")
   const panel = page.getByRole("toolbar", { name: "ツール" }).getByRole("group", { name: "形" })
@@ -73,7 +69,9 @@ test("星の段階評価: 紙の上を押すと、変換中の字まで残る", 
   await expect(items(page)).toContainText("次のながれ")
 })
 
-test("ツリーの節: ほかの節を押すと、変換中の字まで残り、押した節の字は変わらない", composing, async ({ page }) => {
+test("ツリーの節: ほかの節を押すと、変換中の字まで残り、押した節の字は変わらない", { tag: "@chromium" }, async ({
+  page,
+}) => {
   await openFirstBook(page)
   const add = await newBook(page, "木", "ツリー")
   await add.getByLabel("根のキャプション").fill("根")
@@ -89,7 +87,7 @@ test("ツリーの節: ほかの節を押すと、変換中の字まで残り、
   await expect(root).toHaveText("根")
 })
 
-test("ディレクトリ構成図の名前: ほかの行を押すと、変換中の字まで残る", composing, async ({ page }) => {
+test("ディレクトリ構成図の名前: ほかの行を押すと、変換中の字まで残る", { tag: "@chromium" }, async ({ page }) => {
   await openFirstBook(page)
   const add = await newBook(page, "構成", "ディレクトリ構成図")
   await add.getByLabel("根のフォルダの名前").fill("proj")
@@ -104,7 +102,7 @@ test("ディレクトリ構成図の名前: ほかの行を押すと、変換中
   await expect(rows).toHaveText(["proj", "次のながれ"])
 })
 
-test("シーケンス図の字: ライフラインを押すと、変換中の字まで残る", composing, async ({ page }) => {
+test("シーケンス図の字: ライフラインを押すと、変換中の字まで残る", { tag: "@chromium" }, async ({ page }) => {
   await openFirstBook(page)
   const add = await newBook(page, "やり取り", "シーケンス図")
   await add.getByLabel("ライフライン 1").fill("利用者")
@@ -122,35 +120,33 @@ test("シーケンス図の字: ライフラインを押すと、変換中の字
   await expect(paper(page).getByText("利用者")).toBeVisible()
 })
 
-test(
-  "範囲を選ばずに太字を押してから変換した字は、変換中にほかの節を押しても太字で残る",
-  composing,
-  async ({ page }) => {
-    await openFirstBook(page)
-    const add = await newBook(page, "木", "ツリー")
-    await add.getByLabel("根のキャプション").fill("根")
-    await add.getByRole("button", { name: "作成" }).click()
-    await expect(paper(page)).toBeVisible()
-    await paper(page).getByRole("button", { name: "子を足す" }).click()
-    const input = paper(page).getByRole("textbox", { name: "キャプション" })
-    await expect(input).toBeFocused()
-    await page.keyboard.insertText("次の")
-    await page.getByRole("toolbar", { name: "文字の装飾" }).getByRole("button", { name: "太字" }).click()
-    await expect(input).toBeFocused()
-    // 打ち進めてから文節を選び直した形（カーソルが、変換中の字の頭にある）
-    await imeCompose(page, "なが")
-    await imeCompose(page, "ながれ", 0)
-    await expect(input).toHaveText("次のながれ")
-    await paper(page).locator('[data-root="true"]').click()
-    await expect(input).toHaveCount(0)
-    const child = paper(page).locator('[data-node]:not([data-root="true"])')
-    await expect(child).toHaveText("次のながれ")
-    // 太字は、押したあとに書いた「ながれ」だけに付く
-    await expect(child.getByText("ながれ", { exact: true })).toHaveCSS("font-weight", "700")
-  },
-)
+test("範囲を選ばずに太字を押してから変換した字は、変換中にほかの節を押しても太字で残る", { tag: "@chromium" }, async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  const add = await newBook(page, "木", "ツリー")
+  await add.getByLabel("根のキャプション").fill("根")
+  await add.getByRole("button", { name: "作成" }).click()
+  await expect(paper(page)).toBeVisible()
+  await paper(page).getByRole("button", { name: "子を足す" }).click()
+  const input = paper(page).getByRole("textbox", { name: "キャプション" })
+  await expect(input).toBeFocused()
+  await page.keyboard.insertText("次の")
+  await page.getByRole("toolbar", { name: "文字の装飾" }).getByRole("button", { name: "太字" }).click()
+  await expect(input).toBeFocused()
+  // 打ち進めてから文節を選び直した形（カーソルが、変換中の字の頭にある）
+  await imeCompose(page, "なが")
+  await imeCompose(page, "ながれ", 0)
+  await expect(input).toHaveText("次のながれ")
+  await paper(page).locator('[data-root="true"]').click()
+  await expect(input).toHaveCount(0)
+  const child = paper(page).locator('[data-node]:not([data-root="true"])')
+  await expect(child).toHaveText("次のながれ")
+  // 太字は、押したあとに書いた「ながれ」だけに付く
+  await expect(child.getByText("ながれ", { exact: true })).toHaveCSS("font-weight", "700")
+})
 
-test("太字を押してから範囲を選び直して変換すると、書いた字は太字にならない", composing, async ({ page }) => {
+test("太字を押してから範囲を選び直して変換すると、書いた字は太字にならない", { tag: "@chromium" }, async ({ page }) => {
   await openFirstBook(page)
   const add = await newBook(page, "木", "ツリー")
   await add.getByLabel("根のキャプション").fill("根")
