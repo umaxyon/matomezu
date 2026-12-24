@@ -1,12 +1,15 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
+	"net/http"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	codexdeliver "github.com/umaxyon/matomezu/clients/codex/deliver"
@@ -192,8 +195,59 @@ func TestCodexRefuseJoin(t *testing.T) {
 		{named, true, false, nil},
 		{named, true, true, mcp.NotInRun(codexprogram.ReopenInRun(named))},
 	} {
-		if got := codexRefuseJoin(home, c.outside, func() bool { return c.atTerminal })(c.session); !reflect.DeepEqual(got, c.want) {
+		if got := codexRefuseJoin(home, "codex", c.outside, func() bool { return c.atTerminal })(c.session); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s (outside %v, at the terminal %v): refusal = %v, want %v", c.session, c.outside, c.atTerminal, got, c.want)
+		}
+	}
+}
+
+// codexJoinAPI は、MCP から常駐へ送られた参加申請を数える
+type codexJoinAPI struct {
+	mcp.API
+	posts int
+}
+
+func (a *codexJoinAPI) Post(path string, body any, header http.Header) (json.RawMessage, http.Header, error) {
+	a.posts++
+	return json.RawMessage(`{"ok":true,"participant":"joined"}`), nil, nil
+}
+
+// 会話が分からず別のプログラムが起動した MCP の join だけを常駐の手前で断る
+func TestCodexJoinOutsideConversation(t *testing.T) {
+	for _, c := range []struct {
+		launcher, meta string
+		wantPosts      int
+	}{
+		{"python3", "", 0},
+		{"python3.12", "", 0},
+		{"Python.exe", `,"_meta":{}`, 0},
+		{"node", `,"_meta":{"sessionId":"","threadId":""}`, 0},
+		{"python3", `,"_meta":{"sessionId":"S1"}`, 1},
+		{"python3", `,"_meta":{"threadId":"T1"}`, 1},
+		{"Codex.exe", "", 1},
+		{"codex", "", 1},
+		{"app-server", "", 1},
+		{"unknown-host", "", 1},
+		{"python-wrapper", "", 1},
+		{"", "", 1},
+	} {
+		api := &codexJoinAPI{}
+		refuse := codexRefuseJoin("", procName(c.launcher), false, func() bool { return false })
+		opts := mcp.Options{Joining: mcp.Joining{Refuse: refuse}, CallSession: true, Meta: mcp.Meta{Own: codexprogram.MetaOwnSession}, Branch: func() string { return "" }}
+		line := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"join","arguments":{"model":"unknown","link":"L1"}` + c.meta + "}}\n"
+		var out strings.Builder
+		if err := mcp.Serve(strings.NewReader(line), &out, api, opts); err != nil {
+			t.Fatal(err)
+		}
+		if api.posts != c.wantPosts {
+			t.Errorf("%s %s: sent %d, want %d: %s", c.launcher, c.meta, api.posts, c.wantPosts, out.String())
+		}
+		if c.wantPosts == 0 {
+			for _, want := range []string{"outside-conversation", "Do not start an MCP server yourself", "matomezu plugin install codex", "matomezu run codex"} {
+				if !strings.Contains(out.String(), want) {
+					t.Errorf("%s: missing %q in %s", c.launcher, want, out.String())
+				}
+			}
 		}
 	}
 }

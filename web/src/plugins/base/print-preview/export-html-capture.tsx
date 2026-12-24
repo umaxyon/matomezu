@@ -20,10 +20,15 @@ export interface Captured {
   htmlAttributes: readonly (readonly [string, string])[]
 }
 
-// 刷る物 output（data-print-output の要素）の紙を写す。extraText は、写した物のほかに書き出す文書に出す字（タブの名前など）
-export async function captureOutput(output: HTMLElement, read: ReadFile, extraText: string): Promise<Captured> {
+// 刷る物 output（data-print-output の要素）の紙を写す。fontsCss は字の @font-face のファイルの URL（無ければ空）、extraText は、写した物のほかに書き出す文書に出す字（タブの名前など）
+export async function captureOutput(
+  output: HTMLElement,
+  read: ReadFile,
+  fontsCss: string,
+  extraText: string,
+): Promise<Captured> {
   const doc = output.ownerDocument
-  const files = fileReader(read)
+  const files = { read: fileReader(read), fonts: fontsCss && new URL(".", fontsCss).href }
   const elements = Array.from(output.querySelectorAll<HTMLElement>(":scope > [data-print-sheet]"))
   const sheets: ExportSheet[] = []
   let texts = extraText
@@ -44,9 +49,25 @@ export async function captureOutput(output: HTMLElement, read: ReadFile, extraTe
 }
 
 // 読んだファイルを data: にする（同じ url は 1 度だけ読む）。読めない物は空（描かない）
-type Files = (url: string) => Promise<string>
+interface Files {
+  read: (url: string) => Promise<string>
+  fonts: string // 字のファイルの置き場の URL（/ で終わる。無ければ空）
+}
 
-function fileReader(read: ReadFile): Files {
+// 枠の文書 doc の中で読む物: CSP の meta を持つ枠は、画面で外の物を出さないので、字のファイルだけを読む（中の枠にも引き継ぐ）。
+// CSP の中身は見ないので、もっと緩い CSP の枠でも字のほかは空になる
+function filesIn(doc: Document, files: Files): Files {
+  const metas = Array.from(doc.querySelectorAll("meta[http-equiv]"))
+  if (!metas.some(isCsp)) return files
+  const { read, fonts } = files
+  const shown = (url: string) => url.startsWith("data:") || (fonts !== "" && url.startsWith(fonts))
+  return { read: async url => (shown(url) ? await read(url) : ""), fonts }
+}
+
+const isCsp = (e: Element): boolean =>
+  e.tagName === "META" && e.getAttribute("http-equiv")?.toLowerCase() === "content-security-policy"
+
+function fileReader(read: ReadFile): Files["read"] {
   const cache = new Map<string, Promise<string>>()
   return url => {
     if (url === "" || url.startsWith("data:")) return Promise.resolve(url)
@@ -77,7 +98,7 @@ async function copyTree(el: HTMLElement, files: Files): Promise<{ element: HTMLE
     if (!to) continue
     const inner = frame.contentDocument
     to.removeAttribute("src")
-    to.setAttribute("srcdoc", inner?.documentElement ? await copyDocument(inner, files) : "")
+    to.setAttribute("srcdoc", inner?.documentElement ? await copyDocument(inner, filesIn(inner, files)) : "")
   }
   await inlineImages(copy, el.ownerDocument.baseURI, files)
   const text = textOf(copy)
@@ -91,7 +112,7 @@ async function copyDocument(doc: Document, files: Files): Promise<string> {
   const order = familyOrder(root ? (doc.defaultView?.getComputedStyle(root).fontFamily ?? "") : "")
   const style = await stylesOf(doc, files, codePointsOf(body?.text ?? ""), order)
   const head = Array.from(doc.head?.children ?? [])
-    .filter(e => e.tagName === "META" && e.getAttribute("http-equiv")?.toLowerCase() !== "content-security-policy")
+    .filter(e => e.tagName === "META" && !isCsp(e))
     .map(e => e.outerHTML)
     .join("")
   const attrs = attributesText(Array.from(doc.documentElement.attributes).map(a => [a.name, a.value] as const))
@@ -117,13 +138,13 @@ async function inlineImages(root: HTMLElement, base: string, files: Files): Prom
     img.removeAttribute("srcset")
     img.removeAttribute("loading")
     const src = img.getAttribute("src")
-    if (src !== null) img.setAttribute("src", await files(absolute(src, base)))
+    if (src !== null) img.setAttribute("src", await files.read(absolute(src, base)))
   }
   for (const image of Array.from(root.querySelectorAll("image"))) {
     const href = image.getAttribute("href")
-    if (href !== null) image.setAttribute("href", await files(absolute(href, base)))
+    if (href !== null) image.setAttribute("href", await files.read(absolute(href, base)))
     const old = image.getAttributeNS(XLINK, "href")
-    if (old !== null) image.setAttributeNS(XLINK, "xlink:href", await files(absolute(old, base)))
+    if (old !== null) image.setAttributeNS(XLINK, "xlink:href", await files.read(absolute(old, base)))
   }
   const styled = [root, ...Array.from(root.querySelectorAll<HTMLElement>("[style]"))]
   for (const el of styled) {
@@ -139,7 +160,7 @@ async function inlineUrls(css: string, base: string, files: Files): Promise<stri
   for (const m of found) {
     const raw = m[2] ?? m[3] ?? ""
     if (raw.startsWith("data:") || raw.startsWith("#")) continue
-    out = out.replace(m[0], `url("${await files(absolute(raw, base))}")`)
+    out = out.replace(m[0], `url("${await files.read(absolute(raw, base))}")`)
   }
   return out
 }

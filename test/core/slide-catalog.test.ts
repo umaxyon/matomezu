@@ -11,7 +11,7 @@ import { tokenDefsOf } from "../../web/src/plugins/base/book-look/look"
 import { itemMinimapMarks, NOT_DRAWN } from "../../web/src/plugins/base/minimap/marks"
 import { NO_GROW } from "../../web/src/plugins/base/place/grow"
 import { filledSheets } from "../../web/src/plugins/base/print-preview/filled"
-import { panelOf, toolboxOf } from "../../web/src/plugins/base/toolbox/toolbox"
+import { panelOf, shapesButtonAt, toolboxOf } from "../../web/src/plugins/base/toolbox/toolbox"
 import { ON_SLIDE_CHECK } from "../../web/src/plugins/items/slide/check"
 import { DRAWING, MARKDOWN, SLIDE, testBinder, testBook, testPage, withSlide } from "../lineup"
 import { BUILTIN_PARTS, CORE_CATALOG, pageTypeOf } from "../support"
@@ -112,15 +112,19 @@ test("置けるアイテムは items.allowed と slide.allowed の合わせ: ア
   const panel = slideType.slide!.allowed.filter(
     id => (scaled.includes(id) && id !== "@matomezu/list:shape-list") || id === "@matomezu/shape:shape-star",
   )
-  expect(toolboxOf(CORE_CATALOG, SLIDE, "items")).toEqual(
-    slideType.slide!.allowed.filter(
-      id =>
-        id !== "@matomezu/bundled-image:shape-bundled-image" &&
-        id !== "@matomezu/scrap:shape-scrap-box" &&
-        !panel.includes(id),
-    ) as never,
-  )
   expect(panelOf(CORE_CATALOG, SLIDE, "items")).toEqual(panel as never)
+})
+
+test("スライドと背景のツールボックスは、描画シェイプ、「形」のボタン、リストの順に並ぶ", () => {
+  const drawn = ["text", "rectangle", "ellipse", "line", "block-arrow", "callout", "pattern", "free-line"]
+  const order = [...drawn.map(n => `@matomezu/slide:slide-${n}`), "@matomezu/list:shape-list"]
+  for (const [type, edits] of [
+    [SLIDE, "items"],
+    [DRAWING, "slide"],
+  ] as const) {
+    expect(toolboxOf(CORE_CATALOG, type, edits)).toEqual(order as never)
+    expect(shapesButtonAt(CORE_CATALOG, type, edits)).toBe(drawn.length)
+  }
 })
 
 test("ミニマップと印刷区画の既定は、ページの slide の形も数える（形の定義の minimap。無いなら置いた四角）", () => {

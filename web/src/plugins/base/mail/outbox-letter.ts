@@ -1,6 +1,6 @@
 // 送信箱: 利用者がペアリングしたホストの利用者（受け手）へ書いたレターのレコードの種類と、送る・受ける・届かなかった・消すのアクション。
 // 送ると、受け手のホストの郵便を受けるレシーバー（mail-receive。留守受けレシーバー）へ 1 通を送り、画像は封筒に添えて受け手のホストが取る。
-// 届かなかったら（つながらない・断られた など、どの理由でも）、レターを下書きに戻して理由を残す。届いた事は知らせが無いので、送ったままを届いたとみなす。
+// 届かなかったら（つながらない・断られた など、どの理由でも）、レターを下書きに戻して理由を残す。答えが無く届いたか分からない物は、同じ中身なら同じ封筒の id で送り直す。届いた事は知らせが無いので、送ったままを届いたとみなす。
 // 送ったレターは OUTBOX_SENT_MAX 通まで（超えたら古い物から消す）。下書きは消さない。下書きは受け手と題が無くてもよい（書くダイアログを閉じたときの中身）
 
 import { z } from "zod"
@@ -32,8 +32,24 @@ const OutboxLetterSchema = z.object({
   state: z.enum(OUTBOX_LETTER_STATES),
   writtenAt: z.string(), // 書いた（送った・下書きに戻った）時点。送信箱はこの新しい順
   undelivered: z.string().optional(), // 下書きに戻ったときの、届かなかった理由（届かなかった結果の reason。画面が短い文にする）
+  unanswered: z.string().optional(), // 相手から答えが返らず、届いたか分からない 1 通の封筒の id。同じ中身で送り直す間は持ち続け、その id で送る（相手は同じ id の 1 通を二度受けない）
 })
 export type OutboxLetter = z.output<typeof OutboxLetterSchema>
+
+// レターの、送り先と中身
+type LetterContents = Pick<OutboxLetter, "addressee" | "title" | "body" | "images" | "attachment">
+
+// 送り先も中身も同じか
+export const sameLetterContents = (a: LetterContents, b: LetterContents): boolean =>
+  a.addressee === b.addressee &&
+  a.title === b.title &&
+  a.body === b.body &&
+  (a.images ?? []).join() === (b.images ?? []).join() &&
+  a.attachment?.file === b.attachment?.file
+
+// 下書き now を contents にして送るか下書きに入れるとき、引き継ぐ unanswered（送り先か中身を変えたら別の 1 通なので、引き継がない）
+const unansweredKept = (now: OutboxLetter | typeof NO_RECORD, contents: LetterContents): string | undefined =>
+  now !== NO_RECORD && sameLetterContents(now, contents) ? now.unanswered : undefined
 
 // 送信箱のレターの並び（新しい順）
 export const outboxInOrder = (letters: readonly OutboxLetter[]): readonly OutboxLetter[] =>
@@ -43,7 +59,7 @@ export const OUTBOX_LETTER = kit.defineSubject({
   id: "outbox-letter",
   title: "Outbox letter",
   aiDescription:
-    "A letter the user wrote to the user of a paired host (addressee: that host's id): title, body, images (asset ids), state (draft: not sent, or it did not arrive, with undelivered telling why; a draft may have no addressee or title yet; sent) and writtenAt. The outbox keeps the newest " +
+    "A letter the user wrote to the user of a paired host (addressee: that host's id): title, body, images (asset ids), state (draft: not sent, or it did not arrive, with undelivered telling why, and with unanswered when that host gave no answer, so it may have arrived; a draft may have no addressee or title yet; sent) and writtenAt. The outbox keeps the newest " +
     OUTBOX_SENT_MAX +
     " sent letters (drafts are kept).",
   record: OutboxLetterSchema,
@@ -118,7 +134,16 @@ export const OUTBOX_LETTER_UNDELIVERED = kit.defineAction({
       ? { declined: "name the letter that was not delivered with on.record" }
       : now.state !== "sent"
         ? { declined: `the letter ${idInText(now.id)} is a draft, not sent` }
-        : { next: { ...now, state: "draft" as const, writtenAt: ctx.now, undelivered: args.reason }, result: {} },
+        : {
+            next: {
+              ...now,
+              state: "draft" as const,
+              writtenAt: ctx.now,
+              undelivered: args.reason,
+              ...(args.reason === "no-answer" ? { unanswered: args.envelope } : {}),
+            },
+            result: {},
+          },
 })
 
 // 書いたレターを送る（利用者だけ）: on を省けば新しいレターを作り、下書きを on で指せば直して送る。送ったレターは送り直せない
@@ -148,6 +173,7 @@ export const OUTBOX_LETTER_SEND = kit.defineAction({
     const id = now === NO_RECORD ? ctx.newId() : now.id
     const images = args.images?.length ? args.images : undefined
     const { attachment } = args
+    const unanswered = unansweredKept(now, args)
     const next: OutboxLetter = {
       id,
       addressee: args.addressee,
@@ -157,6 +183,7 @@ export const OUTBOX_LETTER_SEND = kit.defineAction({
       ...(attachment ? { attachment } : {}),
       state: "sent",
       writtenAt: ctx.now,
+      ...(unanswered ? { unanswered } : {}),
     }
     return {
       next,
@@ -164,7 +191,7 @@ export const OUTBOX_LETTER_SEND = kit.defineAction({
       result: { letter: id },
       payloads: [
         {
-          id: ctx.newId(),
+          id: unanswered ?? ctx.newId(),
           to: { receiver: MAIL_RECEIVE.id, hostId: args.addressee },
           // 郵便添付を知らない版のホストは、この引数を断る（黙って落とさない）
           args: {
@@ -211,6 +238,7 @@ export const OUTBOX_LETTER_KEEP = kit.defineAction({
         declined: `the letter ${idInText(now.id)} was sent already: name a draft with on.record, or leave on out`,
       }
     const id = now === NO_RECORD ? ctx.newId() : now.id
+    const unanswered = unansweredKept(now, args)
     const next: OutboxLetter = {
       id,
       ...(args.addressee ? { addressee: args.addressee } : {}),
@@ -220,6 +248,7 @@ export const OUTBOX_LETTER_KEEP = kit.defineAction({
       ...(args.attachment ? { attachment: args.attachment } : {}),
       state: "draft",
       writtenAt: ctx.now,
+      ...(unanswered ? { unanswered } : {}),
     }
     return { next, result: { letter: id } }
   },

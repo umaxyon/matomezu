@@ -1,7 +1,8 @@
 // 人への郵便: 郵便箱の画面の［書く］と、参加者リストのほかのホストの行の封筒とペンのボタンで、書くダイアログを開く（後者は送り先を選んで開く）。
 // 題と画像（ファイルから選ぶ）を入れて［送る］と、送信箱にレターが「送った」で並ぶ（題が空なら「無題」。画像だけでも送れる）。届かなければ（ここでは相手の常駐が無い）理由を添えて「下書き」に戻り、
-// ［直して送る］で同じ中身の書くダイアログが開く。届いた人の郵便は、送り手のアバターと名前・画像の並びを見せ、［返信］で送り手のホストを選んだ書くダイアログを開き、
+// ［直して送る］で同じ中身の書くダイアログが開く。答えが返らず届いたか分からなければ、［もう一度送る］で同じ中身のまま送り直せる。届いた人の郵便は、送り手のアバターと名前・画像の並びを見せ、［返信］で送り手のホストを選んだ書くダイアログを開き、
 // 画像を「画像」のフォルダに保存できる。郵便箱を狭くしても、タブと［書く］の文字は縦に割れない。ペアリングしたホストどうしで届く事は Go のテスト（internal/server/peer_letter_test.go）が確かめる
+import { type AddressInfo, createServer } from "node:net"
 import { expect, type Page, test } from "./fixtures"
 import { userPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
@@ -54,6 +55,55 @@ test("［書く］で送り先・題・画像を入れて送ると、送信箱�
   await expect(again.getByLabel("題")).toHaveValue("画面が崩れる")
   await expect(again.getByRole("radio", { name: /taro/ })).toBeChecked()
   await expect(again.getByRole("list", { name: "画像" }).getByRole("listitem")).toHaveCount(1)
+})
+
+test("相手から答えが返らず届いたか分からないレターは、［もう一度送る］で、書くダイアログを開かずに同じ中身のまま送り直せる", async ({
+  page,
+}) => {
+  // つながるが、答えずに切る相手
+  let asked = 0
+  const silent = createServer(socket => {
+    asked++
+    socket.destroy()
+  })
+  await new Promise<void>(done => silent.listen(0, "127.0.0.1", done))
+  try {
+    await readyToMail(page, `127.0.0.1:${(silent.address() as AddressInfo).port}`)
+    await page.getByRole("button", { name: "郵便箱", exact: true }).filter({ visible: true }).first().click()
+    await visibleMailboxPane(page).getByRole("button", { name: "書く" }).click()
+    const dialog = page.getByRole("dialog", { name: "郵便を書く" })
+    await dialog.getByRole("radio", { name: /taro/ }).check({ force: true })
+    await dialog.getByLabel("題").fill("画面が崩れる")
+    await dialog.getByLabel("本文").fill("見てください")
+    await dialog.getByRole("button", { name: "送る" }).click()
+    await expect(dialog).toBeHidden()
+
+    await visibleMailboxPane(page).getByRole("tab", { name: "送信箱" }).click()
+    const row = visibleMailboxPane(page).getByRole("listitem").filter({ hasText: "画面が崩れる" })
+    await expect(row).toContainText("下書き", { timeout: 20000 })
+    await row.getByRole("button").click()
+    const reader = visibleMailboxPane(page).locator("article")
+    await expect(reader).toContainText("届いたか分かりません")
+    await expect(reader).toContainText("相手から答えが返りませんでした")
+    await expect(reader.getByRole("button", { name: "直して送る" })).toBeEnabled()
+    await page.screenshot({ path: "e2e/.results/mail-people-unanswered.png" })
+
+    const letters = () =>
+      storedRecords<{ unanswered?: string; writtenAt: string }>(page.request, "@matomezu/base:outbox-letter")
+    const [before] = await letters()
+    const askedBefore = asked
+    await reader.getByRole("button", { name: "もう一度送る" }).click()
+    // 送り直しても、この相手はまた答えない。同じ封筒の id のまま下書きに戻る
+    await expect.poll(() => asked).toBeGreaterThan(askedBefore)
+    await expect(reader).toContainText("届いたか分かりません", { timeout: 20000 })
+    await expect(page.getByRole("dialog", { name: "下書きを送る" })).toBeHidden()
+    const after = await letters()
+    expect(after).toHaveLength(1)
+    expect(after[0]?.unanswered).toBe(before?.unanswered)
+    expect(after[0]?.writtenAt).not.toBe(before?.writtenAt)
+  } finally {
+    silent.close()
+  }
 })
 
 test("題も本文も無く画像だけでも送れて、題は「無題」になる", async ({ page }) => {

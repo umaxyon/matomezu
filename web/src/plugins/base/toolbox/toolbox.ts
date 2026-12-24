@@ -1,5 +1,5 @@
 // ツールボックス: ステージが直している並びで置けるアイテム（placeableIn）のうち、定義の toolbox で出すもの（並びはその順）。
-// ボタンで出すものと、シェイプパネル（「形」のボタン 1 つから開く格子）に並べるものがある。どこにどう出すか（上の行・フッタメニューなど）はビューと UI マッピングが決める
+// ボタンで出すものと、シェイプパネル（「形」のボタン 1 つから開く格子）に並べるものがある。「形」のボタンは、シェイプパネルに並べる物が並びで最初に出てくる所に出す（shapesButtonAt）。どこにどう出すか（上の行・フッタメニューなど）はビューと UI マッピングが決める
 import { type CoreCatalog, type ItemId, pageType } from "../../../core/core-catalog"
 import type { ConnectorData, ShapeData } from "../../../core/def/item"
 import { type EditList, type PageTypeDef, placeableOf, slideIsBackground } from "../../../core/def/page-type"
@@ -36,6 +36,15 @@ export const toolboxOf = (catalog: CoreCatalog, type: string, edits: EditList): 
 // シェイプパネルに並べるアイテム
 export const panelOf = (catalog: CoreCatalog, type: string, edits: EditList): readonly ItemId[] =>
   placedBy(catalog, type, "panel", edits)
+
+// 「形」のボタンの場所: その前に並ぶボタンの数（並びで、シェイプパネルに並べる最初の物より前にある、ボタンで出すアイテムの数）
+export function shapesButtonAt(catalog: CoreCatalog, type: string, edits: EditList): number {
+  const [first] = panelOf(catalog, type, edits)
+  if (first === undefined) return toolboxOf(catalog, type, edits).length
+  const placeable = placeableIn(pageType(catalog, type), edits)
+  const before = new Set(placeable.slice(0, placeable.indexOf(first)))
+  return toolboxOf(catalog, type, edits).filter(id => before.has(id)).length
+}
 
 // ステージ at で置けるか: 置くコマンド（placesItem）のうち、開いているページのタイプで行うアクションを使える物のどれかを、認可ステップが止めないか。
 // 使える置くコマンドが無ければ止めない（置けるかは置くときに決まる）
