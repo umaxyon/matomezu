@@ -73,9 +73,12 @@
 .title[data-draggable="true"]:hover {
   background: var(--skin-btn-hover);
 }
+/* 幅はレーンの幅（枠の線を除く）のまま: 広がる・畳まれる間に縮めず、レーンの端で切る（字の折り返しとタグの並びを、動くコマごとにやり直さない） */
 .cards {
   display: flex;
   flex: 1;
+  box-sizing: border-box;
+  width: calc(var(--lane-width) - 2px);
   min-height: 0;
   flex-direction: column;
   gap: 6px;
@@ -216,6 +219,7 @@
 }
 /* 最大化したレーン（動き終わってから）: チケットカードを上から下へ並べ、下まで行ったら右の列の上へ折り返す。右に入らない分は横にスクロール */
 .cards[data-wrap="true"] {
+  width: auto;
   flex-wrap: wrap;
   align-content: flex-start;
   overflow-x: auto;
@@ -228,6 +232,12 @@
 .cards[data-settling="true"] {
   opacity: 0;
   transition-duration: 0.1s;
+}
+/* 最大化・元に戻すで動いている間の、見える所から遠いカード（useRestingCards が高さと一緒に付ける）: 箱だけを残して、中身を描かない */
+.card[data-resting] {
+  flex: none;
+  box-sizing: border-box;
+  content-visibility: hidden;
 }
 /* 上下に分けて見せているチケットのカード */
 .card[data-open="true"] {

@@ -11,6 +11,7 @@ import { useTourProject } from "../tour/useTourProject"
 import { LaneView } from "./LaneView"
 import { laneKeyOf, movedLanes } from "./lane-order"
 import { shownLaneMax } from "./maximize"
+import type { MaximizeMotion } from "./maximize-motion"
 import type { LaneInfo, WorkroomRecord } from "./shown"
 import { PLUGIN_FRAMES } from "./slots"
 import styles from "./TaskboardView.module.css"
@@ -23,6 +24,7 @@ export function BoardLanes({
   workrooms,
   stories,
   laneMax,
+  motion,
   onToggleMaximize,
   ref,
 }: {
@@ -33,6 +35,7 @@ export function BoardLanes({
   workrooms: readonly WorkroomRecord[]
   stories: readonly Story[] // プロジェクトのストーリー（チケットの番号の頭に付ける）
   laneMax: string | undefined // 最大化しているレーンの id
+  motion: MaximizeMotion // 最大化・元に戻すの動き
   onToggleMaximize: (lane: string) => void
   ref?: Ref<HTMLDivElement> | undefined // 使い方のツアーのランドマーク（最初に出ているタスクボードの物だけ）
 }) {
@@ -66,6 +69,7 @@ export function BoardLanes({
           stories={stories}
           maximized={maxLane === lane.id}
           folded={maxLane !== undefined && maxLane !== lane.id}
+          motion={motion}
           onToggleMaximize={() => onToggleMaximize(lane.id)}
           drag={canMove ? { rowProps: dragRowProps(lane.id), gripProps: gripProps(lane.id), markClass } : undefined}
         />
