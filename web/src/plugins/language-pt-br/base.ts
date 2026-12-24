@@ -732,6 +732,8 @@ export const PT_BR_BASE = {
   "@matomezu/base:{name} (left)": "{name} (saiu)",
   "@matomezu/base:Joined matomezu. Workroom name: {name}": "Entrou no matomezu. Nome da sala de trabalho: {name}",
   "@matomezu/base:Welcome": "Boas-vindas",
+  "@matomezu/base:How to use matomezu": "Veja como usar",
+  "@matomezu/base:Help Center": "Central de ajuda",
   "@matomezu/base:{name} joined": "{name} entrou",
   "@matomezu/base:The participant is not here any more": "O participante não está mais aqui",
   "@matomezu/base:Accept by taking over": "Aceitar assumindo",

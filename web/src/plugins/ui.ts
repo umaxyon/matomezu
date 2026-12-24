@@ -214,10 +214,7 @@ export const DEFAULT_LAYOUT = defineLayout({
     "@matomezu/control-center:workroom-columns": ["@matomezu/taskboard:workroom-columns"],
     "@matomezu/control-center:workroom-row-line": ["@matomezu/taskboard:workroom-current-line"],
     "@matomezu/taskboard:project-settings-general": ["@matomezu/project-glossary:project-settings-row"],
-    "@matomezu/base:participant-welcome-extras": [
-      "@matomezu/model-trial:venue-welcome",
-      "@matomezu/taskboard:first-project-welcome",
-    ],
+    "@matomezu/base:participant-welcome-extras": ["@matomezu/taskboard:first-project-welcome"],
     "@matomezu/base:usage-tour-rows": ["@matomezu/model-trial:venue-tour-row", "@matomezu/manual:manuals-row"],
     "@matomezu/taskboard:first-project-steps": [
       "@matomezu/workflow:welcome-step",

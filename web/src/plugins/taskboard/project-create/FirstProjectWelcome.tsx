@@ -52,8 +52,6 @@ export function FirstProjectWelcome({
   })
   const shown = !(!making.ok && making.hidden) && (made !== null || projects.every(isTrialProject))
   const at = done.length
-  // 完了の段から、ヘルプセンターを開く（ようこそのダイアログは一覧に替わって閉じる）
-  const usageTours = useCommand("@matomezu/base:usage-tours-open")
   // 完了の段から、チュートリアルを始める（ようこそのダイアログは閉じる）
   const startTour = useStartTourValue()
   const closeDialog = useCommand("@matomezu/base:dialog-close")
@@ -101,7 +99,6 @@ export function FirstProjectWelcome({
             ))}
           </ul>
           <div className={styles.welcomeButtons}>
-            {usageTours.shown && <ActionButton onClick={() => usageTours.run()}>{t("Usage tours…")}</ActionButton>}
             <ActionButton
               onClick={() => {
                 closeDialog.run()
