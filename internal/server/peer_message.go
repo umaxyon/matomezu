@@ -18,6 +18,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -76,14 +77,23 @@ func (h *Hub) sendToHost(from, fromID string, req MessageRequest, now time.Time)
 	return h.carryOrHold(e, d, now)
 }
 
-// carried は、ほかのホストのワークルームへ 1 通 d を運べたとき: 送り先のホストが捨てたと知らせてきたときのために、控えを持つ（leavers.go。h.mu を持たずに呼ぶ）
-func (h *Hub) carried(d delivery) {
-	if d.from == "" || d.envelope.To.Workroom == "" {
-		return
-	}
+// carryRecorded は、1 通 d を carryEnvelope で運ぶ。AI が送り手なら、送り先のホストが捨てたかキャンセルしたと知らせてきたときのための控え（leavers.go）を、
+// 運ぶ前に持つ（知らせは運んだ答えより先に届きうる）。届いていないと確かに言えれば忘れる（前に運んだときの控えは残す。h.mu を持たずに呼ぶ）
+func (h *Hub) carryRecorded(e *hostEntrance, c *http.Client, d delivery, base string) (sent MessageSent, later bool) {
+	key := sentAwayKey(d.toHost, d.envelope.ID)
 	h.mu.Lock()
-	h.keepSentAwayHeld(d)
+	_, before := h.sentAway.get(key)
+	if !before {
+		h.keepSentAwayHeld(d)
+	}
 	h.mu.Unlock()
+	sent, later = h.carryEnvelope(e, c, d.toHost, d.host, base, d.envelope)
+	if !before && !sent.OK && sent.Reason != reasonNoAnswer {
+		h.mu.Lock()
+		h.sentAway.forget(key)
+		h.mu.Unlock()
+	}
+	return sent, later
 }
 
 // carryEnvelope は、ホスト hostID（ホストエイリアス label）の頼む先 base へ封筒 env を運び、答えを返す。答えが無ければ同じ封筒をもう 1 回送り、
@@ -197,7 +207,7 @@ func (h *Hub) peerMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	self := h.selfHostID()
-	if env.ID == "" || len(env.ID) > envelopeIDMax || env.From.Host != fromHost || self == "" || env.To.Host != self || !fitsSender(env) || !fitsBody(env) {
+	if !fitsEnvelopeID(env.ID) || env.From.Host != fromHost || self == "" || env.To.Host != self || !fitsSender(env) || !fitsBody(env) {
 		http.Error(w, "bad envelope", http.StatusBadRequest)
 		return
 	}
@@ -208,7 +218,7 @@ func (h *Hub) peerMessage(w http.ResponseWriter, r *http.Request) {
 // ほかは送り先のワークルームがあり、AI 間メッセージは本文があり、キャンセルの知らせの本文は、取り消した本文の頭（gistMax 字と … まで。pending_message.go）
 func fitsBody(env Envelope) bool {
 	if env.InReplyTo != "" {
-		return len(env.InReplyTo) <= envelopeIDMax && env.Receiver == nil && env.Sender != "user" && env.To.Workroom == "" && env.Text == "" && env.Cancel == "" && env.Plugin == "" && env.Hops == 0 && env.Spent == 0
+		return fitsEnvelopeID(env.InReplyTo) && env.Receiver == nil && env.Sender != "user" && env.To.Workroom == "" && env.Text == "" && env.Cancel == "" && env.Plugin == "" && env.Hops == 0 && env.Spent == 0
 	}
 	if env.Receiver != nil {
 		return env.Receiver.Receiver != "" && len(env.Receiver.Receiver) <= envelopeIDMax && len(env.Receiver.On) <= envelopeIDMax && env.Plugin != "" && len(env.Plugin) <= envelopeIDMax &&
@@ -227,7 +237,7 @@ func fitsBody(env Envelope) bool {
 		return false
 	}
 	if env.Cancel != "" {
-		return utf8.RuneCountInString(env.Text) <= gistMax+1 && len(env.Cancel) <= envelopeIDMax
+		return utf8.RuneCountInString(env.Text) <= gistMax+1 && fitsEnvelopeID(env.Cancel)
 	}
 	return env.Text != "" && fitsMessageText(env.Text)
 }
@@ -246,8 +256,16 @@ func fitsSender(env Envelope) bool {
 	return false
 }
 
-// envelopeIDMax は、キャンセルの知らせが載せる封筒の id の長さの上限（バイト。newEnvelopeID の作る id より十分長い）
+// envelopeIDMax は、ほかのホストから届く封筒の id と、封筒に書くレシーバーなどの id の長さの上限（バイト。newEnvelopeID の作る id より十分長い）
 const envelopeIDMax = 128
+
+// envelopeIDPattern は、ほかのホストから届く封筒の id の形（newEnvelopeID の作る id はこれに合う）
+var envelopeIDPattern = regexp.MustCompile(`^[0-9A-Za-z-]+$`)
+
+// fitsEnvelopeID は、ほかのホストから届いた封筒の id が形に合うか
+func fitsEnvelopeID(id string) bool {
+	return len(id) <= envelopeIDMax && envelopeIDPattern.MatchString(id)
+}
 
 func fitsName(s string) bool { return s != "" && utf8.RuneCountInString(s) <= workroomNameMax }
 
@@ -293,6 +311,13 @@ func (h *Hub) receiveEnvelope(env Envelope) MessageSent {
 		return MessageSent{OK: true, Queued: true}
 	}
 	label, asUser, limit := e.peers.labelOf(env.From.Host)
+	if env.Cancel != "" {
+		// AI ラリーにも承認待ちにも数えず、送った 1 通の控えにある送り手に知らせるだけ
+		h.mu.Lock()
+		h.receiveCancelHeld(env, label)
+		h.mu.Unlock()
+		return MessageSent{OK: true, Queued: true}
+	}
 	records, err := h.records()
 	if err != nil {
 		return MessageSent{Reason: reasonUnknownRecipient, Detail: err.Error()}
@@ -315,7 +340,7 @@ func (h *Hub) receiveEnvelope(env Envelope) MessageSent {
 }
 
 // receiveHeld は、h.mu を持って、封筒 d.envelope を送り先のワークルームの AI に届ける（found。受けた答えが queued。AI ラリーの上限を超えて届けなければ queued.OK が偽）。
-// キャンセルの知らせの封筒は、AI ラリーにも承認待ちにも数えず、送り先に知らせるだけ（receiveCancelHeld）。いなければ、AI のいるワークルームの名前 open
+// いなければ、AI のいるワークルームの名前 open
 func (h *Hub) receiveHeld(records []participantRecord, rooms []workroomRecord, d delivery) (open []string, found bool, queued MessageSent) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -327,10 +352,6 @@ func (h *Hub) receiveHeld(records []participantRecord, rooms []workroomRecord, d
 		open = append(open, room.Name)
 		if room.Name == d.envelope.To.Workroom {
 			d.to = occupant[room.ID]
-			if d.envelope.Cancel != "" {
-				h.receiveCancelHeld(d.to, d.envelope, d.host)
-				return nil, true, MessageSent{OK: true, Queued: true}
-			}
 			if !h.deliver(d) {
 				return nil, true, MessageSent{}
 			}
@@ -351,6 +372,7 @@ func (h *Hub) followPeerLines(known, asUser map[string]bool) {
 	// ペアリングを解いたホストとの間の、返事と承認を待つ 1 通と受けた封筒も忘れ、そのホストから届いた承認待ちも知らせずに消す（receiver.go・peer_payload.go・pending_message.go）
 	h.replies.forgetIf(func(_ string, w replyWait) bool { return w.peer != "" && !known[w.peer] })
 	h.undeliveredWaits.forgetIf(func(k string, _ pendingReceive) bool { return !known[undeliveredWaitHost(k)] })
+	h.sentAway.forgetIf(func(k string, _ sentAway) bool { return !known[sentAwayHost(k)] })
 	h.received.forgetIf(func(_ string, r receivedID) bool { return !known[r.Host] })
 	if len(h.pending) > 0 && len(h.takePendingHeld(func(p pendingMessage) bool { return !known[p.SenderHost] })) > 0 {
 		h.pendingChangedHeld()
