@@ -3,7 +3,7 @@
 // 印（常駐の aiwire.NoHeadMark と同じ）
 const NO_HEAD_MARK = "| "
 
-// AI のプログラムや端末が改行と見うる字（常駐の notice_marks.go と同じ集合）
+// AI のプログラムや端末が改行と見うる字（常駐の aiwire/notice_marks.go と同じ集合）
 const LINE_BREAK = /\r\n|[\n\r\v\f\u0085\u2028\u2029]/
 
 // 文 text のどの行の頭にも印を付けた文（空なら空）

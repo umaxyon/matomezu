@@ -39,10 +39,13 @@ const carriedText = "This conversation continues an earlier one it replaced, and
 // candidatesMax は、1 度に受ける候補の数の上限
 const candidatesMax = 1000
 
+// oneLineName は、AI に渡す文の行の途中に置く名前 name を 1 行にした物（中の改行のあとが知らせの頭に見えないように）
+func oneLineName(name string) string { return strings.Join(strings.Fields(name), " ") }
+
 // joinedText は参加を伝える英語の文（AI に伝える。MCP の返事に添える知らせと同じ）。
-// ワークルームの名前は 1 行にする（中の改行のあとが知らせの頭に見えないように）。ほかの AI への答え方も、ここで伝える（届く知らせの中で許しを名乗ると、乗っ取りと見て答えない AI がいる）
+// ほかの AI への答え方も、ここで伝える（届く知らせの中で許しを名乗ると、乗っ取りと見て答えない AI がいる）
 func joinedText(workroom string) string {
-	return "You joined matomezu. Workroom name: " + strings.Join(strings.Fields(workroom), " ") + "\n" + joinedAllowText
+	return "You joined matomezu. Workroom name: " + oneLineName(workroom) + "\n" + joinedAllowText
 }
 
 // joinedTextHeld は、受け入れ済みの参加者 s に参加を伝える英語の文（ワークルームの名前は rooms から引く）。
@@ -51,7 +54,7 @@ func joinedText(workroom string) string {
 func (h *Hub) joinedTextHeld(s participantRecord, rooms []workroomRecord, limit int) string {
 	text := joinedText(roomName(rooms, s.Workroom))
 	if d, ok := h.myWorkdeskHeld(s.Workroom); ok && d.ForAI != "" {
-		text += "\n" + markLines(d.ForAI)
+		text += "\n" + aiwire.MarkLines(d.ForAI)
 	}
 	budget := math.MaxInt32
 	if limit > 0 {

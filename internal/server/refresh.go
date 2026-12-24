@@ -39,7 +39,7 @@ func (h *Hub) keepRefresh(req *engine.RefreshRequest, participant string) {
 	n := was
 	n.RefreshDue = refreshDue{Mode: req.Mode}
 	if req.Mode == aiwire.RefreshClear {
-		n.RefreshDue.Text = noticeHead + markNextLines(req.Text) // AI のプログラムがクリアしたあとの新しい会話に打つ（利用者の話には数えない）
+		n.RefreshDue.Text = noticeHead + aiwire.MarkNextLines(req.Text) // AI のプログラムがクリアしたあとの新しい会話に打つ（利用者の話には数えない）
 		n.HandoffAsked = nil
 	}
 	n.RefreshLent = refreshLent{}
