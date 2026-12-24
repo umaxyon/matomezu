@@ -2,12 +2,15 @@ package server
 
 import (
 	"encoding/json"
-	"github.com/umaxyon/matomezu/internal/aiwire"
-	"github.com/umaxyon/matomezu/internal/engine"
+	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/engine"
 )
 
 // 送り先の参加者が受け取る前に、利用者が「続ける」で同じワークルームに別の参加者を入れると、待っていた AI 間メッセージはその参加者へ移る。
@@ -190,7 +193,7 @@ func TestDroppingAMessageFromAnotherHostTellsThatHost(t *testing.T) {
 	a.receiveDropped(b.selfHostID(), droppedNotice{ID: "forged", Why: dropLeft})
 	a.mu.Lock()
 	again := ""
-	for k := range a.sentAway.byKey {
+	for k := range a.sentAway.r.byKey {
 		again = k
 	}
 	a.mu.Unlock()
@@ -202,7 +205,51 @@ func TestDroppingAMessageFromAnotherHostTellsThatHost(t *testing.T) {
 	}
 }
 
-// ほかのホストへ運べた 1 通の控えは seenEnvelopesMax 件まで持ち、古い物から忘れる。忘れた 1 通を捨てたと知らされても、送り手に知らせない
+// 控えは運ぶ前に持ち、届いたか、答えが無く届いたかもしれなければ残し、届いていなければ忘れる（前に運んだときの控えは残す）。ペアリングを解いたホストの控えは忘れる
+func TestTheRecordOfASentMessageFollowsTheAnswerAndThePairing(t *testing.T) {
+	t.Parallel()
+	_, _, a, b := pairedWorlds(t)
+	e, bID := a.entrance.Load(), b.selfHostID()
+	kept := func(id string) bool {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		_, ok := a.sentAway.get(sentAwayKey(bID, id))
+		return ok
+	}
+	// carry は、相手が answer で答えるときに 1 通 id を運び、運んでいる間に控えがあったかを返す
+	carry := func(id string, answer http.HandlerFunc) (during bool) {
+		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			during = kept(id)
+			answer(w, r)
+		}))
+		defer s.Close()
+		a.carryRecorded(e, s.Client(), delivery{from: "p1", toHost: bID, envelope: Envelope{ID: id, To: WorkroomAddress{Host: bID, Workroom: "s2"}, Text: "頼み", Sender: "ai"}}, s.URL)
+		return during
+	}
+	ok := func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, MessageSent{OK: true}) }
+	refuse := func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "no", http.StatusBadRequest) }
+	cut := func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }
+	for _, c := range []struct {
+		id     string
+		answer http.HandlerFunc
+		want   bool
+	}{{"arrived", ok, true}, {"maybe", cut, true}, {"refused", refuse, false}, {"maybe", refuse, true}} {
+		if !carry(c.id, c.answer) {
+			t.Errorf("%s: no record while it was carried", c.id)
+		}
+		if got := kept(c.id); got != c.want {
+			t.Errorf("%s: record kept = %v", c.id, got)
+		}
+	}
+	a.mu.Lock()
+	a.followPeerLines(map[string]bool{}, nil)
+	a.mu.Unlock()
+	if kept("arrived") {
+		t.Error("the record of an unpaired host was kept")
+	}
+}
+
+// ほかのホストへ運んだ 1 通の控えは seenEnvelopesMax 件まで持ち、古い物から忘れる。忘れた 1 通を捨てたと知らされても、送り手に知らせない
 func TestADroppedMessageWhoseRecordIsForgottenIsNotTold(t *testing.T) {
 	t.Parallel()
 	as, bs, a, b := pairedWorlds(t)
@@ -215,7 +262,7 @@ func TestADroppedMessageWhoseRecordIsForgottenIsNotTold(t *testing.T) {
 	}
 	a.mu.Lock()
 	first := ""
-	for k := range a.sentAway.byKey {
+	for k := range a.sentAway.r.byKey {
 		first = k
 	}
 	last := ""
@@ -224,7 +271,7 @@ func TestADroppedMessageWhoseRecordIsForgottenIsNotTold(t *testing.T) {
 		a.keepSentAwayHeld(delivery{from: s1, toHost: b.selfHostID(), envelope: Envelope{ID: last, To: WorkroomAddress{Workroom: "s2"}, Text: "最後", Sender: "ai"}})
 	}
 	_, kept := a.sentAway.get(first)
-	n := len(a.sentAway.byKey)
+	n := len(a.sentAway.r.byKey)
 	a.mu.Unlock()
 	if first == "" || kept || n != seenEnvelopesMax {
 		t.Fatalf("first %q kept %v, %d records", first, kept, n)

@@ -192,8 +192,8 @@ export interface HostCalls {
   downloadText(name: string, text: string): void
   // 中身 file をファイル name にしてブラウザのダウンロードで落とす。base のフックを通して使う（プラグインに渡す actions には入れない）。落とせなければ投げる
   downloadFile(name: string, file: Blob): void
-  // 画面の文書と同じ所の url の中身を読む（HTML の書き出しが、アセットと字のファイルを中に入れるため）。base のフックを通して使う（プラグインに渡す actions には入れない）。
-  // 口が無いか、別の所の url か、読めなければ投げる
+  // 画面の文書と同じ所の、画像か字のファイル url の中身を読む（HTML の書き出しが、アセットと字のファイルを中に入れるため）。base のフックを通して使う（プラグインに渡す actions には入れない）。
+  // 口が無いか、読んでよいファイルでないか、読めなければ投げる
   readFile(url: string): Promise<Blob>
   // 画像のバイト列をホストのアセットの置き場に置く（アクションの外。答えの id をページが指す）。base のフック useImportAsset を通して使う（プラグインに渡す actions には入れない）。
   // ホストが無いか、頼めなければ投げる

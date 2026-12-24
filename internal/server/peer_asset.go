@@ -35,35 +35,41 @@ type receivedOnce struct {
 	sent MessageSent
 }
 
-// receiveOnce は、ほかのホストから届いたレシーバー宛ての封筒 id を 1 回だけ行う（do）。行っている最中か、行って受けた id なら、行わずにその答えを待って返す。
-// 運ぶ側が答えを待ちきれずに同じ封筒を送り直しても、レコードを二度作らない。受けなかった id は忘れる（あとで送り直されたら行う）。seenEnvelopesMax 件まで覚える
-func (h *Hub) receiveOnce(id string, do func() MessageSent) MessageSent {
+// receiveOnce は、ほかのホスト host から届いたレシーバー宛ての封筒 id を 1 回だけ行う（do）。行っている最中なら、その答えを待って返し、行って受けた id なら、行わずに受けたと答える。
+// 運ぶ側が答えを待ちきれずに同じ封筒を送り直しても、利用者があとで送り直しても、レコードを二度作らない。受けた id は常駐を起動し直しても残す（received。resident_kept.go）。
+// 受けなかった id は覚えない（あとで送り直されたら行う。h.mu を持たずに呼ぶ）
+func (h *Hub) receiveOnce(host, id string, do func() MessageSent) MessageSent {
+	key := receivedID{Host: host, ID: id}
 	q := &h.hostQueues
+	h.mu.Lock()
+	if _, ok := h.received.get(key.key()); ok {
+		h.mu.Unlock()
+		return MessageSent{OK: true}
+	}
 	q.mu.Lock()
-	if r, ok := q.received[id]; ok {
-		q.mu.Unlock()
+	r, running := q.receiving[key]
+	if !running {
+		if q.receiving == nil {
+			q.receiving = map[receivedID]*receivedOnce{}
+		}
+		r = &receivedOnce{done: make(chan struct{})}
+		q.receiving[key] = r
+	}
+	q.mu.Unlock()
+	h.mu.Unlock()
+	if running {
 		<-r.done
 		return r.sent
 	}
-	if q.received == nil {
-		q.received = map[string]*receivedOnce{}
-	}
-	r := &receivedOnce{done: make(chan struct{})}
-	q.received[id] = r
-	q.receivedOrder = append(q.receivedOrder, id)
-	if len(q.receivedOrder) > seenEnvelopesMax {
-		delete(q.received, q.receivedOrder[0])
-		q.receivedOrder = q.receivedOrder[1:]
-	}
-	q.mu.Unlock()
 	r.sent = do()
-	if !r.sent.OK {
-		q.mu.Lock()
-		if q.received[id] == r {
-			delete(q.received, id)
-		}
-		q.mu.Unlock()
+	h.mu.Lock()
+	if r.sent.OK {
+		h.keepReceivedHeld(key)
 	}
+	q.mu.Lock()
+	delete(q.receiving, key)
+	q.mu.Unlock()
+	h.mu.Unlock()
 	close(r.done)
 	return r.sent
 }

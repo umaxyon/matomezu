@@ -71,6 +71,12 @@ func OneShotRun(command, reopen string) *JoinRefusal {
 		"Your request to join was not sent; do not ask again in this run. " + tellSteps(reopen)}
 }
 
+// OutsideConversation は、会話の外で起動された MCP からの join の断り
+func OutsideConversation(reopen string) *JoinRefusal {
+	return &JoinRefusal{"outside-conversation", "this MCP server was started outside the conversation and the call has no conversation ID. " +
+		"Your request to join was not sent. Do not start an MCP server yourself or retry from here. " + tellSteps(reopen)}
+}
+
 // tellSteps は、利用者がする操作 reopen を伝えさせる文
 func tellSteps(reopen string) string {
 	return "Tell the user, in the user's language, what happened and what to do: " + reopen + " Then the user asks you again to join."

@@ -12,6 +12,7 @@ import { worldOf } from "../../../web/src/store/world"
 import { actionCtx, CORE_CATALOG, newStore } from "../../support"
 
 const SEND = "@matomezu/base:outbox-letter-send"
+const KEEP = "@matomezu/base:outbox-letter-keep"
 const RECEIVE = "@matomezu/base:mail-receive"
 const UNDELIVERED = "@matomezu/base:outbox-letter-undelivered"
 const OUTBOX = "@matomezu/base:outbox-letter"
@@ -178,4 +179,72 @@ test("書きかけは、送り先と題が無くても下書きに入れられ�
   expect(perform(SEND, { title: "", body: "" }, { record: id }).ok).toBe(false)
   expect(perform(SEND, { addressee: HOST, title: "崩れ", body: "" }, { record: id }).ok).toBe(true)
   expect(perform("@matomezu/base:outbox-letter-keep", { title: "変える", body: "" }, { record: id }).ok).toBe(false)
+})
+
+test("答えが無く届いたか分からないレターは、送り先も中身も同じまま送り直すときだけ、前の封筒の id で送る", () => {
+  const ATTACHMENT = {
+    kind: "page",
+    title: "図",
+    file: "c".repeat(64),
+    pages: 1,
+    size: 1,
+    images: 0,
+    uses: {},
+    attachedAt: "2026-12-01T00:00:00.000Z",
+  }
+  const letter = {
+    id: "l1",
+    addressee: HOST,
+    title: "崩れ",
+    body: "本文",
+    images: [IMAGE],
+    state: "sent",
+    writtenAt: "2026-12-01T00:00:00.000Z",
+  }
+  const was = worldOf(newStore().state.getState())
+  const on = (record: unknown, id: string, args: unknown, received?: Received) => {
+    const done = performIn(
+      { ...was, records: { ...was.records, [OUTBOX]: { l1: record } } } as typeof was,
+      id,
+      args,
+      { record: "l1" },
+      ctxOf(USER, received),
+    )
+    if (!done.ok) throw new Error(JSON.stringify(done))
+    return { record: done.records?.find(r => r.subject === OUTBOX)?.record, payload: done.payloads?.[0]?.id }
+  }
+  const undelivered = (record: unknown, envelope: string, reason: string) =>
+    on(
+      record,
+      UNDELIVERED,
+      { envelope, reason },
+      { envelope: "u1", from: { kind: "matomezu" }, plugin: "@matomezu/base" },
+    ).record
+  const same = { addressee: HOST, title: "崩れ", body: "本文", images: [IMAGE] }
+
+  expect(undelivered(letter, "e1", "unreachable")).not.toHaveProperty("unanswered")
+  const draft = undelivered(letter, "e1", "no-answer")
+  expect(draft).toMatchObject({ state: "draft", undelivered: "no-answer", unanswered: "e1" })
+
+  // 同じ中身: 前の id で送る。そのあとほかの理由で届かなくても、1 度目は届いているかもしれないので持ち続ける
+  const again = on(draft, SEND, same)
+  expect(again.payload).toBe("e1")
+  expect(undelivered(again.record, "e1", "unreachable")).toMatchObject({ undelivered: "unreachable", unanswered: "e1" })
+  expect(on(draft, KEEP, same).record).toMatchObject({ unanswered: "e1" })
+
+  // どれか 1 つでも変えたら別の 1 通: 新しい id で送り、下書きに入れても前の id は残さない
+  const others = [
+    { ...same, addressee: "d".repeat(64) },
+    { ...same, title: "崩れ 2" },
+    { ...same, body: "本文 2" },
+    { ...same, images: [] },
+    { ...same, attachment: ATTACHMENT },
+  ]
+  for (const args of others) {
+    const sent = on(draft, SEND, args)
+    expect(sent.payload).toBeString()
+    expect(sent.payload).not.toBe("e1")
+    expect(sent.record).not.toHaveProperty("unanswered")
+    expect(on(draft, KEEP, args).record).not.toHaveProperty("unanswered")
+  }
 })

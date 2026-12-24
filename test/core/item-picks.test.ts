@@ -121,7 +121,7 @@ const BASIC_SHAPES = [
   "hexagon",
   "circle",
 ].map(n => `@matomezu/shape:shape-${n}`)
-const SLIDE_SHAPES = ["text", "callout", "free-line", "line", "ellipse", "rectangle", "block-arrow", "pattern"].map(
+const SLIDE_SHAPES = ["text", "rectangle", "ellipse", "line", "block-arrow", "callout", "pattern", "free-line"].map(
   n => `@matomezu/slide:slide-${n}`,
 )
 
@@ -131,7 +131,7 @@ const NUMBER_CIRCLE = "@matomezu/shape:shape-number-circle"
 // リストは、高さを中身に合わせ、幅だけを変えて中身ごと拡大する
 const LIST = "@matomezu/list:shape-list"
 
-test("スライドと背景の slide.allowed と slide.scaled は、どのタイプも印で選び、機能台帳の順に、リスト・テキストレンジ・番号の丸・art の絵を中身ごと拡大する（星形は allowed だけ）", () => {
+test("スライドと背景の slide.allowed と slide.scaled は、どのタイプも印で選び、機能台帳の順に、テキストレンジ・番号の丸・art の絵・リストを中身ごと拡大する（星形は allowed だけ）", () => {
   const types = [
     [SLIDE, SLIDE_PAGE],
     [DRAWING, DRAWING_TYPE],
@@ -144,7 +144,7 @@ test("スライドと背景の slide.allowed と slide.scaled は、どのタイ
     expect(written.every(p => typeof p !== "string")).toBe(true)
     const slide = CORE_CATALOG.pageTypes.get(type)?.slide
     expect(slide?.allowed).toEqual([
-      LIST,
+      ...SLIDE_SHAPES,
       ...BASIC_SHAPES,
       STAR,
       NUMBER_CIRCLE,
@@ -152,9 +152,9 @@ test("スライドと背景の slide.allowed と slide.scaled は、どのタイ
       SERVICE_ICON,
       "@matomezu/bundled-image:shape-bundled-image",
       "@matomezu/scrap:shape-scrap-box",
-      ...SLIDE_SHAPES,
+      LIST,
     ])
-    expect(slide?.scaled?.items).toEqual([LIST, ...BASIC_SHAPES, NUMBER_CIRCLE, ...ART_IDS, SERVICE_ICON])
+    expect(slide?.scaled?.items).toEqual([...BASIC_SHAPES, NUMBER_CIRCLE, ...ART_IDS, SERVICE_ICON, LIST])
   }
 })
 

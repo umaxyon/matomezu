@@ -1,5 +1,6 @@
 // HTML の書き出し: 印刷プレビューの［HTML で書き出す］で、並べた紙を読むだけの HTML のファイル 1 つにして落とす。
 // 落としたファイルは、外への要求を全部断っても、ページタブで替えられ、画像（data: の物も、アセットの物も）と字（Noto Sans JP）が出て、何も読みに行かない。外へのリンクは、動かさずに押すと新しいタブで開く
+import { readFile } from "node:fs/promises"
 import { testBook, testPage } from "../test/lineup"
 import { expect, type Page, test } from "./fixtures"
 import { afterFrames } from "./helpers/frames"
@@ -107,6 +108,46 @@ test("画像のページを書き出すと、アセットの画像を中に入�
   await expect(img).toHaveAttribute("src", /^data:image\/png;base64,/)
   await expect.poll(() => img.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBe(1)
   expect(asked).toEqual([])
+})
+
+// HTML のページは、画面で出ない物を書き出しにも入れない
+const OTHER_TEXT = "ほかの本の中の文"
+test.describe("画面の API を指す画像", () => {
+  test.use({
+    books: [
+      [
+        testBook("b1", "見本の本", [
+          testPage("@matomezu/html:html", "h1", {
+            title: "手順",
+            html: `<html><head><style>p { background: url(/api/data) }</style></head><body><p style="background-image: url(/api/data)">手順の文</p><img alt="印" src="/api/data"><img alt="点" src="${PNG}"></body></html>`,
+          }),
+        ]),
+        testBook("b2", "ほかの本", [
+          testPage("@matomezu/markdown:markdown", "m2", { title: "ほかの頁", text: OTHER_TEXT }),
+        ]),
+      ],
+      { scope: "test" },
+    ],
+  })
+
+  test("HTML のページの画像と CSS が画面の API を指しても、書き出したファイルにその中身を入れない", {
+    tag: "@chromium",
+  }, async ({ page }) => {
+    await openFirstBook(page)
+    await pickFromMenu(page, "印刷プレビュー")
+    const button = rightSidePanel(page).getByRole("button", { name: "HTML で書き出す" })
+    await expect(button).toBeEnabled()
+    const [download] = await Promise.all([page.waitForEvent("download"), button.click()])
+    const file = test.info().outputPath("api.html")
+    await download.saveAs(file)
+    const html = await readFile(file, "utf8")
+    const contents = [...html.matchAll(/data:([^;,"]*);base64,([A-Za-z0-9+/=]+)/g)].map(m => ({
+      type: m[1],
+      text: Buffer.from(m[2] ?? "", "base64").toString("utf8"),
+    }))
+    expect(contents.filter(c => c.text.includes(OTHER_TEXT)).map(c => c.type)).toEqual([])
+    expect(html).toContain(PNG)
+  })
 })
 
 // 落としたファイル file を、外への要求を全部断って開く（拡張子 .html の名前に置いた物。無いとブラウザは HTML として開かない）。
