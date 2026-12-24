@@ -77,3 +77,13 @@ func TestAppInstallLeavesUnreadableHooks(t *testing.T) {
 		t.Error("the plugin was put although the hooks were not")
 	}
 }
+
+// 入れる前に訊く文は、書く 2 か所を見せる
+func TestAskInstallShowsWhatItTouches(t *testing.T) {
+	a := App{Home: t.TempDir()}
+	for _, want := range []string{a.HooksPath(), a.pluginDir()} {
+		if got := a.AskInstall(); !strings.Contains(got, want) {
+			t.Errorf("%s is missing: %s", want, got)
+		}
+	}
+}
