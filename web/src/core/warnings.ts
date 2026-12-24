@@ -63,8 +63,21 @@ export const warning = (code: WarningCode, plugin: string, params: Readonly<Reco
   params,
 })
 
-// 開発者に見せる 1 行（番号と文。常駐のログなど）
+// 値を文に埋めた warning（エンジンが常駐に渡す形。常駐は番号とプラグインを、文から切り出さずに読む）
+export interface WarningLine {
+  code: WarningCode
+  plugin: string
+  text: string
+}
+
+export const warningLine = (n: Warning): WarningLine => ({
+  code: n.code,
+  plugin: n.plugin,
+  text: WARNINGS[n.code].replace(/\{(\w+)\}/g, (whole, name: string) => n.params[name] ?? whole),
+})
+
+// 開発者に見せる 1 行（番号・プラグイン・文。常駐の engine.Warning の String と同じ形）
 export function warningText(n: Warning): string {
-  const text = WARNINGS[n.code].replace(/\{(\w+)\}/g, (whole, name: string) => n.params[name] ?? whole)
-  return `${n.code} ${n.plugin}: ${text}`
+  const line = warningLine(n)
+  return `${line.code} ${line.plugin}: ${line.text}`
 }

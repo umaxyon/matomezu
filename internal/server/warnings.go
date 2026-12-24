@@ -36,29 +36,32 @@ func (h *Hub) SetWindowWarnings(clientID string, warnings json.RawMessage) (bool
 	}
 	h.windowWarnings[clientID] = lines
 	h.windowWarned[clientID] = windowWarnedOf(warnings)
+	if !slices.Equal(before, lines) {
+		h.tellDeveloperLogHeld()
+	}
 	return true, nil
 }
 
 // Warnings は今の warning の 1 行ずつ: 定義の warning、立つときに読めずに外した追加プラグイン、書庫の木の決まりが破れている warning、読めない物のフォルダの warning、書庫を整えるのに失敗している warning、warning のあるブック（ブックの並びの順）、
 // 効かないアノテーション、窓が見つけた warning（同じ 1 行は 1 つ）
-func (h *Hub) Warnings() []string {
+func (h *Hub) Warnings() []engine.Warning {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	out := slices.Clone(h.engine.Warnings())
 	for _, d := range h.dropped {
-		if d.line != "" {
+		if d.line != (engine.Warning{}) {
 			out = append(out, d.line)
 		}
 	}
 	out = append(out, h.failedLines()...)
-	if h.libraryWarning != "" {
+	if h.libraryWarning != (engine.Warning{}) {
 		out = append(out, h.libraryWarning)
 	}
 	// 読めない物のフォルダに移った物は、1 つずつの warning を出さず、件数の warning 1 つだけ。ゴミ箱の中のブックの warning は出さない（戻すと出る）
-	if h.unreadableWarning != "" {
+	if h.unreadableWarning != (engine.Warning{}) {
 		out = append(out, h.unreadableWarning)
 	}
-	if h.settleWarning != "" {
+	if h.settleWarning != (engine.Warning{}) {
 		out = append(out, h.settleWarning)
 	}
 	for _, id := range h.order {
@@ -92,7 +95,7 @@ func (h *Hub) Warnings() []string {
 }
 
 // withWarnings は MCP 公開ツールの actions が返す物に、今の warning（warnings）を添える（無ければそのまま）
-func withWarnings(catalog json.RawMessage, warnings []string) json.RawMessage {
+func withWarnings(catalog json.RawMessage, warnings []engine.Warning) json.RawMessage {
 	if len(warnings) == 0 {
 		return catalog
 	}
@@ -100,7 +103,11 @@ func withWarnings(catalog json.RawMessage, warnings []string) json.RawMessage {
 	if json.Unmarshal(catalog, &fields) != nil {
 		return catalog
 	}
-	list, err := json.Marshal(warnings)
+	lines := make([]string, len(warnings))
+	for i, w := range warnings {
+		lines[i] = w.String()
+	}
+	list, err := json.Marshal(lines)
 	if err != nil {
 		return catalog
 	}
@@ -114,7 +121,7 @@ func withWarnings(catalog json.RawMessage, warnings []string) json.RawMessage {
 
 // recordWarnings は、ブック ids を確かめた結果 found を一覧に持つ（変わった warning はログに書く。h.mu を持って呼ぶ）
 func (h *Hub) recordWarnings(ids []string, found []engine.BookWarning) {
-	before := map[string]bool{}
+	before := map[engine.Warning]bool{}
 	for _, id := range ids {
 		if n, ok := h.bookWarnings[id]; ok {
 			before[n.Warning] = true
@@ -149,7 +156,7 @@ func (h *Hub) unreadableBooks() []map[string]any {
 }
 
 // OutsidePageWarnings は、warning のあるブックの外のページの id → その warning の 1 行
-func (h *Hub) OutsidePageWarnings() map[string]string {
+func (h *Hub) OutsidePageWarnings() map[string]engine.Warning {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return maps.Clone(h.pageWarnings)
@@ -165,14 +172,14 @@ func (h *Hub) BookWarnings() map[string]engine.BookWarning {
 }
 
 // recordWarningLines は、効かないレコードの warning の 1 行ずつ（種類の id、レコードの id の順。h.mu を持って呼ぶ）
-func (h *Hub) recordWarningLines() []string {
+func (h *Hub) recordWarningLines() []engine.Warning {
 	keys := slices.SortedFunc(maps.Keys(h.recordLines), func(a, b recordKey) int {
 		if c := strings.Compare(a.subject, b.subject); c != 0 {
 			return c
 		}
 		return strings.Compare(a.id, b.id)
 	})
-	out := []string{}
+	out := []engine.Warning{}
 	for _, k := range keys {
 		out = append(out, h.recordLines[k]...)
 	}
@@ -186,7 +193,7 @@ func (h *Hub) holdSettleFailure(reason string, err error) {
 	if lineErr != nil {
 		// 文の表はエンジンの中だけに在るので、引けなければ番号と訳の鍵だけを持つ
 		fmt.Fprintln(os.Stderr, "engine: could not make the warning W033:", lineErr)
-		line = "W033 : " + reason
+		line = engine.Warning{Code: "W033", Text: reason}
 	}
 	if holdLine(&h.settleWarning, line) && err != nil {
 		fmt.Fprintln(os.Stderr, "  ", err)
@@ -194,8 +201,8 @@ func (h *Hub) holdSettleFailure(reason string, err error) {
 }
 
 // holdLine は、warning の 1 行 line（無ければ空）を held に持ち、空でなく前と変わったときは常駐のログに書く（書いたなら true。held を持つ物の鍵は呼び手が持つ）
-func holdLine(held *string, line string) bool {
-	logged := line != "" && line != *held
+func holdLine(held *engine.Warning, line engine.Warning) bool {
+	logged := line != (engine.Warning{}) && line != *held
 	if logged {
 		fmt.Fprintln(os.Stderr, "warning:", line)
 	}

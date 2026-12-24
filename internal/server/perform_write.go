@@ -291,6 +291,7 @@ func (h *Hub) applyWrites(plan *writePlan, out engine.Output, p Perform, by, act
 	h.rebuild(out.Books...)
 	if len(out.Settings) > 0 {
 		h.settings = out.Settings
+		h.developerLogOnHeld() // 切ったら、持っていた呼び出しをここで消す
 	}
 	records := h.applyRecords(plan, out)
 	annotations := map[string]json.RawMessage{}

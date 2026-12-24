@@ -14,6 +14,7 @@ import { CLOSE_REQUEST_MESSAGES } from "./close-request/messages"
 import { CONSULT_THREAD_MESSAGES } from "./consult-thread/messages"
 import { MENU_MESSAGES } from "./context-menu/messages"
 import { CORNER_MESSAGES } from "./corner-status/messages"
+import { DEVELOPER_LOG_MESSAGES } from "./developer-log/messages"
 import { DIALOG_MESSAGES } from "./dialog-host/messages"
 import { EXAMPLES_MESSAGES } from "./examples/messages"
 import { HISTORY_MESSAGES } from "./history/messages"
@@ -120,6 +121,7 @@ export const BASE_MESSAGES = joinMessages(
   STARTUP_ERROR_MESSAGES,
   STOPPED_MARK_MESSAGES,
   UPDATE_MESSAGES,
+  DEVELOPER_LOG_MESSAGES,
   BACKUP_MESSAGES,
   OFFLINE_MESSAGES,
   WINDOW_IO_MESSAGES,

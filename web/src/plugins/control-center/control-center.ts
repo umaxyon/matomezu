@@ -132,6 +132,13 @@ export const MAILBOX_MAXIMIZED = kit.definePluginStateOf<boolean>()({
   default: false,
 })
 
+// 実行ログの画面を最大化しているか
+export const DEVELOPER_LOG_MAXIMIZED = kit.definePluginStateOf<boolean>()({
+  id: "developer-log-maximized",
+  scope: "screen",
+  default: false,
+})
+
 // 退室の確認のダイアログ（「部屋を出る」・「部屋を削除する」）。退室するワークルームの id を受け取る
 export const WORKROOM_LEAVE_DIALOG = kit.defineDialogWith<{ workroom: string }>()({
   id: "workroom-leave",
