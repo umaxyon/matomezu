@@ -230,7 +230,7 @@ func (h *Hub) resetRecordsForTest() error {
 	}
 	h.recordTables = map[string]map[string]recordEntry{}
 	h.counters = map[string]map[string]int64{}
-	h.recordLines = map[recordKey][]string{}
+	h.recordLines = map[recordKey][]engine.Warning{}
 	return nil
 }
 
@@ -446,7 +446,7 @@ func (h *Hub) clearBooksForTest() error {
 	h.pages = map[string]row{}
 	h.folders = map[string]folderRow{storage.HomeID: newFolderRow(home, homeVersion+1), storage.TrashID: newFolderRow(trash, trashVersion+1),
 		storage.UnreadableID: newFolderRow(unreadable, unreadableVersion+1)}
-	h.unreadableWarning = ""
+	h.unreadableWarning = engine.Warning{}
 	h.places = map[string]string{}
 	h.books = map[string]entry{}
 	h.order = nil
@@ -454,7 +454,7 @@ func (h *Hub) clearBooksForTest() error {
 	h.aiEditTickets = nil
 	h.touched = map[string]string{}
 	h.bookWarnings = map[string]engine.BookWarning{}
-	h.pageWarnings = map[string]string{}
+	h.pageWarnings = map[string]engine.Warning{}
 	h.annotationWarnings = nil
 	return nil
 }

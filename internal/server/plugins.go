@@ -322,7 +322,7 @@ type assembled struct {
 	next   []*plugin.Bundle
 	unmet  map[string][]plugin.Unmet
 	failed map[string]string
-	before []string // 組む前の定義の warning
+	before []engine.Warning // 組む前の定義の warning
 }
 
 // assemblePlugins は、エンジンを next の組にして、今のブックを確かめられるかを見る（確かめられなければ、エンジンを前の組に戻して error）。

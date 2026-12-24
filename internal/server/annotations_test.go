@@ -95,7 +95,7 @@ func TestAnnotationsOfNoKindAreWarned(t *testing.T) {
 		t.Fatal(err)
 	}
 	// 種類の無いアノテーションは、消さずに warning（W018）として一覧に持つ
-	if got := strings.Join(h.Warnings(), "\n"); strings.Count(got, "W018") != 2 {
+	if got := strings.Join(warningTexts(h), "\n"); strings.Count(got, "W018") != 2 {
 		t.Fatalf("warnings = %s", got)
 	}
 }
@@ -184,14 +184,14 @@ func TestTrashingABookTakesItsAnnotationWarnings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(h.Warnings(), "\n"); !strings.Contains(got, "W018") {
+	if got := strings.Join(warningTexts(h), "\n"); !strings.Contains(got, "W018") {
 		t.Fatalf("warnings before = %s", got)
 	}
 	// ゴミ箱に入れた時点で、そのブックのページのアノテーションは消え、warning も外れる
 	if done, err := h.Perform(Perform{Actions: []engine.BulkAction{{Action: "@matomezu/base:entry-trash", Args: json.RawMessage(`{"entry":"b1"}`)}}}); err != nil || !done.OK {
 		t.Fatalf("entry-trash = %+v, %v", done, err)
 	}
-	if got := strings.Join(h.Warnings(), "\n"); strings.Contains(got, "W018") {
+	if got := strings.Join(warningTexts(h), "\n"); strings.Contains(got, "W018") {
 		t.Fatalf("warnings after the trash = %s", got)
 	}
 	if kept, _ := store.Annotations(); len(kept) != 0 {
@@ -284,13 +284,13 @@ func TestAnnotationWarningsOfAPageOutsideBooks(t *testing.T) {
 		t.Fatal(err)
 	}
 	const line = "W018 @matomezu/note: page g1: annotation c-g1 is a @matomezu/note:note, which is not in the catalog (kept as it is, not used)"
-	if got := h.Warnings(); !slices.Contains(got, line) {
+	if got := warningTexts(h); !slices.Contains(got, line) {
 		t.Fatalf("warnings = %s; want %s", strings.Join(got, "\n"), line)
 	}
 	if done, err := h.Perform(Perform{Actions: []engine.BulkAction{{Action: "@matomezu/base:entry-trash", Args: json.RawMessage(`{"entry":"g1"}`)}}}); err != nil || !done.OK {
 		t.Fatalf("entry-trash = %+v, %v", done, err)
 	}
-	if got := h.Warnings(); slices.Contains(got, line) {
+	if got := warningTexts(h); slices.Contains(got, line) {
 		t.Fatalf("warnings after the trash = %s", strings.Join(got, "\n"))
 	}
 	if kept := storedAnnotations(t, store, "g1"); kept != "" && kept != "[]" {
@@ -319,7 +319,7 @@ func TestAPageOutsideBooksWithMissingThingsIsWarned(t *testing.T) {
 		return "W007 @foo/stars: page h1 (" + title + "): it has @foo/stars:star, not in the catalog (kept as they are)"
 	}
 	const inBinder = "W007 @foo/stars: page n1a (A): it has @foo/stars:star, not in the catalog (kept as they are)"
-	if got := hub.Warnings(); !slices.Contains(got, line("H1")) || !slices.Contains(got, inBinder) {
+	if got := warningTexts(hub); !slices.Contains(got, line("H1")) || !slices.Contains(got, inBinder) {
 		t.Fatalf("warnings = %s", strings.Join(got, "\n"))
 	}
 	if _, got := send(t, "GET", s.URL+"/api/ai/folder?folder=n1", "", ai); !strings.Contains(got, `"id":"n1a","title":"A","type":"@matomezu/slide-page:slide","warning":"`+inBinder+`"`) {
@@ -335,15 +335,15 @@ func TestAPageOutsideBooksWithMissingThingsIsWarned(t *testing.T) {
 		}
 	}
 	do("@matomezu/base:entry-rename", `{"entry":"h1","title":"改"}`)
-	if got := hub.Warnings(); !slices.Contains(got, line("改")) || slices.Contains(got, line("H1")) {
+	if got := warningTexts(hub); !slices.Contains(got, line("改")) || slices.Contains(got, line("H1")) {
 		t.Fatalf("warnings after the rename = %s", strings.Join(got, "\n"))
 	}
 	do("@matomezu/base:entry-trash", `{"entry":"h1"}`)
-	if got := strings.Join(hub.Warnings(), "\n"); strings.Contains(got, "page h1") {
+	if got := strings.Join(warningTexts(hub), "\n"); strings.Contains(got, "page h1") {
 		t.Fatalf("warnings after the trash = %s", got)
 	}
 	do("@matomezu/base:entry-restore", `{"entry":"h1"}`)
-	if got := hub.Warnings(); !slices.Contains(got, line("改")) {
+	if got := warningTexts(hub); !slices.Contains(got, line("改")) {
 		t.Fatalf("warnings after the restore = %s", strings.Join(got, "\n"))
 	}
 }
@@ -357,7 +357,7 @@ func TestRestoredPagesAreChecked(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, hub := newServerOn(t, Options{}, store)
-	if got := strings.Join(hub.Warnings(), "\n"); strings.Contains(got, "page dt1") || strings.Contains(got, "page t1") {
+	if got := strings.Join(warningTexts(hub), "\n"); strings.Contains(got, "page dt1") || strings.Contains(got, "page t1") {
 		t.Fatalf("warnings in the trash = %s", got)
 	}
 	for _, entry := range []string{"dt", "t1"} {
@@ -365,7 +365,7 @@ func TestRestoredPagesAreChecked(t *testing.T) {
 			t.Fatalf("entry-restore %s = %+v, %v", entry, done, err)
 		}
 	}
-	got := hub.Warnings()
+	got := warningTexts(hub)
 	for _, want := range []string{
 		"W007 @foo/stars: page dt1 (DT1): it has @foo/stars:star, not in the catalog (kept as they are)",
 		"W018 @matomezu/note: page t1: annotation c-t1 is a @matomezu/note:note, which is not in the catalog (kept as it is, not used)",
@@ -390,14 +390,14 @@ func TestAnnotationWarningGoesWithTheAnnotation(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, hub := newServerOn(t, Options{}, store)
-	if got := strings.Join(hub.Warnings(), "\n"); !strings.Contains(got, "page h1: annotation c1") {
+	if got := strings.Join(warningTexts(hub), "\n"); !strings.Contains(got, "page h1: annotation c1") {
 		t.Fatalf("warnings before = %s", got)
 	}
 	remove := engine.BulkAction{Action: "@matomezu/paper:item-remove", Args: json.RawMessage(`{"items":["b"]}`), On: &engine.On{Page: "h1"}}
 	if done, err := hub.Perform(Perform{Actions: []engine.BulkAction{remove}}); err != nil || !done.OK {
 		t.Fatalf("item-remove = %+v, %v", done, err)
 	}
-	if got := strings.Join(hub.Warnings(), "\n"); strings.Contains(got, "page h1: annotation") {
+	if got := strings.Join(warningTexts(hub), "\n"); strings.Contains(got, "page h1: annotation") {
 		t.Fatalf("warnings after the item went = %s", got)
 	}
 	if kept := storedAnnotations(t, store, "h1"); !strings.Contains(kept, `"c-h1"`) || strings.Contains(kept, `"c1"`) {
@@ -433,7 +433,7 @@ func TestWarningsOfABookInTheTrashAreNotTold(t *testing.T) {
 				t.Fatalf("%s = %+v, %v", step.action, done, err)
 			}
 		}
-		if got := h.Warnings(); slices.Contains(got, line) != step.want {
+		if got := warningTexts(h); slices.Contains(got, line) != step.want {
 			t.Fatalf("warnings after %q = %s", step.action, strings.Join(got, "\n"))
 		}
 	}
@@ -461,7 +461,7 @@ func TestWarningOfABookInAFolder(t *testing.T) {
 				t.Fatalf("%s = %+v, %v", step.action, done, err)
 			}
 		}
-		if got := hub.Warnings(); slices.Contains(got, line) != step.want {
+		if got := warningTexts(hub); slices.Contains(got, line) != step.want {
 			t.Fatalf("warnings after %q = %s", step.action, strings.Join(got, "\n"))
 		}
 	}

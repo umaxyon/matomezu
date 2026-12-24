@@ -153,7 +153,7 @@ type Engine struct {
 	ranAdded        bool // 追加プラグインの入口のコードを一度でも動かしたか
 	aiCatalog       json.RawMessage
 	modules         plugin.Modules
-	warnings        []string
+	warnings        []Warning
 }
 
 // New はホストのエンジン（engine.js）を読み込む
@@ -524,7 +524,7 @@ func (e *Engine) UseFor(bundles []*plugin.Bundle, settings json.RawMessage, also
 	}
 	e.noteChecked(bundles, toCheck)
 	var used struct {
-		Warnings []string        `json:"warnings"`
+		Warnings []Warning       `json:"warnings"`
 		AI       json.RawMessage `json:"ai"`
 		Disabled []string        `json:"disabled"`
 		Warned   []string        `json:"warned"`
@@ -642,7 +642,7 @@ func (e *Engine) SettingsWithMappingChangesCleared(settings json.RawMessage) (ou
 }
 
 // Warnings は、最後に組み直したときの warning（止めるほどではない間違い。1 行ずつ）
-func (e *Engine) Warnings() []string {
+func (e *Engine) Warnings() []Warning {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	return e.warnings

@@ -7,10 +7,10 @@ import (
 // BookWarning は warning のあるブック: ブックの id・warning の番号・warning の 1 行と、ブックごと読めないか（エンジンが決める。
 // ブックごと読めない W005 形に合わない・W006 決まりを守らない・読めないページを持つ W027〜W029、読めるが機能台帳に無い物を持つ W007 など。1 冊に 1 つ）
 type BookWarning struct {
-	Book       string `json:"book"`
-	Code       string `json:"code"`
-	Warning    string `json:"warning"`
-	Unreadable bool   `json:"unreadable"`
+	Book       string  `json:"book"`
+	Code       string  `json:"code"`
+	Warning    Warning `json:"warning"`
+	Unreadable bool    `json:"unreadable"`
 	// warning の文に埋める値（book・title と、読めないページを持つなら page など。画面に warning の形で渡す）
 	Params map[string]string `json:"params"`
 }
@@ -36,7 +36,7 @@ func (e *Engine) CheckBooks(pages, folders []json.RawMessage) (out []BookWarning
 }
 
 // CheckOutsidePages はブックの外のページを今の機能台帳で確かめ、読めるが機能台帳に無い物を持つページの id → warning（W007）の 1 行を返す（データには手を付けない）
-func (e *Engine) CheckOutsidePages(pages []json.RawMessage) (out map[string]string, err error) {
+func (e *Engine) CheckOutsidePages(pages []json.RawMessage) (out map[string]Warning, err error) {
 	err = e.checked(pages, func(s string) string { return e.checkOutside(s) }, &out)
 	return out, err
 }
@@ -53,21 +53,21 @@ func (e *Engine) checked(bodies []json.RawMessage, check func(string) string, ou
 
 // CheckLibrary は、フォルダの行の全部（書庫ホーム・ゴミ箱・フォルダ・ブック・バインダ）とページの行の id の全部 pages が木の決まりを守るかを確かめ、破れていれば warning（W030）の 1 行を、守っていれば空の文字列を返す
 // （データには手を付けない）
-func (e *Engine) CheckLibrary(folders []json.RawMessage, pages []string) (line string, err error) {
+func (e *Engine) CheckLibrary(folders []json.RawMessage, pages []string) (line Warning, err error) {
 	keys := rowKeys(folders)
 	b, err := json.Marshal(keys)
 	if err != nil {
-		return "", err
+		return line, err
 	}
 	// ページが 1 枚も無いときも、空の並びとして渡す（nil のままだと JSON の null になる）
 	ids, err := json.Marshal(append([]string{}, pages...))
 	if err != nil {
-		return "", err
+		return line, err
 	}
 	defer e.lock(&err)()
 	e.rows = keyedRows(nil, nil, keys, folders)
 	defer func() { e.rows = nil }()
-	return e.checkTree(string(b), string(ids)), nil
+	return warningOf(e.checkTree(string(b), string(ids)))
 }
 
 // SystemFolder は、システムフォルダの定義 1 つの、AI に見せる名前（英語）と、中に映すバックヤードの行の id（映さなければ空）
@@ -121,7 +121,7 @@ type Settled struct {
 	Added    []Added     `json:"added,omitempty"`
 	Numbered []Numbered  `json:"numbered,omitempty"`
 	Migrated []Migrated  `json:"migrated,omitempty"` // 版を移し替えたページの数（移し替えた定義のプラグインごと）
-	Warning  string      `json:"warning,omitempty"`
+	Warning  Warning     `json:"warning"`
 	// 完全に消えるページ・フォルダに結び付くレコード（対象の定義の boundEntry）を消す変わり。行の変わりと同じ書き込みで書く
 	Records []RecordChange `json:"records,omitempty"`
 	// 整えたあとの読めない物のフォルダの直下の物ごとの、読めない原因の定義のプラグイン（持ち主の分からない物は無い）
@@ -152,9 +152,9 @@ func (e *Engine) SettleLibrary(pages, folders []json.RawMessage, settings json.R
 }
 
 // SettleFailed は、書庫を整えるのに失敗した訳 reason（"engine"・"broken"・"write"）の warning W033 の 1 行
-func (e *Engine) SettleFailed(reason string) (line string, err error) {
+func (e *Engine) SettleFailed(reason string) (line Warning, err error) {
 	defer e.lock(&err)()
-	return e.settleFail(reason), nil
+	return warningOf(e.settleFail(reason))
 }
 
 // MovedIfOff は、利用者の設定 settings で無効の追加プラグインに加えて ids も無効にしたら、読めない物のフォルダへ移る物（移す順。書かない）。
