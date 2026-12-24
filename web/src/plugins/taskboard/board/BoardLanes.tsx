@@ -1,7 +1,7 @@
 // タスクボード 1 枚のレーンの横並び。レーンのタイトル帯をドラッグすると、レーンを左右に入れ替える（プロジェクトのレーンの並びを書き換える。直せないプロジェクトと、レーンを最大化している間は動かせない）
-import type { Ref } from "react"
+import { useMemo } from "react"
 import { Slot, useActions, useAllowedOn, useMessages } from "../../../plugin-api/ui"
-import { useGripDrag } from "../../base/ui"
+import { joinRefs, useAnchorsScroll, useGripDrag } from "../../base/ui"
 import { kit } from "../kit"
 import type { Project } from "../project"
 import { PROJECT_UPDATE } from "../project/actions"
@@ -37,9 +37,11 @@ export function BoardLanes({
   laneMax: string | undefined // 最大化しているレーンの id
   motion: MaximizeMotion // 最大化・元に戻すの動き
   onToggleMaximize: (lane: string) => void
-  ref?: Ref<HTMLDivElement> | undefined // 使い方のツアーのランドマーク（最初に出ているタスクボードの物だけ）
+  ref?: ((el: HTMLDivElement | null) => void) | undefined // 使い方のツアーのランドマーク（最初に出ているタスクボードの物だけ）
 }) {
   const t = useMessages(kit)
+  const scroll = useAnchorsScroll() // レーンの中の伝言や印を、横のスクロールで見えている所だけに出す
+  const box = useMemo(() => joinRefs<HTMLDivElement>(scroll, ...(ref ? [ref] : [])), [scroll, ref])
   const actions = useActions()
   const maxLane = shownLaneMax(
     laneMax,
@@ -56,7 +58,7 @@ export function BoardLanes({
   )
   const tourProject = useTourProject()
   return (
-    <div ref={ref} className={styles.lanes} data-lane-max={maxLane !== undefined}>
+    <div ref={box} className={styles.lanes} data-lane-max={maxLane !== undefined}>
       {lanes.map((lane, i) => (
         <LaneView
           key={lane.id}
