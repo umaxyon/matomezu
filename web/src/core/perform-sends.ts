@@ -43,6 +43,8 @@ export function sendsOf(action: ActionDef, ran: Done<ActionTarget, unknown>, ctx
   if (payloads.length > 0 && action.unattended) return refusedWith(`${id} takes payloads unattended, so it sends none`)
   const unreceived = payloads.map(p => payloadRefusal(ctx.catalog, p)).find(d => d !== null)
   if (unreceived) return refusedWith(unreceived)
+  if (action.carryFiles !== "sends" && payloads.some(p => isReceiverPayload(p) && p.carryFile !== undefined))
+    return refusedWith(`${id} sends a carry file, which its definition does not say (carryFiles: "sends")`)
   // リフレッシュリクエストは、書庫かレコードが対象のアクションで、アクターがワークルームに入っている AI のときだけ
   const refresh = sends ? ran.refreshRequest : undefined
   if (refresh && (!isAI(ctx.actor) || workroomOfActor(ctx.actor) === NO_WORKROOM))
@@ -77,6 +79,8 @@ function payloadRefusal(catalog: CoreCatalog, p: Payload): string | null {
   const undelivered = not(p.undelivered, "undelivered")
   if (isReceiverPayload(p) && p.assets && !fitsPayloadAssets(p.assets))
     return `the payload to ${where} names more than ${PAYLOAD_ASSETS_MAX} assets, the same asset twice, or a string that is not an asset id`
+  if (isReceiverPayload(p) && p.carryFile !== undefined && !ASSET_ID_PATTERN.test(p.carryFile))
+    return `the payload to ${where} names a string that is not a carry file id`
   if (!isReceiverPayload(p)) return not(p.replyReceiver, "messages") ?? undelivered
   // ほかのホストのレシーバーは、そのホストが確かめる
   return (isOtherHostPayload(p) ? null : not(p.to, "messages")) ?? undelivered

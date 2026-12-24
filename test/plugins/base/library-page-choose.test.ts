@@ -147,9 +147,9 @@ test("選べる行は、名乗ったタイプのページだけ（ほかのタ�
     args: {},
   }
   const typeOf = (id: string) => (id === page ? DRAWING.id : id === "p2" ? "@matomezu/slide:slide" : undefined)
-  expect(chosenBy(folders(), choosing, page, NOTHING_SHOWN, typeOf)).toEqual({ page, choosing })
-  expect(chosenBy(folders(), choosing, "p2", NOTHING_SHOWN, typeOf)).toBeUndefined()
-  expect(chooseLookOf(folders(), choosing, documents, NOTHING_SHOWN, typeOf)).toEqual({
+  expect(chosenBy(folders(), choosing, page, NOTHING_SHOWN, typeOf, () => true)).toEqual({ page, choosing })
+  expect(chosenBy(folders(), choosing, "p2", NOTHING_SHOWN, typeOf, () => true)).toBeUndefined()
+  expect(chooseLookOf(folders(), choosing, documents, NOTHING_SHOWN, typeOf, () => true)).toEqual({
     chosen: undefined,
     enters: true,
   })

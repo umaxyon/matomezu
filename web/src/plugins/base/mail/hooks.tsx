@@ -2,17 +2,24 @@
 
 import { useCallback } from "react"
 import { useShallow } from "zustand/react/shallow"
+import type { MessageKey } from "../../../core/catalog"
 import { readerOf, sourceOf } from "../../../core/record-source"
 import { currentScreen, recentBookScreen } from "../../../core/window"
+import type { OpenTo } from "../../../store/actions"
 import { NO_STAGE } from "../../../store/dialogs"
 import { useStageId } from "../../../ui/scope"
-import { useMatomezuState, useReadState, useStoreActions } from "../../../ui/store-context"
-import { PROBE_ARG, useAllowedOn, useCoreCatalog, useUserSetting } from "../../../ui/view-hooks"
+import { useScreenIdHere } from "../../../ui/screen-context"
+import { useInstance, useMatomezuState, useReadState, useStoreActions } from "../../../ui/store-context"
+import { PROBE_ARG, useAllowedOn, useCoreCatalog, useSettings, useUserSetting } from "../../../ui/view-hooks"
+import { kit } from "../kit"
+import { useAddedPluginTitle } from "../settings/hooks"
 import { useShowSpotAt } from "../stand/show-place"
+import { openInUpperRow } from "../window/lower-row"
 import { viewInsideOf } from "../window/views-inside"
 import { usePutViewAway, usePutViewInside } from "../window/views-inside-hooks"
 import { mailboxOf } from "."
-import { MAIL_VISITED } from "./actions"
+import { type LetterProps, MAIL_VISITED } from "./actions"
+import { cardTitle, type MailAttachment, MailAttachmentSchema, usedPlugins } from "./attachment"
 import { awaitsUserReadsOf, inboxRowsOf } from "./awaits"
 import { useSetBirdVisitAt } from "./bird-visit"
 import { isOutboxTab, type MailboxTab, shownSection, unreadOf } from "./inbox"
@@ -140,3 +147,64 @@ export function useMailboxScreen(): { show: (mail?: string) => void } {
 // 送信箱のレターを書けるか: 書くダイアログはレターを下書きに入れるか送るので、新しいレターを作れなければ開かない（［書く］・［返信］）
 export const useOutboxLetterWritable = (): boolean =>
   useAllowedOn(OUTBOX_LETTER_KEEP.id, { title: PROBE_ARG, body: PROBE_ARG }).ok
+
+// 書庫に置いた郵便添付の写し placed を開く関数。郵便箱を下の行に並べていれば、上の行に開く（行き先の［開く］と同じ）
+export function useOpenPlacedCopy({ kind, id }: NonNullable<LetterProps["placed"]>): () => void {
+  const here = useScreenIdHere()
+  const read = useReadState()
+  const actions = useStoreActions()
+  return () => {
+    const to: OpenTo =
+      kind === "book"
+        ? { to: "book", book: id }
+        : kind === "binder"
+          ? { to: "binder", binder: id }
+          : { to: "page", page: id }
+    if (here === undefined) actions.openToStage(to, NO_STAGE)
+    else openInUpperRow(actions, () => read().window, here, to)
+  }
+}
+
+// 添えられない訳の文（常駐の答えの reason）
+const NOT_PACKED = {
+  "no-entry": kit.message("It is not in the library"),
+  type: kit.message("It has a page that cannot be sent by mail"),
+  broken: kit.message("A page it draws from is missing"),
+  unsure: kit.message("It has a page that cannot be read"),
+  "too-large": kit.message("It is too large to send (up to 50MB)"),
+} as const
+
+// 書庫の物 entry を郵便添付にまとめてもらう関数。答えは札か、添えられない訳の文
+export function usePackAttachment(): (
+  entry: string,
+) => Promise<{ attachment: MailAttachment } | { problem: MessageKey }> {
+  const { packCarryFile } = useInstance()
+  const addedTitle = useAddedPluginTitle()
+  return async entry => {
+    const failed = { problem: kit.message("Could not attach it") }
+    const packed = await packCarryFile(entry).catch(() => undefined)
+    if (!packed) return failed
+    if (!packed.ok) return { problem: NOT_PACKED[packed.reason] }
+    const card = MailAttachmentSchema.safeParse(packed.attachment).data
+    if (!card) return failed
+    const titles = usedPlugins(card.uses).flatMap(id => {
+      const title = addedTitle(id)
+      return title === undefined ? [] : [[id, cardTitle(title)] as const]
+    })
+    return { attachment: { ...card, ...(titles.length > 0 ? { pluginTitles: Object.fromEntries(titles) } : {}) } }
+  }
+}
+
+const BUILTIN = "@matomezu/"
+
+// プラグインの id の並びを、名前を並べた文にする関数（この窓での名前、無ければ添えた人の画面での名前、無ければ id。ビルトインプラグインは matomezu）
+export function usePluginNames(attachment: MailAttachment): (ids: readonly string[]) => string {
+  const addedTitle = useAddedPluginTitle()
+  const { lang } = useSettings()
+  return ids => {
+    const names = ids.map(id =>
+      id.startsWith(BUILTIN) ? "matomezu" : (addedTitle(id) ?? attachment.pluginTitles?.[id] ?? id),
+    )
+    return new Intl.ListFormat(lang, { type: "unit" }).format(new Set(names))
+  }
+}

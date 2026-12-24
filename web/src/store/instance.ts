@@ -2,7 +2,7 @@
 
 import type { Actor } from "../core/actor"
 import type { Address } from "../core/address"
-import type { AssetPut } from "../core/assets"
+import type { AssetPut, CarryPacked } from "../core/assets"
 import type { CommandId } from "../core/catalog"
 import type { ClipboardUse, ClipTransfer } from "../core/clipboard"
 import type { IfOff, IfUninstalled, Purged, UnreadableNotice } from "../core/library-settle"
@@ -198,6 +198,9 @@ export interface HostCalls {
   // 画像のバイト列をホストのアセットの置き場に置く（アクションの外。答えの id をページが指す）。base のフック useImportAsset を通して使う（プラグインに渡す actions には入れない）。
   // ホストが無いか、頼めなければ投げる
   putAsset(bytes: Blob): Promise<AssetPut>
+  // 書庫の物 entry を、郵便添付の運搬ファイルにまとめて置き場に入れるのをホストに頼む（アクションの外。答えの札をレターが持つ）。base の郵便が使う（プラグインに渡す actions には入れない）。
+  // ホストが無いか、頼めなければ投げる
+  packCarryFile(entry: string): Promise<CarryPacked>
   // アセット id の中身を読む URL（ホストが無ければ NO_ASSET_URL）。base のフック useAssetUrl を通して使う
   assetUrl(id: string): string
   // プラグイン plugin（プラグインの id）が配るファイル path（そのプラグインのファイルの中の道）を読む URL（配れなければ NO_PLUGIN_FILE_URL）。base のフックを通して使う

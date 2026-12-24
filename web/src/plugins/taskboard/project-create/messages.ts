@@ -20,7 +20,6 @@ export const PROJECT_CREATE_MESSAGES = defineMessages({
   "Step: Done": { en: "Done", ja: "完了" },
   "Step: Administrator": { en: "Administrator", ja: "管理者" },
   "All set!": { en: "All set!", ja: "準備ができました！" },
-  "Usage tours…": { en: "matomezu Help Center…", ja: "matomezu ヘルプセンター…" },
   "{name} is the administrator.": { en: "{name} is the administrator.", ja: "{name} が管理者です。" },
   "{name} became the administrator.": { en: "{name} became the administrator.", ja: "{name} が管理者になりました。" },
   "No administrator now.": { en: "No AI is the administrator now.", ja: "今は管理者の AI が居ません。" },

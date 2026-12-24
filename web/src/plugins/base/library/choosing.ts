@@ -8,6 +8,7 @@ import type { ReferenceEntry } from "../../../core/schema/book"
 import { type Warning, warning } from "../../../core/warnings"
 import type { StageListed } from "../../../core/window"
 import type { PluginsCheckDef } from "../../../store/plugin"
+import { copyable } from "./entries"
 import type { LibraryShown } from "./shown-rows"
 import { realOf } from "./workdesk-rows"
 
@@ -45,6 +46,14 @@ export type Choosing =
   | { choose: "referred"; book: string }
   | { choose: "book"; of: ReferenceEntry["of"] }
   | ChoosingPage
+  | ChoosingAttached
+// 添える物（写せるページ・バインダ・ブック。copyable）を選ぶ。選ぶか取消すと、選び始めたスクリーン from でコマンド command を引数 args に chosen（選んだ物。取消したなら無い）を足して呼ぶ
+export interface ChoosingAttached {
+  choose: "attached"
+  from: string
+  command: string
+  args: Readonly<Record<string, unknown>>
+}
 export interface ChoosingPage {
   choose: "page"
   pageType: string
@@ -55,7 +64,10 @@ export interface ChoosingPage {
 }
 
 // 選んだ物: 置く参照エントリの置き先と指す先か、コマンドに渡すページ page と、それを選んでいた物 choosing
-export type Chosen = { book: string; of: ReferenceEntry["of"] } | { page: string; choosing: ChoosingPage }
+export type Chosen =
+  | { book: string; of: ReferenceEntry["of"] }
+  | { page: string; choosing: ChoosingPage }
+  | { attached: string; choosing: ChoosingAttached }
 
 // ページ id のタイプを引く口（読めないページは undefined）
 export type TypeOf = (page: string) => string | undefined
@@ -67,7 +79,7 @@ export function choosingNow(
   stages: readonly StageListed[],
   choosing: Choosing | undefined,
 ): Choosing | undefined {
-  if (choosing === undefined) return choosing
+  if (choosing === undefined || choosing.choose === "attached") return choosing
   if (choosing.choose === "page")
     return stages.some(st => st.id === choosing.stage && st.page === choosing.opened) ? choosing : undefined
   if (choosing.choose === "referred") return holdsNewReference(folders, choosing.book) ? choosing : undefined
@@ -86,8 +98,9 @@ export function chooseLookOf(
   id: string,
   shown: LibraryShown,
   typeOf: TypeOf,
+  duplicates: (type: string) => boolean, // そのタイプのページを写せるか
 ): { chosen: Chosen | undefined; enters: boolean } {
-  const chosen = chosenBy(folders, choosing, id, shown, typeOf)
+  const chosen = chosenBy(folders, choosing, id, shown, typeOf, duplicates)
   const kind = placeOf(folders, realOf(shown.desks, folders, id))?.ref.kind
   return {
     chosen,
@@ -102,11 +115,14 @@ export function chosenBy(
   id: string,
   shown: LibraryShown,
   typeOf: TypeOf,
+  duplicates: (type: string) => boolean, // そのタイプのページを写せるか
 ): Chosen | undefined {
   const real = realOf(shown.desks, folders, id)
   const kind = placeOf(folders, real)?.ref.kind
   if (choosing.choose === "page")
     return kind === "page" && typeOf(real) === choosing.pageType ? { page: real, choosing } : undefined
+  if (choosing.choose === "attached")
+    return copyable(folders, real, typeOf, duplicates) ? { attached: real, choosing } : undefined
   if (choosing.choose === "referred") {
     if (kind !== "page" && kind !== "binder") return undefined
     const of = { kind, id: real }

@@ -82,8 +82,6 @@ export const ZH_CN_MODEL_TRIAL = {
     "关闭此对话框后测试仍会继续。请保持窗口打开。",
   "@matomezu/model-trial:Stop the trial": "停止测试",
   "@matomezu/model-trial:Checked ✅ {score} points": "已确认 ✅ {score} 分",
-  "@matomezu/model-trial:See if matomezu works with this AI": "测试此 AI 能否使用 matomezu",
-  "@matomezu/model-trial:It gives a score out of 100": "满分 100 分",
   "@matomezu/model-trial:Workflow trial": "工作流测试",
   "@matomezu/model-trial:Workflow trial result": "工作流测试结果",
   "@matomezu/model-trial:Record the progress of a workflow trial": "记录工作流测试的进度",

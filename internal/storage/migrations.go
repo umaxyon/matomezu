@@ -334,6 +334,13 @@ var migrations = []string{
 	`DROP TABLE IF EXISTS ran_once;`,
 	// ページの設定から、やめた背景の印刷（background-print）の値を外す（Go の移し替え。migrate_page_settings.go）
 	`SELECT 1;`,
+	// 運搬ファイル（郵便添付の中身。id は中身の sha256 で、書き換えない）。アセットとは別に持ち、レコードが id で指す。assets は中の物が指すアセットの id の並び（JSON）
+	`CREATE TABLE IF NOT EXISTS carry_files (
+		id TEXT PRIMARY KEY,
+		assets TEXT NOT NULL,
+		bytes BLOB NOT NULL,
+		created_at TEXT NOT NULL
+	);`,
 }
 
 // goMigrations は、SQL だけでは書けない移し替え（JSON の中をたどる物）。鍵は migrations の番号（0 から）で、その SQL を行ったあと、同じトランザクションの中で行う

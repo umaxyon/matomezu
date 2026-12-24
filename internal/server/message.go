@@ -65,6 +65,8 @@ type Envelope struct {
 	Dropped string `json:"dropped,omitempty"`
 	// Assets は、レシーバー宛ての封筒が添えるアセットの id。受けたホストは、レシーバーを行う前に、送ったホストへ取りに行く（peer_asset.go）
 	Assets []string `json:"assets,omitempty"`
+	// CarryFile は、レシーバー宛ての封筒が添える運搬ファイルの id。受けたホストは、レシーバーを行う前に、中の物が指すアセットごと送ったホストへ取りに行く（peer_carry_file.go）
+	CarryFile string `json:"carryFile,omitempty"`
 }
 
 // MessageRequest は AI 間メッセージを送る頼み。Participant は呼び出しに付いていた参加の id

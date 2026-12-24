@@ -28,6 +28,12 @@ export const LIBRARY_MESSAGES = defineMessages({
   "Follow in the tree": { en: "Follow in the tree", ja: "ツリーで追う" },
   "Reference…": { en: "Reference…", ja: "参照…" },
   "Place reference…": { en: "Place reference…", ja: "参照を置く…" },
+  "Attach this": { en: "Attach", ja: "添える" },
+  "Choose what to attach": { en: "Choose what to attach", ja: "添える物を選ぶ" },
+  "Choose what to attach from the library": {
+    en: "Choose what to attach from the library",
+    ja: "郵便に添える物を書庫で選ぶ",
+  },
   "Place here": { en: "Place here", ja: "ここに置く" },
   "Choose a reference to place in {book}": {
     en: "Choose a reference to place in {book}",
