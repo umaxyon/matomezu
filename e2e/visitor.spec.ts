@@ -3,6 +3,7 @@
 // ワークルームの一覧は、部屋の名前と、管理者なら押せない王冠だけ（鳥も空室・空きも出さない）
 import { expect, test } from "./fixtures"
 import { aiPerform, userPerform } from "./helpers/ai"
+import { openLibraryScreen } from "./helpers/library"
 import { writeNote } from "./helpers/note"
 import { addBox, items } from "./helpers/paper"
 import { storedRecords } from "./helpers/stored"
@@ -105,4 +106,41 @@ test("ビジターの窓のタスクボードは、ストーリーの地図に�
   const side = v.getByRole("complementary", { name: "ストーリー" })
   await expect(side.getByText("ログイン")).toBeVisible()
   await expect(side.getByRole("button", { name: "名前を編集" })).toHaveCount(0)
+})
+
+test("利用者がブックを捨てると、開いているビジターの窓から消え、あとで開いたビジターにも渡らない。戻すと、また読める", async ({
+  page,
+  newVisitorPage,
+}) => {
+  await page.goto(bookScreenUrl("b1", "p1"))
+  await addBox(page, 300, 120, "受注")
+  // ブックを開いているビジターと、書庫を見ているビジター
+  const reading = await newVisitorPage()
+  await reading.goto(bookScreenUrl("b1", "p1"))
+  await expect(items(reading).filter({ hasText: "受注" })).toBeVisible()
+  const looking = await newVisitorPage()
+  await looking.goto(CONTROL_CENTER_URL)
+  await openLibraryScreen(looking)
+  const tree = looking.getByRole("navigation", { name: "フォルダ" })
+  const row = tree.getByRole("button", { name: "まとめ図の構想", exact: true })
+  await expect(row).toBeVisible()
+  const idsGiven = async () => {
+    const data = await (await looking.request.get("/api/data")).json()
+    return [...data.pages, ...data.folders].map((r: { id: string }) => r.id)
+  }
+  expect(await idsGiven()).toEqual(expect.arrayContaining(["b1", "p1"]))
+
+  const trash = { action: "@matomezu/base:entry-trash", args: { entry: "b1" } }
+  expect(await aiPerform(page, trash)).toMatchObject({ ok: false }) // 窓に出ている間、AI は捨てられない
+  expect(await userPerform(page, "@matomezu/base:entry-trash", { entry: "b1" })).toMatchObject({ ok: true })
+  await expect(row).toHaveCount(0)
+  await expect(tree.getByRole("button", { name: "書庫", exact: true })).toBeVisible() // 画面は書庫のまま
+  await expect(items(reading).filter({ hasText: "受注" })).toHaveCount(0)
+  const given = await idsGiven()
+  for (const id of ["b1", "p1", "library-trash"]) expect(given).not.toContain(id)
+
+  expect(await userPerform(page, "@matomezu/base:entry-restore", { entry: "b1" })).toMatchObject({ ok: true })
+  await expect(row).toBeVisible()
+  await reading.goto(bookScreenUrl("b1", "p1"))
+  await expect(items(reading).filter({ hasText: "受注" })).toBeVisible()
 })
