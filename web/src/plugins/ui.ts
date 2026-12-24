@@ -214,10 +214,7 @@ export const DEFAULT_LAYOUT = defineLayout({
     "@matomezu/control-center:workroom-columns": ["@matomezu/taskboard:workroom-columns"],
     "@matomezu/control-center:workroom-row-line": ["@matomezu/taskboard:workroom-current-line"],
     "@matomezu/taskboard:project-settings-general": ["@matomezu/project-glossary:project-settings-row"],
-    "@matomezu/base:participant-welcome-extras": [
-      "@matomezu/model-trial:venue-welcome",
-      "@matomezu/taskboard:first-project-welcome",
-    ],
+    "@matomezu/base:participant-welcome-extras": ["@matomezu/taskboard:first-project-welcome"],
     "@matomezu/base:usage-tour-rows": ["@matomezu/model-trial:venue-tour-row", "@matomezu/manual:manuals-row"],
     "@matomezu/taskboard:first-project-steps": [
       "@matomezu/workflow:welcome-step",
@@ -471,7 +468,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "-",
       "@matomezu/paper:paper-delete",
     ],
-    // 書庫の行も物のメニューの並び: 開く、区切って作る、区切って名前の変更、区切ってロック、区切ってコピー・貼り付け・複製・参照を置く、区切ってお気に入り、区切って削除、区切ってプラグインが足した行（画像）
+    // 書庫の行も物のメニューの並び: 開く、区切って作る、区切って名前の変更、区切ってロック、区切ってコピー・貼り付け・複製・参照を置く、区切って郵便で送る、区切ってお気に入り、区切って削除、区切ってプラグインが足した行（画像）
     "@matomezu/base:library-entry-context": [
       "@matomezu/base:library-entry-open",
       "@matomezu/base:library-entry-open-split",
@@ -489,6 +486,8 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:library-entry-paste",
       "@matomezu/base:library-entry-duplicate",
       "@matomezu/base:library-reference-place",
+      "-",
+      "@matomezu/base:entry-mail",
       "-",
       "@matomezu/favorites:favorite-add-of",
       "@matomezu/favorites:favorite-remove-of",

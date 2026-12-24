@@ -70,8 +70,9 @@ func (h *Hub) receiveOnce(id string, do func() MessageSent) MessageSent {
 
 // lentAssets は、運んで答えを待つ封筒 1 通が、受けるホスト host に配るアセットの id
 type lentAssets struct {
-	host   string
-	assets []string
+	host      string
+	assets    []string
+	carryFile string // 添える運搬ファイルの id（無ければ空。中の物が指すアセットは assets に入る）
 }
 
 // fitsAssets は、封筒の添えるアセットの id の並びが形に合うか（数が上限まで・どれもアセットの id の形・重ならない）
@@ -89,15 +90,22 @@ func fitsAssets(ids []string) bool {
 
 // lendAssets は、ほかのホストへ運ぶ 1 通 d が添えるアセットを、運んで答えを待つ間だけ配れるようにする。返す関数で配るのをやめる
 func (h *Hub) lendAssets(d delivery) func() {
-	if len(d.envelope.Assets) == 0 {
+	if len(d.envelope.Assets) == 0 && d.envelope.CarryFile == "" {
 		return func() {}
+	}
+	assets := d.envelope.Assets
+	if d.envelope.CarryFile != "" {
+		// 読めなければ、受けるホストが取れずに断る
+		if inside, err := h.store.AssetsOfCarryFile(d.envelope.CarryFile); err == nil {
+			assets = append(slices.Clone(assets), inside...)
+		}
 	}
 	q := &h.hostQueues
 	q.mu.Lock()
 	if q.lent == nil {
 		q.lent = map[string]lentAssets{}
 	}
-	q.lent[d.envelope.ID] = lentAssets{host: d.toHost, assets: d.envelope.Assets}
+	q.lent[d.envelope.ID] = lentAssets{host: d.toHost, assets: assets, carryFile: d.envelope.CarryFile}
 	q.mu.Unlock()
 	return func() {
 		q.mu.Lock()

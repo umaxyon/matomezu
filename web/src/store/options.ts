@@ -1,7 +1,7 @@
 // インスタンスを作るときに渡す物: プラグインと、ホストとブラウザの口と、起動エラーの画面・裏窓が描く物
 
 import type { Actor } from "../core/actor"
-import type { AssetPut } from "../core/assets"
+import type { AssetPut, CarryPacked } from "../core/assets"
 import type { ControlCenterId, SkinId } from "../core/catalog"
 import type { ClipboardUse } from "../core/clipboard"
 import type { Lang } from "../core/i18n/i18n"
@@ -166,6 +166,8 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   }
   // ページを使っている所をホストに引いてもらう口。無ければ、頼むと投げる（E418）
   pageUsers?: (ids: readonly string[]) => Promise<PageUsers>
+  // 書庫の物を郵便添付の運搬ファイルにまとめてもらう口。無ければ、頼むと投げる（E466）
+  packCarryFile?: (entry: string) => Promise<CarryPacked>
   setWindowTitle?: (title: string) => void // 窓のタイトルを替える。無ければ何もしない
   reloadWindow?: () => void // 窓を読み込み直す。無ければ何もしない
   windowTitle?: () => string // 今の窓のタイトル。無ければ空

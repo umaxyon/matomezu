@@ -175,6 +175,19 @@ dialog:has(.welcome) {
   margin: 0;
 }
 
+/* ようこそのダイアログの、ヘルプセンターへの行 */
+.welcomeHelp {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--skin-border);
+  border-radius: 6px;
+  background: var(--skin-surface-muted);
+}
+
 /* 参加要求のダイアログ: 要求の中身 */
 .request {
   display: grid;

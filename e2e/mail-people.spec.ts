@@ -6,46 +6,21 @@ import { expect, type Page, test } from "./fixtures"
 import { userPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { visibleMailboxPane } from "./helpers/mail"
+import { readyToMail, TARO_HOST } from "./helpers/mail-hosts"
 import { openMailboxRow } from "./helpers/mail-row"
-import { openSettings, settingsDialog } from "./helpers/settings"
 import { storedRecords } from "./helpers/stored"
 import { addProject, boardEntered, showStoryMap } from "./helpers/taskboard"
-import { CONTROL_CENTER_URL, openFirstBook } from "./helpers/url"
+import { openFirstBook } from "./helpers/url"
 
-const HOST = "a1c9".repeat(16)
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAEUlEQVR4nGNQaFiAFTEMpAQAfZU8AWKo3u8AAAAASUVORK5CYII=",
   "base64",
 )
 
-// ユーザー名を決めてホストとつなぐを入にし、相手の常駐の居ないペアリングしたホスト taro を足す
-async function ready(page: Page) {
-  await page.goto(CONTROL_CENTER_URL)
-  await openSettings(page)
-  const dialog = settingsDialog(page)
-  await dialog.getByRole("tab", { name: "全体" }).click()
-  await dialog.getByRole("button", { name: "変える" }).click()
-  const naming = page.getByRole("dialog", { name: "ユーザー名とアバター" })
-  await naming.getByLabel("ユーザー名").fill("alice")
-  await naming.getByRole("button", { name: "確定" }).click()
-  await expect(naming).toBeHidden()
-  await dialog.getByRole("tab", { name: "ネットワーク" }).click()
-  await dialog.getByRole("switch", { name: "ホストとつなぐ" }).click()
-  await dialog.getByRole("button", { name: "閉じる" }).click()
-  await userPerform(
-    page,
-    "@matomezu/network:paired-host-add",
-    { hostId: HOST, name: "desk", userName: "taro", addr: "127.0.0.1:1" },
-    undefined,
-    { lang: "ja" },
-  )
-  await expect(page.getByRole("button", { name: "taro へ郵便を書く" })).toBeVisible()
-}
-
 test("［書く］で送り先・題・画像を入れて送ると、送信箱にレターが並ぶ。届かなければ理由を添えて下書きに戻り、［直して送る］で同じ中身を開く", async ({
   page,
 }) => {
-  await ready(page)
+  await readyToMail(page)
   await page.getByRole("button", { name: "郵便箱", exact: true }).filter({ visible: true }).first().click()
   await visibleMailboxPane(page).getByRole("button", { name: "書く" }).click()
   const dialog = page.getByRole("dialog", { name: "郵便を書く" })
@@ -57,6 +32,7 @@ test("［書く］で送り先・題・画像を入れて送ると、送信箱�
   await dialog.getByLabel("本文").fill("見てください")
   const chooser = page.waitForEvent("filechooser")
   await dialog.getByRole("button", { name: "添付＋" }).click()
+  await page.getByRole("menuitem", { name: "画像ファイル…" }).click()
   await (await chooser).setFiles({ name: "shot.png", mimeType: "image/png", buffer: PNG })
   await expect(dialog.getByRole("list", { name: "画像" }).getByRole("listitem")).toHaveCount(1)
   await page.screenshot({ path: "e2e/.results/mail-people-write.png" })
@@ -81,7 +57,7 @@ test("［書く］で送り先・題・画像を入れて送ると、送信箱�
 })
 
 test("題も本文も無く画像だけでも送れて、題は「無題」になる", async ({ page }) => {
-  await ready(page)
+  await readyToMail(page)
   await page.getByRole("button", { name: "郵便箱", exact: true }).filter({ visible: true }).first().click()
   await visibleMailboxPane(page).getByRole("button", { name: "書く" }).click()
   const dialog = page.getByRole("dialog", { name: "郵便を書く" })
@@ -90,6 +66,7 @@ test("題も本文も無く画像だけでも送れて、題は「無題」に�
   await expect(send).toBeDisabled()
   const chooser = page.waitForEvent("filechooser")
   await dialog.getByRole("button", { name: "添付＋" }).click()
+  await page.getByRole("menuitem", { name: "画像ファイル…" }).click()
   await (await chooser).setFiles({ name: "shot.png", mimeType: "image/png", buffer: PNG })
   await expect(dialog.getByRole("list", { name: "画像" }).getByRole("listitem")).toHaveCount(1)
   await send.click()
@@ -121,7 +98,7 @@ test("郵便箱を狭くしても、タブと［書く］の文字は 1 行の�
 test("書くダイアログを［キャンセル］で閉じると、書いた物は送信箱に下書きで残る（送り先と題が無くてもよい）。開き直して変えずに閉じても増えない", async ({
   page,
 }) => {
-  await ready(page)
+  await readyToMail(page)
   await page.getByRole("button", { name: "郵便箱", exact: true }).filter({ visible: true }).first().click()
   await visibleMailboxPane(page).getByRole("button", { name: "書く" }).click()
   const dialog = page.getByRole("dialog", { name: "郵便を書く" })
@@ -146,7 +123,7 @@ test("書くダイアログを［キャンセル］で閉じると、書いた�
 test("参加者リストのほかのホストの行の封筒とペンのボタンで、そのホストを送り先に選んだ書くダイアログが開く", async ({
   page,
 }) => {
-  await ready(page)
+  await readyToMail(page)
   await page.getByRole("button", { name: "taro へ郵便を書く" }).click()
   const dialog = page.getByRole("dialog", { name: "郵便を書く" })
   await expect(dialog.getByRole("radio", { name: /taro/ })).toBeChecked()
@@ -155,7 +132,7 @@ test("参加者リストのほかのホストの行の封筒とペンのボタ�
 test("ペアリングしたホストの利用者から届いた郵便は、人のタブに送り手のアバターと名前で並ぶ。画像を並べ、［返信］で送り手を選んだ書くダイアログを開き、画像を郵便の題で「画像」のフォルダに保存する", async ({
   page,
 }) => {
-  await ready(page)
+  await readyToMail(page)
   const put = await page.request.post("/api/assets", {
     headers: { "Content-Type": "application/octet-stream" },
     data: PNG,
@@ -165,7 +142,7 @@ test("ペアリングしたホストの利用者から届いた郵便は、人�
   const got = await page.request.post("/api/received-for-test", {
     data: {
       id: "e1",
-      from: { host: HOST, workroom: "" },
+      from: { host: TARO_HOST, workroom: "" },
       to: { host: "", workroom: "" },
       text: "",
       sentAt: new Date().toISOString(),
@@ -205,7 +182,7 @@ test("ペアリングしたホストの利用者から届いた郵便は、人�
 })
 
 test("ワークフローを複数の相手に送り、届かなければ相手ごとに知らせる", async ({ page }) => {
-  await ready(page)
+  await readyToMail(page)
   await userPerform(
     page,
     "@matomezu/network:paired-host-add",
@@ -239,7 +216,7 @@ test("ワークフローを複数の相手に送り、届かなければ相手�
 })
 
 test("ワークフローの郵便から取り込み先を選び、比較後にだけ反映する", async ({ page }) => {
-  await ready(page)
+  await readyToMail(page)
   await addProject(page)
   const file = {
     version: 1,
@@ -274,7 +251,7 @@ test("ワークフローの郵便から取り込み先を選び、比較後に�
 })
 
 test("共通のワークフローは直接比較し、郵便が消えたら取り込めない", async ({ page }) => {
-  await ready(page)
+  await readyToMail(page)
   const file = {
     version: 1,
     scope: "common",
@@ -300,7 +277,7 @@ async function receiveWorkflow(page: Page, file: object, title: string) {
   const got = await page.request.post("/api/received-for-test", {
     data: {
       id: crypto.randomUUID(),
-      from: { host: HOST, workroom: "" },
+      from: { host: TARO_HOST, workroom: "" },
       to: { host: "", workroom: "" },
       text: "",
       sentAt: new Date().toISOString(),

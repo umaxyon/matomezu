@@ -16,6 +16,7 @@ import { NO_AVATAR } from "../settings"
 import { AvatarView } from "../settings/AvatarView"
 import { refusalToast } from "../utils/refusal"
 import { dateTimeText, shownTime } from "../utils/shown-time"
+import { AttachmentCard } from "./AttachmentCard"
 import { type Addressee, addresseeOf, useAddressees } from "./addressees"
 import { OUTBOX_LETTER_WRITE_DIALOG } from "./dialogs"
 import own from "./Mail.module.css"
@@ -126,6 +127,11 @@ function LetterReader({ letter }: { letter: OutboxLetter }) {
       <h3 className={styles.subject}>{letter.title || t("No title")}</h3>
       {letter.body && <MailBody text={letter.body} of={letter.id} />}
       {letter.images && letter.images.length > 0 && <ImageThumbs images={letter.images} />}
+      {letter.attachment && (
+        <div className={own.images}>
+          <AttachmentCard attachment={letter.attachment} />
+        </div>
+      )}
       <div className={styles.actions}>
         {letter.state === "draft" && (
           <p className={own.gone}>

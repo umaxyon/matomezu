@@ -12,7 +12,7 @@ import { openFromLibrary, openSplitFromLibrary, placeChosen } from "./open-from"
 import { NOT_OPENED, openTargetOf } from "./open-target"
 import { LIBRARY_REFERENCE_ADD } from "./reference-actions"
 import { referenceEntryOf } from "./reference-entries"
-import { choosingIn, runChosen, runShownRowCommand } from "./screen"
+import { choosingIn, endAttached, runChosen, runShownRowCommand } from "./screen"
 import {
   awayRowAt,
   chosenIn,
@@ -31,9 +31,10 @@ import { LIBRARY_CHOOSING, LIBRARY_PICKED } from "./state"
 import { goTo } from "./tree-goto"
 import { realOf } from "./workdesk-rows"
 
-// 選んだ物 chosen を使う: 参照エントリを置くか（placeChosen）、ページを選んで始めたコマンドに渡す（runChosen）
+// 選んだ物 chosen を使う: 参照エントリを置くか（placeChosen）、ページを選んで始めたコマンドに渡す（runChosen）か、郵便に添える（endAttached）
 function applyChosen(ctx: ScreenCommandContext, a: CommandActions, choosing: Choosing, chosen: Chosen): void {
   if ("page" in chosen) runChosen(ctx, a, chosen.choosing, chosen.page)
+  else if ("attached" in chosen) endAttached(ctx, a, chosen.choosing, chosen.attached)
   else placeChosen(ctx, a, choosing, chosen)
 }
 
@@ -66,7 +67,7 @@ export const LIBRARY_CHOOSE_PLACE = kit.defineScreenCommand({
   performsWith: (ctx, named) => {
     const choosing = choosingIn(ctx)
     const chosen = choosing && chosenIn(ctx, choosing, named)
-    return chosen && !("page" in chosen) ? [{ action: LIBRARY_REFERENCE_ADD.id, args: chosen }] : []
+    return chosen && "of" in chosen ? [{ action: LIBRARY_REFERENCE_ADD.id, args: chosen }] : []
   },
   when: ctx => choosingIn(ctx) !== undefined,
 })
