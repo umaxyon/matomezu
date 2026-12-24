@@ -289,7 +289,7 @@ export const SLIDE_MOVE_TO = kit.defineCommand({
   when: hasEditedPage,
 })
 
-// アイテムの枠を rect にする。withContent なら中身も幅の倍率で拡大する（文字枠の文字と、拡大率を持つ形の拡大率）。
+// アイテムの枠を rect にする。withContent なら中身も幅の倍率で拡大する（拡大率を持つ形の拡大率。文字枠の角のつまみは、字の大きさを props で渡す）。
 // props があれば、先にその項目を変える（線の点と枠、角のつまみで拡大した字の大きさと枠のように、項目と枠を一緒に変えても画面の履歴は 1 段）。
 // figure があれば、枠でなく絵の描いた大きさを変え、左上を rect の左上にする（ピクトを持つ形の、ピクトの角のつまみ）
 export const SLIDE_RESHAPE = kit.defineCommand({

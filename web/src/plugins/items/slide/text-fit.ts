@@ -6,6 +6,9 @@ import type { TextBox } from "./props"
 
 // 字を書くアイテム（文字枠・吹き出し）の文字の大きさ（px）の既定
 export const DEFAULT_FONT_SIZE = 24
+// 文字の大きさ（px）の下限と上限
+export const MIN_FONT_SIZE = 1
+export const MAX_FONT_SIZE = 1000
 // 線・楕円・長方形と箱の枠の太さ（px）の既定
 export const DEFAULT_STROKE_WIDTH = 1
 // 枠の色が「枠なし」を表す値（未設定は、文字色の枠）
@@ -54,20 +57,24 @@ export const textFrameLines = (text: string, look: TextLook, width: number): Ric
   wrapRich(text, textWidthIn(look, width), fontOf(fontSizeOf(look)), "rich-heads")
 
 // 幅 size.w・高さ size.h の文字枠の、字の大きさを look から to に変えたときの幅と高さ: 字が占める分だけ変え、字の右と下の空きは今の大きさのままにする。
-// 折り返している枠は、同じ所で折り返すよう、字を置ける幅を字と同じ倍率で変える
+// 折り返している枠は、同じ所で折り返すよう、字を置ける幅を字と同じ倍率で変える。字がはみ出している向きは、保つ空きが無いので、枠を字と同じ倍率で変える
 export function textScaledSize(
   text: string,
   look: TextLook,
   to: TextLook,
   size: { w: number; h: number },
 ): { w: number; h: number } {
+  const ratio = fontSizeOf(to) / fontSizeOf(look)
+  // now（字が占める大きさ）が next になったときの、枠の大きさ whole の新しい値
+  const kept = (whole: number, now: number, next: number) => (whole < now ? whole * ratio : whole + next - now)
   if (!wrapsIn(text, look, size.w)) {
     const now = textFitSize(text, look, null)
     const next = textFitSize(text, to, null)
-    return { w: size.w + next.w - now.w, h: size.h + next.h - now.h }
+    return { w: kept(size.w, now.w, next.w), h: kept(size.h, now.h, next.h) }
   }
-  const w = (textWidthIn(look, size.w) * fontSizeOf(to)) / fontSizeOf(look) + 2 * textBoxInset(to)
-  return { w, h: size.h + textFitSize(text, to, w).h - textFitSize(text, look, size.w).h }
+  const room = textWidthIn(look, size.w)
+  const w = room > 0 ? room * ratio + 2 * textBoxInset(to) : size.w * ratio
+  return { w, h: kept(size.h, textFitSize(text, look, size.w).h, textFitSize(text, to, w).h) }
 }
 
 // 文字 text を収める文字枠の幅と高さ（箱の余白と枠を含む）。折り返さない枠（wrapWidth が null）は、いちばん長い行の幅に合わせ、
