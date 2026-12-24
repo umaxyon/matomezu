@@ -75,7 +75,7 @@ if (process.argv.includes("--draft")) {
   const vulns = gitOk(repo, "diff", "--quiet", tip)
     ? await scanVulns(repo).then(found => vulnProblem(found, new Map()), errorText)
     : `この worktree の中身が ${MAIN} と違うので、既知の脆弱性を調べていない`
-  console.log(vulns ? `注意: ${vulns}` : "配る実行ファイルに届く既知の脆弱性: 無し")
+  console.log(vulns ? `注意: ${vulns}` : "配る実行ファイルに届く既知の脆弱性（Go の標準ライブラリとモジュール）: 無し")
   if (previous === undefined) {
     console.log("初めての版なので、リリースの本文は初めての版の紹介だけにする（チケットの行は載せない）")
     process.exit(0)
