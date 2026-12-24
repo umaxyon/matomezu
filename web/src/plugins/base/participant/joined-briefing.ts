@@ -17,6 +17,7 @@ import { type RecordReader, type RecordSource, readerOf } from "../../../core/re
 import type { Book } from "../../../core/schema/book"
 import type { Workroom } from "."
 import { workRecordNameReadsOf, workroomWorkIn, workroomWorkReadsOf, workTitleOf } from "./activity"
+import { markedLines } from "./notice-marks"
 import { foundWorkerBookOf, NO_WORKER_BOOK } from "./worker-book"
 import { WORKROOM } from "./workroom"
 
@@ -102,6 +103,13 @@ interface Unit {
   dropOrder?: number
 }
 
+// 区切り unit の文のどの行にも、知らせの頭にならない印を付けた物（ほかの者の書いた名前や文が、行の頭にも来るため）
+const markedUnit = (unit: Unit): Unit => ({
+  ...unit,
+  full: markedLines(unit.full),
+  ...(unit.short === undefined ? {} : { short: markedLines(unit.short) }),
+})
+
 // 区切りを替える順: 一覧を先に替え、ページの中身は一覧を全部替えても足りないときだけ替える
 const LISTED = 0
 const CONTENT = 1
@@ -135,7 +143,8 @@ const leftOut = (what: string, size: number) => `(${what}: ${size} characters, l
 export type BriefingPart = "all" | NonNullable<HostMessage["briefing"]>
 
 // ワークルーム room の AI に、参加を伝える文に続けて渡す英語の文（ワークルーム自身のワーカーブックが無く、添える文も無ければ空）。
-// 字数 budget に収まるよう、読み直せる一覧から、それでも足りなければ長いページの中身から落とし、ページなら id と字数と「read_page で読む」だけにする。part はどこまでを組むか
+// 字数 budget に収まるよう、読み直せる一覧から、それでも足りなければ長いページの中身から落とし、ページなら id と字数と「read_page で読む」だけにする。part はどこまでを組むか。
+// all ならどの行にも印を付ける（字数にも数える）。ほかは、常駐が常駐メッセージの本文ごと JSON の文字列に包むので付けない
 export function joinedBriefingIn(
   catalog: CoreCatalog,
   inputs: JoinedInputs,
@@ -151,7 +160,8 @@ export function joinedBriefingIn(
     units.push({
       full: "All of this is already in your context: do not read it again, and do not repeat it to the user.",
     })
-  return fitted([...lines, ...units], budget)
+  const told = [...lines, ...units]
+  return fitted(part === "all" ? told.map(markedUnit) : told, budget)
 }
 
 // ワークルーム room の今の作業の、種類が aiWorkLine で答えた行の区切り（作業中でなければ空）

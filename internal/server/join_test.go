@@ -241,12 +241,12 @@ func TestParticipantCallsAreNotedAndJoinedIsToldOnce(t *testing.T) {
 	_, h := call(t, "GET", s.URL+"/api/ai/books", "", id)
 	// 参加の文に続けて、ワークルーム自身のブックのノートの中身を渡す（joinedBriefingHeld）
 	text, _ := url.QueryUnescape(h.Get(aiwire.NoticeHeader))
-	head := "You joined matomezu. Workroom name: ひよこ\n" + joinedAllowText + "\n" +
+	head := "You joined matomezu. Workroom name: ひよこ\n" + joinedAllowText + "\n| " +
 		`Your worker book (the book of your current work) is your workroom's own book ` + own + `. It changes when your current work changes, so do not keep the book's id: write down the ids of pages. read_folder with folder "my-workdesk" shows it. ` +
 		`To write to the user about your current work (to consult), add a page to your worker book with worker-page-add instead of making a book with book-create. ` +
 		`Follow the workflow for delivery approval. When it calls for asking whether your work may be closed, use @matomezu/base:close-request-open, not a mail (@matomezu/base:mail-send) or @matomezu/question:question-ask. ` +
 		`Whenever you ask the user something (anything about your current work included, except whether it may be closed: @matomezu/base:close-request-open), ask with @matomezu/question:question-ask (it opens an answer sheet), not with your AI program's own tool for asking the user.`
-	bookLine := "\nYour workroom's own book is " + own + " (always on your workdesk, below the book of your current work when you have one).\n"
+	bookLine := "\n| Your workroom's own book is " + own + " (always on your workdesk, below the book of your current work when you have one).\n"
 	if own == "" || !strings.Contains(text, bookLine) || !strings.Contains(text, "On joining:") || !strings.HasPrefix(text, head) || !strings.Contains(text, "(kind workroom, page ") || !strings.Contains(text, "0 of 2000 characters): no lines.") ||
 		!strings.HasSuffix(text, "do not repeat it to the user.") || strings.Count(text, "You joined matomezu") != 1 {
 		t.Fatalf("notice = %q", text)
@@ -431,7 +431,7 @@ func TestTalkedBindsTheSessionByLinkAndWelcomesOnce(t *testing.T) {
 	}
 	// フックが名乗った字数の上限に収める（収まらない分は、ノートの中身を落として id と字数と read_page だけにする）
 	r := talk(`{"sessionId":"S9","joinedMax":1}`)
-	if len(r.Welcomes) != 1 || r.Welcomes[0].Workroom != "ひよこ" || !strings.HasPrefix(r.Welcomes[0].ForAI, "You joined matomezu. Workroom name: ひよこ\n"+joinedAllowText+"\nYour worker book ") ||
+	if len(r.Welcomes) != 1 || r.Welcomes[0].Workroom != "ひよこ" || !strings.HasPrefix(r.Welcomes[0].ForAI, "You joined matomezu. Workroom name: ひよこ\n"+joinedAllowText+"\n| Your worker book ") ||
 		!strings.Contains(r.Welcomes[0].Message, "ひよこ") || !strings.Contains(r.Welcomes[0].ForAI, "has 0 characters: read it with read_page.") || strings.Contains(r.Welcomes[0].ForAI, "no lines.") {
 		t.Fatalf("welcome = %+v", r)
 	}
