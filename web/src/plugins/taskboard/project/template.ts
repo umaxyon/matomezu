@@ -81,7 +81,7 @@ export function templateOf(
     ],
     doneLane: done,
     workingLane: doing,
-    cardSize: "medium",
+    cardSize: "large",
     cardShows: CARD_SHOWS_DEFAULT,
     laneShows: LANE_SHOWS_DEFAULT,
   }
