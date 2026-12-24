@@ -2,8 +2,11 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -209,5 +212,53 @@ func TestDesktopUnknownHookLine(t *testing.T) {
 		if got := out.String(); (want == "") != (got == "") || !strings.Contains(got, want) {
 			t.Errorf("%s: %s", data, got)
 		}
+	}
+}
+
+// 作業フォルダを移して作り直された会話: 話しかけの無いまま続くので、最初のツールのフックから、記録にある自分の join の link で参加を引き継がせる。
+// 移るまで頼み直し、移ったら参加を伝える文を渡して、もう頼まない。その会話のサブエージェントは、親の会話として見分ける
+func TestDesktopMovedConversationAsksToBeCarried(t *testing.T) {
+	transcript := filepath.Join(t.TempDir(), "C.jsonl")
+	const record = `{"role":"assistant","message":{"content":[{"type":"tool_use","name":"CallDynamicTool","input":{"namespace":"plugin-matomezu-matomezu-app","toolName":"join","arguments":{"model":"Grok","link":"L1"}}}]}}
+{"role":"assistant","message":{"content":[{"type":"tool_use","name":"CallDynamicTool","input":{"namespace":"another","toolName":"join","arguments":{"link":"L2"}}}]}}
+{"role":"user","message":{"content":[{"type":"text","text":"\"toolName\":\"join\",\"arguments\":{\"link\":\"L3\"}"}]}}
+`
+	answer := `{"joined":"none"}`
+	var asked []string
+	h := testDesktopHooks(t, nil)
+	h.api = func(path string) hookAPI {
+		return func(body []byte) ([]byte, error) {
+			var ask struct {
+				SessionID  string   `json:"sessionId"`
+				Candidates []string `json:"candidates"`
+				Moved      bool     `json:"moved"`
+			}
+			if path != "api/ai/talked" || json.Unmarshal(body, &ask) != nil || !ask.Moved {
+				return []byte("{}"), nil
+			}
+			asked = append(asked, ask.SessionID+" "+strings.Join(ask.Candidates, ","))
+			return []byte(answer), nil
+		}
+	}
+	in := grokdesktop.Input{ConversationID: "C", ToolName: "Shell", TranscriptPath: transcript}
+	h.preTool(in)
+	if len(asked) != 0 {
+		t.Fatalf("asked before the transcript is there: %v", asked)
+	}
+	if err := os.WriteFile(transcript, []byte(record), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h.preTool(in)
+	if err := os.Remove(transcript); err != nil {
+		t.Fatal(err)
+	}
+	answer = `{"joined":"held","carried":"you are still joined"}`
+	if got := string(h.postTool(in)); !strings.Contains(got, "you are still joined") {
+		t.Errorf("after a tool: %s", got)
+	}
+	h.preTool(in)
+	h.preTool(grokdesktop.Input{ConversationID: "S", GenerationID: "C", ToolName: "Shell", TranscriptPath: transcript})
+	if got := strings.Join(asked, " | "); got != "C L1 | C L1" {
+		t.Errorf("asked = %s", got)
 	}
 }

@@ -92,6 +92,47 @@ func (h desktopHooks) known(session string) bool {
 	return err == nil
 }
 
+// movedSuffix は、前の会話から作り直されたかもしれない会話の、記録にあった join の link を書き留めるファイルの名前の終わり
+const movedSuffix = ".moved"
+
+// carryMoved は、利用者がまだ話しかけていない会話（作業フォルダを移すと、アプリは会話を新しい id で作り直して続ける）なら、記録にある join の link を常駐に知らせて、
+// 前の会話の参加者を移させる。前の会話の見張りはすぐには閉じないので、移るまでフックのたびに頼む（link は書き留めて、記録は読み直さない）
+func (h desktopHooks) carryMoved(in grokdesktop.Input) {
+	session := in.ConversationID
+	name := grokprogram.HeldFile(session)
+	if name == "" || h.held == "" || in.ParentOfTool(h.known) != "" {
+		return
+	}
+	file := filepath.Join(h.held, name+movedSuffix)
+	kept, err := os.ReadFile(file)
+	links := strings.Fields(string(kept))
+	if err != nil {
+		if h.known(session) {
+			return
+		}
+		read := false
+		if links, read = grokdesktop.JoinLinks(in.TranscriptPath); !read {
+			return
+		}
+		if len(links) > 0 {
+			_ = os.WriteFile(file, []byte(strings.Join(links, "\n")), 0o600)
+		}
+		h.remember(session)
+	}
+	if len(links) == 0 {
+		return
+	}
+	body, _ := json.Marshal(map[string]any{
+		"sessionId": session, "candidates": links, "moved": true, "joined": aiwire.JoinedApart, "joinedMax": grokprogram.JoinedMax,
+	})
+	var talk aiwire.SessionTalk
+	if got, err := h.api("api/ai/talked")(body); err != nil || json.Unmarshal(got, &talk) != nil || talk.Joined != aiwire.JoinedHeld {
+		return
+	}
+	_ = os.Remove(file)
+	h.hold(session, talk.Carried)
+}
+
 // watchDue は、会話 session の AI に、起こす知らせの watch を動かすよう伝える文（要らなければ空）
 func (h desktopHooks) watchDue(session string) string {
 	if !askWatchDue(session, h.api(aiwire.WatchDuePath)).Due {
@@ -120,6 +161,7 @@ func (h desktopHooks) sessionStart(in grokdesktop.Input) []byte {
 // prompt は、話しかけのフックの答え（ターンの始まりを常駐に知らせ、AI に渡す文を添える）
 func (h desktopHooks) prompt(in grokdesktop.Input) []byte {
 	session := in.ConversationID
+	h.carryMoved(in)
 	h.remember(session)
 	var out strings.Builder
 	talked(&out, h.input("UserPromptSubmit", in), h.notes(session), formatSplit, h.api("api/ai/talked"))
@@ -133,6 +175,7 @@ func (h desktopHooks) prompt(in grokdesktop.Input) []byte {
 
 // preTool は、ツールを使う前のフックの答え。ほかの AI が同じ worktree に居ることを伝える文は、この答えでは渡せないので書き留める
 func (h desktopHooks) preTool(in grokdesktop.Input) []byte {
+	h.carryMoved(in)
 	parent := in.ParentOfTool(h.known)
 	if in.MatomezuCall(mcp.ToolNames()) {
 		if parent != "" && in.Joins() {
@@ -152,6 +195,7 @@ func (h desktopHooks) preTool(in grokdesktop.Input) []byte {
 
 func (h desktopHooks) postTool(in grokdesktop.Input) []byte {
 	session := in.ConversationID
+	h.carryMoved(in)
 	if in.ParentOfTool(h.known) == "" {
 		sendContextUse(h.input("PostToolUse", in), grokContextUse, h.api("api/ai/context-use"))
 		h.hold(session, h.watchDue(session))

@@ -9,8 +9,8 @@ import (
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
-// 通り道の無い会話には、watch を動かすよう 1 度だけ伝える。つながったあとに切れれば、つなぎ直す猶予のあとにもう 1 度伝える
-func TestWatchDueTellsOncePerLoss(t *testing.T) {
+// 通り道の無い会話には、watch を動かすよう伝え、無いままなら間をおいて伝え直す。つながったあとに切れれば、つなぎ直す猶予のあとに伝える
+func TestWatchDueTellsAgainWhileLost(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
 	got, _ := call(t, "POST", s.URL+"/api/ai/join", `{"ai":"grok","model":"grok-build","env":"windows","link":"LA","sessionId":"SA"}`, map[string]string{aiwire.HostHeader: "100", aiwire.HostSessionHeader: "SA"})
@@ -45,4 +45,9 @@ func TestWatchDueTellsOncePerLoss(t *testing.T) {
 	hub.mu.Unlock()
 	want("lost", "SA", "true", "false")
 	want("lost, told already", "SA", "false", "false")
+	hub.mu.Lock()
+	hub.watchToldAt[a] = time.Now().Add(-watchToldEvery)
+	hub.mu.Unlock()
+	want("still lost", "SA", "true", "false")
+	want("still lost, told again", "SA", "false", "false")
 }
