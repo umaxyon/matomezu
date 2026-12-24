@@ -241,3 +241,24 @@ func TestACopyDoesNotReplaceAFile(t *testing.T) {
 		t.Fatalf("the file = %q, %v", b, err)
 	}
 }
+
+// ファイルをそのまま写せなかったときも、空のファイルを残さない。在るファイルは断り、消さない
+func TestAFailedPlainCopyLeavesNoFile(t *testing.T) {
+	dir := t.TempDir()
+	src, dst := filepath.Join(dir, "none.db"), filepath.Join(dir, "copied.db")
+	if err := copyBackupPrivately(src, dst); err == nil {
+		t.Fatal("copied a file that is not there")
+	}
+	if _, err := os.Stat(dst); !os.IsNotExist(err) {
+		t.Fatalf("stat = %v; want no file", err)
+	}
+	if err := os.WriteFile(dst, []byte("mine"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := copyBackupPrivately(src, dst); err == nil {
+		t.Fatal("copied over a file")
+	}
+	if b, err := os.ReadFile(dst); err != nil || string(b) != "mine" {
+		t.Fatalf("the file = %q, %v", b, err)
+	}
+}

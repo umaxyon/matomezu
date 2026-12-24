@@ -103,7 +103,8 @@ func TestOldBackupsBecomeOnlyForTheirOwner(t *testing.T) {
 	dir := t.TempDir()
 	at := func(kind string) string { return filepath.Join(dir, BackupName(kind, t0, 1)) }
 	other, outside := filepath.Join(dir, "other.db"), filepath.Join(t.TempDir(), "outside")
-	for _, p := range []string{at(BackupDaily), at(BackupManual), other, outside} {
+	part := filepath.Join(dir, "."+BackupName(BackupDaily, t0, 1)+partSuffix)
+	for _, p := range []string{at(BackupDaily), at(BackupManual), part, other, outside} {
 		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -120,7 +121,7 @@ func TestOldBackupsBecomeOnlyForTheirOwner(t *testing.T) {
 	if err := MakeBackupsPrivate(dir); err != nil {
 		t.Fatal(err)
 	}
-	for p, want := range map[string]os.FileMode{at(BackupDaily): 0o600, at(BackupManual): 0o400, other: 0o644, outside: 0o644, dir: 0o755} {
+	for p, want := range map[string]os.FileMode{at(BackupDaily): 0o600, at(BackupManual): 0o400, part: 0o600, other: 0o644, outside: 0o644, dir: 0o755} {
 		if st, err := os.Stat(p); err != nil || st.Mode().Perm() != want {
 			t.Errorf("%s: %v, %v; want %v", filepath.Base(p), st.Mode().Perm(), err, want)
 		}
