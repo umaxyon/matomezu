@@ -349,7 +349,6 @@ export const ZH_CN_TASKBOARD = {
   "@matomezu/taskboard:{n} stories": "{n} 个故事",
   "@matomezu/taskboard:{n} priorities": "{n} 个优先级",
   "@matomezu/taskboard:{n} volumes": "{n} 个规模",
-  "@matomezu/taskboard:Usage tours…": "matomezu 帮助中心…",
   "@matomezu/taskboard:Projects screen": "项目界面",
   "@matomezu/taskboard:Board switch": "看板切换",
   "@matomezu/taskboard:Task board": "任务看板",

@@ -164,6 +164,8 @@ export interface SubjectDef<
   // レコード 1 件が指すアセットの id（レコードがアセットを指す種類だけが書く。追加プラグインの種類も持てる。core/assets.ts）。
   // 常駐が、指されないアセットを消すのに数える。レコードの形は読む前に確かめない（形の合わないレコードは投げてよい）。catalog は今の機能台帳
   assetsOf?(record: unknown, catalog: CoreCatalog): readonly string[]
+  // レコード 1 件が指す運搬ファイルの id（ビルトインプラグインの種類だけが書ける）。常駐が、指されない運搬ファイルと、その中の物が指すアセットを消すのに数える
+  carryFilesOf?(record: unknown): readonly string[]
 }
 
 // AI に見せる種類か（aiBrief を書いた種類。read_records の一覧・アクションの一覧・断りの直し方に出す）

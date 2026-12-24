@@ -130,11 +130,6 @@ export const MODEL_TRIAL_MESSAGES = defineMessages({
   },
   "Stop the trial": { en: "Stop the trial", ja: "試験をやめる" },
   "Checked ✅ {score} points": { en: "Checked ✅ {score} points", ja: "確認済み✅ {score} 点" },
-  "See if matomezu works with this AI": {
-    en: "See if matomezu works with this AI",
-    ja: "この AI で matomezu を使えるか試す",
-  },
-  "It gives a score out of 100": { en: "It gives a score out of 100", ja: "100 点満点で出ます" },
   "Workflow trial": { en: "Workflow trial", ja: "ワークフローの試験" },
   "Workflow trial result": { en: "Workflow trial result", ja: "ワークフローの試験の結果" },
   "Record the progress of a workflow trial": {

@@ -66,6 +66,7 @@ import {
   unexpiredOf,
 } from "./annotations"
 import { archiveImportOf, archivePreviewOf, archiveScopeOf } from "./archive"
+import { packedForMailLine } from "./carry"
 import { type Input, perform } from "./host-perform"
 import { actionIdPathsOf } from "./id-refs"
 import {
@@ -706,6 +707,10 @@ const settingsForAI = (catalog: CoreCatalog, settings: Settings): Settings => ({
   folders,
   id,
 ) => purgedRowsOf(assembled, pages, folders, id)
+
+// 郵便添付にする物を運搬ファイルの中身にまとめる（carry.ts の packedForMailLine）
+;(globalThis as { matomezuPackedForMail?: (input: string) => string }).matomezuPackedForMail = input =>
+  packedForMailLine(assembled.catalog.core, input)
 
 // 種類 subject の id のレコードのアーカイブの範囲（core/archive.ts の archiveScope。フォルダの行の全部 folders から。レコードは常駐から引く）。元のレコードが無ければ none
 ;(

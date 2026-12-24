@@ -79,6 +79,7 @@ import {
   HOLDS_PAGE_TYPE,
   HOLDS_PAGE_TYPE_CHECK,
   LIBRARY_APPEARANCE,
+  LIBRARY_ATTACHED_CHOOSE,
   LIBRARY_BOOK_NEW,
   LIBRARY_CHOOSE_CANCEL,
   LIBRARY_CHOOSE_PLACE,
@@ -170,6 +171,7 @@ import {
 // 拡張ポイントに書き足したフィールド shown の型（mail/shown.ts の declare module）
 import type {} from "./mail"
 import {
+  ENTRY_MAIL,
   FOLLOW_ASK_TOLD,
   FOLLOW_MAILBOX_LIMIT,
   INBOX_AI,
@@ -181,7 +183,9 @@ import {
   INBOX_SECTION_CHECK,
   type INBOX_TABS_LANDMARK,
   INBOX_USER,
+  LETTER_WRITE_ON,
   MAIL,
+  MAIL_ATTACHMENT_PLACE,
   type MAIL_BIRD_VISIT,
   type MAIL_CHECK_ALL_LANDMARK,
   type MAIL_CHECK_LANDMARK,
@@ -679,6 +683,7 @@ export {
   type ProposedChange,
   type ProposedFollow,
   type ProposedText,
+  packedForMail,
   proposable,
   proposableSettings,
   proposedChange,
@@ -1137,6 +1142,7 @@ export const BASE = defineBuiltin(
       TOUR_MAILS_MAKE,
       MAIL_SEEN,
       MAIL_VISITED,
+      MAIL_ATTACHMENT_PLACE,
       MAIL_REMOVE,
       MAIL_RECEIVE,
       OUTBOX_LETTER_SEND,
@@ -1389,6 +1395,7 @@ export const BASE = defineBuiltin(
       LIBRARY_REFERENCE_PLACE,
       LIBRARY_REFERENCE_CHOOSE,
       LIBRARY_PAGE_CHOOSE,
+      LIBRARY_ATTACHED_CHOOSE,
       LIBRARY_CHOOSE_PLACE,
       LIBRARY_CHOOSE_CANCEL,
       LIBRARY_BOOK_NEW,
@@ -1420,6 +1427,8 @@ export const BASE = defineBuiltin(
       LIBRARY_ENTRY_PASTE,
       LIBRARY_ENTRY_PASTE_CLIPBOARD,
       LIBRARY_ENTRY_DUPLICATE,
+      ENTRY_MAIL,
+      LETTER_WRITE_ON,
       LIBRARY_ENTRY_MOVE,
       LIBRARY_TREE_MOVE,
       LIBRARY_TREE_FOLD_OR_PARENT,
@@ -1694,6 +1703,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:tour-mails-make": typeof TOUR_MAILS_MAKE
     "@matomezu/base:mail-seen": typeof MAIL_SEEN
     "@matomezu/base:mail-visited": typeof MAIL_VISITED
+    "@matomezu/base:mail-attachment-place": typeof MAIL_ATTACHMENT_PLACE
     "@matomezu/base:mail-remove": typeof MAIL_REMOVE
     "@matomezu/base:mail-receive": typeof MAIL_RECEIVE
     "@matomezu/base:outbox-letter-send": typeof OUTBOX_LETTER_SEND
@@ -1854,6 +1864,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:library-reference-place": typeof LIBRARY_REFERENCE_PLACE
     "@matomezu/base:library-reference-choose": typeof LIBRARY_REFERENCE_CHOOSE
     "@matomezu/base:library-page-choose": typeof LIBRARY_PAGE_CHOOSE
+    "@matomezu/base:library-attached-choose": typeof LIBRARY_ATTACHED_CHOOSE
     "@matomezu/base:library-choose-place": typeof LIBRARY_CHOOSE_PLACE
     "@matomezu/base:library-choose-cancel": typeof LIBRARY_CHOOSE_CANCEL
     "@matomezu/base:library-book-new": typeof LIBRARY_BOOK_NEW
@@ -1889,6 +1900,8 @@ declare module "../../core/catalog" {
     "@matomezu/base:library-entry-remove": typeof LIBRARY_ENTRY_REMOVE
     "@matomezu/base:library-entry-duplicate": typeof LIBRARY_ENTRY_DUPLICATE
     "@matomezu/base:library-entry-copy": typeof LIBRARY_ENTRY_COPY
+    "@matomezu/base:entry-mail": typeof ENTRY_MAIL
+    "@matomezu/base:letter-write-on": typeof LETTER_WRITE_ON
     "@matomezu/base:library-entry-paste": typeof LIBRARY_ENTRY_PASTE
     "@matomezu/base:library-entry-paste-clipboard": typeof LIBRARY_ENTRY_PASTE_CLIPBOARD
     "@matomezu/base:screen-toggle": typeof SCREEN_TOGGLE

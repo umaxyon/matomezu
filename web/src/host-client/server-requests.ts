@@ -21,6 +21,7 @@ import {
   BackupListSchema,
   BrowserCodeSchema,
   BrowsersInUseSchema,
+  CARRY_PACKED,
   DENIED_CALL_ANSWER,
   DeveloperLogSchema,
   IF_UNINSTALLED_ANSWER,
@@ -283,6 +284,11 @@ export function serverRequests(
       const res = await sendWriteBody("api/assets", "application/octet-stream", bytes)
       if (!res?.ok) fail("E417", { status: res ? `${res.status}` : "no answer" })
       return ASSET_PUT.parse(await res.json())
+    },
+    packCarryFile: async entry => {
+      const res = await sendWrite("api/carry-files", { entry })
+      if (!res?.ok) fail("E467", { id: entry, status: res ? `${res.status}` : "no answer" })
+      return CARRY_PACKED.parse(await res.json())
     },
     assetUrl: id => `api/assets/${encodeURIComponent(id)}`,
     pluginFileUrl,

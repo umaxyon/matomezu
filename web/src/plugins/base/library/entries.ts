@@ -46,6 +46,22 @@ export function placedOutsideTrash(folders: Folders, entry: string): { holder: F
   return place
 }
 
+// 写せる（コピー・郵便で送る）物か: ゴミ箱の外に在るページ・バインダ・ブック（フォルダは写さない）で、ページ・バインダなら、そのタイプが複製を名乗る（duplicates）物。
+// ブックは中のページを見ない（写せないページを持てば、行うときに断る）。typeOf はページのタイプ（読めなければ undefined）
+export function copyable(
+  folders: Folders,
+  entry: string,
+  typeOf: (page: string) => string | undefined,
+  duplicates: (type: string) => boolean,
+): boolean {
+  const kind = placedOutsideTrash(folders, entry)?.ref.kind
+  if (kind === "book") return true
+  if (kind !== "page" && kind !== "binder") return false
+  const row = folders[entry]
+  const type = row?.folderRole === "binder" ? row.pageType : typeOf(entry)
+  return type === undefined || duplicates(type)
+}
+
 // エントリ entry がゴミ箱の外のどこにも入っていない（placedOutsideTrash に無い）断り
 export const notPlacedDeclined = (entry: string): Declined => ({
   declined: `entry: ${idInText(entry)} is not in the library home, a folder, a book or a binder outside the trash`,

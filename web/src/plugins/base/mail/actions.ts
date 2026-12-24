@@ -5,6 +5,7 @@ import { idInText } from "../../../core/id-in-text"
 import { NO_RECORD, REMOVED } from "../../../core/records"
 import { ASSET_ID } from "../assets/kinds"
 import { kit } from "../kit"
+import { MailAttachmentSchema } from "./attachment"
 import { LETTER_BODY_MAX, LETTER_IMAGES_MAX, LETTER_TITLE_MAX, PlaceArgSchema, SENT_BODY_MAX } from "./mail"
 import { ticketsOnRemoved } from "./removed"
 import { MAIL, mailAdded, readsMailSender } from "./subject"
@@ -13,6 +14,9 @@ const LetterSchema = z.strictObject({
   title: z.string().trim().min(1).max(LETTER_TITLE_MAX).describe("The title"), // 一覧・しおり・郵便箱の画面の見出し
   body: z.string().max(LETTER_BODY_MAX).describe("The body (may be empty)"),
   images: z.array(ASSET_ID).max(LETTER_IMAGES_MAX).optional().describe("The ids of the images put with it, in order"),
+  // 郵便添付（ペアリングしたホストの利用者が送った手紙だけが持つ）と、書庫に置いた写し（置いていなければ無い。あとで消したかは書庫で見る）
+  attachment: MailAttachmentSchema.optional(),
+  placed: z.strictObject({ kind: z.enum(["page", "binder", "book"]), id: z.string().min(1) }).optional(),
 })
 
 // 手紙の画像の並び（重ならない）
