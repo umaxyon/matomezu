@@ -8,7 +8,7 @@ package server
 //
 // moved があれば、会話を新しい id で作り直して続けるアプリの部品が、候補の link を前の会話から写った物として送っている: 前の会話に結ばれた参加者を移す（CarryMoved）。
 //
-//	POST /api/ai/talked  {"sessionId", "host", "candidates", "woken", "prompt", "chatThread", "replaces", "joinedMax", "joined"}
+//	POST /api/ai/talked  {"sessionId", "host", "candidates", "woken", "prompt", "chatThread", "replaces", "joinedMax", "joined", "moved"}
 //	  joinedMax は、フックが AI に渡せる、参加を伝える文の字数の上限（AI のプログラムが名乗る。無ければ上限なし。joinedTextHeld）
 //	  joined が aiwire.JoinedApart なら、前の会話から移した参加者を伝える文を forAi に混ぜずに carried で返し、
 //	  その会話に受け入れ済みの参加者が結ばれているかを joined で返す（参加を伝える文を持ち続ける部品が、持つのをやめる時を知る）
