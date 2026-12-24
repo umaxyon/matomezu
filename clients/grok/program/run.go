@@ -13,6 +13,9 @@ func RunCommand(args []string) []string {
 	return append([]string{"grok", "--no-leader"}, args...)
 }
 
+// RunNewline は、CLIプロンプトで改行になるキー（internal/ptyrun の Newline の値）
+const RunNewline = "shift-enter"
+
 // OneTurnCommand は、頼まれたターンが終わると閉じる Grok の起動
 const OneTurnCommand = "`grok -p`"
 
@@ -56,17 +59,17 @@ const CompactCommand = "/compact"
 // CompactMost は、CompactCommand を打ってからコンパクトの終わり（PostCompact のフック）を待つ上限
 const CompactMost = 5 * time.Minute
 
-// promptMark は、Grok の CLIプロンプトの行の頭の印、promptFrame は枠の縦線
-const (
-	promptMark  = "❯"
-	promptFrame = "│"
-)
+// promptFrame は、Grok の CLIプロンプトの枠の縦線
+const promptFrame = "│"
+
+// promptMarks は、Grok の CLIプロンプトの行の頭の印（Windows では > で描く）
+var promptMarks = []string{"❯", ">"}
 
 // busyHints は、一番下の行の案内のうち、文を打てない間に出る物（CLIプロンプトに字がある・ターンの間・許可や選ぶ画面）
 var busyHints = []string{"Enter:", "Ctrl+c:cancel", ":select", "Esc:"}
 
 // PromptShown は、利用者の端末に出ている画面の行 rows（上から）から、Grok の CLIプロンプトが空で、ターンの間でもほかの画面でもないかを読む
-// （一番下の行に busyHints が無く、その上の枠の中の一番下の promptMark の後ろに字が無い）
+// （一番下の行に busyHints が無く、その上の枠の中の一番下の promptMarks の後ろに字が無い）
 func PromptShown(rows []string) bool {
 	last := len(rows) - 1
 	for last >= 0 && strings.TrimSpace(rows[last]) == "" {
@@ -80,15 +83,16 @@ func PromptShown(rows []string) bool {
 			return false
 		}
 	}
-	// 枠の下の線と案内の行の間に空の行があることがあるので、字のある行を 4 つまで見る（それより上の promptMark は、会話に出ている利用者の文）
+	// 枠の下の線と案内の行の間に空の行があることがあるので、字のある行を 4 つまで見る（それより上の印は、会話に出ている利用者の文）
 	for i, seen := last-1, 0; i >= 0 && seen < 4; i-- {
 		if strings.TrimSpace(rows[i]) == "" {
 			continue
 		}
 		seen++
-		_, after, found := strings.Cut(rows[i], promptFrame+" "+promptMark)
-		if found {
-			return strings.Trim(after, " "+promptFrame) == ""
+		for _, mark := range promptMarks {
+			if _, after, found := strings.Cut(rows[i], promptFrame+" "+mark); found {
+				return strings.Trim(after, " "+promptFrame) == ""
+			}
 		}
 	}
 	return false
