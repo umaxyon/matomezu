@@ -4,6 +4,7 @@ package desktop
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 )
 
@@ -90,9 +91,9 @@ func (in Input) Completed() bool { return in.Event == "stop" && in.Status == "co
 func (in Input) Kept() bool { return in.LoopCount > 0 }
 
 // MatomezuCall は、matomezu の MCP 公開ツールの呼び出しか。ツールの名前だけではほかの MCP と見分けられないので、
-// 入力の形に出した CallArg があるかで見る
-func (in Input) MatomezuCall() bool {
-	if !strings.HasPrefix(in.ToolName, mcpTool) {
+// 名前が matomezu のツール tools のどれかで、入力の形に出した CallArg があるかで見る
+func (in Input) MatomezuCall(tools []string) bool {
+	if name, ok := strings.CutPrefix(in.ToolName, mcpTool); !ok || !slices.Contains(tools, name) {
 		return false
 	}
 	var args map[string]json.RawMessage
@@ -103,8 +104,8 @@ func (in Input) MatomezuCall() bool {
 	return ok
 }
 
-// Joins は、参加を頼む呼び出しか
-func (in Input) Joins() bool { return in.ToolName == mcpTool+"join" && in.MatomezuCall() }
+// Joins は、matomezu の呼び出し in が、参加を頼む物か
+func (in Input) Joins() bool { return in.ToolName == mcpTool+"join" }
 
 // ParentOfTool は、サブエージェントのツールのフックなら、始めた側の会話（会話自身のツールのフックでは空）。
 // ツールのフックの generation_id には、サブエージェントの中では始めた側の会話の id が、ほかでは会話自身の id かターンの id が来る。

@@ -242,7 +242,7 @@ type Options struct {
 	// ReadOnlyFor は、initialize で名乗った AI のプログラムの名前 client から、ReadOnly と同じ文を決める（空なら断らない。nil なら見ない）
 	ReadOnlyFor func(client string) string
 	// CallSession は、HostSession が無いとき、呼び出しの _meta のセッション id を代わりに添えるか（常駐がそれに結ばれた参加者を引き、
-	// 無ければ Host の参加者を引く。AI のプログラムのプロセスがいくつもの会話を持つなら、SessionPid で会話ごとのプロセスを名乗るときだけ。でないと、同じプロセス id のほかの会話の参加者を引く）
+	// 無ければ Host の参加者を引く。AI のプログラムのプロセスがいくつもの会話を持つなら、SessionPid で会話ごとのプロセスを名乗るか、Sessions も立てる（常駐が Host で引かなくなる）ときだけ。でないと、同じプロセス id のほかの会話の参加者を引く）
 	CallSession bool
 	// Sessions は、呼び出しが会話の id を運ぶか（AI のプログラムのプロセスがいくつもの会話を持つことがある。呼び出しの _meta のセッション id を、常駐に CallSessionHeader で添える）
 	Sessions bool

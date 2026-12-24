@@ -314,6 +314,11 @@ func (h *Hub) noteWakesLocked() {
 			delete(h.wakeLostAt, id)
 		}
 	}
+	for id := range h.watchTold {
+		if _, ok := h.participantNotes[id]; !ok {
+			delete(h.watchTold, id)
+		}
+	}
 	if changed {
 		h.kickRooms()
 	}

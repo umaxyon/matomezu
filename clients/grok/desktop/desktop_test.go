@@ -7,13 +7,14 @@ import (
 
 func TestMatomezuCallNeedsTheArgument(t *testing.T) {
 	for data, want := range map[string]bool{
-		`{"tool_name":"MCP:view","tool_input":{"matomezu_call":{}}}`: true,
-		`{"tool_name":"MCP:view","tool_input":{}}`:                   false,
-		`{"tool_name":"view","tool_input":{"matomezu_call":{}}}`:     false,
-		`{"tool_name":"MCP:view","tool_input":"x"}`:                  false,
+		`{"tool_name":"MCP:view","tool_input":{"matomezu_call":{}}}`:  true,
+		`{"tool_name":"MCP:view","tool_input":{}}`:                    false,
+		`{"tool_name":"MCP:other","tool_input":{"matomezu_call":{}}}`: false,
+		`{"tool_name":"view","tool_input":{"matomezu_call":{}}}`:      false,
+		`{"tool_name":"MCP:view","tool_input":"x"}`:                   false,
 		`x`: false,
 	} {
-		if got := ReadInput([]byte(data)).MatomezuCall(); got != want {
+		if got := ReadInput([]byte(data)).MatomezuCall([]string{"view"}); got != want {
 			t.Errorf("%s: %v", data, got)
 		}
 	}

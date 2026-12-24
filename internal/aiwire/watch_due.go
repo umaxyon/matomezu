@@ -13,6 +13,12 @@ type WatchDue struct {
 	Reaches bool `json:"reaches"`
 }
 
+// 知らせの watch のコマンドが、動かした AI に向けて書く文
+const (
+	WatchRunningText = "The watch command of this conversation is already running."
+	WatchEndsText    = "The watch command ends now: start it again the same way."
+)
+
 // StartWatchText は、起こす知らせの watch のコマンド command を、how のとおりに動かすよう AI に伝える文
 func StartWatchText(command, how string) string {
 	return fmt.Sprintf("matomezu cannot wake this conversation now: its notices wait until your next matomezu call. "+

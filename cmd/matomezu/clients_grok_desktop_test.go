@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/alecthomas/kong"
 	grokdesktop "github.com/umaxyon/matomezu/clients/grok/desktop"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
@@ -116,5 +117,30 @@ func TestInstallWithApp(t *testing.T) {
 				t.Errorf("put %v, terminal %v, err %v", put, ran, err)
 			}
 		})
+	}
+}
+
+// アプリの部品の知らないフックの行は、アプリの形で、話しかけのフックにだけ直し方を渡し、終わりの値を 0 にする
+func TestDesktopUnknownHookLine(t *testing.T) {
+	parser, err := kong.New(&cli{}, cliOptions()...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, call := partArgs(parser.Model, []string{"grok", "desktop", "hook", "x-future", "--y"})
+	if !call.hook || !call.app || len(call.skipped) != 1 {
+		t.Fatalf("%+v", call)
+	}
+	if m := call.mismatch("x"); m.Remove != "matomezu plugin remove grok" {
+		t.Errorf("remove = %q", m.Remove)
+	}
+	for data, want := range map[string]string{
+		`{"conversation_id":"C","hook_event_name":"beforeSubmitPrompt"}`: "additional_context",
+		`{"conversation_id":"C","hook_event_name":"preToolUse"}`:         "",
+	} {
+		var out bytes.Buffer
+		answerGrokPartFailed(&out, []byte(data), "how to fix")
+		if got := out.String(); (want == "") != (got == "") || !strings.Contains(got, want) {
+			t.Errorf("%s: %s", data, got)
+		}
 	}
 }

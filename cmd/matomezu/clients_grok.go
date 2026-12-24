@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/umaxyon/matomezu/clients/agentio"
+	grokdesktop "github.com/umaxyon/matomezu/clients/grok/desktop"
 	grokprogram "github.com/umaxyon/matomezu/clients/grok/program"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/mcp"
@@ -26,7 +27,7 @@ type grokCmd struct {
 	MCP     grokMCPCmd     `cmd:"" name:"mcp" help:"Serve the MCP tools for Grok Build."`
 	Hook    grokHookCmd    `cmd:"" hook:"" help:"Grok Build's hooks (the hook's JSON on stdin)."`
 	Watch   grokWatchCmd   `cmd:"" hidden:"" help:"Hand the wake notices of the Grok Build process --host to its conversations (matomezu run starts it)."`
-	Desktop grokDesktopCmd `cmd:"" hidden:"" help:"What matomezu for the Grok Build app calls."`
+	Desktop grokDesktopCmd `cmd:"" app:"" hidden:"" help:"What matomezu for the Grok Build app calls."`
 	Deliver grokDeliverCmd `cmd:"" help:"Hand a wake notice to a Grok Build conversation: typed into its input by matomezu run (the text on stdin, the conversation in MATOMEZU_SESSION)."`
 }
 
@@ -171,12 +172,15 @@ func grokHeldFolder() string {
 }
 
 // stdinGrokInput は、標準入力に来た Grok のフックの入力（端末なら読まない）
-func stdinGrokInput() grokprogram.Input {
+func stdinGrokInput() grokprogram.Input { return grokprogram.ReadInput(stdinHookBytes()) }
+
+// stdinHookBytes は、標準入力に来たフックの入力（端末なら読まない）
+func stdinHookBytes() []byte {
 	if st, err := os.Stdin.Stat(); err != nil || st.Mode()&os.ModeCharDevice != 0 {
-		return grokprogram.Input{}
+		return nil
 	}
 	b, _ := io.ReadAll(io.LimitReader(os.Stdin, 16<<20))
-	return grokprogram.ReadInput(b)
+	return b
 }
 
 // input は、フックの入力 in を、AI を問わないフックの入力に読み替える
@@ -410,7 +414,18 @@ func (grokStopCmd) Run() error {
 
 // grokPartFailed は、部品の行を読めなかったフックの答えを out に書く（文を渡せるフックでだけ、原因の部品と直し方 text を渡す）
 func grokPartFailed(out io.Writer, text string) {
-	in := stdinGrokInput()
+	answerGrokPartFailed(out, stdinHookBytes(), text)
+}
+
+// answerGrokPartFailed は、grokPartFailed の中身。フックの入力 data の形で、アプリのフックか端末の Grok のフックかを見分ける
+func answerGrokPartFailed(out io.Writer, data []byte, text string) {
+	if in := grokdesktop.ReadInput(data); in.ConversationID != "" {
+		if in.Event == "beforeSubmitPrompt" {
+			_, _ = out.Write(grokdesktop.Inject(text))
+		}
+		return
+	}
+	in := grokprogram.ReadInput(data)
 	if in.KeepableTurnEnd() && !in.StopHookActive {
 		_, _ = out.Write(grokprogram.KeepTurnGoing(text))
 	}

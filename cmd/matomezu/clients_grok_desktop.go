@@ -63,13 +63,7 @@ func liveDesktopHooks(part *aiwire.PartMismatch) desktopHooks {
 	return desktopHooks{grokHooks{api: live.api, notes: live.notes, part: part, held: live.held}}
 }
 
-func stdinDesktopInput() grokdesktop.Input {
-	if st, err := os.Stdin.Stat(); err != nil || st.Mode()&os.ModeCharDevice != 0 {
-		return grokdesktop.Input{}
-	}
-	b, _ := io.ReadAll(io.LimitReader(os.Stdin, 16<<20))
-	return grokdesktop.ReadInput(b)
-}
+func stdinDesktopInput() grokdesktop.Input { return grokdesktop.ReadInput(stdinHookBytes()) }
 
 // input は、フック event の入力 in を、AI を問わないフックの入力に読み替える
 func (h desktopHooks) input(event string, in grokdesktop.Input) hookInput {
@@ -139,7 +133,7 @@ func (h desktopHooks) prompt(in grokdesktop.Input) []byte {
 // preTool は、ツールを使う前のフックの答え。ほかの AI が同じ worktree に居ることを伝える文は、この答えでは渡せないので書き留める
 func (h desktopHooks) preTool(in grokdesktop.Input) []byte {
 	parent := in.ParentOfTool(h.known)
-	if in.MatomezuCall() {
+	if in.MatomezuCall(mcp.ToolNames()) {
 		if parent != "" && in.Joins() {
 			return grokdesktop.DenyCall(mcp.SubagentJoinText)
 		}
@@ -220,7 +214,7 @@ func (grokDesktopWatchCmd) Run() error {
 		return errors.New("only the AI in the Grok Build app can run this command: the conversation is not known here")
 	}
 	if askWatchDue(session, runningAPI(aiwire.WatchDuePath)).Reaches {
-		fmt.Println("The watch command of this conversation is already running.")
+		fmt.Println(aiwire.WatchRunningText)
 		return nil
 	}
 	d := &wakingDeliverer{out: os.Stdout, most: grokdesktop.WatchMost}
@@ -237,7 +231,7 @@ type wakingDeliverer struct {
 func (d *wakingDeliverer) deliver(aiwire.WakeOut) string {
 	line := aiwire.WakeCallText
 	if d.woken+1 >= d.most {
-		line += " The watch command ends now: start it again the same way."
+		line += " " + aiwire.WatchEndsText
 	}
 	if _, err := fmt.Fprintln(d.out, line); err != nil {
 		return aiwire.WakeFailed
