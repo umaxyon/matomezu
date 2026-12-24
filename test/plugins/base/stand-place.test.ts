@@ -2,12 +2,14 @@
 import { describe, expect, test } from "bun:test"
 import {
   clipPathOf,
+  edgeOut,
   facingY,
   intersectRect,
   noArea,
   pointInto,
   revealShift,
   roomBeside,
+  seenThrough,
   standAt,
   topEdgeOut,
   unionRect,
@@ -119,5 +121,27 @@ describe("見える所で切る", () => {
   test("重なりの無い見える所には、何も残らない", () => {
     expect(noArea(intersectRect(seen, { x: 0, y: 300, w: 200, h: 50 }))).toBe(true)
     expect(noArea(intersectRect(seen, { x: 0, y: 150, w: 200, h: 100 }))).toBe(false)
+  })
+})
+
+describe("囲むスクロールの外に隠れた物の縁", () => {
+  const lane = { x: 0, y: 100, w: 200, h: 100 }
+  const root = { x: 0, y: 0, w: 500, h: 180 }
+  test("並びが見えていれば、並びと外のスクロールの重なりの、どの縁の向こうか", () => {
+    const seen = seenThrough([lane, root])
+    if (seen === "closed") throw new Error("closed")
+    expect(seen).toEqual({ seen: { x: 0, y: 100, w: 200, h: 80 }, lost: null })
+    expect(edgeOut({ x: 5, y: 70, w: 100, h: 60 }, seen)).toEqual({ edge: "top", distance: 30 })
+    expect(edgeOut({ x: 5, y: 190, w: 100, h: 60 }, seen)).toEqual({ edge: "bottom", distance: 10 })
+    expect(edgeOut({ x: 5, y: 110, w: 100, h: 60 }, seen)).toBeNull()
+  })
+  test("並びごと外へ出れば、見えている外のスクロールの縁（物の位置でなく並びの位置で見る）", () => {
+    const seen = seenThrough([{ ...lane, y: 300 }, root])
+    if (seen === "closed") throw new Error("closed")
+    expect(seen).toEqual({ seen: root, lost: { ...lane, y: 300 } })
+    expect(edgeOut({ x: 5, y: 50, w: 100, h: 60 }, seen)).toEqual({ edge: "bottom", distance: 120 })
+  })
+  test("畳んで広さの無い並びの物は、送っても見えない", () => {
+    expect(seenThrough([{ ...lane, h: 0 }, root])).toBe("closed")
   })
 })

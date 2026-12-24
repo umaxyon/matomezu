@@ -6,7 +6,8 @@
 // 動きを減らす設定（prefers-reduced-motion）では、鳥は降りた所で正面を向いたまま動かず、飛び去るときはすぐ消える（立ち寄るなら、立ち寄る間だけ出す）
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { Point } from "../../../core/geom"
-import { NOT_AWAY, useStandAway, useStandShape } from "../stand/anchors"
+import { NOT_AWAY, useStandAway, useStandEdge, useStandShape } from "../stand/anchors"
+import { GatheredPointer } from "../stand/GatheredPointer"
 import { STAND_LAYER_SELECTOR } from "../stand/layer"
 import { STAND_MARGIN } from "../stand/stand-place"
 import { reducedMotion } from "../utils/reduced-motion"
@@ -63,6 +64,7 @@ type WalkProps = Motion & {
   peekVisit?: boolean
   pace?: number // 動きの速さの倍率（既定は 1。2 なら飛んでくる・仕草・飛び去るがどれも半分の時間）
   awayLabel: string
+  gathers?: boolean // 囲むスクロールの外に隠れたとき、同じ縁の物とまとめた印にする（マーク）
   children: (style: CSSProperties) => ReactNode
 }
 
@@ -80,9 +82,11 @@ function Walker({
   peekVisit = false,
   pace = 1,
   awayLabel,
+  gathers = false,
   children,
 }: WalkProps & { sheet: BirdSheet }) {
   const away = useStandAway()
+  const edge = useStandEdge()
   const face = useBirdFace(bird, palette)
   const area = useRef<HTMLDivElement>(null)
   const [from, setFrom] = useState<Point>({ x: 0, y: 0 })
@@ -177,6 +181,18 @@ function Walker({
   footRef.current = lined
   const left = lined ? lined.x : (width - range) / 2 + pose.x
   if (away !== NOT_AWAY && !leave) {
+    if (gathers && edge)
+      return (
+        <div ref={area} className={styles.walk} data-bird-walk>
+          <GatheredPointer
+            at={edge}
+            look={`bird ${face ?? ""}`}
+            icon={<span className={styles.gathered} style={face ? { backgroundImage: `url(${face})` } : undefined} />}
+            label={awayLabel}
+            onPress={away.show}
+          />
+        </div>
+      )
     const at = away.pin({ x: left, y: BIRD_SIZE }, POINTER / 2 + STAND_MARGIN)
     return (
       <div ref={area} className={styles.walk} data-bird-walk>

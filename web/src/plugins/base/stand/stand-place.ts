@@ -80,8 +80,41 @@ export function topEdgeOut(anchor: Rect, seen: Rect): boolean {
   return anchor.y < seen.y || anchor.y > seen.y + seen.h || anchor.x + anchor.w < seen.x || anchor.x > seen.x + seen.w
 }
 
-// 見える所 seen が残っていないか（囲むスクロールが、ほかのスクロールの外へ出たときなど）
+// 四角 seen に広さが無いか
 export const noArea = (seen: Rect): boolean => seen.w <= 0 || seen.h <= 0
+
+// 物を囲むスクロールの四角 boxes（内から外）を重ねた見える所 seen。中の並びごと外へ出て見えないときは、見えている一番内のスクロールの見える所にし、
+// 外へ出た並びの四角を lost に入れる。畳んで広さの無い物があれば closed（送っても見えない）
+export interface SeenThrough {
+  seen: Rect
+  lost: Rect | null
+}
+export function seenThrough(boxes: readonly [Rect, ...Rect[]]): SeenThrough | "closed" {
+  if (boxes.some(noArea)) return "closed"
+  let seen = boxes[boxes.length - 1] as Rect
+  for (let i = boxes.length - 2; i >= 0; i--) {
+    const box = boxes[i] as Rect
+    const both = intersectRect(box, seen)
+    if (noArea(both)) return { seen, lost: box }
+    seen = both
+  }
+  return { seen, lost: null }
+}
+
+// 見える所 seen の外にある四角 rect が、どの縁の向こうか（lost は、中の並びごと外へ出た四角。無ければ rect の上の辺で見る。外でなければ null）と、縁からの遠さ
+export type Edge = "top" | "bottom" | "left" | "right"
+export function edgeOut(rect: Rect, { seen, lost }: SeenThrough): { edge: Edge; distance: number } | null {
+  const at = lost ?? { ...rect, h: 0 }
+  const over: Record<Edge, number> = {
+    top: seen.y - (at.y + at.h),
+    bottom: at.y - (seen.y + seen.h),
+    left: seen.x - (at.x + at.w),
+    right: at.x - (seen.x + seen.w),
+  }
+  const edges: readonly Edge[] = ["top", "bottom", "left", "right"]
+  const edge = edges.find(e => (lost ? over[e] >= 0 : over[e] > 0))
+  return edge === undefined ? null : { edge, distance: over[edge] }
+}
 
 // 四角 rect の物を、見える所 seen で切る clip-path（辺の外に描く線は、見える所の中なら OUTLINE まで見せる）
 const OUTLINE = 8

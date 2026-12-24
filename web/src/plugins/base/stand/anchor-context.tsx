@@ -44,6 +44,7 @@ import {
 } from "./anchor-table"
 import { type AnchorText, heldText, NO_SPAN } from "./anchor-text"
 import type { BirdContent } from "./bird-range"
+import { newGatheredPointers } from "./gathered-pointers"
 import { glidePan } from "./glide-pan"
 import { useClearRevealRequest, useRevealRequest } from "./reveal-request"
 import { revealAround, useRevealable } from "./revealable"
@@ -68,11 +69,12 @@ export function AnchorsProvider({
   children: ReactNode
 }) {
   const anchors = useMemo(newAnchors, [])
+  const gathered = useMemo(newGatheredPointers, [])
   const [layer, setLayer] = useState<HTMLDivElement | null>(null)
   const { stage, screen } = place
   const value = useMemo(
-    () => ({ place: { stage, screen }, frame, anchors, layer, setLayer }),
-    [stage, screen, frame, anchors, layer],
+    () => ({ place: { stage, screen }, frame, anchors, gathered, layer, setLayer }),
+    [stage, screen, frame, anchors, gathered, layer],
   )
   return (
     <Context.Provider value={value}>

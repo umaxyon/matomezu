@@ -120,7 +120,8 @@ const same = (a: Measured | null, b: Measured | null): Measured | null =>
   a &&
   b &&
   sameRect(a.rect, b.rect) &&
-  sameRect(a.clip, b.clip) &&
+  sameRect(a.clip?.seen ?? null, b.clip?.seen ?? null) &&
+  sameRect(a.clip?.lost ?? null, b.clip?.lost ?? null) &&
   samePath(a.path, b.path) &&
   a.area.w === b.area.w &&
   a.area.h === b.area.h
