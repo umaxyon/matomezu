@@ -1,6 +1,7 @@
 // 文字枠の字を置く所と、文字枠を文字に寄せる大きさ: 幅と折り返しは base の文字計算（フォントのデータ。文字の装飾を読み、太字は太字の幅）で出し、ブラウザには測らせない。
 // 箱（box）のある文字枠は、字を枠の端から textBoxInset だけ内側に置く
 
+import type { Rect } from "../../../plugin-api"
 import { parseRich, type RichLine, richWidth, wrapRich } from "../../base"
 import type { TextBox } from "./props"
 
@@ -22,9 +23,10 @@ export const EMPTY_TEXT_WIDTH = 12
 export interface TextLook {
   fontSize?: number
   box?: TextBox
+  pad?: number // 箱の余白（px）
 }
 
-// 箱の余白と角丸の丸みの、大きさ（box の pad）が書かれていないときの値（字の大きさに対する倍率）
+// 箱の余白と角丸の丸みの、大きさ（pad）が書かれていないときの値（字の大きさに対する倍率）
 const BOX_PAD = 0.5
 // 書ける余白（px）の上限（いちばん大きい字の、書かれていないときの余白）
 export const MAX_BOX_PAD = MAX_FONT_SIZE * BOX_PAD
@@ -34,10 +36,17 @@ const boxStrokeWidth = (box: TextBox): number => (box.stroke === NO_OUTLINE ? 0 
 
 // 箱の余白（角丸の丸みも同じ）
 export const textBoxPad = (look: TextLook): number =>
-  look.box ? (look.box.pad ?? (look.fontSize ?? DEFAULT_FONT_SIZE) * BOX_PAD) : 0
+  look.box ? (look.pad ?? (look.fontSize ?? DEFAULT_FONT_SIZE) * BOX_PAD) : 0
 
 // 字を置く所の、文字枠の端からの空き（箱が無ければ 0。箱は余白と枠の太さ）。描く・書く・寄せる・折り返しを測る所が使う
 export const textBoxInset = (look: TextLook): number => (look.box ? textBoxPad(look) + boxStrokeWidth(look.box) : 0)
+
+// 字の置き方が look の文字枠 rect を to に変えても、字が紙の上で動かない枠: 空き（textBoxInset）の差だけ、四方へ同じに広げるか縮める（真ん中が動かないので、回した枠でも同じ）。
+// 余白だけで埋まっている枠を縮めれば、幅と高さは 0 以下にもなる
+export function insetRect(rect: Rect, look: TextLook, to: TextLook): Rect {
+  const by = textBoxInset(to) - textBoxInset(look)
+  return { x: rect.x - by, y: rect.y - by, w: rect.w + 2 * by, h: rect.h + 2 * by }
+}
 
 // 文字の右にカーソルの分だけ足す幅（px）
 const CARET = 2
