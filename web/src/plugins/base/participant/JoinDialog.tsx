@@ -116,15 +116,16 @@ function JoinForm({ participant, onClose }: { participant: string; onClose: () =
             name: target.name,
           })}
         </p>
-        <p className={styles.paletteName}>
-          {t(
-            discardable
-              ? "Taking over keeps its name, bird and palette. Discarding removes it and starts a new one."
-              : "Taking over keeps its name, bird and palette.",
-          )}
-        </p>
+        <p className={styles.paletteName}>{t("Taking over keeps its name, bird and palette.")}</p>
         {/* 引き継がずに入り直すと、前のワークルーム自身のワーカーブックが完全に消える */}
-        {discardable ? <OwnBookContentsView room={target.id} className={styles.paletteName} /> : null}
+        {discardable && (
+          <div>
+            <p className={styles.paletteName}>
+              {t("Discarding deletes the previous workroom and starts a new one. This cannot be undone.")}
+            </p>
+            <OwnBookContentsView room={target.id} className={styles.paletteName} />
+          </div>
+        )}
         <div className={styles.buttons}>
           <ActionButton onClick={() => setConfirming(undefined)}>{t("Back")}</ActionButton>
           {discardable && (

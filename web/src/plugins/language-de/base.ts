@@ -841,8 +841,8 @@ export const DE_BASE = {
   "@matomezu/base:Take over {name}?": "{name} übernehmen?",
   "@matomezu/base:Take over {name}, or discard it and start new?": "{name} übernehmen oder verwerfen und neu beginnen?",
   "@matomezu/base:A quiet participant has this name": "Ein Raum mit diesem Namen kann übernommen werden",
-  "@matomezu/base:Taking over keeps its name, bird and palette. Discarding removes it and starts a new one.":
-    "Bei der Übernahme bleiben Name, Vogel und Palette erhalten. Beim Verwerfen wird er entfernt und ein neuer begonnen.",
+  "@matomezu/base:Discarding deletes the previous workroom and starts a new one. This cannot be undone.":
+    "Beim Verwerfen wird der vorherige Arbeitsraum gelöscht und ein neuer begonnen. Das kann nicht rückgängig gemacht werden.",
   "@matomezu/base:{name} to be removed: {n}": "{name} werden entfernt: {n}",
   "@matomezu/base:Pages to be removed: {n}": "Seiten, die entfernt werden: {n}",
   "@matomezu/base:Removed counts separator": "  ",

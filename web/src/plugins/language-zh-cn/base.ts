@@ -765,8 +765,8 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Take over {name}?": "接管 {name}？",
   "@matomezu/base:Take over {name}, or discard it and start new?": "接管 {name}，还是丢弃并重新开始？",
   "@matomezu/base:A quiet participant has this name": "可以接管同名的工作室",
-  "@matomezu/base:Taking over keeps its name, bird and palette. Discarding removes it and starts a new one.":
-    "接管会保留其名称、鸟和调色板。丢弃则会将其移除并重新开始。",
+  "@matomezu/base:Discarding deletes the previous workroom and starts a new one. This cannot be undone.":
+    "丢弃则会删除之前的工作室并重新开始。此操作无法撤销。",
   "@matomezu/base:{name} to be removed: {n}": "将被移除的 {name}：{n}",
   "@matomezu/base:Pages to be removed: {n}": "将被移除的页面：{n}",
   "@matomezu/base:Removed counts separator": "  ",
