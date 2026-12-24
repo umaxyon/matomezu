@@ -133,19 +133,19 @@ func (h desktopHooks) carryMoved(in grokdesktop.Input) {
 	h.hold(session, talk.Carried)
 }
 
-// watchDue は、会話 session の AI に、起こす知らせの watch を動かすよう伝える文（要らなければ空）
-func (h desktopHooks) watchDue(session string) string {
-	if !askWatchDue(session, h.api(aiwire.WatchDuePath)).Due {
+// watchDue は、会話 session の AI に、起こす知らせの watch を動かすよう伝える文（要らなければ空）。talked は、利用者が話しかけたターンの始まりか
+func (h desktopHooks) watchDue(session string, talked bool) string {
+	if !askWatchDue(session, talked, h.api(aiwire.WatchDuePath)).Due {
 		return ""
 	}
 	return startWatchText(grokdesktop.WatchCommand, grokdesktop.WatchHow)
 }
 
-func askWatchDue(session string, api hookAPI) (due aiwire.WatchDue) {
+func askWatchDue(session string, talked bool, api hookAPI) (due aiwire.WatchDue) {
 	if api == nil || session == "" {
 		return due
 	}
-	body, _ := json.Marshal(map[string]string{"sessionId": session})
+	body, _ := json.Marshal(map[string]any{"sessionId": session, "talked": talked})
 	if got, err := api(body); err != nil || json.Unmarshal(got, &due) != nil {
 		return aiwire.WatchDue{}
 	}
@@ -169,7 +169,7 @@ func (h desktopHooks) prompt(in grokdesktop.Input) []byte {
 	_ = json.Unmarshal([]byte(out.String()), &split)
 	h.hold(session, split.Joined)
 	h.hold(session, split.ForAI)
-	h.hold(session, h.watchDue(session))
+	h.hold(session, h.watchDue(session, true))
 	return grokdesktop.Inject(h.take(session))
 }
 
@@ -198,7 +198,7 @@ func (h desktopHooks) postTool(in grokdesktop.Input) []byte {
 	h.carryMoved(in)
 	if in.ParentOfTool(h.known) == "" {
 		sendContextUse(h.input("PostToolUse", in), grokContextUse, h.api("api/ai/context-use"))
-		h.hold(session, h.watchDue(session))
+		h.hold(session, h.watchDue(session, false))
 	}
 	return grokdesktop.Inject(h.take(session))
 }
@@ -268,7 +268,7 @@ func (grokDesktopWatchCmd) Run() error {
 	if session == "" {
 		return errors.New("only the AI in the Grok Build app can run this command: the conversation is not known here")
 	}
-	if askWatchDue(session, runningAPI(aiwire.WatchDuePath)).Reaches {
+	if askWatchDue(session, false, runningAPI(aiwire.WatchDuePath)).Reaches {
 		fmt.Println(watchRunningText)
 		return nil
 	}

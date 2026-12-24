@@ -262,3 +262,23 @@ func TestDesktopMovedConversationAsksToBeCarried(t *testing.T) {
 		t.Errorf("asked = %s", got)
 	}
 }
+
+// 起こす知らせの watch を動かすよう伝えるかを訊くとき、利用者が話しかけたターンの始まりだけ talked を添える
+func TestDesktopWatchDueTellsWhetherTheUserTalked(t *testing.T) {
+	var asked []string
+	h := testDesktopHooks(t, nil)
+	h.api = func(path string) hookAPI {
+		return func(body []byte) ([]byte, error) {
+			if path == aiwire.WatchDuePath {
+				asked = append(asked, string(body))
+			}
+			return []byte("{}"), nil
+		}
+	}
+	in := grokdesktop.Input{ConversationID: "C", ToolName: "Shell"}
+	h.prompt(in)
+	h.postTool(in)
+	if got := strings.Join(asked, " "); got != `{"sessionId":"C","talked":true} {"sessionId":"C","talked":false}` {
+		t.Errorf("asked = %s", got)
+	}
+}
