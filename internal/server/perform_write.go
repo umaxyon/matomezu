@@ -276,6 +276,9 @@ func (h *Hub) applyWrites(plan *writePlan, out engine.Output, p Perform, by, act
 			fmt.Fprintln(os.Stderr, stamp(), "engine: could not decide what visitor windows are shown:", err)
 		}
 	}
+	if len(flipped) > 0 {
+		h.visitorAssets = nil // 隠しページになったページだけが指すアセットを、ビジターに返さない（visitor.go）
+	}
 	for _, e := range plan.batch.Entries {
 		if e.Folder == "" {
 			delete(h.places, e.ID)

@@ -619,6 +619,52 @@ func TestAVisitorDoesNotGetTheImageOfATrashedPage(t *testing.T) {
 	}
 }
 
+// 隠しページにしたページだけが指す画像は、隠す前にビジターに返した物でも、ビジターに返さない。隠しページでなくせば、また返す
+func TestAVisitorDoesNotGetTheImageOfAPageMadeHidden(t *testing.T) {
+	t.Parallel()
+	_, h := joinWorld(t, joinStore(t))
+	put, err := h.ImportAsset(rasterBytes(t, "png", 6, 3))
+	if err != nil {
+		t.Fatal(err)
+	}
+	args, _ := json.Marshal(map[string]any{"folder": imagesFolder(t, h), "type": "@matomezu/image:image", "title": "a", "fields": map[string]any{"asset": put.Asset, "width": put.Width, "height": put.Height}})
+	out, err := h.Perform(performOne("@matomezu/base:page-create", args, nil))
+	if err != nil || !out.OK {
+		t.Fatalf("page-create: %v %+v", err, out)
+	}
+	var made struct{ Page string }
+	if err := json.Unmarshal(out.Result, &made); err != nil {
+		t.Fatal(err)
+	}
+	sees := func(when string, want bool) {
+		t.Helper()
+		if seen, err := h.VisitorSeesAsset(put.Asset); err != nil || seen != want {
+			t.Fatalf("%s, a visitor sees the image = %v, %v; want %v", when, seen, err, want)
+		}
+	}
+	write := func(hidden bool) {
+		t.Helper()
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		old := h.pages[made.Page]
+		var body map[string]any
+		if err := json.Unmarshal(old.body, &body); err != nil {
+			t.Fatal(err)
+		}
+		delete(body, "hidden")
+		if hidden {
+			body["hidden"] = true
+		}
+		next, _ := json.Marshal(body)
+		h.applyWrites(&writePlan{pages: []rowPut{{id: made.Page, body: next, version: old.version + 1}}, quiet: true}, engine.Output{}, Perform{}, "", "")
+	}
+	sees("before hiding", true)
+	write(true)
+	sees("after hiding", false)
+	write(false)
+	sees("after showing it again", true)
+}
+
 // ビジターの窓には、見せると名乗った種類のアノテーション（伝言・マーク）だけを渡す（読み物も、アノテーションの知らせも）
 func TestAVisitorSeesOnlyTheAnnotationsShownToVisitors(t *testing.T) {
 	t.Parallel()
