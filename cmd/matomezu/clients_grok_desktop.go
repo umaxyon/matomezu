@@ -31,7 +31,7 @@ type grokDesktopMCPCmd struct{}
 func (grokDesktopMCPCmd) Run() error {
 	c := mcpCmd{
 		ai:       grokprogram.Title,
-		callArg:  mcp.CallArg{Name: grokdesktop.CallArg, Missing: grokdesktop.CallArgMissing, Hint: grokdesktop.CallArgHint},
+		callArg:  mcp.CallArg{Name: grokdesktop.CallArg, Missing: grokdesktop.CallArgMissing, Shown: true},
 		sessions: true, CallSession: true, AiUi: "desktop",
 	}
 	c.metaOwn = grokdesktop.CallOwn
@@ -43,6 +43,7 @@ type grokDesktopHookCmd struct {
 	Prompt       grokDesktopPromptCmd       `cmd:"" help:"beforeSubmitPrompt: tell matomezu the user talked."`
 	PreTool      grokDesktopPreToolCmd      `cmd:"" name:"pre-tool" help:"preToolUse: write the conversation into matomezu's calls, and look at the worktree of an edit."`
 	PostTool     grokDesktopPostToolCmd     `cmd:"" name:"post-tool" help:"postToolUse: hand the AI the texts that wait for it."`
+	PreCompact   grokDesktopPreCompactCmd   `cmd:"" name:"pre-compact" help:"preCompact: tell matomezu the conversation is compacted."`
 	Stop         grokDesktopStopCmd         `cmd:"" help:"stop: tell matomezu the turn ended, and keep it going when texts wait for the AI."`
 }
 
@@ -96,7 +97,7 @@ func (h desktopHooks) watchDue(session string) string {
 	if !askWatchDue(session, h.api(aiwire.WatchDuePath)).Due {
 		return ""
 	}
-	return aiwire.StartWatchText(grokdesktop.WatchCommand, grokdesktop.WatchHow)
+	return startWatchText(grokdesktop.WatchCommand, grokdesktop.WatchHow)
 }
 
 func askWatchDue(session string, api hookAPI) (due aiwire.WatchDue) {
@@ -158,6 +159,12 @@ func (h desktopHooks) postTool(in grokdesktop.Input) []byte {
 	return grokdesktop.Inject(h.take(session))
 }
 
+// preCompact は、会話のコンパクトの前のフックで常駐に知らせ、参加を伝える文を書き留める（アプリにコンパクトのあとのフックは無い。文は次のツールのあとかターンの終わりに渡る）
+func (h desktopHooks) preCompact(in grokdesktop.Input) []byte {
+	h.hold(in.ConversationID, compacted(in.ConversationID, grokprogram.JoinedMax, h.api("api/ai/compacted")))
+	return nil
+}
+
 // stop は、ターンの終わりのフックの答え。続けさせてよい終わりに、AI に渡していない文か、AI がする事が残っていれば、1 度だけターンを続けさせる
 func (h desktopHooks) stop(in grokdesktop.Input) []byte {
 	hook := h.input("Stop", in)
@@ -201,6 +208,10 @@ type grokDesktopPostToolCmd struct{}
 
 func (grokDesktopPostToolCmd) Run() error { return answerDesktopHook(nil, desktopHooks.postTool) }
 
+type grokDesktopPreCompactCmd struct{}
+
+func (grokDesktopPreCompactCmd) Run() error { return answerDesktopHook(nil, desktopHooks.preCompact) }
+
 type grokDesktopStopCmd struct{}
 
 func (grokDesktopStopCmd) Run() error { return answerDesktopHook(nil, desktopHooks.stop) }
@@ -214,7 +225,7 @@ func (grokDesktopWatchCmd) Run() error {
 		return errors.New("only the AI in the Grok Build app can run this command: the conversation is not known here")
 	}
 	if askWatchDue(session, runningAPI(aiwire.WatchDuePath)).Reaches {
-		fmt.Println(aiwire.WatchRunningText)
+		fmt.Println(watchRunningText)
 		return nil
 	}
 	d := &wakingDeliverer{out: os.Stdout, most: grokdesktop.WatchMost}
@@ -231,7 +242,7 @@ type wakingDeliverer struct {
 func (d *wakingDeliverer) deliver(aiwire.WakeOut) string {
 	line := aiwire.WakeCallText
 	if d.woken+1 >= d.most {
-		line += " " + aiwire.WatchEndsText
+		line += " " + watchEndsText
 	}
 	if _, err := fmt.Fprintln(d.out, line); err != nil {
 		return aiwire.WakeFailed

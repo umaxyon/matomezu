@@ -66,18 +66,30 @@ func (a *aiApp) put(out io.Writer, installedOnly bool, command string, yes func(
 }
 
 // takeOut は、アプリから部品を消し、利用者に伝える文を返す（消す物が無ければ空）
-func (a *aiApp) takeOut() []string {
+func (a *aiApp) takeOut() (string, error) {
 	if a == nil {
-		return nil
+		return "", nil
 	}
 	removed, err := a.remove()
 	if err != nil {
-		return []string{fmt.Sprintf("matomezu could not be removed from %s: %v", a.title, err)}
+		return "", fmt.Errorf("matomezu could not be removed from %s: %w", a.title, err)
 	}
 	if !removed {
+		return "", nil
+	}
+	return fmt.Sprintf("matomezu is removed from %s. Close the app and open it again to apply the change.", a.title), nil
+}
+
+// afterRemove は、端末のプログラムのプラグインを外したあとにアプリからも消し、利用者に伝える文を返す（消せなければその訳）
+func (a *aiApp) afterRemove() []string {
+	text, err := a.takeOut()
+	if err != nil {
+		text = err.Error()
+	}
+	if text == "" {
 		return nil
 	}
-	return []string{fmt.Sprintf("matomezu is removed from %s. Close the app and open it again to apply the change.", a.title)}
+	return []string{text}
 }
 
 // installWithApp は、端末のプログラムと、そのデスクトップアプリ app のうち、在る物に部品を入れる（片方を断っても、もう片方は入れる）。

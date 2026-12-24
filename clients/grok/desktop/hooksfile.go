@@ -21,6 +21,7 @@ var hookLines = []struct{ event, arg string }{
 	{"beforeSubmitPrompt", "prompt"},
 	{"preToolUse", "pre-tool"},
 	{"postToolUse", "post-tool"},
+	{"preCompact", "pre-compact"},
 	{"stop", "stop"},
 }
 

@@ -24,7 +24,8 @@ const AllowTools = "matomezu-app:*"
 const AllowText = "The app may stop to ask before matomezu's calls; while it asks, a notice cannot wake the conversation. " +
 	"To let them run without asking, open Settings > Agents in the app and add these to its allowlists:\n" +
 	"  commands:  " + WatchCommand + "\n" +
-	"  MCP tools: " + AllowTools
+	"  MCP tools: " + AllowTools + "\n" +
+	"If you keep these lists in ~/.cursor/permissions.json, add them there instead: the app does not use its own lists then."
 
 // App は、利用者のホームフォルダ Home に入った Grok Build のアプリ
 type App struct{ Home string }

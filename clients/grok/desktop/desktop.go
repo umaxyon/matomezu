@@ -40,9 +40,6 @@ const CallArg = "matomezu_call"
 // CallArgMissing は、会話の書き足されていない呼び出しに返す文
 const CallArgMissing = "matomezu cannot tell which conversation this call comes from, because its hook did not run in the Grok Build app. Ask the user to do this: 1. Run `matomezu plugin install grok` in a terminal. 2. Close the Grok Build app and open it again."
 
-// CallArgHint は、ツールの入力の形に出す CallArg の説明（この引数のある呼び出しだけを、フックが書き換える）
-const CallArgHint = "Always give {}. A matomezu hook fills it in."
-
 // mcpTool は、フックに来る MCP のツールの名前の頭（どのサーバーの物かは来ない）
 const mcpTool = "MCP:"
 
