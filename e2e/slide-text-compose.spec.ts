@@ -71,3 +71,73 @@ test("箱のある文字枠は変換中も幅が広がり、折り返してい�
   await expect.poll(async () => (await sizeOf(page, "wrapped")).h).toBeGreaterThan(wrapped.h + 50)
   expect((await sizeOf(page, "wrapped")).w).toBe(wrapped.w)
 })
+
+test("変換中に文の中を押しても、書いた字と編集が残って枠が字に合う。ドラッグとダブルクリックのあとの変換でも合い、外を押すと決まる", {
+  tag: "@chromium",
+}, async ({ page }) => {
+  await openFirstBook(page)
+  await pickFooterMenuTool(page, "文字枠")
+  const at = await onPaper(page, 80, 400)
+  await page.mouse.click(at.x, at.y)
+  const text = editor(page)
+  // 枠の幅と字の幅が合っているか（はみ出しも、余りも無い）
+  const fits = () =>
+    text.evaluate(el => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      const zoom = el.getBoundingClientRect().width / el.clientWidth
+      const spare = el.clientWidth - range.getBoundingClientRect().width / zoom
+      return spare > -1 && spare < 6
+    })
+  const inText = async (rate: number) => {
+    const box = (await text.boundingBox())!
+    return { x: box.x + box.width * rate, y: box.y + box.height / 2 }
+  }
+  await page.keyboard.insertText("日本語の文字")
+  await imeCompose(page, "へんかん")
+  await expect(text).toHaveText("日本語の文字へんかん")
+  await expect.poll(fits).toBe(true)
+
+  const middle = await inText(0.25)
+  await page.mouse.click(middle.x, middle.y)
+  await expect(text).toBeFocused()
+  await expect(text).toHaveText("日本語の文字へんかん")
+  await expect.poll(fits).toBe(true)
+  // CDP の変換は、OS の日本語入力と違って押しても確定しないので、同じ字で確定してから押し直す
+  await page.keyboard.insertText("へんかん")
+  await page.mouse.click(middle.x, middle.y)
+  await expect(text).toBeFocused()
+  await imeCompose(page, "なか")
+  await expect(text).toHaveText(/^日.*なか.*へんかん$/)
+  await expect.poll(fits).toBe(true)
+  await page.keyboard.insertText("中")
+  await expect.poll(fits).toBe(true)
+
+  const from = await inText(0.02)
+  const to = await inText(0.5)
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(to.x, to.y, { steps: 6 })
+  await page.mouse.up()
+  await expect(text).toBeFocused()
+  await imeCompose(page, "え")
+  await expect(text).toHaveText(/^え.*へんかん$/)
+  await expect.poll(fits).toBe(true)
+  await page.keyboard.insertText("絵")
+
+  const word = await inText(0.7)
+  await page.mouse.dblclick(word.x, word.y)
+  await expect(text).toBeFocused()
+  await imeCompose(page, "ご")
+  await expect.poll(fits).toBe(true)
+  const written = (await text.textContent())!
+  const wide = (await text.boundingBox())!.width
+
+  const outside = await onPaper(page, 700, 500)
+  await page.mouse.click(outside.x, outside.y)
+  await expect(text).toHaveCount(0)
+  // 変換中のまま外を押しても、書いていた字が残り、枠もその字に合う
+  const placed = page.locator("[data-item]").filter({ hasText: written })
+  await expect(placed).toHaveCount(1)
+  expect(Math.abs((await placed.boundingBox())!.width - wide)).toBeLessThan(2)
+})

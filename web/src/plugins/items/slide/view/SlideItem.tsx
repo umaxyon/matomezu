@@ -35,7 +35,7 @@ import styles from "./SlideLayer.module.css"
 export interface SlideItemEdit {
   editing: boolean
   found: SearchLit // 検索の当たりの光り方
-  // 書き換えを決める。text は書いた文字、grown は書いている間に文字に合わせた枠（変えなかったら null）。やめるのはコマンド（Escape）
+  // 書き換えを決める。text は書いた文字、grown は文字に合わせた枠（枠が変わらなければ null）。やめるのはコマンド（Escape）
   onCommit: (text: string, grown: Rect | null) => void
 }
 
@@ -65,12 +65,7 @@ export function SlideItem({ shape, zoom, edit }: { shape: PlacedShape; zoom: num
       found={edit?.found}
     >
       {edit && editing && rule !== NOT_TEXT_ITEM ? (
-        <TextEditor
-          shape={shape as TextShape}
-          rule={rule}
-          onGrow={setGrown}
-          onCommit={text => edit.onCommit(text, grown)}
-        />
+        <TextEditor shape={shape as TextShape} rule={rule} onGrow={setGrown} onCommit={edit.onCommit} />
       ) : edit && editing && lineRule !== NOT_TEXT_ITEM ? (
         <>
           {View && (
@@ -105,7 +100,7 @@ function TextEditor({
   shape: TextShape
   rule: TextItemRule
   onGrow: (rect: Rect) => void
-  onCommit: (text: string) => void
+  onCommit: SlideItemEdit["onCommit"]
 }) {
   const catalog = useCoreCatalog()
   const props = shape.props
@@ -127,6 +122,8 @@ function TextEditor({
   const rotation = rotationOf(shape)
   const base = useRef<Rect>({ x: shape.x, y: shape.y, w: shape.w ?? 0, h: shape.h ?? 0 })
   const first = useRef(props.text ?? "")
+  // 確定した最新の字。変換中に焦点が外れると、変換の終わりのすぐあと、描き直す前に決めるので、描いたときの text では足りない
+  const latest = useRef(props.text)
   const last = useRef<{ w: number; h: number }>({ w: base.current.w, h: base.current.h })
   const size = look.fontSize ?? DEFAULT_FONT_SIZE
   const style = {
@@ -137,12 +134,17 @@ function TextEditor({
     textAlign: props.align ?? "left",
     whiteSpace: wraps === true ? ("pre-wrap" as const) : ("pre" as const),
   }
-  const shown = composing === NOT_COMPOSING ? text : composing
-  // 今の字に寄せた枠の大きさ（文字を変えるまでと、折り返す枠かを測る前は、始めの大きさ）
-  const fit =
-    wraps === null || shown === first.current
+  // 字 written に寄せた枠の大きさ（文字を変えるまでと、折り返す枠かを測る前は、始めの大きさ）
+  const fitOf = (written: string) =>
+    wraps === null || written === first.current
       ? { w: base.current.w, h: base.current.h }
-      : textFitSize(shown, look, wraps ? base.current.w : null)
+      : textFitSize(written, look, wraps ? base.current.w : null)
+  const fit = fitOf(composing === NOT_COMPOSING ? text : composing)
+  const commit = () => {
+    const size = fitOf(latest.current)
+    const same = size.w === base.current.w && size.h === base.current.h
+    onCommit(latest.current, same ? null : fittedRect(base.current, rotation, size))
+  }
   // biome-ignore lint/correctness/useExhaustiveDependencies: 寄せた大きさが変わったときと、折り返す枠かが決まったときに寄せる
   useLayoutEffect(() => {
     if (wraps === null) {
@@ -177,10 +179,13 @@ function TextEditor({
         value={text}
         style={style}
         data={{ "data-key-scope": SLIDE_TEXT_KEY_SCOPE.id }}
-        onChange={setText}
+        onChange={next => {
+          latest.current = next
+          setText(next)
+        }}
         onCompose={setComposing}
         onBlur={() => {
-          if (!ended.current) onCommit(text)
+          if (!ended.current) commit()
         }}
       />
     </>
