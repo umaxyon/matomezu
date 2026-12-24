@@ -32,17 +32,13 @@ export const PT_BR_MODEL_TRIAL = {
   "@matomezu/model-trial:It got through the basic flow": "Concluiu o fluxo básico",
   "@matomezu/model-trial:It got through, but stumbled in places": "Concluiu, mas com tropeços",
   "@matomezu/model-trial:This model is not advised": "Este modelo não é recomendado",
-  "@matomezu/model-trial:The trial was cut short, so there is no score":
-    "O teste foi interrompido, por isso não há pontuação",
   "@matomezu/model-trial:The AI got other work, so the trial ended without answering for you":
     "A IA recebeu outro trabalho, por isso o teste terminou sem responder por você",
   "@matomezu/model-trial:The trial could not stop. Try again in a moment.":
     "Não foi possível parar o teste. Tente novamente em instantes.",
   "@matomezu/model-trial:The model or effort changed during the trial, so it cannot tell whose score it is":
     "O modelo ou o effort mudou durante o teste, por isso não dá para saber de quem é a pontuação",
-  "@matomezu/model-trial:You stopped the trial": "Você interrompeu o teste",
-  "@matomezu/model-trial:The window that ran the trial was closed or reloaded":
-    "A janela que conduzia o teste foi fechada ou recarregada",
+  "@matomezu/model-trial:{name}: ended without a score": "{name}: terminou sem pontuação",
   "@matomezu/model-trial:The AI left the workroom": "A IA saiu da sala de trabalho",
   "@matomezu/model-trial:The AI stopped or did not answer (it may wait for a permission, have reached its usage limit, or need a restart)":
     "A IA parou ou não respondeu (pode estar esperando uma permissão, ter atingido o limite de uso ou precisar ser reiniciada)",
@@ -80,7 +76,6 @@ export const PT_BR_MODEL_TRIAL = {
   "@matomezu/model-trial:Start the trial?": "Iniciar o teste?",
   "@matomezu/model-trial:It takes about 1 to 3 minutes, longer if the AI gets stuck, and uses the usage limit of this AI. The screen answers questions and gives the OK in your place. When it ends, this AI is asked to clear its conversation. Keep this window open.":
     "Leva de 1 a 3 minutos, ou mais se a IA travar, e consome o limite de uso desta IA. A tela responde às perguntas e dá o OK no seu lugar. No fim, a IA é solicitada a limpar a conversa. Mantenha esta janela aberta.",
-  "@matomezu/model-trial:Cancel": "Cancelar",
   "@matomezu/model-trial:Start": "Iniciar",
   "@matomezu/model-trial:On trial ({at} / {all}): {item}": "Em teste ({at} / {all}): {item}",
   "@matomezu/model-trial:You can close this dialog and the trial goes on. Keep the window open.":

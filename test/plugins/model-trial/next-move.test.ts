@@ -42,6 +42,7 @@ const sight = (more: Partial<TrialSight> = {}, seconds = 11): TrialSight => ({
   now: START + seconds * 1000,
   here: true,
   blocked: false,
+  replied: false,
   running: { model: "haiku" },
   quietSince: START,
   completed: false,
@@ -111,9 +112,12 @@ test("止まったら 1 度催促し、時間が過ぎたら次へ進む。2 つ
   expect(nextMove(asked("record", nudged, { question: { askedAt: at(1) } }), sight({}, 200))).toEqual({ kind: "end" })
   // 課題は長く待つ
   expect(nextMove(asked("revision"), sight({}, 101))).toEqual({ kind: "wait" })
-  // AI の側で止まっているか、1 度も呼び出しが無ければ、点を付けない
+  // AI の側で止まっているか、呼び出しも返答も無ければ、点を付けない
   for (const more of [{ blocked: true }, { calls: [] }])
     expect(nextMove(asked("record", nudged), sight(more, 200))).toEqual({ kind: "end", interrupted: "environment" })
+  // 返答だけがあるなら、AI が使えなかったので、ほかのできなかった項目と同じに進める
+  const talked = sight({ calls: [], replied: true }, 200)
+  expect(nextMove(asked("record", nudged), talked)).toEqual({ kind: "ask", item: "close" })
 })
 
 test("始めてすぐは今のモデルに合わせ、2 つ目の項目を頼んだあとに替わったら中断にする", () => {

@@ -13,13 +13,13 @@ import {
   useTendRecords,
   useUpdatePluginState,
 } from "../../plugin-api/ui"
-import { NO_EFFORT, NO_MODEL, NO_OCCUPANT } from "../base"
+import { NO_CONTEXT_USE, NO_EFFORT, NO_MODEL, NO_OCCUPANT } from "../base"
 import { useRecordAnnotationsOf, useWindowOnlyWrites, useWorkroomRows } from "../base/ui"
 import type { ArgsOfTrialEnd } from "./actions"
 import { refusalsOf } from "./grade"
 import { kit } from "./kit"
 import { type NextMove, nextMove, openSheetsOf, type TrialSight } from "./next-move"
-import { RUNNING } from "./running"
+import { isShown, NOTHING_RUN, RUNNING } from "./running"
 import {
   answerSteps,
   cleanupSteps,
@@ -78,7 +78,8 @@ export function useStartTrial(): (
   return given => {
     const done = runBulk(prepareSteps(given))
     const started = done.ok ? (done.results.at(-1) as { trial?: string } | undefined)?.trial : undefined
-    if (started !== undefined) updateRunning(now => ({ trials: [...(now === NO_STATE ? [] : now.trials), started] }))
+    if (started !== undefined)
+      updateRunning(now => ({ trials: [...(now === NO_STATE ? [] : now.trials), started], unscored: [] }))
     return done
   }
 }
@@ -105,6 +106,26 @@ export function useEndTrial(trial: Trial): {
     finish: interrupted => runBulk(steps(interrupted)).ok,
     drop: interrupted => runBulk(steps(interrupted).slice(-1)).ok,
   }
+}
+
+// この窓が進める試験を終える手（useEndTrial と同じ）。点を付けずに終えたら、訳を次に試験を始めるまで残す
+function useEndUnscored(trial: Trial): ReturnType<typeof useEndTrial> {
+  const { finish, drop } = useEndTrial(trial)
+  const updateRunning = useUpdatePluginState(kit, RUNNING)
+  const rooms = useWorkroomRows()
+  const noting = (end: (interrupted?: Interrupted) => boolean) => (interrupted?: Interrupted) => {
+    const ended = end(interrupted)
+    if (ended && isShown(interrupted)) {
+      const name = rooms.find(r => r.room.id === trial.workroom)?.room.name ?? ""
+      const unscored = { trial: trial.id, name, project: trial.workflow?.project, interrupted }
+      updateRunning(now => {
+        const kept = now === NO_STATE ? NOTHING_RUN : now
+        return { ...kept, unscored: [...kept.unscored.filter(u => u.trial !== trial.id), unscored] }
+      })
+    }
+    return ended
+  }
+  return { finish: noting(finish), drop: noting(drop) }
 }
 
 // 試験を受けている参加者の、参加者リストの行（始めたときのワークルームに居なければ undefined）
@@ -172,7 +193,7 @@ function Running({ trial, tries }: { trial: Trial; tries: Map<string, Tried> }) 
   const calls = useRecordedCalls(trial.id)
   const notes = useRecordAnnotationsOf(TICKET, trial.ticket, "@matomezu/base:note")
   const occupant = useOccupantOf(trial)
-  const { finish, drop } = useEndTrial(trial)
+  const { finish, drop } = useEndUnscored(trial)
   const made = roomRecordsOf(trial, read)
   const sheet = openSheetsOf(trial, made)[0]
   const asked = sheet?.book
@@ -187,6 +208,17 @@ function Running({ trial, tries }: { trial: Trial; tries: Map<string, Tried> }) 
   useEffect(() => {
     quietSince.current = Date.now()
   }, [lastCall])
+
+  // 会話の量は返答のたびに変わり、AI のプログラムが API を呼べずに出す断りの文では変わらない
+  const contextUsed =
+    occupant === undefined || occupant.contextUse === NO_CONTEXT_USE ? undefined : occupant.contextUse.used
+  const usedAtStart = useRef(contextUsed)
+  const replied = useRef(false)
+  useEffect(() => {
+    if (contextUsed === undefined) return
+    if (usedAtStart.current === undefined) usedAtStart.current = contextUsed
+    else if (contextUsed !== usedAtStart.current) replied.current = true
+  }, [contextUsed])
 
   const sight = (): TrialSight => ({
     ...made,
@@ -206,6 +238,7 @@ function Running({ trial, tries }: { trial: Trial; tries: Map<string, Tried> }) 
         occupant.wake === "ended"),
     notes: notes.map(n => n.props as { readAt?: string }),
     calls,
+    replied: replied.current,
   })
   const run = (steps: readonly BulkStep[]) => {
     runBulk(steps)

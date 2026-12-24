@@ -232,7 +232,7 @@ export const TRIAL_END = kit.defineAction({
   id: "trial-end",
   title: "End a model trial",
   aiDescription:
-    "End the model trial named by on.record and keep its result (only the user). interrupted: why it ended without a score. clear: ask the AI on trial to have its conversation cleared. received: in a trial of a workflow, whether the AI read the ticket before it worked.",
+    "End the model trial named by on.record and keep its result (only the user). interrupted: why it ended without a score; no result is kept then. clear: ask the AI on trial to have its conversation cleared. received: in a trial of a workflow, whether the AI read the ticket before it worked.",
   target: TRIAL.id,
   userOnly: true,
   history: false,
@@ -246,7 +246,13 @@ export const TRIAL_END = kit.defineAction({
   ],
   run: (now, args, ctx) => {
     if (now === NO_RECORD) return { declined: "name the trial with on.record" }
-    const kept = now.workflow ? workflowResult(now, now.workflow, args, ctx) : modelResult(now, args, ctx)
+    // 点を付けずに終えた回は、残さない
+    const kept =
+      args.interrupted !== undefined
+        ? { result: {} }
+        : now.workflow
+          ? workflowResult(now, now.workflow, args, ctx)
+          : modelResult(now, args, ctx)
     const name = workroomNameIn(ctx, now.workroom)
     return {
       next: REMOVED,
@@ -292,7 +298,6 @@ function modelResult(trial: Trial, args: ArgsOfTrialEnd, ctx: EndContext) {
     endedAt: ctx.now,
     progress: trial.progress,
     refusals: args.refusals,
-    ...(args.interrupted === undefined ? {} : { interrupted: args.interrupted }),
   }
   const before = readAll(ctx, RESULT).find(r => sameRunning(r, trial))
   const record: TrialResult = {
@@ -323,7 +328,6 @@ function workflowResult(
     conditions,
     steps,
     received: args.received ?? "not-before",
-    ...(args.interrupted === undefined ? {} : { interrupted: args.interrupted }),
   }
   const before = readAll(ctx, WORKFLOW_RESULT).find(
     r => r.project === project && r.text === text && sameRunning(r, trial),
