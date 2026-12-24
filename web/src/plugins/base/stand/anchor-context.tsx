@@ -57,7 +57,7 @@ const Context = createContext<StandContext | null>(null)
 export const useStandContext = (): StandContext | null => useContext(Context)
 
 // ステージのビューが開いたブックのレイヤーを、スクリーンを描く所が道具を使うスクリーンとそのレイヤーを、ダイアログの枠がダイアログの中身とそのレイヤーを包む
-// （place は開いた所。ダイアログの枠は、自分の表示領域の要素 frame も渡す）
+// （place は開いた所。ダイアログの枠と道具を使うスクリーンは、中身を描く表示領域の要素 frame も渡す）
 export function AnchorsProvider({
   place,
   frame,
