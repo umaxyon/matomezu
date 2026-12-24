@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -442,14 +444,32 @@ func ToolNames() []string {
 	return names
 }
 
-// listTools は MCP 公開ツールの一覧。追加プラグインを足しても変わらない
-func listTools() []map[string]any {
+// listTools は MCP 公開ツールの一覧。追加プラグインを足しても変わらない。arg が Shown なら、どのツールの入力の形にも arg を必須で足す
+func listTools(arg CallArg) []map[string]any {
 	list := []map[string]any{}
 	for _, t := range tools {
 		// 印が無いと、AI のプログラムは何かを壊しうる物と見る（Codex は、読むだけの物でも使うたびに利用者に聞く）
-		list = append(list, map[string]any{"name": t.name, "description": t.description, "inputSchema": t.schema, "annotations": map[string]any{"readOnlyHint": t.readOnly}})
+		list = append(list, map[string]any{"name": t.name, "description": t.description, "inputSchema": withCallArg(t.schema, arg), "annotations": map[string]any{"readOnlyHint": t.readOnly}})
 	}
 	return list
+}
+
+// callArgHint は、ツールの入力の形に出す CallArg の説明
+const callArgHint = "Always give {}. A matomezu hook fills it in."
+
+// withCallArg は、入力の形 schema に、引数 arg を必須で足した写し（Shown でなければ schema のまま）
+func withCallArg(schema map[string]any, arg CallArg) map[string]any {
+	if !arg.Shown {
+		return schema
+	}
+	out, properties := maps.Clone(schema), map[string]any{}
+	if p, ok := schema["properties"].(map[string]any); ok {
+		properties = maps.Clone(p)
+	}
+	properties[arg.Name] = map[string]any{"type": "object", "description": callArgHint}
+	required, _ := schema["required"].([]string)
+	out["properties"], out["required"] = properties, append(slices.Clone(required), arg.Name)
+	return out
 }
 
 // callTool は MCP 公開ツールを呼び、AI に返す文と、matomezu の側の失敗か（isError にする）を返す。

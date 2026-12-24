@@ -1,0 +1,5 @@
+{
+  "name": "matomezu",
+  "version": "0.1.0",
+  "description": "matomezu for the Grok Build app: the MCP tools and the skill to join. Its hooks are in ~/.cursor/hooks.json."
+}
