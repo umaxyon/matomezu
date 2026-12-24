@@ -271,7 +271,7 @@ export type Drag =
       grip: Grip
       min: number | Size
       withContent: boolean // 角を引くと中身も拡大する（文字枠の文字と、拡大率を持つ形の拡大率）
-      keep: Keep // 角を引くとき: ratio は比を保つ形（スクラップ・拡大率を持つ形・字ごと拡大する文字枠と吹き出し）、square は楕円・長方形（Ctrl か Command で縦横をそろえられる）。across は上下の辺で真ん中の線を留める（矢印）
+      keep: Keep // 角を引くとき: ratio は比を保つ形（スクラップ・拡大率を持つ形）、sum は字ごと拡大する文字枠と吹き出し（比を保ち、幅と高さの和の倍率で変える）、square は楕円・長方形（Ctrl か Command で縦横をそろえられる）。across は上下の辺で真ん中の線を留める（矢印）
     }
   | { kind: "rotate"; pointer: number; item: string; start: Point; center: Point; rotation: number; rect: Rect }
   | { kind: "draw"; pointer: number; item: ItemId; start: Point }
@@ -358,10 +358,9 @@ export function dragOnPress(
         // 拡大率を持つ形の辺は枠を変える（中身を描く大きさが一番小さい大きさより小さくならないよう、base の slideMinOf の幅と高さで止める）
         min: gripMinOf(catalog, selected, press.grip),
         withContent: scalesText(catalog, selected.item) || selected.scale !== undefined,
-        keep:
-          stretchOf(catalog, selected.item, "slide") === "ratio" ||
-          selected.scale !== undefined ||
-          scalesText(catalog, selected.item)
+        keep: scalesText(catalog, selected.item)
+          ? "sum"
+          : stretchOf(catalog, selected.item, "slide") === "ratio" || selected.scale !== undefined
             ? "ratio"
             : selectionRuleOf(catalog, selected.item).grips === "height"
               ? "across"
