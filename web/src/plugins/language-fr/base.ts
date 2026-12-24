@@ -832,8 +832,8 @@ export const FR_BASE = {
   "@matomezu/base:Take over {name}, or discard it and start new?":
     "Reprendre {name}, ou l'abandonner et repartir à neuf ?",
   "@matomezu/base:A quiet participant has this name": "Une salle de ce nom peut être reprise",
-  "@matomezu/base:Taking over keeps its name, bird and palette. Discarding removes it and starts a new one.":
-    "La reprise garde son nom, son oiseau et sa palette. L'abandon la retire et en démarre une nouvelle.",
+  "@matomezu/base:Discarding deletes the previous workroom and starts a new one. This cannot be undone.":
+    "L'abandon supprime la salle précédente et en démarre une nouvelle. Cette action est irréversible.",
   "@matomezu/base:{name} to be removed: {n}": "{name} à retirer : {n}",
   "@matomezu/base:Pages to be removed: {n}": "Pages à retirer : {n}",
   "@matomezu/base:Removed counts separator": "  ",
