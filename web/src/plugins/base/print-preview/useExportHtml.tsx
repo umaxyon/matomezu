@@ -36,7 +36,7 @@ export function useExportHtml(): (printed: PreviewedEntry) => Promise<void> {
         tabs: t("Pages"),
       }
       const shownText = [title, ...tabs.map(tab => tab.title), ...Object.values(labels), "－＋0123456789%"].join("")
-      const captured = await captureOutput(output, url => instance.readFile(url), shownText)
+      const captured = await captureOutput(output, url => instance.readFile(url), instance.fontsCss, shownText)
       const script = viewerScript(exportViewer)
       const html = exportDocumentHtml({
         title,

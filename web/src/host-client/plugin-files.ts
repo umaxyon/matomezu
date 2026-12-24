@@ -7,6 +7,9 @@ const BUILTIN = /^@matomezu\/([a-z0-9-]+)$/
 // 追加プラグインの id（npm のパッケージ名の形。常駐の plugin.CheckID と同じ）
 const ADDED = /^(?:@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/
 
+// 追加プラグインの id の形か
+export const isAddedPluginId = (id: string): boolean => ADDED.test(id)
+
 // プラグインが配る JSON のファイルを読む関数（URL ごとに 1 度だけ読み、覚える。失敗は覚えない）
 export function pluginFileReader(
   url: (plugin: string, path: string) => string,
