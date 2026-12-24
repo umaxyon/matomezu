@@ -106,19 +106,13 @@ func (c pluginTarget) change(enabled bool) error {
 	var failures []error
 	for _, ai := range targets {
 		client, required := ai.plugin(), c.AI != ""
-		if app := appOf(ai); app != nil && app.installed() {
-			required = false
-			// アプリの部品には使う・使わないの切り替えが無いので、使わないなら外す
-			if !enabled {
-				text, err := app.takeOut()
-				if err != nil {
-					failures = append(failures, fmt.Errorf("%s: %w", client.program, err))
-				} else if text != "" {
-					fmt.Printf("%s: %s To use it there again: matomezu plugin install %s\n", client.program, text, ai.typed)
-				}
-			}
-		}
+		app := appOf(ai)
+		// アプリだけを使う人には、端末のプログラムが無くてもよい
+		required = required && !app.present()
 		if err := client.changeEnabled(enabled, required); err != nil {
+			failures = append(failures, fmt.Errorf("%s: %w", client.program, err))
+		}
+		if err := app.change(os.Stdout, enabled, c.AI != "", ai.typed, askYes); err != nil {
 			failures = append(failures, fmt.Errorf("%s: %w", client.program, err))
 		}
 	}

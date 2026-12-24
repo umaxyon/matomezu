@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"io"
 	"strings"
 	"testing"
 
@@ -69,6 +70,43 @@ func TestDesktopCompactHandsTheJoinedTextAgain(t *testing.T) {
 	}
 	if got := h.postTool(in); got != nil {
 		t.Errorf("given twice: %s", got)
+	}
+}
+
+// 使わないならアプリの部品を外し、使うなら、名指したときだけ訊いて入れ直す
+func TestAppChange(t *testing.T) {
+	for name, c := range map[string]struct {
+		app, had, enabled, named, yes   bool
+		wantPut, wantRemoved, wantAsked bool
+		wantFailed                      bool
+		wantOut                         string
+	}{
+		"disable takes it out":           {app: true, had: true, named: true, wantRemoved: true, wantOut: "matomezu plugin enable grok"},
+		"disable without the part":       {app: true, named: true},
+		"enable asks and puts it back":   {app: true, enabled: true, named: true, yes: true, wantAsked: true, wantPut: true, wantOut: "what to allow"},
+		"enable, answered no":            {app: true, enabled: true, named: true, wantAsked: true, wantFailed: true},
+		"enable for every AI only tells": {app: true, enabled: true, yes: true, wantOut: "matomezu plugin enable grok"},
+		"enable with the part there":     {app: true, had: true, enabled: true, named: true, yes: true},
+		"no app":                         {enabled: true, named: true, yes: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			put, removed, asked := false, false, false
+			app := &aiApp{
+				title: "the app", then: "what to allow", exists: func() bool { return c.app }, installed: func() bool { return c.had },
+				install: func() error { put = true; return nil }, remove: func() (bool, error) { removed = c.had; return c.had, nil },
+			}
+			var out bytes.Buffer
+			err := app.change(&out, c.enabled, c.named, "grok", func(string) bool { asked = true; return c.yes })
+			if put != c.wantPut || removed != c.wantRemoved || asked != c.wantAsked || (err != nil) != c.wantFailed {
+				t.Errorf("put %v, removed %v, asked %v, err %v", put, removed, asked, err)
+			}
+			if got := out.String(); (c.wantOut == "") != (got == "") || !strings.Contains(got, c.wantOut) {
+				t.Errorf("out: %q", got)
+			}
+		})
+	}
+	if err := (*aiApp)(nil).change(io.Discard, true, true, "claude", nil); err != nil {
+		t.Error(err)
 	}
 }
 

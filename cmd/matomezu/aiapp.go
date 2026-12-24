@@ -65,6 +65,26 @@ func (a *aiApp) put(out io.Writer, installedOnly bool, command string, yes func(
 	return nil
 }
 
+// change は、アプリで matomezu を使う・使わないを変える。アプリの部品には使う・使わないの切り替えが無いので、使わないなら外し、使うなら無い部品を入れる
+// （named は利用者が AI のプログラムを名指したか。名指していなければ、訊かずに入れるコマンドを伝えるだけにする）
+func (a *aiApp) change(out io.Writer, enabled, named bool, typed string, yes func(question string) bool) error {
+	if !a.present() {
+		return nil
+	}
+	again := "matomezu plugin enable " + typed
+	if enabled {
+		if a.installed() {
+			return nil
+		}
+		return a.put(out, !named, again, yes)
+	}
+	text, err := a.takeOut()
+	if err == nil && text != "" {
+		fmt.Fprintf(out, "%s To use it there again: %s\n", text, again)
+	}
+	return err
+}
+
 // takeOut は、アプリから部品を消し、利用者に伝える文を返す（消す物が無ければ空）
 func (a *aiApp) takeOut() (string, error) {
 	if a == nil {
