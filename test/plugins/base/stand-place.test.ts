@@ -1,8 +1,10 @@
 // スタンドの置き場所（plugins/base/stand/stand-place.ts）: アンカーのどちら側に立て、入らなければどこへ回すか。上の辺が外に出たか・点を範囲に収める
 import { describe, expect, test } from "bun:test"
 import {
+  clipPathOf,
   facingY,
   intersectRect,
+  noArea,
   pointInto,
   revealShift,
   roomBeside,
@@ -106,4 +108,16 @@ test("いつもの立ち位置から範囲の端までの余地: 右なら立ち
   expect(roomBeside({ x: 380, y: 10, w: 50, h: 20 }, area, "right")).toBeLessThan(0)
   expect(roomBeside({ x: 100, y: 10, w: 50, h: 20 }, area, "below")).toBe(300 - 4 - 36)
   expect(roomBeside({ x: 100, y: 10, w: 50, h: 20 }, area, "left")).toBe(100 - 6 - 4)
+})
+
+describe("見える所で切る", () => {
+  const seen = { x: 0, y: 100, w: 200, h: 100 }
+  test("はみ出した辺は見える所で切り、中の辺は外に描く線の分（8px）だけ、見える所の端を越えずに見せる", () => {
+    expect(clipPathOf({ x: 50, y: 80, w: 100, h: 60 }, seen)).toBe("inset(20px -8px -8px -8px)")
+    expect(clipPathOf({ x: 3, y: 105, w: 100, h: 95 }, seen)).toBe("inset(-5px -8px 0px -3px)")
+  })
+  test("重なりの無い見える所には、何も残らない", () => {
+    expect(noArea(intersectRect(seen, { x: 0, y: 300, w: 200, h: 50 }))).toBe(true)
+    expect(noArea(intersectRect(seen, { x: 0, y: 150, w: 200, h: 100 }))).toBe(false)
+  })
 })

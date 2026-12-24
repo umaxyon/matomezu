@@ -33,7 +33,9 @@ import { NO_CARET } from "./anchor-text"
 import styles from "./anchors.module.css"
 import { useAnchorRect } from "./stand-measure"
 import {
+  clipPathOf,
   intersectRect,
+  noArea,
   pointInto,
   roomBeside,
   STAND_MARGIN,
@@ -51,17 +53,6 @@ export function StandLayer() {
   const setLayer = useStandContext()?.setLayer
   return <div ref={setLayer} className={styles.layer} data-stand-layer />
 }
-
-// 四角 rect の物を、見える所 seen で切る clip-path（見える所に入っている辺は、辺の外に描く線を切らないよう 8px 外まで見せる）
-function clipPathOf(rect: Rect, seen: Rect): string {
-  const cut = (over: number) => `${over > 0 ? over : -8}px`
-  const right = rect.x + rect.w - (seen.x + seen.w)
-  const bottom = rect.y + rect.h - (seen.y + seen.h)
-  return `inset(${cut(seen.y - rect.y)} ${cut(right)} ${cut(bottom)} ${cut(seen.x - rect.x)})`
-}
-
-// 見える所 seen が残っていないか（囲むスクロールが、ほかのスクロールの外へ出たときなど）
-const noArea = (seen: Rect): boolean => seen.w <= 0 || seen.h <= 0
 
 // 立てる先 anchor（アンカーの物か紙）に重ねる枠（スタンドのレイヤーに描き、ポインタは通す）。物が動けば付いて動き、囲む Revealable の見える所で切れる。見た目は className が決める。描かれていなければ出さない
 export function AnchorFrame({
