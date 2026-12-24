@@ -21,8 +21,7 @@ var listWorkroomsSchema = map[string]any{
 	"additionalProperties": false,
 }
 
-// workroomsRefused は、list_workrooms の答えが断りなら、その AI に返す 1 行。断りは常駐が決めた物だけなので、
-// bad-args でも常駐の説明（detail）を添える（refusalText の bad-args の文は、アクションの args が合わないときの物）
+// workroomsRefused は、list_workrooms の答えが断りなら、その AI に返す文
 func workroomsRefused(out json.RawMessage) (string, bool) {
 	var r struct {
 		OK     *bool  `json:"ok"`
@@ -32,10 +31,7 @@ func workroomsRefused(out json.RawMessage) (string, bool) {
 	if json.Unmarshal(out, &r) != nil || r.OK == nil || *r.OK {
 		return "", false
 	}
-	if r.Detail != "" {
-		return r.Reason + ": " + r.Detail, true
-	}
-	return refusalText(r.Reason, ""), true
+	return refusalText(r.Reason, r.Detail), true
 }
 
 // joinSchema は join の受ける形。AI の名前と OS の環境は MCP が埋める
