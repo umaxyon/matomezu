@@ -3,7 +3,7 @@
 // 管理者のブックは、管理者の作業机の下に映す。映す作業机が無い（管理者を置いていない・管理者の部屋が空室）なら、ワークルームのフォルダの直下に実の id のまま映す。
 // 映したブックとその中の物は、画面の上ではそのシステムフォルダの下に在るとして、パンくず・ツリー・開いている所を出す（shownOver）
 import type { CoreCatalog } from "../../../core/core-catalog"
-import type { Folder, Folders } from "../../../core/folders"
+import { type Folder, type Folders, TRASH_ID } from "../../../core/folders"
 import { foldersOver, systemFolderOf } from "../../../core/folders-tree"
 import { ADMIN_BOOK } from "../participant/admin-book"
 import { type Workdesk, workdesksReadsOf } from "../participant/workdesks"
@@ -18,7 +18,7 @@ export interface LibraryShown {
   desks: readonly Workdesk[]
   backyards: ShownBackyards
   rows: ShownRows
-  hiddenFromVisitors: ReadonlySet<string> // 書庫の画面に出さないシステムフォルダの印（ビジターの窓で、映す行がビジターに見せない種類を読む物。hiddenFromVisitorsOf）
+  hiddenFromVisitors: ReadonlySet<string> // 書庫の画面に出さない、システムフォルダの印とゴミ箱の id（ビジターの窓だけ。hiddenFromVisitorsOf）
 }
 const NO_HIDDEN: ReadonlySet<string> = new Set()
 export const NOTHING_SHOWN: LibraryShown = {
@@ -31,17 +31,18 @@ export const NOTHING_SHOWN: LibraryShown = {
 // 読むのはシステムフォルダと対象の定義なので、その 2 つで覚える
 const hiddenKept = new WeakMap<object, WeakMap<object, ReadonlySet<string>>>()
 
-// ビジターの窓で書庫の画面に出さないシステムフォルダの印: 映す行の読む種類（reads）に、ビジターに見せない種類が在る物（届かない行を、無い物として見せないため）
+// ビジターの窓で書庫の画面に出さない物: ゴミ箱の id と、映す行の読む種類（reads）に、ビジターに見せない種類が在るシステムフォルダの印（届かない物を、無い物として見せないため）
 function hiddenFromVisitorsOf(catalog: Pick<CoreCatalog, "systemFolders" | "subjects">): ReadonlySet<string> {
   const bySubjects = hiddenKept.get(catalog.systemFolders) ?? new WeakMap<object, ReadonlySet<string>>()
   hiddenKept.set(catalog.systemFolders, bySubjects)
   const kept = bySubjects.get(catalog.subjects)
   if (kept) return kept
-  const made = new Set(
-    [...shownRowsDefsOf(catalog)]
+  const made = new Set([
+    TRASH_ID,
+    ...[...shownRowsDefsOf(catalog)]
       .filter(([, def]) => def.reads !== undefined && catalog.subjects.get(def.reads)?.shownToVisitors !== true)
       .map(([mark]) => mark),
-  )
+  ])
   bySubjects.set(catalog.subjects, made)
   return made
 }
