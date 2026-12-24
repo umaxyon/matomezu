@@ -9,7 +9,7 @@ import (
 )
 
 // parallelTests は、-parallel を渡さないときに並べるテストの数（テストはどれもエンジンを持つので、コアの数だけ並べずに抑える）
-const parallelTests = 8
+const parallelTests = 4
 
 // TestMain は、-parallel を渡さないときに、並べるテストの数を parallelTests にする（既定の GOMAXPROCS より少ないときだけ）
 func TestMain(m *testing.M) {
