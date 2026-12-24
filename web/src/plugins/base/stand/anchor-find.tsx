@@ -201,17 +201,16 @@ export function rangesIn(held: HeldText, span: TextSpan): readonly Range[] {
 
 export interface StandContext {
   place: OpenedPlace
-  frame: RefObject<HTMLElement | null> | undefined // ダイアログの枠が包むなら、その表示領域の要素
+  frame: RefObject<HTMLElement | null> | undefined // ダイアログの枠か道具を使うスクリーンが包むなら、その表示領域の要素
   anchors: Anchors
   layer: HTMLDivElement | null
   setLayer: (el: HTMLDivElement | null) => void
 }
 
-// 開いた所の表示領域の要素（ダイアログならその枠の要素、ステージならステージのビューの要素、スクリーンならスタンドのレイヤーを置いた箱。無ければ null）
+// 開いた所の表示領域の要素（ダイアログとスクリーンなら渡された枠の要素、ステージならステージのビューの要素。無ければ null）
 export function viewOf(ctx: StandContext): Element | null {
   if (ctx.frame) return ctx.frame.current
-  if (ctx.place.stage !== NO_STAGE) return stageElement(ctx.place.stage)
-  return ctx.layer instanceof HTMLElement ? ctx.layer.offsetParent : null
+  return ctx.place.stage !== NO_STAGE ? stageElement(ctx.place.stage) : null
 }
 
 // 測ったアンカー: 要素をまとめて囲む四角（rect）と、要素を囲む Revealable の見える所（clip。測らないか、囲む物が無ければ null）と、形の点（path。layer の左上から。形が無ければ null）と、

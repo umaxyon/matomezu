@@ -52,7 +52,15 @@ export function StandLayer() {
   return <div ref={setLayer} className={styles.layer} data-stand-layer />
 }
 
-// 立てる先 anchor（アンカーの物か紙）に重ねる枠（スタンドのレイヤーに描き、ポインタは通す）。物が動けば付いて動く。見た目は className が決める。描かれていなければ出さない
+// 四角 rect の物を、見える所 seen で切る clip-path（見える所に入っている辺は、辺の外に描く線を切らないよう 8px 外まで見せる）
+function clipPathOf(rect: Rect, seen: Rect): string {
+  const cut = (over: number) => `${over > 0 ? over : -8}px`
+  const right = rect.x + rect.w - (seen.x + seen.w)
+  const bottom = rect.y + rect.h - (seen.y + seen.h)
+  return `inset(${cut(seen.y - rect.y)} ${cut(right)} ${cut(bottom)} ${cut(seen.x - rect.x)})`
+}
+
+// 立てる先 anchor（アンカーの物か紙）に重ねる枠（スタンドのレイヤーに描き、ポインタは通す）。物が動けば付いて動き、囲む Revealable の見える所で切れる。見た目は className が決める。描かれていなければ出さない
 export function AnchorFrame({
   anchor,
   className,
@@ -64,13 +72,19 @@ export function AnchorFrame({
 }) {
   const ctx = useStandContext()
   const anchors = useAnchorList(anchor)
-  const measured = useAnchorRect(ctx, anchors, false)
+  const measured = useAnchorRect(ctx, anchors, true)
   if (!ctx?.layer || !measured) return null
-  const { rect } = measured
+  const { rect, clip } = measured
   return createPortal(
     <div
       className={className}
-      style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
+      style={{
+        left: rect.x,
+        top: rect.y,
+        width: rect.w,
+        height: rect.h,
+        clipPath: clip ? clipPathOf(rect, clip) : undefined,
+      }}
       data-anchor-frame={children === undefined ? true : undefined}
     >
       {children}
