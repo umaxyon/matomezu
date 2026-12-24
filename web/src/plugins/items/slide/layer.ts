@@ -293,7 +293,7 @@ export function textGripped(
   const rule = textItemRuleOf(catalog, drag.text.item)
   if (rule === NOT_TEXT_ITEM) return { rect: scaled, textProps: { fontSize } }
   const look = rule.look(props)
-  const textProps = { fontSize, ...rule.padded(props, textBoxPad(look)) }
+  const textProps = { fontSize, ...(look.box ? { pad: textBoxPad(look) } : {}) }
   const text = typeof props.text === "string" ? props.text : ""
   const size = textScaledSize(text, look, rule.look({ ...props, ...textProps }), rect)
   // 縮めても、下限（初めから下限より小さい枠は、今の大きさ）を割らない

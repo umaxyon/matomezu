@@ -169,7 +169,7 @@ test("文字枠の角を縦に引いても横に引いても、引いた分だ�
   const little = gripped(on, CORNER, { x: 0, y: on.h }).shown
   expect(little.props.fontSize).toBeGreaterThan(24)
   expect(little.props.fontSize).toBeLessThan(36)
-  expect(little.props).not.toHaveProperty("box") // 箱の無い文字枠に、余白のための箱を作らない
+  expect(little.props).not.toHaveProperty("pad") // 箱の無い文字枠には、余白を覚えさせない
 })
 
 test("下が空いている文字枠の角は、高さを字に合わせた枠から拡大する。傾けた枠でも左上は動かない", () => {
@@ -198,13 +198,13 @@ test("箱と吹き出しの字のまわりの余白と、字の右と下の空�
   const text = "ab"
   for (const [id, props, pad] of [
     [TEXT_FRAME.id, { box: { form: "rounded" } }, 12],
-    [TEXT_FRAME.id, { box: { pad: 20 } }, 20], // 前に引いて、余白を覚えている枠
+    [TEXT_FRAME.id, { box: {}, pad: 20 }, 20], // 前に引いて、余白を覚えている枠
     [CALLOUT.id, {}, 12],
     [CALLOUT.id, { pad: 5 }, 5],
   ] as const) {
     const on = { ...shape("t", id, { text, fontSize: 24, ...props }), h: 90 }
     const blank = (w: number, h: number, fontSize: number) => {
-      const fit = textFitSize(text, { box: { pad }, fontSize }, null)
+      const fit = textFitSize(text, { box: {}, pad, fontSize }, null)
       return [w - fit.w, h - fit.h]
     }
     const before = blank(on.w ?? 0, on.h ?? 0, 24)
@@ -216,7 +216,7 @@ test("箱と吹き出しの字のまわりの余白と、字の右と下の空�
       expect(shown.props as object).toEqual({
         ...on.props,
         fontSize: by.x < 0 ? 48 : 19.2,
-        ...(id === TEXT_FRAME.id ? { box: { ...(props as { box: object }).box, pad } } : { pad }),
+        pad,
       })
       const after = blank(shown.w, shown.h, shown.props.fontSize)
       expect(after[0]).toBeCloseTo(before[0]!)

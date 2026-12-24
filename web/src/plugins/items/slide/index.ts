@@ -32,6 +32,7 @@ import {
   SLIDE_PUT,
   SLIDE_RESHAPE,
   SLIDE_SET,
+  SLIDE_SET_BOX,
   SLIDE_TEXT_CANCEL,
   SLIDE_TO_BACK,
   SLIDE_TO_FRONT,
@@ -97,6 +98,7 @@ export const SLIDE_PLUGIN = defineBuiltin(
       SLIDE_MOVE_TO,
       SLIDE_RESHAPE,
       SLIDE_SET,
+      SLIDE_SET_BOX,
       SLIDE_EDIT,
       SLIDE_DELETE,
       SLIDE_TEXT_CANCEL,
@@ -165,6 +167,7 @@ declare module "../../../core/catalog" {
     "@matomezu/slide:slide-move-to": typeof SLIDE_MOVE_TO
     "@matomezu/slide:slide-reshape": typeof SLIDE_RESHAPE
     "@matomezu/slide:slide-set": typeof SLIDE_SET
+    "@matomezu/slide:slide-set-box": typeof SLIDE_SET_BOX
     "@matomezu/slide:slide-edit": typeof SLIDE_EDIT
     "@matomezu/slide:slide-delete": typeof SLIDE_DELETE
     "@matomezu/slide:slide-text-cancel": typeof SLIDE_TEXT_CANCEL

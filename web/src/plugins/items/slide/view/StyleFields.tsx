@@ -19,7 +19,7 @@ import {
   useSwatches,
 } from "../../../base/ui"
 import { ARROW_HEADS } from "../block-arrow"
-import { SLIDE_SET } from "../commands"
+import { SLIDE_SET, SLIDE_SET_BOX } from "../commands"
 import {
   ARROW_ICON,
   DASHED_ICON,
@@ -33,7 +33,7 @@ import {
 import { inkOf, type StyleField, styleFieldsOf } from "../item-rules"
 import { kit } from "../kit"
 import { CORNERS, type Corner, PATTERN_DOTS, patternDataOf, patternFieldApplies } from "../pattern"
-import { changedBox, MAX_STROKE_WIDTH, TEXT_BOX_FORMS, type TextBox } from "../props"
+import { MAX_STROKE_WIDTH, TEXT_BOX_FORMS, type TextBox } from "../props"
 import { SLIDE_INK } from "../slide"
 import { DEFAULT_STROKE_WIDTH, NO_OUTLINE } from "../text-fit"
 import { PatternPicker } from "./PatternPicker"
@@ -67,6 +67,7 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
   ).filter(f => subjects.every(s => fieldShown(catalog, s, f)))
   const t = useMessages(kit)
   const set = useCommand(SLIDE_SET.id)
+  const setBox = useCommand(SLIDE_SET_BOX.id)
   const outermost = useOutermostOf()
   const { continueStep } = useActions()
   const swatches = useSwatches(usePageTheme(), subject ? inkOf(catalog, subject.item, SLIDE_INK) : SLIDE_INK)
@@ -76,19 +77,21 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
     set.run({ items: subjects.map(s => s.id), props })
   }
   const box = subject.props.box as TextBox | undefined
-  // 箱の項目を変える: 選んだ文字枠ごとに、それぞれの箱を直す
-  const changeBox = (patch: Partial<Record<keyof TextBox, unknown>>, continues = false) => {
+  // 箱の項目を変える: 選んだ文字枠ごとに、それぞれの箱を直す（null は箱を外す）
+  const changeBox = (patch: Partial<Record<keyof TextBox, unknown>> | null, continues = false) => {
     if (continues && outermost !== NO_OUTERMOST) continueStep(outermost)
-    set.run({
-      each: subjects.map(s => ({ item: s.id, props: { box: changedBox(s.props.box as TextBox | undefined, patch) } })),
-    })
+    setBox.run({ items: subjects.map(s => s.id), patch })
   }
-  // 箱を外す（選んだ文字枠のすべて）
-  const removeBox = () => set.run({ items: subjects.map(s => s.id), props: { box: null } })
   const str = (key: string) => (typeof subject.props[key] === "string" ? (subject.props[key] as string) : undefined)
   const num = (key: string) => (typeof subject.props[key] === "number" ? (subject.props[key] as number) : undefined)
   // 外形のボタン（now が押した形。shown でなければどれも押していない）
-  const formField = (field: StyleField, now: string, shown: boolean, change: (form: TextBoxForm) => void) => (
+  const formField = (
+    field: StyleField,
+    now: string,
+    shown: boolean,
+    enabled: boolean,
+    change: (form: TextBoxForm) => void,
+  ) => (
     <span key={field} className={styles.field} title={t("Outline form")}>
       {TEXT_BOX_FORMS.map(form => (
         <StandBarButton
@@ -96,7 +99,7 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
           aria-label={t(FORM_TITLES[form])}
           title={t(FORM_TITLES[form])}
           aria-pressed={shown && now === form}
-          disabled={!set.enabled}
+          disabled={!enabled}
           onClick={() => change(form)}
         >
           <FormIcon form={form} />
@@ -143,7 +146,7 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
                     value={box?.fill ?? NO_COLOR}
                     palette={swatches.palette}
                     none={swatches.none}
-                    disabled={!set.enabled}
+                    disabled={!setBox.enabled}
                     onChange={v => changeBox({ fill: v !== NO_COLOR ? v : null })}
                   />
                 </span>
@@ -159,7 +162,7 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
                     value={!box || box.stroke === NO_OUTLINE ? NO_COLOR : (box.stroke ?? swatches.none)}
                     palette={swatches.palette}
                     none={swatches.none}
-                    disabled={!set.enabled}
+                    disabled={!setBox.enabled}
                     onChange={v => changeBox({ stroke: v !== NO_COLOR ? v : NO_OUTLINE })}
                   />
                 </span>
@@ -172,17 +175,17 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
                 label={t("Width")}
                 value={box?.width ?? DEFAULT_STROKE_WIDTH}
                 zero
-                disabled={!set.enabled}
+                disabled={!setBox.enabled}
                 onCommit={(n, continues) => changeBox({ width: n }, continues)}
               />
             )
           case "box-form":
             // 押してある外形をもう一度押すと、箱を外す
-            return formField(field, box?.form ?? "rect", box !== undefined, form =>
-              box && (box.form ?? "rect") === form ? removeBox() : changeBox({ form: form === "rect" ? null : form }),
+            return formField(field, box?.form ?? "rect", box !== undefined, setBox.enabled, form =>
+              changeBox(box && (box.form ?? "rect") === form ? null : { form: form === "rect" ? null : form }),
             )
           case "form":
-            return formField(field, str("form") ?? "rounded", true, form =>
+            return formField(field, str("form") ?? "rounded", true, set.enabled, form =>
               change({ form: form === "rounded" ? null : form }),
             )
           case "width":

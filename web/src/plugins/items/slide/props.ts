@@ -65,7 +65,8 @@ export type FigurePaint = Pick<z.output<typeof FigureProps>, keyof typeof FIGURE
 // 文字枠の箱の外形（base の外形の表の一部）
 export const TEXT_BOX_FORMS = ["rect", "rounded"] as const satisfies readonly OutlineForm[]
 
-// 字のまわりの余白と角丸の丸み（文字枠の箱と吹き出し）。角のつまみで字を拡大すると、引く前の大きさがここに入る（textGripped）
+// 字のまわりの余白と角丸の丸み（文字枠の箱と吹き出し）。角のつまみで字を拡大すると、引く前の大きさがここに入る（textGripped）。
+// 文字枠の箱を外しても残り、箱を付け直すと同じ余白に戻る（SLIDE_SET_BOX）
 const BoxPad = z
   .number()
   .min(0)
@@ -73,13 +74,12 @@ const BoxPad = z
   .optional()
   .describe("Margin around the text and radius of rounded corners, in pixels. Without it, half the text size")
 
-// 文字枠の箱: 字の周りの外形・塗り・枠・余白
+// 文字枠の箱: 字の周りの外形・塗り・枠
 const TextBoxSchema = z.strictObject({
   form: z
     .enum(TEXT_BOX_FORMS)
     .optional()
     .describe("The box's outline form: rect, or rounded corners. Without it, rect"),
-  pad: BoxPad,
   ...FIGURE_PAINT,
 })
 export type TextBox = z.output<typeof TextBoxSchema>
@@ -109,8 +109,8 @@ export const calloutLook = (props: z.output<typeof CalloutProps>): TextLook & { 
     ...(props.fill === undefined ? {} : { fill: props.fill }),
     ...(props.stroke === undefined ? {} : { stroke: props.stroke }),
     ...(props.width === undefined ? {} : { width: props.width }),
-    ...(props.pad === undefined ? {} : { pad: props.pad }),
   },
+  ...(props.pad === undefined ? {} : { pad: props.pad }),
 })
 
 export const TextFrameProps = z.strictObject({
@@ -119,8 +119,9 @@ export const TextFrameProps = z.strictObject({
   align: z.enum(["left", "center", "right"]).optional().describe("Without it, left"),
   color: ColorSchema.optional().describe("Text color. Without it, the text color of the theme"),
   box: TextBoxSchema.optional().describe(
-    "A box drawn around the text, with a margin. Without it, no box. To change one of its fields, send the whole box",
+    "A box drawn around the text, with a margin (pad, used only with a box) inside the frame. Without it, no box. To change one of its fields, send the whole box",
   ),
+  pad: BoxPad,
   ...FRAME,
 })
 

@@ -136,18 +136,25 @@ test("文字枠の角を縦に引くと字ごと大きくなり、右と下の�
   await expect.poll(size).toEqual([500, 80])
 })
 
-test("押してある外形のボタンをもう一度押すと、文字枠の箱が外れる", async ({ page }) => {
+test("押してある外形のボタンをもう一度押すと、文字枠の箱が外れる。付けても外しても、字は動かない", async ({ page }) => {
   await openFirstBook(page)
   const text = items(page).filter({ hasText: "題名のスライド" })
   await text.click()
   const form = page.locator("[data-bar]").getByRole("button", { name: "長方形", exact: true })
   await expect(form).toHaveAttribute("aria-pressed", "false")
+  const line = async () => {
+    const box = (await text.getByText("題名のスライド").first().boundingBox())!
+    return [Math.round(box.x), Math.round(box.y)]
+  }
+  const at = await line()
   await form.click()
   await expect(form).toHaveAttribute("aria-pressed", "true")
   await expect(text.locator("svg")).toHaveCount(1)
+  await expect.poll(line).toEqual(at)
   await form.click()
   await expect(form).toHaveAttribute("aria-pressed", "false")
   await expect(text.locator("svg")).toHaveCount(0)
+  await expect.poll(line).toEqual(at)
 })
 
 test.describe("スライドの操作", () => {

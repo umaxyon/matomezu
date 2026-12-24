@@ -211,11 +211,7 @@ export const TEXT_FRAME = kit.defineShape({
   tokens: [],
   size: TEXT_FRAME_SIZE,
   min: MIN,
-  [kit.name("text")]: {
-    look: props => props as TextLook,
-    padded: ({ box }, pad) => (box ? { box: { ...box, pad } } : {}),
-    title: "Text frame",
-  },
+  [kit.name("text")]: { look: props => props as TextLook, title: "Text frame" },
   [kit.name("style-fields")]: ["text-color", "box-fill", "box-outline", "box-outline-width", "box-form"], // 箱は項目 box の中
   ...textItemParts((props: z.output<typeof TextFrameProps>) => props),
 })
@@ -234,7 +230,6 @@ export const CALLOUT = kit.defineShape({
   min: MIN,
   [kit.name("text")]: {
     look: props => calloutLook(props as z.output<typeof CalloutProps>),
-    padded: (_, pad) => ({ pad }),
     tail: tailOf,
     title: "Callout",
   },
