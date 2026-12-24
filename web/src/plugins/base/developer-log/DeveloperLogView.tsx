@@ -6,6 +6,7 @@ import { useMessages } from "../../../ui/i18n"
 import { useSettings } from "../../../ui/view-hooks"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { OneLineText } from "../text/OneLineText"
 import { clockText } from "../utils/shown-time"
 import styles from "./DeveloperLogView.module.css"
 import { useDeveloperLog } from "./hooks"
@@ -92,8 +93,8 @@ export function DeveloperLogView({ className }: { className?: string }) {
               {warnings.map(w => (
                 <tr key={`${w.code} ${w.plugin} ${w.text}`}>
                   <td className={styles.failed}>{w.code}</td>
-                  <td className={styles.cut} title={w.plugin}>
-                    {w.plugin}
+                  <td>
+                    <OneLineText as="div" text={w.plugin} title={w.plugin} />
                   </td>
                   <td lang="en" className={styles.mono}>
                     {w.text}
@@ -136,17 +137,17 @@ function CallTable({ calls }: { calls: readonly DeveloperLogCall[] }) {
                     {clockText(call.time, lang)}
                   </button>
                 </td>
-                <td className={styles.cut} title={call.workroom}>
-                  {call.workroom}
+                <td>
+                  <OneLineText as="div" text={call.workroom ?? ""} title={call.workroom} />
                 </td>
-                <td className={styles.cut} title={calledText(call)}>
-                  {calledText(call)}
+                <td>
+                  <OneLineText as="div" text={calledText(call)} title={calledText(call)} />
                 </td>
                 <td>
                   <span className={styles[call.outcome]}>{t(OUTCOMES[call.outcome])}</span>
                 </td>
-                <td className={`${styles.cut} ${styles.mono}`} title={call.reason}>
-                  {call.reason}
+                <td>
+                  <OneLineText as="div" className={styles.mono} text={call.reason ?? ""} title={call.reason} />
                 </td>
               </tr>
               {open && (
