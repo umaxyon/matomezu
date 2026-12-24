@@ -6,14 +6,16 @@ import (
 	"database/sql"
 	"errors"
 	"os"
+	"path/filepath"
 	"runtime"
+	"strings"
 
 	"github.com/umaxyon/matomezu/internal/privatefile"
 )
 
 // makeDataPrivate は、これから開くデータのファイル path を本人だけの物にする: 無ければ作り、在れば付き物（-wal・-shm）も直す。
 // できなくても断らない（権限を持たないファイルシステムでも、データは開ける。作れない訳は、開くときに SQLite が答える）。
-// Windows では何もしない（付き物の許可はフォルダから継ぐので、本体だけ直しても守れない）
+// Windows では、許可はフォルダから継ぐ
 func makeDataPrivate(path string) {
 	if runtime.GOOS == "windows" {
 		return
@@ -42,18 +44,23 @@ func vacuumInto(db *sql.DB, dst string) error {
 // MakeBackupsPrivate は、置き場 dir に前から在るバックアップを、本人だけの物に直す。フォルダと、バックアップでないファイルは変えない。
 // 直せない物があっても、残りを直してから、その訳を返す
 func MakeBackupsPrivate(dir string) error {
-	all, err := ListBackups(dir)
+	files, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
 	var errs []error
-	for _, e := range all {
-		// リンクの先は、バックアップとは限らない
-		if st, err := os.Lstat(e.Path(dir)); err != nil || !st.Mode().IsRegular() {
-			errs = append(errs, err)
-			continue
+	for _, f := range files {
+		name := f.Name()
+		if part, ok := strings.CutSuffix(name, partSuffix); ok { // 取る途中で止まって残った物
+			name = strings.TrimPrefix(part, ".")
 		}
-		errs = append(errs, privatefile.Restrict(e.Path(dir)))
+		// リンクの先は、バックアップとは限らない
+		if backupNamePattern.MatchString(name) && f.Type().IsRegular() {
+			errs = append(errs, privatefile.Restrict(filepath.Join(dir, f.Name())))
+		}
 	}
 	return errors.Join(errs...)
 }
