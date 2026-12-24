@@ -1,5 +1,6 @@
 // ワークルームの鳥（鳥の顔）。管理者の鳥は頭に金の王冠を重ねる。準備中の参加者の鳥は薄くする。
 // 参加済みで生きていない参加者の鳥は、目を閉じて薄くし、右上に吹き出しを添える: 会話が終わった（もう戻らない）なら赤い ×、ほかは眠っている（zzz）。
+// 起こす知らせの通り道が切れていても、ターンの途中で最近動いた（base の useWorkingUnreached）参加者の鳥は眠らせず、右上に鈴に斜線の印を添える（許可待ちの「?」が先）。
 // 停滞している（作業中のまま動かない。base の stall.ts）参加者の鳥も、眠っている鳥と同じに描き、乗せると動いていない分を出す。
 // 起きている参加者の AI のプログラムが、ツールの使用の許可を利用者に求めていて、利用者がまだ答えていなければ（常駐が決める）、右上に黄色い「?」の吹き出しを添え、
 // 鳥に乗せると、許可を待っていることと、答える場所（AI の UI が端末かデスクトップのアプリかで言い分ける）を出す。管理者の鳥にも添える（利用者が答えないと進まない）。
@@ -14,7 +15,15 @@
 import type { ReactNode } from "react"
 import { useMessages } from "../../../plugin-api/ui"
 import { NOT_STALLED, type WorkroomRow } from "../../base"
-import { AdminCrown, BirdFaceView, PermissionBalloon, Tip, useAliveNow, useStalledMinutes } from "../../base/ui"
+import {
+  AdminCrown,
+  BirdFaceView,
+  PermissionBalloon,
+  Tip,
+  useAliveNow,
+  useStalledMinutes,
+  useWorkingUnreached,
+} from "../../base/ui"
 import { kit } from "../kit"
 import styles from "./Bird.module.css"
 
@@ -59,8 +68,23 @@ export function BirdBalloon({ row, children }: { row: WorkroomRow; children: Rea
   )
 }
 
+// 鈴に斜線の印（起こす知らせが届かない）
+function BellOff() {
+  return (
+    <svg viewBox="0 0 12 12" width={10} height={10} aria-hidden="true">
+      <path
+        d="M6 1.4C4.1 1.4 3 2.8 3 4.5 3 6.9 2.1 7.7 1.6 8.4h8.8C9.9 7.7 9 6.9 9 4.5 9 2.8 7.9 1.4 6 1.4zM4.9 9.3a1.15 1.15 0 0 0 2.2 0z"
+        fill="currentColor"
+      />
+      <path d="M1.6 1.6l8.8 8.8" stroke="var(--skin-surface-raised)" strokeWidth={2.6} strokeLinecap="round" />
+      <path d="M1.6 1.6l8.8 8.8" stroke="currentColor" strokeWidth={1.2} strokeLinecap="round" />
+    </svg>
+  )
+}
+
 export function Bird({ row, size = BIRD_SIZE }: { row: WorkroomRow; size?: number }) {
   const alive = useAliveNow(row)
+  const working = useWorkingUnreached(row)
   const stalledMinutes = useStalledMinutes(row)
   const denied = useDeniedText(row)
   const t = useMessages(kit)
@@ -68,7 +92,8 @@ export function Bird({ row, size = BIRD_SIZE }: { row: WorkroomRow; size?: numbe
   if (row.state === "empty")
     return <span className={styles.empty} style={{ width: size, height: size }} aria-hidden="true" />
   const stalled = row.state === "ready" && alive && stalledMinutes !== NOT_STALLED
-  const asleep = row.state === "ready" && (!alive || stalled)
+  const unreached = row.state === "ready" && !alive && working
+  const asleep = row.state === "ready" && !unreached && (!alive || stalled)
   const ended = asleep && !stalled && row.wake === "ended"
   const asking = row.state === "ready" && !asleep && row.askingPermission
   const idle = row.state === "ready" && !asleep && row.activity === "idle" && !row.admin
@@ -94,6 +119,10 @@ export function Bird({ row, size = BIRD_SIZE }: { row: WorkroomRow; size?: numbe
       ) : asking ? (
         <span className={styles.asking} aria-hidden="true">
           ?
+        </span>
+      ) : unreached ? (
+        <span className={styles.unreached} aria-hidden="true">
+          <BellOff />
         </span>
       ) : denied ? (
         <span className={styles.asking} aria-hidden="true">
@@ -124,6 +153,10 @@ export function Bird({ row, size = BIRD_SIZE }: { row: WorkroomRow; size?: numbe
     </Tip>
   ) : asking ? (
     <Tip text={`${t("Waiting for permission to use a tool")}\n${t(byUi(row.aiUi, ANSWER_AT))}`} align="start">
+      {bird}
+    </Tip>
+  ) : unreached ? (
+    <Tip text={`${t("Working")}\n${t("Notices are not reaching it")}`} align="start">
       {bird}
     </Tip>
   ) : denied ? (

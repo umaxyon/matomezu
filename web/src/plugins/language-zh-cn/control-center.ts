@@ -53,6 +53,8 @@ export const ZH_CN_CONTROL_CENTER = {
   "@matomezu/control-center:Talk to the AI in its terminal": "在终端中与 AI 交谈",
   "@matomezu/control-center:Talk to the AI in its app": "在应用中与 AI 交谈",
   "@matomezu/control-center:Talk to the AI": "与 AI 交谈",
+  "@matomezu/control-center:Working": "正在工作",
+  "@matomezu/control-center:Notices are not reaching it": "通知未能送达",
   "@matomezu/control-center:Waiting for permission to use a tool": "正在等待使用工具的许可",
   "@matomezu/control-center:Answer in the AI's terminal": "在 AI 的终端中回答",
   "@matomezu/control-center:Answer in the AI's app": "在 AI 的应用中回答",

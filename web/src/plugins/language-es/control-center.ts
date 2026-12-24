@@ -55,6 +55,8 @@ export const ES_CONTROL_CENTER = {
   "@matomezu/control-center:Talk to the AI in its terminal": "Hablar con la IA en su terminal",
   "@matomezu/control-center:Talk to the AI in its app": "Hablar con la IA en su aplicación",
   "@matomezu/control-center:Talk to the AI": "Hablar con la IA",
+  "@matomezu/control-center:Working": "Trabajando",
+  "@matomezu/control-center:Notices are not reaching it": "Los avisos no le llegan",
   "@matomezu/control-center:Waiting for permission to use a tool": "Esperando permiso para usar una herramienta",
   "@matomezu/control-center:Answer in the AI's terminal": "Responder en el terminal de la IA",
   "@matomezu/control-center:Answer in the AI's app": "Responder en la aplicación de la IA",

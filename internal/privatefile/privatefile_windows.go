@@ -105,6 +105,16 @@ func attributes(sddl string) (*windows.SecurityAttributes, error) {
 	return sa, nil
 }
 
+func restrictMine(string) error { return nil }
+
+func createDir(dir string) error {
+	if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) && keepsRules(dir) {
+		// 許可を付けて作れなくても、下でふつうに作る
+		_ = makeDir(dir)
+	}
+	return os.MkdirAll(dir, 0o700)
+}
+
 func makeDir(dir string) error {
 	if err := os.MkdirAll(filepath.Dir(dir), 0o700); err != nil {
 		return err
