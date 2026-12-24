@@ -740,6 +740,8 @@ export const ZH_TW_BASE = {
   "@matomezu/base:{name} (left)": "{name}（已離開）",
   "@matomezu/base:Joined matomezu. Workroom name: {name}": "已加入 matomezu。工作室名稱：{name}",
   "@matomezu/base:Welcome": "歡迎",
+  "@matomezu/base:How to use matomezu": "使用方法請看這裡",
+  "@matomezu/base:Help Center": "說明中心",
   "@matomezu/base:{name} joined": "{name} 已加入",
   "@matomezu/base:The participant is not here any more": "該參與者已不在",
   "@matomezu/base:Accept by taking over": "以接手方式接受",

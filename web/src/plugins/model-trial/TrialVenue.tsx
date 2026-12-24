@@ -1,7 +1,7 @@
 // 試験会場のダイアログ: 上に選んでいる AI の鳥・名前・モデルと試験の趣旨、真ん中にこれまでの結果の表、一番下に開始の確認（試験中は、進みと［試験をやめる］）。
 // 試験は、このダイアログを閉じても、始めた窓が続ける。終わったら、その AI の行を開く
 import { useEffect, useRef, useState } from "react"
-import { type DialogProps, useActions, useMessages, useRecords } from "../../plugin-api/ui"
+import { type DialogProps, useMessages, useRecords } from "../../plugin-api/ui"
 import { Dialog, useWorkroomRows } from "../base/ui"
 import { kit } from "./kit"
 import { NONE_OPEN, ResultTable } from "./ResultTable"
@@ -9,15 +9,13 @@ import { ChosenAi, Footer, RunningFooter, StartFooter } from "./TrialParts"
 import styles from "./TrialVenue.module.css"
 import { RESULT, TRIAL } from "./trial"
 import { candidatesOf, chosenOf, isResultOfTrial, NOBODY, resultRowsOf } from "./venue"
-import type { TrialVenueArgs } from "./venue-dialog"
 
-export function TrialVenueDialog({ args, onClose }: DialogProps<TrialVenueArgs>) {
+export function TrialVenueDialog({ onClose }: DialogProps) {
   const t = useMessages(kit)
-  const { openDialog } = useActions()
   const candidates = candidatesOf(useWorkroomRows())
   const trials = useRecords(TRIAL.id, { where: [] })
   const results = useRecords(RESULT.id, { where: [] })
-  const [picked, setPicked] = useState(args.participant)
+  const [picked, setPicked] = useState<string>()
   const [open, setOpen] = useState<string | typeof NONE_OPEN>(NONE_OPEN)
   const chosen = chosenOf(candidates, trials, picked)
   const trial = chosen === NOBODY ? undefined : trials.find(x => x.participant === chosen.participant)
@@ -36,14 +34,9 @@ export function TrialVenueDialog({ args, onClose }: DialogProps<TrialVenueArgs>)
     seen.current = undefined
     setOpen(result.id)
   }, [trial, trials, results])
-  const close = () => {
-    if (args.welcome && args.participant !== undefined)
-      openDialog("@matomezu/base:participant-welcome", { participant: args.participant })
-    else onClose()
-  }
   const rows = resultRowsOf(results, candidates, chosen)
   return (
-    <Dialog title={t("Trial venue")} width={720} onClose={close}>
+    <Dialog title={t("Trial venue")} width={720} onClose={onClose}>
       {chosen !== NOBODY && (
         <ChosenAi chosen={chosen} candidates={candidates} fixed={trial !== undefined} onPick={setPicked} />
       )}
