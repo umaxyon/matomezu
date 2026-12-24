@@ -169,6 +169,7 @@ test("文字枠の角を縦に引いても横に引いても、引いた分だ�
   const little = gripped(on, CORNER, { x: 0, y: on.h }).shown
   expect(little.props.fontSize).toBeGreaterThan(24)
   expect(little.props.fontSize).toBeLessThan(36)
+  expect(little.props).not.toHaveProperty("box") // 箱の無い文字枠に、余白のための箱を作らない
 })
 
 test("下が空いている文字枠の角は、高さを字に合わせた枠から拡大する。傾けた枠でも左上は動かない", () => {
@@ -193,15 +194,17 @@ test("下が空いている文字枠の角は、高さを字に合わせた枠�
   }
 })
 
-test("字の右と下の空きは、角を引いて字を拡大しても縮めても、引く前の大きさのまま。向かいの角は動かない", () => {
+test("箱と吹き出しの字のまわりの余白と、字の右と下の空きは、角を引いて字を拡大しても縮めても、引く前の大きさのまま。向かいの角は動かない", () => {
   const text = "ab"
-  for (const [id, look] of [
-    [TEXT_FRAME.id, { box: {} }],
-    [CALLOUT.id, { box: {} }],
+  for (const [id, props, pad] of [
+    [TEXT_FRAME.id, { box: { form: "rounded" } }, 12],
+    [TEXT_FRAME.id, { box: { pad: 20 } }, 20], // 前に引いて、余白を覚えている枠
+    [CALLOUT.id, {}, 12],
+    [CALLOUT.id, { pad: 5 }, 5],
   ] as const) {
-    const on = { ...shape("t", id, { text, fontSize: 24, ...(id === TEXT_FRAME.id ? look : {}) }), h: 90 }
+    const on = { ...shape("t", id, { text, fontSize: 24, ...props }), h: 90 }
     const blank = (w: number, h: number, fontSize: number) => {
-      const fit = textFitSize(text, { ...look, fontSize }, null)
+      const fit = textFitSize(text, { box: { pad }, fontSize }, null)
       return [w - fit.w, h - fit.h]
     }
     const before = blank(on.w ?? 0, on.h ?? 0, 24)
@@ -210,7 +213,11 @@ test("字の右と下の空きは、角を引いて字を拡大しても縮め�
       { x: 38, y: 0 }, // 内へ: 0.8 倍
     ]) {
       const { shown } = gripped(on, { left: true, top: true }, by)
-      expect(shown.props.fontSize).toBe(by.x < 0 ? 48 : 19.2)
+      expect(shown.props as object).toEqual({
+        ...on.props,
+        fontSize: by.x < 0 ? 48 : 19.2,
+        ...(id === TEXT_FRAME.id ? { box: { ...(props as { box: object }).box, pad } } : { pad }),
+      })
       const after = blank(shown.w, shown.h, shown.props.fontSize)
       expect(after[0]).toBeCloseTo(before[0]!)
       expect(after[1]).toBeCloseTo(before[1]!)
@@ -233,11 +240,17 @@ test("折り返している文字枠は、角を引いても同じ所で折り�
   }
 })
 
-test("字がはみ出している枠の角を縮めても、枠は字と同じ倍率で縮み、下限を割らない", () => {
+test("字がはみ出している枠の角を縮めても、字を置ける所は字と同じ倍率で縮み、下限を割らない", () => {
   const on = shape("c", CALLOUT.id, { text: "a\nb\nc\nd\ne", fontSize: 24 })
   const { shown } = gripped(on, CORNER, { x: -56, y: 0 })
   expect(shown.props.fontSize).toBeCloseTo(14.4)
-  expect(shown.h).toBeCloseTo(24)
+  // 余白と枠の線（上下で 26）の内側が 0.6 倍
+  expect(shown.h).toBeCloseTo((on.h! - 26) * 0.6 + 26)
+  // 箱を付けただけで、字の高さが足りない枠も、縮めたときに字が消えない
+  const boxed = { ...shape("t", TEXT_FRAME.id, { text: "ab", fontSize: 48, box: {} }), w: 300, h: 80 }
+  const half = gripped(boxed, CORNER, { x: -190, y: 0 })
+  expect(half.shown.props.fontSize).toBe(24)
+  expect(half.shown.h).toBeCloseTo(65) // 内側の高さ 30 が 15 に
   const least = gripped(on, CORNER, { x: -500, y: -500 })
   expect(least.drag.min).toBeGreaterThan(0)
   expect(least.shown.h).toBeGreaterThanOrEqual(least.drag.min as number)

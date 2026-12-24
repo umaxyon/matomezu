@@ -5,7 +5,15 @@ import type { Size } from "../../../plugin-api"
 import { bodyText, ColorSchema, enumRef, OUTLINE_RULES, type Outline, type OutlineForm } from "../../base"
 import { ARROW_HEADS } from "./block-arrow"
 import { CORNERS, type Corner, PATTERN, PATTERN_DOTS, SPACING } from "./pattern"
-import { DEFAULT_STROKE_WIDTH, MAX_FONT_SIZE, MIN_FONT_SIZE, NO_OUTLINE, type TextLook, textBoxPad } from "./text-fit"
+import {
+  DEFAULT_STROKE_WIDTH,
+  MAX_BOX_PAD,
+  MAX_FONT_SIZE,
+  MIN_FONT_SIZE,
+  NO_OUTLINE,
+  type TextLook,
+  textBoxPad,
+} from "./text-fit"
 
 // どのアイテムも持つ項目
 const FRAME = {
@@ -57,12 +65,21 @@ export type FigurePaint = Pick<z.output<typeof FigureProps>, keyof typeof FIGURE
 // 文字枠の箱の外形（base の外形の表の一部）
 export const TEXT_BOX_FORMS = ["rect", "rounded"] as const satisfies readonly OutlineForm[]
 
-// 文字枠の箱: 字の周りの外形・塗り・枠。余白は外形と字の大きさで決まる（textBoxInset）
+// 字のまわりの余白と角丸の丸み（文字枠の箱と吹き出し）。角のつまみで字を拡大すると、引く前の大きさがここに入る（textGripped）
+const BoxPad = z
+  .number()
+  .min(0)
+  .max(MAX_BOX_PAD)
+  .optional()
+  .describe("Margin around the text and radius of rounded corners, in pixels. Without it, half the text size")
+
+// 文字枠の箱: 字の周りの外形・塗り・枠・余白
 const TextBoxSchema = z.strictObject({
   form: z
     .enum(TEXT_BOX_FORMS)
     .optional()
     .describe("The box's outline form: rect, or rounded corners. Without it, rect"),
+  pad: BoxPad,
   ...FIGURE_PAINT,
 })
 export type TextBox = z.output<typeof TextBoxSchema>
@@ -92,6 +109,7 @@ export const calloutLook = (props: z.output<typeof CalloutProps>): TextLook & { 
     ...(props.fill === undefined ? {} : { fill: props.fill }),
     ...(props.stroke === undefined ? {} : { stroke: props.stroke }),
     ...(props.width === undefined ? {} : { width: props.width }),
+    ...(props.pad === undefined ? {} : { pad: props.pad }),
   },
 })
 
@@ -101,7 +119,7 @@ export const TextFrameProps = z.strictObject({
   align: z.enum(["left", "center", "right"]).optional().describe("Without it, left"),
   color: ColorSchema.optional().describe("Text color. Without it, the text color of the theme"),
   box: TextBoxSchema.optional().describe(
-    "A box drawn around the text, with a margin that follows the text size. Without it, no box. To change one of its fields, send the whole box",
+    "A box drawn around the text, with a margin. Without it, no box. To change one of its fields, send the whole box",
   ),
   ...FRAME,
 })
@@ -118,6 +136,7 @@ export const CalloutProps = z.strictObject({
   align: z.enum(["left", "center", "right"]).optional().describe("Without it, left"),
   color: ColorSchema.optional().describe("Text color. Without it, the text color of the theme"),
   form: z.enum(TEXT_BOX_FORMS).optional().describe("The body's outline. Without it, rounded"),
+  pad: BoxPad,
   ...FIGURE_PAINT,
   tail: z
     .strictObject({

@@ -265,7 +265,7 @@ export function useSlidePointer({
         item: d.item,
         rect: roundRect(l.rect),
         withContent: l.withContent === true,
-        ...(l.fontSize === undefined ? {} : { props: { fontSize: l.fontSize } }),
+        ...(l.textProps === undefined ? {} : { props: l.textProps }),
       })
     else if (d.kind === "figure" && l?.figure) {
       const figure = slideFigureOf(catalog, l.figure)

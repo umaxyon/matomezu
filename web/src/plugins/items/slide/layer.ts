@@ -53,7 +53,7 @@ import {
   unionOf,
 } from "./rect"
 import { MIN_SIZE, ROTATES } from "./slide"
-import { DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE, textFitSize, textScaledSize } from "./text-fit"
+import { DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE, textBoxPad, textFitSize, textScaledSize } from "./text-fit"
 
 // 押しただけとみなす動き（紙の上の px）と、自由な線の点の間引きの間
 export const CLICK = 4
@@ -65,7 +65,7 @@ export interface Live {
   rect: Rect
   rotation?: number
   withContent?: boolean // 角を引いて、中身も拡大している（拡大率を持つ形）
-  fontSize?: number // 角を引いて変えている途中の、字の大きさ（文字枠・吹き出し）
+  textProps?: Record<string, unknown> // 角を引いて変えている途中の、字の大きさと余白の項目（文字枠・吹き出し）
   points?: Point[] // つまみで動かしている途中の点（枠の中の割合。handlePointsOf）
   figure?: PlacedShape // ピクトの角のつまみで、ピクトの大きさを変えている途中の形（figureDragged）
 }
@@ -199,7 +199,7 @@ export function shownShapes(
       ...scale,
       props: {
         ...props,
-        ...(live.fontSize === undefined ? {} : { fontSize: live.fontSize }),
+        ...live.textProps,
         ...(live.rotation === undefined ? {} : { rotation: live.rotation }),
         ...(live.points ? movedHandleProps(s.item, live.points, { props, size: live.rect, catalog }) : {}),
       },
@@ -278,12 +278,12 @@ export type Drag =
   // ピクトを持つ形の、ピクトの角のつまみ（ピクトの大きさを変える。figureDragged）
   | { kind: "figure"; pointer: number; start: Point; shape: PlacedShape; grip: Grip }
 
-// 文字枠・吹き出しの角のつまみを by だけ引いたときの、枠と字の大きさ: 字は枠の幅と高さの和の倍率で拡大し、枠は字が占める分だけ広げる（字の右と下の空きは、引く前の大きさのまま）
+// 文字枠・吹き出しの角のつまみを by だけ引いたときの、枠と項目: 字は枠の幅と高さの和の倍率で拡大し、枠は字が占める分だけ広げる（字の右と下の空きと、箱の余白は、引く前の大きさのまま）
 export function textGripped(
   catalog: CoreCatalog,
   drag: Extract<Drag, { kind: "grip" }> & { text: PlacedShape },
   by: Point,
-): { rect: Rect; fontSize: number } {
+): { rect: Rect; textProps: Record<string, unknown> } {
   const { rect, rotation, grip } = drag
   const props = shapeProps(drag.text)
   const now = (props.fontSize as number | undefined) ?? DEFAULT_FONT_SIZE
@@ -291,13 +291,15 @@ export function textGripped(
   // 項目が持てない大きさにしない（離したとき、字を変えるアクションだけが断られて、枠だけが変わる）
   const fontSize = clamp(scaledFontSize(now, scaled.w, rect.w), MIN_FONT_SIZE, MAX_FONT_SIZE)
   const rule = textItemRuleOf(catalog, drag.text.item)
-  if (rule === NOT_TEXT_ITEM) return { rect: scaled, fontSize }
+  if (rule === NOT_TEXT_ITEM) return { rect: scaled, textProps: { fontSize } }
+  const look = rule.look(props)
+  const textProps = { fontSize, ...rule.padded(props, textBoxPad(look)) }
   const text = typeof props.text === "string" ? props.text : ""
-  const size = textScaledSize(text, rule.look(props), rule.look({ ...props, fontSize }), rect)
+  const size = textScaledSize(text, look, rule.look({ ...props, ...textProps }), rect)
   // 縮めても、下限（初めから下限より小さい枠は、今の大きさ）を割らない
   const least = typeof drag.min === "number" ? { w: drag.min, h: drag.min } : drag.min
   const held = { w: Math.max(size.w, Math.min(least.w, rect.w)), h: Math.max(size.h, Math.min(least.h, rect.h)) }
-  return { rect: fittedRect(rect, rotation, held, grip), fontSize }
+  return { rect: fittedRect(rect, rotation, held, grip), textProps }
 }
 
 // ピクトの角のつまみを start から at へ動かしたときの形（ピクトは真ん中にあるので幅は両側へ変わり、上の角ならピクトの下の辺を保つ）。

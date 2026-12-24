@@ -304,7 +304,7 @@ export const SLIDE_RESIZE = kit.defineAction({
   id: "slide-resize",
   attach: ON_SLIDE,
   aiDescription:
-    "Change a slide item's frame: w and/or h in pixels (the top-left stays, or moves to at). withContent: true also enlarges the content by the width's change: a text frame's fontSize, or the scale of an item that holds scale (its height follows the width). Without it only the frame changes: the text wraps again, and an item that holds scale is drawn again at the frame's size divided by scale. For an item with its caption under its picture (as read_page's placed tells by figure), w is the widest its caption may be, and figureW and figureH change the picture's size as drawn (width and height apart; the item keeps its middle and its top, or moves to at).",
+    "Change a slide item's frame: w and/or h in pixels (the top-left stays, or moves to at). withContent: true also enlarges the content by the width's change: a text frame's fontSize (a margin given by pad stays), or the scale of an item that holds scale (its height follows the width). Without it only the frame changes: the text wraps again, and an item that holds scale is drawn again at the frame's size divided by scale. For an item with its caption under its picture (as read_page's placed tells by figure), w is the widest its caption may be, and figureW and figureH change the picture's size as drawn (width and height apart; the item keeps its middle and its top, or moves to at).",
   title: "Resize on slide",
   target: "page",
   args: z.strictObject({
