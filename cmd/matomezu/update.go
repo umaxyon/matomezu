@@ -72,6 +72,8 @@ type updater struct {
 	output  func(name string, args ...string) (string, error)
 	// pluginInstalled は、AI のプログラム ai（claude・codex）に matomezu のプラグインが入っているか
 	pluginInstalled func(ai, executable string) bool
+	// appInstalled は、AI のプログラムのデスクトップアプリに、別に入れる部品が入っているか
+	appInstalled func(aiClient) bool
 	// partsInstalled は、AI のプログラムの設定に書いて入れる部品（aiClients の parts）が入っているか
 	partsInstalled func(c aiClient) bool
 	// restartServer は、古い常駐を新しい版で立て直す（立っていなければ何もしない）
@@ -111,6 +113,10 @@ func (c *updateCmd) Run() error {
 			}
 			v, _, err := p.installed(executable)
 			return err == nil && v != ""
+		},
+		appInstalled: func(c aiClient) bool {
+			app := appOf(c)
+			return app != nil && app.installed()
 		},
 		partsInstalled: func(c aiClient) bool { return c.parts.installed() },
 		restartServer:  restartOlderServer,
@@ -165,10 +171,14 @@ func (u updater) update(in installer, known bool, from string) error {
 		}
 		program := ai.plugin().program
 		executable, err := u.findProgram(program)
-		if err != nil || !u.pluginInstalled(program, executable) {
+		install := []string{"plugin", "install", program}
+		if ai.app != nil {
+			install = append(install, "--installed-only")
+		}
+		if (err != nil || !u.pluginInstalled(program, executable)) && !u.appInstalled(ai) {
 			continue
 		}
-		if err := u.run(self, "plugin", "install", program); err != nil {
+		if err := u.run(self, install...); err != nil {
 			failures = append(failures, fmt.Errorf("the plugin for %s: %w", program, err))
 		}
 	}
