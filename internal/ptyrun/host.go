@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/umaxyon/matomezu/internal/privatefile"
 )
 
 // submitDelay は、貼り付けてから Enter を送るまでの間（AI のプログラムが貼り付けを読み終えるのを待つ）
@@ -85,7 +87,7 @@ func Run(args []string, dir string, opts Options) (int, error) {
 	if err != nil {
 		return 1, err
 	}
-	if err := makeOwnDir(dir); err != nil {
+	if err := privatefile.MakeDir(dir); err != nil {
 		return 1, err
 	}
 	socket := SocketPath(dir, os.Getpid())

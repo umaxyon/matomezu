@@ -209,3 +209,56 @@ func versionOfMark(t *testing.T, path string) int64 {
 	}
 	return 0
 }
+
+// 写せなかったときは、空のファイルを残さない（残すと、バックアップの一覧に並ぶ）
+func TestAFailedCopyLeavesNoFile(t *testing.T) {
+	dir := t.TempDir()
+	src, dst := filepath.Join(dir, "broken.db"), filepath.Join(dir, "copied.db")
+	if err := os.WriteFile(src, []byte("this is not a database file at all, only some text"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := CopyData(src, dst); err == nil {
+		t.Fatal("copied a broken file")
+	}
+	if _, err := os.Stat(dst); !os.IsNotExist(err) {
+		t.Fatalf("stat = %v; want no file", err)
+	}
+}
+
+// 在るファイルには写さず、中身を残す
+func TestACopyDoesNotReplaceAFile(t *testing.T) {
+	sqliteOnly(t)
+	dir := t.TempDir()
+	src, dst := filepath.Join(dir, "data.db"), filepath.Join(dir, "copied.db")
+	withMark(t, src, "a").Close()
+	if err := os.WriteFile(dst, []byte("mine"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := CopyData(src, dst); err == nil {
+		t.Fatal("copied over a file")
+	}
+	if b, err := os.ReadFile(dst); err != nil || string(b) != "mine" {
+		t.Fatalf("the file = %q, %v", b, err)
+	}
+}
+
+// ファイルをそのまま写せなかったときも、空のファイルを残さない。在るファイルは断り、消さない
+func TestAFailedPlainCopyLeavesNoFile(t *testing.T) {
+	dir := t.TempDir()
+	src, dst := filepath.Join(dir, "none.db"), filepath.Join(dir, "copied.db")
+	if err := copyBackupPrivately(src, dst); err == nil {
+		t.Fatal("copied a file that is not there")
+	}
+	if _, err := os.Stat(dst); !os.IsNotExist(err) {
+		t.Fatalf("stat = %v; want no file", err)
+	}
+	if err := os.WriteFile(dst, []byte("mine"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := copyBackupPrivately(src, dst); err == nil {
+		t.Fatal("copied over a file")
+	}
+	if b, err := os.ReadFile(dst); err != nil || string(b) != "mine" {
+		t.Fatalf("the file = %q, %v", b, err)
+	}
+}

@@ -44,6 +44,7 @@ import { WORKFLOW_VIEW } from "./slots"
 import styles from "./TaskboardView.module.css"
 import { useBoardPhases } from "./useBoardPhases"
 import { useBoardSettings } from "./useBoardSettings"
+import { useMaximizeMotion } from "./useMaximizeMotion"
 
 export function TaskboardView() {
   const t = useMessages(kit)
@@ -91,6 +92,7 @@ export function TaskboardView() {
   const maximized = maximizedAmong(maximizedNow, shownIds)
   useControlCenterMaximize(maximized !== NO_STATE)
   const rendered = ordered.filter(p => p.id in phases)
+  const motion = useMaximizeMotion(maximized, rendered.length > 1)
   const openSettings = useOpenProjectSettings()
   const tour = useTaskboardTourRefs(shownIds[0], storiesOf(stories, shownIds[0] ?? ""))
   const whole = tour.whole
@@ -208,6 +210,7 @@ export function TaskboardView() {
                       workrooms={workrooms}
                       stories={projectStories}
                       laneMax={laneMax}
+                      motion={motion}
                       onToggleMaximize={lane => updateMaximized(now => toggleLane(now, project.id, lane))}
                     />
                   )

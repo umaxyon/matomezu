@@ -231,7 +231,11 @@ export function measureIn(
   outer?: Element,
   shape?: Element,
 ): Measured | null {
-  const found = places.filter((p): p is Place => p !== undefined)
+  // 描かれていない物（display: none の中など）には立てない（四角が 0 になり、窓の左上に立ってしまう）
+  const found = places.filter(
+    (p): p is Place =>
+      p !== undefined && ((p.rects?.length ?? 0) > 0 || p.boxes.some(b => b.getClientRects().length > 0)),
+  )
   if (found.length === 0) return null
   const els = found.map(p => p.el)
   const base = layer.getBoundingClientRect()
