@@ -77,7 +77,7 @@ test("長い参加者一覧とほかのホストは一緒に送り、詳細は�
   await page.setViewportSize({ width: 1280, height: 800 })
   await readyToMail(page)
   for (let n = 0; n < 15; n++) {
-    await userPerform(page, "@matomezu/base:workroom-add", { name: "room" + n, bird: "@matomezu/base:bird-kind-inko" })
+    await userPerform(page, "@matomezu/base:workroom-add", { name: `room${n}`, bird: "@matomezu/base:bird-kind-inko" })
   }
   await page.setViewportSize({ width: 420, height: 560 })
   await button(page, "参加者").click()
@@ -118,7 +118,7 @@ test("しおりが5本と残数でも、参加者と郵便箱を押せる", asyn
   for (const n of [1, 2, 3, 4, 5, 6]) {
     await aiPerform(
       page,
-      { action: "@matomezu/base:mail-send", args: { from: "sub6_work", title: "お知らせ" + n, body: "本文" + n } },
+      { action: "@matomezu/base:mail-send", args: { from: "sub6_work", title: `お知らせ${n}`, body: `本文${n}` } },
       headers,
     )
   }
@@ -135,4 +135,17 @@ test("しおりが5本と残数でも、参加者と郵便箱を押せる", asyn
     page.getByRole("region", { name: "郵便箱", exact: true }).getByText("本文1", { exact: true }),
   ).toBeVisible()
   await expect(people).toHaveAttribute("aria-pressed", "false")
+})
+
+test("検索結果から木へ戻り、検索語を消しても続けて入力できる", async ({ page }) => {
+  await button(page, "書庫").click()
+  const field = page.getByRole("textbox", { name: "名前で検索" })
+  await field.fill("ドキュメント")
+  await field.press("Enter")
+  await button(page, "‹ フォルダの木").click()
+  await expect(field).toHaveValue("ドキュメント")
+  await field.fill("")
+  await expect(field).toBeFocused()
+  await page.keyboard.type("next")
+  await expect(field).toHaveValue("next")
 })
