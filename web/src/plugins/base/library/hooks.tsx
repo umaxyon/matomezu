@@ -19,7 +19,9 @@ import { useMessages, useT } from "../../../ui/i18n"
 import { usePluginState } from "../../../ui/plugin-state-hooks"
 import { useScreenIdHere } from "../../../ui/screen-context"
 import { useActor, useCatalog, useInstance, useMatomezuState, useReadState } from "../../../ui/store-context"
+import { useCoreCatalog } from "../../../ui/view-hooks"
 import { kit } from "../kit"
+import { duplicatesPages } from "../pages/page-duplicate"
 import type { Workdesk } from "../participant/workdesks"
 import { useAddedPluginTitle } from "../settings/hooks"
 import { inTextAssist } from "../utils/text-assist-area"
@@ -100,9 +102,17 @@ export function useChooseOf(
 ): { choosing: Choosing; chosen: boolean; faded: boolean } | undefined {
   const choosing = useChoosing()
   const shown = useLibraryShown()
+  const catalog = useCoreCatalog()
   const look = useMatomezuState(s => {
     if (choosing === undefined) return 0
-    const { chosen, enters } = chooseLookOf(s.folders, choosing, row.id, shown, page => s.pages[page]?.type)
+    const { chosen, enters } = chooseLookOf(
+      s.folders,
+      choosing,
+      row.id,
+      shown,
+      page => s.pages[page]?.type,
+      type => duplicatesPages(catalog, type),
+    )
     return chosen ? 1 : enters ? 2 : 3
   })
   if (choosing === undefined) return undefined

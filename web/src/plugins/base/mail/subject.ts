@@ -12,6 +12,7 @@ import { PARTICIPANT, readsParticipantsIn, WORKROOM } from "../participant"
 import { workroomInRecords } from "../participant/workroom"
 import { freshId } from "../utils/ids"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
+import { letterCarryFiles } from "./attachment"
 import {
   checkMail,
   isRecordPlace,
@@ -40,6 +41,7 @@ export const MAIL = kit.defineSubject({
   check: (record, catalog) => checkMail(catalog, record),
   // 郵便が添えた画像（種類の shown が答える。郵便を消せば、ほかから指されない画像は次の起動で消える）
   assetsOf: (record, catalog) => shownImagesOf(catalog, record),
+  carryFilesOf: letterCarryFiles,
   // 届いた順の番号、利用者が見た時点（見ていなければ無い）、行き先を見た時点（見ていなければ無い）、行き先が名指す物（ブック・バインダ・ページ・レコード）の id（行き先が無ければ無い）
   keys: {
     order: { type: "number", of: m => m.order },

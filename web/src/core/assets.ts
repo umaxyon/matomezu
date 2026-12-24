@@ -12,6 +12,11 @@ import type { Records } from "./records"
 import type { Page } from "./schema/book"
 import type { Settings } from "./settings"
 
+// 書庫の物を郵便添付の運搬ファイルにまとめた答え: 札（形は base の郵便が確かめる）か、添えられない訳
+export type CarryPacked =
+  | { ok: true; attachment: unknown }
+  | { ok: false; reason: "no-entry" | "type" | "broken" | "unsure" | "too-large" }
+
 // アセットの id の形（中身の sha256 の 16 進）
 export const ASSET_ID_PATTERN = /^[0-9a-f]{64}$/
 
@@ -29,6 +34,7 @@ export type AssetPut =
 
 export interface AssetsInUse {
   ids: readonly string[]
+  carryFiles?: readonly string[] // レコードが指す運搬ファイルの id（中の物が指すアセットは、常駐が足して数える）
   sure: boolean
 }
 
@@ -42,9 +48,11 @@ export function assetsInUse(
   annotations: readonly unknown[],
 ): AssetsInUse {
   const ids = new Set<string>()
+  const carryFiles = new Set<string>()
   let sure = true
   const add = (got: AssetsInUse) => {
     for (const id of got.ids) ids.add(id)
+    for (const id of got.carryFiles ?? []) carryFiles.add(id)
     sure &&= got.sure
   }
   for (const page of pages) add(pageAssets(catalog, page))
@@ -53,7 +61,7 @@ export function assetsInUse(
     for (const record of Object.values(table)) add(recordAssets(catalog, subject, record))
   }
   for (const list of annotations) add(annotationAssets(catalog, list))
-  return { ids: [...ids].sort(), sure }
+  return { ids: [...ids].sort(), ...(carryFiles.size > 0 ? { carryFiles: [...carryFiles].sort() } : {}), sure }
 }
 
 const NONE: AssetsInUse = { ids: [], sure: true }
@@ -88,7 +96,17 @@ export function recordAssets(catalog: CoreCatalog, subject: string, record: unkn
   const def = catalog.subjects.get(subject)
   if (!def) return UNSURE
   const of = def.assetsOf
-  return of ? answered(() => of(record as never, catalog)) : NONE
+  const got = of ? answered(() => of(record as never, catalog)) : NONE
+  const files = recordCarryFiles(catalog, subject, record)
+  return files.ids.length === 0 && files.sure ? got : { ...got, carryFiles: files.ids, sure: got.sure && files.sure }
+}
+
+// 種類 subject のレコード record が指す運搬ファイル（ids は運搬ファイルの id。種類が機能台帳に無ければ答えられない）
+export function recordCarryFiles(catalog: CoreCatalog, subject: string, record: unknown): AssetsInUse {
+  const def = catalog.subjects.get(subject)
+  if (!def) return UNSURE
+  const of = def.carryFilesOf
+  return of ? answered(() => of(record)) : NONE
 }
 
 // アノテーションの並び list が指すアセット（種類が答える。並びでない・種類が機能台帳に無いなら答えられない）
