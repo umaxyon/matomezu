@@ -35,6 +35,32 @@ test("square なら、角を引くと縦横の長い方に揃い、向かいの�
   expect(side).toMatchObject({ w: 230, h: 100 })
 })
 
+test("sum なら、角を引くと元の比のまま幅と高さの和の倍率になり、向かいの角は動かない", () => {
+  // 幅 200・高さ 100 の和 300 が、縦に 30 引いて 330 → 1.1 倍
+  const down = resizedRect(F, 0, { left: true, top: true }, { x: 0, y: -30 }, 8, "sum")
+  close(down.w, 220)
+  close(down.h, 110)
+  close(down.x + down.w, 300)
+  close(down.y + down.h, 150)
+  // 片方の向きに縮めるだけでも縮む
+  const up = resizedRect(F, 0, { right: true, bottom: true }, { x: 0, y: -30 }, 8, "sum")
+  close(up.w, 180)
+  close(up.h, 90)
+  // 斜めに比のとおり引けば、つまみはポインタに付いてくる
+  const along = resizedRect(F, 0, { right: true, bottom: true }, { x: 100, y: 50 }, 8, "sum")
+  close(along.w, 300)
+  close(along.h, 150)
+})
+
+test("sum なら、低い枠は高さの下限を割る前で止まり、初めから下限より小さい枠は引き始めに跳ねない", () => {
+  const small = resizedRect(F, 0, { right: true, bottom: true }, { x: -500, y: -500 }, 20, "sum")
+  close(small.w, 40)
+  close(small.h, 20)
+  const low = resizedRect({ x: 0, y: 0, w: 100, h: 10 }, 0, { right: true, bottom: true }, { x: 0, y: 0 }, 20, "sum")
+  close(low.w, 100)
+  close(low.h, 10)
+})
+
 test("ratio なら、角を引くと元の比のまま大きく変わった方に揃い、向かいの角は動かない", () => {
   // 幅は 1.1 倍、高さは 1.3 倍に引いた → 1.3 倍に揃う
   const corner = resizedRect(F, 0, { left: true, top: true }, { x: -20, y: -30 }, 8, "ratio")

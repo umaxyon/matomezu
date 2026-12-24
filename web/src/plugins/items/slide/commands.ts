@@ -54,8 +54,11 @@ import {
 } from "./clip"
 import { kit } from "./kit"
 import { type Order, orderSteps } from "./order"
-import { shapeProps } from "./rect"
+import { changedBox, type TextBox } from "./props"
+import { fittedRect, rectOf, rotationOf, roundRect, shapeProps, sizedShapes } from "./rect"
 import { ADDED_EDIT, SLIDE_KEY_SCOPE, SLIDE_TEXT_KEY_SCOPE, TEXT_EDIT } from "./scope"
+import { MIN_SIZE } from "./slide"
+import { insetRect, type TextLook, textBoxPad, textFitSize } from "./text-fit"
 
 const PLACE = SLIDE_PLACE.id
 const PASTE = SLIDE_PASTE.id
@@ -289,8 +292,8 @@ export const SLIDE_MOVE_TO = kit.defineCommand({
   when: hasEditedPage,
 })
 
-// アイテムの枠を rect にする。withContent なら中身も幅の倍率で拡大する（文字枠の文字と、拡大率を持つ形の拡大率）。
-// props があれば、先にその項目を変える（線の点と枠のように、項目と枠を一緒に変えても画面の履歴は 1 段）。
+// アイテムの枠を rect にする。withContent なら中身も幅の倍率で拡大する（拡大率を持つ形の拡大率。文字枠の角のつまみは、字の大きさを props で渡す）。
+// props があれば、先にその項目を変える（線の点と枠、角のつまみで拡大した字の大きさと枠のように、項目と枠を一緒に変えても画面の履歴は 1 段）。
 // figure があれば、枠でなく絵の描いた大きさを変え、左上を rect の左上にする（ピクトを持つ形の、ピクトの角のつまみ）
 export const SLIDE_RESHAPE = kit.defineCommand({
   id: "slide-reshape",
@@ -328,23 +331,49 @@ export const SLIDE_RESHAPE = kit.defineCommand({
   when: hasEditedPage,
 })
 
-// アイテムの項目を変える（null の項目は消す）。複数のアイテムを一度に変える（画面の履歴は 1 段）。
-// items と props は、どのアイテムも同じ項目に変える。each は、アイテムごとに変える項目
+// アイテムの項目を変える（null の項目は消す）。複数のアイテムを同じ項目に一度に変える（画面の履歴は 1 段）
 export const SLIDE_SET = kit.defineCommand({
   id: "slide-set",
   performs: [UPDATE],
   permissionScope: "edited-page",
   title: "Change on slide",
+  run: (ctx, a, { items, props }: { items: readonly string[]; props: Record<string, unknown> }) => {
+    if (!hasEditedPage(ctx)) return
+    for (const item of items) a.perform(UPDATE, { item, props }, { page: ctx.editedPage.id })
+  },
+  when: hasEditedPage,
+})
+
+// 文字枠 items の箱を、それぞれ patch で変えるか（changedBox）、外す（null）。字は紙の上で動かさず、枠を余白と枠の太さの分だけ外へ広げるか縮める（画面の履歴は 1 段）。
+// 箱が外れるときは、今の余白を項目に残し（付け直すと同じ余白に戻る）、枠は字が切れない高さより低くしない（字の左上は動かさない）
+export const SLIDE_SET_BOX = kit.defineCommand({
+  id: "slide-set-box",
+  performs: [UPDATE, RESIZE],
+  permissionScope: "edited-page",
+  title: "Change on slide",
   run: (
     ctx,
     a,
-    args:
-      | { items: readonly string[]; props: Record<string, unknown> }
-      | { each: readonly { item: string; props: Record<string, unknown> }[] },
+    { items, patch }: { items: readonly string[]; patch: Partial<Record<keyof TextBox, unknown>> | null },
   ) => {
     if (!hasEditedPage(ctx)) return
-    const changes = "each" in args ? args.each : args.items.map(item => ({ item, props: args.props }))
-    for (const { item, props } of changes) a.perform(UPDATE, { item, props }, { page: ctx.editedPage.id })
+    const on = { page: ctx.editedPage.id }
+    for (const shape of sizedShapes(ctx.catalog, slideOf(ctx.editedPage)).filter(s => items.includes(s.id))) {
+      const props = shapeProps(shape)
+      const look = props as TextLook
+      const text = typeof props.text === "string" ? props.text : ""
+      const box = patch && changedBox(look.box, patch)
+      const pad = look.box && !box ? { pad: textBoxPad(look) } : {}
+      const { box: _, ...bare } = { ...look, ...pad }
+      a.perform(UPDATE, { item: shape.id, props: { box, ...pad } }, on)
+      const from = rectOf(shape)
+      const moved = insetRect(from, look, box ? { ...bare, box } : bare)
+      const w = Math.max(moved.w, MIN_SIZE)
+      const h = Math.max(moved.h, look.box && !box ? textFitSize(text, bare, w).h : MIN_SIZE)
+      const rect = roundRect(fittedRect(moved, rotationOf(shape), { w, h }))
+      if (rect.x === from.x && rect.y === from.y && rect.w === from.w && rect.h === from.h) continue
+      a.perform(RESIZE, { item: shape.id, at: { x: rect.x, y: rect.y }, w: rect.w, h: rect.h }, on)
+    }
   },
   when: hasEditedPage,
 })

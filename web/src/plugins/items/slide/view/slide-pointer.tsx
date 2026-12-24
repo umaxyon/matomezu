@@ -28,6 +28,7 @@ import {
   type Live,
   movesBy,
   sweptSelection,
+  textGripped,
 } from "../layer"
 import {
   isCorner,
@@ -202,6 +203,8 @@ export function useSlidePointer({
       const to = e.shiftKey && neighbour ? snappedTo45(neighbour, at) : at
       const moved = d.reframe({ rect: d.rect, rotation: d.rotation }, d.points, d.index, to, d.min)
       setLive({ item: d.item, rect: moved.rect, points: moved.points, rotation: moved.rotation })
+    } else if (d.kind === "grip" && d.text) {
+      setLive({ item: d.item, ...textGripped(catalog, { ...d, text: d.text }, by) })
     } else if (d.kind === "grip") {
       const keep = d.keep === "square" && !(e.ctrlKey || e.metaKey) ? "free" : d.keep
       const to = resizedRect(d.rect, d.rotation, d.grip, by, d.min, keep)
@@ -258,7 +261,12 @@ export function useSlidePointer({
           })
       }
     } else if (d.kind === "grip" && l)
-      reshape.run({ item: d.item, rect: roundRect(l.rect), withContent: l.withContent === true })
+      reshape.run({
+        item: d.item,
+        rect: roundRect(l.rect),
+        withContent: l.withContent === true,
+        ...(l.textProps === undefined ? {} : { props: l.textProps }),
+      })
     else if (d.kind === "figure" && l?.figure) {
       const figure = slideFigureOf(catalog, l.figure)
       if (figure !== NO_FIGURE)
