@@ -602,7 +602,7 @@ func TestTalkedTellsTheAIAWokenTurnIsNotTheUsers(t *testing.T) {
 		{`{"sessionId":"SB","host":"200","prompt":"こんにちは"}`, false},
 	} {
 		got, _ := call(t, "POST", s.URL+"/api/ai/talked", c.body, nil)
-		if strings.Contains(got, wokenText) != c.note {
+		if strings.Contains(got, aiwire.WokenText) != c.note {
 			t.Errorf("%s: %s", c.body, got)
 		}
 	}

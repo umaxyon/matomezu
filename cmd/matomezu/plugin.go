@@ -22,7 +22,7 @@ type pluginCmd struct {
 }
 
 type pluginInstallCmd struct {
-	AI string `arg:"" enum:"claude,claude-code,codex,antigravity,agy" help:"The AI program: claude (or claude-code), codex or antigravity (or agy)."`
+	AI string `arg:"" enum:"claude,claude-code,codex,antigravity,agy,grok" help:"The AI program: claude (or claude-code), codex, antigravity (or agy) or grok."`
 }
 
 func (c *pluginInstallCmd) Run() error {
@@ -99,8 +99,12 @@ func (c pluginTarget) change(enabled bool) error {
 type aiPlugin struct {
 	name, program, manifest                 string
 	list, listMarketplaces, install, update []string
-	// installFolder は、置き場所（marketplace）を登録せず、プラグインのフォルダを渡して入れる（入っている物も同じ引数で替わる）AI のプログラムの、入れる引数（置き場所を使うなら nil）
-	installFolder   func(dir string) []string
+	// installFolder は、置き場所（marketplace）を登録せず、プラグインのフォルダを渡して入れる（入っている物も同じ引数で替わる。替わらなければ replaceFirst）AI のプログラムの、入れる引数（置き場所を使うなら nil）
+	installFolder func(dir string) []string
+	// askFirst は、AI のプログラムがプラグインを入れるときにする確認の代わりに、初めて入れる前に端末の利用者に訊く文（空なら訊かない）
+	askFirst string
+	// replaceFirst は、同じ引数で入れ直しても入っている物が替わらない AI のプログラムで、先にそれを外す引数（無ければ外さない）
+	replaceFirst    []string
 	status          func([]byte) (string, bool, error)
 	marketplacePath func([]byte) (string, bool, error)
 	setEnabled      func(string, bool) error
@@ -239,6 +243,14 @@ func (p aiPlugin) installBundled(executable string) error {
 	return nil
 }
 
+// mayInstall は、初めて入れる（入っている版 installed が空の）ときに、askFirst を yes で利用者に訊く。はいでなければ、入れないわけを返す
+func (p aiPlugin) mayInstall(installed string, yes func(question string) bool) error {
+	if installed != "" || p.askFirst == "" || yes(p.askFirst) {
+		return nil
+	}
+	return fmt.Errorf("the matomezu plugin was not installed in %s: run `matomezu plugin install %s` yourself in a terminal and answer yes", p.program, p.name)
+}
+
 // installFromFolder は、置き場所を使わない AI のプログラムに、包みのフォルダ dir のプラグイン（版 bundled）を入れる（installed は入っている版。無ければ空）
 func (p aiPlugin) installFromFolder(executable, dir, installed, bundled string) error {
 	if installed == bundled {
@@ -246,10 +258,18 @@ func (p aiPlugin) installFromFolder(executable, dir, installed, bundled string) 
 		p.note(executable)
 		return nil
 	}
+	if err := p.mayInstall(installed, askYes); err != nil {
+		return err
+	}
 	if installed == "" {
 		fmt.Fprintf(os.Stderr, "Installing the bundled matomezu plugin in your %s settings.\n", p.program)
 	} else {
 		fmt.Fprintf(os.Stderr, "Updating the matomezu plugin for %s from %s to %s.\n", p.program, installed, bundled)
+	}
+	if installed != "" && p.replaceFirst != nil {
+		if err := runPluginCommand(executable, p.replaceFirst...); err != nil {
+			return err
+		}
 	}
 	if err := runPluginCommand(executable, p.installFolder(dir)...); err != nil {
 		return err

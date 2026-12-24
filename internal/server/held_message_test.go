@@ -124,7 +124,7 @@ func TestAMessageWaitsForTheWindowAndArrivesInOrder(t *testing.T) {
 		t.Fatalf("refused lines = %d\n%s", n, blog.b.String())
 	}
 	got := approvedWakes(t, b, "200")
-	want := []string{`matomezu from AI "s1" on host "` + la + `" ` + asUserMark + `: "1 通目"` + messageWorkflow, `matomezu from AI "s1" on host "` + la + `" ` + asUserMark + `: "2 通目"` + messageWorkflow}
+	want := []string{`matomezu from AI "s1" on host "` + la + `" ` + aiwire.AsUserMark + `: "1 通目"` + messageWorkflow, `matomezu from AI "s1" on host "` + la + `" ` + aiwire.AsUserMark + `: "2 通目"` + messageWorkflow}
 	if len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
 		t.Fatalf("wakes = %q", got)
 	}
@@ -147,7 +147,7 @@ func TestAResentMessageThatHadArrivedComesOnce(t *testing.T) {
 	if n := heldCount(a); n != 0 {
 		t.Fatalf("held = %d", n)
 	}
-	if got := approvedWakes(t, b, "200"); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "`+la+`" `+asUserMark+`: "やあ"`+messageWorkflow {
+	if got := approvedWakes(t, b, "200"); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "`+la+`" `+aiwire.AsUserMark+`: "やあ"`+messageWorkflow {
 		t.Fatalf("wakes = %q", got)
 	}
 }

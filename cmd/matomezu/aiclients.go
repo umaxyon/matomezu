@@ -13,8 +13,12 @@ import (
 	agyprogram "github.com/umaxyon/matomezu/clients/antigravity/program"
 	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
 	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
+	grokprogram "github.com/umaxyon/matomezu/clients/grok/program"
 	opencodeprogram "github.com/umaxyon/matomezu/clients/opencode/program"
 )
+
+// nodeHosts は、フックと MCP を、自分の立てた裏方の node の下で動かす AI のプログラムかを、プロセスの id と名前から見る物
+var nodeHosts = []func(pid, name string) bool{grokProcess}
 
 // aiClient は、部品を配る AI のプログラム 1 つ
 type aiClient struct {
@@ -115,6 +119,18 @@ var aiClients = []aiClient{
 				status: agyprogram.PluginStatus,
 				setEnabled: func(executable string, enabled bool) error {
 					return runPluginCommand(executable, agyprogram.SetEnabledArgs(enabled)...)
+				},
+			}
+		},
+	},
+	{
+		name: "grok", typed: "grok", title: grokprogram.Title, remove: grokprogram.Remove, hookFailed: grokPartFailed, run: grokRun, opensInRun: true,
+		packageFolder: grokprogram.PackageFolder, pluginRootEnvs: grokprogram.PluginRootEnvs, partManifest: "plugin.json",
+		plugin: func() aiPlugin {
+			return aiPlugin{
+				name: "grok", program: "grok", list: grokprogram.ListPlugins, installFolder: grokprogram.InstallPlugin, askFirst: grokprogram.AskInstall, replaceFirst: grokprogram.Remove[0][1:], status: grokPluginStatus,
+				setEnabled: func(executable string, enabled bool) error {
+					return runPluginCommand(executable, grokprogram.SetEnabledArgs(enabled)...)
 				},
 			}
 		},

@@ -1,0 +1,5 @@
+{
+  "name": "matomezu",
+  "version": "0.2.2",
+  "description": "matomezu for Grok Build: the MCP tools, and the hooks that tell matomezu which conversation a call comes from, that the conversation started, was talked to or was compacted, that a tool was used or a permission is asked, and that the turn ended, and that bring matomezu's notes to the AI."
+}
