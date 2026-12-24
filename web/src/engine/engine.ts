@@ -20,6 +20,7 @@ import {
   aiSettings,
   avatarOf,
   connectHostsOn,
+  developerLogOn,
   disabledPluginsOf,
   hostNameOf,
   isParticipantAlive,
@@ -501,6 +502,10 @@ const settingsForAI = (catalog: CoreCatalog, settings: Settings): Settings => ({
   globalThis as { matomezuParticipantLapsesAt?: (settings: string, calledAt: string) => number }
 ).matomezuParticipantLapsesAt = (settings, calledAt) =>
   participantLapsesAt(assembled.catalog.core, restoreSettings(JSON.parse(settings)), calledAt || undefined) ?? 0
+
+// 実行ログが入か（利用者の設定で決まる。常駐が、AI の呼び出しを持つかを決めるのに読む）
+;(globalThis as { matomezuDeveloperLogOn?: (settings: string) => boolean }).matomezuDeveloperLogOn = settings =>
+  developerLogOn(assembled.catalog.core, restoreSettings(JSON.parse(settings)))
 
 // 常駐が新しい版を自分で確かめるか（利用者の設定で決まる。常駐が、確かめる前に読む）
 ;(globalThis as { matomezuUpdateCheck?: (settings: string) => boolean }).matomezuUpdateCheck = settings =>

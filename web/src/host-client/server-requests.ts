@@ -22,6 +22,7 @@ import {
   BrowserCodeSchema,
   BrowsersInUseSchema,
   DENIED_CALL_ANSWER,
+  DeveloperLogSchema,
   IF_UNINSTALLED_ANSWER,
   IMPORT_ARCHIVE_ANSWER,
   MESSAGE_ANSWER,
@@ -130,6 +131,15 @@ export function serverRequests(
       const res = await post("api/backup/restore", { name })
       if (!res?.ok) fail("E444", { request: "restore from", status: res ? `${res.status}` : "no answer" })
       return BACKUP_RESTORING.parse(await res.json())
+    },
+    developerLog: async (epoch, after) => {
+      const res = await net.fetch(`api/developer-log?epoch=${epoch}&after=${after}`).catch(() => null)
+      if (!res?.ok) fail("E465", { request: "read", status: res ? `${res.status}` : "no answer" })
+      return DeveloperLogSchema.parse(await res.json())
+    },
+    clearDeveloperLog: async () => {
+      const res = await post("api/developer-log/clear", {})
+      if (!res?.ok) fail("E465", { request: "clear", status: res ? `${res.status}` : "no answer" })
     },
     exportArchive: async (subject, id) => {
       const query = new URLSearchParams({ subject, id })

@@ -4,6 +4,7 @@ import { defineBuiltin } from "../../plugin-api/builtin"
 import {
   CONTENT_AREA_COMMANDS,
   CONTENT_AREA_KEYS,
+  type DEVELOPER_LOG_AREA_SHOW,
   type LIBRARY_AREA_GO,
   type LIBRARY_AREA_SHOW,
   type MAILBOX_AREA_GO,
@@ -16,6 +17,7 @@ import {
   CONTENT_AREA,
   CONTROL_CENTER,
   CONTROL_CENTER_SCREEN,
+  DEVELOPER_LOG_MAXIMIZED,
   LIBRARY_MAXIMIZED,
   MAILBOX_MAXIMIZED,
   PICKED,
@@ -51,7 +53,7 @@ export const CONTROL_CENTER_PLUGIN = defineBuiltin(
   kit.plugin({
     controlCenters: [CONTROL_CENTER],
     screens: [CONTROL_CENTER_SCREEN],
-    pluginStates: [CONTENT_AREA, PICKED, LIBRARY_MAXIMIZED, MAILBOX_MAXIMIZED],
+    pluginStates: [CONTENT_AREA, PICKED, LIBRARY_MAXIMIZED, MAILBOX_MAXIMIZED, DEVELOPER_LOG_MAXIMIZED],
     dialogs: [WORKROOM_LEAVE_DIALOG, REFRESH_ASK_DIALOG, ADMIN_SET_DIALOG, WORKROOM_PALETTE_DIALOG],
     commands: [...CONTENT_AREA_COMMANDS],
     keys: [...CONTENT_AREA_KEYS],
@@ -71,11 +73,13 @@ declare module "../../core/catalog" {
     "@matomezu/control-center:picked": typeof PICKED
     "@matomezu/control-center:library-maximized": typeof LIBRARY_MAXIMIZED
     "@matomezu/control-center:mailbox-maximized": typeof MAILBOX_MAXIMIZED
+    "@matomezu/control-center:developer-log-maximized": typeof DEVELOPER_LOG_MAXIMIZED
   }
   interface CommandTable {
     "@matomezu/control-center:mailbox-area-show": typeof MAILBOX_AREA_SHOW
     "@matomezu/control-center:library-area-show": typeof LIBRARY_AREA_SHOW
     "@matomezu/control-center:projects-area-show": typeof PROJECTS_AREA_SHOW
+    "@matomezu/control-center:developer-log-area-show": typeof DEVELOPER_LOG_AREA_SHOW
     "@matomezu/control-center:mailbox-area-go": typeof MAILBOX_AREA_GO
     "@matomezu/control-center:library-area-go": typeof LIBRARY_AREA_GO
     "@matomezu/control-center:projects-area-go": typeof PROJECTS_AREA_GO

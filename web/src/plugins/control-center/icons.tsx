@@ -15,6 +15,13 @@ export const LibraryIcon = () => (
   </LineIcon>
 )
 
+// 行の並んだ記録（実行ログ）
+export const DeveloperLogIcon = () => (
+  <LineIcon size={15}>
+    <path d="M9 6h12M9 12h12M9 18h12M3.5 6h1.5M3.5 12h1.5M3.5 18h1.5" />
+  </LineIcon>
+)
+
 export const ProjectIcon = () => (
   <LineIcon size={15}>
     <rect x="2.5" y="7" width="19" height="13" rx="2" />

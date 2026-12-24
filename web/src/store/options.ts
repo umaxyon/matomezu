@@ -19,6 +19,7 @@ import type {
   BrowserCode,
   BrowserListed,
   DeniedCall,
+  DeveloperLog,
   HostRequest,
   ImportArchiveAnswer,
   InstalledStaged,
@@ -115,6 +116,12 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
     take(): Promise<BackupList>
     configure(settings: BackupSettings): Promise<BackupConfigured>
     restore(name: string): Promise<BackupRestoring>
+  }
+  // 実行ログを聞く・消す・変わりを知らせてもらうのをホストに頼む口。無ければ、頼むと投げる（E464）
+  developerLogHost?: {
+    read(epoch: number, after: number): Promise<DeveloperLog>
+    clear(): Promise<void>
+    watch(told: () => void): () => void
   }
   // レコードのアーカイブ（zip）と、アーカイブのインポートの下見とインポートをホストに頼む口。無ければ、頼むと投げる（E445）
   archiveHost?: {

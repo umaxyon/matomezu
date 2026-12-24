@@ -124,6 +124,9 @@ func (h *Hub) drop(c *conn) {
 	if len(h.conns) == len(h.clients) {
 		clear(h.visitorHanded)
 	}
+	if len(h.windowWarnings[c.id]) > 0 {
+		defer h.tellDeveloperLogHeld()
+	}
 	delete(h.windowWarnings, c.id)
 	delete(h.windowWarned, c.id)
 	close(c.ch)

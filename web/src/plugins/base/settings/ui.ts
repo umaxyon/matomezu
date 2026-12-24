@@ -1,5 +1,7 @@
 // 利用者の設定の見た目: 土台が読む項目と利用者の文字の色のビュー、設定の並び
 
+import { DEVELOPER_LOG } from "../developer-log"
+import { DeveloperLogSetting } from "../developer-log/ui"
 import { ContextScaleSetting } from "../participant/ContextScaleSetting"
 import { CONTEXT_SCALE } from "../participant/context-gauge"
 import { ListedWorkroomsSetting } from "../participant/ListedWorkroomsSetting"
@@ -24,6 +26,7 @@ export const USER_SETTING_VIEWS = {
   [ENABLED_PLUGINS.id]: { control: EnabledPluginsSetting },
   [CONTEXT_SCALE.id]: { control: ContextScaleSetting },
   [LISTED_WORKROOMS_SETTING.id]: { control: ListedWorkroomsSetting },
+  [DEVELOPER_LOG.id]: { control: DeveloperLogSetting },
 }
 
 export { AvatarView } from "./AvatarView"
