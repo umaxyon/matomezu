@@ -6,7 +6,7 @@ import { kit } from "../kit"
 import { KEEP_INSIDE } from "../utils/keep-inside"
 import type { StandEdge } from "./anchors"
 import styles from "./GatheredPointers.module.css"
-import type { Gathered } from "./gathered-pointers"
+import type { Gathered } from "./gathered-table"
 import { STAND_MARGIN } from "./stand-place"
 
 export function GatheredPointers({ gathered }: { gathered: Gathered }) {

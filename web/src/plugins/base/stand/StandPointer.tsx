@@ -1,9 +1,10 @@
 // マークポインタ: edgePinned のスタンドのアンカーの上の辺が見える所の外にある間（useStandAway）、スタンドの中の点 center を真ん中に描いていた
-// 大きさ size の丸を、縁に寄せて出すボタン（囲むスクロールの外に隠れたときは、同じ縁の物とまとめた印にし、絵 gathered を出す）。押すと付けた物を見せる（onPress を渡せば、その代わりに onPress）。外に出ていなければ何も出さない（伝言で使う）
+// 大きさ size の丸を、縁に寄せて出すボタン（囲むスクロールの外に隠れたときは、同じ縁の物とまとめたマークポインタにし、絵 gathered を出す）。押すと付けた物を見せる（onPress を渡せば、その代わりに onPress）。外に出ていなければ何も出さない（伝言で使う）
 import type { MouseEvent, ReactNode } from "react"
 import type { Point } from "../../../core/geom"
 import { NOT_AWAY, useStandAway, useStandEdge } from "./anchors"
-import { type GatheredLook, JoinGathered } from "./gathered-pointers"
+import type { GatheredLook } from "./gathered-table"
+import { JoinGathered } from "./JoinGathered"
 import { STAND_MARGIN } from "./stand-place"
 
 export function StandPointer({

@@ -1,16 +1,15 @@
 // 縁にまとめるマークポインタの表（スタンドのレイヤーごとに 1 つ）: 囲むスクロールの外に出た物のスタンドが知らせ、
 // 同じ縁（鍵 key）ごとに集めて、レイヤーに 1 つずつ描く（GatheredPointers.tsx）
-import { type ReactNode, useId, useLayoutEffect, useRef } from "react"
-import { useStandContext } from "./anchor-context"
+import type { ReactNode } from "react"
 import type { StandEdge } from "./anchors"
 
-// まとめた印に出す絵と、隠れた物が 1 つのときの、押すと何をするか（「〇〇を見せる」）
+// まとめたマークポインタに出す絵と、隠れた物が 1 つのときの、押すと何をするか（「〇〇を見せる」）
 export interface GatheredLook {
   look: string // 絵の種類（同じ絵は 1 つだけ出す）
   icon: ReactNode
   label: string
 }
-interface GatheredEntry extends GatheredLook {
+export interface GatheredEntry extends GatheredLook {
   at: StandEdge
   show: () => void
 }
@@ -77,17 +76,4 @@ export function newGathered(): Gathered {
     },
     snapshot: () => version,
   }
-}
-
-// スタンドの中に置き、付けた物が縁 at の向こうに隠れている間、まとめた印に加わる（ここには何も描かない）
-export function JoinGathered({ at, look, icon, label, show }: GatheredEntry) {
-  const id = useId()
-  const gathered = useStandContext()?.gathered
-  const latest = useRef(show)
-  latest.current = show
-  useLayoutEffect(() => {
-    gathered?.put(id, { at, look, icon, label, show: () => latest.current() })
-  })
-  useLayoutEffect(() => () => gathered?.drop(id), [gathered, id])
-  return null
 }

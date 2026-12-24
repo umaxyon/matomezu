@@ -53,7 +53,7 @@ import {
 } from "./anchor-table"
 import { type AnchorText, heldText, NO_SPAN } from "./anchor-text"
 import type { BirdContent } from "./bird-range"
-import { newGathered } from "./gathered-pointers"
+import { newGathered } from "./gathered-table"
 import { glidePan } from "./glide-pan"
 import { useClearRevealRequest, useRevealRequest } from "./reveal-request"
 import { revealAround, useRevealable } from "./revealable"

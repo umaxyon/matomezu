@@ -1,6 +1,6 @@
-// 縁にまとめるマークポインタの表（plugins/base/stand/gathered-pointers.tsx）: 縁ごとに集め、一番近い物を先頭に、付けた物の数と絵の種類を数える
+// 縁にまとめるマークポインタの表（plugins/base/stand/gathered-table.tsx）: 縁ごとに集め、一番近い物を先頭に、付けた物の数と絵の種類を数える
 import { expect, test } from "bun:test"
-import { newGathered } from "../../../web/src/plugins/base/stand/gathered-pointers"
+import { newGathered } from "../../../web/src/plugins/base/stand/gathered-table"
 
 const seen = { x: 0, y: 0, w: 100, h: 100 }
 const entry = (near: readonly number[], anchor: string, { look = "note", key = "top" } = {}) => ({

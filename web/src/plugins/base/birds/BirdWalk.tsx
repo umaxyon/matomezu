@@ -7,7 +7,7 @@
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { Point } from "../../../core/geom"
 import { NOT_AWAY, useStandAway, useStandEdge, useStandShape } from "../stand/anchors"
-import { JoinGathered } from "../stand/gathered-pointers"
+import { JoinGathered } from "../stand/JoinGathered"
 import { STAND_LAYER_SELECTOR } from "../stand/layer"
 import { STAND_MARGIN } from "../stand/stand-place"
 import { reducedMotion } from "../utils/reduced-motion"
@@ -64,7 +64,7 @@ type WalkProps = Motion & {
   peekVisit?: boolean
   pace?: number // 動きの速さの倍率（既定は 1。2 なら飛んでくる・仕草・飛び去るがどれも半分の時間）
   awayLabel: string
-  gathers?: boolean // 囲むスクロールの外に隠れたとき、同じ縁の物とまとめた印にする（マーク）
+  gathers?: boolean // 囲むスクロールの外に隠れたとき、同じ縁の物とまとめたマークポインタにする（マーク）
   children: (style: CSSProperties) => ReactNode
 }
 

@@ -25,7 +25,7 @@ import {
   type ScreenBox,
   type ScreenNamed,
 } from "./bird-range"
-import type { Gathered } from "./gathered-pointers"
+import type { Gathered } from "./gathered-table"
 import { inStandLayer } from "./layer"
 import { revealablesAround } from "./revealable"
 import { seenBoxIn } from "./seen-box"
