@@ -32,17 +32,13 @@ export const FR_MODEL_TRIAL = {
   "@matomezu/model-trial:It got through the basic flow": "Le déroulement de base est passé",
   "@matomezu/model-trial:It got through, but stumbled in places": "C’est passé, mais avec des accrocs",
   "@matomezu/model-trial:This model is not advised": "Ce modèle est déconseillé",
-  "@matomezu/model-trial:The trial was cut short, so there is no score":
-    "L’essai a été interrompu, il n’y a donc pas de score",
   "@matomezu/model-trial:The AI got other work, so the trial ended without answering for you":
     "L’IA a reçu un autre travail ; le test s’est terminé sans répondre à votre place",
   "@matomezu/model-trial:The trial could not stop. Try again in a moment.":
     "Impossible d’arrêter le test. Réessayez dans un instant.",
   "@matomezu/model-trial:The model or effort changed during the trial, so it cannot tell whose score it is":
     "Le modèle ou l’effort a changé pendant le test ; impossible de dire à qui revient le score",
-  "@matomezu/model-trial:You stopped the trial": "Vous avez arrêté l’essai",
-  "@matomezu/model-trial:The window that ran the trial was closed or reloaded":
-    "La fenêtre qui menait l’essai a été fermée ou rechargée",
+  "@matomezu/model-trial:{name}: ended without a score": "{name} : terminé sans score",
   "@matomezu/model-trial:The AI left the workroom": "L’IA a quitté la salle de travail",
   "@matomezu/model-trial:The AI stopped or did not answer (it may wait for a permission, have reached its usage limit, or need a restart)":
     "L’IA s’est arrêtée ou n’a pas répondu (elle attend peut-être une autorisation, a atteint sa limite d’utilisation ou doit être redémarrée)",
@@ -80,7 +76,6 @@ export const FR_MODEL_TRIAL = {
   "@matomezu/model-trial:Start the trial?": "Lancer l’essai ?",
   "@matomezu/model-trial:It takes about 1 to 3 minutes, longer if the AI gets stuck, and uses the usage limit of this AI. The screen answers questions and gives the OK in your place. When it ends, this AI is asked to clear its conversation. Keep this window open.":
     "L’essai dure environ 1 à 3 minutes, davantage si l’IA bloque, et consomme le quota de cette IA. L’écran répond aux questions et valide à votre place. À la fin, l’IA est invitée à effacer sa conversation. Gardez cette fenêtre ouverte.",
-  "@matomezu/model-trial:Cancel": "Annuler",
   "@matomezu/model-trial:Start": "Lancer",
   "@matomezu/model-trial:On trial ({at} / {all}): {item}": "Essai en cours ({at} / {all}) : {item}",
   "@matomezu/model-trial:You can close this dialog and the trial goes on. Keep the window open.":
