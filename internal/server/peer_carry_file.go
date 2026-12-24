@@ -28,6 +28,7 @@ const (
 var (
 	errCarryTooLarge = errors.New("it is over 50 MB with its images")
 	errCarryBroken   = errors.New("it is not a carry file")
+	errCarryOther    = errors.New("the carry file is not the one it told")
 )
 
 // carryFileAssets は、運搬ファイルの中身 b の頭に書いた、中の物が指すアセットの id（形に合わなければ errCarryBroken）
@@ -98,7 +99,7 @@ func (h *Hub) fetchEnvelopeCarryFile(e *hostEntrance, host string, env Envelope)
 		return err
 	}
 	if sum := sha256.Sum256(b); hex.EncodeToString(sum[:]) != env.CarryFile {
-		return errors.New("the carry file is not the one it told")
+		return errCarryOther
 	}
 	assets, err := carryFileAssets(b)
 	if err != nil {

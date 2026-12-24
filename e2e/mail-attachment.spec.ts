@@ -98,6 +98,8 @@ test("書くダイアログの［添付＋］の「書庫の物…」で、書�
   await contents.getByRole("button", { name: "ドキュメント", exact: true }).dblclick()
   await contents.getByRole("button", { name: /^\d{4}-\d{2}-\d{2}$/ }).dblclick()
   await contents.getByRole("button", { name: "案を比べて選ぶ", exact: true }).click()
+  await expect(page.getByRole("menuitem", { name: "添える", exact: true })).toBeVisible()
+  await page.screenshot({ path: "e2e/.results/mail-attachment-pick.png" })
   await page.getByRole("menuitem", { name: "添える", exact: true }).click()
   await expect(dialog.getByRole("region", { name: "郵便添付" })).toContainText("案を比べて選ぶ")
   await expect(dialog.getByRole("textbox", { name: "題" })).toHaveValue("見てほしい図")

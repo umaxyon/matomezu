@@ -67,7 +67,6 @@ export function packedForMail(
   const library = libraryWithoutHiddenOf(whole)
   const main = carriedIn(library, entry)
   if (!main) return asked.includes(entry) ? { refused: "no-entry" } : { needs: [entry] }
-  if (pagesOf(main).some(p => !duplicatesPages(catalog, p.type))) return { refused: "type" }
   // main に入っているページと、足した物。参照エントリの指す先（バインダごと）を先に足し、そのあと描くのに使うページを辿る
   const held = new Set([idOf(main), ...pagesOf(main).map(p => p.id)])
   if (main.kind === "book") for (const e of main.book.lineup) held.add(e.id)
@@ -95,6 +94,8 @@ export function packedForMail(
       for (const to of pagesDrawnOn(catalog, page as ItemPage)) if (!add(to)) return { refused: "broken" }
     waiting.push(...together.slice(before))
   }
+  // 写せないタイプのページは、一緒に送る物の中にあっても送れない（受けた側も置かない。placedCarried）
+  if ([main, ...together].some(c => pagesOf(c).some(p => !duplicatesPages(catalog, p.type)))) return { refused: "type" }
   if (needs.size > 0) return { needs: [...needs] }
   const assets = new Set<string>()
   for (const c of [main, ...together])

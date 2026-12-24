@@ -23,6 +23,11 @@ func (e errNotCarried) Error() string { return "it cannot be attached: " + e.rea
 
 // PackCarryFile は、書庫の物 entry を運搬ファイルにして置き場に入れ、郵便添付の札を返す。添えられなければ errNotCarried
 func (h *Hub) PackCarryFile(entry string) (map[string]json.RawMessage, error) {
+	return h.packCarryFileWithin(entry, carryMax)
+}
+
+// packCarryFileWithin は、PackCarryFile の、運搬ファイルと中の物が指すアセットの大きさの合計を most バイトまでにした物
+func (h *Hub) packCarryFileWithin(entry string, most int) (map[string]json.RawMessage, error) {
 	packed, err := h.packedEntry(entry)
 	if err != nil {
 		return nil, err
@@ -35,7 +40,7 @@ func (h *Hub) PackCarryFile(entry string) (map[string]json.RawMessage, error) {
 		return nil, errNotCarried{carryTooLarge}
 	}
 	for _, id := range packed.Assets {
-		if size > carryMax {
+		if size > most {
 			break
 		}
 		a, err := h.store.Asset(id)
@@ -47,7 +52,7 @@ func (h *Hub) PackCarryFile(entry string) (map[string]json.RawMessage, error) {
 		}
 		size += len(a.Bytes)
 	}
-	if size > carryMax {
+	if size > most {
 		return nil, errNotCarried{carryTooLarge}
 	}
 	id, err := h.putCarryFile([]byte(packed.File), append([]string{}, packed.Assets...))
