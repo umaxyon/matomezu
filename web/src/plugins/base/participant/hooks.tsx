@@ -38,7 +38,7 @@ import { workroomActivityOf } from "./activity"
 import { adminBookIn, NO_ADMIN_BOOK } from "./admin-book"
 import { CONTEXT_SCALE, type ContextGauge, contextGauge, contextScaleOf, type NO_CONTEXT_USE } from "./context-gauge"
 import { REFRESH_ASK } from "./refresh-ask"
-import { adminRoomOf, NOT_STALLED, type WorkroomRow, workroomRows } from "./rows"
+import { adminRoomOf, isWorkingUnreached, NOT_STALLED, type WorkroomRow, workroomRows } from "./rows"
 import {
   type FoundWorkerBook,
   foundWorkerBookOf,
@@ -128,6 +128,11 @@ export function useStalledMinutes(row: { stalled: boolean; calledAt: string }): 
   const called = Date.parse(row.calledAt)
   if (!row.stalled || Number.isNaN(called)) return NOT_STALLED
   return Math.max(0, Math.floor((nowMs - called) / 60_000))
+}
+
+// 起こす知らせの通り道が切れた参加者を、ターンの途中と見せるか（isWorkingUnreached。30 秒ごとに見直す）
+export function useWorkingUnreached(row: Pick<WorkroomRow, "workingUnreached" | "calledAt">): boolean {
+  return isWorkingUnreached(row, useNow(30_000))
 }
 
 // 参加者の id → 生きているかを決める様子

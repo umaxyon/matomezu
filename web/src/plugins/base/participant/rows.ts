@@ -46,6 +46,7 @@ export interface WorkroomRow {
   stalled: boolean // 参加者が停滞しているか（常駐が決める。stall.ts。空室なら偽）
   waitingWakes: number // 未配達のメッセージ（AI 未達）（起こす知らせのキューに溜まったまま AI に渡せない物）の数（常駐が決める。会話を動かせば渡る。空室なら 0）
   askingPermission: boolean // 参加者の AI のプログラムが、ツールの使用の許可を利用者に求めていて、利用者がまだ答えていないか（常駐が決める。空室なら偽）
+  workingUnreached: boolean // 参加者が、起こす知らせの通り道が切れたまま、ターンの途中か（常駐が決める。最近動いたかは useWorkingUnreached。空室なら偽）
   toolDenied: boolean // 参加者が、AI のプログラムの自動の判定にツールの使用を断られて止まっているか（常駐が決める。空室なら偽）
 }
 
@@ -115,6 +116,7 @@ export function workroomRows(input: {
       stalled: live?.stalled === true,
       waitingWakes: live?.waitingWakes ?? 0,
       askingPermission: live?.askingPermission === true,
+      workingUnreached: live?.workingUnreached === true,
       toolDenied: participant !== undefined && input.denials.some(d => d.participant === participant.id),
     }
   })
@@ -124,3 +126,10 @@ export function workroomRows(input: {
 // 管理者か: 管理者の印が指すワークルームに入っているワーカー（admin は adminRoomOf が答えるワークルームの id）
 export const isAdminParticipant = (p: Participant, admin: string | undefined): boolean =>
   p.state === "joined" && admin !== undefined && p.workroom === admin
+
+// 通り道が切れたままターンの途中の参加者を、動いていると見せ続ける、最後に動いてからの長さ（ターンの終わりが届かないまま止まった AI を、見せ続けない）
+const TURN_SHOWN_MS = 10 * 60_000
+
+// 起こす知らせの通り道が切れた参加者が、時点 nowMs でターンの途中と見せるか（ターンの途中で、最近動いた）。知らせは届かないので、生きているとはしない
+export const isWorkingUnreached = (row: Pick<WorkroomRow, "workingUnreached" | "calledAt">, nowMs: number): boolean =>
+  row.workingUnreached && nowMs - Date.parse(row.calledAt) < TURN_SHOWN_MS
