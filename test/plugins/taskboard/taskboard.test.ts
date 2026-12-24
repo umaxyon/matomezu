@@ -18,7 +18,8 @@ type Project = {
   id: string
   prefix: string
   closed: boolean
-  lanes: { kind: string; id?: string; name?: string }[]
+  cardSize: string
+  lanes: { kind: string; id?: string; name?: string; cardSize?: string }[]
   tags: { id: string; name: string; enabled: boolean }[]
   cardShows: { priority: boolean; volume: boolean }
   laneShows: { count: boolean }
