@@ -13,8 +13,29 @@ const isObj = (v: Json | undefined): v is Obj => typeof v === "object" && v !== 
 // zod の形 schema を、AI に見せる JSON Schema にする: $schema の行は外し、印（core/id-ref.ts・core/enum-ref.ts）を AI に見せる形にし、
 // 何度も出る部分は、そのほうが短くなるなら $defs に 1 回だけ書いて $ref で指す
 export function aiSchema(schema: z.ZodType, catalog: Pick<CoreCatalog, "enumValues" | "enums">): Obj {
+  const known = shownSchemas.get(schema)
+  // 列挙の印があれば、今の機能台帳の値で書いた文が前と同じときだけ使い回す
+  if (known?.enums.every(([mark, text]) => enumValuesText(catalog, mark) === text)) return known.shown
   const { $schema: _, ...out } = z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as Obj
-  return shared(shownMarks(out, catalog) as Obj)
+  const enums = [...enumMarks(out)].map(mark => [mark, enumValuesText(catalog, mark)] as const)
+  const shown = shared(shownMarks(out, catalog) as Obj)
+  shownSchemas.set(schema, { shown, enums })
+  return shown
+}
+
+// 前に書き出した物（zod の形 → AI に見せる形と、その中の列挙の印ごとの文）。プラグインを足して組み直しても、ビルトインプラグインの定義の形は同じ物なので、書き出し直さない。
+// shown はいくつもの組が使い回すので、受け取った側で書き換えない
+const shownSchemas = new WeakMap<z.ZodType, { shown: Obj; enums: readonly (readonly [string, string])[] }>()
+
+// v の中の列挙の印（列挙の id）
+function enumMarks(v: Json, found = new Set<string>()): Set<string> {
+  if (Array.isArray(v)) for (const x of v) enumMarks(x, found)
+  else if (isObj(v)) {
+    const mark = v[ENUM_REF]
+    if (typeof mark === "string") found.add(mark)
+    for (const x of Object.values(v)) enumMarks(x, found)
+  }
+  return found
 }
 
 // 印（meta なので JSON Schema に出る）を AI に見せる形にした物: id の入る所の印は外し（AI に見せる形は、その印の有る無しで変えない）、

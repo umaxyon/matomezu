@@ -145,7 +145,7 @@ function langTagWarnings(parts: CoreCatalogParts): Warning[] {
   return [...shadowed.map(s => at("W044", s)), ...shared.map(s => at("W045", s))]
 }
 
-export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
+export function checkCoreCatalog(parts: CoreCatalogParts, merged: Messages = mergeMessages(parts)): Problem[] {
   const problems: Problem[] = []
   const papers = byId(parts.papers)
   const items = byId(parts.items)
@@ -430,7 +430,6 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
       if (typeof d.title === "string" && !messages.has(d.title))
         problems.push(problem("E018", { kind: PARTS[k].label, id: d.id, title: d.title }))
   // どれかの言語で名前が同じになるシステムフォルダの定義（名前は core/entry-titles.ts の rowTitle と同じく translate で引く。無い訳は英語）
-  const merged = mergeMessages(parts)
   const langs = [...new Set(allLanguages(parts).map(p => p.lang))]
   for (const lang of langs) {
     const titled = new Map<string, string>()

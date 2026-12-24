@@ -128,7 +128,8 @@ let builtinAi: ReturnType<typeof aiCatalog> | undefined
 // 常駐は、有効で組む物のうち、まだ確かめが通っていない物だけを渡す（無効の物は名乗りだけなので、確かめても必ず通る）。
 // 返す disabled は、無効で組んだプラグインの id
 function use(added: readonly Plugin[], settings?: string, alsoOff?: string, closures?: string): string {
-  if (closures !== undefined) undeclaredReferences(added, JSON.parse(closures) as Record<string, string[]>)
+  const checked =
+    closures === undefined ? [] : undeclaredReferences(added, JSON.parse(closures) as Record<string, string[]>)
   let used = added
   let disabled: string[] = []
   if (settings !== undefined) {
@@ -144,7 +145,10 @@ function use(added: readonly Plugin[], settings?: string, alsoOff?: string, clos
     disabled = added.map(p => p.id).filter(id => off.has(id))
     used = added.map(p => (off.has(p.id) ? withoutParts(p) : p))
   }
-  const next = used.length === 0 ? builtinAssembled : assemble(BUILTIN, used, BUILTIN_CONTROL_CENTER)
+  // 確かめで組んだ物が、足す物とちょうど同じ組（無効の物も無い）なら、同じ物を組み直さずに使う
+  const same = checked.find(c => c.plugins.length === used.length && c.plugins.every((p, i) => p === used[i]))
+  const next =
+    used.length === 0 ? builtinAssembled : (same?.assembled ?? assemble(BUILTIN, used, BUILTIN_CONTROL_CENTER))
   let ai: ReturnType<typeof aiCatalog>
   if (next !== builtinAssembled) ai = aiCatalog(next)
   else {
@@ -162,21 +166,24 @@ function use(added: readonly Plugin[], settings?: string, alsoOff?: string, clos
 }
 
 // 追加プラグイン id ごとに、ビルトインプラグインと依存先 closures[id] だけで（どれも有効で）組む。組めなければ、依存先に書いていないほかの追加プラグインの
-// 定義を名指しているので、E326 を投げる（組めない訳を添える。常駐は params の plugin で、組めない物を見分ける）
+// 定義を名指しているので、E326 を投げる（組めない訳を添える。常駐は params の plugin で、組めない物を見分ける）。
+// 返すのは、確かめで組んだ追加プラグインの並びと、組んだ物
 function undeclaredReferences(added: readonly Plugin[], closures: Record<string, string[]>) {
+  const checked: { plugins: readonly Plugin[]; assembled: ReturnType<typeof assemble> }[] = []
   const byId = new Map(added.map(p => [p.id, p]))
   for (const [id, deps] of Object.entries(closures)) {
     const self = byId.get(id)
     if (self === undefined) continue
-    const with_ = deps.flatMap(d => byId.get(d) ?? [])
+    const plugins = [...deps.flatMap(d => byId.get(d) ?? []), self]
     try {
-      assemble(BUILTIN, [...with_, self], BUILTIN_CONTROL_CENTER)
+      checked.push({ plugins, assembled: assemble(BUILTIN, plugins, BUILTIN_CONTROL_CENTER) })
     } catch (e) {
       const err = matomezuError(problem("E326", { plugin: id }))
       err.message = causedText(problem("E326", { plugin: id }), e) // 組めない訳を添える
       throw err
     }
   }
+  return checked
 }
 
 // 今足している追加プラグイン（組み直すときの元）
