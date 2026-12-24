@@ -67,7 +67,15 @@ export function Confirm({
           {o.label}
         </button>
       ))}
-      <button type="button" className={styles.submit} data-danger={danger || undefined} onClick={onOk}>
+      <button
+        type="button"
+        className={styles.submit}
+        data-danger={danger || undefined}
+        onClick={e => {
+          // 確かめを開いたボタンの二度押しの 2 回目では、しない
+          if (e.detail <= 1) onOk()
+        }}
+      >
         {ok}
       </button>
     </Modal>
