@@ -822,8 +822,8 @@ export const PT_BR_BASE = {
   "@matomezu/base:Take over {name}?": "Assumir {name}?",
   "@matomezu/base:Take over {name}, or discard it and start new?": "Assumir {name} ou descartá-la e começar do zero?",
   "@matomezu/base:A quiet participant has this name": "Uma sala com este nome pode ser assumida",
-  "@matomezu/base:Taking over keeps its name, bird and palette. Discarding removes it and starts a new one.":
-    "Assumir mantém o nome, o pássaro e a paleta. Descartar remove a sala e começa uma nova.",
+  "@matomezu/base:Discarding deletes the previous workroom and starts a new one. This cannot be undone.":
+    "Descartar exclui a sala anterior e começa uma nova. Isto não pode ser desfeito.",
   "@matomezu/base:{name} to be removed: {n}": "{name} a ser removido: {n}",
   "@matomezu/base:Pages to be removed: {n}": "Páginas a serem removidas: {n}",
   "@matomezu/base:Removed counts separator": "  ",

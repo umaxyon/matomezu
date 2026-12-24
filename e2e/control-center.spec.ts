@@ -163,7 +163,7 @@ test("管理者の行は、空室でも名前の右に管理者のブックを�
   await page.screenshot({ path: "test-results/admin-book-loose.png" })
 })
 
-test("退室は、「部屋を出る」を押すと空室が一覧に残り、「部屋を削除する」を押すと一覧から消える。キャンセルは何も変えない", async ({
+test("退室は、「部屋を出る」を押すと空室が一覧に残り、「部屋を削除する」を押すと確認が重なり、そこで押すと一覧から消える。キャンセルは何も変えない", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -186,9 +186,9 @@ test("退室は、「部屋を出る」を押すと空室が一覧に残り、�
   await expect(roomPanel(page)).toContainText("sub_a（空室）")
   // 空室の枠にも同じアイコンのボタンがあり、押すと削除の確認（キャンセルと「部屋を削除する」だけ）が出る。キャンセルは何も変えず、削除すると一覧から消える
   await roomPanel(page).getByRole("button", { name: "部屋を削除する" }).click()
-  const removing = page.getByRole("dialog", { name: "部屋を削除する" })
-  await expect(removing).toContainText("sub_aを削除します。")
-  await expect(removing).toContainText("戻せません。")
+  const removing = page.getByRole("alertdialog", { name: "sub_a を削除します。" })
+  await expect(removing).toContainText("削除すると元に戻せません。")
+  await expect(removing).not.toContainText("参加中の AI も退室します。")
   await expect(removing).toContainText("次の AI は引き継げなくなります。")
   await expect(removing.getByRole("button", { name: "部屋を出る" })).toHaveCount(0)
   // ワークルーム自身のワーカーブックに、ノートの行もほかのページも無ければ、消える数の行は出ない
@@ -200,15 +200,27 @@ test("退室は、「部屋を出る」を押すと空室が一覧に残り、�
   await removing.getByRole("button", { name: "部屋を削除する" }).click()
   await expect(row(page, "sub_a")).toHaveCount(0)
   await expect(rows(page)).toHaveCount(1)
-  // 「部屋を削除する」を押す: 一覧から消える
+  // 退室の「部屋を削除する」を押す: 削除の確認が重なる（続けて 2 度押しても消えない）。キャンセルすると退室に戻り、確認で押すと一覧から消える
   await row(page, "sub_b").getByRole("button", { name: "sub_b", exact: true }).click()
   await roomPanel(page).getByRole("button", { name: "退室" }).click()
-  await page.getByRole("dialog", { name: "退室" }).getByRole("button", { name: "部屋を削除する" }).click()
+  // 押す所は、重なる確認の「部屋を削除する」とも重なる、ボタンの左下
+  await dialog.getByRole("button", { name: "部屋を削除する" }).dblclick({ position: { x: 20, y: 34 } })
+  const removingWithAi = page.getByRole("alertdialog", { name: "sub_b を削除します。" })
+  await expect(removingWithAi).toContainText("参加中の AI も退室します。")
+  await removingWithAi.getByRole("button", { name: "キャンセル" }).click()
+  await expect(removingWithAi).toHaveCount(0)
+  await expect(dialog.getByRole("button", { name: "部屋を出る" })).toBeVisible()
+  await expect(row(page, "sub_b")).not.toContainText("（空室）")
+  await dialog.getByRole("button", { name: "部屋を削除する" }).click()
+  await expect(removingWithAi.getByRole("button", { name: "キャンセル" })).toBeFocused()
+  await removingWithAi.getByRole("button", { name: "部屋を削除する" }).click()
   await expect(row(page, "sub_b")).toHaveCount(0)
   await expect(rows(page)).toHaveCount(0)
 })
 
-test("退室の確かめに、ワークルーム自身のワーカーブックの消えるノートの行とページの数が出る", async ({ page }) => {
+test("ワークルーム自身のワーカーブックの消えるノートの行とページの数は、退室のダイアログには出ず、削除の確認に出る", async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
   const { headers } = await joinInNewWorkroom(page, { name: "sub_c", bird: "@matomezu/base:bird-kind-inko" })
@@ -220,7 +232,13 @@ test("退室の確かめに、ワークルーム自身のワーカーブック�
   expect(added, JSON.stringify(added)).toMatchObject({ ok: true })
   await row(page, "sub_c").getByRole("button", { name: "sub_c", exact: true }).click()
   await roomPanel(page).getByRole("button", { name: "退室" }).click()
-  await expect(page.getByRole("dialog", { name: "退室" })).toContainText("消えるノートの行: 0　消えるページ: 1")
+  const leaving = page.getByRole("dialog", { name: "退室" })
+  await expect(leaving).toContainText("sub_cから退室します。")
+  await expect(leaving).not.toContainText("消えるページ")
+  await leaving.getByRole("button", { name: "部屋を削除する" }).click()
+  await expect(page.getByRole("alertdialog", { name: "sub_c を削除します。" })).toContainText(
+    "消えるノートの行: 0　消えるページ: 1",
+  )
 })
 
 test("枠の右下の、退室の左の丸い矢印はどの参加者にも出て、押すと確かめのダイアログが開く。会話のクリアとコンパクトを名乗った参加者には、減らし方を選んで送れ、AI に指示が届く。名乗っていない参加者では選びが出ず、送るを押せない", async ({
