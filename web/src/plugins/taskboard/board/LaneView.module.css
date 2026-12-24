@@ -77,7 +77,6 @@
 .cards {
   display: flex;
   flex: 1;
-  box-sizing: border-box;
   width: calc(var(--lane-width) - 2px);
   min-height: 0;
   flex-direction: column;
@@ -236,7 +235,6 @@
 /* 最大化・元に戻すで動いている間の、見える所から遠いカード（useRestingCards が高さと一緒に付ける）: 箱だけを残して、中身を描かない */
 .card[data-resting] {
   flex: none;
-  box-sizing: border-box;
   content-visibility: hidden;
 }
 /* 上下に分けて見せているチケットのカード */
