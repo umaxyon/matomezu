@@ -24,7 +24,7 @@ package server
 //	ack       {"seq", "ok", "reason", "results"?, "library"?, "kind"?, "permission"?} 送った窓にだけ（results は行えたときの、アクションごとの結果。バルクの順。library は行えたときの、changed と同じ書庫の前と後。
 //	          kind と permission は断ったときの、断りの種類と止めた認可ステップ）。そのアクションバルクを行い終えた（断ったなら ok が false）。そのバルクの changed のあとに届く
 //	show      {"book", "page", "stage", "split"} 最後にフォーカスされた窓にだけ。そのブックを出す（Show）
-//	plugins   {"version"} 追加プラグインが変わった（plugins.go）。窓は読み直す
+//	plugins   {"version"} 追加プラグインが変わった（plugins.go。利用者の窓には、移した物・戻した物・移し替えた物の数なども。ビジターの窓には版だけ）。窓は読み直す
 //	participant-calls {"participant", "at"} 参加者の最後に呼ばれた時刻（join_calls.go。30 秒以上あいたときだけ知らせる）
 //	participant-ready {"participant"} 参加者が準備中でなくなった（フックが参加を伝えた、または join で MCP がセッション id を運んだ。join_session.go）
 //	recorded-call {"record", "call"} 役 recorded-calls のレコード record の参加者が、MCP 公開ツールを呼び終えた（call はその呼び出しと結末。無ければ、レコードが無くなったので窓も消す。recorded_calls.go）

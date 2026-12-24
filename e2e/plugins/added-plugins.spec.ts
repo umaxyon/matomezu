@@ -229,6 +229,24 @@ test("ビジターの窓は、食い違う追加プラグインを無効に戻�
   ])
 })
 
+test("ビジターの窓は、追加プラグインのページを描き、プラグインが変わると読み直す。読めなくなった物の知らせは、利用者の窓にだけ出る", async ({
+  page,
+  newVisitorPage,
+}) => {
+  await openFirstBook(page)
+  const v = await newVisitorPage()
+  await openFirstBook(v)
+  await expect(v.locator("[data-ex2-diamond]")).toHaveAccessibleName("判断")
+  await untilReloaded([page, v], async () => {
+    const answer = await page.request.post("/api/plugins/disable", { headers: aiAuth(), data: { id: "ex2" } })
+    expect(await answer.json()).toMatchObject({ ok: true })
+  })
+  await expect(page.getByRole("alertdialog", { name: "読めない物が 1 件移りました" })).toBeVisible()
+  await expect(v.locator("[data-visitor-chip]")).toBeVisible()
+  await expect(v.locator("[data-ex2-diamond]")).toHaveCount(0)
+  await expect(v.getByRole("alertdialog")).toHaveCount(0)
+})
+
 test("無効に戻したプラグインのページを持つブックが在っても、開き直した窓で、関係ないフォルダの名前を変えられる（読めないブックで書庫のアクションが断られない）", async ({
   page,
 }) => {
