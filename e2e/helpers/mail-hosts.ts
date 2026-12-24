@@ -6,8 +6,8 @@ import { CONTROL_CENTER_URL } from "./url"
 
 export const TARO_HOST = "a1c9".repeat(16)
 
-// ユーザー名を決めてホストとつなぐを入にし、相手の常駐の居ないペアリングしたホスト taro を足す
-export async function readyToMail(page: Page) {
+// ユーザー名を決めてホストとつなぐを入にし、相手の常駐の居ないペアリングしたホスト taro を、アドレス addr で足す
+export async function readyToMail(page: Page, addr = "127.0.0.1:1") {
   await page.goto(CONTROL_CENTER_URL)
   await openSettings(page)
   const dialog = settingsDialog(page)
@@ -23,7 +23,7 @@ export async function readyToMail(page: Page) {
   await userPerform(
     page,
     "@matomezu/network:paired-host-add",
-    { hostId: TARO_HOST, name: "desk", userName: "taro", addr: "127.0.0.1:1" },
+    { hostId: TARO_HOST, name: "desk", userName: "taro", addr },
     undefined,
     { lang: "ja" },
   )

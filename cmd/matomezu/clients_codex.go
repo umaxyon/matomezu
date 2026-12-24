@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
@@ -54,9 +55,12 @@ func codexMCP(inRun bool, devDir string) mcpCmd {
 // codexRefuseJoin は、Codex の会話の join を断るかを見る関数。codex exec で動いていれば、matomezu run の中でも断る。
 // 端末の Codex は、matomezu run の外だと言い切れるとき（outside）だけ断る。どちらも確かめられなければ断らない。
 // 端末で作った会話でも、今も端末の Codex が持っていると確かめられたとき（atTerminal）だけ断る（デスクトップ版などで開き直した物は断らない）
-func codexRefuseJoin(home string, outside bool, atTerminal func() bool) func(session string) *mcp.JoinRefusal {
+// 会話の id が無いだけなら、あとでフックが会話を結べる。MCP の親が別のプログラムと分かったときだけ断る。
+func codexRefuseJoin(home, launcher string, outside bool, atTerminal func() bool) func(session string) *mcp.JoinRefusal {
 	return func(session string) *mcp.JoinRefusal {
 		switch {
+		case strings.TrimSpace(session) == "" && codexprogram.OtherLauncher(launcher):
+			return mcp.OutsideConversation(codexprogram.ReopenWithPlugin)
 		case codexprogram.InExec(home, session):
 			return mcp.OneShotRun(codexprogram.ExecCommand, codexprogram.ReopenAfterExec(session))
 		case outside && codexprogram.InTerminal(home, session) && atTerminal():
@@ -252,7 +256,8 @@ func (codexMCPCmd) Run() error {
 		c.serverFlags = devServerFlags(root)
 	}
 	c.StoppedInTurn = codexStoppedInTurn(run)
-	c.RefuseJoin = codexRefuseJoin(codexprogram.Home(), outsideRun(), codexAtTerminal)
+	_, launcher := hostProgram()
+	c.RefuseJoin = codexRefuseJoin(codexprogram.Home(), procName(launcher), outsideRun(), codexAtTerminal)
 	if run.host != "" {
 		// 開き直した会話には、最初のターンまでフックが来ない。matomezu run に Codex のプロセス id を知らせ、どの会話かを調べさせる（ptyrun.Options.Reopened）
 		go run.notify(string(ptyrun.EventOther), "", "")
