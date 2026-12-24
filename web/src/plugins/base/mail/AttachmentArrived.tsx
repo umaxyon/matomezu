@@ -7,6 +7,7 @@ import { useMatomezuState } from "../../../ui/store-context"
 import { useActions, useAllowedOn, useCoreCatalog } from "../../../ui/view-hooks"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { EmojiText } from "../text/EmojiText"
 import { refusalToast } from "../utils/refusal"
 import { AttachmentCard } from "./AttachmentCard"
 import styles from "./AttachmentCard.module.css"
@@ -32,11 +33,13 @@ export function AttachmentArrived({
   return (
     <AttachmentCard attachment={attachment}>
       {!placed && lacks.missing.length > 0 && (
-        <p className={styles.lack}>{t("Missing plugins: {plugins}", { plugins: names(lacks.missing) })}</p>
+        <p className={styles.lack}>
+          <EmojiText text={t("Missing plugins: {plugins}", { plugins: names(lacks.missing) })} />
+        </p>
       )}
       {!placed && lacks.older.length > 0 && (
         <p className={styles.lack}>
-          {t("Update to put it in the library: {plugins}", { plugins: names(lacks.older) })}
+          <EmojiText text={t("Update to put it in the library: {plugins}", { plugins: names(lacks.older) })} />
         </p>
       )}
       <div className={styles.place}>
@@ -84,7 +87,11 @@ function Placed({ placed }: { placed: NonNullable<LetterProps["placed"]> }) {
       <ActionButton primary onClick={open}>
         {t("Open")}
       </ActionButton>
-      {folder && <span className={styles.note}>{t("Put in “{folder}”", { folder })}</span>}
+      {folder && (
+        <span className={styles.note}>
+          <EmojiText text={t("Put in “{folder}”", { folder })} />
+        </span>
+      )}
     </>
   )
 }

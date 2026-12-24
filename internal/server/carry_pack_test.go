@@ -40,7 +40,7 @@ func did(t *testing.T, h *Hub, action string, args any, out any) {
 	}
 }
 
-// refused は、h の窓の利用者が行ったアクションが断られた答え
+// carryRefused は、h の窓の利用者が行ったアクションが断られた答え
 func carryRefused(t *testing.T, h *Hub, action string, args any) Performed {
 	t.Helper()
 	b, _ := json.Marshal(args)

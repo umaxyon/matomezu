@@ -3,6 +3,7 @@ import { useState } from "react"
 import { useMessages } from "../../../ui/i18n"
 import { NO_HOST_PEERS, PEER_UNKNOWN, useHostPeers } from "../host/hooks"
 import { kit } from "../kit"
+import { EmojiText } from "../text/EmojiText"
 import { AttachmentCard, Facts, useTypeTitle } from "./AttachmentCard"
 import styles from "./AttachmentCard.module.css"
 import { type MailAttachment, usedPlugins } from "./attachment"
@@ -29,7 +30,12 @@ export function AttachmentToSend({
   const rest = (attachment.togetherCount ?? together.length) - named.length
   const more = t("{count} more", { count: rest })
   const sent = [
-    ...named.map(e => t("{type} “{title}”", { type: typeTitle(e.type), title: e.title })),
+    ...named.map(e => (
+      <EmojiText
+        key={`${e.type} ${e.title}`}
+        text={t("{type} “{title}”", { type: typeTitle(e.type), title: e.title })}
+      />
+    )),
     ...(rest > 0
       ? [
           named.length < together.length ? (
@@ -60,9 +66,12 @@ export function AttachmentToSend({
       <p className={styles.note}>{t("Not sent: notes, and what links to tickets and so on lead to")}</p>
       {lacking.length > 0 && (
         <p className={styles.lack}>
-          {t("Plugins that host does not have: {plugins} (it cannot be put in the library until they are installed)", {
-            plugins: names(lacking),
-          })}
+          <EmojiText
+            text={t(
+              "Plugins that host does not have: {plugins} (it cannot be put in the library until they are installed)",
+              { plugins: names(lacking) },
+            )}
+          />
         </p>
       )}
     </AttachmentCard>

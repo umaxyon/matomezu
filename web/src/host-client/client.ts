@@ -77,7 +77,7 @@ export interface ServerRequests {
   search(query: WideSearchQuery): Promise<WideSearchAnswer>
   // 画像のバイト列を、アセットの置き場に置く（POST /api/assets）。受けなければ訳を返す。常駐が断るか（200 でない）つながらなければ E417 を投げる。画面には createMatomezu の assetsHost で渡す
   putAsset(bytes: Blob): Promise<AssetPut>
-  // 書庫の物 entry を、郵便添付の運搬ファイルにまとめる（POST /api/carry-files）。添えられなければ訳を返す。常駐が断るか（200 でない）つながらなければ E465 を投げる
+  // 書庫の物 entry を、郵便添付の運搬ファイルにまとめる（POST /api/carry-files）。添えられなければ訳を返す。常駐が断るか（200 でない）つながらなければ E467 を投げる
   packCarryFile(entry: string): Promise<CarryPacked>
   // アセット id の中身を読む URL（GET /api/assets/{id}）
   assetUrl(id: string): string
