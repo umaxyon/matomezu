@@ -62,7 +62,7 @@ test("選んだ 1 つのつまみは大きさを変え、楕円は角で縦横�
   const onEllipse = dragOnPress(CORE_CATALOG, press({ grip }), scene(["a"])).drag
   expect(onEllipse).toMatchObject({ kind: "grip", item: "a", grip, keep: "square", withContent: false })
   const onText = dragOnPress(CORE_CATALOG, press({ grip }), scene(["b"])).drag
-  expect(onText).toMatchObject({ kind: "grip", item: "b", keep: "ratio", withContent: true })
+  expect(onText).toMatchObject({ kind: "grip", item: "b", keep: "sum", withContent: true })
 })
 
 test("箱の無い文字枠は角のつまみだけを出し、箱のある文字枠・吹き出し・楕円は辺のつまみも出す", () => {
@@ -152,18 +152,27 @@ const fitted = (over: Record<string, unknown> = {}) => {
   }
 }
 
-test("文字枠の角を縦に引いても横に引いても、字が大きくなり、枠は字に合ったまま", () => {
+test("文字枠の角を縦に引いても横に引いても、引いた分だけ字が大きくなり、枠は字に合ったまま", () => {
   const on = fitted()
-  const down = gripped(on, CORNER, { x: 0, y: on.h }).shown
-  expect([down.w, down.h, down.props.fontSize]).toEqual([on.w * 2, on.h * 2, 48])
-  const across = gripped(on, CORNER, { x: on.w, y: 0 }).shown
-  expect([across.w, across.h, across.props.fontSize]).toEqual([on.w * 2, on.h * 2, 48])
+  // 幅と高さの和の半分だけ引くと 1.5 倍
+  const half = (on.w + on.h) / 2
+  const down = gripped(on, CORNER, { x: 0, y: half }).shown
+  const across = gripped(on, CORNER, { x: half, y: 0 }).shown
+  for (const to of [down, across]) {
+    expect(to.w).toBeCloseTo(on.w * 1.5)
+    expect(to.h).toBeCloseTo(on.h * 1.5)
+    expect(to.props.fontSize).toBe(36)
+  }
+  // 1 行の高さだけ縦に引いても、2 倍にはならない
+  const little = gripped(on, CORNER, { x: 0, y: on.h }).shown
+  expect(little.props.fontSize).toBeGreaterThan(24)
+  expect(little.props.fontSize).toBeLessThan(36)
   expect(Math.abs(down.h - textFitSize(down.props.text, down.props, down.w).h)).toBeLessThanOrEqual(1)
 })
 
 test("下が空いている文字枠の角は、高さを字に合わせた枠から拡大する。傾けた枠でも左上は動かない", () => {
   const on = fitted()
-  const { drag, shown } = gripped({ ...on, h: 200 }, CORNER, { x: 0, y: on.h })
+  const { drag, shown } = gripped({ ...on, h: 200 }, CORNER, { x: on.w, y: on.h })
   expect(drag.rect).toEqual({ x: 10, y: 20, w: on.w, h: on.h })
   expect([shown.h, shown.props.fontSize]).toEqual([on.h * 2, 48])
   // 90 度傾けた枠: 左上の角は、中心から右へ高さの半分、上へ幅の半分の所
@@ -177,7 +186,7 @@ test("下が空いている文字枠の角は、高さを字に合わせた枠�
 test("箱のある文字枠と吹き出しの角は、余白ごと同じ倍率で拡大する。辺のつまみは枠だけを変える", () => {
   const props = { text: "a", fontSize: 24 }
   for (const on of [shape("t", TEXT_FRAME.id, { ...props, box: {} }), shape("c", CALLOUT.id, props)]) {
-    const { shown } = gripped(on, CORNER, { x: 0, y: 40 })
+    const { shown } = gripped(on, CORNER, { x: 100, y: 40 })
     expect([shown.w, shown.h, shown.props.fontSize]).toEqual([200, 80, 48])
     const { drag } = gripped(on, { bottom: true }, { x: 0, y: 40 })
     expect(resizedRect(drag.rect, 0, drag.grip, { x: 0, y: 40 }, drag.min, drag.keep)).toMatchObject({ w: 100, h: 80 })
