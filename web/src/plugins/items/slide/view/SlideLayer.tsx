@@ -22,6 +22,7 @@ import {
   slideOf,
 } from "../../../../plugin-api"
 import {
+  isEditable,
   useActions,
   useBinderBackgroundPage,
   useCommand,
@@ -139,6 +140,8 @@ function SlidePageView({
     openMenu(e, { item: shape.id, ...pointer })
   }
   const onDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    // While rewriting text, a double-click inside the input selects a word and must not start rewriting again
+    if (e.target instanceof Element && isEditable(e.target)) return
     // 押したときにポインタを捕まえているので、イベントの対象はレイヤーになる。押した位置の一番上のアイテムを引く
     const el = document
       .elementsFromPoint(e.clientX, e.clientY)

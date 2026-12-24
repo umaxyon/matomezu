@@ -15,6 +15,7 @@ export {
   useShapeScene,
 } from "../ui/connector"
 export { useContextMenu } from "../ui/context-menu"
+export { isEditable } from "../ui/editable"
 export { useMessages, useT } from "../ui/i18n"
 export type { ContextMenuEntry, LayoutDef, MenuItem, WidgetDef, WidgetPlace } from "../ui/layout"
 export { defineLayout, defineWidget, SEPARATOR } from "../ui/layout"
