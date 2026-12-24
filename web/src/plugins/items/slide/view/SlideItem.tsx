@@ -204,6 +204,7 @@ function OneLineTextEditor({
   onCommit: (text: string) => void
 }) {
   const [text, setText] = useState(shape.props.text)
+  const latest = useRef(shape.props.text) // 確定した最新の字（文字枠と同じく、描いたときの text では足りない）
   const ended = useRef(false) // 書き換えが外で終わり、この入力Form を外しているところ
   useLayoutEffect(() => {
     ended.current = false
@@ -242,9 +243,12 @@ function OneLineTextEditor({
           overflow: "hidden",
         }}
         data={{ "data-key-scope": SLIDE_TEXT_KEY_SCOPE.id }}
-        onChange={setText}
+        onChange={next => {
+          latest.current = next
+          setText(next)
+        }}
         onBlur={() => {
-          if (!ended.current) onCommit(text)
+          if (!ended.current) onCommit(latest.current)
         }}
       />
     </>

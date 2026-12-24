@@ -3,6 +3,7 @@
 import { SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
 import { expect, type Page, test } from "./fixtures"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
+import { imeCompose } from "./helpers/ime"
 import { items, onPaper, paper } from "./helpers/paper"
 import { openFirstBook } from "./helpers/url"
 
@@ -90,4 +91,24 @@ test("引いて置くと引いた向きに回って字を打て、選ぶと根�
   await page.mouse.click(away.x, away.y)
   await expect(input).toHaveCount(0)
   await expect(items(page).first()).toContainText("次へ")
+})
+
+test("字を変換しているまま紙の上を押しても、書いていた字が残る", { tag: "@chromium" }, async ({ page }) => {
+  await openFirstBook(page)
+  await pickFooterMenuTool(page, "ブロック矢印")
+  const from = await at(page, 300, 200)
+  const to = await at(page, 700, 200)
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(to.x, to.y, { steps: 6 })
+  await page.mouse.up()
+  const input = page.getByRole("textbox", { name: "ブロック矢印", includeHidden: true })
+  await expect(input).toBeFocused()
+  await page.keyboard.insertText("次の")
+  await imeCompose(page, "ながれ")
+  await expect(input).toHaveText("次のながれ")
+  const away = await onPaper(page, 80, 450)
+  await page.mouse.click(away.x, away.y)
+  await expect(input).toHaveCount(0)
+  await expect(items(page).first()).toContainText("次のながれ")
 })
