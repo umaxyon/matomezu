@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"github.com/umaxyon/matomezu/internal/privatefile"
 )
 
 // BackupEntry はフォルダの中のバックアップ 1 つ
@@ -174,7 +176,7 @@ func RestoreData(dataPath, dir, src string, now time.Time) (string, error) {
 		before = filepath.Join(dir, BackupName(BackupBeforeRestore, now, formOrZero(dataPath)))
 		if err := CopyData(dataPath, before); err != nil {
 			os.Remove(before)
-			if err := copyBackupFile(dataPath, before); err != nil {
+			if err := copyBackupPrivately(dataPath, before); err != nil {
 				return "", fmt.Errorf("back up the data before restoring: %w", err)
 			}
 		}
@@ -210,6 +212,14 @@ func formOrZero(path string) int {
 		return 0
 	}
 	return form
+}
+
+// copyBackupPrivately は、ファイル src をそのまま、本人だけの新しいファイル dst へ写す
+func copyBackupPrivately(src, dst string) error {
+	if err := privatefile.Create(dst); err != nil {
+		return err
+	}
+	return copyBackupFile(src, dst)
 }
 
 func copyBackupFile(src, dst string) error {

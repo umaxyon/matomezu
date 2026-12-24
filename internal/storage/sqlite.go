@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/umaxyon/matomezu/internal/privatefile"
 	_ "modernc.org/sqlite" // C を使わない SQLite（OS ごとの実行ファイルを 1 台から作れる）
 )
 
@@ -665,7 +666,7 @@ func (s *sqlStorage) BackupTo(path string) error {
 		return vacuumInto(s.db.DB, path) // 書いた数にも、書いていない印にも数えない
 	}
 	// PostgreSQL のデータベースも、SQLite の 1 ファイルとして取る（一覧・リストアは SQLite と同じ）
-	if err := createPrivate(path); err != nil {
+	if err := privatefile.Create(path); err != nil {
 		return err
 	}
 	dst, err := openSQLiteAt(path, DataVersion(), "")
