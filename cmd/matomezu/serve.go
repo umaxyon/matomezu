@@ -100,6 +100,8 @@ func (c *serveCmd) Run() error {
 	if err != nil {
 		return err
 	}
+	// ホストのエンジンの用意はデータを読まないので、データベースを開く間に並べて行う
+	newEngine := async(engine.New)
 	store, dirty, err := openStore(h, db)
 	if err != nil {
 		return err
@@ -126,7 +128,7 @@ func (c *serveCmd) Run() error {
 			}
 		}
 	}()
-	eng, err := engine.New()
+	eng, err := newEngine()
 	if err != nil {
 		return err
 	}
@@ -320,6 +322,23 @@ func (c *serveCmd) Run() error {
 		return err
 	}
 	return lostErr
+}
+
+// async は f を裏で始め、終わるのを待って答えを返す関数を返す
+func async[T any](f func() (T, error)) func() (T, error) {
+	type result struct {
+		v   T
+		err error
+	}
+	done := make(chan result, 1)
+	go func() {
+		v, err := f()
+		done <- result{v, err}
+	}()
+	return func() (T, error) {
+		r := <-done
+		return r.v, r.err
+	}
 }
 
 // screen は配る画面。--web があればそのフォルダ、無ければ埋め込んだもの

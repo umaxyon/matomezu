@@ -22,7 +22,7 @@ import { residentInSlice } from "./mem-cap"
 import { type Options, run } from "./merge-queue"
 import { notGoPackage } from "./plugin-copy"
 import { stampPlugin } from "./plugin-stamp"
-import { argvOf, cwdOf, envOf, runs } from "./proc"
+import { argvOf, cwdOf, envOf, procPids, runs } from "./proc"
 import { BUNDLED_DIR, installs, rebuildsWeb } from "./rebuild-files"
 
 const MAX_STARTS = 3
@@ -103,8 +103,30 @@ async function waitFor(check: () => boolean, ms: number): Promise<boolean> {
 
 const sameArgs = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
 
-// 常駐の組み立て方と起こし方（テストが差し替える）
-type How = { build: (out: string) => Promise<number>; wrap: (cmd: string[]) => string[] }
+// 常駐の組み立て方と起こし方と、起動を待つ時間（テストが差し替える）。
+// goneMs は、常駐のプロセスが無いまま待つ時間（過ぎたら、起動に失敗したと見る）。startMs は、起動の途中のプロセスがあるときに待つ時間
+type How = {
+  build: (out: string) => Promise<number>
+  wrap: (cmd: string[]) => string[]
+  goneMs: number
+  startMs: number
+}
+
+type Started = "up" | "gone" | "slow"
+
+// 常駐が addr で待ち受けるのを待つ。起動の途中のプロセス（starting）がある間は、遅れているだけと見て待ち続ける
+async function waitForStart(addr: string, starting: () => boolean, how: How): Promise<Started> {
+  const begun = Date.now()
+  let seen = begun
+  while (listener(addr) === undefined) {
+    const now = Date.now()
+    if (starting()) seen = now
+    else if (now - seen >= how.goneMs) return "gone"
+    if (now - begun >= how.startMs) return "slow"
+    await Bun.sleep(300)
+  }
+  return "up"
+}
 
 // 常駐を同じ引数・作業フォルダ・MATOMEZU_HOME で入れ替え、したことの 1 行 said と、新しい本体を置けたか placed を返す。止めるのは pid で、起動は別のプロセス。
 // 常駐が止まると、開いている AI の会話の matomezu も常駐を起動する（cmd/matomezu/serve.go の ensure）。それが古い版にならないように、新しい本体を置いてから止める
@@ -115,6 +137,8 @@ export async function replaceResident(
     build: out => goBuild({ out, cwd: main, stdio: "ignore" }),
     // 開発の常駐はセッションの枠の中で起こす（scripts/mem-cap.ts。呼んだ側の枠を継がないように）
     wrap: cmd => residentInSlice(cmd),
+    goneMs: 30_000,
+    startMs: 5 * 60_000,
   },
 ): Promise<{ said: string; placed: boolean }> {
   if (portOf(addr) === "")
@@ -125,6 +149,8 @@ export async function replaceResident(
   const bin = resolve(old.cwd, old.argv[0] ?? "")
   if ((await how.build(`${bin}.new`)) !== 0) throw new Error("常駐の go build に失敗した")
   renameSync(`${bin}.new`, bin)
+  // 置いた本体で起動の途中の常駐があるか（起こした子でなく本体で見る。ほかのプロセスが起動した常駐が先に鍵を取ると、起こした子は終わる）
+  const starting = () => procPids().some(p => argvOf(p)?.[1] === old.argv[1] && runs(p, bin))
   const log = join(old.home, "server.log")
   for (let start = 0; start < MAX_STARTS; start++) {
     const current = listener(addr)
@@ -144,8 +170,10 @@ export async function replaceResident(
       stdio: ["ignore", fd, fd],
     }).unref()
     closeSync(fd)
-    if (!(await waitFor(() => listener(addr) !== undefined, 30_000)))
-      return { said: "常駐が起動しない（server.log を見る）", placed: true }
+    const started = await waitForStart(addr, starting, how)
+    if (started === "gone") return { said: "常駐が起動しない（server.log を見る）", placed: true }
+    if (started === "slow")
+      return { said: "常駐の起動がまだ終わらない（プロセスは動いている。server.log を見る）", placed: true }
     const up = listener(addr)
     const now = up === undefined ? undefined : residentOf(up)
     // 止めた隙にほかのプロセスが起動した、別の引数か、置いた本体でない（古い版の）常駐なら、止めて立て直す
