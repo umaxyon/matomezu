@@ -30,7 +30,7 @@ import (
 
 const (
 	roomHistoryMax = 100                    // 差分で答えるために覚える、近い変わりの数
-	roomRowsMax    = 500                    // 受ける一覧の行の上限
+	roomRowsMax    = 500                    // 受ける一覧と、その写しの行の上限
 	roomsSettle    = 200 * time.Millisecond // 続いた変わりを 1 回にまとめて待つ間
 )
 
@@ -58,10 +58,26 @@ func aliveOf(v string) string {
 	return roomUnknown
 }
 
+// knownActivity は、写しの行の作業の様子の値（窓は、ほかの値の入った様子の知らせを読めない）
+var knownActivity = map[string]bool{"working": true, "idle": true, "unknown": true}
+
+// activityOf は、受けた作業の様子の値（無い・知らない値は unknown）
+func activityOf(v string) string {
+	if knownActivity[v] {
+		return v
+	}
+	return "unknown"
+}
+
 // roomState は、一覧の 1 行の様子: 作業の様子と、そこにいる AI が生きているか
 type roomState struct {
 	activity string
 	alive    string
+}
+
+// receivedState は、相手から受けた行の様子（activityOf・aliveOf）
+func receivedState(activity, alive string) roomState {
+	return roomState{activityOf(activity), aliveOf(alive)}
 }
 
 // roomChange は、差分の 1 行: 足す・変わる行は名前と様子、消える行は名前と removed
@@ -73,7 +89,7 @@ type roomChange struct {
 }
 
 // state は、差分の行の様子
-func (c roomChange) state() roomState { return roomState{c.Activity, aliveOf(c.Alive)} }
+func (c roomChange) state() roomState { return receivedState(c.Activity, c.Alive) }
 
 // roomDiff は、一覧の番号 From から To への差分（Epoch は送り手の起動の印）
 type roomDiff struct {
@@ -386,21 +402,29 @@ func (h *Hub) peerRoomsPost(w http.ResponseWriter, r *http.Request) {
 	ps := e.peers
 	ps.mu.Lock()
 	c := ps.roomCopyLocked(from)
-	applied := c != nil && c.epoch == d.Epoch && c.version == d.From
-	if applied {
-		ps.applyChangesLocked(c.rows, d.Changes)
-		c.version = d.To
-	}
+	matches := c != nil && c.epoch == d.Epoch && c.version == d.From
+	kept := matches && ps.applyToCopyLocked(from, d.Changes, d.To)
 	ps.mu.Unlock()
-	if applied {
+	if matches {
 		h.tellPeers()
-		return
 	}
-	go h.refetchRooms(e, from)
+	if !kept {
+		go h.refetchRooms(e, from)
+	}
 }
 
-// knownActivity は、写しの行の作業の様子として受ける値（窓は、ほかの値の入った様子の知らせを読めない）
-var knownActivity = map[string]bool{"working": true, "idle": true, "unknown": true}
+// applyToCopyLocked は、ペアリングしたホスト hostID の写しに差分の行 changes を当て、番号を to にする。
+// 当てたあとの行が roomRowsMax を超えたら、写しを捨てて false（ps.mu を持って、写しがあるときに呼ぶ）
+func (ps *peerState) applyToCopyLocked(hostID string, changes []roomChange, to int) bool {
+	c := ps.roomCopyLocked(hostID)
+	ps.applyChangesLocked(c.rows, changes)
+	c.version = to
+	if len(c.rows) > roomRowsMax {
+		ps.copies[hostID].rooms = nil
+		return false
+	}
+	return true
+}
 
 func fitChanges(changes []roomChange) bool {
 	if len(changes) > roomRowsMax {
@@ -496,7 +520,7 @@ func (h *Hub) fetchRooms(e *hostEntrance, hostID, epoch string, since int) {
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, envelopeBodyMax))
 	resp.Body.Close()
 	var a roomsAnswer
-	if resp.StatusCode != http.StatusOK || json.Unmarshal(b, &a) != nil || len(a.Rows) > roomRowsMax || !fitChanges(a.Changes) {
+	if resp.StatusCode != http.StatusOK || json.Unmarshal(b, &a) != nil || !fitChanges(a.Changes) {
 		return
 	}
 	ps := e.peers
@@ -505,13 +529,22 @@ func (h *Hub) fetchRooms(e *hostEntrance, hostID, epoch string, since int) {
 		ps.mu.Unlock()
 		return
 	}
+	ps.applyAnswerLocked(hostID, a, since)
+	ps.mu.Unlock()
+	h.tellPeers()
+}
+
+// applyAnswerLocked は、ペアリングしたホスト hostID に番号 since から頼んだ取り直しの答え a で、写しを直す。行が roomRowsMax を超える一覧は持たず、写しを捨てる（ps.mu を持って呼ぶ）
+func (ps *peerState) applyAnswerLocked(hostID string, a roomsAnswer, since int) {
 	cp := ps.roomCopyLocked(hostID)
 	switch {
+	case a.Full && len(a.Rows) > roomRowsMax:
+		ps.copyLocked(hostID).rooms = nil
 	case a.Full:
 		now := map[string]roomState{}
 		for _, row := range a.Rows {
 			if fitsName(row.Name) {
-				now[row.Name] = roomState{row.Activity, aliveOf(row.Alive)}
+				now[row.Name] = receivedState(row.Activity, row.Alive)
 			}
 		}
 		var was map[string]roomEntry
@@ -520,11 +553,8 @@ func (h *Hub) fetchRooms(e *hostEntrance, hostID, epoch string, since int) {
 		}
 		ps.copyLocked(hostID).rooms = &roomCopy{epoch: a.Epoch, version: a.Version, rows: ps.noteRowsLocked(was, now)}
 	case cp != nil && cp.epoch == a.Epoch && cp.version == since:
-		ps.applyChangesLocked(cp.rows, a.Changes)
-		cp.version = a.Version
+		ps.applyToCopyLocked(hostID, a.Changes, a.Version)
 	}
-	ps.mu.Unlock()
-	h.tellPeers()
 }
 
 // roomsOfLocked は、ペアリングしたホスト hostID の写しの行（名前の順。写しが無ければ nil。ps.mu を持って呼ぶ）
