@@ -4,12 +4,14 @@ import { Fragment } from "react"
 import { useMessages, useSettings } from "../../plugin-api/ui"
 import { dateTimeText } from "../base"
 import { markOf, pointsOf, scoreOf, verdictOf } from "./grade"
-import { ITEM_RULES, TRIAL_ITEMS, type TrialItem } from "./items"
+import { ItemRow } from "./ItemRow"
+import { ITEM_RULES, TRIAL_ITEMS } from "./items"
 import { kit } from "./kit"
+import { MarkSign } from "./MarkSign"
 import styles from "./TrialVenue.module.css"
 import type { TrialRun } from "./trial"
 import type { ResultRow } from "./venue"
-import { ITEM_WORDS, MARK_WORDS, VERDICT_WORDS } from "./words"
+import { ITEM_WORDS, VERDICT_WORDS } from "./words"
 
 // どの行も開いていないときの値
 export const NONE_OPEN: unique symbol = Symbol("none open")
@@ -62,7 +64,7 @@ export function ResultTable({
                   <td className={styles.score}>{score}</td>
                   {TRIAL_ITEMS.map(item => (
                     <td key={item}>
-                      <Mark run={run} item={item} />
+                      <MarkSign mark={markOf(run, item)} />
                     </td>
                   ))}
                   <td className={styles.when}>
@@ -87,17 +89,7 @@ export function ResultTable({
   )
 }
 
-function Mark({ run, item }: { run: TrialRun; item: TrialItem }) {
-  const t = useMessages(kit)
-  const mark = markOf(run, item)
-  return (
-    <span className={styles.mark} data-mark={mark} role="img" aria-label={t(MARK_WORDS[mark].name)}>
-      {MARK_WORDS[mark].sign}
-    </span>
-  )
-}
-
-// 1 回の中身: 判定と、項目ごとの印・取れた点・満点、つまずいた訳（催促と断り。断りの文は、AI に返した英語のまま）
+// 1 回の中身: 判定と、項目ごとの印・取れた点・満点と、つまずいた訳
 function RunDetail({ run }: { run: TrialRun }) {
   const t = useMessages(kit)
   return (
@@ -105,21 +97,9 @@ function RunDetail({ run }: { run: TrialRun }) {
       <p className={styles.verdict}>{t(VERDICT_WORDS[verdictOf(run)])}</p>
       <ul className={styles.items}>
         {TRIAL_ITEMS.map(item => (
-          <li key={item}>
-            <Mark run={run} item={item} />
-            <span>{t(ITEM_WORDS[item].long)}</span>
-            <span className={styles.points}>
-              {t("{got} / {points} points", { got: pointsOf(run, item), points: ITEM_RULES[item].points })}
-            </span>
-            {run.progress[item]?.nudgedAt !== undefined && <p className={styles.stumble}>{t("It was nudged once")}</p>}
-            {run.refusals[item]?.map((r, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: 残した断りは並びが変わらず、同じ断りが 2 つあることもある
-              <p key={i} className={styles.stumble}>
-                {t("Refused: {operation}", { operation: r.operation })}
-                <span>{r.detail ?? r.reason}</span>
-              </p>
-            ))}
-          </li>
+          <ItemRow key={item} run={run} item={item} mark={markOf(run, item)}>
+            {t("{got} / {points} points", { got: pointsOf(run, item), points: ITEM_RULES[item].points })}
+          </ItemRow>
         ))}
       </ul>
       <p className={styles.limits}>{t("One run. Git and talks between AIs are not tried.")}</p>

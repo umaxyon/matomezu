@@ -48,6 +48,11 @@ export const ES_MODEL_TRIAL = {
   "@matomezu/model-trial:In a workroom now": "Ahora en una sala",
   "@matomezu/model-trial:{count} times": "{count} veces",
   "@matomezu/model-trial:{got} / {points} points": "{got} / {points} puntos",
+  "@matomezu/model-trial:Progress of the trial": "Progreso de la prueba",
+  "@matomezu/model-trial:In progress": "En curso",
+  "@matomezu/model-trial:Not yet": "Todavía no",
+  "@matomezu/model-trial:{seconds} s": "{seconds} s",
+  "@matomezu/model-trial:It was nudged. Waiting for the answer": "Se ha insistido. Esperando la respuesta",
   "@matomezu/model-trial:It was nudged once": "Hubo que insistir una vez",
   "@matomezu/model-trial:Refused: {operation}": "Rechazado: {operation}",
   "@matomezu/model-trial:One run. Git and talks between AIs are not tried.":

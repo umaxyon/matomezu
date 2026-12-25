@@ -6,6 +6,7 @@ import {
   useActions,
   useMessages,
   useRecord,
+  useRecordedCalls,
   useRecords,
   useUnfinishedText,
 } from "../../plugin-api/ui"
@@ -22,6 +23,7 @@ import {
   useWorkroomRows,
 } from "../base/ui"
 import { kit } from "./kit"
+import { MarkSign, SceneMarkSign } from "./MarkSign"
 import { WORKFLOW_RESULT } from "./results"
 import { ChosenAi, Footer, RunningFooter, StartFooter, UnscoredTrials } from "./TrialParts"
 import venueStyles from "./TrialVenue.module.css"
@@ -35,11 +37,15 @@ import {
   CONDITIONS_MAX,
   COUNT_MAX,
   type Condition,
+  conditionProgressOf,
   draftOf,
   draftText,
+  sceneProgressOf,
   TRIED_SCENES,
+  type TriedScene,
   triedIn,
   WORDS_MAX,
+  type WorkflowSteps,
 } from "./workflow-part"
 import { isResultOfWorkflowTrial, lastConditionsOf, workflowRowsOf } from "./workflow-rows"
 
@@ -118,10 +124,14 @@ export function WorkflowTrialDialog({ args: { project }, onClose }: DialogProps<
           <b>{t("Steps to try (set by matomezu)")}</b>
           <ul className={styles.list}>
             {TRIED_SCENES.map(scene => {
-              const on = tried.scenes.includes(scene)
+              const on = (here ?? tried).scenes.includes(scene)
               return (
                 <li key={scene} data-off={!on}>
-                  <span aria-hidden>{on ? "☑" : "—"}</span>
+                  {trial && here ? (
+                    <SceneSign trial={trial.id} run={here} scene={scene} />
+                  ) : (
+                    <span aria-hidden>{on ? "☑" : "—"}</span>
+                  )}
                   <span>{t(SCENE_WORDS[scene].short)}</span>
                   <small>{on ? t(SCENE_WORDS[scene].long) : t("Off, so not tried")}</small>
                 </li>
@@ -135,6 +145,7 @@ export function WorkflowTrialDialog({ args: { project }, onClose }: DialogProps<
           <Conditions
             conditions={conditions}
             fixed={trial !== undefined}
+            steps={here?.steps}
             onChange={next => setDraft(draftText(next))}
           />
           <small>{t("Without conditions, only the steps are scored")}</small>
@@ -173,6 +184,20 @@ export function WorkflowTrialDialog({ args: { project }, onClose }: DialogProps<
   )
 }
 
+// 試験中の場面の印
+function SceneSign({
+  trial,
+  run,
+  scene,
+}: {
+  trial: string // 試験の id
+  run: Parameters<typeof sceneProgressOf>[0]
+  scene: TriedScene
+}) {
+  const mark = sceneProgressOf(run, useRecordedCalls(trial))[scene]
+  return mark === "working" || mark === "waiting" ? <MarkSign mark={mark} /> : <SceneMarkSign mark={mark} />
+}
+
 const NEW_CONDITIONS: Readonly<Record<Condition["kind"], Condition>> = {
   within: { kind: "within", count: 200 },
   includes: { kind: "includes", words: "" },
@@ -180,14 +205,16 @@ const NEW_CONDITIONS: Readonly<Record<Condition["kind"], Condition>> = {
 }
 const KINDS = ["within", "includes", "excludes"] as const
 
-// 合格の条件の並び: 行ごとに値を直すか消し、下の選択で足す
+// 合格の条件の並び: 行ごとに値を直すか消し、下の選択で足す。steps はこのプロジェクトの文の試験の進み（試験中だけ。報告が出たら、満たしたかの印を付ける）
 function Conditions({
   conditions,
   fixed,
+  steps,
   onChange,
 }: {
   conditions: readonly Condition[]
   fixed: boolean
+  steps: WorkflowSteps | undefined
   onChange: (conditions: readonly Condition[]) => void
 }) {
   const t = useMessages(kit)
@@ -201,6 +228,7 @@ function Conditions({
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: 条件に id は無く、同じ条件が 2 つあることもある
             <li key={`${id}${conditions.length}-${i}`}>
+              {steps && <MarkSign mark={conditionProgressOf(steps, c)} />}
               <TextAround text={t(CONDITION_WORDS[c.kind], { value: "{value}" })} part="value">
                 {c.kind === "within" ? (
                   <NumberInput

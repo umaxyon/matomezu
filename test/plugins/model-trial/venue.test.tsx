@@ -104,7 +104,12 @@ test("［開始する］で試験を始め、進みを見せ、［試験をや�
   expect(venue().getByText("まだ試したモデルはありません")).toBeTruthy()
   fireEvent.click(venue().getByRole("button", { name: "開始する" }))
   expect(x.trials().map(t => [t.participant, t.program, t.model])).toEqual([[x.participant, "Claude", "haiku"]])
-  expect(venue().getByText("試験中（1 / 7）: 作業机とチケットを読む")).toBeTruthy()
+  const rows = within(venue().getByRole("list", { name: "試験の進み" })).getAllByRole("listitem")
+  expect(rows.map(r => within(r).getByRole("img").getAttribute("aria-label"))).toEqual([
+    "進み中",
+    ...TRIAL_ITEMS.slice(1).map(() => "まだ"),
+  ])
+  expect(venue().queryByText("これまでの結果")).toBeNull()
   fireEvent.click(venue().getByRole("button", { name: "試験をやめる" }))
   expect(x.trials()).toEqual([])
   expect(x.results()).toEqual([])
