@@ -480,11 +480,11 @@ test("用語提案の右の詳細の物の無い所を囲んで付けた伝言�
   await list.getByRole("button", { name: "甲語" }).click()
   const card = page.getByRole("region", { name: "甲語", exact: true })
   await switchTool(page, "@matomezu/base:bird")
-  // カードの下の縁をまたいで囲む（丸ごと入る物は無い）
+  // カードの下の空いた所を囲む
   const box = (await card.boundingBox())!
-  await page.mouse.move(box.x + 60, box.y + box.height - 6)
+  await page.mouse.move(box.x + 60, box.y + box.height + 60)
   await page.mouse.down()
-  await page.mouse.move(box.x + 90, box.y + box.height - 2, { steps: 4 })
+  await page.mouse.move(box.x + 100, box.y + box.height + 80, { steps: 4 })
   await page.mouse.up()
   await noteText(tellStand(page)).fill("この語のここ")
   await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()

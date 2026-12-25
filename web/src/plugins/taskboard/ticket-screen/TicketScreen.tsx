@@ -297,6 +297,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
               body={ticket.body}
               mode={view.mode}
               maximized={view.maximized}
+              covered={shown !== undefined}
               canEdit={canEdit}
               onMode={mode => set({ mode })}
               onMaximize={() => set({ maximized: !view.maximized })}
