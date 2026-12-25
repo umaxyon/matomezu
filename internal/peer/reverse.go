@@ -92,7 +92,7 @@ func AcceptReverse(w http.ResponseWriter, r *http.Request) (net.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	_ = conn.SetDeadline(time.Time{}) // 入口の http.Server が付けた読みの期限（ReadHeaderTimeout）を外す
+	_ = conn.SetDeadline(time.Time{}) // 入口の http.Server が付けた読みの期限（EntranceReadWait）を外す
 	if _, err := rw.WriteString("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: " + reverseUpgrade + "\r\n\r\n"); err == nil {
 		err = rw.Flush()
 	}

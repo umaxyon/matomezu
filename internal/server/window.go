@@ -81,11 +81,24 @@ func (h *Hub) Join(owner string) *client {
 	return c
 }
 
+// visitorWindowsMax は、1 つのブラウザ（画面 cookie の鍵）が同時に開けるビジターの窓の数
+const visitorWindowsMax = 20
+
 // JoinVisitor は、画面 cookie の鍵のハッシュが owner のビジターの窓をつなぎ、知らせの通り道を返す。最初の知らせは hello。
+// 同じ鍵のビジターの窓がもう visitorWindowsMax つながっていれば、つながずに nil を返す（前からの窓は切らない。切ると、つなぎ直して互いに切り合う）。
 // ビジターの窓は窓に数えない: AI の view・show の先にも、窓が無い間の断りの数にもならず、承認待ちの AI 間メッセージも届かない
 func (h *Hub) JoinVisitor(owner string) *conn {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	same := 0
+	for id, c := range h.conns {
+		if _, window := h.clients[id]; !window && c.owner == owner {
+			same++
+		}
+	}
+	if same >= visitorWindowsMax {
+		return nil
+	}
 	h.next++
 	c := &conn{id: fmt.Sprintf("c%d", h.next), ch: make(chan event, clientBuffer), owner: owner, holding: map[string]bool{}}
 	h.conns[c.id] = c
