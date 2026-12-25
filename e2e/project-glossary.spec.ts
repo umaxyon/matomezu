@@ -242,6 +242,16 @@ test("用語と使わない言葉のダイアログの書きかけは、窓を�
   await expect(banned.getByRole("textbox", { name: "語" })).toHaveCount(1)
   await banned.getByRole("button", { name: "キャンセル" }).click()
 
+  // 1 語だけ足すダイアログ
+  const another = page.getByRole("dialog", { name: "語を足す" })
+  await page.getByRole("button", { name: "＋ 語を足す" }).click()
+  await another.getByLabel("語", { exact: true }).fill("核")
+  await page.reload()
+  await page.getByRole("tab", { name: /^使わない言葉/ }).click()
+  await page.getByRole("button", { name: "＋ 語を足す" }).click()
+  await expect(another.getByLabel("語", { exact: true })).toHaveValue("核")
+  await another.getByRole("button", { name: "キャンセル" }).click()
+
   // 1 語だけ直すダイアログ
   const one = page.getByRole("dialog", { name: "語を直す" })
   const openOne = () =>
