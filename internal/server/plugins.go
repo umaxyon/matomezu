@@ -39,7 +39,7 @@ func (h *Hub) startPlugins(added []*plugin.Bundle, reinstalled []string) {
 	if _, err := h.turnPluginsOff(reinstalled); err != nil {
 		fmt.Fprintln(os.Stderr, "engine: could not turn the reinstalled plugins off:", err)
 	}
-	used, unmet, failed := h.startSet(plugin.DependencyOrder(added))
+	used, unmet, failed := h.addableAtStart(plugin.DependencyOrder(added))
 	h.plugins = used
 	h.unmet = unmet
 	h.noteFailed(used, failed)
@@ -52,9 +52,9 @@ func (h *Hub) startPlugins(added []*plugin.Bundle, reinstalled []string) {
 	}
 }
 
-// startSet は、立つときに足す追加プラグイン added のうち足せた物と、そのうち依存先が足りない物・組めない物とその訳。まず全部をまとめて足し、足せなければ、足せない物を見つけるために 1 つずつ足す
+// addableAtStart は、立つときに足す追加プラグイン added のうち足せた物と、そのうち依存先が足りない物・組めない物とその訳。まず全部をまとめて足し、足せなければ、足せない物を見つけるために 1 つずつ足す
 // （足すたびに全部のブックを確かめるので、1 つずつは追加プラグインの数だけ時間がかかる）
-func (h *Hub) startSet(added []*plugin.Bundle) ([]*plugin.Bundle, map[string][]plugin.Unmet, map[string]string) {
+func (h *Hub) addableAtStart(added []*plugin.Bundle) ([]*plugin.Bundle, map[string][]plugin.Unmet, map[string]string) {
 	if unmet, failed, err := h.addAtStart(nil, added...); err == nil {
 		return added, unmet, failed
 	}
@@ -69,9 +69,7 @@ func (h *Hub) startSet(added []*plugin.Bundle) ([]*plugin.Bundle, map[string][]p
 		}
 		fmt.Fprintf(os.Stderr, "plugin %s is not added: %v\n", b.Dir, err)
 		h.noteDropped(b.Dir, b.Manifest.ID, err)
-		if _, _, back := h.useFor(used); back != nil {
-			fmt.Fprintln(os.Stderr, "engine: could not go back to the previous plugins:", back)
-		}
+		h.engineBackTo(used)
 	}
 	return used, unmet, failed
 }
@@ -92,6 +90,11 @@ func (h *Hub) addAtStart(used []*plugin.Bundle, more ...*plugin.Bundle) (map[str
 	if len(next) == 0 {
 		return nil, nil, nil
 	}
+	return h.useChecked(next)
+}
+
+// useChecked は、ホストのエンジンを next で組み直し（useFor）、全部のブックを確かめられるかを見る。確かめられなければ error で、エンジンは next のまま（呼ぶ側が engineBackTo で戻す）
+func (h *Hub) useChecked(next []*plugin.Bundle) (map[string][]plugin.Unmet, map[string]string, error) {
 	unmet, failed, err := h.useFor(next)
 	if err != nil {
 		return nil, nil, err
@@ -100,6 +103,13 @@ func (h *Hub) addAtStart(used []*plugin.Bundle, more ...*plugin.Bundle) (map[str
 		return nil, nil, err
 	}
 	return unmet, failed, nil
+}
+
+// engineBackTo は、ホストのエンジンを追加プラグイン used の組に戻す
+func (h *Hub) engineBackTo(used []*plugin.Bundle) {
+	if _, _, back := h.useFor(used); back != nil {
+		fmt.Fprintln(os.Stderr, "engine: could not go back to the previous plugins:", back)
+	}
 }
 
 // unmetIfOff は、追加プラグイン bundles を今の設定で組むときに、ids の追加プラグインも無効だとしたときの、依存先が足りない物とその訳（利用者が無効にした物は入れない。plugin.Unsatisfied）。
@@ -353,12 +363,9 @@ type assembled struct {
 func (h *Hub) assemblePlugins(next []*plugin.Bundle) (assembled, error) {
 	next = plugin.DependencyOrder(next) // 足す・入れ替えるときも依存先を先に（画面は、この順に既定の UI マッピングへ足す）
 	before := h.engine.Warnings()
-	unmet, failed, err := h.useFor(next)
-	if err != nil {
-		return assembled{}, err
-	}
 	// warning の一覧に持つのは、読めない物を移したあと（移す物を 1 冊ずつの warning にしない）
-	if _, err := h.engine.CheckBooks(h.rowsOf(h.order)); err != nil {
+	unmet, failed, err := h.useChecked(next)
+	if err != nil {
 		h.unassemble()
 		return assembled{}, err
 	}
@@ -366,11 +373,7 @@ func (h *Hub) assemblePlugins(next []*plugin.Bundle) (assembled, error) {
 }
 
 // unassemble は、assemblePlugins で組んだエンジンを、h.plugins の組に戻す（h.mu を持って呼ぶ）
-func (h *Hub) unassemble() {
-	if _, _, back := h.useFor(h.plugins); back != nil {
-		fmt.Fprintln(os.Stderr, "engine: could not go back to the previous plugins:", back)
-	}
-}
+func (h *Hub) unassemble() { h.engineBackTo(h.plugins) }
 
 // useAssembled は、assemblePlugins で組んだ物に h.plugins を差し替え、読めない物を移して、窓に知らせる（h.mu を持って呼ぶ）
 func (h *Hub) useAssembled(a assembled, by string) {
