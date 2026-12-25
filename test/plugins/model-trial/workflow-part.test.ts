@@ -49,3 +49,8 @@ test("お知らせの行は、行頭の Notice: だけを拾い、いくつも�
   expect(noticeIn("- **Notice:** Room 2, 19:30")).toContain("19:30")
   expect(noticeIn('add one line that starts with "Notice:" at the end')).toBe("")
 })
+
+test("文を見分ける値は、日本語や絵文字があっても前の版と変わらない（残した結果が、文と結び付いたままになる）", () => {
+  const settings = { id: "p", off: ["ask"], review: "never", prompts: [{ scene: "answer", text: "é お知らせ 🐦" }] }
+  expect(triedIn(settings).text).toBe("aee8a8512b220798")
+})

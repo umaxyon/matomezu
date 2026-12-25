@@ -22,9 +22,10 @@ import {
   useWorkroomRows,
 } from "../base/ui"
 import { kit } from "./kit"
+import { WORKFLOW_RESULT } from "./results"
 import { ChosenAi, Footer, RunningFooter, StartFooter, UnscoredTrials } from "./TrialParts"
 import venueStyles from "./TrialVenue.module.css"
-import { PROJECT, TRIAL, WORKFLOW_RESULT } from "./trial"
+import { PROJECT, TRIAL, WORKFLOW } from "./trial"
 import { candidatesOf, chosenOf, NOBODY, resultWithRunOf } from "./venue"
 import { NONE_OPEN, WorkflowResults } from "./WorkflowResults"
 import styles from "./WorkflowTrial.module.css"
@@ -66,7 +67,7 @@ export function WorkflowTrialDialog({ args: { project }, onClose }: DialogProps<
   const candidates = candidatesOf(useWorkroomRows())
   const trials = useRecords(TRIAL.id, { where: [] })
   const results = useRecords(WORKFLOW_RESULT.id, { where: [{ key: "project", eq: project }] })
-  const tried = triedIn(useRecord("@matomezu/workflow:workflow", project))
+  const tried = triedIn(useRecord(WORKFLOW, project))
   const [picked, setPicked] = useState<string>()
   const [open, setOpen] = useState<string | typeof NONE_OPEN>(NONE_OPEN)
   // 触るまでは、このプロジェクトで最後に試したときの条件。書きかけは置き場にも預ける（窓を読み直しても戻る）
@@ -163,8 +164,6 @@ export function WorkflowTrialDialog({ args: { project }, onClose }: DialogProps<
           text={t(
             "It takes a few minutes and uses the usage limit of this AI. The screen answers in your place. When it ends, this AI is asked to clear its conversation. Keep this window open.",
           )}
-          projectName={t("Workflow trial")}
-          ticketName={t("Write a notice (workflow trial)")}
           workflow={{ project, ...tried, conditions: [...conditions] }}
           missing={missing}
           onClose={onClose}

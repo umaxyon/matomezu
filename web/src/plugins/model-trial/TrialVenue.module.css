@@ -195,3 +195,33 @@
   gap: 2px;
   line-height: 1.6;
 }
+.askedBy {
+  margin: 12px 0 0;
+  color: var(--skin-text-muted);
+  font-size: 12px;
+}
+.allows {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.allows > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+.allows > li > span:first-child {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.allowText {
+  margin: 0 0 12px;
+  padding-left: 20px;
+  line-height: 1.7;
+}
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

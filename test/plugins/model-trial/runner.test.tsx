@@ -2,11 +2,16 @@
 import { afterEach, expect, jest, test } from "bun:test"
 import { act, cleanup, render, screen } from "@testing-library/react"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { NO_EFFORT } from "../../../web/src/plugins/base"
 import { scoreOf } from "../../../web/src/plugins/model-trial/grade"
+import { useStartTrial } from "../../../web/src/plugins/model-trial/hooks"
+import { ALLOW, ARRIVED, type ArrivedTrial } from "../../../web/src/plugins/model-trial/request"
+import { RESULT, type TrialResult } from "../../../web/src/plugins/model-trial/results"
 import { prepareSteps } from "../../../web/src/plugins/model-trial/steps"
 import { UnscoredTrials } from "../../../web/src/plugins/model-trial/TrialParts"
-import { TrialRunner, useStartTrial } from "../../../web/src/plugins/model-trial/TrialRunner"
-import { PROJECT, RESULT, TRIAL, type Trial, type TrialResult } from "../../../web/src/plugins/model-trial/trial"
+import { TrialRunner } from "../../../web/src/plugins/model-trial/TrialRunner"
+import { PROJECT, TRIAL, type Trial } from "../../../web/src/plugins/model-trial/trial"
+import type { Candidate } from "../../../web/src/plugins/model-trial/venue"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
 import type { ParticipantLive } from "../../../web/src/store/state"
@@ -39,7 +44,11 @@ function ready() {
   }
   const given = join("すずめ", "haiku")
   let begin: ReturnType<typeof useStartTrial> | undefined
-  const start = (one: typeof given) => act(() => void begin?.(one))
+  const start = (one: typeof given) =>
+    act(() => {
+      const { participant, model } = one.start
+      begin?.({ participant, model, program: "", effort: NO_EFFORT, room: { id: one.workroom } } as Candidate)
+    })
   const draw = (...starts: (typeof given)[]) => {
     function Starter() {
       begin = useStartTrial()
@@ -73,6 +82,13 @@ function ready() {
           participantLive: { [given.start.participant]: { contextUse: { used, aiScale: 200_000 } } as ParticipantLive },
         }),
       ),
+    put: <R extends { id: string }>(kind: string, record: R) =>
+      act(() => {
+        const state = store.state as unknown as { setState(change: { records: object }): void }
+        const { records } = store.state.getState()
+        state.setState({ records: { ...records, [kind]: { ...records[kind], [record.id]: record } } })
+      }),
+    arrived: () => rows<ArrivedTrial>(ARRIVED.id)[0],
     projects: () => rows<{ id: string }>(PROJECT),
     trials: () => rows<Trial>(TRIAL.id),
     results: () => rows<TrialResult>(RESULT.id),
@@ -160,4 +176,51 @@ test("どの試験からも指されずに残った試験用プロジェクト�
   x.draw()
   x.pass(22_000)
   expect(x.projects()).toEqual([])
+})
+
+test("許しているホストから届いた試験は、窓が始めて進め、許しが無ければ始めずに返す", () => {
+  const arrived: ArrivedTrial = {
+    id: "arrived",
+    pairedHost: "mac",
+    hostId: "a".repeat(64),
+    request: "r",
+    envelope: "e",
+    asker: "sub6",
+    target: "すずめ",
+    arrivedAt: new Date().toISOString(),
+    state: { kind: "waiting" },
+  }
+  const paired = {
+    id: "mac",
+    hostId: arrived.hostId,
+    name: "mac",
+    userName: "masa",
+    addr: "",
+    pairedAt: arrived.arrivedAt,
+    lastConnectedAt: arrived.arrivedAt,
+    requests: "ask-user",
+    listed: "listed",
+    rallyLimit: 5,
+    receiverPayloads: "accepted",
+  }
+  const come = (allowed: boolean) => {
+    const x = ready()
+    x.put("@matomezu/network:paired-host", paired)
+    if (allowed) x.put(ALLOW.id, { id: "mac", allowedAt: arrived.arrivedAt })
+    x.put(ARRIVED.id, { ...arrived, arrivedAt: new Date().toISOString() })
+    x.draw()
+    for (let n = 0; n < 5; n++) x.pass(1_000)
+    return x
+  }
+  const allowed = come(true)
+  expect(allowed.trials()).toMatchObject([{ origin: { kind: "arrived", id: "arrived" } }])
+  expect(Object.keys(allowed.trials()[0]?.progress ?? {})).toEqual(["desk"])
+  expect(allowed.arrived()?.state.kind).toBe("on-trial")
+  cleanup()
+  const refused = come(false)
+  expect(refused.trials()).toEqual([])
+  expect(refused.arrived()?.state).toMatchObject({
+    kind: "returning",
+    returned: { kind: "not-started", why: "not-allowed" },
+  })
 })
