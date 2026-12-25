@@ -65,7 +65,7 @@ import {
   tipToTest,
 } from "./integration"
 import { devPort, rebuild } from "./main-rebuild"
-import { adoptEvery, inSlice, inTestsSlice, sliceReady } from "./mem-cap"
+import { adoptEvery, inSlice, inTestsSlice, sliceReady, uncapped } from "./mem-cap"
 import {
   appendHistory,
   ensureQueue,
@@ -138,6 +138,8 @@ export type TesterState = {
   retry?: { tip: string; at: string }
   // プロジェクト用語集を書き出せない理由（書き出せるか、違いが無くなったら消す）。told は unexported を書き出した印
   unexported?: { why: string; told?: true }
+  // メモリの上限を掛けられない（掛けられたら消す）。told は uncapped を書き出した印
+  uncapped?: { why: string; told?: true }
 }
 
 // 流しきれなかった段（step）と理由とログ
@@ -204,6 +206,8 @@ export type TesterReport = {
   cases?: boolean
   // プロジェクト用語集を書き出せなかった理由（main_manager に回す。続く間は 1 度だけ出す）
   unexported?: string
+  // メモリの上限を掛けられず、上限なしで流す理由と直すコマンド（main_manager に回す。続く間は 1 度だけ出す）
+  uncapped?: string
   pushed?: Pushed
   rebuilt?: string[]
   // main-side の理由
@@ -475,12 +479,14 @@ export function countFlaky(s: TesterState, flaky: Failure[]): Failure[] {
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
-// once に差し込む物。テストは作り物を渡す（既定は時計・全部のテスト・テストを流す worktree の probeIn）
+// once に差し込む物。テストは作り物を渡す（既定は時計・全部のテスト・テストを流す worktree の probeIn・mem-cap.ts の uncapped）
 export type TesterDeps = {
   now: () => Date
   sleep: (ms: number) => Promise<void>
   test: (queue: string, logs: string) => Promise<StepResult[]>
   probeOf: (queue: string, logs: string, failures: Map<string, Failure>) => Probe
+  // テストの枠の上限を掛けられないとき、その理由と直すコマンド
+  uncapped: () => string | undefined
 }
 const DEPS: TesterDeps = {
   now: () => new Date(),
@@ -489,6 +495,7 @@ const DEPS: TesterDeps = {
   },
   test: testAll,
   probeOf: probeIn,
+  uncapped: () => uncapped("tests"),
 }
 
 // red の、先頭までの並びの中での宛先と期限
@@ -510,6 +517,13 @@ export async function once(o: TesterOptions, deps: Partial<TesterDeps> = {}): Pr
   return withLock(testerLock(commonDir(o.main)), () => onceLocked(o, d))
 }
 
+// 続いている困り事 t の理由を、まだ書き出していなければ返し、書き出した印を付ける
+function untold(t: { why: string; told?: true } | undefined): string | undefined {
+  if (!t || t.told) return undefined
+  t.told = true
+  return t.why
+}
+
 async function onceLocked(o: TesterOptions, d: TesterDeps): Promise<TesterReport> {
   const common = commonDir(o.main)
   const state = loadState(common)
@@ -522,6 +536,9 @@ async function onceLocked(o: TesterOptions, d: TesterDeps): Promise<TesterReport
     return tip ? entriesBetween(o.main, since, tip).filter(isRequest).map(sentOf) : []
   }
   const waited = await waitTip(o, d, state)
+  const why = d.uncapped()
+  if (why === undefined) delete state.uncapped
+  else state.uncapped ??= { why }
   // 先頭が動いて新しい頼みが入っていれば、テストの前に integrated だけを書き出す（チケットをテスト中へ）。テストは次の回
   const decided =
     waited.kind === "moved" && integratedAt(waited.tip).length > 0
@@ -530,8 +547,8 @@ async function onceLocked(o: TesterOptions, d: TesterDeps): Promise<TesterReport
   const tip = refOf(o.main, INTEGRATION_REF) ?? ""
   const integrated = integratedAt(tip)
   state.reported = tip || state.reported
-  const unexported = state.unexported && !state.unexported.told ? state.unexported.why : undefined
-  if (state.unexported) state.unexported.told = true
+  const unexported = untold(state.unexported)
+  const uncapped = untold(state.uncapped)
   saveState(common, state)
   return {
     kind: decided.kind,
@@ -540,6 +557,7 @@ async function onceLocked(o: TesterOptions, d: TesterDeps): Promise<TesterReport
     main: git(o.main, "rev-parse", "refs/heads/main"),
     integrated,
     ...(unexported !== undefined ? { unexported } : {}),
+    ...(uncapped !== undefined ? { uncapped } : {}),
     ...(state.mainSide.length > 0 && decided.kind !== "passed" ? { mainSide: state.mainSide } : {}),
     ...decided.rest,
   }

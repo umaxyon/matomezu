@@ -4,14 +4,17 @@
 // テストの枠には CPU の上限も置き、機械のコアの 1/3 を、ほかの物（WSL なら Windows の側も）に残す（TESTS_CPU_SHARE）。
 // 枠の上限は、使う前に毎回 systemctl --user set-property --runtime で置く（/run に置かれ、機械を起動し直すと消える）。
 // 段ごとの上限（capped の gb）は、枠の中で、その段だけが使い切らないように付ける。
-// 使えない所（macOS・Windows・systemd の無い Linux）では上限を付けずに流す。Windows の bun test と queue-lock.ts の上限は scripts/win-job.ts。
+// 使えない所（macOS・Windows・systemd の無い Linux）では、何も言わずに上限を付けずに流す。
+// systemd のある Linux で上限を掛けられないとき（ユーザーの systemd が居ないなど）は、理由と直すコマンドを標準エラーに出し、上限を付けずに流す
+// （プロセスごとに 1 度。30 秒ごとに流れる --adopt は出さない）。テスターは同じ文を報告にも載せる（scripts/tester.ts の uncapped）。
+// Windows の bun test と queue-lock.ts の上限は scripts/win-job.ts。
 // capped で流し終えたら、使ったメモリの最大と、止められた数と、自分の上限に達した回数を、標準エラーに 1 行（MEM_CAP_MARK で始まる）書く。
 // 枠と段の上限は scripts のスクリプトが選び、手では選ばない（規約の「作業の進め方」の「テスト」）。
 //   bun scripts/mem-cap.ts --prepare <枠>            枠の上限を置き、その枠で起こすときにコマンドの頭に付ける語を 1 行に 1 つ書く（scripts/relay-log/relay.sh がセッションを起こす前に使う）
 //   bun scripts/mem-cap.ts --adopt                   このリポジトリの worktree で枠の外に動く AI のセッションを、子ごとセッションの枠へ移す（.claude/settings.json の SessionStart のフック）
 // 上限に当たったときは、選ばれたプロセスだけを止める（OOMPolicy=continue）。既定の stop だと、同じ scope の全部が止まる（セッションから流したテストでセッションごと落ちる）
 import { spawn, spawnSync } from "node:child_process"
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { cpus } from "node:os"
 import { argvOf, cwdOf, procFile, procPids, statOf } from "./proc"
 
@@ -27,13 +30,20 @@ type SliceName = keyof typeof SLICES
 // テストの枠が使ってよいコアの割合。テスターは go test と e2e を同時に流すので、上限が無いと重なる間に全部のコアを使い切る
 const TESTS_CPU_SHARE = 2 / 3
 
-let usable: boolean | undefined
-export function capUsable(): boolean {
-  usable ??=
-    process.platform === "linux" &&
-    spawnSync("systemd-run", ["--user", "--scope", "--quiet", "true"], { stdio: "ignore" }).status === 0
-  return usable
+// 呼び出しが失敗した理由（1 行）。通れば undefined
+function faultOf(bin: string, args: string[]): string | undefined {
+  const r = spawnSync(bin, args, { stdio: ["ignore", "ignore", "pipe"], encoding: "utf8" })
+  if (r.status === 0) return undefined
+  return r.stderr?.trim().split("\n")[0] || r.error?.message || `${bin} が ${r.status ?? r.signal} で終わった`
 }
+
+let scope: { fault: string | undefined } | undefined
+const scopeFault = () => {
+  scope ??= { fault: faultOf("systemd-run", ["--user", "--scope", "--quiet", "true"]) }
+  return scope.fault
+}
+
+export const capUsable = (): boolean => process.platform === "linux" && scopeFault() === undefined
 
 // 枠 name に置く上限（systemctl set-property の値）。cores は機械のコアの数（bun test の中では availableParallelism が小さく出るので、cpus の数で数える）
 export function sliceLimits(name: SliceName, cores: number): string[] {
@@ -43,14 +53,55 @@ export function sliceLimits(name: SliceName, cores: number): string[] {
 }
 
 const setLimit = (slice: string, limits: string[]) =>
-  spawnSync("systemctl", ["--user", "set-property", "--runtime", slice, ...limits], { stdio: "ignore" }).status === 0
+  faultOf("systemctl", ["--user", "set-property", "--runtime", slice, ...limits])
 
-// 枠と、その上の matomezu.slice に上限を置く。置けたか
-function prepareSlice(name: SliceName): boolean {
-  return (
-    setLimit(ALL.slice, [`MemoryMax=${ALL.gb}G`, "MemorySwapMax=0"]) &&
-    setLimit(SLICES[name].slice, sliceLimits(name, cpus().length))
-  )
+// 枠と、その上の matomezu.slice に上限を置く。置けなければその理由
+const prepareFault = (name: SliceName): string | undefined =>
+  setLimit(ALL.slice, [`MemoryMax=${ALL.gb}G`, "MemorySwapMax=0"]) ??
+  setLimit(SLICES[name].slice, sliceLimits(name, cpus().length))
+
+// 枠 name を使えない理由。使えれば undefined
+const sliceFault = (name: SliceName): string | undefined => scopeFault() ?? prepareFault(name)
+
+// 枠 name を使えるか（使える所で、上限を置けたか）
+export const sliceReady = (name: SliceName): boolean => process.platform === "linux" && sliceFault(name) === undefined
+
+// 上限を掛けられない理由 fault を、利用者に出す文にする。uid はユーザーの systemd が居ないときだけ渡し、起こすコマンドを添える
+// （利用者の名前は出さず、数字の id で書く）。distro は WSL の中のときの、配布の名前
+export function uncappedNotice(fault: string, o: { uid?: number; distro?: string } = {}): string {
+  const lines = [`メモリの上限を掛けられないので、上限なしで流す（重なると機械ごと落ちるおそれがある）: ${fault}`]
+  if (o.uid !== undefined) {
+    const root = o.distro ? `wsl -d ${o.distro} -u root` : "sudo"
+    lines.push(
+      `ユーザーの systemd が動いていない。${o.distro ? "Windows の PowerShell で、" : ""}次の 2 つを順に流して直す:`,
+      `  ${root} loginctl enable-linger ${o.uid}`,
+      `  ${root} systemctl start user@${o.uid}.service`,
+    )
+  }
+  lines.push("直したら、開発の常駐を起こし直す（上限なしで起きた常駐は、直しても枠に入らない）")
+  return lines.join("\n")
+}
+
+// 枠 name の上限を掛けられるはずの所（systemd の動く Linux）で掛けられなければ、利用者に出す文
+export function uncapped(name: SliceName): string | undefined {
+  if (process.platform !== "linux" || !existsSync("/run/systemd/system")) return undefined
+  const fault = sliceFault(name)
+  if (fault === undefined) return undefined
+  const uid = process.getuid?.()
+  if (uid === undefined || existsSync(`/run/user/${uid}/systemd/private`)) return uncappedNotice(fault)
+  return uncappedNotice(fault, { uid, distro: process.env.WSL_DISTRO_NAME })
+}
+
+let told = false
+// 枠 name を使えるか。使えるはずの所で使えなければ、プロセスごとに 1 度、標準エラーに出す
+function readyOrTell(name: SliceName): boolean {
+  if (sliceReady(name)) return true
+  const notice = told ? undefined : uncapped(name)
+  if (notice) {
+    told = true
+    console.error(notice)
+  }
+  return false
 }
 
 // スコープの中の bash が、コマンドを流したあとに自分の cgroup の memory.peak と memory.events の oom_kill・oom を書く。
@@ -60,7 +111,7 @@ const epilogue = (gb: number) =>
 
 // cmd を、テストの枠の中で gb の上限を付けて流す形にする（使えない所では cmd のまま）。
 // OOMPolicy=continue: 止めるのは上限を超えた時に選ばれたプロセスだけにし、残りの bash が記録を書けるようにする
-export function capped(cmd: string[], gb: number, can = capUsable() && prepareSlice("tests")): string[] {
+export function capped(cmd: string[], gb: number, can = readyOrTell("tests")): string[] {
   if (!can) return cmd
   return [
     "systemd-run",
@@ -82,9 +133,6 @@ export function capped(cmd: string[], gb: number, can = capUsable() && prepareSl
   ]
 }
 
-// 枠 name を使えるか（使える所で、上限を置けたか）
-export const sliceReady = (name: SliceName): boolean => capUsable() && prepareSlice(name)
-
 // 枠 name の中で起こすときに、コマンドの頭に付ける語
 const scopeHead = (name: SliceName): string[] => [
   "systemd-run",
@@ -101,13 +149,13 @@ const scopeHead = (name: SliceName): string[] => [
 export const RESIDENT_WEIGHT = 1000
 
 // 開発の常駐を起こす cmd を、セッションの枠の中で、重みを付けて動かす形にする（使えない所では cmd のまま）
-export function residentInSlice(cmd: string[], can = sliceReady("sessions")): string[] {
+export function residentInSlice(cmd: string[], can = readyOrTell("sessions")): string[] {
   if (!can) return cmd
   return [...scopeHead("sessions"), "-p", `CPUWeight=${RESIDENT_WEIGHT}`, ...cmd]
 }
 
 // cmd を、枠 name の中で動かす形にする（段ごとの上限は付けない。使えない所では cmd のまま）
-export function inSlice(cmd: string[], name: SliceName, can = capUsable() && prepareSlice(name)): string[] {
+export function inSlice(cmd: string[], name: SliceName, can = readyOrTell(name)): string[] {
   if (!can) return cmd
   return [...scopeHead(name), ...cmd]
 }
@@ -217,7 +265,7 @@ const commonDir = (cwd: string) =>
 // このリポジトリの worktree で枠の外に動くセッションを、子ごとセッションの枠へ移す。移せなかった物を返す。
 // 渡した pid が 1 つでも終えていると、その scope は作れない（短い子が多い）。表を読み直して 3 回までやり直す
 function adopt(): string[] {
-  if (!capUsable() || !prepareSlice("sessions")) return []
+  if (!sliceReady("sessions")) return []
   const mine = commonDir(import.meta.dir)
   const seen = new Map<string, boolean>()
   const ours = (cwd: string) => {
@@ -270,7 +318,7 @@ if (import.meta.main) {
       console.error("bun scripts/mem-cap.ts --prepare <tests|sessions>")
       process.exit(2)
     }
-    if (!capUsable() || !prepareSlice(name)) process.exit(1)
+    if (!readyOrTell(name)) process.exit(1)
     console.log(scopeHead(name).join("\n"))
     process.exit(0)
   }
