@@ -7,14 +7,19 @@ import { join } from "node:path"
 import { replaceResident } from "../../scripts/main-rebuild"
 import { runs } from "../../scripts/proc"
 
-// 常駐の代わり: ポートを待ち受け、取られていれば終わる（本物の鍵と同じ）。SIGTERM で待ち受けをやめ、INTRUDER（bin か old）の本体で
+// 常駐の代わり: 鍵（lock）を取ってからポートを待ち受け、鍵を取られていれば終わる（本物と同じ）。SIGTERM で待ち受けをやめて鍵を放し、INTRUDER（bin か old）の本体で
 // もう 1 つを起動してから終わる（AI の会話の matomezu が、常駐がいないと見て起動するのを写す）。起動した物の pid を started に書き足す
 const RESIDENT = `
-const { appendFileSync, readFileSync } = require("node:fs")
+const { appendFileSync, readFileSync, rmSync, writeFileSync } = require("node:fs")
 const { spawn } = require("node:child_process")
 const { join } = require("node:path")
 const home = process.env.MATOMEZU_HOME
 appendFileSync(join(home, "started"), process.pid + "\\n")
+try {
+  writeFileSync(join(home, "lock"), "", { flag: "wx" })
+} catch {
+  process.exit(1)
+}
 const server = require("node:net").createServer()
 server.on("error", () => process.exit(1))
 // 入れ替えのあとの常駐は、late の中身の時間だけ遅れて待ち受ける（never なら待ち受けずに終わる）
@@ -23,6 +28,7 @@ const first = readFileSync(join(home, "started"), "utf8").trim().split("\\n").le
 if (!first && late === "never") process.exit(1)
 setTimeout(() => server.listen(Number(process.argv[2]), "127.0.0.1"), first ? 0 : Number(late))
 process.on("SIGTERM", () => server.close(() => {
+  rmSync(join(home, "lock"))
   const exe = readFileSync(join(home, "intruder"), "utf8")
   if (exe) spawn(exe, process.argv.slice(1), { argv0: process.argv0, detached: true, stdio: "ignore" }).unref()
   setTimeout(() => process.exit(0), 500)
@@ -54,7 +60,11 @@ afterEach(() => {
 
 // 前の版の常駐を立てる。intruder は、止まるときに起動させる本体（none は起動しない・placed は置き場の本体・old は前の版の写し）。
 // late は、入れ替えのあとの常駐が待ち受けるまでの時間（never は起動に失敗する）
-async function resident(intruder: "none" | "placed" | "old", late: number | "never" = 0, startMs = 30_000) {
+async function resident(
+  intruder: "none" | "placed" | "old",
+  late: number | "never" = 0,
+  waits = { goneMs: 20_000, startMs: 30_000 },
+) {
   const home = mkdtempSync(join(tmpdir(), "matomezu-replace-"))
   homes.push(home)
   const bin = join(home, "matomezu")
@@ -77,8 +87,7 @@ async function resident(intruder: "none" | "placed" | "old", late: number | "nev
       return 0
     },
     wrap: cmd => cmd,
-    goneMs: 2_000,
-    startMs,
+    ...waits,
   })
   return { ...replaced, bin, first: first.pid ?? 0 }
 }
@@ -131,7 +140,7 @@ test.skipIf(!linux)(
 test.skipIf(!linux)(
   "起動が遅れても、プロセスが動いている間は待ち、入れ替えたと言う",
   async () => {
-    const r = await resident("none", 5_000)
+    const r = await resident("none", 4_000, { goneMs: 2_500, startMs: 30_000 })
     expect(r.said).toStartWith("常駐を入れ替えた")
   },
   60_000,
@@ -140,7 +149,7 @@ test.skipIf(!linux)(
 test.skipIf(!linux)(
   "常駐が起動に失敗したら、起動しないと言う",
   async () => {
-    const r = await resident("none", "never")
+    const r = await resident("none", "never", { goneMs: 2_500, startMs: 30_000 })
     expect(r.said).toStartWith("常駐が起動しない")
   },
   60_000,
@@ -149,8 +158,17 @@ test.skipIf(!linux)(
 test.skipIf(!linux)(
   "待つ時間を過ぎても動いている常駐は、起動しないと言わない",
   async () => {
-    const r = await resident("none", 20_000, 3_000)
+    const r = await resident("none", 10_000, { goneMs: 20_000, startMs: 3_000 })
     expect(r.said).toStartWith("常駐の起動がまだ終わらない")
+  },
+  60_000,
+)
+
+test.skipIf(!linux)(
+  "止めた隙に起動した古い版の常駐が遅れても、起動しないと言わない",
+  async () => {
+    const r = await resident("old", 4_000, { goneMs: 2_500, startMs: 30_000 })
+    expect(r.said).toContain("新しい版で起動しなかった")
   },
   60_000,
 )

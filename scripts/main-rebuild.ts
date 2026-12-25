@@ -149,8 +149,8 @@ export async function replaceResident(
   const bin = resolve(old.cwd, old.argv[0] ?? "")
   if ((await how.build(`${bin}.new`)) !== 0) throw new Error("常駐の go build に失敗した")
   renameSync(`${bin}.new`, bin)
-  // 置いた本体で起動の途中の常駐があるか（起こした子でなく本体で見る。ほかのプロセスが起動した常駐が先に鍵を取ると、起こした子は終わる）
-  const starting = () => procPids().some(p => argvOf(p)?.[1] === old.argv[1] && runs(p, bin))
+  // この保管庫の常駐が起動の途中か（起こした子でなく保管庫で見る。ほかのプロセスが起動した常駐が先に鍵を取ると、起こした子は終わる）
+  const starting = () => procPids().some(p => argvOf(p)?.[1] === old.argv[1] && residentOf(p)?.home === old.home)
   const log = join(old.home, "server.log")
   for (let start = 0; start < MAX_STARTS; start++) {
     const current = listener(addr)
