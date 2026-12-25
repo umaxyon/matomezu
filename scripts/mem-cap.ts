@@ -82,21 +82,28 @@ export function uncappedNotice(fault: string, o: { uid?: number; distro?: string
   return lines.join("\n")
 }
 
-// 枠 name の上限を掛けられるはずの所（systemd の動く Linux）で掛けられなければ、利用者に出す文
-export function uncapped(name: SliceName): string | undefined {
-  if (process.platform !== "linux" || !existsSync("/run/systemd/system")) return undefined
-  const fault = sliceFault(name)
-  if (fault === undefined) return undefined
+// 理由 fault で掛けられなかったとき、利用者に出す文。掛けられるはずの所（systemd の動く Linux）でなければ undefined
+function noticeOf(fault: string): string | undefined {
+  if (!existsSync("/run/systemd/system")) return undefined
   const uid = process.getuid?.()
-  if (uid === undefined || existsSync(`/run/user/${uid}/systemd/private`)) return uncappedNotice(fault)
-  return uncappedNotice(fault, { uid, distro: process.env.WSL_DISTRO_NAME })
+  // 機械の側の systemd に聞く（ユーザーの systemd が居なくても答える）
+  const up = faultOf("systemctl", ["is-active", "--quiet", `user@${uid}.service`]) === undefined
+  return uncappedNotice(fault, up ? {} : { uid, distro: process.env.WSL_DISTRO_NAME })
+}
+
+// 枠 name の上限を掛けられるはずの所で掛けられなければ、利用者に出す文
+export function uncapped(name: SliceName): string | undefined {
+  const fault = process.platform === "linux" ? sliceFault(name) : undefined
+  return fault === undefined ? undefined : noticeOf(fault)
 }
 
 let told = false
 // 枠 name を使えるか。使えるはずの所で使えなければ、プロセスごとに 1 度、標準エラーに出す
 function readyOrTell(name: SliceName): boolean {
-  if (sliceReady(name)) return true
-  const notice = told ? undefined : uncapped(name)
+  if (process.platform !== "linux") return false
+  const fault = sliceFault(name)
+  if (fault === undefined) return true
+  const notice = told ? undefined : noticeOf(fault)
   if (notice) {
     told = true
     console.error(notice)
