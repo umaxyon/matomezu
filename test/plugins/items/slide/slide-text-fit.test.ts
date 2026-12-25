@@ -7,6 +7,7 @@ import {
   textDrawnVAlign,
   textFitSize,
   textFrameLines,
+  textLinesHeight,
   textVShift,
   wrapsIn,
 } from "../../../../web/src/plugins/items/slide/text-fit"
@@ -59,4 +60,6 @@ test("縦の位置: 枠が字より高いときは寄せた所へずらし、入
   expect(textVShift(fit.h + 40, 0, fit.h, "top")).toBe(0)
   expect(textVShift(fit.h + 40, 0, fit.h, "middle")).toBe(20)
   expect(textVShift(fit.h + 40, 0, fit.h, "bottom")).toBe(40)
+  expect(textLinesHeight(0, 24)).toBe(24 * TEXT_LINE_HEIGHT)
+  expect(textLinesHeight(2, 24)).toBe(2 * 24 * TEXT_LINE_HEIGHT)
 })

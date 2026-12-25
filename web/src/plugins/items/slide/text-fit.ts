@@ -19,6 +19,9 @@ export const DEFAULT_STROKE_WIDTH = 1
 export const NO_OUTLINE = "none"
 // 文字枠の行の高さ（文字の大きさに対する倍率）。文字枠の絵と書き換えの入力、置くときの大きさが同じ値を使う
 export const TEXT_LINE_HEIGHT = 1.3
+// 行の数 lineCount と文字の大きさ fontSize から、字の高さ（余白は含まない）。空でも 1 行分
+export const textLinesHeight = (lineCount: number, fontSize: number): number =>
+  Math.max(1, lineCount) * fontSize * TEXT_LINE_HEIGHT
 // 文字が空の文字枠の幅（px）: 1 文字より狭く、カーソルが 3 つ並ぶくらい。文字を打つと文字の幅に寄る
 export const EMPTY_TEXT_WIDTH = 12
 
@@ -122,6 +125,6 @@ export function textFitSize(text: string, look: TextLook, wrapWidth: number | nu
   const widest = Math.max(0, ...lines.map(line => richWidth(line, font)))
   return {
     w: wrapWidth ?? Math.max(EMPTY_TEXT_WIDTH, Math.ceil(widest) + CARET) + Math.ceil(2 * inset),
-    h: Math.ceil(Math.max(1, lines.length) * size * TEXT_LINE_HEIGHT + 2 * inset),
+    h: Math.ceil(textLinesHeight(lines.length, size) + 2 * inset),
   }
 }
