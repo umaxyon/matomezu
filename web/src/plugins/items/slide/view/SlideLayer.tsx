@@ -35,7 +35,7 @@ import { binderBackgroundLaidOf, NO_SIZE, paperSize, slideOffsetOf, writesSize }
 import { PaperFrame, useContentHidden, useSearchLit, useSearchOpen } from "../../../base/ui"
 import { SLIDE_DELETE, SLIDE_EDIT, SLIDE_RESHAPE, SLIDE_SET } from "../commands"
 import { writesText } from "../item-rules"
-import { groupOf, selectedItemOf, shownShapes, stampSize } from "../layer"
+import { groupOf, isBareText, selectedItemOf, shownShapes, stampSize } from "../layer"
 import { roundRect, shapeProps, sizedShapes } from "../rect"
 import {
   ADDED_EDIT,
@@ -227,8 +227,8 @@ function SlidePageView({
                     if (stage.editing === ADDED_EDIT && stage.opened !== NOTHING_OPENED)
                       continueStep(stage.opened.outermost.id)
                     setEditing("none")
-                    // 何も書かずに終えた文字枠は、何も言わずに消す（置いた直後なら、置いたことごと無かったことになる）
-                    if (text === "") {
+                    // 空のまま終えた箱の無い文字枠は、何も言わずに消す（置いた直後なら、置いたことごと無かったことになる）
+                    if (text === "" && isBareText(catalog, shape)) {
                       remove.run()
                       return
                     }
