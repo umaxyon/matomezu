@@ -1,9 +1,9 @@
-// 要素の見えている所: ビューの中で要素を囲む、はみ出しを切る要素（utils の clipOf が測る。中のスクロールで隠れた所など）と
+// 要素の見えている所: ビューの中で要素を囲む、はみ出しを切る要素（utils の clipBoxOf が測る。中のスクロールで隠れた所など）と
 // Revealable の重なり。inert の中の物（重なった下に隠れたペインなど）は見えない。
 // 物が今の画面で切られずに見える所を答え、隠れた物を拾わない・開いた物を切られない所に収めるのに使う。
 // 送れば見せられる物の立てる所と縁の向きは、anchor-find の measureIn が答える
 import { hasArea, overlapOf, type ScreenBox } from "../utils/screen-box"
-import { clipOf } from "../utils/scroll-clip"
+import { clipBoxOf } from "../utils/scroll-clip"
 import { revealablesAround } from "./revealable"
 
 // ビュー view の中で、要素 el を囲む物で切られずに見えている所（見えなければ null）。own なら el 自身が中の物を切る所も重ねる
@@ -14,7 +14,7 @@ export function seenBoxIn(
   { own = false, within }: { own?: boolean; within?: ScreenBox } = {},
 ): ScreenBox | null {
   if (el.closest("[inert]") !== null) return null
-  const clip = clipOf(el, view, own)
+  const clip = clipBoxOf(el, view, { own })
   let seen = within ? overlapOf(clip, within) : clip
   for (const at of revealablesAround(el, view)) {
     seen = overlapOf(seen, at.getBoundingClientRect())
