@@ -36,6 +36,7 @@ type fakeDaemon struct {
 	afters  []string
 	streams [][]string
 	refuse  http.HandlerFunc // SendAction の代わりの答え
+	noFlow  http.HandlerFunc // AttachSession の代わりの答え
 }
 
 func (f *fakeDaemon) serve(t *testing.T) Daemon {
@@ -60,6 +61,10 @@ func (f *fakeDaemon) serve(t *testing.T) Daemon {
 		reply(w, map[string]any{"turnId": "T"})
 	})
 	mux.HandleFunc(daemonService+"AttachSession", func(w http.ResponseWriter, r *http.Request) {
+		if f.noFlow != nil {
+			f.noFlow(w, r)
+			return
+		}
 		var body struct {
 			After string `json:"lastEventId"`
 		}
@@ -87,7 +92,7 @@ func (f *fakeDaemon) serve(t *testing.T) Daemon {
 	server.Config.Protocols.SetUnencryptedHTTP2(true)
 	server.Start()
 	t.Cleanup(server.Close)
-	d := NewDaemon(func(ctx context.Context) (net.Conn, error) {
+	d := newDaemon(func(ctx context.Context) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "tcp", server.Listener.Addr().String())
 	})
 	t.Cleanup(d.client.CloseIdleConnections)
@@ -129,7 +134,7 @@ func TestCompact(t *testing.T) {
 				t.Fatalf("sent = %v", f.sent)
 			}
 			raw, _ := json.Marshal(f.sent[0])
-			if want := `{"action":{"summarizeAction":{}},"requestedModel":{"modelId":"grok-4.7","parameters":["kept as it is"]},"sessionId":"C"}`; string(raw) != want {
+			if want := `{"action":{"summarizeAction":{}},"requestedModel":{"modelId":"grok-4.7","parameters":["kept as it is"]},"sessionId":"C","turnOptions":{}}`; string(raw) != want {
 				t.Errorf("sent = %s", raw)
 			}
 			if f.afters[0] != "7" || c.name == "the stream is cut in the middle" && f.afters[1] != "12" {
@@ -168,6 +173,21 @@ func TestUnsupported(t *testing.T) {
 		if err := f.serve(t).Compact(t.Context(), "C", quickWaits); err == nil || Unsupported(err) != c.want {
 			t.Errorf("%s: err = %v, unsupported = %v", name, err, Unsupported(err))
 		}
+	}
+}
+
+// 流れの呼び出しを知らない daemon では、待たずにそう分かる。ほかの理由で切れ続けたら、その理由を添えて失敗にする
+func TestCompactTellsWhyTheStreamIsCut(t *testing.T) {
+	t.Parallel()
+	f := &fakeDaemon{status: sessionIdle, noFlow: func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNotFound) }}
+	if err := f.serve(t).Compact(t.Context(), "C", quickWaits); !Unsupported(err) {
+		t.Errorf("unknown call: %v", err)
+	}
+	f = &fakeDaemon{status: sessionIdle, noFlow: func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, `{"code":"internal","message":"broken"}`, http.StatusInternalServerError)
+	}}
+	if err := f.serve(t).Compact(t.Context(), "C", quickWaits); err == nil || Unsupported(err) || !strings.Contains(err.Error(), "broken") {
+		t.Errorf("broken stream: %v", err)
 	}
 }
 

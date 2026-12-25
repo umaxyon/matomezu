@@ -163,8 +163,8 @@ func (h *Hub) RefreshStarted(session, prompt string) error {
 }
 
 // RefreshCompacted は、会話のセッション session の会話がコンパクトされたと部品が知らせたとき、その参加者に部品へ渡した会話のコンパクトの頼みがあれば、済んだと見て消す
-// （頼んだ物も、AI のプログラムが自分でした物も、部品は同じに知らせる）。これから始まる知らせ（starting）なら、watch 側がしている間は、
-// まだ済んだと見ない（済んだ事と失敗は watch 側が知らせる）
+// （頼んだ物も、AI のプログラムが自分でした物も、部品は同じに知らせる）。これから始まる知らせ（starting）では、
+// まだ済んだと見ない（済んだ事と失敗は、頼みを受けた watch が知らせる。常駐とのつなぎが切れている間に始まることもある）
 func (h *Hub) RefreshCompacted(session string, starting bool) error {
 	id := h.joinedOfSession(session)
 	if id == "" {
@@ -173,7 +173,7 @@ func (h *Hub) RefreshCompacted(session string, starting bool) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	n := h.participantNotes[id]
-	if n.RefreshLent.Mode != aiwire.RefreshCompact || starting && h.compactingOnWatchLocked(id) {
+	if n.RefreshLent.Mode != aiwire.RefreshCompact || starting {
 		return nil
 	}
 	n.RefreshLent = refreshLent{}
@@ -195,7 +195,7 @@ const watchRefreshFailedText = noticeHead + "Your conversation could not be clea
 const watchCompactFailedText = noticeHead + compactFailedText
 
 // watchCompactShortenedText は、頼んだ会話のコンパクトで、AI のプログラムが会話を要約できずに短く切り詰めたとき、会話へ 1 度だけ送る知らせの文
-const watchCompactShortenedText = noticeHead + "You asked for your conversation to be compacted, but your AI program could not summarize it and cut it short instead. Tell the user, in the user's language: the conversation could not be summarized, so the app cut it short, and some details may be missing. Read again what you need for your work before you go on."
+const watchCompactShortenedText = noticeHead + "You asked for your conversation to be compacted, but your AI program could not summarize it and cut it short instead. Tell the user, in the user's language: the conversation could not be summarized, so the AI program cut it short, and some details may be missing. Read again what you need for your work before you go on."
 
 // compactingOnWatchLocked は、参加者 id の会話のコンパクトを、つながっている watch 側に頼んで済むのを待っているか（h.mu を持って呼ぶ）。
 // つなぎが切れたら待たない（済んだ事も失敗も、もう届かないことがある）
