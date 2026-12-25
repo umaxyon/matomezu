@@ -28,7 +28,6 @@ import {
   paperSize,
   placedSize,
   renewedIds,
-  settledShape,
   shapePropsArgsShape,
   sheetAt,
   sizedTo,
@@ -50,7 +49,7 @@ import { scalesText } from "./item-rules"
 import { kit } from "./kit"
 import { ORDERS } from "./order"
 import { drawnBoundsOf, scaledFontSize, sizedShapes, unionOf } from "./rect"
-import { BEHIND } from "./slide"
+import { BEHIND, CURVE } from "./slide"
 import { DEFAULT_FONT_SIZE } from "./text-fit"
 
 const ON_SLIDE = { slides: true } as const
@@ -214,7 +213,8 @@ function slidePlaced(
         props,
       }
   if (!fits(catalog, page, shape)) return refused(`the props do not fit ${args.item} (see actions for the item)`)
-  return def.settle ? (settledShape(catalog, shape as unknown as PlacedShape) as unknown as Shape) : shape
+  // Placing keeps the written size. Only a curve is settled here, so an open curve drops fill and a closed curve drops the end arrow
+  return shape.item === CURVE.id && def.settle ? (def.settle(shape as ShapeData, undefined) as unknown as Shape) : shape
 }
 
 // 写しの形の並び（read_page が返す形。id は保たない）。ほかのフィールドは形の中身（リストの行など。形の定義の content。中の id も振り直す）
