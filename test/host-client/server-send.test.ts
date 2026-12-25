@@ -397,7 +397,7 @@ test("知らせのつながりが切れてすぐ離れる窓は、まだ送り�
   expect(soon.leftBulks()).toHaveLength(2)
 })
 
-test("まだ確かめられていないアクションバルクがあり、離れるときにも送らない（長く切れていた）窓だけ、離れる前に確かめる", async () => {
+test("まだ確かめられていないアクションバルクがある窓は、長く切れていて離れるときに送らないなら、離れる前に確かめる", async () => {
   const s = await leftWithTwo()
   expect(s.asksOnLeave()).toBe(false)
   s.fail()
