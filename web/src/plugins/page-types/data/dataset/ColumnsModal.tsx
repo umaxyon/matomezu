@@ -71,7 +71,15 @@ export function ColumnsModal({
     onClose()
   }
   return (
-    <ModalForm title={t("Column settings")} ok={t("OK")} cancel={t("Cancel")} ready onOk={ok} onCancel={onClose}>
+    <ModalForm
+      title={t("Column settings")}
+      ok={t("OK")}
+      cancel={t("Cancel")}
+      ready
+      width={460}
+      onOk={ok}
+      onCancel={onClose}
+    >
       <ul className={styles.columns}>
         {plan.map(r => (
           <li key={r.key} className={markClass} {...dragRowProps(String(r.key))}>
