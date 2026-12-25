@@ -1,17 +1,11 @@
 // つまみのドラッグで、ポインタの所の行を決める（純粋）
 import { within } from "./drag"
-
-interface Box {
-  left: number
-  right: number
-  top: number
-  bottom: number
-}
+import type { ScreenBox } from "./screen-box"
 
 // 行（rows は id と窓の座標の四角）を全部囲む四角の外に margin を足した範囲にポインタ p があれば、並びの向き axis でポインタを含む行（すき間なら近い方の行）の id。
 // 範囲の外なら null（そこで離すと取り消す）
 export function overRow(
-  rows: readonly { id: string; box: Box }[],
+  rows: readonly { id: string; box: ScreenBox }[],
   p: { x: number; y: number },
   axis: "x" | "y",
   margin: number,
@@ -25,7 +19,7 @@ export function overRow(
   }
   if (!within(all, p, margin)) return null
   const at = axis === "x" ? p.x : p.y
-  const away = (b: Box) => {
+  const away = (b: ScreenBox) => {
     const [from, to] = axis === "x" ? [b.left, b.right] : [b.top, b.bottom]
     return at < from ? from - at : at > to ? at - to : 0
   }
