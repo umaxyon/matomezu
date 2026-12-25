@@ -115,6 +115,13 @@ test("常駐が足したペアリングしたホストの頼みを「頼みと�
   await expect(info).toBeHidden()
   await page.getByRole("button", { name: "このホストの様子" }).click()
   await expect(limit).toHaveValue("9")
+  // 範囲の外のまま閉じると、書かずにトーストで知らせる
+  await limit.fill("60")
+  await page.keyboard.press("Escape")
+  await expect(info).toBeHidden()
+  await expect(page.getByText("1 から 50 までです")).toBeVisible()
+  await page.getByRole("button", { name: "このホストの様子" }).click()
+  await expect(limit).toHaveValue("9")
   await info.getByRole("button", { name: "閉じる" }).click()
   // 目で AI 用ホストリストから隠すと、行に薄い斜線の入った目が出て、読み直しても隠したまま
   await page.getByRole("button", { name: "AI 用ホストリストから隠す" }).click()
