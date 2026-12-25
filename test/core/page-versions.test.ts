@@ -55,6 +55,48 @@ describe("版を合わせて読む", () => {
     expect(saved.items?.[0]).toHaveProperty("props.legacy", 1) // 残したデータには手を付けない
   })
 
+  test("アイテムの migrate もページのタイプの migrate も、受けたデータを書き換えても、元のページは変わらない（読めない物になるときも）", () => {
+    const { catalog } = catalogV2()
+    const dropInPlace = (d: unknown) => {
+      delete (d as { props: Record<string, unknown> }).props.legacy
+      return d
+    }
+    const byItem = { ...catalog.items.get(BOX)!, migrate: { 1: dropInPlace } }
+    const byPage = (answer: (p: unknown) => unknown) => ({
+      ...catalog.pageTypes.get(DRAWING)!,
+      migrate: {
+        1: (p: unknown) => {
+          for (const i of (p as { items: unknown[] }).items) dropInPlace(i)
+          return answer(p)
+        },
+      },
+    })
+    const saved = drawingPage("p1", { items: [oldBox()] } as never)
+    const before = JSON.stringify(saved)
+    const read = (items: CoreCatalog["items"], type: object) =>
+      readablePage(
+        { ...catalog, items, pageTypes: new Map(catalog.pageTypes).set(DRAWING, type as never) } as CoreCatalog,
+        saved,
+        false,
+      )
+    expect(read(new Map(catalog.items).set(BOX, byItem), catalog.pageTypes.get(DRAWING)!)).toBeDefined()
+    expect(JSON.stringify(saved)).toBe(before)
+    // 四角が今の版なら、ページのタイプの migrate が受けるのは、アイテムの移し替えで写されていない物
+    expect(
+      read(
+        CORE_CATALOG.items,
+        byPage(p => p),
+      ),
+    ).toBeDefined()
+    expect(
+      read(
+        CORE_CATALOG.items,
+        byPage(() => "not a page"),
+      ),
+    ).toBeUndefined()
+    expect(JSON.stringify(saved)).toBe(before)
+  })
+
   test("今の版のページは移し替えない", () => {
     const { catalog } = catalogV2()
     const saved = stampVersions(

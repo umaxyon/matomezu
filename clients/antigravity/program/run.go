@@ -36,7 +36,7 @@ var ClearCommands = []string{ClearCommand, "/new"}
 // ClearWait は、ClearCommand を打ってから新しい会話への文を打つまでに置く間
 const ClearWait = 2 * time.Second
 
-// CompactCommand は、Antigravity CLI の会話のコンパクトをするコマンド（matomezu run が CLIプロンプトに打つ）
+// CompactCommand は、Antigravity CLI の会話のコンパクトをするコマンド（matomezu run が CLIプロンプトに打つ。デスクトップ版のコマンドの項目も、フックにはこの文で届く）
 const CompactCommand = "/compact"
 
 // CompactMost は、CompactCommand を打ってからコンパクト完了（RunEventCompacted）を待つ上限

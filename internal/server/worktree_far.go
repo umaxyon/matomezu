@@ -1,10 +1,10 @@
 package server
 
 // 同機ホストとの worktree 重複通知: 参加者が、Windows のドライブの上の worktree（環境をまたぐ値 Cross のある物）を編集したら、
-// 同機ホスト（hello の機の印が同じ、ペアリングしたホスト）にだけ、その値に居る参加者のワークルームを問い、編集した AI に知らせる。
-// 相手のホストの、居るだけの AI には知らせない。問われた側は、同機ホストにだけ答える（機の印が無い・違う相手には空で答える）
+// 同機ホスト（hello の機の証拠が合う、ペアリングしたホスト）にだけ、その値に居る参加者のワークルームを問い、編集した AI に知らせる。
+// 相手のホストの、居るだけの AI には知らせない。問われた側は、同機ホストにだけ答える（証拠の無い・合わない相手には空で答える）
 //
-//	POST /peer/v1/worktree {"cross"}  {"rooms": [{"name", "branch"}]}
+//	POST /peer/v1/worktree {"cross"}  {"rooms": [{"name"}]}
 
 import (
 	"bytes"
@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
@@ -27,13 +28,30 @@ const worktreeFarWait = 800 * time.Millisecond
 // worktreeFarBodyMax は、問いの答えの上限
 const worktreeFarBodyMax = 64 << 10
 
+// worktreeFarRoomsMax は、1 つの同機ホストの答えから読むワークルームの数の上限
+const worktreeFarRoomsMax = 8
+
 // worktreeFar は、worktree 重複通知を送った、このホストの参加者 participant と、同機ホスト host のワークルーム room の組
 type worktreeFar struct{ participant, host, room string }
 
-// farRoom は、同機ホストが答えた、その worktree に居る参加者のワークルーム（name）と、フックが読んだブランチ（読めなければ無い）
+// farRoom は、同機ホストが答えた、その worktree に居る参加者のワークルーム
 type farRoom struct {
-	Name   string `json:"name"`
-	Branch string `json:"branch,omitempty"`
+	Name string `json:"name"`
+}
+
+// readFarRooms は、同機ホストの答え rooms のうち、AI への知らせに載せてよい物: ワークルームの名前に合わない名前と、制御文字のある名前は捨て、頭の worktreeFarRoomsMax 件まで
+func readFarRooms(rooms []farRoom) []farRoom {
+	var out []farRoom
+	for _, r := range rooms {
+		name := oneLineName(r.Name)
+		if !fitsName(name) || strings.ContainsFunc(name, unicode.IsControl) {
+			continue
+		}
+		if out = append(out, farRoom{Name: name}); len(out) == worktreeFarRoomsMax {
+			break
+		}
+	}
+	return out
 }
 
 // peerWorktreePost は、同機ホストが、環境をまたぐ worktree の値 cross に居る、このホストの生きている参加者のワークルームを問う口
@@ -58,7 +76,7 @@ func (h *Hub) peerWorktreePost(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"rooms": rooms})
 }
 
-// sameMachinePeer は、ペアリングしたホスト hostID が同機ホストか（最後に聞いた hello の機の印で）
+// sameMachinePeer は、ペアリングしたホスト hostID が同機ホストか（最後に聞いた hello の機の証拠で）
 func (h *Hub) sameMachinePeer(hostID string) bool {
 	e := h.entrance.Load()
 	if e == nil || hostID == "" {
@@ -88,7 +106,7 @@ func (h *Hub) worktreeRoomsAt(cross string, now time.Time) ([]farRoom, error) {
 			return nil, err
 		}
 		if name := h.roomNameHeld(room); alive && name != "" {
-			rooms = append(rooms, farRoom{Name: name, Branch: h.participantNotes[id].Branch})
+			rooms = append(rooms, farRoom{Name: name})
 		}
 	}
 	slices.SortFunc(rooms, func(a, b farRoom) int { return strings.Compare(a.Name, b.Name) })
@@ -99,7 +117,7 @@ func (h *Hub) worktreeRoomsAt(cross string, now time.Time) ([]farRoom, error) {
 // （ホストの id → ホストエイリアスと答え。届かない・答えない相手は無い）。h.mu を持たずに呼ぶ
 func (h *Hub) farWorktreeRooms(cross string) map[string]farAnswer {
 	e := h.entrance.Load()
-	if e == nil || cross == "" || e.config.Machine == "" {
+	if e == nil || cross == "" || len(e.config.MachineKey) == 0 {
 		return nil
 	}
 	ps := e.peers
@@ -135,10 +153,12 @@ func (h *Hub) farWorktreeRooms(cross string) map[string]farAnswer {
 		var got struct {
 			Rooms []farRoom `json:"rooms"`
 		}
-		if resp.StatusCode != http.StatusOK || json.Unmarshal(b, &got) != nil || len(got.Rooms) == 0 {
+		if resp.StatusCode != http.StatusOK || json.Unmarshal(b, &got) != nil {
 			continue
 		}
-		out[id] = farAnswer{label: labels[id], rooms: got.Rooms}
+		if rooms := readFarRooms(got.Rooms); len(rooms) > 0 {
+			out[id] = farAnswer{label: labels[id], rooms: rooms}
+		}
 	}
 	return out
 }
@@ -171,7 +191,7 @@ func (h *Hub) worktreeFarLinesLocked(editor string, far map[string]farAnswer, su
 			}
 			notices, err := h.engine.WorktreeNudge(
 				engine.WorktreeSide{Workroom: editorRoom, Name: h.roomNameHeld(editorRoom), Branch: h.participantNotes[editor].Branch},
-				engine.WorktreeSide{Name: room.Name, Host: a.label, Branch: room.Branch},
+				engine.WorktreeSide{Name: room.Name, Host: a.label},
 				hubSource{h},
 			)
 			if err != nil {

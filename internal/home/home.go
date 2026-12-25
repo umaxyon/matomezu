@@ -82,20 +82,32 @@ func inUserHome(dir string) bool {
 	return err == nil && filepath.IsLocal(rel)
 }
 
+// Lock が鍵を取るのを試す回数と間
+const (
+	lockTries = 5
+	lockRetry = 20 * time.Millisecond
+)
+
 // ErrRunning は、常駐がすでに立っていること
 var ErrRunning = errors.New("the matomezu server is already running")
 
 // Lock は常駐の鍵を取る。取れなければ ErrRunning。常駐が止まるまで持ち、止まるときに Unlock する
 func (h *Home) Lock() (*flock.Flock, error) {
 	l := flock.New(filepath.Join(h.Dir, lockName))
-	ok, err := l.TryLock()
-	if err != nil {
-		return nil, err
+	// Running は確かめるために鍵を一瞬取るので、取れなくても少しの間は試し直す
+	for try := 1; ; try++ {
+		ok, err := l.TryLock()
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			return l, nil
+		}
+		if try == lockTries {
+			return nil, ErrRunning
+		}
+		time.Sleep(lockRetry)
 	}
-	if !ok {
-		return nil, ErrRunning
-	}
-	return l, nil
 }
 
 // Running は、鍵を持つ常駐が立っているか（鍵を取れなければ立っている）

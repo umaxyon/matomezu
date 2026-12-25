@@ -189,12 +189,12 @@ export const IMPORT = kit.defineAction({
   },
 })
 
-// 文を試す: プロジェクト from の設定を、試験用プロジェクト project に写す。Git は使わない設定にする
+// 文を試す: プロジェクト from の設定か、ほかのホストから届いた設定 settings を、試験用プロジェクト project に写す。Git は使わない設定にする
 export const COPY = kit.defineAction({
   id: "copy",
   title: "Copy workflow",
   aiDescription:
-    "Copy the workflow settings of the project from into another project, set not to use Git (user only). It replaces the settings of that project.",
+    "Copy the workflow settings of the project from, or the settings given, into another project, set not to use Git (user only). Give from or settings, not both. It replaces the settings of that project.",
   target: "library",
   userOnly: true,
   history: false,
@@ -202,11 +202,15 @@ export const COPY = kit.defineAction({
   readsPages: "meta", // ブックを開いていない窓からも、ほかのアクションと 1 つのアクションバルクで行えるように
   readsSubjects: () => [PROJECT, WORKFLOW.id],
   writes: [WORKFLOW.id],
-  args: z.strictObject({ from: idRef(name), project: idRef(name) }),
-  run: (library, { from, project }, ctx) => {
-    if ([from, project].some(id => (ctx.record?.(PROJECT, id) ?? NO_RECORD) === NO_RECORD))
+  args: z.strictObject({ from: idRef(name).optional(), settings: PORTABLE.optional(), project: idRef(name) }),
+  run: (library, { from, settings: given, project }, ctx) => {
+    if ((from === undefined) === (given === undefined)) return { declined: "give from or settings, not both" }
+    if ([from ?? project, project].some(id => (ctx.record?.(PROJECT, id) ?? NO_RECORD) === NO_RECORD))
       return { declined: "the project is gone" }
-    const { source: _, ...settings } = WORKFLOW.record.safeParse(ctx.record?.(WORKFLOW.id, from)).data ?? empty(from)
+    const { source: _, ...settings }: Settings =
+      from === undefined
+        ? { ...empty(project), ...given }
+        : (WORKFLOW.record.safeParse(ctx.record?.(WORKFLOW.id, from)).data ?? empty(from))
     const record: Settings = { ...settings, id: project, git: "none" }
     return { next: library, others: [{ subject: WORKFLOW.id, id: project, record }], result: {} }
   },

@@ -131,6 +131,9 @@ func (antigravitySidecarCmd) Run() error {
 				homeDir,
 			)
 			w.Refresh = []string{aiwire.RefreshClear}
+			if agyhub.CanCompact(hubEnv.Version) {
+				w.Refresh = append(w.Refresh, aiwire.RefreshCompact)
+			}
 			w.OnRefresh = refresher.handle
 		}
 		w.OnConnected = func(ctx context.Context, s *home.Server) {
@@ -144,12 +147,14 @@ func (antigravitySidecarCmd) Run() error {
 	return w.Run()
 }
 
-// agyRefreshRunner は、デスクトップ版のサイドカーが受けた会話のクリアを、同一セッションの重複を防ぎつつ非同期で実行する
+// agyRefreshRunner は、デスクトップ版のサイドカーが受けた会話のクリアとコンパクトを、同一セッションの重複を防ぎつつ非同期で実行する
 type agyRefreshRunner struct {
 	client    agyhub.Client
 	readModel func(session string) string
 	homeDir   string
 	ack       func(s *home.Server, session, mode, result string)
+	compacted func(s *home.Server, session string) // 会話のコンパクトが済んだと常駐に知らせる
+	waits     agyhub.CompactWaits
 	mu        sync.Mutex
 	inFlight  map[string]bool
 }
@@ -160,17 +165,23 @@ func newAgyRefreshRunner(client agyhub.Client, readModel func(string) string, ho
 		readModel: readModel,
 		homeDir:   homeDir,
 		ack:       postRefreshAck,
+		compacted: postCompacted,
+		waits:     agyhub.DefaultCompactWaits,
 		inFlight:  map[string]bool{},
 	}
 }
 
+// handle は、頼み req を裏で始める。同じ会話の頼みをまだしていれば、始めずに失敗と知らせる（黙って捨てると、常駐が済むのを待ち続ける）
 func (r *agyRefreshRunner) handle(ctx context.Context, s *home.Server, req aiwire.WatchRefresh) {
-	if req.Mode != aiwire.RefreshClear || req.Session == "" || req.Text == "" {
+	known := req.Mode == aiwire.RefreshClear && req.Text != "" || req.Mode == aiwire.RefreshCompact
+	if !known || req.Session == "" {
 		return
 	}
 	r.mu.Lock()
 	if r.inFlight[req.Session] {
 		r.mu.Unlock()
+		logAgyRefresh(r.homeDir, req.Mode+" failed: another refresh of the conversation is in flight")
+		r.ack(s, req.Session, req.Mode, aiwire.WakeFailed)
 		return
 	}
 	r.inFlight[req.Session] = true
@@ -185,25 +196,55 @@ func (r *agyRefreshRunner) handle(ctx context.Context, s *home.Server, req aiwir
 	}()
 }
 
+// runOne は、頼み req をハブに頼み、失敗をログと常駐に知らせる。会話のコンパクトは済んだ事も知らせる
+// （Stop のフックが知らせていても害は無い。会話に渡し直す文は、次の PreInvocation が渡す）。
+// 会話のコンパクトを待つ間に ctx（常駐とのつなぎ）が切れたら、済んだかは分からないので、失敗とは知らせない
 func (r *agyRefreshRunner) runOne(ctx context.Context, s *home.Server, req aiwire.WatchRefresh) {
-	callCtx, cancel := context.WithTimeout(ctx, agyhub.DefaultRefreshTimeout)
+	var hubErr *agyhub.HubError
+	if req.Mode == aiwire.RefreshCompact {
+		hubErr = r.client.Compact(ctx, req.Session, r.waits)
+	} else {
+		hubErr = r.clear(ctx, req)
+	}
+	if hubErr == nil {
+		if req.Mode == aiwire.RefreshCompact {
+			r.compacted(s, req.Session)
+		}
+		return
+	}
+	logAgyRefresh(r.homeDir, req.Mode+" failed: "+hubErr.String())
+	if hubErr.Kind != agyhub.KindCanceled {
+		r.ack(s, req.Session, req.Mode, aiwire.WakeFailed)
+	}
+}
+
+// clear は、会話のクリアの頼み req を、新しい会話を作ってする
+func (r *agyRefreshRunner) clear(ctx context.Context, req aiwire.WatchRefresh) *agyhub.HubError {
+	callCtx, cancel := context.WithTimeout(ctx, agyhub.DefaultClearTimeout)
 	defer cancel()
 	model := ""
 	if r.readModel != nil {
 		model = r.readModel(req.Session)
 	}
-	_, hubErr := r.client.Refresh(callCtx, agyhub.RefreshRequest{
+	_, hubErr := r.client.Clear(callCtx, agyhub.ClearRequest{
 		OldConversationID: req.Session,
 		Prompt:            req.Text,
 		Model:             model,
 		Title:             req.Title,
 	})
-	if hubErr != nil {
-		logAgyRefresh(r.homeDir, "failed: "+hubErr.String())
-		if r.ack != nil {
-			r.ack(s, req.Session, req.Mode, aiwire.WakeFailed)
-		}
+	return hubErr
+}
+
+// postCompacted は、会話のセッション session のコンパクトが済んだと常駐 s に知らせる
+func postCompacted(s *home.Server, session string) {
+	if s == nil || session == "" {
+		return
 	}
+	b, err := json.Marshal(map[string]string{"sessionId": session})
+	if err != nil {
+		return
+	}
+	_, _, _, _ = send(s, http.MethodPost, "api/ai/compacted", b, nil)
 }
 
 const agyRefreshLogFile = "antigravity-refresh.log"
@@ -436,8 +477,13 @@ func antigravityHookInput(in agyprogram.Input) hookInput {
 // メモリにだけ持ち、起動し直すと忘れるので、ターンの頭では変わっていなくても知らせる）。ターンの頭の呼び出しなら、待つアノテーションの文を添えてターンの始まりを知らせ、
 // 常駐が AI に渡す文を会話に足す答えを返す（サブエージェントの会話のターンは、利用者が話しかけたのでないので知らせない）。
 // 自動・手動のコンパクト（transcript の新規 CHECKPOINT）を検知したら、参加を伝える文を渡し直す（ターンの途中の自動コンパクトも次のモデル呼び出しで拾う）。
-// 編集の直後に書き留めた worktree 重複通知があれば、どの呼び出しでも（サブエージェントの会話でも）会話に足す
+// 編集の直後に書き留めた worktree 重複通知があれば、どの呼び出しでも（サブエージェントの会話でも）会話に足す。
+// 会話のコンパクトのコマンドのターンは、利用者が話しかけたのでないので知らせず、文も足さない（足しても要約に紛れる。待つ文は次のターンで渡す）
 func (h agyHooks) prompt(in agyprogram.Input) []byte {
+	if !in.Subagent() && in.CompactTurnStart() {
+		h.input(in)
+		return agyprogram.Empty
+	}
 	held := agyprogram.TakeWorktreeNotice(in.ArtifactDirectoryPath)
 	if in.Subagent() {
 		return agyprogram.Inject(held)

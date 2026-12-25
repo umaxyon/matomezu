@@ -1,37 +1,71 @@
 // モデル試験を始める・進みを記録する・終えるアクション（利用者だけ。行うのは、試験を進める窓）。画面の履歴には入れない
 import { z } from "zod"
-import { type ActionContext, idRef, isAI, NO_RECORD, REMOVED, workroomOfActor } from "../../plugin-api"
+import { type ActionContext, idRef, isAI, NO_RECORD, REMOVED, type RecordRead, workroomOfActor } from "../../plugin-api"
 import { ANSWER_SHEET, type AnswerSheet, aiProgramOf, PARTICIPANT, WORKROOM, workroomIn, workroomNameIn } from "../base"
 import { TRIAL_ITEMS } from "./items"
 import { kit } from "./kit"
+import { ALLOW, ARRIVED, type ArrivedTrial, isStartable, type Outcome, REQUEST, type TrialRequest } from "./request"
+import { returning } from "./request-actions"
+import { outcomeOf, RESULT, WORKFLOW_RESULT, withModelRun, withWorkflowRun } from "./results"
 import { askText, CLEAR_TEXT, nudgeText, WORKFLOW_NUDGE_TEXT } from "./tasks"
 import {
   EFFORT,
   INTERRUPTIONS,
   isNextItem,
   MODEL,
+  OriginSchema,
   PROJECT,
-  RESULT,
   RefusalsSchema,
-  RUNS_MAX,
   TRIAL,
   type Trial,
-  type TrialResult,
-  type TrialRun,
-  WORKFLOW_RESULT,
-  type WorkflowResult,
-  type WorkflowRun,
 } from "./trial"
 import { ASKED, FINISHED, TriedWorkflowSchema, WorkflowRunSchema, type WorkflowSteps } from "./workflow-part"
+
+type Origin = Trial["origin"]
+const originReads = (origin: Origin): RecordRead[] =>
+  origin === undefined
+    ? []
+    : origin.kind === "request"
+      ? [{ subject: REQUEST.id, id: origin.id }]
+      : [
+          { subject: ARRIVED.id, id: origin.id },
+          // 許しの id は届いた試験の中身で決まるので、種類で読む
+          { subject: ALLOW.id, where: [] },
+        ]
+
+type StartedFor =
+  | { subject: typeof REQUEST.id; id: string; record: TrialRequest }
+  | { subject: typeof ARRIVED.id; id: string; record: ArrivedTrial }
+// 試験 trial の元になった頼みか届いた試験を、始まった様子にする書き込み（始めてよい様子でなければ断る）
+function startedFor(trial: Trial, ctx: ActionContext): { declined: string } | { others: StartedFor[] } {
+  if (trial.origin === undefined) return { others: [] }
+  const { kind, id } = trial.origin
+  if (kind === "request") {
+    const request = REQUEST.record.safeParse(ctx.record?.(REQUEST.id, id)).data
+    if (!request || !isStartable(request)) return { declined: "the trial request was started or closed already" }
+    if (!("workroom" in request.target) || request.target.workroom !== trial.workroom)
+      return { declined: "the trial request is for another AI" }
+    if (request.project !== trial.workflow?.project) return { declined: "the trial request is for another trial" }
+    const state = { kind: "started" as const, at: ctx.now }
+    return { others: [{ subject: REQUEST.id, id, record: { ...request, state } }] }
+  }
+  const arrived = ARRIVED.record.safeParse(ctx.record?.(ARRIVED.id, id)).data
+  if (arrived?.state.kind !== "waiting") return { declined: "the arrived trial was started or returned already" }
+  if (ctx.record?.(ALLOW.id, arrived.pairedHost) === NO_RECORD)
+    return { declined: "the user no longer allows trials from that host" }
+  const state = { kind: "on-trial" as const, trial: trial.id }
+  return { others: [{ subject: ARRIVED.id, id, record: { ...arrived, state } }] }
+}
 
 export const TRIAL_START = kit.defineAction({
   id: "trial-start",
   title: "Start a model trial",
   aiDescription:
-    "Start a model trial for a participant that is in a workroom (only the user). project is the project of the trial and ticket its ticket, which is the current work of the workroom already. Refused when the workroom has a work to hand over, or a trial of the participant is running. workflow: what to try of the workflow of a project, instead of the items of a model trial. Leave on out.",
+    "Start a model trial for a participant that is in a workroom (only the user). project is the project of the trial and ticket its ticket, which is the current work of the workroom already. Refused when the workroom has a work to hand over, or a trial of the participant is running. workflow: what to try of the workflow of a project, instead of the items of a model trial. origin: the trial request, or the arrived trial, it is started for. Leave on out.",
   target: TRIAL.id,
   userOnly: true,
   history: false,
+  writes: [REQUEST.id, ARRIVED.id],
   args: z.strictObject({
     participant: idRef(z.string().min(1)),
     model: z.string().trim().min(1).max(80),
@@ -39,8 +73,10 @@ export const TRIAL_START = kit.defineAction({
     project: idRef(z.string().min(1)),
     ticket: idRef(z.string().min(1)),
     workflow: TriedWorkflowSchema.optional(),
+    origin: OriginSchema.optional(),
   }),
   reads: args => [
+    ...originReads(args.origin),
     { subject: PARTICIPANT.id, id: args.participant },
     // ワークルームは参加者のレコードで決まるので、種類で読む
     { subject: WORKROOM.id, where: [], keysOnly: true },
@@ -74,8 +110,11 @@ export const TRIAL_START = kit.defineAction({
         .map(s => s.id),
       progress: {},
       ...(args.workflow === undefined ? {} : { workflow: { ...args.workflow, steps: { nudges: [], sheets: [] } } }),
+      ...(args.origin === undefined ? {} : { origin: args.origin }),
     }
-    return { next: trial, result: { trial: trial.id } }
+    const others = startedFor(trial, ctx)
+    if ("declined" in others) return others
+    return { next: trial, ...others, result: { trial: trial.id } }
   },
 })
 
@@ -236,7 +275,7 @@ export const TRIAL_END = kit.defineAction({
   target: TRIAL.id,
   userOnly: true,
   history: false,
-  writes: [RESULT.id, WORKFLOW_RESULT.id],
+  writes: [RESULT.id, WORKFLOW_RESULT.id, REQUEST.id, ARRIVED.id],
   args: EndArgsSchema,
   reads: () => [
     { subject: RESULT.id, where: [] },
@@ -246,98 +285,46 @@ export const TRIAL_END = kit.defineAction({
   ],
   run: (now, args, ctx) => {
     if (now === NO_RECORD) return { declined: "name the trial with on.record" }
-    // 点を付けずに終えた回は、残さない
-    const kept =
-      args.interrupted !== undefined
-        ? { result: {} }
-        : now.workflow
-          ? workflowResult(now, now.workflow, args, ctx)
-          : modelResult(now, args, ctx)
+    const outcome = outcomeOf(now, args, ctx.now)
+    const kept = keptOf(now, outcome, ctx)
+    const back = endedFor(now, outcome, ctx)
     const name = workroomNameIn(ctx, now.workroom)
+    // AI がもう居なければ、送らずに終える。試験を頼んだ AI 自身なら、結果の知らせを読めるように、会話を残す
+    const clear =
+      args.clear && !back.own && typeof name === "string"
+        ? [{ to: { workroom: name, participant: now.participant }, text: CLEAR_TEXT, noRecipient: "skip" as const }]
+        : []
+    const payloads = [...clear, ...back.payloads]
     return {
       next: REMOVED,
-      ...kept,
-      // AI がもう居なければ、送らずに終える
-      ...(args.clear && typeof name === "string"
-        ? {
-            payloads: [
-              {
-                to: { workroom: name, participant: now.participant },
-                text: CLEAR_TEXT,
-                noRecipient: "skip" as const,
-              },
-            ],
-          }
-        : {}),
+      others: [...(kept?.others ?? []), ...back.others],
+      result: kept?.result ?? {},
+      ...(payloads.length > 0 ? { payloads } : {}),
     }
   },
 })
 
-type EndContext = Pick<ActionContext, "records" | "keys" | "newId" | "now">
-
-// 種類 subject の、読んだレコードのうち形の合う物
-const readAll = <T>(ctx: EndContext, subject: { id: string; record: z.ZodType<T> }): T[] =>
-  Object.values(ctx.records?.[subject.id] ?? {}).flatMap(r => {
-    const read = subject.record.safeParse(r)
-    return read.success ? [read.data] : []
-  })
-
-const sameRunning = (a: Pick<Trial, "program" | "model" | "effort">, b: Pick<Trial, "program" | "model" | "effort">) =>
-  a.program === b.program && a.model === b.model && a.effort === b.effort
-
-const whoOf = (trial: Trial) => ({
-  program: trial.program,
-  model: trial.model,
-  ...(trial.effort === undefined ? {} : { effort: trial.effort }),
-})
-
-// モデル試験 trial の結果に、この回を足した書き込み
-function modelResult(trial: Trial, args: ArgsOfTrialEnd, ctx: EndContext) {
-  const run: TrialRun = {
-    startedAt: trial.startedAt,
-    endedAt: ctx.now,
-    progress: trial.progress,
-    refusals: args.refusals,
-  }
-  const before = readAll(ctx, RESULT).find(r => sameRunning(r, trial))
-  const record: TrialResult = {
-    id: before?.id ?? ctx.newId(),
-    ...whoOf(trial),
-    runs: [run, ...(before?.runs ?? [])].slice(0, RUNS_MAX),
-  }
-  return { others: [{ subject: RESULT.id, id: record.id, record }], result: { result: record.id } }
+// 結果に残す書き込み（点を付けずに終えた回は残さない。届いたワークフローの試験の結果は、頼んだホストが自分のプロジェクトに残す）
+function keptOf(trial: Trial, outcome: Outcome, ctx: ActionContext) {
+  if (outcome.kind === "model") return withModelRun(ctx, outcome)
+  if (outcome.kind !== "workflow" || !trial.workflow || trial.origin?.kind === "arrived") return undefined
+  const { project, text } = trial.workflow
+  return withWorkflowRun(ctx, { ...outcome, project, text })
 }
 
-interface KeptResult {
-  readonly others?: { subject: typeof WORKFLOW_RESULT.id; id: string; record: WorkflowResult }[]
-  readonly result: { result?: string }
-}
-
-// ワークフローの試験 trial の結果に、この回を足した書き込み（試験の間に元のプロジェクトが消えたら、残さない）
-function workflowResult(
-  trial: Trial,
-  { project, text, scenes, conditions, steps }: NonNullable<Trial["workflow"]>,
-  args: ArgsOfTrialEnd,
-  ctx: EndContext,
-): KeptResult {
-  if (!(project in (ctx.keys?.[PROJECT] ?? {}))) return { result: {} }
-  const run: WorkflowRun = {
-    startedAt: trial.startedAt,
-    endedAt: ctx.now,
-    scenes,
-    conditions,
-    steps,
-    received: args.received ?? "not-before",
+// 試験 trial の元になった頼みに終わりを残すか、届いた試験の終わりを頼んだホストへ返す（元がもう無ければ何もしない）。own は、頼んだ AI 自身の試験か
+function endedFor(trial: Trial, outcome: Outcome, ctx: ActionContext) {
+  const nothing = { own: false, others: [], payloads: [] }
+  if (trial.origin === undefined) return nothing
+  const { kind, id } = trial.origin
+  if (kind === "request") {
+    const request = REQUEST.record.safeParse(ctx.record?.(REQUEST.id, id)).data
+    if (!request) return nothing
+    const record = { ...request, state: { kind: "ended" as const, at: ctx.now, outcome } }
+    return { own: request.workroom === trial.workroom, others: [{ subject: REQUEST.id, id, record }], payloads: [] }
   }
-  const before = readAll(ctx, WORKFLOW_RESULT).find(
-    r => r.project === project && r.text === text && sameRunning(r, trial),
-  )
-  const record: WorkflowResult = {
-    id: before?.id ?? ctx.newId(),
-    project,
-    ...whoOf(trial),
-    text,
-    runs: [run, ...(before?.runs ?? [])].slice(0, RUNS_MAX),
-  }
-  return { others: [{ subject: WORKFLOW_RESULT.id, id: record.id, record }], result: { result: record.id } }
+  const arrived = ARRIVED.record.safeParse(ctx.record?.(ARRIVED.id, id)).data
+  if (!arrived) return nothing
+  const { record, payload } = returning(arrived, outcome, ctx)
+  return { own: false, others: [{ subject: ARRIVED.id, id, record }], payloads: [payload] }
 }

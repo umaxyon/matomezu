@@ -30,7 +30,7 @@ func setHost(hub *server.Hub, h *home.Home) error {
 	dropFirewallForTest(&fw)
 	mac := firewall.MacForThisOS()
 	dropMacFirewallForTest(&mac)
-	hub.SetHostEntrance(server.HostConfig{Identity: id, Port: port, SavePort: h.WriteHostPort, OSHostName: name, WSL: wsl, Machine: machineMark(wsl), Discover: true, WSLProxy: proxy, Firewall: fw, IPv4: fw != nil, MacFirewall: mac})
+	hub.SetHostEntrance(server.HostConfig{Identity: id, Port: port, SavePort: h.WriteHostPort, OSHostName: name, WSL: wsl, MachineKey: machineKey(wsl), Discover: true, WSLProxy: proxy, Firewall: fw, IPv4: fw != nil, MacFirewall: mac})
 	return nil
 }
 

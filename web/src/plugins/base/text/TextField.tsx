@@ -20,7 +20,7 @@ import {
 import { createPortal } from "react-dom"
 import { layerOf } from "../utils/layer"
 import type { ScreenBox } from "../utils/screen-box"
-import { clipOf } from "../utils/scroll-clip"
+import { clipBoxOf } from "../utils/scroll-clip"
 import { bindAssistArea } from "../utils/text-assist-area"
 import { useTextAssist } from "./assist"
 import { bindTextTarget, newTextTargetKey, type TextTarget } from "./focus"
@@ -70,7 +70,7 @@ type FieldHandlers<E extends FieldElement> = Pick<
 // 補助の付いた入力Form の、要素に渡す物（ref とハンドラ）と、窓の上に重ねる物
 function useAssistedField<E extends FieldElement>(ref: Ref<E> | undefined, assists: boolean, given: FieldHandlers<E>) {
   const el = useRef<E>(null)
-  useImperativeHandle(ref, () => el.current as E)
+  useImperativeHandle(ref, () => el.current as E, []) // 要素は替わらないので、描くたびに渡し直さない（画面区画の ref が、打つたびに外れて付き直さないように）
   const [key] = useState(newTextTargetKey)
   const kept = useRef<FieldRange | null>(null) // 焦点が外れたときの選び（補助から挿す所）
   const padEnd = useRef(0) // 呼ぶ側が決めた右の内側の空き
@@ -194,7 +194,7 @@ function AssistButtons({ target, width, children }: { target: TextTarget; width:
           ? { x: r.left - Number.parseFloat(el.style.left), y: r.top - Number.parseFloat(el.style.top) }
           : { x: 0, y: 0 }
       const p = placeOf(field)
-      const next = { right: p.right - origin.x, top: p.top - origin.y, shown: fitsIn(clipOf(field), p, width) }
+      const next = { right: p.right - origin.x, top: p.top - origin.y, shown: fitsIn(clipBoxOf(field), p, width) }
       setAt(now => (samePlace(now, next) ? now : next))
     }
     move()

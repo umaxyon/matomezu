@@ -23,7 +23,8 @@ import (
 const ServiceName = "_matomezu._tcp.local."
 
 const (
-	mdnsTTL        = 120 // 知らせる物の寿命（秒）
+	mdnsTTL        = 120 // 知らせる物の寿命（秒）。見つけたホストを覚えておく長さの上限でもある
+	foundMax       = 256 // 見つけたホストを覚える数の上限
 	cacheFlush     = 0x8000
 	beaconInterval = 5 * time.Second // 自分の番地の変わりとスリープからの戻りを見る間
 )
@@ -61,7 +62,7 @@ type Beacon struct {
 	mu     sync.Mutex
 	self   Advert
 	addrs  []string
-	found  map[string]Sighting
+	found  foundHosts
 	stop   context.CancelFunc
 	done   chan struct{}
 	close  sync.Once
@@ -80,7 +81,7 @@ func StartBeacon(self Advert, onChange func(s Sighting, gone bool)) (*Beacon, er
 	_ = pc.SetMulticastLoopback(true)
 	_ = pc.SetMulticastTTL(255)
 	ctx, stop := context.WithCancel(context.Background())
-	b := &Beacon{conn: conn, pc: pc, onChange: onChange, self: self, addrs: ReachableAddrs(), found: map[string]Sighting{}, stop: stop, done: make(chan struct{})}
+	b := &Beacon{conn: conn, pc: pc, onChange: onChange, self: self, addrs: ReachableAddrs(), found: foundHosts{}, stop: stop, done: make(chan struct{})}
 	go b.receive()
 	go b.watch(ctx)
 	b.announce()
@@ -108,18 +109,40 @@ func (b *Beacon) Query() {
 func (b *Beacon) Found() []Sighting {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return liveSightings(b.found)
+	return b.found.live()
 }
 
-// liveSightings は、found のうち寿命の切れていない物（ホスト id の順）。切れた物は found から消す
-func liveSightings(found map[string]Sighting) []Sighting {
-	now := time.Now()
-	var out []Sighting
-	for id, s := range found {
-		if now.After(s.until) {
-			delete(found, id)
-			continue
+// foundHosts は、見つけたホスト（ホスト id ごと）。知らせは LAN の誰でも出せるので、覚える数と長さに上限を付ける
+type foundHosts map[string]Sighting
+
+// put は、s を覚える。長さは mdnsTTL まで。foundMax に達していたら、寿命の切れた物を消しても空かないかぎり、新しいホストは覚えない
+func (f foundHosts) put(s Sighting) {
+	if limit := time.Now().Add(mdnsTTL * time.Second); s.until.After(limit) {
+		s.until = limit
+	}
+	if _, known := f[s.HostID]; !known && len(f) >= foundMax {
+		f.dropExpired()
+		if len(f) >= foundMax {
+			return
 		}
+	}
+	f[s.HostID] = s
+}
+
+func (f foundHosts) dropExpired() {
+	now := time.Now()
+	for id, s := range f {
+		if now.After(s.until) {
+			delete(f, id)
+		}
+	}
+}
+
+// live は、寿命の切れていない物（ホスト id の順）。切れた物は消す
+func (f foundHosts) live() []Sighting {
+	f.dropExpired()
+	var out []Sighting
+	for _, s := range f {
 		out = append(out, s)
 	}
 	slices.SortFunc(out, func(a, c Sighting) int { return strings.Compare(a.HostID, c.HostID) })
@@ -231,7 +254,7 @@ func (b *Beacon) handle(msg []byte, from string) {
 		if gone {
 			delete(b.found, s.HostID)
 		} else {
-			b.found[s.HostID] = s
+			b.found.put(s)
 		}
 		b.mu.Unlock()
 		if b.onChange != nil {

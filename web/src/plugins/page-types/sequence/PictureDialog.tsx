@@ -1,6 +1,6 @@
 // 「箱か絵を選ぶ」のダイアログ: ライフラインの名前を箱で描くか、シェイプの絵かサービスアイコンの下に描くかを選ぶ。
 // 確定でアクション lifeline-update を行う（箱は picture を消す）。断られたら、閉じずに理由を出す
-import { useId, useState } from "react"
+import { type ReactNode, useId, useState } from "react"
 import { type MessageKey, NO_PAGE } from "../../../plugin-api"
 import {
   type DialogProps,
@@ -12,7 +12,7 @@ import {
   useUiCatalog,
 } from "../../../plugin-api/ui"
 import { NO_SERVICE_ICON, refusalMessage } from "../../base"
-import { ActionButton, Dialog, Form, Problem, ServiceIconPicker } from "../../base/ui"
+import { ActionButton, Dialog, Form, Problem, ServiceIconPicker, useScreenRegionRef } from "../../base/ui"
 import { LIFELINE_UPDATE } from "./actions"
 import { kit } from "./kit"
 import styles from "./PictureDialog.module.css"
@@ -56,7 +56,7 @@ export function PictureDialog({ args, onClose }: DialogProps<{ page: string; lif
       }
     >
       <Form id={form} ready onSubmit={submit}>
-        <div className={styles.grid}>
+        <PictureGrid>
           <button type="button" className={styles.cell} aria-pressed={!picture} onClick={() => setPicture(undefined)}>
             <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
               <rect x="2" y="7" width="20" height="10" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" />
@@ -75,10 +75,19 @@ export function PictureDialog({ args, onClose }: DialogProps<{ page: string; lif
               <span>{tr(d.title)}</span>
             </button>
           ))}
-        </div>
+        </PictureGrid>
         <ServiceIconPicker value={service} onPick={i => setPicture({ serviceIcon: i.id })} />
         {refused && <Problem>{t(refused)}</Problem>}
       </Form>
     </Dialog>
+  )
+}
+
+// 箱とシェイプの格子（スクロールする画面区画。画面区画は、ダイアログの中で描く部品だけが名乗れる）
+function PictureGrid({ children }: { children: ReactNode }) {
+  return (
+    <div ref={useScreenRegionRef(kit.name("lifeline-pictures"))} className={styles.grid}>
+      {children}
+    </div>
   )
 }
