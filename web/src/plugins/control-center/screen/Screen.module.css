@@ -3,8 +3,6 @@
   --gap: 6px;
   --left-width: 230px;
   --room-height: 130px;
-  --screen-min-height: 700px;
-  --project-min-height: 550px; /* 画面の高さの下限（--screen-min-height）の中で、ワークルームを除いて残る高さ */
   --board-min-height: 300px;
   --row-height: 40px;
   --admin-row-height: 62px;
@@ -18,12 +16,13 @@
   flex-direction: column;
   box-sizing: border-box;
   height: 100%;
-  /* これより低いウィンドウでは、画面の下が切れる（画面の中にスクロールは出さない） */
-  min-height: var(--screen-min-height);
-  padding: var(--gap);
+  min-height: 0;
+  container-type: inline-size;
+  --bar-height: 56px;
   color: var(--skin-text);
 }
 .layout {
+  margin: var(--gap);
   position: relative;
   flex: 1;
   min-height: 0;
@@ -103,4 +102,119 @@
 .aboveRoom > * {
   flex: 1;
   min-height: 0;
+}
+
+.screen[data-room="closed"] {
+  --room-height: 44px;
+}
+.screen[data-room="open"] {
+  --room-height: min(262px, 55%);
+}
+.bar {
+  display: flex;
+  align-items: center;
+  height: 50px;
+  box-sizing: border-box;
+  gap: 8px;
+  padding: 0 7px;
+  padding-right: calc(7px + var(--bookmark-space, 0px));
+  border: 1px solid var(--skin-border);
+  border-radius: 8px;
+  background: var(--skin-surface);
+}
+.bar > button {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid var(--skin-border-strong);
+  color: var(--skin-text);
+  background: var(--skin-surface-raised);
+  font-size: 13px;
+  cursor: pointer;
+}
+.bar > button svg {
+  width: 17px;
+  height: 17px;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  fill: none;
+}
+.bar > button:is(:hover, [aria-pressed="true"], [aria-expanded="true"]) {
+  background: var(--skin-accent-subtle);
+}
+.space {
+  flex: 1;
+  min-width: 0;
+}
+@container (width < 640px) {
+  .bar > button span {
+    display: none;
+  }
+}
+/* 左列の幅を引くかは最初のレイアウトで決める。計測後まで待つと、書庫の段の列数が二度変わる。 */
+@container (width < 1000px) {
+  .content {
+    left: 0;
+    top: var(--bar-height);
+    transition: none;
+  }
+  .content[data-max="true"] {
+    top: 0;
+  }
+}
+.left[data-mode] {
+  top: var(--bar-height);
+  overflow: auto;
+  background: var(--skin-stage);
+}
+.left[data-mode="closed"],
+.left[data-mode="people"] > :not([data-participants]),
+.left[data-mode="menu"] > [data-participants] {
+  display: none;
+}
+.left[data-mode="people"] {
+  width: 100%;
+  bottom: calc(var(--room-height) + var(--gap));
+  z-index: 3;
+}
+.left[data-mode="people"] > [data-participants] {
+  flex: none;
+  max-height: none;
+}
+.left[data-mode="menu"] {
+  z-index: 5;
+  width: min(100%, var(--left-width));
+  height: fit-content;
+  max-height: calc(100% - var(--bar-height));
+  border-radius: 8px;
+}
+.mask {
+  position: absolute;
+  inset: var(--bar-height) 0 0;
+  background: var(--scrim);
+  z-index: 4;
+  border: none;
+}
+.left[data-mode="menu"] > * {
+  flex-shrink: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .content,
+  .aboveRoom,
+  .footer,
+  .left {
+    transition: none;
+  }
+}
+
+/* 非表示設定や接続機能の切り替えで一覧が空なら、入口も出さない。 */
+.layout:not(:has([data-participants])) .bar > .people {
+  display: none;
 }
