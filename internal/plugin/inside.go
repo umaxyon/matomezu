@@ -87,20 +87,21 @@ func checkInside(root, file string) error {
 	return nil
 }
 
-// scriptFile は、esbuild がコードとして読むファイルの名前
-var scriptFile = regexp.MustCompile(`\.[cm]?[jt]sx?$`)
+// scriptFile は、esbuild がコードとして読むファイルの名前（拡張子の無い物も JavaScript として読む）
+var scriptFile = regexp.MustCompile(`(\.[cm]?[jt]sx?|[/\\][^./\\]+|\.)$`)
 
 // globNotFound は、変数の入った import の行き先のフォルダが無いときの esbuild の文（パターンの変数の所は * になる）。esbuild の約束でない文を読むので、
-// esbuild を上げて文が変わると、外のフォルダを歩いてから断る形に戻る（inside_test.go の、合うファイルの無い import のテストが見張る）
+// esbuild を上げて文が変わると、外のフォルダを歩いてから断ることになる（inside_test.go の、合うファイルの無い import のテストが見張る）
 var globNotFound = regexp.MustCompile(`^Could not resolve (?:require|import)[.a-z]*\((".*")\)$`)
 
-// upSegment は、書き出したコードの中の、パスの .. になりうる所（.. の 2 つ目の点。点を別の文字列に分けて書いた物も当たる）
-var upSegment = regexp.MustCompile("[.}\"'`][.][/\\\\\"'`$]")
+// upSegment は、書き出したコードの中の、パスの .. になりうる所: 続けて書いた .. と、別の文字列に分けて書いた .. の 1 つ目の点。
+// 後ろの区切りも取るので、続く ../../ には 1 つおきに当たる
+var upSegment = regexp.MustCompile("[/\\\\\"'`}][.](?:[.][/\\\\\"'`$]|[\"'`$])")
 
 // maxUps は、ファイル 1 つに書ける .. の数（多いほど checkGlobs の無いフォルダが深くなり、確かめに時間がかかる）
-const maxUps = 1000
+const maxUps = 10000
 
-// checkGlobs は、dir（シンボリックリンクを辿ったあとのフォルダ）の中のコード file に書かれた、変数の入った相対パスの import が、dir の中を指すかを確かめる。errs は、コードを読めなかった訳。
+// checkGlobs は、dir（シンボリックリンクを辿ったあとのフォルダ）の中のコード file に書かれた、変数の入った相対パスの import が、dir の中を指すかを確かめる。errs は、外を指す所か、コードを読めなかった訳。
 // esbuild は、変換のときにそのパスのフォルダを下まで全部歩き、行き先を OnResolve に渡さない。そこで、無いフォルダに在る事にして読ませ、歩かせずにパスだけを聞く
 func checkGlobs(dir, file string) (errs []api.Message, err error) {
 	file, err = filepath.EvalSymlinks(file)
@@ -137,7 +138,7 @@ func checkGlobs(dir, file string) (errs []api.Message, err error) {
 	}
 	ups := 0
 	for _, f := range printed.OutputFiles {
-		ups += len(upSegment.FindAllIndex(f.Contents, maxUps+1))
+		ups += 2 * len(upSegment.FindAllIndex(f.Contents, maxUps))
 	}
 	if ups > maxUps {
 		return nil, fmt.Errorf("it has more than %d relative paths with ..", maxUps)
@@ -159,10 +160,10 @@ func checkGlobs(dir, file string) (errs []api.Message, err error) {
 		// 歩き始めるのは、初めの変数より前の、最後の区切りまでのフォルダ
 		head, _, _ := strings.Cut(pattern, "*")
 		if !staysInside(filepath.ToSlash(from), head[:strings.LastIndexAny(head, `/\`)+1]) {
-			return nil, outsideImport(pattern)
+			errs = append(errs, api.Message{Text: outsideImport(pattern).Error(), Location: m.Location})
 		}
 	}
-	return nil, nil
+	return errs, nil
 }
 
 func outsideImport(p string) error {
