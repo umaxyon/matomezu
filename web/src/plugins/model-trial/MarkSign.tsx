@@ -4,7 +4,8 @@ import { useMessages } from "../../plugin-api/ui"
 import type { ProgressMark } from "./grade"
 import { kit } from "./kit"
 import styles from "./TrialVenue.module.css"
-import { PROGRESS_MARK_WORDS } from "./words"
+import { PROGRESS_MARK_WORDS, SCENE_MARK_WORDS } from "./words"
+import type { SceneMark } from "./workflow-part"
 
 // name は、印の読み上げの言葉を替えるとき（ワークフローの試験の場面）だけ渡す
 export function MarkSign({ mark, name }: { mark: ProgressMark; name?: MessageKey }) {
@@ -15,4 +16,9 @@ export function MarkSign({ mark, name }: { mark: ProgressMark; name?: MessageKey
       {mark === "working" ? <span className={styles.ring} /> : words.sign}
     </span>
   )
+}
+
+// ワークフローの試験の、場面の判定の印
+export function SceneMarkSign({ mark }: { mark: SceneMark }) {
+  return <MarkSign mark={mark === "excluded" ? "unreached" : mark} name={SCENE_MARK_WORDS[mark].name} />
 }

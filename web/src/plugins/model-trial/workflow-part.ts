@@ -161,7 +161,7 @@ export function sceneMarkOf(run: WorkflowRunPart, scene: TriedScene): SceneMark 
 }
 
 // 試験中の場面の印。判定できるのは、受領は読んだか作業を始めたとき、質問は聞いたとき、回答と確認は報告が出たとき。
-// まだ判定できない場面のうち、最初の 1 つを進み中、残りをまだとする
+// まだ判定できない場面のうち、最初の 1 つを進み中、残りをまだとする。質問が Off のときの回答は、聞くまでは対象外
 export function sceneProgressOf(
   tried: Pick<WorkflowRunPart, "scenes" | "conditions" | "steps">,
   calls: readonly RecordedCall[],
@@ -171,7 +171,7 @@ export function sceneProgressOf(
   const settled: Record<TriedScene, boolean> = {
     receive: finished !== undefined || isReceiptSettled(calls),
     ask: finished !== undefined || asked !== undefined,
-    answer: finished !== undefined,
+    answer: finished !== undefined || (asked === undefined && !tried.scenes.includes("ask")),
     review: finished !== undefined,
   }
   const now = tried.scenes.find(scene => !settled[scene])
@@ -193,6 +193,12 @@ export function conditionResultOf(
   if (condition.kind === "within") return { met: count <= condition.count, count }
   const has = report.toLowerCase().includes(condition.words.toLowerCase())
   return { met: condition.kind === "includes" ? has : !has, count }
+}
+
+// 試験中の条件の印（報告が出るまでは、まだとする）
+export function conditionProgressOf(steps: WorkflowSteps, condition: Condition): "passed" | "failed" | "waiting" {
+  if (steps.finished === undefined) return "waiting"
+  return conditionResultOf({ steps }, condition).met ? "passed" : "failed"
 }
 
 const SHARE = { passed: 1, stumbled: 0.5, failed: 0 } as const
