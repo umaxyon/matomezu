@@ -199,12 +199,39 @@ func TestServerNotesAreToldOnce(t *testing.T) {
 	}
 	for i, want := range []string{"built before the current engine", "", "version 1.2.0", ""} {
 		if i == 2 {
-			s.Version = "1.2.0"
+			a.s = &home.Server{URL: s.URL, Token: s.Token, Version: "1.2.0"} // 新しい版の常駐につなぎ直した
 		}
 		_, h, err := a.Get("api/ai/books", nil)
 		got, _ := url.QueryUnescape(h.Get(aiwire.NoticeHeader))
 		if err != nil || !strings.Contains(got, want) || (want == "") != (got == "") || looked != 1 {
 			t.Fatalf("answer %d: %q (%v), looked %d", i, got, err, looked)
+		}
+	}
+}
+
+// 相手の OS の常駐と版が違うときは update の案内だけを 1 度添え、「開き直せば」の案内は添えない。案内が無ければ（入っている版は同じ）、開き直しを案内する
+func TestCounterpartVersionIsToldAlone(t *testing.T) {
+	was := version
+	t.Cleanup(func() { version = was })
+	version = "1.1.0"
+	var calls int
+	s := fakeServer(t, "k", http.StatusOK, &calls)
+	s.Version = "1.2.0"
+	for _, update := range []string{"run matomezu update on WSL", ""} {
+		a := &httpAPI{s: s, counterpartNote: func(*home.Server) string { return update }}
+		for i := range 2 {
+			_, h, err := a.Get("api/ai/books", nil)
+			got, _ := url.QueryUnescape(h.Get(aiwire.NoticeHeader))
+			want := update
+			if want == "" {
+				want = otherVersionNote(s.Version)
+			}
+			if i == 1 {
+				want = ""
+			}
+			if err != nil || got != want {
+				t.Fatalf("update %q, answer %d: %q (%v)", update, i, got, err)
+			}
 		}
 	}
 }

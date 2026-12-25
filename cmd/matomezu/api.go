@@ -29,7 +29,10 @@ type httpAPI struct {
 	// notes は、初めてつながった常駐 s について AI に知らせる文（空の物は知らせない。nil なら無い）
 	notes     func(s *home.Server) []string
 	untold    []string // notes の答えのうち、AI にまだ添えていない物（初めの答えに添える）
-	toldOther bool     // 常駐の版がこの MCP と違うと、AI にもう知らせたか
+	toldOther bool     // 常駐の版の違いを、AI にもう知らせたか
+	// counterpartNote は、相手の OS の常駐 s の版が違うとき、古い方の OS で update するようにという知らせ（当たらなければ空。nil なら見ない）
+	counterpartNote func(s *home.Server) string
+	versionSeen     *home.Server // 版の違いをもう見た常駐（つなぎ直すまで見直さない）
 	// titled は、常駐が見出しで返した作業名を、変わったら書く物（nil なら書かない。newTitleWriter）
 	titled *titleWriter
 }
@@ -183,8 +186,9 @@ func (a *httpAPI) do(method, path string, body []byte, header http.Header) (json
 	if err == nil {
 		a.titled.saw(reply)
 	}
-	if err == nil && !a.toldOther {
-		if note := otherVersionNote(a.s.Version); note != "" {
+	if err == nil && !a.toldOther && a.versionSeen != a.s {
+		a.versionSeen = a.s
+		if note := a.versionDiffers(); note != "" {
 			a.toldOther = true
 			reply = withNotice(reply, note)
 		}
@@ -198,6 +202,17 @@ func (a *httpAPI) do(method, path string, body []byte, header http.Header) (json
 		a.untold = nil
 	}
 	return out, reply, err
+}
+
+// versionDiffers は、つながっている常駐の版の違いを AI に知らせる文（無ければ空）。
+// 相手の OS の常駐と違うときは update の案内だけにする（入っている版が古ければ、会話を開き直しても直らない）
+func (a *httpAPI) versionDiffers() string {
+	if a.counterpartNote != nil {
+		if note := a.counterpartNote(a.s); note != "" {
+			return note
+		}
+	}
+	return otherVersionNote(a.s.Version)
 }
 
 // otherVersionNote は、常駐の版 running がこの matomezu と違うときに AI に 1 度だけ添える文（開発の版どうしは比べない）

@@ -73,8 +73,9 @@ func (c *mcpCmd) Run() error {
 		reconnect: func() (*home.Server, error) { return ensure(h, c.serverFlags) },
 		titled:    newTitleWriter(renameAdeHere),
 		notes: func(s *home.Server) []string {
-			return []string{devStaleNote(devRoot(c.devDir()), s), usedNote(h, s)}
+			return []string{devStaleNote(devRoot(c.devDir()), s)}
 		},
+		counterpartNote: func(s *home.Server) string { return usedNote(h, s) },
 	}
 	api.begin()
 	defer api.settle()
