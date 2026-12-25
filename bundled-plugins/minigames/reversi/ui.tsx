@@ -728,7 +728,7 @@ function ReversiBookmarks() {
 
 // The invisible part at the root of the window: when a game arrives, run the marquee; and restore, as the user's operation, the settings changed for an ended game (only the items whose current value is still the changed value).
 // If a game that uses the same host's settings continues, do not restore but hand over the role of restoring (keep only restored). If the settings record has not arrived yet, wait.
-// A window sends each of the two once per end of a game: when the host refuses, the game keeps no restored, and the next window that opens tries again
+// A window does not send the same of the two again while the game stays ended: when the host refuses, the game keeps no restored, and the next window that opens tries again
 function ReversiWatch() {
   const { runBulk } = useActions()
   const lookOf = useLooks()
