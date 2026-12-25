@@ -3,6 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, syml
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { PLUGIN_SDK_DEPENDENCIES, PLUGIN_SDK_ENTRIES, PLUGIN_SDK_PEERS } from "../../scripts/npm-pack/manifest"
+import { referenceIndex } from "../../scripts/plugin-reference"
 import { buildPluginSdk, catalogAugmenters, sdkDifferences } from "../../scripts/plugin-sdk"
 import * as ENTRY from "../../web/src/plugin-entry/index"
 import * as UI_ENTRY from "../../web/src/plugin-entry/ui"
@@ -257,3 +258,44 @@ test("手引きの読める import とバンドルしない名前は、SDK の�
   const kept = ticked(lines.find(l => l.startsWith("- Other libraries")) ?? "")
   expect(kept.sort()).toEqual([...UI_NAMES, "zod"].sort())
 })
+
+test("SDK の日英の入門と API から同梱した文書を辿れ、公開名一覧が配布する型と値に合う", () => {
+  const sdk = join(work, "sdk")
+  const docs = join(sdk, "docs")
+  const pkg = JSON.parse(readFileSync(join(sdk, "package.json"), "utf8"))
+  expect(pkg.files).toContain("docs")
+  const index = readFileSync(join(docs, "index.md"), "utf8")
+  expect(index, "bun scripts/plugin-reference.ts で公開名一覧を更新").toBe(referenceIndex(sdk))
+  const names = new Set(ticked(index))
+  for (const name of [...Object.keys(ENTRY), ...Object.keys(UI_ENTRY), ...Object.keys(pluginKit("@you/hello", {}))]) {
+    expect(names.has(name), name).toBe(true)
+  }
+  for (const file of ["README.md", "README.ja.md", "api.md", "api.ja.md", "index.md"]) {
+    const content = readFileSync(join(docs, file), "utf8")
+    expect(content).toBe(readFileSync(join(ROOT, "internal/plugin/docs", file), "utf8"))
+    for (const [, target, anchor] of content.matchAll(/\]\(([^)#]+)(?:#([^)]+))?\)/g)) {
+      const linked = readFileSync(join(docs, target as string), "utf8")
+      if (anchor) expect(linked.toLowerCase()).toContain(`## ${anchor}`)
+    }
+  }
+})
+
+test("日英の入門のコードを雛形に足して保存した本文を読み返せる", () => {
+  const dir = join(work, "tutorial")
+  writeScaffold(dir, { ID: "@you/hello", APIVersion: "0.1.0" })
+  const snippet = (file: string) =>
+    readFileSync(join(work, "sdk/docs", file), "utf8")
+      .split("```ts\n")[1]
+      ?.split("```")[0]
+  const check = snippet("README.md")
+  expect(check).toBeTruthy()
+  expect(check).toBe(snippet("README.ja.md"))
+  const path = join(dir, "test/plugin.test.ts")
+  writeFileSync(path, readFileSync(path, "utf8").replace(/\n}\)\s*$/, `\n${check}})\n`))
+  expect(readFileSync(path, "utf8")).toContain(check as string)
+  const r = tsc(dir)
+  expect(r.out).toBe("")
+  expect(r.code).toBe(0)
+  const t = Bun.spawnSync([process.execPath, "test"], { cwd: dir })
+  expect(t.exitCode, t.stderr.toString()).toBe(0)
+}, 120_000)
