@@ -17,8 +17,15 @@ const ConversationEnv = "CURSOR_CONVERSATION_ID"
 // WatchCommand は、AI が裏で動かしたままにする、起こす知らせを受けるコマンド
 const WatchCommand = "matomezu grok desktop watch"
 
-// WatchHow は、WatchCommand の動かし方（アプリのシェルのツールの引数の名前で書く）
-const WatchHow = "as a background shell command, with notify_on_output on the pattern ^matomezu:"
+// WatchHow は、WatchCommand の動かし方（アプリのシェルのツールの引数の名前で書く）。
+// 会話のフォルダが WSL の中だと、アプリは作業フォルダを読み違えてコマンドを動かさないので、利用者のホームのフォルダ home（分からなければ空）で動かさせる
+func WatchHow(home string) string {
+	how := "as a background shell command, with notify_on_output on the pattern ^matomezu:"
+	if home != "" {
+		how += " and working_directory " + home
+	}
+	return how
+}
 
 // WatchMost は、1 本の WatchCommand が起こす回数の上限（アプリは、コマンド 1 本の出力の知らせを 100 回で止める）
 const WatchMost = 90
@@ -56,7 +63,6 @@ type Input struct {
 	WorkspaceRoots []string        `json:"workspace_roots"`
 	Status         string          `json:"status"`
 	LoopCount      int             `json:"loop_count"`
-	TranscriptPath string          `json:"transcript_path"`
 }
 
 // ReadInput は、フックの標準入力 data を読む（読めなければ空）

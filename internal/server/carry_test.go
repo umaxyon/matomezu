@@ -317,6 +317,20 @@ func TestReplacedConversationCarriesTheParticipant(t *testing.T) {
 	}
 }
 
+// Grok Build のアプリの部品が名指すとき（話しかけの無いターン）: 前の会話の watch がまだつながっていても移し、参加を伝える文を分けて答える
+func TestReplacedConversationCarriesWhileItsWatchIsOpen(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "900", "S1", "ひよこ")
+	talkedAs(t, s.URL, `{"sessionId":"S1"}`)
+	line := hub.OpenWakesWith("", "", "S1", WakeLimits{})
+	defer hub.CloseWakes(line)
+	out := talkedAs(t, s.URL, `{"sessionId":"S2","replaces":"S1","woken":true,"prompt":"","joined":"apart"}`)
+	if noteOf(hub, a).SessionID != "S2" || out.Joined != aiwire.JoinedHeld || !strings.Contains(out.Carried, "Workroom name: ひよこ") {
+		t.Fatalf("talked = %+v, note = %+v", out, noteOf(hub, a))
+	}
+}
+
 // 名指しでも移さないとき: 新しい会話に誰かが結ばれている・前の会話が自分と同じ・前の会話に参加者がいない
 func TestReplacedConversationCarriesOnlyIntoAnUnboundOne(t *testing.T) {
 	t.Parallel()
