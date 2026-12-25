@@ -366,7 +366,7 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 		Prompt string `json:"prompt"` // ターンの入力
 		// ChatThread は、この会話を動かすチャットスレッドの id（AI の側の部品が読む。分からなければ空）
 		ChatThread string `json:"chatThread"`
-		// Replaces は、AI の側の部品が、この会話に置き換えられたと名指した前の会話のセッション id（opencode の /new と /clear。分からなければ空。rebindReplaced）
+		// Replaces は、AI の側の部品が、この会話に置き換えられたと名指した前の会話のセッション id（opencode の /new と /clear、Grok Build のアプリの作業フォルダの移し。分からなければ空。rebindReplaced）
 		Replaces string `json:"replaces"`
 		// RefreshModes は、AI のプログラムが名乗った、できるリフレッシュリクエストのやり方（その部品が受けて、会話のクリアか会話のコンパクトをする。refresh.go）。
 		// Refreshable は、それを名乗らない古い部品が、会話のクリアができると名乗った印
