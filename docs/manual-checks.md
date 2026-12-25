@@ -146,6 +146,18 @@ push・switch・fetch は、次の事を伝えたうえで利用者の判断に�
 - Claude Code の Auto モードは、強制の push や git reset --hard などを断る。`autoMode.allow` は利用者の設定（~/.claude/settings.json）だけから読まれ、`"$defaults"` を入れないと既定の許しが消える（公式の説明）
 - Antigravity の優先は Deny > Ask > Allow。Windows ではコマンドの許可が全文の一致か正規表現でしか効かない（公式の説明）
 
+## 画面を開くコードと別の OS 利用者
+
+確認項目:
+- 常駐と同じ OS 利用者のブラウザでは、matomezu open で画面が開く（Linux の snap の Firefox・Mac の Safari と Chrome・WSL の nat と mirrored）
+- 別の OS 利用者が先にコードの URL を開くと 403 で断られ、そのあと本人のブラウザでは開ける（Linux・Mac・WSL）
+- Windows で、管理者でない別の OS 利用者に、ブラウザを開くコマンドの引数が見えない
+
+手順の要点:
+- PATH の先頭に、渡された URL をファイルに書くだけの wslview（Linux は xdg-open、Mac は open）を置いて、別の matomezu 保管庫フォルダで常駐を立てると、コードの URL を取れる
+- WSL の別の OS 利用者は、wsl.exe -u nobody --exec /usr/bin/curl で試せる
+- 断った理由は、常駐のログに refuse to give the screen cookie で出る
+
 ## ファイアウォールと LAN
 
 ### Windows（直に動く常駐）
