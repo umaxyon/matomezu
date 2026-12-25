@@ -244,6 +244,9 @@ test("つなぎ直した常駐がデータの形も違えば、確かめられ�
   // 参加の頼みへの答えと画像を置く頼みも、ブックのデータを変えるので送らない（届かなかったのと同じに断る）
   await expect(s.host.answerMessage("m1", "approve")).rejects.toMatchObject({ code: "E415" })
   await expect(s.host.putAsset(new Blob([new Uint8Array([1])]))).rejects.toMatchObject({ code: "E417" })
+  // アーカイブのインポートとバックアップのリストアも、同じに断る
+  await expect(s.host.importArchive(new Blob([new Uint8Array([1])]), {}, false)).rejects.toMatchObject({ code: "E448" })
+  await expect(s.host.restoreBackup("b1")).rejects.toMatchObject({ code: "E444" })
 })
 
 test("つなぎ直した常駐のデータがリストアされていれば、データの形が違うときと同じく、確かめられていないアクションを送らずに捨て、リストアされたと知らせる", async () => {
