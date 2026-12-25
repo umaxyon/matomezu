@@ -2,7 +2,7 @@
 // そのチケットに付ける伝言のスタンドが出て、付けた伝言はチケットカードのそばに出る。鳥の間も、Enter はチケットを開き、Space はスタンドを出す。ストーリーの地図のストーリーカードも同じ
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform, joinParticipant } from "./helpers/ai"
-import { noteStand, noteText, tellStand } from "./helpers/note"
+import { noteStand, noteText, tellStand, writeNote } from "./helpers/note"
 import { storedRecords } from "./helpers/stored"
 import { addProject, boardEntered, showStoryMap } from "./helpers/taskboard"
 import { picker, pickTool } from "./helpers/tool-picker"
@@ -317,4 +317,61 @@ test("プロジェクトボードのカードを鳥ツールで囲むと、引�
   expect(quote).toContain("> 並ぶカード13")
   expect(quote).not.toContain("書庫")
   expect(quote).not.toContain("ドキュメント")
+})
+
+test("レーンの中のスクロールで隠れたチケットカードの伝言は、レーンの縁に 1 つにまとまって数を出し、押すと近いカードから見せ、レーンごと隠れると画面の縁に出る", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1500, height: 800 })
+  const { board, card } = await boardWithTicket(page)
+  const project = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
+  const lane = project.lanes!.find(l => l.kind === "lane")!.id
+  for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
+    const args = { project: project.id, name: `後ろの札 ${n}`, lane }
+    expect((await aiPerform(page, { action: "@matomezu/taskboard:ticket-add", args })).ok).toBe(true)
+  }
+  const cards = board.locator("[data-card]")
+  await expect(cards).toHaveCount(13)
+  await boardEntered(board)
+  await writeNote(page, cards.nth(0), "一つ目", undefined, true)
+  await writeNote(page, cards.nth(1), "二つ目", undefined, true)
+  const pointer = page.locator("[data-mark-pointer]")
+  await expect(pointer).toHaveCount(0)
+
+  // レーンの中を下まで送ると、レーンの上の縁の真ん中に 2 件とまとまる
+  const list = board
+    .locator("[data-revealable]")
+    .filter({ has: page.locator("[data-card]") })
+    .last()
+  await card.scrollIntoViewIfNeeded()
+  await expect(pointer).toHaveCount(1)
+  await expect(pointer).toHaveText("2")
+  await expect(pointer).toHaveAccessibleName("隠れている 2 件のうち、一番近い物を見せる")
+  const seen = (await list.boundingBox())!
+  const at = (await pointer.boundingBox())!
+  expect(Math.abs(at.y - seen.y - 4)).toBeLessThan(2)
+  expect(Math.abs(at.x + at.width / 2 - (seen.x + seen.width / 2))).toBeLessThan(3)
+
+  // 押すと、近い 2 枚目から順に見せる
+  await pointer.click()
+  await expect(pointer).toHaveText("1")
+  await expect(cards.nth(1)).toBeInViewport()
+  await pointer.click()
+  await expect(pointer).toHaveCount(0)
+  await expect(cards.nth(0)).toBeInViewport()
+
+  // 窓を狭くしてレーンごと横へ隠すと、ボードの左の縁に出る
+  await page.setViewportSize({ width: 640, height: 800 })
+  const lanes = board
+    .locator("[data-revealable]")
+    .filter({ has: page.locator("[data-card]") })
+    .first()
+  await lanes.evaluate(el => {
+    el.scrollLeft = el.scrollWidth
+  })
+  await expect(pointer).toHaveText("2")
+  const side = (await lanes.boundingBox())!
+  await expect.poll(async () => Math.abs((await pointer.boundingBox())!.x - side.x - 4)).toBeLessThan(2)
+  await pointer.click()
+  await expect(pointer).toHaveCount(0)
 })

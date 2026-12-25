@@ -111,7 +111,7 @@ function MarkBird({
 }) {
   const ask = useRemoveAsk(onRemove ?? noRemove)
   return (
-    <BirdWalk bird={bird} palette={palette} arrival="none" paused={asking} awayLabel={awayLabel}>
+    <BirdWalk bird={bird} palette={palette} arrival="none" paused={asking} awayLabel={awayLabel} gathers>
       {style =>
         onRemove === undefined ? (
           <span className={birdClass} role="img" aria-label={title} title={title} style={style} />
