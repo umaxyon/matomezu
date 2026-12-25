@@ -131,3 +131,35 @@ func TestSightingsOfOneHostAreCheckedOneByOne(t *testing.T) {
 		t.Fatalf("%d checks at the forged place", n)
 	}
 }
+
+// ペアリングしていないホストの知らせが続けて届いても、窓への知らせはまとまり、読むのが遅い窓も切れない
+func TestManySightingsDoNotCutOffAWindow(t *testing.T) {
+	h, _ := openHost(t, "a")
+	c := h.Join("")
+	defer h.Leave(c.conn)
+	e := h.entrance.Load()
+	for i := range 4 * clientBuffer {
+		h.sighted(e, peer.Sighting{HostID: strconv.Itoa(i), Protocol: peer.Protocol, Addr: "192.0.2.1", Port: 1}, false)
+	}
+	// 最初の 1 回と、間にまとめた分（窓が開いたときなどの、知らせによらない物も少し混ざる）
+	told := 0
+	waitFor(t, "the first and the last telling", func() bool {
+		for len(c.ch) > 0 {
+			if ev := <-c.ch; ev.name == "host-peers" {
+				told++
+			}
+		}
+		e.peers.mu.Lock()
+		defer e.peers.mu.Unlock()
+		return told >= 2 && e.peers.fetching["found"] == fetchIdle
+	})
+	h.mu.Lock()
+	_, joined := h.clients[c.id]
+	h.mu.Unlock()
+	if !joined {
+		t.Fatal("the window is cut off")
+	}
+	if told > 20 {
+		t.Fatalf("told %d times", told)
+	}
+}
