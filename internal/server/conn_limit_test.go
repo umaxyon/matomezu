@@ -112,7 +112,7 @@ func TestTheLANScreenLimitsReadingNotTheEvents(t *testing.T) {
 	serial(t, "入口の期限（パッケージの変数）を縮める")
 	readWait, idle := peer.EntranceReadWait, peer.EntranceIdleClose
 	peer.EntranceReadWait, peer.EntranceIdleClose = 300*time.Millisecond, 300*time.Millisecond
-	t.Cleanup(func() { peer.EntranceReadWait, peer.EntranceIdleClose = readWait, idle })
+	cleanup(t, func() { peer.EntranceReadWait, peer.EntranceIdleClose = readWait, idle })
 	l, host, cookie := openedLANScreen(t)
 
 	ctx, cancel := context.WithCancel(context.Background())
