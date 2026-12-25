@@ -141,3 +141,19 @@ test("変換中に文の中を押しても、書いた字と編集が残って�
   await expect(placed).toHaveCount(1)
   expect(Math.abs((await placed.boundingBox())!.width - wide)).toBeLessThan(2)
 })
+
+test("文字を全部消して確定すると、箱のある文字枠だけ残る", async ({ page }) => {
+  await openFirstBook(page)
+  const away = await onPaper(page, 700, 500)
+  for (const id of ["boxed", "wrapped"]) {
+    const frame = page.locator(`[data-item="${id}"]`)
+    await frame.dblclick()
+    await expect(editor(page)).toBeFocused()
+    await page.keyboard.press("ControlOrMeta+a")
+    await page.keyboard.press("Backspace")
+    await page.mouse.click(away.x, away.y)
+    await expect(editor(page)).toHaveCount(0)
+    if (id === "boxed") await expect(frame).toHaveText("")
+    else await expect(frame).toHaveCount(0)
+  }
+})

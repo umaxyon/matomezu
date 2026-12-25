@@ -1,4 +1,4 @@
-// ブロック矢印（スライドの slide-block-arrow）: 根元から先へ引いて置くと引いた向きに回り、置いてすぐ字を打てる。
+// ブロック矢印（スライドの slide-block-arrow）: 根元から先へ引いて置くと引いた向きに回り、置くと選ばれる。
 // 選ぶと根元・先の点と上下の辺のつまみだけが出て、回すつまみは無い。先の点を動かすと向きが変わり、ダブルクリックで字を書き換える
 import { SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
 import { expect, type Page, test } from "./fixtures"
@@ -38,7 +38,7 @@ const angleOf = (page: Page) =>
       return Math.round((Math.atan2(m.b, m.a) * 180) / Math.PI)
     })
 
-test("引いて置くと引いた向きに回って字を打て、選ぶと根元・先の点と上下のつまみだけが出る。先の点で向きを変え、ダブルクリックで字を書き換える", async ({
+test("引いて置くと引いた向きに回り、根元・先の点と上下のつまみだけが出る。先の点で向きを変え、ダブルクリックで字を書き換える", async ({
   page,
 }) => {
   await openFirstBook(page)
@@ -49,8 +49,11 @@ test("引いて置くと引いた向きに回って字を打て、選ぶと根�
   await page.mouse.down()
   await page.mouse.move(to.x, to.y, { steps: 6 })
   await page.mouse.up()
-  // 置いてすぐ字を打てる
+  await expect(page.locator("[data-point]")).toHaveCount(2)
   const input = page.getByRole("textbox", { name: "ブロック矢印", includeHidden: true })
+  await expect(input).toHaveCount(0)
+  const center = await at(page, 450, 350)
+  await page.mouse.dblclick(center.x, center.y)
   await expect(input).toBeFocused()
   await page.keyboard.type("流れ")
   const away = await at(page, 1100, 650)
@@ -102,6 +105,8 @@ test("字を変換しているまま紙の上を押しても、書いていた�
   await page.mouse.down()
   await page.mouse.move(to.x, to.y, { steps: 6 })
   await page.mouse.up()
+  const mid = await at(page, 500, 200)
+  await page.mouse.dblclick(mid.x, mid.y)
   const input = page.getByRole("textbox", { name: "ブロック矢印", includeHidden: true })
   await expect(input).toBeFocused()
   await page.keyboard.insertText("次の")
@@ -111,4 +116,57 @@ test("字を変換しているまま紙の上を押しても、書いていた�
   await page.mouse.click(away.x, away.y)
   await expect(input).toHaveCount(0)
   await expect(items(page).first()).toContainText("次のながれ")
+})
+
+test("空の矢印は紙を押しても、編集をやめても残る", async ({ page }) => {
+  await openFirstBook(page)
+  await pickFooterMenuTool(page, "ブロック矢印")
+  const from = await at(page, 150, 210)
+  const to = await at(page, 550, 210)
+  const away = await at(page, 950, 400)
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(to.x, to.y, { steps: 6 })
+  const ghost = page.locator("[data-ghost]").first()
+  await expect(ghost).toBeVisible()
+  const h = await ghost.evaluate(el => el.clientHeight)
+  await page.mouse.up()
+  await page.mouse.click(away.x, away.y)
+  await expect(items(page)).toHaveCount(1)
+  expect(Math.abs(h - 120)).toBeLessThan(2)
+  expect(
+    await items(page)
+      .first()
+      .evaluate(el => el.clientHeight),
+  ).toBe(h)
+  const mid = await at(page, 350, 210)
+  await page.mouse.dblclick(mid.x, mid.y)
+  const input = page.getByRole("textbox", { name: "ブロック矢印", includeHidden: true })
+  await expect(input).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(input).toHaveCount(0)
+  await expect(items(page)).toHaveCount(1)
+})
+
+test("置いた矢印は上下のつまみで幅16pxまで縮め、320pxを超えて広げられる", async ({ page }) => {
+  await openFirstBook(page)
+  await pickFooterMenuTool(page, "ブロック矢印")
+  const start = await at(page, 300, 300)
+  await page.mouse.click(start.x, start.y)
+  const arrow = items(page).first()
+  const height = () => arrow.evaluate(el => el.clientHeight)
+  await expect.poll(height).toBe(48)
+  const bottom = page.locator('[data-grip="bottom"]')
+  const dragTo = async (y: number) => {
+    const grip = (await bottom.boundingBox())!
+    const end = await at(page, 380, y)
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(end.x, end.y, { steps: 6 })
+    await page.mouse.up()
+  }
+  await dragTo(325)
+  await expect.poll(height).toBe(16)
+  await dragTo(510)
+  await expect.poll(height).toBeGreaterThan(320)
 })
