@@ -207,6 +207,9 @@ func buildOptions(dir, path string, format api.Format) api.BuildOptions {
 	}
 }
 
+// maxErrors は、文に出す error の数（変数の入った import は、フォルダの外のファイル 1 つずつに error が出る）
+const maxErrors = 10
+
 // run は esbuild を流し、出したファイルを拡張子ごとに返す
 func run(dir string, o api.BuildOptions) (map[string][]byte, error) {
 	r := api.Build(o)
@@ -216,7 +219,7 @@ func run(dir string, o api.BuildOptions) (map[string][]byte, error) {
 				r.Errors[i].Text = fmt.Sprintf("%q has no %q in this matomezu", g[1], g[2])
 			}
 		}
-		msgs := api.FormatMessages(r.Errors, api.FormatMessagesOptions{Kind: api.ErrorMessage})
+		msgs := api.FormatMessages(r.Errors[:min(len(r.Errors), maxErrors)], api.FormatMessagesOptions{Kind: api.ErrorMessage})
 		return nil, fmt.Errorf("plugin %s: %s", dir, strings.TrimSpace(strings.Join(msgs, "")))
 	}
 	out := map[string][]byte{}
