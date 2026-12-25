@@ -106,7 +106,7 @@ func TestAFloodOfQuestionsIsAnsweredOncePerSecond(t *testing.T) {
 		}
 	}
 	if len(sent) != 5 || sent[0].Sub(start) != shift {
-		t.Fatalf("%d answers in 5 seconds, the first after %v", len(sent), sent[0].Sub(start))
+		t.Fatalf("answers in 5 seconds: %v", sent)
 	}
 	for i := 1; i < len(sent); i++ {
 		if d := sent[i].Sub(sent[i-1]); d < answerEvery {
