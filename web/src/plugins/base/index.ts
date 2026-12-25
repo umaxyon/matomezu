@@ -211,6 +211,7 @@ import {
   MAILBOX_OPEN,
   MAILBOX_PICK_MOVE,
   type MAILBOX_PICKED,
+  type MAILBOX_REVEAL,
   MAILBOX_SCREEN,
   MAILBOX_SCREEN_CLOSE,
   MAILBOX_SCREEN_EXPAND,
@@ -2025,6 +2026,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:places-on-release": typeof PLACES_ON_RELEASE
     "@matomezu/base:mail-bird-visit": typeof MAIL_BIRD_VISIT
     "@matomezu/base:mailbox-picked": typeof MAILBOX_PICKED
+    "@matomezu/base:mailbox-reveal": typeof MAILBOX_REVEAL
     "@matomezu/base:mailbox-tab": typeof MAILBOX_TAB
     "@matomezu/base:pressed-anchor": typeof PRESSED_ANCHOR
     "@matomezu/base:held-picker": typeof HELD_PICKER
