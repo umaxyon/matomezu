@@ -1,0 +1,231 @@
+package desktop
+
+import (
+	"context"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+const (
+	startedMine   = `{"eventId":"11","turnStarted":{"turnId":"T"}}`
+	summaryDone   = `{"eventId":"12","interactionUpdate":{"summaryCompleted":{}}}`
+	summaryCut    = `{"eventId":"12","interactionUpdate":{"summaryCompleted":{"fallback":true}}}`
+	summaryFailed = `{"eventId":"12","interactionUpdate":{"summaryCompleted":{"failed":true}}}`
+	settledMine   = `{"eventId":"13","turnSettled":{"turnId":"T","outcome":"AGENT_HOST_TURN_OUTCOME_COMPLETED"}}`
+	stoppedMine   = `{"eventId":"13","turnSettled":{"turnId":"T","outcome":"AGENT_HOST_TURN_OUTCOME_INTERRUPTED"}}`
+	startedOther  = `{"eventId":"8","turnStarted":{"turnId":"O"}}`
+	settledOther  = `{"eventId":"10","turnSettled":{"turnId":"O","outcome":"AGENT_HOST_TURN_OUTCOME_COMPLETED"}}`
+)
+
+// fakeDaemon は、daemon の代わり。流れ（AttachSession）は、つなぐたびに streams を 1 つずつ流して切る（尽きたら、切れるまで黙る）
+type fakeDaemon struct {
+	mu      sync.Mutex
+	status  string
+	sent    []map[string]any
+	afters  []string
+	streams [][]string
+	refuse  http.HandlerFunc // SendAction の代わりの答え
+}
+
+func (f *fakeDaemon) serve(t *testing.T) Daemon {
+	t.Helper()
+	reply := func(w http.ResponseWriter, v any) { _ = json.NewEncoder(w).Encode(v) }
+	mux := http.NewServeMux()
+	mux.HandleFunc(daemonService+"ListSessions", func(w http.ResponseWriter, _ *http.Request) {
+		reply(w, map[string]any{"sessions": []any{map[string]any{
+			"sessionId": "C", "status": f.status, "lastEventId": "7", "requestedModel": map[string]any{"modelId": "grok-4.7", "parameters": []any{"kept as it is"}},
+		}}})
+	})
+	mux.HandleFunc(daemonService+"SendAction", func(w http.ResponseWriter, r *http.Request) {
+		if f.refuse != nil {
+			f.refuse(w, r)
+			return
+		}
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		f.mu.Lock()
+		f.sent = append(f.sent, body)
+		f.mu.Unlock()
+		reply(w, map[string]any{"turnId": "T"})
+	})
+	mux.HandleFunc(daemonService+"AttachSession", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			After string `json:"lastEventId"`
+		}
+		raw, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(raw[5:], &body)
+		f.mu.Lock()
+		f.afters = append(f.afters, body.After)
+		var events []string
+		quiet := len(f.streams) == 0
+		if !quiet {
+			events, f.streams = f.streams[0], f.streams[1:]
+		}
+		f.mu.Unlock()
+		w.WriteHeader(http.StatusOK)
+		for _, e := range events {
+			_, _ = w.Write(append(binary.BigEndian.AppendUint32([]byte{0}, uint32(len(e))), e...))
+		}
+		_ = http.NewResponseController(w).Flush()
+		if quiet {
+			<-r.Context().Done()
+		}
+	})
+	server := httptest.NewUnstartedServer(mux)
+	server.Config.Protocols = new(http.Protocols)
+	server.Config.Protocols.SetUnencryptedHTTP2(true)
+	server.Start()
+	t.Cleanup(server.Close)
+	d := NewDaemon(func(ctx context.Context) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "tcp", server.Listener.Addr().String())
+	})
+	t.Cleanup(d.client.CloseIdleConnections)
+	return d
+}
+
+var quickWaits = CompactWaits{Interval: 5 * time.Millisecond, Grace: 300 * time.Millisecond, Most: 2 * time.Second}
+
+func TestCompact(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		status  string
+		streams [][]string
+		want    string // 失敗の文にある語（空なら成功）
+	}{
+		{"summarized", sessionIdle, [][]string{{startedMine, summaryDone, settledMine}}, ""},
+		{"cut short", sessionIdle, [][]string{{startedMine, summaryCut, settledMine}}, ErrShortened.Error()},
+		{"failed", sessionIdle, [][]string{{startedMine, summaryFailed, settledMine}}, "summary failed"},
+		{"stopped", sessionIdle, [][]string{{startedMine, stoppedMine}}, "INTERRUPTED"},
+		{"no summary", sessionIdle, [][]string{{startedMine, settledMine}}, "without a summary"},
+		{"another turn's summary is not counted", sessionIdle, [][]string{{startedOther, summaryCut, settledOther, startedMine, summaryDone, settledMine}}, ""},
+		{"only another turn's summary", sessionIdle, [][]string{{startedOther, summaryDone, settledOther, startedMine, settledMine}}, "without a summary"},
+		{"the stream is cut in the middle", sessionIdle, [][]string{{startedMine, summaryCut}, {settledMine}}, ErrShortened.Error()},
+		{"never starts", sessionIdle, nil, "stopped without a summary"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			f := &fakeDaemon{status: c.status, streams: c.streams}
+			err := f.serve(t).Compact(t.Context(), "C", quickWaits)
+			if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+				t.Fatalf("err = %v, want %q", err, c.want)
+			}
+			if errors.Is(err, ErrShortened) != (c.want == ErrShortened.Error()) {
+				t.Errorf("ErrShortened = %v", err)
+			}
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			if len(f.sent) != 1 {
+				t.Fatalf("sent = %v", f.sent)
+			}
+			raw, _ := json.Marshal(f.sent[0])
+			if want := `{"action":{"summarizeAction":{}},"requestedModel":{"modelId":"grok-4.7","parameters":["kept as it is"]},"sessionId":"C"}`; string(raw) != want {
+				t.Errorf("sent = %s", raw)
+			}
+			if f.afters[0] != "7" || c.name == "the stream is cut in the middle" && f.afters[1] != "12" {
+				t.Errorf("afters = %v", f.afters)
+			}
+		})
+	}
+}
+
+// 前のターンが動いている間は、始まらなくても失敗と見ない
+func TestCompactWaitsForTheRunningTurn(t *testing.T) {
+	t.Parallel()
+	f := &fakeDaemon{status: "AGENT_HOST_SESSION_STATUS_RUNNING"}
+	ctx, cancel := context.WithTimeout(t.Context(), 3*quickWaits.Grace)
+	defer cancel()
+	if err := f.serve(t).Compact(ctx, "C", quickWaits); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestUnsupported(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		refuse http.HandlerFunc
+		want   bool
+	}{
+		"unknown call": {func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNotFound) }, true},
+		"unimplemented": {func(w http.ResponseWriter, _ *http.Request) {
+			http.Error(w, `{"code":"unimplemented"}`, http.StatusNotImplemented)
+		}, true},
+		"unknown conversation": {func(w http.ResponseWriter, _ *http.Request) {
+			http.Error(w, `{"code":"not_found"}`, http.StatusNotFound)
+		}, false},
+	} {
+		f := &fakeDaemon{status: sessionIdle, refuse: c.refuse}
+		if err := f.serve(t).Compact(t.Context(), "C", quickWaits); err == nil || Unsupported(err) != c.want {
+			t.Errorf("%s: err = %v, unsupported = %v", name, err, Unsupported(err))
+		}
+	}
+}
+
+// 会話の無い daemon・要る項目の無い答え・つながらない口では、読めない
+func TestDaemonSession(t *testing.T) {
+	t.Parallel()
+	if _, err := (&fakeDaemon{status: sessionIdle}).serve(t).session(t.Context(), "C"); err != nil {
+		t.Errorf("known conversation: %v", err)
+	}
+	if _, err := (&fakeDaemon{status: sessionIdle}).serve(t).session(t.Context(), "X"); err == nil {
+		t.Error("another conversation was read")
+	}
+	if _, err := (&fakeDaemon{}).serve(t).session(t.Context(), "C"); err == nil {
+		t.Error("an answer without the status was read")
+	}
+	if _, err := UserDaemon(t.TempDir()).session(t.Context(), "C"); err == nil {
+		t.Error("read without a daemon")
+	}
+}
+
+func TestCompactVersion(t *testing.T) {
+	home := t.TempDir()
+	if got := daemonVersion(home); got != "" {
+		t.Errorf("no file: %q", got)
+	}
+	if err := os.MkdirAll(appDir(home), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(appDir(home), "daemon.json"), []byte(`{"pid":1,"cursorVersion":"3.36.4"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := daemonVersion(home); got != "3.36.4" {
+		t.Errorf("version = %q", got)
+	}
+	for version, want := range map[string]bool{
+		"3.36.4": true, "3.36.10": true, "3.37.0": true, "4.0.0": true,
+		"3.36.3": false, "3.35.9": false, "2.99.99": false, "": false, "3.36": false, "3.36.x": false,
+	} {
+		if got := compactVersion(version); got != want {
+			t.Errorf("%q = %v", version, got)
+		}
+	}
+}
+
+// 名前は、実物のパイプで確かめた形
+func TestPipeName(t *testing.T) {
+	const root = `C:\Users\umaxyon\.grok\agent-host-daemon`
+	want := pipeName(root, "umaxyon")
+	if !strings.HasPrefix(want, `\\.\pipe\grok-build-desktop-umaxyon-`) || len(want) != len(`\\.\pipe\grok-build-desktop-umaxyon-`)+12 {
+		t.Errorf("name = %s", want)
+	}
+	if got := pipeName(strings.ToUpper(root), `HOST\umaxyon`); got != want {
+		t.Errorf("name = %s, want %s", got, want)
+	}
+	if got := pipeName(`C:\Users\masa\.grok\agent-host-daemon`, "masa"); got != `\\.\pipe\grok-build-desktop-masa-f7eafa7d73e8` {
+		t.Errorf("real name = %s", got)
+	}
+	if got := pipeName(root, "a b+c"); !strings.Contains(got, "-a_b_c-") {
+		t.Errorf("other letters = %s", got)
+	}
+}

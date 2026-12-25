@@ -266,7 +266,7 @@ func TestWatchTellsAnOldServerAbsent(t *testing.T) {
 				http.Error(w, "result is delivered, absent, failed or held", http.StatusBadRequest)
 			}
 		}))
-		err := watchOnce(&home.Server{URL: srv.URL + "/"}, "", func() bool { return true }, fixedDeliverer(aiwire.WakeWoken), func(context.Context, *home.Server) {}, nil, nil)
+		err := watchOnce(&home.Server{URL: srv.URL + "/"}, "", func() bool { return true }, fixedDeliverer(aiwire.WakeWoken), nil, func(context.Context, *home.Server) {}, nil, nil)
 		srv.Close()
 		if err != nil || strings.Join(got, ",") != c.want {
 			t.Errorf("old %v: %v, %v", c.old, got, err)

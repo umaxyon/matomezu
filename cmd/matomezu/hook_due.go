@@ -93,10 +93,19 @@ func writeRefreshDue(out io.Writer, due refreshAsked, asJSON bool) {
 // compacted は、会話のコンパクトのあとのフック: セッション session の会話がコンパクトされたと常駐に知らせ、会話に渡し直す参加を伝える文を返す
 // （joinedMax は、AI のプログラムが渡せる字数の上限。0 は上限なし。結んだ参加者が無い・届かなければ空）
 func compacted(session string, joinedMax int, api hookAPI) string {
+	return tellCompacted(map[string]any{"sessionId": session, "joinedMax": joinedMax}, session, api)
+}
+
+// compactStarting は、会話のコンパクトの前のフックしか無い AI のプログラムのとき: これから始まると常駐に知らせ、compacted と同じ文を返す
+func compactStarting(session string, joinedMax int, api hookAPI) string {
+	return tellCompacted(map[string]any{"sessionId": session, "joinedMax": joinedMax, "phase": aiwire.CompactStarting}, session, api)
+}
+
+func tellCompacted(told map[string]any, session string, api hookAPI) string {
 	if api == nil || session == "" {
 		return ""
 	}
-	body, _ := json.Marshal(map[string]any{"sessionId": session, "joinedMax": joinedMax})
+	body, _ := json.Marshal(told)
 	got, err := api(body)
 	var reply struct {
 		Text string `json:"text"`

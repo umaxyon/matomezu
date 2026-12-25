@@ -878,6 +878,18 @@ func TestWatchCompact(t *testing.T) {
 		t.Fatal("wakes are held after the failure")
 	}
 
+	// これから始まる知らせでは済んだと見ず、切り詰めの知らせが届く
+	start()
+	call(t, "POST", s.URL+"/api/ai/compacted", `{"sessionId":"SA","phase":"starting"}`, nil)
+	if !held() {
+		t.Fatal("wakes are not held after the compaction started")
+	}
+	call(t, "POST", s.URL+"/"+aiwire.RefreshAckPath, `{"session":"SA","mode":"compact","result":"shortened"}`, nil)
+	next("wake", "cut it short")
+	if held() {
+		t.Fatal("wakes are held after the conversation was cut short")
+	}
+
 	// 通り道が切れたら待たせず、済んだと分からないまま終わったターンの終わりに伝える
 	start()
 	cancel()
