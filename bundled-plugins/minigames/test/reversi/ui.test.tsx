@@ -1,0 +1,190 @@
+// The settings of a paired host changed for a game: when the host refuses the start or the acceptance of the game, the host keeps the settings as they were
+import { afterEach, expect, test } from "bun:test"
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import {
+  BUILTIN_CONTROL_CENTER,
+  BUILTIN_UI,
+  createMatomezu,
+  DEFAULT_LAYOUT,
+  MatomezuProvider,
+  placeAdded,
+  WindowRoot,
+} from "matomezu/testing"
+import { initialBoard } from "../../reversi/game/rules"
+import MINIGAMES_UI from "../../ui"
+
+afterEach(cleanup)
+
+const PEER = "b".repeat(64)
+const PAIRED_HOST = "@matomezu/network:paired-host"
+const GAME = "@umaxyon/minigames:reversi-game"
+const START = "@umaxyon/minigames:reversi-start"
+const ACCEPT = "@umaxyon/minigames:reversi-accept"
+const PAYLOADS_SET = "@matomezu/network:paired-host-receiver-payloads-set"
+
+type Records = Record<string, Record<string, Record<string, unknown>>>
+type Bulk = readonly { action: string }[]
+
+// A window on a host that refuses every bulk refuses picks. records tells what the host keeps; a refused bulk is taken back in the window
+function open(refuses: (bulk: Bulk) => boolean) {
+  const sent: string[][] = []
+  let kept: Records = {}
+  const m = createMatomezu({
+    plugins: BUILTIN_UI,
+    added: [MINIGAMES_UI],
+    controlCenter: BUILTIN_CONTROL_CENTER,
+    lang: "en",
+    observe: async (bulk: Bulk) => {
+      sent.push(bulk.map(d => d.action))
+      const { pages, folders, settings, records } = m.state.getState()
+      if (!refuses(bulk)) {
+        kept = records as Records
+        return { ok: true as const }
+      }
+      act(() =>
+        m.receive({ pages: Object.values(pages), folders: Object.values(folders), settings, records: kept }, []),
+      )
+      return { ok: false as const, reason: "refused" }
+    },
+  })
+  render(
+    <MatomezuProvider instance={m} layout={placeAdded(DEFAULT_LAYOUT, m.plugins)}>
+      <WindowRoot />
+    </MatomezuProvider>,
+  )
+  const perform = m.actions.perform as (id: string, args: object, on?: object) => { ok: boolean }
+  const settle = () => act(() => new Promise<void>(done => setTimeout(done, 20)))
+  const pair = async () => {
+    act(() => {
+      perform("@matomezu/network:paired-host-add", { hostId: PEER, name: "win", userName: "taro", addr: "" })
+      m.setHostPeers({
+        paired: [
+          {
+            hostId: PEER,
+            label: "taro@win BBBB",
+            userLabel: "taro",
+            state: "connected",
+            workrooms: [],
+            acceptsPluginMessages: true,
+            enabledPlugins: [{ id: "@umaxyon/minigames", version: "0.1.0" }],
+          },
+        ],
+        found: [],
+        requests: [],
+      })
+    })
+    await settle()
+  }
+  // A game with the paired host is there (the host puts it, so the window only receives it)
+  const put = async (game: Record<string, unknown>) => {
+    const { pages, folders, settings, records } = m.state.getState()
+    const whole = {
+      id: "g1",
+      players: [{ kind: "user" }, { kind: "user", hostId: PEER }],
+      board: initialBoard(),
+      turn: 1,
+      moves: [],
+      startedAt: "2026-12-26T00:00:00.000Z",
+      peer: { hostId: PEER, game: "g2" },
+      ...game,
+    }
+    kept = { ...(records as Records), [GAME]: { g1: whole } }
+    act(() => m.receive({ pages: Object.values(pages), folders: Object.values(folders), settings, records: kept }, []))
+    await settle()
+  }
+  const payloads = () => Object.values(kept[PAIRED_HOST] ?? {}).map(h => h.receiverPayloads)
+  const games = () => Object.values(kept[GAME] ?? {})
+  return { m, sent, perform, pair, put, settle, payloads, games }
+}
+type Opened = ReturnType<typeof open>
+
+const press = (name: string) =>
+  act(async () => {
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name }))
+  })
+
+const openDialog = ({ m }: Opened, id: string, args: object) =>
+  act(() => m.actions.openDialog(m.state.getState().window.screens[0]?.id ?? "", id as never, args as never))
+
+// Choose the user of the paired host as 2P in the start dialog, and start
+async function startWithPeer(w: Opened) {
+  openDialog(w, START, {})
+  fireEvent.click(screen.getAllByText("taro").at(-1) as HTMLElement)
+  await press("Change and start")
+  await w.settle()
+}
+
+test("starting a game with a paired host changes its settings and starts the game", async () => {
+  const w = open(() => false)
+  await w.pair()
+  await startWithPeer(w)
+  expect(w.payloads()).toEqual(["accepted"])
+  expect(w.games()).toMatchObject([
+    { status: "awaiting-peer", changed: { from: { receiverPayloads: "not-accepted" } } },
+  ])
+})
+
+test("when the host refuses the start of the game, it keeps the settings as they were", async () => {
+  const w = open(bulk => bulk.some(d => d.action === START))
+  await w.pair()
+  await startWithPeer(w)
+  expect(w.sent.flat()).toContain(START)
+  expect(w.games()).toEqual([])
+  expect(w.payloads()).toEqual(["not-accepted"])
+})
+
+test("accepting a game of a paired host changes its settings and starts playing", async () => {
+  const w = open(() => false)
+  await w.pair()
+  await w.put({ status: "awaiting-user" })
+  openDialog(w, ACCEPT, { game: "g1" })
+  await press("Change and accept")
+  await w.settle()
+  expect(w.payloads()).toEqual(["accepted"])
+  expect(w.games()).toMatchObject([{ status: "playing", changed: { from: { receiverPayloads: "not-accepted" } } }])
+})
+
+test("when the host refuses the acceptance of the game, it keeps the settings as they were", async () => {
+  const w = open(bulk => bulk.some(d => d.action === ACCEPT))
+  await w.pair()
+  await w.put({ status: "awaiting-user" })
+  openDialog(w, ACCEPT, { game: "g1" })
+  await press("Change and accept")
+  await w.settle()
+  expect(w.sent.flat()).toContain(ACCEPT)
+  expect(w.games()).toMatchObject([{ status: "awaiting-user" }])
+  expect(w.payloads()).toEqual(["not-accepted"])
+})
+
+// A game that ended while its settings are still changed
+async function endGame(w: Opened, before = () => {}) {
+  await w.pair()
+  const pairedHost = Object.keys(w.m.state.getState().records[PAIRED_HOST] ?? {})[0] ?? ""
+  act(() => {
+    w.perform(PAYLOADS_SET, { receiverPayloads: "accepted" }, { record: pairedHost })
+  })
+  await w.settle()
+  before()
+  w.sent.length = 0
+  const changed = { pairedHost, from: { receiverPayloads: "not-accepted" }, to: { receiverPayloads: "accepted" } }
+  await w.put({ status: "ended", endReason: "ended", changed })
+}
+
+test("the settings changed for an ended game are put back, and the game keeps that it was done", async () => {
+  const w = open(() => false)
+  await endGame(w)
+  expect(w.payloads()).toEqual(["not-accepted"])
+  expect(w.games()).toMatchObject([{ restored: true }])
+})
+
+test("when the host refuses to put the settings back, the game does not keep that it was done, and the window does not ask again and again", async () => {
+  let refusing = false
+  const w = open(bulk => refusing && bulk.some(d => d.action === PAYLOADS_SET))
+  await endGame(w, () => {
+    refusing = true
+  })
+  await w.settle()
+  expect(w.payloads()).toEqual(["accepted"])
+  expect(w.games()[0]?.restored).toBeUndefined()
+  expect(w.sent.length).toBe(1)
+})
