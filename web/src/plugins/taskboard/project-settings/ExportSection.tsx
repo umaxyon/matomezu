@@ -2,7 +2,7 @@
 // 頼んでいる間はボタンを押せず、落とせなければその下に出す（大きすぎるときは、その訳を）
 import { useState } from "react"
 import { useMessages } from "../../../plugin-api/ui"
-import { ActionButton, Note, Problem, Section, useExportArchive } from "../../base/ui"
+import { ActionButton, isArchiveTooLarge, Note, Problem, Section, useExportArchive } from "../../base/ui"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
 
@@ -15,7 +15,7 @@ export function ExportSection({ project, name }: { project: string; name: string
     setBusy(true)
     setFailed(null)
     exportArchive(PROJECT.id, project, `${name}-${localDate(new Date())}`)
-      .catch((e: unknown) => setFailed((e as { code?: unknown }).code === "E469" ? "too-large" : "failed"))
+      .catch((e: unknown) => setFailed(isArchiveTooLarge(e) ? "too-large" : "failed"))
       .finally(() => setBusy(false))
   }
   return (
