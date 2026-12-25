@@ -149,6 +149,17 @@ test("列の設定で、つまみを上下にドラッグして列の順を入�
   const sheet = datasetSheet(page)
   await sheet.getByRole("button", { name: "列の設定…" }).click()
   const modal = page.getByRole("dialog", { name: "列の設定" })
+  // 名前と型のボックスは、焦点の有る行も、文字の列も数の列も、同じ幅で縦にそろう
+  for (const label of ["列の名前", "列の型"]) {
+    const boxes = await modal.getByLabel(label).evaluateAll(els =>
+      els.map(e => {
+        const r = e.getBoundingClientRect()
+        return [Math.round(r.left), Math.round(r.width)]
+      }),
+    )
+    expect(boxes).toHaveLength(3)
+    expect(new Set(boxes.map(String)).size).toBe(1)
+  }
   // 目標の行のつまみを、売上の行の上へ。掴んだ行の写しがポインタに付き、ダイアログの上に見える
   const rows = modal.locator("li")
   const at = (await rows.nth(2).locator("[aria-hidden]").first().boundingBox())!
