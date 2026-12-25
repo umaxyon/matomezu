@@ -536,12 +536,26 @@ func (h *Hub) visitorCounters(v any) any {
 }
 
 // VisitorSeesAsset は、アセット id を、ビジターに返してよいか: ビジターの窓に見せるどれかのページか、値を渡す設定の項目か、見せる種類のレコードが指すか。
-// 一度返してよいと分かった id は覚え、覚えていない id のときだけ数え直す（指す物を完全に消しても返す。見せない物を決め直すか〈loadVisitorShown〉、隠しページかが変わる〈applyWrites〉と忘れる）
+// 置き場に無い id は数えずに断り、覚えていない id でも、前に数えてから書き込みが無ければ数え直さない。
+// 一度返してよいと分かった id は覚える（指す物を完全に消しても返す。見せない物を決め直すか〈loadVisitorShown〉、隠しページかが変わる〈applyWrites〉と忘れる）
 func (h *Hub) VisitorSeesAsset(id string) (bool, error) {
+	if !assetIDPattern.MatchString(id) {
+		return false, nil
+	}
+	if has, err := h.store.HasAsset(id); err != nil || !has {
+		return false, err
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.visitorAssets[id] {
 		return true, nil
+	}
+	changes, err := h.store.Changes()
+	if err != nil {
+		return false, err
+	}
+	if h.visitorAssets != nil && h.visitorAssetsChanges == changes {
+		return false, nil
 	}
 	settings, err := h.engine.VisitorSettings(h.settings)
 	if err != nil {
@@ -557,5 +571,6 @@ func (h *Hub) VisitorSeesAsset(id string) (bool, error) {
 	for _, u := range used.IDs {
 		h.visitorAssets[u] = true
 	}
+	h.visitorAssetsChanges = changes
 	return h.visitorAssets[id], nil
 }

@@ -784,6 +784,43 @@ func TestAVisitorDoesNotGetTheImageOfAPageMadeHidden(t *testing.T) {
 	sees("after showing it again", true)
 }
 
+// ビジターに返さないと答えたアセットは、書き込みがあるまで数え直さず、書き込みのあとは数え直す。置き場に無い id と形の違う id では数えない
+func TestAVisitorGetsAnImageOnceSomethingShownPointsAtIt(t *testing.T) {
+	t.Parallel()
+	_, h := joinWorld(t, joinStore(t))
+	page := firstPageOfNewBook(t, h)
+	put, err := h.ImportAsset(rasterBytes(t, "png", 6, 3))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sees := func(when, id string, want bool) {
+		t.Helper()
+		if seen, err := h.VisitorSeesAsset(id); err != nil || seen != want {
+			t.Fatalf("%s: a visitor sees the image = %v, %v; want %v", when, seen, err, want)
+		}
+	}
+	sees("nothing points at it", put.Asset, false)
+	// 書き込みを通さずに指す物を足しても見つけない（数え直していない）
+	h.mu.Lock()
+	h.annotations[page] = json.RawMessage(`[{"id":"n1","annotation":"@matomezu/base:note","anchors":["x"],"props":{"workroom":"w1","text":"x","bubble":true,"addedAt":"2026-12-06T00:00:00.000Z","removeOnRead":false,"images":["` + put.Asset + `"]}}]`)
+	h.mu.Unlock()
+	sees("no write since the last count", put.Asset, false)
+	args, _ := json.Marshal(map[string]any{"folder": imagesFolder(t, h), "type": "@matomezu/image:image", "title": "a", "fields": map[string]any{"asset": put.Asset, "width": put.Width, "height": put.Height}})
+	if out, err := h.Perform(performOne("@matomezu/base:page-create", args, nil)); err != nil || !out.OK {
+		t.Fatalf("page-create: %v %+v", err, out)
+	}
+	counted := h.visitorAssetsChanges
+	sees("not in the store", strings.Repeat("0", 64), false)
+	sees("not an id", "x", false)
+	if h.visitorAssetsChanges != counted {
+		t.Fatal("an id that is not in the store was counted for")
+	}
+	sees("after a write", put.Asset, true)
+	if h.visitorAssetsChanges == counted {
+		t.Fatal("not counted again after a write")
+	}
+}
+
 // ビジターの窓には、見せると名乗った種類のアノテーション（伝言・マーク）だけを渡す（読み物も、アノテーションの知らせも）
 func TestAVisitorSeesOnlyTheAnnotationsShownToVisitors(t *testing.T) {
 	t.Parallel()
