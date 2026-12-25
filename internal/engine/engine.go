@@ -153,6 +153,7 @@ type Engine struct {
 	// 依存先だけで組めると確かめが通った物の鍵（closureKey）。同じコードの組は、UseFor のたびに確かめ直さない
 	checkedClosures map[string]bool
 	ranAdded        bool // 追加プラグインの入口のコードを一度でも動かしたか
+	withAdded       bool // 今の組に追加プラグインがあるか（無効で組んだ物も数える）
 	aiCatalog       json.RawMessage
 	modules         plugin.Modules
 	warnings        []Warning
@@ -474,6 +475,10 @@ func (e *Engine) Modules() plugin.Modules {
 // 動かせない・default でプラグインを出していない・manifest と id が違う・台帳アセンブルで食い違うなら error で、前の組のまま
 func (e *Engine) UseFor(bundles []*plugin.Bundle, settings json.RawMessage, alsoOff []string, closures map[string][]string) (ids []string, err error) {
 	defer e.lock(&err)()
+	// 今の組がビルトインプラグインだけなら、足す物の無い組み直しは同じ組になる（設定が効くのは追加プラグインの有効・無効だけ）
+	if len(bundles) == 0 && !e.withAdded {
+		return nil, nil
+	}
 	off, err := e.offFor(bundles, settings, alsoOff)
 	if err != nil {
 		return nil, err
@@ -554,6 +559,7 @@ func (e *Engine) UseFor(bundles []*plugin.Bundle, settings json.RawMessage, also
 	e.aiCatalog = used.AI
 	e.disabled = used.Disabled
 	e.warned = used.Warned
+	e.withAdded = len(bundles) > 0
 	return ids, nil
 }
 
