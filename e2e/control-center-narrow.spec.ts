@@ -199,3 +199,27 @@ test("長いプロジェクト名でも操作を帯の中に残す", async ({ pa
   await expect(button(page, "ストーリーマップ")).toBeInViewport({ ratio: 1 })
   expect(await board.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
 })
+
+test("画面のあらましで参加者と下枠のボタンを指す間だけ開く", async ({ page }) => {
+  await joinInNewWorkroom(page, { name: "sub6_work", bird: "@matomezu/base:bird-kind-inko" })
+  await button(page, "メニュー").click()
+  await button(page, "matomezu ヘルプセンター").click()
+  const overview = page.getByRole("listitem").filter({ hasText: "画面のあらまし" })
+  await overview.getByRole("button", { name: "始める" }).click()
+  const tour = page.getByRole("dialog", { name: "ツアー" })
+  let previous = 1
+  for (const at of [1, 2, 3, 4, 5, 6, 7, 8, 7]) {
+    if (at > 1) await page.keyboard.press(at < previous ? "ArrowLeft" : "ArrowRight")
+    previous = at
+    await expect(tour.getByText(`${at} / 12`)).toBeVisible()
+    await expect(page.locator("dialog[data-cutout]:not([data-settling])")).toBeVisible()
+    if (at === 6) await expect(page.locator('[data-mode="people"]:visible')).toBeVisible()
+    if (at >= 7) {
+      await expect(page.locator("[data-workroom-panel]:visible button[aria-expanded]").first()).toHaveAttribute(
+        "aria-expanded",
+        String(at === 8),
+      )
+      await expect(tour.getByText("（指す物は今の画面に出ていません）")).toHaveCount(0)
+    }
+  }
+})
