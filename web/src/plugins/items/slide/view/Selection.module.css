@@ -157,3 +157,30 @@
   pointer-events: auto;
   touch-action: none;
 }
+.curveGrip {
+  position: absolute;
+  box-sizing: border-box;
+  width: calc(8px / var(--paper-zoom));
+  height: calc(8px / var(--paper-zoom));
+  margin: calc(-4px / var(--paper-zoom)) 0 0 calc(-4px / var(--paper-zoom));
+  border: calc(1.5px / var(--paper-zoom)) solid var(--skin-accent);
+  background: var(--skin-surface-raised);
+  cursor: crosshair;
+  pointer-events: auto;
+  touch-action: none;
+}
+.removePoint {
+  position: absolute;
+  width: calc(16px / var(--paper-zoom));
+  height: calc(16px / var(--paper-zoom));
+  margin: 0;
+  padding: 0;
+  border: calc(1.5px / var(--paper-zoom)) solid var(--skin-accent);
+  border-radius: 50%;
+  background: var(--skin-surface-raised);
+  color: var(--skin-accent);
+  font-size: calc(12px / var(--paper-zoom));
+  line-height: 1;
+  pointer-events: auto;
+  cursor: pointer;
+}

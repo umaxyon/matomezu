@@ -4,6 +4,7 @@ import { styleFieldsOf } from "../../../../web/src/plugins/items/slide/item-rule
 import { changedBox } from "../../../../web/src/plugins/items/slide/props"
 import {
   CALLOUT,
+  CURVE,
   ELLIPSE,
   FREE_LINE,
   RECTANGLE,
@@ -19,6 +20,7 @@ test("文字枠は文字色と箱（塗り・枠の色・枠の太さ・外形�
   expect(fieldsOf(TEXT_FRAME.id)).toEqual(["text-color", "box-fill", "box-outline", "box-outline-width", "box-form"])
   expect(fieldsOf(CALLOUT.id)).toEqual(["text-color", "fill", "outline", "outline-width", "form", "tail-fixed"])
   expect(fieldsOf(FREE_LINE.id)).toEqual(["color", "width", "dashed"])
+  expect(fieldsOf(CURVE.id)).toEqual(["color", "width", "dashed", "arrow", "fill", "join"])
   expect(fieldsOf(STRAIGHT_LINE.id)).toEqual(["color", "width", "dashed", "arrow"])
   expect(fieldsOf(ELLIPSE.id)).toEqual(["fill", "outline", "outline-width"])
   expect(fieldsOf(RECTANGLE.id)).toEqual(["fill", "outline", "outline-width"])

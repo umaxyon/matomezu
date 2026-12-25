@@ -400,18 +400,10 @@ export const SLIDE_UPDATE = kit.defineAction({
   argsShapeFor: (_, catalog) => shapePropsArgsShape(catalog),
   permissionScope: { item: "item" },
   run: (page, args, ctx) => {
-    const next = change(
-      ctx.catalog,
-      page,
-      args.item,
-      s =>
-        // 項目を変えたあとの整え（字の置き場を切り替えても、描いた所と大きさを保つなど。base の slideSettled）
-        slideSettled(
-          ctx.catalog,
-          { ...s, props: mergedProps(s.props, args.props) } as PlacedShape,
-          s as PlacedShape,
-        ) as Shape,
-    )
+    const next = change(ctx.catalog, page, args.item, s => {
+      const props = mergedProps(s.props, args.props)
+      return slideSettled(ctx.catalog, { ...s, props } as PlacedShape, s as PlacedShape) as Shape
+    })
     return "declined" in next ? next : { next, result: {} }
   },
 })
