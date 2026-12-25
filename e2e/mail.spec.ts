@@ -444,6 +444,45 @@ test("受信トレイは 30 通ずつ出し、下の帯で古い方・新しい�
   await expect(pane.getByRole("button", { name: "古い郵便" })).toBeDisabled()
 })
 
+test("受信トレイは、選んでいる郵便が新しい郵便に押されて範囲の外へ出ても、先頭の範囲のまま新しい郵便を見せる。タブを押し直しても、ほかの画面から戻っても先頭の範囲を出し、しおりで開けばその郵便の範囲を出す", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  await page.bringToFront()
+  const send = async (from: number, to: number) => {
+    for (let n = from; n <= to; n++)
+      await aiPerform(page, { action: "@matomezu/base:mail-send", args: { from: "a", title: `行${n}` } })
+  }
+  const tile = (name: string) => page.getByRole("button", { name, exact: true }).filter({ visible: true }).first()
+  const pane = visibleMailboxPane(page)
+  const listed = pane.getByRole("listitem")
+  const newestShown = async () => {
+    await expect(pane.getByText("1–30 / 34")).toBeVisible()
+    await expect(listed.first()).toContainText("行34")
+  }
+  await send(1, 4)
+  await tile("郵便箱").click()
+  await listed.first().getByRole("button").click()
+  await expect(pane.locator("article").getByRole("heading", { name: "行4" })).toBeVisible()
+  // 選んだ行4 が 31 通目になる
+  await send(5, 34)
+  await newestShown()
+  await expect(pane.locator("article").getByRole("heading", { name: "行4" })).toBeVisible()
+  await pane.getByRole("tab", { name: /^AI/ }).click()
+  await newestShown()
+  await tile("プロジェクト").click()
+  await expect(pane).toHaveCount(0)
+  await tile("郵便箱").click()
+  await newestShown()
+  // 郵便箱を出していない所からしおり（古い順）で開くと、その郵便の範囲を出す
+  await tile("プロジェクト").click()
+  await expect(pane).toHaveCount(0)
+  await page.getByRole("button", { name: "行1", exact: true }).filter({ visible: true }).first().click()
+  await expect(pane.locator("article").getByRole("heading", { name: "行1" })).toBeVisible()
+  await expect(pane.getByText("31–34 / 34")).toBeVisible()
+})
+
 test("コントロールセンターの郵便箱は、下のワークルームの枠との間を空けて止まり、受信トレイの下の帯が見える。帯の題と何通目までかの数は字として選ばせない", async ({
   page,
 }) => {
