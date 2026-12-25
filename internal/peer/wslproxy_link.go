@@ -114,7 +114,7 @@ type WSLProxyLink struct {
 	wmu sync.Mutex // stdin に書く鍵
 
 	mu       sync.Mutex
-	found    map[string]Sighting
+	found    foundHosts
 	state    WSLProxyState
 	addrs    []string                  // Windows の待ち受けアドレスの番地（running のときだけ）
 	ln       *wslListener              // 待ち始める頼みを送ってからの専用の受け口（待っていなければ nil）
@@ -154,7 +154,7 @@ func StartWSLProxy(o WSLProxyOptions) (*WSLProxyLink, error) {
 	}
 	ctx, stop := context.WithCancel(context.Background())
 	l := &WSLProxyLink{stdin: proc.Stdin, loopback: o.Loopback, onChange: o.OnChange, onState: o.OnState, onScreen: o.OnScreen,
-		found: map[string]Sighting{}, asks: map[int]chan wslFromProxy{}, state: WSLProxyStarting, stop: stop, kill: proc.Kill, ended: make(chan struct{})}
+		found: foundHosts{}, asks: map[int]chan wslFromProxy{}, state: WSLProxyStarting, stop: stop, kill: proc.Kill, ended: make(chan struct{})}
 	if err := l.send(WSLProxyStart{V: WSLProxyVersion, Discover: o.Discover, Loopback: o.Loopback}); err != nil {
 		l.Close()
 		return nil, err
@@ -567,7 +567,7 @@ func (l *WSLProxyLink) sighted(seen *wslSeen) {
 	if gone {
 		delete(l.found, s.HostID)
 	} else {
-		l.found[s.HostID] = s
+		l.found.put(s)
 	}
 	l.mu.Unlock()
 	if l.onChange != nil {
@@ -585,7 +585,7 @@ func (l *WSLProxyLink) Query() { _ = l.send(wslToProxy{Query: true}) }
 func (l *WSLProxyLink) Found() []Sighting {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return liveSightings(l.found)
+	return l.found.live()
 }
 
 // Close は、WSLプロキシを終わらせ（標準入力を閉じ、wslEndWait のあいだに終わらなければ Kill する）、専用の受け口を閉じ、待っている頼みに ErrWSLProxyClosed を返す。待たない
