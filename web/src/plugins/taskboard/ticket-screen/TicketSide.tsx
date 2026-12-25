@@ -57,6 +57,7 @@ export function BodyPanes({
   body,
   mode,
   maximized,
+  covered,
   canEdit,
   onMode,
   onMaximize,
@@ -67,6 +68,7 @@ export function BodyPanes({
   body: string
   mode: TicketScreenState["mode"]
   maximized: boolean
+  covered: boolean // 上にクエスチョンの枠が重なっている（隠れた本文に伝言を付けさせない）
   canEdit: boolean
   onMode: (mode: TicketScreenState["mode"]) => void
   onMaximize: () => void
@@ -74,7 +76,7 @@ export function BodyPanes({
   onBody: (body: string) => void
 }) {
   const t = useMessages(kit)
-  const scroll = useAnchorsScroll(kit.name("ticket-body"))
+  const scroll = useAnchorsScroll(covered ? undefined : kit.name("ticket-body"))
   const [composing, setComposing] = useState<string | null>(null) // 変換中の字（変換が決まるまで送らない）
   const document = useMarkdownDocument(body, ticket)
   // 本文の文中のチケットの番号は、今あるチケットのときだけリンクにする（原文は変えない）
