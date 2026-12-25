@@ -607,6 +607,13 @@ export const UNKNOWN_BROWSER_LAYOUT = defineLayout({
   menus: {},
 })
 
+// 同じブラウザのビジターの窓が多すぎて、つながるのを待つ間の UI マッピング: 根にその案内だけを置く
+export const TOO_MANY_WINDOWS_LAYOUT = defineLayout({
+  id: "too-many-windows",
+  slots: { root: ["@matomezu/base:too-many-windows"] },
+  menus: {},
+})
+
 // 裏窓（AI に頼まれてページを描くために常駐が見えない形で起こしたブラウザの窓）の UI マッピング: 画面の UI マッピング placed の根を、ページの字の字体の並びと、描くページだけにする。
 // 押す人がいないので、ページのメニューの共通の行は置かない（描くページから届かなくなった物は、画面の入口が落とす。ui/layout の onlyOpened）
 export function drawPageLayout(placed: LayoutDef): LayoutDef {

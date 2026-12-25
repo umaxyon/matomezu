@@ -1218,6 +1218,9 @@ export const KO_BASE = {
   "@matomezu/base:Could not redo": "다시 실행하지 못했습니다",
   '@matomezu/base:{reason}: "{name}"': '{reason}: "{name}"',
   "@matomezu/base:How to open matomezu": "matomezu 여는 방법",
+  "@matomezu/base:Too many windows are open": "열려 있는 창이 너무 많습니다",
+  "@matomezu/base:Close another window in this browser, and matomezu opens here":
+    "이 브라우저의 다른 창을 닫으면 여기에 matomezu가 열립니다",
   "@matomezu/base:Ask your AI to “run {command}”, or run it in a terminal":
     "AI에게 “{command} 실행”을 요청하거나 터미널에서 실행",
   "@matomezu/base:Type the code shown on the screen of the machine running matomezu (Settings › Network › Open on another machine)":

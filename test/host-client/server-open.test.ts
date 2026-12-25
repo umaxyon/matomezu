@@ -5,7 +5,7 @@ import { rawBooksOf } from "../../web/src/core/folders-unreadable"
 import type { Unfinished } from "../../web/src/core/unfinished"
 import type { HostClient, Loaded } from "../../web/src/host-client/client"
 import { openClient } from "../../web/src/host-client/open"
-import { NoServer, serverClient } from "../../web/src/host-client/server"
+import { NoServer, serverClient, TOO_MANY_WINDOWS_RETRY_MS, TooManyWindows } from "../../web/src/host-client/server"
 import { SAMPLE_BOOKS } from "../sample-books"
 import { connected, dataOf, fakeServer } from "./fake-server"
 
@@ -47,6 +47,25 @@ test("常駐が答えない間、openClient は画面に何も描かずに読み
   expect(calls).toBe(2)
   expect(opened).toEqual({ state: "opened", client: host, loaded })
   expect(document.body.innerHTML).toBe(before)
+})
+
+test("同じブラウザのビジターの窓が多すぎると知らされたら、つながりを閉じ、常駐を読まずに TooManyWindows になる", async () => {
+  const s = fakeServer()
+  const loading = s.host.load()
+  s.emit("too-many-windows", {})
+  await expect(loading).rejects.toBeInstanceOf(TooManyWindows)
+  expect(s.closed()).toBe(1)
+  expect(s.dataUrls()).toEqual([])
+})
+
+test("開いている窓がつなぎ直しで多すぎると知らされたら、間をあけてつなぎ直す", async () => {
+  const s = fakeServer()
+  await connected(s)
+  const before = s.opened()
+  s.emit("too-many-windows", {})
+  expect(s.opened()).toBe(before)
+  s.tick(TOO_MANY_WINDOWS_RETRY_MS)
+  expect(s.opened()).toBe(before + 1)
 })
 
 test("常駐がこのブラウザを知らない（E402）なら、openClient は読まずに unknown-browser を返し、画面には何も描かない", async () => {

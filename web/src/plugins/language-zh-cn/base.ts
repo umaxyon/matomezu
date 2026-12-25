@@ -1147,6 +1147,9 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Could not redo": "无法重做",
   '@matomezu/base:{reason}: "{name}"': "{reason}：“{name}”",
   "@matomezu/base:How to open matomezu": "打开 matomezu 的方法",
+  "@matomezu/base:Too many windows are open": "打开的窗口太多",
+  "@matomezu/base:Close another window in this browser, and matomezu opens here":
+    "关闭此浏览器中的其他窗口后，matomezu 就会在这里打开",
   "@matomezu/base:Ask your AI to “run {command}”, or run it in a terminal": "请让 AI“运行 {command}”，或在终端中运行",
   "@matomezu/base:Type the code shown on the screen of the machine running matomezu (Settings › Network › Open on another machine)":
     "输入运行 matomezu 的机器界面上显示的代码（设置 › 网络 › 在其他机器上打开）",

@@ -1145,6 +1145,9 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Could not redo": "無法重做",
   '@matomezu/base:{reason}: "{name}"': "{reason}：「{name}」",
   "@matomezu/base:How to open matomezu": "開啟 matomezu 的方式",
+  "@matomezu/base:Too many windows are open": "開啟的視窗太多",
+  "@matomezu/base:Close another window in this browser, and matomezu opens here":
+    "關閉此瀏覽器中的其他視窗後，matomezu 就會在這裡開啟",
   "@matomezu/base:Ask your AI to “run {command}”, or run it in a terminal":
     "請 AI 「執行 {command}」，或在終端機中執行",
   "@matomezu/base:Type the code shown on the screen of the machine running matomezu (Settings › Network › Open on another machine)":
