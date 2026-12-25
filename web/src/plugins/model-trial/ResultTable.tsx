@@ -3,6 +3,7 @@
 import { Fragment } from "react"
 import { useMessages, useSettings } from "../../plugin-api/ui"
 import { dateTimeText } from "../base"
+import { useScreenRegionRef } from "../base/ui"
 import { markOf, pointsOf, scoreOf, verdictOf } from "./grade"
 import { ItemRow } from "./ItemRow"
 import { ITEM_RULES, TRIAL_ITEMS } from "./items"
@@ -28,7 +29,7 @@ export function ResultTable({
   const t = useMessages(kit)
   const { lang } = useSettings()
   return (
-    <div className={styles.scroll}>
+    <div ref={useScreenRegionRef(kit.name("trial-results"))} className={styles.scroll}>
       <table className={styles.table}>
         <thead>
           <tr>

@@ -557,6 +557,7 @@ export {
   type BookOpenChoiceOptions,
   type BookShower,
   ControlCenterMaximizeScope,
+  HiddenPaneScope,
   SCREEN_FOOTER,
   type ScreenSplit,
   useBookOpenChoice,
