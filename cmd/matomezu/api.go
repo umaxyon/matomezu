@@ -23,11 +23,86 @@ import (
 // reconnect でつなぎ方を取り直して（止まっていれば立て直して）1 度だけやり直す
 type httpAPI struct {
 	mu        sync.Mutex
-	s         *home.Server
+	s         *home.Server // まだつながっていなければ nil
 	reconnect func() (*home.Server, error)
-	toldOther bool // 常駐の版がこの MCP と違うと、AI にもう知らせたか
+	opening   *opening // begin が裏で始めたつなぎ（始めていないか、結果を受け取ったら nil）
+	// notes は、初めてつながった常駐 s について AI に知らせる文（空の物は知らせない。nil なら無い）
+	notes     func(s *home.Server) []string
+	untold    []string // notes の答えのうち、AI にまだ添えていない物（初めの答えに添える）
+	toldOther bool     // 常駐の版の違いを、AI にもう知らせたか
+	// counterpartNote は、相手の OS の常駐 s の版が違うとき、古い方の OS で update するようにという知らせ（当たらなければ空。nil なら見ない）
+	counterpartNote func(s *home.Server) string
+	versionSeen     *home.Server // 版の違いをもう見た常駐（つなぎ直すまで見直さない）
 	// titled は、常駐が見出しで返した作業名を、変わったら書く物（nil なら書かない。newTitleWriter）
 	titled *titleWriter
+}
+
+// opening は、裏で始めた常駐へのつなぎ。done が閉じたら s と err が決まっている
+type opening struct {
+	done chan struct{}
+	s    *home.Server
+	err  error
+}
+
+// begin は、常駐へのつなぎ（止まっていれば立てる）を裏で始める。AI のプログラムは MCP の初めの答えを短い間しか待たないので、MCP は常駐を待たずに答え始め、常駐を呼ぶときに待つ
+func (a *httpAPI) begin() {
+	o := &opening{done: make(chan struct{})}
+	a.opening = o
+	go func() {
+		defer close(o.done)
+		o.s, o.err = a.reconnect()
+	}()
+}
+
+// settle は、裏で始めたつなぎが途中なら、済むのを待つ（古い常駐を止めて立て直す途中でプロセスを終えると、常駐が止まったまま残る）
+func (a *httpAPI) settle() {
+	if a.opening != nil {
+		<-a.opening.done
+	}
+}
+
+// connect は、まだつながっていなければ、常駐のつなぎ方を得る。裏で始めたつなぎが途中なら、それを待って結果を使う。
+// 呼ばれる前に失敗し終えていれば、そのあとで立てるようになったかもしれないので、やり直す
+func (a *httpAPI) connect() error {
+	if a.s != nil {
+		return nil
+	}
+	if o := a.opening; o != nil {
+		waited := !o.finished()
+		<-o.done
+		a.opening = nil
+		if o.err == nil || waited {
+			return a.connected(o.s, o.err)
+		}
+	}
+	return a.connected(a.reconnect())
+}
+
+// finished は、裏で始めたつなぎが済んだか
+func (o *opening) finished() bool {
+	select {
+	case <-o.done:
+		return true
+	default:
+		return false
+	}
+}
+
+// connected は、初めてのつなぎの結果 s・err を受け取る
+func (a *httpAPI) connected(s *home.Server, err error) error {
+	if err != nil {
+		return notConnected(err)
+	}
+	a.s = s
+	if a.notes != nil {
+		a.untold = a.notes(s)
+	}
+	return nil
+}
+
+// notConnected は、常駐につなげなかった訳 err に、AI が次にする事を足す
+func notConnected(err error) error {
+	return fmt.Errorf("%w. This conversation stays connected to matomezu: if the tool fails again when you call it again, tell the user why", err)
 }
 
 // titleWriter は、常駐が返した作業名を、変わったときだけ、ADE のワークスペースの表示名に書く（書くのは遅いので、1 つの goroutine で、最後に受けた名前だけを順に書く）
@@ -93,11 +168,17 @@ func (a *httpAPI) Post(path string, body any, header http.Header) (json.RawMessa
 func (a *httpAPI) do(method, path string, body []byte, header http.Header) (json.RawMessage, http.Header, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if path == aiwire.RefusedPath && a.s == nil && (a.opening == nil || !a.opening.finished() || a.opening.err != nil) { // MCP の中で断った知らせのためには、常駐を待たず、立てもしない
+		return nil, nil, errors.New("the matomezu server is not connected yet")
+	}
+	if err := a.connect(); err != nil {
+		return nil, nil, err
+	}
 	out, reply, stale, err := send(a.s, method, path, body, header)
 	if stale && path != aiwire.RefusedPath { // MCP の中で断った知らせのためには、常駐を立て直さない
 		s, rerr := a.reconnect()
 		if rerr != nil {
-			return nil, nil, errors.Join(err, rerr)
+			return nil, nil, errors.Join(err, notConnected(rerr))
 		}
 		a.s = s
 		out, reply, _, err = send(a.s, method, path, body, header)
@@ -105,13 +186,33 @@ func (a *httpAPI) do(method, path string, body []byte, header http.Header) (json
 	if err == nil {
 		a.titled.saw(reply)
 	}
-	if err == nil && !a.toldOther {
-		if note := otherVersionNote(a.s.Version); note != "" {
+	if err == nil && !a.toldOther && a.versionSeen != a.s {
+		a.versionSeen = a.s
+		if note := a.versionDiffers(); note != "" {
 			a.toldOther = true
 			reply = withNotice(reply, note)
 		}
 	}
+	if err == nil {
+		for _, note := range a.untold {
+			if note != "" {
+				reply = withNotice(reply, note)
+			}
+		}
+		a.untold = nil
+	}
 	return out, reply, err
+}
+
+// versionDiffers は、つながっている常駐の版の違いを AI に知らせる文（無ければ空）。
+// 相手の OS の常駐と違うときは update の案内だけにする（入っている版が古ければ、会話を開き直しても直らない）
+func (a *httpAPI) versionDiffers() string {
+	if a.counterpartNote != nil {
+		if note := a.counterpartNote(a.s); note != "" {
+			return note
+		}
+	}
+	return otherVersionNote(a.s.Version)
 }
 
 // otherVersionNote は、常駐の版 running がこの matomezu と違うときに AI に 1 度だけ添える文（開発の版どうしは比べない）
