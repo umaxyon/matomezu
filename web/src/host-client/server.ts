@@ -414,7 +414,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     net.reload(carry(notice))
   }
   // 利用者が窓を離れるときも運ぶ（matomezu が読み直すときは、もう運んだので運ばない）。窓を閉じたときのために、
-  // まだ送り届けていない最初のアクションバルクを、窓が閉じても届くように送る（運んだ物と重なっても、常駐は同じ番号の物を二度行わない）
+  // まだ送り届けていないアクションバルクをまとめて、窓が閉じても届くように送る（運んだ物と重なっても、常駐は同じ番号の物を二度行わない）
   net.onLeave(() => {
     queue.sendOnLeave()
     return reloading ? undefined : carry()
