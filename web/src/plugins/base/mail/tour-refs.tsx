@@ -21,7 +21,7 @@ import { useInboxRows, useMailbox } from "./hooks"
 import { FIRST_TAB, isOutboxTab, type MailboxTab, OUTBOX_LETTER_TAB } from "./inbox"
 import { INBOX_AI, INBOX_USER } from "./inbox-section"
 import type { Mail } from "./mail"
-import { MAILBOX_PICKED, MAILBOX_TAB } from "./states"
+import { MAILBOX_PICKED, MAILBOX_REVEAL, MAILBOX_TAB } from "./states"
 import {
   INBOX_AI_TAB_LANDMARK,
   INBOX_LIST_LANDMARK,
@@ -71,24 +71,35 @@ function useTourMails(): TourMails {
 }
 
 // 郵便箱の画面の ref: whole は画面の根（どのランドマークの準備も、いつも描かれているここに結ぶ）、tabs はタブの並び、tab は区分 section のタブ（on は、それを開いているか）、
-// list は一覧を包む箱、opened は右の郵便、write は［書く］。rows は今のタブの受信トレイの行（送信箱のタブでは空）、check は郵便 id だけをチェックし、戻す関数を返す
-export function useMailTourRefs(rows: readonly Mail[], check: (id: string) => () => void) {
+// list は一覧を包む箱、opened は右の郵便、write は［書く］。rows は今のタブの受信トレイの行（送信箱のタブでは空）、check は郵便 id だけをチェックし、戻す関数を返す。
+// showBefore は、一覧を、郵便 id を見せる前の範囲に戻す
+export function useMailTourRefs(
+  rows: readonly Mail[],
+  check: (id: string) => () => void,
+  showBefore: (id: string) => void,
+) {
   const made = useTourMails()
   const readPicked = useReadPluginState(kit, MAILBOX_PICKED)
   const setPicked = useSetPluginState(kit, MAILBOX_PICKED)
   const resetPicked = useResetPluginState(kit, MAILBOX_PICKED)
+  const setReveal = useSetPluginState(kit, MAILBOX_REVEAL)
   const readTab = useReadPluginState(kit, MAILBOX_TAB)
   const setTab = useSetPluginState(kit, MAILBOX_TAB)
   const firstTabRows = useInboxRows(FIRST_TAB)
   const showTab = (tab: MailboxTab) => () => putForLandmark(() => readTab(), setTab, tab)
-  const pick = (id: string | undefined) =>
-    id === undefined
-      ? () => {}
-      : putForLandmark<string | typeof NO_STATE>(
-          () => readPicked(),
-          v => (v === NO_STATE ? resetPicked() : setPicked(v)),
-          id,
-        )
+  const pick = (id: string | undefined) => {
+    if (id === undefined || readPicked() === id) return () => {}
+    const unpick = putForLandmark<string | typeof NO_STATE>(
+      () => readPicked(),
+      v => (v === NO_STATE ? resetPicked() : setPicked(v)),
+      id,
+    )
+    setReveal(id)
+    return () => {
+      unpick()
+      showBefore(id)
+    }
+  }
   // タブ tab にして、その中の郵便（レター）id を選ぶ（id が無ければタブだけ）
   const showMail = (tab: MailboxTab, id: string | undefined) => () => {
     const back = showTab(tab)()
