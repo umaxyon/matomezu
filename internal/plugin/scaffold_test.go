@@ -22,7 +22,7 @@ func TestScaffoldWritesProjectWithIDAndAPIVersion(t *testing.T) {
 		t.Fatalf("written %v, want %v", written, want)
 	}
 	// 書いた matomezu.json は、ホストがそのまま読める
-	m, err := readManifest(dir)
+	m, err := readManifest(dir, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
