@@ -75,7 +75,7 @@ func (h desktopHooks) input(event string, in grokdesktop.Input) hookInput {
 	}
 }
 
-// talkSuffix は、利用者の会話（話しかけられたか、記録を読んで引き継ぎを見終えた会話）の印のファイルの名前の終わり（サブエージェントの親の会話を、ターンの id と見分ける）
+// talkSuffix は、利用者の会話（話しかけられたか、引き継ぎを見終えた会話）の印のファイルの名前の終わり（サブエージェントの親の会話を、ターンの id と見分ける）
 const talkSuffix = ".talk"
 
 func (h desktopHooks) remember(session string) {
@@ -104,14 +104,25 @@ func (h desktopHooks) movingFile(session string) string {
 	return filepath.Join(h.held, name+movingSuffix)
 }
 
-// noteMoving は、会話が作業フォルダを移すツールを使う前なら、行き先を書き留める
+// noteMoving は、会話が作業フォルダを移すツールを使う前なら、行き先を書き留める。移らずにほかのツールを使っていれば、書き留めを消す
 func (h desktopHooks) noteMoving(in grokdesktop.Input) {
 	file, to := h.movingFile(in.ConversationID), in.MovesTo()
-	if file == "" || to == "" || in.ParentOfTool(h.known) != "" {
+	if file == "" || in.ParentOfTool(h.known) != "" {
+		return
+	}
+	if to == "" {
+		if m, ok := readMoving(file); ok && m.Stayed(time.Now()) {
+			_ = os.Remove(file)
+		}
 		return
 	}
 	body, _ := json.Marshal(grokdesktop.Moving{From: in.ConversationID, To: to, At: time.Now()})
 	_ = os.WriteFile(file, body, 0o600)
+}
+
+func readMoving(file string) (m grokdesktop.Moving, ok bool) {
+	body, err := os.ReadFile(file)
+	return m, err == nil && json.Unmarshal(body, &m) == nil
 }
 
 func (h desktopHooks) movings() (movings []grokdesktop.Moving) {
@@ -120,8 +131,7 @@ func (h desktopHooks) movings() (movings []grokdesktop.Moving) {
 	}
 	files, _ := filepath.Glob(filepath.Join(h.held, "*"+movingSuffix))
 	for _, file := range files {
-		var m grokdesktop.Moving
-		if body, err := os.ReadFile(file); err == nil && json.Unmarshal(body, &m) == nil {
+		if m, ok := readMoving(file); ok {
 			movings = append(movings, m)
 		}
 	}
@@ -151,6 +161,7 @@ func (h desktopHooks) carryNamed(in grokdesktop.Input) {
 	_ = os.Remove(h.movingFile(from))
 	h.hold(session, split.Joined)
 	h.hold(session, split.ForAI)
+	// 前の会話の watch は、会話と一緒に必ず閉じる。常駐は切れて間もない間は伝えないので（watchDue）、短いターンでも伝わるよう、訊かずに伝える
 	if split.JoinedState == aiwire.JoinedHeld && split.Joined != "" {
 		h.hold(session, watchText())
 	}
@@ -160,7 +171,7 @@ func (h desktopHooks) carryNamed(in grokdesktop.Input) {
 const linksSuffix = ".links"
 
 // carryByLinks は、carryNamed で移せなかった会話のための道: 利用者がまだ話しかけていない会話（作業フォルダを移すと、アプリは会話を新しい id で作り直して続ける）なら、
-// 記録にある join の link を常駐に知らせて、前の会話の参加者を移させる。前の会話の watch はすぐには閉じないので、移るまでフックのたびに頼む（link は書き留めて、記録は読み直さない）
+// 記録にある join の link を常駐に知らせて、前の会話の参加者を移させる。前の会話の watch はすぐには閉じないので、移るまでフックのたびに頼む（link は書き留めて、記録は読み直さない）。
 // アプリは記録のファイルを、作り直した会話の最初のターンの終わりに初めて作るので、そのターンでは効かない
 func (h desktopHooks) carryByLinks(in grokdesktop.Input) {
 	session := in.ConversationID

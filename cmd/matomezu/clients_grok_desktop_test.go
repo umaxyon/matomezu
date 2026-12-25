@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/alecthomas/kong"
 	grokdesktop "github.com/umaxyon/matomezu/clients/grok/desktop"
@@ -318,6 +319,15 @@ func TestDesktopMoveNamesTheConversationItLeft(t *testing.T) {
 	h.preTool(in("AFTER", ""))
 	if len(asked) != 2 {
 		t.Errorf("carried though the user went on in the old conversation: %v", asked)
+	}
+	stayed, _ := json.Marshal(grokdesktop.Moving{From: "OLD", To: `C:\wk\new`, At: time.Now().Add(-time.Minute)})
+	if err := os.WriteFile(h.movingFile("OLD"), stayed, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h.preTool(grokdesktop.Input{ConversationID: "OLD", ToolName: "Shell"})
+	h.preTool(in("AFTER", ""))
+	if len(asked) != 2 {
+		t.Errorf("carried though the old conversation went on: %v", asked)
 	}
 }
 
