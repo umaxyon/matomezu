@@ -159,6 +159,7 @@ type Hub struct {
 	clients                map[string]*client                    // 窓（window.go）
 	conns                  map[string]*conn                      // 画面とのつながりの全部（窓のつながりも）。知らせと中身を持つ物はこちらで見る
 	visitorAssets          map[string]bool                       // ビジターに見せてよいと分かったアセットの id（visitor.go。見せない物を決め直すか、隠しページかが変わると忘れる）
+	visitorAssetsChanges   int64                                 // visitorAssets を最後に数えたときの、置き場所に書いた行の数（store.Changes。visitor.go）
 	visitorHanded          map[string]bool                       // ビジターの窓に渡したページとフォルダの行の id（visitor.go。見せない所へ移るか消えたときだけ、消した知らせを送る。窓ごとでなく、ビジターの窓が 1 つも無くなると捨てる）
 	visitorHidden          map[string]bool                       // ビジターの窓に見せない書庫の id（visitor.go。一番上のフォルダの行かプラグインが変わると決め直す。決められなければ nil）
 	visitorAnnotationKinds map[string]bool                       // ビジターの窓に見せるアノテーションの種類の id（visitor.go。同じ）
