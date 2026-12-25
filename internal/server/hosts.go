@@ -79,7 +79,7 @@ type hostEntrance struct {
 	srv          *http.Server
 	handler      http.Handler // srv が答える口（hostsHandler）。こちらが張ったリバース接続の上でも同じ物で答える
 	ln           net.Listener // srv が受けている所
-	conns        *connLimit   // srv がつないでいる接続の数
+	conns        *connLimit   // srv がつないでいる接続（数の上限を守る）
 	status       HostStatus
 	kick         chan struct{}
 	done         chan struct{}     // CloseHostEntrance が閉じる（開け閉めの goroutine を止める）
