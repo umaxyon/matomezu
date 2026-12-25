@@ -683,7 +683,7 @@ func TestSearchAnswersOneLinePerMatch(t *testing.T) {
 
 // search の query は、文字なら空白で分け、並びならそのまま 1 語ずつ探す。言葉の数が合わなければ、常駐を呼ばずに断る
 func TestSearchTakesAStringOrAList(t *testing.T) {
-	const refused = "query takes 1 to 10 words (a string is split at spaces; give a list to keep a phrase as one word)"
+	const refused = "bad-args: query takes 1 to 10 words (a string is split at spaces; give a list to keep a phrase as one word)"
 	for _, c := range []struct{ query, want, refusal string }{
 		{`"a b"`, "term=a&term=b", ""},
 		{`"a\u3000b"`, "term=a&term=b", ""},
