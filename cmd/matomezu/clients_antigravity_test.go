@@ -590,6 +590,18 @@ func TestAgyRefreshRunnerCompacts(t *testing.T) {
 	}
 }
 
+// 同じ会話の頼みをしている間に届いた頼みは、始めずに失敗と知らせる
+func TestAgyRefreshRunnerBusy(t *testing.T) {
+	r := newAgyRefreshRunner(agyhub.Client{Address: "127.0.0.1:1"}, nil, t.TempDir())
+	var acks []string
+	r.ack = func(_ *home.Server, session, mode, result string) { acks = append(acks, session+":"+mode+":"+result) }
+	r.inFlight["c1"] = true
+	r.handle(t.Context(), nil, aiwire.WatchRefresh{Session: "c1", Mode: aiwire.RefreshClear, Text: "x"})
+	if !slices.Equal(acks, []string{"c1:clear:failed"}) {
+		t.Fatalf("acks = %v", acks)
+	}
+}
+
 // サイドカーの agyRefreshRunner は失敗時に鍵を漏らさずログを残し、refresh-ack（failed）を送る
 func TestAgyRefreshRunnerFailureAcksAndLogs(t *testing.T) {
 	homeDir := t.TempDir()

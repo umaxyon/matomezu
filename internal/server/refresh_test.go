@@ -807,6 +807,10 @@ func TestWatchCompact(t *testing.T) {
 			select {
 			case ev := <-events:
 				if ev.name == name && strings.Contains(ev.data, has) {
+					var out aiwire.WakeOut
+					if name == "wake" && json.Unmarshal([]byte(ev.data), &out) == nil {
+						hub.AckWake(out.Line, out.ID, aiwire.WakeDelivered, time.Now())
+					}
 					return
 				}
 				if ev.name == "wake" {
@@ -850,10 +854,19 @@ func TestWatchCompact(t *testing.T) {
 	if !held() {
 		t.Fatal("wakes are not held while compacting")
 	}
-	call(t, "POST", s.URL+"/api/ai/compacted", `{"sessionId":"SA"}`, nil)
-	if held() {
-		t.Fatal("wakes are held after the compaction")
+	hub.mu.Lock()
+	hub.enqueueWake(wakeItem{participant: a, kind: wakeMessage, line: "held while compacting"})
+	hub.signalWakes(a)
+	hub.mu.Unlock()
+	select {
+	case ev := <-events:
+		if ev.name == "wake" {
+			t.Fatalf("wake while compacting = %+v", ev)
+		}
+	case <-time.After(200 * time.Millisecond):
 	}
+	call(t, "POST", s.URL+"/api/ai/compacted", `{"sessionId":"SA"}`, nil)
+	next("wake", "held while compacting")
 	if out := turnEnd(); strings.Contains(out, "could not be compacted") {
 		t.Fatalf("turn end after the compaction = %s", out)
 	}
