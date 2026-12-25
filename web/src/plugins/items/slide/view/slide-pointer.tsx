@@ -2,7 +2,7 @@
 // 押す・動かす・離すで、選ぶ・動かす・つまみで変える・回す・なぞって置く・ドラッグ枠で選ぶ（useSlidePointer）。
 // ドラッグの途中の様子（動かした量・つまみで変えた枠・なぞった点・ドラッグ枠）はフックが持ち、離したときに 1 回だけコマンドを呼ぶ（元に戻すのも 1 回）。
 // 置いたばかりの字を書くアイテム（文字枠・吹き出し）が選ばれたら、そのまま文字を書く
-import { type PointerEvent, type RefObject, useEffect, useRef, useState } from "react"
+import { type PointerEvent, type RefObject, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import {
   type ItemId,
   type ItemPage,
@@ -17,7 +17,25 @@ import { isEditable, useActions, useCommand, useCoreCatalog, useToPaper } from "
 import { NO_FIGURE, PLACE_OFFSET, slideFigureOf } from "../../../base"
 import { modPressed, usePlacesOnRelease } from "../../../base/ui"
 import { initialScaleOf } from "../actions"
-import { SLIDE_MOVE_TO, SLIDE_PUT, SLIDE_RESHAPE, SLIDE_SET } from "../commands"
+import { SLIDE_CURVE_FINISH, SLIDE_MOVE_TO, SLIDE_PUT, SLIDE_RESHAPE, SLIDE_SET } from "../commands"
+import {
+  addedCurvePoint,
+  curveJoinOf,
+  curvePointsOf,
+  fittedCurve,
+  movedCurveHandle,
+  type PenPoint,
+  toggledKind,
+  withSmoothGrips,
+} from "../curve"
+import {
+  curveDrawOf,
+  curveDrawVersion,
+  curvePointPickOf,
+  setCurveDraw,
+  setCurvePointPick,
+  subscribeCurveDraw,
+} from "../curve-draw"
 import { KEEP_FRAME, lineRuleOf, movedHandleProps, NOT_LINE, squarable, writesText } from "../item-rules"
 import {
   CLICK,
@@ -31,11 +49,13 @@ import {
   textGripped,
 } from "../layer"
 import {
+  fractionIn,
   isCorner,
   pointsOnPaper,
   rectOf,
   resizedRect,
   rotatedTo,
+  rotationOf,
   roundRect,
   shapeProps,
   snappedTo45,
@@ -43,6 +63,7 @@ import {
   squaredEnd,
 } from "../rect"
 import { ADDED_EDIT } from "../scope"
+import { CURVE } from "../slide"
 import { GRIPS } from "./Selection"
 
 // ポインタの所の点: レイヤー（表示領域）の左上からの点と、紙の上の点（測れなければ null）
@@ -79,6 +100,10 @@ interface SlidePointer {
   onPointerLeave: () => void
   live: Live | null
   drawn: Point[] | null // 置こうとしてなぞっている途中の点（紙の上）
+  pen: PenPoint[] | null
+  penJoin: "open" | "closed"
+  penHover: Point | null
+  drawingCurve: boolean
   hover: Point | null // 押して置く形を置こうとしている間の、押すと置く左上（紙の上）
   shift: { ids: ReadonlySet<string>; by: Point } | null // 動かしている途中の、動かす物と動いた量
   dragFrame: Rect | null // ドラッグ枠の途中の四角（紙の上）
@@ -111,16 +136,24 @@ export function useSlidePointer({
   const catalog = useCoreCatalog()
   const { select, setEditing } = useActions()
   const put = useCommand(SLIDE_PUT.id)
+  const finishCurve = useCommand(SLIDE_CURVE_FINISH.id)
+  const finishCurveRef = useRef(finishCurve)
+  finishCurveRef.current = finishCurve
   const moveTo = useCommand(SLIDE_MOVE_TO.id)
   const reshape = useCommand(SLIDE_RESHAPE.id)
   const set = useCommand(SLIDE_SET.id)
   const drag = useRef<Drag | null>(null)
+  const placingCurve = useRef(false)
   const [live, setLive] = useState<Live | null>(null)
   const [drawn, setDrawn] = useState<Point[] | null>(null) // 置こうとしてなぞっている途中の点（紙の上）
   const [hover, setHover] = useState<Point | null>(null) // 押して置く形を置こうとしている間の、押すと置く左上（紙の上）
+  const [penHover, setPenHover] = useState<Point | null>(null)
   const [shift, setShift] = useState<{ ids: ReadonlySet<string>; by: Point } | null>(null) // 動かしている途中の、動かす物と動いた量
   const [dragFrame, setDragFrame] = useState<Rect | null>(null) // ドラッグ枠の途中の四角（紙の上）
   const typeNext = useRef(false) // 置いた文字枠で、そのまま文字を打つ
+  useSyncExternalStore(subscribeCurveDraw, curveDrawVersion, curveDrawVersion)
+  const drawing = curveDrawOf()
+  const drawingCurve = placing === CURVE.id
 
   // 置いたばかりの字を書くアイテム（文字枠・吹き出し）が選ばれたら、そのまま文字を書く
   useEffect(() => {
@@ -137,6 +170,20 @@ export function useSlidePointer({
     setShift(null)
     setDragFrame(null)
   }
+  useEffect(() => {
+    // Only the layer that is placing the curve starts or ends the pen. A binder background layer is not placing, and must not clear it.
+    if (placing === CURVE.id) {
+      placingCurve.current = true
+      if (!curveDrawOf()) setCurveDraw({ points: [], join: "open" })
+      return
+    }
+    if (!placingCurve.current) return
+    placingCurve.current = false
+    const draw = curveDrawOf()
+    if (!draw) return
+    if (draw.points.length >= 2) finishCurveRef.current.run()
+    else setCurveDraw(null)
+  }, [placing])
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || stage.pans) return
     const target = e.target as Element
@@ -147,6 +194,8 @@ export function useSlidePointer({
     const gripEl = target.closest<HTMLElement>("[data-grip]")
     const gripId = gripEl?.dataset.grip
     const pointEl = target.closest<HTMLElement>("[data-point]")
+    const curveEl = target.closest<HTMLElement>("[data-curve-point]")
+    const gripSide = curveEl?.dataset.curveGrip
     const pressed = dragOnPress(
       catalog,
       {
@@ -157,6 +206,8 @@ export function useSlidePointer({
         grip: gripId === undefined ? null : (GRIPS.find(g => g.id === gripId)?.grip ?? {}),
         figure: gripEl?.dataset.figure !== undefined,
         point: pointEl ? Number(pointEl.dataset.point) : null,
+        curvePoint: curveEl ? Number(curveEl.dataset.curvePoint) : null,
+        curveGrip: gripSide === "in" || gripSide === "out" ? gripSide : null,
         rotate: target.closest("[data-rotate]") !== null,
         item: target.closest<HTMLElement>("[data-item]")?.dataset.item ?? null,
         groupEdge: target.closest("[data-group-edge]") !== null,
@@ -175,12 +226,43 @@ export function useSlidePointer({
     const d = pressed.drag
     if (!d) return
     if (d.kind !== "move" && d.kind !== "dragFrame") e.preventDefault()
+    if (d.kind === "move" && target.closest("[data-curve-line]")) d.onLine = true
     e.currentTarget.setPointerCapture(e.pointerId)
     drag.current = d
     if (d.kind === "draw") setDrawn([d.start])
+    if (d.kind === "pen") {
+      const draw = curveDrawOf() ?? { points: [], join: "open" as const }
+      const near = (p: Point) => Math.hypot(p.x - at.x, p.y - at.y) < (CLICK * 2) / stage.zoom
+      const first = draw.points[0]
+      const last = draw.points.at(-1)
+      if (first && draw.points.length >= 2 && near(first.at)) d.again = "close"
+      else if (last && draw.points.length >= 2 && near(last.at)) d.again = "finish"
+      else setCurveDraw({ ...draw, points: [...draw.points, { at, kind: "corner" }] })
+    }
+    const removeEl = target.closest<HTMLElement>("[data-curve-remove]")
+    if (removeEl && selected?.item === CURVE.id && set.enabled) {
+      const pick = curvePointPickOf()
+      if (pick) {
+        const points = curvePointsOf(shapeProps(selected))
+        const next = points.filter((_, i) => i !== pick.index)
+        if (next.length >= 2) {
+          const fitted = fittedCurve(rectOf(selected), next, curveJoinOf(shapeProps(selected)))
+          reshape.run({
+            item: selected.id,
+            rect: roundRect(fitted.rect),
+            withContent: false,
+            props: { points: fitted.points, rotation: null },
+          })
+          setCurvePointPick(null)
+        }
+      }
+      finish()
+      return
+    }
   }
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     if (stamp && !drag.current) setHover(paperAt(e, PLACE_OFFSET))
+    if (drawingCurve) setPenHover(paperAt(e))
     const d = drag.current
     if (d?.pointer !== e.pointerId) return
     if (e.buttons === 0) {
@@ -196,6 +278,20 @@ export function useSlidePointer({
       setShift({ ids: new Set(d.items.map(i => i.id)), by })
     } else if (d.kind === "dragFrame") {
       setDragFrame(spanOf(d.start, at))
+    } else if (d.kind === "pen") {
+      const draw = curveDrawOf()
+      if (!draw) return
+      const last = draw.points.at(-1)
+      if (!last) return
+      if (Math.hypot(at.x - d.start.x, at.y - d.start.y) < CLICK / stage.zoom) return
+      const next = [...draw.points.slice(0, -1), withSmoothGrips(last, at)]
+      setCurveDraw({ ...draw, points: next })
+    } else if (d.kind === "curve") {
+      if (Math.hypot(at.x - d.start.x, at.y - d.start.y) < CLICK / stage.zoom) return
+      const to = fractionIn(d.rect, d.rotation, at)
+      const moved = movedCurveHandle(d.points, d.handle, to)
+      const fitted = fittedCurve(d.rect, moved, d.join, d.min)
+      setLive({ item: d.item, rect: fitted.rect, curvePoints: fitted.points, curveJoin: d.join, rotation: 0 })
     } else if (d.kind === "point") {
       // Shift で、となりの点から 45 度ずつの向きに丸める
       const around = pointsOnPaper(d.rect, d.rotation, d.points)
@@ -241,11 +337,73 @@ export function useSlidePointer({
       if (d.travelled && moved) {
         // 動かす物を全部、1 つの画面の履歴の段で動かす
         moveTo.run({ moves: movesBy(d.items, moved.by) })
-      } else if (d.items.length > 1) select([d.click]) // 複数を選んでいて、動かさずに離したら、押した物だけを選ぶ
+      } else if (d.items.length > 1)
+        select([d.click]) // 複数を選んでいて、動かさずに離したら、押した物だけを選ぶ
+      else if (d.onLine && selected?.item === CURVE.id && set.enabled) {
+        const at = paperAt(e)
+        if (at) {
+          const props = shapeProps(selected)
+          const local = fractionIn(rectOf(selected), rotationOf(selected), at)
+          const size = { w: selected.w ?? 0, h: selected.h ?? 0 }
+          const added = addedCurvePoint(curvePointsOf(props), curveJoinOf(props), size, {
+            x: local.x * size.w,
+            y: local.y * size.h,
+          })
+          if (added) {
+            const fitted = fittedCurve(rectOf(selected), added, curveJoinOf(props))
+            reshape.run({
+              item: selected.id,
+              rect: roundRect(fitted.rect),
+              withContent: false,
+              props: { points: fitted.points, rotation: null },
+            })
+          }
+        }
+      }
     } else if (d.kind === "dragFrame") {
       if (swept && Math.hypot(swept.w, swept.h) >= CLICK / stage.zoom) {
         select(sweptSelection(shapes, d.base, swept))
       }
+    } else if (d.kind === "pen") {
+      const at = paperAt(e)
+      const draw = curveDrawOf() ?? { points: [], join: "open" as const }
+      if (!at) return
+      if (d.again && Math.hypot(at.x - d.start.x, at.y - d.start.y) < CLICK / stage.zoom) {
+        if (d.again === "close") setCurveDraw({ ...draw, join: "closed" })
+        finishCurve.run()
+        return
+      }
+    } else if (d.kind === "curve") {
+      const shape = shapes.find(s => s.id === d.item)
+      const movedFar =
+        Math.hypot((paperAt(e)?.x ?? d.start.x) - d.start.x, (paperAt(e)?.y ?? d.start.y) - d.start.y) >=
+        CLICK / stage.zoom
+      if (shape && movedFar && l?.curvePoints) {
+        reshape.run({
+          item: d.item,
+          rect: roundRect(l.rect),
+          withContent: false,
+          props: { points: l.curvePoints, rotation: null },
+        })
+      } else if (shape && !movedFar && !d.handle.grip) {
+        const points = curvePointsOf(shapeProps(shape))
+        const current = points[d.handle.point]
+        if (current) {
+          const next = points.map((p, i) =>
+            i === d.handle.point
+              ? toggledKind(p, points[i - 1], points[i + 1] ?? (d.join === "closed" ? points[0] : undefined))
+              : p,
+          )
+          const fitted = fittedCurve(d.rect, next, d.join, d.min)
+          reshape.run({
+            item: d.item,
+            rect: roundRect(fitted.rect),
+            withContent: false,
+            props: { points: fitted.points, rotation: null },
+          })
+        }
+        setCurvePointPick({ item: d.item, index: d.handle.point })
+      } else if (!d.handle.grip) setCurvePointPick({ item: d.item, index: d.handle.point })
     } else if (d.kind === "point" && l?.points) {
       const shape = shapes.find(s => s.id === d.item)
       if (shape) {
@@ -297,6 +455,10 @@ export function useSlidePointer({
     onPointerLeave: () => setHover(null),
     live,
     drawn,
+    pen: drawing?.points ?? null,
+    penJoin: drawing?.join ?? "open",
+    penHover,
+    drawingCurve,
     hover,
     shift,
     dragFrame,

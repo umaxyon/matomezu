@@ -1,16 +1,19 @@
 // 選んだ描画シェイプの上に出す物: 枠線・四隅と四辺のつまみ・回すつまみ（右上の角の斜め外）と、そばに立つバー（スタンド。上に右の端をそろえて立て、上が足りなければ下。角度（線でない物は「水平に戻す」）・見た目の入力Form。どれも絵で、名前はポインタを置くと出る）。
 // 字を書き換えている間は、どれも出さない（文字のバーだけにする）。
 // 枠とつまみは、アイテムと同じ位置・大きさ・角度でかける。大きさは画面の上で一定にする（紙の倍率 --paper-zoom で割る）。バーは傾けず、倍率でも変えない（スタンドが付いて動く）
-import type { CSSProperties } from "react"
+import { type CSSProperties, useSyncExternalStore } from "react"
 import type { Rect } from "../../../../plugin-api"
 import { useCommand, useCoreCatalog, useMessages } from "../../../../plugin-api/ui"
 import { NO_FIGURE, type STRETCH_BOTH, type Stretch } from "../../../base"
 import { NOT_A_NUMBER, NumberInput, StandBar, StandBarButton, StandBarDivider } from "../../../base/ui"
 import { SLIDE_ALIGN_SELECTED, SLIDE_SET } from "../commands"
+import { curveHandlePoints, curvePointsOf } from "../curve"
+import { curveDrawVersion, curvePointPickOf, subscribeCurveDraw } from "../curve-draw"
 import { ANGLE_ICON, LEVEL_ICON } from "../icons"
 import { handlePointsOf, selectionRuleOf } from "../item-rules"
 import { kit } from "../kit"
 import { normalizeAngle, pointsOnPaper } from "../rect"
+import { CURVE } from "../slide"
 import { TURN_GRIP, turnGripRoom } from "../turn-grip"
 import { AlignMenu } from "./AlignMenu"
 import styles from "./Selection.module.css"
@@ -108,7 +111,7 @@ export function Selection({ item, zoom }: { item: SelectedItem; zoom: number }) 
           </div>
         )}
       </div>
-      <PointHandles item={item} />
+      {item.kind === CURVE.id ? <CurveHandles item={item} /> : <PointHandles item={item} />}
       {(item.rotates || showsGroupBar(catalog, [item.kind])) && (
         <Bar item={item} gripRoom={item.rotates && rule.turnGrip ? turnGripRoom(item.rect, item.rotation, zoom) : 0} />
       )}
@@ -206,6 +209,55 @@ export function GroupSelection({ rect, subjects }: { rect: Rect; subjects: reado
 const MAX_HANDLES = 40
 
 // 選んだ線の点のつまみ（丸。枠の 8 つのつまみとは別）。ドラッグで点を動かす（動かす操作は SlideLayer が受ける）
+function CurveHandles({ item }: { item: SelectedItem }) {
+  const t = useMessages(kit)
+  useSyncExternalStore(subscribeCurveDraw, curveDrawVersion, curveDrawVersion)
+  const pick = curvePointPickOf()
+  const points = curvePointsOf(item.props)
+  const handles = curveHandlePoints(points)
+  return (
+    <>
+      {handles.map(h => {
+        const [p] = pointsOnPaper(item.rect, item.rotation, [h.at])
+        if (!p) return null
+        return (
+          <div
+            key={`${h.point}-${h.grip ?? "p"}`}
+            className={h.grip ? styles.curveGrip : styles.point}
+            data-curve-point={h.point}
+            data-curve-grip={h.grip}
+            title={h.grip ? t("Curve grip") : undefined}
+            style={{ left: p.x, top: p.y }}
+          />
+        )
+      })}
+      {pick?.item === item.id && points[pick.index] && points.length > 2 && (
+        <RemoveMark item={item} index={pick.index} />
+      )}
+    </>
+  )
+}
+
+function RemoveMark({ item, index }: { item: SelectedItem; index: number }) {
+  const t = useMessages(kit)
+  const point = curvePointsOf(item.props)[index]
+  if (!point) return null
+  const [p] = pointsOnPaper(item.rect, item.rotation, [point])
+  if (!p) return null
+  return (
+    <button
+      type="button"
+      className={styles.removePoint}
+      data-curve-remove
+      title={t("Remove point")}
+      aria-label={t("Remove point")}
+      style={{ left: p.x + 12, top: p.y - 12 }}
+    >
+      ×
+    </button>
+  )
+}
+
 function PointHandles({ item }: { item: SelectedItem }) {
   const catalog = useCoreCatalog()
   const { points } = handlePointsOf(item.kind, { props: item.props, size: item.rect, catalog })

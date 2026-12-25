@@ -9,10 +9,12 @@ import { colorPaint, themeVar } from "../../base"
 import { OneLineText, OutlineShape, RichText } from "../../base/ui"
 import { arrowFontSize, arrowOutline, arrowTextArea } from "./block-arrow"
 import { calloutTail, tailMaskRegion } from "./callout-tail"
+import { curveJoinOf, curvePath, curvePointsOf } from "./curve"
 import {
   type BlockArrowProps,
   CALLOUT_TAIL,
   type CalloutProps,
+  type CurveProps,
   calloutLook,
   type FigurePaint,
   type FigureProps,
@@ -208,6 +210,50 @@ function arrowHead(x1: number, y1: number, x2: number, y2: number, len: number):
 
 export function FreeLineView({ props, size }: ItemViewProps<z.output<typeof FreeLineProps>>) {
   return <Strokes size={size} points={props.points} color={props.color} width={props.width} dash={props.dash} />
+}
+
+export function CurveView({ props, size }: ItemViewProps<z.output<typeof CurveProps>>) {
+  const points = curvePointsOf(props)
+  const join = curveJoinOf(props)
+  const d = curvePath(points, join, size)
+  const width = props.width ?? WIDTH
+  const last = points.at(-1)
+  const prev = points.at(-2)
+  const end = last ? { x: last.x * size.w, y: last.y * size.h } : null
+  const before = last?.in
+    ? { x: last.in.x * size.w, y: last.in.y * size.h }
+    : prev
+      ? { x: prev.x * size.w, y: prev.y * size.h }
+      : null
+  const arrow =
+    join === "open" && props.endHead === "arrow" && before && end
+      ? arrowHead(before.x, before.y, end.x, end.y, width * 4)
+      : null
+  return (
+    <svg width={size.w} height={size.h} style={{ overflow: "visible", display: "block" }} aria-hidden="true">
+      <path d={d} fill={join === "closed" && props.fill !== undefined ? paint(props.fill) : "none"} stroke="none" />
+      <path
+        d={d}
+        fill="none"
+        stroke="transparent"
+        strokeWidth={Math.max(width, 12)}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        data-curve-line
+      />
+      <path
+        d={d}
+        fill="none"
+        stroke={paint(props.color)}
+        strokeWidth={width}
+        strokeDasharray={props.dash === "dashed" ? `${width * 4} ${width * 3}` : undefined}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        style={{ pointerEvents: "none" }}
+      />
+      {arrow && <polygon points={arrow} fill={paint(props.color)} />}
+    </svg>
+  )
 }
 
 export function StraightLineView({ props, size }: ItemViewProps<z.output<typeof StraightLineProps>>) {

@@ -30,6 +30,7 @@ const ELLIPSE = "@matomezu/slide:slide-ellipse"
 const RECTANGLE = "@matomezu/slide:slide-rectangle"
 const LINE = "@matomezu/slide:slide-line"
 const FREE = "@matomezu/slide:slide-free-line"
+const CURVE = "@matomezu/slide:slide-curve"
 
 // 何も置いていないスライドのページ p1 を、バインダ 1 つに入れたブック b1
 const slideBook = () =>
@@ -86,11 +87,30 @@ test("置いた物は書いたとおりの位置に残り、押し合わず、�
   expect(s.perform(SLIDE_PLACE.id, { item: RECTANGLE, at: { x: 30, y: 40 }, props: {} }, { page: s.page }).ok).toBe(
     true,
   )
+  expect(
+    s.perform(
+      SLIDE_PLACE.id,
+      {
+        item: CURVE,
+        at: { x: 50, y: 60 },
+        w: 200,
+        h: 100,
+        props: {
+          points: [
+            { x: 0, y: 0, kind: "corner" },
+            { x: 1, y: 1, kind: "corner" },
+          ],
+        },
+      },
+      { page: s.page },
+    ).ok,
+  ).toBe(true)
   expect(s.slide().map(i => [i.item, i.x, i.y])).toEqual([
     [TEXT, 10, 20],
     [ELLIPSE, 12, 22],
     [LINE, -50, -50],
     [RECTANGLE, 30, 40],
+    [CURVE, 50, 60],
   ])
   // ブックの物（箱）は置けない
   expect(

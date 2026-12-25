@@ -28,6 +28,8 @@ const press = (over: Partial<Press> = {}): Press => ({
   grip: null,
   figure: false,
   point: null,
+  curvePoint: null,
+  curveGrip: null,
   rotate: false,
   item: null,
   groupEdge: false,

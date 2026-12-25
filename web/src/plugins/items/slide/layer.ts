@@ -18,6 +18,7 @@ import {
   stretchOf,
   writesSize,
 } from "../../base"
+import type { CurveJoin, CurvePoint } from "./curve"
 import { withFrameFollowed } from "./frame-follow"
 import {
   handlePointsOf,
@@ -52,7 +53,7 @@ import {
   touches,
   unionOf,
 } from "./rect"
-import { MIN_SIZE, ROTATES } from "./slide"
+import { CURVE, MIN_SIZE, ROTATES } from "./slide"
 import { DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE, textBoxPad, textFitSize, textScaledSize } from "./text-fit"
 
 // 押しただけとみなす動き（紙の上の px）と、自由な線の点の間引きの間
@@ -67,6 +68,8 @@ export interface Live {
   withContent?: boolean // 角を引いて、中身も拡大している（拡大率を持つ形）
   textProps?: Record<string, unknown> // 角を引いて変えている途中の、字の大きさと余白の項目（文字枠・吹き出し）
   points?: Point[] // つまみで動かしている途中の点（枠の中の割合。handlePointsOf）
+  curvePoints?: CurvePoint[] // 曲線の点と曲がりのつまみを動かしている途中
+  curveJoin?: CurveJoin
   figure?: PlacedShape // ピクトの角のつまみで、ピクトの大きさを変えている途中の形（figureDragged）
 }
 
@@ -202,6 +205,8 @@ export function shownShapes(
         ...live.textProps,
         ...(live.rotation === undefined ? {} : { rotation: live.rotation }),
         ...(live.points ? movedHandleProps(s.item, live.points, { props, size: live.rect, catalog }) : {}),
+        ...(live.curvePoints ? { points: live.curvePoints } : {}),
+        ...(live.curveJoin ? { join: live.curveJoin === "open" ? null : live.curveJoin } : {}),
       },
     } as PlacedShape)
   })
@@ -246,6 +251,7 @@ export type Drag =
       start: Point
       travelled: boolean
       click: string // 押したアイテム（複数を選んでいて、動かさずに離したら、これだけを選ぶ）
+      onLine?: boolean // 押した所が、選んだ曲線の線の上（離すと点を足す。捕獲のあとでは押した要素が読めない）
     }
   | { kind: "dragFrame"; pointer: number; start: Point; base: readonly string[] }
   | {
@@ -275,6 +281,19 @@ export type Drag =
     }
   | { kind: "rotate"; pointer: number; item: string; start: Point; center: Point; rotation: number; rect: Rect }
   | { kind: "draw"; pointer: number; item: ItemId; start: Point }
+  | { kind: "pen"; pointer: number; start: Point; again?: "close" | "finish" }
+  | {
+      kind: "curve"
+      pointer: number
+      start: Point
+      item: string
+      rect: Rect
+      rotation: number
+      points: readonly CurvePoint[]
+      join: CurveJoin
+      handle: { point: number; grip?: "in" | "out" }
+      min: number
+    }
   // ピクトを持つ形の、ピクトの角のつまみ（ピクトの大きさを変える。figureDragged）
   | { kind: "figure"; pointer: number; start: Point; shape: PlacedShape; grip: Grip }
 
@@ -336,6 +355,8 @@ export interface Press {
   grip: Grip | null
   figure: boolean // 押したつまみが、ピクトを持つ形のピクトの角
   point: number | null
+  curvePoint: number | null
+  curveGrip: "in" | "out" | null
   rotate: boolean
   item: string | null
   groupEdge: boolean
@@ -365,6 +386,7 @@ export function dragOnPress(
   const { selected, selection, chosen, can } = scene
   if (scene.placing) {
     if (!can.put) return { drag: null }
+    if (scene.placing === CURVE.id) return { drag: { kind: "pen", pointer, start: at } }
     return { drag: { kind: "draw", pointer, item: scene.placing, start: press.placeAt } }
   }
   if (press.grip && press.figure && selected && can.reshape)
@@ -392,6 +414,21 @@ export function dragOnPress(
               : squarable(catalog, selected.item)
                 ? "square"
                 : "free",
+      },
+    }
+  if (press.curvePoint !== null && selected && can.reshape && can.set)
+    return {
+      drag: {
+        kind: "curve",
+        pointer,
+        start: at,
+        item: selected.id,
+        rect: rectOf(selected),
+        rotation: rotationOf(selected),
+        points: (shapeProps(selected).points as CurvePoint[] | undefined) ?? [],
+        join: shapeProps(selected).join === "closed" ? "closed" : "open",
+        handle: { point: press.curvePoint, ...(press.curveGrip ? { grip: press.curveGrip } : {}) },
+        min: minSizeOf(catalog, selected.item),
       },
     }
   if (press.point !== null && selected && can.reshape && can.set)
