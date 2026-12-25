@@ -15,6 +15,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/umaxyon/matomezu/internal/peer"
 )
@@ -99,6 +100,7 @@ func (h *Hub) Discover() {
 // checkPeer は、ペアリングしたホスト r の hello の口に、固定した鍵で頼み、様子を直して窓に知らせる。addr が空なら peerTarget で決めた先へ、
 // 空でなければ（mDNS で見えた所）その所へ直に頼む。直に答えたときだけ、待ち受けアドレスを書き直す。相手が「ペアリングしていない」と答えたら、こちらも消す。
 // 常駐間通信プロトコルの版が合わなければ、どちらを更新すれば合うかを様子に書く。
+// mDNS で見えた所での失敗は、偽の知らせかもしれないので、固定した鍵の相手が答えた物（版が合わない・ペアリングしていない）のほかは、様子に書かない。
 // 同じ相手への確かめが重なったら、後に頼んだ物より先に答えが届いた物も、後に頼んだ物の答えを映したあとに届いた物も映さない
 // （名前やアバターを変えた知らせで頼み直した答えを、その前に頼んだ答えで書き戻さない）
 func (h *Hub) checkPeer(e *hostEntrance, r pairedHostRecord, addr string) {
@@ -109,7 +111,8 @@ func (h *Hub) checkPeer(e *hostEntrance, r pairedHostRecord, addr string) {
 	ps.mu.Unlock()
 	var c *http.Client
 	base := "https://" + addr
-	direct := addr != ""
+	sighted := addr != ""
+	direct := sighted
 	if direct {
 		c = peerClient(e, r.HostID)
 	} else {
@@ -131,6 +134,9 @@ func (h *Hub) checkPeer(e *hostEntrance, r pairedHostRecord, addr string) {
 	}
 	if errors.Is(err, peer.ErrNotPaired) {
 		h.dropPairedHost(e.peers, r.HostID, "because it answered that it is not paired")
+		return
+	}
+	if err != nil && sighted && !errors.As(err, new(peer.ProtocolMismatchError)) {
 		return
 	}
 	ps.mu.Lock()
@@ -187,23 +193,42 @@ func stateOfError(err error) PeerState {
 	return PeerUnreachable
 }
 
-// sighted は、mDNS でほかのホストの知らせが届いたとき: ペアリングしたホストなら、知らせた所で確かめ直す（IP が変わっても、鍵で確かめて書き直す）
+// sightingGap は、mDNS の知らせを続けて扱うときに空ける間
+var sightingGap = time.Second
+
+// sighted は、mDNS でほかのホストの知らせが届いたとき: ペアリングしたホストなら、知らせた所で確かめ直す（IP が変わっても、鍵で確かめて書き直す）。
+// 「いなくなる」は誰でも偽れるので、知っている所で確かめ直し、その答えで様子を変える。
+// 知らせが続いても確かめと窓への知らせが積み上がらないよう、最初の知らせはすぐ扱い、そのあと sightingGap のあいだに届いた物は 1 回にまとめる
+// （同じホストの確かめは 1 つずつで、間の知らせは最後の 1 つだけを使う）
 func (h *Hub) sighted(e *hostEntrance, s peer.Sighting, gone bool) {
 	ps := e.peers
 	ps.mu.Lock()
-	r, paired := ps.known[s.HostID]
-	if paired && gone {
-		if l := ps.live[s.HostID]; l != nil {
-			l.State = PeerUnreachable
+	_, paired := ps.known[s.HostID]
+	if paired {
+		addr := ""
+		if !gone {
+			addr = net.JoinHostPort(s.Addr, strconv.Itoa(s.Port))
 		}
-		delete(ps.copies, s.HostID)
+		ps.sightedAt[s.HostID] = addr
 	}
 	ps.mu.Unlock()
-	if paired && !gone {
-		go h.checkPeer(e, r, net.JoinHostPort(s.Addr, strconv.Itoa(s.Port)))
+	if !paired {
+		go ps.fetchOnce("found", func() {
+			h.tellPeers()
+			time.Sleep(sightingGap)
+		})
 		return
 	}
-	h.tellPeers()
+	go ps.fetchOnce("sighting "+s.HostID, func() {
+		ps.mu.Lock()
+		r, known := ps.known[s.HostID]
+		addr := ps.sightedAt[s.HostID]
+		ps.mu.Unlock()
+		if known {
+			h.checkPeer(e, r, addr)
+		}
+		time.Sleep(sightingGap)
+	})
 }
 
 // hostBeacon は、mDNS で自分を知らせ、ほかのホストを見つける物（peer.Beacon か、WSLプロキシごしの peer.WSLProxyLink）

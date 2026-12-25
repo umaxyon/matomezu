@@ -46,6 +46,11 @@ export const ZH_TW_MODEL_TRIAL = {
   "@matomezu/model-trial:In a workroom now": "正在參加",
   "@matomezu/model-trial:{count} times": "{count} 次",
   "@matomezu/model-trial:{got} / {points} points": "{got} / {points} 分",
+  "@matomezu/model-trial:Progress of the trial": "測試進度",
+  "@matomezu/model-trial:In progress": "進行中",
+  "@matomezu/model-trial:Not yet": "尚未開始",
+  "@matomezu/model-trial:{seconds} s": "{seconds} 秒",
+  "@matomezu/model-trial:It was nudged. Waiting for the answer": "已催促，正在等待回答",
   "@matomezu/model-trial:It was nudged once": "催促過 1 次",
   "@matomezu/model-trial:Refused: {operation}": "被拒絕的操作：{operation}",
   "@matomezu/model-trial:One run. Git and talks between AIs are not tried.":
