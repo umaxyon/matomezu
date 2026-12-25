@@ -25,6 +25,10 @@ type fakeHub struct {
 	convCalls    int
 	stepsCalls   int
 	lastOffsets  map[string]int
+
+	sentReqs       []map[string]any
+	readsAfterSend int
+	onSteps        func(read int) // 文を送ったあと、ステップを read 回目に読む前に呼ぶ（mu を持っている）
 }
 
 func newFakeHub(token string) *fakeHub {
@@ -87,8 +91,22 @@ func (f *fakeHub) handler() http.Handler {
 			}
 			_, _ = w.Write([]byte(body))
 
+		case "/" + sendMessagePath:
+			if r.Header.Get(headerCodeiumCSRF) != f.token {
+				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				return
+			}
+			var req map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&req)
+			f.sentReqs = append(f.sentReqs, req)
+			_, _ = w.Write([]byte(`{}`))
+
 		case "/" + getStepsPath:
 			f.stepsCalls++
+			if f.onSteps != nil && len(f.sentReqs) > 0 {
+				f.readsAfterSend++
+				f.onSteps(f.readsAfterSend)
+			}
 			if r.Header.Get(headerCodeiumCSRF) != f.token {
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
@@ -381,7 +399,7 @@ func TestRefusesNonLoopbackAddress(t *testing.T) {
 	}
 }
 
-func TestRefreshInheritsProjectModelTitleAndPrompt(t *testing.T) {
+func TestClearInheritsProjectModelTitleAndPrompt(t *testing.T) {
 	hub := newFakeHub("secret-tok")
 	hub.convBody["old-1"] = `{"conversation":{"id":"old-1","metadata":{"projectId":"proj-1","environmentId":"env-1"},"state":{"runState":"RUN_STATE_IDLE"}}}`
 	hub.createBody = `{"conversation":{"id":"new-1"}}`
@@ -394,14 +412,14 @@ func TestRefreshInheritsProjectModelTitleAndPrompt(t *testing.T) {
 		HubVersion: "2.43.0",
 		HTTP:       srv.Client(),
 	}
-	newID, err := c.Refresh(context.Background(), RefreshRequest{
+	newID, err := c.Clear(context.Background(), ClearRequest{
 		OldConversationID: "old-1",
 		Prompt:            "matomezu: Your conversation was refreshed (workroom agy).",
 		Model:             "gemini-4-neon-high",
 		Title:             "agy / M-0842",
 	})
 	if err != nil {
-		t.Fatalf("Refresh err = %v", err)
+		t.Fatalf("Clear err = %v", err)
 	}
 	if newID != "new-1" {
 		t.Fatalf("newID = %q, want new-1", newID)
@@ -423,15 +441,15 @@ func TestRefreshInheritsProjectModelTitleAndPrompt(t *testing.T) {
 	}
 }
 
-func TestRefreshOmitsOptionalFieldsWhenEmpty(t *testing.T) {
+func TestClearOmitsOptionalFieldsWhenEmpty(t *testing.T) {
 	hub := newFakeHub("tok")
 	hub.convBody["old-2"] = `{"metadata":{"environmentId":"env-only"},"state":{"runState":"RUN_STATE_IDLE"}}`
 	srv := httptest.NewServer(hub.handler())
 	defer srv.Close()
 
 	c := Client{Address: strings.TrimPrefix(srv.URL, "http://"), Token: "tok", HTTP: srv.Client()}
-	if _, err := c.Refresh(context.Background(), RefreshRequest{OldConversationID: "old-2", Prompt: "hello"}); err != nil {
-		t.Fatalf("Refresh err = %v", err)
+	if _, err := c.Clear(context.Background(), ClearRequest{OldConversationID: "old-2", Prompt: "hello"}); err != nil {
+		t.Fatalf("Clear err = %v", err)
 	}
 	req := hub.createdReqs[0]
 	for _, k := range []string{"projectId", "environmentId", "model", "title"} {
@@ -441,10 +459,10 @@ func TestRefreshOmitsOptionalFieldsWhenEmpty(t *testing.T) {
 	}
 }
 
-func TestRefreshErrorsAndNoTokenLeak(t *testing.T) {
+func TestClearErrorsAndNoTokenLeak(t *testing.T) {
 	const secret = "refresh-secret-token"
 	c := Client{Address: "example.com:443", Token: secret, HubVersion: "2.43.0"}
-	if _, err := c.Refresh(context.Background(), RefreshRequest{OldConversationID: "c1", Prompt: "hi"}); err == nil || err.Kind != "non-loopback" || strings.Contains(err.String(), secret) {
+	if _, err := c.Clear(context.Background(), ClearRequest{OldConversationID: "c1", Prompt: "hi"}); err == nil || err.Kind != "non-loopback" || strings.Contains(err.String(), secret) {
 		t.Fatalf("non-loopback err = %v", err)
 	}
 
@@ -453,14 +471,14 @@ func TestRefreshErrorsAndNoTokenLeak(t *testing.T) {
 	defer srv.Close()
 
 	c = Client{Address: strings.TrimPrefix(srv.URL, "http://"), Token: secret, HTTP: srv.Client()}
-	if _, err := c.Refresh(context.Background(), RefreshRequest{OldConversationID: "c1", Prompt: "hi"}); err == nil || err.Kind != "status-401" || strings.Contains(err.String(), secret) {
+	if _, err := c.Clear(context.Background(), ClearRequest{OldConversationID: "c1", Prompt: "hi"}); err == nil || err.Kind != "status-401" || strings.Contains(err.String(), secret) {
 		t.Fatalf("401 err = %v", err)
 	}
 
 	hub.token = secret
 	hub.convBody["c1"] = `{"state":{"runState":"RUN_STATE_IDLE"}}`
 	hub.createBody = `{}`
-	if _, err := c.Refresh(context.Background(), RefreshRequest{OldConversationID: "c1", Prompt: "hi"}); err == nil || err.Kind != "missing-id" {
+	if _, err := c.Clear(context.Background(), ClearRequest{OldConversationID: "c1", Prompt: "hi"}); err == nil || err.Kind != "missing-id" {
 		t.Fatalf("missing-id err = %v", err)
 	}
 }

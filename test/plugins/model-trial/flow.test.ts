@@ -12,6 +12,12 @@ import { markOf, refusalsOf, scoreOf, verdictOf } from "../../../web/src/plugins
 import { TRIAL_ITEMS } from "../../../web/src/plugins/model-trial/items"
 import { type NextMove, nextMove, openSheetsOf, type TrialSight } from "../../../web/src/plugins/model-trial/next-move"
 import {
+  RESULT,
+  type TrialResult,
+  WORKFLOW_RESULT,
+  type WorkflowResult,
+} from "../../../web/src/plugins/model-trial/results"
+import {
   answerSteps,
   cleanupSteps,
   moveSteps,
@@ -22,15 +28,7 @@ import {
   workflowAnswerSteps,
 } from "../../../web/src/plugins/model-trial/steps"
 import { logMarkOf } from "../../../web/src/plugins/model-trial/tasks"
-import {
-  RESULT,
-  TICKET,
-  TRIAL,
-  type Trial,
-  type TrialResult,
-  WORKFLOW_RESULT,
-  type WorkflowResult,
-} from "../../../web/src/plugins/model-trial/trial"
+import { TICKET, TRIAL, type Trial } from "../../../web/src/plugins/model-trial/trial"
 import {
   type Condition,
   conditionResultOf,

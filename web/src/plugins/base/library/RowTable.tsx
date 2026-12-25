@@ -2,6 +2,8 @@
 // usePickRows は、普通のフォルダの中身・ゴミ箱・読めない物のフォルダが共に使う、行を選ぶ枠（矢印キーの範囲・行の外の矢印キーの範囲・Tab で止まる行・選んでいる行・何も無い所を押すと外す・列の数を測る）。
 // 矢印キーのコマンド library-pick-move は、同じ行の順を contentIdsOf から読む。RowTable は、ゴミ箱と読めない物のフォルダの表の形（見出しの行・列・選んだ行のボタン）
 import type { MouseEvent, ReactNode } from "react"
+import { kit } from "../kit"
+import { useAnchorsScroll } from "../stand/anchor-context"
 import { useColumnsMeasure } from "./arrows"
 import { outsideRow } from "./hooks"
 import { LIBRARY_CONTENTS_AROUND_SCOPE, LIBRARY_CONTENTS_SCOPE } from "./keys"
@@ -64,8 +66,9 @@ export function RowTable<R extends { id: string }>({
     picked,
     onPick,
   )
+  const scroll = useAnchorsScroll(kit.name("library-table"))
   return (
-    <div className={styles.table} style={{ gridTemplateColumns: cells.map(c => c.width).join(" ") }}>
+    <div ref={scroll} className={styles.table} style={{ gridTemplateColumns: cells.map(c => c.width).join(" ") }}>
       <div className={styles.tableHead}>
         {cells.map((c, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: 列は定まった並びで、入れ替わらない

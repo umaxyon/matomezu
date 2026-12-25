@@ -1,14 +1,12 @@
-// モデル試験のレコード: 進行中の試験（trial。在る間だけ、常駐がその参加者の呼び出しの記録を持つ）と、
-// プログラム・モデル・effort の組ごとの結果（result）。印・点・判定は残さず、進みと断りから毎回答える（grade.ts）
+// 進行中の試験のレコード（trial。在る間だけ、常駐がその参加者の呼び出しの記録を持つ）と、試験 1 回の形。終わった回を残す結果は results.ts
 import { z } from "zod"
-import { REMOVED, type SubjectId } from "../../plugin-api"
+import { idRef, type SubjectId } from "../../plugin-api"
 import { TRIAL_ITEMS, type TrialItem } from "./items"
 import { kit } from "./kit"
 import { TriedWorkflowSchema, WorkflowRunSchema, WorkflowStepsSchema } from "./workflow-part"
 
 export const REFUSALS_MAX = 5 // 1 つの項目に残す断りの数
 export const REFUSAL_TEXT_MAX = 600 // 断りの文の字数
-export const RUNS_MAX = 5 // 1 つの組に残す回の数（新しい順）
 
 // 項目 1 つの進み: 頼んだ時点・催促した時点（催促したときだけ）・できた時点（できたときだけ）と、
 // 頼んだときまでの最後の呼び出しの時点（常駐の時計。窓の時計とずれていても、断りを項目に分けられる。まだ呼び出しが無ければ無い）
@@ -47,12 +45,19 @@ export const EFFORT = z.string().min(1).max(40)
 
 export const PROJECT = "@matomezu/taskboard:project" satisfies SubjectId
 export const TICKET = "@matomezu/taskboard:ticket" satisfies SubjectId
+export const WORKFLOW = "@matomezu/workflow:workflow" satisfies SubjectId
+
+// 試験の元: 試験の頼み（request）か、ペアリングしたホストから届いた試験（arrived）の id。利用者が画面で始めた試験は持たない
+export const OriginSchema = z.strictObject({ kind: z.enum(["request", "arrived"]), id: idRef(z.string().min(1)) })
 
 export const TRIAL = kit.defineSubject({
   id: "trial",
   title: "Model trial",
   aiDescription: "A model trial that is running for a participant.",
   role: "recorded-calls",
+  // 版 2 で origin を足した（前の版の試験は、どれも利用者が画面で始めた物）
+  version: 2,
+  migrate: { 1: trial => trial },
   record: z.strictObject({
     id: z.string().min(1),
     participant: z.string().min(1), // 試験を受ける参加者（常駐が、この参加者の呼び出しを記録する）
@@ -65,11 +70,15 @@ export const TRIAL = kit.defineSubject({
     startedAt: z.string(),
     earlierSheets: z.array(z.string().min(1)), // 始めたとき、もう答えを待っていたワークルームのシート（試験の物でないので、画面は答えない）
     progress: ProgressSchema,
-    workflow: TriedWorkflowSchema.extend({ steps: WorkflowStepsSchema }).optional(), // ワークフローの試験だけが持つ（項目は頼まず、progress は空のまま）
+    workflow: TriedWorkflowSchema.extend({ steps: WorkflowStepsSchema }).optional(), // ワークフローの試験だけが持つ（項目は頼まず、progress は空のまま。project は、届いた試験なら頼んだホストの物）
+    origin: OriginSchema.optional(),
   }),
   refers: t => [
     { subject: PROJECT, id: t.project },
     { subject: TICKET, id: t.ticket },
+    ...(t.origin
+      ? [{ subject: kit.name(t.origin.kind === "request" ? "trial-request" : "arrived-trial"), id: t.origin.id }]
+      : []),
   ],
   keys: { participant: { type: "text", of: t => t.participant }, ticket: { type: "text", of: t => t.ticket } },
   // 試験のチケットの作業には、催促を送らない（手を止めた AI への催促は、試験を進める窓が行い、進みに残す）
@@ -84,7 +93,7 @@ export const TRIAL = kit.defineSubject({
 })
 export type Trial = z.output<typeof TRIAL.record>
 
-const RunSchema = z.strictObject({
+export const RunSchema = z.strictObject({
   startedAt: z.string(),
   endedAt: z.string(),
   progress: ProgressSchema,
@@ -92,62 +101,12 @@ const RunSchema = z.strictObject({
 })
 export type TrialRun = z.output<typeof RunSchema>
 
-// 版 1 の結果は、点を付けなかった回（interrupted のある回）も持っていた。その回を除く（1 つも残らなければ、回の無い結果になり、表に出さない）
-const isScored = (run: unknown): boolean => typeof run !== "object" || run === null || !("interrupted" in run)
-export const scoredOnly = (result: unknown): unknown =>
-  typeof result === "object" && result !== null && "runs" in result && Array.isArray(result.runs)
-    ? { ...result, runs: result.runs.filter(isScored) }
-    : result
-
-export const RESULT = kit.defineSubject({
-  id: "result",
-  title: "Model trial result",
-  aiDescription: "The scored results of the model trials of one AI program, model and effort.",
-  version: 2,
-  migrate: { 1: scoredOnly },
-  record: z.strictObject({
-    id: z.string().min(1),
-    program: z.string().min(1),
-    model: MODEL,
-    effort: EFFORT.optional(),
-    runs: z.array(RunSchema).max(RUNS_MAX), // 新しい順
-  }),
-  keys: {
-    program: { type: "text", of: r => r.program },
-    model: { type: "text", of: r => r.model },
-  },
-})
-export type TrialResult = z.output<typeof RESULT.record>
-
-// ワークフローの試験の結果: プロジェクト・AI のプログラム・モデル・effort・文の組ごと
-const WorkflowRunOf = WorkflowRunSchema.extend({
+// ワークフローの試験の 1 回
+export const WorkflowRunOf = WorkflowRunSchema.extend({
   startedAt: z.string(),
   endedAt: z.string(),
 })
 export type WorkflowRun = z.output<typeof WorkflowRunOf>
-
-export const WORKFLOW_RESULT = kit.defineSubject({
-  id: "workflow-result",
-  title: "Workflow trial result",
-  aiDescription: "The scored results of the trials of a project's workflow with one AI program, model and effort.",
-  version: 2,
-  migrate: { 1: scoredOnly },
-  record: z.strictObject({
-    id: z.string().min(1),
-    project: z.string().min(1),
-    program: z.string().min(1),
-    model: MODEL,
-    effort: EFFORT.optional(),
-    text: z.string().min(1), // 試した文を見分ける値
-    runs: z.array(WorkflowRunOf).max(RUNS_MAX), // 新しい順
-  }),
-  keys: { project: { type: "text", of: r => r.project } },
-  refers: r => [{ subject: PROJECT, id: r.project }],
-  boundRecords: [
-    { subject: PROJECT, reads: gone => ({ where: [{ key: "project", eq: gone }] }), without: () => REMOVED },
-  ],
-})
-export type WorkflowResult = z.output<typeof WORKFLOW_RESULT.record>
 
 // 試験を受けている AI のモデルと effort（分からないか、effort の無いモデルなら無い）
 export type Running = Pick<Trial, "model" | "effort">

@@ -29,6 +29,8 @@ test("この文を試すと、写した文で AI が作業し、質問に画面�
   await dialog.getByRole("textbox", { name: "報告に … を含む" }).fill("変えた所")
   await dialog.getByRole("button", { name: "開始する" }).click()
   await expect(dialog).toContainText("ワークフローの試験中: 作業しています")
+  const scene = (at: number) => dialog.getByRole("listitem").nth(at).getByRole("img")
+  await expect(scene(0)).toHaveAccessibleName("進み中")
 
   const [trial] = await storedRecords<{ project: string; ticket: string }>(page.request, TRIAL)
   if (!trial) throw new Error("試験が無い")
@@ -55,6 +57,10 @@ test("この文を試すと、写した文で AI が作業し、質問に画面�
     ],
   })
   await expect(dialog).toContainText("ワークフローの試験中: 答えを受けて作業しています")
+  await expect(scene(0)).toHaveAccessibleName("できた")
+  await expect(scene(1)).toHaveAccessibleName("できた")
+  await expect(scene(2)).toHaveAccessibleName("進み中")
+  await expect(scene(3)).toHaveAccessibleName("まだ")
   await act(
     "@matomezu/taskboard:ticket-update",
     { bodyAppend: "\n決まった事: 19:30 に始める\nNotice: Reading club, Room 2, 19:30" },

@@ -198,3 +198,33 @@ func TestAgyDevRootFromExecutable(t *testing.T) {
 		t.Errorf("released build: %q, want none", got)
 	}
 }
+
+// Grok Build のアプリの入口は、開いているフォルダを見ずに、実行ファイルだけで開発の常駐を選ぶ。利用者が渡した MATOMEZU_HOME は変えない
+func TestGrokDesktopDev(t *testing.T) {
+	t.Setenv(home.EnvHome, "")
+	t.Setenv(reexecEnv, "1")
+	repo, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	exe, other := devBinary(repo), filepath.Join(t.TempDir(), "matomezu")
+	if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{exe, other} {
+		if err := os.WriteFile(path, nil, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dev, own := filepath.Join(repo, devHomeDir), t.TempDir()
+	for _, c := range []struct{ name, exe, home, root, want string }{
+		{"the development binary", exe, "", repo, dev},
+		{"another binary", other, "", "", ""},
+		{"a home the user gave", exe, own, "", own},
+	} {
+		t.Setenv(home.EnvHome, c.home)
+		if got := grokDesktopDev(c.exe); got != c.root || os.Getenv(home.EnvHome) != c.want {
+			t.Errorf("%s: root %q, home %q", c.name, got, os.Getenv(home.EnvHome))
+		}
+	}
+}

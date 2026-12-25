@@ -78,8 +78,12 @@ func (h *Hub) hostMessageLineHeld(m engine.HostMessage, asUser bool) string {
 
 // deliverHost は、常駐メッセージ e を送り先の参加者のキューに入れる（h.mu を持って呼ぶ。書き込みのあとに呼ぶ）
 func (h *Hub) deliverHost(e hostEnvelope) {
-	m := h.replaceHostHeld(e.participant, e.message)
-	h.enqueueWake(wakeItem{participant: e.participant, kind: wakeHost, line: h.hostMessageLineHeld(m, e.asUser), ifReplaced: ifReplaced{Plugin: m.Plugin, IfReplaced: m.IfReplaced}})
+	past, m := h.replaceHostHeld(e.participant, e.message)
+	line := h.hostMessageLineHeld(m, e.asUser)
+	if past != "" {
+		line = pluginHostLine(m.Plugin, past) + "\n" + line
+	}
+	h.enqueueWake(wakeItem{participant: e.participant, kind: wakeHost, line: line, ifReplaced: ifReplaced{Plugin: m.Plugin, IfReplaced: m.IfReplaced}})
 }
 
 // ifReplaced は、常駐メッセージの後の 1 通が代わったときに残す物と、書いたプラグイン Plugin
@@ -94,32 +98,33 @@ func (it wakeItem) replacedBy(m engine.HostMessage) bool {
 		it.ifReplaced.Plugin == m.Plugin && it.ifReplaced.About == m.IfReplaced.About
 }
 
-// replaceHostHeld は、参加者 id へ渡す常駐メッセージ m が代わる、キューの前の 1 通を外し、残す文を m の本文と IfReplaced の前に置いて返す（h.mu を持って呼ぶ）。
+// replaceHostHeld は、参加者 id へ渡す常駐メッセージ m が代わる、キューの前の 1 通を外し、残す文 past（無ければ空）と、past を IfReplaced の前に足した m を返す（h.mu を持って呼ぶ）。
+// past は m の本文に混ぜず、印の無い別の行で渡す（過ぎた事の文は、m に利用者の頼みの印が付いても、利用者の頼みではない）。
 // 渡している途中の物（通り道に貸した・呼び出しの結果に載せて確かめている）は、渡せずに戻ったら捨てるよう印を付ける。渡せたかがまだ分からないので、残す文はそれからも取る
-func (h *Hub) replaceHostHeld(id string, m engine.HostMessage) engine.HostMessage {
+func (h *Hub) replaceHostHeld(id string, m engine.HostMessage) (past string, _ engine.HostMessage) {
 	if m.IfReplaced.Text == "" {
-		return m
+		return "", m
 	}
 	var kept []wakeItem
-	var past []string
+	var texts []string
 	for _, it := range h.wakeQueue[id] {
 		if !it.replacedBy(m) {
 			kept = append(kept, it)
 			continue
 		}
-		past = append(past, it.ifReplaced.Text)
+		texts = append(texts, it.ifReplaced.Text)
 		if it.passing() {
 			it.superseded = true
 			kept = append(kept, it)
 		}
 	}
-	if len(past) == 0 {
-		return m
+	if len(texts) == 0 {
+		return "", m
 	}
 	h.putWakesLocked(id, kept)
-	before := strings.Join(past, " ") + " "
-	m.Text, m.IfReplaced.Text = before+m.Text, before+m.IfReplaced.Text
-	return m
+	past = strings.Join(texts, " ")
+	m.IfReplaced.Text = past + " " + m.IfReplaced.Text
+	return past, m
 }
 
 // ownHostNoticeHeld は、行った AI のワークルームに宛てた常駐メッセージ（キューには入れない）を、起こす知らせと同じ行にして、結果の知らせ notice に足す（h.mu を持って呼ぶ。書き込みのあとに呼ぶ）。

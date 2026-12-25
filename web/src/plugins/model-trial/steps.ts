@@ -20,16 +20,18 @@ const WORKING_LANE = 1
 export function prepareSteps(given: {
   workroom: string
   start: Omit<ArgsOfTrialStart, "project" | "ticket">
+  settings?: Readonly<Record<string, unknown>> // ペアリングしたホストから届いたワークフローの設定（無ければ、試すプロジェクトの物を写す）
   projectName: string
   ticketName: string
 }): BulkStep[] {
   const project = (into: string) => ({ into, result: 0, path: "project" })
   const { workflow } = given.start
+  const copied = given.settings ? { settings: given.settings } : { from: workflow?.project }
   return [
     { action: "@matomezu/taskboard:project-add", args: { name: given.projectName, trial: true }, on: NO_ON, fill: [] },
     {
       ...(workflow
-        ? { action: "@matomezu/workflow:copy", args: { from: workflow.project } }
+        ? { action: "@matomezu/workflow:copy", args: copied }
         : { action: "@matomezu/workflow:save", args: { change: { kind: "git", git: "none" } } }),
       on: NO_ON,
       fill: [project("args.project")],
