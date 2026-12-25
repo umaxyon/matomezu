@@ -53,6 +53,26 @@ export function goFailures(out: string): Failure[] {
   return failures
 }
 
+// go test -json の出力から、終わりまで流れずに落ちたパッケージ（ビルドの落ち・panic・時間切れ・途中の終了）。
+// 終わりまで流れて落ちたパッケージだけが、「FAIL」だけの行を出す
+export function goCut(out: string): string[] {
+  const failed = new Set<string>()
+  const ended = new Set<string>()
+  for (const line of out.split("\n")) {
+    if (!line.startsWith("{")) continue
+    let e: { Action?: string; Package?: string; Test?: string; Output?: string }
+    try {
+      e = JSON.parse(line)
+    } catch {
+      continue
+    }
+    if (!e.Package || e.Test) continue
+    if (e.Action === "fail") failed.add(e.Package)
+    if (e.Action === "output" && e.Output === "FAIL\n") ended.add(e.Package)
+  }
+  return [...failed].filter(p => !ended.has(p))
+}
+
 // bun test の集計と読み取った落ちが合い、テストの外の誤りが無いか（合わなければ流し直さない）
 export function bunComplete(out: string, failures: Failure[]): boolean {
   const fail = /^\s*(\d+) fail$/m.exec(out)

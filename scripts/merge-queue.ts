@@ -26,6 +26,7 @@ import {
   bunFailures,
   type Failure,
   fileOf,
+  goCut,
   goFailures,
   lintFailures,
   playwrightComplete,
@@ -142,6 +143,8 @@ export type Step = {
   failures: (out: string, logs: string, root: string) => Failure[]
   // 読み取った落ちが全部か（集計と合うか）。合わなければ流し直さない
   complete?: (out: string, logs: string, failures: Failure[]) => boolean
+  // 終わりまで流れずに落ちた所（落ちの where）。そこには、流れていないテストがあるかもしれない
+  cut?: (out: string) => string[]
   // 落ちたテストだけを流し直すコマンド。無ければ流し直さない
   rerun?: (failures: Failure[]) => string[][] | undefined
   // 別の地点（root に checkout してある）で、落ちたテストを確かめるコマンド（tester.ts の probeIn）。その地点に無いファイルは外し、残らなければ空を返す（何も流さない）。この口の無い段は全部流す
@@ -212,6 +215,7 @@ const goPostgresStep: Step = {
         ? "PostgreSQL の Docker のイメージが無い。docker pull postgres:17 を打ってから流し直す"
         : undefined,
   failures: out => goFailures(out).map(f => ({ ...f, step: "go-postgres" })),
+  cut: goCut,
   rerun: goRerun,
   rerunAt: goRerunAt,
 }
@@ -264,6 +268,7 @@ const goStep: Step = {
   cmd: goTestCmd(["./..."]),
   memGB: GO_MEM_GB,
   failures: goFailures,
+  cut: goCut,
   rerun: goRerun,
   rerunAt: goRerunAt,
 }

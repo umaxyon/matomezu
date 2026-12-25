@@ -6,6 +6,7 @@ import { unitCmd } from "../../scripts/merge-queue"
 import {
   bunComplete,
   bunFailures,
+  goCut,
   goFailures,
   identify,
   lintFailures,
@@ -93,6 +94,22 @@ test("playwright の json の報告から、落ちたテストをファイルと
     { step: "e2e", where: "library.spec.ts:220", title: "書庫 > 並べ替え" },
   ])
   expect(playwrightFailures("")).toEqual([])
+})
+
+test("go の、終わりまで流れずに落ちたパッケージ（panic・ビルドの落ち）だけを読む", () => {
+  const ev = (e: object) => JSON.stringify(e)
+  const out = [
+    ev({ Action: "fail", Package: "m/ended", Test: "TestA" }),
+    ev({ Action: "output", Package: "m/ended", Output: "FAIL\n" }),
+    ev({ Action: "output", Package: "m/ended", Output: "FAIL\tm/ended\t0.004s\n" }),
+    ev({ Action: "fail", Package: "m/ended" }),
+    ev({ Action: "fail", Package: "m/panics", Test: "TestA" }),
+    ev({ Action: "output", Package: "m/panics", Output: "FAIL\tm/panics\t0.005s\n" }),
+    ev({ Action: "fail", Package: "m/panics" }),
+    ev({ Action: "output", Package: "m/broken", Output: "FAIL\tm/broken [build failed]\n" }),
+    ev({ Action: "fail", Package: "m/broken" }),
+  ].join("\n")
+  expect(goCut(out)).toEqual(["m/panics", "m/broken"])
 })
 
 test("落ちたテストの見分けは、e2e の行を持たず、describe の違う同じ題を分ける", () => {

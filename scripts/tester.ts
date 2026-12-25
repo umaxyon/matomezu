@@ -431,10 +431,11 @@ export function probeIn(queue: string, logs: string, failures: Map<string, Failu
         for (const k of tests.filter(k => seen.has(k))) failed.add(k)
         // 落ちに無いテストは通った（か、この地点に無い）とするが、テストの外の誤りで流れていないかもしれなければ、通ったとも落ちたともしない
         const whole = s.step.complete?.(out, dir, read) ?? true
+        const cut = s.step.cut?.(out) ?? []
         const unsure = tests.some(k => {
           const f = failures.get(k)
           if (!f || seen.has(k) || f.where === "" || f.title === "") return false
-          return !whole || read.some(r => r.title === "" && r.where === f.where)
+          return !whole || cut.includes(f.where)
         })
         if (unsure)
           return { unrun: "テストの外の誤りで終わり、落ちたテストが流れたかを確かめられない", step: name, log }
