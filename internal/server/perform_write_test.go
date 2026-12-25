@@ -3,7 +3,9 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -13,15 +15,17 @@ import (
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
-// refusing は、fail の間、まとまりの書き込み（Apply）を断る置き場所。applied は書けたまとまりの数
+// refusing は、fail の間か、failOnce なら次の 1 回だけ、まとまりの書き込み（Apply）を断る置き場所。applied は書けたまとまりの数
 type refusing struct {
 	storage.Storage
-	fail    bool
-	applied int
+	fail     bool
+	failOnce bool
+	applied  int
 }
 
 func (r *refusing) Apply(b storage.Batch) error {
-	if r.fail {
+	if r.fail || r.failOnce {
+		r.failOnce = false
 		return errors.New("refused")
 	}
 	if err := r.Storage.Apply(b); err != nil {
@@ -171,6 +175,55 @@ func TestABulkKeyIsPerformedOnce(t *testing.T) {
 	}
 	if got := drained(c); len(got) != 1 || got[0].name != "ack" {
 		t.Fatalf("events = %v", got)
+	}
+}
+
+// 窓が離れるときにまとめて送ったバルクは、並びの順に行う。断られた物があっても続け、行い終えた番号の物は二度行わない。
+// 書けなければそこで止め、窓が同じ番号で送り直すと、順のとおりに残る
+func TestBulksSentOnLeaveArePerformedInOrder(t *testing.T) {
+	t.Parallel()
+	store, err := storage.OpenSQLite(filepath.Join(t.TempDir(), "data.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cleanup(t, func() { store.Close() })
+	putBook(t, store, drawing)
+	r := &refusing{Storage: store}
+	s, hub := newServerOn(t, Options{}, r)
+	place := func(key string) string {
+		x := 200 * int(key[1]-'0')
+		return fmt.Sprintf(`{"actions":[{"action":"@matomezu/paper:item-place","args":{"item":"@matomezu/box:shape-nest-box","at":{"x":%d,"y":2}},"on":{"page":"p1"},"lang":"ja","ids":[%q]}],"key":"x-%s"}`, x, key, key)
+	}
+	gone := `{"actions":[{"action":"@matomezu/paper:item-update","args":{"item":"gone","props":{}},"on":{"page":"p1"},"lang":"ja"}],"key":"x-gone"}`
+	leave := func(bulks ...string) int {
+		code, _ := send(t, "POST", s.URL+"/api/perform-bulks", `{"bulks":[`+strings.Join(bulks, ",")+`]}`, nil)
+		return code
+	}
+	order := func() string {
+		pages, _ := hub.tablesForTest()
+		found := []string{}
+		for _, p := range pages {
+			for _, id := range regexp.MustCompile(`"id":"(k\d)"`).FindAllStringSubmatch(string(p.Body), -1) {
+				found = append(found, id[1])
+			}
+		}
+		return strings.Join(found, " ")
+	}
+	if code := leave(place("k1"), `{"actions":[],"key":"x-empty"}`); code != 400 || order() != "" {
+		t.Fatalf("with an empty bulk = %d, %q", code, order())
+	}
+	if code := leave(); code != 400 {
+		t.Fatalf("no bulks = %d", code)
+	}
+	if code := leave(place("k1"), gone, place("k2")); code != 200 || order() != "k1 k2" {
+		t.Fatalf("after a refused bulk = %d, %q", code, order())
+	}
+	r.failOnce = true // k3 だけ書けない。止まらずに続ければ、k4 が先に残る
+	if code := leave(place("k2"), place("k3"), place("k4")); code != 500 || order() != "k1 k2" {
+		t.Fatalf("when one cannot be written = %d, %q", code, order())
+	}
+	if code := leave(place("k3"), place("k4")); code != 200 || order() != "k1 k2 k3 k4" {
+		t.Fatalf("sent again = %d, %q", code, order())
 	}
 }
 

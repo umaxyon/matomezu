@@ -297,14 +297,34 @@ test("窓を離れるときは、まだ確かめられていないアクショ�
   expect(itemsOf(after.store)).toEqual(["n1", "n2"])
 })
 
-test("窓を離れるときは、まだ送り届けていない最初のアクションバルクだけを、窓が閉じても届くように送る", async () => {
+test("窓を離れるときは、まだ送り届けていないアクションバルクを、送った順に同じ番号で 1 つの頼みにまとめ、窓が閉じても届くように送る", async () => {
   const before = await leftWithTwo()
-  expect(
-    before
-      .performs()
-      .filter(p => p.keepalive)
-      .map(p => [p.client, p.seq, p.key]),
-  ).toEqual([["c1", 1, "k1"]])
+  expect(before.leftBulks()).toEqual([
+    {
+      client: "c1",
+      keepalive: true,
+      bulks: [
+        [1, "k1"],
+        [2, "k2"],
+      ],
+    },
+  ])
+})
+
+test("まだ送り届けていないアクションバルクが、離れるときに送れる大きさ（バイト数）に全部は入らなければ、入る先頭の分だけを送り、離れる前に確かめる", async () => {
+  const s = await connected()
+  s.answer.perform = () => null
+  place(s.store)
+  await flush()
+  expect(s.asksOnLeave()).toBe(false)
+  // 25,000 字は、字の数では上限に入り、UTF-8 のバイト数では超える
+  s.store.actions.perform("@matomezu/base:page-update", { title: "あ".repeat(25_000) }, { page: "p1" })
+  await flush()
+  place(s.store)
+  await flush()
+  expect(s.asksOnLeave()).toBe(true)
+  s.leave()
+  expect(s.leftBulks().map(l => l.bulks)).toEqual([[[1, "k1"]]])
 })
 
 test("運ばれたアクションバルクは、書いた窓が開いたときとデータの形が違う常駐にも、ビジターの窓からも送らず、ログに残してトーストで知らせる", async () => {
@@ -366,18 +386,18 @@ test("常駐につながる前に窓を離れたら、運ばれたアクショ�
   await expect(loading).rejects.toBeDefined()
 })
 
-test("知らせのつながりが切れてすぐ離れる窓は、まだ送り届けていない最初のアクションバルクを送り、長く切れていた窓は送らない", async () => {
+test("知らせのつながりが切れてすぐ離れる窓は、まだ送り届けていないアクションバルクを送り、長く切れていた窓は送らない", async () => {
   const soon = await leftWithTwo()
   soon.fail()
   soon.pass(999)
   soon.leave()
-  expect(soon.performs().filter(p => p.keepalive)).toHaveLength(2)
+  expect(soon.leftBulks()).toHaveLength(2)
   soon.pass(1)
   soon.leave()
-  expect(soon.performs().filter(p => p.keepalive)).toHaveLength(2)
+  expect(soon.leftBulks()).toHaveLength(2)
 })
 
-test("まだ確かめられていないアクションバルクがあり、離れるときにも送らない（長く切れていた）窓だけ、離れる前に確かめる", async () => {
+test("まだ確かめられていないアクションバルクがある窓は、長く切れていて離れるときに送らないなら、離れる前に確かめる", async () => {
   const s = await leftWithTwo()
   expect(s.asksOnLeave()).toBe(false)
   s.fail()
