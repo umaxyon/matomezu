@@ -83,6 +83,39 @@ test("書庫の画面で鳥ツールにして本の行を押すと、その本�
   await expect(page.getByText("表紙を直して")).toHaveCount(0)
 })
 
+test("書庫の本の行に「示す」で付けたマークの鳥は、中身の並びのその本の上の辺に 1 羽だけ出る", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto("/")
+  await page.bringToFront()
+  await joinedAiAuth()
+  const made = await aiPerform(page, {
+    action: "@matomezu/base:book-create",
+    args: { title: "マークを付ける本", into: "library-home" },
+  })
+  expect(made).toMatchObject({ ok: true })
+  await openLibraryScreen(page)
+  const home = page.getByRole("list", { name: "書庫 の中身" })
+  const row = home.getByRole("button", { name: "マークを付ける本" })
+  await expect(row).toBeVisible()
+  const box = (await home.boundingBox())!
+  await page.mouse.move(box.x + box.width - 20, box.y + box.height - 20)
+  await page.mouse.down({ button: "right" })
+  await expect(picker(page)).toBeVisible()
+  await page.mouse.up({ button: "right" })
+  await pickTool(page, "鳥ツール")
+  await expect(picker(page)).toHaveCount(0)
+  await row.click()
+  await tellStand(page).getByRole("button", { name: "示す", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+  const bird = page.getByRole("button", { name: "e2eへのマーク", exact: true })
+  await expect(bird).toHaveCount(1)
+  const at = (await row.boundingBox())!
+  const stood = (await bird.boundingBox())!
+  expect(Math.abs(stood.y + stood.height - at.y)).toBeLessThan(12)
+  expect(stood.x).toBeGreaterThan(at.x - stood.width)
+  expect(stood.x).toBeLessThan(at.x + at.width)
+})
+
 test("書庫の検索の結果の本の行も、鳥ツールで押すとその本に伝言が付く", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto("/")
