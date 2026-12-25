@@ -25,7 +25,7 @@ func pairedWorlds(t *testing.T) (as, bs *httptest.Server, a, b *Hub) {
 	return pairedWorldsOn(t, "", "")
 }
 
-// pairedWorldsOn は、pairedWorlds の、機の印が ma の a と mb の b（同機ホストを組むテスト用）
+// pairedWorldsOn は、pairedWorlds の、機の鍵が ma の a と mb の b（同機ホストを組むテスト用）
 func pairedWorldsOn(t *testing.T, ma, mb string) (as, bs *httptest.Server, a, b *Hub) {
 	t.Helper()
 	as, a = joinWorld(t, joinStore(t))
