@@ -60,22 +60,35 @@ export function pickMoved(rows: readonly Pick<Mail, "id">[], picked: Picked, to:
 
 export const INBOX_ROWS = 30 // 受信トレイに一度に出す行の数
 
-// 受信トレイで利用者が選んだ範囲: from は出す最初の行の番号、anchor はそのとき選んでいた郵便（選んでいなければ NO_STATE）
+// 出している範囲: from は最初の行の番号。revealed は、郵便 id を見せるために移した範囲なら、その郵便と、移す前の最初の行の番号
 export interface InboxShown {
   from: number
-  anchor: Picked
+  revealed?: { id: string; before: number }
 }
-export const FIRST_SHOWN: InboxShown = { from: 0, anchor: NO_STATE }
+export const FIRST_SHOWN: InboxShown = { from: 0 }
 
-// 並び rows のうち出す範囲の最初の行の番号（INBOX_ROWS の倍数）: 利用者が選んだ範囲 shown。
-// ただし、選んでいる郵便 picked が範囲を選んだときの物と違い（しおり・行の移動などで選んだ）、範囲の外なら、その郵便を含む範囲。行が減って範囲が空になれば、最後の範囲
-export function inboxFrom(rows: readonly Pick<Mail, "id">[], picked: Picked, shown: InboxShown): number {
-  const at = picked === NO_STATE ? -1 : rows.findIndex(m => m.id === picked)
-  const inShown = at >= shown.from && at < shown.from + INBOX_ROWS
-  if (at >= 0 && picked !== shown.anchor && !inShown) return at - (at % INBOX_ROWS)
-  const last = Math.max(0, rows.length - 1)
-  return Math.min(shown.from, last - (last % INBOX_ROWS))
+// count 通の並びで出す範囲の最初の行の番号（INBOX_ROWS の倍数）: 今の範囲 from のまま。行が減って範囲が空になれば、最後の範囲
+export function inboxFrom(count: number, from: number): number {
+  const last = Math.max(0, count - 1)
+  return Math.min(from, last - (last % INBOX_ROWS))
 }
+
+// 並び rows の郵便 id を見せる範囲の最初の行の番号: 今の範囲 from の中か、並びに無ければ from のまま。範囲の外なら、その郵便を含む範囲
+export function inboxFromShowing(rows: readonly Pick<Mail, "id">[], id: string, from: number): number {
+  const at = rows.findIndex(m => m.id === id)
+  if (at < 0 || (at >= from && at < from + INBOX_ROWS)) return from
+  return at - (at % INBOX_ROWS)
+}
+
+// 並び rows の郵便 id を見せる範囲（移す前の範囲を覚える）
+export const shownRevealing = (rows: readonly Pick<Mail, "id">[], id: string, shown: InboxShown): InboxShown => ({
+  from: inboxFromShowing(rows, id, inboxFrom(rows.length, shown.from)),
+  revealed: { id, before: shown.from },
+})
+
+// 郵便 id を見せる前の範囲に戻す。そのあとほかの範囲に移していれば、今のまま
+export const shownBefore = (id: string, shown: InboxShown): InboxShown =>
+  shown.revealed?.id === id ? { from: shown.revealed.before } : shown
 
 // 全選択の見え方: 範囲のチェックできる郵便 ids を、チェックした郵便 checked が全部含むか（all）、一部だけか（some）、どれも含まないか（none）。ids が空なら none
 export type CheckAllState = "all" | "some" | "none"
