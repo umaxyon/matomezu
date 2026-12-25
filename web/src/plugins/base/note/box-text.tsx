@@ -2,9 +2,9 @@
 // 行が変われば改行で分ける。見えない字（visibility・opacity で隠した物、物を囲むはみ出しを切る要素・Revealable（中のスクロールなど）の外、
 // inert の中（重なった下に隠れたペインなど））は拾わない。
 // スタンドのレイヤーの中と iframe の中（別の文書）も拾わない。長さには上限がある
-import type { ScreenBox } from "../stand/bird-range"
 import { inStandLayer } from "../stand/layer"
 import { seenBoxIn } from "../stand/seen-box"
+import type { ScreenBox } from "../utils/screen-box"
 
 // 集める字の上限（字の数）
 const BOX_TEXT_MAX = 2000
