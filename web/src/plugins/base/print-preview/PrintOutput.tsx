@@ -1,11 +1,11 @@
 // 刷る物: 印刷プレビューで並べた印刷区画を、倍率 1 で、印刷区画 1 つを紙 1 枚に描く（印刷プレビューのビューが、刷れる間だけ置く）。
-// 画面では見えず、刷るときだけこれを出す（画面を隠すのも PrintOutput.module.css）。紙は印刷区画の大きさの名前付きの @page で、余白 0（print-pages.ts）。
+// 画面では見えず、刷るときだけこれを出す（画面を隠すのは PRINT_ONLY_RULES）。紙は印刷区画の大きさの名前付きの @page で、余白 0（print-pages.ts）。
 // ステージの中は倍率とずらしと切り取りが掛かり改ページが効かないので、body の直下に描き、ページのテーマの値を包み直す
 import { createPortal } from "react-dom"
 import type { Page } from "../../../core/schema/book"
 import { usePageLookStyle } from "../book-look/use-page-look-style"
 import styles from "./PrintOutput.module.css"
-import { pageNameOf, pageRules, type SheetLabels } from "./print-pages"
+import { PRINT_ONLY, PRINT_ONLY_RULES, PRINT_OUTPUT, pageNameOf, pageRules, type SheetLabels } from "./print-pages"
 import { type SheetAt, SheetFrame } from "./SheetFrame"
 
 export interface OutputSheet extends SheetAt {
@@ -20,8 +20,9 @@ export interface OutputSheet extends SheetAt {
 export function PrintOutput({ sheets, background }: { sheets: readonly OutputSheet[]; background: boolean }) {
   const style = usePageLookStyle() // 外の枠は開いているページの見た目。印刷区画の中は、印刷区画ごとのページの見た目（SheetFrame）
   return createPortal(
-    <div className={styles.output} style={style} data-print-output={sheets.length} aria-hidden="true">
+    <div className={styles.output} style={style} {...{ [PRINT_OUTPUT]: sheets.length }} aria-hidden="true">
       <style>{pageRules(sheets)}</style>
+      <style {...{ [PRINT_ONLY]: "" }}>{PRINT_ONLY_RULES}</style>
       {sheets.map(s => (
         <div
           key={s.key}
