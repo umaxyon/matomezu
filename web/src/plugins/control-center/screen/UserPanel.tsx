@@ -1,7 +1,7 @@
 // 利用者パネル（サイドカラムに置く）: 題（全体設定の歯車）・あなたとその横の道具の切り替え（プロジェクトの画面の間だけ）・ボタンの並び（スロット content-areas の並び。郵便箱・書庫・プロジェクト・横断検索など。入らなければ折り返す）。
 // 画面のボタンはコンテンツエリアをその画面に替え、左サイドパネルのボタンはそのタブを開け閉めし、全体設定は設定画面を開く。
 // 新しい版（matomezu の、または同梱プラグインの）があれば、題の左の巣箱が金色と元の色を行き来し、押すと設定画面の「更新」を開く
-import { type ReactNode, useCallback, useRef } from "react"
+import { type ReactNode, useCallback, useContext, useRef } from "react"
 import type { WidgetId } from "../../../plugin-api"
 import { type CommandId, NO_NAME } from "../../../plugin-api"
 import {
@@ -56,6 +56,7 @@ import {
   WIDE_SEARCH_LANDMARK,
 } from "../usage-tour"
 import { type PanelTile, type ScreenTile, useContentAreas } from "./areas"
+import { Compact } from "./compact"
 import styles from "./UserPanel.module.css"
 
 // base のランドマーク: 開いている左サイドパネル（左サイドパネルを開け閉めするボタンが出す物）
@@ -85,16 +86,16 @@ const TILE_LANDMARKS = new Map<string, string>([
 ])
 
 // サイドカラムの利用者パネル（スロット side-column に置くウィジェット user-panel のビュー）
-export function UserPanel() {
+export function UserPanel({ menuHidden }: { menuHidden: boolean }) {
   const t = useMessages(kit)
   const userName = useUserName()
   const avatar = useAvatar()
   const settings = useCommand("@matomezu/base:settings-open")
   const usageTours = useCommand("@matomezu/base:usage-tours-open")
-  const tilesLandmark = useLandmarkRef<HTMLDivElement>(AREA_TILES_LANDMARK.id)
+  const compact = useContext(Compact)
   const usageToursLandmark = useLandmarkRef<HTMLButtonElement>(USAGE_TOURS_LANDMARK.id)
   const titleToolsLandmark = useLandmarkRef<HTMLSpanElement>(TITLE_TOOLS_LANDMARK.id)
-  const { tiles, current, show } = useContentAreas()
+  const { current } = useContentAreas()
   // 題の左の巣箱の絵（見た目だけ。チケットの帯の巣箱のボタンと同じ絵を、そのコマンドの id で引く）
   const birdhouse = useUiCatalog().commandIcons.get(SCREEN_TOGGLE.id)
   const update = useUpdateStatus()
@@ -102,7 +103,7 @@ export function UserPanel() {
   const newer = (update !== NO_UPDATE_STATUS && update.state === "newer") || bundledNewer.length > 0
   const openUpdates = useOpenSettings(UPDATE_CATEGORY)
   return (
-    <Panel>
+    <Panel inert={menuHidden}>
       <Band spread>
         <h1 className={styles.title}>
           {newer ? (
@@ -149,16 +150,36 @@ export function UserPanel() {
         </div>
         <ToolSwitchFrame shown={current?.id} />
       </div>
-      <div className={styles.tiles} ref={tilesLandmark}>
-        {tiles.map(tile =>
-          tile.kind === "panel" ? (
-            <PanelTileButton key={tile.id} tile={tile} />
-          ) : (
-            <ScreenTileButton key={tile.id} tile={tile} shown={tile.id === current?.id} onShow={show} />
-          ),
-        )}
-      </div>
+      <AreaButtons start={compact?.count ?? 0} />
     </Panel>
+  )
+}
+
+// 帯に収まる分と残りに分ける。ボタンとそのランドマークは一度だけ描く。
+export function AreaButtons({ start, top = false }: { start: number; top?: boolean }) {
+  const compact = useContext(Compact)
+  const tilesLandmark = useLandmarkRef<HTMLDivElement>(AREA_TILES_LANDMARK.id)
+  const { tiles, current, show } = useContentAreas()
+  const placed = top ? tiles.slice(0, compact?.count) : tiles.slice(start)
+  if (!top && !placed.length) return null
+  return (
+    <div className={styles.tiles} data-top={top} ref={top || !compact ? tilesLandmark : undefined}>
+      {placed.map(tile =>
+        tile.kind === "panel" ? (
+          <PanelTileButton key={tile.id} tile={tile} />
+        ) : (
+          <ScreenTileButton
+            key={tile.id}
+            tile={tile}
+            shown={!compact?.people && tile.id === current?.id}
+            onShow={id => {
+              compact?.close()
+              show(id)
+            }}
+          />
+        ),
+      )}
+    </div>
   )
 }
 

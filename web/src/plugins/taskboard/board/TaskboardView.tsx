@@ -16,7 +16,14 @@ import {
   useResetPluginState,
   useUpdatePluginState,
 } from "../../../plugin-api/ui"
-import { GearIcon, IconButton, TitledArea, useAnchorsScroll, useControlCenterMaximize } from "../../base/ui"
+import {
+  GearIcon,
+  IconButton,
+  OneLineText,
+  TitledArea,
+  useAnchorsScroll,
+  useControlCenterMaximize,
+} from "../../base/ui"
 import { WORKROOM_SUBJECT } from "../by"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
@@ -143,7 +150,7 @@ export function TaskboardView() {
           >
             <TitledArea
               className={styles.board}
-              title={project.name}
+              title={<OneLineText text={project.name} title={project.name} />}
               actions={
                 <>
                   <SettingsGear
