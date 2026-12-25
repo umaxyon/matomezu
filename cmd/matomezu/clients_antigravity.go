@@ -147,59 +147,21 @@ func (antigravitySidecarCmd) Run() error {
 	return w.Run()
 }
 
-// agyRefreshRunner は、デスクトップ版のサイドカーが受けた会話のクリアとコンパクトを、同一セッションの重複を防ぎつつ非同期で実行する
-type agyRefreshRunner struct {
+// agyRefresher は、デスクトップ版のサイドカーが受けた会話のクリアとコンパクトを、ハブに頼む
+type agyRefresher struct {
 	client    agyhub.Client
 	readModel func(session string) string
 	homeDir   string
-	ack       func(s *home.Server, session, mode, result string)
-	compacted func(s *home.Server, session string) // 会話のコンパクトが済んだと常駐に知らせる
 	waits     agyhub.CompactWaits
-	mu        sync.Mutex
-	inFlight  map[string]bool
 }
 
-func newAgyRefreshRunner(client agyhub.Client, readModel func(string) string, homeDir string) *agyRefreshRunner {
-	return &agyRefreshRunner{
-		client:    client,
-		readModel: readModel,
-		homeDir:   homeDir,
-		ack:       postRefreshAck,
-		compacted: postCompacted,
-		waits:     agyhub.DefaultCompactWaits,
-		inFlight:  map[string]bool{},
-	}
+func newAgyRefreshRunner(client agyhub.Client, readModel func(string) string, homeDir string) *refreshRunner {
+	r := agyRefresher{client: client, readModel: readModel, homeDir: homeDir, waits: agyhub.DefaultCompactWaits}
+	return newRefreshRunner(r.do, func(line string) { logAgyRefresh(homeDir, line) })
 }
 
-// handle は、頼み req を裏で始める。同じ会話の頼みをまだしていれば、始めずに失敗と知らせる（黙って捨てると、常駐が済むのを待ち続ける）
-func (r *agyRefreshRunner) handle(ctx context.Context, s *home.Server, req aiwire.WatchRefresh) {
-	known := req.Mode == aiwire.RefreshClear && req.Text != "" || req.Mode == aiwire.RefreshCompact
-	if !known || req.Session == "" {
-		return
-	}
-	r.mu.Lock()
-	if r.inFlight[req.Session] {
-		r.mu.Unlock()
-		logAgyRefresh(r.homeDir, req.Mode+" failed: another refresh of the conversation is in flight")
-		r.ack(s, req.Session, req.Mode, aiwire.WakeFailed)
-		return
-	}
-	r.inFlight[req.Session] = true
-	r.mu.Unlock()
-	go func() {
-		defer func() {
-			r.mu.Lock()
-			delete(r.inFlight, req.Session)
-			r.mu.Unlock()
-		}()
-		r.runOne(ctx, s, req)
-	}()
-}
-
-// runOne は、頼み req をハブに頼み、失敗をログと常駐に知らせる。会話のコンパクトは済んだ事も知らせる
-// （Stop のフックが知らせていても害は無い。会話に渡し直す文は、次の PreInvocation が渡す）。
-// 会話のコンパクトを待つ間に ctx（常駐とのつなぎ）が切れたら、済んだかは分からないので、失敗とは知らせない
-func (r *agyRefreshRunner) runOne(ctx context.Context, s *home.Server, req aiwire.WatchRefresh) {
+// do は、頼み req をハブに頼み、失敗をログに残す。会話のコンパクトを待つ間に ctx（常駐とのつなぎ）が切れたら、済んだかは分からない
+func (r agyRefresher) do(ctx context.Context, req aiwire.WatchRefresh) refreshResult {
 	var hubErr *agyhub.HubError
 	if req.Mode == aiwire.RefreshCompact {
 		hubErr = r.client.Compact(ctx, req.Session, r.waits)
@@ -207,19 +169,17 @@ func (r *agyRefreshRunner) runOne(ctx context.Context, s *home.Server, req aiwir
 		hubErr = r.clear(ctx, req)
 	}
 	if hubErr == nil {
-		if req.Mode == aiwire.RefreshCompact {
-			r.compacted(s, req.Session)
-		}
-		return
+		return refreshDone
 	}
 	logAgyRefresh(r.homeDir, req.Mode+" failed: "+hubErr.String())
-	if hubErr.Kind != agyhub.KindCanceled {
-		r.ack(s, req.Session, req.Mode, aiwire.WakeFailed)
+	if hubErr.Kind == agyhub.KindCanceled {
+		return refreshUnknown
 	}
+	return refreshFailed
 }
 
 // clear は、会話のクリアの頼み req を、新しい会話を作ってする
-func (r *agyRefreshRunner) clear(ctx context.Context, req aiwire.WatchRefresh) *agyhub.HubError {
+func (r agyRefresher) clear(ctx context.Context, req aiwire.WatchRefresh) *agyhub.HubError {
 	callCtx, cancel := context.WithTimeout(ctx, agyhub.DefaultClearTimeout)
 	defer cancel()
 	model := ""
@@ -233,18 +193,6 @@ func (r *agyRefreshRunner) clear(ctx context.Context, req aiwire.WatchRefresh) *
 		Title:             req.Title,
 	})
 	return hubErr
-}
-
-// postCompacted は、会話のセッション session のコンパクトが済んだと常駐 s に知らせる
-func postCompacted(s *home.Server, session string) {
-	if s == nil || session == "" {
-		return
-	}
-	b, err := json.Marshal(map[string]string{"sessionId": session})
-	if err != nil {
-		return
-	}
-	_, _, _, _ = send(s, http.MethodPost, "api/ai/compacted", b, nil)
 }
 
 const agyRefreshLogFile = "antigravity-refresh.log"
