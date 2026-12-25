@@ -270,7 +270,7 @@ function RemoveMark({ item, index, zoom }: { item: SelectedItem; index: number; 
       onPointerDown={e => e.stopPropagation()}
       onClick={e => {
         remove()
-        const layer = e.currentTarget.closest<HTMLElement>("[data-slide-layer]")
+        const layer = e.currentTarget.closest<HTMLElement>("[data-slide-layer], [data-binder-background-layer]")
         layer?.focus({ preventScroll: true })
       }}
     >

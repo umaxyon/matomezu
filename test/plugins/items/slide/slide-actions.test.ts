@@ -490,7 +490,7 @@ test("模様は置くと最背面の模様の中で一番前に入り、ほか�
   ])
 })
 
-test("placing an open curve drops fill, and closing it drops the end arrow", () => {
+test("placing a curve keeps the written fill and end arrow, and closing it drops the end arrow", () => {
   const s = setup()
   expect(
     s.perform(
@@ -512,8 +512,10 @@ test("placing an open curve drops fill, and closing it drops the end arrow", () 
       { page: s.page },
     ).ok,
   ).toBe(true)
-  expect((s.slide()[0] as { props: Record<string, unknown> }).props).toMatchObject({ endHead: "arrow" })
-  expect((s.slide()[0] as { props: Record<string, unknown> }).props.fill).toBeUndefined()
+  expect((s.slide()[0] as { props: Record<string, unknown> }).props).toMatchObject({
+    fill: "#ffffff",
+    endHead: "arrow",
+  })
   const id = (s.slide()[0] as { id: string }).id
   expect(
     s.perform(SLIDE_UPDATE.id, { item: id, props: { join: "closed", fill: "#ffffff" } }, { page: s.page }).ok,
