@@ -6,6 +6,7 @@ import { useMessages } from "../../../ui/i18n"
 import { useSettings } from "../../../ui/view-hooks"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { useScreenRegionRef } from "../stand/anchor-context"
 import { OneLineText } from "../text/OneLineText"
 import styles from "./DeveloperLogView.module.css"
 import { useDeveloperLog } from "./hooks"
@@ -28,6 +29,7 @@ export function DeveloperLogView({ className }: { className?: string }) {
   const [tab, setTab] = useState<"calls" | "warnings">("calls")
   const [plugin, setPlugin] = useState(ALL_PLUGINS)
   const [failuresOnly, setFailuresOnly] = useState(false)
+  const region = useScreenRegionRef(kit.name(tab === "calls" ? "developer-log-calls" : "developer-log-warnings"))
   const plugins = pluginsIn(tab === "calls" ? log.calls.map(pluginsOfCall) : log.warnings.map(w => [w.plugin]))
   // 選んだプラグインの行が無くなっても、選んだまま（一覧にも残す）
   const options = plugin === ALL_PLUGINS || plugins.includes(plugin) ? plugins : [plugin, ...plugins]
@@ -81,7 +83,7 @@ export function DeveloperLogView({ className }: { className?: string }) {
         )}
       </div>
       {failed && <p className={styles.empty}>{t("Could not read the execution log")}</p>}
-      <div className={styles.list}>
+      <div ref={region} className={styles.list}>
         {tab === "calls" ? (
           calls.length > 0 ? (
             <CallTable calls={calls} />

@@ -31,6 +31,7 @@ export const SCREENS_WIDGET = defineWidget({
 export { WINDOW_ICONS } from "./icons"
 export {
   ControlCenterMaximizeScope,
+  HiddenPaneScope,
   useContentAreaShown,
   useControlCenterCovered,
   useControlCenterMaximize,
