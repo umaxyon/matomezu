@@ -689,7 +689,7 @@ test("本文の字を囲んで付けた伝言は、本文のスクロールに�
   // 右の領域を作業ブックの一覧に替えると、隠れた本文の伝言は、吹き出しも縁にまとめたマークポインタも出ない（替わる動きが止まってから見る）
   await screen.locator("[data-work-book]").click()
   await stillBox(page.getByRole("region", { name: "作業ブック" }))
-  await expect(page.locator("[data-edge]")).toHaveCount(0)
+  await expect(page.locator("[data-mark-pointer]")).toHaveCount(0)
   await expect(bubble).toHaveCount(0)
   await screen.getByRole("button", { name: "本文", exact: true }).click()
   await expect(bubble).toContainText("本文のここ")
