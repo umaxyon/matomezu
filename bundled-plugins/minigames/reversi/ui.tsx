@@ -2,7 +2,7 @@
 // and the start dialog that chooses the players. The main frame of the screen draws the board, and when the game is over it shows a winner card at the center of the board. Before a game the footer has "Start" and "End",
 // and during a game it splits the center vertically into 1P and 2P (name, first or second, current disc count) with the current turn at the top center
 
-import { NO_NAME, NO_OCCUPANT } from "matomezu"
+import { type BulkStep, NO_NAME, NO_OCCUPANT, NO_ON } from "matomezu"
 import {
   ActionButton,
   AreaModal,
@@ -96,37 +96,18 @@ const PAIRED_HOST = "@matomezu/network:paired-host"
 // The settings of the paired host (the record of network)
 const usePairedHostSettings = () => useRecords(PAIRED_HOST, { where: [] }) as unknown as readonly PairedHostSettings[]
 
-// Whether the performed action went through (for one done on the host, wait for the host to confirm)
-type Done = { ok: boolean; confirmed?: Promise<{ ok: boolean }> }
-const settled = async (r: Done): Promise<boolean> => (r.ok && r.confirmed ? (await r.confirmed).ok : r.ok)
-
-// Change the settings of the paired host as the user's operation (only the items to change; true when the host accepted all of them)
-function useSetHostSettings(): (pairedHost: string, values: Changed["from"]) => Promise<boolean> {
-  const { perform } = useActions()
-  const latest = useRef(perform)
-  latest.current = perform
-  return useMemo(
-    () => async (pairedHost, values) => {
-      const on = { record: pairedHost }
-      const run = latest.current as (id: string, args: unknown, on: { record: string }) => Done
-      const done = await Promise.all([
-        values.receiverPayloads === undefined ||
-          settled(
-            run(
-              "@matomezu/network:paired-host-receiver-payloads-set",
-              { receiverPayloads: values.receiverPayloads },
-              on,
-            ),
-          ),
-        values.requests === undefined ||
-          settled(run("@matomezu/network:paired-host-requests-set", { requests: values.requests }, on)),
-        values.rallyLimit === undefined ||
-          settled(run("@matomezu/network:paired-host-rally-limit-set", { rallyLimit: values.rallyLimit }, on)),
-      ])
-      return done.every(Boolean)
-    },
-    [],
-  )
+// The steps that change the settings of the paired host as the user's operation (only the items to change).
+// They go in one bulk with the step of the game they are changed for: the host does all of them or none, so the settings never change without the game
+function settingSteps(pairedHost: string, values: Changed["from"]): BulkStep[] {
+  const step = (action: string, args: unknown): BulkStep => ({ action, args, on: { record: pairedHost }, fill: [] })
+  const { receiverPayloads, requests, rallyLimit } = values
+  return [
+    ...(receiverPayloads === undefined
+      ? []
+      : [step("@matomezu/network:paired-host-receiver-payloads-set", { receiverPayloads })]),
+    ...(requests === undefined ? [] : [step("@matomezu/network:paired-host-requests-set", { requests })]),
+    ...(rallyLimit === undefined ? [] : [step("@matomezu/network:paired-host-rally-limit-set", { rallyLimit })]),
+  ]
 }
 
 // The base for deciding the settings a game needs: the current settings with the restore of an ended but not yet restored game applied (the next game takes over the role of restoring)
@@ -566,14 +547,13 @@ const choiceOf = (p: Player | undefined) =>
 
 function StartDialogView({ args, onClose }: DialogProps<{ players?: readonly [Player, Player] }>) {
   const t = useMessages(kit)
-  const { perform } = useActions()
+  const { runBulk } = useActions()
   const rows = useWorkroomRows()
   const latest = useLatestGame()
   const lookOf = useLooks()
   const showReversi = useShowReversi()
   const hosts = hostRows(usePeers())
   const settings = useSettingsBase()
-  const setSettings = useSetHostSettings()
   const here: Player[] = [
     { kind: "user" },
     ...rows.flatMap(r => (r.participant === NO_OCCUPANT ? [] : [{ kind: "ai" as const, workroom: r.room.name }])),
@@ -612,18 +592,15 @@ function StartDialogView({ args, onClose }: DialogProps<{ players?: readonly [Pl
     // Both cannot be players of the paired host (one side is always this host)
     if (playerOf(v).hostId !== undefined && playerOf(other).hostId !== undefined) setOther(USER_CHOICE)
   }
-  const start = async () => {
+  const start = () => {
     onClose()
-    if (changed && !(await setSettings(changed.pairedHost, changed.to))) return
     const again = latest && !latest.peer && !players.some(p => p.hostId)
-    const done = again
-      ? perform(GAME_START.id, { players, changed }, { record: latest.id })
-      : perform(GAME_START.id, { players, changed })
+    const done = runBulk([
+      ...(changed ? settingSteps(changed.pairedHost, changed.to) : []),
+      { action: GAME_START.id, args: { players, changed }, on: again ? { record: latest.id } : NO_ON, fill: [] },
+    ])
     // Show the game pack screen only when there is a game: with no game, it opens the dialog to choose a game
     if (done.ok) showReversi()
-    const started = await settled(done)
-    // If it cannot start, restore the changed settings at once
-    if (!started && changed) await setSettings(changed.pairedHost, changed.from)
   }
   return (
     <Dialog title={t("Choose players")} width={480} onClose={onClose}>
@@ -657,10 +634,9 @@ function StartDialogView({ args, onClose }: DialogProps<{ players?: readonly [Pl
 // Dialog to accept or refuse a game that arrived from the paired host: the players and the rows of missing settings. When accepted, go to the board (the reversi screen of the control center)
 function AcceptDialogView({ args, onClose }: DialogProps<{ game: string }>) {
   const t = useMessages(kit)
-  const { perform } = useActions()
+  const { perform, runBulk } = useActions()
   const lookOf = useLooks()
   const settings = useSettingsBase()
-  const setSettings = useSetHostSettings()
   const showReversi = useShowReversi()
   const game = (useRecords(GAME.id, { where: [] }) as readonly Game[]).find(g => g.id === args.game)
   if (game?.status !== "awaiting-user") {
@@ -675,13 +651,14 @@ function AcceptDialogView({ args, onClose }: DialogProps<{ game: string }>) {
   }
   const changed = neededSettings(game.players, settings)
   const from = lookOf(game.players.find(p => p.hostId !== undefined) ?? game.players[0]).name
-  // Switch to the board inside the pressed handler (so the browser history gets one entry). If it cannot be accepted, restore the changed settings at once
-  const accept = async () => {
+  // Switch to the board inside the pressed handler (so the browser history gets one entry)
+  const accept = () => {
     onClose()
     showReversi()
-    if (changed && !(await setSettings(changed.pairedHost, changed.to))) return
-    const done = await settled(perform(GAME_ACCEPT.id, { changed }, { record: game.id }))
-    if (!done && changed) await setSettings(changed.pairedHost, changed.from)
+    runBulk([
+      ...(changed ? settingSteps(changed.pairedHost, changed.to) : []),
+      { action: GAME_ACCEPT.id, args: { changed }, on: { record: game.id }, fill: [] },
+    ])
   }
   return (
     <Dialog title={t("A game came")} width={420} onClose={onClose}>
@@ -749,14 +726,14 @@ function ReversiBookmarks() {
 }
 
 // The invisible part at the root of the window: when a game arrives, run the marquee; and restore, as the user's operation, the settings changed for an ended game (only the items whose current value is still the changed value).
-// If a game that uses the same host's settings continues, do not restore but hand over the role of restoring (keep only restored). If the settings record has not arrived yet, wait
+// If a game that uses the same host's settings continues, do not restore but hand over the role of restoring (keep only restored). If the settings record has not arrived yet, wait.
+// A window tries once per game: when the host refuses, the game keeps no restored, and the next window that opens tries again
 function ReversiWatch() {
-  const { perform } = useActions()
+  const { runBulk } = useActions()
   const lookOf = useLooks()
   const games = useRecords(GAME.id, { where: [] }) as readonly Game[]
   const settings = usePairedHostSettings()
-  const setSettings = useSetHostSettings()
-  const running = useRef(new Set<string>())
+  const tried = useRef(new Set<string>())
   const invites = games.filter(g => g.status === "awaiting-user")
   useArrivalMarquee(invites, came => {
     const g = came[0]
@@ -768,16 +745,15 @@ function ReversiWatch() {
     for (const g of games) {
       const plan = restorePlan(g, games, settings)
       const changed = g.changed
-      if (!plan || plan.kind === "wait" || !changed || running.current.has(g.id)) continue
-      const back = plan.kind === "restore" ? plan.back : {}
-      running.current.add(g.id)
-      void (async () => {
-        const ok = Object.keys(back).length === 0 || (await setSettings(changed.pairedHost, back))
-        if (ok) await settled(perform(GAME_RESTORED.id, {}, { record: g.id }))
-        running.current.delete(g.id)
-      })()
+      const key = `${g.id} ${g.startedAt}` // a game started again on the same record is another one
+      if (!plan || plan.kind === "wait" || !changed || tried.current.has(key)) continue
+      tried.current.add(key)
+      runBulk([
+        ...(plan.kind === "restore" ? settingSteps(changed.pairedHost, plan.back) : []),
+        { action: GAME_RESTORED.id, args: {}, on: { record: g.id }, fill: [] },
+      ])
     }
-  }, [games, settings, setSettings, perform])
+  }, [games, settings, runBulk])
   return null
 }
 
