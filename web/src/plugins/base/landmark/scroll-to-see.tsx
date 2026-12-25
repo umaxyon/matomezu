@@ -1,4 +1,6 @@
 // スクロールして見える所へずらす: 利用者がスクロールできる入れ物だけを、要素が収まるまで動かす（隠して切る入れ物は、閉じたパネルなどなので動かさない）
+import { innerBoxOf } from "../utils/inner-box"
+import { hasArea, overlapOf, type ScreenBox } from "../utils/screen-box"
 
 // 見える所の端と要素の間（抜いた所の枠が切れないゆとり）
 const MARGIN = 12
@@ -23,7 +25,7 @@ export function scrollKeeper() {
   const moved = new Map<HTMLElement, { was: Place; now: Place }>()
   return {
     see(el: HTMLElement) {
-      let seen: Box = el.getBoundingClientRect()
+      let seen: ScreenBox = el.getBoundingClientRect()
       for (let at: HTMLElement | null = el; at; at = at.parentElement) {
         const can = scrollsOf(at)
         if (at !== el && (can.x || can.y)) {
@@ -38,7 +40,7 @@ export function scrollKeeper() {
             moved.set(at, { was: kept && samePlace(kept.now, before) ? kept.was : before, now })
           }
           // 外の入れ物には、ここで見えている分だけを見せてもらう
-          seen = overlap(offset(seen, before.left - now.left, before.top - now.top), box)
+          seen = overlapOrSelf(offset(seen, before.left - now.left, before.top - now.top), box)
         }
         // 窓に留めた物は、外の入れ物を動かしても動かない
         if (getComputedStyle(at).position === "fixed") return
@@ -57,13 +59,6 @@ export function scrollKeeper() {
   }
 }
 
-interface Box {
-  left: number
-  top: number
-  right: number
-  bottom: number
-}
-
 const placeOf = (el: HTMLElement): Place => ({ left: el.scrollLeft, top: el.scrollTop })
 
 // 位置 place を、今スクロールできる所までに縮めた位置
@@ -80,7 +75,7 @@ function scrollTo(el: HTMLElement, place: Place) {
   if (!samePlace(before, placeOf(el))) scrolledAt = performance.now()
 }
 
-const offset = (b: Box, x: number, y: number): Box => ({
+const offset = (b: ScreenBox, x: number, y: number): ScreenBox => ({
   left: b.left + x,
   top: b.top + y,
   right: b.right + x,
@@ -88,14 +83,9 @@ const offset = (b: Box, x: number, y: number): Box => ({
 })
 
 // 要素の四角 a の、入れ物の見える所 b と重なる分（重ならなければ a のまま）
-export function overlap(a: Box, b: Box): Box {
-  const both = {
-    left: Math.max(a.left, b.left),
-    top: Math.max(a.top, b.top),
-    right: Math.min(a.right, b.right),
-    bottom: Math.min(a.bottom, b.bottom),
-  }
-  return both.left < both.right && both.top < both.bottom ? both : a
+export function overlapOrSelf(a: ScreenBox, b: ScreenBox): ScreenBox {
+  const both = overlapOf(a, b)
+  return hasArea(both) ? both : a
 }
 
 // 利用者が el を横 x・縦 y にスクロールできるか
@@ -110,12 +100,9 @@ function scrollsOf(el: HTMLElement): { x: boolean; y: boolean } {
 }
 
 // 入れ物 el の、中身が見える所（窓の座標）
-function viewOf(el: HTMLElement) {
+function viewOf(el: HTMLElement): ScreenBox {
   if (el === document.scrollingElement) return { left: 0, top: 0, right: innerWidth, bottom: innerHeight }
-  const r = el.getBoundingClientRect()
-  const left = r.left + el.clientLeft
-  const top = r.top + el.clientTop
-  return { left, top, right: left + el.clientWidth, bottom: top + el.clientHeight }
+  return innerBoxOf(el)
 }
 
 // 見える所 from〜to に、start〜end を収めるためにスクロールする量（収まっていれば 0。入りきらなければ、始まりを合わせる）
