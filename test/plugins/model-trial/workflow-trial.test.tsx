@@ -168,7 +168,7 @@ test("書きかけの条件は、窓を読み直しても戻る。言葉が空�
 test("場面が全部 Off で条件も無ければ始められず、条件を足すと始められる", () => {
   const x = opened()
   for (const scene of TRIED_SCENES)
-    x.perform("@matomezu/workflow:save", {
+    x.perform("@matomezu/workflow:workflow-save", {
       project: x.project,
       change: { kind: "scene", scene, text: null, on: false, ...(scene === "review" ? { review: "never" } : {}) },
     })

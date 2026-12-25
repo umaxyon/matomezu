@@ -76,7 +76,7 @@ export const MARK_READ = kit.defineAction({
   attach: { annotations: [MARK.id] },
   aiDescription:
     "Mark a mark as read by AI, so the user's hook stops telling about it. Refused if it is already read, or if it is sent to a workroom other than yours.",
-  title: "Mark mark read",
+  title: "Mark a mark read",
   target: "annotations",
   args: ID_ARGS,
   run: ({ annotations, ...on }, args, ctx) => {

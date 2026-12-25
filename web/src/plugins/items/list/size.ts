@@ -63,7 +63,7 @@ export const rowHeight = (lines: number): number => EMPTY_ROW + bodyHeight(lines
 // 行の高さ height に一番近い行数（0 から MAX_ROW_LINES）。ドラッグで高さを変えるとき
 export const linesFor = (height: number): number => Math.min(MAX_ROW_LINES, bodyLines(height - EMPTY_ROW, true))
 
-// 行の行数の書き換え（そろえるボタンと AI の row-lines）: 決めた行数（全部の行が同じ高さ）、"max"（全部の行を本文の一番長い行が全部見える行数に）、
+// 行の行数の書き換え（そろえるボタンと AI の row-lines-set）: 決めた行数（全部の行が同じ高さ）、"max"（全部の行を本文の一番長い行が全部見える行数に）、
 // "fit"（行ごとに、その行の本文が全部見える行数に。高さは行ごとに違う）、null（行数を消し、行数を持たない行の決まりでそろえる）
 export type RowsLines = number | "max" | "fit" | null
 
@@ -139,7 +139,7 @@ export function listShownLines(
 }
 
 // 大きさ size で描いたリスト list の、文字が全部は出ない所（ビューと同じ並べ方）と、キャプションと行のキャプションを … で切らずに出す幅。
-// 行の本文は外の大きさでは直らない（row-lines の truncatedFix が、切れた行の高さを直す）
+// 行の本文は外の大きさでは直らない（row-lines-set の truncatedFix が、切れた行の高さを直す）
 export function listTruncated(
   list: { props: { caption: string; checklist: boolean }; children?: readonly ListRow[] },
   size: Size,

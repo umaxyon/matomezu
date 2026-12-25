@@ -144,7 +144,7 @@ function trialWorld(tried?: { changes?: readonly object[]; conditions?: Conditio
     const [{ project } = {}] = must(USER, [{ action: "@matomezu/taskboard:project-add", args: { name: "本物" } }])
     if (!project) throw new Error("no project")
     for (const change of tried.changes ?? [])
-      must(USER, [{ action: "@matomezu/workflow:save", args: { project, change } }])
+      must(USER, [{ action: "@matomezu/workflow:workflow-save", args: { project, change } }])
     workflow = { project, ...triedIn(table(WORKFLOW)[project]), conditions: tried.conditions ?? [] }
   }
   const start = { participant, model: "haiku", ...(workflow ? { workflow } : {}) }
@@ -597,7 +597,9 @@ test("1 度も呼び出しも返答も無い AI は、結果を残さない。�
   const { result } = workflowRunOf(x)
   const now = () => triedIn(x.table(WORKFLOW)[result.project]).text
   expect(now()).toBe(result.text)
-  x.must(USER, [{ action: "@matomezu/workflow:save", args: { project: result.project, change: sceneOff("refresh") } }])
+  x.must(USER, [
+    { action: "@matomezu/workflow:workflow-save", args: { project: result.project, change: sceneOff("refresh") } },
+  ])
   expect(now()).not.toBe(result.text)
 })
 

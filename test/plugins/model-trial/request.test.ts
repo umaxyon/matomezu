@@ -230,7 +230,7 @@ function twoHosts() {
 test("ペアリングしたホストのワークフローの試験: 承認が相手に渡り、結果は手元のプロジェクトにだけ残り、返し終えたら相手から消える", () => {
   const { a, b, ask, allow } = twoHosts()
   const project = a.must(a.act("@matomezu/taskboard:project-add", { name: "本番" }), "project")
-  a.act("@matomezu/workflow:save", { project, change: { kind: "git", git: "none" } })
+  a.act("@matomezu/workflow:workflow-save", { project, change: { kind: "git", git: "none" } })
   expect(ask({ project }).ok).toBe(true)
   const conditions = [{ kind: "within", count: 200 }]
   const args = { workflow: { project, conditions } }

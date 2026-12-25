@@ -50,6 +50,16 @@ export const CODEX_EDITIONS = {
       },
     ],
   },
+  vi: {
+    title: "Cài đặt Codex",
+    pages: [
+      {
+        id: "approval",
+        title: "Cách bật tính năng tự động xét duyệt trong Codex",
+        text: '# Cách bật tính năng tự động xét duyệt trong Codex\n\nCodex CLI có thể xin phép trong terminal mỗi khi tạo nhánh Git hoặc commit thay đổi.\n\nKhi bật tự động xét duyệt, một AI khác quyết định có cho phép các thao tác này hay không. **Thao tác được duyệt sẽ chạy mà không chờ bạn trả lời.** Việc truy cập mạng và ghi ra ngoài thư mục làm việc cũng có thể được xét duyệt.\n\nAI có thể nhầm. Nếu yêu cầu bị từ chối hoặc hết thời gian xét duyệt, thao tác sẽ không chạy và công việc có thể dừng lại. Câu hỏi và yêu cầu đóng trong matomezu vẫn cần bạn trả lời.\n\n## Thiết lập\n\n1. Mở `~/.codex/config.toml` trong môi trường bạn chạy Codex CLI.\n2. Thêm dòng sau vào đầu tệp. Nếu `approvals_reviewer` đã có trước dòng đầu tiên bắt đầu bằng `[`, hãy thay thế cài đặt đó.\n\n```toml\napprovals_reviewer = "auto_review"\n```\n\n3. Khởi động lại Codex CLI.\n\nCài đặt này cũng áp dụng cho các công việc khác dùng cùng tệp cấu hình. Để tự mình xét duyệt trở lại, đổi dòng đó thành `approvals_reviewer = "user"` rồi khởi động lại Codex CLI.\n\nTính năng tự động xét duyệt hoạt động với các cài đặt cho phép Codex xin phép khi cần, chẳng hạn `on-request`. Nó không thay đổi những gì Codex có thể làm mà không cần xin phép.\n\n[Hướng dẫn chính thức của OpenAI (tiếng Anh)](https://learn.chatgpt.com/docs/agent-approvals-security)',
+      },
+    ],
+  },
   ko: {
     title: "Codex 설정",
     pages: [

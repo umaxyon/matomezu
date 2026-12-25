@@ -95,6 +95,7 @@ export const PT_BR_WORKFLOW = {
   "@matomezu/workflow:On": "Ativado",
   "@matomezu/workflow:Off": "Desativado",
   "@matomezu/workflow:Workflow": "Fluxo de trabalho",
+  "@matomezu/workflow:Read the workflow": "Ler o fluxo de trabalho",
   "@matomezu/workflow:Workflow description": "Instruções para a IA em cada etapa",
   "@matomezu/workflow:Models": "Modelos",
   "@matomezu/workflow:Save workflow": "Salvar fluxo",

@@ -476,7 +476,7 @@ export const PT_BR_BASE = {
   "@matomezu/base:Mark": "Marca",
   "@matomezu/base:Mark for {name}": "Marca para {name}",
   "@matomezu/base:Add mark": "Adicionar marca",
-  "@matomezu/base:Mark mark read": "Marcar marca como lida",
+  "@matomezu/base:Mark a mark read": "Marcar marca como lida",
   "@matomezu/base:Remove mark": "Remover marca",
   "@matomezu/base:Remove?": "Remover?",
   "@matomezu/base:Show {name}": "Mostrar {name}",

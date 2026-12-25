@@ -483,7 +483,7 @@ export const FR_BASE = {
   "@matomezu/base:Mark": "Marque",
   "@matomezu/base:Mark for {name}": "Marque pour {name}",
   "@matomezu/base:Add mark": "Ajouter une marque",
-  "@matomezu/base:Mark mark read": "Marquer la marque comme lue",
+  "@matomezu/base:Mark a mark read": "Marquer la marque comme lue",
   "@matomezu/base:Remove mark": "Retirer la marque",
   "@matomezu/base:Remove?": "Retirer ?",
   "@matomezu/base:Show {name}": "Afficher {name}",

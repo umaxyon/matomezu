@@ -1,6 +1,6 @@
 // ステージのホイールによるスライドめくり（DOM 操作: 一続きで 1 枚・横の回しでは移らない・KEEP_INSIDE で止まる）
 
-import { afterEach, describe, expect, test } from "bun:test"
+import { afterEach, describe, expect, spyOn, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { HOME_ID } from "../../../web/src/core/folders"
 import { shownPageId } from "../../../web/src/core/stage"
@@ -64,10 +64,16 @@ describe("ステージのホイールめくり", () => {
     const current = () => shownPageId(stageIn(instance.state.getState().window, "s1")!.opened)
     expect(current()).toBe(ids[0]!)
 
-    fireEvent.wheel(stage, { deltaX: 0, deltaY: 120 })
-    expect(current()).toBe(ids[1]!)
-    fireEvent.wheel(stage, { deltaX: 0, deltaY: 120 })
-    expect(current()).toBe(ids[1]!)
+    const at = performance.now()
+    const clock = spyOn(performance, "now").mockReturnValue(at)
+    try {
+      fireEvent.wheel(stage, { deltaX: 0, deltaY: 120 })
+      expect(current()).toBe(ids[1]!)
+      fireEvent.wheel(stage, { deltaX: 0, deltaY: 120 })
+      expect(current()).toBe(ids[1]!)
+    } finally {
+      clock.mockRestore()
+    }
     expect(screen.getByRole("button", { name: "スライド2" }).getAttribute("aria-current")).toBe("page")
   })
 

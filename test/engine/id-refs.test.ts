@@ -97,14 +97,14 @@ test("proposal-send は、乗せた変更ごとに、そのアクションの引
 
 test("proposal-ask・proposal-check は、乗せた変更のアクションの引数の id の入る所を辿る", () => {
   const change = {
-    action: "@matomezu/workflow:save",
+    action: "@matomezu/workflow:workflow-save",
     args: { project: "aaaa1111", change: { kind: "git", git: "none" } },
   }
   expect(pathsOf("@matomezu/base:proposal-ask", { from: "ai", title: "t", body: "b", change })).toEqual([
     ["change", "args", "project"],
   ])
   expect(pathsOf("@matomezu/base:proposal-check", { change })).toEqual([["change", "args", "project"]])
-  const story = { action: "@matomezu/taskboard:story-prompt", args: { prompt: "p" }, on: { record: "bbbb2222" } }
+  const story = { action: "@matomezu/taskboard:story-prompt-write", args: { prompt: "p" }, on: { record: "bbbb2222" } }
   expect(pathsOf("@matomezu/base:proposal-ask", { from: "ai", title: "t", body: "b", change: story })).toEqual([
     ["change", "on", "record"],
   ])

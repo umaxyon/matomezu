@@ -116,7 +116,7 @@ test("郵便を受けるレシーバーは、ペアリングしたホストの�
 test("郵便を受けるレシーバーは、留守受けレシーバー。手紙の郵便とレターは、添えた画像を指す", () => {
   expect(unattendedReceivers(CORE_CATALOG)).toEqual([
     RECEIVE,
-    "@matomezu/workflow:receive",
+    "@matomezu/workflow:workflow-receive",
     "@matomezu/model-trial:trial-request-returned",
   ])
   const mailDef = CORE_CATALOG.subjects.get(MAIL)!

@@ -461,7 +461,7 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Mark": "標記",
   "@matomezu/base:Mark for {name}": "給 {name} 的標記",
   "@matomezu/base:Add mark": "新增標記",
-  "@matomezu/base:Mark mark read": "標示標記為已讀",
+  "@matomezu/base:Mark a mark read": "標示標記為已讀",
   "@matomezu/base:Remove mark": "移除標記",
   "@matomezu/base:Remove?": "要移除嗎？",
   "@matomezu/base:Show {name}": "顯示 {name}",

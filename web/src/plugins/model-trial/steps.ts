@@ -31,8 +31,8 @@ export function prepareSteps(given: {
     { action: "@matomezu/taskboard:project-add", args: { name: given.projectName, trial: true }, on: NO_ON, fill: [] },
     {
       ...(workflow
-        ? { action: "@matomezu/workflow:copy", args: copied }
-        : { action: "@matomezu/workflow:save", args: { change: { kind: "git", git: "none" } } }),
+        ? { action: "@matomezu/workflow:workflow-copy", args: copied }
+        : { action: "@matomezu/workflow:workflow-save", args: { change: { kind: "git", git: "none" } } }),
       on: NO_ON,
       fill: [project("args.project")],
     },

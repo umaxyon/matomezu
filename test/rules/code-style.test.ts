@@ -194,6 +194,20 @@ test("ページの字の字体と字の機能は --page-font・--page-font-featu
   expect(css.filter(f => /var\(--page-font/.test(f.text)).length).toBeGreaterThan(10)
 })
 
+// html・body・:root に付けた :has() は、画面のどこに要素を足しても、ブラウザに全部の要素のスタイルを計算し直させる（CSS のファイルと、TS に書いた CSS の文字の両方を見る）
+test("html・body・:root に :has() を付けない", () => {
+  const onRoot =
+    /(?::root|:global\((?:html|body)\)|(?<![\w.#-])(?:html|body))(?:\[[^\]]*\]|[.#][\w-]+|:[\w-]+(?:\([^)]*\))?)*:has\(/
+  for (const found of ["html:has(> a)", ":global(body):has(.a)", ':root[data-x="1"]:not(.b):has(.a) .c'])
+    expect(found).toMatch(onRoot)
+  for (const other of ["dialog:has(.a)", ".body:has(.a)", "html .a:has(.b)", ":root > .a:has(.b)"])
+    expect(other).not.toMatch(onRoot)
+  const written = [...filesUnder(SRC), ...filesEnding(SRC, ".css")]
+    .map(f => ({ rel: relative(SRC, f), text: readFileSync(f, "utf8") }))
+    .filter(f => onRoot.test(f.text.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "")))
+  expect(written.map(f => f.rel)).toEqual([])
+})
+
 // 画面に出す日時と数は利用者の言語の書き方で書くので、言語を省いて書かない（省くとブラウザの言語で出る。画面に出さない鍵は言語を決め打ちしてよい）
 test("日時と数を、言語を渡さずに書かない（toLocale…String・Intl の書き方）", () => {
   const bare =

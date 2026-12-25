@@ -153,7 +153,7 @@ test("内包ボックスのブロックの上下指定は編集で残り、一�
   expect(update({ vAlign: null }).ok).toBe(true)
   expect(last()).not.toHaveProperty("vAlign")
   expect(update({ vAlign: "bottom" }).ok).toBe(true)
-  expect(store.actions.perform("@matomezu/box:align-blocks", { box, vAlign: "top" }, ON).ok).toBe(true)
+  expect(store.actions.perform("@matomezu/box:box-valign-set", { box, vAlign: "top" }, ON).ok).toBe(true)
   expect(last()).not.toHaveProperty("vAlign")
   expect(last()).toMatchObject({ text: "172.16.0.0/24", align: "right" })
 })
@@ -167,7 +167,7 @@ test("上下1行ずつが入る高さで一括指定すると区切り線の分�
   const h = 2 * (BOX_LOOK.border + BOX_LOOK.padY + BOX_LOOK.line)
   expect(placeBox(store, { at: { x: 100, y: 100 }, w: 120, h, content: { blocks } }, "", ON).ok).toBe(true)
   expect(shape(store, "n1").h).toBe(h)
-  expect(store.actions.perform("@matomezu/box:align-blocks", { box: "n1", vAlign: "top" }, ON).ok).toBe(true)
+  expect(store.actions.perform("@matomezu/box:box-valign-set", { box: "n1", vAlign: "top" }, ON).ok).toBe(true)
   expect(shape(store, "n1").h).toBe(
     headHeight(
       blocks.map(({ vAlign: _side, ...b }) => b),

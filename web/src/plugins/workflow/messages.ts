@@ -3,6 +3,7 @@ import { defineMessages } from "../../plugin-api"
 export const WORKFLOW_MESSAGES = defineMessages({
   Mail: { en: "Mail", ja: "郵便" },
   Send: { en: "Send", ja: "送る" },
+  "Read the workflow": { en: "Read the workflow", ja: "ワークフローを読む" },
   "Workflow mail": { en: "Workflow settings", ja: "ワークフローの設定" },
   "Common mail": { en: "Workflow settings for all projects", ja: "全プロジェクト共通のワークフロー設定" },
   "Project mail": { en: "Project workflow settings", ja: "プロジェクトのワークフロー設定" },
