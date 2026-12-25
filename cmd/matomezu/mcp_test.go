@@ -1,12 +1,19 @@
 package main
 
 import (
+	"bufio"
+	"io"
+	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
+	"time"
 
 	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
 	codexsessionend "github.com/umaxyon/matomezu/clients/codex/sessionend"
+	"github.com/umaxyon/matomezu/internal/home"
+	"github.com/umaxyon/matomezu/internal/mcp"
 )
 
 func TestSessionPid(t *testing.T) {
@@ -73,5 +80,42 @@ func TestOnlyClaudeCodeMCPSendsTheClaudeCodeSession(t *testing.T) {
 	}
 	if got := (mcpCmd{}).Session; got != "" {
 		t.Fatalf("plain mcp: %q", got)
+	}
+}
+
+// 常駐がまだ起動の途中でも、initialize と tools/list には待たずに答え、ツールの呼び出しは常駐が立ってから答える
+func TestMCPAnswersBeforeTheServerIsUp(t *testing.T) {
+	var calls int
+	s := fakeServer(t, "k", http.StatusOK, &calls)
+	up := make(chan struct{})
+	api := &httpAPI{reconnect: func() (*home.Server, error) { <-up; return s, nil }}
+	api.begin()
+	in, ask := io.Pipe()
+	answers, out := io.Pipe()
+	go func() {
+		_ = mcp.Serve(in, out, api, mcp.Options{Branch: func() string { return "" }})
+		out.Close()
+	}()
+	t.Cleanup(func() { ask.Close() })
+	read := bufio.NewScanner(answers)
+	read.Buffer(nil, 1<<20)
+	call := func(line, want string) {
+		t.Helper()
+		if _, err := io.WriteString(ask, line+"\n"); err != nil {
+			t.Fatal(err)
+		}
+		if !read.Scan() || !strings.Contains(read.Text(), want) {
+			t.Fatalf("%s: %.300s (%v)", line, read.Text(), read.Err())
+		}
+	}
+	call(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`, `"serverInfo"`)
+	call(`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`, `"list_books"`)
+	if calls != 0 {
+		t.Fatalf("the server was called %d times", calls)
+	}
+	time.AfterFunc(50*time.Millisecond, func() { close(up) })
+	call(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_books","arguments":{}}}`, `"isError":false`)
+	if calls == 0 {
+		t.Fatal("the server was not called")
 	}
 }
