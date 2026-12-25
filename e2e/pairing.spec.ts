@@ -109,6 +109,12 @@ test("常駐が足したペアリングしたホストの頼みを「頼みと�
   await page.getByRole("button", { name: /^つながっていない ?taro$/ }).click()
   await page.getByRole("button", { name: "このホストの様子" }).click()
   await expect(info.getByRole("spinbutton", { name: "AIラリーの回数制限：" })).toHaveValue("8")
+  // 打ってすぐ Escape で閉じても（入力から焦点が外れない）、書く
+  await limit.fill("9")
+  await page.keyboard.press("Escape")
+  await expect(info).toBeHidden()
+  await page.getByRole("button", { name: "このホストの様子" }).click()
+  await expect(limit).toHaveValue("9")
   await info.getByRole("button", { name: "閉じる" }).click()
   // 目で AI 用ホストリストから隠すと、行に薄い斜線の入った目が出て、読み直しても隠したまま
   await page.getByRole("button", { name: "AI 用ホストリストから隠す" }).click()
