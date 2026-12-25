@@ -1,9 +1,10 @@
 // 画面の入口: ホストクライアント（ホストに頼むもの）から残したページとフォルダの行と設定を読み、ビルトインプラグインと見た目でインスタンスを作り、React の根に Screen を描く。行ったアクションと外の変化はホストクライアントを通してやり取りし、画面の場所は URL と行き来させる。
 // 常駐につながらないときは、つながるまで待つ（起動の失敗なので画面には出さない）。描いて止める（ビルトインプラグインだけでインスタンスを作り、1 つの UI マッピングで描き、常駐ともブラウザの URL ともやり取りしない）のは 2 つのとき:
 // 常駐がこのブラウザを知らないとき（ブックも設定も読まずに、開き方の案内）と、ホストが足した追加プラグインのどれかを組めないとき（知らせのつながりを閉じ、起動エラーの画面）。
+// 同じブラウザのビジターの窓が多すぎて常駐がつながないときは、同じ描き方で案内を描いて待ち、つながったら片付けて画面を組む。
 // ホストが足した追加プラグインは、ホストクライアントが読んだものをビルトインプラグインの後ろに足す。追加プラグインが借りる実物（plugin-modules）は、読む前に globalThis.__matomezuModules に置く
 import { StrictMode } from "react"
-import { createRoot } from "react-dom/client"
+import { createRoot, type Root } from "react-dom/client"
 import { USER, VISITOR } from "./core/actor"
 import { fail } from "./core/errors"
 import type { HostClient, Loaded } from "./host-client/client"
@@ -28,6 +29,7 @@ import {
   drawPageLayout,
   SPLIT_LANGS,
   STARTUP_ERROR_LAYOUT,
+  TOO_MANY_WINDOWS_LAYOUT,
   UNKNOWN_BROWSER_LAYOUT,
 } from "./plugins/ui"
 import { createMatomezu } from "./store/create"
@@ -46,7 +48,12 @@ if (!root) fail("E202")
 // 裏窓（AI に頼まれてページを描くために常駐が見えない形で起こしたブラウザの窓）は、知らせにつながらずにページ 1 枚を描いて止める
 const shot = drawShot()
 if (shot) await drawWith(root, shot)
-const opened = await openClient()
+// 窓が多すぎる案内は、つながったら片付けてから画面を組む
+let waiting: Promise<Root> | undefined
+const opened = await openClient(serverClient, () => {
+  waiting = drawStopped(root, TOO_MANY_WINDOWS_LAYOUT)
+})
+;(await waiting)?.unmount()
 // HTTPS で開いた窓（ほかのマシンのブラウザ）は、開き方の案内で画面コードを打てる
 const { client, loaded } =
   opened.state === "opened" ? opened : await stopWith(root, UNKNOWN_BROWSER_LAYOUT, browserCodeRedeemer())
@@ -166,6 +173,16 @@ async function stopWith(
   layout: LayoutDef,
   extra: Pick<StoreOptions, "settings" | "startupError" | "redeemCode" | "reloadWindow"> = {},
 ): Promise<never> {
+  await drawStopped(at, layout, extra)
+  return new Promise<never>(() => {})
+}
+
+// 常駐とつながない画面 layout を描く
+async function drawStopped(
+  at: HTMLElement,
+  layout: LayoutDef,
+  extra: Pick<StoreOptions, "settings" | "startupError" | "redeemCode" | "reloadWindow"> = {},
+): Promise<Root> {
   const io = browserWindowIo()
   const stopped = createMatomezu({
     plugins: await builtinsOrEnglish(openedLang(BUILTIN_UI, extra.settings, io.lang), console.error),
@@ -173,14 +190,15 @@ async function stopWith(
     reloadWindow: reloadStoppedWindow,
     ...extra,
   })
-  createRoot(at).render(
+  const drawn = createRoot(at)
+  drawn.render(
     <StrictMode>
       <MatomezuProvider instance={stopped} layout={layout} warnings={[]}>
         <WindowRoot />
       </MatomezuProvider>
     </StrictMode>,
   )
-  return new Promise<never>(() => {})
+  return drawn
 }
 
 // 言語 of の訳を入れたビルトインプラグインの並び。訳を読み込めなければ log に残し、訳の無い並び（文は英語で出る）

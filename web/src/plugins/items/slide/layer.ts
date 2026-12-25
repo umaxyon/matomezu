@@ -79,15 +79,16 @@ function minSizeOf(catalog: CoreCatalog, item: string): number {
   return def?.kind === "shape" && def.min ? Math.max(def.min.w, def.min.h) : MIN_SIZE
 }
 
-// 選んだ形 selected の、つまみ grip で止める大きさ: 拡大率を持つ形の辺は、拡大率をかけた幅と高さ（base の slideMinOf）。ほかは minSizeOf
+// 選んだ形 selected の、つまみ grip で止める大きさ: 高さのつまみは定義の高さで止め、拡大率を持つ形の辺は拡大率をかける
 function gripMinOf(catalog: CoreCatalog, selected: PlacedShape, grip: Grip): number | Size {
+  if (selectionRuleOf(catalog, selected.item).grips === "height") return scaledMinOf(catalog, selected.item, 1)
   return selected.scale !== undefined && !isCorner(grip)
     ? scaledMinOf(catalog, selected.item, selected.scale)
     : minSizeOf(catalog, selected.item)
 }
 
 // 箱の無い文字枠か（枠は字に合わせるので、四隅のつまみだけを出す）
-function isBareText(catalog: CoreCatalog, shape: PlacedShape): boolean {
+export function isBareText(catalog: CoreCatalog, shape: PlacedShape): boolean {
   const rule = textItemRuleOf(catalog, shape.item)
   return rule !== NOT_TEXT_ITEM && !rule.look(shapeProps(shape)).box
 }
@@ -114,6 +115,14 @@ function scaledMinOf(catalog: CoreCatalog, item: string, scale: number): number 
 export const stampSize = (catalog: CoreCatalog, item: ItemId, props: Record<string, unknown>) =>
   placedSize(catalog, { id: "", x: 0, y: 0, item, props } as PlacedShape)
 
+// 引いている間と離したときに同じ向きと大きさを使う
+export function drawnAlong(catalog: CoreCatalog, item: ItemId, from: Point, to: Point, zoom: number) {
+  const moved = Math.hypot(to.x - from.x, to.y - from.y) >= CLICK / zoom
+  const frame = placedAlong(catalog, item, from, to, moved, minSizeOf(catalog, item))
+  const along = frame === NOT_PLACED_ALONG ? frame : { rect: roundRect(frame.rect), rotation: frame.rotation }
+  return { moved, along } as const
+}
+
 // なぞった点 points に、置こうとしているアイテム item を置く四角と項目（なぞれていなければ、置くときの大きさで始めの点に。置かないなら null）。
 // zoom はステージの倍率（押しただけとみなす動きと、自由な線の点の間引きの間を、紙の上の px にする）。
 // given は置こうとしている物が持つ項目（スクラップトレイから置くスクラップなど）。大きさが項目で決まる形は、なぞらず、始めの点にその項目のまま置く。
@@ -135,12 +144,11 @@ export function drawnPlacement(
     const size = stampSize(catalog, item, props)
     return size === NO_SIZE ? null : { rect: roundRect({ x: from.x, y: from.y, ...size }), props }
   }
-  const moved = Math.hypot(to.x - from.x, to.y - from.y) >= CLICK / zoom
   // 根元から先へ引いて置くアイテム（矢印）は、引いた向きに回した枠（押しただけなら右向き）
-  const along = placedAlong(catalog, item, from, to, moved, minSizeOf(catalog, item))
+  const { moved, along } = drawnAlong(catalog, item, from, to, zoom)
   if (along !== NOT_PLACED_ALONG) {
     const text = writesText(catalog, item) ? { text: "" } : {}
-    return { rect: roundRect(along.rect), props: along.rotation ? { ...text, rotation: along.rotation } : text }
+    return { rect: along.rect, props: along.rotation ? { ...text, rotation: along.rotation } : text }
   }
   const line = lineRuleOf(catalog, item)
   if (line !== NOT_LINE) {
