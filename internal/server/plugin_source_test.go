@@ -161,6 +161,7 @@ func TestStagesAURL(t *testing.T) {
 
 // ログに出すインストール元は、種類と、場所か、利用者名とクエリを除いた URL
 func TestSourceShownHidesKeys(t *testing.T) {
+	t.Parallel()
 	for text, want := range map[string]string{
 		"https://me:secret@example.com/ex2.zip?sig=secret#secret": "url https://example.com/ex2.zip",
 		"https://exa mple.com/?sig=secret":                        "url",
