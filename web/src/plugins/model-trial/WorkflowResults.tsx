@@ -3,18 +3,12 @@ import { Fragment } from "react"
 import { useMessages, useSettings } from "../../plugin-api/ui"
 import { dateTimeText, numberText } from "../base"
 import { kit } from "./kit"
+import { MarkSign, SceneMarkSign } from "./MarkSign"
 import venueStyles from "./TrialVenue.module.css"
 import type { WorkflowRun } from "./trial"
 import styles from "./WorkflowTrial.module.css"
-import { CONDITION_WORDS, SCENE_MARK_WORDS, SCENE_WORDS } from "./words"
-import {
-  type Condition,
-  conditionResultOf,
-  sceneMarkOf,
-  TRIED_SCENES,
-  type TriedScene,
-  workflowScoreOf,
-} from "./workflow-part"
+import { CONDITION_WORDS, SCENE_WORDS } from "./words"
+import { type Condition, conditionResultOf, sceneMarkOf, TRIED_SCENES, workflowScoreOf } from "./workflow-part"
 import type { WorkflowRow } from "./workflow-rows"
 
 // どの行も開いていないときの値
@@ -71,7 +65,7 @@ export function WorkflowResults({
                   <td className={venueStyles.score}>{score}</td>
                   {TRIED_SCENES.map(scene => (
                     <td key={scene}>
-                      <Mark run={run} scene={scene} />
+                      <SceneMarkSign mark={sceneMarkOf(run, scene)} />
                     </td>
                   ))}
                   <td>{run.conditions.length === 0 ? "—" : `${met} / ${run.conditions.length}`}</td>
@@ -94,22 +88,6 @@ export function WorkflowResults({
   )
 }
 
-// 場面の印
-function Mark({ run, scene }: { run: WorkflowRun; scene: TriedScene }) {
-  const t = useMessages(kit)
-  const mark = sceneMarkOf(run, scene)
-  return (
-    <span
-      className={venueStyles.mark}
-      data-mark={mark === "excluded" ? "unreached" : mark}
-      role="img"
-      aria-label={t(SCENE_MARK_WORDS[mark].name)}
-    >
-      {SCENE_MARK_WORDS[mark].sign}
-    </span>
-  )
-}
-
 // 1 回の中身: 場面ごとの印、条件ごとの結果、AI が書いた文（そのまま）
 function RunDetail({ run }: { run: WorkflowRun }) {
   const t = useMessages(kit)
@@ -126,7 +104,7 @@ function RunDetail({ run }: { run: WorkflowRun }) {
       <ul className={venueStyles.items}>
         {TRIED_SCENES.map(scene => (
           <li key={scene}>
-            <Mark run={run} scene={scene} />
+            <SceneMarkSign mark={sceneMarkOf(run, scene)} />
             <span>{t(SCENE_WORDS[scene].short)}</span>
             <span className={venueStyles.points}>{t(SCENE_WORDS[scene].long)}</span>
           </li>
@@ -154,13 +132,10 @@ function ConditionRow({ run, condition }: { run: WorkflowRun; condition: Conditi
   const t = useMessages(kit)
   const { lang } = useSettings()
   const { met, count } = conditionResultOf(run, condition)
-  const mark = met ? "passed" : "failed"
   const found = (condition.kind === "includes") === met // 言葉が報告に在ったか
   return (
     <li>
-      <span className={venueStyles.mark} data-mark={mark} role="img" aria-label={t(SCENE_MARK_WORDS[mark].name)}>
-        {SCENE_MARK_WORDS[mark].sign}
-      </span>
+      <MarkSign mark={met ? "passed" : "failed"} />
       <span>
         {t(CONDITION_WORDS[condition.kind], {
           value: condition.kind === "within" ? numberText(condition.count, lang) : `“${condition.words}”`,
