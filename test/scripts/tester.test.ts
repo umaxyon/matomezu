@@ -270,7 +270,12 @@ function testerRepo() {
     return new Set(keys.filter(k => (k === "lint: l.ts bad" && lint) || names.some(t => k === `unit: t.test.ts ${t}`)))
   }
   const history = () => readFileSync(join(o.logs, HISTORY), "utf8").trim().split("\n")
-  const deps = (at?: Date) => ({ test: fakeTest, probeOf: fakeProbeOf, ...(at ? { now: () => at } : {}) })
+  const deps = (at?: Date) => ({
+    test: fakeTest,
+    probeOf: fakeProbeOf,
+    uncapped: (): string | undefined => undefined,
+    ...(at ? { now: () => at } : {}),
+  })
   // 先頭が動いた回は、テストの前に integrated だけを書き出す
   const integrated = async (at?: Date) => {
     const r = await once(o, deps(at))
@@ -459,6 +464,23 @@ test.skipIf(noFlock)(
     expect((await once(r.o, r.deps(later))).kind).toBe("passed")
     expect(git(r.main, "rev-parse", "main")).toBe(revert)
     expect(git(r.main, "merge-base", "main", first)).toBe(first)
+  },
+)
+
+test.skipIf(noFlock)(
+  "メモリの上限を掛けられない事は、テストの前の書き出しに 1 度だけ載り、直ってまた起きれば載る。テストは流す",
+  async () => {
+    const r = testerRepo()
+    const round = async (why?: string) => {
+      const report = await once(r.o, { ...r.deps(), uncapped: () => why })
+      return [report.kind, report.uncapped]
+    }
+    r.request("b1", "b1.txt")
+    expect(await round("bus")).toEqual(["integrated", "bus"])
+    expect(await round("bus")).toEqual(["passed", undefined])
+    r.request("b2", "b2.txt")
+    expect(await round()).toEqual(["integrated", undefined])
+    expect(await round("bus")).toEqual(["passed", "bus"])
   },
 )
 
