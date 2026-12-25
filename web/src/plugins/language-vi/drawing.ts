@@ -55,7 +55,7 @@ export const VI_DRAWING = {
   "@matomezu/drawing:Good points": "Ưu điểm",
   "@matomezu/drawing:Worries": "Điểm lo ngại",
   "@matomezu/drawing:Option A: build it ourselves": "Phương án A: tự làm",
-  "@matomezu/drawing:Option B: use a product": "Phương án B: dùng sản phẩm có sẵn",
+  "@matomezu/drawing:Option B: use a product": "Phương án B: dùng sản phẩm",
   "@matomezu/drawing:Option C: hire a company": "Phương án C: thuê công ty",
   "@matomezu/drawing:Recommended": "Khuyên dùng",
   "@matomezu/drawing:Built just as we want": "Làm đúng như ý muốn",
