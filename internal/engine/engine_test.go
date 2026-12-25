@@ -1046,10 +1046,17 @@ func TestACheckedPluginIsCheckedAgainWhenItsDependenciesChange(t *testing.T) {
 		bundles = append(bundles, b)
 	}
 	declared := map[string][]string{"ex9": {}, "ex14": {"ex9"}}
+	// 1 回目は確かめで組んだ物をそのまま使い、2 回目は確かめずに組む。どちらも同じ組になる
+	var ai []string
+	var warnings [][]Warning
 	for range 2 {
 		if _, err := e.UseFor(bundles, nil, nil, declared); err != nil {
 			t.Fatal(err)
 		}
+		ai, warnings = append(ai, string(e.AICatalogForTest())), append(warnings, e.Warnings())
+	}
+	if ai[0] != ai[1] || !slices.Equal(warnings[0], warnings[1]) {
+		t.Fatalf("the set assembled by the check differs from the one assembled anew: warnings %v and %v", warnings[0], warnings[1])
 	}
 	_, err := e.UseFor(bundles, nil, nil, map[string][]string{"ex9": {}, "ex14": {}})
 	var undeclared *UndeclaredError
