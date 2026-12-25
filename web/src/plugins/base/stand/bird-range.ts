@@ -3,14 +3,7 @@
 import type { BirdRange } from "../../../core/annotation"
 import type { ScreenAbout } from "../screen-record"
 import { clamp } from "../utils/clamp"
-
-// 画面の位置の四角
-export interface ScreenBox {
-  left: number
-  top: number
-  right: number
-  bottom: number
-}
+import type { ScreenBox } from "../utils/screen-box"
 
 // 画面区画 1 つを測った値: 名前と、枠とスクロールバーを除いた中の箱の画面の位置と大きさ、スクロールした量と中身の大きさ
 export interface RegionMeasure {
