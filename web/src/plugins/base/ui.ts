@@ -87,7 +87,7 @@ import {
   READ_NOTE_STATUS,
 } from "./note/ui"
 import { OFFLINE_MARK } from "./offline/ui"
-import { OPEN_GUIDE } from "./open-guide/ui"
+import { OPEN_GUIDE, TOO_MANY_WINDOWS } from "./open-guide/ui"
 import { PAGE_FONT } from "./page-font/ui"
 import { PAGE_CONTEXT_MENU_ROWS, PAGE_LIST, PAGE_TABS } from "./page-tabs/ui"
 import { PAGE_DIALOG_VIEWS, PAGE_SETTINGS_ICONS } from "./pages/ui"
@@ -655,6 +655,7 @@ export const BASE_UI = definePluginUi(BASE, {
     RICH_BAR_MARKER,
     RICH_BAR_COLORS,
     OPEN_GUIDE,
+    TOO_MANY_WINDOWS,
     STARTUP_ERROR,
     DRAW_PAGE,
     STOPPED_MARK,
@@ -830,6 +831,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:rich-bar-marker": typeof RICH_BAR_MARKER
     "@matomezu/base:rich-bar-colors": typeof RICH_BAR_COLORS
     "@matomezu/base:open-guide": typeof OPEN_GUIDE
+    "@matomezu/base:too-many-windows": typeof TOO_MANY_WINDOWS
     "@matomezu/base:startup-error": typeof STARTUP_ERROR
     "@matomezu/base:draw-page": typeof DRAW_PAGE
     "@matomezu/base:stopped-mark": typeof STOPPED_MARK

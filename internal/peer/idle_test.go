@@ -105,3 +105,45 @@ func TestARefusedReverseConnectionIsNotLeftOpen(t *testing.T) {
 	}
 	waitConnClosed(t, closed, "after the refusal")
 }
+
+// 入口は、本文を少しずつ送る頼みを読む期限で終える。長く待って答える頼みは、読む期限を過ぎても切らない（本文を読み終えているので）
+func TestTheEntranceLimitsReadingNotAnswering(t *testing.T) {
+	shorten(t, &EntranceReadWait, 200*time.Millisecond)
+	a, b := newIdentity(t), newIdentity(t)
+	read := make(chan error, 2)
+	url, _ := serveCounting(t, a, Unpinned(Protocol, func(w http.ResponseWriter, r *http.Request) {
+		_, err := io.ReadAll(r.Body)
+		read <- err
+		select {
+		case <-r.Context().Done():
+		case <-time.After(700 * time.Millisecond):
+			io.WriteString(w, "late")
+		}
+	}))
+	c := Client(b, a.HostID, Protocol, 5*time.Second)
+	res, err := c.Post(url+"/", "application/json", strings.NewReader("{}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := io.ReadAll(res.Body)
+	res.Body.Close()
+	if err != nil || string(body) != "late" || <-read != nil {
+		t.Fatalf("a long answer = %q %v", body, err)
+	}
+	slow, stop := io.Pipe()
+	defer stop.Close()
+	go func() { _, _ = stop.Write([]byte("{")) }()
+	go func() {
+		if res, err := c.Post(url+"/", "application/json", slow); err == nil {
+			res.Body.Close()
+		}
+	}()
+	select {
+	case err := <-read:
+		if err == nil {
+			t.Fatal("an unfinished body was read as finished")
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("the entrance goes on waiting for the body")
+	}
+}

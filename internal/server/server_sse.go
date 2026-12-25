@@ -12,8 +12,16 @@ import (
 func (o Options) events(w http.ResponseWriter, r *http.Request) {
 	owner := hashOf(cookieSecret(r))
 	var c *conn
+	var writeWait time.Duration
 	if roleOf(r) == CookieRoleVisitor {
-		c = o.Hub.JoinVisitor(owner)
+		if c = o.Hub.JoinVisitor(owner); c == nil {
+			// ブラウザは断りの訳を窓に渡さないので、断らずに開き、訳を知らせて閉じる
+			if out, ok := openSSE(w); ok {
+				_ = out.send("too-many-windows", []byte("{}"))
+			}
+			return
+		}
+		writeWait = visitorWriteWait
 	} else {
 		c = o.Hub.Join(owner).conn
 	}
@@ -28,15 +36,20 @@ func (o Options) events(w http.ResponseWriter, r *http.Request) {
 		case <-ctx.Done():
 		}
 	}()
-	o.stream(w, r.WithContext(ctx), c.ch)
+	o.stream(w, r.WithContext(ctx), c.ch, writeWait)
 }
 
-// stream は、知らせの通り道 ch を SSE で書き出す（間が空けば keep を送る）。ch が閉じるか、頼んだ側が切れたら終える
-func (o Options) stream(w http.ResponseWriter, r *http.Request, ch <-chan event) {
+// visitorWriteWait は、ビジターの窓への知らせ 1 つを書き出す上限（読まない相手を切る。切れた窓はつなぎ直す）
+var visitorWriteWait = 30 * time.Second
+
+// stream は、知らせの通り道 ch を SSE で書き出す（間が空けば keep を送る）。ch が閉じるか、頼んだ側が切れたら終える。
+// writeWait が 0 でなければ、知らせ 1 つを書き出すのをそれより長く待たない
+func (o Options) stream(w http.ResponseWriter, r *http.Request, ch <-chan event, writeWait time.Duration) {
 	out, ok := openSSE(w)
 	if !ok {
 		return
 	}
+	out.wait = writeWait
 	tick := o.keepTicker()
 	defer tick.Stop()
 	for {
@@ -62,6 +75,7 @@ func (o Options) stream(w http.ResponseWriter, r *http.Request, ch <-chan event)
 type sse struct {
 	w       http.ResponseWriter
 	flusher http.Flusher
+	wait    time.Duration // 知らせ 1 つを書き出す上限（0 なら待ち続ける）
 }
 
 // openSSE は、返事を SSE にして、つながったことを最初の知らせを待たずに返す。書き出せない返事なら断って ok が false
@@ -75,11 +89,16 @@ func openSSE(w http.ResponseWriter) (out sse, ok bool) {
 	w.Header().Set("Cache-Control", "no-cache")
 	w.WriteHeader(http.StatusOK)
 	flusher.Flush()
-	return sse{w, flusher}, true
+	return sse{w: w, flusher: flusher}, true
 }
 
 // send は、知らせ name を本文 data で書き出す（書けなければ、頼んだ側が切れた）
 func (s sse) send(name string, data []byte) error {
+	if s.wait > 0 {
+		rc := http.NewResponseController(s.w)
+		_ = rc.SetWriteDeadline(time.Now().Add(s.wait))
+		defer func() { _ = rc.SetWriteDeadline(time.Time{}) }() // HTTP/2 では、期限が来ると書いていなくても切れる
+	}
 	if _, err := fmt.Fprintf(s.w, "event: %s\ndata: %s\n\n", name, data); err != nil {
 		return err
 	}
