@@ -2,7 +2,7 @@
 // 用語の道具のアイコンとレイヤーと、用語提案郵便の［開く］と行の印
 import { definePluginUi } from "../../plugin-api/ui"
 import { PROJECT_GLOSSARY_PLUGIN } from "."
-import { ADOPT_ALL_DIALOG, BANNED_DIALOG, TERM_DIALOG } from "./dialogs"
+import { ADOPT_ALL_DIALOG, BANNED_DIALOG, RENAME_DIALOG, TERM_DIALOG } from "./dialogs"
 import { GLOSSARY_PRESENTATION, PROJECT_GLOSSARY } from "./glossary"
 import { TERM_TOOL } from "./term-tool"
 import { GlossaryIcon, TERM_TOOL_ICON } from "./type-icon"
@@ -13,6 +13,7 @@ import {
   GLOSSARY_STORY_MAP_BUTTON,
   GLOSSARY_VIEW,
   GLOSSARY_WELCOME_STEP,
+  RENAME_DIALOG_VIEW,
   TERM_DIALOG_VIEW,
   TERM_PROPOSAL_MAIL_ACTIONS,
   TERM_PROPOSAL_MAIL_MARK,
@@ -26,6 +27,7 @@ export const PROJECT_GLOSSARY_UI = definePluginUi(PROJECT_GLOSSARY_PLUGIN, {
   dialogViews: {
     [ADOPT_ALL_DIALOG.id]: ADOPT_ALL_DIALOG_VIEW,
     [TERM_DIALOG.id]: TERM_DIALOG_VIEW,
+    [RENAME_DIALOG.id]: RENAME_DIALOG_VIEW,
     [BANNED_DIALOG.id]: BANNED_DIALOG_VIEW,
   },
   toolIcons: { [TERM_TOOL.id]: TERM_TOOL_ICON },
