@@ -259,6 +259,9 @@ test("手引きの読める import とバンドルしない名前は、SDK の�
   expect(kept.sort()).toEqual([...UI_NAMES, "zod"].sort())
 })
 
+// 開発入門と目的別 API は同じ言語の組で配る。公開名一覧は日英共用。
+const guides = ["", ".ja"].map(suffix => ({ intro: `README${suffix}.md`, api: `api${suffix}.md` }))
+
 test("SDK の日英の入門と API から同梱した文書を辿れ、公開名一覧が配布する型と値に合う", () => {
   const sdk = join(work, "sdk")
   const docs = join(sdk, "docs")
@@ -270,7 +273,7 @@ test("SDK の日英の入門と API から同梱した文書を辿れ、公開�
   for (const name of [...Object.keys(ENTRY), ...Object.keys(UI_ENTRY), ...Object.keys(pluginKit("@you/hello", {}))]) {
     expect(names.has(name), name).toBe(true)
   }
-  for (const file of ["README.md", "README.ja.md", "api.md", "api.ja.md", "index.md"]) {
+  for (const file of ["index.md", ...guides.flatMap(g => [g.intro, g.api])]) {
     const content = readFileSync(join(docs, file), "utf8")
     expect(content).toBe(readFileSync(join(ROOT, "internal/plugin/docs", file), "utf8"))
     for (const [, target, anchor] of content.matchAll(/\]\(([^)#]+)(?:#([^)]+))?\)/g)) {
@@ -287,9 +290,10 @@ test("日英の入門のコードを雛形に足して保存した本文を読�
     readFileSync(join(work, "sdk/docs", file), "utf8")
       .split("```ts\n")[1]
       ?.split("```")[0]
-  const check = snippet("README.md")
+  const checks = guides.map(g => snippet(g.intro))
+  const check = checks[0]
   expect(check).toBeTruthy()
-  expect(check).toBe(snippet("README.ja.md"))
+  expect(new Set(checks).size).toBe(1)
   const path = join(dir, "test/plugin.test.ts")
   writeFileSync(path, readFileSync(path, "utf8").replace(/\n}\)\s*$/, `\n${check}})\n`))
   expect(readFileSync(path, "utf8")).toContain(check as string)
