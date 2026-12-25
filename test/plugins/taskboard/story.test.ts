@@ -117,10 +117,10 @@ test("プロンプトを書くのは利用者だけ。書いたプロンプト�
   const s = stories()[0] as Story
   expect(s.prompt).toBe("")
   expect(STORY.aiRow?.(s as never)).toEqual({})
-  expect(ai("story-prompt", { prompt: "p" }, { record: s.id }).ok).toBe(false)
+  expect(ai("story-prompt-write", { prompt: "p" }, { record: s.id }).ok).toBe(false)
   expect(user("story-add", { project: project.id, name: "b", prompt: "p" }).ok).toBe(false) // 足す・直すはプロンプトを持たない
   expect(user("story-update", { prompt: "p" }, { record: s.id }).ok).toBe(false)
-  expect(user("story-prompt", { prompt: "バグはここへ" }, { record: s.id }).ok).toBe(true)
+  expect(user("story-prompt-write", { prompt: "バグはここへ" }, { record: s.id }).ok).toBe(true)
   const written = stories()[0] as Story
   expect(written.prompt).toBe("バグはここへ")
   expect(STORY.aiRow?.(written as never)).toEqual({ prompt: "バグはここへ" })

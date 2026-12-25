@@ -178,7 +178,7 @@ func TestWorktreeEditOverTheAPI(t *testing.T) {
 	project := projectOf(t, s.URL)
 	guard := func(on string) {
 		t.Helper()
-		if code, got := postPerform(t, s.URL, `{"action":"@matomezu/workflow:save","args":{"project":"`+project+`","change":{"kind":"guard","guard":"worktreeNudge","on":`+on+`}}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+		if code, got := postPerform(t, s.URL, `{"action":"@matomezu/workflow:workflow-save","args":{"project":"`+project+`","change":{"kind":"guard","guard":"worktreeNudge","on":`+on+`}}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 			t.Fatalf("guard = %d %s", code, got)
 		}
 	}
@@ -267,7 +267,7 @@ func TestWorktreeNudgeReachesSameMachineHosts(t *testing.T) {
 		project := projectOf(t, as.URL)
 		guard := func(on string) {
 			t.Helper()
-			if code, got := postPerform(t, as.URL, `{"action":"@matomezu/workflow:save","args":{"project":"`+project+`","change":{"kind":"guard","guard":"worktreeNudge","on":`+on+`}}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+			if code, got := postPerform(t, as.URL, `{"action":"@matomezu/workflow:workflow-save","args":{"project":"`+project+`","change":{"kind":"guard","guard":"worktreeNudge","on":`+on+`}}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 				t.Fatalf("guard = %d %s", code, got)
 			}
 		}

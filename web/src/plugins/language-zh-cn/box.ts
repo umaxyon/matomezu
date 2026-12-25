@@ -22,6 +22,7 @@ export const ZH_CN_BOX = {
   "@matomezu/box:{n} px": "{n} px",
   "@matomezu/box:Theme": "主题",
   "@matomezu/box:Vertical position": "垂直位置",
+  "@matomezu/box:Set vertical position of blocks": "设置块的垂直位置",
   "@matomezu/box:Top": "顶部",
   "@matomezu/box:Middle": "居中",
   "@matomezu/box:Bottom": "底部",

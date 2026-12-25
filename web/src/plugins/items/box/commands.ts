@@ -11,7 +11,7 @@ import {
   refusalToast,
   stringifyRich,
 } from "../../base"
-import { ALIGN_BLOCKS, BLOCK_REMOVE, BLOCK_UPDATE } from "./actions"
+import { BLOCK_REMOVE, BLOCK_UPDATE, BOX_VALIGN_SET } from "./actions"
 import { BOX_BLOCKS_SCOPE, BOX_EDIT_DIALOG, type BoxShape } from "./box"
 import { kit } from "./kit"
 import { selectedBlocks } from "./select"
@@ -43,14 +43,14 @@ export function decoratedAll(text: string, d: Decoration): string {
 // 箱 box の縦の位置を vAlign にする（null は消して自動に戻す）
 export const BOX_SET_VALIGN = kit.defineCommand({
   id: "box-set-valign",
-  performs: [ITEM_UPDATE, ALIGN_BLOCKS.id],
+  performs: [ITEM_UPDATE, BOX_VALIGN_SET.id],
   permissionScope: "opened-page",
   title: "Vertical position",
   run: (ctx, a, { box, vAlign }: { box: string; vAlign: VAlign | null }) => {
     if (!hasOpenedPage(ctx)) return
     const found = findShape(ctx.page, box)
     if (found !== NO_ITEM && (found.shape as BoxShape).blocks?.some(b => b.vAlign))
-      a.perform(ALIGN_BLOCKS.id, { box, vAlign }, { page: ctx.page.id })
+      a.perform(BOX_VALIGN_SET.id, { box, vAlign }, { page: ctx.page.id })
     else a.perform(ITEM_UPDATE, { item: box, props: { vAlign } }, { page: ctx.page.id })
   },
   when: hasOpenedPage,
