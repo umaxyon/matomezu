@@ -186,7 +186,9 @@ func build(dir, entry string, format api.Format, borrow map[string][]string) (ma
 	}
 	o := buildOptions(dir, path, format)
 	o.Platform = api.PlatformNeutral
-	o.Plugins = []api.Plugin{borrowing(borrow)}
+	// tsconfig.json は読まない（extends でフォルダの外を読め、入れた先の親のフォルダの物も効く）
+	o.TsconfigRaw = "{}"
+	o.Plugins = []api.Plugin{inside(dir), borrowing(borrow)}
 	return run(dir, o)
 }
 
@@ -243,7 +245,7 @@ func borrowing(modules map[string][]string) api.Plugin {
 		Name: "matomezu-modules",
 		Setup: func(pb api.PluginBuild) {
 			pb.OnResolve(api.OnResolveOptions{Filter: `^[^./]`}, func(a api.OnResolveArgs) (api.OnResolveResult, error) {
-				if filepath.IsAbs(a.Path) {
+				if a.Kind == api.ResolveEntryPoint {
 					return api.OnResolveResult{}, nil
 				}
 				if _, ok := modules[a.Path]; !ok {
