@@ -291,7 +291,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
           </div>
         </div>
         <div ref={tour?.body} className={styles.right}>
-          <Side open={view.side === "body"} title={t("Body")}>
+          <Side open={view.side === "body"} covered={shown !== undefined} title={t("Body")}>
             <BodyPanes
               ticket={id}
               body={ticket.body}
@@ -307,7 +307,11 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
               }}
             />
           </Side>
-          <Side open={view.side === "work-book" && found !== NO_WORKER_BOOK} title={t("Work book")}>
+          <Side
+            open={view.side === "work-book" && found !== NO_WORKER_BOOK}
+            covered={shown !== undefined}
+            title={t("Work book")}
+          >
             <div className={styles.band}>
               <span className={styles.bandTitle}>{t("Work book")}</span>
             </div>

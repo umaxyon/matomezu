@@ -590,14 +590,14 @@ test("チケットのワーカーブックのクエスチョンは、履歴に�
   await expect(page.getByRole("region", { name: "チケット" }).first()).toBeVisible()
 })
 
-test("本文の上に重なったクエスチョンの枠を囲んで付けた伝言は、隠れた本文をスクロールしても動かない", async ({
+test("本文の上に重なったクエスチョンの枠を囲むと、隠れた本文の字は引用に入らず、付けた伝言は隠れた本文をスクロールしても動かない", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
   const { ticket } = await setup(page)
   const ai = (await joinParticipant(page, "たずね", { now: NOW })).headers
-  const body = Array.from({ length: 80 }, (_, i) => `段落 ${i}`).join("\n\n")
+  const body = Array.from({ length: 80 }, (_, i) => `段落 ${i} ${"隠れた字".repeat(40)}`).join("\n\n")
   for (const step of [
     { action: "@matomezu/taskboard:ticket-start", args: {}, on: { record: ticket } },
     { action: "@matomezu/taskboard:ticket-update", args: { body }, on: { record: ticket } },
@@ -616,7 +616,7 @@ test("本文の上に重なったクエスチョンの枠を囲んで付けた�
   await expect(side.getByText("この物の名前は？")).toBeVisible()
   await stillBox(side)
   const pane = (await side.boundingBox())!
-  const at = { x: pane.x + 80, y: pane.y + pane.height - 80 }
+  const at = { x: pane.x + 80, y: pane.y + pane.height - 160 }
   await page.mouse.move(at.x, at.y)
   await page.mouse.down({ button: "right" })
   await expect(picker(page)).toBeVisible()
@@ -625,8 +625,9 @@ test("本文の上に重なったクエスチョンの枠を囲んで付けた�
   await expect(picker(page)).toHaveCount(0)
   await page.mouse.move(at.x, at.y)
   await page.mouse.down()
-  await page.mouse.move(at.x + 40, at.y + 20, { steps: 4 })
+  await page.mouse.move(at.x + 200, at.y + 100, { steps: 4 })
   await page.mouse.up()
+  await expect(noteText(tellStand(page))).toHaveValue("") // 隠れた本文の字は引用に入らない
   await noteText(tellStand(page)).fill("問いのここ")
   await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
   await expect(tellStand(page)).toHaveCount(0)

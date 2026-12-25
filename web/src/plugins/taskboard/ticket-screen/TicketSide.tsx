@@ -32,20 +32,27 @@ const MODES = [
   { mode: "rendered-only", label: "Preview only" },
 ] as const
 
-// 右の領域の枠: 閉じている間は右へ出し、操作も読み上げも受けない
+// 右の領域の枠: 閉じている間は右へ出す。閉じている間と、上にほかの枠が重なっている間（covered）は、操作も読み上げも受けない
 export function Side({
   open,
+  covered = false,
   title,
   className,
   children,
 }: {
   open: boolean
+  covered?: boolean
   title: string
   className?: string
   children: React.ReactNode
 }) {
   return (
-    <section className={`${styles.side} ${className ?? ""}`} data-open={open} inert={!open} aria-label={title}>
+    <section
+      className={`${styles.side} ${className ?? ""}`}
+      data-open={open}
+      inert={!open || covered}
+      aria-label={title}
+    >
       {children}
     </section>
   )
