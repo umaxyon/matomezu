@@ -124,6 +124,37 @@ func TestReinstalledPluginsAreTurnedOffAtTheStart(t *testing.T) {
 	}
 }
 
+// 立つときに、足せない追加プラグイン（同じ id の物）が混ざっていても、足せる物は足し、足せない物だけを外して理由を残す
+func TestOnePluginThatCannotBeAddedDoesNotStopTheOthersAtTheStart(t *testing.T) {
+	t.Parallel()
+	eng := testEngine(t)
+	build := func(dir string) *plugin.Bundle {
+		b, err := plugin.Build(dir, eng.Modules())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	store := joinStore(t)
+	if err := store.Apply(storage.Batch{Settings: &storage.UserBody{User: user, Body: json.RawMessage(`{"` + enabledPluginsSetting + `":["ex2","ex13"]}`)}}); err != nil {
+		t.Fatal(err)
+	}
+	same := copyDir(t, ex2Dir, func(_, text string) string { return text })
+	h, err := NewHub(store, eng, build(ex2Dir), build(same), build("../../test/added-plugins/ex13"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := enabledIDs(t, h)
+	slices.Sort(ids)
+	if on := pluginStates(h); !on["ex2"] || !on["ex13"] || !slices.Equal(ids, []string{"ex13", "ex2"}) {
+		t.Fatalf("on = %v, enabled = %v", on, ids)
+	}
+	dropped := h.PluginProblems().Dropped
+	if len(dropped) != 1 || dropped[0].Folder != filepath.Base(same) {
+		t.Fatalf("dropped = %+v; want only %s", dropped, same)
+	}
+}
+
 // 入れると保管庫フォルダの plugins/<id> に写し（依存のパッケージと . で始まる物とシンボリックリンクは写さない）、無効で足す。入れ直すと無効に戻す。
 // 外すと、有効の設定と、そのプラグインの種類のアノテーションを消し、写した物を消す
 func TestInstallAndUninstallAPlugin(t *testing.T) {

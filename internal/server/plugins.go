@@ -31,7 +31,7 @@ type PluginFiles struct {
 	Origin *plugin.Origin
 }
 
-// startPlugins は、立つときに追加プラグイン added を、依存先が先に来る順に 1 つずつ足す。無効でも組めない物（同じ id の物など）・ビルトインプラグインを依存先に書いた物と、
+// startPlugins は、立つときに追加プラグイン added を、依存先が先に来る順に足す。無効でも組めない物（同じ id の物など）・ビルトインプラグインを依存先に書いた物と、
 // 足すとブックを確かめられない物は足さずに、理由をログに書く。有効にしてあっても組めない物と依存先が足りない物は、足したうえで無効で組む（その時点の組で決めるので、依存先が外れれば依存元は「入っていない」）。
 // 書庫を読んだあと、書庫を整えて確かめる前に呼ぶ（まだ窓が無いので知らせない）
 func (h *Hub) startPlugins(added []*plugin.Bundle, reinstalled []string) {
@@ -39,34 +39,7 @@ func (h *Hub) startPlugins(added []*plugin.Bundle, reinstalled []string) {
 	if _, err := h.turnPluginsOff(reinstalled); err != nil {
 		fmt.Fprintln(os.Stderr, "engine: could not turn the reinstalled plugins off:", err)
 	}
-	var used []*plugin.Bundle
-	var unmet map[string][]plugin.Unmet
-	var failed map[string]string
-	for _, b := range plugin.DependencyOrder(added) {
-		next := append(slices.Clone(used), b)
-		err := plugin.BuiltinDependency(b.Manifest, h.engine.Builtin)
-		// 同じ id の物は、無効でコードを動かさなくても台帳で重なるので、あとの物を足さない
-		if i := slices.IndexFunc(used, func(u *plugin.Bundle) bool { return u.Manifest.ID == b.Manifest.ID }); err == nil && i >= 0 {
-			err = fmt.Errorf("plugin %s has the same id %q as %s", b.Dir, b.Manifest.ID, used[i].Dir)
-		}
-		var nextUnmet map[string][]plugin.Unmet
-		var nextFailed map[string]string
-		if err == nil {
-			nextUnmet, nextFailed, err = h.useFor(next)
-		}
-		if err == nil {
-			_, err = h.engine.CheckBooks(h.rowsOf(h.order))
-		}
-		if err == nil {
-			used, unmet, failed = next, nextUnmet, nextFailed
-			continue
-		}
-		fmt.Fprintf(os.Stderr, "plugin %s is not added: %v\n", b.Dir, err)
-		h.noteDropped(b.Dir, b.Manifest.ID, err)
-		if _, _, back := h.useFor(used); back != nil {
-			fmt.Fprintln(os.Stderr, "engine: could not go back to the previous plugins:", back)
-		}
-	}
+	used, unmet, failed := h.startSet(plugin.DependencyOrder(added))
 	h.plugins = used
 	h.unmet = unmet
 	h.noteFailed(used, failed)
@@ -77,6 +50,56 @@ func (h *Hub) startPlugins(added []*plugin.Bundle, reinstalled []string) {
 	for _, n := range h.engine.Warnings() {
 		fmt.Fprintln(os.Stderr, "warning:", n)
 	}
+}
+
+// startSet は、立つときに足す追加プラグイン added のうち足せた物と、そのうち依存先が足りない物・組めない物とその訳。まず全部をまとめて足し、足せなければ、足せない物を見つけるために 1 つずつ足す
+// （足すたびに全部のブックを確かめるので、1 つずつは追加プラグインの数だけ時間がかかる）
+func (h *Hub) startSet(added []*plugin.Bundle) ([]*plugin.Bundle, map[string][]plugin.Unmet, map[string]string) {
+	if unmet, failed, err := h.addAtStart(nil, added...); err == nil {
+		return added, unmet, failed
+	}
+	var used []*plugin.Bundle
+	var unmet map[string][]plugin.Unmet
+	var failed map[string]string
+	for _, b := range added {
+		nextUnmet, nextFailed, err := h.addAtStart(used, b)
+		if err == nil {
+			used, unmet, failed = append(used, b), nextUnmet, nextFailed
+			continue
+		}
+		fmt.Fprintf(os.Stderr, "plugin %s is not added: %v\n", b.Dir, err)
+		h.noteDropped(b.Dir, b.Manifest.ID, err)
+		if _, _, back := h.useFor(used); back != nil {
+			fmt.Fprintln(os.Stderr, "engine: could not go back to the previous plugins:", back)
+		}
+	}
+	return used, unmet, failed
+}
+
+// addAtStart は、足してある used に more を足した組でホストのエンジンを組み直し、全部のブックを確かめる
+func (h *Hub) addAtStart(used []*plugin.Bundle, more ...*plugin.Bundle) (map[string][]plugin.Unmet, map[string]string, error) {
+	next := slices.Clone(used)
+	for _, b := range more {
+		if err := plugin.BuiltinDependency(b.Manifest, h.engine.Builtin); err != nil {
+			return nil, nil, err
+		}
+		// 同じ id の物は、無効でコードを動かさなくても台帳で重なるので、あとの物を足さない
+		if i := slices.IndexFunc(next, func(u *plugin.Bundle) bool { return u.Manifest.ID == b.Manifest.ID }); i >= 0 {
+			return nil, nil, fmt.Errorf("plugin %s has the same id %q as %s", b.Dir, b.Manifest.ID, next[i].Dir)
+		}
+		next = append(next, b)
+	}
+	if len(next) == 0 {
+		return nil, nil, nil
+	}
+	unmet, failed, err := h.useFor(next)
+	if err != nil {
+		return nil, nil, err
+	}
+	if _, err := h.engine.CheckBooks(h.rowsOf(h.order)); err != nil {
+		return nil, nil, err
+	}
+	return unmet, failed, nil
 }
 
 // unmetIfOff は、追加プラグイン bundles を今の設定で組むときに、ids の追加プラグインも無効だとしたときの、依存先が足りない物とその訳（利用者が無効にした物は入れない。plugin.Unsatisfied）。
