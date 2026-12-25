@@ -2,6 +2,8 @@
 import { defineMessages } from "../../plugin-api"
 
 export const CONTROL_CENTER_MESSAGES = defineMessages({
+  Participants: { en: "Participants", ja: "参加者" },
+  Menu: { en: "Menu", ja: "メニュー" },
   "Control center": { en: "Control center", ja: "コントロールセンター" },
   "Global settings": { en: "Global settings", ja: "全体設定" },
   "Usage tours": { en: "matomezu Help Center", ja: "matomezu ヘルプセンター" },

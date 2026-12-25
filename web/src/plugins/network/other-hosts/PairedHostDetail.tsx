@@ -18,7 +18,7 @@ import { ProtocolWarning } from "./ProtocolWarning"
 import { ScreenPortNote } from "./ScreenPortNote"
 import { usePairedHostRow } from "./useHostRows"
 
-export function PairedHostDetail({ id }: { id: string }) {
+export function PairedHostDetail({ id, summary }: { id: string; summary: boolean }) {
   const t = useMessages(kit)
   const { openDialog, perform } = useActions()
   const row = usePairedHostRow(id)
@@ -31,6 +31,7 @@ export function PairedHostDetail({ id }: { id: string }) {
   ).ok
   const canList = useAllowedOn(PAIRED_HOST_LISTED_SET.id, { listed: "listed" }, { record: id }).ok
   if (!row) return null
+  if (summary) return <EmojiText text={row.label} />
   const record = row.record
   const listed = record.listed !== "hidden"
   const eye = listed ? t("Hide from the host list for AIs") : t("Put on the host list for AIs")
