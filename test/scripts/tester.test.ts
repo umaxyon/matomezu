@@ -22,7 +22,14 @@ import { enterDirect } from "../../scripts/merge-request"
 import { drain } from "../../scripts/merge-runner"
 import { isFullyTested } from "../../scripts/release/version"
 import { place, queued, removeQueued } from "../../scripts/request-store"
-import { type Failure, goFailures, identify, type StepResult, typecheckFailures } from "../../scripts/step-failures"
+import {
+  type Failure,
+  goCut,
+  goFailures,
+  identify,
+  type StepResult,
+  typecheckFailures,
+} from "../../scripts/step-failures"
 import {
   ALIVE_MINUTES,
   beatAlive,
@@ -712,12 +719,18 @@ test("bisect の地点で「No tests found」に終わった e2e は、落ちて
   })
 })
 
-test("bisect の地点で、落ちたテストの Go のパッケージのビルドが落ちたら流しきれなかったとし、ほかのパッケージの落ちなら落ちていないとする", async () => {
+test("bisect の地点で、落ちたテストの Go のパッケージがビルドの落ちや panic で終わりまで流れなければ流しきれなかったとし、ほかのパッケージの落ちなら落ちていないとする", async () => {
   const f: Failure = { step: "go", where: "m/a", title: "TestX" }
-  const r = probeRepo({ step: "go", failures: goFailures, rerun: () => [], rerunAt: () => [["sh", "c.sh"]] }, [f])
+  const r = probeRepo(
+    { step: "go", failures: goFailures, cut: goCut, rerun: () => [], rerunAt: () => [["sh", "c.sh"]] },
+    [f],
+  )
   const broken = (pkg: string) => `echo '{"Action":"fail","Package":"${pkg}"}'; exit 1`
   expect(await r.probe(r.point(broken("m/a")), r.keys)).toHaveProperty("unrun")
   expect(await r.probe(r.point(broken("m/b")), r.keys)).toEqual(new Set())
+  // ほかのテストの panic で、落ちたテストまで流れなかった
+  const panicked = `echo '{"Action":"fail","Package":"m/a","Test":"TestY"}'; ${broken("m/a")}`
+  expect(await r.probe(r.point(panicked), r.keys)).toHaveProperty("unrun")
 })
 
 test("テスターは、印が無く、テストの枠の外にいて、枠を使えるときだけ、テストの枠で起こし直す", () => {
