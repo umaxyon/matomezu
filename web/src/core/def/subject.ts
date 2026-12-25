@@ -103,7 +103,8 @@ export interface SubjectDef<
   migrate?: Migrations // 古い版のレコードを今の版にする関数（core/def/migrate.ts）
   // このレコードが持つページの写し（アンサー控えの問いのページなど）の取り出し方 of と、移し替えた写しを入れ直した物 with（写しの並びと同じ順・同じ数。
   // 移し替えなかった写しは of が返した物のまま。写しに合わせてほかのフィールドも直すときは catalog の定義を引く）。
-  // 書いた種類は、ページと同じに写しの中の物の定義の版を土台が移し替えて書き直す（core/records.ts の matchPageCopies）
+  // 書いた種類は、ページと同じに写しの中の物の定義の版を土台が移し替えて書き直す（core/records.ts の matchPageCopies）。
+  // of は、形を確かめる前のレコードでも呼ばれる（投げれば、土台は形を確かめてから呼び直す）
   pageCopies?: {
     of(record: z.output<R>): readonly unknown[]
     with(record: z.output<R>, pages: readonly unknown[], catalog: CoreCatalog): z.output<R>

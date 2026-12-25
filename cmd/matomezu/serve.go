@@ -28,8 +28,11 @@ import (
 	"github.com/umaxyon/matomezu/web"
 )
 
-// 裏で立てた常駐が待ち受けを始めるまで待つ時間
-const startWait = 10 * time.Second
+// 起動の途中の常駐が待ち受けを始めるまで待つ時間（AI のプログラムがツールの呼び出しを切るまでの時間より短くする）
+const startWait = 50 * time.Second
+
+// 起動を待つ間に、常駐が答えるかを確かめる間
+const startPoll = 100 * time.Millisecond
 
 // 常駐の立て方（serve と start で共通）
 type serverFlags struct {
@@ -73,6 +76,15 @@ func openHome() (*home.Home, error) {
 	return home.Open(dir)
 }
 
+// listenOn は、この PC の中だけに開くポート port を開く
+func listenOn(port int) (net.Listener, error) {
+	ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+	if peer.PortTaken(err) {
+		return nil, fmt.Errorf("port %d is in use (by another program or the server of another vault): choose another with --port", port)
+	}
+	return ln, err
+}
+
 func (c *serveCmd) Run() error {
 	c.serverFlags = devHere(c.serverFlags)
 	h, err := openHome()
@@ -92,6 +104,16 @@ func (c *serveCmd) Run() error {
 	}
 	go pruneBins()
 
+	// データを読むのは時間がかかるので、ポートが使われていれば読む前に断る（開いておくのは、答えられるようになってから）
+	port, err := listenPort(h, c.Port)
+	if err != nil {
+		return err
+	}
+	if free, err := listenOn(port); err != nil {
+		return err
+	} else if err := free.Close(); err != nil {
+		return err
+	}
 	webFS, err := screen(c.Web)
 	if err != nil {
 		return err
@@ -100,6 +122,8 @@ func (c *serveCmd) Run() error {
 	if err != nil {
 		return err
 	}
+	// ホストのエンジンの用意はデータを読まないので、データベースを開く間に並べて行う
+	newEngine := async(engine.New)
 	store, dirty, err := openStore(h, db)
 	if err != nil {
 		return err
@@ -126,7 +150,7 @@ func (c *serveCmd) Run() error {
 			}
 		}
 	}()
-	eng, err := engine.New()
+	eng, err := newEngine()
 	if err != nil {
 		return err
 	}
@@ -248,14 +272,7 @@ func (c *serveCmd) Run() error {
 		}
 		defer hub.CloseHostEntrance()
 	}
-	port, err := listenPort(h, c.Port)
-	if err != nil {
-		return err
-	}
-	ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
-	if peer.PortTaken(err) {
-		return fmt.Errorf("port %d is in use (by another program or the server of another vault): choose another with --port", port)
-	}
+	ln, err := listenOn(port)
 	if err != nil {
 		return err
 	}
@@ -322,6 +339,23 @@ func (c *serveCmd) Run() error {
 	return lostErr
 }
 
+// async は f を裏で始め、終わるのを待って答えを返す関数を返す
+func async[T any](f func() (T, error)) func() (T, error) {
+	type result struct {
+		v   T
+		err error
+	}
+	done := make(chan result, 1)
+	go func() {
+		v, err := f()
+		done <- result{v, err}
+	}()
+	return func() (T, error) {
+		r := <-done
+		return r.v, r.err
+	}
+}
+
 // screen は配る画面。--web があればそのフォルダ、無ければ埋め込んだもの
 func screen(dir string) (fs.FS, error) {
 	if dir != "" {
@@ -361,10 +395,7 @@ func ensure(h *home.Home, f serverFlags) (*home.Server, error) {
 		return nil, err
 	} else if u != nil {
 		s, err := ensureCounterpart(u)
-		if err == nil && f.Port != nil && *f.Port != 0 && serverPort(s) != *f.Port {
-			return nil, fmt.Errorf("the server of %s is running at %s: stop it first (matomezu stop) to use port %d", u.Vault, s.URL, *f.Port)
-		}
-		return s, err
+		return onPort(s, err, u.Vault, f)
 	}
 	if s, err := localRunning(h); err == nil && s != nil && olderServer(s.Version) {
 		// 今入っている版より古い常駐は、止めて今の版で立て直す（古くする向きには入れ替えない）
@@ -372,11 +403,43 @@ func ensure(h *home.Home, f serverFlags) (*home.Server, error) {
 			return nil, err
 		}
 	} else if err != nil || s != nil {
-		if err == nil && f.Port != nil && *f.Port != 0 && serverPort(s) != *f.Port {
-			return nil, fmt.Errorf("the server of %s is running at %s: stop it first (matomezu stop) to use port %d", h.Dir, s.URL, *f.Port)
-		}
-		return s, err
+		return onPort(s, err, h.Dir, f)
 	}
+	deadline := time.Now().Add(startWait)
+	// 鍵を持つのに答えない常駐は、ほかのプロセスが起動した途中の物か、止まる途中の物なので、起動せずに待つ
+	s, err := waitWhileLocked(h, deadline)
+	if err == nil && s == nil {
+		s, err = startServer(h, f, deadline)
+	}
+	return onPort(s, err, h.Dir, f)
+}
+
+// onPort は、保管庫 vault の立っている常駐 s（と、それを得たときの err）を、f の選んだポートと違うポートで待っていれば断って返す
+func onPort(s *home.Server, err error, vault string, f serverFlags) (*home.Server, error) {
+	if err == nil && f.Port != nil && *f.Port != 0 && serverPort(s) != *f.Port {
+		return nil, fmt.Errorf("the server of %s is running at %s: stop it first (matomezu stop) to use port %d", vault, s.URL, *f.Port)
+	}
+	return s, err
+}
+
+// waitWhileLocked は、ほかの常駐が鍵を持つ間、答えるまで deadline まで待つ。鍵が空けば nil
+func waitWhileLocked(h *home.Home, deadline time.Time) (*home.Server, error) {
+	for {
+		if s, err := localRunning(h); err != nil || s != nil {
+			return s, err
+		}
+		if up, err := h.Running(); err != nil || !up {
+			return nil, err
+		}
+		if time.Now().After(deadline) {
+			return nil, stillStarting(h)
+		}
+		time.Sleep(startPoll)
+	}
+}
+
+// startServer は、常駐を f で裏に立て、答えるまで deadline まで待つ
+func startServer(h *home.Home, f serverFlags, deadline time.Time) (*home.Server, error) {
 	exe, err := serveExe()
 	if err != nil {
 		return nil, err
@@ -400,26 +463,29 @@ func ensure(h *home.Home, f serverFlags) (*home.Server, error) {
 	exited := make(chan error, 1)
 	go func() { exited <- cmd.Wait() }()
 
-	deadline := time.After(startWait)
-	for {
+	for time.Now().Before(deadline) {
 		select {
 		case <-exited:
-			// 同時に起動した別のプロセスの常駐が先に立っていれば、それを使う
-			if s, _ := localRunning(h); s != nil {
-				return s, nil
+			// 同時に起動した別のプロセスの常駐が先に鍵を取っていれば、それが答えるのを待って使う
+			if s, err := waitWhileLocked(h, deadline); err != nil || s != nil {
+				return s, err
 			}
 			if why := lastLogLine(h.LogPath(), from); why != "" {
 				return nil, fmt.Errorf("the server stopped while starting: %s (log: %s)", why, h.LogPath())
 			}
 			return nil, fmt.Errorf("the server stopped while starting: see %s", h.LogPath())
-		case <-deadline:
-			return nil, fmt.Errorf("the server did not start in %s: see %s", startWait, h.LogPath())
-		case <-time.After(100 * time.Millisecond):
+		case <-time.After(startPoll):
 		}
 		if s, _ := localRunning(h); s != nil {
 			return s, nil
 		}
 	}
+	return nil, stillStarting(h)
+}
+
+// stillStarting は、待っても常駐がまだ起動の途中のときの error
+func stillStarting(h *home.Home) error {
+	return fmt.Errorf("the server is still starting after %s: try again in a moment (log: %s)", startWait, h.LogPath())
 }
 
 // listenPort は、常駐が待つポート: 選んだ物 chosen（nil は選んでいない）、無ければ保管庫が覚えた物、無ければ既定（開発の保管庫 .dev-home は devPort、ほかは DefaultPort）
