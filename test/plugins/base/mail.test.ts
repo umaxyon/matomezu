@@ -89,6 +89,7 @@ test("手紙のコールアウトは、種類ごとの字数までで、同じ�
   const callout = (kind: "plain" | "warn", length: number) => ({ kind, title: "題", text: "あ".repeat(length) })
   const { plain, warn } = MAX_CALLOUT_TEXT_LENGTH
   expect(refusalOf(send, { callouts: [callout("warn", warn + 1)] })).toContain("on a page of a book")
+  expect(refusalOf(send, { callouts: [callout("plain", plain + 1)] })).toContain("on a page of a book")
   expect(refusalOf(send, { callouts: [callout("warn", 1), callout("warn", 1)] })).toContain("the same kind")
   expect(mails()).toEqual([])
   const callouts = [callout("plain", plain), callout("warn", warn)]

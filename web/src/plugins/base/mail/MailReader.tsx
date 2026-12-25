@@ -49,8 +49,7 @@ const CHOICE_TITLES = {
 // 上下に並んでいるブックスクリーンが無いときの行き先のボタン（ブックを窓に出す 1 つ）
 const WINDOW_CHOICES: OpenChoices = { opens: ["here"], primary: "here" }
 
-// 選んだ郵便の送り手の鳥・送り手・届いた時刻・題・本文（マークダウン）と、行き先のボタン（行き先がレコードなら、その種類の開き方で開くボタン 1 つ）。
-// 種類が下の行のウィジェットを置いていれば、その横にそれを描く（そのときは、行き先のボタンを主のボタンにしない）
+// 選んだ郵便 mail の読み物。bird は送り手の鳥（いなければ null）
 export function MailReader({ mail, bird }: { mail: Mail; bird: MailSenderBird | null }) {
   const { lang } = useSettings()
   const t = useMessages(kit)
