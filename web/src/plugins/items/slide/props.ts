@@ -115,9 +115,9 @@ export const calloutLook = (props: z.output<typeof CalloutProps>): TextLook & { 
 })
 
 export const ALIGNS = ["left", "center", "right"] as const
-export type Align = (typeof ALIGNS)[number]
+type Align = (typeof ALIGNS)[number]
 export const VALIGNS = ["top", "middle", "bottom"] as const
-export type VAlign = (typeof VALIGNS)[number]
+type VAlign = (typeof VALIGNS)[number]
 export const alignOf = (align: unknown): Align => (align === "center" || align === "right" ? align : "left")
 export const vAlignOf = (vAlign: unknown): VAlign => (vAlign === "middle" || vAlign === "bottom" ? vAlign : "top")
 
