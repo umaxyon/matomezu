@@ -216,6 +216,10 @@
   right: 6px;
   display: flex;
 }
+/* 画面外のアンカー。実測した高さを保ち、ほかの列も同じ所で折り返す */
+.space {
+  flex: none;
+}
 /* 最大化したレーン（動き終わってから）: チケットカードを上から下へ並べ、下まで行ったら右の列の上へ折り返す。右に入らない分は横にスクロール */
 .cards[data-wrap="true"] {
   width: auto;
@@ -232,10 +236,6 @@
 .cards[data-settling="true"] {
   opacity: 0;
   transition-duration: 0.1s;
-}
-/* 画面外のアンカー。実測した高さを保ち、ほかの列も同じ所で折り返す */
-.space {
-  flex: none;
 }
 /* 上下に分けて見せているチケットのカード */
 .card[data-open="true"] {
