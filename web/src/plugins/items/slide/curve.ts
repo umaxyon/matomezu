@@ -3,10 +3,11 @@
 
 import type { Point, Rect, Size } from "../../../plugin-api"
 import { clamp } from "../../base"
+import { pointsOnPaper } from "./rect"
 
 const MIN_CURVE = 8
 
-const MAX_CURVE_POINTS = 200
+export const MAX_CURVE_POINTS = 200
 const CURVE_RANGE = { min: -100, max: 100 } as const
 
 export type CurveJoin = "open" | "closed"
@@ -170,6 +171,47 @@ function mapPoint(p: CurvePoint, rect: Rect, next: Rect): CurvePoint {
     ...(p.in ? { in: map(p.in) } : {}),
     ...(p.out ? { out: map(p.out) } : {}),
   })
+}
+
+// Points and grips of a placed curve, turned onto the paper (rotation applied)
+function curvePointsOnPaper(rect: Rect, rotation: number, points: readonly CurvePoint[]): CurvePoint[] {
+  return points.map(p => {
+    const [at] = pointsOnPaper(rect, rotation, [p])
+    const grip = (g: CurveGrip | undefined) => {
+      if (!g) return undefined
+      const [q] = pointsOnPaper(rect, rotation, [g])
+      return q
+    }
+    const inn = grip(p.in)
+    const out = grip(p.out)
+    return {
+      x: at?.x ?? p.x,
+      y: at?.y ?? p.y,
+      kind: p.kind,
+      ...(inn ? { in: inn } : {}),
+      ...(out ? { out } : {}),
+    }
+  })
+}
+
+// Fit paper-space points (stored as if the frame were 1×1, like a pen placement) into a tight axis-aligned frame
+function fittedCurveOnPaper(
+  points: readonly CurvePoint[],
+  join: CurveJoin,
+  min: number = MIN_CURVE,
+): { rect: Rect; points: CurvePoint[] } {
+  return fittedCurve({ x: 0, y: 0, w: 1, h: 1 }, points, join, min)
+}
+
+// Fit a placed curve after an edit, dropping rotation so the paper look stays
+export function refittedCurve(
+  rect: Rect,
+  rotation: number,
+  points: readonly CurvePoint[],
+  join: CurveJoin,
+  min: number = MIN_CURVE,
+): { rect: Rect; points: CurvePoint[] } {
+  return fittedCurveOnPaper(curvePointsOnPaper(rect, rotation, points), join, min)
 }
 
 export function fittedCurve(
@@ -341,6 +383,47 @@ export function addedCurvePoint(
 export function removedCurvePoint(points: readonly CurvePoint[], index: number): CurvePoint[] | null {
   if (points.length <= 2 || index < 0 || index >= points.length) return null
   return points.filter((_, i) => i !== index)
+}
+
+// The point the open curve's end arrow aims from: the last in-grip, else the previous out-grip, else the previous point
+export function curveEndFrom(points: readonly CurvePoint[], size: Size): Point | null {
+  const last = points.at(-1)
+  const prev = points.at(-2)
+  if (!last) return null
+  if (last.in) return atSize(last.in, size)
+  if (prev?.out) return atSize(prev.out, size)
+  if (prev) return atSize(prev, size)
+  return null
+}
+
+// Minimap polyline: sample each cubic, and close the loop when the curve is closed
+export function curveMinimapPoints(points: readonly CurvePoint[], join: CurveJoin, rect: Rect): Point[] {
+  if (points.length === 0) return []
+  const size = { w: rect.w, h: rect.h }
+  const out: Point[] = []
+  const last = join === "closed" ? points.length : points.length - 1
+  for (let i = 0; i < last; i++) {
+    const from = points[i]
+    const to = points[(i + 1) % points.length]
+    if (!from || !to) continue
+    const seg = segmentControls(from, to, size)
+    const steps = 8
+    for (let s = 0; s < steps; s++) {
+      const p = cubic(...seg, s / steps)
+      out.push({ x: rect.x + p.x, y: rect.y + p.y })
+    }
+  }
+  const end = join === "closed" ? points[0] : points.at(-1)
+  if (end) out.push({ x: rect.x + end.x * rect.w, y: rect.y + end.y * rect.h })
+  return out
+}
+
+// An open curve has no fill; a closed curve has no end arrow
+export function settledCurveProps(props: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const next = { ...props }
+  if (curveJoinOf(next) === "closed") delete next.endHead
+  else delete next.fill
+  return next
 }
 
 export function curveHandlePoints(
