@@ -2,15 +2,8 @@
 import type { ItemId, Point } from "../../../../plugin-api"
 import { useCoreCatalog } from "../../../../plugin-api/ui"
 import { curveJoinOf, type PenPoint, paperPath } from "../curve"
-import {
-  lineRuleOf,
-  NOT_LINE,
-  NOT_PLACED_ALONG,
-  NOT_TEXT_ITEM,
-  placedAlong,
-  textItemRuleOf,
-  writesText,
-} from "../item-rules"
+import { lineRuleOf, NOT_LINE, NOT_PLACED_ALONG, NOT_TEXT_ITEM, textItemRuleOf, writesText } from "../item-rules"
+import { drawnAlong } from "../layer"
 import { CURVE } from "../slide"
 import { useSlideItemView } from "./item-view"
 
@@ -67,7 +60,7 @@ export function Ghost({
       </svg>
     )
   }
-  const along = placedAlong(catalog, item, a, b, true, 0)
+  const along = drawnAlong(catalog, item, a, b, zoom).along
   if (along !== NOT_PLACED_ALONG && View) {
     const { rect } = along
     return (
