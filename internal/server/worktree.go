@@ -102,10 +102,7 @@ func (h *Hub) HeardWorktreeEdit(sessionID string, p aiProgram, at *aiwire.Worktr
 				err = e
 			}
 			if line != "" {
-				if notice != "" {
-					notice += "\n"
-				}
-				notice += line
+				notice = addNoticeLine(notice, line)
 			}
 		}
 		return false
@@ -122,10 +119,7 @@ func (h *Hub) HeardWorktreeEdit(sessionID string, p aiProgram, at *aiwire.Worktr
 		fmt.Fprintln(os.Stderr, "worktree: could not tell about the same-machine hosts:", ferr)
 	}
 	if far != "" {
-		if notice != "" {
-			notice += "\n"
-		}
-		notice += far
+		notice = addNoticeLine(notice, far)
 	}
 	return notice, nil
 }
