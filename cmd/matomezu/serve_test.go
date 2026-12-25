@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/alecthomas/kong"
 	"github.com/umaxyon/matomezu/internal/home"
@@ -129,6 +130,43 @@ func TestEnsureRefusesAnotherPortWhileRunning(t *testing.T) {
 		if s, err := ensure(h, f); err != nil || s == nil {
 			t.Errorf("%v: %v, %v", f.args(), s, err)
 		}
+	}
+}
+
+// ほかのプロセスが起動した常駐がまだ答えないときは、断らずに答えるまで待って、それを使う
+func TestEnsureWaitsForAServerThatIsStarting(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`{}`)) }))
+	defer ts.Close()
+	h := openTestHome(t, t.TempDir())
+	lock, err := h.Lock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Unlock()
+	wrote := make(chan error, 1)
+	time.AfterFunc(500*time.Millisecond, func() { wrote <- h.WriteServer(home.Server{URL: ts.URL + "/", Token: "t"}) })
+	s, err := ensure(h, serverFlags{})
+	if err != nil || s == nil || s.URL != ts.URL+"/" {
+		t.Fatalf("ensure = %+v, %v", s, err)
+	}
+	if err := <-wrote; err != nil {
+		t.Fatal(err)
+	}
+}
+
+// 起動の途中のまま待つ時間を過ぎたら、起動に失敗したとは言わずに、まだ起動の途中だと言う。鍵が空いたら待つのをやめる
+func TestWaitWhileLocked(t *testing.T) {
+	h := openTestHome(t, t.TempDir())
+	lock, err := h.Lock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := waitWhileLocked(h, time.Now()); s != nil || err == nil || !strings.Contains(err.Error(), "still starting") {
+		t.Fatalf("while locked = %+v, %v", s, err)
+	}
+	time.AfterFunc(300*time.Millisecond, func() { lock.Unlock() })
+	if s, err := waitWhileLocked(h, time.Now().Add(10*time.Second)); s != nil || err != nil {
+		t.Fatalf("after unlocking = %+v, %v", s, err)
 	}
 }
 

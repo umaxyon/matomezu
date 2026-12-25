@@ -28,8 +28,11 @@ import (
 	"github.com/umaxyon/matomezu/web"
 )
 
-// 裏で立てた常駐が待ち受けを始めるまで待つ時間
-const startWait = 10 * time.Second
+// 起動の途中の常駐が待ち受けを始めるまで待つ時間（大きな保管庫では起動に数十秒かかる。Codex はツールの呼び出しを既定で 60 秒で切るので、それより短くする）
+const startWait = 50 * time.Second
+
+// 起動を待つ間に、常駐が答えるかを確かめる間
+const startPoll = 100 * time.Millisecond
 
 // 常駐の立て方（serve と start で共通）
 type serverFlags struct {
@@ -396,6 +399,32 @@ func ensure(h *home.Home, f serverFlags) (*home.Server, error) {
 		}
 		return s, err
 	}
+	deadline := time.Now().Add(startWait)
+	// 鍵を持つのに答えない常駐は、ほかのプロセスが起動した途中の物か、止まる途中の物なので、起動せずに待つ
+	if s, err := waitWhileLocked(h, deadline); err != nil || s != nil {
+		return s, err
+	}
+	return startServer(h, f, deadline)
+}
+
+// waitWhileLocked は、ほかの常駐が鍵を持つ間、答えるまで deadline まで待つ。鍵が空けば nil
+func waitWhileLocked(h *home.Home, deadline time.Time) (*home.Server, error) {
+	for {
+		if s, err := localRunning(h); err != nil || s != nil {
+			return s, err
+		}
+		if up, err := h.Running(); err != nil || !up {
+			return nil, err
+		}
+		if time.Now().After(deadline) {
+			return nil, stillStarting(h)
+		}
+		time.Sleep(startPoll)
+	}
+}
+
+// startServer は、常駐を f で裏に立て、答えるまで deadline まで待つ
+func startServer(h *home.Home, f serverFlags, deadline time.Time) (*home.Server, error) {
 	exe, err := serveExe()
 	if err != nil {
 		return nil, err
@@ -419,26 +448,29 @@ func ensure(h *home.Home, f serverFlags) (*home.Server, error) {
 	exited := make(chan error, 1)
 	go func() { exited <- cmd.Wait() }()
 
-	deadline := time.After(startWait)
-	for {
+	for time.Now().Before(deadline) {
 		select {
 		case <-exited:
-			// 同時に起動した別のプロセスの常駐が先に立っていれば、それを使う
-			if s, _ := localRunning(h); s != nil {
-				return s, nil
+			// 同時に起動した別のプロセスの常駐が先に鍵を取っていれば、それが答えるのを待って使う
+			if s, err := waitWhileLocked(h, deadline); err != nil || s != nil {
+				return s, err
 			}
 			if why := lastLogLine(h.LogPath(), from); why != "" {
 				return nil, fmt.Errorf("the server stopped while starting: %s (log: %s)", why, h.LogPath())
 			}
 			return nil, fmt.Errorf("the server stopped while starting: see %s", h.LogPath())
-		case <-deadline:
-			return nil, fmt.Errorf("the server did not start in %s: see %s", startWait, h.LogPath())
-		case <-time.After(100 * time.Millisecond):
+		case <-time.After(startPoll):
 		}
 		if s, _ := localRunning(h); s != nil {
 			return s, nil
 		}
 	}
+	return nil, stillStarting(h)
+}
+
+// stillStarting は、待っても常駐がまだ起動の途中のときの error
+func stillStarting(h *home.Home) error {
+	return fmt.Errorf("the server is still starting after %s: try again in a moment (log: %s)", startWait, h.LogPath())
 }
 
 // listenPort は、常駐が待つポート: 選んだ物 chosen（nil は選んでいない）、無ければ保管庫が覚えた物、無ければ既定（開発の保管庫 .dev-home は devPort、ほかは DefaultPort）
