@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/home"
@@ -108,6 +109,103 @@ func TestReconnectFailureIsReported(t *testing.T) {
 	_, _, err := a.Get("api/ai/books", nil)
 	if err == nil || !strings.Contains(err.Error(), "the server did not start") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+// 裏のつなぎの途中に呼ばれたら、それを待って使う（2 つ目のつなぎを始めない）
+func TestCallWaitsForTheConnectionBegun(t *testing.T) {
+	var calls, reconnects int
+	s := fakeServer(t, "k", http.StatusOK, &calls)
+	ready := make(chan struct{})
+	a := &httpAPI{reconnect: func() (*home.Server, error) { reconnects++; <-ready; return s, nil }}
+	a.begin()
+	if _, _, err := a.Post(aiwire.RefusedPath, nil, nil); err == nil || calls != 0 {
+		t.Fatalf("a refused call waited or was sent: %v, calls %d", err, calls)
+	}
+	got := make(chan error, 1)
+	go func() { _, _, err := a.Get("api/ai/books", nil); got <- err }()
+	select {
+	case err := <-got:
+		t.Fatalf("answered before the server: %v", err)
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(ready)
+	if err := <-got; err != nil || reconnects != 1 || calls != 1 {
+		t.Fatalf("%v, reconnects %d, calls %d", err, reconnects, calls)
+	}
+}
+
+// 裏のつなぎが失敗しても、途中で待っていた呼び出しにだけ訳を返し、次の呼び出しでつなぎ直す
+func TestFailedConnectionIsTriedAgain(t *testing.T) {
+	var calls, reconnects int
+	s := fakeServer(t, "k", http.StatusOK, &calls)
+	down := errors.New("the server stopped while starting: port in use")
+	for _, waiting := range []bool{true, false} {
+		calls, reconnects = 0, 0
+		ready := make(chan struct{})
+		a := &httpAPI{reconnect: func() (*home.Server, error) {
+			reconnects++
+			if reconnects == 1 {
+				<-ready
+				return nil, down
+			}
+			return s, nil
+		}}
+		a.begin()
+		opening := a.opening
+		if waiting {
+			time.AfterFunc(50*time.Millisecond, func() { close(ready) })
+			_, _, err := a.Get("api/ai/books", nil)
+			if !errors.Is(err, down) || !strings.Contains(err.Error(), "when you call it again") || reconnects != 1 {
+				t.Fatalf("got %v, reconnects %d", err, reconnects)
+			}
+		} else {
+			close(ready)
+			<-opening.done
+		}
+		if _, _, err := a.Get("api/ai/books", nil); err != nil || reconnects != 2 || calls != 1 {
+			t.Fatalf("waiting %v: %v, reconnects %d, calls %d", waiting, err, reconnects, calls)
+		}
+	}
+}
+
+// 裏のつなぎが済んでいれば、断った知らせを送る。失敗し終えていれば、送るためにつなぎ直さない
+func TestRefusedCallUsesTheFinishedConnection(t *testing.T) {
+	var calls, reconnects int
+	s := fakeServer(t, "k", http.StatusOK, &calls)
+	for _, down := range []error{nil, errors.New("down")} {
+		calls, reconnects = 0, 0
+		a := &httpAPI{reconnect: func() (*home.Server, error) { reconnects++; return s, down }}
+		a.begin()
+		a.settle()
+		_, _, err := a.Post(aiwire.RefusedPath, nil, nil)
+		if sent := calls == 1; sent != (down == nil) || (err == nil) != sent || reconnects != 1 {
+			t.Fatalf("down %v: %v, calls %d, reconnects %d", down, err, calls, reconnects)
+		}
+	}
+}
+
+// つないだ常駐についての知らせは、つないだときに 1 度だけ見て、初めの答えに添える。そのあとで常駐の版が変われば、それも知らせる
+func TestServerNotesAreToldOnce(t *testing.T) {
+	was := version
+	t.Cleanup(func() { version = was })
+	version = "1.1.0"
+	var calls, looked int
+	s := fakeServer(t, "k", http.StatusOK, &calls)
+	s.Version = version
+	a := &httpAPI{
+		reconnect: func() (*home.Server, error) { return s, nil },
+		notes:     func(*home.Server) []string { looked++; return []string{"", "built before the current engine"} },
+	}
+	for i, want := range []string{"built before the current engine", "", "version 1.2.0", ""} {
+		if i == 2 {
+			s.Version = "1.2.0"
+		}
+		_, h, err := a.Get("api/ai/books", nil)
+		got, _ := url.QueryUnescape(h.Get(aiwire.NoticeHeader))
+		if err != nil || !strings.Contains(got, want) || (want == "") != (got == "") || looked != 1 {
+			t.Fatalf("answer %d: %q (%v), looked %d", i, got, err, looked)
+		}
 	}
 }
 
