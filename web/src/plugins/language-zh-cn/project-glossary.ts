@@ -14,7 +14,8 @@ export const ZH_CN_PROJECT_GLOSSARY = {
   "@matomezu/project-glossary:Rename category": "重命名分类",
   "@matomezu/project-glossary:New category name": "新分类名称",
   "@matomezu/project-glossary:Rename for {count}": "更改 {count} 个术语的分类名称",
-  "@matomezu/project-glossary:Rename all in {category}": "将更改“{category}”中全部 {count} 个术语的分类名称。",
+  "@matomezu/project-glossary:Rename all in {category} ({count})":
+    "将更改“{category}”中全部 {count} 个术语的分类名称。",
   "@matomezu/project-glossary:Category already exists": "该分类名称已被使用",
   "@matomezu/project-glossary:Glossary changed": "术语表已更改，请重新打开。",
   "@matomezu/project-glossary:Project glossary": "项目术语表",

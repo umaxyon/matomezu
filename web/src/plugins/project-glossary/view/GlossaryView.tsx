@@ -12,7 +12,7 @@ import {
   useShownBook,
   useShownPage,
 } from "../../../plugin-api/ui"
-import { BarButton, EmojiText } from "../../base/ui"
+import { BarButton, EmojiText, TextField } from "../../base/ui"
 import { BANNED_SET, CATEGORY_RENAME, TERM_SET } from "../actions"
 import { BANNED_DIALOG, RENAME_DIALOG, TERM_DIALOG } from "../dialogs"
 import {
@@ -212,7 +212,7 @@ function Glossary({ page }: { page: Readonly<Record<string, unknown>> & { id: st
               </div>
             )}
             <div className={styles.tools}>
-              <input
+              <TextField
                 type="search"
                 aria-label={filter}
                 placeholder={filter}

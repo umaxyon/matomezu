@@ -14,7 +14,8 @@ export const KO_PROJECT_GLOSSARY = {
   "@matomezu/project-glossary:Rename category": "분류 이름 변경",
   "@matomezu/project-glossary:New category name": "새 분류 이름",
   "@matomezu/project-glossary:Rename for {count}": "용어 {count}개의 분류 이름 변경",
-  "@matomezu/project-glossary:Rename all in {category}": "‘{category}’에 있는 용어 {count}개의 분류 이름을 변경합니다.",
+  "@matomezu/project-glossary:Rename all in {category} ({count})":
+    "‘{category}’에 있는 용어 {count}개의 분류 이름을 변경합니다.",
   "@matomezu/project-glossary:Category already exists": "이미 사용 중인 분류 이름입니다",
   "@matomezu/project-glossary:Glossary changed": "용어집이 변경되었습니다. 다시 여세요.",
   "@matomezu/project-glossary:Project glossary": "프로젝트 용어집",
