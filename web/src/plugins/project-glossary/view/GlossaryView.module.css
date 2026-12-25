@@ -2,6 +2,8 @@
 .glossary {
   position: absolute;
   inset: 0;
+  container-type: inline-size;
+  overflow-wrap: anywhere;
   overflow: auto;
   background: var(--theme-surface);
   color: var(--theme-text);
@@ -10,10 +12,13 @@
 /* 読む幅の列: 最大の幅で真ん中に寄せ、紙の色の面に（ノート・リリースノートと同じ） */
 .column {
   box-sizing: border-box;
-  max-width: 880px;
-  min-height: 100%;
+  max-width: 1120px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   margin: 0 auto;
-  padding: 16px 28px 32px;
+  padding: 16px clamp(10px, 2cqi, 26px);
   border-inline: 1px solid var(--theme-line);
   background: var(--theme-paper);
 }
@@ -23,14 +28,13 @@
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  padding-bottom: 6px;
-  margin-bottom: 8px;
-  border-bottom: 1px solid var(--theme-line);
+  flex-wrap: wrap;
 }
 .headLeft {
   display: flex;
   align-items: center;
   gap: 16px;
+  flex-wrap: wrap;
 }
 .title {
   margin: 0;
@@ -40,31 +44,17 @@
 .empty {
   color: var(--theme-hint);
 }
-/* 分類ごとの表: 表どうしの間を空ける */
-.group {
-  margin-top: 20px;
-}
-.category,
-.section {
-  margin: 0 0 6px;
-  font-size: 1em;
-  font-weight: 600;
-}
-.section {
-  margin-top: 28px;
-  padding-bottom: 4px;
-  border-bottom: 1px solid var(--glossary-line);
-}
-/* 表: 見出しの行（用語・意味）と、縦横の罫、偶数の行の地 */
+/* 表: 見出しの行（用語・意味）と、行の罫、偶数の行の地 */
 .table {
   width: 100%;
   border-collapse: collapse;
+  table-layout: fixed;
 }
 .table th,
 .table td {
-  padding: 5px 10px;
+  padding: 10px;
   vertical-align: top;
-  border: 1px solid var(--glossary-line);
+  border-bottom: 1px solid color-mix(in srgb, var(--glossary-line) 28%, transparent);
 }
 .table th {
   background: var(--glossary-head-fill);
@@ -72,10 +62,10 @@
   text-align: start;
 }
 .table tbody tr:nth-child(2n) td {
-  background: var(--glossary-stripe);
+  background: color-mix(in srgb, var(--glossary-stripe) 40%, var(--theme-paper));
 }
 .term {
-  width: 30%;
+  width: 26%;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -84,7 +74,7 @@
   overflow-wrap: anywhere;
 }
 .edit {
-  width: 1.6em;
+  width: 5em;
   text-align: center;
 }
 .edit button,
@@ -120,24 +110,6 @@ textarea.field {
   min-height: 9em;
   resize: vertical;
 }
-/* 使わない言葉: 見出しの右の ✎ と、語（代わり）を「・」でつないだ一覧 */
-.sectionHead {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-}
-.sectionTitle {
-  margin: 0;
-  font-size: 1em;
-  font-weight: 600;
-}
-.bannedList {
-  margin: 4px 0 0;
-  line-height: 1.7;
-}
-.banned + .banned::before {
-  content: "・";
-}
 /* 使わない言葉のダイアログの 1 行: 語・代わり・× */
 .bannedRow {
   display: flex;
@@ -146,7 +118,7 @@ textarea.field {
   margin-bottom: 6px;
 }
 .word {
-  width: 10em;
+  width: min(10em, 35%);
   flex: none;
 }
 /* プロジェクトの設定の行の注記 */
@@ -154,4 +126,215 @@ textarea.field {
   margin: 4px 0 0;
   color: var(--skin-text-muted);
   font-size: 12px;
+}
+/* 分類と結果は別に送れる。短い窓では見出しまで含めて送る */
+.body,
+.tools,
+.categoryBar,
+.tabs,
+.vertical,
+.panel {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+}
+.body,
+.panel,
+.results {
+  min-height: 0;
+  flex: 1;
+}
+.panel,
+.vertical {
+  flex-direction: column;
+}
+.body {
+  gap: 18px;
+}
+.results,
+.vertical {
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.vertical {
+  width: 13em;
+  gap: 2px;
+  border-inline-end: 1px solid var(--theme-line);
+  padding-inline-end: 6px;
+}
+.tabs {
+  border-bottom: 1px solid var(--theme-line);
+}
+.tabs button,
+.vertical button,
+.tools button,
+.tools input,
+.categoryBar button,
+.picker {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  padding: 7px 10px;
+}
+.tabs button,
+.vertical button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tabs button {
+  border-bottom: 3px solid transparent;
+}
+.tabs button[aria-selected="true"] {
+  border-color: var(--theme-accent);
+  color: var(--theme-accent);
+  font-weight: 600;
+}
+.vertical button {
+  justify-content: space-between;
+  text-align: start;
+  border-radius: 5px;
+  border-inline-start: 3px solid transparent;
+}
+.vertical button[aria-selected="true"] {
+  border-color: var(--theme-accent);
+  background: var(--glossary-head-fill);
+  font-weight: 600;
+}
+.column button:hover {
+  background: var(--glossary-head-fill);
+}
+.categoryBar,
+.tools {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.categoryBar:has(.picker:only-child) {
+  display: none;
+}
+.category,
+.selected {
+  font-size: 1em;
+  margin: 0;
+}
+.category {
+  margin-bottom: 6px;
+}
+.group + .group {
+  margin-top: 22px;
+}
+.tools button,
+.tools input,
+.categoryBar button,
+.picker {
+  border: 1px solid var(--theme-line);
+  border-radius: 6px;
+  background: var(--theme-paper);
+}
+.tools input {
+  flex: 1 1 14em;
+  cursor: text;
+}
+.tools input::placeholder {
+  color: var(--theme-hint);
+}
+.tools .primary,
+.tools .primary:hover {
+  background: var(--theme-accent);
+  color: var(--theme-paper);
+  border-color: transparent;
+}
+.tools .primary:hover {
+  filter: brightness(0.9);
+}
+.edit button {
+  color: var(--theme-accent);
+  min-height: 2em;
+}
+.picker {
+  display: none;
+  flex: 1 1 10em;
+}
+.rename {
+  overflow-wrap: anywhere;
+}
+@container (max-width: 840px) {
+  .vertical,
+  .selected {
+    display: none;
+  }
+  .picker {
+    display: block;
+  }
+  .categoryBar:has(.picker:only-child) {
+    display: flex;
+  }
+}
+@container (max-width: 560px) {
+  .column {
+    gap: 8px;
+    padding: 10px;
+  }
+  .tabs,
+  .tools,
+  .categoryBar {
+    gap: 6px;
+  }
+  .tabs button,
+  .tools button,
+  .categoryBar button,
+  .picker,
+  .tools input {
+    font-size: 0.92em;
+    padding: 7px;
+  }
+  .table,
+  .table tbody {
+    display: block;
+  }
+  .table thead {
+    display: none;
+  }
+  .table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    border-bottom: 1px solid var(--theme-line);
+    padding: 8px 0;
+  }
+  .table td,
+  .table tbody tr:nth-child(2n) td {
+    border: 0;
+    padding: 2px 4px;
+    width: auto;
+    background: transparent;
+  }
+  .term {
+    align-self: center;
+  }
+  .meaning {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .edit {
+    grid-column: 2;
+    grid-row: 1;
+    max-width: 7em;
+  }
+  .results {
+    scrollbar-gutter: auto;
+  }
+}
+@media (max-height: 520px) {
+  .column {
+    height: auto;
+    min-height: 100%;
+  }
+  .results,
+  .vertical {
+    overflow: visible;
+  }
 }

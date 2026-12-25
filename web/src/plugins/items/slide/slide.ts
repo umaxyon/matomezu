@@ -14,6 +14,7 @@ import {
   arrowTextCut,
   BLOCK_ARROW_SIZE,
 } from "./block-arrow"
+import { curveJoinOf, curveMinimapPoints, curvePointsOf, fittedCurve, settledCurveProps } from "./curve"
 import {
   ALONG_AXIS,
   AXIS_ENDS,
@@ -32,6 +33,7 @@ import {
   BlockArrowProps,
   CALLOUT_TAIL,
   CalloutProps,
+  CurveProps,
   calloutLook,
   cornerOf,
   FigureProps,
@@ -251,7 +253,7 @@ export const FREE_LINE = kit.defineShape({
   version: 1,
   title: "Free line",
   capabilities: DRAWING_CAPABILITIES,
-  toolbox: true,
+  toolbox: false,
   props: FreeLineProps,
   tokens: [],
   size: { w: 160, h: 80 },
@@ -261,6 +263,33 @@ export const FREE_LINE = kit.defineShape({
   [kit.name("selection")]: LINE_SELECTION,
   [kit.name("style-fields")]: ["color", "width", "dashed"],
   minimap: (item, r): MinimapMark[] => [{ kind: "polyline", points: item.props.points.map(p => inRect(p, r)) }],
+})
+
+const CURVE_SELECTION: SelectionRule = { grips: "frame", angle: "number", turnGrip: true, squarable: false }
+
+export const CURVE = kit.defineShape({
+  id: "slide-curve",
+  kind: "shape",
+  version: 1,
+  title: "Curve",
+  capabilities: DRAWING_CAPABILITIES,
+  toolbox: true,
+  props: CurveProps,
+  tokens: [],
+  size: { w: 160, h: 80 },
+  min: MIN,
+  settle: item => ({ ...item, props: settledCurveProps(item.props) as typeof item.props }),
+  [kit.name("selection")]: CURVE_SELECTION,
+  [kit.name("style-fields")]: ["color", "width", "dashed", "arrow", "fill", "join"],
+  sizeOf: item => {
+    if (item.w !== undefined && item.h !== undefined) return { w: item.w, h: item.h }
+    const fitted = fittedCurve({ x: 0, y: 0, w: 160, h: 80 }, curvePointsOf(item.props), curveJoinOf(item.props))
+    return { w: fitted.rect.w, h: fitted.rect.h }
+  },
+  minimap: (item, r): MinimapMark[] => {
+    const points = curveMinimapPoints(curvePointsOf(item.props), curveJoinOf(item.props), r)
+    return points.length > 0 ? [{ kind: "polyline", points }] : []
+  },
 })
 
 export const STRAIGHT_LINE = kit.defineShape({
@@ -335,6 +364,7 @@ export const PATTERN_SHAPE = kit.defineShape({
 })
 
 // 矢印: 枠は矢印全体（幅＝長さ、高さ＝矢じりの幅）。長さを書かずに置けば字に合わせる。線とはつながらない
+const ARROW_MIN = { w: MIN_SIZE * 3, h: MIN_SIZE * 2 }
 export const BLOCK_ARROW = kit.defineShape({
   id: "slide-block-arrow",
   kind: "shape",
@@ -345,13 +375,17 @@ export const BLOCK_ARROW = kit.defineShape({
   props: BlockArrowProps,
   tokens: [],
   size: BLOCK_ARROW_SIZE,
-  min: { w: MIN_SIZE * 3, h: MIN_SIZE * 2 },
+  min: ARROW_MIN,
   [kit.name("one-line-text")]: {
     area: (props, size) => arrowTextArea(size, (props as z.output<typeof BlockArrowProps>).heads),
     fontSize: size => arrowFontSize(size.h),
     title: "Block arrow",
   },
-  [kit.name("placed-along")]: BLOCK_ARROW_SIZE,
+  [kit.name("placed-along")]: {
+    ...BLOCK_ARROW_SIZE,
+    // 最初に引くときだけ、既定の縦横比で矢じりの幅を240pxまで広げる
+    heightAt: length => Math.max(ARROW_MIN.h, Math.min(240, (length * BLOCK_ARROW_SIZE.h) / BLOCK_ARROW_SIZE.w)),
+  },
   [kit.name("handles")]: { of: () => AXIS_ENDS, moved: () => ({}), reframe: ALONG_AXIS },
   [kit.name("selection")]: { grips: "height", angle: "number", turnGrip: false, squarable: false },
   [kit.name("style-fields")]: ["text-color", "fill", "outline", "outline-width", "arrow-heads"], // 色は吹き出しの本体と同じ
@@ -380,5 +414,6 @@ export const SLIDE_ITEMS = [
   BLOCK_ARROW,
   CALLOUT,
   PATTERN_SHAPE,
+  CURVE,
   FREE_LINE,
 ] as const

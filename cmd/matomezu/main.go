@@ -33,7 +33,7 @@ type cli struct {
 	InstallPlugin   installPluginCmd   `cmd:"" group:"added" name:"install-plugin" help:"Install a plugin from a folder, a zip, npm or a URL." detail:"The server copies it into the vault and adds it turned off (turn it on in the screen's settings)."`
 	ListPlugins     listPluginsCmd     `cmd:"" group:"added" name:"list-plugins" help:"List the installed plugins." detail:"With their versions and whether they are on, to fix a screen that a plugin broke."`
 	DisablePlugin   disablePluginCmd   `cmd:"" group:"added" name:"disable-plugin" help:"Turn a plugin off." detail:"Give its id. The plugin and its annotations are kept (turn it on again in the screen's settings)."`
-	UninstallPlugin uninstallPluginCmd `cmd:"" group:"added" name:"uninstall-plugin" help:"Uninstall a plugin." detail:"Give the id of a plugin installed with install-plugin."`
+	UninstallPlugin uninstallPluginCmd `cmd:"" group:"added" name:"uninstall-plugin" help:"Uninstall a plugin." detail:"Give the id of a plugin installed with install-plugin. Its annotations and the books it published are deleted. Only you can run it, in a terminal: it asks first."`
 	ResetUiMapping  resetUiMappingCmd  `cmd:"" group:"added" name:"reset-ui-mapping" help:"Put the screen's parts back to the default arrangement." detail:"The parts you moved or hid are put back."`
 	NewPlugin       newPluginCmd       `cmd:"" group:"added" name:"new-plugin" help:"Make a project folder for a new plugin." detail:"It has the types, a small example and a test."`
 	PackPlugin      packPluginCmd      `cmd:"" group:"added" name:"pack-plugin" help:"Pack a plugin into a zip to give to others." detail:"Its libraries are bundled in, and it installs as it is."`

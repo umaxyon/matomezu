@@ -1187,6 +1187,9 @@ export const ES_BASE = {
   "@matomezu/base:Could not redo": "No se pudo rehacer",
   '@matomezu/base:{reason}: "{name}"': '{reason}: "{name}"',
   "@matomezu/base:How to open matomezu": "Cómo abrir matomezu",
+  "@matomezu/base:Too many windows are open": "Hay demasiadas ventanas abiertas",
+  "@matomezu/base:Close another window in this browser, and matomezu opens here":
+    "Cierre otra ventana en este navegador y matomezu se abrirá aquí",
   "@matomezu/base:Ask your AI to “run {command}”, or run it in a terminal":
     'Pida a su IA que "ejecute {command}", o ejecútelo en un terminal',
   "@matomezu/base:Type the code shown on the screen of the machine running matomezu (Settings › Network › Open on another machine)":

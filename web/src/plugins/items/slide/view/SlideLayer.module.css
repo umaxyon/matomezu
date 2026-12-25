@@ -51,15 +51,6 @@
   border-radius: 6px;
   pointer-events: none;
 }
-.ghost {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-}
 /* 文字を書き換えるテキストForm: 文字枠いっぱいに重ねる */
 .editor {
   display: block;

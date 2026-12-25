@@ -20,6 +20,7 @@ import {
 import { askedPages, dateTimeText, NO_ASKED_PAGES, NO_WORKER_BOOK } from "../../base"
 import {
   BookIcon,
+  joinRefs,
   LockToggle,
   useAnchorRef,
   useAnchorsScroll,
@@ -107,8 +108,14 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   useRecordEditLock(TICKET.id, editing ? [id] : [])
   // 頭の行（番号とタグ）は、チケットそれ自身のアンカー（鳥ツールで押すと、伝言はチケットに付く）
   const anchor = useAnchorRef()
-  const scroll = useAnchorsScroll() // 中の物の伝言や印を、スクロールで見えている所だけに出す
+  const scroll = useAnchorsScroll(kit.name("ticket-content")) // 中の物の伝言や印を、スクロールで見えている所だけに出す
   const tour = useTicketTour(id)
+  const historyScroll = useAnchorsScroll(kit.name("ticket-history"))
+  const historyLandmark = tour?.history
+  const historyRef = useMemo(
+    () => joinRefs<HTMLDivElement>(historyScroll, ...(historyLandmark ? [historyLandmark] : [])),
+    [historyScroll, historyLandmark],
+  )
   const allowed = useAllowedOn(TICKET_UPDATE.id, {}, { record: id })
   const locked = ticket.locked === true
   const canEdit = allowed.ok && !locked
@@ -270,7 +277,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
               </button>
             </div>
             <SectionHead>{t("History")}</SectionHead>
-            <div ref={tour?.history} className={styles.historyScroll}>
+            <div ref={historyRef} className={styles.historyScroll}>
               <TicketHistoryTimeline
                 ticket={id}
                 entries={timelineOf(rows, bubbles)}
@@ -284,12 +291,13 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
           </div>
         </div>
         <div ref={tour?.body} className={styles.right}>
-          <Side open={view.side === "body"} title={t("Body")}>
+          <Side open={view.side === "body"} covered={shown !== undefined} title={t("Body")}>
             <BodyPanes
               ticket={id}
               body={ticket.body}
               mode={view.mode}
               maximized={view.maximized}
+              covered={shown !== undefined}
               canEdit={canEdit}
               onMode={mode => set({ mode })}
               onMaximize={() => set({ maximized: !view.maximized })}
@@ -299,7 +307,11 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
               }}
             />
           </Side>
-          <Side open={view.side === "work-book" && found !== NO_WORKER_BOOK} title={t("Work book")}>
+          <Side
+            open={view.side === "work-book" && found !== NO_WORKER_BOOK}
+            covered={shown !== undefined}
+            title={t("Work book")}
+          >
             <div className={styles.band}>
               <span className={styles.bandTitle}>{t("Work book")}</span>
             </div>

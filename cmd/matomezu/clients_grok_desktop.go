@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/umaxyon/matomezu/clients/agentio"
 	grokdesktop "github.com/umaxyon/matomezu/clients/grok/desktop"
@@ -74,7 +75,7 @@ func (h desktopHooks) input(event string, in grokdesktop.Input) hookInput {
 	}
 }
 
-// talkSuffix は、利用者の会話（話しかけられたか、記録を読んで引き継ぎを見終えた会話）の印のファイルの名前の終わり（サブエージェントの親の会話を、ターンの id と見分ける）
+// talkSuffix は、利用者の会話（話しかけられたか、引き継ぎを見終えた会話）の印のファイルの名前の終わり（サブエージェントの親の会話を、ターンの id と見分ける）
 const talkSuffix = ".talk"
 
 func (h desktopHooks) remember(session string) {
@@ -92,26 +93,102 @@ func (h desktopHooks) known(session string) bool {
 	return err == nil
 }
 
-// movedSuffix は、前の会話から作り直されたかもしれない会話の、記録にあった join の link を書き留めるファイルの名前の終わり
-const movedSuffix = ".moved"
+// movingSuffix は、作業フォルダを移そうとした会話の書き留め（grokdesktop.Moving）のファイルの名前の終わり
+const movingSuffix = ".moving"
 
-// carryMoved は、利用者がまだ話しかけていない会話（作業フォルダを移すと、アプリは会話を新しい id で作り直して続ける）なら、記録にある join の link を常駐に知らせて、
-// 前の会話の参加者を移させる。前の会話の watch はすぐには閉じないので、移るまでフックのたびに頼む（link は書き留めて、記録は読み直さない）
-func (h desktopHooks) carryMoved(in grokdesktop.Input) {
+func (h desktopHooks) movingFile(session string) string {
+	name := grokprogram.HeldFile(session)
+	if name == "" || h.held == "" {
+		return ""
+	}
+	return filepath.Join(h.held, name+movingSuffix)
+}
+
+// noteMoving は、会話が作業フォルダを移すツールを使う前なら、行き先を書き留める。移らずにほかのツールを使っていれば、書き留めを消す
+func (h desktopHooks) noteMoving(in grokdesktop.Input) {
+	file, to := h.movingFile(in.ConversationID), in.MovesTo()
+	if file == "" || in.ParentOfTool(h.known) != "" {
+		return
+	}
+	if to == "" {
+		if m, ok := readMoving(file); ok && m.Stayed(time.Now()) {
+			_ = os.Remove(file)
+		}
+		return
+	}
+	body, _ := json.Marshal(grokdesktop.Moving{From: in.ConversationID, To: to, At: time.Now()})
+	_ = os.WriteFile(file, body, 0o600)
+}
+
+func readMoving(file string) (m grokdesktop.Moving, ok bool) {
+	body, err := os.ReadFile(file)
+	return m, err == nil && json.Unmarshal(body, &m) == nil
+}
+
+func (h desktopHooks) movings() (movings []grokdesktop.Moving) {
+	if h.held == "" {
+		return nil
+	}
+	files, _ := filepath.Glob(filepath.Join(h.held, "*"+movingSuffix))
+	for _, file := range files {
+		if m, ok := readMoving(file); ok {
+			movings = append(movings, m)
+		}
+	}
+	return movings
+}
+
+// carryNamed は、まだ知らない会話が、作業フォルダを移して作り直された物なら、前の会話を名指して参加者を移させ、閉じた watch を動かし直すよう書き留める。
+// 利用者が同じフォルダで始めた会話と取り違えないよう、話しかけのフックからは呼ばない。常駐に届かなければ、次のフックで頼み直す
+func (h desktopHooks) carryNamed(in grokdesktop.Input) {
+	session := in.ConversationID
+	if grokprogram.HeldFile(session) == "" || h.known(session) || in.ParentOfTool(h.known) != "" {
+		return
+	}
+	from := grokdesktop.MovedFrom(in, h.movings(), time.Now())
+	if from == "" {
+		return
+	}
+	hook := h.input("UserPromptSubmit", in)
+	hook.Prompt, hook.Woken, hook.Replaces, hook.JoinedApart = "", true, from, true
+	var out strings.Builder
+	talked(&out, hook, "", formatSplit, h.api("api/ai/talked"))
+	var split talkedSplit
+	if json.Unmarshal([]byte(out.String()), &split) != nil || split.JoinedState == "" {
+		return
+	}
+	h.remember(session)
+	_ = os.Remove(h.movingFile(from))
+	h.hold(session, split.Joined)
+	h.hold(session, split.ForAI)
+	// 前の会話の watch は、会話と一緒に必ず閉じる。常駐は切れて間もない間は伝えないので（watchDue）、短いターンでも伝わるよう、訊かずに伝える
+	if split.JoinedState == aiwire.JoinedHeld && split.Joined != "" {
+		h.hold(session, watchText())
+	}
+}
+
+// linksSuffix は、前の会話から作り直されたかもしれない会話の、記録にあった join の link を書き留めるファイルの名前の終わり
+const linksSuffix = ".links"
+
+// carryByLinks は、carryNamed で移せなかった会話のための道: 利用者がまだ話しかけていない会話（作業フォルダを移すと、アプリは会話を新しい id で作り直して続ける）なら、
+// 記録にある join の link を常駐に知らせて、前の会話の参加者を移させる。前の会話の watch はすぐには閉じないので、移るまでフックのたびに頼む（link は書き留めて、記録は読み直さない）。
+// アプリは記録のファイルを、作り直した会話の最初のターンの終わりに初めて作るので、そのターンでは効かない
+func (h desktopHooks) carryByLinks(in grokdesktop.Input) {
 	session := in.ConversationID
 	name := grokprogram.HeldFile(session)
 	if name == "" || h.held == "" || in.ParentOfTool(h.known) != "" {
 		return
 	}
-	file := filepath.Join(h.held, name+movedSuffix)
+	file := filepath.Join(h.held, name+linksSuffix)
 	kept, err := os.ReadFile(file)
 	links := strings.Fields(string(kept))
 	if err != nil {
 		if h.known(session) {
 			return
 		}
+		home, _ := os.UserHomeDir()
 		read := false
-		if links, read = grokdesktop.JoinLinks(in.TranscriptPath); !read {
+		if links, read = grokdesktop.JoinLinks(grokdesktop.Transcript(home, name)); !read {
 			return
 		}
 		if len(links) > 0 {
@@ -131,6 +208,9 @@ func (h desktopHooks) carryMoved(in grokdesktop.Input) {
 	}
 	_ = os.Remove(file)
 	h.hold(session, talk.Carried)
+	for _, w := range talk.Welcomes {
+		h.hold(session, w.ForAI)
+	}
 }
 
 // watchDue は、会話 session の AI に、起こす知らせの watch を動かすよう伝える文（要らなければ空）。talked は、利用者が話しかけたターンの始まりか
@@ -138,7 +218,12 @@ func (h desktopHooks) watchDue(session string, talked bool) string {
 	if !askWatchDue(session, talked, h.api(aiwire.WatchDuePath)).Due {
 		return ""
 	}
-	return startWatchText(grokdesktop.WatchCommand, grokdesktop.WatchHow)
+	return watchText()
+}
+
+func watchText() string {
+	home, _ := os.UserHomeDir()
+	return startWatchText(grokdesktop.WatchCommand, grokdesktop.WatchHow(home))
 }
 
 func askWatchDue(session string, talked bool, api hookAPI) (due aiwire.WatchDue) {
@@ -161,7 +246,10 @@ func (h desktopHooks) sessionStart(in grokdesktop.Input) []byte {
 // prompt は、話しかけのフックの答え（ターンの始まりを常駐に知らせ、AI に渡す文を添える）
 func (h desktopHooks) prompt(in grokdesktop.Input) []byte {
 	session := in.ConversationID
-	h.carryMoved(in)
+	if file := h.movingFile(session); file != "" {
+		_ = os.Remove(file) // 話しかけられた会話は、移っていない
+	}
+	h.carryByLinks(in)
 	h.remember(session)
 	var out strings.Builder
 	talked(&out, h.input("UserPromptSubmit", in), h.notes(session), formatSplit, h.api("api/ai/talked"))
@@ -175,7 +263,9 @@ func (h desktopHooks) prompt(in grokdesktop.Input) []byte {
 
 // preTool は、ツールを使う前のフックの答え。ほかの AI が同じ worktree に居ることを伝える文は、この答えでは渡せないので書き留める
 func (h desktopHooks) preTool(in grokdesktop.Input) []byte {
-	h.carryMoved(in)
+	h.noteMoving(in)
+	h.carryNamed(in)
+	h.carryByLinks(in)
 	parent := in.ParentOfTool(h.known)
 	if in.MatomezuCall(mcp.ToolNames()) {
 		if parent != "" && in.Joins() {
@@ -195,12 +285,19 @@ func (h desktopHooks) preTool(in grokdesktop.Input) []byte {
 
 func (h desktopHooks) postTool(in grokdesktop.Input) []byte {
 	session := in.ConversationID
-	h.carryMoved(in)
+	h.carryByLinks(in)
 	if in.ParentOfTool(h.known) == "" {
-		sendContextUse(h.input("PostToolUse", in), grokContextUse, h.api("api/ai/context-use"))
+		sendContextUse(h.input("PostToolUse", in), desktopContextUse, h.api("api/ai/context-use"))
 		h.hold(session, h.watchDue(session, false))
 	}
 	return grokdesktop.Inject(h.take(session))
+}
+
+// desktopContextUse は、デスクトップ版の会話の記録から、今のコンテキストの量と上限を読む（grokdesktop の context.go）
+func desktopContextUse(hook hookInput) (aiwire.ContextUse, bool) {
+	home, _ := os.UserHomeDir()
+	u := grokdesktop.ReadContextUse(home, hook.SessionID)
+	return aiwire.ContextUse(u), u != agentio.NoContextUse
 }
 
 // preCompact は、会話のコンパクトの前のフックで常駐に知らせ、参加を伝える文を書き留める（アプリにコンパクトのあとのフックは無い。文は次のツールのあとかターンの終わりに渡る）
@@ -212,7 +309,7 @@ func (h desktopHooks) preCompact(in grokdesktop.Input) []byte {
 // stop は、ターンの終わりのフックの答え。続けさせてよい終わりに、AI に渡していない文か、AI がする事が残っていれば、1 度だけターンを続けさせる
 func (h desktopHooks) stop(in grokdesktop.Input) []byte {
 	hook := h.input("Stop", in)
-	sendContextUse(hook, grokContextUse, h.api("api/ai/context-use"))
+	sendContextUse(hook, desktopContextUse, h.api("api/ai/context-use"))
 	if !in.Completed() || in.Kept() {
 		return nil
 	}
