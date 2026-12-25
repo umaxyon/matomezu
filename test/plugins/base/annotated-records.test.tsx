@@ -62,7 +62,7 @@ test("伝言の付いたレコードだけを、付いている間だけ挙げ�
     const added = perform(
       "@matomezu/base:note-add",
       { workroom, text: "見て", anchors: [ids[1]], removeOnRead: false },
-      { record: ids[1] },
+      { subject: TICKET, record: ids[1] },
     )
     expect(added).toMatchObject({ ok: true })
     note = added.result.note as string
@@ -70,7 +70,7 @@ test("伝言の付いたレコードだけを、付いている間だけ挙げ�
   expect(list("notes")).toBe(ids[1] as string)
   expect(list("marks")).toBe("")
   act(() => {
-    expect(perform("@matomezu/base:note-remove", { note }, { record: ids[1] })).toMatchObject({
+    expect(perform("@matomezu/base:note-remove", { note }, { subject: TICKET, record: ids[1] })).toMatchObject({
       ok: true,
     })
   })
