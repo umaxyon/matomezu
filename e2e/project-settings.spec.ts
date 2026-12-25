@@ -289,6 +289,28 @@ test("全般のタブの［エクスポート］で、プロジェクトアー�
   await expect(dialog).toBeVisible()
 })
 
+// 大きすぎてインポートできない物になるときは、何も落とさず、ボタンの下に訳を出す。ほかの失敗では「エクスポートできませんでした」を出す
+test("大きすぎるプロジェクトのエクスポートは、何も落とさずに訳を出す", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0) await addProject(page)
+  const first = (await storedRecords<{ id: string }>(page.request, PROJECT))[0]!
+  await page.locator(`[data-board="${first.id}"]`).getByRole("button", { name: "プロジェクト設定" }).click()
+  const dialog = page.getByRole("dialog", { name: "プロジェクト設定" })
+  let status = 413
+  await page.route("**/api/archive?*", route => route.fulfill({ status, body: "refused" }))
+  let downloads = 0
+  page.on("download", () => downloads++)
+  const button = dialog.getByRole("button", { name: "エクスポート" })
+  await button.click()
+  await expect(dialog.getByText("プロジェクトが大きすぎてエクスポートできません")).toBeInViewport({ ratio: 1 })
+  status = 409
+  await button.click()
+  await expect(dialog.getByText("エクスポートできませんでした")).toBeInViewport({ ratio: 1 })
+  await expect(dialog.getByText("プロジェクトが大きすぎてエクスポートできません")).toHaveCount(0)
+  expect(downloads).toBe(0)
+})
+
 // 入力Form の補助のボタンの並びは窓の上に重ねて置くので、ダイアログの中をスクロールして入力Form が隠れたら見せない。
 // 戻すと入力Form の右の端にまた出て、押すと補助が開く。開いた補助は、入力Form が隠れたら閉じる
 test("プロジェクト設定の中をスクロールしてプロジェクト名が隠れると絵文字のボタンが見えず、戻すと押せて絵文字パネルが開き、また隠れるとパネルは閉じる", async ({
