@@ -8,7 +8,7 @@ import { CORE_CATALOG } from "../../support"
 const QUESTION = "@matomezu/question:question"
 
 // クエスチョンのタイプを版 2 にした機能台帳（ページはそのまま、答えには moved を足す）
-function catalogV2(): CoreCatalog {
+function catalogV2(answer: (a: unknown) => unknown = a => ({ ...(a as object), moved: true })): CoreCatalog {
   const question = CORE_CATALOG.pageTypes.get(QUESTION)!
   return {
     ...CORE_CATALOG,
@@ -16,7 +16,7 @@ function catalogV2(): CoreCatalog {
       ...question,
       version: 2,
       migrate: { 1: (p: unknown) => p },
-      answer: { ...question.answer!, migrate: { 1: (a: unknown) => ({ ...(a as object), moved: true }) } },
+      answer: { ...question.answer!, migrate: { 1: answer } },
     }),
   } as CoreCatalog
 }
@@ -62,4 +62,16 @@ test("写しを移し替えたページの答えは今の版の形にし、移�
   expect(r.answers as unknown).toEqual({ q1: { chosen: ["c1"], moved: true }, q2: { chosen: ["c2"] } })
   expect(r.sent).toEqual(receipt([]).sent)
   expect(done.warnings.map(w => [w.code, w.params?.pages])).toEqual([["W043", "1"]])
+})
+
+test("答えの migrate が受けた答えを書き換えて投げても、控えは元のまま", () => {
+  const catalog = catalogV2(a => {
+    ;(a as { chosen: string[] }).chosen.length = 0
+    throw new Error("boom")
+  })
+  const saved = receipt([page("q1")])
+  const done = matchPageCopies(catalog, ANSWER_RECEIPT.id, { r1: saved })
+  expect(done.migrated).toEqual([])
+  expect(done.warnings.map(w => w.code)).toEqual(["W043"])
+  expect(saved).toEqual(receipt([page("q1")]))
 })
