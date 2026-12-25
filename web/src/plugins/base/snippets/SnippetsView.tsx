@@ -1,10 +1,12 @@
-// クエスチョンのスニペット: 写させる文を 1 つずつ枠に入れ、見出し（あれば）と、文と［コピー］を並べる。文は文字どおりに見せて写す（\n も改行にしない）。
+// スニペットを並べる: 写させる文を 1 つずつ枠に入れ、見出し（あれば）と、文と［コピー］を並べる。文は文字どおりに見せて写す（\n も改行にしない）。
 // id を持つスニペットには、鳥ツールで伝言やマークを付けられる
-import { CopyButton, EmojiText, useAnchorRef } from "../../../base/ui"
-import type { QuestionSnippets } from "../fields"
+import { useAnchorRef } from "../stand/anchor-context"
+import { EmojiText } from "../text/EmojiText"
+import { CopyButton } from "../window-io/CopyButton"
 import styles from "./Snippets.module.css"
+import type { Snippets } from "./snippets"
 
-export function Snippets({ snippets }: { snippets: QuestionSnippets }) {
+export function SnippetsView({ snippets }: { snippets: Snippets }) {
   const anchor = useAnchorRef()
   if (snippets.length === 0) return null
   return (
