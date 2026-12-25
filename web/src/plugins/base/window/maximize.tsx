@@ -67,7 +67,7 @@ export function useContentAreaShown(): boolean {
   return shown && here !== NO_SCREEN && here.shown
 }
 
-// 枠が描いたまま隠している中身の中でないか（包まれていなければ true）。隠した中身の物にスタンド（伝言の吹き出しなど）を立てないのに使う
+// 枠や HiddenPaneScope が描いたまま隠している中身の中でないか（包まれていなければ true）。隠した中身の物にスタンド（伝言の吹き出しなど）を立てないのに使う
 // （隠した中身も大きさを持ったまま後ろに描かれているので、測ると見えている中身の上に立ってしまう）
 export const useFrameShown = (): boolean => useContext(Shown)
 
