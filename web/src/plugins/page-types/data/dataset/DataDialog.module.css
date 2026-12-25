@@ -105,7 +105,7 @@
 .add {
   padding: 4px 6px;
 }
-/* 列の設定の行: つまみ・名前・型・空を 0 にする・× */
+/* 列の設定の行: つまみ・名前・型・空を 0 にする・×。行ごとに別の格子なので、型の幅は決めて、どの行でもそろえる（残りは名前） */
 .columns {
   display: flex;
   flex-direction: column;
@@ -115,7 +115,7 @@
 }
 .columns li {
   display: grid;
-  grid-template-columns: auto 1fr auto auto auto;
+  grid-template-columns: auto minmax(0, 1fr) 96px auto auto;
   gap: 6px;
   align-items: center;
   min-height: 36px;
