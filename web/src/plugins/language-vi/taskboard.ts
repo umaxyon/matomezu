@@ -230,6 +230,7 @@ export const VI_TASKBOARD = {
   "@matomezu/taskboard:Tickets, stories, histories and worker books in one file":
     "Ticket, story, lịch sử và sách công việc trong một tệp",
   "@matomezu/taskboard:Could not export the project": "Không xuất được dự án",
+  "@matomezu/taskboard:The project is too large to export": "Dự án quá lớn nên không xuất được",
   "@matomezu/taskboard:Ticket size": "Cỡ ticket",
   "@matomezu/taskboard:Show priority": "Hiện độ ưu tiên",
   "@matomezu/taskboard:Show volume": "Hiện khối lượng",
