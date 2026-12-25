@@ -39,6 +39,7 @@ import {
   SLIDE_TO_BACK,
   SLIDE_TO_FRONT,
 } from "./commands"
+import { CURVE_DRAW, CURVE_POINT_PICK } from "./curve-draw"
 import { kit } from "./kit"
 import {
   PATTERN,
@@ -116,6 +117,7 @@ export const SLIDE_PLUGIN = defineBuiltin(
     ],
     keys: SLIDE_KEYS,
     keyScopes: [SLIDE_KEY_SCOPE, SLIDE_CURVE_KEY_SCOPE, SLIDE_TEXT_KEY_SCOPE],
+    pluginStates: [CURVE_DRAW, CURVE_POINT_PICK],
     checks: [ON_SLIDE_CHECK],
   }),
 )
@@ -190,6 +192,10 @@ declare module "../../../core/catalog" {
     "@matomezu/slide:slide": typeof SLIDE_KEY_SCOPE // slide のレイヤーで操作している間のキー
     "@matomezu/slide:curve": typeof SLIDE_CURVE_KEY_SCOPE // 曲線を描いている間のキー
     "@matomezu/slide:in-place": typeof SLIDE_TEXT_KEY_SCOPE // 文字枠の文字を書き換えている間のキー
+  }
+  interface PluginStateTable {
+    "@matomezu/slide:curve-draw": typeof CURVE_DRAW
+    "@matomezu/slide:curve-point-pick": typeof CURVE_POINT_PICK
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
 }
