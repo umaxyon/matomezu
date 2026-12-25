@@ -27,13 +27,18 @@ export function ExportSection({ project, name }: { project: string; name: string
         </ActionButton>
       </div>
       {failed && (
-        <Problem>
-          {t(failed === "too-large" ? "The project is too large to export" : "Could not export the project")}
-        </Problem>
+        <div ref={intoSight}>
+          <Problem>
+            {t(failed === "too-large" ? "The project is too large to export" : "Could not export the project")}
+          </Problem>
+        </div>
       )}
     </Section>
   )
 }
+
+// 出した訳は、タブの末尾のボタンの下に隠れるので、見える所まで送る
+const intoSight = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest" })
 
 // その日の、この窓の時刻での日付（2026-12-12 の形）
 const localDate = (d: Date) =>
