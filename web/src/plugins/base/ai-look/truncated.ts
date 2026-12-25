@@ -2,7 +2,7 @@
 // ページのタイプのプレゼンテーションの aiTruncated が決める（無ければ添えない）。置いたアイテムで描くプレゼンテーション（紙など）は itemAiTruncated を使う。
 // 物の中の切れた所は、検索単位の名前（形の定義の search の piece。キャプションは項目の名前、箱はブロックの id など）で答える。
 // 全部を出すように直すアクションと引数も添える（AI はそのまま perform に渡す）。アイテムはアクションを知らないので、形の定義の truncatedOf は切れた所と要る大きさだけを答え、
-// 直す引数はアクションの定義の truncatedFix が作る（形の大きさを変える item-resize・リストの行の高さの row-lines など）。
+// 直す引数はアクションの定義の truncatedFix が作る（形の大きさを変える item-resize・リストの行の高さの row-lines-set など）。
 // 置いたアイテムで描かないプレゼンテーション（木など）は、自分のアクションを自分で添える
 
 import { type CatalogCheckDef, type CoreCatalog, pageType } from "../../../core/core-catalog"

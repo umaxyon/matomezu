@@ -94,8 +94,8 @@ function instructions(read: Read, room: string, event: Event, target: Target, ad
 }
 const args = z.strictObject({ event: EVENT, program: z.string(), model: z.string().optional(), admin: z.boolean() })
 export const READ = kit.defineAction({
-  id: "read",
-  title: "Workflow",
+  id: "workflow-read",
+  title: "Read the workflow",
   target: "library",
   history: false,
   permissionScope: "unknown",

@@ -56,21 +56,30 @@ type Modules struct {
 
 // Build は dir の追加プラグインを変換する
 func Build(dir string, modules Modules) (*Bundle, error) {
+	return BuildFrom(dir, Origin{}, modules)
+}
+
+// BuildFrom は、インストール元 origin から作業用のフォルダ dir に写した追加プラグインを変換する。error の文には、このマシンの場所から来た物なら、dir でなく元の場所を出す
+func BuildFrom(dir string, origin Origin, modules Modules) (*Bundle, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, err
 	}
-	m, err := readManifest(abs)
+	shown := abs
+	if origin.Kind == OriginPath {
+		shown = origin.Path
+	}
+	m, err := readManifest(abs, shown)
 	if err != nil {
 		return nil, err
 	}
 	b := &Bundle{Dir: abs, Manifest: m}
-	engine, err := build(abs, m.Engine, api.FormatCommonJS, modules.Engine)
+	engine, err := build(abs, shown, m.Engine, api.FormatCommonJS, modules.Engine)
 	if err != nil {
 		return nil, err
 	}
 	b.Engine = string(engine[".js"])
-	ui, err := build(abs, m.UI, api.FormatESModule, modules.UI)
+	ui, err := build(abs, shown, m.UI, api.FormatESModule, modules.UI)
 	if err != nil {
 		return nil, err
 	}
@@ -80,6 +89,9 @@ func Build(dir string, modules Modules) (*Bundle, error) {
 
 // ManifestID は dir の matomezu.json が名乗る id（読めないか、示すのに使えない id なら空）。ほかのフィールドは確かめない（足せなかった追加プラグインを、名乗った id で示すのに使う）
 func ManifestID(dir string) string {
+	if checkManifestFile(dir) != nil {
+		return ""
+	}
 	b, err := os.ReadFile(filepath.Join(dir, ManifestFile))
 	if err != nil {
 		return ""
@@ -135,14 +147,26 @@ func APIFits(made, host string) error {
 	return nil
 }
 
-// readManifest は dir の matomezu.json を読む。フィールドが足りない・知らないフィールドがある・入口がフォルダの外を指すなら error
-func readManifest(dir string) (Manifest, error) {
+// checkManifestFile は、dir の matomezu.json がふつうのファイルかを、中身を読まずに確かめる（シンボリックリンクは、フォルダの外を指せるので断る）
+func checkManifestFile(dir string) error {
+	info, err := os.Lstat(filepath.Join(dir, ManifestFile))
+	if err != nil {
+		return fmt.Errorf("plugin %s: no %s", dir, ManifestFile)
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("plugin %s: %s is not a regular file", dir, ManifestFile)
+	}
+	return nil
+}
+
+// readManifest は dir の matomezu.json を読む。フィールドが足りない・知らないフィールドがある・入口がフォルダの外を指すなら error。shown は error の文に出すフォルダ
+func readManifest(dir, shown string) (Manifest, error) {
 	f, err := os.Open(filepath.Join(dir, ManifestFile))
 	if err != nil {
-		return Manifest{}, fmt.Errorf("plugin %s: no %s", dir, ManifestFile)
+		return Manifest{}, fmt.Errorf("plugin %s: no %s", shown, ManifestFile)
 	}
 	defer f.Close()
-	return decodeManifest(f, dir)
+	return decodeManifest(f, shown)
 }
 
 // decodeManifest は、dir（error の文に出す在りか）の matomezu.json の中身 r を読んで確かめる（readManifest）
@@ -178,18 +202,18 @@ func decodeManifest(r io.Reader, dir string) (Manifest, error) {
 	return m, nil
 }
 
-// build は入口 1 つを変換し、出したファイルを拡張子ごとに返す
-func build(dir, entry string, format api.Format, borrow map[string][]string) (map[string][]byte, error) {
+// build は dir の入口 1 つを変換し、出したファイルを拡張子ごとに返す。shown は error の文に出すフォルダ
+func build(dir, shown, entry string, format api.Format, borrow map[string][]string) (map[string][]byte, error) {
 	path := filepath.Join(dir, entry)
 	if _, err := os.Stat(path); err != nil {
-		return nil, fmt.Errorf("plugin %s: no %s", dir, entry)
+		return nil, fmt.Errorf("plugin %s: no %s", shown, entry)
 	}
 	o := buildOptions(dir, path, format)
 	o.Platform = api.PlatformNeutral
 	// tsconfig.json は読まない（extends でフォルダの外を読め、入れた先の親のフォルダの物も効く）
 	o.TsconfigRaw = "{}"
 	o.Plugins = []api.Plugin{inside(dir), borrowing(borrow)}
-	return run(dir, o)
+	return run(shown, o)
 }
 
 // buildOptions は、変換（Build）とほかの人に渡す zip にまとめる（Pack）とで同じ esbuild の設定。Platform と Plugins と、tsconfig.json を読むかは呼ぶ側が決める
@@ -207,11 +231,11 @@ func buildOptions(dir, path string, format api.Format) api.BuildOptions {
 	}
 }
 
-// maxErrors は、文に出す error の数（変数の入った import は、フォルダの外のファイル 1 つずつに error が出る）
+// maxErrors は、文に出す error の数（全部出すと、間違いの多いコードで文が長くなりすぎる）
 const maxErrors = 10
 
-// run は esbuild を流し、出したファイルを拡張子ごとに返す
-func run(dir string, o api.BuildOptions) (map[string][]byte, error) {
+// run は esbuild を流し、出したファイルを拡張子ごとに返す。shown は error の文に出すフォルダ
+func run(shown string, o api.BuildOptions) (map[string][]byte, error) {
 	r := api.Build(o)
 	if len(r.Errors) > 0 {
 		for i, m := range r.Errors {
@@ -220,7 +244,7 @@ func run(dir string, o api.BuildOptions) (map[string][]byte, error) {
 			}
 		}
 		msgs := api.FormatMessages(r.Errors[:min(len(r.Errors), maxErrors)], api.FormatMessagesOptions{Kind: api.ErrorMessage})
-		return nil, fmt.Errorf("plugin %s: %s", dir, strings.TrimSpace(strings.Join(msgs, "")))
+		return nil, fmt.Errorf("plugin %s: %s", shown, strings.TrimSpace(strings.Join(msgs, "")))
 	}
 	out := map[string][]byte{}
 	for _, f := range r.OutputFiles {

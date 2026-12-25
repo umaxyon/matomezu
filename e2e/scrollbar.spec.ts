@@ -37,7 +37,7 @@ test("リストの行が収まらず縦のスクロールバーが出ても、�
   const body = "あ".repeat(120)
   for (const bodyAlign of ["left", "right"])
     await perform("@matomezu/list:row-add", { list, props: { caption: bodyAlign, body, bodyAlign } }, { page: shown })
-  await perform("@matomezu/list:row-lines", { list, lines: "fit" }, { page: shown })
+  await perform("@matomezu/list:row-lines-set", { list, lines: "fit" }, { page: shown })
   const measured = await items(page).evaluate((item: HTMLElement) => {
     const rows = [...item.querySelectorAll<HTMLElement>("*")].find(e => getComputedStyle(e).overflowY === "auto")!
     const lines = [...item.querySelectorAll<HTMLElement>("[data-align] > div")]

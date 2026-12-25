@@ -14,6 +14,7 @@ import { captureOutput } from "./export-html-capture"
 import { exportViewer } from "./export-html-viewer"
 import { exportTabsOf, sheetsByTab } from "./export-tabs"
 import type { PreviewedEntry } from "./previewed"
+import { PRINT_OUTPUT_ATTR } from "./print-pages"
 import { PRINT_PREVIEW_FLOW } from "./settings"
 
 // 書き出す関数（printed は参照を指す先に替えた、印刷プレビューで開いているステージエントリ）。刷る物が無いか、写せないか、落とせなければ投げる
@@ -24,7 +25,7 @@ export function useExportHtml(): (printed: PreviewedEntry) => Promise<void> {
   const t = useMessages(kit)
   return useCallback(
     async printed => {
-      const output = document.querySelector<HTMLElement>("[data-print-output]")
+      const output = document.querySelector<HTMLElement>(`[${PRINT_OUTPUT_ATTR}]`)
       if (!output) throw matomezuError(problem("E169"))
       const tabs = exportTabsOf(printed)
       const title = printed.name !== NO_NAME ? printed.name : (tabs[0]?.title ?? "")

@@ -95,6 +95,7 @@ export const KO_WORKFLOW = {
   "@matomezu/workflow:On": "켜짐",
   "@matomezu/workflow:Off": "꺼짐",
   "@matomezu/workflow:Workflow": "워크플로",
+  "@matomezu/workflow:Read the workflow": "워크플로 읽기",
   "@matomezu/workflow:Workflow description": "단계별 AI 지침",
   "@matomezu/workflow:Models": "모델",
   "@matomezu/workflow:Save workflow": "워크플로 저장",

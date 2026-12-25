@@ -25,7 +25,7 @@ const maxStagedZip = 50 << 20
 // maxStaged は、持つ入れる元の数。超えたら古い物から捨てる（確かめのダイアログを閉じずに窓を閉じた物が溜まらないよう）
 const maxStaged = 8
 
-// stagePrefix は、送られた zip を広げる作業用のフォルダの名前の頭
+// stagePrefix は、入れる元を写すか広げる作業用のフォルダの名前の頭
 const stagePrefix = ".stage-"
 
 // errSourceNotFound は、入れる元のフォルダが無い（画面は「フォルダが見つかりません」と出す）
@@ -37,8 +37,9 @@ var errStagedChanged = errors.New("the plugin changed after it was checked")
 // stagedSource は、読んだ入れる元
 type stagedSource struct {
 	order  int    // 読んだ順（古い物から捨てる）
-	dir    string // 開発者プロジェクトのフォルダ
-	temp   string // 消す作業用のフォルダ（常駐のマシンのフォルダを読んだ物は空）
+	dir    string // 開発者プロジェクトのフォルダ（作業用のフォルダの中）
+	temp   string // 消す作業用のフォルダ
+	from   string // 写す前のフォルダ（このマシンのフォルダから写した物だけ）
 	id     string // 読んだときに名乗った id
 	origin plugin.Origin
 	mark   string // 読んだときの中身の印（plugin.ProjectMark。入れるまでに変われば断る）
@@ -118,7 +119,7 @@ func (h *Hub) StageZip(body []byte) (*StagedPlugin, error) {
 // stageFetched は stage。断ったら作業用のフォルダを消す
 func (h *Hub) stageFetched(f *fetched) (*StagedPlugin, error) {
 	s, err := h.stage(f)
-	if err != nil && f.temp != "" {
+	if err != nil {
 		_ = os.RemoveAll(f.temp)
 	}
 	return s, err
@@ -126,7 +127,7 @@ func (h *Hub) stageFetched(f *fetched) (*StagedPlugin, error) {
 
 // stage は、取ってきた入れる元 f を変換して名乗りを読み、入っている物と比べて、印を付けて持つ
 func (h *Hub) stage(f *fetched) (*StagedPlugin, error) {
-	b, err := plugin.Build(f.dir, h.engine.Modules())
+	b, err := plugin.BuildFrom(f.dir, f.origin, h.engine.Modules())
 	if err != nil {
 		return nil, err
 	}
@@ -196,7 +197,7 @@ func (h *Hub) stage(f *fetched) (*StagedPlugin, error) {
 	for _, s := range h.staged {
 		last = max(last, s.order)
 	}
-	h.staged[token] = stagedSource{order: last + 1, dir: f.dir, temp: f.temp, id: m.ID, origin: f.origin, mark: mark, keepOn: out.KeepsOn}
+	h.staged[token] = stagedSource{order: last + 1, dir: f.dir, temp: f.temp, from: f.from, id: m.ID, origin: f.origin, mark: mark, keepOn: out.KeepsOn}
 	for len(h.staged) > maxStaged {
 		oldest := ""
 		for k, s := range h.staged {
@@ -228,8 +229,10 @@ func (h *Hub) installStaged(token, id string, shown bool) error {
 	if s.id != id {
 		return fmt.Errorf("%w: it was read as %q, not %q", errStagedChanged, s.id, id)
 	}
-	if mark, err := plugin.ProjectMark(s.dir); err != nil || mark != s.mark {
-		return fmt.Errorf("%w: its files changed", errStagedChanged)
+	if s.from != "" {
+		if mark, err := plugin.ProjectMark(s.from); err != nil || mark != s.mark {
+			return fmt.Errorf("%w: its files changed", errStagedChanged)
+		}
 	}
 	_, err := h.installPlugin(s.dir, id, s.origin, shown && s.keepOn)
 	return err
@@ -249,9 +252,7 @@ func (h *Hub) dropStaged(token string) {
 		return
 	}
 	delete(h.staged, token)
-	if s.temp != "" {
-		_ = os.RemoveAll(s.temp)
-	}
+	_ = os.RemoveAll(s.temp)
 }
 
 // removeStageLeftovers は、前に動いた常駐が残した作業用のフォルダを消す

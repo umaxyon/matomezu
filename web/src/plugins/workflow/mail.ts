@@ -36,7 +36,7 @@ export const FAILURE = kit.defineMail({
   },
 })
 export const RECEIVE = kit.defineAction({
-  id: "receive",
+  id: "workflow-receive",
   title: "Workflow mail",
   aiDescription: "Receive settings from a paired user.",
   target: MAIL.id,
@@ -60,7 +60,7 @@ export const RECEIVE = kit.defineAction({
   },
 })
 export const UNDELIVERED = kit.defineAction({
-  id: "undelivered",
+  id: "workflow-undelivered",
   title: "Delivery failed",
   aiDescription: "Notify the sender of a delivery problem.",
   target: MAIL.id,
@@ -74,7 +74,7 @@ export const UNDELIVERED = kit.defineAction({
   },
 })
 export const SEND = kit.defineAction({
-  id: "send",
+  id: "workflow-send",
   title: "Send",
   aiDescription: "Send the reviewed workflow to paired users.",
   target: "library",

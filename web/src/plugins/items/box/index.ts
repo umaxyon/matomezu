@@ -1,6 +1,6 @@
 // 箱のプラグイン: 箱のアイテム（ブロックを並べる四角）と内包ボックス（同じ見た目で子の形を持てる）と注意書き（文字の色の帯で目立たせる文。notice.ts）と見出し（枠の無い太字。heading.ts）と、ブロックのアクション・選んだブロックを消すコマンドとキー・ブロックと見出しをその場で書くコマンドとキー・編集のダイアログ
 import { defineBuiltin } from "../../../plugin-api/builtin"
-import { ALIGN_BLOCKS, BLOCK_ADD, BLOCK_MOVE, BLOCK_REMOVE, BLOCK_UPDATE } from "./actions"
+import { BLOCK_ADD, BLOCK_MOVE, BLOCK_REMOVE, BLOCK_UPDATE, BOX_VALIGN_SET } from "./actions"
 import { BOX, BOX_BLOCKS_KEY_SCOPE, BOX_EDIT_DIALOG, BOX_TOKENS, NEST_BOX } from "./box"
 import {
   BOX_DECORATE_BLOCK,
@@ -38,7 +38,7 @@ import { NOTICE, NOTICE_EDIT_DIALOG } from "./notice"
 export const BOX_PLUGIN = defineBuiltin(
   kit.plugin({
     items: [BOX, NEST_BOX, NOTICE, HEADING],
-    actions: [ALIGN_BLOCKS, BLOCK_ADD, BLOCK_UPDATE, BLOCK_REMOVE, BLOCK_MOVE],
+    actions: [BOX_VALIGN_SET, BLOCK_ADD, BLOCK_UPDATE, BLOCK_REMOVE, BLOCK_MOVE],
     commands: [
       BOX_SET_VALIGN,
       BOX_OPEN_SETTINGS,
@@ -72,7 +72,7 @@ declare module "../../../core/catalog" {
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
   interface ActionTable {
-    "@matomezu/box:align-blocks": typeof ALIGN_BLOCKS
+    "@matomezu/box:box-valign-set": typeof BOX_VALIGN_SET
     "@matomezu/box:block-add": typeof BLOCK_ADD
     "@matomezu/box:block-update": typeof BLOCK_UPDATE
     "@matomezu/box:block-remove": typeof BLOCK_REMOVE

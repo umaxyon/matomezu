@@ -145,18 +145,110 @@ func TestTypeOnlyImportsMayLeaveTheFolder(t *testing.T) {
 }
 
 func TestShowsOnlySomeOfManyErrors(t *testing.T) {
-	files := map[string]string{"index.ts": `const n = "x"; export default { s: () => require("../plugin/../many/" + n) }`}
-	outside, dir := outsideProject(t, files)
-	if err := os.Mkdir(filepath.Join(outside, "many"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	text := ""
 	for i := range 3 * maxErrors {
-		if err := os.WriteFile(filepath.Join(outside, "many", strconv.Itoa(i)+".json"), []byte("{}"), 0o644); err != nil {
-			t.Fatal(err)
-		}
+		text += "import \"../many/" + strconv.Itoa(i) + ".json\"\n"
 	}
+	_, dir := outsideProject(t, map[string]string{"index.ts": text + "export default {}"})
 	_, err := Build(dir, modules)
 	if err == nil || strings.Count(err.Error(), outsideText) != maxErrors {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+// 変数の入った import は、外を指せば、esbuild が外のフォルダを歩く前に断る（合うファイルが無くても断るのは、歩いた結果で決めていないから）。中を指す物と、相対パスでない物は通る
+func TestVariableImports(t *testing.T) {
+	code := func(call string) string {
+		return "enum E { A = '../', B = A + A, C = B + B }\nconst n = String(1); export default { s: () => " + call + " }"
+	}
+	for call, outside := range map[string]bool{
+		`require("../none/" + n)`:                                                 true,
+		`require("../../../../../../../../../none/" + n)`:                         true,
+		"import(`../${n}/none.ts`)":                                               true,
+		"import(`./${n}/x`).catch(() => 1)":                                       false,
+		`require("." + "./" + ("none/" + n))`:                                     true,
+		`require("./" + ("../none/" + n))`:                                        true,
+		"require(`.${'.'}/none/${n}`)":                                            true,
+		`require(E.C + "none/" + n)`:                                              true,
+		`requ\u0069re("\x2e./none/" + n)`:                                         true,
+		"(() => { try { return require(`../${n}/none`) } catch { return 1 } })()": true,
+		`require("./a/" + n)`:                                                     false,
+		`require("./a/../a/b" + n)`:                                               false,
+		`require("./" + n + "/../../none")`:                                       false,
+		"import(`./a/${n}.ts`)":                                                   false,
+		`require(n)`:                                                              false,
+		`require("some/" + n)`:                                                    false,
+	} {
+		t.Run(call, func(t *testing.T) {
+			_, dir := outsideProject(t, map[string]string{"index.ts": code(call), "a/b1.ts": "export default 1"})
+			if outside {
+				refusesOutside(t, dir)
+				return
+			}
+			if _, err := Build(dir, modules); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+// 下のフォルダのコードから、.. でフォルダの中を指す物は通る（フォルダがシンボリックリンクの先に在っても）。フォルダの外まで出る物は断る
+func TestVariableImportsFromAFolder(t *testing.T) {
+	for path, outside := range map[string]bool{"../in/": false, "../../none/": true} {
+		out, dir := outsideProject(t, map[string]string{
+			"index.ts": `import s from "./a/b"; export default { s }`,
+			"a/b.ts":   "export default (n: string) => import(`" + path + "${n}.ts`)",
+			"in/c.ts":  `export default "INSIDE"`,
+		})
+		link := filepath.Join(out, "link")
+		symlink(t, dir, link)
+		if outside {
+			refusesOutside(t, link)
+			continue
+		}
+		b, err := Build(link, modules)
+		if err != nil || !strings.Contains(b.Engine, "INSIDE") {
+			t.Fatalf("err = %v", err)
+		}
+	}
+}
+
+func TestShowsWhereAVariableImportIs(t *testing.T) {
+	_, dir := outsideProject(t, map[string]string{"index.ts": "\nexport default (n: string) => import(`../none/${n}`)"})
+	if _, err := Build(dir, modules); err == nil || !strings.Contains(err.Error(), "index.ts:2:") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestShowsASyntaxErrorOnce(t *testing.T) {
+	_, dir := outsideProject(t, map[string]string{"index.ts": "export default (("})
+	_, err := Build(dir, modules)
+	if err == nil || strings.Count(err.Error(), "Unexpected end of file") != 1 || !strings.Contains(err.Error(), "index.ts:1:") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+// esbuild は、拡張子の無いファイルもコードとして読む
+func TestVariableImportsInAFileWithoutAnExtension(t *testing.T) {
+	_, dir := outsideProject(t, map[string]string{
+		"index.ts": `import s from "./code"; export default { s }`,
+		"code":     `const n = String(1); export default () => require("../none/" + n)`,
+	})
+	refusesOutside(t, dir)
+}
+
+// .. でない点は、いくつ在っても断らない
+func TestManyDotsAreFine(t *testing.T) {
+	text := "export const all = [" + strings.Repeat(`"Loading...", "./a", "x.",`+"\n", maxUps) + "]\nexport default (n: string) => import(`./a/${n}.ts`)"
+	_, dir := outsideProject(t, map[string]string{"index.ts": text, "a/b.ts": "export default 1"})
+	if _, err := Build(dir, modules); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRefusesTooManyUps(t *testing.T) {
+	_, dir := outsideProject(t, map[string]string{"index.ts": "export default (n) => require('" + strings.Repeat("../", maxUps+1) + "' + n)"})
+	if _, err := Build(dir, modules); err == nil || !strings.Contains(err.Error(), "relative paths") {
 		t.Fatalf("err = %v", err)
 	}
 }
