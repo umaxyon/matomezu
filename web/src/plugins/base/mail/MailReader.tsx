@@ -1,4 +1,4 @@
-// 郵便箱の画面の右の、選んだ郵便の読み物: 送り手の鳥・送り手・届いた時刻・題・本文（マークダウン）・添えた画像と［保存］・行き先のボタン（行き先がレコードなら、その種類の開き方で開くボタン 1 つ）。
+// 郵便箱の画面の右の、選んだ郵便の読み物: 送り手の鳥・送り手・届いた時刻・題・本文（マークダウン）・コールアウト・スニペット・添えた画像と［保存］・行き先のボタン（行き先がレコードなら、その種類の開き方で開くボタン 1 つ）。
 // 種類が下の行のウィジェットを置いていれば、その横にそれを描く（そのときは、行き先のボタンを主のボタンにしない）。
 // 行き先のボタンは、上下に並んでいるブックスクリーンのカレントのステージを起点に「開く／分割で開く／左に開く／右に開く」、並んでいなければ「開く」1 つ（ブックを窓に出す）。開いても閉じない。送信箱のレターは OutboxLetterView。
 
@@ -10,11 +10,13 @@ import { NO_KIND_VIEW, useKindView } from "../../../ui/Slot"
 import { useScreenIdHere } from "../../../ui/screen-context"
 import { useMatomezuState, useReadState, useStoreActions } from "../../../ui/store-context"
 import { useActions, useCoreCatalog, useSettings } from "../../../ui/view-hooks"
+import { CalloutsView } from "../callouts/CalloutsView"
 import { ActionButton } from "../dialog-host/FormParts"
 import { ImageThumbs } from "../image-attach/ImageThumbs"
 import { kit } from "../kit"
 import { BirdFaceView } from "../participant/BirdFaceView"
 import { AvatarView } from "../settings/AvatarView"
+import { SnippetsView } from "../snippets/SnippetsView"
 import { OneLineText } from "../text/OneLineText"
 import { dateTimeText } from "../utils/shown-time"
 import { openInUpperRow, stageAboveLower } from "../window/lower-row"
@@ -88,6 +90,16 @@ export function MailReader({ mail, bird }: { mail: Mail; bird: MailSenderBird | 
         <h3 className={styles.subject}>{shown?.title ?? t("Mail")}</h3>
         {shown?.body && <MailBody text={shown.body} of={mail.id} />}
       </div>
+      {shown && shown.callouts.length > 0 && (
+        <div className={own.boxes}>
+          <CalloutsView callouts={shown.callouts} of={mail.id} onSkin />
+        </div>
+      )}
+      {shown && shown.snippets.length > 0 && (
+        <div className={own.boxes}>
+          <SnippetsView snippets={shown.snippets} />
+        </div>
+      )}
       {images.length > 0 && (
         <div className={own.images}>
           <ImageThumbs images={images} />

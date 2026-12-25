@@ -64,6 +64,10 @@
 .reply {
   margin-left: auto;
 }
+/* 本文の下のコールアウトとスニペット */
+.boxes {
+  margin-top: 12px;
+}
 /* 郵便に添えた画像の並びと、保存のボタン */
 .images {
   display: flex;
