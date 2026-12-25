@@ -9,6 +9,7 @@ import {
   NO_PAPER,
   NO_PLACING,
   NO_PROPS,
+  NO_STATE,
   NOTHING_OPENED,
   type Point,
   type Rect,
@@ -52,8 +53,8 @@ import {
   slideClipOf,
   slideClipOfData,
 } from "./clip"
-import { curveJoinOf, curvePointsOf, fittedCurve, placedCurve, removedCurvePoint } from "./curve"
-import { curveDrawOf, curvePointPickOf, setCurveDraw, setCurvePointPick } from "./curve-draw"
+import { curveJoinOf, curvePointsOf, placedCurve, refittedCurve, removedCurvePoint } from "./curve"
+import { CURVE_DRAW, CURVE_POINT_PICK } from "./curve-draw"
 import { kit } from "./kit"
 import { type Order, orderSteps } from "./order"
 import { changedBox, type TextBox } from "./props"
@@ -415,14 +416,15 @@ export const SLIDE_DELETE = kit.defineCommand({
   title: "Delete",
   run: (ctx, a) => {
     if (!hasEditedPage(ctx)) return
-    const pick = curvePointPickOf()
-    if (pick && selectedOnSlide(ctx).includes(pick.item)) {
+    const pick = ctx.pluginState(CURVE_POINT_PICK)
+    const chosen = selectedOnSlide(ctx)
+    if (pick !== NO_STATE && chosen.length === 1 && chosen[0] === pick.item) {
       const shape = sizedShapes(ctx.catalog, slideOf(ctx.editedPage)).find(s => s.id === pick.item)
       if (shape?.item === CURVE.id) {
         const props = shapeProps(shape)
         const points = removedCurvePoint(curvePointsOf(props), pick.index)
         if (points) {
-          const fitted = fittedCurve(rectOf(shape), points, curveJoinOf(props), MIN_SIZE)
+          const fitted = refittedCurve(rectOf(shape), rotationOf(shape), points, curveJoinOf(props), MIN_SIZE)
           const rect = roundRect(fitted.rect)
           a.perform(
             UPDATE,
@@ -434,11 +436,12 @@ export const SLIDE_DELETE = kit.defineCommand({
             { item: pick.item, at: { x: rect.x, y: rect.y }, w: rect.w, h: rect.h, withContent: false },
             { page: ctx.editedPage.id },
           )
-          setCurvePointPick(null)
+          a.resetPluginState(CURVE_POINT_PICK)
           return
         }
       }
     }
+    a.resetPluginState(CURVE_POINT_PICK)
     for (const item of selectedOnSlide(ctx)) a.perform(REMOVE, { item }, { page: ctx.editedPage.id })
     a.select([])
   },
@@ -451,15 +454,20 @@ export const SLIDE_CURVE_FINISH = kit.defineCommand({
   permissionScope: "edited-page",
   title: "Finish curve",
   run: (ctx, a) => {
-    const draw = curveDrawOf()
-    setCurveDraw(null)
-    if (!hasEditedPage(ctx) || !draw) {
-      a.stopPlacing()
+    const draw = ctx.pluginState(CURVE_DRAW)
+    const placingCurve = ctx.stage.placing !== NO_PLACING && ctx.stage.placing.item === CURVE.id
+    if (draw === NO_STATE) {
+      if (placingCurve) a.stopPlacing()
+      return
+    }
+    a.resetPluginState(CURVE_DRAW)
+    if (!hasEditedPage(ctx)) {
+      if (placingCurve) a.stopPlacing()
       return
     }
     const placed = placedCurve(draw.points, draw.join)
     if (!placed) {
-      a.stopPlacing()
+      if (placingCurve) a.stopPlacing()
       return
     }
     const done = a.perform(
@@ -471,23 +479,31 @@ export const SLIDE_CURVE_FINISH = kit.defineCommand({
         h: placed.rect.h,
         props: placed.props,
       },
-      { page: ctx.editedPage.id },
+      { page: draw.page },
     )
-    a.stopPlacing()
-    if (done.ok && done.result !== SENT_TO_HOST) a.select([done.result.item])
+    if (!done.ok) {
+      a.updatePluginState(CURVE_DRAW, () => draw)
+      return
+    }
+    if (placingCurve) a.stopPlacing()
+    if (done.result !== SENT_TO_HOST && ctx.editedPage.id === draw.page) a.select([done.result.item])
   },
-  when: () => curveDrawOf() !== null,
+  when: ctx => ctx.pluginState(CURVE_DRAW) !== NO_STATE,
 })
 
 export const SLIDE_CURVE_UNDO = kit.defineCommand({
   id: "slide-curve-undo",
   title: "Undo curve point",
-  run: () => {
-    const draw = curveDrawOf()
-    if (!draw) return
-    setCurveDraw({ ...draw, points: draw.points.slice(0, -1) })
+  run: (ctx, a) => {
+    const draw = ctx.pluginState(CURVE_DRAW)
+    if (draw === NO_STATE) return
+    a.updatePluginState(CURVE_DRAW, () => ({ ...draw, points: draw.points.slice(0, -1) }))
+    a.resetPluginState(CURVE_POINT_PICK)
   },
-  when: () => (curveDrawOf()?.points.length ?? 0) > 0,
+  when: ctx => {
+    const draw = ctx.pluginState(CURVE_DRAW)
+    return draw !== NO_STATE && draw.points.length > 0
+  },
 })
 
 // 文字を書き換えているアイテム（書き換えの間の、選んでいる 1 つの slide のアイテム）

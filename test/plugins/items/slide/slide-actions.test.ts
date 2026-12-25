@@ -489,3 +489,35 @@ test("模様は置くと最背面の模様の中で一番前に入り、ほか�
     [ELLIPSE, undefined],
   ])
 })
+
+test("placing an open curve drops fill, and closing it drops the end arrow", () => {
+  const s = setup()
+  expect(
+    s.perform(
+      SLIDE_PLACE.id,
+      {
+        item: CURVE,
+        at: { x: 10, y: 10 },
+        w: 100,
+        h: 40,
+        props: {
+          points: [
+            { x: 0, y: 0.5, kind: "corner" },
+            { x: 1, y: 0.5, kind: "corner" },
+          ],
+          fill: "#ffffff",
+          endHead: "arrow",
+        },
+      },
+      { page: s.page },
+    ).ok,
+  ).toBe(true)
+  expect((s.slide()[0] as { props: Record<string, unknown> }).props).toMatchObject({ endHead: "arrow" })
+  expect((s.slide()[0] as { props: Record<string, unknown> }).props.fill).toBeUndefined()
+  const id = (s.slide()[0] as { id: string }).id
+  expect(
+    s.perform(SLIDE_UPDATE.id, { item: id, props: { join: "closed", fill: "#ffffff" } }, { page: s.page }).ok,
+  ).toBe(true)
+  expect((s.slide()[0] as { props: Record<string, unknown> }).props).toMatchObject({ join: "closed", fill: "#ffffff" })
+  expect((s.slide()[0] as { props: Record<string, unknown> }).props.endHead).toBeUndefined()
+})
