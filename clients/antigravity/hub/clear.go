@@ -37,7 +37,7 @@ func (c Client) Clear(ctx context.Context, req ClearRequest) (string, *HubError)
 			HubVersion: c.HubVersion,
 			Endpoint:   createConversationPath,
 			Kind:       "empty-prompt",
-			Detail:     "refresh prompt is empty",
+			Detail:     "clear prompt is empty",
 		}
 	}
 	var projectID, environmentID string

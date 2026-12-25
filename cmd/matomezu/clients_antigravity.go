@@ -171,6 +171,7 @@ func newAgyRefreshRunner(client agyhub.Client, readModel func(string) string, ho
 	}
 }
 
+// handle は、頼み req を裏で始める。同じ会話の頼みをまだしていれば、始めずに失敗と知らせる（黙って捨てると、常駐が済むのを待ち続ける）
 func (r *agyRefreshRunner) handle(ctx context.Context, s *home.Server, req aiwire.WatchRefresh) {
 	known := req.Mode == aiwire.RefreshClear && req.Text != "" || req.Mode == aiwire.RefreshCompact
 	if !known || req.Session == "" {
@@ -179,6 +180,8 @@ func (r *agyRefreshRunner) handle(ctx context.Context, s *home.Server, req aiwir
 	r.mu.Lock()
 	if r.inFlight[req.Session] {
 		r.mu.Unlock()
+		logAgyRefresh(r.homeDir, req.Mode+" failed: another refresh of the conversation is in flight")
+		r.ack(s, req.Session, req.Mode, aiwire.WakeFailed)
 		return
 	}
 	r.inFlight[req.Session] = true
