@@ -1,6 +1,6 @@
 // フッタフレームに出す、選んでいる物の詳しい所（スロット footer-frames に置く。プロジェクト・書庫・郵便箱の画面が名指す）: ワークルームは WorkroomView が描き、
 // ほかの種類はスロット picked-detail のその種類の物が描く。選んでいる物は画面の場所に入るプラグイン状態 PICKED
-import { useCallback } from "react"
+import { useCallback, useContext } from "react"
 import { NO_RECORD, NO_STATE } from "../../../plugin-api"
 import {
   NO_KIND_VIEW,
@@ -16,6 +16,7 @@ import { putForLandmark, useLandmarkPrepare, useLandmarkRef, useWorkroomRows } f
 import { PICKED, type Picked, WORKROOM_SUBJECT } from "../control-center"
 import { kit } from "../kit"
 import { pickedRow } from "../participants/rows"
+import { Disclosure } from "../screen/compact"
 import { PICKED_DETAIL } from "../slots"
 import { WORKROOM_BUTTONS_LANDMARK, WORKROOM_FRAME_LANDMARK } from "../usage-tour"
 import { WorkroomView } from "./WorkroomView"
@@ -49,7 +50,17 @@ function useWorkroomFrameRef(rows: ReturnType<typeof useWorkroomRows>): (el: HTM
   }
   const named = useLandmarkRef<HTMLElement>(WORKROOM_FRAME_LANDMARK.id)
   const frame = useLandmarkPrepare<HTMLElement>(WORKROOM_FRAME_LANDMARK.id, prepare)
-  const buttons = useLandmarkPrepare<HTMLElement>(WORKROOM_BUTTONS_LANDMARK.id, prepare)
+  // 一行に畳んだ枠にはボタンがまだ無い。ボタンを指す間だけ詳細を広げる。
+  const disclosure = useContext(Disclosure)
+  const buttons = useLandmarkPrepare<HTMLElement>(WORKROOM_BUTTONS_LANDMARK.id, () => {
+    const restore = prepare()
+    if (!disclosure || !rows.some(r => r.participant !== NO_OCCUPANT)) return restore
+    disclosure.showButtons(true)
+    return () => {
+      disclosure.showButtons(false)
+      restore()
+    }
+  })
   return useCallback(
     (el: HTMLElement | null) => {
       named(el)
