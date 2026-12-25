@@ -107,13 +107,14 @@ type peerState struct {
 	// ワークルームの一覧（peer_rooms.go）
 	rooms      localRooms           // 自分の一覧
 	copies     map[string]*peerCopy // ペアリングしたホスト id → 相手の写し（つながりが切れたら捨てる）
-	fetching   map[string]int       // 取り直しの鍵（fetchOnce）→ 取り直しの様子
+	fetching   map[string]int       // fetchOnce の鍵 → その様子
 	roomsKick  chan struct{}
 	lapseTimer *time.Timer // 自分の一覧の作り直しの予約（参加の有効時間が過ぎる時点。peer_rooms.go の scheduleLapseLocked）
 	roomSeq    uint64      // 一覧の行の様子が変わった順の通し番号（自分の一覧と写しで共に使う。このホストの中だけの物）
 	// hello の確かめ（peers.go の checkPeer）。同じ相手への確かめが重なっても、後に頼んだ物の答えだけを映す
 	helloAsked map[string]uint64 // ペアリングしたホスト id → 最後に頼んだ確かめの番号
 	helloShown map[string]uint64 // ペアリングしたホスト id → 様子とレコードに映した答えの一番新しい番号
+	sightedAt  map[string]string // ペアリングしたホスト id → 最後に知らせ（mDNS）で見えた所（「いなくなる」なら空。peers.go の sighted）
 	noteMu     sync.Mutex        // 聞いた物をレコードに書くのを 1 つずつにする（番号を見てから書き終えるまで持つ）
 }
 
@@ -123,7 +124,7 @@ func newPeerState() *peerState {
 		reverseIn: map[string]*http.Client{}, reverseOut: map[string]*reverseDial{},
 		rooms:  localRooms{epoch: newRandomID(), rows: map[string]roomEntry{}},
 		copies: map[string]*peerCopy{}, fetching: map[string]int{}, roomsKick: make(chan struct{}, 1),
-		helloAsked: map[string]uint64{}, helloShown: map[string]uint64{},
+		helloAsked: map[string]uint64{}, helloShown: map[string]uint64{}, sightedAt: map[string]string{},
 	}
 }
 
@@ -333,6 +334,7 @@ func (h *Hub) followPeers(e *hostEntrance) {
 		delete(ps.copies, id)
 		delete(ps.helloAsked, id)
 		delete(ps.helloShown, id)
+		delete(ps.sightedAt, id)
 	}
 	var accepting []string // プラグインメッセージの許可が変わったホスト（知らせるのは、新しい known を入れてから。相手が取り直して古い値を読まない）
 	for id, r := range now {
