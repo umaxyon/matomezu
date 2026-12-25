@@ -5,26 +5,22 @@ package server
 
 import (
 	"archive/zip"
-	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"io"
-	"maps"
-	"slices"
 	"strings"
+
+	"github.com/umaxyon/matomezu/internal/storage"
 )
 
-// アーカイブの大きさの上限: 上げる zip・中の json 1 つ（開いた後）・開いた後の全部
-const (
-	archiveUploadMax = 64 << 20
-	archiveJSONMax   = 64 << 20
-	archiveOpenMax   = 256 << 20
-)
+// archiveJSONMax は、アーカイブの中の json 1 つ（開いた後）の大きさの上限。json は一度に読んで確かめるので限る
+// （画像は 1 枚ずつ読むので、1 枚の上限 maxAsset だけで、合計は限らない）
+const archiveJSONMax = 256 << 20
 
 // アーカイブを受けない訳（画面に返す。画面が訳を言葉にする）
 const (
-	archiveTooLarge      = "too-large"      // 上げた zip か、開いた中身が上限を超える
+	archiveTooLarge      = "too-large"      // 開いた中身が上限を超える
 	archiveNotArchive    = "not-archive"    // プロジェクトアーカイブの zip でない（壊れている・知らないファイルがある・形が違う・画像の中身が名前と違う）
 	archiveNewer         = "newer"          // この常駐より新しい常駐が書き出した（形の番号かデータの形の番号が新しい）
 	archiveNotImportable = "not-importable" // 書く前に確かめ直して入れられない（下見のあとで今の物が変わった）
@@ -36,44 +32,40 @@ type refusedArchive struct{ reason string }
 
 func (r refusedArchive) Error() string { return r.reason }
 
-// readArchive は、zip のバイト列 b を読んで、組んだアーカイブにする（画像の種類・幅・高さは中身から決め直す）。受けなければ refusedArchive
-func readArchive(b []byte) (*archived, error) {
+// readArchive は、z の zip（大きさ size）を読んで、組んだアーカイブにする（画像の種類・幅・高さは中身から決め直す）。受けなければ refusedArchive。
+// 画像は 1 枚ずつ確かめて手放し、入れるときに z から読み直す（z は、返したアーカイブを使い終えるまで開いておく）
+func readArchive(z io.ReaderAt, size int64) (*archived, error) {
 	notArchive := refusedArchive{archiveNotArchive}
-	if len(b) > archiveUploadMax {
-		return nil, refusedArchive{archiveTooLarge}
-	}
-	z, err := zip.NewReader(bytes.NewReader(b), int64(len(b)))
+	r, err := zip.NewReader(z, size)
 	if err != nil {
 		return nil, notArchive
 	}
-	files := map[string][]byte{}
-	var opened int64
-	for _, f := range z.File {
-		name := f.Name
-		limit := int64(archiveJSONMax)
-		if id, ok := strings.CutPrefix(name, "assets/"); ok {
+	files := map[string]*zip.File{}
+	for _, f := range r.File {
+		if id, ok := strings.CutPrefix(f.Name, "assets/"); ok {
 			if !assetIDPattern.MatchString(id) {
 				return nil, notArchive
 			}
-			limit = maxAsset
-		} else if name != "manifest.json" && name != "archive.json" {
+		} else if f.Name != "manifest.json" && f.Name != "archive.json" {
 			return nil, notArchive
 		}
-		if _, dup := files[name]; dup {
+		if files[f.Name] != nil {
 			return nil, notArchive
 		}
-		got, err := readZipFile(f, limit)
+		files[f.Name] = f
+	}
+	a := &archived{}
+	for name, into := range map[string]any{"manifest.json": &a.manifest, "archive.json": &a.body} {
+		if files[name] == nil {
+			return nil, notArchive
+		}
+		b, err := readZipFile(files[name], archiveJSONMax)
 		if err != nil {
 			return nil, err
 		}
-		if opened += int64(len(got)); opened > archiveOpenMax {
-			return nil, refusedArchive{archiveTooLarge}
+		if json.Unmarshal(b, into) != nil {
+			return nil, notArchive
 		}
-		files[name] = got
-	}
-	a := &archived{assets: map[string][]byte{}}
-	if json.Unmarshal(files["manifest.json"], &a.manifest) != nil || json.Unmarshal(files["archive.json"], &a.body) != nil {
-		return nil, notArchive
 	}
 	if a.manifest.Format > ArchiveFormat {
 		return nil, refusedArchive{archiveNewer}
@@ -81,23 +73,36 @@ func readArchive(b []byte) (*archived, error) {
 	if a.manifest.Format != ArchiveFormat || a.manifest.Root.Subject == "" || a.manifest.Root.ID == "" {
 		return nil, notArchive
 	}
+	a.image = func(id string) (storage.Asset, error) {
+		f := files["assets/"+id]
+		if f == nil {
+			return storage.Asset{}, notArchive
+		}
+		b, err := readZipFile(f, maxAsset)
+		if err != nil {
+			return storage.Asset{}, err
+		}
+		img, ok := readImage(b)
+		if sum := sha256.Sum256(img.Bytes); !ok || hex.EncodeToString(sum[:]) != id {
+			return storage.Asset{}, notArchive
+		}
+		img.ID = id
+		return img, nil
+	}
 	// 画像の並びと、zip の中の画像は同じ物（並びの種類・幅・高さは中身から決め直す）
 	listed := map[string]bool{}
 	for i, asset := range a.body.Assets {
-		body, ok := files["assets/"+asset.ID]
-		if !ok || listed[asset.ID] {
+		if listed[asset.ID] {
 			return nil, notArchive
 		}
 		listed[asset.ID] = true
-		img, ok := readImage(body)
-		sum := sha256.Sum256(img.Bytes)
-		if !ok || hex.EncodeToString(sum[:]) != asset.ID {
-			return nil, notArchive
+		img, err := a.image(asset.ID)
+		if err != nil {
+			return nil, err
 		}
-		a.body.Assets[i] = ArchiveAsset{ID: asset.ID, Mime: img.Mime, Width: img.Width, Height: img.Height}
-		a.assets[asset.ID] = img.Bytes
+		a.body.Assets[i] = ArchiveAsset{ID: img.ID, Mime: img.Mime, Width: img.Width, Height: img.Height}
 	}
-	for _, name := range slices.Sorted(maps.Keys(files)) {
+	for name := range files {
 		if id, ok := strings.CutPrefix(name, "assets/"); ok && !listed[id] {
 			return nil, notArchive
 		}

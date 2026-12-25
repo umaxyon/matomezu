@@ -6,12 +6,13 @@ package server
 
 import (
 	"archive/zip"
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"net/http"
+	"os"
 	"slices"
 
 	"github.com/umaxyon/matomezu/internal/engine"
@@ -73,16 +74,17 @@ type ArchiveRecord struct {
 type archived struct {
 	manifest ArchiveManifest
 	body     ArchiveBody
-	assets   map[string][]byte
+	// image は、body.Assets に並ぶ画像 1 つの中身を読む（全部を一度にメモリに置かない）
+	image func(id string) (storage.Asset, error)
 }
 
-// ExportArchive は、種類 subject の id のレコードのアーカイブの zip。元のレコードが無ければ ErrNoArchiveRoot
-func (h *Hub) ExportArchive(subject, id string) ([]byte, error) {
+// ExportArchive は、種類 subject の id のレコードのアーカイブの zip を w に書く。元のレコードが無ければ ErrNoArchiveRoot、大きすぎてインポートできない物になるなら refusedArchive
+func (h *Hub) ExportArchive(w io.Writer, subject, id string) error {
 	a, err := h.archive(subject, id)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	return a.zip()
+	return a.zip(w, archiveJSONMax)
 }
 
 // archive は、今の物からアーカイブを組む（読む間だけ h.mu を持つ）
@@ -103,7 +105,7 @@ func (h *Hub) archive(subject, id string) (*archived, error) {
 	a := &archived{
 		manifest: ArchiveManifest{Format: ArchiveFormat, Root: engine.WorkKey{Subject: subject, ID: id}, Plugins: map[string]string{}},
 		body:     ArchiveBody{Books: scope.Books, Records: []ArchiveRecord{}, Counters: []storage.Counter{}, Assets: []ArchiveAsset{}},
-		assets:   map[string][]byte{},
+		image:    h.storedImage,
 	}
 	if h.build != nil {
 		a.manifest.Version, a.manifest.DataVersion = h.build.Version, h.build.DataVersion
@@ -169,15 +171,25 @@ func (h *Hub) archive(subject, id string) (*archived, error) {
 			continue // 指しているのに無い画像は、ここでも無いまま
 		}
 		a.body.Assets = append(a.body.Assets, ArchiveAsset{ID: got.ID, Mime: got.Mime, Width: got.Width, Height: got.Height})
-		a.assets[got.ID] = got.Bytes
 	}
 	return a, nil
 }
 
-// zip は、組んだアーカイブを zip にした物
-func (a *archived) zip() ([]byte, error) {
-	var buf bytes.Buffer
-	w := zip.NewWriter(&buf)
+// storedImage は、置いてある画像 id（指されない画像を消すのは常駐が立ち上がるときだけなので、h.mu の外で読める）
+func (h *Hub) storedImage(id string) (storage.Asset, error) {
+	got, err := h.store.Asset(id)
+	if err != nil {
+		return storage.Asset{}, err
+	}
+	if got == nil {
+		return storage.Asset{}, fmt.Errorf("the image %s is not there", id)
+	}
+	return *got, nil
+}
+
+// zip は、組んだアーカイブを zip にして out に書く。json 1 つが jsonMax を超えれば refusedArchive（読む側が受けない物を作らない）
+func (a *archived) zip(out io.Writer, jsonMax int) error {
+	w := zip.NewWriter(out)
 	put := func(name string, body []byte) error {
 		f, err := w.Create(name)
 		if err != nil {
@@ -192,21 +204,48 @@ func (a *archived) zip() ([]byte, error) {
 	}{{"manifest.json", a.manifest}, {"archive.json", a.body}} {
 		b, err := json.Marshal(file.v)
 		if err != nil {
-			return nil, err
+			return err
+		}
+		if len(b) > jsonMax {
+			return refusedArchive{archiveTooLarge}
 		}
 		if err := put(file.name, b); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	for _, id := range slices.Sorted(maps.Keys(a.assets)) {
-		if err := put("assets/"+id, a.assets[id]); err != nil {
-			return nil, err
+	for _, asset := range a.body.Assets {
+		img, err := a.image(asset.ID)
+		if err != nil {
+			return err
+		}
+		if err := put("assets/"+asset.ID, img.Bytes); err != nil {
+			return err
 		}
 	}
-	if err := w.Close(); err != nil {
-		return nil, err
+	return w.Close()
+}
+
+// archiveFile は、アーカイブの zip を置く一時ファイル（本人だけが読める）と、それを閉じて消す関数
+func archiveFile() (*os.File, func(), error) {
+	f, err := os.CreateTemp("", "matomezu-archive-*.zip")
+	if err != nil {
+		return nil, nil, err
 	}
-	return buf.Bytes(), nil
+	return f, func() { f.Close(); os.Remove(f.Name()) }, nil
+}
+
+// exportStatus は、エクスポートできなかった訳 err の、返事の番号（大きすぎる 413 は、画面が見分けて文を出す）
+func exportStatus(err error) int {
+	var refused refusedArchive
+	switch {
+	case errors.Is(err, ErrNoArchiveRoot):
+		return http.StatusNotFound
+	case errors.Is(err, engine.ErrNotArchived):
+		return http.StatusBadRequest
+	case errors.As(err, &refused):
+		return http.StatusRequestEntityTooLarge
+	}
+	return http.StatusConflict
 }
 
 // exportArchive は、画面が頼んだ、種類 subject の id のレコードのアーカイブの zip を返す（利用者の画面から。名前は画面が付ける）
@@ -216,19 +255,21 @@ func (o Options) exportArchive(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "give subject and id", http.StatusBadRequest)
 		return
 	}
-	z, err := o.Hub.ExportArchive(subject, id)
-	switch {
-	case errors.Is(err, ErrNoArchiveRoot):
-		http.Error(w, err.Error(), http.StatusNotFound)
+	z, drop, err := archiveFile()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
-	case errors.Is(err, engine.ErrNotArchived):
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	case err != nil:
-		http.Error(w, err.Error(), http.StatusConflict)
+	}
+	defer drop()
+	err = o.Hub.ExportArchive(z, subject, id) // 途中で書けなくなっても断れるように、書き終えてから答える
+	if err == nil {
+		_, err = z.Seek(0, io.SeekStart)
+	}
+	if err != nil {
+		http.Error(w, err.Error(), exportStatus(err))
 		return
 	}
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Cache-Control", "no-store")
-	_, _ = w.Write(z)
+	_, _ = io.Copy(w, z)
 }
