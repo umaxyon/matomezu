@@ -19,6 +19,7 @@ import { useOpenTicket } from "../ticket-screen/useOpenTicket"
 import { useLaneTourRefs } from "../tour/tour-refs"
 import { usePracticeProject } from "../tour/useTourProject"
 import { CARD_VISIT, LANE_SORTS, TICKET_CONTEXT } from "."
+import { cardObserver } from "./card-observer"
 import styles from "./LaneView.module.css"
 import { laneInMotion, type MaximizeMotion } from "./maximize-motion"
 import { SortTray } from "./SortTray"
@@ -26,7 +27,6 @@ import { cardSizeOf, type LaneInfo, type WorkroomRecord } from "./shown"
 import { LANE_FRAMES } from "./slots"
 import { DEFAULT_SORT, type SortRules, sortActive, sortTickets } from "./sort"
 import { type CardActions, TicketCardView } from "./TicketCardView"
-import { useRestingCards } from "./useMaximizeMotion"
 
 // レーンの入れ替えのドラッグ: レーンの枠に rowProps と markClass、タイトル帯に gripProps（useGripDrag の物）
 export interface LaneDrag {
@@ -74,16 +74,10 @@ export function LaneView({
   const [trayOpen, setTrayOpen] = useState(false)
   const [opener, setOpener] = useState<HTMLButtonElement | null>(null)
   const settling = motion.lanes.includes(laneInMotion(project.id, lane.id))
-  const cards = useRef<HTMLDivElement>(null)
-  useRestingCards(cards, motion.moving)
+  // 短い並びは前後の余裕にほぼ収まるので、見張りを作らない
+  const short = tickets.length <= 16
+  const observe = useMemo(() => (short ? undefined : cardObserver()), [short])
   const scroll = useAnchorsScroll(kit.name(`lane-cards-${lane.id}`)) // カードの伝言や印を、並びのスクロールで見えている所だけに出す
-  const cardsRef = useMemo(
-    () =>
-      joinRefs<HTMLDivElement>(el => {
-        cards.current = el
-      }, scroll),
-    [scroll],
-  )
   const name = lane.name ?? t("Unsorted")
   const size = cardSizeOf(project, lane.id)
   const anchor = useAnchorRef()
@@ -106,11 +100,12 @@ export function LaneView({
   })
   const actions = useMemo<CardActions>(
     () => ({
+      observe,
       open: ticket => latest.current.opener.card(ticket),
       menu: (e, ticket) => latest.current.openMenu(e, { ticket }),
       anchor: ticket => anchor(ticket, { subject: TICKET.id, id: ticket }),
     }),
-    [anchor],
+    [anchor, observe],
   )
   return (
     <div
@@ -161,7 +156,7 @@ export function LaneView({
           <SortTray rules={rules} opener={opener} onChange={setRules} onClose={() => setTrayOpen(false)} />
         ) : null}
       </div>
-      <div ref={cardsRef} className={styles.cards} data-wrap={maximized && !settling} data-settling={settling}>
+      <div ref={scroll} className={styles.cards} data-wrap={maximized && !settling} data-settling={settling}>
         <Slot name={LANE_FRAMES} props={{ project: project.id, lane: lane.id, top }} />
         {sortTickets(
           tickets,
@@ -171,6 +166,8 @@ export function LaneView({
           <TicketCardView
             tour={(tour || practicing) && i === 0 ? tourRefs.card : undefined}
             key={ticket.id}
+            initial={i < 8}
+            seeking={visit !== NO_STATE && visit.ticket === ticket.id}
             size={size}
             shows={project.cardShows}
             ticket={ticket}

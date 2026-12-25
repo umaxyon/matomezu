@@ -194,6 +194,17 @@ test("書庫の画面で、参加者の行の照準を押すと、プロジェ�
       })
     ).ok,
   ).toBe(true)
+  // 新しいチケットを手前に並べ、まだ描かれていない末尾のカードまで鳥を案内する
+  const headers = await joinedAiAuth()
+  for (let k = 0; k < 3; k++) {
+    const actions = Array.from({ length: 10 }, (_, i) => ({
+      action: "@matomezu/taskboard:ticket-add",
+      args: { project: first.id, name: `手前のチケット ${k * 10 + i}`, lane },
+    }))
+    const added = await (await page.request.post("/api/ai/perform", { headers, data: { actions } })).json()
+    expect(added.ok, JSON.stringify(added)).toBe(true)
+  }
+  await expect(page.locator(`[data-card-space="${ticket}"]`)).toHaveCount(1)
   const row = page.locator(`[data-workroom="${room}"]`)
   await expect(row).toContainText("照準の行き先")
   await openLibraryScreen(page)
@@ -363,7 +374,7 @@ test("ワークルームの枠の履歴に、そのワークルームが関わ�
   await expect(page.locator("[data-card-visit]")).toBeVisible({ timeout: 10_000 })
 })
 
-test("カードの多いレーンを途中までスクロールしてボードを最大化・元に戻すと、動く間だけ遠いカードの中身を描かず、位置も高さも変わらずに全部戻り、遠いカードの伝言はどこにも出ない", async ({
+test("カードの多いレーンを途中までスクロールしてボードを最大化・元に戻すと、止まっている間も遠いカードを描かず、位置も高さも変わらず、遠いカードの伝言はどこにも出ない", async ({
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
@@ -371,19 +382,42 @@ test("カードの多いレーンを途中までスクロールしてボード�
   const project = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
   const lane = project.lanes!.find(l => l.kind === "lane")!.id
   const headers = await joinedAiAuth()
-  for (let k = 0; k < 6; k++) {
+  for (let k = 0; k < 10; k++) {
     const actions = Array.from({ length: 10 }, (_, i) => ({
       action: "@matomezu/taskboard:ticket-add",
-      args: { project: project.id, name: `チケット ${k * 10 + i}`, lane },
+      args: {
+        project: project.id,
+        name: `チケット ${k * 10 + i}${i === 5 ? "長い名前が折り返す".repeat(4) : ""}`,
+        lane,
+      },
     }))
     const added = await (await page.request.post("/api/ai/perform", { headers, data: { actions } })).json()
     expect(added.ok, JSON.stringify(added)).toBe(true)
   }
   const board = page.locator(`[data-board="${project.id}"]`)
   const cards = board.locator(`[data-lane="${lane}"] [data-settling]`)
-  await expect(cards.locator("[data-card]")).toHaveCount(60)
+  const slots = cards.locator("[data-card], [data-card-space]")
+  await expect(slots).toHaveCount(100)
+  await expect(slots.last()).toHaveAttribute("data-card-space")
   const box = await boardEntered(board)
-  // 上から 2 枚目のカード（休ませる間、箱も無くなる）に伝言を付けてから、そのカードが見えない所までスクロールする
+  // 最大化した折り返しの列も、横へ送ると末尾まで読める
+  const target = board.locator(`[data-lane="${lane}"]`)
+  await target.getByRole("button", { name: "最大化" }).click()
+  await expect(cards).toHaveAttribute("data-wrap", "true")
+  await expect(slots.last()).toHaveAttribute("data-card-space")
+  await cards.evaluate(e => {
+    e.scrollLeft = e.scrollWidth
+  })
+  await expect(slots.last()).toContainText("チケット 0")
+  await expect(slots.last()).toBeInViewport()
+  await target.getByRole("button", { name: "元の大きさに戻す" }).click()
+  await expect(cards).toHaveAttribute("data-wrap", "false")
+  await boardEntered(board)
+  await cards.evaluate(e => {
+    e.scrollTop = 0
+  })
+  await expect(slots.nth(1)).toBeInViewport()
+  // 上から 2 枚目のカードに伝言を付けてから、そのカードが見えない所までスクロールする
   await page.mouse.move(box.x + box.width - 20, box.y + box.height - 20)
   await page.mouse.down({ button: "right" })
   await expect(picker(page)).toBeVisible()
@@ -397,21 +431,9 @@ test("カードの多いレーンを途中までスクロールしてボード�
   await expect(bubble).toBeVisible()
   await cards.evaluate(e => {
     e.scrollTop = e.scrollHeight / 2
-    // 動く間に中身を描かなかったカードの数の、いちばん多い時
-    const seen = window as unknown as { __resting: number }
-    seen.__resting = 0
-    new MutationObserver(() => {
-      seen.__resting = Math.max(seen.__resting, e.querySelectorAll("[data-resting]").length)
-    }).observe(e, { subtree: true, attributes: true, attributeFilter: ["data-resting"] })
   })
+  await expect(slots.nth(1)).toHaveAttribute("data-card-space")
   const place = () => cards.evaluate(e => ({ top: e.scrollTop, height: e.scrollHeight }))
-  const resting = () =>
-    page.evaluate(() => {
-      const seen = window as unknown as { __resting: number }
-      const most = seen.__resting
-      seen.__resting = 0
-      return most
-    })
   await expect(bubble).toHaveCount(0)
   // 動く間も含めて、伝言の吹き出しが描かれた回数
   await page.evaluate(() => {
@@ -427,9 +449,27 @@ test("カードの多いレーンを途中までスクロールしてボード�
   for (const name of ["最大化", "元の大きさに戻す"]) {
     await board.getByRole("button", { name, exact: true }).first().click()
     await boardEntered(board)
-    await expect(cards.locator("[data-resting]")).toHaveCount(0)
-    expect(await resting()).toBeGreaterThan(0)
+    await expect(slots.nth(1)).toHaveAttribute("data-card-space")
     expect(await place()).toEqual(before)
   }
   expect(await page.evaluate(() => (window as unknown as { __notes: number }).__notes)).toBe(0)
+
+  // 末尾へ飛んでもカードを作り、フォーカスのあるカードを残したまま先頭へ戻れる
+  await cards.evaluate(e => {
+    e.scrollTop = e.scrollHeight
+  })
+  await expect(slots.last()).toContainText("チケット 0")
+  await slots.last().focus()
+  await cards.evaluate(e => {
+    e.scrollTop = 0
+  })
+  await expect(slots.nth(1)).toHaveAttribute("data-card")
+  await expect(bubble).toContainText("遠いカードの伝言")
+  await expect(slots.last()).toBeFocused()
+  await page.keyboard.press("Shift+Tab")
+  await expect(slots.nth(98)).toBeFocused()
+  await expect(slots.nth(98)).toContainText("チケット 1")
+  await page.keyboard.press("Tab")
+  await expect(slots.last()).toBeFocused()
+  await expect(slots.last()).toBeInViewport()
 })
