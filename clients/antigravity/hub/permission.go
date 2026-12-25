@@ -54,9 +54,9 @@ type Config struct {
 
 // Watcher は、参加中の会話の許可待ちを定期に見張る
 type Watcher struct {
-	cfg    Config
-	rpc    Client
-	now    func() time.Time
+	cfg Config
+	rpc Client
+	now func() time.Time
 
 	mu       sync.Mutex
 	sessions map[string]*sessionState // 監視対象の会話 id → 状態
@@ -231,7 +231,7 @@ func (w *Watcher) PollOnce(ctx context.Context) {
 			continue
 		}
 
-		steps, notFound, hubErr := w.getSteps(ctx, id, offset)
+		steps, notFound, hubErr := w.rpc.getSteps(ctx, DefaultHTTPTimeout, id, offset)
 		if hubErr != nil {
 			w.handleHubError(*hubErr)
 			return
@@ -390,49 +390,6 @@ func nextBackoff(current, base, maxDelay time.Duration) time.Duration {
 		return maxDelay
 	}
 	return next
-}
-
-type stepsResp struct {
-	Steps []rawStep `json:"steps"`
-}
-
-type rawStep struct {
-	Status               string          `json:"status"`
-	TaskDetails          json.RawMessage `json:"taskDetails"`
-	RequestedInteraction *struct {
-		Permission json.RawMessage `json:"permission"`
-	} `json:"requestedInteraction"`
-	Metadata *struct {
-		ToolCall *struct {
-			ID string `json:"id"`
-		} `json:"toolCall"`
-	} `json:"metadata"`
-}
-
-func (w *Watcher) getSteps(ctx context.Context, convID string, offset int) ([]rawStep, bool, *HubError) {
-	payload := map[string]any{"cascadeId": convID}
-	if offset > 0 {
-		payload["stepOffset"] = offset
-	}
-	status, body, err := w.rpc.postRPC(ctx, DefaultHTTPTimeout, getStepsPath, headerCodeiumCSRF, payload)
-	if err != nil {
-		return nil, false, &HubError{HubVersion: w.cfg.HubVersion, Endpoint: getStepsPath, Kind: "connect", Detail: sanitizeErr(err, w.cfg.Token)}
-	}
-	if status == http.StatusNotFound {
-		// 会話不在（code: not_found）とエンドポイント消失（404 HTML/プレーンテキストなど）を見分ける
-		if isConversationNotFound(body) {
-			return nil, true, nil
-		}
-		return nil, false, &HubError{HubVersion: w.cfg.HubVersion, Endpoint: getStepsPath, Kind: "status-404", Detail: "endpoint or resource not found"}
-	}
-	if status != http.StatusOK {
-		return nil, false, &HubError{HubVersion: w.cfg.HubVersion, Endpoint: getStepsPath, Kind: fmt.Sprintf("status-%d", status)}
-	}
-	var resp stepsResp
-	if err := json.Unmarshal(body, &resp); err != nil {
-		return nil, false, &HubError{HubVersion: w.cfg.HubVersion, Endpoint: getStepsPath, Kind: "decode", Detail: "invalid JSON"}
-	}
-	return resp.Steps, false, nil
 }
 
 // inspectSteps は、stepOffset 以降のステップから、次の stepOffset と今許可待ち中のツール鍵一覧を返す。
