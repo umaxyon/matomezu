@@ -219,8 +219,12 @@ export const CONTROL_CENTER_UI = definePluginUi(CONTROL_CENTER_PLUGIN, {
 
 declare module "../../core/catalog" {
   interface SlotTable {
-    "@matomezu/control-center:side-column": { picked: Picked | typeof NO_STATE } // サイドカラム（選んでいる物を受け取る。選んでいなければ NO_STATE）
-    "@matomezu/control-center:picked-detail": { id: string } // フッタフレームのワークルームの詳しい所（選んでいる物の種類を名乗る 1 つだけ。そのレコードの id を受け取る）
+    "@matomezu/control-center:side-column": {
+      picked: Picked | typeof NO_STATE
+      menuHidden: boolean
+      peopleHidden: boolean
+    } // サイドカラム（選んでいる物を受け取る。選んでいなければ NO_STATE）
+    "@matomezu/control-center:picked-detail": { id: string; summary: boolean } // フッタフレームのワークルームの詳しい所（選んでいる物の種類を名乗る 1 つだけ。そのレコードの id を受け取る）
     "@matomezu/control-center:projects": Record<string, never> // プロジェクトの画面の上の領域（何も受け取らない）
     "@matomezu/control-center:content-areas": Record<string, never> // 利用者パネルのボタンの並び（画面を出す物・ダイアログを開く物・左サイドパネルを開け閉めする物。何も受け取らない。画面は出している 1 つのほかは描いたまま隠す）
     "@matomezu/control-center:footer-frames": Record<string, never> // フッタフレームの中身（何も受け取らない。出している画面が名指す 1 つを描く）

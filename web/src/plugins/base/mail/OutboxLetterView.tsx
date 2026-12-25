@@ -54,7 +54,7 @@ const undeliveredText = (reason: string) =>
 const shownAddressee = (addressees: readonly Addressee[], hostId: string | undefined): Addressee | undefined =>
   hostId === undefined ? undefined : addresseeOf(addressees, hostId)
 
-export function OutboxLetterRows() {
+export function OutboxLetterRows({ onRead }: { onRead: () => void }) {
   const { lang } = useSettings()
   const t = useMessages(kit)
   const letters = useMatomezuState(useShallow(s => outboxOf(s.records)))
@@ -73,7 +73,10 @@ export function OutboxLetterRows() {
               type="button"
               className={styles.open}
               aria-current={l.id === picked}
-              onClick={() => setPicked(l.id)}
+              onClick={() => {
+                onRead()
+                setPicked(l.id)
+              }}
             >
               <span className={styles.line}>
                 <AvatarView asset={to?.avatar ?? NO_AVATAR} size={AVATAR} />

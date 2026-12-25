@@ -67,7 +67,7 @@ test("参加者のいるワークルームの鳥は押せるボタンで、空�
   const store = setup()
   render(
     <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
-      <ParticipantListView />
+      <ParticipantListView peopleHidden={false} />
     </MatomezuProvider>,
   )
   expect((birdButton("あいう") as HTMLButtonElement | null)?.disabled).toBe(false)
@@ -78,7 +78,7 @@ test("ビジターの窓では行の様子が分からず鳥を描かないの�
   const store = setup(true)
   render(
     <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
-      <ParticipantListView />
+      <ParticipantListView peopleHidden={false} />
     </MatomezuProvider>,
   )
   expect(birdButton("あいう")).toBeNull()
