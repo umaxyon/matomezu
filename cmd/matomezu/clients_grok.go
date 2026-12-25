@@ -304,6 +304,8 @@ func (h grokHooks) contextUse(in grokprogram.Input) []byte {
 	hook := h.input(in)
 	if grokprogram.RunEvent(in) == grokprogram.RunEventCompacted {
 		h.hold(in.SessionID, compacted(in.SessionID, grokprogram.JoinedMax, h.api("api/ai/compacted")))
+		// コンパクトのあとの量は、次のモデルの応答まで記録に無い。前の量を残さないよう、読めないと送る
+		sendContextUse(hook, noContextUse, h.api("api/ai/context-use"))
 		return nil
 	}
 	sendContextUse(hook, grokContextUse, h.api("api/ai/context-use"))
@@ -342,8 +344,14 @@ func (h grokHooks) stop(in grokprogram.Input) []byte {
 	return nil
 }
 
-// grokContextUse は、会話のコンテキストの量（Grok は、フックにも会話の記録にも量を書かない）
-func grokContextUse(hookInput) (aiwire.ContextUse, bool) { return aiwire.ContextUse{}, false }
+// grokContextUse は、端末版の Grok の会話の記録から、今のコンテキストの量と上限を読む（grokprogram の context.go）
+func grokContextUse(hook hookInput) (aiwire.ContextUse, bool) {
+	u := grokprogram.ReadContextUse(grokprogram.Home(), hook.SessionID)
+	return aiwire.ContextUse(u), u != agentio.NoContextUse
+}
+
+// noContextUse は、今のコンテキストの量が分からないと分かっているときの contextReader
+func noContextUse(hookInput) (aiwire.ContextUse, bool) { return aiwire.ContextUse{}, false }
 
 type grokEditCmd struct{}
 
