@@ -43,8 +43,8 @@ const (
 // Daemon は、アプリの裏の daemon につなぐ口
 type Daemon struct{ client *http.Client }
 
-// NewDaemon は、dial でつなぐ Daemon
-func NewDaemon(dial func(ctx context.Context) (net.Conn, error)) Daemon {
+// newDaemon は、dial でつなぐ Daemon
+func newDaemon(dial func(ctx context.Context) (net.Conn, error)) Daemon {
 	var protocols http.Protocols
 	protocols.SetUnencryptedHTTP2(true)
 	return Daemon{&http.Client{Transport: &http.Transport{
@@ -55,7 +55,7 @@ func NewDaemon(dial func(ctx context.Context) (net.Conn, error)) Daemon {
 
 // UserDaemon は、利用者のホームのフォルダ home の下の daemon につなぐ口
 func UserDaemon(home string) Daemon {
-	return NewDaemon(func(ctx context.Context) (net.Conn, error) { return dialDaemon(ctx, appDir(home)) })
+	return newDaemon(func(ctx context.Context) (net.Conn, error) { return dialDaemon(ctx, appDir(home)) })
 }
 
 // CanCompact は、会話 session のコンパクトを頼めるか（確かめた OS と版のアプリで、daemon が会話を答えるときだけ）
@@ -198,7 +198,7 @@ func (d Daemon) session(ctx context.Context, id string) (daemonSession, error) {
 		if s.ID != id {
 			continue
 		}
-		if s.Status == "" || s.LastEventID == "" || len(s.Model) == 0 {
+		if s.Status == "" || s.LastEventID == "" || len(s.Model) == 0 || string(s.Model) == "null" {
 			return daemonSession{}, &DaemonError{Method: method, Status: http.StatusOK, Code: "unknown-shape"}
 		}
 		return s, nil

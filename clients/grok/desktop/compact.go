@@ -70,6 +70,7 @@ func (d Daemon) Compact(ctx context.Context, session string, waits CompactWaits)
 		"sessionId":      session,
 		"action":         map[string]any{"summarizeAction": struct{}{}},
 		"requestedModel": before.Model, // 添えないと、会話の今のモデルを継がない
+		"turnOptions":    struct{}{},   // 添えないと、アプリが会話に覚えている設定が消え、知らせで始まるターンに継がれない
 	}, &reply)
 	if err != nil {
 		return err
@@ -77,15 +78,15 @@ func (d Daemon) Compact(ctx context.Context, session string, waits CompactWaits)
 	if reply.TurnID == "" {
 		return errors.New("SendAction: no turn id")
 	}
-	events := make(chan daemonEvent)
-	go d.followAgain(ctx, session, before.LastEventID, waits.Interval, events)
-	return d.waitCompacted(ctx, session, reply.TurnID, events, waits)
+	events, cuts := make(chan daemonEvent), make(chan error)
+	go d.followAgain(ctx, session, before.LastEventID, waits.Interval, events, cuts)
+	return d.waitCompacted(ctx, session, reply.TurnID, events, cuts, waits)
 }
 
-// followAgain は、会話の出来事を events に送り続ける。切れたら、最後に受けた出来事のあとからつなぎ直す
-func (d Daemon) followAgain(ctx context.Context, session, after string, again time.Duration, events chan<- daemonEvent) {
+// followAgain は、会話の出来事を events に送り続ける。切れたら、その理由を cuts に送り、最後に受けた出来事のあとからつなぎ直す
+func (d Daemon) followAgain(ctx context.Context, session, after string, again time.Duration, events chan<- daemonEvent, cuts chan<- error) {
 	for ctx.Err() == nil {
-		_ = d.follow(ctx, session, after, func(e daemonEvent) bool {
+		err := d.follow(ctx, session, after, func(e daemonEvent) bool {
 			select {
 			case events <- e:
 			case <-ctx.Done():
@@ -98,27 +99,34 @@ func (d Daemon) followAgain(ctx context.Context, session, after string, again ti
 		})
 		select {
 		case <-ctx.Done():
+			return
+		case cuts <- err:
+		}
+		select {
+		case <-ctx.Done():
 		case <-time.After(again):
 		}
 	}
 }
 
-func (d Daemon) waitCompacted(ctx context.Context, session, turnID string, events <-chan daemonEvent, waits CompactWaits) error {
+func (d Daemon) waitCompacted(ctx context.Context, session, turnID string, events <-chan daemonEvent, cuts <-chan error, waits CompactWaits) error {
 	turn := compactTurn{id: turnID}
 	most := time.NewTimer(waits.Most)
 	most.Stop()
 	defer most.Stop()
-	look := time.NewTicker(waits.Interval)
+	look := time.NewTimer(waits.Interval)
 	defer look.Stop()
-	moved := time.Now() // 会話が動いていたか、出来事が来た、最後の時刻
+	looked := make(chan error, 1) // 会話が動いていれば nil
+	moved := time.Now()           // 会話が動いていたか、出来事が来た、最後の時刻
+	var cut error                 // 出来事の流れが最後に切れた理由
 	for {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-most.C:
-			return errors.New("the summary did not end in time")
+			return errors.Join(errors.New("the summary did not end in time"), cut)
 		case e := <-events:
-			moved = time.Now()
+			moved, cut = time.Now(), nil
 			was := turn.started
 			if done, result := turn.see(e); done {
 				return result
@@ -126,20 +134,33 @@ func (d Daemon) waitCompacted(ctx context.Context, session, turnID string, event
 			if turn.started && !was {
 				most.Reset(waits.Most)
 			}
+		case cut = <-cuts:
+			if Unsupported(cut) {
+				return cut
+			}
 		case <-look.C:
-			now, err := d.sessionSoon(ctx, session, waits)
-			if err == nil && now.Status != sessionIdle {
+			// 読むのが遅れても出来事を受け続けるように、別の goroutine で読む
+			go func() {
+				now, err := d.sessionSoon(ctx, session, waits)
+				if err == nil && now.Status == sessionIdle {
+					err = errors.New("the conversation is idle")
+				}
+				looked <- err
+			}()
+		case still := <-looked:
+			if still == nil {
 				moved = time.Now()
 			} else if time.Since(moved) >= waits.Grace {
-				return errors.Join(errors.New("the conversation stopped without a summary"), err)
+				return errors.Join(errors.New("the conversation stopped without a summary"), still, cut)
 			}
+			look.Reset(waits.Interval)
 		}
 	}
 }
 
-// sessionSoon は、会話 session の様子を、waits.Grace までに読む
+// sessionSoon は、会話 session の様子を読む（1 度の遅れで失敗と見ないように、waits.Grace より早くあきらめる）
 func (d Daemon) sessionSoon(ctx context.Context, session string, waits CompactWaits) (daemonSession, error) {
-	ctx, cancel := context.WithTimeout(ctx, waits.Grace)
+	ctx, cancel := context.WithTimeout(ctx, waits.Grace/3)
 	defer cancel()
 	return d.session(ctx, session)
 }

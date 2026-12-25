@@ -45,7 +45,7 @@ func (r *refreshRunner) handle(ctx context.Context, s *home.Server, req aiwire.W
 	if r.inFlight[req.Session] {
 		r.mu.Unlock()
 		r.log(req.Mode + " failed: another refresh of the conversation is in flight")
-		r.ack(s, req.Session, req.Mode, aiwire.WakeFailed)
+		go r.ack(s, req.Session, req.Mode, aiwire.WakeFailed) // 常駐に届くまで待つことがあるので、watch の読みを止めない
 		return
 	}
 	r.inFlight[req.Session] = true

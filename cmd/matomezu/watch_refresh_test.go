@@ -20,11 +20,13 @@ func testRefreshRunner(result refreshResult) (r *refreshRunner, told *[]string) 
 
 // 同じ会話の頼みをしている間に届いた頼みは、始めずに失敗と知らせる
 func TestRefreshRunnerBusy(t *testing.T) {
-	r, told := testRefreshRunner(refreshDone)
+	r, _ := testRefreshRunner(refreshDone)
+	told := make(chan string, 1)
+	r.ack = func(_ *home.Server, session, mode, result string) { told <- session + ":" + mode + ":" + result }
 	r.inFlight["c1"] = true
 	r.handle(t.Context(), nil, aiwire.WatchRefresh{Session: "c1", Mode: aiwire.RefreshClear, Text: "x"})
-	if !r.busy() || !slices.Equal(*told, []string{"c1:clear:failed"}) {
-		t.Fatalf("told = %v", *told)
+	if got := <-told; !r.busy() || got != "c1:clear:failed" {
+		t.Fatalf("told = %v", got)
 	}
 }
 
