@@ -4,7 +4,7 @@
 import { expect, joinedAiAuth, test } from "./fixtures"
 import { aiPerform, fullIds } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
-import { noteText, tellStand } from "./helpers/note"
+import { noteText, removeOnRead, tellStand } from "./helpers/note"
 import { picker, pickTool } from "./helpers/tool-picker"
 
 test("書庫の画面で鳥ツールにして本の行を押すと、その本に伝言が付き、吹き出しは中身の並びの行のそばに、ツリーの行には角の印が出る。AI が on.book で既読にすると角のチェックに替わる", async ({
@@ -40,6 +40,8 @@ test("書庫の画面で鳥ツールにして本の行を押すと、その本�
   await row.click()
   await expect(tellStand(page)).toBeVisible()
   await noteText(tellStand(page)).fill("表紙を直して")
+  // 読んだら消す伝言は、読まれた時点で期限が来るので、既読のチェックが出るとは限らない
+  await removeOnRead(tellStand(page)).uncheck()
   await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
   await expect(tellStand(page)).toHaveCount(0)
   // 吹き出しは、中身の並びの行の右に 1 つだけ出る（ツリーの同じ本の行は角の印だけ）
