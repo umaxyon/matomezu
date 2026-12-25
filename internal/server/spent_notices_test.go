@@ -267,6 +267,54 @@ func TestWorkChangesWaitAsOneNotice(t *testing.T) {
 	}
 }
 
+// まとめた知らせの、前の作業がどうなったかの文は、利用者の頼みの印の付いた行に入らない（前に替えたのが、自動で決まった管理者の AI なら、利用者の頼みではない）。
+// そのあと利用者が続けて替えても同じ
+func TestReplacedWorkChangeIsNotTheUsersRequest(t *testing.T) {
+	t.Parallel()
+	for _, lent := range []bool{false, true} {
+		store := joinStore(t)
+		s, hub := joinWorld(t, store)
+		admin := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ") // 最初の受け入れで自動的に管理者になる。利用者が選んだ管理者ではないので、印は付かない
+		w := &workingAI{t: t, url: s.URL, store: store, hub: hub, id: joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ"), at: time.Now()}
+		w.work("鳥")
+		noticeOf(t, w.url, w.id)
+		got, _ := call(t, "POST", w.url+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+projectOf(t, w.url)+`","name":"二","lane":"Doing","assignees":["ひよこ"],"makeCurrent":true}}`, map[string]string{aiwire.ParticipantHeader: admin})
+		if !strings.Contains(got, `"ok":true`) {
+			t.Fatalf("ticket-add = %s", got)
+		}
+		var line *wakeLine
+		var out aiwire.WakeOut
+		if lent {
+			line = w.hub.OpenWakesWith("100", "", "", WakeLimits{})
+			out, _ = w.hub.nextWake(line, time.Now())
+			w.want("the work change is lent", strings.Count(out.Text, "to T-0002 二."), 1)
+		}
+		for _, name := range []string{"三", "四"} {
+			if _, got := postPerform(t, w.url, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+projectOf(t, w.url)+`","name":"`+name+`","lane":"Doing","assignees":["ひよこ"],"makeCurrent":true},"client":"c1"}`); !strings.Contains(got, `"ok":true`) {
+				t.Fatalf("ticket-add from the window = %s", got)
+			}
+		}
+		if lent {
+			w.hub.AckWake(line.id, out.ID, aiwire.WakeFailed, time.Now())
+		}
+		told := noticeOf(t, w.url, w.id)
+		past, marked := 0, 0
+		for line := range strings.SplitSeq(told, "\n") {
+			if strings.HasPrefix(line, "matomezu (from plugin @matomezu/base) "+aiwire.AsUserMark+": ") {
+				marked++
+				w.want("the current change on the marked line", strings.Count(line, "Your current work changed from T-0003 三 to T-0004 四."), 1)
+				w.want("past changes on the marked line", strings.Count(line, "Before this,"), 0)
+			}
+			if strings.HasPrefix(line, "matomezu (from plugin @matomezu/base): ") {
+				past += strings.Count(line, "Before this,")
+				w.want("the current change is after the past ones", marked, 0)
+			}
+		}
+		w.want("marked lines", marked, 1)
+		w.want("past changes on the lines without the mark", past, 2)
+	}
+}
+
 // AI が自分で作業を替えたとき、渡している途中だった前の 1 通が渡せずに戻っても届かず、まとめた 1 通が届く。前の 1 通が残っていなければ、結果の知らせだけで伝える
 func TestOwnWorkChangeReplacesTheNoticeLeftBehind(t *testing.T) {
 	t.Parallel()
