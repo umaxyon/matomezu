@@ -58,7 +58,7 @@ const grown = (b: ScreenBox): ScreenBox => ({
 // 隠れた物（物を囲むはみ出しを切る要素・Revealable（中のスクロールなど）の外にかかる物と、inert の中の物）は入らない。
 // スタンドのレイヤーの中と、四角で拾わない物（NOT_IN_BOX）は除く
 export function anchorsInBox(view: Element, box: ScreenBox): string[] {
-  const within = (r: { left: number; top: number; right: number; bottom: number }, b: ScreenBox) =>
+  const within = (r: ScreenBox, b: ScreenBox) =>
     r.left >= b.left && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom
   const inside = [...view.querySelectorAll(`[${ANCHOR_ATTR}]`)].filter(el => {
     if (inStandLayer(el) || el.hasAttribute(NOT_IN_BOX_ATTR)) return false
@@ -252,9 +252,9 @@ const overshoot = (at: number, size: number, from: number, room: number): number
   at < from || size > room ? at - from : Math.max(0, at + size - (from + room))
 
 // 物を描いた所 places（描かれていない物は undefined）の箱をまとめて囲む四角（layer の左上から。どれも無ければ null）。
-// outer を渡せば、囲む要素を囲む Revealable（outer の内側だけ。中の物の見え方を自分で変える物）と、鳥レンジを持つ画面区画の四角を重ねて、物ごとの見える所をまとめた物も測る。
-// 見えるように送れる物だけを数え、ほかのはみ出しの切りは見ない（切りを全部重ねた見える所は、seen-box の seenBoxIn が答える）
+// outer を渡せば、囲む要素を囲む Revealable（outer の内側だけ。中の物の見え方を自分で変える物）と、鳥レンジを持つ画面区画の四角を重ねて、物ごとの見える所をまとめた物も測る
 // （どの物も、広さを無くして畳んだ並びの中なら null）
+// 見えるように送れる物だけを数え、ほかのはみ出しの切りは見ない（切りを全部重ねた見える所は、seen-box の seenBoxIn が答える）
 export function measureIn(
   layer: Element,
   places: readonly (Place | undefined)[],
