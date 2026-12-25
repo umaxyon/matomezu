@@ -41,10 +41,16 @@ type WatchRefresh struct {
 // RefreshReadyPath は、ターンの終わりのフックが「watch 側のリフレッシュを実行してよい」と常駐に伝える口（本文は {"sessionId"}）
 const RefreshReadyPath = "api/ai/refresh-ready"
 
-// RefreshAckPath は、watch 側がリフレッシュの失敗を常駐に返す口（本文は RefreshAck）
+// RefreshAckPath は、うまくいかなかったリフレッシュの結果を、watch 側が常駐に返す口（本文は RefreshAck）
 const RefreshAckPath = "api/ai/watch/refresh-ack"
 
-// RefreshAck は、watch 側で受けたリフレッシュの結果を常駐に返す本文（Result は WakeFailed）
+// RefreshShortened は、頼んだ会話のコンパクトで、AI のプログラムが会話を要約できず、代わりに短く切り詰めた事（RefreshAck の Result）
+const RefreshShortened = "shortened"
+
+// CompactStarting は、会話のコンパクトの知らせ（POST /api/ai/compacted）の phase の、これから始まる印（無ければ済んだあと）
+const CompactStarting = "starting"
+
+// RefreshAck は、watch 側で受けたリフレッシュの結果を常駐に返す本文（Result は WakeFailed か RefreshShortened）
 type RefreshAck struct {
 	Session string `json:"session"`
 	Mode    string `json:"mode"`
