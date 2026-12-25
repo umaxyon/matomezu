@@ -25,6 +25,17 @@ type grokDesktopCmd struct {
 	Watch grokDesktopWatchCmd `cmd:"" help:"Print a line when a notice waits for this conversation (the AI keeps it running)."`
 }
 
+// grokDesktopDev は、アプリから呼ばれた実行ファイル exe が開発の常駐の物なら、その開発の常駐を使い、リポジトリの根を返す（無ければ空）。
+// アプリは MCP を、開いているプロジェクトと関わりの無いフォルダで立て、環境変数も渡さない。フックや watch だけがフォルダで選ぶと
+// MCP と別の常駐になるので、どれも実行ファイルだけで選ぶ（exeDevRoot）
+func grokDesktopDev(exe string) string {
+	root := exeDevRoot(exe)
+	if root != "" {
+		useDev(root)
+	}
+	return root
+}
+
 type grokDesktopMCPCmd struct{}
 
 // Run は、アプリの MCP を出す。会話は、ツールを使う前のフックが、入力の形に出した引数に書き足す。
@@ -36,6 +47,10 @@ func (grokDesktopMCPCmd) Run() error {
 		sessions: true, CallSession: true, AiUi: "desktop",
 	}
 	c.metaOwn = grokdesktop.CallOwn
+	if root := grokDesktopDev(selfExecutable()); root != "" {
+		c.DevDir = root
+		c.serverFlags = devServerFlags(root)
+	}
 	return c.Run()
 }
 
@@ -48,11 +63,13 @@ type grokDesktopHookCmd struct {
 	Stop         grokDesktopStopCmd         `cmd:"" help:"stop: tell matomezu the turn ended, and keep it going when texts wait for the AI."`
 }
 
-// AfterApply は、端末の Grok が ~/.cursor/hooks.json の行を動かしたら、何も出さずに終える（端末の Grok には、自分のプラグインのフックがある）
+// AfterApply は、端末の Grok が ~/.cursor/hooks.json の行を動かしたら、何も出さずに終える（端末の Grok には、自分のプラグインのフックがある）。
+// アプリのフックなら、使う常駐をここで決める（grokDesktopDev）
 func (grokDesktopHookCmd) AfterApply() error {
 	if inGrok() {
 		os.Exit(0)
 	}
+	grokDesktopDev(selfExecutable())
 	return nil
 }
 
@@ -361,6 +378,7 @@ type grokDesktopWatchCmd struct{}
 
 // Run は、このコマンドを動かした会話に知らせがあるたびに、決まり文を 1 行書く（中身は、AI の次の呼び出しの結果で渡る）
 func (grokDesktopWatchCmd) Run() error {
+	grokDesktopDev(selfExecutable())
 	session := os.Getenv(grokdesktop.ConversationEnv)
 	if session == "" {
 		return errors.New("only the AI in the Grok Build app can run this command: the conversation is not known here")
