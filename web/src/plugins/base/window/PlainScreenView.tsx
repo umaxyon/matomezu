@@ -1,7 +1,7 @@
 // ステージを並べないスクリーン 1 枚のビュー（ScreensView が重ねて描く）。上下に分けた並びの位置と高さで描き、
 // 右からの滑り込み・右への滑り出し・枠の一瞬の光りを受け持つ
 
-import { type CSSProperties, type TransitionEvent, useEffect, useRef, useState } from "react"
+import { type TransitionEvent, useEffect, useRef, useState } from "react"
 import type { OpenedScreen } from "../../../core/window"
 import { ScreenView } from "../../../ui/ScreenView"
 import { reducedMotion } from "../utils/reduced-motion"
@@ -74,10 +74,11 @@ export function PlainScreenView({
   const slidOut = (e: TransitionEvent<HTMLDivElement>) => {
     if (closed && !entered && e.target === e.currentTarget && e.propertyName === "transform") leave()
   }
+  // 位置と高さは、CSS の変数で渡さず直に置く（変数は中の全部の要素に受け継がれ、並びが変わるたびに全部のスタイルを計算し直す）
   const place = {
     zIndex: layer,
-    ...(at ? { "--row-top": `${(at.index * 100) / at.of}%`, "--row-height": `${100 / at.of}%` } : {}),
-  } as CSSProperties
+    ...(at ? { top: `${(at.index * 100) / at.of}%`, height: `${100 / at.of}%` } : {}),
+  }
   return (
     <div
       className={styles.plain}

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -164,5 +165,37 @@ func TestManySightingsDoNotCutOffAWindow(t *testing.T) {
 	}
 	if told > 20 {
 		t.Fatalf("told %d times", told)
+	}
+}
+
+// 相手のホストが名乗る長い名前や改行は、つながっている間のホストエイリアスでも、40 字までの 1 行になる
+func TestAHostNameIsHeardAsOneShortLine(t *testing.T) {
+	t.Parallel()
+	_, _, a, b := pairedWorlds(t)
+	e := b.entrance.Load()
+	e.mu.Lock()
+	e.status.Name = "bad\n\x1b[2J" + strings.Repeat("x", 100)
+	e.mu.Unlock()
+	want := "bad [2J" + strings.Repeat("x", 33)
+	waitFor(t, "the name in one short line", func() bool {
+		a.CheckPeers()
+		p := a.HostPeers().Paired[0]
+		return p.Name == want && strings.HasPrefix(p.Label, "ub@"+want+" ")
+	})
+}
+
+// clipName は、改行・制御文字・続く空白を 1 つの空白にし、40 字までに切る
+func TestClipName(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"desk":                  "desk",
+		" a\r\n\tb\u2028c ":     "a b c",
+		"a\x00b\x7fc":           "a b c",
+		"\n":                    "",
+		strings.Repeat("あ", 41): strings.Repeat("あ", 40),
+	} {
+		if got := clipName(in); got != want {
+			t.Errorf("clipName(%q) = %q", in, got)
+		}
 	}
 }

@@ -1,21 +1,20 @@
 package main
 
-// 機の印: 同機ホスト（同じコンピューターで動く、ペアリングしたホスト）を見分ける短い値（Windows の MachineGuid を sha256 にした頭。worktree 重複通知で使う）
+// 機の鍵: 同機ホスト（同じコンピューターで動く、ペアリングしたホスト）を見分ける証拠（peer.MachineProof）を作る鍵（Windows の MachineGuid から作る。worktree 重複通知で使う。ほかのホストへは送らない）
 
 import (
 	"crypto/sha256"
-	"encoding/hex"
 	"strings"
 )
 
-// machineMarkOf は、MachineGuid guid の機の印（guid が無ければ空）
-func machineMarkOf(guid string) string {
+// machineKeyOf は、MachineGuid guid の機の鍵（guid が無ければ空）
+func machineKeyOf(guid string) []byte {
 	guid = strings.ToLower(strings.TrimSpace(guid))
 	if guid == "" {
-		return ""
+		return nil
 	}
-	sum := sha256.Sum256([]byte("matomezu-machine\x00" + guid))
-	return hex.EncodeToString(sum[:8])
+	sum := sha256.Sum256([]byte("matomezu-machine-key\x00" + guid))
+	return sum[:]
 }
 
 // machineGuidIn は、reg.exe query の出力 out の MachineGuid の値（無ければ空）
