@@ -95,4 +95,6 @@ export const VI_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
   "@matomezu/language-pt-br:Portuguese (Brazil)": "Tiếng Bồ Đào Nha (Brazil)",
   "@matomezu/language-pt-br:Shows the screen in Brazilian Portuguese":
     "Hiển thị màn hình bằng tiếng Bồ Đào Nha (Brazil)",
+  "@matomezu/language-it:Italian": "Tiếng Ý",
+  "@matomezu/language-it:Shows the screen in Italian": "Hiển thị màn hình bằng tiếng Ý",
 }
