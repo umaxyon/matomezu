@@ -12,7 +12,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -167,7 +166,7 @@ func checkNpm(f *fetched, m plugin.Manifest) error {
 func checkURL(raw string) (*url.URL, error) {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" {
-		return nil, fmt.Errorf("%q is not a URL", raw)
+		return nil, errors.New("the URL could not be read")
 	}
 	if u.User != nil {
 		return nil, errors.New("the URL must not have a user name or a password in it")
@@ -175,21 +174,26 @@ func checkURL(raw string) (*url.URL, error) {
 	switch u.Scheme {
 	case "https":
 	case "http":
-		if !isLoopback(u.Hostname()) {
+		if !npmreg.Loopback(u.Hostname()) {
 			return nil, errors.New("only https URLs can be installed from (http only on localhost)")
 		}
 	default:
-		return nil, fmt.Errorf("%q is not an http or https URL", raw)
+		return nil, errors.New("it is not an http or https URL")
 	}
 	return u, nil
 }
 
-func isLoopback(host string) bool {
-	if strings.EqualFold(host, "localhost") {
-		return true
+// sourceShown は、ログに出してよい形のインストール元: 種類と、場所か、利用者名とクエリを除いた URL
+func sourceShown(src plugin.Source) string {
+	switch src.Kind {
+	case plugin.OriginPath:
+		return string(src.Kind) + " " + src.Path
+	case plugin.OriginURL:
+		if u, err := url.Parse(src.URL); err == nil {
+			return string(src.Kind) + " " + npmreg.ShownURL(u)
+		}
 	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
+	return string(src.Kind)
 }
 
 // fetchURL は、URL の zip か tgz を取る（https から http へ移るリダイレクトは断る）
@@ -207,24 +211,20 @@ func (h *Hub) fetchURL(raw string) (*fetched, error) {
 	client := npmreg.Client(http.DefaultClient)
 	base := client.CheckRedirect
 	client.CheckRedirect = func(r *http.Request, via []*http.Request) error {
-		if r.URL.Scheme == "http" && !isLoopback(r.URL.Hostname()) {
+		if r.URL.Scheme == "http" && !npmreg.Loopback(r.URL.Hostname()) {
 			return errors.New("refused a redirect to http")
 		}
 		return base(r, via)
 	}
 	// 残す・出す URL は、クエリと # のあとを除いた物（署名付きの URL の鍵を、インストール元の記録と画面に出さない）
-	shown := *u
-	shown.RawQuery, shown.ForceQuery, shown.Fragment, shown.RawFragment = "", false, "", ""
+	shown := npmreg.ShownURL(u)
 	res, err := client.Do(req)
 	if err != nil {
-		if ue, ok := errors.AsType[*url.Error](err); ok { // url.Error の文は、クエリの付いた URL を出す
-			ue.URL = shown.String()
-		}
-		return nil, err
+		return nil, npmreg.CleanError(err)
 	}
 	defer res.Body.Close()
 	if res.StatusCode == http.StatusNotFound {
-		return nil, fmt.Errorf("%w: %s", errSourceNotFound, shown.String())
+		return nil, fmt.Errorf("%w: %s", errSourceNotFound, shown)
 	}
 	if res.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("%s answered %s", u.Host, res.Status)
@@ -236,5 +236,5 @@ func (h *Hub) fetchURL(raw string) (*fetched, error) {
 	if len(body) > maxStagedZip {
 		return nil, fmt.Errorf("it is larger than %d bytes", maxStagedZip)
 	}
-	return h.unpack(body, plugin.Origin{Kind: plugin.OriginURL, URL: shown.String()})
+	return h.unpack(body, plugin.Origin{Kind: plugin.OriginURL, URL: shown})
 }

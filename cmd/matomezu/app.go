@@ -8,9 +8,6 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
-	"crypto/sha512"
-	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -131,7 +128,6 @@ func outside(dir string, paths []string) []string {
 // updateApp は、版 from より新しい版があれば取って、その実行ファイルの install-app を run で流す。無ければ、置き場 dir の印を確かめるだけ
 func updateApp(dir, from string, run func(name string, args ...string) error) error {
 	cfg := npmreg.FromEnv()
-	registry := cfg.Registry("matomezu")
 	ctx, cancel := context.WithTimeout(context.Background(), appDownloadTimeout)
 	defer cancel()
 	to, err := latestVersion(ctx, http.DefaultClient, cfg)
@@ -146,7 +142,7 @@ func updateApp(dir, from string, run func(name string, args ...string) error) er
 		return err
 	}
 	defer os.RemoveAll(tmp)
-	if err := fetchApp(ctx, http.DefaultClient, registry, to, tmp); err != nil {
+	if err := fetchApp(ctx, http.DefaultClient, cfg, to, tmp); err != nil {
 		return err
 	}
 	return run(filepath.Join(tmp, "package", "bin", appExe), "install-app", "--update")
@@ -162,51 +158,13 @@ func fixAppMark(dir, now string) error {
 	})
 }
 
-// fetchApp は、レジストリ registry の版 v のパッケージを取り、中身がレジストリの言う物（sha512）か確かめてから、フォルダ to に開く
-func fetchApp(ctx context.Context, client *http.Client, registry, v, to string) error {
-	b, err := download(ctx, client, registry+strings.Replace(appPackage, "/", "%2f", 1)+"/"+v, 1<<20)
+// fetchApp は、npm の設定 cfg のレジストリから版 v のパッケージを取り、中身がレジストリの言う物（sha512）か確かめてから、フォルダ to に開く
+func fetchApp(ctx context.Context, client *http.Client, cfg npmreg.Config, v, to string) error {
+	p, err := cfg.Fetch(ctx, client, appPackage+"@"+v, appDownloadMax)
 	if err != nil {
 		return err
 	}
-	var about struct {
-		Dist struct {
-			Tarball   string `json:"tarball"`
-			Integrity string `json:"integrity"`
-		} `json:"dist"`
-	}
-	if err := json.Unmarshal(b, &about); err != nil {
-		return err
-	}
-	tgz, err := download(ctx, client, about.Dist.Tarball, appDownloadMax)
-	if err != nil {
-		return err
-	}
-	sum := sha512.Sum512(tgz)
-	if about.Dist.Integrity != "sha512-"+base64.StdEncoding.EncodeToString(sum[:]) {
-		return fmt.Errorf("%s is not what the registry says it is (sha512 differs)", about.Dist.Tarball)
-	}
-	return untar(bytes.NewReader(tgz), to)
-}
-
-// download は、url の中身（max バイトを超えれば断る）
-func download(ctx context.Context, client *http.Client, url string, max int64) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, err
-	}
-	res, err := client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s answered %s", url, res.Status)
-	}
-	b, err := io.ReadAll(io.LimitReader(res.Body, max+1))
-	if err == nil && int64(len(b)) > max {
-		err = fmt.Errorf("%s is too large", url)
-	}
-	return b, err
+	return untar(bytes.NewReader(p.Tarball), to)
 }
 
 // untar は、tgz のファイルをフォルダ to に開く（to の外を指す名前は断る）

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -197,5 +198,126 @@ func TestClientRefusesHTTPSToHTTP(t *testing.T) {
 	cfg := Load(func(string) string { return "" }, t.TempDir())
 	if _, err := cfg.get(context.Background(), tls.Client(), tls.URL+"/a", "", 100); err == nil || !strings.Contains(err.Error(), "redirect") {
 		t.Errorf("a redirect from https to http: err = %v", err)
+	}
+}
+
+// tokens は、鍵とトークンの組を書いた .npmrc を読んだ設定
+func tokens(t *testing.T, keys map[string]string) Config {
+	t.Helper()
+	home := t.TempDir()
+	rc := ""
+	for k, v := range keys {
+		rc += k + ":_authToken=" + v + "\n"
+	}
+	if err := os.WriteFile(filepath.Join(home, ".npmrc"), []byte(rc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return Load(func(string) string { return "" }, home)
+}
+
+// トークンは https か localhost にだけ送る。送らない所の、値の無い環境変数は断る訳にしない
+func TestTokenNeedsHTTPSOrLocalhost(t *testing.T) {
+	cfg := tokens(t, map[string]string{
+		"//reg.example/a/": "secret", "//127.0.0.1:4873/": "secret", "//localhost:4873/": "secret", "//[::1]:4873/": "secret",
+		"//192.168.0.2:4873/": "${UNSET}",
+	})
+	for _, c := range []struct{ url, want string }{
+		{"https://reg.example/a/x", "secret"},
+		{"https://reg.example/a", "secret"},
+		{"http://reg.example/a/x", ""},
+		{"https://reg.example/ab", ""},
+		{"https://reg.example/a/../b", ""},
+		{"https://reg.example/a/%2e%2e/b", ""},
+		{"http://127.0.0.1:4873/x", "secret"},
+		{"http://localhost:4873/x", "secret"},
+		{"http://[::1]:4873/x", "secret"},
+		{"http://192.168.0.2:4873/x", ""},
+	} {
+		u, err := url.Parse(c.url)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := cfg.token(u); err != nil || got != c.want {
+			t.Errorf("token(%s) = %q, %v; want %q", c.url, got, err, c.want)
+		}
+	}
+}
+
+// リダイレクトのたびに、行き先に送ってよいトークンだけを付け直す（一度外した物は戻らない）。前の URL は行き先に伝えない
+func TestRedirectsChooseTheTokenAgain(t *testing.T) {
+	type seen struct{ auth, referer string }
+	serve := func(got map[string]seen, next map[string]string) *httptest.Server {
+		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+			got[q.URL.Path] = seen{q.Header.Get("Authorization"), q.Header.Get("Referer")}
+			if to := next[q.URL.Path]; to != "" {
+				http.Redirect(w, q, to, http.StatusFound)
+			}
+		}))
+		t.Cleanup(s.Close)
+		return s
+	}
+	gotA, gotB := map[string]seen{}, map[string]seen{}
+	b := serve(gotB, map[string]string{"/one": "/two", "/two": "/own/three"})
+	a := serve(gotA, map[string]string{"/key/start": "/outside?sig=secret", "/outside": b.URL + "/one"})
+	cfg := tokens(t, map[string]string{
+		strings.TrimPrefix(a.URL, "http:") + "/key/": "first",
+		strings.TrimPrefix(b.URL, "http:") + "/own/": "second",
+	})
+	if _, err := cfg.get(context.Background(), http.DefaultClient, a.URL+"/key/start", "", 100); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		got  map[string]seen
+		path string
+		auth string
+	}{
+		{gotA, "/key/start", "Bearer first"}, {gotA, "/outside", ""},
+		{gotB, "/one", ""}, {gotB, "/two", ""}, {gotB, "/own/three", "Bearer second"},
+	} {
+		if s, ok := c.got[c.path]; !ok || s.auth != c.auth || s.referer != "" {
+			t.Errorf("%s got %+v (%v); want the token %q and no referer", c.path, s, ok, c.auth)
+		}
+	}
+}
+
+// err の文に、URL の利用者名と鍵とクエリを出さない（リダイレクトの行き先も、読めない行き先も）
+func TestErrorsHideTheKeysOfURLs(t *testing.T) {
+	for _, to := range []string{"http://me:secret@127.0.0.1:1/x?sig=secret#secret", "http://127.0.0.1:bad/?sig=secret"} {
+		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Location", to)
+			w.WriteHeader(http.StatusFound)
+		}))
+		_, err := Load(func(string) string { return "" }, "").get(context.Background(), http.DefaultClient, s.URL+"/a?sig=secret", "", 100)
+		s.Close()
+		if err == nil || strings.Contains(err.Error(), "secret") {
+			t.Errorf("a redirect to %s: err = %v", to, err)
+		}
+	}
+	if _, _, err := ParseSpec("ftp://me:secret@example.com/x"); err == nil || strings.Contains(err.Error(), "secret") {
+		t.Errorf("ParseSpec of a URL: err = %v", err)
+	}
+}
+
+// https のレジストリが http の中身を指したら断る。利用者が選んだ http のレジストリからは取る（TestFetch）
+func TestFetchRefusesAPlainTarballOfAnHTTPSRegistry(t *testing.T) {
+	tgz := []byte("the tarball")
+	plain := newRegistry(t, func(string) string { return "" }, tgz)
+	s := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"versions":{"1.0.0":{"dist":{"tarball":"` + plain.srv.URL + `/t/hello.tgz","integrity":"` + sri(tgz) + `"}}}}`))
+	}))
+	defer s.Close()
+	cfg := Config{registry: s.URL + "/"}
+	if _, err := cfg.Fetch(context.Background(), s.Client(), "hello@1.0.0", 100); !errors.Is(err, ErrPlainTarball) {
+		t.Errorf("err = %v; want %v", err, ErrPlainTarball)
+	}
+	if _, asked := plain.auth["/t/hello.tgz"]; asked {
+		t.Error("the tarball was asked for")
+	}
+}
+
+func TestRegistryURLWithAPasswordIsRefused(t *testing.T) {
+	cfg := Config{registry: "https://me:secret@reg.example/"}
+	if _, err := cfg.Latest(context.Background(), http.DefaultClient, "hello"); !errors.Is(err, ErrRegistryUser) || strings.Contains(err.Error(), "secret") {
+		t.Errorf("err = %v; want %v", err, ErrRegistryUser)
 	}
 }
