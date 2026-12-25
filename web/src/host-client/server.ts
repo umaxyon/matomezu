@@ -756,7 +756,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     })
   }
   // ブックのデータを変える頼み（アクションのほか）を送る。formStale の間は送らずに、届かなかったのと同じに返す
-  // （ペアリングしたホストの頼み・更新はブックのデータの形に依らないので、送る。更新は形の違いを直す道でもある）
+  // （この口を通さず直に送る物は server-requests.ts の頭に書く。更新は形の違いを直す道でもあるので、直に送る）
   const sendWrite = (path: string, body: unknown) => sendWriteBody(path, "application/json", JSON.stringify(body))
   const sendWriteBody = (path: string, type: string, body: BodyInit) =>
     formStale
