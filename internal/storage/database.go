@@ -67,9 +67,15 @@ func ParseDatabase(s, internal string) (Database, error) {
 var windowsDrive = regexp.MustCompile(`^/[A-Za-z]:/`)
 
 // MaskDatabase は、接続文字列 s のパスワード（利用者情報・password・クライアントの鍵の sslpassword）を伏せた物（ログ・誤り・画面に出すとき）。
-// pgx は # も値の一部として読むので、フラグメントに分けない
+// pgx は # を値の一部として、/ より前の @ までの ? を利用者情報として読むので、url.Parse がそこで分けないように書き換えてから読む
 func MaskDatabase(s string) string {
-	u, err := url.Parse(strings.ReplaceAll(s, "#", "%23"))
+	s = strings.ReplaceAll(s, "#", "%23")
+	if scheme, rest, ok := strings.Cut(s, "://"); ok {
+		if i := strings.IndexAny(rest, "@/"); i >= 0 && rest[i] == '@' {
+			s = scheme + "://" + strings.ReplaceAll(rest[:i], "?", "%3F") + rest[i:]
+		}
+	}
+	u, err := url.Parse(s)
 	if err != nil {
 		return "(a connection string that cannot be read)"
 	}

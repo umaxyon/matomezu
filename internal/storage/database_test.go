@@ -49,6 +49,9 @@ func TestMaskDatabase(t *testing.T) {
 		"postgres://u@db/m?sslpass%77ord=secret":                      "postgres://u@db/m?sslpass%77ord=****",
 		"postgres://u@db/m?password=a;secret":                         "postgres://u@db/m?password=****",
 		"postgres://u@db/m?password=a%zzsecret":                       "postgres://u@db/m?password=****",
+		"postgres://u:12?secret@db/m":                                 "postgres://u:****@db/m",
+		"postgres://u@db/m?application_name=a@b":                      "postgres://u@db/m?application_name=a@b",
+		"postgres://db/m?application_name=a@b&password=secret":        "postgres://db/m?application_name=a@b&password=****",
 		"postgres://u@db/m?sslpassword=a#secret":                      "postgres://u@db/m?sslpassword=****",
 	} {
 		if got := MaskDatabase(in); got != want {
