@@ -95,6 +95,7 @@ export const DE_WORKFLOW = {
   "@matomezu/workflow:On": "Ein",
   "@matomezu/workflow:Off": "Aus",
   "@matomezu/workflow:Workflow": "Workflow",
+  "@matomezu/workflow:Read the workflow": "Workflow lesen",
   "@matomezu/workflow:Workflow description": "Anweisungen für KI je Schritt",
   "@matomezu/workflow:Models": "Modelle",
   "@matomezu/workflow:Save workflow": "Workflow speichern",

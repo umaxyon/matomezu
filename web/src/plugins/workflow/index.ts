@@ -39,13 +39,13 @@ declare module "../../core/catalog" {
     "@matomezu/workflow:failure": typeof FAILURE
   }
   interface ActionTable {
-    "@matomezu/workflow:send": typeof SEND
-    "@matomezu/workflow:receive": typeof RECEIVE
-    "@matomezu/workflow:undelivered": typeof UNDELIVERED
-    "@matomezu/workflow:import": typeof IMPORT
-    "@matomezu/workflow:copy": typeof COPY
-    "@matomezu/workflow:read": typeof READ
-    "@matomezu/workflow:save": typeof SAVE
+    "@matomezu/workflow:workflow-send": typeof SEND
+    "@matomezu/workflow:workflow-receive": typeof RECEIVE
+    "@matomezu/workflow:workflow-undelivered": typeof UNDELIVERED
+    "@matomezu/workflow:workflow-import": typeof IMPORT
+    "@matomezu/workflow:workflow-copy": typeof COPY
+    "@matomezu/workflow:workflow-read": typeof READ
+    "@matomezu/workflow:workflow-save": typeof SAVE
   }
   interface PluginStateTable {
     "@matomezu/workflow:edits": typeof EDITS

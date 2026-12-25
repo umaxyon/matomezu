@@ -22,6 +22,7 @@ export const ES_BOX = {
   "@matomezu/box:{n} px": "{n} px",
   "@matomezu/box:Theme": "Tema",
   "@matomezu/box:Vertical position": "Posición vertical",
+  "@matomezu/box:Set vertical position of blocks": "Definir la posición vertical de los bloques",
   "@matomezu/box:Top": "Arriba",
   "@matomezu/box:Middle": "Centro",
   "@matomezu/box:Bottom": "Abajo",

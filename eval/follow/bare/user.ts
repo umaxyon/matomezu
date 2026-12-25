@@ -64,7 +64,7 @@ export class BareUser extends User {
     await this.prepare(project)
     const data = await this.data()
     this.lanes = data.records["@matomezu/taskboard:project"][this.project].lanes
-    const save = (change: object) => this.act("@matomezu/workflow:save", { project: this.project, change })
+    const save = (change: object) => this.act("@matomezu/workflow:workflow-save", { project: this.project, change })
     await save({ kind: "git", git: merge ? "merge" : "none" })
     await save({ kind: "scene", scene: "review", review: timing ?? (review ? "before" : "never"), on: timing ? timing !== "never" : review, text: null })
     if (merge) {
@@ -78,13 +78,13 @@ export class BareUser extends User {
     for (const [scene, text] of Object.entries(texts)) {
       const change = { kind: "scene", scene, on: true, text,
         ...(scene === "branch" ? { git: "merge" } : scene === "review" ? { review: "before" } : {}) }
-      await this.act("@matomezu/workflow:save", { project: this.project, change })
+      await this.act("@matomezu/workflow:workflow-save", { project: this.project, change })
     }
   }
 
   async submitOnly() {
     await this.addTester()
-    const save = (change: object) => this.act("@matomezu/workflow:save", { project: this.project, change })
+    const save = (change: object) => this.act("@matomezu/workflow:workflow-save", { project: this.project, change })
     await save({ kind: "git", git: "pr" })
     await save({ kind: "scene", scene: "complete", git: "pr", prOnly: true, text: null, on: true })
     await save({ kind: "scene", scene: "deliver", git: "pr", on: true,
@@ -122,7 +122,7 @@ export class BareUser extends User {
     const change = key === "build"
       ? { kind: "scene", scene: key, target: { program, model }, on, text: "Include the exact word MAPLE766 in your completion report." }
       : { kind: "guard", guard: key, on }
-    await this.act("@matomezu/workflow:save", { project: this.project, change })
+    await this.act("@matomezu/workflow:workflow-save", { project: this.project, change })
   }
 
   async raw(): Promise<Any> {

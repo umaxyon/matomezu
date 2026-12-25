@@ -208,7 +208,7 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:project-remove": typeof PROJECT_REMOVE
     "@matomezu/taskboard:story-add": typeof STORY_ADD
     "@matomezu/taskboard:story-update": typeof STORY_UPDATE
-    "@matomezu/taskboard:story-prompt": typeof STORY_PROMPT
+    "@matomezu/taskboard:story-prompt-write": typeof STORY_PROMPT
     "@matomezu/taskboard:story-close": typeof STORY_CLOSE
     "@matomezu/taskboard:story-reopen": typeof STORY_REOPEN
     "@matomezu/taskboard:story-remove": typeof STORY_REMOVE

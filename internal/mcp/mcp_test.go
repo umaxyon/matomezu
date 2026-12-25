@@ -665,8 +665,8 @@ func TestAPageOverTheLimitIsRefusedWithHowToNarrowIt(t *testing.T) {
 func TestSearchAnswersOneLinePerMatch(t *testing.T) {
 	api := &fakeAPI{}
 	got := talk(t, api,
-		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search","arguments":{"terms":["a b","c"],"kinds":[{"kind":"k","where":{"lane":"todo"}}],"limit":2,"offset":1,"unlisted":"hide"}}}`,
-		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"search","arguments":{"terms":[]}}}`,
+		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search","arguments":{"query":["a b","c"],"kinds":[{"kind":"k","where":{"lane":"todo"}}],"limit":2,"offset":1,"unlisted":"hide"}}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"search","arguments":{"query":[]}}}`,
 	)
 	want := "api/ai/search?kinds=%5B%7B%22kind%22%3A%22k%22%2C%22where%22%3A%7B%22lane%22%3A%22todo%22%7D%7D%5D&limit=2&offset=1&term=a+b&term=c&unlisted=hide"
 	if len(api.gets) != 1 || api.gets[0] != want {
@@ -677,7 +677,34 @@ func TestSearchAnswersOneLinePerMatch(t *testing.T) {
 		t.Fatalf("answer = %q", textOf(got[0]))
 	}
 	if r := got[1]["result"].(map[string]any); r["isError"] != false {
-		t.Fatalf("no terms = %v", got[1])
+		t.Fatalf("no words = %v", got[1])
+	}
+}
+
+// search の query は、文字なら空白で分け、並びならそのまま 1 語ずつ探す。言葉の数が合わなければ、常駐を呼ばずに断る
+func TestSearchTakesAStringOrAList(t *testing.T) {
+	const refused = "query takes 1 to 10 words (a string is split at spaces; give a list to keep a phrase as one word)"
+	for _, c := range []struct{ query, want, refusal string }{
+		{`"a b"`, "term=a&term=b", ""},
+		{`"a\u3000b"`, "term=a&term=b", ""},
+		{`["a b"]`, "term=a+b", ""},
+		{`"[\"a b\"]"`, "term=a+b", ""},
+		{`"  "`, "", refused},
+		{`"[]"`, "", refused},
+		{`"1 2 3 4 5 6 7 8 9 10 11"`, "", refused},
+		{`["1","2","3","4","5","6","7","8","9","10","11"]`, "", "query must have at most 10 items"},
+	} {
+		api := &fakeAPI{}
+		got := talk(t, api, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search","arguments":{"query":`+c.query+`}}}`)
+		if c.refusal != "" {
+			if len(api.gets) != 0 || !strings.Contains(textOf(got[0]), c.refusal) {
+				t.Errorf("%s: gets = %v, answer = %q", c.query, api.gets, textOf(got[0]))
+			}
+			continue
+		}
+		if len(api.gets) != 1 || api.gets[0] != "api/ai/search?"+c.want {
+			t.Errorf("%s: gets = %v", c.query, api.gets)
+		}
 	}
 }
 

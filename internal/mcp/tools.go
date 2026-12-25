@@ -243,16 +243,19 @@ var tools = []tool{
 		"Find records by words in their text (such as the tickets of the task board). It answers total, how many records match, and one line per match (best first; a match in a title comes before one in a body): the kind, the id, the record's one-line brief and the part around the words found (→ kind id follows when the record belongs to another record). " +
 			"Some kinds leave some of their records out (each says what in the subjects of actions, as unlisted): they are not found by default, and the answer says how many it left out (unlisted); unlisted: include finds them too, only finds just them. " +
 			"It finds words only. For questions about the whole (a list, a state, everything except the done ones), read the list with read_records, do not search. " +
-			"terms are OR: a record matching any of them is found; think of the other ways to say it (synonyms, other spellings, shorter stems) and give them all in one call. " +
+			"The words of query are OR: a record matching any of them is found; think of the other ways to say it (synonyms, other spellings, shorter stems) and give them all in one call. " +
 			"When the line you get is enough, do not open the record; only when it is not, read it in full with read_records (kind, id). " +
 			"Words of 1 or 2 characters can be searched too, but they are slow and match a lot, so avoid them. " +
 			"Past the limit, the answer says how many more there are and the offset to go on with.",
 		map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"terms": map[string]any{
-					"type": "array", "items": map[string]any{"type": "string", "minLength": 1}, "minItems": 1, "maxItems": 10,
-					"description": "The words to find (OR). Case does not matter.",
+				"query": map[string]any{
+					"anyOf": []any{
+						map[string]any{"type": "string", "minLength": 1},
+						map[string]any{"type": "array", "items": map[string]any{"type": "string", "minLength": 1}, "minItems": 1, "maxItems": searchWordsMax},
+					},
+					"description": "The words to find (OR), at most 10. A string is split at spaces into words; give a list to find a phrase with spaces as one word. Case does not matter.",
 				},
 				"kinds": map[string]any{
 					"type": "array", "minItems": 1,
@@ -271,10 +274,10 @@ var tools = []tool{
 				"limit":    map[string]any{"type": "integer", "minimum": 1, "maximum": 50, "description": "How many matches to answer (20 without it)."},
 				"offset":   map[string]any{"type": "integer", "minimum": 0, "description": "Skip this many matches (to go on after the limit)."},
 			},
-			"required":             []string{"terms"},
+			"required":             []string{"query"},
 			"additionalProperties": false,
 		},
-		reading(searchTool, nil),
+		search,
 		true,
 	},
 	{
@@ -580,15 +583,37 @@ func refusalText(reason, detail string) string {
 	}
 }
 
-// searchTool は search の呼び出し: 常駐の答え（JSON）を、横断検索の当たり 1 つを 1 行の文にする。先頭に総数、上限で切れたら残りの数と続きの offset
-func searchTool(api caller, args map[string]any) (json.RawMessage, error) {
-	q := url.Values{}
-	terms, _ := args["terms"].([]any)
-	for _, v := range terms {
-		if t, ok := v.(string); ok {
-			q.Add("term", t)
-		}
+// searchWordsMax は、search の query が受ける言葉の数の上限（常駐の横断検索の上限と同じ）
+const searchWordsMax = 10
+
+// searchWords は、search の query（文字か、文字の並び）の言葉。文字は空白で分け、並びを JSON の文字にした物は並びとして読む
+// （分けると、かぎ括弧の付いた字を探して 0 件と答え、AI が「無い」と読み違える）
+func searchWords(query any) []string {
+	text, ok := query.(string)
+	if !ok {
+		return strs(query)
 	}
+	var list []string
+	if json.Unmarshal([]byte(text), &list) == nil {
+		return list
+	}
+	return strings.Fields(text)
+}
+
+// search は search の呼び出し。分けた言葉の数が合わなければ、常駐を呼ばずに断る
+func search(c *conn, args map[string]any) (string, bool) {
+	words := searchWords(args["query"])
+	if len(words) == 0 || len(words) > searchWordsMax {
+		return fmt.Sprintf("query takes 1 to %d words (a string is split at spaces; give a list to keep a phrase as one word)", searchWordsMax), false
+	}
+	return reading(func(api caller, args map[string]any) (json.RawMessage, error) {
+		return searchTool(api, words, args)
+	}, nil)(c, args)
+}
+
+// searchTool は言葉 words で横断検索をする: 常駐の答え（JSON）を、横断検索の当たり 1 つを 1 行の文にする。先頭に総数、上限で切れたら残りの数と続きの offset
+func searchTool(api caller, words []string, args map[string]any) (json.RawMessage, error) {
+	q := url.Values{"term": words}
 	if kinds, ok := args["kinds"].([]any); ok && len(kinds) > 0 {
 		b, err := json.Marshal(kinds)
 		if err != nil {
