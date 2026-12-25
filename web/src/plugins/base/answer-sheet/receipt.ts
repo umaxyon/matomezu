@@ -4,7 +4,6 @@
 import { z } from "zod"
 import { findBinder, NO_BINDER, pagesIn } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
-import { copyToMigrate } from "../../../core/def/migrate"
 import { fail } from "../../../core/errors"
 import { idInText } from "../../../core/id-in-text"
 import type { ItemPage } from "../../../core/placed"
@@ -54,7 +53,6 @@ function answersMoved(
     const steps = type?.answer?.migrate
     if (!type || !steps) return
     const written = (page.defVersions as Readonly<Record<string, number>> | undefined)?.[type.id] ?? 1
-    out[page.id] = copyToMigrate(out[page.id])
     for (let v = written; v < (type.version ?? 1); v++) {
       const step = steps[v]
       if (step) out[page.id] = step(out[page.id])
