@@ -72,11 +72,35 @@ test("定義より新しい版の写しと、移し替えが投げた写しは�
   })
   expect(done.migrated.map(m => m.id)).toEqual(["h2"])
   const pages = (done.migrated[0]!.record as { pages: unknown[] }).pages
-  expect(pages[0]).toBe(newer)
+  expect(pages[0]).toEqual(newer)
   expect(done.warnings.map(w => [w.code, w.params?.id, w.params?.pages])).toEqual([
     ["W043", "h1", "2"],
     ["W043", "h2", "1"],
   ])
+})
+
+test("pageCopies の with が受けたレコードを書き換えて投げても、元のレコードは変わらない", () => {
+  const catalog = catalogOf()
+  const inPlace = {
+    ...catalog.subjects.get(HOLDER)!,
+    pageCopies: {
+      of: (r: { pages: unknown[] }) => r.pages,
+      with: (r: { pages: { items: unknown[] }[] }) => {
+        r.pages[0]!.items.length = 0
+        throw new Error("boom")
+      },
+    },
+  }
+  const saved = { id: "h1", pages: [pageWith("p1", 1)] }
+  const before = JSON.stringify(saved)
+  const done = matchPageCopies(
+    { ...catalog, subjects: new Map(catalog.subjects).set(HOLDER, inPlace as never) },
+    HOLDER,
+    { h1: saved },
+  )
+  expect(done.migrated).toEqual([])
+  expect(done.warnings.map(w => w.code)).toEqual(["W043"])
+  expect(JSON.stringify(saved)).toBe(before)
 })
 
 test("pageCopies を書かない種類と、形に合わないレコードには何もしない", () => {
