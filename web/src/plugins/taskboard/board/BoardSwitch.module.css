@@ -4,13 +4,14 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
+  max-width: 100%;
   font-size: 12px;
   font-weight: 600;
   line-height: 16px;
   white-space: nowrap;
 }
 .badge {
-  min-width: 0;
+  flex: none;
   padding: 1px 10px;
   border: none;
   border-radius: 999px;
@@ -35,4 +36,8 @@ button.badge:disabled {
 button.badge:focus-visible {
   outline: 2px solid var(--skin-focus, var(--skin-accent));
   outline-offset: 1px;
+}
+.badge[data-story-name] {
+  flex: 0 1 auto;
+  min-width: 0;
 }
