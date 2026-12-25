@@ -213,11 +213,36 @@ func TestVariableImportsFromAFolder(t *testing.T) {
 	}
 }
 
+func TestShowsWhereAVariableImportIs(t *testing.T) {
+	_, dir := outsideProject(t, map[string]string{"index.ts": "\nexport default (n: string) => import(`../none/${n}`)"})
+	if _, err := Build(dir, modules); err == nil || !strings.Contains(err.Error(), "index.ts:2:") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
 func TestShowsASyntaxErrorOnce(t *testing.T) {
 	_, dir := outsideProject(t, map[string]string{"index.ts": "export default (("})
 	_, err := Build(dir, modules)
 	if err == nil || strings.Count(err.Error(), "Unexpected end of file") != 1 || !strings.Contains(err.Error(), "index.ts:1:") {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// esbuild は、拡張子の無いファイルもコードとして読む
+func TestVariableImportsInAFileWithoutAnExtension(t *testing.T) {
+	_, dir := outsideProject(t, map[string]string{
+		"index.ts": `import s from "./code"; export default { s }`,
+		"code":     `const n = String(1); export default () => require("../none/" + n)`,
+	})
+	refusesOutside(t, dir)
+}
+
+// .. でない点は、いくつ在っても断らない
+func TestManyDotsAreFine(t *testing.T) {
+	text := "export const all = [" + strings.Repeat(`"Loading...", "./a", "x.",`+"\n", maxUps) + "]\nexport default (n: string) => import(`./a/${n}.ts`)"
+	_, dir := outsideProject(t, map[string]string{"index.ts": text, "a/b.ts": "export default 1"})
+	if _, err := Build(dir, modules); err != nil {
+		t.Fatal(err)
 	}
 }
 
