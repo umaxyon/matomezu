@@ -6,7 +6,9 @@ import { unitCmd } from "../../scripts/merge-queue"
 import {
   bunComplete,
   bunFailures,
+  goCut,
   goFailures,
+  identify,
   lintFailures,
   playwrightFailures,
   typecheckFailures,
@@ -92,6 +94,29 @@ test("playwright の json の報告から、落ちたテストをファイルと
     { step: "e2e", where: "library.spec.ts:220", title: "書庫 > 並べ替え" },
   ])
   expect(playwrightFailures("")).toEqual([])
+})
+
+test("go の、終わりまで流れずに落ちたパッケージ（panic・ビルドの落ち）だけを読む", () => {
+  const ev = (e: object) => JSON.stringify(e)
+  const out = [
+    ev({ Action: "fail", Package: "m/ended", Test: "TestA" }),
+    ev({ Action: "output", Package: "m/ended", Output: "FAIL\n" }),
+    ev({ Action: "output", Package: "m/ended", Output: "FAIL\tm/ended\t0.004s\n" }),
+    ev({ Action: "fail", Package: "m/ended" }),
+    ev({ Action: "fail", Package: "m/panics", Test: "TestA" }),
+    ev({ Action: "output", Package: "m/panics", Output: "FAIL\tm/panics\t0.005s\n" }),
+    ev({ Action: "fail", Package: "m/panics" }),
+    ev({ Action: "output", Package: "m/broken", Output: "FAIL\tm/broken [build failed]\n" }),
+    ev({ Action: "fail", Package: "m/broken" }),
+  ].join("\n")
+  expect(goCut(out)).toEqual(["m/panics", "m/broken"])
+})
+
+test("落ちたテストの見分けは、e2e の行を持たず、describe の違う同じ題を分ける", () => {
+  const at = (line: number, title: string) => identify({ step: "e2e", where: `a.spec.ts:${line}`, title })
+  expect(at(322, "書庫 > 並べ替え")).toBe(at(341, "書庫 > 並べ替え"))
+  expect(at(322, "書庫 > 並べ替え")).not.toBe(at(322, "棚 > 並べ替え"))
+  expect(identify({ step: "go", where: "m/a", title: "TestX" })).toBe("go: m/a TestX")
 })
 
 test("lint と typecheck の誤りは、ファイルと誤りの文で読み、行は持たない（同じ物は 1 つ）", () => {
