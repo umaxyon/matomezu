@@ -35,12 +35,14 @@ import { useHostRows } from "./useHostRows"
 // 行のアバターの大きさ（上の参加者リストの鳥と同じ。px）
 const AVATAR_SIZE = 22
 
-export function OtherHosts({ picked }: { picked: { kind: string; id: string } | typeof NO_STATE }) {
+type HostProps = { peopleHidden: boolean; picked: { kind: string; id: string } | typeof NO_STATE }
+
+export function OtherHosts(props: HostProps) {
   const on = useSettings().values[CONNECT_HOSTS.id] === true
-  return on ? <Section picked={picked} /> : null
+  return on ? <Section {...props} /> : null
 }
 
-function Section({ picked }: { picked: { kind: string; id: string } | typeof NO_STATE }) {
+function Section({ picked, peopleHidden }: HostProps) {
   const t = useMessages(kit)
   const ask = useAskHosts()
   const { openDialog } = useActions()
@@ -58,7 +60,7 @@ function Section({ picked }: { picked: { kind: string; id: string } | typeof NO_
     void ask({ kind: "check" }).catch(() => {})
   }, [ask])
   return (
-    <Panel className={styles.section}>
+    <Panel inert={peopleHidden} data-participants="" className={styles.section}>
       <Band spread>
         <h2 className={styles.heading}>{t("Other hosts")}</h2>
         <span className={styles.tools}>
