@@ -10,6 +10,7 @@ import type { OpenedPlace } from "../../../store/dialogs"
 import { anchorKey } from "../utils/anchors"
 import { FLOATING_ATTR } from "../utils/floating"
 import { type ScreenRect, screenRect } from "../utils/iframes"
+import type { ScreenBox } from "../utils/screen-box"
 import { stageElement } from "../utils/stage-element"
 import { ANCHOR_ATTR, type Anchors, type HeldRegion, NOT_IN_BOX_ATTR, REGION_ATTR } from "./anchor-table"
 import type { HeldText } from "./anchor-text"
@@ -22,7 +23,6 @@ import {
   type RangePlace,
   type RegionMeasure,
   rangeOfBox,
-  type ScreenBox,
   type ScreenNamed,
 } from "./bird-range"
 import type { Gathered } from "./gathered-table"
@@ -215,7 +215,7 @@ export function viewOf(ctx: StandContext): Element | null {
   return ctx.place.stage !== NO_STAGE ? stageElement(ctx.place.stage) : null
 }
 
-// 測ったアンカー: 要素をまとめて囲む四角（rect）と、要素を囲む Revealable の見える所（clip。lost は、中の並びごと外へ出たときの並びの四角。測らないか、囲む物が無ければ null）と、形の点（path。layer の左上から。形が無ければ null）と、
+// 測ったアンカー: 要素をまとめて囲む四角（rect）と、要素を囲む Revealable と、鳥レンジを持つ画面区画の見える所（clip。lost は、中の並びごと外へ出たときの並びの四角。測らないか、囲む物が無ければ null）と、形の点（path。layer の左上から。形が無ければ null）と、
 // layer（スタンドを置ける範囲）の大きさ（area。アンカーが動かずに範囲の幅だけが変わっても、置き直すため）
 export interface Measured {
   rect: Rect
@@ -252,7 +252,8 @@ const overshoot = (at: number, size: number, from: number, room: number): number
   at < from || size > room ? at - from : Math.max(0, at + size - (from + room))
 
 // 物を描いた所 places（描かれていない物は undefined）の箱をまとめて囲む四角（layer の左上から。どれも無ければ null）。
-// outer を渡せば、囲む要素を囲む Revealable（outer の内側だけ。中の物の見え方を自分で変える物）の四角を重ねて、物ごとの見える所をまとめた物も測る
+// outer を渡せば、囲む要素を囲む Revealable（outer の内側だけ。中の物の見え方を自分で変える物）と、鳥レンジを持つ画面区画の四角を重ねて、物ごとの見える所をまとめた物も測る。
+// 見えるように送れる物だけを数え、ほかのはみ出しの切りは見ない（切りを全部重ねた見える所は、seen-box の seenBoxIn が答える）
 // （どの物も、広さを無くして畳んだ並びの中なら null）
 export function measureIn(
   layer: Element,

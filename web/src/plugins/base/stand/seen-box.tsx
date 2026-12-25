@@ -1,23 +1,10 @@
 // 要素の見えている所: ビューの中で要素を囲む、はみ出しを切る要素（overflow が visible でない物。中のスクロールで隠れた所など）と
 // Revealable の重なり。inert の中の物（重なった下に隠れたペインなど）は見えない。
-// 鳥ツールで囲んだ所の物と字を拾うとき、隠れた物を拾わないために使う
-import type { ScreenBox } from "./bird-range"
+// 物が今の画面で切られずに見える所を答え、隠れた物を拾わない・開いた物を切られない所に収めるのに使う。
+// 送れば見せられる物の立てる所と縁の向きは、anchor-find の measureIn が答える
+import { innerBoxOf } from "../utils/inner-box"
+import { hasArea, overlapOf, type ScreenBox } from "../utils/screen-box"
 import { revealablesAround } from "./revealable"
-
-const overlap = (a: ScreenBox, b: ScreenBox): ScreenBox => ({
-  left: Math.max(a.left, b.left),
-  top: Math.max(a.top, b.top),
-  right: Math.min(a.right, b.right),
-  bottom: Math.min(a.bottom, b.bottom),
-})
-
-// 要素 at の中の箱（枠とスクロールバーを除いた所）の画面の位置
-function innerBoxOf(at: Element): ScreenBox {
-  const r = at.getBoundingClientRect()
-  const left = r.left + at.clientLeft
-  const top = r.top + at.clientTop
-  return { left, top, right: left + at.clientWidth, bottom: top + at.clientHeight }
-}
 
 // 位置 position の要素の位置を決める箱（containing block）に、要素 at がなるか（at の style s）
 function holdsPositioned(position: string, s: CSSStyleDeclaration): boolean {
@@ -44,17 +31,16 @@ export function seenBoxIn(
   if (el.closest("[inert]") !== null) return null
   let seen: ScreenBox = within ?? { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity }
   const self = getComputedStyle(el)
-  if (own && clips(el, self)) seen = overlap(seen, innerBoxOf(el))
+  if (own && clips(el, self)) seen = overlapOf(seen, innerBoxOf(el))
   let position = self.position
   for (let at = el.parentElement; at && at !== view && view.contains(at); at = at.parentElement) {
     const s = getComputedStyle(at)
     if ((position === "absolute" || position === "fixed") && !holdsPositioned(position, s)) continue
-    if (clips(at, s)) seen = overlap(seen, innerBoxOf(at))
+    if (clips(at, s)) seen = overlapOf(seen, innerBoxOf(at))
     position = s.position
   }
   for (const at of revealablesAround(el, view)) {
-    const r = at.getBoundingClientRect()
-    seen = overlap(seen, { left: r.left, top: r.top, right: r.right, bottom: r.bottom })
+    seen = overlapOf(seen, at.getBoundingClientRect())
   }
-  return seen.left < seen.right && seen.top < seen.bottom ? seen : null
+  return hasArea(seen) ? seen : null
 }

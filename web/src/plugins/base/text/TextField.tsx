@@ -19,7 +19,8 @@ import {
 } from "react"
 import { createPortal } from "react-dom"
 import { layerOf } from "../utils/layer"
-import { type Clip, clipOf } from "../utils/scroll-clip"
+import type { ScreenBox } from "../utils/screen-box"
+import { clipOf } from "../utils/scroll-clip"
 import { bindAssistArea } from "../utils/text-assist-area"
 import { useTextAssist } from "./assist"
 import { bindTextTarget, newTextTargetKey, type TextTarget } from "./focus"
@@ -169,7 +170,7 @@ type Place = ReturnType<typeof placeOf> & { shown: boolean }
 const samePlace = (a: Place, b: Place) => a.right === b.right && a.top === b.top && a.shown === b.shown
 
 // 置く所 p の、幅 width のボタンの並びが、見える範囲 clip に収まるか（はみ出す並びは見せない）
-const fitsIn = (clip: Clip, p: ReturnType<typeof placeOf>, width: number) =>
+const fitsIn = (clip: ScreenBox, p: ReturnType<typeof placeOf>, width: number) =>
   p.right - width >= clip.left - 0.5 &&
   p.right <= clip.right + 0.5 &&
   p.top >= clip.top - 0.5 &&
