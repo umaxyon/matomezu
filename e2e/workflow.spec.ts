@@ -121,7 +121,8 @@ test("利用者がプロジェクトを作ると Git の選択が開き、キャ
   ])
 })
 
-for (const width of [1600, 940]) {
+// 左列のある通常幅と、左列を畳んだ状態で中身が 900px 以上・未満になる幅。
+for (const width of [1600, 940, 820]) {
   test(`幅 ${width} のプロジェクト枠で共通の場面をシートの上に見せ、未保存の移動を確認する`, async ({ page }) => {
     await page.setViewportSize({ width, height: 720 })
     const { button, board } = await openWorkflow(page)
@@ -140,7 +141,7 @@ for (const width of [1600, 940]) {
       .toBe(true)
     const first = await button("チケットを受けた").boundingBox()
     const second = await button("利用者に尋ねる").boundingBox()
-    expect(first?.x === second?.x).toBe(width === 940)
+    expect(first?.x === second?.x).toBe(width === 820)
     await sheet.getByRole("textbox").fill("下書き")
     await board.getByRole("button", { name: "ストーリーマップ", exact: true }).click()
     await expect(sheet.getByText("変更を破棄しますか？")).toBeVisible()
