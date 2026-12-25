@@ -258,6 +258,9 @@ test.describe("ホイールでページをめくる", () => {
     const box = (await stage.boundingBox())!
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
 
+    // 負荷で連続した回しの間が開かないように、別の回しを始めるときだけ時計を進める
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+
     // 横の回しでは移らない
     await page.mouse.wheel(120, 0)
     await expect(pages.nth(0).locator("button")).toHaveAttribute("aria-current", "page")
