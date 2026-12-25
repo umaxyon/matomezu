@@ -12,6 +12,7 @@ export interface CurveDraw {
 export interface CurvePointPick {
   item: string
   index: number
+  count: number
 }
 
 export const CURVE_DRAW = kit.definePluginStateOf<CurveDraw>()({ id: "curve-draw", scope: "stage" })

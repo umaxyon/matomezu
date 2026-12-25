@@ -422,7 +422,8 @@ export const SLIDE_DELETE = kit.defineCommand({
       const shape = sizedShapes(ctx.catalog, slideOf(ctx.editedPage)).find(s => s.id === pick.item)
       if (shape?.item === CURVE.id) {
         const props = shapeProps(shape)
-        const points = removedCurvePoint(curvePointsOf(props), pick.index)
+        const held = curvePointsOf(props)
+        const points = pick.count === held.length ? removedCurvePoint(held, pick.index) : null
         if (points) {
           const fitted = refittedCurve(rectOf(shape), rotationOf(shape), points, curveJoinOf(props), MIN_SIZE)
           const rect = roundRect(fitted.rect)
@@ -451,7 +452,11 @@ export const SLIDE_DELETE = kit.defineCommand({
 export const SLIDE_CURVE_FINISH = kit.defineCommand({
   id: "slide-curve-finish",
   performs: [PLACE],
-  permissionScope: "edited-page",
+  permissionScope: ctx => {
+    const draw = ctx.pluginState(CURVE_DRAW)
+    if (draw !== NO_STATE) return { page: draw.page }
+    return hasEditedPage(ctx) ? { page: ctx.editedPage.id } : {}
+  },
   title: "Finish curve",
   run: (ctx, a) => {
     const draw = ctx.pluginState(CURVE_DRAW)
@@ -461,10 +466,6 @@ export const SLIDE_CURVE_FINISH = kit.defineCommand({
       return
     }
     a.resetPluginState(CURVE_DRAW)
-    if (!hasEditedPage(ctx)) {
-      if (placingCurve) a.stopPlacing()
-      return
-    }
     const placed = placedCurve(draw.points, draw.join)
     if (!placed) {
       if (placingCurve) a.stopPlacing()
@@ -483,10 +484,12 @@ export const SLIDE_CURVE_FINISH = kit.defineCommand({
     )
     if (!done.ok) {
       a.updatePluginState(CURVE_DRAW, () => draw)
+      a.showToast({ kind: "warn", message: kit.message("Cannot place here") })
       return
     }
     if (placingCurve) a.stopPlacing()
-    if (done.result !== SENT_TO_HOST && ctx.editedPage.id === draw.page) a.select([done.result.item])
+    if (done.result !== SENT_TO_HOST && hasEditedPage(ctx) && ctx.editedPage.id === draw.page)
+      a.select([done.result.item])
   },
   when: ctx => ctx.pluginState(CURVE_DRAW) !== NO_STATE,
 })
