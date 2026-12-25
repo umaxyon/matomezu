@@ -55,7 +55,7 @@ describe("版を合わせて読む", () => {
     expect(saved.items?.[0]).toHaveProperty("props.legacy", 1) // 残したデータには手を付けない
   })
 
-  test("アイテムの migrate もページのタイプの migrate も、受けたデータを書き換えて、元のページは変わらない（読めない物になるときも）", () => {
+  test("アイテムの migrate もページのタイプの migrate も、受けたデータを書き換えても、元のページは変わらない（読めない物になるときも）", () => {
     const { catalog } = catalogV2()
     const dropInPlace = (d: unknown) => {
       delete (d as { props: Record<string, unknown> }).props.legacy

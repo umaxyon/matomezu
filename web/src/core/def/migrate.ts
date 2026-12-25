@@ -13,7 +13,7 @@ export interface Versioned {
   readonly migrate?: Migrations
 }
 
-// migrate の関数に渡す、データ data の写し（関数が受けた物を書き換えても、元のデータが変わらないように）。
+// migrate の関数と、種類の pageCopies.with に渡す、データ data の写し（関数が受けた物を書き換えても、元のデータが変わらないように）。
 // 残すデータは JSON なので JSON を通して写す（常駐のエンジン（goja）に structuredClone は無い）
 export const copyToMigrate = (data: unknown): unknown =>
   data === undefined ? undefined : JSON.parse(JSON.stringify(data))
