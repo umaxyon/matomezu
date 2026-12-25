@@ -474,8 +474,13 @@ func antigravityHookInput(in agyprogram.Input) hookInput {
 // メモリにだけ持ち、起動し直すと忘れるので、ターンの頭では変わっていなくても知らせる）。ターンの頭の呼び出しなら、待つアノテーションの文を添えてターンの始まりを知らせ、
 // 常駐が AI に渡す文を会話に足す答えを返す（サブエージェントの会話のターンは、利用者が話しかけたのでないので知らせない）。
 // 自動・手動のコンパクト（transcript の新規 CHECKPOINT）を検知したら、参加を伝える文を渡し直す（ターンの途中の自動コンパクトも次のモデル呼び出しで拾う）。
-// 編集の直後に書き留めた worktree 重複通知があれば、どの呼び出しでも（サブエージェントの会話でも）会話に足す
+// 編集の直後に書き留めた worktree 重複通知があれば、どの呼び出しでも（サブエージェントの会話でも）会話に足す。
+// 会話のコンパクトのコマンドのターンは、利用者が話しかけたのでないので知らせず、文も足さない（足しても要約に紛れる。待つ文は次のターンで渡す）
 func (h agyHooks) prompt(in agyprogram.Input) []byte {
+	if !in.Subagent() && in.CompactTurnStart() {
+		h.input(in)
+		return agyprogram.Empty
+	}
 	held := agyprogram.TakeWorktreeNotice(in.ArtifactDirectoryPath)
 	if in.Subagent() {
 		return agyprogram.Inject(held)
