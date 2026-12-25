@@ -63,6 +63,7 @@ type Beacon struct {
 	self   Advert
 	addrs  []string
 	found  foundHosts
+	pace   answerPace
 	stop   context.CancelFunc
 	done   chan struct{}
 	close  sync.Once
@@ -172,8 +173,21 @@ func (b *Beacon) announce() {
 	time.AfterFunc(time.Second, b.answer)
 }
 
+// answerAsked は、予約した答えを出す。予約のあとに知らせを出していたら、間が空くまで延ばす。送る前に予約を外すので、送っている間に来た問いには、次の答えが出る
+func (b *Beacon) answerAsked() {
+	b.mu.Lock()
+	wait := b.pace.due(time.Now())
+	b.mu.Unlock()
+	if wait > 0 {
+		time.AfterFunc(wait, b.answerAsked)
+		return
+	}
+	b.answer()
+}
+
 func (b *Beacon) answer() {
 	b.mu.Lock()
+	b.pace.last = time.Now()
 	self, addrs := b.self, b.addrs
 	b.mu.Unlock()
 	if msg, err := buildAnswer(self, addrs, mdnsTTL); err == nil {
@@ -240,7 +254,13 @@ func (b *Beacon) handle(msg []byte, from string) {
 	}
 	if asked {
 		// 同じ問いに何台もが一斉に答えて混まないよう、20〜120 ms ずらす（RFC 6762 の 6）
-		time.AfterFunc(time.Duration(20+rand.IntN(100))*time.Millisecond, b.answer)
+		shift := time.Duration(20+rand.IntN(100)) * time.Millisecond
+		b.mu.Lock()
+		wait, book := b.pace.asked(time.Now(), shift)
+		b.mu.Unlock()
+		if book {
+			time.AfterFunc(wait, b.answerAsked)
+		}
 	}
 	b.mu.Lock()
 	selfID := b.self.HostID
@@ -261,6 +281,38 @@ func (b *Beacon) handle(msg []byte, from string) {
 			b.onChange(s, gone)
 		}
 	}
+}
+
+// answerEvery は、問いへの答えと、その前に出した知らせとの間（RFC 6762 の 6）
+const answerEvery = time.Second
+
+// answerPace は、問いに答える間の取り方。問いは LAN の誰でも出せるので、いくつ来ても、予約する答えは 1 つ、続けて出す間は answerEvery にする
+type answerPace struct {
+	booked bool      // 答えを予約してある（あとから来た問いにも、その答えで足りる）
+	last   time.Time // 最後に知らせを出した時
+}
+
+// asked は、now に問いを受けたとき、答えを予約するかと、出すまでの時間（ふだんは shift。前の知らせから answerEvery 経っていなければ、経つまで足す）
+func (p *answerPace) asked(now time.Time, shift time.Duration) (wait time.Duration, book bool) {
+	if p.booked {
+		return 0, false
+	}
+	p.booked = true
+	return shift + p.left(now), true
+}
+
+// due は、予約した答えを出す時（now）に、あとどれだけ待つか。0 なら予約を外し、now に出した事にする
+func (p *answerPace) due(now time.Time) time.Duration {
+	if wait := p.left(now); wait > 0 {
+		return wait
+	}
+	p.booked, p.last = false, now
+	return 0
+}
+
+// left は、前の知らせから answerEvery 経つまでの残り
+func (p *answerPace) left(now time.Time) time.Duration {
+	return max(0, p.last.Add(answerEvery).Sub(now))
 }
 
 // multicastInterfaces は、上がっていて、マルチキャストが出来て、IPv4 の番地を持つインターフェース（ループバックを除く）

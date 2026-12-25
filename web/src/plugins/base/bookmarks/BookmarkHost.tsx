@@ -11,6 +11,7 @@ import { allotBookmarks } from "./allot"
 import styles from "./Bookmarks.module.css"
 import { BOOKMARKS } from "./slots"
 import type { BookmarkTone } from "./tones"
+import { NO_ROOT_VALUE, useRootValue } from "./useRootValue"
 
 // しおり 1 つ。at は ISO 8601 の時点（同じウィジェットの中で古い物を先に並べる）。title は指したときの文と読み上げ。face は帯に描く絵（18px 四方）。
 // tone は帯の色の名前（無ければ accent。色 color を渡せばそちらを使い、ink はその上の文字の色）
@@ -102,6 +103,13 @@ function Placed({ table, widget }: { table: BookmarkTable; widget: string }) {
   )
 }
 
+// atEdge の間、しおりを窓の右端に寄せる（狭いコントロールセンターの帯のように、右端のボタンを避けなくてよい所が使う）
+export function useBookmarksAtEdge(atEdge: boolean): void {
+  useRootValue("--bookmark-right", atEdge ? "12px" : NO_ROOT_VALUE)
+}
+
+const BOOKMARK_STEP = 34 // しおり 1 つの幅（28px）と間（6px）
+
 // ぶら下げるしおり
 function Hanging({ table, order }: { table: BookmarkTable; order: readonly string[] }) {
   const t = useMessages(kit)
@@ -110,6 +118,9 @@ function Hanging({ table, order }: { table: BookmarkTable; order: readonly strin
     () => allotBookmarks(order, new Map([...entries].map(([w, s]) => [w, s.bookmarks]))),
     [order, entries],
   )
+  // 狭いコントロールセンターの帯は、しおりのぶん右端を空ける
+  const count = shown.length + (rest > 0 ? 1 : 0)
+  useRootValue("--bookmark-space", count === 0 ? NO_ROOT_VALUE : `${count * BOOKMARK_STEP}px`)
   if (shown.length === 0) return null
   const openRest = [...hidden, ...order].map(w => entries.get(w)?.openRest).find(f => f !== undefined)
   const more = t("{n} more", { n: rest })
