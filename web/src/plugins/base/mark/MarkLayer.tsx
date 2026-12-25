@@ -1,4 +1,4 @@
-// マークのレイヤー（ウィジェット mark-layer）: 開いているブックのマークと、描いている所のアンカーが名指すブック（ブックの外のバインダも）のマークを、付けた物の最後の 1 つのそばにスタンドで出す。
+// マークのレイヤー（ウィジェット mark-layer）: 開いているブックのマークと、描いている所のアンカーが名指すレコードとブック（ブックの外のバインダも）のマークと、描いている画面の画面レコードのマークを、付けた物の最後の 1 つのそばにスタンドで出す。
 // 鳥は送り先のワークルームの鳥と配色で、物の上の辺を歩く（送り先のワークルームの記録がまだ無ければ出さない）。乗せると送り先の名前を出す（飛んでくるのは、AI に伝えるスタンドで送り先を選んだとき。付けたマークの鳥は降りた所から歩く）。
 // 押すと「外す？」の小さな吹き出しを出し、「はい」で外す。出している間は、マークが指す物すべてに枠を重ねる（四角で囲んで付けた物も、どれを指すか分かる）。ポインタが離れるか、ほかを押すと隠す。ビジターの窓では外せないので、押しても何も出さない。
 // 動きを減らす設定（prefers-reduced-motion）では、鳥は降りた所で正面を向いたまま動かない。
@@ -8,6 +8,7 @@
 import { useMemo, useState } from "react"
 import type { Anchors, Annotation } from "../../../core/annotation"
 import type { BookOn } from "../../../core/book-annotation"
+import type { RecordOn } from "../../../core/record-annotation"
 import { useMessages } from "../../../ui/i18n"
 import type { Bird } from "../birds"
 import { BirdWalk, birdClass } from "../birds/BirdWalk"
@@ -18,26 +19,39 @@ import { useWorkrooms } from "../participant/hooks"
 import { Ask, useRemoveAsk } from "../stand/Ask"
 import { useAnchoredBooks } from "../stand/anchor-context"
 import { AnchorFocus, StandAt } from "../stand/anchors"
+import { useAnnotatedRecordsHere } from "../stand/annotated-records"
 import { lastAnchor } from "../utils/anchors"
 import {
   useAnnotationAllowed,
   useAnnotationsOf,
   useBookAnnotationsOf,
   usePerformOrToast,
+  useRecordAnnotationsOf,
 } from "../utils/annotation-hooks"
 import { MARK, MARK_REMOVE, type MarkProps } from "."
 
 export function MarkLayer() {
   const marks = useAnnotationsOf(MARK.id)
+  const records = useAnnotatedRecordsHere()
   const books = useAnchoredBooks()
   return (
     <>
       <Marks marks={marks} />
+      {records.map(r => (
+        <RecordMarks key={`${r.subject}\n${r.id}`} subject={r.subject} record={r.id} />
+      ))}
       {books.map(book => (
         <BookMarks key={book} book={book} />
       ))}
     </>
   )
+}
+
+// レコード record のマーク（そのレコードを名指したアンカーのそばに出す）
+function RecordMarks({ subject, record }: { subject: string; record: string }) {
+  const marks = useRecordAnnotationsOf(subject, record, MARK.id)
+  const to = useMemo(() => ({ subject, record }), [subject, record])
+  return <Marks marks={marks} to={to} />
 }
 
 // ブックかブックの外のバインダ book のマーク（それを名指したアンカーのそばに出す）
@@ -48,7 +62,7 @@ function BookMarks({ book }: { book: string }) {
 }
 
 // マーク marks（to はその宛先。無ければ描いているページ）
-function Marks({ marks, to }: { marks: readonly Annotation[]; to?: BookOn }) {
+function Marks({ marks, to }: { marks: readonly Annotation[]; to?: RecordOn | BookOn }) {
   const rooms = useWorkrooms()
   return marks.map(m => {
     const room = rooms.find(r => r.id === (m.props as MarkProps).workroom)
@@ -66,7 +80,7 @@ function MarkStand({
   id: string
   anchors: Readonly<Anchors>
   room: Workroom
-  to: BookOn | undefined
+  to: RecordOn | BookOn | undefined
 }) {
   const anchor = lastAnchor(anchors)
   const [asking, setAsking] = useState(false)
