@@ -25,6 +25,7 @@ import { useSampleLookPrepare } from "../examples/hooks"
 import { kit } from "../kit"
 import { useLandmarkRef } from "../landmark/landmarks"
 import { useAnchorsScroll, useScreenRootRegionRef } from "../stand/anchor-context"
+import { useRevealable } from "../stand/revealable"
 import { EmojiText } from "../text/EmojiText"
 import { TextField } from "../text/TextField"
 import { LIBRARY_NEW_LANDMARK } from "../usage-tour/page-tour-landmarks"
@@ -152,7 +153,19 @@ export function LibraryView({ className }: { className?: string } = {}) {
   )
   // ツアーがサンプルのフォルダの作例を指すときの準備（書庫の画面の根に結ぶ）
   const sampleLook = useSampleLookPrepare<HTMLDivElement>()
-  const screenRef = useMemo(() => joinRefs<HTMLDivElement>(screenRegion, sampleLook), [screenRegion, sampleLook])
+  const [held, setHeld] = useState<"tree" | "contents" | "create">()
+  const hold = useRevealable({
+    hold: el => {
+      if (el.closest("[data-folded]")) setHeld("create")
+      else if (el.closest("[data-library-contents]")) setHeld("contents")
+      else if (el.closest("[data-library-tree]")) setHeld("tree")
+      return () => setHeld(undefined)
+    },
+  })
+  const screenRef = useMemo(
+    () => joinRefs<HTMLDivElement>(screenRegion, sampleLook, hold),
+    [screenRegion, sampleLook, hold],
+  )
   // 開いているシステムフォルダの、中身の代わりに出すビュー（folder-view.tsx。無ければ NO_KIND_VIEW）
   const FolderView = useKindView(SYSTEM_FOLDER_VIEW, openedMark ?? NO_KIND)
   const path = useMatomezuState(useShallow(s => pathTo(s.folders, shownFolder, libraryShown)))
@@ -209,6 +222,8 @@ export function LibraryView({ className }: { className?: string } = {}) {
   const single = useSinglePane(root)
   const [contents, setContents] = useState(query !== undefined || opened !== HOME_ID)
   const [creating, setCreating] = useState(false)
+  const showContents = held ? held !== "tree" : contents
+  const showCreate = creating || held === "create"
   // 履歴やコマンドからフォルダを開いたときも中身を出す。木へ戻るだけなら選択を動かさない。
   const [lastPlace, setLastPlace] = useState({ opened, query, listed })
   if (opened !== lastPlace.opened || query !== lastPlace.query || listed !== lastPlace.listed) {
@@ -304,7 +319,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
       <div
         ref={root}
         className={styles.library}
-        data-single={single ? (contents ? "contents" : "tree") : undefined}
+        data-single={single ? (showContents ? "contents" : "tree") : undefined}
         data-key-scope={LIBRARY_SCOPE}
         tabIndex={-1}
         onPointerDown={onPointerDown}
@@ -316,7 +331,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
           } as CSSProperties
         }
       >
-        <div className={styles.left}>
+        <div data-library-tree inert={single && showContents} className={styles.left}>
           <search>
             <form
               id={searchForm}
@@ -380,7 +395,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
           className={styles.treeSplitter}
           data-tree-splitter
         />
-        <div className={styles.right}>
+        <div data-library-contents inert={single && !showContents} className={styles.right}>
           {single && (
             <div className={styles.back}>
               <ActionButton
@@ -426,11 +441,16 @@ export function LibraryView({ className }: { className?: string } = {}) {
               {showsTools && (
                 <div className={styles.tools}>
                   {single && (bookNew.shown || folderNew.shown || (pageInto !== undefined && pageNew.shown)) && (
-                    <ActionButton raised pressed={creating} onClick={() => setCreating(!creating)}>
+                    <ActionButton raised pressed={showCreate} onClick={() => setCreating(!creating)}>
                       {t("New item")} ⌄
                     </ActionButton>
                   )}
-                  <div className={styles.creates} ref={newLandmark} data-folded={single && !creating}>
+                  <div
+                    className={styles.creates}
+                    ref={newLandmark}
+                    data-folded={single && !showCreate}
+                    inert={single && !showCreate}
+                  >
                     {/* ブック・フォルダを作る先は、コマンドが決める（ゴミ箱の外なら、どこにも在る） */}
                     {/* 参照エントリを置くために選んでいる間は、ブックを作るボタンを出さない（コマンドが出ていない） */}
                     {bookNew.shown && (

@@ -16,7 +16,8 @@ import { useActions, useAllowedOnRecords, useCoreCatalog } from "../../../ui/vie
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { useParticipants, useWorkrooms } from "../participant/hooks"
-import { useScreenRootRegionRef } from "../stand/anchor-context"
+import { useAnchorsScroll, useScreenRootRegionRef } from "../stand/anchor-context"
+import { useRevealable } from "../stand/revealable"
 import { IconButton } from "../utils/IconButton"
 import { joinRefs } from "../utils/join-refs"
 import { useSinglePane } from "../utils/useSinglePane"
@@ -101,12 +102,21 @@ export function MailboxView({ className, onRead }: { className?: string; onRead?
   })
   const pane = useRef<HTMLElement>(null)
   const single = useSinglePane(pane)
+  const [held, setHeld] = useState<"reader" | "list">()
+  const hold = useRevealable({
+    hold: el => {
+      setHeld(el.closest("[data-mail-reader]") ? "reader" : "list")
+      return () => setHeld(undefined)
+    },
+  })
+  const scroll = useAnchorsScroll(kit.name("mailbox-reader"))
+  const readerRef = useMemo(() => joinRefs<HTMLElement>(tour.opened, scroll), [tour.opened, scroll])
   const rootRef = useMemo(
     () =>
-      joinRefs<HTMLElement>(screenRef, tour.whole, el => {
+      joinRefs<HTMLElement>(screenRef, tour.whole, hold, el => {
         pane.current = el
       }),
-    [screenRef, tour.whole],
+    [screenRef, tour.whole, hold],
   )
   const from = inboxFrom(rows, pickedState, shown)
   // 今のタブに無い・消えた郵便は、選んでいないのと同じ
@@ -117,7 +127,9 @@ export function MailboxView({ className, onRead }: { className?: string; onRead?
   const letter = useMatomezuState(
     s => outbox && pickedState !== NO_STATE && !!s.records[OUTBOX_LETTER.id]?.[pickedState],
   )
-  const reading = pickedState !== NO_STATE && pickedState !== returned && (letter || !!picked)
+  const reading = held
+    ? held === "reader"
+    : pickedState !== NO_STATE && pickedState !== returned && (letter || !!picked)
   // 既に郵便箱を開いていても、しおりで郵便を選び直したら本文を前に出す。
   const showReader = useEffectEvent(() => onRead?.())
   useEffect(() => {
@@ -163,7 +175,7 @@ export function MailboxView({ className, onRead }: { className?: string; onRead?
       data-key-scope={MAILBOX_SCOPE}
       tabIndex={-1}
     >
-      <section className={styles.inbox} aria-label={outbox ? t("Mail outbox") : t("Inbox")}>
+      <section inert={single && reading} className={styles.inbox} aria-label={outbox ? t("Mail outbox") : t("Inbox")}>
         <div className={styles.head}>
           <div ref={tour.tabs} className={styles.tabs} role="tablist">
             {tabs.map(({ key, tab: next, title, count, on }) => (
@@ -256,7 +268,7 @@ export function MailboxView({ className, onRead }: { className?: string; onRead?
           </ActionButton>
         </div>
       )}
-      <section ref={tour.opened} className={styles.reader}>
+      <section data-mail-reader inert={single && !reading} ref={readerRef} className={styles.reader}>
         {outbox ? <OutboxLetterReader /> : picked && <MailReader mail={picked} bird={birdOf(picked)} />}
       </section>
     </section>

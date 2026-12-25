@@ -3,14 +3,17 @@
 // コンテンツエリアの下にはフッタフレームを 1 つ置き、出している画面の定義の footer が名指す物（スロット footer-frames に置いたウィジェット）を描く。フッタフレームを出す画面はその上のメインフレームに描き、
 // 同じフッタを名指す画面どうしを替えても、フッタフレームは動かずに上だけが替わる。出している画面がコンテンツエリアの全部を覆う名乗り（AreaModal）の間は、フッタフレームも暗くして押せなくする。フッタフレームを出さない画面の間と、画面いっぱいを使う名乗りの間は、枠が出ていく（retreatOf）。
 // コンテンツエリアに出す画面は、このスクリーンの値として画面の場所に入る（CONTENT_AREA。どれを出すかは areas.tsx）
-import { type ReactNode, useRef, useState } from "react"
+import { type ReactNode, useMemo, useRef, useState } from "react"
 import { Slot, usePluginState, useSlotWidgetIds, useUiCatalog } from "../../../plugin-api/ui"
 import {
   ControlCenterMaximizeScope,
+  joinRefs,
+  useAnchorsScroll,
   useControlCenterCovered,
   useControlCenterMaximized,
   useLandmarkRef,
   useResize,
+  useRevealable,
 } from "../../base/ui"
 import { PICKED } from "../control-center"
 import { kit } from "../kit"
@@ -33,7 +36,7 @@ export function ControlCenterScreen() {
   const layout = useRef<HTMLDivElement>(null)
   const [compact, setCompact] = useState(false)
   const [single, setSingle] = useState(false)
-  const [menu, setMenu] = useState(false)
+  const [menuOpen, setMenu] = useState(false)
   const [participants, setParticipants] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const [count, setCount] = useState(0)
@@ -56,9 +59,19 @@ export function ControlCenterScreen() {
   if (current?.id !== last.current) {
     previous.current = last.current
     last.current = current?.id
-    if (menu || participants) close()
+    if (menuOpen || participants) close()
   }
-  const people = compact && participants
+  // ツアーの間だけ、指された物のある側を開く。離したときには利用者の選択に戻す。
+  const column = useRef<HTMLDivElement>(null)
+  const [held, setHeld] = useState<"menu" | "people" | "content">()
+  const hold = useRevealable({
+    hold: el => {
+      setHeld(column.current?.contains(el) ? (el.closest("[data-participants]") ? "people" : "menu") : "content")
+      return () => setHeld(undefined)
+    },
+  })
+  const menu = compact && (held ? held === "menu" : menuOpen)
+  const people = compact && (held ? held === "people" : participants)
   const named = people ? WORKROOM_FOOTER : current?.footer
   const retreat = retreatOf(named !== undefined, useControlCenterMaximized())
   // 出している画面がコンテンツエリアの全部を覆っている間は、フッタフレームも薄く暗くして押せなくする
@@ -75,7 +88,21 @@ export function ControlCenterScreen() {
   const folded = single && footerId === WORKROOM_FOOTER
   const mode = menu ? "menu" : people ? "people" : "closed"
   const hidden = retreat.left || (compact && mode === "closed")
-  const column = useRef<HTMLDivElement>(null)
+  const scroll = useAnchorsScroll(kit.name("side-column-scroll"))
+  const columnRef = useMemo(
+    () =>
+      joinRefs<HTMLDivElement>(scroll, el => {
+        column.current = el
+      }),
+    [scroll],
+  )
+  const layoutRef = useMemo(
+    () =>
+      joinRefs<HTMLDivElement>(hold, el => {
+        layout.current = el
+      }),
+    [hold],
+  )
   // 詳細を広げたり左列へ戻したりしたときも、選んだ行が見えるところまで一覧を送る。
   useResize(column, () => {
     if (hidden || menu) return
@@ -90,7 +117,7 @@ export function ControlCenterScreen() {
         data-compact-center={compact && !retreat.left}
         data-room={folded ? (expanded ? "open" : "closed") : undefined}
       >
-        <div className={styles.layout} ref={layout}>
+        <div className={styles.layout} ref={layoutRef}>
           {compact && !retreat.left && (
             <CompactBar
               menu={menu}
@@ -114,7 +141,7 @@ export function ControlCenterScreen() {
             />
           )}
           <div
-            ref={column}
+            ref={columnRef}
             className={styles.left}
             data-mode={compact ? mode : undefined}
             onKeyDown={e => {
@@ -124,7 +151,10 @@ export function ControlCenterScreen() {
             aria-hidden={hidden}
             inert={hidden}
           >
-            <Slot name={SIDE_COLUMN} props={{ picked: chosen }} />
+            <Slot
+              name={SIDE_COLUMN}
+              props={{ picked: chosen, menuHidden: compact && !menu, peopleHidden: compact && (!people || menu) }}
+            />
           </div>
           <div className={styles.content} inert={compact && menu} data-max={retreat.left} ref={contentLandmark}>
             {areas.map(({ id, footer, View }) => (

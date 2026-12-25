@@ -23,6 +23,7 @@ import {
   Panel,
   Tip,
   TrashIcon,
+  useAnchorsScroll,
   useLandmarkRef,
 } from "../../base/ui"
 import { ADMIN_SET_DIALOG, type Picked, REFRESH_ASK_DIALOG, WORKROOM_LEAVE_DIALOG } from "../control-center"
@@ -80,7 +81,7 @@ export function WorkroomView({
       )}
       {(!disclosure || disclosure.expanded) &&
         (detail ? (
-          <KindSlot name={PICKED_DETAIL} kind={detail.kind} props={{ id: detail.id }} />
+          <KindSlot name={PICKED_DETAIL} kind={detail.kind} props={{ id: detail.id, summary: false }} />
         ) : row && row.state === "unknown" ? (
           <Unknown row={row} />
         ) : row && row.state === "empty" ? (
@@ -129,7 +130,7 @@ function Empty({ row }: { row: WorkroomRow }) {
 function Unknown({ row }: { row: WorkroomRow }) {
   const t = useMessages(kit)
   return (
-    <div className={styles.body}>
+    <div className={styles.body} ref={useAnchorsScroll(kit.name("workroom-body"))}>
       <div className={styles.info}>
         <div className={styles.head}>
           <span className={styles.name}>
@@ -174,7 +175,7 @@ function Occupied({ row }: { row: WorkroomRow }) {
   const participant = row.participant
   const access = lastAccessOf(row)
   return (
-    <div className={styles.body}>
+    <div className={styles.body} ref={useAnchorsScroll(kit.name("workroom-body"))}>
       <div className={styles.info}>
         <div className={styles.head}>
           <BirdBalloon row={row}>
