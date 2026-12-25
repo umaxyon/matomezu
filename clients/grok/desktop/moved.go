@@ -21,6 +21,12 @@ type Moving struct {
 	At   time.Time `json:"at"`
 }
 
+// movingBeside は、移すツールと並べて呼んだほかのツールのフックが、遅れて来る長さ
+const movingBeside = 5 * time.Second
+
+// Stayed は、書き留めた会話が、移らずに続いているか（書き留めたあとで、ほかのツールを使おうとしている）
+func (m Moving) Stayed(now time.Time) bool { return now.Sub(m.At) > movingBeside }
+
 // MovesTo は、フックの入力が、会話の作業フォルダを移すアプリのツールなら、行き先のフォルダ（違えば空）
 func (in Input) MovesTo() string {
 	var args struct {
@@ -33,19 +39,13 @@ func (in Input) MovesTo() string {
 }
 
 // MovedFrom は、まだ知らない会話 in が、書き留め movings のどれかの続きなら、前の会話の id。
-// 行き先のフォルダで見分けるので、合う物が 1 つに決まらなければ空
+// 行き先のフォルダで見分けるので、合う物が 1 つに決まらなければ空（古い物も数える。古い方だけが外れて、残った別の会話に決まらないように）
 func MovedFrom(in Input, movings []Moving, now time.Time) string {
-	from := ""
-	for _, m := range movings {
-		if m.From == in.ConversationID || now.Sub(m.At) > movingFor || !in.opens(m.To) {
-			continue
-		}
-		if from != "" {
-			return ""
-		}
-		from = m.From
+	fits := slices.DeleteFunc(slices.Clone(movings), func(m Moving) bool { return m.From == in.ConversationID || !in.opens(m.To) })
+	if len(fits) != 1 || now.Sub(fits[0].At) > movingFor {
+		return ""
 	}
-	return from
+	return fits[0].From
 }
 
 // opens は、会話がフォルダ folder を開いているか
