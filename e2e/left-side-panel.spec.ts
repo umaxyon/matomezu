@@ -73,8 +73,11 @@ test("コントロールセンターは左サイドパネルに右へ押し縮�
   await openFromCenter(page)
   const side = (await leftSidePanel(page).boundingBox())!
   expect(side.x).toBe(0)
-  const centerBox = (await page.getByRole("heading", { name: CENTER }).boundingBox())!
+  // 押し縮められると、左列の見出しが隠れて上の帯に参加者のボタンが出る。
+  const center = page.locator('[data-compact-center="true"]')
+  const centerBox = (await center.boundingBox())!
   expect(centerBox.x).toBeGreaterThanOrEqual(side.width - 1)
-  await page.getByRole("heading", { name: "参加者" }).click()
+  expect(centerBox.x + centerBox.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1)
+  await center.getByRole("button", { name: "参加者", exact: true }).click()
   await expect(leftSidePanel(page)).toBeVisible()
 })

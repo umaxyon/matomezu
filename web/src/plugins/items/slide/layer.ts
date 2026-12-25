@@ -18,6 +18,7 @@ import {
   stretchOf,
   writesSize,
 } from "../../base"
+import type { CurveJoin, CurvePoint } from "./curve"
 import { withFrameFollowed } from "./frame-follow"
 import {
   handlePointsOf,
@@ -52,7 +53,7 @@ import {
   touches,
   unionOf,
 } from "./rect"
-import { MIN_SIZE, ROTATES } from "./slide"
+import { CURVE, MIN_SIZE, ROTATES } from "./slide"
 import { DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE, textBoxPad, textFitSize, textScaledSize } from "./text-fit"
 
 // 押しただけとみなす動き（紙の上の px）と、自由な線の点の間引きの間
@@ -67,6 +68,8 @@ export interface Live {
   withContent?: boolean // 角を引いて、中身も拡大している（拡大率を持つ形）
   textProps?: Record<string, unknown> // 角を引いて変えている途中の、字の大きさと余白の項目（文字枠・吹き出し）
   points?: Point[] // つまみで動かしている途中の点（枠の中の割合。handlePointsOf）
+  curvePoints?: CurvePoint[] // 曲線の点と曲がりのつまみを動かしている途中
+  curveJoin?: CurveJoin
   figure?: PlacedShape // ピクトの角のつまみで、ピクトの大きさを変えている途中の形（figureDragged）
 }
 
@@ -76,15 +79,16 @@ function minSizeOf(catalog: CoreCatalog, item: string): number {
   return def?.kind === "shape" && def.min ? Math.max(def.min.w, def.min.h) : MIN_SIZE
 }
 
-// 選んだ形 selected の、つまみ grip で止める大きさ: 拡大率を持つ形の辺は、拡大率をかけた幅と高さ（base の slideMinOf）。ほかは minSizeOf
+// 選んだ形 selected の、つまみ grip で止める大きさ: 高さのつまみは定義の高さで止め、拡大率を持つ形の辺は拡大率をかける
 function gripMinOf(catalog: CoreCatalog, selected: PlacedShape, grip: Grip): number | Size {
+  if (selectionRuleOf(catalog, selected.item).grips === "height") return scaledMinOf(catalog, selected.item, 1)
   return selected.scale !== undefined && !isCorner(grip)
     ? scaledMinOf(catalog, selected.item, selected.scale)
     : minSizeOf(catalog, selected.item)
 }
 
 // 箱の無い文字枠か（枠は字に合わせるので、四隅のつまみだけを出す）
-function isBareText(catalog: CoreCatalog, shape: PlacedShape): boolean {
+export function isBareText(catalog: CoreCatalog, shape: PlacedShape): boolean {
   const rule = textItemRuleOf(catalog, shape.item)
   return rule !== NOT_TEXT_ITEM && !rule.look(shapeProps(shape)).box
 }
@@ -111,6 +115,14 @@ function scaledMinOf(catalog: CoreCatalog, item: string, scale: number): number 
 export const stampSize = (catalog: CoreCatalog, item: ItemId, props: Record<string, unknown>) =>
   placedSize(catalog, { id: "", x: 0, y: 0, item, props } as PlacedShape)
 
+// 引いている間と離したときに同じ向きと大きさを使う
+export function drawnAlong(catalog: CoreCatalog, item: ItemId, from: Point, to: Point, zoom: number) {
+  const moved = Math.hypot(to.x - from.x, to.y - from.y) >= CLICK / zoom
+  const frame = placedAlong(catalog, item, from, to, moved, minSizeOf(catalog, item))
+  const along = frame === NOT_PLACED_ALONG ? frame : { rect: roundRect(frame.rect), rotation: frame.rotation }
+  return { moved, along } as const
+}
+
 // なぞった点 points に、置こうとしているアイテム item を置く四角と項目（なぞれていなければ、置くときの大きさで始めの点に。置かないなら null）。
 // zoom はステージの倍率（押しただけとみなす動きと、自由な線の点の間引きの間を、紙の上の px にする）。
 // given は置こうとしている物が持つ項目（スクラップトレイから置くスクラップなど）。大きさが項目で決まる形は、なぞらず、始めの点にその項目のまま置く。
@@ -132,12 +144,11 @@ export function drawnPlacement(
     const size = stampSize(catalog, item, props)
     return size === NO_SIZE ? null : { rect: roundRect({ x: from.x, y: from.y, ...size }), props }
   }
-  const moved = Math.hypot(to.x - from.x, to.y - from.y) >= CLICK / zoom
   // 根元から先へ引いて置くアイテム（矢印）は、引いた向きに回した枠（押しただけなら右向き）
-  const along = placedAlong(catalog, item, from, to, moved, minSizeOf(catalog, item))
+  const { moved, along } = drawnAlong(catalog, item, from, to, zoom)
   if (along !== NOT_PLACED_ALONG) {
     const text = writesText(catalog, item) ? { text: "" } : {}
-    return { rect: roundRect(along.rect), props: along.rotation ? { ...text, rotation: along.rotation } : text }
+    return { rect: along.rect, props: along.rotation ? { ...text, rotation: along.rotation } : text }
   }
   const line = lineRuleOf(catalog, item)
   if (line !== NOT_LINE) {
@@ -202,6 +213,8 @@ export function shownShapes(
         ...live.textProps,
         ...(live.rotation === undefined ? {} : { rotation: live.rotation }),
         ...(live.points ? movedHandleProps(s.item, live.points, { props, size: live.rect, catalog }) : {}),
+        ...(live.curvePoints ? { points: live.curvePoints } : {}),
+        ...(live.curveJoin ? { join: live.curveJoin === "open" ? null : live.curveJoin } : {}),
       },
     } as PlacedShape)
   })
@@ -246,6 +259,7 @@ export type Drag =
       start: Point
       travelled: boolean
       click: string // 押したアイテム（複数を選んでいて、動かさずに離したら、これだけを選ぶ）
+      onLine?: boolean // 押した所が、選んだ曲線の線の上（離すと点を足す。捕獲のあとでは押した要素が読めない）
     }
   | { kind: "dragFrame"; pointer: number; start: Point; base: readonly string[] }
   | {
@@ -275,6 +289,19 @@ export type Drag =
     }
   | { kind: "rotate"; pointer: number; item: string; start: Point; center: Point; rotation: number; rect: Rect }
   | { kind: "draw"; pointer: number; item: ItemId; start: Point }
+  | { kind: "pen"; pointer: number; start: Point; again?: "close" | "finish" }
+  | {
+      kind: "curve"
+      pointer: number
+      start: Point
+      item: string
+      rect: Rect
+      rotation: number
+      points: readonly CurvePoint[]
+      join: CurveJoin
+      handle: { point: number; grip?: "in" | "out" }
+      min: number
+    }
   // ピクトを持つ形の、ピクトの角のつまみ（ピクトの大きさを変える。figureDragged）
   | { kind: "figure"; pointer: number; start: Point; shape: PlacedShape; grip: Grip }
 
@@ -336,6 +363,8 @@ export interface Press {
   grip: Grip | null
   figure: boolean // 押したつまみが、ピクトを持つ形のピクトの角
   point: number | null
+  curvePoint: number | null
+  curveGrip: "in" | "out" | null
   rotate: boolean
   item: string | null
   groupEdge: boolean
@@ -365,6 +394,7 @@ export function dragOnPress(
   const { selected, selection, chosen, can } = scene
   if (scene.placing) {
     if (!can.put) return { drag: null }
+    if (scene.placing === CURVE.id) return { drag: { kind: "pen", pointer, start: at } }
     return { drag: { kind: "draw", pointer, item: scene.placing, start: press.placeAt } }
   }
   if (press.grip && press.figure && selected && can.reshape)
@@ -392,6 +422,21 @@ export function dragOnPress(
               : squarable(catalog, selected.item)
                 ? "square"
                 : "free",
+      },
+    }
+  if (press.curvePoint !== null && selected && can.reshape && can.set)
+    return {
+      drag: {
+        kind: "curve",
+        pointer,
+        start: at,
+        item: selected.id,
+        rect: rectOf(selected),
+        rotation: rotationOf(selected),
+        points: (shapeProps(selected).points as CurvePoint[] | undefined) ?? [],
+        join: shapeProps(selected).join === "closed" ? "closed" : "open",
+        handle: { point: press.curvePoint, ...(press.curveGrip ? { grip: press.curveGrip } : {}) },
+        min: minSizeOf(catalog, selected.item),
       },
     }
   if (press.point !== null && selected && can.reshape && can.set)

@@ -110,7 +110,7 @@ type hookInput struct {
 	StopHookActive bool            `json:"stop_hook_active"` // ターンの終わりのフックが止めて続けさせた続きのターンの終わり（Claude Code）
 	// Rename は、作業名を ADE のワークスペースの表示名にも書く（dir は AI のセッションのフォルダ。答えを書いたあとに呼ぶ。nil なら書かない）
 	Rename func(dir, name string) `json:"-"`
-	// Replaces は、AI の側の部品が、この会話に置き換えられたと名指した前の会話のセッション id（opencode の /new と /clear。フックが --replaces で渡す。空なら送らない）
+	// Replaces は、AI の側の部品が、この会話に置き換えられたと名指した前の会話のセッション id（opencode の /new と /clear、Grok Build のアプリの作業フォルダの移し。フックが --replaces で渡す。空なら送らない）
 	Replaces string `json:"-"`
 	// Thread は、プロセス id host の AI のプログラムがセッション session で動いているときの、チャットスレッドの id（その AI の事情で読む。nil か空なら送らない）
 	Thread func(host, session string) string `json:"-"`

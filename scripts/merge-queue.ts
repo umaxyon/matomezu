@@ -25,6 +25,8 @@ import {
   bunComplete,
   bunFailures,
   type Failure,
+  fileOf,
+  goCut,
   goFailures,
   lintFailures,
   playwrightComplete,
@@ -141,8 +143,12 @@ export type Step = {
   failures: (out: string, logs: string, root: string) => Failure[]
   // 読み取った落ちが全部か（集計と合うか）。合わなければ流し直さない
   complete?: (out: string, logs: string, failures: Failure[]) => boolean
+  // 終わりまで流れずに落ちた所（落ちの where）。そこには、流れていないテストがあるかもしれない
+  cut?: (out: string) => string[]
   // 落ちたテストだけを流し直すコマンド。無ければ流し直さない
   rerun?: (failures: Failure[]) => string[][] | undefined
+  // 別の地点（root に checkout してある）で、落ちたテストを確かめるコマンド（tester.ts の probeIn）。その地点に無いファイルは外し、残らなければ空を返す（何も流さない）。この口の無い段は全部流す
+  rerunAt?: (failures: Failure[], root: string) => string[][]
   // 落ちたら、流し直す前に、はじめの回の跡（次に流すと上書きされる物）を logs に写す。外されたブランチが原因を調べるのに使う
   keep?: (queue: string, logs: string) => void
   env?: (logs: string) => Record<string, string>
@@ -185,6 +191,14 @@ const goRerun = (fs: Failure[]): string[][] | undefined => {
   return [...byPkg].map(([pkg, list]) => [...goTestCmd([pkg]), "-run", `^(${list.map(f => f.title).join("|")})$`])
 }
 
+// root に、Go のパッケージ pkg（import の path）があるか
+const hasPackage = (root: string, pkg: string): boolean => {
+  const module = /^module (\S+)$/m.exec(readFileSync(join(root, "go.mod"), "utf8"))?.[1] ?? ""
+  const dir = join(root, pkg.slice(module.length))
+  return existsSync(dir) && readdirSync(dir).some(f => f.endsWith(".go"))
+}
+const goRerunAt = (fs: Failure[], root: string) => goRerun(fs.filter(f => hasPackage(root, f.where))) ?? []
+
 // storage を PostgreSQL のデータベースでも流す（PostgreSQL のサーバーか Docker が要る。テストが Docker のコンテナで立てる）。
 // コンテナのメモリはテストの枠の外で、テストが上限を付ける（1GB）
 const GO_POSTGRES_MEM_GB = 2
@@ -201,7 +215,9 @@ const goPostgresStep: Step = {
         ? "PostgreSQL の Docker のイメージが無い。docker pull postgres:17 を打ってから流し直す"
         : undefined,
   failures: out => goFailures(out).map(f => ({ ...f, step: "go-postgres" })),
+  cut: goCut,
   rerun: goRerun,
+  rerunAt: goRerunAt,
 }
 
 // 単体のテスト 1 件の上限。機械の負荷が高いと、ふだん 2 秒ほどのテストも bun test の既定の 5 秒を超える。
@@ -224,6 +240,9 @@ const UNIT_WORKERS = 6
 export const UNIT_CHECK_WORKERS = 3
 const UNIT_MEM_GB = 12
 
+// 落ちたテストのファイルのうち、dir にある物（重ねない）
+const filesAt = (fs: Failure[], dir: string) => [...new Set(fs.map(fileOf))].filter(f => existsSync(join(dir, f)))
+
 const LIGHT_STEPS: Step[] = [
   { step: "lint", cmd: LINT, failures: (out, _logs, root) => lintFailures(out, root) },
   { step: "typecheck", cmd: TYPECHECK, failures: typecheckFailures },
@@ -236,6 +255,10 @@ const LIGHT_STEPS: Step[] = [
     failures: bunFailures,
     complete: (out, _logs, failures) => bunComplete(out, failures),
     rerun: fs => (fs.every(f => f.where !== "") ? [[...BUN_TEST, ...new Set(fs.map(f => `./${f.where}`))]] : undefined),
+    rerunAt: (fs, root) => {
+      const files = filesAt(fs, root)
+      return files.length > 0 ? [[...BUN_TEST, ...files.map(f => `./${f}`)]] : []
+    },
   },
   goPostgresStep,
 ]
@@ -245,7 +268,9 @@ const goStep: Step = {
   cmd: goTestCmd(["./..."]),
   memGB: GO_MEM_GB,
   failures: goFailures,
+  cut: goCut,
   rerun: goRerun,
+  rerunAt: goRerunAt,
 }
 
 // レポーター（list・止まった所・json）は playwright.config.ts が決める。json は PLAYWRIGHT_JSON_OUTPUT_FILE を置いたときに足す
@@ -258,6 +283,11 @@ export const e2eStep: Step = {
   failures: (_out, logs) => playwrightFailures(readPwJson(logs)),
   complete: (_out, logs, failures) => playwrightComplete(readPwJson(logs), failures),
   rerun: fs => (fs.every(f => f.where !== "") ? [[...E2E, ...fs.map(f => f.where)]] : undefined),
+  // 行は地点ごとにずれるので付けず、ファイルごと流す
+  rerunAt: (fs, root) => {
+    const files = filesAt(fs, join(root, "e2e"))
+    return files.length > 0 ? [[...E2E, ...files.map(f => `e2e/${f}`)]] : []
+  },
   keep: (queue, logs) => {
     const results = join(queue, "e2e", ".results")
     if (existsSync(results)) cpSync(results, join(logs, "e2e.results"), { recursive: true })

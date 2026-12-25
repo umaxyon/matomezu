@@ -13,6 +13,7 @@ import {
   markdownDocumentOnSkin,
   OneLineText,
   TextArea,
+  useAnchorsScroll,
   useBookOpenChoice,
   useMarkdownDocument,
 } from "../../base/ui"
@@ -31,20 +32,27 @@ const MODES = [
   { mode: "rendered-only", label: "Preview only" },
 ] as const
 
-// 右の領域の枠: 閉じている間は右へ出し、操作も読み上げも受けない
+// 右の領域の枠: 閉じている間は右へ出す。閉じている間と、上にほかの枠が重なっている間（covered）は、操作も読み上げも受けない
 export function Side({
   open,
+  covered = false,
   title,
   className,
   children,
 }: {
   open: boolean
+  covered?: boolean
   title: string
   className?: string
   children: React.ReactNode
 }) {
   return (
-    <section className={`${styles.side} ${className ?? ""}`} data-open={open} inert={!open} aria-label={title}>
+    <section
+      className={`${styles.side} ${className ?? ""}`}
+      data-open={open}
+      inert={!open || covered}
+      aria-label={title}
+    >
       {children}
     </section>
   )
@@ -56,6 +64,7 @@ export function BodyPanes({
   body,
   mode,
   maximized,
+  covered,
   canEdit,
   onMode,
   onMaximize,
@@ -66,6 +75,7 @@ export function BodyPanes({
   body: string
   mode: TicketScreenState["mode"]
   maximized: boolean
+  covered: boolean // 上にクエスチョンの枠が重なっている（隠れた本文に伝言を付けさせない）
   canEdit: boolean
   onMode: (mode: TicketScreenState["mode"]) => void
   onMaximize: () => void
@@ -73,6 +83,7 @@ export function BodyPanes({
   onBody: (body: string) => void
 }) {
   const t = useMessages(kit)
+  const scroll = useAnchorsScroll(covered ? undefined : kit.name("ticket-body"))
   const [composing, setComposing] = useState<string | null>(null) // 変換中の字（変換が決まるまで送らない）
   const document = useMarkdownDocument(body, ticket)
   // 本文の文中のチケットの番号は、今あるチケットのときだけリンクにする（原文は変えない）
@@ -118,7 +129,7 @@ export function BodyPanes({
           />
         ) : null}
         {mode !== "source-only" ? (
-          <div className={styles.preview}>
+          <div ref={scroll} className={styles.preview}>
             {body ? (
               <div className={styles.markdown} style={markdownDocumentOnSkin()}>
                 <MarkdownDocumentView

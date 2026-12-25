@@ -207,13 +207,13 @@ func (o Options) stageSource(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the body must be {\"text\"} or {\"source\"}", http.StatusBadRequest)
 		return
 	}
-	if req.Source != nil {
-		s, err := o.Hub.StageSource(*req.Source)
-		stagedAnswer(w, string(req.Source.Kind), s, err)
-		return
+	src := req.Source
+	if src == nil {
+		typed := sourceOf(req.Text)
+		src = &typed
 	}
-	s, err := o.Hub.StageText(req.Text)
-	stagedAnswer(w, req.Text, s, err)
+	s, err := o.Hub.StageSource(*src)
+	stagedAnswer(w, sourceShown(*src), s, err)
 }
 
 // stageZip は、画面の口: 窓が送った zip（本文のバイト列）を、インストールする前に読む（インストールの 1 段目）

@@ -5,9 +5,22 @@ import { TERM_PROPOSAL } from "./proposal"
 
 export interface TermDialogArgs {
   page: string
+  category?: string
   term?: string
 }
+export interface RenameDialogArgs {
+  page: string
+  category: string
+  ids: string[]
+}
+export const RENAME_DIALOG = kit.defineDialogWith<RenameDialogArgs>()({
+  id: "rename-category",
+  title: "Rename category",
+  content: a => ({ kind: SHOWN_KINDS.page, id: a.page }),
+})
 export interface BannedDialogArgs {
+  // 省略は一覧、null は追加、id は 1 語の編集
+  word?: string | null
   page: string
 }
 

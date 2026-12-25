@@ -49,16 +49,27 @@ func (c *installPluginCmd) Run() error {
 	return nil
 }
 
-// Run は、入れた追加プラグインを常駐に外させる
+// Run は、入れた追加プラグインを常駐に外させる。消えた物は戻らないので、端末の利用者に訊いてから
 func (c *uninstallPluginCmd) Run() error {
-	s, err := pluginServer()
+	return c.run(userTerminal(), pluginServer)
+}
+
+func (c *uninstallPluginCmd) run(t terminalIO, server func() (*home.Server, error)) error {
+	if _, err := t.userOnly(""); err != nil {
+		return err
+	}
+	if !t.ask(fmt.Sprintf("Uninstall the plugin %s? Its annotations and the books it published are deleted, and installing it again does not bring them back. [y/N] ", c.ID), false) {
+		fmt.Fprintln(t.out, notDone)
+		return nil
+	}
+	s, err := server()
 	if err != nil {
 		return err
 	}
 	if _, err := askPlugins(s, "api/plugins/uninstall", map[string]any{"id": c.ID}); err != nil {
 		return err
 	}
-	fmt.Printf("Uninstalled the plugin %s.\n", c.ID)
+	fmt.Fprintf(t.out, "Uninstalled the plugin %s.\n", c.ID)
 	return nil
 }
 

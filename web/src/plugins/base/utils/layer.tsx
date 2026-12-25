@@ -19,10 +19,10 @@ export function topModal(): HTMLDialogElement | null {
   return modals.at(-1) ?? null
 }
 
-// :modal を読めないブラウザでは、モーダルでないと見る
-function isModal(d: HTMLDialogElement): boolean {
+// 要素 el が、開いているモーダルのダイアログか（:modal を読めないブラウザでは、モーダルでないと見る）
+export function isModal(el: Element): boolean {
   try {
-    return d.matches(":modal")
+    return el instanceof HTMLDialogElement && el.matches(":modal")
   } catch {
     return false
   }
