@@ -88,12 +88,12 @@ func hostDir(p string) string {
 	return strings.TrimSpace(string(b))
 }
 
-// StageText は、利用者が画面の入力Formに打った text（このマシンの場所・npm の名前・URL。SourceFromText で分ける）を入れる元として読む
-func (h *Hub) StageText(text string) (*StagedPlugin, error) {
-	return h.StageSource(plugin.SourceFromText(text, func(p string) bool {
+// sourceOf は、利用者が画面の入力Formに打った text（このマシンの場所・npm の名前・URL）の指すインストール元
+func sourceOf(text string) plugin.Source {
+	return plugin.SourceFromText(text, func(p string) bool {
 		_, err := os.Stat(hostDir(p))
 		return err == nil
-	}))
+	})
 }
 
 // StageSource は、インストール元 src から取ってきて、入れる元として読む
