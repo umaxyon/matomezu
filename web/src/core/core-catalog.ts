@@ -123,7 +123,8 @@ export function buildCoreCatalog(
   const picked = withPickedItems(given)
   const parts = withJoinedTools(picked.parts)
   const ownTools = new Map(given.toolSets.map(set => [set.id, set.tools.length]))
-  const problems = [...picked.problems, ...checkCoreCatalog(parts)]
+  const messages = mergeMessages(parts)
+  const problems = [...picked.problems, ...checkCoreCatalog(parts, messages)]
   if (problems.length > 0) throw matomezuError(problem("E016", { count: problems.length }), problems)
   const slideShapes: SlideShapes = new Map()
   const pageSchemas = new Map(parts.pageTypes.map(t => [t.id, buildPageSchema(parts, t, slideShapes)]))
@@ -148,7 +149,7 @@ export function buildCoreCatalog(
     messageSets: byId(allMessages(parts)),
     ownTools,
     languagePacks: byId(allLanguages(parts)),
-    messages: mergeMessages(parts),
+    messages,
     languages: new Map(allLanguages(parts).map(p => [p.lang, p.name])),
     langTags: langTagsOf(allLanguages(parts)).tags,
     screenFonts: new Map(allLanguages(parts).flatMap(p => (p.screenFonts?.length ? [[p.lang, p.screenFonts]] : []))),
