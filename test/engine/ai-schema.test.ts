@@ -2,6 +2,7 @@
 
 import { expect, test } from "bun:test"
 import { z } from "zod"
+import { ENUM_REF } from "../../web/src/core/enum-ref"
 import { aiCatalog } from "../../web/src/engine/ai-catalog"
 import { aiSchema, badArgsText } from "../../web/src/engine/ai-schema"
 import { perform } from "../../web/src/engine/host-perform"
@@ -27,6 +28,22 @@ test("同じ部分は $defs に 1 回だけ書き、$schema の行は無い", ()
   expect(JSON.stringify(got.properties)).toContain('"@x/y:mode":{"$ref":"#/$defs/mode"}')
   // 短い部分は、$ref のほうが長いのでまとめない
   expect(aiSchema(z.strictObject({ a: z.number(), b: z.number() }), CATALOG).$defs).toBeUndefined()
+})
+
+test("同じ形は書き出し直さず、列挙の値が変われば値の文だけ書き直す", () => {
+  const value = (id: string) => ({ id, enum: "@x/y:kind", aiDescription: `about ${id}` })
+  const having = (...ids: string[]) =>
+    ({
+      enums: new Map([["@x/y:kind", {}]]),
+      enumValues: new Map(ids.map(id => [id, value(id)])),
+    }) as unknown as typeof CATALOG
+  const schema = z.strictObject({ kind: z.string().meta({ [ENUM_REF]: "@x/y:kind" }) })
+  const one = aiSchema(schema, having("@x/y:a"))
+  expect(aiSchema(schema, having("@x/y:a"))).toBe(one)
+  const two = aiSchema(schema, having("@x/y:a", "@z/w:b"))
+  expect(JSON.stringify(two)).toContain("about @z/w:b")
+  expect(JSON.stringify(one)).not.toContain("about @z/w:b")
+  expect(aiSchema(schema, having("@x/y:a"))).toEqual(one)
 })
 
 test("アクションの引数の形に $schema の行が無い", () => {

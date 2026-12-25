@@ -22,10 +22,12 @@ import {
 } from "../../../base"
 import {
   ActionButton,
+  CalloutsView,
   EmojiText,
   ImageTextArea,
   OneLineText,
   pageTypeIconOf,
+  SnippetsView,
   useAnchorRef,
   useBookOpenChoice,
   useLandmarkRef,
@@ -49,8 +51,8 @@ import {
   snippetsOf,
   tourOf,
 } from "../question"
+import { questionMarkdown } from "../question-text"
 import { answered } from "./answered"
-import { CalloutsView } from "./CalloutsView"
 import { ConsultingBand, PageConsults } from "./Consulting"
 import { FittedScrap } from "./FittedScrap"
 import { ANSWER, PAGE_OPEN, SETTLE } from "./ids"
@@ -58,7 +60,6 @@ import { PreviousAnswer } from "./PreviousAnswer"
 import { QuestionAsker } from "./QuestionAsker"
 import { QuestionText } from "./QuestionText"
 import styles from "./QuestionView.module.css"
-import { Snippets } from "./Snippets"
 
 // クエスチョン（バインダ）の id と、その中のページ（並びの順）
 export interface QuestionBinder {
@@ -163,8 +164,12 @@ export function Asked({
             <Figure book={book} scrap={scrap} />
           </div>
         )}
-        <CalloutsView callouts={calloutsOf(page)} of={page.id} />
-        <Snippets snippets={snippetsOf(page)} />
+        <CalloutsView
+          callouts={calloutsOf(page).map(c => ({ ...c, text: questionMarkdown(c.text) }))}
+          of={page.id}
+          onSkin="colors"
+        />
+        <SnippetsView snippets={snippetsOf(page)} />
         {gone && <p className={styles.gone}>{t("⚠ A choice you picked is gone. Pick again")}</p>}
         {choices && (
           <ul className={styles.choices} aria-label={t(choices.pick === "one" ? "Pick one" : "Pick any")}>
