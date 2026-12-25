@@ -4,6 +4,7 @@ import { z } from "zod"
 import type { Size } from "../../../plugin-api"
 import { bodyText, ColorSchema, enumRef, OUTLINE_RULES, type Outline, type OutlineForm } from "../../base"
 import { ARROW_HEADS } from "./block-arrow"
+import { MAX_CURVE_POINTS } from "./curve"
 import { CORNERS, type Corner, PATTERN, PATTERN_DOTS, SPACING } from "./pattern"
 import {
   DEFAULT_STROKE_WIDTH,
@@ -198,7 +199,7 @@ export const CurveProps = z.strictObject({
   points: z
     .array(CurvePointSchema)
     .min(2)
-    .max(200)
+    .max(MAX_CURVE_POINTS)
     .describe("The curve's points in order, as fractions of the frame, each with optional curve grips"),
   join: z.enum(["open", "closed"]).optional().describe("Whether the curve is open or closed. Without it, open"),
   fill: ColorSchema.optional().describe("Fill color of a closed curve. Without it, no fill. An open curve has no fill"),

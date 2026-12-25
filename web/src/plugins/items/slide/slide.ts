@@ -14,7 +14,7 @@ import {
   arrowTextCut,
   BLOCK_ARROW_SIZE,
 } from "./block-arrow"
-import { curveJoinOf, curveMinimapPoints, curvePointsOf, fittedCurve } from "./curve"
+import { curveJoinOf, curveMinimapPoints, curvePointsOf, fittedCurve, settledCurveProps } from "./curve"
 import {
   ALONG_AXIS,
   AXIS_ENDS,
@@ -278,12 +278,7 @@ export const CURVE = kit.defineShape({
   tokens: [],
   size: { w: 160, h: 80 },
   min: MIN,
-  settle: item => {
-    const props = { ...item.props }
-    if (curveJoinOf(props) === "closed") delete props.endHead
-    else delete props.fill
-    return { ...item, props }
-  },
+  settle: item => ({ ...item, props: settledCurveProps(item.props) as typeof item.props }),
   [kit.name("selection")]: CURVE_SELECTION,
   [kit.name("style-fields")]: ["color", "width", "dashed", "arrow", "fill", "join"],
   sizeOf: item => {
