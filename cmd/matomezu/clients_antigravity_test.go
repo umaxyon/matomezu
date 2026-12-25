@@ -528,6 +528,28 @@ func TestAntigravityCheckpointCompactedFlow(t *testing.T) {
 	}
 }
 
+// 会話のコンパクトのコマンドのターンは、利用者が話しかけたと知らせず、待つ文も使わずに次のターンへ残す
+func TestAntigravityCompactTurnIsNotATalk(t *testing.T) {
+	dir := t.TempDir()
+	in := agySample(t, "PreInvocation")
+	in.ArtifactDirectoryPath = dir
+	in.LastUserInput = "/compact"
+	agyprogram.HoldWorktreeNotice(dir, "held notice")
+	h, calls := fakeAgyHooks(map[string]string{"api/ai/talked": `{}`})
+	var runEvents []string
+	h.run = func(ev, _ string) { runEvents = append(runEvents, ev) }
+	if out := h.prompt(in); !bytes.Equal(out, agyprogram.Empty) || len(*calls) != 0 {
+		t.Fatalf("out = %s, calls = %v", out, *calls)
+	}
+	if !slices.Equal(runEvents, []string{agyprogram.RunEventTurn}) {
+		t.Fatalf("runEvents = %v", runEvents)
+	}
+	in.LastUserInput = "/compact is a command, right?"
+	if out := agyInjected(t, h.prompt(in)); !strings.Contains(out, "held notice") || !slices.ContainsFunc(*calls, func(c agyCall) bool { return c.path == "api/ai/talked" }) {
+		t.Fatalf("next turn = %q, calls = %v", out, *calls)
+	}
+}
+
 // サイドカーは、文の無い会話のコンパクトの頼みもハブに渡し、失敗を compact として知らせる。常駐とのつなぎが切れたら失敗とは知らせない
 func TestAgyRefreshRunnerCompacts(t *testing.T) {
 	for _, c := range []struct {
