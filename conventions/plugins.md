@@ -156,6 +156,7 @@
 - 追加プラグインは、プラグイン API の実装を中に持たない。ホストが変換する（Go に組み込んだ esbuild）とき、`plugin-modules` の表にある名前（`matomezu`・`react` など）は取り込まず、動いている matomezu が渡す実物を使う（zod や React が 2 つになると動かないため）
 - zod は `matomezu` から読む（`import { z } from "matomezu"`）。表に無い名前の import は、変換で error にする（zod の版も matomezu の約束に収めるため）。表の物が出していない名前を指した import も、変換で error にする（動いている matomezu に無い名前に、描くときまで気づかないため）
 - 表に無いライブラリは、`matomezu pack-plugin <フォルダ>` で入口ごとにまとめた zip にして持ち込む（ほかの人に渡す zip。画面の設定か install-plugin で入れる）。表の名前（`matomezu`・`react` など）はまとめずに import のまま残る。表の名前のパッケージのほかの所（`react/jsx-dev-runtime`・`react-dom/client` など）・zod と、それらを読むライブラリは、2 つになると動かないので pack-plugin が断る〈上の行〉
+- ホストの変換が読むのは、追加プラグインのフォルダの中のファイルだけ。外を指す import（絶対パス・外へのシンボリックリンクも。型だけの import は除く）は error にし、`tsconfig.json` は読まない（変換は、利用者が有効にする前にも流れるため）。`pack-plugin` は、開発者が流す物なので、どちらも読む
 
 ## id と信頼
 

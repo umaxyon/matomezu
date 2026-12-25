@@ -159,6 +159,12 @@ push・switch・fetch は、次の事を伝えたうえで利用者の判断に�
 - WSL の別の OS 利用者は、wsl.exe -u nobody --exec /usr/bin/curl で試せる
 - 断った理由は、常駐のログに refuse to give the screen cookie で出る
 
+## プラグインが指す Windows の共有のパス（B-0018）
+
+自動テストは、書かれたパスの判定だけを見る（どの OS でも流れる）。Windows で実際につながらない事は、手で確かめる。
+
+- Windows の常駐で、`import x from "\\\\相手\\share\\x.json"` と書いたプラグインのインストールの確かめを開くと断られ、相手のホストへの接続（445 番）が起きない
+
 ## ファイアウォールと LAN
 
 ### Windows（直に動く常駐）
