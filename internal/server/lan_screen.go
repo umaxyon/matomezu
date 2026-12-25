@@ -290,6 +290,7 @@ func (e *hostEntrance) openLANScreen() {
 	}
 	l.srv = &http.Server{
 		Handler:           c.Handler,
+		ConnState:         l.conns.follow,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       peer.EntranceReadWait,
 		IdleTimeout:       peer.EntranceIdleClose, // 知らせにつながっている接続は閉じない
