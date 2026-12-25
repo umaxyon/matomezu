@@ -53,6 +53,7 @@ func TestPluginCommandsAreTheUsers(t *testing.T) {
 	runs := map[string]func(terminalIO) error{
 		"list-plugins":     func(io terminalIO) error { return (&listPluginsCmd{}).run(io, noServer) },
 		"disable-plugin":   func(io terminalIO) error { return (&disablePluginCmd{ID: "@you/hello"}).run(io, noServer) },
+		"uninstall-plugin": func(io terminalIO) error { return (&uninstallPluginCmd{ID: "@you/hello"}).run(io, noServer) },
 		"reset-ui-mapping": func(io terminalIO) error { return (&resetUiMappingCmd{}).run(io, noServer) },
 	}
 	for name, run := range runs {
@@ -63,8 +64,12 @@ func TestPluginCommandsAreTheUsers(t *testing.T) {
 		if name == "list-plugins" {
 			continue
 		}
+		no, asked := "n\n", "[Y/n] "
+		if name == "uninstall-plugin" { // 戻せないので、Enter だけでも行わない
+			no, asked = "\n", "[y/N] "
+		}
 		out.Reset()
-		if err := run(terminalIO{on: func() bool { return true }, in: strings.NewReader("n\n"), out: &out}); err != nil || !strings.HasSuffix(out.String(), "[Y/n] Nothing was changed.\n") {
+		if err := run(terminalIO{on: func() bool { return true }, in: strings.NewReader(no), out: &out}); err != nil || !strings.HasSuffix(out.String(), asked+"Nothing was changed.\n") {
 			t.Fatalf("%s answered no = %v %q", name, err, out.String())
 		}
 	}

@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	agyprogram "github.com/umaxyon/matomezu/clients/antigravity/program"
@@ -46,6 +47,8 @@ type aiClient struct {
 	parts *configParts
 	// app は、plugin とは別に部品を入れるデスクトップアプリ（無ければ nil）
 	app func() *aiApp
+	// process は、プロセスの id と名前から、この AI のプログラムかを見る物（nil なら、名前がコマンドの名前と同じか）
+	process func(pid, name string) bool
 	// desktop は、コマンドが PATH に無いときに使う、デスクトップアプリが置いた CLI（無ければ nil）
 	desktop *desktopCLI
 	// run は、matomezu run が疑似端末の中で起動するときの事情（matomezu run で起動しないなら nil）
@@ -60,6 +63,14 @@ type aiClient struct {
 
 // command は、AI のプログラムのコマンドの名前（プラグインを外すコマンドの最初の語）
 func (c aiClient) command() string { return c.remove[0][0] }
+
+// isProcess は、名前 name のプロセス pid が、この AI のプログラムか
+func (c aiClient) isProcess(pid int, name string) bool {
+	if c.process != nil {
+		return c.process(strconv.Itoa(pid), name)
+	}
+	return procName(name) == c.command()
+}
 
 // configParts は、AI のプログラムの設定に書いて入れる部品: 入っているか（installed）と、版 version（空なら最新）の部品を入れるコマンド（add。最初の語が AI のプログラムのコマンド）
 type configParts struct {
@@ -126,7 +137,7 @@ var aiClients = []aiClient{
 		},
 	},
 	{
-		name: "grok", typed: "grok", title: grokprogram.Title, remove: grokprogram.Remove, hookFailed: grokPartFailed, run: grokRun, opensInRun: true,
+		name: "grok", typed: "grok", title: grokprogram.Title, remove: grokprogram.Remove, hookFailed: grokPartFailed, process: grokProcess, run: grokRun, opensInRun: true,
 		app: grokApp, afterRemove: func() []string { return grokApp().afterRemove() },
 		packageFolder: grokprogram.PackageFolder, pluginRootEnvs: grokprogram.PluginRootEnvs, partManifest: "plugin.json",
 		plugin: func() aiPlugin {
