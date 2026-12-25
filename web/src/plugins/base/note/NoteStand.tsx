@@ -47,7 +47,7 @@ import { TourAISchema } from "../participant/tour-ai"
 import { aboutKey } from "../screen-record"
 import { useAnchoredBooks, useHeldRegions } from "../stand/anchor-context"
 import { AnchorFocus, AnchorFrame, Stand, StandAt } from "../stand/anchors"
-import { useAnnotatedRecordsHere } from "../stand/annotated-records"
+import { useRecordsHere } from "../stand/annotated-records"
 import { EmojiText } from "../text/EmojiText"
 import { useLastMade } from "../usage-tour/last-made"
 import { BIRD_TOLD_LANDMARK, TELL_STAND_LANDMARK } from "../usage-tour/page-tour-landmarks"
@@ -139,7 +139,7 @@ function PageStand({ stand, page: on }: { stand: NoteStandState; page: string })
 function RecordStand({ stand, on }: { stand: NoteStandState; on: RecordOn }) {
   const notes = useRecordAnnotationsOf(on.subject, on.record, NOTE.id)
   const current = useStandsHere()
-  const anchored = useAnnotatedRecordsHere().some(r => r.subject === on.subject && r.id === on.record)
+  const anchored = useRecordsHere().some(r => r.subject === on.subject && r.id === on.record)
   const here = anchored && current
   const note = notes.find(n => n.id === stand.note)
   useGone(here && !isNewNote(stand) && !note)

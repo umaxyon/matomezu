@@ -6,6 +6,7 @@
 import { attributesText, styleText } from "./export-html"
 import { codePointsOf, type FaceCandidate, facesToCopy, familyOrder, parseUnicodeRange } from "./export-html-fonts"
 import type { ExportSheet } from "./export-tabs"
+import { PRINT_ONLY } from "./print-pages"
 
 // ファイルを読む口（画面の文書と同じ所の url の中身。インスタンスの readFile）
 export type ReadFile = (url: string) => Promise<Blob>
@@ -188,7 +189,10 @@ async function stylesOf(
   const css: string[] = []
   const faces: FoundFace[] = []
   const view = doc.defaultView
-  const sheets = [...Array.from(doc.styleSheets), ...(doc.adoptedStyleSheets ?? [])]
+  // 刷る物のほかを隠す規則（PRINT_ONLY）は写さない（書き出した文書には刷る物の入れ物が無く、刷ると中身まで消える）
+  const sheets = [...Array.from(doc.styleSheets), ...(doc.adoptedStyleSheets ?? [])].filter(
+    s => !(s.ownerNode as Element | null)?.hasAttribute?.(PRINT_ONLY),
+  )
   for (const sheet of sheets) {
     const base = sheet.href ?? doc.baseURI
     const rules = rulesOf(sheet)
