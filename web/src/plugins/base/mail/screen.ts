@@ -23,7 +23,7 @@ import { isOutboxTab, pickMoved, shownSection } from "./inbox"
 import { inboxSectionOf } from "./inbox-section"
 import { type Mail, mailsInOrder } from "./mail"
 import { OUTBOX_LETTER, type OutboxLetter, outboxInOrder } from "./outbox-letter"
-import { MAILBOX_PICKED, MAILBOX_TAB } from "./states"
+import { MAILBOX_PICKED, MAILBOX_REVEAL, MAILBOX_TAB } from "./states"
 import { MAIL } from "./subject"
 
 export const MAILBOX_SCREEN = kit.defineScreen({
@@ -47,7 +47,7 @@ function mailboxScreenOf(ctx: ScreenCommandContext, a: CommandActions): string |
 }
 
 // 郵便箱を開く: 郵便箱の画面を出し（開いていれば、それを使う）、mail を渡せば、その郵便のタブに替えて選び、見たことにする。渡さなければ、何も選ばない。
-// しおり・コントロールセンターの郵便箱のタイルが呼ぶ（開く側のフック useMailboxScreen を通る）
+// しおり・郵便の知らせ・回答待ちの催促が呼ぶ（開く側のフック useMailboxScreen を通る）
 export const MAILBOX_OPEN = kit.defineScreenCommand({
   id: "mailbox-open",
   title: "Open mailbox",
@@ -64,6 +64,7 @@ export const MAILBOX_OPEN = kit.defineScreenCommand({
     }
     write(screen, MAILBOX_TAB, () => ({ section: inboxSectionOf(ctx.catalog, mail) }))
     write(screen, MAILBOX_PICKED, () => mail.id)
+    write(screen, MAILBOX_REVEAL, () => mail.id)
     if (!mail.seenAt) a.perform(MAIL_SEEN.id, {}, { record: mail.id })
   },
   when: () => true,
@@ -89,6 +90,7 @@ export const MAILBOX_PICK_MOVE = kit.defineScreenCommand({
     const next = pickMoved(rows, ctx.pluginState(MAILBOX_PICKED), to)
     if (next === NO_STATE) return
     a.updatePluginState(MAILBOX_PICKED, () => next)
+    a.updatePluginState(MAILBOX_REVEAL, () => next)
     if (!rows.find(m => m.id === next)?.seenAt) a.perform(MAIL_SEEN.id, {}, { record: next })
   },
   when: () => true,
