@@ -29,6 +29,7 @@ func TestScreenRoutesNeedTheScreenCookie(t *testing.T) {
 		{"GET", "/api/plugins/a/ui.js", ""},
 		{"GET", "/api/plugins/a/files/x.svg", ""},
 		{"POST", "/api/perform", `{}`},
+		{"POST", "/api/perform-bulks", `{}`},
 		{"POST", "/api/view", `{}`},
 		{"POST", "/api/warnings", `{}`},
 		{"POST", "/api/log", `{}`},
