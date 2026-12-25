@@ -24,7 +24,7 @@ var importImageDescription = "Put an image in matomezu: path is a file on this m
 var importImageSchema = map[string]any{
 	"type": "object",
 	"properties": map[string]any{
-		"path": map[string]any{"type": "string", "minLength": 1, "description": "The image file on this machine (an absolute path, or one from the directory this AI program runs in)."},
+		"path": map[string]any{"type": "string", "minLength": 1, "description": "A regular image file on this machine (absolute or relative to the working directory). On Windows, shared paths are refused except for local WSL (wsl.localhost or wsl$)."},
 		"svg":  map[string]any{"type": "string", "minLength": 1, "description": "The text of an SVG (a document whose root is an svg element)."},
 	},
 	"additionalProperties": false,
@@ -79,21 +79,43 @@ var tooLargeImage = "too-large: the image is larger than " + assetMB
 
 // readImageFile は、path のファイルの中身（上限を超えるか読めなければ、AI に返す断りの 1 行）
 func readImageFile(path string) ([]byte, string) {
-	f, err := os.Open(path)
+	path, err := imageFilePath(path)
+	if err != nil {
+		return nil, "cannot-read: " + err.Error()
+	}
+	st, err := os.Stat(path)
+	if err != nil {
+		return nil, "cannot-read: " + err.Error()
+	}
+	if refusal := imageFileRefusal(path, st); refusal != "" {
+		return nil, refusal
+	}
+	f, err := os.OpenFile(path, os.O_RDONLY|imageOpenFlags, 0)
 	if err != nil {
 		return nil, "cannot-read: " + err.Error()
 	}
 	defer f.Close()
 	if st, err := f.Stat(); err != nil {
 		return nil, "cannot-read: " + err.Error()
-	} else if st.IsDir() {
-		return nil, fmt.Sprintf("cannot-read: %s is a directory", path)
-	} else if st.Size() > aiwire.MaxAsset {
-		return nil, tooLargeImage
+	} else if refusal := imageFileRefusal(path, st); refusal != "" {
+		return nil, refusal
 	}
 	b, err := io.ReadAll(io.LimitReader(f, aiwire.MaxAsset+1))
 	if err != nil {
 		return nil, "cannot-read: " + err.Error()
 	}
 	return b, ""
+}
+
+// 開くまでに別の物に替わることがあるので、開いたファイルも同じ条件で確かめる
+func imageFileRefusal(path string, st os.FileInfo) string {
+	switch {
+	case st.IsDir():
+		return fmt.Sprintf("cannot-read: %s is a directory", path)
+	case !st.Mode().IsRegular():
+		return fmt.Sprintf("cannot-read: %s is not a regular file", path)
+	case st.Size() > aiwire.MaxAsset:
+		return tooLargeImage
+	}
+	return ""
 }
