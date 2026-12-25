@@ -4,6 +4,7 @@ import { useMessages } from "../../../ui/i18n"
 import { useSkinScheme } from "../../../ui/skins/scheme"
 import { useCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
+import { useScreenRegionRef } from "../stand/anchor-context"
 import { TextField } from "../text/TextField"
 import styles from "./ServiceIconPicker.module.css"
 import { ServiceIconPicture } from "./ServiceIconView"
@@ -41,7 +42,7 @@ export function ServiceIconPicker({
         value={search}
         onChange={e => setSearch(e.target.value)}
       />
-      <div className={styles.list}>
+      <div ref={useScreenRegionRef(kit.name("service-icons"))} className={styles.list}>
         {sections.length === 0 && <p className={styles.none}>{t("No icons found")}</p>}
         {sections.map(s => (
           <fieldset key={s.group} className={styles.section}>
