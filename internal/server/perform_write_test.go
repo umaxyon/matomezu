@@ -15,15 +15,17 @@ import (
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
-// refusing は、fail の間、まとまりの書き込み（Apply）を断る置き場所。applied は書けたまとまりの数
+// refusing は、fail の間か、failOnce なら次の 1 回だけ、まとまりの書き込み（Apply）を断る置き場所。applied は書けたまとまりの数
 type refusing struct {
 	storage.Storage
-	fail    bool
-	applied int
+	fail     bool
+	failOnce bool
+	applied  int
 }
 
 func (r *refusing) Apply(b storage.Batch) error {
-	if r.fail {
+	if r.fail || r.failOnce {
+		r.failOnce = false
 		return errors.New("refused")
 	}
 	if err := r.Storage.Apply(b); err != nil {
@@ -216,11 +218,10 @@ func TestBulksSentOnLeaveArePerformedInOrder(t *testing.T) {
 	if code := leave(place("k1"), gone, place("k2")); code != 200 || order() != "k1 k2" {
 		t.Fatalf("after a refused bulk = %d, %q", code, order())
 	}
-	r.fail = true
+	r.failOnce = true // k3 だけ書けない。止まらずに続ければ、k4 が先に残る
 	if code := leave(place("k2"), place("k3"), place("k4")); code != 500 || order() != "k1 k2" {
-		t.Fatalf("while nothing can be written = %d, %q", code, order())
+		t.Fatalf("when one cannot be written = %d, %q", code, order())
 	}
-	r.fail = false
 	if code := leave(place("k3"), place("k4")); code != 200 || order() != "k1 k2 k3 k4" {
 		t.Fatalf("sent again = %d, %q", code, order())
 	}
