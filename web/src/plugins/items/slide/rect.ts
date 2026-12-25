@@ -124,7 +124,7 @@ export function fittedRect(
   return { x, y, w, h }
 }
 
-// 枠 f を幅 w・高さ h に合わせ、横の寄せ align と縦の位置 vAlign の辺（中央なら真ん中）を紙の上で動かさない
+// 枠 f を幅 w・高さ h に合わせ、横の寄せ align と縦の位置 vAlign の辺（中央なら真ん中）を紙の上で動かさない。傾けていても、その辺の点が紙の上で動かない
 export function alignedFittedRect(
   f: Rect,
   rotation: number,
@@ -132,15 +132,24 @@ export function alignedFittedRect(
   align: "left" | "center" | "right" = "left",
   vAlign: "top" | "middle" | "bottom" = "top",
 ): Rect {
-  const dw = need.w - f.w
-  const dh = need.h - f.h
-  if (dw === 0 && dh === 0) return f
-  const local = {
-    x: align === "left" ? 0 : align === "center" ? -dw / 2 : -dw,
-    y: vAlign === "top" ? 0 : vAlign === "middle" ? -dh / 2 : -dh,
+  if (need.w === f.w && need.h === f.h) return f
+  const keep = {
+    x: align === "left" ? -f.w / 2 : align === "center" ? 0 : f.w / 2,
+    y: vAlign === "top" ? -f.h / 2 : vAlign === "middle" ? 0 : f.h / 2,
   }
-  const shift = turn(local, rotation)
-  return { x: f.x + shift.x, y: f.y + shift.y, w: need.w, h: need.h }
+  const next = {
+    x: align === "left" ? -need.w / 2 : align === "center" ? 0 : need.w / 2,
+    y: vAlign === "top" ? -need.h / 2 : vAlign === "middle" ? 0 : need.h / 2,
+  }
+  const held = turn(keep, rotation)
+  const after = turn(next, rotation)
+  const c = centerOf(f)
+  return {
+    x: c.x + held.x - after.x - need.w / 2,
+    y: c.y + held.y - after.y - need.h / 2,
+    w: need.w,
+    h: need.h,
+  }
 }
 
 // 角度を -180 を超え 180 以下にそろえる

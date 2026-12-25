@@ -190,8 +190,21 @@ test("文字に合わせた枠: 右と下が広がることも縮むこともあ
   expect(turned).toMatchObject({ w: 260, h: 140 })
 })
 
-test("寄せた枠: 中央寄せは真ん中、右寄せと下寄せは右と下の辺を紙の上で動かさない", () => {
+test("寄せた枠: 中央寄せは真ん中、右寄せと下寄せは右と下の辺を紙の上で動かさない。傾けていても同じ", () => {
   expect(alignedFittedRect(F, 0, { w: 100, h: 40 }, "center", "middle")).toEqual({ x: 150, y: 80, w: 100, h: 40 })
   expect(alignedFittedRect(F, 0, { w: 100, h: 40 }, "right", "bottom")).toEqual({ x: 200, y: 110, w: 100, h: 40 })
   expect(alignedFittedRect(F, 0, { w: 100, h: 40 }, "left", "top")).toEqual(fittedRect(F, 0, { w: 100, h: 40 }))
+  const turnedLeft = alignedFittedRect(F, 90, { w: 100, h: 40 }, "left", "top")
+  const [leftBefore] = cornersOf(F, 90)
+  const [leftAfter] = cornersOf(turnedLeft, 90)
+  close(leftAfter?.x ?? 0, leftBefore?.x ?? 1)
+  close(leftAfter?.y ?? 0, leftBefore?.y ?? 1)
+  const turnedMid = alignedFittedRect(F, 90, { w: 100, h: 40 }, "center", "middle")
+  close(centerOf(turnedMid).x, centerOf(F).x)
+  close(centerOf(turnedMid).y, centerOf(F).y)
+  const turnedEnd = alignedFittedRect(F, 90, { w: 100, h: 40 }, "right", "bottom")
+  const endBefore = cornersOf(F, 90)[2]
+  const endAfter = cornersOf(turnedEnd, 90)[2]
+  close(endAfter?.x ?? 0, endBefore?.x ?? 1)
+  close(endAfter?.y ?? 0, endBefore?.y ?? 1)
 })
