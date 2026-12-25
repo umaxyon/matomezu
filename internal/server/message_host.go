@@ -138,15 +138,20 @@ func (h *Hub) ownHostNoticeHeld(messages []engine.HostMessage, actor *engine.Act
 		if m.Workroom != actor.Workroom {
 			continue
 		}
-		if notice != "" {
-			notice += " "
-		}
-		notice += h.hostMessageLineHeld(m, false)
+		notice = addNoticeLine(notice, h.hostMessageLineHeld(m, false))
 		if slices.ContainsFunc(h.wakeQueue[self], func(it wakeItem) bool { return it.replacedBy(m) }) {
 			h.deliverHost(hostEnvelope{participant: self, message: m})
 		}
 	}
 	return notice
+}
+
+// addNoticeLine は、結果の知らせ notice に知らせの行 line を、改行で分けて足す（知らせの頭をいつも行の頭に置き、AI が別の知らせと見分けられるように）
+func addNoticeLine(notice, line string) string {
+	if notice == "" {
+		return line
+	}
+	return notice + "\n" + line
 }
 
 // noticeHead は、matomezu が AI に届ける文の頭（aiwire.NoticeHead）
