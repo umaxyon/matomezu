@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -84,6 +85,74 @@ func TestFoundHostsAreLimited(t *testing.T) {
 	say("new", mdnsTTL)
 	if _, ok := b.found["new"]; !ok || len(b.found) != foundMax {
 		t.Fatalf("the new host is not kept in place of the expired one (%d hosts)", len(b.found))
+	}
+}
+
+// 問いを連打されても、予約する答えは 1 つで、続けて出す間は answerEvery を空ける。間を空けて来た問いには、すぐ答える
+func TestAFloodOfQuestionsIsAnsweredOncePerSecond(t *testing.T) {
+	t.Parallel()
+	const shift = 20 * time.Millisecond
+	var p answerPace
+	start := time.Now()
+	var due time.Time
+	var sent []time.Time
+	for now := start; now.Before(start.Add(5 * time.Second)); now = now.Add(time.Millisecond) {
+		if p.booked && !now.Before(due) {
+			p.booked, p.last = false, now
+			sent = append(sent, now)
+		}
+		if wait, book := p.asked(now, shift); book {
+			due = now.Add(wait)
+		}
+	}
+	if len(sent) != 5 || sent[0].Sub(start) != shift {
+		t.Fatalf("%d answers in 5 seconds, the first after %v", len(sent), sent[0].Sub(start))
+	}
+	for i := 1; i < len(sent); i++ {
+		if d := sent[i].Sub(sent[i-1]); d < answerEvery {
+			t.Fatalf("answered again after %v", d)
+		}
+	}
+	p = answerPace{last: start}
+	if wait, book := p.asked(start.Add(time.Minute), shift); !book || wait != shift {
+		t.Fatalf("a question after a while waits %v (%v)", wait, book)
+	}
+}
+
+// 問いを連打しても、Beacon が LAN に出す答えは増えない（LAN に出るので MATOMEZU_TEST_LAN=1 のときだけ）
+func TestABeaconDoesNotAnswerEveryQuestionOfAFlood(t *testing.T) {
+	if os.Getenv("MATOMEZU_TEST_LAN") != "1" {
+		t.Skip("goes out to the LAN: set MATOMEZU_TEST_LAN=1")
+	}
+	if len(multicastInterfaces()) == 0 {
+		t.Skip("no multicast interface")
+	}
+	id := strings.Repeat("c", 64)
+	a, err := StartBeacon(Advert{HostID: id, Protocol: Protocol, Port: 1, Name: "c"}, nil)
+	if err != nil {
+		t.Skip("cannot listen on 5353:", err)
+	}
+	defer a.Close()
+	var seen atomic.Int32
+	b, err := StartBeacon(Advert{HostID: strings.Repeat("d", 64), Protocol: Protocol, Port: 2, Name: "d"}, func(s Sighting, _ bool) {
+		if s.HostID == id {
+			seen.Add(1)
+		}
+	})
+	if err != nil {
+		t.Skip("cannot listen on 5353 twice:", err)
+	}
+	defer b.Close()
+	time.Sleep(2500 * time.Millisecond) // 起動の知らせが済むまで
+	seen.Store(0)
+	for range 20 {
+		b.Query()
+		time.Sleep(50 * time.Millisecond)
+	}
+	time.Sleep(1500 * time.Millisecond)
+	// 1 秒の連打に答えは 2 回まで。答えはインターフェースごとに出て、それぞれが届きうる
+	if n, most := int(seen.Load()), 2*len(multicastInterfaces()); n == 0 || n > most {
+		t.Fatalf("%d answers to 20 questions (at most %d)", n, most)
 	}
 }
 
