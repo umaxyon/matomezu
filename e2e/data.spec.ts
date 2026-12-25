@@ -11,6 +11,7 @@ import {
   typeCells,
 } from "./helpers/data-grid"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
+import { afterFrames } from "./helpers/frames"
 import { items } from "./helpers/paper"
 import { openFirstBook, stagesUrl } from "./helpers/url"
 
@@ -148,6 +149,17 @@ test("列の設定で、つまみを上下にドラッグして列の順を入�
   const sheet = datasetSheet(page)
   await sheet.getByRole("button", { name: "列の設定…" }).click()
   const modal = page.getByRole("dialog", { name: "列の設定" })
+  // 名前と型のボックスは、焦点の有る行も、文字の列も数の列も、同じ幅で縦にそろう
+  for (const label of ["列の名前", "列の型"]) {
+    const boxes = await modal.getByLabel(label).evaluateAll(els =>
+      els.map(e => {
+        const r = e.getBoundingClientRect()
+        return [Math.round(r.left), Math.round(r.width)]
+      }),
+    )
+    expect(boxes).toHaveLength(3)
+    expect(new Set(boxes.map(String)).size).toBe(1)
+  }
   // 目標の行のつまみを、売上の行の上へ。掴んだ行の写しがポインタに付き、ダイアログの上に見える
   const rows = modal.locator("li")
   const at = (await rows.nth(2).locator("[aria-hidden]").first().boundingBox())!
@@ -615,3 +627,34 @@ for (const skin of ["light", "dark"]) {
     })
   })
 }
+
+test("画面を分割した右のステージから開いた列の設定でも、列の名前に絵文字のボタンが出て、開いた絵文字パネルは中をスクロールしても閉じない", async ({
+  page,
+}) => {
+  const dataset = await addDataset(page, "表", MONTHS.columns, [["1月", 12, 15]])
+  await page.goto(stagesUrl([{ book: null }, { book: null, page: dataset }]))
+  await page.getByRole("button", { name: "列の設定…" }).click()
+  // ダイアログは窓の真ん中に出るので、列の名前は右のステージの外にある
+  const modal = page.getByRole("dialog", { name: "列の設定" })
+  const field = modal.getByLabel("列の名前").first()
+  await field.focus()
+  const stage = (await page.getByRole("region", { name: "ステージ" }).nth(1).boundingBox())!
+  const at = (await field.boundingBox())!
+  expect(at.x + at.width).toBeLessThan(stage.x)
+  await modal.getByRole("button", { name: "絵文字", exact: true }).click()
+  const panel = page.getByRole("dialog", { name: "絵文字" })
+  await expect(panel).toBeVisible()
+  const scrolled = await panel.evaluate(p => {
+    const list = [...p.querySelectorAll("*")].find(
+      e => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight,
+    )
+    if (!list) throw new Error("スクロールする一覧が無い")
+    return new Promise<number>(done => {
+      list.addEventListener("scroll", () => done(list.scrollTop), { once: true })
+      list.scrollTop = 100
+    })
+  })
+  expect(scrolled).toBeGreaterThan(0)
+  await afterFrames(page)
+  await expect(panel).toBeVisible()
+})
