@@ -2,6 +2,8 @@
 import { defineMessages } from "../../../core/i18n/messages"
 
 export const LIBRARY_MESSAGES = defineMessages({
+  "Folder tree": { en: "Folder tree", ja: "フォルダの木" },
+  "New item": { en: "New item", ja: "新規作成" },
   "Create book": { en: "New book", ja: "ブック新規作成" },
   "New folder": { en: "New folder", ja: "フォルダ新規作成" },
   "Create page": { en: "New page", ja: "ページ新規作成" },
