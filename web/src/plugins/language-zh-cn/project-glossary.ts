@@ -2,6 +2,21 @@
 import type { MessageKey } from "../../plugin-api"
 
 export const ZH_CN_PROJECT_GLOSSARY = {
+  "@matomezu/project-glossary:Terms": "术语",
+  "@matomezu/project-glossary:All": "全部",
+  "@matomezu/project-glossary:Edit": "编辑",
+  "@matomezu/project-glossary:Edit word": "编辑词语",
+  "@matomezu/project-glossary:Edit all ({count})": "编辑全部（{count} 个）",
+  "@matomezu/project-glossary:Filter by term or meaning": "按术语或含义筛选",
+  "@matomezu/project-glossary:Filter by word or alternative": "按词语或替代建议筛选",
+  "@matomezu/project-glossary:Alternative": "替代建议",
+  "@matomezu/project-glossary:No matches": "没有匹配项",
+  "@matomezu/project-glossary:Rename category": "重命名分类",
+  "@matomezu/project-glossary:New category name": "新分类名称",
+  "@matomezu/project-glossary:Rename for {count}": "更改 {count} 个术语的分类名称",
+  "@matomezu/project-glossary:Rename all in {category}": "将更改“{category}”中全部 {count} 个术语的分类名称。",
+  "@matomezu/project-glossary:Category already exists": "该分类名称已被使用",
+  "@matomezu/project-glossary:Glossary changed": "术语表已更改，请重新打开。",
   "@matomezu/project-glossary:Project glossary": "项目术语表",
   "@matomezu/project-glossary:Term tool": "术语",
   "@matomezu/project-glossary:The terms of each project and the words it does not use": "各项目的术语及不使用的词",

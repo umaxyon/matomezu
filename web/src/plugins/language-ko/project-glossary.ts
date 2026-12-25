@@ -2,6 +2,21 @@
 import type { MessageKey } from "../../plugin-api"
 
 export const KO_PROJECT_GLOSSARY = {
+  "@matomezu/project-glossary:Terms": "용어",
+  "@matomezu/project-glossary:All": "전체",
+  "@matomezu/project-glossary:Edit": "수정",
+  "@matomezu/project-glossary:Edit word": "단어 수정",
+  "@matomezu/project-glossary:Edit all ({count})": "전체 수정({count}개)",
+  "@matomezu/project-glossary:Filter by term or meaning": "용어 또는 의미로 필터링",
+  "@matomezu/project-glossary:Filter by word or alternative": "단어 또는 대안으로 필터링",
+  "@matomezu/project-glossary:Alternative": "대안",
+  "@matomezu/project-glossary:No matches": "일치하는 항목이 없습니다",
+  "@matomezu/project-glossary:Rename category": "분류 이름 변경",
+  "@matomezu/project-glossary:New category name": "새 분류 이름",
+  "@matomezu/project-glossary:Rename for {count}": "용어 {count}개의 분류 이름 변경",
+  "@matomezu/project-glossary:Rename all in {category}": "‘{category}’에 있는 용어 {count}개의 분류 이름을 변경합니다.",
+  "@matomezu/project-glossary:Category already exists": "이미 사용 중인 분류 이름입니다",
+  "@matomezu/project-glossary:Glossary changed": "용어집이 변경되었습니다. 다시 여세요.",
   "@matomezu/project-glossary:Project glossary": "프로젝트 용어집",
   "@matomezu/project-glossary:Term tool": "용어",
   "@matomezu/project-glossary:The terms of each project and the words it does not use":

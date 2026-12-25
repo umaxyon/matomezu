@@ -1,6 +1,5 @@
-// プロジェクト用語集のページのビュー: 題の行に名前と、その隣に確認待ちの用語提案の数、右にエクスポート（md をダウンロード。ビジターの窓でも）。続けて、分類ごとの用語の表（列は用語・意味）と、
-// 「使わない言葉」の一覧（語（代わりの案内）を「・」でつなぐ）。書ける者（利用者）には、用語の行ごとの ✎（直す・消すダイアログ）と用語を足すボタン、
-// 使わない言葉の見出しの右に一覧をまとめて直す ✎ を出す。出すかは、アクションに問う
+// プロジェクト用語集。用語と使わない言葉を切り替え、分類と検索で表示だけを絞る。
+import { useMemo, useState } from "react"
 import { NO_BOOK } from "../../../plugin-api"
 import {
   NO_BACKYARD_ENTRY,
@@ -9,13 +8,23 @@ import {
   useAllowedOn,
   useBackyardEntry,
   useMessages,
+  useSettings,
   useShownBook,
   useShownPage,
 } from "../../../plugin-api/ui"
 import { BarButton, EmojiText } from "../../base/ui"
 import { BANNED_SET, TERM_SET } from "../actions"
-import { BANNED_DIALOG, TERM_DIALOG } from "../dialogs"
-import { bannedOf, isGlossaryPage, NO_CATEGORY, PROJECT_SUBJECT, type Term, termGroupsOf, termsOf } from "../glossary"
+import { BANNED_DIALOG, RENAME_DIALOG, TERM_DIALOG } from "../dialogs"
+import {
+  type Banned,
+  bannedOf,
+  isGlossaryPage,
+  NO_CATEGORY,
+  PROJECT_SUBJECT,
+  type Term,
+  termGroupsOf,
+  termsOf,
+} from "../glossary"
 import { kit } from "../kit"
 import styles from "./GlossaryView.module.css"
 import { MeaningText } from "./MeaningText"
@@ -24,23 +33,120 @@ import { useExportGlossary, useOpenProposals, useWaitingCount } from "./use-glos
 export function GlossaryView() {
   const page = useShownPage()
   if (typeof page !== "object" || !isGlossaryPage(page)) return null
-  return <Glossary page={page as Readonly<Record<string, unknown>> & { id: string; title: string }} />
+  return <Glossary key={page.id} page={page as Readonly<Record<string, unknown>> & { id: string; title: string }} />
+}
+
+type Tab = { id: string; label: string; count: number }
+function Tabs({
+  items,
+  selected,
+  choose,
+  vertical = false,
+}: {
+  items: Tab[]
+  selected: number
+  choose: (index: number) => void
+  vertical?: boolean
+}) {
+  const t = useMessages(kit)
+  const { lang } = useSettings()
+  return (
+    <div
+      className={vertical ? styles.vertical : styles.tabs}
+      role="tablist"
+      aria-label={t(vertical ? "Category" : "Project glossary")}
+      aria-orientation={vertical ? "vertical" : "horizontal"}
+    >
+      {items.map(({ id, label, count }, i) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-selected={selected === i}
+          tabIndex={selected === i ? 0 : -1}
+          onClick={() => choose(i)}
+          onKeyDown={e => {
+            const next =
+              e.key === (vertical ? "ArrowDown" : "ArrowRight")
+                ? i + 1
+                : e.key === (vertical ? "ArrowUp" : "ArrowLeft")
+                  ? i - 1
+                  : e.key === "Home"
+                    ? 0
+                    : e.key === "End"
+                      ? items.length - 1
+                      : undefined
+            if (next === undefined) return
+            e.preventDefault()
+            const index = (next + items.length) % items.length
+            choose(index)
+            e.currentTarget.parentElement?.querySelectorAll("button")[index]?.focus()
+          }}
+        >
+          <span>
+            <EmojiText text={label} />
+          </span>{" "}
+          <small>{count.toLocaleString(lang)}</small>
+        </button>
+      ))}
+    </div>
+  )
 }
 
 function Glossary({ page }: { page: Readonly<Record<string, unknown>> & { id: string; title: string } }) {
   const t = useMessages(kit)
+  const { lang } = useSettings()
   const { openDialog } = useActions()
-  const terms = termsOf(page)
-  const banned = bannedOf(page)
-  // 書けるか（中身はまだ決まらないので「-」で問う）
+  const terms = useMemo(() => termsOf(page), [page])
+  const banned = useMemo(() => bannedOf(page), [page])
+  const groups = useMemo(() => termGroupsOf(terms), [terms])
+  const [words, setWords] = useState(false)
+  const [termQuery, setTermQuery] = useState("")
+  const [wordQuery, setWordQuery] = useState("")
+  // 改名しても同じ分類を開くため、元の名前が無くなったらその中の用語をたどる
+  const [choice, setChoice] = useState<{ category: string; id: string } | undefined>()
+  const active =
+    groups.find(g => g.category === choice?.category) ?? groups.find(g => g.terms.some(r => r.id === choice?.id))
+  const categories = groups
+    .filter(g => g.category === NO_CATEGORY)
+    .concat(groups.filter(g => g.category !== NO_CATEGORY))
+  const items = [
+    { id: "all", label: t("All"), count: terms.length },
+    ...categories.map(g => ({
+      id: `category:${g.category}`,
+      label: g.category || t("No category"),
+      count: g.terms.length,
+    })),
+  ]
+  const selected = active ? categories.indexOf(active) + 1 : 0
+  const choose = (index: number) => {
+    const group = categories[index - 1]
+    const first = group?.terms[0]
+    setChoice(group && first ? { category: group.category, id: first.id } : undefined)
+  }
+  const showCategories = !words && groups.some(g => g.category !== NO_CATEGORY)
   const termWritable = useAllowedOn(
     TERM_SET.id,
     { term: PROBE_ARG, meaning: PROBE_ARG, category: PROBE_ARG },
     { page: page.id },
   ).ok
   const bannedWritable = useAllowedOn(BANNED_SET.id, { banned: [] }, { page: page.id }).ok
-  const editTerm = termWritable ? (term?: string) => openDialog(TERM_DIALOG.id, { page: page.id, term }) : undefined
-  const editBanned = bannedWritable ? () => openDialog(BANNED_DIALOG.id, { page: page.id }) : undefined
+  const writable = words ? bannedWritable : termWritable
+  const edit = (id?: string) =>
+    words
+      ? openDialog(BANNED_DIALOG.id, { page: page.id, word: id ?? null })
+      : openDialog(TERM_DIALOG.id, { page: page.id, term: id, category: active?.category ?? NO_CATEGORY })
+  const query = words ? wordQuery : termQuery
+  const needle = query.trim().toLocaleLowerCase(lang)
+  const matches = (a: string, b: string) =>
+    a.toLocaleLowerCase(lang).includes(needle) || b.toLocaleLowerCase(lang).includes(needle)
+  const visible = words
+    ? []
+    : (active ? [active] : groups)
+        .map(g => ({ ...g, terms: g.terms.filter(r => matches(r.term, r.meaning)) }))
+        .filter(g => g.terms.length)
+  const rows = words ? banned.filter(r => matches(r.word, r.instead)) : []
+  const filter = t(words ? "Filter by word or alternative" : "Filter by term or meaning")
   return (
     <div className={styles.glossary}>
       <div className={styles.column}>
@@ -53,100 +159,135 @@ function Glossary({ page }: { page: Readonly<Record<string, unknown>> & { id: st
           </div>
           <ExportButton page={page} />
         </div>
-        {terms.length === 0 ? <p className={styles.empty}>{t("No terms yet")}</p> : null}
-        {termGroupsOf(terms).map(group => (
-          <TermGroup key={group.category} category={group.category} terms={group.terms} onEdit={editTerm} />
-        ))}
-        {editTerm ? (
-          <button type="button" className={styles.add} onClick={() => editTerm()}>
-            ＋ {t("Add a term")}
-          </button>
-        ) : null}
-        <div className={`${styles.section} ${styles.sectionHead}`}>
-          <h3 className={styles.sectionTitle}>{t("Words not to use")}</h3>
-          {editBanned ? (
-            <span className={styles.edit}>
-              <button
-                type="button"
-                title={t("Edit words not to use")}
-                aria-label={t("Edit words not to use")}
-                onClick={editBanned}
-              >
-                ✎
-              </button>
-            </span>
-          ) : null}
+        <Tabs
+          items={[
+            { id: "terms", label: t("Terms"), count: terms.length },
+            { id: "banned", label: t("Words not to use"), count: banned.length },
+          ]}
+          selected={words ? 1 : 0}
+          choose={i => setWords(i === 1)}
+        />
+        <div className={styles.body}>
+          {showCategories && <Tabs vertical items={items} selected={selected} choose={choose} />}
+          <div className={styles.panel}>
+            {showCategories && (
+              <div className={styles.categoryBar}>
+                <select
+                  className={styles.picker}
+                  aria-label={t("Category")}
+                  value={selected}
+                  onChange={e => choose(e.currentTarget.selectedIndex)}
+                >
+                  {items.map(({ id, label, count }, i) => (
+                    <option key={id} value={i}>
+                      {label}　{count.toLocaleString(lang)}
+                    </option>
+                  ))}
+                </select>
+                {active && (
+                  <h3 className={styles.selected}>
+                    <EmojiText text={active.category || t("No category")} />　{active.terms.length.toLocaleString(lang)}
+                  </h3>
+                )}
+                {active?.category && termWritable ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openDialog(RENAME_DIALOG.id, {
+                        page: page.id,
+                        category: active.category,
+                        ids: active.terms.map(r => r.id),
+                      })
+                    }
+                  >
+                    {t("Rename category")}
+                  </button>
+                ) : null}
+              </div>
+            )}
+            <div className={styles.tools}>
+              <input
+                type="search"
+                aria-label={filter}
+                placeholder={filter}
+                value={query}
+                onChange={e => (words ? setWordQuery : setTermQuery)(e.currentTarget.value)}
+              />
+              {words && writable && (
+                <button type="button" onClick={() => openDialog(BANNED_DIALOG.id, { page: page.id })}>
+                  {t("Edit all ({count})", { count: banned.length.toLocaleString(lang) })}
+                </button>
+              )}
+              {writable && (
+                <button type="button" className={styles.primary} onClick={() => edit()}>
+                  ＋ {t(words ? "Add a word" : "Add a term")}
+                </button>
+              )}
+            </div>
+            <div className={styles.results} key={JSON.stringify([words, active?.category, needle])}>
+              {!rows.length && !visible.length && (
+                <p className={styles.empty}>{t(needle ? "No matches" : words ? "None" : "No terms yet")}</p>
+              )}
+              {rows.length > 0 && <Rows words rows={rows} edit={writable ? edit : undefined} />}
+              {visible.map(g => (
+                <section key={g.category} className={styles.group}>
+                  {showCategories && !active && (
+                    <h3 className={styles.category}>
+                      <EmojiText text={g.category || t("No category")} />
+                    </h3>
+                  )}
+                  <Rows rows={g.terms} edit={writable ? edit : undefined} />
+                </section>
+              ))}
+            </div>
+          </div>
         </div>
-        {banned.length === 0 ? (
-          <p className={styles.empty}>{t("None")}</p>
-        ) : (
-          <p className={styles.bannedList}>
-            {banned.map(b => (
-              <span key={b.id} className={styles.banned}>
-                <strong>
-                  <EmojiText text={b.word} />
-                </strong>
-                {b.instead === "" ? null : <EmojiText text={t("({instead})", { instead: b.instead })} />}
-              </span>
-            ))}
-          </p>
-        )}
       </div>
     </div>
   )
 }
 
-// 分類 1 つの見出しと、その用語の表
-function TermGroup({
-  category,
-  terms,
-  onEdit,
+function Rows({
+  words,
+  rows,
+  edit,
 }: {
-  category: string
-  terms: readonly Term[]
-  onEdit: ((term: string) => void) | undefined
+  words?: boolean
+  rows: readonly (Term | Banned)[]
+  edit: ((id: string) => void) | undefined
 }) {
   const t = useMessages(kit)
   return (
-    <section className={styles.group}>
-      <h3 className={styles.category}>{category === NO_CATEGORY ? t("No category") : <EmojiText text={category} />}</h3>
-      <table className={styles.table}>
-        <thead>
-          <tr>
-            <th className={styles.term}>{t("Term")}</th>
-            <th>{t("Meaning")}</th>
-            {onEdit ? <th className={styles.edit} /> : null}
+    <table className={styles.table}>
+      <thead>
+        <tr>
+          <th className={styles.term}>{t(words ? "Words not to use" : "Term")}</th>
+          <th>{t(words ? "Alternative" : "Meaning")}</th>
+          {edit && <th className={styles.edit} />}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(row => (
+          <tr key={row.id}>
+            <td className={styles.term}>
+              <EmojiText text={"term" in row ? row.term : row.word} />
+            </td>
+            <td className={styles.meaning}>
+              {"meaning" in row ? <MeaningText text={row.meaning} /> : <EmojiText text={row.instead || "—"} />}
+            </td>
+            {edit && (
+              <td className={styles.edit}>
+                <button type="button" aria-label={t(words ? "Edit word" : "Edit term")} onClick={() => edit(row.id)}>
+                  {t("Edit")}
+                </button>
+              </td>
+            )}
           </tr>
-        </thead>
-        <tbody>
-          {terms.map(term => (
-            <tr key={term.id}>
-              <td className={styles.term}>
-                <EmojiText text={term.term} />
-              </td>
-              <td className={styles.meaning}>
-                <MeaningText text={term.meaning} />
-              </td>
-              {onEdit ? <EditCell label={t("Edit term")} onEdit={() => onEdit(term.id)} /> : null}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
+        ))}
+      </tbody>
+    </table>
   )
 }
-
-// 行の右の ✎（書けない者には列ごと出さない）
-function EditCell({ label, onEdit }: { label: string; onEdit: () => void }) {
-  return (
-    <td className={styles.edit}>
-      <button type="button" title={label} aria-label={label} onClick={onEdit}>
-        ✎
-      </button>
-    </td>
-  )
-}
-
 // 見ているプロジェクト情報のブックのプロジェクト（ほかのブックでは「-」）
 function useShownProject(): string {
   const book = useShownBook()

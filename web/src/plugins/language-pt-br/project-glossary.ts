@@ -2,6 +2,22 @@
 import type { MessageKey } from "../../plugin-api"
 
 export const PT_BR_PROJECT_GLOSSARY = {
+  "@matomezu/project-glossary:Terms": "Termos",
+  "@matomezu/project-glossary:All": "Todos",
+  "@matomezu/project-glossary:Edit": "Editar",
+  "@matomezu/project-glossary:Edit word": "Editar palavra",
+  "@matomezu/project-glossary:Edit all ({count})": "Editar tudo ({count})",
+  "@matomezu/project-glossary:Filter by term or meaning": "Filtrar por termo ou significado",
+  "@matomezu/project-glossary:Filter by word or alternative": "Filtrar por palavra ou alternativa",
+  "@matomezu/project-glossary:Alternative": "Alternativa",
+  "@matomezu/project-glossary:No matches": "Nenhum resultado",
+  "@matomezu/project-glossary:Rename category": "Renomear categoria",
+  "@matomezu/project-glossary:New category name": "Novo nome da categoria",
+  "@matomezu/project-glossary:Rename for {count}": "Renomear para {count} termo(s)",
+  "@matomezu/project-glossary:Rename all in {category}":
+    "O nome de “{category}” será alterado para todos os seus termos ({count}).",
+  "@matomezu/project-glossary:Category already exists": "Esse nome de categoria já está em uso",
+  "@matomezu/project-glossary:Glossary changed": "O glossário mudou. Abra-o novamente.",
   "@matomezu/project-glossary:Project glossary": "Glossário do projeto",
   "@matomezu/project-glossary:Term tool": "Termos",
   "@matomezu/project-glossary:The terms of each project and the words it does not use":
