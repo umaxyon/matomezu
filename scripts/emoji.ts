@@ -2,7 +2,7 @@
 //   bun scripts/emoji.ts copy <dist>  画面のビルド <dist> の、ビルトインプラグインが配るファイル（files/<名前>/）に置く:
 //     Noto の画像（third_party/noto-emoji の svg と flags）を files/base/emoji/noto に、表を files/emoji/data.json に
 //   bun scripts/emoji.ts table [<file>]  1 つの符号で絵文字になる字の表（無ければ web/src/plugins/base/text/emoji-singles.ts）を作り直す
-// 表は emojibase-data（devDependencies）と gemoji（短い名前）から作る。絵文字ごとに、文字・種類の番号・GitHub の流儀の名前・日本語と英語の名前と検索語・肌色の違い。
+// 表は emojibase-data（dependencies）と gemoji（短い名前）から作る。絵文字ごとに、文字・種類の番号・GitHub の流儀の名前・日本語と英語の名前と検索語・肌色の違い。
 // 部品（肌色の字そのものなど。種類 2）と、種類の無い物（地域指標の 1 字など）と、Noto の画像の無い物は入れない（emojibase と Noto の版がずれても揃う）
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
