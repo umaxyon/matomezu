@@ -44,12 +44,13 @@ import {
   writesSize,
 } from "../../base"
 import { ALIGN_TOS, ALIGNS, alignedBy, type Bounded, DIRECTIONS, distributedBy, spacedBy } from "./align"
+import { curveJoinOf } from "./curve"
 import { withFrameFollowed } from "./frame-follow"
 import { scalesText } from "./item-rules"
 import { kit } from "./kit"
 import { ORDERS } from "./order"
 import { drawnBoundsOf, scaledFontSize, sizedShapes, unionOf } from "./rect"
-import { BEHIND } from "./slide"
+import { BEHIND, CURVE } from "./slide"
 import { DEFAULT_FONT_SIZE } from "./text-fit"
 
 const ON_SLIDE = { slides: true } as const
@@ -400,18 +401,15 @@ export const SLIDE_UPDATE = kit.defineAction({
   argsShapeFor: (_, catalog) => shapePropsArgsShape(catalog),
   permissionScope: { item: "item" },
   run: (page, args, ctx) => {
-    const next = change(
-      ctx.catalog,
-      page,
-      args.item,
-      s =>
-        // 項目を変えたあとの整え（字の置き場を切り替えても、描いた所と大きさを保つなど。base の slideSettled）
-        slideSettled(
-          ctx.catalog,
-          { ...s, props: mergedProps(s.props, args.props) } as PlacedShape,
-          s as PlacedShape,
-        ) as Shape,
-    )
+    const next = change(ctx.catalog, page, args.item, s => {
+      const merged = mergedProps(s.props, args.props)
+      const props = { ...merged }
+      if (s.item === CURVE.id) {
+        if (curveJoinOf(props) === "closed") delete props.endHead
+        else delete props.fill
+      }
+      return slideSettled(ctx.catalog, { ...s, props } as PlacedShape, s as PlacedShape) as Shape
+    })
     return "declined" in next ? next : { next, result: {} }
   },
 })

@@ -14,6 +14,7 @@ import {
   arrowTextCut,
   BLOCK_ARROW_SIZE,
 } from "./block-arrow"
+import { curveJoinOf, curvePath, curvePointsOf, fittedCurve } from "./curve"
 import {
   ALONG_AXIS,
   AXIS_ENDS,
@@ -32,6 +33,7 @@ import {
   BlockArrowProps,
   CALLOUT_TAIL,
   CalloutProps,
+  CurveProps,
   calloutLook,
   cornerOf,
   FigureProps,
@@ -251,7 +253,7 @@ export const FREE_LINE = kit.defineShape({
   version: 1,
   title: "Free line",
   capabilities: DRAWING_CAPABILITIES,
-  toolbox: true,
+  toolbox: false,
   props: FreeLineProps,
   tokens: [],
   size: { w: 160, h: 80 },
@@ -261,6 +263,32 @@ export const FREE_LINE = kit.defineShape({
   [kit.name("selection")]: LINE_SELECTION,
   [kit.name("style-fields")]: ["color", "width", "dashed"],
   minimap: (item, r): MinimapMark[] => [{ kind: "polyline", points: item.props.points.map(p => inRect(p, r)) }],
+})
+
+const CURVE_SELECTION: SelectionRule = { grips: "frame", angle: "number", turnGrip: true, squarable: false }
+
+export const CURVE = kit.defineShape({
+  id: "slide-curve",
+  kind: "shape",
+  version: 1,
+  title: "Curve",
+  capabilities: DRAWING_CAPABILITIES,
+  toolbox: true,
+  props: CurveProps,
+  tokens: [],
+  size: { w: 160, h: 80 },
+  min: MIN,
+  [kit.name("selection")]: CURVE_SELECTION,
+  [kit.name("style-fields")]: ["color", "width", "dashed", "arrow", "fill", "join"],
+  sizeOf: item => {
+    if (item.w !== undefined && item.h !== undefined) return { w: item.w, h: item.h }
+    const fitted = fittedCurve({ x: 0, y: 0, w: 160, h: 80 }, curvePointsOf(item.props), curveJoinOf(item.props))
+    return { w: fitted.rect.w, h: fitted.rect.h }
+  },
+  minimap: (item, r): MinimapMark[] => {
+    const path = curvePath(curvePointsOf(item.props), curveJoinOf(item.props), r)
+    return path ? [{ kind: "polyline", points: curvePointsOf(item.props).map(p => inRect(p, r)) }] : []
+  },
 })
 
 export const STRAIGHT_LINE = kit.defineShape({
@@ -380,5 +408,6 @@ export const SLIDE_ITEMS = [
   BLOCK_ARROW,
   CALLOUT,
   PATTERN_SHAPE,
+  CURVE,
   FREE_LINE,
 ] as const

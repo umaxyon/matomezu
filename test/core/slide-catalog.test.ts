@@ -116,7 +116,7 @@ test("置けるアイテムは items.allowed と slide.allowed の合わせ: ア
 })
 
 test("スライドと背景のツールボックスは、描画シェイプ、「形」のボタン、リストの順に並ぶ", () => {
-  const drawn = ["text", "rectangle", "ellipse", "line", "block-arrow", "callout", "pattern", "free-line"]
+  const drawn = ["text", "rectangle", "ellipse", "line", "block-arrow", "callout", "pattern", "curve"]
   const order = [...drawn.map(n => `@matomezu/slide:slide-${n}`), "@matomezu/list:shape-list"]
   for (const [type, edits] of [
     [SLIDE, "items"],

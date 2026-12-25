@@ -171,7 +171,7 @@ test.describe("スライドの操作", () => {
     return z
   }
 
-  test("道具を選んでドラッグすると、その四角に置いて選び、バーとつまみが出る。楕円・直線・自由な線も置ける", async ({
+  test("道具を選んでドラッグすると、その四角に置いて選び、バーとつまみが出る。楕円・直線・曲線も置ける", async ({
     page,
   }) => {
     await openFirstBook(page)
@@ -185,7 +185,13 @@ test.describe("スライドの操作", () => {
     await expect(page.locator("[data-grip]")).toHaveCount(8)
     await expect(page.locator("[data-bar]")).toBeVisible()
     await draw(page, "直線", [500, 100], [800, 300])
-    await draw(page, "自由な線", [500, 400], [700, 500])
+    await pickFooterMenuTool(page, "曲線")
+    const curveAt = await onPaper(page, 0, 0)
+    const curveZ = (await paper(page).boundingBox())!.width / WIDE_WIDTH
+    await page.mouse.click(curveAt.x + 500 * curveZ, curveAt.y + 400 * curveZ)
+    await page.mouse.click(curveAt.x + 700 * curveZ, curveAt.y + 500 * curveZ)
+    await page.mouse.click(curveAt.x + 620 * curveZ, curveAt.y + 560 * curveZ)
+    await page.keyboard.press("Enter")
     await expect(items(page)).toHaveCount(3)
   })
 
@@ -296,24 +302,60 @@ test.describe("スライドの操作", () => {
     })
   }
 
-  test("文字枠・直線・自由な線も、ドラッグしている間に線が見える", async ({ page }) => {
+  test("文字枠・直線・曲線も、置いている間に線が見える", async ({ page }) => {
     await openFirstBook(page)
     const at = await onPaper(page, 0, 0)
     const z = (await paper(page).boundingBox())!.width / WIDE_WIDTH
     for (const [tool, shape, y] of [
       ["文字枠", "rect", 50],
       ["直線", "polyline", 250],
-      ["自由な線", "polyline", 450],
     ] as const) {
       await pickFooterMenuTool(page, tool)
       await page.mouse.move(at.x + 100 * z, at.y + y * z)
       await page.mouse.down()
       await page.mouse.move(at.x + 400 * z, at.y + (y + 150) * z, { steps: 6 })
+      const ghost = page.locator(`[data-ghost] ${shape}`)
       expect(await strokeOf(page, `[data-ghost] ${shape}`)).not.toBe("none")
+      const box = await ghost.evaluate(el => {
+        const svg = el.closest("svg")
+        return svg ? svg.getBoundingClientRect() : el.getBoundingClientRect()
+      })
+      expect(box.width).toBeGreaterThan(0)
+      expect(box.height).toBeGreaterThan(0)
       await page.mouse.up()
     }
-    // 何も書かなかった文字枠は消え、直線と自由な線が残る
+    await pickFooterMenuTool(page, "曲線")
+    await page.mouse.click(at.x + 100 * z, at.y + 450 * z)
+    await page.mouse.move(at.x + 400 * z, at.y + 600 * z)
+    expect(await strokeOf(page, "[data-ghost] path")).not.toBe("none")
+    await page.mouse.click(at.x + 400 * z, at.y + 600 * z)
+    await page.keyboard.press("Enter")
+    // 何も書かなかった文字枠は消え、直線と曲線が残る
     await expect(items(page)).toHaveCount(2)
+  })
+
+  test("選んだ曲線の点を押すと消す印が出て、線の上を押すと点が足され、閉じると塗りが出て開くと矢印が出る", async ({
+    page,
+  }) => {
+    await openFirstBook(page)
+    const at = await onPaper(page, 0, 0)
+    const z = (await paper(page).boundingBox())!.width / WIDE_WIDTH
+    await pickFooterMenuTool(page, "曲線")
+    await page.mouse.click(at.x + 200 * z, at.y + 200 * z)
+    await page.mouse.click(at.x + 400 * z, at.y + 360 * z)
+    await page.mouse.click(at.x + 620 * z, at.y + 220 * z)
+    await page.keyboard.press("Enter")
+    await page.locator("[data-slide-layer] [data-curve-point]:not([data-curve-grip])").nth(1).click()
+    await expect(page.locator("[data-curve-remove]")).toHaveCount(1)
+    // The first span is a cubic through about (74, 79) in the path's box
+    await page.locator("[data-slide-layer] [data-curve-line]").click({ position: { x: 74, y: 79 } })
+    await expect(page.locator("[data-slide-layer] [data-curve-point]:not([data-curve-grip])")).toHaveCount(4)
+    const bar = page.locator("[data-bar]")
+    await bar.getByRole("button", { name: "閉じる" }).click()
+    await expect(bar.getByRole("button", { name: "塗り" })).toBeVisible()
+    await bar.getByRole("button", { name: "開く" }).click()
+    await expect(bar.getByRole("button", { name: "塗り" })).toHaveCount(0)
+    await expect(bar.getByRole("button", { name: "矢印" })).toBeVisible()
   })
 
   test("直線を選ぶと、バーで色・太さ・点線・矢印を変えられる。楕円は塗りと枠の太さを変えられる", async ({ page }) => {

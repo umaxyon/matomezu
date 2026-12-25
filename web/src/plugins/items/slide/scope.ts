@@ -4,6 +4,13 @@ import { kit } from "./kit"
 // slide のレイヤーの根が名乗り、押した所がこの中なら、ここのキーが紙のキーより先に効く
 export const SLIDE_KEY_SCOPE = kit.defineKeyScope({ id: "slide", title: "Slide", commandsFrom: "stage" })
 
+// While a curve is being drawn, the slide layer names this scope so Enter, Escape and undo act on the points
+export const SLIDE_CURVE_KEY_SCOPE = kit.defineKeyScope({
+  id: "curve",
+  title: "Curve",
+  commandsFrom: "stage",
+})
+
 // 文字枠の文字を書き換えるテキストForm が名乗る範囲（取り消しの Escape をここに置く）
 export const SLIDE_TEXT_KEY_SCOPE = kit.defineKeyScope({
   id: "in-place",

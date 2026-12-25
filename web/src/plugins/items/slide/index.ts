@@ -18,6 +18,8 @@ import {
   SLIDE_ALIGN_SELECTED,
   SLIDE_BACKWARD,
   SLIDE_COPY,
+  SLIDE_CURVE_FINISH,
+  SLIDE_CURVE_UNDO,
   SLIDE_CUT,
   SLIDE_DELETE,
   SLIDE_DISTRIBUTE_SELECTED,
@@ -55,10 +57,11 @@ import {
   PATTERN_VALUES,
   type PATTERN_WAVES,
 } from "./pattern"
-import { SLIDE_KEY_SCOPE, SLIDE_TEXT_KEY_SCOPE } from "./scope"
+import { SLIDE_CURVE_KEY_SCOPE, SLIDE_KEY_SCOPE, SLIDE_TEXT_KEY_SCOPE } from "./scope"
 import {
   type BLOCK_ARROW,
   type CALLOUT,
+  type CURVE,
   type ELLIPSE,
   type FREE_LINE,
   type PATTERN_SHAPE,
@@ -101,6 +104,8 @@ export const SLIDE_PLUGIN = defineBuiltin(
       SLIDE_SET_BOX,
       SLIDE_EDIT,
       SLIDE_DELETE,
+      SLIDE_CURVE_FINISH,
+      SLIDE_CURVE_UNDO,
       SLIDE_TEXT_CANCEL,
       SLIDE_TO_FRONT,
       SLIDE_FORWARD,
@@ -110,7 +115,7 @@ export const SLIDE_PLUGIN = defineBuiltin(
       SLIDE_DISTRIBUTE_SELECTED,
     ],
     keys: SLIDE_KEYS,
-    keyScopes: [SLIDE_KEY_SCOPE, SLIDE_TEXT_KEY_SCOPE],
+    keyScopes: [SLIDE_KEY_SCOPE, SLIDE_CURVE_KEY_SCOPE, SLIDE_TEXT_KEY_SCOPE],
     checks: [ON_SLIDE_CHECK],
   }),
 )
@@ -120,6 +125,7 @@ declare module "../../../core/catalog" {
     "@matomezu/slide:slide-text": typeof TEXT_FRAME
     "@matomezu/slide:slide-callout": typeof CALLOUT
     "@matomezu/slide:slide-free-line": typeof FREE_LINE
+    "@matomezu/slide:slide-curve": typeof CURVE
     "@matomezu/slide:slide-line": typeof STRAIGHT_LINE
     "@matomezu/slide:slide-ellipse": typeof ELLIPSE
     "@matomezu/slide:slide-rectangle": typeof RECTANGLE
@@ -170,6 +176,8 @@ declare module "../../../core/catalog" {
     "@matomezu/slide:slide-set-box": typeof SLIDE_SET_BOX
     "@matomezu/slide:slide-edit": typeof SLIDE_EDIT
     "@matomezu/slide:slide-delete": typeof SLIDE_DELETE
+    "@matomezu/slide:slide-curve-finish": typeof SLIDE_CURVE_FINISH
+    "@matomezu/slide:slide-curve-undo": typeof SLIDE_CURVE_UNDO
     "@matomezu/slide:slide-text-cancel": typeof SLIDE_TEXT_CANCEL
     "@matomezu/slide:slide-to-front": typeof SLIDE_TO_FRONT
     "@matomezu/slide:slide-forward": typeof SLIDE_FORWARD
@@ -180,6 +188,7 @@ declare module "../../../core/catalog" {
   }
   interface KeyScopeTable {
     "@matomezu/slide:slide": typeof SLIDE_KEY_SCOPE // slide のレイヤーで操作している間のキー
+    "@matomezu/slide:curve": typeof SLIDE_CURVE_KEY_SCOPE // 曲線を描いている間のキー
     "@matomezu/slide:in-place": typeof SLIDE_TEXT_KEY_SCOPE // 文字枠の文字を書き換えている間のキー
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}

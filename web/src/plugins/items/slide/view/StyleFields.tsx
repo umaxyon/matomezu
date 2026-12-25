@@ -277,6 +277,29 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
                 />
               </span>
             )
+          case "join":
+            return (
+              <span key={field} className={styles.field}>
+                <StandBarButton
+                  aria-label={t("Open")}
+                  title={t("Open")}
+                  aria-pressed={str("join") !== "closed"}
+                  disabled={!set.enabled}
+                  onClick={() => change({ join: null, fill: null })}
+                >
+                  {t("Open")}
+                </StandBarButton>
+                <StandBarButton
+                  aria-label={t("Closed")}
+                  title={t("Closed")}
+                  aria-pressed={str("join") === "closed"}
+                  disabled={!set.enabled}
+                  onClick={() => change({ join: "closed", endHead: null })}
+                >
+                  {t("Closed")}
+                </StandBarButton>
+              </span>
+            )
           case "corner":
             return (
               <span key={field} className={styles.field} title={t("Starting corner")}>
@@ -308,6 +331,8 @@ type TextBoxForm = (typeof TEXT_BOX_FORMS)[number]
 
 // 選んだ物 subject に、入力Form field を出すか: 起点の隅（並べるのは模様だけ）は、その模様に効くときだけ（知らない模様には出さない）
 const fieldShown = (catalog: CoreCatalog, subject: StyleSubject, field: StyleField): boolean => {
+  if (field === "fill" && subject.item.endsWith("slide-curve")) return subject.props.join === "closed"
+  if (field === "arrow" && subject.item.endsWith("slide-curve")) return subject.props.join !== "closed"
   if (field !== "corner") return true
   const pattern = subject.props.pattern
   const data = patternDataOf(catalog, typeof pattern === "string" ? pattern : undefined)

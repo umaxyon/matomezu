@@ -52,12 +52,14 @@ import {
   slideClipOf,
   slideClipOfData,
 } from "./clip"
+import { curveJoinOf, curvePointsOf, fittedCurve, placedCurve, removedCurvePoint } from "./curve"
+import { curveDrawOf, curvePointPickOf, setCurveDraw, setCurvePointPick } from "./curve-draw"
 import { kit } from "./kit"
 import { type Order, orderSteps } from "./order"
 import { changedBox, type TextBox } from "./props"
 import { fittedRect, rectOf, rotationOf, roundRect, shapeProps, sizedShapes } from "./rect"
-import { ADDED_EDIT, SLIDE_KEY_SCOPE, SLIDE_TEXT_KEY_SCOPE, TEXT_EDIT } from "./scope"
-import { MIN_SIZE } from "./slide"
+import { ADDED_EDIT, SLIDE_CURVE_KEY_SCOPE, SLIDE_KEY_SCOPE, SLIDE_TEXT_KEY_SCOPE, TEXT_EDIT } from "./scope"
+import { CURVE, MIN_SIZE } from "./slide"
 import { insetRect, type TextLook, textBoxPad, textFitSize } from "./text-fit"
 
 const PLACE = SLIDE_PLACE.id
@@ -408,15 +410,84 @@ function editDialogOf(ctx: Ctx, item: string) {
 // 選んでいるアイテムを消し、選択を外す
 export const SLIDE_DELETE = kit.defineCommand({
   id: "slide-delete",
-  performs: [REMOVE],
+  performs: [REMOVE, UPDATE, RESIZE],
   permissionScope: "selection",
   title: "Delete",
   run: (ctx, a) => {
     if (!hasEditedPage(ctx)) return
+    const pick = curvePointPickOf()
+    if (pick && selectedOnSlide(ctx).includes(pick.item)) {
+      const shape = sizedShapes(ctx.catalog, slideOf(ctx.editedPage)).find(s => s.id === pick.item)
+      if (shape?.item === CURVE.id) {
+        const props = shapeProps(shape)
+        const points = removedCurvePoint(curvePointsOf(props), pick.index)
+        if (points) {
+          const fitted = fittedCurve(rectOf(shape), points, curveJoinOf(props), MIN_SIZE)
+          const rect = roundRect(fitted.rect)
+          a.perform(
+            UPDATE,
+            { item: pick.item, props: { points: fitted.points, rotation: null } },
+            { page: ctx.editedPage.id },
+          )
+          a.perform(
+            RESIZE,
+            { item: pick.item, at: { x: rect.x, y: rect.y }, w: rect.w, h: rect.h, withContent: false },
+            { page: ctx.editedPage.id },
+          )
+          setCurvePointPick(null)
+          return
+        }
+      }
+    }
     for (const item of selectedOnSlide(ctx)) a.perform(REMOVE, { item }, { page: ctx.editedPage.id })
     a.select([])
   },
   when: ctx => hasEditedPage(ctx) && selectedOnSlide(ctx).length > 0,
+})
+
+export const SLIDE_CURVE_FINISH = kit.defineCommand({
+  id: "slide-curve-finish",
+  performs: [PLACE],
+  permissionScope: "edited-page",
+  title: "Finish curve",
+  run: (ctx, a) => {
+    const draw = curveDrawOf()
+    setCurveDraw(null)
+    if (!hasEditedPage(ctx) || !draw) {
+      a.stopPlacing()
+      return
+    }
+    const placed = placedCurve(draw.points, draw.join)
+    if (!placed) {
+      a.stopPlacing()
+      return
+    }
+    const done = a.perform(
+      PLACE,
+      {
+        item: CURVE.id,
+        at: { x: placed.rect.x, y: placed.rect.y },
+        w: placed.rect.w,
+        h: placed.rect.h,
+        props: placed.props,
+      },
+      { page: ctx.editedPage.id },
+    )
+    a.stopPlacing()
+    if (done.ok && done.result !== SENT_TO_HOST) a.select([done.result.item])
+  },
+  when: () => curveDrawOf() !== null,
+})
+
+export const SLIDE_CURVE_UNDO = kit.defineCommand({
+  id: "slide-curve-undo",
+  title: "Undo curve point",
+  run: () => {
+    const draw = curveDrawOf()
+    if (!draw) return
+    setCurveDraw({ ...draw, points: draw.points.slice(0, -1) })
+  },
+  when: () => (curveDrawOf()?.points.length ?? 0) > 0,
 })
 
 // 文字を書き換えているアイテム（書き換えの間の、選んでいる 1 つの slide のアイテム）
@@ -529,6 +600,24 @@ export const SLIDE_DISTRIBUTE_SELECTED = kit.defineCommand({
 })
 
 export const SLIDE_KEYS = [
+  kit.defineKey({
+    id: "slide-curve-finish-enter",
+    key: "Enter",
+    command: SLIDE_CURVE_FINISH.id,
+    scope: SLIDE_CURVE_KEY_SCOPE.id,
+  }),
+  kit.defineKey({
+    id: "slide-curve-finish-escape",
+    key: "Escape",
+    command: SLIDE_CURVE_FINISH.id,
+    scope: SLIDE_CURVE_KEY_SCOPE.id,
+  }),
+  kit.defineKey({
+    id: "slide-curve-undo-mod-z",
+    key: "Mod+Z",
+    command: SLIDE_CURVE_UNDO.id,
+    scope: SLIDE_CURVE_KEY_SCOPE.id,
+  }),
   kit.defineKey({
     id: "slide-text-cancel-escape",
     key: "Escape",
