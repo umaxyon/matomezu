@@ -148,9 +148,19 @@ func TestEnsureWaitsForAServerThatIsStarting(t *testing.T) {
 	defer lock.Unlock()
 	wrote := make(chan error, 1)
 	time.AfterFunc(500*time.Millisecond, func() { wrote <- h.WriteServer(home.Server{URL: ts.URL + "/", Token: "t"}) })
+	// 待った常駐も、選んだポートと違えば断る
+	other := serverPort(&home.Server{URL: ts.URL + "/"}) + 1
+	refused := make(chan error, 1)
+	go func() {
+		_, err := ensure(h, serverFlags{Port: &other})
+		refused <- err
+	}()
 	s, err := ensure(h, serverFlags{})
 	if err != nil || s == nil || s.URL != ts.URL+"/" {
 		t.Fatalf("ensure = %+v, %v", s, err)
+	}
+	if err := <-refused; err == nil || !strings.Contains(err.Error(), "stop it first") {
+		t.Errorf("another port: %v", err)
 	}
 	if err := <-wrote; err != nil {
 		t.Fatal(err)

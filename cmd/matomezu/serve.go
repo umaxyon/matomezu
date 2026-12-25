@@ -28,7 +28,7 @@ import (
 	"github.com/umaxyon/matomezu/web"
 )
 
-// 起動の途中の常駐が待ち受けを始めるまで待つ時間（大きな保管庫では起動に数十秒かかる。Codex はツールの呼び出しを既定で 60 秒で切るので、それより短くする）
+// 起動の途中の常駐が待ち受けを始めるまで待つ時間（AI のプログラムがツールの呼び出しを切るまでの時間より短くする）
 const startWait = 50 * time.Second
 
 // 起動を待つ間に、常駐が答えるかを確かめる間
@@ -395,10 +395,7 @@ func ensure(h *home.Home, f serverFlags) (*home.Server, error) {
 		return nil, err
 	} else if u != nil {
 		s, err := ensureCounterpart(u)
-		if err == nil && f.Port != nil && *f.Port != 0 && serverPort(s) != *f.Port {
-			return nil, fmt.Errorf("the server of %s is running at %s: stop it first (matomezu stop) to use port %d", u.Vault, s.URL, *f.Port)
-		}
-		return s, err
+		return onPort(s, err, u.Vault, f)
 	}
 	if s, err := localRunning(h); err == nil && s != nil && olderServer(s.Version) {
 		// 今入っている版より古い常駐は、止めて今の版で立て直す（古くする向きには入れ替えない）
@@ -406,17 +403,23 @@ func ensure(h *home.Home, f serverFlags) (*home.Server, error) {
 			return nil, err
 		}
 	} else if err != nil || s != nil {
-		if err == nil && f.Port != nil && *f.Port != 0 && serverPort(s) != *f.Port {
-			return nil, fmt.Errorf("the server of %s is running at %s: stop it first (matomezu stop) to use port %d", h.Dir, s.URL, *f.Port)
-		}
-		return s, err
+		return onPort(s, err, h.Dir, f)
 	}
 	deadline := time.Now().Add(startWait)
 	// 鍵を持つのに答えない常駐は、ほかのプロセスが起動した途中の物か、止まる途中の物なので、起動せずに待つ
-	if s, err := waitWhileLocked(h, deadline); err != nil || s != nil {
-		return s, err
+	s, err := waitWhileLocked(h, deadline)
+	if err == nil && s == nil {
+		s, err = startServer(h, f, deadline)
 	}
-	return startServer(h, f, deadline)
+	return onPort(s, err, h.Dir, f)
+}
+
+// onPort は、保管庫 vault の立っている常駐 s（と、それを得たときの err）を、f の選んだポートと違うポートで待っていれば断って返す
+func onPort(s *home.Server, err error, vault string, f serverFlags) (*home.Server, error) {
+	if err == nil && f.Port != nil && *f.Port != 0 && serverPort(s) != *f.Port {
+		return nil, fmt.Errorf("the server of %s is running at %s: stop it first (matomezu stop) to use port %d", vault, s.URL, *f.Port)
+	}
+	return s, err
 }
 
 // waitWhileLocked は、ほかの常駐が鍵を持つ間、答えるまで deadline まで待つ。鍵が空けば nil

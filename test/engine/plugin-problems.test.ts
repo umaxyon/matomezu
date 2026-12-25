@@ -21,10 +21,26 @@ test("書庫を整えると、読めない物のフォルダの直下の物ご�
       drawingPage("x4", { items: [{ ...box("c", {}), blocks: [{ id: "c-b0", text: "c" }] }] }),
     ],
   )
-  const done = JSON.parse(
-    settleLibraryOf(of, JSON.stringify(rows.pages), JSON.stringify(rows.folders), "{}", "2026-11-30T00:00:00.000Z"),
-  )
-  expect(done.moved.map((u: { id: string }) => u.id).sort()).toEqual(["x1", "x3"])
+  const byKey = new Map<string, unknown>()
+  const keysOf = (kind: string, given: readonly unknown[]) =>
+    JSON.stringify(
+      given.map((row, i) => {
+        byKey.set(`problems-${kind}-${i}`, row)
+        return `problems-${kind}-${i}`
+      }),
+    )
+  // 常駐の、行の鍵から本文を引く口（engine/kept-rows.ts）
+  const host = globalThis as { matomezuHostRows?: (keys: string) => string }
+  host.matomezuHostRows = keys => JSON.stringify((JSON.parse(keys) as string[]).map(k => byKey.get(k)))
+  let done: { moved: { id: string }[]; owners: object }
+  try {
+    done = JSON.parse(
+      settleLibraryOf(of, keysOf("page", rows.pages), keysOf("folder", rows.folders), "{}", "2026-11-30T00:00:00.000Z"),
+    )
+  } finally {
+    delete host.matomezuHostRows
+  }
+  expect(done.moved.map(u => u.id).sort()).toEqual(["x1", "x3"])
   expect(done.owners).toEqual({ x1: ["@matomezu/box"], x3: ["@foo/stamps"] })
 })
 
