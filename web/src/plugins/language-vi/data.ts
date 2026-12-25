@@ -143,7 +143,7 @@ export const VI_DATA = {
     'Bảng dùng cho biểu đồ radar của "So sánh phương án và chọn"',
   "@matomezu/data:Point": "Tiêu chí",
   "@matomezu/data:Option A: build it ourselves": "Phương án A: tự làm",
-  "@matomezu/data:Option B: use a product": "Phương án B: dùng sản phẩm có sẵn",
+  "@matomezu/data:Option B: use a product": "Phương án B: dùng sản phẩm",
   "@matomezu/data:Option C: hire a company": "Phương án C: thuê công ty",
   "@matomezu/data:Cost": "Chi phí",
   "@matomezu/data:Speed": "Tốc độ",
