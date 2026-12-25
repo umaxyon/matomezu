@@ -104,6 +104,7 @@ export {
   InheritChoices,
   inlineClass,
   inStandLayer,
+  isArchiveTooLarge,
   KEEP_DRAWN,
   type LanEntrance,
   LEFT_SIDE_PANEL,

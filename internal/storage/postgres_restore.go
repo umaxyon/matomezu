@@ -42,11 +42,8 @@ func RestorePostgres(url string, o PostgresOptions, dir, src string, now time.Ti
 	if err != nil {
 		return "", err
 	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", fmt.Errorf("back up the data before restoring: %w", err)
-	}
-	before := filepath.Join(dir, BackupName(BackupBeforeRestore, now, DataVersion()))
-	if err := s.BackupTo(before); err != nil {
+	before, err := writeBackup(dir, BackupName(BackupBeforeRestore, now, DataVersion()), s.BackupTo)
+	if err != nil {
 		return "", fmt.Errorf("back up the data before restoring: %w", err)
 	}
 	if err := copyRaising(s, from, top); err != nil {
