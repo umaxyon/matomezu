@@ -19,7 +19,7 @@ import {
   useShownPage,
 } from "../../../../plugin-api/ui"
 import { ANSWER_SHEET, type AnswerSheet, latestSheet, NO_ANSWER_SHEET } from "../../../base"
-import { OneLineText } from "../../../base/ui"
+import { OneLineText, useAnchorsScroll } from "../../../base/ui"
 import { kit } from "../kit"
 import { QUESTION_CONTEXT } from "../question"
 import { Asked, type QuestionBinder } from "./Asked"
@@ -48,6 +48,7 @@ function Question({ book, binder, page }: { book: string; binder: QuestionBinder
   const [reviewing, setReviewing] = useState(false)
   const open = sheet !== NO_ANSWER_SHEET && sheet.state === "answering" ? sheet : NO_ANSWER_SHEET
   const openMenu = useContextMenu(QUESTION_CONTEXT)
+  const scroll = useAnchorsScroll() // 中の物の伝言や印を、スクロールで見えている所だけに出す
   // 書く所の右クリックは、文字の右クリックのまま
   const menu = (e: MouseEvent) => {
     if (e.target instanceof HTMLTextAreaElement) return
@@ -59,7 +60,7 @@ function Question({ book, binder, page }: { book: string; binder: QuestionBinder
   const asker = sheet === NO_ANSWER_SHEET ? undefined : sheet.workroom
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: 右クリックのメニューはポインタの操作で、キーの操作はメニューとコマンドが受ける
-    <div className={styles.question} onContextMenu={menu}>
+    <div ref={scroll} className={styles.question} onContextMenu={menu}>
       {settled ? (
         <Settled sheet={sheet} />
       ) : (

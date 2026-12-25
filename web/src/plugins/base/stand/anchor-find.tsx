@@ -25,10 +25,11 @@ import {
   type ScreenBox,
   type ScreenNamed,
 } from "./bird-range"
+import type { Gathered } from "./gathered-table"
 import { inStandLayer } from "./layer"
 import { revealablesAround } from "./revealable"
 import { seenBoxIn } from "./seen-box"
-import { intersectRect, unionRect } from "./stand-place"
+import { type SeenThrough, seenThrough, unionRect } from "./stand-place"
 
 // スタンドと枠を立てる先: アンカーの物か、開いているページの紙 PAPER（行き先がページそのものの郵便の鳥と枠など）。
 // 紙はアンカーではない（押した物・四角で囲んだ物としては拾わず、アノテーションも付かない）
@@ -102,7 +103,7 @@ export interface Place {
   el: Element
   boxes: readonly (Element | Range)[]
   rects?: readonly ScreenRect[] // 要素や字でない所（鳥レンジ）の、測った画面の四角
-  seen?: readonly ScreenRect[] // 鳥レンジを持つ画面区画の並びの、見えている中の箱（Revealable と同じく、見える所を切る）
+  regions?: ReadonlyMap<Element, ScreenRect> // 鳥レンジを持つ画面区画の要素と、見えている中の箱（Revealable と同じく、見える所を切る）
   hover: boolean // 乗せている間だけ立てる字のアンカーの上か
 }
 
@@ -187,7 +188,7 @@ function rangePlaceOf(anchors: Anchors, range: BirdRange): Place | undefined {
         el: inner.el,
         boxes: [],
         rects: [{ left: box.left, top: box.top, width: box.right - box.left, height: box.bottom - box.top }],
-        seen: measured.map(m => ({ left: m.left, top: m.top, width: m.width, height: m.height })),
+        regions: new Map(chain.map((c, i) => [c.el, measured[i] as RegionMeasure])),
         hover: false,
       }
     : undefined
@@ -201,30 +202,58 @@ export function rangesIn(held: HeldText, span: TextSpan): readonly Range[] {
 
 export interface StandContext {
   place: OpenedPlace
-  frame: RefObject<HTMLElement | null> | undefined // ダイアログの枠が包むなら、その表示領域の要素
+  frame: RefObject<HTMLElement | null> | undefined // ダイアログの枠か道具を使うスクリーンが包むなら、その表示領域の要素
   anchors: Anchors
+  gathered: Gathered // 縁にまとめるマークポインタ
   layer: HTMLDivElement | null
   setLayer: (el: HTMLDivElement | null) => void
 }
 
-// 開いた所の表示領域の要素（ダイアログならその枠の要素、ステージならステージのビューの要素、スクリーンならスタンドのレイヤーを置いた箱。無ければ null）
+// 開いた所の表示領域の要素（ダイアログとスクリーンなら渡された枠の要素、ステージならステージのビューの要素。無ければ null）
 export function viewOf(ctx: StandContext): Element | null {
   if (ctx.frame) return ctx.frame.current
-  if (ctx.place.stage !== NO_STAGE) return stageElement(ctx.place.stage)
-  return ctx.layer instanceof HTMLElement ? ctx.layer.offsetParent : null
+  return ctx.place.stage !== NO_STAGE ? stageElement(ctx.place.stage) : null
 }
 
-// 測ったアンカー: 要素をまとめて囲む四角（rect）と、要素を囲む Revealable の見える所（clip。測らないか、囲む物が無ければ null）と、形の点（path。layer の左上から。形が無ければ null）と、
+// 測ったアンカー: 要素をまとめて囲む四角（rect）と、要素を囲む Revealable の見える所（clip。lost は、中の並びごと外へ出たときの並びの四角。測らないか、囲む物が無ければ null）と、形の点（path。layer の左上から。形が無ければ null）と、
 // layer（スタンドを置ける範囲）の大きさ（area。アンカーが動かずに範囲の幅だけが変わっても、置き直すため）
 export interface Measured {
   rect: Rect
-  clip: Rect | null
+  clip: SeenThrough | null
   path: readonly Point[] | null
   area: Size
 }
 
+// 物を描いた所 place を囲む Revealable（outer の内側だけ）と、鳥レンジを持つ画面区画（内から外の順。両方を名乗る要素は 1 つ）
+function scrollsAround(place: Place, outer: Element): Element[] {
+  const around = revealablesAround(place.el, outer)
+  if (!place.regions) return around
+  return [...new Set([...around, ...place.regions.keys()])].sort((a, b) => (a.contains(b) ? 1 : -1))
+}
+
+// 立てる先 anchor が鳥レンジなら、その四角が見えるように、囲む Revealable と画面区画を内から外の順にスクロールする（Revealable は物を id で探すので、id の無い四角は送れない）
+export function scrollToRange(anchors: Anchors, anchor: StandOn, outer: Element): void {
+  if (isPaper(anchor) || !isRangeAnchor(anchor)) return
+  const place = rangePlaceOf(anchors, anchor)
+  if (!place) return
+  for (const el of scrollsAround(place, outer)) {
+    const box = rangePlaceOf(anchors, anchor)?.rects?.[0]
+    if (!box) return
+    const seen = el.getBoundingClientRect()
+    el.scrollBy({
+      left: overshoot(box.left, box.width, seen.left, seen.width),
+      top: overshoot(box.top, box.height, seen.top, seen.height),
+      behavior: "instant",
+    })
+  }
+}
+// 長さ size の区間 at を、長さ room の区間 from に収めるのに送る長さ（収まらなければ頭をそろえる）
+const overshoot = (at: number, size: number, from: number, room: number): number =>
+  at < from || size > room ? at - from : Math.max(0, at + size - (from + room))
+
 // 物を描いた所 places（描かれていない物は undefined）の箱をまとめて囲む四角（layer の左上から。どれも無ければ null）。
 // outer を渡せば、囲む要素を囲む Revealable（outer の内側だけ。中の物の見え方を自分で変える物）の四角を重ねて、物ごとの見える所をまとめた物も測る
+// （どの物も、広さを無くして畳んだ並びの中なら null）
 export function measureIn(
   layer: Element,
   places: readonly (Place | undefined)[],
@@ -237,21 +266,26 @@ export function measureIn(
       p !== undefined && ((p.rects?.length ?? 0) > 0 || p.boxes.some(b => b.getClientRects().length > 0)),
   )
   if (found.length === 0) return null
-  const els = found.map(p => p.el)
   const base = layer.getBoundingClientRect()
   const local = (r: ScreenRect): Rect => ({ x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height })
   const rect = unionRect(found.flatMap(p => [...p.boxes.map(b => local(screenRect(b))), ...(p.rects ?? []).map(local)]))
   const path = shape ? shapePath(shape, base) : null
   const area = { w: layer.clientWidth, h: layer.clientHeight }
   if (!outer) return { rect, clip: null, path, area }
-  const clips = found.flatMap(p => {
-    const boxes = [
-      ...revealablesAround(p.el, outer).map(at => local(at.getBoundingClientRect())),
-      ...(p.seen ?? []).map(local),
-    ]
-    return boxes.length > 0 ? [boxes.reduce(intersectRect)] : []
+  const through = found.map(p => {
+    const [first, ...rest] = scrollsAround(p, outer).map(at => local(p.regions?.get(at) ?? at.getBoundingClientRect()))
+    return first ? seenThrough([first, ...rest]) : null
   })
-  return { rect, clip: clips.length === els.length ? unionRect(clips) : null, path, area }
+  if (through.every(c => c === "closed")) return null
+  const clips = through.filter((c): c is SeenThrough => c !== null && c !== "closed")
+  if (clips.length < through.filter(c => c !== "closed").length) return { rect, clip: null, path, area }
+  const lost = clips.flatMap(c => c.lost ?? [])
+  return {
+    rect,
+    clip: { seen: unionRect(clips.map(c => c.seen)), lost: lost.length === clips.length ? unionRect(lost) : null },
+    path,
+    area,
+  }
 }
 
 // 形の要素（SVG の polyline）の点を、画面の位置にして layer の左上から測った点の並び（点が 2 つに満たなければ null）

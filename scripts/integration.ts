@@ -3,7 +3,7 @@
 // integration の first-parent の並びが頼みの並びになり、テスター（tester.ts）は全部のテストが通った地点まで main を fast-forward する。
 // テストの読まない md だけの頼みは、全部のテストの前に main にも置く（下の「全部のテストの前に main に置く」）
 import { spawnSync } from "node:child_process"
-import { git, type Pushed, short } from "./git-main"
+import { git, type Pushed, pushRef, short } from "./git-main"
 
 export const INTEGRATION = "integration"
 export const INTEGRATION_REF = `refs/heads/${INTEGRATION}`
@@ -261,8 +261,4 @@ export const revertsToRestore = (repo: string, head: string, integration: string
   entriesBetween(repo, head, integration).filter(e => e.reverts !== undefined && e.addressee?.branch === branch)
 
 // integration を origin へ push する（force はしない）。失敗は次に merge-request.ts か revert か用語集の書き出しが push するときに追いつく
-export function pushIntegration(repo: string): Pushed {
-  const r = spawnSync("git", ["push", "-q", "origin", INTEGRATION_REF], { cwd: repo, encoding: "utf8" })
-  if (r.status === 0) return { ok: true }
-  return { ok: false, why: (r.stderr || r.stdout || `終了コード ${r.status}`).trim().split("\n")[0] ?? "" }
-}
+export const pushIntegration = (repo: string): Pushed => pushRef(repo, INTEGRATION_REF)

@@ -111,7 +111,8 @@
   color: var(--skin-text);
   cursor: pointer;
 }
-.pointer svg {
+.pointer svg,
+.gatheredNote svg {
   width: 15px;
   height: 15px;
   fill: none;
@@ -137,6 +138,19 @@
 .readPointer {
   width: 24px;
   height: 24px;
+}
+/* 縁にまとめたマークポインタの中の、伝言の絵と読んだ伝言のチェック */
+.gatheredNote {
+  display: grid;
+}
+.gatheredRead {
+  width: 16px;
+  height: 16px;
+  box-shadow: none;
+}
+.gatheredRead svg {
+  width: 11px;
+  height: 11px;
 }
 /* 右サイドパネルがほかの物を出している間の、角の吹き出しの中の絵とチェック（薄くして押せない） */
 .folded[aria-disabled="true"],

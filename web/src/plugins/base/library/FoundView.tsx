@@ -12,7 +12,7 @@ import { useResetPluginState, useSetPluginState } from "../../../ui/plugin-state
 import { useActor, useCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { workRecordNameReadsOf, workRecordTitleOf } from "../participant/activity"
-import { useAnchorRef } from "../stand/anchor-context"
+import { useAnchorRef, useAnchorsScroll } from "../stand/anchor-context"
 import { OneLineText } from "../text/OneLineText"
 import { bookAnchorOf, FoundRowList } from "./FoundRowList"
 import { outsideRow, useLibraryRows, useNameOf, useNotedBookOf } from "./hooks"
@@ -63,12 +63,14 @@ export function FoundView({
     ),
   )
   const count = rows.length + workRows.length
+  const scroll = useAnchorsScroll() // 中の物の伝言や印を、スクロールで見えている所だけに出す
   // Tab で止まる行（ツリーで今いる行。一覧に無ければ最初の行）
   const tabbable = tabStopOf([...rows.map(r => r.id), ...workRows.map(h => h.row.id)], current)
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: 何も無い所を押して選択を外すのはポインタの操作
     // biome-ignore lint/a11y/noStaticElementInteractions: 同じ。キーでは行の間を動く
     <div
+      ref={scroll}
       className={styles.found}
       onClick={e => {
         if (!outsideRow(e.target)) return

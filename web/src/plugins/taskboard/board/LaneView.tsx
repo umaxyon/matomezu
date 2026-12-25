@@ -5,7 +5,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react"
 import { NO_STATE } from "../../../plugin-api"
 import { Slot, useContextMenu, useMessages, usePluginState, useUpdatePluginState } from "../../../plugin-api/ui"
 import type { GripProps, useGripDrag } from "../../base/ui"
-import { joinRefs, OneLineText, useAnchorRef } from "../../base/ui"
+import { joinRefs, OneLineText, useAnchorRef, useAnchorsScroll } from "../../base/ui"
 import { useWorkingOf } from "../current-ticket/useCurrentTickets"
 import { MaximizeIcon, RestoreIcon, SortIcon } from "../icons"
 import { kit } from "../kit"
@@ -76,6 +76,14 @@ export function LaneView({
   const settling = motion.lanes.includes(laneInMotion(project.id, lane.id))
   const cards = useRef<HTMLDivElement>(null)
   useRestingCards(cards, motion.moving)
+  const scroll = useAnchorsScroll() // カードの伝言や印を、並びのスクロールで見えている所だけに出す
+  const cardsRef = useMemo(
+    () =>
+      joinRefs<HTMLDivElement>(el => {
+        cards.current = el
+      }, scroll),
+    [scroll],
+  )
   const name = lane.name ?? t("Unsorted")
   const size = cardSizeOf(project, lane.id)
   const anchor = useAnchorRef()
@@ -153,7 +161,7 @@ export function LaneView({
           <SortTray rules={rules} opener={opener} onChange={setRules} onClose={() => setTrayOpen(false)} />
         ) : null}
       </div>
-      <div ref={cards} className={styles.cards} data-wrap={maximized && !settling} data-settling={settling}>
+      <div ref={cardsRef} className={styles.cards} data-wrap={maximized && !settling} data-settling={settling}>
         <Slot name={LANE_FRAMES} props={{ project: project.id, lane: lane.id, top }} />
         {sortTickets(
           tickets,

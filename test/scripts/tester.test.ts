@@ -55,7 +55,8 @@ import {
 // 一時のリポジトリで git を何十回も呼ぶので、既定を延ばす
 setDefaultTimeout(30_000)
 
-const noFlock = !Bun.which("flock")
+// ロックは flock、push は timeout コマンドで流す（どちらかの無い所では、テスターを流すテストを飛ばす）
+const noFlock = !Bun.which("flock") || !Bun.which("timeout")
 
 const dirs: string[] = []
 afterEach(() => {

@@ -1,0 +1,56 @@
+/* まとめたマークポインタの入れ物（操作の知らせを外へ渡さないためだけの箱） */
+.all {
+  display: contents;
+}
+/* 縁にまとめたマークポインタ（横長の丸。向き・絵・数） */
+.pointer {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--skin-border);
+  border-radius: 12px;
+  background: var(--skin-bubble);
+  box-shadow: var(--skin-shadow-2);
+  color: var(--skin-text);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.pointer[data-edge="top"] {
+  transform: translate(-50%, 0);
+}
+.pointer[data-edge="bottom"] {
+  transform: translate(-50%, -100%);
+}
+.pointer[data-edge="left"] {
+  transform: translate(0, -50%);
+}
+.pointer[data-edge="right"] {
+  transform: translate(-100%, -50%);
+}
+.arrow {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+.pointer[data-edge="bottom"] .arrow {
+  transform: rotate(180deg);
+}
+.pointer[data-edge="left"] .arrow {
+  transform: rotate(-90deg);
+}
+.pointer[data-edge="right"] .arrow {
+  transform: rotate(90deg);
+}
+.icon {
+  display: grid;
+  place-items: center;
+}
