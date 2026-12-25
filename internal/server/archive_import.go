@@ -27,10 +27,10 @@ type stagedArchive struct {
 	Assets   []string             `json:"assets"`
 }
 
-// PreviewArchive は、zip のバイト列 b のアーカイブを、元のレコードのフィールドを edits で直して、今の物で確かめた下見（入れてよいかを添える）。
+// PreviewArchive は、zip z（大きさ size）のアーカイブを、元のレコードのフィールドを edits で直して、今の物で確かめた下見（入れてよいかを添える）。
 // 読めなければ refusedArchive
-func (h *Hub) PreviewArchive(b []byte, edits map[string]string) (json.RawMessage, bool, error) {
-	a, err := readArchive(b)
+func (h *Hub) PreviewArchive(z io.ReaderAt, size int64, edits map[string]string) (json.RawMessage, bool, error) {
+	a, err := readArchive(z, size)
 	if err != nil {
 		return nil, false, err
 	}
@@ -79,9 +79,13 @@ func (h *Hub) previewArchive(a *archived, edits map[string]string) (json.RawMess
 
 // importInput は、読んだアーカイブ a を今の物で確かめるのにエンジンに渡す物（h.mu を持って呼ぶ）
 func (h *Hub) importInput(a *archived, edits map[string]string) (engine.ArchivePreviewInput, error) {
+	assets := make([]string, 0, len(a.body.Assets))
+	for _, asset := range a.body.Assets {
+		assets = append(assets, asset.ID)
+	}
 	staged, err := json.Marshal(stagedArchive{
 		Root: a.manifest.Root, Records: a.body.Records, Books: a.body.Books,
-		Pages: a.body.Pages, Folders: a.body.Folders, Counters: a.body.Counters, Assets: slices.AppendSeq([]string{}, maps.Keys(a.assets)),
+		Pages: a.body.Pages, Folders: a.body.Folders, Counters: a.body.Counters, Assets: assets,
 	})
 	if err != nil {
 		return engine.ArchivePreviewInput{}, err
@@ -94,10 +98,10 @@ func (h *Hub) importInput(a *archived, edits map[string]string) (engine.ArchiveP
 	return engine.ArchivePreviewInput{Folders: folders, Entries: entries, Archive: staged, Edits: edits}, nil
 }
 
-// ImportArchive は、zip のバイト列 b のアーカイブを、元のレコードのフィールドを edits で直して入れる。replace は利用者が入れ替えると決めたか。
+// ImportArchive は、zip z（大きさ size）のアーカイブを、元のレコードのフィールドを edits で直して入れる。replace は利用者が入れ替えると決めたか。
 // 読めないか、確かめ直して入れられなければ（下見のあとで今の物が変わった・入れ替えの在る無しが replace と違う）refusedArchive
-func (h *Hub) ImportArchive(b []byte, edits map[string]string, replace bool) error {
-	a, err := readArchive(b)
+func (h *Hub) ImportArchive(z io.ReaderAt, size int64, edits map[string]string, replace bool) error {
+	a, err := readArchive(z, size)
 	if err != nil {
 		return err
 	}
@@ -140,7 +144,11 @@ func (h *Hub) ImportArchive(b []byte, edits map[string]string, replace bool) err
 	// 画像は書き込みの前に置く（中身で決まる id なので、在れば同じ物。指されない画像を消すのは常駐が立ち上がるときだけ）
 	at := stamp()
 	for _, info := range a.body.Assets {
-		asset := storage.Asset{ID: info.ID, Mime: info.Mime, Width: info.Width, Height: info.Height, Bytes: a.assets[info.ID], CreatedAt: at}
+		asset, err := a.image(info.ID)
+		if err != nil {
+			return err
+		}
+		asset.CreatedAt = at
 		if err := h.store.PutAsset(asset); err != nil {
 			return err
 		}
@@ -200,11 +208,12 @@ func (h *Hub) importOutput(a *archived, got engine.ArchiveImport) (engine.Output
 // previewArchiveRequest は、画面が上げたプロジェクトアーカイブの zip の下見を返す（利用者の画面から）。edits は、元のレコードの直したフィールド（JSON の名前 → 値）。
 // 受けなければ ok: false と訳（reason）
 func (o Options) previewArchiveRequest(w http.ResponseWriter, r *http.Request) {
-	edits, b, ok := readArchiveRequest(w, r)
+	edits, z, ok := readArchiveRequest(w, r)
 	if !ok {
 		return
 	}
-	preview, _, err := o.Hub.PreviewArchive(b, edits)
+	defer z.drop()
+	preview, _, err := o.Hub.PreviewArchive(z, z.size, edits)
 	var refused refusedArchive
 	if errors.As(err, &refused) {
 		writeJSON(w, map[string]any{"ok": false, "reason": refused.reason})
@@ -220,11 +229,12 @@ func (o Options) previewArchiveRequest(w http.ResponseWriter, r *http.Request) {
 // importArchiveRequest は、画面が上げたプロジェクトアーカイブの zip を入れる（利用者の画面から）。edits は下見と同じ、replace は "1" なら入れ替える。
 // 受けなければ ok: false と訳（reason。下見の訳と not-importable）
 func (o Options) importArchiveRequest(w http.ResponseWriter, r *http.Request) {
-	edits, b, ok := readArchiveRequest(w, r)
+	edits, z, ok := readArchiveRequest(w, r)
 	if !ok {
 		return
 	}
-	err := o.Hub.ImportArchive(b, edits, r.URL.Query().Get("replace") == "1")
+	defer z.drop()
+	err := o.Hub.ImportArchive(z, z.size, edits, r.URL.Query().Get("replace") == "1")
 	var refused refusedArchive
 	if errors.As(err, &refused) {
 		writeJSON(w, map[string]any{"ok": false, "reason": refused.reason})
@@ -237,23 +247,31 @@ func (o Options) importArchiveRequest(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"ok": true})
 }
 
-// readArchiveRequest は、上げたアーカイブの zip の本文 b と、元のレコードの直したフィールド edits（クエリの JSON）を読む。
-// 読めなければ答えを書いて ok が false（大きすぎれば ok: false と too-large）
-func readArchiveRequest(w http.ResponseWriter, r *http.Request) (edits map[string]string, b []byte, ok bool) {
+// readArchiveRequest は、上げたアーカイブの zip の本文を一時ファイル z に受け、元のレコードの直したフィールド edits（クエリの JSON）を読む。
+// 読めなければ答えを書いて ok が false。ok なら、使い終えたら z.drop を呼ぶ
+func readArchiveRequest(w http.ResponseWriter, r *http.Request) (edits map[string]string, z uploadedArchive, ok bool) {
 	edits = map[string]string{}
 	if e := r.URL.Query().Get("edits"); e != "" && json.Unmarshal([]byte(e), &edits) != nil {
 		http.Error(w, "edits is not a JSON object of strings", http.StatusBadRequest)
-		return nil, nil, false
+		return nil, z, false
 	}
-	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, archiveUploadMax))
-	var tooLarge *http.MaxBytesError
-	if errors.As(err, &tooLarge) {
-		writeJSON(w, map[string]any{"ok": false, "reason": archiveTooLarge})
-		return nil, nil, false
-	}
+	f, drop, err := archiveFile()
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return nil, nil, false
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return nil, z, false
 	}
-	return edits, b, true
+	size, err := io.Copy(f, r.Body)
+	if err != nil {
+		drop()
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return nil, z, false
+	}
+	return edits, uploadedArchive{f, size, drop}, true
+}
+
+// uploadedArchive は、画面が上げたアーカイブの zip（一時ファイル）と、その大きさと、閉じて消す関数
+type uploadedArchive struct {
+	io.ReaderAt
+	size int64
+	drop func()
 }

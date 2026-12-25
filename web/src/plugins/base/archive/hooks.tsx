@@ -2,10 +2,11 @@
 
 import { useCallback } from "react"
 import { isVisitor } from "../../../core/actor"
+import type { MatomezuError } from "../../../core/errors"
 import type { ArchivePreviewAnswer, ImportArchiveAnswer } from "../../../store/host-state"
 import { useActor, useInstance } from "../../../ui/store-context"
 
-// 種類 subject の id のレコードのアーカイブを、ファイル name（.zip を付けて）で落とす関数。頼めないか落とせなければ投げる
+// 種類 subject の id のレコードのアーカイブを、ファイル name（.zip を付けて）で落とす関数。頼めないか落とせなければ投げる（大きすぎてインポートできない物になるときの error は isArchiveTooLarge で見分ける）
 export function useExportArchive(): (subject: string, id: string, name: string) => Promise<void> {
   const instance = useInstance()
   return useCallback(
@@ -13,6 +14,9 @@ export function useExportArchive(): (subject: string, id: string, name: string) 
     [instance],
   )
 }
+
+// useExportArchive の関数が投げた e が、大きすぎてインポートできない物になるので断られた error か
+export const isArchiveTooLarge = (e: unknown): boolean => (e as Partial<MatomezuError> | null)?.code === "E469"
 
 // プロジェクトアーカイブのファイル file の、元のレコードのフィールドを edits で直したインポートの下見を頼む関数。頼めなければ投げる
 export function usePreviewArchive(): (

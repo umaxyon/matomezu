@@ -126,7 +126,7 @@ export interface ServerRequests {
   // 実行ログ（GET /api/developer-log。epoch と after は前に読んだ物の続き）・呼び出しを消す。常駐が断るか（200 でない）つながらなければ E465 を投げる
   developerLog(epoch: number, after: number): Promise<DeveloperLog>
   clearDeveloperLog(): Promise<void>
-  // 種類 subject の id のレコードのアーカイブ（zip。GET /api/archive）。常駐が断るか（200 でない）つながらなければ E446 を投げる
+  // 種類 subject の id のレコードのアーカイブ（zip。GET /api/archive）。大きすぎてインポートできない物になるなら E469、常駐がほかの訳で断るか（200 でない）つながらなければ E446 を投げる
   exportArchive(subject: string, id: string): Promise<Blob>
   // プロジェクトアーカイブの zip file の、元のレコードのフィールドを edits で直した、インポートの下見（POST /api/archive/preview）。
   // 常駐が断るか（200 でない）つながらなければ E447 を投げる
