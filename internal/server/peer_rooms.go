@@ -431,7 +431,7 @@ func (h *Hub) refetchRooms(e *hostEntrance, hostID string) {
 	})
 }
 
-// fetchOnce は、鍵 key の取り直しか確かめ fetch を 1 つずつ行う（している間にまた頼まれたら、終わってからもう 1 度。ps.mu を持たずに呼ぶ）
+// fetchOnce は、鍵 key ごとに、fetch を 1 つずつ行う（している間にまた頼まれたら、終わってからもう 1 度。ps.mu を持たずに呼ぶ）
 func (ps *peerState) fetchOnce(key string, fetch func()) {
 	ps.mu.Lock()
 	if ps.fetching[key] != fetchIdle {
@@ -476,7 +476,7 @@ func (ps *peerState) roomCopyLocked(hostID string) *roomCopy {
 	return nil
 }
 
-// 相手ごとの取り直しと確かめの様子
+// fetchOnce の鍵ごとの様子
 const (
 	fetchIdle  = 0 // していない（map に無い）
 	fetchBusy  = 1 // している

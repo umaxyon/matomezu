@@ -107,7 +107,7 @@ type peerState struct {
 	// ワークルームの一覧（peer_rooms.go）
 	rooms      localRooms           // 自分の一覧
 	copies     map[string]*peerCopy // ペアリングしたホスト id → 相手の写し（つながりが切れたら捨てる）
-	fetching   map[string]int       // 取り直しと確かめの鍵（fetchOnce）→ その様子
+	fetching   map[string]int       // fetchOnce の鍵 → その様子
 	roomsKick  chan struct{}
 	lapseTimer *time.Timer // 自分の一覧の作り直しの予約（参加の有効時間が過ぎる時点。peer_rooms.go の scheduleLapseLocked）
 	roomSeq    uint64      // 一覧の行の様子が変わった順の通し番号（自分の一覧と写しで共に使う。このホストの中だけの物）
