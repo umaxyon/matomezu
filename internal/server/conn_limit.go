@@ -126,7 +126,7 @@ type limitedConn struct {
 	net.Conn
 	limit     *connLimit
 	addr      string
-	idleSince time.Time // 頼みの済んだ時刻（頼みの途中か、まだ頼んでいなければゼロ。limit.mu で守る）
+	idleSince time.Time // 頼みの途中でなくなった時刻（頼みの途中ならゼロ。最初の頼みの前は、HTTP/1 ならゼロ、HTTP/2 ならつながった時刻。limit.mu で守る）
 }
 
 func (c *limitedConn) Close() error {
