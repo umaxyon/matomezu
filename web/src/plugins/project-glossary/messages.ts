@@ -14,7 +14,7 @@ export const PROJECT_GLOSSARY_MESSAGES = defineMessages({
   "Rename category": { en: "Rename category", ja: "分類名を変える" },
   "New category name": { en: "New category name", ja: "新しい分類名" },
   "Rename for {count}": { en: "Rename category ({count})", ja: "{count}語の分類名を変える" },
-  "Rename all in {category}": {
+  "Rename all in {category} ({count})": {
     en: "Rename the category for all terms in “{category}” ({count}).",
     ja: "「{category}」にある{count}語の分類名を一度に変えます。",
   },

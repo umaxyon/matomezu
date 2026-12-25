@@ -281,7 +281,7 @@ export function RenameDialog({ args, onClose }: DialogProps<RenameDialogArgs>) {
           write(perform(CATEGORY_RENAME.id, { category: args.category, ids: args.ids, name }, { page: args.page }))
         }
       >
-        <p className={styles.rename}>{t("Rename all in {category}", { category: args.category, count })}</p>
+        <p className={styles.rename}>{t("Rename all in {category} ({count})", { category: args.category, count })}</p>
         <Field label={t("New category name")}>
           {id => (
             <TextField id={id} className={styles.field} value={name} onChange={e => setName(e.currentTarget.value)} />

@@ -14,7 +14,7 @@ export const PT_BR_PROJECT_GLOSSARY = {
   "@matomezu/project-glossary:Rename category": "Renomear categoria",
   "@matomezu/project-glossary:New category name": "Novo nome da categoria",
   "@matomezu/project-glossary:Rename for {count}": "Renomear para {count} termo(s)",
-  "@matomezu/project-glossary:Rename all in {category}":
+  "@matomezu/project-glossary:Rename all in {category} ({count})":
     "O nome de “{category}” será alterado para todos os seus termos ({count}).",
   "@matomezu/project-glossary:Category already exists": "Esse nome de categoria já está em uso",
   "@matomezu/project-glossary:Glossary changed": "O glossário mudou. Abra-o novamente.",
