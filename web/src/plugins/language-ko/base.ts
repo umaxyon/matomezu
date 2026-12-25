@@ -468,7 +468,7 @@ export const KO_BASE = {
   "@matomezu/base:Mark": "표시",
   "@matomezu/base:Mark for {name}": "{name}에게 보내는 표시",
   "@matomezu/base:Add mark": "표시 추가",
-  "@matomezu/base:Mark mark read": "표시를 읽음으로 표시",
+  "@matomezu/base:Mark a mark read": "표시를 읽음으로 표시",
   "@matomezu/base:Remove mark": "표시 제거",
   "@matomezu/base:Remove?": "제거합니까?",
   "@matomezu/base:Show {name}": "{name} 표시",

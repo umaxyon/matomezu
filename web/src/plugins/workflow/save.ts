@@ -112,10 +112,10 @@ const PROPOSABLE_SAVE = proposable(SAVE_ARGS, {
   },
 })
 export const SAVE = kit.defineAction({
-  id: "save",
+  id: "workflow-save",
   title: "Save workflow",
   aiDescription:
-    'Save a workflow setting of a project (only the user). You can ask for one prompt text: change {"kind": "scene", "scene", "text", "on": as it is now, "git": the project\'s Git choice, only for the scenes branch, deliver, mergePR and complete, "target": {"program", "model"}, only for a text for one AI program or model}. text null goes back to the standard text. The scenes join, admin, note and message are shared by all projects. Read the texts now with @matomezu/workflow:read.',
+    'Save a workflow setting of a project (only the user). You can ask for one prompt text: change {"kind": "scene", "scene", "text", "on": as it is now, "git": the project\'s Git choice, only for the scenes branch, deliver, mergePR and complete, "target": {"program", "model"}, only for a text for one AI program or model}. text null goes back to the standard text. The scenes join, admin, note and message are shared by all projects. Read the texts now with @matomezu/workflow:workflow-read.',
   target: "library",
   userOnly: true,
   history: false,

@@ -153,7 +153,7 @@ export function snapshot(s: Settings) {
   ])
 }
 export const IMPORT = kit.defineAction({
-  id: "import",
+  id: "workflow-import",
   title: "Import workflow",
   aiDescription: "Import workflow settings after comparison (user only).",
   target: "library",
@@ -191,7 +191,7 @@ export const IMPORT = kit.defineAction({
 
 // 文を試す: プロジェクト from の設定か、ほかのホストから届いた設定 settings を、試験用プロジェクト project に写す。Git は使わない設定にする
 export const COPY = kit.defineAction({
-  id: "copy",
+  id: "workflow-copy",
   title: "Copy workflow",
   aiDescription:
     "Copy the workflow settings of the project from, or the settings given, into another project, set not to use Git (user only). Give from or settings, not both. It replaces the settings of that project.",
