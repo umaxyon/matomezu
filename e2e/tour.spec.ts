@@ -420,6 +420,36 @@ test("使い方のツアー「郵便の読み方」は、ツアー用の郵便�
   await expect(mailboxPane(page).getByText("図を直しました")).toHaveCount(0)
 })
 
+const MAIL_REMOVE_SPOT = 6
+
+test("使い方のツアー「郵便の読み方」は、郵便箱の 2 つ目の範囲から始めても、消すボタンを押せる様子で見せる。終えると元の範囲に戻り、チェックは残らない", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  for (let n = 1; n <= 31; n++)
+    await aiPerform(page, { action: "@matomezu/base:mail-send", args: { from: "D64", title: `ほかの郵便${n}` } })
+  await page.getByRole("button", { name: "郵便箱", exact: true }).click()
+  const pane = mailboxPane(page)
+  const trash = pane.getByRole("button", { name: "チェックした郵便を消す", includeHidden: true })
+  await pane.getByRole("button", { name: "古い郵便" }).click()
+  await expect(pane.getByText("31–31 / 31")).toBeVisible()
+  await page.getByRole("button", { name: "matomezu ヘルプセンター" }).click()
+  const list = page.getByRole("dialog", { name: "matomezu ヘルプセンター" })
+  const mailTour = list.getByRole("listitem").filter({ hasText: "郵便の読み方" })
+  await mailTour.getByRole("button", { name: "始める" }).click()
+  const tour = page.getByRole("dialog", { name: "ツアー" })
+  for (let at = 1; at <= MAIL_SPOTS; at++) {
+    if (at > 1) await page.keyboard.press("ArrowRight")
+    await expect(tour.getByText(`${at} / ${MAIL_SPOTS}`)).toBeVisible()
+    if (at === MAIL_REMOVE_SPOT) await expect(trash).toBeEnabled()
+  }
+  await tour.getByRole("button", { name: "終わる" }).click()
+  await expect(tour).toHaveCount(0)
+  await expect(pane.getByText("31–31 / 31")).toBeVisible()
+  await expect(trash).toBeDisabled()
+})
+
 const TASKBOARD_SPOTS = 16
 // 「タスクボード」のうち、プロジェクト設定を開いて見せるスポットと、選ばれているタブ
 const SETTINGS_SPOTS: Record<number, string> = { 8: "全般", 9: "全般", 10: "チケットタグ", 11: "レーン" }
