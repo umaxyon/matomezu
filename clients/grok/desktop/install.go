@@ -45,7 +45,7 @@ func (a App) pluginDir() string {
 
 // Exists は、アプリを使ったことがあるか（アプリだけが作るフォルダを見る）
 func (a App) Exists() bool {
-	info, err := os.Stat(filepath.Join(a.Home, ".grok", "agent-host-daemon"))
+	info, err := os.Stat(appDir(a.Home))
 	return err == nil && info.IsDir()
 }
 
