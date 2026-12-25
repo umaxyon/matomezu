@@ -48,6 +48,11 @@ export const KO_MODEL_TRIAL = {
   "@matomezu/model-trial:In a workroom now": "참가 중",
   "@matomezu/model-trial:{count} times": "{count}회",
   "@matomezu/model-trial:{got} / {points} points": "{got} / {points}점",
+  "@matomezu/model-trial:Progress of the trial": "시험 진행 상황",
+  "@matomezu/model-trial:In progress": "진행 중",
+  "@matomezu/model-trial:Not yet": "아직",
+  "@matomezu/model-trial:{seconds} s": "{seconds}초",
+  "@matomezu/model-trial:It was nudged. Waiting for the answer": "재촉했습니다. 답을 기다리는 중입니다",
   "@matomezu/model-trial:It was nudged once": "한 번 재촉했습니다",
   "@matomezu/model-trial:Refused: {operation}": "거절된 조작: {operation}",
   "@matomezu/model-trial:One run. Git and talks between AIs are not tried.":
