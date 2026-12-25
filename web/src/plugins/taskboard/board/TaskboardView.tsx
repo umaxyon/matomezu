@@ -5,7 +5,7 @@
 // タスクボードの出入りは useBoardPhases の様子（phase）で動かす。タスクボードかレーンを最大化すると、ほかのタスクボードは畳み、枠にも最大化を知らせる（左と下を退かせる）。
 // 出すプロジェクトが無いときは、その文と、プロジェクトを作るボタン
 
-import { type Ref, useCallback, useEffect, useRef, useState } from "react"
+import { type ComponentProps, type Ref, useEffect, useMemo, useRef, useState } from "react"
 import { NO_STATE } from "../../../plugin-api"
 import {
   Slot,
@@ -19,10 +19,12 @@ import {
 import {
   GearIcon,
   IconButton,
+  joinRefs,
   OneLineText,
   TitledArea,
   useAnchorsScroll,
   useControlCenterMaximize,
+  useScreenRegionRef,
 } from "../../base/ui"
 import { WORKROOM_SUBJECT } from "../by"
 import { kit } from "../kit"
@@ -104,14 +106,9 @@ export function TaskboardView() {
   const tour = useTaskboardTourRefs(shownIds[0], storiesOf(stories, shownIds[0] ?? ""))
   const whole = tour.whole
   const tourSettings = useTourSettings(openSettings)
-  const scroll = useAnchorsScroll() // カードの伝言や印を、画面の縦のスクロールで見えている所だけに出す
-  const tourRoot = useCallback(
-    (el: HTMLDivElement | null) => {
-      setRoot(el)
-      whole(el)
-      tourSettings(el)
-      scroll(el)
-    },
+  const scroll = useAnchorsScroll(kit.name("taskboards")) // カードの伝言や印を、画面の縦のスクロールで見えている所だけに出す
+  const tourRoot = useMemo(
+    () => joinRefs<HTMLDivElement | null>(setRoot, whole, tourSettings, scroll),
     [whole, tourSettings, scroll],
   )
   // 最大化しているレーンが、見せているボードに出なくなったら（絞りを外して未分類が消えた・設定でレーンを消したなど）、レーンの最大化を解く
@@ -141,12 +138,11 @@ export function TaskboardView() {
         const first = project.id === shownIds[0]
         const laneMax = maximized !== NO_STATE && maximized.board === project.id ? maximized.lane : undefined
         return (
-          <div
+          <BoardSlot
             key={project.id}
-            ref={first ? tour.slot : undefined}
-            className={styles.slot}
+            project={project.id}
+            landmark={first ? tour.slot : undefined}
             data-state={hidden && phase === "idle" ? "hidden" : phase}
-            data-board={project.id}
           >
             <TitledArea
               className={styles.board}
@@ -214,6 +210,7 @@ export function TaskboardView() {
                     <BoardLanes
                       ref={first && board === shown ? tour.lanes : undefined}
                       project={project}
+                      board={board}
                       top={first}
                       {...laneViewOf(project, board, tickets, filter)}
                       workrooms={workrooms}
@@ -226,12 +223,26 @@ export function TaskboardView() {
                 }
               />
             </TitledArea>
-          </div>
+          </BoardSlot>
         )
       })}
       <CardVisitView root={root} />
     </div>
   )
+}
+
+// タスクボード 1 枚の枠: プロジェクトごとの画面区画を名乗る（並べたタスクボードの中の区画を、同じ名前でも見分けるため）
+function BoardSlot({
+  project,
+  landmark,
+  ...rest
+}: {
+  project: string
+  landmark: ((el: HTMLDivElement | null) => () => void) | undefined // 使い方のツアーのランドマーク（最初に出ているタスクボードの物だけ）
+} & Omit<ComponentProps<"div">, "ref" | "className">) {
+  const region = useScreenRegionRef(kit.name(`taskboard-${project}`))
+  const ref = useMemo(() => joinRefs<HTMLDivElement>(region, ...(landmark ? [landmark] : [])), [region, landmark])
+  return <div {...rest} ref={ref} className={styles.slot} data-board={project} />
 }
 
 // プロジェクト設定を開く歯車（プロジェクトを直せないとき〈閉じたプロジェクトなど〉は出さない）

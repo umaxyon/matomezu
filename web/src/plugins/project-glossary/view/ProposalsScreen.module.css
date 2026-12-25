@@ -112,7 +112,9 @@
   background: var(--skin-warn);
 }
 .details {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-width: 0;
   margin: 0;
   padding: 20px 24px;
