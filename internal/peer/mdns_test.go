@@ -1,6 +1,7 @@
 package peer
 
 import (
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -53,6 +54,36 @@ func TestALongNameIsCutAtACharacter(t *testing.T) {
 	s := clip(strings.Repeat("あ", 100)) // 300 バイト
 	if len(s) > 200 || !strings.HasPrefix(strings.Repeat("あ", 100), s) || len(s)%3 != 0 {
 		t.Fatalf("%d bytes", len(s))
+	}
+}
+
+// 知らせが言う寿命が長くても mdnsTTL までしか覚えず、foundMax を超えた新しいホストは覚えない。寿命が切れれば、新しいホストの場所が空く
+func TestFoundHostsAreLimited(t *testing.T) {
+	b := &Beacon{found: foundHosts{}}
+	say := func(id string, ttl uint32) {
+		t.Helper()
+		msg, err := buildAnswer(Advert{HostID: id, Protocol: Protocol, Port: 1}, nil, ttl)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b.handle(msg, "192.168.11.11")
+	}
+	for i := range foundMax + 10 {
+		say(fmt.Sprintf("%064x", i), 1<<31)
+	}
+	if n := len(b.found); n != foundMax {
+		t.Fatalf("%d hosts are kept", n)
+	}
+	first := fmt.Sprintf("%064x", 0)
+	if left := time.Until(b.found[first].until); left > mdnsTTL*time.Second {
+		t.Fatalf("kept for %v", left)
+	}
+	s := b.found[first]
+	s.until = time.Now().Add(-time.Second)
+	b.found[first] = s
+	say("new", mdnsTTL)
+	if _, ok := b.found["new"]; !ok || len(b.found) != foundMax {
+		t.Fatalf("the new host is not kept in place of the expired one (%d hosts)", len(b.found))
 	}
 }
 
