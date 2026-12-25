@@ -355,6 +355,24 @@ func TestAntigravityMCP(t *testing.T) {
 	}
 }
 
+// CLI では matomezu run が知らせを渡す。Windows の実行ファイル名でもサイドカーは待つ
+func TestAntigravitySidecarWatches(t *testing.T) {
+	for _, c := range []struct {
+		host, name string
+		watch      bool
+	}{
+		{"", "", false},
+		{"42", "agy", false},
+		{"42", "agy.exe", false},
+		{"42", "AGY.EXE", false},
+		{"42", "language_server_windows_x64.exe", true},
+	} {
+		if got := antigravitySidecarWatches(c.host, c.name); got != c.watch {
+			t.Errorf("host %q name %q: watch = %v, want %v", c.host, c.name, got, c.watch)
+		}
+	}
+}
+
 // サイドカーが検出した許可待ちの始まり・終わりを POST /api/ai/context-use に送る
 func TestPostAgyPermission(t *testing.T) {
 	var bodies []map[string]any

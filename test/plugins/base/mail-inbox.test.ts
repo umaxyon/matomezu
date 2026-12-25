@@ -11,6 +11,7 @@ import { awaitingMailsFrom, inboxRowsOf } from "../../../web/src/plugins/base/ma
 import {
   checkAllState,
   checkAllToggled,
+  checkedOnRows,
   inboxFrom,
   inboxFromShowing,
   inboxOf,
@@ -168,15 +169,23 @@ test("受信トレイの範囲: 郵便を見せるために移した範囲は、
   expect(shownBefore("m3", shownRevealing(rowsOf(130), "m70", revealed)).from).toBe(60)
 })
 
-test("全選択: 範囲の郵便を全部チェックしていれば全部外し、一部かどれもなければ全部チェックする。範囲の外のチェックはそのまま", () => {
+test("全選択: 範囲の郵便を全部チェックしていれば全部外し、一部かどれもなければ全部チェックする", () => {
   const page = ["a", "b", "c"]
   expect(checkAllState(page, new Set())).toBe("none")
   expect(checkAllState(page, new Set(["a", "x"]))).toBe("some")
   expect(checkAllState(page, new Set(page))).toBe("all")
   expect(checkAllState([], new Set(["x"]))).toBe("none")
-  expect([...checkAllToggled(page, new Set(["a", "x"]))].sort()).toEqual(["a", "b", "c", "x"])
+  expect([...checkAllToggled(page, new Set(["a"]))].sort()).toEqual(["a", "b", "c"])
   expect([...checkAllToggled(page, new Set())].sort()).toEqual(["a", "b", "c"])
-  expect([...checkAllToggled(page, new Set(["a", "b", "c", "x"]))]).toEqual(["x"])
+  expect([...checkAllToggled(page, new Set(page))]).toEqual([])
+})
+
+test("チェックは、出している行の郵便の分だけ残し、ほかは外す。外す物が無ければ同じ物を返す", () => {
+  const rows = rowsOf(3)
+  expect([...checkedOnRows(rows, new Set(["m1", "m5"]))]).toEqual(["m1"])
+  expect([...checkedOnRows([], new Set(["m1"]))]).toEqual([])
+  const all = new Set(["m0", "m2"])
+  expect(checkedOnRows(rows, all)).toBe(all)
 })
 
 test("送り手 matomezu の郵便（待ち催促）は AI の区分に入り、未読の数では AI からに入る", () => {

@@ -7,7 +7,7 @@ import { kit } from "./kit"
 import { FilledStar } from "./star"
 
 export function FavoritesView() {
-  const scroll = useAnchorsScroll() // 中の物の伝言や印を、スクロールで見えている所だけに出す
+  const scroll = useAnchorsScroll(kit.name("favorites-list")) // 中の物の伝言や印を、スクロールで見えている所だけに出す
   const t = useMessages(kit)
   const remove = useCommand(kit.name("favorite-row-remove"))
   return (

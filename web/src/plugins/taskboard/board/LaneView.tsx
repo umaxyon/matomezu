@@ -76,7 +76,7 @@ export function LaneView({
   const settling = motion.lanes.includes(laneInMotion(project.id, lane.id))
   const cards = useRef<HTMLDivElement>(null)
   useRestingCards(cards, motion.moving)
-  const scroll = useAnchorsScroll() // カードの伝言や印を、並びのスクロールで見えている所だけに出す
+  const scroll = useAnchorsScroll(kit.name(`lane-cards-${lane.id}`)) // カードの伝言や印を、並びのスクロールで見えている所だけに出す
   const cardsRef = useMemo(
     () =>
       joinRefs<HTMLDivElement>(el => {

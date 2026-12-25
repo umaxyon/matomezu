@@ -16,17 +16,17 @@ import (
 	"testing"
 
 	"github.com/umaxyon/matomezu/internal/home"
+	"github.com/umaxyon/matomezu/internal/npmreg"
 )
 
-// パッケージは、sha512 がレジストリの言う物と同じときだけ開き、フォルダの外を指す名前は断る
+// パッケージを npm の設定のレジストリから取って開き、フォルダの外を指す名前は断る（中身の確かめは npmreg のテスト）
 func TestFetchApp(t *testing.T) {
 	for _, c := range []struct {
-		name, file   string
-		wrongSum, ok bool
+		name, file string
+		ok         bool
 	}{
-		{"good", "package/bin/matomezu.exe", false, true},
-		{"wrong sum", "package/bin/matomezu.exe", true, false},
-		{"outside", "../outside", false, false},
+		{"good", "package/bin/matomezu.exe", true},
+		{"outside", "../outside", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			var tgz bytes.Buffer
@@ -37,14 +37,11 @@ func TestFetchApp(t *testing.T) {
 			_ = w.Close()
 			_ = z.Close()
 			sum := sha512.Sum512(tgz.Bytes())
-			if c.wrongSum {
-				sum[0]++
-			}
 			var s *httptest.Server
 			s = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch r.URL.Path {
-				case "/" + appPackage + "/1.2.3":
-					fmt.Fprintf(w, `{"dist":{"tarball":"%s/a.tgz","integrity":"sha512-%s"}}`, s.URL, base64.StdEncoding.EncodeToString(sum[:]))
+				case "/" + appPackage:
+					fmt.Fprintf(w, `{"versions":{"1.2.3":{"dist":{"tarball":"%s/a.tgz","integrity":"sha512-%s"}}}}`, s.URL, base64.StdEncoding.EncodeToString(sum[:]))
 				case "/a.tgz":
 					_, _ = w.Write(tgz.Bytes())
 				default:
@@ -53,7 +50,13 @@ func TestFetchApp(t *testing.T) {
 			}))
 			defer s.Close()
 			to := t.TempDir()
-			err := fetchApp(context.Background(), s.Client(), s.URL+"/", "1.2.3", to)
+			cfg := npmreg.Load(func(k string) string {
+				if k == "npm_config_registry" {
+					return s.URL
+				}
+				return ""
+			}, "")
+			err := fetchApp(context.Background(), s.Client(), cfg, "1.2.3", to)
 			if (err == nil) != c.ok {
 				t.Fatalf("err = %v", err)
 			}

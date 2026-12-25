@@ -154,6 +154,7 @@ function nodesOf(held: readonly HeldRegion[]): HeldNode[] {
 }
 
 // ビュー view の中で四角 box を囲んだ所: box を丸ごと含む一番内の画面区画から外へ、画面を名乗る区画までの鳥レンジと、その画面（無ければ undefined）。
+// 外の区画のスクロールで切られて見えない所は、含むと数えない（画面を名乗る区画までの、外の区画も全部 box を含む物だけを見る）。
 // スタンドのレイヤーの中の区画と、view の中に浮いた窓（FLOATING_WINDOW の印の物）に掛かる四角は拾わない
 export function screenRangeIn(
   view: Element,
@@ -164,7 +165,10 @@ export function screenRangeIn(
   const overlaps = (r: DOMRect) => r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top
   if (floating.some(el => overlaps(el.getBoundingClientRect()))) return undefined
   const holding = nodesOf(held).filter(
-    h => view.contains(h.el) && !inStandLayer(h.el) && holds(measureRegion(h.el, h.name), box),
+    h =>
+      view.contains(h.el) &&
+      !inStandLayer(h.el) &&
+      chainUp(h)?.chain.every(c => holds(measureRegion(c.el, c.name), box)),
   )
   const inner = innermost(holding)
   const up = inner && chainUp(inner)
@@ -173,7 +177,7 @@ export function screenRangeIn(
     box,
     up.chain.map(c => measureRegion(c.el, c.name)),
   )
-  return range && range.regions.length === up.chain.length ? { screen: up.screen, range } : undefined
+  return range ? { screen: up.screen, range } : undefined
 }
 
 // 鳥レンジ range を描いた所: 名前の並びが regions と同じ区画の連なりが 1 つだけ描かれていれば、その一番内の区画の中の四角（無いか 2 つ以上なら undefined）
