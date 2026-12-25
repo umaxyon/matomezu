@@ -171,12 +171,13 @@ function Bar({
       if (need > 0) setRoom(now => now + need)
     }
     lift()
-    const stand = document.querySelector("[data-bar]")?.closest("[data-stand]")
     const moved = new MutationObserver(lift)
-    if (stand) moved.observe(stand, { attributes: true, attributeFilter: ["style"] })
+    const bar = document.querySelector("[data-bar]")
+    for (let el: Element | null = bar; el; el = el.parentElement) {
+      moved.observe(el, { attributes: true, attributeFilter: ["style"] })
+    }
     const sized = new ResizeObserver(lift)
     sized.observe(grip)
-    const bar = document.querySelector("[data-bar]")
     if (bar) sized.observe(bar)
     return () => {
       moved.disconnect()
