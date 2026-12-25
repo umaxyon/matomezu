@@ -4,7 +4,7 @@ import { relative, sep } from "node:path"
 // note は落ちに添える一言（e2e の落ちた時の遅れと重かった所）
 export type Failure = { step: string; where: string; title: string; note?: string }
 // rerun は落ちたテストを流し直した結果（流し直さなかったら none）。
-// unrun は段を流しきれなかった理由（止められた・落ちたのに落ちたテストを読めない・bun install が落ちた）。そのとき failures は空
+// unrun は段を流しきれなかった理由（止められた・落ちたのに落ちたテストを読めない・テストの外の誤りで終わった・bun install が落ちた）。そのとき failures は空
 export type StepResult = {
   step: string
   ok: boolean
@@ -125,3 +125,10 @@ export function typecheckFailures(out: string): Failure[] {
 }
 
 export const describe = (f: Failure) => `${f.step}: ${[f.where, f.title].filter(Boolean).join(" ")}`
+
+// 落ちたテストのファイル（go はパッケージ）。e2e の where から行を外す
+export const fileOf = (f: Failure) => (f.step === "e2e" ? f.where.replace(/:\d+$/, "") : f.where)
+
+// 地点をまたいで同じテストを見分ける文。行は持たない（同じファイルの上の方にテストが足されるとずれる）。
+// 題かファイル名を変えたテストは、別のテストになる
+export const identify = (f: Failure) => describe({ ...f, where: fileOf(f) })

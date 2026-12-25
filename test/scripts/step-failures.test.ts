@@ -7,6 +7,7 @@ import {
   bunComplete,
   bunFailures,
   goFailures,
+  identify,
   lintFailures,
   playwrightFailures,
   typecheckFailures,
@@ -92,6 +93,13 @@ test("playwright の json の報告から、落ちたテストをファイルと
     { step: "e2e", where: "library.spec.ts:220", title: "書庫 > 並べ替え" },
   ])
   expect(playwrightFailures("")).toEqual([])
+})
+
+test("落ちたテストの見分けは、e2e の行を持たず、describe の違う同じ題を分ける", () => {
+  const at = (line: number, title: string) => identify({ step: "e2e", where: `a.spec.ts:${line}`, title })
+  expect(at(322, "書庫 > 並べ替え")).toBe(at(341, "書庫 > 並べ替え"))
+  expect(at(322, "書庫 > 並べ替え")).not.toBe(at(322, "棚 > 並べ替え"))
+  expect(identify({ step: "go", where: "m/a", title: "TestX" })).toBe("go: m/a TestX")
 })
 
 test("lint と typecheck の誤りは、ファイルと誤りの文で読み、行は持たない（同じ物は 1 つ）", () => {
