@@ -16,7 +16,8 @@ import {
   OUTBOX_WRITE_LANDMARK,
 } from "../../../web/src/plugins/base/mail/tour"
 import { startPlaceOf, TOUR_RUN, type TourRun } from "../../../web/src/plugins/base/tour-run/state"
-import { CONTROL_CENTER_SCREEN } from "../../../web/src/plugins/control-center/control-center"
+import { CONTENT_AREA, CONTROL_CENTER_SCREEN } from "../../../web/src/plugins/control-center/control-center"
+import { MAILBOX_AREA } from "../../../web/src/plugins/control-center/slots"
 import { pluginValueOf, WINDOW_PLACE } from "../../../web/src/store/plugin-state"
 import { SAMPLE_BOOKS } from "../../sample-books"
 import { renderScreen } from "../../screen"
@@ -59,7 +60,7 @@ async function frames() {
   for (let i = 0; i < 3; i++) await act(() => new Promise<void>(done => requestAnimationFrame(() => done())))
 }
 
-async function start(mails: readonly Mail[], startTab?: MailboxTab) {
+async function start(mails: readonly Mail[], startTab?: MailboxTab, before?: (store: Store) => Promise<void>) {
   const store = renderScreen()
   act(() =>
     store.receive(
@@ -72,6 +73,7 @@ async function start(mails: readonly Mail[], startTab?: MailboxTab) {
     ),
   )
   if (startTab) act(() => store.setPluginState(MAILBOX_TAB.id, controlCenter(store), startTab))
+  await before?.(store)
   const view = MAILBOX_SCREEN.id
   const run: TourRun = {
     key: "k",
@@ -137,4 +139,27 @@ test("送信箱のタブから始めると、一覧を指すスポットは初�
   await next()
   await next()
   expect(tab(store)).toEqual(OUTBOX_LETTER_TAB)
+})
+
+test("一覧を指すスポットは最初の郵便の範囲を出し、離れると、選んでいた郵便と見ていた範囲に戻す", async () => {
+  const mails = Array.from({ length: 95 }, (_, i) => ({ ...letter, id: `m${i}`, order: i + 1 }))
+  const range = (text: string) => expect(screen.getByText(text)).toBeTruthy()
+  const store = await start(mails, undefined, async store => {
+    act(() => store.setPluginState(CONTENT_AREA.id, controlCenter(store), MAILBOX_AREA))
+    act(() => store.setPluginState(MAILBOX_PICKED.id, controlCenter(store), "gone"))
+    await frames()
+    fireEvent.click(screen.getByRole("button", { name: "古い郵便" }))
+    fireEvent.click(screen.getByRole("button", { name: "古い郵便" }))
+    range("61–90 / 95")
+  })
+  range("1–30 / 95")
+  expect(picked(store)).toBe("m94")
+  await next()
+  range("1–30 / 95")
+  // 質問のタブを指してから離れ、おしまいまで進む
+  await next()
+  await next()
+  await next()
+  expect(picked(store)).toBe("gone")
+  range("61–90 / 95")
 })
