@@ -555,18 +555,25 @@ test("Go のヘッダの名前（X-Matomezu-）の文字は、aiwire の外に�
   expect(bad).toEqual([])
 })
 
-// 常駐の入口は、合言葉（auth・ai）か、画面 cookie を持つブラウザだけ（screen。裏窓の役の鍵も通すのは screenForDrawing・drawOnly）。コードで cookie を渡す口（/cookie・/draw）は包まない。画面からの入口を sameOrigin だけで包むと、AI が画面の入口を使える抜け道になる（conventions/architecture.md「常駐の入口とホストどうしのやり取り」）
-test("Go の常駐の入口（server.go の mux.Handle）は、auth・ai・screen・screenForVisitors・screenForDrawing・drawOnly のどれかで包む", () => {
+// 常駐の入口は、合言葉（auth・ai）か、画面 cookie を持つブラウザだけ（screen。裏窓の役の鍵も通すのは screenForDrawing・drawOnly）。コードで cookie を渡す口（/cookie・/draw）は、つないできた OS 利用者を確かめる fromSameOSUser で包む。画面からの入口を sameOrigin だけで包むと、AI が画面の入口を使える抜け道になる（conventions/architecture.md「常駐の入口とホストどうしのやり取り」）
+test("Go の常駐の入口（server.go の mux.Handle）は、auth・ai・screen・screenForVisitors・screenForDrawing・drawOnly のどれかで包み、コードで cookie を渡す口は fromSameOSUser で包む", () => {
   const text = readFileSync(join(ROOT, "internal/server/server.go"), "utf8")
   const routes = [...text.matchAll(/mux\.Handle\("([^"]*)",\s*(.*)$/gm)].map(m => ({
     path: m[1]!,
     handler: m[2]!,
   }))
   expect(routes.length).toBeGreaterThan(10)
-  const open = new Set(["GET /cookie", "GET /draw", "/api/", "/"])
+  const open = new Set(["/api/", "/"])
+  const giving = new Set(["GET /cookie", "GET /draw"])
   const bad = routes
     .filter(
-      r => !open.has(r.path) && !/^o\.(auth|ai|screen|screenForVisitors|screenForDrawing|drawOnly)\(/.test(r.handler),
+      r =>
+        !open.has(r.path) &&
+        !(
+          giving.has(r.path)
+            ? /^o\.fromSameOSUser\(/
+            : /^o\.(auth|ai|screen|screenForVisitors|screenForDrawing|drawOnly)\(/
+        ).test(r.handler),
     )
     .map(r => r.path)
   expect(bad).toEqual([])
