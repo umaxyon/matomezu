@@ -380,16 +380,17 @@ test("レーンの中のスクロールで隠れたチケットカードの伝�
   await expect(cards.nth(0)).toBeInViewport()
 
   // 窓を狭くしてレーンごと横へ隠すと、ボードの左の縁に出る
-  await page.setViewportSize({ width: 640, height: 800 })
-  const lanes = board
-    .locator("[data-revealable]")
-    .filter({ has: page.locator("[data-card]") })
-    .first()
+  // 狭い窓では左列がなくなる。先頭のレーン全体が隠れる幅まで狭める。
+  await page.setViewportSize({ width: 420, height: 800 })
+  await expect(page.locator('[data-compact-center="true"]')).toBeVisible()
+  const lanes = board.locator("[data-lane-max]")
   await lanes.evaluate(el => {
     el.scrollLeft = el.scrollWidth
   })
-  await expect(pointer).toHaveText("2")
   const side = (await lanes.boundingBox())!
+  const first = (await lanes.locator("[data-lane]").first().boundingBox())!
+  expect(first.x + first.width).toBeLessThanOrEqual(side.x)
+  await expect(pointer).toHaveText("2")
   await expect.poll(async () => Math.abs((await pointer.boundingBox())!.x - side.x - 4)).toBeLessThan(2)
   await pointer.click()
   await expect(pointer).toHaveCount(0)
