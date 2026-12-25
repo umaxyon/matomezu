@@ -59,6 +59,28 @@ test("ダイアログの物の無い所を鳥ツールで囲むと、ダイア�
   expect(records.map(r => r.about.kind)).toEqual(["dialog"])
 })
 
+test("ダイアログの物の無い所を囲んで「示す」で付けたマークの鳥が、囲んだ所の上の辺に出る", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await joinedAiAuth()
+  await openFirstBook(page)
+  const at = await onPaper(page, 600, 400)
+  await page.mouse.click(at.x, at.y, { button: "right" })
+  await page.getByRole("menu").getByRole("menuitem", { name: "基本設定…" }).click()
+  const dialog = page.getByRole("dialog", { name: "基本設定" })
+  await expect(dialog).toBeVisible()
+  const head = (await dialog.getByRole("heading").boundingBox())!
+  await pickBird(page, { x: head.x + head.width + 40, y: head.y + head.height / 2 })
+  const content = (await dialog.locator("[data-screen-region]").first().boundingBox())!
+  const from = { x: content.x + content.width - 14, y: content.y + 4 }
+  await drag(page, from, { x: from.x + 8, y: from.y + 8 })
+  await tellStand(page).getByRole("button", { name: "示す", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+  const bird = dialog.getByRole("button", { name: "e2eへのマーク", exact: true })
+  await expect(bird).toHaveCount(1)
+  const stood = (await bird.boundingBox())!
+  expect(Math.abs(stood.y + stood.height - from.y)).toBeLessThan(12)
+})
+
 test("タブのあるダイアログで囲んで付けた伝言の吹き出しは、ほかのタブでは消え、元のタブに戻ると出る", async ({
   page,
 }) => {
