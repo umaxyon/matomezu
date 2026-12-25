@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -136,6 +137,82 @@ func TestDesktopStopKeepsTheTurnOnce(t *testing.T) {
 	}
 	if got := string(h.stop(grokdesktop.Input{ConversationID: "C", Event: "stop", Status: "completed"})); !strings.Contains(got, "waiting text") {
 		t.Errorf("completed: %s", got)
+	}
+}
+
+// 続けさせずに終わるターンだけ、watch が会話のコンパクトを始めてよいと伝える
+func TestDesktopStopTellsReady(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		held string
+		in   grokdesktop.Input
+		want int
+	}{
+		{"completed", "", grokdesktop.Input{Status: "completed"}, 1},
+		{"kept once", "", grokdesktop.Input{Status: "completed", LoopCount: 1}, 1},
+		{"goes on", "waiting text", grokdesktop.Input{Status: "completed"}, 0},
+		{"aborted", "", grokdesktop.Input{Status: "aborted"}, 0},
+	} {
+		h := testDesktopHooks(t, nil)
+		api, ready := h.api, 0
+		h.api = func(path string) hookAPI {
+			if path == aiwire.RefreshReadyPath {
+				return func([]byte) ([]byte, error) { ready++; return nil, nil }
+			}
+			return api(path)
+		}
+		if c.held != "" {
+			h.hold("C", c.held)
+		}
+		c.in.ConversationID, c.in.Event = "C", "stop"
+		h.stop(c.in)
+		if ready != c.want {
+			t.Errorf("%s: ready %d times, want %d", c.name, ready, c.want)
+		}
+	}
+}
+
+// アプリのコンパクトの前のフックは、これから始まると知らせる
+func TestDesktopPreCompactTellsItStarts(t *testing.T) {
+	h := testDesktopHooks(t, nil)
+	var told string
+	h.api = func(string) hookAPI {
+		return func(b []byte) ([]byte, error) { told = string(b); return []byte("{}"), nil }
+	}
+	h.preCompact(grokdesktop.Input{ConversationID: "C"})
+	if !strings.Contains(told, `"phase":"starting"`) {
+		t.Errorf("told = %s", told)
+	}
+}
+
+// 失敗の種類ごとの結果と、呼び出しを知らない daemon では名乗りを下ろしてつなぎ直すこと
+func TestDesktopCompacts(t *testing.T) {
+	t.Setenv("MATOMEZU_HOME", t.TempDir())
+	for _, c := range []struct {
+		name    string
+		err     error
+		want    refreshResult
+		refused bool
+	}{
+		{"done", nil, refreshDone, false},
+		{"cut short", grokdesktop.ErrShortened, refreshShortened, false},
+		{"failed", errors.New("no"), refreshFailed, false},
+		{"unknown conversation", &grokdesktop.DaemonError{Status: 404, Code: "not_found"}, refreshFailed, false},
+		{"unknown call", &grokdesktop.DaemonError{Status: 404}, refreshFailed, true},
+	} {
+		d := newDesktopCompacts(func(context.Context) bool { return true }, func(context.Context) error { return c.err })
+		if got := d.modes(); len(got) != 1 || got[0] != aiwire.RefreshCompact {
+			t.Fatalf("%s: modes = %v", c.name, got)
+		}
+		if got := d.do(t.Context(), aiwire.WatchRefresh{Session: "C", Mode: aiwire.RefreshCompact}); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+		if (len(d.modes()) == 0) != c.refused || (len(d.relink) == 1) != c.refused {
+			t.Errorf("%s: modes = %v, relink = %d", c.name, d.modes(), len(d.relink))
+		}
+	}
+	if got := newDesktopCompacts(func(context.Context) bool { return false }, nil).modes(); got != nil {
+		t.Errorf("modes without the daemon = %v", got)
 	}
 }
 

@@ -1,0 +1,101 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/home"
+)
+
+// refreshResult は、watch 側がしたリフレッシュの結果
+type refreshResult string
+
+const (
+	refreshDone      refreshResult = "done"
+	refreshFailed    refreshResult = aiwire.WakeFailed
+	refreshShortened refreshResult = aiwire.RefreshShortened // 会話を要約できず、AI のプログラムが短く切り詰めた
+	refreshUnknown   refreshResult = "unknown"               // 済んだか分からない（常駐に知らせない）
+)
+
+// refreshRunner は、watch が受けたリフレッシュリクエストを、同じ会話で重ねずに裏で行い、結果を常駐に知らせる
+type refreshRunner struct {
+	do        func(ctx context.Context, req aiwire.WatchRefresh) refreshResult // 頼みを行う（AI ごと）
+	log       func(line string)
+	ack       func(s *home.Server, session, mode, result string)
+	compacted func(s *home.Server, session string) // 会話のコンパクトが済んだと常駐に知らせる
+	mu        sync.Mutex
+	inFlight  map[string]bool
+}
+
+func newRefreshRunner(do func(ctx context.Context, req aiwire.WatchRefresh) refreshResult, log func(line string)) *refreshRunner {
+	return &refreshRunner{do: do, log: log, ack: postRefreshAck, compacted: postCompacted, inFlight: map[string]bool{}}
+}
+
+// handle は、頼み req を裏で始める。同じ会話の頼みをまだしていれば、始めずに失敗と知らせる（黙って捨てると、常駐が済むのを待ち続ける）
+func (r *refreshRunner) handle(ctx context.Context, s *home.Server, req aiwire.WatchRefresh) {
+	known := req.Mode == aiwire.RefreshClear && req.Text != "" || req.Mode == aiwire.RefreshCompact
+	if !known || req.Session == "" {
+		return
+	}
+	r.mu.Lock()
+	if r.inFlight[req.Session] {
+		r.mu.Unlock()
+		r.log(req.Mode + " failed: another refresh of the conversation is in flight")
+		r.ack(s, req.Session, req.Mode, aiwire.WakeFailed)
+		return
+	}
+	r.inFlight[req.Session] = true
+	r.mu.Unlock()
+	go func() {
+		defer func() {
+			r.mu.Lock()
+			delete(r.inFlight, req.Session)
+			r.mu.Unlock()
+		}()
+		r.runOne(ctx, s, req)
+	}()
+}
+
+// busy は、行っている頼みがあるか（結果を知らせ終えるまで）
+func (r *refreshRunner) busy() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.inFlight) > 0
+}
+
+// runOne は、頼み req を行い、うまくいかなかった事と、会話のコンパクトが済んだ事を常駐に知らせる
+// （コンパクトは、AI のプログラムのフックが先に知らせていても害は無い。会話に渡し直す文は、フックが渡す）
+func (r *refreshRunner) runOne(ctx context.Context, s *home.Server, req aiwire.WatchRefresh) {
+	switch result := r.do(ctx, req); result {
+	case refreshDone:
+		if req.Mode == aiwire.RefreshCompact {
+			r.compacted(s, req.Session)
+		}
+	case refreshFailed, refreshShortened:
+		r.ack(s, req.Session, req.Mode, string(result))
+	}
+}
+
+// postCompacted は、会話のセッション session のコンパクトが済んだと常駐 s に知らせる
+func postCompacted(s *home.Server, session string) { sendCompacted(s, session) }
+
+// sendCompacted は、postCompacted と同じ知らせをして、答えの HTTP の状態を返す（届かなければ 0）
+func sendCompacted(s *home.Server, session string) int {
+	if s == nil || session == "" {
+		return 0
+	}
+	b, err := json.Marshal(map[string]string{"sessionId": session})
+	if err != nil {
+		return 0
+	}
+	res, err := request(s, http.MethodPost, "api/ai/compacted", b, 10*time.Second, nil)
+	if err != nil {
+		return 0
+	}
+	res.Body.Close()
+	return res.StatusCode
+}

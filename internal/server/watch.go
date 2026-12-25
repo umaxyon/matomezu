@@ -247,11 +247,11 @@ func (o Options) aiWatchRefreshAck(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &ack) {
 		return
 	}
-	if ack.Result != aiwire.WakeFailed {
-		http.Error(w, "result is failed", http.StatusBadRequest)
+	if ack.Result != aiwire.WakeFailed && ack.Result != aiwire.RefreshShortened {
+		http.Error(w, "result is failed or shortened", http.StatusBadRequest)
 		return
 	}
-	if err := o.Hub.AckWatchRefresh(ack.Session, ack.Mode); err != nil {
+	if err := o.Hub.AckWatchRefresh(ack.Session, ack.Mode, ack.Result); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
