@@ -29,7 +29,7 @@ import (
 var compactSince = [3]int{3, 36, 4}
 
 // compactOS は、外から頼む会話のコンパクトを実物で確かめた OS
-var compactOS = map[string]bool{"windows": true}
+var compactOS = map[string]bool{"windows": true, "darwin": true}
 
 const (
 	daemonService = "/agent.v1.AgentHostService/"
