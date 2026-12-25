@@ -51,8 +51,8 @@ type watchCmd struct {
 	Refresh []string `kong:"-"`
 	// OnRefresh は、event: refresh で届いたリフレッシュリクエストを受け取る（非 nil なら呼ぶ）
 	OnRefresh func(ctx context.Context, s *home.Server, r aiwire.WatchRefresh) `kong:"-"`
-	// RefreshNow は、つなぐたびに Refresh を決め直す（nil なら Refresh のまま）
-	RefreshNow func() []string `kong:"-"`
+	// RefreshModes は、つなぐたびに Refresh を決め直す（nil なら Refresh のまま）
+	RefreshModes func() []string `kong:"-"`
 	// Relink は、受け取るたびに、今のつなぎを切ってつなぎ直す合図（nil なら無い）
 	Relink <-chan struct{} `kong:"-"`
 	// Busy は、受けたリフレッシュリクエストをまだしているか。その間は、Enough でも終えず、新しい本体にも入れ替わらない（nil なら見ない）
@@ -100,8 +100,8 @@ func (c *watchCmd) Run() error {
 	exe := startedExecutable()
 	for alive() {
 		if s := runningServer(); s != nil {
-			if c.RefreshNow != nil {
-				c.Refresh = c.RefreshNow()
+			if c.RefreshModes != nil {
+				c.Refresh = c.RefreshModes()
 			}
 			_ = watchOnce(s, c.query(), alive, d, c.Relink, c.onConnected, c.OnSessions, c.OnRefresh)
 		}
@@ -536,26 +536,9 @@ func (r *residentDeliverer) close() {
 	r.cmd = nil
 }
 
-// postRefreshAck は、watch で受けたリフレッシュがうまくいかなかった事を常駐へ返す。
-func postRefreshAck(s *home.Server, session, mode, result string) {
-	sendRefreshAck(s, session, mode, result)
-}
-
-// sendRefreshAck は、リフレッシュの結果 result を常駐 s に返し、答えの HTTP の状態を返す（届かなければ 0）
-func sendRefreshAck(s *home.Server, session, mode, result string) int {
-	if s == nil || session == "" {
-		return 0
-	}
-	b, err := json.Marshal(aiwire.RefreshAck{Session: session, Mode: mode, Result: result})
-	if err != nil {
-		return 0
-	}
-	res, err := request(s, http.MethodPost, aiwire.RefreshAckPath, b, 10*time.Second, nil)
-	if err != nil {
-		return 0
-	}
-	res.Body.Close()
-	return res.StatusCode
+// postRefreshAck は、watch で受けたリフレッシュがうまくいかなかった事を常駐 s へ返し、届いたかを返す
+func postRefreshAck(s *home.Server, session, mode, result string) bool {
+	return session != "" && postTold(s, aiwire.RefreshAckPath, aiwire.RefreshAck{Session: session, Mode: mode, Result: result})
 }
 
 // 知らせの watch のコマンドが、動かした AI に向けて書く文

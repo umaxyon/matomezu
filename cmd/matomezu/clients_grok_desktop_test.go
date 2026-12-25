@@ -67,9 +67,21 @@ func TestDesktopSubagentCallsCountAsTheParent(t *testing.T) {
 // 会話のコンパクトのあと、参加を伝える文を、次のツールのあとに 1 度だけ渡し直す
 func TestDesktopCompactHandsTheJoinedTextAgain(t *testing.T) {
 	h := testDesktopHooks(t, map[string]string{"api/ai/compacted": `{"text":"you joined matomezu"}`})
+	api, told := h.api, ""
+	h.api = func(path string) hookAPI {
+		return func(b []byte) ([]byte, error) {
+			if path == "api/ai/compacted" {
+				told = string(b)
+			}
+			return api(path)(b)
+		}
+	}
 	in := grokdesktop.Input{ConversationID: "C"}
 	if got := h.preCompact(in); got != nil {
 		t.Errorf("preCompact: %s", got)
+	}
+	if !strings.Contains(told, `"phase":"starting"`) {
+		t.Errorf("told = %s", told)
 	}
 	if got := string(h.postTool(in)); !strings.Contains(got, "you joined matomezu") {
 		t.Errorf("after a tool: %s", got)
@@ -172,19 +184,6 @@ func TestDesktopStopTellsReady(t *testing.T) {
 	}
 }
 
-// アプリのコンパクトの前のフックは、これから始まると知らせる
-func TestDesktopPreCompactTellsItStarts(t *testing.T) {
-	h := testDesktopHooks(t, nil)
-	var told string
-	h.api = func(string) hookAPI {
-		return func(b []byte) ([]byte, error) { told = string(b); return []byte("{}"), nil }
-	}
-	h.preCompact(grokdesktop.Input{ConversationID: "C"})
-	if !strings.Contains(told, `"phase":"starting"`) {
-		t.Errorf("told = %s", told)
-	}
-}
-
 // 失敗の種類ごとの結果と、呼び出しを知らない daemon では名乗りを下ろしてつなぎ直すこと
 func TestDesktopCompacts(t *testing.T) {
 	t.Setenv("MATOMEZU_HOME", t.TempDir())
@@ -200,7 +199,7 @@ func TestDesktopCompacts(t *testing.T) {
 		{"unknown conversation", &grokdesktop.DaemonError{Status: 404, Code: "not_found"}, refreshFailed, false},
 		{"unknown call", &grokdesktop.DaemonError{Status: 404}, refreshFailed, true},
 	} {
-		d := newDesktopCompacts(func(context.Context) bool { return true }, func(context.Context) error { return c.err })
+		d := newDesktopCompacts(func(context.Context) error { return nil }, func(context.Context) error { return c.err })
 		if got := d.modes(); len(got) != 1 || got[0] != aiwire.RefreshCompact {
 			t.Fatalf("%s: modes = %v", c.name, got)
 		}
@@ -211,8 +210,19 @@ func TestDesktopCompacts(t *testing.T) {
 			t.Errorf("%s: modes = %v, relink = %d", c.name, d.modes(), len(d.relink))
 		}
 	}
-	if got := newDesktopCompacts(func(context.Context) bool { return false }, nil).modes(); got != nil {
+	if got := newDesktopCompacts(func(context.Context) error { return grokdesktop.ErrNoCompact }, nil).modes(); got != nil {
 		t.Errorf("modes without the daemon = %v", got)
+	}
+}
+
+// 結果は、届くまで知らせ直し、届いたらやめる
+func TestTellRunning(t *testing.T) {
+	for _, c := range []struct{ arrives, want int }{{1, 1}, {3, 3}, {1000, tellRunningTries}} {
+		told := 0
+		tellRunning(func() bool { told++; return told >= c.arrives }, 0)
+		if told != c.want {
+			t.Errorf("arrives at %d: told %d times, want %d", c.arrives, told, c.want)
+		}
 	}
 }
 

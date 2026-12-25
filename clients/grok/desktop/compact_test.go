@@ -41,6 +41,20 @@ type fakeDaemon struct {
 
 func (f *fakeDaemon) serve(t *testing.T) Daemon {
 	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.serveOn(t, listener)
+	d := newDaemon(func(ctx context.Context) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "tcp", listener.Addr().String())
+	})
+	t.Cleanup(d.client.CloseIdleConnections)
+	return d
+}
+
+func (f *fakeDaemon) serveOn(t *testing.T, listener net.Listener) {
+	t.Helper()
 	reply := func(w http.ResponseWriter, v any) { _ = json.NewEncoder(w).Encode(v) }
 	mux := http.NewServeMux()
 	mux.HandleFunc(daemonService+"ListSessions", func(w http.ResponseWriter, _ *http.Request) {
@@ -90,13 +104,13 @@ func (f *fakeDaemon) serve(t *testing.T) Daemon {
 	server := httptest.NewUnstartedServer(mux)
 	server.Config.Protocols = new(http.Protocols)
 	server.Config.Protocols.SetUnencryptedHTTP2(true)
+	_ = server.Listener.Close()
+	server.Listener = listener
 	server.Start()
-	t.Cleanup(server.Close)
-	d := newDaemon(func(ctx context.Context) (net.Conn, error) {
-		return (&net.Dialer{}).DialContext(ctx, "tcp", server.Listener.Addr().String())
+	t.Cleanup(func() {
+		server.CloseClientConnections()
+		server.Close()
 	})
-	t.Cleanup(d.client.CloseIdleConnections)
-	return d
 }
 
 var quickWaits = CompactWaits{Interval: 5 * time.Millisecond, Grace: 300 * time.Millisecond, Most: 2 * time.Second}
@@ -104,23 +118,22 @@ var quickWaits = CompactWaits{Interval: 5 * time.Millisecond, Grace: 300 * time.
 func TestCompact(t *testing.T) {
 	for _, c := range []struct {
 		name    string
-		status  string
 		streams [][]string
 		want    string // 失敗の文にある語（空なら成功）
 	}{
-		{"summarized", sessionIdle, [][]string{{startedMine, summaryDone, settledMine}}, ""},
-		{"cut short", sessionIdle, [][]string{{startedMine, summaryCut, settledMine}}, ErrShortened.Error()},
-		{"failed", sessionIdle, [][]string{{startedMine, summaryFailed, settledMine}}, "summary failed"},
-		{"stopped", sessionIdle, [][]string{{startedMine, stoppedMine}}, "INTERRUPTED"},
-		{"no summary", sessionIdle, [][]string{{startedMine, settledMine}}, "without a summary"},
-		{"another turn's summary is not counted", sessionIdle, [][]string{{startedOther, summaryCut, settledOther, startedMine, summaryDone, settledMine}}, ""},
-		{"only another turn's summary", sessionIdle, [][]string{{startedOther, summaryDone, settledOther, startedMine, settledMine}}, "without a summary"},
-		{"the stream is cut in the middle", sessionIdle, [][]string{{startedMine, summaryCut}, {settledMine}}, ErrShortened.Error()},
-		{"never starts", sessionIdle, nil, "stopped without a summary"},
+		{"summarized", [][]string{{startedMine, summaryDone, settledMine}}, ""},
+		{"cut short", [][]string{{startedMine, summaryCut, settledMine}}, ErrShortened.Error()},
+		{"failed", [][]string{{startedMine, summaryFailed, settledMine}}, "summary failed"},
+		{"stopped", [][]string{{startedMine, stoppedMine}}, "INTERRUPTED"},
+		{"no summary", [][]string{{startedMine, settledMine}}, "without a summary"},
+		{"another turn's summary is not counted", [][]string{{startedOther, summaryCut, settledOther, startedMine, summaryDone, settledMine}}, ""},
+		{"only another turn's summary", [][]string{{startedOther, summaryDone, settledOther, startedMine, settledMine}}, "without a summary"},
+		{"the stream is cut in the middle", [][]string{{startedMine, summaryCut}, {settledMine}}, ErrShortened.Error()},
+		{"never starts", nil, "stopped without a summary"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			f := &fakeDaemon{status: c.status, streams: c.streams}
+			f := &fakeDaemon{status: sessionIdle, streams: c.streams}
 			err := f.serve(t).Compact(t.Context(), "C", quickWaits)
 			if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
 				t.Fatalf("err = %v, want %q", err, c.want)
@@ -226,7 +239,7 @@ func TestCompactVersion(t *testing.T) {
 		"3.36.4": true, "3.36.10": true, "3.37.0": true, "4.0.0": true,
 		"3.36.3": false, "3.35.9": false, "2.99.99": false, "": false, "3.36": false, "3.36.x": false,
 	} {
-		if got := compactVersion(version); got != want {
+		if got := canCompactVersion(version); got != want {
 			t.Errorf("%q = %v", version, got)
 		}
 	}
