@@ -6,12 +6,21 @@
 import { z } from "zod"
 import { idRef } from "../../../plugin-api"
 import {
+  type Callouts,
+  CalloutsSchema,
+  calloutsInput,
+  MAX_CALLOUTS,
+  MAX_SNIPPETS,
   type PageFieldsWay,
   pageFieldsWay,
+  type Snippets,
+  SnippetsSchema,
   SPOTS_FIT,
+  snippetsInput,
   TOUR_SPOTS_AI_DESCRIPTION,
   type TourSpot,
   TourSpotsSchema,
+  textUpTo,
   tourSpotsRefused,
 } from "../../base"
 
@@ -19,9 +28,6 @@ export const MAX_QUESTION_LENGTH = 300
 export const MAX_QUESTION_TITLE_LENGTH = 60
 export const MAX_CHOICE_DESCRIPTION_LENGTH = 150
 
-// 字数 max までを受ける形（超えたら、AI への断りの文 message）
-const upTo = (schema: z.ZodString, max: number, message: string) =>
-  schema.refine(t => [...t].length <= max, `${message} (at most ${max} characters)`)
 // 問いの文が長いとき: 目に見える物の話は図（scrap）で見せ、ほかの長い説明は説明のページへ
 const SHOW_OR_MOVE_TO_DETAIL =
   "keep it short. When it is about something seen (a screen, a layout, a flow), draw it in a page of the same worker book and show it with scrap; put any other long explanation in a page of the same worker book (@matomezu/base:worker-page-add, with the same owner) and point to it with detail"
@@ -31,7 +37,7 @@ const MOVE_TO_QUESTION = "keep a choice's description short and explain in the q
 const LABEL = z.string().trim().min(1)
 
 // 問いの名前（問いの見出し）を受ける形（question-ask と、ページのタイプの pageTitleInput）
-export const QUESTION_TITLE_INPUT = upTo(
+export const QUESTION_TITLE_INPUT = textUpTo(
   z.string().trim().min(1),
   MAX_QUESTION_TITLE_LENGTH,
   "the title is too long: keep it a short heading and write the rest in the question",
@@ -49,7 +55,7 @@ const OPTION_SHAPE = {
 
 const NEW_OPTION = z.strictObject({
   ...OPTION_SHAPE,
-  description: upTo(z.string().trim().min(1), MAX_CHOICE_DESCRIPTION_LENGTH, `too long: ${MOVE_TO_QUESTION}`)
+  description: textUpTo(z.string().trim().min(1), MAX_CHOICE_DESCRIPTION_LENGTH, `too long: ${MOVE_TO_QUESTION}`)
     .describe("What choosing it means")
     .optional(),
 })
@@ -69,7 +75,7 @@ export const NEW_CHOICES = z
 export const QUESTION_TEXT = z.string().trim().min(1)
 
 // 問いの文を受ける形
-export const QUESTION_TEXT_INPUT = upTo(
+export const QUESTION_TEXT_INPUT = textUpTo(
   QUESTION_TEXT,
   MAX_QUESTION_LENGTH,
   `too long: ${SHOW_OR_MOVE_TO_DETAIL}`,
@@ -83,102 +89,18 @@ export const DETAIL_INPUT = DETAIL.describe(
   "The id of a page of the same worker book with a longer explanation of what a figure cannot show (such as reasons or history), such as a markdown page: write it first (in the same call too, filling detail). A link to it is shown under the question",
 )
 
-export const MAX_SNIPPETS = 5
-export const MAX_SNIPPET_LENGTH = 500
-
-// スニペット: 利用者に写させる文。文字どおりに見せて写すので、trim せず、\n も改行にしない
-const SNIPPET_TEXT = z.string().refine(t => t.trim() !== "", "a snippet must not be blank")
-const SNIPPET_SHAPE = {
-  text: SNIPPET_TEXT,
-  label: z
-    .string()
-    .trim()
-    .min(1)
-    .describe("A short heading shown above it, to tell snippets apart (such as where it is pasted)")
-    .optional(),
-}
-// id の無いスニペットもある（それには、鳥ツールで付けられない）
-const SNIPPET = z.strictObject({ ...SNIPPET_SHAPE, id: z.string().min(1).optional() })
-
-const NEW_SNIPPET = z.strictObject({
-  ...SNIPPET_SHAPE,
-  text: upTo(
-    SNIPPET_TEXT,
-    MAX_SNIPPET_LENGTH,
+// スニペットを受ける形: 写す物だけを入れさせ、貼る所の説明は問いの文か見出しに書かせる
+export const NEW_SNIPPETS = snippetsInput({
+  tooLong:
     "too long for a snippet: a snippet is only what the user copies; show what is only to be read in callouts, and where to paste it goes in the question or the label",
-  ).describe(
-    `Only the text the user pastes, exactly as written (kept as it is: a \\n stays a backslash and n), at most ${MAX_SNIPPET_LENGTH} characters`,
-  ),
+  description: `Texts for the user to copy and paste as they are (such as a command, or a message to paste to another AI), each in a box with a Copy button that copies the whole text, ${MAX_SNIPPETS} at most. Put in each text only what is pasted, so that it is used without cutting anything out: where to paste it and what to do before or after go in the question or the label, not in the text. What the user only reads goes in callouts`,
 })
 
-export const SNIPPETS = z.array(SNIPPET).min(1).max(MAX_SNIPPETS)
-export type QuestionSnippets = z.output<typeof SNIPPETS>
-
-export const NEW_SNIPPETS = z
-  .array(NEW_SNIPPET)
-  .min(1)
-  .max(MAX_SNIPPETS)
-  .describe(
-    `Texts for the user to copy and paste as they are (such as a command, or a message to paste to another AI), each in a box with a Copy button that copies the whole text, ${MAX_SNIPPETS} at most. Put in each text only what is pasted, so that it is used without cutting anything out: where to paste it and what to do before or after go in the question or the label, not in the text. What the user only reads goes in callouts`,
-  )
-
-// コールアウト: 利用者に見せて目立たせる、題と種類の付いた文（写させない）。種類は色なし plain・情報 info・注意 warn で、1 つの問いに 2 つまで、同じ種類は 1 つだけ
-const CALLOUT_KINDS = ["plain", "info", "warn"] as const
-export type CalloutKind = (typeof CALLOUT_KINDS)[number]
-const MAX_CALLOUTS = 2
-export const MAX_CALLOUT_TITLE_LENGTH = MAX_QUESTION_TITLE_LENGTH
-// 文の字数の上限: 色なしは長めに、種類付きは短く
-export const MAX_CALLOUT_TEXT_LENGTH: Readonly<Record<CalloutKind, number>> = { plain: 300, info: 200, warn: 200 }
-
-const CALLOUT_TEXT = z.string().trim().min(1)
-// id の無いコールアウトもある（それには、鳥ツールで付けられない）
-const CALLOUT = z.strictObject({
-  id: z.string().min(1).optional(),
-  kind: z.enum(CALLOUT_KINDS),
-  title: z.string().trim().min(1),
-  text: CALLOUT_TEXT,
+// コールアウトを受ける形
+export const NEW_CALLOUTS = calloutsInput({
+  tooLong: SHOW_OR_MOVE_TO_DETAIL,
+  description: `What the user only reads but should notice (such as a list of the ideas you weigh, or a caution), each in a box with its title, shown under the question's figure, ${MAX_CALLOUTS} at most and each kind once. Its text is counted apart from the question's. What the user copies goes in snippets`,
 })
-
-// 種類が重ならない
-const distinctKinds = (callouts: readonly { kind: CalloutKind }[]): boolean =>
-  new Set(callouts.map(c => c.kind)).size === callouts.length
-const KINDS_TWICE = "two callouts have the same kind"
-
-export const CALLOUTS = z.array(CALLOUT).min(1).max(MAX_CALLOUTS).refine(distinctKinds, KINDS_TWICE)
-export type QuestionCallouts = z.output<typeof CALLOUTS>
-
-const NEW_CALLOUT = z
-  .strictObject({
-    kind: z
-      .enum(CALLOUT_KINDS)
-      .describe(
-        `plain: no color (text up to ${MAX_CALLOUT_TEXT_LENGTH.plain} characters); info: something to know (up to ${MAX_CALLOUT_TEXT_LENGTH.info}); warn: something to take care of (up to ${MAX_CALLOUT_TEXT_LENGTH.warn})`,
-      ),
-    title: upTo(
-      z.string().trim().min(1),
-      MAX_CALLOUT_TITLE_LENGTH,
-      "the callout's title is too long: keep it a short heading",
-    ).describe("A short heading shown at its top"),
-    text: CALLOUT_TEXT.describe("What it shows, in Markdown"),
-  })
-  .superRefine((c, ctx) => {
-    const max = MAX_CALLOUT_TEXT_LENGTH[c.kind]
-    if ([...c.text].length > max)
-      ctx.addIssue({
-        code: "custom",
-        path: ["text"],
-        message: `too long for a ${c.kind} callout (at most ${max} characters): ${SHOW_OR_MOVE_TO_DETAIL}`,
-      })
-  })
-
-export const NEW_CALLOUTS = z
-  .array(NEW_CALLOUT)
-  .min(1)
-  .max(MAX_CALLOUTS)
-  .refine(distinctKinds, KINDS_TWICE)
-  .describe(
-    `What the user only reads but should notice (such as a list of the ideas you weigh, or a caution), each in a box with its title, shown under the question's figure, ${MAX_CALLOUTS} at most and each kind once. Its text is counted apart from the question's. What the user copies goes in snippets`,
-  )
 
 // ツアー: 問いの下のボタンから利用者が見る、ツアースポットの並び（AI が問いの見どころを順に指す）
 export const TOUR = TourSpotsSchema
@@ -221,8 +143,8 @@ const write = (
   input: {
     question?: string
     choices?: z.output<typeof NEW_CHOICES> | null
-    snippets?: QuestionSnippets | null
-    callouts?: QuestionCallouts | null
+    snippets?: Snippets | null
+    callouts?: Callouts | null
     detail?: string | null
     tour?: readonly TourSpot[] | null
   },
@@ -237,7 +159,7 @@ const write = (
           snippets:
             input.snippets === null
               ? undefined
-              : withIds(listOf(SNIPPETS, page.snippets), input.snippets, s => s.text, makeId),
+              : withIds(listOf(SnippetsSchema, page.snippets), input.snippets, s => s.text, makeId),
         }),
     ...(input.callouts === undefined
       ? {}
@@ -245,7 +167,7 @@ const write = (
           callouts:
             input.callouts === null
               ? undefined
-              : withIds(listOf(CALLOUTS, page.callouts), input.callouts, c => `${c.kind}\n${c.text}`, makeId),
+              : withIds(listOf(CalloutsSchema, page.callouts), input.callouts, c => `${c.kind}\n${c.text}`, makeId),
         }),
     ...(input.detail === undefined ? {} : { detail: input.detail ?? undefined }),
     ...(input.choices === undefined
