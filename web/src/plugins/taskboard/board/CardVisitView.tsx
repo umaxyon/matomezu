@@ -129,14 +129,12 @@ function Visiting({ visit, root }: { visit: CardVisit; root: HTMLElement | null 
         if (!now.settings.canChange) return give()
         now.settings.setShown(withProject(shownIds, ticket.project))
       }
-      // タスクボードが入り終えて落ち着いた（idle で、動き（遅れて始まる動きも）が残っておらず、休ませたカードも戻った）ときだけ、チケットカードとして見つける
+      // タスクボードが入り終えて落ち着いた（idle で、動き（遅れて始まる動きも）が残っておらず）ときだけ、チケットカードとして見つける
       const find = () => {
         const card = root.querySelector(`[data-card="${ticket.id}"]`)
         const board = card?.closest("[data-board]")
         const moving = board?.getAnimations({ subtree: true }).length !== 0
-        return board?.getAttribute("data-state") === "idle" && !moving && !card?.hasAttribute("data-resting")
-          ? card
-          : null
+        return board?.getAttribute("data-state") === "idle" && !moving ? card : null
       }
       const first = await settled(find, cancelled)
       if (!first) return cancelled() ? undefined : give()

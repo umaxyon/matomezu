@@ -115,6 +115,7 @@
   display: inline-block;
   min-width: 20px;
   font-weight: bold;
+  text-align: center;
 }
 .mark[data-mark="passed"] {
   color: var(--skin-success);
@@ -125,7 +126,9 @@
 .mark[data-mark="failed"] {
   color: var(--skin-danger);
 }
-.mark[data-mark="unreached"] {
+.mark[data-mark="unreached"],
+.mark[data-mark="waiting"],
+.items > li[data-mark="waiting"] {
   color: var(--skin-text-muted);
 }
 .detail {
@@ -149,6 +152,30 @@
   gap: 2px 8px;
   padding: 4px 0;
   border-bottom: 1px solid var(--skin-border);
+}
+.items > li[data-mark="working"] {
+  background: var(--skin-accent-subtle);
+}
+.ring {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--skin-border);
+  border-top-color: var(--skin-accent);
+  border-radius: 50%;
+  vertical-align: -2px;
+  animation: ring-turn 0.8s linear infinite;
+}
+@keyframes ring-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ring {
+    animation-duration: 2.4s;
+  }
 }
 .points {
   margin-left: auto;
@@ -194,4 +221,34 @@
   flex-direction: column;
   gap: 2px;
   line-height: 1.6;
+}
+.askedBy {
+  margin: 12px 0 0;
+  color: var(--skin-text-muted);
+  font-size: 12px;
+}
+.allows {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.allows > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+.allows > li > span:first-child {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.allowText {
+  margin: 0 0 12px;
+  padding-left: 20px;
+  line-height: 1.7;
+}
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }

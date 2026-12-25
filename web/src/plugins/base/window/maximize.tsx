@@ -25,6 +25,13 @@ export function ControlCenterMaximizeScope({ shown, children }: { shown: boolean
   )
 }
 
+// 描いたまま隠す所（重ねて下に隠すペイン・畳んだ所など）を包み、見えているか（shown）を知らせる。外の枠が隠していれば、shown が true でも隠れている。
+// 隠れた中身は、アンカーも画面区画も名乗らない（操作と読み上げは、使う側が inert で止める）
+export function HiddenPaneScope({ shown, children }: { shown: boolean; children: ReactNode }) {
+  const outer = useContext(Shown)
+  return <Shown.Provider value={outer && shown}>{children}</Shown.Provider>
+}
+
 // 画面いっぱいを使っている間 active を true にする（枠が退く）。
 // 見えていない中身と、コントロールセンターの枠の外の名乗りは数えない
 export function useControlCenterMaximize(active: boolean): void {
@@ -60,7 +67,7 @@ export function useContentAreaShown(): boolean {
   return shown && here !== NO_SCREEN && here.shown
 }
 
-// 枠が描いたまま隠している中身の中でないか（包まれていなければ true）。隠した中身の物にスタンド（伝言の吹き出しなど）を立てないのに使う
+// 枠や HiddenPaneScope が描いたまま隠している中身の中でないか（包まれていなければ true）。隠した中身の物にスタンド（伝言の吹き出しなど）を立てないのに使う
 // （隠した中身も大きさを持ったまま後ろに描かれているので、測ると見えている中身の上に立ってしまう）
 export const useFrameShown = (): boolean => useContext(Shown)
 

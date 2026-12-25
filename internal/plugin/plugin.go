@@ -186,11 +186,13 @@ func build(dir, entry string, format api.Format, borrow map[string][]string) (ma
 	}
 	o := buildOptions(dir, path, format)
 	o.Platform = api.PlatformNeutral
-	o.Plugins = []api.Plugin{borrowing(borrow)}
+	// tsconfig.json は読まない（extends でフォルダの外を読め、入れた先の親のフォルダの物も効く）
+	o.TsconfigRaw = "{}"
+	o.Plugins = []api.Plugin{inside(dir), borrowing(borrow)}
 	return run(dir, o)
 }
 
-// buildOptions は、変換（Build）とほかの人に渡す zip にまとめる（Pack）とで同じ esbuild の設定。Platform と Plugins は呼ぶ側が決める
+// buildOptions は、変換（Build）とほかの人に渡す zip にまとめる（Pack）とで同じ esbuild の設定。Platform と Plugins と、tsconfig.json を読むかは呼ぶ側が決める
 func buildOptions(dir, path string, format api.Format) api.BuildOptions {
 	return api.BuildOptions{
 		EntryPoints:   []string{path},
@@ -205,6 +207,9 @@ func buildOptions(dir, path string, format api.Format) api.BuildOptions {
 	}
 }
 
+// maxErrors は、文に出す error の数（変数の入った import は、フォルダの外のファイル 1 つずつに error が出る）
+const maxErrors = 10
+
 // run は esbuild を流し、出したファイルを拡張子ごとに返す
 func run(dir string, o api.BuildOptions) (map[string][]byte, error) {
 	r := api.Build(o)
@@ -214,7 +219,7 @@ func run(dir string, o api.BuildOptions) (map[string][]byte, error) {
 				r.Errors[i].Text = fmt.Sprintf("%q has no %q in this matomezu", g[1], g[2])
 			}
 		}
-		msgs := api.FormatMessages(r.Errors, api.FormatMessagesOptions{Kind: api.ErrorMessage})
+		msgs := api.FormatMessages(r.Errors[:min(len(r.Errors), maxErrors)], api.FormatMessagesOptions{Kind: api.ErrorMessage})
 		return nil, fmt.Errorf("plugin %s: %s", dir, strings.TrimSpace(strings.Join(msgs, "")))
 	}
 	out := map[string][]byte{}
@@ -243,7 +248,7 @@ func borrowing(modules map[string][]string) api.Plugin {
 		Name: "matomezu-modules",
 		Setup: func(pb api.PluginBuild) {
 			pb.OnResolve(api.OnResolveOptions{Filter: `^[^./]`}, func(a api.OnResolveArgs) (api.OnResolveResult, error) {
-				if filepath.IsAbs(a.Path) {
+				if a.Kind == api.ResolveEntryPoint {
 					return api.OnResolveResult{}, nil
 				}
 				if _, ok := modules[a.Path]; !ok {

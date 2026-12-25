@@ -197,6 +197,7 @@ func pack(dir, entry string, platform api.Platform, borrow map[string][]string) 
 	if platform == api.PlatformBrowser {
 		o.MainFields = []string{"browser", "module", "main"}
 	}
+	// フォルダの外も読む（node_modules はフォルダの外にも在りうる）。流すのは開発者で、まとめた物は Build で確かめる
 	o.Plugins = []api.Plugin{leaving(borrow)}
 	return run(dir, o)
 }

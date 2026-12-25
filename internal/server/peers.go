@@ -15,29 +15,32 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/umaxyon/matomezu/internal/peer"
 )
 
 // peerHello は、hello の口の答え: ホスト名・利用者名・アバター（アセットの id。無ければ空。古い版の相手は答えない）・待ち受けアドレスのポート・
-// 画面のポートと動いている OS（同じ機の常駐を見分けるため。古い版の相手は答えない）・機の印（同機ホストを見分けるため。分からなければ・古い版の相手は答えない）
+// 画面のポートと動いている OS（同じ機の常駐を見分けるため。古い版の相手は答えない）・機の証拠（同機ホストを見分けるため、機の鍵から問うた側ごとに作る。鍵が無ければ・古い版の相手は答えない）
 // （常駐間通信プロトコルの版は、包みが見出しで確かめる）
 type peerHello struct {
-	Name       string `json:"name"`
-	UserName   string `json:"userName"`
-	Avatar     string `json:"avatar,omitempty"`
-	Port       int    `json:"port"`
-	ScreenPort int    `json:"screenPort,omitempty"`
-	OS         HostOS `json:"os,omitempty"`
-	Machine    string `json:"machine,omitempty"`
+	Name         string `json:"name"`
+	UserName     string `json:"userName"`
+	Avatar       string `json:"avatar,omitempty"`
+	Port         int    `json:"port"`
+	ScreenPort   int    `json:"screenPort,omitempty"`
+	OS           HostOS `json:"os,omitempty"`
+	MachineProof string `json:"machineProof,omitempty"`
 }
 
 // 頼んだ側は、自分の待っているポートを port に載せる。こちらは、頼みの来た番地とそのポートを、相手へつなぐ所として覚える
 // （受け入れた側は相手の待ち受けアドレスを利用者から聞かないので、相手の確かめで知る。相手の IP が変わっても追える）
 func (h *Hub) peerHello(w http.ResponseWriter, r *http.Request) {
 	s := h.HostStatus()
+	proof := ""
 	if e := h.entrance.Load(); e != nil {
 		if from, ok := peer.RequestHost(r); ok {
+			proof = peer.MachineProof(e.config.MachineKey, e.config.Identity.HostID, from)
 			addr := ""
 			if port, err := strconv.Atoi(r.URL.Query().Get("port")); err == nil && port > 0 && port <= 65535 {
 				if ip, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
@@ -48,11 +51,7 @@ func (h *Hub) peerHello(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	hs := h.hostSettings()
-	machine := ""
-	if e := h.entrance.Load(); e != nil {
-		machine = e.config.Machine
-	}
-	writeJSON(w, peerHello{Name: s.Name, UserName: hs.UserName, Avatar: hs.Avatar, Port: s.Port, ScreenPort: h.screenPort(), OS: hostOSOf(s.WSL), Machine: machine})
+	writeJSON(w, peerHello{Name: s.Name, UserName: hs.UserName, Avatar: hs.Avatar, Port: s.Port, ScreenPort: h.screenPort(), OS: hostOSOf(s.WSL), MachineProof: proof})
 }
 
 // peerUnpair は、相手がペアリングを解いた知らせ: こちらの側も消す（相手には知らせ返さない）
@@ -99,6 +98,7 @@ func (h *Hub) Discover() {
 // checkPeer は、ペアリングしたホスト r の hello の口に、固定した鍵で頼み、様子を直して窓に知らせる。addr が空なら peerTarget で決めた先へ、
 // 空でなければ（mDNS で見えた所）その所へ直に頼む。直に答えたときだけ、待ち受けアドレスを書き直す。相手が「ペアリングしていない」と答えたら、こちらも消す。
 // 常駐間通信プロトコルの版が合わなければ、どちらを更新すれば合うかを様子に書く。
+// mDNS で見えた所での失敗は、偽の知らせかもしれないので、固定した鍵の相手が答えた物（版が合わない・ペアリングしていない）のほかは、様子に書かない。
 // 同じ相手への確かめが重なったら、後に頼んだ物より先に答えが届いた物も、後に頼んだ物の答えを映したあとに届いた物も映さない
 // （名前やアバターを変えた知らせで頼み直した答えを、その前に頼んだ答えで書き戻さない）
 func (h *Hub) checkPeer(e *hostEntrance, r pairedHostRecord, addr string) {
@@ -109,7 +109,8 @@ func (h *Hub) checkPeer(e *hostEntrance, r pairedHostRecord, addr string) {
 	ps.mu.Unlock()
 	var c *http.Client
 	base := "https://" + addr
-	direct := addr != ""
+	sighted := addr != ""
+	direct := sighted
 	if direct {
 		c = peerClient(e, r.HostID)
 	} else {
@@ -128,9 +129,13 @@ func (h *Hub) checkPeer(e *hostEntrance, r pairedHostRecord, addr string) {
 		if resp.StatusCode != http.StatusOK || json.Unmarshal(body, &hello) != nil {
 			err = fmt.Errorf("hello answered %d", resp.StatusCode)
 		}
+		hello.Name, hello.UserName = clipName(hello.Name), clipName(hello.UserName)
 	}
 	if errors.Is(err, peer.ErrNotPaired) {
 		h.dropPairedHost(e.peers, r.HostID, "because it answered that it is not paired")
+		return
+	}
+	if err != nil && sighted && !errors.As(err, new(peer.ProtocolMismatchError)) {
 		return
 	}
 	ps.mu.Lock()
@@ -148,7 +153,7 @@ func (h *Hub) checkPeer(e *hostEntrance, r pairedHostRecord, addr string) {
 	case err == nil:
 		l.State, l.Name, l.UserName = PeerConnected, hello.Name, hello.UserName
 		l.ScreenPort, l.OS = hello.ScreenPort, knownHostOS(hello.OS)
-		l.sameMachine = hello.Machine != "" && hello.Machine == e.config.Machine
+		l.sameMachine = peer.MachineProven(e.config.MachineKey, r.HostID, e.config.Identity.HostID, hello.MachineProof)
 		if host, _, splitErr := net.SplitHostPort(addr); direct && splitErr == nil && hello.Port > 0 {
 			l.Addr = net.JoinHostPort(host, strconv.Itoa(hello.Port))
 		}
@@ -187,23 +192,42 @@ func stateOfError(err error) PeerState {
 	return PeerUnreachable
 }
 
-// sighted は、mDNS でほかのホストの知らせが届いたとき: ペアリングしたホストなら、知らせた所で確かめ直す（IP が変わっても、鍵で確かめて書き直す）
+// sightingGap は、mDNS の知らせを続けて扱うときに空ける間
+var sightingGap = time.Second
+
+// sighted は、mDNS でほかのホストの知らせが届いたとき: ペアリングしたホストなら、知らせた所で確かめ直す（IP が変わっても、鍵で確かめて書き直す）。
+// 「いなくなる」は誰でも偽れるので、知っている所で確かめ直し、その答えで様子を変える。
+// 知らせが続いても確かめと窓への知らせが積み上がらないよう、最初の知らせはすぐ扱い、そのあと sightingGap のあいだに届いた物は 1 回にまとめる
+// （同じホストの確かめは 1 つずつで、間の知らせは最後の 1 つだけを使う）
 func (h *Hub) sighted(e *hostEntrance, s peer.Sighting, gone bool) {
 	ps := e.peers
 	ps.mu.Lock()
-	r, paired := ps.known[s.HostID]
-	if paired && gone {
-		if l := ps.live[s.HostID]; l != nil {
-			l.State = PeerUnreachable
+	_, paired := ps.known[s.HostID]
+	if paired {
+		addr := ""
+		if !gone {
+			addr = net.JoinHostPort(s.Addr, strconv.Itoa(s.Port))
 		}
-		delete(ps.copies, s.HostID)
+		ps.sightedAt[s.HostID] = addr
 	}
 	ps.mu.Unlock()
-	if paired && !gone {
-		go h.checkPeer(e, r, net.JoinHostPort(s.Addr, strconv.Itoa(s.Port)))
+	if !paired {
+		go ps.fetchOnce("found", func() {
+			h.tellPeers()
+			time.Sleep(sightingGap)
+		})
 		return
 	}
-	h.tellPeers()
+	go ps.fetchOnce("sighting "+s.HostID, func() {
+		ps.mu.Lock()
+		r, known := ps.known[s.HostID]
+		addr := ps.sightedAt[s.HostID]
+		ps.mu.Unlock()
+		if known {
+			h.checkPeer(e, r, addr)
+		}
+		time.Sleep(sightingGap)
+	})
 }
 
 // hostBeacon は、mDNS で自分を知らせ、ほかのホストを見つける物（peer.Beacon か、WSLプロキシごしの peer.WSLProxyLink）

@@ -18,7 +18,9 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"time"
+	"unicode"
 
 	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/peer"
@@ -176,6 +178,7 @@ func (h *Hub) pairingCommit(w http.ResponseWriter, r *http.Request, e *hostEntra
 		return
 	}
 	nonce := peer.NewNonce()
+	c.Name, c.UserName = clipName(c.Name), clipName(c.UserName)
 	ps.incoming[from] = &incomingPairing{commit: c, nonce: nonce, ip: ip, at: now}
 	ps.mu.Unlock()
 	// 頼み直しは、相手が記録を失ったということ（相手は TLS の鍵で確かめている）。前のペアリングを消してから受ける
@@ -204,7 +207,7 @@ func (h *Hub) pairingReveal(w http.ResponseWriter, r *http.Request, e *hostEntra
 	self := h.HostStatus()
 	code := peer.PairingCode(from, self.HostID, v.Nonce, in.nonce)
 	done, err := h.performHostRole(addPairingRequest, map[string]any{
-		"hostId": from, "name": clipName(in.commit.Name), "userName": clipName(in.commit.UserName),
+		"hostId": from, "name": in.commit.Name, "userName": in.commit.UserName,
 		"addr": net.JoinHostPort(in.ip, strconv.Itoa(in.commit.Port)), "code": code,
 	}, "")
 	var put struct {
@@ -263,9 +266,14 @@ func mustJSON(v any) []byte {
 	return b
 }
 
-// clipName は、名乗った名前を、レコードに入る 40 字までに切る
+// clipName は、相手のホストが名乗った名前を、レコードに入る 40 字までの 1 行に切る（改行と制御文字は空白にする）。相手から受け取った所で通す
 func clipName(s string) string {
-	return cutRunes(s, 40)
+	return cutRunes(oneLineName(strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, s)), 40)
 }
 
 func (h *Hub) userName() string {
@@ -365,6 +373,7 @@ func (h *Hub) askPairing(ctx context.Context, e *hostEntrance, mine *HostPairing
 		fail("refused", first.reason)
 		return
 	}
+	hello.Name, hello.UserName = clipName(hello.Name), clipName(hello.UserName)
 	other := first.hostID
 	if other == self.HostID {
 		fail("refused", "self")
@@ -372,7 +381,7 @@ func (h *Hub) askPairing(ctx context.Context, e *hostEntrance, mine *HostPairing
 	}
 	code := peer.PairingCode(self.HostID, other, nonce, hello.Nonce)
 	h.setPairing(e, mine, func(p *HostPairing) {
-		p.Phase, p.HostID, p.Name, p.UserName, p.Code = "waiting", other, clipName(hello.Name), clipName(hello.UserName), code
+		p.Phase, p.HostID, p.Name, p.UserName, p.Code = "waiting", other, hello.Name, hello.UserName, code
 	})
 	var answer peer.PairingAnswer
 	second, err := postPeer(ctx, peer.Client(e.config.Identity, other, int(e.proto.Load()), peer.PairingWait+pairingAnswerSlack), addr, peer.PairingReveal{Step: "reveal", Nonce: nonce}, &answer)
@@ -401,7 +410,7 @@ func (h *Hub) askPairing(ctx context.Context, e *hostEntrance, mine *HostPairing
 	if manual {
 		kept = addr
 	}
-	done, err := h.performHostRole(addPairedHost, map[string]any{"hostId": other, "name": clipName(hello.Name), "userName": clipName(hello.UserName), "addr": kept}, "")
+	done, err := h.performHostRole(addPairedHost, map[string]any{"hostId": other, "name": hello.Name, "userName": hello.UserName, "addr": kept}, "")
 	if err != nil || !done.OK {
 		fmt.Fprintln(os.Stderr, "hosts: could not put the paired host:", err, done.Detail)
 		fail("refused", "")

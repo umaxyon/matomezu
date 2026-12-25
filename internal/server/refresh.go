@@ -177,6 +177,7 @@ func (h *Hub) RefreshCompacted(session string) error {
 	}
 	n.RefreshLent = refreshLent{}
 	h.participantNotes[id] = n
+	h.signalWakes(id)
 	return h.putParticipantNotes()
 }
 
@@ -189,10 +190,25 @@ const compactFailedText = "Your conversation could not be compacted after you as
 // watchRefreshFailedText は、watch 側（サイドカー等）が会話のクリアに失敗したとき、元の会話へ 1 度だけ送る知らせの文
 const watchRefreshFailedText = noticeHead + "Your conversation could not be cleared after you asked for it. Tell the user, in the user's language: the conversation could not be cleared; start a new conversation and join matomezu again if the amount of context matters."
 
-// clearingOldSessionLocked は、参加者 id が watch 側の会話クリア準備中か、旧会話から新会話への切り替え待ちか（h.mu を持って呼ぶ）
-func (h *Hub) clearingOldSessionLocked(id string) bool {
+// watchCompactFailedText は、watch 側（サイドカー等）が会話のコンパクトに失敗したとき、会話へ 1 度だけ送る知らせの文
+const watchCompactFailedText = noticeHead + compactFailedText
+
+// compactingOnWatchLocked は、参加者 id の会話のコンパクトを、つながっている watch 側に頼んで済むのを待っているか（h.mu を持って呼ぶ）。
+// つなぎが切れたら待たない（済んだ事も失敗も、もう届かないことがある）
+func (h *Hub) compactingOnWatchLocked(id string) bool {
+	l := h.compacting[id]
+	if l == nil {
+		return false
+	}
+	_, live := h.wakeLines[l]
+	return live && h.participantNotes[id].RefreshLent.Mode == aiwire.RefreshCompact
+}
+
+// refreshingOnWatchLocked は、参加者 id が watch 側のリフレッシュの準備中か、会話のクリアで旧会話から新会話への切り替え待ちか、
+// 会話のコンパクトが済むのを待っているか（h.mu を持って呼ぶ）
+func (h *Hub) refreshingOnWatchLocked(id string) bool {
 	n := h.participantNotes[id]
-	if h.refreshReady[id] && n.RefreshDue.Mode == aiwire.RefreshClear {
+	if h.refreshReady[id] && n.RefreshDue.Mode != "" || h.compactingOnWatchLocked(id) {
 		return true
 	}
 	return n.RefreshLent.Mode == aiwire.RefreshClear && n.RefreshLent.Session != "" && n.RefreshLent.Session == n.SessionID
@@ -284,6 +300,11 @@ func (h *Hub) nextWatchRefresh(l *wakeLine) (aiwire.WatchRefresh, bool) {
 		delete(h.refreshReady, id)
 		if due.Mode == aiwire.RefreshClear {
 			h.rememberLent(due.Text)
+		} else {
+			if h.compacting == nil {
+				h.compacting = map[string]*wakeLine{}
+			}
+			h.compacting[id] = l
 		}
 		return aiwire.WatchRefresh{
 			Session: n.SessionID,
@@ -331,12 +352,16 @@ func (h *Hub) AckWatchRefresh(session, mode string) error {
 		if n.RefreshLent.Session != session || (mode != "" && n.RefreshLent.Mode != mode) {
 			continue
 		}
+		text := watchRefreshFailedText
+		if n.RefreshLent.Mode == aiwire.RefreshCompact {
+			text = watchCompactFailedText
+		}
 		n.RefreshLent = refreshLent{}
 		h.participantNotes[id] = n
 		if err := h.putParticipantNotes(); err != nil {
 			return err
 		}
-		h.enqueueWake(wakeItem{participant: id, kind: wakeRefreshFailed, line: watchRefreshFailedText})
+		h.enqueueWake(wakeItem{participant: id, kind: wakeRefreshFailed, line: text})
 		h.signalWakes(id)
 		return nil
 	}
@@ -357,7 +382,7 @@ func (o Options) aiRefreshReady(w http.ResponseWriter, r *http.Request) {
 
 // TurnEndDue は、会話のセッション session に結んだ参加者が、ターンを終える前にする事（AI に渡す英語の文。無ければ空）。
 // リフレッシュリクエストのやり方を名乗った参加者には: 部品に渡したのに済まなかった頼みがあれば、それを伝える文（やり方ごと。1 度だけ。渡したら消す）。
-// 頼みをまだ部品が受け取っていなければ空（このターンの終わりに部品が受け取る）。会話のクリアを名乗った参加者には、ワークルームの引継ぎ対象チケットの事とノートを書いて会話のクリアを頼む文
+// 頼みをまだ部品が受け取っていなければ空（このターンの終わりに部品が受け取る）。watch 側が会話のコンパクトをしている間も空（済んだ事と失敗は watch 側が知らせる）。会話のクリアを名乗った参加者には、ワークルームの引継ぎ対象チケットの事とノートを書いて会話のクリアを頼む文
 // （エンジンの HandoffDue。作業が替わった常駐メッセージのあとに先に渡していても、AI が頼みを出すまで毎ターン）があれば、それ。
 // どの参加者にも、ほかにする事が無ければ、作業中で利用者を待っていないときに作業ごとに 1 度、今の作業を続けるよう促す文（goOnNudgeLocked。済まなかった知らせにも、改行して続ける）
 func (h *Hub) TurnEndDue(session string) (string, error) {
@@ -370,7 +395,7 @@ func (h *Hub) TurnEndDue(session string) (string, error) {
 	n := h.participantNotes[id]
 	modes := h.refreshModesLocked(id)
 	failed := ""
-	if n.RefreshDue.Mode != "" && len(modes) > 0 {
+	if n.RefreshDue.Mode != "" && len(modes) > 0 || h.compactingOnWatchLocked(id) {
 		return "", nil
 	}
 	if n.RefreshLent.lent() {

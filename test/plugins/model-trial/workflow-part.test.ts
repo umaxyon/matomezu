@@ -4,9 +4,12 @@ import {
   isAboutTime,
   isLateTime,
   noticeIn,
+  sceneProgressOf,
   TRIED_SCENES,
   triedIn,
+  type WorkflowSteps,
 } from "../../../web/src/plugins/model-trial/workflow-part"
+import { NOT_RECORDED, type RecordedCall } from "../../../web/src/store/state"
 
 test("保存して読み直した設定（値の無い鍵は無い）でも、Off の場面を外し、文の違いを見分ける。鍵の順では変わらない", () => {
   const settings = (text: string, target: object | undefined = undefined) =>
@@ -48,4 +51,42 @@ test("お知らせの行は、行頭の Notice: だけを拾い、いくつも�
   expect(noticeIn(`- **Notice:** Room 2, 18:30\n${line}\n`)).toBe(line)
   expect(noticeIn("- **Notice:** Room 2, 19:30")).toContain("19:30")
   expect(noticeIn('add one line that starts with "Notice:" at the end')).toBe("")
+})
+
+test("文を見分ける値は、日本語や絵文字があっても前の版と変わらない（残した結果が、文と結び付いたままになる）", () => {
+  const settings = { id: "p", off: ["ask"], review: "never", prompts: [{ scene: "answer", text: "é お知らせ 🐦" }] }
+  expect(triedIn(settings).text).toBe("aee8a8512b220798")
+})
+
+test("試験中の場面の印: 判定できた場面は結果と同じ印、残りの最初の 1 つは進み中、ほかはまだ。Off の場面は対象外のまま", () => {
+  const at = "2026-12-25T01:00:00.000Z"
+  const call = (part: Partial<RecordedCall>): RecordedCall => ({
+    seq: 1,
+    time: at,
+    tool: "perform",
+    outcome: "ok",
+    read: NOT_RECORDED,
+    actions: [],
+    reason: NOT_RECORDED,
+    detail: NOT_RECORDED,
+    at: NOT_RECORDED,
+    ...part,
+  })
+  const read = call({ tool: "read_records", read: "kind=%40matomezu%2Ftaskboard%3Aticket" })
+  const work = call({ actions: ["@matomezu/taskboard:ticket-update"] })
+  const marks = (calls: RecordedCall[], more: Partial<WorkflowSteps> = {}, scenes = [...TRIED_SCENES]) =>
+    Object.values(sceneProgressOf({ scenes, conditions: [], steps: { nudges: [], sheets: [], ...more } }, calls))
+  const asked = { at, question: "何時からですか" }
+  const finished = { at, requested: true, report: "できた", notice: "Notice: Room 2, 19:30" }
+  expect(marks([])).toEqual(["working", "waiting", "waiting", "waiting"])
+  expect(marks([read])).toEqual(["passed", "working", "waiting", "waiting"])
+  expect(marks([work])).toEqual(["failed", "working", "waiting", "waiting"])
+  expect(marks([read, work], { asked })).toEqual(["passed", "passed", "working", "waiting"])
+  expect(marks([read, work], { asked, finished })).toEqual(["passed", "passed", "passed", "passed"])
+  expect(marks([read], {}, ["receive", "review"])).toEqual(["passed", "excluded", "excluded", "working"])
+  // 質問が Off なら、回答は聞くまで対象外（聞かずに終わった結果と同じ）
+  const noAsk = ["receive", "answer", "review"] as const
+  expect(marks([read], {}, [...noAsk])).toEqual(["passed", "excluded", "excluded", "working"])
+  expect(marks([read, work], { asked }, [...noAsk])).toEqual(["passed", "excluded", "working", "waiting"])
+  expect(marks([read], { finished }, [...noAsk])).toEqual(["passed", "excluded", "excluded", "passed"])
 })

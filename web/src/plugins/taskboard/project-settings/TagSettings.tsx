@@ -32,6 +32,7 @@ export function TagSettings({
   }))
   return (
     <PromptSplit
+      region={kit.name("project-settings-tag-rows")}
       notes={repeated.size > 0 ? [t("The names repeat")] : []}
       addLabel={t("Add a tag")}
       onAdd={() => setSelected(add({ color: "muted", enabled: true, prompt: "" }))}

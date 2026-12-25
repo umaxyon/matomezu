@@ -8,7 +8,6 @@ import (
 	"runtime"
 	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/umaxyon/matomezu/internal/browser"
 	"github.com/umaxyon/matomezu/internal/home"
@@ -70,10 +69,16 @@ func (c *mcpCmd) Run() error {
 	if err != nil {
 		return err
 	}
-	s, err := ensure(h, c.serverFlags)
-	if err != nil {
-		return err
+	api := &httpAPI{
+		reconnect: func() (*home.Server, error) { return ensure(h, c.serverFlags) },
+		titled:    newTitleWriter(renameAdeHere),
+		notes: func(s *home.Server) []string {
+			return []string{devStaleNote(devRoot(c.devDir()), s)}
+		},
+		counterpartNote: func(s *home.Server) string { return usedNote(h, s) },
 	}
+	api.begin()
+	defer api.settle()
 	// 起こす知らせの watch のコマンドか渡すコマンドがあれば、watch も子のプロセスで並べて動かす（標準出力は MCP が使うので、渡すコマンドが無いときは動かさない。
 	// watch は本体が入れ替わると自分で起動し直すので、MCP のプロセスと分ける）
 	host := hostProcess()
@@ -91,7 +96,7 @@ func (c *mcpCmd) Run() error {
 			defer func() { _ = w.Process.Kill() }()
 		}
 	}
-	return mcp.Serve(os.Stdin, os.Stdout, &httpAPI{s: s, reconnect: func() (*home.Server, error) { return ensure(h, c.serverFlags) }, titled: newTitleWriter(renameAdeHere)}, mcp.Options{
+	return mcp.Serve(os.Stdin, os.Stdout, api, mcp.Options{
 		Version:       version,
 		Experimental:  c.Experimental,
 		Joining:       mcp.Joining{Env: envName(), AdeWorkspace: c.AdeWorkspace, AiUi: c.AiUi, StoppedFix: c.StoppedFix, Refuse: c.RefuseJoin},
@@ -112,7 +117,7 @@ func (c *mcpCmd) Run() error {
 		ReadOnlyFor:   c.readOnlyFor,
 		JoinedMax:     c.JoinedMax,
 		Replaced:      c.replaced(runSocket()),
-		Note:          joinNotes(devNotUsedNote(c.devDir()), devStaleNote(devRoot(c.devDir()), s), usedNote(h, s)),
+		Note:          devNotUsedNote(c.devDir()),
 	})
 }
 
@@ -148,11 +153,6 @@ func (c *mcpCmd) watchArgs(host, session string) []string {
 		args = append(args, "--resident")
 	}
 	return append(append(args, "--"), deliver...)
-}
-
-// joinNotes は、MCP が AI に見せる知らせ notes のうち、空でない物を空白でつないだ物
-func joinNotes(notes ...string) string {
-	return strings.Join(slices.DeleteFunc(notes, func(n string) bool { return n == "" }), " ")
 }
 
 // devDir は、配る版が開発のリポジトリの中で呼ばれたかを見るフォルダ

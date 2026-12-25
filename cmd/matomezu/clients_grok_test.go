@@ -1,6 +1,7 @@
 package main
 
 import (
+	"database/sql"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -9,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	grokdesktop "github.com/umaxyon/matomezu/clients/grok/desktop"
 	grokprogram "github.com/umaxyon/matomezu/clients/grok/program"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
@@ -132,7 +134,7 @@ func TestGrokHooksTellMatomezuAndRun(t *testing.T) {
 		{"a permission", `{"hook_event_name":"Notification","notificationType":"permission_prompt","sessionId":"A"}`, []string{"run ask A", "context-use permission-asked"}},
 		{"settled", `{"hook_event_name":"Notification","notificationType":"idle_prompt","sessionId":"A"}`, []string{"run idle A", "context-use turn-ended"}},
 		{"another notification", `{"hook_event_name":"Notification","notificationType":"task_complete","sessionId":"A"}`, nil},
-		{"compacted", `{"hook_event_name":"PostCompact","sessionId":"A"}`, []string{"run compacted A", "compacted"}},
+		{"compacted", `{"hook_event_name":"PostCompact","sessionId":"A"}`, []string{"run compacted A", "compacted", "context-use"}},
 		{"a tool of a subagent", `{"hook_event_name":"PostToolUse","sessionId":"C","subagentType":"explore"}`, nil},
 	}
 	for _, c := range cases {
@@ -242,5 +244,73 @@ func TestGrokTellsAboutTheWorktreeBeforeAnEdit(t *testing.T) {
 		if strings.Join(told, "|") != c.want || strings.Contains(got, "another AI is here") != (c.want != "") {
 			t.Errorf("%s: told %q, answered %q", c.session, told, got)
 		}
+	}
+}
+
+// 端末版とデスクトップ版のフックは、それぞれの会話の記録から読んだ量を常駐に送る。端末版は、コンパクトの直後には前の量を消す
+func TestGrokHooksSendTheContextUse(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("GROK_HOME", "")
+	terminal := filepath.Join(home, ".grok", "sessions", "work", "A")
+	desktop := filepath.Join(home, ".grok", "agent-host-daemon", "sessions", "A")
+	for _, dir := range []string{terminal, desktop} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, text := range map[string]string{
+		"updates.jsonl": `{"params":{"update":{"sessionUpdate":"tool_call"},"_meta":{"totalTokens":16037}}}` + "\n",
+		"signals.json":  `{"contextWindowTokens":256000}`,
+	} {
+		if err := os.WriteFile(filepath.Join(terminal, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	db, err := sql.Open("sqlite", filepath.Join(desktop, "session.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	// 根: 長さ 2 の JSON「{}」と、項目 5（量 300・上限 1000）
+	root := []byte{2, 0, 0, 0, '{', '}', 5<<3 | 2, 6, 1 << 3, 0xac, 2, 2 << 3, 0xe8, 7}
+	for _, q := range []struct {
+		text string
+		args []any
+	}{
+		{"CREATE TABLE ItemTable (key TEXT, value BLOB)", nil},
+		{"CREATE TABLE cursorDiskKV (key TEXT, value BLOB)", nil},
+		{"INSERT INTO ItemTable VALUES ('agentHost:sessionManifest', ?)", []any{`{"manifestVersion":2,"latestRootBlobIdHex":"ab"}`}},
+		{"INSERT INTO cursorDiskKV VALUES ('agentKv:blob:ab', ?)", []any{root}},
+	} {
+		if _, err := db.Exec(q.text, q.args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var sent []string
+	h, _ := fakeGrok(t, nil)
+	h.api = func(path string) hookAPI {
+		return func(body []byte) ([]byte, error) {
+			var b struct {
+				ContextUse json.RawMessage `json:"contextUse"`
+			}
+			_ = json.Unmarshal(body, &b)
+			if path == "api/ai/context-use" {
+				sent = append(sent, string(b.ContextUse))
+			}
+			return nil, nil
+		}
+	}
+	h.contextUse(grokIn(`{"hook_event_name":"PostToolUse","sessionId":"A","toolName":"read_file"}`))
+	h.contextUse(grokIn(`{"hook_event_name":"PostCompact","sessionId":"A"}`))
+	h.stop(grokIn(`{"hook_event_name":"Stop","reason":"end_turn","sessionId":"A"}`))
+	d := desktopHooks{h}
+	d.postTool(grokdesktop.ReadInput([]byte(`{"hook_event_name":"postToolUse","conversation_id":"A","tool_name":"Read"}`)))
+	d.stop(grokdesktop.ReadInput([]byte(`{"hook_event_name":"stop","conversation_id":"A","status":"completed"}`)))
+	const inTerminal, inDesktop = `{"used":16037,"aiScale":256000}`, `{"used":300,"aiScale":1000}`
+	if want := []string{inTerminal, `"unknown"`, inTerminal, inDesktop, inDesktop}; !slices.Equal(sent, want) {
+		t.Errorf("sent %q, want %q", sent, want)
 	}
 }

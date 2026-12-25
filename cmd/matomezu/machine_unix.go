@@ -8,10 +8,10 @@ import (
 	"time"
 )
 
-// machineMark は、この機の印。WSL なら Windows の reg.exe で MachineGuid を読む（interop が無い・読めない WSL と、ほかの OS は空。同機ホストと見ない）
-func machineMark(wsl bool) string {
+// machineKey は、この機の鍵。WSL なら Windows の reg.exe で MachineGuid を読む（interop が無い・読めない WSL と、ほかの OS は空。同機ホストと見ない）
+func machineKey(wsl bool) []byte {
 	if !wsl {
-		return ""
+		return nil
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
@@ -21,7 +21,7 @@ func machineMark(wsl bool) string {
 	}
 	out, err := exec.CommandContext(ctx, reg, "query", `HKLM\SOFTWARE\Microsoft\Cryptography`, "/v", "MachineGuid").Output()
 	if err != nil {
-		return ""
+		return nil
 	}
-	return machineMarkOf(machineGuidIn(string(out)))
+	return machineKeyOf(machineGuidIn(string(out)))
 }
