@@ -91,6 +91,25 @@ test("プロジェクトボードで鳥ツールにしてチケットカード�
   await expect(noteStand(page)).toBeVisible()
 })
 
+test("プロジェクトボードのチケットカードに「示す」で付けたマークの鳥は、付けたカードの上の辺に乗り、「外す？」の「はい」で外れる", async ({
+  page,
+}) => {
+  const { board, card } = await boardWithTicket(page)
+  const box = await boardEntered(board)
+  await pickBird(page, { x: box.x + box.width - 20, y: box.y + box.height - 20 })
+  await card.click()
+  await tellStand(page).getByRole("button", { name: "示す", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+  const bird = page.getByRole("button", { name: "e2eへのマーク", exact: true })
+  await expect(bird).toHaveCount(1)
+  const at = (await card.boundingBox())!
+  const stood = (await bird.boundingBox())!
+  expect(Math.abs(stood.y + stood.height - at.y)).toBeLessThan(12)
+  await bird.click()
+  await page.getByRole("group", { name: "外す？" }).getByRole("button", { name: "はい" }).click()
+  await expect(bird).toHaveCount(0)
+})
+
 test("郵便箱に替えるとチケットカードの伝言の吹き出しは消え、プロジェクトに戻ると、滑り込み終えたカードのそばに出る（開いたスタンドと同じ高さ）", async ({
   page,
 }) => {
