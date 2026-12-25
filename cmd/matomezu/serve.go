@@ -287,7 +287,7 @@ func (c *serveCmd) Run() error {
 	}
 	handler := server.Handler(server.Options{
 		Web: webFS, Token: token, Version: version, Stop: stop, Hub: hub,
-		URL: url, Open: browser.Open, Shoot: shootPage, Cookies: server.NewScreenCookies(cookieKeys, saveCookieKeys),
+		URL: url, Open: browser.Open, Shoot: shootPage, SameOSUser: server.SameOSUser(browser.OnWSL()), Cookies: server.NewScreenCookies(cookieKeys, saveCookieKeys),
 	})
 	if !loopback {
 		if err := setLANScreen(hub, h, handler); err != nil {

@@ -2,6 +2,27 @@
 import { defineMessages } from "../../plugin-api"
 
 export const PROJECT_GLOSSARY_MESSAGES = defineMessages({
+  Terms: { en: "Terms", ja: "用語" },
+  All: { en: "All", ja: "すべて" },
+  Edit: { en: "Edit", ja: "直す" },
+  "Edit word": { en: "Edit word", ja: "語を直す" },
+  "Edit all ({count})": { en: "Edit all ({count})", ja: "全{count}語をまとめて直す" },
+  "Filter by term or meaning": { en: "Filter by term or meaning", ja: "用語・意味で絞り込む" },
+  "Filter by word or alternative": { en: "Filter by word or alternative", ja: "語・代わりの案内で絞り込む" },
+  Alternative: { en: "Alternative", ja: "代わりの案内" },
+  "No matches": { en: "No matches", ja: "該当する言葉がありません" },
+  "Rename category": { en: "Rename category", ja: "分類名を変える" },
+  "New category name": { en: "New category name", ja: "新しい分類名" },
+  "Rename for {count}": { en: "Rename category ({count})", ja: "{count}語の分類名を変える" },
+  "Rename all in {category} ({count})": {
+    en: "Rename the category for all terms in “{category}” ({count}).",
+    ja: "「{category}」にある{count}語の分類名を一度に変えます。",
+  },
+  "Category already exists": { en: "Category already exists", ja: "その分類名はすでに使われています" },
+  "Glossary changed": {
+    en: "The glossary changed. Please reopen it.",
+    ja: "用語集が変わりました。開き直してください。",
+  },
   "Project glossary": { en: "Project glossary", ja: "プロジェクト用語集" },
   "Term tool": { en: "Terms", ja: "用語" },
   "The terms of each project and the words it does not use": {

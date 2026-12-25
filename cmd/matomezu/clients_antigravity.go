@@ -65,12 +65,17 @@ func (c antigravityWatchCmd) Run() error {
 
 type antigravitySidecarCmd struct{}
 
+// antigravitySidecarWatches は、親が分かり、CLI でないときだけサイドカーに見張りを任せる
+func antigravitySidecarWatches(host, name string) bool {
+	return host != "" && !agyprogram.IsCLI(procName(name))
+}
+
 // Run は、デスクトップ版の Antigravity のハブのサイドカーとして、ハブの会話の起こす知らせを渡す watch を立て、
 // あわせて参加中の会話がツールの許可を待っているかをハブから定期に見張って常駐へ伝える。
 // CLI の本体（agy）の下で立ったときと、ハブが分からないときは、親が居なくなるまで何もせず待つ（すぐ終えると、ハブが立て直し続ける）
 func (antigravitySidecarCmd) Run() error {
 	host, name := hostProgram()
-	if host == "" || agyprogram.IsCLI(name) {
+	if !antigravitySidecarWatches(host, name) {
 		alive := ancestorsAlive()
 		for alive() {
 			time.Sleep(watchRetry)
