@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	agyhub "github.com/umaxyon/matomezu/clients/antigravity/hub"
 	agyprogram "github.com/umaxyon/matomezu/clients/antigravity/program"
@@ -523,6 +525,80 @@ func TestAntigravityCheckpointCompactedFlow(t *testing.T) {
 	}
 	if out := agyInjected(t, h2.prompt(later)); out != "" {
 		t.Fatalf("second PreInvocation should not duplicate compacted text, got %q", out)
+	}
+}
+
+// 会話のコンパクトのコマンドのターンは、利用者が話しかけたと知らせず、待つ文も使わずに次のターンへ残す
+func TestAntigravityCompactTurnIsNotATalk(t *testing.T) {
+	dir := t.TempDir()
+	in := agySample(t, "PreInvocation")
+	in.ArtifactDirectoryPath = dir
+	in.LastUserInput = "/compact"
+	agyprogram.HoldWorktreeNotice(dir, "held notice")
+	h, calls := fakeAgyHooks(map[string]string{"api/ai/talked": `{}`})
+	var runEvents []string
+	h.run = func(ev, _ string) { runEvents = append(runEvents, ev) }
+	if out := h.prompt(in); !bytes.Equal(out, agyprogram.Empty) || len(*calls) != 0 {
+		t.Fatalf("out = %s, calls = %v", out, *calls)
+	}
+	if !slices.Equal(runEvents, []string{agyprogram.RunEventTurn}) {
+		t.Fatalf("runEvents = %v", runEvents)
+	}
+	in.LastUserInput = "/compact is a command, right?"
+	if out := agyInjected(t, h.prompt(in)); !strings.Contains(out, "held notice") || !slices.ContainsFunc(*calls, func(c agyCall) bool { return c.path == "api/ai/talked" }) {
+		t.Fatalf("next turn = %q, calls = %v", out, *calls)
+	}
+}
+
+// サイドカーは、文の無い会話のコンパクトの頼みもハブに渡し、失敗を compact として知らせる。常駐とのつなぎが切れたら失敗とは知らせない
+func TestAgyRefreshRunnerCompacts(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		address string
+		cut     bool
+		want    []string
+	}{
+		{"failure", "example.com:443", false, []string{"c1:compact:failed"}},
+		{"connection cut", "127.0.0.1:1", true, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := newAgyRefreshRunner(agyhub.Client{Address: c.address, Token: "secret-tok"}, nil, t.TempDir())
+			acks := make(chan string, 4)
+			r.ack = func(_ *home.Server, session, mode, result string) { acks <- session + ":" + mode + ":" + result }
+			r.compacted = func(_ *home.Server, session string) { acks <- session + ":compacted" }
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			if c.cut {
+				cancel()
+			}
+			r.handle(ctx, nil, aiwire.WatchRefresh{Session: "c1", Mode: aiwire.RefreshCompact})
+			deadline := time.Now().Add(3 * time.Second)
+			for busy := true; busy && time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+				r.mu.Lock()
+				busy = r.inFlight["c1"]
+				r.mu.Unlock()
+			}
+			close(acks)
+			var got []string
+			for a := range acks {
+				got = append(got, a)
+			}
+			if !slices.Equal(got, c.want) {
+				t.Fatalf("acks = %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+// 同じ会話の頼みをしている間に届いた頼みは、始めずに失敗と知らせる
+func TestAgyRefreshRunnerBusy(t *testing.T) {
+	r := newAgyRefreshRunner(agyhub.Client{Address: "127.0.0.1:1"}, nil, t.TempDir())
+	var acks []string
+	r.ack = func(_ *home.Server, session, mode, result string) { acks = append(acks, session+":"+mode+":"+result) }
+	r.inFlight["c1"] = true
+	r.handle(t.Context(), nil, aiwire.WatchRefresh{Session: "c1", Mode: aiwire.RefreshClear, Text: "x"})
+	if !slices.Equal(acks, []string{"c1:clear:failed"}) {
+		t.Fatalf("acks = %v", acks)
 	}
 }
 
