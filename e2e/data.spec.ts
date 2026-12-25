@@ -11,6 +11,7 @@ import {
   typeCells,
 } from "./helpers/data-grid"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
+import { afterFrames } from "./helpers/frames"
 import { items } from "./helpers/paper"
 import { openFirstBook, stagesUrl } from "./helpers/url"
 
@@ -615,3 +616,34 @@ for (const skin of ["light", "dark"]) {
     })
   })
 }
+
+test("画面を分割した右のステージから開いた列の設定でも、列の名前に絵文字のボタンが出て、開いた絵文字パネルは中をスクロールしても閉じない", async ({
+  page,
+}) => {
+  const dataset = await addDataset(page, "表", MONTHS.columns, [["1月", 12, 15]])
+  await page.goto(stagesUrl([{ book: null }, { book: null, page: dataset }]))
+  await page.getByRole("button", { name: "列の設定…" }).click()
+  // ダイアログは窓の真ん中に出るので、列の名前は右のステージの外にある
+  const modal = page.getByRole("dialog", { name: "列の設定" })
+  const field = modal.getByLabel("列の名前").first()
+  await field.focus()
+  const stage = (await page.getByRole("region", { name: "ステージ" }).nth(1).boundingBox())!
+  const at = (await field.boundingBox())!
+  expect(at.x + at.width).toBeLessThan(stage.x)
+  await modal.getByRole("button", { name: "絵文字", exact: true }).click()
+  const panel = page.getByRole("dialog", { name: "絵文字" })
+  await expect(panel).toBeVisible()
+  const scrolled = await panel.evaluate(p => {
+    const list = [...p.querySelectorAll("*")].find(
+      e => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight,
+    )
+    if (!list) throw new Error("スクロールする一覧が無い")
+    return new Promise<number>(done => {
+      list.addEventListener("scroll", () => done(list.scrollTop), { once: true })
+      list.scrollTop = 100
+    })
+  })
+  expect(scrolled).toBeGreaterThan(0)
+  await afterFrames(page)
+  await expect(panel).toBeVisible()
+})
