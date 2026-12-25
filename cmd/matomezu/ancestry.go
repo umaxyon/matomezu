@@ -47,6 +47,46 @@ type ancestor struct {
 	started int64
 }
 
+// walkEnd は、親をたどるのが終わった訳
+type walkEnd int
+
+const (
+	walkRoot    walkEnd = iota // 根に着いた
+	walkStopped                // visit が止めた
+	walkGone                   // 親がもう居ない（プロセス id が使い回されたときも）か、self を引けない
+	walkLimit                  // 段の上限（maxAncestry）まで来た
+)
+
+// walkAncestors は、プロセス self の親を近い順に visit へ渡し、visit が偽を返すか、たどれなくなるまで続ける。親がもう居なくて止まったなら、その親の id が gone（でなければ 0）
+func walkAncestors(self int, table procTable, visit func(pid int, p procInfo) bool) (end walkEnd, gone int) {
+	child, ok := table(self)
+	if !ok {
+		return walkGone, 0
+	}
+	for range maxAncestry {
+		pid := child.parent
+		if pid <= 1 {
+			return walkRoot, 0
+		}
+		p, ok := table(pid)
+		if !ok || p.started > child.started {
+			return walkGone, pid
+		}
+		if !visit(pid, p) {
+			return walkStopped, 0
+		}
+		child = p
+	}
+	return walkLimit, 0
+}
+
+// underAIProgram は、プロセス self の親のどれかが AI のプログラム（isAI）か。中継かどうかや OS のプロセスの名前では止まらず、たどれる所まで見る。
+// self を引けないときと、段の上限まで来たときは、確かめきれないので真
+func underAIProgram(self int, table procTable, isAI func(pid int, name string) bool) bool {
+	end, gone := walkAncestors(self, table, func(pid int, p procInfo) bool { return !isAI(pid, p.name) })
+	return end == walkStopped || end == walkLimit || (end == walkGone && gone == 0)
+}
+
 // lineage は、プロセス self から親をたどり、中継（relayNames と、プロセス id が entry の npm の入口）を飛ばした最初のプロセス（AI のプログラム）までの親の列と、
 // AI のプログラムの id と名前を返す。親が居ない・親が子より後に起動した（プロセス id が使い回された）・根に着いたときは、そこまでの列と、分からないとして 0 を返す
 func lineage(self int, table procTable, entry int) ([]ancestor, int, string) {
