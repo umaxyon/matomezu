@@ -261,7 +261,7 @@ export function MailboxView({ className, onRead }: { className?: string; onRead?
           </div>
         )}
       </section>
-      {single && reading && (
+      {single && reading && pickedState !== NO_STATE && (
         <div className={styles.back}>
           <ActionButton raised onClick={() => setReturned(pickedState)}>
             ‹ {outbox ? t("Mail outbox") : t("Inbox")}
