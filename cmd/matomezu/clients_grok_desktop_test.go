@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -218,7 +219,13 @@ func TestDesktopUnknownHookLine(t *testing.T) {
 // 作業フォルダを移して作り直された会話: 話しかけの無いまま続くので、最初のツールのフックから、記録にある自分の join の link で参加を引き継がせる。
 // 移るまで頼み直し、移ったら参加を伝える文を渡して、もう頼まない。その会話のサブエージェントは、親の会話として見分ける
 func TestDesktopMovedConversationAsksToBeCarried(t *testing.T) {
-	transcript := filepath.Join(t.TempDir(), "C.jsonl")
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	transcript := filepath.Join(home, ".grok", "agent-host-daemon", "projects", "c-work", "agent-transcripts", "C", "C.jsonl")
+	if err := os.MkdirAll(filepath.Dir(transcript), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	const record = `{"role":"assistant","message":{"content":[{"type":"tool_use","name":"CallDynamicTool","input":{"namespace":"plugin-matomezu-matomezu-app","toolName":"join","arguments":{"model":"Grok","link":"L1"}}}]}}
 {"role":"assistant","message":{"content":[{"type":"tool_use","name":"CallDynamicTool","input":{"namespace":"another","toolName":"join","arguments":{"link":"L2"}}}]}}
 {"role":"user","message":{"content":[{"type":"text","text":"\"toolName\":\"join\",\"arguments\":{\"link\":\"L3\"}"}]}}
@@ -240,7 +247,7 @@ func TestDesktopMovedConversationAsksToBeCarried(t *testing.T) {
 			return []byte(answer), nil
 		}
 	}
-	in := grokdesktop.Input{ConversationID: "C", ToolName: "Shell", TranscriptPath: transcript}
+	in := grokdesktop.Input{ConversationID: "C", ToolName: "Shell"}
 	h.preTool(in)
 	if len(asked) != 0 {
 		t.Fatalf("asked before the transcript is there: %v", asked)
@@ -257,9 +264,60 @@ func TestDesktopMovedConversationAsksToBeCarried(t *testing.T) {
 		t.Errorf("after a tool: %s", got)
 	}
 	h.preTool(in)
-	h.preTool(grokdesktop.Input{ConversationID: "S", GenerationID: "C", ToolName: "Shell", TranscriptPath: transcript})
+	h.preTool(grokdesktop.Input{ConversationID: "S", GenerationID: "C", ToolName: "Shell"})
 	if got := strings.Join(asked, " | "); got != "C L1 | C L1" {
 		t.Errorf("asked = %s", got)
+	}
+}
+
+// 作業フォルダを移すツールの前に行き先を書き留め、作り直された会話の最初のツールのフックが、前の会話を名指して参加を引き継がせる。
+// 届かなければ頼み直し、移ったら参加を伝える文と watch の動かし方を渡す。利用者が同じフォルダで始めた会話と、サブエージェントは引き継がない
+func TestDesktopMoveNamesTheConversationItLeft(t *testing.T) {
+	answer := "{}"
+	var asked []string
+	h := testDesktopHooks(t, nil)
+	h.api = func(path string) hookAPI {
+		return func(body []byte) ([]byte, error) {
+			var ask struct {
+				SessionID string `json:"sessionId"`
+				Replaces  string `json:"replaces"`
+				Woken     bool   `json:"woken"`
+			}
+			if path != "api/ai/talked" || json.Unmarshal(body, &ask) != nil || ask.Replaces == "" {
+				return []byte("{}"), nil
+			}
+			asked = append(asked, fmt.Sprint(ask.SessionID, "<", ask.Replaces, " ", ask.Woken))
+			return []byte(answer), nil
+		}
+	}
+	h.prompt(grokdesktop.Input{ConversationID: "OLD"})
+	move := grokdesktop.Input{ConversationID: "OLD", ToolName: "MCP:move_agent_to_root", ToolInput: json.RawMessage(`{"rootPath":"C:\\wk\\new"}`)}
+	h.preTool(move)
+	in := func(session, generation string) grokdesktop.Input {
+		return grokdesktop.Input{ConversationID: session, GenerationID: generation, ToolName: "Shell", WorkspaceRoots: []string{`c:\wk\new`}}
+	}
+	h.prompt(in("USER", ""))
+	h.preTool(in("USER", ""))
+	h.preTool(in("SUB", "OLD"))
+	if len(asked) != 0 {
+		t.Fatalf("carried into another conversation: %v", asked)
+	}
+	h.preTool(in("NEW", ""))
+	answer = `{"joined":"held","carried":"you are still joined"}`
+	h.preTool(in("NEW", ""))
+	if got := string(h.postTool(in("NEW", ""))); !strings.Contains(got, "you are still joined") || !strings.Contains(got, grokdesktop.WatchCommand) {
+		t.Errorf("after a tool: %s", got)
+	}
+	h.preTool(in("NEW", ""))
+	h.preTool(in("LATER", ""))
+	if got := strings.Join(asked, " | "); got != "NEW<OLD true | NEW<OLD true" {
+		t.Errorf("asked = %s", got)
+	}
+	h.preTool(move)
+	h.prompt(grokdesktop.Input{ConversationID: "OLD"})
+	h.preTool(in("AFTER", ""))
+	if len(asked) != 2 {
+		t.Errorf("carried though the user went on in the old conversation: %v", asked)
 	}
 }
 
