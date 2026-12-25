@@ -133,11 +133,13 @@ type Settled struct {
 // （名前は利用者の設定 settings の言語で比べる。移した時刻は now。core/library-settle.ts の settleLibrary）。
 // src はレコードを引く口（バックヤードに戻す物の workKey が指すレコードが在るかを見る。nil なら見ない）
 func (e *Engine) SettleLibrary(pages, folders []json.RawMessage, settings json.RawMessage, now string, src Source) (out Settled, err error) {
-	p, err := json.Marshal(append([]json.RawMessage{}, pages...))
+	// 行は鍵で渡し、CheckBooks で読んだ行をエンジンが読み直さないようにする
+	pageKeys, folderKeys := rowKeys(pages), rowKeys(folders)
+	p, err := json.Marshal(pageKeys)
 	if err != nil {
 		return out, err
 	}
-	f, err := json.Marshal(append([]json.RawMessage{}, folders...))
+	f, err := json.Marshal(folderKeys)
 	if err != nil {
 		return out, err
 	}
@@ -146,7 +148,8 @@ func (e *Engine) SettleLibrary(pages, folders []json.RawMessage, settings json.R
 	}
 	defer e.lock(&err)()
 	e.source = src
-	defer func() { e.source = nil }()
+	e.rows = keyedRows(pageKeys, pages, folderKeys, folders)
+	defer func() { e.source, e.rows = nil, nil }()
 	err = json.Unmarshal([]byte(e.settle(string(p), string(f), string(settings), now)), &out)
 	return out, err
 }

@@ -83,11 +83,17 @@ function recordThere(subject: string, id: string): boolean | undefined {
   return source && reads?.() ? source.byId(subject, id) !== undefined : undefined
 }
 
-// engine.ts の matomezuSettleLibrary の中身
-export function settleLibraryOf(of: Assembled, pages: string, folders: string, settings: string, now: string): string {
+// engine.ts の matomezuSettleLibrary の中身。pageKeys・folderKeys は行の鍵の並び（checkBookLines と同じ覚えで、読んだ行を使い回す）
+export function settleLibraryOf(
+  of: Assembled,
+  pageKeys: string,
+  folderKeys: string,
+  settings: string,
+  now: string,
+): string {
   const catalog = of.catalog.core
-  const pageRows = JSON.parse(pages) as unknown[]
-  const folderRows = JSON.parse(folders) as unknown[]
+  const pageRows = rowsOfKeys(KEPT.pages, [], JSON.parse(pageKeys) as string[])
+  const folderRows = rowsOfKeys(KEPT.folders, [], JSON.parse(folderKeys) as string[])
   const done = settleLibrary(catalog, pageRows, folderRows, {
     naming: namingOf(catalog, restoreSettings(JSON.parse(settings))),
     now,
@@ -105,7 +111,7 @@ export function settleLibraryOf(of: Assembled, pages: string, folders: string, s
     added: done.added,
     numbered: done.numbered.map(n => ({ id: n.id, title: n.title })),
     migrated: done.migrated,
-    warning: warningLineOf(writes.folders[UNREADABLE_ID], JSON.parse(folders) as unknown[]),
+    warning: warningLineOf(writes.folders[UNREADABLE_ID], folderRows),
     owners: unreadableOwnersOf(
       catalog,
       applied(pageRows, writes.pages, writes.removedPages),
