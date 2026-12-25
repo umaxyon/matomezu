@@ -8,13 +8,15 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/evanw/esbuild/pkg/api"
 )
 
 // inside は、フォルダ dir の外を指す import を error にする。書かれたパスで分かる物は、ファイルに触る前に断る
-// （Windows の共有のパスは、触るだけで相手のホストにつなぐ）。シンボリックリンクと、変数の入った import（esbuild が OnResolve に渡さない）は、中身を読む前に行き先で断る
+// （Windows の共有のパスは、触るだけで相手のホストにつなぐ）。変数の入った import は、書かれたファイルを読むときに断る（checkGlobs）。シンボリックリンクは、中身を読む前に行き先で断る
 func inside(dir string) api.Plugin {
 	root, rootErr := filepath.EvalSymlinks(dir)
 	return api.Plugin{
@@ -39,7 +41,14 @@ func inside(dir string) api.Plugin {
 				return api.OnResolveResult{}, nil
 			})
 			pb.OnLoad(api.OnLoadOptions{Filter: `.*`, Namespace: "file"}, func(a api.OnLoadArgs) (api.OnLoadResult, error) {
-				return api.OnLoadResult{}, checkInside(root, a.Path)
+				if err := checkInside(root, a.Path); err != nil {
+					return api.OnLoadResult{}, err
+				}
+				if _, typed := a.With["type"]; typed || !scriptFile.MatchString(a.Path) {
+					return api.OnLoadResult{}, nil // コードとして読まない
+				}
+				errs, err := checkGlobs(root, a.Path)
+				return api.OnLoadResult{Errors: errs}, err
 			})
 		},
 	}
@@ -76,6 +85,84 @@ func checkInside(root, file string) error {
 		return errors.New(filepath.ToSlash(rel) + " is not a regular file")
 	}
 	return nil
+}
+
+// scriptFile は、esbuild がコードとして読むファイルの名前
+var scriptFile = regexp.MustCompile(`\.[cm]?[jt]sx?$`)
+
+// globNotFound は、変数の入った import の行き先のフォルダが無いときの esbuild の文（パターンの変数の所は * になる）。esbuild の約束でない文を読むので、
+// esbuild を上げて文が変わると、外のフォルダを歩いてから断る形に戻る（inside_test.go の、合うファイルの無い import のテストが見張る）
+var globNotFound = regexp.MustCompile(`^Could not resolve (?:require|import)[.a-z]*\((".*")\)$`)
+
+// upSegment は、書き出したコードの中の、パスの .. になりうる所（.. の 2 つ目の点。点を別の文字列に分けて書いた物も当たる）
+var upSegment = regexp.MustCompile("[.}\"'`][.][/\\\\\"'`$]")
+
+// maxUps は、ファイル 1 つに書ける .. の数（多いほど checkGlobs の無いフォルダが深くなり、確かめに時間がかかる）
+const maxUps = 1000
+
+// checkGlobs は、dir（シンボリックリンクを辿ったあとのフォルダ）の中のコード file に書かれた、変数の入った相対パスの import が、dir の中を指すかを確かめる。errs は、コードを読めなかった訳。
+// esbuild は、変換のときにそのパスのフォルダを下まで全部歩き、行き先を OnResolve に渡さない。そこで、無いフォルダに在る事にして読ませ、歩かせずにパスだけを聞く
+func checkGlobs(dir, file string) (errs []api.Message, err error) {
+	file, err = filepath.EvalSymlinks(file)
+	if err != nil {
+		return nil, err
+	}
+	body, err := os.ReadFile(file)
+	if err != nil {
+		return nil, err
+	}
+	text := string(body)
+	read := func(at string, bundle bool) api.BuildResult {
+		o := buildOptions(dir, file, api.FormatESModule)
+		o.Bundle = bundle
+		o.TsconfigRaw = "{}"
+		o.Plugins = []api.Plugin{{Name: "matomezu-globs", Setup: func(pb api.PluginBuild) {
+			pb.OnResolve(api.OnResolveOptions{Filter: `.*`}, func(a api.OnResolveArgs) (api.OnResolveResult, error) {
+				if a.Kind == api.ResolveEntryPoint {
+					return api.OnResolveResult{Path: file, Namespace: "file"}, nil
+				}
+				return api.OnResolveResult{Path: a.Path, External: true}, nil
+			})
+			pb.OnLoad(api.OnLoadOptions{Filter: `.*`}, func(api.OnLoadArgs) (api.OnLoadResult, error) {
+				return api.OnLoadResult{Contents: &text, Loader: api.LoaderDefault, ResolveDir: at}, nil
+			})
+		}}}
+		return api.Build(o)
+	}
+	// 無いフォルダは、コードに書かれた .. の数より深くする（浅いと、.. で実在のフォルダに出て、そこを歩く）。
+	// 数えるのは、書き出したコード（TypeScript の enum は短いコードで長い文字を作れるが、書き出すと展開される）
+	printed := read(dir, false)
+	if len(printed.Errors) > 0 {
+		return printed.Errors, nil
+	}
+	ups := 0
+	for _, f := range printed.OutputFiles {
+		ups += len(upSegment.FindAllIndex(f.Contents, maxUps+1))
+	}
+	if ups > maxUps {
+		return nil, fmt.Errorf("it has more than %d relative paths with ..", maxUps)
+	}
+	nowhere := filepath.Join(dir, ".matomezu-nowhere") + strings.Repeat(string(filepath.Separator)+"x", ups+1)
+	from, err := filepath.Rel(dir, filepath.Dir(file))
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range read(nowhere, true).Errors {
+		g := globNotFound.FindStringSubmatch(m.Text)
+		if g == nil {
+			continue
+		}
+		pattern, err := strconv.Unquote(g[1])
+		if err != nil {
+			return nil, err
+		}
+		// 歩き始めるのは、初めの変数より前の、最後の区切りまでのフォルダ
+		head, _, _ := strings.Cut(pattern, "*")
+		if !staysInside(filepath.ToSlash(from), head[:strings.LastIndexAny(head, `/\`)+1]) {
+			return nil, outsideImport(pattern)
+		}
+	}
+	return nil, nil
 }
 
 func outsideImport(p string) error {

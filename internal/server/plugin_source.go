@@ -28,7 +28,8 @@ const fetchTimeout = 2 * time.Minute
 
 // fetched は、取ってきた入れる元: 開発者プロジェクトのフォルダ dir、消す作業用のフォルダ temp（常駐のマシンのフォルダを読んだ物は空）、インストール元
 type fetched struct {
-	dir, temp string
+	dir, temp string // 写したか広げた開発者プロジェクトのフォルダと、それを包む作業用のフォルダ
+	from      string // 写す前のフォルダ（このマシンのフォルダから写した物だけ。入れるまでに変わったかを見る）
 	origin    plugin.Origin
 	npm       *npmreg.Package // npm から取った物（package.json と比べる）
 }
@@ -62,10 +63,10 @@ func (h *Hub) fetchPath(p string) (*fetched, error) {
 	origin := plugin.Origin{Kind: plugin.OriginPath, Path: at}
 	switch {
 	case st.IsDir():
-		return &fetched{dir: at, origin: origin}, nil
+		return h.takeFolder(at, origin)
 	case filepath.Base(at) == "matomezu.json":
 		origin.Path = filepath.Dir(at)
-		return &fetched{dir: filepath.Dir(at), origin: origin}, nil
+		return h.takeFolder(origin.Path, origin)
 	case isPacked(at):
 		if st.Size() > maxStagedZip {
 			return nil, fmt.Errorf("%s is larger than %d bytes", at, maxStagedZip)
@@ -85,16 +86,35 @@ func isPacked(p string) bool {
 	return strings.HasSuffix(n, ".zip") || strings.HasSuffix(n, ".tgz") || strings.HasSuffix(n, ".tar.gz")
 }
 
-// unpack は、zip か tgz の body を作業用のフォルダに広げる（中身の頭で見分ける）
-func (h *Hub) unpack(body []byte, origin plugin.Origin) (*fetched, error) {
+// stageTemp は、入れる元を置く作業用のフォルダを作る
+func (h *Hub) stageTemp() (string, error) {
 	root, err := h.installRoot()
+	if err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		return "", err
+	}
+	return os.MkdirTemp(root, stagePrefix)
+}
+
+// takeFolder は、このマシンの開発者プロジェクトのフォルダ from を作業用のフォルダに写す（読むのも入れるのも、写した物から）
+func (h *Hub) takeFolder(from string, origin plugin.Origin) (*fetched, error) {
+	temp, err := h.stageTemp()
 	if err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(root, 0o755); err != nil {
+	dir := filepath.Join(temp, "project")
+	if err := plugin.CopyCheckedProject(from, dir); err != nil {
+		_ = os.RemoveAll(temp)
 		return nil, err
 	}
-	temp, err := os.MkdirTemp(root, stagePrefix)
+	return &fetched{dir: dir, temp: temp, from: from, origin: origin}, nil
+}
+
+// unpack は、zip か tgz の body を作業用のフォルダに広げる（中身の頭で見分ける）
+func (h *Hub) unpack(body []byte, origin plugin.Origin) (*fetched, error) {
+	temp, err := h.stageTemp()
 	if err != nil {
 		return nil, err
 	}

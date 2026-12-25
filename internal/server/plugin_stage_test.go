@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/umaxyon/matomezu/internal/plugin"
 )
 
 // 画面からのインストール: 読む口はフォルダの名乗りと、入っている版を答える。入れる口は、確かめた id のときだけ入れる。
@@ -145,4 +147,67 @@ func zipOf(t *testing.T, files map[string]string) []byte {
 		t.Fatal(err)
 	}
 	return buf.Bytes()
+}
+
+// 手元のフォルダは、作業用のフォルダに写してから読む: 定義のファイルのシンボリックリンクの先を読まず、断る文には利用者が指したフォルダを出し、作業用のフォルダを残さない
+func TestReadsAFolderFromItsCopy(t *testing.T) {
+	t.Parallel()
+	_, h := serveStore(t, filepath.Join(t.TempDir(), "data.db"))
+	root := filepath.Join(t.TempDir(), "plugins")
+	h.SetPluginsDir(root)
+	secret := filepath.Join(t.TempDir(), "secret")
+	if err := os.WriteFile(secret, []byte("SECRET{{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	project := func() string {
+		t.Helper()
+		dir := filepath.Join(t.TempDir(), "ex2")
+		if err := plugin.CopyProject(ex2Dir, dir); err != nil {
+			t.Fatal(err)
+		}
+		return dir
+	}
+	link := func(dir, name string) {
+		t.Helper()
+		_ = os.Remove(filepath.Join(dir, name))
+		if err := os.Symlink(secret, filepath.Join(dir, name)); err != nil {
+			t.Skip("no symbolic links here:", err) // Windows では権限が要る
+		}
+	}
+	left := func() int {
+		entries, _ := os.ReadDir(root)
+		return len(entries)
+	}
+
+	linked := project()
+	link(linked, "matomezu.json")
+	broken := project()
+	if err := os.WriteFile(filepath.Join(broken, "index.ts"), []byte("export default ("), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{linked, broken} {
+		_, err := h.StageSource(pathSource(dir))
+		if err == nil || !strings.Contains(err.Error(), dir) || strings.Contains(err.Error(), "SECRET") || strings.Contains(err.Error(), stagePrefix) {
+			t.Fatalf("err = %v", err)
+		}
+		if n := left(); n != 0 {
+			t.Fatalf("%d work folders are left", n)
+		}
+	}
+
+	dir := project()
+	link(dir, "package.json")
+	s, err := h.StageSource(pathSource(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Origin.Path != dir {
+		t.Fatalf("origin = %+v", s.Origin)
+	}
+	if err := h.InstallStaged(s.Staged, "ex2"); err != nil {
+		t.Fatal(err)
+	}
+	if n := left(); n != 1 {
+		t.Fatalf("%d folders in the plugins folder", n)
+	}
 }
