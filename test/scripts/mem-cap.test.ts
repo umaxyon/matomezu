@@ -14,10 +14,23 @@ import {
   residentInSlice,
   SLICES,
   sliceLimits,
+  uncappedNotice,
 } from "../../scripts/mem-cap"
 
 test("上限を付けられない所では、コマンドをそのまま流す", () => {
   expect(capped(["go", "test"], 4, false)).toEqual(["go", "test"])
+})
+
+test("上限を掛けられない知らせは理由を書き、起こすコマンドはユーザーの systemd が居ないときだけ、数字の id で添える", () => {
+  const other = uncappedNotice("Access denied")
+  expect(other).toContain("Access denied")
+  expect(other).not.toContain("linger")
+  const wsl = uncappedNotice("bus", { uid: 1000, distro: "Ubuntu" })
+  expect(wsl).toContain("wsl -d Ubuntu -u root loginctl enable-linger 1000\n")
+  expect(wsl).toContain("wsl -d Ubuntu -u root systemctl start user@1000.service\n")
+  const linux = uncappedNotice("bus", { uid: 1000 })
+  expect(linux).toContain("sudo loginctl enable-linger 1000\n")
+  expect(linux).not.toContain("PowerShell")
 })
 
 test("上限を付ける形は、systemd のユーザーのスコープで MemoryMax を掛け、終わりに記録を書く", () => {

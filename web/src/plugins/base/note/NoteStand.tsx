@@ -47,6 +47,7 @@ import { TourAISchema } from "../participant/tour-ai"
 import { aboutKey } from "../screen-record"
 import { useAnchoredBooks, useHeldRegions } from "../stand/anchor-context"
 import { AnchorFocus, AnchorFrame, Stand, StandAt } from "../stand/anchors"
+import { useAnnotatedRecordsHere } from "../stand/annotated-records"
 import { EmojiText } from "../text/EmojiText"
 import { useLastMade } from "../usage-tour/last-made"
 import { BIRD_TOLD_LANDMARK, TELL_STAND_LANDMARK } from "../usage-tour/page-tour-landmarks"
@@ -103,7 +104,7 @@ import { NoteRequestChoices, NoteRequestChosen, NoteRequestTitle } from "./NoteR
 import styles from "./NoteStand.module.css"
 import { AdminNoteButtons, NoteTabs, QuickPerformButtons, useQuickActions } from "./QuickTabs"
 import { RecipientLine } from "./Recipient"
-import { useNotedRecordsHere, useRunOnNote, useScreenRecord } from "./screen-note"
+import { useRunOnNote, useScreenRecord } from "./screen-note"
 
 const FACE = 20 // 送り先の行の鳥の顔の大きさ
 
@@ -138,7 +139,7 @@ function PageStand({ stand, page: on }: { stand: NoteStandState; page: string })
 function RecordStand({ stand, on }: { stand: NoteStandState; on: RecordOn }) {
   const notes = useRecordAnnotationsOf(on.subject, on.record, NOTE.id)
   const current = useStandsHere()
-  const anchored = useNotedRecordsHere().some(r => r.subject === on.subject && r.id === on.record)
+  const anchored = useAnnotatedRecordsHere().some(r => r.subject === on.subject && r.id === on.record)
   const here = anchored && current
   const note = notes.find(n => n.id === stand.note)
   useGone(here && !isNewNote(stand) && !note)

@@ -14,18 +14,16 @@ import { withCounters, withRecords } from "../../../../web/src/core/records"
 import { aiCatalog } from "../../../../web/src/engine/ai-catalog"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
 import { ANSWER_SHEET, type AnswerSheet } from "../../../../web/src/plugins/base/answer-sheet"
+import { MAX_CALLOUT_TEXT_LENGTH, MAX_CALLOUT_TITLE_LENGTH } from "../../../../web/src/plugins/base/callouts"
 import { MAIL } from "../../../../web/src/plugins/base/mail"
 import { myWorkdeskIn } from "../../../../web/src/plugins/base/participant/my-workdesk"
+import { MAX_SNIPPET_LENGTH, MAX_SNIPPETS } from "../../../../web/src/plugins/base/snippets"
 import { MAX_QUESTIONS } from "../../../../web/src/plugins/page-types/question/ask"
 import {
   CHOICES,
-  MAX_CALLOUT_TEXT_LENGTH,
-  MAX_CALLOUT_TITLE_LENGTH,
   MAX_CHOICE_DESCRIPTION_LENGTH,
   MAX_QUESTION_LENGTH,
   MAX_QUESTION_TITLE_LENGTH,
-  MAX_SNIPPET_LENGTH,
-  MAX_SNIPPETS,
 } from "../../../../web/src/plugins/page-types/question/fields"
 import {
   calloutsOf,
