@@ -173,11 +173,15 @@ func (b *Beacon) announce() {
 	time.AfterFunc(time.Second, b.answer)
 }
 
-// answerAsked は、問いに答える。送る前に予約を外すので、送っている間に来た問いには、次の答えが出る
+// answerAsked は、予約した答えを出す。予約のあとに知らせを出していたら、間が空くまで延ばす。送る前に予約を外すので、送っている間に来た問いには、次の答えが出る
 func (b *Beacon) answerAsked() {
 	b.mu.Lock()
-	b.pace.booked = false
+	wait := b.pace.due(time.Now())
 	b.mu.Unlock()
+	if wait > 0 {
+		time.AfterFunc(wait, b.answerAsked)
+		return
+	}
 	b.answer()
 }
 
@@ -294,10 +298,21 @@ func (p *answerPace) asked(now time.Time, shift time.Duration) (wait time.Durati
 		return 0, false
 	}
 	p.booked = true
-	if p.last.IsZero() {
-		return shift, true
+	return shift + p.left(now), true
+}
+
+// due は、予約した答えを出す時（now）に、あとどれだけ待つか。0 なら予約を外し、now に出した事にする
+func (p *answerPace) due(now time.Time) time.Duration {
+	if wait := p.left(now); wait > 0 {
+		return wait
 	}
-	return shift + max(0, p.last.Add(answerEvery).Sub(now)), true
+	p.booked, p.last = false, now
+	return 0
+}
+
+// left は、前の知らせから answerEvery 経つまでの残り
+func (p *answerPace) left(now time.Time) time.Duration {
+	return max(0, p.last.Add(answerEvery).Sub(now))
 }
 
 // multicastInterfaces は、上がっていて、マルチキャストが出来て、IPv4 の番地を持つインターフェース（ループバックを除く）

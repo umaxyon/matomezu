@@ -98,7 +98,9 @@ func TestAFloodOfQuestionsIsAnsweredOncePerSecond(t *testing.T) {
 	var sent []time.Time
 	for now := start; now.Before(start.Add(5 * time.Second)); now = now.Add(time.Millisecond) {
 		if p.booked && !now.Before(due) {
-			p.booked, p.last = false, now
+			if wait := p.due(now); wait > 0 {
+				t.Fatalf("a booked answer waits %v more", wait)
+			}
 			sent = append(sent, now)
 		}
 		if wait, book := p.asked(now, shift); book {
@@ -116,6 +118,26 @@ func TestAFloodOfQuestionsIsAnsweredOncePerSecond(t *testing.T) {
 	p = answerPace{last: start}
 	if wait, book := p.asked(start.Add(time.Minute), shift); !book || wait != shift {
 		t.Fatalf("a question after a while waits %v (%v)", wait, book)
+	}
+}
+
+// 答えを予約したあとに知らせを出したら、予約した答えは、その知らせから answerEvery 経つまで延びる
+func TestABookedAnswerWaitsAfterAnAnnouncement(t *testing.T) {
+	t.Parallel()
+	const shift = 20 * time.Millisecond
+	start := time.Now()
+	p := answerPace{last: start}
+	wait, book := p.asked(start, shift)
+	if !book || wait != answerEvery+shift {
+		t.Fatalf("the answer is booked in %v (%v)", wait, book)
+	}
+	p.last = start.Add(answerEvery) // 知らせの 2 回目
+	if left := p.due(start.Add(wait)); left != answerEvery-shift || !p.booked {
+		t.Fatalf("waits %v more (booked: %v)", left, p.booked)
+	}
+	at := p.last.Add(answerEvery)
+	if left := p.due(at); left != 0 || p.booked || !p.last.Equal(at) {
+		t.Fatalf("not answered when due: %v %+v", left, p)
 	}
 }
 
