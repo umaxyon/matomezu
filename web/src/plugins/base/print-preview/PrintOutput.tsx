@@ -5,7 +5,14 @@ import { createPortal } from "react-dom"
 import type { Page } from "../../../core/schema/book"
 import { usePageLookStyle } from "../book-look/use-page-look-style"
 import styles from "./PrintOutput.module.css"
-import { PRINT_ONLY, PRINT_ONLY_RULES, PRINT_OUTPUT, pageNameOf, pageRules, type SheetLabels } from "./print-pages"
+import {
+  PRINT_ONLY_ATTR,
+  PRINT_ONLY_RULES,
+  PRINT_OUTPUT_ATTR,
+  pageNameOf,
+  pageRules,
+  type SheetLabels,
+} from "./print-pages"
 import { type SheetAt, SheetFrame } from "./SheetFrame"
 
 export interface OutputSheet extends SheetAt {
@@ -20,9 +27,9 @@ export interface OutputSheet extends SheetAt {
 export function PrintOutput({ sheets, background }: { sheets: readonly OutputSheet[]; background: boolean }) {
   const style = usePageLookStyle() // 外の枠は開いているページの見た目。印刷区画の中は、印刷区画ごとのページの見た目（SheetFrame）
   return createPortal(
-    <div className={styles.output} style={style} {...{ [PRINT_OUTPUT]: sheets.length }} aria-hidden="true">
+    <div className={styles.output} style={style} {...{ [PRINT_OUTPUT_ATTR]: sheets.length }} aria-hidden="true">
       <style>{pageRules(sheets)}</style>
-      <style {...{ [PRINT_ONLY]: "" }}>{PRINT_ONLY_RULES}</style>
+      <style {...{ [PRINT_ONLY_ATTR]: "" }}>{PRINT_ONLY_RULES}</style>
       {sheets.map(s => (
         <div
           key={s.key}

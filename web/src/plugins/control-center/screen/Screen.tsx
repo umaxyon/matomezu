@@ -8,14 +8,13 @@ import { Slot, usePluginState, useSlotWidgetIds, useUiCatalog } from "../../../p
 import {
   ControlCenterMaximizeScope,
   joinRefs,
-  NO_ROOT_VALUE,
   useAnchorsScroll,
+  useBookmarksAtEdge,
   useControlCenterCovered,
   useControlCenterMaximized,
   useLandmarkRef,
   useResize,
   useRevealable,
-  useRootValue,
 } from "../../base/ui"
 import { PICKED } from "../control-center"
 import { kit } from "../kit"
@@ -82,7 +81,7 @@ export function ControlCenterScreen() {
   const covered = useControlCenterCovered()
   // 狭い帯を出している間は、しおりを帯の右端に寄せる
   const barShown = compact && !retreat.left
-  useRootValue("--bookmark-right", barShown ? "12px" : NO_ROOT_VALUE)
+  useBookmarksAtEdge(barShown)
   // 前に描いたフッタ（フッタフレームを出さない画面の間も、退いていく物を描いたままにする）
   const drawn = useRef<string>(NO_FOOTER)
   drawn.current = footerOf(named, footers, drawn.current)
