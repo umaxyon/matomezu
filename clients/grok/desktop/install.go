@@ -18,7 +18,7 @@ const askInstall = "The Grok Build app was found. matomezu will add its hooks to
 // AskInstall は、初めて a に入れる前に利用者に訊く文
 func (a App) AskInstall() string { return fmt.Sprintf(askInstall, a.HooksPath(), a.pluginDir()) }
 
-// AllowTools は、Mac と Windows の Grok Build で確かめた MCP サーバーの名前に付ける全ツールの許可。
+// AllowTools は、プラグイン名を含む MCP サーバー名で全ツールを許可する指定。
 // mcp.json の名前で照合する環境もあるので、確認が続くときだけそちらも案内する
 const AllowTools = "plugin-matomezu-matomezu-app:*"
 
