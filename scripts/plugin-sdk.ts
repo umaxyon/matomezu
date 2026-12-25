@@ -194,6 +194,7 @@ export async function buildPluginSdk(to: string, version: string) {
     [...PLUGIN_SDK_DEPENDENCIES, ...PLUGIN_SDK_PEERS].map(n => [n, installedVersion(n)]),
   )
   writeFileSync(join(out, "GUIDE.md"), readFileSync(GUIDE))
+  cpSync(join(dirname(GUIDE), "docs"), join(out, "docs"), { recursive: true })
   writeExamples(join(out, "examples"))
   writeFileSync(join(out, "package.json"), `${JSON.stringify(pluginSdkPackageJson(version, installed), null, 2)}\n`)
   return { augmenters }
