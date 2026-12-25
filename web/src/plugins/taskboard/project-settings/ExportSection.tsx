@@ -1,5 +1,5 @@
 // プロジェクト設定の全般のタブの末尾の「エクスポート」: 押すと、プロジェクトアーカイブを「プロジェクト名-今日の日付.zip」でブラウザのダウンロードで落とす（確かめは挟まない）。
-// 頼んでいる間はボタンを押せず、落とせなければその下に出す
+// 頼んでいる間はボタンを押せず、落とせなければその下に出す（大きすぎるときは、その訳を）
 import { useState } from "react"
 import { useMessages } from "../../../plugin-api/ui"
 import { ActionButton, Note, Problem, Section, useExportArchive } from "../../base/ui"
@@ -10,12 +10,12 @@ export function ExportSection({ project, name }: { project: string; name: string
   const t = useMessages(kit)
   const exportArchive = useExportArchive()
   const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<"too-large" | "failed" | null>(null)
   const run = () => {
     setBusy(true)
-    setFailed(false)
+    setFailed(null)
     exportArchive(PROJECT.id, project, `${name}-${localDate(new Date())}`)
-      .catch(() => setFailed(true))
+      .catch((e: unknown) => setFailed((e as { code?: unknown }).code === "E469" ? "too-large" : "failed"))
       .finally(() => setBusy(false))
   }
   return (
@@ -26,7 +26,11 @@ export function ExportSection({ project, name }: { project: string; name: string
           {t("Export")}
         </ActionButton>
       </div>
-      {failed && <Problem>{t("Could not export the project")}</Problem>}
+      {failed && (
+        <Problem>
+          {t(failed === "too-large" ? "The project is too large to export" : "Could not export the project")}
+        </Problem>
+      )}
     </Section>
   )
 }

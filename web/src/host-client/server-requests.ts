@@ -145,6 +145,7 @@ export function serverRequests(
     exportArchive: async (subject, id) => {
       const query = new URLSearchParams({ subject, id })
       const res = await net.fetch(`api/archive?${query}`).catch(() => null)
+      if (res?.status === 413) fail("E469")
       if (!res?.ok) fail("E446", { status: res ? `${res.status}` : "no answer" })
       return await res.blob()
     },

@@ -5,7 +5,7 @@ import { isVisitor } from "../../../core/actor"
 import type { ArchivePreviewAnswer, ImportArchiveAnswer } from "../../../store/host-state"
 import { useActor, useInstance } from "../../../ui/store-context"
 
-// 種類 subject の id のレコードのアーカイブを、ファイル name（.zip を付けて）で落とす関数。頼めないか落とせなければ投げる
+// 種類 subject の id のレコードのアーカイブを、ファイル name（.zip を付けて）で落とす関数。頼めないか落とせなければ投げる（大きすぎてインポートできない物になるなら、code が E469 の error）
 export function useExportArchive(): (subject: string, id: string, name: string) => Promise<void> {
   const instance = useInstance()
   return useCallback(
