@@ -76,6 +76,15 @@ func openHome() (*home.Home, error) {
 	return home.Open(dir)
 }
 
+// listenOn は、この PC の中だけに開くポート port を開く
+func listenOn(port int) (net.Listener, error) {
+	ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+	if peer.PortTaken(err) {
+		return nil, fmt.Errorf("port %d is in use (by another program or the server of another vault): choose another with --port", port)
+	}
+	return ln, err
+}
+
 func (c *serveCmd) Run() error {
 	c.serverFlags = devHere(c.serverFlags)
 	h, err := openHome()
@@ -95,6 +104,16 @@ func (c *serveCmd) Run() error {
 	}
 	go pruneBins()
 
+	// データを読むのは時間がかかるので、ポートが使われていれば読む前に断る（開いておくのは、答えられるようになってから）
+	port, err := listenPort(h, c.Port)
+	if err != nil {
+		return err
+	}
+	if free, err := listenOn(port); err != nil {
+		return err
+	} else if err := free.Close(); err != nil {
+		return err
+	}
 	webFS, err := screen(c.Web)
 	if err != nil {
 		return err
@@ -253,14 +272,7 @@ func (c *serveCmd) Run() error {
 		}
 		defer hub.CloseHostEntrance()
 	}
-	port, err := listenPort(h, c.Port)
-	if err != nil {
-		return err
-	}
-	ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
-	if peer.PortTaken(err) {
-		return fmt.Errorf("port %d is in use (by another program or the server of another vault): choose another with --port", port)
-	}
+	ln, err := listenOn(port)
 	if err != nil {
 		return err
 	}

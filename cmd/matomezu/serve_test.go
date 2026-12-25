@@ -88,7 +88,7 @@ func TestListenPortOrder(t *testing.T) {
 	}
 }
 
-// ほかが使っているポートを選ぶと、使用中と言って断り、そのポートは覚えない
+// ほかが使っているポートを選ぶと、データを開く前に、使用中と言って断り、そのポートは覚えない
 func TestServeRefusesAPortInUse(t *testing.T) {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -105,6 +105,9 @@ func TestServeRefusesAPortInUse(t *testing.T) {
 	}
 	if kept, err := openTestHome(t, dir).ReadPort(); err != nil || kept != 0 {
 		t.Errorf("kept %d, %v: a port that could not be used is not kept", kept, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "data.db")); !os.IsNotExist(err) {
+		t.Errorf("data.db: %v: a port in use is refused before the data is opened", err)
 	}
 }
 
