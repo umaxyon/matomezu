@@ -62,7 +62,7 @@ export const VI_CONTROL_CENTER = {
   "@matomezu/control-center:Waiting for permission to use a tool": "Đang chờ quyền dùng công cụ",
   "@matomezu/control-center:Answer in the AI's terminal": "Trả lời trong terminal của AI",
   "@matomezu/control-center:Answer in the AI's app": "Trả lời trong ứng dụng của AI",
-  "@matomezu/control-center:Answer the AI": "Hãy trả lời AI",
+  "@matomezu/control-center:Answer the AI": "Trả lời AI",
   "@matomezu/control-center:Stopped: auto mode refused it": "Đã dừng: chế độ tự động từ chối",
   "@matomezu/control-center:Check the AI's terminal": "Kiểm tra terminal của AI",
   "@matomezu/control-center:Check the AI's app": "Kiểm tra ứng dụng của AI",
