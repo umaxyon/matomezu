@@ -395,3 +395,94 @@ test("レーンの中のスクロールで隠れたチケットカードの伝�
   await pointer.click()
   await expect(pointer).toHaveCount(0)
 })
+
+test("プロジェクトを 2 つ並べたボードで、レーンの中の物の無い所を囲んで付けた伝言は、レーンの中をスクロールすると一緒に動く", async ({
+  page,
+}) => {
+  await boardOverflowing(page)
+  await addProject(page, { name: "Q" })
+  await page.locator("button[aria-expanded]", { hasText: "プロジェクト" }).click()
+  await page.getByRole("checkbox", { name: "Q", exact: true }).check()
+  await expect(page.locator("[data-board]")).toHaveCount(2)
+  const board = page.locator("[data-board]").filter({ has: page.locator("[data-card]") })
+  await boardEntered(board)
+  const cards = board.locator("[data-lane]").first().locator("[data-card]")
+  await cards.nth(1).scrollIntoViewIfNeeded()
+  // カードとカードの間をまたいで囲む（丸ごと入るカードは無い）
+  const above = (await cards.nth(1).boundingBox())!
+  const at = { x: above.x + 30, y: above.y + above.height - 4 }
+  await pickBird(page, at)
+  await drag(page, at, { x: at.x + 40, y: at.y + 14 })
+  await noteText(tellStand(page)).fill("この間のここ")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  await expect(bubble).toContainText("この間のここ")
+
+  const list = await cards.nth(1).evaluateHandle(el => el.closest("[data-revealable]")!)
+  const scrolled = await list.evaluate(el => el.scrollTop)
+  const before = (await bubble.boundingBox())!.y
+  await list.evaluate((el, top) => el.scrollTo(0, top), scrolled + 12)
+  expect(await list.evaluate(el => el.scrollTop)).toBe(scrolled + 12)
+  await expect.poll(async () => Math.round((await bubble.boundingBox())?.y ?? 0)).toBe(Math.round(before - 12))
+})
+
+test("ストーリーの地図の空いた所を囲んで付けた伝言は、倍率を枠より小さくなるまで下げても、囲んだ所のそばに付いて動く", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1700, height: 1000 })
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  await joinedAiAuth()
+  await addProject(page)
+  const board = page.locator("[data-board]")
+  await showStoryMap(board)
+  await boardEntered(board)
+  const map = board.getByRole("application", { name: "ストーリーの地図" })
+  const face = map.locator(":scope > div")
+  const f = (await face.boundingBox())!
+  const at = { x: f.x + 600, y: f.y + 400 }
+  await pickBird(page, at)
+  await drag(page, at, { x: at.x + 60, y: at.y + 30 })
+  await noteText(tellStand(page)).fill("地図のここ")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+  const frame = page.getByRole("button", { name: "伝言を開く" })
+  await expect(frame).toContainText("地図のここ")
+  const top = (await frame.boundingBox())!.y
+
+  const out = board.getByRole("button", { name: "縮小" })
+  while (await out.isEnabled()) await out.click()
+  const small = (await face.boundingBox())!
+  const seen = (await map.boundingBox())!
+  expect(small.height).toBeLessThan(seen.height)
+  // 囲んだ所の上の端は、面の上の端から 400px の所。面と同じ割合で縮む
+  const rate = small.height / f.height
+  const moved = small.y + 400 * rate - (f.y + 400)
+  await expect.poll(async () => Math.abs((await frame.boundingBox())!.y - top - moved)).toBeLessThan(20)
+})
+
+test("ストーリーの地図の下の帯の空いた所も、地図の面がその後ろまで続いていても、囲んで伝言を付けられる", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  await joinedAiAuth()
+  await addProject(page)
+  const board = page.locator("[data-board]")
+  await showStoryMap(board)
+  await boardEntered(board)
+  const map = board.getByRole("application", { name: "ストーリーの地図" })
+  const seen = (await map.boundingBox())!
+  const face = (await map.locator(":scope > div").boundingBox())!
+  const out = (await board.getByRole("button", { name: "縮小" }).boundingBox())!
+  const at = { x: out.x - 80, y: out.y + 4 }
+  expect(at.y).toBeGreaterThan(seen.y + seen.height)
+  expect(face.y + face.height).toBeGreaterThan(at.y + 12)
+  await pickBird(page, at)
+  await drag(page, at, { x: at.x + 40, y: at.y + 12 })
+  await noteText(tellStand(page)).fill("帯のここ")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "伝言を開く" })).toContainText("帯のここ")
+})
