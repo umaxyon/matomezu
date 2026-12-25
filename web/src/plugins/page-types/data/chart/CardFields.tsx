@@ -12,6 +12,7 @@ import {
   Field,
   OneLineText,
   TextField,
+  useScreenRegionRef,
   useTextColorHex,
 } from "../../../base/ui"
 import type { Draft } from "../dataset/draft"
@@ -80,7 +81,7 @@ export function CardFields({
       </Field>
       <fieldset className={styles.cardValues}>
         <legend>{t("Values")}</legend>
-        <div className={styles.cardList}>
+        <div ref={useScreenRegionRef(kit.name("chart-card-values"))} className={styles.cardList}>
           {numbers.map(c => {
             const on = axes.values.includes(c.i)
             const l = axes.looks[c.i] ?? {}

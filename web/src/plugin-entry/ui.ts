@@ -93,6 +93,7 @@ export {
   type FolderEntry,
   Form,
   type FoundHost,
+  HiddenPaneScope,
   type HostEntrance,
   type HostPairing,
   type HostPeers,
