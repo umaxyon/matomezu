@@ -3,6 +3,11 @@ import { defineMessages } from "../../../core/i18n/messages"
 
 export const OPEN_GUIDE_MESSAGES = defineMessages({
   "How to open matomezu": { en: "How to open matomezu", ja: "matomezu の開き方" },
+  "Too many windows are open": { en: "Too many windows are open", ja: "開いている窓が多すぎます" },
+  "Close another window in this browser, and matomezu opens here": {
+    en: "Close another window in this browser, and matomezu opens here",
+    ja: "このブラウザのほかの窓を閉じると、ここに開きます",
+  },
   "Ask your AI to “run {command}”, or run it in a terminal": {
     en: "Ask your AI to “run {command}”, or run it in a terminal",
     ja: "AI に「{command} を実行して」と頼むか、ターミナルで実行してください",

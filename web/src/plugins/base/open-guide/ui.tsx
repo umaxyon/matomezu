@@ -3,7 +3,8 @@
 // コピーを押すと、ボタンの字を少しの間だけ、書けたか書けなかったかに替える。
 // ほかのマシンのブラウザ（HTTPS で開いた窓）には、matomezu open の案内の代わりに、matomezu を動かしているマシンの画面に出た画面コードを入れる所と［開く］を出す。
 // 受けたら窓を読み込み直し（画面 cookie で開く）、違う・切れていれば入れる所の下にそう出す
-import { type FormEvent, useState } from "react"
+// 同じカードで、ビジターの窓が多すぎるときの案内（ウィジェット too-many-windows。UI マッピング TOO_MANY_WINDOWS_LAYOUT で根に置く）も出す
+import { type FormEvent, type ReactNode, useState } from "react"
 
 import { useMessages } from "../../../ui/i18n"
 import { defineWidget } from "../../../ui/layout"
@@ -19,7 +20,21 @@ import styles from "./OpenGuide.module.css"
 function OpenGuide() {
   const t = useMessages(kit)
   const { can } = useRedeemCode()
-  const title = t("How to open matomezu")
+  return <GuideCard title={t("How to open matomezu")}>{can ? <CodeEntry /> : <OpenCommand />}</GuideCard>
+}
+
+// 同じブラウザのビジターの窓が多すぎるときの案内（ウィジェット too-many-windows。ほかの窓が閉じれば、画面の入口がこの窓に開く）
+function TooManyWindows() {
+  const t = useMessages(kit)
+  return (
+    <GuideCard title={t("Too many windows are open")}>
+      <p className={styles.how}>{t("Close another window in this browser, and matomezu opens here")}</p>
+    </GuideCard>
+  )
+}
+
+// 画面を組む代わりに出すカード（題と中身。窓の題も title にする）
+function GuideCard({ title, children }: { title: string; children: ReactNode }) {
   useWindowTitle(title)
   return (
     <main className={styles.page}>
@@ -30,7 +45,7 @@ function OpenGuide() {
           </BirdWalk>
         </div>
         <h1 className={styles.title}>{title}</h1>
-        {can ? <CodeEntry /> : <OpenCommand />}
+        {children}
       </section>
     </main>
   )
@@ -105,3 +120,8 @@ function OpenCommand() {
 }
 
 export const OPEN_GUIDE = defineWidget({ id: kit.name("open-guide"), slots: ["root"], view: OpenGuide })
+export const TOO_MANY_WINDOWS = defineWidget({
+  id: kit.name("too-many-windows"),
+  slots: ["root"],
+  view: TooManyWindows,
+})

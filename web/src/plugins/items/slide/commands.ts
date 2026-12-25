@@ -56,6 +56,7 @@ import {
 import { curveJoinOf, curvePointsOf, placedCurve, refittedCurve, removedCurvePoint } from "./curve"
 import { CURVE_DRAW, CURVE_POINT_PICK } from "./curve-draw"
 import { kit } from "./kit"
+import { isBareText } from "./layer"
 import { type Order, orderSteps } from "./order"
 import { changedBox, type TextBox } from "./props"
 import { fittedRect, rectOf, rotationOf, roundRect, shapeProps, sizedShapes } from "./rect"
@@ -516,7 +517,7 @@ function editedOnSlide(ctx: Ctx): string | null {
   return chosen.length === 1 && ctx.stage.selection.length === 1 ? (chosen[0] ?? null) : null
 }
 
-// 文字の書き換えをやめる（書いた字は捨てる）。文字が空のままの文字枠（置いた直後）は残さず、置いたばかりなら置いた操作と画面の履歴の 1 段にする。
+// 文字の書き換えをやめる（書いた字は捨てる）。文字が空で箱の無い文字枠（置いた直後）は残さず、置いたばかりなら置いた操作と画面の履歴の 1 段にする。
 // 消すのを認可ステップが止めていても押せ、そのときは消さずに書き換えだけをやめる
 export const SLIDE_TEXT_CANCEL = kit.defineCommand({
   id: "slide-text-cancel",
@@ -531,7 +532,12 @@ export const SLIDE_TEXT_CANCEL = kit.defineCommand({
       a.continueStep(ctx.stage.opened.outermost.id)
     a.setEditing("none")
     const shape = slideOf(ctx.editedPage).find(s => s.id === item)
-    if (shape && (shapeProps(shape).text ?? "") === "" && a.perform(REMOVE, { item }, { page: ctx.editedPage.id }).ok)
+    if (
+      shape &&
+      isBareText(ctx.catalog, shape) &&
+      (shapeProps(shape).text ?? "") === "" &&
+      a.perform(REMOVE, { item }, { page: ctx.editedPage.id }).ok
+    )
       a.select([])
   },
   when: ctx => hasEditedPage(ctx) && editedOnSlide(ctx) !== null,

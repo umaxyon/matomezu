@@ -23,11 +23,11 @@
 //      テストごとに、はじめて落ちたマージを決める（bisect）。決めたマージの宛先とテストを failed に書き出し、red に足す。
 //      決められない物（main でも落ちる・決めた所で流し直すと通る）は undecided に書き出し、
 //      main の側の落ちとして持つ。red と main の側の落ちは、その段が流れて通ったら消す
-//   8. 流しきれなかった段（止められた・落ちたのに落ちたテストを読めない・bun install が落ちた。先頭でも bisect の途中でも）は、落ちとして覚えず、
+//   8. 流しきれなかった段（止められた・落ちたのに落ちたテストを読めない・テストの外の誤りで終わった・bun install が落ちた。先頭でも bisect の途中でも）は、落ちとして覚えず、
 //      unrun に書き出す。main を進めず、RETRY_MINUTES 分おいて同じ先頭を流し直す
 //   9. 持ち主の居ない落ち（main の側の落ちと、流しきれなかった段）は、続いた時間と main の先に積まれた頼みの数で、red と同じ期限を持つ。
 //      期限を過ぎたら、待っている間でも overdue を 1 度だけ書き出す（main_manager に回す）
-// lint と typecheck は誤りをファイルと誤りの文で見分け、ほかは落ちたテストで見分ける（keyOf）。
+// lint と typecheck は誤りをファイルと誤りの文で見分け、ほかは落ちたテストをファイルと題で見分ける（keyOf。行は持たない）。
 // 状態（前に流した先頭・red・main の側の落ち・揺れた数）は queueDir の tester/state.json に持つ。書き出しは tester/last.json にも残す。
 // HISTORY には、red（赤くなった）・green（戻った）・main（main を進めた）・reverted・stuck・undecided・unrun・overdue・flaky を足す（赤い時間を測るため）
 import { spawn, spawnSync } from "node:child_process"
@@ -82,7 +82,7 @@ import {
   UNREAD,
 } from "./merge-queue"
 import { type Queued, queued, writeAtomic } from "./request-store"
-import { describe, type Failure, type StepResult } from "./step-failures"
+import { describe, type Failure, identify, type StepResult } from "./step-failures"
 
 // 落としたと決めてから、直しが入らずに revert するまでの時間と、上に積まれる件数
 export const DEADLINE_HOURS = 2
@@ -216,7 +216,7 @@ export type TesterReport = {
 
 // テストの見分け。流し直せる段（落ちたテストだけを流せる段）と、誤りをファイルで読める段（lint・typecheck）はテストか誤りごと、ほかは段ごと
 export const keyOf = (f: Failure, stepRerun: boolean) =>
-  f.title !== "" && (stepRerun || f.where !== "") ? describe(f) : f.step
+  f.title !== "" && (stepRerun || f.where !== "") ? identify(f) : f.step
 
 export const sentOf = (e: Entry): Sent => ({
   merge: e.sha,
@@ -408,9 +408,9 @@ export function probeIn(queue: string, logs: string, failures: Map<string, Failu
         continue
       }
       const fs = ks.map(k => failures.get(k)).filter((f): f is Failure => f !== undefined)
-      const cmds = (s.rerunnable && fs.every(f => f.title !== "" && f.title !== UNREAD) && s.step.rerun?.(fs)) || [
-        s.step.cmd,
-      ]
+      // どれも、どのファイルのどのテストか分かれば、それだけを流す
+      const named = fs.every(f => f.where !== "" && f.title !== "" && f.title !== UNREAD)
+      const cmds = (named ? s.step.rerunAt?.(fs, queue) : undefined) ?? [s.step.cmd]
       const env = s.step.env?.(dir) ?? {}
       for (const [i, cmd] of cmds.entries()) {
         const log = join(dir, `${name}.${i}.log`)
@@ -429,6 +429,16 @@ export function probeIn(queue: string, logs: string, failures: Map<string, Failu
         if (read.length === 0) return { unrun: "落ちたが、落ちたテストを読めない", step: name, log }
         const seen = new Set(read.map(f => keyOf(f, s.rerunnable)))
         for (const k of tests.filter(k => seen.has(k))) failed.add(k)
+        // 落ちに無いテストは通った（か、この地点に無い）とするが、テストの外の誤りで流れていないかもしれなければ、通ったとも落ちたともしない
+        const whole = s.step.complete?.(out, dir, read) ?? true
+        const cut = s.step.cut?.(out) ?? []
+        const unsure = tests.some(k => {
+          const f = failures.get(k)
+          if (!f || seen.has(k) || f.where === "" || f.title === "") return false
+          return !whole || cut.includes(f.where)
+        })
+        if (unsure)
+          return { unrun: "テストの外の誤りで終わり、落ちたテストが流れたかを確かめられない", step: name, log }
       }
     }
     return failed
@@ -467,7 +477,7 @@ export function sortFailures(results: StepResult[]): { real: Map<string, Failure
 export function countFlaky(s: TesterState, flaky: Failure[]): Failure[] {
   const again: Failure[] = []
   for (const f of flaky) {
-    const k = describe(f)
+    const k = knownKey(f)
     const n = (s.flaky[k] ?? 0) + 1
     if (n >= FLAKY_AGAIN) {
       again.push(f)
@@ -668,8 +678,10 @@ async function decide(o: TesterOptions, d: TesterDeps, state: TesterState, w: Wa
   // 直った red を外す。落ちの段が今回流れて通ったときだけ（軽い段や go が落ちて流れなかった段・流しきれなかった段の red は残す）
   const ran = new Set(tested.results.filter(r => r.unrun === undefined).map(r => r.step))
   const still = (f: Failure) => !ran.has(f.step) || tested.real.has(knownKey(f))
-  state.red = state.red.filter(r => r.failures.some(still))
-  state.mainSide = state.mainSide.filter(still)
+  // 残る落ちは、この先頭で落ちた物に替える（行がずれていれば、報告に今の行を出す）
+  const current = (f: Failure) => tested.real.get(knownKey(f)) ?? f
+  state.red = state.red.filter(r => r.failures.some(still)).map(r => ({ ...r, failures: r.failures.map(current) }))
+  state.mainSide = state.mainSide.filter(still).map(current)
 
   // 流しきれなかった段（先頭と bisect の途中）。落ちとして覚えず、main を進めず、時刻をおいて同じ先頭を流し直す
   const unrun: Unrun[] = [...tested.unrun, ...(tested.bisected?.unrun ?? []).map(({ keys: _, ...u }) => u)]

@@ -247,20 +247,30 @@ func dialFirst(targets []string) (net.Conn, error) {
 	return nil, last
 }
 
-// pipe は、a と b の間を両方の向きに流す。片方の向きが終わったら、その向きの書き手を半分だけ閉じる（リバース接続のような長い接続にも間合いを設けない）
-func pipe(a, b net.Conn) {
-	done := make(chan struct{}, 2)
-	flow := func(dst, src net.Conn) {
+// pipeLinger は、常駐が閉じたあと、LAN の相手が閉じるのを待つ上限（黙って開いたままの相手の接続を、WSLプロキシにためない）
+var pipeLinger = 5 * time.Second
+
+// pipe は、LAN の相手 lan と WSL の常駐 wsl の間を両方の向きに流す。片方の向きが終わったら、その向きの書き手を半分だけ閉じる
+// （リバース接続のような長い接続にも間合いを設けない）。常駐が閉じたら、pipeLinger 待って両方を閉じる
+func pipe(lan, wsl net.Conn) {
+	flow := func(dst, src net.Conn, done chan<- struct{}) {
 		_, _ = io.Copy(dst, src)
 		if cw, ok := dst.(interface{ CloseWrite() error }); ok {
 			_ = cw.CloseWrite()
 		} else {
 			_ = dst.Close()
 		}
-		done <- struct{}{}
+		close(done)
 	}
-	go flow(a, b)
-	go flow(b, a)
-	<-done
-	<-done
+	fromWSL, fromLAN := make(chan struct{}), make(chan struct{})
+	go flow(lan, wsl, fromWSL)
+	go flow(wsl, lan, fromLAN)
+	<-fromWSL
+	select {
+	case <-fromLAN:
+	case <-time.After(pipeLinger):
+		_ = lan.Close()
+		_ = wsl.Close()
+		<-fromLAN
+	}
 }

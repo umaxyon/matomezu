@@ -364,6 +364,7 @@ export const PATTERN_SHAPE = kit.defineShape({
 })
 
 // 矢印: 枠は矢印全体（幅＝長さ、高さ＝矢じりの幅）。長さを書かずに置けば字に合わせる。線とはつながらない
+const ARROW_MIN = { w: MIN_SIZE * 3, h: MIN_SIZE * 2 }
 export const BLOCK_ARROW = kit.defineShape({
   id: "slide-block-arrow",
   kind: "shape",
@@ -374,13 +375,17 @@ export const BLOCK_ARROW = kit.defineShape({
   props: BlockArrowProps,
   tokens: [],
   size: BLOCK_ARROW_SIZE,
-  min: { w: MIN_SIZE * 3, h: MIN_SIZE * 2 },
+  min: ARROW_MIN,
   [kit.name("one-line-text")]: {
     area: (props, size) => arrowTextArea(size, (props as z.output<typeof BlockArrowProps>).heads),
     fontSize: size => arrowFontSize(size.h),
     title: "Block arrow",
   },
-  [kit.name("placed-along")]: BLOCK_ARROW_SIZE,
+  [kit.name("placed-along")]: {
+    ...BLOCK_ARROW_SIZE,
+    // 最初に引くときだけ、既定の縦横比で矢じりの幅を240pxまで広げる
+    heightAt: length => Math.max(ARROW_MIN.h, Math.min(240, (length * BLOCK_ARROW_SIZE.h) / BLOCK_ARROW_SIZE.w)),
+  },
   [kit.name("handles")]: { of: () => AXIS_ENDS, moved: () => ({}), reframe: ALONG_AXIS },
   [kit.name("selection")]: { grips: "height", angle: "number", turnGrip: false, squarable: false },
   [kit.name("style-fields")]: ["text-color", "fill", "outline", "outline-width", "arrow-heads"], // 色は吹き出しの本体と同じ

@@ -42,7 +42,15 @@ import {
   withSmoothGrips,
 } from "../curve"
 import { CURVE_DRAW, CURVE_POINT_PICK, type CurveDraw } from "../curve-draw"
-import { KEEP_FRAME, lineRuleOf, movedHandleProps, NOT_LINE, squarable, writesText } from "../item-rules"
+import {
+  KEEP_FRAME,
+  lineRuleOf,
+  movedHandleProps,
+  NOT_LINE,
+  NOT_TEXT_ITEM,
+  squarable,
+  textItemRuleOf,
+} from "../item-rules"
 import { kit } from "../kit"
 import {
   CLICK,
@@ -183,7 +191,7 @@ export function useSlidePointer({
 
   // 置いたばかりの字を書くアイテム（文字枠・吹き出し）が選ばれたら、そのまま文字を書く
   useEffect(() => {
-    if (typeNext.current && selected && writesText(catalog, selected.item)) {
+    if (typeNext.current && selected && textItemRuleOf(catalog, selected.item) !== NOT_TEXT_ITEM) {
       typeNext.current = false
       setEditing(ADDED_EDIT)
     }
@@ -493,7 +501,7 @@ export function useSlidePointer({
     const scale = initialScaleOf(catalog, page.type, item) ?? 1
     const placed = drawnPlacement(catalog, item, points, stage.zoom, scale, placingProps)
     if (!placed) return
-    if (writesText(catalog, item)) typeNext.current = true
+    typeNext.current = textItemRuleOf(catalog, item) !== NOT_TEXT_ITEM
     put.run({ item, ...placed })
   }
   const shownDraw = drawing && pageId && drawing.page === pageId ? drawing : null
