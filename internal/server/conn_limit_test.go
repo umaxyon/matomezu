@@ -75,8 +75,22 @@ func TestConnLimit(t *testing.T) {
 	if len(second) != 1 || refused != 1 {
 		t.Fatalf("all: taken %d, refused %d; want 1, 1", len(second), refused)
 	}
-	first[0].Close()
-	first[0].Close()
+	// 頼みの済んだ接続があれば、それを閉じて受ける（番地の上限なら、同じ番地の物だけ）
+	limit.follow(second[0], http.StateIdle)
+	if again, refused := accept("10.0.0.1:4"); len(again) != 0 || refused != 1 {
+		t.Fatalf("another address made room: taken %d, refused %d; want 0, 1", len(again), refused)
+	}
+	limit.follow(first[1], http.StateIdle)
+	limit.follow(first[1], http.StateActive)
+	limit.follow(first[0], http.StateIdle)
+	again, refused := accept("10.0.0.1:5")
+	if len(again) != 1 || refused != 0 || !first[0].(*limitedConn).Conn.(*fromConn).closed || first[1].(*limitedConn).Conn.(*fromConn).closed {
+		t.Fatalf("a finished connection did not make room: taken %d, refused %d", len(again), refused)
+	}
+	limit.follow(second[0], http.StateActive)
+	first[0].Close() // 場所を空けた物は、閉じても二度は引かない
+	again[0].Close()
+	again[0].Close()
 	if third, refused := accept("10.0.0.3:2", "10.0.0.4:1"); len(third) != 1 || refused != 1 {
 		t.Fatalf("after one closed: taken %d, refused %d; want 1, 1", len(third), refused)
 	}
@@ -192,5 +206,30 @@ func TestTooManyVisitorWindowsAreTold(t *testing.T) {
 	l.hub.Leave(opened[0])
 	if l.hub.JoinVisitor(hashOf(secret)) == nil {
 		t.Error("no window can join after one left")
+	}
+}
+
+// ペアリングしたホストが、上限より多く続けて頼んでも（使い終えた接続は少しの間残る）、断られない
+func TestAPairedHostIsNotRefusedForItsFinishedAsks(t *testing.T) {
+	t.Parallel()
+	_, _, a, b := pairedWorlds(t)
+	e, to := a.entrance.Load(), b.entrance.Load()
+	to.mu.Lock()
+	host, port, conns := to.status.HostID, to.status.Port, to.conns
+	to.mu.Unlock()
+	conns.mu.Lock()
+	conns.each = 5
+	conns.mu.Unlock()
+	addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
+	for i := range 20 {
+		res, err := peerClient(e, host).Get("https://" + addr + peer.WorkroomsPath)
+		if err != nil {
+			t.Fatalf("ask %d: %v", i, err)
+		}
+		_, _ = io.Copy(io.Discard, res.Body)
+		res.Body.Close()
+		if res.StatusCode != 200 {
+			t.Fatalf("ask %d = %d", i, res.StatusCode)
+		}
 	}
 }

@@ -336,6 +336,7 @@ func (e *hostEntrance) open(h *Hub) {
 	handler := h.hostsHandler(int(e.proto.Load()))
 	srv := peer.Server(e.config.Identity, handler)
 	conns := newConnLimit("the entrance", peerConnsAll, peerConnsEach)
+	srv.ConnState = conns.follow
 	e.srv, e.handler, e.ln, e.conns = srv, handler, ln, conns
 	go func() {
 		err := srv.ServeTLS(conns.wrap(ln), "", "")
