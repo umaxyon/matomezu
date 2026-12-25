@@ -5,7 +5,15 @@
 import { useEffect, useState } from "react"
 import { useActions, useAllowedOn, useMessages, useRecords, useScreen, useScreens } from "../../../plugin-api/ui"
 import { MAIL } from "../../base"
-import { ActionButton, EmojiText, IconButton, ToolSwitch, useAnchorsScroll, useShowBook } from "../../base/ui"
+import {
+  ActionButton,
+  EmojiText,
+  IconButton,
+  ScreenRegion,
+  ToolSwitch,
+  useAnchorsScroll,
+  useShowBook,
+} from "../../base/ui"
 import { ADOPT_ALL_DIALOG } from "../dialogs"
 import { kit } from "../kit"
 import { consulting, TERM_PROPOSAL, type TermProposal, waitingItems, wordOf } from "../proposal"
@@ -66,7 +74,8 @@ export function ProposalsScreen() {
   const draftOf = (r: Row) => `${r.key}:${r.answers}`
   const modeOf = (r: Row): DetailMode => (consulting(r.proposal) ? "read" : (modes[draftOf(r)] ?? "read"))
   const writingIn = (proposal: string) => rows.some(r => r.proposal.id === proposal && modeOf(r) !== "read")
-  const scroll = useAnchorsScroll() // 中の物の伝言や印を、スクロールで見えている所だけに出す
+  const listScroll = useAnchorsScroll(kit.name("term-proposal-list"))
+  const scroll = useAnchorsScroll(kit.name("term-proposal-details")) // 中の物の伝言や印を、スクロールで見えている所だけに出す
   const [picked, setPicked] = useState({ key: "", index: 0, answers: 0, paused: false })
   const found = rows.findIndex(r => r.key === picked.key)
   const index = found >= 0 ? found : Math.min(picked.index, rows.length - 1)
@@ -101,7 +110,7 @@ export function ProposalsScreen() {
       </div>
       {selected ? (
         <div className={styles.body}>
-          <nav className={styles.list} aria-label={t("To decide {count}", { count: rows.length })}>
+          <nav ref={listScroll} className={styles.list} aria-label={t("To decide {count}", { count: rows.length })}>
             <h3 className={styles.heading}>{t("To decide {count}", { count: rows.length })}</h3>
             {groups.map(group => (
               <section key={group.proposal.id} className={styles.group}>
@@ -144,23 +153,25 @@ export function ProposalsScreen() {
             ))}
           </nav>
           <div ref={scroll} className={styles.details}>
-            {consulting(selected.proposal) ? <ConsultingBand proposal={selected.proposal} /> : null}
-            <fieldset className={styles.cards} disabled={paused}>
-              {rows.map(r => (
-                <ProposalDetail
-                  key={r.key}
-                  proposal={r.proposal}
-                  item={r.item}
-                  page={page}
-                  others={rows.filter(o => o !== r).map(o => ({ word: wordOf(o.item), from: o.proposal.from }))}
-                  shown={r === selected}
-                  mode={modeOf(r)}
-                  onMode={mode => setModes(now => ({ ...now, [draftOf(r)]: mode }))}
-                  draft={`${r.item.id}:${r.answers}`}
-                  writing={writingIn(r.proposal.id)}
-                />
-              ))}
-            </fieldset>
+            <ScreenRegion name={kit.name(`term-proposal-${selected.proposal.id}-${selected.item.id}`)}>
+              {consulting(selected.proposal) ? <ConsultingBand proposal={selected.proposal} /> : null}
+              <fieldset className={styles.cards} disabled={paused}>
+                {rows.map(r => (
+                  <ProposalDetail
+                    key={r.key}
+                    proposal={r.proposal}
+                    item={r.item}
+                    page={page}
+                    others={rows.filter(o => o !== r).map(o => ({ word: wordOf(o.item), from: o.proposal.from }))}
+                    shown={r === selected}
+                    mode={modeOf(r)}
+                    onMode={mode => setModes(now => ({ ...now, [draftOf(r)]: mode }))}
+                    draft={`${r.item.id}:${r.answers}`}
+                    writing={writingIn(r.proposal.id)}
+                  />
+                ))}
+              </fieldset>
+            </ScreenRegion>
           </div>
         </div>
       ) : (
