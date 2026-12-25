@@ -21,6 +21,26 @@
   -webkit-user-select: none;
   user-select: none;
 }
+/* 題と操作は一組。切り替えと一緒に収まらないときは切り替えを次の段に送る。 */
+.row {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 8px;
+}
+.row .title {
+  min-width: 0;
+}
+.row .title > span {
+  display: block;
+}
+.row .side:first-child {
+  padding-right: 6px;
+  box-sizing: border-box;
+  max-width: 100%;
+}
 /* center を置くとき: 左右を同じ幅に分け、center が帯の中ほどに来る（左が長いと右へ寄る） */
 .side {
   display: flex;
@@ -30,7 +50,15 @@
 }
 .center {
   display: flex;
+  max-width: 100%;
+  margin-inline: auto;
   flex: none;
   align-items: center;
   gap: 6px;
+}
+/* 狭いときは二段目の中央に置くための余白を左右に分ける。 */
+@container (width < 640px) {
+  .row .side:empty {
+    display: none;
+  }
 }
