@@ -13,17 +13,17 @@ import (
 	"strings"
 )
 
-// RefreshRequest は、新しい会話を作るための指定
-type RefreshRequest struct {
+// ClearRequest は、新しい会話を作るための指定
+type ClearRequest struct {
 	OldConversationID string // 引き継ぎ元の会話 ID（GetConversation で projectId・environmentId を読む）
 	Prompt            string // 新しい会話の 1 ターン目に送る文（必須）
 	Model             string // 引き継ぐモデル名（空なら省略してハブの既定モデルに任せる）
 	Title             string // 新しい会話のタイトル（空なら省略して自動生成に任せる）
 }
 
-// Refresh は、元の会話の設定を引き継いで新しい会話を作成し、Prompt で 1 ターン目を開始して新しい会話 ID を返す。
+// Clear は、元の会話の設定を引き継いで新しい会話を作成し、Prompt で 1 ターン目を開始して新しい会話 ID を返す。
 // 失敗時は鍵を含まない *HubError を返し、元の会話は一切変更しない
-func (c Client) Refresh(ctx context.Context, req RefreshRequest) (string, *HubError) {
+func (c Client) Clear(ctx context.Context, req ClearRequest) (string, *HubError) {
 	if !IsLoopbackAddress(c.Address) {
 		return "", &HubError{
 			HubVersion: c.HubVersion,
@@ -73,7 +73,7 @@ func (c Client) Refresh(ctx context.Context, req RefreshRequest) (string, *HubEr
 		payload["title"] = req.Title
 	}
 
-	status, body, err := c.postRPC(ctx, DefaultRefreshTimeout, createConversationPath, headerConversationCSRF, payload)
+	status, body, err := c.postRPC(ctx, DefaultClearTimeout, createConversationPath, headerConversationCSRF, payload)
 	if err != nil {
 		return "", &HubError{
 			HubVersion: c.HubVersion,
