@@ -9,12 +9,13 @@ import {
   useMessages,
   usePageById,
   usePerform,
+  useSettings,
   useUnfinishedText,
 } from "../../../plugin-api/ui"
 import { refusalMessage } from "../../base"
 import { ActionButton, Dialog, Field, Form, Problem, TextArea, TextField } from "../../base/ui"
-import { BANNED_SET, TERM_REMOVE, TERM_SET } from "../actions"
-import type { BannedDialogArgs, TermDialogArgs } from "../dialogs"
+import { BANNED_SET, CATEGORY_RENAME, TERM_REMOVE, TERM_SET } from "../actions"
+import type { BannedDialogArgs, RenameDialogArgs, TermDialogArgs } from "../dialogs"
 import { bannedOf, categoriesOf, termsOf } from "../glossary"
 import { kit } from "../kit"
 import { CategoryField } from "./CategoryField"
@@ -75,7 +76,7 @@ function TermForm({
   const [category, setCategory, settleCategory] = useUnfinishedText(
     kit,
     { on, form: `term-category:${row}` },
-    editing?.category ?? "",
+    editing?.category ?? args.category ?? "",
   )
   const settle = () => {
     settleTerm()
@@ -137,7 +138,11 @@ function TermForm({
 
 export function BannedDialog({ args, onClose }: DialogProps<BannedDialogArgs>) {
   const page = useGlossaryPage(args.page, onClose)
-  return page ? <BannedForm args={args} page={page} onClose={onClose} /> : null
+  return page && args.word !== undefined ? (
+    <WordForm args={args} page={page} onClose={onClose} />
+  ) : page ? (
+    <BannedForm args={args} page={page} onClose={onClose} />
+  ) : null
 }
 
 // 直している一覧の 1 行（key は画面の中だけの印。id は今ある物の id で、足した行には無い）
@@ -161,7 +166,8 @@ function BannedForm({
   const t = useMessages(kit)
   const form = useId()
   const perform = usePerform()
-  const [opened] = useState(() => bannedText(bannedOf(page)))
+  const [expected] = useState(() => bannedOf(page))
+  const opened = bannedText(expected)
   const [rows, setRows] = useState(() => bannedRows(opened))
   const [next, setNext] = useState(rows.length)
   const settle = useHoldUnfinished(kit, { on: { page: args.page }, form: "banned" }, opened, bannedText(rows), text => {
@@ -181,7 +187,10 @@ function BannedForm({
     write(
       perform(
         BANNED_SET.id,
-        { banned: rows.map(r => ({ ...(r.id ? { id: r.id } : {}), word: r.word, instead: r.instead })) },
+        {
+          expected: [...expected],
+          banned: rows.map(r => ({ ...(r.id ? { id: r.id } : {}), word: r.word, instead: r.instead })),
+        },
         { page: args.page },
       ),
       settle,
@@ -233,6 +242,123 @@ function BannedForm({
           ＋ {t("Add a word")}
         </button>
         {refused && <Problem>{t(refused)}</Problem>}
+      </Form>
+    </Dialog>
+  )
+}
+
+// 分類名を変える。検索で隠れた行も含む件数を示し、対象が変わっていたらやり直してもらう
+export function RenameDialog({ args, onClose }: DialogProps<RenameDialogArgs>) {
+  const t = useMessages(kit)
+  const { lang } = useSettings()
+  const perform = usePerform()
+  const form = useId()
+  const page = useGlossaryPage(args.page, onClose)
+  const [name, setName] = useState(args.category)
+  const { refused, write } = useWrite(onClose)
+  if (!page) return null
+  const used = name.trim() !== args.category && categoriesOf(termsOf(page)).includes(name.trim())
+  const ready = !!name.trim() && name.trim() !== args.category && !used
+  const count = args.ids.length.toLocaleString(lang)
+  return (
+    <Dialog
+      title={t("Rename category")}
+      width={500}
+      onClose={onClose}
+      actions={
+        <>
+          <ActionButton onClick={onClose}>{t("Cancel")}</ActionButton>
+          <ActionButton form={form} primary disabled={!ready}>
+            {t("Rename for {count}", { count })}
+          </ActionButton>
+        </>
+      }
+    >
+      <Form
+        id={form}
+        ready={ready}
+        onSubmit={() =>
+          write(perform(CATEGORY_RENAME.id, { category: args.category, ids: args.ids, name }, { page: args.page }))
+        }
+      >
+        <p className={styles.rename}>{t("Rename all in {category} ({count})", { category: args.category, count })}</p>
+        <Field label={t("New category name")}>
+          {id => (
+            <TextField id={id} className={styles.field} value={name} onChange={e => setName(e.currentTarget.value)} />
+          )}
+        </Field>
+        {used ? <Problem>{t("Category already exists")}</Problem> : refused && <Problem>{t(refused)}</Problem>}
+      </Form>
+    </Dialog>
+  )
+}
+
+// 使わない言葉を 1 語だけ直す。保存は最新の一覧の対象行だけ差し替え、一括編集と同じ検査を通す
+function WordForm({
+  args,
+  page,
+  onClose,
+}: {
+  args: BannedDialogArgs
+  page: Readonly<Record<string, unknown>>
+  onClose: () => void
+}) {
+  const t = useMessages(kit)
+  const perform = usePerform()
+  const form = useId()
+  const current = bannedOf(page)
+  const [original] = useState(() => current.find(r => r.id === args.word))
+  const [word, setWord] = useState(original?.word ?? "")
+  const [instead, setInstead] = useState(original?.instead ?? "")
+  const { refused, write } = useWrite(onClose)
+  const latest = current.find(r => r.id === args.word)
+  const changed =
+    args.word !== null && (!latest || latest.word !== original?.word || latest.instead !== original?.instead)
+  const ready = !changed && !!word.trim()
+  const save = (remove: boolean) => {
+    const banned = remove
+      ? current.filter(r => r.id !== args.word)
+      : original
+        ? current.map(r => (r.id === original.id ? { id: r.id, word, instead } : r))
+        : [...current, { word, instead }]
+    write(perform(BANNED_SET.id, { expected: [...current], banned }, { page: args.page }))
+  }
+  return (
+    <Dialog
+      title={t(original ? "Edit word" : "Add a word")}
+      width={560}
+      onClose={onClose}
+      actions={
+        <>
+          {original && (
+            <ActionButton danger disabled={changed} onClick={() => save(true)}>
+              {t("Remove")}
+            </ActionButton>
+          )}
+          <ActionButton onClick={onClose}>{t("Cancel")}</ActionButton>
+          <ActionButton form={form} primary disabled={!ready}>
+            {t("Save")}
+          </ActionButton>
+        </>
+      }
+    >
+      <Form id={form} ready={ready} onSubmit={() => save(false)}>
+        <Field label={t("Word")}>
+          {id => (
+            <TextField id={id} className={styles.field} value={word} onChange={e => setWord(e.currentTarget.value)} />
+          )}
+        </Field>
+        <Field label={t("Instead")}>
+          {id => (
+            <TextField
+              id={id}
+              className={styles.field}
+              value={instead}
+              onChange={e => setInstead(e.currentTarget.value)}
+            />
+          )}
+        </Field>
+        {changed ? <Problem>{t("Glossary changed")}</Problem> : refused && <Problem>{t(refused)}</Problem>}
       </Form>
     </Dialog>
   )
