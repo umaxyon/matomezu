@@ -41,6 +41,7 @@ func sightingAt(t *testing.T, hostID, addr string) peer.Sighting {
 // ペアリングしたホストの id を名乗る偽の知らせ（いなくなる・違う所にいる）が届いても、届かない・鍵が合わない様子にならない。
 // 鍵で確かめた相手の答え（版が合わない）と、本当に閉じたことは、様子に出る
 func TestForgedSightingsDoNotChangeAPairedHost(t *testing.T) {
+	t.Parallel()
 	a, b, _, _ := pair(t)
 	waitFor(t, "connected", func() bool { return pairedState(a) == PeerConnected })
 	e, id := a.entrance.Load(), a.pairedHostRecords()[0].HostID
@@ -88,6 +89,7 @@ func TestForgedSightingsDoNotChangeAPairedHost(t *testing.T) {
 
 // 知らせが続けて届いても、同じホストの確かめは 1 つずつで、間の知らせは最後の 1 つだけを使う（そこで直に答えたら、その所を覚える）
 func TestSightingsOfOneHostAreCheckedOneByOne(t *testing.T) {
+	t.Parallel()
 	a, _, _, bs := pair(t)
 	waitFor(t, "connected", func() bool { return pairedState(a) == PeerConnected })
 	e, id := a.entrance.Load(), a.pairedHostRecords()[0].HostID
@@ -134,6 +136,7 @@ func TestSightingsOfOneHostAreCheckedOneByOne(t *testing.T) {
 
 // ペアリングしていないホストの知らせが続けて届いても、窓への知らせはまとまり、読むのが遅い窓も切れない
 func TestManySightingsDoNotCutOffAWindow(t *testing.T) {
+	t.Parallel()
 	h, _ := openHost(t, "a")
 	c := h.Join("")
 	defer h.Leave(c.conn)
