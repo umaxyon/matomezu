@@ -333,7 +333,7 @@ async function receiveWorkflow(page: Page, file: object, title: string) {
       sentAt: new Date().toISOString(),
       sender: "user",
       plugin: "@matomezu/workflow",
-      receiver: { receiver: "@matomezu/workflow:receive" },
+      receiver: { receiver: "@matomezu/workflow:workflow-receive" },
       args: { file },
     },
   })

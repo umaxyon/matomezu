@@ -380,7 +380,7 @@ func TestAICatalogDescribesListRows(t *testing.T) {
 	for _, a := range c.Actions {
 		args[a.ID] = string(a.Args)
 	}
-	for _, id := range []string{"@matomezu/list:row-add", "@matomezu/list:row-update", "@matomezu/list:row-remove", "@matomezu/list:row-check", "@matomezu/list:row-lines"} {
+	for _, id := range []string{"@matomezu/list:row-add", "@matomezu/list:row-update", "@matomezu/list:row-remove", "@matomezu/list:row-check", "@matomezu/list:row-lines-set"} {
 		if args[id] == "" {
 			t.Fatalf("%s is not in the ai catalog", id)
 		}

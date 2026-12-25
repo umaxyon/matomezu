@@ -155,8 +155,8 @@ test("頼める物は、決めたアクション 4 つと設定の項目 3 つ�
   expect(actions.map(a => a.id).sort()).toEqual([
     B("entry-move-over"),
     T("project-update"),
-    T("story-prompt"),
-    "@matomezu/workflow:save",
+    T("story-prompt-write"),
+    "@matomezu/workflow:workflow-save",
   ])
   expect(actions.every(a => a.userOnly)).toBe(true)
   expect(
@@ -267,7 +267,7 @@ test("ストーリープロンプトを頼める", () => {
   const x = setup()
   const added = x.act(USER, T("story-add"), { project: x.project, name: "話" })
   const story = (added.result as { story: string }).story
-  const change = { action: T("story-prompt"), args: { prompt: "指示" }, on: { record: story } }
+  const change = { action: T("story-prompt-write"), args: { prompt: "指示" }, on: { record: story } }
   expect(x.ask(change)).toMatchObject({ ok: true })
   expect(x.mail().props.proposed).toMatchObject([{ before: { text: "" }, after: { text: "指示" } }])
   expect(x.allow()).toMatchObject({ ok: true })
@@ -332,8 +332,8 @@ test("AI に見せる一覧は、頼める物を行える物と分け、頼め�
     [
       B("entry-move-over"),
       T("project-update"),
-      T("story-prompt"),
-      "@matomezu/workflow:save",
+      T("story-prompt-write"),
+      "@matomezu/workflow:workflow-save",
       B("session-rename"),
       B("update-check"),
       "@matomezu/emoji:skin-tone",
@@ -363,7 +363,7 @@ test("AI に見せる一覧は、頼める物を行える物と分け、頼め�
     )
   const change = { project: "p", change: { kind: "git", git: "none" } }
   for (const done of [
-    direct("@matomezu/workflow:save", change),
+    direct("@matomezu/workflow:workflow-save", change),
     direct(B("settings-set"), { values: { "@matomezu/emoji:skin-tone": "dark" } }),
   ]) {
     expect(done.ok).toBe(false)

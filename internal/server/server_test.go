@@ -2116,7 +2116,7 @@ func writerAI(t *testing.T, url string) map[string]string {
 // showingAI は、writerAI の AI のヘッダ。利用者がワークフローの守り「AI に画面を開かせず、郵便で場所を知らせる」を Off にし、AI の show が通る
 func showingAI(t *testing.T, url string) map[string]string {
 	t.Helper()
-	if code, got := postPerform(t, url, `{"action":"@matomezu/workflow:save","args":{"project":"`+projectOf(t, url)+`","change":{"kind":"guard","guard":"showByMail","on":false}}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+	if code, got := postPerform(t, url, `{"action":"@matomezu/workflow:workflow-save","args":{"project":"`+projectOf(t, url)+`","change":{"kind":"guard","guard":"showByMail","on":false}}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("workflow save = %d %s", code, got)
 	}
 	return writerAI(t, url)

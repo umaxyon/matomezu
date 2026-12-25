@@ -461,7 +461,7 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Mark": "标记",
   "@matomezu/base:Mark for {name}": "给 {name} 的标记",
   "@matomezu/base:Add mark": "添加标记",
-  "@matomezu/base:Mark mark read": "将标记标为已读",
+  "@matomezu/base:Mark a mark read": "将标记标为已读",
   "@matomezu/base:Remove mark": "移除标记",
   "@matomezu/base:Remove?": "移除？",
   "@matomezu/base:Show {name}": "显示 {name}",

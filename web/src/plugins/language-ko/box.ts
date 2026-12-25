@@ -22,6 +22,7 @@ export const KO_BOX = {
   "@matomezu/box:{n} px": "{n} px",
   "@matomezu/box:Theme": "테마",
   "@matomezu/box:Vertical position": "세로 위치",
+  "@matomezu/box:Set vertical position of blocks": "블록의 세로 위치 설정",
   "@matomezu/box:Top": "위",
   "@matomezu/box:Middle": "가운데",
   "@matomezu/box:Bottom": "아래",

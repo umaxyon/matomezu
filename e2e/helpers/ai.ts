@@ -178,7 +178,7 @@ export const langWritten = async (page: Page, pack: string) =>
 export async function allowAiShow(page: Page) {
   const added = await userPerform<{ project: string }>(page, "@matomezu/taskboard:project-add", { name: "P" })
   const project = added.result?.project as string
-  const saved = await userPerform(page, "@matomezu/workflow:save", {
+  const saved = await userPerform(page, "@matomezu/workflow:workflow-save", {
     project,
     change: { kind: "guard", guard: "showByMail", on: false },
   })

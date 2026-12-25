@@ -88,12 +88,12 @@ const BlockPatchSchema = z.strictObject({
 })
 
 // 箱のバーで同じ位置を選び直したときも、個別の指定をまとめて解除する。
-export const ALIGN_BLOCKS = kit.defineAction({
-  id: "align-blocks",
+export const BOX_VALIGN_SET = kit.defineAction({
+  id: "box-valign-set",
   attach: { items: [NEST_BOX.id] },
   aiDescription:
     "Set the vertical position of all blocks in a nest box, clearing individual positions. Use null for automatic.",
-  title: "Vertical position",
+  title: "Set vertical position of blocks",
   target: "page",
   args: z.strictObject({ box: z.string().min(1), vAlign: z.enum(VALIGNS).nullable() }),
   permissionScope: { item: "box" },

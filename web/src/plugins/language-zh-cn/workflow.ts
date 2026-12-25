@@ -94,6 +94,7 @@ export const ZH_CN_WORKFLOW = {
   "@matomezu/workflow:On": "开启",
   "@matomezu/workflow:Off": "关闭",
   "@matomezu/workflow:Workflow": "工作流",
+  "@matomezu/workflow:Read the workflow": "读取工作流",
   "@matomezu/workflow:Workflow description": "各阶段的 AI 指令",
   "@matomezu/workflow:Models": "模型",
   "@matomezu/workflow:Save workflow": "保存工作流",
