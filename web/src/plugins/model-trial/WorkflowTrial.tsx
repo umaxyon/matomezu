@@ -23,7 +23,7 @@ import {
   useWorkroomRows,
 } from "../base/ui"
 import { kit } from "./kit"
-import { MarkSign } from "./MarkSign"
+import { MarkSign, SceneMarkSign } from "./MarkSign"
 import { WORKFLOW_RESULT } from "./results"
 import { ChosenAi, Footer, RunningFooter, StartFooter, UnscoredTrials } from "./TrialParts"
 import venueStyles from "./TrialVenue.module.css"
@@ -31,13 +31,13 @@ import { PROJECT, TRIAL, WORKFLOW } from "./trial"
 import { candidatesOf, chosenOf, NOBODY, resultWithRunOf } from "./venue"
 import { NONE_OPEN, WorkflowResults } from "./WorkflowResults"
 import styles from "./WorkflowTrial.module.css"
-import { CONDITION_WORDS, SCENE_MARK_WORDS, SCENE_WORDS } from "./words"
+import { CONDITION_WORDS, SCENE_WORDS } from "./words"
 import { WORKFLOW_TRIAL_DIALOG, type WorkflowTrialArgs } from "./workflow-dialog"
 import {
   CONDITIONS_MAX,
   COUNT_MAX,
   type Condition,
-  conditionResultOf,
+  conditionProgressOf,
   draftOf,
   draftText,
   sceneProgressOf,
@@ -87,8 +87,6 @@ export function WorkflowTrialDialog({ args: { project }, onClose }: DialogProps<
   const trial = chosen === NOBODY ? undefined : trials.find(x => x.participant === chosen.participant)
   // 選んでいる AI が、ほかのプロジェクトの文を試していることもある
   const here = trial?.workflow?.project === project ? trial.workflow : undefined
-  const calls = useRecordedCalls(here && trial ? trial.id : "")
-  const marks = here && sceneProgressOf(here, calls)
   const conditions = here?.conditions ?? draftOf(draft) ?? last
   // 見ている間に試験が終わったら、その結果の行を開く
   const seen = useRef(trial)
@@ -129,7 +127,11 @@ export function WorkflowTrialDialog({ args: { project }, onClose }: DialogProps<
               const on = (here ?? tried).scenes.includes(scene)
               return (
                 <li key={scene} data-off={!on}>
-                  {marks ? <SceneSign mark={marks[scene]} /> : <span aria-hidden>{on ? "☑" : "—"}</span>}
+                  {trial && here ? (
+                    <SceneSign trial={trial.id} run={here} scene={scene} />
+                  ) : (
+                    <span aria-hidden>{on ? "☑" : "—"}</span>
+                  )}
                   <span>{t(SCENE_WORDS[scene].short)}</span>
                   <small>{on ? t(SCENE_WORDS[scene].long) : t("Off, so not tried")}</small>
                 </li>
@@ -183,9 +185,17 @@ export function WorkflowTrialDialog({ args: { project }, onClose }: DialogProps<
 }
 
 // 試験中の場面の印
-function SceneSign({ mark }: { mark: ReturnType<typeof sceneProgressOf>[TriedScene] }) {
-  if (mark === "working" || mark === "waiting") return <MarkSign mark={mark} />
-  return <MarkSign mark={mark === "excluded" ? "unreached" : mark} name={SCENE_MARK_WORDS[mark].name} />
+function SceneSign({
+  trial,
+  run,
+  scene,
+}: {
+  trial: string // 試験の id
+  run: Parameters<typeof sceneProgressOf>[0]
+  scene: TriedScene
+}) {
+  const mark = sceneProgressOf(run, useRecordedCalls(trial))[scene]
+  return mark === "working" || mark === "waiting" ? <MarkSign mark={mark} /> : <SceneMarkSign mark={mark} />
 }
 
 const NEW_CONDITIONS: Readonly<Record<Condition["kind"], Condition>> = {
@@ -218,11 +228,7 @@ function Conditions({
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: 条件に id は無く、同じ条件が 2 つあることもある
             <li key={`${id}${conditions.length}-${i}`}>
-              {steps && (
-                <MarkSign
-                  mark={!steps.finished ? "waiting" : conditionResultOf({ steps }, c).met ? "passed" : "failed"}
-                />
-              )}
+              {steps && <MarkSign mark={conditionProgressOf(steps, c)} />}
               <TextAround text={t(CONDITION_WORDS[c.kind], { value: "{value}" })} part="value">
                 {c.kind === "within" ? (
                   <NumberInput

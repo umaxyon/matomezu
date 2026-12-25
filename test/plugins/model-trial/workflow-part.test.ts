@@ -84,4 +84,9 @@ test("試験中の場面の印: 判定できた場面は結果と同じ印、残
   expect(marks([read, work], { asked })).toEqual(["passed", "passed", "working", "waiting"])
   expect(marks([read, work], { asked, finished })).toEqual(["passed", "passed", "passed", "passed"])
   expect(marks([read], {}, ["receive", "review"])).toEqual(["passed", "excluded", "excluded", "working"])
+  // 質問が Off なら、回答は聞くまで対象外（聞かずに終わった結果と同じ）
+  const noAsk = ["receive", "answer", "review"] as const
+  expect(marks([read], {}, [...noAsk])).toEqual(["passed", "excluded", "excluded", "working"])
+  expect(marks([read, work], { asked }, [...noAsk])).toEqual(["passed", "excluded", "working", "waiting"])
+  expect(marks([read], { finished }, [...noAsk])).toEqual(["passed", "excluded", "excluded", "passed"])
 })
