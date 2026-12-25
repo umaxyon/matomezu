@@ -1,7 +1,7 @@
 // 郵便箱の画面（郵便箱のスクリーンと、コントロールセンターのコンテンツエリアが描く）: 左にタブ（質問・AI・人と送信箱）と［書く］と、選んだタブの一覧（受信トレイは全選択・消すボタン・届いた郵便の行、送信箱はレターの行。OutboxLetterView）、右に選んだ郵便かレター。
 // 行は 2 行（未読の印・送り手の鳥・送り手・時刻と、題・種類の印〈スロット mail-mark〉）。行を押すと選んで見たことにする（mail-seen）。行の左のチェックボックスでチェックした郵便は、消すボタン（ゴミ箱の絵）から確かめてまとめて消す（同じアクションバルク）。消すボタンの左の全選択は、今の範囲の消せる郵便を全部チェックする（全部チェックしていれば全部外す）。
 // 受信トレイは INBOX_ROWS 通ずつ出し、下の帯で新しい方・古い方の範囲へ送る（範囲はこの見た目だけが持ち、履歴に積まない。しおり・行の移動などで選んだ郵便が範囲の外なら、その範囲を出す）。
-// チェックはタブと範囲ごとで、タブか範囲を替えると外れる。選んでいる郵便とタブはスクリーンの範囲のプラグイン状態（今のタブに無い・消えた郵便は、選んでいないのと同じ）。
+// チェックは見えている郵便にだけ付き、見えなくなったら外れる（タブか範囲を替えた・選んだ郵便の範囲へ移った・新しい郵便に押し出されたなど）。選んでいる郵便とタブはスクリーンの範囲のプラグイン状態（今のタブに無い・消えた郵便は、選んでいないのと同じ）。
 // 右の郵便は、送り手の行（鳥か、人の送り手ならアバターと［返信］・送り手・時刻）・題・区切り・本文・コールアウト・スニペット・添えた画像と［保存］（種類の shown が答える）・ボタンの並び。ボタンの並びは中身のすぐ下に置き、本文が長くて見える所を越えるときは見える所の下の端に留める。
 // 送り手の鳥は、送り手が今も参加しているときだけ出す。
 // 行き先のボタンは、上下に並んでいるブックスクリーンのカレントのステージを起点に「開く／分割で開く／左に開く／右に開く」、並んでいなければ「開く」1 つ（ブックを窓に出す）。開いても閉じない
@@ -27,6 +27,7 @@ import { OUTBOX_LETTER_WRITE_DIALOG } from "./dialogs"
 import { useInboxRows, useMailbox, useOutboxLetterWritable } from "./hooks"
 import { CheckAll, RemoveChecked, Row, RowsList } from "./InboxList"
 import {
+  checkedOnRows,
   FIRST_SHOWN,
   INBOX_ROWS,
   type InboxShown,
@@ -93,16 +94,17 @@ export function MailboxView({ className, onRead }: { className?: string; onRead?
   const participants = useParticipants()
   const workrooms = useWorkrooms()
   const birdOf = (m: Mail) => mailSenderBird(m, participants, workrooms)
-  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
+  const [checkedByUser, setCheckedByUser] = useState<ReadonlySet<string>>(new Set())
+  // ツアーが見せる間だけチェックした様子にする郵便（利用者のチェックとは別に持ち、範囲が移っても外れない）
+  const [checkedByTour, setCheckedByTour] = useState<string>()
   const [shown, setShown] = useState<InboxShown>(FIRST_SHOWN)
   const rows = useInboxRows(tab)
   // 使い方のツアー「郵便の読み方」のランドマーク（tour-refs.tsx）
   const tour = useMailTourRefs(
     rows,
     id => {
-      const only = new Set([id])
-      setChecked(only)
-      return () => setChecked(now => (now === only ? checked : now))
+      setCheckedByTour(id)
+      return () => setCheckedByTour(now => (now === id ? undefined : now))
     },
     id => setShown(now => shownBefore(id, now)),
   )
@@ -158,17 +160,6 @@ export function MailboxView({ className, onRead }: { className?: string; onRead?
     setReturned(undefined)
     setTab(next)
     setShown(FIRST_SHOWN)
-    setChecked(new Set())
-  }
-  const toggleCheck = (id: string) =>
-    setChecked(now => {
-      const next = new Set(now)
-      if (!next.delete(id)) next.add(id)
-      return next
-    })
-  const showFrom = (to: number) => {
-    setShown({ from: to })
-    setChecked(new Set())
   }
   // 今の範囲に出す郵便と、そのうち消せる物（消せない物はチェックできない）
   const shownRows = rows.slice(from, from + INBOX_ROWS)
@@ -177,8 +168,19 @@ export function MailboxView({ className, onRead }: { className?: string; onRead?
     {},
     shownRows.map(m => m.id),
   )
-  // チェックした郵便のうち、まだ今のタブにある物
-  const checkedRows = rows.filter(m => checked.has(m.id))
+  // チェックは見えている郵便にだけ付く: どう範囲が替わっても、行が動いても、出さなくなった郵便のチェックは外す
+  const kept = checkedOnRows(shownRows, checkedByUser)
+  if (kept !== checkedByUser) setCheckedByUser(kept)
+  const checked = checkedByTour === undefined ? kept : new Set([checkedByTour])
+  const setChecked = (next: ReadonlySet<string>) => {
+    setCheckedByTour(undefined)
+    setCheckedByUser(next)
+  }
+  const toggleCheck = (id: string) => {
+    const next = new Set(checked)
+    if (!next.delete(id)) next.add(id)
+    setChecked(next)
+  }
   const now = new Date()
   return (
     <section
@@ -224,7 +226,7 @@ export function MailboxView({ className, onRead }: { className?: string; onRead?
                 checked={checked}
                 onChange={setChecked}
               />
-              <RemoveChecked mails={checkedRows} onRemoved={() => setChecked(new Set())} />
+              <RemoveChecked mails={shownRows.filter(m => checked.has(m.id))} onRemoved={() => setChecked(new Set())} />
             </>
           )}
         </div>
@@ -254,7 +256,12 @@ export function MailboxView({ className, onRead }: { className?: string; onRead?
         </div>
         {!outbox && rows.length > INBOX_ROWS && (
           <div className={styles.range}>
-            <IconButton small label={t("Newer mail")} disabled={from === 0} onClick={() => showFrom(from - INBOX_ROWS)}>
+            <IconButton
+              small
+              label={t("Newer mail")}
+              disabled={from === 0}
+              onClick={() => setShown({ from: from - INBOX_ROWS })}
+            >
               {NEWER}
             </IconButton>
             <span>
@@ -268,7 +275,7 @@ export function MailboxView({ className, onRead }: { className?: string; onRead?
               small
               label={t("Older mail")}
               disabled={from + INBOX_ROWS >= rows.length}
-              onClick={() => showFrom(from + INBOX_ROWS)}
+              onClick={() => setShown({ from: from + INBOX_ROWS })}
             >
               {OLDER}
             </IconButton>
