@@ -5,8 +5,6 @@ package storage
 import (
 	"database/sql"
 	"fmt"
-	"os"
-	"path/filepath"
 	"time"
 )
 
@@ -445,10 +443,8 @@ func migrateTo(db *sql.DB, backups string, target int) error {
 
 // backupBeforeMigrate は、形 form のデータベースを、移し替える前の写しとして backups に写す（ファイル名に形の番号と時刻）
 func backupBeforeMigrate(db *sql.DB, backups string, form int) error {
-	if err := os.MkdirAll(backups, 0o700); err != nil {
-		return err
-	}
-	if err := vacuumInto(db, filepath.Join(backups, BackupName(BackupBeforeForm, time.Now(), form))); err != nil {
+	_, err := writeBackup(backups, BackupName(BackupBeforeForm, time.Now(), form), func(path string) error { return vacuumInto(db, path) })
+	if err != nil {
 		return fmt.Errorf("back up the data before changing its form: %w", err)
 	}
 	return nil
