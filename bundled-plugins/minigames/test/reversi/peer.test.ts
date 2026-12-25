@@ -11,6 +11,7 @@ import {
   GAME_RELAY_ACCEPT,
   GAME_RELAY_END,
   GAME_RELAY_MOVE,
+  GAME_RESTORED,
   GAME_RESUME,
   GAME_START,
   GAME_UNDELIVERED,
@@ -187,4 +188,21 @@ test("changed can be passed only by the user (refused if the AI passes it)", () 
   const ai = { ...(ctxOf() as object), actor: { kind: "ai", workroom: "w" } } as never
   expect(run(GAME_START, "none", { players, changed }, ai)?.declined).toBeTruthy()
   expect(game(run(GAME_START, "none", { players, changed })).changed).toEqual(changed)
+})
+
+test("an ended game whose changed settings are not restored does not start again and keeps the values to restore; once restored, it starts again", () => {
+  const changed = { pairedHost: "ph", from: { receiverPayloads: "not-accepted" }, to: { receiverPayloads: "accepted" } }
+  const withHost = [{ kind: "user" }, { kind: "user", hostId: "B" }]
+  const here = [{ kind: "user" }, { kind: "user" }]
+  const ended = game(run(GAME_END, game(run(GAME_START, "none", { players: withHost, changed })), {}))
+  expect(ended.changed).toEqual(changed)
+  for (const players of [here, withHost]) {
+    const again = run(GAME_START, ended, { players })
+    expect(again?.next).toBeUndefined()
+    expect(again?.declined).toContain("not put back yet")
+  }
+  const restored = game(run(GAME_RESTORED, ended, {}))
+  const again = game(run(GAME_START, restored, { players: here }))
+  expect(again.status).toBe("playing")
+  expect(again.changed).toBeUndefined()
 })

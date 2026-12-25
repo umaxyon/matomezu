@@ -3,6 +3,7 @@ package main
 // Grok Build のアプリ（デスクトップ版）のコマンド（matomezu grok desktop ...）。端末の Grok のコマンドは clients_grok.go
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,12 +11,14 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/umaxyon/matomezu/clients/agentio"
 	grokdesktop "github.com/umaxyon/matomezu/clients/grok/desktop"
 	grokprogram "github.com/umaxyon/matomezu/clients/grok/program"
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/home"
 	"github.com/umaxyon/matomezu/internal/mcp"
 )
 
@@ -319,21 +322,25 @@ func desktopContextUse(hook hookInput) (aiwire.ContextUse, bool) {
 
 // preCompact は、会話のコンパクトの前のフックで常駐に知らせ、参加を伝える文を書き留める（アプリにコンパクトのあとのフックは無い。文は次のツールのあとかターンの終わりに渡る）
 func (h desktopHooks) preCompact(in grokdesktop.Input) []byte {
-	h.hold(in.ConversationID, compacted(in.ConversationID, grokprogram.JoinedMax, h.api("api/ai/compacted")))
+	h.hold(in.ConversationID, compactStarting(in.ConversationID, grokprogram.JoinedMax, h.api("api/ai/compacted")))
 	return nil
 }
 
-// stop は、ターンの終わりのフックの答え。続けさせてよい終わりに、AI に渡していない文か、AI がする事が残っていれば、1 度だけターンを続けさせる
+// stop は、ターンの終わりのフックの答え。続けさせてよい終わりに、AI に渡していない文か、AI がする事が残っていれば、1 度だけターンを続けさせる。
+// 続けさせずに終わるなら、watch が会話のコンパクトを始めてよいと常駐に伝える
 func (h desktopHooks) stop(in grokdesktop.Input) []byte {
 	hook := h.input("Stop", in)
 	sendContextUse(hook, desktopContextUse, h.api("api/ai/context-use"))
-	if !in.Completed() || in.Kept() {
+	if !in.Completed() {
 		return nil
 	}
-	blockForHandoff(io.Discard, hook, h.api("api/ai/handoff-due"), func(_ io.Writer, reason string) { h.hold(in.ConversationID, reason) })
-	if text := h.take(in.ConversationID); text != "" {
-		return grokdesktop.KeepTurnGoing(text)
+	if !in.Kept() {
+		blockForHandoff(io.Discard, hook, h.api("api/ai/handoff-due"), func(_ io.Writer, reason string) { h.hold(in.ConversationID, reason) })
+		if text := h.take(in.ConversationID); text != "" {
+			return grokdesktop.KeepTurnGoing(text)
+		}
 	}
+	refreshReady(in.ConversationID, h.api(aiwire.RefreshReadyPath))
 	return nil
 }
 
@@ -388,7 +395,115 @@ func (grokDesktopWatchCmd) Run() error {
 		return nil
 	}
 	d := &wakingDeliverer{out: os.Stdout, most: grokdesktop.WatchMost}
-	return (&watchCmd{Session: session, Hand: d, Enough: d.enough}).Run()
+	home, _ := os.UserHomeDir()
+	daemon := grokdesktop.UserDaemon(home)
+	compacts := newDesktopCompacts(
+		func(ctx context.Context) error { return daemon.CanCompact(ctx, home, session) },
+		func(ctx context.Context) error {
+			return daemon.Compact(ctx, session, grokdesktop.DefaultCompactWaits)
+		},
+	)
+	return (&watchCmd{
+		Session: session, Hand: d, Enough: d.enough,
+		RefreshModes: compacts.modes, OnRefresh: compacts.handle, Relink: compacts.relink, Busy: compacts.runner.busy,
+	}).Run()
+}
+
+// desktopCanMost は、会話のコンパクトを頼めるかを調べる上限
+const desktopCanMost = 3 * time.Second
+
+// desktopCompacts は、watch が受けた会話のコンパクトの頼みを、アプリの裏の daemon に頼む
+type desktopCompacts struct {
+	can     func(ctx context.Context) error // できなければ、その理由
+	compact func(ctx context.Context) error
+	runner  *refreshRunner
+	relink  chan struct{} // できないと分かったとき、名乗りを下ろすためにつなぎ直す合図
+	refused atomic.Bool   // daemon が、会話のコンパクトの呼び出しを知らなかったか
+}
+
+func newDesktopCompacts(can func(context.Context) error, compact func(context.Context) error) *desktopCompacts {
+	c := &desktopCompacts{can: can, compact: compact, relink: make(chan struct{}, 1)}
+	c.runner = newRefreshRunner(c.do, logDesktopCompact)
+	// 待つ間に常駐が入れ替わることがあるので、結果は、そのとき立っている常駐に知らせる
+	c.runner.ack = func(_ *home.Server, session, mode, result string) {
+		tellRunning(func() bool { return postRefreshAck(runningServer(), session, mode, result) }, watchRetry)
+	}
+	c.runner.compacted = func(_ *home.Server, session string) {
+		tellRunning(func() bool { return postCompacted(runningServer(), session) }, watchRetry)
+	}
+	return c
+}
+
+// modes は、今できるリフレッシュリクエストのやり方
+func (c *desktopCompacts) modes() []string {
+	ctx, cancel := context.WithTimeout(context.Background(), desktopCanMost)
+	defer cancel()
+	if c.refused.Load() {
+		return nil
+	}
+	if err := c.can(ctx); err != nil {
+		if !errors.Is(err, grokdesktop.ErrNoCompact) {
+			logDesktopCompact("cannot ask to compact: " + err.Error())
+		}
+		return nil
+	}
+	return []string{aiwire.RefreshCompact}
+}
+
+// handle は、頼み req を裏で始める。常駐とのつなぎが切れても、daemon は要約を続けるので、待つのをやめない
+func (c *desktopCompacts) handle(ctx context.Context, s *home.Server, req aiwire.WatchRefresh) {
+	c.runner.handle(context.WithoutCancel(ctx), s, req)
+}
+
+func (c *desktopCompacts) do(ctx context.Context, req aiwire.WatchRefresh) refreshResult {
+	if req.Mode != aiwire.RefreshCompact {
+		return refreshFailed
+	}
+	err := c.compact(ctx)
+	if err == nil {
+		return refreshDone
+	}
+	logDesktopCompact("compact: " + err.Error())
+	if errors.Is(err, grokdesktop.ErrShortened) {
+		return refreshShortened
+	}
+	if grokdesktop.Unsupported(err) {
+		c.refused.Store(true)
+		select {
+		case c.relink <- struct{}{}:
+		default:
+		}
+	}
+	return refreshFailed
+}
+
+// tellRunningTries は、結果を常駐に知らせ直す回数の上限
+const tellRunningTries = 20
+
+// tellRunning は、tell で常駐に知らせる（届かなければ、間 again をおいて知らせ直す）
+func tellRunning(tell func() bool, again time.Duration) {
+	for range tellRunningTries {
+		if tell() {
+			return
+		}
+		time.Sleep(again)
+	}
+}
+
+const desktopCompactLogFile = "grok-desktop-refresh.log"
+
+// logDesktopCompact は、アプリの会話のコンパクトの失敗を、保管庫フォルダのログに残す（標準出力と標準エラーは AI が読むので、書かない）
+func logDesktopCompact(line string) {
+	h, err := openHome()
+	if err != nil {
+		return
+	}
+	f, err := os.OpenFile(filepath.Join(h.Dir, desktopCompactLogFile), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	fmt.Fprintf(f, "%s %s\n", time.Now().UTC().Format(time.RFC3339), line)
 }
 
 // wakingDeliverer は、決まり文を 1 行書いて会話を起こす。most 回目には、動かし直すよう書き添える（そのあと watch を終える）

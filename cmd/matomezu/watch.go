@@ -51,6 +51,12 @@ type watchCmd struct {
 	Refresh []string `kong:"-"`
 	// OnRefresh は、event: refresh で届いたリフレッシュリクエストを受け取る（非 nil なら呼ぶ）
 	OnRefresh func(ctx context.Context, s *home.Server, r aiwire.WatchRefresh) `kong:"-"`
+	// RefreshModes は、つなぐたびに Refresh を決め直す（nil なら Refresh のまま）
+	RefreshModes func() []string `kong:"-"`
+	// Relink は、受け取るたびに、今のつなぎを切ってつなぎ直す合図（nil なら無い）
+	Relink <-chan struct{} `kong:"-"`
+	// Busy は、受けたリフレッシュリクエストをまだしているか。その間は、Enough でも終えず、新しい本体にも入れ替わらない（nil なら見ない）
+	Busy func() bool `kong:"-"`
 	// Hand は、知らせの渡し方（AI ごとのコマンドが入れる。nil なら Deliver と、標準出力の書き方の旗で決める）
 	Hand deliverer `kong:"-"`
 	// Enough は、もう渡し終えたので終えるか（nil なら、見ずに続ける）
@@ -94,9 +100,15 @@ func (c *watchCmd) Run() error {
 	exe := startedExecutable()
 	for alive() {
 		if s := runningServer(); s != nil {
-			_ = watchOnce(s, c.query(), alive, d, c.onConnected, c.OnSessions, c.OnRefresh)
+			if c.RefreshModes != nil {
+				c.Refresh = c.RefreshModes()
+			}
+			_ = watchOnce(s, c.query(), alive, d, c.Relink, c.onConnected, c.OnSessions, c.OnRefresh)
 		}
 		time.Sleep(watchRetry)
+		if c.busy() {
+			continue
+		}
 		if target, ok := exe.replacedBy(installedExecutable(exe.path)); ok {
 			d.close()
 			restartWatch(target)
@@ -227,16 +239,18 @@ func (c *watchCmd) alive() func() bool {
 	ancestors := ancestorsAlive()
 	printing := len(deliverCommand(c.Deliver)) == 0
 	return func() bool {
-		if c.Enough != nil && c.Enough() {
+		if c.Enough != nil && c.Enough() && !c.busy() {
 			return false
 		}
 		return ancestors() && (c.Host == "" || process.Alive(c.Host)) && (!printing || stdoutRead())
 	}
 }
 
-// watchOnce は、常駐 s の起こす知らせ（問い合わせ query）につなぎ、切れるまで、届いた知らせを d で渡して、結果を常駐に返す。alive が false になったら終える。
+func (c *watchCmd) busy() bool { return c.Busy != nil && c.Busy() }
+
+// watchOnce は、常駐 s の起こす知らせ（問い合わせ query）につなぎ、切れるまで、届いた知らせを d で渡して、結果を常駐に返す。alive が false になったか、relink に合図が来たら終える。
 // つながったら、切れるまでの ctx で connected を呼ぶ（別の goroutine）。onSessions・onRefresh が非 nil なら event: sessions・event: refresh も渡す
-func watchOnce(s *home.Server, query string, alive func() bool, d deliverer, connected func(ctx context.Context, s *home.Server), onSessions func([]string), onRefresh func(ctx context.Context, s *home.Server, r aiwire.WatchRefresh)) error {
+func watchOnce(s *home.Server, query string, alive func() bool, d deliverer, relink <-chan struct{}, connected func(ctx context.Context, s *home.Server), onSessions func([]string), onRefresh func(ctx context.Context, s *home.Server, r aiwire.WatchRefresh)) error {
 	res, err := request(s, http.MethodGet, "api/ai/watch?"+query, nil, 0, nil)
 	if err != nil {
 		return err
@@ -248,6 +262,13 @@ func watchOnce(s *home.Server, query string, alive func() bool, d deliverer, con
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go connected(ctx, s)
+	go func() {
+		select {
+		case <-ctx.Done():
+		case <-relink:
+			res.Body.Close()
+		}
+	}()
 	var handleRefresh func(aiwire.WatchRefresh)
 	if onRefresh != nil {
 		handleRefresh = func(r aiwire.WatchRefresh) {
@@ -350,6 +371,9 @@ func readWatch(r io.Reader, still func() bool, on func(aiwire.WakeOut), onSessio
 			var w aiwire.WakeOut
 			if json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &w) == nil && w.Text != "" {
 				on(w)
+				if !still() {
+					return nil // 次の行を待たずに終える（終わる watch に流れた物は捨てられる）
+				}
 			}
 		case strings.HasPrefix(line, "data: ") && name == "sessions" && onSessions != nil:
 			var ws aiwire.WatchSessions
@@ -512,16 +536,9 @@ func (r *residentDeliverer) close() {
 	r.cmd = nil
 }
 
-// postRefreshAck は、watch で受けたリフレッシュの失敗を常駐へ返す。
-func postRefreshAck(s *home.Server, session, mode, result string) {
-	if s == nil || session == "" {
-		return
-	}
-	b, err := json.Marshal(aiwire.RefreshAck{Session: session, Mode: mode, Result: result})
-	if err != nil {
-		return
-	}
-	_, _, _, _ = send(s, http.MethodPost, aiwire.RefreshAckPath, b, nil)
+// postRefreshAck は、watch で受けたリフレッシュがうまくいかなかった事を常駐 s へ返し、届いたかを返す
+func postRefreshAck(s *home.Server, session, mode, result string) bool {
+	return session != "" && postTold(s, aiwire.RefreshAckPath, aiwire.RefreshAck{Session: session, Mode: mode, Result: result})
 }
 
 // 知らせの watch のコマンドが、動かした AI に向けて書く文

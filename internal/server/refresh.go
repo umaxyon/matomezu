@@ -193,6 +193,9 @@ const watchRefreshFailedText = noticeHead + "Your conversation could not be clea
 // watchCompactFailedText は、watch 側（サイドカー等）が会話のコンパクトに失敗したとき、会話へ 1 度だけ送る知らせの文
 const watchCompactFailedText = noticeHead + compactFailedText
 
+// watchCompactShortenedText は、頼んだ会話のコンパクトで、AI のプログラムが会話を要約できずに短く切り詰めたとき、会話へ 1 度だけ送る知らせの文
+const watchCompactShortenedText = noticeHead + "You asked for your conversation to be compacted, but your AI program could not summarize it and cut it short instead. Tell the user, in the user's language: the conversation could not be summarized, so the AI program cut it short, and some details may be missing. Read again what you need for your work before you go on."
+
 // compactingOnWatchLocked は、参加者 id の会話のコンパクトを、つながっている watch 側に頼んで済むのを待っているか（h.mu を持って呼ぶ）。
 // つなぎが切れたら待たない（済んだ事も失敗も、もう届かないことがある）
 func (h *Hub) compactingOnWatchLocked(id string) bool {
@@ -341,8 +344,8 @@ func (h *Hub) rollbackWatchRefresh(session, mode, text string) {
 	}
 }
 
-// AckWatchRefresh は、watch 側がリフレッシュに失敗した報告を受け、RefreshLent を消して元の会話へ失敗の知らせを 1 度だけ積む
-func (h *Hub) AckWatchRefresh(session, mode string) error {
+// AckWatchRefresh は、watch 側のリフレッシュがうまくいかなかった報告（result）を受け、RefreshLent を消して元の会話へその知らせを 1 度だけ積む
+func (h *Hub) AckWatchRefresh(session, mode, result string) error {
 	if session == "" {
 		return nil
 	}
@@ -355,6 +358,9 @@ func (h *Hub) AckWatchRefresh(session, mode string) error {
 		text := watchRefreshFailedText
 		if n.RefreshLent.Mode == aiwire.RefreshCompact {
 			text = watchCompactFailedText
+			if result == aiwire.RefreshShortened {
+				text = watchCompactShortenedText
+			}
 		}
 		n.RefreshLent = refreshLent{}
 		h.participantNotes[id] = n
