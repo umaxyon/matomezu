@@ -97,4 +97,6 @@ export const DE_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
     "Zeigt den Bildschirm auf brasilianischem Portugiesisch",
   "@matomezu/language-vi:Vietnamese": "Vietnamesisch",
   "@matomezu/language-vi:Shows the screen in Vietnamese": "Zeigt den Bildschirm auf Vietnamesisch",
+  "@matomezu/language-it:Italian": "Italienisch",
+  "@matomezu/language-it:Shows the screen in Italian": "Zeigt den Bildschirm auf Italienisch",
 }
