@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// 先にアプリで確かめた名前を案内し、確認が続くときだけ mcp.json の名前も案内する
+// 先にプラグイン名を含む名前を案内し、確認が続くときだけ mcp.json の名前も案内する
 func TestAllowText(t *testing.T) {
 	var servers struct{ McpServers map[string]any }
 	data, err := pluginFiles.ReadFile("plugin/mcp.json")
