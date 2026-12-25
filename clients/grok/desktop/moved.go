@@ -69,10 +69,13 @@ func sameFolder(folder string) string {
 // transcriptMost は、会話の記録を読む長さの上限（バイト）
 const transcriptMost = 8 << 20
 
+// appDir は、利用者のホームのフォルダ home の下の、アプリが会話の記録を書くフォルダ
+func appDir(home string) string { return filepath.Join(home, ".grok", "agent-host-daemon") }
+
 // Transcript は、会話 session の記録のファイル（まだ無ければ空）。アプリは記録を利用者のホームのフォルダ home の .grok の下に書くが、
 // フックの transcript_path は .cursor の下だけを探して作られるので、いつも空で来る
 func Transcript(home, session string) string {
-	files, _ := filepath.Glob(filepath.Join(home, ".grok", "agent-host-daemon", "projects", "*", "agent-transcripts", session, session+".jsonl"))
+	files, _ := filepath.Glob(filepath.Join(appDir(home), "projects", "*", "agent-transcripts", session, session+".jsonl"))
 	if len(files) != 1 {
 		return ""
 	}

@@ -287,10 +287,17 @@ func (h desktopHooks) postTool(in grokdesktop.Input) []byte {
 	session := in.ConversationID
 	h.carryByLinks(in)
 	if in.ParentOfTool(h.known) == "" {
-		sendContextUse(h.input("PostToolUse", in), grokContextUse, h.api("api/ai/context-use"))
+		sendContextUse(h.input("PostToolUse", in), desktopContextUse, h.api("api/ai/context-use"))
 		h.hold(session, h.watchDue(session, false))
 	}
 	return grokdesktop.Inject(h.take(session))
+}
+
+// desktopContextUse は、デスクトップ版の会話の記録から、今のコンテキストの量と上限を読む（grokdesktop の context.go）
+func desktopContextUse(hook hookInput) (aiwire.ContextUse, bool) {
+	home, _ := os.UserHomeDir()
+	u := grokdesktop.ReadContextUse(home, hook.SessionID)
+	return aiwire.ContextUse(u), u != agentio.NoContextUse
 }
 
 // preCompact は、会話のコンパクトの前のフックで常駐に知らせ、参加を伝える文を書き留める（アプリにコンパクトのあとのフックは無い。文は次のツールのあとかターンの終わりに渡る）
@@ -302,7 +309,7 @@ func (h desktopHooks) preCompact(in grokdesktop.Input) []byte {
 // stop は、ターンの終わりのフックの答え。続けさせてよい終わりに、AI に渡していない文か、AI がする事が残っていれば、1 度だけターンを続けさせる
 func (h desktopHooks) stop(in grokdesktop.Input) []byte {
 	hook := h.input("Stop", in)
-	sendContextUse(hook, grokContextUse, h.api("api/ai/context-use"))
+	sendContextUse(hook, desktopContextUse, h.api("api/ai/context-use"))
 	if !in.Completed() || in.Kept() {
 		return nil
 	}
