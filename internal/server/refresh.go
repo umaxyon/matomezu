@@ -495,10 +495,7 @@ func (h *Hub) askHandoffAheadHeld(envelopes []hostEnvelope, messages []engine.Ho
 			continue
 		}
 		if line, ok := ask(self); ok {
-			if notice == "" {
-				return line
-			}
-			return notice + " " + line
+			return addNoticeLine(notice, line)
 		}
 		break
 	}

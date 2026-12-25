@@ -284,6 +284,16 @@ func TestHandoffIsAskedRightAfterTheWorkChanges(t *testing.T) {
 	start(a, "a1")
 	if got := start(a, "a2"); strings.Count(got, asked) != 1 || !strings.Contains(got, "refresh-request") {
 		t.Fatalf("the notice of the AI that changed its work = %s", got)
+	} else {
+		// 重なった知らせは、どれも頭を行の頭に置く
+		var done struct{ Notice string }
+		if err := json.Unmarshal([]byte(got), &done); err != nil {
+			t.Fatal(err)
+		}
+		heads := strings.Count(done.Notice, "matomezu (from plugin ")
+		if atHead := strings.Count("\n"+done.Notice, "\nmatomezu (from plugin "); heads < 2 || atHead != heads {
+			t.Fatalf("%d of %d notices start a line: %q", atHead, heads, done.Notice)
+		}
 	}
 	// 会話を空にできると名乗っていない参加者には渡さない（ターンの終わりのフックも頼まない）
 	start(b, "b1")
