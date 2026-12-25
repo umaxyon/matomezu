@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -399,14 +398,14 @@ func (grokDesktopWatchCmd) Run() error {
 	home, _ := os.UserHomeDir()
 	daemon := grokdesktop.UserDaemon(home)
 	compacts := newDesktopCompacts(
-		func(ctx context.Context) bool { return daemon.CanCompact(ctx, home, session) },
+		func(ctx context.Context) error { return daemon.CanCompact(ctx, home, session) },
 		func(ctx context.Context) error {
 			return daemon.Compact(ctx, session, grokdesktop.DefaultCompactWaits)
 		},
 	)
 	return (&watchCmd{
 		Session: session, Hand: d, Enough: d.enough,
-		RefreshNow: compacts.modes, OnRefresh: compacts.handle, Relink: compacts.relink, Busy: compacts.runner.busy,
+		RefreshModes: compacts.modes, OnRefresh: compacts.handle, Relink: compacts.relink, Busy: compacts.runner.busy,
 	}).Run()
 }
 
@@ -415,28 +414,22 @@ const desktopCanMost = 3 * time.Second
 
 // desktopCompacts は、watch が受けた会話のコンパクトの頼みを、アプリの裏の daemon に頼む
 type desktopCompacts struct {
-	can     func(ctx context.Context) bool
+	can     func(ctx context.Context) error // できなければ、その理由
 	compact func(ctx context.Context) error
 	runner  *refreshRunner
 	relink  chan struct{} // できないと分かったとき、名乗りを下ろすためにつなぎ直す合図
 	refused atomic.Bool   // daemon が、会話のコンパクトの呼び出しを知らなかったか
 }
 
-func newDesktopCompacts(can func(context.Context) bool, compact func(context.Context) error) *desktopCompacts {
+func newDesktopCompacts(can func(context.Context) error, compact func(context.Context) error) *desktopCompacts {
 	c := &desktopCompacts{can: can, compact: compact, relink: make(chan struct{}, 1)}
 	c.runner = newRefreshRunner(c.do, logDesktopCompact)
 	// 待つ間に常駐が入れ替わることがあるので、結果は、そのとき立っている常駐に知らせる
 	c.runner.ack = func(_ *home.Server, session, mode, result string) {
-		tellRunning(func(s *home.Server) int {
-			status := sendRefreshAck(s, session, mode, result)
-			if status == http.StatusBadRequest && result != aiwire.WakeFailed {
-				status = sendRefreshAck(s, session, mode, aiwire.WakeFailed) // shortened を知らない古い常駐
-			}
-			return status
-		})
+		tellRunning(func() bool { return postRefreshAck(runningServer(), session, mode, result) }, watchRetry)
 	}
 	c.runner.compacted = func(_ *home.Server, session string) {
-		tellRunning(func(s *home.Server) int { return sendCompacted(s, session) })
+		tellRunning(func() bool { return postCompacted(runningServer(), session) }, watchRetry)
 	}
 	return c
 }
@@ -445,7 +438,13 @@ func newDesktopCompacts(can func(context.Context) bool, compact func(context.Con
 func (c *desktopCompacts) modes() []string {
 	ctx, cancel := context.WithTimeout(context.Background(), desktopCanMost)
 	defer cancel()
-	if c.refused.Load() || !c.can(ctx) {
+	if c.refused.Load() {
+		return nil
+	}
+	if err := c.can(ctx); err != nil {
+		if !errors.Is(err, grokdesktop.ErrNoCompact) {
+			logDesktopCompact("cannot ask to compact: " + err.Error())
+		}
 		return nil
 	}
 	return []string{aiwire.RefreshCompact}
@@ -478,16 +477,16 @@ func (c *desktopCompacts) do(ctx context.Context, req aiwire.WatchRefresh) refre
 	return refreshFailed
 }
 
-// tellRunningTries は、結果を常駐に知らせ直す回数の上限（間は watchRetry）
+// tellRunningTries は、結果を常駐に知らせ直す回数の上限
 const tellRunningTries = 20
 
-// tellRunning は、立っている常駐に tell で知らせる（届かなければ、間をおいて知らせ直す）
-func tellRunning(tell func(s *home.Server) int) {
+// tellRunning は、tell で常駐に知らせる（届かなければ、間 again をおいて知らせ直す）
+func tellRunning(tell func() bool, again time.Duration) {
 	for range tellRunningTries {
-		if s := runningServer(); s != nil && tell(s) != 0 {
+		if tell() {
 			return
 		}
-		time.Sleep(watchRetry)
+		time.Sleep(again)
 	}
 }
 

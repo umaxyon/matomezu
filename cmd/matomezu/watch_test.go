@@ -241,6 +241,26 @@ func TestReadWatchDeliversSessionsAndQuery(t *testing.T) {
 	}
 }
 
+// 知らせを渡して続けなくてよくなったら、次の行を読まずに終える（あとに続く頼みを、受けたまま捨てない）
+func TestReadWatchEndsRightAfterTheLastWake(t *testing.T) {
+	in := strings.NewReader("event: wake\ndata: {\"text\":\"hi\"}\n\n")
+	more, w := io.Pipe()
+	defer w.Close()
+	done := false
+	ended := make(chan error, 1)
+	go func() {
+		ended <- readWatch(io.MultiReader(in, more), func() bool { return !done }, func(aiwire.WakeOut) { done = true }, nil, nil)
+	}()
+	select {
+	case err := <-ended:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("waits for the next line")
+	}
+}
+
 // fixedDeliverer は、いつも同じ結果を答える渡し方
 type fixedDeliverer string
 

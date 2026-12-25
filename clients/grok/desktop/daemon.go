@@ -58,13 +58,16 @@ func UserDaemon(home string) Daemon {
 	return newDaemon(func(ctx context.Context) (net.Conn, error) { return dialDaemon(ctx, appDir(home)) })
 }
 
-// CanCompact は、会話 session のコンパクトを頼めるか（確かめた OS と版のアプリで、daemon が会話を答えるときだけ）
-func (d Daemon) CanCompact(ctx context.Context, home, session string) bool {
-	if !compactOS[runtime.GOOS] || !compactVersion(daemonVersion(home)) {
-		return false
+// ErrNoCompact は、外から頼む会話のコンパクトを確かめていない OS か版のアプリである事
+var ErrNoCompact = errors.New("this app is not known to take a request to compact")
+
+// CanCompact は、会話 session のコンパクトを頼めなければ、その理由を返す（頼めるのは、確かめた OS と版のアプリで、daemon が会話を答えるときだけ）
+func (d Daemon) CanCompact(ctx context.Context, home, session string) error {
+	if !compactOS[runtime.GOOS] || !canCompactVersion(daemonVersion(home)) {
+		return ErrNoCompact
 	}
 	_, err := d.session(ctx, session)
-	return err == nil
+	return err
 }
 
 // daemonVersion は、動いている daemon のアプリの版（読めなければ空）
@@ -79,8 +82,8 @@ func daemonVersion(home string) string {
 	return info.Version
 }
 
-// compactVersion は、版 version が compactSince 以上か（読めない形なら偽）
-func compactVersion(version string) bool {
+// canCompactVersion は、版 version が compactSince 以上か（読めない形なら偽）
+func canCompactVersion(version string) bool {
 	parts := strings.Split(version, ".")
 	if len(parts) != len(compactSince) {
 		return false

@@ -36,7 +36,7 @@ func (h *Hub) CompactedText(session string, limit int) (string, error) {
 }
 
 // aiCompacted は、AI のプログラムの部品が、セッションの会話がコンパクトされたと知らせる（{"sessionId", "joinedMax", "phase"}。phase は、これから始まるなら aiwire.CompactStarting、済んだあとなら無い）。
-// そのセッションに部品へ渡した会話のコンパクトの頼みがあれば済んだと見て（RefreshCompacted）、会話に渡し直す文を返す（{"text"}。無ければ空）
+// そのセッションに部品へ渡した会話のコンパクトの頼みがあれば、済んだあとの知らせで済んだと見て（RefreshCompacted）、会話に渡し直す文を返す（{"text"}。無ければ空）
 func (o Options) aiCompacted(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		SessionID string `json:"sessionId"`
@@ -46,9 +46,11 @@ func (o Options) aiCompacted(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	if err := o.Hub.RefreshCompacted(req.SessionID, req.Phase == aiwire.CompactStarting); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
+	if req.Phase != aiwire.CompactStarting {
+		if err := o.Hub.RefreshCompacted(req.SessionID); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
 	}
 	text, err := o.Hub.CompactedText(req.SessionID, req.JoinedMax)
 	if err != nil {

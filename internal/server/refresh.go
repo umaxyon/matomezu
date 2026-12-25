@@ -163,9 +163,8 @@ func (h *Hub) RefreshStarted(session, prompt string) error {
 }
 
 // RefreshCompacted は、会話のセッション session の会話がコンパクトされたと部品が知らせたとき、その参加者に部品へ渡した会話のコンパクトの頼みがあれば、済んだと見て消す
-// （頼んだ物も、AI のプログラムが自分でした物も、部品は同じに知らせる）。これから始まる知らせ（starting）では、
-// まだ済んだと見ない（済んだ事と失敗は、頼みを受けた watch が知らせる。常駐とのつなぎが切れている間に始まることもある）
-func (h *Hub) RefreshCompacted(session string, starting bool) error {
+// （頼んだ物も、AI のプログラムが自分でした物も、部品は同じに知らせる）
+func (h *Hub) RefreshCompacted(session string) error {
 	id := h.joinedOfSession(session)
 	if id == "" {
 		return nil
@@ -173,7 +172,7 @@ func (h *Hub) RefreshCompacted(session string, starting bool) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	n := h.participantNotes[id]
-	if n.RefreshLent.Mode != aiwire.RefreshCompact || starting {
+	if n.RefreshLent.Mode != aiwire.RefreshCompact {
 		return nil
 	}
 	n.RefreshLent = refreshLent{}

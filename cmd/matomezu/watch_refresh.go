@@ -32,7 +32,13 @@ type refreshRunner struct {
 }
 
 func newRefreshRunner(do func(ctx context.Context, req aiwire.WatchRefresh) refreshResult, log func(line string)) *refreshRunner {
-	return &refreshRunner{do: do, log: log, ack: postRefreshAck, compacted: postCompacted, inFlight: map[string]bool{}}
+	return &refreshRunner{
+		do:        do,
+		log:       log,
+		ack:       func(s *home.Server, session, mode, result string) { postRefreshAck(s, session, mode, result) },
+		compacted: func(s *home.Server, session string) { postCompacted(s, session) },
+		inFlight:  map[string]bool{},
+	}
 }
 
 // handle は、頼み req を裏で始める。同じ会話の頼みをまだしていれば、始めずに失敗と知らせる（黙って捨てると、常駐が済むのを待ち続ける）
@@ -80,22 +86,24 @@ func (r *refreshRunner) runOne(ctx context.Context, s *home.Server, req aiwire.W
 	}
 }
 
-// postCompacted は、会話のセッション session のコンパクトが済んだと常駐 s に知らせる
-func postCompacted(s *home.Server, session string) { sendCompacted(s, session) }
+// postCompacted は、会話のセッション session のコンパクトが済んだと常駐 s に知らせ、届いたかを返す
+func postCompacted(s *home.Server, session string) bool {
+	return session != "" && postTold(s, "api/ai/compacted", map[string]string{"sessionId": session})
+}
 
-// sendCompacted は、postCompacted と同じ知らせをして、答えの HTTP の状態を返す（届かなければ 0）
-func sendCompacted(s *home.Server, session string) int {
-	if s == nil || session == "" {
-		return 0
+// postTold は、watch 側がした事 told を常駐 s の path に送り、届いたか（常駐が答えたか。断られても届いている）を返す
+func postTold(s *home.Server, path string, told any) bool {
+	if s == nil {
+		return false
 	}
-	b, err := json.Marshal(map[string]string{"sessionId": session})
+	b, err := json.Marshal(told)
 	if err != nil {
-		return 0
+		return false
 	}
-	res, err := request(s, http.MethodPost, "api/ai/compacted", b, 10*time.Second, nil)
+	res, err := request(s, http.MethodPost, path, b, 10*time.Second, nil)
 	if err != nil {
-		return 0
+		return false
 	}
 	res.Body.Close()
-	return res.StatusCode
+	return true
 }
