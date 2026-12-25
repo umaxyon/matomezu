@@ -189,6 +189,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     instance: () => instance,
     show: () => show(),
     visitor: () => role === "visitor",
+    formStale: () => formStale,
   })
   const { settle, pump, tellAIEditTickets, tellLog, logLine } = queue
   const watch = createLinkWatch({

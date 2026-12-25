@@ -247,6 +247,10 @@ test("つなぎ直した常駐がデータの形も違えば、確かめられ�
   // アーカイブのインポートとバックアップのリストアも、同じに断る
   await expect(s.host.importArchive(new Blob([new Uint8Array([1])]), {}, false)).rejects.toMatchObject({ code: "E448" })
   await expect(s.host.restoreBackup("b1")).rejects.toMatchObject({ code: "E444" })
+  // AI の変更を見た知らせも、常駐の AI 編集チケットを書き換えるので送らない
+  s.host.reportAIEditTicket({ act: "a1", places: ["p1"], outcome: "seen" })
+  await flush()
+  expect(s.tickets()).toEqual([])
 })
 
 test("つなぎ直した常駐のデータがリストアされていれば、データの形が違うときと同じく、確かめられていないアクションを送らずに捨て、リストアされたと知らせる", async () => {

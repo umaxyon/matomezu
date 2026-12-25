@@ -33,9 +33,11 @@ export interface SendQueueDeps {
   instance: () => MatomezuInstance | null
   show: () => void // 確かめた状態の上に、まだ確かめられていないアクションを出す
   visitor: () => boolean // ビジターの窓か（常駐の、利用者の窓だけの口〈AI 編集チケット・ログ〉には送らない）
+  formStale: () => boolean // データの形が違う常駐につながったか（読み込み直すまで、AI 編集チケットを変える知らせを送らない）
 }
 
-export function createSendQueue({ net, client, online, onlineWithin, link, instance, show, visitor }: SendQueueDeps) {
+export function createSendQueue(deps: SendQueueDeps) {
+  const { net, client, online, onlineWithin, link, instance, show, visitor, formStale } = deps
   let pending: Pending[] = []
   let sending = false // 送っている途中か（1 つずつ順に送る）
   let retry: (() => void) | null = null // 送り直しの待ち（取り消す関数）
@@ -44,7 +46,7 @@ export function createSendQueue({ net, client, online, onlineWithin, link, insta
   let aiEditTickets: AIEditTicketOutcome[] = [] // 常駐にまだ送っていない、AI の変更を見た・見られる前に消えたこと
   // 溜めた物を 1 つずつ常駐に送る。送れなかった・常駐が 5xx を返したら戻して、次に送るときに送る（4xx なら捨てる。一度きりの出来事なので、送れないまま捨てない）
   const tellAIEditTickets = async () => {
-    while (online() && client() && !visitor() && aiEditTickets.length > 0) {
+    while (online() && client() && !visitor() && !formStale() && aiEditTickets.length > 0) {
       const [next, ...rest] = aiEditTickets as [AIEditTicketOutcome, ...AIEditTicketOutcome[]]
       aiEditTickets = rest
       const res = await net
