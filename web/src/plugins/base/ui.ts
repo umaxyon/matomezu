@@ -191,6 +191,7 @@ export {
   type BookmarkTone,
   defineBookmarks,
   LETTER_ICON,
+  useBookmarksAtEdge,
   useShowBookmarks,
 } from "./bookmarks/ui"
 export { CalloutsView } from "./callouts/ui"

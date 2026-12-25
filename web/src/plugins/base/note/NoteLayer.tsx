@@ -55,7 +55,7 @@ const TAIL_H = 16
 
 export function NoteLayer() {
   const notes = useAnnotationsOf(NOTE.id)
-  const records = useAnnotatedRecordsHere()
+  const records = useAnnotatedRecordsHere(NOTE.id)
   const books = useAnchoredBooks()
   return (
     <>
