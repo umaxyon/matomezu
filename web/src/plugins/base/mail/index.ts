@@ -56,7 +56,7 @@ export {
   MAILBOX_SCREEN_CLOSE,
   MAILBOX_SCREEN_EXPAND,
 } from "./screen"
-export { type MAIL_BIRD_VISIT, MAIL_STATES, type MAILBOX_PICKED, type MAILBOX_TAB } from "./states"
+export { type MAIL_BIRD_VISIT, MAIL_STATES, type MAILBOX_PICKED, type MAILBOX_REVEAL, type MAILBOX_TAB } from "./states"
 export {
   INBOX_AI_TAB_LANDMARK,
   INBOX_LIST_LANDMARK,
