@@ -16,7 +16,7 @@ import (
 // inside は、フォルダ dir の外を指す import を error にする。書かれたパスで分かる物は、ファイルに触る前に断る
 // （Windows の共有のパスは、触るだけで相手のホストにつなぐ）。シンボリックリンクと、変数の入った import（esbuild が OnResolve に渡さない）は、中身を読む前に行き先で断る
 func inside(dir string) api.Plugin {
-	root, rootErr := filepath.EvalSymlinks(dir) // esbuild が渡すパスは、シンボリックリンクを辿ったあとの物
+	root, rootErr := filepath.EvalSymlinks(dir)
 	return api.Plugin{
 		Name: "matomezu-inside",
 		Setup: func(pb api.PluginBuild) {
@@ -27,7 +27,12 @@ func inside(dir string) api.Plugin {
 				if rootErr != nil {
 					return api.OnResolveResult{}, rootErr
 				}
-				from, err := filepath.Rel(root, a.ResolveDir)
+				// 比べる両側を同じ関数に通す（Windows では、短い名前（ABCDEF~1）も長い名前に直る。esbuild は直さない）
+				at, err := filepath.EvalSymlinks(a.ResolveDir)
+				if err != nil {
+					return api.OnResolveResult{}, err
+				}
+				from, err := filepath.Rel(root, at)
 				if err != nil || !staysInside(filepath.ToSlash(from), a.Path) {
 					return api.OnResolveResult{}, outsideImport(a.Path)
 				}

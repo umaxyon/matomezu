@@ -3,6 +3,7 @@ package plugin
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -140,5 +141,22 @@ func TestTypeOnlyImportsMayLeaveTheFolder(t *testing.T) {
 	_, dir := outsideProject(t, map[string]string{"index.ts": `import type { S } from "../types"; const s: S = 1; export default { s }`})
 	if _, err := Build(dir, modules); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestShowsOnlySomeOfManyErrors(t *testing.T) {
+	files := map[string]string{"index.ts": `const n = "x"; export default { s: () => require("../plugin/../many/" + n) }`}
+	outside, dir := outsideProject(t, files)
+	if err := os.Mkdir(filepath.Join(outside, "many"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 3 * maxErrors {
+		if err := os.WriteFile(filepath.Join(outside, "many", strconv.Itoa(i)+".json"), []byte("{}"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err := Build(dir, modules)
+	if err == nil || strings.Count(err.Error(), outsideText) != maxErrors {
+		t.Fatalf("err = %v", err)
 	}
 }
