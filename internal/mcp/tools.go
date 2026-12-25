@@ -604,7 +604,7 @@ func searchWords(query any) []string {
 func search(c *conn, args map[string]any) (string, bool) {
 	words := searchWords(args["query"])
 	if len(words) == 0 || len(words) > searchWordsMax {
-		return fmt.Sprintf("query takes 1 to %d words (a string is split at spaces; give a list to keep a phrase as one word)", searchWordsMax), false
+		return fmt.Sprintf("bad-args: query takes 1 to %d words (a string is split at spaces; give a list to keep a phrase as one word)", searchWordsMax), false
 	}
 	return reading(func(api caller, args map[string]any) (json.RawMessage, error) {
 		return searchTool(api, words, args)
