@@ -312,6 +312,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:question-mail-actions",
       "@matomezu/base:wait-nudge-actions",
       "@matomezu/project-glossary:term-proposal-mail-actions",
+      "@matomezu/model-trial:trial-request-mail-actions",
       "@matomezu/tour:tour-mail-actions",
       "@matomezu/workflow:received-actions",
       "@matomezu/workflow:failure-actions",
@@ -321,6 +322,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:question-mail-mark",
       "@matomezu/base:close-request-mark",
       "@matomezu/project-glossary:term-proposal-mail-mark",
+      "@matomezu/model-trial:trial-request-mail-mark",
     ],
     "@matomezu/base:bookmarks": [
       "@matomezu/base:permission-bookmarks",

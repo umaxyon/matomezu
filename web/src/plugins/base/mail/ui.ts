@@ -73,6 +73,7 @@ export const PROPOSAL_MARK = defineMailMark({
 
 export { useMailboxScreen, useMailboxUnread, useOutboxLetterWritable } from "./hooks"
 export { MailboxView } from "./MailboxView"
+export { MailDetails } from "./MailDetails"
 export { MailMarkLabel, type MailMarkTone, MailStateMark } from "./MailMark"
 export { MailNotice } from "./MailNotice"
 export { MAILBOX_SCREEN_VIEW } from "./screen-ui"

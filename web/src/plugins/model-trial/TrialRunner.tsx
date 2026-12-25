@@ -15,17 +15,19 @@ import {
 } from "../../plugin-api/ui"
 import { NO_CONTEXT_USE, NO_EFFORT, NO_MODEL, NO_OCCUPANT } from "../base"
 import { useRecordAnnotationsOf, useWindowOnlyWrites, useWorkroomRows } from "../base/ui"
+import { Arrived } from "./Arrived"
 import type { ArgsOfTrialEnd } from "./actions"
 import { refusalsOf } from "./grade"
+import { useEverySecond } from "./hooks"
 import { kit } from "./kit"
 import { type NextMove, nextMove, openSheetsOf, type TrialSight } from "./next-move"
+import { ARRIVED } from "./request"
 import { isShown, NOTHING_RUN, RUNNING } from "./running"
 import {
   answerSteps,
   cleanupSteps,
   leftoverSteps,
   moveSteps,
-  prepareSteps,
   READ_BY_STEPS,
   reportSteps,
   roomRecordsOf,
@@ -35,7 +37,6 @@ import {
 import { PROJECT, TICKET, TRIAL, type Trial } from "./trial"
 import { receivedOf } from "./workflow-part"
 
-const CHECK_MS = 1000 // 様子を見直す間隔
 const RETRY_MS = 10_000 // 同じ手をもう 1 度行うまでの間
 const TRIES_MAX = 3 // 同じ手を行う回数（超えたら、試験を続けられない）
 const UNTENDED_MS = 15_000 // 進める窓が居ないまま待つ時間（窓のつなぎ直しでは終えない）
@@ -46,6 +47,7 @@ export function TrialRunner() {
   const running = usePluginState(kit, RUNNING)
   const trials = useRecords(TRIAL.id, { where: [] })
   const projects = useRecords(PROJECT, { where: [] })
+  const arrived = useRecords(ARRIVED.id, { where: [] })
   // 試験ごとの最後に行った手と、試験とプロジェクトごとの片付けた回数。常駐が断って戻り、ウィジェットを作り直しても、数え続ける
   const tries = useRef(new Map<string, Tried>())
   const cleanUps = useRef<CleanUps>(new Map())
@@ -60,6 +62,9 @@ export function TrialRunner() {
           <Untended key={trial.id} trial={trial} cleanUps={cleanUps.current} />
         ),
       )}
+      {arrived.map(a => (
+        <Arrived key={a.id} arrived={a} />
+      ))}
       {projects
         .filter(p => p.trial && !trials.some(t => t.project === p.id))
         .map(p => (
@@ -67,21 +72,6 @@ export function TrialRunner() {
         ))}
     </>
   )
-}
-
-// 試験を始める: 用意をまとめて行い、この窓が進める試験にする（断られたら、何も作らない）
-export function useStartTrial(): (
-  given: Parameters<typeof prepareSteps>[0],
-) => ReturnType<ReturnType<typeof useActions>["runBulk"]> {
-  const { runBulk } = useActions()
-  const updateRunning = useUpdatePluginState(kit, RUNNING)
-  return given => {
-    const done = runBulk(prepareSteps(given))
-    const started = done.ok ? (done.results.at(-1) as { trial?: string } | undefined)?.trial : undefined
-    if (started !== undefined)
-      updateRunning(now => ({ trials: [...(now === NO_STATE ? [] : now.trials), started], unscored: [] }))
-    return done
-  }
 }
 
 type Interrupted = ArgsOfTrialEnd["interrupted"]
@@ -121,7 +111,9 @@ function useEndUnscored(trial: Trial): ReturnType<typeof useEndTrial> {
   const noting = (end: (interrupted?: Interrupted) => boolean) => (interrupted?: Interrupted) => {
     const ended = end(interrupted)
     if (ended && isShown(interrupted)) {
-      const unscored = { trial: trial.id, name: name.current, project: trial.workflow?.project, interrupted }
+      // 届いた試験のプロジェクトは頼んだホストの物なので、試験会場に出す
+      const project = trial.origin?.kind === "arrived" ? undefined : trial.workflow?.project
+      const unscored = { trial: trial.id, name: name.current, project, interrupted }
       updateRunning(now => {
         const kept = now === NO_STATE ? NOTHING_RUN : now
         return { ...kept, unscored: [...kept.unscored.filter(u => u.trial !== trial.id), unscored] }
@@ -137,18 +129,6 @@ const useOccupantOf = (trial: Trial) =>
   useWorkroomRows().find(
     r => r.room.id === trial.workroom && r.participant !== NO_OCCUPANT && r.participant.id === trial.participant,
   )
-
-// 決まった間隔で、最後に描いたときの check を行う
-function useEverySecond(check: () => void) {
-  const last = useRef(check)
-  useEffect(() => {
-    last.current = check
-  })
-  useEffect(() => {
-    const timer = setInterval(() => last.current(), CHECK_MS)
-    return () => clearInterval(timer)
-  }, [])
-}
 
 // 片付ける窓の居ない物を、時間 UNTENDED_MS（と、窓どうしで重ならないための少しの差）が過ぎるごとに片付ける。kept の間は待つ
 type CleanUps = Map<string, number> // 試験かプロジェクトの id → 片付けた回数

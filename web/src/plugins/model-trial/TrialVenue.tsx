@@ -5,9 +5,11 @@ import { type DialogProps, useMessages, useRecords } from "../../plugin-api/ui"
 import { Dialog, useWorkroomRows } from "../base/ui"
 import { kit } from "./kit"
 import { NONE_OPEN, ResultTable } from "./ResultTable"
+import { RESULT } from "./results"
+import { TrialAllows } from "./TrialAllows"
 import { ChosenAi, Footer, RunningFooter, StartFooter, UnscoredTrials } from "./TrialParts"
 import styles from "./TrialVenue.module.css"
-import { RESULT, TRIAL } from "./trial"
+import { TRIAL } from "./trial"
 import { candidatesOf, chosenOf, isResultOfTrial, NOBODY, resultRowsOf, resultWithRunOf } from "./venue"
 
 export function TrialVenueDialog({ onClose }: DialogProps) {
@@ -56,6 +58,7 @@ export function TrialVenueDialog({ onClose }: DialogProps) {
           <p className={styles.hint}>{t("Press a row to see why it was refused, and its other runs")}</p>
         </>
       )}
+      <TrialAllows />
       <UnscoredTrials project={undefined} />
       {chosen === NOBODY ? (
         <Footer
@@ -72,8 +75,6 @@ export function TrialVenueDialog({ onClose }: DialogProps) {
           text={t(
             "It takes about 1 to 3 minutes, longer if the AI gets stuck, and uses the usage limit of this AI. The screen answers questions and gives the OK in your place. When it ends, this AI is asked to clear its conversation. Keep this window open.",
           )}
-          projectName={t("Model trial")}
-          ticketName={t("Add up the numbers (model trial)")}
           onClose={onClose}
         />
       )}

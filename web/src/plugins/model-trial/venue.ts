@@ -1,7 +1,8 @@
 // 試験会場が見せる物を決める純粋な関数: 試験を受けられる AI・始められない訳・結果の表の並び
 import { aiProgramOf, NO_EFFORT, NO_MODEL, NO_OCCUPANT, type WorkroomRow } from "../base"
 import { scoreOf } from "./grade"
-import type { Trial, TrialResult, TrialRun } from "./trial"
+import type { TrialResult } from "./results"
+import type { Trial, TrialRun } from "./trial"
 
 // 参加している AI 1 つ（ワークルームの行のうち、参加者とモデルが分かる物）
 export interface Candidate {

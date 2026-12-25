@@ -203,9 +203,30 @@ export function triedIn(record: unknown): Pick<TriedWorkflow, "text" | "scenes">
   }
 }
 
+// 文 text の UTF-8 のバイト（ホストのエンジンに TextEncoder は無い。対にならないサロゲートは、TextEncoder と同じに U+FFFD とする）
+function* utf8Of(text: string): Generator<number> {
+  for (const char of text) {
+    const point = char.codePointAt(0) ?? 0
+    const c = point >= 0xd800 && point < 0xe000 ? 0xfffd : point
+    if (c < 0x80) yield c
+    else {
+      if (c < 0x800) yield 0xc0 | (c >> 6)
+      else {
+        if (c < 0x10000) yield 0xe0 | (c >> 12)
+        else {
+          yield 0xf0 | (c >> 18)
+          yield 0x80 | ((c >> 12) & 0x3f)
+        }
+        yield 0x80 | ((c >> 6) & 0x3f)
+      }
+      yield 0x80 | (c & 0x3f)
+    }
+  }
+}
+
 // 文 text を見分ける短い値（FNV-1a。同じ文かを比べるだけに使う）
 function digestOf(text: string): string {
   let hash = 0xcbf29ce484222325n
-  for (const byte of new TextEncoder().encode(text)) hash = BigInt.asUintN(64, (hash ^ BigInt(byte)) * 0x100000001b3n)
+  for (const byte of utf8Of(text)) hash = BigInt.asUintN(64, (hash ^ BigInt(byte)) * 0x100000001b3n)
   return hash.toString(16)
 }
