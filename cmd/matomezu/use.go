@@ -303,8 +303,9 @@ func ensureCounterpart(u *home.Counterpart) (*home.Server, error) {
 		deadline := time.Now().Add(startWait)
 		name, args, dir := counterpartCommand(*u, "start")
 		if _, err := commandOutput(dir, name, args...); err != nil {
+			// 時間いっぱい待った後の失敗は、起動の途中のこともあるので、起動できなかったとは言わずに訳を添える
 			if time.Now().After(deadline) {
-				return nil, stillStarting(&home.Home{Dir: u.Vault})
+				return nil, fmt.Errorf("the server of %s has not answered yet: %w", counterpartName(*u), err)
 			}
 			return nil, fmt.Errorf("the server of %s could not be started: %w", counterpartName(*u), err)
 		}
