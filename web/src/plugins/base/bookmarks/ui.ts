@@ -30,7 +30,7 @@ export const defineBookmarks = <const Id extends string>(def: {
     view: def.view,
   })
 
-export { type Bookmark, useShowBookmarks } from "./BookmarkHost"
+export { type Bookmark, useBookmarksAtEdge, useShowBookmarks } from "./BookmarkHost"
 export { LETTER_ICON } from "./letter-icon"
 export { BOOKMARKS, type BookmarksProps } from "./slots"
 export type { BookmarkTone } from "./tones"

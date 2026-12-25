@@ -44,6 +44,11 @@ test("書き出した HTML は、外を読まずに開け、ページタブで�
   await expect(viewer.locator(".mz-tab:not([hidden])")).toContainText("概要の見出し")
   await expect.poll(() => viewer.evaluate(() => document.fonts.check("16px 'Noto Sans JP'", "概要の見出し"))).toBe(true)
 
+  // 書き出したファイルを刷っても、中身が出る（刷る物のほかを隠す、画面の印刷の規則は写さない）
+  await viewer.emulateMedia({ media: "print" })
+  await expect(viewer.getByText("概要の見出し").first()).toBeVisible()
+  await viewer.emulateMedia({ media: "screen" })
+
   await tabs.nth(1).click()
   await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true")
   const frame = viewer.frameLocator(".mz-tab:not([hidden]) iframe")

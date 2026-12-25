@@ -134,11 +134,6 @@
   padding: 0 6px;
   user-select: none;
 }
-/* 上下に分けた並びの 1 枚: 並びの位置と高さ（--row-top・--row-height）に置く（重なりはビューが z-index で決める） */
-.plain[data-row="true"] {
-  top: var(--row-top);
-  height: var(--row-height);
-}
 /* 上下に分けた並びに入ったブックスクリーン: 下の行の上の残りを、並びの枚数で等分した位置と高さに置く（ステージを並べないスクリーンの行と同じ動き）。
    並びに新しく入る物は、右から滑り込む（分け始めは、上の物が縮み終えてから） */
 .bookScreen {
@@ -163,11 +158,6 @@
 /* 下の行を描かないとき（置いたウィジェットが無い）は、下の行の高さを数えない */
 .bookScreen[data-footer="false"] {
   --footer-row-height: 0px;
-}
-.bookScreen[data-row="true"] {
-  --rows-height: calc(100% - var(--footer-row-height));
-  top: calc(var(--rows-height) * var(--row-index) / var(--row-of));
-  height: calc(var(--rows-height) / var(--row-of));
 }
 /* 上下に分けた並びの 2 枚目から下は、上の縁に線を引く（上の物と地の色が同じでも境目が分かる） */
 .plain[data-below="true"],

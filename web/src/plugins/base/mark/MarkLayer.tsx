@@ -32,7 +32,7 @@ import { MARK, MARK_REMOVE, type MarkProps } from "."
 
 export function MarkLayer() {
   const marks = useAnnotationsOf(MARK.id)
-  const records = useAnnotatedRecordsHere()
+  const records = useAnnotatedRecordsHere(MARK.id)
   const books = useAnchoredBooks()
   return (
     <>

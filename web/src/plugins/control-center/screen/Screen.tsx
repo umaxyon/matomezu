@@ -9,6 +9,7 @@ import {
   ControlCenterMaximizeScope,
   joinRefs,
   useAnchorsScroll,
+  useBookmarksAtEdge,
   useControlCenterCovered,
   useControlCenterMaximized,
   useLandmarkRef,
@@ -78,6 +79,9 @@ export function ControlCenterScreen() {
   const retreat = retreatOf(named !== undefined, useControlCenterMaximized())
   // 出している画面がコンテンツエリアの全部を覆っている間は、フッタフレームも薄く暗くして押せなくする
   const covered = useControlCenterCovered()
+  // 狭い帯を出している間は、しおりを帯の右端に寄せる
+  const barShown = compact && !retreat.left
+  useBookmarksAtEdge(barShown)
   // 前に描いたフッタ（フッタフレームを出さない画面の間も、退いていく物を描いたままにする）
   const drawn = useRef<string>(NO_FOOTER)
   drawn.current = footerOf(named, footers, drawn.current)
@@ -116,11 +120,11 @@ export function ControlCenterScreen() {
         className={styles.screen}
         ref={screen}
         data-compact={compact}
-        data-compact-center={compact && !retreat.left}
+        data-compact-center={barShown}
         data-room={folded ? (expanded ? "open" : "closed") : undefined}
       >
         <div className={styles.layout} ref={layoutRef}>
-          {compact && !retreat.left && (
+          {barShown && (
             <CompactBar
               menu={menu}
               people={people}
