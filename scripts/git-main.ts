@@ -1,4 +1,4 @@
-// git を流す部品と、ロックを持って流す部品（withLock）と、main を進める部品（mainLock・ff・push）。テスター・merge-request.ts・integration.ts などが使う
+// git を流す部品と、ロックを持って流す部品（withLock）と、main を進める部品（mainLock・ff）と、origin へ push する部品（pushRef）。テスター・merge-request.ts・integration.ts などが使う
 import { execFileSync, spawn, spawnSync } from "node:child_process"
 import { join, resolve } from "node:path"
 
@@ -63,9 +63,23 @@ export function fastForward(main: string, base: string, tip: string): "done" | "
 
 export type Pushed = { ok: true } | { ok: false; why: string }
 
-// main を origin へ push する。失敗したら理由の 1 行
-export function pushMain(main: string): Pushed {
-  const r = spawnSync("git", ["push", "-q", "origin", "main"], { cwd: main, encoding: "utf8" })
+// push を待つ上限（秒）。接続が切れると、OS が送り直しをあきらめるまで git は十数分戻らない
+const PUSH_LIMIT_SEC = 120
+
+// ref を origin へ push する（force はしない）。失敗したら理由の 1 行。limitSec で戻らなければ打ち切る。
+// spawnSync の timeout は git だけを止めて ssh を残すので、プロセスのグループごと止める timeout コマンドで流す
+export function pushRef(dir: string, ref: string, limitSec = PUSH_LIMIT_SEC): Pushed {
+  const from = performance.now()
+  const r = spawnSync("timeout", ["-k", "5", String(limitSec), "git", "push", "-q", "origin", ref], {
+    cwd: dir,
+    encoding: "utf8",
+  })
   if (r.status === 0) return { ok: true }
-  return { ok: false, why: (r.stderr || r.stdout || `終了コード ${r.status}`).trim().split("\n")[0] ?? "" }
+  if (performance.now() - from >= limitSec * 1000)
+    return { ok: false, why: `${limitSec} 秒待っても終わらず、打ち切った` }
+  const why = r.stderr || r.stdout || r.error?.message || `終了コード ${r.status}`
+  return { ok: false, why: why.trim().split("\n")[0] ?? "" }
 }
+
+// main を origin へ push する。失敗は次に main が進むときの push で追いつく
+export const pushMain = (main: string): Pushed => pushRef(main, "main")

@@ -2,6 +2,8 @@
 import type { MessageKey } from "../../plugin-api"
 
 export const ZH_CN_BASE = {
+  "@matomezu/base:Folder tree": "文件夹树",
+  "@matomezu/base:New item": "新建",
   "@matomezu/base:Split screen": "分屏",
   "@matomezu/base:Close stage": "关闭舞台",
   "@matomezu/base:Widen stage": "加宽舞台",

@@ -13,7 +13,7 @@ import { useProjectListTourRefs } from "../tour/tour-refs"
 import { LIST_OPEN } from "."
 import styles from "./ProjectListView.module.css"
 
-export function ProjectListView() {
+export function ProjectListView({ menuHidden }: { menuHidden: boolean }) {
   const t = useMessages(kit)
   const open = usePluginState(kit, LIST_OPEN)
   const updateOpen = useUpdatePluginState(kit, LIST_OPEN)
@@ -38,7 +38,7 @@ export function ProjectListView() {
     settings.setShown(shown.includes(id) ? shown.filter(s => s !== id) : [...shown, id])
   }
   return (
-    <Panel ref={tour.whole} className={styles.accordion}>
+    <Panel inert={menuHidden} ref={tour.whole} className={styles.accordion}>
       <Band folded={!open}>
         <button type="button" className={styles.head} aria-expanded={open} onClick={() => updateOpen(now => !now)}>
           <span className={styles.chevron}>

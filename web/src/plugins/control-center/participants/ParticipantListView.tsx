@@ -47,7 +47,7 @@ import styles from "./ParticipantListView.module.css"
 import { orderHeld, orderRows, type RowDetail, rowDetail } from "./rows"
 import { useSettledOrder } from "./useSettledOrder"
 
-export function ParticipantListView() {
+export function ParticipantListView({ peopleHidden }: { peopleHidden: boolean }) {
   const t = useMessages(kit)
   const landmark = useLandmarkRef<HTMLElement>(PARTICIPANTS_LANDMARK.id)
   // 組（管理者・作業中・空き・空室）ごとに、変化のあった順。行が途中の様子に入った直後は前の並びで待つ（useSettledOrder）。
@@ -83,7 +83,7 @@ export function ParticipantListView() {
   const isPicked = (kind: string, id: string) => picked !== NO_STATE && picked.kind === kind && picked.id === id
   const detailText = (d: RowDetail) => (d === "preparing" ? t("(preparing)") : null)
   return (
-    <Panel className={styles.list} ref={landmark}>
+    <Panel inert={peopleHidden} data-participants="" className={styles.list} ref={landmark}>
       <Band>
         <h2 className={text.heading}>{t("Workrooms")}</h2>
       </Band>
