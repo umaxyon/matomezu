@@ -328,3 +328,39 @@ func TestBackupsBeforeAChangeAreWrittenUnderThePartName(t *testing.T) {
 		t.Errorf("listed %v", got)
 	}
 }
+
+// 途中で止まって残った書きかけのバックアップ（と付き物）だけを消す。名前を付け終えた物・ほかのファイル・今書いているかもしれない新しい物は残す
+func TestOnlyOldUnfinishedBackupsAreRemoved(t *testing.T) {
+	dir, now := t.TempDir(), time.Now()
+	old := BackupName(BackupBeforeRestore, now.Add(-48*time.Hour), 1)
+	writing := "." + BackupName(BackupDaily, now, 1) + partSuffix
+	kept := []string{old, "." + old, ".notes.part", old + partSuffix, "notes.txt"}
+	for _, name := range append([]string{"." + old + partSuffix, "." + old + partSuffix + "-journal", writing}, kept...) {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if name != writing {
+			if err := os.Chtimes(path, now, now.Add(-48*time.Hour)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := RemoveUnfinishedBackups(dir, now); err != nil {
+		t.Fatal(err)
+	}
+	left := []string{}
+	files, _ := os.ReadDir(dir)
+	for _, f := range files {
+		left = append(left, f.Name())
+	}
+	want := append(kept, writing)
+	slices.Sort(left)
+	slices.Sort(want)
+	if !slices.Equal(left, want) {
+		t.Errorf("left %v, want %v", left, want)
+	}
+	if err := RemoveUnfinishedBackups(filepath.Join(dir, "none"), now); err != nil {
+		t.Errorf("no folder: %v", err)
+	}
+}

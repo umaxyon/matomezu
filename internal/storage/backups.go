@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -113,6 +114,35 @@ func writeBackup(dir, name string, write func(path string) error) (string, error
 		return "", err
 	}
 	return path, nil
+}
+
+// unfinishedAfter は、書きかけのバックアップを、前の回が途中で止まって残した物とみなす、最後に書いてからの長さ
+// （置き場はほかの保管庫と同じフォルダにもできるので、そこで今書いている物を消さない）
+const unfinishedAfter = 24 * time.Hour
+
+// RemoveUnfinishedBackups は、置き場 dir に、途中で止まって残った書きかけのバックアップ（と、その SQLite の付き物）を消す。
+// 名前を付け終えたバックアップと、ほかのファイルは変えない。消せない物があっても、残りを消してから、その訳を返す
+func RemoveUnfinishedBackups(dir string, now time.Time) error {
+	files, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, f := range files {
+		name, part, ok := strings.Cut(f.Name(), partSuffix)
+		if !ok || !slices.Contains([]string{"", "-journal", "-wal", "-shm"}, part) || !strings.HasPrefix(name, ".") ||
+			!backupNamePattern.MatchString(name[1:]) || !f.Type().IsRegular() {
+			continue
+		}
+		if info, err := f.Info(); err != nil || now.Sub(info.ModTime()) < unfinishedAfter {
+			continue
+		}
+		errs = append(errs, os.Remove(filepath.Join(dir, f.Name())))
+	}
+	return errors.Join(errs...)
 }
 
 // TakeBackup は、store の今のデータを、きっかけ kind のバックアップとして dir に取る
