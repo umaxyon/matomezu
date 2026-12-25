@@ -1,7 +1,7 @@
 // ブックスクリーン（ステージを並べるスクリーン）1 枚のビュー（ScreensView が重ねて描く）。並びに入る・窓いっぱいに広がる・位置が替わるときの滑りを、
 // 描いた箱の要素（DOM）の動きで見張り、閉じたときは、描いた箱の写しを右へ滑り出させる
 
-import { type CSSProperties, type TransitionEvent, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { type TransitionEvent, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { ScreenView } from "../../../ui/ScreenView"
 import { useReadState } from "../../../ui/store-context"
 import { reducedMotion } from "../utils/reduced-motion"
@@ -10,6 +10,8 @@ import { ScreenSlidingContext } from "./screen-sliding"
 import { SLIDE_MS } from "./slide"
 import type { SplitRow } from "./split"
 import { useSlideFrames } from "./useSlideFrames"
+
+const ROWS_HEIGHT = "(100% - var(--footer-row-height))" // 並びの全部の高さ（下の行の上の残り）
 
 // ブックスクリーン 1 枚。上下に分けた並びに新しく入る物（並びに入っていなかった物か新しく開いた物 fresh が、カレントスクリーンとして入る。currentInRow で入った瞬間を見分ける）は、
 // 並びのほかの物が縮み終えてから、右から滑り込む。並びの中で位置が替わるだけのときと、並びの外の物は滑らない。閉じると、右へ滑り出る
@@ -93,7 +95,11 @@ export function BookScreenView({
       data-moves={moves}
       data-footer={footer}
       ref={box}
-      style={row ? ({ "--row-index": row.index, "--row-of": row.of } as CSSProperties) : undefined}
+      style={
+        row
+          ? { top: `calc(${ROWS_HEIGHT} * ${row.index / row.of})`, height: `calc(${ROWS_HEIGHT} / ${row.of})` }
+          : undefined
+      }
       inert={inert}
       onPointerDownCapture={onPress}
       onTransitionRun={e => slide(e, 1)}
