@@ -36,6 +36,7 @@ import {
   textBoxPad,
   textDrawnVAlign,
   textFrameLines,
+  textLinesHeight,
   textVShift,
 } from "./text-fit"
 
@@ -77,7 +78,7 @@ function TextLines({
   const fontSize = look.fontSize ?? DEFAULT_FONT_SIZE
   const inset = textBoxInset(look)
   const lines = textFrameLines(props.text, look, size.w)
-  const textH = Math.max(1, lines.length) * fontSize * TEXT_LINE_HEIGHT
+  const textH = textLinesHeight(lines.length, fontSize)
   const shift = textVShift(size.h, inset, textH, textDrawnVAlign(props.text, look, size, props.vAlign))
   return (
     <div style={{ position: "relative", width: size.w, height: size.h }}>

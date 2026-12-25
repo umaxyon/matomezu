@@ -147,6 +147,7 @@ function Bar({
   const set = useCommand(SLIDE_SET.id)
   const rule = selectionRuleOf(useCoreCatalog(), item.kind)
   const [room, setRoom] = useState(gripRoom)
+  const bar = useRef<HTMLDivElement>(null)
   // 選んだ物・枠の大きさ・傾き・回すつまみの分が替わったら、上げた分を捨てて測り直す
   const place = `${item.id}:${item.rect.w}:${item.rect.h}:${item.rotation}:${gripRoom}`
   const seen = useRef(place)
@@ -160,10 +161,10 @@ function Bar({
     const grip = frame.current?.querySelector("[data-rotate]")
     if (!(grip instanceof HTMLElement)) return
     const lift = () => {
-      const bar = document.querySelector("[data-bar]")
-      if (!(bar instanceof HTMLElement)) return
+      const plate = bar.current
+      if (!plate) return
       const g = grip.getBoundingClientRect()
-      const b = bar.getBoundingClientRect()
+      const b = plate.getBoundingClientRect()
       if (b.width === 0 || b.height === 0) return
       const overlaps = b.left < g.right && g.left < b.right && b.top < g.bottom && g.top < b.bottom
       if (!overlaps) return
@@ -172,20 +173,20 @@ function Bar({
     }
     lift()
     const moved = new MutationObserver(lift)
-    const bar = document.querySelector("[data-bar]")
-    for (let el: Element | null = bar; el; el = el.parentElement) {
+    const plate = bar.current
+    for (let el: Element | null = plate; el; el = el.parentElement) {
       moved.observe(el, { attributes: true, attributeFilter: ["style"] })
     }
     const sized = new ResizeObserver(lift)
     sized.observe(grip)
-    if (bar) sized.observe(bar)
+    if (plate) sized.observe(plate)
     return () => {
       moved.disconnect()
       sized.disconnect()
     }
   }, [place, gripRoom, room, frame])
   return (
-    <StandBar anchor={item.id} align="end" room={room} label={t("Change on slide")} data-bar>
+    <StandBar ref={bar} anchor={item.id} align="end" room={room} label={t("Change on slide")} data-bar>
       {!item.rotates ? null : rule.angle === "level" ? (
         <StandBarButton
           aria-label={t("Level")}

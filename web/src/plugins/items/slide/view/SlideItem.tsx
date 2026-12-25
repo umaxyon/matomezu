@@ -35,6 +35,7 @@ import {
   textDrawnVAlign,
   textFitSize,
   textFrameLines,
+  textLinesHeight,
   textVShift,
   wrapsIn,
 } from "../text-fit"
@@ -149,7 +150,7 @@ function TextEditor({
   const written = composing === NOT_COMPOSING ? text : composing
   const fit = fitOf(written)
   const lines = textFrameLines(written, look, fit.w)
-  const textH = Math.max(1, lines.length) * size * TEXT_LINE_HEIGHT
+  const textH = textLinesHeight(lines.length, size)
   const shift = textVShift(fit.h, inset, textH, textDrawnVAlign(written, look, fit, props.vAlign))
   const style = {
     position: "relative" as const, // 箱の絵より上に重ねる
