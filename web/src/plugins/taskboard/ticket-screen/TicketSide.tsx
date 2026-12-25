@@ -13,6 +13,7 @@ import {
   markdownDocumentOnSkin,
   OneLineText,
   TextArea,
+  useAnchorsScroll,
   useBookOpenChoice,
   useMarkdownDocument,
 } from "../../base/ui"
@@ -73,6 +74,7 @@ export function BodyPanes({
   onBody: (body: string) => void
 }) {
   const t = useMessages(kit)
+  const scroll = useAnchorsScroll(kit.name("ticket-body"))
   const [composing, setComposing] = useState<string | null>(null) // 変換中の字（変換が決まるまで送らない）
   const document = useMarkdownDocument(body, ticket)
   // 本文の文中のチケットの番号は、今あるチケットのときだけリンクにする（原文は変えない）
@@ -118,7 +120,7 @@ export function BodyPanes({
           />
         ) : null}
         {mode !== "source-only" ? (
-          <div className={styles.preview}>
+          <div ref={scroll} className={styles.preview}>
             {body ? (
               <div className={styles.markdown} style={markdownDocumentOnSkin()}>
                 <MarkdownDocumentView

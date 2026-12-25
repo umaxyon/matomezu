@@ -124,7 +124,7 @@ export function useTaskboardTourRefs(first: string | undefined, stories: readonl
     whole: useLandmarkRef<HTMLDivElement>(TASKBOARD_WHOLE_LANDMARK.id),
     slot: useMemo(
       () =>
-        joinRefs(
+        joinRefs<HTMLDivElement | null>(
           lanesPrepare,
           titlePrepare,
           sortPrepare,
