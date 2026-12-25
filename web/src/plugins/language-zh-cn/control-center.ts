@@ -2,6 +2,8 @@
 import type { MessageKey } from "../../plugin-api"
 
 export const ZH_CN_CONTROL_CENTER = {
+  "@matomezu/control-center:Participants": "参与者",
+  "@matomezu/control-center:Menu": "菜单",
   "@matomezu/control-center:Control center": "控制中心",
   "@matomezu/control-center:Global settings": "全局设置",
   "@matomezu/control-center:An update is available": "有可用更新",
