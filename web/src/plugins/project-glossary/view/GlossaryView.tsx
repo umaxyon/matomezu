@@ -13,7 +13,7 @@ import {
   useShownPage,
 } from "../../../plugin-api/ui"
 import { BarButton, EmojiText } from "../../base/ui"
-import { BANNED_SET, TERM_SET } from "../actions"
+import { BANNED_SET, CATEGORY_RENAME, TERM_SET } from "../actions"
 import { BANNED_DIALOG, RENAME_DIALOG, TERM_DIALOG } from "../dialogs"
 import {
   type Banned,
@@ -130,6 +130,12 @@ function Glossary({ page }: { page: Readonly<Record<string, unknown>> & { id: st
     { term: PROBE_ARG, meaning: PROBE_ARG, category: PROBE_ARG },
     { page: page.id },
   ).ok
+  const categoryIds = active?.terms.map(r => r.id) ?? [PROBE_ARG]
+  const canRename = useAllowedOn(
+    CATEGORY_RENAME.id,
+    { category: active?.category || PROBE_ARG, name: PROBE_ARG, ids: categoryIds },
+    { page: page.id },
+  ).ok
   const bannedWritable = useAllowedOn(BANNED_SET.id, { banned: [] }, { page: page.id }).ok
   const writable = words ? bannedWritable : termWritable
   const edit = (id?: string) =>
@@ -189,14 +195,14 @@ function Glossary({ page }: { page: Readonly<Record<string, unknown>> & { id: st
                     <EmojiText text={active.category || t("No category")} />　{active.terms.length.toLocaleString(lang)}
                   </h3>
                 )}
-                {active?.category && termWritable ? (
+                {active?.category && canRename ? (
                   <button
                     type="button"
                     onClick={() =>
                       openDialog(RENAME_DIALOG.id, {
                         page: page.id,
                         category: active.category,
-                        ids: active.terms.map(r => r.id),
+                        ids: categoryIds,
                       })
                     }
                   >
