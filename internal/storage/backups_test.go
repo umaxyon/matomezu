@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"database/sql"
 	"encoding/binary"
 	"errors"
 	"os"
@@ -260,5 +261,70 @@ func TestAFailedPlainCopyLeavesNoFile(t *testing.T) {
 	}
 	if b, err := os.ReadFile(dst); err != nil || string(b) != "mine" {
 		t.Fatalf("the file = %q, %v", b, err)
+	}
+}
+
+// 書き終えるまで、バックアップは一覧に出ず、残す数にも入らない（途中で止まると、途中の名前のファイルだけが残る）。書けなければ、何も残さない
+func TestABackupIsListedOnlyWhenItIsWritten(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "backups")
+	name := BackupName(BackupBeforeRestore, time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC), DataVersion())
+	path, err := writeBackup(dir, name, func(path string) error {
+		if err := os.WriteFile(path, []byte("half"), 0o600); err != nil {
+			return err
+		}
+		if got := names(t, dir); len(got) != 0 {
+			t.Errorf("listed while it is written: %v", got)
+		}
+		return nil
+	})
+	if err != nil || path != filepath.Join(dir, name) || !slices.Equal(names(t, dir), []string{name}) {
+		t.Fatalf("writeBackup = %q, %v; listed %v", path, err, names(t, dir))
+	}
+	failed := errors.New("no room")
+	if _, err := writeBackup(filepath.Join(dir, "other"), name, func(path string) error {
+		_ = os.WriteFile(path, []byte("half"), 0o600)
+		return failed
+	}); !errors.Is(err, failed) {
+		t.Fatalf("a failed write = %v", err)
+	}
+	if left, _ := os.ReadDir(filepath.Join(dir, "other")); len(left) != 0 {
+		t.Errorf("a failed write left %v", left)
+	}
+}
+
+// 「戻す前」と「移し替える前」のバックアップも、途中の名前に書く: 途中の名前に書けなければ、最後の名前にも何も置かない
+func TestBackupsBeforeAChangeAreWrittenUnderThePartName(t *testing.T) {
+	block := func(dir, name string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Join(dir, "."+name+partSuffix, "in-the-way"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dir := t.TempDir()
+	data, src, backups := filepath.Join(dir, "data.db"), filepath.Join(dir, "src.db"), filepath.Join(dir, "backups")
+	withMark(t, data, "now").Close()
+	withMark(t, src, "old").Close()
+	now := time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
+	block(backups, BackupName(BackupBeforeRestore, now, DataVersion()))
+	if _, err := RestoreData(data, backups, src, now); err == nil {
+		t.Error("restored without the backup before it")
+	}
+	if got := names(t, backups); len(got) != 0 {
+		t.Errorf("listed %v", got)
+	}
+	db, err := sql.Open("sqlite", data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	forms := filepath.Join(dir, "forms")
+	for s := range 30 { // 名前の時刻は今なので、これからの 30 秒の分を塞ぐ
+		block(forms, BackupName(BackupBeforeForm, time.Now().Add(time.Duration(s)*time.Second), 1))
+	}
+	if err := backupBeforeMigrate(db, forms, 1); err == nil {
+		t.Error("backed up under the last name at once")
+	}
+	if got := names(t, forms); len(got) != 0 {
+		t.Errorf("listed %v", got)
 	}
 }
