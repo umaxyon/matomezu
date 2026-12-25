@@ -46,7 +46,7 @@ export function BoardSwitch({
 
 // 今見ている物: ストーリーの名前かワークフロー
 const Current = ({ text }: { text: string }) => (
-  <OneLineText className={styles.badge} aria-current="true" data-board-name text={text} />
+  <OneLineText className={styles.badge} aria-current="true" data-board-name data-story-name text={text} title={text} />
 )
 
 // プロジェクトボード・ストーリーの地図の区画（画面の文言）: 今見ている物なら目立たせ、ほかは押せるバッジ
