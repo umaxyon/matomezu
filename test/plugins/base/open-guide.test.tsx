@@ -2,7 +2,7 @@
 import { afterEach, expect, test } from "bun:test"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { OPEN_GUIDE_MESSAGES } from "../../../web/src/plugins/base/open-guide/messages"
-import { BUILTIN_UI, UNKNOWN_BROWSER_LAYOUT } from "../../../web/src/plugins/ui"
+import { BUILTIN_UI, TOO_MANY_WINDOWS_LAYOUT, UNKNOWN_BROWSER_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
 import { WindowRoot } from "../../../web/src/ui/WindowRoot"
@@ -60,4 +60,15 @@ test("ほかのマシンのブラウザ（コードを打てる窓）には、ma
   await waitFor(() => expect(reloaded).toBe(1))
   expect(typed).toEqual(["111111", "482913"])
   expect(reloaded).toBe(1)
+})
+
+test("窓が多すぎるときの案内は、ほかの窓を閉じればここに開くと出す", () => {
+  const store = createMatomezu({ plugins: BUILTIN_UI, lang: "ja" })
+  render(
+    <MatomezuProvider instance={store} layout={TOO_MANY_WINDOWS_LAYOUT} warnings={[]}>
+      <WindowRoot />
+    </MatomezuProvider>,
+  )
+  expect(screen.getByRole("heading", { name: "開いている窓が多すぎます" })).toBeTruthy()
+  expect(screen.getByText("このブラウザのほかの窓を閉じると、ここに開きます")).toBeTruthy()
 })

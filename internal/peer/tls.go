@@ -85,6 +85,10 @@ var (
 	EntranceIdleClose = 60 * time.Second
 )
 
+// EntranceReadWait は、ほかのマシンから届く入口が、頼み 1 つを本文の終わりまで読むのを待つ上限（少しずつ送る相手に接続を持たせない）。
+// 読み終えた頼みには効かないので、長く待って答える頼み（ペアリング・窓への知らせ）は切れない。ほかのパッケージのテストも縮める
+var EntranceReadWait = 30 * time.Second
+
 // versioned は、頼みに常駐間通信プロトコルの版を載せ、包みの断りを error にする RoundTripper
 type versioned struct {
 	proto int
@@ -139,6 +143,7 @@ func Server(id *Identity, h http.Handler) *http.Server {
 		Handler:           h,
 		TLSConfig:         ServerConfig(id),
 		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       EntranceReadWait,
 		IdleTimeout:       EntranceIdleClose, // 頼みの途中の接続と、Hijack したリバース接続は閉じない
 	}
 }

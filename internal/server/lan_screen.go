@@ -61,6 +61,7 @@ type lanScreen struct {
 	srv   *http.Server
 	cert  atomic.Pointer[tls.Certificate]
 	names atomic.Pointer[lanNames]
+	conns *connLimit
 }
 
 // lanNames は、LAN の画面の入口が受ける宛先の名前（番地は文字のまま、ホスト名は小文字）
@@ -201,9 +202,9 @@ func (h *Hub) listenWSLProxyScreen(e *hostEntrance) {
 			fmt.Fprintln(os.Stderr, "hosts: could not ask the WSL proxy to listen for the screen:", err)
 			break
 		}
-		srv := e.screen.srv
+		srv, conns := e.screen.srv, e.screen.conns
 		e.wslScreen = srv
-		go func() { _ = srv.ServeTLS(ln, "", "") }() // 受け口を閉じたら戻る
+		go func() { _ = srv.ServeTLS(conns.wrap(ln), "", "") }() // 受け口を閉じたら戻る
 	case e.screen == nil && link.ScreenListenAsked():
 		link.UnlistenScreen()
 		e.wslScreen = nil
@@ -272,7 +273,7 @@ func (e *hostEntrance) lanScreenNames() *lanNames {
 // openLANScreen は、覚えたポートで LAN の画面の入口を開く。覚えていなければ空いている番号を取って覚える（e.mu を持って呼ぶ）
 func (e *hostEntrance) openLANScreen() {
 	c := e.screenConfig
-	l := &lanScreen{}
+	l := &lanScreen{conns: newConnLimit("the screen entrance", lanScreenConnsAll, lanScreenConnsEach)}
 	names := e.lanScreenNames()
 	cert, err := e.lanScreenCert(names)
 	if err != nil {
@@ -290,6 +291,9 @@ func (e *hostEntrance) openLANScreen() {
 	l.srv = &http.Server{
 		Handler:           c.Handler,
 		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       peer.EntranceReadWait,
+		IdleTimeout:       peer.EntranceIdleClose, // 知らせにつながっている接続は閉じない
+		HTTP2:             &http.HTTP2Config{SendPingTimeout: lanScreenPingIdle, PingTimeout: lanScreenPingWait},
 		BaseContext:       func(net.Listener) context.Context { return context.WithValue(context.Background(), lanScreenKey{}, l) },
 		TLSConfig: &tls.Config{
 			MinVersion:     tls.VersionTLS12,
@@ -299,7 +303,7 @@ func (e *hostEntrance) openLANScreen() {
 	e.screen = l
 	srv := l.srv
 	go func() {
-		err := srv.ServeTLS(ln, "", "")
+		err := srv.ServeTLS(l.conns.wrap(ln), "", "")
 		if err == nil || errors.Is(err, http.ErrServerClosed) {
 			return
 		}
@@ -413,6 +417,15 @@ func certIPs(c *x509.Certificate) []string {
 	return out
 }
 
+// 黙って切れた相手（スリープ・無線の切り替え）を見つける確かめ: 何も届かない間がこれだけ続いたら確かめ、答えがこれだけ来なければ閉じる
+const (
+	lanScreenPingIdle = 30 * time.Second
+	lanScreenPingWait = 15 * time.Second
+)
+
+// lanBodyMax は、LAN の画面の入口で受ける頼みの本文の上限（ビジターはデータを変えないので、送るのは名乗りや検索の短い物だけ）
+const lanBodyMax = 256 << 10
+
 // lanRoutes は、口の並び（ServeMux）と、そのうち LAN の画面の入口でも通す口。LAN の画面の入口で受けた頼みは、通す口のほかは無い物として答える
 type lanRoutes struct {
 	mux *http.ServeMux
@@ -445,6 +458,7 @@ func (m *lanRoutes) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
+		r.Body = http.MaxBytesReader(w, r.Body, lanBodyMax)
 	}
 	m.mux.ServeHTTP(w, r)
 }

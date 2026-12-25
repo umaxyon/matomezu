@@ -103,3 +103,25 @@ func TestDialReverseTurnsRefusalsIntoErrors(t *testing.T) {
 		t.Fatalf("another protocol: %v", err)
 	}
 }
+
+// リバース接続は、入口の読む期限を過ぎても切れない
+func TestReverseOutlivesTheReadLimitOfTheEntrance(t *testing.T) {
+	shorten(t, &EntranceReadWait, 200*time.Millisecond)
+	a, b := newIdentity(t), newIdentity(t)
+	addr, accepted := reverseHost(t, b, Protocol, func(id string) bool { return id == a.HostID })
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	conn, err := DialReverse(ctx, a, b.HostID, Protocol, addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() { _ = ServeReverse(ctx, conn, a, b.HostID, okHandler()) }()
+	c, _, err := ReverseClient(ctx, <-accepted, b, a.HostID, Protocol, 5*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(600 * time.Millisecond)
+	if _, body, err := get(t, c, "https://reverse/"); err != nil || body != "ok" {
+		t.Fatalf("after the read limit = %q %v", body, err)
+	}
+}
