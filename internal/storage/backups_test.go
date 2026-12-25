@@ -318,7 +318,7 @@ func TestBackupsBeforeAChangeAreWrittenUnderThePartName(t *testing.T) {
 	}
 	defer db.Close()
 	forms := filepath.Join(dir, "forms")
-	for s := range 30 { // 名前の時刻は今なので、これからの 30 秒の分を塞ぐ
+	for s := -10; s < 30; s++ { // 名前の時刻は今なので、前後の分を塞ぐ（時計は少し戻ることがある）
 		block(forms, BackupName(BackupBeforeForm, time.Now().Add(time.Duration(s)*time.Second), 1))
 	}
 	if err := backupBeforeMigrate(db, forms, 1); err == nil {
