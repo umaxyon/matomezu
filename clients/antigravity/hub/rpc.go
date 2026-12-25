@@ -4,7 +4,8 @@
 //   - 公式組み込みスキル conversations 記載の口（x-antigravity-csrf-token）:
 //     product.v1.ConversationService/GetConversation・CreateConversation
 //   - 非公開の口（x-codeium-csrf-token）:
-//     exa.language_server_pb.LanguageServerService/GetCascadeTrajectorySteps（許可待ちの定期監視）
+//     exa.language_server_pb.LanguageServerService/GetCascadeTrajectorySteps（許可待ちの定期監視と、会話のコンパクトが済んだかの確かめ）・
+//     SendUserCascadeMessage（会話のコンパクトのコマンドを送る）
 //
 // 鍵（token）はログ・エラー文・URL に一切書き出さず、ローカル（loopback）のアドレス以外には送らない。
 // matomezu の常駐やほかのパッケージは読まない
@@ -26,8 +27,8 @@ import (
 const (
 	// DefaultHTTPTimeout は、ハブへの 1 回の HTTP 呼び出しの既定のタイムアウト
 	DefaultHTTPTimeout = 3 * time.Second
-	// DefaultRefreshTimeout は、新規会話作成を含むリフレッシュ RPC の既定のタイムアウト
-	DefaultRefreshTimeout = 15 * time.Second
+	// DefaultClearTimeout は、会話のクリア（新規会話作成）の RPC の既定のタイムアウト
+	DefaultClearTimeout = 15 * time.Second
 
 	// maxResponseBytes は、ハブからの 1 回の応答を読む上限（長い会話の初回 8MB 程度は通し、際限なく読まない）
 	maxResponseBytes = 32 << 20
@@ -35,6 +36,7 @@ const (
 	getConversationPath    = "product.v1.ConversationService/GetConversation"
 	createConversationPath = "product.v1.ConversationService/CreateConversation"
 	getStepsPath           = "exa.language_server_pb.LanguageServerService/GetCascadeTrajectorySteps"
+	sendMessagePath        = "exa.language_server_pb.LanguageServerService/SendUserCascadeMessage"
 
 	headerConversationCSRF = "x-antigravity-csrf-token"
 	headerCodeiumCSRF      = "x-codeium-csrf-token"
@@ -207,4 +209,53 @@ func sanitizeErr(err error, token string) string {
 		s = strings.ReplaceAll(s, token, "[redacted]")
 	}
 	return s
+}
+
+type stepsResp struct {
+	Steps []rawStep `json:"steps"`
+}
+
+type rawStep struct {
+	Type                 string          `json:"type"`
+	UserInput            json.RawMessage `json:"userInput"`
+	Status               string          `json:"status"`
+	TaskDetails          json.RawMessage `json:"taskDetails"`
+	RequestedInteraction *struct {
+		Permission json.RawMessage `json:"permission"`
+	} `json:"requestedInteraction"`
+	Metadata *struct {
+		ToolCall *struct {
+			ID string `json:"id"`
+		} `json:"toolCall"`
+	} `json:"metadata"`
+}
+
+// getSteps は、会話 convID の offset 番目からのステップを読む（会話が無ければ notFound）。非 loopback には送らない
+func (c Client) getSteps(ctx context.Context, timeout time.Duration, convID string, offset int) (steps []rawStep, notFound bool, hubErr *HubError) {
+	if !IsLoopbackAddress(c.Address) {
+		return nil, false, c.hubError(getStepsPath, "non-loopback", "refused to send token to non-loopback address")
+	}
+	payload := map[string]any{"cascadeId": convID}
+	if offset > 0 {
+		payload["stepOffset"] = offset
+	}
+	status, body, err := c.postRPC(ctx, timeout, getStepsPath, headerCodeiumCSRF, payload)
+	if err != nil {
+		return nil, false, c.hubError(getStepsPath, "connect", sanitizeErr(err, c.Token))
+	}
+	if status == http.StatusNotFound {
+		// 会話不在（code: not_found）とエンドポイント消失（404 HTML/プレーンテキストなど）を見分ける
+		if isConversationNotFound(body) {
+			return nil, true, nil
+		}
+		return nil, false, c.hubError(getStepsPath, "status-404", "endpoint or resource not found")
+	}
+	if status != http.StatusOK {
+		return nil, false, c.hubError(getStepsPath, fmt.Sprintf("status-%d", status), "")
+	}
+	var resp stepsResp
+	if err := json.Unmarshal(body, &resp); err != nil {
+		return nil, false, c.hubError(getStepsPath, "decode", "invalid JSON")
+	}
+	return resp.Steps, false, nil
 }
