@@ -2,4 +2,6 @@
 import { createContext } from "react"
 
 export const Compact = createContext<{ count: number; people: boolean; close: () => void } | undefined>(undefined)
-export const Disclosure = createContext<{ expanded: boolean; toggle: () => void } | undefined>(undefined)
+export const Disclosure = createContext<
+  { expanded: boolean; toggle: () => void; showButtons: (show: boolean) => void } | undefined
+>(undefined)

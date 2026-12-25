@@ -38,7 +38,9 @@ export function ControlCenterScreen() {
   const [single, setSingle] = useState(false)
   const [menuOpen, setMenu] = useState(false)
   const [participants, setParticipants] = useState(false)
-  const [expanded, setExpanded] = useState(false)
+  const [opened, setOpened] = useState(false)
+  const [buttons, showButtons] = useState(false)
+  const expanded = opened || buttons
   const [count, setCount] = useState(0)
   const side = useSlotWidgetIds(SIDE_COLUMN)
   const close = () => {
@@ -51,7 +53,7 @@ export function ControlCenterScreen() {
   })
   useResize(layout, ({ w }) => {
     setSingle(w < 640)
-    if (w >= 640) setExpanded(false)
+    if (w >= 640) setOpened(false)
   })
   // キーやしおりから別の画面に移ったときにも、メニューと参加者を閉じる。
   const last = useRef(current?.id)
@@ -186,7 +188,9 @@ export function ControlCenterScreen() {
                 inert={retreat.footer || covered}
               >
                 <ControlCenterMaximizeScope shown={named !== undefined}>
-                  <Disclosure.Provider value={folded ? { expanded, toggle: () => setExpanded(!expanded) } : undefined}>
+                  <Disclosure.Provider
+                    value={folded ? { expanded, toggle: () => setOpened(!opened), showButtons } : undefined}
+                  >
                     <Footer key={footerId} />
                   </Disclosure.Provider>
                 </ControlCenterMaximizeScope>
