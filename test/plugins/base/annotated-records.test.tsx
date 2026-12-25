@@ -1,4 +1,4 @@
-// 描いている所のレコードのうち、アノテーションを描く物と購読を作るのは、その種類の物が付いているレコードだけ（付けば足し、外れれば外す）
+// 描いている所のレコードのうち、アノテーションを描く所に挙げるのは、その種類の物が付いているレコードだけ
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, render, screen } from "@testing-library/react"
 import { NO_STAGE } from "../../../web/src/core/stage"

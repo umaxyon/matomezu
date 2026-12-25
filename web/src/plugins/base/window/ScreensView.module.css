@@ -155,7 +155,6 @@
     transition: none;
   }
 }
-/* 並びの中の位置と高さは、ビューが style の top・height に置く。変数で渡すと、中の全部の要素に受け継がれ、並びが変わるたびに全部のスタイルを計算し直す */
 /* 下の行を描かないとき（置いたウィジェットが無い）は、下の行の高さを数えない */
 .bookScreen[data-footer="false"] {
   --footer-row-height: 0px;

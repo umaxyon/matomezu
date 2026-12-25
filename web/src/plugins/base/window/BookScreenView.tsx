@@ -95,6 +95,7 @@ export function BookScreenView({
       data-moves={moves}
       data-footer={footer}
       ref={box}
+      // 位置と高さは、CSS の変数で渡さず直に置く（変数は中の全部の要素に受け継がれ、並びが変わるたびに全部のスタイルを計算し直す）
       style={
         row
           ? { top: `calc(${ROWS_HEIGHT} * ${row.index / row.of})`, height: `calc(${ROWS_HEIGHT} / ${row.of})` }

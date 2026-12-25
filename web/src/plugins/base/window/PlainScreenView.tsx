@@ -74,6 +74,7 @@ export function PlainScreenView({
   const slidOut = (e: TransitionEvent<HTMLDivElement>) => {
     if (closed && !entered && e.target === e.currentTarget && e.propertyName === "transform") leave()
   }
+  // 位置と高さは、CSS の変数で渡さず直に置く（変数は中の全部の要素に受け継がれ、並びが変わるたびに全部のスタイルを計算し直す）
   const place = {
     zIndex: layer,
     ...(at ? { top: `${(at.index * 100) / at.of}%`, height: `${100 / at.of}%` } : {}),

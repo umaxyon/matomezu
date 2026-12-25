@@ -284,6 +284,7 @@ export {
   useAtCornerBubble,
   useAvatar,
   useBodyGrips,
+  useBookmarksAtEdge,
   useBookOpenChoice,
   useBookWork,
   useBrowsersInUse,

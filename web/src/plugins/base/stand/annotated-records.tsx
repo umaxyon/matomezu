@@ -32,7 +32,7 @@ export function useRecordsHere(): readonly AnnotatedRecord[] {
   )
 }
 
-// そのうち、種類 annotation のアノテーションが付いている物。カードは何百枚も並ぶので、付いていないレコードの分まで描く物と購読を作らない
+// そのうち、種類 annotation のアノテーションが付いている物。レコードは何百件も並ぶことがあるので、付いていないレコードの分まで描く物と購読を作らない
 export function useAnnotatedRecordsHere(annotation: string): readonly AnnotatedRecord[] {
   const here = useRecordsHere()
   return useMatomezuState(

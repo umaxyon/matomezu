@@ -16,15 +16,15 @@ export function pageRules(sizes: readonly Size[]): string {
 }
 
 // 刷る物の入れ物と、下の規則を置く style に付ける印
-export const PRINT_OUTPUT = "data-print-output"
-export const PRINT_ONLY = "data-print-only-rules"
+export const PRINT_OUTPUT_ATTR = "data-print-output"
+export const PRINT_ONLY_ATTR = "data-print-only-rules"
 
 // 刷るときは、刷る物の入れ物だけを出し、画面（#root）も、ブラウザの拡張機能などがページに足した要素も、流れの外の大きさ 0 にして、空の紙を足さない
 // （足された要素が自分で決めた style より強くするため、important を付ける）。刷る物と一緒に置く。CSS のファイルに置いて「刷る物が在れば」を
 // html や body の :has で書くと、画面のどこに要素を足しても、ブラウザが全部の要素のスタイルを計算し直す
 export const PRINT_ONLY_RULES = `@media print {
   :root, :root > body { height: auto; background: none; }
-  :root > body > :not([${PRINT_OUTPUT}]), :root > :not(head):not(body) {
+  :root > body > :not([${PRINT_OUTPUT_ATTR}]), :root > :not(head):not(body) {
     display: none !important; position: absolute !important; width: 0 !important; height: 0 !important;
     margin: 0 !important; padding: 0 !important; border: 0 !important; overflow: hidden !important;
   }
