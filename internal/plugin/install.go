@@ -62,8 +62,21 @@ func Skipped(name string) bool {
 	return name == "node_modules" || strings.HasPrefix(name, ".")
 }
 
-// CopyProject は、開発者プロジェクト src を dst（無いフォルダ）に写す。シンボリックリンクは辿らずに写さない（プロジェクトの外を写さない）
+// CopyCheckedProject は、開発者プロジェクト src を dst（無いフォルダ）に写す（CopyProject）。matomezu.json が無いか、ふつうのファイルでなければ、何も写さずに断る。
+// 名乗りを読むのと変換は、写した物で行う（src のままだと、matomezu.json や package.json のシンボリックリンクから、フォルダの外が読まれる）
+func CopyCheckedProject(src, dst string) error {
+	if err := checkManifestFile(src); err != nil {
+		return err
+	}
+	return CopyProject(src, dst)
+}
+
+// CopyProject は、フォルダ src を dst（無いフォルダ）に写す。中のシンボリックリンクは辿らずに写さない（フォルダの外を写さない）。src がフォルダへのシンボリックリンクなら、その先を写す
 func CopyProject(src, dst string) error {
+	src, err := filepath.EvalSymlinks(src)
+	if err != nil {
+		return err
+	}
 	return filepath.WalkDir(src, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -107,22 +120,31 @@ func copyFile(from, to string) error {
 	return out.Close()
 }
 
-// PlaceProject は、開発者プロジェクト src を root の下の id のフォルダに写す（入れてあれば入れ替える）。写すのは . で始まる作業用のフォルダ（立つときに読まない）に写してから入れ替える。
-// 写した物には、インストール元 origin の記録を足す。putBack は、入れ替えたあとに取りやめるとき、前の物に戻す（無ければ消す）。done は、取りやめないときに前の物を消す
-func PlaceProject(root, src, id string, origin Origin) (putBack, done func(), err error) {
-	dir, err := InstallDir(root, id)
+// takeIn は、開発者プロジェクト src を、root の下の . で始まる作業用のフォルダ（立つときに読まない）の new に写して、作業用のフォルダを返す
+func takeIn(root, src string) (tmp string, err error) {
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		return "", err
+	}
+	tmp, err = os.MkdirTemp(root, ".install-")
 	if err != nil {
-		return nil, nil, err
+		return "", err
 	}
-	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
-		return nil, nil, err
+	if err := CopyCheckedProject(src, filepath.Join(tmp, "new")); err != nil {
+		os.RemoveAll(tmp)
+		return "", err
 	}
-	tmp, err := os.MkdirTemp(filepath.Dir(dir), ".install-")
-	if err != nil {
-		return nil, nil, err
-	}
+	return tmp, nil
+}
+
+// swapIn は、takeIn の作業用のフォルダ tmp に写した物を、root の下の id のフォルダに置く（入れてあれば入れ替える）。
+// 写した物には、インストール元 origin の記録を足す。putBack は、入れ替えたあとに取りやめるとき、前の物に戻す（無ければ消す）。done は、取りやめないときに前の物を消す。error なら tmp を消す
+func swapIn(root, tmp, id string, origin Origin) (putBack, done func(), err error) {
 	copied := filepath.Join(tmp, "new")
-	if err := CopyProject(src, copied); err == nil {
+	dir, err := InstallDir(root, id)
+	if err == nil {
+		err = os.MkdirAll(filepath.Dir(dir), 0o755)
+	}
+	if err == nil {
 		err = writeOrigin(copied, origin)
 	}
 	if err != nil {
@@ -157,35 +179,34 @@ func PlaceProject(root, src, id string, origin Origin) (putBack, done func(), er
 // ErrOtherID は、InstallProject に渡した want と、入れる元の名乗る id が違う
 var ErrOtherID = errors.New("the plugin names another id")
 
-// InstallProject は、開発者プロジェクト src を変換して確かめ（ビルトインプラグインを依存先に書いた物は断る。builtin はビルトインプラグインか）、
-// root の下の id のフォルダに写して入れ替え、写した物を変換し直して返す。want が空でなければ、名乗る id が want でない物を ErrOtherID で断る。
-// 写したあとにだめなら前の物に戻す。putBack は、返したあとに取りやめるとき前の物に戻す。done は、取りやめないときに前の物を消す
+// InstallProject は、開発者プロジェクト src を写し、写した物を変換して確かめ（ビルトインプラグインを依存先に書いた物は断る。builtin はビルトインプラグインか）、
+// root の下の id のフォルダに入れ替える。want が空でなければ、名乗る id が want でない物を ErrOtherID で断る。
+// だめなら前の物に触らない。putBack は、返したあとに取りやめるとき前の物に戻す。done は、取りやめないときに前の物を消す
 func InstallProject(root, src, want string, origin Origin, modules Modules, builtin func(id string) bool) (b *Bundle, putBack, done func(), err error) {
-	first, err := Build(src, modules)
+	tmp, err := takeIn(root, src)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	if err := BuiltinDependency(first.Manifest, builtin); err != nil {
-		return nil, nil, nil, err
-	}
-	id := first.Manifest.ID
-	if want != "" && id != want {
-		return nil, nil, nil, fmt.Errorf("%w: it names %q, not %q", ErrOtherID, id, want)
-	}
-	putBack, done, err = PlaceProject(root, src, id, origin)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	dir, err := InstallDir(root, id)
+	b, err = BuildFrom(filepath.Join(tmp, "new"), origin, modules)
 	if err == nil {
-		b, err = Build(dir, modules)
+		err = BuiltinDependency(b.Manifest, builtin)
 	}
-	if err == nil && b.Manifest.ID != id {
-		err = fmt.Errorf("plugin %s: the copied project names %q, not %q", src, b.Manifest.ID, id)
+	if err == nil && want != "" && b.Manifest.ID != want {
+		err = fmt.Errorf("%w: it names %q, not %q", ErrOtherID, b.Manifest.ID, want)
+	}
+	if err != nil {
+		os.RemoveAll(tmp)
+		return nil, nil, nil, err
+	}
+	putBack, done, err = swapIn(root, tmp, b.Manifest.ID, origin)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if b.Dir, err = InstallDir(root, b.Manifest.ID); err == nil {
+		b.Dir, err = filepath.Abs(b.Dir)
 	}
 	if err != nil {
 		putBack()
-		done()
 		return nil, nil, nil, err
 	}
 	return b, putBack, done, nil
@@ -222,11 +243,12 @@ func SameProject(src, dir string) (bool, error) {
 
 // projectFiles は、CopyProject が写す物（フォルダは "/" を末尾に付けた名前で、ファイルは場所へ）
 func projectFiles(root string) (map[string]string, error) {
-	if _, err := os.Stat(root); err != nil {
+	root, err := filepath.EvalSymlinks(root)
+	if err != nil {
 		return nil, err
 	}
 	files := map[string]string{}
-	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+	err = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

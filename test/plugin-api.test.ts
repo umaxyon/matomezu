@@ -939,6 +939,7 @@ test("matomezu/ui が出す名前", () => {
     "useBookById",
     "useBookOpenChoice",
     "useBookWork",
+    "useBookmarksAtEdge",
     "useBrowserBack",
     "useBrowsersInUse",
     "useBundledNewer",

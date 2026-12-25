@@ -80,7 +80,7 @@ func packChecked(dir string, modules Modules) (Manifest, string, error) {
 	if err != nil {
 		return Manifest{}, "", err
 	}
-	m, err := readManifest(abs)
+	m, err := readManifest(abs, abs)
 	if err != nil {
 		return Manifest{}, "", err
 	}
