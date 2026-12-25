@@ -6,6 +6,7 @@ import { kit } from "../kit"
 import type { Project } from "../project"
 import { PROJECT_UPDATE } from "../project/actions"
 import type { Story } from "../story"
+import type { ShownBoard } from "../story/shown"
 import type { Ticket } from "../ticket"
 import { useTourProject } from "../tour/useTourProject"
 import { LaneView } from "./LaneView"
@@ -18,6 +19,7 @@ import styles from "./TaskboardView.module.css"
 
 export function BoardLanes({
   project,
+  board,
   top,
   lanes,
   byLane,
@@ -29,6 +31,7 @@ export function BoardLanes({
   ref,
 }: {
   project: Project
+  board: ShownBoard // 見せているボード（ストーリーのボードは、並ぶカードが違うので画面区画の名前を分ける）
   top: boolean // プロジェクトの画面の一番上のボード（ほかのプラグインの枠に渡す）
   lanes: readonly LaneInfo[] // 出すレーン（shown.ts の lanesOf）
   byLane: Readonly<Record<string, Ticket[]>>
@@ -40,7 +43,7 @@ export function BoardLanes({
   ref?: ((el: HTMLDivElement | null) => void) | undefined // 使い方のツアーのランドマーク（最初に出ているタスクボードの物だけ）
 }) {
   const t = useMessages(kit)
-  const scroll = useAnchorsScroll() // レーンの中の伝言や印を、横のスクロールで見えている所だけに出す
+  const scroll = useAnchorsScroll(kit.name(board.kind === "story" ? `board-lanes-${board.story}` : "board-lanes")) // レーンの中の伝言や印を、横のスクロールで見えている所だけに出す
   const box = useMemo(() => joinRefs<HTMLDivElement>(scroll, ...(ref ? [ref] : [])), [scroll, ref])
   const actions = useActions()
   const maxLane = shownLaneMax(

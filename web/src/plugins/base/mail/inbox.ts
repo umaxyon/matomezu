@@ -97,13 +97,12 @@ export function checkAllState(ids: readonly string[], checked: ReadonlySet<strin
   return count === 0 ? "none" : count === ids.length ? "all" : "some"
 }
 
-// 全選択を押したあとのチェック: 全部チェックしていれば ids を全部外し、ほかは ids を全部チェックする（ids の外のチェックはそのまま）
-export function checkAllToggled(ids: readonly string[], checked: ReadonlySet<string>): ReadonlySet<string> {
-  const clear = checkAllState(ids, checked) === "all"
-  const next = new Set(checked)
-  for (const id of ids) {
-    if (clear) next.delete(id)
-    else next.add(id)
-  }
-  return next
+// 全選択を押したあとのチェック: 全部チェックしていれば全部外し、ほかは ids を全部チェックする
+export const checkAllToggled = (ids: readonly string[], checked: ReadonlySet<string>): ReadonlySet<string> =>
+  new Set(checkAllState(ids, checked) === "all" ? [] : ids)
+
+// チェックした郵便 checked から、出している行 rows に無い物を外す。外す物が無ければ、渡した checked をそのまま返す（描く途中で比べるため）
+export function checkedOnRows(rows: readonly Pick<Mail, "id">[], checked: ReadonlySet<string>): ReadonlySet<string> {
+  const kept = rows.filter(m => checked.has(m.id))
+  return kept.length === checked.size ? checked : new Set(kept.map(m => m.id))
 }
