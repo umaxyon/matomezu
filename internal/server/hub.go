@@ -177,6 +177,7 @@ type Hub struct {
 	wakeShown              map[string]string                     // 参加者の id → 窓に知らせた、起こす知らせの通り道の様子（none は持たない。watch_lines.go の wakeStateLocked）
 	refreshShown           map[string][]string                   // 参加者の id → 窓に知らせた、リフレッシュリクエストのやり方（watch_lines.go の refreshModesLocked）
 	refreshReady           map[string]bool                       // 参加者の id → ターンが正常終了し、watch 側へリフレッシュリクエストを流してよい状態（メモリだけ。refresh.go）
+	compacting             map[string]*wakeLine                  // 参加者の id → 会話のコンパクトの頼みを流した watch の通り道（メモリだけ。refresh.go）
 	wakeLostAt             map[string]time.Time                  // 参加者の id → つながっていた通り道が切れた時点（つながるか、呼ばれたら消す。watch.go）
 	watchToldAt            map[string]time.Time                  // 参加者の id → 通り道が無いので watch を動かすよう、AI に最後に伝えた時点（つながるか、会話が移ったら消す。watch_due.go）
 	startedAt              time.Time                             // 常駐が起動した時点

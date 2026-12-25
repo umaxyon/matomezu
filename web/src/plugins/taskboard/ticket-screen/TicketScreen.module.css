@@ -66,6 +66,13 @@
     transition: none;
   }
 }
+/* クエスチョンの枠の中身: 高さは枠までで、問いの並びだけがスクロールする */
+.questionPane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
 .questionMeta {
   flex: none;
   font-size: 11px;

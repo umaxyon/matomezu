@@ -2,7 +2,7 @@
 // 右に本文（マークダウン）。本文は最初からプレビューで出ていて、ナレッジの「本文」で出し入れし、4 つの並べ方（編集・縦分割・横分割・プレビュー）を切り替える。本文の最大化で、左の枠は戻るボタンだけに畳む。
 // 履歴のアンサーシート（ワーカーブックのクエスチョン）の吹き出しを押すと、そのクエスチョンの枠が右の領域の上に重なる。名前・本文・優先度は直したそばから反映する（本文は打つたびに送り、変換中は送らない）。
 // ロック中のチケットは薄くして直せなくし、帯のロックで掛け外しする。完了のチケットは、帯のロックの左の削除のボタンで消せる（TicketRemove）。直している間（名前の入力か本文の編集にフォーカスがある間）は、チケットに編集ロックを掛ける。画面の状態は、開いているチケットが替われば初めに戻る
-import { useEffect, useMemo, useState } from "react"
+import { type ReactNode, useEffect, useMemo, useState } from "react"
 import { NO_RECORD, NO_STATE } from "../../../plugin-api"
 import {
   useActions,
@@ -20,6 +20,7 @@ import {
 import { askedPages, dateTimeText, NO_ASKED_PAGES, NO_WORKER_BOOK } from "../../base"
 import {
   BookIcon,
+  HiddenPaneScope,
   joinRefs,
   LockToggle,
   useAnchorRef,
@@ -106,16 +107,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   }, [askedSheet, id, update, clearToOpen])
   const [editing, setEditing] = useState(false) // 名前の入力か本文の編集にフォーカスがある間
   useRecordEditLock(TICKET.id, editing ? [id] : [])
-  // 頭の行（番号とタグ）は、チケットそれ自身のアンカー（鳥ツールで押すと、伝言はチケットに付く）
-  const anchor = useAnchorRef()
-  const scroll = useAnchorsScroll(kit.name("ticket-content")) // 中の物の伝言や印を、スクロールで見えている所だけに出す
   const tour = useTicketTour(id)
-  const historyScroll = useAnchorsScroll(kit.name("ticket-history"))
-  const historyLandmark = tour?.history
-  const historyRef = useMemo(
-    () => joinRefs<HTMLDivElement>(historyScroll, ...(historyLandmark ? [historyLandmark] : [])),
-    [historyScroll, historyLandmark],
-  )
   const allowed = useAllowedOn(TICKET_UPDATE.id, {}, { record: id })
   const locked = ticket.locked === true
   const canEdit = allowed.ok && !locked
@@ -183,112 +175,114 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
               </span>
             )}
           </div>
-          <div ref={scroll} className={styles.content} inert={view.maximized}>
-            <div className={styles.head} ref={anchor(id, { subject: TICKET.id, id })}>
-              <span className={styles.numbered}>
-                <span ref={tour?.number} className={styles.id}>
-                  {ticketLabelWithStory(ticket, project !== NO_RECORD ? project : undefined, stories)}
+          <HiddenPaneScope shown={!view.maximized}>
+            <ContentBox folded={view.maximized}>
+              <TicketHead ticket={id}>
+                <span className={styles.numbered}>
+                  <span ref={tour?.number} className={styles.id}>
+                    {ticketLabelWithStory(ticket, project !== NO_RECORD ? project : undefined, stories)}
+                  </span>
+                  <span ref={tour?.tags} className={styles.tagsPlace}>
+                    <TagPicker
+                      tags={tags}
+                      choices={tagChoices}
+                      canEdit={canEdit}
+                      onChange={next => edit({ tags: next })}
+                    />
+                  </span>
                 </span>
-                <span ref={tour?.tags} className={styles.tagsPlace}>
-                  <TagPicker
-                    tags={tags}
-                    choices={tagChoices}
-                    canEdit={canEdit}
-                    onChange={next => edit({ tags: next })}
-                  />
-                </span>
-              </span>
-            </div>
-            <TicketNameField
-              name={ticket.name}
-              canEdit={canEdit}
-              onEditing={setEditing}
-              onRename={name => edit({ name })}
-            />
-            <div className={styles.dates}>
-              <Fact name={t("Filed at")}>{dateTimeText(ticket.createdAt, lang)}</Fact>
-              <Fact name={t("Last changed")}>{dateTimeText(ticket.updatedAt, lang)}</Fact>
-            </div>
-            <div ref={tour?.assignees} className={styles.assignees}>
-              <span className={styles.factName}>{t("Assignees")}</span>
-              <span className={styles.assigneeList}>
-                {assignees.length > 0 ? <AssigneeBirds workrooms={assignees} working={working} /> : t("No assignees")}
-              </span>
-            </div>
-            {project !== NO_RECORD ? (
-              <StoryPicker
-                ticket={ticket}
-                project={project}
-                stories={stories}
-                placeRef={tour?.story}
+              </TicketHead>
+              <TicketNameField
+                name={ticket.name}
                 canEdit={canEdit}
-                onChange={story => edit({ story })}
+                onEditing={setEditing}
+                onRename={name => edit({ name })}
               />
-            ) : null}
-            <div ref={tour?.steps} className={styles.steps}>
-              <StepSlider
-                title={t("Priority")}
-                steps={PRIORITIES}
-                value={ticket.priority}
-                nameOf={p => t(`priority ${p}`)}
-                canEdit={canEdit}
-                onChange={priority => edit({ priority })}
-              />
-              <StepSlider
-                title={t("Volume")}
-                steps={VOLUMES}
-                value={ticket.volume}
-                nameOf={v => t(`volume ${v}`)}
-                canEdit={canEdit}
-                onChange={volume => edit({ volume })}
-              />
-            </div>
-            <SectionHead>{t("Knowledge")}</SectionHead>
-            <div className={styles.knowledge}>
-              <button
-                type="button"
-                className={styles.item}
-                aria-pressed={view.side === "body" && shown === undefined}
-                onClick={() => toSide("body")}
-              >
-                <span className={styles.itemIcon}>
-                  <BodyIcon />
+              <div className={styles.dates}>
+                <Fact name={t("Filed at")}>{dateTimeText(ticket.createdAt, lang)}</Fact>
+                <Fact name={t("Last changed")}>{dateTimeText(ticket.updatedAt, lang)}</Fact>
+              </div>
+              <div ref={tour?.assignees} className={styles.assignees}>
+                <span className={styles.factName}>{t("Assignees")}</span>
+                <span className={styles.assigneeList}>
+                  {assignees.length > 0 ? <AssigneeBirds workrooms={assignees} working={working} /> : t("No assignees")}
                 </span>
-                <span className={styles.itemName}>{t("Body")}</span>
-              </button>
-              <button
-                type="button"
-                className={styles.item}
-                aria-pressed={view.side === "work-book" && shown === undefined}
-                disabled={found === NO_WORKER_BOOK || workPages.length === 0}
-                data-work-book
-                ref={tour?.workBook}
-                // クリックで右を本文から一覧に替え、ダブルクリックで全画面で開く（最初のページ）
-                onClick={e => {
-                  if (found === NO_WORKER_BOOK) return
-                  if (e.detail <= 1) toSide("work-book")
-                  else if (e.detail === 2) shower.full(found.book, workPages[0])
-                }}
-              >
-                <span className={styles.itemIcon}>
-                  <BookIcon />
-                </span>
-                <span className={styles.itemName}>{t("Work book")}</span>
-              </button>
-            </div>
-            <SectionHead>{t("History")}</SectionHead>
-            <div ref={historyRef} className={styles.historyScroll}>
-              <TicketHistoryTimeline
-                ticket={id}
-                entries={timelineOf(rows, bubbles)}
-                openSheet={view.sheet}
-                onOpenSheet={sheet => set({ sheet })}
-                workroomNames={workroomNames}
-                laneNames={laneNames}
-                birdOf={birdOf}
-              />
-            </div>
-          </div>
+              </div>
+              {project !== NO_RECORD ? (
+                <StoryPicker
+                  ticket={ticket}
+                  project={project}
+                  stories={stories}
+                  placeRef={tour?.story}
+                  canEdit={canEdit}
+                  onChange={story => edit({ story })}
+                />
+              ) : null}
+              <div ref={tour?.steps} className={styles.steps}>
+                <StepSlider
+                  title={t("Priority")}
+                  steps={PRIORITIES}
+                  value={ticket.priority}
+                  nameOf={p => t(`priority ${p}`)}
+                  canEdit={canEdit}
+                  onChange={priority => edit({ priority })}
+                />
+                <StepSlider
+                  title={t("Volume")}
+                  steps={VOLUMES}
+                  value={ticket.volume}
+                  nameOf={v => t(`volume ${v}`)}
+                  canEdit={canEdit}
+                  onChange={volume => edit({ volume })}
+                />
+              </div>
+              <SectionHead>{t("Knowledge")}</SectionHead>
+              <div className={styles.knowledge}>
+                <button
+                  type="button"
+                  className={styles.item}
+                  aria-pressed={view.side === "body" && shown === undefined}
+                  onClick={() => toSide("body")}
+                >
+                  <span className={styles.itemIcon}>
+                    <BodyIcon />
+                  </span>
+                  <span className={styles.itemName}>{t("Body")}</span>
+                </button>
+                <button
+                  type="button"
+                  className={styles.item}
+                  aria-pressed={view.side === "work-book" && shown === undefined}
+                  disabled={found === NO_WORKER_BOOK || workPages.length === 0}
+                  data-work-book
+                  ref={tour?.workBook}
+                  // クリックで右を本文から一覧に替え、ダブルクリックで全画面で開く（最初のページ）
+                  onClick={e => {
+                    if (found === NO_WORKER_BOOK) return
+                    if (e.detail <= 1) toSide("work-book")
+                    else if (e.detail === 2) shower.full(found.book, workPages[0])
+                  }}
+                >
+                  <span className={styles.itemIcon}>
+                    <BookIcon />
+                  </span>
+                  <span className={styles.itemName}>{t("Work book")}</span>
+                </button>
+              </div>
+              <SectionHead>{t("History")}</SectionHead>
+              <HistoryBox landmark={tour?.history}>
+                <TicketHistoryTimeline
+                  ticket={id}
+                  entries={timelineOf(rows, bubbles)}
+                  openSheet={view.sheet}
+                  onOpenSheet={sheet => set({ sheet })}
+                  workroomNames={workroomNames}
+                  laneNames={laneNames}
+                  birdOf={birdOf}
+                />
+              </HistoryBox>
+            </ContentBox>
+          </HiddenPaneScope>
         </div>
         <div ref={tour?.body} className={styles.right}>
           <Side open={view.side === "body"} covered={shown !== undefined} title={t("Body")}>
@@ -297,7 +291,6 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
               body={ticket.body}
               mode={view.mode}
               maximized={view.maximized}
-              covered={shown !== undefined}
               canEdit={canEdit}
               onMode={mode => set({ mode })}
               onMaximize={() => set({ maximized: !view.maximized })}
@@ -329,6 +322,42 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
         </div>
       </section>
     </OpenChoiceHost>
+  )
+}
+
+// 左の枠の中身のスクロールする箱（中の物の伝言や印を、スクロールで見えている所だけに出す）。本文の最大化で畳んでいる間（folded）は、操作を受けない
+function ContentBox({ folded, children }: { folded: boolean; children: ReactNode }) {
+  return (
+    <div ref={useAnchorsScroll(kit.name("ticket-content"))} className={styles.content} inert={folded}>
+      {children}
+    </div>
+  )
+}
+
+// 頭の行（番号とタグ）: チケット ticket それ自身のアンカー（鳥ツールで押すと、伝言はチケットに付く）
+function TicketHead({ ticket, children }: { ticket: string; children: ReactNode }) {
+  const anchor = useAnchorRef()
+  return (
+    <div className={styles.head} ref={anchor(ticket, { subject: TICKET.id, id: ticket })}>
+      {children}
+    </div>
+  )
+}
+
+// 履歴のスクロールする箱。landmark は、使い方のツアーが指す所の ref
+function HistoryBox({
+  landmark,
+  children,
+}: {
+  landmark: ((el: HTMLDivElement | null) => void) | undefined
+  children: ReactNode
+}) {
+  const scroll = useAnchorsScroll(kit.name("ticket-history"))
+  const ref = useMemo(() => joinRefs<HTMLDivElement>(scroll, ...(landmark ? [landmark] : [])), [scroll, landmark])
+  return (
+    <div ref={ref} className={styles.historyScroll}>
+      {children}
+    </div>
   )
 }
 
