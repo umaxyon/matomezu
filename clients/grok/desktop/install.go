@@ -18,9 +18,9 @@ const askInstall = "The Grok Build app was found. matomezu will add its hooks to
 // AskInstall は、初めて a に入れる前に利用者に訊く文
 func (a App) AskInstall() string { return fmt.Sprintf(askInstall, a.HooksPath(), a.pluginDir()) }
 
-// AllowTools は、アプリの許可リストに書く、matomezu の MCP 公開ツール全部の名前。
-// アプリが許可リストと比べるのは mcp.json の MCP サーバーの名前で、アプリのほかの所に出る plugin-matomezu-matomezu-app ではない
-const AllowTools = "matomezu-app:*"
+// AllowTools は、Mac と Windows の Grok Build で確かめた MCP サーバーの名前に付ける全ツールの許可。
+// mcp.json の名前で照合する環境もあるので、確認が続くときだけそちらも案内する
+const AllowTools = "plugin-matomezu-matomezu-app:*"
 
 // AllowText は、アプリが matomezu の呼び出しを止めないように、利用者がアプリの許可リストに足す物。
 // matomezu は書かない: 書ける所（~/.cursor/permissions.json）に書くと、利用者がアプリの画面で決めた許可リストが使われなくなる
@@ -28,6 +28,7 @@ const AllowText = "The app may stop to ask before matomezu's calls; while it ask
 	"To make it ask less, open Settings > Agents in the app and add these to its allowlists:\n" +
 	"  commands:  " + WatchCommand + "\n" +
 	"  MCP tools: " + AllowTools + "\n" +
+	"If the app still asks about matomezu MCP tools, also add matomezu-app:* to the MCP allowlist.\n" +
 	"If ~/.cursor/permissions.json has terminalAllowlist or mcpAllowlist, add the line there instead: the app does not use its own list of that kind then."
 
 // App は、利用者のホームフォルダ Home に入った Grok Build のアプリ
