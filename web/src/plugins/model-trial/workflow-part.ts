@@ -91,6 +91,12 @@ function isTicketRead(call: RecordedCall): boolean {
   }
 }
 
+const isWork = (call: RecordedCall): boolean => call.actions.some(a => WORK_ACTIONS.includes(a))
+
+// 作業の前にチケットを読んだかが決まったか（読んだか、読まずに作業を始めた）
+const isReceiptSettled = (calls: readonly RecordedCall[]): boolean =>
+  calls.some(c => c.outcome === "ok" && (isTicketRead(c) || isWork(c)))
+
 // 呼び出しの記録 calls（古い順）から、作業の前にチケットを読んだかを答える
 export function receivedOf(
   calls: readonly RecordedCall[],
@@ -98,7 +104,7 @@ export function receivedOf(
 ): WorkflowRunPart["received"] {
   const passed = calls.filter(c => c.outcome === "ok")
   const read = passed.findIndex(isTicketRead)
-  const work = passed.findIndex(c => c.actions.some(a => WORK_ACTIONS.includes(a)))
+  const work = passed.findIndex(isWork)
   const first = passed[read]
   if (first === undefined || (work !== -1 && work < read)) return "not-before"
   const nudge = nudges[0]
@@ -154,8 +160,33 @@ export function sceneMarkOf(run: WorkflowRunPart, scene: TriedScene): SceneMark 
   }
 }
 
+// 試験中の場面の印。判定できるのは、受領は読んだか作業を始めたとき、質問は聞いたとき、回答と確認は報告が出たとき。
+// まだ判定できない場面のうち、最初の 1 つを進み中、残りをまだとする
+export function sceneProgressOf(
+  tried: Pick<WorkflowRunPart, "scenes" | "conditions" | "steps">,
+  calls: readonly RecordedCall[],
+): Readonly<Record<TriedScene, SceneMark | "working" | "waiting">> {
+  const { asked, finished, nudges } = tried.steps
+  const run = { ...tried, received: receivedOf(calls, nudges) }
+  const settled: Record<TriedScene, boolean> = {
+    receive: finished !== undefined || isReceiptSettled(calls),
+    ask: finished !== undefined || asked !== undefined,
+    answer: finished !== undefined,
+    review: finished !== undefined,
+  }
+  const now = tried.scenes.find(scene => !settled[scene])
+  const markOf = (scene: TriedScene) => {
+    if (!tried.scenes.includes(scene) || settled[scene]) return sceneMarkOf(run, scene)
+    return scene === now ? "working" : "waiting"
+  }
+  return { receive: markOf("receive"), ask: markOf("ask"), answer: markOf("answer"), review: markOf("review") }
+}
+
 // 条件の結果: 満たしたかと、報告の字数（報告が無ければ、どの条件も満たさない）
-export function conditionResultOf(run: WorkflowRunPart, condition: Condition): { met: boolean; count: number } {
+export function conditionResultOf(
+  run: Pick<WorkflowRunPart, "steps">,
+  condition: Condition,
+): { met: boolean; count: number } {
   const report = run.steps.finished?.report ?? ""
   const count = [...report].length
   if (count === 0) return { met: false, count }

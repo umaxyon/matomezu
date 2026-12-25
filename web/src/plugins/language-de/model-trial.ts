@@ -49,6 +49,11 @@ export const DE_MODEL_TRIAL = {
   "@matomezu/model-trial:In a workroom now": "Gerade im Arbeitsraum",
   "@matomezu/model-trial:{count} times": "{count}-mal",
   "@matomezu/model-trial:{got} / {points} points": "{got} / {points} Punkte",
+  "@matomezu/model-trial:Progress of the trial": "Fortschritt des Tests",
+  "@matomezu/model-trial:In progress": "Läuft",
+  "@matomezu/model-trial:Not yet": "Noch nicht",
+  "@matomezu/model-trial:{seconds} s": "{seconds} s",
+  "@matomezu/model-trial:It was nudged. Waiting for the answer": "Es wurde nachgehakt. Warten auf die Antwort",
   "@matomezu/model-trial:It was nudged once": "Es wurde einmal nachgehakt",
   "@matomezu/model-trial:Refused: {operation}": "Abgelehnt: {operation}",
   "@matomezu/model-trial:One run. Git and talks between AIs are not tried.":
