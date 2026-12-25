@@ -91,6 +91,12 @@ function isTicketRead(call: RecordedCall): boolean {
   }
 }
 
+const isWork = (call: RecordedCall): boolean => call.actions.some(a => WORK_ACTIONS.includes(a))
+
+// 作業の前にチケットを読んだかが決まったか（読んだか、読まずに作業を始めた）
+const isReceiptSettled = (calls: readonly RecordedCall[]): boolean =>
+  calls.some(c => c.outcome === "ok" && (isTicketRead(c) || isWork(c)))
+
 // 呼び出しの記録 calls（古い順）から、作業の前にチケットを読んだかを答える
 export function receivedOf(
   calls: readonly RecordedCall[],
@@ -98,7 +104,7 @@ export function receivedOf(
 ): WorkflowRunPart["received"] {
   const passed = calls.filter(c => c.outcome === "ok")
   const read = passed.findIndex(isTicketRead)
-  const work = passed.findIndex(c => c.actions.some(a => WORK_ACTIONS.includes(a)))
+  const work = passed.findIndex(isWork)
   const first = passed[read]
   if (first === undefined || (work !== -1 && work < read)) return "not-before"
   const nudge = nudges[0]
@@ -154,14 +160,45 @@ export function sceneMarkOf(run: WorkflowRunPart, scene: TriedScene): SceneMark 
   }
 }
 
+// 試験中の場面の印。判定できるのは、受領は読んだか作業を始めたとき、質問は聞いたとき、回答と確認は報告が出たとき。
+// まだ判定できない場面のうち、最初の 1 つを進み中、残りをまだとする。質問が Off のときの回答は、聞くまでは対象外
+export function sceneProgressOf(
+  tried: Pick<WorkflowRunPart, "scenes" | "conditions" | "steps">,
+  calls: readonly RecordedCall[],
+): Readonly<Record<TriedScene, SceneMark | "working" | "waiting">> {
+  const { asked, finished, nudges } = tried.steps
+  const run = { ...tried, received: receivedOf(calls, nudges) }
+  const settled: Record<TriedScene, boolean> = {
+    receive: finished !== undefined || isReceiptSettled(calls),
+    ask: finished !== undefined || asked !== undefined,
+    answer: finished !== undefined || (asked === undefined && !tried.scenes.includes("ask")),
+    review: finished !== undefined,
+  }
+  const now = tried.scenes.find(scene => !settled[scene])
+  const markOf = (scene: TriedScene) => {
+    if (!tried.scenes.includes(scene) || settled[scene]) return sceneMarkOf(run, scene)
+    return scene === now ? "working" : "waiting"
+  }
+  return { receive: markOf("receive"), ask: markOf("ask"), answer: markOf("answer"), review: markOf("review") }
+}
+
 // 条件の結果: 満たしたかと、報告の字数（報告が無ければ、どの条件も満たさない）
-export function conditionResultOf(run: WorkflowRunPart, condition: Condition): { met: boolean; count: number } {
+export function conditionResultOf(
+  run: Pick<WorkflowRunPart, "steps">,
+  condition: Condition,
+): { met: boolean; count: number } {
   const report = run.steps.finished?.report ?? ""
   const count = [...report].length
   if (count === 0) return { met: false, count }
   if (condition.kind === "within") return { met: count <= condition.count, count }
   const has = report.toLowerCase().includes(condition.words.toLowerCase())
   return { met: condition.kind === "includes" ? has : !has, count }
+}
+
+// 試験中の条件の印（報告が出るまでは、まだとする）
+export function conditionProgressOf(steps: WorkflowSteps, condition: Condition): "passed" | "failed" | "waiting" {
+  if (steps.finished === undefined) return "waiting"
+  return conditionResultOf({ steps }, condition).met ? "passed" : "failed"
 }
 
 const SHARE = { passed: 1, stumbled: 0.5, failed: 0 } as const
@@ -203,9 +240,30 @@ export function triedIn(record: unknown): Pick<TriedWorkflow, "text" | "scenes">
   }
 }
 
+// 文 text の UTF-8 のバイト（ホストのエンジンに TextEncoder は無い。対にならないサロゲートは、TextEncoder と同じに U+FFFD とする）
+function* utf8Of(text: string): Generator<number> {
+  for (const char of text) {
+    const point = char.codePointAt(0) ?? 0
+    const c = point >= 0xd800 && point < 0xe000 ? 0xfffd : point
+    if (c < 0x80) yield c
+    else {
+      if (c < 0x800) yield 0xc0 | (c >> 6)
+      else {
+        if (c < 0x10000) yield 0xe0 | (c >> 12)
+        else {
+          yield 0xf0 | (c >> 18)
+          yield 0x80 | ((c >> 12) & 0x3f)
+        }
+        yield 0x80 | ((c >> 6) & 0x3f)
+      }
+      yield 0x80 | (c & 0x3f)
+    }
+  }
+}
+
 // 文 text を見分ける短い値（FNV-1a。同じ文かを比べるだけに使う）
 function digestOf(text: string): string {
   let hash = 0xcbf29ce484222325n
-  for (const byte of new TextEncoder().encode(text)) hash = BigInt.asUintN(64, (hash ^ BigInt(byte)) * 0x100000001b3n)
+  for (const byte of utf8Of(text)) hash = BigInt.asUintN(64, (hash ^ BigInt(byte)) * 0x100000001b3n)
   return hash.toString(16)
 }

@@ -299,19 +299,27 @@ func ensureCounterpart(u *home.Counterpart) (*home.Server, error) {
 		return nil, err
 	}
 	if s == nil {
+		// 相手の OS の matomezu start も同じだけ待つので、待つ時間はそれを含めて数える
+		deadline := time.Now().Add(startWait)
 		name, args, dir := counterpartCommand(*u, "start")
 		if _, err := commandOutput(dir, name, args...); err != nil {
+			// 時間いっぱい待った後の失敗は、起動の途中のこともあるので、起動できなかったとは言わずに訳を添える
+			if time.Now().After(deadline) {
+				return nil, fmt.Errorf("the server of %s has not answered yet: %w", counterpartName(*u), err)
+			}
 			return nil, fmt.Errorf("the server of %s could not be started: %w", counterpartName(*u), err)
 		}
-		deadline := time.Now().Add(startWait)
-		for s == nil {
-			if time.Now().After(deadline) {
-				return nil, fmt.Errorf("the server of %s did not start in %s", counterpartName(*u), startWait)
-			}
-			time.Sleep(100 * time.Millisecond)
+		for {
 			if s, err = counterpartRunning(u); err != nil {
 				return nil, err
 			}
+			if s != nil {
+				break
+			}
+			if time.Now().After(deadline) {
+				return nil, stillStarting(&home.Home{Dir: u.Vault})
+			}
+			time.Sleep(startPoll)
 		}
 	}
 	if note := versionNote(*u, s.Version); note != "" {

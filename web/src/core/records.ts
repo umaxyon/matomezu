@@ -1,5 +1,5 @@
 import { type CoreCatalog, ofDisabledPlugin } from "./core-catalog"
-import { migrated } from "./def/migrate"
+import { copyToMigrate, migrated } from "./def/migrate"
 import { splitId } from "./names"
 import { matchVersions, olderIn, versionsDiffer } from "./page-versions"
 import { type Warning, warning } from "./warnings"
@@ -134,8 +134,18 @@ export function matchPageCopies(
   const def = catalog.subjects.get(subject)
   if (!def?.pageCopies) return out
   const counts = new Map<string, number>()
+  // 形を確かめるのは重いので、確かめる前の写しがどれも今の版なら確かめない（写しを取り出せない形なら、下の確かめに任せる）
+  const current = (raw: unknown) => {
+    try {
+      return def.pageCopies?.of(raw as never).every(page => !isRaw(page) || !versionsDiffer(catalog, page)) ?? false
+    } catch {
+      return false
+    }
+  }
   for (const [id, raw] of Object.entries(records)) {
-    const parsed = def.record.safeParse(raw)
+    if (current(raw)) continue
+    // 形の確かめは写さない所がある（z.unknown など）ので、種類の pageCopies.with が受けた物を書き換えても元のレコードが変わらないよう、先に写す
+    const parsed = def.record.safeParse(copyToMigrate(raw))
     if (!parsed.success) continue
     const owners: string[] = []
     let stuck = 0

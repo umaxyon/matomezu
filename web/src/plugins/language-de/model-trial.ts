@@ -49,6 +49,11 @@ export const DE_MODEL_TRIAL = {
   "@matomezu/model-trial:In a workroom now": "Gerade im Arbeitsraum",
   "@matomezu/model-trial:{count} times": "{count}-mal",
   "@matomezu/model-trial:{got} / {points} points": "{got} / {points} Punkte",
+  "@matomezu/model-trial:Progress of the trial": "Fortschritt des Tests",
+  "@matomezu/model-trial:In progress": "Läuft",
+  "@matomezu/model-trial:Not yet": "Noch nicht",
+  "@matomezu/model-trial:{seconds} s": "{seconds} s",
+  "@matomezu/model-trial:It was nudged. Waiting for the answer": "Es wurde nachgehakt. Warten auf die Antwort",
   "@matomezu/model-trial:It was nudged once": "Es wurde einmal nachgehakt",
   "@matomezu/model-trial:Refused: {operation}": "Abgelehnt: {operation}",
   "@matomezu/model-trial:One run. Git and talks between AIs are not tried.":
@@ -136,4 +141,105 @@ export const DE_MODEL_TRIAL = {
   "@matomezu/model-trial:It was not there": "War nicht vorhanden",
   "@matomezu/model-trial:Workflow trial: at work": "Workflow-Test: arbeitet",
   "@matomezu/model-trial:Workflow trial: at work after your answer": "Workflow-Test: arbeitet nach der Antwort",
+  "@matomezu/model-trial:Trial request": "Testanfrage",
+  "@matomezu/model-trial:Arrived trial": "Eingetroffener Test",
+  "@matomezu/model-trial:Trials allowed from a host": "Erlaubte Tests eines Hosts",
+  "@matomezu/model-trial:Ask for a trial": "Test anfragen",
+  "@matomezu/model-trial:Decline a trial": "Test ablehnen",
+  "@matomezu/model-trial:Stop waiting for a trial": "Nicht mehr auf einen Test warten",
+  "@matomezu/model-trial:Start a trial on a paired host": "Test auf einem gekoppelten Host starten",
+  "@matomezu/model-trial:Trial not delivered": "Test nicht zugestellt",
+  "@matomezu/model-trial:Receive the result of a trial": "Testergebnis empfangen",
+  "@matomezu/model-trial:Receive a trial": "Test empfangen",
+  "@matomezu/model-trial:Return the result of a trial": "Testergebnis zurücksenden",
+  "@matomezu/model-trial:Trial result not delivered": "Testergebnis nicht zugestellt",
+  "@matomezu/model-trial:Change whether trials from a host are allowed": "Ändern, ob Tests von einem Host erlaubt sind",
+  "@matomezu/model-trial:Model trial of {name}": "Testanfrage: Modelltest von {name}",
+  "@matomezu/model-trial:Model trial of {name} on {host}": "Testanfrage: Modelltest von {name} auf {host}",
+  "@matomezu/model-trial:Workflow trial with {name}": "Testanfrage: Workflow-Test mit {name}",
+  "@matomezu/model-trial:Workflow trial with {name} on {host}": "Testanfrage: Workflow-Test mit {name} auf {host}",
+  "@matomezu/model-trial:{name} asked for it, and you started it": "{name} hat angefragt, und Sie haben gestartet",
+  "@matomezu/model-trial:{name} on {host} asked for it, and the user there started it":
+    "{name} auf {host} hat angefragt, und die Person dort hat gestartet",
+  "@matomezu/model-trial:{name} on {host}": "{name} ({host})",
+  "@matomezu/model-trial:Trials from paired hosts": "Tests von gekoppelten Hosts",
+  "@matomezu/model-trial:Let the user of a paired host start trials of the AIs here":
+    "Erlaubt der Person am gekoppelten Host, Tests der KIs hier zu starten",
+  "@matomezu/model-trial:Trials allowed": "Erlaubt",
+  "@matomezu/model-trial:Trials not allowed": "Nicht erlaubt",
+  "@matomezu/model-trial:Stop allowing": "Nicht mehr erlauben",
+  "@matomezu/model-trial:Allow…": "Erlauben…",
+  "@matomezu/model-trial:Allow": "Erlauben",
+  "@matomezu/model-trial:Cancel": "Abbrechen",
+  "@matomezu/model-trial:Let {host} start trials?": "Darf {host} Tests starten?",
+  "@matomezu/model-trial:When the user there gives the OK, the trial of an AI here starts":
+    "Gibt die Person dort ihr OK, startet der Test einer KI hier",
+  "@matomezu/model-trial:This screen acts in your place": "Dieser Bildschirm handelt für Sie",
+  "@matomezu/model-trial:It uses the usage limit of the AI, and clears its conversation at the end":
+    "Der Test verbraucht das Nutzungskontingent der KI und leert am Ende ihre Unterhaltung",
+  "@matomezu/model-trial:The text of the trial reaches the AI without your approval of each message":
+    "Der Text des Tests erreicht die KI, ohne dass Sie jede Nachricht genehmigen",
+  "@matomezu/model-trial:The workflow text of that host becomes instructions to the AI during the trial":
+    "Der Workflow-Text dieses Hosts wird während des Tests zu Anweisungen an die KI",
+  "@matomezu/model-trial:Plugin messages of that host": "Plugin-Nachrichten dieses Hosts",
+  "@matomezu/model-trial:They are allowed together. This applies to everything its plugins send, not only trials":
+    "Sie werden mit erlaubt. Das gilt für alles, was die Plugins dieses Hosts senden, nicht nur für Tests",
+  "@matomezu/model-trial:It could not be allowed. Try again in a moment.":
+    "Das Erlauben ist fehlgeschlagen. Versuchen Sie es gleich noch einmal.",
+  "@matomezu/model-trial:Waits for your OK": "Wartet auf Ihr OK",
+  "@matomezu/model-trial:On trial": "Im Test",
+  "@matomezu/model-trial:Did not start": "Nicht gestartet",
+  "@matomezu/model-trial:Trial ended": "Test beendet",
+  "@matomezu/model-trial:Declined": "Abgelehnt",
+  "@matomezu/model-trial:Closed": "Geschlossen",
+  "@matomezu/model-trial:This request is no longer kept": "Diese Anfrage ist nicht mehr vorhanden",
+  "@matomezu/model-trial:Asked by": "Angefragt von",
+  "@matomezu/model-trial:The text to try": "Zu testender Text",
+  "@matomezu/model-trial:The project is gone": "Das Projekt gibt es nicht mehr",
+  "@matomezu/model-trial:None. Only the steps are scored": "Keine. Nur die Schritte werden bewertet",
+  "@matomezu/model-trial:Sent to {host} at {time}": "Um {time} an {host} gesendet",
+  "@matomezu/model-trial:The result has not come back yet": "Das Ergebnis ist noch nicht zurück",
+  "@matomezu/model-trial:Stop waiting": "Nicht mehr warten",
+  "@matomezu/model-trial:Started at {time}": "Um {time} gestartet",
+  "@matomezu/model-trial:Keep the window open. The trial venue shows how it goes.":
+    "Lassen Sie das Fenster offen. Den Verlauf zeigt der Testraum.",
+  "@matomezu/model-trial:Open the trial venue": "Testraum öffnen",
+  "@matomezu/model-trial:You declined it": "Sie haben abgelehnt",
+  "@matomezu/model-trial:Closed without a result": "Ohne Ergebnis geschlossen",
+  "@matomezu/model-trial:Ended without a score": "Ohne Punktzahl beendet",
+  "@matomezu/model-trial:{score} points": "{score} Punkte",
+  "@matomezu/model-trial:It takes about 1 to 3 minutes, and uses the usage limit of this AI":
+    "Dauert etwa 1 bis 3 Minuten und verbraucht das Nutzungskontingent dieser KI",
+  "@matomezu/model-trial:This screen answers questions and gives the OK in your place":
+    "Fragen und das OK übernimmt dieser Bildschirm für Sie",
+  "@matomezu/model-trial:The screen of {host} answers questions and gives the OK in your place":
+    "Fragen und das OK übernimmt der Bildschirm von {host} für Sie",
+  "@matomezu/model-trial:When it ends, the conversation of this AI is cleared":
+    "Am Ende wird die Unterhaltung dieser KI geleert",
+  "@matomezu/model-trial:Keep this window open": "Lassen Sie dieses Fenster offen",
+  "@matomezu/model-trial:Keep a matomezu screen open on {host}":
+    "Lassen Sie auf {host} einen matomezu-Bildschirm offen",
+  "@matomezu/model-trial:Reason": "Grund",
+  "@matomezu/model-trial:Reason to decline": "Grund der Ablehnung (optional)",
+  "@matomezu/model-trial:Decline": "Ablehnen",
+  "@matomezu/model-trial:Try again": "Erneut versuchen",
+  "@matomezu/model-trial:{host} is not paired with this host": "{host} ist nicht mit diesem Host gekoppelt",
+  "@matomezu/model-trial:That host refused the trial. Check that it allows trials, and the version of its matomezu.":
+    "Dieser Host hat den Test abgelehnt. Prüfen Sie, ob er Tests erlaubt, und die Version seines matomezu.",
+  "@matomezu/model-trial:The matomezu of {host} has no trial venue": "Das matomezu von {host} hat keinen Testraum",
+  "@matomezu/model-trial:The matomezu of {host} is of another version, so the trial may not start":
+    "Das matomezu von {host} hat eine andere Version, daher startet der Test eventuell nicht",
+  "@matomezu/model-trial:The trial was stopped on the screen": "Der Test wurde auf dem Bildschirm abgebrochen",
+  "@matomezu/model-trial:The window that ran the trial was closed":
+    "Das Fenster, das den Test ausführte, wurde geschlossen",
+  "@matomezu/model-trial:This AI is on another trial": "Diese KI ist gerade in einem anderen Test",
+  "@matomezu/model-trial:There is no AI in that workroom now": "In diesem Arbeitsraum ist gerade keine KI",
+  "@matomezu/model-trial:It did not start within 5 minutes": "Er ist nicht innerhalb von 5 Minuten gestartet",
+  "@matomezu/model-trial:The trial could not be prepared on that host (its matomezu may be of another version)":
+    "Der Test konnte auf diesem Host nicht vorbereitet werden (dort läuft vielleicht eine andere matomezu-Version)",
+  "@matomezu/model-trial:No screen is open on that host": "Auf diesem Host ist kein Bildschirm geöffnet",
+  "@matomezu/model-trial:That host does not allow trials from here. Allow them in its trial venue.":
+    "Dieser Host erlaubt keine Tests von hier. Erlauben Sie sie dort im Testraum.",
+  "@matomezu/model-trial:That host could not be reached, or did not answer":
+    "Dieser Host war nicht erreichbar oder hat nicht geantwortet",
 } as const satisfies Partial<Record<MessageKey, string>>

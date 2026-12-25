@@ -101,6 +101,7 @@ export function LaneSettings({
         <label htmlFor={countId}>{t("Show ticket counts")}</label>
       </div>
       <PromptSplit
+        region={kit.name("project-settings-lane-rows")}
         notes={[
           ...(repeated.size > 0 ? [t("The names repeat")] : []),
           ...(hides ? [t("Tickets moved to unsorted are not shown on the board")] : []),

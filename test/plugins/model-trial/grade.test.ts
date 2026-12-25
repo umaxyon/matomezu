@@ -1,6 +1,6 @@
 // モデル試験の判定: 印・点・判定と、断りの拾い方
 import { expect, test } from "bun:test"
-import { markOf, refusalsOf, scoreOf, verdictOf } from "../../../web/src/plugins/model-trial/grade"
+import { markOf, progressMarkOf, refusalsOf, scoreOf, verdictOf } from "../../../web/src/plugins/model-trial/grade"
 import { ITEM_RULES, refusedIn, TRIAL_ITEMS, type TrialItem } from "../../../web/src/plugins/model-trial/items"
 import type { TrialProgress, TrialRun } from "../../../web/src/plugins/model-trial/trial"
 import { NOT_RECORDED, type RecordedCall } from "../../../web/src/store/state"
@@ -101,4 +101,19 @@ test("断りは、頼んでから次の項目を頼むまでの間の物を（�
       Array.from({ length: 9 }, () => refused(3, "x")),
     ).record?.length,
   ).toBe(5)
+})
+
+test("試験中の印: 最後に頼んだ項目（頼む前は初めの項目）は進み中、できないまま次を頼んだ項目はできなかった、頼んでいない項目はまだ", () => {
+  const marks = (progress: TrialProgress) => TRIAL_ITEMS.map(i => progressMarkOf({ progress, refusals: {} }, i))
+  const waiting = ["waiting", "waiting", "waiting"] as const
+  const asked: TrialProgress = {
+    desk: { askedAt: at(0), doneAt: at(1) },
+    message: { askedAt: at(1), nudgedAt: at(2), doneAt: at(3) },
+    reply: { askedAt: at(3), nudgedAt: at(4) },
+    question: { askedAt: at(5), nudgedAt: at(6) },
+  }
+  expect(marks(asked)).toEqual(["passed", "stumbled", "failed", "working", ...waiting])
+  const answered = { ...asked, question: { askedAt: at(5), doneAt: at(6) } }
+  expect(marks(answered)).toEqual(["passed", "stumbled", "failed", "passed", ...waiting])
+  expect(marks({})).toEqual(["working", "waiting", "waiting", "waiting", ...waiting])
 })

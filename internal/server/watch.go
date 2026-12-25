@@ -82,7 +82,7 @@ type wakeItem struct {
 	// handoff は、会話を空にする頼み（wakeHandoff）の前の作業（refresh.go）
 	handoff engine.WorkKey
 
-	// ifReplaced は、渡す前に後の 1 通が代わったら、その本文の前に置く文と、書いたプラグイン（代わる物でなければ空）。
+	// ifReplaced は、渡す前に後の 1 通が代わったら、その前の別の行に置く文と、書いたプラグイン（代わる物でなければ空）。
 	// superseded は、渡している途中に後の 1 通が代わった（渡せずに戻ったら捨てる。message_host.go の replaceHostHeld）
 	ifReplaced ifReplaced
 	superseded bool

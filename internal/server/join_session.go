@@ -438,6 +438,7 @@ func (h *Hub) settleNotes() error {
 			delete(h.participantNotes, id)
 			delete(h.checksReplies, id)
 			delete(h.refreshReady, id)
+			delete(h.compacting, id)
 		}
 	}
 	return h.putParticipantNotes()

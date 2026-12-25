@@ -4,7 +4,7 @@
 // 棒は向き、棒と円は並べ方（表の順・多い順・少ない順）と、値が 2 つ以上なら並べる値も選ぶ。
 // 数字のカードは CardFields、表はセルのビジュアル（CellVisualFields）を選ぶ
 import { useMessages } from "../../../../plugin-api/ui"
-import { controlClass, Field } from "../../../base/ui"
+import { controlClass, Field, useScreenRegionRef } from "../../../base/ui"
 import styles from "../dataset/DataDialog.module.css"
 import type { Draft } from "../dataset/draft"
 import { kit } from "../kit"
@@ -28,6 +28,7 @@ export function AxesFields({
   onChange: (a: AxesDraft) => void
 }) {
   const t = useMessages(kit)
+  const pickedRegion = useScreenRegionRef(kit.name("chart-picked-rows"))
   const view = axes.view
   const columns = draft.columns.map((c, i) => ({ ...c, i }))
   const numbers = columns.filter(c => c.type === "number")
@@ -203,7 +204,7 @@ export function AxesFields({
                 )}
               </Field>
               {axes.skip === "picked" && (
-                <fieldset className={styles.picked}>
+                <fieldset ref={pickedRegion} className={styles.picked}>
                   <legend>{t("Picked rows")}</legend>
                   {draft.rows.map((r, row) => (
                     <label key={r.id ?? row}>

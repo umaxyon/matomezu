@@ -3,7 +3,7 @@
 // タグはプロジェクトの順で、入らない分は「+N」
 // 押す（クリック・Space）か Enter でチケットスクリーンを開く（鳥ツールの間は、押すとスタンドを出し、Enter は開く。上下に分けて見せていれば閉じる。開き方は useOpenTicket の card）。右クリックでチケットカードのメニュー（ticket-context）を開く。上下に分けて見せているチケットのカードは色を付ける（data-open）。
 // チケットカードには data-card（チケットの id）と、そのチケットのアンカー（チケットの id）を付ける
-import { type MouseEvent, memo, useMemo } from "react"
+import { type MouseEvent, memo, useMemo, useState } from "react"
 import { useMessages } from "../../../plugin-api/ui"
 import { EmojiText, joinRefs, OneLineText, type useAnchorRef } from "../../base/ui"
 import { kit } from "../kit"
@@ -11,6 +11,8 @@ import type { CardShows, CardSize } from "../project"
 import type { Ticket } from "../ticket"
 import { AssigneeStack } from "./AssigneeStack"
 import { CardTags } from "./CardTags"
+import type { cardObserver } from "./card-observer"
+import { estimatedCardHeight } from "./card-window"
 import styles from "./LaneView.module.css"
 import { PRIORITIES, type TagRecord, VOLUMES, type WorkroomRecord } from "./shown"
 
@@ -27,6 +29,7 @@ const VOLUME_TEXT = 8
 
 // カードの操作（レーンが 1 つ作って全部のカードに渡す。カードごとに、開いているスクリーンやメニューの置き場を読まないため）: 開く・メニューを開く・アンカーを付ける
 export interface CardActions {
+  observe: ReturnType<typeof cardObserver> | undefined
   open(ticket: string): void
   menu(e: MouseEvent, ticket: string): void
   anchor(ticket: string): ReturnType<ReturnType<typeof useAnchorRef>>
@@ -35,6 +38,8 @@ export interface CardActions {
 // ボードが描き直しても、渡す値が同じカードは描き直さない（ボードはチケットの数だけカードを持つ）。
 // ストアから読む物（上下に分けて見せているか・照らしているか・カレントチケットにしているワークルーム）も、レーンが読んで値で渡す
 export const TicketCardView = memo(function TicketCardView({
+  initial,
+  seeking,
   size,
   shows,
   ticket,
@@ -47,6 +52,8 @@ export const TicketCardView = memo(function TicketCardView({
   actions,
   tour,
 }: {
+  initial: boolean
+  seeking: boolean
   size: CardSize
   shows: CardShows
   ticket: Ticket
@@ -60,15 +67,34 @@ export const TicketCardView = memo(function TicketCardView({
   tour?: ((el: HTMLDivElement | null) => void) | undefined // 使い方のツアーのランドマーク（最初のレーンの、最初のカードの物だけ。練習用のプロジェクトでは、どのレーンでも最初のカード）
 }) {
   const anchor = actions.anchor(ticket.id)
-  const attach = useMemo(() => (tour ? joinRefs(anchor, tour) : anchor), [anchor, tour])
-  const show = () => actions.open(ticket.id)
+  const [near, setNear] = useState(initial)
+  const [focused, setFocused] = useState(false)
+  // 画面外で高さが変わる編集があれば、見張りを付け直し、古い実測値を捨てる
+  const tagNames = tags.map(tag => tag.name).join("\n")
   const volumeShown = shows.volume && ticket.volume !== "none"
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 高さに関わる値が変わるたびに測り直す
+  const attach = useMemo(() => {
+    const watch = (el: HTMLDivElement | null) => (el ? actions.observe?.(el, setNear) : undefined)
+    return joinRefs<HTMLDivElement>(anchor, watch, ...(tour ? [tour] : []))
+  }, [anchor, actions, tour, size, ticket.name, tagNames, shows.priority, volumeShown])
+  // 鳥が行き先を探す前と、練習用のカードをツアーが指す前にも、実物を用意する
+  const drawn = !actions.observe || near || focused || seeking || tour !== undefined
+  const show = () => actions.open(ticket.id)
   return (
     // biome-ignore lint/a11y/useSemanticElements: 中に担当の鳥など押せる物を持つので、button にはできない
     <div
       ref={attach}
-      className={styles.card}
-      data-card={ticket.id}
+      className={drawn ? styles.card : styles.space}
+      data-card={drawn ? ticket.id : undefined}
+      data-card-space={drawn ? undefined : ticket.id}
+      style={
+        drawn
+          ? undefined
+          : { height: `var(--card-measured, ${estimatedCardHeight(size, ticket.name, tags.length, shows.priority)}px)` }
+      }
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      aria-label={drawn ? undefined : `${label} ${ticket.name}`}
       data-size={size}
       data-lit={lit}
       data-open={open}
@@ -89,7 +115,7 @@ export const TicketCardView = memo(function TicketCardView({
         }
       }}
     >
-      {size === "small" ? (
+      {!drawn ? null : size === "small" ? (
         <span className={styles.cardLine}>
           <span className={styles.cardId}>{label}</span> <EmojiText text={ticket.name} />
         </span>

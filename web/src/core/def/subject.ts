@@ -103,7 +103,8 @@ export interface SubjectDef<
   migrate?: Migrations // 古い版のレコードを今の版にする関数（core/def/migrate.ts）
   // このレコードが持つページの写し（アンサー控えの問いのページなど）の取り出し方 of と、移し替えた写しを入れ直した物 with（写しの並びと同じ順・同じ数。
   // 移し替えなかった写しは of が返した物のまま。写しに合わせてほかのフィールドも直すときは catalog の定義を引く）。
-  // 書いた種類は、ページと同じに写しの中の物の定義の版を土台が移し替えて書き直す（core/records.ts の matchPageCopies）
+  // 書いた種類は、ページと同じに写しの中の物の定義の版を土台が移し替えて書き直す（core/records.ts の matchPageCopies）。
+  // of は、形を確かめる前のレコードでも呼ばれる（投げれば、土台は形を確かめてから呼び直す）
   pageCopies?: {
     of(record: z.output<R>): readonly unknown[]
     with(record: z.output<R>, pages: readonly unknown[], catalog: CoreCatalog): z.output<R>
@@ -133,6 +134,7 @@ export interface SubjectDef<
   // AI に見せる種類（read_records）の目次の 1 行（id とともに並ぶ題）。書いた種類だけが AI に見える（書かなければ AI には見せない。AI がアクションの対象に出たその種類を read_records で読もうとしても、見せない種類だと断る。AI にレコードを読ませる種類は必ず書く）
   aiBrief?(record: z.output<R>, ctx: AIRecordContext): string
   // read_records の全文（id・ids）で AI に返すレコードの中身: AI に見せない物を抜いた形（書かなければレコードそのまま）。
+  // そのレコードから計算した、レコードに残さない値を足してもよい（値の意味は aiDescription に書く）。
   // ページ（の写し）を持つ種類は、そのページを read_page と同じ形にする（背景のタイプのページの背景は名前だけ）。全文に添える物（アノテーション・ブック）は変えない
   aiFull?(record: z.output<R>, ctx: AIRecordContext): unknown
   // 一覧の既定の目次に載せない物: 索引キー unlistedKey（keys に宣言した物。E142。載せる物では値を返さない）に値があるレコード（中身を開けずに分ける）と、載せない物が何か（unlisted。英語。actions の対象の定義で AI に見せる。並びと件数は書かない）。

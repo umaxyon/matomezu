@@ -1,15 +1,9 @@
 // モデル試験のレコード: 用意（試験用プロジェクトとチケットを作って始める）・進みを順に記録する・片付け（プロジェクトを消し、結果を残す）
 import { expect, test } from "bun:test"
 import type { BulkStep } from "../../../web/src/plugin-api"
+import { RESULT, RUNS_MAX, scoredOnly, type TrialResult } from "../../../web/src/plugins/model-trial/results"
 import { cleanupSteps, prepareSteps } from "../../../web/src/plugins/model-trial/steps"
-import {
-  RESULT,
-  RUNS_MAX,
-  scoredOnly,
-  TRIAL,
-  type Trial,
-  type TrialResult,
-} from "../../../web/src/plugins/model-trial/trial"
+import { TRIAL, type Trial } from "../../../web/src/plugins/model-trial/trial"
 import { newStore } from "../../support"
 
 const STEP = "@matomezu/model-trial:trial-step"
