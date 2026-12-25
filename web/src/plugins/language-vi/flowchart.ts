@@ -1,0 +1,40 @@
+// flowchart の文言のベトナム語の訳（文言の鍵 → 訳）
+import type { MessageKey } from "../../plugin-api"
+
+export const VI_FLOWCHART = {
+  "@matomezu/flowchart:Loop": "Vòng lặp",
+  "@matomezu/flowchart:To show steps that repeat until a condition is met":
+    "Để trình bày các bước lặp lại cho đến khi đạt điều kiện",
+  "@matomezu/flowchart:Write the draft": "Viết bản nháp",
+  "@matomezu/flowchart:Check it": "Kiểm tra lại",
+  "@matomezu/flowchart:Until there are no mistakes": "Cho đến khi hết lỗi",
+  "@matomezu/flowchart:Fix the mistakes found": "Sửa các lỗi tìm thấy",
+  "@matomezu/flowchart:Send it": "Gửi đi",
+  "@matomezu/flowchart:Flowchart": "Lưu đồ",
+  "@matomezu/flowchart:Flow direction": "Hướng luồng",
+  "@matomezu/flowchart:Down": "Xuống",
+  "@matomezu/flowchart:Right": "Sang phải",
+  "@matomezu/flowchart:Yes": "Có",
+  "@matomezu/flowchart:Branch": "Rẽ nhánh",
+  "@matomezu/flowchart:To show steps whose path splits on a condition":
+    "Để trình bày các bước có đường đi tách theo điều kiện",
+  "@matomezu/flowchart:Start": "Bắt đầu",
+  "@matomezu/flowchart:End": "Kết thúc",
+  "@matomezu/flowchart:Receive the request": "Nhận đơn đề nghị",
+  "@matomezu/flowchart:100,000 yen or more?": "Từ 100.000 yên trở lên?",
+  "@matomezu/flowchart:The section manager approves": "Trưởng nhóm phê duyệt",
+  "@matomezu/flowchart:The department manager approves": "Trưởng phòng phê duyệt",
+  "@matomezu/flowchart:Pay": "Thanh toán",
+  "@matomezu/flowchart:No": "Không",
+  "@matomezu/flowchart:Auto align": "Tự động căn chỉnh",
+  "@matomezu/flowchart:Auto align…": "Tự động căn chỉnh…",
+  "@matomezu/flowchart:Does not fit on the paper": "Không vừa trên giấy",
+  "@matomezu/flowchart:Arrange the layout automatically?": "Tự động sắp xếp bố cục?",
+  "@matomezu/flowchart:Fit {shapes} to the page and align": "Vừa khít {shapes} vào trang và căn chỉnh",
+  "@matomezu/flowchart:List separator": ", ",
+  "@matomezu/flowchart:Run": "Chạy",
+  "@matomezu/flowchart:Cancel": "Hủy",
+  "@matomezu/flowchart:Flowchart settings…": "Cài đặt lưu đồ…",
+  "@matomezu/flowchart:Flow row": "Luồng",
+  "@matomezu/flowchart:Lines part": "Đường nối",
+} as const satisfies Partial<Record<MessageKey, string>>
