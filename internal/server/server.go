@@ -155,6 +155,7 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"slices"
@@ -181,6 +182,8 @@ type Options struct {
 	URL     string                 // 画面の URL
 	Open    func(url string) error // url をブラウザで開く（無ければ開かない）。cookie のコードを付けた url を渡す
 	Cookies *ScreenCookies         // 画面 cookie（無ければ、保存しない物を作る）
+	// SameOSUser は、client から server へつないできたのが常駐と同じ OS 利用者のプログラムかを確かめ、違うか確かめられなければ誤りを返す（SameOSUser の返す物。無ければ、画面 cookie の鍵を渡す口は断る）
+	SameOSUser func(ctx context.Context, client, server netip.AddrPort) error
 	// Shoot は、見えない形で起こしたブラウザに url を width×height の窓で描かせて撮った PNG を返す（無ければページを描けない）。
 	// 見えない形で起こせるブラウザが無ければ ErrNoBrowser を包んで返す
 	Shoot    func(ctx context.Context, url string, width, height int) ([]byte, error)
@@ -234,8 +237,8 @@ func Handler(o Options) http.Handler {
 	mux.Handle("GET /api/events", o.screenForVisitors(o.events))
 	mux.Handle("GET /api/plugins/{id}/{file}", o.screenForDrawing(o.pluginFile))
 	mux.Handle("GET /api/plugins/{id}/files/{path...}", o.screenForDrawing(o.pluginFolderFile))
-	mux.Handle("GET /cookie", http.HandlerFunc(o.giveCookie))
-	mux.Handle("GET /draw", http.HandlerFunc(o.giveDrawCookie))
+	mux.Handle("GET /cookie", o.fromSameOSUser(o.giveCookie))
+	mux.Handle("GET /draw", o.fromSameOSUser(o.giveDrawCookie))
 	mux.Handle("GET /api/draw/{shot}", o.drawOnly(o.drawSpecAPI))
 	mux.Handle("GET /api/draw/{shot}/hold", o.drawOnly(o.drawHold))
 	mux.Handle("POST /api/draw/{shot}/drawn", o.drawOnly(o.drawDone))

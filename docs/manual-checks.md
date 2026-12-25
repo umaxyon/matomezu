@@ -21,7 +21,7 @@ AI のプログラムや OS・LAN での動きを変える課題は、同じコ�
 | matomezu run の中で、コマンド・画面・Vim mode のあとも起こす知らせを打つ | — | 作った。未確認（M-0639）。会話を替えないコマンド（clients/codex/program の KeepCommands: /pwd /ps /mcp /stop /raw /plan /theme /status /hooks /warnings /tui /memories /export /model）を送っても会話を忘れず、画面の写しの空でない一番下の行に「? for shortcuts」が出ているときだけ打つ（Codex 0.177.3 の出力を写しに通して確かめた。--no-alt-screen・tui.show_tooltips=false でも出た）。ほかのコマンドと、打つ・消す・カーソルを動かすのほかのキーのあとは、話しかけのフックまで待つ。Codex が案内の文を変えると打てなくなる（待つ側。呼び出しの返事で渡る） | — | 一部（M-0756）。空の CLIプロンプトは、一番下の行の「? for shortcuts」で見る（ターンの間・許可の画面・コマンドの一覧は esc to cancel）。/clear・/new のあとは新しい会話へ打つ。会話を替えないコマンドは数えていない（送ったあとは次のフックまで打たない）。Esc で割り込んだターンにはフックが来ないので、ターンの間の Esc・Ctrl+C のあとに空の CLIプロンプトに戻ったら、ターンが終わったと見る（確かめた） | 未確認（M-0858） |
 | 起きた後に正しく動く（知らせを読んで作業を続ける） | 未確認。モデルの動き。モデルごとに確かめる | 未確認。同上 | 未確認。同上 | できる（M-0756 で確かめた）。打たれた知らせの文でターンが始まり、AI が答えた | できる（M-0858 で確かめた）。ほかの AI の問いに send_message で答えた。Grok の自動の判定が、AI あての返信を止めて許可を求めることがある。デスクトップ版も、ほかの AI の問いに send_message で答えた。自動の判定（Auto-Review）が止めることがあるので、許可リストに足す（下の「推奨設定」） |
 | ツールの使い終わりを伝える | できる。PostToolUse（hook context-use） | できる。PostToolUse（hook context-use） | できない。フックが無い | 作った。未確認（M-0756）。PostToolUse（hook context-use）。コンテキストの量は、会話の記録にモデルの上限が無いので読めないと送る | できる。PostToolUse・PostToolUseFailure（hook context-use） |
-| 直近のコンテキストの量と棒の上限を伝える（上限が読めなければ 25 万を目安にする） | できる。自動圧縮が有効なら autoCompactWindow、無ければモデルの上限 | できる。config.toml の総量に対する model_auto_compact_token_limit、無ければ記録の model_context_window | できる。2026-12-23 に v2.3.0 と模擬モデルで、応答ごとの量とモデルの上限がフックに届くことを確認 | 作った。CLI 1.6.2 の記録の形と模擬入力で確認。AGY_CLI_AUTO_COMPACT_OVERRIDE の量の指定を使う。割合指定はモデル容量が分からないため換算できない | できない（M-0858）。量はステータス行のコマンドにだけ渡り、使うには利用者のステータス行の設定に書き込むことになる |
+| 直近のコンテキストの量と棒の上限を伝える（上限が読めなければ 25 万を目安にする） | できる。自動圧縮が有効なら autoCompactWindow、無ければモデルの上限 | できる。config.toml の総量に対する model_auto_compact_token_limit、無ければ記録の model_context_window | できる。2026-12-23 に v2.3.0 と模擬モデルで、応答ごとの量とモデルの上限がフックに届くことを確認 | 作った。CLI 1.6.2 の記録の形と模擬入力で確認。AGY_CLI_AUTO_COMPACT_OVERRIDE の量の指定を使う。割合指定はモデル容量が分からないため換算できない | できる（M-0902。2026-12-25 に Windows の端末版 1.0.116 とデスクトップ版 3.36.4 で、Grok の表示とほぼ同じ量が出ること、デスクトップ版は会話を縮めたあとも次の返事で追いつくことを確かめた）。フックに量が来ないので、会話の記録（公式に約束された形ではない）を読む。端末版は updates.jsonl と signals.json（2026-12-24 の記録で形を確かめた）。最初のターンがツールを使わずに終わると、量は出ない。デスクトップ版は session.sqlite（3.36.4 の記録の写しで読めた。Windows で 3〜5 ミリ秒）。会話のコンパクトのあとは、次のモデルの応答まで前の量が残る。どちらも上限はモデルの上限で、自動圧縮の割合の設定は使わない |
 | 今のモデルを伝える | できる（2026-12-22 に 2.1.355 で確かめた。M-0786）。SessionStart と PostModelSwitch（hook model）のほかに、PostToolUse（hook context-use）と Stop（hook stop）の入力の model でも伝える。会話のクリアのあとと -p の SessionStart には model が無い。サブエージェントの中のフックは伝えない | できる。SessionStart（hook model）と、MCP の呼び出しの _meta | できる。モデルの呼び出しの前の context のフックで、前に伝えた物と違えば（hook model）。サブエージェントの会話は伝えない | できる。会話の始まりとターンの頭と、モデルが変わったときの PreInvocation。サブエージェントの会話は伝えない | できる。SessionStart の modelId。effort はステータス行のコマンドにだけ来るので伝えない |
 | 許可を求めたを伝える | できる。PermissionRequest（hook context-use） | できる。PermissionRequest（hook context-use）。Codex の自動の判定（turn_context の approvals_reviewer が auto_review）が答えるときも来るので、伝えない（利用者の画面に問いが出ない。Codex 0.177.4 で見た） | できない。フックが無い | デスクトップ版は作った（M-0834。2026-12-23 に WSL のハブ 2.43.0 で WAITING と requestedInteraction.permission の検出・承認後の遷移を実測。サイドカー通しの実機確認は未確認）。許可の画面にフックが来ないため（M-0756）、サイドカーが watch SSE（sessions=1）で参加中の親会話を受け、2 秒ごとに GetConversation（IDLE は弾く）と stepOffset 付き GetCascadeTrajectorySteps で WAITING を読んで POST /api/ai/context-use（permission-asked）を送る。非公開の口が壊れたら印を出さずログに残し、開発ビルドだけ AI へ 1 度知らせる。CLI とサブエージェントの子会話は未対応 | できる（M-0858）。Notification のうち許可の物。何の許可かは来ない。デスクトップ版は伝えない（許可を求めたフックが無い） |
 | 許可の問いに答えたを伝える（鳥の許可待ちの印を下ろす） | 作った。未確認（M-0701）。許したときのフックが無いので、mod が tool.check で問いになった呼び出しを覚え、tool.run（許されて動き出す前）で hook context-use に PermissionAnswered を渡す（Web の取得・検索は tool.run を聞かないので、終わるまで印が残る）。断ったときは Interrupt（reason permission_denied。hook context-use）。mod の無い古い版は、ツールが終わる（PostToolUse）まで残る | 作った。未確認（M-0701。matomezu run の中だけ）。run が、許可を求めている間に問いに答えるキー（文字・Enter・Esc・Ctrl+C）を読んだら伝える（許した・断ったは見分けない）。matomezu run の外は、許したらツールが終わる（PostToolUse）まで、断ったら Interrupt（ターンの終わり）まで残る | できない。フックが無い | デスクトップ版は作った（M-0834。サイドカー通しの実機確認は未確認）。サイドカーが WAITING の解除（または IDLE・読めない状態）を見て POST /api/ai/context-use（permission-answered）を送る。PostToolUse も同じ toolCall.id を送る。CLI は未対応 | 作った。未確認（M-0858）。許したあとの PostToolUse。デスクトップ版は使わない（許可を求めた事を伝えないため） |
@@ -145,6 +145,18 @@ push・switch・fetch は、次の事を伝えたうえで利用者の判断に�
 - Codex のルールは頭からの一致なので、`git -C <フォルダ> commit` には当たらない。ルールで許したコマンドはサンドボックスの外で動く
 - Claude Code の Auto モードは、強制の push や git reset --hard などを断る。`autoMode.allow` は利用者の設定（~/.claude/settings.json）だけから読まれ、`"$defaults"` を入れないと既定の許しが消える（公式の説明）
 - Antigravity の優先は Deny > Ask > Allow。Windows ではコマンドの許可が全文の一致か正規表現でしか効かない（公式の説明）
+
+## 画面を開くコードと別の OS 利用者
+
+確認項目:
+- 常駐と同じ OS 利用者のブラウザでは、matomezu open で画面が開く（Linux の snap の Firefox・Mac の Safari と Chrome・WSL の nat と mirrored）
+- 別の OS 利用者が先にコードの URL を開くと 403 で断られ、そのあと本人のブラウザでは開ける（Linux・Mac・WSL）
+- Windows で、管理者でない別の OS 利用者に、ブラウザを開くコマンドの引数が見えない
+
+手順の要点:
+- PATH の先頭に、渡された URL をファイルに書くだけの wslview（Linux は xdg-open、Mac は open）を置いて、別の matomezu 保管庫フォルダで常駐を立てると、コードの URL を取れる
+- WSL の別の OS 利用者は、wsl.exe -u nobody --exec /usr/bin/curl で試せる
+- 断った理由は、常駐のログに refuse to give the screen cookie で出る
 
 ## ファイアウォールと LAN
 
