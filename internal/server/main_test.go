@@ -10,7 +10,7 @@ import (
 )
 
 // parallelTests は、-parallel を渡さないときに並べるテストの数（テストはどれもエンジンを持つので、コアの数だけ並べずに抑える）
-const parallelTests = 4
+const parallelTests = 6
 
 // gcMemoryLimit は、テストのプロセスが GC を急がせ始めるメモリの量（止める上限ではない。止める上限は scripts が掛ける）
 const gcMemoryLimit = 4 << 30
