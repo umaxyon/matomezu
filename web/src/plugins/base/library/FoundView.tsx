@@ -63,7 +63,7 @@ export function FoundView({
     ),
   )
   const count = rows.length + workRows.length
-  const scroll = useAnchorsScroll() // 中の物の伝言や印を、スクロールで見えている所だけに出す
+  const scroll = useAnchorsScroll(kit.name("library-found")) // 中の物の伝言や印を、スクロールで見えている所だけに出す
   // Tab で止まる行（ツリーで今いる行。一覧に無ければ最初の行）
   const tabbable = tabStopOf([...rows.map(r => r.id), ...workRows.map(h => h.row.id)], current)
   return (
