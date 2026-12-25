@@ -60,6 +60,16 @@ export const CODEX_EDITIONS = {
       },
     ],
   },
+  it: {
+    title: "Impostazioni di Codex",
+    pages: [
+      {
+        id: "approval",
+        title: "Come attivare la revisione automatica dei permessi in Codex",
+        text: "# Come attivare la revisione automatica dei permessi in Codex\n\nCodex CLI può chiederti il permesso nel terminale ogni volta che crea un branch di Git o fa un commit.\n\nCon la revisione automatica, un'altra IA decide se consentire queste operazioni. **Le operazioni approvate vengono eseguite senza aspettare la tua risposta.** Possono essere esaminati anche l'accesso alla rete e la scrittura fuori dalla cartella di lavoro.\n\nL'IA può sbagliare. Se una richiesta viene rifiutata o il tempo per la revisione scade, l'operazione non viene eseguita e il lavoro può fermarsi. Le domande e le richieste di chiusura di matomezu hanno ancora bisogno della tua risposta.\n\n## Configurazione\n\n1. Apri `~/.codex/config.toml` nell'ambiente in cui usi Codex CLI.\n2. Aggiungi la riga seguente all'inizio del file. Se `approvals_reviewer` compare già prima della prima riga che inizia con `[`, sostituisci quell'impostazione.\n\n```toml\napprovals_reviewer = \"auto_review\"\n```\n\n3. Riavvia Codex CLI.\n\nL'impostazione vale anche per gli altri lavori che usano lo stesso file di configurazione. Per tornare a decidere di persona, cambia la riga in `approvals_reviewer = \"user\"` e riavvia Codex CLI.\n\nLa revisione automatica funziona con impostazioni come `on-request`, che permettono a Codex di chiedere il permesso quando serve. Non cambia ciò che Codex può fare senza permesso.\n\n[Guida ufficiale di OpenAI (in inglese)](https://learn.chatgpt.com/docs/agent-approvals-security)",
+      },
+    ],
+  },
   ko: {
     title: "Codex 설정",
     pages: [
