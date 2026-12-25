@@ -273,6 +273,7 @@ export type StyleField =
   | "arrow-heads"
   | "pattern"
   | "corner"
+  | "join"
 export const styleFieldsOf = (catalog: CoreCatalog, item: string): readonly StyleField[] =>
   rulesOf(catalog, item)[kit.name("style-fields")] ?? []
 

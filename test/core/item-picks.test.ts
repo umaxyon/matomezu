@@ -121,9 +121,17 @@ const BASIC_SHAPES = [
   "hexagon",
   "circle",
 ].map(n => `@matomezu/shape:shape-${n}`)
-const SLIDE_SHAPES = ["text", "rectangle", "ellipse", "line", "block-arrow", "callout", "pattern", "free-line"].map(
-  n => `@matomezu/slide:slide-${n}`,
-)
+const SLIDE_SHAPES = [
+  "text",
+  "rectangle",
+  "ellipse",
+  "line",
+  "block-arrow",
+  "callout",
+  "pattern",
+  "curve",
+  "free-line",
+].map(n => `@matomezu/slide:slide-${n}`)
 
 // 中に文字を書く形のうち、slide に置く物（星形は中身ごとは拡大しない）
 const STAR = "@matomezu/shape:shape-star"

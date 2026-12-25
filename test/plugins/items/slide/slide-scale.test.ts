@@ -14,7 +14,7 @@ import {
   slideFigureOf,
   slideScaleOf,
 } from "../../../../web/src/plugins/base"
-import { SLIDE_PLACE, SLIDE_RESIZE, SLIDE_UPDATE } from "../../../../web/src/plugins/items/slide/actions"
+import { SLIDE_PASTE, SLIDE_PLACE, SLIDE_RESIZE, SLIDE_UPDATE } from "../../../../web/src/plugins/items/slide/actions"
 import { slideClipOfData } from "../../../../web/src/plugins/items/slide/clip"
 import { figureDragged } from "../../../../web/src/plugins/items/slide/layer"
 import { createMatomezu } from "../../../../web/src/store/create"
@@ -64,6 +64,22 @@ test("シェイプを置くと拡大率 2.4 を持ち、外の大きさは置く
   expect(sized.drawn.w).toBeCloseTo(96)
   expect(sized.drawn.h).toBeCloseTo(40)
   expect(sized.outer.w).toBeCloseTo(230.4)
+})
+
+test("拡大率のあるシェイプを書いた大きさと拡大率で置く・貼ると、その大きさが残る", () => {
+  const s = setup()
+  const props = { caption: "A", captionPlace: "outside" }
+  const id = s.placed({ item: ROUNDED, at: { x: 10, y: 20 }, w: 480, h: 200, scale: 2.4, props })
+  expect(s.shape(id)).toMatchObject({ w: 480, h: 200, scale: 2.4 })
+  expect(
+    s.perform(
+      SLIDE_PASTE.id,
+      { shapes: [{ x: 40, y: 50, item: ROUNDED, w: 480, h: 200, scale: 2.4, props }] },
+      { page: s.page },
+    ).ok,
+  ).toBe(true)
+  const pasted = (s.pageNow().slide ?? []).at(-1) as PlacedShape
+  expect(pasted).toMatchObject({ w: 480, h: 200, scale: 2.4 })
 })
 
 test("アートは w だけを書き、高さは中身から決まる（描く大きさに拡大率をかける）", () => {
