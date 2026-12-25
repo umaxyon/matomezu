@@ -12,6 +12,7 @@ import { openMailboxRow } from "./helpers/mail-row"
 import { noteText, tellStand } from "./helpers/note"
 import { storedBooks, storedRecords } from "./helpers/stored"
 import { addProject, showStoryMap } from "./helpers/taskboard"
+import { switchTool } from "./helpers/tool-picker"
 import { CONTROL_CENTER_URL, controlCenterScreen, placeUrl } from "./helpers/url"
 
 type Project = { id: string; name: string }
@@ -463,4 +464,35 @@ test("On の用語集は、ビジターの窓の書庫のプロジェクト情�
   await expect(v.getByRole("button", { name: /確認待ち/ })).toHaveCount(0)
   await expect(v.getByRole("button", { name: "＋ 用語を足す" })).toHaveCount(0)
   await expect(v.getByRole("button", { name: "使わない言葉を直す" })).toHaveCount(0)
+})
+
+test("用語提案の右の詳細の物の無い所を囲んで付けた伝言は、ほかの語を選ぶと消え、元の語に戻ると出る", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const project = await newProject(page)
+  await proposeTerms(page, project, ["甲語", "乙語"].map(added))
+  const info = await openProjectInfo(page)
+  await info.getByRole("button", { name: project.name }).dblclick()
+  await page.getByRole("tab", { name: GLOSSARY_TAB }).click()
+  await page.getByRole("button", { name: "確認待ち 2 →" }).click()
+  const list = page.getByRole("navigation", { name: /確認待ち/ })
+  await list.getByRole("button", { name: "甲語" }).click()
+  const card = page.getByRole("region", { name: "甲語", exact: true })
+  await switchTool(page, "@matomezu/base:bird")
+  // カードの下の縁をまたいで囲む（丸ごと入る物は無い）
+  const box = (await card.boundingBox())!
+  await page.mouse.move(box.x + 60, box.y + box.height - 6)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 90, box.y + box.height - 2, { steps: 4 })
+  await page.mouse.up()
+  await noteText(tellStand(page)).fill("この語のここ")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  await expect(bubble).toContainText("この語のここ")
+  await list.getByRole("button", { name: "乙語" }).click()
+  await expect(bubble).toHaveCount(0)
+  await list.getByRole("button", { name: "甲語" }).click()
+  await expect(bubble).toContainText("この語のここ")
 })

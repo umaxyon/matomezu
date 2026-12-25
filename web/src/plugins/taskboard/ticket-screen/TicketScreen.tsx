@@ -20,6 +20,7 @@ import {
 import { askedPages, dateTimeText, NO_ASKED_PAGES, NO_WORKER_BOOK } from "../../base"
 import {
   BookIcon,
+  joinRefs,
   LockToggle,
   useAnchorRef,
   useAnchorsScroll,
@@ -107,8 +108,14 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   useRecordEditLock(TICKET.id, editing ? [id] : [])
   // 頭の行（番号とタグ）は、チケットそれ自身のアンカー（鳥ツールで押すと、伝言はチケットに付く）
   const anchor = useAnchorRef()
-  const scroll = useAnchorsScroll() // 中の物の伝言や印を、スクロールで見えている所だけに出す
+  const scroll = useAnchorsScroll(kit.name("ticket-content")) // 中の物の伝言や印を、スクロールで見えている所だけに出す
   const tour = useTicketTour(id)
+  const historyScroll = useAnchorsScroll(kit.name("ticket-history"))
+  const historyLandmark = tour?.history
+  const historyRef = useMemo(
+    () => joinRefs<HTMLDivElement>(historyScroll, ...(historyLandmark ? [historyLandmark] : [])),
+    [historyScroll, historyLandmark],
+  )
   const allowed = useAllowedOn(TICKET_UPDATE.id, {}, { record: id })
   const locked = ticket.locked === true
   const canEdit = allowed.ok && !locked
@@ -270,7 +277,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
               </button>
             </div>
             <SectionHead>{t("History")}</SectionHead>
-            <div ref={tour?.history} className={styles.historyScroll}>
+            <div ref={historyRef} className={styles.historyScroll}>
               <TicketHistoryTimeline
                 ticket={id}
                 entries={timelineOf(rows, bubbles)}
