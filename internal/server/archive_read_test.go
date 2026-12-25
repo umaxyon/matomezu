@@ -127,7 +127,7 @@ func TestReadZipFileStopsAtTheLimit(t *testing.T) {
 	}
 }
 
-// 画像の合計は限らない: 前の zip の上限（64MB）を超えるアーカイブも、書き出した物をそのまま読める
+// 画像の合計は限らない: 画像だけで 64MB を超えるアーカイブも、書き出した物をそのまま読める
 func TestAnArchiveOfManyImagesIsReadBack(t *testing.T) {
 	t.Parallel()
 	bodies := map[string][]byte{}
