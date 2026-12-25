@@ -306,5 +306,8 @@ test("全文モードで続けて別のチケットを開いても、スクリ�
   await page.getByRole("button", { name: "戻る" }).click()
   await expect(page.getByRole("heading", { name: `${word}を直す` })).toBeVisible()
   await page.getByRole("button", { name: "戻る" }).click()
+  // 検索パネルを開いたまま戻ると、見出しは上の帯から開くメニューにある。
+  await expect(side).toBeVisible()
+  await page.locator('[data-compact-center="true"]').getByRole("button", { name: "メニュー", exact: true }).click()
   await expect(page.getByRole("heading", { name: "コントロールセンター" })).toBeVisible()
 })
