@@ -35,7 +35,9 @@ import {
   textItemRuleOf,
   writesText,
 } from "./item-rules"
+import { alignOf, vAlignOf } from "./props"
 import {
+  alignedFittedRect,
   drawnBoundsOf,
   drawnRect,
   fittedRect,
@@ -93,7 +95,7 @@ export function isBareText(catalog: CoreCatalog, shape: PlacedShape): boolean {
   return rule !== NOT_TEXT_ITEM && !rule.look(shapeProps(shape)).box
 }
 
-// つまみ grip で大きさを変え始める枠。箱の無い文字枠の角は、高さを字に合わせた枠から始める（字の下の空きを、字と一緒に拡大しない）
+// つまみ grip で大きさを変え始める枠。箱の無い文字枠の角は、高さを字に合わせた枠から始める（字の上下の空きを、字と一緒に拡大しない。寄せた辺は残す）
 function gripRectOf(catalog: CoreCatalog, selected: PlacedShape, grip: Grip): Rect {
   const rect = rectOf(selected)
   const rule = textItemRuleOf(catalog, selected.item)
@@ -102,7 +104,7 @@ function gripRectOf(catalog: CoreCatalog, selected: PlacedShape, grip: Grip): Re
   const look = rule.look(props)
   if (look.box) return rect
   const { h } = textFitSize(typeof props.text === "string" ? props.text : "", look, rect.w)
-  return fittedRect(rect, rotationOf(selected), { w: rect.w, h })
+  return alignedFittedRect(rect, rotationOf(selected), { w: rect.w, h }, alignOf(props.align), vAlignOf(props.vAlign))
 }
 
 // 拡大率 scale で描く形 item の、紙の上の一番小さい幅と高さ（base の slideMinOf。定義に無ければ minSizeOf に拡大率をかける）

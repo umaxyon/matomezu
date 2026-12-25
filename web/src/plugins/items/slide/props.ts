@@ -114,10 +114,18 @@ export const calloutLook = (props: z.output<typeof CalloutProps>): TextLook & { 
   ...(props.pad === undefined ? {} : { pad: props.pad }),
 })
 
+export const ALIGNS = ["left", "center", "right"] as const
+export type Align = (typeof ALIGNS)[number]
+export const VALIGNS = ["top", "middle", "bottom"] as const
+export type VAlign = (typeof VALIGNS)[number]
+export const alignOf = (align: unknown): Align => (align === "center" || align === "right" ? align : "left")
+export const vAlignOf = (vAlign: unknown): VAlign => (vAlign === "middle" || vAlign === "bottom" ? vAlign : "top")
+
 export const TextFrameProps = z.strictObject({
   text: bodyText(),
   fontSize: z.number().min(MIN_FONT_SIZE).max(MAX_FONT_SIZE).optional().describe("Text size in pixels. Without it, 24"),
-  align: z.enum(["left", "center", "right"]).optional().describe("Without it, left"),
+  align: z.enum(ALIGNS).optional().describe("Without it, left"),
+  vAlign: z.enum(VALIGNS).optional().describe("Without it, top"),
   color: ColorSchema.optional().describe("Text color. Without it, the text color of the theme"),
   box: TextBoxSchema.optional().describe(
     "A box drawn around the text, with a margin (pad, used only with a box) inside the frame. Without it, no box. To change one of its fields, send the whole box",
@@ -135,7 +143,8 @@ export const TAIL_RANGE = { min: -1000, max: 1000 } as const
 export const CalloutProps = z.strictObject({
   text: bodyText(),
   fontSize: z.number().min(MIN_FONT_SIZE).max(MAX_FONT_SIZE).optional().describe("Text size in pixels. Without it, 24"),
-  align: z.enum(["left", "center", "right"]).optional().describe("Without it, left"),
+  align: z.enum(ALIGNS).optional().describe("Without it, left"),
+  vAlign: z.enum(VALIGNS).optional().describe("Without it, top"),
   color: ColorSchema.optional().describe("Text color. Without it, the text color of the theme"),
   form: z.enum(TEXT_BOX_FORMS).optional().describe("The body's outline. Without it, rounded"),
   pad: BoxPad,
