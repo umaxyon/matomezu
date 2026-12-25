@@ -3,7 +3,8 @@ import type { MessageKey } from "../../plugin-api"
 import type { TrialMark, TrialVerdict } from "./grade"
 import type { TrialItem } from "./items"
 import { kit } from "./kit"
-import type { ShownInterruption } from "./running"
+import { NOT_READY, type NotReady } from "./request"
+import type { Interruption } from "./trial"
 import type { Condition, SceneMark, TriedScene } from "./workflow-part"
 
 export const ITEM_WORDS: Readonly<Record<TrialItem, { short: MessageKey; long: MessageKey }>> = {
@@ -29,13 +30,35 @@ export const VERDICT_WORDS: Readonly<Record<TrialVerdict, MessageKey>> = {
   "not-advised": kit.message("This model is not advised"),
 }
 
-export const INTERRUPTION_WORDS: Readonly<Record<ShownInterruption, MessageKey>> = {
+export const INTERRUPTION_WORDS: Readonly<Record<Interruption, MessageKey>> = {
+  stopped: kit.message("The trial was stopped on the screen"),
+  "window-closed": kit.message("The window that ran the trial was closed"),
   "participant-left": kit.message("The AI left the workroom"),
   "other-work": kit.message("The AI got other work, so the trial ended without answering for you"),
   "model-changed": kit.message("The model or effort changed during the trial, so it cannot tell whose score it is"),
   environment: kit.message(
     "The AI stopped or did not answer (it may wait for a permission, have reached its usage limit, or need a restart)",
   ),
+}
+
+// 頼みの試験を始められなかった訳: 相手のホストが返した物か、届かなかった結果の理由（似た物は 1 つにまとめる）
+type NotStartedKind = NotReady | "no-window" | "refused" | "unreachable"
+export const NOT_STARTED_WORDS: Readonly<Record<NotStartedKind, MessageKey>> = {
+  "not-allowed": kit.message("That host does not allow trials from here. Allow them in its trial venue."),
+  working: kit.message("This AI has work in progress. Start the trial when it has none."),
+  "handing-over": kit.message("This AI still has work to hand over. Start the trial after that."),
+  "on-trial": kit.message("This AI is on another trial"),
+  "no-ai": kit.message("There is no AI in that workroom now"),
+  expired: kit.message("It did not start within 5 minutes"),
+  "not-prepared": kit.message("The trial could not be prepared on that host (its matomezu may be of another version)"),
+  "no-window": kit.message("No screen is open on that host"),
+  refused: kit.message("That host refused the trial. Check that it allows trials, and the version of its matomezu."),
+  unreachable: kit.message("That host could not be reached, or did not answer"),
+}
+export function notStartedKind(why: string): NotStartedKind {
+  if (why === "no-window" || why === "refused") return why
+  if (why === "not-accepted") return "not-allowed"
+  return NOT_READY.find(x => x === why) ?? "unreachable"
 }
 
 // ワークフローの試験の、場面の短い名前（表の見出し）と確かめる事

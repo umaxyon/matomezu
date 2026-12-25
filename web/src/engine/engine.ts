@@ -674,8 +674,11 @@ const settingsForAI = (catalog: CoreCatalog, settings: Settings): Settings => ({
 // そのあとの読めない物のフォルダの直下の物ごとの、原因の定義のプラグイン（owners。library.ts の unreadableOwnersOf）。
 // 読めない物のフォルダの行が形に合わなければ broken（何も書かない）
 ;(
-  globalThis as { matomezuSettleLibrary?: (pages: string, folders: string, settings: string, now: string) => string }
-).matomezuSettleLibrary = (pages, folders, settings, now) => settleLibraryOf(assembled, pages, folders, settings, now)
+  globalThis as {
+    matomezuSettleLibrary?: (pageKeys: string, folderKeys: string, settings: string, now: string) => string
+  }
+).matomezuSettleLibrary = (pageKeys, folderKeys, settings, now) =>
+  settleLibraryOf(assembled, pageKeys, folderKeys, settings, now)
 
 // 設定 settings で無効の追加プラグインに加えて ids の追加プラグイン（常駐が、それで依存先が足りなくなる物も足して渡す）も無効にしたら、読めない物のフォルダへ移る物（移す順。書かない）。今の組は替えずに別に組み、
 // 常駐が移すときと同じ settleLibrary で決める。読めない物のフォルダの行が形に合わなければ broken
