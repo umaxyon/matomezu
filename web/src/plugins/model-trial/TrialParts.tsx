@@ -182,8 +182,16 @@ function AskedBy({ origin }: { origin: NonNullable<Trial["origin"]> }) {
   )
 }
 
-// 試験中の段: 進みと［試験をやめる］
-export function RunningFooter({ trial, onClose }: { trial: Trial; onClose: () => void }) {
+// 試験中の段: 進みと［試験をやめる］。listed は、同じダイアログが試験の進みの一覧を出しているか（出していれば、今の項目は書かない）
+export function RunningFooter({
+  trial,
+  listed = false,
+  onClose,
+}: {
+  trial: Trial
+  listed?: boolean
+  onClose: () => void
+}) {
   const t = useMessages(kit)
   const { finish } = useEndTrial(trial)
   // やめたのにこの段がまだ在れば、片付けが断られている
@@ -202,11 +210,13 @@ export function RunningFooter({ trial, onClose }: { trial: Trial; onClose: () =>
         title={
           trial.workflow
             ? t(trial.workflow.steps.asked ? "Workflow trial: at work after your answer" : "Workflow trial: at work")
-            : t("On trial ({at} / {all}): {item}", {
-                at: Math.max(asked.length, 1),
-                all: TRIAL_ITEMS.length,
-                item: t(ITEM_WORDS[now].long),
-              })
+            : listed
+              ? t("On trial")
+              : t("On trial ({at} / {all}): {item}", {
+                  at: Math.max(asked.length, 1),
+                  all: TRIAL_ITEMS.length,
+                  item: t(ITEM_WORDS[now].long),
+                })
         }
         text={t("You can close this dialog and the trial goes on. Keep the window open.")}
         onClose={onClose}

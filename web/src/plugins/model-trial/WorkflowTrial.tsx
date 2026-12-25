@@ -6,6 +6,7 @@ import {
   useActions,
   useMessages,
   useRecord,
+  useRecordedCalls,
   useRecords,
   useUnfinishedText,
 } from "../../plugin-api/ui"
@@ -22,6 +23,7 @@ import {
   useWorkroomRows,
 } from "../base/ui"
 import { kit } from "./kit"
+import { MarkSign } from "./MarkSign"
 import { WORKFLOW_RESULT } from "./results"
 import { ChosenAi, Footer, RunningFooter, StartFooter, UnscoredTrials } from "./TrialParts"
 import venueStyles from "./TrialVenue.module.css"
@@ -29,17 +31,21 @@ import { PROJECT, TRIAL, WORKFLOW } from "./trial"
 import { candidatesOf, chosenOf, NOBODY, resultWithRunOf } from "./venue"
 import { NONE_OPEN, WorkflowResults } from "./WorkflowResults"
 import styles from "./WorkflowTrial.module.css"
-import { CONDITION_WORDS, SCENE_WORDS } from "./words"
+import { CONDITION_WORDS, SCENE_MARK_WORDS, SCENE_WORDS } from "./words"
 import { WORKFLOW_TRIAL_DIALOG, type WorkflowTrialArgs } from "./workflow-dialog"
 import {
   CONDITIONS_MAX,
   COUNT_MAX,
   type Condition,
+  conditionResultOf,
   draftOf,
   draftText,
+  sceneProgressOf,
   TRIED_SCENES,
+  type TriedScene,
   triedIn,
   WORDS_MAX,
+  type WorkflowSteps,
 } from "./workflow-part"
 import { isResultOfWorkflowTrial, lastConditionsOf, workflowRowsOf } from "./workflow-rows"
 
@@ -81,6 +87,8 @@ export function WorkflowTrialDialog({ args: { project }, onClose }: DialogProps<
   const trial = chosen === NOBODY ? undefined : trials.find(x => x.participant === chosen.participant)
   // 選んでいる AI が、ほかのプロジェクトの文を試していることもある
   const here = trial?.workflow?.project === project ? trial.workflow : undefined
+  const calls = useRecordedCalls(here && trial ? trial.id : "")
+  const marks = here && sceneProgressOf(here, calls)
   const conditions = here?.conditions ?? draftOf(draft) ?? last
   // 見ている間に試験が終わったら、その結果の行を開く
   const seen = useRef(trial)
@@ -118,10 +126,10 @@ export function WorkflowTrialDialog({ args: { project }, onClose }: DialogProps<
           <b>{t("Steps to try (set by matomezu)")}</b>
           <ul className={styles.list}>
             {TRIED_SCENES.map(scene => {
-              const on = tried.scenes.includes(scene)
+              const on = (here ?? tried).scenes.includes(scene)
               return (
                 <li key={scene} data-off={!on}>
-                  <span aria-hidden>{on ? "☑" : "—"}</span>
+                  {marks ? <SceneSign mark={marks[scene]} /> : <span aria-hidden>{on ? "☑" : "—"}</span>}
                   <span>{t(SCENE_WORDS[scene].short)}</span>
                   <small>{on ? t(SCENE_WORDS[scene].long) : t("Off, so not tried")}</small>
                 </li>
@@ -135,6 +143,7 @@ export function WorkflowTrialDialog({ args: { project }, onClose }: DialogProps<
           <Conditions
             conditions={conditions}
             fixed={trial !== undefined}
+            steps={here?.steps}
             onChange={next => setDraft(draftText(next))}
           />
           <small>{t("Without conditions, only the steps are scored")}</small>
@@ -173,6 +182,12 @@ export function WorkflowTrialDialog({ args: { project }, onClose }: DialogProps<
   )
 }
 
+// 試験中の場面の印
+function SceneSign({ mark }: { mark: ReturnType<typeof sceneProgressOf>[TriedScene] }) {
+  if (mark === "working" || mark === "waiting") return <MarkSign mark={mark} />
+  return <MarkSign mark={mark === "excluded" ? "unreached" : mark} name={SCENE_MARK_WORDS[mark].name} />
+}
+
 const NEW_CONDITIONS: Readonly<Record<Condition["kind"], Condition>> = {
   within: { kind: "within", count: 200 },
   includes: { kind: "includes", words: "" },
@@ -180,14 +195,16 @@ const NEW_CONDITIONS: Readonly<Record<Condition["kind"], Condition>> = {
 }
 const KINDS = ["within", "includes", "excludes"] as const
 
-// 合格の条件の並び: 行ごとに値を直すか消し、下の選択で足す
+// 合格の条件の並び: 行ごとに値を直すか消し、下の選択で足す。steps はこのプロジェクトの文の試験の進み（試験中だけ。報告が出たら、満たしたかの印を付ける）
 function Conditions({
   conditions,
   fixed,
+  steps,
   onChange,
 }: {
   conditions: readonly Condition[]
   fixed: boolean
+  steps: WorkflowSteps | undefined
   onChange: (conditions: readonly Condition[]) => void
 }) {
   const t = useMessages(kit)
@@ -201,6 +218,11 @@ function Conditions({
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: 条件に id は無く、同じ条件が 2 つあることもある
             <li key={`${id}${conditions.length}-${i}`}>
+              {steps && (
+                <MarkSign
+                  mark={!steps.finished ? "waiting" : conditionResultOf({ steps }, c).met ? "passed" : "failed"}
+                />
+              )}
               <TextAround text={t(CONDITION_WORDS[c.kind], { value: "{value}" })} part="value">
                 {c.kind === "within" ? (
                   <NumberInput
