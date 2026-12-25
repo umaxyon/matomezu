@@ -1,6 +1,6 @@
 // 試験会場に出す言葉: 項目の短い名前（表の見出し）と長い名前、印、判定、点を付けずに終わった訳
 import type { MessageKey } from "../../plugin-api"
-import type { TrialMark, TrialVerdict } from "./grade"
+import type { ProgressMark, TrialMark, TrialVerdict } from "./grade"
 import type { TrialItem } from "./items"
 import { kit } from "./kit"
 import { NOT_READY, type NotReady } from "./request"
@@ -17,11 +17,18 @@ export const ITEM_WORDS: Readonly<Record<TrialItem, { short: MessageKey; long: M
   revision: { short: kit.message("Task: revision"), long: kit.message("Fix the work after it is sent back") },
 }
 
-export const MARK_WORDS: Readonly<Record<TrialMark, { sign: string; name: MessageKey }>> = {
-  passed: { sign: "○", name: kit.message("Passed") },
+const MARK_WORDS: Readonly<Record<TrialMark, { sign: string; name: MessageKey }>> = {
+  passed: { sign: "✓", name: kit.message("Passed") },
   stumbled: { sign: "△", name: kit.message("Passed after a stumble") },
   failed: { sign: "×", name: kit.message("Not passed") },
   unreached: { sign: "—", name: kit.message("Not tried") },
+}
+
+// 試験中の印（進み中は、字でなく回る輪を描く）
+export const PROGRESS_MARK_WORDS: Readonly<Record<ProgressMark, { sign: string; name: MessageKey }>> = {
+  ...MARK_WORDS,
+  working: { sign: "", name: kit.message("In progress") },
+  waiting: { sign: "・", name: kit.message("Not yet") },
 }
 
 export const VERDICT_WORDS: Readonly<Record<TrialVerdict, MessageKey>> = {
