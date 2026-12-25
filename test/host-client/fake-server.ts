@@ -103,6 +103,7 @@ export function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), sett
     fetch: async (url, init) => {
       if (
         url === "api/perform" ||
+        url === "api/perform-bulks" ||
         url === "api/view" ||
         url === "api/warnings" ||
         url === "api/log" ||
@@ -185,6 +186,15 @@ export function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), sett
     for (const t of due) t.run()
   }
   const performs = () => sent.filter(x => x.url === "api/perform")
+  // 窓を離れるときに、まとめて送った頼み
+  const leftBulks = () =>
+    sent
+      .filter(x => x.url === "api/perform-bulks")
+      .map(x => ({
+        client: x.client,
+        keepalive: x.keepalive,
+        bulks: (x.bulks as { seq: number; key: string }[]).map(b => [b.seq, b.key]),
+      }))
   const tickets = () => sent.filter(x => x.url === "api/ai-edit-tickets").map(({ url: _, ...ticket }) => ticket)
   // 名乗った窓の id と、中身を持つステージエントリ
   const holds = () => sent.filter(x => x.url === "api/hold").map(x => [x.client, x.entries])
@@ -196,6 +206,7 @@ export function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), sett
     sent,
     answer,
     performs,
+    leftBulks,
     tickets,
     holds,
     logged,
