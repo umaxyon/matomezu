@@ -193,6 +193,7 @@ export {
   LETTER_ICON,
   useShowBookmarks,
 } from "./bookmarks/ui"
+export { CalloutsView } from "./callouts/ui"
 export { type CodeSpan, highlightCode } from "./code-highlight/ui"
 export { ConnectHandles, ConnectLayer } from "./connect/ui"
 export { ConsultThread, type ThreadConsult } from "./consult-thread/ui"
@@ -388,6 +389,7 @@ export {
 export { type ScrollSurfaceRefs, useScrollSurface } from "./scroll-surface/ui"
 export { ServiceIconPicker, ServiceIconView } from "./service-icon/ui"
 export { ChoiceSetting, SettingLine, type SettingLineMode, SettingLinePlace, useRefusedLabel } from "./settings/ui"
+export { SnippetsView } from "./snippets/ui"
 export { useContentHidden } from "./stage/ui"
 export {
   type AnchorText,
