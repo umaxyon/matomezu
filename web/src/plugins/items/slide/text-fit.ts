@@ -97,8 +97,6 @@ export function textScaledSize(
   return { w: scaledW, h: kept(size.h, textFitSize(text, look, size.w).h, textFitSize(text, to, scaledW).h) }
 }
 
-// 文字 text を収める文字枠の幅と高さ（箱の余白と枠を含む）。折り返さない枠（wrapWidth が null）は、いちばん長い行の幅に合わせ、
-// 折り返す枠は幅 wrapWidth（文字枠の幅）のまま、高さだけを行の数に合わせる。空のときの字の幅は EMPTY_TEXT_WIDTH
 // 字が枠に入りきらないときは上寄せで描く（下で切る見え方を保つ）
 export function textDrawnVAlign(text: string, look: TextLook, size: Size, vAlign: unknown): VAlign {
   return textFitSize(text, look, size.w).h > size.h + 1 ? "top" : drawnVAlignOf(vAlign)
@@ -111,6 +109,8 @@ export function textVShift(frameH: number, inset: number, textH: number, vAlign:
   return vAlign === "middle" ? room / 2 : room
 }
 
+// 文字 text を収める文字枠の幅と高さ（箱の余白と枠を含む）。折り返さない枠（wrapWidth が null）は、いちばん長い行の幅に合わせ、
+// 折り返す枠は幅 wrapWidth（文字枠の幅）のまま、高さだけを行の数に合わせる。空のときの字の幅は EMPTY_TEXT_WIDTH
 export function textFitSize(text: string, look: TextLook, wrapWidth: number | null): { w: number; h: number } {
   const size = fontSizeOf(look)
   const font = fontOf(size)
