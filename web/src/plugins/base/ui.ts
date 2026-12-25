@@ -303,6 +303,7 @@ export {
   MAIL_MARK,
   type MailActionsProps,
   MailboxView,
+  MailDetails,
   MailMarkLabel,
   type MailMarkProps,
   type MailMarkTone,

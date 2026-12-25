@@ -121,6 +121,7 @@ export {
   MARKDOWN_PANE_MODE_ICONS,
   type MailActionsProps,
   MailboxView,
+  MailDetails,
   MailMarkLabel,
   type MailMarkProps,
   type MailMarkTone,

@@ -1,13 +1,15 @@
 // 試験会場とワークフローの試験のダイアログが、どちらも使う部品: 選んでいる AI の帯と、点が付かずに終わった訳と、一番下の段（開始の確認・試験中）
 import { type ReactNode, useState } from "react"
-import { NO_STATE } from "../../plugin-api"
-import { useMessages, usePluginState, useRecords } from "../../plugin-api/ui"
-import { modelText, NO_EFFORT } from "../base"
-import { ActionButton, BirdWalk, controlClass, EmojiText, Problem, useRefusalText } from "../base/ui"
+import { NO_RECORD, NO_STATE } from "../../plugin-api"
+import { useMessages, usePluginState, useRecord, useRecords } from "../../plugin-api/ui"
+import { modelText } from "../base"
+import { ActionButton, BirdWalk, controlClass, EmojiText, Problem, usePairedHosts, useRefusalText } from "../base/ui"
+import { useStartTrial } from "./hooks"
 import { TRIAL_ITEMS } from "./items"
 import { kit } from "./kit"
+import { ARRIVED, REQUEST } from "./request"
 import { RUNNING } from "./running"
-import { useEndTrial, useStartTrial } from "./TrialRunner"
+import { useEndTrial } from "./TrialRunner"
 import styles from "./TrialVenue.module.css"
 import { TRIAL, type Trial } from "./trial"
 import { type Candidate, readinessOf } from "./venue"
@@ -111,16 +113,12 @@ export function UnscoredTrials({ project }: { project: string | undefined }) {
 export function StartFooter({
   chosen,
   text,
-  projectName,
-  ticketName,
   workflow,
   missing = "",
   onClose,
 }: {
   chosen: Candidate
   text: string
-  projectName: string
-  ticketName: string
   workflow?: TriedWorkflow
   missing?: string
   onClose: () => void
@@ -143,17 +141,7 @@ export function StartFooter({
       />
     )
   const begin = () => {
-    const done = start({
-      workroom: chosen.room.id,
-      start: {
-        participant: chosen.participant,
-        model: chosen.model,
-        ...(chosen.effort === NO_EFFORT ? {} : { effort: chosen.effort }),
-        ...(workflow ? { workflow } : {}),
-      },
-      projectName,
-      ticketName,
-    })
+    const done = start(chosen, workflow ? { workflow } : {})
     if (!done.ok) {
       const refused = refusalText(done)
       setProblem(typeof refused === "string" ? refused : t("The trial could not start"))
@@ -168,6 +156,29 @@ export function StartFooter({
         </ActionButton>
       </Footer>
     </>
+  )
+}
+
+// 頼みから始まった試験の、頼んだ AI（届いた試験なら、そのホストも）
+function AskedBy({ origin }: { origin: NonNullable<Trial["origin"]> }) {
+  const t = useMessages(kit)
+  const request = useRecord(REQUEST.id, origin.kind === "request" ? origin.id : "")
+  const arrived = useRecord(ARRIVED.id, origin.kind === "arrived" ? origin.id : "")
+  const hosts = usePairedHosts()
+  if (arrived !== NO_RECORD) {
+    const host = hosts.find(h => h.hostId === arrived.hostId)?.alias ?? ""
+    return (
+      <p className={styles.askedBy}>
+        <EmojiText
+          text={t("{name} on {host} asked for it, and the user there started it", { name: arrived.asker, host })}
+        />
+      </p>
+    )
+  }
+  return request === NO_RECORD ? null : (
+    <p className={styles.askedBy}>
+      <EmojiText text={t("{name} asked for it, and you started it", { name: request.asker })} />
+    </p>
   )
 }
 
@@ -186,6 +197,7 @@ export function RunningFooter({ trial, onClose }: { trial: Trial; onClose: () =>
   return (
     <>
       {failed && <Problem>{t("The trial could not stop. Try again in a moment.")}</Problem>}
+      {trial.origin && <AskedBy origin={trial.origin} />}
       <Footer
         title={
           trial.workflow
