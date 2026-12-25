@@ -82,7 +82,8 @@ test("定義より新しい版の写しと、移し替えが投げた写しは�
 test("pageCopies を書かない種類と、形に合わないレコードには何もしない", () => {
   const catalog = catalogOf()
   expect(matchPageCopies(catalog, "@ex/none:none", { a: {} })).toEqual({ migrated: [], warnings: [], counts: [] })
-  expect(matchPageCopies(catalog, HOLDER, { h1: { id: 1, pages: [pageWith("p1", 1)] } })).toEqual({
+  // h2 は写しを取り出せない
+  expect(matchPageCopies(catalog, HOLDER, { h1: { id: 1, pages: [pageWith("p1", 1)] }, h2: { id: "h2" } })).toEqual({
     migrated: [],
     warnings: [],
     counts: [],
