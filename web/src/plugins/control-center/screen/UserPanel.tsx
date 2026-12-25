@@ -86,7 +86,7 @@ const TILE_LANDMARKS = new Map<string, string>([
 ])
 
 // サイドカラムの利用者パネル（スロット side-column に置くウィジェット user-panel のビュー）
-export function UserPanel() {
+export function UserPanel({ menuHidden }: { menuHidden: boolean }) {
   const t = useMessages(kit)
   const userName = useUserName()
   const avatar = useAvatar()
@@ -103,7 +103,7 @@ export function UserPanel() {
   const newer = (update !== NO_UPDATE_STATUS && update.state === "newer") || bundledNewer.length > 0
   const openUpdates = useOpenSettings(UPDATE_CATEGORY)
   return (
-    <Panel>
+    <Panel inert={menuHidden}>
       <Band spread>
         <h1 className={styles.title}>
           {newer ? (

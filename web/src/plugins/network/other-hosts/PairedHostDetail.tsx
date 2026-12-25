@@ -18,7 +18,7 @@ import { ProtocolWarning } from "./ProtocolWarning"
 import { ScreenPortNote } from "./ScreenPortNote"
 import { usePairedHostRow } from "./useHostRows"
 
-export function PairedHostDetail({ id, summary }: { id: string; summary?: boolean }) {
+export function PairedHostDetail({ id, summary }: { id: string; summary: boolean }) {
   const t = useMessages(kit)
   const { openDialog, perform } = useActions()
   const row = usePairedHostRow(id)

@@ -39,10 +39,13 @@ test("書庫の木と中身を行き来し、最大化を戻す", async ({ page 
   await button(page, "書庫").click()
   const tree = page.getByRole("navigation", { name: "フォルダ", exact: true })
   await tree.getByRole("button", { name: "書庫", exact: true }).click()
+  await expect(page.locator("[data-library-tree]")).toHaveAttribute("inert", "")
+  await expect(page.locator("[data-library-contents] [data-folded]")).toHaveAttribute("inert", "")
   await button(page, "新規作成 ⌄").click()
   await expect(button(page, "フォルダ新規作成")).toBeVisible()
   await button(page, "‹ フォルダの木").click()
   await expect(tree).toBeVisible()
+  await expect(page.locator("[data-library-contents]")).toHaveAttribute("inert", "")
   await button(page, "最大化").click()
   await expect(button(page, "参加者")).toBeHidden()
   await button(page, "元の大きさに戻す").click()
@@ -102,16 +105,19 @@ test("長い参加者一覧とほかのホストは一緒に送り、詳細は�
 
 test("郵便箱の実幅が640pxを境に切り替わり、メニューから設定に届く", async ({ page }) => {
   await button(page, "メニュー").click()
+  await expect(page.locator('[data-mode="menu"] > [data-participants]').first()).toHaveAttribute("inert", "")
   await expect(button(page, "全体設定")).toBeVisible()
   await button(page, "メニュー").click()
   await button(page, "郵便箱").click()
   const mail = page.getByRole("region", { name: "郵便箱", exact: true })
   await expect(mail).toHaveAttribute("data-single", "list")
+  await expect(mail.locator("[data-mail-reader]")).toHaveAttribute("inert", "")
   const frame = 420 - (await mail.evaluate(el => el.clientWidth))
   await page.setViewportSize({ width: frame + 639, height: 900 })
   await expect(mail).toHaveAttribute("data-single", "list")
   await page.setViewportSize({ width: frame + 640, height: 900 })
   await expect(mail).not.toHaveAttribute("data-single", "list")
+  await expect(mail.locator("[data-mail-reader]")).not.toHaveAttribute("inert", "")
 })
 
 test("しおりが5本と残数でも、参加者と郵便箱を押せる", async ({ page }) => {
