@@ -21,24 +21,26 @@ import (
 )
 
 // peerHello は、hello の口の答え: ホスト名・利用者名・アバター（アセットの id。無ければ空。古い版の相手は答えない）・待ち受けアドレスのポート・
-// 画面のポートと動いている OS（同じ機の常駐を見分けるため。古い版の相手は答えない）・機の印（同機ホストを見分けるため。分からなければ・古い版の相手は答えない）
+// 画面のポートと動いている OS（同じ機の常駐を見分けるため。古い版の相手は答えない）・機の証拠（同機ホストを見分けるため、機の鍵から問うた側ごとに作る。鍵が無ければ・古い版の相手は答えない）
 // （常駐間通信プロトコルの版は、包みが見出しで確かめる）
 type peerHello struct {
-	Name       string `json:"name"`
-	UserName   string `json:"userName"`
-	Avatar     string `json:"avatar,omitempty"`
-	Port       int    `json:"port"`
-	ScreenPort int    `json:"screenPort,omitempty"`
-	OS         HostOS `json:"os,omitempty"`
-	Machine    string `json:"machine,omitempty"`
+	Name         string `json:"name"`
+	UserName     string `json:"userName"`
+	Avatar       string `json:"avatar,omitempty"`
+	Port         int    `json:"port"`
+	ScreenPort   int    `json:"screenPort,omitempty"`
+	OS           HostOS `json:"os,omitempty"`
+	MachineProof string `json:"machineProof,omitempty"`
 }
 
 // 頼んだ側は、自分の待っているポートを port に載せる。こちらは、頼みの来た番地とそのポートを、相手へつなぐ所として覚える
 // （受け入れた側は相手の待ち受けアドレスを利用者から聞かないので、相手の確かめで知る。相手の IP が変わっても追える）
 func (h *Hub) peerHello(w http.ResponseWriter, r *http.Request) {
 	s := h.HostStatus()
+	proof := ""
 	if e := h.entrance.Load(); e != nil {
 		if from, ok := peer.RequestHost(r); ok {
+			proof = peer.MachineProof(e.config.MachineKey, e.config.Identity.HostID, from)
 			addr := ""
 			if port, err := strconv.Atoi(r.URL.Query().Get("port")); err == nil && port > 0 && port <= 65535 {
 				if ip, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
@@ -49,11 +51,7 @@ func (h *Hub) peerHello(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	hs := h.hostSettings()
-	machine := ""
-	if e := h.entrance.Load(); e != nil {
-		machine = e.config.Machine
-	}
-	writeJSON(w, peerHello{Name: s.Name, UserName: hs.UserName, Avatar: hs.Avatar, Port: s.Port, ScreenPort: h.screenPort(), OS: hostOSOf(s.WSL), Machine: machine})
+	writeJSON(w, peerHello{Name: s.Name, UserName: hs.UserName, Avatar: hs.Avatar, Port: s.Port, ScreenPort: h.screenPort(), OS: hostOSOf(s.WSL), MachineProof: proof})
 }
 
 // peerUnpair は、相手がペアリングを解いた知らせ: こちらの側も消す（相手には知らせ返さない）
@@ -131,6 +129,7 @@ func (h *Hub) checkPeer(e *hostEntrance, r pairedHostRecord, addr string) {
 		if resp.StatusCode != http.StatusOK || json.Unmarshal(body, &hello) != nil {
 			err = fmt.Errorf("hello answered %d", resp.StatusCode)
 		}
+		hello.Name, hello.UserName = clipName(hello.Name), clipName(hello.UserName)
 	}
 	if errors.Is(err, peer.ErrNotPaired) {
 		h.dropPairedHost(e.peers, r.HostID, "because it answered that it is not paired")
@@ -154,7 +153,7 @@ func (h *Hub) checkPeer(e *hostEntrance, r pairedHostRecord, addr string) {
 	case err == nil:
 		l.State, l.Name, l.UserName = PeerConnected, hello.Name, hello.UserName
 		l.ScreenPort, l.OS = hello.ScreenPort, knownHostOS(hello.OS)
-		l.sameMachine = hello.Machine != "" && hello.Machine == e.config.Machine
+		l.sameMachine = peer.MachineProven(e.config.MachineKey, r.HostID, e.config.Identity.HostID, hello.MachineProof)
 		if host, _, splitErr := net.SplitHostPort(addr); direct && splitErr == nil && hello.Port > 0 {
 			l.Addr = net.JoinHostPort(host, strconv.Itoa(hello.Port))
 		}
