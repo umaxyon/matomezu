@@ -14,7 +14,7 @@ import {
   arrowTextCut,
   BLOCK_ARROW_SIZE,
 } from "./block-arrow"
-import { curveJoinOf, curvePath, curvePointsOf, fittedCurve } from "./curve"
+import { curveJoinOf, curveMinimapPoints, curvePointsOf, fittedCurve } from "./curve"
 import {
   ALONG_AXIS,
   AXIS_ENDS,
@@ -278,6 +278,12 @@ export const CURVE = kit.defineShape({
   tokens: [],
   size: { w: 160, h: 80 },
   min: MIN,
+  settle: item => {
+    const props = { ...item.props }
+    if (curveJoinOf(props) === "closed") delete props.endHead
+    else delete props.fill
+    return { ...item, props }
+  },
   [kit.name("selection")]: CURVE_SELECTION,
   [kit.name("style-fields")]: ["color", "width", "dashed", "arrow", "fill", "join"],
   sizeOf: item => {
@@ -286,8 +292,8 @@ export const CURVE = kit.defineShape({
     return { w: fitted.rect.w, h: fitted.rect.h }
   },
   minimap: (item, r): MinimapMark[] => {
-    const path = curvePath(curvePointsOf(item.props), curveJoinOf(item.props), r)
-    return path ? [{ kind: "polyline", points: curvePointsOf(item.props).map(p => inRect(p, r)) }] : []
+    const points = curveMinimapPoints(curvePointsOf(item.props), curveJoinOf(item.props), r)
+    return points.length > 0 ? [{ kind: "polyline", points }] : []
   },
 })
 

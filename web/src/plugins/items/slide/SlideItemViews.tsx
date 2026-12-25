@@ -9,7 +9,7 @@ import { colorPaint, themeVar } from "../../base"
 import { OneLineText, OutlineShape, RichText } from "../../base/ui"
 import { arrowFontSize, arrowOutline, arrowTextArea } from "./block-arrow"
 import { calloutTail, tailMaskRegion } from "./callout-tail"
-import { curveJoinOf, curvePath, curvePointsOf } from "./curve"
+import { curveEndFrom, curveJoinOf, curvePath, curvePointsOf } from "./curve"
 import {
   type BlockArrowProps,
   CALLOUT_TAIL,
@@ -218,13 +218,8 @@ export function CurveView({ props, size }: ItemViewProps<z.output<typeof CurvePr
   const d = curvePath(points, join, size)
   const width = props.width ?? WIDTH
   const last = points.at(-1)
-  const prev = points.at(-2)
   const end = last ? { x: last.x * size.w, y: last.y * size.h } : null
-  const before = last?.in
-    ? { x: last.in.x * size.w, y: last.in.y * size.h }
-    : prev
-      ? { x: prev.x * size.w, y: prev.y * size.h }
-      : null
+  const before = curveEndFrom(points, size)
   const arrow =
     join === "open" && props.endHead === "arrow" && before && end
       ? arrowHead(before.x, before.y, end.x, end.y, width * 4)

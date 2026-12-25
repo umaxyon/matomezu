@@ -31,7 +31,7 @@ import {
   useShownPage,
   useStage,
 } from "../../../../plugin-api/ui"
-import { binderBackgroundLaidOf, NO_SIZE, slideOffsetOf, writesSize } from "../../../base"
+import { binderBackgroundLaidOf, NO_SIZE, paperSize, slideOffsetOf, writesSize } from "../../../base"
 import { PaperFrame, useContentHidden, useSearchLit, useSearchOpen } from "../../../base/ui"
 import { SLIDE_DELETE, SLIDE_EDIT, SLIDE_RESHAPE, SLIDE_SET } from "../commands"
 import { writesText } from "../item-rules"
@@ -131,7 +131,19 @@ function SlidePageView({
 
   const { localAt, paperAt } = useLayerPoints(ref, offset)
   const files = useSlideDropPaste({ localAt, paperAt })
-  const pointer = useSlidePointer({ stage, page, shapes, chosen, selected, placing, stamp, placingProps, paperAt })
+  const paper = page === NO_PAGE ? { w: 0, h: 0 } : paperSize(catalog, page)
+  const pointer = useSlidePointer({
+    stage,
+    page,
+    paper,
+    shapes,
+    chosen,
+    selected,
+    placing,
+    stamp,
+    placingProps,
+    paperAt,
+  })
   const { live, drawn, hover, shift, dragFrame, pen, penJoin, penHover, drawingCurve } = pointer
   // アイテムを右クリックしたら、そのアイテムを選んで（選んだ物の 1 つなら選びはそのまま）メニューを開く。操作を受けている間の空き所なら、slide の空き所のメニューを開く
   const onContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
