@@ -117,6 +117,9 @@ func newServerOn(t *testing.T, o Options, store storage.Storage) (*httptest.Serv
 	if o.Cookies == nil {
 		o.Cookies = NewScreenCookies(nil, nil)
 	}
+	if o.SameOSUser == nil {
+		o.SameOSUser = SameOSUser(false)
+	}
 	s := httptest.NewUnstartedServer(withRoutesForTest(Handler(o), o))
 	s.Config.RegisterOnShutdown(hub.CloseAll)
 	s.Start()
