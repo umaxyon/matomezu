@@ -418,7 +418,7 @@ test("ブックのフッタメニューを上げたまま、戻るでコント�
   await expect(item).toBeHidden()
 })
 
-test("受信トレイは 30 通ずつ出し、下の帯で古い方・新しい方へ送るとチェックが外れる。↓ で範囲の外の郵便へ移ると、その範囲を出す", async ({
+test("受信トレイは 30 通ずつ出し、下の帯で古い方・新しい方へ送るとチェックが外れる。↓ で範囲の外の郵便へ移ると、その範囲を出し、前の範囲のチェックは外れる", async ({
   page,
 }) => {
   await ready(page)
@@ -429,12 +429,16 @@ test("受信トレイは 30 通ずつ出し、下の帯で古い方・新しい�
   await expect(rows(page)).toHaveCount(30)
   await expect(pane.getByText("1–30 / 35")).toBeVisible()
   await expect(pane.getByRole("button", { name: "新しい郵便" })).toBeDisabled()
+  const trash = pane.getByRole("button", { name: "チェックした郵便を消す" })
+  await rows(page).first().getByRole("checkbox").check()
+  await expect(trash).toBeEnabled()
   // 30 行目（行6）を選んで ↓: 範囲の外の行5 へ移り、その範囲を出す
   await rows(page).nth(29).getByRole("button").click()
   await page.keyboard.press("ArrowDown")
   await expect(letter(page).getByRole("heading", { name: "行5" })).toBeVisible()
   await expect(pane.getByText("31–35 / 35")).toBeVisible()
   await expect(rows(page)).toHaveCount(5)
+  await expect(trash).toBeDisabled()
   // チェックしてから範囲を送ると、チェックは外れる
   await rows(page).first().getByRole("checkbox").check()
   await pane.getByRole("button", { name: "新しい郵便" }).click()
@@ -444,7 +448,7 @@ test("受信トレイは 30 通ずつ出し、下の帯で古い方・新しい�
   await expect(pane.getByRole("button", { name: "古い郵便" })).toBeDisabled()
 })
 
-test("受信トレイは、選んでいる郵便が新しい郵便に押されて範囲の外へ出ても、先頭の範囲のまま新しい郵便を見せる。タブを押し直しても、ほかの画面から戻っても先頭の範囲を出し、しおりで開けばその郵便の範囲を出す", async ({
+test("受信トレイは、選んでいる郵便が新しい郵便に押されて範囲の外へ出ても、先頭の範囲のまま新しい郵便を見せ、押し出された郵便のチェックは外れる（消す確かめも閉じる）。タブを押し直しても、ほかの画面から戻っても先頭の範囲を出し、しおりで開けばその郵便の範囲を出す", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -465,9 +469,17 @@ test("受信トレイは、選んでいる郵便が新しい郵便に押され�
   await tile("郵便箱").click()
   await listed.first().getByRole("button").click()
   await expect(pane.locator("article").getByRole("heading", { name: "行4" })).toBeVisible()
-  // 選んだ行4 が 31 通目になる
-  await send(5, 34)
+  // 選んだ行4 が 31 通目になる。押し出される前にチェックし、消す確かめを出しておく
+  const trash = pane.getByRole("button", { name: "チェックした郵便を消す" })
+  await send(5, 33)
+  await pane.getByRole("checkbox", { name: "行4 をチェック" }).check()
+  await trash.click()
+  const asking = page.getByText("1 通の郵便を消しますか？")
+  await expect(asking).toBeVisible()
+  await send(34, 34)
   await newestShown()
+  await expect(asking).toHaveCount(0)
+  await expect(trash).toBeDisabled()
   await expect(pane.locator("article").getByRole("heading", { name: "行4" })).toBeVisible()
   await pane.getByRole("tab", { name: /^AI/ }).click()
   await newestShown()
