@@ -96,7 +96,7 @@ test("Delete removes the selected curve when no point is picked, even after the 
   )
   const id = slide()[0]!.id
   store.actions.select("s1", [id])
-  store.setPluginState(CURVE_POINT_PICK.id, "s1", { item: id, index: 1 })
+  store.setPluginState(CURVE_POINT_PICK.id, "s1", { item: id, index: 1, count: 3 })
   store.actions.select("s1", [])
   store.actions.select("s1", [id])
   store.setPluginState(CURVE_POINT_PICK.id, "s1", undefined)
@@ -125,11 +125,37 @@ test("Delete removes the picked point and keeps the curve selected", () => {
   )
   const id = slide()[0]!.id
   store.actions.select("s1", [id])
-  store.setPluginState(CURVE_POINT_PICK.id, "s1", { item: id, index: 1 })
+  store.setPluginState(CURVE_POINT_PICK.id, "s1", { item: id, index: 1, count: 3 })
   expect(store.actions.command("s1", SLIDE_DELETE.id)).toBe(true)
   expect(slide()).toHaveLength(1)
   expect((slide()[0] as { props: { points: unknown[] } }).props.points).toHaveLength(2)
   expect(screenOf(store.state.getState().window).stages[0]!.selection).toEqual([id])
+})
+
+test("Delete removes the whole curve when the picked point count is stale", () => {
+  const { store, slide } = setup()
+  store.actions.perform(
+    SLIDE_PLACE.id,
+    {
+      item: CURVE,
+      at: { x: 20, y: 20 },
+      w: 100,
+      h: 40,
+      props: {
+        points: [
+          { x: 0, y: 0, kind: "corner" },
+          { x: 0.5, y: 1, kind: "corner" },
+          { x: 1, y: 0, kind: "corner" },
+        ],
+      },
+    },
+    { page: "p1" },
+  )
+  const id = slide()[0]!.id
+  store.actions.select("s1", [id])
+  store.setPluginState(CURVE_POINT_PICK.id, "s1", { item: id, index: 1, count: 4 })
+  expect(store.actions.command("s1", SLIDE_DELETE.id)).toBe(true)
+  expect(slide()).toHaveLength(0)
 })
 
 test("a refused finish keeps the drawing", () => {

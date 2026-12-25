@@ -268,7 +268,11 @@ function RemoveMark({ item, index, zoom }: { item: SelectedItem; index: number; 
       aria-label={t("Remove point")}
       style={{ left: p.x + 12 / zoom, top: p.y - 12 / zoom }}
       onPointerDown={e => e.stopPropagation()}
-      onClick={remove}
+      onClick={e => {
+        remove()
+        const layer = e.currentTarget.closest<HTMLElement>("[data-slide-layer]")
+        layer?.focus({ preventScroll: true })
+      }}
     >
       ×
     </button>

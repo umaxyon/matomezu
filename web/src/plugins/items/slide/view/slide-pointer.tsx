@@ -150,7 +150,7 @@ export function useSlidePointer({
   paperAt,
 }: PointerOn): SlidePointer {
   const catalog = useCoreCatalog()
-  const { select, setEditing } = useActions()
+  const { select, setEditing, showToast } = useActions()
   const put = useCommand(SLIDE_PUT.id)
   const finishCurve = useCommand(SLIDE_CURVE_FINISH.id)
   const finishCurveRef = useRef(finishCurve)
@@ -192,8 +192,14 @@ export function useSlidePointer({
   useEffect(() => {
     const pick = readPick()
     if (pick === NO_STATE) return
-    if (stage.selection.length !== 1 || stage.selection[0] !== pick.item) resetPick()
-  }, [stage.selection, readPick, resetPick])
+    if (stage.selection.length !== 1 || stage.selection[0] !== pick.item) {
+      resetPick()
+      return
+    }
+    const shape = shapes.find(s => s.id === pick.item)
+    // The binder background layer does not hold the curve, and must not clear the pick
+    if (shape && curvePointsOf(shapeProps(shape)).length !== pick.count) resetPick()
+  }, [stage.selection, shapes, readPick, resetPick])
 
   const finish = () => {
     drag.current = null
@@ -240,27 +246,6 @@ export function useSlidePointer({
     e.currentTarget.focus({ preventScroll: true }) // 消すキーは、このビューが焦点を持つ間に効く
     const at = paperAt(e)
     if (!at) return
-    const removeEl = target.closest<HTMLElement>("[data-curve-remove]")
-    if (removeEl && selected?.item === CURVE.id && reshape.enabled) {
-      e.preventDefault()
-      const pick = readPick()
-      if (pick !== NO_STATE) {
-        const points = curvePointsOf(shapeProps(selected))
-        const next = points.filter((_, i) => i !== pick.index)
-        if (next.length >= 2) {
-          const fitted = refittedCurve(rectOf(selected), rotationOf(selected), next, curveJoinOf(shapeProps(selected)))
-          reshape.run({
-            item: selected.id,
-            rect: roundRect(fitted.rect),
-            withContent: false,
-            props: { points: fitted.points, rotation: null },
-          })
-          resetPick()
-        }
-      }
-      finish()
-      return
-    }
     const gripEl = target.closest<HTMLElement>("[data-grip]")
     const gripId = gripEl?.dataset.grip
     const pointEl = target.closest<HTMLElement>("[data-point]")
@@ -315,6 +300,7 @@ export function useSlidePointer({
       else if (last && draw.points.length >= 2 && near(last.at)) d.again = "finish"
       else if (draw.points.length < MAX_CURVE_POINTS)
         setDraw({ ...draw, page: pageId, points: [...draw.points, { at, kind: "corner" }] })
+      else showToast({ kind: "warn", message: kit.message("Cannot place here") })
     }
   }
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
@@ -464,8 +450,9 @@ export function useSlidePointer({
             props: { points: fitted.points, rotation: null },
           })
         }
-        setPick({ item: d.item, index: d.handle.point })
-      } else if (!d.handle.grip) setPick({ item: d.item, index: d.handle.point })
+        setPick({ item: d.item, index: d.handle.point, count: curvePointsOf(shapeProps(shape)).length })
+      } else if (shape && !d.handle.grip)
+        setPick({ item: d.item, index: d.handle.point, count: curvePointsOf(shapeProps(shape)).length })
     } else if (d.kind === "point" && l?.points) {
       const shape = shapes.find(s => s.id === d.item)
       if (shape) {
