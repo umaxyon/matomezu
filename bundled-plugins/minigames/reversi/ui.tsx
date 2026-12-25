@@ -67,6 +67,7 @@ import {
   needsCard,
   type PairedHostSettings,
   type PeerLook,
+  type RestorePlan,
   restorePlan,
   settingsAfterRestore,
 } from "./game/choices"
@@ -727,13 +728,13 @@ function ReversiBookmarks() {
 
 // The invisible part at the root of the window: when a game arrives, run the marquee; and restore, as the user's operation, the settings changed for an ended game (only the items whose current value is still the changed value).
 // If a game that uses the same host's settings continues, do not restore but hand over the role of restoring (keep only restored). If the settings record has not arrived yet, wait.
-// A window tries once per game: when the host refuses, the game keeps no restored, and the next window that opens tries again
+// A window sends each of the two once per end of a game: when the host refuses, the game keeps no restored, and the next window that opens tries again
 function ReversiWatch() {
   const { runBulk } = useActions()
   const lookOf = useLooks()
   const games = useRecords(GAME.id, { where: [] }) as readonly Game[]
   const settings = usePairedHostSettings()
-  const tried = useRef(new Set<string>())
+  const tried = useRef(new Map<string, RestorePlan["kind"]>()) // the game's id → what was tried since it ended
   const invites = games.filter(g => g.status === "awaiting-user")
   useArrivalMarquee(invites, came => {
     const g = came[0]
@@ -745,13 +746,15 @@ function ReversiWatch() {
     for (const g of games) {
       const plan = restorePlan(g, games, settings)
       const changed = g.changed
-      const key = `${g.id} ${g.startedAt}` // a game started again on the same record is another one
-      if (!plan || plan.kind === "wait" || !changed || tried.current.has(key)) continue
-      tried.current.add(key)
-      runBulk([
+      if (isActive(g.status)) tried.current.delete(g.id)
+      if (!plan || plan.kind === "wait" || !changed || tried.current.get(g.id) === plan.kind) continue
+      tried.current.set(g.id, plan.kind)
+      const done = runBulk([
         ...(plan.kind === "restore" ? settingSteps(changed.pairedHost, plan.back) : []),
         { action: GAME_RESTORED.id, args: {}, on: { record: g.id }, fill: [] },
       ])
+      // Refused in the window, nothing was sent: try again when a game or the settings change
+      if (!done.ok) tried.current.delete(g.id)
     }
   }, [games, settings, runBulk])
   return null

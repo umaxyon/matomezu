@@ -88,7 +88,7 @@ function open(refuses: (bulk: Bulk) => boolean) {
       peer: { hostId: PEER, game: "g2" },
       ...game,
     }
-    kept = { ...(records as Records), [GAME]: { g1: whole } }
+    kept = { ...(records as Records), [GAME]: { ...(records as Records)[GAME], [whole.id]: whole } }
     act(() => m.receive({ pages: Object.values(pages), folders: Object.values(folders), settings, records: kept }, []))
     await settle()
   }
@@ -168,6 +168,7 @@ async function endGame(w: Opened, before = () => {}) {
   w.sent.length = 0
   const changed = { pairedHost, from: { receiverPayloads: "not-accepted" }, to: { receiverPayloads: "accepted" } }
   await w.put({ status: "ended", endReason: "ended", changed })
+  return changed
 }
 
 test("the settings changed for an ended game are put back, and the game keeps that it was done", async () => {
@@ -187,4 +188,30 @@ test("when the host refuses to put the settings back, the game does not keep tha
   expect(w.payloads()).toEqual(["accepted"])
   expect(w.games()[0]?.restored).toBeUndefined()
   expect(w.sent.length).toBe(1)
+})
+
+test("a game that goes on after the host refused to put its settings back has them put back when it ends again", async () => {
+  let refusing = false
+  const w = open(bulk => refusing && bulk.some(d => d.action === PAYLOADS_SET))
+  const changed = await endGame(w, () => {
+    refusing = true
+  })
+  refusing = false
+  await w.put({ status: "playing", changed })
+  expect(w.payloads()).toEqual(["accepted"])
+  await w.put({ status: "ended", endReason: "ended", changed })
+  expect(w.payloads()).toEqual(["not-accepted"])
+  expect(w.games()).toMatchObject([{ restored: true }])
+})
+
+test("a game whose settings the host refused to put back hands them over to the next game with the same host", async () => {
+  let refusing = false
+  const w = open(bulk => refusing && bulk.some(d => d.action === PAYLOADS_SET))
+  const changed = await endGame(w, () => {
+    refusing = true
+  })
+  await w.put({ id: "g3", status: "playing", changed })
+  expect(w.payloads()).toEqual(["accepted"])
+  expect(w.games().find(g => g.id === "g1")).toMatchObject({ restored: true })
+  expect(w.games().find(g => g.id === "g3")?.restored).toBeUndefined()
 })
