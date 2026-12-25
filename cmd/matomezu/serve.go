@@ -132,6 +132,9 @@ func (c *serveCmd) Run() error {
 	if err := storage.PruneBackups(h.BackupsDir(), storage.KeepBeforeChange, storage.BackupBeforeForm); err != nil {
 		fmt.Fprintln(os.Stderr, "backup:", err)
 	}
+	if err := storage.RemoveUnfinishedBackups(h.BackupsDir(), time.Now()); err != nil {
+		fmt.Fprintln(os.Stderr, "backup:", err)
+	}
 	if err := storage.MakeBackupsPrivate(h.BackupsDir()); err != nil {
 		fmt.Fprintln(os.Stderr, "backup:", err)
 	}

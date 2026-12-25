@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -96,11 +97,56 @@ func ListBackups(dir string) ([]BackupEntry, error) {
 // partSuffix は、写している途中のバックアップのファイル名（頭に . ）の終わり
 const partSuffix = ".part"
 
-// TakeBackup は、store の今のデータを、きっかけ kind のバックアップとして dir に取る（写し終えるまでは別の名前で書き、終えてから名前を付ける）
-func TakeBackup(store Storage, dir, kind string, now time.Time) (BackupEntry, error) {
+// writeBackup は、dir にバックアップ name を置き、そのパスを返す（dir が無ければ作る）。write には途中の名前のパスを渡し、書き終えてから name にする
+// （途中で常駐が止まっても、書きかけの物は一覧に出ず、残す数にも入らない）
+func writeBackup(dir, name string, write func(path string) error) (string, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return BackupEntry{}, err
+		return "", err
 	}
+	tmp, path := filepath.Join(dir, "."+name+partSuffix), filepath.Join(dir, name)
+	os.Remove(tmp)
+	err := write(tmp)
+	if err == nil {
+		err = os.Rename(tmp, path)
+	}
+	if err != nil {
+		os.Remove(tmp)
+		return "", err
+	}
+	return path, nil
+}
+
+// unfinishedAfter は、書きかけのバックアップを、前の回が途中で止まって残した物とみなす、最後に書いてからの長さ
+// （置き場はほかの保管庫と同じフォルダにもできるので、そこで今書いている物を消さない）
+const unfinishedAfter = 24 * time.Hour
+
+// RemoveUnfinishedBackups は、置き場 dir に、途中で止まって残った書きかけのバックアップ（と、その SQLite の付き物）を消す。
+// 名前を付け終えたバックアップと、ほかのファイルは変えない。消せない物があっても、残りを消してから、その訳を返す
+func RemoveUnfinishedBackups(dir string, now time.Time) error {
+	files, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, f := range files {
+		name, part, ok := strings.Cut(f.Name(), partSuffix)
+		if !ok || !slices.Contains([]string{"", "-journal", "-wal", "-shm"}, part) || !strings.HasPrefix(name, ".") ||
+			!backupNamePattern.MatchString(name[1:]) || !f.Type().IsRegular() {
+			continue
+		}
+		if info, err := f.Info(); err != nil || now.Sub(info.ModTime()) < unfinishedAfter {
+			continue
+		}
+		errs = append(errs, os.Remove(filepath.Join(dir, f.Name())))
+	}
+	return errors.Join(errs...)
+}
+
+// TakeBackup は、store の今のデータを、きっかけ kind のバックアップとして dir に取る
+func TakeBackup(store Storage, dir, kind string, now time.Time) (BackupEntry, error) {
 	name := BackupName(kind, now, DataVersion())
 	// 毎日の分・今すぐの分は、取る間に書かなければ、書いていない印を残す（WrittenSinceBackup）
 	var mark *backupMark
@@ -111,17 +157,11 @@ func TakeBackup(store Storage, dir, kind string, now time.Time) (BackupEntry, er
 	if mark != nil {
 		p = mark.point()
 	}
-	tmp := filepath.Join(dir, "."+name+partSuffix)
-	os.Remove(tmp)
-	if err := store.BackupTo(tmp); err != nil {
-		os.Remove(tmp)
+	path, err := writeBackup(dir, name, store.BackupTo)
+	if err != nil {
 		return BackupEntry{}, fmt.Errorf("back up the data: %w", err)
 	}
-	if err := os.Rename(tmp, filepath.Join(dir, name)); err != nil {
-		os.Remove(tmp)
-		return BackupEntry{}, err
-	}
-	info, err := os.Stat(filepath.Join(dir, name))
+	info, err := os.Stat(path)
 	if err != nil {
 		return BackupEntry{}, err
 	}
@@ -173,15 +213,15 @@ func RestoreData(dataPath, dir, src string, now time.Time) (string, error) {
 	before := ""
 	if _, err := os.Stat(dataPath); err == nil {
 		top, _ = MaxVersion(dataPath)
-		if err := os.MkdirAll(dir, 0o700); err != nil {
-			return "", fmt.Errorf("back up the data before restoring: %w", err)
-		}
-		before = filepath.Join(dir, BackupName(BackupBeforeRestore, now, formOrZero(dataPath)))
-		if err := CopyData(dataPath, before); err != nil {
-			os.Remove(before)
-			if err := copyBackupPrivately(dataPath, before); err != nil {
-				return "", fmt.Errorf("back up the data before restoring: %w", err)
+		before, err = writeBackup(dir, BackupName(BackupBeforeRestore, now, formOrZero(dataPath)), func(path string) error {
+			if CopyData(dataPath, path) == nil {
+				return nil
 			}
+			os.Remove(path)
+			return copyBackupPrivately(dataPath, path)
+		})
+		if err != nil {
+			return "", fmt.Errorf("back up the data before restoring: %w", err)
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return "", err

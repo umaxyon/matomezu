@@ -165,6 +165,7 @@ export {
   type ArchivePreview,
   type ArchivePreviewAnswer,
   type ImportArchiveAnswer,
+  isArchiveTooLarge,
   unfixable,
   useCanImportArchive,
   useExportArchive,
