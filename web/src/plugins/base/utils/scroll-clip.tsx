@@ -6,7 +6,9 @@ import { overlapOf, type ScreenBox } from "./screen-box"
 
 // 位置 position の要素の位置を決める箱（containing block）に、要素 at がなるか（at の style s）
 function holdsPositioned(position: string, s: CSSStyleDeclaration): boolean {
-  const transformed = s.transform !== "none" || s.filter !== "none" || /paint|layout|strict|content/.test(s.contain)
+  const transformed =
+    [s.transform, s.translate, s.rotate, s.scale, s.perspective, s.filter].some(v => v && v !== "none") ||
+    /paint|layout|strict|content/.test(s.contain)
   if (position === "fixed") return transformed
   return transformed || s.position !== "static"
 }
@@ -24,11 +26,16 @@ const clips = (at: Element, s: CSSStyleDeclaration): boolean =>
 // 要素 el の見える範囲（画面の上の位置）: view（無ければ文書）の中で el を囲み、はみ出しを切る要素（スクロールする物など）の、枠とスクロールバーを除いた内側を重ねた範囲。
 // own なら el 自身が中の物を切る所も重ねる。
 // 位置を決める箱が外にある物（position が absolute・fixed）は、その箱より内の要素では切らない。
-// モーダルのダイアログはいちばん上の層に出るので、その中の物は、ダイアログの外の要素では切らない
-export function clipOf(el: Element, view: Element = document.documentElement, own = false): ScreenBox {
+// モーダルのダイアログはいちばん上の層に出るので、それ自身も中の物も、ダイアログの外の要素では切らない
+export function clipBoxOf(
+  el: Element,
+  view: Element = document.documentElement,
+  { own = false }: { own?: boolean } = {},
+): ScreenBox {
   let clip: ScreenBox = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity }
   const self = getComputedStyle(el)
   if (own && clips(el, self)) clip = overlapOf(clip, innerBoxOf(el))
+  if (isModal(el)) return clip
   let position = self.position
   for (let at = el.parentElement; at && at !== view && view.contains(at); at = at.parentElement) {
     const s = getComputedStyle(at)
@@ -50,7 +57,7 @@ export function useCloseWhenScrolledOut(anchor: Element | null | undefined, onCl
     const check = () => {
       const r = anchor.getBoundingClientRect()
       if (r.width === 0 && r.height === 0) return
-      const c = clipOf(anchor)
+      const c = clipBoxOf(anchor)
       if (r.right <= c.left || r.left >= c.right || r.bottom <= c.top || r.top >= c.bottom) close.current()
     }
     window.addEventListener("scroll", check, true)

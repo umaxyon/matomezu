@@ -1,6 +1,6 @@
-// 要素の見える範囲（clipOf）: はみ出しを切る祖先の内側を重ね、切る祖先の外へ抜けた物と、箱を持たない祖先では切らない
+// 要素の見える範囲（clipBoxOf）: はみ出しを切る祖先の内側を重ね、切る祖先の外へ抜けた物と、箱を持たない祖先では切らない
 import { afterEach, expect, test } from "bun:test"
-import { clipOf } from "../../../web/src/plugins/base/utils/scroll-clip"
+import { clipBoxOf } from "../../../web/src/plugins/base/utils/scroll-clip"
 
 afterEach(() => document.body.replaceChildren())
 
@@ -23,20 +23,40 @@ function inBox(style: string, box = "") {
 
 test("はみ出しを切る祖先の内側を答え、own なら自身が切る所も重ねる", () => {
   const el = inBox("")
-  expect(clipOf(el)).toEqual(CLIPPED)
-  expect(clipOf(el.parentElement!)).toEqual(OPEN)
-  expect(clipOf(el.parentElement!, document.documentElement, true)).toEqual(CLIPPED)
-  expect(clipOf(el, el.parentElement!)).toEqual(OPEN)
+  expect(clipBoxOf(el)).toEqual(CLIPPED)
+  expect(clipBoxOf(el.parentElement!)).toEqual(OPEN)
+  expect(clipBoxOf(el.parentElement!, document.documentElement, { own: true })).toEqual(CLIPPED)
+  expect(clipBoxOf(el, el.parentElement!)).toEqual(OPEN)
 })
 
 test("fixed・absolute の物は、位置を決める箱でない祖先では切らない", () => {
-  expect(clipOf(inBox("position: fixed"))).toEqual(OPEN)
-  expect(clipOf(inBox("position: absolute", "position: static"))).toEqual(OPEN)
-  expect(clipOf(inBox("position: absolute", "position: relative"))).toEqual(CLIPPED)
-  expect(clipOf(inBox("position: fixed", "transform: scale(2)"))).toEqual(CLIPPED)
+  expect(clipBoxOf(inBox("position: fixed"))).toEqual(OPEN)
+  expect(clipBoxOf(inBox("position: absolute", "position: static"))).toEqual(OPEN)
+  expect(clipBoxOf(inBox("position: absolute", "position: relative"))).toEqual(CLIPPED)
+  expect(clipBoxOf(inBox("position: fixed", "transform: scale(2)"))).toEqual(CLIPPED)
+  expect(clipBoxOf(inBox("position: fixed", "translate: 10px"))).toEqual(CLIPPED)
 })
 
 test("箱を持たない祖先（inline・contents）では切らない", () => {
-  expect(clipOf(inBox("", "display: inline"))).toEqual(OPEN)
-  expect(clipOf(inBox("", "display: contents"))).toEqual(OPEN)
+  expect(clipBoxOf(inBox("", "display: inline"))).toEqual(OPEN)
+  expect(clipBoxOf(inBox("", "display: contents"))).toEqual(OPEN)
+})
+
+test("モーダルのダイアログとその中の物は、位置を決める箱になる祖先でも切らない。モーダルでなければ切る", () => {
+  const modalIn = (modal: boolean) => {
+    const box = inBox("", "transform: scale(2)").parentElement!
+    const dialog = document.createElement("dialog")
+    dialog.style.position = "fixed"
+    Object.defineProperty(dialog, "matches", { value: (selector: string) => modal && selector === ":modal" })
+    const field = document.createElement("input")
+    dialog.append(field)
+    box.append(dialog)
+    return { dialog, field }
+  }
+  const modal = modalIn(true)
+  expect(clipBoxOf(modal.field)).toEqual(OPEN)
+  expect(clipBoxOf(modal.dialog)).toEqual(OPEN)
+  const docked = modalIn(false)
+  expect(clipBoxOf(docked.field)).toEqual(CLIPPED)
+  expect(clipBoxOf(docked.dialog)).toEqual(CLIPPED)
 })
