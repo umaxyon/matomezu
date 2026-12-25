@@ -15,6 +15,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/umaxyon/matomezu/internal/peer"
 )
@@ -192,9 +193,13 @@ func stateOfError(err error) PeerState {
 	return PeerUnreachable
 }
 
+// sightingGap は、mDNS の知らせを続けて扱うときに空ける間
+var sightingGap = time.Second
+
 // sighted は、mDNS でほかのホストの知らせが届いたとき: ペアリングしたホストなら、知らせた所で確かめ直す（IP が変わっても、鍵で確かめて書き直す）。
 // 「いなくなる」は誰でも偽れるので、知っている所で確かめ直し、その答えで様子を変える。
-// 知らせが続いても確かめが積み上がらないよう、同じホストは 1 つずつ確かめ、間の知らせは最後の 1 つだけを使う
+// 知らせが続いても確かめと窓への知らせが積み上がらないよう、最初の知らせはすぐ扱い、そのあと sightingGap のあいだに届いた物は 1 回にまとめる
+// （同じホストの確かめは 1 つずつで、間の知らせは最後の 1 つだけを使う）
 func (h *Hub) sighted(e *hostEntrance, s peer.Sighting, gone bool) {
 	ps := e.peers
 	ps.mu.Lock()
@@ -208,7 +213,10 @@ func (h *Hub) sighted(e *hostEntrance, s peer.Sighting, gone bool) {
 	}
 	ps.mu.Unlock()
 	if !paired {
-		h.tellPeers()
+		go ps.fetchOnce("found", func() {
+			h.tellPeers()
+			time.Sleep(sightingGap)
+		})
 		return
 	}
 	go ps.fetchOnce("sighting "+s.HostID, func() {
@@ -219,6 +227,7 @@ func (h *Hub) sighted(e *hostEntrance, s peer.Sighting, gone bool) {
 		if known {
 			h.checkPeer(e, r, addr)
 		}
+		time.Sleep(sightingGap)
 	})
 }
 
