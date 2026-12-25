@@ -36,6 +36,8 @@ var (
 	ErrIntegrity = errors.New("the package does not match its integrity")
 	// ErrTooLarge は、落とす物が上限より大きい
 	ErrTooLarge = errors.New("too large")
+	// ErrRegistryURL は、npm の設定のレジストリが、http か https の URL として読めないか、クエリや # のあとを持つ
+	ErrRegistryURL = errors.New("the npm registry in the npm settings must be an http or https URL without a query")
 	// ErrRegistryUser は、npm の設定のレジストリの URL に、利用者名か鍵が入っている
 	ErrRegistryUser = errors.New("the npm registry URL must not have a user name or a password in it: use _authToken in .npmrc")
 	// ErrPlainTarball は、https のレジストリが、https でない所のパッケージの中身を指した
@@ -152,7 +154,7 @@ func hasHTTPS(raw string) bool {
 // ShownURL は、文・ログ・記録に出してよい形の URL: 利用者名と鍵、クエリ、# のあとを除く
 func ShownURL(u *url.URL) string {
 	s := *u
-	s.User, s.RawQuery, s.ForceQuery, s.Fragment, s.RawFragment = nil, "", false, "", ""
+	s.Opaque, s.User, s.RawQuery, s.ForceQuery, s.Fragment, s.RawFragment = "", nil, "", false, "", ""
 	return s.String()
 }
 
@@ -172,7 +174,7 @@ func CleanError(err error) error {
 		return err
 	}
 	ue.URL = shownText(ue.URL)
-	if _, ok := errors.AsType[*url.Error](ue.Err); ok || strings.Contains(ue.Err.Error(), "Location header") { // 読めない行き先は、文に元の文字が入る
+	if ue.Op == "parse" || strings.Contains(ue.Err.Error(), "Location header") { // 読めない URL と行き先は、中の文に元の文字が入る
 		ue.Err = errors.New("the address could not be read")
 	}
 	return err
@@ -305,12 +307,24 @@ type packument struct {
 	} `json:"versions"`
 }
 
+// checkRegistry は、レジストリの URL raw を使ってよいか。断る文に、元の文字（鍵が入りうる）は出さない
+func checkRegistry(raw string) error {
+	u, err := url.Parse(raw)
+	switch {
+	case err != nil || u.Host == "" || u.Scheme != "http" && u.Scheme != "https":
+		return ErrRegistryURL
+	case u.User != nil:
+		return ErrRegistryUser
+	case strings.ContainsAny(raw, "?#"):
+		return ErrRegistryURL
+	}
+	return nil
+}
+
 func (c Config) packument(ctx context.Context, client *http.Client, name string) (*packument, string, error) {
 	reg := c.Registry(name)
-	if u, err := url.Parse(reg); err != nil {
-		return nil, reg, CleanError(err)
-	} else if u.User != nil {
-		return nil, reg, ErrRegistryUser
+	if err := checkRegistry(reg); err != nil {
+		return nil, reg, err
 	}
 	body, err := c.get(ctx, client, reg+strings.Replace(name, "/", "%2f", 1), "application/vnd.npm.install-v1+json", maxPackument)
 	if err != nil {
@@ -335,6 +349,9 @@ func (c Config) Latest(ctx context.Context, client *http.Client, name string) (s
 	return "", fmt.Errorf("%s has no latest version of %s", shownText(reg), name)
 }
 
+// errSpec は、npm の名前と版として読めない文字。鍵の入った URL の打ち違いかもしれないので、元の文字を出さない
+var errSpec = errors.New("it is not an npm package name (with a version, a tag or a range after @), nor an http or https URL")
+
 // ParseSpec は、npm の名前と版（@you/hello・@you/hello@1.2.0・hello@^1・hello@next）を、名前と版の指定に分ける
 func ParseSpec(spec string) (name, want string, err error) {
 	at := strings.LastIndex(spec, "@")
@@ -343,11 +360,8 @@ func ParseSpec(spec string) (name, want string, err error) {
 	} else {
 		name = spec
 	}
-	if !validName(name) {
-		if strings.Contains(spec, "://") { // 鍵の入った URL かもしれないので、元の文字を出さない
-			return "", "", errors.New("it is not an npm package name, nor an http or https URL")
-		}
-		return "", "", fmt.Errorf("%q is not an npm package name", spec)
+	if !validName(name) || strings.ContainsAny(want, "/:?#@") {
+		return "", "", errSpec
 	}
 	return name, want, nil
 }

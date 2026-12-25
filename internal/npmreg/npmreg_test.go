@@ -293,8 +293,12 @@ func TestErrorsHideTheKeysOfURLs(t *testing.T) {
 			t.Errorf("a redirect to %s: err = %v", to, err)
 		}
 	}
-	if _, _, err := ParseSpec("ftp://me:secret@example.com/x"); err == nil || strings.Contains(err.Error(), "secret") {
-		t.Errorf("ParseSpec of a URL: err = %v", err)
+	for _, spec := range []string{
+		"ftp://me:secret@example.com/x", "example.com/x.zip?sig=secret", "https:/me:secret@example.com/x", "hello@https://example.com/x.tgz?sig=secret",
+	} {
+		if _, _, err := ParseSpec(spec); err == nil || strings.Contains(err.Error(), "secret") {
+			t.Errorf("ParseSpec(%q): err = %v", spec, err)
+		}
 	}
 }
 
@@ -315,9 +319,21 @@ func TestFetchRefusesAPlainTarballOfAnHTTPSRegistry(t *testing.T) {
 	}
 }
 
-func TestRegistryURLWithAPasswordIsRefused(t *testing.T) {
-	cfg := Config{registry: "https://me:secret@reg.example/"}
-	if _, err := cfg.Latest(context.Background(), http.DefaultClient, "hello"); !errors.Is(err, ErrRegistryUser) || strings.Contains(err.Error(), "secret") {
-		t.Errorf("err = %v; want %v", err, ErrRegistryUser)
+// レジストリの URL に鍵があるか、URL として使えなければ、取りに行く前に断る。文に元の文字を出さない
+func TestRegistryURLIsChecked(t *testing.T) {
+	for _, c := range []struct {
+		registry string
+		want     error
+	}{
+		{"https://me:secret@reg.example/", ErrRegistryUser},
+		{"https://me:secret/x@reg.example/", ErrRegistryURL},
+		{"me:secret@reg.example/", ErrRegistryURL},
+		{"https:me:secret@reg.example/", ErrRegistryURL},
+		{"https://reg.example/?token=secret/", ErrRegistryURL},
+	} {
+		_, err := Config{registry: c.registry}.Latest(context.Background(), http.DefaultClient, "hello")
+		if !errors.Is(err, c.want) || strings.Contains(err.Error(), "secret") {
+			t.Errorf("%s: err = %v; want %v", c.registry, err, c.want)
+		}
 	}
 }
