@@ -50,6 +50,7 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 - From matomezu, import only `matomezu`, `matomezu/ui` and `matomezu/catalog`; in tests also `matomezu/testing` (and `matomezu/testing/preload` in `bunfig.toml`).
 - Import zod from `matomezu` (`import { z } from "matomezu"`), not from `zod`.
 - Other libraries from npm: pack-plugin (see "Installing") bundles them into the zip; install-plugin with the folder refuses their imports. It never bundles `matomezu`, `matomezu/ui`, `react`, `react/jsx-runtime`, `react-dom` or `zod`, and refuses a library that reads zod or another part of those packages (such as react-dom/client): two copies of them do not work together.
+- Import only files inside your plugin's folder: an import that leaves it (`../` out of the folder, an absolute path, a symbolic link to outside) is an error when the host reads your plugin (an `import type` is fine). The host does not read your `tsconfig.json`, but pack-plugin does: only when your code needs a setting of it (such as `experimentalDecorators`), pack it and install the zip (see "Installing").
 
 ## Ids
 

@@ -6,6 +6,7 @@ import { dateTimeText, wordLinksOf } from "../../base"
 import {
   ActionButton,
   AskedAnswers,
+  HiddenPaneScope,
   IconButton,
   MARKDOWN_PANE_MODE_ICONS,
   MarkdownDocumentView,
@@ -16,6 +17,7 @@ import {
   useAnchorsScroll,
   useBookOpenChoice,
   useMarkdownDocument,
+  useScreenRegionRef,
 } from "../../base/ui"
 import type { By } from "../by"
 import { kit } from "../kit"
@@ -32,7 +34,8 @@ const MODES = [
   { mode: "rendered-only", label: "Preview only" },
 ] as const
 
-// 右の領域の枠: 閉じている間は右へ出す。閉じている間と、上にほかの枠が重なっている間（covered）は、操作も読み上げも受けない
+// 右の領域の枠: 閉じている間は右へ出す。閉じている間と、上にほかの枠が重なっている間（covered）は、操作も読み上げも受けず、
+// 中の物も画面区画も名乗らない（名乗ったままだと、隠れた物の伝言が出る）
 export function Side({
   open,
   covered = false,
@@ -53,7 +56,7 @@ export function Side({
       inert={!open || covered}
       aria-label={title}
     >
-      {children}
+      <HiddenPaneScope shown={open && !covered}>{children}</HiddenPaneScope>
     </section>
   )
 }
@@ -64,7 +67,6 @@ export function BodyPanes({
   body,
   mode,
   maximized,
-  covered,
   canEdit,
   onMode,
   onMaximize,
@@ -75,7 +77,6 @@ export function BodyPanes({
   body: string
   mode: TicketScreenState["mode"]
   maximized: boolean
-  covered: boolean // 上にクエスチョンの枠が重なっている（隠れた本文に伝言を付けさせない）
   canEdit: boolean
   onMode: (mode: TicketScreenState["mode"]) => void
   onMaximize: () => void
@@ -83,7 +84,8 @@ export function BodyPanes({
   onBody: (body: string) => void
 }) {
   const t = useMessages(kit)
-  const scroll = useAnchorsScroll(covered ? undefined : kit.name("ticket-body"))
+  const scroll = useAnchorsScroll(kit.name("ticket-body"))
+  const source = useScreenRegionRef(kit.name("ticket-body-source"))
   const [composing, setComposing] = useState<string | null>(null) // 変換中の字（変換が決まるまで送らない）
   const document = useMarkdownDocument(body, ticket)
   // 本文の文中のチケットの番号は、今あるチケットのときだけリンクにする（原文は変えない）
@@ -114,6 +116,7 @@ export function BodyPanes({
       <div className={styles.panes} data-mode={mode}>
         {mode !== "rendered-only" ? (
           <TextArea
+            ref={source}
             className={styles.source}
             aria-label={t("Body (markdown)")}
             readOnly={!canEdit}
@@ -151,6 +154,7 @@ export function BodyPanes({
 
 // アンサーシートを開いた枠（右の領域の上に重ねる）: クエスチョンの名前・問うた AI の鳥・開いた時刻・様子と、閉じるボタン。
 // 下に、クエスチョンのページを順に、番号と、そのページのプレゼンテーションのビューの定義の ANSWER_VIEW（無ければページの名前だけ）で縦に並べる。
+// 枠の全体は、アンサーシートごとの画面区画（ほかのクエスチョンに替えると、付けた伝言は出ない）。
 // 答えている間は［答える］で、ブックのクエスチョンを開く（ここでは答えない）
 export function AnswerSheetSide({
   bubble,
@@ -166,10 +170,11 @@ export function AnswerSheetSide({
   const { lang } = useSettings()
   const t = useMessages(kit)
   const { sheet, state, title } = bubble
+  const region = useScreenRegionRef(kit.name(`ticket-question-${sheet.id}`))
   // ［答える］: 作業ブックのページ一覧と同じく、「開く／分割で開く」でクエスチョンの最初のページを開く（チケットスクリーンを残す）
   const choice = useBookOpenChoice({ book: sheet.book, ...(pages[0] ? { page: pages[0].id } : {}), keepHere: true })
   return (
-    <>
+    <div ref={region} className={styles.questionPane}>
       <div className={styles.band}>
         <OneLineText className={styles.bandTitle} text={t("「{title}」", { title })} />
         {by && <WriterBird by={by} />}
@@ -192,6 +197,6 @@ export function AnswerSheetSide({
           {choice.bubble}
         </div>
       )}
-    </>
+    </div>
   )
 }

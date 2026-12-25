@@ -2,8 +2,18 @@
 // 1 通ずつ「送り手 → 送り先」・本文の頭・送ってからの時間と［捨てる］（捨てると、送り手の AI に届かなかった事が知らされる）。
 // 届いた物・捨てた物は一覧から消え、無くなったら一言を出す。ホストが居なくなっていれば、すぐ閉じる。
 // 上に、最後に送ったとき届かなかった理由を出す（まだ送っていなければ出さない。相手に画面が無ければ、確かめる画面の URL も。届くとは約束しない）
+import type { ReactNode } from "react"
 import { type DialogProps, useMessages } from "../../../plugin-api/ui"
-import { ActionButton, Elapsed, EmojiText, type HeldWhy, NOT_TOLD, OneLineText, useAskHosts } from "../../base/ui"
+import {
+  ActionButton,
+  Elapsed,
+  EmojiText,
+  type HeldWhy,
+  NOT_TOLD,
+  OneLineText,
+  useAskHosts,
+  useScreenRegionRef,
+} from "../../base/ui"
 import { kit } from "../kit"
 import styles from "../Pairing.module.css"
 import { HostDialog } from "./HostDialog"
@@ -26,7 +36,7 @@ export function HeldMessagesDialog({ args, onClose }: DialogProps<{ pairedHost: 
             {messages.length === 0 ? (
               <p className={styles.muted}>{t("No undelivered messages")}</p>
             ) : (
-              <ul className={styles.held}>
+              <HeldList>
                 {messages.map(m => (
                   <li key={m.id} className={styles.heldRow}>
                     <span className={styles.heldText}>
@@ -46,7 +56,7 @@ export function HeldMessagesDialog({ args, onClose }: DialogProps<{ pairedHost: 
                     </ActionButton>
                   </li>
                 ))}
-              </ul>
+              </HeldList>
             )}
             <div className={styles.buttons}>
               <ActionButton onClick={onClose}>{t("Close")}</ActionButton>
@@ -55,6 +65,15 @@ export function HeldMessagesDialog({ args, onClose }: DialogProps<{ pairedHost: 
         )
       }}
     </HostDialog>
+  )
+}
+
+// HeldList は、未配達のメッセージの並び（スクロールする画面区画。画面区画は、ダイアログの中で描く部品だけが名乗れる）
+function HeldList({ children }: { children: ReactNode }) {
+  return (
+    <ul ref={useScreenRegionRef(kit.name("held-messages"))} className={styles.held}>
+      {children}
+    </ul>
   )
 }
 

@@ -590,7 +590,7 @@ test("チケットのワーカーブックのクエスチョンは、履歴に�
   await expect(page.getByRole("region", { name: "チケット" }).first()).toBeVisible()
 })
 
-test("本文の上に重なったクエスチョンの枠を囲むと、隠れた本文の字は引用に入らず、付けた伝言は隠れた本文をスクロールしても動かない", async ({
+test("本文の上に重なったクエスチョンの枠を囲むと、隠れた本文の字は引用に入らず、付けた伝言は隠れた本文をスクロールしても動かず、枠を閉じると消えて開くと戻る", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -638,6 +638,61 @@ test("本文の上に重なったクエスチョンの枠を囲むと、隠れ�
   await preview.evaluate(el => el.scrollTo(0, 60))
   expect(await preview.evaluate(el => el.scrollTop)).toBe(60)
   expect((await stillBox(bubble)).y).toBe(before.y)
+  await side.getByRole("button", { name: "閉じる" }).click()
+  await expect(bubble).toHaveCount(0)
+  await screen.getByRole("button", { name: "「配置の相談」 答えています" }).click()
+  await expect(bubble).toContainText("問いのここ")
+})
+
+test("本文の字を囲んで付けた伝言は、本文のスクロールに付いて動き、右を作業ブックの一覧に替えると出ず、本文に戻すとまた出る", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  const { ticket } = await setup(page)
+  const ai = (await joinParticipant(page, "たずね", { now: NOW })).headers
+  const body = Array.from({ length: 80 }, (_, i) => `段落 ${i} ${"本文の字".repeat(40)}`).join("\n\n")
+  for (const step of [
+    { action: "@matomezu/taskboard:ticket-start", args: {}, on: { record: ticket } },
+    { action: "@matomezu/taskboard:ticket-update", args: { body }, on: { record: ticket } },
+    {
+      action: "@matomezu/question:question-ask",
+      args: { title: "配置の相談", questions: [{ title: "名前", question: "この物の名前は？" }] },
+    },
+  ]) {
+    const done = await aiPerform(page, step, ai)
+    expect(done, JSON.stringify(done)).toMatchObject({ ok: true })
+  }
+  await page.goto(open(ticket))
+  const screen = page.getByRole("region", { name: "チケット" }).first()
+  const preview = page.locator("[data-revealable]", { hasText: "段落 79" }).last()
+  const pane = await stillBox(preview)
+  const at = { x: pane.x + 60, y: pane.y + 200 }
+  await page.mouse.move(at.x, at.y)
+  await page.mouse.down({ button: "right" })
+  await expect(picker(page)).toBeVisible()
+  await page.mouse.up({ button: "right" })
+  await pickTool(page, "鳥ツール")
+  await expect(picker(page)).toHaveCount(0)
+  await page.mouse.move(at.x, at.y)
+  await page.mouse.down()
+  await page.mouse.move(at.x + 200, at.y + 60, { steps: 4 })
+  await page.mouse.up()
+  await noteText(tellStand(page)).fill("本文のここ")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  await expect(bubble).toContainText("本文のここ")
+  const before = await stillBox(bubble)
+  await preview.evaluate(el => el.scrollTo(0, 60))
+  await expect.poll(async () => Math.round((await bubble.boundingBox())?.y ?? 0)).toBe(Math.round(before.y - 60))
+  // 右の領域を作業ブックの一覧に替えると、隠れた本文の伝言は、吹き出しも縁にまとめたマークポインタも出ない（替わる動きが止まってから見る）
+  await screen.locator("[data-work-book]").click()
+  await stillBox(page.getByRole("region", { name: "作業ブック" }))
+  await expect(page.locator("[data-mark-pointer]")).toHaveCount(0)
+  await expect(bubble).toHaveCount(0)
+  await screen.getByRole("button", { name: "本文", exact: true }).click()
+  await expect(bubble).toContainText("本文のここ")
 })
 
 test("チケットのワーカーブックのクエスチョンをサブミットすると、様子の行の右にチケットへのリンクが出て、押すとチケットスクリーンを見せる", async ({
