@@ -34,7 +34,9 @@ import {
   type TextLook,
   textBoxInset,
   textBoxPad,
+  textDrawnVAlign,
   textFrameLines,
+  textVShift,
 } from "./text-fit"
 
 const INK = themeVar(SLIDE_INK.id)
@@ -67,12 +69,16 @@ function TextLines({
   size,
   children,
 }: {
-  props: { text: string; color?: string; align?: "left" | "center" | "right" }
+  props: { text: string; color?: string; align?: "left" | "center" | "right"; vAlign?: "top" | "middle" | "bottom" }
   look: TextLook
   size: { w: number; h: number }
   children: ReactNode
 }) {
   const fontSize = look.fontSize ?? DEFAULT_FONT_SIZE
+  const inset = textBoxInset(look)
+  const lines = textFrameLines(props.text, look, size.w)
+  const textH = Math.max(1, lines.length) * fontSize * TEXT_LINE_HEIGHT
+  const shift = textVShift(size.h, inset, textH, textDrawnVAlign(props.text, look, size, props.vAlign))
   return (
     <div style={{ position: "relative", width: size.w, height: size.h }}>
       {children}
@@ -80,7 +86,10 @@ function TextLines({
         className={face.face}
         style={{
           position: "absolute",
-          inset: textBoxInset(look),
+          top: inset + shift,
+          right: inset,
+          bottom: inset,
+          left: inset,
           overflow: "hidden",
           whiteSpace: "pre",
           fontSize,
@@ -89,7 +98,7 @@ function TextLines({
           color: paint(props.color),
         }}
       >
-        {textFrameLines(props.text, look, size.w).map((line, i) => (
+        {lines.map((line, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: 行は折り返した順の並びで、並べ替えない
           <div key={i} style={{ height: fontSize * TEXT_LINE_HEIGHT }}>
             <RichText line={line} />

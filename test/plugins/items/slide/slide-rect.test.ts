@@ -1,6 +1,7 @@
 // 描画シェイプの枠の計算: つまみで大きさを変えたあとの枠（向かいの辺が紙の上で動かない。傾いていても）、回すつまみの角度、ドラッグで描いた線の枠
 import { expect, test } from "bun:test"
 import {
+  alignedFittedRect,
   boundsOf,
   centerOf,
   cornersOf,
@@ -187,4 +188,10 @@ test("文字に合わせた枠: 右と下が広がることも縮むこともあ
   close(after?.x ?? 0, before?.x ?? 1)
   close(after?.y ?? 0, before?.y ?? 1)
   expect(turned).toMatchObject({ w: 260, h: 140 })
+})
+
+test("寄せた枠: 中央寄せは真ん中、右寄せと下寄せは右と下の辺を紙の上で動かさない", () => {
+  expect(alignedFittedRect(F, 0, { w: 100, h: 40 }, "center", "middle")).toEqual({ x: 150, y: 80, w: 100, h: 40 })
+  expect(alignedFittedRect(F, 0, { w: 100, h: 40 }, "right", "bottom")).toEqual({ x: 200, y: 110, w: 100, h: 40 })
+  expect(alignedFittedRect(F, 0, { w: 100, h: 40 }, "left", "top")).toEqual(fittedRect(F, 0, { w: 100, h: 40 }))
 })

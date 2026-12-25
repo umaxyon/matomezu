@@ -1,9 +1,12 @@
 // 文字枠の字を置く所と、文字枠を文字に寄せる大きさ: 幅と折り返しは base の文字計算（フォントのデータ。文字の装飾を読み、太字は太字の幅）で出し、ブラウザには測らせない。
 // 箱（box）のある文字枠は、字を枠の端から textBoxInset だけ内側に置く
 
-import type { Rect } from "../../../plugin-api"
+import type { Rect, Size } from "../../../plugin-api"
 import { parseRich, type RichLine, richWidth, wrapRich } from "../../base"
 import type { TextBox } from "./props"
+
+type VAlign = "top" | "middle" | "bottom"
+const drawnVAlignOf = (vAlign: unknown): VAlign => (vAlign === "middle" || vAlign === "bottom" ? vAlign : "top")
 
 // 字を書くアイテム（文字枠・吹き出し）の文字の大きさ（px）の既定
 export const DEFAULT_FONT_SIZE = 24
@@ -96,6 +99,18 @@ export function textScaledSize(
 
 // 文字 text を収める文字枠の幅と高さ（箱の余白と枠を含む）。折り返さない枠（wrapWidth が null）は、いちばん長い行の幅に合わせ、
 // 折り返す枠は幅 wrapWidth（文字枠の幅）のまま、高さだけを行の数に合わせる。空のときの字の幅は EMPTY_TEXT_WIDTH
+// 字が枠に入りきらないときは上寄せで描く（下で切る見え方を保つ）
+export function textDrawnVAlign(text: string, look: TextLook, size: Size, vAlign: unknown): VAlign {
+  return textFitSize(text, look, size.w).h > size.h + 1 ? "top" : drawnVAlignOf(vAlign)
+}
+
+// 枠の高さ frameH の内側に、高さ textH の字を縦の位置 vAlign で置くときの、上からのずらし
+export function textVShift(frameH: number, inset: number, textH: number, vAlign: VAlign): number {
+  const room = frameH - 2 * inset - textH
+  if (room <= 0 || vAlign === "top") return 0
+  return vAlign === "middle" ? room / 2 : room
+}
+
 export function textFitSize(text: string, look: TextLook, wrapWidth: number | null): { w: number; h: number } {
   const size = fontSizeOf(look)
   const font = fontOf(size)
