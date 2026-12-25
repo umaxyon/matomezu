@@ -1,5 +1,5 @@
 import { type CoreCatalog, ofDisabledPlugin } from "./core-catalog"
-import { migrated } from "./def/migrate"
+import { copyToMigrate, migrated } from "./def/migrate"
 import { splitId } from "./names"
 import { matchVersions, olderIn, versionsDiffer } from "./page-versions"
 import { type Warning, warning } from "./warnings"
@@ -144,7 +144,8 @@ export function matchPageCopies(
   }
   for (const [id, raw] of Object.entries(records)) {
     if (current(raw)) continue
-    const parsed = def.record.safeParse(raw)
+    // 形の確かめは写さない所がある（z.unknown など）ので、種類の pageCopies.with が受けた物を書き換えても元のレコードが変わらないよう、先に写す
+    const parsed = def.record.safeParse(copyToMigrate(raw))
     if (!parsed.success) continue
     const owners: string[] = []
     let stuck = 0
