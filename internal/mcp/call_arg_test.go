@@ -47,3 +47,29 @@ func TestReadOnlyForTheClientName(t *testing.T) {
 		}
 	}
 }
+
+// 入力の形にある引数の付け忘れと、フックが会話を書き足さなかった場合とで、直し方が違う
+func TestShownCallArgGuidance(t *testing.T) {
+	const retry = "Retry this tool call with `matomezu_call` set to `{}` at the top level of the tool arguments (for `perform`, alongside `action` and `args`)."
+	const hook = "hook did not run"
+	for _, tc := range []struct {
+		name, args, want string
+	}{
+		{"omitted", `{"action":"example","args":{}}`, retry},
+		{"nested", `{"action":"example","args":{"matomezu_call":{}}}`, retry},
+		{"empty", `{"matomezu_call":{}}`, hook},
+		{"no session", `{"matomezu_call":{"model":"example"}}`, hook},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := &conn{callArg: CallArg{Name: "matomezu_call", Shown: true, Missing: hook}}
+			params := json.RawMessage(`{"name":"perform","arguments":` + tc.args + `}`)
+			got, err := handle(request{Method: "tools/call", Params: params}, c)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if msg := got.(map[string]any)["content"].([]map[string]any)[0]["text"]; msg != tc.want {
+				t.Errorf("got %q, want %q", msg, tc.want)
+			}
+		})
+	}
+}
