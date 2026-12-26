@@ -43,6 +43,7 @@ import {
 } from "../curve"
 import { CURVE_DRAW, CURVE_POINT_PICK, type CurveDraw } from "../curve-draw"
 import {
+  drawnByEnds,
   KEEP_FRAME,
   lineRuleOf,
   movedHandleProps,
@@ -73,7 +74,7 @@ import {
   rotationOf,
   roundRect,
   shapeProps,
-  snappedTo45,
+  snappedTo15,
   spanOf,
   squaredEnd,
 } from "../rect"
@@ -348,10 +349,10 @@ export function useSlidePointer({
       const fitted = refittedCurve(d.rect, d.rotation, moved, d.join, d.min)
       setLive({ item: d.item, rect: fitted.rect, curvePoints: fitted.points, curveJoin: d.join, rotation: 0 })
     } else if (d.kind === "point") {
-      // Shift で、となりの点から 45 度ずつの向きに丸める
+      // Shift で、となりの点から 15 度ずつの向きに丸める
       const around = pointsOnPaper(d.rect, d.rotation, d.points)
       const neighbour = around[d.index === 0 ? 1 : d.index - 1]
-      const to = e.shiftKey && neighbour ? snappedTo45(neighbour, at) : at
+      const to = e.shiftKey && neighbour ? snappedTo15(neighbour, at) : at
       const moved = d.reframe({ rect: d.rect, rotation: d.rotation }, d.points, d.index, to, d.min)
       setLive({ item: d.item, rect: moved.rect, points: moved.points, rotation: moved.rotation })
     } else if (d.kind === "grip" && d.text) {
@@ -368,7 +369,10 @@ export function useSlidePointer({
     } else {
       // なぞる点は、自由な線ならすべて、それ以外は始めと今の 2 つ
       // 楕円・長方形は、Ctrl か Command を押していれば正円・正方形になるよう、縦横の長い方に揃える
-      const end = squarable(catalog, d.item) && (e.ctrlKey || e.metaKey) ? squaredEnd(d.start, at) : at
+      // 直線・矢印は、Shift を押していれば始めの点から 15 度ずつの向きに丸める
+      const squared = squarable(catalog, d.item) && (e.ctrlKey || e.metaKey)
+      const turned = drawnByEnds(catalog, d.item) && e.shiftKey
+      const end = squared ? squaredEnd(d.start, at) : turned ? snappedTo15(d.start, at) : at
       const line = lineRuleOf(catalog, d.item)
       setDrawn(now => (line !== NOT_LINE && line.drawn === "free" ? [...(now ?? [d.start]), at] : [d.start, end]))
     }
