@@ -27,7 +27,7 @@ import { useActions, useStage } from "../../../ui/view-hooks"
 import { useHighlightRanges } from "../utils/highlight-ranges"
 import { KEEP_INSIDE } from "../utils/keep-inside"
 import { showAnchors, useStandContext } from "./anchor-context"
-import { isPaper, onKey, PAPER, placeOf, rangesIn, type StandContext, type StandOn } from "./anchor-find"
+import { isAnchor, onKey, PAPER, placeOf, rangesIn, type StandContext, type StandOn } from "./anchor-find"
 import { noSubscribe, zero } from "./anchor-table"
 import { NO_CARET } from "./anchor-text"
 import styles from "./anchors.module.css"
@@ -60,7 +60,7 @@ export function StandLayer() {
   )
 }
 
-// 立てる先 anchor（アンカーの物か紙）に重ねる枠（スタンドのレイヤーに描き、ポインタは通す）。物が動けば付いて動き、囲む Revealable の見える所で切れる。見た目は className が決める。描かれていなければ出さない
+// 立てる先 anchor（アンカーの物か、紙か、レイヤーの全体）に重ねる枠（スタンドのレイヤーに描き、ポインタは通す）。物が動けば付いて動き、囲む Revealable の見える所で切れる。見た目は className が決める。描かれていなければ出さない
 export function AnchorFrame({
   anchor,
   className,
@@ -164,7 +164,7 @@ export const Stand: (props: StandProps & { side?: StandSide; through?: boolean }
 )
 
 interface StandProps {
-  anchor: StandOn | readonly StandOn[] // 立てる先（アンカーの物か紙）
+  anchor: StandOn | readonly StandOn[] // 立てる先（アンカーの物か、紙か、レイヤーの全体）
   align?: StandAlign // 上下に立てるときの横のそろえ方（無ければ左の端）
   span?: boolean
   edgePinned?: boolean
@@ -287,7 +287,7 @@ function usePointerAway(
   const version = useSyncExternalStore(ctx?.anchors.subscribe ?? noSubscribe, ctx?.anchors.snapshot ?? zero)
   // biome-ignore lint/correctness/useExhaustiveDependencies: 字のアンカーが知らせ直すたび（version）に見直す
   const hoverOnly = useMemo(() => {
-    const places = ctx ? anchors.map(a => placeOf(ctx.anchors, a)) : []
+    const places = ctx ? anchors.map(a => placeOf(ctx, a)) : []
     return places.length > 0 && places.every(p => p?.hover)
   }, [ctx, anchors, version])
   // biome-ignore lint/correctness/useExhaustiveDependencies: 字のアンカーが知らせ直すたび（version）に見直す
@@ -296,7 +296,7 @@ function usePointerAway(
       ctx !== null &&
       anchors.some(
         a =>
-          !isPaper(a) &&
+          isAnchor(a) &&
           isSpanAnchor(a) &&
           ctx.anchors.texts(a.field).some(held => {
             if (held.stands !== "hover" || held.caret === NO_CARET) return false
@@ -312,7 +312,7 @@ function usePointerAway(
     const onMove = (e: PointerEvent) => {
       const onStand = e.target instanceof Node && stand.current?.contains(e.target) === true
       const onText = anchors.some(a =>
-        (placeOf(ctx.anchors, a)?.boxes ?? []).some(b =>
+        (placeOf(ctx, a)?.boxes ?? []).some(b =>
           [...b.getClientRects()].some(
             r => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom,
           ),
@@ -337,7 +337,7 @@ function useSpanTint(ctx: StandContext | null, anchors: readonly StandOn[]): voi
     () =>
       ctx
         ? anchors.flatMap(a =>
-            isPaper(a) || !isSpanAnchor(a) ? [] : ctx.anchors.texts(a.field).flatMap(held => rangesIn(held, a)),
+            !isAnchor(a) || !isSpanAnchor(a) ? [] : ctx.anchors.texts(a.field).flatMap(held => rangesIn(held, a)),
           )
         : [],
     [ctx, anchors, version],
