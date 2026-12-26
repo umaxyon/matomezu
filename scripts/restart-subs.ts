@@ -1,3 +1,5 @@
+// マシンの再起動後: bun scripts/restart-subs.ts --after-reboot [--dry-run] [sub2 sub6 ...]
+// 名前を省くと qa を含む端末のサブ全員。稼働中は飛ばし、Claude Code は再参加、Codex は会話を再開する。
 // Orca の端末で動くサブの Claude Code を、まとめて出直させる。既定は clear で出直す型（プロセスはそのまま、会話を空にする）。
 // プロセスの中身を替えるとき（--relaunch・--env・--no-relay・モデルの指定）だけ、起動し直す型にする
 //   bun scripts/restart-subs.ts [--dry-run] [--timeout-min <分>] [--relaunch] [--env <KEY=VAL>]... [--no-relay] <サブ>...
@@ -30,8 +32,9 @@ import { randomUUID } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { promisify } from "node:util"
-import { commonDir, mainLock } from "./git-main"
+import { commonDir, mainLock, withMainLock } from "./git-main"
 import { cwdOf, envOf, procFile, procPids, splitCmdline, statOf } from "./proc"
+import { desktopRooms, discoverSubs, type RebootSub, resumeCommand, terminalRoom, waitForCodex } from "./reboot-subs"
 import {
   carriedWorkroomSince,
   joinedSince,
@@ -362,6 +365,10 @@ async function relaunchAndRejoin(
   } finally {
     release()
   }
+  await rejoin(handle, cwd, workroom, log, opts.timeoutMs)
+}
+
+async function rejoin(handle: string, cwd: string, workroom: string, log: (s: string) => void, idleTimeout?: number) {
   const link = randomUUID()
   await passRejoin(cwd, workroom, link)
   const joinAskedAt = Date.now()
@@ -371,7 +378,7 @@ async function relaunchAndRejoin(
     const now = latestTranscript(cwd)
     return now ? joinedSince(readFileSync(now, "utf8"), joinAskedAt) : false
   })
-  await waitIdle(handle, opts.timeoutMs)
+  if (idleTimeout !== undefined) await waitIdle(handle, idleTimeout)
   const bound = () => {
     const now = latestTranscript(cwd)
     return now ? toldJoinedSince(readFileSync(now, "utf8"), joinAskedAt) : false
@@ -381,6 +388,7 @@ async function relaunchAndRejoin(
     log("参加した（受け入れの知らせで始まったターンのフックが、セッションと結んだ）")
   } catch {
     await send(handle, CONFIRM_PROMPT)
+    if (idleTimeout === undefined) await until("フックが参加を伝える", BOUND_WAIT_MS, bound)
     log("参加した。フックが参加を伝えなかったので、セッションと結ぶため、もう一言送った")
   }
 }
@@ -444,9 +452,102 @@ export function resultLine(workrooms: string[], results: PromiseSettledResult<un
   return `結果: ${each.join(" / ")}`
 }
 
+function running(cwd: string): boolean {
+  return procPids().some(pid => {
+    const comm = statOf(pid)?.comm
+    return (comm === "claude" || comm === "codex") && cwdOf(pid) === cwd
+  })
+}
+
+async function revive(sub: RebootSub, dryRun: boolean): Promise<string> {
+  const { cwd, room } = sub
+  if (running(cwd)) return "稼働中のため飛ばしました"
+  let command: string
+  if (sub.program === "codex") command = resumeCommand(sub.id)
+  else {
+    if (!sub.model || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(sub.model)) throw new Error("最後のモデルを確認できません")
+    command = launchCommand(launchArgs(sub.model), [])
+  }
+  if (dryRun) return `${cwd} で ${command}`
+  const created = (await orca([
+    "terminal",
+    "create",
+    "--worktree",
+    `path:${cwd}`,
+    "--title",
+    room,
+    "--command",
+    command,
+  ])) as { terminal: { handle: string } }
+  const handle = created.terminal.handle
+  if (!handle) throw new Error("新しい端末が見つかりません")
+  const log = (s: string) => console.log(`[${room}] ${s}`)
+  if (sub.program === "codex") {
+    await waitForCodex(
+      async () => {
+        const { terminal } = (await orca(["terminal", "read", "--terminal", handle, "--screen"])) as {
+          terminal: { status: string; tail: string[] }
+        }
+        if (terminal.status === "exited") throw new Error("Codex の端末が終了しました")
+        return terminal.tail.join("\n")
+      },
+      async () => {
+        await orca(["terminal", "send", "--terminal", handle, "--text", "r"])
+      },
+      sleep,
+    )
+    return "Codex の会話を再開しました"
+  }
+  await until("claude の起動", 120_000, () => claudePids(cwd).some(pid => terminalOf(pid) === handle))
+  await sleep(6000)
+  await waitIdle(handle, 120_000)
+  await reloadPlugins(handle, log)
+  await rejoin(handle, cwd, room, log)
+  return "Claude Code が参加しました"
+}
+
+export async function rebootResults(subs: RebootSub[], rooms: string[], run: (sub: RebootSub) => Promise<string>) {
+  const names = [...new Set(rooms.length ? rooms : subs.map(s => s.room))].sort()
+
+  return Promise.all(
+    names.map(async room => {
+      try {
+        const [sub, ...others] = subs.filter(s => s.room === room)
+        if (!sub) throw new Error("会話の記録が見つかりません")
+        if (others.length) throw new Error("作業フォルダの候補が複数あります")
+        return { ok: true, line: `[${room}] ${await run(sub)}` }
+      } catch (e) {
+        return {
+          ok: false,
+          line: `[${room}] 失敗: ${(e instanceof Error ? e.message : String(e)).replace(/\s+/g, " ")}`,
+        }
+      }
+    }),
+  )
+}
+
+async function afterReboot(args: string[], dryRun: boolean): Promise<number> {
+  const names = args.filter(a => a !== "--after-reboot" && a !== "--dry-run")
+  const rooms = names.map(a => parseTarget(a).workroom)
+  if (names.some(a => a.includes(":")) || !rooms.every(terminalRoom)) {
+    console.error("使い方: bun scripts/restart-subs.ts --after-reboot [--dry-run] [sub2 sub6 qa1_haiku ...]")
+    return 2
+  }
+  const { subs, errors } = await discoverSubs()
+  const run = () => rebootResults(subs, rooms, sub => revive(sub, dryRun))
+  const results = dryRun ? await run() : await withMainLock(commonDir(process.cwd()), run)
+  if (!results.length) errors.push("端末のサブが会話の記録から見つかりません")
+  for (const error of errors) console.error(error)
+  for (const r of results) console.log(r.line)
+  console.log(`デスクトップは手で開いてください: ${desktopRooms.join("・")}`)
+  if (!dryRun) console.log("復元を確認してから、切れた古い端末のタブを手で閉じてください。")
+  return !errors.length && results.every(r => r.ok) ? 0 : 1
+}
+
 if (import.meta.main) {
   const args = process.argv.slice(2)
   const dryRun = args.includes("--dry-run")
+  if (args.includes("--after-reboot")) process.exit(await afterReboot(args, dryRun))
   const ti = args.indexOf("--timeout-min")
   const timeoutMs = (ti >= 0 ? Number(args[ti + 1]) : 30) * 60_000
   const env = args.flatMap((a, i) => (args[i - 1] === "--env" ? [parseEnv(a)] : []))
