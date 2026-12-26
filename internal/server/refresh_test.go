@@ -794,7 +794,7 @@ func openWatch(t *testing.T, url, query string) (<-chan sseEvent, context.Cancel
 		cancel()
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
+	cleanup(t, func() {
 		cancel()
 		_ = resp.Body.Close()
 	})
