@@ -4,7 +4,7 @@ import { expect, test } from "bun:test"
 import type { Annotation } from "../../../web/src/core/annotation"
 import { defineLeftSidePanelTab, opensOf, tabEntry } from "../../../web/src/plugins/base/left-side-panel/ui"
 import { annotationListsOf, newlyRead } from "../../../web/src/plugins/base/note/ReadNotice"
-import { dateTimeText, numberText, shownTime, timeText } from "../../../web/src/plugins/base/utils/shown-time"
+import { dateTimeText, dayText, numberText, shownTime, timeText } from "../../../web/src/plugins/base/utils/shown-time"
 
 const note = (id: string): Annotation => ({
   id,
@@ -30,6 +30,22 @@ test("日時と数は、画面の言語の書き方で書く", () => {
   expect(dateTimeText("x", "ja")).toBe("")
   expect(numberText(12345, "ja")).toBe("12,345")
   expect(numberText(12345, "de")).toBe("12.345")
+  expect(numberText(2, "ja", 1)).toBe("2.0")
+  expect(numberText(1.52, "de", 1)).toBe("1,5")
+})
+
+test("暦の日は、画面の言語の書き方で書き、UTC より遅れた時刻帯でも前の日にならない", () => {
+  const was = process.env.TZ
+  process.env.TZ = "America/Los_Angeles"
+  try {
+    expect(dayText("2026-11-17", "ja")).toBe("2026/11/17")
+    expect(dayText("2026-11-17", "en")).toBe("11/17/2026")
+    expect(dayText("2026-11-17", "de")).toBe("17.11.2026")
+    expect(dayText("x", "ja")).toBe("x")
+  } finally {
+    if (was === undefined) delete process.env.TZ
+    else process.env.TZ = was
+  }
 })
 
 test("伝言が読まれた知らせは、前に未読だった伝言が読まれたときだけ", () => {
