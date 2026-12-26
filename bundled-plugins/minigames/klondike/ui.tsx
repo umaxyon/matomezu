@@ -1,7 +1,7 @@
 // Klondike views: the head band (time, score, moves, [Hint], [Undo], [x]) and the table (stock, flipped cards, 4 foundations, 7 tableau piles).
 // Pressing the stock flips it. Pressing a face-up card sends it where it can go (the foundation first), and dragging puts it where you want. The AI's hint marks the card and its destination, with the reason.
 // On a win, cards leave the foundations one by one, bouncing and leaving trails, and many birds fly around (click to end). The game pack screen draws KlondikeAreaView
-import { ActionButton, useActions, useMessages, usePluginFileUrl, useRecords } from "matomezu/ui"
+import { ActionButton, EmojiText, useActions, useMessages, usePluginFileUrl, useRecords } from "matomezu/ui"
 import { type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { clock, useTick } from "../common/clock"
 import { kit } from "../kit"
@@ -141,11 +141,16 @@ function NoteView({ game }: { game: KlondikeGame }) {
   if (game.status === "won") return <p className={styles.note}>{`${t("Cleared!")} ${t("Score")} ${game.score}`}</p>
   if (game.waiting) return <p className={styles.note}>{t("Asking for a hint")}</p>
   if (game.stopped)
-    return <p className={styles.note}>{t("The hint did not arrive: {reason}", { reason: game.stopped })}</p>
+    return (
+      <p className={styles.note}>
+        <EmojiText text={t("The hint did not arrive: {reason}", { reason: game.stopped })} />
+      </p>
+    )
   if (game.hint)
     return (
       <p className={styles.note}>
-        {`💡 ${game.hint.from === "stock" ? t("Hint: draw from the stock") : t("Hint: move here")} — ${game.hint.reason}`}
+        {`💡 ${game.hint.from === "stock" ? t("Hint: draw from the stock") : t("Hint: move here")} — `}
+        <EmojiText text={game.hint.reason} />
       </p>
     )
   return null
