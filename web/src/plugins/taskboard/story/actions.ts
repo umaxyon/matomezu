@@ -164,7 +164,7 @@ export const STORY_UPDATE = kit.defineAction({
       ...(due === undefined ? {} : { due }),
       ...(args.pos === undefined ? {} : { pos: args.pos }),
     }
-    // キーの順が作ったときと違っても、項目ごとに比べる（JSON.stringify の比べだと期限のあるストーリーで変わった扱いになる）
+    // 前とあとの両方の項目を、項目ごとに比べる
     const changed = ([...new Set([...Object.keys(next), ...Object.keys(now)])] as (keyof Story)[]).some(
       k => JSON.stringify(next[k]) !== JSON.stringify(now[k]),
     )
