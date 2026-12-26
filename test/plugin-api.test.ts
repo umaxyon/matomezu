@@ -1256,15 +1256,17 @@ type NoneReturn<R> = [R] extends [void] ? never : [Extract<R, ReactElement>] ext
 type NoneValue<R> = unknown extends R ? never : null extends R ? "(null)" : undefined extends R ? "(undefined)" : never
 type Plain = string | number | boolean | symbol | bigint | null | undefined | ReactElement
 // 値 X（ユニオンなら、そのどれか）の、段の数 D まで（D は長さで数える）の、決まりに合わない所の名前: オブジェクトはその NoneKeys と、
-// フィールドの中（オブジェクトのフィールドは 1 段下、関数のフィールドは返す値を 1 段下）。データの形・プリミティブ・React の ref（要素が無い間の null は React の決まり）は見ない
+// フィールドの中（オブジェクトのフィールドは 1 段下、関数のフィールドは返す値を 1 段下）。データの形・プリミティブ・React の ref（フィールドが current だけの物。要素が無い間の null は React の決まり）は見ない
 type Deep<X, D extends readonly unknown[]> = D extends readonly [unknown, ...infer Rest extends unknown[]]
-  ? X extends DataShape | Plain | Range | RefObject<unknown>
+  ? X extends DataShape | Plain | Range
     ? never
-    : X extends readonly (infer E)[]
-      ? Deep<E, D>
-      : X extends Fn
-        ? never
-        : NoneKeys<X> | FieldsDeep<X, Rest>
+    : [keyof X] extends ["current"]
+      ? never
+      : X extends readonly (infer E)[]
+        ? Deep<E, D>
+        : X extends Fn
+          ? never
+          : NoneKeys<X> | FieldsDeep<X, Rest>
   : never
 type FieldsDeep<X, D extends readonly unknown[]> = D extends readonly []
   ? never
