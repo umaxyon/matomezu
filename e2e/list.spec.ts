@@ -526,3 +526,34 @@ test("チェック済みを最後に寄せたリストで、チェックの無�
   await drag({ x: four.x + 60, y: four.y + 10 }, { x: top.x + 40, y: top.y + 4 })
   await expect(rows).toHaveText(["三", "二", "四", "一"])
 })
+
+test("リストの行をドラッグしている間に Escape を押すと、写しと光る線が消えて動かすのをやめる。そのまま動かして離しても並びは変わらず、行の選択は残る", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  const list = await addList(page, "取り消し")
+  for (const c of ["一", "二", "三"]) await addRow(page, list, c)
+  const rows = list.getByRole("listitem")
+  const from = (await rows.nth(2).boundingBox())!
+  const to = (await rows.nth(0).boundingBox())!
+  await page.mouse.move(from.x + 40, from.y + 10)
+  await page.mouse.down()
+  await page.mouse.move(to.x + 40, to.y + 4, { steps: 8 })
+  await expect(page.locator("[data-drop-bar]")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(page.locator("[data-drop-bar]")).toHaveCount(0)
+  await expect(list.locator('[data-carried="true"]')).toHaveCount(0)
+  await page.mouse.move(to.x + 42, to.y + 6, { steps: 4 })
+  await afterFrames(page)
+  await expect(page.locator("[data-drop-bar]")).toHaveCount(0)
+  await page.mouse.up()
+  await afterFrames(page)
+  await expect(rows).toHaveText(["一", "二", "三"])
+  await expect(rows.nth(2)).toHaveAttribute("data-selected", "true")
+  // 取り消したあとも、もう一度つかめば動かせる
+  await page.mouse.move(from.x + 40, from.y + 10)
+  await page.mouse.down()
+  await page.mouse.move(to.x + 40, to.y + 4, { steps: 8 })
+  await page.mouse.up()
+  await expect(rows).toHaveText(["三", "一", "二"])
+})
