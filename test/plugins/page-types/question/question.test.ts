@@ -764,7 +764,7 @@ test("AI に見せるスニペットの説明は、問うときも直すとき�
     )
 })
 
-test("納品の確認の抜粋・確かめた事・結果は、利用者がそのまま読む文だと AI に見せる形に書く（M-0973）", () => {
+test("納品の確認の抜粋・確かめた事・結果は、利用者がそのまま読む文だと AI に見せる形に書く", () => {
   const ai = aiCatalog(assemble(BUILTIN, [], BUILTIN_CONTROL_CENTER))
   const args = ai.actions.find(a => a.id === ASK)?.args as {
     properties: { review: { oneOf: { properties: Record<string, { description?: string }> }[] } }
