@@ -17,7 +17,9 @@ import {
   sizedAsDone,
   type TagRow,
   tagRowsOf,
+  unfinishedRowsText,
   updateArgsOf,
+  withUnfinishedRows,
 } from "../../../web/src/plugins/taskboard/project-settings/rows"
 import { newStore } from "../../support"
 
@@ -184,4 +186,52 @@ test("プレフィクスの重なりは、前後の空白と大文字小文字�
     ticketTaken: true,
     storyTaken: true,
   })
+})
+
+// 書きかけから足した行を作る（鍵は順に振る）
+const maker = () => {
+  let n = 0
+  return (texts: { name: string; prompt: string }): LaneRow => ({
+    ...texts,
+    key: `back-${++n}`,
+    kind: "lane",
+    cardSize: "inherit",
+  })
+}
+
+test("行の書きかけは、変えた名前とプロンプトと足した行だけを持ち、開いたときのままなら空", () => {
+  const opened: LaneRow[] = [
+    lane("a", "A", "A"),
+    { key: "unsorted", kind: "unsorted", shown: true },
+    lane("b", "B", "B"),
+  ]
+  expect(unfinishedRowsText(opened, opened)).toBe("")
+  // 並び・大きさ・消した行・何も書いていない足した行は、書きかけにしない
+  expect(
+    unfinishedRowsText(opened, [{ ...lane("b", "B", "B"), cardSize: "small" } as LaneRow, lane("new-1", "")]),
+  ).toBe("")
+  const rows = [{ ...lane("a", "A", "A"), prompt: "長い文" } as LaneRow, lane("b", "B2", "B"), lane("new-1", "C")]
+  expect(JSON.parse(unfinishedRowsText(opened, rows))).toEqual({
+    changed: [
+      { id: "a", prompt: "長い文" },
+      { id: "b", name: "B2" },
+    ],
+    added: [{ name: "C", prompt: "" }],
+  })
+})
+
+test("行の書きかけを戻すと、今の行に当てる。ほかで足されたレーンは残り、無くなったレーンの書きかけは捨てる。読めない文字なら行はそのまま", () => {
+  const opened = [lane("a", "A", "A"), lane("b", "B", "B")]
+  const text = unfinishedRowsText(opened, [
+    { ...lane("a", "A", "A"), prompt: "長い文" } as LaneRow,
+    lane("b", "B2", "B"),
+    lane("new-1", "C"),
+  ])
+  const now = [lane("a", "A改", "A改"), lane("x", "X", "X")]
+  expect(withUnfinishedRows(now, text, maker())).toEqual([
+    { ...lane("a", "A改", "A改"), prompt: "長い文" } as LaneRow,
+    lane("x", "X", "X"),
+    lane("back-1", "C"),
+  ])
+  for (const broken of ["", "{", '{"rows":[]}']) expect(withUnfinishedRows(now, broken, maker())).toEqual(now)
 })

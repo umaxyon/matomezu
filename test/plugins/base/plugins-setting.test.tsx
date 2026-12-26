@@ -271,7 +271,7 @@ test("［追加プラグインをインストール…］は、入れる元を�
   const unstaged: string[] = []
   let staged: Staged = { state: "not-found" }
   let answer: InstalledStaged = { state: "installed" }
-  openPlugins([], [], undefined, {
+  const { store } = openPlugins([], [], undefined, {
     stage: async source => {
       read.push(source)
       return staged
@@ -292,6 +292,16 @@ test("［追加プラグインをインストール…］は、入れる元を�
   const path = within(dialog).getByLabelText("このマシンの場所・npm の名前・URL")
   const readButton = within(dialog).getByRole("button", { name: "読む", hidden: true })
   expect(readButton.hasAttribute("disabled")).toBe(true) // 打つまで読めない
+  // 書いた字は窓の読み直しに運ぶが、鍵を含みうる URL は運ばない
+  for (const [text, held] of [
+    ["https://x.example/a.zip", 1],
+    ["https://x.example/a.zip?sig=k", 0],
+    ["https://me:k@x.example/a.zip", 0],
+    ["@ex/tetris", 1],
+  ] as const) {
+    fireEvent.change(path, { target: { value: text } })
+    expect(store.unfinishedToCarry()).toHaveLength(held)
+  }
   fireEvent.change(path, { target: { value: "C:\\work\\tetris" } })
   fireEvent.click(readButton)
   expect(await within(dialog).findByText("⚠ 見つかりません")).toBeTruthy()

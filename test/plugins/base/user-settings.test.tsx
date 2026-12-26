@@ -42,7 +42,7 @@ const EX_PLUGIN = kit.plugin({
       default: "slow",
       optionTitles: { fast: kit.message("fast") },
     }),
-    kit.defineSetting({ id: "size", title: "size", schema: z.number().min(1), default: 3 }),
+    kit.defineSetting({ id: "size", title: "size", schema: z.number().min(1).max(50), default: 3 }),
     kit.defineSetting({ id: "nick", title: "nick", schema: z.string().min(1), default: "a" }),
     kit.defineSetting({ id: "list", title: "list", schema: z.array(z.string()), default: [] }),
   ],
@@ -143,6 +143,50 @@ test("値の形から入力Form を作る: 真偽はスイッチ、選択肢は�
   fireEvent.change(nick, { target: { value: "" } })
   fireEvent.blur(nick)
   expect(value("nick")).toBe("a")
+})
+
+// 設定画面を Escape で閉じる（入力から焦点は外れない）
+const closeByEscape = () => fireEvent.keyDown(screen.getByRole("dialog", { name: "設定" }), { key: "Escape" })
+
+test("数と文字は、打って離れずに設定画面を閉じても変わる。Enter のあとに閉じても、もう書かない。範囲の外の数と読めない字は変えない", () => {
+  const open = (label: string) => {
+    fireEvent.click(screen.getByRole("button", { name: "全体設定", hidden: true }))
+    return within(screen.getByRole("tabpanel", { name: "全体" })).getByLabelText(label) as HTMLInputElement
+  }
+  const { general, store, value } = renderGeneral()
+  fireEvent.change(within(general).getByLabelText("大きさ"), { target: { value: "5" } })
+  closeByEscape()
+  expect(screen.queryByRole("dialog", { name: "設定" })).toBeNull()
+  expect(value("size")).toBe(5)
+  fireEvent.change(open("呼び名"), { target: { value: "b" } })
+  closeByEscape()
+  expect(value("nick")).toBe("b")
+
+  const size = open("大きさ")
+  fireEvent.change(size, { target: { value: "7" } })
+  fireEvent.keyDown(size, { key: "Enter" })
+  const settings = store.state.getState().settings
+  closeByEscape()
+  expect(store.state.getState().settings).toBe(settings)
+  expect(value("size")).toBe(7)
+
+  fireEvent.change(open("大きさ"), { target: { value: "0" } })
+  closeByEscape()
+  expect(value("size")).toBe(7)
+  const unreadable = open("大きさ")
+  Object.defineProperty(unreadable, "validity", { value: { badInput: true } })
+  fireEvent.change(unreadable, { target: { value: "" } })
+  closeByEscape()
+  expect(value("size")).toBe(7)
+})
+
+test("数の上限を超える数を打つと、その場で上限の数になる", () => {
+  const { general, value } = renderGeneral()
+  const size = within(general).getByLabelText("大きさ") as HTMLInputElement
+  fireEvent.change(size, { target: { value: "60" } })
+  expect(size.value).toBe("50")
+  fireEvent.blur(size)
+  expect(value("size")).toBe(50)
 })
 
 test("コントロールセンターが変えさせない項目は、灰色で押せない", () => {

@@ -1,7 +1,9 @@
 // 数の入力Form: 打った字を持ち、数として読めて accepts が受ける数なら、打つたびに onTyped で知らせる。外へ出たら（enterLeaves なら Enter でも）、
 // 受ける数なら onLeave でその数を知らせて字をその数の字にし、受けない字なら onLeave で NOT_A_NUMBER を知らせて字を value に戻す。
+// leavesOnClose なら、打ってから外へ出ないまま入力Form が消えるとき（ダイアログを閉じるときなど）にも、受ける数を onLeave で知らせる。
 // 字の始めは value を shown で書いた物（無ければそのまま）
-import { useState } from "react"
+import { useRef, useState } from "react"
+import { useOnUnmount } from "./useOnUnmount"
 
 // 打った字が、数として読めないか、受けない数のとき
 export const NOT_A_NUMBER = "not-a-number"
@@ -15,6 +17,7 @@ export function NumberInput({
   step,
   disabled,
   enterLeaves = false,
+  leavesOnClose = false,
   shown = String,
   accepts = () => true,
   onTyped,
@@ -28,6 +31,7 @@ export function NumberInput({
   step?: number
   disabled?: boolean
   enterLeaves?: boolean // Enter（変換中は除く）で外へ出る（ダイアログの中では Enter で決めるので出さない）
+  leavesOnClose?: boolean // 選び直しや key の変わりでも消える所（スライドの入力）では使わない
   shown?: (n: number) => string
   accepts?: (n: number) => boolean
   onTyped?: (n: number) => void
@@ -38,6 +42,11 @@ export function NumberInput({
     const n = Number(s)
     return s.trim() === "" || !Number.isFinite(n) || !accepts(n) ? NOT_A_NUMBER : n
   }
+  const typed = useRef(false) // 最後に外へ出たあとに打ったか
+  useOnUnmount(() => {
+    const n = read(text)
+    if (leavesOnClose && typed.current && n !== NOT_A_NUMBER) onLeave?.(n)
+  })
   return (
     <input
       id={id}
@@ -49,11 +58,13 @@ export function NumberInput({
       value={text}
       disabled={disabled}
       onChange={e => {
+        typed.current = true
         setText(e.target.value)
         const n = read(e.target.value)
         if (n !== NOT_A_NUMBER) onTyped?.(n)
       }}
       onBlur={() => {
+        typed.current = false
         const n = read(text)
         setText(n === NOT_A_NUMBER ? shown(value) : shown(n))
         onLeave?.(n)

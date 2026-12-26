@@ -106,6 +106,14 @@ export function autoInputOf(catalog: CoreCatalog, def: SettingDef): AutoInput | 
   return null
 }
 
+// 数の項目の上限（数の項目でないか、上限が無ければ Infinity）
+export function maxOf(catalog: CoreCatalog, def: SettingDef): number {
+  const schema = settingSchema(catalog, def, "user")
+  return schema instanceof z.ZodNumber ? (schema.maxValue ?? Number.POSITIVE_INFINITY) : Number.POSITIVE_INFINITY
+}
+// 打っている途中の字 text が上限 max を超える数なら、上限の数の字にする（ほかの字はそのまま）
+export const cappedText = (text: string, max: number): string => (Number(text) > max ? String(max) : text)
+
 // optionTitles と help の文言の鍵が文言にあるか（台帳アセンブルのときの確かめ。help は設定の項目も見る）
 export const OPTION_TITLES_CHECK: CatalogCheckDef = catalog => [
   ...[...catalog.userSettings.values()].flatMap(d =>

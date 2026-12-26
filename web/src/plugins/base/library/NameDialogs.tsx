@@ -5,6 +5,7 @@ import { titleOf } from "../../../core/entry-titles"
 import { useMessages, useT } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
 import { useCatalog, useReadState } from "../../../ui/store-context"
+import { useUnfinishedText } from "../../../ui/unfinished-hooks"
 import { useActions } from "../../../ui/view-hooks"
 import { Dialog } from "../dialog-host/Dialog"
 import { controlClass, Field, Form, Problem } from "../dialog-host/FormParts"
@@ -16,8 +17,9 @@ import { titleTaken } from "../utils/refusal"
 import { ENTRY_RENAME, FOLDER_CREATE } from "./entry-move"
 import { useReadNaming } from "./hooks"
 
-// 名前の入力Form。submit が行い、その答えを返す。行えたら閉じ、断られたら断りを入力Formの下に出す（常駐へ送ったなら、常駐の答えで）
+// 名前の入力Form。書いた名前は、行えるまで書きかけ置き場に form の名前で預ける。submit が行い、その答えを返す。行えたら閉じ、断られたら断りを入力Formの下に出す（常駐へ送ったなら、常駐の答えで）
 function NameForm({
+  form,
   label,
   button,
   initial,
@@ -25,6 +27,7 @@ function NameForm({
   submit,
   onDone,
 }: {
+  form: string
   label: string
   button: string
   initial: string
@@ -35,7 +38,7 @@ function NameForm({
   const t = useMessages(kit)
   const anyT = useT()
   const catalog = useCatalog().core
-  const [title, setTitle] = useState(initial)
+  const [title, setTitle] = useUnfinishedText(kit, { form }, initial)
   const [problem, setProblem] = useState<ReactNode>(null)
   return (
     <Form
@@ -74,6 +77,7 @@ export function LibraryNewFolderDialog({ args, onClose }: DialogProps<{ into: st
   return (
     <Dialog title={t("New folder")} onClose={onClose}>
       <NameForm
+        form={`folder-create:${args.into}`}
         label={t("Folder name")}
         button={t("Create")}
         initial=""
@@ -100,6 +104,7 @@ export function LibraryRenameDialog({ args, onClose }: DialogProps<{ entry: stri
   return (
     <Dialog title={t("Rename")} onClose={onClose}>
       <NameForm
+        form={`entry-rename:${args.entry}`}
         label={t("Name")}
         button={t("Rename")}
         initial={was}
