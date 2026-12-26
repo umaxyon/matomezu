@@ -205,7 +205,7 @@ test("書いている間に、選んだ箱がほかの窓で消えると、ス�
   const b = (await box.boundingBox())!
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2)
   await noteText(tellStand(page)).fill("ここを見て")
-  const emoji = page.getByRole("button", { name: "絵文字パネルを開く" })
+  const emoji = page.getByRole("button", { name: "絵文字", exact: true })
   await expect(emoji).toHaveCount(1)
 
   const other = await context.newPage()
