@@ -16,7 +16,7 @@ import (
 )
 
 type pluginRemoveCmd struct {
-	AI []string `arg:"" optional:"" help:"The AI programs to remove the plugin from: claude, codex or opencode (all of them that are found when omitted)."`
+	AI []string `arg:"" optional:"" help:"The AI programs to remove the plugin from: ${removableAIs} (all of them that are found when omitted)."`
 }
 
 // remover は、プラグインを外すのに使う、OS への口（テストで差し替える）
@@ -72,7 +72,7 @@ func (c *pluginRemoveCmd) removeInstalled() error {
 		}
 	}
 	tellBooksStay()
-	fmt.Printf("Close Claude Code, Claude Desktop, Codex and opencode, then remove matomezu: %s uninstall -g matomezu\n", typedName("npm"))
+	fmt.Printf("Close %s, then remove matomezu: %s uninstall -g matomezu\n", aiAppTitles(), typedName("npm"))
 	return err
 }
 

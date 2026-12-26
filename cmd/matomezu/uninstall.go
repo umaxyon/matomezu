@@ -50,7 +50,7 @@ func (c *uninstallCmd) Run() error {
 	}
 	tellBooksStay()
 	fmt.Println("If you let other devices connect to matomezu, its Windows Firewall rules stay. To remove them, run this in PowerShell as administrator: Remove-NetFirewallRule -Name 'matomezu-*'")
-	fmt.Println("matomezu is removed. Restart Claude Code, Claude Desktop, Codex and opencode if they are open.")
+	fmt.Printf("matomezu is removed. Restart %s if they are open.\n", aiAppTitles())
 	return nil
 }
 
