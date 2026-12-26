@@ -354,6 +354,34 @@ test("用語提案郵便の［開く］で用語提案のスクリーンを開�
   await expect(page.getByRole("button", { name: /確認待ち/ })).toHaveCount(0)
 })
 
+test("窓が狭いと用語提案のカードのボタンは次の行へ折り返し、文言の長い言語でも全部がカードの中に見えて押せる", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const project = await newProject(page)
+  await proposeTerms(page, project, [added("甲語")])
+  const screen = { i: "c9", d: "@matomezu/project-glossary:term-proposals", p: { project: project.id } }
+  await page.goto(placeUrl([controlCenterScreen, screen], ["c1", "c9"]))
+  await expect(page.getByRole("button", { name: "採用する" })).toBeVisible()
+  const german = { values: { "@matomezu/base:lang": "@matomezu/language-de:de" } }
+  expect((await userPerform(page, "@matomezu/base:settings-set", german)).ok).toBe(true)
+  await expect(page.getByRole("button", { name: "Umschreiben und übernehmen" })).toBeVisible()
+  const buttons = page.getByRole("region", { name: "甲語", exact: true }).getByRole("button")
+  const tops = () => buttons.evaluateAll(all => new Set(all.map(b => b.getBoundingClientRect().top)).size)
+
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(buttons).toHaveCount(4)
+  await expect.poll(tops).toBe(1)
+  // 560 では、いちばん長い文言のボタンが 1 つでもカードの幅に収まらない
+  for (const width of [900, 560]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect.poll(tops).toBeGreaterThan(1)
+    for (const button of await buttons.all()) await expect(button).toBeInViewport({ ratio: 1 })
+  }
+  await buttons.first().click()
+  await expect(buttons).toHaveCount(0)
+})
+
 test("「N 語を全部採用」は確認ダイアログを出し、書いている途中の語が在る間は押せず、採用できない語が在れば知らせて止め、断ったら残りを全部採用する。意味のバッククォートは等幅で見せる。確認待ちが無くなったら「閉じる」で閉じる", async ({
   page,
 }) => {
