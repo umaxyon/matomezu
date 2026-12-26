@@ -1,6 +1,6 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { commonDir, fastForward, git, pushMain, pushRef, withMainLock } from "../../scripts/git-main"
@@ -57,6 +57,9 @@ test("commonDir は main とその下のフォルダと別の worktree で同じ
   const want = commonDir(r.main)
   expect(commonDir(nested)).toBe(want)
   expect(commonDir(other)).toBe(want)
+  const viaLink = join(dirname(r.main), "via-link")
+  symlinkSync(r.main, viaLink)
+  expect(commonDir(viaLink)).toBe(want)
 })
 
 test("main が base から進んでいれば ff せず moved、追跡するファイルに未コミットがあれば dirty", () => {
