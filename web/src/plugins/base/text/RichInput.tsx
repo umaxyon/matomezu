@@ -100,7 +100,7 @@ export function RichInput({
   data?: Readonly<Record<`data-${string}`, string>> // 見た目を分ける data- の属性
   placeholder?: string // 空のときに薄く出す字
   assists?: boolean // 入力補助パネルを受けるか
-  disabled?: boolean // 書けなくする（contentEditable を切る。fieldset の disabled は効かないので、並べる側が渡す）
+  disabled?: boolean // 書けなくする（contentEditable を切り、装飾・貼り付け・補助から挿す・元に戻すも何もしない。fieldset の disabled は効かないので、並べる側が渡す）
 }) {
   const el = useRef<HTMLDivElement>(null)
   const colors = useTextColors()
@@ -118,10 +118,14 @@ export function RichInput({
   const kept = useRef<Selection | null>(null) // 焦点が外れたときの選び（補助から挿す所）
   const [key] = useState(newTextTargetKey)
   const [target, setTarget] = useState<TextTarget | null>(null)
-  const assist = useTextAssist<HTMLDivElement>(assists ? target : null, {
-    onFocus: () => onFocus?.(),
-    onBlur: () => onBlur?.(),
-  })
+  const assist = useTextAssist<HTMLDivElement>(
+    assists ? target : null,
+    {
+      onFocus: () => onFocus?.(),
+      onBlur: () => onBlur?.(),
+    },
+    disabled,
+  )
   const refresh = useRef(assist.refresh)
   refresh.current = assist.refresh
 
@@ -155,6 +159,7 @@ export function RichInput({
   }
 
   const restore = (from: "past" | "future") => {
+    if (disabled) return
     const h = steps.current
     const snap = h[from].at(-1)
     if (!snap) return
@@ -208,6 +213,7 @@ export function RichInput({
 
   // 選んでいる範囲を字 text に置き換える（範囲を選ばずに付けた装飾があればその装飾で、無ければ前の字の装飾を継ぐ）
   const replace = (text: string) => {
+    if (disabled) return
     const sel = selectionOf(el.current)
     if (!sel) return
     const p = pending.current
@@ -221,7 +227,7 @@ export function RichInput({
   const insertRef = useRef((_text: string, _replaces?: string) => {})
   insertRef.current = (text, replaces) => {
     const root = el.current
-    if (!root) return
+    if (!root || disabled) return
     // 選びが分からなければ末尾に挿す
     const sel = (document.activeElement === root ? selectionOf(root) : kept.current) ?? {
       start: chars.current.length,
@@ -257,8 +263,9 @@ export function RichInput({
       },
     }
     setTarget(t)
-    return bindTextTarget(root, t)
-  }, [key, assists, marks])
+    // 書けない間は名乗らない（補助を開くキーを受けない）
+    return disabled ? undefined : bindTextTarget(root, t)
+  }, [key, assists, marks, disabled])
 
   useImperativeHandle(ref, () => ({
     textTarget: assists ? target : null,
@@ -266,6 +273,7 @@ export function RichInput({
       return el.current
     },
     decorate(d) {
+      if (disabled) return
       const sel = selectionOf(el.current)
       if (!sel) return
       if (sel.start === sel.end) {
