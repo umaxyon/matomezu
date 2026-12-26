@@ -39,20 +39,28 @@ const move = (store: Store, items: string[], by: { x: number; y: number }) =>
   store.actions.perform("@matomezu/paper:item-move", { items, by }, { page: "p1" })
 
 test("押したときの選び方: Mod なら足す（選んでいる物は、動かさずに離したときに外す）。修飾なしで選んでいる物を押したら、離したときにその 1 つへ選び直す", () => {
-  expect(pressSelection(EMPTY, [], "a", { mod: false })).toEqual({ now: ["a"], drag: ["a"], release: null })
-  expect(pressSelection(EMPTY, ["a"], "b", { mod: true })).toEqual({ now: ["a", "b"], drag: ["a", "b"], release: null })
-  expect(pressSelection(EMPTY, ["a", "b"], "a", { mod: true })).toEqual({
+  expect(pressSelection(EMPTY, [], "a", { additive: false })).toEqual({ now: ["a"], drag: ["a"], release: null })
+  expect(pressSelection(EMPTY, ["a"], "b", { additive: true })).toEqual({
+    now: ["a", "b"],
+    drag: ["a", "b"],
+    release: null,
+  })
+  expect(pressSelection(EMPTY, ["a", "b"], "a", { additive: true })).toEqual({
     now: ["a", "b"],
     drag: ["a", "b"],
     release: ["b"],
   })
-  expect(pressSelection(EMPTY, ["a", "b"], "b", { mod: false })).toEqual({
+  expect(pressSelection(EMPTY, ["a", "b"], "b", { additive: false })).toEqual({
     now: ["a", "b"],
     drag: ["a", "b"],
     release: ["b"],
   })
-  expect(pressSelection(EMPTY, ["a"], "a", { mod: false }).release).toBeNull()
-  expect(pressSelection(EMPTY, ["a", "b"], "c", { mod: false })).toEqual({ now: ["c"], drag: ["c"], release: null })
+  expect(pressSelection(EMPTY, ["a"], "a", { additive: false }).release).toBeNull()
+  expect(pressSelection(EMPTY, ["a", "b"], "c", { additive: false })).toEqual({
+    now: ["c"],
+    drag: ["c"],
+    release: null,
+  })
   expect(toggledSelection(["a", "b"], "a")).toEqual(["b"])
   expect(toggledSelection(["a"], "b")).toEqual(["a", "b"])
   expect(onlySelected(["a"], "a")).toBe(true)
@@ -99,7 +107,7 @@ test("内包の階層の違う形を一緒に選ぶと、深い形の代わり�
   expect(sameLevel(page(store), ["n3", "n4"])).toEqual(["n1", "n2"])
   expect(sameLevel(page(store), ["n1", "n3"])).toEqual(["n1"])
   expect(sameLevel(page(store), ["n3", "n6"])).toEqual(["n3", "n6"])
-  expect(pressSelection(page(store), ["n3"], "n2", { mod: true }).now).toEqual(["n1", "n2"])
+  expect(pressSelection(page(store), ["n3"], "n2", { additive: true }).now).toEqual(["n1", "n2"])
 })
 
 test("一緒に動かせるのは、ページの形どうしか、同じ親の子どうし", () => {
@@ -185,8 +193,8 @@ test("リストの行を選んでいるときに、ほかの物を Mod+クリッ
   const box = (place(store, 40, 40) as { result: { item: string } }).result.item
   const { list, rows } = withList(store)
   const p = page(store)
-  expect(pressSelection(p, [rows[0], rows[1]], box, { mod: true }).now).toEqual([list, box])
-  expect(pressSelection(p, [rows[0]], list, { mod: true }).now).toEqual([list])
+  expect(pressSelection(p, [rows[0], rows[1]], box, { additive: true }).now).toEqual([list, box])
+  expect(pressSelection(p, [rows[0]], list, { additive: true }).now).toEqual([list])
   expect(lifted(p, [rows[0], box, rows[1]])).toEqual([list, box])
   expect(lifted(p, [box, list])).toEqual([box, list])
 })
@@ -205,12 +213,12 @@ test("選んでいる行を消すコマンド: 1 つのリストの行だけを�
   expect(selection(store)).toEqual([])
 })
 
-test("リストの行を押したときの選び方（rowPress）: 修飾なしなら行だけ。Mod なら、このリストの行だけを選んでいれば足す・外し、ほかの物を選んでいればリストを押したことにする。行を選んでいる間、紙の「削除」は出さない", () => {
-  expect(rowPress(["x"], ["a", "b"], "a", { mod: false })).toEqual(["a"])
-  expect(rowPress([], ["a", "b"], "a", { mod: true })).toEqual(["a"])
-  expect(rowPress(["a"], ["a", "b"], "b", { mod: true })).toEqual(["a", "b"])
-  expect(rowPress(["a", "b"], ["a", "b"], "a", { mod: true })).toEqual(["b"])
-  expect(rowPress(["box"], ["a", "b"], "a", { mod: true })).toBe("list")
+test("リストの行を押したときの選び方（rowPress）: 修飾なしなら行だけ。足す押しなら、このリストの行だけを選んでいれば足す・外し、ほかの物を選んでいればリストを押したことにする。行を選んでいる間、紙の「削除」は出さない", () => {
+  expect(rowPress(["x"], ["a", "b"], "a", { additive: false })).toEqual(["a"])
+  expect(rowPress([], ["a", "b"], "a", { additive: true })).toEqual(["a"])
+  expect(rowPress(["a"], ["a", "b"], "b", { additive: true })).toEqual(["a", "b"])
+  expect(rowPress(["a", "b"], ["a", "b"], "a", { additive: true })).toEqual(["b"])
+  expect(rowPress(["box"], ["a", "b"], "a", { additive: true })).toBe("list")
   const store = ready()
   const { rows } = withList(store)
   store.actions.select("s1", [rows[0]])

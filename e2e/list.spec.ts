@@ -418,7 +418,7 @@ test("行の追加と編集のダイアログで、行のキャプションと�
   await expect(body.locator("..")).toHaveCSS("text-align", "center")
 })
 
-test("行を押すと行だけを選び（行に選択枠）、見出しを押すとリストを選ぶ。Ctrl+クリックで同じリストの行を足し、ほかの物を Ctrl+クリックすると行はリストに置き換わる。選んだ行は Delete で消える", async ({
+test("行を押すと行だけを選び（行に選択枠）、見出しを押すとリストを選ぶ。Ctrl か Shift を押しながらのクリックで同じリストの行を 1 つずつ足し・外し、ほかの物を Ctrl+クリックすると行はリストに置き換わる。選んだ行は Delete で消える", async ({
   page,
 }) => {
   await openFirstBook(page)
@@ -433,6 +433,12 @@ test("行を押すと行だけを選び（行に選択枠）、見出しを押�
   await page.keyboard.up("ControlOrMeta")
   await expect(rows.nth(0)).toHaveAttribute("data-selected", "true")
   await expect(rows.nth(2)).toHaveAttribute("data-selected", "true")
+  // Shift でも同じ: 押した行だけを外し・足し、間の行は選ばない
+  await rows.nth(2).click({ modifiers: ["Shift"] })
+  await expect(rows.nth(2)).toHaveAttribute("data-selected", "false")
+  await rows.nth(2).click({ modifiers: ["Shift"] })
+  await expect(rows.nth(2)).toHaveAttribute("data-selected", "true")
+  await expect(rows.nth(1)).toHaveAttribute("data-selected", "false")
   // 選んだ行は Delete で消え、選択も外れる
   await page.keyboard.press("Delete")
   await expect(rows).toHaveText(["卵"])
