@@ -1,5 +1,6 @@
 // 管理者が替わっても渡るノート: 管理者ノートは管理者のブック（管理者の印を workKey にするブック）に、プロジェクトの管理者ノートはプロジェクト情報のブックに、
 // バックヤードの持ち主のフォローステップがページを入れて作る。行はページで書き、書けるのは管理者のワークルームの AI と利用者だけ（王冠を付け替えると書ける AI も替わる）
+
 import { expect, test } from "bun:test"
 import { type Actor, AI_NOT_JOINED, USER } from "../../../../web/src/core/actor"
 import { backyardIdOf } from "../../../../web/src/core/folders"
@@ -7,26 +8,17 @@ import { bookOf } from "../../../../web/src/core/folders-books"
 import { idInText } from "../../../../web/src/core/id-in-text"
 import { type PerformedIn, performIn, type World } from "../../../../web/src/core/perform-world"
 import { sourceOf } from "../../../../web/src/core/record-source"
-import { REMOVED, withCounters, withRecords } from "../../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
 import { joinedBriefingIn, myWorkdeskIn } from "../../../../web/src/plugins/base"
 import { NOTE_LINE, type NoteLine } from "../../../../web/src/plugins/page-types/workroom-note/line"
 import { WORKROOM_NOTE } from "../../../../web/src/plugins/page-types/workroom-note/note"
 import { CORE_CATALOG, libraryWith } from "../../../support"
+import { afterAction } from "../../../world"
 
 const ADMIN_BOOK = "@matomezu/base:admin-book"
 const PROJECT_INFO = "@matomezu/taskboard:project-info"
 const ai = (room: string): Actor => ({ kind: "ai", workroom: { id: room } })
 type Done = PerformedIn & { result?: Record<string, unknown> }
-
-const withRows = <T>(rows: Record<string, T>, changes: Record<string, unknown> | undefined) => {
-  const next = { ...rows }
-  for (const [id, row] of Object.entries(changes ?? {})) {
-    if (row === REMOVED) delete next[id]
-    else next[id] = row as T
-  }
-  return next
-}
 
 // 管理者のブックとプロジェクト情報のバックヤードの在る状態で、行って書いた物を重ねていく。ワークルーム a・b と、プロジェクトを 1 つ作っておく
 function world() {
@@ -56,14 +48,7 @@ function world() {
       today: "2026-12-06",
       actor,
     }) as Done
-    if (done.ok)
-      w = {
-        ...w,
-        pages: withRows(w.pages, done.changes?.pages as Record<string, unknown> | undefined),
-        folders: withRows(w.folders, done.changes?.folders as Record<string, unknown> | undefined),
-        ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
-        counters: withCounters(w.counters, done.counters),
-      }
+    if (done.ok) w = afterAction(w, done)
     return done
   }
   const room = (name: string) =>

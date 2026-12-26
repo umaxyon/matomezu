@@ -1,9 +1,10 @@
 // ワーカーブックの片付けと名前（base のフォローステップ）: ワークルームが消えたらそのワークルーム自身のブックを完全に消す（消すのは core）。
 // 作業のレコード（workClosed を持つ種類。ここではテスト用の種類）が消えたらそのブックを完全に消し、作業が終わったらそのブックのページのアノテーションを消す
+
 import { expect, test } from "bun:test"
 import { z } from "zod"
 import { USER } from "../../../web/src/core/actor"
-import { backyardIdOf, HOME_ID } from "../../../web/src/core/folders"
+import { HOME_ID } from "../../../web/src/core/folders"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
 import { REMOVED } from "../../../web/src/core/records"
 import { BUILTIN } from "../../../web/src/plugins"
@@ -11,6 +12,7 @@ import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards
 import { FOLLOW_WORK_ENDED, FOLLOW_WORK_RENAMED, FOLLOW_WORKROOM_BOOK } from "../../../web/src/plugins/base/participant"
 import { WORKROOM } from "../../../web/src/plugins/base/participant/workroom"
 import { assemble, defineBuiltin } from "../../../web/src/store/plugin"
+import { YARD } from "../../backyard"
 import { drawingPage, testBook } from "../../lineup"
 import { libraryWith } from "../../support"
 
@@ -18,7 +20,6 @@ const JOB = "@ex/job:job"
 const CENTER = "@ex/job:center"
 const CODE = "@ex/job:code"
 const SWITCH = "@ex/job:switch"
-const YARD = backyardIdOf(TICKETS_HISTORY.id)
 const title = "@matomezu/base:Language" as never
 const job = (id: string, over: Record<string, unknown>) =>
   ({ id: `@ex/job:${id}`, title, aiDescription: id, target: JOB, args: z.strictObject({}), ...over }) as never
