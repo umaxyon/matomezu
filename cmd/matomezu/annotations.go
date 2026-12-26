@@ -87,7 +87,7 @@ func writeAnnotations(out io.Writer, session string) {
 	if err != nil || s == nil {
 		return
 	}
-	path := "api/ai/awaiting"
+	path := aiwire.AwaitingPath
 	if session != "" {
 		path += "?" + url.Values{"session": {session}}.Encode()
 	}
