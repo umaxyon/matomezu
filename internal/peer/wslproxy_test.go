@@ -80,16 +80,62 @@ func waitState(t *testing.T, states chan WSLProxyState, want WSLProxyState) {
 // startInProcess は、このプロセスの中の WSLプロキシを立て、版を確かめ合うまで待つ
 func startInProcess(t *testing.T, fw WSLProxyFirewall) (*WSLProxyLink, chan WSLProxyState, chan struct{}) {
 	t.Helper()
+	link, states, _, done := startInProcessWith(t, fw, false)
+	return link, states, done
+}
+
+// startInProcessScreens は、画面の入口の分の答えも受け取る
+func startInProcessScreens(t *testing.T) (*WSLProxyLink, chan WSLProxyState, chan WSLProxyState, chan struct{}) {
+	t.Helper()
+	return startInProcessWith(t, nil, true)
+}
+
+func startInProcessWith(t *testing.T, fw WSLProxyFirewall, screen bool) (*WSLProxyLink, chan WSLProxyState, chan WSLProxyState, chan struct{}) {
+	t.Helper()
 	states := make(chan WSLProxyState, 8)
+	screenStates := make(chan WSLProxyState, 8)
 	done := make(chan struct{})
-	link, err := StartWSLProxy(WSLProxyOptions{Launch: inProcessProxy(done, fw), Loopback: true,
-		OnState: func(st WSLProxyState, _ []string) { states <- st }})
+	opts := WSLProxyOptions{Launch: inProcessProxy(done, fw), Loopback: true,
+		OnState: func(st WSLProxyState, _ []string) { states <- st }}
+	var link *WSLProxyLink
+	if screen {
+		opts.OnScreen = func() {
+			st, _ := link.ScreenState()
+			screenStates <- st
+		}
+	}
+	var err error
+	link, err = StartWSLProxy(opts)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(link.Close)
 	waitState(t, states, WSLProxyNotListening)
-	return link, states, done
+	return link, states, screenStates, done
+}
+
+func listenWSL(link *WSLProxyLink, port int, screen bool) (net.Listener, error) {
+	if screen {
+		return link.ListenScreen(port)
+	}
+	return link.Listen(port, Advert{HostID: "wsl"})
+}
+
+func unlistenWSL(link *WSLProxyLink, screen bool) {
+	if screen {
+		link.UnlistenScreen()
+		return
+	}
+	link.Unlisten()
+}
+
+func waitListen(t *testing.T, states, screenStates chan WSLProxyState, screen bool, want WSLProxyState) {
+	t.Helper()
+	if screen {
+		waitState(t, screenStates, want)
+		return
+	}
+	waitState(t, states, want)
 }
 
 // echoThrough は、port へつないで流した物が受け口 ln の側で折り返り、相手の番地が RemoteAddr に見えるか確かめる
@@ -126,39 +172,47 @@ func echoThrough(t *testing.T, ln net.Listener, port int) {
 // 版を確かめ合っただけでは LAN で待たない。待ち始めると、WSLプロキシの口へつないだ相手の番地が WSL の受け口で RemoteAddr として見え、
 // 中身はそのまま両方の向きに流れる。やめると口は閉じ、また待ち始められる。閉じたら WSLプロキシも終わる
 func TestWSLProxyForwards(t *testing.T) {
-	port := freePort(t)
-	link, states, done := startInProcess(t, nil)
-	if c, err := net.Dial("tcp", "127.0.0.1:"+strconv.Itoa(port)); err == nil {
-		c.Close()
-		t.Fatal("the WSL proxy listened before it was asked")
-	}
-	ln, err := link.Listen(port, Advert{HostID: "wsl"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	waitState(t, states, WSLProxyRunning)
-	echoThrough(t, ln, port)
+	for _, screen := range []bool{false, true} {
+		t.Run(map[bool]string{false: "hosts", true: "screen"}[screen], func(t *testing.T) {
+			port := freePort(t)
+			link, states, screenStates, done := startInProcessScreens(t)
+			if c, err := net.Dial("tcp", "127.0.0.1:"+strconv.Itoa(port)); err == nil {
+				c.Close()
+				t.Fatal("the WSL proxy listened before it was asked")
+			}
+			ln, err := listenWSL(link, port, screen)
+			if err != nil {
+				t.Fatal(err)
+			}
+			waitListen(t, states, screenStates, screen, WSLProxyRunning)
+			echoThrough(t, ln, port)
 
-	link.Unlisten()
-	if link.State() != WSLProxyNotListening || link.ListenAsked() {
-		t.Fatalf("after Unlisten: %s, listening %v", link.State(), link.ListenAsked())
-	}
-	if _, err := ln.Accept(); err == nil {
-		t.Fatal("the listener for the old listen still accepts")
-	}
-	waitClosed(t, port)
-	ln, err = link.Listen(port, Advert{HostID: "wsl"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	waitState(t, states, WSLProxyRunning)
-	echoThrough(t, ln, port)
+			unlistenWSL(link, screen)
+			if screen {
+				if st, _ := link.ScreenState(); st != "" || link.ScreenListenAsked() {
+					t.Fatalf("after UnlistenScreen: %s, listening %v", st, link.ScreenListenAsked())
+				}
+			} else if link.State() != WSLProxyNotListening || link.ListenAsked() {
+				t.Fatalf("after Unlisten: %s, listening %v", link.State(), link.ListenAsked())
+			}
+			if _, err := ln.Accept(); err == nil {
+				t.Fatal("the listener for the old listen still accepts")
+			}
+			waitClosed(t, port)
+			ln, err = listenWSL(link, port, screen)
+			if err != nil {
+				t.Fatal(err)
+			}
+			waitListen(t, states, screenStates, screen, WSLProxyRunning)
+			echoThrough(t, ln, port)
 
-	link.Close()
-	select {
-	case <-done:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the WSL proxy did not stop when its stdin closed")
+			link.Close()
+			select {
+			case <-done:
+			case <-time.After(5 * time.Second):
+				t.Fatal("the WSL proxy did not stop when its stdin closed")
+			}
+		})
 	}
 }
 
@@ -370,23 +424,27 @@ func TestWSLProxySightings(t *testing.T) {
 
 // WSLプロキシは、待つポートがほかに使われていれば port-in-use と答え、終わらない（別のポートで待ち直せる）
 func TestWSLProxyPortInUse(t *testing.T) {
-	taken, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+	for _, screen := range []bool{false, true} {
+		t.Run(map[bool]string{false: "hosts", true: "screen"}[screen], func(t *testing.T) {
+			taken, err := net.Listen("tcp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer taken.Close()
+			link, states, screenStates, _ := startInProcessScreens(t)
+			if _, err := listenWSL(link, taken.Addr().(*net.TCPAddr).Port, screen); err != nil {
+				t.Fatal(err)
+			}
+			waitListen(t, states, screenStates, screen, WSLProxyPortInUse)
+			port := freePort(t)
+			ln, err := listenWSL(link, port, screen)
+			if err != nil {
+				t.Fatal(err)
+			}
+			waitListen(t, states, screenStates, screen, WSLProxyRunning)
+			echoThrough(t, ln, port)
+		})
 	}
-	defer taken.Close()
-	link, states, _ := startInProcess(t, nil)
-	if _, err := link.Listen(taken.Addr().(*net.TCPAddr).Port, Advert{}); err != nil {
-		t.Fatal(err)
-	}
-	waitState(t, states, WSLProxyPortInUse)
-	port := freePort(t)
-	ln, err := link.Listen(port, Advert{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	waitState(t, states, WSLProxyRunning)
-	echoThrough(t, ln, port)
 }
 
 // WSLプロキシは、ポートがほかに使われていれば空いていないと答え、空いていれば空いていると答える。確かめたポートは押さえたままにしない。

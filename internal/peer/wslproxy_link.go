@@ -298,13 +298,7 @@ func (l *WSLProxyLink) ScreenState() (WSLProxyState, []string) {
 
 // listenedScreen は、LAN の画面の入口の分の、待ち始める頼みの答え。そのあとで待ち直す・やめる頼みを送っていれば捨てる
 func (l *WSLProxyLink) listenedScreen(m wslListened) {
-	st := WSLProxyRunning
-	if m.Failed != "" {
-		st = WSLProxyListen
-		if WSLProxyState(m.Failed) == WSLProxyPortInUse {
-			st = WSLProxyPortInUse
-		}
-	}
+	st := listenedState(m.Failed)
 	l.mu.Lock()
 	if l.closed || m.ID != l.screenID || l.screenLn == nil {
 		l.mu.Unlock()
@@ -518,14 +512,18 @@ func (l *WSLProxyLink) read(ctx context.Context, out io.Reader) {
 
 // listened は、待ち始める頼みの答え。そのあとで待ち直す・やめる頼みを送っていれば捨てる
 func (l *WSLProxyLink) listened(m wslListened) {
-	st := WSLProxyRunning
-	if m.Failed != "" {
-		st = WSLProxyListen
-		if WSLProxyState(m.Failed) == WSLProxyPortInUse {
-			st = WSLProxyPortInUse
-		}
+	l.setState(listenedState(m.Failed), m.Addrs, func() bool { return m.ID == l.listenID && l.ln != nil })
+}
+
+// listenedState は、待ち始める頼みの答えの失敗から様子を決める（失敗が無ければ running）
+func listenedState(failed string) WSLProxyState {
+	if failed == "" {
+		return WSLProxyRunning
 	}
-	l.setState(st, m.Addrs, func() bool { return m.ID == l.listenID && l.ln != nil })
+	if WSLProxyState(failed) == WSLProxyPortInUse {
+		return WSLProxyPortInUse
+	}
+	return WSLProxyListen
 }
 
 // answered は、頼みの答えの行を、番号 id で待っている頼みへ渡す

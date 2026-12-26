@@ -96,7 +96,7 @@ func TestCLIAllowsRemove(t *testing.T) {
 
 // 読めない設定と知らない形の設定は、誤りにして書き換えない
 func TestAllowFileUnknownShape(t *testing.T) {
-	for _, data := range []string{`{"userSettings":`, `[]`, `{} {}`, `{"userSettings":[]}`, `{"userSettings":{"globalPermissionGrants":"x"}}`, `{"userSettings":{"globalPermissionGrants":{"allow":{}}}}`} {
+	for _, data := range []string{`{"userSettings":`, `null`, `[]`, `{} {}`, `{"userSettings":[]}`, `{"userSettings":{"globalPermissionGrants":"x"}}`, `{"userSettings":{"globalPermissionGrants":{"allow":{}}}}`} {
 		f := SharedAllows(t.TempDir())
 		writeAllows(t, f, data)
 		if _, err := f.Missing(nil); err == nil {
