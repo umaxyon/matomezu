@@ -26,7 +26,7 @@ test("つなぐものの求めを合わせる: どちらかが薄くする形は
   expect(mergeMarks(marks(null, "b"), marks(null))).toEqual(marks(null, "b"))
 })
 
-test("ポインタの下の形を引く: 形の印の付いた一番手前の形の id を返し、線と、id の無い要素は飛ばす。形が無ければ NO_HOVER", () => {
+test("ポインタの下の形を引く: 形の印の付いた一番手前の形（子の形は親より先）の id を返し、線と、id の無い要素は飛ばす。形が無ければ NO_HOVER", () => {
   const { getByTestId } = render(
     h("div", { "data-testid": "paper" }, [
       h(
