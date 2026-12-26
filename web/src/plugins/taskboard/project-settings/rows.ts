@@ -1,7 +1,7 @@
 // プロジェクト設定の一覧（レーン・チケットタグ）の行を、ダイアログの中で足す・直す・名前の入力Formを離れたときに片付ける・並べ替える純関数と、
 // 行からプロジェクトを直すアクションの引数を作る関数。
 // 行は画面の中だけの鍵 key と、データの id（もうある行だけ。無い行は保存で新しく入る）を分けて持つ。もうある行は、開いたときの名前 was も持つ
-import type { z } from "zod"
+import { z } from "zod"
 import { moved } from "../../base"
 import { DONE_LANE_CARD_SIZE, type LANE, NO_LANE, type Project, repeatedAt, type TAG, UNSORTED } from "../project"
 
@@ -65,6 +65,58 @@ export function leaveRow<R extends LaneRow | TagRow>(rows: readonly R[], key: st
   return row.was === undefined
     ? rows.filter(r => r.key !== key)
     : rows.map(r => (r.key === key ? { ...r, name: row.was } : r))
+}
+
+// 行の書きかけ（書きかけ置き場に預ける文字の中身）: もうある行 changed は開いたときと違う名前とプロンプトだけ、足した行 added は名前とプロンプト。
+// 文字だけを持つ（大きさ・並び・消した行は持たない）
+const UNFINISHED_ROWS = z.object({
+  changed: z.array(z.object({ id: z.string(), name: z.string().optional(), prompt: z.string().optional() })),
+  added: z.array(z.object({ name: z.string(), prompt: z.string() })),
+})
+
+// 行 rows の書きかけを、開いたときの行 opened との違いから作った文字（違いが無ければ空）
+export function unfinishedRowsText<R extends LaneRow | TagRow>(opened: readonly R[], rows: readonly R[]): string {
+  const was = new Map(named(opened).map(r => [r.key, r]))
+  const changed = named(rows).flatMap(r => {
+    const before = was.get(r.key)
+    if (r.id === undefined || !before || (before.name === r.name && before.prompt === r.prompt)) return []
+    return [
+      {
+        id: r.id,
+        ...(before.name === r.name ? {} : { name: r.name }),
+        ...(before.prompt === r.prompt ? {} : { prompt: r.prompt }),
+      },
+    ]
+  })
+  const added = named(rows).flatMap(r =>
+    r.id !== undefined || (r.name === "" && r.prompt === "") ? [] : [{ name: r.name, prompt: r.prompt }],
+  )
+  return changed.length + added.length === 0 ? "" : JSON.stringify({ changed, added })
+}
+
+// 書きかけの文字 text を行 rows に当てる: もうある行は書きかけの名前とプロンプトにし（今は無い行の物は捨てる）、足した行は make で作って末尾に足す。
+// 読めない文字なら、行はそのまま
+export function withUnfinishedRows<R extends LaneRow | TagRow>(
+  rows: readonly R[],
+  text: string,
+  make: (texts: { name: string; prompt: string }) => R,
+): R[] {
+  const read = UNFINISHED_ROWS.safeParse(parsed(text))
+  if (!read.success) return [...rows]
+  const changed = new Map(read.data.changed.map(({ id, ...texts }) => [id, texts]))
+  return [
+    ...rows.map(r => ("id" in r && r.id !== undefined ? { ...r, ...changed.get(r.id) } : r)),
+    ...read.data.added.map(make),
+  ]
+}
+
+// JSON として読んだ値（読めなければ undefined）
+function parsed(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
 }
 
 // 行 dragging を行 over の位置へ動かす

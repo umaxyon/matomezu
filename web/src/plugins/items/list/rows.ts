@@ -1,25 +1,25 @@
 // リストの行の操作（データを書き換えず、新しい値を返す）。リストはページに置いたアイテムで、行は children に順に並ぶ
 
 import { type ItemPage, NO_ITEM } from "../../../plugin-api"
-import { findShapeOnPage, replaceShapeOnPage } from "../../base"
+import { findShapeOnPage, replaceShapeOnPage, toggledSelection } from "../../base"
 import { LIST, type ListRow, type RowProps } from "./list"
 import type { PlacedList } from "./placed"
 import { placedListWidth, type RowsLines, rewrittenLines } from "./size"
 
 export const rowsOf = (list: PlacedList): readonly ListRow[] => list.children ?? []
 
-// 選択 selection のときに、このリストの行 row を押した後の選択（rows はこのリストの行の id。mod は Mod を押しているか）。
-// 修飾なしなら row だけ。Mod なら、このリストの行だけを選んでいれば（何も選んでいなくても）足す・外す。ほかの物を選んでいれば "list"
+// 選択 selection のときに、このリストの行 row を押した後の選択（rows はこのリストの行の id。additive は選択に足す・外す押しか）。
+// ふつうの押しなら row だけ。足す・外す押しなら、このリストの行だけを選んでいれば（何も選んでいなくても）足す・外す。ほかの物を選んでいれば "list"
 // （リストを押したことにして紙へ渡し、紙が行をリストに置き換える）
 export function rowPress(
   selection: readonly string[],
   rows: readonly string[],
   row: string,
-  { mod }: { mod: boolean },
+  { additive }: { additive: boolean },
 ): readonly string[] | "list" {
-  if (!mod) return [row]
+  if (!additive) return [row]
   if (!selection.every(id => rows.includes(id))) return "list"
-  return selection.includes(row) ? selection.filter(id => id !== row) : [...selection, row]
+  return toggledSelection(selection, row)
 }
 
 // ページのリスト list（紙の上はどの深さの子の形も、スライドの並びも探す。無いか、リストでなければ null）

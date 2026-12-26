@@ -3,6 +3,7 @@ package server
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -11,7 +12,7 @@ import (
 	"image"
 	"image/png"
 	"io"
-	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -38,7 +39,14 @@ func archiveZip(t *testing.T, files map[string][]byte) []byte {
 }
 
 // readZip は、zip のバイト列 b を readArchive で読んだ物
-func readZip(b []byte) (*archived, error) { return readArchive(bytes.NewReader(b), int64(len(b))) }
+func readZip(b []byte) (*archived, error) {
+	return readArchive(bytes.NewReader(b), int64(len(b)), quietSteps())
+}
+
+// quietSteps は、誰にも知らせない進み具合
+func quietSteps() *archiveSteps {
+	return newArchiveSteps(context.Background(), importSpans, &archiveStop{}, func(archiveStep) {})
+}
 
 // 書き出した形の zip は読め、画像の種類と大きさは中身から決め直す。知らないファイル・並びに無い画像・中身が名前と違う画像・壊れた json は not-archive、
 // 新しい形の番号は newer
@@ -95,9 +103,12 @@ func TestReadArchiveChecksTheFilesInIt(t *testing.T) {
 			map[string][]byte{"manifest.json": manifest(ArchiveFormat), "archive.json": body(ArchiveAsset{ID: other}), "assets/" + other: img.Bytes()},
 			archiveNotArchive,
 		},
-		"broken json":    {with("archive.json", []byte("{")), archiveNotArchive},
-		"no manifest":    {with("manifest.json", nil), archiveNotArchive},
-		"a newer format": {with("manifest.json", manifest(ArchiveFormat+1)), archiveNewer},
+		"broken json":     {with("archive.json", []byte("{")), archiveNotArchive},
+		"two of one list": {with("archive.json", []byte(`{"records":[],"records":[]}`)), archiveNotArchive},
+		"more after it":   {with("archive.json", []byte(`{"records":[]} {}`)), archiveNotArchive},
+		"one id twice":    {with("archive.json", []byte(`{"pages":[{"id":"p","body":{}}],"folders":[{"id":"p","body":{}}]}`)), archiveNotArchive},
+		"no manifest":     {with("manifest.json", nil), archiveNotArchive},
+		"a newer format":  {with("manifest.json", manifest(ArchiveFormat+1)), archiveNewer},
 	} {
 		_, err := readZip(archiveZip(t, c.files))
 		var refused refusedArchive
@@ -110,7 +121,7 @@ func TestReadArchiveChecksTheFilesInIt(t *testing.T) {
 	}
 }
 
-// zip の中のファイルは、開いた中身が上限ちょうどまで読め、超えれば too-large（zip の大きさでは断らない）
+// zip の中のファイルは、開いた中身が上限ちょうどまで読め、超えれば not-archive（zip の大きさでは断らない）
 func TestReadZipFileStopsAtTheLimit(t *testing.T) {
 	t.Parallel()
 	b := archiveZip(t, map[string][]byte{"archive.json": bytes.Repeat([]byte(" "), 1000)})
@@ -122,7 +133,7 @@ func TestReadZipFileStopsAtTheLimit(t *testing.T) {
 		t.Errorf("at the limit: %d bytes, %v", len(got), err)
 	}
 	var refused refusedArchive
-	if _, err := readZipFile(z.File[0], 999); !errors.As(err, &refused) || refused.reason != archiveTooLarge {
+	if _, err := readZipFile(z.File[0], 999); !errors.As(err, &refused) || refused.reason != archiveNotArchive {
 		t.Errorf("over the limit: %v", err)
 	}
 }
@@ -145,7 +156,7 @@ func TestAnArchiveOfManyImagesIsReadBack(t *testing.T) {
 		out.body.Assets = append(out.body.Assets, ArchiveAsset{ID: id})
 	}
 	var z bytes.Buffer
-	if err := out.zip(&z, archiveJSONMax); err != nil {
+	if err := out.zip(&z, quietSteps()); err != nil {
 		t.Fatal(err)
 	}
 	if z.Len() <= 64<<20 {
@@ -162,18 +173,53 @@ func TestAnArchiveOfManyImagesIsReadBack(t *testing.T) {
 	}
 }
 
-// 読む側が受けない大きさの json になるなら、書き出しも too-large で断り、口は 413 で答える（ちょうどなら書ける）
-func TestAnArchiveTooLargeToReadIsNotWritten(t *testing.T) {
+// archive.json は 1 件ずつ書いても、全部を一度に書いた JSON と同じ中身で、読めば元の物になる。空の並びは null でも読める
+func TestTheBodyOfAnArchiveIsWrittenAndReadOneByOne(t *testing.T) {
 	t.Parallel()
-	a := &archived{manifest: ArchiveManifest{Format: ArchiveFormat, Root: engine.WorkKey{Subject: "s", ID: "r"}}}
-	a.body.Pages = []ArchiveRow{{ID: "p", Body: json.RawMessage(`"` + strings.Repeat("x", 1000) + `"`)}}
-	b, _ := json.Marshal(a.body)
-	if err := a.zip(io.Discard, len(b)); err != nil {
-		t.Errorf("at the limit: %v", err)
+	want := ArchiveBody{
+		Records:  []ArchiveRecord{{Subject: "s", ID: "r", Body: json.RawMessage(`{"id":"r","text":"\u003cb\u003e"}`)}, {Subject: "s", ID: "q", Body: json.RawMessage(`1`), DefVersion: 2}},
+		Books:    []engine.ArchiveBook{{Backyard: "b", WorkKey: engine.WorkKey{Subject: "s", ID: "r"}, Book: "f"}},
+		Pages:    []ArchiveRow{{ID: "p", Body: json.RawMessage(`{"kind":"page"}`)}},
+		Folders:  []ArchiveRow{{ID: "f", Body: json.RawMessage(`{}`)}},
+		Counters: []storage.Counter{{Subject: "s", Scope: "r", Next: 3}},
+		Assets:   []ArchiveAsset{{ID: "a", Mime: "image/png", Width: 1, Height: 2}},
 	}
-	err := a.zip(io.Discard, len(b)-1)
-	var refused refusedArchive
-	if !errors.As(err, &refused) || refused.reason != archiveTooLarge || exportStatus(err) != http.StatusRequestEntityTooLarge {
-		t.Errorf("over the limit: %v, status %d", err, exportStatus(err))
+	var written bytes.Buffer
+	if err := want.write(&written, func(float64) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if whole, _ := json.Marshal(want); !bytes.Equal(written.Bytes(), whole) {
+		t.Fatalf("written = %s\nwhole = %s", written.Bytes(), whole)
+	}
+	var got ArchiveBody
+	if err := readBody(json.NewDecoder(&written), &got); err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("read = %+v, %v", got, err)
+	}
+	var empty ArchiveBody
+	if err := readBody(json.NewDecoder(strings.NewReader(`{"records":null,"later":{"x":[1]},"pages":[]}`)), &empty); err != nil || len(empty.Records) != 0 {
+		t.Fatalf("read = %+v, %v", empty, err)
+	}
+}
+
+// やめると、読むのも書き出すのも途中で止まる
+func TestArchiveStepsStopWhenCancelled(t *testing.T) {
+	t.Parallel()
+	cancelled := func(err error) bool {
+		var refused refusedArchive
+		return errors.As(err, &refused) && refused.reason == archiveCancelled
+	}
+	a := &archived{manifest: ArchiveManifest{Format: ArchiveFormat, Root: engine.WorkKey{Subject: "s", ID: "r"}}}
+	a.body.Pages = []ArchiveRow{{ID: "p", Body: json.RawMessage(`{}`)}}
+	var z bytes.Buffer
+	if err := a.zip(&z, quietSteps()); err != nil {
+		t.Fatal(err)
+	}
+	steps := quietSteps()
+	steps.stop.cancel()
+	if err := a.zip(io.Discard, steps); !cancelled(err) {
+		t.Errorf("zip = %v", err)
+	}
+	if _, err := readArchive(bytes.NewReader(z.Bytes()), int64(z.Len()), steps); !cancelled(err) {
+		t.Errorf("read = %v", err)
 	}
 }

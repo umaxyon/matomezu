@@ -1,4 +1,4 @@
-// 紙のビューのアイテムのドラッグ: 押すと選び（Mod で足す・外す。placing/selection.ts の pressSelection）、ドラッグで選んでいる形を動かし、離したときに paper-move。
+// 紙のビューのアイテムのドラッグ: 押すと選び（Mod か Shift で足す・外す。placing/selection.ts の pressSelection）、ドラッグで選んでいる形を動かし、離したときに paper-move。
 // アイテム 1 つなら、通り道（items.ts の trackDrag）を覚え、正面から半分入った相手をその場で入れ替えて描く（dragging）。
 // 今の親と違う子を持てる形（またはページ）の上で離すと、その中へ入れる（paper-reparent。reparentTarget）。
 // ドラッグの途中の動いた量と、離すと入れる先だけをビューに持つ
@@ -17,7 +17,7 @@ import {
 } from "../../../plugin-api"
 import { NO_POINT, useActions, useCommand, useCoreCatalog, useToPaper } from "../../../plugin-api/ui"
 import { toPaperDelta } from "../../base"
-import { modPressed } from "../../base/ui"
+import { additivePressed } from "../../base/ui"
 import {
   type Came,
   dragging,
@@ -74,8 +74,8 @@ export function useItemDrag(stage: StageView, page: ItemPage, opened: boolean, l
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>, id: string) => {
     if (e.button !== 0 || pans || stage.placing !== NO_PLACING) return
-    // Mod で足す・外す（placing/selection.ts の pressSelection）
-    const press = pressSelection(page, stage.selection, id, { mod: modPressed(e) })
+    // 足す・外す押しか（placing/selection.ts の pressSelection）
+    const press = pressSelection(page, stage.selection, id, { additive: additivePressed(e) })
     select(press.now)
     const items = shapesIn(page, press.drag)
     // 動かせないとき（認可ステップが止めるなど、コマンドを押せない。親の違う形が混じっている）は選ぶだけ

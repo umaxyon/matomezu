@@ -7,7 +7,7 @@ import { useId, useState } from "react"
 import { useMessages } from "../../../plugin-api/ui"
 import { Confirm, Grip, Switch, useGripDrag, useRowSlide } from "../../base/ui"
 import { kit } from "../kit"
-import { INHERIT_CARD_SIZE, LANE_NAME_MAX, NO_LANE } from "../project"
+import { LANE_NAME_MAX, NO_LANE } from "../project"
 import { LaneCardSizeChoices } from "./CardSizeChoices"
 import settings from "./ProjectSettingsDialog.module.css"
 import { PromptSplit, RowNameField, rowProps } from "./PromptSplit"
@@ -108,7 +108,7 @@ export function LaneSettings({
           ...(doneBlocked ? [t("The done lane has tickets: move them to another lane first")] : []),
         ]}
         addLabel={t("Add a lane")}
-        onAdd={() => setSelected(add({ kind: "lane", prompt: "", cardSize: INHERIT_CARD_SIZE }))}
+        onAdd={() => setSelected(add())}
         promptTitle={t("Lane prompt")}
         promptHead={
           chosen?.kind === "lane" ? (

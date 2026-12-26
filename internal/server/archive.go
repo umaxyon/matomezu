@@ -10,10 +10,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"net/http"
 	"os"
-	"slices"
 
 	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
@@ -78,84 +76,42 @@ type archived struct {
 	image func(id string) (storage.Asset, error)
 }
 
-// ExportArchive は、種類 subject の id のレコードのアーカイブの zip を w に書く。元のレコードが無ければ ErrNoArchiveRoot、大きすぎてインポートできない物になるなら refusedArchive
-func (h *Hub) ExportArchive(w io.Writer, subject, id string) error {
-	a, err := h.archive(subject, id)
+// ExportArchive は、種類 subject の id のレコードのアーカイブの zip を w に書く。元のレコードが無ければ ErrNoArchiveRoot、途中でやめられれば refusedArchive
+func (h *Hub) ExportArchive(w io.Writer, subject, id string, steps *archiveSteps) error {
+	defer leanMemory()()
+	a, err := h.archive(subject, id, steps)
 	if err != nil {
 		return err
 	}
-	return a.zip(w, archiveJSONMax)
+	return a.zip(w, steps)
 }
 
-// archive は、今の物からアーカイブを組む（読む間だけ h.mu を持つ）
-func (h *Hub) archive(subject, id string) (*archived, error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	folders := make([]json.RawMessage, 0, len(h.folders))
-	for _, f := range slices.Sorted(maps.Keys(h.folders)) {
-		folders = append(folders, h.folders[f].body)
+// archive は、今の物からアーカイブを組む。h.mu を持つのは、範囲を決めて本文を指す間だけ（本文は書き換わらず、置き換わる）
+func (h *Hub) archive(subject, id string, steps *archiveSteps) (*archived, error) {
+	if err := steps.at(workGather, 0); err != nil {
+		return nil, err
 	}
-	scope, found, err := h.engine.ArchiveScope(folders, subject, id, hubSource{h})
+	a, err := h.archiveBody(subject, id)
 	if err != nil {
 		return nil, err
 	}
-	if !found {
-		return nil, ErrNoArchiveRoot
-	}
-	a := &archived{
-		manifest: ArchiveManifest{Format: ArchiveFormat, Root: engine.WorkKey{Subject: subject, ID: id}, Plugins: map[string]string{}},
-		body:     ArchiveBody{Books: scope.Books, Records: []ArchiveRecord{}, Counters: []storage.Counter{}, Assets: []ArchiveAsset{}},
-		image:    h.storedImage,
-	}
-	if h.build != nil {
-		a.manifest.Version, a.manifest.DataVersion = h.build.Version, h.build.DataVersion
-	}
-	for _, b := range h.plugins {
-		a.manifest.Plugins[b.Manifest.ID] = b.Manifest.Version
-	}
-	ids := map[string]bool{}
-	records := map[string]map[string]json.RawMessage{}
-	for _, k := range scope.Records {
-		r, err := h.store.Record(k.Subject, k.ID)
-		if err != nil {
-			return nil, err
+	records, size := map[string]map[string]json.RawMessage{}, 0
+	for _, r := range a.body.Records {
+		if records[r.Subject] == nil {
+			records[r.Subject] = map[string]json.RawMessage{}
 		}
-		if r == nil {
-			return nil, fmt.Errorf("the record %s %s is not there", k.Subject, k.ID)
-		}
-		written := ArchiveRecord{Subject: k.Subject, ID: k.ID, Body: r.Body}
-		if v := h.kinds[k.Subject].Version; v > 1 {
-			written.DefVersion = v
-		}
-		a.body.Records = append(a.body.Records, written)
-		if records[k.Subject] == nil {
-			records[k.Subject] = map[string]json.RawMessage{}
-		}
-		records[k.Subject][k.ID] = r.Body
-		ids[k.ID] = true
+		records[r.Subject][r.ID] = r.Body
+		size += len(r.Body)
 	}
-	pages := make([]json.RawMessage, 0, len(scope.Pages))
-	for _, p := range scope.Pages {
-		if r, ok := h.pages[p]; ok {
-			a.body.Pages = append(a.body.Pages, ArchiveRow{ID: p, Body: r.body})
-			pages = append(pages, r.body)
-		}
+	pages := make([]json.RawMessage, 0, len(a.body.Pages))
+	for _, p := range a.body.Pages {
+		pages = append(pages, p.Body)
+		size += len(p.Body)
 	}
-	for _, f := range scope.Folders {
-		if r, ok := h.folders[f]; ok {
-			a.body.Folders = append(a.body.Folders, ArchiveRow{ID: f, Body: r.body})
-		}
+	done := func(bytes int) error {
+		return steps.at(workImagesInUse, float64(bytes)/float64(max(size, 1)))
 	}
-	counters, err := h.store.Counters()
-	if err != nil {
-		return nil, err
-	}
-	for _, c := range counters {
-		if ids[c.Scope] {
-			a.body.Counters = append(a.body.Counters, c)
-		}
-	}
-	used, err := h.engine.AssetsInUse(pages, nil, records, nil)
+	used, err := h.engine.EachAssetsInUse(pages, nil, records, nil, done)
 	if err != nil {
 		return nil, err
 	}
@@ -175,6 +131,63 @@ func (h *Hub) archive(subject, id string) (*archived, error) {
 	return a, nil
 }
 
+// archiveBody は、アーカイブの、画像の並びのほかの全部
+func (h *Hub) archiveBody(subject, id string) (*archived, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	scope, found, err := h.engine.ArchiveScope(h.folderBodies(), subject, id, hubSource{h})
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, ErrNoArchiveRoot
+	}
+	a := &archived{
+		manifest: ArchiveManifest{Format: ArchiveFormat, Root: engine.WorkKey{Subject: subject, ID: id}, Plugins: map[string]string{}},
+		body:     ArchiveBody{Books: scope.Books},
+		image:    h.storedImage,
+	}
+	if h.build != nil {
+		a.manifest.Version, a.manifest.DataVersion = h.build.Version, h.build.DataVersion
+	}
+	for _, b := range h.plugins {
+		a.manifest.Plugins[b.Manifest.ID] = b.Manifest.Version
+	}
+	ids := map[string]bool{}
+	for _, k := range scope.Records {
+		held, ok := h.recordTables[k.Subject][k.ID]
+		if !ok {
+			return nil, fmt.Errorf("the record %s %s is not there", k.Subject, k.ID)
+		}
+		written := ArchiveRecord{Subject: k.Subject, ID: k.ID, Body: held.body}
+		if v := h.kinds[k.Subject].Version; v > 1 {
+			written.DefVersion = v
+		}
+		a.body.Records = append(a.body.Records, written)
+		ids[k.ID] = true
+	}
+	for _, p := range scope.Pages {
+		if r, ok := h.pages[p]; ok {
+			a.body.Pages = append(a.body.Pages, ArchiveRow{ID: p, Body: r.body})
+		}
+	}
+	for _, f := range scope.Folders {
+		if r, ok := h.folders[f]; ok {
+			a.body.Folders = append(a.body.Folders, ArchiveRow{ID: f, Body: r.body})
+		}
+	}
+	counters, err := h.store.Counters()
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range counters {
+		if ids[c.Scope] {
+			a.body.Counters = append(a.body.Counters, c)
+		}
+	}
+	return a, nil
+}
+
 // storedImage は、置いてある画像 id（指されない画像を消すのは常駐が立ち上がるときだけなので、h.mu の外で読める）
 func (h *Hub) storedImage(id string) (storage.Asset, error) {
 	got, err := h.store.Asset(id)
@@ -187,42 +200,84 @@ func (h *Hub) storedImage(id string) (storage.Asset, error) {
 	return *got, nil
 }
 
-// zip は、組んだアーカイブを zip にして out に書く。json 1 つが jsonMax を超えれば refusedArchive（読む側が受けない物を作らない）
-func (a *archived) zip(out io.Writer, jsonMax int) error {
+// zip は、組んだアーカイブを zip にして out に書く（archive.json は、並びの物を 1 件ずつ書く）
+func (a *archived) zip(out io.Writer, steps *archiveSteps) error {
 	w := zip.NewWriter(out)
-	put := func(name string, body []byte) error {
-		f, err := w.Create(name)
-		if err != nil {
-			return err
-		}
-		_, err = f.Write(body)
+	manifest, err := json.Marshal(a.manifest)
+	if err != nil {
 		return err
 	}
-	for _, file := range []struct {
-		name string
-		v    any
-	}{{"manifest.json", a.manifest}, {"archive.json", a.body}} {
-		b, err := json.Marshal(file.v)
-		if err != nil {
-			return err
-		}
-		if len(b) > jsonMax {
-			return refusedArchive{archiveTooLarge}
-		}
-		if err := put(file.name, b); err != nil {
-			return err
-		}
+	f, err := w.Create("manifest.json")
+	if err != nil {
+		return err
 	}
-	for _, asset := range a.body.Assets {
+	if _, err := f.Write(manifest); err != nil {
+		return err
+	}
+	if f, err = w.Create("archive.json"); err != nil {
+		return err
+	}
+	if err := a.body.write(f, func(part float64) error { return steps.at(workZipBody, part) }); err != nil {
+		return err
+	}
+	for i, asset := range a.body.Assets {
 		img, err := a.image(asset.ID)
 		if err != nil {
 			return err
 		}
-		if err := put("assets/"+asset.ID, img.Bytes); err != nil {
+		if f, err = w.Create("assets/" + asset.ID); err != nil {
+			return err
+		}
+		if _, err := f.Write(img.Bytes); err != nil {
+			return err
+		}
+		if err := steps.at(workZipImages, float64(i+1)/float64(len(a.body.Assets))); err != nil {
 			return err
 		}
 	}
 	return w.Close()
+}
+
+// write は、b の JSON を、並びの物を 1 件ずつ w に書く。1 件ごとに、済んだ割合（0〜1）で done を呼ぶ（done が error を返せば、そこでやめる）
+func (b ArchiveBody) write(w io.Writer, done func(part float64) error) error {
+	total := len(b.Records) + len(b.Books) + len(b.Pages) + len(b.Folders) + len(b.Counters) + len(b.Assets)
+	written := 0
+	open := `{"`
+	for _, list := range []struct {
+		name string
+		n    int
+		at   func(i int) any
+	}{
+		{"records", len(b.Records), func(i int) any { return b.Records[i] }},
+		{"books", len(b.Books), func(i int) any { return b.Books[i] }},
+		{"pages", len(b.Pages), func(i int) any { return b.Pages[i] }},
+		{"folders", len(b.Folders), func(i int) any { return b.Folders[i] }},
+		{"counters", len(b.Counters), func(i int) any { return b.Counters[i] }},
+		{"assets", len(b.Assets), func(i int) any { return b.Assets[i] }},
+	} {
+		if _, err := io.WriteString(w, open+list.name+`":[`); err != nil {
+			return err
+		}
+		open = `],"`
+		for i := range list.n {
+			item, err := json.Marshal(list.at(i))
+			if err != nil {
+				return err
+			}
+			if i > 0 {
+				item = append([]byte{','}, item...)
+			}
+			if _, err := w.Write(item); err != nil {
+				return err
+			}
+			written++
+			if err := done(float64(written) / float64(total)); err != nil {
+				return err
+			}
+		}
+	}
+	_, err := io.WriteString(w, "]}")
+	return err
 }
 
 // archiveFile は、アーカイブの zip を置く一時ファイル（本人だけが読める）と、それを閉じて消す関数
@@ -234,21 +289,8 @@ func archiveFile() (*os.File, func(), error) {
 	return f, func() { f.Close(); os.Remove(f.Name()) }, nil
 }
 
-// exportStatus は、エクスポートできなかった訳 err の、返事の番号（大きすぎる 413 は、画面が見分けて文を出す）
-func exportStatus(err error) int {
-	var refused refusedArchive
-	switch {
-	case errors.Is(err, ErrNoArchiveRoot):
-		return http.StatusNotFound
-	case errors.Is(err, engine.ErrNotArchived):
-		return http.StatusBadRequest
-	case errors.As(err, &refused):
-		return http.StatusRequestEntityTooLarge
-	}
-	return http.StatusConflict
-}
-
-// exportArchive は、画面が頼んだ、種類 subject の id のレコードのアーカイブの zip を返す（利用者の画面から。名前は画面が付ける）
+// exportArchive は、画面が頼んだ、種類 subject の id のレコードのアーカイブの zip を返す（利用者の画面から。名前は画面が付ける）。
+// 返事の本文は、進み具合の行（archiveStep）と、答えの行（ok。できなければ、わけ error を添える）と、ok なら zip の中身
 func (o Options) exportArchive(w http.ResponseWriter, r *http.Request) {
 	subject, id := r.URL.Query().Get("subject"), r.URL.Query().Get("id")
 	if subject == "" || id == "" {
@@ -261,15 +303,18 @@ func (o Options) exportArchive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer drop()
-	err = o.Hub.ExportArchive(z, subject, id) // 途中で書けなくなっても断れるように、書き終えてから答える
+	lines := newArchiveLines(w)
+	steps := newArchiveSteps(r.Context(), exportSpans, &archiveStop{}, lines.tell)
+	err = o.Hub.ExportArchive(z, subject, id, steps) // 途中で書けなくなっても断れるように、書き終えてから答える
 	if err == nil {
 		_, err = z.Seek(0, io.SeekStart)
 	}
 	if err != nil {
-		http.Error(w, err.Error(), exportStatus(err))
+		lines.end(map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
-	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Cache-Control", "no-store")
-	_, _ = io.Copy(w, z)
+	lines.end(map[string]any{"ok": true})
+	if _, err := io.Copy(w, z); err != nil {
+		panic(http.ErrAbortHandler) // 途中までの zip を、終わりまで届いた物に見せない
+	}
 }

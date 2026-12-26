@@ -759,10 +759,10 @@ export function serverClient(net: Net = browserNet): HostClient {
   // ブックのデータを変える頼み（アクションのほか）を送る。formStale の間は送らずに、届かなかったのと同じに返す
   // （この口を通さず直に送る物は server-requests.ts の頭に書く。更新は形の違いを直す道でもあるので、直に送る）
   const sendWrite = (path: string, body: unknown) => sendWriteBody(path, "application/json", JSON.stringify(body))
-  const sendWriteBody = (path: string, type: string, body: BodyInit) =>
+  const sendWriteBody = (path: string, type: string, body: BodyInit, signal?: AbortSignal) =>
     formStale
       ? Promise.resolve(null)
-      : net.fetch(path, { method: "POST", headers: { "Content-Type": type }, body }).catch(() => null)
+      : net.fetch(path, { method: "POST", headers: { "Content-Type": type }, body, signal }).catch(() => null)
   // 知らせのつながりを閉じ、見張りを止める
   const closeEvents = () => {
     watch.stop()

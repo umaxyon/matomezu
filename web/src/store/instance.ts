@@ -13,6 +13,7 @@ import type { Actions } from "./actions"
 import type {
   AiProgram,
   ArchivePreviewAnswer,
+  ArchiveWatch,
   BackupConfigured,
   BackupList,
   BackupRestoring,
@@ -290,11 +291,20 @@ export interface HostCalls {
   clearDeveloperLog(): Promise<void>
   watchDeveloperLog(told: () => void): () => void
   // 種類 subject の id のレコードのアーカイブ（zip）をホストに頼む。base のフックを通して使う。ホストが無いか、頼めなければ投げる
-  exportArchive(subject: string, id: string): Promise<Blob>
+  exportArchive(subject: string, id: string, watch?: ArchiveWatch): Promise<Blob>
   // プロジェクトアーカイブの zip file の、元のレコードのフィールドを edits で直した、インポートの下見をホストに頼む。base のフックを通して使う。ホストが無いか、頼めなければ投げる
-  previewArchive(file: Blob, edits: Readonly<Record<string, string>>): Promise<ArchivePreviewAnswer>
+  previewArchive(
+    file: Blob,
+    edits: Readonly<Record<string, string>>,
+    watch?: ArchiveWatch,
+  ): Promise<ArchivePreviewAnswer>
   // プロジェクトアーカイブの zip file を、edits で直してインポートするようホストに頼む（replace は入れ替えると決めたか）。base のフックを通して使う
-  importArchive(file: Blob, edits: Readonly<Record<string, string>>, replace: boolean): Promise<ImportArchiveAnswer>
+  importArchive(
+    file: Blob,
+    edits: Readonly<Record<string, string>>,
+    replace: boolean,
+    watch?: ArchiveWatch,
+  ): Promise<ImportArchiveAnswer>
   // 窓を読み込み直す（画面の場所は URL に残る。書きかけ置き場の書きかけはホストクライアントが運ぶ）
   reloadWindow(): void
 }

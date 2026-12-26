@@ -76,6 +76,25 @@ test("同じ書き込みで作った・直したレコードは、その後の�
   })
 })
 
+test("同じ書き込みで作った・直したレコードのうち、消えたレコードを指さない物は、指す物を消す種類でも残す", () => {
+  const LOG = {
+    ...MEMO,
+    id: "log",
+    boundRecords: [
+      { subject: "work", reads: (gone: string) => ({ where: [{ key: "work", eq: gone }] }), without: () => REMOVED },
+    ],
+  }
+  const records: Records = { work: { a: { id: "a" }, b: { id: "b" } }, log: { l1: { id: "l1", work: "a" } } }
+  // l1 は b に向け直し、l2 は b の物、l3 は a の物として作り、a を消す
+  const out = boundRecordChanges(catalogOf(WORK, LOG), sourceOf(records), [
+    { subject: "log", id: "l1", record: { id: "l1", work: "b" } },
+    { subject: "log", id: "l2", record: { id: "l2", work: "b" } },
+    { subject: "log", id: "l3", record: { id: "l3", work: "a" } },
+    removed("work", "a"),
+  ])
+  expect(out).toEqual({ changes: [removed("log", "l3")] })
+})
+
 test("消えたレコードを指す物が無ければ、何も変えない", () => {
   const records: Records = { room: { a: { id: "a" } }, team: { t: { id: "t", rooms: ["b"] } } }
   expect(boundRecordChanges(catalogOf(ROOM, TEAM), sourceOf(records), [removed("room", "a")])).toEqual({

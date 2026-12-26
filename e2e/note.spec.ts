@@ -1,5 +1,5 @@
 import { drawingPage, testBook } from "../test/lineup"
-import { expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { expect, joinedAiAuth, type Locator, type Page, test } from "./fixtures"
 import { aiPerform, aiView, fullIds, joinedAiIn, userPerform } from "./helpers/ai"
 import { browserMenuStopped } from "./helpers/browser-menu"
 import { addList, addRow } from "./helpers/list"
@@ -65,6 +65,27 @@ test("箱の右クリックの「AIに伝える」で箱のそばにスタンド
   await bubble.click()
   await noteStand(page).getByRole("button", { name: "消す" }).click()
   await expect(notesShown(page)).toHaveCount(0)
+})
+
+test("文が伝言の上限を超えている間だけ、字の数と超えた数が出て、伝言も再送も押せない", async ({ page }) => {
+  await openFirstBook(page)
+  await addBox(page, 200, 150, "一")
+  await openTell(page, items(page).filter({ hasText: "一" }))
+  const full = "あ".repeat(2000)
+  const over = (stand: Locator) => stand.getByText("2,003 / 2,000 字・3 字超えています")
+  const send = tellStand(page).getByRole("button", { name: "伝言", exact: true })
+  await noteText(tellStand(page)).fill(`${full}いいい`)
+  await expect(over(tellStand(page))).toBeVisible()
+  await expect(send).toBeDisabled()
+  await noteText(tellStand(page)).fill(full)
+  await expect(over(tellStand(page))).toHaveCount(0)
+  await send.click()
+  await expect(tellStand(page)).toHaveCount(0)
+
+  await page.getByRole("button", { name: "伝言を開く" }).click()
+  await noteText(noteStand(page)).fill(`${full}いいい`)
+  await expect(over(noteStand(page))).toBeVisible()
+  await expect(noteStand(page).getByRole("button", { name: "再送" })).toBeDisabled()
 })
 
 test("スタンドの文のテキストFormに画像を貼ると縮めた絵で添わり、伝言で付けると吹き出しに画像の数が出る。開き直すと絵が見え、外して再送すると数が消える", {

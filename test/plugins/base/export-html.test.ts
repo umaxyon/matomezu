@@ -62,6 +62,13 @@ const reader = (asked: string[]) => async (url: string) => {
   return new Blob(["x"], { type: "image/png" })
 }
 
+test("分けて書いた字は、合成した字の範囲にも当たる", () => {
+  const used = codePointsOf("한 Việt".normalize("NFD"))
+  expect(rangesHit([{ from: 0xac00, to: 0xd7a3 }], used)).toBe(true)
+  expect(rangesHit([{ from: 0x1ec7, to: 0x1ec7 }], used)).toBe(true)
+  expect(rangesHit([{ from: 0x323, to: 0x323 }], used)).toBe(true)
+})
+
 test("紙を写すと、画像は data: に、スクリプトは外し、枠は中の文書を CSP 無しで srcdoc に入れる", async () => {
   const asked: string[] = []
   const captured = await captureOutput(drawOutput(), reader(asked), "", "")

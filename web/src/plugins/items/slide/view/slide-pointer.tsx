@@ -27,7 +27,7 @@ import {
   useToPaper,
 } from "../../../../plugin-api/ui"
 import { NO_FIGURE, PLACE_OFFSET, slideFigureOf } from "../../../base"
-import { modPressed, usePlacesOnRelease } from "../../../base/ui"
+import { additivePressed, usePlacesOnRelease } from "../../../base/ui"
 import { initialScaleOf } from "../actions"
 import { SLIDE_CURVE_FINISH, SLIDE_MOVE_TO, SLIDE_PUT, SLIDE_RESHAPE, SLIDE_SET } from "../commands"
 import {
@@ -274,7 +274,7 @@ export function useSlidePointer({
         rotate: target.closest("[data-rotate]") !== null,
         item: target.closest<HTMLElement>("[data-item]")?.dataset.item ?? null,
         groupEdge: target.closest("[data-group-edge]") !== null,
-        additive: modPressed(e),
+        additive: additivePressed(e),
       },
       {
         placing,

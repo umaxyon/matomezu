@@ -289,25 +289,32 @@ test("全般のタブの［エクスポート］で、プロジェクトアー�
   await expect(dialog).toBeVisible()
 })
 
-// 大きすぎてインポートできない物になるときは、何も落とさず、ボタンの下に訳を出す。ほかの失敗では「エクスポートできませんでした」を出す
-test("大きすぎるプロジェクトのエクスポートは、何も落とさずに訳を出す", async ({ page }) => {
+// 作っている間は、ボタンの下に進み具合の棒を出す。失敗したら、何も落とさず、棒の代わりに訳を出す
+test("プロジェクトのエクスポートは、進み具合の棒を出し、失敗したら何も落とさずに訳を出す", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
   if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0) await addProject(page)
   const first = (await storedRecords<{ id: string }>(page.request, PROJECT))[0]!
   await page.locator(`[data-board="${first.id}"]`).getByRole("button", { name: "プロジェクト設定" }).click()
   const dialog = page.getByRole("dialog", { name: "プロジェクト設定" })
-  let status = 413
-  await page.route("**/api/archive?*", route => route.fulfill({ status, body: "refused" }))
+  let refuse = () => {}
+  const refused = new Promise<void>(resolve => {
+    refuse = resolve
+  })
+  await page.route("**/api/archive?*", async route => {
+    await refused
+    await route.fulfill({ status: 200, body: '{"step":"exporting","percent":40}\n{"ok":false,"error":"refused"}\n' })
+  })
   let downloads = 0
   page.on("download", () => downloads++)
   const button = dialog.getByRole("button", { name: "エクスポート" })
   await button.click()
-  await expect(dialog.getByText("プロジェクトが大きすぎてエクスポートできません")).toBeInViewport({ ratio: 1 })
-  status = 409
-  await button.click()
+  await expect(dialog.getByRole("progressbar", { name: "エクスポートしています" })).toBeInViewport({ ratio: 1 })
+  await expect(button).toBeDisabled()
+  refuse()
   await expect(dialog.getByText("エクスポートできませんでした")).toBeInViewport({ ratio: 1 })
-  await expect(dialog.getByText("プロジェクトが大きすぎてエクスポートできません")).toHaveCount(0)
+  await expect(dialog.getByRole("progressbar")).toHaveCount(0)
+  await expect(button).toBeEnabled()
   expect(downloads).toBe(0)
 })
 
