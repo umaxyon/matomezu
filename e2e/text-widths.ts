@@ -8,7 +8,8 @@ export const BODY =
 export const BODY_FONT = { size: 13, weight: 400 } as const
 
 // ページの字の字体（日本語・韓国語・簡体字・繁体字）で幅を確かめる字: ハングルと空白・簡体字だけの字・繁体字だけの字・英字のあとの … ⋯・
-// 字体の間や言語ごとの置き換えで幅の変わる字（— ⸺ “ ” ‘ ’ · •）。表には太さごとに「太さ:字」で載せる
+// 字体の間や言語ごとの置き換えで幅の変わる字（— ⸺ “ ” ‘ ’ · •）・
+// 印や字母を分けて書いた字（NFD。配る字体の合成した字で描かれる物だけ。Ơ などは端末の字体で描かれ、幅が端末で変わる）。表には太さごとに「太さ:字」で載せる
 export const PAGE_FONT_SAMPLES = [
   "한국어 문장을 씁니다",
   "这个简体字说话",
@@ -16,6 +17,8 @@ export const PAGE_FONT_SAMPLES = [
   "abc… def⋯ ghi",
   '—⸺“引用”‘a’"x"',
   "日本語のかな、カナ。·•",
+  "Tiếng Việt Åéñй Ứ".normalize("NFD"),
+  "がぎパ 한국어".normalize("NFD"),
 ] as const
 export const PAGE_FONT_WEIGHTS = [400, 700] as const
 // 測る字の大きさ: 1 em を 1000 px にすると、字の幅が表の値（整数）そのものになり、ブラウザが字ごとに px に丸めても変わらない
