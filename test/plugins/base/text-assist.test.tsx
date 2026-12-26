@@ -2,7 +2,7 @@
 // パネルから挿した字は書く所に入る。補助へ焦点が移っても呼ぶ側の onBlur は呼ばず、補助から外へ焦点が移ったら呼ぶ。: の入力サジェストは ↓・Enter で選び、前の字を置き換える
 
 import { afterEach, expect, test } from "bun:test"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { useState, useSyncExternalStore } from "react"
 import { defineMessages } from "../../../web/src/core/i18n/messages"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
@@ -13,6 +13,7 @@ import {
   defineTextAssist,
   defineTextSuggester,
   NO_SUGGESTIONS,
+  RichBody,
   RichInput,
   type TextAssistPanelProps,
   TextField,
@@ -282,6 +283,45 @@ test("見たまま編集の入力Form（RichInput）も、Alt+; でパネルを�
   fireEvent.click(screen.getByRole("button", { name: "笑顔を挿す" }))
   expect(values.at(-1)).toContain("😀")
   expect(blurs).toEqual([])
+})
+
+test("本文の入力Form（RichBody）は、書けなくなると開いていたパネルを閉じ、キーでも開かず、装飾のボックスのボタンはどれも押せない。書けるようになってもパネルは開き直さない", () => {
+  const store = createMatomezu({
+    controlCenter: BUILTIN_CONTROL_CENTER,
+    lang: "ja",
+    plugins: [...BUILTIN_UI],
+    partial: true,
+  })
+  store.use([ui])
+  const view = (disabled: boolean) => (
+    <MatomezuProvider instance={store} layout={layout as never}>
+      <KeyListener />
+      <RichBody id="b" label="本文" rows={2} maxLength={100} value="ab" onChange={() => {}} disabled={disabled} />
+    </MatomezuProvider>
+  )
+  const { rerender } = render(view(false))
+  const box = screen.getByRole("textbox", { name: "本文" })
+  const press = () => fireEvent.keyDown(box, { key: ";", code: "Semicolon", altKey: true })
+  const enabled = () =>
+    within(screen.getByRole("toolbar"))
+      .getAllByRole("button")
+      .filter(b => !b.closest("fieldset")?.disabled)
+  act(() => box.focus())
+  press()
+  act(() => screen.getByLabelText("探す").focus())
+  expect(enabled().length).toBeGreaterThan(0)
+
+  rerender(view(true))
+  expect(screen.queryByLabelText("探す")).toBeNull()
+  expect(document.activeElement).toBe(box)
+  expect(enabled()).toEqual([])
+  press()
+  expect(screen.queryByLabelText("探す")).toBeNull()
+
+  rerender(view(false))
+  expect(screen.queryByLabelText("探す")).toBeNull()
+  press()
+  expect(screen.getByLabelText("探す")).toBeTruthy()
 })
 
 test("入力サジェストの答えが遅れて届いたら、最後に聞いた所から動いていなければ聞き直して出す。離れて焦点を戻しただけでは出さない", () => {
