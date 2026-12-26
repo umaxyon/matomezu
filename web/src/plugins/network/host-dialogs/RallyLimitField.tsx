@@ -1,5 +1,5 @@
 // ペアリングしたホストの AI ラリーの回数制限（「このホストの様子」のダイアログの 1 行）: 数を入れて Enter か入力を離れたときと、
-// ダイアログを閉じるときに書く。範囲の内の整数でなければ書かずに入力の下に一言（閉じるときはトーストで知らせる）。替えられない（利用者でない）ときは数だけを見せる
+// ダイアログを閉じるときに書く。上限を超える数を打つと、その場で上限の数にする。ほかの範囲の内の整数でない字は、書かずに入力の下に一言（閉じるときは黙って元の数のまま）。替えられない（利用者でない）ときは数だけを見せる
 import { useState } from "react"
 import { useActions, useAllowedOn, useMessages } from "../../../plugin-api/ui"
 import { useOnUnmount, useToastRefused } from "../../base/ui"
@@ -9,7 +9,7 @@ import { PAIRED_HOST_RALLY_LIMIT, PAIRED_HOST_RALLY_LIMIT_SET, rallyLimitOf } fr
 
 export function RallyLimitField({ id, value }: { id: string; value: number }) {
   const t = useMessages(kit)
-  const { perform, showToast } = useActions()
+  const { perform } = useActions()
   const toastRefused = useToastRefused()
   const canSet = useAllowedOn(PAIRED_HOST_RALLY_LIMIT_SET.id, { rallyLimit: value }, { record: id }).ok
   const [draft, setDraft] = useState<string | null>(null)
@@ -19,8 +19,7 @@ export function RallyLimitField({ id, value }: { id: string; value: number }) {
     if (draft === null) return
     const n = rallyLimitOf(draft)
     if (n === null) {
-      if (closing) showToast({ kind: "warn", message: kit.message("From {min} to {max}"), params: range })
-      else setWrong(true)
+      if (!closing) setWrong(true)
       return
     }
     setWrong(false)
@@ -45,7 +44,7 @@ export function RallyLimitField({ id, value }: { id: string; value: number }) {
               aria-invalid={wrong}
               value={draft ?? String(value)}
               onChange={e => {
-                setDraft(e.target.value)
+                setDraft(Number(e.target.value) > range.max ? String(range.max) : e.target.value)
                 setWrong(false)
               }}
               onBlur={() => commit(false)}

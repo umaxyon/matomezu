@@ -99,7 +99,7 @@ test("常駐が足したペアリングしたホストの頼みを「頼みと�
   const info = page.getByRole("dialog", { name: "このホストの様子" })
   const limit = info.getByRole("spinbutton", { name: "AIラリーの回数制限：" })
   await expect(limit).toHaveValue("15")
-  await limit.fill("60")
+  await limit.fill("0")
   await limit.press("Enter")
   await expect(info.getByText("1 から 50 までです")).toBeVisible()
   await limit.fill("8")
@@ -115,13 +115,20 @@ test("常駐が足したペアリングしたホストの頼みを「頼みと�
   await expect(info).toBeHidden()
   await page.getByRole("button", { name: "このホストの様子" }).click()
   await expect(limit).toHaveValue("9")
-  // 範囲の外のまま閉じると、書かずにトーストで知らせる
-  await limit.fill("60")
+  // 上限を超える数を打つと、その場で上限の数になり、閉じるとその数を書く
+  await limit.fill("")
+  await limit.pressSequentially("60")
+  await expect(limit).toHaveValue("50")
   await page.keyboard.press("Escape")
   await expect(info).toBeHidden()
-  await expect(page.getByText("1 から 50 までです")).toBeVisible()
   await page.getByRole("button", { name: "このホストの様子" }).click()
-  await expect(limit).toHaveValue("9")
+  await expect(limit).toHaveValue("50")
+  // 空のまま閉じると、書かずに元の数のまま
+  await limit.fill("")
+  await page.keyboard.press("Escape")
+  await expect(info).toBeHidden()
+  await page.getByRole("button", { name: "このホストの様子" }).click()
+  await expect(limit).toHaveValue("50")
   await info.getByRole("button", { name: "閉じる" }).click()
   // 目で AI 用ホストリストから隠すと、行に薄い斜線の入った目が出て、読み直しても隠したまま
   await page.getByRole("button", { name: "AI 用ホストリストから隠す" }).click()
