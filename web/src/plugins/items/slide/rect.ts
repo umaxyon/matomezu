@@ -124,6 +124,34 @@ export function fittedRect(
   return { x, y, w, h }
 }
 
+// 枠 f を幅 w・高さ h に合わせ、横の寄せ align と縦の位置 vAlign の辺（中央なら真ん中）を紙の上で動かさない。傾けていても、その辺の点が紙の上で動かない
+export function alignedFittedRect(
+  f: Rect,
+  rotation: number,
+  need: { w: number; h: number },
+  align: "left" | "center" | "right" = "left",
+  vAlign: "top" | "middle" | "bottom" = "top",
+): Rect {
+  if (need.w === f.w && need.h === f.h) return f
+  const keep = {
+    x: align === "left" ? -f.w / 2 : align === "center" ? 0 : f.w / 2,
+    y: vAlign === "top" ? -f.h / 2 : vAlign === "middle" ? 0 : f.h / 2,
+  }
+  const next = {
+    x: align === "left" ? -need.w / 2 : align === "center" ? 0 : need.w / 2,
+    y: vAlign === "top" ? -need.h / 2 : vAlign === "middle" ? 0 : need.h / 2,
+  }
+  const held = turn(keep, rotation)
+  const after = turn(next, rotation)
+  const c = centerOf(f)
+  return {
+    x: c.x + held.x - after.x - need.w / 2,
+    y: c.y + held.y - after.y - need.h / 2,
+    w: need.w,
+    h: need.h,
+  }
+}
+
 // 角度を -180 を超え 180 以下にそろえる
 export function normalizeAngle(deg: number): number {
   const m = ((((deg + 180) % 360) + 360) % 360) - 180
