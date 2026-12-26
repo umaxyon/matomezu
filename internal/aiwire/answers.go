@@ -30,7 +30,7 @@ type WatchSessions struct {
 }
 
 // WatchRefresh は、常駐が起こす知らせの通り道（GET /api/ai/watch?refresh=...）に流すリフレッシュリクエスト 1 件（event: refresh）。
-// Mode は RefreshClear か RefreshCompact、Text は会話のクリアのあとの新しい会話に送る文、Title は常駐の作業名（無ければ空）
+// Mode は RefreshClear か RefreshCompact、Text は会話のクリアのあとの会話に送る文、Title は常駐の作業名（無ければ空）
 type WatchRefresh struct {
 	Session string `json:"session"`
 	Mode    string `json:"mode"`
@@ -47,10 +47,13 @@ const RefreshAckPath = "api/ai/watch/refresh-ack"
 // RefreshShortened は、頼んだ会話のコンパクトで、AI のプログラムが会話を要約できず、代わりに短く切り詰めた事（RefreshAck の Result）
 const RefreshShortened = "shortened"
 
+// RefreshOvertaken は、頼んだ会話のクリアの前にほかの文が会話に来たので、一緒に消さないようにやめた事（RefreshAck の Result）
+const RefreshOvertaken = "overtaken"
+
 // CompactStarting は、会話のコンパクトの知らせ（POST /api/ai/compacted）の phase の、これから始まる印（無ければ済んだあと）
 const CompactStarting = "starting"
 
-// RefreshAck は、watch 側で受けたリフレッシュの結果を常駐に返す本文（Result は WakeFailed か RefreshShortened）
+// RefreshAck は、watch 側で受けたリフレッシュの結果を常駐に返す本文（Result は WakeFailed か RefreshShortened か RefreshOvertaken）
 type RefreshAck struct {
 	Session string `json:"session"`
 	Mode    string `json:"mode"`
