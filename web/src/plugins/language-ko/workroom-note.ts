@@ -30,6 +30,7 @@ export const KO_WORKROOM_NOTE = {
   "@matomezu/workroom-note:Add a line": "줄 추가",
   "@matomezu/workroom-note:Edit line": "줄 편집",
   "@matomezu/workroom-note:Remove line": "줄 제거",
+  "@matomezu/workroom-note:Text": "글",
   "@matomezu/workroom-note:Note": "노트",
   "@matomezu/workroom-note:Over the limit of the {note} ({limit} characters) by {over}":
     "{note}의 제한({limit}자)을 {over}자 초과했습니다",
