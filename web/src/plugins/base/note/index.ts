@@ -350,7 +350,7 @@ const actionOnOf = (on: { page: string } | RecordOn | BookOn): ActionOn =>
   isRecordOn(on) ? { subject: on.subject, record: on.record } : on
 
 // 近くのスタンドで書いている伝言（スクリーンごとに 1 つ。ブックのデータには入れない）: 付く所 on と、何を開いているか note。
-// 新しく書く伝言（note が NEW_NOTE）は、付ける先 anchors（スタンドは最後の物のそばに出す。消えていれば閉じる）・選んだ送り先 workroom（まだ選んでいなければ NO_RECIPIENT）・書いている文 text・
+// 新しく書く伝言（note が NEW_NOTE）は、付ける先 anchors（スタンドは最後の物のそばに出す。全部消えれば閉じる）・選んだ送り先 workroom（まだ選んでいなければ NO_RECIPIENT）・書いている文 text・
 // 添えた画像 images（無ければ無し）・読んだら消すか removeOnRead（開いたときはいつもオン）と、
 // スパンを選んだときのそのフィールドの字 texts（フィールド → 字。書いている間に字が変われば、スパンをその字から今の字へ写す。newNoteAnchors）を持ち、
 // 付けた伝言は、書き直している文 text と画像の並び images（直していなければ無い）だけを持つ。開いたページを離れても持ち続け、戻ると同じスタンドを出す
