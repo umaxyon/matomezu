@@ -9,6 +9,7 @@ import { type PerformedIn, performIn, type World } from "../../../web/src/core/p
 import { withCounters, withRecords } from "../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { PAIRED_HOST, PAIRING_REQUEST } from "../../../web/src/plugins/network"
+import { cappedRallyLimitText } from "../../../web/src/plugins/network/pairing"
 import { BUILTIN_PARTS, CORE_CATALOG } from "../../support"
 
 const N = (id: string) => `@matomezu/network:${id}`
@@ -193,4 +194,9 @@ test("役 paired-hosts の種類の requests は、常駐が読む値（ask-user
   expect(checkCoreCatalog(BUILTIN_PARTS).map(p => p.code)).not.toContain("E130")
   expect(codesWith(z.enum(["ask-user"]))).toContain("E130")
   expect(codesWith(z.string())).toContain("E130")
+})
+
+test("AI ラリーの回数を打っている途中の字は、上限を超える数だけ上限の数の字になる", () => {
+  expect(cappedRallyLimitText("60")).toBe("50")
+  for (const text of ["50", "6", "0", ""]) expect(cappedRallyLimitText(text)).toBe(text)
 })
