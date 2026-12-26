@@ -87,7 +87,7 @@ func TestJoinRulesAndAdeWorkspace(t *testing.T) {
 		t.Fatalf("reading rules changed participants")
 	}
 
-	workspace := strings.Repeat("🧪", 120)
+	workspace := strings.Repeat("🧪", adeWorkspaceMax)
 	request := func(name string) Joined {
 		t.Helper()
 		body, err := json.Marshal(JoinRequest{AI: "codex", Model: "gpt-6", Env: "wsl-linux", Link: "L1", AdeWorkspace: name})

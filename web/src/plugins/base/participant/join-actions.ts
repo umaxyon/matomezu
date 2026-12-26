@@ -12,19 +12,22 @@ import { indexKeyRowsIn } from "../utils/index-key-rows"
 import type { Participant } from "."
 import { lacksAdmin } from "./admin-actions"
 import { ADMIN_MARK, autoAdminMark, READS_ADMIN } from "./admin-mark"
-import { ADE_WORKSPACE, AI_UI } from "./ai-ui"
+import { ADE_WORKSPACE, ADE_WORKSPACE_MAX, AI_UI } from "./ai-ui"
 import { PARTICIPANT, readsParticipantsIn } from "./participant-subject"
-import { READS_WORKROOM_KEYS, WORKROOM } from "./workroom"
+import { READS_WORKROOM_KEYS, WORKROOM, WORKROOM_NAME_MAX } from "./workroom"
 import { leaving, NAME, NEW_WORKROOM, newWorkroom, OCCUPANT } from "./workroom-args"
 
 // 受け入れていない要求の、いちばん多い数。超えたら、要求を断る
 const PARTICIPANTS_LIMIT = 100
+// 要求が添えるモデルの名前の、いちばん長い長さ（JavaScript の文字列の長さ）。MCP（internal/mcp/tools_workrooms.go）は、
+// AI のプログラムが知らせた名前がこれを超えれば、AI が書いた名前を使う
+const MODEL_NAME_MAX = 80
 
 // 参加の要求の引数（頼み直しを書くアクションも、link を省けるほかは同じ物を受ける）
 // 常駐が渡す引数の名前（core の JOIN_ARG_NAMES）を、過不足なく受ける
 const REQUEST_ARGS = z.strictObject({
   ai: z.string().trim().min(1).max(40),
-  model: z.string().trim().min(1).max(80),
+  model: z.string().trim().min(1).max(MODEL_NAME_MAX),
   env: z.string().trim().min(1).max(80),
   sessionName: z.string().trim().max(120).optional(),
   link: z.string().trim().min(1).max(80),
@@ -35,8 +38,7 @@ const REQUEST_ARGS = z.strictObject({
 
 export const PARTICIPANT_REQUEST = kit.defineAction({
   id: "participant-request",
-  aiDescription:
-    "Ask to join the user's workroom as a participant. ai (your AI name, such as claude or codex), model, env (the environment name) and link (a one-time uuid you made for this session) are required; sessionName (the name of the original session) is optional; adeWorkspace (the name of the ADE workspace the session runs in, up to 120 characters; the host fills it, so leave it out) is optional; aiUi (where the user talks with the session, such as terminal or desktop; the host fills it, so leave it out) is optional; wantedName (a workroom name to start with, up to 20 characters) is optional. The participant waits as requested until the user accepts it on the screen. Refused when a participant has the link already, or when too many requests wait. Returns the participant's id.",
+  aiDescription: `Ask to join the user's workroom as a participant. ai (your AI name, such as claude or codex), model, env (the environment name) and link (a one-time uuid you made for this session) are required; sessionName (the name of the original session) is optional; adeWorkspace (the name of the ADE workspace the session runs in, up to ${ADE_WORKSPACE_MAX} characters; the host fills it, so leave it out) is optional; aiUi (where the user talks with the session, such as terminal or desktop; the host fills it, so leave it out) is optional; wantedName (a workroom name to start with, up to ${WORKROOM_NAME_MAX} characters) is optional. The participant waits as requested until the user accepts it on the screen. Refused when a participant has the link already, or when too many requests wait. Returns the participant's id.`,
   title: "Request to participate",
   target: PARTICIPANT.id,
   // 同じ join の link の参加者と、要求中の参加者の、索引キーだけ
@@ -100,8 +102,7 @@ export const PARTICIPANT_REJOIN = kit.defineAction({
 
 export const PARTICIPANT_ACCEPT = kit.defineAction({
   id: "participant-accept",
-  aiDescription:
-    "Accept the requested participant named by on.record (only the user), in one transaction. It goes into a workroom: either args.workroom (a workroom that is there; args.occupant, the id of the participant in it, is removed first) or args.newWorkroom (name up to 20 characters not repeated, bird, palette: a new workroom is made; args.discarding {workroom, occupant?} removes that workroom and its participant first, so the new name may be the same). When there is no administrator (no mark, or the mark points at no workroom), the workroom it goes into gets the administrator's mark; a mark set to none stays. Refused unless the participant is requested, the workroom is there and no participant other than the given occupant is in it; nothing changes then. Returns the workroom's id.",
+  aiDescription: `Accept the requested participant named by on.record (only the user), in one transaction. It goes into a workroom: either args.workroom (a workroom that is there; args.occupant, the id of the participant in it, is removed first) or args.newWorkroom (name up to ${WORKROOM_NAME_MAX} characters not repeated, bird, palette: a new workroom is made; args.discarding {workroom, occupant?} removes that workroom and its participant first, so the new name may be the same). When there is no administrator (no mark, or the mark points at no workroom), the workroom it goes into gets the administrator's mark; a mark set to none stays. Refused unless the participant is requested, the workroom is there and no participant other than the given occupant is in it; nothing changes then. Returns the workroom's id.`,
   title: "Accept a participant",
   target: PARTICIPANT.id,
   writes: [WORKROOM.id, ADMIN_MARK.id],

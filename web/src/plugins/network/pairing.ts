@@ -90,6 +90,22 @@ export const PAIRING_REQUEST = kit.defineSubject({
 
 export type PairedHost = z.output<typeof PAIRED_HOST.record>
 
+// ペアリングしたばかりのホストのレコード: 利用者が替えられる項目は、どれも既定
+const newPairedHost = (
+  ctx: ActionContext,
+  id: string,
+  from: Pick<PairedHost, "hostId" | "name" | "userName" | "addr">,
+): PairedHost => ({
+  id,
+  ...from,
+  pairedAt: ctx.now,
+  lastConnectedAt: ctx.now,
+  requests: "ask-user",
+  listed: "listed",
+  rallyLimit: PAIRED_HOST_RALLY_LIMIT.default,
+  receiverPayloads: "not-accepted",
+})
+
 // 同じホスト id の頼み・ペアリングしたホストを、索引キーだけ読む
 const readsRequest = (hostId: string) =>
   ({ subject: PAIRING_REQUEST.id, where: [{ key: "hostId", eq: hostId }], keysOnly: true }) as const
@@ -138,19 +154,8 @@ export const PAIRING_ACCEPT = kit.defineAction({
     if (now === NO_RECORD) return { declined: "name the pairing request to accept with on.record" }
     if (hasHost(ctx, PAIRED_HOST.id, now.hostId)) return { declined: "that host is paired already" }
     const id = ctx.newId()
-    const host: PairedHost = {
-      id,
-      hostId: now.hostId,
-      name: now.name,
-      userName: now.userName,
-      addr: "",
-      pairedAt: ctx.now,
-      lastConnectedAt: ctx.now,
-      requests: "ask-user",
-      listed: "listed",
-      rallyLimit: PAIRED_HOST_RALLY_LIMIT.default,
-      receiverPayloads: "not-accepted",
-    }
+    const { hostId, name, userName } = now
+    const host = newPairedHost(ctx, id, { hostId, name, userName, addr: "" })
     return {
       next: REMOVED,
       others: [{ subject: PAIRED_HOST.id, id, record: host }],
@@ -189,16 +194,7 @@ export const PAIRED_HOST_ADD = kit.defineAction({
     if (hasHost(ctx, PAIRED_HOST.id, args.hostId)) return { declined: "that host is paired already" }
     const id = ctx.newId()
     return {
-      next: {
-        id,
-        ...args,
-        pairedAt: ctx.now,
-        lastConnectedAt: ctx.now,
-        requests: "ask-user",
-        listed: "listed",
-        rallyLimit: PAIRED_HOST_RALLY_LIMIT.default,
-        receiverPayloads: "not-accepted",
-      },
+      next: newPairedHost(ctx, id, args),
       result: { pairedHost: id },
     }
   },
