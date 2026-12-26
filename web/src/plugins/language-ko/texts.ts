@@ -94,4 +94,6 @@ export const KO_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
   "@matomezu/language-pt-br:Shows the screen in Brazilian Portuguese": "화면을 브라질 포르투갈어로 표시",
   "@matomezu/language-vi:Vietnamese": "베트남어",
   "@matomezu/language-vi:Shows the screen in Vietnamese": "화면을 베트남어로 표시",
+  "@matomezu/language-it:Italian": "이탈리아어",
+  "@matomezu/language-it:Shows the screen in Italian": "화면을 이탈리아어로 표시",
 }

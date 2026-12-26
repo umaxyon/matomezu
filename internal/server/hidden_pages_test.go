@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/umaxyon/matomezu/internal/engine"
@@ -259,4 +260,37 @@ func TestAnnotationsAreCheckedWhenAPageIsShownAgain(t *testing.T) {
 	if slices.Contains(h.annotationWarnings["hidden"], engine.Warning{Code: "stale"}) {
 		t.Error("the annotations were not checked again after the page was shown again")
 	}
+}
+
+// AI に見せるアノテーションの鳥レンジ表示対象に、AI に見せない物（ゴミ箱・読めない物のフォルダの中の物・隠しページ・開けないブック）の名前は添えない（ページの中の物に添えるページの名前も）
+func TestShownNamedLeavesOutWhatIsNotShownToAI(t *testing.T) {
+	t.Parallel()
+	h := hiddenPagesHub(t)
+	named := func(content string) string {
+		return string(h.shownNamed(json.RawMessage(`{"id":"a","anchors":[{"regions":["screen:x"],"content":` + content + `}]}`)))
+	}
+	for content, title := range map[string]string{
+		`{"kind":"page","id":"shown"}`:             `"name":"shown"`,
+		`{"kind":"book","id":"b"}`:                 `"name":"b"`,
+		`{"kind":"binder","id":"bd"}`:              `"name":"bd"`,
+		`{"kind":"item","id":"i1","page":"slide"}`: `"pageName":"slide"`,
+	} {
+		if got := named(content); !strings.Contains(got, title) {
+			t.Errorf("shownNamed(%s) = %s, want %s", content, got, title)
+		}
+	}
+	unnamed := func(contents ...string) {
+		t.Helper()
+		for _, content := range contents {
+			if got := named(content); strings.Contains(got, `"name"`) || strings.Contains(got, `"pageName"`) {
+				t.Errorf("shownNamed(%s) = %s, want no name", content, got)
+			}
+		}
+	}
+	unnamed(`{"kind":"page","id":"trashed"}`, `{"kind":"page","id":"lost"}`, `{"kind":"page","id":"hidden"}`, `{"kind":"binder","id":"ob"}`,
+		`{"kind":"item","id":"i1","page":"trashed"}`, `{"kind":"item","id":"i1","page":"hslide"}`)
+	h.mu.Lock()
+	h.bookWarnings["b"] = engine.BookWarning{Unreadable: true}
+	h.mu.Unlock()
+	unnamed(`{"kind":"book","id":"b"}`, `{"kind":"item","id":"i1","page":"shown"}`)
 }

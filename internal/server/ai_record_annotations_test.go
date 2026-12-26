@@ -148,3 +148,45 @@ func TestShownNamedAddsNames(t *testing.T) {
 		}
 	}
 }
+
+// 鳥レンジで囲んだブックの名前は、待つ物の行と read_records に添え、ブックをゴミ箱に入れると、伝言は残したまま名前だけ添えなくなる
+func TestATrashedBookInABirdRangeIsNotNamed(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "data.db")
+	store, err := storage.OpenSQLite(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	putBook(t, store, boxed)
+	store.Close()
+	hub, s := hubAt(t, path)
+	header := joinedAI(t, s)
+	room := hub.workroomOfParticipant(header[aiwire.ParticipantHeader])
+	const screen = "@matomezu/base:screen-record"
+	note := `{"workroom":"` + room + `","anchors":[{"regions":["@matomezu/base:dialog"],"x":0,"y":0,"w":1,"h":1,"content":{"kind":"book","id":"b1"}}],"text":"見て","removeOnRead":false}`
+	c := hub.Join("")
+	if done, err := hub.Perform(Perform{Actions: []engine.BulkAction{
+		step("@matomezu/base:screen-record-add", `{"about":{"kind":"dialog","id":"d"},"title":"Dialog"}`, nil, "s1"),
+	}, Client: c.id, Seq: 1}); err != nil || !done.OK {
+		t.Fatalf("screen record = %+v, %v", done, err)
+	}
+	if done, err := hub.Perform(Perform{Actions: []engine.BulkAction{
+		step("@matomezu/base:note-add", note, &engine.On{Record: "s1", Subject: screen}, "n1"),
+	}, Client: c.id, Seq: 2}); err != nil || !done.OK {
+		t.Fatalf("note = %+v, %v", done, err)
+	}
+	seen := func(named bool) {
+		t.Helper()
+		for _, at := range []string{"/api/ai/awaiting?session=JS", "/api/ai/records?kind=" + screen + "&id=s1"} {
+			_, got := send(t, "GET", s.URL+at, "", ai)
+			if !strings.Contains(got, `"id":"n1"`) || strings.Contains(got, `"name":`) != named {
+				t.Errorf("%s (named: %v) = %s", at, named, got)
+			}
+		}
+	}
+	seen(true)
+	if done, err := hub.Perform(Perform{Actions: []engine.BulkAction{{Action: "@matomezu/base:entry-trash", Args: json.RawMessage(`{"entry":"b1"}`)}}}); err != nil || !done.OK {
+		t.Fatalf("entry-trash = %+v, %v", done, err)
+	}
+	seen(false)
+}

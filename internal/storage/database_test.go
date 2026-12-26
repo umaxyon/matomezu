@@ -40,9 +40,19 @@ func TestParseDatabase(t *testing.T) {
 // 伏せた接続文字列にパスワードは出ない（利用者の名前やホストは出る）
 func TestMaskDatabase(t *testing.T) {
 	for in, want := range map[string]string{
-		"postgres://u:secret@db:5432/m":         "postgres://u:****@db:5432/m",
-		"postgres://u@db/m?password=secret&x=1": "postgres://u@db/m?password=****&x=1",
-		"postgres://u@db/m":                     "postgres://u@db/m",
+		"postgres://u:secret@db:5432/m":                               "postgres://u:****@db:5432/m",
+		"postgres://u@db/m?password=secret&x=1":                       "postgres://u@db/m?password=****&x=1",
+		"postgres://u@db/m":                                           "postgres://u@db/m",
+		"postgres://u@db/m?sslkey=/k&sslpassword=secret&x=1":          "postgres://u@db/m?sslkey=/k&sslpassword=****&x=1",
+		"postgres://u:secret@db/m?password=secret&sslpassword=secret": "postgres://u:****@db/m?password=****&sslpassword=****",
+		"postgres://u@db/m?password=a&password=secret":                "postgres://u@db/m?password=****&password=****",
+		"postgres://u@db/m?sslpass%77ord=secret":                      "postgres://u@db/m?sslpass%77ord=****",
+		"postgres://u@db/m?password=a;secret":                         "postgres://u@db/m?password=****",
+		"postgres://u@db/m?password=a%zzsecret":                       "postgres://u@db/m?password=****",
+		"postgres://u:12?secret@db/m":                                 "postgres://u:****@db/m",
+		"postgres://u@db/m?application_name=a@b":                      "postgres://u@db/m?application_name=a@b",
+		"postgres://db/m?application_name=a@b&password=secret":        "postgres://db/m?application_name=a@b&password=****",
+		"postgres://u@db/m?sslpassword=a#secret":                      "postgres://u@db/m?sslpassword=****",
 	} {
 		if got := MaskDatabase(in); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)

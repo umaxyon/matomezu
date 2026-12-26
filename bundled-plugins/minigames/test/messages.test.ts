@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test"
 import { MINIGAMES_MESSAGES } from "../messages"
 
-const LANGS = ["en", "ja", "de", "es", "fr", "ko", "pt-BR", "vi", "zh-CN", "zh-TW"]
+const LANGS = ["en", "ja", "de", "es", "fr", "it", "ko", "pt-BR", "vi", "zh-CN", "zh-TW"]
 const places = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort().join()
 
 test("every text is translated into every language", () => {

@@ -19,6 +19,8 @@
 //	POST /api/perform     {"actions": [{"action", "args", "on", "lang", "ids", "now"}], "client", "seq", "key"} アクションバルクを行い（全部通るか全部断る。actions が空なら 400）、
 //	                      {"ok", "reason", "permission", "detail", "result", "notice"}（ok 以外は無ければ省く。result は最後のアクションの結果）を返す。読めないページで断ったら code に理由の warning の番号。
 //	                      変わったものは /api/events で知らせる                                     … 画面から
+//	POST /api/perform-bulks {"client", "bulks": [{"actions", "seq", "key"}]} 窓が離れるときに、まだ送り届けていないアクションバルクをまとめて送る。並びの順に 1 つずつ行い、
+//	                      断られた物があっても続きを行う。{} を返す（bulks か、どれかの actions が空なら、どれも行わず 400）  … 画面から
 //	POST /api/warnings     {"client", "warnings": [{"code", "plugin", "params"}]} 窓が見つけた warning（その窓の分を入れ替える）。常駐が集めてログと、MCP 公開ツールの actions が返す物に出す  … 画面から
 //	POST /api/log         {"client", "lines": [{"at", "text"}]} 窓が書き残した事（つながりが切れた・読み直せなかったなど。at は窓の時刻）。常駐のログに出す  … 画面から
 //	GET  /api/developer-log?epoch=&after=  実行ログ {"on", "epoch", "calls", "warnings"}（calls は番号 after より後の物。epoch が今と違えば全部。developer_log.go）  … 画面から
@@ -253,6 +255,7 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/plugins/disable", o.auth(o.disablePlugin))
 	mux.Handle("POST /api/settings/reset-ui-mapping", o.auth(o.resetUiMapping))
 	mux.Handle("POST /api/perform", o.screen(o.perform))
+	mux.Handle("POST /api/perform-bulks", o.screen(o.performBulks))
 	mux.Handle("POST /api/assets", o.screen(o.importAsset, octetStream))
 	mux.Handle("POST /api/carry-files", o.screen(o.packCarryFile))
 	mux.Handle("GET /api/assets/{id}", o.screenForDrawing(o.serveAsset))
@@ -628,6 +631,33 @@ func (o Options) perform(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, done)
+}
+
+// performBulks は、窓が離れるときにまとめて送ったアクションバルクを順に行う。断られた物の続きは行い（1 つずつ送るときと同じ）、
+// 常駐の側の失敗ならそこで止める（その物は番号を覚えないので、続きを先に行うと、運んだ窓が送り直したときに順番が入れ替わる）
+func (o Options) performBulks(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Client string    `json:"client"`
+		Bulks  []Perform `json:"bulks"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if len(req.Bulks) == 0 || slices.ContainsFunc(req.Bulks, func(p Perform) bool { return len(p.Actions) == 0 }) {
+		http.Error(w, "bulks must have at least one bulk, each with at least one action", http.StatusBadRequest)
+		return
+	}
+	if !o.ownClient(w, r, req.Client) {
+		return
+	}
+	for _, p := range req.Bulks {
+		p.Client = req.Client
+		if _, err := o.Hub.Perform(p); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+	}
+	writeJSON(w, map[string]any{})
 }
 
 func (o Options) view(w http.ResponseWriter, r *http.Request) {
