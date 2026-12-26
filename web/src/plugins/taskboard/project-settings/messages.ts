@@ -10,10 +10,6 @@ export const PROJECT_SETTINGS_MESSAGES = defineMessages({
     ja: "チケット・ストーリー・履歴・ワーカーブックを 1 つのファイルに",
   },
   "Could not export the project": { en: "Could not export the project", ja: "エクスポートできませんでした" },
-  "The project is too large to export": {
-    en: "The project is too large to export",
-    ja: "プロジェクトが大きすぎてエクスポートできません",
-  },
   "Ticket size": { en: "Ticket size", ja: "チケットサイズ" },
   "Show priority": { en: "Show priority", ja: "優先度を出す" },
   "Show volume": { en: "Show volume", ja: "規模を出す" },

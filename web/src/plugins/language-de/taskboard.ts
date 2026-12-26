@@ -176,7 +176,10 @@ export const DE_TASKBOARD = {
   "@matomezu/taskboard:Stories {count}": "Storys {count}",
   "@matomezu/taskboard:Books {count}": "Bücher {count}",
   "@matomezu/taskboard:Images {count}": "Bilder {count}",
-  "@matomezu/taskboard:Reading the file…": "Datei wird gelesen…",
+  "@matomezu/taskboard:Checking the file": "Datei wird geprüft",
+  "@matomezu/taskboard:Checking before the import": "Prüfung vor dem Import",
+  "@matomezu/taskboard:Writing": "Wird geschrieben",
+  "@matomezu/taskboard:Exporting": "Wird exportiert",
   "@matomezu/taskboard:Assignees of workrooms not on this matomezu are taken off. Who made each ticket stays.":
     "Zuständige aus Arbeitsräumen, die nicht in diesem matomezu sind, werden entfernt. Wer ein Ticket angelegt hat, bleibt erhalten.",
   "@matomezu/taskboard:“{name}” is here already. Its contents are removed and replaced with this file's. Tickets not in the file and their worker books are gone.":
@@ -194,7 +197,6 @@ export const DE_TASKBOARD = {
   "@matomezu/taskboard:Someone is changing this project in another window. Try again when it is done.":
     "Jemand ändert dieses Projekt in einem anderen Fenster. Versuchen Sie es erneut, wenn die Änderung abgeschlossen ist.",
   "@matomezu/taskboard:This is not a project archive": "Das ist kein Projektarchiv",
-  "@matomezu/taskboard:The file is too large": "Die Datei ist zu groß",
   "@matomezu/taskboard:A newer matomezu exported this file. Update matomezu.":
     "Ein neueres matomezu hat diese Datei exportiert. Aktualisieren Sie matomezu.",
   "@matomezu/taskboard:Could not read the file": "Die Datei konnte nicht gelesen werden",
@@ -236,7 +238,6 @@ export const DE_TASKBOARD = {
   "@matomezu/taskboard:Tickets, stories, histories and worker books in one file":
     "Tickets, Storys, Verläufe und Arbeitsbücher in einer Datei",
   "@matomezu/taskboard:Could not export the project": "Das Projekt konnte nicht exportiert werden",
-  "@matomezu/taskboard:The project is too large to export": "Das Projekt ist zu groß für den Export",
   "@matomezu/taskboard:Ticket size": "Ticketgröße",
   "@matomezu/taskboard:Show priority": "Priorität anzeigen",
   "@matomezu/taskboard:Show volume": "Umfang anzeigen",

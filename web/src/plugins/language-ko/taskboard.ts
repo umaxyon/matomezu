@@ -172,7 +172,10 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:Stories {count}": "스토리 {count}",
   "@matomezu/taskboard:Books {count}": "북 {count}",
   "@matomezu/taskboard:Images {count}": "이미지 {count}",
-  "@matomezu/taskboard:Reading the file…": "파일을 읽는 중…",
+  "@matomezu/taskboard:Checking the file": "파일을 확인하는 중",
+  "@matomezu/taskboard:Checking before the import": "가져오기 전 확인 중",
+  "@matomezu/taskboard:Writing": "기록하는 중",
+  "@matomezu/taskboard:Exporting": "내보내는 중",
   "@matomezu/taskboard:Assignees of workrooms not on this matomezu are taken off. Who made each ticket stays.":
     "이 matomezu에 없는 작업실의 담당자는 해제됩니다. 각 티켓을 만든 사람은 그대로 남습니다.",
   "@matomezu/taskboard:“{name}” is here already. Its contents are removed and replaced with this file's. Tickets not in the file and their worker books are gone.":
@@ -190,7 +193,6 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:Someone is changing this project in another window. Try again when it is done.":
     "다른 창에서 이 프로젝트를 변경하고 있습니다. 끝난 뒤에 다시 시도하십시오.",
   "@matomezu/taskboard:This is not a project archive": "프로젝트 아카이브가 아닙니다",
-  "@matomezu/taskboard:The file is too large": "파일이 너무 큽니다",
   "@matomezu/taskboard:A newer matomezu exported this file. Update matomezu.":
     "더 새로운 matomezu가 내보낸 파일입니다. matomezu를 업데이트하십시오.",
   "@matomezu/taskboard:Could not read the file": "파일을 읽지 못했습니다",
@@ -230,7 +232,6 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:Tickets, stories, histories and worker books in one file":
     "티켓, 스토리, 이력, 작업 북을 파일 하나로",
   "@matomezu/taskboard:Could not export the project": "프로젝트를 내보내지 못했습니다",
-  "@matomezu/taskboard:The project is too large to export": "프로젝트가 너무 커서 내보낼 수 없습니다",
   "@matomezu/taskboard:Ticket size": "티켓 크기",
   "@matomezu/taskboard:Show priority": "우선순위 표시",
   "@matomezu/taskboard:Show volume": "규모 표시",

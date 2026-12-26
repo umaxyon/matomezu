@@ -65,7 +65,15 @@ import {
   sentToRooms,
   unexpiredOf,
 } from "./annotations"
-import { archiveImportOf, archivePreviewOf, archiveScopeOf } from "./archive"
+import {
+  archiveImportOf,
+  archivePreviewOf,
+  archiveScopeOf,
+  archiveStagedBooksOf,
+  archiveStagedPagesOf,
+  archiveStagedRecordsOf,
+  archiveStagedScopeOf,
+} from "./archive"
 import { packedForMailLine } from "./carry"
 import { type Input, perform } from "./host-perform"
 import { actionIdPathsOf } from "./id-refs"
@@ -728,6 +736,15 @@ const settingsForAI = (catalog: CoreCatalog, settings: Settings): Settings => ({
 ;(
   globalThis as { matomezuArchiveScope?: (folders: string, subject: string, id: string) => string }
 ).matomezuArchiveScope = (folders, subject, id) => archiveScopeOf(assembled, folders, subject, id)
+// 読んだプロジェクトアーカイブの、中身だけで決まる確かめ（core/archive-import.ts。レコードとページは少しずつ受ける。入力は archive.ts の同じ名前の関数）
+;(globalThis as { matomezuArchiveStagedRecords?: (input: string) => string }).matomezuArchiveStagedRecords = input =>
+  archiveStagedRecordsOf(assembled, input)
+;(globalThis as { matomezuArchiveStagedPages?: (input: string) => string }).matomezuArchiveStagedPages = input =>
+  archiveStagedPagesOf(assembled, input)
+;(globalThis as { matomezuArchiveStagedBooks?: (input: string) => string }).matomezuArchiveStagedBooks = input =>
+  archiveStagedBooksOf(input)
+;(globalThis as { matomezuArchiveStagedScope?: (input: string) => string }).matomezuArchiveStagedScope = input =>
+  archiveStagedScopeOf(assembled, input)
 // 読んだプロジェクトアーカイブの、インポートの下見（core/archive-import.ts。入力は archive.ts の archivePreviewOf）
 ;(globalThis as { matomezuArchivePreview?: (input: string) => string }).matomezuArchivePreview = input =>
   archivePreviewOf(assembled, input)

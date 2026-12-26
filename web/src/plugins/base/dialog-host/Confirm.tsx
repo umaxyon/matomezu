@@ -146,6 +146,7 @@ export function ModalForm({
   title,
   ok,
   cancel,
+  cancelReady = true,
   ready,
   danger = false,
   onOk,
@@ -156,6 +157,7 @@ export function ModalForm({
   title: string
   ok?: string // 決める（ボタンの名前）。無ければ決めるボタンを出さない（中身のボタンで進める）
   cancel: string // やめる（ボタンの名前）
+  cancelReady?: boolean // やめられるか（false の間は、Escape と外側を押すのも効かない）
   ready?: boolean
   danger?: boolean // 決めるのが、消すなど取り消せない操作（決めるボタンを危ない色にする）
   onOk?: () => void
@@ -170,6 +172,9 @@ export function ModalForm({
   useLayoutEffect(() => {
     body.current?.querySelector<HTMLElement>("input, textarea, select")?.focus()
   }, [])
+  const stop = () => {
+    if (cancelReady) onCancel()
+  }
   return (
     <ModalFrame
       message={title}
@@ -182,15 +187,15 @@ export function ModalForm({
       role="dialog"
       width={width}
       focus={keep}
-      onEscape={onCancel}
+      onEscape={stop}
       onPointerDown={e => {
         pressedOutside.current = e.target === e.currentTarget
       }}
       onClick={e => {
-        if (e.target === e.currentTarget && pressedOutside.current) onCancel()
+        if (e.target === e.currentTarget && pressedOutside.current) stop()
       }}
     >
-      <button ref={keep} type="button" className={styles.plain} onClick={onCancel}>
+      <button ref={keep} type="button" className={styles.plain} disabled={!cancelReady} onClick={onCancel}>
         {cancel}
       </button>
       {ok !== undefined && (

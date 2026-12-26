@@ -168,7 +168,10 @@ export const ZH_CN_TASKBOARD = {
   "@matomezu/taskboard:Stories {count}": "故事 {count}",
   "@matomezu/taskboard:Books {count}": "册 {count}",
   "@matomezu/taskboard:Images {count}": "图片 {count}",
-  "@matomezu/taskboard:Reading the file…": "正在读取文件…",
+  "@matomezu/taskboard:Checking the file": "正在检查文件",
+  "@matomezu/taskboard:Checking before the import": "正在进行导入前的检查",
+  "@matomezu/taskboard:Writing": "正在写入",
+  "@matomezu/taskboard:Exporting": "正在导出",
   "@matomezu/taskboard:Assignees of workrooms not on this matomezu are taken off. Who made each ticket stays.":
     "不在此 matomezu 上的工作室的负责人将被取消。各工单的创建者保持不变。",
   "@matomezu/taskboard:“{name}” is here already. Its contents are removed and replaced with this file's. Tickets not in the file and their worker books are gone.":
@@ -185,7 +188,6 @@ export const ZH_CN_TASKBOARD = {
   "@matomezu/taskboard:Someone is changing this project in another window. Try again when it is done.":
     "有人正在另一个窗口中更改此项目。请在完成后重试。",
   "@matomezu/taskboard:This is not a project archive": "这不是项目归档",
-  "@matomezu/taskboard:The file is too large": "文件过大",
   "@matomezu/taskboard:A newer matomezu exported this file. Update matomezu.":
     "此文件由更新版本的 matomezu 导出。请更新 matomezu。",
   "@matomezu/taskboard:Could not read the file": "无法读取该文件",
@@ -224,7 +226,6 @@ export const ZH_CN_TASKBOARD = {
   "@matomezu/taskboard:Tickets, stories, histories and worker books in one file":
     "工单、故事、历史和工作册合为一个文件",
   "@matomezu/taskboard:Could not export the project": "无法导出项目",
-  "@matomezu/taskboard:The project is too large to export": "项目过大，无法导出",
   "@matomezu/taskboard:Ticket size": "工单大小",
   "@matomezu/taskboard:Show priority": "显示优先级",
   "@matomezu/taskboard:Show volume": "显示规模",
