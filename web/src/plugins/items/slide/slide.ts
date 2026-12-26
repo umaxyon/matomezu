@@ -28,6 +28,7 @@ import {
   type StyleField,
 } from "./item-rules"
 import { kit } from "./kit"
+import { turnedMarks } from "./minimap"
 import { patternDataOf, patternFieldApplies, SPACING, spacingHandleOf, spacingMovedTo } from "./pattern"
 import {
   BlockArrowProps,
@@ -176,7 +177,7 @@ const MIN = { w: MIN_SIZE, h: MIN_SIZE } as const
 //  - 字が枠の高さに収まらなければ、切れた所（字）と、今の幅で全部を出す高さ
 //  - ミニマップには箱（吹き出しは本体）のあるものだけを、その外形で描く
 //  - 名前と検索は書いた字（文字の装飾を読む。base の labelOf・検索）
-function textItemParts<P extends { text: string }>(look: (props: P) => TextLook) {
+function textItemParts<P extends { text: string; rotation?: number | undefined }>(look: (props: P) => TextLook) {
   return {
     sizeOf: (item: { w?: number; h?: number; props: P }): Size =>
       item.w !== undefined && item.h !== undefined
@@ -192,7 +193,7 @@ function textItemParts<P extends { text: string }>(look: (props: P) => TextLook)
     ],
     minimap: (item: { props: P }, r: Rect): MinimapMark[] => {
       const l = look(item.props)
-      return l.box ? [outlineMinimapMark(textBoxOutline({ ...l, box: l.box }, r), r)] : []
+      return l.box ? turnedMarks(item, r, [outlineMinimapMark(textBoxOutline({ ...l, box: l.box }, r), r)]) : []
     },
     labelOf: (item: { props: P }) => item.props.text,
     search: {
@@ -279,7 +280,8 @@ export const FREE_LINE = kit.defineShape({
   [kit.name("handles")]: lineHandles(FREE_LINE_POINTS),
   [kit.name("selection")]: LINE_SELECTION,
   [kit.name("style-fields")]: ["color", "width", "dashed"],
-  minimap: (item, r): MinimapMark[] => [{ kind: "polyline", points: item.props.points.map(p => inRect(p, r)) }],
+  minimap: (item, r): MinimapMark[] =>
+    turnedMarks(item, r, [{ kind: "polyline", points: item.props.points.map(p => inRect(p, r)) }]),
 })
 
 const CURVE_SELECTION: SelectionRule = { grips: "frame", angle: "number", turnGrip: true, squarable: false }
@@ -305,7 +307,7 @@ export const CURVE = kit.defineShape({
   },
   minimap: (item, r): MinimapMark[] => {
     const points = curveMinimapPoints(curvePointsOf(item.props), curveJoinOf(item.props), r)
-    return points.length > 0 ? [{ kind: "polyline", points }] : []
+    return points.length > 0 ? turnedMarks(item, r, [{ kind: "polyline", points }]) : []
   },
 })
 
@@ -324,9 +326,8 @@ export const STRAIGHT_LINE = kit.defineShape({
   [kit.name("handles")]: lineHandles(STRAIGHT_LINE_POINTS),
   [kit.name("selection")]: LINE_SELECTION,
   [kit.name("style-fields")]: ["color", "width", "dashed", "arrow"],
-  minimap: (item, r): MinimapMark[] => [
-    { kind: "polyline", points: STRAIGHT_LINE_POINTS.of(item.props).map(p => inRect(p, r)) },
-  ],
+  minimap: (item, r): MinimapMark[] =>
+    turnedMarks(item, r, [{ kind: "polyline", points: STRAIGHT_LINE_POINTS.of(item.props).map(p => inRect(p, r)) }]),
 })
 
 export const ELLIPSE = kit.defineShape({
@@ -342,7 +343,7 @@ export const ELLIPSE = kit.defineShape({
   min: MIN,
   [kit.name("selection")]: SQUARABLE_SELECTION,
   [kit.name("style-fields")]: FIGURE_FIELDS,
-  minimap: (_, r): MinimapMark[] => [{ kind: "ellipse", x: r.x, y: r.y, w: r.w, h: r.h }],
+  minimap: (item, r): MinimapMark[] => turnedMarks(item, r, [{ kind: "ellipse", x: r.x, y: r.y, w: r.w, h: r.h }]),
 })
 
 export const RECTANGLE = kit.defineShape({
@@ -358,7 +359,7 @@ export const RECTANGLE = kit.defineShape({
   min: MIN,
   [kit.name("selection")]: SQUARABLE_SELECTION,
   [kit.name("style-fields")]: FIGURE_FIELDS,
-  minimap: (_, r): MinimapMark[] => [{ kind: "rect", x: r.x, y: r.y, w: r.w, h: r.h }],
+  minimap: (item, r): MinimapMark[] => turnedMarks(item, r, [{ kind: "rect", x: r.x, y: r.y, w: r.w, h: r.h }]),
 })
 
 // 模様: 枠の中を、選んだ模様で埋める。字は持たない。線と塗りだけを描き、模様の間は透ける
@@ -377,7 +378,7 @@ export const PATTERN_SHAPE = kit.defineShape({
   [kit.name("handles")]: PATTERN_HANDLES,
   [kit.name("style-fields")]: ["pattern", "color", "corner"], // 起点の隅は、その模様に効くときだけ出す（StyleFields の fieldShown）
   [kit.name("ink")]: SLIDE_PATTERN_INK,
-  minimap: (_, r): MinimapMark[] => [{ kind: "rect", x: r.x, y: r.y, w: r.w, h: r.h }],
+  minimap: (item, r): MinimapMark[] => turnedMarks(item, r, [{ kind: "rect", x: r.x, y: r.y, w: r.w, h: r.h }]),
 })
 
 // 矢印: 枠は矢印全体（幅＝長さ、高さ＝矢じりの幅）。長さを書かずに置けば字に合わせる。線とはつながらない
@@ -414,7 +415,7 @@ export const BLOCK_ARROW = kit.defineShape({
     arrowTextCut(item.props.text, size, item.props.heads)
       ? { parts: ["text"], w: arrowFitLength(item.props.text, size.h, item.props.heads) }
       : NOT_TRUNCATED,
-  minimap: (item, r): MinimapMark[] => [outlineMinimapMark(arrowOutline(r, item.props.heads), r)],
+  minimap: (item, r): MinimapMark[] => turnedMarks(item, r, [outlineMinimapMark(arrowOutline(r, item.props.heads), r)]),
   labelOf: item => item.props.text,
   search: {
     piecesOf: item => [{ piece: "text", text: item.props.text, marks: "rich-heads" as const }],

@@ -1,5 +1,6 @@
 // 箱のブロックのアクション: ブロックを足す・変える・消す・動かす。ブロックの形は base の BlockSchema（書かなかった項目は既定）。
 // ブロックが変わったら、箱の大きさを合わせ（grow.ts の fitBlocks。右の形は押さずに広げ、下の形は押して伸ばす）、置き直す。
+// 縦の位置だけを替えたときは、箱の大きさを文に合わせない。
 // 下の形が押せず置けなければ断る
 import { z } from "zod"
 import type { CoreCatalog, Declined } from "../../../plugin-api"
@@ -12,8 +13,9 @@ import {
   nextItemId,
   replaceAnywhere,
   settleChildren,
+  settledShape,
 } from "../../base"
-import { BOX, type BoxShape, linesSettled, NEST_BOX, NestBlockSchema, shiftChildren } from "./box"
+import { BOX, type BoxShape, linesSettled, NEST_BOX, NestBlockSchema } from "./box"
 import { fitBlocks } from "./grow"
 import { kit } from "./kit"
 import { VALIGNS } from "./size"
@@ -39,24 +41,23 @@ function withBlocks(
   page: ItemPage,
   box: PlacedBox,
   blocks: readonly Block[],
-  reposition = false,
 ): ItemPage | Declined {
-  const next = replaceAnywhere(catalog, page, refitted(catalog, page, box, blocks, reposition), false)
+  const next = replaceAnywhere(catalog, page, refitted(catalog, page, box, blocks), false)
   return next === CANNOT_PLACE
     ? { declined: `box ${box.id} cannot grow to fit its blocks: the shapes below it cannot move` }
     : next
 }
 
 // 箱 box のブロックを blocks にして、大きさと子を合わせた形
-function refitted(
-  catalog: CoreCatalog,
-  page: ItemPage,
-  box: PlacedBox,
-  blocks: readonly Block[],
-  reposition = false,
-): PlacedShape {
-  const fitted = fitBlocks(catalog, page, box, blocks) as PlacedBox
-  return settleChildren(catalog, reposition ? shiftChildren(fitted, box) : fitted)
+function refitted(catalog: CoreCatalog, page: ItemPage, box: PlacedBox, blocks: readonly Block[]): PlacedShape {
+  return settleChildren(catalog, settledShape(catalog, fitBlocks(catalog, page, box, blocks), box))
+}
+
+// 文の縦の位置だけを替えた箱 next を置き直したページ（before は替える前の箱）。箱の大きさは文に合わせない（利用者が決めた大きさを保つ。
+// 収まらない文は … で切れる）。子は並びを崩さずに移し、子まで入らなければ箱が伸びる（base の replaceAnywhere。置けなければ断る）
+function repositioned(catalog: CoreCatalog, page: ItemPage, before: PlacedBox, next: PlacedBox): ItemPage | Declined {
+  const placed = replaceAnywhere(catalog, page, settledShape(catalog, next, before), false)
+  return placed === CANNOT_PLACE ? { declined: "the box would not fit on the paper" } : placed
 }
 
 // ページ page の箱 box のブロックを blocks にしたときの、その場の編集の下書き（ブロックのアクションと同じ大きさにした箱の、ブロック・幅・高さ・子）。
@@ -92,7 +93,7 @@ export const BOX_VALIGN_SET = kit.defineAction({
   id: "box-valign-set",
   attach: { items: [NEST_BOX.id] },
   aiDescription:
-    "Set the vertical position of all blocks in a nest box, clearing individual positions. Use null for automatic.",
+    "Set the vertical position of all blocks in a nest box, clearing individual positions. Use null for automatic. The box is not resized to fit its texts: texts that no longer fit are cut with …. A box with children may change height a little to hold them, and it is refused when that does not fit on the paper.",
   title: "Set vertical position of blocks",
   target: "page",
   args: z.strictObject({ box: z.string().min(1), vAlign: z.enum(VALIGNS).nullable() }),
@@ -103,9 +104,8 @@ export const BOX_VALIGN_SET = kit.defineAction({
     const { vAlign: _old, ...rest } = box.props
     const props = args.vAlign ? { ...rest, vAlign: args.vAlign } : rest
     const blocks = (box.blocks ?? []).map(({ vAlign: _position, ...block }) => block)
-    const fitted = fitBlocks(ctx.catalog, page, box, blocks, props) as typeof box
-    const next = replaceAnywhere(ctx.catalog, page, shiftChildren(fitted, box), false)
-    return next === CANNOT_PLACE ? { declined: "the box would not fit on the paper" } : { next, result: {} }
+    const next = repositioned(ctx.catalog, page, box, { ...box, props, blocks })
+    return "declined" in next ? next : { next, result: {} }
   },
 })
 
@@ -138,7 +138,7 @@ export const BLOCK_UPDATE = kit.defineAction({
   id: "block-update",
   attach: ON_BOXES,
   aiDescription:
-    "Change some props of a block of a box. Props not given stay; vAlign (nest box only, back to the box position), align, width or lines given as null is removed (back to left, to the whole inside of the box, and to wrap). Making a block single-line does not change its text. The box grows as with block-add.",
+    "Change some props of a block of a box. Props not given stay; vAlign (nest box only, back to the box position), align, width or lines given as null is removed (back to left, to the whole inside of the box, and to wrap). Making a block single-line does not change its text. The box grows as with block-add, except when only vAlign is given: then it is as with box-valign-set.",
   title: "Update block",
   target: "page",
   args: z.strictObject({
@@ -159,13 +159,11 @@ export const BLOCK_UPDATE = kit.defineAction({
     const merged = mergedProps(now, args.props)
     const block = (box.item === NEST_BOX.id ? NestBlockSchema : BlockSchema).safeParse(linesSettled(merged as Block))
     if (!block.success) return { declined: "the props would not fit a block of a box" }
-    const next = withBlocks(
-      ctx.catalog,
-      page,
-      box,
-      blocksOf(box).map(b => (b.id === args.block ? block.data : b)),
-      args.props.vAlign !== undefined,
-    )
+    const blocks = blocksOf(box).map(b => (b.id === args.block ? block.data : b))
+    const onlyPosition = Object.entries(args.props).every(([prop, v]) => prop === "vAlign" || v === undefined)
+    const next = onlyPosition
+      ? repositioned(ctx.catalog, page, box, { ...box, blocks })
+      : withBlocks(ctx.catalog, page, box, blocks)
     return "declined" in next ? next : { next, result: {} }
   },
 })

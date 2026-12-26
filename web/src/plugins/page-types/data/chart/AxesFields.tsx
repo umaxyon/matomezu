@@ -4,7 +4,7 @@
 // 棒は向き、棒と円は並べ方（表の順・多い順・少ない順）と、値が 2 つ以上なら並べる値も選ぶ。
 // 数字のカードは CardFields、表はセルのビジュアル（CellVisualFields）を選ぶ
 import { useMessages } from "../../../../plugin-api/ui"
-import { controlClass, Field, useScreenRegionRef } from "../../../base/ui"
+import { controlClass, EmojiText, Field, useScreenRegionRef } from "../../../base/ui"
 import styles from "../dataset/DataDialog.module.css"
 import type { Draft } from "../dataset/draft"
 import { kit } from "../kit"
@@ -109,7 +109,9 @@ export function AxesFields({
                       checked={axes.values.includes(c.i)}
                       onChange={() => onChange(toggleValue(axes, c.i))}
                     />
-                    {c.name}
+                    <span>
+                      <EmojiText text={c.name} />
+                    </span>
                   </label>
                   {mixes && axes.values.length > 1 && axes.values.includes(c.i) && (
                     <SeriesChartToggle
@@ -213,7 +215,9 @@ export function AxesFields({
                         checked={axes.picked.includes(row)}
                         onChange={() => onChange(togglePicked(axes, row))}
                       />
-                      {r.cells[0] ?? ""}
+                      <span>
+                        <EmojiText text={r.cells[0] ?? ""} />
+                      </span>
                     </label>
                   ))}
                 </fieldset>
