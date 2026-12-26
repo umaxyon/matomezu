@@ -26,15 +26,6 @@ export const NOTE_MESSAGES = defineMessages({
   },
   "Vacant room": { en: "The workroom is vacant", ja: "空室です" },
   "A note cannot be sent": { en: "A note cannot be sent", ja: "伝言は送れません" },
-  "The selected text is gone or has changed": {
-    en: "The selected text is gone or has changed",
-    ja: "選んだ字が消えたか、変わりました",
-  },
-  "The selected items are gone": { en: "The selected items are gone", ja: "選んだ物が消えました" },
-  "Select again with the bird tool": {
-    en: "Select again with the bird tool",
-    ja: "鳥ツールで選び直してください",
-  },
   "{action}: {reason}": { en: "{action}: {reason}", ja: "{action}：{reason}" },
   "The note is too long": { en: "The note is too long", ja: "伝言が長すぎます" },
   "{count} / {limit} characters · {over} over": {
