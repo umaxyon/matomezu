@@ -3,7 +3,7 @@
 import { useId, useRef, useState } from "react"
 import type { PluginSource, StagedPlugin } from "../../../store/host-state"
 import { useMessages } from "../../../ui/i18n"
-import { useUnfinishedText } from "../../../ui/unfinished-hooks"
+import { useHoldUnfinished } from "../../../ui/unfinished-hooks"
 import { ModalForm } from "../dialog-host/Confirm"
 import { ActionButton, Note, Problem } from "../dialog-host/FormParts"
 import { kit } from "../kit"
@@ -68,6 +68,9 @@ async function droppedPluginZip(items: DataTransferItemList): Promise<Blob | und
   return file && isZipFile(file) ? file : undefined
 }
 
+// 鍵を含みうる URL か（クエリ・# のあと・利用者名）。書きかけ置き場には預けない
+const mayHoldKey = (path: string): boolean => /^\s*https?:\/\/.*[?#@]/i.test(path)
+
 // 読めなかった理由（not-dropped は、落とした物がフォルダでも zip でもない）
 type Refused = "not-found" | "too-large" | "refused" | "not-dropped"
 
@@ -80,7 +83,8 @@ export function InstallSourceDialog({
 }) {
   const t = useMessages(kit)
   const { stagePlugin } = useInstallPlugin()
-  const [path, setPath] = useUnfinishedText(kit, { form: "install-source" }, "") // 読むまで書きかけ置き場に預ける
+  const [path, setPath] = useState("")
+  useHoldUnfinished(kit, { form: "install-source" }, "", mayHoldKey(path) ? "" : path, setPath) // 読むまで書きかけ置き場に預ける
   const [busy, setBusy] = useState(false)
   const [refused, setRefused] = useState<Refused | null>(null)
   const pathId = useId()

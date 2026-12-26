@@ -19,21 +19,23 @@ export function NewBookDialog({ onClose }: DialogProps) {
   const t = useMessages(kit)
   return (
     <Dialog title={t("New book")} onClose={onClose}>
-      <NewBookForm onDone={onClose} create={useCreateBook()} />
+      <NewBookForm form="book-create" onDone={onClose} create={useCreateBook()} />
     </Dialog>
   )
 }
 
-// 名前を決めて作る入力Form。書いた名前は、作るまで書きかけ置き場に預ける。create が作って開く（答えを返す。作る所が無ければ null）
+// 名前を決めて作る入力Form。書いた名前は、作るまで書きかけ置き場に預ける（form は預ける名前）。create が作って開く（答えを返す。作る所が無ければ null）
 export function NewBookForm({
+  form,
   onDone,
   create: createAndOpen,
 }: {
+  form: string
   onDone: () => void
   create: (args: { title: string }) => Performed<typeof BOOK_CREATE.id> | null
 }) {
   const t = useMessages(kit)
-  const [title, setTitle] = useUnfinishedText(kit, { form: "book-create" }, "")
+  const [title, setTitle] = useUnfinishedText(kit, { form }, "")
   const [taken, setTaken] = useState(false) // 同じ名前の物が在って、断られた
   return (
     <Form
