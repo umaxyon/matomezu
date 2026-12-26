@@ -34,7 +34,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
-// carriedText は、前の会話の参加者を新しい会話に移したとき、新しい会話の AI にだけ伝える文の頭（参加を伝える文が続く）。
+// carriedText は、前の会話の参加者を新しい会話に移したときと、同じ会話のまま空になったときに、その会話の AI にだけ伝える文の頭（参加を伝える文が続く）。
 // 利用者には見せない（途切れずに続ける）
 const carriedText = "This conversation continues an earlier one it replaced, and matomezu kept you as its participant (nothing to join again):"
 
