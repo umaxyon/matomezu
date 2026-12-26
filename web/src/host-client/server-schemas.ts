@@ -9,6 +9,7 @@ import type { LiveWake } from "../core/settings"
 import { WARNINGS, type WarningCode } from "../core/warnings"
 import type {
   ArchivePreviewAnswer,
+  ArchiveProgress,
   BackupConfigured,
   BackupList,
   BackupRestoring,
@@ -545,15 +546,21 @@ export const ARCHIVE_PREVIEW_ANSWER = z.union([
       beingEdited: z.literal(true).optional(),
     }),
   }),
-  z.object({ ok: z.literal(false), reason: z.enum(["too-large", "not-archive", "newer"]) }),
+  z.object({ ok: z.literal(false), reason: z.enum(["not-archive", "newer"]) }),
 ]) satisfies z.ZodType<ArchivePreviewAnswer>
 export const IMPORT_ARCHIVE_ANSWER = z.union([
   z.object({ ok: z.literal(true) }),
   z.object({
     ok: z.literal(false),
-    reason: z.enum(["too-large", "not-archive", "newer", "not-importable", "being-edited"]),
+    reason: z.enum(["not-archive", "newer", "not-importable", "being-edited", "cancelled"]),
   }),
 ]) satisfies z.ZodType<ImportArchiveAnswer>
+export const CANCEL_ARCHIVE_ANSWER = z.object({ stopped: z.boolean() }) // stopped は、インポートが何も変えずに終わると決まったか
+export const EXPORT_ARCHIVE_ANSWER = z.object({ ok: z.literal(true) })
+export const ARCHIVE_PROGRESS = z.object({
+  step: z.enum(["reading", "checking", "writing", "exporting"]),
+  percent: z.number(),
+}) satisfies z.ZodType<ArchiveProgress>
 export const BACKUP_CONFIGURED = z.union([
   z.object({ ok: z.literal(true), backups: BackupListSchema }),
   z.object({ ok: z.literal(false), reason: z.literal("not-writable") }),

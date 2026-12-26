@@ -92,9 +92,9 @@ const store = createMatomezu({
     watch: told => client.watchDeveloperLog(told),
   },
   archiveHost: {
-    export: (subject, id) => client.exportArchive(subject, id),
-    preview: (file, edits) => client.previewArchive(file, edits),
-    import: (file, edits, replace) => client.importArchive(file, edits, replace),
+    export: (subject, id, watch) => client.exportArchive(subject, id, watch),
+    preview: (file, edits, watch) => client.previewArchive(file, edits, watch),
+    import: (file, edits, replace, watch) => client.importArchive(file, edits, replace, watch),
   },
   hostsHost: { ask: request => client.askHosts(request) },
   browsersHost: {

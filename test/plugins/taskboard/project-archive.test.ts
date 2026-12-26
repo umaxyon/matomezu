@@ -1,13 +1,20 @@
 // プロジェクトアーカイブ（タスクボードのプロジェクト）: アーカイブの範囲・インポートの下見・インポートで書く物
 import { expect, test } from "bun:test"
-import { archiveScope } from "../../../web/src/core/archive"
+import { type ArchiveScope, archiveScope } from "../../../web/src/core/archive"
 import {
   type ImportHere,
   importable,
   importPreview,
   importWrites,
   type StagedArchive,
+  type StagedFound,
+  type StagedRow,
+  stagedBooks,
+  stagedPages,
+  stagedRecords,
+  stagedScope,
 } from "../../../web/src/core/archive-import"
+import type { CoreCatalog } from "../../../web/src/core/core-catalog"
 import { backyardIdOf } from "../../../web/src/core/folders"
 import { importRetitles, withoutMissing } from "../../../web/src/core/mediator"
 import { sourceOf } from "../../../web/src/core/record-source"
@@ -18,6 +25,84 @@ import { TICKET } from "../../../web/src/plugins/taskboard/ticket/ticket"
 import { HISTORY } from "../../../web/src/plugins/taskboard/ticket-history"
 import { CORE_CATALOG } from "../../support"
 import { ai, board, completed, written } from "./board-world"
+
+type World = ReturnType<ReturnType<typeof board>["world"]>
+
+// アーカイブの中身（zip の archive.json の、画像のほか）
+interface ArchiveFile {
+  records: StagedRow[]
+  books: ArchiveScope["books"]
+  pages: { id: string; body: unknown }[]
+  folders: { id: string; body: unknown }[]
+  counters?: string[] // 番号の区切り
+}
+
+// 書庫 w から、範囲 scope の物を書き出したアーカイブ
+const fileOf = (w: World, scope: ArchiveScope): ArchiveFile => ({
+  records: scope.records.map(r => ({ ...r, body: w.records[r.subject]?.[r.id] })),
+  books: scope.books,
+  pages: scope.pages.map(p => ({ id: p, body: w.pages[p] })),
+  folders: scope.folders.map(f => ({ id: f, body: w.folders[f] })),
+})
+
+// 常駐がするのと同じに（internal/server/archive_staged.go）、アーカイブ file のレコードを 1 件ずつ、ページをブックごとに確かめた物と、その結果
+function stage(
+  root: StagedArchive["root"],
+  file: ArchiveFile,
+  edits: Record<string, string> = {},
+  catalog: CoreCatalog = CORE_CATALOG,
+): { staged: StagedArchive; found: StagedFound } {
+  const misfits: Record<string, number> = {}
+  const missingPlugins = new Set<string>()
+  const add = (found: StagedFound) => {
+    for (const [kind, n] of Object.entries(found.misfits)) misfits[kind] = (misfits[kind] ?? 0) + n
+    for (const o of found.missingPlugins) missingPlugins.add(o)
+  }
+  const keyOf = (r: { subject: string; id: string }) => `${r.subject}\n${r.id}`
+  const keys = new Set(file.records.map(keyOf))
+  const tables: Record<string, Record<string, unknown>> = {}
+  const outside: StagedArchive["root"][] = []
+  let rootBefore: unknown
+  for (const r of file.records) {
+    const { rows, found } = stagedRecords(catalog, root, edits, [r], k => keys.has(keyOf(k)))
+    add(found)
+    const [row] = rows
+    tables[r.subject] = { ...tables[r.subject], [r.id]: row?.body }
+    if (row?.before !== undefined) rootBefore = row.before
+    if (row?.outside) outside.push({ subject: r.subject, id: r.id })
+  }
+  const { rows, found: books } = stagedBooks(file)
+  add(books)
+  for (const b of rows)
+    add(
+      stagedPages(
+        catalog,
+        file.pages.filter(p => b.pages.includes(p.id)),
+        file.folders.filter(f => b.folders.includes(f.id)).map(f => f.body),
+      ),
+    )
+  const staged: StagedArchive = {
+    root,
+    rootBefore,
+    records: file.records.map(({ subject, id }) => ({ subject, id })),
+    source: sourceOf(tables),
+    outside,
+    books: file.books,
+    pages: file.pages.map(p => p.id),
+    folders: file.folders,
+    counters: file.counters ?? [],
+    assets: 0,
+  }
+  add(stagedScope(catalog, staged))
+  return { staged, found: { misfits, missingPlugins: [...missingPlugins] } }
+}
+
+const hereOf = (w: World): ImportHere => ({
+  source: sourceOf(w.records),
+  library: w,
+  hasEntry: e => e in w.pages || e in w.folders,
+  hasRecord: (subject, id) => w.records[subject]?.[id] !== undefined,
+})
 
 test("プロジェクトのアーカイブの範囲は、project-remove で消えるレコード・ページ・フォルダと同じ", () => {
   const b = completed()
@@ -63,24 +148,11 @@ test("インポートの下見は、入れ替え・プレフィクスのぶつ�
   const before = b.world()
   const scope = archiveScope(CORE_CATALOG, sourceOf(before.records), before, { subject: PROJECT.id, id })
   if ("wrongShape" in scope) throw new Error(scope.wrongShape)
-  const staged: StagedArchive = {
-    root: { subject: PROJECT.id, id },
-    records: scope.records.map(r => ({ ...r, body: before.records[r.subject]?.[r.id] })),
-    books: scope.books,
-    pages: scope.pages.map(p => ({ id: p, body: before.pages[p] })),
-    folders: scope.folders.map(f => ({ id: f, body: before.folders[f] })),
-    counters: Object.entries(before.counters ?? {}).flatMap(([subject, scopes]) =>
-      Object.entries(scopes).flatMap(([s, next]) => (s === id ? [{ subject, scope: s, next }] : [])),
-    ),
-    assets: [],
+  const file = fileOf(before, scope)
+  const preview = (w: World, f: ArchiveFile = file, edits = {}) => {
+    const { staged, found } = stage({ subject: PROJECT.id, id }, f, edits)
+    return importPreview(CORE_CATALOG, hereOf(w), staged, found).preview
   }
-  const hereOf = (w: ReturnType<typeof b.world>): ImportHere => ({
-    source: sourceOf(w.records),
-    library: w,
-    hasEntry: e => e in w.pages || e in w.folders,
-  })
-  const preview = (w: ReturnType<typeof b.world>, s: StagedArchive = staged, edits = {}) =>
-    importPreview(CORE_CATALOG, hereOf(w), s, edits)
   const replaced = preview(before)
   expect([replaced.replaces, replaced.collisions, replaced.misfits, importable(replaced)]).toEqual([true, 0, [], true])
   expect(replaced.nowCounts).toEqual(replaced.counts)
@@ -93,17 +165,28 @@ test("インポートの下見は、入れ替え・プレフィクスのぶつ�
   // 同じプレフィクスのプロジェクトが在れば、ぶつかる（直せば消える）
   expect(b.user("project-add", { name: "P", prefix, storyPrefix: "Z" }).ok).toBe(true)
   expect(preview(b.world()).conflicts).toEqual(["prefix"])
-  expect(preview(b.world(), staged, { prefix: "QQ-" }).conflicts).toEqual([])
+  expect(preview(b.world(), file, { prefix: "QQ-" }).conflicts).toEqual([])
   // 範囲の外のレコードと、入っていないプラグインの物
-  const extra = (r: StagedArchive["records"][number]) => preview(after, { ...staged, records: [...staged.records, r] })
+  const extra = (r: StagedRow) => preview(after, { ...file, records: [...file.records, r] })
   const other = { ...(before.records[TICKET.id]?.[b.t] as object), id: "x", project: "elsewhere" }
   expect(extra({ subject: TICKET.id, id: "x", body: other }).misfits).toEqual([{ kind: "scope", count: 1 }])
   expect(extra({ subject: "@ex/gone:thing", id: "y", body: { id: "y" } }).missingPlugins).toEqual(["@ex/gone"])
-  expect(staged.counters.length).toBeGreaterThan(0)
-  const counter = { subject: TICKET.id, scope: "elsewhere", next: 1 }
-  expect(preview(after, { ...staged, counters: [counter] }).misfits).toEqual([{ kind: "counter", count: 1 }])
+  // アーカイブに無いレコードを区切りに持つ番号
+  expect(preview(after, { ...file, counters: [id] }).misfits).toEqual([])
+  expect(preview(after, { ...file, counters: [id, "elsewhere"] }).misfits).toEqual([{ kind: "counter", count: 1 }])
+  // 同じページを 2 冊が持つアーカイブは、2 冊目を合わない物にする
+  const [first] = file.books
+  const row = file.folders.find(f => f.id === first?.book)
+  if (!first || !row) throw new Error("no book")
+  const twin = { ...first, book: "twin" }
+  const twins = {
+    ...file,
+    books: [...file.books, twin],
+    folders: [...file.folders, { id: "twin", body: { ...(row.body as object), id: "twin" } }],
+  }
+  expect(preview(after, twins).misfits).toContainEqual({ kind: "book", count: 1 })
   // 今の物と重なるページの id
-  const page = staged.pages[0]?.id as string
+  const page = file.pages[0]?.id as string
   const clash = preview({
     ...after,
     pages: { ...after.pages, [page]: before.pages[page] as (typeof after.pages)[string] },
@@ -124,32 +207,31 @@ test("インポートで書く物は、今との差で入れ替え、ここに�
     // 担当: ここに在るワークルームと、ここに無いワークルーム
     return subject === TICKET.id && rid === open ? { ...(body as object), assignees: [b.admin, "gone-room"] } : body
   }
-  const staged: StagedArchive = {
-    root: { subject: PROJECT.id, id },
-    records: scope.records.map(r => ({ ...r, body: bodyOf(r.subject, r.id) })),
-    books: scope.books,
-    pages: scope.pages.map(p => ({ id: p, body: before.pages[p] })),
-    folders: scope.folders.map(f => ({ id: f, body: before.folders[f] })),
-    counters: [],
-    assets: [],
-  }
+  const file = fileOf(before, scope)
+  const { staged, found } = stage(
+    { subject: PROJECT.id, id },
+    { ...file, records: file.records.map(r => ({ ...r, body: bodyOf(r.subject, r.id) })) },
+  )
+  expect(staged.outside).toContainEqual({ subject: TICKET.id, id: open })
   const added = b.ticket()
-  const w = b.world()
-  const here: ImportHere = { source: sourceOf(w.records), library: w, hasEntry: e => e in w.pages || e in w.folders }
-  expect(importWrites(CORE_CATALOG, here, staged, {}, false)).toBe("not-importable")
-  const out = importWrites(CORE_CATALOG, here, staged, {}, true)
+  const here = hereOf(b.world())
+  expect(importWrites(CORE_CATALOG, here, staged, found, false)).toBe("not-importable")
+  const out = importWrites(CORE_CATALOG, here, staged, found, true)
   if (out === "not-importable") throw new Error("not importable")
-  const change = (rid: string) => out.records.find(c => c.subject === TICKET.id && c.id === rid)?.record
+  const { writes } = out
+  const change = (rid: string) => writes.records.find(c => c.subject === TICKET.id && c.id === rid)?.record
   expect(change(added)).toBe(REMOVED)
   expect((change(open) as { assignees: string[] }).assignees).toEqual([b.admin])
-  expect(change(b.t)).toEqual(before.records[TICKET.id]?.[b.t])
+  // 直さない物は、常駐がアーカイブの物をそのまま入れるので、書く物に並ばない
+  expect(change(b.t)).toBeUndefined()
   // プロジェクト情報のブックは、バックヤードの並びに残る
   const book = scope.books[0]?.book as string
-  const backyard = out.folders.find(f => f.id === backyardIdOf(scope.books[0]?.backyard as string))?.row as {
+  const backyard = writes.folders.find(f => f.id === backyardIdOf(scope.books[0]?.backyard as string))?.row as {
     lineup: { id: string }[]
   }
   expect(backyard.lineup.some(r => r.id === book)).toBe(true)
-  expect(out.cleared.records.some(k => k.id === added)).toBe(true)
+  // 編集ロックとアノテーションのために、入れ替える今の範囲を返す
+  expect(out.now?.records.some(k => k.id === added)).toBe(true)
 })
 
 test("アーカイブのレコードは書いた定義の版を持ち、入れるときに今の版へ移し替えて書く。定義より新しい版の物があれば入れない", () => {
@@ -169,28 +251,24 @@ test("アーカイブのレコードは書いた定義の版を持ち、入れ�
       migrate: { 1: (d: unknown) => ({ ...(d as object), name: `${(d as { name: string }).name} (2)` }) },
     }),
   }
-  const stagedWith = (defVersion?: number): StagedArchive => ({
-    root: { subject: PROJECT.id, id },
-    records: scope.records.map(r => ({
-      ...r,
-      body: before.records[r.subject]?.[r.id],
-      ...(r.subject === TICKET.id && defVersion ? { defVersion } : {}),
-    })),
-    books: scope.books,
-    pages: scope.pages.map(p => ({ id: p, body: before.pages[p] })),
-    folders: scope.folders.map(f => ({ id: f, body: before.folders[f] })),
-    counters: [],
-    assets: [],
-  })
-  const w = b.world()
-  const here: ImportHere = { source: sourceOf(w.records), library: w, hasEntry: e => e in w.pages || e in w.folders }
-  const out = importWrites(catalog, here, stagedWith(), {}, true)
+  const stagedWith = (defVersion?: number) => {
+    const file = fileOf(before, scope)
+    const records = file.records.map(r => (r.subject === TICKET.id && defVersion ? { ...r, defVersion } : r))
+    return stage({ subject: PROJECT.id, id }, { ...file, records }, {}, catalog)
+  }
+  const here = hereOf(b.world())
+  const migrated = stagedWith()
+  const out = importWrites(catalog, here, migrated.staged, migrated.found, true)
   if (out === "not-importable") throw new Error("not importable")
+  const previewOf = (defVersion: number) => {
+    const { staged, found } = stagedWith(defVersion)
+    return importPreview(catalog, here, staged, found).preview
+  }
   const nameOf = (r: unknown) => (r as { name?: string } | undefined)?.name
   const name = nameOf(before.records[TICKET.id]?.[b.t])
-  expect(nameOf(out.records.find(c => c.subject === TICKET.id && c.id === b.t)?.record)).toBe(`${name} (2)`)
-  expect(importPreview(catalog, here, stagedWith(2), {}).misfits).toEqual([])
-  const newer = importPreview(catalog, here, stagedWith(3), {})
+  expect(nameOf(migrated.staged.source.byId(TICKET.id, b.t))).toBe(`${name} (2)`)
+  expect(previewOf(2).misfits).toEqual([])
+  const newer = previewOf(3)
   expect([newer.misfits.map(m => m.kind), importable(newer)]).toEqual([[TICKET.id], false])
 })
 
@@ -252,17 +330,9 @@ test("インポートでプレフィクスを直すと、入れるチケット�
   if ("wrongShape" in scope) throw new Error(scope.wrongShape)
   const book = scope.books.find(k => k.workKey.id === t)?.book as string
   expect((w.folders[book] as { title: string }).title).toBe("T-0001")
-  const staged: StagedArchive = {
-    root: { subject: PROJECT.id, id },
-    records: scope.records.map(r => ({ ...r, body: w.records[r.subject]?.[r.id] })),
-    books: scope.books,
-    pages: scope.pages.map(p => ({ id: p, body: w.pages[p] })),
-    folders: scope.folders.map(f => ({ id: f, body: w.folders[f] })),
-    counters: [],
-    assets: [],
-  }
-  const here: ImportHere = { source: sourceOf(w.records), library: w, hasEntry: e => e in w.pages || e in w.folders }
-  const out = importWrites(CORE_CATALOG, here, staged, { prefix: "QQ-" }, true)
+  const { staged, found } = stage({ subject: PROJECT.id, id }, fileOf(w, scope), { prefix: "QQ-" })
+  const here = hereOf(w)
+  const out = importWrites(CORE_CATALOG, here, staged, found, true)
   if (out === "not-importable") throw new Error("not importable")
-  expect((out.folders.find(f => f.id === book)?.row as { title?: string } | undefined)?.title).toBe("QQ-0001")
+  expect((out.writes.folders.find(f => f.id === book)?.row as { title?: string } | undefined)?.title).toBe("QQ-0001")
 })
