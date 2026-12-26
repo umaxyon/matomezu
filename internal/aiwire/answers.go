@@ -30,7 +30,7 @@ type WatchSessions struct {
 }
 
 // WatchRefresh は、常駐が起こす知らせの通り道（GET /api/ai/watch?refresh=...）に流すリフレッシュリクエスト 1 件（event: refresh）。
-// Mode は RefreshClear か RefreshCompact、Text は会話のクリアのあとの新しい会話に送る文、Title は常駐の作業名（無ければ空）
+// Mode は RefreshClear か RefreshCompact、Text は会話のクリアのあとの会話に送る文、Title は常駐の作業名（無ければ空）
 type WatchRefresh struct {
 	Session string `json:"session"`
 	Mode    string `json:"mode"`
