@@ -11,7 +11,7 @@ import {
   blocksPlaceWidth,
   blockWidthAfter,
 } from "../../../web/src/plugins/base/text/blocks"
-import { FULL_WIDTH } from "../../../web/src/plugins/base/text/caption-body"
+import { FULL_WIDTH } from "../../../web/src/plugins/base/text/column"
 import { EMPTY_LINE, PLAIN_HEAD, plainOf, richWidth, wrapRich } from "../../../web/src/plugins/base/text/rich"
 import { textWidth } from "../../../web/src/plugins/base/text/text"
 import { TEXT_LOOK as L, PLACE_CAPTION } from "../../../web/src/plugins/base/text/text-fields"

@@ -9,7 +9,7 @@ import { ZOOM_MS } from "../utils/useZoomMotion"
 import { type Measured, measureIn, placeOf, type StandContext, type StandOn, viewOf } from "./anchor-find"
 import { noSubscribe, zero } from "./anchor-table"
 
-// 立てる先（アンカーの物か、紙か、レイヤーの全体）の要素の四角と、clipped なら囲む Revealable の見える所（どちらもスタンドのレイヤーの左上から）と、レイヤー（置ける範囲）の大きさ。
+// 立てる先（アンカーの物か紙）の要素の四角と、clipped なら囲む Revealable の見える所（どちらもスタンドのレイヤーの左上から）と、レイヤー（置ける範囲）の大きさ。
 // パン・倍率・大きさ・スクロールと、レイヤーの大きさ（ステージの幅が動くなど）が変われば測り直す
 export function useAnchorRect(
   ctx: StandContext | null,
@@ -24,7 +24,7 @@ export function useAnchorRect(
   const [tick, setTick] = useState(0)
   const measure = useCallback((): Measured | null => {
     if (!ctx?.layer) return null
-    const places = ids.map(id => placeOf(ctx, id))
+    const places = ids.map(id => placeOf(ctx.anchors, id))
     const atEl = atElement?.current
     return measureIn(
       ctx.layer,
@@ -65,7 +65,7 @@ export function useAnchorRect(
     const watch = new ResizeObserver(() => setTick(n => n + 1))
     if (ctx.layer) watch.observe(ctx.layer)
     for (const id of ids) {
-      const place = placeOf(ctx, id)
+      const place = placeOf(ctx.anchors, id)
       if (place) watch.observe(place.el)
     }
     if (atElement?.current) watch.observe(atElement.current)
@@ -77,7 +77,7 @@ export function useAnchorRect(
   // biome-ignore lint/correctness/useExhaustiveDependencies: アンカーの表が変わるたびに見張り直す
   useEffect(() => {
     if (!ctx || typeof document.getAnimations !== "function") return
-    const els = ids.flatMap(id => placeOf(ctx, id)?.el ?? [])
+    const els = ids.flatMap(id => placeOf(ctx.anchors, id)?.el ?? [])
     if (els.length === 0) return
     const moves = (a: Animation) => {
       const target = a.effect instanceof KeyframeEffect ? a.effect.target : null
