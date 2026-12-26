@@ -87,16 +87,16 @@ func hookPrompt(c promptClient) {
 	hook.Update = c.update
 	hook.PartMismatch = c.mismatch
 	hook.JoinedMax = c.joinedMax
-	talked(os.Stdout, hook, notes.String(), formatHook, runningAPI("api/ai/talked"))
+	talked(os.Stdout, hook, notes.String(), formatHook, runningAPI(aiwire.TalkedPath))
 }
 
 // hookStop は、ターンの終わりのフック: 作業名を ADE のワークスペースの表示名に書く（何も出さない。hook はフックの入力）
 func hookStop(hook hookInput) {
 	hook.Rename = renameAdeWorkspace
-	workTitle(hook, runningAPI("api/ai/work-title"))
+	workTitle(hook, runningAPI(aiwire.WorkTitlePath))
 }
 
 // hookModel は、モデルのフック: セッションのモデルを常駐に知らせる（hook はフックの入力。Host は AI のプログラムのプロセス id、分からなければ空）
 func hookModel(hook hookInput) {
-	sendModel(hook, runningAPI("api/ai/model"))
+	sendModel(hook, runningAPI(aiwire.ModelPath))
 }

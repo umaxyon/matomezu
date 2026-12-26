@@ -172,7 +172,7 @@ func (h desktopHooks) carryNamed(in grokdesktop.Input) {
 	hook := h.input("UserPromptSubmit", in)
 	hook.Prompt, hook.Woken, hook.Replaces, hook.JoinedApart = "", true, from, true
 	var out strings.Builder
-	talked(&out, hook, "", formatSplit, h.api("api/ai/talked"))
+	talked(&out, hook, "", formatSplit, h.api(aiwire.TalkedPath))
 	var split talkedSplit
 	if json.Unmarshal([]byte(out.String()), &split) != nil || split.JoinedState == "" {
 		return
@@ -219,11 +219,11 @@ func (h desktopHooks) carryByLinks(in grokdesktop.Input) {
 	if len(links) == 0 {
 		return
 	}
-	body, _ := json.Marshal(map[string]any{
-		"sessionId": session, "candidates": links, "moved": true, "joined": aiwire.JoinedApart, "joinedMax": grokprogram.JoinedMax,
+	body, _ := json.Marshal(aiwire.TalkedCandidates{
+		SessionID: session, Candidates: links, Moved: true, Joined: aiwire.JoinedApart, JoinedMax: grokprogram.JoinedMax,
 	})
 	var talk aiwire.SessionTalk
-	if got, err := h.api("api/ai/talked")(body); err != nil || json.Unmarshal(got, &talk) != nil || talk.Joined != aiwire.JoinedHeld {
+	if got, err := h.api(aiwire.TalkedPath)(body); err != nil || json.Unmarshal(got, &talk) != nil || talk.Joined != aiwire.JoinedHeld {
 		return
 	}
 	_ = os.Remove(file)
@@ -250,7 +250,7 @@ func askWatchDue(session string, talked bool, api hookAPI) (due aiwire.WatchDue)
 	if api == nil || session == "" {
 		return due
 	}
-	body, _ := json.Marshal(map[string]any{"sessionId": session, "talked": talked})
+	body, _ := json.Marshal(aiwire.WatchDueRequest{SessionID: session, Talked: talked})
 	if got, err := api(body); err != nil || json.Unmarshal(got, &due) != nil {
 		return aiwire.WatchDue{}
 	}
@@ -259,7 +259,7 @@ func askWatchDue(session string, talked bool, api hookAPI) (due aiwire.WatchDue)
 
 func (h desktopHooks) sessionStart(in grokdesktop.Input) []byte {
 	agentio.DropHeldTexts(h.held, heldFor)
-	sendSession(h.input("SessionStart", in), h.api("api/ai/model"))
+	sendSession(h.input("SessionStart", in), h.api(aiwire.ModelPath))
 	return nil
 }
 
@@ -272,7 +272,7 @@ func (h desktopHooks) prompt(in grokdesktop.Input) []byte {
 	h.carryByLinks(in)
 	h.remember(session)
 	var out strings.Builder
-	talked(&out, h.input("UserPromptSubmit", in), h.notes(session), formatSplit, h.api("api/ai/talked"))
+	talked(&out, h.input("UserPromptSubmit", in), h.notes(session), formatSplit, h.api(aiwire.TalkedPath))
 	var split talkedSplit
 	_ = json.Unmarshal([]byte(out.String()), &split)
 	h.hold(session, split.Joined)
@@ -298,7 +298,7 @@ func (h desktopHooks) preTool(in grokdesktop.Input) []byte {
 		if parent != "" {
 			hook.SessionID, hook.AgentID = parent, in.ConversationID
 		}
-		h.hold(in.ConversationID, worktreeEditNotice(hook, paths, h.api("api/ai/worktree-edit")))
+		h.hold(in.ConversationID, worktreeEditNotice(hook, paths, h.api(aiwire.WorktreeEditPath)))
 	}
 	return nil
 }
@@ -307,7 +307,7 @@ func (h desktopHooks) postTool(in grokdesktop.Input) []byte {
 	session := in.ConversationID
 	h.carryByLinks(in)
 	if in.ParentOfTool(h.known) == "" {
-		sendContextUse(h.input("PostToolUse", in), desktopContextUse, h.api("api/ai/context-use"))
+		sendContextUse(h.input("PostToolUse", in), desktopContextUse, h.api(aiwire.ContextUsePath))
 		h.hold(session, h.watchDue(session, false))
 	}
 	return grokdesktop.Inject(h.take(session))
@@ -322,7 +322,7 @@ func desktopContextUse(hook hookInput) (aiwire.ContextUse, bool) {
 
 // preCompact は、会話のコンパクトの前のフックで常駐に知らせ、参加を伝える文を書き留める（アプリにコンパクトのあとのフックは無い。文は次のツールのあとかターンの終わりに渡る）
 func (h desktopHooks) preCompact(in grokdesktop.Input) []byte {
-	h.hold(in.ConversationID, compactStarting(in.ConversationID, grokprogram.JoinedMax, h.api("api/ai/compacted")))
+	h.hold(in.ConversationID, compactStarting(in.ConversationID, grokprogram.JoinedMax, h.api(aiwire.CompactedPath)))
 	return nil
 }
 
@@ -330,12 +330,12 @@ func (h desktopHooks) preCompact(in grokdesktop.Input) []byte {
 // 続けさせずに終わるなら、watch がリフレッシュを始めてよいと常駐に伝える
 func (h desktopHooks) stop(in grokdesktop.Input) []byte {
 	hook := h.input("Stop", in)
-	sendContextUse(hook, desktopContextUse, h.api("api/ai/context-use"))
+	sendContextUse(hook, desktopContextUse, h.api(aiwire.ContextUsePath))
 	if !in.Completed() {
 		return nil
 	}
 	if !in.Kept() {
-		blockForHandoff(io.Discard, hook, h.api("api/ai/handoff-due"), func(_ io.Writer, reason string) { h.hold(in.ConversationID, reason) })
+		blockForHandoff(io.Discard, hook, h.api(aiwire.HandoffDuePath), func(_ io.Writer, reason string) { h.hold(in.ConversationID, reason) })
 		if text := h.take(in.ConversationID); text != "" {
 			return grokdesktop.KeepTurnGoing(text)
 		}

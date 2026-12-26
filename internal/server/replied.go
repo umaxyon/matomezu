@@ -199,9 +199,7 @@ func (h *Hub) HeardChecksReplies(sessionID string) {
 }
 
 func (o Options) aiRepliedNotices(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		SessionID string `json:"sessionId"`
-	}
+	var req aiwire.SessionRequest
 	if !readJSON(w, r, &req) {
 		return
 	}

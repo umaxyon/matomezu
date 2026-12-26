@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 // worktreeEditNotice は、フック hook が編集した（する）ファイル paths（絶対か、hook.Cwd からの相対）の worktree ごとに常駐 api へ知らせ、
@@ -30,21 +32,19 @@ func worktreeEditNotice(hook hookInput, paths []string, api hookAPI) string {
 			continue
 		}
 		seen[edit.Local] = true
-		body := map[string]any{"sessionId": hook.SessionID, "host": hook.Host, "hostSpace": hostSpace(hook.Host), "edit": edit}
+		body := aiwire.WorktreeEdit{SessionID: hook.SessionID, Host: hook.Host, HostSpace: hostSpace(hook.Host), Edit: edit}
 		if hook.AgentID != "" {
-			body["subagent"] = hook.AgentID
+			body.Subagent = hook.AgentID
 		}
 		if atOK {
-			body["at"] = at
+			body.At = &at
 		}
 		b, _ := json.Marshal(body)
 		out, err := api(b)
 		if err != nil {
 			continue
 		}
-		var got struct {
-			Notice string `json:"notice"`
-		}
+		var got aiwire.WorktreeNotice
 		if json.Unmarshal(out, &got) == nil && got.Notice != "" {
 			if notice != "" {
 				notice += "\n"

@@ -1,7 +1,8 @@
-// 試験会場: 結果の表の並び、開始の確認から試験を始めてやめるまで、始められない AI、入り口（ヘルプセンターの一覧の行）
+// 試験会場: 結果の表の並び、開始の確認から試験を始めてやめるまで、始められない AI、試験の許し（ホストの名前は、並びのダイアログにだけ出す）、入り口（ヘルプセンターの一覧の行）
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { TRIAL_ITEMS } from "../../../web/src/plugins/model-trial/items"
+import { ALLOW, ARRIVED, type ArrivedTrial } from "../../../web/src/plugins/model-trial/request"
 import { RESULT, type TrialResult } from "../../../web/src/plugins/model-trial/results"
 import { TRIAL, type Trial, type TrialRun } from "../../../web/src/plugins/model-trial/trial"
 import { type Candidate, candidatesOf, NOBODY, resultRowsOf } from "../../../web/src/plugins/model-trial/venue"
@@ -72,11 +73,11 @@ function joined() {
     perform(base("participant-accept"), { workroom }, { record: participant })
   })
   const rows = <T,>(kind: string) => Object.values(store.state.getState().records[kind] ?? {}) as T[]
-  const write = (records: TrialResult[]) =>
+  const put = (kind: string, records: readonly { id: string }[]) =>
     act(() => {
       const state = store.state as unknown as { setState(f: (s: { records: object }) => object): void }
       state.setState(s => ({
-        records: { ...s.records, [RESULT.id]: Object.fromEntries(records.map(r => [r.id, r])) },
+        records: { ...s.records, [kind]: Object.fromEntries(records.map(r => [r.id, r])) },
       }))
     })
   return {
@@ -90,7 +91,8 @@ function joined() {
       })
       return done
     },
-    write,
+    put,
+    write: (records: TrialResult[]) => put(RESULT.id, records),
     trials: () => rows<Trial>(TRIAL.id),
     results: () => rows<TrialResult>(RESULT.id),
     open: () => act(() => store.actions.openDialog("s1", TRIAL_VENUE_DIALOG.id)),
@@ -187,4 +189,62 @@ test("ヘルプセンターの一覧の先頭に、試験会場の行を出す�
   expect(rows[0]?.textContent).toContain("確認済み✅ 100 点")
   fireEvent.click(within(rows[0] as HTMLElement).getByRole("button", { name: "試験会場" }))
   expect(venue().getByText("試験を開始してよいですか？")).toBeTruthy()
+})
+
+test("試験会場にはペアリングしたホストの名前を出さず、許している数だけ出す。名前と、頼まれた試験の印は、試験の許しのダイアログに出す", () => {
+  const x = joined()
+  x.open()
+  expect(venue().queryByText("ペアリングしたホストからの試験")).toBeNull()
+  const host = (id: string, name: string, key: string) => ({
+    id,
+    hostId: key.repeat(64),
+    name,
+    userName: "taro",
+    addr: "",
+    pairedAt: AT,
+    lastConnectedAt: AT,
+    requests: "ask-user",
+    listed: "listed",
+    rallyLimit: 5,
+    receiverPayloads: "accepted",
+  })
+  x.put("@matomezu/network:paired-host", [host("h1", "desk", "a"), host("h2", "note", "b")])
+  const named = () => screen.getByRole("dialog").textContent?.match(/desk|note|taro/g) ?? []
+  expect(venue().getByText("許していません")).toBeTruthy()
+  // ペアリングを解いたホストの許しが残っていても、数えない
+  x.put(ALLOW.id, [{ id: "h1", allowedAt: AT } as { id: string }, { id: "gone", allowedAt: AT } as { id: string }])
+  expect(venue().getByText("許しているホスト: 1")).toBeTruthy()
+  expect(named()).toEqual([])
+
+  fireEvent.click(venue().getByRole("button", { name: "開始する" }))
+  const arrived: ArrivedTrial = {
+    id: "arrived",
+    pairedHost: "h1",
+    hostId: "a".repeat(64),
+    request: "r",
+    envelope: "e",
+    asker: "sub6",
+    target: "すずめ",
+    arrivedAt: AT,
+    state: { kind: "on-trial", trial: x.trials()[0]?.id ?? "" },
+  }
+  x.put(ARRIVED.id, [arrived])
+  x.put(
+    TRIAL.id,
+    x.trials().map(t => ({ ...t, origin: { kind: "arrived", id: "arrived" } })),
+  )
+  expect(venue().getByText("ペアリングしたホストの sub6 の頼みで、相手の利用者が始めました")).toBeTruthy()
+  expect(named()).toEqual([])
+
+  fireEvent.click(venue().getByRole("button", { name: "試験の許し…" }))
+  const rows = within(screen.getByRole("dialog", { name: "試験の許し" })).getAllByRole("listitem")
+  expect(rows.map(r => [/desk|note/.exec(r.textContent ?? "")?.[0], r.textContent?.includes("試験中")])).toEqual([
+    ["desk", true],
+    ["note", false],
+  ])
+  // 確かめをやめるとホストの並びへ、並びを閉じると試験会場へ戻る
+  fireEvent.click(within(rows[1] as HTMLElement).getByRole("button", { name: "許す…" }))
+  fireEvent.click(screen.getByRole("button", { name: "キャンセル" }))
+  fireEvent.click(within(screen.getByRole("dialog", { name: "試験の許し" })).getByRole("button", { name: "閉じる" }))
+  expect(venue().getByText("許しているホスト: 1")).toBeTruthy()
 })
