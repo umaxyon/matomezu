@@ -70,7 +70,8 @@ func (d Daemon) Compact(ctx context.Context, session string, waits CompactWaits)
 		"sessionId":      session,
 		"action":         map[string]any{"summarizeAction": struct{}{}},
 		"requestedModel": before.Model, // 添えないと、会話の今のモデルを継がない
-		"turnOptions":    struct{}{},   // 添えないと、アプリが会話に覚えている設定が消え、知らせで始まるターンに継がれない
+		// アプリの送り方と同じ形。turnOptions を添えないと、会話が覚えている設定が消える。hostFiresTurnHooks が無いと、知らせで始まるターンで stop などのフックが起きない
+		"turnOptions": map[string]any{"hostFiresTurnHooks": true},
 	}, &reply)
 	if err != nil {
 		return err
