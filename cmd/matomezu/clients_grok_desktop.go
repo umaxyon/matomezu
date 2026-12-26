@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -395,6 +396,7 @@ func (grokDesktopWatchCmd) Run() error {
 		return nil
 	}
 	d := &wakingDeliverer{out: os.Stdout, most: grokdesktop.WatchMost}
+	d.waitForConnection()
 	home, _ := os.UserHomeDir()
 	daemon := grokdesktop.UserDaemon(home)
 	compacts := newDesktopCompacts(
@@ -404,7 +406,8 @@ func (grokDesktopWatchCmd) Run() error {
 		},
 	)
 	return (&watchCmd{
-		Session: session, Hand: d, Enough: d.enough,
+		OnConnected: d.connected,
+		Session:     session, Hand: d, Enough: d.enough,
 		RefreshModes: compacts.modes, OnRefresh: compacts.handle, Relink: compacts.relink, Busy: compacts.runner.busy,
 	}).Run()
 }
@@ -506,15 +509,56 @@ func logDesktopCompact(line string) {
 	fmt.Fprintf(f, "%s %s\n", time.Now().UTC().Format(time.RFC3339), line)
 }
 
+// 見張りの出力を読むのは Grok。通常の知らせとは違い、利用者に対処を伝えてもらう。
+const desktopWatchWaiting = "matomezu: Tell the user in their language that the matomezu watch cannot connect to the daemon, so notices cannot arrive. " +
+	"Ask them to check that the daemon is running. If they use Auto-Review in WSL, ask them to add `" + grokdesktop.WatchCommand +
+	"` to Settings > Agents > Command Allowlist, stop this watch and join again in a new conversation. " +
+	"This watch is still retrying. Do not change settings or start another watch."
+
 // wakingDeliverer は、決まり文を 1 行書いて会話を起こす。most 回目には、動かし直すよう書き添える（そのあと watch を終える）
 type wakingDeliverer struct {
-	out   io.Writer
-	most  int
-	woken int
+	mu      sync.Mutex
+	waiting *time.Timer
+	out     io.Writer
+	most    int
+	woken   int
+}
+
+// 初回の接続だけを待つ。案内も Grok が出力で起きる回数に含める。
+func (d *wakingDeliverer) waitForConnection() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.waiting = time.AfterFunc(30*time.Second, func() {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		if d.waiting != nil {
+			d.waiting = nil
+			d.wake(desktopWatchWaiting)
+		}
+	})
+}
+
+func (d *wakingDeliverer) connected(context.Context, *home.Server) { d.stopWaiting() }
+
+func (d *wakingDeliverer) stopWaiting() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.waiting != nil {
+		d.waiting.Stop()
+		d.waiting = nil
+	}
 }
 
 func (d *wakingDeliverer) deliver(aiwire.WakeOut) string {
-	line := aiwire.WakeCallText
+	// 接続時の処理は別の goroutine で、最初の知らせが先に来ることもある。
+	d.stopWaiting()
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.wake(aiwire.WakeCallText)
+}
+
+// wake は mu を持って呼ぶ。
+func (d *wakingDeliverer) wake(line string) string {
 	if d.woken+1 >= d.most {
 		line += " " + watchEndsText
 	}
@@ -525,6 +569,10 @@ func (d *wakingDeliverer) deliver(aiwire.WakeOut) string {
 	return aiwire.WakeWoken
 }
 
-func (d *wakingDeliverer) enough() bool { return d.woken >= d.most }
+func (d *wakingDeliverer) enough() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.woken >= d.most
+}
 
-func (*wakingDeliverer) close() {}
+func (d *wakingDeliverer) close() { d.stopWaiting() }
