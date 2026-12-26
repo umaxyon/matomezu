@@ -418,6 +418,8 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Vacant room": "工作室空缺",
   "@matomezu/base:A note cannot be sent": "无法发送便签",
   "@matomezu/base:{action}: {reason}": "{action}：{reason}",
+  "@matomezu/base:The note is too long": "便签过长",
+  "@matomezu/base:{count} / {limit} characters · {over} over": "{count} / {limit} 字 · 超出 {over} 字",
   "@matomezu/base:Not allowed now": "当前不允许",
   "@matomezu/base:The action was refused": "操作被拒绝",
   "@matomezu/base:Add note": "添加便签",

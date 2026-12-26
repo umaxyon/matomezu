@@ -1,13 +1,11 @@
 // 鳥ツールで四角で囲んだ所の字: ビューの中で、四角に真ん中が入る字と、四角にかかる入力Form（字を書く物だけ）の値を、画面の上から下の順に集める。
 // 行が変われば改行で分ける。見えない字（visibility・opacity で隠した物、物を囲むはみ出しを切る要素・Revealable（中のスクロールなど）の外、
 // inert の中（重なった下に隠れたペインなど））は拾わない。
-// スタンドのレイヤーの中と iframe の中（別の文書）も拾わない。長さには上限がある
+// スタンドのレイヤーの中と iframe の中（別の文書）も拾わない。長さは、引用にするときに上限で切る（quoteOf）
 import { inStandLayer } from "../stand/layer"
 import { seenBoxIn } from "../stand/seen-box"
 import type { ScreenBox } from "../utils/screen-box"
-
-// 集める字の上限（字の数）
-const BOX_TEXT_MAX = 2000
+import { NOTE_QUOTE_MAX } from "./length"
 
 // 値を拾う入力Form（字を書く物だけ。password などは拾わない）
 const TEXT_INPUTS = new Set(["text", "search", "url", "email", "tel", "number"])
@@ -99,15 +97,24 @@ export function textInBox(view: Element, box: ScreenBox): string {
     else lines.push(p.text.trim())
     lastTop = p.top
   }
-  const joined = lines.filter(l => l !== "").join("\n")
-  return joined.length > BOX_TEXT_MAX ? `${joined.slice(0, BOX_TEXT_MAX)}…` : joined
+  return lines.filter(l => l !== "").join("\n")
 }
 
-// 囲んだ字 text を、伝言の本文の書き始めにする引用（字が無ければ空）
-export const quoteOf = (text: string): string =>
-  text === ""
-    ? ""
-    : `${text
-        .split("\n")
-        .map(line => `> ${line}`)
-        .join("\n")}\n\n`
+// 引用のあとに置く空の行
+const QUOTE_END = "\n\n"
+const CUT = "…"
+
+// 囲んだ字 text を、伝言の本文の書き始めにする引用（字が無ければ空）。NOTE_QUOTE_MAX を超える分は切って「…」を付ける
+export function quoteOf(text: string): string {
+  if (text === "") return ""
+  const quoted = text
+    .split("\n")
+    .map(line => `> ${line}`)
+    .join("\n")
+  if (quoted.length + QUOTE_END.length <= NOTE_QUOTE_MAX) return quoted + QUOTE_END
+  const kept = quoted
+    .slice(0, NOTE_QUOTE_MAX - CUT.length - QUOTE_END.length)
+    .replace(/[\uD800-\uDBFF]$/, "") // 2 つで 1 字の物（絵文字など）の途中
+    .replace(/\n(> ?)?$/, "") // 字の無い行
+  return kept + CUT + QUOTE_END
+}

@@ -418,6 +418,8 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Vacant room": "工作室空缺",
   "@matomezu/base:A note cannot be sent": "無法送出便利貼",
   "@matomezu/base:{action}: {reason}": "{action}：{reason}",
+  "@matomezu/base:The note is too long": "便利貼過長",
+  "@matomezu/base:{count} / {limit} characters · {over} over": "{count} / {limit} 字 · 超出 {over} 字",
   "@matomezu/base:Not allowed now": "目前不允許",
   "@matomezu/base:The action was refused": "動作遭到拒絕",
   "@matomezu/base:Add note": "新增便利貼",
