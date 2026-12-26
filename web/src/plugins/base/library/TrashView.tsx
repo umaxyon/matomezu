@@ -8,18 +8,19 @@ import { titleOf } from "../../../core/entry-titles"
 import { useMessages } from "../../../ui/i18n"
 import { Slot } from "../../../ui/Slot"
 import { useReadState } from "../../../ui/store-context"
-import { useAllowedOn } from "../../../ui/view-hooks"
+import { useAllowedOn, useSettings } from "../../../ui/view-hooks"
 import { Confirm, shownPlaces } from "../dialog-host/Confirm"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { OneLineText } from "../text/OneLineText"
+import { dateTimeText } from "../utils/shown-time"
 import { type RestorePlan, replaceBlockedOf, restorePlanOf, SAME_TITLE } from "./entries"
 import { ENTRY_PURGE, ENTRY_RESTORE, TRASH_EMPTY } from "./entry-trash"
 import { HistoryButtons } from "./HistoryButtons"
 import { useLibraryRows, useNameOf, usePageUsers, useReadNaming } from "./hooks"
 import { RowIcon } from "./icons"
 import styles from "./LibraryView.module.css"
-import { NO_TITLE, shownDateTime, type TrashRow, trashRowsOf } from "./library-rows"
+import { NO_TITLE, type TrashRow, trashRowsOf } from "./library-rows"
 import { trashRefsOf } from "./moves"
 import { type PageUseLine, pagesPurgedWith, pageUseLinesOf } from "./page-users"
 import { type RowCell, RowTable } from "./RowTable"
@@ -42,6 +43,7 @@ const TRASH_ROWS = "trash"
 
 export function TrashView({ picked, onPick }: { picked: string | undefined; onPick(id: string | undefined): void }) {
   const t = useMessages(kit)
+  const { lang } = useSettings()
   const rows = useLibraryRows(TRASH_ROWS, trashRowsOf)
   const read = useReadState()
   const run = useLibraryPerform()
@@ -134,7 +136,7 @@ export function TrashView({ picked, onPick }: { picked: string | undefined; onPi
     {
       head: t("Moved to trash"),
       width: "max-content",
-      render: row => <time className={styles.when}>{shownDateTime(row.trashed)}</time>,
+      render: row => <time className={styles.when}>{dateTimeText(row.trashed, lang)}</time>,
     },
   ]
   return (
