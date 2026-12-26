@@ -1,18 +1,12 @@
 // 線の端を散らす決まり（items/line/spread.ts）と、折れ目の一番少ない形（items/line/route.ts の fewestRoute）を、線を描く形（drawLines）で確かめる
+
 import { expect, test } from "bun:test"
 import type { Point } from "../../../../web/src/plugin-api"
 import type { PortArea } from "../../../../web/src/plugins/base"
 import { drawLines, linesBounds } from "../../../../web/src/plugins/items/line/drawn"
-import type { PlacedLine } from "../../../../web/src/plugins/items/line/placed"
 import { assignVertices } from "../../../../web/src/plugins/items/line/spread"
+import { line } from "./line"
 
-const line = (id: string, from: string, to: string, props: PlacedLine["props"] = {}): PlacedLine => ({
-  id,
-  item: "@matomezu/line:connector-line",
-  from,
-  to,
-  props,
-})
 const first = (pts: Point[]) => pts[0]!
 const last = (pts: Point[]) => pts[pts.length - 1]!
 

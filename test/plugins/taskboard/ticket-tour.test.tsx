@@ -1,6 +1,7 @@
 // 使い方のツアー「チケット」: ツアー用のチケットのスクリーンを、ツアーのスクリーン（一時スクリーン）として 1 枚開き、どのスポットも同じ 1 枚の物を指す
 // （web/src/plugins/base/tour-run/tour-screen.tsx）。終えると閉じて、始めた所に戻る。利用者のチケットスクリーンの物は指さない
-import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
+
+import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { currentScreen } from "../../../web/src/core/window"
 import { landmarkElement } from "../../../web/src/plugins/base/landmark/landmarks"
@@ -14,19 +15,9 @@ import { pluginValueOf, WINDOW_PLACE } from "../../../web/src/store/plugin-state
 import { SAMPLE_BOOKS } from "../../sample-books"
 import { renderScreen } from "../../screen"
 import { worldRows } from "../../support"
+import { setupTourWindow } from "../../tour-window"
 
-const rect = HTMLElement.prototype.getBoundingClientRect
-const media = globalThis.matchMedia
-beforeAll(() => {
-  // 動きを減らす設定にして、終えたらすぐ閉じさせる
-  globalThis.matchMedia = (query: string) =>
-    Object.defineProperty(media(query), "matches", { value: query.includes("reduced-motion") })
-  HTMLElement.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 10, 10)
-})
-afterAll(() => {
-  HTMLElement.prototype.getBoundingClientRect = rect
-  globalThis.matchMedia = media
-})
+setupTourWindow()
 afterEach(cleanup)
 
 type Store = ReturnType<typeof renderScreen>

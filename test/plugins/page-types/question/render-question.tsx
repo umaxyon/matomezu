@@ -1,0 +1,93 @@
+import { act, render } from "@testing-library/react"
+import { HOME_ID } from "../../../../web/src/core/folders"
+import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
+import { ANSWER_RECEIPT, ANSWER_SHEET } from "../../../../web/src/plugins/base"
+import { WORKROOM } from "../../../../web/src/plugins/base/participant/workroom"
+import type { QUESTION } from "../../../../web/src/plugins/page-types/question/question"
+import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../../web/src/plugins/ui"
+import { createMatomezu } from "../../../../web/src/store/create"
+import { MatomezuProvider } from "../../../../web/src/ui/store-context"
+import { WindowRoot } from "../../../../web/src/ui/WindowRoot"
+import { YARD } from "../../../backyard"
+import { testBinder, testBook, testPage } from "../../../lineup"
+import { showFirstBook, worldRows } from "../../../support"
+import { fullProject } from "../../../taskboard-fixtures"
+
+const SHEET = ANSWER_SHEET.id
+const TICKET = "@matomezu/taskboard:ticket"
+const PROJECT = "@matomezu/taskboard:project"
+export const AT = "2026-11-30T00:00:00.000Z"
+
+const room = { id: "r1", name: "sub7_desk", bird: "@matomezu/base:bird-kind-inko", createdAt: AT }
+const ticket = {
+  id: "t1",
+  project: "p1",
+  number: 324,
+  name: "クエスチョンの左上",
+  body: "",
+  lane: "todo",
+  tags: [],
+  priority: "medium",
+  volume: "none",
+  assignees: ["r1"],
+  createdAt: AT,
+  createdBy: { kind: "user" },
+  updatedAt: AT,
+}
+const project = fullProject({ id: "p1", name: "matomezu", prefix: "M-" })
+
+// worker: ブック b1 をチケット t1 のワーカーブックとして tickets-history に置く（でなければ書庫の家に置く）
+export function renderQuestion(
+  pageType: typeof QUESTION.id,
+  {
+    worker,
+    rooms,
+    receipts,
+  }: {
+    worker: boolean
+    rooms?: boolean
+    receipts?: readonly { id: string }[]
+  },
+) {
+  const page = testPage(pageType, "p1", { title: "配置", orientation: "portrait", question: "どちらに？" } as never)
+  const book = testBook("b1", "M-0324", [testBinder("q1", "クエスチョン", pageType, page)])
+
+  const sheet = {
+    id: "s1",
+    book: "b1",
+    binder: "q1",
+    pageType,
+    workroom: "r1",
+    state: "answering",
+    answers: {},
+    openedAt: AT,
+  }
+  const store = createMatomezu({ controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja", plugins: BUILTIN_UI })
+  const rows = worldRows([book])
+  const folders = worker
+    ? [
+        ...rows.folders.map(f => ((f as { id: string }).id === HOME_ID ? { ...(f as object), lineup: [] } : f)),
+        {
+          folderRole: "backyard",
+          id: YARD,
+          backyard: "@matomezu/base:tickets-history",
+          lineup: [{ kind: "book", id: "b1", workKey: { subject: TICKET, id: "t1" } }],
+        },
+      ]
+    : rows.folders
+  const records = {
+    [SHEET]: { s1: sheet },
+    ...(rooms ? { [WORKROOM.id]: { r1: room } } : {}),
+    ...(receipts ? { [ANSWER_RECEIPT.id]: Object.fromEntries(receipts.map(r => [r.id, r])) } : {}),
+    [TICKET]: { t1: ticket },
+    [PROJECT]: { p1: project },
+  }
+  act(() => store.receive({ pages: rows.pages, folders, settings: {}, records }, []))
+  showFirstBook(store)
+  const { container } = render(
+    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+      <WindowRoot />
+    </MatomezuProvider>,
+  )
+  return { store, container }
+}
