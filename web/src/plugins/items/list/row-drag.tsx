@@ -33,7 +33,7 @@ export function ghostLook(li: HTMLElement, x: number, y: number, names: readonly
 }
 
 // 行を落とす所: リスト list の行 before の前（無ければ最後）と、光らせる所（画面の座標）
-export interface Drop {
+interface Drop {
   list: string
   before?: string
   bar: { x: number; y: number; w: number }

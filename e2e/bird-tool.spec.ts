@@ -3,7 +3,7 @@ import { expect, joinedAiAuth, test } from "./fixtures"
 import { addList, addRow } from "./helpers/list"
 import { noteText, tellStand } from "./helpers/note"
 import { addBox, items, onPaper } from "./helpers/paper"
-import { picker, pickTool } from "./helpers/tool-picker"
+import { picker, pickTool, switchTool } from "./helpers/tool-picker"
 import { openFirstBook } from "./helpers/url"
 
 test("鳥ツールで箱を押すと、箱は選ばれず、そばに AI に伝えるスタンドが出る。乗せた物には枠が出て、ダブルクリックでも書き始めない。スタンドで伝言を付けられる。物の右クリックではメニューを出さない", async ({
@@ -194,4 +194,33 @@ test("四角で囲むとき、リストの行の並びのスクロールで隠�
   const shown = tops.filter(([t, b]) => (t ?? 0) >= r.y - 1 && (b ?? 0) <= bottom).length
   expect(shown).toBeGreaterThan(0)
   expect(read.annotations[0]?.anchors.length).toBe(shown)
+})
+
+test("書いている間に、選んだ箱がほかの窓で消えると、スタンドは理由を出して残り、Esc で閉じられる", async ({
+  page,
+  context,
+}) => {
+  await joinedAiAuth()
+  await openFirstBook(page)
+  await addBox(page, 200, 150, "一")
+  const box = items(page).filter({ hasText: "一" })
+  await switchTool(page, "@matomezu/base:bird")
+  const b = (await box.boundingBox())!
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2)
+  await noteText(tellStand(page)).fill("ここを見て")
+
+  const other = await context.newPage()
+  await openFirstBook(other)
+  const there = items(other).filter({ hasText: "一" })
+  const o = (await there.boundingBox())!
+  await other.mouse.click(o.x + 6, o.y + 6)
+  await expect(there).toHaveAttribute("data-selected", "true")
+  await other.keyboard.press("Delete")
+
+  await expect(box).toHaveCount(0)
+  await expect(tellStand(page).getByRole("status")).toHaveText("選んだ物が消えました鳥ツールで選び直してください")
+  await expect(noteText(tellStand(page))).toHaveValue("ここを見て")
+  await expect(tellStand(page).getByRole("button", { name: "伝言", exact: true })).toBeDisabled()
+  await noteText(tellStand(page)).press("Escape")
+  await expect(tellStand(page)).toHaveCount(0)
 })

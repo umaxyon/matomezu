@@ -7,15 +7,15 @@
 // 行を押してドラッグを始めると、ダブルクリックがリストの方へ届いてしまうため）。
 // 行を押して少し動かすと行のドラッグになり（押しただけ・ダブルクリック・チェックは行のドラッグにならない）、行のカードの写しがポインタに付いてきて、
 // 落とす所の行と行の間に線が出る。チェック済みの行を寄せて見せているリストでは、チェック済みの行は動かせない。リストの行の並びの上か下の端へ寄せると、その向きへスクロールする（edge-scroll.tsx）。つかんだ行は元の所では隠し（場所は空けたまま）、同じリストのほかの行を薄くする（アイテムのドラッグと同じ見せ方）。
-// 写し（ゴースト）はゴーストエリアに描くので、行の所のテーマと色の変数を写し取って当てる。
+// ドラッグは base の usePointerDrag（Escape で取り消す）。写し（ゴースト）はゴーストエリアに描くので、行の所のテーマと色の変数を写し取って当てる。
 // 離すと、同じページのリスト（自分のリストも）のその位置へ動かす（list-move-row）。落とす所はポインタの下のリストの行の並びで決め、見せる順のとおりの位置にする。
 // ドラッグの途中の行と、光る所はビューに持つ（画面の上に重ねて描く。紙は拡大縮小されているので、紙の外のゴーストエリアに描く）。
-// 行の下の端をつかんでドラッグすると、その行の高さを 1 行刻みで変える（離したときに list-stretch-row。ドラッグの途中の動いた量だけはビューに持つ）。
+// 行の下の端をつかんでドラッグすると、その行の高さを 1 行刻みで変える（離したときに list-stretch-row。Escape で取り消す）。
 // リストのテーマと色はリストのテーマキー（list-*）で描き、行はリストに従う。
 // チェックリストでは、チェック済みの行を薄く描き（checkedGray）、先頭か最後に寄せて見せる（checkedOrder。見せる順と動かせる行は rows.ts）。
 // 行は台紙の上の 1 枚ずつのカードで、カードの地・角・影・折り返しはテーマが決める（付箋紙のテーマでは付箋）。色はリストの台紙と見出しに塗る（paint.ts）
 
-import { type CSSProperties, type PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { type CSSProperties, type PointerEvent, useCallback, useEffect, useMemo, useReducer, useRef } from "react"
 import { type ItemProps, NO_STAGE } from "../../../plugin-api"
 import {
   type ItemViewProps,
@@ -28,13 +28,17 @@ import {
   useReadStageView,
   useStagePick,
 } from "../../../plugin-api/ui"
-import { DRAG_START, resolveTokens, toPaperDelta } from "../../base"
+import { resolveTokens, toPaperDelta } from "../../base"
 import {
   additivePressed,
   GhostArea,
+  NO_DRAG_EDGE,
   NO_THEME,
+  NOT_DRAGGING,
   OneLineText,
+  type PointerDrag,
   useAnchorRef,
+  usePointerDrag,
   useRevealable,
   useThemeVars,
 } from "../../base/ui"
@@ -46,7 +50,7 @@ import { LIST, LIST_ROWS_SCOPE, type ListRow, ROW_CONTEXT } from "./list"
 import { listPaintVars } from "./paint"
 import { Ghost, RowFace } from "./RowFace"
 import { rowScroll } from "./reveal"
-import { BAR_HALF, type Drop, dropAt, type GhostLook, ghostLook } from "./row-drag"
+import { BAR_HALF, dropAt, type GhostLook, ghostLook } from "./row-drag"
 import { canCarry, rowPress, shownOrder } from "./rows"
 import { linesFor, listLayout, rowHeight } from "./size"
 
@@ -55,21 +59,10 @@ const LOOK_TOKENS = LIST.tokens
 
 const inside = { onPointerDown: (e: { stopPropagation(): void }) => e.stopPropagation() }
 
-// 行のドラッグ: 押した行と位置、動かし始めたか、写しの見た目
-interface Carry {
-  pointer: number
-  row: ListRow
-  start: { x: number; y: number }
-  moving: boolean
-  look?: GhostLook
-}
-
-// 行の高さを変えているドラッグ: つかんだ行と、その高さ（紙の上）、押したときのポインタの位置
-interface Stretch {
-  pointer: number
-  row: string
+// 行の高さを変えるドラッグの始まり: つかんだ行の高さ（紙の上）、押したときのポインタの位置
+interface StretchStart {
   height: number
-  start: number
+  y: number
 }
 
 export function ListView({
@@ -116,21 +109,30 @@ export function ListView({
     if (any === undefined) return []
     return Object.keys(themeVars(resolveTokens(catalog, any, LOOK_TOKENS))).filter(k => k.startsWith("--"))
   }, [catalog])
-  const carry = useRef<Carry | null>(null)
-  const [carried, setCarried] = useState<{ x: number; y: number; drop: Drop | null } | null>(null)
-  const edge = useRef(listEdgeScroller()).current
-  useEffect(() => () => edge.stop(), [edge])
-  const endCarry = (drop: boolean) => {
-    const c = carry.current
-    carry.current = null
-    edge.stop()
-    const target = carried?.drop
-    setCarried(null)
-    if (!drop || !c?.moving || !target || target.before === c.row.id) return
-    moveRow.run({ list: id, row: c.row.id, to: target.list, ...(target.before ? { before: target.before } : {}) })
+  const ghost = useRef<GhostLook | null>(null) // つかんだ行の写しの見た目
+  // ポインタの所で行を落とす所（行がもう無ければ null）
+  const dropOf = (d: PointerDrag<string>) => {
+    const row = rows.find(r => r.id === d.key)
+    return row ? dropAt(d.x, d.y, row.id, row.props.checked === true) : null
   }
-  const carrying = (row: ListRow) => ({
-    onPointerDown: (e: PointerEvent<HTMLLIElement>) => {
+  const { drag, handlers } = usePointerDrag<string>(d => {
+    const drop = dropOf(d)
+    if (!drop || drop.before === d.key) return
+    moveRow.run({ list: id, row: d.key, to: drop.list, ...(drop.before ? { before: drop.before } : {}) })
+  }, NO_DRAG_EDGE)
+  const carriedRow = drag === NOT_DRAGGING ? undefined : rows.find(r => r.id === drag.key)
+  const drop = drag === NOT_DRAGGING ? null : dropOf(drag)
+  // ドラッグの間、ポインタの下のリストを端でスクロールする。スクロールするたびに描き直して、落とす所を測り直す
+  const [, measureAgain] = useReducer((n: number) => n + 1, 0)
+  const edge = useRef(listEdgeScroller()).current
+  useEffect(() => {
+    if (drag === NOT_DRAGGING) edge.stop()
+    else edge.follow(drag.x, drag.y, measureAgain)
+  }, [edge, drag])
+  useEffect(() => () => edge.stop(), [edge])
+  const carrying = (row: ListRow) => {
+    const grab = handlers(row.id)
+    const onPointerDown = (e: PointerEvent<HTMLLIElement>) => {
       // 紙をずらす道具（ハンドなど）の間は行を運ばず、押したことを紙へ渡す（紙をずらす）
       if (e.button !== 0 || pans) return
       // 選び方は rows.ts の rowPress。ほかの物を選んでいて足す押しなら、リストを押したことにして紙へ渡す（行はリストに置き換わる）
@@ -147,32 +149,11 @@ export function ListView({
       select(next)
       if (additive) return
       if (!moveRow.enabled || !canCarry({ props }, row)) return
-      carry.current = {
-        pointer: e.pointerId,
-        row,
-        start: { x: e.clientX, y: e.clientY },
-        moving: false,
-      }
-    },
-    onPointerMove: (e: PointerEvent<HTMLLIElement>) => {
-      const c = carry.current
-      if (c?.pointer !== e.pointerId) return
-      if (!c.moving) {
-        if (Math.hypot(e.clientX - c.start.x, e.clientY - c.start.y) < DRAG_START) return
-        c.moving = true
-        c.look = ghostLook(e.currentTarget, c.start.x, c.start.y, ghostNames, zoom)
-        e.currentTarget.setPointerCapture(e.pointerId)
-      }
-      const { clientX: x, clientY: y } = e
-      const follow = () => setCarried({ x, y, drop: dropAt(x, y, c.row.id, c.row.props.checked === true) })
-      follow()
-      edge.follow(x, y, follow)
-    },
-    onPointerUp: (e: PointerEvent<HTMLLIElement>) => {
-      if (carry.current?.pointer === e.pointerId) endCarry(true)
-    },
-    onPointerCancel: () => endCarry(false),
-  })
+      ghost.current = ghostLook(e.currentTarget, e.clientX, e.clientY, ghostNames, zoom)
+      grab.onPointerDown(e)
+    }
+    return { ...grab, onPointerDown }
+  }
   const { select } = useActions()
   // ステージからは、選んでいる自分の行・紙をずらす道具の間か・倍率だけを読む（ほかの物の選択が変わっても描き直さない）。押したときの選び方は、そのときの選択で決める
   const picked = useStagePick(at => ({
@@ -184,41 +165,35 @@ export function ListView({
   const selection = picked.own
   // 紙をずらす道具（ハンドなど）の間は、行を運ぶことも行の高さを変えることも、ダブルクリックで行の編集を開くこともしない（つまみも出さない）
   const pans = picked.pans
-  const stretch = useRef<Stretch | null>(null)
-  const [moved, setMoved] = useState(0) // 行の高さを変えているドラッグの、画面の上で動いた量
+  const stretchStart = useRef<StretchStart | null>(null)
+  const stretch = usePointerDrag<string>(d => {
+    const start = stretchStart.current
+    if (start && d.y !== start.y)
+      stretchRow.run({ list: id, row: d.key, height: start.height, by: { x: 0, y: d.y - start.y } })
+  }, NO_DRAG_EDGE)
   const layout = listLayout(rows, size.w, props.checklist)
   // 高さを変えている途中の行は、一番近い行数の高さで描く
   const heightOf = (row: string, height: number) => {
-    const st = stretch.current
+    const start = stretchStart.current
+    const d = stretch.drag
     const paperZoom = picked.zoom
-    if (!st || st.row !== row || typeof paperZoom !== "number") return height
-    return rowHeight(linesFor(st.height + toPaperDelta({ zoom: paperZoom }, { x: 0, y: moved }).y))
+    if (!start || d === NOT_DRAGGING || d.key !== row || typeof paperZoom !== "number") return height
+    return rowHeight(linesFor(start.height + toPaperDelta({ zoom: paperZoom }, { x: 0, y: d.y - start.y }).y))
   }
-  const grip = (row: string, height: number) => ({
-    onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
-      if (e.button !== 0) return
-      e.stopPropagation()
-      e.currentTarget.setPointerCapture(e.pointerId)
-      stretch.current = { pointer: e.pointerId, row, height, start: e.clientY }
-      select([row])
-    },
-    onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
-      const st = stretch.current
-      if (st?.pointer === e.pointerId) setMoved(e.clientY - st.start)
-    },
-    onPointerUp: (e: PointerEvent<HTMLDivElement>) => {
-      const st = stretch.current
-      if (st?.pointer !== e.pointerId) return
-      stretch.current = null
-      setMoved(0)
-      if (moved !== 0) stretchRow.run({ list: id, row, height: st.height, by: { x: 0, y: moved } })
-    },
-    onPointerCancel: () => {
-      stretch.current = null
-      setMoved(0)
-    },
-    onDoubleClick: (e: { stopPropagation(): void }) => e.stopPropagation(),
-  })
+  const grip = (row: string, height: number) => {
+    const grab = stretch.handlers(row)
+    return {
+      ...grab,
+      onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
+        if (e.button !== 0) return
+        e.stopPropagation()
+        stretchStart.current = { height, y: e.clientY }
+        select([row])
+        grab.onPointerDown(e)
+      },
+      onDoubleClick: (e: { stopPropagation(): void }) => e.stopPropagation(),
+    }
+  }
   return (
     <div className={styles.frame} style={vars} data-theme={theme} data-list-frame>
       <div
@@ -239,7 +214,7 @@ export function ListView({
             className={styles.items}
             data-list-rows={id}
             data-gather={props.checklist ? props.checkedOrder : "none"}
-            data-carrying={carried !== null}
+            data-carrying={carriedRow !== undefined}
             data-key-scope={LIST_ROWS_SCOPE}
             tabIndex={-1}
             aria-label={t("Rows of {name}", { name: props.caption })}
@@ -257,7 +232,7 @@ export function ListView({
                   data-selected={selection.includes(row.id)}
                   data-order={i}
                   data-done={props.checklist && props.checkedGray && row.props.checked === true}
-                  data-carried={carried !== null && carry.current?.row.id === row.id}
+                  data-carried={carriedRow === row}
                   {...carrying(row)}
                   style={{ height: heightOf(row.id, look?.height ?? 0) }}
                   onDoubleClick={e => {
@@ -301,22 +276,22 @@ export function ListView({
           )}
         </div>
       </div>
-      {carried && carry.current?.look && (
+      {drag !== NOT_DRAGGING && carriedRow && ghost.current && (
         <GhostArea>
           <Ghost
-            row={carry.current.row}
-            look={carry.current.look}
-            x={carried.x}
-            y={carried.y}
+            row={carriedRow}
+            look={ghost.current}
+            x={drag.x}
+            y={drag.y}
             checklist={props.checklist}
-            lines={layout[rows.indexOf(carry.current.row)]}
-            done={props.checklist && props.checkedGray && carry.current.row.props.checked === true}
+            lines={layout[rows.indexOf(carriedRow)]}
+            done={props.checklist && props.checkedGray && carriedRow.props.checked === true}
           />
-          {carried.drop && (
+          {drop && (
             <div
               className={styles.dropBar}
               data-drop-bar
-              style={{ left: carried.drop.bar.x, top: carried.drop.bar.y - BAR_HALF, width: carried.drop.bar.w }}
+              style={{ left: drop.bar.x, top: drop.bar.y - BAR_HALF, width: drop.bar.w }}
             />
           )}
         </GhostArea>
