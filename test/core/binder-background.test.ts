@@ -1,9 +1,10 @@
 // バインダ背景（バインダ背景を持つタイプのバインダが、並びの外に持つ同じタイプのページ 1 枚）: 足す・紙をそろえる・直せる・離れない・写すと id を振り直す
+
 import { expect, test } from "bun:test"
 import { AI, USER } from "../../web/src/core/actor"
 import { binderBackgroundDeclined } from "../../web/src/core/binder-background"
 import { binderHolds, findActionPage, findPage, NO_PAGE } from "../../web/src/core/book"
-import { HOME_ID, type Library } from "../../web/src/core/folders"
+import { HOME_ID } from "../../web/src/core/folders"
 import { bookOf } from "../../web/src/core/folders-books"
 import { withChanges } from "../../web/src/core/folders-changes"
 import { performIn, type World } from "../../web/src/core/perform-world"
@@ -11,6 +12,7 @@ import type { AnyPage, BinderEntry, Book } from "../../web/src/core/schema/book"
 import { editedPageId } from "../../web/src/core/stage"
 import { SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { CORE_CATALOG, libraryWith, sequence } from "../support"
+import { worldOf } from "../world"
 
 const base = (id: string) => `@matomezu/base:${id}`
 const slide = (id: string) => testPage(SLIDE, id, { title: id }) as AnyPage
@@ -24,7 +26,6 @@ const ctx = () =>
     today: "2026-01-01",
     actor: USER,
   }) as unknown as Parameters<typeof performIn>[4]
-const worldOf = (library: Library): World => ({ ...library, settings: {}, annotations: {}, records: {}, counters: {} })
 // ブック b1 に、スライドのバインダ f1（中は s1・s2、バインダ背景は f1-bg）を置いた状態
 const world = () =>
   worldOf(libraryWith([testBook("b1", "B", [testBinder("f1", "束", SLIDE, slide("s1"), slide("s2"))])]))

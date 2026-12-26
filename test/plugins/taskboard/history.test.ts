@@ -2,54 +2,26 @@
 
 import { expect, test } from "bun:test"
 import { type Actor, USER } from "../../../web/src/core/actor"
-import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
-import { withCounters, withRecords } from "../../../web/src/core/records"
-import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { withRecords } from "../../../web/src/core/records"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket"
 import { HISTORY, type HistoryRecord, rowWorkrooms } from "../../../web/src/plugins/taskboard/ticket-history"
-import { CORE_CATALOG, newStore, unmarked } from "../../support"
+import { unmarked } from "../../support"
+import { boardStore, type Done } from "./board-store"
+import { boardActions } from "./board-world"
 
 const LOG = "ticket-body-updated"
 const A = (id: string) => `@matomezu/taskboard:${id}`
 const PROJECT = "@matomezu/taskboard:project"
-type Done = {
-  ok: boolean
-  reason?: string
-  result?: Record<string, unknown>
-  records?: readonly { record: Record<string, unknown> }[]
-}
 type On = { record: string }
 
 function ready() {
-  const store = newStore()
-  const user = (action: string, args: unknown, on?: On) =>
-    (store.actions.perform as unknown as (id: string, a: unknown, o?: On) => Done)(action, args, on)
+  const { store, perform: user, run: as } = boardStore("2026-11-12")
   const room = (name: string) =>
     (
       user("@matomezu/base:workroom-add", { name, bird: "@matomezu/base:bird-kind-inko" }) as Done & {
         result: { workroom: string }
       }
     ).result.workroom
-  const as = (actor: Actor, action: string, args: unknown, on?: On) => {
-    const s = store.state.getState()
-    const world = {
-      pages: {},
-      folders: {},
-      settings: s.settings,
-      annotations: {},
-      records: s.records,
-      counters: s.counters,
-    }
-    return performIn(world, A(action), args, on, {
-      catalog: CORE_CATALOG,
-      controlCenter: BUILTIN_CONTROL_CENTER as never,
-      lang: "ja",
-      newId: () => `n${Math.random()}`,
-      now: "2026-11-12T00:00:00.000Z",
-      today: "2026-11-12",
-      actor,
-    }) as unknown as Done
-  }
   const table = (kind: string) => Object.values(store.state.getState().records[kind] ?? {}) as Record<string, unknown>[]
   user(A("project-add"), { name: "P" })
   const project = (table(PROJECT)[0] as { id: string }).id
@@ -112,28 +84,13 @@ const unmarkedPayloads = (done: object) => ({
 // チケットの完了（ticket-complete）: レーン・担当・チケット履歴が 1 回で、全部そろって変わる。
 // store は利用者だけが行うので、AI としても行うここだけは、状態を自分で持って結果を当てていく
 function completing() {
-  let w: World = { pages: {}, folders: {}, settings: {}, annotations: {}, records: {}, counters: {} }
-  let n = 0
+  const { run, world } = boardActions("2026-11-12", "ja")
   const act = (actor: Actor, action: string, args: unknown, on?: On) => {
-    const done = performIn(w, action.includes(":") ? action : A(action), args, on, {
-      catalog: CORE_CATALOG,
-      controlCenter: BUILTIN_CONTROL_CENTER as never,
-      lang: "ja",
-      newId: () => `n${++n}`,
-      now: "2026-11-12T00:00:00.000Z",
-      today: "2026-11-12",
-      actor,
-    }) as PerformedIn
-    if (done.ok)
-      w = {
-        ...w,
-        ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
-        counters: withCounters(w.counters, done.counters),
-      }
+    const done = run(actor, action, args, on)
     return done as unknown as Done
   }
   const user = (action: string, args: unknown, on?: On) => act(USER, action, args, on)
-  const table = (kind: string) => Object.values(w.records[kind] ?? {}) as Record<string, unknown>[]
+  const table = (kind: string) => Object.values(world().records[kind] ?? {}) as Record<string, unknown>[]
   const room = (name: string) =>
     (
       user("@matomezu/base:workroom-add", { name, bird: "@matomezu/base:bird-kind-inko" }) as Done & {
@@ -148,7 +105,7 @@ function completing() {
       lanes: { kind: string; id?: string; name?: string; prompt?: string }[]
     }
   const project = projectRecord().id
-  w.records = withRecords(w.records, [
+  world().records = withRecords(world().records, [
     { subject: "@matomezu/workflow:workflow", id: project, record: { id: project, git: "none", off: [], prompts: [] } },
   ])
   const ticket = (user("ticket-add", { project, name: "t", lane: "unsorted" }) as Done & { result: { ticket: string } })

@@ -2,14 +2,7 @@
 // 行 id から実の id へ直し、古い行 id（作業机が無くなった・作業が変わった・ブックがまだ無い）は残っている一番近い上の行へ戻す
 
 import { expect, test } from "bun:test"
-import {
-  backyardIdOf,
-  type Folder,
-  HOME_ID,
-  type HomeFolder,
-  type Library,
-  type PlainFolder,
-} from "../../../web/src/core/folders"
+import { type Folder, HOME_ID, type HomeFolder, type Library, type PlainFolder } from "../../../web/src/core/folders"
 import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
 import { draggable, droppable } from "../../../web/src/plugins/base/library/drop"
 import { rowsIn } from "../../../web/src/plugins/base/library/library-rows"
@@ -31,10 +24,10 @@ import {
 } from "../../../web/src/plugins/base/library/tree"
 import { deskBookRowId, deskEntryRowId, deskRowId, realOf } from "../../../web/src/plugins/base/library/workdesk-rows"
 import type { Workdesk } from "../../../web/src/plugins/base/participant/workdesks"
+import { YARD } from "../../backyard"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
 import { CORE_CATALOG, NAMING, worldTablesOf } from "../../support"
 
-const YARD = backyardIdOf(TICKETS_HISTORY.id)
 // 書庫ホーム > ワークルームのフォルダ wr。バックヤードにワーカーブック wb（p1・バインダ n1（s1））と wc（p3）
 const wb = testBook("wb", "M-0133", [drawingPage("p1"), testBinder("n1", "束", SLIDE, testPage(SLIDE, "s1"))])
 const wc = testBook("wc", "M-0126", [drawingPage("p3")])

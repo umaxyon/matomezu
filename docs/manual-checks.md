@@ -193,7 +193,7 @@ Auto の形を基本にし、全部を許す形（Claude Code の bypassPermissi
 | Codex | ~/.codex/config.toml の最上段に `approvals_reviewer = "auto_review"` | `matomezu plugin install codex` の問いに y | ~/.codex/rules/default.rules に `prefix_rule(pattern=["git", ["add", "commit"]], decision="allow")` |
 | Antigravity | デスクトップ版は Settings > Permissions の Auto、CLI は既定の auto | `matomezu plugin install antigravity` の問いに y | 許可に `command(git add)`・`command(git commit)`。CLI は ~/.gemini/antigravity-cli/settings.json の `permissions.allow` |
 | opencode | 初めの設定のまま（全部許す） | 同左 | 同左 |
-| Grok Build のデスクトップ版 | Settings > Agents の Run Mode を Auto-Review（初めの設定のまま） | 通知を受けるには Command Allowlist に `matomezu grok desktop watch` を追加し、新しい会話で参加する。実行確認を減らしたい場合は MCP Allowlist に、送信だけなら `plugin-matomezu-matomezu-app:send_message`、記録の更新を含む全ツールなら `plugin-matomezu-matomezu-app:*` を追加する。確認が続く場合は同じ範囲で先頭の `plugin-matomezu-` を外して試す。既に `permissions.json` で管理している項目は該当する配列（terminalAllowlist・mcpAllowlist）に追記する。新たに配列を作ると、同じ種類の画面設定が無効になる。 | 試していない |
+| Grok Build のデスクトップ版 | Settings > Agents の Run Mode を Auto-Review（初めの設定のまま） | 通知を受けるには Command Allowlist に `matomezu grok desktop watch` を追加し、新しい会話で参加する。実行確認を減らしたい場合は MCP Allowlist に、送信だけなら `plugin-matomezu-matomezu-app:send_message`、記録の更新を含む全ツールなら `plugin-matomezu-matomezu-app:*` を追加する。確認が続く場合は同じ範囲で先頭の `plugin-matomezu-` を外して試す。既に `permissions.json` で管理している項目は該当する配列（terminalAllowlist・mcpAllowlist）に追記する。新たに配列を作ると、同じ種類の画面設定が無効になる。 設定の変更や Grok Build の更新が反映されないときは、アプリを終了して開き直し、参加中の会話ごとに一度話しかける（matomezu の watch などの裏のコマンドが動いている間は反映されない。Windows の 3.36.4 の記録で確かめた。M-0945、2026-12-27） | 試していない |
 
 push・switch・fetch は、次の事を伝えたうえで利用者の判断にゆだねる:
 
