@@ -112,13 +112,14 @@ test("ドラッグ枠と Ctrl+クリック（Mac は Command）で複数を選�
   await page.mouse.click(only.x, only.y)
   await expect(page.locator("[data-group-edge]")).toHaveCount(0)
   await expect(page.locator("[data-grip]")).toHaveCount(8)
-  // Ctrl+クリック（Mac は Command）で足す・外す。Shift+クリックは足さない
+  // Shift+クリックでも、Ctrl+クリック（Mac は Command）でも、足す・外す
   const third = await at(page, 850, 300)
   await page.keyboard.down("Shift")
   await page.mouse.click(third.x, third.y)
+  await expect(page.locator("[data-group-edge]")).toHaveCount(4)
+  await page.mouse.click(third.x, third.y)
   await page.keyboard.up("Shift")
-  await expect(page.locator("[data-group-edge]")).toHaveCount(0) // Shift では足さず、押した物だけを選ぶ
-  await page.mouse.click(only.x, only.y)
+  await expect(page.locator("[data-group-edge]")).toHaveCount(0)
   await page.keyboard.down("ControlOrMeta")
   await page.mouse.click(third.x, third.y)
   await page.keyboard.up("ControlOrMeta")
