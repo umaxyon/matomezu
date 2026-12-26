@@ -66,8 +66,15 @@ func ParseDatabase(s, internal string) (Database, error) {
 
 var windowsDrive = regexp.MustCompile(`^/[A-Za-z]:/`)
 
-// MaskDatabase は、接続文字列 s のパスワードを伏せた物（ログ・誤り・画面に出すとき）
+// MaskDatabase は、接続文字列 s のパスワード（利用者情報・password・クライアントの鍵の sslpassword）を伏せた物（ログ・誤り・画面に出すとき）。
+// pgx は # を値の一部として、/ より前の @ までの ? を利用者情報として読むので、url.Parse がそこで分けないように書き換えてから読む
 func MaskDatabase(s string) string {
+	s = strings.ReplaceAll(s, "#", "%23")
+	if scheme, rest, ok := strings.Cut(s, "://"); ok {
+		if i := strings.IndexAny(rest, "@/"); i >= 0 && rest[i] == '@' {
+			s = scheme + "://" + strings.ReplaceAll(rest[:i], "?", "%3F") + rest[i:]
+		}
+	}
 	u, err := url.Parse(s)
 	if err != nil {
 		return "(a connection string that cannot be read)"
@@ -77,12 +84,21 @@ func MaskDatabase(s string) string {
 			u.User = url.UserPassword(u.User.Username(), "****")
 		}
 	}
-	q := u.Query()
-	if q.Has("password") {
-		q.Set("password", "****")
-		u.RawQuery = q.Encode()
-	}
+	u.RawQuery = maskQuery(u.RawQuery)
 	return strings.Replace(u.String(), "%2A%2A%2A%2A", "****", -1)
+}
+
+// maskQuery は、クエリ q のパスワードの値を伏せた物。url.ParseQuery は ; や壊れた % のある組を捨てるが、pgx は読むので、& で分けて見る
+func maskQuery(q string) string {
+	pairs := strings.Split(q, "&")
+	for i, pair := range pairs {
+		key, _, _ := strings.Cut(pair, "=")
+		name, err := url.PathUnescape(strings.TrimSpace(key))
+		if err == nil && (name == "password" || name == "sslpassword") {
+			pairs[i] = key + "=****"
+		}
+	}
+	return strings.Join(pairs, "&")
 }
 
 // Shown は、画面に見せる接続文字列（SQLite は sqlite:// と絶対パス、PostgreSQL はパスワードを伏せた物）
