@@ -219,7 +219,7 @@ async function dragHead(page: Page, x: number, y: number) {
   await page.mouse.move(x, y, { steps: 5 })
 }
 
-test("検索ダイアログを動かしている間に Escape を押すと、閉じずに元の所へ戻る。もう一度押すと閉じる", async ({
+test("検索ダイアログを動かしている間に Escape を押すと、閉じずに元の所へ戻る。入力Formに戻って押すと閉じる", async ({
   page,
 }) => {
   await markdownBook(page, "猫")
@@ -241,6 +241,7 @@ test("検索ダイアログを動かしている間に Escape を押すと、閉
   await page.keyboard.press("Escape")
   await expect.poll(() => dialog(page).boundingBox()).toEqual(moved)
   await page.mouse.up()
+  await dialog(page).getByLabel("探す", { exact: true }).click()
   await page.keyboard.press("Escape")
   await expect(dialog(page)).toBeHidden()
 })
