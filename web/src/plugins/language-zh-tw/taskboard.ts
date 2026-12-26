@@ -133,6 +133,7 @@ export const ZH_TW_TASKBOARD = {
   "@matomezu/taskboard:Latest": "最新",
   "@matomezu/taskboard:None": "無",
   "@matomezu/taskboard:current work": "目前的工作",
+  "@matomezu/taskboard:switch current ticket": "切換目前的工單",
   "@matomezu/taskboard:start ticket": "開始工單",
   "@matomezu/taskboard:leave ticket": "離開工單",
   "@matomezu/taskboard:Add ticket by AI": "新增工單",

@@ -50,7 +50,7 @@ func stamped(actions []engine.BulkAction, now time.Time) []engine.BulkAction {
 	return out
 }
 
-// Expire は、時点 now で期限の過ぎたアノテーションを消して知らせる
+// Expire は、時点 now で期限の過ぎたアノテーションを消して知らせる（読めない物のフォルダの中のページ・ブック・バインダのアノテーションも）
 func (h *Hub) Expire(now time.Time) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
