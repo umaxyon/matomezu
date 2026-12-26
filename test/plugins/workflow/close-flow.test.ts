@@ -133,6 +133,28 @@ test("画面、処理、文書の証拠の欠落を断り、抜粋は実際に�
   expect(JSON.stringify(x.now().pages)).toContain("抜粋です")
 })
 
+test("納品の確認の文が id だけなら、文で書く事と detail の使い方を添えて断る。文に id が混じるのは通る（M-0973）", () => {
+  const x = setup()
+  x.ticket()
+  const short = "0a1b2c3d"
+  const full = "0a1b2c3d-1111-4222-8333-444455556666"
+  for (const ids of [short, full, ` ${full}\n`, `\`${short}\``, `${short}、${full}`, `- ${full}\n- ${short}`])
+    for (const evidence of [
+      { kind: "process", checked: ids, result: "通った" },
+      { kind: "process", checked: "試した", result: ids },
+      { kind: "document", excerpt: ids },
+    ]) {
+      const refused = JSON.stringify(review(x, evidence))
+      expect(refused).toContain("write it in words")
+      expect(refused).toContain("detail")
+    }
+  for (const text of [`${short} を直した`, `報告は ${full}`, "12 件", "cafe", "1通", `commit ${short}`]) {
+    const y = setup()
+    y.ticket()
+    expect(review(y, { kind: "process", checked: text, result: "通った" })).toMatchObject({ ok: true })
+  }
+})
+
 test("Git なしは結果をクローズリクエストで確認し、申告の守りを切れば省略できる", () => {
   const y = setup()
   y.save({ kind: "guard", guard: "reportChecks", on: false })
