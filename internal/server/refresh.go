@@ -109,6 +109,7 @@ func (h *Hub) lendRefreshLocked(id, session, clearIn string) (refreshDue, error)
 		return refreshDue{}, err
 	}
 	delete(h.refreshReady, id)
+	delete(h.clearedInPlace, id)
 	if due.Mode == aiwire.RefreshClear {
 		h.rememberLent(due.Text)
 	}
@@ -146,6 +147,7 @@ func (l refreshLent) lent() bool { return l.Mode != "" }
 // その参加者の会話は空になったと見て消す（クリアしたあとの会話は新しいセッションなので、文で参加者を引く。文はワークルームの名前を持つので、
 // ほかの参加者の物と重ならない（1 つのワークルームに参加者は 1 人））。同じ会話にその文が打たれたら空にならなかったので、残して、そのターンの終わりに TurnEndDue が伝える。
 // ただし、同じ会話のまま空にすると名乗った部品に渡した物なら、その文が空になった会話の最初の文なので、済んだと見て、参加を伝える文を渡し直す
+// （空にならずにその文が打たれたら、部品があとから失敗を報告し、AckWatchRefresh が伝える）
 func (h *Hub) RefreshStarted(session, prompt string) error {
 	prompt = strings.TrimSpace(prompt)
 	if prompt == "" {
@@ -164,6 +166,10 @@ func (h *Hub) RefreshStarted(session, prompt string) error {
 			}
 			h.forgetTalkLocked(id, &n, noContextUse)
 			h.tellAgainLocked(id, &n)
+			if h.clearedInPlace == nil {
+				h.clearedInPlace = map[string]string{}
+			}
+			h.clearedInPlace[id] = session
 		}
 		n.RefreshLent = refreshLent{}
 		h.participantNotes[id] = n
@@ -333,9 +339,7 @@ func (h *Hub) rollbackWatchRefresh(session, mode, text string) {
 		if n.RefreshLent.Session != session || n.RefreshLent.Mode != mode || n.RefreshLent.Text != text || n.RefreshDue.Mode != "" {
 			continue
 		}
-		n.RefreshDue = refreshDue{Mode: mode, Text: text}
-		n.RefreshLent = refreshLent{}
-		h.participantNotes[id] = n
+		h.dueAgainLocked(id)
 		if h.refreshReady == nil {
 			h.refreshReady = map[string]bool{}
 		}
@@ -347,7 +351,26 @@ func (h *Hub) rollbackWatchRefresh(session, mode, text string) {
 	}
 }
 
-// AckWatchRefresh は、watch 側のリフレッシュがうまくいかなかった報告（result）を受け、RefreshLent を消して元の会話へその知らせを 1 度だけ積む
+// dueAgainLocked は、参加者 id の渡したリフレッシュリクエスト（RefreshLent）を、渡す前（RefreshDue）に戻す。
+// 渡したあとに新しい頼みが来ていれば、そちらを残す（h.mu を持って呼ぶ。置き場所には呼んだ側が書く）
+func (h *Hub) dueAgainLocked(id string) {
+	n := h.participantNotes[id]
+	if n.RefreshDue.Mode == "" {
+		n.RefreshDue = refreshDue{Mode: n.RefreshLent.Mode, Text: n.RefreshLent.Text}
+	}
+	n.RefreshLent = refreshLent{}
+	h.participantNotes[id] = n
+}
+
+// tellRefreshFailedLocked は、参加者 id の会話に、watch 側のリフレッシュがうまくいかなかった知らせ text を積む（h.mu を持って呼ぶ）
+func (h *Hub) tellRefreshFailedLocked(id, text string) {
+	h.enqueueWake(wakeItem{participant: id, kind: wakeRefreshFailed, line: text})
+	h.signalWakes(id)
+}
+
+// AckWatchRefresh は、watch 側のリフレッシュがうまくいかなかった報告（result）を受け、RefreshLent を消して元の会話へその知らせを 1 度だけ積む。
+// 同じ会話のまま空になったと先に見た会話のクリア（clearedInPlace）の失敗も、同じに伝える。
+// ほかの文が先に来たのでやめた（RefreshOvertaken）なら、伝えずに頼みを戻し、そのターンの終わりにもう一度渡す
 func (h *Hub) AckWatchRefresh(session, mode, result string) error {
 	if session == "" {
 		return nil
@@ -357,6 +380,11 @@ func (h *Hub) AckWatchRefresh(session, mode, result string) error {
 	for id, n := range h.participantNotes {
 		if n.RefreshLent.Session != session || (mode != "" && n.RefreshLent.Mode != mode) {
 			continue
+		}
+		if result == aiwire.RefreshOvertaken {
+			h.dueAgainLocked(id)
+			h.signalWakes(id)
+			return h.putParticipantNotes()
 		}
 		text := watchRefreshFailedText
 		if n.RefreshLent.Mode == aiwire.RefreshCompact {
@@ -370,9 +398,18 @@ func (h *Hub) AckWatchRefresh(session, mode, result string) error {
 		if err := h.putParticipantNotes(); err != nil {
 			return err
 		}
-		h.enqueueWake(wakeItem{participant: id, kind: wakeRefreshFailed, line: text})
-		h.signalWakes(id)
+		h.tellRefreshFailedLocked(id, text)
 		return nil
+	}
+	if mode != aiwire.RefreshClear || result == aiwire.RefreshOvertaken {
+		return nil
+	}
+	for id, cleared := range h.clearedInPlace {
+		if cleared == session && h.participantNotes[id].SessionID == session {
+			delete(h.clearedInPlace, id)
+			h.tellRefreshFailedLocked(id, watchRefreshFailedText)
+			return nil
+		}
 	}
 	return nil
 }

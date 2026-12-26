@@ -68,6 +68,9 @@ var ErrShortened = errors.New("the conversation was cut short instead of summari
 // ErrOthersMessage は、クリアの前に動く文がほかにあり、一緒に消さないようにクリアをやめた事
 var ErrOthersMessage = errors.New("another message is ahead of the clear, and clearing would erase it")
 
+// ErrNotCleared は、クリアのあとの文のターンは始まったのに、会話の履歴が空にならなかった事
+var ErrNotCleared = errors.New("the turn started without clearing the conversation")
+
 const (
 	turnCompleted  = "AGENT_HOST_TURN_OUTCOME_COMPLETED"
 	historyRewrite = "AGENT_HOST_HISTORY_CHANGE_CAUSE_REWRITE"
@@ -113,31 +116,39 @@ func (t *compactTurn) see(e daemonEvent) (done bool, result error) {
 	return false, nil
 }
 
-// clearTurn は、会話のクリアのあとの文を送ったターン id の様子。withdraw は、まだ始まっていないそのターンを取り下げ、取り下げたかを返す
+// clearTurn は、会話のクリアのあとの文を送ったターン id の様子
 type clearTurn struct {
 	id       string
 	started  bool
-	withdraw func() bool
+	behind   bool                 // 先にほかのターンが始まり、まだ取り下げていない
+	withdraw func() (bool, error) // まだ始まっていないこのターンを取り下げ、取り下げたか（偽なら、もう始まっていた）を返す
 }
 
 func (t *clearTurn) begun() bool { return t.started }
 
 // see は、履歴がこのターンのために置き換わったら、空になったと見る（daemon は、ターンを始める直前に置き換える。ターンの終わりは待たない）。
-// 先にほかのターンが始まったら、そのやり取りが一緒に消えないように取り下げる
+// 先にほかのターンが始まったら、そのやり取りが一緒に消えないように取り下げる（取り下げを頼めなければ、出来事が来るたびに頼み直す）
 func (t *clearTurn) see(e daemonEvent) (done bool, result error) {
 	switch {
 	case e.History != nil && e.History.Cause == historyRewrite && e.History.TurnID == t.id:
 		return true, nil
 	case e.History != nil && t.started:
-		return true, errors.New("the turn started without clearing the conversation")
+		return true, ErrNotCleared
 	case e.TurnStarted != nil && e.TurnStarted.TurnID == t.id:
-		t.started = true
+		t.started, t.behind = true, false
 	case e.TurnStarted != nil && !t.started:
-		if t.withdraw() {
+		t.behind = true
+	case e.TurnSettled != nil && e.TurnSettled.TurnID == t.id && t.started:
+		return true, fmt.Errorf("%w: it ended with %s", ErrNotCleared, e.TurnSettled.Outcome)
+	case e.TurnSettled != nil && e.TurnSettled.TurnID == t.id:
+		return true, fmt.Errorf("the turn ended with %s before it started", e.TurnSettled.Outcome)
+	}
+	if t.behind {
+		withdrawn, err := t.withdraw()
+		if withdrawn {
 			return true, ErrOthersMessage
 		}
-	case e.TurnSettled != nil && e.TurnSettled.TurnID == t.id:
-		return true, fmt.Errorf("the turn ended with %s without clearing the conversation", e.TurnSettled.Outcome)
+		t.behind = err != nil
 	}
 	return false, nil
 }
@@ -145,13 +156,21 @@ func (t *clearTurn) see(e daemonEvent) (done bool, result error) {
 // Compact は、会話 session のコンパクトを頼み、済むまで待つ（切り詰められたら ErrShortened）。
 // 会話が動いていれば、daemon がそのターンのあとで始める
 func (d Daemon) Compact(ctx context.Context, session string, waits RefreshWaits) error {
+	before, err := d.sessionSoon(ctx, session, waits)
+	if err != nil {
+		return err
+	}
 	action := map[string]any{"action": map[string]any{"summarizeAction": struct{}{}}}
-	return d.ask(ctx, session, action, waits, func(id string) askedTurn { return &compactTurn{id: id} })
+	return d.ask(ctx, session, before, action, waits, func(id string) askedTurn { return &compactTurn{id: id} })
 }
 
 // Clear は、会話 session の履歴を空にし、同じ会話のまま文 text から始めるよう頼み、空になるまで待つ。
 // 会話が動いていれば、daemon がそのターンのあとで始める。ほかの文が先に動くなら、消さないようにやめる（ErrOthersMessage）
 func (d Daemon) Clear(ctx context.Context, session, text string, waits RefreshWaits) error {
+	before, err := d.sessionSoon(ctx, session, waits) // 並んだターンを数える前に読む（数えたあとに始まったターンを、出来事で見落とさない）
+	if err != nil {
+		return err
+	}
 	waiting, err := d.queuedTurns(ctx, session, waits)
 	if err != nil {
 		return err
@@ -167,12 +186,12 @@ func (d Daemon) Clear(ctx context.Context, session, text string, waits RefreshWa
 		"baseHistory": struct{}{},
 	}
 	var turn *clearTurn
-	err = d.ask(ctx, session, action, waits, func(id string) askedTurn {
-		turn = &clearTurn{id: id, withdraw: func() bool { return d.cancelQueued(ctx, session, id, waits) }}
+	err = d.ask(ctx, session, before, action, waits, func(id string) askedTurn {
+		turn = &clearTurn{id: id, withdraw: func() (bool, error) { return d.cancelQueued(ctx, session, id, waits) }}
 		return turn
 	})
 	if err != nil && turn != nil && !turn.started {
-		turn.withdraw() // 失敗と伝えたあとで、遅れて空にしない
+		_, _ = turn.withdraw() // 失敗と伝えたあとで、遅れて空にしない
 	}
 	return err
 }
@@ -185,14 +204,10 @@ func newMessageID() string {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:])
 }
 
-// ask は、会話 session に action を送り、turn が見る頼みのターンの結果を待つ
-func (d Daemon) ask(ctx context.Context, session string, action map[string]any, waits RefreshWaits, turn func(id string) askedTurn) error {
+// ask は、会話 session に action を送り、turn が見る頼みのターンの結果を待つ。before は送る前の会話の様子で、そのあとの出来事を turn に見せる
+func (d Daemon) ask(ctx context.Context, session string, before daemonSession, action map[string]any, waits RefreshWaits, turn func(id string) askedTurn) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	before, err := d.sessionSoon(ctx, session, waits)
-	if err != nil {
-		return err
-	}
 	action["sessionId"] = session
 	action["requestedModel"] = before.Model // 添えないと、会話の今のモデルを継がない
 	// アプリの送り方と同じ形。turnOptions を添えないと、会話が覚えている設定が消える。hostFiresTurnHooks が無いと、話しかけや stop などのフックが起きない
@@ -305,13 +320,13 @@ func (d Daemon) queuedTurns(ctx context.Context, session string, waits RefreshWa
 	return len(list.Turns), err
 }
 
-// cancelQueued は、会話 session の、まだ始まっていないターン turn を取り下げ、取り下げたかを返す（ctx が切れたあとでも頼む）
-func (d Daemon) cancelQueued(ctx context.Context, session, turn string, waits RefreshWaits) bool {
+// cancelQueued は、会話 session の、まだ始まっていないターン turn を取り下げ、取り下げたか（偽なら、もう始まっていた）を返す。ctx が切れたあとでも頼む
+func (d Daemon) cancelQueued(ctx context.Context, session, turn string, waits RefreshWaits) (bool, error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), waits.Grace/3)
 	defer cancel()
 	var reply struct {
 		Cancelled bool `json:"cancelled"`
 	}
 	err := d.call(ctx, "CancelQueuedTurn", map[string]string{"sessionId": session, "turnId": turn}, &reply)
-	return err == nil && reply.Cancelled
+	return reply.Cancelled, err
 }
