@@ -1,5 +1,5 @@
 // 星の段階評価（@matomezu/rating）: 図面の「形」のパネルから、ダイアログ無しで置く。星を押すとその星までの値になり（選んでいなくても）、同じ星でもう一度押すと 0。
-// 選んでいる間は形の上にバー（色・刻み・値の数）が立ち、字は選んで Enter か形のダブルクリックでその場で書く（ダブルクリックでは値を変えない）。Ctrl を押しながらでは値を変えない
+// 選んでいる間は形の上にバー（色・刻み・値の数）が立ち、字は選んで Enter か形のダブルクリックでその場で書く（ダブルクリックでは値を変えない）。Ctrl か Shift を押しながらでは値を変えない
 import { expect, type Page, test } from "./fixtures"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { items, paper } from "./helpers/paper"
