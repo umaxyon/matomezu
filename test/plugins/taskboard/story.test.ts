@@ -18,11 +18,13 @@ type Story = {
   id: string
   number: number
   name: string
+  body: string
   prompt: string
   closed: boolean
   due?: string
   pos: { x: number; y: number }
   links: string[]
+  updatedAt: string
 }
 type Ticket = { id: string; story?: string }
 
@@ -109,6 +111,14 @@ test("AI はストーリーを直す・閉じる・消すができる", () => {
   for (const a of ["story-close", "story-remove"]) expect(ai(a, {}, { record: s.id }).ok).toBe(true)
   user("story-update", { due: "none" }, { record: s.id })
   expect(stories()[0]?.due).toBeUndefined()
+})
+
+test("期限のあるストーリーに同じ中身を渡しても最終更新は進まない", () => {
+  const { user, project, stories } = ready()
+  user("story-add", { project: project.id, name: "a", body: "x", due: "2026-12-31" })
+  const s = stories()[0] as Story
+  expect(user("story-update", { name: "a", body: "x", due: "2026-12-31", pos: s.pos }, { record: s.id }).ok).toBe(true)
+  expect(stories()[0]?.updatedAt).toBe(s.updatedAt)
 })
 
 test("プロンプトを書くのは利用者だけ。書いたプロンプトは一覧の行に添え、空なら添えない", () => {
