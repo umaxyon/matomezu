@@ -27,12 +27,12 @@ type resetUiMappingCmd struct{}
 
 // pluginState は、常駐が答える追加プラグイン 1 つの様子（internal/server の PluginState）
 type pluginState struct {
-	ID      string `json:"id"`
-	Version string `json:"version"`
-	State   string `json:"state"`
-	Warned  bool   `json:"warned"`
+	ID      string         `json:"id"`
+	Version string         `json:"version"`
+	State   string         `json:"state"`
+	Warned  bool           `json:"warned"`
 	Unmet   []plugin.Unmet `json:"unmet"`
-	Reason string `json:"reason"`
+	Reason  string         `json:"reason"`
 }
 
 // Run は、入れた追加プラグインを 1 行ずつ「id 版 様子」で出す
@@ -87,11 +87,11 @@ func stateText(p pluginState) string {
 		needs := make([]string, 0, len(p.Unmet))
 		for _, u := range p.Unmet {
 			switch u.Kind {
-			case "cycle":
+			case plugin.UnmetCycle:
 				return "off: its dependencies form a cycle"
-			case "version":
+			case plugin.UnmetVersion:
 				needs = append(needs, fmt.Sprintf("%s %s (it has %s)", u.Dependency, u.Range, u.Version))
-			case "off":
+			case plugin.UnmetOff:
 				needs = append(needs, u.Dependency+" turned on")
 			default:
 				needs = append(needs, u.Dependency)
