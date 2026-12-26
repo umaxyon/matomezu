@@ -1,12 +1,13 @@
 // ブックが対象のアクションは、ブックの外のバインダにも行える（宛先は on の book に、バインダの id）。
 // 同じ中身のバインダをブックの中と外に置き、行った後のバインダと、行う前の問いの答えが同じになることを確かめる
+
 import { expect, test } from "bun:test"
 import { z } from "zod"
 import { USER } from "../../web/src/core/actor"
 import { readLibrary, unreadableUnitsOf } from "../../web/src/core/book-read"
 import { defineAction, NO_CONTROL_CENTER } from "../../web/src/core/def/action"
 import type { Where } from "../../web/src/core/def/permission-scope"
-import { HOME_ID, type Library, TRASH_ID } from "../../web/src/core/folders"
+import { HOME_ID, TRASH_ID } from "../../web/src/core/folders"
 import { bookOf, withBinderEntry } from "../../web/src/core/folders-books"
 import { withChanges } from "../../web/src/core/folders-changes"
 import { outsideAsked, outsideBinderIn } from "../../web/src/core/folders-tree"
@@ -15,19 +16,12 @@ import { performIn, permittedIn, type World } from "../../web/src/core/perform-w
 import type { AnyPage, BinderEntry } from "../../web/src/core/schema/book"
 import { SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { actionCtx, CORE_CATALOG, libraryWith } from "../support"
+import { worldOf } from "../world"
 
 const base = (id: string) => `@matomezu/base:${id}`
 const slide = (id: string, title: string, rest: object = {}) => testPage(SLIDE, id, { title, ...rest }) as AnyPage
 
 const ctxOf = (catalog = CORE_CATALOG) => actionCtx({ catalog, controlCenter: NO_CONTROL_CENTER })
-
-const worldOf = (library: Library, annotations: World["annotations"] = {}): World => ({
-  ...library,
-  settings: {},
-  annotations,
-  records: {},
-  counters: {},
-})
 
 // バインダ n1（中は pages）を、ブック b1 の中に置いた状態と、書庫ホームの直下（ブックの外）に置いた状態
 function both(pages: AnyPage[] = [slide("s1", "1"), slide("s2", "2"), slide("s3", "3")]) {

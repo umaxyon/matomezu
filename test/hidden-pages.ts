@@ -13,6 +13,8 @@ import type { AnyPage, Book } from "../web/src/core/schema/book"
 import { DRAWING, drawingPage, SLIDE, testBook, testPage } from "./lineup"
 import { type BUILTIN_PARTS, CORE_CATALOG, libraryWith, sequence } from "./support"
 
+export { worldOf } from "./world"
+
 export const HIDE = "test:hide"
 export const UNCLAIMED = "test:hide-unclaimed"
 
@@ -85,13 +87,6 @@ export const ctxOf = (hideable: Hideable = true, actions: readonly ActionDef[] =
   now: "2026-01-01T00:00:00.000Z",
   today: "2026-01-01",
   actor: USER,
-})
-export const worldOf = (library: Library): World => ({
-  ...library,
-  settings: {},
-  annotations: {},
-  records: {},
-  counters: {},
 })
 export const base = (id: string) => `@matomezu/base:${id}`
 export const slide = (id: string, rest: object = {}) => testPage(SLIDE, id, { title: id, ...rest }) as AnyPage
