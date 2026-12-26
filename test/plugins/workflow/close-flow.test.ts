@@ -133,7 +133,7 @@ test("画面、処理、文書の証拠の欠落を断り、抜粋は実際に�
   expect(JSON.stringify(x.now().pages)).toContain("抜粋です")
 })
 
-test("納品の確認の文が id だけなら、文で書く事と detail の使い方を添えて断る。文に id が混じるのは通る（M-0973）", () => {
+test("納品の確認の文が id だけなら、文で書く事と detail の使い方を添えて断る。文に id が混じるのは通る", () => {
   const x = setup()
   x.ticket()
   const short = "0a1b2c3d"
