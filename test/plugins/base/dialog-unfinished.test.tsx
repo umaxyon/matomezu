@@ -4,6 +4,7 @@ import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen } from "@testing-library/react"
 import { pagesOf } from "../../../web/src/core/book"
 import type { DialogId } from "../../../web/src/core/catalog"
+import { WRITTEN } from "../../../web/src/core/def/item"
 import { shapesOf } from "../../../web/src/core/placed"
 import type { Book } from "../../../web/src/core/schema/book"
 import type { Unfinished } from "../../../web/src/core/unfinished"
@@ -89,6 +90,7 @@ test("クラスとテーブルの箱と、行の編集の入力は、読み直�
     )
     row = (done as { result: { row: string } }).result.row
   })
+  const update = () => WRITTEN
   const books = [store.state.getState().books.b1 as Book]
   const reopened = <D extends DialogId>(dialog: D, args: DialogArgs<D>, label: string, saved: string) => {
     const before = open(dialog, args, [], books)
@@ -97,7 +99,7 @@ test("クラスとテーブルの箱と、行の編集の入力は、読み直�
     open(dialog, args, before.unfinishedToCarry(), books)
     return field(label).value
   }
-  expect(reopened(CLASS_EDIT_DIALOG.id, [{ page, item: kind }], "クラス名", "Shop")).toBe("書きかけ")
-  expect(reopened(TABLE_EDIT_DIALOG.id, [{ page, item: table }], "テーブル名", "shops")).toBe("書きかけ")
+  expect(reopened(CLASS_EDIT_DIALOG.id, [{ page, item: kind, update }], "クラス名", "Shop")).toBe("書きかけ")
+  expect(reopened(TABLE_EDIT_DIALOG.id, [{ page, item: table, update }], "テーブル名", "shops")).toBe("書きかけ")
   expect(reopened(ROW_EDIT_DIALOG.id, [{ page, box: table, row }], "列名", "id")).toBe("書きかけ")
 })
