@@ -288,7 +288,7 @@ func (h *Hub) fullArgs(heads *idHeads, action string, args json.RawMessage) (jso
 				return x
 			}
 			if !declared[pathKey(at)] {
-				reason, detail = "full-id-needed", fmt.Sprintf("args.%s %q is the head of an id, but this argument takes only full ids; give the full id: %s", pathText(at), x, h.knownList((*heads)[x]))
+				reason, detail = "full-id-needed", fmt.Sprintf("args.%s %q is the head of an id, and this argument does not take one: if it is a text the user reads, write it in words; if it takes an id, give the full id: %s", pathText(at), x, h.knownList((*heads)[x]))
 				return x
 			}
 			full, refusal := h.fullID(*heads, x)

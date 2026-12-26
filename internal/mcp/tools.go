@@ -28,7 +28,7 @@ const instructions = "matomezu shows books (such as diagrams) to the user in a b
 	aiwire.NoHeadText + " " +
 	"The answers give the ids of this host's books, pages, records, images and so on by their first 8 characters (the full id when another id starts with the same 8); give them back as they were answered. " +
 	"These 8 characters lead to nothing on another host: ids that come from another host stay full. " +
-	"ambiguous-id refuses 8 characters that more than one id starts with, and full-id-needed refuses them where an action takes only full ids; both list the full ids to give instead. "
+	"ambiguous-id refuses 8 characters that more than one id starts with, and full-id-needed refuses them where an action takes only full ids, or a text the user reads (write that in words); both list the full ids to give where an id goes. "
 
 // tool は MCP 公開ツール 1 つ: 名前・説明・受ける引数の形（inputSchema）と、確かめた引数で呼ぶ所（AI に返す文と、失敗したか）と、
 // 読むだけか（ブックや画面の状態を読むだけで、何も変えない。AI のプログラムに、利用者に聞かずに使ってよいと答えてよい）
