@@ -24,6 +24,7 @@ func hubAt(t *testing.T, path string) (*Hub, *httptest.Server) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	hub.SetTempDir(t.TempDir())
 	o := Options{Token: "secret", Version: "v1", Hub: hub, Cookies: NewScreenCookies(nil, nil)}
 	s := httptest.NewServer(withRoutesForTest(Handler(o), o))
 	cookieTestBrowser(t, s, o.Cookies)

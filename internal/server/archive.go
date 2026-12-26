@@ -280,9 +280,31 @@ func (b ArchiveBody) write(w io.Writer, done func(part float64) error) error {
 	return err
 }
 
-// archiveFile は、アーカイブの zip を置く一時ファイル（本人だけが読める）と、それを閉じて消す関数
-func archiveFile() (*os.File, func(), error) {
-	f, err := os.CreateTemp("", "matomezu-archive-*.zip")
+// errNoTempDir は、作業のあいだだけ使う一時ファイルのフォルダが無いこと
+var errNoTempDir = errors.New("this server has no folder for temp files")
+
+// SetTempDir は、作業のあいだだけ使う一時ファイルを置くフォルダを覚える（cmd が NewHub のあとに呼ぶ）
+func (h *Hub) SetTempDir(dir string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.tempDir = dir
+}
+
+func (h *Hub) tempRoot() (string, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.tempDir == "" {
+		return "", errNoTempDir
+	}
+	return h.tempDir, nil
+}
+
+// archiveFile は、アーカイブの zip を dir に置く一時ファイルと、それを閉じて消す関数。dir が空なら誤り（OS の一時フォルダへは置かない）
+func archiveFile(dir string) (*os.File, func(), error) {
+	if dir == "" {
+		return nil, nil, errNoTempDir
+	}
+	f, err := os.CreateTemp(dir, "matomezu-archive-*.zip")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -297,7 +319,12 @@ func (o Options) exportArchive(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "give subject and id", http.StatusBadRequest)
 		return
 	}
-	z, drop, err := archiveFile()
+	dir, err := o.Hub.tempRoot()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	z, drop, err := archiveFile(dir)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

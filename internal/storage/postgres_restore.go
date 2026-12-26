@@ -2,8 +2,6 @@ package storage
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"time"
 )
 
@@ -19,15 +17,11 @@ func RestorePostgres(url string, o PostgresOptions, dir, src string, now time.Ti
 		return "", ErrNewerForm
 	}
 	// src は変えず、一時のフォルダに写して最新の形にする
-	tmpDir, err := os.MkdirTemp("", "matomezu-restore-")
+	tmpPath, drop, err := CopyDataTemp(src, o.TempDir, "matomezu-restore-")
 	if err != nil {
 		return "", err
 	}
-	defer os.RemoveAll(tmpDir)
-	tmpPath := filepath.Join(tmpDir, "data.db")
-	if err := CopyData(src, tmpPath); err != nil {
-		return "", err
-	}
+	defer drop()
 	from, err := OpenSQLite(tmpPath)
 	if err != nil {
 		return "", err
