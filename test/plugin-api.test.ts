@@ -858,6 +858,7 @@ test("matomezu/ui が出す名前", () => {
     "WriteMailIcon",
     "YouOrVisitor",
     "addStageIframe",
+    "additivePressed",
     "addresseeOf",
     "artIcon",
     "artUiOf",

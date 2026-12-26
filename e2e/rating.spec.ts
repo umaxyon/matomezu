@@ -96,7 +96,9 @@ test("枠の外の右のつまみを右へ引くと星が増え、左へ引く�
   await expect(stars).toHaveAccessibleName("星 3 個中 3")
 })
 
-test("星をダブルクリックすると値は変えずに字を書き始め、Ctrl を押しながら星を押すと選ぶだけ", async ({ page }) => {
+test("星をダブルクリックすると値は変えずに字を書き始め、Ctrl か Shift を押しながら星を押すと選ぶだけ", async ({
+  page,
+}) => {
   await page.clock.install() // 1 回目の押しのあとに値を書くまでの待ちを進める
   const item = await placeRating(page)
   await page.keyboard.press("Escape")
@@ -111,13 +113,15 @@ test("星をダブルクリックすると値は変えずに字を書き始め�
   await page.keyboard.press("Enter")
   await expect(item).toContainText("見た目")
   await expect(stars).toHaveAccessibleName("星 5 個中 0")
-  await page.mouse.click(10, 10)
-  await page.keyboard.down("Control")
-  await pressStar(page, stars, 4)
-  await page.keyboard.up("Control")
-  await expect(page.getByRole("toolbar", { name: "星の段階評価" })).toBeVisible()
-  await page.clock.runFor(1000)
-  await expect(stars).toHaveAccessibleName("星 5 個中 0")
+  for (const key of ["Control", "Shift"]) {
+    await page.mouse.click(10, 10)
+    await page.keyboard.down(key)
+    await pressStar(page, stars, 4)
+    await page.keyboard.up(key)
+    await expect(page.getByRole("toolbar", { name: "星の段階評価" })).toBeVisible()
+    await page.clock.runFor(1000)
+    await expect(stars).toHaveAccessibleName("星 5 個中 0")
+  }
   await pressStar(page, stars, 2)
   await expect(stars).toHaveAccessibleName("星 5 個中 2")
 })

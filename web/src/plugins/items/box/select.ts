@@ -4,13 +4,13 @@ import { type ItemPage, walkShapes } from "../../../plugin-api"
 import type { Block } from "../../base"
 import { BOX, type BoxShape, NEST_BOX } from "./box"
 
-// 選択 selection のときに、箱 box（ブロックの id の並び blocks）のブロックを押して離したら、そのブロックを選ぶか（修飾キーを押していれば選ばない。紙の選び方に任せる）
+// 選択 selection のときに、箱 box（ブロックの id の並び blocks）のブロックを押して離したら、そのブロックを選ぶか（選択に足す・外す押しなら選ばない。紙の選び方に任せる）
 export const selectsBlock = (
   selection: readonly string[],
   box: string,
   blocks: readonly string[],
-  mod: boolean,
-): boolean => !mod && selection.length > 0 && selection.every(id => id === box || blocks.includes(id))
+  additive: boolean,
+): boolean => !additive && selection.length > 0 && selection.every(id => id === box || blocks.includes(id))
 
 // 選んでいる物が、ページの 1 つの箱のブロックだけなら、その箱とブロック（でなければ null）
 export function selectedBlocks(

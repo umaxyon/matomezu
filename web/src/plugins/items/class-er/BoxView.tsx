@@ -14,7 +14,7 @@ import {
   useStagePick,
 } from "../../../plugin-api/ui"
 import { DRAG_START, settingValue } from "../../base"
-import { modPressed, NO_THEME, OneLineText, useAnchorRef, useThemeVars } from "../../base/ui"
+import { additivePressed, NO_THEME, OneLineText, useAnchorRef, useThemeVars } from "../../base/ui"
 import type { Section } from "./actions"
 import styles from "./BoxView.module.css"
 import { CLASS, CLASS_ER_DISPLAY, ROW_CONTEXT, TABLE } from "./boxes"
@@ -95,8 +95,8 @@ function Rows({
       data-section={section}
       onPointerDown={e => {
         const li = (e.target as HTMLElement).closest<HTMLElement>("[data-row]")
-        // 紙をずらす道具の間と、Mod を押しての選び足しは、押したことを紙へ渡す
-        if (e.button !== 0 || pans || modPressed(e) || !li?.dataset.row || !move.enabled) return
+        // 紙をずらす道具の間と、選択に足す・外す押しは、押したことを紙へ渡す
+        if (e.button !== 0 || pans || additivePressed(e) || !li?.dataset.row || !move.enabled) return
         e.stopPropagation()
         select([box])
         carry.current = { pointer: e.pointerId, row: li.dataset.row, start: e.clientY, moving: false }

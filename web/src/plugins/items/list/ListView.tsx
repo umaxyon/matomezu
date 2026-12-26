@@ -2,7 +2,7 @@
 // （ホイールで行の並びがスクロールしている間は紙をずらさない。base のステージが決める）。外から行を見せるよう頼まれたら（Revealable）、その行を行の並びのスクロールの見える所へ動かす（reveal.ts）。
 // 行の並びと高さは size.ts の listLayout のとおりに描く。
 // 行をダブルクリックすると行の編集、右クリックすると行のメニュー（row-context）。チェックリストなら、行の左のチェックを押すだけで入れ切りする。
-// 行を押すと行を選び（Mod なら、このリストの行だけを選んでいれば足す・外す。ほかの物を選んでいれば、リストを押したことにして紙へ渡す）、行の並びに焦点を入れる（選んだ行への Delete を受ける）。
+// 行を押すと行を選び（Mod か Shift を押していれば、このリストの行だけを選んでいれば足す・外す。ほかの物を選んでいれば、リストを押したことにして紙へ渡す）、行の並びに焦点を入れる（選んだ行への Delete を受ける）。
 // 行の中の操作（チェック・「＋」・行のダブルクリックと右クリック）は、リストを動かす・リストの設定を開く操作に渡さない（リストを選んで動かすのは見出しと枠をつかんだとき。
 // 行を押してドラッグを始めると、ダブルクリックがリストの方へ届いてしまうため）。
 // 行を押して少し動かすと行のドラッグになり（押しただけ・ダブルクリック・チェックは行のドラッグにならない）、行のカードの写しがポインタに付いてきて、
@@ -29,7 +29,15 @@ import {
   useStagePick,
 } from "../../../plugin-api/ui"
 import { DRAG_START, resolveTokens, toPaperDelta } from "../../base"
-import { GhostArea, modPressed, NO_THEME, OneLineText, useAnchorRef, useRevealable, useThemeVars } from "../../base/ui"
+import {
+  additivePressed,
+  GhostArea,
+  NO_THEME,
+  OneLineText,
+  useAnchorRef,
+  useRevealable,
+  useThemeVars,
+} from "../../base/ui"
 import { LIST_ADD_ROW, LIST_CHECK, LIST_EDIT_ROW, LIST_MOVE_ROW, LIST_STRETCH_ROW } from "./commands"
 import { listEdgeScroller } from "./edge-scroll"
 import { kit } from "./kit"
@@ -125,19 +133,19 @@ export function ListView({
     onPointerDown: (e: PointerEvent<HTMLLIElement>) => {
       // 紙をずらす道具（ハンドなど）の間は行を運ばず、押したことを紙へ渡す（紙をずらす）
       if (e.button !== 0 || pans) return
-      // 選び方は rows.ts の rowPress。ほかの物を Mod で選んでいれば、リストを押したことにして紙へ渡す（行はリストに置き換わる）
-      const mod = modPressed(e)
+      // 選び方は rows.ts の rowPress。ほかの物を選んでいて足す押しなら、リストを押したことにして紙へ渡す（行はリストに置き換わる）
+      const additive = additivePressed(e)
       const at = readStage()
       const next = rowPress(
         at === NO_STAGE ? [] : at.selection,
         rows.map(r => r.id),
         row.id,
-        { mod },
+        { additive },
       )
       if (next === "list") return
       e.stopPropagation()
       select(next)
-      if (mod) return
+      if (additive) return
       if (!moveRow.enabled || !canCarry({ props }, row)) return
       carry.current = {
         pointer: e.pointerId,
