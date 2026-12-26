@@ -33,7 +33,7 @@ func screenNumbers(t *testing.T, file, pattern string) []int {
 
 func TestRallyLimitIsTheScreensLimit(t *testing.T) {
 	t.Parallel()
-	got := screenNumbers(t, "core/def/subject.ts", `PAIRED_HOST_RALLY_LIMIT = \{ default: (\d+), min: (\d+), max: (\d+) \}`)
+	got := screenNumbers(t, "plugins/network/pairing.ts", `PAIRED_HOST_RALLY_LIMIT = \{ default: (\d+), min: (\d+), max: (\d+) \}`)
 	if got[0] != rallyLimitDefault || got[1] != rallyLimitMin || got[2] != rallyLimitMax {
 		t.Fatalf("PAIRED_HOST_RALLY_LIMIT = %v, rallyLimit = %d (%d to %d)", got, rallyLimitDefault, rallyLimitMin, rallyLimitMax)
 	}
@@ -41,7 +41,7 @@ func TestRallyLimitIsTheScreensLimit(t *testing.T) {
 
 func TestAdeWorkspaceMaxIsTheScreensLimit(t *testing.T) {
 	t.Parallel()
-	if got := screenNumbers(t, "core/participant.ts", `ADE_WORKSPACE_MAX = (\d+)`); got[0] != adeWorkspaceMax {
+	if got := screenNumbers(t, "plugins/base/participant/ai-ui.ts", `ADE_WORKSPACE_MAX = (\d+)`); got[0] != adeWorkspaceMax {
 		t.Fatalf("ADE_WORKSPACE_MAX = %d, adeWorkspaceMax = %d", got[0], adeWorkspaceMax)
 	}
 }
