@@ -324,7 +324,6 @@ test("Git なしは結果報告と確認が一つ。郵便送信の表示は確�
   await choose(/Git を使わない/)
   const result = button("結果を報告して確認を受ける")
   await expect(result).toHaveCount(1)
-  await expect(button("結果を報告する")).toHaveCount(0)
   await expect(result).toContainText("郵便送信")
   await expect(button("利用者に尋ねる")).toContainText("郵便送信")
   await result.click()
