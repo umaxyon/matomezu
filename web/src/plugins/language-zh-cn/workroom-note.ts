@@ -30,6 +30,7 @@ export const ZH_CN_WORKROOM_NOTE = {
   "@matomezu/workroom-note:Add a line": "添加一行",
   "@matomezu/workroom-note:Edit line": "编辑行",
   "@matomezu/workroom-note:Remove line": "移除行",
+  "@matomezu/workroom-note:Text": "文字",
   "@matomezu/workroom-note:Note": "笔记",
   "@matomezu/workroom-note:Over the limit of the {note} ({limit} characters) by {over}":
     "超出{note}的上限（{limit} 个字符）{over} 个",

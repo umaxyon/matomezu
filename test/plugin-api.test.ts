@@ -910,6 +910,8 @@ test("matomezu/ui が出す名前", () => {
     "rowClass",
     "safeFileName",
     "screenRect",
+    "shapeElementProps",
+    "shapeUnder",
     "tabEntry",
     "themeVars",
     "unfixable",

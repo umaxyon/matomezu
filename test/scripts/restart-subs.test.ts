@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test"
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
   clearSteps,
@@ -262,6 +264,59 @@ test("頼んだ後のターンが終わったかは、会話の記録の最後�
   const woken = [...done, line({ type: "user", timestamp: "2026-12-13T00:00:06Z", message: { content: "知らせ" } })]
   expect(turnEndedSince(woken.join("\n"), asked)).toBe(false)
   expect(turnEndedSince([...woken, ended("2026-12-13T00:00:07Z")].join("\n"), asked)).toBe(true)
+})
+
+// 画面のテスト用の DOM が fetch を差し替えるので、開発スクリプトと同じ環境で動かす
+test("再参加の承認は server.json の URL の末尾の / があっても /api/dev/rejoin-pass へ送り、常駐が無ければ断る", async () => {
+  const home = mkdtempSync(join(tmpdir(), "restart-rejoin-"))
+  try {
+    const check = Bun.spawn(
+      [
+        process.execPath,
+        "-e",
+        `
+      import { passRejoin } from "./scripts/restart-subs"
+      import { writeFileSync } from "node:fs"
+      import assert from "node:assert/strict"
+      const home = process.env.MATOMEZU_HOME
+      await assert.rejects(() => passRejoin(process.cwd(), "sub4_work", "link-1"), /開発の常駐が立っていない/)
+      let got
+      const server = Bun.serve({
+        hostname: "127.0.0.1", port: 0,
+        async fetch(req) {
+          got = {
+            path: new URL(req.url).pathname,
+            method: req.method,
+            auth: req.headers.get("Authorization"),
+            body: await req.json(),
+          }
+          return new Response(null, { status: 204 })
+        },
+      })
+      try {
+        writeFileSync(home + "/server.json", JSON.stringify({
+          pid: process.pid,
+          token: "tok",
+          url: server.url.href,
+        }))
+        await passRejoin(process.cwd(), "sub4_work", "link-1")
+        assert.deepEqual(got, {
+          path: "/api/dev/rejoin-pass",
+          method: "POST",
+          auth: "Bearer tok",
+          body: { workroom: "sub4_work", link: "link-1" },
+        })
+      } finally {
+        server.stop(true)
+      }
+    `,
+      ],
+      { env: { ...process.env, MATOMEZU_HOME: home }, stderr: "inherit" },
+    )
+    expect(await check.exited).toBe(0)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
 })
 
 test("clear で出直す型で止めたときは、残りを端末へ手で送るコマンドを、送る物と同じ並びで出す（引用符は閉じて開き直す）", () => {
