@@ -96,6 +96,12 @@ func (c *serveCmd) Run() error {
 		return err
 	}
 	defer lock.Unlock()
+	if err := h.ClearTemp(); err != nil {
+		fmt.Fprintln(os.Stderr, "temp:", err)
+	}
+	if err := h.EnsureTemp(); err != nil {
+		return err
+	}
 	// 鍵を取ってから見る（matomezu use は鍵を持って counterpart.json を書く）
 	if u, err := h.ReadCounterpart(); err != nil {
 		return err
@@ -184,6 +190,7 @@ func (c *serveCmd) Run() error {
 		hub.NoteDropped(d.dir, d.err)
 	}
 	hub.SetPluginsDir(h.PluginsDir())
+	hub.SetTempDir(h.TempDir())
 	if err := hub.SetBundled(bundled.FS()); err != nil {
 		return err
 	}
@@ -195,7 +202,7 @@ func (c *serveCmd) Run() error {
 	// リストアして立て直したら、参加中の AI に 1 度だけ知らせる
 	if restored.Mark != "" && !restored.Told {
 		hub.TellRestored(restored.At)
-		if err := noteRestoredDepartures(hub, restored); err != nil {
+		if err := noteRestoredDepartures(hub, restored, h.TempDir()); err != nil {
 			fmt.Fprintln(os.Stderr, "restore: could not find the AIs the restored data does not have:", err)
 		}
 		if err := h.RestoredTold(); err != nil {
@@ -670,19 +677,15 @@ func configureBackups(h *home.Home, s server.BackupSettings) error {
 
 // noteRestoredDepartures は、リストアの前のデータ（印 r の Before）の写しを開き、そのとき参加していて、リストアしたデータに無い AI を、
 // 外れた参加者として常駐に記録させる（その会話に 1 度だけ伝える）。前のデータのバックアップには書かない
-func noteRestoredDepartures(hub *server.Hub, r home.Restored) error {
+func noteRestoredDepartures(hub *server.Hub, r home.Restored, tempDir string) error {
 	if r.Before == "" {
 		return nil
 	}
-	dir, err := os.MkdirTemp("", "matomezu-restored-")
+	copied, drop, err := storage.CopyDataTemp(r.Before, tempDir, "matomezu-restored-")
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(dir)
-	copied := filepath.Join(dir, "before.db")
-	if err := storage.CopyData(r.Before, copied); err != nil {
-		return err
-	}
+	defer drop()
 	before, err := storage.OpenSQLite(copied)
 	if err != nil {
 		return err

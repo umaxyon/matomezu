@@ -39,3 +39,36 @@ func TestSwapDataMarksOnlyWhenTheDataIsSwapped(t *testing.T) {
 		t.Fatalf("restored = %+v %v", r, err)
 	}
 }
+
+// リストアは常駐を止めて鍵を持ち、入れ替えのあいだほかの常駐は立てない
+func TestRestoreHoldsTheVaultLockWhileSwapping(t *testing.T) {
+	h, err := home.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := storage.OpenSQLite(h.DataPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.Close()
+	src := filepath.Join(t.TempDir(), "daily-20261211-000000-v1.db")
+	if err := storage.CopyData(h.DataPath(), src); err != nil {
+		t.Fatal(err)
+	}
+	lock, err := stopAndLock(h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if up, err := h.Running(); err != nil || !up {
+		t.Fatalf("Running() while restore holds the lock = %v, %v", up, err)
+	}
+	if err := swapData(h, src, time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
+	if err := lock.Unlock(); err != nil {
+		t.Fatal(err)
+	}
+	if up, err := h.Running(); err != nil || up {
+		t.Fatalf("Running() after restore released the lock = %v, %v", up, err)
+	}
+}
