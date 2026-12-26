@@ -93,7 +93,7 @@ export const BOX_VALIGN_SET = kit.defineAction({
   id: "box-valign-set",
   attach: { items: [NEST_BOX.id] },
   aiDescription:
-    "Set the vertical position of all blocks in a nest box, clearing individual positions. Use null for automatic. The box keeps its size, so texts that no longer fit are cut with ….",
+    "Set the vertical position of all blocks in a nest box, clearing individual positions. Use null for automatic. The box is not resized to fit its texts: texts that no longer fit are cut with …. A box with children may change height a little to hold them, and it is refused when that does not fit on the paper.",
   title: "Set vertical position of blocks",
   target: "page",
   args: z.strictObject({ box: z.string().min(1), vAlign: z.enum(VALIGNS).nullable() }),
@@ -138,7 +138,7 @@ export const BLOCK_UPDATE = kit.defineAction({
   id: "block-update",
   attach: ON_BOXES,
   aiDescription:
-    "Change some props of a block of a box. Props not given stay; vAlign (nest box only, back to the box position), align, width or lines given as null is removed (back to left, to the whole inside of the box, and to wrap). Making a block single-line does not change its text. The box grows as with block-add, except when only vAlign is given: then it keeps its size.",
+    "Change some props of a block of a box. Props not given stay; vAlign (nest box only, back to the box position), align, width or lines given as null is removed (back to left, to the whole inside of the box, and to wrap). Making a block single-line does not change its text. The box grows as with block-add, except when only vAlign is given: then it is as with box-valign-set.",
   title: "Update block",
   target: "page",
   args: z.strictObject({
