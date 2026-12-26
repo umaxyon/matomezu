@@ -27,7 +27,7 @@ export function RichBody({
   const ref = useRef<RichInputHandle>(null)
   return (
     <div className={styles.joined}>
-      <RichBar target={ref} className={styles.top} />
+      <RichBar target={ref} className={styles.top} disabled={disabled} />
       <RichInput
         marks="rich-heads"
         ref={ref}

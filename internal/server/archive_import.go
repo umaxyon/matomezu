@@ -235,7 +235,12 @@ func (h *Hub) importOutput(s *stagedArchive, got engine.ArchiveImport) (engine.O
 // previewArchiveRequest は、画面が上げたプロジェクトアーカイブの zip の下見を返す（利用者の画面から）。edits は、元のレコードの直したフィールド（JSON の名前 → 値）。
 // 返事の本文は、進み具合の行（archiveStep）と、答えの行。受けなければ ok: false と訳（reason）、行えなければ ok: false と error
 func (o Options) previewArchiveRequest(w http.ResponseWriter, r *http.Request) {
-	answerArchive(w, r, previewSpans, &archiveStop{}, func(edits map[string]string, z uploadedArchive, steps *archiveSteps) (map[string]any, error) {
+	dir, err := o.Hub.tempRoot()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	answerArchive(w, r, dir, previewSpans, &archiveStop{}, func(edits map[string]string, z uploadedArchive, steps *archiveSteps) (map[string]any, error) {
 		preview, err := o.Hub.PreviewArchive(z, z.size, edits, steps)
 		return map[string]any{"ok": true, "preview": preview}, err
 	})
@@ -245,7 +250,12 @@ func (o Options) previewArchiveRequest(w http.ResponseWriter, r *http.Request) {
 // import は、やめるとき（cancelArchiveRequest）に名指す、画面が付けた名前。返事の本文は下見と同じ（訳は、下見の訳と not-importable・being-edited・cancelled）
 func (o Options) importArchiveRequest(w http.ResponseWriter, r *http.Request) {
 	stop := o.Hub.importStops.named(r.URL.Query().Get("import"))
-	answerArchive(w, r, importSpans, stop, func(edits map[string]string, z uploadedArchive, steps *archiveSteps) (map[string]any, error) {
+	dir, err := o.Hub.tempRoot()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	answerArchive(w, r, dir, importSpans, stop, func(edits map[string]string, z uploadedArchive, steps *archiveSteps) (map[string]any, error) {
 		return map[string]any{"ok": true}, o.Hub.ImportArchive(z, z.size, edits, r.URL.Query().Get("replace") == "1", steps)
 	})
 }
@@ -268,8 +278,8 @@ func (o Options) cancelArchiveRequest(w http.ResponseWriter, r *http.Request) {
 }
 
 // answerArchive は、上げたアーカイブの zip を受けて do を行い、進み具合の行と、do の答えの行を返す（stop でやめる）
-func answerArchive(w http.ResponseWriter, r *http.Request, spans map[archiveWork]archiveSpan, stop *archiveStop, do func(edits map[string]string, z uploadedArchive, steps *archiveSteps) (map[string]any, error)) {
-	edits, z, ok := readArchiveRequest(w, r)
+func answerArchive(w http.ResponseWriter, r *http.Request, dir string, spans map[archiveWork]archiveSpan, stop *archiveStop, do func(edits map[string]string, z uploadedArchive, steps *archiveSteps) (map[string]any, error)) {
+	edits, z, ok := readArchiveRequest(w, r, dir)
 	if !ok {
 		return
 	}
@@ -289,13 +299,13 @@ func answerArchive(w http.ResponseWriter, r *http.Request, spans map[archiveWork
 
 // readArchiveRequest は、上げたアーカイブの zip の本文を一時ファイル z に受け、元のレコードの直したフィールド edits（クエリの JSON）を読む。
 // 読めなければ答えを書いて ok が false。ok なら、使い終えたら z.drop を呼ぶ
-func readArchiveRequest(w http.ResponseWriter, r *http.Request) (edits map[string]string, z uploadedArchive, ok bool) {
+func readArchiveRequest(w http.ResponseWriter, r *http.Request, dir string) (edits map[string]string, z uploadedArchive, ok bool) {
 	edits = map[string]string{}
 	if e := r.URL.Query().Get("edits"); e != "" && json.Unmarshal([]byte(e), &edits) != nil {
 		http.Error(w, "edits is not a JSON object of strings", http.StatusBadRequest)
 		return nil, z, false
 	}
-	f, drop, err := archiveFile()
+	f, drop, err := archiveFile(dir)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return nil, z, false
