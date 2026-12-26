@@ -56,6 +56,7 @@ export const PROMPT = z.strictObject({
     .refine(s => s.trim().length > 0),
 })
 export type Prompt = z.infer<typeof PROMPT>
+// 前の版で読めない形に変えたら、モデル試験が相手のホストへ運ぶ版（model-trial の CARRIED_VERSION）も上げる
 export const PORTABLE = z.strictObject({
   git: z.enum(GIT).optional(),
   review: z.enum(TIMES).optional(),
@@ -101,6 +102,11 @@ export function selected(prompts: Prompt[], target?: Target) {
   const program = target?.model ? prompts.find(p => sameTarget(p.target, { program: target.program })) : undefined
   return exact ?? program ?? prompts.find(p => !p.target)
 }
+// 設定 s の、試験が文を見分ける値の元。式を変えると、残っている試験の結果が今の文の物と見なされなくなる
+function trialSourceOf(s: Settings): string {
+  const rows = s.prompts.map(p => JSON.stringify([p.scene, p.git, p.target?.program, p.target?.model, p.text])).sort()
+  return JSON.stringify([[...s.off].sort(), s.review ?? "before", rows, Object.entries(s.guards ?? {}).sort()])
+}
 export const WORKFLOW = kit.defineSubject({
   id: "workflow",
   title: "Workflow",
@@ -112,6 +118,21 @@ export const WORKFLOW = kit.defineSubject({
   boundRecords: [
     { subject: PROJECT, reads: gone => ({ where: [{ key: "project", eq: gone }] }), without: () => REMOVED },
   ],
+  // モデル試験に、試す場面・文を見分ける値の元・相手のホストへ運ぶ設定（写した先で使わない、ほかの Git の選択の文は除く）を答える
+  "@matomezu/model-trial:workflow-of": record => {
+    const s = SETTINGS.safeParse(record).data ?? empty("unread")
+    const { id: _, source: __, ...carried } = s
+    return {
+      on: {
+        receive: enabled(s, "receive"),
+        ask: enabled(s, "ask"),
+        answer: enabled(s, "answer"),
+        review: enabled(s, "review"),
+      },
+      source: trialSourceOf(s),
+      settings: { ...carried, git: "none", prompts: s.prompts.filter(p => p.git === undefined || p.git === "none") },
+    }
+  },
   // 全プロジェクト共通の守りが On なら、AI に画面を開かせず、郵便で場所を知らせさせる
   aiShowRule: {
     reads: [kit.name("workflow")],

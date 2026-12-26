@@ -19,7 +19,7 @@ import { libraryOf } from "../../web/src/core/folders-books"
 import { placedChanges, rowChanges, withChanges } from "../../web/src/core/folders-changes"
 import { bookIdOf, foldersOver, rowsHoldTree as rowsHold, treeHolds } from "../../web/src/core/folders-tree"
 import { rawBooksOf } from "../../web/src/core/folders-unreadable"
-import { performIn, type World } from "../../web/src/core/perform-world"
+import { performIn } from "../../web/src/core/perform-world"
 import { REMOVED } from "../../web/src/core/records"
 import type { Book } from "../../web/src/core/schema/book"
 import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
@@ -27,6 +27,7 @@ import { trashedEntry } from "../../web/src/plugins/base/library/moves"
 import { restoredTables } from "../../web/src/plugins/base/utils/restored-tables"
 import { drawingPage, MARKDOWN, SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { CORE_CATALOG, libraryWith, sequence, worldTablesOf } from "../support"
+import { worldOf } from "../world"
 
 const b1 = testBook("b1", "一", [drawingPage("p1"), testBinder("f1", "束", SLIDE, testPage(SLIDE, "s1"))])
 const b2 = testBook("b2", "二", [drawingPage("p2")])
@@ -297,7 +298,6 @@ describe("ブックを足す・消すときの置き場所", () => {
     now: "2026-01-01T00:00:00.000Z",
     actor: USER,
   }
-  const worldOf = (t: Library): World => ({ ...t, settings: {}, annotations: {}, records: {}, counters: {} })
 
   test("何も足さず消さない変わりは、そのまま返す", () => {
     expect(placedChanges(tables(), NO_CHANGES)).toBe(NO_CHANGES)

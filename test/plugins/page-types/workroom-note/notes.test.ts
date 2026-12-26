@@ -1,11 +1,11 @@
 // ワークルームのノート: 行はワークルームとノートの区分で書き、ワークルーム自身のワーカーブックに 2 枚のノートのページが無ければ同じ書き込みで足す。
 // 字数の上限は書いたあとに超えて増えるときだけ断り、消すこと・超えたノートから移すこと・縮める直しは通す。書けるのはそのワークルームの AI と利用者。ページは消せない
+
 import { describe, expect, test } from "bun:test"
 import { type Actor, USER } from "../../../../web/src/core/actor"
 import { bookOf } from "../../../../web/src/core/folders-books"
 import { type PerformedIn, performIn, type World } from "../../../../web/src/core/perform-world"
 import { sourceOf } from "../../../../web/src/core/record-source"
-import { REMOVED, withRecords } from "../../../../web/src/core/records"
 import { aiDrawnOfPage, joinedBriefingIn, NO_AI_DRAWN } from "../../../../web/src/plugins/base"
 import { WORKROOM } from "../../../../web/src/plugins/base/participant/workroom"
 import { NOTE_LINE, type NoteLine } from "../../../../web/src/plugins/page-types/workroom-note/line"
@@ -13,19 +13,11 @@ import { WORKROOM_NOTE } from "../../../../web/src/plugins/page-types/workroom-n
 import { WORKROOM_NOTE_LIMIT } from "../../../../web/src/plugins/page-types/workroom-note/settings"
 import { YARD, yardCtx, yardWorld } from "../../../backyard"
 import { CORE_CATALOG, sequence, unmarked } from "../../../support"
+import { afterAction } from "../../../world"
 
 const A = (id: string) => `@matomezu/workroom-note:${id}`
 const ai = (room: string): Actor => ({ kind: "ai", workroom: { id: room } })
 type Done = PerformedIn & { result?: Record<string, unknown>; detail?: string; kind?: string }
-
-const withRows = <T>(rows: Record<string, T>, changes: Record<string, unknown> | undefined) => {
-  const next = { ...rows }
-  for (const [id, row] of Object.entries(changes ?? {})) {
-    if (row === REMOVED) delete next[id]
-    else next[id] = row as T
-  }
-  return next
-}
 
 // ワークルーム r1 自身のワーカーブック b1（ページ p1）の在る状態で、行って書いた物を重ねていく
 function notes(settings: Record<string, unknown> = {}) {
@@ -38,13 +30,7 @@ function notes(settings: Record<string, unknown> = {}) {
       newId,
       now: at,
     }) as Done
-    if (done.ok)
-      w = {
-        ...w,
-        pages: withRows(w.pages, done.changes?.pages as Record<string, unknown> | undefined),
-        folders: withRows(w.folders, done.changes?.folders as Record<string, unknown> | undefined),
-        ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
-      }
+    if (done.ok) w = afterAction(w, done)
     return done
   }
   const lines = () => Object.values(w.records[NOTE_LINE.id] ?? {}) as NoteLine[]

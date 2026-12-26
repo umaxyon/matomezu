@@ -1,47 +1,32 @@
 // カレントワークとチケットの担当の変わりの知らせ（常駐メッセージ）と、チケットの作業が終わったか（workClosed から base が導く）。
 // カレントチケットが変わったワークルームと、担当に別のワークルームが入ったチケットの前からの担当へ知らせる。完了のレーンに入ったときだけ作業が終わる
+
 import { expect, test } from "bun:test"
 import { type Actor, USER } from "../../../web/src/core/actor"
-import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
+import type { PerformedIn } from "../../../web/src/core/perform-world"
 import { readerOf, sourceOf } from "../../../web/src/core/record-source"
-import { withCounters, withRecords } from "../../../web/src/core/records"
-import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { workEnded } from "../../../web/src/plugins/base/participant/worker-book-follow"
 import { PROJECT, type Project } from "../../../web/src/plugins/taskboard/project"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket/ticket"
 import { CORE_CATALOG } from "../../support"
 import { fullTicket } from "../../taskboard-fixtures"
+import { boardActions } from "./board-world"
 
-const A = (id: string) => `@matomezu/taskboard:${id}`
 type Done = Extract<PerformedIn, { ok: true }> & { result: Record<string, unknown> }
 const ai = (workroom: string): Actor => ({ kind: "ai", workroom: { id: workroom } })
 
 function board() {
-  let w: World = { pages: {}, folders: {}, settings: {}, annotations: {}, records: {}, counters: {} }
-  let n = 0
+  const { run, world } = boardActions("2026-11-23", "en")
   const act = (actor: Actor, action: string, args: unknown, on?: { record: string }) => {
-    const done = performIn(w, action.includes(":") ? action : A(action), args, on, {
-      catalog: CORE_CATALOG,
-      controlCenter: BUILTIN_CONTROL_CENTER as never,
-      lang: "en",
-      newId: () => `n${++n}`,
-      now: "2026-11-23T00:00:00.000Z",
-      today: "2026-11-23",
-      actor,
-    })
+    const done = run(actor, action, args, on)
     if (!done.ok) throw new Error(`${action}: ${JSON.stringify(done)}`)
-    w = {
-      ...w,
-      ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
-      counters: withCounters(w.counters, done.counters),
-    }
     return done as Done
   }
   const user = (action: string, args: unknown, on?: { record: string }) => act(USER, action, args, on)
   const room = (name: string) =>
     user("@matomezu/base:workroom-add", { name, bird: "@matomezu/base:bird-kind-inko" }).result.workroom as string
   user("project-add", { name: "P", prefix: "T-" })
-  const project = () => Object.values(w.records[PROJECT.id] ?? {})[0] as Project
+  const project = () => Object.values(world().records[PROJECT.id] ?? {})[0] as Project
   const ticket = (args: Record<string, unknown> = {}) =>
     user("ticket-add", { project: project().id, name: "t", lane: "unsorted", ...args }).result.ticket as string
   return { act, user, room, ticket, project }

@@ -5,7 +5,6 @@ import {
   type DialogProps,
   useActions,
   useMessages,
-  useRecord,
   useRecordedCalls,
   useRecords,
   useUnfinishedText,
@@ -22,12 +21,13 @@ import {
   useWindowOnlyWrites,
   useWorkroomRows,
 } from "../base/ui"
+import { useTriedIn } from "./hooks"
 import { kit } from "./kit"
 import { MarkSign, SceneMarkSign } from "./MarkSign"
 import { WORKFLOW_RESULT } from "./results"
 import { ChosenAi, Footer, RunningFooter, StartFooter, UnscoredTrials } from "./TrialParts"
 import venueStyles from "./TrialVenue.module.css"
-import { PROJECT, TRIAL, WORKFLOW } from "./trial"
+import { PROJECT, TRIAL } from "./trial"
 import { candidatesOf, chosenOf, NOBODY, resultWithRunOf } from "./venue"
 import { NONE_OPEN, WorkflowResults } from "./WorkflowResults"
 import styles from "./WorkflowTrial.module.css"
@@ -43,7 +43,6 @@ import {
   sceneProgressOf,
   TRIED_SCENES,
   type TriedScene,
-  triedIn,
   WORDS_MAX,
   type WorkflowSteps,
 } from "./workflow-part"
@@ -73,7 +72,7 @@ export function WorkflowTrialDialog({ args: { project }, onClose }: DialogProps<
   const candidates = candidatesOf(useWorkroomRows())
   const trials = useRecords(TRIAL.id, { where: [] })
   const results = useRecords(WORKFLOW_RESULT.id, { where: [{ key: "project", eq: project }] })
-  const tried = triedIn(useRecord(WORKFLOW, project))
+  const tried = useTriedIn(project)
   const [picked, setPicked] = useState<string>()
   const [open, setOpen] = useState<string | typeof NONE_OPEN>(NONE_OPEN)
   // 触るまでは、このプロジェクトで最後に試したときの条件。書きかけは置き場にも預ける（窓を読み直しても戻る）

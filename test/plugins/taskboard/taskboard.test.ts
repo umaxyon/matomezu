@@ -2,18 +2,18 @@
 
 import { expect, test } from "bun:test"
 import { AI, USER } from "../../../web/src/core/actor"
-import { performIn, permittedIn } from "../../../web/src/core/perform-world"
+import { permittedIn } from "../../../web/src/core/perform-world"
 import { readerOf, sourceOf } from "../../../web/src/core/record-source"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { PROJECT } from "../../../web/src/plugins/taskboard/project"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket"
-import { CORE_CATALOG, newStore } from "../../support"
+import { CORE_CATALOG } from "../../support"
+import { boardStore, type Done } from "./board-store"
 
 const P = PROJECT.id
 const T = TICKET.id
 const A = (id: string) => `@matomezu/taskboard:${id}`
 
-type Done = { ok: boolean; reason?: string; result?: Record<string, unknown> }
 type Project = {
   id: string
   prefix: string
@@ -26,31 +26,7 @@ type Project = {
 }
 
 function ready() {
-  const store = newStore()
-  const ctx = (actor: typeof AI | typeof USER) => ({
-    catalog: CORE_CATALOG,
-    controlCenter: BUILTIN_CONTROL_CENTER as never,
-    lang: "ja" as const,
-    newId: () => `n${Math.random()}`,
-    now: "2026-11-12T00:00:00.000Z",
-    today: "2026-11-12",
-    actor,
-  })
-  const run = (actor: typeof AI | typeof USER, action: string, args: unknown, on?: { record: string }) => {
-    const s = store.state.getState()
-    const world = {
-      pages: {},
-      folders: {},
-      settings: s.settings,
-      annotations: {},
-      records: s.records,
-      counters: s.counters,
-    }
-    return performIn(world, A(action), args, on, ctx(actor)) as unknown as Done
-  }
-  // 利用者として行い、結果を store に写す（store.actions.perform は利用者）
-  const user = (action: string, args: unknown, on?: { record: string }) =>
-    (store.actions.perform as unknown as (id: string, a: unknown, o?: { record: string }) => Done)(A(action), args, on)
+  const { store, run, user } = boardStore("2026-11-12")
   const projects = () => Object.values(store.state.getState().records[P] ?? {}) as Project[]
   const tickets = () =>
     Object.values(store.state.getState().records[T] ?? {}) as {

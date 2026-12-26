@@ -1,18 +1,13 @@
 // ストーリー（レコード）: 作る・直す・閉じる・消す、ストーリープレフィクス、チケットのストーリー、AI の権限、閉じたプロジェクト、ストーリーの地図の位置と矢印
 
 import { expect, test } from "bun:test"
-import { AI, type USER } from "../../../web/src/core/actor"
+import { AI } from "../../../web/src/core/actor"
 import { isAIListed } from "../../../web/src/core/ai-list"
-import { performIn } from "../../../web/src/core/perform-world"
-import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { PROJECT } from "../../../web/src/plugins/taskboard/project"
 import { STORY } from "../../../web/src/plugins/taskboard/story"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket"
-import { CORE_CATALOG, newStore } from "../../support"
+import { boardStore } from "./board-store"
 
-const A = (id: string) => `@matomezu/taskboard:${id}`
-
-type Done = { ok: boolean; reason?: string; result?: Record<string, unknown> }
 type Project = { id: string; prefix: string; storyPrefix: string }
 type Story = {
   id: string
@@ -29,31 +24,8 @@ type Story = {
 type Ticket = { id: string; story?: string }
 
 function ready() {
-  const store = newStore()
-  const ctx = (actor: typeof AI | typeof USER) => ({
-    catalog: CORE_CATALOG,
-    controlCenter: BUILTIN_CONTROL_CENTER as never,
-    lang: "ja" as const,
-    newId: () => `n${Math.random()}`,
-    now: "2026-12-02T00:00:00.000Z",
-    today: "2026-12-02",
-    actor,
-  })
-  // AI として行う（store には写さない）
-  const ai = (action: string, args: unknown, on?: { record: string }) => {
-    const s = store.state.getState()
-    const world = {
-      pages: {},
-      folders: {},
-      settings: s.settings,
-      annotations: {},
-      records: s.records,
-      counters: s.counters,
-    }
-    return performIn(world, A(action), args, on, ctx(AI)) as unknown as Done
-  }
-  const user = (action: string, args: unknown, on?: { record: string }) =>
-    (store.actions.perform as unknown as (id: string, a: unknown, o?: { record: string }) => Done)(A(action), args, on)
+  const { store, run, user } = boardStore("2026-12-02")
+  const ai = (action: string, args: unknown, on?: { record: string }) => run(AI, action, args, on)
   const all = <R>(subject: string) => Object.values(store.state.getState().records[subject] ?? {}) as R[]
   const projects = () => all<Project>(PROJECT.id)
   const stories = () => all<Story>(STORY.id)
