@@ -73,6 +73,7 @@ function Question({ book, binder, page }: { book: string; binder: QuestionBinder
             sheet={open}
             checking={checking}
             review={open === NO_ANSWER_SHEET ? undefined : () => setReviewing(true)}
+            back={() => setReviewing(false)}
           />
           {checking ? (
             <Review book={book} binder={binder} sheet={open} back={() => setReviewing(false)} />
@@ -118,6 +119,7 @@ function Outline({
   sheet,
   checking,
   review,
+  back,
 }: {
   book: string
   asker: string | undefined // 問うたワークルームの id
@@ -126,6 +128,7 @@ function Outline({
   sheet: AnswerSheet | typeof NO_ANSWER_SHEET
   checking: boolean
   review: (() => void) | undefined
+  back: () => void // 確かめの画面から問いの画面へ
 }) {
   const t = useMessages(kit)
   const openPage = useCommand(PAGE_OPEN)
@@ -144,7 +147,11 @@ function Outline({
                   className={styles.outlineRow}
                   aria-current={!checking && p.id === page.id ? "step" : undefined}
                   data-done={done(p) || undefined}
-                  onClick={() => openPage.run(p.id)}
+                  onClick={() => {
+                    // 今のページの問いを押したときはページが替わらないので、確かめの画面はここで閉じる
+                    back()
+                    openPage.run(p.id)
+                  }}
                 >
                   <span className={styles.outlineMark} aria-hidden="true">
                     {done(p) ? "✓" : i + 1}
