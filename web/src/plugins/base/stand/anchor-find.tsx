@@ -1,4 +1,4 @@
-// アンカーを付けた物の探索: 立てる先（アンカーの物か紙 PAPER）を描いた所と、押した所・囲んだ四角・字の Range から、アンカーの付いた物と画面区画を探す。
+// アンカーを付けた物の探索: 立てる先（アンカーの物か、紙 PAPER か、レイヤーの全体 STAND_LAYER）を描いた所と、押した所・囲んだ四角・字の Range から、アンカーの付いた物と画面区画を探す。
 // 字を iframe の中に描くビューは、iframe の要素を字のアンカーにし、Range は iframe の文書の物を返す（位置は utils/iframes.tsx の screenRect で、いちばん外の窓の位置にして測る）
 
 import type { RefObject } from "react"
@@ -31,12 +31,14 @@ import { revealablesAround } from "./revealable"
 import { seenBoxIn } from "./seen-box"
 import { type SeenThrough, seenThrough, unionRect } from "./stand-place"
 
-// スタンドと枠を立てる先: アンカーの物か、開いているページの紙 PAPER（行き先がページそのものの郵便の鳥と枠など）。
-// 紙はアンカーではない（押した物・四角で囲んだ物としては拾わず、アノテーションも付かない）
+// スタンドと枠を立てる先: アンカーの物か、開いているページの紙 PAPER（行き先がページそのものの郵便の鳥と枠など）か、
+// スタンドのレイヤーの全体 STAND_LAYER（右に立てると、見えている所の右上の内側に出る。付ける物が消えた伝言のスタンドなど）。
+// 紙とレイヤーはアンカーではない（押した物・四角で囲んだ物としては拾わず、アノテーションも付かない）
 export const PAPER = { paper: true } as const
-export type StandOn = Anchor | typeof PAPER
-export const isPaper = (on: StandOn): on is typeof PAPER => on === PAPER
-export const onKey = (on: StandOn): string => (isPaper(on) ? "paper" : anchorKey(on))
+export const STAND_LAYER = { layer: true } as const
+export type StandOn = Anchor | typeof PAPER | typeof STAND_LAYER
+export const isAnchor = (on: StandOn): on is Anchor => on !== PAPER && on !== STAND_LAYER
+export const onKey = (on: StandOn): string => (isAnchor(on) ? anchorKey(on) : on === PAPER ? "paper" : "layer")
 
 // 要素 el そのものにアンカーが付いているか
 export const isAnchored = (el: Element | null | undefined): boolean => el?.hasAttribute(ANCHOR_ATTR) === true
@@ -107,11 +109,14 @@ export interface Place {
   hover: boolean // 乗せている間だけ立てる字のアンカーの上か
 }
 
-// アンカーの表 anchors の、立てる先 anchor（アンカーの物か紙）を描いた所（描いていなければ undefined）
-export function placeOf(anchors: Anchors, anchor: StandOn): Place | undefined {
-  if (isPaper(anchor)) {
-    const el = anchors.paper()
-    return el && { el, boxes: [el], hover: false }
+// アンカーの表 anchors とスタンドのレイヤー layer の、立てる先 anchor を描いた所（描いていなければ undefined）
+export function placeOf(
+  { anchors, layer }: Pick<StandContext, "anchors" | "layer">,
+  anchor: StandOn,
+): Place | undefined {
+  if (!isAnchor(anchor)) {
+    const el = anchor === PAPER ? anchors.paper() : layer
+    return el ? { el, boxes: [el], hover: false } : undefined
   }
   if (isIdAnchor(anchor)) {
     const el = anchors.element(anchor)
@@ -237,7 +242,7 @@ function scrollsAround(place: Place, outer: Element): Element[] {
 
 // 立てる先 anchor が鳥レンジなら、その四角が見えるように、囲む Revealable と画面区画を内から外の順にスクロールする（Revealable は物を id で探すので、id の無い四角は送れない）
 export function scrollToRange(anchors: Anchors, anchor: StandOn, outer: Element): void {
-  if (isPaper(anchor) || !isRangeAnchor(anchor)) return
+  if (!isAnchor(anchor) || !isRangeAnchor(anchor)) return
   const place = rangePlaceOf(anchors, anchor)
   if (!place) return
   for (const el of scrollsAround(place, outer)) {
