@@ -11,6 +11,7 @@ import {
   belowOf,
   ColorPicker,
   controlClass,
+  EmojiText,
   Field,
   NO_COLOR,
   NO_SWATCHES,
@@ -234,7 +235,7 @@ function BadgeChip({
         data-color={now ?? ""}
         onClick={() => setAt(a => (a !== undefined || !button.current ? undefined : belowOf(button.current)))}
       >
-        {value}
+        <EmojiText text={value} />
       </button>
       {at && (
         <Bubble at={at} onClose={close} role="menu">
