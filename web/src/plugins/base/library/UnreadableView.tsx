@@ -7,15 +7,16 @@ import { isVisitor } from "../../../core/actor"
 import { BROKEN } from "../../../core/folders"
 import { useMessages } from "../../../ui/i18n"
 import { useActor, useMatomezuState } from "../../../ui/store-context"
-import { useActions } from "../../../ui/view-hooks"
+import { useActions, useSettings } from "../../../ui/view-hooks"
 import { Confirm } from "../dialog-host/Confirm"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { OneLineText } from "../text/OneLineText"
+import { dateTimeText } from "../utils/shown-time"
 import { useLibraryRows, useNameOf, usePurgeUnreadable } from "./hooks"
 import { RowIcon } from "./icons"
 import styles from "./LibraryView.module.css"
-import { NO_TYPE, shownDateTime, type UnreadableRow, unreadableRowsOf } from "./library-rows"
+import { NO_TYPE, type UnreadableRow, unreadableRowsOf } from "./library-rows"
 import { PluginGuides } from "./PluginGuides"
 import { type RowCell, RowTable } from "./RowTable"
 import { pluginGuidesOf, useReasonOf, useReasonText } from "./reasons"
@@ -31,6 +32,7 @@ export function UnreadableView({
   onPick(id: string | undefined): void
 }) {
   const t = useMessages(kit)
+  const { lang } = useSettings()
   const rows = useLibraryRows(UNREADABLE_ROWS, (s, naming) => unreadableRowsOf(s.unreadableFolder, s, naming))
   const nameOf = useNameOf()
   const purge = usePurgeUnreadable()
@@ -77,7 +79,8 @@ export function UnreadableView({
     {
       head: t("Moved"),
       width: "max-content",
-      render: row => (row.shape === BROKEN ? null : <time className={styles.when}>{shownDateTime(row.moved)}</time>),
+      render: row =>
+        row.shape === BROKEN ? null : <time className={styles.when}>{dateTimeText(row.moved, lang)}</time>,
     },
   ]
   return (

@@ -290,13 +290,6 @@ export interface TrashRow extends LibraryRow {
   place: string
 }
 
-// 時刻 at（ISO）を、その環境の時刻の「2026-11-17 18:05」の形にする
-export function shownDateTime(at: string): string {
-  const d = new Date(at)
-  const two = (n: number) => String(n).padStart(2, "0")
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`
-}
-
 const NO_TRASH: readonly TrashRow[] = []
 
 // ゴミ箱の直下の行（入れた時刻の新しい順。同じ時刻なら、後から入れた物が先）

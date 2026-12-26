@@ -8,8 +8,10 @@ import {
   useCoreCatalog,
   useMessages,
   useRecordReader,
+  useSettings,
   useShownBook,
 } from "../../../../plugin-api/ui"
+import { dayText } from "../../../base"
 import {
   EmojiText,
   NO_RECORD_PARENT,
@@ -31,6 +33,7 @@ export function ReleaseNotesView() {
   const catalog = useCoreCatalog()
   const read = useRecordReader(entry === NO_BACKYARD_ENTRY ? NO_READS : notesReadsOf(catalog, entry))
   const t = useMessages(kit)
+  const { lang } = useSettings()
   const scroll = useAnchorsScroll() // 中の物の伝言や印を、スクロールで見えている所だけに出す
   const days = useMemo(
     () => (entry === NO_BACKYARD_ENTRY ? [] : releaseNoteDaysOf(catalog, entry, read)),
@@ -42,7 +45,7 @@ export function ReleaseNotesView() {
         {days.length === 0 ? <p className={styles.empty}>{t("No lines yet")}</p> : null}
         {days.map(day => (
           <section key={day.date} className={styles.day}>
-            <h2 className={styles.date}>{day.date.replaceAll("-", "/")}</h2>
+            <h2 className={styles.date}>{dayText(day.date, lang)}</h2>
             <ul className={styles.lines}>
               {day.loose.map(line => (
                 <Line key={line.id} line={line} />

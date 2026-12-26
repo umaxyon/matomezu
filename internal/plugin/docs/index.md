@@ -104,6 +104,7 @@
 - `contextGauge`
 - `createBookIn`
 - `dateTimeText`
+- `dayText`
 - `declined`
 - `defineArt`
 - `defineMessages`
