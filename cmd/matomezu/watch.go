@@ -251,7 +251,7 @@ func (c *watchCmd) busy() bool { return c.Busy != nil && c.Busy() }
 // watchOnce は、常駐 s の起こす知らせ（問い合わせ query）につなぎ、切れるまで、届いた知らせを d で渡して、結果を常駐に返す。alive が false になったか、relink に合図が来たら終える。
 // つながったら、切れるまでの ctx で connected を呼ぶ（別の goroutine）。onSessions・onRefresh が非 nil なら event: sessions・event: refresh も渡す
 func watchOnce(s *home.Server, query string, alive func() bool, d deliverer, relink <-chan struct{}, connected func(ctx context.Context, s *home.Server), onSessions func([]string), onRefresh func(ctx context.Context, s *home.Server, r aiwire.WatchRefresh)) error {
-	res, err := request(s, http.MethodGet, "api/ai/watch?"+query, nil, 0, nil)
+	res, err := request(s, http.MethodGet, aiwire.WatchPath+"?"+query, nil, 0, nil)
 	if err != nil {
 		return err
 	}

@@ -3,7 +3,7 @@ import { type ReactNode, useState } from "react"
 import { NO_RECORD, NO_STATE } from "../../plugin-api"
 import { useMessages, usePluginState, useRecord, useRecords } from "../../plugin-api/ui"
 import { modelText } from "../base"
-import { ActionButton, BirdWalk, controlClass, EmojiText, Problem, usePairedHosts, useRefusalText } from "../base/ui"
+import { ActionButton, BirdWalk, controlClass, EmojiText, Problem, useRefusalText } from "../base/ui"
 import { useStartTrial } from "./hooks"
 import { TRIAL_ITEMS } from "./items"
 import { kit } from "./kit"
@@ -159,18 +159,16 @@ export function StartFooter({
   )
 }
 
-// 頼みから始まった試験の、頼んだ AI（届いた試験なら、そのホストも）
+// 頼みから始まった試験の、頼んだ AI。届いた試験でもホストの名前は出さない（どのホストかは、試験の許しのダイアログで見る）
 function AskedBy({ origin }: { origin: NonNullable<Trial["origin"]> }) {
   const t = useMessages(kit)
   const request = useRecord(REQUEST.id, origin.kind === "request" ? origin.id : "")
   const arrived = useRecord(ARRIVED.id, origin.kind === "arrived" ? origin.id : "")
-  const hosts = usePairedHosts()
   if (arrived !== NO_RECORD) {
-    const host = hosts.find(h => h.hostId === arrived.hostId)?.alias ?? ""
     return (
       <p className={styles.askedBy}>
         <EmojiText
-          text={t("{name} on {host} asked for it, and the user there started it", { name: arrived.asker, host })}
+          text={t("{name} on a paired host asked for it, and the user there started it", { name: arrived.asker })}
         />
       </p>
     )

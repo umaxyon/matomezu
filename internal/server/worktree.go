@@ -19,14 +19,7 @@ import (
 
 // aiWorktreeEdit は、AI の側の部品が知らせた編集先の worktree を受け、編集した AI に渡す文を答える（POST /api/ai/worktree-edit）
 func (o Options) aiWorktreeEdit(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		SessionID string           `json:"sessionId"`
-		Host      string           `json:"host"`
-		HostSpace string           `json:"hostSpace"`
-		At        *aiwire.Worktree `json:"at"`
-		Edit      aiwire.Worktree  `json:"edit"`
-		Subagent  string           `json:"subagent"` // 編集したのがサブエージェントなら、その id
-	}
+	var req aiwire.WorktreeEdit
 	if !readJSON(w, r, &req) {
 		return
 	}
@@ -41,10 +34,7 @@ func (o Options) aiWorktreeEdit(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	out := map[string]any{}
-	if notice != "" {
-		out["notice"] = notice
-	}
+	out := aiwire.WorktreeNotice{Notice: notice}
 	writeJSON(w, out)
 }
 

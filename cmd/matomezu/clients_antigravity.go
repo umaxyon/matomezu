@@ -216,20 +216,12 @@ func postAgyPermission(s *home.Server, host, session, event, tool string) {
 	if s == nil || session == "" || event == "" {
 		return
 	}
-	body := map[string]any{
-		"sessionId": session,
-		"host":      host,
-		"hostSpace": hostSpace(host),
-		"event":     event,
-	}
-	if tool != "" {
-		body["tool"] = tool
-	}
+	body := aiwire.ContextReport{SessionID: session, Host: host, HostSpace: hostSpace(host), Event: event, Tool: tool}
 	b, err := json.Marshal(body)
 	if err != nil {
 		return
 	}
-	_, _, _, _ = send(s, http.MethodPost, "api/ai/context-use", b, nil)
+	_, _, _, _ = send(s, http.MethodPost, aiwire.ContextUsePath, b, nil)
 }
 
 const agyPermLogFile = "antigravity-permission.log"
@@ -438,7 +430,7 @@ func (h agyHooks) prompt(in agyprogram.Input) []byte {
 	}
 	extra := held
 	if stepIdx, ok := agyprogram.NewCheckpoint(in.ArtifactDirectoryPath, in.TranscriptPath); ok {
-		if api := h.api("api/ai/compacted"); api != nil {
+		if api := h.api(aiwire.CompactedPath); api != nil {
 			if note := compacted(hook.SessionID, 0, api); note != "" {
 				extra = strings.TrimSpace(note + "\n" + extra)
 			}
@@ -457,7 +449,7 @@ func (h agyHooks) prompt(in agyprogram.Input) []byte {
 		}
 	}
 	var out bytes.Buffer
-	talked(&out, hook, h.notes(hook.SessionID), formatSplit, h.api("api/ai/talked"))
+	talked(&out, hook, h.notes(hook.SessionID), formatSplit, h.api(aiwire.TalkedPath))
 	var split talkedSplit
 	if json.Unmarshal(out.Bytes(), &split) != nil {
 		return agyprogram.Inject(extra)
@@ -472,13 +464,13 @@ func (h agyHooks) model(in agyprogram.Input) []byte {
 	}
 	hook := h.input(in)
 	h.sendModel(hook, in)
-	sendContextUse(hook, agyContextUse, h.api("api/ai/context-use"))
+	sendContextUse(hook, agyContextUse, h.api(aiwire.ContextUsePath))
 	return agyprogram.Empty
 }
 
 // sendModel は、会話のモデルと effort を常駐に知らせ、知らせたモデルを会話の成果物のフォルダに書き留める（常駐が立っていなければ書き留めない。立ったあとの呼び出しで知らせる）
 func (h agyHooks) sendModel(hook hookInput, in agyprogram.Input) {
-	api := h.api("api/ai/model")
+	api := h.api(aiwire.ModelPath)
 	if api == nil || hook.SessionID == "" || in.ModelName == "" {
 		return
 	}
@@ -492,9 +484,9 @@ func (h agyHooks) sendModel(hook hookInput, in agyprogram.Input) {
 // 常駐が答えた文を次のモデルの呼び出しで会話に足すよう書き留める（PostToolUse の答えは会話に文を足せない）
 func (h agyHooks) contextUse(in agyprogram.Input) []byte {
 	hook := h.input(in)
-	sendContextUse(hook, agyContextUse, h.api("api/ai/context-use"))
+	sendContextUse(hook, agyContextUse, h.api(aiwire.ContextUsePath))
 	if paths := agyprogram.EditPaths(in.ToolCall.Name, in.ToolCall.Args); len(paths) > 0 {
-		agyprogram.HoldWorktreeNotice(in.ArtifactDirectoryPath, worktreeEditNotice(hook, paths, h.api("api/ai/worktree-edit")))
+		agyprogram.HoldWorktreeNotice(in.ArtifactDirectoryPath, worktreeEditNotice(hook, paths, h.api(aiwire.WorktreeEditPath)))
 	}
 	return agyprogram.Empty
 }
@@ -506,8 +498,8 @@ func (h agyHooks) stop(in agyprogram.Input) []byte {
 	hook := h.input(in)
 	if !in.Subagent() && agyprogram.CompactedTurnEnd(in) {
 		if _, ok := agyprogram.NewCheckpoint(in.ArtifactDirectoryPath, in.TranscriptPath); ok {
-			sendContextUse(hook, agyContextUse, h.api("api/ai/context-use"))
-			compacted(hook.SessionID, 0, h.api("api/ai/compacted"))
+			sendContextUse(hook, agyContextUse, h.api(aiwire.ContextUsePath))
+			compacted(hook.SessionID, 0, h.api(aiwire.CompactedPath))
 			if h.run != nil {
 				h.run(agyprogram.RunEventCompacted, hook.SessionID)
 			}
@@ -516,13 +508,13 @@ func (h agyHooks) stop(in agyprogram.Input) []byte {
 	}
 	if !in.Subagent() {
 		hook.Rename = h.ren
-		workTitle(hook, h.api("api/ai/work-title"))
+		workTitle(hook, h.api(aiwire.WorkTitlePath))
 	}
-	sendContextUse(hook, agyContextUse, h.api("api/ai/context-use"))
+	sendContextUse(hook, agyContextUse, h.api(aiwire.ContextUsePath))
 	keepable := !in.Subagent() && !h.runPending && in.KeepableTurnEnd()
 	var keep []byte
 	if keepable {
-		blockForHandoff(io.Discard, hook, h.api("api/ai/handoff-due"), func(_ io.Writer, reason string) {
+		blockForHandoff(io.Discard, hook, h.api(aiwire.HandoffDuePath), func(_ io.Writer, reason string) {
 			keep = agyprogram.KeepTurnGoing(reason)
 		})
 	}
@@ -534,7 +526,7 @@ func (h agyHooks) stop(in agyprogram.Input) []byte {
 	}
 	if keepable {
 		if h.clearThen != nil || h.compact != nil {
-			switch due := refreshDue(hook.SessionID, h.api("api/ai/refresh-due")); due.Mode {
+			switch due := refreshDue(hook.SessionID, h.api(aiwire.RefreshDuePath)); due.Mode {
 			case aiwire.RefreshClear:
 				if h.clearThen != nil {
 					h.clearThen(hook.SessionID, due.Text)

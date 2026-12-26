@@ -47,10 +47,7 @@ func (h *Hub) TakeWatchDue(session string, talked bool) (aiwire.WatchDue, error)
 
 // aiWatchDue は、AI のプログラムのフックが訊く、AI に watch を動かすよう伝えるか（TakeWatchDue）
 func (o Options) aiWatchDue(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		SessionID string `json:"sessionId"`
-		Talked    bool   `json:"talked"` // 利用者が話しかけたターンの始まりか
-	}
+	var req aiwire.WatchDueRequest
 	if !readJSON(w, r, &req) {
 		return
 	}

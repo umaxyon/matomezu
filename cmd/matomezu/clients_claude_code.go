@@ -39,7 +39,7 @@ type claudeReloadDueCmd struct {
 // Run は、ターンの終わりに、セッションの会話が読み込んだプラグインを今読み直すかを常駐に訊き、読み直すなら reload を 1 行出す（ほか・常駐が立っていなければ何も出さない）
 func (c claudeReloadDueCmd) Run() error {
 	claudeDev()
-	reloadDue(os.Stdout, c.Session, runningAPI("api/ai/reload-due"))
+	reloadDue(os.Stdout, c.Session, runningAPI(aiwire.ReloadDuePath))
 	return nil
 }
 
@@ -52,7 +52,7 @@ type claudeRefreshDueCmd struct {
 // Run は、ターンの終わりに、セッションの AI が受けたリフレッシュリクエストを常駐に訊き、あれば 1 行出す（writeRefreshDue。無い・常駐が立っていなければ何も出さない）
 func (c claudeRefreshDueCmd) Run() error {
 	claudeDev()
-	writeRefreshDue(os.Stdout, refreshDue(c.Session, runningAPI("api/ai/refresh-due")), c.JSON)
+	writeRefreshDue(os.Stdout, refreshDue(c.Session, runningAPI(aiwire.RefreshDuePath)), c.JSON)
 	return nil
 }
 
@@ -161,10 +161,10 @@ func (claudeStopCmd) Run() error {
 	hook.Host = hookHost(claudeprogram.HooksSendHost)
 	hookStop(hook)
 	hook.Effort = &hook.EffortSetting.Level
-	claudeModelNow(hook, runningAPI("api/ai/model"))
+	claudeModelNow(hook, runningAPI(aiwire.ModelPath))
 	hook.LastTools = claudeprogram.LastTools(hook.TranscriptPath)
-	sendContextUse(hook, claudeContextUse, runningAPI("api/ai/context-use"))
-	blockForHandoff(os.Stdout, hook, runningAPI("api/ai/handoff-due"), agentio.KeepTurnGoing)
+	sendContextUse(hook, claudeContextUse, runningAPI(aiwire.ContextUsePath))
+	blockForHandoff(os.Stdout, hook, runningAPI(aiwire.HandoffDuePath), agentio.KeepTurnGoing)
 	return nil
 }
 
@@ -176,8 +176,8 @@ func (claudeContextUseCmd) Run() error {
 	hook := stdinHook()
 	hook.Host = hookHost(claudeprogram.HooksSendHost)
 	hook.Effort = &hook.EffortSetting.Level
-	claudeModelNow(hook, runningAPI("api/ai/model"))
-	sendContextUse(hook, claudeContextUse, runningAPI("api/ai/context-use"))
+	claudeModelNow(hook, runningAPI(aiwire.ModelPath))
+	sendContextUse(hook, claudeContextUse, runningAPI(aiwire.ContextUsePath))
 	if hook.HookEventName == claudeprogram.PermissionRequestName {
 		// 待つ間も端末で答えられるので、長く待ってよい（端末で答えたら、常駐が待ちを終える）
 		if call, ok := claudeprogram.PermissionCall(hook.ToolName, hook.ToolInput); ok {
@@ -278,8 +278,8 @@ func (claudeModelCmd) Run() error {
 	hook := stdinHook()
 	hook.Host = hookHost(claudeprogram.HooksSendHost)
 	hookModel(hook)
-	sendContextUse(hook, claudeContextUse, runningAPI("api/ai/context-use"))
-	hookCompacted(os.Stdout, hook, claudeprogram.JoinedMax, runningAPI("api/ai/compacted"))
+	sendContextUse(hook, claudeContextUse, runningAPI(aiwire.ContextUsePath))
+	hookCompacted(os.Stdout, hook, claudeprogram.JoinedMax, runningAPI(aiwire.CompactedPath))
 	return nil
 }
 
@@ -302,7 +302,7 @@ func (claudeEditCmd) Run() error {
 			paths = append(paths, p)
 		}
 	}
-	if notice := worktreeEditNotice(hook, paths, runningAPI("api/ai/worktree-edit")); notice != "" {
+	if notice := worktreeEditNotice(hook, paths, runningAPI(aiwire.WorktreeEditPath)); notice != "" {
 		_, _ = os.Stdout.Write(hookContextOutput("PreToolUse", notice))
 	}
 	return nil
