@@ -1,7 +1,7 @@
 // 文字の幅と折り返し: 幅はフォントのデータの表（page-font-widths.ts）を足し合わせて出し、ブラウザには測らせない。
 // 折り返しもここで決め、画面は行ごとに分けて描く（ブラウザには折り返させない）。どこで計算しても同じ行になる
 
-import { emojiGlyph, graphemes } from "./graphemes"
+import { emojiGlyph, graphemes, zeroWidth } from "./graphemes"
 import { PAGE_FONT_WIDTHS } from "./page-font-widths"
 
 export type Weight = 400 | 700
@@ -12,8 +12,8 @@ export interface Font {
   weight: Weight
 }
 
-// 表に無い字の幅（1 em を 1000 にした値）。全角の範囲の字は 1 em、ほかは半分
-const missing = (cp: number) => (cp >= 0x1100 ? 1000 : 500)
+// 表に無い字の幅（1 em を 1000 にした値）。前の字に付く符号は 0、全角の範囲の字は 1 em、ほかは半分
+const missing = (cp: number) => (zeroWidth(cp) ? 0 : cp >= 0x1100 ? 1000 : 500)
 
 // 表を、二分探索できる形（並びの最初の字・最後の字・幅）に開いたもの。太さごとに初めて使うときに作る
 const opened = new Map<Weight, { start: Int32Array; end: Int32Array; width: Int32Array }>()
@@ -47,11 +47,12 @@ function units(cp: number, weight: Weight): number {
   return missing(cp)
 }
 
-// 見た目の 1 字の幅（1 em を 1000 にした値）。絵で描く字は、どの絵柄でも 1 em。ほかは符号ごとの幅を足す
+// 見た目の 1 字の幅（1 em を 1000 にした値）。絵で描く字は、どの絵柄でも 1 em。ほかは符号ごとの幅を足す。
+// 印や字母を分けて書いた字は、合成した字（NFC）の幅で測る（ブラウザも合成した字で描く。Ứ のように、本体の字と幅の違う字がある）
 function glyphUnits(g: string, weight: Weight): number {
   if (emojiGlyph(g)) return 1000
   let sum = 0
-  for (const ch of g) sum += units(ch.codePointAt(0) as number, weight)
+  for (const ch of g.length > 1 ? g.normalize("NFC") : g) sum += units(ch.codePointAt(0) as number, weight)
   return sum
 }
 

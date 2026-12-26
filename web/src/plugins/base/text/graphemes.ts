@@ -1,13 +1,13 @@
 // 文字列を、見た目の 1 字（書記素）の並びに割る。絵文字の並び（ZWJ でつないだ物・肌色・異体字セレクタ・国旗・キーキャップ・タグ）と、
-// 結合文字の付いた字を 1 字に束ねる。常駐のエンジン（goja）には Intl.Segmenter が無く、正規表現の Unicode の性質は画面とエンジンで版がずれ得るので、
+// 結合文字の付いた字と、字母に分けて書いたハングルの音節を 1 字に束ねる。常駐のエンジン（goja）には Intl.Segmenter が無く、正規表現の Unicode の性質は画面とエンジンで版がずれ得るので、
 // 符号の範囲だけで決める（画面でも常駐でも同じ字に割れる）。Unicode の書記素の決まり（UAX #29）のうち、matomezu が描く字に要る所だけを写す
 
 import { EMOJI_BASES, EMOJI_SINGLES } from "./emoji-singles"
 
 const ZWJ = 0x200d
 
-// 前の字に付く符号: 結合文字・異体字セレクタ・肌色・キーキャップの囲み・タグ・ZWJ
-function extends_(cp: number): boolean {
+// 前の字に付き、それだけでは幅を持たない符号: 結合文字・異体字セレクタ・キーキャップの囲み・タグ・ZWJ
+export function zeroWidth(cp: number): boolean {
   return (
     (cp >= 0x0300 && cp <= 0x036f) ||
     (cp >= 0x1ab0 && cp <= 0x1aff) ||
@@ -16,11 +16,29 @@ function extends_(cp: number): boolean {
     (cp >= 0x3099 && cp <= 0x309a) ||
     (cp >= 0xfe00 && cp <= 0xfe0f) ||
     (cp >= 0xfe20 && cp <= 0xfe2f) ||
-    (cp >= 0x1f3fb && cp <= 0x1f3ff) ||
     (cp >= 0xe0020 && cp <= 0xe007f) ||
     (cp >= 0xe0100 && cp <= 0xe01ef) ||
     cp === ZWJ
   )
+}
+
+// 前の字に付く符号: 幅を持たない符号と、肌色
+const extends_ = (cp: number) => zeroWidth(cp) || (cp >= 0x1f3fb && cp <= 0x1f3ff)
+
+// ハングルの字母（初声・中声・終声）と、終声の無い音節
+const leading = (cp: number) => (cp >= 0x1100 && cp <= 0x115f) || (cp >= 0xa960 && cp <= 0xa97c)
+const vowel = (cp: number) => (cp >= 0x1160 && cp <= 0x11a7) || (cp >= 0xd7b0 && cp <= 0xd7c6)
+const trailing = (cp: number) => (cp >= 0x11a8 && cp <= 0x11ff) || (cp >= 0xd7cb && cp <= 0xd7fb)
+const syllable = (cp: number) => cp >= 0xac00 && cp <= 0xd7a3
+const openSyllable = (cp: number) => syllable(cp) && (cp - 0xac00) % 28 === 0
+
+// 分けて書いたハングルの字母 cp が、前の符号 prev と同じ音節に入るか
+function joinsSyllable(prev: number, cp: number): boolean {
+  // 仮名と漢字は、字母を見ずに外す（常駐のエンジンでは 1 字ごとの計算が重い）
+  if (prev < 0x1100 || cp < 0x1100 || (cp >= 0x3000 && cp < 0xa960)) return false
+  if (leading(prev)) return leading(cp) || vowel(cp) || syllable(cp)
+  if (vowel(prev) || openSyllable(prev)) return vowel(cp) || trailing(cp)
+  return (trailing(prev) || syllable(prev)) && trailing(cp)
 }
 
 const regional = (cp: number) => cp >= 0x1f1e6 && cp <= 0x1f1ff
@@ -38,6 +56,7 @@ export function graphemes(text: string): string[] {
       ((prev === 0x0d && cp === 0x0a) ||
         (extends_(cp) && prev !== 0x0a && prev !== 0x0d) ||
         prev === ZWJ ||
+        joinsSyllable(prev, cp) ||
         (regional(cp) && regionals === 1))
     if (join) {
       cur += ch
