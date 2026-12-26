@@ -99,6 +99,7 @@ export const FR_WORKFLOW = {
   "@matomezu/workflow:Workflow description": "Consignes à l’IA par étape",
   "@matomezu/workflow:Models": "Modèles",
   "@matomezu/workflow:Save workflow": "Enregistrer le flux",
+  "@matomezu/workflow:Delivery review": "Vérification de la livraison",
   "@matomezu/workflow:Git": "Utilisation de Git",
   "@matomezu/workflow:direct": "Modifier directement la branche principale",
   "@matomezu/workflow:merge":

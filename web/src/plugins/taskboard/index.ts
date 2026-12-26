@@ -22,6 +22,7 @@ import {
   NOTICE_ASSIGNEES,
   TICKET_LEAVE,
   TICKET_START,
+  TICKET_SWITCH,
 } from "./current-work"
 import { kit } from "./kit"
 import { PROJECT, PROJECT_ADD, PROJECT_CLOSE, PROJECT_REMOVE, PROJECT_REOPEN, PROJECT_UPDATE } from "./project"
@@ -140,6 +141,7 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
       TICKET_BODY_UPDATED,
       TICKET_COMPLETE,
       TICKET_START,
+      TICKET_SWITCH,
       TICKET_LEAVE,
       RELEASE_NOTE_WRITE,
       TOUR_PROJECT_MAKE,
@@ -222,6 +224,7 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:ticket-body-updated": typeof TICKET_BODY_UPDATED
     "@matomezu/taskboard:ticket-complete": typeof TICKET_COMPLETE
     "@matomezu/taskboard:ticket-start": typeof TICKET_START
+    "@matomezu/taskboard:ticket-switch": typeof TICKET_SWITCH
     "@matomezu/taskboard:ticket-leave": typeof TICKET_LEAVE
     "@matomezu/taskboard:release-note-write": typeof RELEASE_NOTE_WRITE
   }

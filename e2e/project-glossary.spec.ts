@@ -211,7 +211,18 @@ test("用語と使わない言葉のダイアログの書きかけは、窓を�
   await expect(term.getByRole("textbox", { name: "用語" })).toHaveValue("郵便")
   await expect(term.getByRole("textbox", { name: "意味" })).toHaveValue("知らせ 1 通")
   await expect(term.getByRole("combobox", { name: "分類" })).toHaveValue("中身")
-  await term.getByRole("button", { name: "キャンセル" }).click()
+  await term.getByRole("button", { name: "保存" }).click()
+  await expect(term).toHaveCount(0)
+
+  const rename = page.getByRole("dialog", { name: "分類名を変える" })
+  await page.getByRole("tab", { name: /^中身/ }).click()
+  await page.getByRole("button", { name: "分類名を変える" }).click()
+  await rename.getByLabel("新しい分類名").fill("ブックの中身")
+  await page.reload()
+  await page.getByRole("tab", { name: /^中身/ }).click()
+  await page.getByRole("button", { name: "分類名を変える" }).click()
+  await expect(rename.getByLabel("新しい分類名")).toHaveValue("ブックの中身")
+  await rename.getByRole("button", { name: "キャンセル" }).click()
 
   const banned = page.getByRole("dialog", { name: "使わない言葉を直す" })
   await page.getByRole("tab", { name: /^使わない言葉/ }).click()
@@ -229,6 +240,32 @@ test("用語と使わない言葉のダイアログの書きかけは、窓を�
   // 保存した書きかけは残らない
   await page.getByRole("button", { name: /語をまとめて直す/ }).click()
   await expect(banned.getByRole("textbox", { name: "語" })).toHaveCount(1)
+  await banned.getByRole("button", { name: "キャンセル" }).click()
+
+  // 1 語だけ足すダイアログ
+  const another = page.getByRole("dialog", { name: "語を足す" })
+  await page.getByRole("button", { name: "＋ 語を足す" }).click()
+  await another.getByLabel("語", { exact: true }).fill("核")
+  await page.reload()
+  await page.getByRole("tab", { name: /^使わない言葉/ }).click()
+  await page.getByRole("button", { name: "＋ 語を足す" }).click()
+  await expect(another.getByLabel("語", { exact: true })).toHaveValue("核")
+  await another.getByRole("button", { name: "キャンセル" }).click()
+
+  // 1 語だけ直すダイアログ
+  const one = page.getByRole("dialog", { name: "語を直す" })
+  const openOne = () =>
+    page.getByRole("row").filter({ hasText: "口" }).getByRole("button", { name: "語を直す" }).click()
+  await openOne()
+  await one.getByLabel("語", { exact: true }).fill("口と口")
+  await one.getByLabel("代わり").fill("入力フィールド")
+  await page.reload()
+  await page.getByRole("tab", { name: /^使わない言葉/ }).click()
+  await openOne()
+  await expect(one.getByLabel("語", { exact: true })).toHaveValue("口と口")
+  await expect(one.getByLabel("代わり")).toHaveValue("入力フィールド")
+  await one.getByRole("button", { name: "保存" }).click()
+  await expect(page.getByRole("row").filter({ hasText: "口と口" })).toContainText("入力フィールド")
 })
 
 // プロジェクト project の用語集を On にし、ワークルーム sub3 の AI が語 items を提案する。その AI として行うときのヘッダを返す

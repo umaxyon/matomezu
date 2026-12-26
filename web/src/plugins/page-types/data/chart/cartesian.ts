@@ -8,7 +8,7 @@ import type { Rect, Size } from "../../../../plugin-api"
 import { type Font, graphemes, textWidth } from "../../../base"
 import type { Table } from "../dataset/table"
 import { cellText } from "../dataset/table"
-import { type ChartProps, defaultChart, mixesCharts } from "./chart"
+import { type ChartProps, defaultChart, mixesCharts, sortsRows } from "./chart"
 import { niceTicks, tickText } from "./scale"
 
 // グラフの寸法（px）。ChartView と同じ値にする
@@ -86,10 +86,11 @@ export function fitText(text: string, w: number, font: Font = L.font): string {
   return chars.length > 0 ? `${chars.join("")}…` : ""
 }
 
-// 項目を並べる順（行の番号の並び）: sort が none なら表の順、desc・asc なら sortBy の列（無ければ 1 つ目の系列）の値で並べる（同じ値は表の順）
+// 項目を並べる順（行の番号の並び）: sort が none か、並べ方が効かないグラフ（sortsRows）なら表の順、desc・asc なら sortBy の列（無ければ 1 つ目の系列）の値で並べる（同じ値は表の順）
 export function rowOrder(table: Table, props: ChartProps): number[] {
   const all = table.rows.map((_, i) => i)
-  if (props.sort === "none") return all
+  const charts = props.series.map(s => s.chart)
+  if (props.sort === "none" || !sortsRows(props.view, props.bar, charts)) return all
   const by = props.sortBy ?? props.series[0]?.column
   const col = table.columns.findIndex(c => c.id === by)
   if (col < 0) return all

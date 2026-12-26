@@ -25,7 +25,7 @@ var helpGroups = []kong.Group{
 // cliOptions は CLI の名前・説明・--help の形と、--version が出す版
 func cliOptions() []kong.Option {
 	return []kong.Option{
-		kong.Name("matomezu"), kong.Description(description), kong.Vars{"version": version},
+		kong.Name("matomezu"), kong.Description(description), kong.Vars{"version": version, "removableAIs": aiClientArguments()},
 		kong.ExplicitGroups(helpGroups),
 		kong.ConfigureHelp(kong.HelpOptions{Compact: true, NoExpandSubcommands: true}),
 		kong.Help(printHelp),
