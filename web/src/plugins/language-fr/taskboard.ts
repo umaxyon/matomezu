@@ -138,6 +138,7 @@ export const FR_TASKBOARD = {
   "@matomezu/taskboard:Latest": "Dernier",
   "@matomezu/taskboard:None": "Aucun",
   "@matomezu/taskboard:current work": "Travail en cours",
+  "@matomezu/taskboard:switch current ticket": "Changer de ticket en cours",
   "@matomezu/taskboard:start ticket": "Commencer un ticket",
   "@matomezu/taskboard:leave ticket": "Quitter un ticket",
   "@matomezu/taskboard:Add ticket by AI": "Ajouter un ticket",

@@ -1,9 +1,12 @@
 // 文字枠の字を置く所と、文字枠を文字に寄せる大きさ: 幅と折り返しは base の文字計算（フォントのデータ。文字の装飾を読み、太字は太字の幅）で出し、ブラウザには測らせない。
 // 箱（box）のある文字枠は、字を枠の端から textBoxInset だけ内側に置く
 
-import type { Rect } from "../../../plugin-api"
+import type { Rect, Size } from "../../../plugin-api"
 import { parseRich, type RichLine, richWidth, wrapRich } from "../../base"
 import type { TextBox } from "./props"
+
+type VAlign = "top" | "middle" | "bottom"
+const drawnVAlignOf = (vAlign: unknown): VAlign => (vAlign === "middle" || vAlign === "bottom" ? vAlign : "top")
 
 // 字を書くアイテム（文字枠・吹き出し）の文字の大きさ（px）の既定
 export const DEFAULT_FONT_SIZE = 24
@@ -16,6 +19,9 @@ export const DEFAULT_STROKE_WIDTH = 1
 export const NO_OUTLINE = "none"
 // 文字枠の行の高さ（文字の大きさに対する倍率）。文字枠の絵と書き換えの入力、置くときの大きさが同じ値を使う
 export const TEXT_LINE_HEIGHT = 1.3
+// 行の数 lineCount と文字の大きさ fontSize から、字の高さ（余白は含まない）。空でも 1 行分
+export const textLinesHeight = (lineCount: number, fontSize: number): number =>
+  Math.max(1, lineCount) * fontSize * TEXT_LINE_HEIGHT
 // 文字が空の文字枠の幅（px）: 1 文字より狭く、カーソルが 3 つ並ぶくらい。文字を打つと文字の幅に寄る
 export const EMPTY_TEXT_WIDTH = 12
 
@@ -94,6 +100,18 @@ export function textScaledSize(
   return { w: scaledW, h: kept(size.h, textFitSize(text, look, size.w).h, textFitSize(text, to, scaledW).h) }
 }
 
+// 字が枠に入りきらないときは上寄せで描く（下で切る見え方を保つ）
+export function textDrawnVAlign(text: string, look: TextLook, size: Size, vAlign: unknown): VAlign {
+  return textFitSize(text, look, size.w).h > size.h + 1 ? "top" : drawnVAlignOf(vAlign)
+}
+
+// 枠の高さ frameH の内側に、高さ textH の字を縦の位置 vAlign で置くときの、上からのずらし
+export function textVShift(frameH: number, inset: number, textH: number, vAlign: VAlign): number {
+  const room = frameH - 2 * inset - textH
+  if (room <= 0 || vAlign === "top") return 0
+  return vAlign === "middle" ? room / 2 : room
+}
+
 // 文字 text を収める文字枠の幅と高さ（箱の余白と枠を含む）。折り返さない枠（wrapWidth が null）は、いちばん長い行の幅に合わせ、
 // 折り返す枠は幅 wrapWidth（文字枠の幅）のまま、高さだけを行の数に合わせる。空のときの字の幅は EMPTY_TEXT_WIDTH
 export function textFitSize(text: string, look: TextLook, wrapWidth: number | null): { w: number; h: number } {
@@ -107,6 +125,6 @@ export function textFitSize(text: string, look: TextLook, wrapWidth: number | nu
   const widest = Math.max(0, ...lines.map(line => richWidth(line, font)))
   return {
     w: wrapWidth ?? Math.max(EMPTY_TEXT_WIDTH, Math.ceil(widest) + CARET) + Math.ceil(2 * inset),
-    h: Math.ceil(Math.max(1, lines.length) * size * TEXT_LINE_HEIGHT + 2 * inset),
+    h: Math.ceil(textLinesHeight(lines.length, size) + 2 * inset),
   }
 }

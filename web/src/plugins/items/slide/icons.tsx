@@ -81,6 +81,29 @@ export const DISTRIBUTE_ICONS = {
   horizontal: alignIcon("M3 20h2M10 20h4M19 20h2", "M3 6h3v10H3zM10 6h4v10h-4zM18 6h3v10h-3z"),
   vertical: alignIcon("M20 3v2M20 10v4M20 19v2", "M5 3h10v3H5zM5 10h10v4H5zM5 18h10v3H5z"),
 } as const
+// 文字の横の寄せ（横線 3 本を左・中央・右に寄せる）
+const textAlignIcon = (x: (w: number) => number) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d={`M${x(16)} 6h16M${x(10)} 11h10M${x(16)} 16h16`} />
+  </svg>
+)
+export const TEXT_ALIGN_ICONS = {
+  left: textAlignIcon(() => 4),
+  center: textAlignIcon(w => 12 - w / 2),
+  right: textAlignIcon(w => 20 - w),
+} as const
+// 文字の縦の位置（枠の中の上・真ん中・下に短い横線）
+const textVAlignIcon = (y: number) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <rect x="4" y="4" width="16" height="16" rx="2" />
+    <path d={`M8 ${y}h8`} />
+  </svg>
+)
+export const TEXT_VALIGN_ICONS = {
+  top: textVAlignIcon(8),
+  middle: textVAlignIcon(12),
+  bottom: textVAlignIcon(16),
+} as const
 // バーのボタンと入力Form の絵（名前は aria-label と title で出す）。色の絵は、色を選ぶボタンが下に今の色の帯を足す
 const LINE = {
   fill: "none",

@@ -98,6 +98,7 @@ export const ZH_TW_WORKFLOW = {
   "@matomezu/workflow:Workflow description": "各階段的 AI 指示",
   "@matomezu/workflow:Models": "模型",
   "@matomezu/workflow:Save workflow": "儲存工作流程",
+  "@matomezu/workflow:Delivery review": "交付審核",
   "@matomezu/workflow:Git": "Git 使用方式",
   "@matomezu/workflow:direct": "直接編輯主分支",
   "@matomezu/workflow:merge": "為每張單建立分支，完成後合併至主分支",

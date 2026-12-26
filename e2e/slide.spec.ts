@@ -898,3 +898,90 @@ test.describe("中身ごと拡大して描く形", () => {
     expect(await scale()).toBe(grown)
   })
 })
+
+const ALIGN_BOOK = testBook("b-align", "寄せ", [
+  testBinder(
+    "b-align-slides",
+    "寄せ",
+    SLIDE,
+    withSlide(testPage(SLIDE, "p1", { title: "1", paper: "@matomezu/base:ratio-16x9" }), [
+      {
+        id: "t-align",
+        x: 80,
+        y: 80,
+        item: "@matomezu/slide:slide-text",
+        w: 360,
+        h: 180,
+        props: { text: "寄せの見本", fontSize: 32, box: { fill: "#ffffff", stroke: "#333333", width: 2 } },
+      },
+      {
+        id: "t-bare",
+        x: 480,
+        y: 80,
+        item: "@matomezu/slide:slide-text",
+        w: 360,
+        h: 180,
+        props: { text: "箱なしの見本", fontSize: 32 },
+      },
+      {
+        id: "c-align",
+        x: 80,
+        y: 320,
+        item: "@matomezu/slide:slide-callout",
+        w: 360,
+        h: 180,
+        props: { text: "吹き出しの見本", fontSize: 32 },
+      },
+    ]),
+  ),
+])
+
+test.describe("文字枠の寄せ", () => {
+  test.use({ books: [ALIGN_BOOK] })
+
+  async function alignFace(page: Page, id: string, text: string) {
+    const item = page.locator(`[data-item="${id}"]`)
+    await item.click()
+    const bar = page.locator("[data-bar]")
+    await expect(bar.getByRole("button", { name: "横の寄せ" })).toBeVisible()
+    await expect(bar.getByRole("button", { name: "縦の位置" })).toBeVisible()
+    const face = item.locator("div").filter({ hasText: text }).last()
+    await expect(face).toHaveCSS("text-align", "left")
+    const before = (await face.boundingBox())!
+    await bar.getByRole("button", { name: "横の寄せ" }).click()
+    await page.getByRole("menuitemradio", { name: "中央" }).click()
+    await expect(face).toHaveCSS("text-align", "center")
+    await bar.getByRole("button", { name: "縦の位置" }).click()
+    await page.getByRole("menuitemradio", { name: "下" }).click()
+    await expect.poll(async () => (await face.boundingBox())!.y).toBeGreaterThan(before.y + 20)
+  }
+
+  test("バーの横の寄せと縦の位置で、箱の中の字が中央と下に寄る", async ({ page }) => {
+    await openFirstBook(page)
+    await alignFace(page, "t-align", "寄せの見本")
+  })
+
+  test("箱の無い文字枠も、バーの横の寄せと縦の位置で字が中央と下に寄る", async ({ page }) => {
+    await openFirstBook(page)
+    await alignFace(page, "t-bare", "箱なしの見本")
+  })
+
+  test("吹き出しも、バーの横の寄せと縦の位置で字が中央と下に寄る", async ({ page }) => {
+    await openFirstBook(page)
+    await alignFace(page, "c-align", "吹き出しの見本")
+  })
+
+  test("下に寄せた文字枠は、書き直している間も字が下に寄る", async ({ page }) => {
+    await openFirstBook(page)
+    const item = page.locator('[data-item="t-align"]')
+    await item.click()
+    await page.locator("[data-bar]").getByRole("button", { name: "縦の位置" }).click()
+    await page.getByRole("menuitemradio", { name: "下" }).click()
+    await item.dblclick()
+    const editor = page.getByRole("textbox", { name: "文字枠", includeHidden: true })
+    await expect(editor).toBeFocused()
+    await expect
+      .poll(async () => editor.evaluate(el => parseFloat(getComputedStyle(el).paddingTop)))
+      .toBeGreaterThan(40)
+  })
+})

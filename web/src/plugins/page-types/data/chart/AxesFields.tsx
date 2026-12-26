@@ -8,7 +8,7 @@ import { controlClass, Field, useScreenRegionRef } from "../../../base/ui"
 import styles from "../dataset/DataDialog.module.css"
 import type { Draft } from "../dataset/draft"
 import { kit } from "../kit"
-import { type AxesDraft, chooseChart, togglePicked, toggleValue, withView } from "./axes-draft"
+import { type AxesDraft, canSort, canSortBy, chooseChart, togglePicked, toggleValue, withView } from "./axes-draft"
 import { CardFields } from "./CardFields"
 import { CellVisualFields } from "./CellVisualFields"
 import { CHART_VIEW_TITLES, CHART_VIEWS, type ChartViewKind, defaultChart, mixesCharts } from "./chart"
@@ -156,7 +156,7 @@ export function AxesFields({
               )}
             </Field>
           )}
-          {(view === "bar" || view === "pie") && (
+          {canSort(axes) && (
             <Field label={t("Order")}>
               {id => (
                 <select
@@ -220,7 +220,7 @@ export function AxesFields({
               )}
             </>
           )}
-          {view === "bar" && axes.sort !== "none" && axes.values.length > 1 && (
+          {canSortBy(axes) && (
             <Field label={t("Order by")}>
               {id => (
                 <select
