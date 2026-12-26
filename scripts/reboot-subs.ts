@@ -134,5 +134,5 @@ export async function waitForCodex(
     } else if (/^\s*›/m.test(frame)) return
     await sleep(2000)
   }
-  throw new Error("Codex の入力欄が現れません。新しい端末を確認してください")
+  throw new Error("Codex の入力待ちを確認できません。新しい端末を確認してください")
 }

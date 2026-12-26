@@ -57,7 +57,7 @@ test("同じ作業フォルダの最新 CLI を選び、古い Claude の記録�
 
 const locked = "This conversation is open in\nanother app\nPress r to retry"
 const skipWait = async () => {}
-test("Codex の拒否が続いた時だけ r を送り、入力欄で終える", async () => {
+test("Codex の拒否が続いた時だけ r を送り、入力待ちを確認したら終える", async () => {
   const frames = [locked, locked, locked, "› ready", "› ready"]
   let retries = 0
   await waitForCodex(
