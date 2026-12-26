@@ -25,10 +25,10 @@ export function parseUnicodeRange(value: string): readonly CodeRange[] | null {
 
 const hex = (s: string): number => Number.parseInt(s, 16)
 
-// 文字 text に使われている字の符号の番号
+// 文字 text に使われている字の符号の番号。印や字母を分けて書いた字は、合成した字（NFC）で描かれるので、その番号も入れる
 export function codePointsOf(text: string): ReadonlySet<number> {
   const out = new Set<number>()
-  for (const ch of text) {
+  for (const ch of text + text.normalize("NFC")) {
     const c = ch.codePointAt(0)
     if (c !== undefined) out.add(c)
   }

@@ -48,7 +48,8 @@ function units(cp: number, weight: Weight): number {
 }
 
 // 見た目の 1 字の幅（1 em を 1000 にした値）。絵で描く字は、どの絵柄でも 1 em。ほかは符号ごとの幅を足す。
-// 印や字母を分けて書いた字は、合成した字（NFC）の幅で測る（ブラウザも合成した字で描く。Ứ のように、本体の字と幅の違う字がある）
+// 印や字母を分けて書いた字は、合成した字（NFC）の幅で測る（Ứ のように、本体の字と幅の違う字がある）。
+// ブラウザは、分けて書いた Ơ などを端末の字体で描くことがあり、そのときは描いた幅が少し違う
 function glyphUnits(g: string, weight: Weight): number {
   if (emojiGlyph(g)) return 1000
   let sum = 0
