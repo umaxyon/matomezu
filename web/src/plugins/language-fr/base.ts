@@ -440,6 +440,8 @@ export const FR_BASE = {
   "@matomezu/base:Vacant room": "La salle de travail est vacante",
   "@matomezu/base:A note cannot be sent": "Impossible d'envoyer une note",
   "@matomezu/base:{action}: {reason}": "{action} : {reason}",
+  "@matomezu/base:The note is too long": "La note est trop longue",
+  "@matomezu/base:{count} / {limit} characters · {over} over": "{count} / {limit} caractères · {over} en trop",
   "@matomezu/base:Not allowed now": "Non autorisé pour le moment",
   "@matomezu/base:The action was refused": "L'action a été refusée",
   "@matomezu/base:Add note": "Ajouter une note",
