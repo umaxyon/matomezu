@@ -99,6 +99,7 @@ export const PT_BR_WORKFLOW = {
   "@matomezu/workflow:Workflow description": "Instruções para a IA em cada etapa",
   "@matomezu/workflow:Models": "Modelos",
   "@matomezu/workflow:Save workflow": "Salvar fluxo",
+  "@matomezu/workflow:Delivery review": "Revisão da entrega",
   "@matomezu/workflow:Git": "Uso do Git",
   "@matomezu/workflow:direct": "Editar diretamente na branch principal",
   "@matomezu/workflow:merge": "Criar uma branch por ticket e mesclar na principal ao concluir",

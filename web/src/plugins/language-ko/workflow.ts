@@ -99,6 +99,7 @@ export const KO_WORKFLOW = {
   "@matomezu/workflow:Workflow description": "단계별 AI 지침",
   "@matomezu/workflow:Models": "모델",
   "@matomezu/workflow:Save workflow": "워크플로 저장",
+  "@matomezu/workflow:Delivery review": "납품 검토",
   "@matomezu/workflow:Git": "Git 사용 방식",
   "@matomezu/workflow:direct": "기본 브랜치에서 직접 편집",
   "@matomezu/workflow:merge": "티켓마다 브랜치를 만들고 완료 후 기본 브랜치에 병합",
