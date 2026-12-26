@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/umaxyon/matomezu/internal/engine"
+	"github.com/umaxyon/matomezu/internal/storage"
 )
 
 // AI の口（/api/ai/ の口）の全部が、答えの id を縮めるかの表 shortenedPatterns に載っている（表には足した口だけが載っている）
@@ -35,10 +36,14 @@ func TestShortenedPatternsCoverEveryAIRoute(t *testing.T) {
 // 受けた値は、ちょうど 8 文字の小文字の 16 進で、知っている id の 1 つにだけ当たるときだけ完全な id に直す。2 つ以上なら候補を添えて断る
 func TestIDHeadsFull(t *testing.T) {
 	t.Parallel()
+	h := emptyHub(t)
+	h.mu.Lock()
+	h.pages["bbbb2222-0000-4000-8000-000000000002"] = newPageRow(json.RawMessage(`{"title":"Two"}`), 1)
+	h.mu.Unlock()
 	heads := idHeads{
-		"aaaa1111": {{id: "aaaa1111-0000-4000-8000-000000000001", kind: "page", body: json.RawMessage(`{"title":"One"}`)}},
+		"aaaa1111": {{id: "aaaa1111-0000-4000-8000-000000000001", kind: "page"}},
 		"bbbb2222": {
-			{id: "bbbb2222-0000-4000-8000-000000000002", kind: "page", body: json.RawMessage(`{"title":"Two"}`)},
+			{id: "bbbb2222-0000-4000-8000-000000000002", kind: "page"},
 			{id: "bbbb2222-0000-4000-8000-000000000003", kind: "@matomezu/taskboard:ticket"},
 		},
 	}
@@ -51,9 +56,9 @@ func TestIDHeadsFull(t *testing.T) {
 		{"aaaa1111ff", "aaaa1111ff", ""},
 		{"bbbb2222", "bbbb2222", `bbbb2222-0000-4000-8000-000000000002 (page "Two"), bbbb2222-0000-4000-8000-000000000003 (@matomezu/taskboard:ticket)`},
 	} {
-		got, refusal := heads.full(c.in)
+		got, refusal := h.fullID(heads, c.in)
 		if got != c.want || (c.refused == "") != (refusal == "") || !strings.Contains(refusal, c.refused) {
-			t.Errorf("full(%q) = %q, %q; want %q, %q", c.in, got, refusal, c.want, c.refused)
+			t.Errorf("fullID(%q) = %q, %q; want %q, %q", c.in, got, refusal, c.want, c.refused)
 		}
 	}
 }
@@ -306,5 +311,63 @@ func TestWakeShortensIDsInComposedText(t *testing.T) {
 	h.mu.Unlock()
 	if want := "page " + page[:8] + " and " + other; got != want {
 		t.Fatalf("queued line = %q, want %q", got, want)
+	}
+}
+
+// 断りに並べる候補の題名は、AI に見せない物（ゴミ箱の中・隠しページ・読めない物のフォルダの中・開けないブック）では出さない（id と種類は残す）。見える物の題名は出す。
+// 先頭 8 文字が重なったとき（ambiguous-id）も、1 つにだけ当たって完全な id が要るとき（full-id-needed）も同じ
+func TestRefusalsLeaveOutTheTitlesOfWhatAIDoesNotSee(t *testing.T) {
+	t.Parallel()
+	s, h := joinWorld(t, joinStore(t))
+	page := firstPageOfNewBook(t, h)
+	ai := joinedAI(t, s)
+	const tail = "-0000-4000-8000-00000000000"
+	const seen = "abcd0001" + tail + "1"
+	unseen := map[string]string{}
+	h.mu.Lock()
+	put := func(id, title, at string, hidden bool) {
+		body, _ := json.Marshal(map[string]any{"kind": "page", "id": id, "type": "@matomezu/markdown:markdown", "title": title, "hidden": hidden})
+		h.pages[id], h.places[id] = newPageRow(body, 1), at
+	}
+	put(seen, "Seen title", storage.HomeID, false)
+	for i, c := range []struct {
+		at     string
+		hidden bool
+	}{{storage.TrashID, false}, {storage.HomeID, true}, {storage.UnreadableID, false}} {
+		n := string(rune('2' + i))
+		put("abcd0001"+tail+n, "Secret "+n, c.at, c.hidden)
+		put("abcd000"+n+tail+n, "Secret "+n, c.at, c.hidden)
+		unseen["abcd000"+n] = "abcd000" + n + tail + n
+	}
+	const broken = "abcd0005" + tail + "5"
+	h.books[broken] = newEntry(json.RawMessage(`{"id":"`+broken+`","title":"Secret 5","lineup":[]}`), 1)
+	h.places[broken] = storage.HomeID
+	h.bookWarnings[broken] = engine.BookWarning{Unreadable: true}
+	unseen["abcd0005"] = broken
+	h.mu.Unlock()
+
+	check := func(what, body, reason string, want ...string) {
+		t.Helper()
+		if !strings.Contains(body, reason) || strings.Contains(body, "Secret") {
+			t.Errorf("%s = %s; want %s without the titles AI does not see", what, body, reason)
+		}
+		for _, w := range want {
+			if !strings.Contains(body, w) {
+				t.Errorf("%s = %s; want %s in it", what, body, w)
+			}
+		}
+	}
+	perform := func(args map[string]any) string {
+		req, _ := json.Marshal(map[string]any{"action": "@matomezu/base:page-update", "args": args, "on": engine.On{Page: page}})
+		_, body := send(t, "POST", s.URL+"/api/ai/perform", string(req), ai)
+		return body
+	}
+	all := []string{seen + " (page ", "Seen title", "abcd0001" + tail + "2 (page)", "abcd0001" + tail + "3 (page)", "abcd0001" + tail + "4 (page)"}
+	_, body := send(t, "GET", s.URL+"/api/ai/pages/abcd0001", "", ai)
+	check("read_page by a colliding head", body, "ambiguous-id", all...)
+	check("a colliding head where no id is declared", perform(map[string]any{"title": "abcd0001"}), "full-id-needed", all...)
+	for head, id := range unseen {
+		check("the head of "+id+" as a value", perform(map[string]any{"title": head}), "full-id-needed", id)
+		check("the head of "+id+" as a key", perform(map[string]any{"fields": map[string]any{head: 1}}), "full-id-needed", id)
 	}
 }
