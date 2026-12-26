@@ -120,3 +120,16 @@ func TestHelpTellsWhatInstallPluginTakes(t *testing.T) {
 	}
 	t.Error("install-plugin is not listed")
 }
+
+// plugin remove の --help は、外せる AI のプログラムの全部を、受ける別名も添えて並べる
+func TestPluginRemoveHelpNamesEveryAI(t *testing.T) {
+	t.Parallel()
+	help := strings.Join(strings.Fields(helpOf(t, "plugin", "remove")), " ")
+	for _, c := range aiClients {
+		for _, name := range append([]string{c.name}, c.aliases...) {
+			if !strings.Contains(help, name) {
+				t.Errorf("%s is missing:\n%s", name, help)
+			}
+		}
+	}
+}
