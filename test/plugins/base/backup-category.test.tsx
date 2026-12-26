@@ -210,6 +210,43 @@ test("離れてすぐ閉じても 1 回だけ頼む。答えを待つ間に頼�
   ])
 })
 
+test("答えを待つ間に元の値へ戻しても、戻した値になる", async () => {
+  const { panel, asked } = await renderBackups()
+  const folder = within(panel()).getByRole("textbox", { name: "置き場" }) as HTMLInputElement
+  const keep = within(panel()).getByRole("spinbutton", { name: "残す数" })
+  const leaveWith = (field: HTMLElement, value: string) => {
+    fireEvent.change(field, { target: { value } })
+    fireEvent.blur(field)
+  }
+  await act(async () => {
+    leaveWith(keep, "9")
+    leaveWith(keep, "7")
+    leaveWith(folder, "/elsewhere")
+    fireEvent.click(within(panel()).getByRole("button", { name: "既定の置き場に" }))
+  })
+  expect(asked.configured).toEqual([
+    { daily: "on", keep: 9, dir: "" },
+    { daily: "on", keep: 7, dir: "" },
+    { daily: "on", keep: 7, dir: "/elsewhere" },
+    { daily: "on", keep: 7, dir: "" },
+  ])
+  expect(folder.value).toBe("/home/me/.matomezu/backups")
+})
+
+test("置き場の断りと打ったパスは、続けて変えた残す数が通っても残る", async () => {
+  const { panel } = await renderBackups()
+  const folder = within(panel()).getByRole("textbox", { name: "置き場" }) as HTMLInputElement
+  const keep = within(panel()).getByRole("spinbutton", { name: "残す数" })
+  await act(async () => {
+    fireEvent.change(folder, { target: { value: "/nope" } })
+    fireEvent.blur(folder)
+    fireEvent.change(keep, { target: { value: "9" } })
+    fireEvent.blur(keep)
+  })
+  expect(within(panel()).getByRole("alert").textContent).toBe("このフォルダには書けません")
+  expect(folder.value).toBe("/nope")
+})
+
 test("閉じたあとに置き場が断られたら、トーストで知らせる。画面で断られたパスは、閉じるときに頼み直さない", async () => {
   const { panel, asked } = await renderBackups()
   const folder = within(panel()).getByRole("textbox", { name: "置き場" })
