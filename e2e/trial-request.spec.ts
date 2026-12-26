@@ -1,5 +1,5 @@
 // 試験の頼み: AI が頼んだ試験は、郵便で［開始する］を押すまで始まらず、終わりまで同じ郵便に出る。ペアリングしたホストへ送って届かなければ、
-// もう一度始められる。試験会場では、ペアリングしたホストの試験を、1 回の確かめで許す
+// もう一度始められる。試験会場にはホストの名前を出さず、試験の許しのダイアログで、ペアリングしたホストの試験を、1 回の確かめで許す
 import { expect, type Page, test } from "./fixtures"
 import { aiPerform, joinParticipant } from "./helpers/ai"
 import { mailboxPane } from "./helpers/mail"
@@ -68,14 +68,26 @@ test("ペアリングしたホストの試験は、郵便で開始すると送�
   await page.getByRole("button", { name: "matomezu ヘルプセンター" }).click()
   await page.getByRole("dialog", { name: "matomezu ヘルプセンター" }).getByRole("button", { name: "試験会場" }).click()
   const venue = page.getByRole("dialog", { name: "試験会場" })
+  await expect(venue).toContainText("ペアリングしたホストからの試験")
+  await expect(venue).toContainText("許していません")
+  await expect(venue).not.toContainText("taro")
+  await page.screenshot({ path: test.info().outputPath("venue-not-allowed.png") })
+  await venue.getByRole("button", { name: "試験の許し…" }).click()
+  const allows = page.getByRole("dialog", { name: "試験の許し" })
+  await expect(allows).toContainText("taro@desk")
   await page.screenshot({ path: test.info().outputPath("allows.png") })
-  await venue.getByRole("button", { name: "許す…" }).click()
+  await allows.getByRole("button", { name: "許す…" }).click()
   const confirm = page.getByRole("dialog", { name: "試験を始められるようにしますか" })
   await expect(confirm).toContainText("そのホストから届くプラグインの物の全部に効きます")
   await page.screenshot({ path: test.info().outputPath("allow.png") })
   await confirm.getByRole("button", { name: "許す" }).click()
-  await expect(venue).toContainText("許しています")
+  await expect(allows).toContainText("許しています")
+  await page.keyboard.press("Escape")
+  await expect(venue).toContainText("許しているホスト: 1")
+  await expect(venue).not.toContainText("taro")
+  await page.screenshot({ path: test.info().outputPath("venue-allowed.png") })
   expect(await storedRecords(page.request, PAIRED)).toMatchObject([{ receiverPayloads: "accepted" }])
-  await venue.getByRole("button", { name: "許すのをやめる" }).click()
-  await expect(venue).toContainText("許していません")
+  await venue.getByRole("button", { name: "試験の許し…" }).click()
+  await allows.getByRole("button", { name: "許すのをやめる" }).click()
+  await expect(allows).toContainText("許していません")
 })
