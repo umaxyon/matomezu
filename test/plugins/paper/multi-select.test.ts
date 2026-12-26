@@ -1,4 +1,4 @@
-// 複数選択: Mod+クリックの選び方（placing/selection.ts）、ブックが変わったら無くなった物を選択から外す（core の followBook）、全部を選ぶ・まとめて消すコマンド、
+// 複数選択: 足す押しの選び方（placing/selection.ts）、ブックが変わったら無くなった物を選択から外す（core の followBook）、全部を選ぶ・まとめて消すコマンド、
 // 複数を選んだ右クリックのメニュー、両端の形を一緒に動かした線の手直し（base の followConnectors）
 
 import { expect, test } from "bun:test"
@@ -38,7 +38,7 @@ const connect = (store: Store, from: string, to: string, props: Record<string, u
 const move = (store: Store, items: string[], by: { x: number; y: number }) =>
   store.actions.perform("@matomezu/paper:item-move", { items, by }, { page: "p1" })
 
-test("押したときの選び方: Mod なら足す（選んでいる物は、動かさずに離したときに外す）。修飾なしで選んでいる物を押したら、離したときにその 1 つへ選び直す", () => {
+test("押したときの選び方: 足す押しなら足す（選んでいる物は、動かさずに離したときに外す）。修飾なしで選んでいる物を押したら、離したときにその 1 つへ選び直す", () => {
   expect(pressSelection(EMPTY, [], "a", { additive: false })).toEqual({ now: ["a"], drag: ["a"], release: null })
   expect(pressSelection(EMPTY, ["a"], "b", { additive: true })).toEqual({
     now: ["a", "b"],
@@ -151,7 +151,7 @@ test("両端の形を一緒に動かすと、線の手直しした区間も同�
   expect(linesOf(page(store))[0]!.props.via).toEqual([320])
 })
 
-test("範囲のドラッグ: 少しでもかかったページの形と、両端がどちらもその形の線を選ぶ。Mod なら押す前の選択に足す", () => {
+test("範囲のドラッグ: 少しでもかかったページの形と、両端がどちらもその形の線を選ぶ。足す押しなら押す前の選択に足す", () => {
   const store = ready()
   place(store, 100, 100)
   place(store, 400, 100)
@@ -188,7 +188,7 @@ function withList(store: Store) {
   return { list, rows: [row("一"), row("二")] as [string, string] }
 }
 
-test("リストの行を選んでいるときに、ほかの物を Mod+クリックすると、行はそのリストに置き換わる（範囲のドラッグの Mod も同じ。行を選べるのは同じリストの行どうし）", () => {
+test("リストの行を選んでいるときに、ほかの物を足す押しで選ぶと、行はそのリストに置き換わる（足す範囲のドラッグも同じ。行を選べるのは同じリストの行どうし）", () => {
   const store = ready()
   const box = (place(store, 40, 40) as { result: { item: string } }).result.item
   const { list, rows } = withList(store)
