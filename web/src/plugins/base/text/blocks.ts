@@ -5,7 +5,7 @@
 // 寸法は形の中の幅（枠と左右の余白の内側）で受け取る。画面（BlocksView）はこの値のとおりに描く。文字の幅と折り返しは text.ts（画面でも常駐でも同じ行になる）
 
 import { z } from "zod"
-import { type BodyColumn, FULL_WIDTH } from "./caption-body"
+import { type BodyColumn, columnOf, columnSides, columnWidthAfter, type FULL_WIDTH } from "./column"
 import { graphemes } from "./graphemes"
 import {
   clampRich,
@@ -77,11 +77,8 @@ export function blocksText(blocks: readonly BlockLook[]): string {
 }
 
 // 中の幅 inner の、ブロック b の列（幅が無いか、中より広ければ中いっぱい。least より狭くはしない）
-export function blockColumn(b: Pick<BlockLook, "align" | "width">, inner: number, least: number): BodyColumn {
-  const w = Math.min(inner, Math.max(b.width ?? inner, least))
-  const x = b.align === "left" ? 0 : b.align === "right" ? inner - w : (inner - w) / 2
-  return { x, w }
-}
+export const blockColumn = (b: Pick<BlockLook, "align" | "width">, inner: number, least: number): BodyColumn =>
+  columnOf(b, inner, least)
 
 // 描くブロック 1 つ: 列・上からの位置・描く行（空の文字は空の行 1 つ）
 export interface LaidBlock {
@@ -169,22 +166,14 @@ export function blocksPlaceWidth(blocks: readonly BlockLook[]): number {
   return Math.ceil(richWidth({ head: line.head, runs: shown }, L.body))
 }
 
-// ブロックの列の端のうち、つかんで動かせる側（寄せの側の端は動かさない）
-export const blockSides = (align: Align): readonly ("left" | "right")[] =>
-  align === "left" ? ["right"] : align === "right" ? ["left"] : ["left", "right"]
+// ブロックの列の端のうち、つかんで動かせる側（columnSides）
+export const blockSides = (align: Align): readonly ("left" | "right")[] => columnSides(align)
 
-// ブロック b の列の端（side）をつかんで、紙の上で dx だけ横に動かしたときの幅（中いっぱいになれば FULL_WIDTH。幅を消す）。
-// 中央寄せなら両側が同じだけ縮み、左寄せなら右の端、右寄せなら左の端だけが動く
-export function blockWidthAfter(
+// ブロック b の列の端（side）をつかんで、紙の上で dx だけ横に動かしたときの幅（columnWidthAfter）
+export const blockWidthAfter = (
   b: Pick<BlockLook, "align" | "width">,
   inner: number,
   least: number,
   side: "left" | "right",
   dx: number,
-): number | typeof FULL_WIDTH {
-  const now = blockColumn(b, inner, least).w
-  const grow = side === "right" ? dx : -dx
-  const next = Math.round(now + (b.align === "center" ? 2 * grow : grow))
-  if (next >= inner) return FULL_WIDTH
-  return Math.max(next, least)
-}
+): number | typeof FULL_WIDTH => columnWidthAfter(b, inner, least, side, dx)
