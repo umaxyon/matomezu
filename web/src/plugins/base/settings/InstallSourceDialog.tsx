@@ -3,6 +3,7 @@
 import { useId, useRef, useState } from "react"
 import type { PluginSource, StagedPlugin } from "../../../store/host-state"
 import { useMessages } from "../../../ui/i18n"
+import { useUnfinishedText } from "../../../ui/unfinished-hooks"
 import { ModalForm } from "../dialog-host/Confirm"
 import { ActionButton, Note, Problem } from "../dialog-host/FormParts"
 import { kit } from "../kit"
@@ -79,7 +80,7 @@ export function InstallSourceDialog({
 }) {
   const t = useMessages(kit)
   const { stagePlugin } = useInstallPlugin()
-  const [path, setPath] = useState("")
+  const [path, setPath] = useUnfinishedText(kit, { form: "install-source" }, "") // 読むまで書きかけ置き場に預ける
   const [busy, setBusy] = useState(false)
   const [refused, setRefused] = useState<Refused | null>(null)
   const pathId = useId()
