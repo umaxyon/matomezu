@@ -101,6 +101,16 @@ AI のプログラムや OS・LAN での動きを変える課題は、同じコ�
 
   初回は Create project からフォルダを選ぶ途中で画面が固まり、WSLg 1.0.71 でほかのウィンドウも表示できなくなった。WSL の再起動後に上記の手順で参加を確認した。フリーズの原因と、プロジェクトを選んだ場合の動作は未確認。
 
+**WSL での Grok Build デスクトップ版の参加確認（M-0952）**
+
+2026-12-26、WSL 2（Ubuntu 24.04.4 LTS、x86_64）で Linux 版 Grok Build 3.36.4 を起動した。エージェントの画面を開いてから WSL の端末で `matomezu plugin install grok` を実行し、アプリ用の部品 0.1.0 を入れて Linux 版を開き直した。
+
+- Auto-Review (Sandboxed) で、コマンドの許可リストに `matomezu grok desktop watch` がないときは、参加を受け入れても知らせが未配達のままだった。見張りは WSL の常駐とは別のネットワーク名前空間で動いており、常駐への接続がなかった（M-0958）。
+- 退室して見張りを止め、上記のコマンドを許可リストに追加した。新しい会話では見張りが WSL の常駐に接続し、参加者の一覧に表示され、参加の文が届いた。待機中に別の会話から合言葉を送ると、知らせで起きて `send_message` で正しく返信した。
+- 最初のモデル試験は試験画面の終了扱いで採点されなかった。設定を変えずに再試験し、Grok 4.7 が 95/100 点。計算結果の返信は催促後に成功し、ほかの 6 項目は合格した。返信、質問、終了依頼で実行の確認が出た。催促との因果関係は未確認。
+- 再試験後、MCP の許可リストに `plugin-matomezu-matomezu-app:send_message` だけを追加し、同じ会話に別の合言葉を送った。実行の確認は出ず、自動で正しい返信が届いた。ほかの操作の許可は追加していない。画面で退室させたあと、参加者の一覧から消えたことを確認した。
+- 別の会話で個別許可を外した状態から比較した。最初の合言葉への返信は Run で今回だけ許可した。同じ会話で MCP の許可リストに `plugin-matomezu-matomezu-app:*` を追加すると、次の合言葉には Run が出ず、正しい返信が届いた。追加後に試したのは `send_message` のみ。
+
 確かめ方の要点:
 - 参加: 新しい会話で join し、ワークルームに参加者として出るか。参加の文が AI に届くか
 - 起こす知らせ: 待っている会話・生成中の会話・会話を閉じた後・（Claude Code は）中断した後、のそれぞれでメッセージを送り、届き方と常駐の答え（delivered・woken・absent・held・failed）を見る。デスクトップ版の Codex は、待っている会話が 10 秒ほどで起きて中身を読むか、閉じた会話を開き直したときに決まり文が残っていないかも見る。matomezu run の中の Codex は、ターンの途中に送り、次の呼び出しの結果で届くか、呼び出しの無いターンなら終わった直後に届くかも見る
@@ -182,7 +192,7 @@ Auto の形を基本にし、全部を許す形（Claude Code の bypassPermissi
 | Codex | ~/.codex/config.toml の最上段に `approvals_reviewer = "auto_review"` | `matomezu plugin install codex` の問いに y | ~/.codex/rules/default.rules に `prefix_rule(pattern=["git", ["add", "commit"]], decision="allow")` |
 | Antigravity | デスクトップ版は Settings > Permissions の Auto、CLI は既定の auto | `matomezu plugin install antigravity` の問いに y | 許可に `command(git add)`・`command(git commit)`。CLI は ~/.gemini/antigravity-cli/settings.json の `permissions.allow` |
 | opencode | 初めの設定のまま（全部許す） | 同左 | 同左 |
-| Grok Build のデスクトップ版 | Settings > Agents の Run Mode を Auto-Review（初めの設定のまま） | 同じ画面の許可リストで、MCP に `plugin-matomezu-matomezu-app:*`、コマンドに `matomezu grok desktop watch`。matomezu の MCP 公開ツールで確認が続く場合だけ、MCP に `matomezu-app:*` も足す。~/.cursor/permissions.json に terminalAllowlist・mcpAllowlist を書いている人は、書いた種類の画面の許可リストが使われないので、そのファイルに同じ形で足す（アプリのコードで見た。未確認） | 試していない |
+| Grok Build のデスクトップ版 | Settings > Agents の Run Mode を Auto-Review（初めの設定のまま） | 通知を受けるには Command Allowlist に `matomezu grok desktop watch` を追加し、新しい会話で参加する。実行確認を減らしたい場合は MCP Allowlist に、送信だけなら `plugin-matomezu-matomezu-app:send_message`、記録の更新を含む全ツールなら `plugin-matomezu-matomezu-app:*` を追加する。確認が続く場合は同じ範囲で先頭の `plugin-matomezu-` を外して試す。既に `permissions.json` で管理している項目は該当する配列（terminalAllowlist・mcpAllowlist）に追記する。新たに配列を作ると、同じ種類の画面設定が無効になる。 | 試していない |
 
 push・switch・fetch は、次の事を伝えたうえで利用者の判断にゆだねる:
 
