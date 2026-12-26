@@ -3,6 +3,8 @@ package program
 import (
 	"strings"
 	"time"
+
+	"github.com/umaxyon/matomezu/clients/agentio"
 )
 
 // matomezu run grok で、Grok Build（端末）を matomezu の疑似端末の中で起動するときの、Grok の事情
@@ -100,13 +102,13 @@ func PromptShown(rows []string) bool {
 
 // matomezu run に知らせる出来事の名前（internal/ptyrun の Event の値）
 const (
-	RunEventSession   = "session"
-	RunEventTurn      = "turn"
-	RunEventTool      = "tool"
-	RunEventAsk       = "ask"
-	RunEventIdle      = "idle"
-	RunEventOther     = "other"
-	RunEventCompacted = "compacted"
+	RunEventSession   = agentio.RunEventSession
+	RunEventTurn      = agentio.RunEventTurn
+	RunEventTool      = agentio.RunEventTool
+	RunEventAsk       = agentio.RunEventAsk
+	RunEventIdle      = agentio.RunEventIdle
+	RunEventOther     = agentio.RunEventOther
+	RunEventCompacted = agentio.RunEventCompacted
 )
 
 // RunEvent は、Grok のフックの入力 in（サブエージェントの物は除いておく）を、matomezu run に知らせる出来事に読み替える

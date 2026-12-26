@@ -11,6 +11,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/umaxyon/matomezu/internal/home"
+	"github.com/umaxyon/matomezu/internal/plugin"
 )
 
 // notDone は、利用者が訊かれていいえと答えたときの文（何もしない）
@@ -30,12 +31,7 @@ type pluginState struct {
 	Version string `json:"version"`
 	State   string `json:"state"`
 	Warned  bool   `json:"warned"`
-	Unmet   []struct {
-		Kind       string `json:"kind"`
-		Dependency string `json:"dependency"`
-		Range      string `json:"range"`
-		Version    string `json:"version"`
-	} `json:"unmet"`
+	Unmet   []plugin.Unmet `json:"unmet"`
 	Reason string `json:"reason"`
 }
 
