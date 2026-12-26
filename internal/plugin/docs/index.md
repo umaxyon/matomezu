@@ -342,7 +342,6 @@
 - `pagesOf`
 - `pageType`
 - `PAIRED_HOST_LISTED`
-- `PAIRED_HOST_RALLY_LIMIT`
 - `PAIRED_HOST_RECEIVER_PAYLOADS`
 - `PAIRED_HOST_REQUESTS`
 - `PALETTE`
@@ -717,6 +716,7 @@
 - `PageTypeDef`
 - `PageTypeId`
 - `PaintRoles`
+- `PAIRED_HOST_RALLY_LIMIT`
 - `PaperDef`
 - `PaperId`
 - `PartRect`

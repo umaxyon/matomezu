@@ -23,7 +23,7 @@ func TestJoinLimitsAreTheScreensLimits(t *testing.T) {
 		}
 		return m[1]
 	}
-	if got := screen("core/participant.ts", "MODEL_NAME_MAX"); got != fmt.Sprint(modelNameMax) {
+	if got := screen("plugins/base/participant/join-actions.ts", "MODEL_NAME_MAX"); got != fmt.Sprint(modelNameMax) {
 		t.Errorf("MODEL_NAME_MAX = %s, modelNameMax = %d", got, modelNameMax)
 	}
 	text := fmt.Sprint(joinSchema["properties"].(map[string]any)["workroom"])

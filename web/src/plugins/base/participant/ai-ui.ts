@@ -1,9 +1,10 @@
 // 参加の要求が添える、ADE のワークスペースの名前と AI の UI（利用者がその会話と話している所）の形と、画面に出す文
 import { z } from "zod"
 import type { MessageKey } from "../../../core/i18n/i18n"
-import { ADE_WORKSPACE_MAX } from "../../../core/participant"
 import { kit } from "../kit"
 
+// ADE のワークスペースの名前の、いちばん多い文字の数。常駐（internal/server/join.go）も、参加の頼みをこの数で断る
+export const ADE_WORKSPACE_MAX = 120
 // ADE のワークスペースの名前（MCP が ADE に訊いて添えた物）
 export const ADE_WORKSPACE = z
   .string()

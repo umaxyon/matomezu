@@ -4,7 +4,7 @@
 import { z } from "zod"
 import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
-import { type AcceptArgName, ADE_WORKSPACE_MAX, type JoinArgName, MODEL_NAME_MAX } from "../../../core/participant"
+import type { AcceptArgName, JoinArgName } from "../../../core/participant"
 import { parsedRecord } from "../../../core/record-source"
 import { NO_RECORD, REMOVED } from "../../../core/records"
 import { kit } from "../kit"
@@ -12,13 +12,16 @@ import { indexKeyRowsIn } from "../utils/index-key-rows"
 import type { Participant } from "."
 import { lacksAdmin } from "./admin-actions"
 import { ADMIN_MARK, autoAdminMark, READS_ADMIN } from "./admin-mark"
-import { ADE_WORKSPACE, AI_UI } from "./ai-ui"
+import { ADE_WORKSPACE, ADE_WORKSPACE_MAX, AI_UI } from "./ai-ui"
 import { PARTICIPANT, readsParticipantsIn } from "./participant-subject"
 import { READS_WORKROOM_KEYS, WORKROOM, WORKROOM_NAME_MAX } from "./workroom"
 import { leaving, NAME, NEW_WORKROOM, newWorkroom, OCCUPANT } from "./workroom-args"
 
 // 受け入れていない要求の、いちばん多い数。超えたら、要求を断る
 const PARTICIPANTS_LIMIT = 100
+// 要求が添えるモデルの名前の、いちばん長い長さ（JavaScript の文字列の長さ）。MCP（internal/mcp/tools_workrooms.go）は、
+// AI のプログラムが知らせた名前がこれを超えれば、AI が書いた名前を使う
+const MODEL_NAME_MAX = 80
 
 // 参加の要求の引数（頼み直しを書くアクションも、link を省けるほかは同じ物を受ける）
 // 常駐が渡す引数の名前（core の JOIN_ARG_NAMES）を、過不足なく受ける

@@ -344,7 +344,7 @@ func (req JoinRequest) requestArgs(workspace, wanted string) map[string]any {
 	return args
 }
 
-// adeWorkspaceMax は、参加の頼みが添える ADE のワークスペースの名前の、いちばん多い文字の数（web/src/core/participant.ts の ADE_WORKSPACE_MAX）。
+// adeWorkspaceMax は、参加の頼みが添える ADE のワークスペースの名前の、いちばん多い文字の数（web/src/plugins/base/participant/ai-ui.ts の ADE_WORKSPACE_MAX）。
 // 参加のアクションも同じ数で断る。常駐は、ほかの参加者を変える前に断る
 const adeWorkspaceMax = 120
 

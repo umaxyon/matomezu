@@ -82,7 +82,7 @@ func tellSteps(reopen string) string {
 	return "Tell the user, in the user's language, what happened and what to do: " + reopen + " Then the user asks you again to join."
 }
 
-// modelNameMax は、参加の頼みが受けるモデルの名前の、いちばん長い長さ（UTF-16 の数。web/src/core/participant.ts の MODEL_NAME_MAX）。
+// modelNameMax は、参加の頼みが受けるモデルの名前の、いちばん長い長さ（UTF-16 の数。web/src/plugins/base/participant/join-actions.ts の MODEL_NAME_MAX）。
 // AI のプログラムが知らせた名前がこれを超えれば、AI が書いた名前を使う
 const modelNameMax = 80
 
