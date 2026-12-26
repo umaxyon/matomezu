@@ -163,21 +163,35 @@ test("同じブラウザで開いたビジターの窓が多すぎると訳を�
   await expect(v.getByText("見るだけ", { exact: true })).toBeVisible()
   // ほかの窓の代わりに、同じ画面 cookie で知らせにつなぐ（この窓と合わせて 20 本）
   const cookie = (await v.context().cookies()).map(c => `${c.name}=${c.value}`).join("; ")
-  const others = await Promise.all(
-    Array.from({ length: 19 }, async () => {
-      const stop = new AbortController()
-      const res = await fetch(new URL("/api/events", v.url()), { headers: { Cookie: cookie }, signal: stop.signal })
-      expect(res.status).toBe(200)
-      return stop
-    }),
-  )
-  const late = await v.context().newPage()
-  await late.goto(CONTROL_CENTER_URL)
-  await expect(late.getByRole("heading", { name: "開いている窓が多すぎます" })).toBeVisible()
-  // 前からの窓はそのまま
-  await expect(v.getByText("見るだけ", { exact: true })).toBeVisible()
-  others[0]!.abort()
-  await expect(late.getByText("見るだけ", { exact: true })).toBeVisible({ timeout: 20_000 })
-  await expect(late.getByRole("heading", { name: "開いている窓が多すぎます" })).toHaveCount(0)
-  for (const other of others) other.abort()
+  const stops = Array.from({ length: 19 }, () => new AbortController())
+  try {
+    // 本文を読まずに返事を手放すと、Node がメモリを回収したときに接続も切れる。
+    // 上限で断られても 200 が返るので、最初の知らせが hello なのを確かめ、読み口を持っておく
+    const others = await Promise.all(
+      stops.map(async stop => {
+        const res = await fetch(new URL("/api/events", v.url()), { headers: { Cookie: cookie }, signal: stop.signal })
+        expect(res.status).toBe(200)
+        const reader = res.body!.getReader()
+        const decoder = new TextDecoder()
+        let line = ""
+        while (!line.includes("\n")) {
+          const { done, value } = await reader.read()
+          if (done) throw new Error("hello の前に知らせが切れました")
+          line += decoder.decode(value, { stream: true })
+        }
+        expect(line.split("\n")[0]?.trim()).toBe("event: hello")
+        return reader
+      }),
+    )
+    const late = await v.context().newPage()
+    await late.goto(CONTROL_CENTER_URL)
+    await expect(late.getByRole("heading", { name: "開いている窓が多すぎます" })).toBeVisible()
+    // 前からの窓はそのまま
+    await expect(v.getByText("見るだけ", { exact: true })).toBeVisible()
+    await others[0]!.cancel()
+    await expect(late.getByText("見るだけ", { exact: true })).toBeVisible({ timeout: 20_000 })
+    await expect(late.getByRole("heading", { name: "開いている窓が多すぎます" })).toHaveCount(0)
+  } finally {
+    for (const stop of stops) stop.abort()
+  }
 })
