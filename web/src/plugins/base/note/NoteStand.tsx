@@ -7,6 +7,7 @@
 // 選んだ行が見えるように開く）、選んだ送り先へのワンタッチ操作のボタン（QuickTabs.tsx）。
 // その下に、どちらのタブでも、文のテキストForm、「読んだら消す」（開いたときはオン。文を書くと押せる）、「示す」（文が空か、四角で囲んだ字の引用のままの間だけ押せ、マークを付ける）と「伝言」（文を書くと押せ、伝言を付ける。Mod+Enter と同じコマンド note-send）を並べる。
 // 送り先が空室か、管理者経由で管理者がいなければ、理由を出し、示すも伝言も押せない。
+// 文が伝言の上限を超えている間は、文のテキストForm の下に字の数と超えた数を出し、伝言も再送も押せない。
 // 選んでいる送り先の鳥が、付ける先の最後の 1 つへ飛んできて上の辺を歩く（選び直すと前の鳥は消えて新しい鳥が飛んでくる。降りた送り先は landed に覚え、ほかのページから戻っても飛ばない）。
 // 「示す」で付けたマークは、その鳥が降りた所から歩く。「伝言」で付けたときと閉じたときは消える。
 // 付けた伝言は、送り先を読むだけの 1 行（替えるなら消して付け直す）、送り先が空室ならその理由、文のテキストForm、消えるまでの見込み、「読んだら消す」（押すとすぐ変える）、「再送」（文を変えたら押せる。空室なら押せない）・「隠す」か「表示」（読まれていない間）・「消す」を並べる。
@@ -31,7 +32,7 @@ import {
 } from "../../../ui/plugin-state-hooks"
 import { useStageHere } from "../../../ui/scope"
 import { useHoldUnfinished } from "../../../ui/unfinished-hooks"
-import { useActions, useCoreCatalog, usePage, useUserSetting } from "../../../ui/view-hooks"
+import { useActions, useCoreCatalog, usePage, useSettings, useUserSetting } from "../../../ui/view-hooks"
 import { BirdWalk, birdClass } from "../birds/BirdWalk"
 import { type RowChoice, RowChoices } from "../dialog-host/FormParts"
 import { ImageThumbs } from "../image-attach/ImageThumbs"
@@ -68,6 +69,7 @@ import {
 import { onPressAnywhere } from "../utils/iframes"
 import { CUTOUT_MARK } from "../utils/layer"
 import { refusalToast } from "../utils/refusal"
+import { numberText } from "../utils/shown-time"
 import { TextAround } from "../utils/TextAround"
 import { inTextAssist } from "../utils/text-assist-area"
 import { useAnnotationEditLock } from "../utils/useEditLock"
@@ -98,6 +100,7 @@ import {
 } from "."
 import { expiryOutlook, hoursAndMinutes, NOTE_EXPIRY } from "./expiry"
 import { directChoice, useFirstRecipient } from "./first-recipient"
+import { NOTE_TEXT_MAX, noteTextOver } from "./length"
 import { GrowingText } from "./NoteForm"
 import form from "./NoteForm.module.css"
 import { NoteRequestChoices, NoteRequestChosen, NoteRequestTitle } from "./NoteRequestView"
@@ -409,6 +412,7 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
               )}
               <AdminNoteButtons
                 notes={quick.admin}
+                text={text}
                 noteFor={label =>
                   sending || vacancy !== undefined || admin === undefined ? null : quickNoteOf(stand, admin, label)
                 }
@@ -421,6 +425,7 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
                 <QuickPerformButtons
                   buttons={quick.record}
                   record={stand.on.record}
+                  text={text}
                   noteFor={directNote}
                   onDone={done}
                 />
@@ -450,6 +455,7 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
                   buttons={quick.workroom(recipient)}
                   handRef={recipient === practice ? handDirect : undefined}
                   record={stand.on.record}
+                  text={text}
                   noteFor={directNote}
                   onDone={done}
                 />
@@ -480,6 +486,7 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
             label={t("Note")}
             autoFocus
           />
+          <NoteOver text={text} />
           <div className={styles.foot}>
             <RemoveOnRead
               checked={stand.removeOnRead}
@@ -648,6 +655,7 @@ function NoteEditor({
               label={t("Note")}
               readOnly={!updatable}
             />
+            <NoteOver text={text} />
             <ExpiryNote props={props} />
             <div className={styles.foot}>
               <RemoveOnRead
@@ -673,6 +681,23 @@ function NoteEditor({
         )}
       </StandBox>
     </>
+  )
+}
+
+// 文が伝言の上限を超えている間だけ出す、字の数と超えた数（伝言も再送も押せない理由）
+function NoteOver({ text }: { text: string }) {
+  const t = useMessages(kit)
+  const { lang } = useSettings()
+  const over = noteTextOver(text)
+  if (over === 0) return null
+  return (
+    <p className={styles.none} role="status">
+      {t("{count} / {limit} characters · {over} over", {
+        count: numberText(text.length, lang),
+        limit: numberText(NOTE_TEXT_MAX, lang),
+        over: numberText(over, lang),
+      })}
+    </p>
   )
 }
 

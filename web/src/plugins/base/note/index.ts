@@ -50,12 +50,13 @@ import { hasOpenedPage } from "../utils/opened-page"
 import { refusalToast } from "../utils/refusal"
 import { NOTE_EXPIRY, noteExpiresAt } from "./expiry"
 import { NEW_NOTE } from "./ids"
+import { NOTE_TEXT_MAX, noteTextOver } from "./length"
 import { type NoteRequest, NoteRequestSchema, noteRequestBrief, noteRequestRefusal } from "./request"
 
 // 伝える文（空白だけの文は書かない。画面の「付ける」「再送」も、これで押せるかを決める）
 const NoteTextSchema = z
   .string()
-  .max(2000)
+  .max(NOTE_TEXT_MAX)
   .refine(s => s.trim() !== "")
 const TEXT = NoteTextSchema
 
@@ -618,10 +619,17 @@ export function newNoteAnchors(stand: NewNoteState, page: ItemPage | typeof NO_P
 
 type NewNoteState = Extract<NoteStandState, { note: typeof NEW_NOTE }>
 
+// ワンタッチ操作で送る伝言の文: ボタンの文言 label を先頭に置く
+const quickTextOf = (text: string, label: string) => (text.trim() ? `${label}\n${text}` : label)
+
+// 書いている文 text は上限に収まるのに、ボタンの文言 label を足すと超えるか
+export const quickLabelOver = (text: string, label: string): boolean =>
+  noteTextOver(text) === 0 && noteTextOver(quickTextOf(text, label)) > 0
+
 // ワンタッチ操作で伝言を送るときは、ボタンの文言を先頭に置いた 1 通の伝言にする
 export function quickNoteOf(stand: NewNoteState, workroom: string, label: string) {
   if (!isRecordOn(stand.on)) return null
-  const text = stand.text.trim() ? `${label}\n${stand.text}` : label
+  const text = quickTextOf(stand.text, label)
   const note = noteSendOf({ ...stand, workroom, text }, undefined, NO_PAGE)
   return note?.action === NOTE_ADD.id ? { ...note, on: stand.on } : null
 }

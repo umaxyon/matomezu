@@ -164,8 +164,9 @@ import { ZOOM_ICONS } from "./zoom/ui"
 export {
   type ArchivePreview,
   type ArchivePreviewAnswer,
+  type ArchiveProgress,
+  type ArchiveWatch,
   type ImportArchiveAnswer,
-  isArchiveTooLarge,
   unfixable,
   useCanImportArchive,
   useExportArchive,

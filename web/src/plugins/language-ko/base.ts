@@ -425,6 +425,8 @@ export const KO_BASE = {
   "@matomezu/base:Vacant room": "작업실이 비어 있습니다",
   "@matomezu/base:A note cannot be sent": "메모를 보낼 수 없음",
   "@matomezu/base:{action}: {reason}": "{action}: {reason}",
+  "@matomezu/base:The note is too long": "메모가 너무 깁니다",
+  "@matomezu/base:{count} / {limit} characters · {over} over": "{count} / {limit}자 · {over}자 초과",
   "@matomezu/base:Not allowed now": "지금은 허용되지 않음",
   "@matomezu/base:The action was refused": "액션이 거부되었습니다",
   "@matomezu/base:Add note": "메모 추가",

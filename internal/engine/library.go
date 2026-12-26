@@ -2,6 +2,8 @@ package engine
 
 import (
 	"encoding/json"
+	"maps"
+	"slices"
 )
 
 // BookWarning は warning のあるブック: ブックの id・warning の番号・warning の 1 行と、ブックごと読めないか（エンジンが決める。
@@ -261,22 +263,94 @@ func (e *Engine) AssetPages(pages []json.RawMessage, asset string) (ids []string
 
 // AssetsInUse は、ページの行の全部 pages と利用者の設定 settings とレコードの全部 records（種類 → id → レコード）と
 // アノテーションの並びの全部 notes（ページかレコードごとの並び）が指すアセット
-// （ページのタイプと利用者の設定の項目とレコードの種類とアノテーションの種類が答える。core/assets.ts）
+// （ページのタイプと利用者の設定の項目とレコードの種類とアノテーションの種類が答える。core/assets.ts）。
+// 答えは 1 つずつの答えを合わせた物なので、本文を partBytes ごとに分けて渡す（一度に渡すと、エンジンのメモリが本文の何倍も要る）
 func (e *Engine) AssetsInUse(pages []json.RawMessage, settings json.RawMessage, records map[string]map[string]json.RawMessage, notes []json.RawMessage) (out AssetsInUse, err error) {
-	if len(settings) == 0 {
-		settings = json.RawMessage(`{}`)
+	return e.EachAssetsInUse(pages, settings, records, notes, func(int) error { return nil })
+}
+
+// partBytes は、エンジンに 1 回で渡す本文の大きさの目安（1 件がこれより大きければ、その 1 件だけを渡す）
+const partBytes = 2 << 20
+
+// PartsBySize は、大きさ size の並びを、続いた物の大きさの和が partBytes を超えない所で分けた、始めと終わりの組（1 つだけで超える物は、その 1 つだけの組）
+func PartsBySize(n int, size func(i int) int) [][2]int {
+	out := [][2]int{}
+	from, sum := 0, 0
+	for i := range n {
+		if i > from && sum+size(i) > partBytes {
+			out = append(out, [2]int{from, i})
+			from, sum = i, 0
+		}
+		sum += size(i)
 	}
-	r, err := json.Marshal(records)
-	if err != nil {
-		return out, err
+	if from < n {
+		out = append(out, [2]int{from, n})
 	}
-	if notes == nil {
-		notes = []json.RawMessage{}
+	return out
+}
+
+// EachAssetsInUse は AssetsInUse を、分けて渡すたびに、そこまでに渡した本文の大きさで done を呼んで行う（done が error を返せば、そこでやめる）
+func (e *Engine) EachAssetsInUse(pages []json.RawMessage, settings json.RawMessage, records map[string]map[string]json.RawMessage, notes []json.RawMessage, done func(bytes int) error) (AssetsInUse, error) {
+	ids, files, sure, passed := map[string]bool{}, map[string]bool{}, true, 0
+	part := func(pages []json.RawMessage, settings json.RawMessage, records map[string]map[string]json.RawMessage, notes []json.RawMessage) error {
+		r, err := json.Marshal(records)
+		if err != nil {
+			return err
+		}
+		n, err := json.Marshal(append([]json.RawMessage{}, notes...))
+		if err != nil {
+			return err
+		}
+		var got AssetsInUse
+		ask := func(s string) string { return e.assetsInUse(s, string(settings), string(r), string(n)) }
+		if err := e.checked(append([]json.RawMessage{}, pages...), ask, &got); err != nil {
+			return err
+		}
+		for _, id := range got.IDs {
+			ids[id] = true
+		}
+		for _, id := range got.CarryFiles {
+			files[id] = true
+		}
+		sure = sure && got.Sure
+		return done(passed)
 	}
-	n, err := json.Marshal(notes)
-	if err != nil {
-		return out, err
+	empty := json.RawMessage(`{}`)
+	if len(settings) > 0 {
+		if err := part(nil, settings, nil, nil); err != nil {
+			return AssetsInUse{}, err
+		}
 	}
-	err = e.checked(pages, func(s string) string { return e.assetsInUse(s, string(settings), string(r), string(n)) }, &out)
-	return out, err
+	for _, p := range PartsBySize(len(pages), func(i int) int { return len(pages[i]) }) {
+		for _, b := range pages[p[0]:p[1]] {
+			passed += len(b)
+		}
+		if err := part(pages[p[0]:p[1]], empty, nil, nil); err != nil {
+			return AssetsInUse{}, err
+		}
+	}
+	for _, subject := range slices.Sorted(maps.Keys(records)) {
+		table := records[subject]
+		keys := slices.Sorted(maps.Keys(table))
+		for _, p := range PartsBySize(len(keys), func(i int) int { return len(table[keys[i]]) }) {
+			some := map[string]json.RawMessage{}
+			for _, id := range keys[p[0]:p[1]] {
+				some[id] = table[id]
+				passed += len(table[id])
+			}
+			if err := part(nil, empty, map[string]map[string]json.RawMessage{subject: some}, nil); err != nil {
+				return AssetsInUse{}, err
+			}
+		}
+	}
+	for _, p := range PartsBySize(len(notes), func(i int) int { return len(notes[i]) }) {
+		if err := part(nil, empty, nil, notes[p[0]:p[1]]); err != nil {
+			return AssetsInUse{}, err
+		}
+	}
+	out := AssetsInUse{IDs: append([]string{}, slices.Sorted(maps.Keys(ids))...), Sure: sure}
+	if len(files) > 0 {
+		out.CarryFiles = slices.Sorted(maps.Keys(files))
+	}
+	return out, nil
 }

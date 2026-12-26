@@ -174,7 +174,7 @@ export interface SubjectDef<
 export const shownToAI = (def: Pick<SubjectDef, "aiBrief">): boolean => def.aiBrief !== undefined
 
 // 対象の定義の boundRecords の 1 つ: 種類 subject のレコード（id gone）が消えたときに、それを指しているかもしれないこの種類のレコードを引く物（reads。
-// id: 同じ id の 1 件、where: 索引キーの条件に合う物）と、gone を外した形（without）
+// id: 同じ id の 1 件、where: 索引キーの条件に合う物）と、gone を外した形（without）。where で引く物は、条件に合うレコードだけが without に来る
 export interface BoundRecord<T, K extends string = string> {
   subject: string
   reads(gone: string): { id: string } | { where: readonly Condition<K>[] }

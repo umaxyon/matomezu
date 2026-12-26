@@ -65,16 +65,27 @@ export interface BackupSettings {
 export type BackupConfigured = { ok: true; backups: BackupList } | { ok: false; reason: "not-writable" }
 // プロジェクトアーカイブの、インポートの下見の答え（常駐の archive_import.go）: 下見（core/archive-import.ts の ImportPreview と、入れてよいか importable と、
 // 入れる物か入れ替える物をどこかの窓で利用者が直しているか beingEdited）か、
-// 受けなかった訳（大きすぎる・プロジェクトアーカイブでない・この版より新しい版が書き出した）
+// 受けなかった訳（プロジェクトアーカイブでない・この版より新しい版が書き出した）
 export type ArchivePreviewAnswer =
   | { ok: true; preview: ArchivePreview }
-  | { ok: false; reason: "too-large" | "not-archive" | "newer" }
+  | { ok: false; reason: "not-archive" | "newer" }
 export type ArchivePreview = ImportPreview & { importable: boolean; beingEdited?: true }
 // プロジェクトアーカイブのインポートの答え: 入れた（ok）か、受けなかった訳（下見と同じ訳と、書く前に確かめ直して入れられなかった not-importable と、
-// 入れる物か入れ替える物をどこかの窓で利用者が直している being-edited）
+// 入れる物か入れ替える物をどこかの窓で利用者が直している being-edited と、書き込みを始める前にやめた cancelled。どれも何も変わっていない）
 export type ImportArchiveAnswer =
   | { ok: true }
-  | { ok: false; reason: "too-large" | "not-archive" | "newer" | "not-importable" | "being-edited" }
+  | { ok: false; reason: "not-archive" | "newer" | "not-importable" | "being-edited" | "cancelled" }
+// エクスポート・インポートの下見・インポートの進み具合: している事（reading 下見がファイルを確かめている・checking インポートが入れる前の確かめをしている・
+// writing インポートが書き込んでいる。やめられない・exporting エクスポート）と、全体の割合（%）
+export interface ArchiveProgress {
+  step: "reading" | "checking" | "writing" | "exporting"
+  percent: number
+}
+// 進み具合を受ける関数 told と、やめる合図 signal（インポートは、書き込みを始める前ならやめて cancelled と答え、始めた後なら入れ終えて ok と答える）
+export interface ArchiveWatch {
+  told?: (progress: ArchiveProgress) => void
+  signal?: AbortSignal
+}
 // リストアを頼んだ答え: 始めた（常駐は止まって立ち直る）か、一覧に無い・この版より新しい版のデータの形
 export type BackupRestoring = { ok: true } | { ok: false; reason: "unknown" | "newer" }
 

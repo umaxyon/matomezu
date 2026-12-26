@@ -34,6 +34,8 @@ type writePlan struct {
 	quiet   bool            // 窓に知らせず、触れた時刻も残さない（テストの用意で状態を置き直すとき）
 	// untouched なら、窓に知らせても、触れた時刻は残さない（常駐が読めない物を移す・戻すとき。利用者がブックに触れたのでない）
 	untouched bool
+	// progress は、当てている間に、済んだ割合（0〜1）で何度か呼ぶ（要らなければ nil）
+	progress func(part float64)
 }
 
 // planWrites は out の変えた物を、置き場所に書く形（batch）と、当てる物にする。何も変えない（h.mu を持って呼ぶ）。
@@ -311,9 +313,12 @@ func (h *Hub) applyWrites(plan *writePlan, out engine.Output, p Perform, by, act
 	for _, id := range plan.removed {
 		h.dropBook(id)
 	}
-	for _, id := range out.Books {
+	for i, id := range out.Books {
 		if _, ok := h.books[id]; ok {
 			h.checkBook(id)
+		}
+		if plan.progress != nil {
+			plan.progress(float64(i+1) / float64(len(out.Books)))
 		}
 	}
 	if !plan.quiet && (len(pages) > 0 || len(folders) > 0 || len(out.Settings) > 0 || len(records) > 0 || len(out.Counters) > 0 || len(annotations) > 0 || len(out.RecordAnnotations) > 0 || len(out.BookAnnotations) > 0) {

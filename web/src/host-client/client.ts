@@ -10,6 +10,7 @@ import type { Warning } from "../core/warnings"
 import type { WideSearchAnswer, WideSearchQuery } from "../core/wide-search"
 import type {
   ArchivePreviewAnswer,
+  ArchiveWatch,
   BackupConfigured,
   BackupList,
   BackupRestoring,
@@ -126,14 +127,23 @@ export interface ServerRequests {
   // 実行ログ（GET /api/developer-log。epoch と after は前に読んだ物の続き）・呼び出しを消す。常駐が断るか（200 でない）つながらなければ E465 を投げる
   developerLog(epoch: number, after: number): Promise<DeveloperLog>
   clearDeveloperLog(): Promise<void>
-  // 種類 subject の id のレコードのアーカイブ（zip。GET /api/archive）。大きすぎてインポートできない物になるなら E469、常駐がほかの訳で断るか（200 でない）つながらなければ E446 を投げる
-  exportArchive(subject: string, id: string): Promise<Blob>
+  // 種類 subject の id のレコードのアーカイブ（zip。GET /api/archive）。常駐が断るか行えないか、つながらないか、答えの前に切れれば E446 を投げる
+  exportArchive(subject: string, id: string, watch?: ArchiveWatch): Promise<Blob>
   // プロジェクトアーカイブの zip file の、元のレコードのフィールドを edits で直した、インポートの下見（POST /api/archive/preview）。
-  // 常駐が断るか（200 でない）つながらなければ E447 を投げる
-  previewArchive(file: Blob, edits: Readonly<Record<string, string>>): Promise<ArchivePreviewAnswer>
+  // 常駐が断るか行えないか、つながらないか、答えの前に切れれば E447 を投げる
+  previewArchive(
+    file: Blob,
+    edits: Readonly<Record<string, string>>,
+    watch?: ArchiveWatch,
+  ): Promise<ArchivePreviewAnswer>
   // プロジェクトアーカイブの zip file を、元のレコードのフィールドを edits で直してインポートする（POST /api/archive/import）。
-  // replace は、同じ元のレコードを入れ替えると利用者が決めたか（今の在る無しと違えば常駐が断る）。常駐が断るか（200 でない）つながらなければ E448 を投げる
-  importArchive(file: Blob, edits: Readonly<Record<string, string>>, replace: boolean): Promise<ImportArchiveAnswer>
+  // replace は、同じ元のレコードを入れ替えると利用者が決めたか（今の在る無しと違えば常駐が断る）。常駐が断るか行えないか、つながらないか、答えの前に切れれば E448 を投げる
+  importArchive(
+    file: Blob,
+    edits: Readonly<Record<string, string>>,
+    replace: boolean,
+    watch?: ArchiveWatch,
+  ): Promise<ImportArchiveAnswer>
   // ほかのホストについて頼む（様子は知らせで入る）。常駐が断るか（200 でない）つながらなければ E413 を投げる
   askHosts(request: HostRequest): Promise<void>
   // 画面コードを出してもらう（POST /api/screen/code）。常駐が断るか（200 でない）つながらなければ E422 を投げる

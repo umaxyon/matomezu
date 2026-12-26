@@ -2,39 +2,38 @@
 
 import { useCallback } from "react"
 import { isVisitor } from "../../../core/actor"
-import type { MatomezuError } from "../../../core/errors"
-import type { ArchivePreviewAnswer, ImportArchiveAnswer } from "../../../store/host-state"
+import type { ArchivePreviewAnswer, ArchiveWatch, ImportArchiveAnswer } from "../../../store/host-state"
 import { useActor, useInstance } from "../../../ui/store-context"
 
-// 種類 subject の id のレコードのアーカイブを、ファイル name（.zip を付けて）で落とす関数。頼めないか落とせなければ投げる（大きすぎてインポートできない物になるときの error は isArchiveTooLarge で見分ける）
-export function useExportArchive(): (subject: string, id: string, name: string) => Promise<void> {
+// 種類 subject の id のレコードのアーカイブを、ファイル name（.zip を付けて）で落とす関数。頼めないか落とせなければ投げる（進み具合とやめる合図は watch）
+export function useExportArchive(): (subject: string, id: string, name: string, watch?: ArchiveWatch) => Promise<void> {
   const instance = useInstance()
   return useCallback(
-    async (subject, id, name) => instance.downloadFile(`${name}.zip`, await instance.exportArchive(subject, id)),
+    async (subject, id, name, watch) =>
+      instance.downloadFile(`${name}.zip`, await instance.exportArchive(subject, id, watch)),
     [instance],
   )
 }
 
-// useExportArchive の関数が投げた e が、大きすぎてインポートできない物になるので断られた error か
-export const isArchiveTooLarge = (e: unknown): boolean => (e as Partial<MatomezuError> | null)?.code === "E469"
-
-// プロジェクトアーカイブのファイル file の、元のレコードのフィールドを edits で直したインポートの下見を頼む関数。頼めなければ投げる
+// プロジェクトアーカイブのファイル file の、元のレコードのフィールドを edits で直したインポートの下見を頼む関数（進み具合とやめる合図は watch）。頼めないか、やめたら投げる
 export function usePreviewArchive(): (
   file: Blob,
   edits: Readonly<Record<string, string>>,
+  watch?: ArchiveWatch,
 ) => Promise<ArchivePreviewAnswer> {
   const instance = useInstance()
-  return useCallback((file, edits) => instance.previewArchive(file, edits), [instance])
+  return useCallback((file, edits, watch) => instance.previewArchive(file, edits, watch), [instance])
 }
 
-// プロジェクトアーカイブのファイル file を、edits で直してインポートする関数（replace は入れ替えると決めたか）。頼めなければ投げる
+// プロジェクトアーカイブのファイル file を、edits で直してインポートする関数（replace は入れ替えると決めたか。進み具合とやめる合図は watch）。頼めなければ投げる
 export function useImportArchive(): (
   file: Blob,
   edits: Readonly<Record<string, string>>,
   replace: boolean,
+  watch?: ArchiveWatch,
 ) => Promise<ImportArchiveAnswer> {
   const instance = useInstance()
-  return useCallback((file, edits, replace) => instance.importArchive(file, edits, replace), [instance])
+  return useCallback((file, edits, replace, watch) => instance.importArchive(file, edits, replace, watch), [instance])
 }
 
 // この窓からアーカイブをインポートできるか（利用者の窓だけ。ビジターの窓では、入口を出さない）

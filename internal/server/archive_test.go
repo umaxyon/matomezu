@@ -2,6 +2,7 @@ package server
 
 import (
 	"archive/zip"
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"io"
@@ -13,8 +14,27 @@ import (
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
+// archiveAnswer は、エクスポートとインポートの口の返事 body の、答えの行と、進み具合の行と、答えの行の後ろ（エクスポートの zip）
+func archiveAnswer(t *testing.T, body io.Reader) (answer []byte, steps []archiveStep, rest []byte) {
+	t.Helper()
+	r := bufio.NewReader(body)
+	for {
+		line, err := r.ReadBytes('\n')
+		if err != nil {
+			t.Fatalf("no answer line: %q, %v", line, err)
+		}
+		var step archiveStep
+		if json.Unmarshal(line, &step) == nil && step.Step != "" {
+			steps = append(steps, step)
+			continue
+		}
+		rest, _ = io.ReadAll(r)
+		return line, steps, rest
+	}
+}
+
 // エクスポートの口は、プロジェクトと、それを消すと一緒に消える物（チケット・プロジェクト情報のブックとリリースノートのページ）と、
-// プロジェクトを区切りに持つ番号を、zip の manifest.json と archive.json に入れて返す。元のレコードが無ければ 404、アーカイブの元にならない種類なら 400
+// プロジェクトを区切りに持つ番号を、zip の manifest.json と archive.json に入れて返す。元のレコードが無いか、アーカイブの元にならない種類なら ok: false
 func TestExportArchiveHasTheProjectAndWhatGoesWithIt(t *testing.T) {
 	t.Parallel()
 	s, _ := joinWorld(t, joinStore(t))
@@ -38,7 +58,7 @@ func TestExportArchiveHasTheProjectAndWhatGoesWithIt(t *testing.T) {
 	var written struct{ Book string }
 	_ = json.Unmarshal(result(`{"action":"@matomezu/taskboard:release-note-write","args":{"ticket":"`+ticket.Ticket+`","releaseNote":{"state":"written","text":"できた"}}}`), &written)
 
-	getOf := func(subject, id string) (int, []byte) {
+	getOf := func(subject, id string) (bool, []byte) {
 		t.Helper()
 		req, _ := http.NewRequest("GET", s.URL+"/api/archive?subject="+subject+"&id="+id, nil)
 		req.Header.Set("Cookie", testCookie(s.URL))
@@ -47,19 +67,21 @@ func TestExportArchiveHasTheProjectAndWhatGoesWithIt(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer res.Body.Close()
-		b, _ := io.ReadAll(res.Body)
-		return res.StatusCode, b
+		answer, _, z := archiveAnswer(t, res.Body)
+		var got struct{ OK bool }
+		_ = json.Unmarshal(answer, &got)
+		return got.OK, z
 	}
-	get := func(id string) (int, []byte) { t.Helper(); return getOf("@matomezu/taskboard:project", id) }
-	if code, _ := getOf("@matomezu/taskboard:ticket", ticket.Ticket); code != http.StatusBadRequest {
-		t.Fatalf("a ticket is not an archive root: %d", code)
+	get := func(id string) (bool, []byte) { t.Helper(); return getOf("@matomezu/taskboard:project", id) }
+	if ok, _ := getOf("@matomezu/taskboard:ticket", ticket.Ticket); ok {
+		t.Fatal("a ticket is not an archive root")
 	}
-	if code, _ := get("nothing"); code != http.StatusNotFound {
-		t.Fatalf("no project: %d", code)
+	if ok, _ := get("nothing"); ok {
+		t.Fatal("no project, but exported")
 	}
-	code, z := get(project.Project)
-	if code != http.StatusOK {
-		t.Fatalf("export: %d %s", code, z)
+	ok, z := get(project.Project)
+	if !ok {
+		t.Fatal("not exported")
 	}
 	r, err := zip.NewReader(bytes.NewReader(z), int64(len(z)))
 	if err != nil {
@@ -114,7 +136,7 @@ func TestExportArchiveHasTheProjectAndWhatGoesWithIt(t *testing.T) {
 			Counts     map[string]int
 		}
 	}
-	if b, _ := io.ReadAll(res.Body); json.Unmarshal(b, &got) != nil {
+	if b, _, _ := archiveAnswer(t, res.Body); json.Unmarshal(b, &got) != nil {
 		t.Fatalf("preview answered %d: %s", res.StatusCode, b)
 	}
 	if !got.OK || !got.Preview.Replaces || !got.Preview.Importable || got.Preview.Counts["@matomezu/taskboard:ticket"] != 1 {
@@ -158,7 +180,7 @@ func TestImportArchiveReplacesAndAddsTheProject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	z, _ := io.ReadAll(res.Body)
+	_, _, z := archiveAnswer(t, res.Body)
 	res.Body.Close()
 	post := func(replace string) (bool, string) {
 		t.Helper()
@@ -174,8 +196,18 @@ func TestImportArchiveReplacesAndAddsTheProject(t *testing.T) {
 			OK     bool
 			Reason string
 		}
-		if err := json.NewDecoder(res.Body).Decode(&got); err != nil {
-			t.Fatalf("import answered %d: %v", res.StatusCode, err) // 本文は下の Decode の前に読めない
+		answer, steps, _ := archiveAnswer(t, res.Body)
+		if err := json.Unmarshal(answer, &got); err != nil {
+			t.Fatalf("import answered %d %s: %v", res.StatusCode, answer, err)
+		}
+		// 進み具合は戻らず、入ったら書き込みの段で終わる
+		for i, s := range steps {
+			if i > 0 && s.Percent < steps[i-1].Percent {
+				t.Fatalf("steps = %+v", steps)
+			}
+		}
+		if len(steps) == 0 || (got.OK && steps[len(steps)-1] != archiveStep{stepWriting, 100}) {
+			t.Fatalf("steps = %+v", steps)
 		}
 		return got.OK, got.Reason
 	}
@@ -199,7 +231,26 @@ func TestImportArchiveReplacesAndAddsTheProject(t *testing.T) {
 	}
 
 	// 入れ替え: ファイルの後で足したチケットは消える
+	rows := func() int {
+		t.Helper()
+		pages, err := hub.store.Pages()
+		if err != nil {
+			t.Fatal(err)
+		}
+		folders, err := hub.store.Folders()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(pages) + len(folders)
+	}
+	rowsBefore := rows()
 	dropped := addTicket()
+	result(`{"action":"@matomezu/taskboard:ticket-complete","args":{},"on":{"record":"` + dropped + `"}}`)
+	result(`{"action":"@matomezu/taskboard:release-note-write","args":{"ticket":"` + dropped + `","releaseNote":{"state":"written","text":"消える"}}}`)
+	result(`{"action":"@matomezu/base:page-add","args":{"type":"@matomezu/drawing:drawing"},"on":{"book":"` + written.Book + `"}}`)
+	if n := rows(); n <= rowsBefore {
+		t.Fatalf("rows with the ticket to drop = %d, before %d", n, rowsBefore)
+	}
 	if ok, reason := post("0"); ok || reason != archiveNotImportable {
 		t.Fatalf("adding a project that is here = %v %s", ok, reason)
 	}
@@ -227,7 +278,8 @@ func TestImportArchiveReplacesAndAddsTheProject(t *testing.T) {
 			Touched     any
 		}
 	}
-	_ = json.NewDecoder(res.Body).Decode(&previewed)
+	answer, _, _ := archiveAnswer(t, res.Body)
+	_ = json.Unmarshal(answer, &previewed)
 	res.Body.Close()
 	if p := previewed.Preview; p.Importable || !p.BeingEdited || p.Touched != nil {
 		t.Fatalf("preview while a ticket is edited = %+v", p)
@@ -247,6 +299,10 @@ func TestImportArchiveReplacesAndAddsTheProject(t *testing.T) {
 	}
 	if !inBackyard() {
 		t.Fatal("the project info book is not in the backyard after replace")
+	}
+	// ファイルに無いページは、置き場所の行ごと消える
+	if n := rows(); n != rowsBefore {
+		t.Fatalf("rows after replace = %d, in the file %d", n, rowsBefore)
 	}
 	// 足す: 消したプロジェクトが、チケットとプロジェクト情報のブックごと戻る
 	versions := func() map[string]int64 {
