@@ -13,7 +13,14 @@ import {
 import { initialBoard } from "../../reversi/game/rules"
 import MINIGAMES_UI from "../../ui"
 
-afterEach(cleanup)
+const HEIGHT = window.innerHeight
+const setHeight = (height: number) =>
+  (window as unknown as { happyDOM: { setViewport(to: { height: number }): void } }).happyDOM.setViewport({ height })
+
+afterEach(() => {
+  cleanup()
+  setHeight(HEIGHT)
+})
 
 const PEER = "b".repeat(64)
 const PAIRED_HOST = "@matomezu/network:paired-host"
@@ -214,4 +221,46 @@ test("a game whose settings the host refused to put back hands them over to the 
   expect(w.payloads()).toEqual(["accepted"])
   expect(w.games().find(g => g.id === "g1")).toMatchObject({ restored: true })
   expect(w.games().find(g => g.id === "g3")?.restored).toBeUndefined()
+})
+
+// The bookmark of a game that needs a card is there only while no screen shows the reversi board
+const CENTER = "@matomezu/control-center:screen"
+const bookmark = () => screen.queryByRole("button", { name: "Reversi" })
+
+// Two control centers in rows, both showing the reversi board
+async function openTwoCenters(w: Opened) {
+  const { actions, state } = w.m
+  act(() => setHeight(1200)) // tall enough to show two rows
+  act(() => actions.openScreen(CENTER, {}))
+  const ids = state
+    .getState()
+    .window.screens.filter(s => s.def === CENTER)
+    .map(s => s.id)
+  expect(ids).toHaveLength(2)
+  act(() => actions.setScreenArrangement("@matomezu/base:split-rows", { screens: ids }))
+  const show = (at: number, area: string) =>
+    act(() => {
+      actions.makeScreenCurrent(ids[at] ?? "")
+      w.m.setPluginStateById("@matomezu/control-center:content-area", area, { screenDef: CENTER })
+    })
+  show(0, "@umaxyon/minigames:minigames-area")
+  show(1, "@umaxyon/minigames:minigames-area")
+  await w.settle()
+  expect(state.getState().window.arrangementValue).not.toMatchObject({ fits: "current" }) // both rows are shown
+  return { show }
+}
+
+test("the bookmark stays away while one of two screens still shows the board, and comes when none does", async () => {
+  const w = open(() => false)
+  await w.pair()
+  await w.put({ status: "awaiting-peer", waitUntil: "2026-12-26T00:00:01.000Z" })
+  expect(bookmark()).not.toBeNull()
+  const { show } = await openTwoCenters(w)
+  expect(bookmark()).toBeNull()
+  show(1, "@matomezu/control-center:projects-area")
+  await w.settle()
+  expect(bookmark()).toBeNull()
+  show(0, "@matomezu/control-center:projects-area")
+  await w.settle()
+  expect(bookmark()).not.toBeNull()
 })

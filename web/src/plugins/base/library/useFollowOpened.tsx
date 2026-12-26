@@ -61,7 +61,7 @@ export function useFollowOpened({
         `[data-library-row="${CSS.escape(followedRow.id)}"][data-key-scope="${LIBRARY_TREE_SCOPE}"]`,
       )
       ?.scrollIntoView({ block: "nearest" })
-  }, [followedRow, root.current?.querySelector])
+  }, [followedRow, root])
   // 追う間は、中身の一覧で選んだ行（押した・矢印で動かした）が中を出せる行なら、その行までの道とその行の中をツリーに出す（ほかのフォルダは開いたまま）
   // biome-ignore lint/correctness/useExhaustiveDependencies: 選んだ行が変わったとき・追い始めたときだけ開き足す（行の中身が変わっても開き直さない）
   useEffect(() => {

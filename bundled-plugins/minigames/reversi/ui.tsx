@@ -29,18 +29,21 @@ import {
   useMessages,
   useOpenDialogInRecentStage,
   usePairedHosts,
+  usePluginState,
   useRecords,
   useSetPluginStateById,
   useShowBookmarks,
   useShowControlCenter,
+  useUpdatePluginState,
   useUserName,
   useWorkroomRows,
 } from "matomezu/ui"
 import type { ReactNode } from "react"
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
+import { useEffect, useId, useMemo, useRef, useState } from "react"
 import { kit } from "../kit"
 import {
   ACCEPT_DIALOG,
+  BOARDS_SHOWN,
   type Changed,
   GAME,
   GAME_ACCEPT,
@@ -120,28 +123,18 @@ function useSettingsBase(): readonly PairedHostSettings[] {
   return settingsAfterRestore(settings, pending)
 }
 
-// Whether the reversi screen is visible now (true while the board's main frame is shown in the content area and visible. The bookmark is shown only when this is false)
-let areaShown = false
-const listeners = new Set<() => void>()
-const setAreaShown = (v: boolean) => {
-  if (areaShown === v) return
-  areaShown = v
-  for (const l of listeners) l()
-}
-const useAreaShown = () =>
-  useSyncExternalStore(
-    l => {
-      listeners.add(l)
-      return () => listeners.delete(l)
-    },
-    () => areaShown,
-  )
+// Whether a reversi board is visible in this window now (the bookmark is shown only when this is false)
+const useBoardShown = () => usePluginState(kit, BOARDS_SHOWN).length > 0
+// While the board that calls this is shown in the content area and visible, keep its id among the boards shown
 function useTellShown(): void {
   const shown = useContentAreaShown()
+  const id = useId()
+  const update = useUpdatePluginState(kit, BOARDS_SHOWN)
   useEffect(() => {
-    setAreaShown(shown)
-    return () => setAreaShown(false)
-  }, [shown])
+    if (!shown) return
+    update(now => [...now.filter(x => x !== id), id])
+    return () => update(now => now.filter(x => x !== id))
+  }, [shown, id, update])
 }
 
 // Whether the time until (ISO) has passed. Redraw when it passes
@@ -706,7 +699,7 @@ function ReversiBookmarks() {
   const games = useRecords(GAME.id, { where: [] }) as readonly Game[]
   const latest = useLatestGame()
   const passed = usePassed(latest?.waitUntil)
-  const shown = useAreaShown()
+  const shown = useBoardShown()
   // A card for an ended game is not made a bookmark once seen
   const [seen, setSeen] = useState<string | undefined>()
   useEffect(() => {
