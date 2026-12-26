@@ -23,11 +23,22 @@ import {
   textItemRuleOf,
 } from "../item-rules"
 import { kit } from "../kit"
-import { fittedRect, rotationOf } from "../rect"
+import { alignOf, vAlignOf } from "../props"
+import { alignedFittedRect, rotationOf } from "../rect"
 import { TextBoxShape } from "../SlideItemViews"
 import { SLIDE_TEXT_KEY_SCOPE } from "../scope"
 import face from "../TextFace.module.css"
-import { DEFAULT_FONT_SIZE, TEXT_LINE_HEIGHT, textBoxInset, textFitSize, wrapsIn } from "../text-fit"
+import {
+  DEFAULT_FONT_SIZE,
+  TEXT_LINE_HEIGHT,
+  textBoxInset,
+  textDrawnVAlign,
+  textFitSize,
+  textFrameLines,
+  textLinesHeight,
+  textVShift,
+  wrapsIn,
+} from "../text-fit"
 import { SlideShapeContent, useSlideItemView } from "./item-view"
 import { SlideItemBox } from "./SlideItemBox"
 import styles from "./SlideLayer.module.css"
@@ -85,11 +96,13 @@ export function SlideItem({ shape, zoom, edit }: { shape: PlacedShape; zoom: num
 }
 
 // 字を書くアイテム（文字枠・吹き出し）。項目は字の所だけを読み、字の置き方などは定義の text（textItemRuleOf）から引く
-type TextShape = PlacedShape & { props: { text: string; align?: "left" | "center" | "right" } }
+type TextShape = PlacedShape & {
+  props: { text: string; align?: "left" | "center" | "right"; vAlign?: "top" | "middle" | "bottom" }
+}
 
 // 文字枠・吹き出しの文字を書き換える入力Form（文字の装飾を見たまま書く。上に装飾のボックス。文字枠と同じ文字の大きさ・そろえ）。外へ出ると決める。やめるのは、入力Form が名乗る範囲 SLIDE_TEXT_KEY_SCOPE の
 // Escape のキーバインド（書き換えを終えて、この入力Form を外す。外したあとに焦点が外れても決めない）。書いている間に決められなくなったら（ロックなど）、字を捨てて終える。
-// 書いている間、枠を文字の幅と高さに寄せる（増えれば広がり、減れば縮む。左上の角は動かない。日本語の変換中は、確定する前の字も入れて寄せる）。
+// 書いている間、枠を文字の幅と高さに寄せる（増えれば広がり、減れば縮む。寄せた辺は動かない。日本語の変換中は、確定する前の字も入れて寄せる）。
 // 始めから折り返している枠（狭くした枠）は幅を変えず、高さだけを文字に寄せる。文字を変えるまでは枠を変えない
 function TextEditor({
   shape,
@@ -126,24 +139,35 @@ function TextEditor({
   const latest = useRef(props.text)
   const last = useRef<{ w: number; h: number }>({ w: base.current.w, h: base.current.h })
   const size = look.fontSize ?? DEFAULT_FONT_SIZE
-  const style = {
-    position: "relative" as const, // 箱の絵より上に重ねる
-    padding: textBoxInset(look),
-    fontSize: size,
-    lineHeight: TEXT_LINE_HEIGHT,
-    textAlign: props.align ?? "left",
-    whiteSpace: wraps === true ? ("pre-wrap" as const) : ("pre" as const),
-  }
+  const inset = textBoxInset(look)
+  const align = alignOf(props.align)
+  const vAlign = vAlignOf(props.vAlign)
   // 字 written に寄せた枠の大きさ（文字を変えるまでと、折り返す枠かを測る前は、始めの大きさ）
   const fitOf = (written: string) =>
     wraps === null || written === first.current
       ? { w: base.current.w, h: base.current.h }
       : textFitSize(written, look, wraps ? base.current.w : null)
-  const fit = fitOf(composing === NOT_COMPOSING ? text : composing)
+  const written = composing === NOT_COMPOSING ? text : composing
+  const fit = fitOf(written)
+  const lines = textFrameLines(written, look, fit.w)
+  const textH = textLinesHeight(lines.length, size)
+  const shift = textVShift(fit.h, inset, textH, textDrawnVAlign(written, look, fit, props.vAlign))
+  const style = {
+    position: "relative" as const, // 箱の絵より上に重ねる
+    paddingTop: inset + shift,
+    paddingRight: inset,
+    paddingBottom: inset,
+    paddingLeft: inset,
+    fontSize: size,
+    lineHeight: TEXT_LINE_HEIGHT,
+    textAlign: props.align ?? "left",
+    whiteSpace: wraps === true ? ("pre-wrap" as const) : ("pre" as const),
+  }
+  const pin = (need: { w: number; h: number }) => alignedFittedRect(base.current, rotation, need, align, vAlign)
   const commit = () => {
     const size = fitOf(latest.current)
     const same = size.w === base.current.w && size.h === base.current.h
-    onCommit(latest.current, same ? null : fittedRect(base.current, rotation, size))
+    onCommit(latest.current, same ? null : pin(size))
   }
   // biome-ignore lint/correctness/useExhaustiveDependencies: 寄せた大きさが変わったときと、折り返す枠かが決まったときに寄せる
   useLayoutEffect(() => {
@@ -153,13 +177,13 @@ function TextEditor({
     }
     if (fit.w === last.current.w && fit.h === last.current.h) return
     last.current = fit
-    onGrow(fittedRect(base.current, rotation, fit))
+    onGrow(pin(fit))
   }, [fit.w, fit.h, wraps])
   // 尾の先（尾を固定していれば、字で枠が変わっても紙の上の点を残す。アクションと同じ直し）
   const from = { rect: base.current, rotation }
   const tail = rule.tail?.(
     propsOnFrameChange(catalog, shape.item, props, props, from, {
-      rect: fittedRect(base.current, rotation, fit),
+      rect: pin(fit),
       rotation,
     }),
   )
