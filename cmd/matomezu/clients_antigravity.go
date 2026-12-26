@@ -380,11 +380,7 @@ func stdinAgyInput() agyprogram.Input {
 	if s := os.Getenv(agyHookInputEnv); s != "" {
 		return agyprogram.ReadInput([]byte(s))
 	}
-	var in agyprogram.Input
-	if st, err := os.Stdin.Stat(); err == nil && st.Mode()&os.ModeCharDevice == 0 {
-		b, _ := io.ReadAll(io.LimitReader(os.Stdin, 1<<20))
-		in = agyprogram.ReadInput(b)
-	}
+	in := agyprogram.ReadInput(stdinHookBytes())
 	if root := agyDevRoot(in.Cwd, selfExecutable()); root != "" {
 		b, err := json.Marshal(in)
 		if err == nil && len(b) > agyHookInputEnvMax {
