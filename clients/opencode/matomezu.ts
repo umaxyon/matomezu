@@ -24,6 +24,9 @@ const PLUGIN_ROOT_ENV = "MATOMEZU_OPENCODE_PLUGIN_ROOT"
 const REMOVE = "opencode plugin remove matomezu-opencode"
 const pluginRoot = dirname(fileURLToPath(import.meta.url))
 
+// 会話のクリアを受け取れると見張りに伝える環境変数（clients/opencode/program の ClearEnv と同じ）
+const CLEAR_ENV = "MATOMEZU_OPENCODE_CLEAR"
+
 // matomezu のコマンドの答えを待つ上限（ターンの始まりを止め続けない）
 const COMMAND_TIMEOUT = 10_000
 
@@ -93,7 +96,7 @@ const processes: Processes = {
     }),
   spawn: (m, args) => {
     const child = spawn(m.bin, args, {
-      env: { ...envOf(m), MATOMEZU_OPENCODE_CLEAR: "1" },
+      env: { ...envOf(m), [CLEAR_ENV]: "1" },
       stdio: ["pipe", "pipe", "ignore"],
     })
     child.on("error", ignore)

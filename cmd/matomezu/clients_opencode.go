@@ -62,7 +62,7 @@ type opencodeWatchCmd struct {
 func (c opencodeWatchCmd) Run() error {
 	w := watchCmd{Host: c.Host, Deliver: append([]string{selfExecutable()}, opencodeprogram.DeliverArgs...)}
 	// 標準入出力をつないだ新しいプラグインだけが、会話のクリアを受け取れる。
-	if os.Getenv("MATOMEZU_OPENCODE_CLEAR") == "1" {
+	if os.Getenv(opencodeprogram.ClearEnv) == "1" {
 		w.Refresh = []string{aiwire.RefreshClear}
 		out := json.NewEncoder(os.Stdout)
 		w.OnRefresh = func(_ context.Context, s *home.Server, r aiwire.WatchRefresh) {
