@@ -28,18 +28,18 @@ import {
   useWorkroomRows,
 } from "../base/ui"
 import { scoreOf, verdictOf } from "./grade"
-import { useStartTrial } from "./hooks"
+import { useStartTrial, useTriedIn } from "./hooks"
 import { kit } from "./kit"
 import { type Outcome, PAIRED_HOST, REASON_MAX, REQUEST, type TrialRequest } from "./request"
 import { TRIAL_REQUEST_DECLINE, TRIAL_REQUEST_GIVE_UP, TRIAL_REQUEST_SEND } from "./request-actions"
 import { trialRequestMailOf } from "./request-mail"
 import { WORKFLOW_RESULT } from "./results"
 import styles from "./TrialRequestMail.module.css"
-import { PROJECT, WORKFLOW } from "./trial"
+import { PROJECT } from "./trial"
 import { candidatesOf, readinessOf } from "./venue"
 import { TRIAL_VENUE_DIALOG } from "./venue-dialog"
 import { CONDITION_WORDS, INTERRUPTION_WORDS, NOT_STARTED_WORDS, notStartedKind, VERDICT_WORDS } from "./words"
-import { triedIn, workflowScoreOf } from "./workflow-part"
+import { workflowScoreOf } from "./workflow-part"
 import { lastConditionsOf } from "./workflow-rows"
 
 // ペアリングしたホストの AI を試す頼みの、そのホストの今の様子と名前（様子がまだ分からなければ、頼んだときの名前）。このホストの AI なら name は空
@@ -133,7 +133,7 @@ function TriedText({ project }: { project: string }) {
 
 function useTried(project: string) {
   const results = useRecords(WORKFLOW_RESULT.id, { where: [{ key: "project", eq: project }] })
-  return { ...triedIn(useRecord(WORKFLOW, project)), conditions: [...lastConditionsOf(results)] }
+  return { ...useTriedIn(project), conditions: [...lastConditionsOf(results)] }
 }
 
 const Lines = ({ title, children }: { title: string; children?: ReactNode }) => (
