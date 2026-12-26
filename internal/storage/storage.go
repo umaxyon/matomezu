@@ -167,6 +167,20 @@ type Batch struct {
 	Records           []RecordWrite   // 変えるレコード（1 回の Perform が変えた全部）
 	SearchTexts       []SearchText    // 変える探す文字（レコードと同じ 1 回の書き込みで）
 	Counters          []Counter       // 番号を進めた区切り（レコードを書くのと同じ 1 回の書き込みで）
+	// Progress は、書いている間に、済んだ割合（0〜1）で何度か呼ぶ（要らなければ nil）
+	Progress func(part float64)
+}
+
+// steps は、ページ・フォルダ・レコード・探す文字を 1 つ書くたびに呼んで、Progress に割合を知らせる関数
+func (b Batch) steps() func() {
+	if b.Progress == nil {
+		return func() {}
+	}
+	done, total := 0, len(b.Pages)+len(b.Folders)+len(b.Records)+len(b.SearchTexts)
+	return func() {
+		done++
+		b.Progress(float64(done) / float64(total))
+	}
 }
 
 // Storage は置き場所（何を持つかは package の説明）。設定と、常駐だけが持つ参加者の記録・外れた参加者の記録は利用者ごとに、アノテーションはページごとに持つ

@@ -2,14 +2,16 @@
 // 無いプロジェクトなら［インポート］。プレフィクスがほかのプロジェクトとぶつかれば、その場で書き換えるまで押せない（重なりは画面の今のプロジェクトで見る）。
 // 同じプロジェクトが在れば、入れ替えると何が消えるかと、［バックアップを取る］・バックアップの設定を開く口を出し、［入れ替える］（危ない色）。
 // 入っていないプラグインの物・この matomezu の形に合わない物・プロジェクトの外の同じ物があるか、ファイルが読めなければ、訳を出して押せない。
+// 確かめている間と入れている間は、している事と進み具合の棒を出す。［やめる］は、確かめている間なら何も変えずに終わり、書き込んでいる間だけ押せない。
 // 入れたら閉じる（入れる前に常駐がもう一度確かめ、断られたら訳を出す）
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { NO_RECORD, parsedRecord } from "../../../plugin-api"
 import { useMessages, useRecords } from "../../../plugin-api/ui"
 import {
   ActionButton,
   type ArchivePreview,
   type ArchivePreviewAnswer,
+  type ArchiveProgress,
   type ImportArchiveAnswer,
   ModalForm,
   Note,
@@ -20,6 +22,7 @@ import {
   usePreviewArchive,
   useTakeBackup,
 } from "../../base/ui"
+import { ArchiveProgressBar } from "../archive-progress/ArchiveProgressBar"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
 import { PrefixFields, prefixState } from "../project-settings/PrefixFields"
@@ -47,7 +50,6 @@ const KIND_NAMES: Readonly<Record<string, Message>> = {
 
 // 受けなかった訳の文言
 const REASONS: Readonly<Record<string, Message>> = {
-  "too-large": "The file is too large",
   "not-archive": "This is not a project archive",
   newer: "A newer matomezu exported this file. Update matomezu.",
   "being-edited": "Someone is changing this project in another window. Try again when it is done.",
@@ -60,49 +62,67 @@ export function ImportProjectDialog({ file, onClose }: { file: File; onClose: ()
   const [answer, setAnswer] = useState<ArchivePreviewAnswer | "reading" | "failed">("reading")
   const [prefix, setPrefix] = useState("")
   const [storyPrefix, setStoryPrefix] = useState("")
-  const [busy, setBusy] = useState(false)
+  const [progress, setProgress] = useState<ArchiveProgress>({ step: "reading", percent: 0 })
+  // 入れている間の、やめる合図（入れていなければ null）
+  const importing = useRef<AbortController | null>(null)
+  const [busy, setBusy] = useState<"importing" | "stopping" | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
+  // 下見を頼む（閉じたら signal でやめる）
+  const look = useCallback(
+    async (edits: Readonly<Record<string, string>>, signal: AbortSignal) => {
+      setProgress({ step: "reading", percent: 0 })
+      setAnswer("reading")
+      const got = await preview(file, edits, { told: setProgress, signal }).catch(() => "failed" as const)
+      if (!signal.aborted) setAnswer(got)
+      return got
+    },
+    [file, preview],
+  )
+  const open = useRef(new AbortController())
   useEffect(() => {
-    let live = true
-    preview(file, {}).then(
-      got => {
-        if (!live) return
-        setAnswer(got)
-        const project = got.ok ? parsedRecord(PROJECT, got.preview.record) : NO_RECORD
-        if (project !== NO_RECORD) {
-          setPrefix(project.prefix)
-          setStoryPrefix(project.storyPrefix)
-        }
-      },
-      () => live && setAnswer("failed"),
-    )
-    return () => {
-      live = false
-    }
-  }, [file, preview])
+    const closing = new AbortController()
+    open.current = closing
+    void look({}, closing.signal).then(got => {
+      if (closing.signal.aborted || got === "failed" || !got.ok) return
+      const project = parsedRecord(PROJECT, got.preview.record)
+      if (project === NO_RECORD) return
+      setPrefix(project.prefix)
+      setStoryPrefix(project.storyPrefix)
+    })
+    return () => closing.abort()
+  }, [look])
   const read = typeof answer === "object" && answer.ok ? answer.preview : undefined
   const project = read ? parsedRecord(PROJECT, read.record) : NO_RECORD
   const others = useRecords(PROJECT.id, { where: [] }).filter(p => p.id !== read?.root.id)
   const prefixes = prefixState(prefix, storyPrefix, others)
   // 下見で出た断りのうち、プレフィクスのぶつかりはその場で直せる（ほかは直せない。ほかの窓で直しているなら、直し終えてからやり直す）
   const blocked = read !== undefined && (unfixable(read) || read.beingEdited === true)
-  const ready = read !== undefined && project !== NO_RECORD && !blocked && prefixes.ready && !busy
-  const run = () => {
+  const ready = read !== undefined && project !== NO_RECORD && !blocked && prefixes.ready && busy === null
+  const run = async () => {
     if (!read || project === NO_RECORD) return
-    setBusy(true)
+    const cancel = new AbortController()
+    importing.current = cancel
+    setProgress({ step: "checking", percent: 0 })
+    setBusy("importing")
     setRefused(null)
     const edits = { prefix: prefix.trim(), storyPrefix: storyPrefix.trim() }
-    importArchive(file, edits, read.replaces)
-      .then(
-        async (done: ImportArchiveAnswer) => {
-          if (done.ok) return onClose()
-          setRefused(t(REASONS[done.reason] ?? "Could not import the project"))
-          // 下見のあとで今の物が変わって入れられなくなったら、下見し直して訳を出す
-          if (done.reason === "not-importable" || done.reason === "being-edited") setAnswer(await preview(file, edits))
-        },
-        () => setRefused(t("Could not import the project")),
-      )
-      .finally(() => setBusy(false))
+    const done: ImportArchiveAnswer | "failed" = await importArchive(file, edits, read.replaces, {
+      told: setProgress,
+      signal: cancel.signal,
+    }).catch(() => "failed" as const)
+    importing.current = null
+    if (done !== "failed" && (done.ok || done.reason === "cancelled")) return onClose()
+    setBusy(null)
+    setRefused(t((done !== "failed" && REASONS[done.reason]) || "Could not import the project"))
+    // 下見のあとで今の物が変わって入れられなくなったら、下見し直して訳を出す
+    if (done !== "failed" && (done.reason === "not-importable" || done.reason === "being-edited"))
+      await look(edits, open.current.signal)
+  }
+  // 入れている間にやめたら、常駐が止まったか入れ終えたかの答えを待ってから閉じる
+  const stop = () => {
+    if (!importing.current) return onClose()
+    setBusy("stopping")
+    importing.current.abort()
   }
   return (
     <ModalForm
@@ -110,19 +130,20 @@ export function ImportProjectDialog({ file, onClose }: { file: File; onClose: ()
       ok={read?.replaces ? t("Replace") : t("Import")}
       danger={read?.replaces}
       cancel={t("Cancel import")}
+      cancelReady={busy === null || (busy === "importing" && progress.step !== "writing")}
       ready={ready}
       onOk={run}
-      onCancel={onClose}
+      onCancel={stop}
       width={520}
     >
       <div className={styles.rows}>
         <Row label={t("File")}>{file.name}</Row>
-        {answer === "reading" && <Note>{t("Reading the file…")}</Note>}
+        {(answer === "reading" || busy !== null) && <ArchiveProgressBar progress={progress} />}
         {answer === "failed" && <Problem>{t("Could not read the file")}</Problem>}
         {typeof answer === "object" && !answer.ok && (
           <Problem>{t(REASONS[answer.reason] ?? "Could not read the file")}</Problem>
         )}
-        {read && project !== NO_RECORD && !blocked && (
+        {read && project !== NO_RECORD && !blocked && busy === null && (
           <>
             {!read.replaces && <Row label={t("Project name")}>{project.name}</Row>}
             {(!read.replaces || read.conflicts.length > 0) && (
