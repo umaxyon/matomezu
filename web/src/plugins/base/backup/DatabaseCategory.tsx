@@ -41,6 +41,9 @@ const REFUSED = {
 
 type Pending = "idle" | "working" | "failed"
 
+// 設定を変えられなかったわけ。置き場を頼んだときの物と、ほかの設定を頼んだときの物を分けて持つ（ほかの設定が通っても、置き場のわけは残す）
+type Refusals = { dir?: keyof typeof REFUSED; others?: keyof typeof REFUSED }
+
 // リストアを頼んだあと、一覧を聞き直す間
 const RESTORE_POLL_MS = 2000
 
@@ -63,7 +66,7 @@ function Backups({
   const { label: copyLabel, copy } = useCopied()
   const command = `${useMatomezuCommand()} restore`
   const [dir, setDir] = useState(list.dir)
-  const [settings, setSettings] = useState<"idle" | "not-writable" | "failed">("idle")
+  const [refusals, setRefusals] = useState<Refusals>({})
   const [taking, setTaking] = useState<Pending>("idle")
   const [restoring, setRestoring] = useState<BackupEntry | null>(null)
   const [restored, setRestored] = useState<"idle" | "started" | "failed" | "unknown" | "newer">("idle")
@@ -80,34 +83,38 @@ function Backups({
     }
   }, [])
   // 変えられなかったわけを、下に出す（答えが来る前に設定画面を閉じていれば、トーストで知らせる）
-  const refuse = (why: "not-writable" | "failed") => {
-    if (shown.current) setSettings(why)
+  const refuse = (of: keyof Refusals, why: keyof typeof REFUSED) => {
+    if (shown.current) setRefusals(was => ({ ...was, [of]: why }))
     else showToast({ kind: "warn", message: REFUSED[why] })
   }
   // 設定はまとめて頼むので、前の答えを待ってから、その設定に next を重ねて頼む（待つ間に頼んだ物どうしが、互いを元に戻さない）。
   // 変わる物が無ければ頼まない。比べるのも前の答えを待ってから（待つ間に元の値へ戻したのを、変わらないと取り違えない）。
   // 置き場は、空なら既定の置き場。既定の置き場は空で頼む（既定の置き場が変わっても付いていく）
   const change = (next: { daily?: BackupList["daily"]; keep?: number; dir?: string }) => {
+    const of = next.dir === undefined ? "others" : "dir"
     const ask = async () => {
       const { daily, keep, dir: now, defaultDir } = latest.current
       const want = { daily, keep, dir: now, ...next }
       if (want.dir === "") want.dir = defaultDir
       if (want.daily !== daily || want.keep !== keep || want.dir !== now) {
         const answer = await configure({ ...want, dir: want.dir === defaultDir ? "" : want.dir })
-        if (!answer.ok) return refuse("not-writable")
+        if (!answer.ok) return refuse(of, "not-writable")
         latest.current = answer.backups
       }
       // 置き場の断りと打ったパスは、置き場を頼み直すまで残す
-      if (next.dir === undefined) return setSettings(was => (was === "failed" ? "idle" : was))
-      setSettings("idle")
+      if (of === "others") return setRefusals(was => ({ dir: was.dir }))
+      setRefusals({})
       if (!typed.current) setDir(latest.current.dir)
     }
-    asking.current = asking.current.then(ask).catch(() => refuse("failed"))
+    asking.current = asking.current.then(ask).catch(() => refuse(of, "failed"))
   }
   const onDir = () => {
     typed.current = false
     const path = dir.trim()
-    if (path === "") return setDir(latest.current.dir)
+    if (path === "") {
+      setRefusals(was => ({ others: was.others }))
+      return setDir(latest.current.dir)
+    }
     change({ dir: path })
   }
   // 離れたときと、離れないまま設定画面を閉じたときは、打ってあれば頼む（断られたパスを、打ち直さないまま頼み直さない）
@@ -188,7 +195,8 @@ function Backups({
             </ActionButton>
           </span>
           <Note>{t("Write the path of a folder. Backups in the old folder stay there")}</Note>
-          {settings !== "idle" && <Problem>{t(REFUSED[settings])}</Problem>}
+          {refusals.dir && <Problem>{t(REFUSED[refusals.dir])}</Problem>}
+          {refusals.others && refusals.others !== refusals.dir && <Problem>{t(REFUSED[refusals.others])}</Problem>}
         </div>
       </SettingLine>
       <p className={styles.about}>
