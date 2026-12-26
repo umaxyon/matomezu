@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test"
+import type { CommandContext } from "../../../../web/src/plugin-api"
 import { DATASET } from "../../../../web/src/plugins/page-types/data/dataset"
+import {
+  DATASET_ROW_ADD_ABOVE,
+  DATASET_ROW_ADD_BELOW,
+} from "../../../../web/src/plugins/page-types/data/dataset/commands"
 import { editedTable } from "../../../../web/src/plugins/page-types/data/dataset/input"
 import {
   addRowAt,
@@ -17,7 +22,7 @@ import {
   startSheet,
   typed,
 } from "../../../../web/src/plugins/page-types/data/dataset/sheet"
-import type { DatasetTable } from "../../../../web/src/plugins/page-types/data/dataset/table"
+import { type DatasetTable, MAX_ROWS } from "../../../../web/src/plugins/page-types/data/dataset/table"
 
 const ids = () => {
   let n = 0
@@ -168,6 +173,20 @@ describe("データセットの格子", () => {
       undefined,
       { at: 1, cells: ["", "", "0"], auto: false },
     ])
+  })
+  test("右クリックで上下に行を足せるのは MAX_ROWS に達するまで", () => {
+    const sheet = startSheet("p")
+    for (const count of [MAX_ROWS - 1, MAX_ROWS]) {
+      const rows = Array.from({ length: count }, (_, i) => ({ id: `r${i}`, cells: ["月", 10, 1] }))
+      const table = { columns: TABLE.columns, rows }
+      const ctx = {
+        page: { id: sheet.page, type: DATASET.id, table },
+        pluginState: () => sheet,
+      } as unknown as CommandContext
+      expect(DATASET_ROW_ADD_ABOVE.enabled?.(ctx)).toBe(count < MAX_ROWS)
+      expect(DATASET_ROW_ADD_BELOW.enabled?.(ctx)).toBe(count < MAX_ROWS)
+      expect(addRowAt(sheet, table, 0) === STUCK).toBe(count === MAX_ROWS)
+    }
   })
   test("行の消しは removeRows、足した行なら捨てる", () => {
     expect(removeRowAt(at(1, 0), TABLE, 0)).toMatchObject({ edits: { removeRows: ["r1"] } })
