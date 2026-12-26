@@ -5,6 +5,8 @@ import {
   type AxesDraft,
   axesOk,
   axesProps,
+  canSort,
+  canSortBy,
   chooseChart,
   togglePicked,
   toggleValue,
@@ -89,4 +91,25 @@ test("数として読める文字は前後の空白を除いて数にし、空�
   expect(parseNumber("  ")).toBeNull()
   expect(parseNumber("abc")).toBeNull()
   expect(parseNumber("Infinity")).toBeNull()
+})
+
+test("棒の並べ方は折れ線に替えても残り、折れ線だけの間は選べない。棒を重ねるか棒に戻すと選べる", () => {
+  const d = draft(["text", "number", "number"])
+  const bar = axes({ view: "bar", x: 0, values: [1, 2], sort: "desc" })
+  const line = withView(bar, d, "line")
+  expect([canSort(bar), canSort(line)]).toEqual([true, false])
+  expect(axesProps(line).sort).toBe("desc")
+  expect(canSort(axes({ ...line, looks: { 2: { chart: "bar" } } }))).toBe(true)
+  expect(canSort(withView(line, d, "bar"))).toBe(true)
+  expect(canSort(axes({ view: "bar", values: [] }))).toBe(true)
+})
+
+test("並べる値は、値が 2 つ以上あり、項目を並べるか出す文字を多い順にしたときに選べる", () => {
+  const line = axes({ view: "line", x: 0, values: [1, 2], sort: "desc" })
+  expect(canSortBy(line)).toBe(false)
+  expect(canSortBy({ ...line, skip: "top" })).toBe(true)
+  expect(canSortBy({ ...line, skip: "top", values: [1] })).toBe(false)
+  expect(canSortBy({ ...line, view: "bar" })).toBe(true)
+  expect(canSortBy({ ...line, view: "bar", sort: "none" })).toBe(false)
+  expect(canSortBy({ ...line, view: "pie", skip: "top" })).toBe(false)
 })
