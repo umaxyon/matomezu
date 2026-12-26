@@ -304,7 +304,10 @@ test("棒グラフ（縦向き）と折れ線グラフでは、値を 2 列以�
   await dialog.getByLabel("向き").selectOption("vertical")
   // 折れ線グラフでは既定が折れ線で、棒にした列だけ棒になる
   await dialog.getByLabel("見た目").selectOption("line")
+  // 並べ方は、棒で描く列があるときだけ選べる
+  await expect(dialog.getByLabel("並べ方")).toHaveCount(0)
   await sales.getByRole("button", { name: "棒グラフ" }).click()
+  await expect(dialog.getByLabel("並べ方")).toBeVisible()
   await dialog.getByRole("button", { name: "確定" }).click()
   const lines = data.getByRole("img", { name: "折れ線グラフ" })
   await expect(lines.locator("[data-bar]")).toHaveCount(3)
