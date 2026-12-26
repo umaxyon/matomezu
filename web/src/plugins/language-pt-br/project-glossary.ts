@@ -46,6 +46,8 @@ export const PT_BR_PROJECT_GLOSSARY = {
   "@matomezu/project-glossary:glossary file": "glossario.md",
   "@matomezu/project-glossary:No terms yet": "Ainda não há termos",
   "@matomezu/project-glossary:No category": "Sem categoria",
+  "@matomezu/project-glossary:{word} ({instead})": "{word} ({instead})",
+  "@matomezu/project-glossary:List separator": ", ",
   "@matomezu/project-glossary:Words not to use": "Palavras a não usar",
   "@matomezu/project-glossary:None": "Nenhuma",
   "@matomezu/project-glossary:Add a term": "Adicionar um termo",
