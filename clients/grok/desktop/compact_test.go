@@ -147,7 +147,7 @@ func TestCompact(t *testing.T) {
 				t.Fatalf("sent = %v", f.sent)
 			}
 			raw, _ := json.Marshal(f.sent[0])
-			if want := `{"action":{"summarizeAction":{}},"requestedModel":{"modelId":"grok-4.7","parameters":["kept as it is"]},"sessionId":"C","turnOptions":{}}`; string(raw) != want {
+			if want := `{"action":{"summarizeAction":{}},"requestedModel":{"modelId":"grok-4.7","parameters":["kept as it is"]},"sessionId":"C","turnOptions":{"hostFiresTurnHooks":true}}`; string(raw) != want {
 				t.Errorf("sent = %s", raw)
 			}
 			if f.afters[0] != "7" || c.name == "the stream is cut in the middle" && f.afters[1] != "12" {
