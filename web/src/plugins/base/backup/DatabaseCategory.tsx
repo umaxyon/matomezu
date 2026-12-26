@@ -101,7 +101,7 @@ function Backups({
         if (!answer.ok) return refuse(of, "not-writable")
         latest.current = answer.backups
       }
-      // 置き場の断りと打ったパスは、置き場を頼み直すまで残す
+      // 置き場の断りと打ったパスは、置き場を頼み直すか、空にして離れるまで残す。置き場が通れば、ほかの設定のわけも消す
       if (of === "others") return setRefusals(was => ({ dir: was.dir }))
       setRefusals({})
       if (!typed.current) setDir(latest.current.dir)
