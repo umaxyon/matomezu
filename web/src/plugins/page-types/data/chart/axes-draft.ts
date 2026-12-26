@@ -10,6 +10,7 @@ import {
   MAX_SERIES,
   type Series,
   type SeriesChart,
+  sortsRows,
 } from "./chart"
 
 // 系列の、列のほかの項目（描き方・数字のカードの単位と差）
@@ -78,6 +79,20 @@ export function axesOk(a: AxesDraft, d: Draft): boolean {
   if (a.x === null || a.values.length === 0 || !a.values.every(isNumber)) return false
   return a.view !== "scatter" || isNumber(a.x)
 }
+
+// 並べ方を選べるか（描く側と同じ決まり）
+export const canSort = (a: AxesDraft): boolean =>
+  sortsRows(
+    a.view,
+    a.bar,
+    a.values.map(col => a.looks[col]?.chart),
+  )
+
+// 並べる値を選べるか: 棒・折れ線のグラフで値が 2 つ以上あり、項目を並べるか、出す文字を多い順に選ぶとき
+export const canSortBy = (a: AxesDraft): boolean =>
+  (a.view === "bar" || a.view === "line") &&
+  a.values.length > 1 &&
+  (a.skip === "top" || (a.sort !== "none" && canSort(a)))
 
 // 確定のときの軸（列と行は表の位置のまま）。外した軸は null で消す。
 // 円と散布図の値は 1 つ目だけ
