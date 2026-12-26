@@ -15,6 +15,7 @@ import {
   BOX_SIZE,
   type BoxBlock,
   blockGroups,
+  blockPosition,
   boxPartRects,
   boxShownLines,
   boxTruncated,
@@ -240,10 +241,16 @@ function reserved(box: BoxData, side: "top" | "bottom") {
 }
 
 // 上下の切り替え・余白の変更で子の並びを崩さず移す。通常の文字編集は settleChildren に任せる。
-export function shiftChildren<T extends BoxData>(box: T, before: BoxData): T {
+function shiftChildren<T extends BoxData>(box: T, before: BoxData): T {
   if (!box.shapes?.length) return box
   const dy = reserved(box, "top") - reserved(before, "top")
   return dy ? { ...box, shapes: box.shapes.map(c => ({ ...c, y: c.y + dy })) } : box
+}
+
+// 前からあるブロックのどれかが、上と下のもう一方の側へ移ったか（箱の縦の位置か、ブロックの個別の位置が変わったとき）
+function sideChanged(box: BoxData, before: BoxData): boolean {
+  const was = new Map((before.blocks ?? []).map(b => [b.id, blockPosition(b, before.props.vAlign)]))
+  return (box.blocks ?? []).some(b => was.has(b.id) && was.get(b.id) !== blockPosition(b, box.props.vAlign))
 }
 
 export const NEST_BOX = kit.defineShape({
@@ -268,7 +275,7 @@ export const NEST_BOX = kit.defineShape({
   settle: (settling, before) => {
     const box = blocksSettled(settling)
     return before &&
-      (box.props.vAlign !== before.props.vAlign ||
+      (sideChanged(box, before) ||
         box.props.icon !== before.props.icon ||
         box.props.textPadding !== before.props.textPadding ||
         box.props.fillMode !== before.props.fillMode ||

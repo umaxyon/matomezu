@@ -2,6 +2,7 @@
 // 見た目の決まり（文字・余白・区分・ボタン）は Dialog.module.css の冒頭
 import { type MouseEvent, type ReactNode, type Ref, useId } from "react"
 import { NO_HELP } from "../../../ui/plugin"
+import { EmojiText } from "../text/EmojiText"
 import { OneLineText } from "../text/OneLineText"
 import { HelpButton } from "../utils/HelpButton"
 import styles from "./Dialog.module.css"
@@ -235,7 +236,9 @@ export function RowChoices<V extends string>(
             // biome-ignore lint/suspicious/noArrayIndexKey: 見出しは重なり得る（ホストの名前など）ので、並びの番号で見分ける
             <fieldset key={i} aria-label={g.heading} className={styles.rowChoices}>
               <span className={styles.rowChoiceHeading}>
-                {g.heading}
+                <span>
+                  <EmojiText text={g.heading} />
+                </span>
                 {g.aside}
               </span>
               {rows(g.options)}
