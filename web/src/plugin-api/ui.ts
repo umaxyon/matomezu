@@ -11,6 +11,8 @@ export {
   NO_TARGET,
   ShapeMarksProvider,
   ShapeSceneProvider,
+  shapeElementProps,
+  shapeUnder,
   useShapeMarks,
   useShapeScene,
 } from "../ui/connector"
