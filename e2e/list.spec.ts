@@ -526,3 +526,58 @@ test("チェック済みを最後に寄せたリストで、チェックの無�
   await drag({ x: four.x + 60, y: four.y + 10 }, { x: top.x + 40, y: top.y + 4 })
   await expect(rows).toHaveText(["三", "二", "四", "一"])
 })
+
+test("リストの行をドラッグしている間に Escape を押すと、写しと光る線が消えて動かすのをやめる。そのまま動かして離しても並びは変わらず、行の選択は残る", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  const list = await addList(page, "取り消し")
+  for (const c of ["一", "二", "三"]) await addRow(page, list, c)
+  const rows = list.getByRole("listitem")
+  const from = (await rows.nth(2).boundingBox())!
+  const to = (await rows.nth(0).boundingBox())!
+  await page.mouse.move(from.x + 40, from.y + 10)
+  await page.mouse.down()
+  await page.mouse.move(to.x + 40, to.y + 4, { steps: 8 })
+  await expect(page.locator("[data-drop-bar]")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(page.locator("[data-drop-bar]")).toHaveCount(0)
+  await expect(list.locator('[data-carried="true"]')).toHaveCount(0)
+  await page.mouse.move(to.x + 42, to.y + 6, { steps: 4 })
+  await afterFrames(page)
+  await expect(page.locator("[data-drop-bar]")).toHaveCount(0)
+  await page.mouse.up()
+  await afterFrames(page)
+  await expect(rows).toHaveText(["一", "二", "三"])
+  await expect(rows.nth(2)).toHaveAttribute("data-selected", "true")
+  // 取り消したあとも、もう一度つかめば動かせる
+  await page.mouse.move(from.x + 40, from.y + 10)
+  await page.mouse.down()
+  await page.mouse.move(to.x + 40, to.y + 4, { steps: 8 })
+  await page.mouse.up()
+  await expect(rows).toHaveText(["三", "一", "二"])
+})
+
+test("行の下の端をドラッグしている間に Escape を押すと、行の高さが元に戻り、そのまま動かして離しても変わらない", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  const list = await addList(page, "高さの取り消し")
+  await addRow(page, list, "一", "本文")
+  const row = list.getByRole("listitem").first()
+  const height = async () => (await row.boundingBox())!.height
+  const start = await height()
+  const step = 36 * (await zoomOf(page))
+  const grip = (await row.locator('[data-grip="row"]').boundingBox())!
+  const at = { x: grip.x + 30, y: grip.y + grip.height / 2 }
+  await page.mouse.move(at.x, at.y)
+  await page.mouse.down()
+  await page.mouse.move(at.x, at.y + step, { steps: 4 })
+  await expect.poll(height).toBeCloseTo(start + step, 0)
+  await page.keyboard.press("Escape")
+  await expect.poll(height).toBe(start)
+  await page.mouse.move(at.x, at.y + step + 4, { steps: 4 })
+  await page.mouse.up()
+  await afterFrames(page)
+  expect(await height()).toBe(start)
+})
