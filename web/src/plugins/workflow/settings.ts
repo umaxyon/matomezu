@@ -102,10 +102,6 @@ export function selected(prompts: Prompt[], target?: Target) {
   const program = target?.model ? prompts.find(p => sameTarget(p.target, { program: target.program })) : undefined
   return exact ?? program ?? prompts.find(p => !p.target)
 }
-// 設定 s を Git なしにして写す物（写す先で決まる id と、写した元の印は除く）
-export function withoutGit({ id: _, source: __, ...settings }: Settings): z.infer<typeof PORTABLE> {
-  return { ...settings, git: "none" }
-}
 // 設定 s の、試験が文を見分ける値の元。式を変えると、残っている試験の結果が今の文の物と見なされなくなる
 function trialSourceOf(s: Settings): string {
   const rows = s.prompts.map(p => JSON.stringify([p.scene, p.git, p.target?.program, p.target?.model, p.text])).sort()
@@ -125,7 +121,7 @@ export const WORKFLOW = kit.defineSubject({
   // モデル試験に、試す場面・文を見分ける値の元・相手のホストへ運ぶ設定（写した先で使わない、ほかの Git の選択の文は除く）を答える
   "@matomezu/model-trial:workflow-of": record => {
     const s = SETTINGS.safeParse(record).data ?? empty("unread")
-    const carried = withoutGit(s)
+    const { id: _, source: __, ...carried } = s
     return {
       on: {
         receive: enabled(s, "receive"),
@@ -134,7 +130,7 @@ export const WORKFLOW = kit.defineSubject({
         review: enabled(s, "review"),
       },
       source: trialSourceOf(s),
-      settings: { ...carried, prompts: carried.prompts.filter(p => p.git === undefined || p.git === "none") },
+      settings: { ...carried, git: "none", prompts: s.prompts.filter(p => p.git === undefined || p.git === "none") },
     }
   },
   // 全プロジェクト共通の守りが On なら、AI に画面を開かせず、郵便で場所を知らせさせる
