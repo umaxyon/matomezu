@@ -254,7 +254,11 @@ export function RenameDialog({ args, onClose }: DialogProps<RenameDialogArgs>) {
   const perform = usePerform()
   const form = useId()
   const page = useGlossaryPage(args.page, onClose)
-  const [name, setName] = useState(args.category)
+  const [name, setName, settle] = useUnfinishedText(
+    kit,
+    { on: { page: args.page }, form: `category-name:${args.category}` },
+    args.category,
+  )
   const { refused, write } = useWrite(onClose)
   if (!page) return null
   const used = name.trim() !== args.category && categoriesOf(termsOf(page)).includes(name.trim())
@@ -278,7 +282,10 @@ export function RenameDialog({ args, onClose }: DialogProps<RenameDialogArgs>) {
         id={form}
         ready={ready}
         onSubmit={() =>
-          write(perform(CATEGORY_RENAME.id, { category: args.category, ids: args.ids, name }, { page: args.page }))
+          write(
+            perform(CATEGORY_RENAME.id, { category: args.category, ids: args.ids, name }, { page: args.page }),
+            settle,
+          )
         }
       >
         <p className={styles.rename}>{t("Rename all in {category} ({count})", { category: args.category, count })}</p>
@@ -308,8 +315,18 @@ function WordForm({
   const form = useId()
   const current = bannedOf(page)
   const [original] = useState(() => current.find(r => r.id === args.word))
-  const [word, setWord] = useState(original?.word ?? "")
-  const [instead, setInstead] = useState(original?.instead ?? "")
+  const on = { page: args.page }
+  const row = args.word ?? "new"
+  const [word, setWord, settleWord] = useUnfinishedText(kit, { on, form: `banned-word:${row}` }, original?.word ?? "")
+  const [instead, setInstead, settleInstead] = useUnfinishedText(
+    kit,
+    { on, form: `banned-instead:${row}` },
+    original?.instead ?? "",
+  )
+  const settle = () => {
+    settleWord()
+    settleInstead()
+  }
   const { refused, write } = useWrite(onClose)
   const latest = current.find(r => r.id === args.word)
   const changed =
@@ -321,7 +338,7 @@ function WordForm({
       : original
         ? current.map(r => (r.id === original.id ? { id: r.id, word, instead } : r))
         : [...current, { word, instead }]
-    write(perform(BANNED_SET.id, { expected: [...current], banned }, { page: args.page }))
+    write(perform(BANNED_SET.id, { expected: [...current], banned }, { page: args.page }), settle)
   }
   return (
     <Dialog

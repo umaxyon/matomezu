@@ -99,6 +99,7 @@ export const VI_WORKFLOW = {
   "@matomezu/workflow:Workflow description": "Chỉ thị cho AI ở từng bước",
   "@matomezu/workflow:Models": "Mô hình",
   "@matomezu/workflow:Save workflow": "Lưu quy trình làm việc",
+  "@matomezu/workflow:Delivery review": "Kiểm tra bàn giao",
   "@matomezu/workflow:Git": "Cách dùng Git",
   "@matomezu/workflow:direct": "Chỉnh sửa trực tiếp nhánh chính",
   "@matomezu/workflow:merge": "Mỗi ticket tạo một nhánh và hợp nhất vào nhánh chính khi xong",

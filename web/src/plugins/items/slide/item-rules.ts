@@ -257,6 +257,8 @@ export const squarable = (catalog: CoreCatalog, item: string): boolean => select
 // スライドのバーに並べる見た目の入力Form
 export type StyleField =
   | "text-color"
+  | "text-align"
+  | "text-v-align"
   | "color"
   | "width"
   | "dashed"

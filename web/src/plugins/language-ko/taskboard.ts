@@ -136,6 +136,7 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:Latest": "최신",
   "@matomezu/taskboard:None": "없음",
   "@matomezu/taskboard:current work": "현재 작업",
+  "@matomezu/taskboard:switch current ticket": "현재 티켓 전환",
   "@matomezu/taskboard:start ticket": "티켓 시작",
   "@matomezu/taskboard:leave ticket": "티켓 이탈",
   "@matomezu/taskboard:Add ticket by AI": "티켓 추가",

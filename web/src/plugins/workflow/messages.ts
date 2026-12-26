@@ -114,6 +114,7 @@ export const WORKFLOW_MESSAGES = defineMessages({
   "Workflow description": { en: "Instructions for AI at each step", ja: "場面ごとに AI に渡す指示" },
   Models: { en: "Models", ja: "モデル" },
   "Save workflow": { en: "Save workflow", ja: "ワークフローを保存" },
+  "Delivery review": { en: "Delivery review", ja: "納品の確認" },
   Git: { en: "Git usage", ja: "Git の使い方" },
   direct: { en: "Edit the main branch directly", ja: "本線のブランチを直接編集" },
   merge: {

@@ -279,6 +279,26 @@ test("字より低い箱つきの枠から箱を外しても、字は動かず�
   expect(slide()[0]).toMatchObject({ x: 63, y: 73, w: 174, h: 32 })
 })
 
+test("下寄せの文字枠から箱を外すと、下の辺を残して枠が縮む", async () => {
+  const store = newStore({ books: [slideBook()] })
+  const slide = () =>
+    (pagesOf(store.state.getState().books.b1!)[0]!.slide ?? []) as unknown as {
+      id: string
+      y: number
+      h: number
+    }[]
+  store.actions.perform(
+    SLIDE_PLACE.id,
+    { item: TEXT, at: { x: 50, y: 60 }, w: 200, h: 80, props: { text: "a", box: {}, vAlign: "bottom" } },
+    { page: "p1" },
+  )
+  await Promise.resolve()
+  store.actions.command("s1", SLIDE_SET_BOX.id, { items: slide().map(s => s.id), patch: null })
+  await Promise.resolve()
+  const after = slide()[0]!
+  expect(after.y + after.h).toBe(60 + 80 - 13)
+})
+
 test("線の点と枠を slide-reshape で一緒に変えると、元に戻すは 1 回で点も枠も戻る", async () => {
   const store = newStore({
     books: [slideBook()],

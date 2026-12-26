@@ -3,7 +3,7 @@
 // OK は作業に付くので、どのワークルームの AI が完了にしてもよい。利用者は止めない。確認を受けないプロジェクトでは効かない
 import { isUser } from "../../plugin-api"
 import { okayedToClose, workEnded } from "../base"
-import { ASSIGNMENT, approvedBeforeDelivery } from "./assignment"
+import { ASSIGNMENT, approvedBeforeDelivery, DELIVERY_REVIEW } from "./assignment"
 import { kit } from "./kit"
 import { guarded, PROJECT, TICKET, WORKFLOW } from "./settings"
 
@@ -20,7 +20,7 @@ export const CLOSE_AFTER_OK = kit.definePermission({
   id: "close-after-ok",
   title: "Complete after OK",
   aiDescription: `the user's workflow lets an AI complete a ticket only with approval: follow the workflow review timing and wait`,
-  readsSubjects: () => [CLOSE_REQUEST, WORKFLOW.id, PROJECT, ASSIGNMENT.id],
+  readsSubjects: () => [CLOSE_REQUEST, WORKFLOW.id, PROJECT, ASSIGNMENT.id, DELIVERY_REVIEW.id],
   // 完了にしたかは、行った後のチケットで分かる
   denies: () => false,
   keeps: (c, input) => {

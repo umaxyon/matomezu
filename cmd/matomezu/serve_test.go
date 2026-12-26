@@ -26,7 +26,7 @@ func TestPortFlag(t *testing.T) {
 		{[]string{"serve", "--port", "0"}, "0"},
 	} {
 		var cl cli
-		p, err := kong.New(&cl)
+		p, err := kong.New(&cl, cliOptions()...)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -1,8 +1,8 @@
-// バーに並ぶ、選んだアイテムの見た目の入力Form: 文字枠=文字色と箱（塗り・枠の色・枠の太さ・外形）、吹き出し=文字色と本体の塗り・枠の色・枠の太さ・外形、線=色・太さ・点線（直線だけ矢印）、楕円・長方形=塗り・枠の色・枠の太さ、
+// バーに並ぶ、選んだアイテムの見た目の入力Form: 文字枠=文字色・横の寄せ・縦の位置と箱（塗り・枠の色・枠の太さ・外形）、吹き出し=文字色・横の寄せ・縦の位置と本体の塗り・枠の色・枠の太さ・外形、線=色・太さ・点線（直線だけ矢印）、楕円・長方形=塗り・枠の色・枠の太さ、
 // ブロック矢印=文字色・塗り・枠の色・枠の太さ・矢じり、模様=模様の種類・色・起点の隅（間隔は図の上のつまみで変える）。
 // アイテムの種類に合う物だけを出し、変えるのはコマンド slide-setか、文字枠の箱なら slide-set-box（行えなければ押せない）。色は「なし」（塗りは塗らない。枠の色は枠なし）か、テーマの代表色か、好きな色
 import { type ReactNode, useRef } from "react"
-import { type CoreCatalog, NO_OUTERMOST } from "../../../../plugin-api"
+import { type CoreCatalog, type MessageKey, NO_OUTERMOST } from "../../../../plugin-api"
 import { useActions, useCommand, useCoreCatalog, useMessages } from "../../../../plugin-api/ui"
 import { OUTLINE_RULES } from "../../../base"
 import {
@@ -13,6 +13,8 @@ import {
   NumberInput,
   OutlineShape,
   StandBarButton,
+  StandBarChoice,
+  type StandBarChoiceLook,
   StandBarDivider,
   useOutermostOf,
   usePageTheme,
@@ -27,13 +29,15 @@ import {
   LINE_COLOR_ICON,
   OUTLINE_COLOR_ICON,
   TAIL_PIN_ICON,
+  TEXT_ALIGN_ICONS,
   TEXT_COLOR_ICON,
+  TEXT_VALIGN_ICONS,
   WIDTH_ICON,
 } from "../icons"
 import { inkOf, type StyleField, styleFieldsOf } from "../item-rules"
 import { kit } from "../kit"
 import { CORNERS, type Corner, PATTERN_DOTS, patternDataOf, patternFieldApplies } from "../pattern"
-import { MAX_STROKE_WIDTH, TEXT_BOX_FORMS, type TextBox } from "../props"
+import { ALIGNS, alignOf, MAX_STROKE_WIDTH, TEXT_BOX_FORMS, type TextBox, VALIGNS, vAlignOf } from "../props"
 import { CURVE, SLIDE_INK } from "../slide"
 import { DEFAULT_STROKE_WIDTH, NO_OUTLINE } from "../text-fit"
 import { PatternPicker } from "./PatternPicker"
@@ -130,6 +134,38 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
         switch (field) {
           case "text-color":
             return colorField(field, "color", t("Text color"), TEXT_COLOR_ICON)
+          case "text-align":
+            return (
+              <StandBarChoice
+                key={field}
+                label={t("Horizontal align")}
+                value={alignOf(subject.props.align)}
+                options={ALIGNS}
+                look={choiceLook(t, {
+                  left: { label: kit.message("Left"), icon: TEXT_ALIGN_ICONS.left },
+                  center: { label: kit.message("Center"), icon: TEXT_ALIGN_ICONS.center },
+                  right: { label: kit.message("Right"), icon: TEXT_ALIGN_ICONS.right },
+                })}
+                disabled={!set.enabled}
+                onChoose={v => change({ align: v === "left" ? null : v })}
+              />
+            )
+          case "text-v-align":
+            return (
+              <StandBarChoice
+                key={field}
+                label={t("Vertical position")}
+                value={vAlignOf(subject.props.vAlign)}
+                options={VALIGNS}
+                look={choiceLook(t, {
+                  top: { label: kit.message("Top"), icon: TEXT_VALIGN_ICONS.top },
+                  middle: { label: kit.message("Middle"), icon: TEXT_VALIGN_ICONS.middle },
+                  bottom: { label: kit.message("Bottom"), icon: TEXT_VALIGN_ICONS.bottom },
+                })}
+                disabled={!set.enabled}
+                onChoose={v => change({ vAlign: v === "top" ? null : v })}
+              />
+            )
           case "color":
             return colorField(field, "color", t("Color"), LINE_COLOR_ICON)
           case "fill":
@@ -326,6 +362,14 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
     </>
   )
 }
+
+const choiceLook = <V extends string>(
+  t: (key: MessageKey) => string,
+  look: Readonly<Record<V, { label: MessageKey; icon: ReactNode }>>,
+): Record<V, StandBarChoiceLook> =>
+  Object.fromEntries(
+    Object.entries<{ label: MessageKey; icon: ReactNode }>(look).map(([v, l]) => [v, { ...l, label: t(l.label) }]),
+  ) as Record<V, StandBarChoiceLook>
 
 type TextBoxForm = (typeof TEXT_BOX_FORMS)[number]
 

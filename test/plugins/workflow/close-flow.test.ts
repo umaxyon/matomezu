@@ -2,6 +2,7 @@
 import { expect, test } from "bun:test"
 import { USER } from "../../../web/src/core/actor"
 import { withRecords } from "../../../web/src/core/records"
+import { foundWorkerBookOf } from "../../../web/src/plugins/base/participant/worker-book"
 import { SAVE } from "../../../web/src/plugins/workflow/save"
 import { type Settings, WORKFLOW } from "../../../web/src/plugins/workflow/settings"
 import { IMAGE, testPage } from "../../lineup"
@@ -39,8 +40,7 @@ function review(
   })
 }
 
-function answer(x: ReturnType<typeof setup>, choice: number | string) {
-  const asked = review(x)
+function answer(x: ReturnType<typeof setup>, choice: number | string, asked = review(x)) {
   expect(asked.ok).toBe(true)
   const { sheet, book, pages } = asked.result as { sheet: string; book: string; pages: string[] }
   const page = pages[0]!
@@ -105,8 +105,16 @@ test("作業中と完了の間のレーンへ進めても、取り込む前の�
   const move = (lane: string) => x.act(USER, T("ticket-update"), { lane }, { record: t })
   answer(x, 0)
   expect(move(project().lanes[at]!.id!).ok).toBe(true)
+  const other = x.ticket()
+  expect(x.act(ai(x.b), T("ticket-switch"), {}, { record: other }).ok).toBe(true)
+  expect(x.act(ai(x.a), T("ticket-switch"), { workroom: x.b }, { record: t })).toMatchObject({
+    ok: true,
+    result: { lane: project().lanes[at]!.id },
+  })
   const opened = x.open() // 承認が残っているので開ける
   expect(opened.ok).toBe(true)
+  expect(x.act(ai(x.b), T("ticket-switch"), {}, { record: other }).ok).toBe(false)
+  expect(x.act(ai(x.a), T("ticket-switch"), { workroom: x.b }, { record: other }).ok).toBe(false)
   expect(move(project().workingLane).ok).toBe(true)
   expect(move(project().lanes[at]!.id!).ok).toBe(true)
   expect(x.request(idOf(opened)).state).toBe("asking")
@@ -223,6 +231,8 @@ test("送付済みのクローズリクエストでは、OK のあとに予定�
         },
       },
     ])
+    const other = x.ticket()
+    expect(x.act(USER, T("ticket-switch"), { workroom: x.b }, { record: other }).ok).toBe(false)
     if (afterOk === "ai-closes") {
       expect(x.open().ok).toBe(false)
       expect(x.complete(ai(x.b), t).ok).toBe(true)
@@ -268,3 +278,96 @@ for (const timing of ["before", "both"]) {
     })
   }
 }
+
+for (const late of [false, true]) {
+  test(`取り込み待ちに切り替え、元のチケットを完了する（回答は切り替え${late ? "後" : "前"}）`, () => {
+    const x = setup()
+    x.save({ kind: "scene", scene: "review", review: "before", text: null, on: true })
+    x.save({ kind: "guard", guard: "stopUnaskedClose", on: true })
+    const first = x.ticket(),
+      next = x.ticket()
+    const asked = review(x)
+    if (!late) answer(x, 0, asked)
+    expect(x.act(ai(x.b), T("ticket-switch"), {}, { record: next }).ok).toBe(true)
+    if (late) answer(x, 0, asked)
+    const question = x.act(ai(x.b), "@matomezu/question:question-ask", {
+      title: "確認",
+      questions: [{ title: "次", question: "進めますか？" }],
+    })
+    expect(question.ok).toBe(true)
+    expect(foundWorkerBookOf(x.now().folders, { subject: T("ticket"), id: next })).toMatchObject({
+      book: question.result?.book,
+    })
+    expect(question.result?.book).not.toBe(asked.result?.book)
+    expect(x.complete(ai(x.b), next).ok).toBe(false)
+    expect(x.complete(ai(x.b), first).ok).toBe(true)
+    expect(x.now().records[T("current-work")]?.[x.b]).toMatchObject({ ticket: next })
+    expect(x.records("@matomezu/workflow:delivery-review")).toHaveLength(0)
+  })
+}
+
+test("元のチケットに戻って再確認を出すと、古い OK は使えない。担当を外したときも消える", () => {
+  const x = setup()
+  x.save({ kind: "scene", scene: "review", review: "before", text: null, on: true })
+  x.save({ kind: "guard", guard: "stopUnaskedClose", on: true })
+  const first = x.ticket(),
+    next = x.ticket()
+  answer(x, 0)
+  for (const record of [next, first]) expect(x.act(ai(x.b), T("ticket-switch"), {}, { record }).ok).toBe(true)
+  expect(JSON.stringify(x.open())).toContain("ticket-complete")
+  answer(x, 1)
+  expect(x.complete(ai(x.b), first).ok).toBe(false)
+  answer(x, 0)
+  expect(x.act(ai(x.b), T("ticket-switch"), {}, { record: next }).ok).toBe(true)
+  for (const assignees of [[], [x.b]])
+    expect(x.act(USER, T("ticket-update"), { assignees }, { record: first }).ok).toBe(true)
+  expect(x.complete(ai(x.b), first).ok).toBe(false)
+})
+
+test("ワークルームの記録に承認があるチケットも、作業を切り替えたあとに完了できる", () => {
+  const x = setup()
+  x.save({ kind: "scene", scene: "review", review: "before", text: null, on: true })
+  x.save({ kind: "guard", guard: "stopUnaskedClose", on: true })
+  const first = x.ticket(),
+    next = x.ticket()
+  const w = x.now()
+  w.records = withRecords(w.records, [
+    {
+      subject: "@matomezu/workflow:assignment",
+      id: x.b,
+      record: {
+        id: x.b,
+        ticket: first,
+        git: "merge",
+        review: { sheet: "old", page: "p", choice: "yes", approved: true },
+      },
+    },
+  ])
+  expect(x.act(ai(x.b), T("ticket-switch"), {}, { record: next }).ok).toBe(true)
+  expect(x.complete(ai(x.b), first).ok).toBe(true)
+})
+
+test("確認を出し直した担当が外れても、ほかの担当の記録にあった承認は戻らない", () => {
+  const x = setup()
+  x.save({ kind: "scene", scene: "review", review: "before", text: null, on: true })
+  x.save({ kind: "guard", guard: "stopUnaskedClose", on: true })
+  const ticket = x.ticket()
+  const set = (assignees: string[]) => x.act(USER, T("ticket-update"), { assignees }, { record: ticket })
+  expect(set([x.a, x.b]).ok).toBe(true)
+  const w = x.now()
+  w.records = withRecords(w.records, [
+    {
+      subject: "@matomezu/workflow:assignment",
+      id: x.a,
+      record: {
+        id: x.a,
+        ticket,
+        git: "merge",
+        review: { sheet: "old", page: "p", choice: "yes", approved: true },
+      },
+    },
+  ])
+  answer(x, 1)
+  expect(set([x.a]).ok).toBe(true)
+  expect(x.complete(ai(x.a), ticket).ok).toBe(false)
+})
