@@ -1,4 +1,5 @@
 // 書庫アピアランスの定義（LibraryAppearanceDef）: store 台帳に並び、スクリーンの定義が libraryAppearances で名指す。無い id を名指したら、台帳アセンブルが断る
+
 import { expect, test } from "bun:test"
 import { z } from "zod"
 import type { MatomezuError } from "../../web/src/core/errors"
@@ -8,6 +9,7 @@ import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { createMatomezu } from "../../web/src/store/create"
 import { pluginKit } from "../../web/src/store/kit"
 import { createMatomezuInstance } from "../../web/src/store/store"
+import { thrownCodes as thrown } from "./thrown"
 
 // run が投げた error の番号（投げなければ null）
 const codeThrown = (run: () => unknown) => {
@@ -15,15 +17,6 @@ const codeThrown = (run: () => unknown) => {
     run()
   } catch (e) {
     return (e as MatomezuError).code
-  }
-  return null
-}
-
-const thrown = (run: () => unknown) => {
-  try {
-    run()
-  } catch (e) {
-    return e instanceof Error && e.name === "MatomezuError" ? (e as MatomezuError).details.map(p => p.code) : e
   }
   return null
 }

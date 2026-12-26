@@ -1,15 +1,15 @@
 // 用語集・ワークフローのテストの状態: プロジェクトを 1 つ持ち、行って書いた物を重ねていく
+
 import { expect } from "bun:test"
 import { type Actor, USER } from "../web/src/core/actor"
-import type { Annotation } from "../web/src/core/annotation"
 import { performBulk } from "../web/src/core/bulk"
 import { backyardIdOf } from "../web/src/core/folders"
 import { type PerformedIn, performIn, type World } from "../web/src/core/perform-world"
-import { recordAnnotationsIn } from "../web/src/core/record-annotation"
-import { REMOVED, withCounters, withRecords } from "../web/src/core/records"
+import { type RecordAnnotations, recordAnnotationsIn, withRecordAnnotations } from "../web/src/core/record-annotation"
 import { BUILTIN_CONTROL_CENTER } from "../web/src/plugins"
 import { PROJECT_GLOSSARY } from "../web/src/plugins/project-glossary/glossary"
 import { CORE_CATALOG, libraryWith } from "./support"
+import { afterAction } from "./world"
 
 export const PROJECT_INFO = "@matomezu/taskboard:project-info"
 export const G = (id: string) => `@matomezu/project-glossary:${id}`
@@ -18,15 +18,6 @@ type Done = PerformedIn & {
   result?: Record<string, unknown>
   payloads?: readonly { to: object; text: string }[]
   hostMessages?: readonly { workroom: string; text: string }[]
-}
-
-const withRows = <T>(rows: Record<string, T>, changes: Record<string, unknown> | undefined) => {
-  const next = { ...rows }
-  for (const [id, row] of Object.entries(changes ?? {})) {
-    if (row === REMOVED) delete next[id]
-    else next[id] = row as T
-  }
-  return next
 }
 
 // プロジェクト情報のバックヤードの在る状態で、行って書いた物を重ねていく。ワークルーム a（管理者）・b と、プロジェクトを 1 つ作っておく
@@ -48,7 +39,7 @@ export function world() {
   }
   let n = 0
   // レコードのアノテーション（種類 → id → 並び）
-  let notes: Record<string, Record<string, readonly Annotation[]>> = {}
+  let notes: RecordAnnotations = {}
   const act = (
     actor: Actor,
     action: string,
@@ -65,18 +56,10 @@ export function world() {
       today: "2026-12-07",
       actor,
     }) as Done
-    if (done.ok)
-      w = {
-        ...w,
-        pages: withRows(w.pages, done.changes?.pages as Record<string, unknown> | undefined),
-        folders: withRows(w.folders, done.changes?.folders as Record<string, unknown> | undefined),
-        ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
-        counters: withCounters(w.counters, done.counters),
-        settings: done.settings ?? w.settings,
-      }
-    if (done.ok)
-      for (const r of done.recordAnnotations ?? [])
-        notes = { ...notes, [r.subject]: { ...notes[r.subject], [r.id]: r.annotations } }
+    if (done.ok) {
+      w = afterAction(w, done)
+      notes = withRecordAnnotations(notes, done.recordAnnotations)
+    }
     return done
   }
   const room = (name: string) =>
@@ -112,15 +95,7 @@ export function world() {
       lang: "ja",
       actor,
     })
-    if (done.ok)
-      w = {
-        ...w,
-        pages: withRows(w.pages, done.changes?.pages as Record<string, unknown> | undefined),
-        folders: withRows(w.folders, done.changes?.folders as Record<string, unknown> | undefined),
-        ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
-        counters: withCounters(w.counters, done.counters),
-        settings: done.settings ?? w.settings,
-      }
+    if (done.ok) w = afterAction(w, done)
     return done as { ok: boolean; kind?: string; payloads?: Done["payloads"]; hostMessages?: Done["hostMessages"] }
   }
   const turn = (actor: Actor, state: "on" | "off") => act(actor, G("glossary-switch"), { project, state })

@@ -1,19 +1,20 @@
 // ワーカーブックの名前（base のフォローステップ）: ブックの名前は作業のレコードの短く呼ぶ名前（チケットの番号）か、ワークルームの名前の写しなので、
 // それが変わったら同じ書き込みで直す。プロジェクトのチケットプレフィクスが変わると、そのプロジェクトのチケットのブックの名前が変わる。
 // ページの名前には、そのブックの今の番号を写させない（認可ステップ worker-page-title）
+
 import { expect, test } from "bun:test"
 import { USER } from "../../../web/src/core/actor"
-import { backyardIdOf, HOME_ID } from "../../../web/src/core/folders"
+import { HOME_ID } from "../../../web/src/core/folders"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
 import { withCounters, withRecords } from "../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
 import { WORKROOM } from "../../../web/src/plugins/base/participant/workroom"
+import { YARD } from "../../backyard"
 import { drawingPage, testBook } from "../../lineup"
 import { CORE_CATALOG, libraryWith } from "../../support"
 
 const A = (id: string) => `@matomezu/taskboard:${id}`
-const YARD = backyardIdOf(TICKETS_HISTORY.id)
 type Done = PerformedIn & { result?: Record<string, string> }
 
 // プロジェクト 2 つ（T- と U-）に 1 枚ずつのチケット、ワークルーム 1 つと、その 3 つのワーカーブック（名前は今の写し）

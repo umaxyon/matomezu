@@ -1,4 +1,5 @@
 // 作業机（participant/workdesks.ts）: 今参加者がいるワークルームだけを、管理者が先・ほかは受け入れた順に並べ、ワーカーブックの実のブックを workKey で引く
+
 import { expect, test } from "bun:test"
 import type { PluginStateRead } from "../../../web/src/core/def/plugin-state"
 import { namingOf } from "../../../web/src/core/entry-titles"
@@ -33,6 +34,7 @@ import {
 import { WORKROOM } from "../../../web/src/plugins/base/participant/workroom"
 import { NOTE_LINE } from "../../../web/src/plugins/page-types/workroom-note/line"
 import { WORKROOM_NOTE } from "../../../web/src/plugins/page-types/workroom-note/note"
+import { YARD } from "../../backyard"
 import { drawingPage, testPage } from "../../lineup"
 import { CORE_CATALOG } from "../../support"
 
@@ -65,7 +67,6 @@ const requested = (id: string) => ({
   requestedAt: "2026-11-01T00:00:00Z",
 })
 
-const YARD = backyardIdOf(TICKETS_HISTORY.id)
 // バックヤード tickets-history に、ワークルーム r2 の作業（空きのときは、ワークルーム自身）のブック wb2 が在る書庫の表
 const folders: Folders = {
   [YARD]: {
@@ -208,7 +209,6 @@ test("書庫アピアランスは、宣言した種類のレコードから作�
 })
 
 test("ワークルーム自身のワーカーブックの消える物: ノートのページに結んだ行の数と、ほかのページの数（バインダーの中も数える。ブックが無ければどちらも 0）", () => {
-  const YARD = backyardIdOf(TICKETS_HISTORY.id)
   const folders = {
     [YARD]: {
       folderRole: "backyard",

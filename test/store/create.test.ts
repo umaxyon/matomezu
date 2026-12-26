@@ -17,6 +17,7 @@ import { defineDialog } from "../../web/src/store/dialogs"
 import { definePlugin } from "../../web/src/store/plugin"
 import { DRAWING } from "../lineup"
 import { BUILTIN_PARTS, pageTypeOf, showFirstBook } from "../support"
+import { thrown } from "./thrown"
 
 // テストのプラグイン。型（core/catalog.ts）は書き足さない（書き足すと、このプロジェクトの全部のインスタンスに要るものになる）ので、インスタンスは partial で作る
 const NOTE = definePageType({
@@ -70,14 +71,6 @@ const untyped = (a: Actions) =>
     command(stage: string, id: string, args?: unknown): boolean
     openDialog(stage: string, id: string): void
   }
-
-const thrown = (run: () => unknown) => {
-  try {
-    run()
-  } catch (e) {
-    return e
-  }
-}
 
 describe("インスタンスを作る", () => {
   test("渡したプラグインの定義だけを使う", () => {
