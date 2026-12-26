@@ -3,10 +3,6 @@
 import type { MarkdownBlock } from "../../base"
 import { drawsMarkdownImage } from "../../base"
 
-// ページの原文（無ければ空）
-export const pageText = (page: object | null | undefined): string =>
-  page && "text" in page && typeof page.text === "string" ? page.text : ""
-
 // 測った文書のブロック 1 つ: 流し込む枠の中身の上端からの位置 top・bottom（px）と種類（見出しは次のブロックと離さない。画像は行で分けず、
 // 残りに半分以上入れば縮めて入れる）、行の途中で切ってよい所 breaks（ブロックの中の行の下端。上から順。段落・リスト・表・コードなど）、
 // 原文の中の始まりの位置 from

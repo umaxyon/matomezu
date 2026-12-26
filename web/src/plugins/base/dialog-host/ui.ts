@@ -12,6 +12,7 @@ export const DIALOG_HOST = defineWidget({
   view: DialogHost,
 })
 
+export { AlignDialogFrame } from "./AlignDialogFrame"
 export { AreaModal } from "./AreaModal"
 export { ColorPicker, NO_COLOR, type Swatch } from "./ColorPicker"
 export { CommitTextField } from "./CommitTextField"

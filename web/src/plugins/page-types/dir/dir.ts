@@ -3,7 +3,14 @@
 // 見た目（テーマと紙の色）は base の設定の項目で変えられる。名前は太字と文字の色で装飾できる
 
 import { SHOWN_KINDS } from "../../../plugin-api"
-import { DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
+import {
+  DIAGRAM_THEME_TYPE,
+  ON_SLIDE_ITEMS,
+  PAGE_PAPER_COLOR,
+  PAGE_THEME,
+  PAPER_IDS,
+  SLIDE_SCALED_ITEMS,
+} from "../../base"
 import { dirAiBrokenWords, dirAiColors, dirAiTruncated } from "./ai"
 import { nodeOf } from "./edit"
 import { PROJECT_EXAMPLE } from "./examples"
@@ -15,11 +22,6 @@ import { pageFieldsInput } from "./page-fields"
 import { dirPrintSheets } from "./print"
 import { DIR_SEARCH } from "./search"
 import { DIR_TOOLS } from "./tools"
-
-// 背景に置く形（ページの slide。背景編集モードで置く）は、ケイパビリティ on-slide を持つ形を機能台帳の順に。
-// そのうち scales を持つ形は中身ごと拡大して描く。置いたときは等倍で、角のつまみで中身ごと拡大する
-const BACKGROUND_ITEMS = [{ capability: "@matomezu/slide:on-slide" }] as const
-const SCALED_ITEMS = [{ capability: "@matomezu/slide:scales" }] as const
 
 // ディレクトリ構成図のキーの範囲（このプレゼンテーションで描いている間に探す）
 export const DIR_KEY_SCOPE = kit.defineKeyScope({ id: "dir", title: "Directory", commandsFrom: "stage" })
@@ -72,10 +74,11 @@ export const DIR = kit.definePageType({
   },
   fields: { root: DirFolderSchema },
   items: { allowed: [] },
+  // 背景（ページの slide。背景編集モードで置く）。中身ごと拡大する形も、置いたときは等倍
   slide: {
-    allowed: BACKGROUND_ITEMS,
+    allowed: ON_SLIDE_ITEMS,
     background: true,
-    scaled: { items: SCALED_ITEMS, scale: 1 },
+    scaled: { items: SLIDE_SCALED_ITEMS, scale: 1 },
   },
   actions: {}, // 使うアクションは、プレゼンテーションについて来る
   theme: "@matomezu/base:standard",

@@ -95,6 +95,8 @@ export {
   writesSize,
 } from "./size"
 export {
+  ON_SLIDE_ITEMS,
+  SLIDE_SCALED_ITEMS,
   type SlideScale,
   slideFigureOf,
   slideFigureResized,

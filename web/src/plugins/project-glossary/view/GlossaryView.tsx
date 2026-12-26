@@ -294,13 +294,15 @@ function Rows({
     </table>
   )
 }
-// 見ているプロジェクト情報のブックのプロジェクト（ほかのブックでは「-」）
+const NO_SHOWN_PROJECT = "-"
+
+// 見ているプロジェクト情報のブックのプロジェクト（ほかのブックでは NO_SHOWN_PROJECT）
 function useShownProject(): string {
   const book = useShownBook()
   const entry = useBackyardEntry(book)
   return book !== NO_BOOK && entry !== NO_BACKYARD_ENTRY && entry.workKey.subject === PROJECT_SUBJECT
     ? entry.workKey.id
-    : "-"
+    : NO_SHOWN_PROJECT
 }
 
 // 題の隣の「確認待ち N →」: 押すとスクリーン「用語提案」を開く。確認待ちの語が無ければ出さない（ビジターの窓には提案が届かないので出ない）

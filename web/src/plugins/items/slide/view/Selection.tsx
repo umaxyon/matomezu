@@ -7,12 +7,12 @@ import { useCommand, useCoreCatalog, useMessages, usePluginState, useResetPlugin
 import { NO_FIGURE, type STRETCH_BOTH, type Stretch } from "../../../base"
 import { NOT_A_NUMBER, NumberInput, StandBar, StandBarButton, StandBarDivider } from "../../../base/ui"
 import { SLIDE_ALIGN_SELECTED, SLIDE_RESHAPE, SLIDE_SET } from "../commands"
-import { curveHandlePoints, curveJoinOf, curvePointsOf, refittedCurve, removedCurvePoint } from "../curve"
+import { curveHandlePoints, curvePointsOf, curveWithoutPoint } from "../curve"
 import { CURVE_POINT_PICK } from "../curve-draw"
 import { ANGLE_ICON, LEVEL_ICON } from "../icons"
 import { handlePointsOf, selectionRuleOf } from "../item-rules"
 import { kit } from "../kit"
-import { normalizeAngle, pointsOnPaper, roundRect } from "../rect"
+import { normalizeAngle, pointsOnPaper } from "../rect"
 import { CURVE } from "../slide"
 import { TURN_GRIP, turnGripRoom } from "../turn-grip"
 import { AlignMenu } from "./AlignMenu"
@@ -302,15 +302,9 @@ function RemoveMark({ item, index, zoom }: { item: SelectedItem; index: number; 
   if (!p) return null
   const remove = () => {
     if (!reshape.enabled) return
-    const next = removedCurvePoint(curvePointsOf(item.props), index)
-    if (!next) return
-    const fitted = refittedCurve(item.rect, item.rotation, next, curveJoinOf(item.props))
-    reshape.run({
-      item: item.id,
-      rect: roundRect(fitted.rect),
-      withContent: false,
-      props: { points: fitted.points, rotation: null },
-    })
+    const rest = curveWithoutPoint(item.rect, item.rotation, item.props, index)
+    if (!rest) return
+    reshape.run({ item: item.id, withContent: false, ...rest })
     resetPick()
   }
   return (

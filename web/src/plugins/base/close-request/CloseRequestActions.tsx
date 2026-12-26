@@ -7,7 +7,7 @@ import type { ActionId, MessageKey } from "../../../core/catalog"
 import { useMessages } from "../../../ui/i18n"
 import { useMatomezuState } from "../../../ui/store-context"
 import { useUnfinishedText } from "../../../ui/unfinished-hooks"
-import { useActions, useAllowedOn, useCoreCatalog, useSettings } from "../../../ui/view-hooks"
+import { PROBE_ARG, useActions, useAllowedOn, useCoreCatalog, useSettings } from "../../../ui/view-hooks"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { useLandmarkRef } from "../landmark/landmarks"
@@ -162,7 +162,7 @@ function OkButton({ request, label }: { request: string; label: "OK ai-closes" |
 
 function ReviseButton({ request, onClick }: { request: string; onClick: () => void }) {
   const t = useMessages(kit)
-  const allowed = useAllowedOn(CLOSE_REQUEST_REVISE.id, { text: "x" }, { record: request }).ok
+  const allowed = useAllowedOn(CLOSE_REQUEST_REVISE.id, { text: PROBE_ARG }, { record: request }).ok
   return (
     <ActionButton onClick={onClick} disabled={!allowed}>
       {t("Ask for changes")}

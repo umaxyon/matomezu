@@ -29,6 +29,7 @@ import {
   placeItem,
   shapeDefOf,
 } from "../../base"
+import { crowded, NO_FREE_SPOT } from "./crowd"
 import { innermostAt, nests } from "./reparent"
 
 // 大きさ size の形を、親 parent（PAGE_ITSELF はページ）の中に置ける空きの左上（item-place の at と同じく、親があれば親の左上から）。
@@ -152,4 +153,39 @@ export function placeTarget(
     under.parent === PAGE_ITSELF ? { x: 0, y: 0 } : walkShapes(page).find(s => s.shape.id === under.parent)?.at
   if (!spot || !base) return null
   return { parent: under.parent, at: spot, free: true, shown: { x: base.x + spot.x, y: base.y + spot.y }, fits: true }
+}
+
+// 置く・貼る所 at（無ければ最初の空き）で tryAt を試した結果に、その at を足して返す。push でなければ、ほかの形を動かす所には置かない。
+// 空きが無い・収まらない・ほかの形を動かすときは断る。what は断りの文の頭（"it does" か "they do"）
+export function triedAt<T extends { moved: readonly string[] }>(
+  catalog: CoreCatalog,
+  page: ItemPage,
+  o: {
+    parent: ShapeParent
+    size: Size
+    at: Point | undefined
+    push: boolean
+    what: "it does" | "they do"
+    tryAt: (at: Point) => T | null // そこに置いた結果と、動いたほかの形。置けなければ null
+  },
+): (T & { at: Point }) | Declined {
+  const { parent, size, push, tryAt } = o
+  const calm = (at: Point) => {
+    const tried = tryAt(at)
+    return tried !== null && (push || tried.moved.length === 0)
+  }
+  const at = o.at ?? freeAt(catalog, page, parent, size, calm)
+  if (!at)
+    return {
+      declined: `there is no free spot for it${push ? "" : ' (crowd "push" pushes the others)'}`,
+      kind: NO_FREE_SPOT,
+    }
+  const tried = tryAt(at)
+  if (!tried)
+    return {
+      declined: `${o.what} not fit on the paper there${parent === PAGE_ITSELF ? "" : `, inside ${parent}`}`,
+    }
+  if (!push && tried.moved.length > 0)
+    return crowded(catalog, page, tried.moved, freeAt(catalog, page, parent, size, calm))
+  return { ...tried, at }
 }
