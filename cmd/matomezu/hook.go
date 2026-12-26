@@ -43,7 +43,7 @@ func (c *talkedCmd) Run() error {
 	hook := stdinHook()
 	hook.Host = c.Host
 	hook.Woken = c.Woken
-	talked(os.Stdout, hook, c.Context, c.Format, runningAPI("api/ai/talked"))
+	talked(os.Stdout, hook, c.Context, c.Format, runningAPI(aiwire.TalkedPath))
 	return nil
 }
 
@@ -52,7 +52,7 @@ func (c *talkedCmd) Run() error {
 func (c *modelCmd) Run() error {
 	hook := stdinHook()
 	hook.Host = c.Host
-	sendModel(hook, runningAPI("api/ai/model"))
+	sendModel(hook, runningAPI(aiwire.ModelPath))
 	return nil
 }
 
@@ -273,29 +273,24 @@ func askTalked(hook hookInput, api hookAPI) aiwire.SessionTalk {
 	if hook.Thread != nil {
 		thread = hook.Thread(hook.Host, hook.SessionID)
 	}
-	first := map[string]any{"sessionId": hook.SessionID, "host": hook.Host, "hostSpace": hostSpace(hook.Host), "woken": hook.Woken, "prompt": hook.Prompt}
-	if thread != "" {
-		first["chatThread"] = thread
+	session := aiwire.TalkedSession{
+		TalkedCandidates: aiwire.TalkedCandidates{SessionID: hook.SessionID, JoinedMax: max(0, hook.JoinedMax)},
+		Host:             hook.Host, HostSpace: hostSpace(hook.Host), ChatThread: thread,
 	}
-	if hook.Replaces != "" {
-		first["replaces"] = hook.Replaces
+	first := aiwire.TalkedRequest{
+		TalkedSession: session, Woken: hook.Woken, Prompt: hook.Prompt, Replaces: hook.Replaces,
+		RefreshModes: hook.RefreshModes, PartMismatch: hook.PartMismatch,
 	}
 	if len(hook.RefreshModes) > 0 {
-		first["refreshModes"] = hook.RefreshModes
-		first["refreshable"] = slices.Contains(hook.RefreshModes, aiwire.RefreshClear)
-	}
-	if hook.JoinedMax > 0 {
-		first["joinedMax"] = hook.JoinedMax
+		clearable := slices.Contains(hook.RefreshModes, aiwire.RefreshClear)
+		first.Refreshable = &clearable
 	}
 	if hook.JoinedApart {
-		first["joined"] = aiwire.JoinedApart
+		first.Joined = aiwire.JoinedApart
 	}
 	if hook.Update.Fix != "" {
-		first["pendingUpdate"] = hook.Update.Fix
-		first["installed"] = hook.Update.Installed
-	}
-	if hook.PartMismatch != nil {
-		first["partMismatch"] = hook.PartMismatch
+		first.PendingUpdate = hook.Update.Fix
+		first.Installed = &hook.Update.Installed
 	}
 	body, _ := json.Marshal(first)
 	out, err := api(body)
@@ -338,13 +333,8 @@ func askTalked(hook hookInput, api hookAPI) aiwire.SessionTalk {
 		if len(found) == 0 {
 			continue
 		}
-		ask := map[string]any{"sessionId": hook.SessionID, "host": hook.Host, "hostSpace": hostSpace(hook.Host), "candidates": found}
-		if thread != "" {
-			ask["chatThread"] = thread
-		}
-		if hook.JoinedMax > 0 {
-			ask["joinedMax"] = hook.JoinedMax
-		}
+		ask := session
+		ask.Candidates = found
 		body, _ := json.Marshal(ask)
 		out, err := api(body)
 		var next aiwire.SessionTalk
