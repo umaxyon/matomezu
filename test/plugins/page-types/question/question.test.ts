@@ -763,3 +763,15 @@ test("AI に見せるスニペットの説明は、問うときも直すとき�
       "where to paste it and what to do before or after go in the question or the label, not in the text",
     )
 })
+
+test("納品の確認の抜粋・確かめた事・結果は、利用者がそのまま読む文だと AI に見せる形に書く（M-0973）", () => {
+  const ai = aiCatalog(assemble(BUILTIN, [], BUILTIN_CONTROL_CENTER))
+  const args = ai.actions.find(a => a.id === ASK)?.args as {
+    properties: { review: { oneOf: { properties: Record<string, { description?: string }> }[] } }
+  }
+  const [, document, process] = args.properties.review.oneOf
+  for (const shown of [document?.properties.excerpt, process?.properties.checked, process?.properties.result]) {
+    expect(shown).not.toHaveProperty("$ref")
+    expect(shown?.description).toContain("in words the user reads as they are, not an id")
+  }
+})

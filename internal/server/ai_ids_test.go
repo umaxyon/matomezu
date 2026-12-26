@@ -101,7 +101,7 @@ func TestAIArgsTakeIDHeadsOnlyWhereDeclared(t *testing.T) {
 	page := firstPageOfNewBook(t, h)
 	ai := joinedAI(t, s)
 	req, _ := json.Marshal(map[string]any{"action": "@matomezu/base:page-update", "args": map[string]any{"title": page[:8]}, "on": engine.On{Page: page}})
-	if code, body := send(t, "POST", s.URL+"/api/ai/perform", string(req), ai); code != 200 || !strings.Contains(body, `"reason":"full-id-needed"`) || !strings.Contains(body, page) {
+	if code, body := send(t, "POST", s.URL+"/api/ai/perform", string(req), ai); code != 200 || !strings.Contains(body, `"reason":"full-id-needed"`) || !strings.Contains(body, "write it in words") || !strings.Contains(body, page) {
 		t.Fatalf("a head where no id is declared = %d %s", code, body)
 	}
 	h.mu.Lock()

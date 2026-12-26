@@ -79,6 +79,23 @@ const QUESTION_ARGS = z.strictObject({
   tour: TOUR.describe(TOUR_DESCRIPTION).optional(),
 })
 
+// 納品の確認で、問いの文につなげて利用者にそのまま見せる文。id だけの値は、利用者には何の事か読めないので断る（文の中に id が混じるのはよい）
+const ID = /^(?:[0-9a-f]{8}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{64})$/
+const onlyIds = (text: string): boolean => {
+  const words = text.split(/[^\p{L}\p{N}-]+/u).filter(w => /[\p{L}\p{N}]/u.test(w))
+  return words.length > 0 && words.every(w => ID.test(w))
+}
+const shownText = (what: string) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .refine(
+      t => !onlyIds(t),
+      "only an id, which the user cannot read: write it in words (put a long report in a page of the same worker book and point to it with the question's detail)",
+    )
+    .describe(`${what}, in words the user reads as they are, not an id`)
+
 const ASK_ARGS = z.strictObject({
   title: z.string().trim().min(1).describe("The name of the question (the binder of the question pages)"),
   questions: z.array(QUESTION_ARGS).min(1).max(MAX_QUESTIONS),
@@ -86,16 +103,16 @@ const ASK_ARGS = z.strictObject({
   review: z
     .discriminatedUnion("kind", [
       z.strictObject({ kind: z.literal("screen") }),
-      z.strictObject({ kind: z.literal("document"), excerpt: z.string().trim().min(1) }),
+      z.strictObject({ kind: z.literal("document"), excerpt: shownText("The part of the document to approve") }),
       z.strictObject({
         kind: z.literal("process"),
-        checked: z.string().trim().min(1),
-        result: z.string().trim().min(1),
+        checked: shownText("What you checked, and how"),
+        result: shownText("What came of the check"),
       }),
     ])
     .optional()
     .describe(
-      "For approval before delivery only. Use one question without choices (Approve delivery / Request changes are added). For screen use scrap showing a screenshot in the worker book. Document excerpt or process check and result are appended to the question (300 characters total).",
+      "For approval before delivery only. Use one question without choices (Approve delivery / Request changes are added). For screen use scrap showing a screenshot in the worker book. Document excerpt or process check and result are appended to the question (300 characters total): put a longer report in a page of the same worker book and point to it with detail.",
     ),
 })
 
