@@ -232,20 +232,7 @@ func (h *Hub) heardEventLocked(records []participantRecord, id, event string, to
 
 // aiContextUse は、AI のフックが知らせたセッションのコンテキストの量を受ける（{"sessionId", "host", "hostSpace", "contextUse", "event"}）
 func (o Options) aiContextUse(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		SessionID  string             `json:"sessionId"`
-		Host       string             `json:"host"`
-		HostSpace  string             `json:"hostSpace"` // host が通じるプロセス id の範囲の印
-		ContextUse json.RawMessage    `json:"contextUse"`
-		Effort     *string            `json:"effort"`        // ツールを使い終えた・ターンが終わったフックが読んだ、モデルの effort（無ければ変えない。空は effort の無いモデル）
-		Tool       string             `json:"tool"`          // ツールを使い終えた・許可を求めた・許可の問いに答えた知らせの、ツールの鍵（許可を求めたツールと、使い終えた・答えたツールを突き合わせる。どの問いか分からない答えは空）
-		Event      string             `json:"event"`         // ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めた・利用者が許可の問いに答えた知らせ（aiwire.EventToolUsed など）
-		Checks     bool               `json:"checksReplies"` // このセッションのフックは、呼び出しの返事に載せた知らせが AI に渡ったかを、ターンの終わりに確かめる（replied.go）
-		Subagent   bool               `json:"subagent"`      // サブエージェントの中のフックの知らせ
-		LastTools  []string           `json:"lastTools"`     // ターンが終わったフックが会話の記録から読んだ、最後に使ったツールの呼び出しの id の並び（断られて止まったかを見分ける。tool_denial.go）
-		Branch     *aiwire.TurnBranch `json:"branch"`        // ターンが終わったフックが読んだ、AI のプログラムが動くディレクトリの git のブランチ（読めなければ無い）
-		Worktree   *aiwire.Worktree   `json:"worktree"`      // ターンが終わったフックが読んだ、同じディレクトリの worktree の値（読めなければ無い）
-	}
+	var req aiwire.ContextReport
 	if !readJSON(w, r, &req) {
 		return
 	}

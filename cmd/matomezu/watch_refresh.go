@@ -88,7 +88,7 @@ func (r *refreshRunner) runOne(ctx context.Context, s *home.Server, req aiwire.W
 
 // postCompacted は、会話のセッション session のコンパクトが済んだと常駐 s に知らせ、届いたかを返す
 func postCompacted(s *home.Server, session string) bool {
-	return session != "" && postTold(s, "api/ai/compacted", map[string]string{"sessionId": session})
+	return session != "" && postTold(s, aiwire.CompactedPath, aiwire.SessionRequest{SessionID: session})
 }
 
 // postTold は、watch 側がした事 told を常駐 s の path に送り、届いたか（常駐が答えたか。断られても届いている）を返す

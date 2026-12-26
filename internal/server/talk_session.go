@@ -343,45 +343,17 @@ func (h *Hub) WorkTitle(sessionID string) string {
 
 // aiWorkTitle は、セッションの作業名を答える（読むだけ。ターンの終わりのフックが、ADE のワークスペースの表示名に書くのに読む）
 func (o Options) aiWorkTitle(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		SessionID string `json:"sessionId"`
-	}
+	var req aiwire.SessionRequest
 	if r.ContentLength != 0 && !readJSON(w, r, &req) {
 		return
 	}
-	writeJSON(w, map[string]string{"workTitle": o.Hub.WorkTitle(req.SessionID)})
+	writeJSON(w, aiwire.WorkTitle{WorkTitle: o.Hub.WorkTitle(req.SessionID)})
 }
 
 // aiTalked は、AI のターンの始まりを受ける（AI のフックが知らせる。{"sessionId", "host", "candidates", "woken", "prompt"}）。
 // ターンの入力 prompt が起こす知らせの通り道に貸した知らせの文（幾つかを改行でつないだ物も。WokenBy）なら woken と同じ。candidates が無く woken でなければ利用者トリガートークのときに行うアクションを行い、入力が貸した知らせの文（幾つかを改行でつないだ物も。WokenBy）なら、利用者の言葉でないと伝える文（aiwire.WokenText）を添える。有れば会話のセッションの結びつけだけを行う
 func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		SessionID  string   `json:"sessionId"`
-		Host       string   `json:"host"`
-		HostSpace  string   `json:"hostSpace"` // host が通じるプロセス id の範囲の印
-		Candidates []string `json:"candidates"`
-		// Moved は、AI の側の部品が、この会話は前の会話から作り直されたかもしれず、Candidates はその記録にあった join の link だと名乗った印（CarryMoved）
-		Moved  bool   `json:"moved"`
-		Woken  bool   `json:"woken"`  // 裏の知らせで始まったターン（利用者トリガートークでない）
-		Prompt string `json:"prompt"` // ターンの入力
-		// ChatThread は、この会話を動かすチャットスレッドの id（AI の側の部品が読む。分からなければ空）
-		ChatThread string `json:"chatThread"`
-		// Replaces は、AI の側の部品が、この会話に置き換えられたと名指した前の会話のセッション id（opencode の /new と /clear、Grok Build のアプリの作業フォルダの移し。分からなければ空。rebindReplaced）
-		Replaces string `json:"replaces"`
-		// RefreshModes は、AI のプログラムが名乗った、できるリフレッシュリクエストのやり方（その部品が受けて、会話のクリアか会話のコンパクトをする。refresh.go）。
-		// Refreshable は、それを名乗らない古い部品が、会話のクリアができると名乗った印
-		RefreshModes []string `json:"refreshModes"`
-		Refreshable  bool     `json:"refreshable"`
-		// PendingUpdate は、会話が読み込んだ AI ごとの部品が古いときの直し方（reload か restart。古くなければ無い）、Installed は今入っている部品の印（client_update.go）
-		PendingUpdate string `json:"pendingUpdate"`
-		Installed     string `json:"installed"`
-		// PartMismatch は、AI ごとの部品が、それを動かす matomezu より新しい事（aiwire.PartMismatch。伝えるかは part_mismatch.go。新しくなければ無い）
-		PartMismatch *aiwire.PartMismatch `json:"partMismatch"`
-		// JoinedMax は、フックが AI に渡せる、参加を伝える文の字数の上限（AI のプログラムが名乗る。0 か無ければ上限なし）
-		JoinedMax int `json:"joinedMax"`
-		// Joined は、参加を伝える文を分けて答えさせる印（aiwire.JoinedApart。無ければ混ぜる）
-		Joined string `json:"joined"`
-	}
+	var req aiwire.TalkedRequest
 	if r.ContentLength != 0 && !readJSON(w, r, &req) {
 		return
 	}
@@ -424,7 +396,7 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(req.Candidates) == 0 {
 		modes := req.RefreshModes
-		if len(modes) == 0 && req.Refreshable {
+		if len(modes) == 0 && req.Refreshable != nil && *req.Refreshable {
 			modes = []string{aiwire.RefreshClear}
 		}
 		if err := o.Hub.NoteRefreshModes(req.SessionID, modes); err != nil {
@@ -433,7 +405,11 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if len(req.Candidates) == 0 {
-		if err := o.Hub.NoteClientUpdate(req.SessionID, req.PendingUpdate, req.Installed); err != nil {
+		installed := ""
+		if req.Installed != nil {
+			installed = *req.Installed
+		}
+		if err := o.Hub.NoteClientUpdate(req.SessionID, req.PendingUpdate, installed); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
