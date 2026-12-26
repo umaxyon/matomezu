@@ -236,6 +236,7 @@ export const DE_TASKBOARD = {
   "@matomezu/taskboard:Tickets, stories, histories and worker books in one file":
     "Tickets, Storys, Verläufe und Arbeitsbücher in einer Datei",
   "@matomezu/taskboard:Could not export the project": "Das Projekt konnte nicht exportiert werden",
+  "@matomezu/taskboard:The project is too large to export": "Das Projekt ist zu groß für den Export",
   "@matomezu/taskboard:Ticket size": "Ticketgröße",
   "@matomezu/taskboard:Show priority": "Priorität anzeigen",
   "@matomezu/taskboard:Show volume": "Umfang anzeigen",
