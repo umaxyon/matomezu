@@ -5,6 +5,7 @@ import { useState } from "react"
 import type { Performed } from "../../../store/actions"
 import { useMessages } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
+import { useUnfinishedText } from "../../../ui/unfinished-hooks"
 import { Dialog } from "../dialog-host/Dialog"
 import { controlClass, Field, Form, Problem } from "../dialog-host/FormParts"
 import { kit } from "../kit"
@@ -23,7 +24,7 @@ export function NewBookDialog({ onClose }: DialogProps) {
   )
 }
 
-// 名前を決めて作る入力Form。create が作って開く（答えを返す。作る所が無ければ null）
+// 名前を決めて作る入力Form。書いた名前は、作るまで書きかけ置き場に預ける。create が作って開く（答えを返す。作る所が無ければ null）
 export function NewBookForm({
   onDone,
   create: createAndOpen,
@@ -32,7 +33,7 @@ export function NewBookForm({
   create: (args: { title: string }) => Performed<typeof BOOK_CREATE.id> | null
 }) {
   const t = useMessages(kit)
-  const [title, setTitle] = useState("")
+  const [title, setTitle] = useUnfinishedText(kit, { form: "book-create" }, "")
   const [taken, setTaken] = useState(false) // 同じ名前の物が在って、断られた
   return (
     <Form
