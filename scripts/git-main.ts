@@ -1,17 +1,20 @@
 // git を流す部品と、ロックを持って流す部品（withLock）と、main を進める部品（mainLock・ff）と、origin へ push する部品（pushRef）。テスター・merge-request.ts・integration.ts などが使う
 import { execFileSync, spawn, spawnSync } from "node:child_process"
-import { join, resolve } from "node:path"
+import { join } from "node:path"
 
 export function git(dir: string, ...args: string[]): string {
   return execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim()
 }
 
 // リポジトリの共通の git の置き場（どの worktree から見ても同じ）
-export const commonDir = (dir: string) => resolve(dir, git(dir, "rev-parse", "--git-common-dir"))
+export const commonDir = (dir: string) => git(dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
 
 export function gitOk(dir: string, ...args: string[]): boolean {
   return spawnSync("git", args, { cwd: dir, stdio: "ignore" }).status === 0
 }
+
+// a が b の祖先か
+export const isAncestor = (dir: string, a: string, b: string) => gitOk(dir, "merge-base", "--is-ancestor", a, b)
 
 export const short = (sha: string) => sha.slice(0, 8)
 
@@ -27,7 +30,7 @@ export function mainWorktree(dir: string): string | undefined {
 
 // main を進める所（ff・push・作り直し）を 1 本ずつにするロック。テストのロック（queueLock）とは別。
 // restart-subs.ts も取り、作り直しの間にサブを出直させない
-export const mainLock = (common: string) => join(common, "merge-queue-main.lock")
+const mainLock = (common: string) => join(common, "merge-queue-main.lock")
 
 // mainLock を持って fn を流す
 export const withMainLock = <T>(common: string, fn: () => T | Promise<T>): Promise<T> => withLock(mainLock(common), fn)
@@ -49,8 +52,11 @@ export async function withLock<T>(lock: string, fn: () => T | Promise<T>): Promi
   }
 }
 
-// main の worktree の、追跡するファイルに未コミットがあるか
-export const isDirty = (main: string) => git(main, "status", "--porcelain", "--untracked-files=no") !== ""
+// 追跡するファイルの未コミット（無ければ空）
+export const trackedChanges = (dir: string) => git(dir, "status", "--porcelain", "--untracked-files=no")
+
+// 追跡するファイルに未コミットがあるか
+export const isDirty = (dir: string) => trackedChanges(dir) !== ""
 
 // main を checkout している worktree で main を tip まで進める。main が base から動いていれば moved、
 // 追跡するファイルに未コミットがあれば dirty、ほかの理由で進められなければ failed

@@ -40,6 +40,7 @@ export const WORKROOM_NOTE_MESSAGES = defineMessages({
   "Add a line": { en: "Add a line", ja: "行を足す" },
   "Edit line": { en: "Edit line", ja: "行を直す" },
   "Remove line": { en: "Remove line", ja: "行を消す" },
+  Text: { en: "Text", ja: "文" },
   Note: { en: "Note", ja: "置き場" },
   "Over the limit of the {note} ({limit} characters) by {over}": {
     en: "Over the limit of the {note} ({limit} characters) by {over}",

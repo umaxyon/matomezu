@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { git, mainWorktree } from "../../scripts/git-main"
+import { git, isAncestor, mainWorktree } from "../../scripts/git-main"
 import {
   type Addressee,
   advance,
@@ -12,7 +12,6 @@ import {
   glossaryMessage,
   INTEGRATION_REF,
   integrateMessage,
-  isAncestor,
   mergeTree,
   refOf,
   requestInMain,

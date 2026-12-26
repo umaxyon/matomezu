@@ -30,6 +30,7 @@ export const VI_WORKROOM_NOTE = {
   "@matomezu/workroom-note:Add a line": "Thêm dòng",
   "@matomezu/workroom-note:Edit line": "Chỉnh sửa dòng",
   "@matomezu/workroom-note:Remove line": "Gỡ dòng",
+  "@matomezu/workroom-note:Text": "Nội dung",
   "@matomezu/workroom-note:Note": "Nơi ghi",
   "@matomezu/workroom-note:Over the limit of the {note} ({limit} characters) by {over}":
     "Vượt giới hạn của {note} ({limit} ký tự) {over} ký tự",
