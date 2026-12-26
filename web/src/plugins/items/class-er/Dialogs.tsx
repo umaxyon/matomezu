@@ -9,7 +9,7 @@ import {
   type ShapeEditArgs,
   WRITTEN,
 } from "../../../plugin-api"
-import { type DialogProps, useItem, useMessages, usePerform } from "../../../plugin-api/ui"
+import { type DialogProps, useHoldUnfinished, useItem, useMessages, usePerform } from "../../../plugin-api/ui"
 import {
   ActionButton,
   Choices,
@@ -42,7 +42,30 @@ function useT() {
   return useMessages(kit)
 }
 
-function Text({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+// 書きかけの預け先: ページと、入力Form の名前の頭（ダイアログと、直す物の id）
+interface Held {
+  page: string
+  form: string
+}
+
+// 1 行の文字の入力Form。保存した値 saved と違う間は、書きかけ置き場に名前 held.form と field で預ける。
+// 戻すときは、同じダイアログの入力Form が続けて onChange を呼ぶ（受ける側は、前の値に重ねる）
+function Text({
+  held,
+  field,
+  label,
+  saved,
+  value,
+  onChange,
+}: {
+  held: Held
+  field: string
+  label: string
+  saved: string
+  value: string
+  onChange: (v: string) => void
+}) {
+  useHoldUnfinished(kit, { on: { page: held.page }, form: `${held.form}:${field}` }, saved, value, onChange)
   return (
     <Field label={label}>{id => <TextField id={id} value={value} onChange={e => onChange(e.target.value)} />}</Field>
   )
@@ -117,18 +140,40 @@ interface ClassLook {
   display?: Display
 }
 
-function ClassFields({ look, onChange }: { look: ClassLook; onChange: (l: ClassLook) => void }) {
+const NEW_CLASS: ClassLook = { name: "", stereotype: "", abstract: false }
+
+function ClassFields({
+  held,
+  saved,
+  look,
+  onChange,
+}: {
+  held: Held
+  saved: ClassLook
+  look: ClassLook
+  onChange: (change: Partial<ClassLook>) => void
+}) {
   const t = useT()
   return (
     <>
-      <Text label={t("Class name")} value={look.name} onChange={name => onChange({ ...look, name })} />
       <Text
-        label={t("Stereotype")}
-        value={look.stereotype}
-        onChange={stereotype => onChange({ ...look, stereotype })}
+        held={held}
+        field="name"
+        label={t("Class name")}
+        saved={saved.name}
+        value={look.name}
+        onChange={name => onChange({ name })}
       />
-      <Switch label={t("Abstract")} checked={look.abstract} onChange={abstract => onChange({ ...look, abstract })} />
-      <DisplayChoices value={look.display} onChange={display => onChange({ ...look, display })} />
+      <Text
+        held={held}
+        field="stereotype"
+        label={t("Stereotype")}
+        saved={saved.stereotype}
+        value={look.stereotype}
+        onChange={stereotype => onChange({ stereotype })}
+      />
+      <Switch label={t("Abstract")} checked={look.abstract} onChange={abstract => onChange({ abstract })} />
+      <DisplayChoices value={look.display} onChange={display => onChange({ display })} />
     </>
   )
 }
@@ -137,7 +182,7 @@ const classProps = (l: ClassLook) => ({ ...l, display: l.display ?? null })
 
 export function AddClassDialog({ args, onClose }: DialogProps<ShapeAddArgs>) {
   const outermost = useOutermostOf()
-  const [look, setLook] = useState<ClassLook>({ name: "", stereotype: "", abstract: false })
+  const [look, setLook] = useState(NEW_CLASS)
   const add = () => {
     const { display, ...rest } = look
     if (args.place(display ? { ...rest, display } : rest) === WRITTEN) onClose()
@@ -150,7 +195,12 @@ export function AddClassDialog({ args, onClose }: DialogProps<ShapeAddArgs>) {
       onSubmit={add}
       onClose={onClose}
     >
-      <ClassFields look={look} onChange={setLook} />
+      <ClassFields
+        held={{ page: args.page, form: "class-add" }}
+        saved={NEW_CLASS}
+        look={look}
+        onChange={change => setLook(l => ({ ...l, ...change }))}
+      />
     </BoxDialog>
   )
 }
@@ -160,18 +210,24 @@ export function EditClassDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
   const found = item === NO_ITEM ? undefined : item
   const [look, setLook] = useState<ClassLook | null>(null)
   if (!found) return null
-  const now: ClassLook = look ?? {
+  const saved: ClassLook = {
     name: found.props.name,
     stereotype: found.props.stereotype,
     abstract: found.props.abstract,
     display: found.props.display,
   }
+  const now = look ?? saved
   const update = () => {
     if (args.update(classProps(now)) === WRITTEN) onClose()
   }
   return (
     <BoxDialog title={kit.message("Edit class")} submit={kit.message("OK")} onSubmit={update} onClose={onClose}>
-      <ClassFields look={now} onChange={setLook} />
+      <ClassFields
+        held={{ page: args.page, form: `class:${args.item}` }}
+        saved={saved}
+        look={now}
+        onChange={change => setLook(l => ({ ...(l ?? saved), ...change }))}
+      />
     </BoxDialog>
   )
 }
@@ -192,7 +248,14 @@ export function AddTableDialog({ args, onClose }: DialogProps<ShapeAddArgs>) {
       onSubmit={add}
       onClose={onClose}
     >
-      <Text label={t("Table name")} value={name} onChange={setName} />
+      <Text
+        held={{ page: args.page, form: "table-add" }}
+        field="name"
+        label={t("Table name")}
+        saved=""
+        value={name}
+        onChange={setName}
+      />
       <DisplayChoices value={display} onChange={setDisplay} />
     </BoxDialog>
   )
@@ -210,7 +273,14 @@ export function EditTableDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
   }
   return (
     <BoxDialog title={kit.message("Edit table")} submit={kit.message("OK")} onSubmit={update} onClose={onClose}>
-      <Text label={t("Table name")} value={now.name} onChange={name => setLook({ ...now, name })} />
+      <Text
+        held={{ page: args.page, form: `table:${args.item}` }}
+        field="name"
+        label={t("Table name")}
+        saved={found.props.name}
+        value={now.name}
+        onChange={name => setLook({ ...now, name })}
+      />
       <DisplayChoices value={now.display} onChange={display => setLook({ ...now, display })} />
     </BoxDialog>
   )
@@ -226,10 +296,31 @@ const START: Record<Section, RowProps> = {
 const ACCESS_MARK: Record<Access, string> = { public: "+", private: "-", protected: "#", package: "~" }
 const KEY_TEXT: Record<Key, string> = { none: "—", pk: "PK", fk: "FK", pkfk: "PK FK" }
 
-function RowFields({ section, row, onChange }: { section: Section; row: RowProps; onChange: (r: RowProps) => void }) {
+function RowFields({
+  held,
+  section,
+  saved,
+  row,
+  onChange,
+}: {
+  held: Held
+  section: Section
+  saved: RowProps
+  row: RowProps
+  onChange: (change: RowProps) => void
+}) {
   const t = useT()
-  const set = (k: string) => (v: unknown) => onChange({ ...row, [k]: v })
-  const str = (k: string) => String(row[k] ?? "")
+  const set = (k: string) => (v: unknown) => onChange({ [k]: v })
+  const text = (k: string, label: string) => (
+    <Text
+      held={held}
+      field={k}
+      label={label}
+      saved={String(saved[k] ?? "")}
+      value={String(row[k] ?? "")}
+      onChange={set(k)}
+    />
+  )
   const bool = (k: string) => row[k] === true
   if (section === "columns")
     return (
@@ -240,8 +331,8 @@ function RowFields({ section, row, onChange }: { section: Section; row: RowProps
           options={KEYS.map(k => ({ value: k, label: KEY_TEXT[k], icon: <ChoiceText>{KEY_TEXT[k]}</ChoiceText> }))}
           onChange={set("key")}
         />
-        <Text label={t("Column name")} value={str("name")} onChange={set("name")} />
-        <Text label={t("Type")} value={str("type")} onChange={set("type")} />
+        {text("name", t("Column name"))}
+        {text("type", t("Type"))}
         <Switch label={t("NULL allowed")} checked={bool("nullable")} onChange={set("nullable")} />
       </>
     )
@@ -257,9 +348,9 @@ function RowFields({ section, row, onChange }: { section: Section; row: RowProps
         }))}
         onChange={set("access")}
       />
-      <Text label={t("Name")} value={str("name")} onChange={set("name")} />
-      {section === "ops" && <Text label={t("Parameters")} value={str("params")} onChange={set("params")} />}
-      <Text label={section === "ops" ? t("Return type") : t("Type")} value={str("type")} onChange={set("type")} />
+      {text("name", t("Name"))}
+      {section === "ops" && text("params", t("Parameters"))}
+      {text("type", section === "ops" ? t("Return type") : t("Type"))}
       <Switch label={t("Static")} checked={bool("static")} onChange={set("static")} />
       {section === "ops" && <Switch label={t("Abstract")} checked={bool("abstract")} onChange={set("abstract")} />}
     </>
@@ -282,7 +373,13 @@ export function AddRowDialog({ args, onClose }: DialogProps<{ page: string; box:
       onSubmit={add}
       onClose={onClose}
     >
-      <RowFields section={args.section} row={row} onChange={setRow} />
+      <RowFields
+        held={{ page: args.page, form: `row-add:${args.box}:${args.section}` }}
+        section={args.section}
+        saved={START[args.section]}
+        row={row}
+        onChange={change => setRow(r => ({ ...r, ...change }))}
+      />
     </BoxDialog>
   )
 }
@@ -321,7 +418,13 @@ export function EditRowDialog({ args, onClose }: DialogProps<{ page: string; box
         </div>
       }
     >
-      <RowFields section={section} row={row} onChange={setEdited} />
+      <RowFields
+        held={{ page: args.page, form: `row:${args.box}:${args.row}` }}
+        section={section}
+        saved={start}
+        row={row}
+        onChange={change => setEdited(r => ({ ...(r ?? start), ...change }))}
+      />
     </BoxDialog>
   )
 }

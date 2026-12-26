@@ -157,3 +157,23 @@ test("文字を全部消して確定すると、箱のある文字枠だけ残�
     else await expect(frame).toHaveCount(0)
   }
 })
+
+test("文字枠を Shift を押しながらクリックすると、書いている途中でも書いた字が決まって選びに足され、字は選び広がらない", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  const [boxed, wrapped] = [page.locator('[data-item="boxed"]'), page.locator('[data-item="wrapped"]')]
+  const chosenText = () => page.evaluate(() => getSelection()?.toString() ?? "")
+  await boxed.click()
+  await wrapped.click({ modifiers: ["Shift"] })
+  await expect(page.locator("[data-group-edge]")).toHaveCount(4)
+  expect(await chosenText()).toBe("")
+  await boxed.dblclick()
+  await page.keyboard.press("End")
+  await page.keyboard.type("追記")
+  await wrapped.click({ modifiers: ["Shift"] })
+  await expect(editor(page)).toHaveCount(0)
+  await expect(boxed).toContainText("追記")
+  await expect(page.locator("[data-group-edge]")).toHaveCount(4)
+  expect(await chosenText()).toBe("")
+})

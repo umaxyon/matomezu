@@ -19,6 +19,34 @@ test("表に無い字は、全角の範囲なら 1 em、ほかは半分の幅", 
   expect(textWidth("͸", F)).toBe(em(0.5))
 })
 
+const SPLIT = ["Tiếng Việt", "ƠƯỨỪỬỮỰ ẩẫểễổỗ", "Åéñüйё", "がぎぱガパ", "한국어 문장"]
+
+test("印や字母を分けて書いた字（NFD）の幅は、合成した字（NFC）と同じ", () => {
+  for (const font of [F, B])
+    for (const s of SPLIT) expect(textWidth(s.normalize("NFD"), font)).toBe(textWidth(s.normalize("NFC"), font))
+})
+
+test("合成した字の無い印と、異体字セレクタ・ZWJ は、幅を持たない", () => {
+  for (const [s, base] of [
+    ["x\u0302", "x"],
+    ["z\u20d7", "z"],
+    ["あ\u0302", "あ"],
+    ["葛\u{e0100}", "葛"],
+    ["a\ufe0f", "a"],
+    ["a\u200db", "ab"],
+    ["\u0302", ""],
+  ] as const)
+    expect(textWidth(s, F)).toBe(textWidth(base, F))
+})
+
+test("分けて書いた字は、合成した字と同じ所で折り返し、本体と印の間で切らず、書いた字を変えない", () => {
+  for (const s of [...SPLIT, "Tiếng Việt là ngôn ngữ của người Việt", "한국어문장을씁니다"])
+    for (const width of [em(1), em(2), em(5)]) {
+      const lines = wrap(s.normalize("NFD"), width, F)
+      expect(lines).toEqual(wrap(s.normalize("NFC"), width, F).map(l => l.normalize("NFD")))
+    }
+})
+
 test("和文は字の間で折り返し、改行はそのまま行を分ける", () => {
   expect(wrap("あいうえおかきくけこ", em(4), F)).toEqual(["あいうえ", "おかきく", "けこ"])
   expect(wrap("あい\nうえ", em(10), F)).toEqual(["あい", "うえ"])

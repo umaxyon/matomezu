@@ -24,8 +24,8 @@ import {
 } from "../../../plugin-api/ui"
 import { type Block, DRAG_START, FULL_WIDTH, serviceIconOf } from "../../base"
 import {
+  additivePressed,
   BlocksView,
-  modPressed,
   NO_THEME,
   type RichInputHandle,
   ServiceIconView,
@@ -98,7 +98,7 @@ type BoxCommands = {
 interface BodyProps extends ViewProps {
   nest?: boolean
   picked: string // 選んでいる物のうち、この箱とそのブロック（改行でつないだ物）
-  onlyOwn: boolean // 選んでいる物が、この箱とそのブロックだけか（何かを選んでいるとき。Mod を押さずに押せばブロックを選ぶ。select.ts の selectsBlock）
+  onlyOwn: boolean // 選んでいる物が、この箱とそのブロックだけか（何かを選んでいるとき。足す・外す押しでなければブロックを選ぶ。select.ts の selectsBlock）
   only: string | typeof NOT_OWN // 1 つだけ選んでいる物が、この箱かそのブロックなら、その id（でなければ NOT_OWN）
   editing: string // ステージのその場の編集
   pans: boolean
@@ -171,7 +171,7 @@ const BoxBody = memo(function BoxBody({
               pointer: e.pointerId,
               x: e.clientX,
               y: e.clientY,
-              selects: !modPressed(e) && onlyOwn,
+              selects: !additivePressed(e) && onlyOwn,
             }
           : null
     },

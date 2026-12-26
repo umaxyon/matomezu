@@ -34,13 +34,14 @@ export function boundRecordChanges(
       if (!def) continue
       const read = binding.reads(gone.id)
       const ids = "id" in read ? [read.id] : Object.keys(find(catalog, source, owner, read.where))
-      // 同じ書き込みで作った・直したレコードも見る（索引キーの条件に合うかは、直したあとの値では見ない）
+      // 同じ書き込みで作った・直したレコードも見る。索引キーの条件は、そのあとの値で見る（without は、条件に合う物だけを受ける）
       const extra = "id" in read ? [] : records.flatMap(c => (c.subject === owner ? [c.id] : []))
       for (const id of new Set([...ids, ...extra])) {
         const was = now(owner, id)
         if (was === undefined || was === REMOVED) continue
         const parsed = def.record.safeParse(was)
         if (!parsed.success) continue
+        if ("where" in read && !matches(keyValuesOf(def, parsed.data), read.where)) continue
         const next = binding.without(parsed.data, gone.id)
         if (next === REMOVED) {
           const change = { subject: owner, id, record: REMOVED } as const
@@ -76,7 +77,7 @@ export function entryGoneChanges(
 export function withoutMissing(
   catalog: CoreCatalog,
   source: RecordSource,
-  written: ReadonlyMap<string, RecordChange>, // 種類と id（keyOf）→ 変わり
+  written: { has(key: string): boolean }, // 同じ書き込みの物に、種類と id（keyOf）の物が在るか
   c: RecordChange,
 ): { record: unknown } | { wrongShape: string } {
   const def = catalog.subjects.get(c.subject)

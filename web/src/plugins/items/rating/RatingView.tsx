@@ -1,6 +1,6 @@
 // 星の段階評価のビュー: 星の列（と、出すなら値の数）をピクトの所に、字をそのすぐ下に、テキスト最大幅で折り返した行で置く（rating.ts の ratingLayout）。
 // 星を押して動かさずに離すと、その星までの値にする（同じ値なら 0。0.5 刻みなら星の左半分で半分）。ダブルクリックの 2 回の押しで値が変わらないよう、少し待ってから書く。
-// Ctrl（Mac は ⌘）を押しながらは、選ぶだけで値を変えない。押すことは紙へも渡すので、選んでいなければ選ぶのと同時に値が変わり、動かせば形を運ぶ。
+// Ctrl（Mac は ⌘）か Shift を押しながらは、選ぶだけで値を変えない。押すことは紙へも渡すので、選んでいなければ選ぶのと同時に値が変わり、動かせば形を運ぶ。
 // 1 つだけ選んでいる間は、項目の枠の右に立つスタンドに星の数のつまみを出し（星の列の高さの真ん中。引く間は星の数をビューに持ち、離したら 1 回で書く）、形の上にバー（RatingBar.tsx）を立てる。
 // 形のどこかをダブルクリックするか、選んで Enter を押すと、字をその場で書く（commands.ts。Enter は自分の要素が名乗るキーの範囲で受け、1 つだけ選ばれたときに焦点がどこにも無ければ自分に入れる。書いている間は、字の行の代わりに入力Formを描く）。
 // 書けない（認可ステップが止めた・ロック）ときと、選択の道具でないとき・置こうとしている間は、星を押しても値を変えない（書けなければ、つまみも出さない）
@@ -110,7 +110,7 @@ export function RatingView({ id, props, size, zoom }: ItemViewProps<Props>) {
   const starPress = {
     onPointerDown: (e: PointerEvent) => {
       press.current =
-        e.button === 0 && !e.ctrlKey && !e.metaKey && !stage.pans && stage.presses && writable
+        e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !stage.pans && stage.presses && writable
           ? { pointer: e.pointerId, x: e.clientX, y: e.clientY }
           : null
     },

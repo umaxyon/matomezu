@@ -1,8 +1,16 @@
 // ノードの設定のダイアログ（フォルダもファイルも、根も同じ形）: 名前と説明（どちらも上に装飾のボックス）と、アイコン（フォルダは folder・book、ファイルは file とそれ以外）を選ぶ。
-// 確定でアクション node-update を行う。断られたら、閉じずに理由を出す（認可ステップが止めたならそのステップの名前、ほかは紙に入らない）
+// 名前と説明は、確定するまで書きかけ置き場に預ける。確定でアクション node-update を行う。断られたら、閉じずに理由を出す（認可ステップが止めたならそのステップの名前、ほかは紙に入らない）
 import { useId, useState } from "react"
 import { type MessageKey, NO_PAGE } from "../../../plugin-api"
-import { type DialogProps, useCoreCatalog, useMessages, usePageById, usePerform, useT } from "../../../plugin-api/ui"
+import {
+  type DialogProps,
+  useCoreCatalog,
+  useMessages,
+  usePageById,
+  usePerform,
+  useT,
+  useUnfinishedText,
+} from "../../../plugin-api/ui"
 import { refusalMessage } from "../../base"
 import { ActionButton, Dialog, Field, Form, Problem, RichLineInput } from "../../base/ui"
 import { NODE_UPDATE } from "./actions"
@@ -21,8 +29,13 @@ export function NodeSettingsDialog({ args, onClose }: DialogProps<{ page: string
   const root = dirRootOf(page)
   const node = root ? nodeOf(root, args.node) : null
   const perform = usePerform()
-  const [name, setName] = useState(node?.name ?? "")
-  const [description, setDescription] = useState(node?.description ?? "")
+  const on = { page: args.page }
+  const [name, setName] = useUnfinishedText(kit, { on, form: `node-name:${args.node}` }, node?.name ?? "")
+  const [description, setDescription] = useUnfinishedText(
+    kit,
+    { on, form: `node-description:${args.node}` },
+    node?.description ?? "",
+  )
   const [icon, setIcon] = useState<string | undefined>(node?.icon)
   const catalog = useCoreCatalog()
   const tr = useT() // ほかのプラグインが足したアイコンの名前も引く

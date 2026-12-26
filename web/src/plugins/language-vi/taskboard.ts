@@ -173,7 +173,10 @@ export const VI_TASKBOARD = {
   "@matomezu/taskboard:Stories {count}": "Story {count}",
   "@matomezu/taskboard:Books {count}": "Sách {count}",
   "@matomezu/taskboard:Images {count}": "Hình ảnh {count}",
-  "@matomezu/taskboard:Reading the file…": "Đang đọc tệp…",
+  "@matomezu/taskboard:Checking the file": "Đang kiểm tra tệp",
+  "@matomezu/taskboard:Checking before the import": "Đang kiểm tra trước khi nhập",
+  "@matomezu/taskboard:Writing": "Đang ghi",
+  "@matomezu/taskboard:Exporting": "Đang xuất",
   "@matomezu/taskboard:Assignees of workrooms not on this matomezu are taken off. Who made each ticket stays.":
     "Người phụ trách là phòng làm việc không có trên matomezu này sẽ bị bỏ. Người tạo ticket vẫn giữ nguyên.",
   "@matomezu/taskboard:“{name}” is here already. Its contents are removed and replaced with this file's. Tickets not in the file and their worker books are gone.":
@@ -190,7 +193,6 @@ export const VI_TASKBOARD = {
   "@matomezu/taskboard:Someone is changing this project in another window. Try again when it is done.":
     "Có người đang thay đổi dự án này ở cửa sổ khác. Hãy thử lại khi họ làm xong.",
   "@matomezu/taskboard:This is not a project archive": "Đây không phải tệp lưu trữ dự án",
-  "@matomezu/taskboard:The file is too large": "Tệp quá lớn",
   "@matomezu/taskboard:A newer matomezu exported this file. Update matomezu.":
     "Tệp này do matomezu mới hơn xuất ra. Hãy cập nhật matomezu.",
   "@matomezu/taskboard:Could not read the file": "Không đọc được tệp",
@@ -231,7 +233,6 @@ export const VI_TASKBOARD = {
   "@matomezu/taskboard:Tickets, stories, histories and worker books in one file":
     "Ticket, story, lịch sử và sách công việc trong một tệp",
   "@matomezu/taskboard:Could not export the project": "Không xuất được dự án",
-  "@matomezu/taskboard:The project is too large to export": "Dự án quá lớn nên không xuất được",
   "@matomezu/taskboard:Ticket size": "Cỡ ticket",
   "@matomezu/taskboard:Show priority": "Hiện độ ưu tiên",
   "@matomezu/taskboard:Show volume": "Hiện khối lượng",

@@ -1,15 +1,16 @@
-// 設定カテゴリ「データベース」: 一番上に使っている データベースの接続文字列（見せるだけ。パスワードは伏せた物。「？」で書く所の案内）。その下に毎日取るかのスイッチと置き場（パスを書くか［既定の置き場に］。書けないフォルダは常駐が断る）。
+// 設定カテゴリ「データベース」: 一番上に使っている データベースの接続文字列（見せるだけ。パスワードは伏せた物。「？」で書く所の案内）。その下に毎日取るかのスイッチと置き場（パスを書くか［既定の置き場に］。書けないフォルダは常駐が断る）。置き場と残す数は、打って離れたときと、設定画面を閉じるときに頼む。
 // その下に、取る時の説明・残す数・［今すぐ取る］と、今の置き場のバックアップの一覧（取った時刻・きっかけ・大きさ・［リストア］）。
 // ［リストア］は確かめのダイアログを経て、常駐に一覧の中の名前で頼む（常駐は止まって立ち直り、窓はリストアされたと出す）。
 // 頼んだあとは、立ち直った常駐に一覧を聞き直し、入れ替えられずに立ち直ったなら（restoreFailed）できなかったと出す。
 // 一番下に、画面が開けないときに端末で打つ matomezu restore。利用者の窓でなければ（常駐が答えなければ）何も出さない
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { BackupEntry, BackupList } from "../../../store/host-state"
 import { useMessages } from "../../../ui/i18n"
-import { useSettings } from "../../../ui/view-hooks"
+import { useActions, useSettings } from "../../../ui/view-hooks"
 import { Confirm } from "../dialog-host/Confirm"
 import { ActionButton, Note, Problem, Switch } from "../dialog-host/FormParts"
 import { NumberInput } from "../dialog-host/NumberInput"
+import { useOnUnmount } from "../dialog-host/useOnUnmount"
 import { kit } from "../kit"
 import { SettingLine } from "../settings/SettingLine"
 import { TextField } from "../text/TextField"
@@ -25,7 +26,16 @@ const shownSize = (size: number, lang: string): string => {
   return `${mb < 10 ? numberText(mb, lang, 1) : numberText(Math.round(mb), lang)} MB`
 }
 
+// 設定を変えられなかったわけの文言
+const REFUSED = {
+  "not-writable": kit.message("matomezu cannot write in this folder"),
+  failed: kit.message("Could not change the settings"),
+}
+
 type Pending = "idle" | "working" | "failed"
+
+// 設定を変えられなかったわけ。置き場を頼んだときの物と、ほかの設定を頼んだときの物を分けて持つ（ほかの設定が通っても、置き場のわけは残す）
+type Refusals = { dir?: keyof typeof REFUSED; others?: keyof typeof REFUSED }
 
 // リストアを頼んだあと、一覧を聞き直す間
 const RESTORE_POLL_MS = 2000
@@ -46,31 +56,66 @@ function Backups({
 }: { list: BackupList } & Omit<ReturnType<typeof useBackups>, "list">) {
   const t = useMessages(kit)
   const { lang } = useSettings()
+  const { showToast } = useActions()
   const { label: copyLabel, copy } = useCopied()
   const command = `${useMatomezuCommand()} restore`
   const [dir, setDir] = useState(list.dir)
-  const [settings, setSettings] = useState<"idle" | "not-writable" | "failed">("idle")
+  const [refusals, setRefusals] = useState<Refusals>({})
   const [taking, setTaking] = useState<Pending>("idle")
   const [restoring, setRestoring] = useState<BackupEntry | null>(null)
   const [restored, setRestored] = useState<"idle" | "started" | "failed" | "unknown" | "newer">("idle")
   const [askedWith, setAskedWith] = useState<BackupList | null>(null) // リストアを頼んだときの一覧
-  // 置き場は、既定の置き場なら空で頼む（既定の置き場が変わっても付いていく）
+  const typed = useRef(false) // 置き場を、最後に頼んだあとに打ったか
+  const latest = useRef(list) // 常駐が最後に答えた設定
+  latest.current = list
+  const asking = useRef<Promise<void>>(Promise.resolve())
+  const shown = useRef(false)
+  useEffect(() => {
+    shown.current = true
+    return () => {
+      shown.current = false
+    }
+  }, [])
+  // 変えられなかったわけを、下に出す（答えが来る前に設定画面を閉じていれば、トーストで知らせる）
+  const refuse = (of: keyof Refusals, why: keyof typeof REFUSED) => {
+    if (shown.current) setRefusals(was => ({ ...was, [of]: why }))
+    else showToast({ kind: "warn", message: REFUSED[why] })
+  }
+  // 設定はまとめて頼むので、前の答えを待ってから、その設定に next を重ねて頼む（待つ間に頼んだ物どうしが、互いを元に戻さない）。
+  // 変わる物が無ければ頼まない。比べるのも前の答えを待ってから（待つ間に元の値へ戻したのを、変わらないと取り違えない）。
+  // 置き場は、空なら既定の置き場。既定の置き場は空で頼む（既定の置き場が変わっても付いていく）
   const change = (next: { daily?: BackupList["daily"]; keep?: number; dir?: string }) => {
-    const want = { daily: list.daily, keep: list.keep, dir: list.dir === list.defaultDir ? "" : list.dir, ...next }
-    configure(want).then(
-      answer => {
-        setSettings(answer.ok ? "idle" : "not-writable")
-        if (answer.ok) setDir(answer.backups.dir)
-      },
-      () => setSettings("failed"),
-    )
+    const of = next.dir === undefined ? "others" : "dir"
+    const ask = async () => {
+      const { daily, keep, dir: now, defaultDir } = latest.current
+      const want = { daily, keep, dir: now, ...next }
+      if (want.dir === "") want.dir = defaultDir
+      if (want.daily !== daily || want.keep !== keep || want.dir !== now) {
+        const answer = await configure({ ...want, dir: want.dir === defaultDir ? "" : want.dir })
+        if (!answer.ok) return refuse(of, "not-writable")
+        latest.current = answer.backups
+      }
+      // 置き場の断りと打ったパスは、置き場を頼み直すか、空にして離れるまで残す。置き場が通れば、ほかの設定のわけも消す
+      if (of === "others") return setRefusals(was => ({ dir: was.dir }))
+      setRefusals({})
+      if (!typed.current) setDir(latest.current.dir)
+    }
+    asking.current = asking.current.then(ask).catch(() => refuse(of, "failed"))
   }
   const onDir = () => {
-    const typed = dir.trim()
-    if (typed === list.dir) return
-    if (typed === "") return setDir(list.dir)
-    change({ dir: typed })
+    typed.current = false
+    const path = dir.trim()
+    if (path === "") {
+      setRefusals(was => ({ others: was.others }))
+      return setDir(latest.current.dir)
+    }
+    change({ dir: path })
   }
+  // 離れたときと、離れないまま設定画面を閉じたときは、打ってあれば頼む（断られたパスを、打ち直さないまま頼み直さない）
+  const leaveDir = () => {
+    if (typed.current) onDir()
+  }
+  useOnUnmount(leaveDir)
   const onTake = () => {
     setTaking("working")
     take().then(
@@ -124,19 +169,28 @@ function Backups({
               aria-label={t("Folder")}
               className={styles.path}
               value={dir}
-              onChange={e => setDir(e.target.value)}
-              onBlur={onDir}
+              onChange={e => {
+                typed.current = true
+                setDir(e.target.value)
+              }}
+              onBlur={leaveDir}
               onKeyDown={e => {
                 if (e.key === "Enter" && !e.nativeEvent.isComposing) onDir()
               }}
             />
-            <ActionButton disabled={list.dir === list.defaultDir} onClick={() => change({ dir: "" })}>
+            <ActionButton
+              disabled={list.dir === list.defaultDir && dir === list.dir}
+              onClick={() => {
+                typed.current = false
+                change({ dir: "" })
+              }}
+            >
               {t("Use the default folder")}
             </ActionButton>
           </span>
           <Note>{t("Write the path of a folder. Backups in the old folder stay there")}</Note>
-          {settings === "not-writable" && <Problem>{t("matomezu cannot write in this folder")}</Problem>}
-          {settings === "failed" && <Problem>{t("Could not change the settings")}</Problem>}
+          {refusals.dir && <Problem>{t(REFUSED[refusals.dir])}</Problem>}
+          {refusals.others && refusals.others !== refusals.dir && <Problem>{t(REFUSED[refusals.others])}</Problem>}
         </div>
       </SettingLine>
       <p className={styles.about}>
@@ -150,9 +204,10 @@ function Backups({
             min={1}
             step={1}
             enterLeaves
+            leavesOnClose
             accepts={n => Number.isInteger(n) && n >= 1}
             onLeave={n => {
-              if (typeof n === "number" && n !== list.keep) change({ keep: n })
+              if (typeof n === "number") change({ keep: n })
             }}
           />
           <span className={styles.grow} />

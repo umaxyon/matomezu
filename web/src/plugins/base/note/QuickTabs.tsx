@@ -1,6 +1,6 @@
 // 新しく書く伝言のスタンドのタブ（管理者経由・個別指示）と、ワンタッチ操作のボタン。
 // ワンタッチ操作は、伝言を付けるレコードの種類が名乗る物（quickActions）を並べる（ページの伝言・名乗らない種類なら無し）。
-// 個別指示のボタンは、押せるかを認可で問い（種類が添えた理由 refused があれば押せない）、押せない物はボタンを薄くして理由（refused か、止めた認可ステップの名前）を下に添える。
+// 個別指示のボタンは、押せるかを認可で問い（種類が添えた理由 refused があれば押せない）、押せない物はボタンを薄くして理由（refused か、止めた認可ステップの名前か、文言を足すと伝言の上限を超えること）を下に添える（書いている文だけで超えていれば、理由は文のテキストForm の下に出る）。
 // 選ぶ物のあるボタンは、押すと下に選ぶ物を並べ、選ぶと行う。行えたら onDone を呼ぶ
 import { type Ref, useMemo, useState } from "react"
 import { useShallow } from "zustand/react/shallow"
@@ -14,12 +14,16 @@ import { useLandmarkRef } from "../landmark/landmarks"
 import { EmojiText } from "../text/EmojiText"
 import { NOTE_DIRECT_TAB_LANDMARK, NOTE_HAND_BY_ADMIN_LANDMARK } from "../usage-tour/press-landmarks"
 import { refusalToast } from "../utils/refusal"
-import { isRecordOn, NOTE_TABS, type NoteOn, type NoteTab, type quickNoteOf } from "."
+import { isRecordOn, NOTE_TABS, type NoteOn, type NoteTab, quickLabelOver, type quickNoteOf } from "."
+import { noteTextOver } from "./length"
 import form from "./NoteForm.module.css"
 import styles from "./NoteStand.module.css"
 import { NO_QUICK_ACTIONS, type QuickActions, type QuickPerform } from "./quick-actions"
 
 const NO_READS: readonly string[] = []
+
+// ボタンの文言を足すと伝言の上限を超えるときの理由
+const TOO_LONG = kit.message("The note is too long")
 
 // 伝言を付ける所 on のワンタッチ操作（レコードの種類が名乗っていなければ NO_QUICK_ACTIONS）
 export function useQuickActions(on: NoteOn): QuickActions {
@@ -63,13 +67,16 @@ export function NoteTabs({ tab, onChange }: { tab: NoteTab; onChange: (tab: Note
   )
 }
 
-// ボタンごとに文言の長さが違うため、本文と合わせて送れるものだけ押せる
+// 管理者経由のタブのボタン: 文言を先頭に置いた伝言を送る。文言の長さはボタンごとに違うので、文言を足すと上限を超える物だけを薄くし、理由を下に添える
+// （text は書いている文。書いている文だけで超えていれば、理由は文のテキストForm の下に出る）
 export function AdminNoteButtons({
   notes,
+  text: written,
   noteFor,
   onNote,
 }: {
   notes: QuickActions["admin"]
+  text: string
   noteFor: (label: string) => ReturnType<typeof quickNoteOf>
   onNote: (note: NonNullable<ReturnType<typeof quickNoteOf>>) => void
 }) {
@@ -83,23 +90,40 @@ export function AdminNoteButtons({
   if (notes.length === 0) return null
   let at = 0
   return (
-    <div className={styles.quick}>
-      {buttons.map(({ label, hands, text, note }) => {
-        const send = note && allowed[at++]?.ok ? () => onNote(note) : undefined
-        return (
-          <button
-            key={label}
-            ref={hands ? hand : undefined}
-            type="button"
-            className={form.button}
-            disabled={!send}
-            onClick={send}
-          >
-            {text}
-          </button>
-        )
-      })}
+    <div className={styles.quickGroup}>
+      <div className={styles.quick}>
+        {buttons.map(({ label, hands, text, note }) => {
+          const send = note && allowed[at++]?.ok ? () => onNote(note) : undefined
+          return (
+            <button
+              key={label}
+              ref={hands ? hand : undefined}
+              type="button"
+              className={form.button}
+              disabled={!send}
+              onClick={send}
+            >
+              {text}
+            </button>
+          )
+        })}
+      </div>
+      {buttons
+        .filter(b => quickLabelOver(written, b.text))
+        .map(b => (
+          <QuickReason key={b.label} label={b.label} reason={TOO_LONG} />
+        ))}
     </div>
+  )
+}
+
+// 押せないボタン label の下に添える理由 reason の行
+function QuickReason({ label, reason }: { label: MessageKey; reason: MessageKey }) {
+  const t = useMessages(kit)
+  return (
+    <p className={styles.reason}>
+      {t("{action}: {reason}", { action: { message: label }, reason: { message: reason } })}
+    </p>
   )
 }
 
@@ -107,12 +131,14 @@ export function AdminNoteButtons({
 export function QuickPerformButtons({
   buttons,
   record,
+  text,
   noteFor,
   onDone,
   handRef,
 }: {
   buttons: readonly QuickPerform[]
   record: string
+  text: string // 書いている文
   noteFor: ((label: string) => ReturnType<typeof quickNoteOf>) | undefined
   onDone: (note: ReturnType<typeof quickNoteOf> | undefined) => void
   handRef?: Ref<HTMLButtonElement> | undefined // 作業を渡すボタン（hands）に付ける ref
@@ -163,13 +189,22 @@ export function QuickPerformButtons({
     at += n
     const note = notes[i]
     const canSend = note === undefined || (note && permitted[noteAt++]?.ok)
-    return { each, reason: whyNot(b, each) ?? (canSend ? undefined : kit.message("Not allowed now")) }
+    const refused = whyNot(b, each)
+    // 伝言を送れないわけ。書いている文だけで上限を超えているときの理由は、文のテキストForm の下に出る
+    const unsent = canSend
+      ? undefined
+      : quickLabelOver(text, t(b.label))
+        ? TOO_LONG
+        : noteTextOver(text) > 0
+          ? undefined
+          : kit.message("Not allowed now")
+    return { each, usable: refused === undefined && canSend, reason: refused ?? unsent }
   })
   return (
     <div className={styles.quickGroup}>
       <div className={styles.quick}>
         {buttons.map((b, i) => {
-          const usable = checks[i]?.reason === undefined
+          const usable = checks[i]?.usable === true
           return (
             <button
               key={b.label}
@@ -190,11 +225,7 @@ export function QuickPerformButtons({
       </div>
       {buttons.map((b, i) => {
         const reason = checks[i]?.reason
-        return reason === undefined ? null : (
-          <p key={b.label} className={styles.reason}>
-            {t("{action}: {reason}", { action: { message: b.label }, reason: { message: reason } })}
-          </p>
-        )
+        return reason === undefined ? null : <QuickReason key={b.label} label={b.label} reason={reason} />
       })}
       {buttons.map((b, i) =>
         "choose" in b && choosing === b.label ? (
@@ -205,7 +236,7 @@ export function QuickPerformButtons({
                 key={JSON.stringify(o.args)}
                 type="button"
                 className={form.button}
-                disabled={checks[i]?.reason !== undefined || !checks[i]?.each[j]?.ok}
+                disabled={!checks[i]?.usable || !checks[i]?.each[j]?.ok}
                 onClick={() => run(i, b.action, o.args)}
               >
                 {typeof o.label === "string" ? <EmojiText text={o.label} /> : t(o.label.message)}

@@ -12,6 +12,7 @@ import type { Unfinished } from "../core/unfinished"
 import type { WideSearchAnswer, WideSearchQuery } from "../core/wide-search"
 import type {
   ArchivePreviewAnswer,
+  ArchiveWatch,
   BackupConfigured,
   BackupList,
   BackupRestoring,
@@ -125,9 +126,14 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   }
   // レコードのアーカイブ（zip）と、アーカイブのインポートの下見とインポートをホストに頼む口。無ければ、頼むと投げる（E445）
   archiveHost?: {
-    export(subject: string, id: string): Promise<Blob>
-    preview(file: Blob, edits: Readonly<Record<string, string>>): Promise<ArchivePreviewAnswer>
-    import(file: Blob, edits: Readonly<Record<string, string>>, replace: boolean): Promise<ImportArchiveAnswer>
+    export(subject: string, id: string, watch?: ArchiveWatch): Promise<Blob>
+    preview(file: Blob, edits: Readonly<Record<string, string>>, watch?: ArchiveWatch): Promise<ArchivePreviewAnswer>
+    import(
+      file: Blob,
+      edits: Readonly<Record<string, string>>,
+      replace: boolean,
+      watch?: ArchiveWatch,
+    ): Promise<ImportArchiveAnswer>
   }
   // ほかのホストについてホストに頼む口。無ければ、頼むと投げる（E412）
   hostsHost?: { ask(request: HostRequest): Promise<void> }

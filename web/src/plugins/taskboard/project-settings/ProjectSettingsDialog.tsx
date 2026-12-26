@@ -3,6 +3,7 @@
 // ストーリープレフィクスは英字 1 字しか打てず、どれかのプロジェクト（自分も）のチケットプレフィクスと重なれば知らせる。
 // 名前が空か、どれかが重なっている間は保存できない。保存はプロジェクトを直すアクション 1 回で、常駐の答えを待ってから閉じる（断られたらダイアログの中に出す）。
 // 全般のタブの末尾には、ほかのプラグインがスロット project-settings-general に置いた行と、その下にプロジェクトのエクスポート（ExportSection。保存・キャンセルには入らない）を出す。
+// プロジェクトの名前とプレフィクス、レーンとタグの名前とプロンプトは、保存するまで書きかけ置き場に預ける（ほかの選択と並びは預けない）。
 // プロジェクトが無いか、直せなければ（閉じたプロジェクトなど。認可ステップに聞く）、すぐ閉じる
 import { useEffect, useId, useState } from "react"
 import { NO_RECORD } from "../../../plugin-api"
@@ -12,9 +13,11 @@ import {
   useActions,
   useAllowedOn,
   useCoreCatalog,
+  useHoldUnfinished,
   useMessages,
   useRecord,
   useRecords,
+  useUnfinishedText,
 } from "../../../plugin-api/ui"
 import { refusalMessage } from "../../base"
 import {
@@ -30,7 +33,7 @@ import {
   TextField,
 } from "../../base/ui"
 import { kit } from "../kit"
-import { NO_LANE, PROJECT, PROJECT_NAME_MAX } from "../project"
+import { INHERIT_CARD_SIZE, NO_LANE, PROJECT, PROJECT_NAME_MAX } from "../project"
 import { PROJECT_UPDATE } from "../project/actions"
 import { TICKET } from "../ticket"
 import { useSettingsTour } from "../tour/settings-refs"
@@ -81,17 +84,27 @@ function Settings({
   const [picked, setTab] = useState<Tab>("general")
   const tour = useSettingsTour(project.id, onClose)
   const tab: Tab = tour.at === undefined ? picked : tour.at === "rows" ? "general" : tour.at
-  const [name, setName] = useState(project.name)
-  const [prefix, setPrefix] = useState(project.prefix)
-  const [storyPrefix, setStoryPrefix] = useState(project.storyPrefix)
-  const lanes = useEditableRows<LaneRow>(() => laneRowsOf(project))
-  const tags = useEditableRows<TagRow>(() => tagRowsOf(project))
+  const on = { record: { kind: PROJECT.id, id: project.id } }
+  const [name, setName, settleName] = useUnfinishedText(kit, { on, form: "settings-name" }, project.name)
+  const [prefix, setPrefix, settlePrefix] = useUnfinishedText(kit, { on, form: "settings-prefix" }, project.prefix)
+  const [storyPrefix, setStoryPrefix, settleStoryPrefix] = useUnfinishedText(
+    kit,
+    { on, form: "settings-story-prefix" },
+    project.storyPrefix,
+  )
+  const lanes = useEditableRows<LaneRow>(() => laneRowsOf(project), {
+    kind: "lane",
+    cardSize: INHERIT_CARD_SIZE,
+  })
+  const tags = useEditableRows<TagRow>(() => tagRowsOf(project), { color: "muted", enabled: true })
   const [cardSize, setCardSize] = useState(project.cardSize)
   const [cardShows, setCardShows] = useState(project.cardShows)
   const [laneShows, setLaneShows] = useState(project.laneShows)
   const [doneKey, setDoneKey] = useState(project.doneLane ?? NO_LANE) // 完了のレーンに選んだ行の鍵（もうあるレーンは id。無ければ none）
   const [workingKey, setWorkingKey] = useState(project.workingLane ?? NO_LANE) // 作業中のレーンに選んだ行の鍵（同じ形）
   const [refused, setRefused] = useState<string | null>(null)
+  const settleLanes = useHoldUnfinished(kit, { on, form: "settings-lanes" }, "", lanes.unfinished, lanes.restore)
+  const settleTags = useHoldUnfinished(kit, { on, form: "settings-tags" }, "", tags.unfinished, tags.restore)
   const others = useRecords(PROJECT.id, { where: [] }).filter(p => p.id !== project.id)
   const tickets = useRecords(TICKET.id, { where: [] })
 
@@ -117,8 +130,14 @@ function Settings({
         record: project.id,
       },
     )
-    if (done.ok) onClose()
-    else setRefused(t(refusalMessage(catalog, done, kit.message("Changed elsewhere: open the settings again"))))
+    if (done.ok) {
+      settleName()
+      settlePrefix()
+      settleStoryPrefix()
+      settleLanes()
+      settleTags()
+      onClose()
+    } else setRefused(t(refusalMessage(catalog, done, kit.message("Changed elsewhere: open the settings again"))))
   }
 
   return (

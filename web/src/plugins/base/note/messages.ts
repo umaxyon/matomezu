@@ -27,6 +27,11 @@ export const NOTE_MESSAGES = defineMessages({
   "Vacant room": { en: "The workroom is vacant", ja: "空室です" },
   "A note cannot be sent": { en: "A note cannot be sent", ja: "伝言は送れません" },
   "{action}: {reason}": { en: "{action}: {reason}", ja: "{action}：{reason}" },
+  "The note is too long": { en: "The note is too long", ja: "伝言が長すぎます" },
+  "{count} / {limit} characters · {over} over": {
+    en: "{count} / {limit} characters · {over} over",
+    ja: "{count} / {limit} 字・{over} 字超えています",
+  },
   "Not allowed now": { en: "Not allowed now", ja: "今は行えません" },
   "The action was refused": { en: "The action was refused", ja: "行えませんでした" },
   "Add note": { en: "Add note", ja: "伝言を付ける" },
