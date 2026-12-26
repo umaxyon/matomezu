@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -185,9 +186,10 @@ func TestDesktopStopTellsReady(t *testing.T) {
 	}
 }
 
-// 失敗の種類ごとの結果と、呼び出しを知らない daemon では名乗りを下ろしてつなぎ直すこと
-func TestDesktopCompacts(t *testing.T) {
+// 失敗の種類ごとの結果と、呼び出しを知らない daemon では、そのやり方の名乗りだけを下ろしてつなぎ直すこと
+func TestDesktopRefresher(t *testing.T) {
 	t.Setenv("MATOMEZU_HOME", t.TempDir())
+	both := []grokdesktop.Refresh{grokdesktop.RefreshClear, grokdesktop.RefreshCompact}
 	for _, c := range []struct {
 		name    string
 		err     error
@@ -197,21 +199,37 @@ func TestDesktopCompacts(t *testing.T) {
 		{"done", nil, refreshDone, false},
 		{"cut short", grokdesktop.ErrShortened, refreshShortened, false},
 		{"failed", errors.New("no"), refreshFailed, false},
+		{"another message is ahead", grokdesktop.ErrOthersMessage, refreshOvertaken, false},
+		{"started without clearing", fmt.Errorf("%w: it ended", grokdesktop.ErrNotCleared), refreshFailed, true},
 		{"unknown conversation", &grokdesktop.DaemonError{Status: 404, Code: "not_found"}, refreshFailed, false},
 		{"unknown call", &grokdesktop.DaemonError{Status: 404}, refreshFailed, true},
 	} {
-		d := newDesktopCompacts(func(context.Context) error { return nil }, func(context.Context) error { return c.err })
-		if got := d.modes(); len(got) != 1 || got[0] != aiwire.RefreshCompact {
-			t.Fatalf("%s: modes = %v", c.name, got)
-		}
-		if got := d.do(t.Context(), aiwire.WatchRefresh{Session: "C", Mode: aiwire.RefreshCompact}); got != c.want {
-			t.Errorf("%s: %s, want %s", c.name, got, c.want)
-		}
-		if (len(d.modes()) == 0) != c.refused || (len(d.relink) == 1) != c.refused {
-			t.Errorf("%s: modes = %v, relink = %d", c.name, d.modes(), len(d.relink))
+		for i, mode := range []string{aiwire.RefreshClear, aiwire.RefreshCompact} {
+			asked := ""
+			other := func(context.Context, string) error { t.Errorf("%s, %s: asked the other way", c.name, mode); return nil }
+			ask := map[grokdesktop.Refresh]desktopRefresh{both[0]: other, both[1]: other}
+			ask[both[i]] = func(_ context.Context, text string) error {
+				asked = text
+				return c.err
+			}
+			r := newDesktopRefresher(func(context.Context) ([]grokdesktop.Refresh, error) { return both, nil }, ask)
+			if got := r.modes(); !slices.Equal(got, []string{aiwire.RefreshClear, aiwire.RefreshCompact}) {
+				t.Fatalf("%s: modes = %v", c.name, got)
+			}
+			if got := r.do(t.Context(), aiwire.WatchRefresh{Session: "C", Mode: mode, Text: "go on"}); got != c.want || asked != "go on" {
+				t.Errorf("%s, %s: %s (asked with %q), want %s", c.name, mode, got, asked, c.want)
+			}
+			if slices.Contains(r.modes(), mode) == c.refused || len(r.modes()) == 0 || (len(r.relink) == 1) != c.refused {
+				t.Errorf("%s, %s: modes = %v, relink = %d", c.name, mode, r.modes(), len(r.relink))
+			}
 		}
 	}
-	if got := newDesktopCompacts(func(context.Context) error { return grokdesktop.ErrNoCompact }, nil).modes(); got != nil {
+	compactOnly := map[grokdesktop.Refresh]desktopRefresh{grokdesktop.RefreshCompact: func(context.Context, string) error { return nil }}
+	if got := newDesktopRefresher(func(context.Context) ([]grokdesktop.Refresh, error) { return both, nil }, compactOnly).modes(); !slices.Equal(got, []string{aiwire.RefreshCompact}) {
+		t.Errorf("modes with only one way to ask = %v", got)
+	}
+	none := func(context.Context) ([]grokdesktop.Refresh, error) { return nil, grokdesktop.ErrNoRefresh }
+	if got := newDesktopRefresher(none, nil).modes(); got != nil {
 		t.Errorf("modes without the daemon = %v", got)
 	}
 }

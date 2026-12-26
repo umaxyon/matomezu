@@ -48,6 +48,10 @@ const (
 	RefreshCompact = "compact"
 )
 
+// ClearInSame は、会話のクリアをしても、会話のセッション id が変わらないと、起こす知らせの通り道が名乗る値（GET /api/ai/watch?clearIn=...）。
+// 名乗らなければ、クリアのあとは別の会話になる
+const ClearInSame = "same"
+
 // BulkMax は、AI が perform の 1 回で並べて頼めるアクションの数
 const BulkMax = 10
 

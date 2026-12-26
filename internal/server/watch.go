@@ -152,6 +152,7 @@ func (o Options) aiWatch(w http.ResponseWriter, r *http.Request) {
 		Breaks:    q.Get("breaks") == "1",
 		Ahead:     q.Get("ahead") == "1",
 		Sessions:  q.Get("sessions") == "1",
+		ClearIn:   parseClearIn(q.Get("clearIn")),
 		Refresh:   parseRefreshQuery(q.Get("refresh")),
 	})
 	defer o.Hub.CloseWakes(line)
@@ -212,6 +213,14 @@ func (o Options) aiWatch(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// parseClearIn は、知らない値なら空（別の会話になる）
+func parseClearIn(raw string) string {
+	if raw == aiwire.ClearInSame {
+		return raw
+	}
+	return ""
+}
+
 func parseRefreshQuery(raw string) []string {
 	if raw == "" {
 		return nil
@@ -247,8 +256,8 @@ func (o Options) aiWatchRefreshAck(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &ack) {
 		return
 	}
-	if ack.Result != aiwire.WakeFailed && ack.Result != aiwire.RefreshShortened {
-		http.Error(w, "result is failed or shortened", http.StatusBadRequest)
+	if ack.Result != aiwire.WakeFailed && ack.Result != aiwire.RefreshShortened && ack.Result != aiwire.RefreshOvertaken {
+		http.Error(w, "result is failed, shortened or overtaken", http.StatusBadRequest)
 		return
 	}
 	if err := o.Hub.AckWatchRefresh(ack.Session, ack.Mode, ack.Result); err != nil {
