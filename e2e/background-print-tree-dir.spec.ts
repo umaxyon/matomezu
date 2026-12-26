@@ -1,18 +1,9 @@
 // ツリーとディレクトリ構成図の背景の印刷: 印刷プレビューの設定の「背景の印刷」を「いつも」にすると背景だけの印刷区画も印刷プレビューに並ぶ
 import { DIR, TREE, testBook, testPage, withSlide } from "../test/lineup"
 import { expect, test } from "./fixtures"
+import { farEllipse } from "./helpers/background"
 import { pickFromMenu } from "./helpers/stage-menu"
 import { openFirstBook } from "./helpers/url"
-
-const farEllipse = {
-  id: "far",
-  x: 1500,
-  y: 1000,
-  item: "@matomezu/slide:slide-ellipse",
-  w: 300,
-  h: 200,
-  props: { fill: "#f6c177", stroke: "#286983", width: 3 },
-}
 
 const SETTING = "@matomezu/base:print-preview-background"
 

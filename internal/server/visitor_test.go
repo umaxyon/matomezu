@@ -710,10 +710,9 @@ func TestAVisitorWindowGetsTheTouchedTimeOfABookThatCameBackInsideAFolder(t *tes
 	}
 }
 
-// 捨てたページだけが指す画像は、捨てる前にビジターに返した物でも、ビジターに返さない
-func TestAVisitorDoesNotGetTheImageOfATrashedPage(t *testing.T) {
-	t.Parallel()
-	_, h := joinWorld(t, joinStore(t))
+// 画像を置いたページを作り、アセットとページの id を返す。
+func visitorImagePage(t *testing.T, h *Hub) (string, string) {
+	t.Helper()
 	put, err := h.ImportAsset(rasterBytes(t, "png", 6, 3))
 	if err != nil {
 		t.Fatal(err)
@@ -727,13 +726,21 @@ func TestAVisitorDoesNotGetTheImageOfATrashedPage(t *testing.T) {
 	if err := json.Unmarshal(out.Result, &made); err != nil {
 		t.Fatal(err)
 	}
-	if seen, err := h.VisitorSeesAsset(put.Asset); err != nil || !seen {
+	return put.Asset, made.Page
+}
+
+// 捨てたページだけが指す画像は、捨てる前にビジターに返した物でも、ビジターに返さない
+func TestAVisitorDoesNotGetTheImageOfATrashedPage(t *testing.T) {
+	t.Parallel()
+	_, h := joinWorld(t, joinStore(t))
+	asset, page := visitorImagePage(t, h)
+	if seen, err := h.VisitorSeesAsset(asset); err != nil || !seen {
 		t.Fatalf("before trashing, a visitor sees the image = %v, %v", seen, err)
 	}
-	if done, err := h.Perform(Perform{Actions: []engine.BulkAction{step("@matomezu/base:entry-trash", `{"entry":"`+made.Page+`"}`, nil)}}); err != nil || !done.OK {
+	if done, err := h.Perform(Perform{Actions: []engine.BulkAction{step("@matomezu/base:entry-trash", `{"entry":"`+page+`"}`, nil)}}); err != nil || !done.OK {
 		t.Fatalf("entry-trash: %v %+v", err, done)
 	}
-	if seen, err := h.VisitorSeesAsset(put.Asset); err != nil || seen {
+	if seen, err := h.VisitorSeesAsset(asset); err != nil || seen {
 		t.Fatalf("after trashing, a visitor sees the image = %v, %v", seen, err)
 	}
 }
@@ -742,22 +749,10 @@ func TestAVisitorDoesNotGetTheImageOfATrashedPage(t *testing.T) {
 func TestAVisitorDoesNotGetTheImageOfAPageMadeHidden(t *testing.T) {
 	t.Parallel()
 	_, h := joinWorld(t, joinStore(t))
-	put, err := h.ImportAsset(rasterBytes(t, "png", 6, 3))
-	if err != nil {
-		t.Fatal(err)
-	}
-	args, _ := json.Marshal(map[string]any{"folder": imagesFolder(t, h), "type": "@matomezu/image:image", "title": "a", "fields": map[string]any{"asset": put.Asset, "width": put.Width, "height": put.Height}})
-	out, err := h.Perform(performOne("@matomezu/base:page-create", args, nil))
-	if err != nil || !out.OK {
-		t.Fatalf("page-create: %v %+v", err, out)
-	}
-	var made struct{ Page string }
-	if err := json.Unmarshal(out.Result, &made); err != nil {
-		t.Fatal(err)
-	}
+	asset, page := visitorImagePage(t, h)
 	sees := func(when string, want bool) {
 		t.Helper()
-		if seen, err := h.VisitorSeesAsset(put.Asset); err != nil || seen != want {
+		if seen, err := h.VisitorSeesAsset(asset); err != nil || seen != want {
 			t.Fatalf("%s, a visitor sees the image = %v, %v; want %v", when, seen, err, want)
 		}
 	}
@@ -765,7 +760,7 @@ func TestAVisitorDoesNotGetTheImageOfAPageMadeHidden(t *testing.T) {
 		t.Helper()
 		h.mu.Lock()
 		defer h.mu.Unlock()
-		old := h.pages[made.Page]
+		old := h.pages[page]
 		var body map[string]any
 		if err := json.Unmarshal(old.body, &body); err != nil {
 			t.Fatal(err)
@@ -775,7 +770,7 @@ func TestAVisitorDoesNotGetTheImageOfAPageMadeHidden(t *testing.T) {
 			body["hidden"] = true
 		}
 		next, _ := json.Marshal(body)
-		h.applyWrites(&writePlan{pages: []rowPut{{id: made.Page, body: next, version: old.version + 1}}, quiet: true}, engine.Output{}, Perform{}, "", "")
+		h.applyWrites(&writePlan{pages: []rowPut{{id: page, body: next, version: old.version + 1}}, quiet: true}, engine.Output{}, Perform{}, "", "")
 	}
 	sees("before hiding", true)
 	write(true)
