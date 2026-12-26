@@ -563,7 +563,7 @@ test("行の下の端をドラッグしている間に Escape を押すと、行
 }) => {
   await openFirstBook(page)
   const list = await addList(page, "高さの取り消し")
-  await addRow(page, list, "一")
+  await addRow(page, list, "一", "本文")
   const row = list.getByRole("listitem").first()
   const height = async () => (await row.boundingBox())!.height
   const start = await height()
