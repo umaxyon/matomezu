@@ -35,7 +35,7 @@ export function TagSettings({
       region={kit.name("project-settings-tag-rows")}
       notes={repeated.size > 0 ? [t("The names repeat")] : []}
       addLabel={t("Add a tag")}
-      onAdd={() => setSelected(add({ color: "muted", enabled: true, prompt: "" }))}
+      onAdd={() => setSelected(add())}
       promptTitle={t("Tag prompt")}
       prompt={chosen?.prompt}
       onPromptChange={prompt => chosen && change(chosen.key, { prompt })}
