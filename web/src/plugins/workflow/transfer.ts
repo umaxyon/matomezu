@@ -19,6 +19,7 @@ import {
   SOURCE,
   sceneGit,
   WORKFLOW,
+  withoutGit,
 } from "./settings"
 
 const VERSION = 1
@@ -207,11 +208,11 @@ export const COPY = kit.defineAction({
     if ((from === undefined) === (given === undefined)) return { declined: "give from or settings, not both" }
     if ([from ?? project, project].some(id => (ctx.record?.(PROJECT, id) ?? NO_RECORD) === NO_RECORD))
       return { declined: "the project is gone" }
-    const { source: _, ...settings }: Settings =
+    const settings: Settings =
       from === undefined
         ? { ...empty(project), ...given }
         : (WORKFLOW.record.safeParse(ctx.record?.(WORKFLOW.id, from)).data ?? empty(from))
-    const record: Settings = { ...settings, id: project, git: "none" }
+    const record: Settings = { ...withoutGit(settings), id: project }
     return { next: library, others: [{ subject: WORKFLOW.id, id: project, record }], result: {} }
   },
 })

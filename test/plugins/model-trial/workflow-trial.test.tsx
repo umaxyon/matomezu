@@ -6,9 +6,10 @@ import { WORKFLOW_RESULT, type WorkflowResult } from "../../../web/src/plugins/m
 import { TRIAL, type Trial } from "../../../web/src/plugins/model-trial/trial"
 import type { Candidate } from "../../../web/src/plugins/model-trial/venue"
 import { WORKFLOW_TRIAL_DIALOG } from "../../../web/src/plugins/model-trial/workflow-dialog"
-import { draftOf, TRIED_SCENES, triedIn } from "../../../web/src/plugins/model-trial/workflow-part"
+import { draftOf, TRIED_SCENES } from "../../../web/src/plugins/model-trial/workflow-part"
 import { lastConditionsOf, workflowRowsOf } from "../../../web/src/plugins/model-trial/workflow-rows"
 import { renderScreen } from "../../screen"
+import { triedIn } from "./tried"
 
 afterEach(cleanup)
 

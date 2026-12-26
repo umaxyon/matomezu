@@ -41,8 +41,8 @@ import {
 } from "./request"
 import { mailPropsOf, REQUEST_MAIL } from "./request-mail"
 import { recordsOf, WORKFLOW_RESULT, withWorkflowRun } from "./results"
-import { PROJECT, WORKFLOW } from "./trial"
-import { TriedWorkflowSchema, triedIn } from "./workflow-part"
+import { PROJECT } from "./trial"
+import { TriedWorkflowSchema, WORKFLOW, workflowIn } from "./workflow-part"
 
 const CARRIED_MAX = 48_000 // 運ぶ物の大きさの上限（JSON の UTF-8 のバイト数。封筒の上限 64KB に収める）
 const ARRIVED_MAX = 10 // 1 度に持つ、届いた試験の数
@@ -213,15 +213,6 @@ export const TRIAL_REQUEST_UNDELIVERED = kit.defineAction({
   },
 })
 
-const SettingsSchema = z.looseObject({ prompts: z.array(z.looseObject({ git: z.string().optional() })) })
-// 運ぶ設定: 写した先は Git を使わないので、ほかの Git の選択の文は除く
-function settingsToCarry(record: unknown): Record<string, unknown> {
-  const read = SettingsSchema.safeParse(record).data
-  if (!read) return { git: "none", off: [], prompts: [] }
-  const { id: _, source: __, ...settings } = read
-  return { ...settings, git: "none", prompts: read.prompts.filter(p => p.git === undefined || p.git === "none") }
-}
-
 export const TRIAL_REQUEST_SEND = kit.defineAction({
   id: "trial-request-send",
   title: "Start a trial on a paired host",
@@ -247,12 +238,10 @@ export const TRIAL_REQUEST_SEND = kit.defineAction({
     if (workflow?.project !== now.project) return { declined: "give the workflow of the request" }
     let carried: Carried | undefined
     if (workflow) {
-      const record = ctx.record?.(WORKFLOW, workflow.project)
-      carried = {
-        version: CARRIED_VERSION,
-        tried: { ...workflow, ...triedIn(record) },
-        settings: settingsToCarry(record),
-      }
+      const read = workflowIn(ctx.catalog, ctx.record?.(WORKFLOW, workflow.project))
+      if (!read) return { declined: "the workflow of the project cannot be read" }
+      const { settings, ...tried } = read
+      carried = { version: CARRIED_VERSION, tried: { ...workflow, ...tried }, settings }
     }
     const args = {
       request: now.id,
