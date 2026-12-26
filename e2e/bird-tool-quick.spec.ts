@@ -95,6 +95,7 @@ test("管理者経由で文言を含めて上限を超えると書きかけが�
   await pasteNoteImage(stand)
   await expect(assign).toBeDisabled()
   await expect(text).toHaveValue(`${limit}い`)
+  await expect(stand.getByText(`${label}：伝言が長すぎます`)).toBeVisible()
   await text.fill(limit)
   await expect(assign).toBeEnabled()
   await expect(stand.getByRole("button", { name: "レーンを移してください" })).toBeDisabled()
