@@ -56,6 +56,15 @@ func (c *modelCmd) Run() error {
 	return nil
 }
 
+// stdinHookBytes は、標準入力に来たフックの入力（端末なら読まない）
+func stdinHookBytes() []byte {
+	if st, err := os.Stdin.Stat(); err != nil || st.Mode()&os.ModeCharDevice != 0 {
+		return nil
+	}
+	b, _ := io.ReadAll(io.LimitReader(os.Stdin, 16<<20))
+	return b
+}
+
 // stdinHook は、標準入力に来たフックの JSON（端末なら読まない）
 func stdinHook() hookInput {
 	if in, err := os.Stdin.Stat(); err == nil && in.Mode()&os.ModeCharDevice == 0 {
