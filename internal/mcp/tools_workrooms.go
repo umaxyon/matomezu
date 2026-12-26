@@ -101,7 +101,8 @@ func join(c *conn, args map[string]any) (string, bool) {
 	sessionName, _ := args["sessionName"].(string)
 	body := map[string]any{"ai": c.ai, "model": model, "env": c.joining.Env, "sessionName": sessionName, "link": link}
 	if c.joining.AdeWorkspace != nil {
-		if workspace := c.joining.AdeWorkspace(); workspace != "" {
+		// AI も利用者も書かない名前なので、長くても参加が断られないように切る
+		if workspace := cutRunes(strings.TrimSpace(c.joining.AdeWorkspace()), aiwire.AdeWorkspaceMax); workspace != "" {
 			body["adeWorkspace"] = workspace
 		}
 	}

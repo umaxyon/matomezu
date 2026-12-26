@@ -3,7 +3,7 @@ import { z } from "zod"
 import type { MessageKey } from "../../../core/i18n/i18n"
 import { kit } from "../kit"
 
-// ADE のワークスペースの名前の、いちばん多い文字の数。常駐（internal/server/join.go）も、参加の頼みをこの数で断る
+// ADE のワークスペースの名前の、いちばん多い文字の数。常駐も参加の頼みをこの数で断り、MCP はこの数に切って添える（internal/aiwire の AdeWorkspaceMax）
 export const ADE_WORKSPACE_MAX = 120
 // ADE のワークスペースの名前（MCP が ADE に訊いて添えた物）
 export const ADE_WORKSPACE = z
