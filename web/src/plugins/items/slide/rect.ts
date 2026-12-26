@@ -236,6 +236,15 @@ export const spanOf = (a: Point, b: Point): Rect => ({
   h: Math.abs(a.y - b.y),
 })
 
+// 紙の上の点 points を、四角 rect の中心のまわりに rotation 度回す
+export function turnedAround(rect: Rect, rotation: number, points: readonly Point[]): Point[] {
+  const c = centerOf(rect)
+  return points.map(p => {
+    const t = turn({ x: p.x - c.x, y: p.y - c.y }, rotation)
+    return { x: c.x + t.x, y: c.y + t.y }
+  })
+}
+
 // 線の点（枠の中の割合）を、紙の上の点にする（角度をかけたあと）
 export function pointsOnPaper(rect: Rect, rotation: number, points: readonly Point[]): Point[] {
   const c = centerOf(rect)
