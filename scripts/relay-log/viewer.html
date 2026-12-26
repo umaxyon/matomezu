@@ -102,7 +102,7 @@ function summary(e) {
 function fillRequest(box, r) {
   box.replaceChildren()
   if (!r) {
-    box.append(el("div", { className: "muted", textContent: "中身は --full で記録したときだけ見える" }))
+    box.append(el("div", { className: "muted", textContent: "本文が無い（--no-body で記録した物には残らない）" }))
     return
   }
   const hidden = new Set(r.hidden)

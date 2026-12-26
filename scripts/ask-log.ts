@@ -5,10 +5,10 @@
 // 置き場は、main のチェックアウトの .claude/settings.local.json の autoMemoryDirectory の下の ask-log/<マシン名>.jsonl。
 //   マシンごとにファイルを分け、記憶フォルダの同期でぶつからないようにする。autoMemoryDirectory が無ければ main のチェックアウトの tmp/
 // フックは失敗しても何も出さずに終える（質問の流れを止めない）
-import { execFileSync } from "node:child_process"
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs"
 import { homedir, hostname } from "node:os"
 import { dirname, join } from "node:path"
+import { commonDir } from "./git-main"
 
 const RECOMMENDED = "(Recommended)"
 
@@ -65,11 +65,7 @@ export function recordsOf(result: Result, toolUseId: string, at: string, cwd: st
 }
 
 function logPath(cwd: string): string {
-  const common = execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], {
-    cwd,
-    encoding: "utf8",
-  }).trim()
-  const main = dirname(common)
+  const main = dirname(commonDir(cwd))
   let dir = join(main, "tmp")
   try {
     const memory = JSON.parse(readFileSync(join(main, ".claude", "settings.local.json"), "utf8")).autoMemoryDirectory
