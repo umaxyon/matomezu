@@ -38,7 +38,7 @@ func TestHookMessages(t *testing.T) {
 	}
 }
 
-// 旧版のフックは refreshModes を送らず refreshable だけでクリアを申告する。
+// refreshModes を送らないフックからも、refreshable だけでクリアの申告を受け取れる。
 func TestTalkedFromOlderHook(t *testing.T) {
 	var req TalkedRequest
 	if err := json.Unmarshal([]byte(`{"sessionId":"s","host":"h","refreshable":true,"joinedMax":90}`), &req); err != nil {
