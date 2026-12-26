@@ -891,7 +891,6 @@ test("matomezu/ui が出す名前", () => {
     "inStandLayer",
     "inTextAssist",
     "inlineClass",
-    "isArchiveTooLarge",
     "isEditable",
     "joinRefs",
     "layerOf",

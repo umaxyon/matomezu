@@ -476,6 +476,12 @@ func (s hubSource) Record(subject, id string) (json.RawMessage, bool) {
 	return r.Body, true
 }
 
+// HasRecord は、種類 subject の id のレコードが在るか（h.mu を持って呼ばれる）
+func (s hubSource) HasRecord(subject, id string) bool {
+	_, ok := s.h.recordTables[subject][id]
+	return ok
+}
+
 // HasAsset は、アセット id がこのホストに在るか（引けなかったときは在るとする。確かめられない書き込みを止めない）
 func (s hubSource) HasAsset(id string) bool {
 	has, err := s.h.store.HasAsset(id)

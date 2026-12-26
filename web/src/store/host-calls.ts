@@ -72,9 +72,10 @@ export function hostCallsOf(
     developerLog: async (epoch, after) => await need(options.developerLogHost, "E464").read(epoch, after),
     clearDeveloperLog: async () => await need(options.developerLogHost, "E464").clear(),
     watchDeveloperLog: told => need(options.developerLogHost, "E464").watch(told),
-    exportArchive: async (subject, id) => await need(options.archiveHost, "E445").export(subject, id),
-    previewArchive: async (file, edits) => await need(options.archiveHost, "E445").preview(file, edits),
-    importArchive: async (file, edits, replace) => await need(options.archiveHost, "E445").import(file, edits, replace),
+    exportArchive: async (subject, id, watch) => await need(options.archiveHost, "E445").export(subject, id, watch),
+    previewArchive: async (file, edits, watch) => await need(options.archiveHost, "E445").preview(file, edits, watch),
+    importArchive: async (file, edits, replace, watch) =>
+      await need(options.archiveHost, "E445").import(file, edits, replace, watch),
     reloadWindow: () => options.reloadWindow?.(),
   }
 }

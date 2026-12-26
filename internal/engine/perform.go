@@ -342,6 +342,8 @@ func (e *Engine) Perform(in Input) (out Output, err error) { return e.PerformWit
 // 読む物を関数で宣言したアクションと、レコードが指す先・同じ種類のほかのレコードを引くのに使う（アノテーションの口は、消えたワークルームを送り先に持つ物を消すのに使う）
 type Source interface {
 	Record(subject, id string) (json.RawMessage, bool)
+	// HasRecord は、種類 subject の id のレコードが在るか（中身を引かずに答える）
+	HasRecord(subject, id string) bool
 	// Page は、書庫のページ id の本文（無ければ false）。形が描くのに使うほかのページ（drawsFrom）を引くのに使う
 	Page(id string) (json.RawMessage, bool)
 	Find(subject string, where json.RawMessage, keysOnly bool) map[string]SourceFound

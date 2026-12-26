@@ -1000,7 +1000,6 @@
 - `inlineClass`
 - `inStandLayer`
 - `inTextAssist`
-- `isArchiveTooLarge`
 - `isEditable`
 - `joinRefs`
 - `KEEP_ALL`
@@ -1407,6 +1406,8 @@
 - `AnnotationActionId`
 - `ArchivePreview`
 - `ArchivePreviewAnswer`
+- `ArchiveProgress`
+- `ArchiveWatch`
 - `AskedPlace`
 - `AskedRef`
 - `Bookmark`

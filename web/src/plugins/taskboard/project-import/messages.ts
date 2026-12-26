@@ -14,7 +14,6 @@ export const PROJECT_IMPORT_MESSAGES = defineMessages({
   "Stories {count}": { en: "Stories {count}", ja: "ストーリー {count}" },
   "Books {count}": { en: "Books {count}", ja: "ブック {count}" },
   "Images {count}": { en: "Images {count}", ja: "画像 {count}" },
-  "Reading the file…": { en: "Reading the file…", ja: "ファイルを読んでいます…" },
   "Assignees of workrooms not on this matomezu are taken off. Who made each ticket stays.": {
     en: "Assignees of workrooms not on this matomezu are taken off. Who made each ticket stays.",
     ja: "この matomezu に無いワークルームの担当は外れます。起票した者の名前はそのまま",
@@ -48,7 +47,6 @@ export const PROJECT_IMPORT_MESSAGES = defineMessages({
     en: "This is not a project archive",
     ja: "プロジェクトアーカイブのファイルではありません",
   },
-  "The file is too large": { en: "The file is too large", ja: "ファイルが大きすぎます" },
   "A newer matomezu exported this file. Update matomezu.": {
     en: "A newer matomezu exported this file. Update matomezu.",
     ja: "新しい版の matomezu で書き出したファイルです。matomezu を新しくしてください",
