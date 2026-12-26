@@ -557,3 +557,27 @@ test("リストの行をドラッグしている間に Escape を押すと、写
   await page.mouse.up()
   await expect(rows).toHaveText(["三", "一", "二"])
 })
+
+test("行の下の端をドラッグしている間に Escape を押すと、行の高さが元に戻り、そのまま動かして離しても変わらない", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  const list = await addList(page, "高さの取り消し")
+  await addRow(page, list, "一")
+  const row = list.getByRole("listitem").first()
+  const height = async () => (await row.boundingBox())!.height
+  const start = await height()
+  const step = 36 * (await zoomOf(page))
+  const grip = (await row.locator('[data-grip="row"]').boundingBox())!
+  const at = { x: grip.x + 30, y: grip.y + grip.height / 2 }
+  await page.mouse.move(at.x, at.y)
+  await page.mouse.down()
+  await page.mouse.move(at.x, at.y + step, { steps: 4 })
+  await expect.poll(height).toBeCloseTo(start + step, 0)
+  await page.keyboard.press("Escape")
+  await expect.poll(height).toBe(start)
+  await page.mouse.move(at.x, at.y + step + 4, { steps: 4 })
+  await page.mouse.up()
+  await afterFrames(page)
+  expect(await height()).toBe(start)
+})
