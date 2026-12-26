@@ -13,8 +13,10 @@ import {
   type Anchor,
   type Anchors,
   type Annotation,
+  anchorIds,
   anchorsOf,
   type BirdRange,
+  isIdAnchor,
   isSpanAnchor,
   NO_ANCHORS,
   textField,
@@ -348,7 +350,7 @@ const actionOnOf = (on: { page: string } | RecordOn | BookOn): ActionOn =>
   isRecordOn(on) ? { subject: on.subject, record: on.record } : on
 
 // 近くのスタンドで書いている伝言（スクリーンごとに 1 つ。ブックのデータには入れない）: 付く所 on と、何を開いているか note。
-// 新しく書く伝言（note が NEW_NOTE）は、付ける先 anchors（スタンドは最後の物のそばに出す）・選んだ送り先 workroom（まだ選んでいなければ NO_RECIPIENT）・書いている文 text・
+// 新しく書く伝言（note が NEW_NOTE）は、付ける先 anchors（スタンドは最後の物のそばに出す。消えていれば、見えている所の右上に出す）・選んだ送り先 workroom（まだ選んでいなければ NO_RECIPIENT）・書いている文 text・
 // 添えた画像 images（無ければ無し）・読んだら消すか removeOnRead（開いたときはいつもオン）と、
 // スパンを選んだときのそのフィールドの字 texts（フィールド → 字。書いている間に字が変われば、スパンをその字から今の字へ写す。newNoteAnchors）を持ち、
 // 付けた伝言は、書き直している文 text と画像の並び images（直していなければ無い）だけを持つ。開いたページを離れても持ち続け、戻ると同じスタンドを出す
@@ -513,9 +515,24 @@ function newScreenStand(ctx: ScreenCommandContext, arg: ScreenAnchors): NoteStan
   }
 }
 
+// 同じページ page で選び直したときに、書いていた伝言 before から引き継ぐ物: 送り先・タブ・読んだら消すかと、利用者が書いた文と画像
+// （手を付けていない引用は書いた文に数えない。書いた文があれば、新しく囲んだ字の引用より優先する）。引き継ぐ伝言でなければ空
+function carriedOver(before: NoteStandState | typeof NO_STATE, page: string): Partial<NewNoteState> {
+  if (before === NO_STATE || !isNewNote(before) || before.request) return {}
+  if (!("page" in before.on) || before.on.page !== page) return {}
+  const { workroom, tab, removeOnRead, text, images } = before
+  return {
+    workroom,
+    removeOnRead,
+    ...(tab ? { tab } : {}),
+    ...(text.trim() === "" || text === before.quote ? {} : { text }),
+    ...(images ? { images } : {}),
+  }
+}
+
 // 伝言のコマンド: 結び付く物（押した物・選んだ字のスパン・四角で囲んだ物の並び）の最後の 1 つのそばに、AI に伝えるスタンドを出す（伝言を書くか、マークで示す）。
 // 鳥ツールのレイヤーが呼ぶ。ワークルームが無ければ押せない（認可ステップ recipient-present）。
-// レコードを名指した物（RecordAnchors）なら、伝言はそのレコードに付き、物の無い所を囲んだ画面（ScreenAnchors）なら、その画面の画面レコードに付く。四角で囲んだ字を添えれば（quote）、伝言の本文はその引用から書き始める。ステージでない所（道具を使うスクリーン）では、レコードを名指した物にだけ付ける
+// レコードを名指した物（RecordAnchors）なら、伝言はそのレコードに付き、物の無い所を囲んだ画面（ScreenAnchors）なら、その画面の画面レコードに付く。四角で囲んだ字を添えれば（quote）、伝言の本文はその引用から書き始める（同じページで書いていた文があれば、その文を引き継ぐ）。ステージでない所（道具を使うスクリーン）では、レコードを名指した物にだけ付ける
 export const TELL_AI = kit.defineCommand(
   {
     id: "tell-ai",
@@ -556,6 +573,7 @@ export const TELL_AI = kit.defineCommand(
         text: quoted?.quote ?? "",
         ...(quoted?.quote ? { quote: quoted.quote } : {}),
         removeOnRead: true,
+        ...carriedOver(ctx.pluginState(NOTE_STAND), page),
       }))
     },
     when: hasOpenedPage,
@@ -609,12 +627,20 @@ export const NOTE_OPEN = kit.defineCommand(
   },
 )
 
-// 新しく書く伝言 stand の付ける先を、ページ page の今の字の位置にした物（選んだときから字が変わっていればスパンを写す。選んだ字が無くなっているか、ページが無ければ GONE）
+// 新しく書く伝言 stand の付ける先を、ページ page の今の物にした並び: 選んだときから字が変わっていればスパンを写し、ページから消えた物の id は外す。
+// 選んだ字が消えたか変わっているとき・物が全部消えたとき・スパンなのにページが無いときは GONE（レコードとブックの伝言の id はページの物でないので、そのまま使う）
 export function newNoteAnchors(stand: NewNoteState, page: ItemPage | typeof NO_PAGE): Anchors | typeof GONE {
-  const now = stand.anchors.map(x =>
-    !isSpanAnchor(x) ? x : page === NO_PAGE ? GONE : carrySpan(x, stand.texts[x.field] ?? "", textField(page, x.field)),
-  )
-  return now.includes(GONE) ? GONE : (now as Anchors)
+  const ids = page === NO_PAGE || !("page" in stand.on) ? undefined : anchorIds(page)
+  const now: Anchor[] = []
+  for (const x of stand.anchors) {
+    if (isSpanAnchor(x)) {
+      const span = page === NO_PAGE ? GONE : carrySpan(x, stand.texts[x.field] ?? "", textField(page, x.field))
+      if (span === GONE) return GONE
+      now.push(span)
+    } else if (!isIdAnchor(x) || !ids || ids.has(x)) now.push(x)
+  }
+  const anchors = anchorsOf(now)
+  return anchors === NO_ANCHORS ? GONE : anchors
 }
 
 type NewNoteState = Extract<NoteStandState, { note: typeof NEW_NOTE }>
@@ -635,7 +661,7 @@ export function quickNoteOf(stand: NewNoteState, workroom: string, label: string
 }
 
 // スタンドの伝言 stand で送るときに行うアクションと引数（送れなければ null）。note は付けた伝言（新しく書く伝言なら無し）、page は開いたページ（レコードの伝言なら NO_PAGE でよい）。
-// 新しく書く伝言は、文が書けていて、送り先を選んでいて、選んだ字が無くなっていなければ（今の字の位置で）付ける。付けた伝言は、文が書けていて、文か画像が変わったら再送する
+// 新しく書く伝言は、文が書けていて、送り先を選んでいて、付ける物が消えていなければ（今の字の位置で）付ける。付けた伝言は、文が書けていて、文か画像が変わったら再送する
 export function noteSendOf(
   stand: NoteStandState,
   note: Annotation | undefined,
