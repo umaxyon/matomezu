@@ -1,7 +1,7 @@
 // 装飾のボックス: スロット rich-bar に置いたボタン（base は太字と、文字の色の丸・色なし）と、入力補助パネルを開くボタンを並べる。
 // ボタンは、入力Form target（RichInput）の選んだ範囲に装飾を付ける（もう付いていれば外す。範囲が無ければ、次に書く字に付ける。edit.ts）。
 // 押しても入力Form から焦点を外さない（その場の編集は焦点が外れると終わるため）。色の丸は効いている色（ステージが開いているページのテーマの色と、利用者の上書き）。
-// plate が false なら板を描かずボタンだけを並べる（ほかのバーの中に入れるとき）
+// plate が false なら板を描かずボタンだけを並べる（ほかのバーの中に入れるとき）。disabled なら、プラグインが足した物も含めてボタンを押せなくし、薄く描く
 import { type CSSProperties, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useMessages } from "../../../ui/i18n"
 import { defineWidget } from "../../../ui/layout"
@@ -28,11 +28,13 @@ export function RichBar({
   className,
   style,
   plate = true,
+  disabled = false,
 }: {
   target: RefObject<RichInputHandle | null>
   className?: string
   style?: CSSProperties
   plate?: boolean
+  disabled?: boolean
 }) {
   const t = useMessages(kit)
   // 補助を開け閉めする入力Form のキー（入力Form が描かれてから読む）
@@ -63,8 +65,10 @@ export function RichBar({
       onPointerDown={keep}
       onMouseDown={keep}
     >
-      <Slot name={RICH_BAR} props={{ decorate: d => target.current?.decorate(d) }} />
-      {fieldKey === null ? null : <TextAssistButtons fieldKey={fieldKey} lead={<span className={styles.gap} />} />}
+      <fieldset disabled={disabled} className={styles.buttons}>
+        <Slot name={RICH_BAR} props={{ decorate: d => target.current?.decorate(d) }} />
+        {fieldKey === null ? null : <TextAssistButtons fieldKey={fieldKey} lead={<span className={styles.gap} />} />}
+      </fieldset>
     </BarPlate>
   )
 }
