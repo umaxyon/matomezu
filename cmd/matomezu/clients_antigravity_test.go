@@ -611,3 +611,27 @@ func TestAgyRefreshRunnerFailureAcksAndLogs(t *testing.T) {
 		t.Fatalf("log = %q err=%v", raw, err)
 	}
 }
+
+// 大きな入力でも、末尾の会話 ID まで読む。
+func TestStdinAgyInputLarge(t *testing.T) {
+	t.Setenv(agyHookInputEnv, "")
+	t.Setenv(reexecEnv, "1")
+	t.Setenv(home.EnvHome, t.TempDir())
+	f, err := os.CreateTemp(t.TempDir(), "hook")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if _, err := f.WriteString(`{"lastUserInput":"` + strings.Repeat("a", 1<<20) + `","conversationId":"large"}`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Seek(0, 0); err != nil {
+		t.Fatal(err)
+	}
+	old := os.Stdin
+	os.Stdin = f
+	defer func() { os.Stdin = old }()
+	if in := stdinAgyInput(); in.ConversationID != "large" || len(in.LastUserInput) != 1<<20 {
+		t.Fatalf("id=%q input length=%d", in.ConversationID, len(in.LastUserInput))
+	}
+}
