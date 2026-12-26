@@ -6,14 +6,15 @@ import { frameAround, gapOf, NO_FRAME, NO_SIZE, placedSize } from "../../base"
 import type { BoxShape } from "./box"
 import { headHeight, placedWidth } from "./size"
 
-// ページ page の箱 box を、ブロックの並び blocks にして大きさを合わせた形（box はブロックを変える前の、ページにある形）
+// ページ page の箱 box を、ブロックの並び blocks と項目 props（無ければ箱のまま）にして大きさを合わせた形（box は変える前の、ページにある形。字は props で測る）
 export function fitBlocks(
   catalog: CoreCatalog,
   page: ItemPage,
   box: PlacedShape & BoxShape,
   blocks: NonNullable<BoxShape["blocks"]>,
+  props: BoxShape["props"] = box.props,
 ): PlacedShape {
-  const next = { ...box, blocks } as PlacedShape & BoxShape
+  const next = { ...box, blocks, props } as PlacedShape & BoxShape
   const size = placedSize(catalog, box)
   const frame = frameAround(catalog, page, box.id)
   if (size === NO_SIZE || frame === NO_FRAME) return next
@@ -26,7 +27,7 @@ export function fitBlocks(
     if (id === box.id || r.x < x + size.w || r.y >= y + size.h || r.y + r.h <= y) continue
     limit = Math.min(limit, r.x - gap(box.id, id) - x)
   }
-  const w = Math.max(size.w, Math.min(placedWidth(blocks, box.props), limit))
-  const h = Math.max(size.h, headHeight(blocks, w, box.props))
+  const w = Math.max(size.w, Math.min(placedWidth(blocks, props), limit))
+  const h = Math.max(size.h, headHeight(blocks, w, props))
   return { ...next, w, h }
 }
