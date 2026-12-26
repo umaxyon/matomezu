@@ -113,6 +113,7 @@ func newServerOn(t *testing.T, o Options, store storage.Storage) (*httptest.Serv
 	if err != nil {
 		t.Fatal(err)
 	}
+	hub.SetTempDir(t.TempDir())
 	o.Web, o.Token, o.Version, o.Hub = web, "secret", "v1", hub
 	if o.Cookies == nil {
 		o.Cookies = NewScreenCookies(nil, nil)

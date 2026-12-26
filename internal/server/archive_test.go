@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -356,5 +358,65 @@ func TestImportArchiveReplacesAndAddsTheProject(t *testing.T) {
 	}
 	if next := addTicket(); numberOf(next) <= numberOf(kept) {
 		t.Fatalf("the next number %v is not after %v", numberOf(next), numberOf(kept))
+	}
+}
+
+// アーカイブの zip は渡したフォルダに置き、空のフォルダは断る。使い終わると残らない
+func TestArchiveFileUsesTheGivenFolder(t *testing.T) {
+	t.Parallel()
+	if _, _, err := archiveFile(""); err != errNoTempDir {
+		t.Fatalf("empty dir: %v", err)
+	}
+	dir := t.TempDir()
+	f, drop, err := archiveFile(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Dir(f.Name()) != dir {
+		t.Fatalf("file = %s; want in %s", f.Name(), dir)
+	}
+	drop()
+	left, err := os.ReadDir(dir)
+	if err != nil || len(left) != 0 {
+		t.Fatalf("leftover = %v, %v", left, err)
+	}
+}
+
+// エクスポートと下見のあと、一時ファイルのフォルダに zip は残らない
+func TestArchiveLeavesNoTempFile(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	_, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:project-add","args":{"name":"P","prefix":"R","storyPrefix":"Q"}}`)
+	var done struct {
+		OK     bool
+		Result struct{ Project string }
+	}
+	if json.Unmarshal([]byte(got), &done) != nil || !done.OK {
+		t.Fatalf("perform = %s", got)
+	}
+	req, _ := http.NewRequest("GET", s.URL+"/api/archive?subject=@matomezu/taskboard:project&id="+done.Result.Project, nil)
+	req.Header.Set("Cookie", testCookie(s.URL))
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, z := archiveAnswer(t, res.Body)
+	res.Body.Close()
+	req, _ = http.NewRequest("POST", s.URL+"/api/archive/preview", bytes.NewReader(z))
+	req.Header.Set("Cookie", testCookie(s.URL))
+	req.Header.Set("Content-Type", octetStream)
+	res, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	archiveAnswer(t, res.Body)
+	res.Body.Close()
+	dir, err := hub.tempRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	left, err := os.ReadDir(dir)
+	if err != nil || len(left) != 0 {
+		t.Fatalf("leftover = %v, %v", left, err)
 	}
 }
