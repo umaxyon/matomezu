@@ -5,7 +5,7 @@ import { useActions, useAllowedOn, useMessages } from "../../../plugin-api/ui"
 import { useOnUnmount, useToastRefused } from "../../base/ui"
 import { kit } from "../kit"
 import styles from "../other-hosts/OtherHosts.module.css"
-import { PAIRED_HOST_RALLY_LIMIT, PAIRED_HOST_RALLY_LIMIT_SET, rallyLimitOf } from "../pairing"
+import { cappedRallyLimitText, PAIRED_HOST_RALLY_LIMIT, PAIRED_HOST_RALLY_LIMIT_SET, rallyLimitOf } from "../pairing"
 
 export function RallyLimitField({ id, value }: { id: string; value: number }) {
   const t = useMessages(kit)
@@ -44,7 +44,7 @@ export function RallyLimitField({ id, value }: { id: string; value: number }) {
               aria-invalid={wrong}
               value={draft ?? String(value)}
               onChange={e => {
-                setDraft(Number(e.target.value) > range.max ? String(range.max) : e.target.value)
+                setDraft(cappedRallyLimitText(e.target.value))
                 setWrong(false)
               }}
               onBlur={() => commit(false)}
