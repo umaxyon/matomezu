@@ -441,7 +441,7 @@ export async function integrate(
 
 // integration をこのブランチに取り込み、このブランチの頼みを戻した revert を戻し直す
 function sync(dir: string, branch: string): number {
-  if (git(dir, "status", "--porcelain", "--untracked-files=no") !== "") {
+  if (isDirty(dir)) {
     console.error("未コミットの変更がある")
     return 2
   }

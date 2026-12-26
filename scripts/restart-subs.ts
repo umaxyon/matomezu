@@ -33,7 +33,7 @@ import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { promisify } from "node:util"
 import { serverOf } from "./dev-resident"
-import { commonDir, git, withMainLock } from "./git-main"
+import { commonDir, trackedChanges, withMainLock } from "./git-main"
 import { cwdOf, envOf, procFile, procPids, splitCmdline, statOf } from "./proc"
 import { desktopRooms, discoverSubs, type RebootSub, resumeCommand, terminalRoom, waitForCodex } from "./reboot-subs"
 import {
@@ -204,10 +204,6 @@ function findSub(workroom: string): Sub {
 
 function claudePids(cwd: string): number[] {
   return allClaudePids().filter(pid => cwdOf(pid) === cwd)
-}
-
-function trackedChanges(cwd: string): string {
-  return git(cwd, "status", "--porcelain", "--untracked-files=no")
 }
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
