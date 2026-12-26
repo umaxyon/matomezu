@@ -62,7 +62,7 @@ func TestARefusedBulkSendsNoHostMessage(t *testing.T) {
 func TestHostMessageToAnEmptyWorkroomIsNotSent(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
-	newRoom(t, s.URL, "からす")
+	makeRoom(t, s.URL, "からす")
 	var project string
 	project = projectOf(t, s.URL)
 	if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"x","lane":"Doing","assignees":["からす"]}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
