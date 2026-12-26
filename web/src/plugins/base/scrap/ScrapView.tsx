@@ -22,7 +22,7 @@ import type { ItemPage } from "../../../core/placed"
 import type { Page } from "../../../core/schema/book"
 import { useMessages } from "../../../ui/i18n"
 import type { PresentationViewDef, UiCatalogCheckDef } from "../../../ui/plugin"
-import { PluginViewBoundary } from "../../../ui/plugin-view-boundary"
+import { OnStopped, PluginViewBoundary } from "../../../ui/plugin-view-boundary"
 import { PageScope } from "../../../ui/scope"
 import { useCatalog, useMatomezuState, useUiCatalog } from "../../../ui/store-context"
 import { useActions } from "../../../ui/view-hooks"
@@ -150,7 +150,8 @@ export function ScrapSheet({ page, size, onSize }: { page: Page; size: Size; onS
 
 // ステージの外で、見るだけに描くページ stage の中身: そのブックの見た目で、印刷区画 1 つのビュー（sheet-layers）を描く。
 // 紙のプレゼンテーションなどは、ページの広さ size を 1 つの印刷区画として描く。描く前に測るプレゼンテーション（printMeasure。マークダウンなど）は、見えない所で測ってから、
-// 測った数の印刷区画を紙の大きさで縦に並べる（広さは紙の幅 × 印刷区画の数の高さ。onSize で知らせる）
+// 測った数の印刷区画を紙の大きさで縦に並べる（広さは紙の幅 × 印刷区画の数の高さ。onSize で知らせる）。
+// 測るビューが投げたら、測らないプレゼンテーションと同じに、ページの広さ size を 1 つの印刷区画として描く
 export function DrawnSheet({
   page,
   size,
@@ -163,8 +164,12 @@ export function DrawnSheet({
   children?: ReactNode
 }) {
   const catalog = useCatalog().core
-  const views = useUiCatalog().presentationViews
-  const Measure = views.get(pageType(catalog, page.type).presentation)?.printMeasure
+  const ui = useUiCatalog()
+  const presentation = pageType(catalog, page.type).presentation
+  // 測るビューが投げて止まったページ。印刷プレビューと同じに、測らないページとして描く
+  const [stoppedPage, setStoppedPage] = useState<string | null>(null)
+  const stop = useCallback(() => setStoppedPage(page.id), [page.id])
+  const Measure = stoppedPage === page.id ? undefined : ui.presentationViews.get(presentation)?.printMeasure
   const paper = paperSize(catalog, page as ItemPage)
   const look = usePageLookStyle()
   // 測った結果は、測ったページの物だけ使う（ほかのページに替わったら、測り直すまで描かない。替わる前のページの測った値は、プレゼンテーションが違えば形も違う）
@@ -193,7 +198,17 @@ export function DrawnSheet({
       {Measure && paper && (
         <div className={styles.measure} aria-hidden="true">
           <Printing>
-            <Measure page={page} paper={paper} report={report} />
+            <PluginViewBoundary
+              key={page.id}
+              origin={{
+                plugin: ui.presentationOwners.get(presentation) ?? presentation,
+                kind: kit.name("print-measure"),
+                id: presentation,
+              }}
+              fallback={<OnStopped run={stop} />}
+            >
+              <Measure page={page} paper={paper} report={report} />
+            </PluginViewBoundary>
           </Printing>
         </div>
       )}
