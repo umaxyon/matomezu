@@ -285,6 +285,30 @@ test.describe("画像のファイルを落として置く", () => {
   })
 })
 
+const center = async (l: Locator) => {
+  const b = (await l.boundingBox())!
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+}
+
+test("名前が残らない画像は取り込み画面でも書庫に落としても同じ日時の題になる", async ({ page }) => {
+  await page.goto("/")
+  await openLibraryScreen(page)
+  const home = page.getByRole("list", { name: "書庫 の中身" })
+  const row = home.getByRole("button", { name: "画像", exact: true })
+  await page.clock.setFixedTime(await page.evaluate(() => new Date(2026, 10, 27, 14, 5).getTime()))
+  await row.click({ button: "right" })
+  const picked = page.waitForEvent("filechooser")
+  await page.getByRole("menuitem", { name: "画像を取り込む…" }).click()
+  await (await picked).setFiles([{ name: ".png", mimeType: "image/png", buffer: PNG }])
+  await row.dblclick()
+  const images = page.getByRole("list", { name: "画像 の中身" })
+  const title = "画像 2026-11-27 14:05"
+  await expect(images.getByRole("button")).toHaveText([title])
+  await dropFiles(page, images, await center(images), [{ name: "", type: "image/svg+xml", bytes: SVG }])
+  await page.getByRole("button", { name: "番号を付ける" }).click()
+  await expect(images.getByRole("button")).toHaveText([title, `${title} 2`])
+})
+
 test("書庫の「画像」とその下に落とすとそこに取り込み、名前が重なれば聞く。外に重ねると落とす所を知らせる", async ({
   page,
 }) => {
@@ -292,10 +316,6 @@ test("書庫の「画像」とその下に落とすとそこに取り込み、�
   await openLibraryScreen(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })
   const imagesRow = home.getByRole("button", { name: "画像", exact: true })
-  const center = async (l: Locator) => {
-    const b = (await l.boundingBox())!
-    return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
-  }
 
   // 「画像」の行に重ねると色が付き、落とすとそこに取り込む
   await dropFiles(

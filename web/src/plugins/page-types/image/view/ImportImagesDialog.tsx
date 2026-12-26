@@ -1,15 +1,14 @@
 // 画像を取り込むダイアログ: 開くとすぐに OS のファイルを選ぶ窓を開き（いくつも選べる）、選んだファイルを 1 枚 1 ページで、受けたフォルダに取り込む。
 // 1 枚ずつ、バイト列をホストのアセットの置き場に置いてから（アクションの外）、そのアセットを指す画像のページを base の page-create で作る。
-// 名前はファイル名から拡張子を取った物で、同じ名前の物がフォルダに在れば、1 件ずつ名前が重なったときの確かめを出す（base の useCreatePageAsking）。
+// 名前は落とした画像と同じ付け方で、同じ名前の物がフォルダに在れば、1 件ずつ名前が重なったときの確かめを出す（base の useCreatePageAsking）。
 // 向きは画像の縦横（横長なら横、ほかは縦）。受けない画像は、ファイルごとに訳をトーストに出して飛ばす。選ぶのをやめたら閉じる
 import { useEffect, useRef } from "react"
 import type { MessageKey, NewPageDialogArgs } from "../../../../plugin-api"
-import { type DialogProps, useActions, useMessages } from "../../../../plugin-api/ui"
+import { type DialogProps, useActions, useT } from "../../../../plugin-api/ui"
 import { ASSET_MIME_TYPES } from "../../../base"
 import { useCreatePageAsking, useImportAsset } from "../../../base/ui"
-import { IMAGE } from "../image"
 import { kit } from "../kit"
-import { putRefusal, titleOfFile } from "./from-file"
+import { IMAGE_FROM_FILE } from "./from-file"
 
 // 取り込むファイルの種類
 const ACCEPT = ASSET_MIME_TYPES.join(",")
@@ -17,7 +16,7 @@ const ACCEPT = ASSET_MIME_TYPES.join(",")
 export function ImportImagesDialog({ args, onClose }: DialogProps<NewPageDialogArgs>) {
   const input = useRef<HTMLInputElement>(null)
   const opened = useRef(false)
-  const t = useMessages(kit)
+  const t = useT()
   const put = useImportAsset()
   const { showToast } = useActions()
   const { create, confirm } = useCreatePageAsking(args.folder ?? "")
@@ -48,15 +47,10 @@ export function ImportImagesDialog({ args, onClose }: DialogProps<NewPageDialogA
         continue
       }
       if (!done.ok) {
-        refused(putRefusal(done.reason))
+        refused(IMAGE_FROM_FILE.refusal(done.reason))
         continue
       }
-      await create({
-        type: IMAGE.id,
-        title: titleOfFile(file.name) || t("Image"),
-        orientation: done.width > done.height ? "landscape" : "portrait",
-        fields: { asset: done.asset, width: done.width, height: done.height },
-      })
+      await create({ type: IMAGE_FROM_FILE.type, ...IMAGE_FROM_FILE.page(file.name, done, t) })
     }
     onClose()
   }
