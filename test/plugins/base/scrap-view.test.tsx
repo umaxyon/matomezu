@@ -5,12 +5,16 @@ import { act, cleanup, render } from "@testing-library/react"
 import { pagesOf } from "../../../web/src/core/book"
 import type { PageOf } from "../../../web/src/core/schema/book"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
-import { ScrapView } from "../../../web/src/plugins/base/scrap/ScrapView"
+import { NOT_MEASURED } from "../../../web/src/plugins/base/print-preview/measures-state"
+import type { PrintSheetProps } from "../../../web/src/plugins/base/print-preview/sheet-props"
+import { DrawnSheet, ScrapView } from "../../../web/src/plugins/base/scrap/ScrapView"
+import { MARKDOWN_PRESENTATION } from "../../../web/src/plugins/page-types/markdown/markdown"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
+import { takeStoppedViews } from "../../../web/src/testing"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
 import { blocksOf } from "../../boxes"
-import { type DRAWING, drawingPage, testBook } from "../../lineup"
+import { type DRAWING, drawingPage, MARKDOWN, testBook, testPage } from "../../lineup"
 import { savedRows } from "../../support"
 
 afterEach(cleanup)
@@ -43,9 +47,9 @@ const drawing = (id: string, settings?: PageOf<typeof DRAWING>["settings"]) =>
 const X = drawing("x", { "@matomezu/base:page-theme": "sticky", "@matomezu/line:line-route": "straight" })
 const Y = drawing("y")
 
-function setup(extra: readonly object[] = []) {
+function setup(extra: readonly object[] = [], plugins: typeof BUILTIN_UI = BUILTIN_UI) {
   const instance = createMatomezu({
-    plugins: BUILTIN_UI,
+    plugins,
     controlCenter: BUILTIN_CONTROL_CENTER,
     books: [],
     saved: savedRows([X, Y, ...extra]),
@@ -95,5 +99,48 @@ describe("スクラップの中（ScrapView）", () => {
     )
     // A4 横の紙（1123 × 794）の 1 枚右・2 枚下
     expect(container.innerHTML).toContain(`translate(-${20 + 1123}px, -${30 + 2 * 794}px)`)
+  })
+})
+
+describe("描く前に測るビュー（printMeasure）が投げたページ", () => {
+  // マークダウンのプレゼンテーションの測るビューを投げる物に、印刷区画のビューを、測ったかを書く物に替えたプラグイン（スクラップも測るビューを通るように、scrapView は外す）
+  const Boom = () => {
+    throw new Error("boom")
+  }
+  const Sheet = ({ row, measured }: PrintSheetProps) => (
+    <p data-sheet={row}>{measured === NOT_MEASURED ? "not measured" : "measured"}</p>
+  )
+  const plugins = BUILTIN_UI.map(p => {
+    const view = (p.ui.presentationViews as Record<string, object> | undefined)?.[MARKDOWN_PRESENTATION.id]
+    if (!view) return p
+    const changed = { ...view, scrapView: undefined, printMeasure: Boom, printSheet: Sheet }
+    return { ...p, ui: { ...p.ui, presentationViews: { [MARKDOWN_PRESENTATION.id]: changed } } }
+  }) as unknown as typeof BUILTIN_UI
+  const M = testBook("m", "m", [testPage(MARKDOWN, "pm", { text: "# M" })])
+  const stopped = `matomezu: a plugin's view stopped: @matomezu/markdown @matomezu/base:print-measure ${MARKDOWN_PRESENTATION.id}: boom`
+
+  test("測るビューだけを止め、測らないページとして 1 枚で描く。並ぶほかのスクラップは描いたまま", () => {
+    const { wrap } = setup([M], plugins)
+    const area = { x: 0, y: 0, w: 400, h: 200 }
+    const { container } = render(
+      wrap(
+        <>
+          <ScrapView scrap={{ page: "pm", area, scale: 1 }} />
+          <ScrapView scrap={{ page: "px", area, scale: 1 }} />
+        </>,
+      ),
+    )
+    expect(takeStoppedViews()).toEqual([stopped])
+    expect(container.querySelectorAll('[data-scrap="shown"]')).toHaveLength(2)
+    expect([...container.querySelectorAll("[data-sheet]")].map(e => e.textContent)).toEqual(["not measured"])
+  })
+
+  test("描いた広さは、渡されたページの広さを知らせる", () => {
+    const { wrap } = setup([M], plugins)
+    const told: object[] = []
+    const onSize = (size: object) => told.push(size)
+    render(wrap(<DrawnSheet page={pagesOf(M)[0]!} size={{ w: 300, h: 200 }} onSize={onSize} />))
+    expect(takeStoppedViews()).toEqual([stopped])
+    expect(told).toEqual([{ w: 300, h: 200 }])
   })
 })
