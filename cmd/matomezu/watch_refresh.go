@@ -18,6 +18,7 @@ const (
 	refreshDone      refreshResult = "done"
 	refreshFailed    refreshResult = aiwire.WakeFailed
 	refreshShortened refreshResult = aiwire.RefreshShortened // 会話を要約できず、AI のプログラムが短く切り詰めた
+	refreshOvertaken refreshResult = aiwire.RefreshOvertaken // ほかの文が先に会話に来たので、クリアをやめた
 	refreshUnknown   refreshResult = "unknown"               // 済んだか分からない（常駐に知らせない）
 )
 
@@ -81,7 +82,7 @@ func (r *refreshRunner) runOne(ctx context.Context, s *home.Server, req aiwire.W
 		if req.Mode == aiwire.RefreshCompact {
 			r.compacted(s, req.Session)
 		}
-	case refreshFailed, refreshShortened:
+	case refreshFailed, refreshShortened, refreshOvertaken:
 		r.ack(s, req.Session, req.Mode, string(result))
 	}
 }

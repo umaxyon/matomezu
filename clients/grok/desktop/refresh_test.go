@@ -42,6 +42,7 @@ type fakeDaemon struct {
 	noFlow  http.HandlerFunc // AttachSession の代わりの答え
 	waiting int              // ListQueuedTurns が答える、並んでいるターンの数
 	gone    bool             // 取り下げを頼まれても、もう始まっている
+	stuck   int              // 取り下げの頼みに、はじめに失敗を答える回数
 	undone  []string         // 取り下げを頼まれたターン
 }
 
@@ -90,7 +91,12 @@ func (f *fakeDaemon) serveOn(t *testing.T, listener net.Listener) {
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		f.mu.Lock()
 		f.undone = append(f.undone, body.TurnID)
+		stuck := len(f.undone) <= f.stuck
 		f.mu.Unlock()
+		if stuck {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
 		if f.gone {
 			reply(w, struct{}{})
 			return
@@ -188,6 +194,7 @@ func TestClear(t *testing.T) {
 		gone    bool
 		want    string // 失敗の文にある語（空なら成功）
 		undone  bool   // 送った文を取り下げる
+		stuck   int
 	}{
 		{name: "cleared, without waiting for the end of the turn", streams: [][]string{{clearedMine, startedMine}}},
 		{name: "cleared after the running turn", streams: [][]string{{clearedOther, settledOther, clearedMine, startedMine}}},
@@ -195,13 +202,15 @@ func TestClear(t *testing.T) {
 		{name: "another message waits", waiting: 1, want: ErrOthersMessage.Error()},
 		{name: "another turn starts first", streams: [][]string{{startedOther}}, want: ErrOthersMessage.Error(), undone: true},
 		{name: "another turn starts first, too late to withdraw", streams: [][]string{{startedOther, clearedMine}}, gone: true, undone: true},
-		{name: "the history is not replaced", streams: [][]string{{startedMine, clearedOther}}, want: "without clearing"},
-		{name: "ends without the proof", streams: [][]string{{startedMine, settledMine}}, want: "without clearing"},
+		{name: "another turn starts first, withdrawn at the second try", streams: [][]string{{startedOther, settledOther, clearedMine}}, stuck: 1, want: ErrOthersMessage.Error(), undone: true},
+		{name: "the history is not replaced", streams: [][]string{{startedMine, clearedOther}}, want: ErrNotCleared.Error()},
+		{name: "ends without the proof", streams: [][]string{{startedMine, settledMine}}, want: ErrNotCleared.Error()},
+		{name: "ends before it starts", streams: [][]string{{settledMine}}, want: "before it started", undone: true},
 		{name: "never starts", want: "stopped without starting", undone: true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			f := &fakeDaemon{status: sessionIdle, streams: c.streams, waiting: c.waiting, gone: c.gone}
+			f := &fakeDaemon{status: sessionIdle, streams: c.streams, waiting: c.waiting, gone: c.gone, stuck: c.stuck}
 			err := f.serve(t).Clear(t.Context(), "C", "go on", quickWaits)
 			if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
 				t.Fatalf("err = %v, want %q", err, c.want)

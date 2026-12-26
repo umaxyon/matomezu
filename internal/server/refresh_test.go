@@ -905,6 +905,47 @@ func TestWatchClearInTheSameConversation(t *testing.T) {
 		}
 	}
 
+	// ほかの文が先に来たのでやめたら、何も伝えず、次のターンの終わりに同じ頼みをもう一度渡す
+	call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:refresh-request","args":{}}`, map[string]string{aiwire.ParticipantHeader: a})
+	ready := func() string {
+		call(t, "POST", s.URL+"/"+aiwire.RefreshReadyPath, `{"sessionId":"SA"}`, nil)
+		return next(events, "refresh")
+	}
+	first := ready()
+	if got, _ := call(t, "POST", s.URL+"/"+aiwire.RefreshAckPath, `{"session":"SA","mode":"clear","result":"overtaken"}`, nil); got != "{}" {
+		t.Fatalf("refresh-ack = %s", got)
+	}
+	select {
+	case ev := <-events:
+		t.Fatalf("event before the next turn ends = %+v", ev)
+	case <-time.After(100 * time.Millisecond):
+	}
+	if out := turnEnd("SA"); strings.Contains(out, "could not be cleared") {
+		t.Fatalf("turn end after the clear was overtaken = %s", out)
+	}
+	if again := ready(); again != first {
+		t.Fatalf("asked again = %s, want %s", again, first)
+	}
+	var asked aiwire.WatchRefresh
+	_ = json.Unmarshal([]byte(first), &asked)
+	if err := hub.RefreshStarted("SA", asked.Text); err != nil {
+		t.Fatal(err)
+	}
+
+	for range 2 { // 済んだと見たあとで、空にならなかったと報告されたら、1 度だけ伝える
+		if err := hub.AckWatchRefresh("SA", aiwire.RefreshClear, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if data := next(events, "wake"); !strings.Contains(data, "could not be cleared") {
+		t.Fatalf("wake after the late failure = %s", data)
+	}
+	select {
+	case ev := <-events:
+		t.Fatalf("told the late failure again = %+v", ev)
+	case <-time.After(100 * time.Millisecond):
+	}
+
 	b := joinedWithSession(t, s.URL, "LB", "400", "SB", "すずめ")
 	noticeOf(t, s.URL, b)
 	others, _ := openWatch(t, s.URL, "session=SB&refresh=clear")

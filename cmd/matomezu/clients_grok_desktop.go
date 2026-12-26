@@ -428,7 +428,7 @@ type desktopRefresher struct {
 	ask     map[grokdesktop.Refresh]desktopRefresh
 	runner  *refreshRunner
 	relink  chan struct{} // できないと分かったとき、名乗りを下ろすためにつなぎ直す合図
-	refused sync.Map      // daemon が呼び出しを知らなかったやり方（grokdesktop.Refresh）
+	refused sync.Map      // daemon が呼び出しを知らなかったか、頼んでも効かなかったやり方（grokdesktop.Refresh）
 }
 
 func newDesktopRefresher(can func(context.Context) ([]grokdesktop.Refresh, error), ask map[grokdesktop.Refresh]desktopRefresh) *desktopRefresher {
@@ -483,7 +483,10 @@ func (r *desktopRefresher) do(ctx context.Context, req aiwire.WatchRefresh) refr
 	if errors.Is(err, grokdesktop.ErrShortened) {
 		return refreshShortened
 	}
-	if grokdesktop.Unsupported(err) {
+	if errors.Is(err, grokdesktop.ErrOthersMessage) {
+		return refreshOvertaken
+	}
+	if grokdesktop.Unsupported(err) || errors.Is(err, grokdesktop.ErrNotCleared) {
 		r.refused.Store(how, true)
 		select {
 		case r.relink <- struct{}{}:

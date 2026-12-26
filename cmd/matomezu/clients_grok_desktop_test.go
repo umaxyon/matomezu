@@ -199,7 +199,8 @@ func TestDesktopRefresher(t *testing.T) {
 		{"done", nil, refreshDone, false},
 		{"cut short", grokdesktop.ErrShortened, refreshShortened, false},
 		{"failed", errors.New("no"), refreshFailed, false},
-		{"another message is ahead", grokdesktop.ErrOthersMessage, refreshFailed, false},
+		{"another message is ahead", grokdesktop.ErrOthersMessage, refreshOvertaken, false},
+		{"started without clearing", fmt.Errorf("%w: it ended", grokdesktop.ErrNotCleared), refreshFailed, true},
 		{"unknown conversation", &grokdesktop.DaemonError{Status: 404, Code: "not_found"}, refreshFailed, false},
 		{"unknown call", &grokdesktop.DaemonError{Status: 404}, refreshFailed, true},
 	} {
