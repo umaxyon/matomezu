@@ -1,15 +1,17 @@
-// キャプションと本文のビュー: キャプション（1 行で、収まらなければ … で切る。キャプションも本文も無ければ描かない）、本文が出るなら区切り線と本文を、block.ts の captionBodyLayout のとおりに描く。
+// キャプションと本文のビュー: キャプション（1 行で、収まらなければ … で切る。キャプションも本文も無ければ描かない）、本文が出るなら区切り線と本文を、caption-body.ts の captionBodyLayout のとおりに描く。
 // 寄せはそれぞれの項目（captionAlign・bodyAlign）。本文は本文の列の中に 1 行ずつ、装飾（太字・文字の色）を付けて描く（ブラウザには折り返させない）。
 // grips なら、本文の列の動かせる端（bodySides）につまみを出す。つまみを横にドラッグすると本文の列の幅を描き直し、離したら onBodyWidth に本文の幅を渡す
-// （中いっぱいになれば null。変わっていなければ呼ばない）。区切り線の色は lineColor（CSS の値）
-import { type CSSProperties, type PointerEvent, useRef, useState } from "react"
-import { NO_STAGE } from "../../../core/stage"
-import { useReadStage } from "../../../ui/view-hooks"
-import { toPaperDelta } from "../utils/paper-delta"
+// （中いっぱいになれば FULL_WIDTH。変わっていなければ呼ばない）。区切り線の色は lineColor（CSS の値）
+import type { CSSProperties } from "react"
 import styles from "./CaptionBodyView.module.css"
-import { bodySides, bodyWidthAfter, type CaptionBodyProps, captionBodyLayout, FULL_WIDTH } from "./caption-body"
+import { bodySides, bodyWidthAfter, type CaptionBodyProps, captionBodyLayout } from "./caption-body"
+import { type ColumnSide, FULL_WIDTH } from "./column"
 import { OneLineText } from "./OneLineText"
 import { RichText } from "./RichText"
+import { type ColumnWidth, useColumnDrag } from "./useColumnDrag"
+
+// 本文の列は 1 つだけ
+const BODY = "body"
 
 export function CaptionBodyView({
   props,
@@ -26,48 +28,18 @@ export function CaptionBodyView({
   maxH: number // 塊に使える高さ
   grips: boolean
   lineColor: string
-  onBodyWidth: (width: number | typeof FULL_WIDTH) => void
+  onBodyWidth: (width: ColumnWidth) => void
 }) {
-  // ステージは、つまみを動かしたときに倍率だけを読む（選んだ物が変わっても、本文を描き直さない）
-  const readStage = useReadStage()
-  // 本文の列の端をつかんでいるドラッグ（つかんだ側と、画面の上の始めの x）と、今の本文の幅（動かしていなければ undefined。中いっぱいなら FULL_WIDTH）
-  const grab = useRef<{ pointer: number; side: "left" | "right"; start: number } | null>(null)
-  const [dragged, setDragged] = useState<number | typeof FULL_WIDTH | undefined>(undefined)
+  const { dragged, grip } = useColumnDrag((_id, width) => onBodyWidth(width))
   const shown: CaptionBodyProps =
-    dragged === undefined ? props : { ...props, bodyWidth: dragged === FULL_WIDTH ? undefined : dragged }
+    dragged === null ? props : { ...props, bodyWidth: dragged.width === FULL_WIDTH ? undefined : dragged.width }
   const { body, rule, column } = captionBodyLayout(shown, inner, least, maxH)
   const hasBody = body.length > 0
-  // 本文の幅（中いっぱいなら FULL_WIDTH。本文の幅を消す）
-  const widthAt = (side: "left" | "right", clientX: number, start: number) => {
-    const at = readStage()
-    if (at === NO_STAGE) return FULL_WIDTH
-    return bodyWidthAfter(props, inner, least, side, toPaperDelta(at, { x: clientX - start, y: 0 }).x)
+  const dragColumn = {
+    id: BODY,
+    width: props.bodyWidth,
+    widthAfter: (side: ColumnSide, dx: number) => bodyWidthAfter(props, inner, least, side, dx),
   }
-  const grip = (side: "left" | "right") => ({
-    onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
-      if (e.button !== 0) return
-      e.stopPropagation()
-      e.currentTarget.setPointerCapture(e.pointerId)
-      grab.current = { pointer: e.pointerId, side, start: e.clientX }
-    },
-    onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
-      const g = grab.current
-      if (g?.pointer === e.pointerId) setDragged(widthAt(g.side, e.clientX, g.start))
-    },
-    onPointerUp: (e: PointerEvent<HTMLDivElement>) => {
-      const g = grab.current
-      if (g?.pointer !== e.pointerId) return
-      grab.current = null
-      setDragged(undefined)
-      const next = widthAt(g.side, e.clientX, g.start)
-      if (next !== (props.bodyWidth ?? FULL_WIDTH)) onBodyWidth(next)
-    },
-    onPointerCancel: () => {
-      grab.current = null
-      setDragged(undefined)
-    },
-    onDoubleClick: (e: { stopPropagation(): void }) => e.stopPropagation(),
-  })
   return (
     <div className={styles.block} style={{ "--block-line": lineColor } as CSSProperties} data-text-block>
       {(props.caption !== "" || hasBody) && (
@@ -90,7 +62,7 @@ export function CaptionBodyView({
           ))}
           {grips &&
             bodySides(props).map(side => (
-              <div key={side} className={styles.bodyGrip} data-body-grip={side} {...grip(side)} />
+              <div key={side} className={styles.bodyGrip} data-body-grip={side} {...grip(dragColumn, side)} />
             ))}
         </div>
       )}

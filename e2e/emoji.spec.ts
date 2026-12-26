@@ -40,7 +40,7 @@ test("グラフの項目の名前の絵文字は、透明に残した字の所�
     "花",
     [
       { name: "花", type: "text" },
-      { name: "数", type: "number" },
+      { name: "花🌸数", type: "number" },
     ],
     [
       ["桜 🌸", 3],
@@ -52,6 +52,8 @@ test("グラフの項目の名前の絵文字は、透明に残した字の所�
   await chart.dblclick()
   const dialog = dataDialog(page)
   await dialog.getByLabel("見た目").selectOption("bar")
+  const label = dialog.locator("label").filter({ hasText: "花🌸数" })
+  await expect(label.getByText("🌸", { exact: true })).toHaveCSS("background-image", /emoji_u1f338\.svg/)
   await dialog.getByRole("button", { name: "確定" }).click()
   const categories = page.getByRole("img", { name: "棒グラフ" }).locator("[data-categories]")
   await expect(categories.locator("text").first()).toHaveText("桜 🌸")

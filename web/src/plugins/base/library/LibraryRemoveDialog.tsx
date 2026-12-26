@@ -9,6 +9,7 @@ import { useCatalog, useReadState } from "../../../ui/store-context"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { EmojiText } from "../text/EmojiText"
 import { ENTRY_REMOVE } from "./entry-remove"
 import { useReadNaming } from "./hooks"
 import { useIrreversibleNote } from "./useIrreversibleNote"
@@ -52,11 +53,10 @@ export function LibraryRemoveDialog({ args, onClose }: DialogProps<{ entry: stri
       }
     >
       <p>
-        {`${shown.title}: ${
-          type === undefined
-            ? t("The page and its contents will be deleted")
-            : t("The {type} and its pages will be deleted", { type })
-        }`}
+        <EmojiText text={shown.title} />:{" "}
+        {type === undefined
+          ? t("The page and its contents will be deleted")
+          : t("The {type} and its pages will be deleted", { type })}
       </p>
       {irreversible && <p>{irreversible}</p>}
     </Dialog>

@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/alecthomas/kong"
@@ -257,6 +258,67 @@ func TestWakingDelivererEndsAfterItsMost(t *testing.T) {
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
 	if !d.enough() || len(lines) != 2 || lines[0] != aiwire.WakeCallText || !strings.Contains(lines[1], "start it again") || strings.Contains(out.String(), "secret") {
 		t.Errorf("%q", lines)
+	}
+}
+
+// 初回の接続が遅れたら一度だけ案内し、つながった後は通常どおりに起こす。
+func TestDesktopWatchWaiting(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var out bytes.Buffer
+		d := &wakingDeliverer{out: &out, most: 2}
+		d.waitForConnection()
+		time.Sleep(30*time.Second - time.Nanosecond)
+		synctest.Wait()
+		d.mu.Lock()
+		early := out.String()
+		d.mu.Unlock()
+		if early != "" {
+			t.Fatal(early)
+		}
+		time.Sleep(time.Nanosecond)
+		synctest.Wait()
+		line := out.String()
+		if !strings.HasPrefix(line, "matomezu:") || strings.Count(line, "\n") != 1 || !strings.Contains(line, grokdesktop.WatchCommand) || !strings.Contains(line, "Command Allowlist") || d.enough() {
+			t.Fatal(line)
+		}
+		time.Sleep(2 * time.Minute)
+		synctest.Wait()
+		if out.String() != line {
+			t.Fatal(out.String())
+		}
+		d.connected(context.Background(), nil)
+		if d.deliver(aiwire.WakeOut{}) != aiwire.WakeWoken || !d.enough() || out.String() != line+aiwire.WakeCallText+" "+watchEndsText+"\n" {
+			t.Fatal(out.String())
+		}
+	})
+}
+
+// 接続が済んだとき、先に知らせを受けたとき、途中で終了したときは案内しない。
+func TestDesktopWatchStopsWaiting(t *testing.T) {
+	for _, event := range []string{"connected", "notice", "closed"} {
+		t.Run(event, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				var out bytes.Buffer
+				d := &wakingDeliverer{out: &out, most: 2}
+				d.waitForConnection()
+				time.Sleep(time.Second)
+				want := ""
+				switch event {
+				case "connected":
+					d.connected(context.Background(), nil)
+				case "notice":
+					d.deliver(aiwire.WakeOut{})
+					want = aiwire.WakeCallText + "\n"
+				case "closed":
+					d.close()
+				}
+				time.Sleep(time.Minute)
+				synctest.Wait()
+				if out.String() != want {
+					t.Fatalf("got %q, want %q", out.String(), want)
+				}
+			})
+		})
 	}
 }
 

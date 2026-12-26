@@ -2,7 +2,7 @@
 // 選ぶと根元・先の点と上下の辺のつまみだけが出て、回すつまみは無い。先の点を動かすと向きが変わり、ダブルクリックで字を書き換える
 import { SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
 import { expect, type Page, test } from "./fixtures"
-import { pickFooterMenuTool } from "./helpers/footer-menu"
+import { footerMenu, pickFooterMenuTool } from "./helpers/footer-menu"
 import { imeCompose } from "./helpers/ime"
 import { items, onPaper, paper } from "./helpers/paper"
 import { openFirstBook } from "./helpers/url"
@@ -191,4 +191,26 @@ test("Shift を押しながら引いて置くと、15 度ずつの向きにそ�
   await expect(items(page)).toHaveCount(0)
   await place(600, 360) // 28 度へ
   expect(await angleOf(page)).toBe(30)
+})
+
+test("斜めに引いて置いた矢印は、ミニマップでも同じ向きに描かれる", async ({ page }) => {
+  await openFirstBook(page)
+  await pickFooterMenuTool(page, "ブロック矢印")
+  const from = await at(page, 300, 100)
+  const to = await at(page, 800, 600)
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(to.x, to.y, { steps: 6 })
+  await page.mouse.up()
+  await expect(items(page)).toHaveCount(1)
+  await footerMenu(page)
+  const arrow = page.locator("[data-minimap=footer-menu] polygon")
+  await expect(arrow).toHaveCount(1)
+  // 絵は紙の座標で描く。45 度に置いた矢印は、横と縦の広がりが同じになる（水平のままなら横に長い）
+  const box = await arrow.evaluate(el => {
+    const { width, height } = (el as SVGPolygonElement).getBBox()
+    return { width, height }
+  })
+  expect(box.width).toBeGreaterThan(450)
+  expect(Math.abs(box.width - box.height)).toBeLessThan(10)
 })

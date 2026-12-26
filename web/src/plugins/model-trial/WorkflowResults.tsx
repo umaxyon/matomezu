@@ -2,6 +2,7 @@
 import { Fragment } from "react"
 import { useMessages, useSettings } from "../../plugin-api/ui"
 import { dateTimeText, numberText } from "../base"
+import { EmojiText } from "../base/ui"
 import { kit } from "./kit"
 import { MarkSign, SceneMarkSign } from "./MarkSign"
 import venueStyles from "./TrialVenue.module.css"
@@ -119,7 +120,7 @@ function RunDetail({ run }: { run: WorkflowRun }) {
         {texts.map(({ title, text }) => (
           <Fragment key={title}>
             <dt>{title}</dt>
-            <dd>{text || t("None")}</dd>
+            <dd>{text ? <EmojiText text={text} /> : t("None")}</dd>
           </Fragment>
         ))}
       </dl>
