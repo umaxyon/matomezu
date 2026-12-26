@@ -1,5 +1,5 @@
 // 検索ダイアログ（ウィジェット search-dialog。根のスロットに置く）: 検索を開いているステージ（カレントのステージを先に）の検索を、画面の上に浮かぶダイアログで見せる。
-// ほかの操作を止めない（ページをスクロールしたり書いたりできる。外を押しても閉じない）。見出しを掴んで動かせ、動かした所は閉じても覚える。
+// ほかの操作を止めない（ページをスクロールしたり書いたりできる。外を押しても閉じない）。見出しを掴んで動かせ（Escape で取り消す）、動かした所は閉じても覚える。
 // 探す字・置き換える字・切り替え（大文字小文字・正規表現・範囲・端で回る）は base のプラグイン状態（state.ts）に書き、
 // 変えたら今の当たりを選び直す（計算は search.ts）。次・前・置換・閉じるはコマンド（index.ts）。入力Formは検索のキーの範囲を名乗る
 
@@ -20,10 +20,10 @@ import { controlClass } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { useRevealHere } from "../stand/reveal-request"
 import { TextField } from "../text/TextField"
-import { DRAG_START } from "../utils/drag"
 import { FLOATING_WINDOW } from "../utils/floating"
 import { stagePageId } from "../utils/opened-page"
 import { useOpenedPages } from "../utils/useOpenedPages"
+import { NO_DRAG_EDGE, NOT_DRAGGING, type PointerDrag, usePointerDrag } from "../utils/usePointerDrag"
 import {
   SEARCH_CLOSE,
   SEARCH_KEY_SCOPE,
@@ -39,6 +39,12 @@ import { useReadSearchHere, useSearchHere } from "./useSearchHere"
 
 // 開いたことの無いときの、窓の右上からの位置
 const FIRST_AT = { right: 24, top: 64 }
+
+// 左上を at に置く。窓の外へ出し切らない（見出しが窓の中に残る。窓を縮めている間も）
+const placedAt = (at: Point) => ({
+  left: `clamp(0px, ${at.x}px, 100vw - 80px)`,
+  top: `clamp(0px, ${at.y}px, 100vh - 32px)`,
+})
 
 export function SearchDialogHost() {
   const stage = useMatomezuState(s => {
@@ -76,6 +82,18 @@ function SearchDialog({ stage }: { stage: string }) {
   const replaceAll = useCommand(SEARCH_REPLACE_ALL.id)
   const find = useRef<HTMLInputElement>(null)
   const replace = useRef<HTMLInputElement>(null)
+  // 見出しのドラッグ。途中の位置はここだけで持ち、離したときに、見えている所を覚える（Escape で取り消すと、覚えた所へ戻る）
+  const box = useRef<HTMLDivElement>(null)
+  const { drag, handlers } = usePointerDrag<"head">(() => {
+    const r = box.current?.getBoundingClientRect()
+    if (r) setAt({ x: r.left, y: r.top })
+  }, NO_DRAG_EDGE)
+  // ドラッグの間の、ダイアログの左上（掴んだ所は見出しの左上から測ってあるので、ダイアログの枠の太さを引く）
+  const dragged = (d: PointerDrag<"head">): Point => ({
+    x: d.x - d.grab.x - (box.current?.clientLeft ?? 0),
+    y: d.y - d.grab.y - (box.current?.clientTop ?? 0),
+  })
+  const shownAt = drag === NOT_DRAGGING ? at : dragged(drag)
   // 開くたびに、開き方の入力Formに焦点を当てて中の字を選ぶ（打つ・切り替えるたびには当てない）
   const openedN = search === NO_STATE ? undefined : search.opened
   const focus = search === NO_STATE ? undefined : search.focus
@@ -129,14 +147,15 @@ function SearchDialog({ stage }: { stage: string }) {
 
   return (
     <div
+      ref={box}
       {...FLOATING_WINDOW}
       role="dialog"
       aria-label={t("Search dialog")}
       className={styles.dialog}
       data-key-scope={SEARCH_KEY_SCOPE.id}
-      style={at !== NO_STATE ? { left: at.x, top: at.y } : { right: FIRST_AT.right, top: FIRST_AT.top }}
+      style={shownAt !== NO_STATE ? placedAt(shownAt) : FIRST_AT}
     >
-      <Head title={t("Search")} closeLabel={t("Close search")} onClose={() => close.run()} onMove={p => setAt(p)} />
+      <Head title={t("Search")} closeLabel={t("Close search")} onClose={() => close.run()} grab={handlers("head")} />
       <div className={styles.row}>
         <label className={styles.label} htmlFor={`${stage}-search-find`}>
           {t("Find")}
@@ -228,46 +247,24 @@ function SearchDialog({ stage }: { stage: string }) {
   )
 }
 
-// 見出しの行: 掴んで DRAG_START より動かすと、ダイアログの左上を動かす（onMove に窓の中の位置を渡す）
+// 見出しの行: 掴む所（grab は usePointerDrag の handlers）。閉じるボタンの上では掴まない
 function Head({
   title,
   closeLabel,
   onClose,
-  onMove,
+  grab,
 }: {
   title: string
   closeLabel: string
   onClose: () => void
-  onMove: (at: Point) => void
+  grab: ReturnType<ReturnType<typeof usePointerDrag>["handlers"]>
 }) {
-  const press = useRef<{ x: number; y: number; dx: number; dy: number; moving: boolean } | null>(null)
-  const down = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || (e.target as Element).closest("button")) return
-    const box = e.currentTarget.parentElement?.getBoundingClientRect()
-    if (!box) return
-    press.current = { x: e.clientX, y: e.clientY, dx: e.clientX - box.left, dy: e.clientY - box.top, moving: false }
-    e.currentTarget.setPointerCapture(e.pointerId)
-  }
-  const move = (e: PointerEvent<HTMLDivElement>) => {
-    const p = press.current
-    if (!p) return
-    if (!p.moving && Math.hypot(e.clientX - p.x, e.clientY - p.y) < DRAG_START) return
-    p.moving = true
-    // 窓の外へ出し切らない（見出しが窓の中に残る）
-    const x = Math.min(Math.max(0, e.clientX - p.dx), window.innerWidth - 80)
-    const y = Math.min(Math.max(0, e.clientY - p.dy), window.innerHeight - 32)
-    onMove({ x, y })
-  }
   return (
     <div
       className={styles.head}
-      onPointerDown={down}
-      onPointerMove={move}
-      onPointerUp={() => {
-        press.current = null
-      }}
-      onPointerCancel={() => {
-        press.current = null
+      {...grab}
+      onPointerDown={(e: PointerEvent<HTMLDivElement>) => {
+        if (!(e.target as Element).closest("button")) grab.onPointerDown(e)
       }}
     >
       <span>{title}</span>
