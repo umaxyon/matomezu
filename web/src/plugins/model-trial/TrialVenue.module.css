@@ -227,8 +227,29 @@
   color: var(--skin-text-muted);
   font-size: 12px;
 }
-.allows {
+.allowsRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
   margin: 12px 0 0;
+}
+.allowsRow > span {
+  flex: 1;
+  color: var(--skin-text-muted);
+  font-size: 12px;
+}
+.onTrial {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border: 1px solid currentcolor;
+  border-radius: 999px;
+  color: var(--skin-accent);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.allows {
+  margin: 0 0 12px;
   padding: 0;
   list-style: none;
 }

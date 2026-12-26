@@ -19,6 +19,8 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 // 部品の古さの直し方（talked の pendingUpdate と、窓に知らせる pendingUpdate の値）
@@ -122,9 +124,7 @@ func (h *Hub) TakeReload(session string) (bool, error) {
 
 // aiReloadDue は、AI のプログラムの部品がターンの終わりに訊く、そのセッションの部品が今読み直すか（{"reload"}。TakeReload）
 func (o Options) aiReloadDue(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		SessionID string `json:"sessionId"`
-	}
+	var req aiwire.SessionRequest
 	if !readJSON(w, r, &req) {
 		return
 	}
@@ -133,7 +133,5 @@ func (o Options) aiReloadDue(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, struct {
-		Reload bool `json:"reload"`
-	}{reload})
+	writeJSON(w, aiwire.ReloadDue{Reload: reload})
 }

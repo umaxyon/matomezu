@@ -161,8 +161,10 @@ export const ES_MODEL_TRIAL = {
   "@matomezu/model-trial:Workflow trial with {name} on {host}":
     "Solicitud de prueba: prueba del flujo de trabajo con {name} en {host}",
   "@matomezu/model-trial:{name} asked for it, and you started it": "{name} lo solicitó y usted la inició",
-  "@matomezu/model-trial:{name} on {host} asked for it, and the user there started it":
-    "{name} en {host} lo solicitó y la persona de ese host la inició",
+  "@matomezu/model-trial:{name} on a paired host asked for it, and the user there started it":
+    "{name} en un host emparejado lo solicitó y la persona de ese host la inició",
+  "@matomezu/model-trial:Hosts allowed: {n}": "Hosts permitidos: {n}",
+  "@matomezu/model-trial:Allowed hosts…": "Hosts permitidos…",
   "@matomezu/model-trial:{name} on {host}": "{name} ({host})",
   "@matomezu/model-trial:Trials from paired hosts": "Pruebas de hosts emparejados",
   "@matomezu/model-trial:Let the user of a paired host start trials of the AIs here":

@@ -230,7 +230,7 @@ func (h grokHooks) prompt(in grokprogram.Input) {
 	}
 	h.run(grokprogram.RunEvent(in), in.SessionID)
 	var out bytes.Buffer
-	talked(&out, h.input(in), h.notes(in.SessionID), formatSplit, h.api("api/ai/talked"))
+	talked(&out, h.input(in), h.notes(in.SessionID), formatSplit, h.api(aiwire.TalkedPath))
 	var split talkedSplit
 	_ = json.Unmarshal(out.Bytes(), &split)
 	h.takeTurn(in.SessionID) // 前のターンの物
@@ -248,7 +248,7 @@ func (h grokHooks) model(in grokprogram.Input) {
 	}
 	agentio.DropHeldTexts(h.held, heldFor)
 	h.run(grokprogram.RunEvent(in), in.SessionID)
-	sendSession(h.input(in), h.api("api/ai/model"))
+	sendSession(h.input(in), h.api(aiwire.ModelPath))
 }
 
 // edit は、ファイルを編集するツールを使う前のフックの答え（ほかの AI が同じ worktree に居ることを伝える文。無ければ nil）
@@ -261,7 +261,7 @@ func (h grokHooks) edit(in grokprogram.Input) []byte {
 	if in.Subagent() {
 		hook.SessionID, hook.AgentID = h.parentOf(in.SessionID), in.SessionID
 	}
-	return grokprogram.Inject(in.HookEventName, worktreeEditNotice(hook, paths, h.api("api/ai/worktree-edit")))
+	return grokprogram.Inject(in.HookEventName, worktreeEditNotice(hook, paths, h.api(aiwire.WorktreeEditPath)))
 }
 
 // parentSuffix は、サブエージェントの会話の、一番上の親の会話を覚えるファイルの名前の終わり
@@ -294,12 +294,12 @@ func (h grokHooks) contextUse(in grokprogram.Input) []byte {
 	h.run(grokprogram.RunEvent(in), in.SessionID)
 	hook := h.input(in)
 	if grokprogram.RunEvent(in) == grokprogram.RunEventCompacted {
-		h.hold(in.SessionID, compacted(in.SessionID, grokprogram.JoinedMax, h.api("api/ai/compacted")))
+		h.hold(in.SessionID, compacted(in.SessionID, grokprogram.JoinedMax, h.api(aiwire.CompactedPath)))
 		// コンパクトのあとの量は、次のモデルの応答まで記録に無い。前の量を残さないよう、読めないと送る
-		sendContextUse(hook, noContextUse, h.api("api/ai/context-use"))
+		sendContextUse(hook, noContextUse, h.api(aiwire.ContextUsePath))
 		return nil
 	}
-	sendContextUse(hook, grokContextUse, h.api("api/ai/context-use"))
+	sendContextUse(hook, grokContextUse, h.api(aiwire.ContextUsePath))
 	if !grokprogram.TakesText(in.HookEventName) {
 		return nil
 	}
@@ -313,11 +313,11 @@ func (h grokHooks) stop(in grokprogram.Input) []byte {
 		return nil
 	}
 	hook := h.input(in)
-	workTitle(hook, h.api("api/ai/work-title"))
-	sendContextUse(hook, grokContextUse, h.api("api/ai/context-use"))
+	workTitle(hook, h.api(aiwire.WorkTitlePath))
+	sendContextUse(hook, grokContextUse, h.api(aiwire.ContextUsePath))
 	keepable := in.KeepableTurnEnd() && !h.pending
 	if keepable && !in.StopHookActive {
-		blockForHandoff(io.Discard, hook, h.api("api/ai/handoff-due"), func(_ io.Writer, reason string) { h.hold(in.SessionID, reason) })
+		blockForHandoff(io.Discard, hook, h.api(aiwire.HandoffDuePath), func(_ io.Writer, reason string) { h.hold(in.SessionID, reason) })
 		if text := h.take(in.SessionID); text != "" {
 			return grokprogram.KeepTurnGoing(text)
 		}
@@ -326,7 +326,7 @@ func (h grokHooks) stop(in grokprogram.Input) []byte {
 	if !keepable || len(h.refresh) == 0 {
 		return nil
 	}
-	switch due := refreshDue(in.SessionID, h.api("api/ai/refresh-due")); due.Mode {
+	switch due := refreshDue(in.SessionID, h.api(aiwire.RefreshDuePath)); due.Mode {
 	case aiwire.RefreshClear:
 		h.clear(in.SessionID, due.Text)
 	case aiwire.RefreshCompact:

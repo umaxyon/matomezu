@@ -22,10 +22,7 @@ func sendSession(hook hookInput, api hookAPI) {
 	if api == nil || hook.SessionID == "" {
 		return
 	}
-	body := map[string]any{"sessionId": hook.SessionID, "model": hook.model(), "host": hook.Host, "hostSpace": hostSpace(hook.Host)}
-	if hook.Effort != nil {
-		body["effort"] = *hook.Effort
-	}
+	body := aiwire.ModelReport{SessionID: hook.SessionID, Model: hook.model(), Host: hook.Host, HostSpace: hostSpace(hook.Host), Effort: hook.Effort}
 	b, _ := json.Marshal(body)
 	_, _ = api(b)
 }
@@ -45,16 +42,16 @@ func sendContextUse(hook hookInput, read contextReader, api hookAPI) {
 	if api == nil || hook.SessionID == "" {
 		return
 	}
-	body := map[string]any{"sessionId": hook.SessionID, "host": hook.Host, "hostSpace": hostSpace(hook.Host)}
+	body := aiwire.ContextReport{SessionID: hook.SessionID, Host: hook.Host, HostSpace: hostSpace(hook.Host)}
 	if hook.ChecksReplies && hook.TranscriptPath != "" {
-		body["checksReplies"] = true
+		body.Checks = true
 	}
 	event := hookEvent(hook.HookEventName)
 	if event != "" {
-		body["event"] = event
+		body.Event = event
 	}
 	if key := toolKey(hook); key != "" && toolEvent(event) {
-		body["tool"] = key
+		body.Tool = key
 	}
 	if hook.AgentID != "" && !toolEvent(event) {
 		return
@@ -65,23 +62,23 @@ func sendContextUse(hook hookInput, read contextReader, api hookAPI) {
 		if use, ok := read(hook); ok {
 			value = use
 		}
-		body["contextUse"] = value
+		body.ContextUse, _ = json.Marshal(value)
 	}
 	if hook.AgentID == "" && hook.Effort != nil && (event == aiwire.EventToolUsed || event == aiwire.EventTurnEnded) {
-		body["effort"] = *hook.Effort
+		body.Effort = hook.Effort
 	}
 	if hook.AgentID != "" && event == aiwire.EventToolUsed {
-		body["subagent"] = true
+		body.Subagent = true
 	}
 	if hook.AgentID == "" && event == aiwire.EventTurnEnded {
 		if len(hook.LastTools) > 0 {
-			body["lastTools"] = hook.LastTools
+			body.LastTools = hook.LastTools
 		}
 		if branch, ok := gitBranchOnly(hook.Cwd); ok {
-			body["branch"] = branch
+			body.Branch = &branch
 		}
 		if w, ok := gitWorktree(hook.Cwd); ok {
-			body["worktree"] = w
+			body.Worktree = &w
 		}
 	}
 	b, _ := json.Marshal(body)

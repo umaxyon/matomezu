@@ -1,6 +1,6 @@
 // マークダウンのページの鳥ツール: プレビューで字を選ぶと、選んだ字のそばに AI に伝えるスタンドが出る。伝言を付けると、原文の字の所（スパン）に付き（AI にはその字も見せる）、吹き出しはその字のそばに出る。
 // 右の長押しで右プレスメニューを出せる（プレビューのミニマップも出す）。鳥ツールの間も、ペインの切り替えのボタンは押せる。
-// 字に書いている間は、AI はそのページを変えられない（編集ロック。選んだ字が消えている間は変えられる）。付いた字は両方のペインで薄く塗り、ソースだけの並べ方では、その字に乗せている間と書く所がその字の中にある間だけ吹き出しを出す
+// 字に書いている間は、AI はそのページを変えられない（編集ロック。選んだ字が消えるか変わると、スタンドが閉じて変えられる）。付いた字は両方のペインで薄く塗り、ソースだけの並べ方では、その字に乗せている間と書く所がその字の中にある間だけ吹き出しを出す
 import type { Page } from "@playwright/test"
 import { testBook, testPage } from "../test/lineup"
 import { expect, joinedAiAuth, test } from "./fixtures"
@@ -151,46 +151,32 @@ async function selectWord(page: Page, word: string) {
   await expect(tellStand(page)).toBeVisible()
 }
 
-for (const [length, text] of [
-  ["短い", "# 予定\n\n明日の話。\n"],
-  ["長い", "# 予定\n\n明日の会議は中止にして、来週また日を決める。資料は共有フォルダに置く。\n"],
+for (const [change, text] of [
+  ["消える", "# 予定\n\n明日の話。\n"],
+  ["1 字変わる", TEXT.replace("午後に移す", "午前に移す")],
 ] as const)
-  test(`書いている間に選んだ字が${length}字に替わると、スタンドは右上に理由を出し、AI はそのページを変えられる。選び直すと文が残り、送れる`, async ({
+  test(`書いている間に選んだ字が${change}と、スタンドは閉じて、AI はそのページを変えられる。別の字を選ぶと、空の文から書く`, async ({
     page,
   }) => {
     const ai = await joinedAiAuth()
     const source = await rewriteWhileWriting(page, text)
     const stand = tellStand(page)
-    await expect(stand.getByRole("status")).toHaveText("選んだ字が消えたか、変わりました鳥ツールで選び直してください")
-    await expect(noteText(stand)).toHaveValue("ここは午前に")
-    await expect(stand.getByRole("button", { name: "伝言", exact: true })).toBeDisabled()
-    await expect(stand.getByRole("button", { name: "示す", exact: true })).toBeDisabled()
+    await expect(stand).toHaveCount(0)
     await expect(source).toBeFocused()
-    const box = (await stand.boundingBox())!
-    const view = page.viewportSize()!
-    expect(view.width - (box.x + box.width)).toBeLessThan(40)
-    await expect.poll(() => page.evaluate(() => CSS.highlights.get("matomezu-span")?.size ?? 0)).toBe(0)
-
-    // ソースを書き終えれば、AI はページを変えられる（スタンドは開いたまま）
     await source.blur()
     const change = { action: "@matomezu/base:page-update", args: { title: "AI の題" }, on: { page: "m1" } }
     await expect.poll(async () => (await aiWrite(page, change, ai)).ok).toBe(true)
-    await expect(stand).toBeVisible()
 
     await selectWord(page, "明日の")
-    await expect(noteText(stand)).toHaveValue("ここは午前に")
-    await expect(stand.getByRole("status")).toHaveCount(0)
-    await stand.getByRole("button", { name: "伝言", exact: true }).click()
-    await expect(stand).toHaveCount(0)
-    await expect(page.getByRole("button", { name: "伝言を開く" })).toHaveText("ここは午前に")
+    await expect(noteText(stand)).toHaveValue("")
   })
 
-test("選んだ字を消してから元に戻すと、スタンドは字のそばに戻り、書いているソースの焦点は残る", async ({ page }) => {
+test("書いている間に別の字を選ぶと、空の文から書く", async ({ page }) => {
   await joinedAiAuth()
-  const source = await rewriteWhileWriting(page, "# 予定\n")
-  await expect(tellStand(page).getByRole("status")).toBeVisible()
-  await source.fill(TEXT)
-  await expect(tellStand(page).getByRole("status")).toHaveCount(0)
-  await expect(tellStand(page).getByRole("button", { name: "伝言", exact: true })).toBeEnabled()
-  await expect(source).toBeFocused()
+  await openFirstBook(page)
+  await expect(page.getByRole("region", { name: "プレビュー" })).toContainText("午後に移す")
+  await selectWord(page, "午後に移す")
+  await noteText(tellStand(page)).fill("ここは午前に")
+  await selectWord(page, "明日の")
+  await expect(noteText(tellStand(page))).toHaveValue("")
 })
