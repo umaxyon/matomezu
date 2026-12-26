@@ -30,6 +30,7 @@ export const ES_WORKROOM_NOTE = {
   "@matomezu/workroom-note:Add a line": "Agregar una línea",
   "@matomezu/workroom-note:Edit line": "Editar línea",
   "@matomezu/workroom-note:Remove line": "Quitar línea",
+  "@matomezu/workroom-note:Text": "Texto",
   "@matomezu/workroom-note:Note": "Nota",
   "@matomezu/workroom-note:Over the limit of the {note} ({limit} characters) by {over}":
     "Se superó por {over} el límite de {note} ({limit} caracteres)",
