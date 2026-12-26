@@ -203,7 +203,7 @@ test("ホストの詳しい所は、届いた指示を 1 行に並べ、収ま�
     "@matomezu/network:paired-host-add",
     {
       hostId: "a1c9".repeat(16),
-      name: "teshimamasanobunoMacBook-Air.local",
+      name: "example-long-nameMacBook-Air.local",
       userName: "mac_uma",
       addr: "192.168.11.20:7240",
     },

@@ -94,26 +94,3 @@
   margin-top: 10px;
   color: var(--theme-accent);
 }
-/* 行を書くダイアログ */
-.field {
-  box-sizing: border-box;
-  width: 100%;
-  font: inherit;
-}
-.row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-}
-.error {
-  margin: 6px 0 0;
-  color: var(--skin-danger);
-  font-size: 0.9em;
-}
-.dialogButtons {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 12px;
-}
