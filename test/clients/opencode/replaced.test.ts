@@ -1,29 +1,15 @@
 import { describe, expect, test } from "bun:test"
-import { type Matomezu, type Processes, type SessionApi, talked } from "../../../clients/opencode/matomezu"
+import { type Matomezu, talked } from "../../../clients/opencode/matomezu"
 import { newReplaced, onArrived, onLeft, replacesOf } from "../../../clients/opencode/replaced"
 import { type Route, watchRoutes } from "../../../clients/opencode/tui"
+import { fakeSession, recordingProcesses } from "./fakes"
 
 // 偽の子プロセス: 呼ばれた引数を残し、何も答えない
 const fakeProcesses = () => {
   const runs: string[][] = []
-  const p: Processes = {
-    run: async (_m, args) => {
-      runs.push(args)
-      return { out: "" }
-    },
-    spawn: () => ({ exitCode: null, signalCode: null, kill() {} }),
-  }
+  const p = recordingProcesses(args => runs.push(args))
   return { p, runs }
 }
-
-// 偽の会話の口: モデルを呼んだ量（tokens.input）を答える
-const fakeSession = (input: number) =>
-  ({
-    hook: async () => {},
-    get: async () => ({ tokens: { input } }),
-    update: async () => {},
-    instructions: { entry: { put: async () => {}, remove: async () => {} } },
-  }) as unknown as SessionApi
 
 const m: Matomezu = { bin: "/x/matomezu" }
 const say = async () => {}

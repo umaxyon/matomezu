@@ -19,21 +19,16 @@ import { entriesIn } from "../../../web/src/plugins/base/utils/entries-in"
 import { isEnabled, isShown } from "../../../web/src/store/commands"
 import { pluginValueOf } from "../../../web/src/store/plugin-state"
 import { newStore, worldRows } from "../../support"
+import { libraryCommands } from "./library-command"
 
 function setup(now: () => string = () => "2026-11-18T01:00:00.000Z") {
   const store = newStore({ now })
   const { state, actions } = store
-  const center = state.getState().window.screens.find(s => s.stages === undefined)?.id as string
-  actions.makeScreenCurrent(center)
+  const { center, run } = libraryCommands(store)
   const perform = actions.perform as (id: string, args: unknown) => { ok: boolean; result?: unknown }
   const folder = (title: string, into: string = HOME_ID) =>
     (perform("@matomezu/base:folder-create", { title, into }).result as { folder: string }).folder
-  const run = (id: string, args?: unknown) =>
-    (actions.command as (at: string, id: string, ...args: unknown[]) => boolean)(
-      center,
-      `@matomezu/base:${id}`,
-      ...(args === undefined ? [] : [args]),
-    )
+
   const at = () => {
     const values = state.getState().pluginValues
     return {

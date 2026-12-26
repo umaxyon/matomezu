@@ -15,6 +15,7 @@ import { NOTHING_SHOWN } from "../../../web/src/plugins/base/library/shown-rows"
 import { LIBRARY_FOLDER, LIBRARY_PICKED } from "../../../web/src/plugins/base/library/state"
 import { isShown } from "../../../web/src/store/commands"
 import { NAMING, newStore, sequence } from "../../support"
+import { libraryCommands } from "./library-command"
 
 function setup() {
   const store = newStore({ now: () => "2026-11-19T01:00:00.000Z" })
@@ -23,14 +24,8 @@ function setup() {
   const added = perform("@matomezu/base:reference-add", { of: { kind: "page", id: "p1" }, index: 1 }, { book: "b2" })
   expect(added.ok).toBe(true)
   const ref = (added.result as { reference: string }).reference
-  const center = state.getState().window.screens.find(s => s.stages === undefined)?.id as string
-  actions.makeScreenCurrent(center)
-  const run = (id: string, args?: unknown) =>
-    (actions.command as (at: string, id: string, ...args: unknown[]) => boolean)(
-      center,
-      `@matomezu/base:${id}`,
-      ...(args === undefined ? [] : [args]),
-    )
+  const { center, run } = libraryCommands(store)
+
   const lineup = (book: string) => state.getState().folders[book]?.lineup.map(r => r.id)
   return { store, state, perform, ref, center, run, lineup }
 }

@@ -1,33 +1,14 @@
 // 鳥ツールで物の無い所を囲むと、囲んだ所を含む画面（ダイアログ・書庫のスクリーンなど）の画面レコードに付ける伝言のスタンドが出て、
 // 付けた伝言の吹き出しは囲んだ所のそばに出る（区画の中身に対する割合で持つので、スクロールすると一緒に動く）
-import { expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { expect, joinedAiAuth, test } from "./fixtures"
+import { drag, pickBird } from "./helpers/bird-tool"
 import { openLibraryScreen } from "./helpers/library"
 import { addList } from "./helpers/list"
 import { noteText, tellStand } from "./helpers/note"
 import { onPaper } from "./helpers/paper"
 import { libraryTree } from "./helpers/scrap"
 import { storedRecords } from "./helpers/stored"
-import { picker, pickTool } from "./helpers/tool-picker"
 import { CONTROL_CENTER_URL, openFirstBook } from "./helpers/url"
-
-// 物の無い所 at で右ボタンを長押しし、右プレスメニューから鳥ツールにする
-async function pickBird(page: Page, at: { x: number; y: number }) {
-  await page.mouse.move(at.x, at.y)
-  await page.mouse.down({ button: "right" })
-  await expect(picker(page)).toBeVisible()
-  await page.mouse.up({ button: "right" })
-  await pickTool(page, "鳥ツール")
-  await expect(picker(page)).toHaveCount(0)
-}
-
-// from から to まで、押したまま動かして囲む
-async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
-  await page.mouse.move(from.x, from.y)
-  await page.mouse.down()
-  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 })
-  await page.mouse.move(to.x, to.y, { steps: 4 })
-  await page.mouse.up()
-}
 
 test("ダイアログの物の無い所を鳥ツールで囲むと、ダイアログの画面レコードに伝言が付き、吹き出しが囲んだ所のそばに出る", async ({
   page,
@@ -43,7 +24,7 @@ test("ダイアログの物の無い所を鳥ツールで囲むと、ダイア�
   await pickBird(page, { x: head.x + head.width + 40, y: head.y + head.height / 2 })
   const content = (await dialog.locator("[data-screen-region]").first().boundingBox())!
   const from = { x: content.x + content.width - 14, y: content.y + 4 }
-  await drag(page, from, { x: from.x + 8, y: from.y + 8 })
+  await drag(page, from, { x: from.x + 8, y: from.y + 8 }, "midpoint")
   await expect(tellStand(page)).toBeVisible()
   await noteText(tellStand(page)).fill("ここの余白")
   await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
@@ -72,7 +53,7 @@ test("ダイアログの物の無い所を囲んで「示す」で付けたマ�
   await pickBird(page, { x: head.x + head.width + 40, y: head.y + head.height / 2 })
   const content = (await dialog.locator("[data-screen-region]").first().boundingBox())!
   const from = { x: content.x + content.width - 14, y: content.y + 4 }
-  await drag(page, from, { x: from.x + 8, y: from.y + 8 })
+  await drag(page, from, { x: from.x + 8, y: from.y + 8 }, "midpoint")
   await tellStand(page).getByRole("button", { name: "示す", exact: true }).click()
   await expect(tellStand(page)).toHaveCount(0)
   const bird = dialog.getByRole("button", { name: "e2eへのマーク", exact: true })
@@ -98,7 +79,7 @@ test("タブのあるダイアログで囲んで付けた伝言の吹き出し�
   // タブの中身の下の空いた所（右上はページをロックするボタン）
   const panel = (await dialog.getByRole("tabpanel").boundingBox())!
   const from = { x: panel.x + panel.width - 30, y: panel.y + panel.height - 16 }
-  await drag(page, from, { x: from.x + 8, y: from.y + 8 })
+  await drag(page, from, { x: from.x + 8, y: from.y + 8 }, "midpoint")
   await noteText(tellStand(page)).fill("タブの中")
   await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
   const bubble = page.getByRole("button", { name: "伝言を開く" })
@@ -120,7 +101,7 @@ test("コントロールセンターの中の書庫の物の無い所を囲む�
   const list = (await page.getByRole("list", { name: "書庫 の中身" }).boundingBox())!
   const empty = { x: list.x + list.width - 30, y: list.y + list.height - 30 }
   await pickBird(page, empty)
-  await drag(page, empty, { x: empty.x + 12, y: empty.y + 12 })
+  await drag(page, empty, { x: empty.x + 12, y: empty.y + 12 }, "midpoint")
   await expect(tellStand(page)).toBeVisible()
   await noteText(tellStand(page)).fill("書庫のここ")
   await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
@@ -146,7 +127,7 @@ test("書庫で囲んで付けた伝言の吹き出しは、ほかのフォル�
   const path = (await page.getByRole("navigation", { name: "場所" }).boundingBox())!
   const empty = { x: path.x + path.width - 30, y: path.y + path.height / 2 - 4 }
   await pickBird(page, empty)
-  await drag(page, empty, { x: empty.x + 8, y: empty.y + 8 })
+  await drag(page, empty, { x: empty.x + 8, y: empty.y + 8 }, "midpoint")
   await noteText(tellStand(page)).fill("書庫のここ")
   await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
   const records = await storedRecords<{ about: { kind: string; id: string } }>(
@@ -180,7 +161,7 @@ test("高さを決めたダイアログの中身を囲んで付けた伝言の�
   await pickBird(page, { x: head.x + head.width + 40, y: head.y + head.height / 2 })
   const content = (await region.boundingBox())!
   const from = { x: content.x + content.width - 30, y: content.y + 60 }
-  await drag(page, from, { x: from.x + 8, y: from.y + 8 })
+  await drag(page, from, { x: from.x + 8, y: from.y + 8 }, "midpoint")
   await expect(tellStand(page)).toBeVisible()
   await noteText(tellStand(page)).fill("スクロールの中")
   await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
@@ -230,7 +211,7 @@ test("高さを決めないダイアログが窓より高く、ダイアログ�
   await pickBird(page, { x: head.x + head.width + 40, y: head.y + head.height / 2 })
   const content = (await dialog.locator("[data-screen-region]").first().boundingBox())!
   const from = { x: content.x + content.width - 14, y: content.y + 4 }
-  await drag(page, from, { x: from.x + 8, y: from.y + 8 })
+  await drag(page, from, { x: from.x + 8, y: from.y + 8 }, "midpoint")
   await expect(tellStand(page)).toBeVisible()
   await noteText(tellStand(page)).fill("高いダイアログ")
   await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
@@ -259,7 +240,7 @@ test("郵便箱を出してから書庫のサンプルを囲むと、伝言は�
   const h = (await heading.boundingBox())!
   const empty = { x: h.x + h.width - 40, y: h.y + 4 }
   await pickBird(page, empty)
-  await drag(page, empty, { x: empty.x + 12, y: empty.y + 8 })
+  await drag(page, empty, { x: empty.x + 12, y: empty.y + 8 }, "midpoint")
   await noteText(tellStand(page)).fill("サンプルのここ")
   await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
   const bubble = page.getByRole("button", { name: "伝言を開く" })
@@ -291,7 +272,7 @@ test("サンプルに付けた伝言の吹き出しは、付けたときのタ�
   const h = (await heading.boundingBox())!
   const empty = { x: h.x + h.width - 40, y: h.y + 4 }
   await pickBird(page, empty)
-  await drag(page, empty, { x: empty.x + 12, y: empty.y + 8 })
+  await drag(page, empty, { x: empty.x + 12, y: empty.y + 8 }, "midpoint")
   await noteText(tellStand(page)).fill("このタイプのここ")
   await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
   await expect(tellStand(page)).toHaveCount(0)

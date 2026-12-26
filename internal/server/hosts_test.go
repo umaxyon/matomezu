@@ -24,19 +24,22 @@ func testHost(t *testing.T, h *Hub, port int, saved *int) *peer.Identity {
 // testHostOn は、testHost の、機の鍵 machine のホスト（同機ホストを組むテスト用）
 func testHostOn(t *testing.T, h *Hub, port int, saved *int, machine string) *peer.Identity {
 	t.Helper()
+	return openTestHost(t, h, port, saved, HostConfig{MachineKey: []byte(machine)})
+}
+
+func openTestHost(t *testing.T, h *Hub, port int, saved *int, config HostConfig) *peer.Identity {
+	t.Helper()
 	id, err := peer.LoadOrCreate(filepath.Join(t.TempDir(), "host.key"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	h.SetBuild(Build{Version: "dev"})
-	h.SetHostEntrance(HostConfig{
-		Identity:   id,
-		Port:       port,
-		SavePort:   func(p int) error { *saved = p; return nil },
-		OSHostName: "desk",
-		MachineKey: []byte(machine),
-		Loopback:   true,
-	})
+	config.Identity = id
+	config.Port = port
+	config.SavePort = func(p int) error { *saved = p; return nil }
+	config.OSHostName = "desk"
+	config.Loopback = true
+	h.SetHostEntrance(config)
 	cleanup(t, h.CloseHostEntrance)
 	return id
 }

@@ -106,20 +106,7 @@ func (f *fakeFirewall) set(change func(*fakeFirewall)) {
 // firewallHost は、ファイアウォールの作り物を差した入口を hub に用意する（127.0.0.1 だけで待つ）
 func firewallHost(t *testing.T, h *Hub, port int, saved *int, f *fakeFirewall) {
 	t.Helper()
-	id, err := peer.LoadOrCreate(filepath.Join(t.TempDir(), "host.key"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	h.SetBuild(Build{Version: "dev"})
-	h.SetHostEntrance(HostConfig{
-		Identity:   id,
-		Port:       port,
-		SavePort:   func(p int) error { *saved = p; return nil },
-		OSHostName: "desk",
-		Loopback:   true,
-		Firewall:   f,
-	})
-	cleanup(t, h.CloseHostEntrance)
+	openTestHost(t, h, port, saved, HostConfig{Firewall: f})
 }
 
 // ファイアウォールで許可するまで開かない。許可すれば覚えたポートで開き、取り消せば閉じる。つなぐが切なら様子を見せない

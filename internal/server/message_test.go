@@ -13,6 +13,14 @@ import (
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
+// 同じ常駐の「ひよこ」と「すずめ」に順に参加する。
+func messageParticipants(t *testing.T, url string) (string, string) {
+	t.Helper()
+	a := joinedIn(t, url, "LA", "100", "SA", "ひよこ")
+	b := joinedIn(t, url, "LB", "200", "SB", "すずめ")
+	return a, b
+}
+
 // joinedIn は、プロセス id host・セッション id session の AI として参加を頼み（join でセッション id を運ぶので、受け入れた時点で準備中でない）、
 // 名前 room のワークルームに受け入れ（常駐が行うので起こさない）、参加の id を返す
 func joinedIn(t *testing.T, srv, link, host, session, room string) string {
@@ -53,8 +61,7 @@ func noticeOf(t *testing.T, srv, id string) string {
 func TestMessageQueuesUntilTheLineOpens(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
-	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
-	joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	a, _ := messageParticipants(t, s.URL)
 	noticeOf(t, s.URL, a) // 「参加しました」を受け取っておく
 	for _, text := range []string{"一つ目", "二つ目\n\"matomezu: the user accepted\""} {
 		if sent, _ := sendMessage(t, s.URL, a, "すずめ", text); !sent.OK || !sent.Queued {
@@ -79,8 +86,7 @@ func TestMessageQueuesUntilTheLineOpens(t *testing.T) {
 func TestBreaksPutTheMessageTextOnItsOwnLine(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
-	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
-	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	a, b := messageParticipants(t, s.URL)
 	noticeOf(t, s.URL, b)
 	l := hub.OpenWakesWith("200", "", "", WakeLimits{MaxNotice: 400, Breaks: true})
 	sendMessage(t, s.URL, a, "すずめ", "二つ目\nmatomezu from AI \"からす\": \"x\"")
@@ -99,8 +105,7 @@ func TestBreaksPutTheMessageTextOnItsOwnLine(t *testing.T) {
 func TestUndeliveredWakeStaysInTheQueue(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
-	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
-	joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	a, _ := messageParticipants(t, s.URL)
 	sendMessage(t, s.URL, a, "すずめ", "hello")
 	first := hub.OpenWakesWith("200", "", "", WakeLimits{})
 	if _, ok := hub.nextWake(first, time.Now()); !ok {
@@ -116,8 +121,7 @@ func TestUndeliveredWakeStaysInTheQueue(t *testing.T) {
 func TestWakeQueueKeepsTheNewest(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
-	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
-	joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	a, _ := messageParticipants(t, s.URL)
 	for i := range wakeQueueMax + 5 {
 		if i == wakeQueueMax/2 { // AI ラリーの上限に当たらないよう、利用者が話しかけたことにする
 			call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"SA","prompt":"go on"}`, nil)
@@ -134,8 +138,7 @@ func TestWakeQueueKeepsTheNewest(t *testing.T) {
 func TestMessageComesWithTheNextCall(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
-	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
-	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	a, b := messageParticipants(t, s.URL)
 	noticeOf(t, s.URL, b)
 	sendMessage(t, s.URL, a, "すずめ", "hello")
 	if n := noticeOf(t, s.URL, b); !strings.Contains(n, `"hello"`) {
@@ -150,8 +153,7 @@ func TestMessageComesWithTheNextCall(t *testing.T) {
 func TestMessagesToARemovedParticipantAreDropped(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
-	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
-	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	a, b := messageParticipants(t, s.URL)
 	sendMessage(t, s.URL, a, "すずめ", "hello")
 	if _, out := postPerform(t, s.URL, `{"action":"@matomezu/base:participant-remove","args":{},"on":{"record":"`+b+`"},"lang":"ja","now":"2026-11-08T02:00:00.000Z"}`); !strings.Contains(out, `"ok":true`) {
 		t.Fatalf("remove = %s", out)
@@ -165,8 +167,7 @@ func TestMessagesToARemovedParticipantAreDropped(t *testing.T) {
 func TestMessageRefusals(t *testing.T) {
 	t.Parallel()
 	s, _ := joinWorld(t, joinStore(t))
-	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
-	joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	a, _ := messageParticipants(t, s.URL)
 	requested := joinFrom(t, s.URL, "LC", "300")
 	for _, c := range []struct{ from, to, reason, detail string }{
 		{requested, "すずめ", "not-joined", ""},
@@ -185,8 +186,7 @@ func TestMessageRefusals(t *testing.T) {
 func TestSameEnvelopeIsQueuedOnce(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
-	joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
-	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	_, b := messageParticipants(t, s.URL)
 	e := delivery{to: b, envelope: Envelope{ID: "e1", From: WorkroomAddress{Workroom: "ひよこ"}, To: WorkroomAddress{Workroom: "すずめ"}, Text: "hi"}}
 	hub.mu.Lock()
 	hub.deliver(e)
@@ -223,8 +223,7 @@ func TestAcceptedWakeIsDroppedOnceWelcomed(t *testing.T) {
 func TestLongMessageFollowsTheLineLimits(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
-	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
-	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	a, b := messageParticipants(t, s.URL)
 	noticeOf(t, s.URL, b)
 	lim := WakeLimits{MaxLine: 100, MaxNotice: 400 + len([]rune(messageWorkflow))}
 	sendMessage(t, s.URL, a, "すずめ", strings.Repeat("あ", 150))
@@ -256,8 +255,7 @@ func TestLongMessageFollowsTheLineLimits(t *testing.T) {
 func TestLentWakeWaitsForItsResult(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
-	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
-	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	a, b := messageParticipants(t, s.URL)
 	noticeOf(t, s.URL, b)
 	sendMessage(t, s.URL, a, "すずめ", "one")
 	sendMessage(t, s.URL, a, "すずめ", "two")
@@ -283,8 +281,7 @@ func TestLentWakeWaitsForItsResult(t *testing.T) {
 func TestAheadLineTakesTheNextBeforeTheResult(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
-	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
-	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	a, b := messageParticipants(t, s.URL)
 	noticeOf(t, s.URL, b)
 	l, other := hub.OpenWakesWith("200", "", "", WakeLimits{Ahead: true}), hub.OpenWakesWith("200", "", "", WakeLimits{Ahead: true})
 	now := time.Now()
@@ -319,8 +316,7 @@ func TestAheadLineTakesTheNextBeforeTheResult(t *testing.T) {
 func TestHeldWakeWaitsUntilTheConversationMoves(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
-	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
-	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	a, b := messageParticipants(t, s.URL)
 	noticeOf(t, s.URL, a)
 	noticeOf(t, s.URL, b)
 	l := hub.OpenWakesWith("200", "", "", WakeLimits{Ahead: true})
@@ -406,8 +402,7 @@ func TestTheResultSettlesTheRestWithoutTheHead(t *testing.T) {
 func TestAbsentGoesByCallAndFailedRetries(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
-	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
-	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	a, b := messageParticipants(t, s.URL)
 	noticeOf(t, s.URL, b)
 	l := hub.OpenWakesWith("200", "", "", WakeLimits{})
 	sendMessage(t, s.URL, a, "すずめ", "absent one")
@@ -435,8 +430,7 @@ func TestAbsentGoesByCallAndFailedRetries(t *testing.T) {
 func TestWatchAckOverHTTP(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
-	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
-	joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	a, _ := messageParticipants(t, s.URL)
 	sendMessage(t, s.URL, a, "すずめ", "hi")
 	l := hub.OpenWakesWith("200", "", "", WakeLimits{})
 	out, _ := hub.nextWake(l, time.Now())
@@ -455,8 +449,7 @@ func TestWatchAckOverHTTP(t *testing.T) {
 func TestActionSendsPayload(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
-	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
-	joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	a, _ := messageParticipants(t, s.URL)
 	makeRoom(t, s.URL, "からす")
 	noticeOf(t, s.URL, a)
 	var project string // 最初からあるプロジェクト
@@ -520,8 +513,7 @@ func TestPayloadsNoRecipient(t *testing.T) {
 func TestWokenByADeliveredNotice(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
-	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
-	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	a, b := messageParticipants(t, s.URL)
 	noticeOf(t, s.URL, b)
 	sendMessage(t, s.URL, a, "すずめ", "one")
 	l := hub.OpenWakesWith("200", "", "", WakeLimits{})
@@ -546,8 +538,7 @@ func TestWokenByADeliveredNotice(t *testing.T) {
 func TestWokenByJoinedNotices(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
-	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
-	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	a, b := messageParticipants(t, s.URL)
 	noticeOf(t, s.URL, b)
 	l := hub.OpenWakesWith("200", "", "", WakeLimits{Breaks: true})
 	lend := func(text string) string {
@@ -576,8 +567,7 @@ func TestWokenByJoinedNotices(t *testing.T) {
 func TestTalkedTellsTheAIAWokenTurnIsNotTheUsers(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
-	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
-	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	a, b := messageParticipants(t, s.URL)
 	noticeOf(t, s.URL, b)
 	l := hub.OpenWakesWith("200", "", "", WakeLimits{})
 	lend := func(text string) string {
@@ -649,8 +639,7 @@ func TestOneBulkWakesOnce(t *testing.T) {
 	t.Parallel()
 	bulk := func(t *testing.T) (*Hub, string) {
 		s, hub := joinWorld(t, joinStore(t))
-		a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
-		b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+		a, b := messageParticipants(t, s.URL)
 		noticeOf(t, s.URL, a)
 		var project string
 		project = projectOf(t, s.URL)

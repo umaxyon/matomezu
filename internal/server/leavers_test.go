@@ -18,7 +18,7 @@ import (
 func TestContinuingMovesTheWaitingMessagesToTheNewParticipant(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
-	room := newRoom(t, s.URL, "ひよこ")
+	room := makeRoom(t, s.URL, "ひよこ")
 	old := joinedWith(t, s.URL, "L1", "S1", room, "")
 	sender := joinedIn(t, s.URL, "LS", "300", "SS", "すずめ")
 	noticeOf(t, s.URL, sender) // 参加の答えを先に受けておく
@@ -54,7 +54,7 @@ func TestContinuingMovesTheWaitingMessagesToTheNewParticipant(t *testing.T) {
 func TestContinuingMovesThePending(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
-	room := newRoom(t, s.URL, "すずめ")
+	room := makeRoom(t, s.URL, "すずめ")
 	old := joinedWith(t, s.URL, "L1", "S1", room, "")
 	moves, stays := remoteDelivery(old, "m1", "いくつ？"), remoteDelivery(old, "m2", "名指し")
 	moves.envelope.Reply, stays.pinned = true, true
@@ -87,7 +87,7 @@ func TestContinuingMovesThePending(t *testing.T) {
 func TestContinuingMovesTheReplyWait(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
-	room := newRoom(t, s.URL, "ひよこ")
+	room := makeRoom(t, s.URL, "ひよこ")
 	old := joinedWith(t, s.URL, "L1", "S1", room, "")
 	if _, err := hub.addFromDir("../../test/added-plugins/ex16"); err != nil {
 		t.Fatal(err)
@@ -143,7 +143,7 @@ func TestDroppingAWaitingMessageTellsItsSender(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			s, hub := joinWorld(t, joinStore(t))
-			room := newRoom(t, s.URL, "ひよこ")
+			room := makeRoom(t, s.URL, "ひよこ")
 			old := joinedWith(t, s.URL, "L1", "S1", room, "")
 			sender := joinedIn(t, s.URL, "LS", "300", "SS", "すずめ")
 			noticeOf(t, s.URL, sender)
