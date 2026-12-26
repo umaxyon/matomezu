@@ -181,7 +181,7 @@ function WriteDialog() {
   )
 }
 
-test("ダイアログの複数行の入力では、Mod+Enter で決まり、Enter では決まらない。伝言を書いている間の Mod+Enter は、伝言を送れなくてもダイアログを決めない", () => {
+test("ダイアログの複数行のテキストFormでは、Mod+Enter で決まり、Enter では決まらない。伝言を書いている間の Mod+Enter は、伝言を送れなくてもダイアログを決めない", () => {
   submits = 0
   const writes = definePluginUi(definePlugin(kit.plugin({ dialogs: [WRITE] })), {
     dialogViews: { "probe:write": WriteDialog },
