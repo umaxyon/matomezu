@@ -332,8 +332,5 @@ func selfReloadingTitles() string {
 			titles = append(titles, c.title)
 		}
 	}
-	if len(titles) < 2 {
-		return strings.Join(titles, "")
-	}
-	return strings.Join(titles[:len(titles)-1], ", ") + " and " + titles[len(titles)-1]
+	return joinWords(titles, "and")
 }
