@@ -572,3 +572,37 @@ test("箱の大きさを変えるドラッグの間は、ほかの箱が薄く�
   await page.mouse.up()
   await expect(right).not.toHaveAttribute("data-look")
 })
+
+for (const [index, name] of ["見出し", "本文"].entries()) {
+  test(`手のひらツールでは箱の${name}の列幅のつまみが消え、列の端を引いても幅は変わらず紙が動く`, async ({ page }) => {
+    await openFirstBook(page)
+    await addBox(page, 260, 200, "プロジェクトの進め方と確認事項")
+    await page.getByRole("button", { name: "文追加" }).click()
+    await confirmBox(page, "担当者と期限を決めて、進捗を共有します。")
+    const block = items(page).locator("[data-block]").nth(index)
+    await block.click()
+    const right = block.locator('[data-block-grip="right"]')
+    await expect(right).toBeVisible()
+    const grip = (await right.boundingBox())!
+    const width = (await block.boundingBox())!.width
+    const drag = async (at: typeof grip) => {
+      const x = at.x + at.width / 2
+      const y = at.y + at.height / 2
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x - 45, y - 45, { steps: 5 })
+      await page.mouse.up()
+    }
+    await page.getByRole("button", { name: "選択ツール" }).click()
+    await expect(block.locator("[data-block-grip]")).toHaveCount(0)
+    const before = await onPaper(page, 0, 0)
+    await drag(grip)
+    expect((await onPaper(page, 0, 0)).y).toBeLessThan(before.y)
+    expect((await block.boundingBox())!.width).toBe(width)
+
+    await page.getByRole("button", { name: "ハンドツール" }).click()
+    await expect(right).toBeVisible()
+    await drag((await right.boundingBox())!)
+    await expect.poll(async () => (await block.boundingBox())!.width).toBeLessThan(width)
+  })
+}
