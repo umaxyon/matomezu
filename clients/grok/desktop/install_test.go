@@ -21,11 +21,15 @@ func TestAllowText(t *testing.T) {
 	if _, ok := servers.McpServers["matomezu-app"]; !ok || len(servers.McpServers) != 1 {
 		t.Fatalf("unexpected MCP servers: %v", servers.McpServers)
 	}
-	want := "  commands:  " + WatchCommand + "\n" +
-		"  MCP tools: plugin-matomezu-matomezu-app:*\n" +
-		"If the app still asks about matomezu MCP tools, also add matomezu-app:* to the MCP allowlist.\n"
-	if !strings.Contains(AllowText, want) {
-		t.Error(AllowText)
+	for _, want := range []string{
+		"Command Allowlist", "\n   " + WatchCommand + "\n",
+		"MCP Allowlist", "\n   plugin-matomezu-matomezu-app:send_message\n",
+		"\n   plugin-matomezu-matomezu-app:*\n", "without the plugin-matomezu- prefix",
+		"terminalAllowlist", "mcpAllowlist",
+	} {
+		if !strings.Contains(AllowText, want) {
+			t.Errorf("missing %q in %s", want, AllowText)
+		}
 	}
 }
 
