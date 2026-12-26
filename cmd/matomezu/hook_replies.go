@@ -18,7 +18,7 @@ func checkReplies(hook hookInput, read replyReader, due, heard hookAPI) {
 	if due == nil || heard == nil || hook.SessionID == "" || hook.TranscriptPath == "" || hook.AgentID != "" {
 		return
 	}
-	body, _ := json.Marshal(map[string]any{"sessionId": hook.SessionID})
+	body, _ := json.Marshal(aiwire.SessionRequest{SessionID: hook.SessionID})
 	got, err := due(body)
 	var replied aiwire.RepliedNotices
 	if err != nil || json.Unmarshal(got, &replied) != nil || len(replied.Notices) == 0 {

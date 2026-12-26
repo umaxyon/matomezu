@@ -161,8 +161,10 @@ export const VI_MODEL_TRIAL = {
   "@matomezu/model-trial:Workflow trial with {name} on {host}":
     "Yêu cầu thử nghiệm: thử nghiệm quy trình với {name} trên {host}",
   "@matomezu/model-trial:{name} asked for it, and you started it": "{name} yêu cầu và bạn đã bắt đầu",
-  "@matomezu/model-trial:{name} on {host} asked for it, and the user there started it":
-    "{name} trên {host} yêu cầu và người dùng ở đó đã bắt đầu",
+  "@matomezu/model-trial:{name} on a paired host asked for it, and the user there started it":
+    "{name} trên một host đã ghép đôi yêu cầu và người dùng ở đó đã bắt đầu",
+  "@matomezu/model-trial:Hosts allowed: {n}": "Host được phép: {n}",
+  "@matomezu/model-trial:Allowed hosts…": "Host được phép…",
   "@matomezu/model-trial:{name} on {host}": "{name} trên {host}",
   "@matomezu/model-trial:Trials from paired hosts": "Thử nghiệm từ host đã ghép đôi",
   "@matomezu/model-trial:Let the user of a paired host start trials of the AIs here":

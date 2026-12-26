@@ -5,22 +5,12 @@
 // grips のブロックには、列の動かせる端（blockSides）につまみを出す。つまみを横にドラッグするとそのブロックの列の幅を描き直し、離したら onWidth に
 // ブロックと幅を渡す（中いっぱいになれば FULL_WIDTH。変わっていなければ呼ばない）。
 // editor のブロックは、行の代わりに editor の node（その場で書く入力Formなど）をそのブロックの列に描く
-import {
-  type CSSProperties,
-  type HTMLAttributes,
-  type PointerEvent,
-  type ReactNode,
-  type Ref,
-  useRef,
-  useState,
-} from "react"
-import { NO_STAGE } from "../../../core/stage"
-import { useReadStage } from "../../../ui/view-hooks"
-import { toPaperDelta } from "../utils/paper-delta"
+import type { CSSProperties, HTMLAttributes, ReactNode, Ref } from "react"
 import styles from "./BlocksView.module.css"
 import { type BlockLook, blockSides, blocksLayout, blockWidthAfter } from "./blocks"
-import { FULL_WIDTH } from "./caption-body"
+import { type ColumnSide, FULL_WIDTH } from "./column"
 import { RichText } from "./RichText"
+import { type ColumnWidth, useColumnDrag } from "./useColumnDrag"
 
 // ブロックの要素に付ける物（data-selected で選んでいる見た目にする）
 export type BlockAttrs = HTMLAttributes<HTMLDivElement> & {
@@ -50,51 +40,20 @@ export function BlocksView({
   blockAttrs?: (id: string) => BlockAttrs
   attrs?: HTMLAttributes<HTMLDivElement> & Record<`data-${string}`, unknown> & { ref?: Ref<HTMLDivElement> }
   grips?: string // つまみを出すブロックの id
-  onWidth?: (block: string, width: number | typeof FULL_WIDTH) => void
+  onWidth?: (block: string, width: ColumnWidth) => void
   editor?: { block: string; node: ReactNode } // 行の代わりに node を描くブロック
 }) {
-  // ステージは、つまみを動かしたときに倍率だけを読む（選んだ物が変わっても、並びを描き直さない）
-  const readStage = useReadStage()
-  // 列の端をつかんでいるドラッグ（ブロック・つかんだ側・画面の上の始めの x）と、そのブロックの今の幅（動かしていなければ null）
-  const grab = useRef<{ pointer: number; block: string; side: "left" | "right"; start: number } | null>(null)
-  const [dragged, setDragged] = useState<{ block: string; width: number | typeof FULL_WIDTH } | null>(null)
+  const { dragged, grip } = useColumnDrag((block, width) => onWidth?.(block, width))
   const shown = dragged
     ? blocks.map(b =>
-        b.id === dragged.block ? { ...b, width: dragged.width === FULL_WIDTH ? undefined : dragged.width } : b,
+        b.id === dragged.id ? { ...b, width: dragged.width === FULL_WIDTH ? undefined : dragged.width } : b,
       )
     : blocks
   const laid = layout(shown, inner, least, maxH)
-  const widthAt = (b: BlockLook, side: "left" | "right", clientX: number, start: number) => {
-    const at = readStage()
-    return at === NO_STAGE
-      ? FULL_WIDTH
-      : blockWidthAfter(b, inner, least, side, toPaperDelta(at, { x: clientX - start, y: 0 }).x)
-  }
-  const grip = (b: BlockLook, side: "left" | "right") => ({
-    onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
-      if (e.button !== 0) return
-      e.stopPropagation()
-      e.currentTarget.setPointerCapture(e.pointerId)
-      grab.current = { pointer: e.pointerId, block: b.id, side, start: e.clientX }
-    },
-    onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
-      const g = grab.current
-      if (g?.pointer === e.pointerId) setDragged({ block: b.id, width: widthAt(b, g.side, e.clientX, g.start) })
-    },
-    onPointerUp: (e: PointerEvent<HTMLDivElement>) => {
-      const g = grab.current
-      if (g?.pointer !== e.pointerId) return
-      e.stopPropagation()
-      grab.current = null
-      setDragged(null)
-      const next = widthAt(b, g.side, e.clientX, g.start)
-      if (next !== (b.width ?? FULL_WIDTH)) onWidth?.(b.id, next)
-    },
-    onPointerCancel: () => {
-      grab.current = null
-      setDragged(null)
-    },
-    onDoubleClick: (e: { stopPropagation(): void }) => e.stopPropagation(),
+  const columnOfBlock = (b: BlockLook) => ({
+    id: b.id,
+    width: b.width,
+    widthAfter: (side: ColumnSide, dx: number) => blockWidthAfter(b, inner, least, side, dx),
   })
   return (
     <div
@@ -125,7 +84,9 @@ export function BlocksView({
           {grips === b.id &&
             blockSides(b.align).map(side => {
               const look = blocks.find(x => x.id === b.id) as BlockLook
-              return <div key={side} className={styles.grip} data-block-grip={side} {...grip(look, side)} />
+              return (
+                <div key={side} className={styles.grip} data-block-grip={side} {...grip(columnOfBlock(look), side)} />
+              )
             })}
         </div>
       ))}
