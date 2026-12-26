@@ -1,7 +1,7 @@
 // Package home は matomezu 保管庫フォルダ（利用者ごとに 1 つ）を扱う。
 //
 // フォルダには、常駐が 1 つだけ立つための鍵（server.lock）と、立っている常駐のつなぎ方（server.json）と、利用者が選んだ常駐のポート（port.json）と、画面と画面 cookie を持つブラウザの鍵のハッシュ（cookies.json）を置く。
-// ブックのデータもこのフォルダに置く。
+// ブックのデータもこのフォルダに置く。作業のあいだだけ使う大きな一時ファイルは、このフォルダの tmp に置く。
 package home
 
 import (
@@ -60,17 +60,23 @@ type Home struct {
 // 在れば、既定の場所の物だけ本人だけに直す（Linux と macOS。直せなくても開く）。EnvHome で選ばれた在るフォルダは、ほかの物も入っていることがあるので変えない。
 // Windows でホームの下に作る物は、許可をホームから継がせる（本人だけに絞ると、ほかの OS 利用者として動く AI のプログラムのサンドボックスから使えなくなる）
 func Open(dir string) (*Home, error) {
-	create := privatefile.CreateDir
-	if runtime.GOOS == "windows" && inUserHome(dir) {
-		create = func(dir string) error { return os.MkdirAll(dir, 0o700) }
-	}
-	if err := create(dir); err != nil {
+	if err := createPrivateDir(dir); err != nil {
 		return nil, err
 	}
 	if def, err := defaultDir(); err == nil && dir == def {
 		_ = privatefile.RestrictMine(dir)
 	}
 	return &Home{Dir: dir}, nil
+}
+
+// createPrivateDir は、保管庫フォルダとその中のフォルダを、本人だけが読み書きできる権限で作る。
+// Windows でホームの下に作る物は、許可をホームから継がせる
+func createPrivateDir(dir string) error {
+	create := privatefile.CreateDir
+	if runtime.GOOS == "windows" && inUserHome(dir) {
+		create = func(dir string) error { return os.MkdirAll(dir, 0o700) }
+	}
+	return create(dir)
 }
 
 func inUserHome(dir string) bool {
@@ -263,6 +269,34 @@ func (h *Home) DataPath() string {
 // PluginsDir は、入れた追加プラグインを置くフォルダ（install-plugin が写す先）
 func (h *Home) PluginsDir() string {
 	return filepath.Join(h.Dir, "plugins")
+}
+
+// TempDir は、作業のあいだだけ使う一時ファイルを置くフォルダ
+func (h *Home) TempDir() string {
+	return filepath.Join(h.Dir, "tmp")
+}
+
+// EnsureTemp は、一時ファイルのフォルダを、保管庫フォルダと同じ決まりの権限で作る
+func (h *Home) EnsureTemp() error {
+	return createPrivateDir(h.TempDir())
+}
+
+// ClearTemp は、前に動いた常駐やリストアが残した一時ファイルを消す。フォルダが無ければ何もしない
+func (h *Home) ClearTemp() error {
+	dir := h.TempDir()
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if err := os.RemoveAll(filepath.Join(dir, e.Name())); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // LogPath は、裏で立てた常駐が出力を書くファイル

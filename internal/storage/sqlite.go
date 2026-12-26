@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -742,6 +743,24 @@ func CopyData(src, dst string) error {
 	}
 	defer db.Close()
 	return vacuumInto(db, dst)
+}
+
+// CopyDataTemp は、データのファイル src を tempDir の下の一時フォルダに写す。drop で消す。tempDir が空なら誤り
+func CopyDataTemp(src, tempDir, prefix string) (copied string, drop func(), err error) {
+	if tempDir == "" {
+		return "", nil, errors.New("no folder for temp files")
+	}
+	dir, err := os.MkdirTemp(tempDir, prefix)
+	if err != nil {
+		return "", nil, err
+	}
+	drop = func() { os.RemoveAll(dir) }
+	copied = filepath.Join(dir, "data.db")
+	if err := CopyData(src, copied); err != nil {
+		drop()
+		return "", nil, err
+	}
+	return copied, drop, nil
 }
 
 // versionTables は、db の、版（version の列）を持つ表の名前

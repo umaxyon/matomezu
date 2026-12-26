@@ -60,6 +60,8 @@ type PostgresOptions struct {
 	SearchPath string
 	// BackupsDir は、データの形を移し替える前のバックアップを置くフォルダ（空なら取らない）
 	BackupsDir string
+	// TempDir は、形の移し替えとリストアのあいだ、データの写しを置くフォルダ（空なら置けない）
+	TempDir string
 }
 
 // openPG は、接続文字列 url の PostgreSQL につなぎ、版を確かめる
@@ -109,7 +111,8 @@ func InitPostgres(dsn string) error {
 		}
 		return ErrForeignTables
 	}
-	fresh, cleanup, err := freshSQLite(DataVersion())
+	// 空のスキーマの一時ファイルは OS の一時フォルダに置く（ブックのデータは入らず、db init は常駐の鍵を持たない）
+	fresh, cleanup, err := freshSQLite(DataVersion(), os.TempDir())
 	if err != nil {
 		return err
 	}
@@ -230,7 +233,7 @@ func OpenPostgres(url string, o PostgresOptions) (Storage, error) {
 		return failLocked(fmt.Errorf("the data was written by a newer matomezu (form %d, this one knows %d)", form, DataVersion()))
 	}
 	if form < DataVersion() {
-		if err := upgradePG(c, form, o.BackupsDir); err != nil {
+		if err := upgradePG(c, form, o.BackupsDir, o.TempDir); err != nil {
 			return failLocked(fmt.Errorf("change the form of the data: %w", err))
 		}
 	}
@@ -455,9 +458,12 @@ func isKindTable(name string) bool {
 	return err == nil
 }
 
-// freshSQLite は、作ったばかりの、形 form の SQLite のデータベース（一時のファイル。cleanup で消す）
-func freshSQLite(form int) (*sqlStorage, func(), error) {
-	dir, err := os.MkdirTemp("", "matomezu-schema-")
+// freshSQLite は、作ったばかりの、形 form の SQLite のデータベース（dir の下の一時のファイル。cleanup で消す）。dir が空なら誤り
+func freshSQLite(form int, dir string) (*sqlStorage, func(), error) {
+	if dir == "" {
+		return nil, nil, errors.New("no folder for a temporary SQLite database")
+	}
+	dir, err := os.MkdirTemp(dir, "matomezu-schema-")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -545,8 +551,8 @@ func rebuildPG(c *conn, src *sqlStorage) error {
 
 // upgradePG は、形 form の PostgreSQL のデータベースを、手元の SQLite に写して最新の形に移し替え、表を作り直して戻す。
 // backups が空でなければ、移し替える前のデータを、そこにバックアップ（データの形が変わる前）として残す
-func upgradePG(c *conn, form int, backups string) error {
-	tmp, cleanup, err := freshSQLite(form)
+func upgradePG(c *conn, form int, backups, tempDir string) error {
+	tmp, cleanup, err := freshSQLite(form, tempDir)
 	if err != nil {
 		return err
 	}
