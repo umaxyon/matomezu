@@ -1,5 +1,6 @@
 // スクラップトレイ（物を置かせないシステムフォルダ）が名乗る、書庫の下に映す行（shownRows。レコードから組む）: ツリーと書庫の検索に、スクラップを、指すページの名前で、
 // 切り抜いた新しい順に並べる。行を開くとスクラップルック（scrap-look-open）を、Delete で消す確かめ（scrap-remove-ask）を、呼んだ書庫のスクリーンに開く
+
 import { expect, test } from "bun:test"
 import type { CommandId } from "../../../web/src/core/catalog"
 import { withSystemFolders } from "../../../web/src/core/entries"
@@ -18,6 +19,7 @@ import { SCRAP, SCRAP_TRAY } from "../../../web/src/plugins/base/scrap/scrap"
 import { isEnabled } from "../../../web/src/store/commands"
 import { worldOf } from "../../../web/src/store/world"
 import { CORE_CATALOG, NAMING, newStore, sequence } from "../../support"
+import { libraryCommands } from "./library-command"
 
 const CUT = "@matomezu/base:scrap-cut"
 const AREA = { x: 10, y: 20, w: 400, h: 200 }
@@ -40,10 +42,8 @@ function setup() {
   expect(perform(CUT, { page: "p1", area: AREA, scale: 0.5 }).ok).toBe(true)
   at = 1
   expect(perform(CUT, { page: "b2-p1", area: AREA, scale: 0.5 }).ok).toBe(true)
-  const center = state.getState().window.screens.find(s => s.stages === undefined)?.id as string
-  actions.makeScreenCurrent(center)
-  const run = (id: string, args: unknown) =>
-    (actions.command as (at: string, id: string, args: unknown) => boolean)(center, `@matomezu/base:${id}`, args)
+  const { center, run } = libraryCommands(store)
+
   const shown = () => {
     const s = state.getState()
     return libraryShownFrom(CORE_CATALOG, [], shownRowsIn(CORE_CATALOG, s, NAMING))

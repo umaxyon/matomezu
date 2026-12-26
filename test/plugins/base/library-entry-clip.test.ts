@@ -21,6 +21,7 @@ import { entriesIn } from "../../../web/src/plugins/base/utils/entries-in"
 import { isEnabled, isShown } from "../../../web/src/store/commands"
 import { DRAWING, drawingPage, testBook } from "../../lineup"
 import { CORE_CATALOG, newStore } from "../../support"
+import { libraryCommands } from "./library-command"
 
 const HOST = "http://localhost:1"
 const SCOPES = ["@matomezu/base:library-contents", "@matomezu/base:library"]
@@ -34,15 +35,9 @@ function setup() {
     ],
     clipboardEventOf: key => CLIPBOARD_KEYS[key],
   })
-  const { state, actions } = store
-  const center = state.getState().window.screens.find(s => s.stages === undefined)?.id as string
-  actions.makeScreenCurrent(center)
-  const run = (id: string, args?: unknown) =>
-    (actions.command as (at: string, id: string, ...args: unknown[]) => boolean)(
-      center,
-      `@matomezu/base:${id}`,
-      ...(args === undefined ? [] : [args]),
-    )
+  const { state } = store
+  const { center, run } = libraryCommands(store)
+
   const ids = (into: string) => entriesIn(state.getState().folders, into).map(r => r.id)
   const shown = (id: string, named?: unknown) =>
     isShown(store, state.getState(), center, `@matomezu/base:${id}` as CommandId, named)

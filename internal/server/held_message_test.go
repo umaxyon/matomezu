@@ -74,13 +74,20 @@ func (l *lockedLog) count(want string) int {
 	return n
 }
 
+// 別々のホストで送り手と受け手を参加させ、送り手の参加 id を返す。
+func joinHeldMessagePair(t *testing.T, from, to string) string {
+	t.Helper()
+	s1 := joinedIn(t, from, "LA", "100", "SA", "s1")
+	joinedIn(t, to, "LB", "200", "SB", "s2")
+	return s1
+}
+
 // 受けるホストに窓が無ければ、送ったホストが持ち（delivers: host-returns）、あとから送った物も後ろに並べる。窓が開いたら（受けたホストがつながりを確かめ直し）、送った順に 1 通ずつ届く
 func TestAMessageWaitsForTheWindowAndArrivesInOrder(t *testing.T) {
 	t.Parallel()
 	as, bs, a, b := pairedWorlds(t)
 	la, lb := aliasIn(t, b), aliasIn(t, a)
-	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
-	joinedIn(t, bs.URL, "LB", "200", "SB", "s2")
+	s1 := joinHeldMessagePair(t, as.URL, bs.URL)
 	closeWindows(b)
 	slowRetries(a)
 	alog, blog := heldLogOf(a), heldLogOf(b)
@@ -135,8 +142,7 @@ func TestAResentMessageThatHadArrivedComesOnce(t *testing.T) {
 	t.Parallel()
 	as, bs, a, b := pairedWorlds(t)
 	la, lb := aliasIn(t, b), aliasIn(t, a)
-	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
-	joinedIn(t, bs.URL, "LB", "200", "SB", "s2")
+	s1 := joinHeldMessagePair(t, as.URL, bs.URL)
 	env := Envelope{ID: newEnvelopeID(), From: WorkroomAddress{Host: a.selfHostID(), Workroom: "s1"}, To: WorkroomAddress{Host: b.selfHostID(), Workroom: "s2"}, Text: "やあ", Sender: "ai"}
 	// 承認待ちは awaitsUser で答え、delivers には、この項目を知らない版の送り手も読める値だけを入れる
 	if got := b.receiveEnvelope(env); !got.OK || !got.AwaitsUser || got.Delivers != aiwire.DeliversUnknown {
@@ -157,8 +163,7 @@ func TestARefusedOrExpiredHeldMessageIsDroppedAndTold(t *testing.T) {
 	t.Parallel()
 	as, bs, a, b := pairedWorlds(t)
 	lb := aliasIn(t, a)
-	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
-	joinedIn(t, bs.URL, "LB", "200", "SB", "s2")
+	s1 := joinHeldMessagePair(t, as.URL, bs.URL)
 	alog := heldLogOf(a)
 	hold := func(to, text string, at time.Time) {
 		env := Envelope{ID: newEnvelopeID(), From: WorkroomAddress{Host: a.selfHostID(), Workroom: "s1"}, To: WorkroomAddress{Host: b.selfHostID(), Workroom: to}, Text: text, Sender: "ai"}
@@ -205,8 +210,7 @@ func TestUnpairingDropsTheHeldMessages(t *testing.T) {
 	t.Parallel()
 	as, bs, a, b := pairedWorlds(t)
 	lb := aliasIn(t, a)
-	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
-	joinedIn(t, bs.URL, "LB", "200", "SB", "s2")
+	s1 := joinHeldMessagePair(t, as.URL, bs.URL)
 	closeWindows(b)
 	if sent := sendTo(t, as.URL, s1, lb, "s2", "やあ"); sent.Delivers != aiwire.DeliversHostReturns {
 		t.Fatalf("sent = %+v", sent)
@@ -247,8 +251,7 @@ func TestTheUserDropsAHeldMessage(t *testing.T) {
 	t.Parallel()
 	as, bs, a, b := pairedWorlds(t)
 	lb := aliasIn(t, a)
-	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
-	joinedIn(t, bs.URL, "LB", "200", "SB", "s2")
+	s1 := joinHeldMessagePair(t, as.URL, bs.URL)
 	closeWindows(b)
 	slowRetries(a)
 	if sent := sendTo(t, as.URL, s1, lb, "s2", "やあ"); sent.Delivers != aiwire.DeliversHostReturns {
@@ -340,8 +343,7 @@ func TestTurningTheConnectionOffDropsTheHeldMessages(t *testing.T) {
 	t.Parallel()
 	as, bs, a, b := pairedWorlds(t)
 	lb := aliasIn(t, a)
-	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
-	joinedIn(t, bs.URL, "LB", "200", "SB", "s2")
+	s1 := joinHeldMessagePair(t, as.URL, bs.URL)
 	closeWindows(b)
 	slowRetries(a)
 	if sent := sendTo(t, as.URL, s1, lb, "s2", "やあ"); sent.Delivers != aiwire.DeliversHostReturns {
