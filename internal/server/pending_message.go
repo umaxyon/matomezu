@@ -18,9 +18,7 @@ package server
 // そのホストが送り手に知らせる（sendCancelToHost・receiveCancelHeld）。知らせの文と相手は、送り手のホストが、送った 1 通の控え（sentAway。leavers.go）から決める。
 
 import (
-	"encoding/json"
 	"fmt"
-	"io"
 	"maps"
 	"net/http"
 	"os"
@@ -377,7 +375,10 @@ func (o Options) pendingAnswer(w http.ResponseWriter, r *http.Request, do func(i
 	var req struct {
 		ID string `json:"id"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || req.ID == "" {
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if req.ID == "" {
 		http.Error(w, "the body must be {\"id\"}", http.StatusBadRequest)
 		return
 	}

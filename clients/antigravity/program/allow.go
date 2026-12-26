@@ -1,15 +1,13 @@
 package program
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/umaxyon/matomezu/clients/agentio"
 )
 
 // matomezu plugin install antigravity が、利用者に訊いてから Antigravity の設定に書く、matomezu の MCP 公開ツールを呼ぶ許可。プラグインを外すときに消す
@@ -111,24 +109,9 @@ func missingAllows(have []any, allows []string) []string {
 
 // read は、設定の全体・許可の並びを持つ所・許可の並びを読む（無い所は空で作る）
 func (f AllowFile) read() (settings, holder map[string]any, allow []any, err error) {
-	data, err := os.ReadFile(f.Path)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+	settings, err = agentio.ReadJSONObject(f.Path)
+	if err != nil {
 		return nil, nil, nil, err
-	}
-	settings = map[string]any{}
-	if len(bytes.TrimSpace(data)) > 0 {
-		// 大きな数を崩さないよう、数は書かれたとおりに持つ
-		dec := json.NewDecoder(bytes.NewReader(data))
-		dec.UseNumber()
-		if err := dec.Decode(&settings); err != nil {
-			return nil, nil, nil, err
-		}
-		if _, err := dec.Token(); !errors.Is(err, io.EOF) {
-			return nil, nil, nil, errors.New("there is something after the JSON object")
-		}
-		if settings == nil {
-			settings = map[string]any{}
-		}
 	}
 	holder = settings
 	for _, k := range f.keys {
@@ -151,34 +134,5 @@ func (f AllowFile) read() (settings, holder map[string]any, allow []any, err err
 
 // write は、設定を一時ファイルに書いてから置き換える（アプリが書きかけを読まないように）。前からあるファイルの権限を保ち、シンボリックリンクなら先を置き換える
 func (f AllowFile) write(settings map[string]any) error {
-	var out bytes.Buffer
-	enc := json.NewEncoder(&out)
-	enc.SetEscapeHTML(false)
-	enc.SetIndent("", "  ")
-	if err := enc.Encode(settings); err != nil {
-		return err
-	}
-	path, mode := f.Path, os.FileMode(0o600)
-	if real, err := filepath.EvalSymlinks(path); err == nil {
-		path = real
-		if st, err := os.Stat(path); err == nil {
-			mode = st.Mode().Perm()
-		}
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".matomezu-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	_, err = tmp.Write(out.Bytes())
-	if err = errors.Join(err, tmp.Close()); err != nil {
-		return err
-	}
-	if err := os.Chmod(tmp.Name(), mode); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
+	return agentio.WriteJSONObject(f.Path, settings, filepath.Base(f.Path)+".matomezu-*")
 }
