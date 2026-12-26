@@ -1,0 +1,26 @@
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+.line {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.percent {
+  color: var(--skin-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--skin-border);
+}
+.done {
+  height: 100%;
+  border-radius: 4px;
+  background: var(--skin-accent);
+}
