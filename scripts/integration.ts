@@ -3,7 +3,7 @@
 // integration の first-parent の並びが頼みの並びになり、テスター（tester.ts）は全部のテストが通った地点まで main を fast-forward する。
 // テストの読まない md だけの頼みは、全部のテストの前に main にも置く（下の「全部のテストの前に main に置く」）
 import { spawnSync } from "node:child_process"
-import { git, type Pushed, pushRef, short } from "./git-main"
+import { git, isAncestor, type Pushed, pushRef, short } from "./git-main"
 
 export const INTEGRATION = "integration"
 export const INTEGRATION_REF = `refs/heads/${INTEGRATION}`
@@ -106,9 +106,6 @@ export const refOf = (repo: string, ref: string): string | undefined => {
   const r = gitRaw(repo, ["rev-parse", "-q", "--verify", `${ref}^{commit}`])
   return r.status === 0 ? r.stdout.trim() : undefined
 }
-
-export const isAncestor = (repo: string, a: string, b: string) =>
-  gitRaw(repo, ["merge-base", "--is-ancestor", a, b]).status === 0
 
 export type Merged = { kind: "clean"; tree: string } | { kind: "conflict"; files: string[] }
 
