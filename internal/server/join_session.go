@@ -324,13 +324,18 @@ func (h *Hub) followHost(id, sessionID string, p aiProgram, moved bool) {
 	if (!moved && n.WakeSession != "" && n.WakeSession != sessionID) || h.wakeReachKept(id) {
 		return
 	}
-	n.Host, n.HostSpace = p.Host, p.Space
-	n.WakeHost, n.WakeHostSpace, n.WakeSession = p.Host, p.Space, sessionID
-	n.SessionPid, n.SessionPidSpace, n.Ended = "", "", false
+	n.moveWakeTarget(p, sessionID)
 	h.participantNotes[id] = n
 	logWake("participant %s is reached at host %q, space %q, session %q", id, p.Host, p.Space, sessionID)
 	h.noteWakesLocked()
 	h.signalWakes(id)
+}
+
+// moveWakeTarget は、送り先エッジを AI のプログラム p とセッション session に移す。古いプロセスで退室の見張りをしないよう、セッションと同じだけ生きるプロセスの印を消す
+func (n *participantNote) moveWakeTarget(p aiProgram, session string) {
+	n.Host, n.HostSpace = p.Host, p.Space
+	n.WakeHost, n.WakeHostSpace, n.WakeSession = p.Host, p.Space, session
+	n.SessionPid, n.SessionPidSpace, n.Ended = "", "", false
 }
 
 // wakeReachKept は、参加者 id の送り先エッジを、書き直さずに残すか: 今その送り先エッジに届く起こす知らせの通り道がある（h.mu を持って呼ぶ）

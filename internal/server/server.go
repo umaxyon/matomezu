@@ -553,7 +553,10 @@ func (o Options) startPairing(w http.ResponseWriter, r *http.Request) {
 		Addr   string `json:"addr"`
 		Manual bool   `json:"manual"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || req.Addr == "" {
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if req.Addr == "" {
 		http.Error(w, "the body must be {\"addr\", \"manual\"}", http.StatusBadRequest)
 		return
 	}
@@ -569,7 +572,10 @@ func (o Options) purgeUnreadable(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		ID string `json:"id"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || req.ID == "" {
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if req.ID == "" {
 		http.Error(w, "the body must be {\"id\"}", http.StatusBadRequest)
 		return
 	}
@@ -590,7 +596,10 @@ func (o Options) pageUsers(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		IDs []string `json:"ids"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || len(req.IDs) == 0 || slices.Contains(req.IDs, "") {
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if len(req.IDs) == 0 || slices.Contains(req.IDs, "") {
 		http.Error(w, "the body must be {\"ids\"}", http.StatusBadRequest)
 		return
 	}

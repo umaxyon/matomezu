@@ -121,9 +121,7 @@ func (h *Hub) followLineLocked(records []participantRecord, w *wakeLine) bool {
 		if !s.sitting() || !n.ready() || n.SessionID != w.session || w.reaches(n) || h.wakeReachKept(s.ID) {
 			continue
 		}
-		n.Host, n.HostSpace = w.program.Host, w.program.Space
-		n.WakeHost, n.WakeHostSpace, n.WakeSession = w.program.Host, w.program.Space, w.session
-		n.SessionPid, n.SessionPidSpace, n.Ended = "", "", false
+		n.moveWakeTarget(w.program, w.session)
 		h.participantNotes[s.ID] = n
 		logWake("participant %s is reached at host %q, space %q, session %q (line %d)", s.ID, w.program.Host, w.program.Space, w.session, w.id)
 		changed = true

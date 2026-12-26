@@ -5,6 +5,7 @@
 package ptyrun
 
 import (
+	"bytes"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -82,7 +83,7 @@ func (d *Draft) Feed(b []byte) {
 	}
 	for len(b) > 0 {
 		if d.paste {
-			end := indexOf(b, pasteEnd)
+			end := bytes.Index(b, pasteEnd)
 			if end < 0 {
 				if cut := partialSuffix(b, pasteEnd); cut > 0 {
 					d.add([]rune(string(b[:len(b)-cut]))...)
@@ -265,7 +266,7 @@ func altEditKey(r rune) bool {
 
 // csi は、ESC [ で始まる列を読む
 func (d *Draft) csi(b []byte) (int, bool) {
-	if hasPrefix(b, pasteStart) {
+	if bytes.HasPrefix(b, pasteStart) {
 		d.paste = true
 		d.keyed = true
 		return len(pasteStart), true
@@ -421,31 +422,10 @@ func stringEnd(b []byte) int {
 	return -1
 }
 
-func indexOf(b, sub []byte) int {
-	for i := 0; i+len(sub) <= len(b); i++ {
-		if hasPrefix(b[i:], sub) {
-			return i
-		}
-	}
-	return -1
-}
-
-func hasPrefix(b, p []byte) bool {
-	if len(b) < len(p) {
-		return false
-	}
-	for i := range p {
-		if b[i] != p[i] {
-			return false
-		}
-	}
-	return true
-}
-
 // partialSuffix は、b の終わりが sub の頭の何バイトと重なるか（重ならなければ 0）
 func partialSuffix(b, sub []byte) int {
 	for n := min(len(sub)-1, len(b)); n > 0; n-- {
-		if hasPrefix(sub, b[len(b)-n:]) {
+		if bytes.HasPrefix(sub, b[len(b)-n:]) {
 			return n
 		}
 	}
