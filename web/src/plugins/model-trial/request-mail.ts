@@ -2,10 +2,9 @@
 // 行き先は持たず、種類のボタンで始める・断る
 import { z } from "zod"
 import type { RecordReader } from "../../plugin-api"
+import { INBOX_QUESTION } from "../base"
 import { kit } from "./kit"
 import { isStartable, NAME, REQUEST, type TrialRequest } from "./request"
-
-const INBOX_QUESTION = "@matomezu/base:inbox-question"
 
 const PROPS = z.strictObject({
   request: z.string().min(1),
@@ -21,7 +20,7 @@ export const REQUEST_MAIL = kit.defineMail({
   title: "Trial request",
   aiDescription: `It comes to the user by itself each time ${kit.name("trial-request-ask")} asks for a trial. You do not send it.`,
   props: PROPS,
-  inboxSection: INBOX_QUESTION,
+  inboxSection: INBOX_QUESTION.id,
   aiBrief: (p: TrialRequestMailProps) => `asks for a ${p.kind} trial of ${p.target}${p.host ? ` on ${p.host}` : ""}`,
   shown: {
     title: (p: TrialRequestMailProps, t) =>

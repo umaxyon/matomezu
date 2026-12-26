@@ -120,7 +120,7 @@ function workNameIn(ctx: ActionContext, work: { subject: string; id: string } | 
   const { record, find } = ctx
   if (work?.subject !== TICKET_SUBJECT || !record || !find) return undefined
   const found = record(TICKET_SUBJECT, work.id)
-  return found === undefined || found === "none"
+  return found === undefined || found === NO_RECORD
     ? undefined
     : ctx.catalog.subjects.get(TICKET_SUBJECT)?.workRecordName?.(found, { record, find })
 }

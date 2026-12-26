@@ -2,15 +2,22 @@
 // 試験用プロジェクトとそのチケットは taskboard の物なので、アクションと種類を id で名指す
 import { z } from "zod"
 import { type BulkStep, NO_ON, NO_RECORD, type RecordReader, type SubjectId } from "../../plugin-api"
-import { ANSWER_RECEIPT, ANSWER_SHEET, type AnswerReceipt, type AnswerSheet, MAIL, WORKROOM, workroomIn } from "../base"
+import {
+  ANSWER_RECEIPT,
+  ANSWER_SHEET,
+  type AnswerReceipt,
+  type AnswerSheet,
+  CLOSE_REQUEST,
+  MAIL,
+  WORKROOM,
+  workroomIn,
+} from "../base"
 import type { ArgsOfTrialEnd, ArgsOfTrialStart, ArgsOfTrialStep, ArgsOfWorkflowStep } from "./actions"
 import { kit } from "./kit"
 import { type NextMove, openSheetsOf, receiptsFrom, type TrialSight } from "./next-move"
 import { NOTE_TEXT, REVISE_AGAIN_TEXT, REVISE_TEXT, TICKET_BODY } from "./tasks"
 import { PROJECT, runningOf, TICKET, type Trial } from "./trial"
 import { isAboutTime, isLateTime, LATE_ANSWER, NOTICE_BODY, noticeIn, REPORT_LENGTH_MAX } from "./workflow-part"
-
-const CLOSE_REQUEST = "@matomezu/base:close-request" satisfies SubjectId
 
 // 試験用プロジェクトの雛形のレーンの並び（始める前・作業中・完了）の、作業中のレーンの番号
 const WORKING_LANE = 1
@@ -193,7 +200,7 @@ export const READ_BY_STEPS = [
   TICKET,
   ANSWER_SHEET.id,
   ANSWER_RECEIPT.id,
-  CLOSE_REQUEST,
+  CLOSE_REQUEST.id,
   MAIL.id,
   WORKROOM.id,
 ] as const satisfies readonly SubjectId[]
@@ -222,7 +229,7 @@ const ticketOf = (trial: Trial, read: Read) => TICKET_STATE.safeParse(read.recor
 export function roomRecordsOf(trial: Trial, read: Read) {
   const where = [{ key: "workroom", eq: trial.workroom }]
   const room = workroomIn(read, trial.workroom)
-  const requests = read.find(CLOSE_REQUEST, where) as readonly (TrialSight["requests"][number] & {
+  const requests = read.find(CLOSE_REQUEST.id, where) as readonly (TrialSight["requests"][number] & {
     work: { id: string }
   })[]
   const current = room === NO_RECORD ? undefined : room.work?.id

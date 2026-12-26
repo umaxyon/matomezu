@@ -93,6 +93,7 @@
 - `clamp`
 - `clampLines`
 - `clampRich`
+- `CLOSE_REQUEST`
 - `colorPaint`
 - `ColorSchema`
 - `commitChildren`
@@ -164,6 +165,7 @@
 - `idRef`
 - `idsFilled`
 - `IN_BACKYARD`
+- `INBOX_QUESTION`
 - `innerOfPiece`
 - `inPaper`
 - `inPlaceText`
