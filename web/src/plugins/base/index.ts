@@ -48,7 +48,7 @@ import {
   TOUR_CLOSE_REQUEST_OPEN,
 } from "./close-request"
 import { CONTEXT_MENU_STATES, MENU_CLOSE, MENU_KEYS, type PRESSED_ANCHOR } from "./context-menu"
-import { DIALOG_CLOSE, DIALOG_KEYS, DIALOG_SUBMIT } from "./dialog-host"
+import { DIALOG_CLOSE, DIALOG_KEYS, DIALOG_SUBMIT, DIALOG_SUBMIT_WRITING } from "./dialog-host"
 import { EXAMPLE_COPY, EXAMPLE_COPY_OPEN, EXAMPLES_CHECK, EXAMPLES_FOLDER, SAMPLE_LOOK_LANDMARK } from "./examples"
 import { HISTORY_KEYS, HISTORY_REVERT, REDO, UNDO } from "./history"
 import { IMAGE_VIEW_DIALOG } from "./image-attach"
@@ -1374,6 +1374,7 @@ export const BASE = defineBuiltin(
       STAGE_CANCEL,
       BIRD_BACK,
       DIALOG_SUBMIT,
+      DIALOG_SUBMIT_WRITING,
       DIALOG_CLOSE,
       MENU_CLOSE,
       PAGE_NEW,
@@ -1940,6 +1941,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:stage-cancel": typeof STAGE_CANCEL
     "@matomezu/base:bird-back": typeof BIRD_BACK
     "@matomezu/base:dialog-submit": typeof DIALOG_SUBMIT
+    "@matomezu/base:dialog-submit-writing": typeof DIALOG_SUBMIT_WRITING
     "@matomezu/base:dialog-close": typeof DIALOG_CLOSE
     "@matomezu/base:menu-close": typeof MENU_CLOSE
     "@matomezu/base:page-new": typeof PAGE_NEW
