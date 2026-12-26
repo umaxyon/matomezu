@@ -1,4 +1,18 @@
 /* 装飾のボックスのボタン（太字のボタンと文字の色の丸）。板は BarPlate */
+/* ボタンの並び。押せない間は、並びごと薄くし、乗せても変えない（薄さはほかの押せないボタンと同じ） */
+.buttons {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.buttons:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
 .toggle {
   all: unset;
   box-sizing: border-box;

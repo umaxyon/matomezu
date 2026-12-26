@@ -46,6 +46,8 @@ export const KO_PROJECT_GLOSSARY = {
   "@matomezu/project-glossary:glossary file": "용어집.md",
   "@matomezu/project-glossary:No terms yet": "아직 용어 없음",
   "@matomezu/project-glossary:No category": "분류 없음",
+  "@matomezu/project-glossary:{word} ({instead})": "{word} ({instead})",
+  "@matomezu/project-glossary:List separator": ", ",
   "@matomezu/project-glossary:Words not to use": "쓰지 않는 단어",
   "@matomezu/project-glossary:None": "없음",
   "@matomezu/project-glossary:Add a term": "용어 추가",
