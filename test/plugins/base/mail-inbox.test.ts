@@ -11,10 +11,13 @@ import { awaitingMailsFrom, inboxRowsOf } from "../../../web/src/plugins/base/ma
 import {
   checkAllState,
   checkAllToggled,
-  FIRST_SHOWN,
+  checkedOnRows,
   inboxFrom,
+  inboxFromShowing,
   inboxOf,
   pickMoved,
+  shownBefore,
+  shownRevealing,
   shownSection,
   unreadInSection,
   unreadOf,
@@ -141,35 +144,48 @@ test("↑↓: 選んでいなければ下で先頭・上で末尾、端では動
 
 const rowsOf = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `m${i}` }))
 
-test("受信トレイの範囲: 最初は 1 つ目の範囲。利用者が選んだ範囲を、行が増えても保つ。行が減って範囲が空になれば最後の範囲", () => {
-  expect(inboxFrom(rowsOf(130), NO_STATE, FIRST_SHOWN)).toBe(0)
-  expect(inboxFrom(rowsOf(130), NO_STATE, { from: 60, anchor: NO_STATE })).toBe(60)
-  expect(inboxFrom(rowsOf(131), NO_STATE, { from: 60, anchor: NO_STATE })).toBe(60)
-  expect(inboxFrom(rowsOf(50), NO_STATE, { from: 60, anchor: NO_STATE })).toBe(30)
-  expect(inboxFrom(rowsOf(0), NO_STATE, { from: 60, anchor: NO_STATE })).toBe(0)
+test("受信トレイの範囲: 出している範囲を、行が増えても保つ。行が減って範囲が空になれば最後の範囲", () => {
+  expect(inboxFrom(130, 0)).toBe(0)
+  expect(inboxFrom(130, 60)).toBe(60)
+  expect(inboxFrom(131, 60)).toBe(60)
+  expect(inboxFrom(50, 60)).toBe(30)
+  expect(inboxFrom(0, 60)).toBe(0)
 })
 
-test("受信トレイの範囲: 範囲を選んだあとに外から選ばれた郵便（しおり・行の移動）が範囲の外なら、その郵便を含む範囲。範囲を選んだときに選んでいた郵便なら、範囲を保つ", () => {
-  expect(inboxFrom(rowsOf(130), "m75", FIRST_SHOWN)).toBe(60)
-  expect(inboxFrom(rowsOf(130), "m29", { from: 0, anchor: NO_STATE })).toBe(0)
-  expect(inboxFrom(rowsOf(130), "m30", { from: 0, anchor: NO_STATE })).toBe(30)
-  // m3 を選んだまま 3 つ目の範囲へ送った: 範囲を保つ
-  expect(inboxFrom(rowsOf(130), "m3", { from: 60, anchor: "m3" })).toBe(60)
-  // 今の範囲の中の郵便を選んだ: 範囲を保つ
-  expect(inboxFrom(rowsOf(130), "m70", { from: 60, anchor: "m3" })).toBe(60)
-  // 消えた郵便を選んでいる: 選んでいないのと同じ
-  expect(inboxFrom(rowsOf(130), "gone", { from: 90, anchor: NO_STATE })).toBe(90)
+test("受信トレイの範囲: 見せる郵便（しおり・行の移動で選んだ物）が範囲の外なら、その郵便を含む範囲に移す。範囲の中か、並びに無ければ、範囲を保つ", () => {
+  expect(inboxFromShowing(rowsOf(130), "m75", 0)).toBe(60)
+  expect(inboxFromShowing(rowsOf(130), "m29", 0)).toBe(0)
+  expect(inboxFromShowing(rowsOf(130), "m30", 0)).toBe(30)
+  expect(inboxFromShowing(rowsOf(130), "m3", 60)).toBe(0)
+  expect(inboxFromShowing(rowsOf(130), "m70", 60)).toBe(60)
+  expect(inboxFromShowing(rowsOf(130), "gone", 90)).toBe(90)
 })
 
-test("全選択: 範囲の郵便を全部チェックしていれば全部外し、一部かどれもなければ全部チェックする。範囲の外のチェックはそのまま", () => {
+test("受信トレイの範囲: 郵便を見せるために移した範囲は、見せる前の範囲に戻せる。そのあとほかの範囲に移していれば戻さない", () => {
+  const revealed = shownRevealing(rowsOf(130), "m3", { from: 60 })
+  expect(revealed.from).toBe(0)
+  expect(shownBefore("m3", revealed)).toEqual({ from: 60 })
+  expect(shownBefore("m3", { from: 90 })).toEqual({ from: 90 })
+  expect(shownBefore("m3", shownRevealing(rowsOf(130), "m70", revealed)).from).toBe(60)
+})
+
+test("全選択: 範囲の郵便を全部チェックしていれば全部外し、一部かどれもなければ全部チェックする", () => {
   const page = ["a", "b", "c"]
   expect(checkAllState(page, new Set())).toBe("none")
   expect(checkAllState(page, new Set(["a", "x"]))).toBe("some")
   expect(checkAllState(page, new Set(page))).toBe("all")
   expect(checkAllState([], new Set(["x"]))).toBe("none")
-  expect([...checkAllToggled(page, new Set(["a", "x"]))].sort()).toEqual(["a", "b", "c", "x"])
+  expect([...checkAllToggled(page, new Set(["a"]))].sort()).toEqual(["a", "b", "c"])
   expect([...checkAllToggled(page, new Set())].sort()).toEqual(["a", "b", "c"])
-  expect([...checkAllToggled(page, new Set(["a", "b", "c", "x"]))]).toEqual(["x"])
+  expect([...checkAllToggled(page, new Set(page))]).toEqual([])
+})
+
+test("チェックは、出している行の郵便の分だけ残し、ほかは外す。外す物が無ければ同じ物を返す", () => {
+  const rows = rowsOf(3)
+  expect([...checkedOnRows(rows, new Set(["m1", "m5"]))]).toEqual(["m1"])
+  expect([...checkedOnRows([], new Set(["m1"]))]).toEqual([])
+  const all = new Set(["m0", "m2"])
+  expect(checkedOnRows(rows, all)).toBe(all)
 })
 
 test("送り手 matomezu の郵便（待ち催促）は AI の区分に入り、未読の数では AI からに入る", () => {

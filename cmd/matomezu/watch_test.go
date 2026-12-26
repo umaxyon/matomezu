@@ -164,7 +164,7 @@ func TestDeliverCommands(t *testing.T) {
 // 渡すコマンドは、watch でも mcp でも、コマンドの行の -- のあとから受け、区切りの -- は含めない
 func TestDeliverCommandFromTheCommandLine(t *testing.T) {
 	var c cli
-	p, err := kong.New(&c)
+	p, err := kong.New(&c, cliOptions()...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,6 +241,26 @@ func TestReadWatchDeliversSessionsAndQuery(t *testing.T) {
 	}
 }
 
+// 知らせを渡して続けなくてよくなったら、次の行を読まずに終える（あとに続く頼みを、受けたまま捨てない）
+func TestReadWatchEndsRightAfterTheLastWake(t *testing.T) {
+	in := strings.NewReader("event: wake\ndata: {\"text\":\"hi\"}\n\n")
+	more, w := io.Pipe()
+	defer w.Close()
+	done := false
+	ended := make(chan error, 1)
+	go func() {
+		ended <- readWatch(io.MultiReader(in, more), func() bool { return !done }, func(aiwire.WakeOut) { done = true }, nil, nil)
+	}()
+	select {
+	case err := <-ended:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("waits for the next line")
+	}
+}
+
 // fixedDeliverer は、いつも同じ結果を答える渡し方
 type fixedDeliverer string
 
@@ -266,7 +286,7 @@ func TestWatchTellsAnOldServerAbsent(t *testing.T) {
 				http.Error(w, "result is delivered, absent, failed or held", http.StatusBadRequest)
 			}
 		}))
-		err := watchOnce(&home.Server{URL: srv.URL + "/"}, "", func() bool { return true }, fixedDeliverer(aiwire.WakeWoken), func(context.Context, *home.Server) {}, nil, nil)
+		err := watchOnce(&home.Server{URL: srv.URL + "/"}, "", func() bool { return true }, fixedDeliverer(aiwire.WakeWoken), nil, func(context.Context, *home.Server) {}, nil, nil)
 		srv.Close()
 		if err != nil || strings.Join(got, ",") != c.want {
 			t.Errorf("old %v: %v, %v", c.old, got, err)

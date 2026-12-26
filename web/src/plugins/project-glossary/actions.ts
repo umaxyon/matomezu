@@ -1,4 +1,4 @@
-// プロジェクト用語集のアクション: 用語の行を書く term-set・消す term-remove、使わない言葉の一覧をまとめて書く banned-set（どれもページが対象で、利用者だけ）と、
+// プロジェクト用語集のアクション: 用語の行を書く term-set・消す term-remove、分類名を変える category-rename、使わない言葉の一覧をまとめて書く banned-set（どれもページが対象で、利用者だけ）と、
 // 用語の行と使わない言葉を全部消す glossary-clear（書庫が対象で、利用者だけ。戻せない）と、
 // 用語集を見せる（On）・隠す（Off）glossary-switch（書庫が対象。プロジェクトのプロジェクト情報のブックの用語集のページを、許可スコープの backyardPage で名乗る）。
 // 切り替えられる者は、プロジェクト情報のブックを変えられる者（taskboard の認可ステップ release-note-writers が、利用者と管理者のワークルームの AI に絞る）で、Off は利用者だけ。
@@ -27,6 +27,7 @@ import {
   PROJECT_INFO_BACKYARD,
   PROJECT_SUBJECT,
   termsOf,
+  withTerms,
 } from "./glossary"
 import { kit } from "./kit"
 import {
@@ -87,6 +88,40 @@ export const TERM_REMOVE = kit.defineAction({
   },
 })
 
+// 確認した分類の全行だけを一度に改名する。確認待ちの提案や他の分類には触れない
+export const CATEGORY_RENAME = kit.defineAction({
+  id: "category-rename",
+  attach: ON_GLOSSARIES,
+  title: "Rename category",
+  aiDescription:
+    "Rename a nonempty category of registered terms (user only). Supply all its term ids in order. The new name must be unused.",
+  target: "page",
+  userOnly: true,
+  permissionScope: "page",
+  args: z.strictObject({
+    category: z.string().min(1),
+    name: z.string().trim().min(1),
+    ids: z.array(z.string().min(1)).min(1),
+  }),
+  run: (page, { category, name, ids }) => {
+    const wrong = notGlossary(page)
+    if (wrong) return wrong
+    const terms = termsOf(page)
+    if (terms.some(t => t.category === name))
+      return { declined: "category already exists", message: kit.message("Category already exists") }
+    const group = terms.filter(t => t.category === category)
+    if (group.length !== ids.length || group.some((t, i) => t.id !== ids[i]))
+      return { declined: "category changed", message: kit.message("Glossary changed") }
+    return {
+      next: withTerms(
+        page,
+        terms.map(t => (t.category === category ? { ...t, category: name } : t)),
+      ),
+      result: {},
+    }
+  },
+})
+
 export const BANNED_SET = kit.defineAction({
   id: "banned-set",
   attach: ON_GLOSSARIES,
@@ -97,6 +132,8 @@ export const BANNED_SET = kit.defineAction({
   userOnly: true,
   permissionScope: "page",
   args: z.strictObject({
+    // 一覧を開いたあと、別の窓で足した語や直した案内を上書きしない
+    expected: z.array(z.strictObject({ id: z.string(), word: z.string(), instead: z.string() })).optional(),
     banned: z.array(
       z.strictObject({ id: z.string().min(1).optional(), word: z.string().trim().min(1), instead: z.string().trim() }),
     ),
@@ -104,6 +141,16 @@ export const BANNED_SET = kit.defineAction({
   run: (page, args, ctx) => {
     const wrong = notGlossary(page)
     if (wrong) return wrong
+    if (args.expected) {
+      const current = bannedOf(page)
+      if (
+        current.length !== args.expected.length ||
+        args.expected.some(
+          (r, i) => r.id !== current[i]?.id || r.word !== current[i]?.word || r.instead !== current[i]?.instead,
+        )
+      )
+        return { declined: "words changed", message: kit.message("Glossary changed") }
+    }
     const done = bannedWritten(page, args.banned, ctx.newId)
     return "declined" in done ? done : { next: done.page, result: {} }
   },

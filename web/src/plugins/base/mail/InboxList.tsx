@@ -90,7 +90,7 @@ export function Row(p: {
   )
 }
 
-// 全選択（消すボタンの左）: 今の範囲の消せる郵便 ids を全部チェックしていればチェック、一部なら「−」。押すと、全部チェックしていれば全部外し、ほかは全部チェックする（ほかの範囲の郵便は触らない）。消せる郵便が無ければ押せない
+// 全選択（消すボタンの左）: 今の範囲の消せる郵便 ids を全部チェックしていればチェック、一部なら「−」。押すと、全部チェックしていれば全部外し、ほかは全部チェックする。消せる郵便が無ければ押せない
 export function CheckAll(p: {
   ids: readonly string[]
   checked: ReadonlySet<string>
@@ -131,6 +131,8 @@ export function RemoveChecked({ mails, onRemoved }: { mails: readonly Mail[]; on
   const catalog = useCoreCatalog()
   const { perform, showToast } = useActions()
   const [asking, setAsking] = useState(false)
+  // 確かめている間に、チェックした郵便が 1 通も無くなった（新しい郵便に押されて見えなくなったなど）ら、確かめを閉じる
+  if (asking && mails.length === 0) setAsking(false)
   const landmark = useLandmarkRef<HTMLButtonElement>(MAIL_REMOVE_CHECKED_LANDMARK.id)
   const remove = () => {
     setAsking(false)

@@ -1,6 +1,15 @@
 // ワークフローの設定とモデルの履歴、プロジェクトから開く画面
 import { defineBuiltin } from "../../plugin-api/builtin"
-import { ASSIGNMENT, INITIAL_REVIEW, REVIEW_ANSWERED, REVIEW_OPENED, SNAPSHOT } from "./assignment"
+import {
+  ASSIGNMENT,
+  DELIVERY_REVIEW,
+  END_REVIEW,
+  INITIAL_REVIEW,
+  KEEP_REVIEW,
+  REVIEW_ANSWERED,
+  REVIEW_OPENED,
+  SNAPSHOT,
+} from "./assignment"
 import { READ } from "./instructions"
 import { kit } from "./kit"
 import { FAILURE, RECEIVE, SEND, UNDELIVERED, WORKFLOW_MAIL } from "./mail"
@@ -14,11 +23,11 @@ export const WORKFLOW_PLUGIN = defineBuiltin(
   kit.plugin({
     title: "Workflow",
     description: "Workflow description",
-    subjects: [WORKFLOW, MODELS, ASSIGNMENT, ATTACHMENT],
+    subjects: [WORKFLOW, MODELS, ASSIGNMENT, DELIVERY_REVIEW, ATTACHMENT],
     enums: [DISTRIBUTED],
     mails: [WORKFLOW_MAIL, FAILURE],
     actions: [SAVE, READ, IMPORT, COPY, SEND, RECEIVE, UNDELIVERED],
-    followSteps: [REMEMBER, SNAPSHOT, INITIAL_REVIEW, REVIEW_OPENED, REVIEW_ANSWERED],
+    followSteps: [REMEMBER, SNAPSHOT, KEEP_REVIEW, END_REVIEW, INITIAL_REVIEW, REVIEW_OPENED, REVIEW_ANSWERED],
     permissions: [CLOSE_AFTER_OK],
     pluginStates: [EDITS],
     dialogs: [GIT_DIALOG, TRANSFER_DIALOG],
@@ -27,6 +36,7 @@ export const WORKFLOW_PLUGIN = defineBuiltin(
 declare module "../../core/catalog" {
   interface SubjectTable {
     "@matomezu/workflow:attachment": typeof ATTACHMENT
+    "@matomezu/workflow:delivery-review": typeof DELIVERY_REVIEW
     "@matomezu/workflow:assignment": typeof ASSIGNMENT
     "@matomezu/workflow:workflow": typeof WORKFLOW
     "@matomezu/workflow:models": typeof MODELS
@@ -39,13 +49,13 @@ declare module "../../core/catalog" {
     "@matomezu/workflow:failure": typeof FAILURE
   }
   interface ActionTable {
-    "@matomezu/workflow:send": typeof SEND
-    "@matomezu/workflow:receive": typeof RECEIVE
-    "@matomezu/workflow:undelivered": typeof UNDELIVERED
-    "@matomezu/workflow:import": typeof IMPORT
-    "@matomezu/workflow:copy": typeof COPY
-    "@matomezu/workflow:read": typeof READ
-    "@matomezu/workflow:save": typeof SAVE
+    "@matomezu/workflow:workflow-send": typeof SEND
+    "@matomezu/workflow:workflow-receive": typeof RECEIVE
+    "@matomezu/workflow:workflow-undelivered": typeof UNDELIVERED
+    "@matomezu/workflow:workflow-import": typeof IMPORT
+    "@matomezu/workflow:workflow-copy": typeof COPY
+    "@matomezu/workflow:workflow-read": typeof READ
+    "@matomezu/workflow:workflow-save": typeof SAVE
   }
   interface PluginStateTable {
     "@matomezu/workflow:edits": typeof EDITS

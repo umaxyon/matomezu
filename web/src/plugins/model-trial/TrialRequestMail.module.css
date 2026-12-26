@@ -1,0 +1,58 @@
+/* 試験の頼みの郵便の、選んだ郵便の下の行 */
+.request {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+}
+.rows {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+.rows > dt {
+  color: var(--skin-text-muted);
+}
+.rows > dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.notes {
+  margin: 0;
+  padding: 10px 0 0 18px;
+  border-top: 1px solid var(--skin-border);
+  color: var(--skin-text-muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.course {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 10px;
+  border-top: 1px solid var(--skin-border);
+  overflow-wrap: anywhere;
+}
+.missing,
+.small {
+  margin: 0;
+  color: var(--skin-text-muted);
+  font-size: 12px;
+}
+.missing {
+  color: var(--skin-warn);
+}
+.reason {
+  white-space: pre-line;
+}
+/* 説明の全部が見えない高さでも、ボタンは見える所の下の端に留める */
+.choices {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 0;
+  background: var(--skin-stage);
+}

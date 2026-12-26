@@ -11,8 +11,8 @@ import type { TextLook } from "./text-fit"
 // 定義オブジェクトの拡張ポイントに、slide の id を頭に付けて書き足す項目（どれも書かなくてよい。書かなければ既定のふるまい）:
 // - line: 点で形を決める線の、点と項目の変換。drawn は引いて置くときの点（free: 引いた跡のすべて・ends: 両端）
 // - text: 枠を字に寄せて書く（置いてすぐ字を打ち、ダブルクリックで書き換え、角のつまみで字の大きさも変わる）
-// - one-line-text: 胴の中に 1 行の字を書く（置いてすぐ字を打ち、ダブルクリックで書き換える。枠は字で変わらない）
-// - placed-along: 根元から先へ引いて置く形の、押しただけで置く大きさ
+// - one-line-text: 胴の中に 1 行の字を書く（ダブルクリックで書き換える。枠は字で変わらない）
+// - placed-along: 根元から先へ引いて置く形の、押しただけで置く大きさと引いた長さに応じた高さ
 // - handles: 枠のつまみのほかに出す、点のつまみ
 // - frame-follow: 枠が変わったときに、同じ書き込みで直す項目
 // - selection: 選んだときの出し方
@@ -23,7 +23,7 @@ declare module "../../../core/catalog" {
     "@matomezu/slide:line"?: LinePointRule
     "@matomezu/slide:text"?: TextItemRule
     "@matomezu/slide:one-line-text"?: OneLineTextRule
-    "@matomezu/slide:placed-along"?: Size
+    "@matomezu/slide:placed-along"?: Size & { heightAt(length: number): number }
     "@matomezu/slide:handles"?: HandlePointRule
     "@matomezu/slide:frame-follow"?: FrameFollowRule
     "@matomezu/slide:selection"?: SelectionRule
@@ -95,7 +95,7 @@ export const textItemRuleOf = (catalog: CoreCatalog, item: string): TextItemRule
 export const oneLineTextRuleOf = (catalog: CoreCatalog, item: string): OneLineTextRule | typeof NOT_TEXT_ITEM =>
   rulesOf(catalog, item)[kit.name("one-line-text")] ?? NOT_TEXT_ITEM
 
-// 字を書く形: 置いてすぐ字を打ち、ダブルクリックで書き換え、空の字で置く
+// 字を書く形: ダブルクリックで書き換え、空の字で置く
 export const writesText = (catalog: CoreCatalog, item: string): boolean =>
   textItemRuleOf(catalog, item) !== NOT_TEXT_ITEM || oneLineTextRuleOf(catalog, item) !== NOT_TEXT_ITEM
 // 角のつまみで、枠と一緒に字の大きさも変わる形（文字枠・吹き出し）
@@ -178,7 +178,7 @@ export function placedAlong(
   const size = rulesOf(catalog, item)[kit.name("placed-along")]
   if (!size) return NOT_PLACED_ALONG
   if (!moved) return { rect: { x: from.x, y: from.y, w: size.w, h: size.h }, rotation: 0 }
-  return frameAlong(from, to, size.h, min)
+  return frameAlong(from, to, size.heightAt(Math.hypot(to.x - from.x, to.y - from.y)), min)
 }
 
 // 点のつまみ: of は枠の中の割合の点、moved は点を動かしたときの項目、reframe は動かしたときの枠の直し方
@@ -273,6 +273,7 @@ export type StyleField =
   | "arrow-heads"
   | "pattern"
   | "corner"
+  | "join"
 export const styleFieldsOf = (catalog: CoreCatalog, item: string): readonly StyleField[] =>
   rulesOf(catalog, item)[kit.name("style-fields")] ?? []
 

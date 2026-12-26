@@ -5,31 +5,47 @@ import type { CoreCatalog } from "../core/core-catalog"
 import { ENUM_REF, enumValuesText } from "../core/enum-ref"
 import { ID_REF } from "../core/id-ref"
 
-type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
-type Obj = { [key: string]: Json }
+type Json = null | boolean | number | string | readonly Json[] | Obj
+type Obj = { readonly [key: string]: Json }
 
 const isObj = (v: Json | undefined): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v)
 
 // zod の形 schema を、AI に見せる JSON Schema にする: $schema の行は外し、印（core/id-ref.ts・core/enum-ref.ts）を AI に見せる形にし、
 // 何度も出る部分は、そのほうが短くなるなら $defs に 1 回だけ書いて $ref で指す
 export function aiSchema(schema: z.ZodType, catalog: Pick<CoreCatalog, "enumValues" | "enums">): Obj {
+  const known = shownSchemas.get(schema)
+  // 列挙の印があれば、今の機能台帳の値で書いた文が前と同じときだけ使い回す
+  if (known && [...known.enums].every(([mark, text]) => enumValuesText(catalog, mark) === text)) return known.shown
   const { $schema: _, ...out } = z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as Obj
-  return shared(shownMarks(out, catalog) as Obj)
+  const enums = new Map<string, string>()
+  const textOf = (mark: string) => {
+    const text = enums.get(mark) ?? enumValuesText(catalog, mark)
+    enums.set(mark, text)
+    return text
+  }
+  const shown = shared(shownMarks(out, textOf) as Obj)
+  shownSchemas.set(schema, { shown, enums })
+  return shown
 }
+
+// 前に書き出した物（zod の形 → AI に見せる形と、その中の列挙の印ごとの文）。プラグインを足して組み直しても、ビルトインプラグインの定義の形は同じ物なので、書き出し直さない。
+// shown はいくつもの組が使い回すので、書き換えられない型で渡す
+const shownSchemas = new WeakMap<z.ZodType, { shown: Obj; enums: ReadonlyMap<string, string> }>()
 
 // 印（meta なので JSON Schema に出る）を AI に見せる形にした物: id の入る所の印は外し（AI に見せる形は、その印の有る無しで変えない）、
 // 列挙の印は外して、説明に機能台帳の値の id と aiDescription を並べる
-function shownMarks(v: Json, catalog: Pick<CoreCatalog, "enumValues" | "enums">): Json {
-  if (Array.isArray(v)) return v.map(x => shownMarks(x, catalog))
+// （textOf は、列挙の印から、その文を引く）
+function shownMarks(v: Json, textOf: (mark: string) => string): Json {
+  if (Array.isArray(v)) return v.map(x => shownMarks(x, textOf))
   if (!isObj(v)) return v
   const out = Object.fromEntries(
     Object.entries(v)
       .filter(([k, x]) => !(k === ID_REF && x === true) && k !== ENUM_REF)
-      .map(([k, x]) => [k, shownMarks(x, catalog)]),
+      .map(([k, x]) => [k, shownMarks(x, textOf)]),
   )
   const mark = v[ENUM_REF]
   if (typeof mark !== "string") return out
-  const values = enumValuesText(catalog, mark)
+  const values = textOf(mark)
   return { ...out, description: typeof out.description === "string" ? `${out.description}\n${values}` : values }
 }
 
@@ -137,7 +153,7 @@ const withoutDescriptions = (v: Json): Json =>
 // 部分 part に、それが（たどって）指す args の $defs を添える
 function withRefs(part: Json, args: Obj): Json {
   const all = isObj(args.$defs) ? args.$defs : {}
-  const used: Obj = {}
+  const used: Record<string, Json> = {}
   const visit = (v: Json) => {
     if (Array.isArray(v)) v.forEach(visit)
     else if (isObj(v))

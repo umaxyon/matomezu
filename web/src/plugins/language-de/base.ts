@@ -2,6 +2,8 @@
 import type { MessageKey } from "../../plugin-api"
 
 export const DE_BASE = {
+  "@matomezu/base:Folder tree": "Ordnerbaum",
+  "@matomezu/base:New item": "Neu",
   "@matomezu/base:Split screen": "Bildschirm teilen",
   "@matomezu/base:Close stage": "Bühne schließen",
   "@matomezu/base:Widen stage": "Bühne verbreitern",
@@ -477,7 +479,7 @@ export const DE_BASE = {
   "@matomezu/base:Mark": "Markierung",
   "@matomezu/base:Mark for {name}": "Markierung für {name}",
   "@matomezu/base:Add mark": "Markierung hinzufügen",
-  "@matomezu/base:Mark mark read": "Markierung als gelesen markieren",
+  "@matomezu/base:Mark a mark read": "Markierung als gelesen markieren",
   "@matomezu/base:Remove mark": "Markierung entfernen",
   "@matomezu/base:Remove?": "Entfernen?",
   "@matomezu/base:Show {name}": "{name} anzeigen",
@@ -1249,6 +1251,9 @@ export const DE_BASE = {
   "@matomezu/base:Could not redo": "Wiederholen nicht möglich",
   '@matomezu/base:{reason}: "{name}"': "{reason}: „{name}“",
   "@matomezu/base:How to open matomezu": "So öffnen Sie matomezu",
+  "@matomezu/base:Too many windows are open": "Zu viele Fenster sind geöffnet",
+  "@matomezu/base:Close another window in this browser, and matomezu opens here":
+    "Schließen Sie ein anderes Fenster in diesem Browser, dann öffnet sich matomezu hier",
   "@matomezu/base:Ask your AI to “run {command}”, or run it in a terminal":
     "Bitten Sie Ihre KI, „{command} auszuführen“, oder führen Sie es in einem Terminal aus",
   "@matomezu/base:Type the code shown on the screen of the machine running matomezu (Settings › Network › Open on another machine)":

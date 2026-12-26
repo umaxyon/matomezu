@@ -137,6 +137,7 @@ export const ES_TASKBOARD = {
   "@matomezu/taskboard:Latest": "Más reciente",
   "@matomezu/taskboard:None": "Ninguno",
   "@matomezu/taskboard:current work": "Trabajo actual",
+  "@matomezu/taskboard:switch current ticket": "Cambiar el ticket actual",
   "@matomezu/taskboard:start ticket": "Iniciar un ticket",
   "@matomezu/taskboard:leave ticket": "Dejar un ticket",
   "@matomezu/taskboard:Add ticket by AI": "Agregar un ticket",
@@ -233,6 +234,7 @@ export const ES_TASKBOARD = {
   "@matomezu/taskboard:Tickets, stories, histories and worker books in one file":
     "Tickets, historias, historiales y libros de trabajo en un archivo",
   "@matomezu/taskboard:Could not export the project": "No se pudo exportar el proyecto",
+  "@matomezu/taskboard:The project is too large to export": "El proyecto es demasiado grande para exportarlo",
   "@matomezu/taskboard:Ticket size": "Tamaño del ticket",
   "@matomezu/taskboard:Show priority": "Mostrar prioridad",
   "@matomezu/taskboard:Show volume": "Mostrar volumen",

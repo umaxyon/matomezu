@@ -2,7 +2,9 @@
 // keepHere: 分けた並びの中から分割で開くとき、起点（この一覧を出しているスクリーン）を残してもう片方の段を替える
 import { useShallow } from "zustand/react/shallow"
 import { useMatomezuState, useUiCatalog } from "../../../ui/store-context"
+import { kit } from "../kit"
 import { PAGE } from "../library/icons"
+import { useScreenRegionRef } from "../stand/anchor-context"
 import { OneLineText } from "../text/OneLineText"
 import { openablePageRow } from "../utils/page-row"
 import { useBookOpenChoice } from "../window/useBookOpenChoice"
@@ -20,7 +22,7 @@ export function WorkerBookPages({ found, keepHere }: { found: FoundWorkerBook; k
     ),
   )
   return (
-    <ul className={styles.list}>
+    <ul ref={useScreenRegionRef(kit.name("worker-book-pages"))} className={styles.list}>
       {found.pages.map((page, i) => (
         <PageRow
           key={page}

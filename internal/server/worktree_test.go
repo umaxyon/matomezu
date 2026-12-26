@@ -1,6 +1,7 @@
 package server
 
 import (
+	"fmt"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"strings"
 	"testing"
@@ -177,7 +178,7 @@ func TestWorktreeEditOverTheAPI(t *testing.T) {
 	project := projectOf(t, s.URL)
 	guard := func(on string) {
 		t.Helper()
-		if code, got := postPerform(t, s.URL, `{"action":"@matomezu/workflow:save","args":{"project":"`+project+`","change":{"kind":"guard","guard":"worktreeNudge","on":`+on+`}}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+		if code, got := postPerform(t, s.URL, `{"action":"@matomezu/workflow:workflow-save","args":{"project":"`+project+`","change":{"kind":"guard","guard":"worktreeNudge","on":`+on+`}}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 			t.Fatalf("guard = %d %s", code, got)
 		}
 	}
@@ -212,7 +213,7 @@ func TestWorktreeEditOverTheAPI(t *testing.T) {
 }
 
 // 同機ホストの参加者の居る worktree（環境をまたぐ値）を編集したら、編集した AI にだけ、相手のホストエイリアスつきで組ごとに 1 度知らせる。
-// 守りで止めた組は知らせ済みにしない。機の印が無い・違うホストには問わず、問われても答えない
+// 守りで止めた組は知らせ済みにしない。機の鍵が無い・違うホストには問わず、問われても答えない
 func TestWorktreeNudgeReachesSameMachineHosts(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -221,8 +222,8 @@ func TestWorktreeNudgeReachesSameMachineHosts(t *testing.T) {
 		told         bool
 	}{
 		{"same", "m1", "m1", false, true},
-		{"no mark", "", "", false, false},
-		{"other mark", "m1", "m2", false, false},
+		{"no key", "", "", false, false},
+		{"other key", "m1", "m2", false, false},
 		{"asked by a host that is not a same-machine host", "m1", "", true, false},
 	} {
 		as, bs, a, b := pairedWorldsOn(t, c.ma, c.mb)
@@ -266,7 +267,7 @@ func TestWorktreeNudgeReachesSameMachineHosts(t *testing.T) {
 		project := projectOf(t, as.URL)
 		guard := func(on string) {
 			t.Helper()
-			if code, got := postPerform(t, as.URL, `{"action":"@matomezu/workflow:save","args":{"project":"`+project+`","change":{"kind":"guard","guard":"worktreeNudge","on":`+on+`}}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+			if code, got := postPerform(t, as.URL, `{"action":"@matomezu/workflow:workflow-save","args":{"project":"`+project+`","change":{"kind":"guard","guard":"worktreeNudge","on":`+on+`}}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 				t.Fatalf("guard = %d %s", code, got)
 			}
 		}
@@ -295,5 +296,21 @@ func TestWorktreeNudgeReachesSameMachineHosts(t *testing.T) {
 		if strings.Contains(lines, "started editing") {
 			t.Fatalf("told the AI that is only there on the other host: %s", lines)
 		}
+	}
+}
+
+// 同機ホストの答えは、ワークルームの名前に合う物だけを、数の上限まで読む
+func TestReadFarRooms(t *testing.T) {
+	t.Parallel()
+	got := readFarRooms([]farRoom{{""}, {"a\nb"}, {"a\x1b[2J"}, {strings.Repeat("x", 200)}, {"すずめ"}})
+	if len(got) != 2 || got[0].Name != "a b" || got[1].Name != "すずめ" {
+		t.Fatalf("rooms %q", got)
+	}
+	var many []farRoom
+	for i := range worktreeFarRoomsMax + 5 {
+		many = append(many, farRoom{fmt.Sprintf("r%d", i)})
+	}
+	if got := readFarRooms(many); len(got) != worktreeFarRoomsMax {
+		t.Fatalf("%d rooms", len(got))
 	}
 }

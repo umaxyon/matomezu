@@ -154,3 +154,30 @@ test("利用者がブックを捨てると、開いているビジターの窓�
   expect(await looking.evaluate(() => "stillOpen" in window)).toBe(true)
   await expect(looking.getByRole("button", { name: "伝言を開く" })).toHaveCount(0)
 })
+
+test("同じブラウザで開いたビジターの窓が多すぎると訳を出し、ほかの窓を閉じると、その窓に開く", async ({
+  newVisitorPage,
+}) => {
+  const v = await newVisitorPage()
+  await v.goto(CONTROL_CENTER_URL)
+  await expect(v.getByText("見るだけ", { exact: true })).toBeVisible()
+  // ほかの窓の代わりに、同じ画面 cookie で知らせにつなぐ（この窓と合わせて 20 本）
+  const cookie = (await v.context().cookies()).map(c => `${c.name}=${c.value}`).join("; ")
+  const others = await Promise.all(
+    Array.from({ length: 19 }, async () => {
+      const stop = new AbortController()
+      const res = await fetch(new URL("/api/events", v.url()), { headers: { Cookie: cookie }, signal: stop.signal })
+      expect(res.status).toBe(200)
+      return stop
+    }),
+  )
+  const late = await v.context().newPage()
+  await late.goto(CONTROL_CENTER_URL)
+  await expect(late.getByRole("heading", { name: "開いている窓が多すぎます" })).toBeVisible()
+  // 前からの窓はそのまま
+  await expect(v.getByText("見るだけ", { exact: true })).toBeVisible()
+  others[0]!.abort()
+  await expect(late.getByText("見るだけ", { exact: true })).toBeVisible({ timeout: 20_000 })
+  await expect(late.getByRole("heading", { name: "開いている窓が多すぎます" })).toHaveCount(0)
+  for (const other of others) other.abort()
+})

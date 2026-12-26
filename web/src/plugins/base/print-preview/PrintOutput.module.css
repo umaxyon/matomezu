@@ -19,33 +19,8 @@
 .sheet + .sheet {
   break-before: page;
 }
-/* 刷るときは、刷る物の入れ物だけを出し、画面（#root）もほかの body の直下の物も隠す */
+/* 刷るときに、画面とほかの物を隠すのは print-pages.ts の PRINT_ONLY_RULES（刷る物を描いている間だけ在る規則） */
 @media print {
-  :global(html):has(> body > .output),
-  :global(body):has(> .output) {
-    height: auto;
-    background: none;
-  }
-  /* 刷る物のほか（画面も、ブラウザの拡張機能などがページに足した要素も）は、display が自分で決められていても、流れの外の大きさ 0 にして、空の紙を足さない */
-  :global(body):has(> .output) > :not(.output),
-  :global(html):has(> body > .output) > :not(:global(head)):not(:global(body)) {
-    /* biome-ignore lint/complexity/noImportantStyles: 足された要素が自分で決めた style（インラインの display など）より強くするため */
-    display: none !important;
-    /* biome-ignore lint/complexity/noImportantStyles: 足された要素が自分で決めた style（インラインの display など）より強くするため */
-    position: absolute !important;
-    /* biome-ignore lint/complexity/noImportantStyles: 足された要素が自分で決めた style（インラインの display など）より強くするため */
-    width: 0 !important;
-    /* biome-ignore lint/complexity/noImportantStyles: 足された要素が自分で決めた style（インラインの display など）より強くするため */
-    height: 0 !important;
-    /* biome-ignore lint/complexity/noImportantStyles: 足された要素が自分で決めた style（インラインの display など）より強くするため */
-    margin: 0 !important;
-    /* biome-ignore lint/complexity/noImportantStyles: 足された要素が自分で決めた style（インラインの display など）より強くするため */
-    padding: 0 !important;
-    /* biome-ignore lint/complexity/noImportantStyles: 足された要素が自分で決めた style（インラインの display など）より強くするため */
-    border: 0 !important;
-    /* biome-ignore lint/complexity/noImportantStyles: 足された要素が自分で決めた style（インラインの display など）より強くするため */
-    overflow: hidden !important;
-  }
   .output {
     position: static;
     visibility: visible;

@@ -18,8 +18,10 @@ import { SLIDE_PLUGIN } from "./items/slide"
 import { LANGUAGE_DE_PLUGIN } from "./language-de"
 import { LANGUAGE_ES_PLUGIN } from "./language-es"
 import { LANGUAGE_FR_PLUGIN } from "./language-fr"
+import { LANGUAGE_IT_PLUGIN } from "./language-it"
 import { LANGUAGE_KO_PLUGIN } from "./language-ko"
 import { LANGUAGE_PT_BR_PLUGIN } from "./language-pt-br"
+import { LANGUAGE_VI_PLUGIN } from "./language-vi"
 import { LANGUAGE_ZH_CN_PLUGIN } from "./language-zh-cn"
 import { LANGUAGE_ZH_TW_PLUGIN } from "./language-zh-tw"
 import { MANUAL_PLUGIN } from "./manual"
@@ -91,6 +93,8 @@ export const BUILTIN: readonly [
   typeof LANGUAGE_FR_PLUGIN,
   typeof LANGUAGE_ES_PLUGIN,
   typeof LANGUAGE_PT_BR_PLUGIN,
+  typeof LANGUAGE_VI_PLUGIN,
+  typeof LANGUAGE_IT_PLUGIN,
 ] = [
   BASE,
   CONTROL_CENTER_PLUGIN,
@@ -136,6 +140,8 @@ export const BUILTIN: readonly [
   LANGUAGE_FR_PLUGIN,
   LANGUAGE_ES_PLUGIN,
   LANGUAGE_PT_BR_PLUGIN,
+  LANGUAGE_VI_PLUGIN,
+  LANGUAGE_IT_PLUGIN,
 ]
 
 // ビルトインのインスタンスの、コントロールセンター（エンジンとテストが読む。画面は plugins/ui.ts の同じ値を読む）

@@ -150,9 +150,26 @@ func TestStagesAURL(t *testing.T) {
 	for _, u := range []string{"http://example.com/ex2.zip", "https://me:secret@example.com/ex2.zip", "ftp://example.com/ex2.zip"} {
 		if _, err := h.StageSource(plugin.Source{Kind: plugin.OriginURL, URL: u}); err == nil {
 			t.Fatalf("stage %s was not refused", u)
+		} else if strings.Contains(err.Error(), "secret") {
+			t.Fatalf("stage %s = %v", u, err)
 		}
 	}
 	if _, err := h.StageSource(plugin.Source{Kind: plugin.OriginURL, URL: srv.URL + "/none.zip"}); !errors.Is(err, errSourceNotFound) {
 		t.Fatalf("stage a missing URL = %v", err)
+	}
+}
+
+// ログに出すインストール元は、種類と、場所か、利用者名とクエリを除いた URL
+func TestSourceShownHidesKeys(t *testing.T) {
+	t.Parallel()
+	for text, want := range map[string]string{
+		"https://me:secret@example.com/ex2.zip?sig=secret#secret": "url https://example.com/ex2.zip",
+		"https://exa mple.com/?sig=secret":                        "url",
+		"ftp://me:secret@example.com/ex2.zip":                     "npm",
+		"/some/where":                                             "path /some/where",
+	} {
+		if got := sourceShown(sourceOf(text)); got != want {
+			t.Errorf("sourceShown(%s) = %q; want %q", text, got, want)
+		}
 	}
 }

@@ -1,5 +1,5 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { git } from "../../scripts/git-main"
@@ -303,6 +303,29 @@ test("Go は差分・全体・PostgreSQL と流し直しで 1 パッケージの
   for (const step of [STEPS.go, pg]) {
     const again = step?.rerun?.([{ step: step.step, where: "example/storage", title: "TestX" }])
     expect(again).toEqual([[...cmd, "example/storage", "-run", "^(TestX)$"]])
+  }
+})
+
+test("別の地点で確かめるコマンドは、その地点に無いファイルとパッケージを外し、e2e は行を付けない", () => {
+  const d = tmp()
+  mkdirSync(join(d, "e2e"))
+  mkdirSync(join(d, "test"))
+  mkdirSync(join(d, "internal/a"), { recursive: true })
+  mkdirSync(join(d, "internal/empty"))
+  writeFileSync(join(d, "go.mod"), "module example.com/m\n\ngo 1.27\n")
+  for (const f of ["e2e/a.spec.ts", "test/a.test.ts", "internal/a/a.go"]) writeFileSync(join(d, f), "")
+  const f = (step: string, where: string, title = "TestX") => ({ step, where, title })
+  const e2e = [f("e2e", "a.spec.ts:3", "x"), f("e2e", "a.spec.ts:9", "y"), f("e2e", "gone.spec.ts:1", "z")]
+  expect(e2eStep.rerunAt?.(e2e, d)).toEqual([[...e2eStep.cmd, "e2e/a.spec.ts"]])
+  expect(e2eStep.rerunAt?.(e2e.slice(2), d)).toEqual([])
+  const unit = STEPS.light.find(s => s.step === "unit")
+  const again = unit?.rerunAt?.([f("unit", "test/a.test.ts"), f("unit", "test/gone.test.ts")], d)
+  expect(again?.map(c => c.slice(-1))).toEqual([["./test/a.test.ts"]])
+  expect(again?.[0]).not.toContain("./test/gone.test.ts")
+  expect(unit?.rerunAt?.([f("unit", "test/gone.test.ts")], d)).toEqual([])
+  for (const step of [STEPS.go, STEPS.light.find(s => s.step === "go-postgres")]) {
+    const pkgs = ["a", "gone", "empty"].map(p => f(step?.step ?? "", `example.com/m/internal/${p}`))
+    expect(step?.rerunAt?.(pkgs, d)).toEqual([[...goTestCmd(["example.com/m/internal/a"]), "-run", "^(TestX)$"]])
   }
 })
 

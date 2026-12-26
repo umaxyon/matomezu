@@ -653,3 +653,56 @@ func TestWSLProxyBeats(t *testing.T) {
 		waitKilled(t, killed)
 	})
 }
+
+// tcpPair は、つないだ TCP の両端
+func tcpPair(t *testing.T) (near, far net.Conn) {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	if near, err = net.Dial("tcp", ln.Addr().String()); err != nil {
+		t.Fatal(err)
+	}
+	if far, err = ln.Accept(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { near.Close(); far.Close() })
+	return near, far
+}
+
+// 常駐が閉じたら、LAN の相手が黙って開いたままでも、WSLプロキシは両方を閉じる。LAN の相手が送り終えただけなら、常駐の答えを待つ
+func TestPipeEndsAfterTheResidentCloses(t *testing.T) {
+	shorten(t, &pipeLinger, 100*time.Millisecond)
+	peerEnd, lan := tcpPair(t)
+	wsl, resident := tcpPair(t)
+	ended := make(chan struct{})
+	go func() { pipe(lan, wsl); close(ended) }()
+	_ = peerEnd.(*net.TCPConn).CloseWrite()
+	select {
+	case <-ended:
+		t.Fatal("the pipe ended before the resident answered")
+	case <-time.After(400 * time.Millisecond):
+	}
+	if _, err := resident.Write([]byte("ok")); err != nil {
+		t.Fatal(err)
+	}
+	b := make([]byte, 2)
+	if _, err := io.ReadFull(peerEnd, b); err != nil || string(b) != "ok" {
+		t.Fatalf("the answer = %q %v", b, err)
+	}
+	resident.Close()
+	<-ended
+
+	_, lan = tcpPair(t) // 黙って開いたままの相手
+	wsl, resident = tcpPair(t)
+	ended = make(chan struct{})
+	go func() { pipe(lan, wsl); close(ended) }()
+	resident.Close()
+	select {
+	case <-ended:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the pipe goes on after the resident closed")
+	}
+}

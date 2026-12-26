@@ -2,6 +2,8 @@
 import type { MessageKey } from "../../plugin-api"
 
 export const FR_BASE = {
+  "@matomezu/base:Folder tree": "Arborescence",
+  "@matomezu/base:New item": "Nouveau",
   "@matomezu/base:Split screen": "Diviser l'écran",
   "@matomezu/base:Close stage": "Fermer la scène",
   "@matomezu/base:Widen stage": "Élargir la scène",
@@ -481,7 +483,7 @@ export const FR_BASE = {
   "@matomezu/base:Mark": "Marque",
   "@matomezu/base:Mark for {name}": "Marque pour {name}",
   "@matomezu/base:Add mark": "Ajouter une marque",
-  "@matomezu/base:Mark mark read": "Marquer la marque comme lue",
+  "@matomezu/base:Mark a mark read": "Marquer la marque comme lue",
   "@matomezu/base:Remove mark": "Retirer la marque",
   "@matomezu/base:Remove?": "Retirer ?",
   "@matomezu/base:Show {name}": "Afficher {name}",
@@ -1198,6 +1200,9 @@ export const FR_BASE = {
   "@matomezu/base:Could not redo": "Impossible de rétablir",
   '@matomezu/base:{reason}: "{name}"': "{reason} : « {name} »",
   "@matomezu/base:How to open matomezu": "Comment ouvrir matomezu",
+  "@matomezu/base:Too many windows are open": "Trop de fenêtres sont ouvertes",
+  "@matomezu/base:Close another window in this browser, and matomezu opens here":
+    "Fermez une autre fenêtre de ce navigateur, et matomezu s’ouvrira ici",
   "@matomezu/base:Ask your AI to “run {command}”, or run it in a terminal":
     "Demandez à votre IA de « lancer {command} », ou lancez-la dans un terminal",
   "@matomezu/base:Type the code shown on the screen of the machine running matomezu (Settings › Network › Open on another machine)":

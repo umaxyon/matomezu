@@ -380,7 +380,8 @@ var claudeDesktop = &desktopCLI{
 	find: func(roots []string) (string, error) {
 		return newestClaudeDesktopCLI(roots, claudeprogram.Exe(runtime.GOOS))
 	},
-	restart: claudeprogram.RestartDesktopMessage,
+	appTitle: "Claude Desktop",
+	restart:  claudeprogram.RestartDesktopMessage,
 }
 
 // newestClaudeDesktopCLI は、置き場 roots の Claude Desktop の CLI（実行ファイルの名前 exe）のうち一番新しい版の物（無ければ errNoClaude）

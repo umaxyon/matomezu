@@ -67,6 +67,16 @@ test("引いて置けば引いた向きに回し、押しただけなら右向�
   if (up === NOT_PLACED_ALONG) throw new Error("矢印は引いて置く")
   expect(up.rotation).toBe(270)
   expect(up.rect.w).toBe(100)
+  expect(up.rect.h).toBe(30)
+  for (const [length, height] of [
+    [30, 16],
+    [320, 96],
+    [800, 240],
+    [1200, 240],
+  ] as const) {
+    const arrow = placedAlong(CORE_CATALOG, ARROW, { x: 0, y: 0 }, { x: length, y: 0 }, true, 24)
+    expect(arrow).toMatchObject({ rect: { w: length, h: height } })
+  }
   expect(centerOf(up.rect)).toEqual({ x: 100, y: 150 })
   expect(placedAlong(CORE_CATALOG, "@matomezu/slide:slide-rectangle", { x: 0, y: 0 }, { x: 9, y: 9 }, true, 8)).toBe(
     NOT_PLACED_ALONG,
@@ -77,6 +87,7 @@ test("上下の辺で太さを変えると、真ん中の線を留めて両側�
   const rect = { x: 0, y: 0, w: 200, h: 40 }
   const wider = resizedRect(rect, 0, { top: true }, { x: 0, y: -10 }, 16, "across")
   expect(wider).toEqual({ x: 0, y: -10, w: 200, h: 60 })
+  expect(resizedRect(rect, 0, { bottom: true }, { x: 0, y: 160 }, 16, "across").h).toBe(360)
   const thin = resizedRect(rect, 0, { bottom: true }, { x: 0, y: -100 }, 16, "across")
   expect(thin).toEqual({ x: 0, y: 12, w: 200, h: 16 })
   // 90 度回した枠の下の辺は紙の左。左へ引くと太くなり、真ん中は動かない

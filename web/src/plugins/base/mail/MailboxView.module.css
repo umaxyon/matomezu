@@ -231,3 +231,24 @@
   padding: 8px 0;
   background: var(--skin-stage);
 }
+/* 説明も描く種類（MailDetails）は、背が高くて題と本文を隠すので、留めずに続けて描く。ボタンは種類が自分で留める */
+.actions:has([data-mail-details]) {
+  position: static;
+}
+.pane[data-single] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.pane[data-single="reader"] {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.pane[data-single="reader"] .inbox,
+.pane[data-single="list"] .reader {
+  display: none;
+}
+.pane[data-single] .inbox {
+  border: none;
+}
+.back {
+  padding: 6px 12px 0;
+}

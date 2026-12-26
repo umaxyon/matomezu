@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	agyprogram "github.com/umaxyon/matomezu/clients/antigravity/program"
@@ -46,6 +47,8 @@ type aiClient struct {
 	parts *configParts
 	// app は、plugin とは別に部品を入れるデスクトップアプリ（無ければ nil）
 	app func() *aiApp
+	// process は、プロセスの id と名前から、この AI のプログラムかを見る物（nil なら、名前がコマンドの名前と同じか）
+	process func(pid, name string) bool
 	// desktop は、コマンドが PATH に無いときに使う、デスクトップアプリが置いた CLI（無ければ nil）
 	desktop *desktopCLI
 	// run は、matomezu run が疑似端末の中で起動するときの事情（matomezu run で起動しないなら nil）
@@ -61,17 +64,26 @@ type aiClient struct {
 // command は、AI のプログラムのコマンドの名前（プラグインを外すコマンドの最初の語）
 func (c aiClient) command() string { return c.remove[0][0] }
 
+// isProcess は、名前 name のプロセス pid が、この AI のプログラムか
+func (c aiClient) isProcess(pid int, name string) bool {
+	if c.process != nil {
+		return c.process(strconv.Itoa(pid), name)
+	}
+	return procName(name) == c.command()
+}
+
 // configParts は、AI のプログラムの設定に書いて入れる部品: 入っているか（installed）と、版 version（空なら最新）の部品を入れるコマンド（add。最初の語が AI のプログラムのコマンド）
 type configParts struct {
 	installed func() bool
 	add       func(version string) []string
 }
 
-// desktopCLI は、デスクトップアプリが置いた CLI: 置き場（roots）、置き場から一番新しい物を探す（find）、プラグインを入れたあと利用者に伝える文（restart）
+// desktopCLI は、デスクトップアプリが置いた CLI: アプリの利用者に見せる名前（appTitle）、置き場（roots）、置き場から一番新しい物を探す（find）、プラグインを入れたあと利用者に伝える文（restart）
 type desktopCLI struct {
-	roots   func() []string
-	find    func(roots []string) (string, error)
-	restart string
+	appTitle string
+	roots    func() []string
+	find     func(roots []string) (string, error)
+	restart  string
 }
 
 // aiClients は、部品を配る AI のプログラム（並びはプラグインを外す順と、全部を扱うときの順）
@@ -126,7 +138,7 @@ var aiClients = []aiClient{
 		},
 	},
 	{
-		name: "grok", typed: "grok", title: grokprogram.Title, remove: grokprogram.Remove, hookFailed: grokPartFailed, run: grokRun, opensInRun: true,
+		name: "grok", typed: "grok", title: grokprogram.Title, remove: grokprogram.Remove, hookFailed: grokPartFailed, process: grokProcess, run: grokRun, opensInRun: true,
 		app: grokApp, afterRemove: func() []string { return grokApp().afterRemove() },
 		packageFolder: grokprogram.PackageFolder, pluginRootEnvs: grokprogram.PluginRootEnvs, partManifest: "plugin.json",
 		plugin: func() aiPlugin {
@@ -173,10 +185,40 @@ func aiClientNames(keep func(aiClient) bool) string {
 			names = append(names, c.name)
 		}
 	}
-	if len(names) < 2 {
-		return strings.Join(names, "")
+	return joinWords(names, "or")
+}
+
+// aiClientArguments は、コマンドの引数で受ける AI のプログラムの名前の全部を、別名を添えて「a (or b), c or d」の形で並べた物（plugin remove の help に書く）
+func aiClientArguments() string {
+	var names []string
+	for _, c := range aiClients {
+		name := c.name
+		if len(c.aliases) > 0 {
+			name += " (or " + strings.Join(c.aliases, " or ") + ")"
+		}
+		names = append(names, name)
 	}
-	return strings.Join(names[:len(names)-1], ", ") + " or " + names[len(names)-1]
+	return joinWords(names, "or")
+}
+
+// aiAppTitles は、部品が入っていることのある、利用者が閉じるか起動し直すプログラムの名前（デスクトップアプリも。「a, b and c」の形）
+func aiAppTitles() string {
+	var titles []string
+	for _, c := range aiClients {
+		titles = append(titles, c.title)
+		if c.desktop != nil {
+			titles = append(titles, c.desktop.appTitle)
+		}
+	}
+	return joinWords(titles, "and")
+}
+
+// joinWords は、words を「a, b <last> c」の形でつなぐ（last は最後の語の前に置く and か or）
+func joinWords(words []string, last string) string {
+	if len(words) < 2 {
+		return strings.Join(words, "")
+	}
+	return strings.Join(words[:len(words)-1], ", ") + " " + last + " " + words[len(words)-1]
 }
 
 // withPlugin は、同梱のプラグインがある AI のプログラムか

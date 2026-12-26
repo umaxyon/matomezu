@@ -2,7 +2,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { aiAuth, expect, joinedAiAuth, type Page, test } from "../fixtures"
-import { aiPerform, fullIds } from "../helpers/ai"
+import { aiPerform, fullIds, userPerform } from "../helpers/ai"
 import { pagesIn } from "../helpers/books"
 import { pickFooterMenuTool } from "../helpers/footer-menu"
 import { openLibraryScreen } from "../helpers/library"
@@ -155,6 +155,22 @@ const ex3WithoutStarView = () => {
 }
 const offStates = async (page: Page) =>
   (await data(page)).plugins.map((p: { id: string; disabled?: boolean }) => [p.id, p.disabled === true])
+// 窓 pages のどれかが、組めない追加プラグインをホストで無効に戻し終えるまで待つ（ホストはエンジンを組み直してから答え、窓はそのあと読み直す。重いときは数秒かかる）。
+// 戻させる操作の前に呼び、操作のあとで待つ
+const turnedOffBy = (...pages: Page[]): Promise<unknown> => {
+  const answers = pages.map(p => p.waitForResponse(res => res.url().endsWith("/api/screen-plugins/disable")))
+  return Promise.race(answers)
+}
+// ひし形を出している窓 pages の前で、組めない ex3（dir）を足してから有効にし、無効に戻し終えるまで待つ。
+// 足したときの読み直しが済んでから有効にする（続けて行うと、読み直しの途中の窓が、無効に戻す頼みの答えを受けないことがある）
+const enableBrokenEx3 = async (dir: string, page: Page, ...others: Page[]) => {
+  const pages = [page, ...others]
+  await untilReloaded(pages, () => installOnly(page, dir))
+  for (const p of pages) await expect(p.locator("[data-ex2-diamond]")).toBeVisible()
+  const turnedOff = turnedOffBy(...pages)
+  await untilReloaded(pages, () => enableForTest(page, "ex2", "ex3"))
+  await turnedOff
+}
 
 test("見た目の台帳アセンブルで食い違う追加プラグインがあれば、利用者の窓はホストで無効に戻して開き直し（アンインストールはしない）、設定の「プラグイン」の行にオンにできなかったと出す", async ({
   page,
@@ -166,13 +182,11 @@ test("見た目の台帳アセンブルで食い違う追加プラグインが�
   })
   await openFirstBook(page)
   // 足したときは無効（名乗りと文言だけで組むので、見た目は食い違わない）。有効にすると、見た目の台帳アセンブルで食い違う
-  expect(await installAll(page, dir)).toEqual(["ex3"])
-  await expect
-    .poll(() => offStates(page))
-    .toEqual([
-      ["ex2", false],
-      ["ex3", true],
-    ])
+  await enableBrokenEx3(dir, page)
+  expect(await offStates(page)).toEqual([
+    ["ex2", false],
+    ["ex3", true],
+  ])
   await expect(page.locator("[data-ex2-diamond]")).toBeVisible()
   await expect(page.getByRole("heading", { name: "matomezu を開けません" })).toHaveCount(0)
   expect(errors.some(e => e.includes("plugin ex3 is not added"))).toBe(true)
@@ -192,7 +206,7 @@ test("食い違う追加プラグインで開けない窓が 2 枚あっても�
   await openFirstBook(page)
   const other = await newPage()
   await openFirstBook(other)
-  await installAll(page, dir)
+  await enableBrokenEx3(dir, page, other)
   for (const p of [page, other]) {
     await expect(p.locator("[data-ex2-diamond]")).toBeVisible()
     await expect(p.getByRole("heading", { name: "matomezu を開けません" })).toHaveCount(0)
@@ -258,13 +272,13 @@ test("無効に戻したプラグインのページを持つブックが在っ�
   const book = await perform("@matomezu/base:book-create", { title: "ボードのブック" })
   expect((await perform("@matomezu/base:page-add", { type: "ex3:board" }, { book: book.result.book })).ok).toBe(true)
   expect((await perform("@matomezu/base:folder-create", { title: "関係ない所", into: "library-home" })).ok).toBe(true)
+  const turnedOff = turnedOffBy(page)
   await page.goto("/")
-  await expect
-    .poll(() => offStates(page))
-    .toEqual([
-      ["ex2", false],
-      ["ex3", true],
-    ])
+  await turnedOff
+  expect(await offStates(page)).toEqual([
+    ["ex2", false],
+    ["ex3", true],
+  ])
   await openLibraryScreen(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })
   await home.getByRole("button", { name: "関係ない所" }).click({ button: "right" })
@@ -309,10 +323,12 @@ const installAll = async (page: Page, ...dirs: string[]): Promise<string[]> => {
     expect(body.ok).toBe(true)
     ids.push(body.id)
   }
-  const enabled = await page.request.post("/api/enable-plugins-for-test", { data: { ids: ["ex2", ...ids] } })
-  expect(enabled.ok()).toBe(true)
+  await enableForTest(page, "ex2", ...ids)
   return ids
 }
+// 足した追加プラグインのうち ids の物だけを有効にする（テストの用意の口）
+const enableForTest = async (page: Page, ...ids: string[]) =>
+  expect((await page.request.post("/api/enable-plugins-for-test", { data: { ids } })).ok()).toBe(true)
 // 足すだけ（有効にしない）
 const installOnly = async (page: Page, ...dirs: string[]) => {
   for (const dir of dirs) {
@@ -332,7 +348,7 @@ test("3 つを読ませると、作り手の違うプラグインのボタンが
   expect((await data(page)).plugins.map((p: { id: string }) => p.id)).toEqual(["ex2", "ex1", "ex3"])
   await openFirstBook(page)
   await expect(page.locator("[data-ex2-diamond]")).toBeVisible()
-  await enablePlugins(page, "ex1", "ex3")
+  await untilReloaded(page, () => enableForTest(page, "ex2", "ex1", "ex3"))
   await expect(page.getByRole("button", { name: "あいさつする" })).toBeVisible()
   await page.getByRole("button", { name: "ミントにする" }).click()
   await expect.poll(async () => await pageTheme(page)).toBe("ex3:mint")
@@ -645,7 +661,8 @@ test("Plugins の行: 有効でパーツポジションに出る物を持つ物�
   await expect.poll(async () => (await data(page)).plugins.map((p: { id: string }) => p.id)).toEqual(["ex2"])
 })
 
-test("追加プラグインのマニュアルを開き、同梱した静止画だけを描く", async ({ page }) => {
+// 同梱した静止画（bird は在り、broken は画像でない）を 1 枚のスライドに並べたマニュアル「Bird guide」を持つ ex1 の一時のフォルダと、bird を置いた手元のスライドのブック
+const ex1WithBirdGuide = () => {
   const dir = mkdtempSync(join(tmpdir(), "matomezu-guide-"))
   temps.push(dir)
   cpSync(resolve("test/added-plugins/ex1"), dir, { recursive: true })
@@ -692,6 +709,17 @@ test("追加プラグインのマニュアルを開き、同梱した静止画�
       `kit.plugin({ enumValues: ${JSON.stringify([...images, manual])},`,
     ),
   )
+  const copy = { kind: "page", id: "copy", title: "Copy", type, ...leaf.fields, slide: slide.slice(0, 1) }
+  const book = {
+    id: "copy-book",
+    title: "Copy",
+    lineup: [{ kind: "binder", id: "copy-slides", title: "Slides", pageType: type, lineup: [copy] }],
+  }
+  return { dir, book }
+}
+
+test("追加プラグインのマニュアルを開き、同梱した静止画だけを描く", async ({ page }) => {
+  const { dir } = ex1WithBirdGuide()
   await installAll(page, dir)
   await page.goto("/")
   await openLibraryScreen(page)
@@ -703,53 +731,72 @@ test("追加プラグインのマニュアルを開き、同梱した静止画�
     .getByRole("list", { name: "マニュアル の中身" })
     .getByRole("button", { name: /Bird guide/ })
     .dblclick()
-  // 開いたマニュアルのバインダをお気に入りに入れる
-  await page.locator("[data-page-tabs]").getByRole("tab", { name: "Slides" }).click({ button: "right" })
-  await page.getByRole("menuitem", { name: "お気に入りに追加" }).click()
   const picture = page.locator('img[src^="blob:"]:visible').first()
   await expect(picture).toBeVisible()
   await expect.poll(() => picture.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
   await expect(page.locator("[data-image-missing]:visible").first()).toHaveText("画像がありません")
+})
 
-  // 手元のスライドには同じ画像の id を残す。提供元を外してもページを開け、再び有効にすれば絵が戻る。
-  const copy = { kind: "page", id: "copy", title: "Copy", type, ...leaf.fields, slide: slide.slice(0, 1) }
-  const book = {
-    id: "copy-book",
-    title: "Copy",
-    lineup: [{ kind: "binder", id: "copy-slides", title: "Slides", pageType: type, lineup: [copy] }],
+// ex1 のマニュアル「Bird guide」のバインダをお気に入りに入れてから提供元を無効にし、back なら有効に戻して、書庫で開いたお気に入りの一覧を返す（窓は最後に 1 度だけ開く）
+const favoritesAfterDisabling = async (page: Page, back: boolean) => {
+  await installAll(page, ex1WithBirdGuide().dir)
+  type Entry = { id: string; title: string; systemFolder?: string }
+  const lineupOf = async (path: string): Promise<Entry[]> => {
+    const answer = await page.request.get(`/api/ai/${path}`, { headers: aiAuth() })
+    const read = await fullIds(page, (await answer.json()) as { lineup: Entry[] } | { book: { lineup: Entry[] } })
+    return "book" in read ? read.book.lineup : read.lineup
   }
+  const manuals = (await lineupOf("folder")).find(e => e.systemFolder === "@matomezu/manual:manuals")
+  const guide = (await lineupOf(`folder?folder=${manuals?.id}`)).find(e => e.title === "Bird guide")
+  const slides = (await lineupOf(`books/${guide?.id}`)).find(e => e.title === "Slides")
+  expect((await userPerform(page, "@matomezu/favorites:favorite-add", { entry: slides?.id })).ok).toBe(true)
+  await enableForTest(page, "ex2")
+  if (back) await enableForTest(page, "ex2", "ex1")
+  await page.goto("/")
+  await openLibraryScreen(page)
+  await page
+    .getByRole("navigation", { name: "フォルダ" })
+    .first()
+    .getByRole("button", { name: "お気に入り", exact: true })
+    .click()
+  const favorites = page.getByRole("list", { name: "お気に入り", exact: true })
+  await expect(favorites).toBeAttached()
+  return favorites.getByRole("listitem")
+}
+
+test("お気に入りに入れた追加プラグインのマニュアルのバインダは、提供元が無効の間はお気に入りから隠れる", async ({
+  page,
+}) => {
+  await expect(await favoritesAfterDisabling(page, false)).toHaveCount(0)
+})
+
+test("お気に入りに入れた追加プラグインのマニュアルのバインダは、提供元を有効に戻すとまたお気に入りに出る", async ({
+  page,
+}) => {
+  const rows = await favoritesAfterDisabling(page, true)
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText("Slides")
+})
+
+test("追加プラグインの静止画を置いた手元のスライドは、提供元が無効でも開け、有効にすると絵が出て、写しと印刷プレビューにも出る", async ({
+  page,
+}) => {
+  const { dir, book } = ex1WithBirdGuide()
+  await installOnly(page, dir)
   expect((await page.request.put(`/api/books-for-test/${book.id}`, { data: { book, base: 0 } })).ok()).toBe(true)
-  for (const enabled of [false, true]) {
-    await page.goto("about:blank")
-    const result = await page.request.post("/api/enable-plugins-for-test", {
-      data: { ids: enabled ? ["ex2", "ex1"] : ["ex2"] },
-    })
-    expect(result.ok()).toBe(true)
-    // 提供元が無効の間は、お気に入りの行も隠れ、有効に戻すとまた出る
-    await page.goto("/")
-    await openLibraryScreen(page)
-    await page
-      .getByRole("navigation", { name: "フォルダ" })
-      .first()
-      .getByRole("button", { name: "お気に入り", exact: true })
-      .click()
-    const favorites = page.getByRole("list", { name: "お気に入り", exact: true })
-    await expect(favorites).toBeAttached()
-    await expect(favorites.getByRole("listitem")).toHaveCount(enabled ? 1 : 0)
-    if (enabled) await expect(favorites.getByRole("listitem")).toContainText("Slides")
-    await page.goto(bookScreenUrl(book.id, copy.id))
-    if (enabled) {
-      await expect(picture).toBeVisible()
-      await page.locator('[data-item="picture-0"]').click()
-      await page.keyboard.press("ControlOrMeta+c")
-      await page.keyboard.press("ControlOrMeta+v")
-      await expect(page.locator('[data-item] img[src^="blob:"]')).toHaveCount(2)
-      await pickFromMenu(page, "印刷プレビュー")
-      await expect(page.locator('[data-sheet] img[src^="blob:"]').first()).toBeVisible()
-    } else {
-      await expect(page.locator("[data-image-missing]:visible").first()).toHaveText("画像がありません")
-    }
-  }
+  await page.goto(bookScreenUrl(book.id, "copy"))
+  await expect(page.locator("[data-image-missing]:visible").first()).toHaveText("画像がありません")
+
+  await page.goto("about:blank")
+  await enableForTest(page, "ex2", "ex1")
+  await page.goto(bookScreenUrl(book.id, "copy"))
+  await expect(page.locator('img[src^="blob:"]:visible').first()).toBeVisible()
+  await page.locator('[data-item="picture-0"]').click()
+  await page.keyboard.press("ControlOrMeta+c")
+  await page.keyboard.press("ControlOrMeta+v")
+  await expect(page.locator('[data-item] img[src^="blob:"]')).toHaveCount(2)
+  await pickFromMenu(page, "印刷プレビュー")
+  await expect(page.locator('[data-sheet] img[src^="blob:"]').first()).toBeVisible()
 })
 
 test("ex11 のワークフローは選択して比較するまで適用されず、取り込み後に配布元が残る", async ({ page }) => {

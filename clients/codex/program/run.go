@@ -1,12 +1,28 @@
 package program
 
 import (
+	"os"
+	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
 )
 
 // matomezu run codex で、Codex を matomezu の疑似端末の中で起動するときの、Codex の事情
+
+// PrepareRun は、プラグインを確かめ、シェルが PATH を並べ替えてもフックが起動元を呼べるようにする。
+// run 専用のプロセスで設定する。場所が分からないときも空で渡し、別の matomezu を呼ばせない。
+func PrepareRun() error {
+	if err := CheckRunPlugin(); err != nil || runtime.GOOS == "windows" {
+		return err
+	}
+	exe, err := os.Executable()
+	if err != nil || !filepath.IsAbs(exe) {
+		exe = ""
+	}
+	return os.Setenv("MATOMEZU_CODEX_EXE", exe)
+}
 
 // RunCommand は、Codex を起動する実行ファイルと引数（args は利用者が続けて書いた Codex の引数。そのまま渡す）。
 // 共有の常駐（app-server の daemon）を通すと、フックと MCP がその常駐の子になり、疑似端末の中で動いていると分からないので、--no-daemon を足す。

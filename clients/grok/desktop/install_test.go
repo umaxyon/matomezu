@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// 許可リストに足す名前は、アプリに入れる MCP サーバーの名前
+// 先にプラグイン名を含む名前を案内し、確認が続くときだけ mcp.json の名前も案内する
 func TestAllowText(t *testing.T) {
 	var servers struct{ McpServers map[string]any }
 	data, err := pluginFiles.ReadFile("plugin/mcp.json")
@@ -18,12 +18,13 @@ func TestAllowText(t *testing.T) {
 	if err := json.Unmarshal(data, &servers); err != nil {
 		t.Fatal(err)
 	}
-	for server := range servers.McpServers {
-		if want := server + ":*"; AllowTools != want {
-			t.Errorf("%s, want %s", AllowTools, want)
-		}
+	if _, ok := servers.McpServers["matomezu-app"]; !ok || len(servers.McpServers) != 1 {
+		t.Fatalf("unexpected MCP servers: %v", servers.McpServers)
 	}
-	if len(servers.McpServers) != 1 || !strings.Contains(AllowText, AllowTools) || !strings.Contains(AllowText, WatchCommand) {
+	want := "  commands:  " + WatchCommand + "\n" +
+		"  MCP tools: plugin-matomezu-matomezu-app:*\n" +
+		"If the app still asks about matomezu MCP tools, also add matomezu-app:* to the MCP allowlist.\n"
+	if !strings.Contains(AllowText, want) {
 		t.Error(AllowText)
 	}
 }

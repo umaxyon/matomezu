@@ -44,7 +44,7 @@ declare module "../../../core/catalog" {
     "@matomezu/list:row-update": typeof ROW_UPDATE
     "@matomezu/list:row-remove": typeof ROW_REMOVE
     "@matomezu/list:row-check": typeof ROW_CHECK
-    "@matomezu/list:row-lines": typeof ROW_LINES
+    "@matomezu/list:row-lines-set": typeof ROW_LINES
     "@matomezu/list:row-move": typeof ROW_MOVE
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}

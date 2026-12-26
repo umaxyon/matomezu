@@ -29,7 +29,7 @@ type HostConfig struct {
 	SavePort   func(int) error // 初めて取ったポートを覚える
 	OSHostName string          // OS のホスト名（ホスト名の設定が無いときの名前）
 	WSL        bool            // WSL で動いているか（画面が案内を出す）
-	Machine    string          // 機の印（同機ホストを見分ける短い値。分からなければ空で、どのホストとも同機ホストと見ない）
+	MachineKey []byte          // 機の鍵（同機ホストを見分ける証拠を作る。ほかのホストへは送らない。分からなければ空で、どのホストとも同機ホストと見ない）
 	Discover   bool            // 入口を開いているあいだ mDNS で知らせ、見つける（テストは同じ網に出さないよう切る）
 	Loopback   bool            // 127.0.0.1 だけで待つ（テストは同じ網に出さないよう付ける）
 	// WSLProxy は、ほかのホストとつなぐあいだ WSLプロキシを立てる物（NAT の WSL のときだけ。ほかは nil）。
@@ -79,6 +79,7 @@ type hostEntrance struct {
 	srv          *http.Server
 	handler      http.Handler // srv が答える口（hostsHandler）。こちらが張ったリバース接続の上でも同じ物で答える
 	ln           net.Listener // srv が受けている所
+	conns        *connLimit   // srv がつないでいる接続（数の上限を守る）
 	status       HostStatus
 	kick         chan struct{}
 	done         chan struct{}     // CloseHostEntrance が閉じる（開け閉めの goroutine を止める）
@@ -334,9 +335,11 @@ func (e *hostEntrance) open(h *Hub) {
 	}
 	handler := h.hostsHandler(int(e.proto.Load()))
 	srv := peer.Server(e.config.Identity, handler)
-	e.srv, e.handler, e.ln = srv, handler, ln
+	conns := newConnLimit("the entrance", peerConnsAll, peerConnsEach)
+	srv.ConnState = conns.follow
+	e.srv, e.handler, e.ln, e.conns = srv, handler, ln, conns
 	go func() {
-		err := srv.ServeTLS(ln, "", "")
+		err := srv.ServeTLS(conns.wrap(ln), "", "")
 		if err == nil || errors.Is(err, http.ErrServerClosed) {
 			return
 		}

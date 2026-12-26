@@ -2,6 +2,8 @@
 import type { MessageKey } from "../../plugin-api"
 
 export const ZH_TW_BASE = {
+  "@matomezu/base:Folder tree": "資料夾樹",
+  "@matomezu/base:New item": "新增",
   "@matomezu/base:Split screen": "分割畫面",
   "@matomezu/base:Close stage": "關閉舞台",
   "@matomezu/base:Widen stage": "加寬舞台",
@@ -459,7 +461,7 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Mark": "標記",
   "@matomezu/base:Mark for {name}": "給 {name} 的標記",
   "@matomezu/base:Add mark": "新增標記",
-  "@matomezu/base:Mark mark read": "標示標記為已讀",
+  "@matomezu/base:Mark a mark read": "標示標記為已讀",
   "@matomezu/base:Remove mark": "移除標記",
   "@matomezu/base:Remove?": "要移除嗎？",
   "@matomezu/base:Show {name}": "顯示 {name}",
@@ -1143,6 +1145,9 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Could not redo": "無法重做",
   '@matomezu/base:{reason}: "{name}"': "{reason}：「{name}」",
   "@matomezu/base:How to open matomezu": "開啟 matomezu 的方式",
+  "@matomezu/base:Too many windows are open": "開啟的視窗太多",
+  "@matomezu/base:Close another window in this browser, and matomezu opens here":
+    "關閉此瀏覽器中的其他視窗後，matomezu 就會在這裡開啟",
   "@matomezu/base:Ask your AI to “run {command}”, or run it in a terminal":
     "請 AI 「執行 {command}」，或在終端機中執行",
   "@matomezu/base:Type the code shown on the screen of the machine running matomezu (Settings › Network › Open on another machine)":

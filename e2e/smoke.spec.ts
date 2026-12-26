@@ -337,6 +337,24 @@ test.describe("ブラウザの言語がポルトガルのポルトガル語の�
   })
 })
 
+test.describe("ブラウザの言語がベトナム語のとき", () => {
+  test.use({ locale: "vi-VN" })
+  test("画面の文言がベトナム語になる", async ({ page }) => {
+    await openFirstBook(page)
+    await expect(page.locator("html")).toHaveAttribute("lang", "vi")
+    await expect(await fromMenu(page, "Xem trước khi in")).toBeVisible()
+  })
+})
+
+test.describe("ブラウザの言語がイタリア語のとき", () => {
+  test.use({ locale: "it-IT" })
+  test("画面の文言がイタリア語になる", async ({ page }) => {
+    await openFirstBook(page)
+    await expect(page.locator("html")).toHaveAttribute("lang", "it")
+    await expect(await fromMenu(page, "Anteprima di stampa")).toBeVisible()
+  })
+})
+
 test.describe("ブラウザの言語がシンガポールの中国語のとき", () => {
   test.use({ locale: "zh-SG" })
   test("簡体字の画面になり、matomezu 外観枠の字体の頭に簡体字の字体が来る", async ({ page }) => {

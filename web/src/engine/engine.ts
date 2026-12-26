@@ -124,11 +124,10 @@ let builtinAi: ReturnType<typeof aiCatalog> | undefined
 // 返すのは JSON: warnings は warning の 1 行ずつ（常駐がログに書く）、ai は新しい組の MCP 公開ツールの actions が返す物
 // settings（利用者の設定の JSON）を渡すと、利用者が有効にしていない追加プラグインは、名乗りと文言だけで組む（無効のプラグイン。disabledPluginsOf）。渡さなければ、全部有効で組む。
 // alsoOff（id の並びの JSON）は、それに加えて無効で組む物（常駐が決めた、依存先が足りない物）。
-// closures（追加プラグインの id から依存先の id の並びへの JSON。常駐が決める）の物は、ビルトインプラグインと依存先だけで組めるかを先に確かめる（undeclaredReferences）。
+// closures（追加プラグインの id から依存先の id の並びへの JSON。常駐が決める）の物は、ビルトインプラグインと依存先だけで組めるかを先に確かめる（checkedClosures）。
 // 常駐は、有効で組む物のうち、まだ確かめが通っていない物だけを渡す（無効の物は名乗りだけなので、確かめても必ず通る）。
 // 返す disabled は、無効で組んだプラグインの id
 function use(added: readonly Plugin[], settings?: string, alsoOff?: string, closures?: string): string {
-  if (closures !== undefined) undeclaredReferences(added, JSON.parse(closures) as Record<string, string[]>)
   let used = added
   let disabled: string[] = []
   if (settings !== undefined) {
@@ -144,7 +143,9 @@ function use(added: readonly Plugin[], settings?: string, alsoOff?: string, clos
     disabled = added.map(p => p.id).filter(id => off.has(id))
     used = added.map(p => (off.has(p.id) ? withoutParts(p) : p))
   }
-  const next = used.length === 0 ? builtinAssembled : assemble(BUILTIN, used, BUILTIN_CONTROL_CENTER)
+  const same =
+    closures === undefined ? undefined : checkedClosures(added, JSON.parse(closures) as Record<string, string[]>, used)
+  const next = used.length === 0 ? builtinAssembled : (same ?? assemble(BUILTIN, used, BUILTIN_CONTROL_CENTER))
   let ai: ReturnType<typeof aiCatalog>
   if (next !== builtinAssembled) ai = aiCatalog(next)
   else {
@@ -162,21 +163,29 @@ function use(added: readonly Plugin[], settings?: string, alsoOff?: string, clos
 }
 
 // 追加プラグイン id ごとに、ビルトインプラグインと依存先 closures[id] だけで（どれも有効で）組む。組めなければ、依存先に書いていないほかの追加プラグインの
-// 定義を名指しているので、E326 を投げる（組めない訳を添える。常駐は params の plugin で、組めない物を見分ける）
-function undeclaredReferences(added: readonly Plugin[], closures: Record<string, string[]>) {
+// 定義を名指しているので、E326 を投げる（組めない訳を添える。常駐は params の plugin で、組めない物を見分ける）。
+// 返すのは、足す組 used とちょうど同じ並びを確かめたときの、その組んだ物（同じ物を組み直さないため。ほかの組んだ物は持ち続けない）
+function checkedClosures(
+  added: readonly Plugin[],
+  closures: Record<string, string[]>,
+  used: readonly Plugin[],
+): ReturnType<typeof assemble> | undefined {
+  let same: ReturnType<typeof assemble> | undefined
   const byId = new Map(added.map(p => [p.id, p]))
   for (const [id, deps] of Object.entries(closures)) {
     const self = byId.get(id)
     if (self === undefined) continue
-    const with_ = deps.flatMap(d => byId.get(d) ?? [])
+    const plugins = [...deps.flatMap(d => byId.get(d) ?? []), self]
     try {
-      assemble(BUILTIN, [...with_, self], BUILTIN_CONTROL_CENTER)
+      const made = assemble(BUILTIN, plugins, BUILTIN_CONTROL_CENTER)
+      if (plugins.length === used.length && plugins.every((p, i) => p === used[i])) same = made
     } catch (e) {
       const err = matomezuError(problem("E326", { plugin: id }))
       err.message = causedText(problem("E326", { plugin: id }), e) // 組めない訳を添える
       throw err
     }
   }
+  return same
 }
 
 // 今足している追加プラグイン（組み直すときの元）
@@ -665,8 +674,11 @@ const settingsForAI = (catalog: CoreCatalog, settings: Settings): Settings => ({
 // そのあとの読めない物のフォルダの直下の物ごとの、原因の定義のプラグイン（owners。library.ts の unreadableOwnersOf）。
 // 読めない物のフォルダの行が形に合わなければ broken（何も書かない）
 ;(
-  globalThis as { matomezuSettleLibrary?: (pages: string, folders: string, settings: string, now: string) => string }
-).matomezuSettleLibrary = (pages, folders, settings, now) => settleLibraryOf(assembled, pages, folders, settings, now)
+  globalThis as {
+    matomezuSettleLibrary?: (pageKeys: string, folderKeys: string, settings: string, now: string) => string
+  }
+).matomezuSettleLibrary = (pageKeys, folderKeys, settings, now) =>
+  settleLibraryOf(assembled, pageKeys, folderKeys, settings, now)
 
 // 設定 settings で無効の追加プラグインに加えて ids の追加プラグイン（常駐が、それで依存先が足りなくなる物も足して渡す）も無効にしたら、読めない物のフォルダへ移る物（移す順。書かない）。今の組は替えずに別に組み、
 // 常駐が移すときと同じ settleLibrary で決める。読めない物のフォルダの行が形に合わなければ broken

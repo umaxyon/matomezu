@@ -36,6 +36,21 @@ export const defaultChart = (view: ChartViewKind): SeriesChart => (view === "lin
 // 系列ごとに棒か折れ線かを変えて描く見た目か（縦向きの棒と折れ線。横向きの棒には折れ線を重ねず、どの系列も棒）
 export const mixesCharts = (view: ChartViewKind, bar: ChartProps["bar"]): boolean =>
   view === "line" || (view === "bar" && bar === "vertical")
+
+// 項目の並べ方（sort）が効くか: 円と、棒で描く系列のある棒・折れ線のグラフ。折れ線だけなら、隣どうしのつながりを読むので表の順のまま。
+// charts は系列ごとの描き方（持たない系列は undefined）。系列がまだ無ければ、見た目の描き方で決める
+export function sortsRows(
+  view: ChartViewKind,
+  bar: ChartProps["bar"],
+  charts: readonly (SeriesChart | undefined)[],
+): boolean {
+  if (view === "pie") return true
+  if (view !== "bar" && view !== "line") return false
+  if (!mixesCharts(view, bar)) return true
+  const drawn = charts.length > 0 ? charts : [undefined]
+  return drawn.some(c => (c ?? defaultChart(view)) === "bar")
+}
+
 // 系列: 値の列 1 つ。棒・折れ線の系列はどれも同じ縦軸 1 本に描く
 // 数字のカードの、前の行との差: 出さない（none）・上がると良い値（up-good）・下がると良い値（down-good）
 export const CARD_DELTAS = ["none", "up-good", "down-good"] as const
@@ -169,7 +184,7 @@ export const ChartPropsSchema = z.strictObject({
     .enum(SORTS)
     .default("none")
     .describe(
-      "Order of the bars or pie slices: the table's order (none), the largest first (desc) or the smallest first (asc). The table's rows keep their order",
+      "Order of the bars or pie slices: the table's order (none), the largest first (desc) or the smallest first (asc). The table's rows keep their order. A bar or line chart whose series are all drawn as lines keeps the table's order",
     ),
   sortBy: z
     .string()

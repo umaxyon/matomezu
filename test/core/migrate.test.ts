@@ -43,3 +43,29 @@ test("migrated は、移す元の版から今の版まで、関数を順につ�
   expect(migrated(def, 2, { b: 5 })).toEqual({ b: 5, c: 6 })
   expect(migrated(def, 3, { z: 1 })).toEqual({ z: 1 })
 })
+
+test("migrate が受けたデータを書き換えても、元のデータは変わらない（途中で投げたときも）", () => {
+  const rename = (d: unknown) => {
+    const data = d as { props: Record<string, unknown>; list: unknown[] }
+    data.props.label = data.props.name
+    delete data.props.name
+    data.list.push(2)
+    return data
+  }
+  const boom = () => {
+    throw new Error("boom")
+  }
+  const saved = () => ({ props: { name: "A" }, list: [1] })
+  const data = saved()
+  expect(migrated({ id: "@ex/p:shape", version: 2, migrate: { 1: rename } }, 1, data)).toEqual({
+    props: { label: "A" },
+    list: [1, 2],
+  })
+  expect(() => migrated({ id: "@ex/p:shape", version: 3, migrate: { 1: rename, 2: boom } }, 1, data)).toThrow("boom")
+  expect(data).toEqual(saved())
+})
+
+test("今の版のデータは写さず、そのまま返す", () => {
+  const data = { a: 1 }
+  expect(migrated({ id: "@ex/p:shape", version: 2, migrate: { 1: d => d } }, 2, data)).toBe(data)
+})

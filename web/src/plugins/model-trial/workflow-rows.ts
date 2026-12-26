@@ -1,5 +1,6 @@
 // ワークフローの試験のダイアログが見せる物を決める純粋な関数: 結果の表の並びと、初めに入れておく条件
-import type { Trial, WorkflowResult, WorkflowRun } from "./trial"
+import type { WorkflowResult } from "./results"
+import type { Trial, WorkflowRun } from "./trial"
 import { type Candidate, isResultOf, isResultOfTrial, NOBODY } from "./venue"
 import { type Condition, workflowScoreOf } from "./workflow-part"
 

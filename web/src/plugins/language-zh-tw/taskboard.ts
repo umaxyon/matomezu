@@ -133,6 +133,7 @@ export const ZH_TW_TASKBOARD = {
   "@matomezu/taskboard:Latest": "最新",
   "@matomezu/taskboard:None": "無",
   "@matomezu/taskboard:current work": "目前的工作",
+  "@matomezu/taskboard:switch current ticket": "切換目前的工單",
   "@matomezu/taskboard:start ticket": "開始工單",
   "@matomezu/taskboard:leave ticket": "離開工單",
   "@matomezu/taskboard:Add ticket by AI": "新增工單",
@@ -224,6 +225,7 @@ export const ZH_TW_TASKBOARD = {
   "@matomezu/taskboard:Tickets, stories, histories and worker books in one file":
     "工單、故事、歷程與工作冊整合在一個檔案中",
   "@matomezu/taskboard:Could not export the project": "無法匯出專案",
+  "@matomezu/taskboard:The project is too large to export": "專案過大，無法匯出",
   "@matomezu/taskboard:Ticket size": "工單大小",
   "@matomezu/taskboard:Show priority": "顯示優先度",
   "@matomezu/taskboard:Show volume": "顯示規模",

@@ -8,7 +8,7 @@ import { findList, rowsOf, withList, withRowLines } from "./rows"
 import { MAX_ROW_LINES } from "./size"
 
 // 行の項目を変えるときに渡す形: 書いた項目だけを変え、null は消す（既定に戻す）。AI にもこの形で見せる。
-// チェック（checked）は row-check、行数（lines）は row-lines で変える
+// チェック（checked）は row-check、行数（lines）は row-lines-set で変える
 const RowPatchSchema = z.strictObject(textPatch())
 
 // 足す行の項目（書かなかった項目は既定）
@@ -141,7 +141,7 @@ export const ROW_CHECK = kit.defineAction({
 // 行の高さ（本文を見せる行数）を書き換える。rows が無ければ全部の行。lines は size.ts の RowsLines: 行数（同じ高さ）、"max"（本文の一番長い行に）、
 // "fit"（行ごとにその行の本文が全部見える高さ）、null（行数を消し、リストでそろえる高さに戻す）。無い行を含むなら断る
 export const ROW_LINES = kit.defineAction({
-  id: "row-lines",
+  id: "row-lines-set",
   attach: ON_LISTS,
   aiDescription:
     'Set how many body lines rows of a list show (rows given, or every row): a number gives them all that height whatever their body; "max" gives them all the height of the longest body; "fit" gives each row the height of its own body. null removes it: rows without it share the height of the most body lines among them, up to 5, and a longer body is cut with ….',

@@ -4,9 +4,15 @@ import { expect, test } from "bun:test"
 import { render } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { NO_STAGE } from "../../../web/src/core/stage"
-import { AnchorsProvider, useAnchoredRecords, useAnchorRef } from "../../../web/src/plugins/base/stand/anchor-context"
+import {
+  AnchorsProvider,
+  useAnchoredRecords,
+  useAnchorRef,
+  useScreenRegionRef,
+} from "../../../web/src/plugins/base/stand/anchor-context"
 import { anchorOf } from "../../../web/src/plugins/base/stand/anchor-find"
-import { ControlCenterMaximizeScope } from "../../../web/src/plugins/base/window/maximize"
+import { REGION_ATTR } from "../../../web/src/plugins/base/stand/anchor-table"
+import { ControlCenterMaximizeScope, HiddenPaneScope } from "../../../web/src/plugins/base/window/maximize"
 
 const TICKET = { subject: "@matomezu/taskboard:ticket", id: "t1" }
 
@@ -60,5 +66,31 @@ test("枠に包まれていない物は、いつも名指す", () => {
     </AnchorsProvider>,
   )
   expect(seen).toEqual([TICKET])
+  view.unmount()
+})
+
+function Region() {
+  return <div data-testid="region" ref={useScreenRegionRef("p:rows")} />
+}
+const regionOf = (el: HTMLElement) => el.getAttribute(REGION_ATTR)
+
+test("隠すペインの中身は物も画面区画も名乗らず、見せれば名乗る。外の枠が隠していれば、ペインを見せても名乗らない", () => {
+  const Panes = ({ frame, pane }: { frame: boolean; pane: boolean }) => (
+    <AnchorsProvider place={{ stage: NO_STAGE, screen: "s1" }}>
+      <ControlCenterMaximizeScope shown={frame}>
+        <HiddenPaneScope shown={pane}>
+          <Card />
+          <Region />
+        </HiddenPaneScope>
+      </ControlCenterMaximizeScope>
+    </AnchorsProvider>
+  )
+  const view = render(<Panes frame={true} pane={false} />)
+  const named = () => [anchorOf(view.getByTestId("card")), regionOf(view.getByTestId("region"))]
+  expect(named()).toEqual([undefined, null])
+  view.rerender(<Panes frame={true} pane={true} />)
+  expect(named()).toEqual([TICKET.id, "p:rows"])
+  view.rerender(<Panes frame={false} pane={true} />)
+  expect(named()).toEqual([undefined, null])
   view.unmount()
 })

@@ -20,8 +20,10 @@ import { SLIDE_UI } from "./items/slide/ui"
 import { LANGUAGE_DE_LOADER, LANGUAGE_DE_UI } from "./language-de/ui"
 import { LANGUAGE_ES_LOADER, LANGUAGE_ES_UI } from "./language-es/ui"
 import { LANGUAGE_FR_LOADER, LANGUAGE_FR_UI } from "./language-fr/ui"
+import { LANGUAGE_IT_LOADER, LANGUAGE_IT_UI } from "./language-it/ui"
 import { LANGUAGE_KO_LOADER, LANGUAGE_KO_UI } from "./language-ko/ui"
 import { LANGUAGE_PT_BR_LOADER, LANGUAGE_PT_BR_UI } from "./language-pt-br/ui"
+import { LANGUAGE_VI_LOADER, LANGUAGE_VI_UI } from "./language-vi/ui"
 import { LANGUAGE_ZH_CN_LOADER, LANGUAGE_ZH_CN_UI } from "./language-zh-cn/ui"
 import { LANGUAGE_ZH_TW_LOADER, LANGUAGE_ZH_TW_UI } from "./language-zh-tw/ui"
 import { MANUAL_UI } from "./manual/ui"
@@ -93,6 +95,8 @@ export const BUILTIN_UI: readonly [
   typeof LANGUAGE_FR_UI,
   typeof LANGUAGE_ES_UI,
   typeof LANGUAGE_PT_BR_UI,
+  typeof LANGUAGE_VI_UI,
+  typeof LANGUAGE_IT_UI,
 ] = [
   BASE_UI,
   CONTROL_CENTER_UI,
@@ -138,6 +142,8 @@ export const BUILTIN_UI: readonly [
   LANGUAGE_FR_UI,
   LANGUAGE_ES_UI,
   LANGUAGE_PT_BR_UI,
+  LANGUAGE_VI_UI,
+  LANGUAGE_IT_UI,
 ]
 
 // ビルトインのインスタンスの、コントロールセンター（画面の入口が読む。plugins/index.ts から読むと、全部の言語の訳が画面に入る）
@@ -152,6 +158,8 @@ const LOADERS = [
   LANGUAGE_FR_LOADER,
   LANGUAGE_ES_LOADER,
   LANGUAGE_PT_BR_LOADER,
+  LANGUAGE_VI_LOADER,
+  LANGUAGE_IT_LOADER,
 ]
 
 // 訳を分けて持つ言語（窓は、開くときの言語の訳だけを読み込む）
@@ -255,11 +263,13 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/project-glossary:term-tool-layer",
       "@matomezu/base:stand-layer",
       "@matomezu/base:note-layer",
+      "@matomezu/base:mark-layer",
     ],
     "@matomezu/base:dialog-layers": [
       "@matomezu/base:bird-tool-layer",
       "@matomezu/base:stand-layer",
       "@matomezu/base:note-layer",
+      "@matomezu/base:mark-layer",
     ],
     "@matomezu/base:sheet-layers": ["@matomezu/slide:slide-sheet", "@matomezu/base:sheet-content"],
     "@matomezu/base:stage-bottom": [
@@ -312,6 +322,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:question-mail-actions",
       "@matomezu/base:wait-nudge-actions",
       "@matomezu/project-glossary:term-proposal-mail-actions",
+      "@matomezu/model-trial:trial-request-mail-actions",
       "@matomezu/tour:tour-mail-actions",
       "@matomezu/workflow:received-actions",
       "@matomezu/workflow:failure-actions",
@@ -321,6 +332,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:question-mail-mark",
       "@matomezu/base:close-request-mark",
       "@matomezu/project-glossary:term-proposal-mail-mark",
+      "@matomezu/model-trial:trial-request-mail-mark",
     ],
     "@matomezu/base:bookmarks": [
       "@matomezu/base:permission-bookmarks",
@@ -602,6 +614,13 @@ export const DEFAULT_LAYOUT = defineLayout({
 export const UNKNOWN_BROWSER_LAYOUT = defineLayout({
   id: "unknown-browser",
   slots: { root: ["@matomezu/base:open-guide"] },
+  menus: {},
+})
+
+// 同じブラウザのビジターの窓が多すぎて、つながるのを待つ間の UI マッピング: 根にその案内だけを置く
+export const TOO_MANY_WINDOWS_LAYOUT = defineLayout({
+  id: "too-many-windows",
+  slots: { root: ["@matomezu/base:too-many-windows"] },
   menus: {},
 })
 

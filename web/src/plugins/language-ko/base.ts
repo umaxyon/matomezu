@@ -2,6 +2,8 @@
 import type { MessageKey } from "../../plugin-api"
 
 export const KO_BASE = {
+  "@matomezu/base:Folder tree": "폴더 트리",
+  "@matomezu/base:New item": "새로 만들기",
   "@matomezu/base:Split screen": "화면 분할",
   "@matomezu/base:Close stage": "스테이지 닫기",
   "@matomezu/base:Widen stage": "스테이지 넓히기",
@@ -466,7 +468,7 @@ export const KO_BASE = {
   "@matomezu/base:Mark": "표시",
   "@matomezu/base:Mark for {name}": "{name}에게 보내는 표시",
   "@matomezu/base:Add mark": "표시 추가",
-  "@matomezu/base:Mark mark read": "표시를 읽음으로 표시",
+  "@matomezu/base:Mark a mark read": "표시를 읽음으로 표시",
   "@matomezu/base:Remove mark": "표시 제거",
   "@matomezu/base:Remove?": "제거합니까?",
   "@matomezu/base:Show {name}": "{name} 표시",
@@ -1216,6 +1218,9 @@ export const KO_BASE = {
   "@matomezu/base:Could not redo": "다시 실행하지 못했습니다",
   '@matomezu/base:{reason}: "{name}"': '{reason}: "{name}"',
   "@matomezu/base:How to open matomezu": "matomezu 여는 방법",
+  "@matomezu/base:Too many windows are open": "열려 있는 창이 너무 많습니다",
+  "@matomezu/base:Close another window in this browser, and matomezu opens here":
+    "이 브라우저의 다른 창을 닫으면 여기에 matomezu가 열립니다",
   "@matomezu/base:Ask your AI to “run {command}”, or run it in a terminal":
     "AI에게 “{command} 실행”을 요청하거나 터미널에서 실행",
   "@matomezu/base:Type the code shown on the screen of the machine running matomezu (Settings › Network › Open on another machine)":

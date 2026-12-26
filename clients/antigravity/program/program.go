@@ -194,6 +194,11 @@ func (in Input) TurnStart() bool {
 	return in.HookEventName == PreInvocationName && in.InvocationNum == 0
 }
 
+// CompactTurnStart は、会話のコンパクトのコマンドで始まったターンの頭か（コマンドは利用者の発言として届く。matomezu が送った物も、利用者が打った物も同じ）
+func (in Input) CompactTurnStart() bool {
+	return in.TurnStart() && strings.TrimSpace(in.LastUserInput) == CompactCommand
+}
+
 // noToolCall は、ターンの終わりの訳のうち、モデルがツールを呼ばずに答え終えた物（利用者が中断した物は USER_CANCELED）
 const noToolCall = "NO_TOOL_CALL"
 

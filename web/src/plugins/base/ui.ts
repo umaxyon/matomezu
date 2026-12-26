@@ -87,7 +87,7 @@ import {
   READ_NOTE_STATUS,
 } from "./note/ui"
 import { OFFLINE_MARK } from "./offline/ui"
-import { OPEN_GUIDE } from "./open-guide/ui"
+import { OPEN_GUIDE, TOO_MANY_WINDOWS } from "./open-guide/ui"
 import { PAGE_FONT } from "./page-font/ui"
 import { PAGE_CONTEXT_MENU_ROWS, PAGE_LIST, PAGE_TABS } from "./page-tabs/ui"
 import { PAGE_DIALOG_VIEWS, PAGE_SETTINGS_ICONS } from "./pages/ui"
@@ -165,6 +165,7 @@ export {
   type ArchivePreview,
   type ArchivePreviewAnswer,
   type ImportArchiveAnswer,
+  isArchiveTooLarge,
   unfixable,
   useCanImportArchive,
   useExportArchive,
@@ -191,8 +192,10 @@ export {
   type BookmarkTone,
   defineBookmarks,
   LETTER_ICON,
+  useBookmarksAtEdge,
   useShowBookmarks,
 } from "./bookmarks/ui"
+export { CalloutsView } from "./callouts/ui"
 export { type CodeSpan, highlightCode } from "./code-highlight/ui"
 export { ConnectHandles, ConnectLayer } from "./connect/ui"
 export { ConsultThread, type ThreadConsult } from "./consult-thread/ui"
@@ -302,6 +305,7 @@ export {
   MAIL_MARK,
   type MailActionsProps,
   MailboxView,
+  MailDetails,
   MailMarkLabel,
   type MailMarkProps,
   type MailMarkTone,
@@ -388,6 +392,7 @@ export {
 export { type ScrollSurfaceRefs, useScrollSurface } from "./scroll-surface/ui"
 export { ServiceIconPicker, ServiceIconView } from "./service-icon/ui"
 export { ChoiceSetting, SettingLine, type SettingLineMode, SettingLinePlace, useRefusedLabel } from "./settings/ui"
+export { SnippetsView } from "./snippets/ui"
 export { useContentHidden } from "./stage/ui"
 export {
   type AnchorText,
@@ -554,6 +559,7 @@ export {
   type BookOpenChoiceOptions,
   type BookShower,
   ControlCenterMaximizeScope,
+  HiddenPaneScope,
   SCREEN_FOOTER,
   type ScreenSplit,
   useBookOpenChoice,
@@ -653,6 +659,7 @@ export const BASE_UI = definePluginUi(BASE, {
     RICH_BAR_MARKER,
     RICH_BAR_COLORS,
     OPEN_GUIDE,
+    TOO_MANY_WINDOWS,
     STARTUP_ERROR,
     DRAW_PAGE,
     STOPPED_MARK,
@@ -828,6 +835,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:rich-bar-marker": typeof RICH_BAR_MARKER
     "@matomezu/base:rich-bar-colors": typeof RICH_BAR_COLORS
     "@matomezu/base:open-guide": typeof OPEN_GUIDE
+    "@matomezu/base:too-many-windows": typeof TOO_MANY_WINDOWS
     "@matomezu/base:startup-error": typeof STARTUP_ERROR
     "@matomezu/base:draw-page": typeof DRAW_PAGE
     "@matomezu/base:stopped-mark": typeof STOPPED_MARK

@@ -289,8 +289,8 @@ func TestAICatalogDescribesActionsAndItems(t *testing.T) {
 		schemas[s.ID] = string(s.Schema)
 	}
 	if !found || len(c.Items) == 0 || !strings.Contains(string(c.Items[0].Props), `"vAlign"`) ||
-		strings.Join(langs, ",") != "matomezu:en=en,matomezu:ja=ja,@matomezu/language-de:de=de,@matomezu/language-ko:ko=ko,@matomezu/language-zh-cn:zh-cn=zh-CN,@matomezu/language-zh-tw:zh-tw=zh-TW,@matomezu/language-fr:fr=fr,@matomezu/language-es:es=es,@matomezu/language-pt-br:pt-br=pt-BR" ||
-		!strings.Contains(schemas["@matomezu/base:lang"], `"enum":["matomezu:en","matomezu:ja","@matomezu/language-de:de","@matomezu/language-ko:ko","@matomezu/language-zh-cn:zh-cn","@matomezu/language-zh-tw:zh-tw","@matomezu/language-fr:fr","@matomezu/language-es:es","@matomezu/language-pt-br:pt-br"]`) ||
+		strings.Join(langs, ",") != "matomezu:en=en,matomezu:ja=ja,@matomezu/language-de:de=de,@matomezu/language-ko:ko=ko,@matomezu/language-zh-cn:zh-cn=zh-CN,@matomezu/language-zh-tw:zh-tw=zh-TW,@matomezu/language-fr:fr=fr,@matomezu/language-es:es=es,@matomezu/language-pt-br:pt-br=pt-BR,@matomezu/language-vi:vi=vi,@matomezu/language-it:it=it" ||
+		!strings.Contains(schemas["@matomezu/base:lang"], `"enum":["matomezu:en","matomezu:ja","@matomezu/language-de:de","@matomezu/language-ko:ko","@matomezu/language-zh-cn:zh-cn","@matomezu/language-zh-tw:zh-tw","@matomezu/language-fr:fr","@matomezu/language-es:es","@matomezu/language-pt-br:pt-br","@matomezu/language-vi:vi","@matomezu/language-it:it"]`) ||
 		!strings.Contains(schemas["@matomezu/base:skin"], `"enum":["auto","@matomezu/base:dark","@matomezu/base:light","@matomezu/base:matomezu-light","@matomezu/base:matomezu-dark"]`) {
 		t.Fatalf("ai catalog = %s", newEngine(t).AICatalogForTest())
 	}
@@ -380,7 +380,7 @@ func TestAICatalogDescribesListRows(t *testing.T) {
 	for _, a := range c.Actions {
 		args[a.ID] = string(a.Args)
 	}
-	for _, id := range []string{"@matomezu/list:row-add", "@matomezu/list:row-update", "@matomezu/list:row-remove", "@matomezu/list:row-check", "@matomezu/list:row-lines"} {
+	for _, id := range []string{"@matomezu/list:row-add", "@matomezu/list:row-update", "@matomezu/list:row-remove", "@matomezu/list:row-check", "@matomezu/list:row-lines-set"} {
 		if args[id] == "" {
 			t.Fatalf("%s is not in the ai catalog", id)
 		}
@@ -1046,10 +1046,17 @@ func TestACheckedPluginIsCheckedAgainWhenItsDependenciesChange(t *testing.T) {
 		bundles = append(bundles, b)
 	}
 	declared := map[string][]string{"ex9": {}, "ex14": {"ex9"}}
+	// 1 回目は確かめで組んだ物をそのまま使い、2 回目は確かめずに組む。どちらも同じ組になる
+	var ai []string
+	var warnings [][]Warning
 	for range 2 {
 		if _, err := e.UseFor(bundles, nil, nil, declared); err != nil {
 			t.Fatal(err)
 		}
+		ai, warnings = append(ai, string(e.AICatalogForTest())), append(warnings, e.Warnings())
+	}
+	if ai[0] != ai[1] || !slices.Equal(warnings[0], warnings[1]) {
+		t.Fatalf("the set assembled by the check differs from the one assembled anew: warnings %v and %v", warnings[0], warnings[1])
 	}
 	_, err := e.UseFor(bundles, nil, nil, map[string][]string{"ex9": {}, "ex14": {}})
 	var undeclared *UndeclaredError

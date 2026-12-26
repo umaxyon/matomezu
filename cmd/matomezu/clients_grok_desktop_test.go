@@ -2,13 +2,16 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/alecthomas/kong"
 	grokdesktop "github.com/umaxyon/matomezu/clients/grok/desktop"
@@ -64,9 +67,21 @@ func TestDesktopSubagentCallsCountAsTheParent(t *testing.T) {
 // 会話のコンパクトのあと、参加を伝える文を、次のツールのあとに 1 度だけ渡し直す
 func TestDesktopCompactHandsTheJoinedTextAgain(t *testing.T) {
 	h := testDesktopHooks(t, map[string]string{"api/ai/compacted": `{"text":"you joined matomezu"}`})
+	api, told := h.api, ""
+	h.api = func(path string) hookAPI {
+		return func(b []byte) ([]byte, error) {
+			if path == "api/ai/compacted" {
+				told = string(b)
+			}
+			return api(path)(b)
+		}
+	}
 	in := grokdesktop.Input{ConversationID: "C"}
 	if got := h.preCompact(in); got != nil {
 		t.Errorf("preCompact: %s", got)
+	}
+	if !strings.Contains(told, `"phase":"starting"`) {
+		t.Errorf("told = %s", told)
 	}
 	if got := string(h.postTool(in)); !strings.Contains(got, "you joined matomezu") {
 		t.Errorf("after a tool: %s", got)
@@ -134,6 +149,80 @@ func TestDesktopStopKeepsTheTurnOnce(t *testing.T) {
 	}
 	if got := string(h.stop(grokdesktop.Input{ConversationID: "C", Event: "stop", Status: "completed"})); !strings.Contains(got, "waiting text") {
 		t.Errorf("completed: %s", got)
+	}
+}
+
+// 続けさせずに終わるターンだけ、watch が会話のコンパクトを始めてよいと伝える
+func TestDesktopStopTellsReady(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		held string
+		in   grokdesktop.Input
+		want int
+	}{
+		{"completed", "", grokdesktop.Input{Status: "completed"}, 1},
+		{"kept once", "", grokdesktop.Input{Status: "completed", LoopCount: 1}, 1},
+		{"goes on", "waiting text", grokdesktop.Input{Status: "completed"}, 0},
+		{"aborted", "", grokdesktop.Input{Status: "aborted"}, 0},
+	} {
+		h := testDesktopHooks(t, nil)
+		api, ready := h.api, 0
+		h.api = func(path string) hookAPI {
+			if path == aiwire.RefreshReadyPath {
+				return func([]byte) ([]byte, error) { ready++; return nil, nil }
+			}
+			return api(path)
+		}
+		if c.held != "" {
+			h.hold("C", c.held)
+		}
+		c.in.ConversationID, c.in.Event = "C", "stop"
+		h.stop(c.in)
+		if ready != c.want {
+			t.Errorf("%s: ready %d times, want %d", c.name, ready, c.want)
+		}
+	}
+}
+
+// 失敗の種類ごとの結果と、呼び出しを知らない daemon では名乗りを下ろしてつなぎ直すこと
+func TestDesktopCompacts(t *testing.T) {
+	t.Setenv("MATOMEZU_HOME", t.TempDir())
+	for _, c := range []struct {
+		name    string
+		err     error
+		want    refreshResult
+		refused bool
+	}{
+		{"done", nil, refreshDone, false},
+		{"cut short", grokdesktop.ErrShortened, refreshShortened, false},
+		{"failed", errors.New("no"), refreshFailed, false},
+		{"unknown conversation", &grokdesktop.DaemonError{Status: 404, Code: "not_found"}, refreshFailed, false},
+		{"unknown call", &grokdesktop.DaemonError{Status: 404}, refreshFailed, true},
+	} {
+		d := newDesktopCompacts(func(context.Context) error { return nil }, func(context.Context) error { return c.err })
+		if got := d.modes(); len(got) != 1 || got[0] != aiwire.RefreshCompact {
+			t.Fatalf("%s: modes = %v", c.name, got)
+		}
+		if got := d.do(t.Context(), aiwire.WatchRefresh{Session: "C", Mode: aiwire.RefreshCompact}); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+		if (len(d.modes()) == 0) != c.refused || (len(d.relink) == 1) != c.refused {
+			t.Errorf("%s: modes = %v, relink = %d", c.name, d.modes(), len(d.relink))
+		}
+	}
+	if got := newDesktopCompacts(func(context.Context) error { return grokdesktop.ErrNoCompact }, nil).modes(); got != nil {
+		t.Errorf("modes without the daemon = %v", got)
+	}
+}
+
+// 結果は、届くまで知らせ直し、届いたらやめる
+func TestTellRunning(t *testing.T) {
+	for _, c := range []struct{ arrives, want int }{{1, 1}, {3, 3}, {1000, tellRunningTries}} {
+		told := 0
+		tellRunning(func() bool { told++; return told >= c.arrives }, 0)
+		if told != c.want {
+			t.Errorf("arrives at %d: told %d times, want %d", c.arrives, told, c.want)
+		}
 	}
 }
 
@@ -218,7 +307,13 @@ func TestDesktopUnknownHookLine(t *testing.T) {
 // 作業フォルダを移して作り直された会話: 話しかけの無いまま続くので、最初のツールのフックから、記録にある自分の join の link で参加を引き継がせる。
 // 移るまで頼み直し、移ったら参加を伝える文を渡して、もう頼まない。その会話のサブエージェントは、親の会話として見分ける
 func TestDesktopMovedConversationAsksToBeCarried(t *testing.T) {
-	transcript := filepath.Join(t.TempDir(), "C.jsonl")
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	transcript := filepath.Join(home, ".grok", "agent-host-daemon", "projects", "c-work", "agent-transcripts", "C", "C.jsonl")
+	if err := os.MkdirAll(filepath.Dir(transcript), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	const record = `{"role":"assistant","message":{"content":[{"type":"tool_use","name":"CallDynamicTool","input":{"namespace":"plugin-matomezu-matomezu-app","toolName":"join","arguments":{"model":"Grok","link":"L1"}}}]}}
 {"role":"assistant","message":{"content":[{"type":"tool_use","name":"CallDynamicTool","input":{"namespace":"another","toolName":"join","arguments":{"link":"L2"}}}]}}
 {"role":"user","message":{"content":[{"type":"text","text":"\"toolName\":\"join\",\"arguments\":{\"link\":\"L3\"}"}]}}
@@ -240,7 +335,7 @@ func TestDesktopMovedConversationAsksToBeCarried(t *testing.T) {
 			return []byte(answer), nil
 		}
 	}
-	in := grokdesktop.Input{ConversationID: "C", ToolName: "Shell", TranscriptPath: transcript}
+	in := grokdesktop.Input{ConversationID: "C", ToolName: "Shell"}
 	h.preTool(in)
 	if len(asked) != 0 {
 		t.Fatalf("asked before the transcript is there: %v", asked)
@@ -257,9 +352,69 @@ func TestDesktopMovedConversationAsksToBeCarried(t *testing.T) {
 		t.Errorf("after a tool: %s", got)
 	}
 	h.preTool(in)
-	h.preTool(grokdesktop.Input{ConversationID: "S", GenerationID: "C", ToolName: "Shell", TranscriptPath: transcript})
+	h.preTool(grokdesktop.Input{ConversationID: "S", GenerationID: "C", ToolName: "Shell"})
 	if got := strings.Join(asked, " | "); got != "C L1 | C L1" {
 		t.Errorf("asked = %s", got)
+	}
+}
+
+// 作業フォルダを移すツールの前に行き先を書き留め、作り直された会話の最初のツールのフックが、前の会話を名指して参加を引き継がせる。
+// 届かなければ頼み直し、移ったら参加を伝える文と watch の動かし方を渡す。利用者が同じフォルダで始めた会話と、サブエージェントは引き継がない
+func TestDesktopMoveNamesTheConversationItLeft(t *testing.T) {
+	answer := "{}"
+	var asked []string
+	h := testDesktopHooks(t, nil)
+	h.api = func(path string) hookAPI {
+		return func(body []byte) ([]byte, error) {
+			var ask struct {
+				SessionID string `json:"sessionId"`
+				Replaces  string `json:"replaces"`
+				Woken     bool   `json:"woken"`
+			}
+			if path != "api/ai/talked" || json.Unmarshal(body, &ask) != nil || ask.Replaces == "" {
+				return []byte("{}"), nil
+			}
+			asked = append(asked, fmt.Sprint(ask.SessionID, "<", ask.Replaces, " ", ask.Woken))
+			return []byte(answer), nil
+		}
+	}
+	h.prompt(grokdesktop.Input{ConversationID: "OLD"})
+	move := grokdesktop.Input{ConversationID: "OLD", ToolName: "MCP:move_agent_to_root", ToolInput: json.RawMessage(`{"rootPath":"C:\\wk\\new"}`)}
+	h.preTool(move)
+	in := func(session, generation string) grokdesktop.Input {
+		return grokdesktop.Input{ConversationID: session, GenerationID: generation, ToolName: "Shell", WorkspaceRoots: []string{`c:\wk\new`}}
+	}
+	h.prompt(in("USER", ""))
+	h.preTool(in("USER", ""))
+	h.preTool(in("SUB", "OLD"))
+	if len(asked) != 0 {
+		t.Fatalf("carried into another conversation: %v", asked)
+	}
+	h.preTool(in("NEW", ""))
+	answer = `{"joined":"held","carried":"you are still joined"}`
+	h.preTool(in("NEW", ""))
+	if got := string(h.postTool(in("NEW", ""))); !strings.Contains(got, "you are still joined") || !strings.Contains(got, grokdesktop.WatchCommand) {
+		t.Errorf("after a tool: %s", got)
+	}
+	h.preTool(in("NEW", ""))
+	h.preTool(in("LATER", ""))
+	if got := strings.Join(asked, " | "); got != "NEW<OLD true | NEW<OLD true" {
+		t.Errorf("asked = %s", got)
+	}
+	h.preTool(move)
+	h.prompt(grokdesktop.Input{ConversationID: "OLD"})
+	h.preTool(in("AFTER", ""))
+	if len(asked) != 2 {
+		t.Errorf("carried though the user went on in the old conversation: %v", asked)
+	}
+	stayed, _ := json.Marshal(grokdesktop.Moving{From: "OLD", To: `C:\wk\new`, At: time.Now().Add(-time.Minute)})
+	if err := os.WriteFile(h.movingFile("OLD"), stayed, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h.preTool(grokdesktop.Input{ConversationID: "OLD", ToolName: "Shell"})
+	h.preTool(in("AFTER", ""))
+	if len(asked) != 2 {
+		t.Errorf("carried though the old conversation went on: %v", asked)
 	}
 }
 

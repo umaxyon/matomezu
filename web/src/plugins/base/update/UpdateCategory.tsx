@@ -6,7 +6,7 @@
 // 上げられなかったときと、画面から上げられないとき（入れた道具を見分けられない）は、
 // 端末で打つと更新するコマンド matomezu update（Windows で npm から入れたなら matomezu.cmd update）を［コピー］付きで出す
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { useMessages } from "../../../ui/i18n"
 import { useMatomezuState } from "../../../ui/store-context"
 import { useSettings } from "../../../ui/view-hooks"
@@ -17,6 +17,8 @@ import { PLUGINS_CATEGORY } from "../settings/categories"
 import { useCategoryFocus } from "../settings/category-focus"
 import { SettingLine } from "../settings/SettingLine"
 import { UserSettings } from "../settings/UserSettings"
+import { useScreenRegionRef } from "../stand/anchor-context"
+import { joinRefs } from "../utils/join-refs"
 import { shownTime } from "../utils/shown-time"
 import { useCopied, useMatomezuCommand } from "../window-io/hooks"
 import {
@@ -133,6 +135,8 @@ function UpdateRow({ run, newer }: { run: UpdateCheck["run"]; newer: boolean }) 
   const [confirming, setConfirming] = useState(false)
   const [refused, setRefused] = useState(false) // 常駐に頼めなかった
   const [log, setLog] = useState<Log>({ state: "hidden" })
+  const logRegion = useScreenRegionRef(kit.name("update-log"))
+  const logRef = useMemo(() => joinRefs<HTMLPreElement | null>(logRegion, toEnd), [logRegion])
   if (run === "running" && log.state !== "hidden") setLog({ state: "hidden" })
   const failed = run === "failed" || (refused && run !== "running")
   const onStart = () => {
@@ -165,7 +169,7 @@ function UpdateRow({ run, newer }: { run: UpdateCheck["run"]; newer: boolean }) 
         )}
         {run === "failed" && log.state === "failed" && <span>{t("Could not read the log")}</span>}
         {run === "failed" && log.state === "shown" && (
-          <pre ref={toEnd} className={styles.log}>
+          <pre ref={logRef} className={styles.log}>
             {log.text.trim() || t("The log is empty")}
           </pre>
         )}

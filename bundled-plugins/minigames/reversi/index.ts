@@ -249,6 +249,12 @@ export const GAME_START = kit.defineAction({
     if (host === "two") return { declined: "Players of two paired hosts cannot play in one game here." }
     if (now !== "none" && now.peer && isActive(now.status))
       return { declined: "End the game with the paired host first." }
+    // Starting again on this record would lose the values to restore, and the paired host would keep the wider permission
+    if (now !== "none" && now.changed && !now.restored)
+      return {
+        declined:
+          "The settings changed for this game are not put back yet (the user's screen does it). Leave on out to start a new game.",
+      }
     const game: Game = {
       id: now === "none" ? ctx.newId() : now.id,
       players: args.players,

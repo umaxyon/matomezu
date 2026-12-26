@@ -2,9 +2,9 @@
 // その行を書くアクション（利用者だけ）、見せる・隠す切り替えのアクション、AI が出す用語提案（レコード・アクション・郵便・確かめるスクリーン）、1 冊に 1 枚の認可ステップ、行を書くダイアログ、
 // 字の中の用語に点線を引いて意味を見せる用語の道具
 import { defineBuiltin } from "../../plugin-api/builtin"
-import { BANNED_SET, GLOSSARY_CLEAR, GLOSSARY_SWITCH, TERM_REMOVE, TERM_SET } from "./actions"
+import { BANNED_SET, CATEGORY_RENAME, GLOSSARY_CLEAR, GLOSSARY_SWITCH, TERM_REMOVE, TERM_SET } from "./actions"
 import { FOLLOW_CONSULT, FOLLOW_CONSULT_GONE, TERM_ANSWER, TERM_CONSULT_STOP } from "./consult"
-import { ADOPT_ALL_DIALOG, BANNED_DIALOG, TERM_DIALOG } from "./dialogs"
+import { ADOPT_ALL_DIALOG, BANNED_DIALOG, RENAME_DIALOG, TERM_DIALOG } from "./dialogs"
 import { GLOSSARY_PRESENTATION, PROJECT_GLOSSARY } from "./glossary"
 import { kit } from "./kit"
 import { ONE_GLOSSARY } from "./permission"
@@ -31,6 +31,7 @@ export const PROJECT_GLOSSARY_PLUGIN = defineBuiltin(
       TERM_SET,
       TERM_REMOVE,
       BANNED_SET,
+      CATEGORY_RENAME,
       GLOSSARY_SWITCH,
       GLOSSARY_CLEAR,
       TERM_PROPOSE,
@@ -47,7 +48,7 @@ export const PROJECT_GLOSSARY_PLUGIN = defineBuiltin(
     mails: [TERM_PROPOSAL_MAIL],
     screens: [TERM_PROPOSALS_SCREEN],
     permissions: [ONE_GLOSSARY],
-    dialogs: [ADOPT_ALL_DIALOG, TERM_DIALOG, BANNED_DIALOG],
+    dialogs: [ADOPT_ALL_DIALOG, TERM_DIALOG, BANNED_DIALOG, RENAME_DIALOG],
     tools: [TERM_TOOL],
   }),
 )
@@ -62,6 +63,7 @@ declare module "../../core/catalog" {
   interface ActionTable {
     "@matomezu/project-glossary:term-set": typeof TERM_SET
     "@matomezu/project-glossary:term-remove": typeof TERM_REMOVE
+    "@matomezu/project-glossary:category-rename": typeof CATEGORY_RENAME
     "@matomezu/project-glossary:banned-set": typeof BANNED_SET
     "@matomezu/project-glossary:glossary-switch": typeof GLOSSARY_SWITCH
     "@matomezu/project-glossary:glossary-clear": typeof GLOSSARY_CLEAR
@@ -89,6 +91,7 @@ declare module "../../core/catalog" {
   interface DialogTable {
     "@matomezu/project-glossary:adopt-all": typeof ADOPT_ALL_DIALOG
     "@matomezu/project-glossary:term": typeof TERM_DIALOG
+    "@matomezu/project-glossary:rename-category": typeof RENAME_DIALOG
     "@matomezu/project-glossary:banned": typeof BANNED_DIALOG
   }
   interface ToolTable {

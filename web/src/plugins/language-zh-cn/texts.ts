@@ -92,4 +92,8 @@ export const ZH_CN_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
   "@matomezu/language-es:Shows the screen in Spanish": "以西班牙语显示界面",
   "@matomezu/language-pt-br:Portuguese (Brazil)": "葡萄牙语（巴西）",
   "@matomezu/language-pt-br:Shows the screen in Brazilian Portuguese": "以巴西葡萄牙语显示界面",
+  "@matomezu/language-vi:Vietnamese": "越南语",
+  "@matomezu/language-vi:Shows the screen in Vietnamese": "以越南语显示界面",
+  "@matomezu/language-it:Italian": "意大利语",
+  "@matomezu/language-it:Shows the screen in Italian": "以意大利语显示界面",
 }

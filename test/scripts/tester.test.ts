@@ -17,12 +17,19 @@ import {
   refOf,
   requestInMain,
 } from "../../scripts/integration"
-import { HISTORY, queueDir, type Step, unreadFailure } from "../../scripts/merge-queue"
+import { e2eStep, HISTORY, queueDir, type Step, unreadFailure } from "../../scripts/merge-queue"
 import { enterDirect } from "../../scripts/merge-request"
 import { drain } from "../../scripts/merge-runner"
 import { isFullyTested } from "../../scripts/release/version"
 import { place, queued, removeQueued } from "../../scripts/request-store"
-import { type Failure, type StepResult, typecheckFailures } from "../../scripts/step-failures"
+import {
+  type Failure,
+  goCut,
+  goFailures,
+  identify,
+  type StepResult,
+  typecheckFailures,
+} from "../../scripts/step-failures"
 import {
   ALIVE_MINUTES,
   beatAlive,
@@ -55,7 +62,8 @@ import {
 // 一時のリポジトリで git を何十回も呼ぶので、既定を延ばす
 setDefaultTimeout(30_000)
 
-const noFlock = !Bun.which("flock")
+// ロックは flock、push は timeout コマンドで流す（どちらかの無い所では、テスターを流すテストを飛ばす）
+const noFlock = !Bun.which("flock") || !Bun.which("timeout")
 
 const dirs: string[] = []
 afterEach(() => {
@@ -162,6 +170,10 @@ test("同じテストが 2 回揺れたら回し、数を 0 に戻す", () => {
   expect(countFlaky(s, [x])).toEqual([])
   expect(countFlaky(s, [x])).toEqual([x])
   expect(s.flaky).toEqual({})
+  // 行がずれても同じテストとして数える
+  const e2e = (line: number): Failure => ({ step: "e2e", where: `a.spec.ts:${line}`, title: "x" })
+  expect(countFlaky(s, [e2e(322)])).toEqual([])
+  expect(countFlaky(s, [e2e(341)])).toEqual([e2e(341)])
 })
 
 // main・integration・origin を持つ一時のリポジトリ。テストは作り物で、地点の木に bad-<名前> のファイルがあれば unit の <名前> が落ちる
@@ -269,7 +281,12 @@ function testerRepo() {
     return new Set(keys.filter(k => (k === "lint: l.ts bad" && lint) || names.some(t => k === `unit: t.test.ts ${t}`)))
   }
   const history = () => readFileSync(join(o.logs, HISTORY), "utf8").trim().split("\n")
-  const deps = (at?: Date) => ({ test: fakeTest, probeOf: fakeProbeOf, ...(at ? { now: () => at } : {}) })
+  const deps = (at?: Date) => ({
+    test: fakeTest,
+    probeOf: fakeProbeOf,
+    uncapped: (): string | undefined => undefined,
+    ...(at ? { now: () => at } : {}),
+  })
   // 先頭が動いた回は、テストの前に integrated だけを書き出す
   const integrated = async (at?: Date) => {
     const r = await once(o, deps(at))
@@ -413,6 +430,47 @@ test.skipIf(noFlock)("main を fast-forward できなければ、次の回に同
   expect(git(r.main, "rev-parse", "main")).toBe(m1)
 })
 
+test.skipIf(noFlock)(
+  "前から落ちている e2e のテストの行がずれても、新しい落ちにせず、red の行を今の物に替え、通れば消す",
+  async () => {
+    const r = testerRepo()
+    const m1 = r.request("b1", "b1.txt")
+    const t0 = new Date("2026-12-06T00:00:00Z")
+    await r.integrated(t0)
+    const at = (line: number): Failure => ({ step: "e2e", where: `a.spec.ts:${line}`, title: "x" })
+    const probed: string[] = []
+    const deps = (fails: Failure[]) => ({
+      ...r.deps(t0),
+      test: async (): Promise<StepResult[]> => [
+        {
+          step: "e2e",
+          ok: fails.length === 0,
+          failures: fails,
+          log: "",
+          rerun: fails.length === 0 ? "none" : "failed",
+        },
+      ],
+      probeOf: () => async (point: string, keys: string[]) => {
+        probed.push(point)
+        return new Set(point === m1 ? keys : [])
+      },
+    })
+    const first = await once(r.o, deps([at(322)]))
+    expect(first.culprits?.map(c => c.merge)).toEqual([m1])
+    probed.length = 0
+    r.request("b2", "b2.txt")
+    await r.integrated(t0)
+    const shifted = await once(r.o, deps([at(341)]))
+    expect(shifted.culprits).toBeUndefined()
+    expect(probed).toEqual([])
+    expect(shifted.red?.map(c => [c.merge, c.failures])).toEqual([[m1, [at(341)]]])
+    r.request("b3", "b3.txt")
+    await r.integrated(t0)
+    expect((await once(r.o, deps([]))).kind).toBe("passed")
+    expect(knownFailures(join(r.main, ".git"))).toEqual([])
+  },
+)
+
 test.skipIf(noFlock)("落ちの段が流れなかった回（軽い段が落ちた）は、前からの red を直ったとしない", async () => {
   const r = testerRepo()
   r.request("b1", "b1.txt")
@@ -458,6 +516,23 @@ test.skipIf(noFlock)(
     expect((await once(r.o, r.deps(later))).kind).toBe("passed")
     expect(git(r.main, "rev-parse", "main")).toBe(revert)
     expect(git(r.main, "merge-base", "main", first)).toBe(first)
+  },
+)
+
+test.skipIf(noFlock)(
+  "メモリの上限を掛けられない事は、テストの前の書き出しに 1 度だけ載り、直ってまた起きれば載る。テストは流す",
+  async () => {
+    const r = testerRepo()
+    const round = async (why?: string) => {
+      const report = await once(r.o, { ...r.deps(), uncapped: () => why })
+      return [report.kind, report.uncapped]
+    }
+    r.request("b1", "b1.txt")
+    expect(await round("bus")).toEqual(["integrated", "bus"])
+    expect(await round("bus")).toEqual(["passed", undefined])
+    r.request("b2", "b2.txt")
+    expect(await round()).toEqual(["integrated", undefined])
+    expect(await round("bus")).toEqual(["passed", "bus"])
   },
 )
 
@@ -586,6 +661,76 @@ test("bisect の地点で、止められた・読めない・bun install が落�
   if (signals) expect(await whole(killed, ["typecheck"])).toMatchObject({ unrun: "シグナル SIGKILL で止められた" })
   const noInstall = probeIn(q, join(q, "logs"), new Map([[key, f]]), { ...steps, install: ["false"] })
   expect(await noInstall(hit, [key])).toMatchObject({ unrun: "bun install が落ちた", step: "install" })
+})
+
+// 地点ごとに c.sh の中身を変える一時のリポジトリと、c.sh を流す段で確かめる Probe
+function probeRepo(step: Omit<Step, "cmd">, fs: Failure[]) {
+  const q = mkdtempSync(join(tmpdir(), "tester-probe-"))
+  dirs.push(q)
+  execFileSync("git", ["init", "-q", q])
+  const point = (script: string) => {
+    writeFileSync(join(q, "c.sh"), script)
+    git(q, "add", "c.sh")
+    git(q, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "p")
+    return git(q, "rev-parse", "HEAD")
+  }
+  const s: Step = { ...step, cmd: ["sh", "c.sh"] }
+  const other: Step = { step: "other", cmd: ["true"], failures: () => [] }
+  const at = (name: string) => (s.step === name ? s : other)
+  const steps = { install: ["true"], light: [at("unit")], go: at("go"), e2e: at("e2e") }
+  const probe = probeIn(q, join(q, "logs"), new Map(fs.map(f => [identify(f), f])), steps)
+  return { point, probe, keys: fs.map(identify) }
+}
+
+test("bisect の地点に落ちたテストのファイルが無ければ、流さずに落ちていないとする", async () => {
+  const f: Failure = { step: "unit", where: "new.test.ts", title: "x" }
+  const r = probeRepo({ step: "unit", failures: () => [f], rerun: () => [["false"]], rerunAt: () => [] }, [f])
+  expect(await r.probe(r.point("exit 1"), r.keys)).toEqual(new Set())
+})
+
+test("bisect の地点で、落ちに無いテストは、テストの外の誤りがあれば流しきれなかったとし、無ければ落ちていないとする", async () => {
+  const f: Failure = { step: "unit", where: "a.test.ts", title: "x" }
+  // 「落ち <題>」の行を落ち、「外」の行をテストの外の誤りとして読む
+  const r = probeRepo(
+    {
+      step: "unit",
+      failures: out => [...out.matchAll(/^落ち (.*)$/gm)].map(m => ({ ...f, title: m[1] ?? "" })),
+      complete: out => !/^外$/m.test(out),
+      rerun: () => [["sh", "c.sh"]],
+      rerunAt: () => [["sh", "c.sh"]],
+    },
+    [f],
+  )
+  const unsure = { unrun: "テストの外の誤りで終わり、落ちたテストが流れたかを確かめられない", step: "unit" }
+  expect(await r.probe(r.point("echo '落ち y'; exit 1"), r.keys)).toEqual(new Set())
+  expect(await r.probe(r.point("echo '落ち y'; echo 外; exit 1"), r.keys)).toMatchObject(unsure)
+  // 落ちとして読めた物は、テストの外の誤りがあっても落ち
+  expect(await r.probe(r.point("echo '落ち x'; echo 外; exit 1"), r.keys)).toEqual(new Set(r.keys))
+})
+
+test("bisect の地点で「No tests found」に終わった e2e は、落ちていないとせず、流しきれなかったとする", async () => {
+  const f: Failure = { step: "e2e", where: "a.spec.ts:341", title: "x" }
+  const r = probeRepo({ ...e2eStep, memGB: undefined, rerunAt: () => [["sh", "c.sh"]] }, [f])
+  const report = '{"suites":[],"errors":[{"message":"Error: No tests found."}],"stats":{"unexpected":0}}'
+  const none = r.point(`echo '${report}' > "$PLAYWRIGHT_JSON_OUTPUT_FILE"; exit 1`)
+  expect(await r.probe(none, r.keys)).toMatchObject({
+    unrun: "テストの外の誤りで終わり、落ちたテストが流れたかを確かめられない",
+    step: "e2e",
+  })
+})
+
+test("bisect の地点で、落ちたテストの Go のパッケージがビルドの落ちや panic で終わりまで流れなければ流しきれなかったとし、ほかのパッケージの落ちなら落ちていないとする", async () => {
+  const f: Failure = { step: "go", where: "m/a", title: "TestX" }
+  const r = probeRepo(
+    { step: "go", failures: goFailures, cut: goCut, rerun: () => [], rerunAt: () => [["sh", "c.sh"]] },
+    [f],
+  )
+  const broken = (pkg: string) => `echo '{"Action":"fail","Package":"${pkg}"}'; exit 1`
+  expect(await r.probe(r.point(broken("m/a")), r.keys)).toHaveProperty("unrun")
+  expect(await r.probe(r.point(broken("m/b")), r.keys)).toEqual(new Set())
+  // ほかのテストの panic で、落ちたテストまで流れなかった
+  const panicked = `echo '{"Action":"fail","Package":"m/a","Test":"TestY"}'; ${broken("m/a")}`
+  expect(await r.probe(r.point(panicked), r.keys)).toHaveProperty("unrun")
 })
 
 test("テスターは、印が無く、テストの枠の外にいて、枠を使えるときだけ、テストの枠で起こし直す", () => {
