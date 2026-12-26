@@ -122,6 +122,7 @@ export type { SkinDef } from "../core/def/skin"
 export type { SubjectDef } from "../core/def/subject"
 export {
   PAIRED_HOST_LISTED,
+  PAIRED_HOST_RALLY_LIMIT,
   PAIRED_HOST_RECEIVER_PAYLOADS,
   PAIRED_HOST_REQUESTS,
 } from "../core/def/subject"

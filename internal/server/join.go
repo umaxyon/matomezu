@@ -39,6 +39,7 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -343,11 +344,15 @@ func (req JoinRequest) requestArgs(workspace, wanted string) map[string]any {
 	return args
 }
 
+// adeWorkspaceMax は、参加の頼みが添える ADE のワークスペースの名前の、いちばん多い文字の数（web/src/core/participant.ts の ADE_WORKSPACE_MAX）。
+// 参加のアクションも同じ数で断る。常駐は、ほかの参加者を変える前に断る
+const adeWorkspaceMax = 120
+
 // AIJoin は AI の参加の頼みを受ける。同じ link か参加の id の受け入れ済みの参加者が既にあれば、その参加者のまま答える。要求中なら断る（セッションが終わっていれば消して受ける）
 func (h *Hub) AIJoin(req JoinRequest) (Joined, error) {
 	workspace := strings.TrimSpace(req.AdeWorkspace)
-	if utf8.RuneCountInString(workspace) > 120 {
-		return Joined{Reason: "bad-args", Detail: "adeWorkspace must have at most 120 characters"}, nil
+	if utf8.RuneCountInString(workspace) > adeWorkspaceMax {
+		return Joined{Reason: "bad-args", Detail: fmt.Sprintf("adeWorkspace must have at most %d characters", adeWorkspaceMax)}, nil
 	}
 	ids, err := h.engine.JoinActions()
 	if err != nil {

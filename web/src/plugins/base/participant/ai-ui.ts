@@ -1,6 +1,7 @@
 // 参加の要求が添える、ADE のワークスペースの名前と AI の UI（利用者がその会話と話している所）の形と、画面に出す文
 import { z } from "zod"
 import type { MessageKey } from "../../../core/i18n/i18n"
+import { ADE_WORKSPACE_MAX } from "../../../core/participant"
 import { kit } from "../kit"
 
 // ADE のワークスペースの名前（MCP が ADE に訊いて添えた物）
@@ -8,7 +9,7 @@ export const ADE_WORKSPACE = z
   .string()
   .trim()
   .min(1)
-  .refine(name => [...name].length <= 120)
+  .refine(name => [...name].length <= ADE_WORKSPACE_MAX)
 
 // AI の UI（利用者がその会話と話している所。MCP が AI のプログラムの部品に訊いて添える）。値は閉じた組にせず、短い文字なら受ける
 // （AI のプログラムの部品が新しい値を添えても断らずに残し、画面はそのまま出す）

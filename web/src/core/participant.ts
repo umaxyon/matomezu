@@ -16,6 +16,11 @@ export const JOIN_ARG_NAMES = [
 ] as const
 export type JoinArgName = (typeof JOIN_ARG_NAMES)[number]
 // どれも文字列。ai・model・env は必ず渡す。link は参加の id で頼み直したときに無い。adeWorkspace・wantedName は参加者を作るときだけ
+// 引数 adeWorkspace（ADE のワークスペースの名前）の、いちばん多い文字の数。常駐（internal/server/join.go）も、参加の頼みをこの数で断る
+export const ADE_WORKSPACE_MAX = 120
+// 引数 model（モデルの名前）の、いちばん長い長さ（JavaScript の文字列の長さ）。MCP（internal/mcp/tools_workrooms.go）は、
+// AI のプログラムが知らせたモデルの名前がこれを超えれば、AI が書いた名前を使う
+export const MODEL_NAME_MAX = 80
 
 // 開発用の再参加の承認で、常駐が受け入れのアクション（runsWhenAIJoins の accept-participant）に渡す引数の名前: 入るワークルーム workroom と、そこから外す参加者 occupant（いなければ渡さない）
 export const ACCEPT_ARG_NAMES = ["workroom", "occupant"] as const
