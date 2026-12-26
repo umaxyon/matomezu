@@ -1,4 +1,4 @@
-// Mines views: the board (click to open, right-click to flag; the AI's hint marks the cell with the reason), the head band (difficulty, mines left, time, [Hint], [x])
+// Mines views: the board (click to open, right-click to flag, click a number with as many flags around it to open the squares around it; the AI's hint marks the cell with the reason), the head band (difficulty, mines left, time, [Hint], [x])
 // and the result over the board when the game is won or lost (a picture with a short motion and [Again]; pressing it elsewhere hides it to see the board).
 // Beginner is a card at the head of the working lane of the top board of the task board (slot lane-frames); intermediate is a frame with the same width and look as a lane, to the right of that board's lanes (slot plugin-frames);
 // expert is shown in the content area (the game pack screen draws MinesAreaView)
@@ -132,6 +132,10 @@ function NoteView({ game }: { game: MinesGame }) {
   return line ? <p className={styles.note}>{line}</p> : null
 }
 
+const isClosed = (c: string) => c === HIDDEN || c === FLAG
+// An open square with mines around it: pressing it opens the squares around it (the rules refuse it, and nothing happens, unless the flags around it are as many as the number)
+const isNumber = (c: string) => c >= "1" && c <= "8"
+
 // The cells of the board. size is the size of one cell (px)
 export function MinesBoardView({ game, size }: { game: MinesGame; size: number }) {
   const t = useMessages(kit)
@@ -141,7 +145,8 @@ export function MinesBoardView({ game, size }: { game: MinesGame; size: number }
   const press = (i: number) => perform(MINES_OPEN.id, { x: i % game.w, y: Math.floor(i / game.w) }, { record: game.id })
   const flag = (e: MouseEvent, i: number) => {
     e.preventDefault()
-    if (playing) perform(MINES_FLAG.id, { x: i % game.w, y: Math.floor(i / game.w) }, { record: game.id })
+    if (playing && isClosed(game.cells.charAt(i)))
+      perform(MINES_FLAG.id, { x: i % game.w, y: Math.floor(i / game.w) }, { record: game.id })
   }
   const hinted = game.hint ? game.hint.y * game.w + game.hint.x : -1
   return (
@@ -151,7 +156,7 @@ export function MinesBoardView({ game, size }: { game: MinesGame; size: number }
       title={playing ? t("Right-click to flag") : undefined}
     >
       {[...game.cells].map((c, i) => {
-        const closed = c === HIDDEN || c === FLAG
+        const closed = isClosed(c)
         const shown =
           c === FLAG ? "🚩" : c === BOOM ? "💥" : closed && mines.has(i) ? "💣" : c === "0" || closed ? "" : c
         return (
@@ -163,8 +168,8 @@ export function MinesBoardView({ game, size }: { game: MinesGame; size: number }
             data-closed={closed}
             data-n={closed ? undefined : c}
             data-hint={i === hinted ? game.hint?.action : undefined}
-            disabled={!playing || !closed}
-            onClick={() => c === HIDDEN && press(i)}
+            disabled={!playing || !(closed || isNumber(c))}
+            onClick={() => c !== FLAG && press(i)}
             onContextMenu={e => flag(e, i)}
           >
             {shown}
