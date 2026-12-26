@@ -55,8 +55,8 @@ export async function withLock<T>(lock: string, fn: () => T | Promise<T>): Promi
 // 追跡するファイルの未コミット（無ければ空）
 export const trackedChanges = (dir: string) => git(dir, "status", "--porcelain", "--untracked-files=no")
 
-// main の worktree の、追跡するファイルに未コミットがあるか
-export const isDirty = (main: string) => trackedChanges(main) !== ""
+// 追跡するファイルに未コミットがあるか
+export const isDirty = (dir: string) => trackedChanges(dir) !== ""
 
 // main を checkout している worktree で main を tip まで進める。main が base から動いていれば moved、
 // 追跡するファイルに未コミットがあれば dirty、ほかの理由で進められなければ failed
