@@ -482,3 +482,19 @@ func TestClearErrorsAndNoTokenLeak(t *testing.T) {
 		t.Fatalf("missing-id err = %v", err)
 	}
 }
+
+// 404 でも会話が無いと明示されなければ、ハブの異常として伝える。
+func TestGetConversationMissingEndpoint(t *testing.T) {
+	for _, body := range []string{"404 page not found", `{"code":"unimplemented"}`} {
+		h := newFakeHub("token")
+		h.convStatus["c"] = http.StatusNotFound
+		h.convBody["c"] = body
+		srv := httptest.NewServer(h.handler())
+		defer srv.Close()
+		c := Client{Address: strings.TrimPrefix(srv.URL, "http://"), HTTP: srv.Client(), Token: "token"}
+		_, missing, err := c.GetConversation(context.Background(), "c")
+		if missing || err == nil || err.Kind != "status-404" || err.Endpoint != getConversationPath {
+			t.Errorf("%s: missing=%v err=%v", body, missing, err)
+		}
+	}
+}

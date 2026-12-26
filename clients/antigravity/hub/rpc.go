@@ -147,7 +147,7 @@ func (c Client) postRPC(ctx context.Context, timeout time.Duration, path, csrfHe
 	return resp.StatusCode, body, nil
 }
 
-// GetConversation は、会話 convID の実行状態とメタデータを読む（404 なら notFound=true）。
+// GetConversation は、会話 convID の実行状態とメタデータを読む（404 で code が not_found のときだけ notFound=true）。
 // 非 loopback には送らない
 func (c Client) GetConversation(ctx context.Context, convID string) (conv Conversation, notFound bool, hubErr *HubError) {
 	if !IsLoopbackAddress(c.Address) {
@@ -162,7 +162,7 @@ func (c Client) GetConversation(ctx context.Context, convID string) (conv Conver
 	if err != nil {
 		return Conversation{}, false, &HubError{HubVersion: c.HubVersion, Endpoint: getConversationPath, Kind: "connect", Detail: sanitizeErr(err, c.Token)}
 	}
-	if status == http.StatusNotFound {
+	if status == http.StatusNotFound && isConversationNotFound(body) {
 		return Conversation{}, true, nil
 	}
 	if status != http.StatusOK {
