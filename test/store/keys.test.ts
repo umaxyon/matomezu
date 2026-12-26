@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test"
-import type { MatomezuError } from "../../web/src/core/errors"
 import { defineMessages } from "../../web/src/core/i18n/messages"
 import { NO_KEY_CHANGES } from "../../web/src/core/keys"
 import { warningText } from "../../web/src/core/warnings"
@@ -20,6 +19,7 @@ import {
 import { pluginKit } from "../../web/src/store/kit"
 import { definePlugin, warningsOf } from "../../web/src/store/plugin"
 import { NO_BOOK_SCREEN, newStore } from "../support"
+import { thrownCodes as thrown } from "./thrown"
 
 const def = (key: string, command: string, plugin: string, builtin = false, scope = "stage"): DefaultKey => ({
   id: `${plugin}:${scope}-${key}`,
@@ -195,15 +195,6 @@ test("利用者のキーの変更は利用者の設定の項目 @matomezu/base:k
   expect(store.actions.pressKey("Delete")).toBe(false)
   expect(store.actions.pressKey("X")).toBe(true)
 })
-
-const thrown = (run: () => unknown) => {
-  try {
-    run()
-  } catch (e) {
-    return e instanceof Error && e.name === "MatomezuError" ? (e as MatomezuError).details.map(p => p.code) : e
-  }
-  return null
-}
 
 test("台帳アセンブルは、読めないキー・無いコマンド・追加プラグインがほかのコマンドに結んだ行・自分の無い範囲か土台に無い名前に置いた行・スクリーンから呼ぶコマンドの範囲に置いたステージで呼ぶコマンドを error にし、よその無い範囲に置いた行は W031 で使わない", () => {
   const own = defineCommand({ id: "k:own", title: "@matomezu/drawing:Drawing", run: () => {}, when: () => true })

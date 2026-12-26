@@ -27,17 +27,6 @@ func joinedWith(t *testing.T, srv, link, session, room, occupant string) string 
 	return joined.Participant
 }
 
-// newRoom は、ワークルーム name を作り、その id を返す
-func newRoom(t *testing.T, srv, name string) string {
-	t.Helper()
-	_, made := postPerform(t, srv, `{"action":"@matomezu/base:workroom-add","args":{"name":"`+name+`","bird":"@matomezu/base:bird-kind-inko"},"lang":"ja","now":"2026-11-08T00:59:00.000Z"}`)
-	var out struct{ Result struct{ Workroom string } }
-	if json.Unmarshal([]byte(made), &out) != nil || out.Result.Workroom == "" {
-		t.Fatalf("workroom-add = %s", made)
-	}
-	return out.Result.Workroom
-}
-
 // sessionNotice は、参加の id を持たずにセッション id session を運ぶ呼び出し（MCP が起動し直した会話）の返事の知らせ
 func sessionNotice(t *testing.T, srv, session string) string {
 	t.Helper()
@@ -52,7 +41,7 @@ func TestTakenOverSessionIsToldOnceAtItsNextTurn(t *testing.T) {
 	t.Parallel()
 	store := joinStore(t)
 	s, _ := joinWorld(t, store)
-	room := newRoom(t, s.URL, "ひよこ")
+	room := makeRoom(t, s.URL, "ひよこ")
 	first := joinedWith(t, s.URL, "L1", "SA", room, "")
 	joinedWith(t, s.URL, "L2", "SB", room, first)
 
@@ -73,7 +62,7 @@ func TestTakenOverSessionIsToldOnceAtItsNextTurn(t *testing.T) {
 func TestTakenOverSessionToldOnACallStillGetsItsTitle(t *testing.T) {
 	t.Parallel()
 	s, _ := joinWorld(t, joinStore(t))
-	room := newRoom(t, s.URL, "ひよこ")
+	room := makeRoom(t, s.URL, "ひよこ")
 	first := joinedWith(t, s.URL, "L1", "SA", room, "")
 	joinedWith(t, s.URL, "L2", "SB", room, first)
 
@@ -93,7 +82,7 @@ func TestTakenOverSessionToldOnACallStillGetsItsTitle(t *testing.T) {
 func TestRejoinInTheSameSessionLeavesNoDeparture(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
-	room := newRoom(t, s.URL, "ひよこ")
+	room := makeRoom(t, s.URL, "ひよこ")
 	first := joinedWith(t, s.URL, "L1", "SA", room, "")
 	joinedWith(t, s.URL, "L2", "SA", room, first)
 
@@ -112,7 +101,7 @@ func TestRejoinInTheSameSessionLeavesNoDeparture(t *testing.T) {
 func TestDepartureReasons(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
-	room := newRoom(t, s.URL, "ひよこ")
+	room := makeRoom(t, s.URL, "ひよこ")
 	ended := joinedWith(t, s.URL, "L1", "SA", room, "")
 	if err := hub.leaveEnded(ended); err != nil {
 		t.Fatal(err)

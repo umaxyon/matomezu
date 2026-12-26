@@ -6,10 +6,10 @@ import {
   noticeIn,
   sceneProgressOf,
   TRIED_SCENES,
-  triedIn,
   type WorkflowSteps,
 } from "../../../web/src/plugins/model-trial/workflow-part"
 import { NOT_RECORDED, type RecordedCall } from "../../../web/src/store/state"
+import { carriedIn, triedIn } from "./tried"
 
 test("保存して読み直した設定（値の無い鍵は無い）でも、Off の場面を外し、文の違いを見分ける。鍵の順では変わらない", () => {
   const settings = (text: string, target: object | undefined = undefined) =>
@@ -56,6 +56,40 @@ test("お知らせの行は、行頭の Notice: だけを拾い、いくつも�
 test("文を見分ける値は、日本語や絵文字があっても前の版と変わらない（残した結果が、文と結び付いたままになる）", () => {
   const settings = { id: "p", off: ["ask"], review: "never", prompts: [{ scene: "answer", text: "é お知らせ 🐦" }] }
   expect(triedIn(settings).text).toBe("aee8a8512b220798")
+  const full = {
+    id: "p",
+    git: "none",
+    review: "after",
+    off: ["stall", "ask"],
+    guards: { stopUnaskedClose: true, mergeNudge: false },
+    prompts: [
+      { scene: "receive", text: "読む" },
+      { scene: "deliver", git: "pr", text: "PR" },
+      { scene: "answer", target: { program: "Claude", model: "haiku" }, text: "従う" },
+    ],
+  }
+  expect(triedIn(full).text).toBe("fd6480efcd221cd")
+  expect(triedIn(undefined).text).toBe("59e2984af8287cde")
+})
+
+test("運ぶ設定は Git なしにし、ほかの Git の選択の文・id・写した元の印を除く。残りはそのまま運ぶ", () => {
+  const kept = [
+    { scene: "receive", text: "読む" },
+    { scene: "complete", git: "none", text: "閉じる" },
+  ]
+  const rest = { review: "never", off: ["ask"], guards: { mergeNudge: false } }
+  const prompts = [...kept, { scene: "deliver", git: "pr", text: "PR" }]
+  expect(carriedIn({ id: "p", source: "file", git: "pr", ...rest, prompts })).toEqual({
+    git: "none",
+    ...rest,
+    prompts: kept,
+  })
+})
+
+test("読めない設定は、初めの設定とする", () => {
+  const broken = { id: "p", off: "ask", prompts: [] }
+  expect(triedIn(broken)).toEqual(triedIn(undefined))
+  expect(carriedIn(broken)).toEqual({ git: "none", off: [], prompts: [] })
 })
 
 test("試験中の場面の印: 判定できた場面は結果と同じ印、残りの最初の 1 つは進み中、ほかはまだ。Off の場面は対象外のまま", () => {

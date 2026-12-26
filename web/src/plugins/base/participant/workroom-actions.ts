@@ -5,13 +5,12 @@ import { NO_RECORD, REMOVED } from "../../../core/records"
 import { kit } from "../kit"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
 import { PARTICIPANT, readsParticipantsIn } from "./participant-subject"
-import { WORKROOM } from "./workroom"
+import { WORKROOM, WORKROOM_NAME_MAX } from "./workroom"
 import { BIRD_ARGS, leaving, NAME, newWorkroom, OCCUPANT } from "./workroom-args"
 
 export const WORKROOM_ADD = kit.defineAction({
   id: "workroom-add",
-  aiDescription:
-    "Add an empty workroom with a name (up to 20 characters, not repeated), a bird and a palette (only the user). Returns the workroom's id.",
+  aiDescription: `Add an empty workroom with a name (up to ${WORKROOM_NAME_MAX} characters, not repeated), a bird and a palette (only the user). Returns the workroom's id.`,
   title: "Add a workroom",
   target: WORKROOM.id,
   reads: args => [{ subject: WORKROOM.id, where: [{ key: "name", eq: args.name }], keysOnly: true }],
