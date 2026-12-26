@@ -151,6 +151,7 @@ function SearchDialog({ stage }: { stage: string }) {
       {...FLOATING_WINDOW}
       role="dialog"
       aria-label={t("Search dialog")}
+      tabIndex={-1} // 見出しなど、焦点を持たない所を押しても焦点を中に残す（Escape で閉じられる）
       className={styles.dialog}
       data-key-scope={SEARCH_KEY_SCOPE.id}
       style={shownAt !== NO_STATE ? placedAt(shownAt) : FIRST_AT}

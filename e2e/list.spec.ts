@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures"
+import { aiView, aiWrite } from "./helpers/ai"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { afterFrames } from "./helpers/frames"
 import { addList, addRow } from "./helpers/list"
@@ -580,4 +581,35 @@ test("行の下の端をドラッグしている間に Escape を押すと、行
   await page.mouse.up()
   await afterFrames(page)
   expect(await height()).toBe(start)
+})
+
+test("リストの行をドラッグしている間に AI がその行を消すと、動かすのをやめ、離したあとは文字の選択を止めない", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  const list = await addList(page, "消える行")
+  for (const c of ["一", "二", "三"]) await addRow(page, list, c)
+  const rows = list.getByRole("listitem")
+  const { page: shown } = await aiView(page)
+  const listId = (await list.getAttribute("data-item"))!
+  const rowId = (await rows.nth(2).getAttribute("data-row"))!
+  // 文字の選択を始める知らせが止められるか
+  const selectionHeld = () =>
+    page.evaluate(() => !document.body.dispatchEvent(new Event("selectstart", { bubbles: true, cancelable: true })))
+  const from = (await rows.nth(2).boundingBox())!
+  const to = (await rows.nth(0).boundingBox())!
+  await page.mouse.move(from.x + 40, from.y + 10)
+  await page.mouse.down()
+  await page.mouse.move(to.x + 40, to.y + 4, { steps: 8 })
+  await expect(page.locator("[data-drop-bar]")).toBeVisible()
+  expect(await selectionHeld()).toBe(true)
+  await aiWrite(page, {
+    action: "@matomezu/list:row-remove",
+    args: { list: listId, rows: [rowId] },
+    on: { page: shown },
+  })
+  await expect(page.locator("[data-drop-bar]")).toHaveCount(0)
+  await page.mouse.up()
+  await expect(rows).toHaveText(["一", "二"])
+  expect(await selectionHeld()).toBe(false)
 })
