@@ -15,6 +15,7 @@ import {
 import type { CoreCatalog, PlacedShape, Point } from "../../../plugin-api"
 import {
   type ItemViewProps,
+  shapeElementProps,
   TokenScope,
   useCoreCatalog,
   useShapeMarks,
@@ -203,8 +204,7 @@ const ItemBody = memo(
       // biome-ignore lint/a11y/noStaticElementInteractions: 形を選ぶ・動かすのはポインタの操作で、キーの操作はメニューとコマンドが受ける
       <div
         ref={anchor(id)}
-        data-item={id}
-        data-shape
+        {...shapeElementProps(id)}
         data-target={target}
         className={styles.item}
         onPointerEnter={() => handlers?.hover(id, true)}

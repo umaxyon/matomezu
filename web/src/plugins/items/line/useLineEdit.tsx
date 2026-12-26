@@ -4,7 +4,7 @@
 // 端を運ぶ間は、つなぎ替えられる形と今の形のほかを薄くし、ポインタの下のつなぎ替えられる形を相手として強調する。Escape で取りやめ
 import { type PointerEvent, useEffect, useRef, useState } from "react"
 import { type CoreCatalog, type ItemPage, NO_PAPER, type Point } from "../../../plugin-api"
-import { NO_POINT, useAllowed, useCommand, usePerform, useToPaper } from "../../../plugin-api/ui"
+import { NO_POINT, shapeUnder, useAllowed, useCommand, usePerform, useToPaper } from "../../../plugin-api/ui"
 import { LINE_UPDATE } from "./actions"
 import { LINE_RECONNECT_DROP } from "./commands"
 import { reconnectTargets } from "./connect"
@@ -119,11 +119,8 @@ export function useLineEdit(catalog: CoreCatalog, localOf: (e: PointerEvent<Elem
         const own = line[w.end]
         if (w.targets.size > 0) setDimming(new Set([...w.targets, own]))
         // ポインタの下の一番手前の形が、つなぎ替えられる形なら相手にする（今の形の上や何も無い所では、端を今の形のふちに沿って動かす）
-        const shape = document
-          .elementsFromPoint(e.clientX, e.clientY)
-          .map(el => el.closest<HTMLElement>("[data-shape]")?.dataset.item)
-          .find(id => id !== undefined)
-        const to = shape && w.targets.has(shape) ? shape : null
+        const shape = shapeUnder(e)
+        const to = w.targets.has(shape) ? shape : null
         setTarget(to)
         if (to) return setSnap(null)
         const end = w.end === "from" ? "exit" : "enter"
