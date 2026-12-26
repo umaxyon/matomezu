@@ -3,6 +3,7 @@
 // 本文の列は、本文の幅（bodyWidth）を書いていればその幅（キャプションの幅と、一番狭い列の幅より狭くはしない。中の幅より広ければ中いっぱい）で、
 // 置き場所はキャプションの寄せに倣う。寸法は形の中の幅（枠と左右の余白の内側）で受け取る。画面（CaptionBodyView）はこの値のとおりに描く
 
+import { type BodyColumn, type ColumnLook, columnOf, columnSides, columnWidthAfter, type FULL_WIDTH } from "./column"
 import { clampRich, plainText, type RichLine, wrapRich } from "./rich"
 import { type Align, captionTextWidth, captionTruncated, TEXT_LOOK } from "./text-fields"
 
@@ -45,12 +46,6 @@ export const captionBodyText = (props: Pick<CaptionBodyProps, "caption" | "body"
 export const captionBodyEmpty = (props: Pick<CaptionBodyProps, "caption" | "body">): boolean =>
   props.caption === "" && props.body === ""
 
-// 本文の列: 中の左からの位置と幅
-export interface BodyColumn {
-  x: number
-  w: number
-}
-
 export interface CaptionBodyLayout {
   body: RichLine[] // 描く本文の行（本文が無いか、1 行も出ない高さなら空）
   rule: boolean // 区切り線を引くか
@@ -62,35 +57,25 @@ export interface CaptionBodyLayout {
 export const bodyMinWidth = (props: CaptionBodyProps, least: number): number =>
   Math.max(captionTextWidth(props.caption), least)
 
+// 本文の列を決める物（置き場所はキャプションの寄せに倣う）
+const bodyLook = (props: CaptionBodyProps): ColumnLook => ({ align: props.captionAlign, width: props.bodyWidth })
+
 // 中の幅 inner の本文の列（本文の幅が無いか、中より広ければ中いっぱい）
-export function bodyColumn(props: CaptionBodyProps, inner: number, least: number): BodyColumn {
-  const cw = Math.min(inner, Math.max(props.bodyWidth ?? inner, bodyMinWidth(props, least)))
-  const x = props.captionAlign === "left" ? 0 : props.captionAlign === "right" ? inner - cw : (inner - cw) / 2
-  return { x, w: cw }
-}
+export const bodyColumn = (props: CaptionBodyProps, inner: number, least: number): BodyColumn =>
+  columnOf(bodyLook(props), inner, bodyMinWidth(props, least))
 
-// 本文の列が中いっぱい（本文の幅を持たない）
-export const FULL_WIDTH = "full"
-
-// 本文の列の端（side）をつかんで、紙の上で dx だけ横に動かしたときの本文の幅（中いっぱいになれば FULL_WIDTH。本文の幅を消す）。
-// キャプションが中央寄せなら両側が同じだけ縮み、左寄せなら右の端、右寄せなら左の端だけが動く
-export function bodyWidthAfter(
+// 本文の列の端（side）をつかんで、紙の上で dx だけ横に動かしたときの本文の幅（columnWidthAfter）
+export const bodyWidthAfter = (
   props: CaptionBodyProps,
   inner: number,
   least: number,
   side: "left" | "right",
   dx: number,
-): number | typeof FULL_WIDTH {
-  const now = bodyColumn(props, inner, least).w
-  const grow = side === "right" ? dx : -dx
-  const next = Math.round(now + (props.captionAlign === "center" ? 2 * grow : grow))
-  if (next >= inner) return FULL_WIDTH
-  return Math.max(next, bodyMinWidth(props, least))
-}
+): number | typeof FULL_WIDTH => columnWidthAfter(bodyLook(props), inner, bodyMinWidth(props, least), side, dx)
 
-// 本文の列の端のうち、つかんで動かせる側（キャプションの寄せの側の端は動かさない）
+// 本文の列の端のうち、つかんで動かせる側（columnSides）
 export const bodySides = (props: Pick<CaptionBodyProps, "captionAlign">): readonly ("left" | "right")[] =>
-  props.captionAlign === "left" ? ["right"] : props.captionAlign === "right" ? ["left"] : ["left", "right"]
+  columnSides(props.captionAlign)
 
 // 中の幅 inner・高さ maxH に収めたキャプションと本文（本文は収まる行まで）
 export function captionBodyLayout(
