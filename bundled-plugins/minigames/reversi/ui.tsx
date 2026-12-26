@@ -13,6 +13,7 @@ import {
   type DialogProps,
   defineBookmarks,
   defineWidget,
+  EmojiText,
   LETTER_ICON,
   NO_HOST_PEERS,
   NO_MARQUEE,
@@ -372,7 +373,9 @@ function PlayerSideView({ game, side }: { game: Game; side: Side }) {
   return (
     <div className={styles.side} data-side={side} data-waiting={game.status === "playing" && game.turn !== side}>
       <div className={styles.who}>
-        <span className={styles.name}>{look.name}</span>
+        <span className={styles.name}>
+          <EmojiText text={look.name} />
+        </span>
         <span className={styles.order}>{side === 1 ? t("First (1P)") : t("Second (2P)")}</span>
       </div>
       <StoneView side={side} look={look} size={32} />
@@ -407,10 +410,12 @@ export function ReversiFooterView() {
   const peerName = lookOf(game.players.find(p => p.hostId !== undefined) ?? game.players[0]).name
   const head =
     game.status === "awaiting-peer" ? (
-      t("Waiting for {name} to answer", { name: peerName })
+      <EmojiText text={t("Waiting for {name} to answer", { name: peerName })} />
     ) : game.status === "awaiting-user" ? (
       <span className={styles.stopped}>
-        <span className={styles.stoppedText}>{t("A game came from {name}", { name: peerName })}</span>
+        <span className={styles.stoppedText}>
+          <EmojiText text={t("A game came from {name}", { name: peerName })} />
+        </span>
         <ActionButton primary onClick={() => openDialog(ACCEPT_DIALOG.id, { game: game.id })}>
           {t("Look")}
         </ActionButton>
@@ -420,7 +425,7 @@ export function ReversiFooterView() {
     ) : game.status === "stopped" ? (
       <span className={styles.stopped}>
         <span className={styles.stoppedText}>
-          {t("Stopped: the letter to {name} did not arrive", { name: onTurn.name })}
+          <EmojiText text={t("Stopped: the letter to {name} did not arrive", { name: onTurn.name })} />
         </span>
         <ActionButton primary onClick={() => perform(GAME_RESUME.id, {}, { record: game.id })}>
           {t("Resume")}
@@ -431,7 +436,7 @@ export function ReversiFooterView() {
     ) : onTurn.nameless ? (
       t("Your turn")
     ) : (
-      t("{name}'s turn", { name: onTurn.name })
+      <EmojiText text={t("{name}'s turn", { name: onTurn.name })} />
     )
   // While waiting to accept, only [Quit] (the cancellation reaches the other side too)
   const end =
@@ -523,10 +528,14 @@ function SettingsRowsView({ changed, host }: { changed: Changed | undefined; hos
     <div className={styles.settings}>
       <span className={styles.choiceLabel}>{t("Settings changed during the game (put back when it ends)")}</span>
       {changed.to.receiverPayloads !== undefined && (
-        <span>{t("Allow plugin messages from {name}", { name: host })}</span>
+        <span>
+          <EmojiText text={t("Allow plugin messages from {name}", { name: host })} />
+        </span>
       )}
       {changed.to.requests !== undefined && (
-        <span>{t("Take requests from {name} as your requests", { name: host })}</span>
+        <span>
+          <EmojiText text={t("Take requests from {name} as your requests", { name: host })} />
+        </span>
       )}
       {changed.to.rallyLimit !== undefined && (
         <span>
@@ -665,10 +674,10 @@ function AcceptDialogView({ args, onClose }: DialogProps<{ game: string }>) {
     <Dialog title={t("A game came")} width={420} onClose={onClose}>
       <div className={styles.settings}>
         <span>
-          {t("First (1P)")}: {lookOf(game.players[0]).name}
+          {t("First (1P)")}: <EmojiText text={lookOf(game.players[0]).name} />
         </span>
         <span>
-          {t("Second (2P)")}: {lookOf(game.players[1]).name}
+          {t("Second (2P)")}: <EmojiText text={lookOf(game.players[1]).name} />
         </span>
       </div>
       <SettingsRowsView changed={changed} host={from} />
