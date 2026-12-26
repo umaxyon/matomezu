@@ -126,9 +126,10 @@
   padding: 0;
   border: none;
 }
-/* 相談中の帯 */
+/* 相談中の帯。狭ければボタンを文の下へ送る */
 .consulting {
   display: flex;
+  flex-wrap: wrap;
   box-sizing: border-box;
   align-items: center;
   justify-content: space-between;
@@ -140,8 +141,15 @@
   border-radius: 8px;
   background: color-mix(in srgb, var(--skin-warn) 12%, var(--skin-surface));
 }
+.consulting > span {
+  flex: 1 1 160px;
+  min-width: 0;
+}
 .consulting > button {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 /* 全部採用の確認ダイアログの語の並び */
 .adopted {
@@ -266,15 +274,22 @@
   border-radius: 3px;
   font-size: 12px;
 }
-/* カードの下の帯 */
+/* カードの下の帯。狭ければボタンを次の行へ送り、1 つでも収まらない長い文言はボタンの中で折り返す（カードの縁で切れて押せなくならないように） */
 .buttons {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   margin: 18px -20px 0;
   padding: 12px 20px;
   border-top: 1px solid var(--skin-border);
   background: var(--skin-surface-muted);
+}
+.buttons > button {
+  flex-shrink: 1;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .none {
   display: flex;

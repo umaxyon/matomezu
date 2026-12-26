@@ -156,8 +156,10 @@ export const KO_MODEL_TRIAL = {
   "@matomezu/model-trial:Workflow trial with {name}": "시험 요청: {name}(으)로 하는 워크플로 테스트",
   "@matomezu/model-trial:Workflow trial with {name} on {host}": "시험 요청: {host}의 {name}(으)로 하는 워크플로 테스트",
   "@matomezu/model-trial:{name} asked for it, and you started it": "{name}의 요청으로 직접 시작했습니다",
-  "@matomezu/model-trial:{name} on {host} asked for it, and the user there started it":
-    "{host}의 {name}이(가) 요청했고 그쪽 사용자가 시작했습니다",
+  "@matomezu/model-trial:{name} on a paired host asked for it, and the user there started it":
+    "페어링된 호스트의 {name}이(가) 요청했고 그쪽 사용자가 시작했습니다",
+  "@matomezu/model-trial:Hosts allowed: {n}": "허용한 호스트: {n}",
+  "@matomezu/model-trial:Allowed hosts…": "허용한 호스트…",
   "@matomezu/model-trial:{name} on {host}": "{name} ({host})",
   "@matomezu/model-trial:Trials from paired hosts": "페어링된 호스트의 시험",
   "@matomezu/model-trial:Let the user of a paired host start trials of the AIs here":

@@ -151,8 +151,10 @@ export const ZH_CN_MODEL_TRIAL = {
   "@matomezu/model-trial:Workflow trial with {name}": "测试请求：用 {name} 进行工作流测试",
   "@matomezu/model-trial:Workflow trial with {name} on {host}": "测试请求：用 {host} 上的 {name} 进行工作流测试",
   "@matomezu/model-trial:{name} asked for it, and you started it": "由 {name} 请求，你已开始",
-  "@matomezu/model-trial:{name} on {host} asked for it, and the user there started it":
-    "由 {host} 上的 {name} 请求，对方用户已开始",
+  "@matomezu/model-trial:{name} on a paired host asked for it, and the user there started it":
+    "由已配对主机上的 {name} 请求，对方用户已开始",
+  "@matomezu/model-trial:Hosts allowed: {n}": "已允许的主机：{n}",
+  "@matomezu/model-trial:Allowed hosts…": "已允许的主机…",
   "@matomezu/model-trial:{name} on {host}": "{name}（{host}）",
   "@matomezu/model-trial:Trials from paired hosts": "已配对主机发起的测试",
   "@matomezu/model-trial:Let the user of a paired host start trials of the AIs here":

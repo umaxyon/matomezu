@@ -4,12 +4,12 @@ import { defineMailActions, defineMailMark } from "../base/ui"
 import { MODEL_TRIAL_PLUGIN } from "."
 import { kit } from "./kit"
 import { REQUEST_MAIL } from "./request-mail"
-import { TrialAllowDialog } from "./TrialAllows"
+import { TrialAllowDialog, TrialAllowsDialog } from "./TrialAllows"
 import { TrialRequestActions, TrialRequestMark } from "./TrialRequestMail"
 import { TrialRunner } from "./TrialRunner"
 import { TrialVenueDialog } from "./TrialVenue"
 import { VenueTourRow } from "./VenueEntry"
-import { TRIAL_ALLOW_DIALOG, TRIAL_VENUE_DIALOG } from "./venue-dialog"
+import { TRIAL_ALLOW_DIALOG, TRIAL_ALLOWS_DIALOG, TRIAL_VENUE_DIALOG } from "./venue-dialog"
 import { WorkflowTrialButton, WorkflowTrialDialog } from "./WorkflowTrial"
 import { WORKFLOW_TRIAL_DIALOG } from "./workflow-dialog"
 
@@ -42,6 +42,7 @@ const REQUEST_MARK = defineMailMark({
 export const MODEL_TRIAL_UI = definePluginUi(MODEL_TRIAL_PLUGIN, {
   dialogViews: {
     [TRIAL_VENUE_DIALOG.id]: TrialVenueDialog,
+    [TRIAL_ALLOWS_DIALOG.id]: TrialAllowsDialog,
     [TRIAL_ALLOW_DIALOG.id]: TrialAllowDialog,
     [WORKFLOW_TRIAL_DIALOG.id]: WorkflowTrialDialog,
   },

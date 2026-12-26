@@ -9,6 +9,8 @@ package server
 import (
 	"net/http"
 	"time"
+
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 // offscreenSet は、AI のプログラムが伝えた、出ていないセッションの集まりと、伝えた時点
@@ -108,11 +110,7 @@ func (h *Hub) lendsTo(l *wakeLine, n participantNote) bool {
 
 // aiOffscreen は、AI の側の部品が伝える、出ていないセッションの集まりを受ける（{"host", "hostSpace", "sessions"}）
 func (o Options) aiOffscreen(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Host      string   `json:"host"`
-		HostSpace string   `json:"hostSpace"` // host が通じるプロセス id の範囲の印
-		Sessions  []string `json:"sessions"`
-	}
+	var req aiwire.Offscreen
 	if !readJSON(w, r, &req) {
 		return
 	}

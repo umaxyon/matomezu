@@ -86,6 +86,12 @@ func (h *Hub) TakeRefresh(session string) (refreshDue, error) {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	return h.lendRefreshLocked(id, session)
+}
+
+// lendRefreshLocked は、参加者 id の RefreshDue を RefreshLent へ移して置き場所に書く（h.mu を持って呼ぶ）。
+// 書けなければノートを呼ぶ前の様子に戻し、refreshReady も残す。渡せた会話のクリアは rememberLent する
+func (h *Hub) lendRefreshLocked(id, session string) (refreshDue, error) {
 	n := h.participantNotes[id]
 	due := n.RefreshDue
 	if due.Mode == "" {
@@ -94,13 +100,15 @@ func (h *Hub) TakeRefresh(session string) (refreshDue, error) {
 	if due.Mode == aiwire.RefreshClear {
 		due.Text = h.shortMarkedHeld(due.Text) // 貸した文と新しい会話の最初の話を突き合わせるので、縮めてから覚える
 	}
+	was := n
 	n.RefreshDue = refreshDue{}
 	n.RefreshLent = refreshLent{Mode: due.Mode, Text: due.Text, Session: session}
-	delete(h.refreshReady, id)
 	h.participantNotes[id] = n
 	if err := h.putParticipantNotes(); err != nil {
+		h.participantNotes[id] = was
 		return refreshDue{}, err
 	}
+	delete(h.refreshReady, id)
 	if due.Mode == aiwire.RefreshClear {
 		h.rememberLent(due.Text)
 	}
@@ -110,9 +118,7 @@ func (h *Hub) TakeRefresh(session string) (refreshDue, error) {
 // aiRefreshDue は、AI のプログラムの部品がターンの終わりに訊く、そのセッションが受けたリフレッシュリクエスト（{"mode", "text"}。無ければどちらも空。
 // text は会話のクリアのときだけ。mode を読まない古い部品は、text が空なら何もしない）
 func (o Options) aiRefreshDue(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		SessionID string `json:"sessionId"`
-	}
+	var req aiwire.SessionRequest
 	if !readJSON(w, r, &req) {
 		return
 	}
@@ -121,10 +127,7 @@ func (o Options) aiRefreshDue(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, struct {
-		Mode string `json:"mode"`
-		Text string `json:"text"`
-	}{due.Mode, due.Text})
+	writeJSON(w, aiwire.RefreshDue{Mode: due.Mode, Text: due.Text})
 }
 
 // refreshLent は、部品に渡したリフレッシュリクエストのやり方 Mode と、会話のクリアのあとに打つ文 Text と、渡したときの会話のセッション id Session
@@ -287,23 +290,12 @@ func (h *Hub) nextWatchRefresh(l *wakeLine) (aiwire.WatchRefresh, bool) {
 		if !slices.Contains(l.limits.Refresh, n.RefreshDue.Mode) || !h.lendsTo(l, n) || h.wakeAbsent[id][l.id] {
 			continue
 		}
-		due := n.RefreshDue
-		if due.Mode == aiwire.RefreshClear {
-			due.Text = h.shortMarkedHeld(due.Text)
-		}
-		was := n
-		n.RefreshDue = refreshDue{}
-		n.RefreshLent = refreshLent{Mode: due.Mode, Text: due.Text, Session: n.SessionID}
-		h.participantNotes[id] = n
-		if err := h.putParticipantNotes(); err != nil {
-			h.participantNotes[id] = was
+		due, err := h.lendRefreshLocked(id, n.SessionID)
+		if err != nil {
 			fmt.Fprintf(os.Stderr, "%s could not take watch refresh of %s: %v\n", stamp(), id, err)
 			return aiwire.WatchRefresh{}, false
 		}
-		delete(h.refreshReady, id)
-		if due.Mode == aiwire.RefreshClear {
-			h.rememberLent(due.Text)
-		} else {
+		if due.Mode != aiwire.RefreshClear {
 			if h.compacting == nil {
 				h.compacting = map[string]*wakeLine{}
 			}
@@ -376,9 +368,7 @@ func (h *Hub) AckWatchRefresh(session, mode, result string) error {
 
 // aiRefreshReady は、ターンの終わりのフックが「watch 側のリフレッシュを実行してよい」と常駐に伝える口（{"sessionId"}）
 func (o Options) aiRefreshReady(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		SessionID string `json:"sessionId"`
-	}
+	var req aiwire.SessionRequest
 	if !readJSON(w, r, &req) {
 		return
 	}
@@ -504,9 +494,7 @@ func (h *Hub) askHandoffAheadHeld(envelopes []hostEnvelope, messages []engine.Ho
 
 // aiHandoffDue は、ターンの終わりのフックが訊く、そのセッションの AI がターンを終える前にする事（{"text"}。無ければ空。TurnEndDue）
 func (o Options) aiHandoffDue(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		SessionID string `json:"sessionId"`
-	}
+	var req aiwire.SessionRequest
 	if !readJSON(w, r, &req) {
 		return
 	}
@@ -515,7 +503,5 @@ func (o Options) aiHandoffDue(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, struct {
-		Text string `json:"text"`
-	}{text})
+	writeJSON(w, aiwire.HookText{Text: text})
 }
