@@ -26,7 +26,7 @@ var restoreKinds = map[string]string{
 }
 
 // Run は、引数が無ければバックアップを新しい順に番号付きで並べる。数字ならその番号のバックアップ、ほかはそのファイルを戻す物にし、
-// 常駐が動いていれば止め、今のデータを「リストアする前」のバックアップに取ってから差し替え、動いていたなら（差し替えられなくても）立て直す
+// 常駐を止めて鍵を取り、今のデータを「リストアする前」のバックアップに取ってから差し替え、鍵を放してから、動いていたなら（差し替えられなくても）立て直す
 func (c *restoreCmd) Run() error {
 	useDevHere()
 	h, err := openHome()
@@ -63,13 +63,14 @@ func (c *restoreCmd) Run() error {
 	if err != nil {
 		return err
 	}
-	if s != nil {
-		fmt.Fprintln(os.Stderr, "stopping the server of", residentDir(h))
-		if err := stopServer(h, s); err != nil {
-			return err
-		}
+	lock, err := stopAndLock(h)
+	if err != nil {
+		return err
 	}
 	failed := swapData(h, src, time.Now())
+	if err := lock.Unlock(); err != nil {
+		failed = errors.Join(failed, err)
+	}
 	if failed == nil {
 		fmt.Fprintf(os.Stderr, "restored the data of %s (the data before it is kept as a backup)\n", filepath.Base(src))
 		fmt.Fprintln(os.Stderr, "The AIs working with matomezu are told when the server starts: their conversations and memories are not restored.")
@@ -92,6 +93,9 @@ func (c *restoreCmd) Run() error {
 // swapData は、止めた常駐のデータを src に入れ替え、入れ替えた印を残す（立った常駐が、窓に読み込み直させ、AI に知らせる）。
 // 入れ替えられなければ、データも印もそのまま
 func swapData(h *home.Home, src string, now time.Time) error {
+	if err := h.EnsureTemp(); err != nil {
+		return fmt.Errorf("could not restore %s (the data is as it was): %w", filepath.Base(src), err)
+	}
 	before, err := restoreInto(h, src, now)
 	if err != nil {
 		return fmt.Errorf("could not restore %s (the data is as it was): %w", filepath.Base(src), err)

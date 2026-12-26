@@ -23,7 +23,7 @@ func databaseOf(h *home.Home) (storage.Database, error) {
 
 // postgresOptions は、このホストの常駐が PostgreSQL のデータベースを開くときに渡す物
 func postgresOptions(h *home.Home) storage.PostgresOptions {
-	return storage.PostgresOptions{SearchPath: h.SearchIndexPath(), BackupsDir: h.BackupsDir()}
+	return storage.PostgresOptions{SearchPath: h.SearchIndexPath(), BackupsDir: h.BackupsDir(), TempDir: h.TempDir()}
 }
 
 // openStore は、常駐のデータベース db を開く。dirty は、前の毎日の分のあとに書き込みがあったか

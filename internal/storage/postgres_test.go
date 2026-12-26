@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	neturl "net/url"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -17,7 +18,7 @@ func TestPostgresSchemaMatchesSQLite(t *testing.T) {
 	if err := InitPostgres(url); err != nil {
 		t.Fatal(err)
 	}
-	fresh, cleanup, err := freshSQLite(DataVersion())
+	fresh, cleanup, err := freshSQLite(DataVersion(), t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +119,7 @@ func TestOpenPostgresBesideOtherTables(t *testing.T) {
 	}
 	dir := t.TempDir()
 	backups := filepath.Join(dir, "backups")
-	opts := PostgresOptions{SearchPath: filepath.Join(dir, "search.db"), BackupsDir: backups}
+	opts := PostgresOptions{SearchPath: filepath.Join(dir, "search.db"), BackupsDir: backups, TempDir: t.TempDir()}
 	s, err := OpenPostgres(url, opts)
 	if err != nil {
 		t.Fatalf("open beside other tables: %v", err)
@@ -139,7 +140,7 @@ func TestOpenPostgresBesideOtherTables(t *testing.T) {
 	if _, err := RestorePostgres(url, opts, backups, filepath.Join(dir, "back.db"), time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)); err != nil {
 		t.Fatalf("restore beside other tables: %v", err)
 	}
-	fresh, cleanup, err := freshSQLite(DataVersion())
+	fresh, cleanup, err := freshSQLite(DataVersion(), t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -353,7 +354,7 @@ func TestPostgresBackupIsAnSQLiteFile(t *testing.T) {
 // 形の古い PostgreSQL のデータベースは、開くときに最新の形に移し替わる（データは残る。前のデータはバックアップに）
 func TestOpenPostgresUpgradesAnOldForm(t *testing.T) {
 	url := pgURL(t)
-	old, cleanup, err := freshSQLite(DataVersion() - 1)
+	old, cleanup, err := freshSQLite(DataVersion()-1, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -368,7 +369,8 @@ func TestOpenPostgresUpgradesAnOldForm(t *testing.T) {
 		t.Fatal(err)
 	}
 	backups := t.TempDir()
-	s, err := OpenPostgres(url, PostgresOptions{SearchPath: filepath.Join(t.TempDir(), "s.db"), BackupsDir: backups})
+	tmp := t.TempDir()
+	s, err := OpenPostgres(url, PostgresOptions{SearchPath: filepath.Join(t.TempDir(), "s.db"), BackupsDir: backups, TempDir: tmp})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -383,6 +385,9 @@ func TestOpenPostgresUpgradesAnOldForm(t *testing.T) {
 	es, err := ListBackups(backups)
 	if err != nil || len(es) != 1 || es[0].Kind != BackupBeforeForm {
 		t.Fatalf("backups: %+v, %v", es, err)
+	}
+	if left, err := os.ReadDir(tmp); err != nil || len(left) != 0 {
+		t.Fatalf("temp after the upgrade: %v, %v", left, err)
 	}
 }
 
@@ -414,7 +419,8 @@ func TestRestorePostgres(t *testing.T) {
 	if err := InitPostgres(url); err != nil {
 		t.Fatal(err)
 	}
-	opts := PostgresOptions{SearchPath: filepath.Join(dir, "search.db")}
+	tmp := t.TempDir()
+	opts := PostgresOptions{SearchPath: filepath.Join(dir, "search.db"), TempDir: tmp}
 	s, err := OpenPostgres(url, opts)
 	if err != nil {
 		t.Fatal(err)
@@ -452,6 +458,9 @@ func TestRestorePostgres(t *testing.T) {
 	defer b.Close()
 	if ps, _ := b.Pages(); len(ps) != 1 || string(ps[0].Body) != `{"id":"p1","v":"new"}` {
 		t.Fatalf("before restore: %+v", ps)
+	}
+	if left, err := os.ReadDir(tmp); err != nil || len(left) != 0 {
+		t.Fatalf("temp after restore: %v, %v", left, err)
 	}
 }
 

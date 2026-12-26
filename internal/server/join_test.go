@@ -30,6 +30,7 @@ func joinWorld(t *testing.T, store storage.Storage) (*httptest.Server, *Hub) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	hub.SetTempDir(t.TempDir())
 	web := fstest.MapFS{"index.html": {Data: []byte("top")}}
 	cookies := NewScreenCookies(nil, nil)
 	s := httptest.NewServer(Handler(Options{Web: web, Token: "secret", Version: "v1", Hub: hub, Cookies: cookies}))
