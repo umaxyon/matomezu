@@ -425,6 +425,8 @@ export const VI_BASE = {
   "@matomezu/base:Vacant room": "Phòng làm việc đang trống",
   "@matomezu/base:A note cannot be sent": "Không thể gửi ghi chú",
   "@matomezu/base:{action}: {reason}": "{action}: {reason}",
+  "@matomezu/base:The note is too long": "Ghi chú quá dài",
+  "@matomezu/base:{count} / {limit} characters · {over} over": "{count} / {limit} ký tự · vượt {over}",
   "@matomezu/base:Not allowed now": "Hiện không được phép",
   "@matomezu/base:The action was refused": "Thao tác bị từ chối",
   "@matomezu/base:Add note": "Thêm ghi chú",
