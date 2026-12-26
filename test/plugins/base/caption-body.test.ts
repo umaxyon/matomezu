@@ -9,8 +9,8 @@ import {
   bodyWidthAfter,
   captionBodyHeight,
   captionBodyLayout,
-  FULL_WIDTH,
 } from "../../../web/src/plugins/base/text/caption-body"
+import { FULL_WIDTH } from "../../../web/src/plugins/base/text/column"
 import { plainOf } from "../../../web/src/plugins/base/text/rich"
 import { textWidth } from "../../../web/src/plugins/base/text/text"
 import { TEXT_LOOK as L } from "../../../web/src/plugins/base/text/text-fields"

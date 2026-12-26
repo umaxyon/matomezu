@@ -22,7 +22,6 @@ export {
   singleBlockWidth,
 } from "./blocks"
 export {
-  type BodyColumn,
   bodyColumn,
   bodyHeight,
   bodyLines,
@@ -36,9 +35,9 @@ export {
   captionBodyLayout,
   captionBodyText,
   captionBodyTruncated,
-  FULL_WIDTH,
 } from "./caption-body"
 export { TEXT_COLORS } from "./colors"
+export { type BodyColumn, FULL_WIDTH } from "./column"
 export type { Decoration } from "./edit"
 export { EMOJI_SET, EMOJI_SET_NOTO, USER_EMOJI_SET } from "./emoji-set"
 export { emojiFileName, emojiGlyph, graphemes, mayHaveEmoji } from "./graphemes"
