@@ -1,13 +1,22 @@
 // 常駐への頼みのうち、確かめた状態を読まない物（ServerRequests）と、常駐につながる前の画面コードの打ち込み。
 // ブックのデータを変える頼みは、serverClient の sendWrite・sendWriteBody を通す（データの形が違う常駐につながった間は送らない）。
 // ペアリングしたホストの頼み・更新・読むだけの頼みは、データの形に依らないので直に送る。
-// バックアップを取る頼みとその設定・実行ログを消す頼みも、ブックのデータを変えないので直に送る。
+// バックアップを取る頼みとその設定・実行ログを消す頼み・インポートをやめる頼みも、ブックのデータを変えないので直に送る。
 // 頼みのほかに閉包の口を使うのは 2 つ: checkUpdate は答えの様子を updated で渡し、disableScreenPlugins は無効にできたら窓を読み直す（reloadWindow）
 
 import { fail } from "../core/errors"
 import { BROKEN } from "../core/folders"
 import { NOT_INSIDE, PURGED } from "../core/library-settle"
-import type { BackupList, BrowserCode, BrowserListed, HostRequest, Staged, UpdateStatus } from "../store/host-state"
+import type {
+  ArchiveWatch,
+  BackupList,
+  BrowserCode,
+  BrowserListed,
+  HostRequest,
+  Staged,
+  UpdateStatus,
+} from "../store/host-state"
+import { readArchiveAnswer } from "./archive-stream"
 import type { ServerRequests } from "./client"
 import { browserNet, type Net } from "./net"
 import { pluginFileReader, pluginFileUrl } from "./plugin-files"
@@ -22,9 +31,11 @@ import {
   BackupListSchema,
   BrowserCodeSchema,
   BrowsersInUseSchema,
+  CANCEL_ARCHIVE_ANSWER,
   CARRY_PACKED,
   DENIED_CALL_ANSWER,
   DeveloperLogSchema,
+  EXPORT_ARCHIVE_ANSWER,
   IF_UNINSTALLED_ANSWER,
   IMPORT_ARCHIVE_ANSWER,
   MESSAGE_ANSWER,
@@ -71,12 +82,22 @@ async function redeemBrowserCode(code: string, net: Net = browserNet): Promise<b
   return OkSchema.parse(await res.json()).ok
 }
 
+// アーカイブの頼みの返事 res の答え（進み具合は watch に知らせる）。途中で切れたら code を投げる
+const answerOf = async (res: Response, watch: ArchiveWatch | undefined, code: "E446" | "E447") =>
+  (await readArchiveAnswer(res, watch?.told).catch(() => null)) ?? fail(code, { status: "no answer" })
+
+// 常駐が行えなかったときの、答えに添えたわけ
+const failureOf = (answer: unknown): string => {
+  const error = (answer as { error?: unknown } | null)?.error
+  return typeof error === "string" ? error : "not an answer"
+}
+
 // 確かめた状態を読まない頼み（serverClient が作り、HostClient に混ぜる）
 export function serverRequests(
   net: Net,
   deps: {
     sendWrite: (path: string, body: unknown) => Promise<Response | null>
-    sendWriteBody: (path: string, type: string, body: BodyInit) => Promise<Response | null>
+    sendWriteBody: (path: string, type: string, body: BodyInit, signal?: AbortSignal) => Promise<Response | null>
     updated: (status: UpdateStatus) => void // 新しい版の確かめの答えを、閉包が覚えてインスタンスに入れる
     reloadWindow: () => void
   },
@@ -143,30 +164,53 @@ export function serverRequests(
       const res = await post("api/developer-log/clear", {})
       if (!res?.ok) fail("E465", { request: "clear", status: res ? `${res.status}` : "no answer" })
     },
-    exportArchive: async (subject, id) => {
+    exportArchive: async (subject, id, watch) => {
       const query = new URLSearchParams({ subject, id })
-      const res = await net.fetch(`api/archive?${query}`).catch(() => null)
-      if (res?.status === 413) fail("E469")
+      const res = await net.fetch(`api/archive?${query}`, { signal: watch?.signal }).catch(() => null)
       if (!res?.ok) fail("E446", { status: res ? `${res.status}` : "no answer" })
-      return await res.blob()
+      const { answer, rest } = await answerOf(res, watch, "E446")
+      if (!EXPORT_ARCHIVE_ANSWER.safeParse(answer).success) fail("E446", { status: failureOf(answer) })
+      const zip = await new Response(rest, { headers: { "Content-Type": "application/zip" } }).blob().catch(() => null)
+      return zip ?? fail("E446", { status: "cut off" })
     },
-    previewArchive: async (file, edits) => {
+    previewArchive: async (file, edits, watch) => {
       const query = new URLSearchParams({ edits: JSON.stringify(edits) })
       const res = await net
         .fetch(`api/archive/preview?${query}`, {
           method: "POST",
           headers: { "Content-Type": "application/octet-stream" },
           body: file,
+          signal: watch?.signal,
         })
         .catch(() => null)
       if (!res?.ok) fail("E447", { status: res ? `${res.status}` : "no answer" })
-      return ARCHIVE_PREVIEW_ANSWER.parse(await res.json())
+      const { answer } = await answerOf(res, watch, "E447")
+      const read = ARCHIVE_PREVIEW_ANSWER.safeParse(answer)
+      return read.success ? read.data : fail("E447", { status: failureOf(answer) })
     },
-    importArchive: async (file, edits, replace) => {
-      const query = new URLSearchParams({ edits: JSON.stringify(edits), replace: replace ? "1" : "0" })
-      const res = await sendWriteBody(`api/archive/import?${query}`, "application/octet-stream", file)
-      if (!res?.ok) fail("E448", { status: res ? `${res.status}` : "no answer" })
-      return IMPORT_ARCHIVE_ANSWER.parse(await res.json())
+    importArchive: async (file, edits, replace, watch) => {
+      const name = crypto.randomUUID()
+      const query = new URLSearchParams({ edits: JSON.stringify(edits), replace: replace ? "1" : "0", import: name })
+      // やめる合図で常駐にやめさせる（頼みが届く前でもよい）。何も変えずに終わると決まれば送るのをやめ、書き込みを始めていたら、入ったかの答えを待つ
+      const sending = new AbortController()
+      const stop = async () => {
+        const res = await post("api/archive/cancel", { import: name })
+        const read = res?.ok ? CANCEL_ARCHIVE_ANSWER.safeParse(await res.json().catch(() => null)) : undefined
+        if (read?.data?.stopped) sending.abort()
+      }
+      if (watch?.signal?.aborted) return { ok: false, reason: "cancelled" }
+      watch?.signal?.addEventListener("abort", stop)
+      try {
+        const res = await sendWriteBody(`api/archive/import?${query}`, "application/octet-stream", file, sending.signal)
+        if (sending.signal.aborted) return { ok: false, reason: "cancelled" }
+        if (!res?.ok) fail("E448", { status: res ? `${res.status}` : "no answer" })
+        const got = await readArchiveAnswer(res, watch?.told).catch(() => null)
+        if (sending.signal.aborted) return { ok: false, reason: "cancelled" }
+        const read = IMPORT_ARCHIVE_ANSWER.safeParse(got?.answer)
+        return read.success ? read.data : fail("E448", { status: got ? failureOf(got.answer) : "no answer" })
+      } finally {
+        watch?.signal?.removeEventListener("abort", stop)
+      }
     },
     askHosts: async request => {
       const { kind, ...body } = request
