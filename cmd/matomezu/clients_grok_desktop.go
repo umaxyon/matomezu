@@ -400,6 +400,9 @@ func (grokDesktopWatchCmd) Run() error {
 	refresher := newDesktopRefresher(
 		func(ctx context.Context) ([]grokdesktop.Refresh, error) { return daemon.CanRefresh(ctx, home, session) },
 		map[grokdesktop.Refresh]desktopRefresh{
+			grokdesktop.RefreshClear: func(ctx context.Context, text string) error {
+				return daemon.Clear(ctx, session, text, grokdesktop.DefaultRefreshWaits)
+			},
 			grokdesktop.RefreshCompact: func(ctx context.Context, _ string) error {
 				return daemon.Compact(ctx, session, grokdesktop.DefaultRefreshWaits)
 			},
@@ -407,7 +410,7 @@ func (grokDesktopWatchCmd) Run() error {
 	)
 	return (&watchCmd{
 		Session: session, Hand: d, Enough: d.enough,
-		RefreshModes: refresher.modes, OnRefresh: refresher.handle, Relink: refresher.relink, Busy: refresher.runner.busy,
+		RefreshModes: refresher.modes, ClearIn: aiwire.ClearInSame, OnRefresh: refresher.handle, Relink: refresher.relink, Busy: refresher.runner.busy,
 	}).Run()
 }
 
