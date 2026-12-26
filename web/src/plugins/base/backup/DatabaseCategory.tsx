@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react"
 import type { BackupEntry, BackupList } from "../../../store/host-state"
 import { useMessages } from "../../../ui/i18n"
-import { useActions } from "../../../ui/view-hooks"
+import { useActions, useSettings } from "../../../ui/view-hooks"
 import { Confirm } from "../dialog-host/Confirm"
 import { ActionButton, Note, Problem, Switch } from "../dialog-host/FormParts"
 import { NumberInput } from "../dialog-host/NumberInput"
@@ -14,23 +14,16 @@ import { useOnUnmount } from "../dialog-host/useOnUnmount"
 import { kit } from "../kit"
 import { SettingLine } from "../settings/SettingLine"
 import { TextField } from "../text/TextField"
+import { dateTimeText, numberText } from "../utils/shown-time"
 import { useCopied, useMatomezuCommand } from "../window-io/hooks"
 import styles from "./DatabaseCategory.module.css"
 import { BACKUPS_LOADING, BACKUPS_UNAVAILABLE, useBackups } from "./hooks"
 
-// 取った時刻の見せ方（この窓の時刻で 2026-12-11 09:00）
-const shownAt = (at: string): string => {
-  const d = new Date(at)
-  if (Number.isNaN(d.getTime())) return at
-  const two = (n: number) => n.toString().padStart(2, "0")
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`
-}
-
 // 大きさの見せ方（KB か MB）
-const shownSize = (size: number): string => {
+const shownSize = (size: number, lang: string): string => {
   const mb = size / 1024 / 1024
-  if (mb < 1) return `${Math.max(1, Math.round(size / 1024))} KB`
-  return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`
+  if (mb < 1) return `${numberText(Math.max(1, Math.round(size / 1024)), lang)} KB`
+  return `${mb < 10 ? numberText(mb, lang, 1) : numberText(Math.round(mb), lang)} MB`
 }
 
 // 設定を変えられなかったわけの文言
@@ -62,6 +55,7 @@ function Backups({
   reload,
 }: { list: BackupList } & Omit<ReturnType<typeof useBackups>, "list">) {
   const t = useMessages(kit)
+  const { lang } = useSettings()
   const { showToast } = useActions()
   const { label: copyLabel, copy } = useCopied()
   const command = `${useMatomezuCommand()} restore`
@@ -242,9 +236,9 @@ function Backups({
           <tbody>
             {list.entries.map(e => (
               <tr key={e.name}>
-                <td>{shownAt(e.at)}</td>
+                <td>{dateTimeText(e.at, lang)}</td>
                 <td>{kindOf(e.kind)}</td>
-                <td>{shownSize(e.size)}</td>
+                <td>{shownSize(e.size, lang)}</td>
                 <td className={styles.act}>
                   {e.newer ? (
                     <span>{t("From a newer version")}</span>
@@ -267,7 +261,7 @@ function Backups({
       </div>
       {restoring && (
         <Confirm
-          message={t("Restore the data as it was at {at}?", { at: shownAt(restoring.at) })}
+          message={t("Restore the data as it was at {at}?", { at: dateTimeText(restoring.at, lang) })}
           detail={[
             t("Changes made after that are lost (the data as it is now is backed up first)"),
             t("matomezu restarts, and the open screens are to be reloaded"),

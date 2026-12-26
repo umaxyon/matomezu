@@ -13,8 +13,13 @@ export const dateTimeText = (at: string, lang: string, timeZone?: string): strin
 export const timeText = (at: string, lang: string, timeZone?: string): string =>
   format(at, lang, { hour: "2-digit", minute: "2-digit", timeZone })
 
-// 数（1,000・1.000 など）
-export const numberText = (n: number, lang: string): string => new Intl.NumberFormat(lang).format(n)
+// 暦の日 day（時点でなく YYYY-MM-DD）の日付（2026/12/14・14.12.2026 など）。時刻帯で前後の日にずれない。読めなければ day のまま
+export const dayText = (day: string, lang: string): string =>
+  format(day, lang, { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "UTC" }) || day
+
+// 数（1,000・1.000 など）。digits を渡せば、小数をいつもその桁まで書く（2.0）
+export const numberText = (n: number, lang: string, digits?: number): string =>
+  new Intl.NumberFormat(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n)
 
 // 一覧の行に出す短い形（郵便箱と更新の画面が使う）: 時点 at が今 now と同じ日なら時刻だけ、ほかは月日と時刻
 export function shownTime(at: string, now: Date, lang: string): string {

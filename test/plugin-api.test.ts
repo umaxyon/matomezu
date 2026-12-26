@@ -314,6 +314,7 @@ test("matomezu が出す名前", () => {
     "contextGauge",
     "createBookIn",
     "dateTimeText",
+    "dayText",
     "declined",
     "defineArt",
     "defineMessages",
