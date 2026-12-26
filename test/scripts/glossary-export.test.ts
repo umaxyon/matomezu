@@ -54,6 +54,7 @@ test("違えば md だけを変える書き出しを積み、同じなら積ま�
   const made = exportGlossary(main, false) ?? ""
   expect(git(main, "rev-parse", "integration")).toBe(made)
   expect(unreadByTests(git(main, "diff", "--name-status", "main", made))).toBe(true)
+  expect(glossaryMd({ terms: TERMS, banned: BANNED })).toContain("甲・乙（フィールド）")
   expect(`${git(main, "show", `${made}:${GLOSSARY}`)}\n`).toBe(glossaryMd({ terms: TERMS, banned: BANNED }))
   expect(exportGlossary(main, false)).toBeUndefined()
   expect(entriesBetween(main, "main", made)).toMatchObject([{ sha: made, exported: true }])

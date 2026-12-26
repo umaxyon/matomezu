@@ -44,6 +44,8 @@ export const ZH_CN_PROJECT_GLOSSARY = {
   "@matomezu/project-glossary:glossary file": "术语表.md",
   "@matomezu/project-glossary:No terms yet": "暂无术语",
   "@matomezu/project-glossary:No category": "无分类",
+  "@matomezu/project-glossary:{word} ({instead})": "{word}（{instead}）",
+  "@matomezu/project-glossary:List separator": "、",
   "@matomezu/project-glossary:Words not to use": "不使用的词",
   "@matomezu/project-glossary:None": "无",
   "@matomezu/project-glossary:Add a term": "添加术语",

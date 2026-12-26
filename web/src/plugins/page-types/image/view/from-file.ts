@@ -1,4 +1,4 @@
-// ファイルから画像のページを作る形（base の pageFromFile。図面・スライドや書庫に落とした画像を取り込むため）。作る所と受ける所は画像のフォルダで、
+// ファイルから画像のページを作る形（base の pageFromFile。取り込み画面と図面・スライドや書庫に落とした画像で共通）。作る所と受ける所は画像のフォルダで、
 // アセットが同じ画像のページは同じ画像。名前はファイル名から拡張子を取った物。名前の無いファイル（貼り付け）は「画像 2026-11-27 14:05」のように、作った日時を付ける
 import type { ItemPage, MessageKey } from "../../../../plugin-api"
 import { ASSET_MIME_TYPES, type PageFromFile, type PutAsset } from "../../../base"
@@ -6,7 +6,7 @@ import { assetOf, IMAGE, IMAGES } from "../image"
 import { kit } from "../kit"
 
 // ファイル名から拡張子を取った名前（残らなければ空）
-export const titleOfFile = (name: string): string => name.replace(/\.[^.]+$/, "").trim()
+const titleOfFile = (name: string): string => name.replace(/\.[^.]+$/, "").trim()
 
 const two = (n: number) => String(n).padStart(2, "0")
 // 名前の無いファイルの名前に付ける日時（その端末の時刻。2026-11-27 14:05）
@@ -14,7 +14,7 @@ const stamp = (d: Date) =>
   `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`
 
 // 取り込めなかった訳（取り込みのダイアログと同じ文）
-export const putRefusal = (reason: string): MessageKey =>
+const putRefusal = (reason: string): MessageKey =>
   kit.message(
     reason === "too-large"
       ? "It is larger than 25MB"
