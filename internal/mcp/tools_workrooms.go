@@ -82,6 +82,10 @@ func tellSteps(reopen string) string {
 	return "Tell the user, in the user's language, what happened and what to do: " + reopen + " Then the user asks you again to join."
 }
 
+// modelNameMax は、参加の頼みが受けるモデルの名前の、いちばん長い長さ（UTF-16 の数。web/src/core/participant.ts の MODEL_NAME_MAX）。
+// AI のプログラムが知らせた名前がこれを超えれば、AI が書いた名前を使う
+const modelNameMax = 80
+
 // join は参加を頼む。AI の名前と環境は MCP が埋め、受けた参加の id を、この呼び出しのセッション id に結んで以後の呼び出しに添える
 func join(c *conn, args map[string]any) (string, bool) {
 	if c.joining.Refuse != nil {
@@ -90,7 +94,7 @@ func join(c *conn, args map[string]any) (string, bool) {
 		}
 	}
 	model, _ := args["model"].(string)
-	if reported := strings.TrimSpace(c.model); reported != "" && len(utf16.Encode([]rune(reported))) <= 80 {
+	if reported := strings.TrimSpace(c.model); reported != "" && len(utf16.Encode([]rune(reported))) <= modelNameMax {
 		model = reported
 	}
 	link, _ := args["link"].(string)

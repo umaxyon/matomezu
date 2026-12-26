@@ -14,6 +14,7 @@ import {
   type ActionContext,
   NO_RECORD,
   PAIRED_HOST_LISTED,
+  PAIRED_HOST_RALLY_LIMIT,
   PAIRED_HOST_RECEIVER_PAYLOADS,
   PAIRED_HOST_REQUESTS,
   REMOVED,
@@ -29,8 +30,6 @@ const AVATAR = z.union([ASSET_ID, z.literal("")])
 const REQUESTS = z.enum(PAIRED_HOST_REQUESTS)
 const LISTED = z.enum(PAIRED_HOST_LISTED)
 const RECEIVER_PAYLOADS = z.enum(PAIRED_HOST_RECEIVER_PAYLOADS)
-// ペアリングしたホストの rallyLimit の既定と範囲: そのホストから届く AI ラリーの上限（向きごとの数の整数）。常駐（internal/server/rally.go）も同じ値で読み、範囲の外は既定として扱う
-export const PAIRED_HOST_RALLY_LIMIT = { default: 15, min: 1, max: 50 } as const
 // AI ラリーの上限の範囲（PAIRED_HOST_RALLY_LIMIT の min と max）
 const RALLY_LIMIT = z.number().int().min(PAIRED_HOST_RALLY_LIMIT.min).max(PAIRED_HOST_RALLY_LIMIT.max)
 // rallyLimitOf は、利用者が入れた文字を rallyLimit として読む（範囲の内の整数でなければ null）
@@ -90,6 +89,22 @@ export const PAIRING_REQUEST = kit.defineSubject({
 
 export type PairedHost = z.output<typeof PAIRED_HOST.record>
 
+// ペアリングしたばかりのホストのレコード: 利用者が替えられる項目は、どれも既定
+const newPairedHost = (
+  ctx: ActionContext,
+  id: string,
+  from: Pick<PairedHost, "hostId" | "name" | "userName" | "addr">,
+): PairedHost => ({
+  id,
+  ...from,
+  pairedAt: ctx.now,
+  lastConnectedAt: ctx.now,
+  requests: "ask-user",
+  listed: "listed",
+  rallyLimit: PAIRED_HOST_RALLY_LIMIT.default,
+  receiverPayloads: "not-accepted",
+})
+
 // 同じホスト id の頼み・ペアリングしたホストを、索引キーだけ読む
 const readsRequest = (hostId: string) =>
   ({ subject: PAIRING_REQUEST.id, where: [{ key: "hostId", eq: hostId }], keysOnly: true }) as const
@@ -138,19 +153,8 @@ export const PAIRING_ACCEPT = kit.defineAction({
     if (now === NO_RECORD) return { declined: "name the pairing request to accept with on.record" }
     if (hasHost(ctx, PAIRED_HOST.id, now.hostId)) return { declined: "that host is paired already" }
     const id = ctx.newId()
-    const host: PairedHost = {
-      id,
-      hostId: now.hostId,
-      name: now.name,
-      userName: now.userName,
-      addr: "",
-      pairedAt: ctx.now,
-      lastConnectedAt: ctx.now,
-      requests: "ask-user",
-      listed: "listed",
-      rallyLimit: PAIRED_HOST_RALLY_LIMIT.default,
-      receiverPayloads: "not-accepted",
-    }
+    const { hostId, name, userName } = now
+    const host = newPairedHost(ctx, id, { hostId, name, userName, addr: "" })
     return {
       next: REMOVED,
       others: [{ subject: PAIRED_HOST.id, id, record: host }],
@@ -189,16 +193,7 @@ export const PAIRED_HOST_ADD = kit.defineAction({
     if (hasHost(ctx, PAIRED_HOST.id, args.hostId)) return { declined: "that host is paired already" }
     const id = ctx.newId()
     return {
-      next: {
-        id,
-        ...args,
-        pairedAt: ctx.now,
-        lastConnectedAt: ctx.now,
-        requests: "ask-user",
-        listed: "listed",
-        rallyLimit: PAIRED_HOST_RALLY_LIMIT.default,
-        receiverPayloads: "not-accepted",
-      },
+      next: newPairedHost(ctx, id, args),
       result: { pairedHost: id },
     }
   },

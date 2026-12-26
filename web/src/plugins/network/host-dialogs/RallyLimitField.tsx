@@ -1,11 +1,12 @@
 // ペアリングしたホストの AI ラリーの回数制限（「このホストの様子」のダイアログの 1 行）: 数を入れて Enter か入力を離れたときと、
 // ダイアログを閉じるときに書く。上限を超える数を打つと、その場で上限の数にする。ほかの範囲の内の整数でない字は、書かずに入力の下に一言（閉じるときは黙って元の数のまま）。替えられない（利用者でない）ときは数だけを見せる
 import { useState } from "react"
+import { PAIRED_HOST_RALLY_LIMIT } from "../../../plugin-api"
 import { useActions, useAllowedOn, useMessages } from "../../../plugin-api/ui"
 import { useOnUnmount, useToastRefused } from "../../base/ui"
 import { kit } from "../kit"
 import styles from "../other-hosts/OtherHosts.module.css"
-import { cappedRallyLimitText, PAIRED_HOST_RALLY_LIMIT, PAIRED_HOST_RALLY_LIMIT_SET, rallyLimitOf } from "../pairing"
+import { cappedRallyLimitText, PAIRED_HOST_RALLY_LIMIT_SET, rallyLimitOf } from "../pairing"
 
 export function RallyLimitField({ id, value }: { id: string; value: number }) {
   const t = useMessages(kit)
