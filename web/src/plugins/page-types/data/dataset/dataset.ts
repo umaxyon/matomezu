@@ -15,7 +15,7 @@ import {
   NewRowsSchema,
   RowEditsSchema,
 } from "./input"
-import { type DatasetTable, DatasetTableSchema, EMPTY_TABLE } from "./table"
+import { type DatasetTable, DatasetTableSchema, EMPTY_TABLE, MAX_CELL_CHARS, MAX_COLUMNS, MAX_ROWS } from "./table"
 
 // ページ page の表（無いか形が違えば列の無い表）
 export function tableOf(page: object): DatasetTable {
@@ -45,8 +45,7 @@ export const DATASET_PRESENTATION = kit.definePresentation({
   },
 })
 
-const TABLE_LIMITS =
-  "A table has at most 30 columns and 1000 rows, and a text cell at most 200 characters. Each column has a name and a type, number or text; each row has one cell per column, in column order: a finite number in a number column, a string in a text column. No cell may be empty: write 0 where a number is missing. A number column may have required true: the user's screen then refuses an empty cell in it instead of reading it as 0; a text column cannot have it"
+const TABLE_LIMITS = `A table has at most ${MAX_COLUMNS} columns and ${MAX_ROWS} rows, and a text cell at most ${MAX_CELL_CHARS} characters. Each column has a name and a type, number or text; each row has one cell per column, in column order: a finite number in a number column, a string in a text column. No cell may be empty: write 0 where a number is missing. A number column may have required true: the user's screen then refuses an empty cell in it instead of reading it as 0; a text column cannot have it`
 
 export const DATASET = kit.definePageType({
   id: "dataset",
