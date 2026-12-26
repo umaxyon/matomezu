@@ -339,7 +339,11 @@ func handle(req request, c *conn) (any, *rpcError) {
 		var own string
 		c.sessionID, own, c.model, c.toolUse = fromMeta(p.Meta, c.meta)
 		if c.callArg.Name != "" && c.sessionID == "" {
-			return map[string]any{"content": []map[string]any{{"type": "text", "text": c.callArg.Missing}}}, nil
+			message := c.callArg.Missing
+			if c.callArg.Shown && p.Meta == nil {
+				message = fmt.Sprintf("Retry this tool call with `%s` set to `{}` at the top level of the tool arguments (for `perform`, alongside `action` and `args`).", c.callArg.Name)
+			}
+			return map[string]any{"content": []map[string]any{{"type": "text", "text": message}}}, nil
 		}
 		if c.rootSession != nil {
 			c.sessionID = c.rootSession(c.sessionID)
@@ -377,22 +381,21 @@ type Meta struct {
 // 引数の確かめ（知らない名前を断る）の前に抜き取る。無い呼び出しは、どの会話の物か分からないので断る（ほかの会話の参加者の呼び出しと取り違えない）
 type CallArg struct {
 	Name    string // 引数の名前
-	Missing string // 無いときに AI に返す文
+	Missing string // フックが会話を書き足していないときに AI に返す文
 	// Shown なら、この引数を必須としてツールの入力の形に出す（フックに来るツールの名前だけでは、どの MCP の物か分からない AI のプログラムで、この引数のある呼び出しだけをフックが書き換える）
 	Shown bool
 }
 
-// take は、引数 args から Name の物を抜き取り、残りの引数と、抜き取った物を返す（オブジェクトとして無ければ、args のままと nil）
+// take は、引数 args から Name の物を抜き取り、残りの引数と、抜き取った物を返す（付け忘れなら nil、空の {} もそのまま返す）
 func (a CallArg) take(args json.RawMessage) (rest, meta json.RawMessage) {
 	var m map[string]json.RawMessage
 	if json.Unmarshal(args, &m) != nil {
 		return args, nil
 	}
-	var call map[string]any
-	if json.Unmarshal(m[a.Name], &call) != nil || len(call) == 0 {
+	meta = m[a.Name]
+	if meta == nil {
 		return args, nil
 	}
-	meta = m[a.Name]
 	delete(m, a.Name)
 	rest, err := json.Marshal(m)
 	if err != nil {
