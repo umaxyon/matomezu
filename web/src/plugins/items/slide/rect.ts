@@ -252,11 +252,11 @@ export function fractionIn(rect: Rect, rotation: number, at: Point): Point {
   return { x: rect.w > 0 ? t.x / rect.w + 0.5 : 0.5, y: rect.h > 0 ? t.y / rect.h + 0.5 : 0.5 }
 }
 
-// 点 to を、点 from から見て 45 度ずつの向きに丸める（長さは保つ。水平・垂直・斜め）
-export function snappedTo45(from: Point, to: Point): Point {
+// 点 to を、点 from から見て 15 度ずつの向きに丸める（長さは保つ。水平・垂直・斜めにもなる）
+export function snappedTo15(from: Point, to: Point): Point {
   const dx = to.x - from.x
   const dy = to.y - from.y
-  const step = Math.PI / 4
+  const step = Math.PI / 12
   const angle = Math.round(Math.atan2(dy, dx) / step) * step
   const length = Math.hypot(dx, dy)
   return { x: from.x + Math.cos(angle) * length, y: from.y + Math.sin(angle) * length }

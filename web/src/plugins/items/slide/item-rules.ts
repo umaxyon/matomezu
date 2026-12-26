@@ -181,6 +181,12 @@ export function placedAlong(
   return frameAlong(from, to, size.heightAt(Math.hypot(to.x - from.x, to.y - from.y)), min)
 }
 
+// 始めと終わりの 2 点で向きが決まる形（直線・矢印）。引いて置くとき、Shift で向きを丸める
+export function drawnByEnds(catalog: CoreCatalog, item: string): boolean {
+  const line = lineRuleOf(catalog, item)
+  return line === NOT_LINE ? rulesOf(catalog, item)[kit.name("placed-along")] !== undefined : line.drawn === "ends"
+}
+
 // 点のつまみ: of は枠の中の割合の点、moved は点を動かしたときの項目、reframe は動かしたときの枠の直し方
 export interface HandleSubject {
   props: Props
