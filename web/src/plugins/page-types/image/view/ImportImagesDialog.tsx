@@ -4,7 +4,7 @@
 // 向きは画像の縦横（横長なら横、ほかは縦）。受けない画像は、ファイルごとに訳をトーストに出して飛ばす。選ぶのをやめたら閉じる
 import { useEffect, useRef } from "react"
 import type { MessageKey, NewPageDialogArgs } from "../../../../plugin-api"
-import { type DialogProps, useActions, useT } from "../../../../plugin-api/ui"
+import { type DialogProps, useActions, useMessages } from "../../../../plugin-api/ui"
 import { ASSET_MIME_TYPES } from "../../../base"
 import { useCreatePageAsking, useImportAsset } from "../../../base/ui"
 import { kit } from "../kit"
@@ -16,7 +16,7 @@ const ACCEPT = ASSET_MIME_TYPES.join(",")
 export function ImportImagesDialog({ args, onClose }: DialogProps<NewPageDialogArgs>) {
   const input = useRef<HTMLInputElement>(null)
   const opened = useRef(false)
-  const t = useT()
+  const t = useMessages(kit)
   const put = useImportAsset()
   const { showToast } = useActions()
   const { create, confirm } = useCreatePageAsking(args.folder ?? "")
