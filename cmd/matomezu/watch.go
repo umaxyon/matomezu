@@ -49,6 +49,8 @@ type watchCmd struct {
 	OnSessions func([]string) `kong:"-"`
 	// Refresh は、この通り道が受けられるリフレッシュリクエストのやり方（aiwire.RefreshClear 等。空でなければ refresh=... を添える）
 	Refresh []string `kong:"-"`
+	// ClearIn は、会話のクリアのあとの会話（aiwire.ClearInSame なら同じ会話のまま空になる。空なら添えず、別の会話になる）
+	ClearIn string `kong:"-"`
 	// OnRefresh は、event: refresh で届いたリフレッシュリクエストを受け取る（非 nil なら呼ぶ）
 	OnRefresh func(ctx context.Context, s *home.Server, r aiwire.WatchRefresh) `kong:"-"`
 	// RefreshModes は、つなぐたびに Refresh を決め直す（nil なら Refresh のまま）
@@ -230,6 +232,9 @@ func (c *watchCmd) query() string {
 	}
 	if len(c.Refresh) > 0 {
 		q.Set("refresh", strings.Join(c.Refresh, ","))
+		if c.ClearIn != "" {
+			q.Set("clearIn", c.ClearIn)
+		}
 	}
 	return q.Encode()
 }

@@ -89,9 +89,8 @@ func (h *Hub) bindSession(id, sessionID, by string, p aiProgram) {
 	before := h.liveLocked(id)
 	n := h.participantNotes[id]
 	if n.SessionID != sessionID {
-		n.ContextUse = h.contextOfLocked(sessionID)
+		h.forgetTalkLocked(id, &n, h.contextOfLocked(sessionID))
 		n.Effort = ""
-		h.forgetDenialsLocked(id)
 		delete(h.wakeAbsent, id)
 	}
 	h.heardContexts.forget(sessionID)
@@ -275,6 +274,20 @@ func (h *Hub) carryToUnbound(records []participantRecord, sessionID string, p ai
 	return changed
 }
 
+// forgetTalkLocked は、参加者 id（記録 n）の、前のやり取りだけの覚え（コンテキストの量と、自動の判定の断り）を忘れる。
+// use は、これからの会話のコンテキストの量（n は呼んだ側が書き戻す。h.mu を持って呼ぶ）
+func (h *Hub) forgetTalkLocked(id string, n *participantNote, use aiwire.ContextUse) {
+	n.ContextUse = use
+	h.forgetDenialsLocked(id)
+}
+
+// tellAgainLocked は、参加者 id（記録 n）の AI に、参加を伝える文と watch の事を渡し直すようにする
+// （前のやり取りに伝えた事は、これからの会話の AI には伝わっていない。n は呼んだ側が書き戻す。h.mu を持って呼ぶ）
+func (h *Hub) tellAgainLocked(id string, n *participantNote) {
+	n.Carried = true
+	delete(h.watchToldAt, id)
+}
+
 // carrySession は、参加者 id を前の会話からセッション sessionID に移す（p は AI のプログラム、分からなければプロセス id が空）。
 // 結んだ所は変えず、移したことを新しい会話の AI に伝える印を付ける。AI のプログラムが替わっていれば、送り先エッジも移す（followHost。h.mu を持って呼ぶ）
 func (h *Hub) carrySession(id, sessionID string, p aiProgram) {
@@ -282,9 +295,9 @@ func (h *Hub) carrySession(id, sessionID string, p aiProgram) {
 	left := leftSessions(n, sessionID)
 	h.bindSession(id, sessionID, n.BoundBy, p)
 	n = h.participantNotes[id]
-	n.Carried, n.LeftSessions = true, left
+	n.LeftSessions = left
+	h.tellAgainLocked(id, &n)
 	h.participantNotes[id] = n
-	delete(h.watchToldAt, id) // 前の会話に伝えた事は、新しい会話の AI には伝わっていない
 	logWake("participant %s moved to session %q (host %q, space %q)", id, sessionID, p.Host, p.Space)
 	h.followHost(id, sessionID, p, true)
 }

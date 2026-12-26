@@ -152,6 +152,7 @@ func (o Options) aiWatch(w http.ResponseWriter, r *http.Request) {
 		Breaks:    q.Get("breaks") == "1",
 		Ahead:     q.Get("ahead") == "1",
 		Sessions:  q.Get("sessions") == "1",
+		ClearIn:   parseClearIn(q.Get("clearIn")),
 		Refresh:   parseRefreshQuery(q.Get("refresh")),
 	})
 	defer o.Hub.CloseWakes(line)
@@ -210,6 +211,14 @@ func (o Options) aiWatch(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+}
+
+// parseClearIn は、知らない値なら空（別の会話になる）
+func parseClearIn(raw string) string {
+	if raw == aiwire.ClearInSame {
+		return raw
+	}
+	return ""
 }
 
 func parseRefreshQuery(raw string) []string {

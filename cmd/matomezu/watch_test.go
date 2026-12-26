@@ -94,6 +94,9 @@ func TestWatchQueryCarriesTheLimits(t *testing.T) {
 	if got := (&watchCmd{Host: "42"}).query(); got != "host=42&hostSpace="+space+"&session=" {
 		t.Fatalf("query = %s", got)
 	}
+	if got := (&watchCmd{Host: "42", ClearIn: aiwire.ClearInSame, Refresh: []string{aiwire.RefreshClear}}).query(); got != "clearIn=same&host=42&hostSpace="+space+"&refresh=clear&session=" {
+		t.Errorf("query with clearing in the same conversation = %s", got)
+	}
 	if got := (&watchCmd{Host: "42", ReaderAcks: true}).query(); got != "ahead=1&host=42&hostSpace="+space+"&session=" {
 		t.Fatalf("query = %s", got)
 	}
