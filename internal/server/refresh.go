@@ -216,6 +216,26 @@ const watchCompactFailedText = noticeHead + compactFailedText
 // watchCompactShortenedText は、頼んだ会話のコンパクトで、AI のプログラムが会話を要約できずに短く切り詰めたとき、会話へ 1 度だけ送る知らせの文
 const watchCompactShortenedText = noticeHead + "You asked for your conversation to be compacted, but your AI program could not summarize it and cut it short instead. Tell the user, in the user's language: the conversation could not be summarized, so the AI program cut it short, and some details may be missing. Read again what you need for your work before you go on."
 
+// clearingInPlace は、同じ会話のまま空にする頼みを流した watch の通り道 line と、その結果を待つ間のターンの様子
+type clearingInPlace struct {
+	line   *wakeLine
+	ended  bool // 結果が来る前に、ほかの文のターンが終わった（次のターンが始まるまで）
+	waited bool // ターンの終わりに、結果が来るのを 1 度待った
+}
+
+// clearingInPlaceLocked は、参加者 id の会話を同じ会話のまま空にする頼みを、つながっている watch 側に流して結果を待っているなら、その様子（なければ nil。h.mu を持って呼ぶ）
+func (h *Hub) clearingInPlaceLocked(id string) *clearingInPlace {
+	c := h.clearing[id]
+	if c == nil {
+		return nil
+	}
+	lent := h.participantNotes[id].RefreshLent
+	if _, live := h.wakeLines[c.line]; !live || lent.Mode != aiwire.RefreshClear || lent.ClearIn != aiwire.ClearInSame {
+		return nil
+	}
+	return c
+}
+
 // compactingOnWatchLocked は、参加者 id の会話のコンパクトを、つながっている watch 側に頼んで済むのを待っているか（h.mu を持って呼ぶ）。
 // つなぎが切れたら待たない（済んだ事も失敗も、もう届かないことがある）
 func (h *Hub) compactingOnWatchLocked(id string) bool {
@@ -248,8 +268,17 @@ func (h *Hub) MarkRefreshReady(session string) {
 	defer h.mu.Unlock()
 	n := h.participantNotes[id]
 	if n.RefreshDue.Mode == "" {
+		if c := h.clearingInPlaceLocked(id); c != nil {
+			c.ended = true
+		}
 		return
 	}
+	h.readyRefreshLocked(id)
+}
+
+// readyRefreshLocked は、参加者 id のリフレッシュリクエストを流してよいと覚え、受けられる通り道に知らせる（h.mu を持って呼ぶ）
+func (h *Hub) readyRefreshLocked(id string) {
+	n := h.participantNotes[id]
 	if h.refreshReady == nil {
 		h.refreshReady = map[string]bool{}
 	}
@@ -272,6 +301,9 @@ func (h *Hub) ClearRefreshReady(session string) {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if c := h.clearing[id]; c != nil {
+		c.ended = false
+	}
 	if h.refreshReady[id] {
 		delete(h.refreshReady, id)
 		h.signalWakes(id)
@@ -311,6 +343,12 @@ func (h *Hub) nextWatchRefresh(l *wakeLine) (aiwire.WatchRefresh, bool) {
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "%s could not take watch refresh of %s: %v\n", stamp(), id, err)
 			return aiwire.WatchRefresh{}, false
+		}
+		if due.Mode == aiwire.RefreshClear && l.limits.ClearIn == aiwire.ClearInSame {
+			if h.clearing == nil {
+				h.clearing = map[string]*clearingInPlace{}
+			}
+			h.clearing[id] = &clearingInPlace{line: l}
 		}
 		if due.Mode != aiwire.RefreshClear {
 			if h.compacting == nil {
@@ -370,7 +408,7 @@ func (h *Hub) tellRefreshFailedLocked(id, text string) {
 
 // AckWatchRefresh は、watch 側のリフレッシュがうまくいかなかった報告（result）を受け、RefreshLent を消して元の会話へその知らせを 1 度だけ積む。
 // 同じ会話のまま空になったと先に見た会話のクリア（clearedInPlace）の失敗も、同じに伝える。
-// ほかの文が先に来たのでやめた（RefreshOvertaken）なら、伝えずに頼みを戻し、そのターンの終わりにもう一度渡す
+// ほかの文が先に来たのでやめた（RefreshOvertaken）なら、伝えずに頼みを戻し、そのターンの終わり（もう終わっていれば、すぐ）にもう一度渡す
 func (h *Hub) AckWatchRefresh(session, mode, result string) error {
 	if session == "" {
 		return nil
@@ -382,7 +420,11 @@ func (h *Hub) AckWatchRefresh(session, mode, result string) error {
 			continue
 		}
 		if result == aiwire.RefreshOvertaken {
+			c := h.clearingInPlaceLocked(id)
 			h.dueAgainLocked(id)
+			if c != nil && c.ended {
+				h.readyRefreshLocked(id)
+			}
 			h.signalWakes(id)
 			return h.putParticipantNotes()
 		}
@@ -440,6 +482,10 @@ func (h *Hub) TurnEndDue(session string) (string, error) {
 	modes := h.refreshModesLocked(id)
 	failed := ""
 	if n.RefreshDue.Mode != "" && len(modes) > 0 || h.compactingOnWatchLocked(id) {
+		return "", nil
+	}
+	if c := h.clearingInPlaceLocked(id); c != nil && !c.waited {
+		c.waited = true // ほかの文が先に来たのでやめた、という報告が、そのターンの終わりより遅れて来ることがある
 		return "", nil
 	}
 	if n.RefreshLent.lent() {

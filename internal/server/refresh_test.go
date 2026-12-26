@@ -926,6 +926,33 @@ func TestWatchClearInTheSameConversation(t *testing.T) {
 	if again := ready(); again != first {
 		t.Fatalf("asked again = %s, want %s", again, first)
 	}
+	// 報告が、先に来た文のターンの終わりより遅れても、失敗と伝えず、報告が来たらすぐもう一度渡す。次のターンが始まっていれば、その終わりを待つ
+	overtaken := func() {
+		if err := hub.AckWatchRefresh("SA", aiwire.RefreshClear, aiwire.RefreshOvertaken); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, talksOn := range []bool{false, true} {
+		if out := turnEnd("SA"); strings.Contains(out, "could not be cleared") {
+			t.Fatalf("turn end before the report = %s", out)
+		}
+		call(t, "POST", s.URL+"/"+aiwire.RefreshReadyPath, `{"sessionId":"SA"}`, nil)
+		if talksOn {
+			call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"SA","prompt":"one more thing"}`, nil)
+		}
+		overtaken()
+		if talksOn {
+			select {
+			case ev := <-events:
+				t.Fatalf("event during the next turn = %+v", ev)
+			case <-time.After(100 * time.Millisecond):
+			}
+			call(t, "POST", s.URL+"/"+aiwire.RefreshReadyPath, `{"sessionId":"SA"}`, nil)
+		}
+		if again := next(events, "refresh"); again != first {
+			t.Fatalf("asked again after a late report = %s, want %s", again, first)
+		}
+	}
 	var asked aiwire.WatchRefresh
 	_ = json.Unmarshal([]byte(first), &asked)
 	if err := hub.RefreshStarted("SA", asked.Text); err != nil {
