@@ -58,8 +58,8 @@ import { CURVE_DRAW, CURVE_POINT_PICK } from "./curve-draw"
 import { kit } from "./kit"
 import { isBareText } from "./layer"
 import { type Order, orderSteps } from "./order"
-import { changedBox, type TextBox } from "./props"
-import { fittedRect, rectOf, rotationOf, roundRect, shapeProps, sizedShapes } from "./rect"
+import { alignOf, changedBox, type TextBox, vAlignOf } from "./props"
+import { alignedFittedRect, rectOf, rotationOf, roundRect, shapeProps, sizedShapes } from "./rect"
 import { ADDED_EDIT, SLIDE_CURVE_KEY_SCOPE, SLIDE_KEY_SCOPE, SLIDE_TEXT_KEY_SCOPE, TEXT_EDIT } from "./scope"
 import { CURVE, MIN_SIZE } from "./slide"
 import { insetRect, type TextLook, textBoxPad, textFitSize } from "./text-fit"
@@ -349,7 +349,7 @@ export const SLIDE_SET = kit.defineCommand({
 })
 
 // 文字枠 items の箱を、それぞれ patch で変えるか（changedBox）、外す（null）。字は紙の上で動かさず、枠を余白と枠の太さの分だけ外へ広げるか縮める（画面の履歴は 1 段）。
-// 箱が外れるときは、今の余白を項目に残し（付け直すと同じ余白に戻る）、枠は字が切れない高さより低くしない（字の左上は動かさない）
+// 箱が外れるときは、今の余白を項目に残し（付け直すと同じ余白に戻る）、枠は字が切れない高さより低くしない（寄せた辺は動かさない）
 export const SLIDE_SET_BOX = kit.defineCommand({
   id: "slide-set-box",
   performs: [UPDATE, RESIZE],
@@ -374,7 +374,9 @@ export const SLIDE_SET_BOX = kit.defineCommand({
       const moved = insetRect(from, look, box ? { ...bare, box } : bare)
       const w = Math.max(moved.w, MIN_SIZE)
       const h = Math.max(moved.h, look.box && !box ? textFitSize(text, bare, w).h : MIN_SIZE)
-      const rect = roundRect(fittedRect(moved, rotationOf(shape), { w, h }))
+      const rect = roundRect(
+        alignedFittedRect(moved, rotationOf(shape), { w, h }, alignOf(props.align), vAlignOf(props.vAlign)),
+      )
       if (rect.x === from.x && rect.y === from.y && rect.w === from.w && rect.h === from.h) continue
       a.perform(RESIZE, { item: shape.id, at: { x: rect.x, y: rect.y }, w: rect.w, h: rect.h }, on)
     }

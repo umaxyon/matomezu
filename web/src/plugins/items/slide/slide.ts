@@ -214,7 +214,15 @@ export const TEXT_FRAME = kit.defineShape({
   size: TEXT_FRAME_SIZE,
   min: MIN,
   [kit.name("text")]: { look: props => props as TextLook, title: "Text frame" },
-  [kit.name("style-fields")]: ["text-color", "box-fill", "box-outline", "box-outline-width", "box-form"], // 箱は項目 box の中
+  [kit.name("style-fields")]: [
+    "text-color",
+    "text-align",
+    "text-v-align",
+    "box-fill",
+    "box-outline",
+    "box-outline-width",
+    "box-form",
+  ], // 箱は項目 box の中
   ...textItemParts((props: z.output<typeof TextFrameProps>) => props),
 })
 
@@ -237,7 +245,16 @@ export const CALLOUT = kit.defineShape({
   },
   [kit.name("handles")]: CALLOUT_HANDLES,
   [kit.name("frame-follow")]: CALLOUT_FRAME_FOLLOW,
-  [kit.name("style-fields")]: ["text-color", "fill", "outline", "outline-width", "form", "tail-fixed"], // 本体の外形の既定は角丸
+  [kit.name("style-fields")]: [
+    "text-color",
+    "text-align",
+    "text-v-align",
+    "fill",
+    "outline",
+    "outline-width",
+    "form",
+    "tail-fixed",
+  ], // 本体の外形の既定は角丸
   ...textItemParts(calloutLook),
 })
 
