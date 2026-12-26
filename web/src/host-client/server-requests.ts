@@ -1,6 +1,7 @@
 // 常駐への頼みのうち、確かめた状態を読まない物（ServerRequests）と、常駐につながる前の画面コードの打ち込み。
 // ブックのデータを変える頼みは、serverClient の sendWrite・sendWriteBody を通す（データの形が違う常駐につながった間は送らない）。
 // ペアリングしたホストの頼み・更新・読むだけの頼みは、データの形に依らないので直に送る。
+// バックアップを取る頼みとその設定・実行ログを消す頼みも、ブックのデータを変えないので直に送る。
 // 頼みのほかに閉包の口を使うのは 2 つ: checkUpdate は答えの様子を updated で渡し、disableScreenPlugins は無効にできたら窓を読み直す（reloadWindow）
 
 import { fail } from "../core/errors"
@@ -129,7 +130,7 @@ export function serverRequests(
       return BACKUP_CONFIGURED.parse(await res.json())
     },
     restoreBackup: async name => {
-      const res = await post("api/backup/restore", { name })
+      const res = await sendWrite("api/backup/restore", { name })
       if (!res?.ok) fail("E444", { request: "restore from", status: res ? `${res.status}` : "no answer" })
       return BACKUP_RESTORING.parse(await res.json())
     },
@@ -145,6 +146,7 @@ export function serverRequests(
     exportArchive: async (subject, id) => {
       const query = new URLSearchParams({ subject, id })
       const res = await net.fetch(`api/archive?${query}`).catch(() => null)
+      if (res?.status === 413) fail("E469")
       if (!res?.ok) fail("E446", { status: res ? `${res.status}` : "no answer" })
       return await res.blob()
     },
@@ -162,13 +164,7 @@ export function serverRequests(
     },
     importArchive: async (file, edits, replace) => {
       const query = new URLSearchParams({ edits: JSON.stringify(edits), replace: replace ? "1" : "0" })
-      const res = await net
-        .fetch(`api/archive/import?${query}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/octet-stream" },
-          body: file,
-        })
-        .catch(() => null)
+      const res = await sendWriteBody(`api/archive/import?${query}`, "application/octet-stream", file)
       if (!res?.ok) fail("E448", { status: res ? `${res.status}` : "no answer" })
       return IMPORT_ARCHIVE_ANSWER.parse(await res.json())
     },
