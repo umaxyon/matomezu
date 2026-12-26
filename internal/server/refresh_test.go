@@ -780,25 +780,24 @@ func TestWatchRefreshAckFailureAndDisconnectSafety(t *testing.T) {
 	}
 }
 
-// watch が会話のコンパクトを受けると、済むか失敗するまで、起こす知らせもターンの終わりの「できなかった」も出さない。
-// 済めば待たせた知らせを流し、失敗すればコンパクトの文を 1 度だけ流す
-func TestWatchCompact(t *testing.T) {
-	t.Parallel()
-	s, hub := joinWorld(t, joinStore(t))
-	a := joinedWithSession(t, s.URL, "LA", "200", "SA", "ひよこ")
-	noticeOf(t, s.URL, a)
-	as := map[string]string{aiwire.ParticipantHeader: a}
+// sseEvent は、起こす知らせの通り道に流れた 1 件
+type sseEvent struct{ name, data string }
 
+// openWatch は、常駐 url の起こす知らせの通り道（問い合わせ query）につなぎ、流れる物と、切る関数を返す
+func openWatch(t *testing.T, url, query string) (<-chan sseEvent, context.CancelFunc) {
+	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, s.URL+"/api/ai/watch?host=200&refresh=clear,compact", nil)
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, url+"/api/ai/watch?"+query, nil)
 	req.Header.Set("Authorization", "Bearer secret")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
+		cancel()
 		t.Fatal(err)
 	}
-	defer resp.Body.Close()
-	type sseEvent struct{ name, data string }
+	cleanup(t, func() {
+		cancel()
+		_ = resp.Body.Close()
+	})
 	events := make(chan sseEvent, 32)
 	go func() {
 		scan := bufio.NewScanner(resp.Body)
@@ -813,6 +812,188 @@ func TestWatchCompact(t *testing.T) {
 		}
 		close(events)
 	}()
+	return events, cancel
+}
+
+// クリアしても同じ会話のままと名乗った通り道（clearIn=same）では、頼んだ文が同じ会話に来たら済んだと見て、参加を伝える文を渡し直し、
+// 止めていた知らせを流す。名乗らない通り道では、同じ会話に来た文は、空にならなかったと見る
+func TestWatchClearInTheSameConversation(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	next := func(events <-chan sseEvent, name string) string {
+		t.Helper()
+		select {
+		case ev := <-events:
+			if ev.name != name {
+				t.Fatalf("event = %+v, want %s", ev, name)
+			}
+			return ev.data
+		case <-time.After(3 * time.Second):
+			t.Fatalf("timed out waiting for %s", name)
+		}
+		return ""
+	}
+	// clear は、クリアを頼み、渡した文がその会話に来るところまで進め、そのターンの始まりに渡した文を返す
+	clear := func(participant, session string, events <-chan sseEvent) string {
+		t.Helper()
+		as := map[string]string{aiwire.ParticipantHeader: participant}
+		got := ""
+		for deadline := time.Now().Add(3 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+			if got, _ = call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:refresh-request","args":{}}`, as); strings.HasPrefix(got, `{"ok":true`) {
+				break
+			}
+		}
+		if !strings.HasPrefix(got, `{"ok":true`) {
+			t.Fatalf("refresh-request = %s", got)
+		}
+		call(t, "POST", s.URL+"/"+aiwire.RefreshReadyPath, `{"sessionId":"`+session+`"}`, nil)
+		var asked aiwire.WatchRefresh
+		if err := json.Unmarshal([]byte(next(events, "refresh")), &asked); err != nil || asked.Mode != aiwire.RefreshClear || asked.Session != session {
+			t.Fatalf("refresh = %+v (%v)", asked, err)
+		}
+		hub.mu.Lock()
+		hub.enqueueWake(wakeItem{participant: participant, kind: wakeHost, line: "held while clearing"})
+		hub.signalWakes(participant)
+		hub.mu.Unlock()
+		select {
+		case ev := <-events:
+			t.Fatalf("event while clearing = %+v", ev)
+		case <-time.After(100 * time.Millisecond):
+		}
+		body, _ := json.Marshal(map[string]any{"sessionId": session, "prompt": asked.Text})
+		out, _ := call(t, "POST", s.URL+"/api/ai/talked", string(body), nil)
+		var talked aiwire.SessionTalk
+		if err := json.Unmarshal([]byte(out), &talked); err != nil {
+			t.Fatalf("talked = %s (%v)", out, err)
+		}
+		return talked.ForAI
+	}
+	turnEnd := func(session string) string {
+		out, _ := call(t, "POST", s.URL+"/api/ai/handoff-due", `{"sessionId":"`+session+`"}`, nil)
+		return out
+	}
+
+	a := joinedWithSession(t, s.URL, "LA", "300", "SA", "ひよこ")
+	noticeOf(t, s.URL, a)
+	events, _ := openWatch(t, s.URL, "session=SA&refresh=clear&clearIn=same")
+	for i := range 2 { // 済んだあと、もう一度頼める
+		call(t, "POST", s.URL+"/api/ai/context-use", `{"sessionId":"SA","contextUse":{"used":90000,"aiScale":100000}}`, nil)
+		hub.mu.Lock()
+		known := hub.participantNotes[a].ContextUse != noContextUse
+		hub.mu.Unlock()
+		if !known {
+			t.Fatal("the amount of context was not kept before the clear")
+		}
+		if text := clear(a, "SA", events); !strings.Contains(text, carriedText) || !strings.Contains(text, "Workroom name: ひよこ") {
+			t.Fatalf("clear %d: told %q", i, text)
+		}
+		if data := next(events, "wake"); !strings.Contains(data, "held while clearing") {
+			t.Fatalf("clear %d: wake = %s", i, data)
+		} else {
+			var out aiwire.WakeOut
+			_ = json.Unmarshal([]byte(data), &out)
+			hub.AckWake(out.Line, out.ID, aiwire.WakeDelivered, time.Now())
+		}
+		hub.mu.Lock()
+		n := hub.participantNotes[a]
+		hub.mu.Unlock()
+		if n.SessionID != "SA" || n.RefreshLent.lent() || n.ContextUse != noContextUse {
+			t.Fatalf("clear %d: note = %+v", i, n)
+		}
+		if out := turnEnd("SA"); strings.Contains(out, "could not be cleared") {
+			t.Fatalf("clear %d: turn end = %s", i, out)
+		}
+	}
+
+	// ほかの文が先に来たのでやめたら、何も伝えず、次のターンの終わりに同じ頼みをもう一度渡す
+	call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:refresh-request","args":{}}`, map[string]string{aiwire.ParticipantHeader: a})
+	ready := func() string {
+		call(t, "POST", s.URL+"/"+aiwire.RefreshReadyPath, `{"sessionId":"SA"}`, nil)
+		return next(events, "refresh")
+	}
+	first := ready()
+	if got, _ := call(t, "POST", s.URL+"/"+aiwire.RefreshAckPath, `{"session":"SA","mode":"clear","result":"overtaken"}`, nil); got != "{}" {
+		t.Fatalf("refresh-ack = %s", got)
+	}
+	select {
+	case ev := <-events:
+		t.Fatalf("event before the next turn ends = %+v", ev)
+	case <-time.After(100 * time.Millisecond):
+	}
+	if out := turnEnd("SA"); strings.Contains(out, "could not be cleared") {
+		t.Fatalf("turn end after the clear was overtaken = %s", out)
+	}
+	if again := ready(); again != first {
+		t.Fatalf("asked again = %s, want %s", again, first)
+	}
+	// 報告が、先に来た文のターンの終わりより遅れても、失敗と伝えず、報告が来たらすぐもう一度渡す。次のターンが始まっていれば、その終わりを待つ
+	overtaken := func() {
+		if err := hub.AckWatchRefresh("SA", aiwire.RefreshClear, aiwire.RefreshOvertaken); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, talksOn := range []bool{false, true} {
+		if out := turnEnd("SA"); strings.Contains(out, "could not be cleared") {
+			t.Fatalf("turn end before the report = %s", out)
+		}
+		call(t, "POST", s.URL+"/"+aiwire.RefreshReadyPath, `{"sessionId":"SA"}`, nil)
+		if talksOn {
+			call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"SA","prompt":"one more thing"}`, nil)
+		}
+		overtaken()
+		if talksOn {
+			select {
+			case ev := <-events:
+				t.Fatalf("event during the next turn = %+v", ev)
+			case <-time.After(100 * time.Millisecond):
+			}
+			call(t, "POST", s.URL+"/"+aiwire.RefreshReadyPath, `{"sessionId":"SA"}`, nil)
+		}
+		if again := next(events, "refresh"); again != first {
+			t.Fatalf("asked again after a late report = %s, want %s", again, first)
+		}
+	}
+	var asked aiwire.WatchRefresh
+	_ = json.Unmarshal([]byte(first), &asked)
+	if err := hub.RefreshStarted("SA", asked.Text); err != nil {
+		t.Fatal(err)
+	}
+
+	for range 2 { // 済んだと見たあとで、空にならなかったと報告されたら、1 度だけ伝える
+		if err := hub.AckWatchRefresh("SA", aiwire.RefreshClear, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if data := next(events, "wake"); !strings.Contains(data, "could not be cleared") {
+		t.Fatalf("wake after the late failure = %s", data)
+	}
+	select {
+	case ev := <-events:
+		t.Fatalf("told the late failure again = %+v", ev)
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	b := joinedWithSession(t, s.URL, "LB", "400", "SB", "すずめ")
+	noticeOf(t, s.URL, b)
+	others, _ := openWatch(t, s.URL, "session=SB&refresh=clear")
+	if text := clear(b, "SB", others); strings.Contains(text, carriedText) {
+		t.Fatalf("told again without the clear: %q", text)
+	}
+	if out := turnEnd("SB"); !strings.Contains(out, "could not be cleared") {
+		t.Fatalf("turn end after the clear failed = %s", out)
+	}
+}
+
+// watch が会話のコンパクトを受けると、済むか失敗するまで、起こす知らせもターンの終わりの「できなかった」も出さない。
+// 済めば待たせた知らせを流し、失敗すればコンパクトの文を 1 度だけ流す
+func TestWatchCompact(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedWithSession(t, s.URL, "LA", "200", "SA", "ひよこ")
+	noticeOf(t, s.URL, a)
+	as := map[string]string{aiwire.ParticipantHeader: a}
+
+	events, cancel := openWatch(t, s.URL, "host=200&refresh=clear,compact")
 	next := func(name, has string) {
 		t.Helper()
 		for {
