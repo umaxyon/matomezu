@@ -146,6 +146,10 @@ export const TICKET = kit.defineSubject({
     return ticketQuickActions(parsedRecord({ record: TICKET_RECORD }, record), read)
   },
   // 作業のレコードの名前: 短く呼ぶ名前は番号、名前はチケットの名前
+  aiWorkLine: work =>
+    work.subject !== kit.name("ticket")
+      ? undefined
+      : "Before working or asking on another assigned ticket, use @matomezu/taskboard:ticket-switch and follow its waiting instructions. Respect the user's and administrator's order. While waiting for integration without an order, proceed only if exactly one other assigned ticket is in a working lane. Ask the user if several.",
   workRecordNameReads: [PROJECT.id],
   workRecordName: (record, read) => {
     const t = parsedRecord({ record: TICKET_RECORD }, record)
