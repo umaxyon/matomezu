@@ -85,27 +85,29 @@ function Backups({
     else showToast({ kind: "warn", message: REFUSED[why] })
   }
   // 設定はまとめて頼むので、前の答えを待ってから、その設定に next を重ねて頼む（待つ間に頼んだ物どうしが、互いを元に戻さない）。
-  // 置き場は、既定の置き場なら空で頼む（既定の置き場が変わっても付いていく）
+  // 変わる物が無ければ頼まない。比べるのも前の答えを待ってから（待つ間に元の値へ戻したのを、変わらないと取り違えない）。
+  // 置き場は、空なら既定の置き場。既定の置き場は空で頼む（既定の置き場が変わっても付いていく）
   const change = (next: { daily?: BackupList["daily"]; keep?: number; dir?: string }) => {
-    const ask = () => {
+    const ask = async () => {
       const { daily, keep, dir: now, defaultDir } = latest.current
-      return configure({ daily, keep, dir: now === defaultDir ? "" : now, ...next })
-    }
-    asking.current = asking.current.then(ask).then(
-      answer => {
+      const want = { daily, keep, dir: now, ...next }
+      if (want.dir === "") want.dir = defaultDir
+      if (want.daily !== daily || want.keep !== keep || want.dir !== now) {
+        const answer = await configure({ ...want, dir: want.dir === defaultDir ? "" : want.dir })
         if (!answer.ok) return refuse("not-writable")
         latest.current = answer.backups
-        setSettings("idle")
-        if (!typed.current) setDir(answer.backups.dir)
-      },
-      () => refuse("failed"),
-    )
+      }
+      // 置き場の断りと打ったパスは、置き場を頼み直すまで残す
+      if (next.dir === undefined) return setSettings(was => (was === "failed" ? "idle" : was))
+      setSettings("idle")
+      if (!typed.current) setDir(latest.current.dir)
+    }
+    asking.current = asking.current.then(ask).catch(() => refuse("failed"))
   }
   const onDir = () => {
     typed.current = false
     const path = dir.trim()
-    if (path === list.dir) return
-    if (path === "") return setDir(list.dir)
+    if (path === "") return setDir(latest.current.dir)
     change({ dir: path })
   }
   // 離れたときと、離れないまま設定画面を閉じたときは、打ってあれば頼む（断られたパスを、打ち直さないまま頼み直さない）
@@ -176,7 +178,7 @@ function Backups({
               }}
             />
             <ActionButton
-              disabled={list.dir === list.defaultDir}
+              disabled={list.dir === list.defaultDir && dir === list.dir}
               onClick={() => {
                 typed.current = false
                 change({ dir: "" })
@@ -203,7 +205,7 @@ function Backups({
             leavesOnClose
             accepts={n => Number.isInteger(n) && n >= 1}
             onLeave={n => {
-              if (typeof n === "number" && n !== list.keep) change({ keep: n })
+              if (typeof n === "number") change({ keep: n })
             }}
           />
           <span className={styles.grow} />
