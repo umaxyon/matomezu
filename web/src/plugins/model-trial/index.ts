@@ -21,7 +21,7 @@ import { REQUEST_MAIL } from "./request-mail"
 import { RESULT, WORKFLOW_RESULT } from "./results"
 import { RUNNING } from "./running"
 import { TRIAL } from "./trial"
-import { TRIAL_ALLOW_DIALOG, TRIAL_VENUE_DIALOG } from "./venue-dialog"
+import { TRIAL_ALLOW_DIALOG, TRIAL_ALLOWS_DIALOG, TRIAL_VENUE_DIALOG } from "./venue-dialog"
 import { WORKFLOW_TRIAL_DIALOG } from "./workflow-dialog"
 
 export const MODEL_TRIAL_PLUGIN = defineBuiltin(
@@ -48,7 +48,7 @@ export const MODEL_TRIAL_PLUGIN = defineBuiltin(
     ],
     mails: [REQUEST_MAIL],
     followSteps: [FOLLOW_REQUEST_TOLD, FOLLOW_MAIL_GONE, FOLLOW_HOST_REFUSED],
-    dialogs: [TRIAL_VENUE_DIALOG, TRIAL_ALLOW_DIALOG, WORKFLOW_TRIAL_DIALOG],
+    dialogs: [TRIAL_VENUE_DIALOG, TRIAL_ALLOWS_DIALOG, TRIAL_ALLOW_DIALOG, WORKFLOW_TRIAL_DIALOG],
     pluginStates: [RUNNING],
   }),
 )
@@ -84,6 +84,7 @@ declare module "../../core/catalog" {
   }
   interface DialogTable {
     "@matomezu/model-trial:trial-venue": typeof TRIAL_VENUE_DIALOG
+    "@matomezu/model-trial:trial-allows": typeof TRIAL_ALLOWS_DIALOG
     "@matomezu/model-trial:allow-trials": typeof TRIAL_ALLOW_DIALOG
     "@matomezu/model-trial:workflow-trial": typeof WORKFLOW_TRIAL_DIALOG
   }
