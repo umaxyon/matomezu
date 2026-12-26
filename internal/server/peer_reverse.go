@@ -132,7 +132,11 @@ func (h *Hub) peerReverse(w http.ResponseWriter, r *http.Request) {
 // followReverse は、こちらが張り続ける物を、ペアリングしたホストと入口に合わせる: 入口が開いていれば、ペアリングしたホストみなへ張り始め、
 // ペアリングから外れたホストと、入口が閉じていればみなへ張るのをやめ、預かった接続も閉じる
 func (h *Hub) followReverse(e *hostEntrance) {
-	open := h.HostStatus().Open && h.entrance.Load() == e
+	h.syncReverse(e, h.HostStatus().Open && h.entrance.Load() == e)
+}
+
+// syncReverse は、入口 e のリバース接続を open に合わせる。open は呼ぶ側が決める（HostStatus は入口の鍵を取るので、ここでは呼ばない）
+func (h *Hub) syncReverse(e *hostEntrance, open bool) {
 	ps := e.peers
 	ps.mu.Lock()
 	if !open {
@@ -257,20 +261,5 @@ func (h *Hub) reverseDown(e *hostEntrance, hostID string) {
 
 // closeReverse は、入口を閉じたとき: 張るのをやめ、預かった接続を閉じる
 func (h *Hub) closeReverse(e *hostEntrance) {
-	ps := e.peers
-	ps.mu.Lock()
-	ps.reverseGen++
-	for id, d := range ps.reverseOut {
-		d.cancel()
-		delete(ps.reverseOut, id)
-	}
-	var closing []*http.Client
-	for id, c := range ps.reverseIn {
-		closing = append(closing, c)
-		delete(ps.reverseIn, id)
-	}
-	ps.mu.Unlock()
-	for _, c := range closing {
-		peer.CloseReverse(c)
-	}
+	h.syncReverse(e, false)
 }

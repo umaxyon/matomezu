@@ -1,7 +1,6 @@
 // 印刷する並びの参照エントリを、指す先の物に置き換える（base の print-preview/referred.ts）
 
 import { expect, test } from "bun:test"
-import type { Library } from "../../../web/src/core/folders"
 import { bookOf, libraryOf } from "../../../web/src/core/folders-books"
 import { withChanges } from "../../../web/src/core/folders-changes"
 import { performIn, type World } from "../../../web/src/core/perform-world"
@@ -9,12 +8,11 @@ import type { AnyPage } from "../../../web/src/core/schema/book"
 import { referredLineup } from "../../../web/src/plugins/base/print-preview/referred"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
 import { actionCtx, libraryWith } from "../../support"
+import { worldOf } from "../../world"
 
 const base = (id: string) => `@matomezu/base:${id}`
 
 const ctxOf = () => actionCtx()
-
-const worldOf = (library: Library): World => ({ ...library, settings: {}, annotations: {}, records: {}, counters: {} })
 
 // ブック A（図 a1 と、スライドのバインダ n1）と、ブック B（図 b1）と、ブックの外の図 o1
 const start = () =>

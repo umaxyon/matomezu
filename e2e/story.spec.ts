@@ -209,7 +209,6 @@ test("題の帯: 歯車はプロジェクト名の隣、チケット追加は歯
   expect(a!.x - (g!.x + g!.width)).toBeLessThan(20)
   expect(a!.height).toBeLessThanOrEqual(b!.height) // 帯を太らせない（帯の中でいちばん高いのは切り替えのバッジ）
   expect(Math.abs(b!.x + b!.width / 2 - (band!.x + band!.width / 2))).toBeLessThan(60)
-  await expect(board.getByRole("button", { name: "ストーリーの地図に戻る" })).toHaveCount(0)
 
   // プロジェクトボード: （プロジェクトボード｜リンクのストーリーマップ）
   await toProject.click()

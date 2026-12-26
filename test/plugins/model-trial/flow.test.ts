@@ -35,11 +35,11 @@ import {
   receivedOf,
   sceneMarkOf,
   TRIED_SCENES,
-  triedIn,
   workflowScoreOf,
 } from "../../../web/src/plugins/model-trial/workflow-part"
 import { ai } from "../../project-world"
 import { CORE_CATALOG, libraryWith } from "../../support"
+import { triedIn } from "./tried"
 
 type Payload = { to: { workroom?: string; participant?: string }; text: string; replyReceiver?: unknown }
 type Step = Omit<BulkStep, "fill" | "on"> & Partial<Pick<BulkStep, "fill" | "on">>

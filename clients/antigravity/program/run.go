@@ -1,8 +1,9 @@
 package program
 
 import (
-	"strings"
 	"time"
+
+	"github.com/umaxyon/matomezu/clients/agentio"
 )
 
 // matomezu run antigravity で、Antigravity CLI（agy）を matomezu の疑似端末の中で起動するときの、Antigravity の事情
@@ -49,22 +50,17 @@ const promptHint = "? for shortcuts"
 // PromptShown は、利用者の端末に出ている画面の行 rows（上から）から、Antigravity の CLIプロンプトが空で、ほかの画面が開いていないかを読む
 // （空でない一番下の行に promptHint があるか）
 func PromptShown(rows []string) bool {
-	for i := len(rows) - 1; i >= 0; i-- {
-		if strings.TrimSpace(rows[i]) != "" {
-			return strings.Contains(rows[i], promptHint)
-		}
-	}
-	return false
+	return agentio.PromptHintShown(rows, promptHint)
 }
 
 // matomezu run に知らせる出来事の名前（internal/ptyrun の Event の値）
 const (
-	RunEventSession   = "session"
-	RunEventTurn      = "turn"
-	RunEventTool      = "tool"
-	RunEventIdle      = "idle"
-	RunEventOther     = "other"
-	RunEventCompacted = "compacted"
+	RunEventSession   = agentio.RunEventSession
+	RunEventTurn      = agentio.RunEventTurn
+	RunEventTool      = agentio.RunEventTool
+	RunEventIdle      = agentio.RunEventIdle
+	RunEventOther     = agentio.RunEventOther
+	RunEventCompacted = agentio.RunEventCompacted
 )
 
 // terminalCustomHook は、/compact 完了時の Stop フックの terminationReason

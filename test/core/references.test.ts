@@ -1,4 +1,5 @@
 // 参照エントリ: ブックの並びに、ほかの所のページかバインダを見るだけで置く。置ける先・同じ書き込みで消える場合・残る場合を、書庫ごと行って確かめる
+
 import { expect, test } from "bun:test"
 import { referencesOf } from "../../web/src/core/book"
 import { type Folder, type Library, TRASH_ID } from "../../web/src/core/folders"
@@ -20,12 +21,11 @@ import {
 import type { AnyPage } from "../../web/src/core/schema/book"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { actionCtx, CORE_CATALOG, libraryWith } from "../support"
+import { worldOf } from "../world"
 
 const base = (id: string) => `@matomezu/base:${id}`
 
 const ctxOf = () => actionCtx()
-
-const worldOf = (library: Library): World => ({ ...library, settings: {}, annotations: {}, records: {}, counters: {} })
 
 // ブック A（図 a1 と、スライドのバインダ n1）と、ブック B（図 b1）と、ブックの外の図 o1
 const start = () =>

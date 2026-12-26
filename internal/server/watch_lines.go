@@ -51,6 +51,7 @@ type WakeLimits struct {
 	Breaks    bool          // 改行を含む知らせを 1 つの知らせで受ける（AI 間メッセージは、送り手の行と本文の行に分けて流す）
 	Ahead     bool          // 貸した知らせの結果を待たずに、続きの知らせも流す（受け取る側は、会話に入ったかが分かるまで結果を返さない。AI のターンの間は入らない）
 	Sessions  bool          // この通り道に届く参加中の会話のセッション id 一覧を event: sessions で流す（sessions=1）
+	ClearIn   string        // 会話のクリアのあとの会話（aiwire.ClearInSame なら同じ会話のまま空になる。空なら別の会話になる。clearIn=...）
 	Refresh   []string      // この通り道が受けられるリフレッシュリクエストのやり方（aiwire.RefreshClear・RefreshCompact。refresh=...）
 }
 
@@ -121,9 +122,7 @@ func (h *Hub) followLineLocked(records []participantRecord, w *wakeLine) bool {
 		if !s.sitting() || !n.ready() || n.SessionID != w.session || w.reaches(n) || h.wakeReachKept(s.ID) {
 			continue
 		}
-		n.Host, n.HostSpace = w.program.Host, w.program.Space
-		n.WakeHost, n.WakeHostSpace, n.WakeSession = w.program.Host, w.program.Space, w.session
-		n.SessionPid, n.SessionPidSpace, n.Ended = "", "", false
+		n.moveWakeTarget(w.program, w.session)
 		h.participantNotes[s.ID] = n
 		logWake("participant %s is reached at host %q, space %q, session %q (line %d)", s.ID, w.program.Host, w.program.Space, w.session, w.id)
 		changed = true

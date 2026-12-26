@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/umaxyon/matomezu/clients/agentio"
 )
 
 // matomezu run codex で、Codex を matomezu の疑似端末の中で起動するときの、Codex の事情
@@ -85,14 +87,14 @@ func NoticeEvent(body string) string {
 
 // matomezu run に知らせる出来事の名前（internal/ptyrun の Event の値）
 const (
-	RunEventSession = "session"
-	RunEventTurn    = "turn"
-	RunEventTool    = "tool"
-	RunEventAsk     = "ask"
-	RunEventIdle    = "idle"
-	RunEventOther   = "other"
+	RunEventSession = agentio.RunEventSession
+	RunEventTurn    = agentio.RunEventTurn
+	RunEventTool    = agentio.RunEventTool
+	RunEventAsk     = agentio.RunEventAsk
+	RunEventIdle    = agentio.RunEventIdle
+	RunEventOther   = agentio.RunEventOther
 	// RunEventCompacted は、会話のコンパクトが済んだ（PostCompact）
-	RunEventCompacted = "compacted"
+	RunEventCompacted = agentio.RunEventCompacted
 )
 
 // RunEvent は、Codex のフックの名前（hook_event_name）を、matomezu run に知らせる出来事に読み替える。
@@ -144,12 +146,7 @@ const promptHint = "? for shortcuts"
 // PromptShown は、利用者の端末に出ている画面の行 rows（上から）から、Codex の CLIプロンプトが空で、ほかの画面が開いていないかを読む
 // （空でない一番下の行に promptHint があるか）
 func PromptShown(rows []string) bool {
-	for i := len(rows) - 1; i >= 0; i-- {
-		if strings.TrimSpace(rows[i]) != "" {
-			return strings.Contains(rows[i], promptHint)
-		}
-	}
-	return false
+	return agentio.PromptHintShown(rows, promptHint)
 }
 
 // ClearRefused は、ターンの中で ClearCommand を打つと Codex が書く断りの文（「■ '/clear' is disabled while a task is in progress.」の一部）

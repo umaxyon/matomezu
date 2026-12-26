@@ -573,10 +573,8 @@ func TestAgyRefreshRunnerCompacts(t *testing.T) {
 			}
 			r.handle(ctx, nil, aiwire.WatchRefresh{Session: "c1", Mode: aiwire.RefreshCompact})
 			deadline := time.Now().Add(3 * time.Second)
-			for busy := true; busy && time.Now().Before(deadline); time.Sleep(time.Millisecond) {
-				r.mu.Lock()
-				busy = r.inFlight["c1"]
-				r.mu.Unlock()
+			for r.busy() && time.Now().Before(deadline) {
+				time.Sleep(time.Millisecond)
 			}
 			close(acks)
 			var got []string
