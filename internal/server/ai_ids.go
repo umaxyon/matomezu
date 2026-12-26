@@ -33,11 +33,10 @@ func isIDHead(s string) bool {
 	return true
 }
 
-// idKnown は、知っている id 1 つ: 種類（page・folder・book・binder・entry・reference・レコードの種類の id・asset）と、題名を読む本文（無ければ nil。断りで候補を並べるときだけ読む）
+// idKnown は、知っている id 1 つ: 種類（page・folder・book・binder・entry・reference・レコードの種類の id・asset）
 type idKnown struct {
 	id   string
 	kind string
-	body json.RawMessage
 }
 
 // idHeads は、知っている id の、先頭 8 文字 → その先頭 8 文字を持つ id の並び（呼ぶたびに今の表から作る）
@@ -55,40 +54,40 @@ func (h *Hub) idHeads() idHeads {
 func (h *Hub) idHeadsHeld() idHeads {
 	heads := idHeads{}
 	seen := map[string]bool{}
-	add := func(id, kind string, body json.RawMessage) {
+	add := func(id, kind string) {
 		if len(id) < idHeadLen || seen[id] {
 			return
 		}
 		seen[id] = true
-		heads[id[:idHeadLen]] = append(heads[id[:idHeadLen]], idKnown{id: id, kind: kind, body: body})
+		heads[id[:idHeadLen]] = append(heads[id[:idHeadLen]], idKnown{id: id, kind: kind})
 	}
-	for id, b := range h.books {
-		add(id, "book", b.body)
+	for id := range h.books {
+		add(id, shownBook)
 	}
-	for id, p := range h.pages {
-		add(id, "page", p.body)
+	for id := range h.pages {
+		add(id, shownPage)
 	}
 	for id, f := range h.folders {
-		kind := "folder"
+		kind := shownFolder
 		if f.role == storage.RoleBinder {
-			kind = "binder"
+			kind = shownBinder
 		}
-		add(id, kind, f.body)
+		add(id, kind)
 		for _, r := range f.refIDs {
-			add(r, "reference", nil)
+			add(r, "reference")
 		}
 	}
 	for id := range h.places {
-		add(id, "entry", nil)
+		add(id, "entry")
 	}
 	for kind, table := range h.recordTables {
 		for id := range table {
-			add(id, kind, nil)
+			add(id, kind)
 		}
 	}
 	if ids, err := h.store.AssetIDs(); err == nil {
 		for _, id := range ids {
-			add(id, "asset", nil)
+			add(id, "asset")
 		}
 	}
 	return heads
@@ -152,9 +151,9 @@ func bodyTitle(body json.RawMessage) string {
 	return b.Title
 }
 
-// full は、AI が送ってきた値 s の完全な id。s が id の先頭 8 文字の形で、知っている id の 1 つにだけ当たればその id。
-// 2 つ以上に当たれば、断る文（ambiguous-id）を返す。先頭 8 文字の形でないか、どれにも当たらなければ s のまま
-func (heads idHeads) full(s string) (string, string) {
+// fullID は、AI が送ってきた値 s の、表 heads で引いた完全な id。s が id の先頭 8 文字の形で、知っている id の 1 つにだけ当たればその id。
+// 2 つ以上に当たれば、断る文（ambiguous-id）を返す。先頭 8 文字の形でないか、どれにも当たらなければ s のまま（h.mu を持たずに呼ぶ）
+func (h *Hub) fullID(heads idHeads, s string) (string, string) {
 	if !isIDHead(s) {
 		return s, ""
 	}
@@ -164,13 +163,13 @@ func (heads idHeads) full(s string) (string, string) {
 	case 1:
 		return hits[0].id, ""
 	default:
-		return s, ambiguousID(s, hits)
+		return s, h.ambiguousID(s, hits)
 	}
 }
 
 // ambiguousID は、先頭 8 文字 head が id の並び hits に当たったときの断り ambiguous-id の説明（AI に返す英語の文）
-func ambiguousID(head string, hits []idKnown) string {
-	return fmt.Sprintf("%q is the head of more than one id; give the full id of the one you mean: %s", head, knownList(hits))
+func (h *Hub) ambiguousID(head string, hits []idKnown) string {
+	return fmt.Sprintf("%q is the head of more than one id; give the full id of the one you mean: %s", head, h.knownList(hits))
 }
 
 // fullRequest は、AI の頼み r のパスの値とクエリの値のうち、id の先頭 8 文字の物を完全な id に直す（その形の値が無ければ表を作らない）。
@@ -184,7 +183,7 @@ func (h *Hub) fullRequest(r *http.Request) string {
 		if heads == nil {
 			heads = h.idHeads()
 		}
-		return heads.full(v)
+		return h.fullID(heads, v)
 	}
 	for _, name := range patternNames(r.Pattern) {
 		v, refusal := full(r.PathValue(name))
@@ -243,7 +242,7 @@ func (h *Hub) fullStrings(values ...*string) string {
 		if heads == nil {
 			heads = h.idHeads()
 		}
-		full, refusal := heads.full(*v)
+		full, refusal := h.fullID(heads, *v)
 		if refusal != "" {
 			return refusal
 		}
@@ -289,10 +288,10 @@ func (h *Hub) fullArgs(heads *idHeads, action string, args json.RawMessage) (jso
 				return x
 			}
 			if !declared[pathKey(at)] {
-				reason, detail = "full-id-needed", fmt.Sprintf("args.%s %q is the head of an id, but this argument takes only full ids; give the full id: %s", pathText(at), x, knownList((*heads)[x]))
+				reason, detail = "full-id-needed", fmt.Sprintf("args.%s %q is the head of an id, but this argument takes only full ids; give the full id: %s", pathText(at), x, h.knownList((*heads)[x]))
 				return x
 			}
-			full, refusal := heads.full(x)
+			full, refusal := h.fullID(*heads, x)
 			if refusal != "" {
 				reason, detail = "ambiguous-id", refusal
 				return x
@@ -307,7 +306,7 @@ func (h *Hub) fullArgs(heads *idHeads, action string, args json.RawMessage) (jso
 		case map[string]any:
 			for k, e := range x {
 				if isIDHead(k) && len((*heads)[k]) > 0 {
-					reason, detail = "full-id-needed", fmt.Sprintf("the key %q in args.%s is the head of an id, but keys take only full ids; give the full id: %s", k, pathText(at), knownList((*heads)[k]))
+					reason, detail = "full-id-needed", fmt.Sprintf("the key %q in args.%s is the head of an id, but keys take only full ids; give the full id: %s", k, pathText(at), h.knownList((*heads)[k]))
 					return x
 				}
 				x[k] = walk(e, append(append([]any(nil), at...), k))
@@ -351,14 +350,14 @@ func pathText(p []any) string {
 	return strings.ReplaceAll(pathKey(p), "\x00", ".")
 }
 
-// knownList は、知っている id の並びの、AI に見せる形（完全な id と、種類と題名）
-func knownList(hits []idKnown) string {
+// knownList は、知っている id の並びの、AI に見せる形（完全な id と、種類と題名。AI に見せない物は、題名だけを出さない: libraryTitle。h.mu を持たずに呼ぶ）
+func (h *Hub) knownList(hits []idKnown) string {
 	sorted := append([]idKnown(nil), hits...)
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i].id < sorted[j].id })
 	list := make([]string, len(sorted))
 	for i, k := range sorted {
 		list[i] = fmt.Sprintf("%s (%s", k.id, k.kind)
-		if title := bodyTitle(k.body); title != "" {
+		if title := h.libraryTitle(k.kind, k.id); title != "" {
 			list[i] += fmt.Sprintf(" %q", title)
 		}
 		list[i] += ")"
