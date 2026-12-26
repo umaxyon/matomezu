@@ -16,10 +16,10 @@ func TestAICompletesTheTicketOnlyAfterTheUsersOKWhenTheGuardIsOn(t *testing.T) {
 	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
 	noticeOf(t, s.URL, a)
 	project := projectOf(t, s.URL)
-	if code, got := postPerform(t, s.URL, `{"action":"@matomezu/workflow:save","args":{"project":"`+project+`","change":{"kind":"scene","scene":"review","review":"before","on":true,"text":null}}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+	if code, got := postPerform(t, s.URL, `{"action":"@matomezu/workflow:workflow-save","args":{"project":"`+project+`","change":{"kind":"scene","scene":"review","review":"before","on":true,"text":null}}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("workflow save = %d %s", code, got)
 	}
-	if code, got := postPerform(t, s.URL, `{"action":"@matomezu/workflow:save","args":{"project":"`+project+`","change":{"kind":"guard","guard":"stopUnaskedClose","on":true}}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+	if code, got := postPerform(t, s.URL, `{"action":"@matomezu/workflow:workflow-save","args":{"project":"`+project+`","change":{"kind":"guard","guard":"stopUnaskedClose","on":true}}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("workflow save = %d %s", code, got)
 	}
 	_, added := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"鳥","lane":"Doing","assignees":["ひよこ"]}}`)

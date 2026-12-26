@@ -1,7 +1,15 @@
 // プロジェクト設定の一覧とプロンプトの左右の分割（チケットタグ・レーン）: 左に「〜追加」のボタン・行（ここだけスクロールする）・重なりの知らせ、右に選んだ行のプロンプトの入力Form。
 // 行は使う側が描き、行の枠には rowProps を付ける（行のどこを押しても選ぶ・選んだ行の色）。行の名前には RowNameField を使う
 import { type ReactNode, type RefObject, useState } from "react"
-import { ActionButton, controlClass, IconButton, OneLineText, TextArea, TextField } from "../../base/ui"
+import {
+  ActionButton,
+  controlClass,
+  IconButton,
+  OneLineText,
+  TextArea,
+  TextField,
+  useScreenRegionRef,
+} from "../../base/ui"
 import { PencilIcon } from "../icons"
 import { clipName } from "../project"
 import { useNameKeys } from "../useNameKeys"
@@ -78,6 +86,7 @@ export function RowNameField({
 }
 
 export function PromptSplit({
+  region,
   children,
   notes,
   addLabel,
@@ -87,6 +96,7 @@ export function PromptSplit({
   prompt,
   onPromptChange,
 }: {
+  region: string // 行の並びの画面区画の名前（kit.name で頭を付ける。タグとレーンは同時に描くので、分ける）
   children: ReactNode // 行
   notes: readonly string[] // 一覧の下に出す知らせ（重なりなど）
   addLabel: string
@@ -102,7 +112,9 @@ export function PromptSplit({
         <div>
           <ActionButton onClick={onAdd}>{addLabel}</ActionButton>
         </div>
-        <div className={styles.list}>{children}</div>
+        <div ref={useScreenRegionRef(region)} className={styles.list}>
+          {children}
+        </div>
         {notes.map(n => (
           <p key={n} className={styles.note}>
             {n}

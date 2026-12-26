@@ -9,7 +9,7 @@ import { TERM_PROPOSALS_SCREEN } from "../screen"
 import { AdoptAllDialog } from "./AdoptAllDialog"
 import { GlossaryView } from "./GlossaryView"
 import { ProposalsScreen } from "./ProposalsScreen"
-import { BannedDialog, TermDialog } from "./RowDialogs"
+import { BannedDialog, RenameDialog, TermDialog } from "./RowDialogs"
 import { SettingsRow } from "./SettingsRow"
 import { StoryMapButton } from "./StoryMapButton"
 import { TermProposalMailActions } from "./TermProposalMailActions"
@@ -19,6 +19,7 @@ import { WelcomeStep } from "./WelcomeStep"
 
 export const GLOSSARY_VIEW = { view: GlossaryView } as const satisfies PresentationViewDef
 export const ADOPT_ALL_DIALOG_VIEW = AdoptAllDialog
+export const RENAME_DIALOG_VIEW = RenameDialog
 export const TERM_DIALOG_VIEW = TermDialog
 export const BANNED_DIALOG_VIEW = BannedDialog
 

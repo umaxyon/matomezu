@@ -187,26 +187,11 @@ func ancestorPIDs(self int, table procTable) []int {
 
 // ancestry は、ancestorPIDs の列と、根まで全部たどれたか（topProcess に着いたら、根に着いたのと同じ）。親がもう居なくて止まったなら、その親の id が gone（でなければ 0）
 func ancestry(self int, table procTable) (pids []int, whole bool, gone int) {
-	child, ok := table(self)
-	if !ok {
-		return nil, false, 0
-	}
-	for range maxAncestry {
-		parent := child.parent
-		if parent <= 1 {
-			return pids, true, 0
-		}
-		p, ok := table(parent)
-		if !ok || p.started > child.started {
-			return pids, false, parent
-		}
-		pids = append(pids, parent)
-		if topProcess(p.name) {
-			return pids, true, 0
-		}
-		child = p
-	}
-	return pids, false, 0
+	end, gone := walkAncestors(self, table, func(pid int, p procInfo) bool {
+		pids = append(pids, pid)
+		return !topProcess(p.name)
+	})
+	return pids, end == walkRoot || end == walkStopped, gone
 }
 
 // outsideRun は、このプロセスが matomezu run の外で動いていると言い切れるか（確かめられなければ偽）

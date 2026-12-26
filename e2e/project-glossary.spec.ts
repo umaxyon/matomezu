@@ -1,5 +1,5 @@
 // プロジェクト用語集: プロジェクトを作ると Off（隠しページ）で生まれ、プロジェクト設定の全般のタブの「プロジェクト用語集を使う」を On にすると（すぐ書く）、
-// 書庫のプロジェクト情報のそのプロジェクトのブックに出る。用語の行は足すボタンと行ごとの ✎ のダイアログで足す・直す・消し、使わない言葉は見出しの右の 1 つの ✎ で一覧をまとめて直す。
+// 書庫のプロジェクト情報のそのプロジェクトのブックに出る。用語の行は足すボタンと行ごとの［直す］ のダイアログで足す・直す・消し、使わない言葉は1 語ずつでもまとめても直せる。
 // 題の行の［エクスポート］で md を落とし、ストーリーの地図の帯の［プロジェクト用語集］で開く。設定で Off にするときは、用語が在れば確かめ（そこからもエクスポートでき）、
 // 用語集を空にして隠す（帯のボタンも消え、On に戻すと空。元に戻すでも戻らない）。ビジターの窓にも見える。
 // AI の用語提案は、題の隣の「確認待ち N →」か、用語提案郵便の［開く］から開くスクリーンで 1 語ずつ採用・修正・断る。ビジターの窓には出ない
@@ -12,6 +12,7 @@ import { openMailboxRow } from "./helpers/mail-row"
 import { noteText, tellStand } from "./helpers/note"
 import { storedBooks, storedRecords } from "./helpers/stored"
 import { addProject, showStoryMap } from "./helpers/taskboard"
+import { switchTool } from "./helpers/tool-picker"
 import { CONTROL_CENTER_URL, controlCenterScreen, placeUrl } from "./helpers/url"
 
 type Project = { id: string; name: string }
@@ -76,7 +77,23 @@ test("設定で On にすると書庫に出て、行と使わない言葉を足�
   await expect(page.getByRole("heading", { name: "ブックの中身" })).toBeVisible()
   await expect(page.getByRole("heading", { name: "分類なし" })).toBeVisible()
 
-  // ✎ で直す・消す
+  await page.getByRole("tab", { name: /^ブックの中身/ }).click()
+  await expect(rows.filter({ hasText: "スクリーン" })).toHaveCount(0)
+  await page.getByRole("button", { name: "＋ 用語を足す" }).click()
+  const add = page.getByRole("dialog", { name: "用語を足す" })
+  await expect(add.getByRole("combobox", { name: "分類" })).toHaveValue("ブックの中身")
+  await add.getByRole("button", { name: "キャンセル" }).click()
+  await page.getByRole("button", { name: "分類名を変える" }).click()
+  const rename = page.getByRole("dialog", { name: "分類名を変える" })
+  await rename.getByLabel("新しい分類名").fill("中身")
+  await rename.getByRole("button", { name: "1語の分類名を変える" }).click()
+  await expect(page.getByRole("tab", { name: /^中身/, selected: true })).toBeVisible()
+  await page.setViewportSize({ width: 768, height: 1024 })
+  await page.getByRole("combobox", { name: "分類" }).selectOption({ index: 1 })
+  await expect(rows.filter({ hasText: "スクリーン" })).toBeVisible()
+  await page.getByRole("combobox", { name: "分類" }).selectOption({ index: 0 })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  // 行のボタンで直す・消す
   await rows.filter({ hasText: "用語提案" }).getByRole("button", { name: "用語を直す" }).click()
   const edit = page.getByRole("dialog", { name: "用語を直す" })
   await edit.getByRole("textbox", { name: "意味" }).fill("直した意味")
@@ -86,8 +103,9 @@ test("設定で On にすると書庫に出て、行と使わない言葉を足�
   await page.getByRole("dialog", { name: "用語を直す" }).getByRole("button", { name: "消す" }).click()
   await expect(rows.filter({ hasText: "スクリーン" })).toHaveCount(0)
 
-  // 使わない言葉は、見出しの右の 1 つの ✎ で一覧をまとめて直す
-  await page.getByRole("button", { name: "使わない言葉を直す" }).click()
+  // 検索で見えていない語もまとめて直せる
+  await page.getByRole("tab", { name: /^使わない言葉/ }).click()
+  await page.getByRole("button", { name: /語をまとめて直す/ }).click()
   const banned = page.getByRole("dialog", { name: "使わない言葉を直す" })
   await banned.getByRole("button", { name: "＋ 語を足す" }).click()
   await banned.getByRole("textbox", { name: "語" }).fill("口")
@@ -96,11 +114,22 @@ test("設定で On にすると書庫に出て、行と使わない言葉を足�
   await banned.getByRole("textbox", { name: "語" }).nth(1).fill("核")
   await banned.getByRole("button", { name: "保存" }).click()
   await expect(banned).toHaveCount(0)
-  await expect(page.getByText("口（フィールド）核")).toBeVisible()
-  await page.getByRole("button", { name: "使わない言葉を直す" }).click()
+  const filter = page.getByRole("searchbox", { name: /代わり/ })
+  await filter.fill("フィールド")
+  await expect(rows.filter({ hasText: "核" })).toHaveCount(0)
+  await rows.filter({ hasText: "口" }).getByRole("button", { name: "語を直す" }).click()
+  const one = page.getByRole("dialog", { name: "語を直す" })
+  await one.getByLabel("代わり").fill("入力フィールド")
+  await one.getByRole("button", { name: "保存" }).click()
+  await expect(rows.filter({ hasText: "口" })).toContainText("入力フィールド")
+  await expect(page.getByRole("button", { name: "全2語をまとめて直す" })).toBeVisible()
+  await page.getByRole("button", { name: /語をまとめて直す/ }).click()
+  await expect(banned.getByRole("textbox", { name: "語" }).nth(1)).toHaveValue("核")
+  await banned.getByRole("textbox", { name: "代わり" }).first().fill("フィールド")
   await banned.getByRole("button", { name: "消す" }).nth(1).click()
+
   await banned.getByRole("button", { name: "保存" }).click()
-  await expect(page.getByText("口（フィールド）", { exact: true })).toBeVisible()
+  await expect(page.getByRole("row").filter({ hasText: "口" })).toContainText("フィールド")
   await expect(page.getByText("核", { exact: true })).toHaveCount(0)
   await page.screenshot({ path: "test-results/project-glossary.png" })
 
@@ -182,22 +211,61 @@ test("用語と使わない言葉のダイアログの書きかけは、窓を�
   await expect(term.getByRole("textbox", { name: "用語" })).toHaveValue("郵便")
   await expect(term.getByRole("textbox", { name: "意味" })).toHaveValue("知らせ 1 通")
   await expect(term.getByRole("combobox", { name: "分類" })).toHaveValue("中身")
-  await term.getByRole("button", { name: "キャンセル" }).click()
+  await term.getByRole("button", { name: "保存" }).click()
+  await expect(term).toHaveCount(0)
+
+  const rename = page.getByRole("dialog", { name: "分類名を変える" })
+  await page.getByRole("tab", { name: /^中身/ }).click()
+  await page.getByRole("button", { name: "分類名を変える" }).click()
+  await rename.getByLabel("新しい分類名").fill("ブックの中身")
+  await page.reload()
+  await page.getByRole("tab", { name: /^中身/ }).click()
+  await page.getByRole("button", { name: "分類名を変える" }).click()
+  await expect(rename.getByLabel("新しい分類名")).toHaveValue("ブックの中身")
+  await rename.getByRole("button", { name: "キャンセル" }).click()
 
   const banned = page.getByRole("dialog", { name: "使わない言葉を直す" })
-  await page.getByRole("button", { name: "使わない言葉を直す" }).click()
+  await page.getByRole("tab", { name: /^使わない言葉/ }).click()
+  await page.getByRole("button", { name: /語をまとめて直す/ }).click()
   await banned.getByRole("button", { name: "＋ 語を足す" }).click()
   await banned.getByRole("textbox", { name: "語" }).fill("口")
   await banned.getByRole("textbox", { name: "代わり" }).fill("フィールド")
   await page.reload()
-  await page.getByRole("button", { name: "使わない言葉を直す" }).click()
+  await page.getByRole("tab", { name: /^使わない言葉/ }).click()
+  await page.getByRole("button", { name: /語をまとめて直す/ }).click()
   await expect(banned.getByRole("textbox", { name: "語" })).toHaveValue("口")
   await expect(banned.getByRole("textbox", { name: "代わり" })).toHaveValue("フィールド")
   await banned.getByRole("button", { name: "保存" }).click()
-  await expect(page.getByText("口（フィールド）", { exact: true })).toBeVisible()
+  await expect(page.getByRole("row").filter({ hasText: "口" })).toContainText("フィールド")
   // 保存した書きかけは残らない
-  await page.getByRole("button", { name: "使わない言葉を直す" }).click()
+  await page.getByRole("button", { name: /語をまとめて直す/ }).click()
   await expect(banned.getByRole("textbox", { name: "語" })).toHaveCount(1)
+  await banned.getByRole("button", { name: "キャンセル" }).click()
+
+  // 1 語だけ足すダイアログ
+  const another = page.getByRole("dialog", { name: "語を足す" })
+  await page.getByRole("button", { name: "＋ 語を足す" }).click()
+  await another.getByLabel("語", { exact: true }).fill("核")
+  await page.reload()
+  await page.getByRole("tab", { name: /^使わない言葉/ }).click()
+  await page.getByRole("button", { name: "＋ 語を足す" }).click()
+  await expect(another.getByLabel("語", { exact: true })).toHaveValue("核")
+  await another.getByRole("button", { name: "キャンセル" }).click()
+
+  // 1 語だけ直すダイアログ
+  const one = page.getByRole("dialog", { name: "語を直す" })
+  const openOne = () =>
+    page.getByRole("row").filter({ hasText: "口" }).getByRole("button", { name: "語を直す" }).click()
+  await openOne()
+  await one.getByLabel("語", { exact: true }).fill("口と口")
+  await one.getByLabel("代わり").fill("入力フィールド")
+  await page.reload()
+  await page.getByRole("tab", { name: /^使わない言葉/ }).click()
+  await openOne()
+  await expect(one.getByLabel("語", { exact: true })).toHaveValue("口と口")
+  await expect(one.getByLabel("代わり")).toHaveValue("入力フィールド")
+  await one.getByRole("button", { name: "保存" }).click()
+  await expect(page.getByRole("row").filter({ hasText: "口と口" })).toContainText("入力フィールド")
 })
 
 // プロジェクト project の用語集を On にし、ワークルーム sub3 の AI が語 items を提案する。その AI として行うときのヘッダを返す
@@ -462,5 +530,36 @@ test("On の用語集は、ビジターの窓の書庫のプロジェクト情�
   // 書く物と用語提案は出さない
   await expect(v.getByRole("button", { name: /確認待ち/ })).toHaveCount(0)
   await expect(v.getByRole("button", { name: "＋ 用語を足す" })).toHaveCount(0)
-  await expect(v.getByRole("button", { name: "使わない言葉を直す" })).toHaveCount(0)
+  await expect(v.getByRole("button", { name: /語をまとめて直す/ })).toHaveCount(0)
+})
+
+test("用語提案の右の詳細の物の無い所を囲んで付けた伝言は、ほかの語を選ぶと消え、元の語に戻ると出る", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const project = await newProject(page)
+  await proposeTerms(page, project, ["甲語", "乙語"].map(added))
+  const info = await openProjectInfo(page)
+  await info.getByRole("button", { name: project.name }).dblclick()
+  await page.getByRole("tab", { name: GLOSSARY_TAB }).click()
+  await page.getByRole("button", { name: "確認待ち 2 →" }).click()
+  const list = page.getByRole("navigation", { name: /確認待ち/ })
+  await list.getByRole("button", { name: "甲語" }).click()
+  const card = page.getByRole("region", { name: "甲語", exact: true })
+  await switchTool(page, "@matomezu/base:bird")
+  // カードの下の空いた所を囲む
+  const box = (await card.boundingBox())!
+  await page.mouse.move(box.x + 60, box.y + box.height + 60)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 100, box.y + box.height + 80, { steps: 4 })
+  await page.mouse.up()
+  await noteText(tellStand(page)).fill("この語のここ")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  await expect(bubble).toContainText("この語のここ")
+  await list.getByRole("button", { name: "乙語" }).click()
+  await expect(bubble).toHaveCount(0)
+  await list.getByRole("button", { name: "甲語" }).click()
+  await expect(bubble).toContainText("この語のここ")
 })

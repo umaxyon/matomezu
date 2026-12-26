@@ -20,6 +20,13 @@ export const FREE_LINE_ICON = (
     <path d="M4 16c3-8 5 4 8-3s5 2 8-4" fill="none" />
   </svg>
 )
+export const CURVE_ICON = (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4 18c4-12 12-12 16 0" fill="none" />
+    <circle cx="4" cy="18" r="1.6" fill="currentColor" stroke="none" />
+    <circle cx="20" cy="18" r="1.6" fill="currentColor" stroke="none" />
+  </svg>
+)
 export const STRAIGHT_LINE_ICON = (
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <path d="M5 19L19 5" />

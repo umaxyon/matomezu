@@ -356,24 +356,39 @@ function namedReadsOf(file: { path: string; text: string }, withTypes = false): 
     })
 }
 const moduleOf = (rel: string) => rel.replace(/\.tsx?$/, "").replace(/\/index$/, "")
+// モジュールごとの、出し直す名前 → [読む先のモジュール, そこでの名前]（export { a as b } from）。名前を辿るたびにファイルを探して読み直すと重いので、1 回だけ作る
+const reexportsByModule = (): Map<string, Map<string, [string, string]>> => {
+  const modules = new Map<string, Map<string, [string, string]>>()
+  for (const f of sources) {
+    const module = moduleOf(f.rel)
+    if (modules.has(module)) continue
+    const names = new Map<string, [string, string]>()
+    for (const m of f.text.matchAll(/^export\s*\{([^}]*)\}\s*from\s*["'](\.[^"']+)["']/gm)) {
+      const from = relative(SRC, resolve(dirname(f.path), m[2]!)).replace(/\/index$/, "")
+      for (const p of m[1]!.split(",").map(n => n.trim().split(/\s+as\s+/))) {
+        const name = (p[1] ?? p[0])!.trim()
+        if (!names.has(name)) names.set(name, [from, p[0]!.trim()])
+      }
+    }
+    modules.set(module, names)
+  }
+  return modules
+}
 // 出し直しをたどって、元のモジュールの名前に戻す
-function originOf(target: string, name: string, seen = new Set<string>()): [string, string] {
+function originOf(
+  reexports: ReturnType<typeof reexportsByModule>,
+  target: string,
+  name: string,
+  seen = new Set<string>(),
+): [string, string] {
   const key = `${target}:${name}`
   if (seen.has(key)) return [target, name]
   seen.add(key)
-  const f = sources.find(s => moduleOf(s.rel) === target)
-  if (!f) return [target, name]
-  for (const m of f.text.matchAll(/^export\s*\{([^}]*)\}\s*from\s*["'](\.[^"']+)["']/gm)) {
-    const hit = m[1]!
-      .split(",")
-      .map(n => n.trim().split(/\s+as\s+/))
-      .find(p => (p[1] ?? p[0])!.trim() === name)
-    if (hit)
-      return originOf(relative(SRC, resolve(dirname(f.path), m[2]!)).replace(/\/index$/, ""), hit[0]!.trim(), seen)
-  }
-  return [target, name]
+  const from = reexports.get(target)?.get(name)
+  return from ? originOf(reexports, from[0], from[1], seen) : [target, name]
 }
 function foundationUnread(): string[] {
+  const reexports = reexportsByModule()
   const read = new Set<string>()
   const byPlugins = new Set<string>()
   for (const f of sources) {
@@ -383,7 +398,7 @@ function foundationUnread(): string[] {
     if (!into) continue
     // 土台が値でも型でも読めば、土台の言葉（NOT_SET を型の typeof で読むなど）
     for (const [t, n] of namedReadsOf(f, into === read)) {
-      const [ot, on] = originOf(t, n)
+      const [ot, on] = originOf(reexports, t, n)
       into.add(`${ot}:${on}`)
     }
   }
@@ -540,18 +555,25 @@ test("Go のヘッダの名前（X-Matomezu-）の文字は、aiwire の外に�
   expect(bad).toEqual([])
 })
 
-// 常駐の入口は、合言葉（auth・ai）か、画面 cookie を持つブラウザだけ（screen。裏窓の役の鍵も通すのは screenForDrawing・drawOnly）。コードで cookie を渡す口（/cookie・/draw）は包まない。画面からの入口を sameOrigin だけで包むと、AI が画面の入口を使える抜け道になる（conventions/architecture.md「常駐の入口とホストどうしのやり取り」）
-test("Go の常駐の入口（server.go の mux.Handle）は、auth・ai・screen・screenForVisitors・screenForDrawing・drawOnly のどれかで包む", () => {
+// 常駐の入口は、合言葉（auth・ai）か、画面 cookie を持つブラウザだけ（screen。裏窓の役の鍵も通すのは screenForDrawing・drawOnly）。コードで cookie を渡す口（/cookie・/draw）は、つないできた OS 利用者を確かめる fromSameOSUser で包む。画面からの入口を sameOrigin だけで包むと、AI が画面の入口を使える抜け道になる（conventions/architecture.md「常駐の入口とホストどうしのやり取り」）
+test("Go の常駐の入口（server.go の mux.Handle）は、auth・ai・screen・screenForVisitors・screenForDrawing・drawOnly のどれかで包み、コードで cookie を渡す口は fromSameOSUser で包む", () => {
   const text = readFileSync(join(ROOT, "internal/server/server.go"), "utf8")
   const routes = [...text.matchAll(/mux\.Handle\("([^"]*)",\s*(.*)$/gm)].map(m => ({
     path: m[1]!,
     handler: m[2]!,
   }))
   expect(routes.length).toBeGreaterThan(10)
-  const open = new Set(["GET /cookie", "GET /draw", "/api/", "/"])
+  const open = new Set(["/api/", "/"])
+  const giving = new Set(["GET /cookie", "GET /draw"])
   const bad = routes
     .filter(
-      r => !open.has(r.path) && !/^o\.(auth|ai|screen|screenForVisitors|screenForDrawing|drawOnly)\(/.test(r.handler),
+      r =>
+        !open.has(r.path) &&
+        !(
+          giving.has(r.path)
+            ? /^o\.fromSameOSUser\(/
+            : /^o\.(auth|ai|screen|screenForVisitors|screenForDrawing|drawOnly)\(/
+        ).test(r.handler),
     )
     .map(r => r.path)
   expect(bad).toEqual([])

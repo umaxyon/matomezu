@@ -176,7 +176,7 @@ const PROMPT_ARGS = zod.strictObject({ prompt: zod.string() })
 
 // プロンプト（AI への指示）を書くのは利用者だけなので、ほかの直しと分けた、利用者だけのアクションにする（AI は利用者に頼める）
 export const STORY_PROMPT = kit.defineAction({
-  id: "story-prompt",
+  id: "story-prompt-write",
   title: "write story prompt",
   aiDescription: "Write the prompt of the story named by on.record (only the user).",
   target: STORY.id,

@@ -211,6 +211,7 @@ import {
   MAILBOX_OPEN,
   MAILBOX_PICK_MOVE,
   type MAILBOX_PICKED,
+  type MAILBOX_REVEAL,
   MAILBOX_SCREEN,
   MAILBOX_SCREEN_CLOSE,
   MAILBOX_SCREEN_EXPAND,
@@ -631,6 +632,15 @@ export {
 export { createBookIn } from "./book-new"
 export type { PageContext, SettingReader } from "./book-settings"
 export { NO_HOLDER, pageContext, settingValue } from "./book-settings"
+export {
+  type CalloutKind,
+  type Callouts,
+  CalloutsSchema,
+  calloutsInput,
+  MAX_CALLOUT_TEXT_LENGTH,
+  MAX_CALLOUT_TITLE_LENGTH,
+  MAX_CALLOUTS,
+} from "./callouts"
 // 貼り付けのコマンドが写しを読む所（ほかのプラグインの貼り付けのコマンドも使う）
 export { pasteFromClipboard, windowClipIn } from "./clip-paste"
 // 作例の形（ページのタイプのプラグインが、定義の examples に書く）
@@ -980,6 +990,7 @@ export {
 } from "./search"
 export { NO_SERVICE_ICON, SERVICE_ICON, type ServiceIcon, type ServiceIconGroup, serviceIconOf } from "./service-icon"
 export { NO_AVATAR } from "./settings"
+export { MAX_SNIPPET_LENGTH, MAX_SNIPPETS, type Snippets, SnippetsSchema, snippetsInput } from "./snippets"
 export { BINDER_BACKGROUND_LAID, binderBackgroundLaidOf } from "./stage"
 export {
   type BranchFacts,
@@ -2015,6 +2026,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:places-on-release": typeof PLACES_ON_RELEASE
     "@matomezu/base:mail-bird-visit": typeof MAIL_BIRD_VISIT
     "@matomezu/base:mailbox-picked": typeof MAILBOX_PICKED
+    "@matomezu/base:mailbox-reveal": typeof MAILBOX_REVEAL
     "@matomezu/base:mailbox-tab": typeof MAILBOX_TAB
     "@matomezu/base:pressed-anchor": typeof PRESSED_ANCHOR
     "@matomezu/base:held-picker": typeof HELD_PICKER

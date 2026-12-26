@@ -536,7 +536,7 @@ func TestWorkChangeIsMarkedWhenTheUserChangesIt(t *testing.T) {
 	add := func(name, to string) string {
 		return `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"` + project + `","name":"` + name + `","lane":"Doing","assignees":["` + to + `"]}}`
 	}
-	save := `{"action":"@matomezu/workflow:save","args":{"project":"` + project + `","change":{"kind":"git","git":"pr"}},"client":"c1"}`
+	save := `{"action":"@matomezu/workflow:workflow-save","args":{"project":"` + project + `","change":{"kind":"git","git":"pr"}},"client":"c1"}`
 	if code, got := postPerform(t, s.URL, save); code != 200 || !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("save workflow = %d %s", code, got)
 	}
@@ -585,7 +585,7 @@ func TestWaitNudgeIsSentOnceAndAnswered(t *testing.T) {
 	noticeOf(t, s.URL, a)
 	var project string
 	project = projectOf(t, s.URL)
-	if code, got := postPerform(t, s.URL, `{"action":"@matomezu/workflow:save","args":{"project":"`+project+`","change":{"kind":"git","git":"none"}}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+	if code, got := postPerform(t, s.URL, `{"action":"@matomezu/workflow:workflow-save","args":{"project":"`+project+`","change":{"kind":"git","git":"none"}}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("workflow save = %d %s", code, got)
 	}
 	if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"鳥","lane":"Doing","assignees":["ひよこ"]}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
@@ -655,7 +655,7 @@ func TestStallIsMarkedButNotToldWhenGoOnNudgeIsOff(t *testing.T) {
 	noticeOf(t, s.URL, a)
 	project := projectOf(t, s.URL)
 	for _, body := range []string{
-		`{"action":"@matomezu/workflow:save","args":{"project":"` + project + `","change":{"kind":"guard","guard":"goOnNudge","on":false}}}`,
+		`{"action":"@matomezu/workflow:workflow-save","args":{"project":"` + project + `","change":{"kind":"guard","guard":"goOnNudge","on":false}}}`,
 		`{"action":"@matomezu/taskboard:ticket-add","args":{"project":"` + project + `","name":"鳥","lane":"Doing","assignees":["ひよこ"]}}`,
 	} {
 		if code, got := postPerform(t, s.URL, body); code != 200 || !strings.Contains(got, `"ok":true`) {
@@ -690,7 +690,7 @@ func TestMergeNudgeComesWhenGoOnNudgeIsOff(t *testing.T) {
 		}
 	}
 	guard := func(name string, on bool) {
-		perform(`{"action":"@matomezu/workflow:save","args":{"project":"` + project + `","change":{"kind":"guard","guard":"` + name + `","on":` + map[bool]string{true: "true", false: "false"}[on] + `}}}`)
+		perform(`{"action":"@matomezu/workflow:workflow-save","args":{"project":"` + project + `","change":{"kind":"guard","guard":"` + name + `","on":` + map[bool]string{true: "true", false: "false"}[on] + `}}}`)
 	}
 	guard("goOnNudge", false)
 	perform(`{"action":"@matomezu/taskboard:ticket-add","args":{"project":"` + project + `","name":"鳥","lane":"Doing","assignees":["ひよこ"],"makeCurrent":true}}`)

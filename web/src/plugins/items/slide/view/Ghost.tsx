@@ -1,37 +1,66 @@
-// 描画シェイプのレイヤーの、なぞっている途中の見え方（ゴースト）: 文字枠は点線の四角、直線は線、自由な線はなぞった跡、矢印は引いた向き、ほかは置いたときと同じ見た目
+// The ghost while placing a slide item: a text frame is a dashed rectangle, a straight line is a line, a free line is the traced path, a curve is the path so far, an arrow follows the drag, and other items look as they will when placed
 import type { ItemId, Point } from "../../../../plugin-api"
 import { useCoreCatalog } from "../../../../plugin-api/ui"
-import {
-  lineRuleOf,
-  NOT_LINE,
-  NOT_PLACED_ALONG,
-  NOT_TEXT_ITEM,
-  placedAlong,
-  textItemRuleOf,
-  writesText,
-} from "../item-rules"
+import { curveJoinOf, type PenPoint, paperPath } from "../curve"
+import { lineRuleOf, NOT_LINE, NOT_PLACED_ALONG, NOT_TEXT_ITEM, textItemRuleOf, writesText } from "../item-rules"
+import { drawnAlong } from "../layer"
+import { CURVE } from "../slide"
 import { useSlideItemView } from "./item-view"
-import styles from "./SlideLayer.module.css"
 
-export function Ghost({ ghost, zoom }: { ghost: { item: ItemId; points: readonly Point[] }; zoom: number }) {
+const PAPER_GHOST = {
+  position: "absolute",
+  left: 0,
+  top: 0,
+  width: 1,
+  height: 1,
+  overflow: "visible",
+  pointerEvents: "none",
+} as const
+
+export function Ghost({
+  ghost,
+  zoom,
+}: {
+  ghost: {
+    item: ItemId
+    points: readonly Point[]
+    pen?: readonly PenPoint[]
+    join?: "open" | "closed"
+    hover?: Point | null
+  }
+  zoom: number
+}) {
   const { item, points } = ghost
   const { View, tokens } = useSlideItemView(item)
   const catalog = useCoreCatalog()
   const a = points[0]
   const b = points.at(-1)
-  if (!a || !b || points.length < 2) return null
   const stroke = { stroke: "var(--skin-accent)", strokeWidth: 2 / zoom, fill: "none", strokeDasharray: `${6 / zoom}` }
+  if (item === CURVE.id) {
+    const pen = ghost.pen ?? []
+    const d = paperPath(pen, ghost.join ?? curveJoinOf({}), ghost.hover ?? null)
+    if (!d) return null
+    return (
+      <svg aria-hidden="true" data-ghost style={PAPER_GHOST}>
+        <path d={d} {...stroke} />
+        {pen.map((p, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: pen points have no id, and the index is the point's name while drawing
+          <circle key={i} cx={p.at.x} cy={p.at.y} r={4 / zoom} fill="var(--skin-accent)" />
+        ))}
+      </svg>
+    )
+  }
+  if (!a || !b || points.length < 2) return null
   const line = lineRuleOf(catalog, item)
   if (line !== NOT_LINE) {
     const at = line.drawn === "free" ? points : [a, b]
     return (
-      <svg className={styles.ghost} aria-hidden="true" data-ghost>
+      <svg aria-hidden="true" data-ghost style={PAPER_GHOST}>
         <polyline points={at.map(p => `${p.x},${p.y}`).join(" ")} {...stroke} />
       </svg>
     )
   }
-  // 根元から先へ引いて置くアイテム（矢印）は、置いたときと同じく引いた向きに回して描く
-  const along = placedAlong(catalog, item, a, b, true, 0)
+  const along = drawnAlong(catalog, item, a, b, zoom).along
   if (along !== NOT_PLACED_ALONG && View) {
     const { rect } = along
     return (
@@ -54,11 +83,9 @@ export function Ghost({ ghost, zoom }: { ghost: { item: ItemId; points: readonly
   }
   const x = Math.min(a.x, b.x)
   const y = Math.min(a.y, b.y)
-  // 箱の無い文字枠は、空の字では何も描かないので点線の四角
   const text = textItemRuleOf(catalog, item)
   const unseen = text !== NOT_TEXT_ITEM && text.look({ text: "" }).box === undefined
   if (!unseen && View) {
-    // その種類のビュー（項目は既定のまま。字を書くアイテムは空の字）。線の色はプラグインのテーマキーなので、その範囲 tokens の中に描く
     return (
       <div style={{ position: "absolute", left: x, top: y, pointerEvents: "none", ...tokens }} data-ghost>
         <View
@@ -73,7 +100,7 @@ export function Ghost({ ghost, zoom }: { ghost: { item: ItemId; points: readonly
     )
   }
   return (
-    <svg className={styles.ghost} aria-hidden="true" data-ghost>
+    <svg aria-hidden="true" data-ghost style={PAPER_GHOST}>
       <rect x={x} y={y} width={Math.abs(a.x - b.x)} height={Math.abs(a.y - b.y)} {...stroke} />
     </svg>
   )

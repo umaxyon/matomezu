@@ -4,11 +4,11 @@
 // 棒は向き、棒と円は並べ方（表の順・多い順・少ない順）と、値が 2 つ以上なら並べる値も選ぶ。
 // 数字のカードは CardFields、表はセルのビジュアル（CellVisualFields）を選ぶ
 import { useMessages } from "../../../../plugin-api/ui"
-import { controlClass, Field } from "../../../base/ui"
+import { controlClass, Field, useScreenRegionRef } from "../../../base/ui"
 import styles from "../dataset/DataDialog.module.css"
 import type { Draft } from "../dataset/draft"
 import { kit } from "../kit"
-import { type AxesDraft, chooseChart, togglePicked, toggleValue, withView } from "./axes-draft"
+import { type AxesDraft, canSort, canSortBy, chooseChart, togglePicked, toggleValue, withView } from "./axes-draft"
 import { CardFields } from "./CardFields"
 import { CellVisualFields } from "./CellVisualFields"
 import { CHART_VIEW_TITLES, CHART_VIEWS, type ChartViewKind, defaultChart, mixesCharts } from "./chart"
@@ -28,6 +28,7 @@ export function AxesFields({
   onChange: (a: AxesDraft) => void
 }) {
   const t = useMessages(kit)
+  const pickedRegion = useScreenRegionRef(kit.name("chart-picked-rows"))
   const view = axes.view
   const columns = draft.columns.map((c, i) => ({ ...c, i }))
   const numbers = columns.filter(c => c.type === "number")
@@ -155,7 +156,7 @@ export function AxesFields({
               )}
             </Field>
           )}
-          {(view === "bar" || view === "pie") && (
+          {canSort(axes) && (
             <Field label={t("Order")}>
               {id => (
                 <select
@@ -203,7 +204,7 @@ export function AxesFields({
                 )}
               </Field>
               {axes.skip === "picked" && (
-                <fieldset className={styles.picked}>
+                <fieldset ref={pickedRegion} className={styles.picked}>
                   <legend>{t("Picked rows")}</legend>
                   {draft.rows.map((r, row) => (
                     <label key={r.id ?? row}>
@@ -219,7 +220,7 @@ export function AxesFields({
               )}
             </>
           )}
-          {view === "bar" && axes.sort !== "none" && axes.values.length > 1 && (
+          {canSortBy(axes) && (
             <Field label={t("Order by")}>
               {id => (
                 <select

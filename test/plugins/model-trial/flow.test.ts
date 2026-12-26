@@ -12,6 +12,12 @@ import { markOf, refusalsOf, scoreOf, verdictOf } from "../../../web/src/plugins
 import { TRIAL_ITEMS } from "../../../web/src/plugins/model-trial/items"
 import { type NextMove, nextMove, openSheetsOf, type TrialSight } from "../../../web/src/plugins/model-trial/next-move"
 import {
+  RESULT,
+  type TrialResult,
+  WORKFLOW_RESULT,
+  type WorkflowResult,
+} from "../../../web/src/plugins/model-trial/results"
+import {
   answerSteps,
   cleanupSteps,
   moveSteps,
@@ -22,15 +28,7 @@ import {
   workflowAnswerSteps,
 } from "../../../web/src/plugins/model-trial/steps"
 import { logMarkOf } from "../../../web/src/plugins/model-trial/tasks"
-import {
-  RESULT,
-  TICKET,
-  TRIAL,
-  type Trial,
-  type TrialResult,
-  WORKFLOW_RESULT,
-  type WorkflowResult,
-} from "../../../web/src/plugins/model-trial/trial"
+import { TICKET, TRIAL, type Trial } from "../../../web/src/plugins/model-trial/trial"
 import {
   type Condition,
   conditionResultOf,
@@ -146,7 +144,7 @@ function trialWorld(tried?: { changes?: readonly object[]; conditions?: Conditio
     const [{ project } = {}] = must(USER, [{ action: "@matomezu/taskboard:project-add", args: { name: "本物" } }])
     if (!project) throw new Error("no project")
     for (const change of tried.changes ?? [])
-      must(USER, [{ action: "@matomezu/workflow:save", args: { project, change } }])
+      must(USER, [{ action: "@matomezu/workflow:workflow-save", args: { project, change } }])
     workflow = { project, ...triedIn(table(WORKFLOW)[project]), conditions: tried.conditions ?? [] }
   }
   const start = { participant, model: "haiku", ...(workflow ? { workflow } : {}) }
@@ -599,7 +597,9 @@ test("1 度も呼び出しも返答も無い AI は、結果を残さない。�
   const { result } = workflowRunOf(x)
   const now = () => triedIn(x.table(WORKFLOW)[result.project]).text
   expect(now()).toBe(result.text)
-  x.must(USER, [{ action: "@matomezu/workflow:save", args: { project: result.project, change: sceneOff("refresh") } }])
+  x.must(USER, [
+    { action: "@matomezu/workflow:workflow-save", args: { project: result.project, change: sceneOff("refresh") } },
+  ])
   expect(now()).not.toBe(result.text)
 })
 

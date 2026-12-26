@@ -9,6 +9,7 @@ import type { Records } from "../../../web/src/core/records"
 import { NO_RECORD, withCounters, withRecords } from "../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { workroomActivityOf, workroomWorkIn, workroomWorkOf } from "../../../web/src/plugins/base/participant/activity"
+import { joinedBriefingIn } from "../../../web/src/plugins/base/participant/joined-briefing"
 import { myWorkdeskIn } from "../../../web/src/plugins/base/participant/my-workdesk"
 import { handoffDueIn } from "../../../web/src/plugins/base/participant/refresh-request"
 import { workTitleIn } from "../../../web/src/plugins/base/participant/work-title"
@@ -885,4 +886,72 @@ test("待機指定: 担当でない・今の作業が既にそのチケット・
   // 担当から外れたら消える
   user("ticket-update", { assignees: [a] }, { record: t2 })
   expect(current(b)?.waitTickets).toBeUndefined()
+})
+
+test("ticket-switch は本人・管理者・利用者だけ。両方の担当とレーン、再指定時の待機を保つ", () => {
+  const { act, user, room, doing, add, work, ticketRecord, world } = board()
+  const a = room("担当"),
+    b = room("管理者"),
+    c = room("ほか")
+  user("@matomezu/base:admin-set", { workroom: b })
+  const first = add({ lane: doing, assignees: [a] })
+  const next = add({ lane: doing, assignees: [a, c], waitingAssignees: [a] })
+  const before = [ticketRecord(first), ticketRecord(next)]
+  expect(act(ai(c), "ticket-switch", { workroom: a }, { record: next }).ok).toBe(false)
+  expect(work(a)).toBe(first)
+  expect(act(ai(a), "ticket-switch", {}, { record: next })).toMatchObject({
+    ok: true,
+    result: { previous: first, workroom: a, lane: doing },
+  })
+  expect(act(ai(a), "ticket-switch", {}, { record: next }).ok).toBe(true)
+  expect(world().records[CURRENT_WORK.id]?.[a]).toMatchObject({ ticket: next, afterSwitch: "wait" })
+  expect(act(ai(b), "ticket-switch", { workroom: "担当" }, { record: first }).ok).toBe(true)
+  expect(work(a)).toBe(first)
+  expect(user("ticket-switch", { workroom: a }, { record: next }).ok).toBe(true)
+  expect(work(a)).toBe(next)
+  expect(work(c)).toBe(next)
+  expect([ticketRecord(first), ticketRecord(next)]).toEqual(before)
+})
+
+test("ticket-switch は担当外・未分類・完了を断り、複数候補なら自動で選ばない", () => {
+  const { act, user, room, doing, add, work } = board()
+  const a = room("担当")
+  const first = add({ lane: doing, assignees: [a] })
+  const second = add({ lane: doing, assignees: [a] })
+  const third = add({ lane: doing, assignees: [a] })
+  const change = (record: string) => act(ai(a), "ticket-switch", {}, { record })
+  expect(change(add({ lane: doing })).ok).toBe(false)
+  expect(user("ticket-update", { lane: "unsorted" }, { record: third }).ok).toBe(true)
+  expect(change(third).ok).toBe(false)
+  user("ticket-update", { lane: doing }, { record: third })
+  expect(work(a)).toBe(first)
+  expect(user("ticket-complete", {}, { record: first }).ok).toBe(true)
+  expect(work(a)).toBe("none")
+  expect(change(first).ok).toBe(false)
+  expect(change(second).ok).toBe(true)
+  expect(work(a)).toBe(second)
+})
+
+test("参加と作業の切り替えの文に、次の担当チケットの質問を出す前の操作を含める", () => {
+  const { room, doing, add, world } = board()
+  const a = room("担当")
+  const brief = (part: "all" | "work") =>
+    joinedBriefingIn(
+      CORE_CATALOG,
+      {
+        source: sourceOf(world().records),
+        folders: {},
+        bookOf: () => undefined,
+        setting: () => undefined,
+        now: new Date(0),
+      },
+      a,
+      false,
+      undefined,
+      part,
+    )
+  expect(brief("work")).not.toContain("ticket-switch")
+  add({ lane: doing, assignees: [a] })
+  expect(brief("all")).toContain("@matomezu/taskboard:ticket-switch")
+  expect(brief("work")).toContain("@matomezu/taskboard:ticket-switch")
 })

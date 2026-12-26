@@ -2,7 +2,7 @@
 .bookmarks {
   position: fixed;
   top: 0;
-  right: 72px;
+  right: var(--bookmark-right, 72px);
   z-index: 25;
   display: flex;
   gap: 6px;

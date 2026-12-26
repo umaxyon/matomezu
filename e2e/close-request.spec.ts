@@ -21,7 +21,7 @@ test("参加者リストの行の封筒の吹き出しで［閉じてOK］を押
   const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
   const doing = project.lanes.find(l => l.id === project.workingLane)!.id
   // Git を使わないプロジェクトでは、確認のボタンが［閉じてOK］になる
-  const saved = await userPerform(page, "@matomezu/workflow:save", {
+  const saved = await userPerform(page, "@matomezu/workflow:workflow-save", {
     project: project.id,
     change: { kind: "git", git: "none" },
   })
@@ -82,7 +82,10 @@ test("クローズリクエスト郵便の行き先はそのチケットで、�
   if ((await storedRecords<Project>(page.request, "@matomezu/taskboard:project")).length === 0) await addProject(page)
   const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
   const doing = project.lanes.find(l => l.id === project.workingLane)!.id
-  await userPerform(page, "@matomezu/workflow:save", { project: project.id, change: { kind: "git", git: "none" } })
+  await userPerform(page, "@matomezu/workflow:workflow-save", {
+    project: project.id,
+    change: { kind: "git", git: "none" },
+  })
   const { room, headers } = await joinParticipant(page, "ゆき", {
     bird: "@matomezu/base:bird-kind-inko",
     ids: ["room-ゆき"],
@@ -132,13 +135,13 @@ async function askedWithReport(
   await page.goto(CONTROL_CENTER_URL)
   if ((await storedRecords<Project>(page.request, "@matomezu/taskboard:project")).length === 0) await addProject(page)
   const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
-  const saved = await userPerform(page, "@matomezu/workflow:save", {
+  const saved = await userPerform(page, "@matomezu/workflow:workflow-save", {
     project: project.id,
     change: { kind: "git", git: "merge" },
   })
   expect(saved.ok, JSON.stringify(saved)).toBe(true)
   {
-    const changed = await userPerform(page, "@matomezu/workflow:save", {
+    const changed = await userPerform(page, "@matomezu/workflow:workflow-save", {
       project: project.id,
       change: { kind: "scene", scene: "review", review, on: true, text: null },
     })
@@ -289,7 +292,7 @@ test("Git なしで確認を受けないときは、完了郵便が結果を1通
     { kind: "git", git: "none" },
     { kind: "scene", scene: "review", review: "never", on: false, text: null },
   ]) {
-    const saved = await userPerform(page, "@matomezu/workflow:save", { project: project.id, change })
+    const saved = await userPerform(page, "@matomezu/workflow:workflow-save", { project: project.id, change })
     expect(saved.ok, JSON.stringify(saved)).toBe(true)
   }
   const { room, headers } = await joinParticipant(page, "まとめ", {

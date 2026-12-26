@@ -82,7 +82,7 @@ type wakeItem struct {
 	// handoff は、会話を空にする頼み（wakeHandoff）の前の作業（refresh.go）
 	handoff engine.WorkKey
 
-	// ifReplaced は、渡す前に後の 1 通が代わったら、その本文の前に置く文と、書いたプラグイン（代わる物でなければ空）。
+	// ifReplaced は、渡す前に後の 1 通が代わったら、その前の別の行に置く文と、書いたプラグイン（代わる物でなければ空）。
 	// superseded は、渡している途中に後の 1 通が代わった（渡せずに戻ったら捨てる。message_host.go の replaceHostHeld）
 	ifReplaced ifReplaced
 	superseded bool
@@ -247,11 +247,11 @@ func (o Options) aiWatchRefreshAck(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &ack) {
 		return
 	}
-	if ack.Result != aiwire.WakeFailed {
-		http.Error(w, "result is failed", http.StatusBadRequest)
+	if ack.Result != aiwire.WakeFailed && ack.Result != aiwire.RefreshShortened {
+		http.Error(w, "result is failed or shortened", http.StatusBadRequest)
 		return
 	}
-	if err := o.Hub.AckWatchRefresh(ack.Session, ack.Mode); err != nil {
+	if err := o.Hub.AckWatchRefresh(ack.Session, ack.Mode, ack.Result); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}

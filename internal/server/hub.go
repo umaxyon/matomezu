@@ -159,6 +159,7 @@ type Hub struct {
 	clients                map[string]*client                    // 窓（window.go）
 	conns                  map[string]*conn                      // 画面とのつながりの全部（窓のつながりも）。知らせと中身を持つ物はこちらで見る
 	visitorAssets          map[string]bool                       // ビジターに見せてよいと分かったアセットの id（visitor.go。見せない物を決め直すか、隠しページかが変わると忘れる）
+	visitorAssetsChanges   int64                                 // visitorAssets を最後に数えたときの、置き場所に書いた行の数（store.Changes。visitor.go）
 	visitorHanded          map[string]bool                       // ビジターの窓に渡したページとフォルダの行の id（visitor.go。見せない所へ移るか消えたときだけ、消した知らせを送る。窓ごとでなく、ビジターの窓が 1 つも無くなると捨てる）
 	visitorHidden          map[string]bool                       // ビジターの窓に見せない書庫の id（visitor.go。一番上のフォルダの行かプラグインが変わると決め直す。決められなければ nil）
 	visitorAnnotationKinds map[string]bool                       // ビジターの窓に見せるアノテーションの種類の id（visitor.go。同じ）
@@ -176,6 +177,7 @@ type Hub struct {
 	wakeShown              map[string]string                     // 参加者の id → 窓に知らせた、起こす知らせの通り道の様子（none は持たない。watch_lines.go の wakeStateLocked）
 	refreshShown           map[string][]string                   // 参加者の id → 窓に知らせた、リフレッシュリクエストのやり方（watch_lines.go の refreshModesLocked）
 	refreshReady           map[string]bool                       // 参加者の id → ターンが正常終了し、watch 側へリフレッシュリクエストを流してよい状態（メモリだけ。refresh.go）
+	compacting             map[string]*wakeLine                  // 参加者の id → 会話のコンパクトの頼みを流した watch の通り道（メモリだけ。refresh.go）
 	wakeLostAt             map[string]time.Time                  // 参加者の id → つながっていた通り道が切れた時点（つながるか、呼ばれたら消す。watch.go）
 	watchToldAt            map[string]time.Time                  // 参加者の id → 通り道が無いので watch を動かすよう、AI に最後に伝えた時点（つながるか、会話が移ったら消す。watch_due.go）
 	startedAt              time.Time                             // 常駐が起動した時点

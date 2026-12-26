@@ -12,7 +12,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -29,7 +28,8 @@ const fetchTimeout = 2 * time.Minute
 
 // fetched は、取ってきた入れる元: 開発者プロジェクトのフォルダ dir、消す作業用のフォルダ temp（常駐のマシンのフォルダを読んだ物は空）、インストール元
 type fetched struct {
-	dir, temp string
+	dir, temp string // 写したか広げた開発者プロジェクトのフォルダと、それを包む作業用のフォルダ
+	from      string // 写す前のフォルダ（このマシンのフォルダから写した物だけ。入れるまでに変わったかを見る）
 	origin    plugin.Origin
 	npm       *npmreg.Package // npm から取った物（package.json と比べる）
 }
@@ -63,10 +63,10 @@ func (h *Hub) fetchPath(p string) (*fetched, error) {
 	origin := plugin.Origin{Kind: plugin.OriginPath, Path: at}
 	switch {
 	case st.IsDir():
-		return &fetched{dir: at, origin: origin}, nil
+		return h.takeFolder(at, origin)
 	case filepath.Base(at) == "matomezu.json":
 		origin.Path = filepath.Dir(at)
-		return &fetched{dir: filepath.Dir(at), origin: origin}, nil
+		return h.takeFolder(origin.Path, origin)
 	case isPacked(at):
 		if st.Size() > maxStagedZip {
 			return nil, fmt.Errorf("%s is larger than %d bytes", at, maxStagedZip)
@@ -86,16 +86,35 @@ func isPacked(p string) bool {
 	return strings.HasSuffix(n, ".zip") || strings.HasSuffix(n, ".tgz") || strings.HasSuffix(n, ".tar.gz")
 }
 
-// unpack は、zip か tgz の body を作業用のフォルダに広げる（中身の頭で見分ける）
-func (h *Hub) unpack(body []byte, origin plugin.Origin) (*fetched, error) {
+// stageTemp は、入れる元を置く作業用のフォルダを作る
+func (h *Hub) stageTemp() (string, error) {
 	root, err := h.installRoot()
+	if err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		return "", err
+	}
+	return os.MkdirTemp(root, stagePrefix)
+}
+
+// takeFolder は、このマシンの開発者プロジェクトのフォルダ from を作業用のフォルダに写す（読むのも入れるのも、写した物から）
+func (h *Hub) takeFolder(from string, origin plugin.Origin) (*fetched, error) {
+	temp, err := h.stageTemp()
 	if err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(root, 0o755); err != nil {
+	dir := filepath.Join(temp, "project")
+	if err := plugin.CopyCheckedProject(from, dir); err != nil {
+		_ = os.RemoveAll(temp)
 		return nil, err
 	}
-	temp, err := os.MkdirTemp(root, stagePrefix)
+	return &fetched{dir: dir, temp: temp, from: from, origin: origin}, nil
+}
+
+// unpack は、zip か tgz の body を作業用のフォルダに広げる（中身の頭で見分ける）
+func (h *Hub) unpack(body []byte, origin plugin.Origin) (*fetched, error) {
+	temp, err := h.stageTemp()
 	if err != nil {
 		return nil, err
 	}
@@ -167,7 +186,7 @@ func checkNpm(f *fetched, m plugin.Manifest) error {
 func checkURL(raw string) (*url.URL, error) {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" {
-		return nil, fmt.Errorf("%q is not a URL", raw)
+		return nil, errors.New("the URL could not be read")
 	}
 	if u.User != nil {
 		return nil, errors.New("the URL must not have a user name or a password in it")
@@ -175,21 +194,26 @@ func checkURL(raw string) (*url.URL, error) {
 	switch u.Scheme {
 	case "https":
 	case "http":
-		if !isLoopback(u.Hostname()) {
+		if !npmreg.Loopback(u.Hostname()) {
 			return nil, errors.New("only https URLs can be installed from (http only on localhost)")
 		}
 	default:
-		return nil, fmt.Errorf("%q is not an http or https URL", raw)
+		return nil, errors.New("it is not an http or https URL")
 	}
 	return u, nil
 }
 
-func isLoopback(host string) bool {
-	if strings.EqualFold(host, "localhost") {
-		return true
+// sourceShown は、ログに出してよい形のインストール元: 種類と、場所か、利用者名とクエリを除いた URL
+func sourceShown(src plugin.Source) string {
+	switch src.Kind {
+	case plugin.OriginPath:
+		return string(src.Kind) + " " + src.Path
+	case plugin.OriginURL:
+		if u, err := url.Parse(src.URL); err == nil {
+			return string(src.Kind) + " " + npmreg.ShownURL(u)
+		}
 	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
+	return string(src.Kind)
 }
 
 // fetchURL は、URL の zip か tgz を取る（https から http へ移るリダイレクトは断る）
@@ -207,24 +231,20 @@ func (h *Hub) fetchURL(raw string) (*fetched, error) {
 	client := npmreg.Client(http.DefaultClient)
 	base := client.CheckRedirect
 	client.CheckRedirect = func(r *http.Request, via []*http.Request) error {
-		if r.URL.Scheme == "http" && !isLoopback(r.URL.Hostname()) {
+		if r.URL.Scheme == "http" && !npmreg.Loopback(r.URL.Hostname()) {
 			return errors.New("refused a redirect to http")
 		}
 		return base(r, via)
 	}
 	// 残す・出す URL は、クエリと # のあとを除いた物（署名付きの URL の鍵を、インストール元の記録と画面に出さない）
-	shown := *u
-	shown.RawQuery, shown.ForceQuery, shown.Fragment, shown.RawFragment = "", false, "", ""
+	shown := npmreg.ShownURL(u)
 	res, err := client.Do(req)
 	if err != nil {
-		if ue, ok := errors.AsType[*url.Error](err); ok { // url.Error の文は、クエリの付いた URL を出す
-			ue.URL = shown.String()
-		}
-		return nil, err
+		return nil, npmreg.CleanError(err)
 	}
 	defer res.Body.Close()
 	if res.StatusCode == http.StatusNotFound {
-		return nil, fmt.Errorf("%w: %s", errSourceNotFound, shown.String())
+		return nil, fmt.Errorf("%w: %s", errSourceNotFound, shown)
 	}
 	if res.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("%s answered %s", u.Host, res.Status)
@@ -236,5 +256,5 @@ func (h *Hub) fetchURL(raw string) (*fetched, error) {
 	if len(body) > maxStagedZip {
 		return nil, fmt.Errorf("it is larger than %d bytes", maxStagedZip)
 	}
-	return h.unpack(body, plugin.Origin{Kind: plugin.OriginURL, URL: shown.String()})
+	return h.unpack(body, plugin.Origin{Kind: plugin.OriginURL, URL: shown})
 }

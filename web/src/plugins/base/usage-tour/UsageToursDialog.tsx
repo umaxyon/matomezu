@@ -1,5 +1,6 @@
 // ヘルプセンター: 先頭にほかのプラグインがスロット usage-tour-rows に置いた行、その下に、並びの番号の順に、使い方のツアーの題とスポットの数と［始める］を並べる。
 // ［始める］はダイアログを閉じて、その場でツアーを始める（案内する画面は、スポットが窓に出す）
+import type { ReactNode } from "react"
 import { useMessages } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
 import { Slot } from "../../../ui/Slot"
@@ -9,6 +10,7 @@ import { useBirdSheet } from "../birds/use-bird-sheet"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { useScreenRegionRef } from "../stand/anchor-context"
 import { useMakesTourData, useStartTourValue } from "./start"
 import { UsageTourRow } from "./UsageTourRow"
 import styles from "./UsageTours.module.css"
@@ -47,7 +49,7 @@ export function UsageToursDialog({ onClose }: DialogProps) {
         <span>{t("Usage tours")}</span>
         <GuideBird bird="fukurou" />
       </h2>
-      <ul className={styles.list}>
+      <TourList>
         <Slot name={USAGE_TOUR_ROWS} props={{}} />
         {tours.map(tour => (
           <UsageTourRow
@@ -63,8 +65,17 @@ export function UsageToursDialog({ onClose }: DialogProps) {
             <ActionButton onClick={() => start(tour.id)}>{t("Start the tour")}</ActionButton>
           </UsageTourRow>
         ))}
-      </ul>
+      </TourList>
       {tours.length === 0 && <p>{t("No usage tours")}</p>}
     </Dialog>
+  )
+}
+
+// 使い方のツアーの並び（スクロールする画面区画。画面区画は、ダイアログの中で描く部品だけが名乗れる）
+function TourList({ children }: { children: ReactNode }) {
+  return (
+    <ul ref={useScreenRegionRef(kit.name("usage-tours"))} className={styles.list}>
+      {children}
+    </ul>
   )
 }

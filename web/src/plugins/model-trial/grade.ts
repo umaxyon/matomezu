@@ -20,6 +20,17 @@ export function markOf(run: Pick<TrialRun, "progress" | "refusals">, item: Trial
   return step.nudgedAt !== undefined || (run.refusals[item]?.length ?? 0) > 0 ? "stumbled" : "passed"
 }
 
+// 試験中の印: 判定の印のほかに、進み中（頼んで、できるのを待っている）と、まだ（頼んでいない）
+export type ProgressMark = TrialMark | "working" | "waiting"
+
+// 試験中の項目の印。まだ何も頼んでいなければ、初めの項目を進み中とする。頼んだ項目のうち、できていないまま次の項目を頼んだ物は、できなかった
+export function progressMarkOf(run: Pick<TrialRun, "progress" | "refusals">, item: TrialItem): ProgressMark {
+  const last = TRIAL_ITEMS.filter(i => run.progress[i] !== undefined).at(-1) ?? TRIAL_ITEMS[0]
+  const step = run.progress[item]
+  if (item === last && step?.doneAt === undefined) return "working"
+  return step === undefined ? "waiting" : markOf(run, item)
+}
+
 const SHARE: Readonly<Record<TrialMark, number>> = { passed: 1, stumbled: 0.5, failed: 0, unreached: 0 }
 
 // 項目 item で取れた点

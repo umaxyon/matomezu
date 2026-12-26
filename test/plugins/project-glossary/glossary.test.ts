@@ -220,3 +220,32 @@ test("新しいプロジェクトの用語集のページの形は、今ある�
     },
   ])
 })
+
+test("分類を変えるのは確認した全行だけ。既存分類への統合、対象が変わった依頼、AI の書き込みは断る", () => {
+  const x = world()
+  x.turn(USER, "on")
+  const on = { page: x.page() }
+  const add = (term: string, category: string) =>
+    x.act(USER, G("term-set"), { term, category, meaning: "意味" }, on).result?.id as string
+  const ids = [add("甲", "画面"), add("乙", "画面")]
+  add("丙", "別")
+  const rename = G("category-rename")
+  const args = { ids, category: "画面", name: "操作" }
+  expect(x.act(ai(x.a), rename, args, on).ok).toBe(false)
+  expect(x.act(USER, rename, { ...args, name: " 別 " }, on).ok).toBe(false)
+  expect(x.act(USER, rename, { ...args, ids: ids.slice(1) }, on).ok).toBe(false)
+  expect(x.act(USER, rename, args, on).ok).toBe(true)
+  expect(x.glossaries()[0]).toMatchObject({
+    terms: [{ id: ids[0], category: "操作" }, { id: ids[1], category: "操作" }, { category: "別" }],
+  })
+})
+
+test("使わない言葉を開いたあとに別の窓が足した語は、古い一覧の保存で消せない", () => {
+  const x = world()
+  x.turn(USER, "on")
+  const on = { page: x.page() }
+  const banned = [{ word: "口", instead: "フィールド" }]
+  expect(x.act(USER, G("banned-set"), { banned }, on).ok).toBe(true)
+  expect(x.act(USER, G("banned-set"), { banned: [], expected: [] }, on).ok).toBe(false)
+  expect(x.glossaries()[0]).toMatchObject({ banned })
+})

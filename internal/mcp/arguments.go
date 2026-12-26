@@ -23,6 +23,13 @@ func checkValue(tool string, schema map[string]any, v any, at string) []string {
 				return nil
 			}
 		}
+		// 型の合う形があれば、その形に合わない所を言う（件数の上限など）
+		for _, alt := range alts {
+			alt := alt.(map[string]any)
+			if typ, ok := alt["type"].(string); ok && isType(typ, v) {
+				return checkValue(tool, alt, v, at)
+			}
+		}
 		names := []string{}
 		for _, alt := range alts {
 			names = append(names, describe(alt.(map[string]any)))

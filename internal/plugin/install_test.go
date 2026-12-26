@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -63,7 +64,14 @@ func TestPlaceAndSameProject(t *testing.T) {
 	if same, err := SameProject(src, dir); err != nil || same {
 		t.Fatalf("before placing: %v, %v", same, err)
 	}
-	_, done, err := PlaceProject(root, src, "@me/x", Origin{Kind: OriginPath, Path: src})
+	place := func() (putBack, done func(), err error) {
+		tmp, err := takeIn(root, src)
+		if err != nil {
+			return nil, nil, err
+		}
+		return swapIn(root, tmp, "@me/x", Origin{Kind: OriginPath, Path: src})
+	}
+	_, done, err := place()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +93,7 @@ func TestPlaceAndSameProject(t *testing.T) {
 	if same, err := SameProject(src, dir); err != nil || same {
 		t.Fatalf("with another file: %v, %v", same, err)
 	}
-	putBack, done, err := PlaceProject(root, src, "@me/x", Origin{Kind: OriginPath, Path: src})
+	putBack, done, err := place()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,5 +107,86 @@ func TestPlaceAndSameProject(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(filepath.Join(root, "@me")); len(entries) != 1 {
 		t.Fatalf("work folders are left: %v", entries)
+	}
+	if entries, _ := os.ReadDir(root); len(entries) != 1 {
+		t.Fatalf("work folders are left: %v", entries)
+	}
+}
+
+// 定義のファイルがフォルダの外へのシンボリックリンクなら、その中身を読まず、error の文にも出さない。文に出すフォルダは、作業用のフォルダでなく元の場所
+func TestInstallDoesNotReadLinkedDefinitions(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct{ link, want string }{
+		"matomezu.json":             {"matomezu.json", "is not a regular file"},
+		"package.json":              {"package.json", ""},
+		"package.json of a folder":  {"in/package.json", ""},
+		"a broken import, for text": {"", "in/gone"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			files := map[string]string{"index.ts": `import s from "./in/a"; export default { s }`, "in/a.ts": "export default 1"}
+			if c.link == "" {
+				files["index.ts"] = `import s from "./in/gone"; export default { s }`
+			}
+			outside, dir := outsideProject(t, files)
+			if c.link != "" {
+				at := filepath.Join(dir, filepath.FromSlash(c.link))
+				_ = os.Remove(at)
+				symlink(t, filepath.Join(outside, "tsconfig-base.json"), at) // 中身は SECRET{{
+			}
+			root := filepath.Join(t.TempDir(), "plugins")
+			_, _, done, err := InstallProject(root, dir, "", Origin{Kind: OriginPath, Path: dir}, modules, func(string) bool { return false })
+			if err == nil {
+				done()
+			}
+			if c.want == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), c.want) || !strings.Contains(err.Error(), dir) ||
+				strings.Contains(err.Error(), "SECRET") || strings.Contains(err.Error(), ".install-") {
+				t.Fatalf("err = %v", err)
+			}
+			if entries, _ := os.ReadDir(root); len(entries) != 0 {
+				t.Fatalf("work folders are left: %v", entries)
+			}
+		})
+	}
+}
+
+// 開発者プロジェクトのフォルダがシンボリックリンクの先に在っても、写して入れられる
+func TestInstallsAFolderReachedByALink(t *testing.T) {
+	t.Parallel()
+	outside, dir := outsideProject(t, nil)
+	link := filepath.Join(outside, "link")
+	symlink(t, dir, link)
+	root := filepath.Join(t.TempDir(), "plugins")
+	b, _, done, err := InstallProject(root, link, "", Origin{Kind: OriginPath, Path: link}, modules, func(string) bool { return false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	done()
+	if want, err := InstallDir(root, b.Manifest.ID); err != nil || b.Dir != want {
+		t.Fatalf("dir = %s, want %s, %v", b.Dir, want, err)
+	}
+	if same, err := SameProject(link, b.Dir); err != nil || !same {
+		t.Fatalf("same = %v, %v", same, err)
+	}
+}
+
+func TestManifestIDDoesNotFollowALink(t *testing.T) {
+	outside, dir := outsideProject(t, nil)
+	if ManifestID(dir) == "" {
+		t.Fatal("no id")
+	}
+	at := filepath.Join(dir, ManifestFile)
+	if err := os.Rename(at, filepath.Join(outside, ManifestFile)); err != nil {
+		t.Fatal(err)
+	}
+	symlink(t, filepath.Join(outside, ManifestFile), at)
+	if id := ManifestID(dir); id != "" {
+		t.Fatalf("id = %q", id)
 	}
 }

@@ -284,6 +284,16 @@ func TestHandoffIsAskedRightAfterTheWorkChanges(t *testing.T) {
 	start(a, "a1")
 	if got := start(a, "a2"); strings.Count(got, asked) != 1 || !strings.Contains(got, "refresh-request") {
 		t.Fatalf("the notice of the AI that changed its work = %s", got)
+	} else {
+		// 重なった知らせは、どれも頭を行の頭に置く
+		var done struct{ Notice string }
+		if err := json.Unmarshal([]byte(got), &done); err != nil {
+			t.Fatal(err)
+		}
+		heads := strings.Count(done.Notice, "matomezu (from plugin ")
+		if atHead := strings.Count("\n"+done.Notice, "\nmatomezu (from plugin "); heads < 2 || atHead != heads {
+			t.Fatalf("%d of %d notices start a line: %q", atHead, heads, done.Notice)
+		}
 	}
 	// 会話を空にできると名乗っていない参加者には渡さない（ターンの終わりのフックも頼まない）
 	start(b, "b1")
@@ -765,6 +775,140 @@ func TestWatchRefreshAckFailureAndDisconnectSafety(t *testing.T) {
 	_ = json.Unmarshal([]byte(out2), &due)
 	if !strings.Contains(due.Text, "could not be cleared") {
 		t.Fatalf("TurnEndDue swallowed failure after watch disconnect: %q", due.Text)
+	}
+}
+
+// watch が会話のコンパクトを受けると、済むか失敗するまで、起こす知らせもターンの終わりの「できなかった」も出さない。
+// 済めば待たせた知らせを流し、失敗すればコンパクトの文を 1 度だけ流す
+func TestWatchCompact(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedWithSession(t, s.URL, "LA", "200", "SA", "ひよこ")
+	noticeOf(t, s.URL, a)
+	as := map[string]string{aiwire.ParticipantHeader: a}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, s.URL+"/api/ai/watch?host=200&refresh=clear,compact", nil)
+	req.Header.Set("Authorization", "Bearer secret")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	type sseEvent struct{ name, data string }
+	events := make(chan sseEvent, 32)
+	go func() {
+		scan := bufio.NewScanner(resp.Body)
+		name := ""
+		for scan.Scan() {
+			line := scan.Text()
+			if v, ok := strings.CutPrefix(line, "event: "); ok {
+				name = v
+			} else if v, ok := strings.CutPrefix(line, "data: "); ok {
+				events <- sseEvent{name, v}
+			}
+		}
+		close(events)
+	}()
+	next := func(name, has string) {
+		t.Helper()
+		for {
+			select {
+			case ev := <-events:
+				if ev.name == name && strings.Contains(ev.data, has) {
+					var out aiwire.WakeOut
+					if name == "wake" && json.Unmarshal([]byte(ev.data), &out) == nil {
+						hub.AckWake(out.Line, out.ID, aiwire.WakeDelivered, time.Now())
+					}
+					return
+				}
+				if ev.name == "wake" {
+					t.Fatalf("wake %s while waiting for %s %q", ev.data, name, has)
+				}
+			case <-time.After(3 * time.Second):
+				t.Fatalf("timed out waiting for %s %q", name, has)
+			}
+		}
+	}
+	turnEnd := func() string {
+		out, _ := call(t, "POST", s.URL+"/api/ai/handoff-due", `{"sessionId":"SA"}`, nil)
+		return out
+	}
+	start := func() {
+		t.Helper()
+		deadline := time.Now().Add(3 * time.Second)
+		got := ""
+		for time.Now().Before(deadline) {
+			if got, _ = call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:refresh-request","args":{"mode":"compact"}}`, as); strings.HasPrefix(got, `{"ok":true`) {
+				break
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		if !strings.HasPrefix(got, `{"ok":true`) {
+			t.Fatalf("refresh-request = %s", got)
+		}
+		call(t, "POST", s.URL+"/"+aiwire.RefreshReadyPath, `{"sessionId":"SA"}`, nil)
+		next("refresh", `"mode":"compact"`)
+	}
+	held := func() bool {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+		return hub.refreshingOnWatchLocked(a)
+	}
+
+	start()
+	if out := turnEnd(); strings.Contains(out, "could not be compacted") {
+		t.Fatalf("turn end while compacting = %s", out)
+	}
+	if !held() {
+		t.Fatal("wakes are not held while compacting")
+	}
+	hub.mu.Lock()
+	hub.enqueueWake(wakeItem{participant: a, kind: wakeMessage, line: "held while compacting"})
+	hub.signalWakes(a)
+	hub.mu.Unlock()
+	select {
+	case ev := <-events:
+		if ev.name == "wake" {
+			t.Fatalf("wake while compacting = %+v", ev)
+		}
+	case <-time.After(200 * time.Millisecond):
+	}
+	call(t, "POST", s.URL+"/api/ai/compacted", `{"sessionId":"SA"}`, nil)
+	next("wake", "held while compacting")
+	if out := turnEnd(); strings.Contains(out, "could not be compacted") {
+		t.Fatalf("turn end after the compaction = %s", out)
+	}
+
+	start()
+	call(t, "POST", s.URL+"/"+aiwire.RefreshAckPath, `{"session":"SA","mode":"compact","result":"failed"}`, nil)
+	next("wake", "could not be compacted")
+	if held() {
+		t.Fatal("wakes are held after the failure")
+	}
+
+	// これから始まる知らせでは済んだと見ず、切り詰めの知らせが届く
+	start()
+	call(t, "POST", s.URL+"/api/ai/compacted", `{"sessionId":"SA","phase":"starting"}`, nil)
+	if !held() {
+		t.Fatal("wakes are not held after the compaction started")
+	}
+	call(t, "POST", s.URL+"/"+aiwire.RefreshAckPath, `{"session":"SA","mode":"compact","result":"shortened"}`, nil)
+	next("wake", "cut it short")
+	if held() {
+		t.Fatal("wakes are held after the conversation was cut short")
+	}
+
+	// 通り道が切れたら待たせず、済んだと分からないまま終わったターンの終わりに伝える
+	start()
+	cancel()
+	deadline := time.Now().Add(3 * time.Second)
+	for held() && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if out := turnEnd(); !strings.Contains(out, "could not be compacted") {
+		t.Fatalf("turn end after the watch is gone = %s", out)
 	}
 }
 

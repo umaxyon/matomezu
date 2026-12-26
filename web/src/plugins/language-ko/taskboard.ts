@@ -136,6 +136,7 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:Latest": "최신",
   "@matomezu/taskboard:None": "없음",
   "@matomezu/taskboard:current work": "현재 작업",
+  "@matomezu/taskboard:switch current ticket": "현재 티켓 전환",
   "@matomezu/taskboard:start ticket": "티켓 시작",
   "@matomezu/taskboard:leave ticket": "티켓 이탈",
   "@matomezu/taskboard:Add ticket by AI": "티켓 추가",
@@ -230,6 +231,7 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:Tickets, stories, histories and worker books in one file":
     "티켓, 스토리, 이력, 작업 북을 파일 하나로",
   "@matomezu/taskboard:Could not export the project": "프로젝트를 내보내지 못했습니다",
+  "@matomezu/taskboard:The project is too large to export": "프로젝트가 너무 커서 내보낼 수 없습니다",
   "@matomezu/taskboard:Ticket size": "티켓 크기",
   "@matomezu/taskboard:Show priority": "우선순위 표시",
   "@matomezu/taskboard:Show volume": "규모 표시",

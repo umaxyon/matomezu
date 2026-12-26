@@ -127,23 +127,23 @@ test("ドラッグした高さに一番近い行数", () => {
   expect(linesFor(100000)).toBe(50)
 })
 
-test("@matomezu/list:row-lines で行の行数を書き換える。rows が無ければ全部の行、null なら行数を消す", () => {
+test("@matomezu/list:row-lines-set で行の行数を書き換える。rows が無ければ全部の行、null なら行数を消す", () => {
   const store = ready()
   place(store)
   for (const c of ["a", "b"]) act(store, "@matomezu/list:row-add", { list: "n1", props: { caption: c } })
   const [a] = list(store).children!.map(r => r.id)
-  expect(act(store, "@matomezu/list:row-lines", { list: "n1", rows: [a], lines: 2 }).ok).toBe(true)
+  expect(act(store, "@matomezu/list:row-lines-set", { list: "n1", rows: [a], lines: 2 }).ok).toBe(true)
   expect(list(store).children!.map(r => r.props.lines)).toEqual([2, undefined])
-  expect(act(store, "@matomezu/list:row-lines", { list: "n1", lines: 5 }).ok).toBe(true)
+  expect(act(store, "@matomezu/list:row-lines-set", { list: "n1", lines: 5 }).ok).toBe(true)
   expect(list(store).children!.map(r => r.props.lines)).toEqual([5, 5])
   act(store, "@matomezu/list:row-update", { list: "n1", row: a, props: { body: "一\n二\n三\n四\n五\n六\n七" } })
-  expect(act(store, "@matomezu/list:row-lines", { list: "n1", lines: "fit" }).ok).toBe(true)
+  expect(act(store, "@matomezu/list:row-lines-set", { list: "n1", lines: "fit" }).ok).toBe(true)
   expect(list(store).children!.map(r => r.props.lines)).toEqual([7, 0])
-  expect(act(store, "@matomezu/list:row-lines", { list: "n1", lines: "max" }).ok).toBe(true)
+  expect(act(store, "@matomezu/list:row-lines-set", { list: "n1", lines: "max" }).ok).toBe(true)
   expect(list(store).children!.map(r => r.props.lines)).toEqual([7, 7])
-  expect(act(store, "@matomezu/list:row-lines", { list: "n1", lines: null }).ok).toBe(true)
+  expect(act(store, "@matomezu/list:row-lines-set", { list: "n1", lines: null }).ok).toBe(true)
   expect(list(store).children!.every(r => !("lines" in r.props))).toBe(true)
-  expect(act(store, "@matomezu/list:row-lines", { list: "n1", rows: ["nope"], lines: 1 }).ok).toBe(false)
+  expect(act(store, "@matomezu/list:row-lines-set", { list: "n1", rows: ["nope"], lines: 1 }).ok).toBe(false)
 })
 
 test("@matomezu/list:row-move で行を並べ替え、同じページの別のリストへ移す。チェックリストでないリストへ移すとチェックは消える", () => {

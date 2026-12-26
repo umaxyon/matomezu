@@ -150,3 +150,36 @@
   margin: 0;
   min-width: 0;
 }
+.summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  height: 30px;
+  border: none;
+  background: transparent;
+  color: var(--skin-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.arrow {
+  margin-left: auto;
+}
+.room[data-single="true"] .body {
+  flex-direction: column;
+  overflow: auto;
+}
+.room[data-single="true"] .info {
+  width: auto;
+  min-width: 0;
+  min-height: 110px;
+  border-right: none;
+  border-bottom: 1px solid var(--skin-border);
+}
+.room[data-single="true"] .body > :not(.info) {
+  flex: none;
+  min-height: 90px;
+}

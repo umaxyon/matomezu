@@ -8,6 +8,7 @@ import { useMessages } from "../../../ui/i18n"
 import { PluginViewBoundary } from "../../../ui/plugin-view-boundary"
 import { useCoreCatalog, useUiCatalog } from "../../../ui/view-hooks"
 import { kit } from "../kit"
+import { useAnchorsScroll } from "../stand/anchor-context"
 import { EmojiText } from "../text/EmojiText"
 import styles from "./AskedAnswers.module.css"
 import { NO_ANSWER } from "./index"
@@ -28,8 +29,9 @@ export function AskedAnswers({
   pages: readonly ItemPage[]
   answers: Readonly<Record<string, unknown>>
 }) {
+  const scroll = useAnchorsScroll(kit.name("asked-answers"))
   return (
-    <ol className={styles.answers}>
+    <ol ref={scroll} className={styles.answers}>
       {pages.map((page, i) => (
         <li key={page.id} className={styles.answerRow}>
           <span className={styles.answerCount}>{i + 1}</span>

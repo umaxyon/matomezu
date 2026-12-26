@@ -156,7 +156,7 @@ func (h *Hub) rebindByThread(records []participantRecord, sessionID string, p ai
 }
 
 // rebindReplaced は、まだ誰にも結ばれていないセッション sessionID に、それに置き換えられたと決まった前の会話 replaces（AI の側の部品が名指したか、CarryMoved が選んだ）に結ばれた参加（要求）中の参加者を移す
-// （opencode の /new と /clear、およびデスクトップ版 Antigravity のリフレッシュ: 1 つのプロセスがいくつもの会話を持つので、プロセス id では前の会話が分からない）。
+// （opencode の /new と /clear、デスクトップ版 Antigravity のリフレッシュ、Grok Build のアプリの作業フォルダの移し: 1 つのプロセスがいくつもの会話を持つので、プロセス id では前の会話が分からない）。
 // join でセッション id を運んだ参加者も移す: どの会話から移すかが決まっているから。同一ハブ内で WakeSession が replaces のまま残ると departure.go と衝突するため、あわせて更新する。
 // 移したか（置き場所には書かない。h.mu を持って呼ぶ）
 func (h *Hub) rebindReplaced(records []participantRecord, sessionID string, p aiProgram, replaces string) bool {
@@ -207,7 +207,7 @@ func (h *Hub) rebindRefreshed(records []participantRecord, sessionID string, p a
 }
 
 // CarryMoved は、AI の側の部品が、作り直されたかもしれないと名乗った会話のセッション sessionID に、その記録にあった join の link の並び links のどれかで参加した
-// 参加（要求）中の参加者を、前の会話から移す（Grok Build のアプリは、作業フォルダを移すと会話を新しい id で作り直し、前の会話の id を伝えない。rebindReplaced）。
+// 参加（要求）中の参加者を、前の会話から移す（Grok Build のアプリは、作業フォルダを移すと会話を新しい id で作り直し、前の会話の id を伝えない。その部品が前の会話を名指せなかったときの道。rebindReplaced）。
 // 前の会話がまだ動いているかもしれない間（起こす知らせの通り道がある・切れてか常駐が起動して wakeLostGrace が過ぎていない・通り道が切れたあともツールを使っている）と、sessionID が移る前にいた会話のときと、
 // 合う参加者が 1 人に決まらないときは移さない（会話の複製の記録にも、同じ link がある）
 func (h *Hub) CarryMoved(sessionID string, p aiProgram, links []string) error {
@@ -438,6 +438,7 @@ func (h *Hub) settleNotes() error {
 			delete(h.participantNotes, id)
 			delete(h.checksReplies, id)
 			delete(h.refreshReady, id)
+			delete(h.compacting, id)
 		}
 	}
 	return h.putParticipantNotes()

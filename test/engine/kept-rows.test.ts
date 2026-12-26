@@ -5,7 +5,7 @@ import { HOME_ID, type PageRow, pageMetaRowOf } from "../../web/src/core/folders
 import { deepFreeze } from "../../web/src/core/freeze"
 import { perform } from "../../web/src/engine/host-perform"
 import { KEPT, keptRows, rowsOfKeys, withKeptRows } from "../../web/src/engine/kept-rows"
-import { checkBookLines } from "../../web/src/engine/library"
+import { checkBookLines, settleLibraryOf } from "../../web/src/engine/library"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { assemble } from "../../web/src/store/plugin"
 import { NEST_BOX } from "../boxes"
@@ -134,6 +134,36 @@ test("鍵だけを受けたら、覚えに無い行の本文だけを 1 回で�
     // 変わった行だけを引く
     expect(rowsOfKeys(kept, [], ["k1", "k3"])).toEqual([{ id: "p1" }, { id: "p2", title: "後" }])
     expect(asked).toEqual([["k1", "k2"], ["k3"]])
+  } finally {
+    delete host.matomezuHostRows
+  }
+})
+
+test("書庫を整えるときも、使い回す行を書き換えない（読めない物を移し、古い版のページを移し替えても）", () => {
+  const rows = worldRows(
+    [],
+    [
+      drawingPage("settle-old"),
+      drawingPage("settle-bad", { items: [{ id: "a", item: NEST_BOX, x: 0, y: 0, props: { bogus: 1 } }] }),
+    ],
+  )
+  const keysOf = (kind: string, given: readonly unknown[]) => given.map((_, i) => `settle-${kind}-${i}`)
+  const pages = keysOf("page", rows.pages)
+  const folders = keysOf("folder", rows.folders)
+  for (const row of [...rows.pages, ...rows.folders]) deepFreeze(row)
+  withKeptRows(KEPT.pages, rows.pages, pages)
+  withKeptRows(KEPT.folders, rows.folders, folders)
+  const host = globalThis as { matomezuHostRows?: (keys: string) => string }
+  const asked: string[] = []
+  host.matomezuHostRows = keys => {
+    asked.push(keys)
+    return "[]"
+  }
+  try {
+    const done = JSON.parse(settleLibraryOf(ASSEMBLED, JSON.stringify(pages), JSON.stringify(folders), "{}", NOW))
+    expect(done.moved.map((u: { id: string }) => u.id)).toEqual(["settle-bad"])
+    expect(done.migrated).not.toEqual([])
+    expect(asked).toEqual([])
   } finally {
     delete host.matomezuHostRows
   }

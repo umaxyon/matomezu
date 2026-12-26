@@ -2,15 +2,18 @@
 // 字を書き換えている間は、どれも出さない（文字のバーだけにする）。
 // 枠とつまみは、アイテムと同じ位置・大きさ・角度でかける。大きさは画面の上で一定にする（紙の倍率 --paper-zoom で割る）。バーは傾けず、倍率でも変えない（スタンドが付いて動く）
 import type { CSSProperties } from "react"
-import type { Rect } from "../../../../plugin-api"
-import { useCommand, useCoreCatalog, useMessages } from "../../../../plugin-api/ui"
+import { NO_STATE, type Rect } from "../../../../plugin-api"
+import { useCommand, useCoreCatalog, useMessages, usePluginState, useResetPluginState } from "../../../../plugin-api/ui"
 import { NO_FIGURE, type STRETCH_BOTH, type Stretch } from "../../../base"
 import { NOT_A_NUMBER, NumberInput, StandBar, StandBarButton, StandBarDivider } from "../../../base/ui"
-import { SLIDE_ALIGN_SELECTED, SLIDE_SET } from "../commands"
+import { SLIDE_ALIGN_SELECTED, SLIDE_RESHAPE, SLIDE_SET } from "../commands"
+import { curveHandlePoints, curveJoinOf, curvePointsOf, refittedCurve, removedCurvePoint } from "../curve"
+import { CURVE_POINT_PICK } from "../curve-draw"
 import { ANGLE_ICON, LEVEL_ICON } from "../icons"
 import { handlePointsOf, selectionRuleOf } from "../item-rules"
 import { kit } from "../kit"
-import { normalizeAngle, pointsOnPaper } from "../rect"
+import { normalizeAngle, pointsOnPaper, roundRect } from "../rect"
+import { CURVE } from "../slide"
 import { TURN_GRIP, turnGripRoom } from "../turn-grip"
 import { AlignMenu } from "./AlignMenu"
 import styles from "./Selection.module.css"
@@ -108,7 +111,7 @@ export function Selection({ item, zoom }: { item: SelectedItem; zoom: number }) 
           </div>
         )}
       </div>
-      <PointHandles item={item} />
+      {item.kind === CURVE.id ? <CurveHandles item={item} zoom={zoom} /> : <PointHandles item={item} />}
       {(item.rotates || showsGroupBar(catalog, [item.kind])) && (
         <Bar item={item} gripRoom={item.rotates && rule.turnGrip ? turnGripRoom(item.rect, item.rotation, zoom) : 0} />
       )}
@@ -204,6 +207,77 @@ export function GroupSelection({ rect, subjects }: { rect: Rect; subjects: reado
 
 // 点が多い自由な線は、このくらいの数に間引いてつまみを出す（始めと終わりは必ず出す）
 const MAX_HANDLES = 40
+
+// 選んだ曲線の点と曲がりのつまみ。点を動かす操作は SlideLayer が受け、消す印はここで消す
+function CurveHandles({ item, zoom }: { item: SelectedItem; zoom: number }) {
+  const t = useMessages(kit)
+  const pickState = usePluginState(kit, CURVE_POINT_PICK)
+  const pick = pickState === NO_STATE ? null : pickState
+  const points = curvePointsOf(item.props)
+  const handles = curveHandlePoints(points)
+  return (
+    <>
+      {handles.map(h => {
+        const [p] = pointsOnPaper(item.rect, item.rotation, [h.at])
+        if (!p) return null
+        return (
+          <div
+            key={`${h.point}-${h.grip ?? "p"}`}
+            className={h.grip ? styles.curveGrip : styles.point}
+            data-curve-point={h.point}
+            data-curve-grip={h.grip}
+            title={h.grip ? t("Curve grip") : undefined}
+            style={{ left: p.x, top: p.y }}
+          />
+        )
+      })}
+      {pick?.item === item.id && points[pick.index] && points.length > 2 && (
+        <RemoveMark item={item} index={pick.index} zoom={zoom} />
+      )}
+    </>
+  )
+}
+
+function RemoveMark({ item, index, zoom }: { item: SelectedItem; index: number; zoom: number }) {
+  const t = useMessages(kit)
+  const reshape = useCommand(SLIDE_RESHAPE.id)
+  const resetPick = useResetPluginState(kit, CURVE_POINT_PICK)
+  const point = curvePointsOf(item.props)[index]
+  if (!point) return null
+  const [p] = pointsOnPaper(item.rect, item.rotation, [point])
+  if (!p) return null
+  const remove = () => {
+    if (!reshape.enabled) return
+    const next = removedCurvePoint(curvePointsOf(item.props), index)
+    if (!next) return
+    const fitted = refittedCurve(item.rect, item.rotation, next, curveJoinOf(item.props))
+    reshape.run({
+      item: item.id,
+      rect: roundRect(fitted.rect),
+      withContent: false,
+      props: { points: fitted.points, rotation: null },
+    })
+    resetPick()
+  }
+  return (
+    <button
+      type="button"
+      className={styles.removePoint}
+      data-curve-remove
+      title={t("Remove point")}
+      aria-label={t("Remove point")}
+      style={{ left: p.x + 12 / zoom, top: p.y - 12 / zoom }}
+      onPointerDown={e => e.stopPropagation()}
+      onClick={e => {
+        remove()
+        const layer = e.currentTarget.closest<HTMLElement>("[data-slide-layer], [data-binder-background-layer]")
+        layer?.focus({ preventScroll: true })
+      }}
+    >
+      ×
+    </button>
+  )
+}
 
 // 選んだ線の点のつまみ（丸。枠の 8 つのつまみとは別）。ドラッグで点を動かす（動かす操作は SlideLayer が受ける）
 function PointHandles({ item }: { item: SelectedItem }) {

@@ -31,13 +31,20 @@ import {
   useShownPage,
   useStage,
 } from "../../../../plugin-api/ui"
-import { binderBackgroundLaidOf, NO_SIZE, slideOffsetOf, writesSize } from "../../../base"
+import { binderBackgroundLaidOf, NO_SIZE, paperSize, slideOffsetOf, writesSize } from "../../../base"
 import { PaperFrame, useContentHidden, useSearchLit, useSearchOpen } from "../../../base/ui"
 import { SLIDE_DELETE, SLIDE_EDIT, SLIDE_RESHAPE, SLIDE_SET } from "../commands"
 import { writesText } from "../item-rules"
-import { groupOf, selectedItemOf, shownShapes, stampSize } from "../layer"
+import { groupOf, isBareText, selectedItemOf, shownShapes, stampSize } from "../layer"
 import { roundRect, shapeProps, sizedShapes } from "../rect"
-import { ADDED_EDIT, SLIDE_CONTEXT, SLIDE_ITEM_CONTEXT, SLIDE_KEY_SCOPE, TEXT_EDIT } from "../scope"
+import {
+  ADDED_EDIT,
+  SLIDE_CONTEXT,
+  SLIDE_CURVE_KEY_SCOPE,
+  SLIDE_ITEM_CONTEXT,
+  SLIDE_KEY_SCOPE,
+  TEXT_EDIT,
+} from "../scope"
 import { Ghost } from "./Ghost"
 import { GroupSelection, type SelectedItem, Selection } from "./Selection"
 import { SlideItem } from "./SlideItem"
@@ -124,8 +131,20 @@ function SlidePageView({
 
   const { localAt, paperAt } = useLayerPoints(ref, offset)
   const files = useSlideDropPaste({ localAt, paperAt })
-  const pointer = useSlidePointer({ stage, page, shapes, chosen, selected, placing, stamp, placingProps, paperAt })
-  const { live, drawn, hover, shift, dragFrame } = pointer
+  const paper = page === NO_PAGE ? { w: 0, h: 0 } : paperSize(catalog, page)
+  const pointer = useSlidePointer({
+    stage,
+    page,
+    paper,
+    shapes,
+    chosen,
+    selected,
+    placing,
+    stamp,
+    placingProps,
+    paperAt,
+  })
+  const { live, drawn, hover, shift, dragFrame, pen, penJoin, penHover, drawingCurve } = pointer
   // アイテムを右クリックしたら、そのアイテムを選んで（選んだ物の 1 つなら選びはそのまま）メニューを開く。操作を受けている間の空き所なら、slide の空き所のメニューを開く
   const onContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
     const local = localAt(e)
@@ -163,7 +182,12 @@ function SlidePageView({
   // 複数を選んでいるとき: 全体を囲む四角と、バーに渡す物
   const group = groupOf(shown, stage.selection)
   // なぞる途中の見え方（大きさが項目で決まる形は、なぞらずに押した所に置くので出さない）
-  const ghost = drawn && placing && !writesSize(catalog, placing) ? { item: placing, points: drawn } : null
+  const ghost =
+    drawingCurve && placing
+      ? { item: placing, points: pen?.map(p => p.at) ?? [], pen: pen ?? [], join: penJoin, hover: penHover }
+      : drawn && placing && !writesSize(catalog, placing)
+        ? { item: placing, points: drawn }
+        : null
   const item: SelectedItem | null = selectedItemOf(catalog, current)
   const stamped = stamp && hover && placing ? stampSize(catalog, placing, placingProps ?? {}) : NO_SIZE
   return (
@@ -174,7 +198,7 @@ function SlidePageView({
       tabIndex={-1}
       data-slide-layer={binder ? undefined : true}
       data-binder-background-layer={binder || undefined}
-      data-key-scope={operable ? SLIDE_KEY_SCOPE.id : undefined}
+      data-key-scope={drawingCurve ? SLIDE_CURVE_KEY_SCOPE.id : operable ? SLIDE_KEY_SCOPE.id : undefined}
       data-placing={placing !== null}
       data-stamp={stamp}
       data-active={operable}
@@ -203,8 +227,8 @@ function SlidePageView({
                     if (stage.editing === ADDED_EDIT && stage.opened !== NOTHING_OPENED)
                       continueStep(stage.opened.outermost.id)
                     setEditing("none")
-                    // 何も書かずに終えた文字枠は、何も言わずに消す（置いた直後なら、置いたことごと無かったことになる）
-                    if (text === "") {
+                    // 空のまま終えた箱の無い文字枠は、何も言わずに消す（置いた直後なら、置いたことごと無かったことになる）
+                    if (text === "" && isBareText(catalog, shape)) {
                       remove.run()
                       return
                     }

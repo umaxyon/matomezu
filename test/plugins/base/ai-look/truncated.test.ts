@@ -27,7 +27,7 @@ function fixed(item: { id: string; w: number; h: number }, cut: AiTruncated) {
   for (const fix of cut.fixes ?? []) {
     const args = fix.args as { w?: number; h?: number; rows?: string[]; lines?: "fit" }
     if (fix.action === "@matomezu/paper:item-resize") now = { ...now, w: args.w ?? now.w, h: args.h ?? now.h }
-    else if (fix.action === "@matomezu/list:row-lines")
+    else if (fix.action === "@matomezu/list:row-lines-set")
       now = withRowLines(now as never, args.lines as "fit", args.rows) as never
     else throw new Error(`知らない直すアクション ${fix.action}`)
   }
@@ -104,7 +104,7 @@ for (const c of CASES) {
     // 切れた所の名前は、検索の piece の名前（read_page の truncated と search の hits で同じ名前）
     const pieces = shapePieces(CORE_CATALOG, c.item as never).map(p => p.piece)
     expect(cut.parts.filter(p => !pieces.includes(p))).toEqual([])
-    // 直すアクションごとの、変える大きさ（item-resize の w・h）か、高さを合わせる行（row-lines の rows）
+    // 直すアクションごとの、変える大きさ（item-resize の w・h）か、高さを合わせる行（row-lines-set の rows）
     const need = (cut.fixes ?? []).map(f => {
       const args = f.args as { item?: string; list?: string; rows?: string[] }
       expect(args.item ?? args.list).toBe(c.item.id)
@@ -129,7 +129,7 @@ const LIST_CASE = CASES.find(c => c.item.item === "@matomezu/list:shape-list")!
 test("直すアクションは、形の大きさを変える物が先で、ページのタイプが外した物は添えない", () => {
   expect(truncatedOn(LIST_CASE.item)[0]?.fixes?.map(f => f.action)).toEqual([
     "@matomezu/paper:item-resize",
-    "@matomezu/list:row-lines",
+    "@matomezu/list:row-lines-set",
   ])
   const page = drawingPage()
   const type = CORE_CATALOG.pageTypes.get(page.type)!
@@ -142,14 +142,14 @@ test("直すアクションは、形の大きさを変える物が先で、ペ�
       ]),
     }) as typeof CORE_CATALOG
   const left = truncatedOn(LIST_CASE.item, without("@matomezu/paper:item-resize"))
-  expect(left[0]?.fixes?.map(f => f.action)).toEqual(["@matomezu/list:row-lines"])
+  expect(left[0]?.fixes?.map(f => f.action)).toEqual(["@matomezu/list:row-lines-set"])
   // 直すアクションが 1 つも無ければ、切れた所だけ
-  const none = truncatedOn(LIST_CASE.item, without("@matomezu/paper:item-resize", "@matomezu/list:row-lines"))
+  const none = truncatedOn(LIST_CASE.item, without("@matomezu/paper:item-resize", "@matomezu/list:row-lines-set"))
   expect(none).toEqual([{ id: "s", parts: LIST_CASE.parts }])
 })
 
 test("利用者だけが行うアクションは、直すアクションに添えない", () => {
-  const id = "@matomezu/list:row-lines"
+  const id = "@matomezu/list:row-lines-set"
   const lines = { ...CORE_CATALOG.actions.get(id), userOnly: true }
   const catalog = {
     ...CORE_CATALOG,

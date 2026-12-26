@@ -12,8 +12,9 @@ import (
 )
 
 func init() {
-	// 張り直すまでの間を、テストの待ち（waitFor の 5 秒）に収まるよう縮める
+	// 張り直すまでの間と、mDNS の知らせを続けて扱う間を、テストの待ち（waitFor の 5 秒）に収まるよう縮める
 	reverseRetryFirst, reverseRetryMax = 20*time.Millisecond, 200*time.Millisecond
+	sightingGap = 100 * time.Millisecond
 }
 
 // closedPort は、いま誰も待っていないポート

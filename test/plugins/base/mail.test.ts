@@ -5,9 +5,11 @@ import { expect, test } from "bun:test"
 import { AI } from "../../../web/src/core/actor"
 import { performIn } from "../../../web/src/core/perform-world"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { MAX_CALLOUT_TEXT_LENGTH } from "../../../web/src/plugins/base/callouts"
 import { MAIL, mailboxOf } from "../../../web/src/plugins/base/mail"
 import { checkMail, type Mail } from "../../../web/src/plugins/base/mail/mail"
 import { placeShown } from "../../../web/src/plugins/base/mail/visited"
+import { MAX_SNIPPET_LENGTH, MAX_SNIPPETS } from "../../../web/src/plugins/base/snippets"
 import { CORE_CATALOG, newStore } from "../../support"
 
 const SEND = "@matomezu/base:mail-send"
@@ -56,6 +58,56 @@ test("送る本文は 300 字まで（超えたら断る）。残した郵便の
   expect(send({ from: "a", title: "x", body: "あ".repeat(301) }).ok).toBe(false)
   const long = { ...mails()[0]!, id: "long", props: { title: "x", body: "あ".repeat(4000) } }
   expect(checkMail(CORE_CATALOG, long)).toEqual([])
+})
+
+// 送る手紙の、題のほかの引数を送って、断りの文を返す（送れたら空）
+const refusalOf = (send: (args: object) => { ok: boolean }, args: object): string => {
+  const done = send({ from: "a", title: "x", ...args })
+  return done.ok ? "" : JSON.stringify(done)
+}
+
+test("手紙のスニペットは、書いた文のまま残す（前後の空白も \\n も変えない）。本文の字数には数えない", () => {
+  const { mails, send } = ready()
+  const text = '  console.log("a\\nb")\n'
+  const snippets = [{ text, label: "Console に貼る" }, { text: "あ".repeat(MAX_SNIPPET_LENGTH) }]
+  expect(refusalOf(send, { body: "あ".repeat(300), snippets })).toBe("")
+  expect(mails()[0]!.props).toMatchObject({ snippets })
+})
+
+test("手紙のスニペットは、長すぎる文・空白だけの文・多すぎる並びを断る", () => {
+  const { mails, send } = ready()
+  expect(refusalOf(send, { snippets: [{ text: "あ".repeat(MAX_SNIPPET_LENGTH + 1) }] })).toContain(
+    "goes in the body or the label",
+  )
+  expect(refusalOf(send, { snippets: [{ text: " \n" }] })).toContain("must not be blank")
+  expect(refusalOf(send, { snippets: Array.from({ length: MAX_SNIPPETS + 1 }, () => ({ text: "ls" })) })).not.toBe("")
+  expect(mails()).toEqual([])
+})
+
+test("手紙のコールアウトは、種類ごとの字数までで、同じ種類は 1 つだけ。長ければ、ページに書くよう勧めて断る", () => {
+  const { mails, send } = ready()
+  const callout = (kind: "plain" | "warn", length: number) => ({ kind, title: "題", text: "あ".repeat(length) })
+  const { plain, warn } = MAX_CALLOUT_TEXT_LENGTH
+  expect(refusalOf(send, { callouts: [callout("warn", warn + 1)] })).toContain("on a page of a book")
+  expect(refusalOf(send, { callouts: [callout("plain", plain + 1)] })).toContain("on a page of a book")
+  expect(refusalOf(send, { callouts: [callout("warn", 1), callout("warn", 1)] })).toContain("the same kind")
+  expect(mails()).toEqual([])
+  const callouts = [callout("plain", plain), callout("warn", warn)]
+  expect(refusalOf(send, { callouts })).toBe("")
+  expect(mails()[0]!.props).toMatchObject({ callouts })
+})
+
+test("残した手紙のスニペットとコールアウトは、送るときの字数の上限より長くても読める", () => {
+  const { mails, send } = ready()
+  send({ from: "a", title: "x" })
+  const long = "あ".repeat(4000)
+  const props = {
+    title: "x",
+    body: "",
+    snippets: [{ text: long }],
+    callouts: [{ kind: "info", title: "題", text: long }],
+  }
+  expect(checkMail(CORE_CATALOG, { ...mails()[0]!, props })).toEqual([])
 })
 
 test("見た・行き先を見たは一度だけ付く。行き先の無い郵便は、行き先を見たにならない。消すと無くなる", () => {

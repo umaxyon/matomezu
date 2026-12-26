@@ -1,9 +1,9 @@
-// カレントワークのアクション: チケットを始める（ticket-start。カレントワークを取り替える）・チケットから抜ける（ticket-leave）。
-// どちらもチケットが対象で、カレントワークは others で書く。
-// AI は自分のワークルームだけを動かす（workroom を受けない）。利用者は workroom でワークルームを選ぶ
+// カレントワークのアクション: チケットを始める（ticket-start。カレントワークを取り替える）・担当とレーンを保って切り替える（ticket-switch）・チケットから抜ける（ticket-leave）。
+// いずれもチケットが対象で、カレントワークは others で書く。
+// ticket-switch で管理者が指定するときを除き、AI は自分のワークルームだけを動かす（workroom を受けない）。利用者は workroom でワークルームを選ぶ
 import { z as zod } from "zod"
 import { type Actor, idRef, isAI, NO_RECORD, NO_WORKROOM, workroomOfActor } from "../../../plugin-api"
-import { READS_WORKROOM_KEYS } from "../../base"
+import { isAdminActor, READS_ADMIN, READS_WORKROOM_KEYS } from "../../base"
 import { byOf, type Records, readsBy, workroomsOf } from "../by"
 import { kit } from "../kit"
 import { laneToWorkOn } from "../project"
@@ -80,6 +80,52 @@ export const TICKET_START = kit.defineAction({
       ...(writes.length > 0 ? { others: writes } : {}),
       result: { workroom: room.id, previous: before, lane },
     }
+  },
+})
+
+const CLOSE_REQUEST = "@matomezu/base:close-request"
+
+export const TICKET_SWITCH = kit.defineAction({
+  id: "ticket-switch",
+  title: "switch current ticket",
+  aiDescription:
+    "Before working or asking questions on another assigned ticket, make it current with on.record. Leaves both tickets' assignees and lanes unchanged. The ticket must be assigned to the workroom and in the working lane or a later ongoing lane before done. Omit workroom for yourself. Only the administrator or user can name another workroom (id or name). Follow the user's and administrator's order and waiting instructions. While waiting for integration without an order, proceed only with a single other assigned ticket in a working lane. Ask the user if several. Cannot switch away with an asking or okayed close request. Returns workroom, previous ticket (or none) and lane.",
+  target: TICKET.id,
+  writes: [CURRENT_WORK.id, HISTORY_SUBJECT],
+  args: zod.strictObject({ workroom: WORKROOM_ARG }),
+  reads: (args, actor) => [
+    ...readsFor(actor),
+    ...(isAI(actor) && args.workroom !== undefined ? [READS_ADMIN, READS_WORKROOM_KEYS] : []),
+    ...["asking", "okayed"].map(
+      eq =>
+        ({
+          subject: CLOSE_REQUEST,
+          where: [{ key: "state", eq }],
+          keysOnly: true,
+        }) as const,
+    ),
+  ],
+  run: (now, args, ctx) => {
+    if (now === NO_RECORD) return { declined: "name the ticket to switch to with on.record" }
+    const room =
+      args.workroom !== undefined && isAI(ctx.actor) && isAdminActor(ctx.actor, ctx)
+        ? resolve(args.workroom, workroomsOf(ctx), "workroom")
+        : workroomFor(ctx.actor, args.workroom, ctx)
+    if ("declined" in room) return room
+    if (!staysCurrent({ id: room.id, ticket: now.id }, now, projectOf(ctx, now.project)))
+      return {
+        declined: "choose a ticket assigned to the workroom in the working lane or a later ongoing lane before done",
+      }
+    const work = currentWorksOf(ctx).find(w => w.id === room.id)
+    const previous = work?.ticket ?? NO_TICKET
+    const result = { workroom: room.id, previous, lane: now.lane }
+    if (previous === now.id) return { next: now, result }
+    if (Object.values(ctx.keys?.[CLOSE_REQUEST] ?? {}).some(k => k.workroom === room.id))
+      return { declined: "finish or withdraw the current close request before switching tickets" }
+    const by = byOf(ctx.actor, ctx)
+    if (!by) return { declined: "the workroom of the AI is not there" }
+    const row = startRow({ id: ctx.newId(), ticket: now.id, at: ctx.now, by }, room.id, true, now, now)
+    return { next: now, others: [currentWorkSet(room.id, now.id, work), ...(row ? [row] : [])], result }
   },
 })
 

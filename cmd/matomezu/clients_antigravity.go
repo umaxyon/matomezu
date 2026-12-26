@@ -65,12 +65,17 @@ func (c antigravityWatchCmd) Run() error {
 
 type antigravitySidecarCmd struct{}
 
+// antigravitySidecarWatches は、親が分かり、CLI でないときだけサイドカーに見張りを任せる
+func antigravitySidecarWatches(host, name string) bool {
+	return host != "" && !agyprogram.IsCLI(procName(name))
+}
+
 // Run は、デスクトップ版の Antigravity のハブのサイドカーとして、ハブの会話の起こす知らせを渡す watch を立て、
 // あわせて参加中の会話がツールの許可を待っているかをハブから定期に見張って常駐へ伝える。
 // CLI の本体（agy）の下で立ったときと、ハブが分からないときは、親が居なくなるまで何もせず待つ（すぐ終えると、ハブが立て直し続ける）
 func (antigravitySidecarCmd) Run() error {
 	host, name := hostProgram()
-	if host == "" || agyprogram.IsCLI(name) {
+	if !antigravitySidecarWatches(host, name) {
 		alive := ancestorsAlive()
 		for alive() {
 			time.Sleep(watchRetry)
@@ -126,6 +131,9 @@ func (antigravitySidecarCmd) Run() error {
 				homeDir,
 			)
 			w.Refresh = []string{aiwire.RefreshClear}
+			if agyhub.CanCompact(hubEnv.Version) {
+				w.Refresh = append(w.Refresh, aiwire.RefreshCompact)
+			}
 			w.OnRefresh = refresher.handle
 		}
 		w.OnConnected = func(ctx context.Context, s *home.Server) {
@@ -139,66 +147,52 @@ func (antigravitySidecarCmd) Run() error {
 	return w.Run()
 }
 
-// agyRefreshRunner は、デスクトップ版のサイドカーが受けた会話のクリアを、同一セッションの重複を防ぎつつ非同期で実行する
-type agyRefreshRunner struct {
+// agyRefresher は、デスクトップ版のサイドカーが受けた会話のクリアとコンパクトを、ハブに頼む
+type agyRefresher struct {
 	client    agyhub.Client
 	readModel func(session string) string
 	homeDir   string
-	ack       func(s *home.Server, session, mode, result string)
-	mu        sync.Mutex
-	inFlight  map[string]bool
+	waits     agyhub.CompactWaits
 }
 
-func newAgyRefreshRunner(client agyhub.Client, readModel func(string) string, homeDir string) *agyRefreshRunner {
-	return &agyRefreshRunner{
-		client:    client,
-		readModel: readModel,
-		homeDir:   homeDir,
-		ack:       postRefreshAck,
-		inFlight:  map[string]bool{},
-	}
+func newAgyRefreshRunner(client agyhub.Client, readModel func(string) string, homeDir string) *refreshRunner {
+	r := agyRefresher{client: client, readModel: readModel, homeDir: homeDir, waits: agyhub.DefaultCompactWaits}
+	return newRefreshRunner(r.do, func(line string) { logAgyRefresh(homeDir, line) })
 }
 
-func (r *agyRefreshRunner) handle(ctx context.Context, s *home.Server, req aiwire.WatchRefresh) {
-	if req.Mode != aiwire.RefreshClear || req.Session == "" || req.Text == "" {
-		return
+// do は、頼み req をハブに頼み、失敗をログに残す。会話のコンパクトを待つ間に ctx（常駐とのつなぎ）が切れたら、済んだかは分からない
+func (r agyRefresher) do(ctx context.Context, req aiwire.WatchRefresh) refreshResult {
+	var hubErr *agyhub.HubError
+	if req.Mode == aiwire.RefreshCompact {
+		hubErr = r.client.Compact(ctx, req.Session, r.waits)
+	} else {
+		hubErr = r.clear(ctx, req)
 	}
-	r.mu.Lock()
-	if r.inFlight[req.Session] {
-		r.mu.Unlock()
-		return
+	if hubErr == nil {
+		return refreshDone
 	}
-	r.inFlight[req.Session] = true
-	r.mu.Unlock()
-	go func() {
-		defer func() {
-			r.mu.Lock()
-			delete(r.inFlight, req.Session)
-			r.mu.Unlock()
-		}()
-		r.runOne(ctx, s, req)
-	}()
+	logAgyRefresh(r.homeDir, req.Mode+" failed: "+hubErr.String())
+	if hubErr.Kind == agyhub.KindCanceled {
+		return refreshUnknown
+	}
+	return refreshFailed
 }
 
-func (r *agyRefreshRunner) runOne(ctx context.Context, s *home.Server, req aiwire.WatchRefresh) {
-	callCtx, cancel := context.WithTimeout(ctx, agyhub.DefaultRefreshTimeout)
+// clear は、会話のクリアの頼み req を、新しい会話を作ってする
+func (r agyRefresher) clear(ctx context.Context, req aiwire.WatchRefresh) *agyhub.HubError {
+	callCtx, cancel := context.WithTimeout(ctx, agyhub.DefaultClearTimeout)
 	defer cancel()
 	model := ""
 	if r.readModel != nil {
 		model = r.readModel(req.Session)
 	}
-	_, hubErr := r.client.Refresh(callCtx, agyhub.RefreshRequest{
+	_, hubErr := r.client.Clear(callCtx, agyhub.ClearRequest{
 		OldConversationID: req.Session,
 		Prompt:            req.Text,
 		Model:             model,
 		Title:             req.Title,
 	})
-	if hubErr != nil {
-		logAgyRefresh(r.homeDir, "failed: "+hubErr.String())
-		if r.ack != nil {
-			r.ack(s, req.Session, req.Mode, aiwire.WakeFailed)
-		}
-	}
+	return hubErr
 }
 
 const agyRefreshLogFile = "antigravity-refresh.log"
@@ -431,8 +425,13 @@ func antigravityHookInput(in agyprogram.Input) hookInput {
 // メモリにだけ持ち、起動し直すと忘れるので、ターンの頭では変わっていなくても知らせる）。ターンの頭の呼び出しなら、待つアノテーションの文を添えてターンの始まりを知らせ、
 // 常駐が AI に渡す文を会話に足す答えを返す（サブエージェントの会話のターンは、利用者が話しかけたのでないので知らせない）。
 // 自動・手動のコンパクト（transcript の新規 CHECKPOINT）を検知したら、参加を伝える文を渡し直す（ターンの途中の自動コンパクトも次のモデル呼び出しで拾う）。
-// 編集の直後に書き留めた worktree 重複通知があれば、どの呼び出しでも（サブエージェントの会話でも）会話に足す
+// 編集の直後に書き留めた worktree 重複通知があれば、どの呼び出しでも（サブエージェントの会話でも）会話に足す。
+// 会話のコンパクトのコマンドのターンは、利用者が話しかけたのでないので知らせず、文も足さない（足しても要約に紛れる。待つ文は次のターンで渡す）
 func (h agyHooks) prompt(in agyprogram.Input) []byte {
+	if !in.Subagent() && in.CompactTurnStart() {
+		h.input(in)
+		return agyprogram.Empty
+	}
 	held := agyprogram.TakeWorktreeNotice(in.ArtifactDirectoryPath)
 	if in.Subagent() {
 		return agyprogram.Inject(held)

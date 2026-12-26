@@ -6,6 +6,8 @@ import type { ItemId } from "../../../plugin-api"
 import { type ItemPage, idInText } from "../../../plugin-api"
 import {
   ASSET_ID,
+  type Callouts,
+  CalloutsSchema,
   DOCUMENT_THEME_TYPE,
   MARKDOWN_DOCUMENT_TOKENS,
   NO_ANSWER,
@@ -14,20 +16,18 @@ import {
   parseMarkdown,
   type Scrap,
   ScrapSchema,
+  type Snippets,
+  SnippetsSchema,
   type TourSpot,
   visibleTextIn,
 } from "../../base"
 import {
-  CALLOUTS,
   CHOICES,
   DETAIL,
   pageFieldsInput,
   QUESTION_TEXT,
   QUESTION_TITLE_INPUT,
-  type QuestionCallouts,
   type QuestionChoices,
-  type QuestionSnippets,
-  SNIPPETS,
   TOUR,
 } from "./fields"
 import { kit } from "./kit"
@@ -125,8 +125,8 @@ export const choicesOf = (page: ItemPage): QuestionChoices | undefined => {
 }
 
 // ページ page のスニペット（無いか形に合わなければ空）
-export const snippetsOf = (page: ItemPage): QuestionSnippets => {
-  const parsed = SNIPPETS.safeParse((page as { snippets?: unknown }).snippets)
+export const snippetsOf = (page: ItemPage): Snippets => {
+  const parsed = SnippetsSchema.safeParse((page as { snippets?: unknown }).snippets)
   return parsed.success ? parsed.data : []
 }
 
@@ -137,8 +137,8 @@ export const tourOf = (page: ItemPage): readonly TourSpot[] => {
 }
 
 // ページ page のコールアウト（無いか形に合わなければ空）
-export const calloutsOf = (page: ItemPage): QuestionCallouts => {
-  const parsed = CALLOUTS.safeParse((page as { callouts?: unknown }).callouts)
+export const calloutsOf = (page: ItemPage): Callouts => {
+  const parsed = CalloutsSchema.safeParse((page as { callouts?: unknown }).callouts)
   return parsed.success ? parsed.data : []
 }
 
@@ -182,8 +182,8 @@ export const QUESTION = kit.definePageType({
   fields: {
     question: QUESTION_TEXT.describe("The question"),
     choices: CHOICES.describe("The choices, each with its id (none: the user only writes an answer)").optional(),
-    snippets: SNIPPETS.describe("Texts for the user to copy, each in a box with a Copy button").optional(),
-    callouts: CALLOUTS.describe("Texts the user only reads, each in a box with its title and kind").optional(),
+    snippets: SnippetsSchema.describe("Texts for the user to copy, each in a box with a Copy button").optional(),
+    callouts: CalloutsSchema.describe("Texts the user only reads, each in a box with its title and kind").optional(),
     detail: DETAIL.describe("The id of a page of the worker book with a longer explanation").optional(),
     tour: TOUR.describe("The tour the user can take from a button under the question").optional(),
   },

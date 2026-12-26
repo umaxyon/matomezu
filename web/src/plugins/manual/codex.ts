@@ -50,6 +50,26 @@ export const CODEX_EDITIONS = {
       },
     ],
   },
+  vi: {
+    title: "Cài đặt Codex",
+    pages: [
+      {
+        id: "approval",
+        title: "Cách bật tính năng tự động xét duyệt trong Codex",
+        text: '# Cách bật tính năng tự động xét duyệt trong Codex\n\nCodex CLI có thể xin phép trong terminal mỗi khi tạo nhánh Git hoặc commit thay đổi.\n\nKhi bật tự động xét duyệt, một AI khác quyết định có cho phép các thao tác này hay không. **Thao tác được duyệt sẽ chạy mà không chờ bạn trả lời.** Việc truy cập mạng và ghi ra ngoài thư mục làm việc cũng có thể được xét duyệt.\n\nAI có thể nhầm. Nếu yêu cầu bị từ chối hoặc hết thời gian xét duyệt, thao tác sẽ không chạy và công việc có thể dừng lại. Câu hỏi và yêu cầu đóng trong matomezu vẫn cần bạn trả lời.\n\n## Thiết lập\n\n1. Mở `~/.codex/config.toml` trong môi trường bạn chạy Codex CLI.\n2. Thêm dòng sau vào đầu tệp. Nếu `approvals_reviewer` đã có trước dòng đầu tiên bắt đầu bằng `[`, hãy thay thế cài đặt đó.\n\n```toml\napprovals_reviewer = "auto_review"\n```\n\n3. Khởi động lại Codex CLI.\n\nCài đặt này cũng áp dụng cho các công việc khác dùng cùng tệp cấu hình. Để tự mình xét duyệt trở lại, đổi dòng đó thành `approvals_reviewer = "user"` rồi khởi động lại Codex CLI.\n\nTính năng tự động xét duyệt hoạt động với các cài đặt cho phép Codex xin phép khi cần, chẳng hạn `on-request`. Nó không thay đổi những gì Codex có thể làm mà không cần xin phép.\n\n[Hướng dẫn chính thức của OpenAI (tiếng Anh)](https://learn.chatgpt.com/docs/agent-approvals-security)',
+      },
+    ],
+  },
+  it: {
+    title: "Impostazioni di Codex",
+    pages: [
+      {
+        id: "approval",
+        title: "Come attivare la revisione automatica dei permessi in Codex",
+        text: "# Come attivare la revisione automatica dei permessi in Codex\n\nCodex CLI può chiederti il permesso nel terminale ogni volta che crea un branch di Git o fa un commit.\n\nCon la revisione automatica, un'altra IA decide se consentire queste operazioni. **Le operazioni approvate vengono eseguite senza aspettare la tua risposta.** Possono essere esaminati anche l'accesso alla rete e la scrittura fuori dalla cartella di lavoro.\n\nL'IA può sbagliare. Se una richiesta viene rifiutata o il tempo per la revisione scade, l'operazione non viene eseguita e il lavoro può fermarsi. Le domande e le richieste di chiusura di matomezu hanno ancora bisogno della tua risposta.\n\n## Configurazione\n\n1. Apri `~/.codex/config.toml` nell'ambiente in cui usi Codex CLI.\n2. Aggiungi la riga seguente all'inizio del file. Se `approvals_reviewer` compare già prima della prima riga che inizia con `[`, sostituisci quell'impostazione.\n\n```toml\napprovals_reviewer = \"auto_review\"\n```\n\n3. Riavvia Codex CLI.\n\nL'impostazione vale anche per gli altri lavori che usano lo stesso file di configurazione. Per tornare a decidere di persona, cambia la riga in `approvals_reviewer = \"user\"` e riavvia Codex CLI.\n\nLa revisione automatica funziona con impostazioni come `on-request`, che permettono a Codex di chiedere il permesso quando serve. Non cambia ciò che Codex può fare senza permesso.\n\n[Guida ufficiale di OpenAI (in inglese)](https://learn.chatgpt.com/docs/agent-approvals-security)",
+      },
+    ],
+  },
   ko: {
     title: "Codex 설정",
     pages: [

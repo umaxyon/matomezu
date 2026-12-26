@@ -22,6 +22,7 @@ export const BOX_MESSAGES = defineMessages({
   "{n} px": { en: "{n} px", ja: "{n} px" },
   Theme: { en: "Theme", ja: "テーマ" },
   "Vertical position": { en: "Vertical position", ja: "縦の位置" },
+  "Set vertical position of blocks": { en: "Set vertical position of blocks", ja: "ブロックの縦の位置の変更" },
   Top: { en: "Top", ja: "上" },
   Middle: { en: "Middle", ja: "真ん中" },
   Bottom: { en: "Bottom", ja: "下" },

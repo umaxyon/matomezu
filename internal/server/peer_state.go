@@ -34,7 +34,7 @@ type PeerLive struct {
 	Avatar      string    `json:"avatar,omitempty"`     // 相手のアバターのアセットの id（ペアリングしたホストのレコードの物を HostPeers が入れる）
 	ScreenPort  int       `json:"screenPort,omitempty"` // 相手の画面のポート（最後に hello で聞いた物。名乗らない古い版の相手は無し）
 	OS          HostOS    `json:"os,omitempty"`         // 相手の動いている OS（最後に hello で聞いた物。名乗らない古い版の相手と知らない値は無し）
-	sameMachine bool      // 同機ホストか（最後に hello で聞いた機の印が、このホストの物と同じ。画面には出さない）
+	sameMachine bool      // 同機ホストか（最後に hello で聞いた機の証拠が、このホストの機の鍵で作った物と同じ。画面には出さない）
 	Workrooms   []RoomRow `json:"workrooms,omitempty"` // 相手のワークルームの一覧の写し（つながっていて、写しのあるときだけ）
 	// 相手が、このホストからのプラグインメッセージを許可しているかと、相手の有効のプラグインの id と版（つながっていて、写しのあるときだけ。無ければ分からない）
 	AcceptsPluginMessages *bool            `json:"acceptsPluginMessages,omitempty"`
@@ -107,13 +107,14 @@ type peerState struct {
 	// ワークルームの一覧（peer_rooms.go）
 	rooms      localRooms           // 自分の一覧
 	copies     map[string]*peerCopy // ペアリングしたホスト id → 相手の写し（つながりが切れたら捨てる）
-	fetching   map[string]int       // 取り直しの鍵（fetchOnce）→ 取り直しの様子
+	fetching   map[string]int       // fetchOnce の鍵 → その様子
 	roomsKick  chan struct{}
 	lapseTimer *time.Timer // 自分の一覧の作り直しの予約（参加の有効時間が過ぎる時点。peer_rooms.go の scheduleLapseLocked）
 	roomSeq    uint64      // 一覧の行の様子が変わった順の通し番号（自分の一覧と写しで共に使う。このホストの中だけの物）
 	// hello の確かめ（peers.go の checkPeer）。同じ相手への確かめが重なっても、後に頼んだ物の答えだけを映す
 	helloAsked map[string]uint64 // ペアリングしたホスト id → 最後に頼んだ確かめの番号
 	helloShown map[string]uint64 // ペアリングしたホスト id → 様子とレコードに映した答えの一番新しい番号
+	sightedAt  map[string]string // ペアリングしたホスト id → 最後に知らせ（mDNS）で見えた所（「いなくなる」なら空。peers.go の sighted）
 	noteMu     sync.Mutex        // 聞いた物をレコードに書くのを 1 つずつにする（番号を見てから書き終えるまで持つ）
 }
 
@@ -123,7 +124,7 @@ func newPeerState() *peerState {
 		reverseIn: map[string]*http.Client{}, reverseOut: map[string]*reverseDial{},
 		rooms:  localRooms{epoch: newRandomID(), rows: map[string]roomEntry{}},
 		copies: map[string]*peerCopy{}, fetching: map[string]int{}, roomsKick: make(chan struct{}, 1),
-		helloAsked: map[string]uint64{}, helloShown: map[string]uint64{},
+		helloAsked: map[string]uint64{}, helloShown: map[string]uint64{}, sightedAt: map[string]string{},
 	}
 }
 
@@ -333,6 +334,7 @@ func (h *Hub) followPeers(e *hostEntrance) {
 		delete(ps.copies, id)
 		delete(ps.helloAsked, id)
 		delete(ps.helloShown, id)
+		delete(ps.sightedAt, id)
 	}
 	var accepting []string // プラグインメッセージの許可が変わったホスト（知らせるのは、新しい known を入れてから。相手が取り直して古い値を読まない）
 	for id, r := range now {
@@ -432,15 +434,16 @@ func (h *Hub) HostPeers() HostPeers {
 			if _, paired := ps.known[s.HostID]; paired || s.Protocol != int(e.proto.Load()) {
 				continue
 			}
+			name, userName := clipName(s.Name), clipName(s.UserName)
 			out.Found = append(out.Found, FoundHost{
-				HostID: s.HostID, Name: s.Name, UserName: s.UserName, Label: hostLabel(s.Name, s.UserName, s.HostID),
+				HostID: s.HostID, Name: name, UserName: userName, Label: hostLabel(name, userName, s.HostID),
 				Addr: net.JoinHostPort(s.Addr, strconv.Itoa(s.Port)),
 			})
 		}
 	}
 	for from, in := range ps.incoming {
 		if in.request != "" && in.request != requestPutting {
-			out.Requests = append(out.Requests, PairingRequestLabel{Request: in.request, Label: hostLabel(clipName(in.commit.Name), clipName(in.commit.UserName), from)})
+			out.Requests = append(out.Requests, PairingRequestLabel{Request: in.request, Label: hostLabel(in.commit.Name, in.commit.UserName, from)})
 		}
 	}
 	slices.SortFunc(out.Requests, func(a, b PairingRequestLabel) int { return strings.Compare(a.Request, b.Request) })
@@ -517,7 +520,7 @@ func (h *Hub) noteConnected(id string, heard *peerHeard) {
 		}
 		args := map[string]any{}
 		if heard != nil {
-			name, userName := clipName(heard.Name), clipName(heard.UserName)
+			name, userName := heard.Name, heard.UserName
 			if name != r.Name || userName != r.UserName || heard.Avatar != r.Avatar {
 				args = map[string]any{"name": name, "userName": userName, "avatar": heard.Avatar}
 			}

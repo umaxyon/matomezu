@@ -13,13 +13,19 @@ export interface Versioned {
   readonly migrate?: Migrations
 }
 
-// 版 from のデータ data を、定義 def の今の版の形にした物（from は今の版より古い。関数は E166 で揃っている）
+// migrate の関数と、種類の pageCopies.with に渡す、データ data の写し（関数が受けた物を書き換えても、元のデータが変わらないように）。
+// 残すデータは JSON なので JSON を通して写す（常駐のエンジン（goja）に structuredClone は無い）
+export const copyToMigrate = (data: unknown): unknown =>
+  data === undefined ? undefined : JSON.parse(JSON.stringify(data))
+
+// 版 from のデータ data を、定義 def の今の版の形にした物（from は今の版より古い。関数は E166 で揃っている）。今の版なら、写さずにそのまま返す
 export function migrated(def: Versioned, from: number, data: unknown): unknown {
-  let moved = data
-  for (let v = from; v < (def.version ?? 1); v++) {
+  const version = def.version ?? 1
+  if (from >= version) return data
+  let moved = copyToMigrate(data)
+  for (let v = from; v < version; v++) {
     const step = def.migrate?.[v]
-    if (step === undefined)
-      fail("E166", { kind: "definition", id: def.id, version: `${def.version ?? 1}`, from: `${v}` })
+    if (step === undefined) fail("E166", { kind: "definition", id: def.id, version: `${version}`, from: `${v}` })
     moved = step(moved)
   }
   return moved

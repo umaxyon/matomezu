@@ -89,6 +89,11 @@ import {
 // 常駐が答えなかった（常駐から開いていない）
 export class NoServer {}
 
+// 同じブラウザのビジターの窓が多すぎて、常駐がこの窓をつながなかった
+export class TooManyWindows {}
+
+export const TOO_MANY_WINDOWS_RETRY_MS = 10_000 // 窓が多すぎてつながらなかったとき、つなぎ直すまでの間
+
 // 参加者の様子のうち、空でない項目だけの物（どの項目も空なら undefined。participant-live の知らせの participant などの、様子でない物は落とす）
 const liveOf = (v: z.output<typeof ParticipantLiveFieldsSchema>): ParticipantLive | undefined => {
   const kept = Object.fromEntries(
@@ -184,6 +189,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     instance: () => instance,
     show: () => show(),
     visitor: () => role === "visitor",
+    formStale: () => formStale,
   })
   const { settle, pump, tellAIEditTickets, tellLog, logLine } = queue
   const watch = createLinkWatch({
@@ -409,7 +415,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     net.reload(carry(notice))
   }
   // 利用者が窓を離れるときも運ぶ（matomezu が読み直すときは、もう運んだので運ばない）。窓を閉じたときのために、
-  // まだ送り届けていない最初のアクションバルクを、窓が閉じても届くように送る（運んだ物と重なっても、常駐は同じ番号の物を二度行わない）
+  // まだ送り届けていないアクションバルクをまとめて、窓が閉じても届くように送る（運んだ物と重なっても、常駐は同じ番号の物を二度行わない）
   net.onLeave(() => {
     queue.sendOnLeave()
     return reloading ? undefined : carry()
@@ -433,7 +439,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     )
   }
 
-  // 知らせを受ける処理を source に付ける。first はつながって最初の hello を待つ間だけの約束（hello で果たし、つながらなければ NoServer で断る）
+  // 知らせを受ける処理を source に付ける。first はつながって最初の hello を待つ間だけの約束（hello で果たし、つながらなければ NoServer、窓が多すぎれば TooManyWindows で断る）
   const attach = (source: Events, first: { resolve: () => void; reject: (e: unknown) => void } | null) => {
     events = source
     const on = (name: string, listener: (data: string) => void) =>
@@ -477,6 +483,18 @@ export function serverClient(net: Net = browserNet): HostClient {
           }
         })
         .catch(() => {})
+    })
+    // 常駐は訳を知らせてすぐ閉じる。ブラウザに任せるとすぐつなぎ直し続けるので、閉じて間をあける
+    on("too-many-windows", () => {
+      source.close()
+      if (first) {
+        first.reject(new TooManyWindows())
+        return
+      }
+      lost("too many windows are open in this browser; connecting again later")
+      net.later(() => {
+        if (events === source) attach(net.events("api/events"), null)
+      }, TOO_MANY_WINDOWS_RETRY_MS)
     })
     on("hello", data => {
       const was = client
@@ -739,7 +757,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     })
   }
   // ブックのデータを変える頼み（アクションのほか）を送る。formStale の間は送らずに、届かなかったのと同じに返す
-  // （ペアリングしたホストの頼み・更新はブックのデータの形に依らないので、送る。更新は形の違いを直す道でもある）
+  // （この口を通さず直に送る物は server-requests.ts の頭に書く。更新は形の違いを直す道でもあるので、直に送る）
   const sendWrite = (path: string, body: unknown) => sendWriteBody(path, "application/json", JSON.stringify(body))
   const sendWriteBody = (path: string, type: string, body: BodyInit) =>
     formStale
@@ -750,7 +768,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     watch.stop()
     events?.close()
   }
-  // 知らせにつなぎ、最初の hello を待つ。つながらなければ NoServer
+  // 知らせにつなぎ、最初の hello を待つ。つながらなければ NoServer、窓が多すぎれば TooManyWindows
   const listen = () => new Promise<void>((resolve, reject) => attach(net.events("api/events"), { resolve, reject }))
 
   // 読んだブックと設定に、追加プラグインのコードを読んで添える（load・loadToDraw）

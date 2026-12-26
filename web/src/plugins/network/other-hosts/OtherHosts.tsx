@@ -4,7 +4,7 @@
 // そのホストへの未配達のメッセージがあれば封筒と数（押すと未配達のメッセージのダイアログ）、右端に、そのホストの利用者へ郵便を書くボタン（ペンを添えた封筒。書くダイアログ））。名前を押すと、コントロールセンターの選んでいる物にし、フッタフレームに詳しい所が出る。
 // ▸ を押すと行を開き、相手のワークルームの行（名前と作業中・空き、AI が生きていなければ薄くして応答なし。常駐が持つ相手の一覧の写しから。見るだけ）を出す。つながっていなければ「つながっていません」だけ。
 // 節を出したときと［↻］を押したときに、ペアリングしたホストとつながっているかを常駐に確かめてもらう（つながっていれば常駐が写しも取り直す。間を置いて確かめ続けない）
-import { useEffect, useState } from "react"
+import { type ReactNode, useEffect, useState } from "react"
 import { NO_STATE } from "../../../plugin-api"
 import { useActions, useMessages, useSetPluginStateById, useSettings } from "../../../plugin-api/ui"
 import { NO_AVATAR, OUTBOX_LETTER_WRITE_DIALOG } from "../../base"
@@ -12,6 +12,7 @@ import {
   AvatarView,
   Band,
   ChevronIcon,
+  HiddenPaneScope,
   IconButton,
   LineIcon,
   OneLineText,
@@ -19,6 +20,7 @@ import {
   type PeerLive,
   useAskHosts,
   useOutboxLetterWritable,
+  useScreenRegionRef,
   WriteMailIcon,
 } from "../../base/ui"
 import { PICKED_STATE } from "../control-center-ids"
@@ -35,12 +37,14 @@ import { useHostRows } from "./useHostRows"
 // 行のアバターの大きさ（上の参加者リストの鳥と同じ。px）
 const AVATAR_SIZE = 22
 
-export function OtherHosts({ picked }: { picked: { kind: string; id: string } | typeof NO_STATE }) {
+type HostProps = { peopleHidden: boolean; picked: { kind: string; id: string } | typeof NO_STATE }
+
+export function OtherHosts(props: HostProps) {
   const on = useSettings().values[CONNECT_HOSTS.id] === true
-  return on ? <Section picked={picked} /> : null
+  return on ? <Section {...props} /> : null
 }
 
-function Section({ picked }: { picked: { kind: string; id: string } | typeof NO_STATE }) {
+function Section({ picked, peopleHidden }: HostProps) {
   const t = useMessages(kit)
   const ask = useAskHosts()
   const { openDialog } = useActions()
@@ -58,7 +62,7 @@ function Section({ picked }: { picked: { kind: string; id: string } | typeof NO_
     void ask({ kind: "check" }).catch(() => {})
   }, [ask])
   return (
-    <Panel className={styles.section}>
+    <Panel inert={peopleHidden} data-participants="" className={styles.section}>
       <Band spread>
         <h2 className={styles.heading}>{t("Other hosts")}</h2>
         <span className={styles.tools}>
@@ -88,74 +92,85 @@ function Section({ picked }: { picked: { kind: string; id: string } | typeof NO_
         </span>
       </Band>
       {rows.length === 0 ? <p className={styles.note}>{t("No paired hosts")}</p> : null}
-      <ul className={styles.rows}>
-        {rows.map(row => (
-          <li
-            key={row.record.id}
-            className={styles.row}
-            data-selected={picked !== NO_STATE && picked.kind === PAIRED_HOST.id && picked.id === row.record.id}
-            data-paired-host={row.record.hostId}
-          >
-            <div className={styles.line}>
-              <button
-                type="button"
-                className={styles.open}
-                aria-expanded={opened.has(row.record.id)}
-                aria-label={t("Workrooms of {name}", { name: row.label })}
-                onClick={() => toggle(row.record.id)}
-              >
-                <ChevronIcon size={12} />
-              </button>
-              <button
-                type="button"
-                className={styles.pick}
-                onClick={() => setById(PICKED_STATE, { kind: PAIRED_HOST.id, id: row.record.id })}
-              >
-                <span
-                  className={styles.dot}
-                  data-connected={row.live?.state === "connected"}
-                  role="img"
-                  aria-label={row.live?.state === "connected" ? t("Connected") : t("Not connected")}
-                />
-                <AvatarView asset={row.record.avatar ?? NO_AVATAR} size={AVATAR_SIZE} />
-                <span className={styles.names}>
-                  <OneLineText className={styles.name} text={row.userLabel} />
-                  <ScreenPortNote live={row.live} short className={styles.rowScreenPort} />
-                </span>
-                {row.record.listed === "hidden" ? (
-                  <span className={styles.hidden} role="img" aria-label={t("Hidden from the host list for AIs")}>
-                    <EyeHiddenIcon size={12} />
-                  </span>
-                ) : null}
-              </button>
-              {row.live && row.live.heldMessages.length > 0 ? (
+      <HiddenPaneScope shown={!peopleHidden}>
+        <HostRows>
+          {rows.map(row => (
+            <li
+              key={row.record.id}
+              className={styles.row}
+              data-selected={picked !== NO_STATE && picked.kind === PAIRED_HOST.id && picked.id === row.record.id}
+              data-paired-host={row.record.hostId}
+            >
+              <div className={styles.line}>
                 <button
                   type="button"
-                  className={styles.held}
-                  title={t("{count} undelivered messages", { count: row.live.heldMessages.length })}
-                  aria-label={t("{count} undelivered messages", { count: row.live.heldMessages.length })}
-                  onClick={() => openDialog(HELD_MESSAGES_DIALOG.id, { pairedHost: row.record.id })}
+                  className={styles.open}
+                  aria-expanded={opened.has(row.record.id)}
+                  aria-label={t("Workrooms of {name}", { name: row.label })}
+                  onClick={() => toggle(row.record.id)}
                 >
-                  <EnvelopeIcon />
-                  {row.live.heldMessages.length}
+                  <ChevronIcon size={12} />
                 </button>
-              ) : null}
-              <button
-                type="button"
-                className={styles.write}
-                title={t("Write mail to {name}", { name: row.userLabel })}
-                aria-label={t("Write mail to {name}", { name: row.userLabel })}
-                disabled={!writable}
-                onClick={() => openDialog(OUTBOX_LETTER_WRITE_DIALOG.id, { addressee: row.record.hostId })}
-              >
-                <WriteMailIcon />
-              </button>
-            </div>
-            {opened.has(row.record.id) ? <Workrooms live={row.live} /> : null}
-          </li>
-        ))}
-      </ul>
+                <button
+                  type="button"
+                  className={styles.pick}
+                  onClick={() => setById(PICKED_STATE, { kind: PAIRED_HOST.id, id: row.record.id })}
+                >
+                  <span
+                    className={styles.dot}
+                    data-connected={row.live?.state === "connected"}
+                    role="img"
+                    aria-label={row.live?.state === "connected" ? t("Connected") : t("Not connected")}
+                  />
+                  <AvatarView asset={row.record.avatar ?? NO_AVATAR} size={AVATAR_SIZE} />
+                  <span className={styles.names}>
+                    <OneLineText className={styles.name} text={row.userLabel} />
+                    <ScreenPortNote live={row.live} short className={styles.rowScreenPort} />
+                  </span>
+                  {row.record.listed === "hidden" ? (
+                    <span className={styles.hidden} role="img" aria-label={t("Hidden from the host list for AIs")}>
+                      <EyeHiddenIcon size={12} />
+                    </span>
+                  ) : null}
+                </button>
+                {row.live && row.live.heldMessages.length > 0 ? (
+                  <button
+                    type="button"
+                    className={styles.held}
+                    title={t("{count} undelivered messages", { count: row.live.heldMessages.length })}
+                    aria-label={t("{count} undelivered messages", { count: row.live.heldMessages.length })}
+                    onClick={() => openDialog(HELD_MESSAGES_DIALOG.id, { pairedHost: row.record.id })}
+                  >
+                    <EnvelopeIcon />
+                    {row.live.heldMessages.length}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className={styles.write}
+                  title={t("Write mail to {name}", { name: row.userLabel })}
+                  aria-label={t("Write mail to {name}", { name: row.userLabel })}
+                  disabled={!writable}
+                  onClick={() => openDialog(OUTBOX_LETTER_WRITE_DIALOG.id, { addressee: row.record.hostId })}
+                >
+                  <WriteMailIcon />
+                </button>
+              </div>
+              {opened.has(row.record.id) ? <Workrooms live={row.live} /> : null}
+            </li>
+          ))}
+        </HostRows>
+      </HiddenPaneScope>
     </Panel>
+  )
+}
+
+// ペアリングしたホストの行の並び（スクロールする画面区画）
+function HostRows({ children }: { children: ReactNode }) {
+  return (
+    <ul ref={useScreenRegionRef(kit.name("paired-host-rows"))} className={styles.rows}>
+      {children}
+    </ul>
   )
 }
 

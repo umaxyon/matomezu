@@ -16,6 +16,7 @@ import {
   SplitHandle,
   useAnchorsScroll,
   usePointerDrag,
+  useScreenRegionRef,
 } from "../../base/ui"
 import { kit } from "../kit"
 import type { Project } from "../project"
@@ -78,7 +79,8 @@ export function StoryMap({
     setSelected(NOTHING)
     setPicked(NO_ARROWS)
   })
-  const scroll = useAnchorsScroll() // 中の物の伝言や印を、スクロールで見えている所だけに出す
+  const scroll = useAnchorsScroll(kit.name("story-map")) // 中の物の伝言や印を、スクロールで見えている所だけに出す
+  const faceRegion = useScreenRegionRef(kit.name("story-map-face")) // 面が枠より小さくても、囲んだ所が倍率に付いて動くように、面の大きさの入れ物が名乗る
   const viewportRef = useMemo(
     () =>
       joinRefs<HTMLDivElement>(el => {
@@ -175,7 +177,7 @@ export function StoryMap({
           tabIndex={0}
           onKeyDown={onKeyDown}
         >
-          <div className={styles.sizer} style={{ width: FACE_W * zoom, height: FACE_H * zoom }}>
+          <div ref={faceRegion} className={styles.sizer} style={{ width: FACE_W * zoom, height: FACE_H * zoom }}>
             <div
               ref={face}
               className={styles.face}
