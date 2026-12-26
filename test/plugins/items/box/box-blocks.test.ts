@@ -3,10 +3,11 @@ import { expect, test } from "bun:test"
 import { pagesOf } from "../../../../web/src/core/book"
 import { shapesOf } from "../../../../web/src/core/placed"
 import type { Book } from "../../../../web/src/core/schema/book"
+import { NOT_TRUNCATED } from "../../../../web/src/plugins/base/ai-look/truncated"
 import { GAP } from "../../../../web/src/plugins/base/place/push"
 import { blocksPlaceWidth } from "../../../../web/src/plugins/base/text/blocks"
 import { shapesText } from "../../../../web/src/plugins/base/text/shape-text"
-import { BOX_LOOK, headHeight } from "../../../../web/src/plugins/items/box/size"
+import { BOX_LOOK, boxTruncated, headHeight, placedWidth } from "../../../../web/src/plugins/items/box/size"
 import { boxLabel, placeBox } from "../../../boxes"
 import { type newStore, sizedStore, CORE_CATALOG as TEXT_CATALOG } from "../../../support"
 
@@ -174,4 +175,27 @@ test("上下1行ずつが入る高さで一括指定すると区切り線の分�
       120,
     ),
   )
+})
+
+test("アイコンのある内包ボックスの上下を替えると、替えたあとの位置で字が全部入る大きさになる", () => {
+  const icon = "@matomezu/aws-icons:vpc"
+  const text = "あ".repeat(60)
+  const placed = (vAlign: "top" | "bottom") => {
+    const store = sizedStore()
+    const content = { blocks: [{ id: "a", text, align: "left" as const }] }
+    const props = { icon, vAlign }
+    const w = blocksPlaceWidth(content.blocks) + PAD_X
+    const h = headHeight(content.blocks, w, props)
+    expect(placeBox(store, { at: { x: 100, y: 100 }, w, h, props, content }, "", ON).ok).toBe(true)
+    return { store, w, h, blocks: content.blocks }
+  }
+  const down = placed("bottom")
+  expect(down.store.actions.perform("@matomezu/box:box-valign-set", { box: "n1", vAlign: "top" }, ON).ok).toBe(true)
+  const { w, h } = shape(down.store, "n1")
+  expect(boxTruncated(down.blocks, { w: w!, h: h! }, { icon, vAlign: "top" })).toBe(NOT_TRUNCATED)
+  expect(w).toBe(placedWidth(down.blocks, { icon, vAlign: "top" }))
+  // 上から下へは、絵の分を足さない
+  const up = placed("top")
+  expect(up.store.actions.perform("@matomezu/box:box-valign-set", { box: "n1", vAlign: "bottom" }, ON).ok).toBe(true)
+  expect(shape(up.store, "n1").w).toBe(up.w)
 })

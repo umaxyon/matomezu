@@ -103,8 +103,8 @@ export const BOX_VALIGN_SET = kit.defineAction({
     const { vAlign: _old, ...rest } = box.props
     const props = args.vAlign ? { ...rest, vAlign: args.vAlign } : rest
     const blocks = (box.blocks ?? []).map(({ vAlign: _position, ...block }) => block)
-    const fitted = fitBlocks(ctx.catalog, page, box, blocks) as typeof box
-    const next = replaceAnywhere(ctx.catalog, page, shiftChildren({ ...fitted, props }, box), false)
+    const fitted = fitBlocks(ctx.catalog, page, { ...box, props }, blocks) as typeof box
+    const next = replaceAnywhere(ctx.catalog, page, shiftChildren(fitted, box), false)
     return next === CANNOT_PLACE ? { declined: "the box would not fit on the paper" } : { next, result: {} }
   },
 })
