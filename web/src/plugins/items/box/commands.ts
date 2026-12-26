@@ -12,7 +12,7 @@ import {
   stringifyRich,
 } from "../../base"
 import { BLOCK_REMOVE, BLOCK_UPDATE, BOX_VALIGN_SET } from "./actions"
-import { BOX_BLOCKS_SCOPE, BOX_EDIT_DIALOG, type BoxShape } from "./box"
+import { BOX_BLOCKS_SCOPE, BOX_EDIT_DIALOG, type BoxShape, NEST_BOX } from "./box"
 import { kit } from "./kit"
 import { selectedBlocks } from "./select"
 import type { BlockPosition, VAlign } from "./size"
@@ -40,7 +40,7 @@ export function decoratedAll(text: string, d: Decoration): string {
   )
 }
 
-// 箱 box の縦の位置を vAlign にする（null は消して自動に戻す）
+// 箱 box の縦の位置を vAlign にする（null は消して自動に戻す）。内包ボックスは、ブロックの個別の位置も消す
 export const BOX_SET_VALIGN = kit.defineCommand({
   id: "box-set-valign",
   performs: [ITEM_UPDATE, BOX_VALIGN_SET.id],
@@ -49,7 +49,7 @@ export const BOX_SET_VALIGN = kit.defineCommand({
   run: (ctx, a, { box, vAlign }: { box: string; vAlign: VAlign | null }) => {
     if (!hasOpenedPage(ctx)) return
     const found = findShape(ctx.page, box)
-    if (found !== NO_ITEM && (found.shape as BoxShape).blocks?.some(b => b.vAlign))
+    if (found !== NO_ITEM && found.shape.item === NEST_BOX.id)
       a.perform(BOX_VALIGN_SET.id, { box, vAlign }, { page: ctx.page.id })
     else a.perform(ITEM_UPDATE, { item: box, props: { vAlign } }, { page: ctx.page.id })
   },

@@ -26,7 +26,15 @@ const HEAD = `# 言葉
 
 // 用語集 g の md（形はプロジェクト用語集のプラグインの glossaryMd。見出しは開発の用語集の日本語）
 export const glossaryMd = (g: Glossary): string =>
-  projectGlossaryMd(g, { head: HEAD, noCategory: "分類なし", term: "言葉", meaning: "意味", banned: "使わない言葉" })
+  projectGlossaryMd(g, {
+    head: HEAD,
+    noCategory: "分類なし",
+    term: "言葉",
+    meaning: "意味",
+    banned: "使わない言葉",
+    withInstead: (word, instead) => `${word}（${instead}）`,
+    separator: "・",
+  })
 
 // 保管庫フォルダ home の用語集。常駐のブックが無いか Off なら undefined、読めなければ throw
 export function readGlossary(home: string, page = GLOSSARY_PAGE): Glossary | undefined {

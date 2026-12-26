@@ -174,15 +174,6 @@ func grokHeldFolder() string {
 // stdinGrokInput は、標準入力に来た Grok のフックの入力（端末なら読まない）
 func stdinGrokInput() grokprogram.Input { return grokprogram.ReadInput(stdinHookBytes()) }
 
-// stdinHookBytes は、標準入力に来たフックの入力（端末なら読まない）
-func stdinHookBytes() []byte {
-	if st, err := os.Stdin.Stat(); err != nil || st.Mode()&os.ModeCharDevice != 0 {
-		return nil
-	}
-	b, _ := io.ReadAll(io.LimitReader(os.Stdin, 16<<20))
-	return b
-}
-
 // input は、フックの入力 in を、AI を問わないフックの入力に読み替える
 func (h grokHooks) input(in grokprogram.Input) hookInput {
 	hook := hookInput{
