@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
+import { afterFrames } from "./helpers/frames"
 import { items, onPaper } from "./helpers/paper"
 import { storedBooks } from "./helpers/stored"
 import { openFirstBook } from "./helpers/url"
@@ -94,4 +95,31 @@ test("テーブルの箱の列をつかんで同じ箱の別の列の上へ落�
   // name を email の下半分へ落とす → 最後
   await drag("name", r => r.y + r.height - 3, "email")
   await expect.poll(names).toEqual(["id", "email", "name"])
+})
+
+test("箱の行をつかんで動かしている間に Escape を押すと、並べ替えをやめる。そのまま動かして離しても並びは変わらず、箱の選択は残る", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  const users = await addTable(page, 200, "users", ["id", "email", "name"])
+  const rows = users.locator("[data-row]")
+  await expect(rows).toHaveText(["id", "email", "name"])
+  const from = (await rows.nth(2).boundingBox())!
+  const to = (await rows.nth(0).boundingBox())!
+  await page.mouse.move(from.x + 30, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(from.x + 30, to.y + 3, { steps: 8 })
+  await expect(users.locator("[data-carried]")).toHaveCount(1)
+  await page.keyboard.press("Escape")
+  await expect(users.locator("[data-carried]")).toHaveCount(0)
+  await page.mouse.move(from.x + 32, to.y + 5, { steps: 4 })
+  await afterFrames(page)
+  await expect(users.locator("[data-carried]")).toHaveCount(0)
+  await page.mouse.up()
+  await afterFrames(page)
+  await expect(rows).toHaveText(["id", "email", "name"])
+  await expect(users).toHaveAttribute("data-selected", "true")
+  // 取り消したあとも、ダブルクリックで行の編集を開ける
+  await rows.nth(2).dblclick()
+  await expect(page.getByRole("dialog", { name: "行の編集" })).toBeVisible()
 })

@@ -1,6 +1,7 @@
 // 検索（base の検索ダイアログ。探せるのはマークダウン・図面などのページ）: Mod+F で開き、打つと当たりを数えて光らせ、次・前へ移り、置き換え、閉じると今の当たりを選ぶ。
 // ブック全体の検索は、当たりのある次のページを開いて移る。ダイアログは見出しを掴んで動かせる
 import { expect, type Page, test } from "./fixtures"
+import { afterFrames } from "./helpers/frames"
 import { TO_TEXT_START } from "./helpers/keys"
 import { addFromTabs, newMarkdownBook } from "./helpers/new-book"
 import { addBox, drawLine, items, onPaper } from "./helpers/paper"
@@ -208,4 +209,55 @@ test("図面では線のキャプションの当たりに枠を付け、閉じ�
   await page.keyboard.press("Escape")
   await expect(dialog(page)).toBeHidden()
   await expect(line).toHaveAttribute("data-selected", "true")
+})
+
+// 検索ダイアログの見出しをつかんで、窓の (x, y) まで動かす（離さない）
+async function dragHead(page: Page, x: number, y: number) {
+  const at = (await dialog(page).getByText("検索", { exact: true }).boundingBox())!
+  await page.mouse.move(at.x + 5, at.y + 5)
+  await page.mouse.down()
+  await page.mouse.move(x, y, { steps: 5 })
+}
+
+test("検索ダイアログを動かしている間に Escape を押すと、閉じずに元の所へ戻る。入力Formに戻って押すと閉じる", async ({
+  page,
+}) => {
+  await markdownBook(page, "猫")
+  await page.keyboard.press("ControlOrMeta+f")
+  const first = (await dialog(page).boundingBox())!
+  await dragHead(page, 300, 300)
+  await expect.poll(async () => (await dialog(page).boundingBox())!.x).toBeLessThan(first.x - 50)
+  await page.keyboard.press("Escape")
+  await expect.poll(() => dialog(page).boundingBox()).toEqual(first)
+  await page.mouse.move(320, 320, { steps: 3 })
+  await page.mouse.up()
+  await afterFrames(page)
+  expect(await dialog(page).boundingBox()).toEqual(first)
+  // 動かしたあとの取り消しは、前に動かした所へ戻る
+  await dragHead(page, 300, 300)
+  await page.mouse.up()
+  const moved = (await dialog(page).boundingBox())!
+  await dragHead(page, 500, 200)
+  await page.keyboard.press("Escape")
+  await expect.poll(() => dialog(page).boundingBox()).toEqual(moved)
+  await page.mouse.up()
+  await dialog(page).getByLabel("探す", { exact: true }).click()
+  await page.keyboard.press("Escape")
+  await expect(dialog(page)).toBeHidden()
+})
+
+test("右下へ寄せた検索ダイアログは、窓を縮めても見出しをつかめる所に残り、窓を戻すと元の所へ戻る", async ({ page }) => {
+  await markdownBook(page, "猫")
+  await page.keyboard.press("ControlOrMeta+f")
+  const view = page.viewportSize()!
+  await dragHead(page, view.width - 5, view.height - 5)
+  await page.mouse.up()
+  const moved = (await dialog(page).boundingBox())!
+  await page.setViewportSize({ width: view.width - 300, height: view.height - 200 })
+  await expect(dialog(page).getByText("検索", { exact: true })).toBeInViewport({ ratio: 1 })
+  await dragHead(page, 200, 200)
+  await page.keyboard.press("Escape")
+  await page.mouse.up()
+  await page.setViewportSize(view)
+  await expect.poll(() => dialog(page).boundingBox()).toEqual(moved)
 })

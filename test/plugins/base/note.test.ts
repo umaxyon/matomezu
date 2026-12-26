@@ -389,21 +389,23 @@ test("読んだら消す伝言の見込み: 読まれたら設定に依らず、
 })
 
 test("スタンドで送る物: 新しい伝言は文と送り先があれば付け、付けた伝言は文が変わったときだけ再送する", () => {
+  const { store, a, b } = ready()
+  const drawn = pagesOf(store.state.getState().books.b1 as Drawing)[0]!
   const fresh = (text: string, workroom = "w") => ({
     on: { page: "p1" },
     note: NEW_NOTE,
-    anchors: ["a", "b"] as Anchors,
+    anchors: [a, b] as Anchors,
     texts: {},
     workroom,
     text,
     removeOnRead: true,
   })
-  expect(noteSendOf(fresh("見て"), undefined, MD)).toEqual({
+  expect(noteSendOf(fresh("見て"), undefined, drawn)).toEqual({
     action: "@matomezu/base:note-add",
-    args: { workroom: "w", anchors: ["a", "b"], text: "見て", removeOnRead: true },
+    args: { workroom: "w", anchors: [a, b], text: "見て", removeOnRead: true },
   })
-  expect(noteSendOf(fresh("  "), undefined, MD)).toBeNull() // 空白だけの文
-  expect(noteSendOf(fresh("見て", NO_RECIPIENT), undefined, MD)).toBeNull() // 送り先を選んでいない
+  expect(noteSendOf(fresh("  "), undefined, drawn)).toBeNull() // 空白だけの文
+  expect(noteSendOf(fresh("見て", NO_RECIPIENT), undefined, drawn)).toBeNull() // 送り先を選んでいない
   const note: Annotation = {
     id: "n1",
     annotation: "@matomezu/base:note",
@@ -444,6 +446,54 @@ test("新しい伝言のスパンは、選んだときから字が変われば�
     removeOnRead: false,
   })
   expect(noteSendOf(stand, undefined, now("前 後"))).toBeNull()
+})
+
+test("新しい伝言は、付ける物の一部がページから消えれば残りに付け、全部消えれば送れない", () => {
+  const { store, a, b } = ready()
+  const pageNow = () => pagesOf(store.state.getState().books.b1 as Drawing)[0]!
+  const stand = {
+    on: { page: "p1" },
+    note: NEW_NOTE,
+    anchors: [a, b] as Anchors,
+    texts: {},
+    workroom: "w",
+    text: "見て",
+    removeOnRead: false,
+  }
+  expect(noteSendOf(stand, undefined, pageNow())?.args).toMatchObject({ anchors: [a, b] })
+  expect(noteSendOf({ ...stand, anchors: [a, "gone"] }, undefined, pageNow())?.args).toMatchObject({ anchors: [a] })
+  expect(noteSendOf({ ...stand, anchors: ["gone"] }, undefined, pageNow())).toBeNull()
+  // レコードの伝言は、付ける物が開いたページに無くても送れる
+  const on = { subject: "@matomezu/taskboard:ticket", record: "t1" } as never
+  expect(noteSendOf({ ...stand, on, anchors: ["t1"] }, undefined, pageNow())?.args).toMatchObject({ anchors: ["t1"] })
+})
+
+test("同じページで選び直すと、書いた文・画像・送り先を引き継ぐ。手を付けていない引用は引き継がない", () => {
+  const { store, a, b } = ready()
+  const screen = screenOfStage(store.state.getState().window, "s1")?.id ?? ""
+  const stand = () => pluginValueOf(store.state.getState().pluginValues, screen, NOTE_STAND)
+  const tell = (arg: unknown) => store.actions.command("s1", "@matomezu/base:tell-ai", arg as never)
+  const write = (more: object) =>
+    store.setPluginState(NOTE_STAND.id, screen, { ...(stand() as object), ...more } as never)
+  tell(a)
+  write({ text: "見て", images: ["x"], workroom: "w", tab: "direct", removeOnRead: false })
+  tell(b)
+  expect(stand()).toMatchObject({
+    anchors: [b],
+    text: "見て",
+    images: ["x"],
+    workroom: "w",
+    tab: "direct",
+    removeOnRead: false,
+  })
+  tell({ anchors: [a], quote: "> 囲んだ字" })
+  expect(stand()).toMatchObject({ anchors: [a], text: "見て" })
+  write({ text: "> 前の字", quote: "> 前の字" })
+  tell(b)
+  expect(stand()).toMatchObject({ anchors: [b], text: "" })
+  write({ on: { page: "別のページ" }, text: "よそで書いた文" })
+  tell(a)
+  expect(stand()).toMatchObject({ on: { page: "p1" }, text: "" })
 })
 
 test("個別指示のタブが選んでいるものとする送り先: 選んだワークルームが在ればそれ（空室でも）、でなければ空室でない先頭、それも無ければ先頭（無ければ選んでいない）", () => {
