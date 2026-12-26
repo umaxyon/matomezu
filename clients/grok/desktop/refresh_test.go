@@ -203,6 +203,7 @@ func TestClear(t *testing.T) {
 		{name: "another turn starts first", streams: [][]string{{startedOther}}, want: ErrOthersMessage.Error(), undone: true},
 		{name: "another turn starts first, too late to withdraw", streams: [][]string{{startedOther, clearedMine}}, gone: true, undone: true},
 		{name: "another turn starts first, withdrawn at the second try", streams: [][]string{{startedOther, settledOther, clearedMine}}, stuck: 1, want: ErrOthersMessage.Error(), undone: true},
+		{name: "another turn starts first, withdrawn only at the end", streams: [][]string{{startedOther}}, stuck: 1, want: ErrOthersMessage.Error(), undone: true},
 		{name: "the history is not replaced", streams: [][]string{{startedMine, clearedOther}}, want: ErrNotCleared.Error()},
 		{name: "ends without the proof", streams: [][]string{{startedMine, settledMine}}, want: ErrNotCleared.Error()},
 		{name: "ends before it starts", streams: [][]string{{settledMine}}, want: "before it started", undone: true},

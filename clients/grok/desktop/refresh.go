@@ -191,7 +191,10 @@ func (d Daemon) Clear(ctx context.Context, session, text string, waits RefreshWa
 		return turn
 	})
 	if err != nil && turn != nil && !turn.started {
-		_, _ = turn.withdraw() // 失敗と伝えたあとで、遅れて空にしない
+		// 失敗と伝えたあとで、遅れて空にしない
+		if withdrawn, _ := turn.withdraw(); withdrawn && turn.behind {
+			return ErrOthersMessage
+		}
 	}
 	return err
 }

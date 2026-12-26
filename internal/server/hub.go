@@ -178,6 +178,7 @@ type Hub struct {
 	refreshShown           map[string][]string                   // 参加者の id → 窓に知らせた、リフレッシュリクエストのやり方（watch_lines.go の refreshModesLocked）
 	clearedInPlace         map[string]string                     // 参加者の id → 同じ会話のまま空になったと見た会話のセッション id（あとから失敗の報告が来たら伝える。次の頼みを渡すまで。メモリだけ。refresh.go）
 	refreshReady           map[string]bool                       // 参加者の id → ターンが正常終了し、watch 側へリフレッシュリクエストを流してよい状態（メモリだけ。refresh.go）
+	clearing               map[string]*clearingInPlace           // 参加者の id → 同じ会話のまま空にする頼みを流した watch の様子（メモリだけ。refresh.go）
 	compacting             map[string]*wakeLine                  // 参加者の id → 会話のコンパクトの頼みを流した watch の通り道（メモリだけ。refresh.go）
 	wakeLostAt             map[string]time.Time                  // 参加者の id → つながっていた通り道が切れた時点（つながるか、呼ばれたら消す。watch.go）
 	watchToldAt            map[string]time.Time                  // 参加者の id → 通り道が無いので watch を動かすよう、AI に最後に伝えた時点（つながるか、会話が移ったら消す。watch_due.go）
