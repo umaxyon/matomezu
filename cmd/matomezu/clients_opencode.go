@@ -126,7 +126,7 @@ func (c opencodePromptCmd) Run(call partCall) error {
 	hook.PartMismatch = call.newerPart()
 	var notes bytes.Buffer
 	writeAnnotations(&notes, hook.SessionID)
-	talked(os.Stdout, hook, notes.String(), formatSplit, runningAPI("api/ai/talked"))
+	talked(os.Stdout, hook, notes.String(), formatSplit, runningAPI(aiwire.TalkedPath))
 	return nil
 }
 
@@ -139,7 +139,7 @@ type opencodeCompactedCmd struct{}
 // Run は、会話がコンパクトされたと常駐に知らせ、渡し直す参加を伝える文を、hook prompt --joined=split の答えの joined に入れて出す（無ければ何も出さない）
 func (opencodeCompactedCmd) Run() error {
 	hook := stdinHook()
-	if text := compacted(hook.SessionID, 0, runningAPI("api/ai/compacted")); text != "" {
+	if text := compacted(hook.SessionID, 0, runningAPI(aiwire.CompactedPath)); text != "" {
 		_ = json.NewEncoder(os.Stdout).Encode(talkedSplit{Joined: text})
 	}
 	return nil
@@ -160,7 +160,7 @@ func (opencodeContextUseCmd) Run() error {
 	sendContextUse(hookInput{SessionID: in.SessionID}, func(hookInput) (aiwire.ContextUse, bool) {
 		u := agentio.WithScale(in.Used, in.Limit)
 		return aiwire.ContextUse(u), u != agentio.NoContextUse
-	}, runningAPI("api/ai/context-use"))
+	}, runningAPI(aiwire.ContextUsePath))
 	return nil
 }
 
@@ -189,7 +189,7 @@ func (opencodeEditCmd) Run() error {
 		Paths []string `json:"paths"`
 	}
 	_ = json.Unmarshal(b, &in)
-	if notice := worktreeEditNotice(hook, in.Paths, runningAPI("api/ai/worktree-edit")); notice != "" {
+	if notice := worktreeEditNotice(hook, in.Paths, runningAPI(aiwire.WorktreeEditPath)); notice != "" {
 		out, _ := json.Marshal(map[string]string{"notice": notice})
 		_, _ = os.Stdout.Write(out)
 	}
@@ -209,11 +209,11 @@ func (c opencodeOffscreenCmd) Run() error {
 	if err := json.NewDecoder(os.Stdin).Decode(&in); err != nil {
 		return nil
 	}
-	api := runningAPI("api/ai/offscreen")
+	api := runningAPI(aiwire.OffscreenPath)
 	if api == nil {
 		return nil
 	}
-	body, _ := json.Marshal(map[string]any{"host": c.Host, "hostSpace": hostSpace(c.Host), "sessions": append([]string{}, in.Sessions...)})
+	body, _ := json.Marshal(aiwire.Offscreen{Host: c.Host, HostSpace: hostSpace(c.Host), Sessions: append([]string{}, in.Sessions...)})
 	_, _ = api(body)
 	return nil
 }
