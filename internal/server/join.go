@@ -9,7 +9,7 @@ package server
 //   - 最後に呼ばれた時刻（参加者が決まった /api/ai の呼び出しのたびに更新。前に窓に知らせてから callsAnnounceGap 以上たっていたときだけ、置き場所に書いて窓に知らせる）
 //   - セッション id（join のときに MCP が添えるか、ターンの始まりの AI のフックが結ぶ。置き場所に残す）と、それを結んだ所（join の MCP か、ターンの始まりの AI のフックか）
 //   - 参加を伝えたかの印（置き場所に残す。伝えたのは、参加者が決まった呼び出しへの返事のヘッダ、またはターンの始まりの AI のフック）
-//   - 前の会話から移したことを、新しい会話の AI にまだ伝えていない印（置き場所に残す。伝えるのはターンの始まりの AI のフック。join_session.go の CarrySession）
+//   - 前の会話から移したか、同じ会話のまま空になったことを、その会話の AI にまだ伝えていない印（置き場所に残す。伝えるのはターンの始まりの AI のフック。join_session.go の tellAgainLocked）
 //   - チャットスレッドの id（フックが talked に添える。置き場所に残す。AI のプログラムごと替わった新しい会話へ参加者を移すのに使う。join_session.go の rebindByThread）
 //   - モデル（AI のフックが知らせる〈model.go〉か、MCP が X-Matomezu-Model ヘッダで添える。あとに届いた方を使う。置き場所に残し、変わったら窓に知らせる）
 //   - 結んだセッションのコンテキストの量（AI のフックが知らせる〈context_use.go〉。置き場所に残し、変わったら窓に知らせる）
@@ -55,7 +55,7 @@ type participantNote struct {
 	BoundBy         string            `json:"boundBy,omitempty"`         // セッション id を結んだ所（boundByJoin か boundByHook。空は boundByHook と同じ）
 	Told            bool              `json:"told,omitempty"`            // 参加（joined）を AI に伝えた
 	JoinedReply     *heldReply        `json:"joinedReply,omitempty"`     // 呼び出しの結果に載せて、AI に渡ったかをまだ確かめていない「参加しました」（replied.go）
-	Carried         bool              `json:"carried,omitempty"`         // 前の会話から移したことを、新しい会話の AI にまだ伝えていない
+	Carried         bool              `json:"carried,omitempty"`         // 前の会話から移したか、同じ会話のまま空になったことを、その会話の AI にまだ伝えていない
 	LeftSessions    []string          `json:"leftSessions,omitempty"`    // 移る前にいた会話のセッション id（carrySession。新しい方から leftSessionsMax 個まで）
 	ChatThread      string            `json:"chatThread,omitempty"`      // 結んだ会話を動かすチャットスレッドの id（フックが添える。中身は AI の事情で、常駐は照らすだけ）
 	Called          string            `json:"called,omitempty"`          // 最後に呼ばれた時点（置き場所に残す。生きているかも、この時刻で決める。書くのは窓に知らせ直すときだけ）

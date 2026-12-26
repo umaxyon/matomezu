@@ -18,6 +18,7 @@ const (
 	refreshDone      refreshResult = "done"
 	refreshFailed    refreshResult = aiwire.WakeFailed
 	refreshShortened refreshResult = aiwire.RefreshShortened // 会話を要約できず、AI のプログラムが短く切り詰めた
+	refreshOvertaken refreshResult = aiwire.RefreshOvertaken // ほかの文が先に会話に来たので、クリアをやめた
 	refreshUnknown   refreshResult = "unknown"               // 済んだか分からない（常駐に知らせない）
 )
 
@@ -28,7 +29,8 @@ type refreshRunner struct {
 	ack       func(s *home.Server, session, mode, result string)
 	compacted func(s *home.Server, session string) // 会話のコンパクトが済んだと常駐に知らせる
 	mu        sync.Mutex
-	inFlight  map[string]bool
+	inFlight  map[string]bool // 頼みを行っている会話（結果が出るまで）
+	running   int             // 行っている頼みの数（結果を知らせ終えるまで）
 }
 
 func newRefreshRunner(do func(ctx context.Context, req aiwire.WatchRefresh) refreshResult, log func(line string)) *refreshRunner {
@@ -55,11 +57,12 @@ func (r *refreshRunner) handle(ctx context.Context, s *home.Server, req aiwire.W
 		return
 	}
 	r.inFlight[req.Session] = true
+	r.running++
 	r.mu.Unlock()
 	go func() {
 		defer func() {
 			r.mu.Lock()
-			delete(r.inFlight, req.Session)
+			r.running--
 			r.mu.Unlock()
 		}()
 		r.runOne(ctx, s, req)
@@ -70,18 +73,23 @@ func (r *refreshRunner) handle(ctx context.Context, s *home.Server, req aiwire.W
 func (r *refreshRunner) busy() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return len(r.inFlight) > 0
+	return r.running > 0
 }
 
 // runOne は、頼み req を行い、うまくいかなかった事と、会話のコンパクトが済んだ事を常駐に知らせる
 // （コンパクトは、AI のプログラムのフックが先に知らせていても害は無い。会話に渡し直す文は、フックが渡す）
 func (r *refreshRunner) runOne(ctx context.Context, s *home.Server, req aiwire.WatchRefresh) {
-	switch result := r.do(ctx, req); result {
+	result := r.do(ctx, req)
+	// 結果を受けた常駐が、すぐ同じ会話の頼みを流すことがあるので、知らせる前に下ろす
+	r.mu.Lock()
+	delete(r.inFlight, req.Session)
+	r.mu.Unlock()
+	switch result {
 	case refreshDone:
 		if req.Mode == aiwire.RefreshCompact {
 			r.compacted(s, req.Session)
 		}
-	case refreshFailed, refreshShortened:
+	case refreshFailed, refreshShortened, refreshOvertaken:
 		r.ack(s, req.Session, req.Mode, string(result))
 	}
 }
