@@ -19,17 +19,20 @@ const askInstall = "The Grok Build app was found. matomezu will add its hooks to
 func (a App) AskInstall() string { return fmt.Sprintf(askInstall, a.HooksPath(), a.pluginDir()) }
 
 // AllowTools は、プラグイン名を含む MCP サーバー名で全ツールを許可する指定。
-// mcp.json の名前で照合する環境もあるので、確認が続くときだけそちらも案内する
 const AllowTools = "plugin-matomezu-matomezu-app:*"
 
-// AllowText は、アプリが matomezu の呼び出しを止めないように、利用者がアプリの許可リストに足す物。
-// matomezu は書かない: 書ける所（~/.cursor/permissions.json）に書くと、利用者がアプリの画面で決めた許可リストが使われなくなる
-const AllowText = "The app may stop to ask before matomezu's calls; while it asks, a notice cannot wake the conversation. " +
-	"To make it ask less, open Settings > Agents in the app and add these to its allowlists:\n" +
-	"  commands:  " + WatchCommand + "\n" +
-	"  MCP tools: " + AllowTools + "\n" +
-	"If the app still asks about matomezu MCP tools, also add matomezu-app:* to the MCP allowlist.\n" +
-	"If ~/.cursor/permissions.json has terminalAllowlist or mcpAllowlist, add the line there instead: the app does not use its own list of that kind then."
+// AllowText は導入後の手順。ファイルに許可リストを作ると、同じ種類の画面の設定が使われなくなるため、自動では書かない。
+const AllowText = "Open Settings > Agents in Grok Build. You can keep Auto-Review on.\n" +
+	"1. To receive notices, add this to Command Allowlist, then start a new conversation and join:\n" +
+	"   " + WatchCommand + "\n" +
+	"2. Optional: to reduce Run prompts, add one entry to MCP Allowlist.\n" +
+	"   For replies and other messages only:\n" +
+	"   plugin-matomezu-matomezu-app:send_message\n" +
+	"   For all matomezu tools, including changes to records:\n" +
+	"   " + AllowTools + "\n" +
+	"If prompts persist, try the same entry without the plugin-matomezu- prefix.\n" +
+	"If permissions.json already defines terminalAllowlist or mcpAllowlist, add the entry to that list there. " +
+	"Creating a list in the file disables the corresponding list in Settings."
 
 // App は、利用者のホームフォルダ Home に入った Grok Build のアプリ
 type App struct{ Home string }

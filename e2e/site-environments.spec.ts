@@ -20,7 +20,7 @@ test("対応環境はオフラインで日英を切り替えても製品、ア�
     await expect(rows.nth(0).locator("td")).toHaveText(["✓", "✓", "✓", "✓", "✓", "✓"])
     await expect(rows.nth(1).locator("td")).toHaveText(["✓", "✓", "✓", "✓", "✓", "✓"])
     await expect(rows.nth(2).locator("td")).toHaveText(["✓", "✓", "✓", "✓", "✓", "✓"])
-    await expect(rows.nth(3).locator("td")).toHaveText(["✓", "✓", "", "✓", "✓", "✓"])
+    await expect(rows.nth(3).locator("td")).toHaveText(["✓", "✓", "✓", "✓", "✓", "✓"])
     await expect(rows.nth(4).locator("td")).toHaveText(["", "", "", "", "", "✓"])
     const systems = ["macOS", "Windows", "Linux (WSL)"]
     await expect(page.locator("thead tr:last-child th")).toHaveText([...systems, ...systems], { useInnerText: true })
