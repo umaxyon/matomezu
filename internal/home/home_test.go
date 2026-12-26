@@ -120,3 +120,40 @@ func TestCookieKeysAreKeptPrivateAndReadBack(t *testing.T) {
 		t.Fatalf("perm = %v; want 0600", st.Mode().Perm())
 	}
 }
+
+// 一時ファイルのフォルダは保管庫の tmp。残った物は消し、フォルダが無くても誤りにしない
+func TestTempDirHoldsWorkFilesAndClearsLeftovers(t *testing.T) {
+	h, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h.TempDir() != filepath.Join(h.Dir, "tmp") {
+		t.Fatalf("TempDir() = %q", h.TempDir())
+	}
+	if err := h.ClearTemp(); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.EnsureTemp(); err != nil {
+		t.Fatal(err)
+	}
+	st, err := os.Stat(h.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" && st.Mode().Perm() != 0o700 {
+		t.Fatalf("perm = %v; want 0700", st.Mode().Perm())
+	}
+	left := filepath.Join(h.TempDir(), "matomezu-restore-left")
+	if err := os.Mkdir(left, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(left, "data.db"), []byte("db"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.ClearTemp(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(left); !os.IsNotExist(err) {
+		t.Fatalf("leftover still there: %v", err)
+	}
+}
