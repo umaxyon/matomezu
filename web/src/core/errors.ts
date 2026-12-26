@@ -283,6 +283,7 @@ export const ERRORS = {
   E466: "this window has no server to pack library entries for a mail",
   E467: "the server could not pack the entry {id}: {status}",
   E468: "plugin {plugin}: only built-in plugins may use carry files ({id})",
+  E469: "the archive is too large to be imported again, so the server did not export it",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

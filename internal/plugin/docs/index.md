@@ -999,6 +999,7 @@
 - `inlineClass`
 - `inStandLayer`
 - `inTextAssist`
+- `isArchiveTooLarge`
 - `isEditable`
 - `joinRefs`
 - `KEEP_ALL`

@@ -12,7 +12,7 @@ import {
   WindowRoot,
 } from "matomezu/testing"
 import type { MinesGame } from "../../mines"
-import { newBoard, placeMines } from "../../mines/game/rules"
+import { neighbors, newBoard, placeMines } from "../../mines/game/rules"
 import MINIGAMES_UI from "../../ui"
 
 afterEach(cleanup)
@@ -72,6 +72,32 @@ test("pressing the result hides it to see the board", () => {
   fireEvent.click(screen.getByText("ドカン！"))
   expect(screen.queryByText("ドカン！")).toBeNull()
   expect(game().status).toBe("lost")
+})
+
+test("pressing a number opens the squares around it once the flags around it are as many, and does nothing before", () => {
+  const { game, mines } = renderBoard()
+  const g = game()
+  const board = newBoard(g.w, g.h, g.count)
+  const mined = new Set(mines)
+  const cell = (i: number) =>
+    document.querySelectorAll<HTMLButtonElement>("button[data-closed]")[i] as HTMLButtonElement
+  const around = (i: number, c: string) => neighbors(board, i).filter(n => game().cells[n] === c)
+  expect(document.querySelectorAll("button[data-closed]").length).toBe(g.w * g.h)
+  // A number with a closed square without a mine around it
+  const number = [...g.cells].findIndex((c, i) => /[1-8]/.test(c) && around(i, ".").some(n => !mined.has(n)))
+  expect(number).toBeGreaterThanOrEqual(0)
+  const safe = around(number, ".").filter(n => !mined.has(n))
+  const before = game().cells
+  fireEvent.click(cell(number))
+  expect(game().cells).toBe(before)
+  fireEvent.contextMenu(cell(number))
+  expect(game().cells).toBe(before)
+  for (const n of around(number, ".").filter(n => mined.has(n))) fireEvent.contextMenu(cell(n))
+  fireEvent.click(cell(number))
+  expect(game().status).toBe("playing")
+  for (const n of safe) expect(game().cells[n]).toMatch(/[0-8]/)
+  // A square with no mines around it has nothing to open
+  expect(cell(game().cells.indexOf("0")).disabled).toBe(true)
 })
 
 test("a won game shows the cleared result with the time", () => {
