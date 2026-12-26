@@ -171,6 +171,65 @@ test("書けない置き場は断られて、その訳を出す。［既定の�
   expect((folder as HTMLInputElement).value).toBe("/home/me/.matomezu/backups")
 })
 
+// 設定画面を Escape で閉じる（入力から焦点は外れない）
+const closeByEscape = () =>
+  act(async () => {
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "設定" }), { key: "Escape" })
+  })
+
+test("置き場と残す数は、打って離れずに設定画面を閉じても頼む。空と 0 は頼まない", async () => {
+  for (const [role, name, value, want] of [
+    ["textbox", "置き場", "/elsewhere", [{ daily: "on", keep: 7, dir: "/elsewhere" }]],
+    ["spinbutton", "残す数", "9", [{ daily: "on", keep: 9, dir: "" }]],
+    ["textbox", "置き場", "", []],
+    ["spinbutton", "残す数", "0", []],
+  ] as const) {
+    const { panel, asked } = await renderBackups()
+    fireEvent.change(within(panel()).getByRole(role, { name }), { target: { value } })
+    await closeByEscape()
+    expect(screen.queryByRole("dialog", { name: "設定" })).toBeNull()
+    expect(asked.configured).toEqual([...want])
+    cleanup()
+  }
+})
+
+test("離れてすぐ閉じても 1 回だけ頼む。答えを待つ間に頼んだ物は、前の物を元に戻さない", async () => {
+  const { panel, asked } = await renderBackups()
+  const folder = within(panel()).getByRole("textbox", { name: "置き場" })
+  const keep = within(panel()).getByRole("spinbutton", { name: "残す数" })
+  await act(async () => {
+    fireEvent.change(folder, { target: { value: "/elsewhere" } })
+    fireEvent.blur(folder)
+    fireEvent.change(keep, { target: { value: "9" } })
+    fireEvent.blur(keep)
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "設定" }), { key: "Escape" })
+  })
+  expect(asked.configured).toEqual([
+    { daily: "on", keep: 7, dir: "/elsewhere" },
+    { daily: "on", keep: 9, dir: "/elsewhere" },
+  ])
+})
+
+test("閉じたあとに置き場が断られたら、トーストで知らせる。画面で断られたパスは、閉じるときに頼み直さない", async () => {
+  const { panel, asked } = await renderBackups()
+  const folder = within(panel()).getByRole("textbox", { name: "置き場" })
+  fireEvent.change(folder, { target: { value: "/nope" } })
+  await closeByEscape()
+  expect(screen.getByRole("alert").textContent).toContain("このフォルダには書けません")
+  cleanup()
+
+  const again = await renderBackups()
+  const path = within(again.panel()).getByRole("textbox", { name: "置き場" })
+  fireEvent.change(path, { target: { value: "/nope" } })
+  await act(async () => {
+    fireEvent.keyDown(path, { key: "Enter" })
+  })
+  fireEvent.blur(path)
+  await closeByEscape()
+  expect(again.asked.configured).toHaveLength(1)
+  expect(asked.configured).toHaveLength(1)
+})
+
 test("［今すぐ取る］で取った物が一覧に入る", async () => {
   const { panel, asked } = await renderBackups()
   await act(async () => {
