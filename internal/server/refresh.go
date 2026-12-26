@@ -86,6 +86,12 @@ func (h *Hub) TakeRefresh(session string) (refreshDue, error) {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	return h.lendRefreshLocked(id, session, "")
+}
+
+// lendRefreshLocked は、参加者 id の RefreshDue を RefreshLent へ移して置き場所に書く（h.mu を持って呼ぶ）。
+// clearIn は、受け取る通り道が名乗った、会話のクリアのあとの会話（WakeLimits.ClearIn）。書けなければノートを呼ぶ前の様子に戻し、refreshReady も残す。渡せた会話のクリアは rememberLent する
+func (h *Hub) lendRefreshLocked(id, session, clearIn string) (refreshDue, error) {
 	n := h.participantNotes[id]
 	due := n.RefreshDue
 	if due.Mode == "" {
@@ -94,13 +100,15 @@ func (h *Hub) TakeRefresh(session string) (refreshDue, error) {
 	if due.Mode == aiwire.RefreshClear {
 		due.Text = h.shortMarkedHeld(due.Text) // 貸した文と新しい会話の最初の話を突き合わせるので、縮めてから覚える
 	}
+	was := n
 	n.RefreshDue = refreshDue{}
-	n.RefreshLent = refreshLent{Mode: due.Mode, Text: due.Text, Session: session}
-	delete(h.refreshReady, id)
+	n.RefreshLent = refreshLent{Mode: due.Mode, Text: due.Text, Session: session, ClearIn: clearIn}
 	h.participantNotes[id] = n
 	if err := h.putParticipantNotes(); err != nil {
+		h.participantNotes[id] = was
 		return refreshDue{}, err
 	}
+	delete(h.refreshReady, id)
 	if due.Mode == aiwire.RefreshClear {
 		h.rememberLent(due.Text)
 	}
@@ -127,11 +135,13 @@ func (o Options) aiRefreshDue(w http.ResponseWriter, r *http.Request) {
 	}{due.Mode, due.Text})
 }
 
-// refreshLent は、部品に渡したリフレッシュリクエストのやり方 Mode と、会話のクリアのあとに打つ文 Text と、渡したときの会話のセッション id Session
+// refreshLent は、部品に渡したリフレッシュリクエストのやり方 Mode と、会話のクリアのあとに打つ文 Text と、渡したときの会話のセッション id Session と、
+// 会話のクリアのあとの会話 ClearIn（aiwire.ClearInSame なら同じ会話のまま空になる。空なら別の会話になる）
 type refreshLent struct {
 	Mode    string `json:"mode,omitempty"`
 	Text    string `json:"text"`
 	Session string `json:"session"`
+	ClearIn string `json:"clearIn,omitempty"`
 }
 
 // lent は、部品に渡して、まだ済んでいないリフレッシュリクエストがあるか
@@ -139,7 +149,8 @@ func (l refreshLent) lent() bool { return l.Mode != "" }
 
 // RefreshStarted は、セッション session のターンの入力 prompt が、部品に渡した会話のクリアの文（RefreshLent）で、会話が渡したときと別なら、
 // その参加者の会話は空になったと見て消す（クリアしたあとの会話は新しいセッションなので、文で参加者を引く。文はワークルームの名前を持つので、
-// ほかの参加者の物と重ならない（1 つのワークルームに参加者は 1 人））。同じ会話にその文が打たれたら空にならなかったので、残して、そのターンの終わりに TurnEndDue が伝える
+// ほかの参加者の物と重ならない（1 つのワークルームに参加者は 1 人））。同じ会話にその文が打たれたら空にならなかったので、残して、そのターンの終わりに TurnEndDue が伝える。
+// ただし、同じ会話のまま空にすると名乗った部品に渡した物なら、その文が空になった会話の最初の文なので、済んだと見て、参加を伝える文を渡し直す
 func (h *Hub) RefreshStarted(session, prompt string) error {
 	prompt = strings.TrimSpace(prompt)
 	if prompt == "" {
@@ -151,11 +162,19 @@ func (h *Hub) RefreshStarted(session, prompt string) error {
 		if n.RefreshLent.Mode != aiwire.RefreshClear || n.RefreshLent.Text != prompt {
 			continue
 		}
+		before := h.liveLocked(id)
 		if n.RefreshLent.Session == session {
-			return nil
+			if n.RefreshLent.ClearIn != aiwire.ClearInSame {
+				return nil
+			}
+			h.forgetTalkLocked(id, &n, noContextUse)
+			h.tellAgainLocked(id, &n)
 		}
 		n.RefreshLent = refreshLent{}
 		h.participantNotes[id] = n
+		if !h.liveLocked(id).equal(before) {
+			h.announceLive(id)
+		}
 		h.signalWakes(id)
 		return h.putParticipantNotes()
 	}
@@ -287,23 +306,12 @@ func (h *Hub) nextWatchRefresh(l *wakeLine) (aiwire.WatchRefresh, bool) {
 		if !slices.Contains(l.limits.Refresh, n.RefreshDue.Mode) || !h.lendsTo(l, n) || h.wakeAbsent[id][l.id] {
 			continue
 		}
-		due := n.RefreshDue
-		if due.Mode == aiwire.RefreshClear {
-			due.Text = h.shortMarkedHeld(due.Text)
-		}
-		was := n
-		n.RefreshDue = refreshDue{}
-		n.RefreshLent = refreshLent{Mode: due.Mode, Text: due.Text, Session: n.SessionID}
-		h.participantNotes[id] = n
-		if err := h.putParticipantNotes(); err != nil {
-			h.participantNotes[id] = was
+		due, err := h.lendRefreshLocked(id, n.SessionID, l.limits.ClearIn)
+		if err != nil {
 			fmt.Fprintf(os.Stderr, "%s could not take watch refresh of %s: %v\n", stamp(), id, err)
 			return aiwire.WatchRefresh{}, false
 		}
-		delete(h.refreshReady, id)
-		if due.Mode == aiwire.RefreshClear {
-			h.rememberLent(due.Text)
-		} else {
+		if due.Mode != aiwire.RefreshClear {
 			if h.compacting == nil {
 				h.compacting = map[string]*wakeLine{}
 			}
