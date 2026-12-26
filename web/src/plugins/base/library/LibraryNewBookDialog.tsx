@@ -17,6 +17,7 @@ export function LibraryNewBookDialog({ args, onClose }: DialogProps<{ into: stri
   return (
     <Dialog title={t("New book")} onClose={onClose}>
       <NewBookForm
+        form={`book-create:${args.into}`}
         onDone={onClose}
         create={({ title }) => {
           const done = perform(BOOK_CREATE.id, { title, into: args.into, at: "last" })

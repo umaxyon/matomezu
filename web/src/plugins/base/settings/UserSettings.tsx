@@ -4,7 +4,15 @@
 // 項目のビューがあればそれを、無ければ値の形から作った入力Form（真偽はスイッチ、選択肢はセレクトForm、数と文字はテキストForm）を出し、どちらも作れない項目は出さない。
 // 変えるとコマンド settings-set を呼ぶ。コマンドが押せないときと、アクション settings-set がその項目で使えないとき（コントロールセンターが変えさせない項目）は、灰色で押せない
 
-import { type ChangeEvent, Fragment, type KeyboardEvent, type ReactNode, useState } from "react"
+import {
+  type ChangeEvent,
+  createContext,
+  Fragment,
+  type KeyboardEvent,
+  type ReactNode,
+  useContext,
+  useState,
+} from "react"
 import type { SettingDef } from "../../../core/def/setting"
 import { NOT_SET } from "../../../core/def/setting"
 import type { MessageKey } from "../../../core/i18n/i18n"
@@ -16,6 +24,7 @@ import type { UserSettingControlProps } from "../../../ui/plugin"
 import { useCatalog, useInstance, useLayout, useUiCatalog } from "../../../ui/store-context"
 import { useAllowed, useSettings } from "../../../ui/view-hooks"
 import { Switch } from "../dialog-host/FormParts"
+import { useOnUnmount } from "../dialog-host/useOnUnmount"
 import { kit } from "../kit"
 import { TextField } from "../text/TextField"
 import { settingOr } from "../utils/setting-or"
@@ -24,7 +33,10 @@ import { SETTINGS_SET_COMMAND } from "./commands"
 import { helpOf, SettingLine } from "./SettingLine"
 import { SETTINGS_CATEGORIES } from "./settings-screen"
 import styles from "./UserSettings.module.css"
-import { type AutoInput, autoInputOf } from "./user-settings"
+import { type AutoInput, autoInputOf, cappedText, maxOf } from "./user-settings"
+
+// 囲んでいる項目の、数の上限（数の入力Form が、打った場で上限に収めるのに使う）
+const MaxContext = createContext(Number.POSITIVE_INFINITY)
 
 export function UserSettings({ settings }: { settings?: readonly string[] | undefined }) {
   const t = useMessages(kit)
@@ -54,7 +66,7 @@ export function UserSettings({ settings }: { settings?: readonly string[] | unde
     const owner = settings ? kit.id : (splitId(def.id).owner ?? "") // 項目を名指して並べるなら、見出しを付けない
     groups.set(owner, [
       ...(groups.get(owner) ?? []),
-      <SettingItem key={def.id} id={def.id} enabled={set.enabled}>
+      <SettingItem key={def.id} id={def.id} max={maxOf(catalog, def)} enabled={set.enabled}>
         {View ? (
           <View
             label={label}
@@ -87,11 +99,21 @@ export function UserSettings({ settings }: { settings?: readonly string[] | unde
 
 // 項目ごとの囲み: その項目を変えられるか（コントロールセンターが変えさせない項目でないか）を問い、変えられなければまとめて押せなくする。
 // 囲みは display: contents で、行は並べる側の名前の列のある並びに直に並ぶ
-function SettingItem({ id, enabled, children }: { id: string; enabled: boolean; children: ReactNode }) {
+function SettingItem({
+  id,
+  max,
+  enabled,
+  children,
+}: {
+  id: string
+  max: number // 数の項目の上限（無ければ Infinity）
+  enabled: boolean
+  children: ReactNode
+}) {
   const allowed = useAllowed(SETTINGS_SET.id, { settings: [id] })
   return (
     <fieldset className={styles.item} disabled={!enabled || !allowed.ok}>
-      {children}
+      <MaxContext value={max}>{children}</MaxContext>
     </fieldset>
   )
 }
@@ -214,7 +236,8 @@ export function NumberSettingControl({
   )
 }
 
-// 文字と数のテキストForm: 打っている間は書き留め、離れるか Enter で変える（断られれば今の値に戻る）。空にすると既定に戻す
+// 文字と数のテキストForm: 打っている間は書き留め、離れるか Enter か、設定画面を閉じるときに変える（断られれば今の値に戻る）。空にすると既定に戻す。
+// 項目の上限を超える数を打つと、その場で上限の数にする。数として読めない字（「-」だけなど）は、変えずに今の値に戻す
 function TextInput({
   type,
   label,
@@ -228,17 +251,23 @@ function TextInput({
   placeholder?: string | undefined
   onCommit: (text: string) => void
 }) {
-  const [draft, setDraft] = useState<string | null>(null)
+  const max = useContext(MaxContext)
+  const [draft, setDraft] = useState<{ text: string; unreadable: boolean } | null>(null)
   const commit = () => {
-    if (draft !== null) onCommit(draft)
+    if (draft !== null && !draft.unreadable) onCommit(draft.text)
     setDraft(null)
   }
+  useOnUnmount(commit)
   const props = {
     className: styles.control,
     "aria-label": label,
     placeholder,
-    value: draft ?? (value === undefined ? "" : String(value)),
-    onChange: (e: ChangeEvent<HTMLInputElement>) => setDraft(e.target.value),
+    value: draft?.text ?? (value === undefined ? "" : String(value)),
+    onChange: (e: ChangeEvent<HTMLInputElement>) =>
+      setDraft({
+        text: type === "number" ? cappedText(e.target.value, max) : e.target.value,
+        unreadable: e.target.validity.badInput,
+      }),
     onBlur: commit,
     onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {
       if (e.key === "Enter" && !e.nativeEvent.isComposing) commit()
