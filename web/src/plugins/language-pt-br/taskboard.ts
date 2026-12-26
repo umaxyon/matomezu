@@ -173,7 +173,10 @@ export const PT_BR_TASKBOARD = {
   "@matomezu/taskboard:Stories {count}": "Histórias {count}",
   "@matomezu/taskboard:Books {count}": "Livros {count}",
   "@matomezu/taskboard:Images {count}": "Imagens {count}",
-  "@matomezu/taskboard:Reading the file…": "Lendo o arquivo…",
+  "@matomezu/taskboard:Checking the file": "Verificando o arquivo",
+  "@matomezu/taskboard:Checking before the import": "Verificando antes de importar",
+  "@matomezu/taskboard:Writing": "Gravando",
+  "@matomezu/taskboard:Exporting": "Exportando",
   "@matomezu/taskboard:Assignees of workrooms not on this matomezu are taken off. Who made each ticket stays.":
     "Os responsáveis de salas de trabalho que não estão neste matomezu são removidos. Quem criou cada ticket é mantido.",
   "@matomezu/taskboard:“{name}” is here already. Its contents are removed and replaced with this file's. Tickets not in the file and their worker books are gone.":
@@ -191,7 +194,6 @@ export const PT_BR_TASKBOARD = {
   "@matomezu/taskboard:Someone is changing this project in another window. Try again when it is done.":
     "Alguém está alterando este projeto em outra janela. Tente de novo quando terminar.",
   "@matomezu/taskboard:This is not a project archive": "Este não é um arquivo de projeto",
-  "@matomezu/taskboard:The file is too large": "O arquivo é grande demais",
   "@matomezu/taskboard:A newer matomezu exported this file. Update matomezu.":
     "Um matomezu mais novo exportou este arquivo. Atualize o matomezu.",
   "@matomezu/taskboard:Could not read the file": "Não foi possível ler o arquivo",
@@ -233,7 +235,6 @@ export const PT_BR_TASKBOARD = {
   "@matomezu/taskboard:Tickets, stories, histories and worker books in one file":
     "Tickets, histórias, históricos e livros de trabalho em um arquivo",
   "@matomezu/taskboard:Could not export the project": "Não foi possível exportar o projeto",
-  "@matomezu/taskboard:The project is too large to export": "O projeto é grande demais para exportar",
   "@matomezu/taskboard:Ticket size": "Tamanho do ticket",
   "@matomezu/taskboard:Show priority": "Mostrar prioridade",
   "@matomezu/taskboard:Show volume": "Mostrar volume",

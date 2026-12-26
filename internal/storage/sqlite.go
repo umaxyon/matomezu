@@ -226,16 +226,19 @@ func (s *sqlStorage) apply(f func(tx *txn) error) error {
 }
 
 func (s *sqlStorage) Apply(b Batch) error {
+	step := b.steps()
 	err := s.apply(func(tx *txn) error {
 		for _, w := range b.Pages {
 			if err := txPutRow(tx, "pages", w); err != nil {
 				return err
 			}
+			step()
 		}
 		for _, w := range b.Folders {
 			if err := txPutRow(tx, "folders", w); err != nil {
 				return err
 			}
+			step()
 		}
 		// 出て行く分（どこにも入らなくなった・入っているフォルダが替わる）を先に消してから、入れる（同じエントリを 2 つのフォルダに入れる書き込みは、主キーが断る）
 		for _, e := range b.Entries {
@@ -291,12 +294,14 @@ func (s *sqlStorage) Apply(b Batch) error {
 			if err := s.txPutRecord(tx, r); err != nil {
 				return err
 			}
+			step()
 		}
 		if s.search == s.db {
 			for _, t := range b.SearchTexts {
 				if err := txPutSearchText(tx, t); err != nil {
 					return err
 				}
+				step()
 			}
 		}
 		for _, c := range b.Counters {
@@ -310,16 +315,26 @@ func (s *sqlStorage) Apply(b Batch) error {
 	if err != nil || s.search == s.db || len(b.SearchTexts) == 0 {
 		return err
 	}
-	// 索引が別の データベースにあるとき: 書けたあとに索引を書く（書けずに残ったずれは、常駐の起動のときの SyncSearch が直す）
+	// 索引が別のデータベースにあるとき: 書けたあとに索引を書く。本体はもう書けているので、索引を書けなくても失敗にしない
+	// （失敗と答えると、呼んだ側は何も書けていないと見て、置き場所とメモリがずれる）。残ったずれは、常駐の起動のときの SyncSearch が直す
+	if err := s.putSearchTexts(b.SearchTexts, step); err != nil {
+		fmt.Fprintln(os.Stderr, "storage: could not write the search index, which the next start puts right:", err)
+	}
+	return nil
+}
+
+// putSearchTexts は、本体と別のデータベースにある索引に texts を書く
+func (s *sqlStorage) putSearchTexts(texts []SearchText, step func()) error {
 	tx, err := s.search.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	for _, t := range b.SearchTexts {
+	for _, t := range texts {
 		if err := txPutSearchText(tx, t); err != nil {
 			return err
 		}
+		step()
 	}
 	return tx.Commit()
 }

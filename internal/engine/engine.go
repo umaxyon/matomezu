@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"sync/atomic"
 
 	"github.com/dop251/goja"
 	"github.com/umaxyon/matomezu/internal/plugin"
@@ -61,6 +62,8 @@ type Engine struct {
 	vm             *goja.Runtime
 	rows           map[string]json.RawMessage              // 行っている間だけある、その回に鍵で渡した行（行の鍵 → 本文。keyedRows）
 	source         Source                                  // 行っている間だけある、レコードを引く口（PerformWith）
+	staged         Staged                                  // 読んだアーカイブを確かめる間だけある、その中のレコードを引く口（archive.go）
+	assemblies     atomic.Int64                            // 機能台帳を組み直した回数（Assemblies）
 	bookOf         func(id string) (json.RawMessage, bool) // 参加の文を組む間だけある、書庫のブック（組んだ物）を引く口（JoinedBriefing）
 	kinds          func() string
 	aiRows         func(string, string) string
@@ -108,6 +111,10 @@ type Engine struct {
 	purge          func(string, string, string) string
 	archiveScope   func(string, string, string) string
 	packedForMail  func(string) string
+	stagedRecords  func(string) string
+	stagedPages    func(string) string
+	stagedBooks    func(string) string
+	stagedScope    func(string) string
 	archivePreview func(string) string
 	archiveImport  func(string) string
 	records        func(string) string
@@ -173,6 +180,9 @@ func New() (*Engine, error) {
 		return nil, fmt.Errorf("engine.js: %w", err)
 	}
 	e := &Engine{vm: vm}
+	if err := e.setStagedReads(); err != nil {
+		return nil, err
+	}
 	// engine.js が行っている間にレコードを引く口（行っていない間と、口を渡されていないときは、何も無いと答える）
 	if err := vm.Set("matomezuHostRecord", func(subject, id string) string {
 		if e.source == nil {
@@ -183,6 +193,12 @@ func New() (*Engine, error) {
 			return ""
 		}
 		return string(body)
+	}); err != nil {
+		return nil, err
+	}
+	// engine.js が行っている間に、レコードが在るかを引く口（中身を開けない）
+	if err := vm.Set("matomezuHostHasRecord", func(subject, id string) bool {
+		return e.source != nil && e.source.HasRecord(subject, id)
 	}); err != nil {
 		return nil, err
 	}
@@ -382,6 +398,10 @@ func New() (*Engine, error) {
 		{"matomezuPurgedRows", &e.purge},
 		{"matomezuArchiveScope", &e.archiveScope},
 		{"matomezuPackedForMail", &e.packedForMail},
+		{"matomezuArchiveStagedRecords", &e.stagedRecords},
+		{"matomezuArchiveStagedPages", &e.stagedPages},
+		{"matomezuArchiveStagedBooks", &e.stagedBooks},
+		{"matomezuArchiveStagedScope", &e.stagedScope},
 		{"matomezuArchivePreview", &e.archivePreview},
 		{"matomezuArchiveImport", &e.archiveImport},
 		{"matomezuSubjectRoles", &e.roles},
@@ -457,6 +477,9 @@ func (e *Engine) lock(err *error) func() {
 		e.mu.Unlock()
 	}
 }
+
+// Assemblies は、機能台帳を組み直した回数。h.mu を持たずに何回かに分けて確かめる物（プロジェクトのインポート）が、間に機能台帳が変わったかを見るのに使う
+func (e *Engine) Assemblies() int64 { return e.assemblies.Load() }
 
 // Builtin は、ビルトインプラグインか
 func (e *Engine) Builtin(id string) bool {
@@ -536,6 +559,7 @@ func (e *Engine) UseFor(bundles []*plugin.Bundle, settings json.RawMessage, also
 		}
 		args = append(args, e.vm.ToValue(string(c)))
 	}
+	e.assemblies.Add(1)
 	res, err := e.use(goja.Undefined(), args...)
 	if err != nil {
 		err = fmt.Errorf("plugins: %w", err)
