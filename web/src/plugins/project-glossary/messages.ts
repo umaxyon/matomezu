@@ -68,6 +68,8 @@ export const PROJECT_GLOSSARY_MESSAGES = defineMessages({
   "glossary file": { en: "glossary.md", ja: "用語集.md" },
   "No terms yet": { en: "No terms yet", ja: "まだ用語がありません" },
   "No category": { en: "No category", ja: "分類なし" },
+  "{word} ({instead})": { en: "{word} ({instead})", ja: "{word}（{instead}）" },
+  "List separator": { en: ", ", ja: "・" },
   "Words not to use": { en: "Words not to use", ja: "使わない言葉" },
   None: { en: "None", ja: "なし" },
   "Add a term": { en: "Add a term", ja: "用語を足す" },

@@ -10,10 +10,11 @@ import { openLibraryScreen } from "./helpers/library"
 import { mailboxPane } from "./helpers/mail"
 import { openMailboxRow } from "./helpers/mail-row"
 import { noteText, tellStand } from "./helpers/note"
+import { openGeneral } from "./helpers/settings"
 import { storedBooks, storedRecords } from "./helpers/stored"
 import { addProject, showStoryMap } from "./helpers/taskboard"
 import { switchTool } from "./helpers/tool-picker"
-import { CONTROL_CENTER_URL, controlCenterScreen, placeUrl } from "./helpers/url"
+import { bookScreenUrl, CONTROL_CENTER_URL, controlCenterScreen, placeUrl } from "./helpers/url"
 
 type Project = { id: string; name: string }
 // ページの名前は作ったときの言葉で付く（AI が作ったプロジェクトは英語）
@@ -190,6 +191,32 @@ test("設定で On にすると書庫に出て、行と使わない言葉を足�
   await settings.getByRole("switch", { name: "プロジェクト用語集を使う" }).click()
   await expect(confirm).toHaveCount(0)
   await expect(settings.getByRole("switch", { name: "プロジェクト用語集を使う" })).not.toBeChecked()
+})
+
+test("使わない言葉の括弧と区切りは書き出すときの言語に合わせる", async ({ page }) => {
+  const project = await newProject(page)
+  const on = await userPerform(page, "@matomezu/project-glossary:glossary-switch", { project: project.id, state: "on" })
+  expect(on.ok).toBe(true)
+  const books: { id: string; lineup: { id: string; title: string }[] }[] = await storedBooks(page.request)
+  const book = books.find(b => b.lineup.some(p => GLOSSARY_TAB.test(p.title)))!
+  const glossary = book.lineup.find(p => GLOSSARY_TAB.test(p.title ?? ""))!
+  const banned = [
+    { word: "A", instead: "B" },
+    { word: "C", instead: "" },
+  ]
+  const set = await userPerform(page, "@matomezu/project-glossary:banned-set", { banned }, { page: glossary.id })
+  expect(set.ok).toBe(true)
+  const exportMd = async (name: string) => {
+    await page.goto(bookScreenUrl(book.id, glossary.id))
+    const download = page.waitForEvent("download")
+    await page.getByRole("button", { name, exact: true }).click()
+    return readFileSync(await (await download).path(), "utf8")
+  }
+  expect(await exportMd("エクスポート")).toContain("A（B）・C")
+  const general = await openGeneral(page)
+  await general.getByLabel("言語").selectOption("matomezu:en")
+  await expect(page.locator("html")).toHaveAttribute("lang", "en")
+  expect(await exportMd("Export")).toContain("A (B), C")
 })
 
 test("用語と使わない言葉のダイアログの書きかけは、窓を読み直して開き直すと戻る", async ({ page }) => {

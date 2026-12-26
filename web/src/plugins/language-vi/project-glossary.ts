@@ -46,6 +46,8 @@ export const VI_PROJECT_GLOSSARY = {
   "@matomezu/project-glossary:glossary file": "bang-thuat-ngu.md",
   "@matomezu/project-glossary:No terms yet": "Chưa có thuật ngữ",
   "@matomezu/project-glossary:No category": "Chưa phân loại",
+  "@matomezu/project-glossary:{word} ({instead})": "{word} ({instead})",
+  "@matomezu/project-glossary:List separator": ", ",
   "@matomezu/project-glossary:Words not to use": "Từ không dùng",
   "@matomezu/project-glossary:None": "Không có",
   "@matomezu/project-glossary:Add a term": "Thêm thuật ngữ",
