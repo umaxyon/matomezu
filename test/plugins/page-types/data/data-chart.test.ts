@@ -83,6 +83,20 @@ test("並べ方: 表の順か、選んだ値（無ければ 1 つ目の系列）
   expect(rowOrder(TABLE, props({ ...base, sort: "desc", sortBy: "g" }))).toEqual([2, 1, 0])
 })
 
+test("並べ方は、円と、棒で描く系列のあるグラフにだけ効く。折れ線だけなら表の順のまま", () => {
+  const order = (view: string, charts: (string | undefined)[], bar = "vertical") => {
+    const series = charts.map((chart, i) => ({ column: i === 0 ? "s" : "g", ...(chart ? { chart } : {}) }))
+    return rowOrder(TABLE, props({ view, bar, x: "m", series, sort: "desc" }))
+  }
+  expect(order("line", [undefined, undefined])).toEqual([0, 1, 2])
+  expect(order("line", [undefined, "bar"])).toEqual([1, 2, 0])
+  expect(order("bar", ["line", undefined])).toEqual([1, 2, 0])
+  expect(order("bar", ["line", "line"])).toEqual([0, 1, 2])
+  // 横向きの棒は、描き方を持っていてもどの系列も棒
+  expect(order("bar", ["line", "line"], "horizontal")).toEqual([1, 2, 0])
+  expect(order("pie", ["line"])).toEqual([1, 2, 0])
+})
+
 test("項目の文字を飛ばすときは最初と最後を必ず出し、最後に近すぎる手前の項目は出さない。入らない文字は … で切る", () => {
   expect(evenShown(5, 1)).toEqual([true, true, true, true, true])
   expect(evenShown(7, 3)).toEqual([true, false, false, true, false, false, true])

@@ -136,6 +136,7 @@ export const VI_TASKBOARD = {
   "@matomezu/taskboard:Latest": "Mới nhất",
   "@matomezu/taskboard:None": "Không có",
   "@matomezu/taskboard:current work": "Công việc hiện tại",
+  "@matomezu/taskboard:switch current ticket": "Chuyển ticket hiện tại",
   "@matomezu/taskboard:start ticket": "Bắt đầu ticket",
   "@matomezu/taskboard:leave ticket": "Rời ticket",
   "@matomezu/taskboard:Add ticket by AI": "Thêm ticket",
