@@ -1,10 +1,12 @@
 // 線の端を形の中身（接点パート）と決まった点（ports.points）につなぐ（items/line/part-ends.ts と、drawn.ts・placed.ts の使う所）
+
 import { expect, test } from "bun:test"
 import type { PortArea } from "../../../../web/src/plugins/base"
 import { drawLines } from "../../../../web/src/plugins/items/line/drawn"
 import { dropPart, endAtOf, partPoint } from "../../../../web/src/plugins/items/line/part-ends"
-import { type PlacedLine, tidyLines } from "../../../../web/src/plugins/items/line/placed"
+import { tidyLines } from "../../../../web/src/plugins/items/line/placed"
 import { perimeterAt } from "../../../../web/src/plugins/items/line/route-ends"
+import { line } from "./line"
 
 // 行が 2 つある箱 a（帯は y 130..146 と 146..162）と、その右と左の箱
 const box: PortArea = {
@@ -22,13 +24,6 @@ const areas = new Map<string, PortArea>([
   ["right", { x: 400, y: 300, w: 80, h: 40 }],
   ["left", { x: -200, y: 0, w: 80, h: 40 }],
 ])
-const line = (id: string, from: string, to: string, props: PlacedLine["props"] = {}): PlacedLine => ({
-  id,
-  item: "@matomezu/line:connector-line",
-  from,
-  to,
-  props,
-})
 
 test("行の端は、相手の中心がある側の縁の、行の帯の真ん中に付く", () => {
   expect(partPoint(box, "r2", areas.get("right")!)).toEqual({ x: 220, y: 154 })

@@ -1,6 +1,7 @@
 // コントロールセンターのランドマークの準備: 画面のボタンを指すスポットは、コンテンツエリアにその画面を出し、スポットを離れると前の画面に戻す。
 // ツアーを「ここに留まる」で終えれば、出した画面のまま
-import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
+
+import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { LEFT_SIDE_PANEL_STATE } from "../../../web/src/plugins/base/left-side-panel/state"
 import { startPlaceOf, TOUR_RUN, type TourRun } from "../../../web/src/plugins/base/tour-run/state"
@@ -9,20 +10,9 @@ import { LIBRARY_AREA, PROJECTS_AREA } from "../../../web/src/plugins/control-ce
 import { PROJECTS_BUTTON_LANDMARK, WIDE_SEARCH_LANDMARK } from "../../../web/src/plugins/control-center/usage-tour"
 import { pluginValueOf, WINDOW_PLACE } from "../../../web/src/store/plugin-state"
 import { renderScreen } from "../../screen"
+import { setupTourWindow } from "../../tour-window"
 
-// 窓の中で見えているかは大きさで測るので、テストの間はどの要素にも大きさを持たせる。
-// 吹き出しの鳥がこまごとに描き直すと描画を待ちきれないので、動きを減らす設定にする（鳥は止まって描かれる）
-const rect = HTMLElement.prototype.getBoundingClientRect
-const media = globalThis.matchMedia
-beforeAll(() => {
-  HTMLElement.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 10, 10)
-  globalThis.matchMedia = (query: string) =>
-    Object.defineProperty(media(query), "matches", { value: query.includes("reduced-motion") })
-})
-afterAll(() => {
-  HTMLElement.prototype.getBoundingClientRect = rect
-  globalThis.matchMedia = media
-})
+setupTourWindow()
 afterEach(cleanup)
 
 type Store = ReturnType<typeof renderScreen>
