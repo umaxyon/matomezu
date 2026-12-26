@@ -342,17 +342,17 @@ func (codexStopCmd) Run() error {
 	hook.Host = codexHookHost(run)
 	hookStop(hook)
 	hook.ChecksReplies = true
-	checkReplies(hook, codexprogram.Heard, runningAPI("api/ai/replied-notices"), runningAPI("api/ai/replied-notices/heard"))
+	checkReplies(hook, codexprogram.Heard, runningAPI(aiwire.RepliedNoticesPath), runningAPI(aiwire.HeardRepliesPath))
 	hook.Effort = codexprogram.Effort(hook.TranscriptPath)
-	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
+	sendContextUse(hook, codexContextUse, runningAPI(aiwire.ContextUsePath))
 	_, _ = os.Stdout.Write(endCodexTurn(event, keepable, refreshable, codexTurnEnd{
 		notify: func(event string) { run.notify(event, hook.SessionID, hook.TurnID) },
 		keep: func() []byte {
 			var keep bytes.Buffer
-			blockForHandoff(&keep, hook, runningAPI("api/ai/handoff-due"), agentio.KeepTurnGoing)
+			blockForHandoff(&keep, hook, runningAPI(aiwire.HandoffDuePath), agentio.KeepTurnGoing)
 			return keep.Bytes()
 		},
-		refresh: func() refreshAsked { return refreshDue(hook.SessionID, runningAPI("api/ai/refresh-due")) },
+		refresh: func() refreshAsked { return refreshDue(hook.SessionID, runningAPI(aiwire.RefreshDuePath)) },
 		clearThen: func(text string) {
 			run.typeAfterClear(hook.SessionID, ptyrun.Clear{Command: ptyrun.Command{Line: codexprogram.ClearCommand, Refused: codexprogram.ClearRefused, Wait: codexprogram.ClearWait}}, text)
 		},
@@ -424,18 +424,18 @@ func (codexContextUseCmd) Run() error {
 	hook.Host = codexHookHost(run)
 	hook.ChecksReplies = true
 	hook.Effort = codexprogram.Effort(hook.TranscriptPath)
-	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
+	sendContextUse(hook, codexContextUse, runningAPI(aiwire.ContextUsePath))
 	if hook.HookEventName == codexprogram.PermissionRequestName {
 		codexPermission(hook, run)
 	}
 	// ファイルを編集したあと: 編集先の worktree を知らせ、答えの文を AI に渡す（Codex には編集の前に文を渡すフックが無い）
 	if hook.HookEventName == "PostToolUse" && hook.ToolName == codexprogram.ApplyPatchName {
-		if notice := worktreeEditNotice(hook, codexprogram.PatchPaths(hook.ToolInput), runningAPI("api/ai/worktree-edit")); notice != "" {
+		if notice := worktreeEditNotice(hook, codexprogram.PatchPaths(hook.ToolInput), runningAPI(aiwire.WorktreeEditPath)); notice != "" {
 			_, _ = os.Stdout.Write(hookContextOutput("PostToolUse", notice))
 		}
 	}
 	if hook.HookEventName == codexprogram.PostCompactName {
-		compacted(hook.SessionID, 0, runningAPI("api/ai/compacted"))
+		compacted(hook.SessionID, 0, runningAPI(aiwire.CompactedPath))
 	}
 	return nil
 }
@@ -508,8 +508,8 @@ func (codexModelCmd) Run() error {
 	hook.Host = codexHookHost(run)
 	hookModel(hook)
 	hook.ChecksReplies = true
-	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
-	hookCompacted(os.Stdout, hook, codexprogram.JoinedMax, runningAPI("api/ai/compacted"))
+	sendContextUse(hook, codexContextUse, runningAPI(aiwire.ContextUsePath))
+	hookCompacted(os.Stdout, hook, codexprogram.JoinedMax, runningAPI(aiwire.CompactedPath))
 	return nil
 }
 

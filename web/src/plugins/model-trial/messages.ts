@@ -43,9 +43,9 @@ export const MODEL_TRIAL_MESSAGES = defineMessages({
     en: "{name} asked for it, and you started it",
     ja: "{name} の頼みで、あなたが始めました",
   },
-  "{name} on {host} asked for it, and the user there started it": {
-    en: "{name} on {host} asked for it, and the user there started it",
-    ja: "{host} の {name} の頼みで、相手の利用者が始めました",
+  "{name} on a paired host asked for it, and the user there started it": {
+    en: "{name} on a paired host asked for it, and the user there started it",
+    ja: "ペアリングしたホストの {name} の頼みで、相手の利用者が始めました",
   },
   "{name} on {host}": { en: "{name} on {host}", ja: "{name}（{host}）" },
   "Trials from paired hosts": { en: "Trials from paired hosts", ja: "ペアリングしたホストからの試験" },
@@ -53,6 +53,8 @@ export const MODEL_TRIAL_MESSAGES = defineMessages({
     en: "Let the user of a paired host start trials of the AIs here",
     ja: "相手の利用者が、ここの AI の試験を始められるようにします",
   },
+  "Hosts allowed: {n}": { en: "Hosts allowed: {n}", ja: "許しているホスト: {n}" },
+  "Allowed hosts…": { en: "Allowed hosts…", ja: "試験の許し…" },
   "Trials allowed": { en: "Trials allowed", ja: "許しています" },
   "Trials not allowed": { en: "Trials not allowed", ja: "許していません" },
   "Stop allowing": { en: "Stop allowing", ja: "許すのをやめる" },

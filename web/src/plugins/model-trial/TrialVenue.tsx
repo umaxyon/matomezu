@@ -6,7 +6,7 @@ import { Dialog, useWorkroomRows } from "../base/ui"
 import { kit } from "./kit"
 import { NONE_OPEN, ResultTable } from "./ResultTable"
 import { RESULT } from "./results"
-import { TrialAllows } from "./TrialAllows"
+import { TrialAllowsRow } from "./TrialAllows"
 import { ChosenAi, Footer, RunningFooter, StartFooter, UnscoredTrials } from "./TrialParts"
 import { TrialProgressList } from "./TrialProgressList"
 import styles from "./TrialVenue.module.css"
@@ -67,7 +67,7 @@ export function TrialVenueDialog({ onClose }: DialogProps) {
           )}
         </>
       )}
-      <TrialAllows />
+      <TrialAllowsRow />
       <UnscoredTrials project={undefined} />
       {chosen === NOBODY ? (
         <Footer

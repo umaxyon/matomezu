@@ -15,11 +15,9 @@ func workTitle(hook hookInput, api hookAPI) {
 	if api == nil || hook.SessionID == "" || hook.Rename == nil {
 		return
 	}
-	body, _ := json.Marshal(map[string]any{"sessionId": hook.SessionID})
+	body, _ := json.Marshal(aiwire.SessionRequest{SessionID: hook.SessionID})
 	out, err := api(body)
-	var reply struct {
-		WorkTitle string `json:"workTitle"`
-	}
+	var reply aiwire.WorkTitle
 	if err != nil || json.Unmarshal(out, &reply) != nil || reply.WorkTitle == "" {
 		return
 	}
@@ -31,11 +29,9 @@ func reloadDue(out io.Writer, session string, api hookAPI) {
 	if api == nil || session == "" {
 		return
 	}
-	body, _ := json.Marshal(map[string]any{"sessionId": session})
+	body, _ := json.Marshal(aiwire.SessionRequest{SessionID: session})
 	got, err := api(body)
-	var reply struct {
-		Reload bool `json:"reload"`
-	}
+	var reply aiwire.ReloadDue
 	if err != nil || json.Unmarshal(got, &reply) != nil || !reply.Reload {
 		return
 	}
@@ -47,7 +43,7 @@ func refreshDue(session string, api hookAPI) refreshAsked {
 	if api == nil || session == "" {
 		return refreshAsked{}
 	}
-	body, _ := json.Marshal(map[string]any{"sessionId": session})
+	body, _ := json.Marshal(aiwire.SessionRequest{SessionID: session})
 	got, err := api(body)
 	var reply refreshAsked
 	if err != nil || json.Unmarshal(got, &reply) != nil {
@@ -67,15 +63,12 @@ func refreshReady(session string, api hookAPI) {
 	if api == nil || session == "" {
 		return
 	}
-	body, _ := json.Marshal(map[string]any{"sessionId": session})
+	body, _ := json.Marshal(aiwire.SessionRequest{SessionID: session})
 	_, _ = api(body)
 }
 
 // refreshAsked は、常駐が答えたリフレッシュリクエスト: やり方 Mode（aiwire.RefreshClear か RefreshCompact。無ければ空）と、会話のクリアのあとに打つ文 Text
-type refreshAsked struct {
-	Mode string `json:"mode"`
-	Text string `json:"text"`
-}
+type refreshAsked = aiwire.RefreshDue
 
 // writeRefreshDue は、受けたリフレッシュリクエスト due を部品に 1 行で出す（無ければ何も出さない）。
 // asJSON なら {"mode", "text"} の JSON（やり方を読む部品）、でなければ会話のクリアの文だけ（やり方を読まない古い部品。会話のコンパクトは出さない）
@@ -93,23 +86,21 @@ func writeRefreshDue(out io.Writer, due refreshAsked, asJSON bool) {
 // compacted は、会話のコンパクトのあとのフック: セッション session の会話がコンパクトされたと常駐に知らせ、会話に渡し直す参加を伝える文を返す
 // （joinedMax は、AI のプログラムが渡せる字数の上限。0 は上限なし。結んだ参加者が無い・届かなければ空）
 func compacted(session string, joinedMax int, api hookAPI) string {
-	return tellCompacted(map[string]any{"sessionId": session, "joinedMax": joinedMax}, session, api)
+	return tellCompacted(aiwire.CompactedRequest{SessionID: session, JoinedMax: joinedMax}, api)
 }
 
 // compactStarting は、会話のコンパクトの前のフックしか無い AI のプログラムのとき: これから始まると常駐に知らせ、compacted と同じ文を返す
 func compactStarting(session string, joinedMax int, api hookAPI) string {
-	return tellCompacted(map[string]any{"sessionId": session, "joinedMax": joinedMax, "phase": aiwire.CompactStarting}, session, api)
+	return tellCompacted(aiwire.CompactedRequest{SessionID: session, JoinedMax: joinedMax, Phase: aiwire.CompactStarting}, api)
 }
 
-func tellCompacted(told map[string]any, session string, api hookAPI) string {
-	if api == nil || session == "" {
+func tellCompacted(told aiwire.CompactedRequest, api hookAPI) string {
+	if api == nil || told.SessionID == "" {
 		return ""
 	}
 	body, _ := json.Marshal(told)
 	got, err := api(body)
-	var reply struct {
-		Text string `json:"text"`
-	}
+	var reply aiwire.HookText
 	if err != nil || json.Unmarshal(got, &reply) != nil {
 		return ""
 	}
@@ -142,11 +133,9 @@ func blockForHandoff(out io.Writer, hook hookInput, api hookAPI, keep func(out i
 	if api == nil || hook.SessionID == "" || hook.AgentID != "" || hook.StopHookActive {
 		return
 	}
-	body, _ := json.Marshal(map[string]any{"sessionId": hook.SessionID})
+	body, _ := json.Marshal(aiwire.SessionRequest{SessionID: hook.SessionID})
 	got, err := api(body)
-	var reply struct {
-		Text string `json:"text"`
-	}
+	var reply aiwire.HookText
 	if err != nil || json.Unmarshal(got, &reply) != nil || reply.Text == "" {
 		return
 	}
