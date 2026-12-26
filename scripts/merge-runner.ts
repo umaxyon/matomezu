@@ -3,8 +3,8 @@
 //   bun scripts/merge-runner.ts   （main の worktree で。main のコードで動き、頼んだ worktree は使わない）
 // runnerLock を持つ間だけ動き、頼みが無くなれば終わる。
 // 入れる途中で止まった頼み（started の付いた物）は入れ直さず、integration に入っていれば integrated、無ければ interrupted の結果にする
-import { commonDir, git, mainWorktree, short, withLock } from "./git-main"
-import { INTEGRATION_REF, isAncestor, refOf, requestInMain } from "./integration"
+import { commonDir, git, isAncestor, mainWorktree, short, withLock } from "./git-main"
+import { INTEGRATION_REF, refOf, requestInMain } from "./integration"
 import { integrate } from "./merge-request"
 import {
   markStarted,
