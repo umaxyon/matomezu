@@ -13,6 +13,9 @@ export function gitOk(dir: string, ...args: string[]): boolean {
   return spawnSync("git", args, { cwd: dir, stdio: "ignore" }).status === 0
 }
 
+// a が b の祖先か
+export const isAncestor = (dir: string, a: string, b: string) => gitOk(dir, "merge-base", "--is-ancestor", a, b)
+
 export const short = (sha: string) => sha.slice(0, 8)
 
 // dir のリポジトリの worktree のうち、main を checkout している物（git worktree list --porcelain から）

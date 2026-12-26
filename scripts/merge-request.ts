@@ -22,13 +22,15 @@
 //   3. 通れば integration を進め（その間に動いていれば 1 からやり直す）、origin へ push し、HISTORY に 1 行を足す
 //   4. 差分がテストの読まない md だけなら、続けて差分だけを main にも置く（enterDirect）。置けなければ、ほかの頼みと同じに全部のテストのあとで main に入る
 // 並べれば 0、頼めなければ 2 で終わる
-import { execFileSync, spawnSync } from "node:child_process"
+import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import {
   commonDir,
   fastForward,
   git,
+  gitOk,
+  isAncestor,
   isDirty,
   mainWorktree,
   type Pushed,
@@ -50,7 +52,6 @@ import {
   INTEGRATION_REF,
   inMain,
   integrateMessage,
-  isAncestor,
   isRequest,
   pushIntegration,
   refOf,
@@ -164,8 +165,6 @@ export function addresseeFor(a: Args, branch: string, derived: string | undefine
   return addresseeRefusal(addressee) ?? (addressee as Addressee)
 }
 
-const ok = (dir: string, ...args: string[]) => spawnSync("git", args, { cwd: dir, stdio: "ignore" }).status === 0
-
 // ---- 確かめ ----
 
 // unrun は流しきれなかった理由（止められた。merge-queue.ts の stoppedOf）。そのとき failures は空
@@ -275,7 +274,7 @@ type Merge =
 // 確かめの worktree で、base にブランチ sha をマージする。engine.js は作り直す（衝突がそれだけなら解く）
 function mergeIn(tree: string, base: string, sha: string, message: string, logs: string): Merge {
   git(tree, "checkout", "-q", "-f", "--detach", base)
-  const clean = ok(tree, "merge", "--no-ff", "--no-edit", "-m", message, sha)
+  const clean = gitOk(tree, "merge", "--no-ff", "--no-edit", "-m", message, sha)
   const files = clean ? [] : git(tree, "diff", "--name-only", "--diff-filter=U").split("\n").filter(Boolean)
   if (!clean && !(files.length === 1 && files[0] === GENERATED.path)) {
     git(tree, "merge", "--abort")
@@ -453,13 +452,13 @@ function sync(dir: string, branch: string): number {
     return 2
   }
   const restore = revertsToRestore(dir, head, tip, branch)
-  if (!ok(dir, "merge", "--no-edit", INTEGRATION)) {
+  if (!gitOk(dir, "merge", "--no-edit", INTEGRATION)) {
     console.log("integration を取り込むと衝突した。解いてコミットしてから、もう一度 --sync を流す")
     if (git(dir, "diff", "--name-only", "--diff-filter=U").split("\n").includes(GLOSSARY)) console.log(GLOSSARY_REFUSAL)
     return 1
   }
   for (const e of restore) {
-    if (!ok(dir, "revert", "--no-edit", e.sha)) {
+    if (!gitOk(dir, "revert", "--no-edit", e.sha)) {
       console.log(
         `戻されたこのブランチの頼みを戻し直せなかった（git revert ${short(e.sha)} が衝突）。解いて git revert --continue する`,
       )
@@ -484,7 +483,7 @@ async function request(argv: string[]): Promise<number> {
     console.error("main を checkout している worktree が無い")
     return 2
   }
-  const branch = ok(dir, "symbolic-ref", "-q", "HEAD") ? git(dir, "symbolic-ref", "--short", "HEAD") : undefined
+  const branch = gitOk(dir, "symbolic-ref", "-q", "HEAD") ? git(dir, "symbolic-ref", "--short", "HEAD") : undefined
   if (a.sync) {
     if (!branch) {
       console.error("ブランチを checkout していない")

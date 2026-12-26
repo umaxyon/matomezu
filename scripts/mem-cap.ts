@@ -16,6 +16,7 @@
 import { spawn, spawnSync } from "node:child_process"
 import { existsSync, readFileSync } from "node:fs"
 import { cpus } from "node:os"
+import { commonDir } from "./git-main"
 import { argvOf, cwdOf, procFile, procPids, statOf } from "./proc"
 
 export const MEM_CAP_MARK = "mem-cap:"
@@ -264,19 +265,22 @@ function readProcs(): Proc[] {
 }
 
 // cwd の git の共通のフォルダ（worktree どうしで同じ。git の外なら空）
-const commonDir = (cwd: string) =>
-  spawnSync("git", ["-C", cwd, "rev-parse", "--path-format=absolute", "--git-common-dir"], {
-    encoding: "utf8",
-  }).stdout?.trim() ?? ""
+const repoOf = (cwd: string) => {
+  try {
+    return commonDir(cwd)
+  } catch {
+    return ""
+  }
+}
 
 // このリポジトリの worktree で枠の外に動くセッションを、子ごとセッションの枠へ移す。移せなかった物を返す。
 // 渡した pid が 1 つでも終えていると、その scope は作れない（短い子が多い）。表を読み直して 3 回までやり直す
 function adopt(): string[] {
   if (!sliceReady("sessions")) return []
-  const mine = commonDir(import.meta.dir)
+  const mine = repoOf(import.meta.dir)
   const seen = new Map<string, boolean>()
   const ours = (cwd: string) => {
-    if (!seen.has(cwd)) seen.set(cwd, mine !== "" && commonDir(cwd) === mine)
+    if (!seen.has(cwd)) seen.set(cwd, mine !== "" && repoOf(cwd) === mine)
     return seen.get(cwd) === true
   }
   let failed: string[] = []
