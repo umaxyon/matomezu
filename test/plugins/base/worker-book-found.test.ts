@@ -1,10 +1,11 @@
 // ワーカーブックを workKey で引く（participant/worker-book.ts の foundWorkerBookOf）: 無い・ページが 0・ページが在る（バインダの中も、並びの順）
+
 import { expect, test } from "bun:test"
-import { backyardIdOf, type Folder, type Folders } from "../../../web/src/core/folders"
+import type { Folder, Folders } from "../../../web/src/core/folders"
 import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
 import { foundWorkerBookOf, NO_WORKER_BOOK } from "../../../web/src/plugins/base/participant/worker-book"
+import { YARD } from "../../backyard"
 
-const YARD = backyardIdOf(TICKETS_HISTORY.id)
 const T1 = { subject: "@matomezu/taskboard:ticket", id: "t1" }
 const T2 = { subject: "@matomezu/taskboard:ticket", id: "t2" }
 const T3 = { subject: "@matomezu/taskboard:ticket", id: "t3" }

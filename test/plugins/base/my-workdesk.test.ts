@@ -1,8 +1,9 @@
 // 呼んだ AI の作業机（participant/my-workdesk.ts）: ワークルームのフォルダとワーカーブックを引き、ページの数はバインダの中も数え、
 // 作業が無い間の参加の文は、ワーカーブックがワークルーム自身のブックだと言う（中身は joinedBriefingIn が続けて言う）
+
 import { expect, test } from "bun:test"
 import type { CoreCatalog } from "../../../web/src/core/core-catalog"
-import { backyardIdOf, type Folder, type Folders } from "../../../web/src/core/folders"
+import type { Folder, Folders } from "../../../web/src/core/folders"
 import { sourceOf } from "../../../web/src/core/record-source"
 import type { Records } from "../../../web/src/core/records"
 import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
@@ -11,9 +12,9 @@ import { type BriefingPart, joinedBriefingIn } from "../../../web/src/plugins/ba
 import { myWorkdeskIn } from "../../../web/src/plugins/base/participant/my-workdesk"
 import { WRITE_IN_WORKER_BOOK } from "../../../web/src/plugins/base/participant/worker-page-add"
 import { WORKROOM } from "../../../web/src/plugins/base/participant/workroom"
+import { YARD } from "../../backyard"
 import { CORE_CATALOG, unmarked } from "../../support"
 
-const YARD = backyardIdOf(TICKETS_HISTORY.id)
 const room = (id: string) => ({
   id,
   name: id,
