@@ -3,7 +3,15 @@
 // Beginner is a card at the head of the working lane of the top board of the task board (slot lane-frames); intermediate is a frame with the same width and look as a lane, to the right of that board's lanes (slot plugin-frames);
 // expert is shown in the content area (the game pack screen draws MinesAreaView)
 
-import { ActionButton, defineWidget, useActions, useMessages, usePluginFileUrl, useRecords } from "matomezu/ui"
+import {
+  ActionButton,
+  defineWidget,
+  EmojiText,
+  useActions,
+  useMessages,
+  usePluginFileUrl,
+  useRecords,
+} from "matomezu/ui"
 import { type MouseEvent, useState } from "react"
 import { clock, useTick } from "../common/clock"
 import { kit } from "../kit"
@@ -122,13 +130,18 @@ function HeadView({ game }: { game: MinesGame }) {
 function NoteView({ game }: { game: MinesGame }) {
   const t = useMessages(kit)
   if (game.status !== "playing") return null
-  const line = game.waiting
-    ? t("Asking for a hint")
-    : game.stopped
-      ? t("The hint did not arrive: {reason}", { reason: game.stopped })
-      : game.hint
-        ? `💡 ${game.hint.workroom}: ${t(game.hint.action === "open" ? "Open {x},{y}" : "Flag {x},{y}", { x: String(game.hint.x), y: String(game.hint.y) })}${game.hint.reason ? ` — ${game.hint.reason}` : ""}`
-        : undefined
+  const line = game.waiting ? (
+    t("Asking for a hint")
+  ) : game.stopped ? (
+    <EmojiText text={t("The hint did not arrive: {reason}", { reason: game.stopped })} />
+  ) : game.hint ? (
+    <>
+      💡{" "}
+      <EmojiText
+        text={`${game.hint.workroom}: ${t(game.hint.action === "open" ? "Open {x},{y}" : "Flag {x},{y}", { x: String(game.hint.x), y: String(game.hint.y) })}${game.hint.reason ? ` — ${game.hint.reason}` : ""}`}
+      />
+    </>
+  ) : undefined
   return line ? <p className={styles.note}>{line}</p> : null
 }
 

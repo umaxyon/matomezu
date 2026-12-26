@@ -8,7 +8,7 @@ import { placedSize } from "../../../../web/src/plugins/base/place/placed"
 import { GAP } from "../../../../web/src/plugins/base/place/push"
 import { blocksPlaceWidth } from "../../../../web/src/plugins/base/text/blocks"
 import { shapesText } from "../../../../web/src/plugins/base/text/shape-text"
-import { BOX_LOOK, boxTruncated, headHeight, placedWidth } from "../../../../web/src/plugins/items/box/size"
+import { BOX_LOOK, boxTruncated, headHeight } from "../../../../web/src/plugins/items/box/size"
 import { boxLabel, placeBox } from "../../../boxes"
 import { type newStore, sizedStore, CORE_CATALOG as TEXT_CATALOG } from "../../../support"
 
@@ -160,45 +160,61 @@ test("内包ボックスのブロックの上下指定は編集で残り、一�
   expect(last()).toMatchObject({ text: "172.16.0.0/24", align: "right" })
 })
 
-test("上下1行ずつが入る高さで一括指定すると区切り線の分まで伸びる", () => {
+const ICON = "@matomezu/aws-icons:vpc"
+const LONG_TEXT = "あ".repeat(60)
+type Look = { icon?: string; vAlign: "top" | "bottom" }
+// 文がちょうど入る高さの内包ボックス n1 を置いたストア
+function fittedBox(blocks: { id: string; text: string; align: "left"; vAlign?: "top" | "bottom" }[], props: Look) {
+  const store = sizedStore()
+  const w = 140
+  const h = headHeight(blocks, w, props)
+  expect(placeBox(store, { at: { x: 100, y: 100 }, w, h, props, content: { blocks } }, "", ON).ok).toBe(true)
+  return { store, w, h }
+}
+
+test("文の縦の位置を替えても、文が入りきらなくなる内包ボックスの大きさは変わらない（どのアクションでも同じ）", () => {
+  const blocks = [{ id: "a", text: LONG_TEXT, align: "left" as const }]
+  const changes = [
+    ["@matomezu/box:box-valign-set", { box: "n1", vAlign: "top" }],
+    ["@matomezu/paper:item-update", { item: "n1", props: { vAlign: "top" } }],
+    ["@matomezu/box:block-update", { box: "n1", block: "a", props: { vAlign: "top" } }],
+  ] as const
+  for (const [action, args] of changes) {
+    const { store, w, h } = fittedBox(blocks, { icon: ICON, vAlign: "bottom" })
+    expect(store.actions.perform(action as never, args as never, ON as never).ok).toBe(true)
+    expect(shape(store, "n1")).toMatchObject({ w, h })
+    expect(boxTruncated(blocks, { w, h }, { icon: ICON, vAlign: "top" })).not.toBe(NOT_TRUNCATED)
+  }
+})
+
+test("箱の位置が同じまま個別の位置だけを消しても、大きさは変わらない", () => {
+  const { store, w, h } = fittedBox(
+    [
+      { id: "a", text: "A", align: "left" },
+      { id: "b", text: "B", align: "left", vAlign: "bottom" },
+    ],
+    { vAlign: "top" },
+  )
+  expect(store.actions.perform("@matomezu/box:box-valign-set", { box: "n1", vAlign: "top" }, ON).ok).toBe(true)
+  expect(shape(store, "n1")).toMatchObject({ w, h })
+})
+
+test("個別の位置だけを消したときも、子は文の側が替わった分だけ並びを崩さず移る", () => {
   const store = sizedStore()
   const blocks = [
     { id: "a", text: "A", align: "left" as const },
-    { id: "b", text: "B", align: "left" as const, vAlign: "bottom" },
+    { id: "b", text: "一\n二\n三", align: "left" as const, vAlign: "bottom" },
   ]
-  const h = 2 * (BOX_LOOK.border + BOX_LOOK.padY + BOX_LOOK.line)
-  expect(placeBox(store, { at: { x: 100, y: 100 }, w: 120, h, content: { blocks } }, "", ON).ok).toBe(true)
-  expect(shape(store, "n1").h).toBe(h)
+  expect(
+    placeBox(store, { at: { x: 100, y: 100 }, w: 200, h: 300, props: { vAlign: "top" }, content: { blocks } }, "", ON)
+      .ok,
+  ).toBe(true)
+  expect(placeBox(store, { at: { x: 30, y: 120 }, parent: "n1" }, "", ON).ok).toBe(true)
+  const childY = () => (shape(store, "n1") as { shapes?: { y: number }[] }).shapes![0]!.y
+  const before = childY()
   expect(store.actions.perform("@matomezu/box:box-valign-set", { box: "n1", vAlign: "top" }, ON).ok).toBe(true)
-  expect(shape(store, "n1").h).toBe(
-    headHeight(
-      blocks.map(({ vAlign: _side, ...b }) => b),
-      120,
-    ),
-  )
-})
-
-test("アイコンのある内包ボックスの上下を替えると、替えたあとの位置で字が全部入る大きさになる", () => {
-  const icon = "@matomezu/aws-icons:vpc"
-  const text = "あ".repeat(60)
-  const placed = (vAlign: "top" | "bottom") => {
-    const store = sizedStore()
-    const content = { blocks: [{ id: "a", text, align: "left" as const }] }
-    const props = { icon, vAlign }
-    const w = blocksPlaceWidth(content.blocks) + PAD_X
-    const h = headHeight(content.blocks, w, props)
-    expect(placeBox(store, { at: { x: 100, y: 100 }, w, h, props, content }, "", ON).ok).toBe(true)
-    return { store, w, h, blocks: content.blocks }
-  }
-  const down = placed("bottom")
-  expect(down.store.actions.perform("@matomezu/box:box-valign-set", { box: "n1", vAlign: "top" }, ON).ok).toBe(true)
-  const { w, h } = shape(down.store, "n1")
-  expect(boxTruncated(down.blocks, { w: w!, h: h! }, { icon, vAlign: "top" })).toBe(NOT_TRUNCATED)
-  expect(w).toBe(placedWidth(down.blocks, { icon, vAlign: "top" }))
-  // 上から下へは、絵の分を足さない
-  const up = placed("top")
-  expect(up.store.actions.perform("@matomezu/box:box-valign-set", { box: "n1", vAlign: "bottom" }, ON).ok).toBe(true)
-  expect(shape(up.store, "n1").w).toBe(up.w)
+  const top = blocks.map(({ vAlign: _side, ...b }) => b)
+  expect(childY() - before).toBe(headHeight(top, 200, {}) - headHeight(top.slice(0, 1), 200, {}))
 })
 
 test("子のある内包ボックスの上下を替えても、箱は子の移る分より余計に伸びない", () => {
@@ -211,4 +227,20 @@ test("子のある内包ボックスの上下を替えても、箱は子の移�
   const before = height()
   expect(store.actions.perform("@matomezu/box:box-valign-set", { box: "n1", vAlign: "bottom" }, ON).ok).toBe(true)
   expect(height()).toBe(before)
+})
+
+test("アイコンと子のある内包ボックスは、box-valign-set でも item-update でも同じ形になる", () => {
+  const change = (action: string, args: object, vAlign: "top" | "bottom") => {
+    const store = sizedStore()
+    const content = { blocks: [{ id: "a", text: LONG_TEXT, align: "left" as const }] }
+    const props = { icon: ICON, vAlign: vAlign === "top" ? "bottom" : "top" }
+    expect(placeBox(store, { at: { x: 100, y: 100 }, w: 160, props, content }, "", ON).ok).toBe(true)
+    expect(placeBox(store, { at: { x: 30, y: 220 }, parent: "n1" }, "", ON).ok).toBe(true)
+    expect(store.actions.perform(action as never, args as never, ON as never).ok).toBe(true)
+    return shape(store, "n1")
+  }
+  for (const vAlign of ["top", "bottom"] as const)
+    expect(change("@matomezu/box:box-valign-set", { box: "n1", vAlign }, vAlign)).toEqual(
+      change("@matomezu/paper:item-update", { item: "n1", props: { vAlign } }, vAlign),
+    )
 })

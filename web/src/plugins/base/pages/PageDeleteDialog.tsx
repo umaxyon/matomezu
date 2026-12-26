@@ -6,6 +6,7 @@ import { useAllowed, usePageById, usePerform } from "../../../ui/view-hooks"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { EmojiText } from "../text/EmojiText"
 import { PAGE_REMOVE } from "./page-remove"
 
 export function PageDeleteDialog({ args, onClose }: DialogProps<{ page: string }>) {
@@ -33,7 +34,9 @@ export function PageDeleteDialog({ args, onClose }: DialogProps<{ page: string }
         </>
       }
     >
-      <p>{`${page.title}: ${t("The page and its contents will be deleted")}`}</p>
+      <p>
+        <EmojiText text={page.title} />: {t("The page and its contents will be deleted")}
+      </p>
     </Dialog>
   )
 }
