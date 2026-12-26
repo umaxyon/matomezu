@@ -23,7 +23,7 @@ func (h *Hub) refreshRefused(req *engine.RefreshRequest, participant string) *Pe
 	return &Performed{OK: false, Reason: reasonRefused, Detail: "your AI program has not told matomezu that it can have its conversation cleared, so nothing was written. Your conversation is not cleared: tell the user, and go on with the rest of what you were asked without waiting for it to be cleared."}
 }
 
-// refreshDue は、受けたリフレッシュリクエストのやり方 Mode と、会話のクリアのあとの新しい会話に打つ文 Text（コンパクトでは空。Mode が空なら頼みが無い）
+// refreshDue は、受けたリフレッシュリクエストのやり方 Mode と、会話のクリアのあとの会話に打つ文 Text（コンパクトでは空。Mode が空なら頼みが無い）
 type refreshDue struct {
 	Mode string `json:"mode"`
 	Text string `json:"text,omitempty"`
@@ -221,7 +221,7 @@ func (h *Hub) compactingOnWatchLocked(id string) bool {
 	return live && h.participantNotes[id].RefreshLent.Mode == aiwire.RefreshCompact
 }
 
-// refreshingOnWatchLocked は、参加者 id が watch 側のリフレッシュの準備中か、会話のクリアで旧会話から新会話への切り替え待ちか、
+// refreshingOnWatchLocked は、参加者 id が watch 側のリフレッシュの準備中か、会話のクリアで新しい会話に替わる（または同じ会話が空になる）のを待っているか、
 // 会話のコンパクトが済むのを待っているか（h.mu を持って呼ぶ）
 func (h *Hub) refreshingOnWatchLocked(id string) bool {
 	n := h.participantNotes[id]
