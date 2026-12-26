@@ -1,5 +1,5 @@
 // ポインタで掴んで動かすドラッグ（フック）: 掴む所に handlers(key) を付ける。押して DRAG_START px 動かすと始まり、離すまでポインタを捕まえて追う（drag が今の様子。ドラッグしていなければ NOT_DRAGGING）。
-// 押している間は文字を選ばせない。離すと onDrop(離したときの様子)。Escape・ポインタの取り消し・捕まえを失ったときは取り消す。ドラッグのあとの click は、掴んだ所にもその親にも渡さない。
+// 押している間は文字を選ばせない。離すと onDrop(離したときの様子)。Escape・ポインタの取り消し・捕まえを失ったとき（掴んだ所が消えたときも）は取り消す。ドラッグのあとの click は、掴んだ所にもその親にも渡さない。
 // edge（ずらさないなら NO_DRAG_EDGE）を渡すと、ポインタを表示領域 area（窓の座標）の端へ寄せている間、pan でずらし続ける（edgePanner）。ずらすたびに drag を描き直す（使う側が落とす所を測り直せる）
 import { type PointerEvent, useEffect, useRef, useState } from "react"
 import { DRAG_START } from "./drag"
@@ -91,6 +91,16 @@ export function usePointerDrag<K>(onDrop: (drag: PointerDrag<K>) => void, edge: 
     releaseSelection()
     stop()
   }
+  const cancelRef = useRef(cancel)
+  cancelRef.current = cancel
+  // 掴んだ所が画面から消えると、捕まえを失った知らせは、掴んだ所でなく document に届く
+  useEffect(() => {
+    const onLost = (e: Event) => {
+      if (e.target === document) cancelRef.current()
+    }
+    document.addEventListener("lostpointercapture", onLost)
+    return () => document.removeEventListener("lostpointercapture", onLost)
+  }, [])
 
   const shown: PointerDrag<K> | typeof NOT_DRAGGING = drag ?? NOT_DRAGGING
   return {

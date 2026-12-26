@@ -216,7 +216,7 @@ func pgURL(t *testing.T) string {
 // openPGForTest は、database url を、テストのホストのデータベースとして開く（探す文字の索引はテストの一時のフォルダ）
 func openPGForTest(t *testing.T, url string) (Storage, error) {
 	t.Helper()
-	return OpenPostgres(url, PostgresOptions{SearchPath: filepath.Join(t.TempDir(), "search.db")})
+	return OpenPostgres(url, PostgresOptions{SearchPath: filepath.Join(t.TempDir(), "search.db"), TempDir: t.TempDir()})
 }
 
 // open は、テストのデータベースを開く（無ければ作る）。PostgreSQL で流すときは、path ごとに 1 つの database
