@@ -6,7 +6,7 @@ import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Point, Rect } from "../../../core/geom"
 import type { ItemPage } from "../../../core/placed"
 import { NO_PAPER } from "../../../core/stage"
-import { NO_POINT } from "../../../ui/connector"
+import { NO_POINT, shapeUnder } from "../../../ui/connector"
 import { useToPaper } from "../../../ui/view-hooks"
 import { type ConnectArgs, choicesBetween, type Drawable, targetsFrom } from "./connectors"
 import { handleAt, type Side } from "./handles"
@@ -86,11 +86,8 @@ export function useConnectDrag(
       const on = at === NO_POINT ? NO_PAPER : toPaperAt(at)
       if (!l || on === NO_PAPER) return
       // ポインタの下の、一番手前の形（線は飛ばす）。引ける相手でなければ相手は無し
-      const shape = document
-        .elementsFromPoint(e.clientX, e.clientY)
-        .map(el => el.closest<HTMLElement>("[data-shape]")?.dataset.item)
-        .find(id => id !== undefined)
-      setTip({ at: on, target: shape && l.targets.has(shape) ? shape : null })
+      const shape = shapeUnder(e)
+      setTip({ at: on, target: l.targets.has(shape) ? shape : null })
     },
     end(e: PointerEvent<Element>, page: ItemPage, drop: boolean) {
       const l = link.current

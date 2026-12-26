@@ -217,7 +217,7 @@ const BoxBody = memo(function BoxBody({
           lineColor="var(--box-line)"
           blockAttrs={blockAttrs}
           attrs={{ "data-key-scope": BOX_BLOCKS_SCOPE, tabIndex: -1, ref: list }}
-          {...(chosen && setBlock.enabled && writing === undefined ? { grips: chosen.id } : {})}
+          {...(chosen && !pans && setBlock.enabled && writing === undefined ? { grips: chosen.id } : {})}
           {...(writing !== undefined
             ? {
                 editor: {
