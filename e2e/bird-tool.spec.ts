@@ -196,10 +196,7 @@ test("四角で囲むとき、リストの行の並びのスクロールで隠�
   expect(read.annotations[0]?.anchors.length).toBe(shown)
 })
 
-test("書いている間に、選んだ箱がほかの窓で消えると、スタンドは理由を出して残り、Esc で閉じられる", async ({
-  page,
-  context,
-}) => {
+test("書いている間に、選んだ箱がほかの窓で消えると、スタンドは閉じる", async ({ page, context }) => {
   await joinedAiAuth()
   await openFirstBook(page)
   await addBox(page, 200, 150, "一")
@@ -208,6 +205,8 @@ test("書いている間に、選んだ箱がほかの窓で消えると、ス�
   const b = (await box.boundingBox())!
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2)
   await noteText(tellStand(page)).fill("ここを見て")
+  const emoji = page.getByRole("button", { name: "絵文字パネルを開く" })
+  await expect(emoji).toHaveCount(1)
 
   const other = await context.newPage()
   await openFirstBook(other)
@@ -218,9 +217,6 @@ test("書いている間に、選んだ箱がほかの窓で消えると、ス�
   await other.keyboard.press("Delete")
 
   await expect(box).toHaveCount(0)
-  await expect(tellStand(page).getByRole("status")).toHaveText("選んだ物が消えました鳥ツールで選び直してください")
-  await expect(noteText(tellStand(page))).toHaveValue("ここを見て")
-  await expect(tellStand(page).getByRole("button", { name: "伝言", exact: true })).toBeDisabled()
-  await noteText(tellStand(page)).press("Escape")
   await expect(tellStand(page)).toHaveCount(0)
+  await expect(emoji).toHaveCount(0) // テキストForm のボタンだけが取り残されない
 })

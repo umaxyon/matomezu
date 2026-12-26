@@ -1,4 +1,4 @@
-// AI に伝えるスタンド: スクリーンのプラグイン状態 NOTE_STAND を、付けた物の最後の 1 つのそばに出す（ページから消えていれば、見えている所の右上に理由を添えて出す）。
+// AI に伝えるスタンド: スクリーンのプラグイン状態 NOTE_STAND を、付けた物の最後の 1 つのそばに出す。付けた物が全部ページから消えるか、選んだ字が変わると、書きかけごと閉じる。
 // ページの伝言は、そのページを出しているカレントのステージにだけ出す（ほかのページでは隠し、書きかけは残す）。
 // レコードの伝言は、そのレコードを名指したアンカーのある所（道具を使うスクリーンか、カレントのステージ）に出す。
 // 新しく書く伝言は、上にスタンドのタブ（管理者経由・個別指示。開いたときは、初めの送り先が決まっていれば個別指示、管理者がいれば管理者経由）を出す。
@@ -12,9 +12,9 @@
 // 「示す」で付けたマークは、その鳥が降りた所から歩く。「伝言」で付けたときと閉じたときは消える。
 // 付けた伝言は、送り先を読むだけの 1 行（替えるなら消して付け直す）、送り先が空室ならその理由、文のテキストForm、消えるまでの見込み、「読んだら消す」（押すとすぐ変える）、「再送」（文を変えたら押せる。空室なら押せない）・「隠す」か「表示」（読まれていない間）・「消す」を並べる。
 // Esc で書きかけを捨てて閉じる。スタンドの外（ツアーの幕と、入力補助パネルの中は数えない）を押すと、書きかけが無ければ閉じ、あれば閉じない。
-// 書いている間は、新しく書く伝言なら付ける先（スパンならそのページ。レコードの伝言と、付ける先が消えている間は掛けない）に、付けた伝言なら文を変えてからその伝言に、編集ロックを掛ける。付けた伝言が無くなったら黙って閉じる
+// 書いている間は、新しく書く伝言なら付ける先（スパンならそのページ。レコードの伝言なら掛けない）に、付けた伝言なら文を変えてからその伝言に、編集ロックを掛ける。付けた伝言が無くなったら黙って閉じる
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react"
-import { type Anchor, type Anchors, type Annotation, isIdAnchor, isSpanAnchor } from "../../../core/annotation"
+import { type Anchor, type Anchors, type Annotation, isIdAnchor } from "../../../core/annotation"
 import type { BookOn } from "../../../core/book-annotation"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import type { ItemPage } from "../../../core/placed"
@@ -47,7 +47,6 @@ import { NO_OCCUPANT } from "../participant/rows"
 import { TourAISchema } from "../participant/tour-ai"
 import { aboutKey } from "../screen-record"
 import { useAnchoredBooks, useHeldRegions } from "../stand/anchor-context"
-import { STAND_LAYER, type StandOn } from "../stand/anchor-find"
 import { AnchorFocus, AnchorFrame, Stand, StandAt } from "../stand/anchors"
 import { useRecordsHere } from "../stand/annotated-records"
 import { EmojiText } from "../text/EmojiText"
@@ -133,9 +132,10 @@ function PageStand({ stand, page: on }: { stand: NoteStandState; page: string })
   const current = useStandsHere()
   const here = page !== NO_PAGE && page.id === on && current
   const note = notes.find(n => n.id === stand.note)
-  useGone(here && !isNewNote(stand) && !note)
+  const anchors = isNewNote(stand) && here ? newNoteAnchors(stand, page) : GONE
+  useGone(here && (isNewNote(stand) ? anchors === GONE : !note))
   if (!here) return null
-  if (isNewNote(stand)) return <NewNote stand={stand} page={page} />
+  if (isNewNote(stand)) return anchors === GONE ? null : <NewNote stand={stand} page={page} anchors={anchors} />
   return note ? <NoteEditor stand={stand} note={note} page={page} /> : null
 }
 
@@ -148,7 +148,7 @@ function RecordStand({ stand, on }: { stand: NoteStandState; on: RecordOn }) {
   const note = notes.find(n => n.id === stand.note)
   useGone(here && !isNewNote(stand) && !note)
   if (!here) return null
-  if (isNewNote(stand)) return <NewNote stand={stand} page={NO_PAGE} />
+  if (isNewNote(stand)) return <NewNote stand={stand} page={NO_PAGE} anchors={stand.anchors} />
   return note ? <NoteEditor stand={stand} note={note} page={NO_PAGE} /> : null
 }
 
@@ -160,7 +160,7 @@ function BookStand({ stand, on }: { stand: NoteStandState; on: BookOn }) {
   const note = notes.find(n => n.id === stand.note)
   useGone(here && !isNewNote(stand) && !note)
   if (!here) return null
-  if (isNewNote(stand)) return <NewNote stand={stand} page={NO_PAGE} />
+  if (isNewNote(stand)) return <NewNote stand={stand} page={NO_PAGE} anchors={stand.anchors} />
   return note ? <NoteEditor stand={stand} note={note} page={NO_PAGE} /> : null
 }
 
@@ -171,10 +171,10 @@ function ScreenStand({ stand, on }: { stand: NoteStandState; on: ScreenOn }) {
   const key = aboutKey(on.screen)
   const drawn = useHeldRegions().some(r => r.screen !== undefined && aboutKey(r.screen.about) === key)
   if (!current || !drawn || !isNewNote(stand)) return null
-  return <NewNote stand={stand} page={NO_PAGE} />
+  return <NewNote stand={stand} page={NO_PAGE} anchors={stand.anchors} />
 }
 
-// 開いていた付けた伝言が無くなったら（gone）、黙って閉じる
+// 開いていた付けた伝言か、新しく書く伝言の付ける先が無くなったら（gone）、書きかけごと黙って閉じる
 function useGone(gone: boolean) {
   const reset = useResetPluginState(kit, NOTE_STAND)
   useEffect(() => {
@@ -190,7 +190,7 @@ function StandBox({
   landmark,
   children,
 }: {
-  anchor: StandOn
+  anchor: Anchor
   written: boolean
   label: string
   landmark?: (el: HTMLDivElement | null) => void // 箱に付けるランドマークの ref
@@ -243,9 +243,8 @@ function StandBox({
 
 type NewNoteState = Extract<NoteStandState, { workroom: string }>
 
-// 新しく書く伝言: 送り先・文・示す・伝言。開いたページ page の字が選んだときから変わっていれば、スパンは今の字の位置に出し、
-// 付ける物が消えていれば、見えている所の右上に理由を添えて出し、示すも伝言も押せない（レコードの伝言なら page は NO_PAGE）
-function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof NO_PAGE }) {
+// 新しく書く伝言: 送り先・文・示す・伝言。付ける先の今の物 anchors（newNoteAnchors。最後の物のそばに出す）に付ける（レコードの伝言なら page は NO_PAGE）
+function NewNote({ stand, page, anchors }: { stand: NewNoteState; page: ItemPage | typeof NO_PAGE; anchors: Anchors }) {
   const t = useMessages(kit)
   const set = useSetPluginState(kit, NOTE_STAND)
   const setLast = useSetPluginState(kit, NOTE_LAST_RECIPIENT)
@@ -288,9 +287,6 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
         : undefined
   // 画面レコードがまだ無い画面では、利用者がいつも付けられる（作るのと 1 つのアクションバルクで行う）
   const to = noteToOf(stand.on, screenRecord)
-  // 付ける先の、ページの今の物（消えていれば GONE。スタンドは見えている所の右上に出し、理由を出す）
-  const now = newNoteAnchors(stand, page)
-  const anchors = now === GONE ? stand.anchors : now
   const allowed = useAnnotationAllowed(MARK_ADD.id, { workroom: recipient, anchors: [...anchors] }, to).ok
   const markable = to === undefined || allowed
   // 選んでいるものとして出すタブと送り先を、送るコマンドが読む値に書いておく（空室へ送らないのはコマンドが参加者を読んで決める）
@@ -298,13 +294,10 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
     if (recipient !== stand.workroom || tab !== stand.tab || first !== stand.first)
       set({ ...stand, workroom: recipient, tab, first })
   }, [recipient, tab, first, stand, set])
-  // スパンに書いている間は、そのページに掛ける（利用者でない者が字を消さない）。付ける先が消えていれば、守る物が無いので掛けない。
-  // レコードとブックの伝言は、付ける物がページの物でないので掛けない
+  // スパンに書いている間は、そのページに掛ける（字が消えて付ける所が無くならない）。レコードとブックの伝言は、付ける物がページの物でないので掛けない
   useAnnotationEditLock(
     to,
-    to === undefined || typeof to === "object" || now === GONE
-      ? []
-      : [...new Set(now.map(a => (isIdAnchor(a) ? a : to)))],
+    to === undefined || typeof to === "object" ? [] : [...new Set(anchors.map(a => (isIdAnchor(a) ? a : to)))],
   )
   // 文は書きかけ置き場にも預ける（読み直したあと、同じ所で新しい伝言を書き始めると戻る）
   const text = stand.text
@@ -317,11 +310,8 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
   const written = text.trim() !== "" || images.length > 0
   const pointable = !written || (images.length === 0 && text === stand.quote) // 文が空か、囲んだ字の引用のまま
   const ready = noteSendOf(stand, undefined, page) !== null
-  // 消えた付ける先（利用者がほかの所で書いていて消したのかもしれないので、選び直すまで焦点を取らない）
-  const [lost, setLost] = useState<Anchors | undefined>(undefined)
-  if (now === GONE && lost !== stand.anchors) setLost(stand.anchors)
   const point = () => {
-    if (now === GONE || !run(MARK_ADD.id, { workroom: recipient, anchors: [...now] })) return
+    if (!run(MARK_ADD.id, { workroom: recipient, anchors: [...anchors] })) return
     if (tab === "direct" && recipient !== first) setLast(recipient)
     reset()
   }
@@ -360,7 +350,7 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
         : name
   }
   const adminRow = rows.find(r => r.room.id === admin)
-  const bird = room && !vacant && !stand.noBird && now !== GONE ? room : undefined
+  const bird = room && !vacant && !stand.noBird ? room : undefined
   // 空室でもチケットの操作は行える。伝言を送れないときは書きかけを残す
   const directNote =
     written && !vacant ? (label: string) => (sending ? null : quickNoteOf(stand, recipient, label)) : undefined
@@ -382,19 +372,14 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
           onGone={reset}
         />
       )}
-      {!leaving && now !== GONE && <AnchorFocus anchors={now} />}
-      {!leaving && now !== GONE && (
+      {!leaving && <AnchorFocus anchors={anchors} />}
+      {!leaving && (
         <AnchorFrame anchor={lastAnchor(anchors)} className={styles.told}>
           <div ref={told} className={styles.toldWithBird} />
         </AnchorFrame>
       )}
       {!leaving && (
-        <StandBox
-          anchor={now === GONE ? STAND_LAYER : lastAnchor(now)}
-          written={written}
-          label={t("Tell AI")}
-          landmark={standLandmark}
-        >
+        <StandBox anchor={lastAnchor(anchors)} written={written} label={t("Tell AI")} landmark={standLandmark}>
           {stand.request && <NoteRequestTitle request={stand.request} />}
           <NoteTabs
             tab={tab}
@@ -497,17 +482,8 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
             onImageRemove={asset => set({ ...latest.current, images: imageRemoved(latest.current.images, asset) })}
             placeholder={t("Note… (screenshots can be pasted)")}
             label={t("Note")}
-            autoFocus={lost !== stand.anchors && now !== GONE}
+            autoFocus
           />
-          {now === GONE && (
-            <p className={styles.none} role="status">
-              {stand.anchors.some(isSpanAnchor)
-                ? t("The selected text is gone or has changed")
-                : t("The selected items are gone")}
-              <br />
-              {t("Select again with the bird tool")}
-            </p>
-          )}
           <NoteOver text={text} />
           <div className={styles.foot}>
             <RemoveOnRead
@@ -519,7 +495,7 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
               <button
                 type="button"
                 className={form.primary}
-                disabled={!pointable || !markable || vacancy !== undefined || now === GONE}
+                disabled={!pointable || !markable || vacancy !== undefined}
                 onClick={point}
               >
                 {t("Point out")}
