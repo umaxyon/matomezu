@@ -65,6 +65,8 @@ export function useExportGlossary(project: string, page: Readonly<Record<string,
       term: t("Term"),
       meaning: t("Meaning"),
       banned: t("Words not to use"),
+      withInstead: (word: string, instead: string) => t("{word} ({instead})", { word, instead }),
+      separator: t("List separator"),
     }
     download(
       name === undefined ? t("glossary file") : t("{project} glossary file", { project: name }),
