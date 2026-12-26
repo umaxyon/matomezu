@@ -3,8 +3,8 @@
 // 画面のどこを右クリックしても、紙のメニュー（paper-context）を開く。
 // アイテムを置こうとしている間は、ポインタに点線の箱が付いてきて、押すと置く（paper-place。紙からはみ出す所では薄く出し、置かない）。
 // ポインタが子を持てる形の上なら、その中へ入る（入る先の形を、ドラッグで落とす先と同じに示す。placing/place-target.ts の placeTarget）。
-// 選択の道具で何も無い所からドラッグすると、四角にかかったページの形と、両端がその形の線を選ぶ（Mod なら選択に足す。placing/selection.ts の sweptItems）。
-// 選択の道具では、アイテムを押すと選び、Mod を押していれば選択に足す・外す（外すのは動かさずに離したとき。placing/selection.ts の pressSelection）。選んでいる物の 1 つを押して動かさずに離すと、その 1 つに選び直す。
+// 選択の道具で何も無い所からドラッグすると、四角にかかったページの形と、両端がその形の線を選ぶ（Mod か Shift を押していれば選択に足す。placing/selection.ts の sweptItems）。
+// 選択の道具では、アイテムを押すと選び、Mod か Shift を押していれば選択に足す・外す（外すのは動かさずに離したとき。placing/selection.ts の pressSelection）。選んでいる物の 1 つを押して動かさずに離すと、その 1 つに選び直す。
 // ドラッグで選んでいる形を動かす（離したときに paper-move。つなぐものは動かさず、親の違う形が混じっていれば動かさない）。ドラッグ中は、動かすアイテムを少し透かしてポインタに付け、
 // ほかのアイテムは薄くして動かさない。アイテム 1 つなら、通り道（items.ts の trackDrag）を覚え、正面から半分入った相手をその場で入れ替えて描く（dragging）。
 // アイテム 1 つを、今の親と違う子を持てる形（またはページ）の上で離すと、その中へ入れる（paper-reparent。ポインタの下の一番内側の子を持てる形。入る先とその祖先は薄くせず、点線の枠で示す）。ダブルクリックで、その 1 つを選んで中身を編集する（paper-edit）。何も無い所を押すと選択を外す。
@@ -68,9 +68,9 @@ import {
   shownRects,
 } from "../../base"
 import {
+  additivePressed,
   ConnectLayer,
   type FileDrop,
-  modPressed,
   PaperFrame,
   useClipPasteAt,
   useFileDrop,
@@ -112,12 +112,12 @@ import { type LocalOf, useItemDrag } from "./use-item-drag"
 import { type Placing, usePlaceTarget } from "./use-place-target"
 import { useStretch } from "./use-stretch"
 
-// 範囲のドラッグ: ポインタと、押した位置（紙のビューの左上から）、押す前の選択と、Mod を押していたか
+// 範囲のドラッグ: ポインタと、押した位置（紙のビューの左上から）、押す前の選択と、選択に足す押しか
 interface Sweep {
   pointer: number
   start: Point
   base: readonly string[]
-  mod: boolean
+  additive: boolean
 }
 
 // 範囲のドラッグを始めるまでに動かす量（画面の px）
@@ -181,7 +181,7 @@ export function PaperView() {
     if (a === NO_PAPER || b === NO_PAPER) return
     const r = sweptBox(a, b)
     setBox(r)
-    select(sweptSelection(sw.base, sweptItems(catalog, page, r), sw.mod))
+    select(sweptSelection(sw.base, sweptItems(catalog, page, r), sw.additive))
   }
   // 離したときに置く間（スクラップルックから掴んで運んでいる間など）は、離した所に置く（置けたかを見て終えるのは運ぶ側）
   const onRelease = usePlacesOnRelease()
@@ -202,15 +202,15 @@ export function PaperView() {
       return
     }
     if (pans || (e.target as Element).closest("[data-item]")) return
-    // 何も無い所を押すと選択を外す（Mod なら選択はそのまま）。選択の道具なら、そこから範囲のドラッグを始める
-    const mod = modPressed(e)
-    if (!mod) select([])
+    // 何も無い所を押すと選択を外す（足す押しなら選択はそのまま）。選択の道具なら、そこから範囲のドラッグを始める
+    const additive = additivePressed(e)
+    if (!additive) select([])
     if (stage === NO_STAGE || stage.tool !== "@matomezu/base:select") return
     sweep.current = {
       pointer: e.pointerId,
       start: local(e, ref.current),
-      base: !mod ? [] : !page ? stage.selection : lifted(page, stage.selection),
-      mod,
+      base: !additive ? [] : !page ? stage.selection : lifted(page, stage.selection),
+      additive,
     }
   }
   if (stage === NO_STAGE) return null

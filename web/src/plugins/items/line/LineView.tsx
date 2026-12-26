@@ -1,6 +1,6 @@
 // ラインビュー（線のつなぐもののビュー。ui/connector.ts）: 形の並びを包み、形より手前に線を描く。
 // 線は描いている形の四角（下書き・ドラッグでずらした所も）から道筋を決めて描く（drawn.ts の drawLines）。自由な端は前に描いた辺に留まる（sticky.ts）。
-// 選択の道具で線を押すと線を選び（Mod を押していれば選択に足す・外す）、ダブルクリックで線の編集のダイアログ（line-edit）、右クリックで線を選んで線のメニュー（line-context）を開く。
+// 選択の道具で線を押すと線を選び（Mod か Shift を押していれば選択に足す・外す）、ダブルクリックで線の編集のダイアログ（line-edit）、右クリックで線を選んで線のメニュー（line-context）を開く。
 // 1 本だけ選んだ線は、端・途中の区間・キャプションの札をドラッグしてじかに直せる（useLineEdit.ts）。
 // 形から線を引く接点ハンドルは base が出す（base/connect）
 import { type ReactNode, useLayoutEffect, useRef } from "react"
@@ -18,7 +18,7 @@ import {
   useStage,
 } from "../../../plugin-api/ui"
 import { portAreasOf, toggledSelection } from "../../base"
-import { KEEP_DRAWN, modPressed, useDrawnMinimap, useSearchLit, useSearchOpen } from "../../base/ui"
+import { additivePressed, KEEP_DRAWN, useDrawnMinimap, useSearchLit, useSearchOpen } from "../../base/ui"
 import { LINE_EDIT } from "./commands"
 import { DrawnLinesView } from "./DrawnLinesView"
 import { drawLines, type LineCache, newLineCache } from "./drawn"
@@ -104,7 +104,7 @@ export function LineView({ scene, children }: { scene: ShapeScene; children: Rea
         selectable={selectable}
         onPointerDown={(e, id) => {
           if (e.button !== 0 || !selectable) return
-          select(modPressed(e) ? toggledSelection(selection, id) : [id])
+          select(additivePressed(e) ? toggledSelection(selection, id) : [id])
         }}
         onDoubleClick={id => {
           if (!selectable) return
@@ -126,8 +126,8 @@ export function LineView({ scene, children }: { scene: ShapeScene; children: Rea
           },
           caption: (e, id) => {
             if (e.button !== 0 || !selectable) return
-            // Mod なら選択に足す・外すだけで、キャプションは動かさない
-            if (modPressed(e)) {
+            // 足す・外す押しなら選択に足す・外すだけで、キャプションは動かさない
+            if (additivePressed(e)) {
               select(toggledSelection(selection, id))
               return
             }

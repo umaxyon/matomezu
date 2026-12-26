@@ -1,4 +1,4 @@
-// 複数選択: Mod+クリックの選び方（placing/selection.ts）、ブックが変わったら無くなった物を選択から外す（core の followBook）、全部を選ぶ・まとめて消すコマンド、
+// 複数選択: 足す押しの選び方（placing/selection.ts）、ブックが変わったら無くなった物を選択から外す（core の followBook）、全部を選ぶ・まとめて消すコマンド、
 // 複数を選んだ右クリックのメニュー、両端の形を一緒に動かした線の手直し（base の followConnectors）
 
 import { expect, test } from "bun:test"
@@ -38,21 +38,29 @@ const connect = (store: Store, from: string, to: string, props: Record<string, u
 const move = (store: Store, items: string[], by: { x: number; y: number }) =>
   store.actions.perform("@matomezu/paper:item-move", { items, by }, { page: "p1" })
 
-test("押したときの選び方: Mod なら足す（選んでいる物は、動かさずに離したときに外す）。修飾なしで選んでいる物を押したら、離したときにその 1 つへ選び直す", () => {
-  expect(pressSelection(EMPTY, [], "a", { mod: false })).toEqual({ now: ["a"], drag: ["a"], release: null })
-  expect(pressSelection(EMPTY, ["a"], "b", { mod: true })).toEqual({ now: ["a", "b"], drag: ["a", "b"], release: null })
-  expect(pressSelection(EMPTY, ["a", "b"], "a", { mod: true })).toEqual({
+test("押したときの選び方: 足す押しなら足す（選んでいる物は、動かさずに離したときに外す）。修飾なしで選んでいる物を押したら、離したときにその 1 つへ選び直す", () => {
+  expect(pressSelection(EMPTY, [], "a", { additive: false })).toEqual({ now: ["a"], drag: ["a"], release: null })
+  expect(pressSelection(EMPTY, ["a"], "b", { additive: true })).toEqual({
+    now: ["a", "b"],
+    drag: ["a", "b"],
+    release: null,
+  })
+  expect(pressSelection(EMPTY, ["a", "b"], "a", { additive: true })).toEqual({
     now: ["a", "b"],
     drag: ["a", "b"],
     release: ["b"],
   })
-  expect(pressSelection(EMPTY, ["a", "b"], "b", { mod: false })).toEqual({
+  expect(pressSelection(EMPTY, ["a", "b"], "b", { additive: false })).toEqual({
     now: ["a", "b"],
     drag: ["a", "b"],
     release: ["b"],
   })
-  expect(pressSelection(EMPTY, ["a"], "a", { mod: false }).release).toBeNull()
-  expect(pressSelection(EMPTY, ["a", "b"], "c", { mod: false })).toEqual({ now: ["c"], drag: ["c"], release: null })
+  expect(pressSelection(EMPTY, ["a"], "a", { additive: false }).release).toBeNull()
+  expect(pressSelection(EMPTY, ["a", "b"], "c", { additive: false })).toEqual({
+    now: ["c"],
+    drag: ["c"],
+    release: null,
+  })
   expect(toggledSelection(["a", "b"], "a")).toEqual(["b"])
   expect(toggledSelection(["a"], "b")).toEqual(["a", "b"])
   expect(onlySelected(["a"], "a")).toBe(true)
@@ -99,7 +107,7 @@ test("内包の階層の違う形を一緒に選ぶと、深い形の代わり�
   expect(sameLevel(page(store), ["n3", "n4"])).toEqual(["n1", "n2"])
   expect(sameLevel(page(store), ["n1", "n3"])).toEqual(["n1"])
   expect(sameLevel(page(store), ["n3", "n6"])).toEqual(["n3", "n6"])
-  expect(pressSelection(page(store), ["n3"], "n2", { mod: true }).now).toEqual(["n1", "n2"])
+  expect(pressSelection(page(store), ["n3"], "n2", { additive: true }).now).toEqual(["n1", "n2"])
 })
 
 test("一緒に動かせるのは、ページの形どうしか、同じ親の子どうし", () => {
@@ -143,7 +151,7 @@ test("両端の形を一緒に動かすと、線の手直しした区間も同�
   expect(linesOf(page(store))[0]!.props.via).toEqual([320])
 })
 
-test("範囲のドラッグ: 少しでもかかったページの形と、両端がどちらもその形の線を選ぶ。Mod なら押す前の選択に足す", () => {
+test("範囲のドラッグ: 少しでもかかったページの形と、両端がどちらもその形の線を選ぶ。足す押しなら押す前の選択に足す", () => {
   const store = ready()
   place(store, 100, 100)
   place(store, 400, 100)
@@ -180,13 +188,13 @@ function withList(store: Store) {
   return { list, rows: [row("一"), row("二")] as [string, string] }
 }
 
-test("リストの行を選んでいるときに、ほかの物を Mod+クリックすると、行はそのリストに置き換わる（範囲のドラッグの Mod も同じ。行を選べるのは同じリストの行どうし）", () => {
+test("リストの行を選んでいるときに、ほかの物を足す押しで選ぶと、行はそのリストに置き換わる（足す範囲のドラッグも同じ。行を選べるのは同じリストの行どうし）", () => {
   const store = ready()
   const box = (place(store, 40, 40) as { result: { item: string } }).result.item
   const { list, rows } = withList(store)
   const p = page(store)
-  expect(pressSelection(p, [rows[0], rows[1]], box, { mod: true }).now).toEqual([list, box])
-  expect(pressSelection(p, [rows[0]], list, { mod: true }).now).toEqual([list])
+  expect(pressSelection(p, [rows[0], rows[1]], box, { additive: true }).now).toEqual([list, box])
+  expect(pressSelection(p, [rows[0]], list, { additive: true }).now).toEqual([list])
   expect(lifted(p, [rows[0], box, rows[1]])).toEqual([list, box])
   expect(lifted(p, [box, list])).toEqual([box, list])
 })
@@ -205,12 +213,12 @@ test("選んでいる行を消すコマンド: 1 つのリストの行だけを�
   expect(selection(store)).toEqual([])
 })
 
-test("リストの行を押したときの選び方（rowPress）: 修飾なしなら行だけ。Mod なら、このリストの行だけを選んでいれば足す・外し、ほかの物を選んでいればリストを押したことにする。行を選んでいる間、紙の「削除」は出さない", () => {
-  expect(rowPress(["x"], ["a", "b"], "a", { mod: false })).toEqual(["a"])
-  expect(rowPress([], ["a", "b"], "a", { mod: true })).toEqual(["a"])
-  expect(rowPress(["a"], ["a", "b"], "b", { mod: true })).toEqual(["a", "b"])
-  expect(rowPress(["a", "b"], ["a", "b"], "a", { mod: true })).toEqual(["b"])
-  expect(rowPress(["box"], ["a", "b"], "a", { mod: true })).toBe("list")
+test("リストの行を押したときの選び方（rowPress）: 修飾なしなら行だけ。足す押しなら、このリストの行だけを選んでいれば足す・外し、ほかの物を選んでいればリストを押したことにする。行を選んでいる間、紙の「削除」は出さない", () => {
+  expect(rowPress(["x"], ["a", "b"], "a", { additive: false })).toEqual(["a"])
+  expect(rowPress([], ["a", "b"], "a", { additive: true })).toEqual(["a"])
+  expect(rowPress(["a"], ["a", "b"], "b", { additive: true })).toEqual(["a", "b"])
+  expect(rowPress(["a", "b"], ["a", "b"], "a", { additive: true })).toEqual(["b"])
+  expect(rowPress(["box"], ["a", "b"], "a", { additive: true })).toBe("list")
   const store = ready()
   const { rows } = withList(store)
   store.actions.select("s1", [rows[0]])

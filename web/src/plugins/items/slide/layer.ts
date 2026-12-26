@@ -16,6 +16,7 @@ import {
   slideResized,
   slideScaleOf,
   stretchOf,
+  toggledSelection,
   writesSize,
 } from "../../base"
 import type { CurveJoin, CurvePoint } from "./curve"
@@ -357,7 +358,7 @@ export function figureDragged(catalog: CoreCatalog, drag: Extract<Drag, { kind: 
 
 // 押した所: 紙の上の点 at と、置こうとしている形を置き始める点 placeAt（大きさが項目で決まる形は、ポインタから左上へ離した所）、
 // 押したつまみ grip（大きさのつまみの Grip）・線の点の番号 point・回すつまみ rotate・アイテム item・複数を選んだ全体の縁 groupEdge（どれも押していなければ null か false）と、
-// 選びに足す・外す押しか additive（Ctrl、Mac は Command）
+// 選びに足す・外す押しか additive（base の additivePressed）
 export interface Press {
   pointer: number
   at: Point
@@ -470,11 +471,11 @@ export function dragOnPress(
     }
   }
   const shape = press.item === null ? undefined : scene.shapes.find(s => s.id === press.item)
-  // 選びに足す・外す押し（図のページの選び方と同じ。base の modPressed）
+  // 選びに足す・外す押し（図のページの選び方と同じ。base の additivePressed）
   if (shape && press.additive)
     return {
       drag: null,
-      select: selection.includes(shape.id) ? selection.filter(i => i !== shape.id) : [...selection, shape.id],
+      select: toggledSelection(selection, shape.id),
     }
   // 選んだ物の全体の縁を押したら、選んだ物を一緒に動かす
   const grabbed = shape ?? (press.groupEdge && chosen.length > 1 ? chosen.at(-1) : undefined)
