@@ -27,12 +27,13 @@
 // 終わりに、サブごとの結果を「結果: 」の 1 行にまとめて出す。全部が参加すれば 0 で終わる
 // サブは Orca にエージェントとして見えない（claude-relay.sh で起動するため）ので、Orca の端末に打ち込んで進める。
 // 端末は、そのワークルームに参加している claude のプロセスから探す（workroomOf・terminalOf）
-import { execFile, execFileSync, spawn } from "node:child_process"
+import { execFile } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { readFileSync } from "node:fs"
-import { dirname, join, resolve } from "node:path"
+import { dirname, join } from "node:path"
 import { promisify } from "node:util"
-import { commonDir, mainLock, withMainLock } from "./git-main"
+import { serverOf } from "./dev-resident"
+import { commonDir, git, withMainLock } from "./git-main"
 import { cwdOf, envOf, procFile, procPids, splitCmdline, statOf } from "./proc"
 import { desktopRooms, discoverSubs, type RebootSub, resumeCommand, terminalRoom, waitForCodex } from "./reboot-subs"
 import {
@@ -146,17 +147,19 @@ export function launchedWith(cmdline: string, args: string[]): boolean {
 // 開発の常駐の保管庫フォルダ（MATOMEZU_HOME か、作業フォルダ cwd のリポジトリの git の共通のフォルダの隣の .dev-home）
 function devHome(cwd: string): string {
   if (process.env.MATOMEZU_HOME) return process.env.MATOMEZU_HOME
-  const common = execFileSync("git", ["rev-parse", "--git-common-dir"], { cwd, encoding: "utf8" }).trim()
-  return join(dirname(resolve(cwd, common)), ".dev-home")
+  return join(dirname(commonDir(cwd)), ".dev-home")
 }
 
 // 開発の常駐に、ワークルーム workroom の続きを合言葉 link で頼んだ join を前もって承認させる
-async function passRejoin(cwd: string, workroom: string, link: string): Promise<void> {
-  const server = JSON.parse(readFileSync(join(devHome(cwd), "server.json"), "utf8")) as { url: string; token: string }
-  const res = await fetch(`${server.url}/api/dev/rejoin-pass`, {
+export async function passRejoin(cwd: string, workroom: string, link: string): Promise<void> {
+  const home = devHome(cwd)
+  const server = serverOf(home)
+  if (!server) throw new Error(`開発の常駐が立っていない（${home}）`)
+  const res = await fetch(`${server.url}api/dev/rejoin-pass`, {
     method: "POST",
     headers: { Authorization: `Bearer ${server.token}`, "Content-Type": "application/json" },
     body: JSON.stringify({ workroom, link }),
+    redirect: "error",
   })
   if (!res.ok) throw new Error(`再参加の承認が断られた: ${res.status} ${await res.text()}`)
 }
@@ -203,20 +206,8 @@ function claudePids(cwd: string): number[] {
   return allClaudePids().filter(pid => cwdOf(pid) === cwd)
 }
 
-// main を進めるロック（tester.ts と同じ）を取る。返す関数で外す
-async function holdMainLock(cwd: string): Promise<() => void> {
-  const child = spawn("flock", [mainLock(commonDir(cwd)), "sh", "-c", "echo locked; cat >/dev/null"], {
-    stdio: ["pipe", "pipe", "inherit"],
-  })
-  await new Promise<void>((res, rej) => {
-    child.stdout.once("data", () => res())
-    child.once("exit", code => rej(new Error(`main を進めるロックを取れなかった（${code}）`)))
-  })
-  return () => child.stdin.end()
-}
-
 function trackedChanges(cwd: string): string {
-  return execFileSync("git", ["-C", cwd, "status", "--porcelain", "--untracked-files=no"], { encoding: "utf8" }).trim()
+  return git(cwd, "status", "--porcelain", "--untracked-files=no")
 }
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -332,8 +323,7 @@ async function relaunchAndRejoin(
   log: (s: string) => void,
 ): Promise<void> {
   log("main を進めるロックを待つ")
-  const release = await holdMainLock(cwd)
-  try {
+  await withMainLock(commonDir(cwd), async () => {
     await send(handle, "/exit")
     await until("claude の終わり", 60_000, () => claudePids(cwd).length === 0)
     log("終えた")
@@ -362,9 +352,7 @@ async function relaunchAndRejoin(
     await sleep(5000)
     await waitIdle(handle, 120_000)
     await reloadPlugins(handle, log)
-  } finally {
-    release()
-  }
+  })
   await rejoin(handle, cwd, workroom, log, opts.timeoutMs)
 }
 
@@ -405,8 +393,7 @@ async function clearAndContinue(
   let sent = 0
   const askedAt = await (async () => {
     log("main を進めるロックを待つ")
-    const release = await holdMainLock(cwd)
-    try {
+    await withMainLock(commonDir(cwd), async () => {
       for (const cmd of steps.slice(0, -1)) {
         await send(handle, cmd)
         sent++
@@ -414,9 +401,7 @@ async function clearAndContinue(
         await waitIdle(handle, 120_000)
         log(`${cmd} を送った`)
       }
-    } finally {
-      release()
-    }
+    })
     const at = Date.now()
     await send(handle, steps.at(-1) ?? "")
     sent++

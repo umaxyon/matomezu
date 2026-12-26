@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { fastForward, git, pushMain, pushRef, withMainLock } from "../../scripts/git-main"
+import { commonDir, fastForward, git, pushMain, pushRef, withMainLock } from "../../scripts/git-main"
 
 // 一時のリポジトリで git を何度も呼ぶ。機械全体が詰まると git の立ち上がりが遅れ、5 秒の既定で落ちるので延ばす
 setDefaultTimeout(30_000)
@@ -46,6 +46,18 @@ function repo() {
   }
   return { main, commit, branch }
 }
+
+test("commonDir は main とその下のフォルダと別の worktree で同じ", () => {
+  const r = repo()
+  const nested = join(r.main, "sub")
+  mkdirSync(nested)
+  const other = join(dirname(r.main), "other")
+  git(r.main, "worktree", "add", "-q", other)
+  dirs.push(other)
+  const want = commonDir(r.main)
+  expect(commonDir(nested)).toBe(want)
+  expect(commonDir(other)).toBe(want)
+})
 
 test("main が base から進んでいれば ff せず moved、追跡するファイルに未コミットがあれば dirty", () => {
   const r = repo()
