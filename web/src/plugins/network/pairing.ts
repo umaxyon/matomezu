@@ -38,6 +38,10 @@ export function rallyLimitOf(text: string): number | null {
   const n = RALLY_LIMIT.safeParse(text.trim() === "" ? Number.NaN : Number(text))
   return n.success ? n.data : null
 }
+// cappedRallyLimitText は、打っている途中の字が上限を超える数なら上限の数の字にする（ほかの字はそのまま）
+export function cappedRallyLimitText(text: string): string {
+  return Number(text) > PAIRED_HOST_RALLY_LIMIT.max ? String(PAIRED_HOST_RALLY_LIMIT.max) : text
+}
 
 export const PAIRED_HOST = kit.defineSubject({
   id: "paired-host",
