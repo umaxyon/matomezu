@@ -57,6 +57,20 @@ test("規則が照合するファイルの rel は / 区切りで、web/src の�
   expect(sources.filter(f => ![...CRATES, ...ROOT_FILES].includes(crateOf(f.rel))).map(f => f.rel)).toEqual([])
 })
 
+// 見た目から読む CSS は同じプラグインの中、土台なら同じクレートの中だけ。
+function ownStyle(rel: string, target: string) {
+  return isView(rel) && (crateOf(rel) === "plugins" ? pluginRoot(target) === pluginRoot(rel) : inOwnCrate(rel, target))
+}
+
+test("CSS は別のプラグインやクレートの見た目から直接読めない", () => {
+  const css = "plugins/items/card/detail/Card.module.css"
+  expect(ownStyle("plugins/items/card/ui.ts", css)).toBe(true)
+  expect(ownStyle("plugins/items/card/data.ts", css)).toBe(false)
+  expect(ownStyle("plugins/items/label/Label.tsx", css)).toBe(false)
+  expect(ownStyle("plugins/base/View.tsx", "ui/View.module.css")).toBe(false)
+  expect(ownStyle("ui/View.tsx", css)).toBe(false)
+})
+
 describe("依存の向き", () => {
   for (const file of sources) {
     const crate = crateOf(file.rel)
@@ -68,7 +82,7 @@ describe("依存の向き", () => {
       const pluginAllowed = own === "plugins/base" ? baseAllowed : apiAllowed
       test(file.rel, () => {
         const bad = targets.filter(t => {
-          if (t.endsWith(".css")) return !isView(file.rel)
+          if (t.endsWith(".css")) return !ownStyle(file.rel, t)
           if (!local(t)) return !pluginAllowed(file.rel)(t)
           if (topOf(t) !== "plugins") return !pluginAllowed(file.rel)(topOf(t))
           // 同じプラグインの中（下のフォルダも含む）か、base の入口（index・ui）だけ。見た目でないファイルは見た目を読まない
@@ -89,7 +103,11 @@ describe("依存の向き", () => {
     if (!allowed) continue
     test(file.rel, () => {
       // 土台（core・store・ui）は、プラグインを読まない
-      expect(targets.filter(t => !inOwnCrate(file.rel, t) && (local(t) ? !allowed(topOf(t)) : !allowed(t)))).toEqual([])
+      const bad = targets.filter(t => {
+        if (t.endsWith(".css")) return !ownStyle(file.rel, t)
+        return !inOwnCrate(file.rel, t) && (local(t) ? !allowed(topOf(t)) : !allowed(t))
+      })
+      expect(bad).toEqual([])
     })
   }
 })
@@ -555,43 +573,83 @@ test("Go のヘッダの名前（X-Matomezu-）の文字は、aiwire の外に�
   expect(bad).toEqual([])
 })
 
-// 常駐の入口は、合言葉（auth・ai）か、画面 cookie を持つブラウザだけ（screen。裏窓の役の鍵も通すのは screenForDrawing・drawOnly）。コードで cookie を渡す口（/cookie・/draw）は、つないできた OS 利用者を確かめる fromSameOSUser で包む。画面からの入口を sameOrigin だけで包むと、AI が画面の入口を使える抜け道になる（conventions/architecture.md「常駐の入口とホストどうしのやり取り」）
-test("Go の常駐の入口（server.go の mux.Handle）は、auth・ai・screen・screenForVisitors・screenForDrawing・drawOnly のどれかで包み、コードで cookie を渡す口は fromSameOSUser で包む", () => {
-  const text = readFileSync(join(ROOT, "internal/server/server.go"), "utf8")
-  const routes = [...text.matchAll(/mux\.Handle\("([^"]*)",\s*(.*)$/gm)].map(m => ({
-    path: m[1]!,
-    handler: m[2]!,
+// 画面 cookie を持たない相手にも開く入口は、パスと処理の組で限定する。
+const publicRoutes = new Map([
+  // 未登録の API は画面のファイルに回さず 404 を返すだけ。
+  ["/api/", { method: "Handle", handler: "http.NotFoundHandler()" }],
+  // 画面を開く前に必要な静的ファイルだけを配る。
+  ["/", { method: "HandleLAN", handler: "o.webFiles()" }],
+  // 画面コードから初めて cookie を得る入口。発行済みのコードを照合する。
+  ["POST /cookie/code", { method: "HandleLAN", handler: "sameOrigin(o.giveCookieByBrowserCode)" }],
+])
+
+// e2e タグの実行ファイルだけに組み込むテスト準備用の入口。通常の実行ファイルには無い。
+const testRoutes = new Set([
+  "PUT /api/books-for-test/{id}",
+  "GET /api/books-for-test",
+  "POST /api/reset-for-test",
+  "POST /api/enable-plugins-for-test",
+  "POST /api/joined-ai-for-test",
+  "POST /api/cookie-code-for-test",
+  "GET /api/visitor-cookie-for-test",
+  "POST /api/received-for-test",
+])
+
+// パスは文字列か、HTTP メソッドの文字列に aiwire・peer の定数を足したもの。
+function protectedRoute(file: string, method: string, args: string, e2e: boolean) {
+  // lanRoutes の二つの登録メソッドが受け取った引数をそのまま転送する。呼び出し元を検査する。
+  if (file === "lan_screen.go" && method === "Handle" && args === "pattern, h)") return true
+  const match = /^"([^"]*)"\s*(?:\+\s*((?:aiwire|peer)\.\w+))?\s*,\s*(.*)/.exec(args)
+  if (!match) return false
+  const path = match[1]! + (match[2] ?? "")
+  const handler = match[3]!
+  // ホストどうしの入口はペアリング済みの相手だけ。ペアリングを申し込むときだけは相手の鍵をまだ知らない。
+  if (file === "hosts_routes.go") {
+    if (method === "HandleLAN" || !match[2]?.startsWith("peer.")) return false
+    return handler.startsWith(path === "POST peer.PairingPath" ? "peer.Unpinned(" : "peer.Pinned(")
+  }
+  const open = publicRoutes.get(path)
+  if (open) return method === open.method && handler === `${open.handler})`
+  if (method === "HandleLAN") return false
+  if (file === "books_for_test_e2e.go" && e2e && testRoutes.has(path)) return handler.startsWith("sameOrigin(")
+  // cookie を渡す前に、つないできた OS 利用者を確かめる。
+  if (path === "GET /cookie" || path === "GET /draw") return handler.startsWith("o.fromSameOSUser(")
+  return /^o\.(auth|ai|screen|screenForVisitors|screenForDrawing|drawOnly)\(/.test(handler)
+}
+
+// 登録を先にすべて拾う。引数の書き方を解釈できない所も見逃さず、ファイルと該当箇所を出す。
+function serverRoutes(file: string, text: string) {
+  const e2e = /^\/\/go:build e2e\r?\n/.test(text)
+  return [...text.matchAll(/\.\s*(HandleLAN|HandleFunc|Handle)\s*\(\s*([^\r\n]*)/g)].map(m => ({
+    file,
+    method: m[1]!,
+    args: m[2]!.trim(),
+    e2e,
   }))
-  expect(routes.length).toBeGreaterThan(10)
-  const open = new Set(["/api/", "/"])
-  const giving = new Set(["GET /cookie", "GET /draw"])
-  const bad = routes
-    .filter(
-      r =>
-        !open.has(r.path) &&
-        !(
-          giving.has(r.path)
-            ? /^o\.fromSameOSUser\(/
-            : /^o\.(auth|ai|screen|screenForVisitors|screenForDrawing|drawOnly)\(/
-        ).test(r.handler),
-    )
-    .map(r => r.path)
-  expect(bad).toEqual([])
+}
+
+test("Go の常駐とホストどうしの入口は、Handle・HandleLAN・HandleFunc のどれでも決めた処理で包む", () => {
+  const dir = join(ROOT, "internal/server")
+  const routes = filesEnding(dir, ".go")
+    .filter(path => !path.endsWith("_test.go"))
+    .flatMap(path => serverRoutes(relative(dir, path), readFileSync(path, "utf8")))
+  expect(routes.filter(r => r.file === "server.go").length).toBeGreaterThan(10)
+  expect(routes.filter(r => r.file === "hosts_routes.go" && r.args.includes("peer.Unpinned("))).toHaveLength(1)
+  expect(routes.filter(r => !protectedRoute(r.file, r.method, r.args, r.e2e))).toEqual([])
 })
 
-// ホストどうしの入口は、ペアリングしたホストだけを通す（peer.Pinned）か、鍵を知らない相手も通す（peer.Unpinned）。Unpinned はペアリングの頼みの口 1 つだけ
-test("Go のホストどうしの入口（hosts_routes.go の mux.Handle）は、peer.Pinned か peer.Unpinned で包み、Unpinned はペアリングの頼みの口だけ", () => {
-  const text = readFileSync(join(ROOT, "internal/server/hosts_routes.go"), "utf8")
-  // 口の道は "GET "+peer.HelloPath のように、メソッドと peer の定数（internal/peer/paths.go）を足して書く
-  const routes = [...text.matchAll(/mux\.Handle(?:Func)?\(("[^"]*"(?:\s*\+\s*peer\.\w+)?),\s*(.*)$/gm)].map(m => ({
-    path: m[1]!.replace(/\s/g, ""),
-    handler: m[2]!,
-  }))
-  expect(routes.length).toBeGreaterThan(0)
-  // 道の書き方が上の形から外れた口も、見張りから黙って漏れないようにする
-  expect(routes.length).toBe([...text.matchAll(/mux\.Handle(?:Func)?\(/g)].length)
-  expect(routes.filter(r => !/^peer\.(Pinned|Unpinned)\(/.test(r.handler)).map(r => r.path)).toEqual([])
-  expect(routes.filter(r => /^peer\.Unpinned\(/.test(r.handler)).map(r => r.path)).toEqual([`"POST"+peer.PairingPath`])
+test("別ファイルの登録・LAN の入口・定数を足したパスでも包み忘れを検出する", () => {
+  const routes = serverRoutes(
+    "example.go",
+    [
+      'mux.Handle("GET /example", f)',
+      'mux.HandleLAN("POST /cookie/code", f)',
+      'mux.Handle("POST /"+aiwire.ModelPath, f)',
+      "mux.HandleFunc(path, f)",
+    ].join("\n"),
+  )
+  expect(routes).toHaveLength(4)
+  for (const r of routes) expect(protectedRoute(r.file, r.method, r.args, r.e2e)).toBe(false)
 })
 
 // 行えるかの問いと行う所は、窓のアクター（インスタンスの actor。ビジターの窓ならビジター）で問う。利用者と決め打つ USER は、アクターを決める所と、利用者だけが行う所に限る
