@@ -103,7 +103,7 @@ function MarkdownPage({ page, outermost }: { page: ItemPage; outermost: string }
   const panes = useRef<HTMLDivElement>(null)
   const source = useRef<HTMLDivElement>(null)
   const rendered = useRef<HTMLDivElement>(null)
-  const text = "text" in page && typeof page.text === "string" ? page.text : ""
+  const text = shownPage.text
   const read = useMarkdownRead(text, page.id)
   const document = read.document
   // ページを開いたとき（替えたとき）に決めた並べ方を書く（本文を打っても決め直さない）

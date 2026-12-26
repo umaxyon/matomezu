@@ -223,7 +223,7 @@ function shape<const Id extends string, const Title extends keyof typeof SHAPE_M
     aiPaint: SHAPE_AI_PAINT,
     tokens: [],
   })
-  return { item, add, kind }
+  return { item, add, kind, placeable: true as const }
 }
 
 // 回せる形 1 つの定義と、その追加のダイアログ。横向きなら回した輪郭とつなぎ口で、置いたときの大きさは縦と横を入れ替える
@@ -375,15 +375,8 @@ export const SHAPES = [
 // 字の大きさを持つ形（字を切らずにはみ出す形。outline.ts の overflows）の id
 export const SIZED_CAPTION: readonly string[] = SHAPES.filter(s => SHAPE_RULES[s.kind].overflows).map(s => s.item.id)
 
-// 回せる形（台形とその逆）の id
-// 字の置き場（中・外）を変えられる形（台形とその逆・星形・番号の丸は中だけ）
-export const PLACEABLE: readonly string[] = [
-  ROUNDED.item.id,
-  DIAMOND.item.id,
-  PARALLELOGRAM.item.id,
-  PARALLELOGRAM_REVERSED.item.id,
-  HEXAGON.item.id,
-  CIRCLE.item.id,
-]
+// 字の置き場（中・外）を変えられる形（shape で作った形。台形とその逆・星形・番号の丸は中だけ）の id
+export const PLACEABLE: readonly string[] = SHAPES.filter(s => "placeable" in s).map(s => s.item.id)
 
-export const TURNABLE: readonly string[] = [TRAPEZOID.item.id, TRAPEZOID_REVERSED.item.id]
+// 回せる形（台形とその逆。outline.ts の turned を持つ形）の id
+export const TURNABLE: readonly string[] = SHAPES.filter(s => SHAPE_RULES[s.kind].turned).map(s => s.item.id)

@@ -1,4 +1,4 @@
-// 図面の自動で整列の確認のダイアログ（drawing/AlignDialog.tsx）: 線の端の固定を外す切り替え（断られたときの表示は、同じ枠の base の RunDialog をフローチャートの画面のテストで）
+// 図面の自動で整列の確認のダイアログ（drawing/AlignDialog.tsx）: 線の端の固定を外す切り替え（断られたときの表示は、同じ枠の base の AlignDialogFrame をフローチャートの画面のテストで）
 
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"

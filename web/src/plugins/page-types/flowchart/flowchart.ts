@@ -1,7 +1,15 @@
 // フローチャートのページのタイプ: ページごとに紙を置き、紙の上に形（@matomezu/shape）・箱・線を置く。
 // 流れの向き（下へ・右へ）はページの設定の項目で持つ。分岐（ひし形）から出る線には、キャプションの候補 Yes / No を線に渡す。見た目（テーマと紙の色）と線の既定の通り方も設定の項目で変えられる
 import { z } from "zod"
-import { DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS, type SettingReader } from "../../base"
+import {
+  DIAGRAM_THEME_TYPE,
+  ON_SLIDE_ITEMS,
+  PAGE_PAPER_COLOR,
+  PAGE_THEME,
+  PAPER_IDS,
+  type SettingReader,
+  SLIDE_SCALED_ITEMS,
+} from "../../base"
 import { BRANCH_EXAMPLE, LOOP_EXAMPLE } from "./examples"
 import { kit } from "./kit"
 
@@ -72,11 +80,6 @@ export const isBranch = (item: string): boolean => (BRANCH_ITEMS as readonly str
 // 流れが右へか（setting はそのページで効いている設定の値）
 const turnedRight = (setting: SettingReader): boolean => setting(FLOW_DIRECTION) === "right"
 
-// 背景に置く形（ページの slide。背景編集モードで置く）は、ケイパビリティ on-slide を持つ形を機能台帳の順に。
-// そのうち scales を持つ形は中身ごと拡大して描く。置いたときは等倍で、角のつまみで中身ごと拡大する
-const BACKGROUND_ITEMS = [{ capability: "@matomezu/slide:on-slide" }] as const
-const SCALED_ITEMS = [{ capability: "@matomezu/slide:scales" }] as const
-
 export const FLOWCHART = kit.definePageType({
   id: "flowchart",
   version: 1,
@@ -96,10 +99,11 @@ export const FLOWCHART = kit.definePageType({
     default: "@matomezu/base:a4",
     orientation: "portrait",
   },
+  // 背景（ページの slide。背景編集モードで置く）。中身ごと拡大する形も、置いたときは等倍
   slide: {
-    allowed: BACKGROUND_ITEMS,
+    allowed: ON_SLIDE_ITEMS,
     background: true,
-    scaled: { items: SCALED_ITEMS, scale: 1 },
+    scaled: { items: SLIDE_SCALED_ITEMS, scale: 1 },
   },
   items: {
     allowed: ITEMS,

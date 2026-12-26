@@ -3,7 +3,7 @@
 
 import type { Point, Rect, Size } from "../../../plugin-api"
 import { clamp } from "../../base"
-import { pointsOnPaper } from "./rect"
+import { pointsOnPaper, roundRect } from "./rect"
 
 const MIN_CURVE = 8
 
@@ -383,6 +383,19 @@ export function addedCurvePoint(
 export function removedCurvePoint(points: readonly CurvePoint[], index: number): CurvePoint[] | null {
   if (points.length <= 2 || index < 0 || index >= points.length) return null
   return points.filter((_, i) => i !== index)
+}
+
+// A placed curve without the point at index: the frame that fits the rest and the props to write (null: the point cannot be removed)
+export function curveWithoutPoint(
+  rect: Rect,
+  rotation: number,
+  props: Readonly<Record<string, unknown>>,
+  index: number,
+): { rect: Rect; props: { points: CurvePoint[]; rotation: null } } | null {
+  const points = removedCurvePoint(curvePointsOf(props), index)
+  if (!points) return null
+  const fitted = refittedCurve(rect, rotation, points, curveJoinOf(props))
+  return { rect: roundRect(fitted.rect), props: { points: fitted.points, rotation: null } }
 }
 
 // The point the open curve's end arrow aims from: the last in-grip, else the previous out-grip, else the previous point

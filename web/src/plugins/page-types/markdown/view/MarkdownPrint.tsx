@@ -14,7 +14,8 @@ import {
   type PrintMeasureProps,
   type PrintSheetProps,
 } from "../../../base/ui"
-import { cutSheets, isImageBlock, type MeasuredBlock, pageText, type SheetCut } from "../print"
+import { pageText } from "../page-fields"
+import { cutSheets, isImageBlock, type MeasuredBlock, type SheetCut } from "../print"
 import styles from "./MarkdownView.module.css"
 
 // 測るだけのビューが知らせ、印刷区画 1 つのビューが受け取るデータ: 印刷区画ごとの切った所と、上の余白（px）、

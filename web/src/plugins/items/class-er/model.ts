@@ -5,7 +5,7 @@ import { z } from "zod"
 // 可視性（UML の記号 + - # ~）
 export const ACCESSES = ["public", "private", "protected", "package"] as const
 export type Access = (typeof ACCESSES)[number]
-const ACCESS_MARK: Record<Access, string> = { public: "+", private: "-", protected: "#", package: "~" }
+export const ACCESS_MARK: Record<Access, string> = { public: "+", private: "-", protected: "#", package: "~" }
 
 // 簡略表示かフル表示か（箱の項目に無ければ、ページの設定に従う）
 export const DISPLAYS = ["brief", "full"] as const
@@ -39,7 +39,7 @@ export type OpProps = z.infer<typeof OpPropsSchema>
 // テーブルの列のキー
 export const KEYS = ["none", "pk", "fk", "pkfk"] as const
 export type Key = (typeof KEYS)[number]
-const KEY_MARK: Record<Key, string> = { none: "", pk: "PK", fk: "FK", pkfk: "PK FK" }
+export const KEY_MARK: Record<Key, string> = { none: "", pk: "PK", fk: "FK", pkfk: "PK FK" }
 
 export const ColumnPropsSchema = z.strictObject({
   name: name("The column's name."),
