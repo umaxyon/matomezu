@@ -26,7 +26,7 @@ func TestAllowText(t *testing.T) {
 		"MCP Allowlist", "\n   plugin-matomezu-matomezu-app:send_message\n",
 		"\n   plugin-matomezu-matomezu-app:*\n", "without the plugin-matomezu- prefix",
 		"terminalAllowlist", "mcpAllowlist",
-		"\nIf a changed setting or an app update does not take effect, quit Grok Build and open it again", "send a message in each joined conversation",
+		"\nIf a changed setting or a Grok Build update does not take effect, quit Grok Build and open it again", "send a message in each joined conversation",
 	} {
 		if !strings.Contains(AllowText, want) {
 			t.Errorf("missing %q in %s", want, AllowText)

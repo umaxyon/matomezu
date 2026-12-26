@@ -33,7 +33,7 @@ const AllowText = "Open Settings > Agents in Grok Build. You can keep Auto-Revie
 	"If prompts persist, try the same entry without the plugin-matomezu- prefix.\n" +
 	"If permissions.json already defines terminalAllowlist or mcpAllowlist, add the entry to that list there. " +
 	"Creating a list in the file disables the corresponding list in Settings.\n" +
-	"If a changed setting or an app update does not take effect, quit Grok Build and open it again (if it asks about running terminals, choose to quit). " +
+	"If a changed setting or a Grok Build update does not take effect, quit Grok Build and open it again (if it asks about running terminals, choose to quit). " +
 	"Then send a message in each joined conversation: matomezu notices do not arrive there until you do."
 
 // App は、利用者のホームフォルダ Home に入った Grok Build のアプリ
