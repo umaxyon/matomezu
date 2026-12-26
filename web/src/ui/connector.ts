@@ -3,7 +3,7 @@
 // view には今の形の様子（ShapeScene）を渡し、overlay には形の id だけを渡す（形の様子が変わっても、overlay を全部は描き直さないため）。
 // overlay が形の様子を読むときは useShapeScene で要る分だけを選んで読む（形を並べるビューが ShapeSceneProvider で渡す。選んだ分が変わった overlay だけが描き直す）。つなぐものの状態（引いている途中など）はつなぐもののビューが持つ。
 // つなぐもののビューは、形に求める見た目（ShapeMarks）を ShapeMarksProvider で返す（つなぐものがいくつあっても、求めを合わせて形に届く）。
-// 形の要素は data-shape と data-item（形の id）を持つ（つなぐもののビューは、ポインタの下の形をこれで探す）
+// 形を並べるビューは、形の要素に shapeElementProps の印を付ける（つなぐもののビューは、ポインタの下の形を shapeUnder で探す）
 
 import {
   type ComponentType,
@@ -44,6 +44,19 @@ export const NO_POINT = "none"
 export const KEEP_ALL = "all"
 // 相手として強調する形が無いときの値
 export const NO_TARGET = "none"
+
+// 形を並べるビューが、形 1 つの要素に付ける印（id は形の id）
+export const shapeElementProps = (id: string) => ({ "data-item": id, "data-shape": true }) as const
+
+// 窓の中の点（ポインタのイベントをそのまま渡せる）の下の、一番手前の形の id（線など、形でない物は飛ばす。形が無ければ NO_HOVER）
+export function shapeUnder(at: { clientX: number; clientY: number }): string | typeof NO_HOVER {
+  return (
+    document
+      .elementsFromPoint(at.clientX, at.clientY)
+      .map(el => el.closest<HTMLElement>("[data-shape]")?.dataset.item)
+      .find(id => id !== undefined) ?? NO_HOVER
+  )
+}
 
 // つなぐもののビューが形に求める見た目: keep にない形を薄くする（KEEP_ALL ならだれも薄くしない）、target を相手として強調する（NO_TARGET ならしない）
 export interface ShapeMarks {

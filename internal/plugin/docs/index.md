@@ -1146,8 +1146,10 @@
 - `ServiceIconView`
 - `SettingLine`
 - `SettingLinePlace`
+- `shapeElementProps`
 - `ShapeMarksProvider`
 - `ShapeSceneProvider`
+- `shapeUnder`
 - `ShownRowsList`
 - `SideTabs`
 - `Slot`
