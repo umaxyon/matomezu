@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/storage"
 )
 
 // AI がリフレッシュリクエストを受けさせると、常駐は、話しかけのフックが会話を空にできると名乗った参加者のときだけ行って覚え、
@@ -909,6 +911,106 @@ func TestWatchCompact(t *testing.T) {
 	}
 	if out := turnEnd(); !strings.Contains(out, "could not be compacted") {
 		t.Fatalf("turn end after the watch is gone = %s", out)
+	}
+}
+
+// notesRefusing は、fail の間、参加者の記録の書き込み（PutParticipantNotes）を断る置き場所
+type notesRefusing struct {
+	storage.Storage
+	fail bool
+}
+
+func (s *notesRefusing) PutParticipantNotes(user string, body json.RawMessage) error {
+	if s.fail {
+		return errors.New("refused")
+	}
+	return s.Storage.PutParticipantNotes(user, body)
+}
+
+// 記録を書けないとき、TakeRefresh は頼みを渡したと覚えず、RefreshDue を残す
+func TestTakeRefreshKeepsTheDueWhenNotesCannotBeWritten(t *testing.T) {
+	t.Parallel()
+	store := &notesRefusing{Storage: joinStore(t)}
+	s, hub := joinWorld(t, store)
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	noticeOf(t, s.URL, a)
+	if got, _ := call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"SA","refreshable":true}`, nil); got == "" {
+		t.Fatal("talked answered nothing")
+	}
+	as := map[string]string{aiwire.ParticipantHeader: a}
+	refresh := `{"action":"@matomezu/base:refresh-request","args":{}}`
+	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", refresh, as); !strings.HasPrefix(got, `{"ok":true`) {
+		t.Fatalf("refresh-request = %s", got)
+	}
+	hub.mu.Lock()
+	due := hub.participantNotes[a].RefreshDue
+	lentBefore := len(hub.lentWakes)
+	hub.mu.Unlock()
+	if due.Mode == "" {
+		t.Fatal("the refresh due was not kept")
+	}
+	store.fail = true
+	got, err := hub.TakeRefresh("SA")
+	if err == nil {
+		t.Fatalf("TakeRefresh = %+v, want an error", got)
+	}
+	hub.mu.Lock()
+	n := hub.participantNotes[a]
+	lentAfter := len(hub.lentWakes)
+	hub.mu.Unlock()
+	if n.RefreshDue.Mode == "" || n.RefreshLent.lent() {
+		t.Fatalf("after the failed take = %+v", n)
+	}
+	if lentAfter != lentBefore {
+		t.Fatalf("lent wakes grew from %d to %d", lentBefore, lentAfter)
+	}
+	end, err := hub.TurnEndDue("SA")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(end, "could not be cleared") {
+		t.Fatalf("turn end after the failed take = %q", end)
+	}
+	store.fail = false
+	got, err = hub.TakeRefresh("SA")
+	if err != nil || got.Mode == "" {
+		t.Fatalf("TakeRefresh after notes can be written = %+v, %v", got, err)
+	}
+}
+
+// 記録を書けないとき、nextWatchRefresh は頼みを渡したと覚えず、RefreshDue と refreshReady を残す
+func TestNextWatchRefreshKeepsTheDueWhenNotesCannotBeWritten(t *testing.T) {
+	t.Parallel()
+	store := &notesRefusing{Storage: joinStore(t)}
+	s, hub := joinWorld(t, store)
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	noticeOf(t, s.URL, a)
+	if got, _ := call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"SA","refreshable":true}`, nil); got == "" {
+		t.Fatal("talked answered nothing")
+	}
+	line := hub.OpenWakesWith("100", "", "", WakeLimits{Refresh: []string{aiwire.RefreshClear}})
+	as := map[string]string{aiwire.ParticipantHeader: a}
+	refresh := `{"action":"@matomezu/base:refresh-request","args":{}}`
+	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", refresh, as); !strings.HasPrefix(got, `{"ok":true`) {
+		t.Fatalf("refresh-request = %s", got)
+	}
+	hub.MarkRefreshReady("SA")
+	store.fail = true
+	if _, ok := hub.nextWatchRefresh(line); ok {
+		t.Fatal("nextWatchRefresh handed the request after notes could not be written")
+	}
+	hub.mu.Lock()
+	n := hub.participantNotes[a]
+	ready := hub.refreshReady[a]
+	_, compacting := hub.compacting[a]
+	hub.mu.Unlock()
+	if n.RefreshDue.Mode == "" || n.RefreshLent.lent() || !ready || compacting {
+		t.Fatalf("after the failed watch take = %+v ready=%v compacting=%v", n, ready, compacting)
+	}
+	store.fail = false
+	got, ok := hub.nextWatchRefresh(line)
+	if !ok || got.Mode == "" {
+		t.Fatalf("nextWatchRefresh after notes can be written = %+v, %v", got, ok)
 	}
 }
 
