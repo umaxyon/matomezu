@@ -102,10 +102,12 @@ interface Shown extends Suggestions {
 // 入力Form は焦点の知らせを onFocus・onBlur に渡し、呼ぶ側のハンドラ given は、焦点が入力Form と補助（名乗った所。text-target.tsx）の外へ移ったときにだけ呼ぶ
 // （補助へ移って戻っても呼ばない。補助から外へ移ったら、そこで onBlur を呼んで補助を閉じる）。
 // buttons は補助を開くボタンの並び（呼ぶ側が焦点のある間に置く）、overlay は開いた補助と入力サジェスト（窓の上に重ねる。呼ぶ側は描く物のどこかに置く）。
-// 呼ぶ側は、打つたびに refresh を、書く所を動かしうるとき（keyup・pointerup）に onCaret を、キーを押したら onKeyDown（受けたら true）を呼ぶ
+// 呼ぶ側は、打つたびに refresh を、書く所を動かしうるとき（keyup・pointerup）に onCaret を、キーを押したら onKeyDown（受けたら true）を呼ぶ。
+// disabled（入力Form が書けない）になったら、開いていた補助と入力サジェストを閉じる
 export function useTextAssist<E extends Element>(
   target: TextTarget | null,
   given: { onFocus?: (e: FocusEvent<E>) => void; onBlur?: (e: FocusEvent<E>) => void },
+  disabled = false,
 ): {
   focused: boolean
   buttons: ReactNode
@@ -186,13 +188,20 @@ export function useTextAssist<E extends Element>(
     reset()
     target?.element.focus()
   }
+  const closeNow = useRef(close)
+  closeNow.current = close
+  useLayoutEffect(() => {
+    if (!disabled) return
+    setShown(null)
+    if (openNow.current) closeNow.current()
+  }, [disabled])
   const choose = (s: Shown, item: Suggestion) => {
     setShown(null)
     target?.insert(item.text, s.replaces)
     s.chosen(item)
   }
   const refresh = () => {
-    if (!target) return
+    if (!target || disabled) return
     const before = target.before()
     for (const [from, suggest] of suggests.current) {
       const found = suggest(before)
