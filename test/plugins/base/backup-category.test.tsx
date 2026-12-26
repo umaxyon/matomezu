@@ -61,7 +61,8 @@ async function renderBackups({ reach = true, failing = false } = {}) {
       },
       configure: async settings => {
         asked.configured.push(settings)
-        if (settings.dir === "/nope") return { ok: false, reason: "not-writable" }
+        if (settings.dir === "/broken") throw new Error("no answer")
+        if (settings.dir === "/nope" || settings.keep === 13) return { ok: false, reason: "not-writable" }
         list = { ...list, daily: settings.daily, keep: settings.keep, dir: settings.dir || list.defaultDir }
         return { ok: true, backups: list }
       },
@@ -245,6 +246,43 @@ test("置き場の断りと打ったパスは、続けて変えた残す数が�
   })
   expect(within(panel()).getByRole("alert").textContent).toBe("このフォルダには書けません")
   expect(folder.value).toBe("/nope")
+})
+
+test("常駐が答えなかった置き場のわけは、続けて変えた残す数が通っても残り、置き場を空にして離れると消える", async () => {
+  const { panel } = await renderBackups()
+  const folder = within(panel()).getByRole("textbox", { name: "置き場" }) as HTMLInputElement
+  const keep = within(panel()).getByRole("spinbutton", { name: "残す数" })
+  await act(async () => {
+    fireEvent.change(folder, { target: { value: "/broken" } })
+    fireEvent.blur(folder)
+    fireEvent.change(keep, { target: { value: "9" } })
+    fireEvent.blur(keep)
+  })
+  expect(
+    within(panel())
+      .getAllByRole("alert")
+      .map(a => a.textContent),
+  ).toEqual(["設定を変えられませんでした"])
+  await act(async () => {
+    fireEvent.change(folder, { target: { value: "" } })
+    fireEvent.blur(folder)
+  })
+  expect(within(panel()).queryByRole("alert")).toBeNull()
+  expect(folder.value).toBe("/home/me/.matomezu/backups")
+})
+
+test("残す数で出た断りは、次に残す数が通れば消える", async () => {
+  const { panel } = await renderBackups()
+  const keep = within(panel()).getByRole("spinbutton", { name: "残す数" })
+  const put = (value: string) =>
+    act(async () => {
+      fireEvent.change(keep, { target: { value } })
+      fireEvent.blur(keep)
+    })
+  await put("13")
+  expect(within(panel()).getByRole("alert").textContent).toBe("このフォルダには書けません")
+  await put("9")
+  expect(within(panel()).queryByRole("alert")).toBeNull()
 })
 
 test("閉じたあとに置き場が断られたら、トーストで知らせる。画面で断られたパスは、閉じるときに頼み直さない", async () => {
