@@ -2,10 +2,11 @@
 // そのチケットに付ける伝言のスタンドが出て、付けた伝言はチケットカードのそばに出る。鳥の間も、Enter はチケットを開き、Space はスタンドを出す。ストーリーの地図のストーリーカードも同じ
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform, joinParticipant } from "./helpers/ai"
+import { drag, pickBird } from "./helpers/bird-tool"
 import { noteStand, noteText, tellStand, writeNote } from "./helpers/note"
 import { storedRecords } from "./helpers/stored"
 import { addProject, boardEntered, showStoryMap } from "./helpers/taskboard"
-import { picker, pickTool } from "./helpers/tool-picker"
+import { picker } from "./helpers/tool-picker"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
 type Row = { id: string; name: string; lanes?: { kind: string; id: string }[] }
@@ -28,16 +29,6 @@ async function boardWithTicket(page: Page) {
   const card = board.locator("[data-card]", { hasText: name })
   await expect(card).toBeVisible()
   return { board, card }
-}
-
-// 物の無い所 at で右ボタンを長押しし、右プレスメニューから鳥ツールにする
-async function pickBird(page: Page, at: { x: number; y: number }) {
-  await page.mouse.move(at.x, at.y)
-  await page.mouse.down({ button: "right" })
-  await expect(picker(page)).toBeVisible()
-  await page.mouse.up({ button: "right" })
-  await pickTool(page, "鳥ツール")
-  await expect(picker(page)).toHaveCount(0)
 }
 
 test("プロジェクトボードで Space を押すと、右プレスメニューがポインタの近くに出て、アイコンまで動いて押せる", async ({
@@ -242,14 +233,6 @@ test("ストーリーの地図の右の詳細の中を鳥ツールで囲むと�
   expect(at2.x + at2.width).toBeLessThanOrEqual(page.viewportSize()!.width)
   expect(at2.x + at2.width).toBeGreaterThan(shown.x)
 })
-
-// 物の無い所 from から to まで、押したまま動かして囲む
-async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
-  await page.mouse.move(from.x, from.y)
-  await page.mouse.down()
-  await page.mouse.move(to.x, to.y, { steps: 8 })
-  await page.mouse.up()
-}
 
 // 一番左のレーンに、列からはみ出るだけのチケットを足したプロジェクトボードと、そのプロジェクトのチケットを今の作業に持つワークルーム「とじ」
 async function boardOverflowing(page: Page) {

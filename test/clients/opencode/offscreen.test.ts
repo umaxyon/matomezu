@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { type Processes, sendOffscreen, startOffscreen } from "../../../clients/opencode/matomezu"
+import { sendOffscreen, startOffscreen } from "../../../clients/opencode/matomezu"
 import {
   newSeen,
   OFFSCREEN_AFTER,
@@ -9,6 +9,7 @@ import {
   SHOWN_EVERY,
 } from "../../../clients/opencode/offscreen"
 import { watchRunning, watchShown } from "../../../clients/opencode/tui"
+import { recordingProcesses } from "./fakes"
 
 // 一度 TUI に出て、TUI にもターンにも OFFSCREEN_AFTER 見なかった会話だけが出ていない。一度も TUI に出ていない会話は入らない
 test("a conversation is offscreen once shown and then neither shown nor active for a while", () => {
@@ -56,13 +57,9 @@ test("the TUI also tells the conversations that are running", () => {
 // 集まりは、変わったときと、空でなければ送り直す間隔ごとに、使っている matomezu へ送る。空のままなら送らない
 test("the offscreen conversations go to matomezu when they change and again while not empty", async () => {
   const sent: string[] = []
-  const p: Processes = {
-    run: async (_m, args, input) => {
-      sent.push(`${args.slice(0, 3).join(" ")} ${input}`)
-      return { out: "" }
-    },
-    spawn: () => ({ exitCode: null, signalCode: null, kill() {} }),
-  }
+  const p = recordingProcesses((args, input) => {
+    sent.push(`${args.slice(0, 3).join(" ")} ${input}`)
+  })
   const stop = startOffscreen({ bin: "/x/offscreen-matomezu" }, p)
   try {
     const s = newSeen()

@@ -6,8 +6,6 @@ import {
   type Matomezu,
   mcpServer,
   onCompaction,
-  type Processes,
-  type SessionApi,
   sendModel,
   sendOffscreen,
   startOffscreen,
@@ -16,6 +14,7 @@ import {
 } from "../../../clients/opencode/matomezu"
 import { newSeen, onShown } from "../../../clients/opencode/offscreen"
 import { newReplaced, onArrived } from "../../../clients/opencode/replaced"
+import { fakeSession, recordingProcesses } from "./fakes"
 
 const repo = join(import.meta.dir, "..", "..", "..")
 
@@ -39,22 +38,9 @@ const lineOf = (args: string[]) =>
 // 今の部品が呼ぶ行は、どれも表に載っている（表は消さずに足すので、載っていれば後の版の matomezu でも読めると Go のテストが見張る）
 test("the lines the opencode plugin runs are in part-lines.txt", async () => {
   const lines: string[] = []
-  const p: Processes = {
-    run: async (_m, args) => {
-      lines.push(lineOf(args))
-      return { out: "" }
-    },
-    spawn: (_m, args) => {
-      lines.push(lineOf(args))
-      return { exitCode: null, signalCode: null, kill() {} }
-    },
-  }
-  const session = {
-    hook: async () => {},
-    get: async () => ({ tokens: { input: 0 } }),
-    update: async () => {},
-    instructions: { entry: { put: async () => {}, remove: async () => {} } },
-  } as unknown as SessionApi
+  const record = (args: string[]) => lines.push(lineOf(args))
+  const p = recordingProcesses(record, record)
+  const session = fakeSession(0)
   const m: Matomezu = { bin: "/x/matomezu" }
   const say = async () => {}
   const r = newReplaced()

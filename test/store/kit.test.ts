@@ -4,18 +4,12 @@ import { BUILTIN } from "../../web/src/plugins"
 import { createMatomezu } from "../../web/src/store/create"
 import { pluginKit } from "../../web/src/store/kit"
 import { definePlugin } from "../../web/src/store/plugin"
+import { thrown as catchError } from "./thrown"
 
 const MESSAGES = { Star: { en: "Star", ja: "星" }, Board: { en: "Board", ja: "ボード" } }
 const kit = pluginKit("@foo/stars", MESSAGES)
 
-const thrown = (f: () => unknown) => {
-  try {
-    f()
-  } catch (e) {
-    return e
-  }
-  return null
-}
+const thrown = (run: () => unknown) => catchError(run, null)
 
 test("短い名前に、プラグインの id と : の頭を付けて返す（id・名前・テーマキーの宣言・文言の鍵）", () => {
   const dialog = kit.defineDialog({ id: "star-edit", title: "Star" })

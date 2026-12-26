@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { newClears } from "../../../clients/opencode/clear"
-import { CLAIM_METHOD, type ClearData, FAILED_METHOD } from "../../../clients/opencode/names"
-import { clearShown, type Route } from "../../../clients/opencode/tui"
+import { CLAIM_METHOD, type ClearData, FAILED_METHOD, SHOWN_METHOD } from "../../../clients/opencode/names"
+import { clearShown, type Route, tellShown } from "../../../clients/opencode/tui"
 
 const old = "old"
 const text = "matomezu: clear\nnext"
@@ -18,6 +18,7 @@ function trial() {
   let route: Route = { type: "session", sessionID: old }
   const moves: Route[] = []
   const inputs: { sessionID: string; text: string; metadata: Record<string, string> }[] = []
+  const asked: { method: string; directory?: string }[] = []
   const here = { location: { directory: "/work" }, model: { providerID: "local", id: "test" }, agent: "build" }
   const router = {
     current: () => route,
@@ -38,7 +39,9 @@ function trial() {
       },
     },
     rpc: {
-      async call({ method }: { method: string }) {
+      async call({ method, location }: { method: string; location?: { directory: string } }) {
+        asked.push({ method, directory: location?.directory })
+        if (method === SHOWN_METHOD) return {}
         if (method === CLAIM_METHOD) return { output: { text: clears.claim(offered) } }
         expect(method).toBe(FAILED_METHOD)
         clears.failed(offered)
@@ -49,7 +52,7 @@ function trial() {
   }
   const run = (running = new Set<string>()) =>
     clearShown({ client, ui: { router, toast: { show() {} } } }, running, offered)
-  return { run, client, router, moves, inputs, offers, clears, results, offered }
+  return { run, client, router, moves, inputs, offers, clears, results, offered, asked }
 }
 
 test("同じ会話を表示する端末が複数あっても、同じ場所に新会話を一つだけ作り、最初の入力だけが旧会話を引き継ぐ", async () => {
@@ -90,4 +93,28 @@ test("入力できなかったときは元の会話に戻し、失敗を一度�
   t.clears.failed(t.offered)
   expect(t.moves.map(r => r.sessionID)).toEqual(["new", old])
   expect(t.results).toEqual(["old ready", "old failed"])
+})
+test("引き受け・失敗・出している会話の知らせを、その会話のフォルダのプラグインに渡す", async () => {
+  const t = trial()
+  t.client.session.synthetic = async () => {
+    throw new Error("failed")
+  }
+  await t.run()
+  await tellShown({ client: t.client }, old)
+  expect(t.asked).toEqual([
+    { method: CLAIM_METHOD, directory: "/work" },
+    { method: FAILED_METHOD, directory: "/work" },
+    { method: SHOWN_METHOD, directory: "/work" },
+  ])
+})
+test("会話のフォルダを聞く間に利用者が移ったら、引き受けない", async () => {
+  const t = trial()
+  const get = t.client.session.get
+  t.client.session.get = async () => {
+    t.router.navigate({ type: "home" })
+    return get()
+  }
+  await t.run()
+  expect(t.asked).toEqual([])
+  expect(t.results).toEqual(["old ready"])
 })

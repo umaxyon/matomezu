@@ -2,16 +2,19 @@
 
 import { expect } from "bun:test"
 import { type Actor, USER } from "../../../web/src/core/actor"
-import type { Annotation } from "../../../web/src/core/annotation"
 import { backyardIdOf } from "../../../web/src/core/folders"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
-import { recordAnnotationsIn } from "../../../web/src/core/record-annotation"
-import { REMOVED, withCounters, withRecords } from "../../../web/src/core/records"
+import {
+  type RecordAnnotations,
+  recordAnnotationsIn,
+  withRecordAnnotations,
+} from "../../../web/src/core/record-annotation"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
 import { PROJECT, type Project } from "../../../web/src/plugins/taskboard/project"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket/ticket"
 import { CORE_CATALOG, libraryWith } from "../../support"
+import { afterAction, worldOf } from "../../world"
 
 export const A = (id: string) => `@matomezu/taskboard:${id}`
 type Done = PerformedIn & {
@@ -19,16 +22,27 @@ type Done = PerformedIn & {
   hostMessages?: readonly { workroom: string; text: string }[]
 }
 
-// 書いた物（行・レコード）を状態に重ねる
-const withRows = <T>(rows: Record<string, T>, changes: Record<string, unknown> | undefined) => {
-  const next = { ...rows }
-  for (const [id, row] of Object.entries(changes ?? {})) {
-    if (row === REMOVED) delete next[id]
-    else next[id] = row as T
+// 書庫が空の状態から、指定した日と言語で操作を順に試す
+export function boardActions(today: string, lang: "ja" | "en") {
+  let w = worldOf({ pages: {}, folders: {} })
+  let n = 0
+  const run = (actor: Actor, action: string, args: unknown, on?: { record: string }) => {
+    const done = performIn(w, action.includes(":") ? action : A(action), args, on, {
+      catalog: CORE_CATALOG,
+      controlCenter: BUILTIN_CONTROL_CENTER as never,
+      lang,
+      newId: () => `n${++n}`,
+      now: `${today}T00:00:00.000Z`,
+      today,
+      actor,
+    })
+    if (done.ok) w = afterAction(w, done)
+    return done
   }
-  return next
+  return { run, world: () => w }
 }
 
+// 書いた物（行・レコード）を状態に重ねる
 // history なら、ワーカーブックのバックヤードも置く
 export function board({ history = false } = {}) {
   const library = libraryWith([])
@@ -50,7 +64,7 @@ export function board({ history = false } = {}) {
     counters: {},
   }
   // レコードのアノテーション（種類 → id → 並び）
-  let notes: Record<string, Record<string, readonly Annotation[]>> = {}
+  let notes: RecordAnnotations = {}
   let n = 0
   const act = (actor: Actor, action: string, args: unknown, on?: { record: string; subject?: string }) => {
     w = { ...w, recordAnnotations: recordAnnotationsIn(notes) }
@@ -63,17 +77,10 @@ export function board({ history = false } = {}) {
       today: "2026-12-03",
       actor,
     }) as Done
-    if (done.ok)
-      w = {
-        ...w,
-        pages: withRows(w.pages, done.changes?.pages as Record<string, unknown> | undefined),
-        folders: withRows(w.folders, done.changes?.folders as Record<string, unknown> | undefined),
-        ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
-        counters: withCounters(w.counters, done.counters),
-      }
-    if (done.ok)
-      for (const r of done.recordAnnotations ?? [])
-        notes = { ...notes, [r.subject]: { ...notes[r.subject], [r.id]: r.annotations } }
+    if (done.ok) {
+      w = afterAction(w, done)
+      notes = withRecordAnnotations(notes, done.recordAnnotations)
+    }
     return done
   }
   const user = (action: string, args: unknown, on?: { record: string }) => act(USER, action, args, on)
