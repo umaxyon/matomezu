@@ -86,6 +86,12 @@ func (h *Hub) TakeRefresh(session string) (refreshDue, error) {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	return h.lendRefreshLocked(id, session)
+}
+
+// lendRefreshLocked は、参加者 id の RefreshDue を RefreshLent へ移して置き場所に書く（h.mu を持って呼ぶ）。
+// 書けなければノートを呼ぶ前の様子に戻し、refreshReady も残す。渡せた会話のクリアは rememberLent する
+func (h *Hub) lendRefreshLocked(id, session string) (refreshDue, error) {
 	n := h.participantNotes[id]
 	due := n.RefreshDue
 	if due.Mode == "" {
@@ -94,13 +100,15 @@ func (h *Hub) TakeRefresh(session string) (refreshDue, error) {
 	if due.Mode == aiwire.RefreshClear {
 		due.Text = h.shortMarkedHeld(due.Text) // 貸した文と新しい会話の最初の話を突き合わせるので、縮めてから覚える
 	}
+	was := n
 	n.RefreshDue = refreshDue{}
 	n.RefreshLent = refreshLent{Mode: due.Mode, Text: due.Text, Session: session}
-	delete(h.refreshReady, id)
 	h.participantNotes[id] = n
 	if err := h.putParticipantNotes(); err != nil {
+		h.participantNotes[id] = was
 		return refreshDue{}, err
 	}
+	delete(h.refreshReady, id)
 	if due.Mode == aiwire.RefreshClear {
 		h.rememberLent(due.Text)
 	}
@@ -287,23 +295,12 @@ func (h *Hub) nextWatchRefresh(l *wakeLine) (aiwire.WatchRefresh, bool) {
 		if !slices.Contains(l.limits.Refresh, n.RefreshDue.Mode) || !h.lendsTo(l, n) || h.wakeAbsent[id][l.id] {
 			continue
 		}
-		due := n.RefreshDue
-		if due.Mode == aiwire.RefreshClear {
-			due.Text = h.shortMarkedHeld(due.Text)
-		}
-		was := n
-		n.RefreshDue = refreshDue{}
-		n.RefreshLent = refreshLent{Mode: due.Mode, Text: due.Text, Session: n.SessionID}
-		h.participantNotes[id] = n
-		if err := h.putParticipantNotes(); err != nil {
-			h.participantNotes[id] = was
+		due, err := h.lendRefreshLocked(id, n.SessionID)
+		if err != nil {
 			fmt.Fprintf(os.Stderr, "%s could not take watch refresh of %s: %v\n", stamp(), id, err)
 			return aiwire.WatchRefresh{}, false
 		}
-		delete(h.refreshReady, id)
-		if due.Mode == aiwire.RefreshClear {
-			h.rememberLent(due.Text)
-		} else {
+		if due.Mode != aiwire.RefreshClear {
 			if h.compacting == nil {
 				h.compacting = map[string]*wakeLine{}
 			}

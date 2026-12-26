@@ -266,7 +266,7 @@ export function useSpanOfRange(): (range: Range) => TextSpan | null {
 // 要素 el が、字のアンカーの中か（字のアンカーが枠なら、枠の文書の中も）
 export const inAnchorText = (el: Element): boolean => closestOut(el, `[${TEXT_ANCHOR_ATTR}]`) !== null
 
-// ステージのアンカーの表 ctx で、立てる先 ids（アンカーの物か、紙か、レイヤーの全体）を見せる: 物を囲む Revealable に頼んでから、紙をなめらかにずらして物を表示領域の真ん中へ動かす
+// ステージのアンカーの表 ctx で、立てる先 ids（アンカーの物か紙）を見せる: 物を囲む Revealable に頼んでから、紙をなめらかにずらして物を表示領域の真ん中へ動かす
 // （倍率は変えない。紙の端で、ずらせる所まで）。どれも描かれていなければ何もせず false
 export function showAnchors(
   ctx: StandContext,
@@ -278,7 +278,7 @@ export function showAnchors(
   if (!layer || !view) return false
   for (const id of ids) scrollToRange(ctx.anchors, id, view)
   const found = ids.flatMap(anchor => {
-    const place = placeOf(ctx, anchor)
+    const place = placeOf(ctx.anchors, anchor)
     return place ? [{ place, id: onKey(anchor) }] : []
   })
   const now = revealedRect(layer, view, found)
