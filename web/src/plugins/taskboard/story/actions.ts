@@ -164,7 +164,10 @@ export const STORY_UPDATE = kit.defineAction({
       ...(due === undefined ? {} : { due }),
       ...(args.pos === undefined ? {} : { pos: args.pos }),
     }
-    const changed = JSON.stringify(next) !== JSON.stringify(now)
+    // キーの順が作ったときと違っても、項目ごとに比べる（JSON.stringify の比べだと期限のあるストーリーで変わった扱いになる）
+    const changed = ([...new Set([...Object.keys(next), ...Object.keys(now)])] as (keyof Story)[]).some(
+      k => JSON.stringify(next[k]) !== JSON.stringify(now[k]),
+    )
     const written = changed ? { ...next, updatedAt: ctx.now } : now
     if (args.pos === undefined || !changed) return { next: written, result: {} }
     const after = unblocked([...others, written], written, ctx.now)
