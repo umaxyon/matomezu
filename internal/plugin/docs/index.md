@@ -716,7 +716,6 @@
 - `PageTypeDef`
 - `PageTypeId`
 - `PaintRoles`
-- `PAIRED_HOST_RALLY_LIMIT`
 - `PaperDef`
 - `PaperId`
 - `PartRect`
