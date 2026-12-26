@@ -45,7 +45,6 @@ export const EFFORT = z.string().min(1).max(40)
 
 export const PROJECT = "@matomezu/taskboard:project" satisfies SubjectId
 export const TICKET = "@matomezu/taskboard:ticket" satisfies SubjectId
-export const WORKFLOW = "@matomezu/workflow:workflow" satisfies SubjectId
 
 // 試験の元: 試験の頼み（request）か、ペアリングしたホストから届いた試験（arrived）の id。利用者が画面で始めた試験は持たない
 export const OriginSchema = z.strictObject({ kind: z.enum(["request", "arrived"]), id: idRef(z.string().min(1)) })

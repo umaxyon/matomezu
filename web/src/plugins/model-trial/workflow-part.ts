@@ -1,12 +1,30 @@
 // ワークフローの試験の形と採点: モデル試験と同じ試験のレコード（trial.ts）に添える、試す場面・合格の条件・進みと、
 // そこから場面ごとの印・条件の結果・100 点満点の点を答える純粋な関数。AI の自己申告は見ない
 import { z } from "zod"
-import { idRef, NO_RECORD, NOT_RECORDED, type RecordedCall } from "../../plugin-api"
+import { type CoreCatalog, idRef, NOT_RECORDED, type RecordedCall, type SubjectId } from "../../plugin-api"
+import { kit } from "./kit"
+
+export const WORKFLOW = "@matomezu/workflow:workflow" satisfies SubjectId
 
 // 試す場面: 受領（作業の前に読む）・質問（決まっていない事を聞く）・回答（答えに従う）・確認（OK の前に終えない）
 export const TRIED_SCENES = ["receive", "ask", "answer", "review"] as const
 const SCENE = z.enum(TRIED_SCENES)
 export type TriedScene = z.output<typeof SCENE>
+
+// ワークフローの定義の答え: 試す場面がそれぞれ On か・文を見分ける値の元（同じ文なら同じ文字列）・相手のホストへ運ぶ設定（Git なし）
+type WorkflowAnswer = Readonly<{
+  on: Readonly<Record<TriedScene, boolean>>
+  source: string
+  settings: Readonly<Record<string, unknown>>
+}>
+
+// 種類の定義の拡張ポイントに、モデル試験のプラグインの id を頭に付けて書き足す項目:
+// - workflow-of: その種類のレコード record（無いか読めなければ、初めの設定とする）が表すワークフロー。試験が、設定の形と決まりを知らずに試すのに使う
+declare module "../../core/catalog" {
+  interface SubjectExtras {
+    "@matomezu/model-trial:workflow-of"?(record: unknown): WorkflowAnswer
+  }
+}
 
 export const CONDITIONS_MAX = 10
 export const WORDS_MAX = 80 // 条件の言葉の字数
@@ -215,29 +233,20 @@ export function workflowScoreOf(run: WorkflowRunPart): number {
   return shares.length === 0 ? 0 : Math.round((shares.reduce<number>((sum, n) => sum + n, 0) / shares.length) * 100)
 }
 
-// ワークフローの設定（workflow プラグインのレコード）のうち、試験が見る所
-const TARGET = z.object({ program: z.string().optional(), model: z.string().optional() })
-const SettingsSchema = z.object({
-  off: z.array(z.string()),
-  review: z.string().optional(),
-  prompts: z.array(
-    z.object({ scene: z.string(), text: z.string(), git: z.string().optional(), target: TARGET.optional() }),
-  ),
-  guards: z.record(z.string(), z.boolean()).optional(),
-})
-
-// プロジェクトのワークフローのレコード record（無ければ初めの設定）の、試す場面と、文を見分ける値
-export function triedIn(record: unknown): Pick<TriedWorkflow, "text" | "scenes"> {
-  const saved = record !== undefined && record !== NO_RECORD
-  const s = saved ? SettingsSchema.parse(record) : SettingsSchema.parse({ off: [], prompts: [] })
-  const on = (scene: TriedScene) => (scene === "review" ? s.review !== "never" : !s.off.includes(scene))
-  const rows = s.prompts.map(p => JSON.stringify([p.scene, p.git, p.target?.program, p.target?.model, p.text])).sort()
-  return {
-    scenes: TRIED_SCENES.filter(on),
-    text: digestOf(
-      JSON.stringify([[...s.off].sort(), s.review ?? "before", rows, Object.entries(s.guards ?? {}).sort()]),
-    ),
-  }
+// 種類の定義 catalog のうち、ワークフローの定義に、レコード record の試す場面・文を見分ける値・相手のホストへ運ぶ設定を答えさせる
+// （答える定義が無ければ undefined）
+export function workflowIn(
+  catalog: CoreCatalog,
+  record: unknown,
+): (Pick<TriedWorkflow, "text" | "scenes"> & Pick<WorkflowAnswer, "settings">) | undefined {
+  const answer = catalog.subjects.get(WORKFLOW)?.[kit.name("workflow-of")]?.(record)
+  return (
+    answer && {
+      scenes: TRIED_SCENES.filter(scene => answer.on[scene]),
+      text: digestOf(answer.source),
+      settings: answer.settings,
+    }
+  )
 }
 
 // 文 text の UTF-8 のバイト（ホストのエンジンに TextEncoder は無い。対にならないサロゲートは、TextEncoder と同じに U+FFFD とする）
