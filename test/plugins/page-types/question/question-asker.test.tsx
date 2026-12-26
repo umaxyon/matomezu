@@ -3,11 +3,12 @@
 
 import { afterEach, expect, test } from "bun:test"
 import { cleanup, screen, within } from "@testing-library/react"
+import { QUESTION } from "../../../../web/src/plugins/page-types/question/question"
 import { renderQuestion } from "./render-question"
 
 afterEach(cleanup)
 
-const setup = (options: { worker: boolean; rooms: boolean }) => renderQuestion(options).container
+const setup = (options: { worker: boolean; rooms: boolean }) => renderQuestion(QUESTION.id, options).container
 
 test("問いの並びの上に、問うた AI の鳥とチケットの番号を出し、乗せるとワークルームの名前", () => {
   const container = setup({ worker: true, rooms: true })

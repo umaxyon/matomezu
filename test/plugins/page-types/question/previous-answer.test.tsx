@@ -3,6 +3,7 @@
 
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen } from "@testing-library/react"
+import { QUESTION } from "../../../../web/src/plugins/page-types/question/question"
 import { AT, renderQuestion } from "./render-question"
 
 afterEach(cleanup)
@@ -18,7 +19,8 @@ const receipt = (id: string, title: string, submittedAt: string, book = "b1") =>
   openedAt: AT,
   submittedAt,
 })
-const setup = (options: { worker: boolean; receipts: readonly { id: string }[] }) => renderQuestion(options).store
+const setup = (options: { worker: boolean; receipts: readonly { id: string }[] }) =>
+  renderQuestion(QUESTION.id, options).store
 
 const links = () => screen.queryAllByRole("button", { name: "前回の回答" })
 
