@@ -48,7 +48,7 @@ export const NO_TARGET = "none"
 // 形を並べるビューが、形 1 つの要素に付ける印（id は形の id）
 export const shapeElementProps = (id: string) => ({ "data-item": id, "data-shape": true }) as const
 
-// 窓の中の点（ポインタのイベントをそのまま渡せる）の下の、一番手前の形の id（線など、形でない物は飛ばす。形が無ければ NO_HOVER）
+// 窓の中の点（ポインタのイベントをそのまま渡せる）の下の要素を手前から見て、それを囲む一番内側の形の id を返す（線など、形の中に無い物は飛ばす。形が無ければ NO_HOVER）
 export function shapeUnder(at: { clientX: number; clientY: number }): string | typeof NO_HOVER {
   return (
     document
