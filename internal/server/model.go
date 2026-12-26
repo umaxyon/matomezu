@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/engine"
+
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 // heardModel は、誰にも結ばれていないセッションについて、フックが知らせたモデルと、知らせた時点
@@ -111,13 +113,7 @@ func (h *Hub) rememberModel(sessionID, model string, effort *string, now time.Ti
 
 // aiModel は、AI のフックが知らせたセッションのモデルを受ける（{"sessionId", "model", "effort", "host", "hostSpace"}）
 func (o Options) aiModel(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		SessionID string  `json:"sessionId"`
-		Model     string  `json:"model"`
-		Effort    *string `json:"effort"` // モデルと一緒に分かる AI だけが添える（空は effort の無いモデル）
-		Host      string  `json:"host"`
-		HostSpace string  `json:"hostSpace"` // host が通じるプロセス id の範囲の印
-	}
+	var req aiwire.ModelReport
 	if !readJSON(w, r, &req) {
 		return
 	}
