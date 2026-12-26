@@ -1,6 +1,7 @@
 // 描画シェイプのふるまいは各定義に書き（items/slide/item-rules.ts）、書かない形（slide に置けるテキストレンジ・スクラップボックス・シェイプ）は既定のふるまい
 import { expect, test } from "bun:test"
 import {
+  drawnByEnds,
   FRAME_SELECTION,
   lineRuleOf,
   NOT_LINE,
@@ -34,6 +35,11 @@ test("線は点の持ち方を、字を書く形は書き方を、矢印は引�
   expect(scalesText(CORE_CATALOG, BLOCK_ARROW.id)).toBe(false)
   expect(writesText(CORE_CATALOG, BLOCK_ARROW.id)).toBe(true)
   expect(placedAlong(CORE_CATALOG, BLOCK_ARROW.id, { x: 0, y: 0 }, { x: 0, y: 0 }, false, 8)).not.toBe(NOT_PLACED_ALONG)
+})
+
+test("始めと終わりの 2 点で向きが決まるのは、直線と矢印だけ", () => {
+  expect([STRAIGHT_LINE, BLOCK_ARROW].map(d => drawnByEnds(CORE_CATALOG, d.id))).toEqual([true, true])
+  expect([FREE_LINE, TEXT_FRAME, CALLOUT].map(d => drawnByEnds(CORE_CATALOG, d.id))).toEqual([false, false, false])
 })
 
 test("slide に置けるテキストレンジ・スクラップボックス・シェイプは何も書かず、既定のふるまい", () => {

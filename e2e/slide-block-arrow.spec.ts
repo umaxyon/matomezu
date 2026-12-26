@@ -170,3 +170,25 @@ test("置いた矢印は上下のつまみで幅16pxまで縮め、320pxを超�
   await dragTo(510)
   await expect.poll(height).toBeGreaterThan(320)
 })
+
+test("Shift を押しながら引いて置くと、15 度ずつの向きにそろう（水平にもなる）", async ({ page }) => {
+  await openFirstBook(page)
+  const place = async (x: number, y: number) => {
+    await pickFooterMenuTool(page, "ブロック矢印")
+    const from = await at(page, 300, 200)
+    const to = await at(page, x, y)
+    await page.mouse.move(from.x, from.y)
+    await page.keyboard.down("Shift")
+    await page.mouse.down()
+    await page.mouse.move(to.x, to.y, { steps: 6 })
+    await page.mouse.up()
+    await page.keyboard.up("Shift")
+    await expect(items(page)).toHaveCount(1)
+  }
+  await place(700, 230) // ほぼ真横へ
+  expect(await angleOf(page)).toBe(0)
+  await page.keyboard.press("ControlOrMeta+z")
+  await expect(items(page)).toHaveCount(0)
+  await place(600, 360) // 28 度へ
+  expect(await angleOf(page)).toBe(30)
+})

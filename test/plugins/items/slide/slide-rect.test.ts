@@ -12,7 +12,7 @@ import {
   pointsOnPaper,
   resizedRect,
   rotatedTo,
-  snappedTo45,
+  snappedTo15,
   spanOf,
   thinned,
   touches,
@@ -167,15 +167,17 @@ test("線の点を動かすと、枠は点の範囲に合い、点は枠の割�
   expect(movedPoint(rect, 0, line, 1, { x: 300, y: 100 }, 8).rect.h).toBe(8)
 })
 
-test("45 度ずつに丸める: 水平・垂直・斜めに寄り、長さは保つ", () => {
+test("15 度ずつに丸める: 水平・垂直・斜めに寄り、長さは保つ", () => {
   const from = { x: 0, y: 0 }
-  const h = snappedTo45(from, { x: 100, y: 10 })
+  const h = snappedTo15(from, { x: 100, y: 10 })
   close(h.y, 0)
-  const v = snappedTo45(from, { x: 5, y: -80 })
+  const v = snappedTo15(from, { x: 5, y: -80 })
   close(v.x, 0)
-  const d = snappedTo45(from, { x: 60, y: 50 })
+  const d = snappedTo15(from, { x: 60, y: 50 })
   close(d.x, d.y)
   close(Math.hypot(d.x, d.y), Math.hypot(60, 50))
+  const t = snappedTo15(from, { x: 100, y: 55 })
+  close((Math.atan2(t.y, t.x) * 180) / Math.PI, 30)
 })
 
 test("文字に合わせた枠: 右と下が広がることも縮むこともあり、左上の角は紙の上で動かない", () => {
