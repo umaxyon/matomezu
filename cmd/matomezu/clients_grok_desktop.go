@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/umaxyon/matomezu/clients/agentio"
@@ -328,7 +327,7 @@ func (h desktopHooks) preCompact(in grokdesktop.Input) []byte {
 }
 
 // stop は、ターンの終わりのフックの答え。続けさせてよい終わりに、AI に渡していない文か、AI がする事が残っていれば、1 度だけターンを続けさせる。
-// 続けさせずに終わるなら、watch が会話のコンパクトを始めてよいと常駐に伝える
+// 続けさせずに終わるなら、watch がリフレッシュを始めてよいと常駐に伝える
 func (h desktopHooks) stop(in grokdesktop.Input) []byte {
 	hook := h.input("Stop", in)
 	sendContextUse(hook, desktopContextUse, h.api(aiwire.ContextUsePath))
@@ -399,81 +398,98 @@ func (grokDesktopWatchCmd) Run() error {
 	d.waitForConnection()
 	home, _ := os.UserHomeDir()
 	daemon := grokdesktop.UserDaemon(home)
-	compacts := newDesktopCompacts(
-		func(ctx context.Context) error { return daemon.CanCompact(ctx, home, session) },
-		func(ctx context.Context) error {
-			return daemon.Compact(ctx, session, grokdesktop.DefaultCompactWaits)
+	refresher := newDesktopRefresher(
+		func(ctx context.Context) ([]grokdesktop.Refresh, error) { return daemon.CanRefresh(ctx, home, session) },
+		map[grokdesktop.Refresh]desktopRefresh{
+			grokdesktop.RefreshClear: func(ctx context.Context, text string) error {
+				return daemon.Clear(ctx, session, text, grokdesktop.DefaultRefreshWaits)
+			},
+			grokdesktop.RefreshCompact: func(ctx context.Context, _ string) error {
+				return daemon.Compact(ctx, session, grokdesktop.DefaultRefreshWaits)
+			},
 		},
 	)
 	return (&watchCmd{
 		OnConnected: d.connected,
 		Session:     session, Hand: d, Enough: d.enough,
-		RefreshModes: compacts.modes, OnRefresh: compacts.handle, Relink: compacts.relink, Busy: compacts.runner.busy,
+		RefreshModes: refresher.modes, ClearIn: aiwire.ClearInSame, OnRefresh: refresher.handle, Relink: refresher.relink, Busy: refresher.runner.busy,
 	}).Run()
 }
 
-// desktopCanMost は、会話のコンパクトを頼めるかを調べる上限
+// desktopCanMost は、頼めるやり方を調べる上限
 const desktopCanMost = 3 * time.Second
 
-// desktopCompacts は、watch が受けた会話のコンパクトの頼みを、アプリの裏の daemon に頼む
-type desktopCompacts struct {
-	can     func(ctx context.Context) error // できなければ、その理由
-	compact func(ctx context.Context) error
+// desktopRefresh は、1 つのやり方を daemon に頼む（text は、会話のクリアのあとに送る文）
+type desktopRefresh func(ctx context.Context, text string) error
+
+// desktopRefresher は、watch が受けた会話のクリアとコンパクトの頼みを、アプリの裏の daemon に頼む
+type desktopRefresher struct {
+	can     func(ctx context.Context) ([]grokdesktop.Refresh, error) // 頼めるやり方（無ければ、その理由）
+	ask     map[grokdesktop.Refresh]desktopRefresh
 	runner  *refreshRunner
 	relink  chan struct{} // できないと分かったとき、名乗りを下ろすためにつなぎ直す合図
-	refused atomic.Bool   // daemon が、会話のコンパクトの呼び出しを知らなかったか
+	refused sync.Map      // daemon が呼び出しを知らなかったか、頼んでも効かなかったやり方（grokdesktop.Refresh）
 }
 
-func newDesktopCompacts(can func(context.Context) error, compact func(context.Context) error) *desktopCompacts {
-	c := &desktopCompacts{can: can, compact: compact, relink: make(chan struct{}, 1)}
-	c.runner = newRefreshRunner(c.do, logDesktopCompact)
+func newDesktopRefresher(can func(context.Context) ([]grokdesktop.Refresh, error), ask map[grokdesktop.Refresh]desktopRefresh) *desktopRefresher {
+	r := &desktopRefresher{can: can, ask: ask, relink: make(chan struct{}, 1)}
+	r.runner = newRefreshRunner(r.do, logDesktopRefresh)
 	// 待つ間に常駐が入れ替わることがあるので、結果は、そのとき立っている常駐に知らせる
-	c.runner.ack = func(_ *home.Server, session, mode, result string) {
+	r.runner.ack = func(_ *home.Server, session, mode, result string) {
 		tellRunning(func() bool { return postRefreshAck(runningServer(), session, mode, result) }, watchRetry)
 	}
-	c.runner.compacted = func(_ *home.Server, session string) {
+	r.runner.compacted = func(_ *home.Server, session string) {
 		tellRunning(func() bool { return postCompacted(runningServer(), session) }, watchRetry)
 	}
-	return c
+	return r
 }
 
-// modes は、今できるリフレッシュリクエストのやり方
-func (c *desktopCompacts) modes() []string {
+// modes は、今できるリフレッシュリクエストのやり方（アプリに頼めて、頼み方 ask もある物）
+func (r *desktopRefresher) modes() []string {
 	ctx, cancel := context.WithTimeout(context.Background(), desktopCanMost)
 	defer cancel()
-	if c.refused.Load() {
-		return nil
-	}
-	if err := c.can(ctx); err != nil {
-		if !errors.Is(err, grokdesktop.ErrNoCompact) {
-			logDesktopCompact("cannot ask to compact: " + err.Error())
+	can, err := r.can(ctx)
+	if err != nil {
+		if !errors.Is(err, grokdesktop.ErrNoRefresh) {
+			logDesktopRefresh("cannot ask to refresh: " + err.Error())
 		}
 		return nil
 	}
-	return []string{aiwire.RefreshCompact}
+	var modes []string
+	for _, how := range can {
+		if _, refused := r.refused.Load(how); !refused && r.ask[how] != nil {
+			modes = append(modes, string(how))
+		}
+	}
+	return modes
 }
 
-// handle は、頼み req を裏で始める。常駐とのつなぎが切れても、daemon は要約を続けるので、待つのをやめない
-func (c *desktopCompacts) handle(ctx context.Context, s *home.Server, req aiwire.WatchRefresh) {
-	c.runner.handle(context.WithoutCancel(ctx), s, req)
+// handle は、頼み req を裏で始める。常駐とのつなぎが切れても、daemon は頼みを続けるので、待つのをやめない
+func (r *desktopRefresher) handle(ctx context.Context, s *home.Server, req aiwire.WatchRefresh) {
+	r.runner.handle(context.WithoutCancel(ctx), s, req)
 }
 
-func (c *desktopCompacts) do(ctx context.Context, req aiwire.WatchRefresh) refreshResult {
-	if req.Mode != aiwire.RefreshCompact {
+func (r *desktopRefresher) do(ctx context.Context, req aiwire.WatchRefresh) refreshResult {
+	how := grokdesktop.Refresh(req.Mode)
+	ask := r.ask[how]
+	if ask == nil {
 		return refreshFailed
 	}
-	err := c.compact(ctx)
+	err := ask(ctx, req.Text)
 	if err == nil {
 		return refreshDone
 	}
-	logDesktopCompact("compact: " + err.Error())
+	logDesktopRefresh(req.Mode + ": " + err.Error())
 	if errors.Is(err, grokdesktop.ErrShortened) {
 		return refreshShortened
 	}
-	if grokdesktop.Unsupported(err) {
-		c.refused.Store(true)
+	if errors.Is(err, grokdesktop.ErrOthersMessage) {
+		return refreshOvertaken
+	}
+	if grokdesktop.Unsupported(err) || errors.Is(err, grokdesktop.ErrNotCleared) {
+		r.refused.Store(how, true)
 		select {
-		case c.relink <- struct{}{}:
+		case r.relink <- struct{}{}:
 		default:
 		}
 	}
@@ -493,15 +509,15 @@ func tellRunning(tell func() bool, again time.Duration) {
 	}
 }
 
-const desktopCompactLogFile = "grok-desktop-refresh.log"
+const desktopRefreshLogFile = "grok-desktop-refresh.log"
 
-// logDesktopCompact は、アプリの会話のコンパクトの失敗を、保管庫フォルダのログに残す（標準出力と標準エラーは AI が読むので、書かない）
-func logDesktopCompact(line string) {
+// logDesktopRefresh は、アプリの会話のクリアとコンパクトの失敗を、保管庫フォルダのログに残す（標準出力と標準エラーは AI が読むので、書かない）
+func logDesktopRefresh(line string) {
 	h, err := openHome()
 	if err != nil {
 		return
 	}
-	f, err := os.OpenFile(filepath.Join(h.Dir, desktopCompactLogFile), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	f, err := os.OpenFile(filepath.Join(h.Dir, desktopRefreshLogFile), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		return
 	}
