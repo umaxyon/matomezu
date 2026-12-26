@@ -114,6 +114,35 @@ test("選択肢を押すと答えがシートに貯まり、［次へ］で次�
   expect(screen.queryByText("この物の名前は？")).toBeNull()
 })
 
+// 左の問いの並びの行（下の帯などにも同じ題のボタンがあるので、並びの中で探す）
+const outlineRow = (name: RegExp) =>
+  within(screen.getByRole("navigation", { name: "問い" })).getByRole("button", { name })
+
+test("確かめの画面で左の並びの行を押すと、直前に見ていた問いでもほかの問いでも、その問いに戻る", () => {
+  setup(answering)
+  fireEvent.click(screen.getByRole("button", { name: "次へ" }))
+  fireEvent.click(screen.getByRole("button", { name: "次へ" }))
+  expect(screen.getByText("答えを確かめる")).toBeTruthy()
+  fireEvent.click(outlineRow(/名前/))
+  expect(screen.queryByText("答えを確かめる")).toBeNull()
+  expect(screen.getByText("2 / 2")).toBeTruthy()
+  expect(outlineRow(/名前/).getAttribute("aria-current")).toBe("step")
+  fireEvent.click(screen.getByRole("button", { name: "次へ" }))
+  expect(screen.getByText("答えを確かめる")).toBeTruthy()
+  fireEvent.click(outlineRow(/配置/))
+  expect(screen.queryByText("答えを確かめる")).toBeNull()
+  expect(screen.getByText("1 / 2")).toBeTruthy()
+})
+
+test("問いが 1 つだけでも、確かめの画面で左の並びの行を押すとその問いに戻る", () => {
+  setup(answering, testBook("b1", "相談", [testBinder("q1", "クエスチョン", QUESTION, first)]))
+  fireEvent.click(outlineRow(/確かめる/))
+  expect(screen.getByText("答えを確かめる")).toBeTruthy()
+  fireEvent.click(outlineRow(/配置/))
+  expect(screen.queryByText("答えを確かめる")).toBeNull()
+  expect(screen.getByRole("button", { name: /右/ })).toBeTruthy()
+})
+
 test("書いた文は書きかけ置き場にも預け、読み直した窓で戻る。戻った文は、焦点を当てずに［次へ］を押しても答えに入る", () => {
   const before = setup(answering)
   fireEvent.change(screen.getByRole("textbox", { name: "ほかの答え・補足" }), { target: { value: "左の上" } })
