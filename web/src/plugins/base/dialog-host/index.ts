@@ -1,7 +1,9 @@
-// ダイアログのコマンド: 開いているダイアログを決める・閉じる（キーの既定は Enter と Escape）。ステージを持たないスクリーンから出したダイアログにも効くよう、スクリーンから呼ぶコマンド
+// ダイアログのコマンド: 開いているダイアログを決める・閉じる（キーの既定は Enter と Escape。複数行の入力の中では Mod+Enter で決める）。ステージを持たないスクリーンから出したダイアログにも効くよう、スクリーンから呼ぶコマンド
 import type { NO_CONTENT, Shown } from "../../../core/annotation"
+import { NO_STATE } from "../../../core/def/plugin-state"
 import { NO_DIALOG } from "../../../store/dialogs"
 import { kit } from "../kit"
+import { NOTE_STAND } from "../note"
 import type { ShownContext } from "../utils/shown"
 
 export const DIALOG_SUBMIT = kit.defineScreenCommand({
@@ -9,6 +11,14 @@ export const DIALOG_SUBMIT = kit.defineScreenCommand({
   title: "Confirm dialog",
   run: (_ctx, a) => a.submitDialog(),
   when: ctx => ctx.dialog !== NO_DIALOG,
+})
+
+// 文を書きながら決める。伝言のスタンドを開いている間は決めない（送れない伝言の Mod+Enter が、後ろのダイアログを決めないように）
+export const DIALOG_SUBMIT_WRITING = kit.defineScreenCommand({
+  id: "dialog-submit-writing",
+  title: "Confirm dialog",
+  run: (_ctx, a) => a.submitDialog(),
+  when: ctx => ctx.dialog !== NO_DIALOG && ctx.pluginState(NOTE_STAND) === NO_STATE,
 })
 
 export const DIALOG_CLOSE = kit.defineScreenCommand({
@@ -21,6 +31,13 @@ export const DIALOG_CLOSE = kit.defineScreenCommand({
 
 export const DIALOG_KEYS = [
   kit.defineKey({ id: "dialog-submit-enter", key: "Enter", command: DIALOG_SUBMIT.id, scope: "dialog" }),
+  // 複数行の入力とセレクトForm の Enter はその要素に任せるので、テキストForm の範囲で受ける
+  kit.defineKey({
+    id: "dialog-submit-writing-mod-enter",
+    key: "Mod+Enter",
+    command: DIALOG_SUBMIT_WRITING.id,
+    scope: "text",
+  }),
   kit.defineKey({ id: "dialog-close-escape", key: "Escape", command: DIALOG_CLOSE.id, scope: "dialog" }),
 ]
 
