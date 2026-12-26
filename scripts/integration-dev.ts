@@ -15,7 +15,7 @@ import { cpSync, existsSync, mkdirSync, renameSync, rmSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { envPerFolder } from "./bun-env"
 import { runningHead, serverOf } from "./dev-resident"
-import { commonDir, git } from "./git-main"
+import { commonDir, git, isAncestor } from "./git-main"
 import { inSlice } from "./mem-cap"
 
 const PORT = 5301
@@ -64,9 +64,6 @@ function hasLine(has: Has, url: string, home: string): string {
   if (has === "not-yet") return `まだ 5301 に入っていない（integration に着いていないか、作り直し中）`
   return `5301 に入っている: ${url}（画面は数秒遅れて作り直されるので、読み直して見る。初めてのブラウザは MATOMEZU_HOME=${home} ${join(home, "matomezu")} open で開く）`
 }
-
-const isAncestor = (dir: string, a: string, b: string) =>
-  Bun.spawnSync(["git", "merge-base", "--is-ancestor", a, b], { cwd: dir }).exitCode === 0
 
 if (import.meta.main) {
   const args = process.argv.slice(2)

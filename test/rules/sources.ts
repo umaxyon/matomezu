@@ -57,9 +57,7 @@ export const ALLOWED: Record<string, (target: string) => boolean> = {
     t === "plugin-modules" ||
     t === "plugin-modules/exports" ||
     t === "zod",
-  ui: t =>
-    ["core", "store", "react", "react-dom", "react-dom/client", "zustand", "zustand/react/shallow"].includes(t) ||
-    t.endsWith(".css"),
+  ui: t => ["core", "store", "react", "react-dom", "react-dom/client", "zustand", "zustand/react/shallow"].includes(t),
   // プラグイン API は土台から名前を出し直すだけ（index は core・store、ui は ui。architecture.test.ts の「プラグイン API のクレート」で分けて見る）。プラグインは読まない
   "plugin-api": t => t === "core" || t === "store" || t === "ui",
 }

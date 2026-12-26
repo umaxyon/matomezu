@@ -1,6 +1,6 @@
 // matomezu の版（git のタグ vX.Y.Z）の確かめ。scripts/release.ts（タグを付ける手元）と、.github/workflows/release.yml の初めの段（release.ts --check）の両方が使う。
 // 版は vX.Y.Z の形だけで、-rc などの後ろは付けない。前の版より大きい物だけを付ける
-import { git, gitOk } from "../git-main"
+import { git, isAncestor } from "../git-main"
 
 export type Version = { major: number; minor: number; patch: number }
 
@@ -58,5 +58,4 @@ export const isFullyTested = (dir: string, tip: string, integration: string) =>
   git(dir, "rev-list", "--first-parent", integration).split("\n").includes(tip)
 
 /** コミット commit が、main の ref（origin/main など）に入っているか */
-export const isOnMain = (dir: string, commit: string, mainRef: string) =>
-  gitOk(dir, "merge-base", "--is-ancestor", commit, mainRef)
+export const isOnMain = (dir: string, commit: string, mainRef: string) => isAncestor(dir, commit, mainRef)
