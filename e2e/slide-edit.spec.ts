@@ -206,11 +206,11 @@ test.describe("線の端点", () => {
     expect(Math.abs(grown.y + grown.height - (free.y + free.height))).toBeLessThan(2) // 下の端の点は動かない
   })
 
-  test("Shift を押して動かすと、となりの点から 45 度ずつの向きに丸まる（水平にもなる）", async ({ page }) => {
+  test("Shift を押して動かすと、となりの点から 15 度ずつの向きに丸まる（水平にもなる）", async ({ page }) => {
     await openFirstBook(page)
     const p = await at(page, 300, 275)
     await page.mouse.click(p.x, p.y)
-    await drag(page, '[data-point="1"]', [200, 8], true) // ほぼ真横へ
+    await drag(page, '[data-point="1"]', [200, -140], true) // 始めの点からほぼ真横へ
     const box = (await page.locator('[data-item="l1"]').boundingBox())!
     const z = (await paper(page).boundingBox())!.width / WIDE_WIDTH
     expect(box.height / z).toBeLessThan(12) // 水平なので、枠の高さは下限
