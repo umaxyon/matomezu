@@ -183,6 +183,7 @@ test("matomezu が出す名前", () => {
     "NO_VIEW_AREA",
     "NO_WORKER_BOOK",
     "NO_WORKROOM",
+    "ON_SLIDE_ITEMS",
     "OTHER_HOST",
     "OTHER_VERSION",
     "OUTBOX_LETTER_WRITE_DIALOG",
@@ -217,6 +218,7 @@ test("matomezu が出す名前", () => {
     "SENT_TO_HOST",
     "SERVICE_ICON",
     "SHOWN_KINDS",
+    "SLIDE_SCALED_ITEMS",
     "SOFT_BREAK",
     "SPOTS_FIT",
     "STAND_GAP",
@@ -625,6 +627,7 @@ test("matomezu/ui が出す名前", () => {
     "ActionButton",
     "AddArtDialog",
     "AdminCrown",
+    "AlignDialogFrame",
     "AreaModal",
     "AskedAnswers",
     "AskedOpener",
@@ -887,6 +890,7 @@ test("matomezu/ui が出す名前", () => {
     "dividerClass",
     "drawnScaleOf",
     "edgeScroller",
+    "enumValueIconAt",
     "highlightCode",
     "iframeScale",
     "inStandLayer",
@@ -973,6 +977,7 @@ test("matomezu/ui が出す名前", () => {
     "useDownloadText",
     "useDrawnMinimap",
     "useEditLock",
+    "useEditorElement",
     "useElapsed",
     "useEnabledPlugins",
     "useEndWhenBlocked",
@@ -1082,6 +1087,7 @@ test("matomezu/ui が出す名前", () => {
     "useShownPage",
     "useSlotWidgetIds",
     "useStableHandlers",
+    "useStablePaperSize",
     "useStage",
     "useStageArea",
     "useStagePan",
@@ -1250,9 +1256,9 @@ type NoneReturn<R> = [R] extends [void] ? never : [Extract<R, ReactElement>] ext
 type NoneValue<R> = unknown extends R ? never : null extends R ? "(null)" : undefined extends R ? "(undefined)" : never
 type Plain = string | number | boolean | symbol | bigint | null | undefined | ReactElement
 // 値 X（ユニオンなら、そのどれか）の、段の数 D まで（D は長さで数える）の、決まりに合わない所の名前: オブジェクトはその NoneKeys と、
-// フィールドの中（オブジェクトのフィールドは 1 段下、関数のフィールドは返す値を 1 段下）。データの形・プリミティブは見ない
+// フィールドの中（オブジェクトのフィールドは 1 段下、関数のフィールドは返す値を 1 段下）。データの形・プリミティブ・React の ref（要素が無い間の null は React の決まり）は見ない
 type Deep<X, D extends readonly unknown[]> = D extends readonly [unknown, ...infer Rest extends unknown[]]
-  ? X extends DataShape | Plain | Range
+  ? X extends DataShape | Plain | Range | RefObject<unknown>
     ? never
     : X extends readonly (infer E)[]
       ? Deep<E, D>
@@ -1301,18 +1307,20 @@ type ReturnOffenders<M> = {
 type Offenders<M> = [ReturnOffenders<M>] extends [never] ? true : `${ReturnOffenders<M> & string}`
 // プラグインが API の関数とフックに渡す値（引数）も、無いことを null・undefined で表さない。省ける引数（x?: T）と省けるフィールドは、省けばよい。
 // 見るのは、引数の型と、オブジェクトの引数の 1 段目のフィールドと、引数に渡す関数（replaceShape の f など）の返す値と、その関数を API が呼ぶときに渡す値（onChange の値・updater の now など）。
-// 除くのは、返す値と同じく、定義を作る関数と、データの形・定義の形と、外のライブラリの型（CSS モジュール・zod）
+// 除くのは、返す値と同じく、定義を作る関数と、データの形・定義の形と、外のライブラリの型（CSS モジュール・zod）と、React が描く物 ReactNode
 type ArgNone<V> = unknown extends V
   ? never
-  : null extends V
-    ? "(null)"
-    : undefined extends V
-      ? "(undefined)"
-      : V extends Fn
-        ? Named<"()", ReturnNoneOnly<V>> | CallbackParamsNone<V>
-        : V extends DataShape | Plain | readonly unknown[] | Element | Range | RefObject<unknown> | Date
-          ? never
-          : ArgFields<V>
+  : ReactNode extends V
+    ? never
+    : null extends V
+      ? "(null)"
+      : undefined extends V
+        ? "(undefined)"
+        : V extends Fn
+          ? Named<"()", ReturnNoneOnly<V>> | CallbackParamsNone<V>
+          : V extends DataShape | Plain | readonly unknown[] | Element | Range | RefObject<unknown> | Date
+            ? never
+            : ArgFields<V>
 // 引数に渡す関数 F（onChange・updater の now・replaceShape の f など）を、API が呼ぶときに渡す値の、決まりに合わない所の名前（(0) は 1 番目の引数）。
 // 渡す値そのものが null・undefined を含むか、オブジェクトなら 1 段目のフィールドが null・undefined・任意のフィールドか。データの形・定義の形（プラグイン状態の宣言も）・DOM の要素と Range・DOM と React のイベント・Date は見ない
 type CallbackParamsNone<F> = F extends (...args: infer P) => unknown

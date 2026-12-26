@@ -7,6 +7,7 @@ import { connectorsOf, type ItemPage, PAGE_ITSELF, shapesOf, walkShapes } from "
 import type { Book } from "../../../web/src/core/schema/book"
 import { screenOf } from "../../../web/src/core/window"
 import { CLIPBOARD_KEYS } from "../../../web/src/host-client/window-io"
+import { paperSize } from "../../../web/src/plugins/base"
 import { type Clip, clipOf, clipOfData, nearestPaste } from "../../../web/src/plugins/paper/placing/clip"
 import { NEST_BOX } from "../../boxes"
 import { CORE_CATALOG, newStore, pageOf, shapeOf, sizedStore } from "../../support"
@@ -477,4 +478,17 @@ test("コピーは、写した形の文字を位置の順に空行で区切っ�
   const carried = transfer()
   from.clipboardEvent("copy", carried, HOST)
   expect(carried.data.get("text/plain")).toBe("上\n\n下")
+})
+
+test("空きが無ければ、置くのも貼るのも同じ文で断り、crowd を渡さないときだけ push を勧める", () => {
+  const store = newStore()
+  const { w, h } = paperSize(CORE_CATALOG, page(store))
+  const full = place(store, NEST_BOX, { at: { x: 0, y: 0 }, w, h })
+  const clip = clipFrom(store, [full])
+  const refusal = (done: ReturnType<typeof run>) => (done.ok ? "" : JSON.stringify(done))
+  for (const crowd of ["refuse", "push"] as const) {
+    const said = `there is no free spot for it${crowd === "push" ? "" : ' (crowd \\"push\\" pushes the others)'}`
+    expect(refusal(run(store, "@matomezu/paper:item-place", { item: NEST_BOX, w, h, crowd }))).toContain(`${said}"`)
+    expect(refusal(paste(store, clip, { crowd }))).toContain(`${said}"`)
+  }
 })

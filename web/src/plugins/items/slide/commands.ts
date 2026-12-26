@@ -53,7 +53,7 @@ import {
   slideClipOf,
   slideClipOfData,
 } from "./clip"
-import { curveJoinOf, curvePointsOf, placedCurve, refittedCurve, removedCurvePoint } from "./curve"
+import { curvePointsOf, curveWithoutPoint, placedCurve } from "./curve"
 import { CURVE_DRAW, CURVE_POINT_PICK } from "./curve-draw"
 import { kit } from "./kit"
 import { isBareText } from "./layer"
@@ -425,16 +425,13 @@ export const SLIDE_DELETE = kit.defineCommand({
       const shape = sizedShapes(ctx.catalog, slideOf(ctx.editedPage)).find(s => s.id === pick.item)
       if (shape?.item === CURVE.id) {
         const props = shapeProps(shape)
-        const held = curvePointsOf(props)
-        const points = pick.count === held.length ? removedCurvePoint(held, pick.index) : null
-        if (points) {
-          const fitted = refittedCurve(rectOf(shape), rotationOf(shape), points, curveJoinOf(props), MIN_SIZE)
-          const rect = roundRect(fitted.rect)
-          a.perform(
-            UPDATE,
-            { item: pick.item, props: { points: fitted.points, rotation: null } },
-            { page: ctx.editedPage.id },
-          )
+        const rest =
+          pick.count === curvePointsOf(props).length
+            ? curveWithoutPoint(rectOf(shape), rotationOf(shape), props, pick.index)
+            : null
+        if (rest) {
+          const { rect } = rest
+          a.perform(UPDATE, { item: pick.item, props: rest.props }, { page: ctx.editedPage.id })
           a.perform(
             RESIZE,
             { item: pick.item, at: { x: rect.x, y: rect.y }, w: rect.w, h: rect.h, withContent: false },

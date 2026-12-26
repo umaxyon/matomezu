@@ -189,3 +189,7 @@ export function withView(a: AxesDraft, d: Draft, view: ChartViewKind): AxesDraft
   const value = numbers.find(i => i !== x)
   return { ...next, x, values: value === undefined ? [] : [value] }
 }
+
+// 列や行の位置の select の値（選んでいなければ空）と、その値から位置
+export const indexValue = (i: number | null) => (i === null ? "" : String(i))
+export const indexOf = (v: string) => (v === "" ? null : Number(v))

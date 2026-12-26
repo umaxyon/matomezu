@@ -13,8 +13,8 @@
 // ↑・↓ で選び、Enter か押して、その種類を中の末尾に足して名前を書き始める（コマンド folder-add・file-add）。Escape か枠の外へ焦点が移ると、やめる。
 // 鉛筆の間は、根でない行を押して動かすとドラッグになり、落とした所で中身ごと付け替える（落とす先は drag.ts が決める。行の写しがポインタに付き、元の行と中身は薄く、
 // 中へ入るフォルダの行には点線の枠、行の間に入る所には線を出す）。ポインタが端に近ければ紙をずらす。付け替えが紙に入らず断られたら、トーストで知らせる
-import { memo, type RefObject, useMemo, useRef } from "react"
-import { NO_AREA, NO_PAGE, NO_PAPER, NO_STAGE, paperOf, type StageView } from "../../../../plugin-api"
+import { memo, type RefObject, useRef } from "react"
+import { NO_AREA, NO_PAGE, NO_PAPER, NO_STAGE, type StageView } from "../../../../plugin-api"
 import {
   useActions,
   useAllowed,
@@ -38,10 +38,12 @@ import {
   type RichInputHandle,
   RichText,
   Stand,
+  useEditorElement,
   useInPlaceInput,
   usePaperDrag,
   useSearchLit,
   useSearchOpen,
+  useStablePaperSize,
 } from "../../../base/ui"
 import { NODE_MOVE, NODE_UPDATE } from "../actions"
 import { FILE_ADD, FOLDER_ADD, FOLDER_TOGGLE, fitRefusal, KIND_PICK, NAME_EDIT } from "../commands"
@@ -82,11 +84,8 @@ export function DirView() {
 function Content({ stage, area }: { stage: StageView; area: RefObject<HTMLDivElement | null> }) {
   const t = useMessages(kit)
   // 紙の大きさ（変わらなければ同じ物を渡し、紙をずらしただけでは行を描き直さない）
-  const size = paperOf(stage)
-  const w = size === NO_PAPER ? undefined : size.w
-  const h = size === NO_PAPER ? undefined : size.h
-  const paperSize = useMemo(() => (w !== undefined && h !== undefined ? { w, h } : null), [w, h])
-  if (!paperSize) return null
+  const paperSize = useStablePaperSize(stage)
+  if (paperSize === NO_PAPER) return null
   return (
     <PaperFrame stage={stage} role="img" aria-label={t("Paper")}>
       <Rows stage={stage} paper={paperSize} area={area} />
@@ -118,14 +117,7 @@ const Rows = memo(function Rows({
   const openNodeMenu = useContextMenu(NODE_CONTEXT)
   const editor = useRef<RichInputHandle>(null)
   // 装飾のボックスを立てる所（書いている入力Form の要素）
-  const editorAt = useMemo(
-    () => ({
-      get current() {
-        return editor.current?.element ?? null
-      },
-    }),
-    [],
-  )
+  const editorAt = useEditorElement(editor)
   const drag = usePaperDrag(stage, area)
   const renamable = useAllowed(NODE_UPDATE.id, page ? { page: page.id } : undefined).ok // 名前・説明を書き始められるか
   const movable = useAllowed(NODE_MOVE.id, page ? { page: page.id } : undefined).ok // ドラッグで動かし始められるか

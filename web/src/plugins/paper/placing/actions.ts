@@ -51,10 +51,18 @@ import {
 } from "../../base"
 import { kit } from "../kit"
 import { pasted } from "./clip"
-import { ancestorsOf, CROWD_AI, CrowdSchema, crowded, movedShapes, NO_FREE_SPOT, PointSchema } from "./crowd"
+import { ancestorsOf, CROWD_AI, CrowdSchema, crowded, movedShapes, PointSchema } from "./crowd"
 import { DIRS } from "./drag"
 import { MOVABLE_TOGETHER, movableOrDeclined, moveItems } from "./items"
-import { freeAt, HOLDS_CHILDREN, holdsChildren, isDeclined, parsePlaced, placedOrDeclined } from "./place-target"
+import {
+  freeAt,
+  HOLDS_CHILDREN,
+  holdsChildren,
+  isDeclined,
+  parsePlaced,
+  placedOrDeclined,
+  triedAt,
+} from "./place-target"
 import { nests, subtreeOf } from "./reparent"
 
 // 定義オブジェクトの拡張ポイントに、紙のプラグインの id を頭に付けて書き足す項目:
@@ -140,7 +148,6 @@ export const ITEM_PLACE = kit.defineAction({
     const parent: ShapeParent = args.parent ?? PAGE_ITSELF // 引数に無ければ、ページそのもの
     const holds = holdsChildren(ctx.catalog, page, parent)
     if (holds !== HOLDS_CHILDREN) return holds
-    const push = args.crowd === "push"
     const grows = new Set(parent === PAGE_ITSELF ? [] : [parent, ...ancestorsOf(page, parent)])
     // at に置いたページと、置いた形と、動いたほかの形
     const tryAt = (at: Point) => {
@@ -153,27 +160,15 @@ export const ITEM_PLACE = kit.defineAction({
         ? { next, found: placed.shape, moved: movedShapes(ctx.catalog, page, next, new Set(), grows) }
         : null
     }
-    // 置けて、refuse ならほかの形を動かさない空き
-    const calm = (at: Point) => {
-      const tried = tryAt(at)
-      return tried !== null && (push || tried.moved.length === 0)
-    }
-    const at = args.at ?? freeAt(ctx.catalog, page, parent, sized, calm)
-    if (!at)
-      return {
-        declined: `there is no free spot for it${push ? "" : ' (crowd "push" pushes the others)'}`,
-        kind: NO_FREE_SPOT,
-      }
-    const tried = tryAt(at)
-    if (!tried)
-      return {
-        declined:
-          parent === PAGE_ITSELF
-            ? "it does not fit on the paper there"
-            : `it does not fit on the paper there, inside ${parent}`,
-      }
-    if (!push && tried.moved.length > 0)
-      return crowded(ctx.catalog, page, tried.moved, freeAt(ctx.catalog, page, parent, sized, calm))
+    const tried = triedAt(ctx.catalog, page, {
+      parent,
+      size: sized,
+      at: args.at,
+      push: args.crowd === "push",
+      what: "it does",
+      tryAt,
+    })
+    if (isDeclined(tried)) return tried
     return { next: tried.next, result: { item: item.id, at: { x: tried.found.x, y: tried.found.y } } }
   },
 })
