@@ -1,12 +1,13 @@
 // カレントワーク: チケットのアクションが同じトランザクションで直す・ticket-start で取り替える・ticket-leave で抜ける。
 // 見せる側の判定（currentTicketOf・作業の様子）は、古くなったカレントワークを外す
+
 import { expect, test } from "bun:test"
 import { type Actor, USER } from "../../../web/src/core/actor"
 import type { CoreCatalog } from "../../../web/src/core/core-catalog"
-import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
+import { performIn, type World } from "../../../web/src/core/perform-world"
 import { readerOf, sourceOf } from "../../../web/src/core/record-source"
 import type { Records } from "../../../web/src/core/records"
-import { NO_RECORD, withCounters, withRecords } from "../../../web/src/core/records"
+import { NO_RECORD } from "../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { workroomActivityOf, workroomWorkIn, workroomWorkOf } from "../../../web/src/plugins/base/participant/activity"
 import { joinedBriefingIn } from "../../../web/src/plugins/base/participant/joined-briefing"
@@ -20,6 +21,7 @@ import { nextWorkOf, workingTicketsOf } from "../../../web/src/plugins/taskboard
 import type { Project } from "../../../web/src/plugins/taskboard/project"
 import { TICKET, type Ticket } from "../../../web/src/plugins/taskboard/ticket"
 import { CORE_CATALOG, unmarked } from "../../support"
+import { boardActions } from "./board-world"
 
 const A = (id: string) => `@matomezu/taskboard:${id}`
 type Done = { ok: boolean; reason?: string; detail?: string; result?: Record<string, unknown> }
@@ -27,24 +29,9 @@ type On = { record: string }
 const ai = (workroom: string): Actor => ({ kind: "ai", workroom: { id: workroom } })
 
 function board() {
-  let w: World = { pages: {}, folders: {}, settings: {}, annotations: {}, records: {}, counters: {} }
-  let n = 0
+  const { run, world } = boardActions("2026-11-21", "ja")
   const act = (actor: Actor, action: string, args: unknown, on?: On) => {
-    const done = performIn(w, action.includes(":") ? action : A(action), args, on, {
-      catalog: CORE_CATALOG,
-      controlCenter: BUILTIN_CONTROL_CENTER as never,
-      lang: "ja",
-      newId: () => `n${++n}`,
-      now: "2026-11-21T00:00:00.000Z",
-      today: "2026-11-21",
-      actor,
-    }) as PerformedIn
-    if (done.ok)
-      w = {
-        ...w,
-        ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
-        counters: withCounters(w.counters, done.counters),
-      }
+    const done = run(actor, action, args, on)
     return done as unknown as Done
   }
   const user = (action: string, args: unknown, on?: On) => act(USER, action, args, on)
@@ -55,7 +42,7 @@ function board() {
       }
     ).result.workroom
   user("project-add", { name: "P", prefix: "T-" })
-  const projectRecord = () => Object.values(w.records[A("project")] ?? {})[0] as Project
+  const projectRecord = () => Object.values(world().records[A("project")] ?? {})[0] as Project
   const project = projectRecord().id
   const lane = (working: boolean) =>
     projectRecord().lanes.flatMap(l =>
@@ -70,9 +57,9 @@ function board() {
       .result.ticket
   // ワークルーム room のカレントワークが指すチケット（レコードが無ければ none）
   const work = (room: string) =>
-    (w.records[CURRENT_WORK.id]?.[room] as { ticket: string } | undefined)?.ticket ?? "none"
-  const ticketRecord = (id: string) => w.records[TICKET.id]?.[id] as Ticket
-  return { act, user, room, project, projectRecord, doing, todo, add, work, ticketRecord, world: () => w }
+    (world().records[CURRENT_WORK.id]?.[room] as { ticket: string } | undefined)?.ticket ?? "none"
+  const ticketRecord = (id: string) => world().records[TICKET.id]?.[id] as Ticket
+  return { act, user, room, project, projectRecord, doing, todo, add, work, ticketRecord, world }
 }
 
 test("カレントワークが none のワークルームは、作業中のレーンのチケットの担当に入ると、そのチケットがカレントワークになる。レーンから出ると none", () => {
