@@ -1,6 +1,6 @@
 package desktop
 
-// アプリの裏の daemon（会話を動かすプロセス）の口。会話のコンパクトを頼むのに使う。
+// アプリの裏の daemon（会話を動かすプロセス）の口。会話のクリアとコンパクトを頼むのに使う。
 // アプリが公式に約束した口ではないので、頼る所はこのファイルと、つなぎ方の daemon_dial_*.go に閉じ、知らない形なら使えないとする。
 // 鍵は要らず、利用者本人だけが開ける。形の出どころは、アプリ 3.36.4 の extensions/cursor-agent-host の 9544.js（名前の決め方）と
 // daemon.cjs（agent.v1.AgentHostService）と、実物の答え
@@ -20,16 +20,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strconv"
 	"strings"
 )
-
-// compactSince は、外から頼む会話のコンパクトを確かめた、一番古いアプリの版（メジャー・マイナー・パッチ）
-var compactSince = [3]int{3, 36, 4}
-
-// compactOS は、外から頼む会話のコンパクトを実物で確かめた OS
-var compactOS = map[string]bool{"windows": true, "darwin": true}
 
 const (
 	daemonService = "/agent.v1.AgentHostService/"
@@ -58,18 +51,6 @@ func UserDaemon(home string) Daemon {
 	return newDaemon(func(ctx context.Context) (net.Conn, error) { return dialDaemon(ctx, appDir(home)) })
 }
 
-// ErrNoCompact は、外から頼む会話のコンパクトを確かめていない OS か版のアプリである事
-var ErrNoCompact = errors.New("this app is not known to take a request to compact")
-
-// CanCompact は、会話 session のコンパクトを頼めなければ、その理由を返す（頼めるのは、確かめた OS と版のアプリで、daemon が会話を答えるときだけ）
-func (d Daemon) CanCompact(ctx context.Context, home, session string) error {
-	if !compactOS[runtime.GOOS] || !canCompactVersion(daemonVersion(home)) {
-		return ErrNoCompact
-	}
-	_, err := d.session(ctx, session)
-	return err
-}
-
 // daemonVersion は、動いている daemon のアプリの版（読めなければ空）
 func daemonVersion(home string) string {
 	raw, err := os.ReadFile(filepath.Join(appDir(home), "daemon.json"))
@@ -82,18 +63,18 @@ func daemonVersion(home string) string {
 	return info.Version
 }
 
-// canCompactVersion は、版 version が compactSince 以上か（読めない形なら偽）
-func canCompactVersion(version string) bool {
+// versionSince は、版 version が since 以上か（読めない形なら偽）
+func versionSince(version string, since [3]int) bool {
 	parts := strings.Split(version, ".")
-	if len(parts) != len(compactSince) {
+	if len(parts) != len(since) {
 		return false
 	}
-	for i, since := range compactSince {
+	for i, least := range since {
 		n, err := strconv.Atoi(parts[i])
-		if err != nil || n < since {
+		if err != nil || n < least {
 			return false
 		}
-		if n > since {
+		if n > least {
 			return true
 		}
 	}
@@ -209,7 +190,7 @@ func (d Daemon) session(ctx context.Context, id string) (daemonSession, error) {
 	return daemonSession{}, &DaemonError{Method: method, Status: http.StatusOK, Code: "not_found"}
 }
 
-// daemonEvent は、会話の出来事のうち、会話のコンパクトを見届けるのに要る物
+// daemonEvent は、会話の出来事のうち、頼みを見届けるのに要る物
 type daemonEvent struct {
 	ID          string `json:"eventId"`
 	TurnStarted *struct {
@@ -222,6 +203,11 @@ type daemonEvent struct {
 		TurnID  string `json:"turnId"`
 		Outcome string `json:"outcome"`
 	} `json:"turnSettled"`
+	// History は、会話の様子の出来事に添う、履歴が最後に変わった訳と、そのターン
+	History *struct {
+		Cause  string `json:"cause"`
+		TurnID string `json:"turnId"`
+	} `json:"historyRevision"`
 }
 
 // summaryCompleted は、要約の終わり。Failed は要約できなかった、Fallback は、要約できずに会話を機械的に切り詰めた

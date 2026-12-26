@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -25,6 +26,8 @@ const (
 	settledMine   = `{"eventId":"13","turnSettled":{"turnId":"T","outcome":"AGENT_HOST_TURN_OUTCOME_COMPLETED"}}`
 	stoppedMine   = `{"eventId":"13","turnSettled":{"turnId":"T","outcome":"AGENT_HOST_TURN_OUTCOME_INTERRUPTED"}}`
 	startedOther  = `{"eventId":"8","turnStarted":{"turnId":"O"}}`
+	clearedMine   = `{"eventId":"9","conversationState":{},"historyRevision":{"cause":"AGENT_HOST_HISTORY_CHANGE_CAUSE_REWRITE","turnId":"T"}}`
+	clearedOther  = `{"eventId":"9","conversationState":{},"historyRevision":{"cause":"AGENT_HOST_HISTORY_CHANGE_CAUSE_REWRITE","turnId":"O"}}`
 	settledOther  = `{"eventId":"10","turnSettled":{"turnId":"O","outcome":"AGENT_HOST_TURN_OUTCOME_COMPLETED"}}`
 )
 
@@ -37,6 +40,9 @@ type fakeDaemon struct {
 	streams [][]string
 	refuse  http.HandlerFunc // SendAction の代わりの答え
 	noFlow  http.HandlerFunc // AttachSession の代わりの答え
+	waiting int              // ListQueuedTurns が答える、並んでいるターンの数
+	gone    bool             // 取り下げを頼まれても、もう始まっている
+	undone  []string         // 取り下げを頼まれたターン
 }
 
 func (f *fakeDaemon) serve(t *testing.T) Daemon {
@@ -73,6 +79,23 @@ func (f *fakeDaemon) serveOn(t *testing.T, listener net.Listener) {
 		f.sent = append(f.sent, body)
 		f.mu.Unlock()
 		reply(w, map[string]any{"turnId": "T"})
+	})
+	mux.HandleFunc(daemonService+"ListQueuedTurns", func(w http.ResponseWriter, _ *http.Request) {
+		reply(w, map[string]any{"turns": make([]struct{}, f.waiting)})
+	})
+	mux.HandleFunc(daemonService+"CancelQueuedTurn", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			TurnID string `json:"turnId"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		f.mu.Lock()
+		f.undone = append(f.undone, body.TurnID)
+		f.mu.Unlock()
+		if f.gone {
+			reply(w, struct{}{})
+			return
+		}
+		reply(w, map[string]any{"cancelled": true})
 	})
 	mux.HandleFunc(daemonService+"AttachSession", func(w http.ResponseWriter, r *http.Request) {
 		if f.noFlow != nil {
@@ -113,7 +136,7 @@ func (f *fakeDaemon) serveOn(t *testing.T, listener net.Listener) {
 	})
 }
 
-var quickWaits = CompactWaits{Interval: 5 * time.Millisecond, Grace: 300 * time.Millisecond, Most: 2 * time.Second}
+var quickWaits = RefreshWaits{Interval: 5 * time.Millisecond, Grace: 300 * time.Millisecond, Most: 2 * time.Second}
 
 func TestCompact(t *testing.T) {
 	for _, c := range []struct {
@@ -129,7 +152,7 @@ func TestCompact(t *testing.T) {
 		{"another turn's summary is not counted", [][]string{{startedOther, summaryCut, settledOther, startedMine, summaryDone, settledMine}}, ""},
 		{"only another turn's summary", [][]string{{startedOther, summaryDone, settledOther, startedMine, settledMine}}, "without a summary"},
 		{"the stream is cut in the middle", [][]string{{startedMine, summaryCut}, {settledMine}}, ErrShortened.Error()},
-		{"never starts", nil, "stopped without a summary"},
+		{"never starts", nil, "stopped without starting"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -157,8 +180,58 @@ func TestCompact(t *testing.T) {
 	}
 }
 
+func TestClear(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		streams [][]string
+		waiting int
+		gone    bool
+		want    string // 失敗の文にある語（空なら成功）
+		undone  bool   // 送った文を取り下げる
+	}{
+		{name: "cleared, without waiting for the end of the turn", streams: [][]string{{clearedMine, startedMine}}},
+		{name: "cleared after the running turn", streams: [][]string{{clearedOther, settledOther, clearedMine, startedMine}}},
+		{name: "the stream is cut before the proof", streams: [][]string{{startedMine}, {clearedMine}}},
+		{name: "another message waits", waiting: 1, want: ErrOthersMessage.Error()},
+		{name: "another turn starts first", streams: [][]string{{startedOther}}, want: ErrOthersMessage.Error(), undone: true},
+		{name: "another turn starts first, too late to withdraw", streams: [][]string{{startedOther, clearedMine}}, gone: true, undone: true},
+		{name: "the history is not replaced", streams: [][]string{{startedMine, clearedOther}}, want: "without clearing"},
+		{name: "ends without the proof", streams: [][]string{{startedMine, settledMine}}, want: "without clearing"},
+		{name: "never starts", want: "stopped without starting", undone: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			f := &fakeDaemon{status: sessionIdle, streams: c.streams, waiting: c.waiting, gone: c.gone}
+			err := f.serve(t).Clear(t.Context(), "C", "go on", quickWaits)
+			if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+				t.Fatalf("err = %v, want %q", err, c.want)
+			}
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			if (len(f.undone) > 0) != c.undone || c.undone && f.undone[0] != "T" {
+				t.Errorf("withdrawn = %v", f.undone)
+			}
+			if c.waiting > 0 {
+				if len(f.sent) != 0 {
+					t.Errorf("sent = %v", f.sent)
+				}
+				return
+			}
+			message := f.sent[0]["action"].(map[string]any)["userMessageAction"].(map[string]any)["userMessage"].(map[string]any)
+			if id, _ := message["messageId"].(string); len(id) != 36 || id[14] != '4' {
+				t.Errorf("message id = %q", id)
+			}
+			delete(message, "messageId")
+			raw, _ := json.Marshal(f.sent)
+			if want := `[{"action":{"userMessageAction":{"userMessage":{"text":"go on"}}},"baseHistory":{},"requestedModel":{"modelId":"grok-4.7","parameters":["kept as it is"]},"sessionId":"C","turnOptions":{"hostFiresTurnHooks":true}}]`; string(raw) != want {
+				t.Errorf("sent = %s", raw)
+			}
+		})
+	}
+}
+
 // 前のターンが動いている間は、始まらなくても失敗と見ない
-func TestCompactWaitsForTheRunningTurn(t *testing.T) {
+func TestRefreshWaitsForTheRunningTurn(t *testing.T) {
 	t.Parallel()
 	f := &fakeDaemon{status: "AGENT_HOST_SESSION_STATUS_RUNNING"}
 	ctx, cancel := context.WithTimeout(t.Context(), 3*quickWaits.Grace)
@@ -221,7 +294,7 @@ func TestDaemonSession(t *testing.T) {
 	}
 }
 
-func TestCompactVersion(t *testing.T) {
+func TestRefreshesOf(t *testing.T) {
 	home := t.TempDir()
 	if got := daemonVersion(home); got != "" {
 		t.Errorf("no file: %q", got)
@@ -239,8 +312,15 @@ func TestCompactVersion(t *testing.T) {
 		"3.36.4": true, "3.36.10": true, "3.37.0": true, "4.0.0": true,
 		"3.36.3": false, "3.35.9": false, "2.99.99": false, "": false, "3.36": false, "3.36.x": false,
 	} {
-		if got := canCompactVersion(version); got != want {
+		if got := versionSince(version, [3]int{3, 36, 4}); got != want {
 			t.Errorf("%q = %v", version, got)
+		}
+	}
+	for system, want := range map[string][]Refresh{
+		"windows": {RefreshClear, RefreshCompact}, "darwin": {RefreshCompact}, "linux": nil,
+	} {
+		if got := refreshesOf(system, "3.36.4"); !slices.Equal(got, want) {
+			t.Errorf("%s = %v", system, got)
 		}
 	}
 }

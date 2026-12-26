@@ -1,0 +1,317 @@
+package desktop
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"runtime"
+	"time"
+)
+
+// Refresh は、外から頼めるリフレッシュのやり方
+type Refresh string
+
+const (
+	RefreshClear   Refresh = "clear"
+	RefreshCompact Refresh = "compact"
+)
+
+// provenRefreshes は、やり方ごとの、実物で確かめた OS と、一番古いアプリの版（メジャー・マイナー・パッチ）
+var provenRefreshes = []struct {
+	how   Refresh
+	since [3]int
+	os    map[string]bool
+}{
+	{RefreshClear, [3]int{3, 36, 4}, map[string]bool{"windows": true}},
+	{RefreshCompact, [3]int{3, 36, 4}, map[string]bool{"windows": true, "darwin": true}},
+}
+
+// ErrNoRefresh は、外から頼めるやり方を 1 つも確かめていない OS か版のアプリである事
+var ErrNoRefresh = errors.New("this app is not known to take a request to clear or compact")
+
+// CanRefresh は、会話 session に外から頼めるやり方を返す（確かめた OS と版のアプリで、daemon が会話を答えるときだけ。無ければその理由）
+func (d Daemon) CanRefresh(ctx context.Context, home, session string) ([]Refresh, error) {
+	can := refreshesOf(runtime.GOOS, daemonVersion(home))
+	if len(can) == 0 {
+		return nil, ErrNoRefresh
+	}
+	if _, err := d.session(ctx, session); err != nil {
+		return nil, err
+	}
+	return can, nil
+}
+
+func refreshesOf(system, version string) []Refresh {
+	var can []Refresh
+	for _, r := range provenRefreshes {
+		if r.os[system] && versionSince(version, r.since) {
+			can = append(can, r.how)
+		}
+	}
+	return can
+}
+
+// RefreshWaits は、頼みが済むのを待つ間隔と上限
+type RefreshWaits struct {
+	Interval time.Duration // 会話の様子を見る間隔と、切れた流れにつなぎ直すまでの間
+	Grace    time.Duration // 頼みのターンが始まらないまま会話が止まっているか、会話を読めないままのとき、失敗と見るまでの間
+	Most     time.Duration // 頼みのターンが始まってから済むまでの上限（前のターンが動いている間は数えない）
+}
+
+// DefaultRefreshWaits は、RefreshWaits の既定
+var DefaultRefreshWaits = RefreshWaits{Interval: 2 * time.Second, Grace: 30 * time.Second, Most: 5 * time.Minute}
+
+// ErrShortened は、daemon が会話を要約できず、代わりに機械的に短く切り詰めた事（daemon はターンの成功として終える）
+var ErrShortened = errors.New("the conversation was cut short instead of summarized")
+
+// ErrOthersMessage は、クリアの前に動く文がほかにあり、一緒に消さないようにクリアをやめた事
+var ErrOthersMessage = errors.New("another message is ahead of the clear, and clearing would erase it")
+
+const (
+	turnCompleted  = "AGENT_HOST_TURN_OUTCOME_COMPLETED"
+	historyRewrite = "AGENT_HOST_HISTORY_CHANGE_CAUSE_REWRITE"
+)
+
+// askedTurn は、頼みのターンの様子
+type askedTurn interface {
+	// see は、出来事 e を様子に足し、頼みの結果が分かったら done を真にして返す
+	see(e daemonEvent) (done bool, result error)
+	// begun は、頼みのターンが始まったか
+	begun() bool
+}
+
+// compactTurn は、会話のコンパクトを頼んだターン id の様子
+type compactTurn struct {
+	id      string
+	started bool
+	summary *summaryCompleted
+}
+
+func (t *compactTurn) begun() bool { return t.started }
+
+// see は、ターンが終わったら結果を返す（ほかのターンの要約は数えない）
+func (t *compactTurn) see(e daemonEvent) (done bool, result error) {
+	switch {
+	case e.TurnStarted != nil:
+		t.started = e.TurnStarted.TurnID == t.id
+	case e.Update != nil && e.Update.SummaryCompleted != nil && t.started:
+		t.summary = e.Update.SummaryCompleted
+	case e.TurnSettled != nil && e.TurnSettled.TurnID == t.id:
+		switch {
+		case e.TurnSettled.Outcome != turnCompleted:
+			return true, fmt.Errorf("the turn ended with %s", e.TurnSettled.Outcome)
+		case t.summary == nil:
+			return true, errors.New("the turn ended without a summary")
+		case t.summary.Fallback:
+			return true, ErrShortened
+		case t.summary.Failed:
+			return true, errors.New("the summary failed")
+		}
+		return true, nil
+	}
+	return false, nil
+}
+
+// clearTurn は、会話のクリアのあとの文を送ったターン id の様子。withdraw は、まだ始まっていないそのターンを取り下げ、取り下げたかを返す
+type clearTurn struct {
+	id       string
+	started  bool
+	withdraw func() bool
+}
+
+func (t *clearTurn) begun() bool { return t.started }
+
+// see は、履歴がこのターンのために置き換わったら、空になったと見る（daemon は、ターンを始める直前に置き換える。ターンの終わりは待たない）。
+// 先にほかのターンが始まったら、そのやり取りが一緒に消えないように取り下げる
+func (t *clearTurn) see(e daemonEvent) (done bool, result error) {
+	switch {
+	case e.History != nil && e.History.Cause == historyRewrite && e.History.TurnID == t.id:
+		return true, nil
+	case e.History != nil && t.started:
+		return true, errors.New("the turn started without clearing the conversation")
+	case e.TurnStarted != nil && e.TurnStarted.TurnID == t.id:
+		t.started = true
+	case e.TurnStarted != nil && !t.started:
+		if t.withdraw() {
+			return true, ErrOthersMessage
+		}
+	case e.TurnSettled != nil && e.TurnSettled.TurnID == t.id:
+		return true, fmt.Errorf("the turn ended with %s without clearing the conversation", e.TurnSettled.Outcome)
+	}
+	return false, nil
+}
+
+// Compact は、会話 session のコンパクトを頼み、済むまで待つ（切り詰められたら ErrShortened）。
+// 会話が動いていれば、daemon がそのターンのあとで始める
+func (d Daemon) Compact(ctx context.Context, session string, waits RefreshWaits) error {
+	action := map[string]any{"action": map[string]any{"summarizeAction": struct{}{}}}
+	return d.ask(ctx, session, action, waits, func(id string) askedTurn { return &compactTurn{id: id} })
+}
+
+// Clear は、会話 session の履歴を空にし、同じ会話のまま文 text から始めるよう頼み、空になるまで待つ。
+// 会話が動いていれば、daemon がそのターンのあとで始める。ほかの文が先に動くなら、消さないようにやめる（ErrOthersMessage）
+func (d Daemon) Clear(ctx context.Context, session, text string, waits RefreshWaits) error {
+	waiting, err := d.queuedTurns(ctx, session, waits)
+	if err != nil {
+		return err
+	}
+	if waiting > 0 {
+		return ErrOthersMessage
+	}
+	action := map[string]any{
+		"action": map[string]any{"userMessageAction": map[string]any{
+			"userMessage": map[string]any{"text": text, "messageId": newMessageID()},
+		}},
+		// 空の履歴に置き換える。ほかの項目（baseHistoryKnownTurns など）を添えると、置き換えを黙って飛ばすことや、作業のファイルを戻すことがある
+		"baseHistory": struct{}{},
+	}
+	var turn *clearTurn
+	err = d.ask(ctx, session, action, waits, func(id string) askedTurn {
+		turn = &clearTurn{id: id, withdraw: func() bool { return d.cancelQueued(ctx, session, id, waits) }}
+		return turn
+	})
+	if err != nil && turn != nil && !turn.started {
+		turn.withdraw() // 失敗と伝えたあとで、遅れて空にしない
+	}
+	return err
+}
+
+// newMessageID は、送る文の新しい id（uuid の版 4。アプリの文の id と同じ形）
+func newMessageID() string {
+	var b [16]byte
+	_, _ = rand.Read(b[:])
+	b[6], b[8] = b[6]&0x0f|0x40, b[8]&0x3f|0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:])
+}
+
+// ask は、会話 session に action を送り、turn が見る頼みのターンの結果を待つ
+func (d Daemon) ask(ctx context.Context, session string, action map[string]any, waits RefreshWaits, turn func(id string) askedTurn) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	before, err := d.sessionSoon(ctx, session, waits)
+	if err != nil {
+		return err
+	}
+	action["sessionId"] = session
+	action["requestedModel"] = before.Model // 添えないと、会話の今のモデルを継がない
+	// アプリの送り方と同じ形。turnOptions を添えないと、会話が覚えている設定が消える。hostFiresTurnHooks が無いと、話しかけや stop などのフックが起きない
+	action["turnOptions"] = map[string]any{"hostFiresTurnHooks": true}
+	send, sent := context.WithTimeout(ctx, waits.Grace)
+	defer sent()
+	var reply struct {
+		TurnID string `json:"turnId"`
+	}
+	if err := d.call(send, "SendAction", action, &reply); err != nil {
+		return err
+	}
+	if reply.TurnID == "" {
+		return errors.New("SendAction: no turn id")
+	}
+	events, cuts := make(chan daemonEvent), make(chan error)
+	go d.followAgain(ctx, session, before.LastEventID, waits.Interval, events, cuts)
+	return d.waitAsked(ctx, session, turn(reply.TurnID), events, cuts, waits)
+}
+
+// followAgain は、会話の出来事を events に送り続ける。切れたら、その理由を cuts に送り、最後に受けた出来事のあとからつなぎ直す
+func (d Daemon) followAgain(ctx context.Context, session, after string, again time.Duration, events chan<- daemonEvent, cuts chan<- error) {
+	for ctx.Err() == nil {
+		err := d.follow(ctx, session, after, func(e daemonEvent) bool {
+			select {
+			case events <- e:
+			case <-ctx.Done():
+				return false
+			}
+			if e.ID != "" {
+				after = e.ID
+			}
+			return true
+		})
+		select {
+		case <-ctx.Done():
+			return
+		case cuts <- err:
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(again):
+		}
+	}
+}
+
+func (d Daemon) waitAsked(ctx context.Context, session string, turn askedTurn, events <-chan daemonEvent, cuts <-chan error, waits RefreshWaits) error {
+	most := time.NewTimer(waits.Most)
+	most.Stop()
+	defer most.Stop()
+	look := time.NewTimer(waits.Interval)
+	defer look.Stop()
+	looked := make(chan error, 1) // 会話が動いていれば nil
+	moved := time.Now()           // 会話が動いていたか、出来事が来た、最後の時刻
+	var cut error                 // 出来事の流れが最後に切れた理由
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-most.C:
+			return errors.Join(errors.New("the request did not end in time"), cut)
+		case e := <-events:
+			moved, cut = time.Now(), nil
+			was := turn.begun()
+			if done, result := turn.see(e); done {
+				return result
+			}
+			if turn.begun() && !was {
+				most.Reset(waits.Most)
+			}
+		case cut = <-cuts:
+			if Unsupported(cut) {
+				return cut
+			}
+		case <-look.C:
+			// 読むのが遅れても出来事を受け続けるように、別の goroutine で読む
+			go func() {
+				now, err := d.sessionSoon(ctx, session, waits)
+				if err == nil && now.Status == sessionIdle {
+					err = errors.New("the conversation is idle")
+				}
+				looked <- err
+			}()
+		case still := <-looked:
+			if still == nil {
+				moved = time.Now()
+			} else if time.Since(moved) >= waits.Grace {
+				return errors.Join(errors.New("the conversation stopped without starting the request"), still, cut)
+			}
+			look.Reset(waits.Interval)
+		}
+	}
+}
+
+// sessionSoon は、会話 session の様子を読む（1 度の遅れで失敗と見ないように、waits.Grace より早くあきらめる）
+func (d Daemon) sessionSoon(ctx context.Context, session string, waits RefreshWaits) (daemonSession, error) {
+	ctx, cancel := context.WithTimeout(ctx, waits.Grace/3)
+	defer cancel()
+	return d.session(ctx, session)
+}
+
+// queuedTurns は、会話 session で、まだ始まらずに並んでいるターンの数
+func (d Daemon) queuedTurns(ctx context.Context, session string, waits RefreshWaits) (int, error) {
+	ctx, cancel := context.WithTimeout(ctx, waits.Grace/3)
+	defer cancel()
+	var list struct {
+		Turns []struct{} `json:"turns"`
+	}
+	err := d.call(ctx, "ListQueuedTurns", map[string]string{"sessionId": session}, &list)
+	return len(list.Turns), err
+}
+
+// cancelQueued は、会話 session の、まだ始まっていないターン turn を取り下げ、取り下げたかを返す（ctx が切れたあとでも頼む）
+func (d Daemon) cancelQueued(ctx context.Context, session, turn string, waits RefreshWaits) bool {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), waits.Grace/3)
+	defer cancel()
+	var reply struct {
+		Cancelled bool `json:"cancelled"`
+	}
+	err := d.call(ctx, "CancelQueuedTurn", map[string]string{"sessionId": session, "turnId": turn}, &reply)
+	return err == nil && reply.Cancelled
+}
