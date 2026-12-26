@@ -107,6 +107,13 @@ export const watchShown = (shown: (sessionID: string) => void) => {
   }
 }
 
+// tellShown は、出しているか実行中の会話を、その会話のフォルダのサーバーのプラグインに知らせる。フォルダを渡さない RPC は、opencode がホームのフォルダの
+// プラグインに届ける（使う matomezu が違うか、プラグインが無いことがある）
+export const tellShown = async ({ client }: Pick<Api, "client">, sessionID: string) => {
+  const { location } = await client.session.get({ sessionID })
+  await client.rpc.call({ rpcID: RPC_ID, method: SHOWN_METHOD, location, input: { sessionID } })
+}
+
 // clearShown は、表示中で止まっている会話だけを引き受ける。非同期の操作の間に利用者が移ったら追いかけない。
 export const clearShown = async (api: Api, running: Set<string>, data: ClearData) => {
   const { sessionID, request } = data
@@ -118,14 +125,16 @@ export const clearShown = async (api: Api, running: Set<string>, data: ClearData
   }
   const ready = () => showing(sessionID) && !running.has(sessionID)
   if (!ready()) return
-  const call = (method: string) => rpc.call({ rpcID: RPC_ID, method, input: data })
+  const { location, model, agent } = await session.get({ sessionID })
+  if (!ready()) return
+  // 頼みの控えを持つのは、会話のフォルダのプラグイン
+  const call = (method: string) => rpc.call({ rpcID: RPC_ID, method, location, input: data })
   const {
     output: { text },
   } = (await call(CLAIM_METHOD)) as { output: { text: string } }
   if (!text) return
   let next: string | undefined
   try {
-    const { location, model, agent } = await session.get({ sessionID })
     if (!ready()) throw new Error("session changed")
     next = (await session.create({ location, model, agent })).id
     if (!ready()) throw new Error("session changed")
@@ -172,7 +181,7 @@ export default {
       left: (d, directory) => send(LEFT_METHOD, d, directory),
       arrived: (d, directory) => send(ARRIVED_METHOD, d, directory),
     })
-    const shown = watchShown(sessionID => send(SHOWN_METHOD, { sessionID }))
+    const shown = watchShown(sessionID => void tellShown(api, sessionID).catch(() => {}))
     const timer = setInterval(() => {
       const route = api.ui.router.current()
       seen(route)
