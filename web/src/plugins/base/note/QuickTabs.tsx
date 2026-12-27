@@ -13,11 +13,13 @@ import { useLandmarkRef } from "../landmark/landmarks"
 import { EmojiText } from "../text/EmojiText"
 import { NOTE_DIRECT_TAB_LANDMARK, NOTE_HAND_BY_ADMIN_LANDMARK } from "../usage-tour/press-landmarks"
 import { refusalToast } from "../utils/refusal"
-import { isRecordOn, NOTE_TABS, type NoteOn, type NoteTab, quickLabelOver, type quickNoteOf } from "."
 import { noteTextOver } from "./length"
 import form from "./NoteForm.module.css"
 import styles from "./NoteStand.module.css"
+import { isRecordOn, type NoteOn } from "./note-on"
+import { NOTE_TABS, type NoteTab } from "./note-stand"
 import { NO_QUICK_ACTIONS, type QuickActions, type QuickPerform } from "./quick-actions"
+import { quickLabelOver, type quickNoteOf } from "./send"
 
 const NO_READS: readonly string[] = []
 

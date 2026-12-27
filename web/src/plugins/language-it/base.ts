@@ -369,7 +369,7 @@ export const IT_BASE = {
   "@matomezu/base:Right only": "Destra",
   "@matomezu/base:Down only": "Basso",
   "@matomezu/base:All ways": "Tutti",
-  "@matomezu/base:The shapes do not fit on the paper": "Le forme non stanno sulla carta",
+  "@matomezu/base:The shapes do not fit on the paper": "Le forme non entrano nella carta",
   "@matomezu/base:Page list": "Elenco pagine",
   "@matomezu/base:Lock book": "Blocca libro",
   "@matomezu/base:Unlock book": "Sblocca libro",
