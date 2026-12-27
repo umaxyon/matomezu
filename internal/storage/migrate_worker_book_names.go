@@ -9,6 +9,7 @@ import (
 )
 
 const (
+	// ワーカーブックを置くバックヤードの、renameWorkerBooksYard より前の形での id
 	ticketsHistory = "@matomezu/base:tickets-history"
 	workroomKind   = "@matomezu/base:workroom"
 )

@@ -74,6 +74,7 @@ func TestWorkroomNotesAreAdded(t *testing.T) {
 	if title, which, _ := note(b2[0]); title != "運用ノート" || which != "operations" {
 		t.Errorf("b2[0]: %s %s", title, which)
 	}
+	yard = "library-backyard-" + workerBooksYard // 最後の形まで開いたので、今の id
 	var yardBody string
 	if err := db.QueryRow(`SELECT body FROM folders WHERE id = ?`, yard).Scan(&yardBody); err != nil {
 		t.Fatal(err)
