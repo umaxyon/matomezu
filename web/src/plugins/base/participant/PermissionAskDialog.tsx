@@ -12,6 +12,8 @@ import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { EmojiText } from "../text/EmojiText"
 import { TextField } from "../text/TextField"
+import { useInPane } from "../window-io/hooks"
+import { UsualBrowserOnly } from "../window-io/UsualBrowserOnly"
 import { useAnswerPermission, useParticipants, useReadPermissionCall, useWorkrooms } from "./hooks"
 import styles from "./PermissionAskDialog.module.css"
 import { PermissionCallView } from "./PermissionCallView"
@@ -66,6 +68,7 @@ function Asked({
   const t = useMessages(kit)
   const read = useReadPermissionCall()
   const answer = useAnswerPermission()
+  const inPane = useInPane()
   const [participant] = useState(ask?.participant)
   const who = useParticipants().find(p => p.id === participant)
   const room = useWorkrooms().find(r => r.id === who?.workroom)
@@ -113,20 +116,23 @@ function Asked({
       </p>
       {call === undefined ? null : <PermissionCallView call={call} />}
       {problem === "read" ? <p className={styles.warn}>{t("The question could not be read")}</p> : null}
-      <TextField
-        className={styles.reason}
-        value={reason}
-        aria-label={t("Reason to decline")}
-        placeholder={t("Reason to decline (optional, told to the AI)")}
-        onChange={e => setReason(e.target.value)}
-      />
+      {inPane ? null : (
+        <TextField
+          className={styles.reason}
+          value={reason}
+          aria-label={t("Reason to decline")}
+          placeholder={t("Reason to decline (optional, told to the AI)")}
+          onChange={e => setReason(e.target.value)}
+        />
+      )}
+      <UsualBrowserOnly />
       {problem === "answer" ? <p className={styles.warn}>{t("The answer could not be sent")}</p> : null}
       <div className={styles.buttons}>
         <span className={styles.others}>{others > 0 ? t("{count} other questions", { count: others }) : null}</span>
-        <ActionButton disabled={!ready} onClick={() => decide("deny")}>
+        <ActionButton disabled={!ready || inPane} onClick={() => decide("deny")}>
           {t("Decline")}
         </ActionButton>
-        <ActionButton disabled={!ready} onClick={() => decide("allow")}>
+        <ActionButton disabled={!ready || inPane} onClick={() => decide("allow")}>
           {t("Allow this once")}
         </ActionButton>
       </div>

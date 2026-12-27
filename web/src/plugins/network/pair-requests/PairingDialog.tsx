@@ -16,9 +16,11 @@ import {
   NO_PAIRING,
   NOT_TOLD,
   TextField,
+  UsualBrowserOnly,
   useAskHosts,
   useHostPeers,
   useHostStatus,
+  useInPane,
 } from "../../base/ui"
 import { CONTROL_CENTER_SCREEN, PICKED_STATE } from "../control-center-ids"
 import { kit } from "../kit"
@@ -57,6 +59,7 @@ function Choose({ onCancel }: { onCancel: () => void }) {
   const [manual, setManual] = useState("")
   const [typing, setTyping] = useState(wsl)
   const [failed, setFailed] = useState(false)
+  const inPane = useInPane()
   const formId = useId()
   useEffect(() => {
     void ask({ kind: "discover" }).catch(() => {})
@@ -64,7 +67,7 @@ function Choose({ onCancel }: { onCancel: () => void }) {
   const addr = typing ? manual.trim() : found.find(f => f.hostId === chosen)?.addr
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (!addr) return
+    if (!addr || inPane) return
     setFailed(false)
     void ask({ kind: "pair", addr, manual: typing }).catch(() => setFailed(true))
   }
@@ -101,9 +104,10 @@ function Choose({ onCancel }: { onCancel: () => void }) {
         />
       </details>
       {failed ? <p className={styles.failed}>{t("Could not ask the server")}</p> : null}
+      <UsualBrowserOnly />
       <div className={styles.buttons}>
         <ActionButton onClick={onCancel}>{t("Cancel pairing")}</ActionButton>
-        <ActionButton primary form={formId} disabled={!addr}>
+        <ActionButton primary form={formId} disabled={!addr || inPane}>
           {t("Pair")}
         </ActionButton>
       </div>

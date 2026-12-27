@@ -137,6 +137,7 @@
 //	GET  /api/draw/{shot}・/api/draw/{shot}/hold、POST /api/draw/{shot}/drawn は裏窓が使う（draw.go）
 //	GET  /cookie?code=…  コードを 1 度だけ受け付け、鍵を cookie（HttpOnly）に置いて / へ戻す
 //	POST /api/open     （合言葉つき）cookie のコード付きでブラウザを開く。コードは返さない（matomezu open）
+//	POST /api/pane/open 同じ事を、内蔵ブラウザの窓から頼む（pane.go）
 //
 // 画面 cookie の無いブラウザ（LAN のほかのマシンなど）には、cookie を持つ画面が出す画面コードを打たせて渡す（screen_cookie.go）:
 //
@@ -249,6 +250,7 @@ func Handler(o Options) http.Handler {
 	mux.Handle("GET /pane", o.fromSameOSUser(o.enterPane))
 	mux.Handle("POST /api/pane/key", o.paneOnly(o.paneKeyAPI))
 	mux.Handle("POST /api/pane/listen", o.paneOnly(o.paneListenAPI))
+	mux.Handle("POST /api/pane/open", o.paneOnly(o.openAPI))
 	mux.Handle("GET /api/draw/{shot}", o.drawOnly(o.drawSpecAPI))
 	mux.Handle("GET /api/draw/{shot}/hold", o.drawOnly(o.drawHold))
 	mux.Handle("POST /api/draw/{shot}/drawn", o.drawOnly(o.drawDone))

@@ -1315,6 +1315,10 @@ export const PT_BR_BASE = {
   "@matomezu/base:Copy": "Copiar",
   "@matomezu/base:Copied": "Copiado",
   "@matomezu/base:Could not copy": "Não foi possível copiar",
+  "@matomezu/base:This is done in your usual browser": "Isto é feito no seu navegador habitual",
+  "@matomezu/base:Open in your usual browser": "Abrir no navegador habitual",
+  "@matomezu/base:Could not open it. Run “{command}” in a terminal":
+    "Não foi possível abrir. Execute “{command}” em um terminal",
   "@matomezu/base:Wait nudge": "Lembrete de espera",
   "@matomezu/base:Send a wait nudge": "Enviar um lembrete de espera",
   "@matomezu/base:Mark a wait nudge answered": "Marcar um lembrete de espera como respondido",

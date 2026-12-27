@@ -1319,6 +1319,10 @@ export const IT_BASE = {
   "@matomezu/base:Copy": "Copia",
   "@matomezu/base:Copied": "Copiato",
   "@matomezu/base:Could not copy": "Impossibile copiare",
+  "@matomezu/base:This is done in your usual browser": "Questa operazione si fa nel browser abituale",
+  "@matomezu/base:Open in your usual browser": "Apri nel browser abituale",
+  "@matomezu/base:Could not open it. Run “{command}” in a terminal":
+    "Impossibile aprire. Esegui “{command}” in un terminale",
   "@matomezu/base:Wait nudge": "Sollecito",
   "@matomezu/base:Send a wait nudge": "Invia un sollecito",
   "@matomezu/base:Mark a wait nudge answered": "Segna sollecito come risposto",

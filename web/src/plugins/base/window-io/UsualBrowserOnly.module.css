@@ -1,0 +1,13 @@
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 8px 0;
+  color: var(--skin-text-muted);
+  font-size: 12px;
+}
+.failed {
+  flex-basis: 100%;
+  color: var(--skin-danger);
+}

@@ -143,6 +143,8 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
     list(): Promise<readonly BrowserListed[]>
     revoke(id: string): Promise<boolean>
   }
+  // 内蔵ブラウザの窓だけが渡す、常駐にふだんのブラウザで matomezu を開いてもらう口。無ければ、内蔵ブラウザの窓でない（頼むと投げる。E470）
+  paneHost?: { openUsualBrowser(): Promise<void> }
   // 画面 cookie の無いブラウザが、画面コードを打って画面 cookie を受ける口（HTTPS で開いた、開き方の案内の窓だけが渡す）。受けたら true
   redeemCode?: (code: string) => Promise<boolean>
   // 承認待ちの AI 間メッセージの承認・キャンセルをホストに頼む口。無ければ、頼むと投げる（E414）

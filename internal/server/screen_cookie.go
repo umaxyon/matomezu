@@ -637,7 +637,7 @@ func (o Options) openScreen() error {
 	return nil
 }
 
-// openAPI は POST /api/open（合言葉つき）。cookie のコード付きでブラウザを開く（コードは返さない）
+// openAPI は POST /api/open（合言葉つき）と、内蔵ブラウザの窓からの POST /api/pane/open（タブの鍵が無効になった窓からも頼める）。cookie のコード付きでブラウザを開く（コードは返さない）
 func (o Options) openAPI(w http.ResponseWriter, _ *http.Request) {
 	if o.Open == nil {
 		writeJSON(w, map[string]any{"ok": false, "reason": "no-browser"})

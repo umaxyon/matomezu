@@ -20,7 +20,8 @@ import { UserSettings } from "../settings/UserSettings"
 import { useScreenRegionRef } from "../stand/anchor-context"
 import { joinRefs } from "../utils/join-refs"
 import { shownTime } from "../utils/shown-time"
-import { useCopied, useMatomezuCommand } from "../window-io/hooks"
+import { useCopied, useInPane, useMatomezuCommand } from "../window-io/hooks"
+import { UsualBrowserOnly } from "../window-io/UsualBrowserOnly"
 import {
   NO_LATEST,
   NO_UPDATE_RUN,
@@ -131,6 +132,7 @@ function UpdateRow({ run, newer }: { run: UpdateCheck["run"]; newer: boolean }) 
   const { label: copyLabel, copy } = useCopied()
   const command = `${useMatomezuCommand()} update`
   const start = useRunUpdate()
+  const inPane = useInPane()
   const readLog = useUpdateLog()
   const [confirming, setConfirming] = useState(false)
   const [refused, setRefused] = useState(false) // 常駐に頼めなかった
@@ -156,7 +158,7 @@ function UpdateRow({ run, newer }: { run: UpdateCheck["run"]; newer: boolean }) 
       <div className={styles.update}>
         {run !== NO_UPDATE_RUN && (
           <span className={styles.command}>
-            <ActionButton primary disabled={run === "running"} onClick={() => setConfirming(true)}>
+            <ActionButton primary disabled={run === "running" || inPane} onClick={() => setConfirming(true)}>
               {run === "running" ? t("Updating…") : t("Update")}
             </ActionButton>
             {failed && (
@@ -167,6 +169,7 @@ function UpdateRow({ run, newer }: { run: UpdateCheck["run"]; newer: boolean }) 
             {run === "failed" && <ActionButton onClick={onLog}>{t("Show the log")}</ActionButton>}
           </span>
         )}
+        {run !== NO_UPDATE_RUN && <UsualBrowserOnly />}
         {run === "failed" && log.state === "failed" && <span>{t("Could not read the log")}</span>}
         {run === "failed" && log.state === "shown" && (
           <pre ref={logRef} className={styles.log}>

@@ -107,6 +107,7 @@ const store = createMatomezu({
     list: () => client.browsersInUse(),
     revoke: id => client.revokeBrowser(id),
   },
+  ...(browserNet.pane ? { paneHost: { openUsualBrowser: () => client.openUsualBrowser() } } : {}),
   messageHost: { answer: (id, answer) => client.answerMessage(id, answer) },
   permissionHost: {
     call: id => client.permissionCall(id),

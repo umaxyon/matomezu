@@ -31,6 +31,16 @@ export function usePreloadFont(): (family: string) => void {
   return instance.preloadFont
 }
 
+// 内蔵ブラウザの窓か（重い操作は行えないので、押せない見た目にして UsualBrowserOnly を添える）
+export function useInPane(): boolean {
+  return useInstance().inPane()
+}
+
+// ふだんのブラウザで matomezu を開く関数。開けなければ投げる
+export function useOpenUsualBrowser(): () => Promise<void> {
+  return useInstance().openUsualBrowser
+}
+
 // 写した結果を見せる間（ミリ秒）
 const COPIED_MS = 1500
 

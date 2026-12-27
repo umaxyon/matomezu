@@ -1332,6 +1332,10 @@ export const FR_BASE = {
   "@matomezu/base:Copy": "Copier",
   "@matomezu/base:Copied": "Copié",
   "@matomezu/base:Could not copy": "Impossible de copier",
+  "@matomezu/base:This is done in your usual browser": "Cette opération se fait dans votre navigateur habituel",
+  "@matomezu/base:Open in your usual browser": "Ouvrir dans le navigateur habituel",
+  "@matomezu/base:Could not open it. Run “{command}” in a terminal":
+    "Ouverture impossible. Exécutez « {command} » dans un terminal",
   "@matomezu/base:Wait nudge": "Relance d'attente",
   "@matomezu/base:Send a wait nudge": "Envoyer une relance d'attente",
   "@matomezu/base:Mark a wait nudge answered": "Marquer une relance d'attente comme répondue",

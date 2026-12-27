@@ -1296,6 +1296,10 @@ export const VI_BASE = {
   "@matomezu/base:Copy": "Sao chép",
   "@matomezu/base:Copied": "Đã sao chép",
   "@matomezu/base:Could not copy": "Không thể sao chép",
+  "@matomezu/base:This is done in your usual browser": "Thao tác này được thực hiện trong trình duyệt thường dùng",
+  "@matomezu/base:Open in your usual browser": "Mở trong trình duyệt thường dùng",
+  "@matomezu/base:Could not open it. Run “{command}” in a terminal":
+    "Không mở được. Hãy chạy “{command}” trong terminal",
   "@matomezu/base:Wait nudge": "Nhắc chờ",
   "@matomezu/base:Send a wait nudge": "Gửi lời nhắc chờ",
   "@matomezu/base:Mark a wait nudge answered": "Đánh dấu lời nhắc chờ đã trả lời",

@@ -1,7 +1,9 @@
 // 内蔵ブラウザの窓のタブの鍵と、利用者が押した時の番号（host-client/pane.ts）と、それを添えて送る列（send-queue.ts）
 import { expect, test } from "bun:test"
+import type { Net } from "../../web/src/host-client/net"
 import { enterPane, PANE_INPUT_HEADER, type PaneTab, type PaneWindow } from "../../web/src/host-client/pane"
 import { createSendQueue } from "../../web/src/host-client/send-queue"
+import { serverRequests } from "../../web/src/host-client/server-requests"
 
 const KEY = "Matomezu-Pane-Key"
 
@@ -132,4 +134,23 @@ test("アクションは、遅れて送り直しても、押した時の番号�
   input = ""
   expect(await queue.add([{ action: "b", args: {} }] as never, false)).toMatchObject({ ok: false })
   expect(toasts).toHaveLength(1)
+})
+
+test("ふだんのブラウザで開くのを常駐に頼み、断られるか、開けないか、つながらなければ投げる", async () => {
+  const asked: string[] = []
+  const answers = [
+    Response.json({ ok: true }),
+    Response.json({ ok: false, reason: "no-browser" }),
+    new Response("no", { status: 403 }),
+  ]
+  const net = {
+    fetch: async (path: string) => {
+      asked.push(path)
+      return answers.shift() ?? Promise.reject(new Error("offline"))
+    },
+  } as unknown as Net
+  const { openUsualBrowser } = serverRequests(net, {} as never)
+  await openUsualBrowser()
+  for (let i = 0; i < 3; i++) await expect(openUsualBrowser()).rejects.toMatchObject({ code: "E471" })
+  expect(asked).toEqual(Array(4).fill("api/pane/open"))
 })

@@ -438,10 +438,12 @@ export {
 export {
   CopyButton,
   safeFileName,
+  UsualBrowserOnly,
   useCopied,
   useCopyText,
   useDownloadText,
   useFontsCss,
+  useInPane,
   useMatomezuCommand,
   useOpenInNewTab,
   useWindowTitle,

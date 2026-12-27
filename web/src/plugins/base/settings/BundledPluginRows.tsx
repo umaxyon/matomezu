@@ -8,6 +8,8 @@ import { useActions } from "../../../ui/view-hooks"
 import { rowClass } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { HelpButton } from "../utils/HelpButton"
+import { useInPane } from "../window-io/hooks"
+import { UsualBrowserOnly } from "../window-io/UsualBrowserOnly"
 import styles from "./EnabledPluginsSetting.module.css"
 import { useInstallPlugin } from "./hooks"
 
@@ -41,6 +43,7 @@ export function BundledPluginRows({
 }) {
   const t = useMessages(kit)
   const { busy, stage } = useStageBundled(onStaged)
+  const inPane = useInPane()
   const absent = bundled.filter(b => b.state === "absent")
   if (absent.length === 0) return null
   return (
@@ -68,7 +71,12 @@ export function BundledPluginRows({
               ) : null}
             </span>
           </div>
-          <button type="button" className={styles.open} disabled={busy !== null} onClick={() => void stage(b.id)}>
+          <button
+            type="button"
+            className={styles.open}
+            disabled={busy !== null || inPane}
+            onClick={() => void stage(b.id)}
+          >
             {t("Install a bundled plugin…")}
           </button>
         </div>
@@ -87,13 +95,20 @@ export function BundledNewerLine({
 }) {
   const t = useMessages(kit)
   const { busy, stage } = useStageBundled(onStaged)
+  const inPane = useInPane()
   if (bundled?.state !== "newer") return null
   return (
     <span className={styles.bundledNewer}>
       <span>{t("A new version v{version} is bundled with matomezu", { version: bundled.version })}</span>
-      <button type="button" className={styles.open} disabled={busy !== null} onClick={() => void stage(bundled.id)}>
+      <button
+        type="button"
+        className={styles.open}
+        disabled={busy !== null || inPane}
+        onClick={() => void stage(bundled.id)}
+      >
         {t("Update a bundled plugin…")}
       </button>
+      <UsualBrowserOnly />
     </span>
   )
 }

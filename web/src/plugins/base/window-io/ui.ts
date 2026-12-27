@@ -7,7 +7,9 @@ export {
   useCopyText,
   useDownloadText,
   useFontsCss,
+  useInPane,
   useMatomezuCommand,
   useOpenInNewTab,
   useWindowTitle,
 } from "./hooks"
+export { UsualBrowserOnly } from "./UsualBrowserOnly"

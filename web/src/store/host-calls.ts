@@ -61,6 +61,8 @@ export function hostCallsOf(
     browsersInUse: async () => await need(options.browsersHost, "E421").list(),
     revokeBrowser: async id => await need(options.browsersHost, "E421").revoke(id),
     redeemCode: async code => (options.redeemCode ? await options.redeemCode(code) : false),
+    inPane: () => options.paneHost !== undefined,
+    openUsualBrowser: async () => await need(options.paneHost, "E470").openUsualBrowser(),
     canRedeemCode: () => options.redeemCode !== undefined,
     checkUpdate: async () => await need(options.updateHost, "E409").check(),
     runUpdate: async () => await need(options.updateHost, "E409").run(),

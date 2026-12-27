@@ -1350,6 +1350,10 @@ export const KO_BASE = {
   "@matomezu/base:Copy": "복사",
   "@matomezu/base:Copied": "복사됨",
   "@matomezu/base:Could not copy": "복사하지 못했습니다",
+  "@matomezu/base:This is done in your usual browser": "이 작업은 평소 쓰는 브라우저에서 합니다",
+  "@matomezu/base:Open in your usual browser": "평소 쓰는 브라우저에서 열기",
+  "@matomezu/base:Could not open it. Run “{command}” in a terminal":
+    "열지 못했습니다. 터미널에서 {command}을(를) 실행하세요",
   "@matomezu/base:Wait nudge": "대기 알림",
   "@matomezu/base:Send a wait nudge": "대기 알림 보내기",
   "@matomezu/base:Mark a wait nudge answered": "대기 알림을 답변함으로 표시",

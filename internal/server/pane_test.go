@@ -208,3 +208,22 @@ func TestOnlyADocumentOpenedWithAMarkTakesAGrant(t *testing.T) {
 		t.Errorf("a call without the token = %d", code)
 	}
 }
+
+// 重い操作を行えない窓と、鍵が無効になった窓から、ふだんのブラウザで開ける。コードは窓に返さない
+func TestAPaneOpensTheUsualBrowser(t *testing.T) {
+	t.Parallel()
+	var opened []string
+	p := newPaneTab(t, Options{URL: "http://screen/", Open: func(url string) error {
+		opened = append(opened, url)
+		return nil
+	}}, "a")
+	for range 2 {
+		if code, got := p.send("POST", "/api/pane/open", `{}`, "", ""); code != 200 || strings.TrimSpace(got) != `{"ok":true}` {
+			t.Fatalf("opening the usual browser = %d %s", code, got)
+		}
+		p.tell(aiwire.PaneCall{Step: aiwire.PaneToolStart, Call: "script", Touches: true})
+	}
+	if len(opened) != 2 || !strings.HasPrefix(opened[0], "http://screen/cookie?code=") {
+		t.Errorf("opened %v", opened)
+	}
+}

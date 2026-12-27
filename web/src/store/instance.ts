@@ -271,6 +271,10 @@ export interface HostCalls {
   revokeBrowser(id: string): Promise<boolean>
   // 画面コードを打って画面 cookie を受ける（受けたら true）。開き方の案内が使う。受ける口が無ければ（HTTPS で開いた窓でなければ）false
   redeemCode(code: string): Promise<boolean>
+  // 内蔵ブラウザの窓か（重い操作は行えない）
+  inPane(): boolean
+  // ふだんのブラウザで matomezu を開くのをホストに頼む。base のフックを通して使う。内蔵ブラウザの窓でないか、開けなければ投げる
+  openUsualBrowser(): Promise<void>
   // 画面コードを打てる窓か（HTTPS で開いた、開き方の案内の窓）
   canRedeemCode(): boolean
   // 新しい版を今確かめるのをホストに頼む（結果はホストの知らせで入る）。base のフックを通して使う。ホストが無いか、頼めなければ投げる
