@@ -29,6 +29,14 @@ export const ProjectIcon = () => (
   </LineIcon>
 )
 
+// 会話に付ける名前（タグ）
+export const SessionNameIcon = () => (
+  <LineIcon size={16} stroke={1.7}>
+    <path d="M3 4.5A1.5 1.5 0 0 1 4.5 3H12l9 9-9 9-9-9Z" />
+    <circle cx="7.7" cy="7.7" r="1.3" />
+  </LineIcon>
+)
+
 // 退室（ドアから外へ出る矢印）
 export const LeaveIcon = () => (
   <LineIcon size={16} stroke={1.7}>

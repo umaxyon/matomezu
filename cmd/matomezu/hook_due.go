@@ -12,16 +12,21 @@ import (
 
 // workTitle は、ターンの終わりのフック: 常駐に作業名を訊き、ADE のワークスペースの表示名に書く（何も出さない。常駐が立っていない・名前が無ければ何もしない）
 func workTitle(hook hookInput, api hookAPI) {
-	if api == nil || hook.SessionID == "" || hook.Rename == nil {
+	if api == nil || hook.SessionID == "" || (hook.Rename == nil && hook.RenameSession == nil) {
 		return
 	}
 	body, _ := json.Marshal(aiwire.SessionRequest{SessionID: hook.SessionID})
 	out, err := api(body)
 	var reply aiwire.WorkTitle
-	if err != nil || json.Unmarshal(out, &reply) != nil || reply.WorkTitle == "" {
+	if err != nil || json.Unmarshal(out, &reply) != nil {
 		return
 	}
-	hook.Rename(hook.Cwd, reply.WorkTitle)
+	if hook.Rename != nil && reply.WorkTitle != "" {
+		hook.Rename(hook.Cwd, reply.WorkTitle)
+	}
+	if hook.RenameSession != nil && hook.AgentID == "" && reply.SessionTitle != nil && *reply.SessionTitle != "" {
+		hook.RenameSession(hook.SessionID, *reply.SessionTitle)
+	}
 }
 
 // reloadDue は、セッション session の会話の AI ごとの部品が今自分で読み直すかを常駐に訊き、読み直すなら reload を 1 行出す（ほか・届かなければ何も出さない）

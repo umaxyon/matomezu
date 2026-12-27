@@ -42,6 +42,7 @@ func fakeAppServer(t *testing.T, socket string, loaded func() []string, started 
 		}
 		defer c.CloseNow()
 		ctx := r.Context()
+		var name any = "previous"
 		for {
 			_, b, err := c.Read(ctx)
 			if err != nil {
@@ -60,6 +61,11 @@ func fakeAppServer(t *testing.T, socket string, loaded func() []string, started 
 			switch req.Method {
 			case "thread/loaded/list":
 				result = map[string]any{"data": loaded()}
+			case "thread/read":
+				result = map[string]any{"thread": map[string]any{"id": req.Params["threadId"], "name": name}}
+			case "thread/name/set":
+				name = req.Params["name"]
+				started <- req.Params
 			case "turn/start":
 				started <- req.Params
 				result = map[string]any{"turn": map[string]any{"id": "t1"}}
@@ -133,5 +139,25 @@ func TestLoaded(t *testing.T) {
 	}
 	if _, err := Loaded(context.Background(), socket+"-none", "1"); err == nil {
 		t.Fatal("no socket: no error")
+	}
+}
+
+func TestRenameThread(t *testing.T) {
+	socket := filepath.Join(socketDir(t), "titles.sock")
+	changes := make(chan map[string]any, 3)
+	fakeAppServer(t, socket, func() []string { return []string{"trial"} }, changes)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if err := RenameThread(ctx, socket, "trial", "1", ""); err == nil {
+		t.Fatal("empty title")
+	}
+	if err := RenameThread(ctx, socket, "trial", "1", "previous"); err != nil || len(changes) != 0 {
+		t.Fatal(err)
+	}
+	if err := RenameThread(ctx, socket, "trial", "1", "room"); err != nil || len(changes) != 1 {
+		t.Fatal(err)
+	}
+	if change := <-changes; change["threadId"] != "trial" || change["name"] != "room" {
+		t.Fatal(change)
 	}
 }

@@ -292,7 +292,7 @@ func TestTheUserLanguageReachesTheBackWindowAndTheEngine(t *testing.T) {
 	if got := h.userJoinedText(aiwire.Welcome{Workroom: "ひよこ"}); got != "matomezu に参加しました。ワークルーム名: ひよこ" {
 		t.Fatalf("joined = %q", got)
 	}
-	if got, ok, err := h.engine.LeftTitle(nil, h.UserLang(), "ひよこ"); err != nil || !ok || got != "ひよこ（外れた）" {
+	if got, ok, err := h.engine.LeftTitle(nil, h.UserLang(), "ひよこ", nil); err != nil || !ok || got != "ひよこ（外れた）" {
 		t.Fatalf("left title = %q %v %v", got, ok, err)
 	}
 	closeWindow()

@@ -18,7 +18,7 @@ import type { TransferArgs } from "./screen"
 import { COMMON, PROJECT, type Settings } from "./settings"
 import styles from "./TransferDialog.module.css"
 import { ATTACHMENT, type Candidate, combined, DISTRIBUTED, exported, IMPORT, inspect, snapshot } from "./transfer"
-import { useWorkflow } from "./Workflow"
+import { useWorkflow } from "./use-workflow"
 
 type Selection = {
   file: ReturnType<typeof DISTRIBUTED.value.parse>

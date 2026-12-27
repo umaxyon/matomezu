@@ -154,6 +154,13 @@ export const ADMIN_SET_DIALOG = kit.defineDialogWith<{ workroom: string }>()({
   content: a => ({ kind: WORKROOM_SUBJECT, id: a.workroom }),
 })
 
+// ワークルームごとに会話名の上書きを選ぶ
+export const SESSION_NAME_DIALOG = kit.defineDialogWith<{ workroom: string }>()({
+  id: "session-name",
+  title: "Session name",
+  content: a => ({ kind: WORKROOM_SUBJECT, id: a.workroom }),
+})
+
 // 参加者リストの鳥を押したときの、鳥の配色を変えるダイアログ。押した鳥のワークルームの id を受け取る
 export const WORKROOM_PALETTE_DIALOG = kit.defineDialogWith<{ workroom: string }>()({
   id: "workroom-palette",
