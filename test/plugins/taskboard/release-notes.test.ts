@@ -168,7 +168,7 @@ test("リリースノートを書けるのは利用者と管理者の AI だけ�
 })
 
 test("管理者が決まっていないとき、ワークルームの無い者はリリースノートを書けない（利用者は書ける）", () => {
-  // PAIRED_HOST はワークルームが無いので、旧判定では管理者も無い（NO_WORKROOM 同士）と等しくなっていた
+  // PAIRED_HOST はワークルームの無いアクター
   const b = board()
   const t = b.ticket()
   expect(b.user("ticket-complete", {}, { record: t }).ok).toBe(true)
