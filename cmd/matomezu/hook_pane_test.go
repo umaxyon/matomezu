@@ -121,7 +121,7 @@ func TestThePaneHookDeniesWhatItCannotGuard(t *testing.T) {
 	var out bytes.Buffer
 	in := hookInput{SessionID: "s", ToolUseID: "c", ToolName: "mcp__Claude_Browser__navigate", ToolInput: json.RawMessage(`{"url":"http://127.0.0.1:5300/"}`)}
 	claudePaneStart(&out, in, paneScreen, false, func([]byte) ([]byte, error) { return []byte(`{"marks":[],"wait":40}`), nil })
-	if got := out.String(); !strings.Contains(got, `"deny"`) || !strings.Contains(got, "40 seconds") {
+	if got := out.String(); !strings.Contains(got, `"deny"`) || !strings.Contains(got, "after 40 seconds") {
 		t.Errorf("a tool that may linger answers %s", got)
 	}
 	for _, lacks := range []func(*hookInput){func(h *hookInput) { h.SessionID = "" }, func(h *hookInput) { h.ToolUseID = "" }} {

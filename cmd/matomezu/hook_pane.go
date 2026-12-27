@@ -75,7 +75,7 @@ func claudePaneStart(out io.Writer, hook hookInput, screen string, here bool, ap
 		err = json.Unmarshal(answer, &marks)
 	}
 	if err == nil && marks.Wait > 0 {
-		claudeprogram.DenyTool(out, fmt.Sprintf("a browser tool that was stopped may still be running, so matomezu cannot be opened here yet: try again in %d seconds", marks.Wait))
+		claudeprogram.DenyTool(out, fmt.Sprintf("a browser tool that was stopped may still be running, so matomezu cannot be opened here yet. This is only a wait: open it again after %d seconds", marks.Wait))
 		return
 	}
 	if err == nil && len(marks.Marks) != use.Opens {
