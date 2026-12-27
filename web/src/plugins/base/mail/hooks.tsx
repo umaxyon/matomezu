@@ -14,6 +14,7 @@ import { PROBE_ARG, useAllowedOn, useCoreCatalog, useSettings, useUserSetting } 
 import { kit } from "../kit"
 import { useAddedPluginTitle } from "../settings/hooks"
 import { useShowSpotAt } from "../stand/show-place"
+import { isBuiltinId } from "../utils/plugin-id"
 import { openInUpperRow } from "../window/lower-row"
 import { viewInsideOf } from "../window/views-inside"
 import { usePutViewAway, usePutViewInside } from "../window/views-inside-hooks"
@@ -195,15 +196,13 @@ export function usePackAttachment(): (
   }
 }
 
-const BUILTIN = "@matomezu/"
-
 // プラグインの id の並びを、名前を並べた文にする関数（この窓での名前、無ければ添えた人の画面での名前、無ければ id。ビルトインプラグインは matomezu）
 export function usePluginNames(attachment: MailAttachment): (ids: readonly string[]) => string {
   const addedTitle = useAddedPluginTitle()
   const { lang } = useSettings()
   return ids => {
     const names = ids.map(id =>
-      id.startsWith(BUILTIN) ? "matomezu" : (addedTitle(id) ?? attachment.pluginTitles?.[id] ?? id),
+      isBuiltinId(id) ? "matomezu" : (addedTitle(id) ?? attachment.pluginTitles?.[id] ?? id),
     )
     return new Intl.ListFormat(lang, { type: "unit" }).format(new Set(names))
   }

@@ -55,7 +55,13 @@ export {
   FOLLOW_CONSULT_SEEN,
   NOT_CONSULT_ANNOTATION,
 } from "./consult"
-export { ANSWERING_BINDER, CONSULT_MARK, QUESTION_BY_AI, SHEET_OPENED_BY_ASKER } from "./permission"
+export {
+  ANSWERING_BINDER,
+  CONSULT_MARK,
+  QUESTION_BY_AI,
+  SHEET_OPENED_BY_ASKER,
+  WRITES_DELIVERY_CHECK,
+} from "./permission"
 export { INBOX_QUESTION, QUESTION_MAIL } from "./question-mail"
 export {
   ANSWER_RECEIPT,

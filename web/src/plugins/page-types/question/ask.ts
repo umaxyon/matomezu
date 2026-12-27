@@ -30,6 +30,7 @@ import {
   scrapAreaRange,
   scrapSize,
   tourSpotsRefused,
+  tourViewsForAI,
   WORKER_BOOK_OWNER,
   withWorkerBook,
   withWorkroomBook,
@@ -130,6 +131,8 @@ export const QUESTION_ASK = kit.defineAction({
   // 同じ書き込みで、作ったクエスチョンにアンサーシートを開き、クエスチョン郵便を足す
   writes: [ANSWER_SHEET.id, MAIL.id],
   args: ASK_ARGS,
+  describeArgs: catalog => ASK_ARGS.describe(tourViewsForAI(catalog)),
+  writesDelivery: true,
   run: (library, args, ctx) => {
     const room = workroomOfActor(ctx.actor)
     if (room === NO_WORKROOM) return { declined: "join a workroom first: questions go in your workroom's worker book" }

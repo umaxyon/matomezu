@@ -24,6 +24,7 @@ import {
   SUBMITTED_SHOWN,
   TOUR_ANSWER_SHEET_OPEN,
   TOUR_ANSWER_SHEET_SUBMIT,
+  WRITES_DELIVERY_CHECK,
 } from "./answer-sheet"
 import {
   BIRD_KIND,
@@ -1091,6 +1092,7 @@ export {
   type TourSpot,
   TourSpotsSchema,
   tourSpotsRefused,
+  tourViewsForAI,
 } from "./tour-run"
 export { lastMade, NOT_MADE, TourDataArgsSchema } from "./usage-tour"
 // プラグインに公開する共通の処理（utils。ビルトインプラグインもここから使う）
@@ -1342,6 +1344,7 @@ export const BASE = defineBuiltin(
       SEARCH_REPLACE_CHECK,
       AI_COLORS_CHECK,
       TRUNCATED_FIX_CHECK,
+      WRITES_DELIVERY_CHECK,
     ],
     normalizeSteps: [VARIABLE_PAGES],
     irreversibleTypes: [QUESTION_TYPES],

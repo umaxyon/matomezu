@@ -283,7 +283,7 @@ export const ERRORS = {
   E466: "this window has no server to pack library entries for a mail",
   E467: "the server could not pack the entry {id}: {status}",
   E468: "plugin {plugin}: only built-in plugins may use carry files ({id})",
-  // E469 は消した番号（いちばん大きいので残す）
+  E470: "action {id}: only built-in plugins may use writesDelivery",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

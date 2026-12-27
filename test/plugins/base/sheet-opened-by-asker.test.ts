@@ -56,6 +56,7 @@ const keeps = (
   after: unknown,
   options: {
     action?: string
+    writesDelivery?: true
     actor?: unknown
     sheetsBefore?: Record<string, unknown>[]
     added?: Record<string, unknown>[]
@@ -64,7 +65,7 @@ const keeps = (
   SHEET_OPENED_BY_ASKER.keeps?.(
     {
       kind: "record",
-      action: { id: options.action ?? ASK },
+      action: { id: options.action ?? ASK, writesDelivery: options.writesDelivery },
       actor: options.actor ?? AI,
       subject,
       before,
@@ -84,6 +85,13 @@ test("base 以外のプラグインは、ほかのワークルームのシート
   expect(keeps(ANSWER_SHEET.id, sheet(), sheet({ answers: { p1: { text: "a" } } }))).toBe(false)
   expect(keeps(ANSWER_SHEET.id, sheet(), "removed")).toBe(false)
   expect(keeps(ANSWER_SHEET.id, "none", sheet(), { actor: { kind: "user" } })).toBe(false)
+})
+
+test("納品の承認付きのシートを開けるのは、writesDelivery を名乗るアクションだけ", () => {
+  const added = sheet({ delivery: { page: "p1", choice: "c1" } })
+  expect(keeps(ANSWER_SHEET.id, "none", added)).toBe(false)
+  expect(keeps(ANSWER_SHEET.id, "none", added, { action: "@matomezu/tour:tour-offer" })).toBe(false)
+  expect(keeps(ANSWER_SHEET.id, "none", added, { writesDelivery: true })).toBe(true)
 })
 
 test("base 以外のプラグインは、答えている途中のシートの在るクエスチョンに、もう 1 つシートを開けない", () => {
