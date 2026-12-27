@@ -1,10 +1,11 @@
-// 配る型宣言から公開名を拾う。bun scripts/plugin-reference.ts で GitHub と SDK 共通の一覧を作り直す。
+// 配る型宣言から公開名を拾う。bun scripts/plugin-reference.ts で GitHub と SDK 共通の一覧（公開名と、名指してよい id）を作り直す。
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { parseSync } from "oxc-parser"
 import { PLUGIN_SDK_ENTRIES } from "./npm-pack/manifest"
 import { buildPluginSdk, pluginApiVersion } from "./plugin-sdk"
+import { PUBLIC_IDS_DOC, publicIds, publicIdsDoc } from "./public-ids"
 
 function declarations(path: string) {
   const result = parseSync(path, readFileSync(path, "utf8"))
@@ -82,6 +83,8 @@ export function referenceIndex(sdk: string) {
 }
 
 if (import.meta.main) {
+  // プラグインSDK を組むときに docs を写すので、先に書く
+  writeFileSync(join(import.meta.dir, "..", PUBLIC_IDS_DOC), publicIdsDoc(publicIds()))
   const dir = mkdtempSync(join(tmpdir(), "plugin-reference-"))
   try {
     const sdk = join(dir, "sdk")

@@ -1,6 +1,6 @@
 # 最初の追加プラグインを作る
 
-[English](README.md) · [目的別 API](api.ja.md) · [公開名一覧](index.md)
+[English](README.md) · [目的別 API](api.ja.md) · [公開名一覧](index.md) · [名指してよい id](ids.md)
 
 短いメモを 1 件保存するプラグインを作ります。まずテストで保存した内容を読み返し、次に手元の matomezu に入れ、最後にほかの人が入れられる ZIP にまとめます。
 
