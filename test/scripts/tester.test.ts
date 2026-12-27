@@ -30,33 +30,33 @@ import {
   typecheckFailures,
 } from "../../scripts/step-failures"
 import {
-  ALIVE_MINUTES,
-  beatAlive,
-  bisect,
-  countFlaky,
-  DEADLINE_HOURS,
-  DEADLINE_STACK,
-  deadlineOf,
-  knownFailures,
   MANAGER,
   mainOf,
-  OWNERLESS_HOURS,
   once,
-  overdue,
-  ownerlessDeadline,
-  type Probe,
-  probeIn,
   RETRY_MINUTES,
   relaunchCmd,
   sentOf,
   sortFailures,
   type TesterOptions,
-  type TesterState,
   testerScripts,
-  testerStopped,
-  trackOwnerless,
   unplacedReport,
 } from "../../scripts/tester"
+import { bisect, type Probe, probeIn } from "../../scripts/tester-bisect"
+import {
+  ALIVE_MINUTES,
+  beatAlive,
+  countFlaky,
+  DEADLINE_HOURS,
+  DEADLINE_STACK,
+  deadlineOf,
+  knownFailures,
+  OWNERLESS_HOURS,
+  overdue,
+  ownerlessDeadline,
+  type TesterState,
+  testerStopped,
+  trackOwnerless,
+} from "../../scripts/tester-state"
 
 // 一時のリポジトリで git を何十回も呼ぶので、既定を延ばす
 setDefaultTimeout(30_000)

@@ -17,7 +17,7 @@
 //   1. 確かめのロック（precheckLock）を持ち、確かめの worktree（main の worktree の隣の matomezu-precheck）で、integration の先頭に
 //      ブランチをマージする（第 1 の親が integration。メッセージの trailer に宛先）。ソースから作る engine.js は作り直して入れる
 //   2. 差分がテストの読まない md だけでなければ、lint・typecheck と、差分に届く単体テスト（unit-select.ts）と、差分の Go のパッケージのテストを流す。
-//      テスターが落としたと決めたテスト（tester.ts の knownFailures）の落ちと、integration の先頭にもある lint と typecheck の誤り
+//      テスターが落としたと決めたテスト（tester-state.ts の knownFailures）の落ちと、integration の先頭にもある lint と typecheck の誤り
 //      （ファイルと誤りの文で見分け、先頭の sha ごとに覚える）は数えず、「数えなかった物」に出す
 //   3. 通れば integration を進め（その間に動いていれば 1 からやり直す）、origin へ push し、HISTORY に 1 行を足す
 //   4. 差分がテストの読まない md だけなら、続けて差分だけを main にも置く（enterDirect）。置けなければ、ほかの頼みと同じに全部のテストのあとで main に入る
@@ -89,7 +89,7 @@ import {
 } from "./request-store"
 import { transcriptOf, workroomOf } from "./sessions"
 import { bunFailures, describe, type Failure, goFailures, lintFailures, typecheckFailures } from "./step-failures"
-import { fixOfRed, knownFailures, knownKey, sameTicket, testerStopped } from "./tester"
+import { fixOfRed, knownFailures, knownKey, sameTicket, testerStopped } from "./tester-state"
 import { selectUnitTests, TEST_ROOTS } from "./unit-select"
 
 export type Situation = {
