@@ -29,7 +29,7 @@ var MetaSession = []string{"/ai.opencode~1sessionID"}
 // DeliverArgs は、起こす知らせを opencode の会話に渡すコマンドの、matomezu の実行ファイルに続く引数（matomezu opencode watch が渡す）
 var DeliverArgs = []string{"opencode", "deliver"}
 
-// RestartFix は、opencode のサーバーを立て直すために利用者がする操作（プラグインと見張りはサーバーの中で動くので、画面を開き直しても替わらない）
+// RestartFix は、opencode のサーバーを立て直すために利用者がする操作（プラグインはサーバーの中で動き、見張りもそこから起こすので、画面を開き直しても替わらない）
 const RestartFix = "run `opencode service restart` in a terminal (closing and opening opencode's screen is not enough; a reply in progress is interrupted, and goes on after the restart)."
 
 // Remove は、opencode から matomezu のプラグインを外すコマンド

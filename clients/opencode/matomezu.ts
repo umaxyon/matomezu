@@ -275,7 +275,7 @@ const newWatch = (): Watch => {
 const steady = (w: Watch, now: number) => w.child !== undefined && now - w.startedAt >= WATCH_STEADY
 
 // launch は、matomezu m の watch w を起こす。使う間に終わったら、間をおいて立て直す（続けて終わるたびに間を延ばし、諦めない）。
-// 止めたか入れ替わった watch の終わりは、表と child が別の物なので何もしない。終わりの値は見ない（0 でも opencode のサーバーは動いている）
+// 止めたか入れ替わった watch の終わりは、表と child が別の物なので何もしない。立て直すかを終わりの値では決めない（0 でも opencode のサーバーは動いている）
 const launch = (m: Matomezu, w: Watch, p: Processes) => {
   clearTimeout(w.restart.timer)
   const log = w.restart.log?.()

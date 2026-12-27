@@ -26,7 +26,7 @@ func TestRemoveNamesThePackage(t *testing.T) {
 }
 
 // プラグイン（../matomezu.ts）が matomezu に入れる環境変数と、AI に伝える外すコマンドと立て直す操作は、ここの PluginRootEnv・ClearEnv・ClearableEnv・WatchEndedEnv・Remove・RestartFix と同じ
-func TestPluginUsesTheSameEnvAndRemove(t *testing.T) {
+func TestPluginUsesTheSameConstants(t *testing.T) {
 	b, err := os.ReadFile("../matomezu.ts")
 	if err != nil {
 		t.Fatal(err)
