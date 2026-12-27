@@ -314,3 +314,9 @@ func (h *Hub) pointingBodies(pageIn, bookIn func(id string) bool, kindIn func(su
 func (h *Hub) assetsInUse(p pointing, settings json.RawMessage) (engine.AssetsInUse, error) {
 	return h.engine.AssetsInUse(p.pages, settings, p.records, p.notes)
 }
+
+// assetRefusal は、参加者 id の AI が画像を置こうとしたときの断りの理由と文（参加が確定してワークルームに入っている AI なら、どちらも空）
+func (h *Hub) assetRefusal(id string) (reason, detail string) {
+	return h.workroomRefusal(id,
+		"only an AI whose request to join was accepted puts images in matomezu (call join first)")
+}

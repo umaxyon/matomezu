@@ -463,5 +463,5 @@ func (h *Hub) checkBook(id string) {
 		fmt.Fprintln(os.Stderr, "engine: could not check the book:", err)
 		return
 	}
-	h.recordWarnings([]string{id}, found)
+	h.holdBookWarnings([]string{id}, found)
 }

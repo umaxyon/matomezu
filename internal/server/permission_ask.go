@@ -1,6 +1,6 @@
 package server
 
-// 許可の問いに画面から答える: AI のプログラムがツールの使用の許可を利用者に求めたフックが、続けて POST /api/ai/permission-wait で利用者の答えを待つ。
+// 許可の問い: 許可を求めている印の上げ下げ（permissionAskedLocked・permissionAnsweredLocked）と、画面から答える口。AI のプログラムがツールの使用の許可を利用者に求めたフックが、続けて POST /api/ai/permission-wait で利用者の答えを待つ。
 // 待っているフックは、許可を求めているツールの覚え（stallNote の askingTools）が持つ。常駐を起動し直すと消え、どこにも書かない。
 // 窓には、答えられる許可の問いの並び（PermissionAsk。中身は載せない）を permission-asks で知らせ、中身はダイアログを開いた窓が GET /api/permission-asks/{id} で読む。
 // 答えるのは窓だけ（POST /api/permission-asks/answer。画面 cookie が要り、アクションにはしない）。
@@ -14,6 +14,7 @@ import (
 	"cmp"
 	"crypto/rand"
 	"encoding/hex"
+	"maps"
 	"net/http"
 	"slices"
 	"time"
@@ -258,4 +259,51 @@ func (o Options) answerPermission(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]any{"ok": true})
+}
+
+// waitsOf は、許可を求めているツールの覚え asking の、待っているフックの全部
+func waitsOf(asking map[string][]*permissionWait) []*permissionWait {
+	return slices.Concat(slices.Collect(maps.Values(asking))...)
+}
+
+// permissionAskedLocked は、参加者 p の AI のプログラムが、鍵 tool のツールの使用の許可を利用者に求めたことを覚え、停滞を解く（利用者を待っている。h.mu を持って呼ぶ）
+func (h *Hub) permissionAskedLocked(p, tool string) {
+	stalled, was := h.stalledLocked(p), h.askingPermissionLocked(p)
+	st := h.stalls[p]
+	asking := map[string][]*permissionWait{tool: nil}
+	maps.Copy(asking, st.askingTools)
+	st.askingTools = asking
+	st.stalled = false
+	h.setStallLocked(p, st)
+	h.askingMovedLocked(p, stalled, was)
+}
+
+// askingPermissionLocked は、参加者 p の AI のプログラムが、ツールの使用の許可を利用者に求めていて、利用者がまだ答えていないか（h.mu を持って呼ぶ）
+func (h *Hub) askingPermissionLocked(p string) bool {
+	return len(h.stalls[p].askingTools) > 0
+}
+
+// permissionAnsweredLocked は、参加者 p が許可を求めている印を下ろし、全部下りたら窓に知らせる（h.mu を持って呼ぶ）: 鍵 tool のツールを使い終えた・
+// その許可の問いに利用者が答えたならそのツールの印を、tool が空なら（ターンが終わった・どの問いに答えたかを部品が知らない）全部を。
+// 断られてツールを使わずにターンが終わることもある
+func (h *Hub) permissionAnsweredLocked(p, tool string) {
+	st, ok := h.stalls[p]
+	if !ok || len(st.askingTools) == 0 {
+		return
+	}
+	asking, ended := map[string][]*permissionWait{}, waitsOf(st.askingTools)
+	if tool != "" {
+		asking = maps.Clone(st.askingTools)
+		delete(asking, tool)
+		ended = st.askingTools[tool]
+	}
+	endWaitsLocked(ended)
+	st.askingTools = asking
+	h.stalls[p] = st
+	if len(ended) > 0 {
+		h.permissionAsksChangedLocked()
+	}
+	if len(asking) == 0 {
+		h.announceLive(p)
+	}
 }
