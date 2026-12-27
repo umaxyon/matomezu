@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"regexp"
 	"slices"
@@ -235,4 +236,19 @@ func TestAPaneOpensTheUsualBrowser(t *testing.T) {
 	if len(opened) != 2 || !strings.HasPrefix(opened[0], "http://screen/cookie?code=") {
 		t.Errorf("opened %v", opened)
 	}
+}
+
+// 更新と削除は、会話を名指さずに、鍵を全部無効にするよう知らせる
+func TestTheServerForgetsThePaneKeys(t *testing.T) {
+	t.Parallel()
+	o := Options{Panes: NewPaneTabs()}
+	openPaneTab(t, o.Panes, "a", paneSecret)
+	r := httptest.NewRequest("POST", "/"+aiwire.PanePath, strings.NewReader(`{"step":"forget"}`))
+	r.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	o.aiPane(w, r)
+	if w.Code != 200 {
+		t.Fatalf("forget = %d %s", w.Code, w.Body)
+	}
+	wantRefusal(t, o.Panes, paneSecret, "", PaneNoKey)
 }

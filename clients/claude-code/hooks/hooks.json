@@ -13,7 +13,12 @@
       {
         "matcher": "mcp__Claude_Browser__.*",
         "hooks": [
-          { "type": "command", "command": "matomezu claude-code hook pane", "timeout": 90, "onFailure": "block" }
+          {
+            "type": "command",
+            "command": "matomezu claude-code hook pane --before; exit $(( $? % 127 * !($PID + 0) + $($LASTEXITCODE -ne 0 -and !$Error[0].Exception.CommandName) + 0 ))",
+            "timeout": 90,
+            "onFailure": "block"
+          }
         ]
       }
     ],

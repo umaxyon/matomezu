@@ -115,7 +115,7 @@ func (h *Hub) tellPane(client string, s paneState) bool {
 	return ok
 }
 
-// aiPane は、AI の会話の部品から: 内蔵ブラウザのツールの始まりと終わり、ターンの終わり
+// aiPane は、AI の会話の部品から: 内蔵ブラウザのツールの始まりと終わり、ターンの終わり。matomezu の更新と削除から: 鍵を全部無効にする知らせ
 func (o Options) aiPane(w http.ResponseWriter, r *http.Request) {
 	var call aiwire.PaneCall
 	if !readJSON(w, r, &call) {
@@ -123,6 +123,8 @@ func (o Options) aiPane(w http.ResponseWriter, r *http.Request) {
 	}
 	answer := aiwire.PaneMarks{Marks: []string{}}
 	switch tool := call.Call != ""; {
+	case call.Step == aiwire.PaneForget:
+		o.Panes.VoidAll()
 	case call.Session == "" || call.Opens < 0 || call.Opens > paneOpensMax:
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
