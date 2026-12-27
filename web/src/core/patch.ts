@@ -1,9 +1,10 @@
 // データの置き直し（画面の履歴の段を戻す・やり直す）: 2 つの値 from・to の違う所だけを to にする値（Patch）を作り、今の値の上で行う。
 // オブジェクトはフィールドごと、どの要素も id を持つ並びは id ごと（並びの順も）、改行を含む文字列は行ごとにたどる。
 // Patch は所ごとに反対側（from）の値も持つ。toPutBack が、今の値でそれを確かめ、置き直す所だけの Patch にする（反対側のままの所だけを置き直し、
-// どちらの値でもない所が 1 つでも在れば、ぶつかりとして断る）。applyPatch は確かめずに行う（Patch が変えた所のほかで変わった所は残し、重なれば to で上書きする）。
+// どちらの値でもない所か、行の違いを求めきれなかった所に掛かる物が 1 つでも在れば、ぶつかりとして断る）。applyPatch は確かめずに行う（Patch が変えた所のほかで変わった所は残し、重なれば to で上書きする）。
 // applyPatch を使うのは、toPutBack で確かめた所だけを当てる置き直し（base の restoredTables）と、バルクの中で同じ物をもう一度変えた分を
 // 前の分の後の値に重ねる所（core/bulk.ts の joined）。重なる所を上書きするのは、バルクの重ね方だけ
+import { hunksOf, matchLines, onlyIn } from "./line-match"
 import { sameData } from "./same"
 
 type Fields = Readonly<Record<string, unknown>>
@@ -30,12 +31,6 @@ export interface ListPatch {
   index: number
   patch: Patch
 }
-// 行の違い 1 つ: from の start 行目から end 行目の前までを、lines に替える
-export interface TextHunk {
-  start: number
-  end: number
-  lines: readonly string[]
-}
 
 const isFields = (v: unknown): v is Fields => typeof v === "object" && v !== null && !Array.isArray(v)
 
@@ -58,7 +53,7 @@ function orderPatch(from: readonly { id: string }[], to: readonly { id: string }
   const a = from.filter(x => inTo.has(x.id)).map(x => x.id)
   const b = to.filter(x => inFrom.has(x.id)).map(x => x.id)
   if (a.every((id, i) => id === b[i])) return undefined
-  const kept = new Set([...matchLines(a, b).values()].map(j => b[j]))
+  const kept = new Set([...matchLines(a, b).pairs.values()].map(j => b[j]))
   return { order: b, was: a, moved: b.filter(id => !kept.has(id)) }
 }
 
@@ -163,8 +158,9 @@ export function toPutBack(now: unknown, p: Patch): Patch | undefined | typeof CL
   if (now === p.text.to) return undefined
   if (now === p.text.from) return p
   const from = p.text.from.split("\n")
-  const pairs = matchLines(from, now.split("\n"))
+  const { pairs, unknown } = matchLines(from, now.split("\n"))
   const kept = hunksOf(from, p.text.to.split("\n")).every(h => {
+    if (unknown.some(r => h.start <= r.aTo && r.aFrom <= h.end)) return false
     const lines = Array.from({ length: h.end - h.start }, (_, k) => pairs.get(h.start + k))
     return lines.every((n, k) => n !== undefined && n === (lines[0] as number) + k)
   })
@@ -232,54 +228,11 @@ function reorder<T extends { id: string }>(
   return out
 }
 
-// 2 つの行の並びの、同じ行の組（a の行番号 → b の行番号。共通の部分列が最長になる組。前と後ろの同じ行は先に除く）
-function matchLines(a: readonly string[], b: readonly string[]): Map<number, number> {
-  const pairs = new Map<number, number>()
-  let head = 0
-  while (head < a.length && head < b.length && a[head] === b[head]) pairs.set(head, head++)
-  let tail = 0
-  while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) {
-    pairs.set(a.length - 1 - tail, b.length - 1 - tail)
-    tail++
-  }
-  const n = a.length - head - tail
-  const m = b.length - head - tail
-  // 真ん中は表で求める（len の i * w + j は、a の i 行目・b の j 行目から後ろの、共通の部分列の長さ）
-  const w = m + 1
-  const len = new Uint32Array((n + 1) * w)
-  const at = (i: number, j: number) => len[i * w + j] as number
-  for (let i = n - 1; i >= 0; i--)
-    for (let j = m - 1; j >= 0; j--)
-      len[i * w + j] = a[head + i] === b[head + j] ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1))
-  let i = 0
-  let j = 0
-  while (i < n && j < m) {
-    if (a[head + i] === b[head + j]) pairs.set(head + i++, head + j++)
-    else if (at(i + 1, j) >= at(i, j + 1)) i++
-    else j++
-  }
-  return pairs
-}
-
-// 行の並び from を to にする行の違い（from の行番号の順）
-export function hunksOf(from: readonly string[], to: readonly string[]): TextHunk[] {
-  const pairs = [...matchLines(from, to)].sort(([x], [y]) => x - y)
-  const hunks: TextHunk[] = []
-  let i = 0
-  let j = 0
-  for (const [a, b] of [...pairs, [from.length, to.length] as const]) {
-    if (a > i || b > j) hunks.push({ start: i, end: a, lines: to.slice(j, b) })
-    i = a + 1
-    j = b + 1
-  }
-  return hunks
-}
-
 // 今の行の並び now に、from から to への行の違いを当てる。違いの所の from の行が now でもそのまま並んでいればそこを替え、ほかで変わっていれば、
 // 前後の変わっていない行（from と now で対応の取れる行）に挟まれた所を丸ごと替える（重なった所は to で上書き）
 function mergeText(from: readonly string[], to: readonly string[], now: readonly string[]): string[] {
   const hunks = hunksOf(from, to)
-  const pairs = matchLines(from, now)
+  const { pairs } = matchLines(from, now)
   const out: string[] = []
   let at = 0 // now の、まだ出していない最初の行
   for (const h of hunks) {
@@ -327,20 +280,18 @@ export function undoneIn(made: Patch, before: unknown, after: unknown, at = ""):
   const from = made.text.from.split("\n")
   const wrote = made.text.to.split("\n")
   const now = typeof after === "string" ? after.split("\n") : []
-  const { removedLines } = linesOf(from, wrote)
+  const written = onlyIn(from, wrote)
   // 書いた行（made の後の文字列の行）を前の文字列に重ね、後の文字列に残ったかを見る（同じ字の行がほかにあっても取り違えない）
   const was = before.split("\n")
-  const toBefore = matchLines(wrote, was)
-  const kept = matchLines(was, now)
-  const ours = new Set(matchLines(from, wrote).values())
+  const toBefore = matchLines(wrote, was).pairs
+  const gone = onlyIn(was, now)
   const lost = wrote.filter((_, i) => {
     const j = toBefore.get(i)
-    return !ours.has(i) && j !== undefined && !kept.has(j)
+    return written.inB.has(i) && j !== undefined && gone.inA.has(j)
   })
   // 消した行は、後の文字列に新しく足された行に、同じ字の物があれば戻された
-  const back = new Set(kept.values())
-  const added = new Set(now.filter((_, j) => !back.has(j)))
-  const returned = removedLines.filter(l => added.has(l))
+  const added = new Set(now.filter((_, j) => gone.inB.has(j)))
+  const returned = from.filter((l, i) => written.inA.has(i) && added.has(l))
   return lost.length > 0 || returned.length > 0
     ? [{ at, lines: lost, ...(returned.length > 0 ? { removedLines: returned } : {}) }]
     : []
@@ -353,12 +304,3 @@ export type Written = { at: string } & (
   | { removed: true }
   | { lines: readonly string[]; removedLines?: readonly string[] }
 )
-
-// 行の並び from を to にした違いの、足した・書き換えた行と、消した行
-function linesOf(from: readonly string[], to: readonly string[]): { lines: string[]; removedLines: string[] } {
-  const hunks = hunksOf(from, to)
-  return {
-    lines: hunks.flatMap(h => h.lines),
-    removedLines: hunks.flatMap(h => from.slice(h.start, h.end)),
-  }
-}

@@ -3,7 +3,7 @@
 // 文字列が変わると、前と後の文字列の違い（行の違いの所ごとに求めた字の違い）でスパンを写す: 違いより前はそのまま、後ろは長さの差だけずらし、
 // 違いに掛かった端は、違いの後の字を含める側へ動かす（範囲の字を置き換えたら、置き換えた字に付く）。境に足した字は含めない。字が全部消えたら無くなる（GONE）
 import { z } from "zod"
-import { hunksOf } from "./patch"
+import { endPairs, hunksOf, matchByEdits } from "./line-match"
 
 export const TextSpanSchema = z.strictObject({
   field: z.string().min(1), // スパンのあるページのフィールド
@@ -39,7 +39,7 @@ function charChanges(a: string, aFrom: number, aTo: number, b: string, bFrom: nu
   const ys = Array.from(b.slice(bFrom, bTo))
   const xAt = offsets(xs, aFrom)
   const yAt = offsets(ys, bFrom)
-  const pairs = matchChars(xs, ys) ?? trimmedPairs(xs, ys)
+  const pairs = matchByEdits(xs, ys, MOST_EDITS) ?? endPairs(xs, ys)
   const out: TextChange[] = []
   let i = 0
   let j = 0
@@ -79,65 +79,6 @@ function offsets(cs: readonly string[], from: number): number[] {
   const at = [from]
   for (const c of cs) at.push((at[at.length - 1] as number) + c.length)
   return at
-}
-
-// 前後の同じ字だけを組にした物（違いを 1 つにするとき）
-function trimmedPairs(xs: readonly string[], ys: readonly string[]): (readonly [number, number])[] {
-  const pairs: (readonly [number, number])[] = []
-  let head = 0
-  while (head < xs.length && head < ys.length && xs[head] === ys[head]) pairs.push([head, head++])
-  let tail = 0
-  while (tail < xs.length - head && tail < ys.length - head && xs[xs.length - 1 - tail] === ys[ys.length - 1 - tail])
-    tail++
-  for (let t = tail; t > 0; t--) pairs.push([xs.length - t, ys.length - t])
-  return pairs
-}
-
-// 2 つの字の並びの、同じ字の組（xs の位置 → ys の位置の順。同じ字の並びが最長になる組。Myers の差分）。違いの字が MOST_EDITS を超えれば null
-function matchChars(xs: readonly string[], ys: readonly string[]): (readonly [number, number])[] | null {
-  const n = xs.length
-  const m = ys.length
-  // trace[d] は、d 回の違いのあとに、対角 k ごとに届いた xs の位置（k は -d..d。添え字は k + d）
-  const trace: number[][] = []
-  let v: number[] = [0]
-  let found = -1
-  for (let d = 0; d <= Math.min(n + m, MOST_EDITS); d++) {
-    const next: number[] = new Array(2 * d + 1)
-    const prev = (k: number) => (k >= -(d - 1) && k <= d - 1 ? (v[k + d - 1] as number) : -1)
-    for (let k = -d; k <= d; k += 2) {
-      let x = d === 0 ? 0 : k === -d || (k !== d && prev(k - 1) < prev(k + 1)) ? prev(k + 1) : prev(k - 1) + 1
-      let y = x - k
-      while (x < n && y < m && xs[x] === ys[y]) {
-        x++
-        y++
-      }
-      next[k + d] = x
-      if (x >= n && y >= m) found = d
-    }
-    trace.push(next)
-    v = next
-    if (found >= 0) break
-  }
-  if (found < 0) return null
-  // 終わりから戻って、対角に進んだ所を組にする
-  const pairs: (readonly [number, number])[] = []
-  let x = n
-  let y = m
-  for (let d = found; d > 0; d--) {
-    const before = trace[d - 1] as number[]
-    const at = (k: number) => (k >= -(d - 1) && k <= d - 1 ? (before[k + d - 1] as number) : -1)
-    const k = x - y
-    const pk = k === -d || (k !== d && at(k - 1) < at(k + 1)) ? k + 1 : k - 1
-    const px = at(pk)
-    const py = px - pk
-    const sx = pk === k + 1 ? px : px + 1 // 違い 1 つのあとの所（下へは x そのまま、右へは x + 1）
-    const sy = sx - k
-    while (x > sx && y > sy) pairs.push([--x, --y])
-    x = px
-    y = py
-  }
-  while (x > 0 && y > 0) pairs.push([--x, --y])
-  return pairs.reverse()
 }
 
 // 行の頭の字の位置（行 i の頭は heads[i]。最後に全体の長さ）
