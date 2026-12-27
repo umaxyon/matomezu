@@ -203,19 +203,24 @@ describe("watch の立て直し", () => {
 })
 
 describe("本物の watch のプロセス", () => {
-  const endOf = (bin: string, args: string[]) =>
-    new Promise<string[]>(resolve => {
-      const whys: string[] = []
-      processes.spawn({ bin }, args, why => setTimeout(() => whys.push(why()), 50))
-      setTimeout(() => resolve(whys), 500)
+  // endOf は、終わりを待ち、少しおいて（標準エラーの残りと、2 度目の知らせを待つ）、知らせの数と訳を返す
+  const endOf = async (bin: string, args: string[]) => {
+    let ends = 0
+    const why = await new Promise<() => string>(resolve => {
+      processes.spawn({ bin }, args, why => {
+        ends++
+        resolve(why)
+      })
     })
+    await new Promise(resolve => setTimeout(resolve, 100))
+    return { ends, why: why() }
+  }
 
   test("終わりは 1 度だけ知らせ、訳は標準エラーの最後の行か終わりの値。起動できなかったときも知らせる", async () => {
-    const missing = await endOf("/no/such/matomezu", [])
-    expect(missing.length).toBe(1)
-    expect(missing[0]).toContain("ENOENT")
-    expect(await endOf(process.execPath, ["-e", "process.exit(5)"])).toEqual(["exit status 5"])
-    expect(await endOf(process.execPath, ["-e", "console.error('a\\nboom'); process.exit(1)"])).toEqual(["boom"])
+    expect(await endOf("/no/such/matomezu", [])).toEqual({ ends: 1, why: expect.stringContaining("ENOENT") })
+    expect(await endOf(process.execPath, ["-e", "process.exit(5)"])).toEqual({ ends: 1, why: "exit status 5" })
+    const failing = ["-e", "console.error('a\\nboom'); process.exit(1)"]
+    expect(await endOf(process.execPath, failing)).toEqual({ ends: 1, why: "boom" })
   })
 })
 

@@ -241,7 +241,7 @@ const newWatch = (): Watch => {
   return w
 }
 
-// steady は、時点 now に、watch w が WATCH_STEADY を超えて動き続けているか
+// steady は、時点 now に、watch w が WATCH_STEADY 以上動き続けているか
 const steady = (w: Watch, now: number) => w.child !== undefined && now - w.startedAt >= WATCH_STEADY
 
 // launch は、matomezu m の watch w を起こす。使う間に終わったら、間をおいて立て直す（続けて終わるたびに間を延ばし、諦めない）。
