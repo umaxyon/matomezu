@@ -1,4 +1,5 @@
-package server
+// Package imageasset は、アセットの SVG を安全な形に書き直し、JPEG の向きを扱う。
+package imageasset
 
 // SVG の落とし方: 許す要素と属性の表に無い物を落として書き直す（スクリプト・イベントの属性・外への読み込み・foreignObject・アニメーションなど）。
 // 指す先（href・url()）は、同じ文書の中（#…）だけを残す。DOCTYPE・処理命令・コメントは捨てる。根が svg の要素でない物と、style の CSS が外へ読みに行く物は受けない
@@ -60,8 +61,8 @@ type openElement struct {
 	text []byte
 }
 
-// cleanSVG は、b を SVG として読み、落とした後の文書と幅・高さを返す（SVG として読めないか、style の CSS が外へ読みに行けば ok false）
-func cleanSVG(b []byte) ([]byte, int, int, bool) {
+// CleanSVG は、b を SVG として読み、落とした後の文書と幅・高さを返す（SVG として読めないか、style の CSS が外へ読みに行けば ok false）
+func CleanSVG(b []byte) ([]byte, int, int, bool) {
 	d := xml.NewDecoder(bytes.NewReader(b))
 	var out bytes.Buffer
 	skip := 0 // 落とした要素の中にいる深さ

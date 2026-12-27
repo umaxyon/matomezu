@@ -223,6 +223,7 @@ export function commandContext(
           workspace,
           stageId,
           booksWithoutHiddenOf(state.books),
+          state.narrowForStages,
         ),
         frameOf(state.window, screen.id),
       ),

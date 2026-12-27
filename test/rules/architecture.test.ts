@@ -328,6 +328,8 @@ test("ホストのエンジンは plugin-modules/exports をマクロとして�
 // 読むのは、定義したモジュールの中で使うこと・ほかのモジュールが import で名指すこと。plugin-api・plugin-entry などの出し直すだけの読みは数えない。ui はプラグインが使う画面の口なので除く
 const HIDDEN_MOUTHS: Readonly<Record<string, string>> = {
   // 名前（モジュール:名前）→ 何を隠しているか
+  "store/commands/def:narrowForStages":
+    "コマンドの文脈の中の、窓の幅が左右の分割に足りないか（base のステージのコマンドが読む）",
   "store/commands/def:tryPerformOf":
     "コマンドに渡した操作の中の、行わずに確かめる操作（base の元に戻す・やり直すだけに渡す）",
   "store/commands/def:windowNowOf": "コマンドに渡した操作の中の、窓の今の状態を読む口",
@@ -491,8 +493,9 @@ test("web/src のファイルどうしは、値で読む輪を作らない（型
 const GO_ALLOWED: Record<string, readonly string[]> = {
   storage: ["privatefile"],
   plugin: [],
+  imageasset: [],
   engine: ["plugin"],
-  server: ["aiwire", "engine", "firewall", "npmreg", "peer", "plugin", "process", "storage"],
+  server: ["aiwire", "engine", "firewall", "imageasset", "npmreg", "peer", "plugin", "process", "storage"],
   mcp: ["aiwire"],
   home: ["privatefile"],
   browser: [],
