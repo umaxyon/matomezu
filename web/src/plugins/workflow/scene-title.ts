@@ -1,4 +1,4 @@
-// 場面の名前（取り込む場面は、Git の選択ごとに言い方が違う）
+// 画面と AI からの変更の頼みで使う場面の名前（確認と取り込みは Git の選択で変わる）
 import { kit } from "./kit"
 import type { Git, Scene } from "./settings"
 
@@ -25,5 +25,7 @@ const SCENE_TITLES = {
   note: kit.message("note"),
   message: kit.message("message"),
 } as const satisfies Record<Scene, string>
-export const sceneTitle = (scene: Scene, git: Git | undefined) =>
-  scene === "deliver" && git ? DELIVER_TITLES[git] : SCENE_TITLES[scene]
+export const sceneTitle = (scene: Scene, git: Git | undefined) => {
+  if (scene === "review" && git === "none") return kit.message("Result review")
+  return scene === "deliver" && git ? DELIVER_TITLES[git] : SCENE_TITLES[scene]
+}
