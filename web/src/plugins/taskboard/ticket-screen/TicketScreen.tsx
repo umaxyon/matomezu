@@ -1,8 +1,8 @@
 // チケットスクリーン: コントロールセンターの画面の上に全体を覆って重なる（スクリーンの重ね場所が右から滑り込ませる）。左にチケットの枠（番号・タグ・名前・起票日時と最終更新・担当・ストーリー・優先度・ナレッジ・履歴）、
-// 幅800px未満では左だけを見せ、ナレッジや履歴から右を開いて帯から左へ戻る。広いときは初めから右に本文（マークダウン）のプレビューを出し、4 つの並べ方（編集・縦分割・横分割・プレビュー）を切り替える。本文の最大化で、左の枠は戻るボタンだけに畳む。
+// 右に本文（マークダウン）。本文は最初からプレビューで出ていて、ナレッジの「本文」で出し入れし、4 つの並べ方（編集・縦分割・横分割・プレビュー）を切り替える。本文の最大化で、左の枠は戻るボタンだけに畳む。
 // 履歴のアンサーシート（ワーカーブックのクエスチョン）の吹き出しを押すと、そのクエスチョンの枠が右の領域の上に重なる。名前・本文・優先度は直したそばから反映する（本文は打つたびに送り、変換中は送らない）。
 // ロック中のチケットは薄くして直せなくし、帯のロックで掛け外しする。完了のチケットは、帯のロックの左の削除のボタンで消せる（TicketRemove）。直している間（名前の入力か本文の編集にフォーカスがある間）は、チケットに編集ロックを掛ける。画面の状態は、開いているチケットが替われば初めに戻る
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { type ReactNode, useEffect, useMemo, useState } from "react"
 import { NO_RECORD, NO_STATE } from "../../../plugin-api"
 import {
   useActions,
@@ -26,7 +26,6 @@ import {
   useAnchorRef,
   useAnchorsScroll,
   useRecordEditLock,
-  useResize,
   useSheetQuestions,
   useShowBook,
   useWorkerBook,
@@ -49,7 +48,7 @@ import { HISTORY } from "../ticket-history"
 import { useTicketTour } from "../tour/ticket-refs"
 import { knowledgePatch, SHEET_TO_OPEN, TICKET_SCREEN, TICKET_SCREEN_STATE, type TicketScreenState, viewOf } from "."
 import { AssigneeBirds } from "./AssigneeBirds"
-import { BackBar, TicketBack } from "./BackBar"
+import { BackBar } from "./BackBar"
 import { OpenChoiceHost } from "./OpenChoice"
 import { StoryPicker } from "./StoryPicker"
 import { sheetBubbles, timelineOf } from "./sheets"
@@ -80,7 +79,7 @@ export function TicketScreen() {
         </div>
       </section>
     )
-  return <TicketBody key={ticket.id} ticket={ticket} />
+  return <TicketBody ticket={ticket} />
 }
 
 // あるチケット ticket の画面
@@ -97,21 +96,6 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   const update = useUpdatePluginState(kit, TICKET_SCREEN_STATE)
   const view = viewOf(now, id)
   const set = (patch: Partial<TicketScreenState>) => update(cur => ({ ...viewOf(cur, id), ...patch }))
-  // 左が450px固定なので、右に約330px残せる幅から左右に並べる。
-  // 選択済みの本文を押しても開けるように、選択と狭いときに見せる側は別に持つ。
-  const root = useRef<HTMLElement>(null)
-  const [single, setSingle] = useState(false)
-  useResize(root, ({ w }) => setSingle(w < 800))
-  const [readingRequested, setReading] = useState(false)
-  const folded = !single && view.maximized
-  const back = single ? (
-    <TicketBack
-      onBack={() => {
-        setReading(false)
-        if (view.maximized) set({ maximized: false })
-      }}
-    />
-  ) : null
   // ワークルームの枠の吹き出しから頼まれたクエスチョンが、このチケットの物なら、右に出して頼みを消す
   const toOpen = usePluginState(kit, SHEET_TO_OPEN)
   const clearToOpen = useResetPluginState(kit, SHEET_TO_OPEN)
@@ -119,20 +103,11 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   useEffect(() => {
     if (askedSheet === undefined) return
     update(cur => ({ ...viewOf(cur, id), sheet: askedSheet }))
-    setReading(true)
     clearToOpen()
   }, [askedSheet, id, update, clearToOpen])
   const [editing, setEditing] = useState(false) // 名前の入力か本文の編集にフォーカスがある間
   useRecordEditLock(TICKET.id, editing ? [id] : [])
   const tour = useTicketTour(id)
-  const whole = tour?.whole
-  const screenRef = useCallback(
-    (el: HTMLElement | null) => {
-      root.current = el
-      return whole?.(el)
-    },
-    [whole],
-  )
   const allowed = useAllowedOn(TICKET_UPDATE.id, {}, { record: id })
   const locked = ticket.locked === true
   const canEdit = allowed.ok && !locked
@@ -173,34 +148,18 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
     [sheets, receipts, questions, id],
   )
   const shown = bubbles.find(b => b.sheet.id === view.sheet)
-  // 開いていた作業ブックがなくなっても、狭い画面で戻る手段を失わないようにする
-  const reading = readingRequested && (shown !== undefined || view.side === "body" || found !== NO_WORKER_BOOK)
   // ナレッジのボタン: 右を本文か作業ブックにし、重ねて開いていたクエスチョンは引っ込める（右が替わるときは最大化も解く）
   const toSide = (side: TicketScreenState["side"]) => {
-    setReading(true)
     const patch = knowledgePatch(view, side)
     if (patch) set(patch)
   }
   const assignees = assigneesOf(ticket, workrooms)
   return (
     <OpenChoiceHost>
-      <section
-        ref={screenRef}
-        className={styles.screen}
-        data-single={single || undefined}
-        aria-label={t("ticket screen")}
-      >
-        <div
-          className={styles.ticket}
-          hidden={single && reading}
-          inert={single && reading}
-          onFocusCapture={() => setReading(false)}
-          onPointerDownCapture={() => setReading(false)}
-          data-folded={folded}
-          data-locked={locked}
-        >
+      <section ref={tour?.whole} className={styles.screen} aria-label={t("ticket screen")}>
+        <div className={styles.ticket} data-folded={view.maximized} data-locked={locked}>
           <div className={styles.band}>
-            <BackBar folded={folded} />
+            <BackBar folded={view.maximized} />
             {!lockHidden && (
               <span ref={tour?.lock} className={styles.bandEnd}>
                 <TicketRemoveButton
@@ -216,8 +175,8 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
               </span>
             )}
           </div>
-          <HiddenPaneScope shown={!folded && !(single && reading)}>
-            <ContentBox folded={folded}>
+          <HiddenPaneScope shown={!view.maximized}>
+            <ContentBox folded={view.maximized}>
               <TicketHead ticket={id}>
                 <span className={styles.numbered}>
                   <span ref={tour?.number} className={styles.id}>
@@ -316,10 +275,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
                   ticket={id}
                   entries={timelineOf(rows, bubbles)}
                   openSheet={view.sheet}
-                  onOpenSheet={sheet => {
-                    setReading(true)
-                    set({ sheet })
-                  }}
+                  onOpenSheet={sheet => set({ sheet })}
                   workroomNames={workroomNames}
                   laneNames={laneNames}
                   birdOf={birdOf}
@@ -328,53 +284,41 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
             </ContentBox>
           </HiddenPaneScope>
         </div>
-        <div
-          ref={tour?.body}
-          className={styles.right}
-          hidden={single && !reading}
-          inert={single && !reading}
-          onFocusCapture={() => setReading(true)}
-          onPointerDownCapture={() => setReading(true)}
-        >
-          <HiddenPaneScope shown={!single || reading}>
-            <Side open={view.side === "body"} covered={shown !== undefined} title={t("Body")}>
-              <BodyPanes
-                back={back}
-                ticket={id}
-                body={ticket.body}
-                mode={view.mode}
-                maximized={view.maximized}
-                canEdit={canEdit}
-                onMode={mode => set({ mode })}
-                onMaximize={() => set({ maximized: !view.maximized })}
-                onEditing={setEditing}
-                onBody={body => {
-                  if (edit({ body }).ok) markBodyEdited()
-                }}
+        <div ref={tour?.body} className={styles.right}>
+          <Side open={view.side === "body"} covered={shown !== undefined} title={t("Body")}>
+            <BodyPanes
+              ticket={id}
+              body={ticket.body}
+              mode={view.mode}
+              maximized={view.maximized}
+              canEdit={canEdit}
+              onMode={mode => set({ mode })}
+              onMaximize={() => set({ maximized: !view.maximized })}
+              onEditing={setEditing}
+              onBody={body => {
+                if (edit({ body }).ok) markBodyEdited()
+              }}
+            />
+          </Side>
+          <Side
+            open={view.side === "work-book" && found !== NO_WORKER_BOOK}
+            covered={shown !== undefined}
+            title={t("Work book")}
+          >
+            <div className={styles.band}>
+              <span className={styles.bandTitle}>{t("Work book")}</span>
+            </div>
+            {found !== NO_WORKER_BOOK ? <WorkerBookPages found={found} keepHere /> : null}
+          </Side>
+          <Side open={shown !== undefined} title={t("Question")} className={styles.question}>
+            {shown ? (
+              <ShownQuestion
+                bubble={shown}
+                by={birdOf(shown.sheet.workroom)}
+                onClose={() => set({ sheet: undefined })}
               />
-            </Side>
-            <Side
-              open={view.side === "work-book" && found !== NO_WORKER_BOOK}
-              covered={shown !== undefined}
-              title={t("Work book")}
-            >
-              <div className={styles.band}>
-                {back}
-                <span className={styles.bandTitle}>{t("Work book")}</span>
-              </div>
-              {found !== NO_WORKER_BOOK ? <WorkerBookPages found={found} keepHere /> : null}
-            </Side>
-            <Side open={shown !== undefined} title={t("Question")} className={styles.question}>
-              {shown ? (
-                <ShownQuestion
-                  back={back}
-                  bubble={shown}
-                  by={birdOf(shown.sheet.workroom)}
-                  onClose={() => set({ sheet: undefined })}
-                />
-              ) : null}
-            </Side>
-          </HiddenPaneScope>
+            ) : null}
+          </Side>
         </div>
       </section>
     </OpenChoiceHost>
@@ -418,8 +362,7 @@ function HistoryBox({
 }
 
 // 右に出したクエスチョン: 問いのページは、シートならワーカーブックから、控えなら控えの写しから（読めなければ描かない）
-function ShownQuestion({ back, bubble, by, onClose }: Omit<Parameters<typeof AnswerSheetSide>[0], "pages">) {
+function ShownQuestion({ bubble, by, onClose }: Omit<Parameters<typeof AnswerSheetSide>[0], "pages">) {
   const pages = askedPages(bubble.sheet, useBookById(bubble.sheet.book))
-  if (pages === NO_ASKED_PAGES) return back ? <div className={styles.band}>{back}</div> : null
-  return <AnswerSheetSide back={back} bubble={bubble} pages={pages} by={by} onClose={onClose} />
+  return pages === NO_ASKED_PAGES ? null : <AnswerSheetSide bubble={bubble} pages={pages} by={by} onClose={onClose} />
 }

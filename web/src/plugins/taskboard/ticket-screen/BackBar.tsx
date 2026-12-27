@@ -61,14 +61,3 @@ export function BackBar({ folded = false }: { folded?: boolean }) {
     </span>
   )
 }
-
-// 狭いときだけ、ブラウザの履歴を動かさずチケットの左の枠へ戻る
-export function TicketBack({ onBack }: { onBack: () => void }) {
-  const t = useMessages(kit)
-  return (
-    <button type="button" className={styles.back} onClick={onBack}>
-      <BackIcon />
-      {t("ticket screen")}
-    </button>
-  )
-}
