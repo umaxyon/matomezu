@@ -138,7 +138,7 @@ func TestThePaneWritesOnlyByTheUsersInput(t *testing.T) {
 	if want := []string{"POST /api/ai-edit-tickets", "POST /api/asset-pages", "POST /api/log", "POST /api/page-users", "POST /api/screen-plugins/if-uninstalled", "POST /api/unreadable/if-off", "POST /api/view", "POST /api/warnings"}; !slices.Equal(byWindow, want) {
 		t.Errorf("routes a window uses by itself = %v; want %v", byWindow, want)
 	}
-	if want := []string{"GET /api/permission-asks/{id}", "GET /api/tool-denials/{id}", "POST /api/backup/restore", "POST /api/hosts/pair", "POST /api/permission-asks/answer", "POST /api/screen-plugins/install", "POST /api/update/run"}; !slices.Equal(notInPane, want) {
+	if want := []string{"GET /api/developer-log", "GET /api/permission-asks/{id}", "GET /api/tool-denials/{id}", "POST /api/backup/restore", "POST /api/hosts/pair", "POST /api/permission-asks/answer", "POST /api/screen-plugins/install", "POST /api/update/run"}; !slices.Equal(notInPane, want) {
 		t.Errorf("routes closed to the pane = %v; want %v", notInPane, want)
 	}
 }

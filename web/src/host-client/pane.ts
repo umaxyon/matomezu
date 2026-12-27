@@ -6,6 +6,8 @@
 const KEY_HEADER = "Matomezu-Pane-Key"
 export const PANE_INPUT_HEADER = "Matomezu-Pane-Input"
 const GRANT_META = "matomezu-pane"
+// 送れない時（AI がツールを動かしている間・鍵が無効）に押した印。常駐が番号として渡す事は無いので必ず断られ、押した人には断られたと知らせられる
+const PRESSED_UNSENDABLE = "unsendable"
 const STATE_KEY = "paneKey" // 鍵を置く、ブラウザの履歴の行の項目（読み直しても残り、ほかのタブには渡らない）
 
 // タブの鍵の様子（常駐の知らせ pane）: 使えるか、今の番号、AI がツールを動かしているか
@@ -18,7 +20,7 @@ interface PaneState {
 export interface PaneTab {
   sending(): "ready" | "busy" | "lost" // 今、利用者が押せば送れるか（busy は AI がツールを動かしている間か、様子をまだ知らない間。lost は鍵が無効になった）
   headers(): Record<string, string> // 頼みに添えるヘッダ
-  input(): string // 利用者が最後に押した時の番号（押していない・AI がツールを動かしている間に押したなら ""）
+  input(): string // 利用者が最後に押した時の番号（まだ押していなければ ""。送れない時に押したなら PRESSED_UNSENDABLE）
   told(state: PaneState): void // 常駐が様子を知らせた
   state(): PaneState | undefined // 最後に知らされた様子（まだなら無し）
   watch(listener: () => void): () => void // 様子が変わったら呼ぶ。止める関数を返す
@@ -61,7 +63,7 @@ function paneTab(win: PaneWindow, key: string): PaneTab {
   let typed = false // ツールが動いている間に、何かが打ち込まれたか
   const listeners = new Set<() => void>()
   win.onPress(() => {
-    pressed = (now?.live && !now.running && now.input) || ""
+    pressed = (now?.live && !now.running && now.input) || PRESSED_UNSENDABLE
   })
   win.onInput(() => {
     typed = true

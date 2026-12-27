@@ -1,4 +1,5 @@
 // 実行ログの画面（コントロールセンターのコンテンツエリアが描く）: タブ「AI の呼び出し」と「warning」。
+// 内蔵ブラウザの窓では、AI も画面を読めるので出さない（常駐も渡さない）。
 // 呼び出しは新しい順で、行を押すと下に説明・対象・引数を開く。引数は常駐が長さで切るので、JSON として読まずに文のまま出す
 import { Fragment, useState } from "react"
 import type { DeveloperLogCall } from "../../../store/host-state"
@@ -8,6 +9,8 @@ import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { useScreenRegionRef } from "../stand/anchor-context"
 import { OneLineText } from "../text/OneLineText"
+import { useInPane } from "../window-io/hooks"
+import { UsualBrowserOnly } from "../window-io/UsualBrowserOnly"
 import styles from "./DeveloperLogView.module.css"
 import { useDeveloperLog } from "./hooks"
 import {
@@ -24,6 +27,16 @@ import {
 const OUTCOMES = { ok: "Call succeeded", refused: "Call refused", failed: "Call failed" } as const
 
 export function DeveloperLogView({ className }: { className?: string }) {
+  const shape = className ? `${styles.log} ${className}` : styles.log
+  if (!useInPane()) return <LogTabs className={shape} />
+  return (
+    <div className={shape}>
+      <UsualBrowserOnly />
+    </div>
+  )
+}
+
+function LogTabs({ className }: { className: string | undefined }) {
   const t = useMessages(kit)
   const { log, failed, clear } = useDeveloperLog()
   const [tab, setTab] = useState<"calls" | "warnings">("calls")
@@ -40,7 +53,7 @@ export function DeveloperLogView({ className }: { className?: string }) {
     { id: "warnings", title: t("warning {count}", { count: log.warnings.length }) },
   ] as const
   return (
-    <div className={className ? `${styles.log} ${className}` : styles.log}>
+    <div className={className}>
       <div className={styles.head}>
         <div className={styles.tabs} role="tablist">
           {tabs.map(({ id, title }) => (

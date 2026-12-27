@@ -74,6 +74,7 @@ import { TextAround } from "../utils/TextAround"
 import { inTextAssist } from "../utils/text-assist-area"
 import { useAnnotationEditLock } from "../utils/useEditLock"
 import { useNow } from "../utils/useNow"
+import { useCanSend } from "../window-io/hooks"
 import { NOTE_REMOVE, NOTE_UPDATE } from "./actions"
 import { expiryOutlook, hoursAndMinutes, NOTE_EXPIRY } from "./expiry"
 import { directChoice, useFirstRecipient } from "./first-recipient"
@@ -227,6 +228,7 @@ type NewNoteState = Extract<NoteStandState, { workroom: string }>
 // 新しく書く伝言: 送り先・文・示す・伝言。付ける先の今の物 anchors（newNoteAnchors。最後の物のそばに出す）に付ける（レコードの伝言なら page は NO_PAGE）
 function NewNote({ stand, page, anchors }: { stand: NewNoteState; page: ItemPage | typeof NO_PAGE; anchors: Anchors }) {
   const t = useMessages(kit)
+  const canSend = useCanSend()
   const set = useSetPluginState(kit, NOTE_STAND)
   const setLast = useSetPluginState(kit, NOTE_LAST_RECIPIENT)
   const last = usePluginState(kit, NOTE_LAST_RECIPIENT)
@@ -485,7 +487,7 @@ function NewNote({ stand, page, anchors }: { stand: NewNoteState; page: ItemPage
                 ref={sendButton}
                 type="button"
                 className={form.primary}
-                disabled={sending || !ready || !send.enabled}
+                disabled={!canSend || sending || !ready || !send.enabled}
                 onClick={() => send.run()}
               >
                 {t("Send note")}

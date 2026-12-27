@@ -274,7 +274,7 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/asset-pages", o.screenByWindow(o.assetPages))
 	mux.Handle("POST /api/warnings", o.screenByWindow(o.warnings))
 	mux.Handle("POST /api/log", o.screenByWindow(o.windowLog))
-	mux.Handle("GET /api/developer-log", o.screen(o.readDeveloperLog))
+	mux.Handle("GET /api/developer-log", o.screenNotInPane(o.readDeveloperLog))
 	mux.Handle("POST /api/developer-log/clear", o.screen(o.clearDeveloperLog))
 	mux.Handle("POST /api/ai-edit-tickets", o.screenByWindow(o.aiEditTicket))
 	mux.Handle("POST /api/screen-plugins/disable", o.screen(o.disablePluginsFromScreen))

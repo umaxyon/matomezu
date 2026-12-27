@@ -124,7 +124,7 @@ export function createSendQueue(deps: SendQueueDeps) {
     pending = pending.filter(q => q !== p)
     p.answer({ ok: false, reason: "not-saved" })
     show()
-    // 内蔵ブラウザの窓が自分で行ったか、AI が押した物は、常駐が通さない。利用者は何もしていないので知らせない
+    // 内蔵ブラウザの窓が、まだ誰も押していないうちに自分で行った物は、常駐が通さない。利用者は何もしていないので知らせない
     if (p.input !== "") tell()
     if (pending.length === 0) told = false
   }

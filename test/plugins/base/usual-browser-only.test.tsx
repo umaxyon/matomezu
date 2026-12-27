@@ -3,6 +3,7 @@ import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { DeveloperLogView } from "../../../web/src/plugins/base/developer-log/DeveloperLogView"
 import { PermissionAskDialog } from "../../../web/src/plugins/base/participant/PermissionAskDialog"
 import { ToolDeniedDialog } from "../../../web/src/plugins/base/participant/ToolDeniedDialog"
 import { BundledNewerLine, BundledPluginRows } from "../../../web/src/plugins/base/settings/BundledPluginRows"
@@ -165,4 +166,10 @@ test("［ふだんのブラウザで開く］は常駐に頼み、開けなけ�
   fails = true
   await press()
   expect(screen.getByRole("alert").textContent).toBe("開けませんでした。ターミナルで matomezu open を実行してください")
+})
+
+test("実行ログは、内蔵ブラウザの窓では出さず、ふだんのブラウザで見ると知らせる", () => {
+  show(true, <DeveloperLogView />)
+  expect(screen.queryByRole("tab", { hidden: true })).toBeNull()
+  expect(screen.getByText(NOTE)).toBeTruthy()
 })

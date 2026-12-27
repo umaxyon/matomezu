@@ -61,10 +61,11 @@ test("鍵を持てないタブは no-key、内蔵ブラウザでない窓は usu
 test("番号は、AI がツールを動かしていない間に押した時だけ取る", async () => {
   const w = fakeWindow({ grant: "g" })
   const tab = await entered(w)
+  expect(tab.input()).toBe("") // まだ押していない
   w.press()
-  expect(tab.input()).toBe("") // まだ様子を知らない
+  expect(tab.input()).toBe("unsendable") // まだ様子を知らない
   tab.told({ live: true, input: "1" })
-  expect(tab.input()).toBe("")
+  expect(tab.input()).toBe("unsendable")
   w.press()
   expect(tab.headers()[PANE_INPUT_HEADER]).toBe("1")
   tab.told({ live: true, input: "2", running: true })
@@ -72,10 +73,10 @@ test("番号は、AI がツールを動かしていない間に押した時だ�
   expect(tab.input()).toBe("1") // 押し直すまで、前の番号のまま
   tab.told({ live: true, input: "4", running: true })
   w.press()
-  expect(tab.input()).toBe("")
+  expect(tab.input()).toBe("unsendable")
   tab.told({ live: false })
   w.press()
-  expect(tab.input()).toBe("")
+  expect(tab.input()).toBe("unsendable")
 })
 
 test("AI が焦点を移したか打ち込んだときだけ、ツールの終わりに焦点を外す", async () => {
@@ -134,6 +135,9 @@ test("アクションは、遅れて送り直しても、押した時の番号�
   input = ""
   expect(await queue.add([{ action: "b", args: {} }] as never, false)).toMatchObject({ ok: false })
   expect(toasts).toHaveLength(1)
+  input = "unsendable" // 送れない時に利用者が押した物は、断られたら知らせる
+  expect(await queue.add([{ action: "c", args: {} }] as never, false)).toMatchObject({ ok: false })
+  expect(toasts).toHaveLength(2)
 })
 
 test("ふだんのブラウザで開くのを常駐に頼み、断られるか、開けないか、つながらなければ投げる", async () => {
