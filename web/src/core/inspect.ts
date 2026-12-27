@@ -5,14 +5,14 @@
 import { type Actor, canAct, isUser, isVisitor } from "./actor"
 import { allPagesOf, findBinder, findPage, foundPage, NO_BINDER, NO_PAGE } from "./book"
 import { bookAnnotationAllowed } from "./book-annotation"
-import type { ActionId, SubjectId } from "./catalog"
+import type { ActionId } from "./catalog"
+import { centerAllows } from "./center-allows"
 import { type CoreCatalog, pageType } from "./core-catalog"
 import {
   type ActionContext,
   type ActionDef,
   ANY_PAGE_TYPE,
   attachedTo,
-  BASE_TARGETS,
   changesBookOnly,
   isInOutermost,
   isOnPage,
@@ -321,20 +321,11 @@ function permissionQuery(
 // 参加者を作る役（AI が参加を頼むときに matomezu が行うアクションのうち make-participant）は、参加が確定する前にも行える
 const joinsWithoutParticipation = (def: ActionDef): boolean => def.runsWhenAIJoins === "make-participant"
 
-// コントロールセンターが、対象の種類（対象の定義）のアクションを全部許すか
-const allowsSubject = (center: ControlCenterDef, target: string): boolean =>
-  center.subjects === "all" ? !BASE_TARGETS.includes(target) : (center.subjects?.includes(target as SubjectId) ?? false)
-
-// コントロールセンターがアクションを許すかのステップ。アクションの writes の種類も、全部許されている必要がある（コントロールセンターの actions に並べたアクションも、
-// 変える別の種類は許されていなければ使えない）。フォローステップが応じて書く種類は数えない（応じる側の持ち主が、誰が変えても同じに応じる物）
+// コントロールセンターがアクションを許すかのステップ
 const centerSteps = (def: ActionDef, center: ControlCenterDef): Step<boolean>[] => [
   {
     from: { source: "controlCenter", id: center.id, field: "actions" },
-    value:
-      (center.actions.includes(def.id as ActionId) || allowsSubject(center, def.target)) &&
-      (def.writes ?? []).every(s => allowsSubject(center, s))
-        ? true
-        : null,
+    value: centerAllows(center, def) ? true : null,
   },
 ]
 

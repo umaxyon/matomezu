@@ -89,6 +89,15 @@ export const refusedInBackyard = (detail: string): Refused => ({
   detail,
 })
 
+// 断りの種類: 利用者でない者が、ゴミ箱に入れずに消す・ゴミ箱の中の物を消すか外へ出す（土台が断るので、名前空間は付かない。NotAllowed の because の user-only は、利用者だけが変える設定の項目で、これとは別）
+const USER_ONLY = "user-only"
+export const refusedForUserOnly = (detail: string): Refused => ({
+  ok: false,
+  reason: "refused",
+  kind: USER_ONLY,
+  detail,
+})
+
 // 原因を言う規則の断り（detail は AI への説明に載る英語の文）
 export type RefusedWith = { ok: false; reason: "refused"; detail: string }
 export const refusedWith = (detail: string): RefusedWith => ({ ok: false, reason: "refused", detail })

@@ -70,7 +70,7 @@ describe("コントロールセンター", () => {
         controlCenter: CENTER,
       })
     // 設定を変えさせないコントロールセンター
-    const locked = withCenter({ actions: [] })
+    const locked = withCenter({ actions: [], library: undefined })
     expect(locked.actions.perform("@matomezu/base:settings-set", { values: skin }).ok).toBe(false)
     expect(isShown(locked, locked.state.getState(), "s1", "@matomezu/base:settings-set")).toBe(false)
     expect(createBookIn(locked, "s1", { into: HOME_ID, title: "x" })).toBe(false)

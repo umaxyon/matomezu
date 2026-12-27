@@ -162,7 +162,7 @@ export function binnedBetween(was: Library, now: Library): { trashed: string[]; 
   }
 }
 
-// 断りの種類: バックヤードの中の物の名前を変える・持ち主でないプラグインがバックヤードにブックを作る（土台が断るので、名前空間は付かない）
+// 断りの種類: バックヤードの中のブックの名前を変える・消す、中と外の間で物を動かす・持ち主でないプラグインがバックヤードにブックを作る（土台が断るので、名前空間は付かない）
 export const IN_BACKYARD = "in-backyard"
 
 // 書庫 library に足りないシステムフォルダの印（機能台帳 catalog に定義が在り、ゴミ箱の外に行が無い物。印の順）
