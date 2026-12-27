@@ -41,11 +41,11 @@ test("テーマの値を引く関数（resolveTokens・bookTokens）を読むの
   expect(offenders).toEqual([])
 })
 
-test("ページのタイプの slide.allowed に書くのは、ケイパビリティ @matomezu/slide:on-slide を持つ形だけ", async () => {
+test("ページのタイプの slide.allowed に書くのは、ケイパビリティ @matomezu/base:on-slide を持つ形だけ", async () => {
   const { CORE_CATALOG } = await import("../support")
   const others = [...CORE_CATALOG.pageTypes.values()].flatMap(t =>
     (t.slide?.allowed ?? [])
-      .filter(id => !CORE_CATALOG.items.get(id)?.capabilities.includes("@matomezu/slide:on-slide"))
+      .filter(id => !CORE_CATALOG.items.get(id)?.capabilities.includes("@matomezu/base:on-slide"))
       .map(id => `${t.id}: ${id}`),
   )
   expect(others).toEqual([])

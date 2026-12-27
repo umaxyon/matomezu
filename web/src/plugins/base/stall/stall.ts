@@ -293,7 +293,7 @@ export const workroomStallFrom = (
 const stallNoticeOf = (title: string, ms: number): string =>
   `You have had no movement for ${Math.floor(ms / 60_000)} minutes while holding your current work ${title}, and you are not waiting for the user's answer. ` +
   "Go on with it. If you are waiting for something matomezu does not know, such as a background task, keep waiting. " +
-  "If you are waiting for another AI's reply, ask the user once with @matomezu/question:question-ask whether to keep waiting for it (to wait, or to write what to do instead): " +
+  "If you are waiting for another AI's reply, ask the user once with a question (an answer sheet) whether to keep waiting for it (to wait, or to write what to do instead): " +
   `when the user tells you to wait (or already did for this wait), perform ${WAIT_ALLOW.id} and keep waiting; otherwise do as the user writes.`
 
 // worktree 重複通知の組の片方: ワークルームの id workroom と名前 name、ほかのホストの参加者ならそのホストエイリアス host、フックが読んだブランチ branch（読めなければ無い）

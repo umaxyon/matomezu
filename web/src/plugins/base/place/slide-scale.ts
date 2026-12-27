@@ -4,13 +4,21 @@
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Point, Rect, Size } from "../../../core/geom"
 import type { PlacedShape } from "../../../core/placed"
+import { kit } from "../kit"
 import { NO_FIGURE, NO_SHAPE_DEF, NO_SIZE, placedSize, shapeDefOf, shapeFigureOf, stretchOf } from "./placed"
 import { CANNOT_RESIZE, type Edges, figureResized, figureStretchedBy, settledShape } from "./size"
 
+declare module "../../../core/catalog" {
+  interface CapabilityTable {
+    "@matomezu/base:on-slide": true // 形だけの並び（ページの slide）に置ける
+    "@matomezu/base:scales": true // slide で中身ごと拡大して描ける（タイプが slide.scaled に印で選ぶ）
+  }
+}
+
 // ページのタイプの slide に並べる形のケイパビリティの印: 置ける形（slide.allowed。ケイパビリティ on-slide を持つ形を機能台帳の順に）と、
 // そのうち中身ごと拡大して描く形（slide.scaled の items。ケイパビリティ scales を持つ形）
-export const ON_SLIDE_ITEMS = [{ capability: "@matomezu/slide:on-slide" }] as const
-export const SLIDE_SCALED_ITEMS = [{ capability: "@matomezu/slide:scales" }] as const
+export const ON_SLIDE_ITEMS = [{ capability: kit.name("on-slide") }] as const
+export const SLIDE_SCALED_ITEMS = [{ capability: kit.name("scales") }] as const
 
 const round = (n: number, by = 100): number => Math.round(n * by) / by
 

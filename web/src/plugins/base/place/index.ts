@@ -59,6 +59,7 @@ export {
   unpinPage,
 } from "./items"
 export { findShapeOnPage, replaceShapeOnPage } from "./on-page"
+export { ON_SLIDE_CHECK } from "./on-slide-check"
 export { endOwners, passes, runsAlongEdge, segmentsCross, segmentThroughRect } from "./passes"
 export type { PortArea, PortPart, Ports, Stretch } from "./placed"
 export {
