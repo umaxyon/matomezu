@@ -124,6 +124,20 @@ test("プラグインの ui.tsx は JSX を持つ（JSX が無ければ ui.ts。
   expect(readdirSync(SCAFFOLD).filter(n => /^ui\.tsx?\.tmpl$/.test(n))).toHaveLength(1)
 })
 
+// コンポーネントになる物: function・class・memo・forwardRef と、JSX か中かっこの本体を返すアロー関数（JSX の値だけの ui.tsx には、どれも要らない）
+const DEFINES_COMPONENT = /\bfunction\b|\bclass [A-Z]|\b(memo|forwardRef)\(|=>\s*(\(?\s*<|\{)/
+test("ビルトインプラグインの ui.tsx にはコンポーネントを書かない（別の .tsx に置いて結ぶ。アイコンなどの JSX の値は書いてよい）", () => {
+  expect("const A = () => <b />").toMatch(DEFINES_COMPONENT)
+  expect("const A = ({ x }: P) => {\n  return <b />\n}").toMatch(DEFINES_COMPONENT)
+  expect("function A() {").toMatch(DEFINES_COMPONENT)
+  expect("{ [ICON.id]: <Icon />, s: LIMITS.map(s => s.id) }").not.toMatch(DEFINES_COMPONENT)
+  const offenders = sources
+    .filter(f => crateOf(f.rel) === "plugins" && f.rel.endsWith("/ui.tsx"))
+    .filter(f => DEFINES_COMPONENT.test(f.text))
+    .map(f => f.rel)
+  expect(offenders).toEqual([])
+})
+
 // base の utils は、どの機能にも属さない共通の処理の置き場なので、base の utils の外のファイルを読まない。base の機能のフォルダも、直下のファイルも、kit も（kit は base の全部の文言を読むので、機能のフォルダにつながる）（plugins の「プラグインどうしの関係」）
 test("base の utils は、base の utils の外のファイルを読まない", () => {
   const utils = sources.filter(f => f.rel.startsWith("plugins/base/utils/"))
