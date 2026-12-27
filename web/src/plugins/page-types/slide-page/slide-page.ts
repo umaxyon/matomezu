@@ -7,9 +7,11 @@ import {
   DIAGRAM_THEME_TYPE,
   itemMinimapMarks,
   itemsSearch,
+  ON_SLIDE_ITEMS,
   PAGE_PAPER_COLOR,
   PAGE_THEME,
   PAPER_IDS,
+  SLIDE_SCALED_ITEMS,
   slideAiBrokenWords,
   slideAiPlaced,
   slideAiTruncated,
@@ -33,11 +35,6 @@ export const SLIDE_PRESENTATION = kit.definePresentation({
   search: itemsSearch(slideOf, (item, props) => ({ action: "@matomezu/slide:slide-update", args: { item, props } })),
 })
 
-// スライドに置く形は、ケイパビリティ on-slide を持つ形を機能台帳の順に。そのうち scales を持つ形は中身ごと拡大し、
-// 置いたときの拡大率（PLACED_SCALE）をかけて描く
-const SLIDE_ITEMS = [{ capability: "@matomezu/slide:on-slide" }] as const
-const SCALED_ITEMS = [{ capability: "@matomezu/slide:scales" }] as const
-
 export const SLIDE_PAGE = kit.definePageType({
   id: "slide",
   version: 1,
@@ -48,9 +45,10 @@ export const SLIDE_PAGE = kit.definePageType({
   // 1 つのスライド（バインダ）の中は、紙と向きをそろえる
   paper: { allowed: PAPER_IDS, default: "@matomezu/base:ratio-16x9", orientation: "landscape" },
   items: { allowed: [] },
+  // 中身ごと拡大する形は、置いたときの拡大率（PLACED_SCALE）をかけて描く
   slide: {
-    allowed: SLIDE_ITEMS,
-    scaled: { items: SCALED_ITEMS, scale: PLACED_SCALE },
+    allowed: ON_SLIDE_ITEMS,
+    scaled: { items: SLIDE_SCALED_ITEMS, scale: PLACED_SCALE },
   },
   // バインダごとに、すべてのスライドの下に敷くバインダ背景を 1 枚持つ（スライドごとに、敷くかを設定の項目で選ぶ）
   binderBackground: true,

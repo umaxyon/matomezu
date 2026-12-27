@@ -7,6 +7,11 @@ import type { PlacedShape } from "../../../core/placed"
 import { NO_FIGURE, NO_SHAPE_DEF, NO_SIZE, placedSize, shapeDefOf, shapeFigureOf, stretchOf } from "./placed"
 import { CANNOT_RESIZE, type Edges, figureResized, figureStretchedBy, settledShape } from "./size"
 
+// ページのタイプの slide に並べる形のケイパビリティの印: 置ける形（slide.allowed。ケイパビリティ on-slide を持つ形を機能台帳の順に）と、
+// そのうち中身ごと拡大して描く形（slide.scaled の items。ケイパビリティ scales を持つ形）
+export const ON_SLIDE_ITEMS = [{ capability: "@matomezu/slide:on-slide" }] as const
+export const SLIDE_SCALED_ITEMS = [{ capability: "@matomezu/slide:scales" }] as const
+
 const round = (n: number, by = 100): number => Math.round(n * by) / by
 
 // slide の形の拡大率と大きさ

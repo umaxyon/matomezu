@@ -235,6 +235,34 @@ func TestJoinRulesAndRequest(t *testing.T) {
 	}
 }
 
+// ADE のワークスペースの名前は MCP が自動で添えるので、長くても参加が断られないよう、常駐が受ける字の数に切って送る
+func TestJoinCutsALongAdeWorkspace(t *testing.T) {
+	t.Parallel()
+	fits := strings.Repeat("🧪", aiwire.AdeWorkspaceMax)
+	for _, c := range []struct{ name, workspace, want string }{
+		{"long", " " + fits + "x", fits},
+		{"just fits", fits, fits},
+		{"only spaces", "  ", ""},
+	} {
+		api := &fakeAPI{answer: `{"ok":true,"participant":"p7"}`}
+		talkAt(t, api, func() string { return "" }, Joining{Env: "wsl-linux", AdeWorkspace: func() string { return c.workspace }},
+			`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"join","arguments":{"model":"m","link":"L1"}}}`)
+		if len(api.posts) != 1 {
+			t.Fatalf("%s: posts = %v", c.name, api.posts)
+		}
+		var body map[string]any
+		if err := json.Unmarshal([]byte(strings.TrimPrefix(api.posts[0], "api/ai/join ")), &body); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := body["adeWorkspace"].(string); got != c.want {
+			t.Errorf("%s: adeWorkspace = %q, want %q", c.name, got, c.want)
+		}
+		if _, has := body["adeWorkspace"]; has != (c.want != "") {
+			t.Errorf("%s: posts = %v", c.name, api.posts)
+		}
+	}
+}
+
 func TestActionsReturnsTheAICatalog(t *testing.T) {
 	got := talk(t, &fakeAPI{}, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"actions","arguments":{}}}`)
 	if text := got[0]["result"].(map[string]any)["content"].([]any)[0].(map[string]any)["text"]; text != aiCatalogJSON {

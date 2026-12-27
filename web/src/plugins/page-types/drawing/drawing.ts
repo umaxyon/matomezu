@@ -1,5 +1,13 @@
 // 図面のページのタイプ: ページを持ち、ページごとに紙を置き、紙の上にアイテム（形と、形どうしを結ぶ線）を置く。見た目（テーマと紙の色）は base の設定の項目で変えられる
-import { DIAGRAM_THEME_TYPE, edgesFit, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
+import {
+  DIAGRAM_THEME_TYPE,
+  edgesFit,
+  ON_SLIDE_ITEMS,
+  PAGE_PAPER_COLOR,
+  PAGE_THEME,
+  PAPER_IDS,
+  SLIDE_SCALED_ITEMS,
+} from "../../base"
 import { COMPARE_OPTIONS_EXAMPLE, SYSTEM_EXAMPLE, TALK_WITH_NUMBERS_EXAMPLE, USECASE_EXAMPLE } from "./examples"
 import { AWS_API_EXAMPLE, AWS_WEB_EXAMPLE } from "./examples-aws"
 import { CLASS_EXAMPLE, ER_EXAMPLE } from "./examples-class-er"
@@ -27,11 +35,6 @@ const ITEMS = [
   "@matomezu/scrap:shape-scrap-box",
   "@matomezu/line:connector-line",
 ] as const
-
-// 背景に置く形（ページの slide。背景編集モードで置く）は、ケイパビリティ on-slide を持つ形を機能台帳の順に。
-// そのうち scales を持つ形は中身ごと拡大して描く。置いたときは等倍で、角のつまみで中身ごと拡大する
-const BACKGROUND_ITEMS = [{ capability: "@matomezu/slide:on-slide" }] as const
-const SCALED_ITEMS = [{ capability: "@matomezu/slide:scales" }] as const
 
 export const DRAWING = kit.definePageType({
   id: "drawing",
@@ -61,10 +64,11 @@ export const DRAWING = kit.definePageType({
     allowed: ITEMS,
     edgeAttachment: true,
   },
+  // 背景（ページの slide。背景編集モードで置く）。中身ごと拡大する形も、置いたときは等倍
   slide: {
-    allowed: BACKGROUND_ITEMS,
+    allowed: ON_SLIDE_ITEMS,
     background: true,
-    scaled: { items: SCALED_ITEMS, scale: 1 },
+    scaled: { items: SLIDE_SCALED_ITEMS, scale: 1 },
   },
   actions: { add: [kit.name("page-align")] }, // ほかに使うアクションは、選んだアイテム・プレゼンテーション・ページについて来る
 

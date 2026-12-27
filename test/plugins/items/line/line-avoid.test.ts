@@ -1,18 +1,13 @@
 // 線が、ほかの形の縁・端の形を中に持つ形の文字・ほかの線を避けて通る（items/line/route.ts の cheaperRoute・spread.ts の untangleLines）を確かめる
+
 import { expect, test } from "bun:test"
 import type { Point } from "../../../../web/src/plugin-api"
 import { type PortArea, passes, runsAlongEdge, segmentsCross } from "../../../../web/src/plugins/base"
 import { drawLines, newLineCache, routeInputOf } from "../../../../web/src/plugins/items/line/drawn"
 import type { PlacedLine } from "../../../../web/src/plugins/items/line/placed"
 import { cheaperRoute, route } from "../../../../web/src/plugins/items/line/route"
+import { line } from "./line"
 
-const line = (id: string, from: string, to: string): PlacedLine => ({
-  id,
-  item: "@matomezu/line:connector-line",
-  from,
-  to,
-  props: {},
-})
 const box = (x: number, y: number, w = 80, h = 40): PortArea => ({ x, y, w, h })
 const pathOf = (lines: PlacedLine[], rects: Map<string, PortArea>, id: string): Point[] =>
   drawLines(lines, rects, true).find(d => d.id === id)?.points ?? []

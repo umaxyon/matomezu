@@ -55,6 +55,10 @@ const ClearInSame = "same"
 // BulkMax は、AI が perform の 1 回で並べて頼めるアクションの数
 const BulkMax = 10
 
+// AdeWorkspaceMax は、参加の頼みが添える ADE のワークスペースの名前の、いちばん多い文字（コードポイント）の数（web/src/plugins/base/participant/ai-ui.ts の ADE_WORKSPACE_MAX と同じ）。
+// MCP はこの数に切って添え、常駐は超えた頼みを断る
+const AdeWorkspaceMax = 120
+
 // AI 間メッセージを受けたときの、いつ渡るか（send_message の答えの delivers）
 const (
 	DeliversNow      = "now"       // 起こす知らせを渡せる matomezu watch がつながっていて、すぐ渡す

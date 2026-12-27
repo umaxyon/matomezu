@@ -147,7 +147,7 @@ export type Step = {
   cut?: (out: string) => string[]
   // 落ちたテストだけを流し直すコマンド。無ければ流し直さない
   rerun?: (failures: Failure[]) => string[][] | undefined
-  // 別の地点（root に checkout してある）で、落ちたテストを確かめるコマンド（tester.ts の probeIn）。その地点に無いファイルは外し、残らなければ空を返す（何も流さない）。この口の無い段は全部流す
+  // 別の地点（root に checkout してある）で、落ちたテストを確かめるコマンド（tester-bisect.ts の probeIn）。その地点に無いファイルは外し、残らなければ空を返す（何も流さない）。この口の無い段は全部流す
   rerunAt?: (failures: Failure[], root: string) => string[][]
   // 落ちたら、流し直す前に、はじめの回の跡（次に流すと上書きされる物）を logs に写す。外されたブランチが原因を調べるのに使う
   keep?: (queue: string, logs: string) => void

@@ -3,7 +3,15 @@
 
 import { z } from "zod"
 import { SHOWN_KINDS } from "../../../plugin-api"
-import { ART_TOKENS, DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
+import {
+  ART_TOKENS,
+  DIAGRAM_THEME_TYPE,
+  ON_SLIDE_ITEMS,
+  PAGE_PAPER_COLOR,
+  PAGE_THEME,
+  PAPER_IDS,
+  SLIDE_SCALED_ITEMS,
+} from "../../base"
 import { sequenceAiBrokenWords, sequenceAiColors, sequenceAiTruncated } from "./ai"
 import {
   ASK_AI_EXAMPLE,
@@ -22,11 +30,6 @@ import { SEQUENCE_SEARCH } from "./search"
 import { LifelineSchema, lostLifeline, StepSchema, sequenceOf } from "./steps"
 import { captionOf } from "./texts"
 import { SEQUENCE_TOOLS } from "./tools"
-
-// 背景に置く形（ページの slide。背景編集モードで置く）は、ケイパビリティ on-slide を持つ形を機能台帳の順に。
-// そのうち scales を持つ形は中身ごと拡大して描く。置いたときは等倍で、角のつまみで中身ごと拡大する
-const BACKGROUND_ITEMS = [{ capability: "@matomezu/slide:on-slide" }] as const
-const SCALED_ITEMS = [{ capability: "@matomezu/slide:scales" }] as const
 
 // シーケンス図のキーの範囲（シーケンス図のプレゼンテーションで描いている間に探す）
 export const SEQUENCE_KEY_SCOPE = kit.defineKeyScope({
@@ -94,7 +97,8 @@ export const SEQUENCE = kit.definePageType({
   paper: { allowed: PAPER_IDS, default: "@matomezu/base:a4", orientation: "portrait" },
   fields: { lifelines: z.array(LifelineSchema).min(1), steps: z.array(StepSchema) },
   items: { allowed: [] },
-  slide: { allowed: BACKGROUND_ITEMS, background: true, scaled: { items: SCALED_ITEMS, scale: 1 } },
+  // 背景（ページの slide。背景編集モードで置く）。中身ごと拡大する形も、置いたときは等倍
+  slide: { allowed: ON_SLIDE_ITEMS, background: true, scaled: { items: SLIDE_SCALED_ITEMS, scale: 1 } },
   actions: {}, // 使うアクションは、プレゼンテーション・ページについて来る
   theme: "@matomezu/base:standard",
   themeTypes: [DIAGRAM_THEME_TYPE],

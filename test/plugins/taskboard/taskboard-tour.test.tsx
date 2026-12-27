@@ -1,7 +1,8 @@
 // 使い方のツアー「タスクボード」「ストーリーマップ」: ツアー用のプロジェクトだけを出し、スポットの view（コントロールセンターのプロジェクトの画面）で順に指す。
 // ランドマークの準備（taskboard/tour/tour-refs.tsx）は、一覧の物を指すと一覧を開き、レーンの物・ストーリーの地図を指すとそのボードを出す。
 // 「ストーリーマップ」の矢印と右の枠の物を指すと、そのストーリーを選ぶ。離れると、一覧とボードと選びは前に戻す。設定は変えない
-import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
+
+import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { MOTION_MS } from "../../../web/src/plugins/base"
 import { landmarkElement } from "../../../web/src/plugins/base/landmark/landmarks"
@@ -33,21 +34,10 @@ import { pluginValueOf, WINDOW_PLACE } from "../../../web/src/store/plugin-state
 import { SAMPLE_BOOKS } from "../../sample-books"
 import { renderScreen } from "../../screen"
 import { worldRows } from "../../support"
+import { setupTourWindow } from "../../tour-window"
 
-// 窓の中で見えているかは大きさで測るので、テストの間はどの要素にも大きさを持たせる。鳥が描き直し続けないよう、動きを減らす設定にする
-// （motion を true にしたテストだけ、ボードを替えるときに中身を滑らせる）
-const rect = HTMLElement.prototype.getBoundingClientRect
-const media = globalThis.matchMedia
 let motion = false
-beforeAll(() => {
-  HTMLElement.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 10, 10)
-  globalThis.matchMedia = (query: string) =>
-    Object.defineProperty(media(query), "matches", { value: !motion && query.includes("reduced-motion") })
-})
-afterAll(() => {
-  HTMLElement.prototype.getBoundingClientRect = rect
-  globalThis.matchMedia = media
-})
+setupTourWindow(() => motion)
 afterEach(() => {
   cleanup()
   motion = false

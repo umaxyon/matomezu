@@ -724,7 +724,6 @@ export const FR_BASE = {
   "@matomezu/base:Back to the screen": "Retour à l'écran",
   "@matomezu/base:Drag it onto the page": "Faites-le glisser sur la page",
   "@matomezu/base:Shown at {percent}% of its size on the page": "Affiché à {percent} % de sa taille sur la page",
-  "@matomezu/base:Does not fit on the paper at this size": "Trop grand pour le papier",
   "@matomezu/base:Copy example": "Copier l'exemple",
   "@matomezu/base:Copy to library": "Copier dans la bibliothèque",
   "@matomezu/base:Sample diagrams that an AI refers to when it draws":

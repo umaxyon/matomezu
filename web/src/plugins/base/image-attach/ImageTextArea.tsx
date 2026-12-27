@@ -9,10 +9,11 @@ import { Problem } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { TextArea } from "../text/TextField"
 import { belowOf, ChoiceBubble } from "../utils/ChoiceBubble"
+import { draggingFiles } from "../utils/dragging-files"
 import type { BubbleAt } from "../utils/fit"
 import styles from "./ImageTextArea.module.css"
 import { ImageThumbs } from "./ImageThumbs"
-import { draggingFiles, useImageAdding } from "./image-adding"
+import { useImageAdding } from "./image-adding"
 
 export function ImageTextArea({
   images,

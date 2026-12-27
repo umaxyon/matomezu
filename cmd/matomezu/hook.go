@@ -129,6 +129,8 @@ type hookInput struct {
 	Update updateReport `json:"-"`
 	// PartMismatch は、AI ごとの部品が、それを動かすこの matomezu より新しい事（話しかけに添える。常駐が受けなければ、フックが自分で AI に伝える。新しくなければ nil）
 	PartMismatch *aiwire.PartMismatch `json:"-"`
+	// WakesStopped は、起こす知らせが会話に届かないままだと AI に伝える文（会話に参加者が結ばれているときだけ足す。空なら伝えない）
+	WakesStopped string `json:"-"`
 	// JoinedMax は、フックが AI に渡せる、参加を伝える文の字数の上限（話しかけに添えて名乗る。常駐が収める。0 は上限なし）
 	JoinedMax int `json:"-"`
 	// ChecksReplies は、AI ごとの部品が、呼び出しの返事に載せた知らせが AI に渡ったかをターンの終わりに確かめる（コンテキストの量に添えて名乗る。checkReplies）
@@ -208,6 +210,9 @@ func talked(out io.Writer, hook hookInput, context, format string, api hookAPI) 
 	}
 	if hook.PartMismatch != nil && !reply.PartMismatchSeen {
 		context = strings.TrimSpace(context + "\n" + hook.PartMismatch.Text())
+	}
+	if hook.WakesStopped != "" && reply.Joined == aiwire.JoinedHeld {
+		context = strings.TrimSpace(context + "\n" + hook.WakesStopped)
 	}
 	var say, ai, joined []string
 	if reply.ForAI != "" {

@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test"
+import { expect, jest, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import {
@@ -6,6 +6,8 @@ import {
   type Matomezu,
   mcpServer,
   onCompaction,
+  type Processes,
+  RESTART_MAX,
   sendModel,
   sendOffscreen,
   startOffscreen,
@@ -33,6 +35,7 @@ const lineOf = (args: string[]) =>
     .replace(/--host \d+/, "--host <pid>")
     .replace(/--host=\d+/, "--host=<pid>")
     .replace(/--replaces=\S+/, "--replaces=<id>")
+    .replace(/--watch-failed=exit status \d+/, "--watch-failed=<why>")
     .replace(/--web \S+/, "--web .")
 
 // 今の部品が呼ぶ行は、どれも表に載っている（表は消さずに足すので、載っていれば後の版の matomezu でも読めると Go のテストが見張る）
@@ -52,7 +55,28 @@ test("the lines the opencode plugin runs are in part-lines.txt", async () => {
   onCompaction("ses_parts_2")
   const head = { id: "msg_parts_checkpoint", role: "user", metadata: { keepID: "msg_parts_kept" } }
   await compactedTurn(session, m, { sessionID: "ses_parts_2", messages: [head] }, p)
-  startWatch({ bin: "/x/parts-matomezu" }, p)()
+  // 続かない watch の訳を添える行
+  jest.useFakeTimers()
+  try {
+    const failing: Matomezu = { bin: "/x/parts-matomezu" }
+    let end = () => {}
+    const spawn: Processes["spawn"] = (m, args, ended) => {
+      end = () => ended(() => "exit status 5")
+      return p.spawn(m, args, ended)
+    }
+    const stop = startWatch(failing, { ...p, spawn })
+    // 起きてすぐ終わるのを、間が上限に延びるまで繰り返す
+    for (let wait = 1_000; wait < RESTART_MAX * 2; wait *= 2) {
+      end()
+      jest.advanceTimersByTime(Math.min(wait, RESTART_MAX))
+    }
+    onArrived(r, { tui: "T", sessionID: "ses_parts_failing", from: "ses_parts_2" })
+    for (const id of ["ses_parts_failing", "ses_parts_3"])
+      await talked(session, failing, say, { sessionID: id, prompt: { text: "hi" } }, p, r)
+    stop()
+  } finally {
+    jest.useRealTimers()
+  }
   const stopOffscreen = startOffscreen({ bin: "/x/parts-offscreen" }, p)
   const s = newSeen()
   onShown(s, "ses_parts_gone", 0)
@@ -65,6 +89,7 @@ test("the lines the opencode plugin runs are in part-lines.txt", async () => {
   lines.push(...[...source.matchAll(/" (opencode executable)"/g)].map(found => found[1] ?? ""))
   expect(lines).toContain("opencode hook offscreen --host=<pid>")
   expect(lines).toContain("opencode hook compacted")
+  expect(lines).toContain("opencode hook prompt --watch-failed=<why> --joined=split")
   expect(new Set(lines).size).toBeGreaterThanOrEqual(6)
   expect(lines.filter(line => !known.has(line))).toEqual([])
 })

@@ -11,7 +11,7 @@ export const IT_BOX = {
   "@matomezu/box:Change": "Cambia",
   "@matomezu/box:Remove": "Rimuovi",
   "@matomezu/box:OK": "OK",
-  "@matomezu/box:Does not fit on the paper": "Non sta sulla carta",
+  "@matomezu/box:Does not fit on the paper": "Non entra nella carta",
   "@matomezu/box:Fill": "Riempimento",
   "@matomezu/box:Filled": "Pieno",
   "@matomezu/box:Outline only": "Solo contorno",

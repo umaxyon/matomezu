@@ -295,6 +295,31 @@ export const MODEL_TRIAL_MESSAGES = defineMessages({
     en: "You can close this dialog and the trial goes on. Keep the window open.",
     ja: "このダイアログを閉じても、試験は続きます。窓は開いたままにしてください。",
   },
+  "Workflow of the project {name}": {
+    en: "Workflow of the project {name}",
+    ja: "プロジェクト「{name}」のワークフロー",
+  },
+  "Conditions to pass": { en: "Conditions to pass", ja: "合格の条件" },
+  "The workflow trial ended": { en: "The workflow trial ended", ja: "ワークフローの試験が終わりました" },
+  "The workflow trial ended: {score} points": {
+    en: "The workflow trial ended: {score} points",
+    ja: "ワークフローの試験が終わりました: {score} 点",
+  },
+  "The result goes back to the host that asked for it": {
+    en: "The result goes back to the host that asked for it",
+    ja: "結果は、頼んだホストに返します",
+  },
+  "See the result": { en: "See the result", ja: "結果を見る" },
+  "Close the result": { en: "Close the result", ja: "結果を閉じる" },
+  "{name}: ended without a score ({workflow})": {
+    en: "{name}: ended without a score ({workflow})",
+    ja: "{name}: 点が付かずに終わりました（{workflow}）",
+  },
+  "The text of a project is copied to a project for the trial, and the AI is given one small task there. It is asked not to touch files.":
+    {
+      en: "The text of a project is copied to a project for the trial, and the AI is given one small task there. It is asked not to touch files.",
+      ja: "プロジェクトの文を試験用プロジェクトに写し、小さな課題を 1 つ頼みます。ファイルには触れないように頼みます。",
+    },
   "Progress of the trial": { en: "Progress of the trial", ja: "試験の進み" },
   "In progress": { en: "In progress", ja: "進み中" },
   "Not yet": { en: "Not yet", ja: "まだ" },

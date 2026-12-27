@@ -183,7 +183,17 @@ interface Overrides {
 }
 
 // 列挙の値のアイコン: 絵 1 つ。開け閉めのある物（フォルダなど）は、閉じた絵と開いた絵
-export type EnumValueIcon = ReactNode | { readonly closed: ReactNode; readonly open: ReactNode }
+export type EnumValueIcon = ReactNode | OpenCloseIcon
+interface OpenCloseIcon {
+  readonly closed: ReactNode
+  readonly open: ReactNode
+}
+const opensAndCloses = (icon: EnumValueIcon): icon is OpenCloseIcon =>
+  typeof icon === "object" && icon !== null && "closed" in icon && "open" in icon
+
+// 列挙の値のアイコンの、出す絵: 開け閉めのある物は open なら開いた絵、でなければ閉じた絵。ほかはその絵
+export const enumValueIconAt = (icon: EnumValueIcon, open: boolean): ReactNode =>
+  opensAndCloses(icon) ? (open ? icon.open : icon.closed) : icon
 
 // widgets はこのプラグインのウィジェット、commandIcons はメニューなどに出すコマンドのアイコン（無ければ名前の文字だけを出す）、commandIconLooks はその見せ方（書かなければ line）、
 // pageTypeIcons はページのタイプのアイコン（ページタブの頭に出す。名乗らないタイプは、通常のファイルの絵）、
@@ -591,8 +601,8 @@ const guardConnector = (v: ConnectorUi, origin: ViewOrigin): ConnectorUi => ({
   ...(v.overlay ? { overlay: guardView({ ...origin, kind: "connectorOverlay" }, v.overlay) } : {}),
 })
 const guardEnumValueIcon = (icon: EnumValueIcon, origin: ViewOrigin): EnumValueIcon =>
-  typeof icon === "object" && icon !== null && "closed" in icon && "open" in icon
+  opensAndCloses(icon)
     ? { closed: guardNode(origin, icon.closed), open: guardNode(origin, icon.open) }
-    : guardNode(origin, icon as ReactNode)
+    : guardNode(origin, icon)
 const guardDialog = (v: AnyDialogView, origin: ViewOrigin): AnyDialogView =>
   guardView(origin, v, props => createElement(OnStopped, { run: props.onClose }))

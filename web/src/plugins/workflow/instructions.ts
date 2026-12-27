@@ -8,8 +8,10 @@ import { delivery, promptText } from "./prompts"
 import {
   applies,
   COMMON,
+  CURRENT_WORK,
   empty,
   enabled,
+  NO_TICKET,
   PROJECT_SCENES,
   type Scene,
   type Settings,
@@ -18,8 +20,7 @@ import {
   WORKFLOW,
 } from "./settings"
 
-const CURRENT = "@matomezu/taskboard:current-work"
-const READS = [TICKET, CURRENT, ASSIGNMENT.id, WORKFLOW.id] as const
+const READS = [TICKET, CURRENT_WORK, ASSIGNMENT.id, WORKFLOW.id] as const
 const EVENT = z.enum(["all", "work", "role", "note", "message", "stall"])
 type Event = z.infer<typeof EVENT>
 const labels: Record<Scene, string> = {
@@ -46,8 +47,8 @@ function settings(read: Read, id: string) {
   return WORKFLOW.record.safeParse(read(WORKFLOW.id, id)).data ?? empty(id)
 }
 function projectSettings(read: Read, room: string) {
-  const id = current.safeParse(read(CURRENT, room)).data?.ticket
-  if (!id || id === "none") return
+  const id = current.safeParse(read(CURRENT_WORK, room)).data?.ticket
+  if (!id || id === NO_TICKET) return
   const project = ticket.safeParse(read(TICKET, id)).data?.project
   if (!project) return
   const assigned = ASSIGNMENT.record.safeParse(read(ASSIGNMENT.id, room)).data

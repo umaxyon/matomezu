@@ -11,6 +11,7 @@ import { z } from "zod"
 import { NO_STATE } from "../../../plugin-api"
 import { MARKDOWN_PANE_MODES, type MarkdownPaneMode } from "../../base"
 import { kit } from "./kit"
+import { pageText } from "./page-fields"
 import { SCROLL_STATE } from "./scroll-memory"
 
 export const PANES = ["source", "rendered"] as const
@@ -57,7 +58,7 @@ export const PANE_LAYOUT_STATE = kit.definePluginState({
 // 並べ方を決めるときに読む、ページの id と本文（本文を持たないページは空）
 export const paneInputOf = (page: { id: string }): { id: string; text: string } => ({
   id: page.id,
-  text: "text" in page && typeof page.text === "string" ? page.text : "",
+  text: pageText(page),
 })
 
 // ページを開いたときに決める並べ方（本文が空白だけでなければ描いた文書だけ）

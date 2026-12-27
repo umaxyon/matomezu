@@ -51,6 +51,8 @@ type watchCmd struct {
 	Refresh []string `kong:"-"`
 	// ClearIn は、会話のクリアのあとの会話（aiwire.ClearInSame なら同じ会話のまま空になる。空なら添えず、別の会話になる）
 	ClearIn string `kong:"-"`
+	// ClearListed は、会話のクリアを、クリアできると伝えた会話（aiwire.ClearablePath）だけですると名乗るか
+	ClearListed bool `kong:"-"`
 	// OnRefresh は、event: refresh で届いたリフレッシュリクエストを受け取る（非 nil なら呼ぶ）
 	OnRefresh func(ctx context.Context, s *home.Server, r aiwire.WatchRefresh) `kong:"-"`
 	// RefreshModes は、つなぐたびに Refresh を決め直す（nil なら Refresh のまま）
@@ -235,6 +237,9 @@ func (c *watchCmd) query() string {
 		if c.ClearIn != "" {
 			q.Set("clearIn", c.ClearIn)
 		}
+		if c.ClearListed {
+			q.Set("clearListed", "1")
+		}
 	}
 	return q.Encode()
 }
@@ -357,12 +362,7 @@ func watchAck(line int64, id, result string, api hookAPI) error {
 	return err
 }
 
-// readWakes は、SSE の流れ r の wake の知らせを 1 つずつ on に渡す（ほかの知らせは読み捨てる）。行を読むたびに still を聞き、偽なら終える（keep が間を置いて届く）
-func readWakes(r io.Reader, still func() bool, on func(aiwire.WakeOut)) error {
-	return readWatch(r, still, on, nil, nil)
-}
-
-// readWatch は、SSE の流れ r の wake を on に、sessions を onSessions に、refresh を onRefresh に渡す（ほかの知らせは読み捨てる）
+// readWatch は、SSE の流れ r の wake を on に、sessions を onSessions に、refresh を onRefresh に渡す（ほかの知らせは読み捨てる）。行を読むたびに still を聞き、偽なら終える（keep が間を置いて届く）
 func readWatch(r io.Reader, still func() bool, on func(aiwire.WakeOut), onSessions func([]string), onRefresh func(aiwire.WatchRefresh)) error {
 	scan := bufio.NewScanner(r)
 	scan.Buffer(make([]byte, 64*1024), 1<<20)
@@ -557,4 +557,10 @@ func startWatchText(command, how string) string {
 	return fmt.Sprintf("matomezu cannot wake this conversation now: its notices wait until your next matomezu call. "+
 		"Before you end this turn, start `%s` %s, and leave it running (do not wait for it to end). "+
 		"A line it prints means that a notice waits for you.", command, how)
+}
+
+// wakesStoppedText は、起こす知らせを会話に渡す watch が、立て直しても why で終わり続けるときに、AI に伝える文（部品は自分で立て直し続ける）。
+// why は終わった訳（プロセスの出した文のことがあるので、1 行にする）、fix は、それでも続かないときに利用者がする操作（AI のプログラムごとに、その側が渡す）
+func wakesStoppedText(why, fix string) string {
+	return aiwire.NoticeHead + "matomezu's notices (such as what the user does on the matomezu screen for you, and messages from other AIs) do not reach this conversation by themselves now: the program that brings them keeps stopping (" + strings.Join(strings.Fields(why), " ") + "). matomezu keeps trying to start it again. Tell the user, in the user's language, what happened, and what to do if this goes on: " + fix
 }

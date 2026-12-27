@@ -695,7 +695,6 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Back to the screen": "返回界面",
   "@matomezu/base:Drag it onto the page": "拖到页面上",
   "@matomezu/base:Shown at {percent}% of its size on the page": "在页面上以原尺寸的 {percent}% 显示",
-  "@matomezu/base:Does not fit on the paper at this size": "超出纸张大小",
   "@matomezu/base:Sample shown large": "放大显示示例",
   "@matomezu/base:Copy example": "复制示例",
   "@matomezu/base:Copy to library": "复制到书库",

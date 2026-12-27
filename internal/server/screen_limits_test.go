@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strconv"
 	"testing"
+
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 // screenNumbers は、web/src のファイル file で pattern に当たる所の、括弧で囲んだ数を並び順に返す
@@ -41,8 +43,8 @@ func TestRallyLimitIsTheScreensLimit(t *testing.T) {
 
 func TestAdeWorkspaceMaxIsTheScreensLimit(t *testing.T) {
 	t.Parallel()
-	if got := screenNumbers(t, "plugins/base/participant/ai-ui.ts", `ADE_WORKSPACE_MAX = (\d+)`); got[0] != adeWorkspaceMax {
-		t.Fatalf("ADE_WORKSPACE_MAX = %d, adeWorkspaceMax = %d", got[0], adeWorkspaceMax)
+	if got := screenNumbers(t, "plugins/base/participant/ai-ui.ts", `ADE_WORKSPACE_MAX = (\d+)`); got[0] != aiwire.AdeWorkspaceMax {
+		t.Fatalf("ADE_WORKSPACE_MAX = %d, AdeWorkspaceMax = %d", got[0], aiwire.AdeWorkspaceMax)
 	}
 }
 

@@ -13,10 +13,9 @@ import { BOX } from "../../web/src/plugins/items/box/box"
 import type { Actions } from "../../web/src/store/actions"
 import { defineCommand } from "../../web/src/store/commands/def"
 import { createMatomezu } from "../../web/src/store/create"
-import { defineDialog } from "../../web/src/store/dialogs"
 import { definePlugin } from "../../web/src/store/plugin"
 import { DRAWING } from "../lineup"
-import { BUILTIN_PARTS, pageTypeOf, showFirstBook } from "../support"
+import { BUILTIN_PARTS, dialogDef, pageTypeOf, showFirstBook } from "../support"
 import { thrown } from "./thrown"
 
 // テストのプラグイン。型（core/catalog.ts）は書き足さない（書き足すと、このプロジェクトの全部のインスタンスに要るものになる）ので、インスタンスは partial で作る
@@ -43,11 +42,11 @@ const notes = definePlugin({
   id: "notes",
   pageTypes: [NOTE],
   commands: [SHOOT],
-  dialogs: [defineDialog({ id: "notes:shot", title: "@matomezu/base:Settings" })],
+  dialogs: [dialogDef({ id: "notes:shot", title: "@matomezu/base:Settings" })],
 })
 
 // ページに自分のフィールド（根）を足し、ページ作成ダイアログを自分のものにするタイプ
-const LEAF_DIALOGS = [defineDialog({ id: "notes:leaf-new", title: "@matomezu/base:Settings" })] as const
+const LEAF_DIALOGS = [dialogDef({ id: "notes:leaf-new", title: "@matomezu/base:Settings" })] as const
 const LEAF = definePageType({
   id: "notes:leaf",
   version: 1,
@@ -106,7 +105,7 @@ describe("インスタンスを作る", () => {
 
   test("プラグインの id は、頭にプラグインの id と : を付け、名前は英小文字・数字・- だけ", () => {
     // @ts-expect-error 頭が無い id
-    const bad = definePlugin({ id: "notes", dialogs: [defineDialog({ id: "shot", title: "@matomezu/base:Settings" })] })
+    const bad = definePlugin({ id: "notes", dialogs: [dialogDef({ id: "shot", title: "@matomezu/base:Settings" })] })
     expect(thrown(() => createMatomezu({ plugins: BUILTIN, added: [bad], partial: true }))).toMatchObject({
       code: "E301",
     })
@@ -152,7 +151,7 @@ describe("インスタンスを作る", () => {
   test("同じ id のコマンドやダイアログを 2 つのプラグインが持てば作らない", () => {
     const again = definePlugin({
       id: "notes",
-      dialogs: [defineDialog({ id: "notes:shot", title: "@matomezu/base:Settings" })],
+      dialogs: [dialogDef({ id: "notes:shot", title: "@matomezu/base:Settings" })],
     })
     const e = thrown(() => createMatomezu({ plugins: BUILTIN, added: [notes, again], partial: true }))
     expect(e).toMatchObject({ name: "MatomezuError", code: "E016", details: [{ code: "E001" }] })

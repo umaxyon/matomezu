@@ -1,21 +1,15 @@
 // ページの線を描く形（items/line/drawn.ts の drawLines）
+
 import { expect, test } from "bun:test"
 import type { Point } from "../../../../web/src/core/geom"
 import { drawLines, linesDrawnPaths, newLineCache } from "../../../../web/src/plugins/items/line/drawn"
-import type { PlacedLine } from "../../../../web/src/plugins/items/line/placed"
+import { line } from "./line"
 
 const rects = new Map([
   ["a", { x: 100, y: 100, w: 100, h: 64 }],
   ["b", { x: 400, y: 100, w: 100, h: 64 }],
   ["c", { x: 100, y: 400, w: 100, h: 64 }],
 ])
-const line = (id: string, from: string, to: string, props: PlacedLine["props"] = {}): PlacedLine => ({
-  id,
-  item: "@matomezu/line:connector-line",
-  from,
-  to,
-  props,
-})
 
 test("横に並ぶ箱どうしは、向き合う辺の間をまっすぐ結ぶ。終点の矢印の分だけ、見える線を手前で止める", () => {
   const [l] = drawLines([line("l1", "a", "b", { endHead: "arrow" })], rects, true)

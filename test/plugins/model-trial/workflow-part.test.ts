@@ -5,6 +5,7 @@ import {
   isLateTime,
   noticeIn,
   sceneProgressOf,
+  sceneSinceOf,
   TRIED_SCENES,
   type WorkflowSteps,
 } from "../../../web/src/plugins/model-trial/workflow-part"
@@ -123,4 +124,22 @@ test("試験中の場面の印: 判定できた場面は結果と同じ印、残
   expect(marks([read], {}, [...noAsk])).toEqual(["passed", "excluded", "excluded", "working"])
   expect(marks([read, work], { asked }, [...noAsk])).toEqual(["passed", "excluded", "working", "waiting"])
   expect(marks([read], { finished }, [...noAsk])).toEqual(["passed", "excluded", "excluded", "passed"])
+})
+
+test("進み中の場面に入った時点は、前の場面が決まった時点。受領が Off か、まだ決まっていなければ、始めた時点", () => {
+  const [start, readAt, askedAt] = ["2026-12-20T01:00:00.000Z", "2026-12-20T01:01:00.000Z", "2026-12-20T01:02:00.000Z"]
+  const read: RecordedCall = {
+    time: readAt,
+    tool: "read_records",
+    actions: [],
+    read: "kind=%40matomezu%2Ftaskboard%3Aticket",
+    outcome: "ok",
+  } as unknown as RecordedCall
+  const since = (scenes: (typeof TRIED_SCENES)[number][], calls: RecordedCall[], more: Partial<WorkflowSteps> = {}) =>
+    sceneSinceOf({ scenes, steps: { nudges: [], sheets: [], ...more } }, calls, start)
+  expect(since([...TRIED_SCENES], [])).toBe(start)
+  expect(since([...TRIED_SCENES], [read])).toBe(readAt)
+  expect(since(["receive", "review"], [read])).toBe(readAt)
+  expect(since(["ask", "answer"], [read])).toBe(start)
+  expect(since([...TRIED_SCENES], [read], { asked: { at: askedAt, question: "何時から" } })).toBe(askedAt)
 })

@@ -4,7 +4,7 @@ import { NO_RECORD, type RecordReader } from "../../../plugin-api"
 import { recordIn } from "../../base"
 import { PROJECT } from "../project"
 import { TICKET } from "../ticket"
-import { ticketLabel } from "../ticket/label"
+import { ticketTitle } from "../ticket/text"
 
 // 添える件数
 const COMPLETED_SHOWN = 5
@@ -27,9 +27,7 @@ export function completedTicketsText(
     if (ticket === NO_RECORD) continue
     const project = recordIn(read, PROJECT, ticket.project)
     const note = ticket.releaseNote?.state === "written" ? `: ${ticket.releaseNote.text}` : ""
-    lines.push(
-      `- ${ticketLabel(project === NO_RECORD ? "" : project.prefix, ticket.number)} "${ticket.name}" (${row.at.slice(0, 10)})${note}`,
-    )
+    lines.push(`- ${ticketTitle(ticket, project)} (${row.at.slice(0, 10)})${note}`)
   }
   return lines.length > 0
     ? `Tickets your workroom completed lately (newest first, with their release notes):\n${lines.join("\n")}`

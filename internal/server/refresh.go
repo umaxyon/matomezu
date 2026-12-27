@@ -518,8 +518,16 @@ func (h *Hub) TurnEndDue(session string) (string, error) {
 // handoffAheadHeld は、参加者 id に、前の作業の事とノートを書いて会話のクリアを頼む文を今渡すなら、その頼み（h.mu を持って呼ぶ）。
 // 会話のクリアを名乗った参加者で、リフレッシュリクエストを受けていない（部品に渡していない・済んでいない）間の、ワークルームの引継ぎ対象チケットへの頼み
 func (h *Hub) handoffAheadHeld(id string) (engine.Handoff, bool) {
+	if !slices.Contains(h.refreshModesLocked(id), aiwire.RefreshClear) {
+		return engine.Handoff{}, false
+	}
+	return h.handoffDueHeld(id)
+}
+
+// handoffDueHeld は、参加者 id が会話のクリアをできるなら渡す頼み（リフレッシュリクエストを受けていない間の、ワークルームの引継ぎ対象チケットへの頼み。h.mu を持って呼ぶ）
+func (h *Hub) handoffDueHeld(id string) (engine.Handoff, bool) {
 	n := h.participantNotes[id]
-	if !slices.Contains(h.refreshModesLocked(id), aiwire.RefreshClear) || n.RefreshDue.Mode != "" || n.RefreshLent.lent() {
+	if n.RefreshDue.Mode != "" || n.RefreshLent.lent() {
 		return engine.Handoff{}, false
 	}
 	room := h.actorOfParticipantHeld(id).Workroom
@@ -537,8 +545,16 @@ func (h *Hub) handoffAheadHeld(id string) (engine.Handoff, bool) {
 // handoffGone は、キューの会話を空にする頼み it が、もう要らないか（空にする頼みを受けた・前の作業が替わった・無くなった・自動判定の断りで止まった。h.mu を持って呼ぶ）。
 // 要らない頼みを渡すと、空にしたあとの会話がもう一度空にしてしまう。断りで止まった会話は利用者が見るまで空にさせず、また動いたらターンの終わりに頼み直す（TurnEndDue）
 func (h *Hub) handoffGone(it wakeItem) bool {
-	due, ok := h.handoffAheadHeld(it.participant)
+	if !slices.Contains(h.refreshModesLocked(it.participant), aiwire.RefreshClear) && !h.clearUntoldLocked(it.participant) {
+		return true
+	}
+	due, ok := h.handoffDueHeld(it.participant)
 	return !ok || due.Target != it.handoff || h.deniedLocked(it.participant) != nil
+}
+
+// handoffWaits は、キューの会話を空にする頼み it が、今は会話を空にできないので、できると伝えられるまで待つか（clearUntoldLocked。後ろの知らせは待たせない。h.mu を持って呼ぶ）
+func (h *Hub) handoffWaits(it wakeItem) bool {
+	return it.kind == wakeHandoff && !slices.Contains(h.refreshModesLocked(it.participant), aiwire.RefreshClear)
 }
 
 // askHandoffAheadHeld は、このバルクで常駐メッセージを受けた参加者に、前の作業の事とノートを書いて会話を空にする頼みを先に渡す（同じ前の作業には 1 度。h.mu を持って呼ぶ）。

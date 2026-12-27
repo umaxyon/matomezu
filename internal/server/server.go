@@ -96,7 +96,7 @@
 //	                         AI の応えを待つアノテーションの全部と、見られる前に利用者が戻した AI の変更の全部と、失敗にした AI 編集チケット（変更提案郵便など）の全部と、
 //	                         郵便が消えたと記した AI 編集チケット（cause は上限で消えた limit か、利用者が消した user）の全部
 //	                         （undone と failed と removed は、渡したら、次の利用者トリガートークのときに消える）
-//	GET  /api/ai/watch?host=<プロセス id>&session=<立てたときのセッション id>（どちらか一方は要る）[&hostSpace&maxLine&maxNotice&gap&breaks&ahead&sessions&refresh&clearIn]  SSE。そのプロセス id かセッション id の AI を起こす知らせ（event: wake、data: {"line", "id", "session", "text"}。参加の要求が受け入れられた・断られた、AI 間メッセージ。sessions=1 なら参加中の会話のセッション id 一覧も event: sessions で流す。watch.go）
+//	GET  /api/ai/watch?host=<プロセス id>&session=<立てたときのセッション id>（どちらか一方は要る）[&hostSpace&maxLine&maxNotice&gap&breaks&ahead&sessions&refresh&clearIn&clearListed]  SSE。そのプロセス id かセッション id の AI を起こす知らせ（event: wake、data: {"line", "id", "session", "text"}。参加の要求が受け入れられた・断られた、AI 間メッセージ。sessions=1 なら参加中の会話のセッション id 一覧も event: sessions で流す。watch.go）
 //	POST /api/ai/refresh-due {"sessionId"} そのセッションが受けたリフレッシュリクエスト {"mode", "text"}（mode は clear か compact。text は会話のクリアのあとの会話に打つ文。無ければどちらも空。済むまで残す。AI のプログラムの部品がターンの終わりに訊く。refresh.go）
 //	POST /api/ai/compacted   {"sessionId", "joinedMax"} そのセッションの会話がコンパクトされた（AI のプログラムの部品が知らせる）。頼んだ会話のコンパクトを済んだと見て、会話に渡し直す参加を伝える文 {"text"} を返す（compacted.go）
 //	POST /api/ai/handoff-due {"sessionId"} そのセッションの AI がターンを終える前にする事 {"text"}（会話を空にできると名乗った AI には、前の作業の事とノートを書いて会話を空にする頼みか、会話を空にできなかった知らせ。どの AI にも、作業中で利用者を待っていなければ作業ごとに 1 度、今の作業を続けるよう促す文。無ければ空。ターンの終わりのフックが訊いて止める。refresh.go）
@@ -111,6 +111,7 @@
 //	                         どちらも {"welcomes", "unbound", "workTitle"} を返す（セッションと参加者の結びつけと「参加しました」の知らせと、作業名。talk_session.go）。prompt が貸した知らせの文（幾つかを改行でつないだ物も。WokenBy）なら、利用者の言葉でないと AI に伝える文の forAi も返す
 //	POST /api/ai/model       {"sessionId", "model", "host", "hostSpace"} AI のフックがセッションのモデルを知らせる（model.go）。{} を返す
 //	POST /api/ai/offscreen     {"host", "hostSpace", "sessions"} AI の側の部品が、利用者と話している所に出ていないセッションの集まりを伝える（offscreen.go）。{} を返す
+//	POST /api/ai/clearable     {"host", "hostSpace", "sessions"} AI の側の部品が、今会話のクリアができるセッションの集まりを伝える（clearable.go）。{} を返す
 //	POST /api/ai/refused       {"tool", "text"} MCP の中で断って常駐に届かなかった呼び出しを知らせる（recorded_calls.go）。{} を返す
 //	POST /api/ai/opened        {"host", "hostSpace", "sessions", "endWithHost"} AI の側の部品が、AI のプログラムが今開いている会話を伝える（opened.go）。{} を返す
 //	POST /api/ai/context-use {"sessionId", "host", "hostSpace", "contextUse", "event", "tool"} AI のフックがセッションの今のコンテキストの量と上限（{"used", "aiScale"}、読めなければ "unknown"）と、
@@ -394,6 +395,7 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /"+aiwire.ModelPath, o.ai(o.aiModel))
 	mux.Handle("POST /"+aiwire.SubagentCallPath, o.auth(o.aiSubagentCall))
 	mux.Handle("POST /"+aiwire.OffscreenPath, o.ai(o.aiOffscreen))
+	mux.Handle("POST /"+aiwire.ClearablePath, o.ai(o.aiClearable))
 	mux.Handle("POST /"+aiwire.RefusedPath, o.ai(o.aiRefused))
 	mux.Handle("POST /"+aiwire.OpenedPath, o.ai(o.aiOpened))
 	mux.Handle("POST /"+aiwire.ContextUsePath, o.ai(o.aiContextUse))

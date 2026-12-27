@@ -458,8 +458,13 @@ func aiName(name, version string) string {
 	if n == "" {
 		return "unknown"
 	}
-	if r := []rune(n); len(r) > 40 {
-		return string(r[:40])
+	return cutRunes(n, 40)
+}
+
+// cutRunes は、文 text の先頭の max 字
+func cutRunes(text string, max int) string {
+	if r := []rune(text); len(r) > max {
+		return string(r[:max])
 	}
-	return n
+	return text
 }

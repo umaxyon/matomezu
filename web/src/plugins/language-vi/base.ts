@@ -704,7 +704,6 @@ export const VI_BASE = {
   "@matomezu/base:Back to the screen": "Về màn hình",
   "@matomezu/base:Drag it onto the page": "Kéo vào trang",
   "@matomezu/base:Shown at {percent}% of its size on the page": "Hiển thị ở {percent}% kích thước trên trang",
-  "@matomezu/base:Does not fit on the paper at this size": "Quá lớn so với giấy",
   "@matomezu/base:Copy example": "Sao chép mẫu",
   "@matomezu/base:Copy to library": "Sao chép vào thư viện",
   "@matomezu/base:Sample diagrams that an AI refers to when it draws": "Sơ đồ mẫu để AI tham khảo khi vẽ",

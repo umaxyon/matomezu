@@ -2,6 +2,7 @@
 declare module "effect" {
   export const Schema: {
     String: unknown
+    Array(item: unknown): unknown
     Struct(fields: Record<string, unknown>): unknown
   }
 }
@@ -12,4 +13,14 @@ declare module "@opencode/plugin/rpc" {
       definition: T,
     ): T
   }
+}
+
+// デスクトップ版のアプリが画面のプラグイン（gui/）に貸すモジュール
+declare module "@opencode/plugin" {
+  import type { Services } from "./gui/clear"
+
+  const plugin: {
+    defineWindow(setup: (ctx: { GetService<K extends keyof Services>(name: K): Services[K] }) => void): unknown
+  }
+  export default plugin
 }

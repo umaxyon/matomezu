@@ -19,6 +19,7 @@ import (
 	"strings"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/imageasset"
 	xdraw "golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
 )
@@ -168,7 +169,7 @@ func imageForAI(mime string, width, height int, b []byte) aiImage {
 	}
 	o := 1
 	if mime == "image/jpeg" {
-		o = exifOrientation(b)
+		o = imageasset.EXIFOrientation(b)
 	}
 	sw, sh := fitForAI(width, height)
 	if o == 1 && sw == width && sh == height && len(b) <= aiImageBytes {
@@ -183,17 +184,17 @@ func imageForAI(mime string, width, height int, b []byte) aiImage {
 	}
 	// 幅と高さは画素から引き直す（置き場の幅と高さを当てにしない）。向きを当てた見える大きさで収め、縮めてから向きを当てる（縮めた後の方が画素が少ない）
 	width, height = src.Bounds().Dx(), src.Bounds().Dy()
-	if turned(o) {
+	if imageasset.SwapsDimensions(o) {
 		width, height = height, width
 	}
 	sw, sh = fitForAI(width, height)
 	pw, ph := sw, sh
-	if turned(o) {
+	if imageasset.SwapsDimensions(o) {
 		pw, ph = sh, sw
 	}
 	small := image.NewRGBA(image.Rect(0, 0, pw, ph))
 	xdraw.CatmullRom.Scale(small, small.Bounds(), src, src.Bounds(), xdraw.Src, nil)
-	dst, _ := oriented(small, o).(*image.RGBA)
+	dst, _ := imageasset.Oriented(small, o).(*image.RGBA)
 	if dst == nil {
 		dst = small
 	}

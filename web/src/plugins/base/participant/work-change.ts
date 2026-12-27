@@ -6,6 +6,7 @@
 // 作業の種類が知らせの対象にしないと答えた作業（workUnannounced）は、管理者には無い物として知らせ、引継ぎ対象チケットにも写さない。
 // 引継ぎ対象チケットができたら、会話のクリアを名乗った AI には、常駐がこの常駐メッセージのすぐ後ろで、その作業の事とノートを書いて会話を空にする（refresh-request）よう頼む。
 // 頼むまでは、ターンの終わりに AI のプログラムの部品も止めて頼ませる（どちらも handoffDueIn）
+import { NO_WORKROOM } from "../../../core/actor"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { AnyRecordRead, RecordRead } from "../../../core/def/action"
 import type { FollowStepDef, HostMessage } from "../../../core/def/follow-step"
@@ -27,9 +28,8 @@ import {
   workUnannouncedIn,
   workUnannouncedReadsOf,
 } from "./activity"
-import { ADMIN_MARK } from "./admin-mark"
+import { ADMIN_MARK, adminWorkroomIn } from "./admin-mark"
 import { REFRESH_REQUEST } from "./refresh-request"
-import { adminRoomOf } from "./rows"
 import { WORKROOM } from "./workroom"
 
 // 作業を答えるのに読む種類と、作業の名前と、作業でなくなった作業のレコードの今を言う句と、空きのワークルームの AI に添える文が読む種類（どれも全部。ワークルームごとに答えを決めるため）
@@ -110,14 +110,9 @@ export const FOLLOW_WORK_CHANGED: FollowStepDef = {
           line: adminLine(room.name, toldFrom, toldTo, toldFrom ? former(room.name) : ""),
         })
     }
-    const admin = adminRoomOf(
-      read.find(ADMIN_MARK.id, []).flatMap(m => {
-        const mark = ADMIN_MARK.record.safeParse(m)
-        return mark.success ? [mark.data] : []
-      })[0],
-    )
+    const admin = adminWorkroomIn(read)
     const told = rooms.filter(r => r.id !== admin)
-    if (admin !== undefined && told.length > 0)
+    if (admin !== NO_WORKROOM && told.length > 0)
       hostMessages.push({
         workroom: admin,
         text: `The current work of workrooms changed: ${told.map(r => r.line).join(" ")}`,

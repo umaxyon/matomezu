@@ -1,4 +1,4 @@
-package server
+package plugin
 
 import (
 	"archive/tar"
@@ -11,8 +11,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/umaxyon/matomezu/internal/plugin"
 )
 
 // packed は、包みに入れる物 1 つ（link なら中身でなくリンク先）
@@ -72,6 +70,24 @@ func tgzEntries(t *testing.T, es []packed) []byte {
 	return buf.Bytes()
 }
 
+func TestUnpackProjectDetectsTheArchiveFormat(t *testing.T) {
+	t.Parallel()
+	files := []packed{{name: "project/matomezu.json", text: "{}"}}
+	for name, body := range map[string][]byte{"zip": zipEntries(t, files), "tgz": tgzEntries(t, files)} {
+		dst := t.TempDir()
+		root, err := UnpackProject(body, dst)
+		if err != nil || root != filepath.Join(dst, "project") {
+			t.Fatalf("%s: root = %q, %v", name, root, err)
+		}
+		if got, err := os.ReadFile(filepath.Join(root, "matomezu.json")); err != nil || string(got) != "{}" {
+			t.Errorf("%s: matomezu.json = %q, %v", name, got, err)
+		}
+	}
+	if _, err := UnpackProject([]byte("unknown"), t.TempDir()); err == nil || err.Error() != "it is not a zip or a tgz" {
+		t.Errorf("unknown format: %v", err)
+	}
+}
+
 // zip も tgz も同じ守りを通る: 外を指す道は断り、リンクと写さない物は広げず、大きさと数の上限で断る。フォルダ 1 つを包んだ物はその中を返す
 func TestZipAndTgzAreUnpackedWithTheSameGuards(t *testing.T) {
 	t.Parallel()
@@ -128,9 +144,4 @@ func TestZipAndTgzAreUnpackedWithTheSameGuards(t *testing.T) {
 			}
 		}
 	}
-}
-
-// pathSource は、このマシンの場所 dir のインストール元
-func pathSource(dir string) plugin.Source {
-	return plugin.Source{Kind: plugin.OriginPath, Path: dir}
 }

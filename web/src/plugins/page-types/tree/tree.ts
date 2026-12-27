@@ -3,9 +3,16 @@
 // 見た目（テーマと紙の色）は base の設定の項目で変えられる。根の本文は太字と文字の色で装飾できる
 
 import { SHOWN_KINDS } from "../../../plugin-api"
-import { DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
+import {
+  DIAGRAM_THEME_TYPE,
+  ON_SLIDE_ITEMS,
+  PAGE_PAPER_COLOR,
+  PAGE_THEME,
+  PAPER_IDS,
+  SLIDE_SCALED_ITEMS,
+} from "../../base"
 import { treeAiBrokenWords, treeAiColors, treeAiTruncated } from "./ai"
-import { nodeOf } from "./edit"
+import { captionOf } from "./edit"
 import { GOAL_EXAMPLE, ORGANIZATION_EXAMPLE } from "./examples"
 import { treeFits } from "./fit"
 import { GROW, growSidesOf } from "./grow"
@@ -17,11 +24,6 @@ import { pageFieldsInput } from "./page-fields"
 import { treePrintSheets } from "./print"
 import { TREE_SEARCH } from "./search"
 import { TREE_TOOLS } from "./tools"
-
-// 背景に置く形（ページの slide。背景編集モードで置く）は、ケイパビリティ on-slide を持つ形を機能台帳の順に。
-// そのうち scales を持つ形は中身ごと拡大して描く。置いたときは等倍で、角のつまみで中身ごと拡大する
-const BACKGROUND_ITEMS = [{ capability: "@matomezu/slide:on-slide" }] as const
-const SCALED_ITEMS = [{ capability: "@matomezu/slide:scales" }] as const
 
 // ツリーのキーの範囲（ツリーのプレゼンテーションで描いている間に探す）
 export const TREE_KEY_SCOPE = kit.defineKeyScope({ id: "tree", title: "Tree", commandsFrom: "stage" })
@@ -81,7 +83,7 @@ export const TREE = kit.definePageType({
   // 節の名前はキャプション（base の labelOf）
   labelOf: (page, id) => {
     const root = treeRootOf(page)
-    return (root?.id === id ? root.caption : root && nodeOf(root, id)?.caption) ?? ""
+    return root ? captionOf(root, id) : ""
   },
   paper: {
     allowed: PAPER_IDS,
@@ -90,10 +92,11 @@ export const TREE = kit.definePageType({
   },
   fields: { root: TreeRootSchema },
   items: { allowed: [] },
+  // 背景（ページの slide。背景編集モードで置く）。中身ごと拡大する形も、置いたときは等倍
   slide: {
-    allowed: BACKGROUND_ITEMS,
+    allowed: ON_SLIDE_ITEMS,
     background: true,
-    scaled: { items: SCALED_ITEMS, scale: 1 },
+    scaled: { items: SLIDE_SCALED_ITEMS, scale: 1 },
   },
   actions: {}, // 使うアクションは、プレゼンテーション・ページについて来る
   theme: "@matomezu/base:standard",

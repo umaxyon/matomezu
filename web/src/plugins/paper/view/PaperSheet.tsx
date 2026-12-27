@@ -13,7 +13,7 @@ import {
   useTokenScope,
   useUiCatalog,
 } from "../../../plugin-api/ui"
-import { allowedItems, NO_SHAPE_DEF, NO_SIZE, placedSize, shapeDefOf, sheetShapes, shownRects } from "../../base"
+import { allowedItems, NO_SIZE, placedSize, shapeContentOf, sheetShapes, shownRects } from "../../base"
 import type { PrintSheetProps } from "../../base/ui"
 import styles from "./PaperView.module.css"
 
@@ -69,10 +69,6 @@ function SheetItem({ catalog, zoom, item }: { catalog: CoreCatalog; zoom: number
   const tokens = useTokenScope(item.item)
   const size = placedSize(catalog, item)
   const View = ui?.view as ((p: ItemViewProps<PlacedShape["props"]>) => ReactNode) | undefined
-  const def = shapeDefOf(catalog, item.item)
-  const content = Object.fromEntries(
-    Object.keys((def !== NO_SHAPE_DEF && def.content) || {}).map(k => [k, (item as Record<string, unknown>)[k]]),
-  )
   return (
     <div
       className={styles.item}
@@ -90,7 +86,7 @@ function SheetItem({ catalog, zoom, item }: { catalog: CoreCatalog; zoom: number
           props={item.props}
           size={size}
           id={item.id}
-          content={content}
+          content={shapeContentOf(catalog, item)}
           zoom={zoom}
           hasChildren={(item.shapes?.length ?? 0) > 0}
         />

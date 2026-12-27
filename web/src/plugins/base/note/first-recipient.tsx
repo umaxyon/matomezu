@@ -7,7 +7,8 @@ import { useMatomezuState } from "../../../ui/store-context"
 import { useCoreCatalog } from "../../../ui/view-hooks"
 import { ANSWER_SHEET, sheetAwaits } from "../answer-sheet/sheet"
 import { workerBookReadsOf, workroomOfWorkerBook } from "../participant/worker-book"
-import { isBookOn, isRecordOn, isScreenOn, type NoteOn, type NoteTab, shownRecipient, shownTab } from "."
+import { isBookOn, isRecordOn, isScreenOn, type NoteOn } from "./note-on"
+import { type NoteTab, shownRecipient, shownTab } from "./note-stand"
 
 // 付く所 on に新しく書く伝言の、初めの送り先（決まっていなければ undefined）
 export function useFirstRecipient(on: NoteOn): string | undefined {

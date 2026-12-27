@@ -40,5 +40,4 @@ export const SCRAP_MESSAGES = defineMessages({
     ja: "ページに置く大きさの {percent}% で見せています",
   },
   Close: { en: "Close", ja: "閉じる" },
-  "Does not fit on the paper at this size": { en: "Too large for the paper", ja: "紙に収まりません" },
 })

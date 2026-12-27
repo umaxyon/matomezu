@@ -6,14 +6,14 @@
 
 import { z } from "zod"
 import type { ActionContext, RecordRead } from "../../../plugin-api"
-import { idInText, NO_RECORD, parsedRecord, REMOVED } from "../../../plugin-api"
+import { NO_RECORD, parsedRecord, REMOVED } from "../../../plugin-api"
 import { AFTER_SWITCH, type AfterSwitch, recordIn } from "../../base"
 import { WORKROOM_SUBJECT } from "../by"
 import { kit } from "../kit"
 import { PROJECT, type Project } from "../project"
 import { inDoneLane, inOngoingLane, inWorkingLane, UNSORTED } from "../project/project"
 import type { TicketLike } from "../ticket/current"
-import { ticketLabel } from "../ticket/label"
+import { ticketText } from "../ticket/text"
 import { TICKET, type Ticket } from "../ticket/ticket"
 
 // カレントワークの種類の id（定義 CURRENT_WORK の workroomWork が、定義より先に使う）と、無いことを表す値
@@ -64,10 +64,6 @@ export function nextWorkOf(
   const left = workingTicketsOf(workroom, tickets, projectOf, except)
   return left.length === 1 && left[0] ? left[0].id : NO_TICKET
 }
-
-// チケット ticket の番号の見せ方（プロジェクトが読めなければプレフィクス無し）と名前（AI に見せる文の中）
-export const ticketText = (ticket: TicketLike & { id: string; name: string }, project: Project | typeof NO_RECORD) =>
-  `${ticketLabel(project === NO_RECORD ? "" : project.prefix, ticket.number)} "${ticket.name}" (${idInText(ticket.id)})`
 
 // カレントチケットの無いワークルーム workroom の AI に、担当で作業中のレーンにあるチケット（except を除く）を並べ、どれにするかを利用者に聞くように言う文（無ければ空）。
 // 常駐メッセージ（notices.ts）と、参加の文・作業机（aiWorkroomIdle）に出す

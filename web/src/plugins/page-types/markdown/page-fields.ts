@@ -5,3 +5,7 @@ export const pageFieldsInput = wholeTextFields(
   "text",
   "The page's whole document, in Markdown, replacing what is there",
 )
+
+// ページの原文（無ければ空）
+export const pageText = (page: object | null | undefined): string =>
+  page && "text" in page && typeof page.text === "string" ? page.text : ""

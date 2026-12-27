@@ -394,7 +394,7 @@ import {
 import { FAMILY_TITLE_CHECK, PROP_NAMES_CHECK } from "./place"
 import { SERVICE_ICON } from "./service-icon"
 
-export { okayedReaderIn, okayedToClose, READS_OKAYED_CLOSE_REQUESTS } from "./close-request"
+export { CLOSE_REQUEST, okayedReaderIn, okayedToClose, READS_OKAYED_CLOSE_REQUESTS } from "./close-request"
 export { type ConnectArgs, type Side, sideVertex, vertexAt } from "./connect"
 export { workEnded } from "./participant"
 
@@ -587,6 +587,7 @@ export {
   type ConsultStage,
   consultCopyOf,
   consultStage,
+  INBOX_QUESTION,
   isAnswerReceipt,
   latestReceipt,
   latestSheet,
@@ -897,6 +898,7 @@ export {
   nearestEdge,
   newClash,
   nextItemId,
+  ON_SLIDE_ITEMS,
   PLACE_OFFSET,
   pageArea,
   paperSize,
@@ -920,6 +922,7 @@ export {
   resizedBy,
   roomOf,
   runsAlongEdge,
+  SLIDE_SCALED_ITEMS,
   STRETCH_BOTH,
   segmentsCross,
   segmentThroughRect,

@@ -17,11 +17,20 @@ const PluginRootEnv = "MATOMEZU_OPENCODE_PLUGIN_ROOT"
 // ClearEnv は、プラグインが会話のクリアを受け取れると見張りに伝える環境変数。
 const ClearEnv = "MATOMEZU_OPENCODE_CLEAR"
 
+// ClearableEnv は、プラグインが、クリアできる会話の集まりを見張りの標準入力に送ると伝える環境変数。
+const ClearableEnv = "MATOMEZU_OPENCODE_CLEARABLE"
+
+// WatchEndedEnv は、前の見張りが終わった訳を、プラグインが次の見張りに伝える環境変数。
+const WatchEndedEnv = "MATOMEZU_OPENCODE_WATCH_ENDED"
+
 // MetaSession は、opencode が MCP のツールの呼び出しの _meta に添えるセッション id の置き場所（matomezu mcp --meta-session の値。JSON Pointer）
 var MetaSession = []string{"/ai.opencode~1sessionID"}
 
 // DeliverArgs は、起こす知らせを opencode の会話に渡すコマンドの、matomezu の実行ファイルに続く引数（matomezu opencode watch が渡す）
 var DeliverArgs = []string{"opencode", "deliver"}
+
+// RestartFix は、opencode のサーバーを立て直すために利用者がする操作（プラグインはサーバーの中で動き、見張りもそこから起こすので、画面を開き直しても替わらない）
+const RestartFix = "run `opencode service restart` in a terminal (closing and opening opencode's screen is not enough; a reply in progress is interrupted, and goes on after the restart)."
 
 // Remove は、opencode から matomezu のプラグインを外すコマンド
 var Remove = [][]string{

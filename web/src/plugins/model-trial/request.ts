@@ -101,7 +101,7 @@ export const trialNameOf = (r: { project?: string | undefined }): string =>
 export const targetNameOf = ({ target }: { target: { name: string; host?: string } }): string =>
   target.host === undefined ? target.name : `${target.name} on ${target.host}`
 
-// ホストエイリアス alias の指すホスト（1 つに決まらなければ undefined）。名前も合う物だけ: 利用者は、郵便に出る名前を見て OK を出す
+// ホストエイリアス alias の指すホスト（1 つに決まらなければ undefined）。名前の組み方の正は、常駐の aliasName（internal/server/peer_message.go）。名前も合う物だけ: 利用者は、郵便に出る名前を見て OK を出す
 export function hostOfAlias<H extends { hostId: string; name: string; userName: string }>(
   alias: string,
   hosts: readonly H[],

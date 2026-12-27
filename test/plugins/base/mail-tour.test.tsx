@@ -1,6 +1,7 @@
 // 使い方のツアー「郵便の読み方」のランドマークの準備（base/mail/tour-refs.tsx）: 一覧を指すスポットは、何も選んでいなければ最初の郵便を選び（見たことにはしない）、
 // 質問のタブ・［書く］を指すスポットはそのタブにする。スポットを離れると、前の選んでいる郵便とタブに戻す
-import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
+
+import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { NO_STATE } from "../../../web/src/core/def/plugin-state"
 import { INBOX_QUESTION } from "../../../web/src/plugins/base/answer-sheet/question-mail"
@@ -22,19 +23,9 @@ import { pluginValueOf, WINDOW_PLACE } from "../../../web/src/store/plugin-state
 import { SAMPLE_BOOKS } from "../../sample-books"
 import { renderScreen } from "../../screen"
 import { worldRows } from "../../support"
+import { setupTourWindow } from "../../tour-window"
 
-// 窓の中で見えているかは大きさで測るので、テストの間はどの要素にも大きさを持たせる。鳥が描き直し続けないよう、動きを減らす設定にする
-const rect = HTMLElement.prototype.getBoundingClientRect
-const media = globalThis.matchMedia
-beforeAll(() => {
-  HTMLElement.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 10, 10)
-  globalThis.matchMedia = (query: string) =>
-    Object.defineProperty(media(query), "matches", { value: query.includes("reduced-motion") })
-})
-afterAll(() => {
-  HTMLElement.prototype.getBoundingClientRect = rect
-  globalThis.matchMedia = media
-})
+setupTourWindow()
 afterEach(cleanup)
 
 type Store = ReturnType<typeof renderScreen>

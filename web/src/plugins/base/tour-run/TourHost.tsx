@@ -13,7 +13,6 @@ import { usePluginState, useUpdatePluginState } from "../../../ui/plugin-state-h
 import { useMatomezuState, useUiCatalog } from "../../../ui/store-context"
 import { BIRD_KIND_TSUNAGIDORI } from "../birds"
 import { BirdWalk, birdClass } from "../birds/BirdWalk"
-import { Confirm } from "../dialog-host/Confirm"
 import { CutoutModal } from "../dialog-host/CutoutModal"
 import { boxAround } from "../dialog-host/cutout-holes"
 import type { WindowBox } from "../dialog-host/cutout-place"
@@ -26,6 +25,7 @@ import { CompactMarkdown } from "../markdown/CompactMarkdown"
 import { anchorElementIn } from "../stand/anchor-find"
 import { CUTOUT_MARK } from "../utils/layer"
 import { TOUR_SCOPE } from "./commands"
+import { EndTourConfirm } from "./EndTourConfirm"
 import { FoldedBubble } from "./FoldedBubble"
 import { useEndTour } from "./hooks"
 import { SceneView } from "./SceneView"
@@ -34,9 +34,6 @@ import { isSceneRun, type SpotRun, steppedBy, TOUR_RUN, type TourOutcome } from 
 import styles from "./Tour.module.css"
 import { useShowTourMadeScreen, useShowTourSpot, useShowTourView, useWheelTourPage } from "./tour-screen"
 import { pageBoxOn } from "./whole-page"
-
-// 「ツアーを終えますか？」の枠の幅（3 つのボタンを 1 行に並べる）
-const END_WIDTH = 440
 
 // 鳥の止まる所の、画面の上の辺（左の端 left・高さ top・幅 width）
 interface Perch {
@@ -294,13 +291,9 @@ function TourView({ run, onEnd }: { run: SpotRun; onEnd: (perch: Perch | null) =
         }}
       </CutoutModal>
       {asking && (
-        <Confirm
-          message={t("End the tour?")}
-          ok={t("Back to where you started")}
-          cancel={t("Continue the tour")}
+        <EndTourConfirm
           // ツアー用データのあるツアーは、終えると作った物が消えるので、ここに留まれない
           others={run.made ? [] : [{ label: t("Stay here"), onClick: () => end(false, "stopped") }]}
-          width={END_WIDTH}
           onOk={() => end(true, "stopped")}
           onCancel={() => setAsking(false)}
         />

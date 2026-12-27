@@ -6,6 +6,7 @@ import { briefLine } from "./brief"
 import type { CoreCatalog } from "./core-catalog"
 import { type AIRecordContext, type SubjectDef, shownToAI } from "./def/subject"
 import { keyValuesOf, type Order } from "./record-keys"
+import { NO_RECORD } from "./records"
 
 export type UnlistedMode = "hide" | "include" | "only"
 export const UNLISTED_MODES: readonly UnlistedMode[] = ["hide", "include", "only"]
@@ -26,7 +27,7 @@ export function recordContext(
   return {
     catalog,
     record: (subject, id) =>
-      refs.some(x => x.subject === subject && x.id === id) ? (byId(subject, id) ?? "none") : "none",
+      refs.some(x => x.subject === subject && x.id === id) ? (byId(subject, id) ?? NO_RECORD) : NO_RECORD,
   }
 }
 

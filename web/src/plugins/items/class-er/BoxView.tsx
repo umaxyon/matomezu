@@ -40,7 +40,7 @@ import {
   opText,
   stereotypeText,
 } from "./model"
-import { BOX_LOOK, headHeight, tableColumns } from "./size"
+import { BOX_LOOK, headHeight, sectionHeight, tableColumns } from "./size"
 
 const inside = { onPointerDown: (e: { stopPropagation(): void }) => e.stopPropagation() }
 
@@ -133,7 +133,7 @@ function Rows({
     <ul
       ref={ul}
       className={styles.section}
-      style={{ height: 1 + 2 * BOX_LOOK.section + count * BOX_LOOK.row }}
+      style={{ height: 1 + sectionHeight(count) }}
       aria-label={label}
       data-section={section}
     >

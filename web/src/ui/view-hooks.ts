@@ -19,9 +19,9 @@ import type { Lang } from "../core/i18n/i18n"
 import { deniedBy, NO_PERMISSION } from "../core/inspect"
 import { openablePage, openablePageMeta } from "../core/library"
 import type { ArgsOf, TargetOf } from "../core/perform"
-import { openedAnswer, type Permitted } from "../core/perform-permit"
+import { openedAnswer, type PermitContext, type Permitted } from "../core/perform-permit"
 import { type NoPage, noPage } from "../core/perform-refusals"
-import { permittedIn } from "../core/perform-world"
+import { permittedIn, type World } from "../core/perform-world"
 import { findShape, type ItemPage, NO_ITEM, type PlacedOf, slideOf } from "../core/placed"
 import type { RecordOn } from "../core/record-annotation"
 import { SOURCE, sourceOf } from "../core/record-source"
@@ -238,6 +238,17 @@ export function useAllowed(action: ActionId, where?: Where | { settings: readonl
 const OK = ""
 const NOT_ALLOWED = "-"
 const HIDDEN = "~"
+// アクション asked を文脈 given で行えるかの答え（上の文字）
+function permittedAnswer(
+  world: World,
+  asked: { action: string; args: unknown; on?: ActionOn | undefined },
+  given: PermitContext,
+): string {
+  const done: Permitted | { ok: false; reason: string } = permittedIn(world, asked.action, asked.args, asked.on, given)
+  if (done.ok) return OK
+  if (visitorRefused(given.catalog, asked.action, given.actor)) return HIDDEN
+  return done.reason === "denied" && "permission" in done ? done.permission : NOT_ALLOWED
+}
 const allowedOf = (answer: string): Allowed =>
   answer === OK
     ? { ok: true }
@@ -262,14 +273,7 @@ export function useAllowedOn<Id extends ActionId>(action: Id, args: ArgsOf<Id>, 
   const controlCenter = useControlCenter()
   const actor = useActor()
   const answer = useStateWithHidden(s => {
-    const done: Permitted | { ok: false; reason: string } = permittedIn(worldOf(s), action, args, on, {
-      catalog,
-      controlCenter,
-      actor,
-    })
-    if (done.ok) return OK
-    if (visitorRefused(catalog, action, actor)) return HIDDEN
-    return done.reason === "denied" && "permission" in done ? done.permission : NOT_ALLOWED
+    return permittedAnswer(worldOf(s), { action, args, on }, { catalog, controlCenter, actor })
   })
   return allowedOf(answer)
 }
@@ -301,14 +305,7 @@ export function useAllowedEach(
   const actor = useActor()
   const answers = useStateWithHidden(s => {
     const world = worldOf(s)
-    return asks
-      .map(a => {
-        const done = permittedIn(world, a.action, a.args, a.on, { catalog, controlCenter, actor })
-        if (done.ok) return OK
-        if (visitorRefused(catalog, a.action, actor)) return HIDDEN
-        return done.reason === "denied" && "permission" in done ? done.permission : NOT_ALLOWED
-      })
-      .join("\u0000")
+    return asks.map(a => permittedAnswer(world, a, { catalog, controlCenter, actor })).join("\u0000")
   })
   return useMemo(() => (asks.length === 0 ? [] : answers.split("\u0000").map(allowedOf)), [answers, asks.length])
 }

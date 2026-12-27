@@ -16,6 +16,7 @@ import { alignedEndsOf, routeInputOf } from "../../../../web/src/plugins/items/l
 import { elbowAt, usesLines } from "../../../../web/src/plugins/items/line/line"
 import { CAPTION_GAP, LINK_GAP, linesOf } from "../../../../web/src/plugins/items/line/placed"
 import { BUILTIN_PARTS, CORE_CATALOG, NAMING, sequence, sizedStore } from "../../../support"
+import { line } from "./line"
 
 const ready = () => sizedStore()
 type Store = ReturnType<typeof ready>
@@ -169,13 +170,6 @@ test("関係の決まりを守らないページ（線の端が無い・行に�
   const withLines = (items: unknown[]) => ({
     ...good,
     lineup: [{ ...pagesOf(good)[0]!, items: [...shapesOf(pagesOf(good)[0]!), ...items] }],
-  })
-  const line = (id: string, from: string, to: string) => ({
-    id,
-    item: "@matomezu/line:connector-line",
-    from,
-    to,
-    props: {},
   })
   // 読んだブックの最初のページ: 読めれば "page"、読めなければブックごと読めない理由の番号
   const readAs = (saved: unknown) => {

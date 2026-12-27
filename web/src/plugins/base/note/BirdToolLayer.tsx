@@ -38,9 +38,10 @@ import { BIRD_TOLD_LANDMARK, TELL_STAND_LANDMARK } from "../usage-tour/page-tour
 import { GhostArea } from "../utils/GhostArea"
 import { elementOf } from "../utils/iframes"
 import type { ScreenBox } from "../utils/screen-box"
-import { BIRD_TOOL, isNewNote, NOTE_STAND, TELL_AI, tellArgOf } from "."
 import styles from "./BirdToolLayer.module.css"
 import { quoteOf, textInBox } from "./box-text"
+import { isNewNote, NOTE_STAND } from "./note-stand"
+import { BIRD_TOOL, TELL_AI, tellArgOf } from "./tell"
 
 export function BirdToolLayer() {
   return (
@@ -151,21 +152,26 @@ function useScreenTitleOf(): (about: ScreenAbout) => string {
 
 function Catcher() {
   const tell = useCommand(TELL_AI.id)
-  const recordOf = useRef(useAnchorRecordOf())
-  recordOf.current = useAnchorRecordOf()
-  const bookOf = useRef(useAnchorBookOf())
-  bookOf.current = useAnchorBookOf()
+  const anchorRecordOf = useAnchorRecordOf()
+  const recordOf = useRef(anchorRecordOf)
+  recordOf.current = anchorRecordOf
+  const anchorBookOf = useAnchorBookOf()
+  const bookOf = useRef(anchorBookOf)
+  bookOf.current = anchorBookOf
   const [hovered, setHovered] = useState<string | undefined>(undefined)
   const [boxed, setBoxed] = useState<{ box: ScreenBox; ids: readonly string[] } | undefined>(undefined)
   const marker = useRef<HTMLSpanElement>(null)
   const press = useRef(tell)
   press.current = tell
-  const spanOf = useRef(useSpanOfRange())
-  spanOf.current = useSpanOfRange()
-  const regions = useRef(useHeldRegions())
-  regions.current = useHeldRegions()
-  const titleOf = useRef(useScreenTitleOf())
-  titleOf.current = useScreenTitleOf()
+  const spanOfRange = useSpanOfRange()
+  const spanOf = useRef(spanOfRange)
+  spanOf.current = spanOfRange
+  const heldRegions = useHeldRegions()
+  const regions = useRef(heldRegions)
+  regions.current = heldRegions
+  const screenTitleOf = useScreenTitleOf()
+  const titleOf = useRef(screenTitleOf)
+  titleOf.current = screenTitleOf
   useEffect(() => {
     const view = marker.current?.closest(TOOL_VIEW)
     const held = styles.held
