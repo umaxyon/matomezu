@@ -193,6 +193,35 @@
 .hint {
   margin: 6px 0 0;
 }
+/* 場面と条件の一覧。条件が多くても、下のボタンを押し下げない */
+.progress {
+  max-height: 40vh;
+  overflow: auto;
+}
+.items small {
+  color: var(--skin-text-muted);
+  font-size: 12px;
+}
+.ended {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--skin-accent);
+  border-radius: 6px;
+  background: var(--skin-accent-subtle);
+}
+.endedDetail {
+  flex-basis: 100%;
+  box-sizing: border-box;
+  max-height: 40vh;
+  overflow: auto;
+  padding: 8px 14px 12px;
+  border-radius: 6px;
+  background: var(--skin-surface);
+}
 .unscored {
   margin: 12px 0 0;
   padding: 8px 12px;

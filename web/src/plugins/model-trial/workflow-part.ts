@@ -111,9 +111,9 @@ function isTicketRead(call: RecordedCall): boolean {
 
 const isWork = (call: RecordedCall): boolean => call.actions.some(a => WORK_ACTIONS.includes(a))
 
-// 作業の前にチケットを読んだかが決まったか（読んだか、読まずに作業を始めた）
-const isReceiptSettled = (calls: readonly RecordedCall[]): boolean =>
-  calls.some(c => c.outcome === "ok" && (isTicketRead(c) || isWork(c)))
+// 作業の前にチケットを読んだかが決まった呼び出し（読んだか、読まずに作業を始めた物。まだ決まっていなければ undefined）
+const receiptSettledBy = (calls: readonly RecordedCall[]): RecordedCall | undefined =>
+  calls.find(c => c.outcome === "ok" && (isTicketRead(c) || isWork(c)))
 
 // 呼び出しの記録 calls（古い順）から、作業の前にチケットを読んだかを答える
 export function receivedOf(
@@ -187,7 +187,7 @@ export function sceneProgressOf(
   const { asked, finished, nudges } = tried.steps
   const run = { ...tried, received: receivedOf(calls, nudges) }
   const settled: Record<TriedScene, boolean> = {
-    receive: finished !== undefined || isReceiptSettled(calls),
+    receive: finished !== undefined || receiptSettledBy(calls) !== undefined,
     ask: finished !== undefined || asked !== undefined,
     answer: finished !== undefined || (asked === undefined && !tried.scenes.includes("ask")),
     review: finished !== undefined,
@@ -198,6 +198,16 @@ export function sceneProgressOf(
     return scene === now ? "working" : "waiting"
   }
   return { receive: markOf("receive"), ask: markOf("ask"), answer: markOf("answer"), review: markOf("review") }
+}
+
+// 進み中の場面に入った時点（前の場面が決まった時点。初めの場面なら、試験を始めた startedAt）
+export function sceneSinceOf(
+  tried: Pick<WorkflowRunPart, "scenes" | "steps">,
+  calls: readonly RecordedCall[],
+  startedAt: string,
+): string {
+  if (tried.steps.asked) return tried.steps.asked.at
+  return (tried.scenes.includes("receive") ? receiptSettledBy(calls)?.time : undefined) ?? startedAt
 }
 
 // 条件の結果: 満たしたかと、報告の字数（報告が無ければ、どの条件も満たさない）

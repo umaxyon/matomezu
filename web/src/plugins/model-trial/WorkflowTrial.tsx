@@ -23,7 +23,7 @@ import {
 } from "../base/ui"
 import { useTriedIn } from "./hooks"
 import { kit } from "./kit"
-import { MarkSign, SceneMarkSign } from "./MarkSign"
+import { MarkSign, SceneProgressSign } from "./MarkSign"
 import { WORKFLOW_RESULT } from "./results"
 import { ChosenAi, Footer, RunningFooter, StartFooter, UnscoredTrials } from "./TrialParts"
 import venueStyles from "./TrialVenue.module.css"
@@ -193,8 +193,7 @@ function SceneSign({
   run: Parameters<typeof sceneProgressOf>[0]
   scene: TriedScene
 }) {
-  const mark = sceneProgressOf(run, useRecordedCalls(trial))[scene]
-  return mark === "working" || mark === "waiting" ? <MarkSign mark={mark} /> : <SceneMarkSign mark={mark} />
+  return <SceneProgressSign mark={sceneProgressOf(run, useRecordedCalls(trial))[scene]} />
 }
 
 const NEW_CONDITIONS: Readonly<Record<Condition["kind"], Condition>> = {

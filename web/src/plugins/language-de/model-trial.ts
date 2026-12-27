@@ -49,6 +49,17 @@ export const DE_MODEL_TRIAL = {
   "@matomezu/model-trial:In a workroom now": "Gerade im Arbeitsraum",
   "@matomezu/model-trial:{count} times": "{count}-mal",
   "@matomezu/model-trial:{got} / {points} points": "{got} / {points} Punkte",
+  "@matomezu/model-trial:Workflow of the project {name}": "Workflow des Projekts „{name}“",
+  "@matomezu/model-trial:Conditions to pass": "Bedingungen zum Bestehen",
+  "@matomezu/model-trial:The workflow trial ended": "Der Workflow-Test ist beendet",
+  "@matomezu/model-trial:The workflow trial ended: {score} points": "Der Workflow-Test ist beendet: {score} Punkte",
+  "@matomezu/model-trial:The result goes back to the host that asked for it":
+    "Das Ergebnis geht an den Host zurück, der angefragt hat",
+  "@matomezu/model-trial:See the result": "Ergebnis ansehen",
+  "@matomezu/model-trial:Close the result": "Ergebnis schließen",
+  "@matomezu/model-trial:{name}: ended without a score ({workflow})": "{name}: ohne Punktzahl beendet ({workflow})",
+  "@matomezu/model-trial:The text of a project is copied to a project for the trial, and the AI is given one small task there. It is asked not to touch files.":
+    "Der Text eines Projekts wird in ein Testprojekt kopiert, und die KI bekommt dort eine kleine Aufgabe. Sie wird gebeten, keine Dateien anzufassen.",
   "@matomezu/model-trial:Progress of the trial": "Fortschritt des Tests",
   "@matomezu/model-trial:In progress": "Läuft",
   "@matomezu/model-trial:Not yet": "Noch nicht",
