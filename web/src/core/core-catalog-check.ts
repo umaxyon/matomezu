@@ -3,6 +3,7 @@
 
 import { z } from "zod"
 import { PARTS, partsOf } from "./catalog"
+import { centerAllows } from "./center-allows"
 import { HEX } from "./color"
 import type { CoreCatalogParts } from "./core-catalog"
 import { attachedTo, BASE_TARGETS, changesBookOnly } from "./def/action"
@@ -98,7 +99,7 @@ const shadeWarnings = (parts: CoreCatalogParts): Warning[] => {
 // タイプの actions の、効かない行: without に付いていないアクション（W001）、add にすでに付いているアクション（W002）。warning はタイプのプラグインのもの。
 // 道具の performs の、表に無いアクション（W012。その行だけ効かない）。warning は道具のプラグインのもの。
 // コントロールセンターの fixedUserSettings の、利用者の設定の項目でない id（W013。その行だけ効かない）。
-// 明暗で同じ値だけのテーマキーに明暗で違う値を書いたテーマ（W020）
+// 明暗で同じ値だけのテーマキーに明暗で違う値を書いたテーマ（W020）。どのコントロールセンターも許さない、利用者の設定が対象のアクション（W048。コントロールセンターが無ければ出さない）
 export function coreWarnings(parts: CoreCatalogParts): Warning[] {
   const actions = byId(parts.actions)
   const userSettings = byId(parts.userSettings)
@@ -133,6 +134,14 @@ export function coreWarnings(parts: CoreCatalogParts): Warning[] {
         .filter(id => !userSettings.has(id))
         .map(id => warning("W013", splitId(c.id).owner ?? "", { controlCenter: c.id, setting: id })),
     ),
+    ...parts.actions
+      .filter(
+        a =>
+          a.target === "settings" &&
+          parts.controlCenters.length > 0 &&
+          !parts.controlCenters.some(c => centerAllows(c, a)),
+      )
+      .map(a => warning("W048", splitId(a.id).owner ?? "", { id: a.id })),
     ...langTagWarnings(parts),
   ]
 }

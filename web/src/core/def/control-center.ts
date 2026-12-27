@@ -4,7 +4,10 @@ import type { ActionId, ControlCenterExtras, SubjectId, UserSettingId } from "..
 
 export interface ControlCenterDef extends ControlCenterExtras {
   id: string
-  actions: readonly ActionId[] // 許す、ブックが対象でないアクション（ここに無いものは断る）
+  // 許すアクションの id（ブックが対象でない物）。library でも subjects でも許さず、ここにも無いアクションは断る
+  actions: readonly ActionId[]
+  // "all" なら、書庫が対象のアクションを全部許す（追加プラグインの物も）。書かなければ、actions に並べた物だけを許す
+  library?: "all"
   // 対象の種類（対象の定義）のうち、そのアクションを全部許す物。"all" は宣言された種類全部（追加プラグインの種類も）。書かなければ、どの種類のアクションも許さない
   subjects?: readonly SubjectId[] | "all"
   // 利用者の設定の項目のうち変えさせない物の id（利用者にも AI にも。組織のコントロールセンターで決める）
