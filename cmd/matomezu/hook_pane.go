@@ -8,9 +8,11 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"time"
 
 	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/home"
 	"github.com/umaxyon/matomezu/internal/mcp"
 )
 
@@ -39,11 +41,16 @@ func (claudePaneCmd) Run() error {
 		}
 		return nil
 	}
-	claudePaneStart(os.Stdout, hook, s.URL, here, func(body []byte) ([]byte, error) {
+	claudePaneStart(os.Stdout, hook, s.URL, here, paneAPI(s))
+	return nil
+}
+
+// paneAPI は、常駐 s に内蔵ブラウザの知らせを送る口
+func paneAPI(s *home.Server) hookAPI {
+	return func(body []byte) ([]byte, error) {
 		out, _, _, err := send(s, http.MethodPost, aiwire.PanePath, body, nil)
 		return out, err
-	})
-	return nil
+	}
 }
 
 // paneNoAnswer は、立っている常駐が答えないので、ツールを使わせない訳
@@ -92,11 +99,39 @@ func paneUnguarded(err error, here bool) bool {
 
 // claudePaneNote は、内蔵ブラウザのツールが終わった事と、ターンが終わったか利用者が止めた事を、常駐に知らせる（ほかのフックなら何もしない）
 func claudePaneNote(hook hookInput) {
-	if call, ok := paneNote(hook); ok {
-		if api := runningAPI(aiwire.PanePath); api != nil {
-			b, _ := json.Marshal(call)
-			_, _ = api(b)
+	call, ok := paneNote(hook)
+	if !ok {
+		return
+	}
+	h, err := openHome()
+	if err != nil {
+		return
+	}
+	s, here, err := standingServer(h)
+	if err != nil || s == nil {
+		return
+	}
+	tellPaneNote(call, here, paneNoteWait, paneAPI(s))
+}
+
+const (
+	// paneNoteTries は、終わりの知らせを送ってみる回数の上限
+	paneNoteTries = 3
+	// paneNoteWait は、終わりの知らせを送り直すまでの間
+	paneNoteWait = time.Second
+)
+
+// tellPaneNote は、終わりの知らせ call を常駐 api に送る。このマシンで立っている（here）常駐が答えなければ、wait ずつ空けて送り直す
+// （届かないと、常駐はツールが動いたままと見て、利用者の押した物を断り続ける。止めた知らせなら、鍵が有効なまま残る。同じ知らせが 2 度届いてもよい）
+func tellPaneNote(call aiwire.PaneCall, here bool, wait time.Duration, api hookAPI) {
+	b, _ := json.Marshal(call)
+	for try := 1; ; try++ {
+		_, err := api(b)
+		var refused *mcp.HostError
+		if err == nil || errors.As(err, &refused) || !here || try == paneNoteTries {
+			return
 		}
+		time.Sleep(wait)
 	}
 }
 

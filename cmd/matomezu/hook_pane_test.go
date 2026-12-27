@@ -159,6 +159,34 @@ func TestThePaneHookSeesAServerThatDoesNotAnswer(t *testing.T) {
 	}
 }
 
+// 終わりの知らせは、立っている常駐が一度答えなくても送り直す。断られたか、立っていると確かめられないなら、送り直さない
+func TestThePaneHookTellsTheEndAgainWhenMatomezuDoesNotAnswer(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		here  bool
+		errs  []error // 1 回ごとの答え（尽きたら受け取る）
+		tries int
+	}{
+		{"taken", true, nil, 1},
+		{"taken the second time", true, []error{errors.New("timeout")}, 2},
+		{"never answers", true, []error{errors.New("1"), errors.New("2"), errors.New("3"), errors.New("4")}, paneNoteTries},
+		{"refused", true, []error{&mcp.HostError{Code: 404}}, 1},
+		{"not known to stand here", false, []error{errors.New("timeout")}, 1},
+	} {
+		tries := 0
+		tellPaneNote(aiwire.PaneCall{Step: aiwire.PaneToolEnd, Session: "s", Call: "c"}, c.here, 0, func([]byte) ([]byte, error) {
+			tries++
+			if tries <= len(c.errs) {
+				return nil, c.errs[tries-1]
+			}
+			return nil, nil
+		})
+		if tries != c.tries {
+			t.Errorf("%s: sent %d times; want %d", c.name, tries, c.tries)
+		}
+	}
+}
+
 // 窓に字を入れうる物かと、掛かる長さの見積もり
 func TestThePaneHookTellsWhatAToolMayDo(t *testing.T) {
 	for _, c := range []struct {
