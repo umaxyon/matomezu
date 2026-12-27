@@ -3,7 +3,10 @@
 package desktop
 
 import (
+	"bytes"
 	"encoding/json"
+	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 )
@@ -66,10 +69,29 @@ type Input struct {
 }
 
 // ReadInput は、フックの標準入力 data を読む（読めなければ空）
-func ReadInput(data []byte) Input {
+func ReadInput(data []byte) Input { return readInput(runtime.GOOS, data) }
+
+func readInput(system string, data []byte) Input {
+	if system == "windows" {
+		data = undoubleQuotes(data)
+	}
 	var in Input
 	_ = json.Unmarshal(data, &in)
 	return in
+}
+
+var quoteRuns = regexp.MustCompile(`'+`)
+
+// undoubleQuotes は、Windows のアプリが 2 倍に増やした ' を元に戻す。アプリ（3.36.4）は、入力を PowerShell の @'…'@ で渡すとき、
+// その中では元に戻らないのに ' を 2 つに増やす。奇数の並びが 1 つでもあれば、増やされていないので変えない。
+// 増やさないアプリから、偶数の並びだけの入力が来ると、見分けられずに縮む。アプリが増やさなくなったら、この関数を消す
+func undoubleQuotes(data []byte) []byte {
+	for _, run := range quoteRuns.FindAll(data, -1) {
+		if len(run)%2 != 0 {
+			return data
+		}
+	}
+	return bytes.ReplaceAll(data, []byte("''"), []byte("'"))
 }
 
 // ModelName は、会話のモデル（ツールのフックには headless と来て、分からない）
