@@ -7,7 +7,6 @@ import { useState } from "react"
 
 import type { StartupCause, StartupErrorKind, StartupFixOutcome } from "../../../store/options"
 import { useMessages } from "../../../ui/i18n"
-import { defineWidget } from "../../../ui/layout"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { useWindowTitle } from "../window-io/hooks"
@@ -15,7 +14,8 @@ import { useStartupError } from "./hooks"
 import type { STARTUP_ERROR_MESSAGES } from "./messages"
 import styles from "./StartupError.module.css"
 
-const ID = kit.name("startup-error")
+// ウィジェットの id（起動を止めていない窓で描いたときの error も、この id で知らせる）
+export const STARTUP_ERROR_ID = kit.name("startup-error")
 
 // 止めた理由の種類ごとの文言のキー（STARTUP_ERROR_MESSAGES）
 type Key = keyof typeof STARTUP_ERROR_MESSAGES
@@ -39,9 +39,9 @@ const TEXTS: Record<StartupErrorKind, Texts> = {
 type Pressed = { state: "idle" } | { state: "pressing" } | Exclude<StartupFixOutcome, { state: "refused" }> | Refused
 type Refused = { state: "refused"; reason: string }
 
-function StartupErrorView() {
+export function StartupErrorView() {
   const t = useMessages(kit)
-  const error = useStartupError(ID)
+  const error = useStartupError(STARTUP_ERROR_ID)
   const texts = TEXTS[error.kind]
   const [causes, setCauses] = useState<readonly StartupCause[]>(error.causes)
   const [pressed, setPressed] = useState<Pressed>({ state: "idle" })
@@ -90,5 +90,3 @@ function StartupErrorView() {
     </main>
   )
 }
-
-export const STARTUP_ERROR = defineWidget({ id: ID, slots: ["root"], view: StartupErrorView })

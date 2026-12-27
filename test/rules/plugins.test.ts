@@ -124,6 +124,41 @@ test("プラグインの ui.tsx は JSX を持つ（JSX が無ければ ui.ts。
   expect(readdirSync(SCAFFOLD).filter(n => /^ui\.tsx?\.tmpl$/.test(n))).toHaveLength(1)
 })
 
+// 描くコンポーネントになる物: 大文字で始まる名前の関数・クラス、memo などで包んだ物、ビューのフィールドに直に書いた関数（何も描かない () => null は除く）
+const COMPONENT_FORMS = [
+  /\b(function|class) [A-Z]/,
+  /\bconst [A-Z]\w*\s*(:[^=]*)?=\s*(async\s*)?(\((?=\s*[){\w])|\w+\s*=>)/,
+  /\b(memo|forwardRef|lazy)\s*(<[^(]*>)?\(/,
+  /\b(view|control|\w+View)\s*:\s*(\(|function\b|\w+\s*=>)/,
+]
+const definesComponent = (text: string) => {
+  const drawn = text.replace(/\(\) => null\b/g, "NOTHING")
+  return COMPONENT_FORMS.some(form => form.test(drawn))
+}
+test("ビルトインプラグインの ui.tsx には描くコンポーネントを書かない（別の .tsx に置いて結ぶ。アイコンなどの JSX の値は書いてよい）", () => {
+  for (const text of [
+    "function A() {",
+    "const A = ({ x = 1 }: P) => (x ? <b /> : null)",
+    "const A: FC<P> = p => <b />",
+    "const A = memo<P>(B)",
+    "{ view: () => made && <b /> }",
+  ])
+    expect([text, definesComponent(text)]).toEqual([text, true])
+  for (const text of [
+    "const ICON = (\n  <svg />\n)",
+    "const ICONS = { [ICON.id]: <Icon />, ids: LIMITS.map(s => s.id) }",
+    "{ view: () => null }",
+    "{ view: NoteView, onPick: () => { open() } }",
+    "function iconsOf(ids: string[]) {",
+  ])
+    expect([text, definesComponent(text)]).toEqual([text, false])
+  const offenders = sources
+    .filter(f => crateOf(f.rel) === "plugins" && f.rel.endsWith("/ui.tsx"))
+    .filter(f => definesComponent(f.text))
+    .map(f => f.rel)
+  expect(offenders).toEqual([])
+})
+
 // base の utils は、どの機能にも属さない共通の処理の置き場なので、base の utils の外のファイルを読まない。base の機能のフォルダも、直下のファイルも、kit も（kit は base の全部の文言を読むので、機能のフォルダにつながる）（plugins の「プラグインどうしの関係」）
 test("base の utils は、base の utils の外のファイルを読まない", () => {
   const utils = sources.filter(f => f.rel.startsWith("plugins/base/utils/"))
