@@ -94,6 +94,11 @@
   flex-direction: column;
   gap: 6px;
 }
+.promptTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 .promptTitle {
   font-weight: 600;
 }

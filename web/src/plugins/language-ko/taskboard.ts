@@ -261,12 +261,16 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:One letter": "한 글자",
   "@matomezu/taskboard:Add a tag": "태그 추가",
   "@matomezu/taskboard:Tag prompt": "태그 프롬프트",
+  "@matomezu/taskboard:What the tag prompt does":
+    "이 태그를 붙일 티켓과 그 티켓을 다루는 방법을 적어 두면, AI가 티켓을 만들거나 진행할 때 이를 반영합니다.",
   "@matomezu/taskboard:Tag name": "태그 이름",
   "@matomezu/taskboard:Color {n}": "색 {n}",
   "@matomezu/taskboard:Color of {name}": "{name}의 색",
   "@matomezu/taskboard:Use {name}": "{name} 사용",
   "@matomezu/taskboard:Add a lane": "레인 추가",
   "@matomezu/taskboard:Lane prompt": "레인 프롬프트",
+  "@matomezu/taskboard:What the lane prompt does":
+    "이 레인에 둘 티켓과 그 티켓을 다루는 방법을 적어 두면, AI가 티켓을 만들거나 진행할 때 이를 반영합니다.",
   "@matomezu/taskboard:Lane name": "레인 이름",
   "@matomezu/taskboard:Show unsorted": "미분류 표시",
   "@matomezu/taskboard:Show ticket counts": "티켓 수 표시",

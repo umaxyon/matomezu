@@ -263,6 +263,14 @@ test("ワークフローで頼めるのはプロンプトの文だけ。守り�
   expect(whereOf(x.mail().props.proposed[0])[0]).toEqual({ message: "@matomezu/workflow:Common" })
 })
 
+test("Git を使わないプロジェクトの確認の文を頼むと、画面と同じ結果の確認の名前が付く", () => {
+  const x = setup()
+  expect(x.act(USER, SAVE.id, { project: x.project, change: { kind: "git", git: "none" } }).ok).toBe(true)
+  const change = { kind: "scene", scene: "review", text: "結果を報告する", on: true, review: "both" }
+  expect(x.ask({ action: SAVE.id, args: { project: x.project, change } })).toMatchObject({ ok: true })
+  expect(whereOf(x.mail().props.proposed[0])[1]).toEqual({ message: "@matomezu/workflow:Result review" })
+})
+
 test("ストーリープロンプトを頼める", () => {
   const x = setup()
   const added = x.act(USER, T("story-add"), { project: x.project, name: "話" })

@@ -255,12 +255,16 @@ export const ZH_TW_TASKBOARD = {
   "@matomezu/taskboard:One letter": "一個字母",
   "@matomezu/taskboard:Add a tag": "新增標籤",
   "@matomezu/taskboard:Tag prompt": "標籤提示",
+  "@matomezu/taskboard:What the tag prompt does":
+    "寫下此標籤用於哪些工單、如何處理這些工單，AI 建立和推進工單時會參考這些內容。",
   "@matomezu/taskboard:Tag name": "標籤名稱",
   "@matomezu/taskboard:Color {n}": "顏色 {n}",
   "@matomezu/taskboard:Color of {name}": "{name} 的顏色",
   "@matomezu/taskboard:Use {name}": "使用 {name}",
   "@matomezu/taskboard:Add a lane": "新增泳道",
   "@matomezu/taskboard:Lane prompt": "泳道提示",
+  "@matomezu/taskboard:What the lane prompt does":
+    "寫下此泳道放哪些工單、如何處理這些工單，AI 建立和推進工單時會參考這些內容。",
   "@matomezu/taskboard:Lane name": "泳道名稱",
   "@matomezu/taskboard:Show unsorted": "顯示未分類",
   "@matomezu/taskboard:Show ticket counts": "顯示工單數量",

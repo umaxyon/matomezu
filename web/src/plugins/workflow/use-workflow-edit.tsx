@@ -43,6 +43,7 @@ export function useWorkflowEdit(
   const setDraft = (next: Edit["draft"]) => put({ scene, target, after: edit?.after, draft: next })
   const setTarget = (next: Target | undefined) => put({ scene, target: next, after: edit?.after, draft: {} })
   const [problem, setProblem] = useState("")
+  const [guardProblem, setGuardProblem] = useState<{ project: string; scene: Edit["scene"]; text: string }>()
   const [saving, setSaving] = useState(false)
   const [guarding, setGuarding] = useState(false)
   const [adding, setAdding] = useState(false)
@@ -81,10 +82,13 @@ export function useWorkflowEdit(
   }
   // 守りの入り切りは、文の下書きと別に、押したときに保存する
   async function switchGuard(guard: Guard, on: boolean) {
+    setGuardProblem(undefined)
     setGuarding(true)
     const result = await actions.performConfirmed(SAVE.id, { project, change: { kind: "guard", guard, on } })
     setGuarding(false)
-    if (!result.ok) setProblem(t(refusalMessage(catalog, result, kit.message("Failed"))))
+    if (!result.ok) {
+      setGuardProblem({ project, scene, text: t(refusalMessage(catalog, result, kit.message("Failed"))) })
+    }
   }
   async function save() {
     if (!allowed || now.stale || now.length.over > 0) return
@@ -110,7 +114,7 @@ export function useWorkflowEdit(
     allowed,
     saving,
     guarding,
-    problem,
+    problem: guardProblem?.project === project && guardProblem.scene === scene ? guardProblem.text : problem,
     adding,
     setAdding,
     pending,

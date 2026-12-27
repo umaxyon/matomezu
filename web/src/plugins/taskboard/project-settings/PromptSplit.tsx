@@ -1,9 +1,10 @@
 // プロジェクト設定の一覧とプロンプトの左右の分割（チケットタグ・レーン）: 左に「〜追加」のボタン・行（ここだけスクロールする）・重なりの知らせ、右に選んだ行のプロンプトの入力Form。
 // 行は使う側が描き、行の枠には rowProps を付ける（行のどこを押しても選ぶ・選んだ行の色）。行の名前には RowNameField を使う
-import { type ReactNode, type RefObject, useState } from "react"
+import { type ReactNode, type RefObject, useId, useState } from "react"
 import {
   ActionButton,
   controlClass,
+  HelpButton,
   IconButton,
   OneLineText,
   TextArea,
@@ -92,6 +93,7 @@ export function PromptSplit({
   addLabel,
   onAdd,
   promptTitle,
+  promptHelp,
   promptHead,
   prompt,
   onPromptChange,
@@ -102,10 +104,12 @@ export function PromptSplit({
   addLabel: string
   onAdd: () => void
   promptTitle: string
+  promptHelp: string // 見出しの右の (?) で出す説明
   promptHead?: ReactNode // 選んだ行のプロンプトの見出しの上に置く物（レーンの「完了レーンにする」など）
   prompt: string | undefined // 選んだ行のプロンプト。undefined は、プロンプトを持つ行を選んでいない
   onPromptChange: (prompt: string) => void
 }) {
+  const promptId = useId()
   return (
     <div className={styles.split}>
       <div className={styles.listColumn}>
@@ -124,14 +128,20 @@ export function PromptSplit({
       <div className={styles.prompt}>
         {prompt !== undefined && promptHead ? <div className={styles.promptHead}>{promptHead}</div> : null}
         {prompt !== undefined ? (
-          <label className={styles.promptField}>
-            <span className={styles.promptTitle}>{promptTitle}</span>
+          <div className={styles.promptField}>
+            <div className={styles.promptTitleRow}>
+              <label className={styles.promptTitle} htmlFor={promptId}>
+                {promptTitle}
+              </label>
+              <HelpButton text={promptHelp} label={promptTitle} />
+            </div>
             <TextArea
+              id={promptId}
               className={`${controlClass} ${styles.textarea}`}
               value={prompt}
               onChange={e => onPromptChange(e.target.value)}
             />
-          </label>
+          </div>
         ) : null}
       </div>
     </div>

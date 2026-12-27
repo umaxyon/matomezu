@@ -273,6 +273,40 @@ test("PR の担当範囲でカードと確認時期が切り替わり、保存�
   await expect(board.getByRole("textbox")).toHaveValue(/PR submission/)
 })
 
+for (const move of [false, true]) {
+  test(`守りの保存失敗は${move ? "移動しても元の場面だけに出る" : "同じ場面で押し直すと消える"}`, async ({ page }) => {
+    const { button, board } = await openWorkflow(page)
+    await button("取り込む").click()
+    const merge = board.getByRole("switch", { name: "取り込まれていないコミットが残っていたら、AI に知らせる" })
+    const problem = board.getByText("保存できませんでした", { exact: true })
+    // 最初の保存だけ、場面を移れる間は返事を待たせ、知らない守りの名前で常駐に断らせる
+    let release = () => {}
+    const held = new Promise<void>(resolve => {
+      release = resolve
+    })
+    await page.route("**/api/perform", async route => {
+      const body = route.request().postData() ?? ""
+      if (!body.includes("mergeNudge")) return route.continue()
+      await held
+      await route.continue({ postData: body.replace("mergeNudge", "unknownGuard") })
+    })
+    await merge.click()
+    await expect(merge).toBeDisabled()
+    if (move) await button("途中で止まった").click()
+    release()
+    if (move) {
+      await expect(board.getByRole("switch", { name: "AI が途中で止まったら、続きを促す" })).toBeEnabled()
+      await expect(problem).toHaveCount(0)
+      await button("取り込む").click()
+    }
+    await expect(problem).toBeVisible()
+    await page.unroute("**/api/perform")
+    await merge.click()
+    await expect(merge).toHaveAttribute("aria-checked", "false")
+    await expect(problem).toHaveCount(0)
+  })
+}
+
 test("保存の答えを待つ間は、ほかへ移るボタンを押せない見た目にし、済んだら押せる", async ({ page }) => {
   const { button, board } = await openWorkflow(page)
   await button("完了する").click()
