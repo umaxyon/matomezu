@@ -4,10 +4,8 @@ import type { CoreCatalog } from "../core-catalog"
 import type { BoundRecord } from "../def/subject"
 import { keyValuesOf, matches } from "../record-keys"
 import { find, type RecordSource } from "../record-source"
-import { REMOVED, type RecordChange } from "../records"
+import { REMOVED, type RecordChange, recordKeyOf } from "../records"
 import { boundRemovals } from "./bound-entry"
-
-const keyOf = (c: { subject: string; id: string }) => `${c.subject}\n${c.id}`
 
 // 変わり records（その書き込みの物。読み口 source は書く前）で消えたレコードを指す値を直す変わりの並び（種類と id で重ならない。records が同じ書き込みで直したレコードは、その後の値から直す）。
 // 直した形が種類の形に合わなければ、その種類の id を wrongShape に返す（E338）
@@ -20,10 +18,10 @@ export function boundRecordChanges(
     (s.boundRecords ?? []).map(b => ({ owner: s.id, binding: b as BoundRecord<unknown> })),
   )
   if (bindings.length === 0) return { changes: [] }
-  const written = new Map(records.map(c => [keyOf(c), c]))
+  const written = new Map(records.map(c => [recordKeyOf(c), c]))
   const out = new Map<string, RecordChange>()
   const now = (subject: string, id: string): unknown => {
-    const c = out.get(keyOf({ subject, id })) ?? written.get(keyOf({ subject, id }))
+    const c = out.get(recordKeyOf({ subject, id })) ?? written.get(recordKeyOf({ subject, id }))
     return c !== undefined ? c.record : source.byId(subject, id)
   }
   const queue = records.filter(c => c.record === REMOVED)
@@ -45,13 +43,13 @@ export function boundRecordChanges(
         const next = binding.without(parsed.data, gone.id)
         if (next === REMOVED) {
           const change = { subject: owner, id, record: REMOVED } as const
-          out.set(keyOf(change), change)
+          out.set(recordKeyOf(change), change)
           queue.push(change)
           continue
         }
         if (JSON.stringify(next) === JSON.stringify(parsed.data)) continue
         if (!def.record.safeParse(next).success) return { wrongShape: owner }
-        out.set(keyOf({ subject: owner, id }), { subject: owner, id, record: next })
+        out.set(recordKeyOf({ subject: owner, id }), { subject: owner, id, record: next })
       }
     }
   }
@@ -77,7 +75,7 @@ export function entryGoneChanges(
 export function withoutMissing(
   catalog: CoreCatalog,
   source: RecordSource,
-  written: { has(key: string): boolean }, // 同じ書き込みの物に、種類と id（keyOf）の物が在るか
+  written: { has(key: string): boolean }, // 同じ書き込みの物に、種類と id（recordKeyOf）の物が在るか
   c: RecordChange,
 ): { record: unknown } | { wrongShape: string } {
   const def = catalog.subjects.get(c.subject)
@@ -92,7 +90,7 @@ export function withoutMissing(
     for (const text of texts) {
       const read = binding.reads(text)
       if ("id" in read ? read.id !== c.id : !matches(keys, read.where)) continue
-      if (written.has(keyOf({ subject: binding.subject, id: text }))) continue
+      if (written.has(recordKeyOf({ subject: binding.subject, id: text }))) continue
       if (source.byId(binding.subject, text) !== undefined) continue
       const next = binding.without(record, text)
       if (next === REMOVED) return { record: REMOVED }

@@ -81,7 +81,7 @@ export const OPENCODE_FILES = [
 ]
 
 /** opencode が入口を探す名前。clients/opencode の package.json と同じ（テストが見張る） */
-export const OPENCODE_EXPORTS = {
+const OPENCODE_EXPORTS = {
   ".": "./index.ts",
   "./tui": "./tui.ts",
   "./gui-experimental": "./gui/plugin.toml",

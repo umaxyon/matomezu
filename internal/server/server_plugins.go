@@ -238,8 +238,8 @@ func (o Options) stageSource(w http.ResponseWriter, r *http.Request) {
 
 // stageZip は、画面の口: 窓が送った zip（本文のバイト列）を、インストールする前に読む（インストールの 1 段目）
 func (o Options) stageZip(w http.ResponseWriter, r *http.Request) {
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxStagedZip+1))
-	if err != nil || len(body) > maxStagedZip {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, plugin.MaxArchiveBytes+1))
+	if err != nil || len(body) > plugin.MaxArchiveBytes {
 		writeJSON(w, map[string]any{"ok": false, "reason": "too-large"})
 		return
 	}

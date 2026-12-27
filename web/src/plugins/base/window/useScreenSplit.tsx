@@ -141,6 +141,10 @@ export function useScreenSplit(): ScreenSplit {
       const stage = stageHere === NO_STAGE ? undefined : stageIn(read().window, stageHere)
       if (stage !== undefined && stage.opened !== NOTHING_OPENED && stage.opened.outermost.id === book) {
         const { window: win, pluginValues } = read()
+        if (read().narrowForStages) {
+          actions.showBook(book, page)
+          return
+        }
         openBesideShown({
           actions,
           readWindow: () => read().window,

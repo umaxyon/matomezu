@@ -2,10 +2,9 @@
 // 1 つ選ぶ引数は選ぶ箱、いくつも選ぶ引数は押すと下に印の付く一覧を開くボタン。どれも初めは「おまかせ」（引数に入れない）。
 // 付けた伝言では、選んだ引数を読むだけの行で出す
 import { useMemo, useState } from "react"
-import { useShallow } from "zustand/react/shallow"
 import type { ActionId } from "../../../core/catalog"
-import { readerOf, sourceOf } from "../../../core/record-source"
 import { useMessages } from "../../../ui/i18n"
+import { useRecordReader } from "../../../ui/record-hooks"
 import { useMatomezuState } from "../../../ui/store-context"
 import { useCoreCatalog } from "../../../ui/view-hooks"
 import { kit } from "../kit"
@@ -22,13 +21,12 @@ function useRequestChoices(on: NoteOn, action: string): readonly NoteRequestChoi
   const subject = isRecordOn(on) ? catalog.subjects.get(on.subject) : undefined
   const reads = subject?.noteRequestsReads ?? NO_READS
   const record = useMatomezuState(s => (isRecordOn(on) ? s.records[on.subject]?.[on.record] : undefined))
-  const tables = useMatomezuState(useShallow(s => reads.map(k => s.records[k])))
+  const read = useRecordReader(reads)
   return useMemo(() => {
     if (!subject?.noteRequests || record === undefined) return NO_CHOICES
-    const source = sourceOf(Object.fromEntries(reads.flatMap((k, i) => (tables[i] ? [[k, tables[i]]] : []))))
-    const offers: readonly NoteRequestOffer[] = subject.noteRequests(record, readerOf(catalog, source, reads))
+    const offers: readonly NoteRequestOffer[] = subject.noteRequests(record, read)
     return offers.find(o => o.action === action)?.choices ?? NO_CHOICES
-  }, [catalog, subject, record, reads, tables, action])
+  }, [subject, record, read, action])
 }
 
 // 依頼アクションの題（スタンドの見出し）

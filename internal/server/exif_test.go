@@ -7,6 +7,8 @@ import (
 	"image/color"
 	"image/jpeg"
 	"testing"
+
+	"github.com/umaxyon/matomezu/internal/imageasset"
 )
 
 // orientedJPEG は、幅 w・高さ h で左の 4 分の 1 が赤い JPEG に、EXIF の向き o を付けた物（order は TIFF のバイトの並び: MM か II）
@@ -40,14 +42,14 @@ func orientedJPEG(t *testing.T, w, h, o int, order string) []byte {
 func TestExifOrientation(t *testing.T) {
 	t.Parallel()
 	for _, order := range []string{"MM", "II"} {
-		if o := exifOrientation(orientedJPEG(t, 8, 4, 6, order)); o != 6 {
+		if o := imageasset.EXIFOrientation(orientedJPEG(t, 8, 4, 6, order)); o != 6 {
 			t.Errorf("%s orientation = %d", order, o)
 		}
 	}
-	if o := exifOrientation(rasterBytes(t, "jpeg", 8, 4)); o != 1 {
+	if o := imageasset.EXIFOrientation(rasterBytes(t, "jpeg", 8, 4)); o != 1 {
 		t.Errorf("no exif = %d", o)
 	}
-	if o := exifOrientation([]byte{0xFF, 0xD8, 0xFF, 0xE1, 0, 200}); o != 1 {
+	if o := imageasset.EXIFOrientation([]byte{0xFF, 0xD8, 0xFF, 0xE1, 0, 200}); o != 1 {
 		t.Errorf("broken = %d", o)
 	}
 }
@@ -58,23 +60,6 @@ func TestImportedJPEGSizeIsAsSeen(t *testing.T) {
 	a, ok := readImage(orientedJPEG(t, 400, 200, 6, "MM"))
 	if !ok || a.Width != 200 || a.Height != 400 {
 		t.Fatalf("asset = %d×%d (%v)", a.Width, a.Height, ok)
-	}
-}
-
-// 向きを当てる: 左上の画素が、向きごとに決まった角へ行く
-func TestOriented(t *testing.T) {
-	t.Parallel()
-	src := image.NewRGBA(image.Rect(0, 0, 3, 2))
-	red := color.RGBA{255, 0, 0, 255}
-	src.Set(0, 0, red)
-	for o, at := range map[int]image.Point{1: {0, 0}, 2: {2, 0}, 3: {2, 1}, 4: {0, 1}, 5: {0, 0}, 6: {1, 0}, 7: {1, 2}, 8: {0, 2}} {
-		got := oriented(src, o)
-		if turned(o) != (got.Bounds().Dx() == 2) {
-			t.Errorf("orientation %d: size %v", o, got.Bounds())
-		}
-		if got.At(at.X, at.Y) != red {
-			t.Errorf("orientation %d: the top-left is not at %v", o, at)
-		}
 	}
 }
 

@@ -31,7 +31,7 @@
 // 状態（前に流した先頭・red・main の側の落ち・揺れた数）は queueDir の tester/state.json に持つ。書き出しは tester/last.json にも残す。
 // HISTORY には、red（赤くなった）・green（戻った）・main（main を進めた）・reverted・stuck・undecided・unrun・overdue・flaky を足す（赤い時間を測るため）
 import { spawn, spawnSync } from "node:child_process"
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, writeFileSync } from "node:fs"
 import { dirname, join, posix, resolve } from "node:path"
 import {
   commonDir,
@@ -66,34 +66,32 @@ import {
 } from "./integration"
 import { devPort, rebuild } from "./main-rebuild"
 import { adoptEvery, inSlice, inTestsSlice, sliceReady, uncapped } from "./mem-cap"
+import { appendHistory, ensureQueue, type Options, queueDir, queueLock, testAll } from "./merge-queue"
+import { queued } from "./request-store"
+import { describe, type Failure, type StepResult } from "./step-failures"
+import { bisect, type Probe, probeIn } from "./tester-bisect"
 import {
-  appendHistory,
-  ensureQueue,
-  type Options,
-  queueDir,
-  queueLock,
-  runFull,
-  STEPS,
-  type Step,
-  type Steps,
-  stepCmd,
-  stoppedOf,
-  testAll,
-  UNREAD,
-} from "./merge-queue"
-import { type Queued, queued, writeAtomic } from "./request-store"
-import { describe, type Failure, identify, type StepResult } from "./step-failures"
+  ALIVE_EVERY_MS,
+  beatAlive,
+  countFlaky,
+  deadlineOf,
+  fixOfRed,
+  keyOf,
+  knownKey,
+  loadState,
+  overdue,
+  ownerlessDeadline,
+  type Red,
+  sameTicket,
+  saveState,
+  stepOf,
+  type TesterState,
+  testerDir,
+  testerLock,
+  trackOwnerless,
+  type Unrun,
+} from "./tester-state"
 
-// 落としたと決めてから、直しが入らずに revert するまでの時間と、上に積まれる件数
-export const DEADLINE_HOURS = 2
-export const DEADLINE_STACK = 6
-// 同じテストがこの回数揺れたら main_manager に回す
-export const FLAKY_AGAIN = 2
-// 持ち主の居ない落ちの期限の時間（数は red と同じ DEADLINE_STACK）
-export const OWNERLESS_HOURS = 1
-// テスターが動いた時刻の印を書く間（ミリ秒）と、印がこの分より古ければ、テスターが回っていないとする
-const ALIVE_EVERY_MS = 30_000
-export const ALIVE_MINUTES = 15
 // 流しきれなかった先頭を流し直すまでの分
 export const RETRY_MINUTES = 10
 // テスターが main の worktree で動かすスクリプト（entry から import で辿れる物。リポジトリの根からの相対）。read はファイルの中身（無ければ undefined）。
@@ -115,35 +113,6 @@ export function testerScripts(read: (file: string) => string | undefined, entry 
 }
 // 宛先の無い落ち（チケットの無い頼み・頼みでないコミット）を送る先
 export const MANAGER = "main_manager"
-
-// 落としたと決めたマージ。keys は落ちたテスト（keyOf）
-// stuck は期限を過ぎたが戻せなかった物（main_manager の手当てを待ち、戻し直さない）
-export type Red = { merge: string; failures: Failure[]; decidedAt: string; logs: string; stuck?: true }
-export type TesterState = {
-  // 前に全部を流した integration の先頭
-  tested?: string
-  // integrated を書き出し終えた先頭
-  reported?: string
-  red: Red[]
-  // 落としたマージを決められなかった落ち（main でも落ちる・流し直すと通った）。main の側の落ちとして持ち、先頭で通ったら消す
-  mainSide: Failure[]
-  // integration が赤くなった時刻（main を進めた回に HISTORY の green を足して消す）
-  redSince?: string
-  // 揺れたテスト（keyOf）ごとの、まだ回していない数
-  flaky: Record<string, number>
-  // 持ち主の居ない落ち（main の側の落ちか、流しきれなかった段）が続いている。since は始まった時刻、unrun は終わりの回で流しきれなかった段、
-  // told は期限の知らせ（overdue）を出した印
-  ownerless?: { since: string; unrun: Unrun[]; told?: true }
-  // 流しきれなかった先頭と、流し直す時刻
-  retry?: { tip: string; at: string }
-  // プロジェクト用語集を書き出せない理由（書き出せるか、違いが無くなったら消す）。told は unexported を書き出した印
-  unexported?: { why: string; told?: true }
-  // メモリの上限を掛けられない（掛けられたら消す）。told は uncapped を書き出した印
-  uncapped?: { why: string; told?: true }
-}
-
-// 流しきれなかった段（step）と理由とログ
-export type Unrun = { step: string; why: string; log: string }
 
 // 送る先の付いた頼み。to は送るワークルーム（チケットの無い頼みは main_manager）
 export type Sent = { merge: string; to: string; addressee?: Addressee }
@@ -214,236 +183,11 @@ export type TesterReport = {
   why?: string
 }
 
-// テストの見分け。流し直せる段（落ちたテストだけを流せる段）と、誤りをファイルで読める段（lint・typecheck）はテストか誤りごと、ほかは段ごと
-export const keyOf = (f: Failure, stepRerun: boolean) =>
-  f.title !== "" && (stepRerun || f.where !== "") ? identify(f) : f.step
-
 export const sentOf = (e: Entry): Sent => ({
   merge: e.sha,
   to: e.addressee && e.addressee.ticket !== NO_TICKET && !e.reverts ? e.addressee.workroom : MANAGER,
   ...(e.addressee ? { addressee: e.addressee } : {}),
 })
-
-// ---- 半分ずつで探す ----
-
-// point でテスト keys を流し、落ちた物を返す。流しきれなければ（止められた・読めない・bun install が落ちた）その理由
-export type Probe = (
-  point: string,
-  keys: string[],
-) => Promise<Set<string> | { unrun: string; step: string; log: string }>
-
-// unrun は、流しきれずに決められなかった物（落ちとして覚えない）
-export type Bisected = {
-  culprits: Map<string, string[]>
-  undecided: { keys: string[]; why: string }[]
-  unrun: (Unrun & { keys: string[] })[]
-}
-
-// points は main（base）のあとの first-parent の並び（古い順。最後が先頭で、keys はそこで落ちた）。
-// base では keys が通ったとする（前に全部が通った地点）。テストごとに、はじめて落ちた point を決める。
-// 決めた point でもう一度流し（通れば揺れの疑い）、はじめの point なら base でも流す（落ちれば main でも落ちる）
-export async function bisect(base: string, points: string[], keys: string[], probe: Probe): Promise<Bisected> {
-  const found = new Map<number, string[]>()
-  const undecided: Bisected["undecided"] = []
-  const unrun: Bisected["unrun"] = []
-  const search = async (lo: number, hi: number, ks: string[]): Promise<void> => {
-    if (ks.length === 0) return
-    if (hi - lo === 1) {
-      found.set(hi, [...(found.get(hi) ?? []), ...ks])
-      return
-    }
-    const mid = Math.floor((lo + hi) / 2)
-    const r = await probe(points[mid] ?? "", ks)
-    if (!(r instanceof Set)) {
-      unrun.push({ keys: ks, step: r.step, why: r.unrun, log: r.log })
-      return
-    }
-    await search(
-      lo,
-      mid,
-      ks.filter(k => r.has(k)),
-    )
-    await search(
-      mid,
-      hi,
-      ks.filter(k => !r.has(k)),
-    )
-  }
-  await search(-1, points.length - 1, keys)
-  const culprits = new Map<string, string[]>()
-  for (const [i, ks] of [...found].sort((a, b) => a[0] - b[0])) {
-    const point = points[i] ?? ""
-    const again = await probe(point, ks)
-    if (!(again instanceof Set)) {
-      unrun.push({ keys: ks, step: again.step, why: again.unrun, log: again.log })
-      continue
-    }
-    const passed = ks.filter(k => !again.has(k))
-    if (passed.length > 0) undecided.push({ keys: passed, why: `${short(point)} で流し直すと通った（揺れの疑い）` })
-    let still = ks.filter(k => again.has(k))
-    if (i === 0 && still.length > 0) {
-      const atBase = await probe(base, still)
-      if (!(atBase instanceof Set)) {
-        unrun.push({ keys: still, step: atBase.step, why: atBase.unrun, log: atBase.log })
-        continue
-      }
-      const onMain = still.filter(k => atBase.has(k))
-      if (onMain.length > 0) undecided.push({ keys: onMain, why: "main でも落ちる（main の側か環境）" })
-      still = still.filter(k => !onMain.includes(k))
-    }
-    if (still.length > 0) culprits.set(point, still)
-  }
-  return { culprits, undecided, unrun }
-}
-
-// ---- 期限 ----
-
-// 同じチケットの頼みか（チケットの無い頼みは、どれとも同じでない）
-export const sameTicket = (a: Addressee | undefined, b: Addressee | undefined) =>
-  a !== undefined && b !== undefined && a.ticket !== NO_TICKET && a.ticket === b.ticket
-
-// red の期限の時刻と、上に積まれた頼みの数。数えるのは別のチケットの頼みだけ（同じチケットの直しで期限を早めない）。
-// ticket は落としたマージの宛先
-// since から hours 時間たった時刻
-const deadlineAt = (since: string, hours = DEADLINE_HOURS) =>
-  new Date(Date.parse(since) + hours * 3600_000).toISOString()
-
-export function deadlineOf(r: Red, above: Entry[], ticket?: Addressee): { at: string; stacked: number; k: number } {
-  return {
-    at: deadlineAt(r.decidedAt),
-    stacked: above.filter(e => isRequest(e) && !sameTicket(ticket, e.addressee)).length,
-    k: DEADLINE_STACK,
-  }
-}
-
-export const overdue = (d: { at: string; stacked: number; k: number }, now: Date) =>
-  now.getTime() >= Date.parse(d.at) || d.stacked >= d.k
-
-// 持ち主の居ない落ちの期限。OWNERLESS_HOURS 時間か、main の先に積まれた頼みが red と同じ数（entries は main から先頭まで）
-export const ownerlessDeadline = (since: string, entries: Entry[]) => ({
-  at: deadlineAt(since, OWNERLESS_HOURS),
-  stacked: entries.filter(isRequest).length,
-  k: DEADLINE_STACK,
-})
-
-// ---- 状態と書き出し ----
-
-const testerDir = (common: string) => join(queueDir(common), "tester")
-const stateFile = (common: string) => join(testerDir(common), "state.json")
-// テスターが動いた時刻の印。tester.ts が動いている間、ALIVE_EVERY_MS ごとに書く
-const aliveFile = (common: string) => join(testerDir(common), "alive")
-
-export function beatAlive(common: string, now = new Date()): void {
-  mkdirSync(testerDir(common), { recursive: true })
-  writeFileSync(aliveFile(common), now.toISOString())
-}
-
-// テスターが回っていなければ、最後に動いた時刻（印が無ければ「無い」）。回っていれば undefined。merge-request.ts が並べたあとに見る
-export function testerStopped(common: string, now: Date): string | undefined {
-  const f = aliveFile(common)
-  if (!existsSync(f)) return "無い"
-  const at = readFileSync(f, "utf8").trim()
-  return now.getTime() - Date.parse(at) > ALIVE_MINUTES * 60_000 ? at : undefined
-}
-
-// 1 回を 1 本ずつにするロック（手で流す回と、テスターの AI の回が重ならないように）
-export const testerLock = (common: string) => join(common, "merge-queue-tester.lock")
-
-export function loadState(common: string): TesterState {
-  const f = stateFile(common)
-  if (!existsSync(f)) return { red: [], mainSide: [], flaky: {} }
-  return { red: [], mainSide: [], flaky: {}, ...(JSON.parse(readFileSync(f, "utf8")) as Partial<TesterState>) }
-}
-
-function saveState(common: string, s: TesterState): void {
-  writeAtomic(stateFile(common), s)
-}
-
-// 今わかっている落ちたテスト（red と main の側の落ち）。merge-request.ts の確かめが数えない
-export const knownFailures = (common: string): Failure[] => {
-  const s = loadState(common)
-  return [...s.red.flatMap(r => r.failures), ...s.mainSide]
-}
-
-// 落としたと決めた頼み（red）の直しか（同じチケットの頼み）を見分ける物。片付け役が先に入れ、テスターが待つ。
-// dir は main と integration の見える worktree
-export function fixOfRed(dir: string, state = loadState(commonDir(dir))): (r: Queued) => boolean {
-  if (state.red.length === 0) return () => false
-  const reds = new Set(state.red.map(r => r.merge))
-  const broken = entriesBetween(dir, "refs/heads/main", INTEGRATION_REF).filter(e => reds.has(e.sha))
-  return r => broken.some(e => sameTicket(e.addressee, r.addressee))
-}
-
-// ---- 流す ----
-
-type StepOf = { step: Step; rerunnable: boolean }
-
-// 段の名前から、流す段
-function stepOf(name: string, steps: Steps = STEPS): StepOf | undefined {
-  const light = steps.light.find(s => s.step === name)
-  const step = light ?? (name === "go" ? steps.go : name === "e2e" ? steps.e2e : undefined)
-  return step ? { step, rerunnable: step.rerun !== undefined } : undefined
-}
-
-// テストを流す worktree の point で、落ちたテストだけを流す Probe。failures は先頭で落ちた物（keyOf で引く）
-// steps は流す段（テストは作り物を渡す）
-export function probeIn(queue: string, logs: string, failures: Map<string, Failure>, steps: Steps = STEPS): Probe {
-  return async (point, keys) => {
-    const dir = join(logs, "bisect", short(point))
-    mkdirSync(dir, { recursive: true })
-    git(queue, "checkout", "-q", "-f", "--detach", point)
-    const failed = new Set<string>()
-    const installLog = join(dir, "install.log")
-    if ((await runFull(steps.install, queue, installLog)).code !== 0)
-      return { unrun: "bun install が落ちた", step: "install", log: installLog }
-    const byStep = new Map<string, string[]>()
-    for (const k of keys) {
-      const f = failures.get(k)
-      if (f) byStep.set(f.step, [...(byStep.get(f.step) ?? []), k])
-    }
-    for (const [name, ks] of byStep) {
-      const s = stepOf(name, steps)
-      if (!s) {
-        for (const k of ks) failed.add(k)
-        continue
-      }
-      const fs = ks.map(k => failures.get(k)).filter((f): f is Failure => f !== undefined)
-      // どれも、どのファイルのどのテストか分かれば、それだけを流す
-      const named = fs.every(f => f.where !== "" && f.title !== "" && f.title !== UNREAD)
-      const cmds = (named ? s.step.rerunAt?.(fs, queue) : undefined) ?? [s.step.cmd]
-      const env = s.step.env?.(dir) ?? {}
-      for (const [i, cmd] of cmds.entries()) {
-        const log = join(dir, `${name}.${i}.log`)
-        const ran = await runFull(stepCmd(s.step, cmd), queue, log, env)
-        if (ran.code === 0) continue
-        const out = readFileSync(log, "utf8")
-        const why = stoppedOf(ran, out)
-        if (why !== undefined) return { unrun: why, step: name, log }
-        // 段の落ち（読めない落ち）は、段が落ちれば落ち
-        const unread = ks.filter(k => failures.get(k)?.title === UNREAD)
-        for (const k of unread) failed.add(k)
-        const tests = ks.filter(k => !unread.includes(k))
-        if (tests.length === 0) continue
-        const read = s.step.failures(out, dir, queue)
-        // テストごとの鍵なのに、どのテストか読めなければ、落ちとせずに流しきれなかったとする（無実の頼みを落としたと決めない）
-        if (read.length === 0) return { unrun: "落ちたが、落ちたテストを読めない", step: name, log }
-        const seen = new Set(read.map(f => keyOf(f, s.rerunnable)))
-        for (const k of tests.filter(k => seen.has(k))) failed.add(k)
-        // 落ちに無いテストは通った（か、この地点に無い）とするが、テストの外の誤りで流れていないかもしれなければ、通ったとも落ちたともしない
-        const whole = s.step.complete?.(out, dir, read) ?? true
-        const cut = s.step.cut?.(out) ?? []
-        const unsure = tests.some(k => {
-          const f = failures.get(k)
-          if (!f || seen.has(k) || f.where === "" || f.title === "") return false
-          return !whole || cut.includes(f.where)
-        })
-        if (unsure)
-          return { unrun: "テストの外の誤りで終わり、落ちたテストが流れたかを確かめられない", step: name, log }
-      }
-    }
-    return failed
-  }
-}
 
 export type TesterOptions = Pick<Options, "main" | "queue" | "addr" | "logs" | "rebuild" | "push"> & { pollMs: number }
 
@@ -471,20 +215,6 @@ export function sortFailures(results: StepResult[]): { real: Map<string, Failure
     for (const f of r.failures) real.set(keyOf(f, rerunnable), f)
   }
   return { real, flaky, unrun }
-}
-
-// 揺れを数え、FLAKY_AGAIN 回になった物を返す（数は 0 に戻す）
-export function countFlaky(s: TesterState, flaky: Failure[]): Failure[] {
-  const again: Failure[] = []
-  for (const f of flaky) {
-    const k = knownKey(f)
-    const n = (s.flaky[k] ?? 0) + 1
-    if (n >= FLAKY_AGAIN) {
-      again.push(f)
-      delete s.flaky[k]
-    } else s.flaky[k] = n
-  }
-  return again
 }
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -733,20 +463,6 @@ async function decide(o: TesterOptions, d: TesterDeps, state: TesterState, w: Wa
   }
 }
 
-// 持ち主の居ない落ち（main の側の落ちか、流しきれなかった段）が続く間、始まった時刻を持つ。無くなったら消す（期限の知らせもまた出せる）
-export function trackOwnerless(state: TesterState, unrun: Unrun[], at: Date): void {
-  if (state.mainSide.length === 0 && unrun.length === 0) {
-    delete state.ownerless
-    return
-  }
-  state.ownerless = { ...state.ownerless, since: state.ownerless?.since ?? at.toISOString(), unrun }
-}
-
-// red の落ちを、先頭の結果（sortFailures の real）の見分けで引く。merge-request.ts の確かめも同じ見分けで数えない物を決める
-export function knownKey(f: Failure): string {
-  return keyOf(f, stepOf(f.step)?.rerunnable ?? false)
-}
-
 // main を先頭まで ff し、push と作り直しをする。テストの間に main が先に進んでいれば、通した地点と合わせた物まで進める。ff できなければ tested を進めず、次の回にまた流す
 async function pass(o: TesterOptions, state: TesterState, base: string, tip: string, at: Date): Promise<Decided> {
   const common = commonDir(o.main)
@@ -837,7 +553,6 @@ async function revertDue(o: TesterOptions, d: TesterDeps, state: TesterState, du
   }
 }
 
-// c を integration の先頭で戻す。戻せなければその理由
 // c を integration の先頭で戻す。そのあとに同じチケットで入った頼み（直し）も、新しい方から一緒に戻す（土台の無い直しを残さない）。
 // 戻せなければその理由
 function revertOne(o: TesterOptions, c: Culprit): Reverted | string {

@@ -5,9 +5,9 @@
 import type { BackyardFollow, FollowStepDef } from "../../../plugin-api"
 import { NO_RECORD, NO_WORKROOM, pagesOf, REMOVED } from "../../../plugin-api"
 import { adminWorkroom, READS_ADMIN, recordIn, withBackyardPages } from "../../base"
-import { ticketText } from "../current-work/work"
 import { isTrialProject, PROJECT } from "../project"
 import { TICKET } from "../ticket"
+import { ticketText } from "../ticket/text"
 import { RELEASE_NOTE_WRITE } from "./actions"
 import { PROJECT_INFO } from "./project-info"
 

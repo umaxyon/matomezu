@@ -13,7 +13,7 @@ import type {
 } from "../def/follow-step"
 import { recordSettles } from "../perform-checks"
 import { overlaid, type RecordSource, readsFrom, SOURCE } from "../record-source"
-import { NO_RECORD, RECORDS_MAX, REMOVED, type RecordChange } from "../records"
+import { NO_RECORD, RECORDS_MAX, REMOVED, type RecordChange, recordKeyOf } from "../records"
 import { sameData } from "../same"
 import { entryWatched } from "./follow-entries"
 import { brokenRecord } from "./permission"
@@ -31,8 +31,6 @@ export type Followed =
     }
   | { ok: false; reason: "refused"; detail: string }
   | { ok: false; reason: "denied"; permission: string }
-
-const keyOf = (subject: string, id: string) => `${subject}\n${id}`
 
 // アクション action が変えたレコード changes（source はアクションの前の読み口）と、ブック・ページの変わり entries に、フォローステップを応じさせる。
 // ブック・ページを見るステップが先に応じ、次に送ったアノテーション sent を見るステップ、待たなくなったアノテーション ended を見るステップが応じ、レコードを見るステップは、アクションと、それまでに応じた変わりのレコードに応じる。
@@ -53,7 +51,7 @@ export function followChanges(
   if ((steps.length === 0 || changes.length === 0) && watchedEntries.every(w => w.length === 0) && !sentWatched)
     return { ok: true, records: changes, followed: [], backyard: [], hostMessages: [], aiEditTickets: [] }
   // 種類と id → いちばん新しい変わり（並びは初めて変わった順）
-  const latest = new Map<string, RecordChange>(changes.map(c => [keyOf(c.subject, c.id), c]))
+  const latest = new Map<string, RecordChange>(changes.map(c => [recordKeyOf(c), c]))
   const followed = new Set<string>()
   const backyard: BackyardFollow[] = []
   const hostMessages: OwnedHostMessage[] = []
@@ -125,7 +123,7 @@ export function followChanges(
     if (count.returned > RECORDS_MAX) return refused(`changes more than ${RECORDS_MAX} records`)
     const seen = new Set<string>()
     for (const o of out) {
-      const key = keyOf(o.subject, o.id)
+      const key = recordKeyOf(o)
       if (!step.writes.includes(o.subject)) return refused(`changes ${o.subject}, which it does not write`)
       if (seen.has(key)) return refused(`changes ${o.subject} ${o.id} twice`)
       seen.add(key)
@@ -199,14 +197,14 @@ export function followChanges(
   }
   // 応じた変わりのうち、アクションの前と同じ値に戻った物は、変わりから外す（作って消した物も。アクションの変わりはアクションのとおりに残す）
   const records = [...latest.values()].filter(c => {
-    if (!followed.has(keyOf(c.subject, c.id))) return true
+    if (!followed.has(recordKeyOf(c))) return true
     const had = source.byId(c.subject, c.id)
     return c.record === REMOVED ? had !== undefined : !sameData(c.record, had)
   })
   return {
     ok: true,
     records,
-    followed: records.filter(c => followed.has(keyOf(c.subject, c.id))).map(c => ({ subject: c.subject, id: c.id })),
+    followed: records.filter(c => followed.has(recordKeyOf(c))).map(c => ({ subject: c.subject, id: c.id })),
     backyard,
     hostMessages,
     aiEditTickets,

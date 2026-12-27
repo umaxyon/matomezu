@@ -12,7 +12,6 @@ import { SheetContent } from "../../web/src/plugins/base/print-preview/SheetLaye
 import { EnabledPluginsSetting } from "../../web/src/plugins/base/settings/EnabledPluginsSetting"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../web/src/plugins/ui"
 import { createMatomezu } from "../../web/src/store/create"
-import { defineDialog } from "../../web/src/store/dialogs"
 import { definePlugin } from "../../web/src/store/plugin"
 import { takeStoppedViews } from "../../web/src/testing"
 import { defineWidget, type LayoutDef, placeAdded } from "../../web/src/ui/layout"
@@ -22,7 +21,7 @@ import { MatomezuProvider } from "../../web/src/ui/store-context"
 import { usePage } from "../../web/src/ui/view-hooks"
 import { WindowRoot } from "../../web/src/ui/WindowRoot"
 import { SAMPLE_BOOKS } from "../sample-books"
-import { showFirstBook } from "../support"
+import { dialogDef, showFirstBook } from "../support"
 
 afterEach(cleanup)
 
@@ -100,7 +99,7 @@ describe("描くときに投げたプラグインの物", () => {
   test("投げたダイアログはすぐ閉じる", () => {
     const instance = renderWith(
       definePluginUi(
-        definePlugin({ id: "w", dialogs: [defineDialog({ id: "w:shot", title: "@matomezu/base:Settings" })] }),
+        definePlugin({ id: "w", dialogs: [dialogDef({ id: "w:shot", title: "@matomezu/base:Settings" })] }),
         {
           dialogViews: { "w:shot": Boom },
         },

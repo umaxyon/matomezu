@@ -11,13 +11,12 @@ import { defineMailActions, defineRecordOpener } from "../../web/src/plugins/bas
 import { DRAWING } from "../../web/src/plugins/page-types/drawing/drawing"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../web/src/plugins/ui"
 import { createMatomezu } from "../../web/src/store/create"
-import { defineDialog } from "../../web/src/store/dialogs"
 import { definePlugin } from "../../web/src/store/plugin"
 import { defineWidget, placeAddedWithWarnings } from "../../web/src/ui/layout"
 import { assembleUi, assembleUiOf, type DialogProps, definePluginUi, undeclaredUi } from "../../web/src/ui/plugin"
 import { MatomezuProvider } from "../../web/src/ui/store-context"
 import { WindowRoot } from "../../web/src/ui/WindowRoot"
-import { showFirstBook } from "../support"
+import { dialogDef, showFirstBook } from "../support"
 
 afterEach(cleanup)
 
@@ -40,7 +39,7 @@ const notes = definePlugin({
   id: "notes",
   pageTypes: [NOTE],
   presentations: [NOTE_LOOK],
-  dialogs: [defineDialog({ id: "notes:shot", title: "@matomezu/base:Settings" })],
+  dialogs: [dialogDef({ id: "notes:shot", title: "@matomezu/base:Settings" })],
 })
 const NoteView = () => <p>note view</p>
 const ShotDialog = (_: DialogProps) => <p>shot</p>

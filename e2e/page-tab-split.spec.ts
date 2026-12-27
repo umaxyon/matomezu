@@ -5,7 +5,7 @@ import { expect, type Page, test } from "./fixtures"
 import { openLibraryScreen } from "./helpers/library"
 import { addBox, onPaper } from "./helpers/paper"
 import { rightSidePanel } from "./helpers/side-panel"
-import { pickFromMenu } from "./helpers/stage-menu"
+import { fromMenu, pickFromMenu } from "./helpers/stage-menu"
 import { bookScreenUrl, CONTROL_CENTER_URL, openFirstBook } from "./helpers/url"
 
 test.use({
@@ -150,4 +150,34 @@ test("ビジターの窓でも、見え方を変えるだけなので隣のス�
   await expect(bars(v)).toHaveCount(2)
   await expectOpened(v, 0, "ページ 1")
   await expectOpened(v, 1, "ページ 2")
+})
+
+test("幅800px未満は操作中の側だけを見せ、別のページを開かなければ左右に戻す", async ({ page }) => {
+  const resize = (width: number) => page.setViewportSize({ width, height: 720 })
+  await resize(800)
+  await openFirstBook(page)
+  await splitFrom(page, 0, "ページ 2")
+  await expectOpened(page, 1, "ページ 2")
+  await tab(page, 1, "ページ 3").click()
+  await expectOpened(page, 1, "ページ 3")
+  await fromMenu(page, "分割をやめる", 1)
+  await resize(799)
+  await expect(bars(page)).toHaveCount(1)
+  await expectOpened(page, 0, "ページ 3")
+  await expect(divider(page)).toHaveCount(0)
+  await expectNoRow(page, 0, "ページ 2")
+  await fromMenu(page, "初めの位置に戻す")
+  await expect(page.getByRole("button", { name: /画面を分割|分割をやめる/ })).toHaveCount(0)
+  await resize(800)
+  await expectOpened(page, 0, "ページ 1")
+  await expectOpened(page, 1, "ページ 3")
+  await resize(799)
+  await expect(bars(page)).toHaveCount(1)
+  await tab(page, 0, "ページ 2").click()
+  await expectOpened(page, 0, "ページ 2")
+  await resize(800)
+  await expect(bars(page)).toHaveCount(1)
+  await expectOpened(page, 0, "ページ 2")
+  await splitFrom(page, 0, "ページ 1")
+  await expect(bars(page)).toHaveCount(2)
 })

@@ -16,6 +16,7 @@ import { kit } from "../kit"
 import { paperSize } from "../place/grow"
 import { useLastPointer } from "../place/pointer-paste"
 import { useCanPlace } from "../toolbox/use-can-place"
+import { draggingFiles } from "../utils/dragging-files"
 import { useScrapFrame } from "./frame"
 import { type Scrap, scrapSize, scrapToPlace, wholeScrapOf } from "./scrap"
 
@@ -38,7 +39,7 @@ export function useFileDrop(
   place: (drop: FileDrop) => void,
 ): { onDragOver(e: DragEvent<HTMLElement>): void; onDrop(e: DragEvent<HTMLElement>): void } {
   const files = useFilePlace(place)
-  const takes = (e: DragEvent<HTMLElement>) => files.ready && e.dataTransfer.types.includes("Files")
+  const takes = (e: DragEvent<HTMLElement>) => files.ready && draggingFiles(e)
   return {
     onDragOver: e => {
       if (!takes(e)) return

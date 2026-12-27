@@ -29,6 +29,7 @@ import { kit } from "../kit"
 import type { Hit, Known } from "../match"
 import {
   type Adopted,
+  adoptedValue,
   consulting,
   editedRow,
   itemAnchor,
@@ -48,13 +49,6 @@ import { ChangeBadge, SourceFace } from "./ProposalMarks"
 import styles from "./ProposalsScreen.module.css"
 
 export type DetailMode = "read" | "change" | "decline"
-
-// 採用すると書かれる値（外す提案と、直す行 row が無いときは undefined）
-function adoptedValue(item: ProposalItem, row: Term | undefined): Adopted | undefined {
-  if (item.change === "ban") return { word: item.word, instead: item.instead }
-  if (item.change === "add") return { term: item.term, meaning: item.meaning, category: item.category }
-  return item.change === "edit" && row ? editedRow(item, row) : undefined
-}
 
 // page は用語集のページ（中身が届くまでは undefined）。mode は読んでいるか、修正か断る理由を書いているか
 export function ProposalDetail({

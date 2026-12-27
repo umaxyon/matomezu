@@ -7,7 +7,7 @@ import { isHeld } from "./folders"
 import { idInText } from "./id-in-text"
 import type { PerformedIn, World } from "./perform-world"
 import { type ItemPage, slideOf, walkShapes } from "./placed"
-import { NO_RECORD, REMOVED } from "./records"
+import { NO_RECORD, REMOVED, recordKeyOf } from "./records"
 import type { Page } from "./schema/page"
 
 const PAGE_GONE = (page: string, to: string) =>
@@ -95,9 +95,9 @@ export function drawnOn(catalog: CoreCatalog, page: Page | undefined): Answer<st
 }
 
 function goneRecordsIn(catalog: CoreCatalog, world: World, done: Done): string | undefined {
-  const changed = new Map((done.records ?? []).map(c => [`${c.subject}\u0000${c.id}`, c.record]))
+  const changed = new Map((done.records ?? []).map(c => [recordKeyOf(c), c.record]))
   const recordOf = (subject: string, id: string): unknown => {
-    const key = `${subject}\u0000${id}`
+    const key = recordKeyOf({ subject, id })
     if (changed.has(key)) return changed.get(key)
     if (world.source) return world.source.byId(subject, id)
     const table = world.records[subject]
@@ -108,7 +108,7 @@ function goneRecordsIn(catalog: CoreCatalog, world: World, done: Done): string |
     const fresh = freshIn(
       refersOf(catalog, c.subject, recordBefore(world, c.subject, c.id)),
       refersOf(catalog, c.subject, c.record),
-      r => `${r.subject}\u0000${r.id}`,
+      recordKeyOf,
     )
     if (fresh === THREW) return UNANSWERED(`${c.subject} ${idInText(c.id)}`)
     for (const r of fresh) {

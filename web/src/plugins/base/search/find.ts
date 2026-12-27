@@ -1,6 +1,8 @@
 // 原文の中を探す（見た目を持たない計算）: 探す字と切り替え（大文字小文字の区別・正規表現）から、当たり（原文の中の [start, end)）の並びを出し、
 // 置き換えた原文を作る（次・前の当たりは search.ts の stepHit）。正規表現は VS Code と同じく ^・$ を行の頭と終わりに当て（m）、. は改行に当てない。
 // 幅 0 の当たり（^ や a* など）は飛ばして先へ進む。正規表現が読めなければ、当たりではなく bad-pattern を返す
+import { escapeRegExp } from "../utils/escape-reg-exp"
+
 export interface SearchQuery {
   text: string // 探す字（正規表現なら式）
   caseSensitive: boolean // 大文字小文字を区別する
@@ -17,7 +19,7 @@ export type Found = { kind: "hits"; hits: SearchHit[] } | { kind: "bad-pattern" 
 
 // 探す字の正規表現（g と m。区別しなければ i）。読めなければ bad-pattern
 function patternOf(query: SearchQuery): RegExp | "bad-pattern" {
-  const source = query.regex ? query.text : query.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  const source = query.regex ? query.text : escapeRegExp(query.text)
   try {
     return new RegExp(source, `gmu${query.caseSensitive ? "" : "i"}`)
   } catch {

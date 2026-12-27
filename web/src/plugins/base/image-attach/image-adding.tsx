@@ -5,11 +5,9 @@ import { useMessages } from "../../../ui/i18n"
 import { useImportAsset } from "../assets/hooks"
 import { ASSET_MIME_TYPES } from "../assets/kinds"
 import { kit } from "../kit"
+import { draggingFiles } from "../utils/dragging-files"
 
 const isImage = (f: File) => (ASSET_MIME_TYPES as readonly string[]).includes(f.type)
-
-// 落とす物がファイルか（ドラッグの間に、受けるかを決める）
-export const draggingFiles = (e: DragEvent): boolean => e.dataTransfer.types.includes("Files")
 
 export interface ImageAdding {
   add(files: readonly File[]): void // ファイルを画像として足す

@@ -2,7 +2,7 @@
 // アバターが無ければ「ここに画像をドロップ」の枠（押すと OS のファイルを選ぶ窓）で、画像を受けると丸で切り抜く所を決める（中をドラッグで動かし、縁をドラッグで大きさ）。
 // アバターが在れば、今の絵と［削除］（変えるのは消して入れ直す）。決定で、切り抜いた所を正方形の PNG にしてホストに置き（アクションの外）、
 // ユーザー名とアバターを 1 回の settings-set で変える（名前の入力Formの Enter も決定と同じ）。キャンセルは何も変えない（置かなかった画像は残らない。置いて決めなかった物も、次の起動で消える）
-import { type DragEvent, type PointerEvent, useEffect, useRef, useState } from "react"
+import { type PointerEvent, useEffect, useRef, useState } from "react"
 import { userSetting } from "../../../core/settings"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
@@ -17,6 +17,7 @@ import { TextField } from "../text/TextField"
 import styles from "./AvatarDialog.module.css"
 import { type Crop, cropGrab, cropMoved, cropResized, cropSource, cropStart, imageRect } from "./avatar-crop"
 import { SETTINGS_SET_COMMAND } from "./commands"
+import { useDropZone } from "./drop-zone"
 import { useAvatar, useUserNameGuard } from "./hooks"
 import { AVATAR, NO_AVATAR, USER_NAME } from "./user-settings"
 
@@ -138,29 +139,15 @@ function Kept({ id, onDelete }: { id: string; onDelete: () => void }) {
 function DropZone({ onFile }: { onFile: (file: File | undefined) => void }) {
   const t = useMessages(kit)
   const input = useRef<HTMLInputElement>(null)
-  const [over, setOver] = useState(false)
-  const takes = (e: DragEvent) => e.dataTransfer.types.includes("Files")
+  const drop = useDropZone(dropped => onFile(dropped.files[0]))
   return (
     <>
       <button
         type="button"
         className={styles.drop}
-        data-over={over || undefined}
+        data-over={drop.over || undefined}
         onClick={() => input.current?.click()}
-        onDragOver={e => {
-          if (!takes(e)) return
-          e.preventDefault()
-          e.stopPropagation() // 受けるので上へ伝えない（伝えると、WindowRoot が受けない物として止める）
-          e.dataTransfer.dropEffect = "copy"
-          setOver(true)
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={e => {
-          e.preventDefault()
-          e.stopPropagation()
-          setOver(false)
-          onFile(e.dataTransfer.files[0])
-        }}
+        {...drop.on}
       >
         {t("Drop an image here")}
       </button>

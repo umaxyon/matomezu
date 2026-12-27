@@ -4,7 +4,7 @@
 import type { ActionContext, ActionDef, OtherRecord } from "./def/action"
 import { idInText } from "./id-in-text"
 import { type RecordSource, sourceIn } from "./record-source"
-import { NO_RECORD, RECORDS_MAX, REMOVED, type RecordChange } from "./records"
+import { NO_RECORD, RECORDS_MAX, REMOVED, type RecordChange, recordKeyOf } from "./records"
 
 // レコードか書庫が対象のアクションが変えるレコードの、種類 subject と id と、前 now と後 next の組（宛先 target の 1 件〈書庫が対象なら無い〉と、ほかの others）。
 // others の種類は、省けば宛先と同じ種類で、別の種類はアクションの writes に書いた種類だけ（書いていなければ null）。
@@ -21,7 +21,7 @@ export function recordChanges(
   const source = sourceIn(ctx)
   const own = target ? (target.next === REMOVED ? target.subject : target.next) : NO_RECORD
   const ownId = own !== NO_RECORD && typeof own === "object" && own !== null ? String((own as { id?: unknown }).id) : ""
-  const seen = new Set<string>(ownId === "" ? [] : [`${kindOf}\n${ownId}`])
+  const seen = new Set<string>(ownId === "" ? [] : [recordKeyOf({ subject: kindOf, id: ownId })])
   const changes: { subject: string; id: string; now: unknown; next: unknown }[] = target
     ? [{ subject: kindOf, id: ownId, now: target.subject, next: target.next }]
     : []
@@ -34,7 +34,7 @@ export function recordChanges(
       return { why: `changes ${kind}, which it does not write` }
     const table = source ? undefined : ctx.records?.[kind]
     if (table === undefined && !source) return { why: `changes ${kind}, which cannot be read here` }
-    const key = `${kind}\n${o.id}`
+    const key = recordKeyOf({ subject: kind, id: o.id })
     if (seen.has(key)) return { why: `changes ${kind} ${idInText(o.id)} twice` }
     seen.add(key)
     const now = (source ? source.byId(kind, o.id) : table?.[o.id]) ?? NO_RECORD

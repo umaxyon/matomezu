@@ -4,11 +4,11 @@ import { NO_RECORD, NO_STATE } from "../../plugin-api"
 import { useMessages, usePluginState, useRecord, useRecords } from "../../plugin-api/ui"
 import { modelText } from "../base"
 import { ActionButton, BirdWalk, controlClass, EmojiText, Problem, useRefusalText } from "../base/ui"
-import { useStartTrial } from "./hooks"
+import { useStartTrial, useWorkflowName } from "./hooks"
 import { TRIAL_ITEMS } from "./items"
 import { kit } from "./kit"
 import { ARRIVED, REQUEST } from "./request"
-import { RUNNING } from "./running"
+import { RUNNING, type Unscored } from "./running"
 import { useEndTrial } from "./TrialRunner"
 import styles from "./TrialVenue.module.css"
 import { TRIAL, type Trial } from "./trial"
@@ -90,23 +90,36 @@ export function Footer({
   )
 }
 
-// この窓が進めて、点が付かずに終わった試験の訳（次に試験を始めるまで出す）。project はワークフローの試験のダイアログのプロジェクト（試験会場なら undefined）
+// この窓が進めて、点が付かずに終わった試験の訳（次に試験を始めるまで出す）。project はワークフローの試験のダイアログのプロジェクト（試験会場なら undefined で、全部の訳を出す）
 export function UnscoredTrials({ project }: { project: string | undefined }) {
-  const t = useMessages(kit)
   const running = usePluginState(kit, RUNNING)
   const trials = useRecords(TRIAL.id, { where: [] })
   if (running === NO_STATE) return null
   // 常駐が片付けを断って試験が続いていれば、まだ終わっていない
   return running.unscored
-    .filter(u => u.project === project && !trials.some(x => x.id === u.trial))
-    .map(u => (
-      <p key={u.trial} role="alert" className={styles.unscored}>
-        <b>
-          <EmojiText text={t("{name}: ended without a score", { name: u.name })} />
-        </b>
-        {t(INTERRUPTION_WORDS[u.interrupted])}
-      </p>
-    ))
+    .filter(u => (project === undefined || u.project === project) && !trials.some(x => x.id === u.trial))
+    .map(u => <UnscoredTrial key={u.trial} unscored={u} named={project === undefined && u.project !== undefined} />)
+}
+
+// 訳 1 つ。named なら、どのプロジェクトのワークフローかを添える
+function UnscoredTrial({ unscored, named }: { unscored: Unscored; named: boolean }) {
+  const t = useMessages(kit)
+  const { name } = unscored
+  const workflow = useWorkflowName(unscored.project)
+  return (
+    <p role="alert" className={styles.unscored}>
+      <b>
+        <EmojiText
+          text={
+            named
+              ? t("{name}: ended without a score ({workflow})", { name, workflow })
+              : t("{name}: ended without a score", { name })
+          }
+        />
+      </b>
+      {t(INTERRUPTION_WORDS[unscored.interrupted])}
+    </p>
+  )
 }
 
 // 開始の確認。text は掛かる時間などの説明、workflow はワークフローの試験で試す物、missing は始める前に足りない物（あれば押せない）

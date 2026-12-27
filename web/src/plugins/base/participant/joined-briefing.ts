@@ -103,6 +103,18 @@ interface Unit {
   dropOrder?: number
 }
 
+// ページ entry を描いた物 joined の区切り。上限を超えていれば、題と字数だけを渡す
+function joinedPageUnit(
+  entry: { id: string; title: string },
+  joined: { text: string; characters: number; limit: number },
+): Unit {
+  const bySize = (why: string) =>
+    `${entry.title} (page ${idInText(entry.id)}) has ${joined.characters} characters${why}: read it with read_page.`
+  return joined.characters > joined.limit
+    ? { full: bySize(`, over its limit of ${joined.limit}`) }
+    : { full: joined.text, short: bySize("") }
+}
+
 // 区切り unit の文のどの行にも、知らせの頭にならない印を付けた物（ほかの者の書いた名前や文が、行の頭にも来るため）
 const markedUnit = (unit: Unit): Unit => ({
   ...unit,
@@ -235,13 +247,7 @@ function ownBookUnits(catalog: CoreCatalog, inputs: JoinedInputs, own: { id: str
       hinted.add(joined.def)
       units.push({ full: joined.def.hint })
     }
-    const bySize = (why: string) =>
-      `${entry.title} (page ${idInText(entry.id)}) has ${joined.characters} characters${why}: read it with read_page.`
-    units.push(
-      joined.characters > joined.limit
-        ? { full: bySize(`, over its limit of ${joined.limit}`) }
-        : { full: joined.text, short: bySize("") },
-    )
+    units.push(joinedPageUnit(entry, joined))
   }
   if (others.length > 0)
     units.push({
@@ -271,13 +277,7 @@ function adminUnits(catalog: CoreCatalog, inputs: JoinedInputs): Unit[] {
           listed.push(`${book.title} / ${entry.title} ${id} (${joined.characters} characters)`)
           continue
         }
-        const bySize = (why: string) =>
-          `${entry.title} (page ${id}) has ${joined.characters} characters${why}: read it with read_page.`
-        whole.push(
-          joined.characters > joined.limit
-            ? { full: bySize(`, over its limit of ${joined.limit}`) }
-            : { full: joined.text, short: bySize("") },
-        )
+        whole.push(joinedPageUnit(entry, joined))
       }
     }
   }
