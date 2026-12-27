@@ -500,6 +500,11 @@ test("頼み直しを書く（participant-rejoin）: 受け入れ済みの参加
 test("外れた会話の名前: ワークルームの名前に外れた印を付け（言語は設定の言語で、選んでいなければ fallback）、設定が止めていれば off", () => {
   const ja = { "@matomezu/base:lang": "matomezu:ja" }
   const en = { "@matomezu/base:lang": "matomezu:en" }
+  expect(leftTitleIn(CORE_CATALOG, ja, "ひよこ", "en", false)).toEqual({ kind: "off" })
+  expect(leftTitleIn(CORE_CATALOG, { ...ja, "@matomezu/base:session-rename": false }, "ひよこ", "en", true)).toEqual({
+    kind: "title",
+    title: "ひよこ（外れた）",
+  })
   expect(leftTitleIn(CORE_CATALOG, ja, "ひよこ")).toEqual({ kind: "title", title: "ひよこ（外れた）" })
   expect(leftTitleIn(CORE_CATALOG, {}, "ひよこ")).toEqual({ kind: "title", title: "ひよこ (left)" })
   expect(leftTitleIn(CORE_CATALOG, {}, "ひよこ", "ja")).toEqual({ kind: "title", title: "ひよこ（外れた）" })

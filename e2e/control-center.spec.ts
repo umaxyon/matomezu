@@ -325,6 +325,16 @@ test("参加者の情報は、ブランチと、モデルと effort を 1 行ず
       const buttons = [...panel.querySelectorAll("dl + span button")].map(b => b.getBoundingClientRect())
       const heights = lines.map(dd => dd.getBoundingClientRect().height)
       return {
+        aligned:
+          buttons.length === 3 &&
+          buttons.every(
+            (b, i) =>
+              b.top === buttons[0]?.top &&
+              b.width > 0 &&
+              b.left >= (buttons[i - 1]?.right ?? panel.getBoundingClientRect().left) &&
+              b.bottom <= panel.getBoundingClientRect().bottom &&
+              b.right <= panel.getBoundingClientRect().right,
+          ),
         lines: lines.length,
         oneLine: Math.max(...heights) < Math.min(...heights) * 1.5,
         cut: lines.filter(dd => dd.firstElementChild && dd.firstElementChild.scrollWidth > dd.clientWidth).length,
@@ -334,7 +344,7 @@ test("参加者の情報は、ブランチと、モデルと effort を 1 行ず
         ),
       }
     })
-  const fits = { lines: 5, oneLine: true, inside: true, overlaps: false }
+  const fits = { aligned: true, lines: 5, oneLine: true, inside: true, overlaps: false }
   // ふつうの長さの名前は、切れずに 1 行に収まる
   await tell("claude-sonnet-5-6", "main")
   await expect(facts.filter({ hasText: "claude-sonnet-5-6 · medium" })).toBeVisible()
@@ -406,4 +416,38 @@ test("プロジェクトの画面の間は、あなたの枠の横に選択と�
   expect(meWide.width).toBeGreaterThan(me.width + box.width)
   await page.locator('button[aria-label="プロジェクト"]').click()
   await expect(tools).toHaveCount(1)
+})
+
+test("セッション名の上書きはワークルーム単位で保存し、キャンセルと全体設定への復帰を区別する", async ({ page }) => {
+  await page.goto(CONTROL_CENTER_URL)
+  for (const name of ["sub_a", "sub_b"]) {
+    await joinParticipant(page, name, { bird: "@matomezu/base:bird-kind-inko", ids: [`room-${name}`], now: NOW })
+  }
+  const open = async (name: string) => {
+    await row(page, name).getByRole("button", { name, exact: true }).click()
+    await roomPanel(page).getByRole("button", { name: "セッション名", exact: true }).click()
+    return page.getByRole("dialog", { name: new RegExp(`セッション名.*${name}`) })
+  }
+  const title = async (name: string) => {
+    const res = await page.request.post("/api/ai/work-title", { headers: aiAuth(), data: { sessionId: `s-${name}` } })
+    expect(res.ok()).toBe(true)
+    return res.json()
+  }
+  const a = await open("sub_a")
+  await expect(a.getByRole("radio", { name: "全体設定に従う（オン）" })).toBeChecked()
+  await a.getByRole("radio", { name: "オフ", exact: true }).check()
+  await a.getByRole("button", { name: "保存" }).click()
+  await expect.poll(async () => (await title("sub_a")).sessionTitle).toBe("")
+  expect((await title("sub_a")).workTitle).toContain("sub_a")
+  expect((await title("sub_b")).sessionTitle).toContain("sub_b")
+  await page.reload()
+  await open("sub_a")
+  await expect(a.getByRole("radio", { name: "オフ", exact: true })).toBeChecked()
+  await a.getByRole("radio", { name: "オン", exact: true }).check()
+  await a.getByRole("button", { name: "キャンセル" }).click()
+  await open("sub_a")
+  await expect(a.getByRole("radio", { name: "オフ", exact: true })).toBeChecked()
+  await a.getByRole("radio", { name: "全体設定に従う（オン）" }).check()
+  await a.getByRole("button", { name: "保存" }).click()
+  await expect.poll(async () => (await title("sub_a")).sessionTitle).toContain("sub_a")
 })

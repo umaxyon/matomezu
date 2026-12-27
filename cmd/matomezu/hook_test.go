@@ -639,3 +639,27 @@ func TestClaudeModelNow(t *testing.T) {
 		}
 	}
 }
+
+func TestTalkedSeparatesSessionAndWorkspaceTitles(t *testing.T) {
+	for _, name := range []string{"room M-0001", ""} {
+		api := func([]byte) ([]byte, error) {
+			return json.Marshal(map[string]string{"workTitle": "M-0001 room", "sessionTitle": name})
+		}
+		var session, workspace string
+		hook := hookInput{SessionID: "S", Titled: true, Rename: func(_, n string) { workspace = n }, RenameSession: func(id, n string) { session = id + " " + n }}
+		var out bytes.Buffer
+		talked(&out, hook, "", formatHook, api)
+		want := ""
+		if name != "" {
+			want = "S " + name
+		}
+		if workspace != "M-0001 room" || session != want || strings.Contains(out.String(), "sessionTitle") != (name != "") || strings.Contains(out.String(), "M-0001 room") {
+			t.Fatal(workspace, session, out.String())
+		}
+		session, workspace = "", ""
+		workTitle(hook, api)
+		if workspace != "M-0001 room" || session != want {
+			t.Fatal(workspace, session)
+		}
+	}
+}

@@ -196,6 +196,7 @@ export interface WorkroomActions {
   leave: (occupant: string) => boolean
   remove: (room: string, occupant?: string) => boolean
   makeAdmin: (room: string) => boolean
+  setSessionRename: (room: string, sessionRename: boolean | null) => boolean
   setPalette: (room: string, palette: string) => boolean
 }
 
@@ -223,6 +224,7 @@ export function useWorkroomActions(): WorkroomActions {
         settle(doing(WORKROOM_REMOVE.id, occupant === undefined ? {} : { occupant }, { record: room })),
       makeAdmin: room =>
         settle(doing(ADMIN_SET.id, { workroom: room }, ...(marked ? [{ record: ADMIN_MARK_ID }] : []))),
+      setSessionRename: (room, sessionRename) => settle(doing(WORKROOM_UPDATE.id, { sessionRename }, { record: room })),
       setPalette: (room, palette) => settle(doing(WORKROOM_UPDATE.id, { palette }, { record: room })),
     }
   }, [perform, showToast, catalog, marked])

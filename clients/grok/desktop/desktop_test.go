@@ -39,6 +39,28 @@ func TestAddCall(t *testing.T) {
 	}
 }
 
+func TestReadInputRestoresQuotesDoubledOnWindows(t *testing.T) {
+	for _, c := range []struct{ name, system, sent, want string }{
+		{"doubled", "windows", `the workroom''s notes, '''' and 日本語`, `the workroom's notes, '' and 日本語`},
+		{"not doubled", "windows", `the workroom's notes and ''`, `the workroom's notes and ''`},
+		{"another system", "darwin", `only ''`, `only ''`},
+		{"not doubled, but cannot be told apart", "windows", `only ''`, `only '`},
+	} {
+		in := readInput(c.system, []byte(`{"conversation_id":"C","prompt":"`+c.sent+`","tool_input":{"text":"`+c.sent+`"}}`))
+		var got struct {
+			Input struct {
+				Text string `json:"text"`
+			} `json:"updated_input"`
+		}
+		if err := json.Unmarshal(AddCall(in, ""), &got); err != nil {
+			t.Fatal(err)
+		}
+		if in.Prompt != c.want || got.Input.Text != c.want {
+			t.Errorf("%s: prompt %q, written back %q, want %q", c.name, in.Prompt, got.Input.Text, c.want)
+		}
+	}
+}
+
 func TestParentOfTool(t *testing.T) {
 	known := func(id string) bool { return id == "P" }
 	for generation, want := range map[string]string{"": "", "C": "", "turn": "", "P": "P"} {

@@ -26,10 +26,17 @@ export function joinedText(of: Assembled, settings: string, userLang: string, wo
 }
 
 // engine.ts の matomezuLeftTitle の中身: ワークルームの名前 name から外れたセッションに書く名前（作業名ではない。WorkTitle の型の JSON。言語は joinedText と同じ）
-export function leftTitle(of: Assembled, settings: string, userLang: string, name: string): string {
+export function leftTitle(of: Assembled, settings: string, userLang: string, workroom: string): string {
   const catalog = of.catalog.core
+  const room = JSON.parse(workroom) as { name: string; sessionRename?: boolean }
   return JSON.stringify(
-    leftTitleIn(catalog, restoreSettings(JSON.parse(settings)), name, userLangIn(catalog, userLang)),
+    leftTitleIn(
+      catalog,
+      restoreSettings(JSON.parse(settings)),
+      room.name,
+      userLangIn(catalog, userLang),
+      room.sessionRename,
+    ),
   )
 }
 
