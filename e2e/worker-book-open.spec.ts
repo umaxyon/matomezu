@@ -89,7 +89,10 @@ test("チケットのワーカーブックは、ページが足されると参�
   const body = page.getByRole("region", { name: "本文", exact: true })
   await page.getByRole("button", { name: "本文", exact: true }).click()
   await expect(body).toHaveAttribute("data-open", "true")
-  await expect(list).toHaveAttribute("data-open", "false")
+  await expect(page.getByRole("region", { name: "作業ブック", exact: true, includeHidden: true })).toHaveAttribute(
+    "data-open",
+    "false",
+  )
   await page.getByRole("button", { name: "本文", exact: true }).click()
   await expect(body).toHaveAttribute("data-open", "true")
   await history.dblclick()
