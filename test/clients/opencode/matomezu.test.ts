@@ -1,6 +1,7 @@
-import { describe, expect, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test"
 import { delimiter, join } from "node:path"
 import { PassThrough } from "node:stream"
+import { CLEARABLE_KEEP } from "../../../clients/opencode/clearable"
 import {
   clearsOf,
   compactedTurn,
@@ -9,38 +10,43 @@ import {
   failedText,
   type Matomezu,
   mcpServer,
+  noteClearable,
   onCompaction,
   onPath,
   type Processes,
   type PromptEvent,
+  processes,
   type Ran,
+  RESTART_MAX,
   type SessionApi,
   sendModel,
   startWatch,
   talked,
   toolEdited,
+  WATCH_STEADY,
   type WatchChild,
   watchUsage,
   wokenTurn,
   worktreeTurn,
 } from "../../../clients/opencode/matomezu"
+import { fakeWatch } from "./fakes"
 
 // 偽の子プロセス: run は呼ばれた引数と標準入力を残し、ターンの始まり（opencode hook prompt）と会話のコンパクトのあと（opencode hook compacted）には answer（文字列なら標準出力）を返す。spawn は立てた watch を残す
 const fakeProcesses = (answer: string | Ran = "") => {
   const runs: { args: string[]; input?: string }[] = []
-  const spawned: (WatchChild & { killed: number; args: string[] })[] = []
+  const spawned: (WatchChild & { killed: number; args: string[]; stdin: PassThrough; end(why: string): void })[] = []
   const p: Processes = {
     run: async (_m, args, input) => {
       runs.push({ args, input })
       if (!["opencode hook prompt", "opencode hook compacted"].includes(args.slice(0, 3).join(" "))) return { out: "" }
       return typeof answer === "string" ? { out: answer } : answer
     },
-    spawn: (_m, args) => {
+    spawn: (_m, args, ended) => {
       const child = {
-        exitCode: null as number | null,
-        signalCode: null as string | null,
+        stdin: new PassThrough(),
         killed: 0,
         args,
+        end: (why: string) => ended(() => why),
         kill() {
           child.killed++
         },
@@ -95,18 +101,121 @@ describe("watch", () => {
     stopB()
     expect(spawned[1]?.killed).toBe(1)
   })
+})
 
-  test("止まった watch は、次の setup で立て直す", () => {
+describe("watch の立て直し", () => {
+  beforeEach(() => {
+    jest.useFakeTimers()
+  })
+  afterEach(() => {
+    jest.useRealTimers()
+  })
+
+  // fail は、最後に起こした watch を終わらせ、間 wait の直前には起こさず、過ぎたら起こすのを確かめる
+  const fail = (spawned: ReturnType<typeof fakeProcesses>["spawned"], wait: number) => {
+    const n = spawned.length
+    spawned.at(-1)!.end("exit status 5")
+    jest.advanceTimersByTime(wait - 1)
+    expect(spawned.length).toBe(n)
+    jest.advanceTimersByTime(1)
+    expect(spawned.length).toBe(n + 1)
+  }
+  const WAITS = [1_000, 2_000, 4_000, 8_000, 16_000, 32_000, RESTART_MAX]
+
+  test("終わったら間をおいて立て直し、続けて終わると間が上限まで延び、動き続けたあとは初めの間に戻る", () => {
     const { p, spawned } = fakeProcesses()
-    const a: Matomezu = { bin: "/w2/matomezu" }
+    const stop = startWatch({ bin: "/r1/matomezu" }, p)
+    for (const wait of [...WAITS, RESTART_MAX]) fail(spawned, wait)
+    jest.advanceTimersByTime(WATCH_STEADY)
+    fail(spawned, 1_000)
+    stop()
+  })
+
+  test("待つ間の setup はすぐに 1 本だけ起こす。止めたあとと、止めた watch の終わりでは起こさない", () => {
+    const { p, spawned } = fakeProcesses()
+    const a: Matomezu = { bin: "/r2/matomezu" }
     const stop1 = startWatch(a, p)
-    spawned[0]!.exitCode = 1
+    spawned[0]!.end("exit status 5")
     const stop2 = startWatch(a, p)
     expect(spawned.length).toBe(2)
+    spawned[0]!.end("exit status 5")
+    jest.advanceTimersByTime(RESTART_MAX)
+    expect(spawned.length).toBe(2)
+    spawned[1]!.end("exit status 5")
     stop1()
-    expect(spawned[1]?.killed).toBe(0)
     stop2()
-    expect(spawned[1]?.killed).toBe(1)
+    jest.advanceTimersByTime(RESTART_MAX)
+    expect(spawned.length).toBe(2)
+    const stop3 = startWatch(a, p)
+    stop3()
+    expect(spawned[2]?.killed).toBe(1)
+    spawned[2]!.end("signal SIGTERM")
+    jest.advanceTimersByTime(RESTART_MAX)
+    expect(spawned.length).toBe(3)
+  })
+
+  test("立て直したあとも、進んでいるクリアの返事と、クリアできる会話の集まりを、新しい watch に送る", () => {
+    const { p, spawned } = fakeProcesses()
+    const a: Matomezu = { bin: "/r3/matomezu" }
+    const stop = startWatch(a, p)
+    const clears = clearsOf(a)!
+    let request = ""
+    clears.ready("ses_r3", async (_event, data) => {
+      request = data.request
+    })
+    clears.receive(JSON.stringify({ mode: "clear", session: "ses_r3", text: "next" }))
+    noteClearable(["ses_r3"])
+    fail(spawned, 1_000)
+    expect(clears.claim({ sessionID: "ses_r3", request })).toBe("next")
+    clears.failed({ sessionID: "ses_r3", request })
+    const { stdin } = spawned[1]!
+    const lines = [stdin.read(), stdin.read()].map(String)
+    expect(lines).toEqual(['{"clearable":["ses_r3"]}\n', '{"session":"ses_r3","result":"failed"}\n'])
+    noteClearable([], Date.now() + CLEARABLE_KEEP + 1) // ほかのテストに会話を残さない
+    stop()
+  })
+
+  test("間が上限まで延びても続かなければ、参加している会話の利用者の発言のターンに、訳を 1 度だけ渡す", async () => {
+    const { p, runs, spawned } = fakeProcesses('{"joinedState":"held"}')
+    const a: Matomezu = { bin: "/r4/matomezu" }
+    const { session } = fakeSession()
+    const talk = async (id: string, metadata?: Record<string, unknown>, q = p) => {
+      await talked(session, a, async () => {}, { sessionID: id, prompt: { text: "hi" }, metadata }, q)
+      return runs.at(-1)?.args.find(arg => arg.startsWith("--watch-failed"))
+    }
+    const stop = startWatch(a, p)
+    for (const wait of WAITS.slice(0, -1)) fail(spawned, wait)
+    const [one, two] = [sessionID(), sessionID()]
+    expect(await talk(one)).toBeUndefined()
+    fail(spawned, RESTART_MAX)
+    expect(await talk(one, { matomezu: "wake" })).toBeUndefined()
+    // 参加していない会話では、伝えたことにしない
+    const none = fakeProcesses('{"joinedState":"none"}')
+    await talk(two, undefined, none.p)
+    expect(none.runs[0]?.args).toContain("--watch-failed=exit status 5")
+    expect(await talk(one)).toBe("--watch-failed=exit status 5")
+    expect(await talk(one)).toBeUndefined()
+    expect(await talk(two)).toBe("--watch-failed=exit status 5")
+    jest.advanceTimersByTime(WATCH_STEADY)
+    expect(await talk(sessionID())).toBeUndefined()
+    stop()
+  })
+})
+
+describe("本物の watch のプロセス", () => {
+  const endOf = (bin: string, args: string[]) =>
+    new Promise<string[]>(resolve => {
+      const whys: string[] = []
+      processes.spawn({ bin }, args, why => setTimeout(() => whys.push(why()), 50))
+      setTimeout(() => resolve(whys), 500)
+    })
+
+  test("終わりは 1 度だけ知らせ、訳は標準エラーの最後の行か終わりの値。起動できなかったときも知らせる", async () => {
+    const missing = await endOf("/no/such/matomezu", [])
+    expect(missing.length).toBe(1)
+    expect(missing[0]).toContain("ENOENT")
+    expect(await endOf(process.execPath, ["-e", "process.exit(5)"])).toEqual(["exit status 5"])
+    expect(await endOf(process.execPath, ["-e", "console.error('a\\nboom'); process.exit(1)"])).toEqual(["boom"])
   })
 })
 
@@ -397,7 +506,7 @@ test("クリア後の起こす知らせで参加が移らなければ、元の�
   for (const answer of ["", '{"joinedState":"none"}', '{"joinedState":"held"}']) {
     const { p, runs } = fakeProcesses(answer)
     const stdin = new PassThrough()
-    p.spawn = () => ({ stdin, exitCode: null, signalCode: null, kill() {} })
+    p.spawn = () => fakeWatch(stdin)
     const stop = startWatch(m, p)
     try {
       const clears = clearsOf(m)!
@@ -434,7 +543,7 @@ test("クリア後の起こす知らせで参加が移らなければ、元の�
 test("クリアの準備は同じフォルダで応答した会話の正常終了だけ。終了の知らせにはフォルダがない", async () => {
   const { p } = fakeProcesses()
   const stdin = new PassThrough()
-  p.spawn = () => ({ stdin, exitCode: null, signalCode: null, kill() {} })
+  p.spawn = () => fakeWatch(stdin)
   const stop = startWatch(m, p)
   try {
     const location = { directory: "/one" }

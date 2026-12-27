@@ -162,6 +162,8 @@ type opencodePromptCmd struct {
 	Woken    bool   `help:"The turn was started by a wake notice (matomezu opencode deliver), not by the user talking."`
 	Replaces string `help:"The session id of the conversation this new conversation replaces (the user left it with /new or /clear in the same TUI): matomezu moves its participant here."`
 	Joined   string `help:"With split, answer the text that tells the AI it joined (and that it was carried from the conversation it replaced) apart from the rest, as joined, with joinedState (held or none: whether a participant is in this conversation), for the plugin to keep in the conversation."`
+
+	WatchFailed string `help:"Why the plugin's watch (matomezu opencode watch) keeps stopping although the plugin starts it again: matomezu tells the AI, when a participant is in this conversation."`
 }
 
 // Run は、待つアノテーションを添えて、ターンの始まりを知らせる
@@ -171,6 +173,9 @@ func (c opencodePromptCmd) Run(call partCall) error {
 	hook.Replaces = c.Replaces
 	hook.JoinedApart = c.Joined == joinedSplit
 	hook.PartMismatch = call.newerPart()
+	if c.WatchFailed != "" {
+		hook.WakesStopped = aiwire.WakesStopped(c.WatchFailed, opencodeprogram.RestartFix)
+	}
 	var notes bytes.Buffer
 	writeAnnotations(&notes, hook.SessionID)
 	talked(os.Stdout, hook, notes.String(), formatSplit, runningAPI(aiwire.TalkedPath))

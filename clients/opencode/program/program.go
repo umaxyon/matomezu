@@ -26,6 +26,9 @@ var MetaSession = []string{"/ai.opencode~1sessionID"}
 // DeliverArgs は、起こす知らせを opencode の会話に渡すコマンドの、matomezu の実行ファイルに続く引数（matomezu opencode watch が渡す）
 var DeliverArgs = []string{"opencode", "deliver"}
 
+// RestartFix は、起こす知らせが届かないままのときに、利用者がする操作
+const RestartFix = "restart opencode."
+
 // Remove は、opencode から matomezu のプラグインを外すコマンド
 var Remove = [][]string{
 	{"opencode", "plugin", "remove", Package},
