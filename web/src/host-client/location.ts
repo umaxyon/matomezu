@@ -29,7 +29,7 @@ const browserPlace: Place = {
     const i = typeof state === "object" && state !== null ? (state as { i?: unknown }).i : undefined
     return typeof i === "number" && Number.isInteger(i) && i > 0 ? i : 0
   },
-  push: (search, index) => window.history.pushState({ i: index }, "", search),
+  push: (search, index) => window.history.pushState({ ...window.history.state, i: index }, "", search),
   replace: search => window.history.replaceState(window.history.state, "", search),
   back: () => window.history.back(),
   onPop: listener => {

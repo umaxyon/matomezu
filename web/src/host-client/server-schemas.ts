@@ -148,7 +148,13 @@ export const movedOf = <M extends { type?: string | undefined }>(moved: readonly
 export const UnconfirmedSchema = z.object({
   dataVersion: z.number().int(),
   restored: z.string().optional(),
-  bulks: z.array(z.object({ key: z.string().min(1), done: z.array(z.looseObject({ action: z.string() })).min(1) })),
+  bulks: z.array(
+    z.object({
+      key: z.string().min(1),
+      done: z.array(z.looseObject({ action: z.string() })).min(1),
+      input: z.string().optional(),
+    }),
+  ),
 })
 export const PluginsSchema = z.object({
   moved: NoticeSchema.shape.moved.optional(),
@@ -430,6 +436,12 @@ export const HelloSchema = z.object({
   client: z.string(),
   role: z.enum(["user", "visitor"]).optional(),
   build: BuildSchema.optional(),
+})
+// タブの鍵の様子（内蔵ブラウザの窓にだけ来る。常駐の pane.go の paneState）
+export const PaneStateSchema = z.object({
+  live: z.boolean(),
+  input: z.string().optional(),
+  running: z.boolean().optional(),
 })
 const Mark = { client: z.string().optional(), seq: z.number().int().optional() }
 // 変わったページ・フォルダ 1 つ（消したなら removed が true で、中身と版は無い）

@@ -12,9 +12,10 @@ import { followClipboard } from "./host-client/clipboard"
 import { drawRequestOf, drawShot } from "./host-client/draw"
 import { loadFonts } from "./host-client/fonts"
 import { followLocation } from "./host-client/location"
-import { reloadStoppedWindow } from "./host-client/net"
+import { browserNet, reloadStoppedWindow } from "./host-client/net"
 import { openClient } from "./host-client/open"
 import { openedLang } from "./host-client/opened-lang"
+import { enterPane } from "./host-client/pane"
 import { followPrint } from "./host-client/print"
 import { serverClient } from "./host-client/server"
 import { browserCodeRedeemer } from "./host-client/server-requests"
@@ -48,6 +49,10 @@ if (!root) fail("E202")
 // 裏窓（AI に頼まれてページを描くために常駐が見えない形で起こしたブラウザの窓）は、知らせにつながらずにページ 1 枚を描いて止める
 const shot = drawShot()
 if (shot) await drawWith(root, shot)
+// 内蔵ブラウザの窓は、つなぐ前にタブの鍵を持つ。持てないタブ（AI が開いたと分からない）には、案内だけを出す
+const pane = await enterPane()
+if (pane === "no-key") await stopWith(root, UNKNOWN_BROWSER_LAYOUT)
+else if (pane !== "usual") browserNet.pane = pane
 // 窓が多すぎる案内は、つながったら片付けてから画面を組む
 let waiting: Promise<Root> | undefined
 const opened = await openClient(serverClient, () => {

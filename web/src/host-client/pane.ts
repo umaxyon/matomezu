@@ -1,0 +1,115 @@
+// 内蔵ブラウザ（AI のプログラムが、会話の中に持つブラウザ）の窓が持つ、タブの鍵と、利用者が押した時の番号（決まりは internal/server/pane_tabs.go）。
+// 常駐は、AI がツールを動かすたびに番号を替える。窓は、利用者がポインターで押した時の番号を頼みに添え、常駐は今の番号と同じ頼みだけを通す。
+// キーだけでは番号を取り直さない（AI が焦点を置いたボタンを、利用者が知らずに Enter で押しても通らない）
+
+// 鍵と番号のヘッダと、渡し状の meta の name（internal/server/pane.go と同じ）
+const KEY_HEADER = "Matomezu-Pane-Key"
+export const PANE_INPUT_HEADER = "Matomezu-Pane-Input"
+const GRANT_META = "matomezu-pane"
+const STATE_KEY = "paneKey" // 鍵を置く、ブラウザの履歴の行の項目（読み直しても残り、ほかのタブには渡らない）
+
+// タブの鍵の様子（常駐の知らせ pane）: 使えるか、今の番号、AI がツールを動かしているか
+interface PaneState {
+  live: boolean
+  input?: string
+  running?: boolean
+}
+
+export interface PaneTab {
+  headers(): Record<string, string> // 頼みに添えるヘッダ
+  input(): string // 利用者が最後に押した時の番号（押していない・AI がツールを動かしている間に押したなら ""）
+  told(state: PaneState): void // 常駐が様子を知らせた
+  state(): PaneState | undefined // 最後に知らされた様子（まだなら無し）
+  watch(listener: () => void): () => void // 様子が変わったら呼ぶ。止める関数を返す
+}
+
+// 窓とのやり取り（テストでは差し替える）
+export interface PaneWindow {
+  grant(): string | undefined // meta の渡し状（meta が無ければ undefined）
+  kept(): string | undefined // 履歴の行に置いた鍵
+  keep(key: string): void
+  clearCarried(): void // 前の文書がこのタブに残した物を消す
+  newKey(): string
+  register(grant: string, headers: Record<string, string>): Promise<boolean> // 渡し状と引き換えに、鍵を常駐に登録する
+  onPress(listener: () => void): void // 利用者か AI がポインターで押したら、画面の部品より先に呼ぶ
+  onInput(listener: () => void): void // 何かが打ち込まれたら呼ぶ
+  focused(): unknown // 今、焦点の在る部品
+  blur(): void
+}
+
+// enterPane は、この窓が内蔵ブラウザの物なら、鍵を持ったタブを返す。ふつうの窓なら "usual"、鍵を持てなければ "no-key"（AI が開いたと分からないタブ）。
+// 渡し状で開いた文書は、AI が前の文書に仕込んだかもしれない物を読む前に消す
+export async function enterPane(win: PaneWindow = browserPaneWindow): Promise<PaneTab | "usual" | "no-key"> {
+  const grant = win.grant()
+  const kept = win.kept()
+  if (grant) {
+    win.clearCarried()
+    const key = win.newKey()
+    if (!(await win.register(grant, { [KEY_HEADER]: key }).catch(() => false))) return "no-key"
+    win.keep(key)
+    return paneTab(win, key)
+  }
+  if (kept !== undefined) return paneTab(win, kept)
+  return grant === undefined ? "usual" : "no-key"
+}
+
+function paneTab(win: PaneWindow, key: string): PaneTab {
+  let now: PaneState | undefined
+  let pressed = ""
+  let focusBefore: unknown // AI のツールが始まった時に、焦点の在った部品
+  let typed = false // ツールが動いている間に、何かが打ち込まれたか
+  const listeners = new Set<() => void>()
+  win.onPress(() => {
+    pressed = (now?.live && !now.running && now.input) || ""
+  })
+  win.onInput(() => {
+    typed = true
+  })
+  return {
+    headers: () => ({ [KEY_HEADER]: key, [PANE_INPUT_HEADER]: pressed }),
+    input: () => pressed,
+    told: state => {
+      if (state.running && !now?.running) {
+        focusBefore = win.focused()
+        typed = false
+      }
+      // AI が焦点を移したか打ち込んだなら、焦点を外す（打ちかけを、利用者が次に押した時の物として送らない）
+      if (now?.running && !state.running && (typed || win.focused() !== focusBefore)) win.blur()
+      now = state
+      for (const told of listeners) told()
+    },
+    state: () => now,
+    watch: listener => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+  }
+}
+
+const historyState = (): Record<string, unknown> => {
+  const state: unknown = window.history.state
+  return typeof state === "object" && state !== null ? (state as Record<string, unknown>) : {}
+}
+
+const browserPaneWindow: PaneWindow = {
+  grant: () => document.querySelector<HTMLMetaElement>(`meta[name="${GRANT_META}"]`)?.content,
+  kept: () => {
+    const key = historyState()[STATE_KEY]
+    return typeof key === "string" ? key : undefined
+  },
+  keep: key => window.history.replaceState({ ...historyState(), [STATE_KEY]: key }, ""),
+  clearCarried: () => sessionStorage.clear(),
+  newKey: () => crypto.randomUUID(),
+  register: async (grant, headers) => {
+    const res = await fetch("api/pane/key", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...headers },
+      body: JSON.stringify({ grant }),
+    })
+    return res.ok && ((await res.json()) as { ok?: unknown }).ok === true
+  },
+  onPress: listener => window.addEventListener("pointerdown", listener, { capture: true }),
+  onInput: listener => window.addEventListener("input", listener, { capture: true }),
+  focused: () => document.activeElement,
+  blur: () => (document.activeElement as HTMLElement | null)?.blur?.(),
+}
