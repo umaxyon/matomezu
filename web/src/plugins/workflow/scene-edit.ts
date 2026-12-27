@@ -1,5 +1,4 @@
 // 選んだ場面の下書きと保存してある設定から、ワークフローの画面が見せる値と保存する変更を求める
-import { kit } from "./kit"
 import { initial, promptText } from "./prompts"
 import { sceneTitle } from "./scene-title"
 import type { Edit } from "./screen"
@@ -103,4 +102,4 @@ export const assignmentLength = (view: Settings, target: Target | undefined): nu
 
 // 画面での場面の名前（Git を使わないプロジェクトの確認は、結果の確認と呼ぶ）
 export const shownTitle = (scene: Scene, view: Settings, local: Settings) =>
-  scene === "review" && view.git === "none" ? kit.message("Result review") : sceneTitle(scene, local.git)
+  sceneTitle(scene, scene === "review" ? view.git : local.git)
