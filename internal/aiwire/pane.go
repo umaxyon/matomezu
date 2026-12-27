@@ -12,6 +12,7 @@ const (
 	PaneToolEnd   PaneStep = "end"       // ツールが終わった（失敗した物も）
 	PaneTurnEnd   PaneStep = "turn"      // ターンが終わった
 	PaneInterrupt PaneStep = "interrupt" // 利用者がターンを止めた
+	PaneForget    PaneStep = "forget"    // matomezu のコマンドがこれから消えるか入れ替わる（会話によらず、鍵を全部無効にする。Session は空）
 )
 
 // PaneCall は、会話 Session での知らせ。Call はツールの呼び出しの id（ツールの知らせのときだけ）

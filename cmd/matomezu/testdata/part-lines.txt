@@ -57,3 +57,4 @@ grok hook model
 grok hook context-use
 grok hook stop
 claude-code hook pane
+claude-code hook pane --before

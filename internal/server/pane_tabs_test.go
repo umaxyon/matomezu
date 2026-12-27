@@ -235,3 +235,26 @@ func TestWindowsHearEachStep(t *testing.T) {
 		t.Error("the key outlives the conversation that another one replaced")
 	}
 }
+
+// matomezu のコマンドが消えるか入れ替わる前には、どの会話の鍵も、まだ使っていない印と渡し状も無効にする
+func TestForgettingVoidsEveryConversation(t *testing.T) {
+	t.Parallel()
+	p := NewPaneTabs()
+	other := strings.Repeat("o", 32)
+	openPaneTab(t, p, "a", paneSecret)
+	openPaneTab(t, p, "b", other)
+	_, changed := p.Now(other)
+	marks := p.Start(aiwire.PaneCall{Session: "c", Call: "open", Opens: 2})
+	grant, _ := p.Enter(marks[0])
+	p.VoidAll()
+	wantRefusal(t, p, paneSecret, "", PaneNoKey)
+	wantRefusal(t, p, other, "", PaneNoKey)
+	if _, ok := p.Enter(marks[1]); ok || p.Accept(grant, strings.Repeat("n", 32)) {
+		t.Error("a mark or a grant from before still works")
+	}
+	select {
+	case <-changed:
+	default:
+		t.Error("the windows do not hear it")
+	}
+}

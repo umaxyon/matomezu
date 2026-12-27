@@ -167,7 +167,8 @@ func (in hookInput) model() string {
 
 func readHookInput(r io.Reader) hookInput {
 	var in hookInput
-	b, err := io.ReadAll(io.LimitReader(r, 1<<20))
+	// ツールのフックの入力には、ツールに渡した文や、写した画面も入る
+	b, err := io.ReadAll(io.LimitReader(r, 64<<20))
 	if err == nil {
 		_ = json.Unmarshal(b, &in)
 	}

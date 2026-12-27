@@ -217,18 +217,38 @@ func TestThePaneHookTellsWhatAToolMayDo(t *testing.T) {
 
 // 使う前の仕事が失敗しても落ちても、書きかけの答えを捨てて使わせない（フックの行は、いつも成功で終わるため）
 func TestThePaneHookDeniesWhenItFails(t *testing.T) {
-	for name, fail := range map[string]func() error{
-		"an error": func() error { return errors.New("no home") },
-		"a panic":  func() error { panic("broken") },
+	for _, c := range []struct {
+		name   string
+		before bool
+		work   func(out io.Writer) error
+		deny   bool
+	}{
+		{"an error", true, func(io.Writer) error { return errors.New("no home") }, true},
+		{"a panic", true, func(io.Writer) error { panic("broken") }, true},
+		{"an input that cannot be read", true, func(out io.Writer) error { return claudePaneHook(out, hookInput{}, true) }, true},
+		{"an error after the tool", false, func(io.Writer) error { return errors.New("no home") }, false},
 	} {
 		var out bytes.Buffer
-		guardPaneTool(&out, "mcp__Claude_Browser__computer", func(half io.Writer) error {
+		guardPaneTool(&out, c.before, func(half io.Writer) error {
 			_, _ = half.Write([]byte("{"))
-			return fail()
+			return c.work(half)
 		})
-		if !json.Valid(out.Bytes()) || !strings.Contains(out.String(), `"permissionDecision":"deny"`) {
-			t.Errorf("%s answers %q", name, out.String())
+		if got := out.String(); c.deny && (!json.Valid(out.Bytes()) || !strings.Contains(got, `"permissionDecision":"deny"`)) || !c.deny && got != "" {
+			t.Errorf("%s answers %q", c.name, got)
 		}
+	}
+	var out bytes.Buffer
+	guardPaneTool(&out, true, func(out io.Writer) error { _, err := out.Write([]byte("as it is")); return err })
+	if out.String() != "as it is" {
+		t.Errorf("an answer becomes %q", out.String())
+	}
+}
+
+// 大きな入力（ツールに渡した長い文・写した画面）も読む
+func TestAHookReadsALargeInput(t *testing.T) {
+	in := readHookInput(strings.NewReader(`{"tool_input":{"text":"` + strings.Repeat("a", 4<<20) + `"},"hook_event_name":"PreToolUse"}`))
+	if in.HookEventName != "PreToolUse" {
+		t.Error("a large input is not read")
 	}
 }
 
@@ -238,7 +258,27 @@ func TestThePaneHookLineEndsWellWithoutMatomezu(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(b), `"command": "matomezu claude-code hook pane; exit 0", "timeout": 90, "onFailure": "block"`) {
-		t.Error("the PreToolUse line of the pane hook must end with exit 0 and block when it takes too long")
+	type line struct {
+		Command   string `json:"command"`
+		Timeout   int    `json:"timeout"`
+		OnFailure string `json:"onFailure"`
+	}
+	var f struct {
+		Hooks map[string][]struct {
+			Matcher string `json:"matcher"`
+			Hooks   []line `json:"hooks"`
+		} `json:"hooks"`
+	}
+	if err := json.Unmarshal(b, &f); err != nil {
+		t.Fatal(err)
+	}
+	var got []line
+	for _, g := range f.Hooks["PreToolUse"] {
+		if g.Matcher == "mcp__Claude_Browser__.*" {
+			got = append(got, g.Hooks...)
+		}
+	}
+	if want := (line{"matomezu claude-code hook pane --before; exit 0", 90, "block"}); len(got) != 1 || got[0] != want {
+		t.Errorf("the PreToolUse line of the pane hook is %+v; want %+v", got, want)
 	}
 }

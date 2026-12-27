@@ -104,6 +104,18 @@ func (p *PaneTabs) voidLocked(session string) {
 	maps.DeleteFunc(p.keys, func(_, s string) bool { return s == session })
 }
 
+// VoidAll は、どの会話の鍵・印・渡し状も無効にする
+func (p *PaneTabs) VoidAll() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	clear(p.marks)
+	clear(p.grants)
+	clear(p.keys)
+	for _, s := range p.sessions {
+		s.stepLocked()
+	}
+}
+
 // Start は、AI が内蔵ブラウザのツールを動かす前の知らせ call。開く matomezu の番地の数だけ印を返す
 func (p *PaneTabs) Start(call aiwire.PaneCall) []string {
 	p.mu.Lock()

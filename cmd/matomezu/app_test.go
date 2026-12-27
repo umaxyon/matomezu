@@ -152,6 +152,7 @@ func TestUpdateOfAnAppGoesOnWithThePlacedExecutable(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
+		"forget the pane keys",
 		"update the app from 1.0.0",
 		"/app/matomezu.exe version",
 		"/bin/matomezu version",

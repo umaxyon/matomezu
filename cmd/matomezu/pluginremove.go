@@ -39,6 +39,7 @@ func removePlugins(names []string) error {
 	if err := stopHere(); err != nil {
 		fmt.Printf("The matomezu server could not be stopped: %v\n", err)
 	}
+	forgetPaneKeys() // 相手の OS の常駐と、止められなかった常駐に残る
 	r := remover{out: os.Stdout, findProgram: findProgram, run: func(name string, args ...string) error {
 		cmd := exec.Command(name, args...)
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr

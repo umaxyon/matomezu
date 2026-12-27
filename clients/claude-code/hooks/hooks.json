@@ -15,7 +15,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "matomezu claude-code hook pane; exit 0",
+            "command": "matomezu claude-code hook pane --before; exit 0",
             "timeout": 90,
             "onFailure": "block"
           }

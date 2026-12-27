@@ -61,6 +61,7 @@ func fakeUpdater(found map[string]bool, plugins map[string]bool, opencode bool) 
 			ran = append(ran, "restart the server")
 			return nil
 		},
+		forgetPaneKeys: func() { ran = append(ran, "forget the pane keys") },
 	}
 	return u, &ran, out
 }
@@ -75,6 +76,7 @@ func TestUpdateRunsTheInstallerThenThePluginsThenTheServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
+		"forget the pane keys",
 		"npm install -g matomezu@latest",
 		"/bin/matomezu version",
 		"/bin/matomezu version",
