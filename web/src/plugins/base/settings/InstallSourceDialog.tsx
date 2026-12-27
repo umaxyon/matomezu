@@ -164,7 +164,7 @@ function DropZone({
     if (!busy) void droppedPluginZip(dropped.items).then(zip => (zip ? onZip(zip) : onNotDropped()))
   })
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: 落とす枠。キーで選ぶ道は中の［zip を選ぶ…］
+    // 落とす枠。キーで選ぶ道は中の［zip を選ぶ…］
     <div className={styles.drop} data-over={drop.over || undefined} {...drop.on}>
       <span>{t("Drop the plugin's folder or a zip here")}</span>
       <ActionButton disabled={busy} onClick={() => input.current?.click()}>

@@ -22,7 +22,6 @@ export function withRecordAnchorsGone(catalog: CoreCatalog, world: World, done: 
   return { ...done, recordAnnotations: [...kept, ...gone] }
 }
 
-// レコードの種類と id の鍵
 // レコードの並びの変わりを、鍵 → 並びにした物
 const recordKeyed = (list: readonly RecordAnnotationsChange[]): Annotations =>
   Object.fromEntries(list.map(c => [recordKeyOf(c), c.annotations]))
