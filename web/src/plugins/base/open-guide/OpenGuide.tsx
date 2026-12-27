@@ -8,7 +8,6 @@
 import { type FormEvent, type ReactNode, useState } from "react"
 
 import { useMessages } from "../../../ui/i18n"
-import { defineWidget } from "../../../ui/layout"
 import { BIRD_KIND_TSUNAGIDORI } from "../birds"
 import { BirdWalk, birdClass } from "../birds/BirdWalk"
 import { useRedeemCode } from "../host/hooks"
@@ -19,14 +18,14 @@ import { CopyButton } from "../window-io/CopyButton"
 import { useCopied, useMatomezuCommand, useWindowTitle } from "../window-io/hooks"
 import styles from "./OpenGuide.module.css"
 
-function OpenGuide() {
+export function OpenGuide() {
   const t = useMessages(kit)
   const { can } = useRedeemCode()
   return <GuideCard title={t("How to open matomezu")}>{can ? <CodeEntry /> : <OpenCommand />}</GuideCard>
 }
 
 // 同じブラウザのビジターの窓が多すぎるときの案内（ウィジェット too-many-windows。ほかの窓が閉じれば、画面の入口がこの窓に開く）
-function TooManyWindows() {
+export function TooManyWindows() {
   const t = useMessages(kit)
   return (
     <GuideCard title={t("Too many windows are open")}>
@@ -36,7 +35,7 @@ function TooManyWindows() {
 }
 
 // 内蔵ブラウザの窓を、AI が開いたと分からないときの案内（ウィジェット pane-guide）: AI に頼む言葉と［コピー］
-function PaneGuide() {
+export function PaneGuide() {
   const t = useMessages(kit)
   const words = t("open matomezu beside the chat")
   return (
@@ -135,11 +134,3 @@ function OpenCommand() {
     </>
   )
 }
-
-export const OPEN_GUIDE = defineWidget({ id: kit.name("open-guide"), slots: ["root"], view: OpenGuide })
-export const PANE_GUIDE = defineWidget({ id: kit.name("pane-guide"), slots: ["root"], view: PaneGuide })
-export const TOO_MANY_WINDOWS = defineWidget({
-  id: kit.name("too-many-windows"),
-  slots: ["root"],
-  view: TooManyWindows,
-})
