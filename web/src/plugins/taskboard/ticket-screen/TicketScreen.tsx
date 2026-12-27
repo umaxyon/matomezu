@@ -26,9 +26,9 @@ import {
   useAnchorRef,
   useAnchorsScroll,
   useRecordEditLock,
+  useResize,
   useSheetQuestions,
   useShowBook,
-  useSinglePane,
   useWorkerBook,
   useWorkerBookAsks,
   WorkerBookPages,
@@ -100,7 +100,8 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   // 左が450px固定なので、右に約330px残せる幅から左右に並べる。
   // 選択済みの本文を押しても開けるように、選択と狭いときに見せる側は別に持つ。
   const root = useRef<HTMLElement>(null)
-  const single = useSinglePane(root, 800)
+  const [single, setSingle] = useState(false)
+  useResize(root, ({ w }) => setSingle(w < 800))
   const [readingRequested, setReading] = useState(false)
   const folded = !single && view.maximized
   const back = single ? (
