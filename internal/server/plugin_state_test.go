@@ -45,7 +45,7 @@ func TestPluginStates(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.NoteDropped(dropped, errors.New("broken"))
-	want := []PluginState{
+	want := []plugin.State{
 		{ID: "ex2", Version: "1.0.0", State: "on", Warned: true},
 		{ID: "ex14", Version: "1.0.0", State: "unmet", Unmet: []plugin.Unmet{{Kind: plugin.UnmetMissing, Dependency: "ex9"}}},
 		{ID: "ex3", Version: "1.0.0", State: "failed", Reason: "boom"},

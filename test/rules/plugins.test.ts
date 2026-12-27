@@ -15,6 +15,7 @@ import {
   folders,
   isView,
   named,
+  pluginIdsIn,
   pluginRoot,
   plugins,
   ROOT,
@@ -57,12 +58,10 @@ test("型の書き足し（declare module）は core/catalog.ts そのもの（�
 
 test("base は、ほかのプラグインも、その物も、id で名指さない（AI に見せる文でも。使い方のツアーの値が名指すアクションは除く）", () => {
   const ALLOWED = new Set(["plugins/base/mail/tour.ts: @matomezu/question:tour-question-make"])
-  // 文の途中の id と、プラグインの id だけの物も拾う（行の頭か空白のあとの // から後ろのコメントは見ない）
   const found = sources
     .filter(f => f.rel.startsWith("plugins/base/"))
     .flatMap(f =>
-      [...f.text.replace(/(^|\s)\/\/.*$/gm, "").matchAll(/@matomezu\/[a-z0-9-]+(?::[a-z0-9-]+)?/g)]
-        .map(m => m[0])
+      pluginIdsIn(f.text)
         .filter(id => id.split(":")[0] !== "@matomezu/base")
         .map(id => `${f.rel}: ${id}`),
     )
@@ -122,6 +121,41 @@ test("プラグインの ui.tsx は JSX を持つ（JSX が無ければ ui.ts。
   expect(offenders).toEqual([])
   // 雛形の入口は ui.tsx か ui.ts（テストが名前を見落とさないように）
   expect(readdirSync(SCAFFOLD).filter(n => /^ui\.tsx?\.tmpl$/.test(n))).toHaveLength(1)
+})
+
+// 描くコンポーネントになる物: 大文字で始まる名前の関数・クラス、memo などで包んだ物、ビューのフィールドに直に書いた関数（何も描かない () => null は除く）
+const COMPONENT_FORMS = [
+  /\b(function|class) [A-Z]/,
+  /\bconst [A-Z]\w*\s*(:[^=]*)?=\s*(async\s*)?(\((?=\s*[){\w])|\w+\s*=>)/,
+  /\b(memo|forwardRef|lazy)\s*(<[^(]*>)?\(/,
+  /\b(view|control|\w+View)\s*:\s*(\(|function\b|\w+\s*=>)/,
+]
+const definesComponent = (text: string) => {
+  const drawn = text.replace(/\(\) => null\b/g, "NOTHING")
+  return COMPONENT_FORMS.some(form => form.test(drawn))
+}
+test("ビルトインプラグインの ui.tsx には描くコンポーネントを書かない（別の .tsx に置いて結ぶ。アイコンなどの JSX の値は書いてよい）", () => {
+  for (const text of [
+    "function A() {",
+    "const A = ({ x = 1 }: P) => (x ? <b /> : null)",
+    "const A: FC<P> = p => <b />",
+    "const A = memo<P>(B)",
+    "{ view: () => made && <b /> }",
+  ])
+    expect([text, definesComponent(text)]).toEqual([text, true])
+  for (const text of [
+    "const ICON = (\n  <svg />\n)",
+    "const ICONS = { [ICON.id]: <Icon />, ids: LIMITS.map(s => s.id) }",
+    "{ view: () => null }",
+    "{ view: NoteView, onPick: () => { open() } }",
+    "function iconsOf(ids: string[]) {",
+  ])
+    expect([text, definesComponent(text)]).toEqual([text, false])
+  const offenders = sources
+    .filter(f => crateOf(f.rel) === "plugins" && f.rel.endsWith("/ui.tsx"))
+    .filter(f => definesComponent(f.text))
+    .map(f => f.rel)
+  expect(offenders).toEqual([])
 })
 
 // base の utils は、どの機能にも属さない共通の処理の置き場なので、base の utils の外のファイルを読まない。base の機能のフォルダも、直下のファイルも、kit も（kit は base の全部の文言を読むので、機能のフォルダにつながる）（plugins の「プラグインどうしの関係」）

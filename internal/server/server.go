@@ -12,7 +12,7 @@
 //	POST /api/plugins/install   {"source", "downgrade"} インストール元 source（plugin_source.go の plugin.Source）から取って保管庫フォルダの plugins に写して入れる（入れてあれば入れ替える。無効に戻す。
 //	                      古い版は downgrade のときだけ）。{"ok", "id"} か {"ok": false, "reason"}  … 要合言葉
 //	POST /api/plugins/uninstall {"id"} 入れた追加プラグインを外し、写した物を消す（有効の設定とアノテーションからも消す）。{"ok"} か {"ok": false, "reason"}  … 要合言葉
-//	GET  /api/plugins     入れた追加プラグインの様子（PluginState の並び。足した順、そのあとに立つときに読めずに外した物）。{"ok", "plugins"}  … 要合言葉
+//	GET  /api/plugins     入れた追加プラグインの様子（plugin.State の並び。足した順、そのあとに立つときに読めずに外した物）。{"ok", "plugins"}  … 要合言葉
 //	POST /api/plugins/disable {"id"} 入れた追加プラグインを無効に戻す（アノテーションと UI マッピングの差分は残す）。{"ok", "changed"}（もう無効なら changed が偽）か {"ok": false, "reason"}  … 要合言葉
 //	POST /api/settings/reset-ui-mapping 利用者の設定の UI マッピングの差分を消す。{"ok", "changed"}（もう既定なら changed が偽）  … 要合言葉
 //	GET  /api/events      SSE。状態の変わり目の知らせ（hub.go）                                    … 画面から

@@ -25,16 +25,6 @@ type disablePluginCmd struct {
 
 type resetUiMappingCmd struct{}
 
-// pluginState は、常駐が答える追加プラグイン 1 つの様子（internal/server の PluginState）
-type pluginState struct {
-	ID      string         `json:"id"`
-	Version string         `json:"version"`
-	State   string         `json:"state"`
-	Warned  bool           `json:"warned"`
-	Unmet   []plugin.Unmet `json:"unmet"`
-	Reason  string         `json:"reason"`
-}
-
 // Run は、入れた追加プラグインを 1 行ずつ「id 版 様子」で出す
 func (c *listPluginsCmd) Run() error {
 	return c.run(userTerminal(), pluginServer)
@@ -49,7 +39,7 @@ func (c *listPluginsCmd) run(t terminalIO, server func() (*home.Server, error)) 
 		return err
 	}
 	var got struct {
-		Plugins []pluginState `json:"plugins"`
+		Plugins []plugin.State `json:"plugins"`
 	}
 	if err := askServer(s, http.MethodGet, "api/plugins", nil, &got); err != nil {
 		return err
@@ -59,7 +49,7 @@ func (c *listPluginsCmd) run(t terminalIO, server func() (*home.Server, error)) 
 }
 
 // writePluginStates は、追加プラグインの様子を列をそろえて書く
-func writePluginStates(w io.Writer, plugins []pluginState) {
+func writePluginStates(w io.Writer, plugins []plugin.State) {
 	if len(plugins) == 0 {
 		fmt.Fprintln(w, "No plugins are installed.")
 		return
@@ -76,7 +66,7 @@ func writePluginStates(w io.Writer, plugins []pluginState) {
 }
 
 // stateText は、追加プラグインの様子の短い英語
-func stateText(p pluginState) string {
+func stateText(p plugin.State) string {
 	switch p.State {
 	case "on":
 		if p.Warned {
