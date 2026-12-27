@@ -357,12 +357,7 @@ func watchAck(line int64, id, result string, api hookAPI) error {
 	return err
 }
 
-// readWakes は、SSE の流れ r の wake の知らせを 1 つずつ on に渡す（ほかの知らせは読み捨てる）。行を読むたびに still を聞き、偽なら終える（keep が間を置いて届く）
-func readWakes(r io.Reader, still func() bool, on func(aiwire.WakeOut)) error {
-	return readWatch(r, still, on, nil, nil)
-}
-
-// readWatch は、SSE の流れ r の wake を on に、sessions を onSessions に、refresh を onRefresh に渡す（ほかの知らせは読み捨てる）
+// readWatch は、SSE の流れ r の wake を on に、sessions を onSessions に、refresh を onRefresh に渡す（ほかの知らせは読み捨てる）。行を読むたびに still を聞き、偽なら終える（keep が間を置いて届く）
 func readWatch(r io.Reader, still func() bool, on func(aiwire.WakeOut), onSessions func([]string), onRefresh func(aiwire.WatchRefresh)) error {
 	scan := bufio.NewScanner(r)
 	scan.Buffer(make([]byte, 64*1024), 1<<20)

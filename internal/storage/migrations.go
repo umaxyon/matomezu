@@ -1,6 +1,6 @@
 package storage
 
-// 表の形の移り変わり（SQL と Go の手順）と、開いたときにそれを行う migrate
+// 表の形の移り変わり（SQL と Go の手順）と、開いたときにそれを行う migrateTo
 
 import (
 	"database/sql"
@@ -398,10 +398,7 @@ var goMigrations = map[int]func(tx *sql.Tx) error{
 // DataVersion は、この matomezu が書くデータの形の番号（移し替えの数）
 func DataVersion() int { return len(migrations) }
 
-// migrate は表の形を最新にする。移し替える物があり、backups が空でなければ、移し替える前のデータベースをそこへ写す（作ったばかりの空のデータベースは写さない）
-func migrate(db *sql.DB, backups string) error { return migrateTo(db, backups, len(migrations)) }
-
-// migrateTo は表の形を形 target まで移し替える（migrate の、最新でない所で止める物）
+// migrateTo は表の形を形 target まで移し替える。移し替える物があり、backups が空でなければ、移し替える前のデータベースをそこへ写す（作ったばかりの空のデータベースは写さない）
 func migrateTo(db *sql.DB, backups string, target int) error {
 	var have int
 	if err := db.QueryRow(`PRAGMA user_version`).Scan(&have); err != nil {

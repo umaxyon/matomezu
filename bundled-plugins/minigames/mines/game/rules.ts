@@ -20,8 +20,6 @@ export interface Board {
   mines?: readonly number[] // the cells with mines (y * w + x); not decided until the first open
 }
 
-export const newBoard = (w: number, h: number, count: number): Board => ({ w, h, count, cells: HIDDEN.repeat(w * h) })
-
 const inside = (b: Board, x: number, y: number) => x >= 0 && y >= 0 && x < b.w && y < b.h
 
 // The 8 cells around (only inside the board)
