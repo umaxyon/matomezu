@@ -5,7 +5,7 @@ import (
 	"regexp"
 )
 
-// workerBooksYard は、ワーカーブックを置くバックヤードの、この移し替えのあとの id（前は ticketsHistory）
+// workerBooksYard は、ワーカーブックを置くバックヤードの、renameWorkerBooksYard が ticketsHistory から変えた先の id
 const workerBooksYard = "@matomezu/base:worker-books"
 
 // ticketsHistoryToken は、本文の JSON の中の、ticketsHistory の印か行の id と丸ごと同じ文字 1 つ（キーか値。前に区切りがあり、文の中の \" で囲んだ物は当たらない）
