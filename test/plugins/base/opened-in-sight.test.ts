@@ -1,6 +1,6 @@
 // 押す物の下に開いた物を、見えている所に収める置き方
 import { expect, test } from "bun:test"
-import { keepOpenedIn } from "../../../web/src/plugins/base/utils/fit"
+import { keepOpenedIn } from "../../../web/src/plugins/base/stand/opened-in-sight"
 
 const seen = { left: 100, top: 0, right: 500, bottom: 400 }
 const opener = (left: number, top: number) => ({ left, top, right: left + 60, bottom: top + 20 })

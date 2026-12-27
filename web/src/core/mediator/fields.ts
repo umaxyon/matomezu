@@ -113,7 +113,7 @@ const DEF_FIELDS = {
     version: p,
     migrate: p,
   },
-  controlCenters: { id: p, actions: p, subjects: p, fixedUserSettings: p },
+  controlCenters: { id: p, actions: p, library: p, subjects: p, fixedUserSettings: p },
   shapeItems: {
     borrowedTokens: p,
     capabilities: p,

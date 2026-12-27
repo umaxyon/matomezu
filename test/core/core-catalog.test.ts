@@ -305,10 +305,10 @@ describe("アクションを行う", () => {
   })
 
   test("コントロールセンターが許していないアクションと、知らないアクションは断る", () => {
-    const center = CORE_CATALOG.controlCenters.get(BUILTIN_CONTROL_CENTER)!
+    const { library: _, ...center } = CORE_CATALOG.controlCenters.get(BUILTIN_CONTROL_CENTER)!
     const narrow = buildCoreCatalog({
       ...BUILTIN_PARTS,
-      controlCenters: [{ ...center, actions: center.actions.filter(a => a !== "@matomezu/base:book-create") }],
+      controlCenters: [center],
     })
     expect(
       perform(tablesOf([]), "@matomezu/base:book-create", { into: HOME_ID, title: "x" }, { ...ctx, catalog: narrow }),

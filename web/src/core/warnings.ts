@@ -46,6 +46,7 @@ export const WARNINGS = {
   W045: "language pack {id}: alsoFor {tag} is in the alsoFor of {other} too (neither is chosen from {tag})",
   W046: "widget {widget}: it can be put in the arrangeable slot {slot} but has no title (the arrangement screen names it with the plugin's name)",
   W047: "command {id}: drawsConnector {connector} is not used ({why}), so this command does not draw from the connect handles",
+  W048: "action {id}: no control center allows it (the user changes the settings on the settings screen), so it is always refused",
 } as const
 
 export type WarningCode = keyof typeof WARNINGS

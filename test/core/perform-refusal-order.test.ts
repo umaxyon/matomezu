@@ -128,23 +128,15 @@ function actionOf(target: Row["target"], kind: "plain" | "silent" | "others") {
 }
 
 const targets: Row["target"][] = ["book", "page", "library", "annotations"]
-// 書庫のアクションは、コントロールセンターに並べないと使えない（ブックの外・中のブックやページ・アノテーションの道は、並べなくても行える）
-const LIBRARY_IDS = (["plain", "silent", "others"] as const).map(k => idOf("library", k))
-const center = CORE_CATALOG.controlCenters.get(BUILTIN_CONTROL_CENTER) as { actions: readonly string[] }
-const CENTER = "test:center"
 const catalog = {
   ...CORE_CATALOG,
-  controlCenters: new Map<string, unknown>([
-    ...CORE_CATALOG.controlCenters,
-    [CENTER, { ...center, id: CENTER, actions: [...center.actions, ...LIBRARY_IDS] }],
-  ]),
   actions: new Map<string, unknown>([
     ...CORE_CATALOG.actions,
     ...targets.flatMap(t => (["plain", "silent", "others"] as const).map(k => [idOf(t, k), actionOf(t, k)] as const)),
   ]),
 } as unknown as typeof CORE_CATALOG
 
-const ctxOf = () => actionCtx({ catalog, controlCenter: CENTER, now: "2026-12-11T00:00:00.000Z" })
+const ctxOf = () => actionCtx({ catalog, controlCenter: BUILTIN_CONTROL_CENTER, now: "2026-12-11T00:00:00.000Z" })
 
 const rows: Row[] = [
   { name: "ブック", target: "book", on: { book: "b1" }, deniedOn: { book: "bl" }, world: libraryWorld },
