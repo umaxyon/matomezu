@@ -39,7 +39,7 @@ import type {
   UpdateStatus,
 } from "./host-state"
 import type { KeyTable } from "./keys"
-import type { DrawRequest, StartupError } from "./options"
+import type { DrawRequest, PaneSending, StartupError } from "./options"
 import type { Assembled, Plugin } from "./plugin"
 import type { PluginPlace } from "./plugin-state"
 import type {
@@ -273,6 +273,9 @@ export interface HostCalls {
   redeemCode(code: string): Promise<boolean>
   // 内蔵ブラウザの窓か（重い操作は行えない）
   inPane(): boolean
+  // 利用者が押せば送れるか（内蔵ブラウザの窓でなければ、いつも ready）と、その変わりの知らせ（止める関数を返す）
+  paneSending(): PaneSending
+  watchPaneSending(listener: () => void): () => void
   // ふだんのブラウザで matomezu を開くのをホストに頼む。base のフックを通して使う。内蔵ブラウザの窓でないか、開けなければ投げる
   openUsualBrowser(): Promise<void>
   // 画面コードを打てる窓か（HTTPS で開いた、開き方の案内の窓）

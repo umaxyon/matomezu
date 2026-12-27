@@ -1296,6 +1296,12 @@ export const VI_BASE = {
   "@matomezu/base:Copy": "Sao chép",
   "@matomezu/base:Copied": "Đã sao chép",
   "@matomezu/base:Could not copy": "Không thể sao chép",
+  "@matomezu/base:This tab can no longer send": "Thẻ này không thể gửi được nữa",
+  "@matomezu/base:Ask the AI to “{words}” to send again": "Hãy bảo AI “{words}” để gửi lại được",
+  "@matomezu/base:How to open matomezu beside the chat": "Cách mở matomezu bên cạnh cuộc trò chuyện",
+  "@matomezu/base:Ask the AI like this": "Hãy bảo AI như sau",
+  "@matomezu/base:“{words}”": "“{words}”",
+  "@matomezu/base:open matomezu beside the chat": "mở matomezu bên cạnh cuộc trò chuyện",
   "@matomezu/base:This is done in your usual browser": "Thao tác này được thực hiện trong trình duyệt thường dùng",
   "@matomezu/base:Open in your usual browser": "Mở trong trình duyệt thường dùng",
   "@matomezu/base:Could not open it. Run “{command}” in a terminal":

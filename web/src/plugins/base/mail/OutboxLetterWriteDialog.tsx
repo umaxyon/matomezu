@@ -20,6 +20,7 @@ import { LIBRARY_ATTACHED_CHOOSE } from "../library"
 import { AvatarView } from "../settings/AvatarView"
 import { TextField } from "../text/TextField"
 import { refusalMessage } from "../utils/refusal"
+import { useCanSend } from "../window-io/hooks"
 import { AttachmentToSend } from "./AttachmentToSend"
 import { useAddressees } from "./addressees"
 import { usePackAttachment } from "./hooks"
@@ -87,8 +88,9 @@ export function OutboxLetterWriteDialog({
     { addressee: picked?.hostId ?? PROBE_ARG, title: title.trim() || PROBE_ARG, body },
     draft ? { record: draft.id } : undefined,
   ).ok
+  const canSend = useCanSend()
   const written = title.trim() !== "" || body.trim() !== "" || images.length > 0 || attachment !== undefined
-  const ready = !!picked && picked.sendable && written && putting === 0 && !packing && sendable
+  const ready = !!picked && picked.sendable && written && putting === 0 && !packing && sendable && canSend
 
   const send = () => {
     if (!picked) return

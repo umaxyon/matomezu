@@ -1315,6 +1315,12 @@ export const PT_BR_BASE = {
   "@matomezu/base:Copy": "Copiar",
   "@matomezu/base:Copied": "Copiado",
   "@matomezu/base:Could not copy": "Não foi possível copiar",
+  "@matomezu/base:This tab can no longer send": "Esta aba não pode mais enviar",
+  "@matomezu/base:Ask the AI to “{words}” to send again": "Peça à IA “{words}” para voltar a enviar",
+  "@matomezu/base:How to open matomezu beside the chat": "Como abrir o matomezu ao lado do chat",
+  "@matomezu/base:Ask the AI like this": "Peça assim à IA",
+  "@matomezu/base:“{words}”": "“{words}”",
+  "@matomezu/base:open matomezu beside the chat": "abra o matomezu ao lado do chat",
   "@matomezu/base:This is done in your usual browser": "Isto é feito no seu navegador habitual",
   "@matomezu/base:Open in your usual browser": "Abrir no navegador habitual",
   "@matomezu/base:Could not open it. Run “{command}” in a terminal":

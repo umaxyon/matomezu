@@ -1350,6 +1350,12 @@ export const KO_BASE = {
   "@matomezu/base:Copy": "복사",
   "@matomezu/base:Copied": "복사됨",
   "@matomezu/base:Could not copy": "복사하지 못했습니다",
+  "@matomezu/base:This tab can no longer send": "이 탭에서는 더 이상 보낼 수 없습니다",
+  "@matomezu/base:Ask the AI to “{words}” to send again": "AI에게 “{words}”라고 부탁하면 다시 보낼 수 있습니다",
+  "@matomezu/base:How to open matomezu beside the chat": "matomezu를 옆에서 열려면",
+  "@matomezu/base:Ask the AI like this": "AI에게 다음과 같이 부탁하세요",
+  "@matomezu/base:“{words}”": "“{words}”",
+  "@matomezu/base:open matomezu beside the chat": "matomezu를 옆에서 열어 줘",
   "@matomezu/base:This is done in your usual browser": "이 작업은 평소 쓰는 브라우저에서 합니다",
   "@matomezu/base:Open in your usual browser": "평소 쓰는 브라우저에서 열기",
   "@matomezu/base:Could not open it. Run “{command}” in a terminal":

@@ -2,7 +2,7 @@
 
 import { useActions, useAllowedOn, useCommand, useMessages } from "../../../../plugin-api/ui"
 import { type AnswerSheet, consultStage, NO_CONSULT, sheetTakesAnswers } from "../../../base"
-import { ActionButton, useLandmarkRef, useSubmitAnswers, useWindowOnlyWrites } from "../../../base/ui"
+import { ActionButton, useCanSend, useLandmarkRef, useSubmitAnswers, useWindowOnlyWrites } from "../../../base/ui"
 import { kit } from "../kit"
 import { QUESTION_SUBMIT_LANDMARK } from "../press-landmarks"
 import { answerIn, choicesOf } from "../question"
@@ -34,6 +34,7 @@ export function Review({
   const settles = useAllowedOn(SETTLE, { sheet: sheet.id, book, outcome: "submitted" }).ok
   const submitsInWindow = useAllowedOn(TOUR_SUBMIT, { sheet: sheet.id, book }).ok
   const canSubmit = (windowOnly ? submitsInWindow : settles) && sheetTakesAnswers(sheet) && !again
+  const canSend = useCanSend()
   const toSubmit = useLandmarkRef<HTMLButtonElement>(QUESTION_SUBMIT_LANDMARK.id)
   // 使い方のツアーの間は、答えずに閉じられない（ツアーを終えれば、シートごと消える）
   const canCancel = useAllowedOn(SETTLE, { sheet: sheet.id, book, outcome: "cancelled" }).ok && !windowOnly
@@ -86,7 +87,7 @@ export function Review({
       <footer className={styles.buttons}>
         <ActionButton
           danger
-          disabled={!canCancel}
+          disabled={!canCancel || !canSend}
           onClick={() => actions.perform(SETTLE, { sheet: sheet.id, book, outcome: "cancelled" })}
         >
           {t("Close without answering")}
@@ -96,7 +97,7 @@ export function Review({
         <ActionButton
           ref={toSubmit}
           primary
-          disabled={!canSubmit}
+          disabled={!canSubmit || !canSend}
           onClick={() =>
             submit(
               sheet.id,

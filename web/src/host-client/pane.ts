@@ -16,6 +16,7 @@ interface PaneState {
 }
 
 export interface PaneTab {
+  sending(): "ready" | "busy" | "lost" // 今、利用者が押せば送れるか（busy は AI がツールを動かしている間か、様子をまだ知らない間。lost は鍵が無効になった）
   headers(): Record<string, string> // 頼みに添えるヘッダ
   input(): string // 利用者が最後に押した時の番号（押していない・AI がツールを動かしている間に押したなら ""）
   told(state: PaneState): void // 常駐が様子を知らせた
@@ -79,6 +80,7 @@ function paneTab(win: PaneWindow, key: string): PaneTab {
       for (const told of listeners) told()
     },
     state: () => now,
+    sending: () => (now === undefined ? "busy" : !now.live ? "lost" : now.running ? "busy" : "ready"),
     watch: listener => {
       listeners.add(listener)
       return () => listeners.delete(listener)

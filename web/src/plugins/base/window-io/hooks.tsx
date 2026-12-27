@@ -1,6 +1,7 @@
 // 画面がブラウザの窓に頼む物（ホストクライアントがインスタンスに渡した口）を、見た目から使うフック
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
+import type { PaneSending } from "../../../store/options"
 import { useMessages } from "../../../ui/i18n"
 import { useInstance } from "../../../ui/store-context"
 import { kit } from "../kit"
@@ -34,6 +35,17 @@ export function usePreloadFont(): (family: string) => void {
 // 内蔵ブラウザの窓か（重い操作は行えないので、押せない見た目にして UsualBrowserOnly を添える）
 export function useInPane(): boolean {
   return useInstance().inPane()
+}
+
+// 利用者が押せば送れるか（内蔵ブラウザの窓でなければ、いつも ready）
+export function usePaneSending(): PaneSending {
+  const instance = useInstance()
+  return useSyncExternalStore(instance.watchPaneSending, instance.paneSending)
+}
+
+// 答えや郵便を送るボタンを押せるか。内蔵ブラウザの窓では、AI がツールを動かしている間と、もう送れない間は false
+export function useCanSend(): boolean {
+  return usePaneSending() === "ready"
 }
 
 // ふだんのブラウザで matomezu を開く関数。開けなければ投げる

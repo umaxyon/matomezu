@@ -53,7 +53,7 @@ function show(pane: boolean, view: ReactNode, open: () => Promise<void> = async 
     lang: "ja",
     plugins: BUILTIN_UI,
     ...OPTIONS,
-    ...(pane ? { paneHost: { openUsualBrowser: open } } : {}),
+    ...(pane ? { paneHost: { sending: () => "ready", watch: () => () => {}, openUsualBrowser: open } } : {}),
   })
   store.setPermissionAsks([{ id: "a", participant: "p1", at: "2026-12-23T00:00:00Z" }])
   store.setUpdateStatus({

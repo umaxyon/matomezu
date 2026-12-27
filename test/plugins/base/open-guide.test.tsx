@@ -2,7 +2,12 @@
 import { afterEach, expect, test } from "bun:test"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { OPEN_GUIDE_MESSAGES } from "../../../web/src/plugins/base/open-guide/messages"
-import { BUILTIN_UI, TOO_MANY_WINDOWS_LAYOUT, UNKNOWN_BROWSER_LAYOUT } from "../../../web/src/plugins/ui"
+import {
+  BUILTIN_UI,
+  PANE_GUIDE_LAYOUT,
+  TOO_MANY_WINDOWS_LAYOUT,
+  UNKNOWN_BROWSER_LAYOUT,
+} from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
 import { WindowRoot } from "../../../web/src/ui/WindowRoot"
@@ -60,6 +65,20 @@ test("ほかのマシンのブラウザ（コードを打てる窓）には、ma
   await waitFor(() => expect(reloaded).toBe(1))
   expect(typed).toEqual(["111111", "482913"])
   expect(reloaded).toBe(1)
+})
+
+test("内蔵ブラウザの窓の案内は、AI に頼む言葉とコピーだけを出し、コードを入れる所は出さない", () => {
+  const store = createMatomezu({ plugins: BUILTIN_UI, lang: "ja" })
+  render(
+    <MatomezuProvider instance={store} layout={PANE_GUIDE_LAYOUT} warnings={[]}>
+      <WindowRoot />
+    </MatomezuProvider>,
+  )
+  expect(screen.getByRole("heading", { name: "matomezu を横で開くには" })).toBeTruthy()
+  expect(screen.getByText("AI に、次のように頼んでください")).toBeTruthy()
+  expect(screen.getByText("「matomezu を横で開いて」")).toBeTruthy()
+  expect(screen.getByRole("button", { name: "コピー" })).toBeTruthy()
+  expect(screen.queryByRole("textbox")).toBeNull()
 })
 
 test("窓が多すぎるときの案内は、ほかの窓を閉じればここに開くと出す", () => {

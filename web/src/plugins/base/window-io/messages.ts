@@ -5,6 +5,11 @@ export const WINDOW_IO_MESSAGES = defineMessages({
   Copy: { en: "Copy", ja: "コピー" },
   Copied: { en: "Copied", ja: "コピーしました" },
   "Could not copy": { en: "Could not copy", ja: "コピーできませんでした" },
+  "This tab can no longer send": { en: "This tab can no longer send", ja: "このタブからは送れなくなりました" },
+  "Ask the AI to “{words}” to send again": {
+    en: "Ask the AI to “{words}” to send again",
+    ja: "AI に「{words}」と頼むと、また送れます",
+  },
   "This is done in your usual browser": {
     en: "This is done in your usual browser",
     ja: "この操作は、ふだんのブラウザで行います",

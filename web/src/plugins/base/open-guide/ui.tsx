@@ -3,7 +3,8 @@
 // コピーを押すと、ボタンの字を少しの間だけ、書けたか書けなかったかに替える。
 // ほかのマシンのブラウザ（HTTPS で開いた窓）には、matomezu open の案内の代わりに、matomezu を動かしているマシンの画面に出た画面コードを入れる所と［開く］を出す。
 // 受けたら窓を読み込み直し（画面 cookie で開く）、違う・切れていれば入れる所の下にそう出す
-// 同じカードで、ビジターの窓が多すぎるときの案内（ウィジェット too-many-windows。UI マッピング TOO_MANY_WINDOWS_LAYOUT で根に置く）も出す
+// 同じカードで、ビジターの窓が多すぎるときの案内（ウィジェット too-many-windows。UI マッピング TOO_MANY_WINDOWS_LAYOUT で根に置く）と、
+// 内蔵ブラウザの窓の案内（ウィジェット pane-guide。UI マッピング PANE_GUIDE_LAYOUT で根に置く）も出す
 import { type FormEvent, type ReactNode, useState } from "react"
 
 import { useMessages } from "../../../ui/i18n"
@@ -14,6 +15,7 @@ import { useRedeemCode } from "../host/hooks"
 import { kit } from "../kit"
 import { TextField } from "../text/TextField"
 import { useReloadWindow } from "../update/hooks"
+import { CopyButton } from "../window-io/CopyButton"
 import { useCopied, useMatomezuCommand, useWindowTitle } from "../window-io/hooks"
 import styles from "./OpenGuide.module.css"
 
@@ -29,6 +31,21 @@ function TooManyWindows() {
   return (
     <GuideCard title={t("Too many windows are open")}>
       <p className={styles.how}>{t("Close another window in this browser, and matomezu opens here")}</p>
+    </GuideCard>
+  )
+}
+
+// 内蔵ブラウザの窓を、AI が開いたと分からないときの案内（ウィジェット pane-guide）: AI に頼む言葉と［コピー］
+function PaneGuide() {
+  const t = useMessages(kit)
+  const words = t("open matomezu beside the chat")
+  return (
+    <GuideCard title={t("How to open matomezu beside the chat")}>
+      <p className={styles.how}>{t("Ask the AI like this")}</p>
+      <div className={styles.words}>
+        <span>{t("“{words}”", { words })}</span>
+        <CopyButton text={words} />
+      </div>
     </GuideCard>
   )
 }
@@ -120,6 +137,7 @@ function OpenCommand() {
 }
 
 export const OPEN_GUIDE = defineWidget({ id: kit.name("open-guide"), slots: ["root"], view: OpenGuide })
+export const PANE_GUIDE = defineWidget({ id: kit.name("pane-guide"), slots: ["root"], view: PaneGuide })
 export const TOO_MANY_WINDOWS = defineWidget({
   id: kit.name("too-many-windows"),
   slots: ["root"],

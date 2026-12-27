@@ -1656,6 +1656,7 @@ test("base の入口が出す名前は、どれもプラグイン API からも�
     // 内蔵ブラウザの窓では行えない操作の知らせ（その操作を持つのはビルトインだけ）
     "UsualBrowserOnly",
     "useInPane",
+    "useCanSend",
   ]
   expect([...names(plugin), ...names(pluginUi)].filter(n => !own.includes(n) && !shown.has(n))).toEqual([])
 })

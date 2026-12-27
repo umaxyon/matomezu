@@ -87,7 +87,7 @@ import {
   READ_NOTE_STATUS,
 } from "./note/ui"
 import { OFFLINE_MARK } from "./offline/ui"
-import { OPEN_GUIDE, TOO_MANY_WINDOWS } from "./open-guide/ui"
+import { OPEN_GUIDE, PANE_GUIDE, TOO_MANY_WINDOWS } from "./open-guide/ui"
 import { PAGE_FONT } from "./page-font/ui"
 import { PAGE_CONTEXT_MENU_ROWS, PAGE_LIST, PAGE_TABS } from "./page-tabs/ui"
 import { PAGE_DIALOG_VIEWS, PAGE_SETTINGS_ICONS } from "./pages/ui"
@@ -158,6 +158,7 @@ import { WAIT_NUDGE_ACTIONS } from "./wait-nudge/ui"
 import type { WideSearchModeProps } from "./wide-search/ui"
 import { FULL_TEXT_MODE, WIDE_SEARCH_TAB } from "./wide-search/ui"
 import { SCREENS_WIDGET, WINDOW, WINDOW_ICONS } from "./window/ui"
+import { PANE_LOST_BAND } from "./window-io/ui"
 import { WORKSPACE } from "./workspace/ui"
 import { ZOOM_ICONS } from "./zoom/ui"
 
@@ -439,6 +440,7 @@ export {
   CopyButton,
   safeFileName,
   UsualBrowserOnly,
+  useCanSend,
   useCopied,
   useCopyText,
   useDownloadText,
@@ -625,6 +627,7 @@ export const BASE_UI = definePluginUi(BASE, {
     TOUR_HOST,
     STALE_BUILD,
     OFFLINE_MARK,
+    PANE_LOST_BAND,
     UPDATE_CATEGORY,
     DATABASE_CATEGORY,
     TOOL_PICKER_WIDGET,
@@ -664,6 +667,7 @@ export const BASE_UI = definePluginUi(BASE, {
     RICH_BAR_MARKER,
     RICH_BAR_COLORS,
     OPEN_GUIDE,
+    PANE_GUIDE,
     TOO_MANY_WINDOWS,
     STARTUP_ERROR,
     DRAW_PAGE,
@@ -805,6 +809,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:tour-host": typeof TOUR_HOST
     "@matomezu/base:stale-build": typeof STALE_BUILD
     "@matomezu/base:offline-mark": typeof OFFLINE_MARK
+    "@matomezu/base:pane-lost-band": typeof PANE_LOST_BAND
     "@matomezu/base:settings-update": typeof UPDATE_CATEGORY
     "@matomezu/base:settings-backup": typeof DATABASE_CATEGORY
     "@matomezu/base:tool-picker": typeof TOOL_PICKER_WIDGET
@@ -840,6 +845,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:rich-bar-marker": typeof RICH_BAR_MARKER
     "@matomezu/base:rich-bar-colors": typeof RICH_BAR_COLORS
     "@matomezu/base:open-guide": typeof OPEN_GUIDE
+    "@matomezu/base:pane-guide": typeof PANE_GUIDE
     "@matomezu/base:too-many-windows": typeof TOO_MANY_WINDOWS
     "@matomezu/base:startup-error": typeof STARTUP_ERROR
     "@matomezu/base:draw-page": typeof DRAW_PAGE

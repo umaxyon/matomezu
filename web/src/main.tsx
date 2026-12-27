@@ -28,6 +28,7 @@ import {
   builtinsIn,
   DEFAULT_LAYOUT,
   drawPageLayout,
+  PANE_GUIDE_LAYOUT,
   SPLIT_LANGS,
   STARTUP_ERROR_LAYOUT,
   TOO_MANY_WINDOWS_LAYOUT,
@@ -51,7 +52,7 @@ const shot = drawShot()
 if (shot) await drawWith(root, shot)
 // 内蔵ブラウザの窓は、つなぐ前にタブの鍵を持つ。持てないタブ（AI が開いたと分からない）には、案内だけを出す
 const pane = await enterPane()
-if (pane === "no-key") await stopWith(root, UNKNOWN_BROWSER_LAYOUT)
+if (pane === "no-key") await stopWith(root, PANE_GUIDE_LAYOUT)
 else if (pane !== "usual") browserNet.pane = pane
 // 窓が多すぎる案内は、つながったら片付けてから画面を組む
 let waiting: Promise<Root> | undefined
@@ -59,9 +60,13 @@ const opened = await openClient(serverClient, () => {
   waiting = drawStopped(root, TOO_MANY_WINDOWS_LAYOUT)
 })
 ;(await waiting)?.unmount()
-// HTTPS で開いた窓（ほかのマシンのブラウザ）は、開き方の案内で画面コードを打てる
+// HTTPS で開いた窓（ほかのマシンのブラウザ）は、開き方の案内で画面コードを打てる。内蔵ブラウザの窓（常駐が起動し直して、画面 cookie も鍵も無効になった）には、横で開く案内を出す
 const { client, loaded } =
-  opened.state === "opened" ? opened : await stopWith(root, UNKNOWN_BROWSER_LAYOUT, browserCodeRedeemer())
+  opened.state === "opened"
+    ? opened
+    : await (pane === "usual"
+        ? stopWith(root, UNKNOWN_BROWSER_LAYOUT, browserCodeRedeemer())
+        : stopWith(root, PANE_GUIDE_LAYOUT))
 const lang = openedLang([...BUILTIN_UI, ...enabledOf(loaded)], loaded.settings, browserWindowIo().lang)
 const store = createMatomezu({
   plugins: await builtinsOrEnglish(lang, (text, e) => client.log(text, e)),
@@ -107,7 +112,15 @@ const store = createMatomezu({
     list: () => client.browsersInUse(),
     revoke: id => client.revokeBrowser(id),
   },
-  ...(browserNet.pane ? { paneHost: { openUsualBrowser: () => client.openUsualBrowser() } } : {}),
+  ...(browserNet.pane
+    ? {
+        paneHost: {
+          sending: browserNet.pane.sending,
+          watch: browserNet.pane.watch,
+          openUsualBrowser: () => client.openUsualBrowser(),
+        },
+      }
+    : {}),
   messageHost: { answer: (id, answer) => client.answerMessage(id, answer) },
   permissionHost: {
     call: id => client.permissionCall(id),
