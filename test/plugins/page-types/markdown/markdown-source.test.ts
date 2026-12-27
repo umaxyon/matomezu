@@ -1,6 +1,11 @@
-// ソースのペインで書いた原文の送り方（markdown の source-edit.ts）・スクロールの付いて行き方（scroll-sync.ts）・Tab キーで書く字（tab-key.ts）
+// ソースのペインで書いた原文の送り方（markdown の source-edit.ts）・スクロールの付いて行き方（scroll-sync.ts）・写しの行のまとまり（source-chunks.ts）・空白の印の分け方（source-look.ts）・Tab キーで書く字（tab-key.ts）
 import { expect, test } from "bun:test"
-import { blankRuns, followScroll, sourceLines } from "../../../../web/src/plugins/page-types/markdown/scroll-sync"
+import { followScroll } from "../../../../web/src/plugins/page-types/markdown/scroll-sync"
+import {
+  type SourceChunk,
+  sourceChunks,
+  sourceLinesOf,
+} from "../../../../web/src/plugins/page-types/markdown/source-chunks"
 import {
   caretMoved,
   followCaret,
@@ -10,6 +15,7 @@ import {
   WRITING_PAUSE_MS,
   wrote,
 } from "../../../../web/src/plugins/page-types/markdown/source-edit"
+import { blankRuns } from "../../../../web/src/plugins/page-types/markdown/source-look"
 import { tabKeyText } from "../../../../web/src/plugins/page-types/markdown/tab-key"
 
 test("変わった所を、原文の中でちょうど 1 か所になるまで前後に広げた find と replace にする", () => {
@@ -67,21 +73,58 @@ test("スクロール: 片方に無いブロック・いちばん下より先の
   expect(followScroll(marks(100, [1, 50], [2, 60]), marks(100, [1, 50], [2, 20]), 60)).toBe(60)
 })
 
-test("ソースの原文を行に分け、行の中をブロックの始まりで切る（行の番号は 1 から。原文の外の位置は使わない。最後の改行の後ろも 1 行）", () => {
-  expect(sourceLines("ab\n\ncd", [0, 4])).toEqual([
-    { n: 1, start: 0, pieces: [{ start: 0, text: "ab", block: true }] },
-    { n: 2, start: 3, pieces: [{ start: 3, text: "", block: false }] },
-    { n: 3, start: 4, pieces: [{ start: 4, text: "cd", block: true }] },
+const LINES = Array.from({ length: 460 }, (_, i) => `行 ${i}`)
+const whole = (chunks: readonly SourceChunk[]) => chunks.flatMap(c => c.lines).join("\n")
+
+test("ソースの写し: 変わった所のまとまりだけを作り、ほかは同じ物を使う。つなげるといつも元の原文", () => {
+  const was = sourceChunks(LINES.join("\n"), [])
+  expect(was.map(c => c.lines.length)).toEqual([100, 100, 100, 100, 60])
+  const edited = (at: number, drop: number, ...add: string[]) => {
+    const text = [...LINES.slice(0, at), ...add, ...LINES.slice(at + drop)].join("\n")
+    const now = sourceChunks(text, was)
+    expect(whole(now)).toBe(text)
+    expect(new Set(now.map(c => c.id)).size).toBe(now.length)
+    return was.map(c => now.includes(c))
+  }
+  expect(edited(250, 1, "直した行")).toEqual([true, true, false, true, true]) // 1 字
+  expect(edited(250, 1, "行 2", "50")).toEqual([true, true, false, true, true]) // 改行
+  expect(edited(0, 0, "先頭")).toEqual([false, true, true, true, true])
+  expect(edited(460, 0, "末尾")).toEqual([true, true, true, true, false])
+  expect(edited(195, 10)).toEqual([true, false, false, true, true]) // まとまりをまたぐ削除
+  expect(edited(250, 0, ...LINES)).toEqual([true, true, false, true, true]) // 貼り付け
+  expect(edited(0, 460, "")).toEqual([false, false, false, false, false])
+  expect(sourceChunks(LINES.join("\n"), was).every((c, i) => c === was[i])).toBe(true)
+})
+
+test("ソースの写し: 同じ行ばかりの原文から 1 行を消しても足しても、つなげると元の原文", () => {
+  const same = (n: number) => Array.from({ length: n }, () => "").join("\n")
+  const was = sourceChunks(same(300), [])
+  for (const n of [1, 199, 299, 301, 450]) expect(whole(sourceChunks(same(n), was))).toBe(same(n))
+})
+
+test("ソースの写し: 境目に 1 行ずつ足し続けても、短いまとまりが並ばない", () => {
+  let lines = LINES
+  let chunks = sourceChunks(lines.join("\n"), [])
+  for (let i = 0; i < 300; i++) {
+    lines = ["", ...lines]
+    chunks = sourceChunks(lines.join("\n"), chunks)
+  }
+  expect(whole(chunks)).toBe(lines.join("\n"))
+  expect(Math.min(...chunks.map(c => c.lines.length))).toBeGreaterThanOrEqual(50)
+})
+
+test("ソースの写し: 原文の位置から、まとまりと行と行の中の字数を引く（改行の所は行の末尾。空の行・いちばん後ろも引ける）", () => {
+  const lines = sourceLinesOf([
+    { id: 1, lines: ["ab", ""] },
+    { id: 2, lines: ["cd"] },
   ])
-  expect(sourceLines("\nab\n", [1, 9])).toEqual([
-    { n: 1, start: 0, pieces: [{ start: 0, text: "", block: true }] },
-    { n: 2, start: 1, pieces: [{ start: 1, text: "ab", block: true }] },
-    { n: 3, start: 4, pieces: [{ start: 4, text: "", block: false }] },
-  ])
-  // 行の途中で始まるブロックは、そこで切る
-  expect(sourceLines("a b", [2])[0]!.pieces).toEqual([
-    { start: 0, text: "a ", block: true },
-    { start: 2, text: "b", block: true },
+  expect(lines.count).toBe(3)
+  expect([0, 2, 3, 4, 6].map(at => lines.at(at))).toEqual([
+    { chunk: 0, line: 0, offset: 0 },
+    { chunk: 0, line: 0, offset: 2 },
+    { chunk: 0, line: 1, offset: 0 },
+    { chunk: 1, line: 0, offset: 0 },
+    { chunk: 1, line: 0, offset: 2 },
   ])
 })
 
