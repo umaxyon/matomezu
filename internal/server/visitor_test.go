@@ -83,7 +83,7 @@ func screenRoutes(t *testing.T) []routeOfScreen {
 func screenRoutesIn(src string) []routeOfScreen {
 	placeholder := regexp.MustCompile(`\{[a-z]+\}`)
 	var out []routeOfScreen
-	for _, m := range regexp.MustCompile(`mux\.Handle\("(GET|POST) (/api/[^"]+)", o\.(screen|screenByWindow|screenNotInPane|screenForVisitors|screenForDrawing|drawOnly)\(`).FindAllStringSubmatch(src, -1) {
+	for _, m := range regexp.MustCompile(`mux\.Handle\("(GET|POST) (/api/[^"]+)", o\.(screen|screenByWindow|screenNotInPane|screenForVisitors|screenForDrawing|drawOnly|paneOnly)\(`).FindAllStringSubmatch(src, -1) {
 		out = append(out, routeOfScreen{m[1] + " " + m[2], m[1], placeholder.ReplaceAllString(m[2], "x"), m[3]})
 	}
 	return out

@@ -34,6 +34,7 @@ type conn struct {
 // client は窓: つながりに、見ているもの・フォーカス・編集ロックなど、AI の view・show や窓の数に関わる物を足した物
 type client struct {
 	*conn
+	pane        bool                // 内蔵ブラウザの窓か（許可の問いに答えられない）
 	view        json.RawMessage     // 窓が知らせた、見ているもの（POST /api/view。まだ知らせが無ければ nil）
 	focused     int64               // 最後にフォーカスされた順（大きいほど新しい。つないだときも 1 つ進める）
 	viewSeq     int64               // 受けた見ているものの番号（窓が知らせるたびに増やす。古い番号の知らせは捨てる）
@@ -49,12 +50,17 @@ type client struct {
 }
 
 // Join は、画面 cookie の鍵のハッシュが owner のブラウザの窓をつなぎ、知らせの通り道を返す。最初の知らせは hello
-func (h *Hub) Join(owner string) *client {
+func (h *Hub) Join(owner string) *client { return h.join(owner, false) }
+
+// JoinPane は、内蔵ブラウザの窓をつなぐ。Join と同じ窓に数えるが、許可の問いに答えられる窓には数えない（noAnsweringWindow）
+func (h *Hub) JoinPane(owner string) *client { return h.join(owner, true) }
+
+func (h *Hub) join(owner string, pane bool) *client {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.next++
 	h.ticks++
-	c := &client{conn: &conn{id: fmt.Sprintf("c%d", h.next), ch: make(chan event, clientBuffer), owner: owner, holding: map[string]bool{}}, focused: h.ticks}
+	c := &client{conn: &conn{id: fmt.Sprintf("c%d", h.next), ch: make(chan event, clientBuffer), owner: owner, holding: map[string]bool{}}, focused: h.ticks, pane: pane}
 	again := len(h.clients) == 0 && h.refusedNoWindow
 	if again {
 		// 窓が無いので断った封筒を、送ったホストがすぐ送り直せるように、つながりを確かめ直す（相手は hello を受けて送り直す。held_message.go）
@@ -128,10 +134,14 @@ func (h *Hub) Leave(c *conn) {
 
 // drop は窓を外す: 知らせの通り道を閉じ、その窓が知らせた warning も消す（h.mu を持って呼ぶ）
 func (h *Hub) drop(c *conn) {
+	couldAnswer := h.answeringWindowHeld()
 	delete(h.conns, c.id)
 	delete(h.clients, c.id)
 	if len(h.clients) == 0 {
 		h.windowsGoneAt = time.Now()
+	}
+	if couldAnswer && !h.answeringWindowHeld() {
+		h.answeringGoneAt = time.Now()
 	}
 	// ビジターの窓が 1 つも無い間は変わりを見ていないので、渡した物の覚えを捨てる（あとで来た窓に、見せない所へ移った物の id を送らない）
 	if len(h.conns) == len(h.clients) {
@@ -154,6 +164,23 @@ func (h *Hub) noWindow(now time.Time) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return len(h.clients) == 0 && now.Sub(h.windowsGoneAt) >= windowGrace
+}
+
+// answeringWindowHeld は、許可の問いに答えられる窓（内蔵ブラウザの物でない窓）がつながっているか（h.mu を持って呼ぶ）
+func (h *Hub) answeringWindowHeld() bool {
+	for _, c := range h.clients {
+		if !c.pane {
+			return true
+		}
+	}
+	return false
+}
+
+// noAnsweringWindow は、許可の問いに答えられる窓が 1 つも無く、無くなってから windowGrace 過ぎたか（h.mu を持たずに呼ぶ）
+func (h *Hub) noAnsweringWindow(now time.Time) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return !h.answeringWindowHeld() && now.Sub(h.answeringGoneAt) >= windowGrace
 }
 
 // SetView は、窓が見ているものと、利用者が直している物 locks と、どこかのブックスクリーンに開いているステージエントリ opened と、窓の今の言語 lang（空なら覚えない）を覚える

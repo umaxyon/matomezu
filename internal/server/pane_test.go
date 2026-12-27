@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
@@ -137,7 +138,7 @@ func TestThePaneWritesOnlyByTheUsersInput(t *testing.T) {
 	if want := []string{"POST /api/ai-edit-tickets", "POST /api/asset-pages", "POST /api/log", "POST /api/page-users", "POST /api/screen-plugins/if-uninstalled", "POST /api/unreadable/if-off", "POST /api/view", "POST /api/warnings"}; !slices.Equal(byWindow, want) {
 		t.Errorf("routes a window uses by itself = %v; want %v", byWindow, want)
 	}
-	if want := []string{"POST /api/backup/restore", "POST /api/hosts/pair", "POST /api/permission-asks/answer", "POST /api/screen-plugins/install", "POST /api/update/run"}; !slices.Equal(notInPane, want) {
+	if want := []string{"GET /api/permission-asks/{id}", "GET /api/tool-denials/{id}", "POST /api/backup/restore", "POST /api/hosts/pair", "POST /api/permission-asks/answer", "POST /api/screen-plugins/install", "POST /api/update/run"}; !slices.Equal(notInPane, want) {
 		t.Errorf("routes closed to the pane = %v; want %v", notInPane, want)
 	}
 }
@@ -207,6 +208,26 @@ func TestOnlyADocumentOpenedWithAMarkTakesAGrant(t *testing.T) {
 	if code, _ := send(t, "POST", s.URL+"/"+aiwire.PanePath, `{"step":"start","session":"a","call":"c","opens":1}`, nil); code != 401 {
 		t.Errorf("a call without the token = %d", code)
 	}
+}
+
+// 内蔵ブラウザの窓だけが開いていても、許可の問いに答えられる窓があるとはみなさない（ほかの数え方では窓に数える）
+func TestAPaneIsNotAWindowThatAnswersPermissions(t *testing.T) {
+	t.Parallel()
+	h := emptyHub(t)
+	later := time.Now().Add(time.Hour)
+	pane := h.JoinPane("k")
+	if h.noWindow(later) || !h.noAnsweringWindow(later) {
+		t.Error("a pane window must count as a window, but not as one that answers permissions")
+	}
+	usual := h.Join("k")
+	if h.noAnsweringWindow(later) {
+		t.Error("a usual window answers permissions")
+	}
+	h.Leave(usual.conn)
+	if now := time.Now(); h.noAnsweringWindow(now) || !h.noAnsweringWindow(now.Add(windowGrace)) {
+		t.Error("the wait must last for the grace after the usual window left")
+	}
+	h.Leave(pane.conn)
 }
 
 // 重い操作を行えない窓と、鍵が無効になった窓から、ふだんのブラウザで開ける。コードは窓に返さない

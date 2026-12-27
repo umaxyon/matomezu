@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import type { ReactNode } from "react"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { PermissionAskDialog } from "../../../web/src/plugins/base/participant/PermissionAskDialog"
+import { ToolDeniedDialog } from "../../../web/src/plugins/base/participant/ToolDeniedDialog"
 import { BundledNewerLine, BundledPluginRows } from "../../../web/src/plugins/base/settings/BundledPluginRows"
 import { PairingDialog } from "../../../web/src/plugins/network/pair-requests/PairingDialog"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
@@ -23,7 +24,7 @@ const OPTIONS: Pick<StoreOptions, "hostsHost" | "permissionHost" | "updateHost" 
   hostsHost: { ask: async () => {} },
   permissionHost: {
     call: async () => ({ kind: "command", text: "bun install" }),
-    denied: async () => undefined,
+    denied: async () => ({ call: { kind: "command", text: "rm -rf x" }, why: "w" }),
     dismiss: async () => {},
     answer: async () => {},
   },
@@ -56,6 +57,7 @@ function show(pane: boolean, view: ReactNode, open: () => Promise<void> = async 
     ...(pane ? { paneHost: { sending: () => "ready", watch: () => () => {}, openUsualBrowser: open } } : {}),
   })
   store.setPermissionAsks([{ id: "a", participant: "p1", at: "2026-12-23T00:00:00Z" }])
+  store.setToolDenials([{ id: "d", participant: "p1", at: "2026-12-23T00:00:00Z" }])
   store.setUpdateStatus({
     state: "newer",
     version: "0.3.0",
@@ -107,19 +109,35 @@ test("まだ入れていない同梱プラグインのインストールも、�
   expect(button("インストール…").disabled).toBe(true)
 })
 
-test("許可の問いは、内蔵ブラウザの窓では中身だけを見せ、読む間が過ぎても断るも許すも押せない", async () => {
+test("許可の問いは、内蔵ブラウザの窓では中身を出さず、読む間が過ぎても断るも許すも押せない", async () => {
   show(
     true,
     <DialogViewScope>
       <PermissionAskDialog args={{ ask: "a" }} onClose={none} />
     </DialogViewScope>,
   )
-  await waitFor(() => screen.getByText("bun install"))
   await act(() => new Promise(done => setTimeout(done, 1500)))
+  expect(screen.queryByText("bun install")).toBeNull()
   expect(button("許す").disabled).toBe(true)
   expect(button("断る").disabled).toBe(true)
   expect(screen.queryByRole("textbox", { hidden: true })).toBeNull()
   expect(screen.getByText(NOTE)).toBeTruthy()
+})
+
+test("自動判定の断りは、内蔵ブラウザの窓では断られた物を出さず、ふだんのブラウザで見ると知らせる", async () => {
+  const dialog = (
+    <DialogViewScope>
+      <ToolDeniedDialog args={{ denial: "d" }} onClose={none} />
+    </DialogViewScope>
+  )
+  show(true, dialog)
+  await act(async () => {})
+  expect(screen.queryByText("rm -rf x")).toBeNull()
+  expect(screen.getByText(NOTE)).toBeTruthy()
+  cleanup()
+  show(false, dialog)
+  await waitFor(() => screen.getByText("rm -rf x"))
+  expect(screen.queryByText(NOTE)).toBeNull()
 })
 
 test("ペアリングは、内蔵ブラウザの窓では待ち受けアドレスを入れても頼めない", () => {

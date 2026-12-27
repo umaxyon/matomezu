@@ -547,7 +547,7 @@ func (o Options) screenByWindow(h http.HandlerFunc) http.Handler {
 	return screenRoute{sameOrigin(o.withCookie(o.withPaneKey(h, false), CookieRoleUser, CookieRolePane))}
 }
 
-// screenNotInPane は、内蔵ブラウザからは行えない「画面から」の入口を包む（AI のツールの許可や、matomezu とほかのホストを変える、重い操作）
+// screenNotInPane は、内蔵ブラウザからは行えない「画面から」の入口を包む（AI のツールの許可や、matomezu とほかのホストを変える、重い操作と、AI に見せない物を読む口）
 func (o Options) screenNotInPane(h http.HandlerFunc) http.Handler {
 	return screenRoute{sameOrigin(o.withCookie(h, CookieRoleUser))}
 }
