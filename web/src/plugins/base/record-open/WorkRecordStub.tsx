@@ -5,7 +5,7 @@ import { defineWidget } from "../../../ui/layout"
 import { useBook } from "../../../ui/view-hooks"
 import { BOOK_NAME_TAIL } from "../book-name/head"
 import { kit } from "../kit"
-import { TicketStubIcon } from "../utils/ticket-stub-icon"
+import { WorkRecordStubIcon } from "../utils/work-record-stub-icon"
 import { RecordOpenButton } from "./RecordOpenButton"
 import { useWorkRecordLink } from "./WorkRecordLink"
 import styles from "./WorkRecordStub.module.css"
@@ -20,7 +20,7 @@ function Stub({ book }: { book: string }) {
   if (link === undefined) return null
   return (
     <RecordOpenButton to={link.to} className={styles.stub} label={link.label} fallback={null}>
-      <TicketStubIcon />
+      <WorkRecordStubIcon />
     </RecordOpenButton>
   )
 }

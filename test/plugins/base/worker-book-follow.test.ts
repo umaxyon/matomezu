@@ -8,7 +8,7 @@ import { HOME_ID } from "../../../web/src/core/folders"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
 import { REMOVED } from "../../../web/src/core/records"
 import { BUILTIN } from "../../../web/src/plugins"
-import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
+import { WORKER_BOOKS } from "../../../web/src/plugins/base/library/backyards"
 import { FOLLOW_WORK_ENDED, FOLLOW_WORK_RENAMED, FOLLOW_WORKROOM_BOOK } from "../../../web/src/plugins/base/participant"
 import { WORKROOM } from "../../../web/src/plugins/base/participant/workroom"
 import { assemble, defineBuiltin } from "../../../web/src/store/plugin"
@@ -59,7 +59,7 @@ const JOB_PLUGIN = defineBuiltin({
 } as never)
 const catalog = assemble([...BUILTIN, JOB_PLUGIN], [], CENTER).catalog.core
 
-// tickets-history に、ワークルーム r1 のブック own と、作業 j1 のブック jb（どちらもページ 1 枚。そのページに伝言 1 つ）
+// worker-books に、ワークルーム r1 のブック own と、作業 j1 のブック jb（どちらもページ 1 枚。そのページに伝言 1 つ）
 function yardWorld(): World {
   const library = libraryWith([
     testBook("own", "own", [drawingPage("own-p")]),
@@ -74,7 +74,7 @@ function yardWorld(): World {
       [YARD]: {
         folderRole: "backyard",
         id: YARD,
-        backyard: TICKETS_HISTORY.id,
+        backyard: WORKER_BOOKS.id,
         lineup: [
           { kind: "book", id: "own", workKey: { subject: WORKROOM.id, id: "r1" } },
           { kind: "book", id: "jb", workKey: { subject: JOB, id: "j1" } },
@@ -110,11 +110,11 @@ const act = (action: string, on: string, args: unknown = {}) =>
     },
   ) as Extract<PerformedIn, { ok: true }>
 
-test("base はワーカーブックを片付け、名前を直す 3 つのフォローステップを持ち、どれも tickets-history だけに行う", () => {
+test("base はワーカーブックを片付け、名前を直す 3 つのフォローステップを持ち、どれも worker-books だけに行う", () => {
   expect([FOLLOW_WORKROOM_BOOK, FOLLOW_WORK_ENDED, FOLLOW_WORK_RENAMED].map(f => f.backyards)).toEqual([
-    [TICKETS_HISTORY.id],
-    [TICKETS_HISTORY.id],
-    [TICKETS_HISTORY.id],
+    [WORKER_BOOKS.id],
+    [WORKER_BOOKS.id],
+    [WORKER_BOOKS.id],
   ])
 })
 

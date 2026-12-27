@@ -1,4 +1,4 @@
-// ワーカーブック: ワークルームの作業の資料のブック（tickets-history の中の 1 冊）を引く workKey と名前（書ける者を決める認可ステップは worker-book-permission.ts）。
+// ワーカーブック: ワークルームの作業の資料のブック（worker-books の中の 1 冊）を引く workKey と名前（書ける者を決める認可ステップは worker-book-permission.ts）。
 // 作業中なら、取り組んでいる物（workroomWork が答えるレコード。チケットなど）の物。空きか、答える種類が無ければ、ワークルーム自身の物
 
 import type { CoreCatalog } from "../../../core/core-catalog"
@@ -7,7 +7,7 @@ import { type Folders, sameWorkKey, type WorkKey } from "../../../core/folders"
 import type { RecordReader } from "../../../core/record-source"
 import { parsedRecord } from "../../../core/record-source"
 import { NO_RECORD } from "../../../core/records"
-import { TICKETS_HISTORY } from "../library/backyards"
+import { WORKER_BOOKS } from "../library/backyards"
 import { workRecordNameOf, workRecordNameReadsOf, workroomWorkIn, workroomWorkReadsOf } from "./activity"
 import { WORKROOM } from "./workroom"
 
@@ -23,10 +23,10 @@ const ownsWorkerBook = (catalog: CoreCatalog, subject: string): boolean =>
     s => s.workroomWork && (s.workroomWorkSubjects as readonly string[] | undefined)?.includes(subject),
   )
 
-// ブック book がワーカーブック（tickets-history に直に在る）なら、その作業のレコードの workKey（ワーカーブックでなければ undefined）
+// ブック book がワーカーブック（worker-books に直に在る）なら、その作業のレコードの workKey（ワーカーブックでなければ undefined）
 export function workerBookWorkOf(folders: Folders, book: string): WorkKey | undefined {
   const entry = backyardEntryOf(folders, book)
-  return entry?.backyard === TICKETS_HISTORY.id ? entry.workKey : undefined
+  return entry?.backyard === WORKER_BOOKS.id ? entry.workKey : undefined
 }
 
 // ブック book がワーカーブックなら、それを今のワーカーブックにしているワークルーム（ワークルーム自身の物はそのワークルーム、作業の物はその作業に取り組んでいるワークルーム。
@@ -80,8 +80,8 @@ export interface FoundWorkerBook {
   pages: readonly string[]
 }
 
-// 書庫の表 folders で、workKey が key のワーカーブック（tickets-history の中の実のブック）
+// 書庫の表 folders で、workKey が key のワーカーブック（worker-books の中の実のブック）
 export function foundWorkerBookOf(folders: Folders, key: WorkKey): FoundWorkerBook | typeof NO_WORKER_BOOK {
-  const book = backyardBookOf({ folders }, TICKETS_HISTORY.id, key)
+  const book = backyardBookOf({ folders }, WORKER_BOOKS.id, key)
   return book === undefined ? NO_WORKER_BOOK : { book, pages: rowsWithin(folders, book).pages }
 }

@@ -1,4 +1,4 @@
-// ワーカーブックの片付けと名前: tickets-history のブックを、持ち主のレコード（workKey が指すワークルームや、作業のレコード）の変わりに応じて直すフォローステップ。
+// ワーカーブックの片付けと名前: worker-books のブックを、持ち主のレコード（workKey が指すワークルームや、作業のレコード）の変わりに応じて直すフォローステップ。
 // ワークルームが消えたら（ワークルームを消した・引き継がずに入り直した）そのワークルーム自身のブックを、作業のレコードが消えたらそのレコードのブックを完全に消す。
 // 作業が終わったら（作業のレコードが、閉じていない物から閉じた物に変わった。workClosed）、その作業のレコードのブックのページとブックそれ自身のアノテーションを消す（ブックは残る）。
 // ブックの名前は、ワークルームの名前か作業のレコードの短く呼ぶ名前（worker-book.ts の workerBookOf）の写しなので、それが変わったら同じ書き込みで直す。
@@ -16,7 +16,7 @@ import { problem } from "../../../core/errors"
 import type { RecordReader } from "../../../core/record-source"
 import { readerOf, sourceOf } from "../../../core/record-source"
 import { NO_RECORD, REMOVED } from "../../../core/records"
-import { TICKETS_HISTORY } from "../library/backyards"
+import { WORKER_BOOKS } from "../library/backyards"
 import { narrowed } from "../utils/record-readers"
 import { workRecordNameOf } from "./activity"
 import { WORKROOM } from "./workroom"
@@ -55,16 +55,16 @@ export const WORK_SUBJECTS_CHECK: CatalogCheckDef = catalog =>
 export const FOLLOW_WORKROOM_BOOK: FollowStepDef<typeof WORKROOM.id> = {
   watches: WORKROOM.id,
   writes: [],
-  backyards: [TICKETS_HISTORY.id],
+  backyards: [WORKER_BOOKS.id],
   follow: (change, ctx) => {
     if (change.after === REMOVED) return {}
     const key = { subject: WORKROOM.id, id: change.id }
     const backyard: BackyardFollow[] = []
     const book = withWorkroomPages({ id: ctx.newId(), title: change.after.name, lineup: [] }, ctx)
     if (!("declined" in book) && book.lineup.length > 0)
-      backyard.push({ backyard: TICKETS_HISTORY.id, key, does: "make", book })
+      backyard.push({ backyard: WORKER_BOOKS.id, key, does: "make", book })
     if (change.before !== "none" && change.before.name !== change.after.name)
-      backyard.push({ backyard: TICKETS_HISTORY.id, key, does: "retitle", title: change.after.name })
+      backyard.push({ backyard: WORKER_BOOKS.id, key, does: "retitle", title: change.after.name })
     return backyard.length > 0 ? { backyard } : {}
   },
 }
@@ -83,7 +83,7 @@ function renamedReads(change: FollowedChange, catalog: CoreCatalog): readonly An
 export const FOLLOW_WORK_RENAMED: FollowStepDef = {
   watches: { having: "workRecordsRenamedBy" },
   writes: [],
-  backyards: [TICKETS_HISTORY.id],
+  backyards: [WORKER_BOOKS.id],
   reads: (change, catalog) => renamedReads(change, catalog) as readonly RecordRead[],
   follow: (change, ctx) => ({ backyard: [...renamedBooks(change, ctx)] }),
   // インポートでプレフィクスなどを直したときも、同じに直す
@@ -100,7 +100,7 @@ function renamedBooks(change: FollowedChange, ctx: ImportFollowContext): readonl
     for (const id of Object.keys(rows ?? {})) {
       const name = workRecordNameOf(ctx.catalog, read, { subject, id })
       if (name && name.label !== "")
-        out.push({ backyard: TICKETS_HISTORY.id, key: { subject, id }, does: "retitle", title: name.label })
+        out.push({ backyard: WORKER_BOOKS.id, key: { subject, id }, does: "retitle", title: name.label })
     }
   }
   return out
@@ -141,7 +141,7 @@ export function workEnded(
 export const FOLLOW_WORK_ENDED: FollowStepDef = {
   watches: { having: "workClosed" },
   writes: [],
-  backyards: [TICKETS_HISTORY.id],
+  backyards: [WORKER_BOOKS.id],
   reads: (change, catalog) =>
     change.after === REMOVED
       ? []
@@ -157,7 +157,7 @@ export const FOLLOW_WORK_ENDED: FollowStepDef = {
       ? {
           backyard: [
             {
-              backyard: TICKETS_HISTORY.id,
+              backyard: WORKER_BOOKS.id,
               key: { subject: change.subject, id: change.id },
               does: "clear-annotations",
             },

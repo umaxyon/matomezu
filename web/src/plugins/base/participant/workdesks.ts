@@ -1,4 +1,4 @@
-// 作業机: 書庫の画面が、ワークルームのフォルダの下に映す、今参加者がいるワークルームごとの行。その下にワーカーブック（workerBookOf が引く、tickets-history の中の実のブック）を映し、
+// 作業机: 書庫の画面が、ワークルームのフォルダの下に映す、今参加者がいるワークルームごとの行。その下にワーカーブック（workerBookOf が引く、worker-books の中の実のブック）を映し、
 // 作業中なら、その下にワークルーム自身のブック（在れば）も、管理者のワークルームなら、その下に管理者のブック（在れば）も映す。
 // データには書かない（書庫の画面が、ワークルームと参加者のレコードと書庫の表から出す）
 import type { MessageKey } from "../../../core/catalog"
@@ -70,7 +70,7 @@ export function workdesksOf(catalog: CoreCatalog, read: RecordReader, folders: F
   })
 }
 
-// ワークルーム room 自身のワーカーブック（tickets-history の中の、workKey がそのワークルームのブック）の中の消える物: タイプが名乗ってブックにいつも置くページ
+// ワークルーム room 自身のワーカーブック（worker-books の中の、workKey がそのワークルームのブック）の中の消える物: タイプが名乗ってブックにいつも置くページ
 // （workroomPages）に結び付くレコード（対象の定義の boundEntry。ノートの行など）の、そのタイプが名乗った名前（workroomPageLines。無ければレコードの種類の名前）
 // ごとの数 lines（名前を名乗ったタイプのページが在れば、0 でも出す。名前の初めて出た順）と、ほかのページの数 pages（ブックが無ければ、どちらも無い）。ワークルームを消す・引き継がずに入り直すと、このブックは完全に消える
 export interface OwnBookContents {

@@ -26,7 +26,7 @@
 | 認可ステップ（`PermissionDef`） | アクションを、ブックのある所・書庫のフォルダに入れる事・レコードに対して行うのを止める物（ロックなど） | `core/def/permission.ts` |
 | アノテーション（`AnnotationDef`） | ほかの物に結び付き、ブックのデータとは別に残る物の種類（伝言など） | `core/def/annotation.ts` |
 | システムフォルダ（`SystemFolderDef`） | 定義が機能台帳に在る間、書庫ホームの直下にいつも在るフォルダの種類（base のドキュメントなど）。名前の文言を持つ | `core/def/system-folder.ts` |
-| バックヤード（`BackyardDef`） | 書庫の一番上の、書庫の画面にも AI の一覧にも出ないフォルダの種類（base の tickets-history など） | `core/def/backyard.ts` |
+| バックヤード（`BackyardDef`） | 書庫の一番上の、書庫の画面にも AI の一覧にも出ないフォルダの種類（base の worker-books など） | `core/def/backyard.ts` |
 | 郵便（`MailDef`） | 送り手が利用者に宛てて送る物の種類（手紙など） | `core/def/mail.ts` |
 | 列挙（`EnumDef`） | プラグインが宣言する値の組。値が持つデータの形（Zod）を持つ | `core/def/enum.ts` |
 | 列挙の値（`EnumValueDef`） | 宣言した列挙に足す値 1 つ。データだけを持つ | `core/def/enum.ts` |

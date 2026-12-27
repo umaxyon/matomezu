@@ -67,14 +67,14 @@ test("用語提案の画面と、チケットの画面では、そのプロジ�
   expect(onScreen(x, G("term-proposals"), { project: "none" })).toBe(false)
 })
 
-test("チケットのワーカーブック（tickets-history）では、チケットのプロジェクトの用語集が On の間だけ使える", () => {
+test("チケットのワーカーブック（worker-books）では、チケットのプロジェクトの用語集が On の間だけ使える", () => {
   const x = world()
   const added = x.act(USER, "@matomezu/taskboard:ticket-add", { project: x.project, name: "t", lane: "作業中" })
   const ticket = (added.result as { ticket: string }).ticket
-  // チケットのワーカーブック wb を tickets-history に置いた状態
+  // チケットのワーカーブック wb を worker-books に置いた状態
   const withWorkerBook = (): World => {
     const w = x.now()
-    const yard = backyardIdOf("@matomezu/base:tickets-history")
+    const yard = backyardIdOf("@matomezu/base:worker-books")
     const wb = libraryWith([testBook("wb", "wb", [drawingPage("wb-p")])])
     const lineup = (w.folders[yard] as { lineup: readonly unknown[] }).lineup
     return {

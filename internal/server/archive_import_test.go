@@ -247,7 +247,7 @@ func TestALargeArchiveComesBackTheSame(t *testing.T) {
 			ArchiveRecord{Subject: history.Subject, ID: "history-" + id, DefVersion: history.DefVersion, Body: with(history.Body, map[string]any{"id": "history-" + id, "ticket": fmt.Sprintf("ticket-%d", max(i-2, 0))})},
 		)
 		bookID, page := "book-"+id, "page-"+id
-		a.body.Books = append(a.body.Books, engine.ArchiveBook{Backyard: "@matomezu/base:tickets-history", WorkKey: engine.WorkKey{Subject: ticket.Subject, ID: id}, Book: bookID})
+		a.body.Books = append(a.body.Books, engine.ArchiveBook{Backyard: "@matomezu/base:worker-books", WorkKey: engine.WorkKey{Subject: ticket.Subject, ID: id}, Book: bookID})
 		a.body.Folders = append(a.body.Folders, ArchiveRow{ID: bookID, Body: with(book.Body, map[string]any{"id": bookID, "title": bookID, "lineup": []map[string]string{{"kind": "page", "id": page}}})})
 		a.body.Pages = append(a.body.Pages, ArchiveRow{ID: page, Body: with(a.body.Pages[1].Body, map[string]any{"id": page, "title": long})})
 	}

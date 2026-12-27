@@ -145,7 +145,7 @@ describe("同じ名前", () => {
 })
 
 describe("バックヤード", () => {
-  const TICKETS = "@matomezu/base:tickets-history"
+  const TICKETS = "@matomezu/base:worker-books"
   const YARD = backyardIdOf(TICKETS)
   // 書庫ホーム > a（b1・c（b2））・d、バックヤード（b3）
   const b3 = testBook("b3", "三", [drawingPage("p3")])
@@ -191,7 +191,7 @@ describe("バックヤード", () => {
 })
 
 test("バックヤードの直下のブックは、名前が重なってよい（番号を付けない）", () => {
-  const TICKETS = "@matomezu/base:tickets-history"
+  const TICKETS = "@matomezu/base:worker-books"
   const YARD = backyardIdOf(TICKETS)
   const t = worldTablesOf([b1, testBook("b4", "一", [drawingPage("p4")])], [home, a, c, d])
   const yard: Folder = {
