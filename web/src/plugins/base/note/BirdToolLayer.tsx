@@ -38,9 +38,10 @@ import { BIRD_TOLD_LANDMARK, TELL_STAND_LANDMARK } from "../usage-tour/page-tour
 import { GhostArea } from "../utils/GhostArea"
 import { elementOf } from "../utils/iframes"
 import type { ScreenBox } from "../utils/screen-box"
-import { BIRD_TOOL, isNewNote, NOTE_STAND, TELL_AI, tellArgOf } from "."
 import styles from "./BirdToolLayer.module.css"
 import { quoteOf, textInBox } from "./box-text"
+import { isNewNote, NOTE_STAND } from "./note-stand"
+import { BIRD_TOOL, TELL_AI, tellArgOf } from "./tell"
 
 export function BirdToolLayer() {
   return (
