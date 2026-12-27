@@ -1,4 +1,4 @@
-// ワーカーブックの認可ステップ（base の worker-book）: tickets-history のブックを書けるのは、そのブックがワーカーブックのワークルームの AI と利用者だけ。
+// ワーカーブックの認可ステップ（base の worker-book）: worker-books のブックを書けるのは、そのブックがワーカーブックのワークルームの AI と利用者だけ。
 // 新しく作るワーカーブックは、名前がその workKey のワーカーブックの名前でなければ止める。
 // ステップは宣言した種類のレコードだけを読む口と、ブックのバックヤードの印と workKey を受ける（core が行う文脈の状態から渡す）
 import { describe, expect, test } from "bun:test"
@@ -9,7 +9,7 @@ import { type BackyardEntry, HOME_ID } from "../../../web/src/core/folders"
 import { performIn } from "../../../web/src/core/perform-world"
 import { readerOf, sourceOf } from "../../../web/src/core/record-source"
 import type { Records } from "../../../web/src/core/records"
-import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
+import { WORKER_BOOKS } from "../../../web/src/plugins/base/library/backyards"
 import { WORK_SUBJECTS_CHECK } from "../../../web/src/plugins/base/participant"
 import { workerBookOf, workroomOfWorkerBook } from "../../../web/src/plugins/base/participant/worker-book"
 import { WORKER_BOOK } from "../../../web/src/plugins/base/participant/worker-book-permission"
@@ -47,7 +47,7 @@ describe("認可ステップを直に問う", () => {
   const input = { catalog, read, readAfter: read }
   const action = CORE_CATALOG.actions.get("@matomezu/base:page-add") as ActionDef
   const book = testBook("b1", "T1", [drawingPage("p1")])
-  const entry = (subject: string, id: string, backyard: string = TICKETS_HISTORY.id): BackyardEntry => ({
+  const entry = (subject: string, id: string, backyard: string = WORKER_BOOKS.id): BackyardEntry => ({
     backyard,
     workKey: { subject, id },
   })
@@ -171,7 +171,7 @@ describe("アノテーションは止めない", () => {
     const other: Actor = { kind: "ai", workroom: { id: "other" } }
     const read = readerOf(CORE_CATALOG, sourceOf({} as Records), [])
     const input = { catalog: CORE_CATALOG, read, readAfter: read }
-    const backyardEntry: BackyardEntry = { backyard: TICKETS_HISTORY.id, workKey: { subject: "t", id: "t1" } }
+    const backyardEntry: BackyardEntry = { backyard: WORKER_BOOKS.id, workKey: { subject: "t", id: "t1" } }
     expect(WORKER_BOOK.denies({ kind: "folder", action, folder: book, actor: other, backyardEntry }, input)).toBe(false)
     expect(
       WORKER_BOOK.keeps?.(
@@ -278,7 +278,7 @@ describe("ワーカーブックを持てる作業のレコードの種類", () =
       [YARD]: {
         folderRole: "backyard",
         id: YARD,
-        backyard: TICKETS_HISTORY.id,
+        backyard: WORKER_BOOKS.id,
         lineup: [
           { kind: "book", id: "b1", workKey: roomKey("r1") },
           { kind: "book", id: "b2", workKey: { subject: "t", id: "k1" } },

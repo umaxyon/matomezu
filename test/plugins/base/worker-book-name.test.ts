@@ -8,7 +8,7 @@ import { HOME_ID } from "../../../web/src/core/folders"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
 import { withCounters, withRecords } from "../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
-import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
+import { WORKER_BOOKS } from "../../../web/src/plugins/base/library/backyards"
 import { WORKROOM } from "../../../web/src/plugins/base/participant/workroom"
 import { YARD } from "../../backyard"
 import { drawingPage, testBook } from "../../lineup"
@@ -59,7 +59,7 @@ function setup() {
       [YARD]: {
         folderRole: "backyard",
         id: YARD,
-        backyard: TICKETS_HISTORY.id,
+        backyard: WORKER_BOOKS.id,
         lineup: [
           { kind: "book", id: "b1", workKey: { subject: A("ticket"), id: t1 } },
           { kind: "book", id: "b2", workKey: { subject: A("ticket"), id: t2 } },

@@ -52,7 +52,7 @@ test("一番上のフォルダの id: 決まった id の全部と、中の物�
 })
 
 test("バックヤードの行: id は印から決まり、並びのエントリは workKey を持ち、workKey は重ならない", () => {
-  const mark = "@matomezu/base:tickets-history"
+  const mark = "@matomezu/base:worker-books"
   const row = (lineup: object[], id = backyardIdOf(mark)) => ({ folderRole: "backyard", id, backyard: mark, lineup })
   const ref = (id: string, key: string) => ({ kind: "book", id, workKey: { subject: "s", id: key } })
   expect(homeOrFolderHolds(row([ref("b1", "k1"), ref("b2", "k2")]))).toBe(true)

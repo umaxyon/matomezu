@@ -1,4 +1,4 @@
-// 書庫の検索の作業履歴: tickets-history の中の、作業のレコードの名前を引けるワーカーブック（ワークルーム自身の物は名前を引けないので出ない）から、
+// 書庫の検索の作業履歴: worker-books の中の、作業のレコードの名前を引けるワーカーブック（ワークルーム自身の物は名前を引けないので出ない）から、
 // 作業のレコードの名前（短く呼ぶ名前か名前）に言葉を含むブックと、名前に言葉を含む中のバインダ・ページを探す
 
 import type { CoreCatalog } from "../../../core/core-catalog"
@@ -6,7 +6,7 @@ import { type Naming, titleOf } from "../../../core/entry-titles"
 import type { Library } from "../../../core/folders"
 import type { RecordReader } from "../../../core/record-source"
 import { type WorkRecordName, workRecordNameOf } from "../participant/activity"
-import { TICKETS_HISTORY } from "./backyards"
+import { WORKER_BOOKS } from "./backyards"
 import { type LibraryRow, NO_TITLE, NO_TYPE, rowsIn } from "./library-rows"
 import { backyardBooksOf } from "./moves"
 import { NOTHING_SHOWN } from "./shown-rows"
@@ -32,7 +32,7 @@ export function workHistoryFoundOf(
 ): readonly WorkHistoryRow[] {
   if (word === "") return NOTHING
   const has = (text: string) => text.toLocaleLowerCase().includes(word)
-  const books = backyardBooksOf(library, TICKETS_HISTORY.id).flatMap(b => {
+  const books = backyardBooksOf(library, WORKER_BOOKS.id).flatMap(b => {
     const work = workRecordNameOf(catalog, read, b.workKey)
     return work ? [{ book: b.id, work }] : []
   })

@@ -56,7 +56,7 @@ const WORKFLOW = "@matomezu/workflow:workflow"
 // 試験を始めた世界。tried を渡すと、元のプロジェクトのワークフローを changes のとおりに直し、その文の試験を始める
 function trialWorld(tried?: { changes?: readonly object[]; conditions?: Condition[] }) {
   const library = libraryWith([])
-  const yards = ["@matomezu/taskboard:project-info", B("admin-book"), B("tickets-history")].map(b => [
+  const yards = ["@matomezu/taskboard:project-info", B("admin-book"), B("worker-books")].map(b => [
     backyardIdOf(b),
     { folderRole: "backyard" as const, id: backyardIdOf(b), backyard: b, lineup: [] },
   ])

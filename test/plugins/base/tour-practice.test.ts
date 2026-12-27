@@ -26,7 +26,7 @@ function started() {
   }
   const rows = (records: object) => {
     const w = worldRows(SAMPLE_BOOKS)
-    const yard = `${BASE}tickets-history`
+    const yard = `${BASE}worker-books`
     const folders = [...w.folders, { folderRole: "backyard", id: backyardIdOf(yard), backyard: yard, lineup: [] }]
     return { pages: (w.pages as PageRow[]).map(pageMetaRowOf), folders, settings: {}, records, counters: {} } as never
   }

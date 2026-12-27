@@ -1,5 +1,5 @@
 // バックヤードのブックを、作業のキーで読む・変える。変えるのは、バックヤード backyard の、workKey のブック（無ければ名前を付けて同じ書き込みで作る）を変えた書庫。
-// ワーカーブック（tickets-history）と、ほかのビルトインプラグインのバックヤードのブックが使う。空のブックは作らない
+// ワーカーブック（worker-books）と、ほかのビルトインプラグインのバックヤードのブックが使う。空のブックは作らない
 
 import { pagesOf } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"

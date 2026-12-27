@@ -4,7 +4,7 @@ import type { Library } from "../../../web/src/core/folders"
 import { idInText } from "../../../web/src/core/id-in-text"
 import type { Book } from "../../../web/src/core/schema/book"
 import { withBackyardBook } from "../../../web/src/plugins/base/library/backyard-book"
-import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
+import { WORKER_BOOKS } from "../../../web/src/plugins/base/library/backyards"
 import { roomKey, YARD, yardWorld } from "../../backyard"
 import { drawingPage } from "../../lineup"
 
@@ -17,9 +17,9 @@ const library = (): Library => {
 }
 
 test("在るブックを変え、無ければ作ってバックヤードに置く", () => {
-  const found = withBackyardBook(library(), TICKETS_HISTORY.id, roomKey("r1"), "r1", ctx("x"), addPage)
+  const found = withBackyardBook(library(), WORKER_BOOKS.id, roomKey("r1"), "r1", ctx("x"), addPage)
   expect("declined" in found ? found : [found.book, found.result]).toEqual(["b1", "added"])
-  const made = withBackyardBook(library(), TICKETS_HISTORY.id, roomKey("r2"), "r2", ctx("b2"), addPage)
+  const made = withBackyardBook(library(), WORKER_BOOKS.id, roomKey("r2"), "r2", ctx("b2"), addPage)
   expect("declined" in made ? made : [made.book, made.next.folders[YARD]?.lineup.map(r => r.id)]).toEqual([
     "b2",
     ["b1", "b2"],
@@ -27,7 +27,7 @@ test("在るブックを変え、無ければ作ってバックヤードに置�
 })
 
 test("変えられない訳を 1 つ言う", () => {
-  const yard = TICKETS_HISTORY.id
+  const yard = WORKER_BOOKS.id
   const { p1: _, ...pagesWithoutP1 } = library().pages
   const unread = { ...library(), pages: pagesWithoutP1 }
   expect(withBackyardBook(unread, yard, roomKey("r1"), "r1", ctx("x"), addPage)).toEqual({
