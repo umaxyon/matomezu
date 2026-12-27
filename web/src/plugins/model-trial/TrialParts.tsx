@@ -66,7 +66,7 @@ export function ChosenAi({
 }
 
 // 一番下の段: 見出しと説明、右に［閉じる］（onClose があれば）と、もう 1 つのボタン
-export function Footer({
+function Footer({
   title,
   text,
   onClose,
@@ -87,6 +87,18 @@ export function Footer({
       {onClose && <ActionButton onClick={onClose}>{t("Close")}</ActionButton>}
       {children}
     </div>
+  )
+}
+
+// 参加している AI が居ないときの、一番下の段
+export function NobodyFooter({ onClose }: { onClose: () => void }) {
+  const t = useMessages(kit)
+  return (
+    <Footer
+      title={t("No AI is in a workroom")}
+      text={t("Have an AI join a workroom, then come back here.")}
+      onClose={onClose}
+    />
   )
 }
 

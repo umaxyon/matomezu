@@ -1,6 +1,6 @@
 // ワークフローの試験: ワークフローの画面の見出しの行のボタン［この文を試す］と、そのダイアログ。
 // ダイアログは、上に試す AI、真ん中に試す場面と合格の条件、その下にこのプロジェクトのこれまでの結果、一番下に開始の確認を並べる
-import { useEffect, useId, useRef, useState } from "react"
+import { useId, useState } from "react"
 import {
   type DialogProps,
   useActions,
@@ -19,16 +19,16 @@ import {
   TextAround,
   TextField,
   useWindowOnlyWrites,
-  useWorkroomRows,
 } from "../base/ui"
 import { useTriedIn } from "./hooks"
 import { kit } from "./kit"
 import { MarkSign, SceneProgressSign } from "./MarkSign"
 import { WORKFLOW_RESULT } from "./results"
-import { ChosenAi, Footer, RunningFooter, StartFooter, UnscoredTrials } from "./TrialParts"
+import { ChosenAi, NobodyFooter, RunningFooter, StartFooter, UnscoredTrials } from "./TrialParts"
 import venueStyles from "./TrialVenue.module.css"
-import { PROJECT, TRIAL } from "./trial"
-import { candidatesOf, chosenOf, NOBODY, resultWithRunOf } from "./venue"
+import { PROJECT } from "./trial"
+import { useChosenAi } from "./useChosenAi"
+import { NOBODY, resultWithRunOf } from "./venue"
 import { NONE_OPEN, WorkflowResults } from "./WorkflowResults"
 import styles from "./WorkflowTrial.module.css"
 import { CONDITION_WORDS, SCENE_WORDS } from "./words"
@@ -69,11 +69,8 @@ export function WorkflowTrialButton({
 
 export function WorkflowTrialDialog({ args: { project }, onClose }: DialogProps<WorkflowTrialArgs>) {
   const t = useMessages(kit)
-  const candidates = candidatesOf(useWorkroomRows())
-  const trials = useRecords(TRIAL.id, { where: [] })
   const results = useRecords(WORKFLOW_RESULT.id, { where: [{ key: "project", eq: project }] })
   const tried = useTriedIn(project)
-  const [picked, setPicked] = useState<string>()
   const [open, setOpen] = useState<string | typeof NONE_OPEN>(NONE_OPEN)
   // 触るまでは、このプロジェクトで最後に試したときの条件。書きかけは置き場にも預ける（窓を読み直しても戻る）
   const last = lastConditionsOf(results)
@@ -82,25 +79,14 @@ export function WorkflowTrialDialog({ args: { project }, onClose }: DialogProps<
     { on: { record: { kind: PROJECT, id: project } }, form: "conditions" },
     draftText(last),
   )
-  const chosen = chosenOf(candidates, trials, picked)
-  const trial = chosen === NOBODY ? undefined : trials.find(x => x.participant === chosen.participant)
+  // 点が付いて終わったら、その結果の行を開く
+  const { candidates, chosen, trial, pick } = useChosenAi(ended => {
+    const result = resultWithRunOf(results, ended, isResultOfWorkflowTrial)
+    if (result) setOpen(result.id)
+  })
   // 選んでいる AI が、ほかのプロジェクトの文を試していることもある
   const here = trial?.workflow?.project === project ? trial.workflow : undefined
   const conditions = here?.conditions ?? draftOf(draft) ?? last
-  // 見ている間に試験が終わったら、その結果の行を開く
-  const seen = useRef(trial)
-  useEffect(() => {
-    if (trial) {
-      seen.current = trial
-      setPicked(trial.participant)
-      return
-    }
-    const ended = seen.current
-    if (ended === undefined || trials.some(x => x.id === ended.id)) return
-    seen.current = undefined
-    const result = resultWithRunOf(results, ended, isResultOfWorkflowTrial)
-    if (result) setOpen(result.id)
-  }, [trial, trials, results])
   const blank = conditions.some(c => c.kind !== "within" && c.words.trim() === "")
   const missing = blank
     ? t("Write the words of each condition, or remove it.")
@@ -111,7 +97,7 @@ export function WorkflowTrialDialog({ args: { project }, onClose }: DialogProps<
   return (
     <Dialog title={t("Workflow trial")} width={720} onClose={onClose}>
       {chosen !== NOBODY && (
-        <ChosenAi chosen={chosen} candidates={candidates} fixed={trial !== undefined} onPick={setPicked} />
+        <ChosenAi chosen={chosen} candidates={candidates} fixed={trial !== undefined} onPick={pick} />
       )}
       <p className={venueStyles.about}>
         {t(
@@ -160,11 +146,7 @@ export function WorkflowTrialDialog({ args: { project }, onClose }: DialogProps<
       )}
       <UnscoredTrials project={project} />
       {chosen === NOBODY ? (
-        <Footer
-          title={t("No AI is in a workroom")}
-          text={t("Have an AI join a workroom, then come back here.")}
-          onClose={onClose}
-        />
+        <NobodyFooter onClose={onClose} />
       ) : trial ? (
         <RunningFooter key={trial.id} trial={trial} onClose={onClose} />
       ) : (
