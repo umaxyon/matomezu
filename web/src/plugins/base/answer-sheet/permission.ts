@@ -22,7 +22,7 @@ import { ANSWER_SHEET, consultStage, NO_CONSULT } from "./sheet"
 
 declare module "../../../core/catalog" {
   interface ActionExtras {
-    writesDelivery?: true // 納品の承認（delivery）を付けたアンサーシートを開けるアクション（ビルトインプラグインだけが書ける）
+    writesDelivery?: true // 納品の確認（delivery）を付けたアンサーシートを開けるアクション（ビルトインプラグインだけが書ける）
   }
 }
 

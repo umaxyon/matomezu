@@ -1,11 +1,14 @@
 // base 以外のプラグインが書けるアンサーシートとクエスチョン郵便（認可ステップ sheet-opened-by-asker）: 行った AI のワークルームの、答えのまだ無い新しいシートを足すだけで、
 // 郵便は同じ書き込みで足したそのシートを指すクエスチョン郵便だけ。郵便の種類の持ち主の確かめ（mail-kind-owner）は、そのクエスチョン郵便を通し、送り手と届く順だけを確かめる
 import { expect, test } from "bun:test"
+import { BUILTIN } from "../../../web/src/plugins"
 import { SHEET_OPENED_BY_ASKER } from "../../../web/src/plugins/base/answer-sheet/permission"
 import { QUESTION_MAIL } from "../../../web/src/plugins/base/answer-sheet/question-mail"
 import { ANSWER_SHEET } from "../../../web/src/plugins/base/answer-sheet/sheet"
 import { MAIL_KIND_OWNER } from "../../../web/src/plugins/base/mail/owner"
 import { MAIL } from "../../../web/src/plugins/base/mail/subject"
+import { assemble, type Plugin } from "../../../web/src/store/plugin"
+import { BUILTIN_PARTS } from "../../support"
 
 const ASK = "@ex/ask:ask"
 const AI = { kind: "ai", workroom: { id: "r1" } }
@@ -87,11 +90,19 @@ test("base 以外のプラグインは、ほかのワークルームのシート
   expect(keeps(ANSWER_SHEET.id, "none", sheet(), { actor: { kind: "user" } })).toBe(false)
 })
 
-test("納品の承認付きのシートを開けるのは、writesDelivery を名乗るアクションだけ", () => {
+test("納品の確認付きのシートを開けるのは、writesDelivery を名乗るアクションだけ", () => {
   const added = sheet({ delivery: { page: "p1", choice: "c1" } })
   expect(keeps(ANSWER_SHEET.id, "none", added)).toBe(false)
   expect(keeps(ANSWER_SHEET.id, "none", added, { action: "@matomezu/tour:tour-offer" })).toBe(false)
   expect(keeps(ANSWER_SHEET.id, "none", added, { writesDelivery: true })).toBe(true)
+})
+
+test("納品の確認付きのシートを開ける名乗り（writesDelivery）は、ビルトインプラグインだけが書ける（追加プラグインが書けば E470）", () => {
+  const action = BUILTIN_PARTS.actions.find(a => a.writesDelivery)
+  if (!action) throw new Error("no action writes delivery")
+  const { aiJoinedHint: _, ...rest } = action
+  const plugin = { id: "@ex/keep", actions: [{ ...rest, id: "@ex/keep:ask" }] } as unknown as Plugin
+  expect(() => assemble(BUILTIN, [plugin])).toThrow("E470")
 })
 
 test("base 以外のプラグインは、答えている途中のシートの在るクエスチョンに、もう 1 つシートを開けない", () => {

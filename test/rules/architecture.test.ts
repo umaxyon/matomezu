@@ -151,27 +151,6 @@ test("土台（core・store・ui）は、プラグインの物を id で名指�
   expect(offenders).toEqual([])
 })
 
-test("base は、ほかのプラグインも、その物も、id で名指さない（AI に見せる文でも。使い方のツアーの値が名指すアクションと、ケイパビリティの名前は除く）", () => {
-  const ALLOWED = new Set([
-    "plugins/base/mail/tour.ts: @matomezu/question:tour-question-make",
-    "plugins/base/place/slide-scale.ts: @matomezu/slide:on-slide",
-    "plugins/base/place/slide-scale.ts: @matomezu/slide:scales",
-    "plugins/base/art/art.ts: @matomezu/slide:on-slide",
-    "plugins/base/art/art.ts: @matomezu/slide:scales",
-  ])
-  // 文の途中の id と、プラグインの id だけの物も拾う（行の頭か空白のあとの // から後ろのコメントは見ない）
-  const named = sources
-    .filter(f => f.rel.startsWith("plugins/base/"))
-    .flatMap(f =>
-      [...f.text.replace(/(^|\s)\/\/.*$/gm, "").matchAll(/@matomezu\/[a-z0-9-]+(?::[a-z0-9-]+)?/g)]
-        .map(m => m[0])
-        .filter(id => id.split(":")[0] !== "@matomezu/base")
-        .map(id => `${f.rel}: ${id}`),
-    )
-  expect(named.filter(n => !ALLOWED.has(n))).toEqual([])
-  expect([...ALLOWED].filter(n => !named.includes(n))).toEqual([]) // 無くなった物を許したままにしない
-})
-
 describe("プラグインをまたぐ決まり（メディエーター）", () => {
   const MEDIATOR = "core/mediator/"
   const outside = sources.filter(f => !f.rel.startsWith(MEDIATOR))

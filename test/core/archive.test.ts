@@ -120,14 +120,6 @@ test("archive は、ビルトインプラグインだけが書ける（追加プ
   expect(() => assemble(BUILTIN, [extra])).toThrow("E343")
 })
 
-test("納品の承認付きのシートを開ける名乗り（writesDelivery）は、ビルトインプラグインだけが書ける（追加プラグインが書けば E470）", () => {
-  const action = BUILTIN_PARTS.actions.find(a => a.writesDelivery)
-  if (!action) throw new Error("no action writes delivery")
-  const { aiJoinedHint: _, ...rest } = action
-  const plugin = { id: "@ex/keep", actions: [{ ...rest, id: "@ex/keep:ask" }] } as unknown as Plugin
-  expect(() => assemble(BUILTIN, [plugin])).toThrow("E470")
-})
-
 test("運搬ファイルの口（carryFilesOf・carryFiles）は、ビルトインプラグインだけが書ける（追加プラグインが書けば E468）", () => {
   const subject = BUILTIN_PARTS.subjects.find(s => s.carryFilesOf !== undefined)
   const action = BUILTIN_PARTS.actions.find(a => a.carryFiles !== undefined)
