@@ -14,7 +14,7 @@ import { CrownIcon } from "../participant/AdminCrown"
 import { BirdFaceView } from "../participant/BirdFaceView"
 import { SCRAP_TRAY } from "../scrap/scrap"
 import { BookIcon, BookOpenIcon } from "../utils/book-icons"
-import { DocumentsFolderIcon, FolderIcon, FolderOpenIcon, WorkroomsFolderIcon } from "../utils/folder-icons"
+import { FolderIcon, FolderOpenIcon } from "../utils/folder-icons"
 import { icon, LineIcon } from "../utils/icon"
 import { MENU_ICONS } from "../utils/menu-icons"
 import { LIBRARY_REDO, LIBRARY_UNDO } from "./commands"
@@ -57,7 +57,14 @@ const ICONS = { folder: <FolderIcon />, book: <BookIcon />, binder: BINDER, page
 export const iconOf = (kind: EntryKind) => ICONS[kind]
 
 export const LIBRARY_SYSTEM_FOLDER_ICONS = {
-  [DOCUMENTS.id]: <DocumentsFolderIcon />,
+  [DOCUMENTS.id]: (
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none">
+      <path d="M3 4h12l3 3v12H3z" fill="#657B98" />
+      <path d="M7 2h10l4 4v16H7z" fill="#B6C7DA" />
+      <path d="M17 2v4h4" fill="#E8EFF7" />
+      <path d="M10 10h8m-8 4h6m-6 4h5" stroke="#405675" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  ),
   [EXAMPLES_FOLDER.id]: (
     <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none">
       <path d="M3 3h16v18H3z" fill="#925D43" />
@@ -72,7 +79,13 @@ export const LIBRARY_SYSTEM_FOLDER_ICONS = {
       <path d="M2 13h6l2 3h4l2-3h6v8H2z" fill="#AD613F" />
     </svg>
   ),
-  [WORKROOMS.id]: <WorkroomsFolderIcon />,
+  [WORKROOMS.id]: (
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none">
+      <rect x="5" y="2" width="14" height="10" rx="1.6" fill="#775AA7" />
+      <path d="M8 5h8v4H8Z" fill="#DFD2F3" />
+      <path d="M11 11h2v4h-2zM2 14h20v3H2zM4 17h2.5v5H4zm13.5 0H20v5h-2.5z" fill="#775AA7" />
+    </svg>
+  ),
 }
 
 // 作業机はそのワークルームの鳥の顔、システムフォルダ・ページ・バインダはプラグインが名乗った絵（映す行は、子の行があれば本、タイプがあればそのページの絵）。

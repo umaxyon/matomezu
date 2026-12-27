@@ -2,12 +2,13 @@
 // 試験会場は写しに撮って人に見せるので、ホストの名前は並びのダイアログを開いたときだけ出す。
 // 許すときは、プラグインメッセージの許可もまだなら、同じ 1 回の確かめで一緒に入れる
 import { useState } from "react"
-import { type BulkStep, NO_ON, NO_RECORD } from "../../plugin-api"
+import { NO_RECORD } from "../../plugin-api"
 import { type DialogProps, useActions, useAllowedOn, useMessages, useRecord, useRecords } from "../../plugin-api/ui"
 import { ActionButton, Dialog, EmojiText, Problem, usePairedHosts } from "../base/ui"
 import { kit } from "./kit"
 import { ALLOW, ARRIVED, PAIRED_HOST } from "./request"
 import { ALLOW_SET } from "./request-actions"
+import { allowSteps } from "./steps"
 import styles from "./TrialVenue.module.css"
 import { TRIAL } from "./trial"
 import { TRIAL_ALLOW_DIALOG, TRIAL_ALLOWS_DIALOG, TRIAL_VENUE_DIALOG, type TrialAllowArgs } from "./venue-dialog"
@@ -99,20 +100,7 @@ export function TrialAllowDialog({ args: { pairedHost } }: DialogProps<TrialAllo
   if (host === NO_RECORD) return null
   const accepted = host.receiverPayloads === "accepted"
   const allow = () => {
-    const steps: BulkStep[] = [
-      ...(accepted
-        ? []
-        : [
-            {
-              action: "@matomezu/network:paired-host-receiver-payloads-set",
-              args: { receiverPayloads: "accepted" },
-              on: { record: pairedHost },
-              fill: [],
-            } satisfies BulkStep,
-          ]),
-      { action: ALLOW_SET.id, args: { pairedHost, allowed: true }, on: NO_ON, fill: [] },
-    ]
-    if (runBulk(steps).ok) back()
+    if (runBulk(allowSteps(pairedHost, accepted)).ok) back()
     else setFailed(true)
   }
   const alias = aliases.find(a => a.hostId === host.hostId)?.alias ?? host.name

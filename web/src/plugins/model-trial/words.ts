@@ -3,6 +3,7 @@ import type { MessageKey } from "../../plugin-api"
 import type { ProgressMark, TrialMark, TrialVerdict } from "./grade"
 import type { TrialItem } from "./items"
 import { kit } from "./kit"
+import type { LaunchStop } from "./launch"
 import { NOT_READY, type NotReady } from "./request"
 import type { Interruption } from "./trial"
 import type { Condition, SceneMark, TriedScene } from "./workflow-part"
@@ -62,6 +63,15 @@ export const NOT_STARTED_WORDS: Readonly<Record<NotStartedKind, MessageKey>> = {
   refused: kit.message("That host refused the trial. Check that it allows trials, and the version of its matomezu."),
   unreachable: kit.message("That host could not be reached, or did not answer"),
 }
+
+// 頼みの試験を始める前に、この窓が分かる始められない訳
+export const STOP_WORDS: Readonly<Record<LaunchStop, MessageKey>> = {
+  "project-gone": kit.message("The project is gone"),
+  "nothing-to-try": kit.message("Every step to try is off. Add a condition, or turn a step on."),
+  "not-paired": kit.message("{host} is not paired with this host"),
+  "no-venue": kit.message("The matomezu of {host} has no trial venue"),
+}
+
 export function notStartedKind(why: string): NotStartedKind {
   if (why === "no-window" || why === "refused") return why
   if (why === "not-accepted") return "not-allowed"

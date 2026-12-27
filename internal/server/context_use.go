@@ -8,7 +8,7 @@ package server
 // host が添えてあれば、先に、同じ AI のプログラムのプロセス id の参加者にそのセッション id を結び直す（model.go と同じ）。
 //
 //	POST /api/ai/context-use  {"sessionId", "host", "contextUse": {"used", "aiScale"} か "unknown"（無ければ量は知らせていない）, "event", "tool"}  {} を返す。
-//	event は、ツールを使い終えた（"tool-used"）・ターンが終わった（"turn-ended"）・利用者にツールの許可を求めた（"permission-asked"）フックの知らせ（停滞を決めるのに使う。stall.go）。
+//	event は、ツールを使い終えた（"tool-used"）・ターンが終わった（"turn-ended"）・利用者にツールの許可を求めた（"permission-asked"）フックの知らせ（停滞を決めるのに使う。stall.go・permission_ask.go）。
 //	"tool-used" なら結ばれた参加者を呼ばれたとして数え（ツールを使う AI は動いている）、"permission-asked" なら許可を求めている印をツールごとに立て、
 //	"tool-used" はそのツールの印を、"turn-ended" は全部を下ろす。tool は、ツールを使い終えた・許可を求めたフックの、ツールの鍵（同じツールなら同じ）
 //	"tool-used" と "turn-ended" には、分かれば、モデルの effort（high など。空は effort の無いモデル）を添える（添えなければ変えない）。

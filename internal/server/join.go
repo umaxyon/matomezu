@@ -106,7 +106,7 @@ type participantLive struct {
 	PendingUpdate string            `json:"pendingUpdate,omitempty"`
 	Stalled       bool              `json:"stalled,omitempty"`      // 停滞している（stall.go）
 	WaitingWakes  int               `json:"waitingWakes,omitempty"` // 未配達のメッセージ（AI 未達）の数（waiting_wakes.go。0 は省く）
-	// AskingPermission は、AI のプログラムがツールの使用の許可を利用者に求めていて、利用者がまだ答えていない（stall.go の askingTools）
+	// AskingPermission は、AI のプログラムがツールの使用の許可を利用者に求めていて、利用者がまだ答えていない（permission_ask.go の askingPermissionLocked）
 	AskingPermission bool `json:"askingPermission,omitempty"`
 	// WorkingUnreached は、起こす知らせの通り道が切れたまま、ターンの途中か（stall.go の workingUnreachedLocked）
 	WorkingUnreached bool `json:"workingUnreached,omitempty"`
@@ -529,29 +529,6 @@ func (o Options) aiJoin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, done)
-}
-
-// showRefusal は、参加者 id の AI が show を頼んだときの断りの理由と文（参加が確定してワークルームに入っている AI なら、どちらも空）。
-// プラグインが断る（ワークフローの守りなど）なら、理由 mail-instead と、そのプラグインの文
-func (h *Hub) showRefusal(id string) (reason, detail string, err error) {
-	if reason, detail := h.workroomRefusal(id,
-		"only an AI whose request to join was accepted shows books on the user's screen (call join first)"); reason != "" {
-		return reason, detail, nil
-	}
-	h.mu.Lock()
-	room := h.actorOfParticipantHeld(id).Workroom
-	h.mu.Unlock()
-	text, plugin, err := h.engine.WorkroomShowRefusal(room, hubSource{h})
-	if err != nil || text == "" {
-		return "", "", err
-	}
-	return "mail-instead", pluginHostLine(plugin, text), nil
-}
-
-// assetRefusal は、参加者 id の AI が画像を置こうとしたときの断りの理由と文（参加が確定してワークルームに入っている AI なら、どちらも空）
-func (h *Hub) assetRefusal(id string) (reason, detail string) {
-	return h.workroomRefusal(id,
-		"only an AI whose request to join was accepted puts images in matomezu (call join first)")
 }
 
 // workroomRefusal は、参加者 id の AI がワークルームに入っていなければ、その断りの理由 not-joined と文 notJoined

@@ -7,22 +7,9 @@ package main
 import (
 	"bytes"
 	"os"
-	"path/filepath"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
-
-// devPort は、利用者がポートを選んでいない開発の保管庫（.dev-home）の常駐が待つポート
-const devPort = 5300
-
-// devServerFlags は、開発の常駐を使うとき（リポジトリの根 root）の常駐の立て方: 開発の画面を配る web/dist（あれば）
-func devServerFlags(root string) serverFlags {
-	var f serverFlags
-	if info, err := os.Stat(filepath.Join(root, "web", "dist")); err == nil && info.IsDir() {
-		f.Web = filepath.Join(root, "web", "dist")
-	}
-	return f
-}
 
 // selfExecutable は、この matomezu の実行ファイル（渡すコマンドに書く）
 func selfExecutable() string {

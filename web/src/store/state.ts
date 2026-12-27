@@ -12,7 +12,7 @@ import type { History, HistoryStep, RowChange } from "../core/history"
 import type { Lang, Params } from "../core/i18n/i18n"
 import { type Books, splitTrash } from "../core/library"
 import type { Written } from "../core/patch"
-import type { RecordAnnotations } from "../core/record-annotation"
+import type { RecordAnnotationTable } from "../core/record-annotation"
 import type { Counters, Records } from "../core/records"
 import type { Book } from "../core/schema/book"
 import type { LiveWake, Settings } from "../core/settings"
@@ -45,7 +45,7 @@ export interface MatomezuState {
   window: WindowState // 窓の、開いているスクリーンとカレントにした順・スクリーンアレンジメント（core/window.ts）
   settings: Settings
   annotations: Annotations // ページの id → そのページのアノテーション（core/annotation.ts。1 つも無いページは持たない）
-  recordAnnotations: RecordAnnotations // レコードのアノテーション（core/record-annotation.ts。種類の id → id → 並び。1 つも無いレコードは持たない）
+  recordAnnotations: RecordAnnotationTable // レコードのアノテーション（core/record-annotation.ts。種類の id → id → 並び。1 つも無いレコードは持たない）
   bookAnnotations: Annotations // ブックとブックの外のバインダのアノテーション（core/book-annotation.ts。id → 並び。1 つも無い物は持たない）
   records: Records // 対象の定義が足した種類ごとのレコード（core/records.ts。種類の id → id → レコード）
   counters: Counters // 番号を振る種類ごとの、区切りごとの次の番号（core/records.ts）

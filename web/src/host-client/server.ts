@@ -22,7 +22,7 @@ import { namesPageMetaRow, type PageRow, pageMetaRowOf } from "../core/folders"
 import type { Lang } from "../core/i18n/i18n"
 import type { UnreadableNotice } from "../core/library-settle"
 import {
-  type RecordAnnotations,
+  type RecordAnnotationTable,
   recordAnnotationsList,
   restoreRecordAnnotationsChanges,
   withRecordAnnotations,
@@ -127,7 +127,7 @@ export function serverClient(net: Net = browserNet): HostClient {
   let unreadableBooks: readonly Warning[] | undefined // 常駐が読めないと決めたブック（読んだか知らされた物。行と組で store に渡す）
   let startMigrated: UnreadableNotice["migrated"] // 常駐が起動したときに版を移し替えたページの数（この窓が最初に読んだときだけ来る）
   let annotations: Record<string, unknown> = {} // ページの id → アノテーションの並び
-  let recordAnnotations: RecordAnnotations = {} // 種類の id → レコードの id → アノテーションの並び
+  let recordAnnotations: RecordAnnotationTable = {} // 種類の id → レコードの id → アノテーションの並び
   let bookAnnotations: Record<string, unknown> = {} // ブック・ブックの外のバインダの id → アノテーションの並び
   let records: unknown = {} // 対象の定義が足した種類のレコード（種類の id → id → レコード）
   let counters: unknown = {} // 番号を振る種類の、区切りごとの次の番号
