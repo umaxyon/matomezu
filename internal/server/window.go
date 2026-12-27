@@ -34,7 +34,7 @@ type conn struct {
 // client は窓: つながりに、見ているもの・フォーカス・編集ロックなど、AI の view・show や窓の数に関わる物を足した物
 type client struct {
 	*conn
-	from        windowFrom          // どこから開いた窓か
+	pane        bool                // 内蔵ブラウザの窓か（許可の問いに答えられない）
 	view        json.RawMessage     // 窓が知らせた、見ているもの（POST /api/view。まだ知らせが無ければ nil）
 	focused     int64               // 最後にフォーカスされた順（大きいほど新しい。つないだときも 1 つ進める）
 	viewSeq     int64               // 受けた見ているものの番号（窓が知らせるたびに増やす。古い番号の知らせは捨てる）
@@ -49,24 +49,18 @@ type client struct {
 	bookNoteLocks   map[string][]string // 利用者がその窓で直しているブックのアノテーション（ブックかブックの外のバインダの id → アノテーションの id の並び。editlock.go）
 }
 
-// windowFrom は、窓をどこから開いたか
-type windowFrom struct {
-	pane bool // 内蔵ブラウザの窓か（許可の問いに答えられない）
-	lan  bool // LAN の画面の入口から開いた窓か（ほかのマシンの窓）
-}
-
 // Join は、画面 cookie の鍵のハッシュが owner のブラウザの窓をつなぎ、知らせの通り道を返す。最初の知らせは hello
-func (h *Hub) Join(owner string) *client { return h.join(owner, windowFrom{}) }
+func (h *Hub) Join(owner string) *client { return h.join(owner, false) }
 
 // JoinPane は、内蔵ブラウザの窓をつなぐ。Join と同じ窓に数えるが、許可の問いに答えられる窓には数えない（noAnsweringWindow）
-func (h *Hub) JoinPane(owner string) *client { return h.join(owner, windowFrom{pane: true}) }
+func (h *Hub) JoinPane(owner string) *client { return h.join(owner, true) }
 
-func (h *Hub) join(owner string, from windowFrom) *client {
+func (h *Hub) join(owner string, pane bool) *client {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.next++
 	h.ticks++
-	c := &client{conn: &conn{id: fmt.Sprintf("c%d", h.next), ch: make(chan event, clientBuffer), owner: owner, holding: map[string]bool{}}, focused: h.ticks, from: from}
+	c := &client{conn: &conn{id: fmt.Sprintf("c%d", h.next), ch: make(chan event, clientBuffer), owner: owner, holding: map[string]bool{}}, focused: h.ticks, pane: pane}
 	again := len(h.clients) == 0 && h.refusedNoWindow
 	if again {
 		// 窓が無いので断った封筒を、送ったホストがすぐ送り直せるように、つながりを確かめ直す（相手は hello を受けて送り直す。held_message.go）
@@ -175,23 +169,18 @@ func (h *Hub) noWindow(now time.Time) bool {
 // answeringWindowHeld は、許可の問いに答えられる窓（内蔵ブラウザの物でない窓）がつながっているか（h.mu を持って呼ぶ）
 func (h *Hub) answeringWindowHeld() bool {
 	for _, c := range h.clients {
-		if !c.from.pane {
+		if !c.pane {
 			return true
 		}
 	}
 	return false
 }
 
-// usualWindow は、このマシンの、内蔵ブラウザの物でない窓がつながっているか（h.mu を持たずに呼ぶ）
+// usualWindow は、このマシンの通常のブラウザの窓がつながっているか（ほかのマシンの窓はビジターで、窓に数えない。h.mu を持たずに呼ぶ）
 func (h *Hub) usualWindow() bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	for _, c := range h.clients {
-		if !c.from.pane && !c.from.lan {
-			return true
-		}
-	}
-	return false
+	return h.answeringWindowHeld()
 }
 
 // noAnsweringWindow は、許可の問いに答えられる窓が 1 つも無く、無くなってから windowGrace 過ぎたか（h.mu を持たずに呼ぶ）

@@ -265,6 +265,9 @@ func (o Options) aiContextUse(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if req.Event == aiwire.EventToolUsed && o.Panes.Pressed(req.SessionID) {
+		req.Event = "" // 利用者が押したボタンの動かしたツールで、AI が動いたとは見ない
+	}
 	if err := o.Hub.HeardHookEvent(req.SessionID, p, req.Event, hookTool{req.Tool, req.Subagent, req.LastTools}, now); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

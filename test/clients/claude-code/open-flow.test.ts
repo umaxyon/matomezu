@@ -28,6 +28,9 @@ function app(tabs: unknown, choice: Choice | null = { running: true, url: URL },
       calls.push(`choose ${start}`)
       return choice
     },
+    done: async tools => {
+      calls.push(`done ${tools}`)
+    },
     tool: async ({ tool, ...args }) => {
       const name = tool.split("__").at(-1)!
       calls.push([name, ...Object.values(args)].join(" "))
@@ -64,10 +67,10 @@ test("ほかのページと、読めない一覧は、開いているタブと�
 test("開いていなければ新しいタブで開き、開いていれば読み直さずに前に出す", async () => {
   const fresh = app(listed(tab("x", "https://example.com", true)))
   expect(await openBeside(fresh.ports)).toEqual({ kind: "closed" })
-  expect(fresh.calls).toEqual(["choose true", "tabs_context", `preview_start ${URL}`, "show_pane preview"])
+  expect(fresh.calls).toEqual(["choose true", "tabs_context", `preview_start ${URL}`, "show_pane preview", "done 2"])
   const open = app(listed(tab("m", "http://127.0.0.1:5300")))
   expect(await openBeside(open.ports)).toEqual({ kind: "fronted", tab: "m" })
-  expect(open.calls).toEqual(["choose true", "tabs_context", "tabs_select m", "show_pane preview"])
+  expect(open.calls).toEqual(["choose true", "tabs_context", "tabs_select m", "show_pane preview", "done 2"])
 })
 
 test("開き直すのは、前に出したタブがまだ matomezu のときだけ。違えば、新しいタブで開く", async () => {
@@ -90,8 +93,19 @@ test("AI がブラウザを使っている間は、ブラウザに触れない",
 
 test("matomezu に届かない・ツールを断られたら、開けなかったと答える", async () => {
   expect(await openBeside(app(listed(), null).ports)).toEqual({ kind: "failed" })
-  for (const broken of ["tabs_context", "preview_start", "show_pane"])
-    expect(await openBeside(app(listed(), undefined, broken).ports)).toEqual({ kind: "failed" })
+  for (const [broken, done] of [
+    ["tabs_context", "done 1"],
+    ["preview_start", "done 2"],
+  ] as const) {
+    const { ports, calls } = app(listed(), undefined, broken)
+    expect(await openBeside(ports)).toEqual({ kind: "failed" })
+    expect(calls.at(-1)).toBe(done)
+  }
+})
+
+test("パネルを切り替えられなくても、開けたタブの行を出す", async () => {
+  const { ports } = app(listed(tab("m", "http://127.0.0.1:5300")), undefined, "show_pane")
+  expect(await openBeside(ports)).toEqual({ kind: "fronted", tab: "m" })
 })
 
 test("open-choice の 1 行を読み、形が違えば捨てる", () => {

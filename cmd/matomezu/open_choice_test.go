@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/mcp"
 )
 
@@ -32,12 +33,12 @@ func TestTheOpenChoiceLine(t *testing.T) {
 			url = ""
 		}
 		var out bytes.Buffer
-		if err := writeOpenChoice(&out, "s", url, c.api); err != nil || out.String() != c.want+"\n" {
+		if err := writeOpenChoice(&out, aiwire.OpenChoiceAsk{SessionID: "s"}, url, c.api); err != nil || out.String() != c.want+"\n" {
 			t.Errorf("%s: %q %v", c.name, out.String(), err)
 		}
 	}
 	var out bytes.Buffer
-	if err := writeOpenChoice(&out, "s", paneScreen, answers("", errors.New("no answer"))); err == nil || out.Len() != 0 {
+	if err := writeOpenChoice(&out, aiwire.OpenChoiceAsk{SessionID: "s"}, paneScreen, answers("", errors.New("no answer"))); err == nil || out.Len() != 0 {
 		t.Errorf("an unreadable answer = %q %v", out.String(), err)
 	}
 }

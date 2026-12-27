@@ -1,13 +1,19 @@
 // Claude Desktop の文を入力する所の下に、matomezu を開く小さな鳥を出す。押すと、文を入力する所の上に、横（内蔵ブラウザ）で開くか、通常のブラウザで開くかの行が出る。
 // 出すか・字・今の様子は matomezu が決める（matomezu claude-code open-choice）。ここは出して、押した事を行うだけ（流れは open-flow.ts）。
-// 会話の始まりとターンの終わりに訊き直すので、利用者が設定を変えると、次のターンの終わりに変わる。知らない古い matomezu なら、何も出さない
+// 会話の始まりとターンの終わりに訊き直すので、利用者が設定を変えると、次のターンの終わりに変わる。常駐が立っていない間は、最後の答えのとおりに出す（一度も答えていなければ出す。押すと常駐を立てる）。
+// 知らない古い matomezu なら、何も出さない
 import { atom, type Hook, type Register, read, update } from "claude-code"
 import { BIRD } from "./bird"
 import { type Choice, openBeside, type Ports, type Row, readChoice, reopenBeside, WORDS } from "./open-flow"
 
-const OPEN_CHOICE = ["matomezu", "claude-code", "open-choice", "--session"]
-const OPEN_START = ["matomezu", "claude-code", "open-choice", "--start", "--session"]
-const OPEN_USUAL = ["matomezu", "claude-code", "open-choice", "--usual", "--session"]
+const OPEN_CHOICE = ["matomezu", "claude-code", "open-choice"]
+const OPEN_START = ["matomezu", "claude-code", "open-choice", "--start"]
+const OPEN_DONE = ["matomezu", "claude-code", "open-choice", "--done"]
+const OPEN_USUAL = ["matomezu", "claude-code", "open-choice", "--usual"]
+
+// LAST は、matomezu が最後に答えた、鳥を出すかと字を、会話をまたいで覚える所の鍵
+const LAST = "openChoice"
+type Last = Pick<Choice, "show" | "words">
 
 const shown = atom({ plugin: "matomezu", key: "openShown" } as const, false)
 const row = atom({ plugin: "matomezu", key: "openRow" } as const, { kind: "closed" })
@@ -100,25 +106,40 @@ export function drawOpenChoice(on: Parameters<Register>[0]) {
   })
 }
 
-// ask は、今の様子を matomezu に訊き、鳥を出すかと字を覚える（読めなければ、前に覚えた物のまま null）
-async function ask($: Engine, argv: readonly string[]): Promise<Choice | null> {
+// ask は、今の様子を matomezu に訊き、鳥を出すかと字を覚える（読めなければ、前に覚えた物のまま null）。more は、会話の id の後ろに足す引数
+async function ask($: Engine, argv: readonly string[], ...more: string[]): Promise<Choice | null> {
   try {
     const session = await $.session.id()
-    const ran = await $.process.run([...argv, session], { env: await $.process.hookEnv() })
+    const ran = await $.process.run([...argv, `--session=${session}`, ...more], { env: await $.process.hookEnv() })
     const choice = ran.exitCode === 0 ? readChoice(ran.stdout.trim()) : null
     if (choice === null) return null
-    await update($, shown, () => choice.show !== false)
-    if (choice.words) await update($, words, was => ({ ...was, ...choice.words }))
-    return choice
+    const last = await lastAnswer($)
+    const now: Last = choice.running ? { show: choice.show, words: choice.words } : last
+    await update($, shown, () => now.show !== false)
+    if (now.words) await update($, words, was => ({ ...was, ...now.words }))
+    if (JSON.stringify(now) !== JSON.stringify(last)) await $.store.set(LAST, now).catch(() => undefined)
+    return { ...choice, show: now.show }
   } catch {
     // matomezu が無い
     return null
   }
 }
 
+// lastAnswer は、matomezu が最後に答えた、鳥を出すかと字（無い・読めなければ空）
+async function lastAnswer($: Engine): Promise<Last> {
+  try {
+    return ((await $.store.get(LAST)) ?? {}) as Last
+  } catch {
+    return {}
+  }
+}
+
 function portsOf($: Engine): Ports {
   return {
     choose: start => ask($, start ? OPEN_START : OPEN_CHOICE),
+    done: async tools => {
+      await ask($, OPEN_DONE, `--tools=${tools}`)
+    },
     tool: async call => {
       const said = await $.tool.call(call as Parameters<Engine["tool"]["call"]>[0])
       if (said.deny !== undefined || said.isError) throw new Error(`${call.tool} did not work`)

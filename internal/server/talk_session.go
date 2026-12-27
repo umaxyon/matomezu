@@ -355,9 +355,6 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 	}
 	p := aiProgram{req.Host, req.HostSpace}
 	o.Hub.NoteLaterSession(req.SessionID, p)
-	if len(req.Candidates) == 0 {
-		o.Panes.Talk(req.SessionID)
-	}
 	lent := false
 	if len(req.Candidates) == 0 {
 		o.Hub.ClearRefreshReady(req.SessionID)

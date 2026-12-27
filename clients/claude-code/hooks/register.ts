@@ -32,12 +32,14 @@ const RUN_HEARD = /^(?!(WebFetch|WebSearch)$)/
 export const register: Register = on => {
   const wakes = new Wakes()
   const answers = new Answers()
+  let onTerminal = false
   drawOpenChoice(on)
   on("session.start", async ($, e, next) => {
     const started = await next(e)
+    // 対話の会話（端末）はプラグインの monitor が起こす。matomezu を開くボタンも出さない
+    onTerminal = e.isInteractive
+    if (onTerminal) return started
     void learnOpenChoice($)
-    // 対話の会話はプラグインの monitor が起こす
-    if (e.isInteractive) return started
     const env = await $.process.hookEnv()
     const ports: Ports = {
       submit: text => $.prompt.submit({ text, asUser: true }),
@@ -95,7 +97,7 @@ export const register: Register = on => {
     answers.forget()
     const aborted = e.reason === "aborted"
     if (!aborted) wakes.returnDropped()
-    void learnOpenChoice($)
+    if (!onTerminal) void learnOpenChoice($)
     void (async () => {
       await reloadIfDue($)
       if (!aborted) await refreshIfDue($)

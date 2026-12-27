@@ -18,6 +18,8 @@ export type Row = MatomezuOpenRow
 export type Ports = {
   // choose は、常駐の様子を訊く。start なら、立っていない常駐を立てる（読めなければ null）
   choose: (start: boolean) => Promise<Choice | null>
+  // done は、横で開く仕事を終えた事と、使った内蔵ブラウザのツールの数を matomezu に知らせる（AI が使った物と数えないように）
+  done: (tools: number) => Promise<void>
   // tool は、デスクトップアプリのツールを使う。断られた・失敗したなら投げる
   tool: (call: { tool: string; [arg: string]: string }) => Promise<unknown>
 }
@@ -90,38 +92,43 @@ function placeOf(url: string): string | null {
 
 // openBeside は、横で開く。開いているタブがあれば、読み直さずに前に出す（書きかけを失わない）
 export async function openBeside(ports: Ports): Promise<Row> {
-  return beside(ports, async url => {
-    const tab = openedTab(await ports.tool({ tool: TABS }), url)
+  return beside(ports, async (url, tool) => {
+    const tab = openedTab(await tool({ tool: TABS }), url)
     if (tab === null) {
-      await ports.tool({ tool: OPEN, url })
+      await tool({ tool: OPEN, url })
       return { kind: "closed" }
     }
-    await ports.tool({ tool: SELECT, tabId: tab })
+    await tool({ tool: SELECT, tabId: tab })
     return { kind: "fronted", tab }
   })
 }
 
 // reopenBeside は、前に出したタブ tab を開き直す（送れなくなったタブに、鍵を渡し直す）。タブが閉じられたか、ほかのページに移っていれば、新しいタブで開く
 export async function reopenBeside(ports: Ports, tab: string): Promise<Row> {
-  return beside(ports, async url => {
-    const still = tabsIn(await ports.tool({ tool: TABS })).some(
-      t => t.tabId === tab && placeOf(t.origin) === placeOf(url),
-    )
-    await ports.tool(still ? { tool: NAVIGATE, url, tabId: tab } : { tool: OPEN, url })
+  return beside(ports, async (url, tool) => {
+    const still = tabsIn(await tool({ tool: TABS })).some(t => t.tabId === tab && placeOf(t.origin) === placeOf(url))
+    await tool(still ? { tool: NAVIGATE, url, tabId: tab } : { tool: OPEN, url })
     return { kind: "closed" }
   })
 }
 
-async function beside(ports: Ports, open: (url: string) => Promise<Row>): Promise<Row> {
+// beside は、常駐を立てて番地を訊き、open（内蔵ブラウザのツール tool で開く）を行い、アプリのパネルをブラウザに切り替える
+async function beside(ports: Ports, open: (url: string, tool: Ports["tool"]) => Promise<Row>): Promise<Row> {
+  const choice = await ports.choose(true)
+  if (!choice?.url) return { kind: "failed" }
+  if (choice.busy) return { kind: "busy" }
+  let tools = 0
   try {
-    const choice = await ports.choose(true)
-    if (!choice?.url) return { kind: "failed" }
-    if (choice.busy) return { kind: "busy" }
-    const row = await open(choice.url)
-    // 開くだけでは、アプリのパネルがブラウザに切り替わらない
-    await ports.tool({ tool: SHOW, pane: "preview" })
+    const row = await open(choice.url, call => {
+      tools++
+      return ports.tool(call)
+    })
+    // 開くだけでは、パネルがブラウザに切り替わらない。切り替えられなくても、タブは開けている
+    await ports.tool({ tool: SHOW, pane: "preview" }).catch(() => undefined)
     return row
   } catch {
     return { kind: "failed" }
+  } finally {
+    await ports.done(tools)
   }
 }

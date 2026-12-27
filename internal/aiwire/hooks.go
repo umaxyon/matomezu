@@ -136,7 +136,15 @@ type ReloadDue struct {
 	Reload bool `json:"reload"`
 }
 
-// OpenChoice は、AI のプログラムの画面に部品が出す、matomezu を開くボタンの様子（会話の id は SessionRequest で送る）。
+// OpenChoiceAsk は、部品が matomezu を開くボタンの様子を訊く頼み。
+type OpenChoiceAsk struct {
+	SessionID string `json:"sessionId"`
+	Press     bool   `json:"press,omitempty"` // 利用者がボタンを押し、部品が内蔵ブラウザのツールを動かし始める
+	Done      bool   `json:"done,omitempty"`  // 部品がツールを動かし終えた
+	Tools     int    `json:"tools,omitempty"` // Done のとき、部品が動かした内蔵ブラウザのツールの数
+}
+
+// OpenChoice は、AI のプログラムの画面に部品が出す、matomezu を開くボタンの様子（OpenChoiceAsk の答え）。
 type OpenChoice struct {
 	Show      bool              `json:"show"`      // ボタンを出すか（利用者の設定）
 	UsualOpen bool              `json:"usualOpen"` // このマシンの、内蔵ブラウザでない窓がつながっているか

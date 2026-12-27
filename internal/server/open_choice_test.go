@@ -31,19 +31,18 @@ func TestTheOpenButtonFollowsTheUsersSettings(t *testing.T) {
 	}
 }
 
-// 通常のブラウザの窓に数えるのは、このマシンの、内蔵ブラウザの物でない窓だけ
-func TestOnlyAWindowOfThisMachineIsTheUsualBrowser(t *testing.T) {
+// 内蔵ブラウザの窓は、通常のブラウザの窓に数えない
+func TestAPaneIsNotTheUsualBrowser(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
-	pane, far := hub.JoinPane("p"), hub.join("f", windowFrom{lan: true})
+	pane := hub.JoinPane("p")
 	defer hub.Leave(pane.conn)
-	defer hub.Leave(far.conn)
 	if got, _ := askOpenChoice(t, s.URL, "a"); got.UsualOpen {
-		t.Fatal("a pane and a window of another machine count as the usual browser")
+		t.Fatal("a pane counts as the usual browser")
 	}
 	here := hub.Join("h")
 	if got, _ := askOpenChoice(t, s.URL, "a"); !got.UsualOpen {
-		t.Fatal("a window of this machine does not count")
+		t.Fatal("a window does not count")
 	}
 	hub.Leave(here.conn)
 	if got, _ := askOpenChoice(t, s.URL, "a"); got.UsualOpen {
@@ -75,28 +74,49 @@ func TestTheOpenChoiceTellsABusyPaneAndNoSecret(t *testing.T) {
 	}
 }
 
-// 利用者がボタンで開いたあとの話しかけで始まったターンを、利用者が止めても、そのターンで AI がブラウザを使っていなければ、鍵は残る
-func TestAPaneOpenedBetweenTurnsOutlivesAStoppedTurn(t *testing.T) {
+// 利用者がボタンで開いたタブの鍵は、次のターンを利用者が止めても残る。そのターンで AI がブラウザを使っていれば、無効になる
+func TestAPaneOpenedWithTheButtonOutlivesAStoppedTurn(t *testing.T) {
 	t.Parallel()
-	talk := func(p *paneTab) {
+	press := func(p *paneTab, body string) {
 		t.Helper()
-		if code, body := send(t, "POST", p.url+"/"+aiwire.TalkedPath, `{"sessionId":"a"}`, map[string]string{"Authorization": "Bearer secret"}); code != 200 {
-			t.Fatalf("talked = %d %s", code, body)
+		if code, said := send(t, "POST", p.url+"/"+aiwire.OpenChoicePath, body, map[string]string{"Authorization": "Bearer secret"}); code != 200 {
+			t.Fatalf("open-choice = %d %s", code, said)
 		}
 	}
-	p := newPaneTab(t, Options{}, "a")
-	talk(p)
-	p.tell(aiwire.PaneCall{Step: aiwire.PaneInterrupt})
-	if !p.panes.Holds(p.key) {
-		t.Fatal("stopping a turn that used no tool dropped the key")
+	tool := func(p *paneTab, call string) {
+		p.tell(aiwire.PaneCall{Step: aiwire.PaneToolStart, Call: call})
+		p.tell(aiwire.PaneCall{Step: aiwire.PaneToolEnd, Call: call})
 	}
-	// ターンで使っていれば、途中の話しかけがあっても、無効になる
-	talk(p)
-	p.tell(aiwire.PaneCall{Step: aiwire.PaneToolStart, Call: "look"})
-	p.tell(aiwire.PaneCall{Step: aiwire.PaneToolEnd, Call: "look"})
-	talk(p)
-	p.tell(aiwire.PaneCall{Step: aiwire.PaneInterrupt})
-	if p.panes.Holds(p.key) {
-		t.Fatal("the key outlived a stopped turn that used the browser")
+	for _, c := range []struct {
+		name          string
+		before, among bool
+		holds         bool
+	}{
+		{name: "only the button", holds: true},
+		{name: "the AI before the button", before: true},
+		{name: "the AI while the button works", among: true},
+	} {
+		p := newPaneTab(t, Options{}, "a")
+		p.tell(aiwire.PaneCall{Step: aiwire.PaneTurnEnd})
+		if c.before {
+			tool(p, "look")
+		}
+		press(p, `{"sessionId":"a","press":true}`)
+		if !p.panes.Pressed("a") {
+			t.Fatal(c.name, ": not pressed")
+		}
+		tool(p, "list")
+		tool(p, "front")
+		if c.among {
+			tool(p, "look")
+		}
+		press(p, `{"sessionId":"a","done":true,"tools":2}`)
+		if p.panes.Pressed("a") {
+			t.Fatal(c.name, ": still pressed")
+		}
+		p.tell(aiwire.PaneCall{Step: aiwire.PaneInterrupt})
+		if p.panes.Holds(p.key) != c.holds {
+			t.Errorf("%s: holds = %v", c.name, !c.holds)
+		}
 	}
 }
