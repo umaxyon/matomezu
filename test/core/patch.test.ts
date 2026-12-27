@@ -3,7 +3,8 @@
 // バルクの中で同じ物をもう一度変えた分を重ねるとき（core/bulk.ts の joined）だけ。元に戻す・やり直すは toPutBack で確かめ、重なればぶつかりとして断る）。
 // toPutBack は、今の値で所ごとに反対側の値のままかを確かめ、置き直す所だけにする（どちらの値でもない所が在れば CLASH）
 import { expect, test } from "bun:test"
-import { applyPatch, CLASH, hunksOf, type Patch, patchOf, toPutBack, undoneIn } from "../../web/src/core/patch"
+import { hunksOf } from "../../web/src/core/line-match"
+import { applyPatch, CLASH, type Patch, patchOf, toPutBack, undoneIn } from "../../web/src/core/patch"
 
 const back = (from: unknown, to: unknown, now: unknown) => applyPatch(now, patchOf(from, to) ?? { set: now })
 
@@ -180,7 +181,7 @@ test("置き直す所: 行の違いは、違いの所の反対側の行が今も
   expect(putBack(before, after, "一\nに\n三")).toBe(CLASH)
 })
 
-// 行の違いを表で求める上限（行数の積で 100 万）を超える文
+// 行の違いを 1 つの表で求める上限を超える長さの文
 const longText = Array.from({ length: 3000 }, (_, i) => `${i} 行目`)
 const edited = (lines: readonly string[], at: Readonly<Record<number, string>>) => lines.map((l, i) => at[i] ?? l)
 
@@ -212,7 +213,7 @@ test("行の違い: 長い文でも、2 度以上在る行（空行）を、間�
   ])
 })
 
-test("行の違い: 長い文で、1 度だけ在る同じ行が無ければ、前後の同じ行を除いた 1 つの違いにする", () => {
+test("行の違い: 長い文で、同じ行が前後にしか無ければ、前後の同じ行を除いた 1 つの違いにする", () => {
   const from = ["前", ...longText.map((_, i) => `a${i % 9}`), "後"]
   const to = ["前", ...longText.map((_, i) => `b${i % 9}`), "後"]
   expect(hunksOf(from, to)).toEqual([{ start: 1, end: 3001, lines: to.slice(1, 3001) }])
@@ -231,4 +232,32 @@ test("並び順: 長い並びでも、動かした物だけを挙げる", () => 
   const [first, ...others] = list
   const last = others.pop()
   expect(patchOf(list, [last, ...others, first])).toMatchObject({ moved: ["2999 行目", "0 行目"] })
+})
+
+// 同じ行の繰り返しが多い長い文（1 度だけ在る行は、頭と終わりだけ）
+const repeated = ["前", ...longText.map((_, i) => `a${i % 9}`), "後"]
+
+test("行ごと: 同じ行の繰り返しが多い長い文でも、消した行は元の所に戻し、ほかで書いた行は残す", () => {
+  const to = repeated.toSpliced(2000, 1)
+  const others = { 1: "ほかの行", 3000: "ほかの行 2" }
+  const now = edited(to, others).join("\n")
+  const made = patchOf(repeated.join("\n"), to.join("\n")) as Patch
+  const back = patchOf(to.join("\n"), repeated.join("\n")) as Patch
+  expect(toPutBack(now, back)).toEqual(back)
+  expect(applyPatch(now, back)).toBe(
+    edited(to, others)
+      .toSpliced(2000, 0, repeated[2000] as string)
+      .join("\n"),
+  )
+  expect(undoneIn(made, to.join("\n"), now)).toEqual([])
+})
+
+test("置き直す所: 行の違いを求めきれないほど変わった所に掛かれば、ぶつかりにする", () => {
+  // now は、頭と終わりのほかを大きく書き換え、同じ行を飛び飛びに残した文
+  const to = repeated.toSpliced(2000, 1)
+  const now = to.map((l, i) => (i === 0 || i === to.length - 1 || i % 5 === 0 ? l : `z${i % 4}`))
+  const back = patchOf(to.join("\n"), repeated.join("\n")) as Patch
+  expect(toPutBack(now.join("\n"), back)).toBe(CLASH)
+  const made = patchOf(repeated.join("\n"), to.join("\n")) as Patch
+  expect(undoneIn(made, to.join("\n"), now.join("\n"))).toEqual([])
 })

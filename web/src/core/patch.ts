@@ -4,6 +4,7 @@
 // どちらの値でもない所が 1 つでも在れば、ぶつかりとして断る）。applyPatch は確かめずに行う（Patch が変えた所のほかで変わった所は残し、重なれば to で上書きする）。
 // applyPatch を使うのは、toPutBack で確かめた所だけを当てる置き直し（base の restoredTables）と、バルクの中で同じ物をもう一度変えた分を
 // 前の分の後の値に重ねる所（core/bulk.ts の joined）。重なる所を上書きするのは、バルクの重ね方だけ
+import { hunksOf, matchLines, onlyIn } from "./line-match"
 import { sameData } from "./same"
 
 type Fields = Readonly<Record<string, unknown>>
@@ -30,12 +31,6 @@ export interface ListPatch {
   index: number
   patch: Patch
 }
-// 行の違い 1 つ: from の start 行目から end 行目の前までを、lines に替える
-export interface TextHunk {
-  start: number
-  end: number
-  lines: readonly string[]
-}
 
 const isFields = (v: unknown): v is Fields => typeof v === "object" && v !== null && !Array.isArray(v)
 
@@ -58,7 +53,7 @@ function orderPatch(from: readonly { id: string }[], to: readonly { id: string }
   const a = from.filter(x => inTo.has(x.id)).map(x => x.id)
   const b = to.filter(x => inFrom.has(x.id)).map(x => x.id)
   if (a.every((id, i) => id === b[i])) return undefined
-  const kept = new Set([...matchLines(a, b).values()].map(j => b[j]))
+  const kept = new Set([...matchLines(a, b).pairs.values()].map(j => b[j]))
   return { order: b, was: a, moved: b.filter(id => !kept.has(id)) }
 }
 
@@ -163,8 +158,9 @@ export function toPutBack(now: unknown, p: Patch): Patch | undefined | typeof CL
   if (now === p.text.to) return undefined
   if (now === p.text.from) return p
   const from = p.text.from.split("\n")
-  const pairs = matchLines(from, now.split("\n"))
+  const { pairs, unknown } = matchLines(from, now.split("\n"))
   const kept = hunksOf(from, p.text.to.split("\n")).every(h => {
+    if (unknown.some(r => h.start <= r.aTo && r.aFrom <= h.end)) return false
     const lines = Array.from({ length: h.end - h.start }, (_, k) => pairs.get(h.start + k))
     return lines.every((n, k) => n !== undefined && n === (lines[0] as number) + k)
   })
@@ -232,126 +228,11 @@ function reorder<T extends { id: string }>(
   return out
 }
 
-// 同じ行を表で求める上限（表の升の数 = 残りの行数の積）。常駐の engine（goja）で 1 秒かからない大きさ
-const MOST_CELLS = 1_000_000
-
-// 2 つの行の並び a と b の、比べる所: a の [aFrom, aTo) と b の [bFrom, bTo)
-interface LineRange {
-  aFrom: number
-  aTo: number
-  bFrom: number
-  bTo: number
-}
-
-const cellsOf = (r: LineRange) => (r.aTo - r.aFrom) * (r.bTo - r.bFrom)
-
-// 2 つの行の並びの、同じ行の組（a の行番号 → b の行番号。共通の部分列が最長になる組。前と後ろの同じ行は先に除く）。
-// 残りが MOST_CELLS を超えれば、どちらにも 1 度だけ在る行で区切り、間ごとに求める（最長とは限らない）。間の表も合わせて MOST_CELLS までで、収まらない間は組にしない
-function matchLines(a: readonly string[], b: readonly string[]): Map<number, number> {
-  const pairs = new Map<number, number>()
-  const rest = matchEnds(a, b, { aFrom: 0, aTo: a.length, bFrom: 0, bTo: b.length }, pairs)
-  if (cellsOf(rest) <= MOST_CELLS) {
-    matchByTable(a, b, rest, pairs)
-    return pairs
-  }
-  let left = MOST_CELLS
-  let { aFrom, bFrom } = rest
-  for (const [aTo, bTo] of [...uniquePairs(a, b, rest), [rest.aTo, rest.bTo] as const]) {
-    const gap = matchEnds(a, b, { aFrom, aTo, bFrom, bTo }, pairs)
-    if (cellsOf(gap) <= left) {
-      left -= cellsOf(gap)
-      matchByTable(a, b, gap, pairs)
-    }
-    if (aTo < rest.aTo) pairs.set(aTo, bTo)
-    aFrom = aTo + 1
-    bFrom = bTo + 1
-  }
-  return pairs
-}
-
-// r の前と後ろの同じ行を pairs に足し、残りを返す
-function matchEnds(a: readonly string[], b: readonly string[], r: LineRange, pairs: Map<number, number>): LineRange {
-  let { aFrom, aTo, bFrom, bTo } = r
-  while (aFrom < aTo && bFrom < bTo && a[aFrom] === b[bFrom]) pairs.set(aFrom++, bFrom++)
-  while (aFrom < aTo && bFrom < bTo && a[aTo - 1] === b[bTo - 1]) pairs.set(--aTo, --bTo)
-  return { aFrom, aTo, bFrom, bTo }
-}
-
-// r の中の、共通の部分列が最長になる組を、表で求めて pairs に足す
-function matchByTable(a: readonly string[], b: readonly string[], r: LineRange, pairs: Map<number, number>): void {
-  const n = r.aTo - r.aFrom
-  const m = r.bTo - r.bFrom
-  if (n === 0 || m === 0) return
-  const same = (i: number, j: number) => a[r.aFrom + i] === b[r.bFrom + j]
-  // len の i * w + j は、a の i 行目・b の j 行目から後ろの、共通の部分列の長さ
-  const w = m + 1
-  const len = new Uint32Array((n + 1) * w)
-  const at = (i: number, j: number) => len[i * w + j] as number
-  for (let i = n - 1; i >= 0; i--)
-    for (let j = m - 1; j >= 0; j--)
-      len[i * w + j] = same(i, j) ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1))
-  let i = 0
-  let j = 0
-  while (i < n && j < m) {
-    if (same(i, j)) pairs.set(r.aFrom + i++, r.bFrom + j++)
-    else if (at(i + 1, j) >= at(i, j + 1)) i++
-    else j++
-  }
-}
-
-// r の中で a にも b にも 1 度だけ在る行の組のうち、どちらでも順が同じになる最長の並び（行番号の順）
-function uniquePairs(a: readonly string[], b: readonly string[], r: LineRange): (readonly [number, number])[] {
-  const inA = onceIn(a, r.aFrom, r.aTo)
-  const inB = onceIn(b, r.bFrom, r.bTo)
-  type Step = { pair: readonly [number, number]; prev: Step | undefined }
-  // ends[k] は、長さ k + 1 の並びのうち、b の行番号が一番小さく終わる物
-  const ends: Step[] = []
-  for (const [line, x] of inA) {
-    const y = inB.get(line)
-    if (x === undefined || y === undefined) continue
-    let lo = 0
-    let hi = ends.length
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1
-      if ((ends[mid] as Step).pair[1] < y) lo = mid + 1
-      else hi = mid
-    }
-    ends[lo] = { pair: [x, y], prev: ends[lo - 1] }
-  }
-  const out: (readonly [number, number])[] = []
-  for (let s = ends[ends.length - 1]; s; s = s.prev) out.push(s.pair)
-  return out.reverse()
-}
-
-// 行の並びの [from, to) の行 → 行番号（2 度以上在る行は undefined。初めに出た順）
-function onceIn(lines: readonly string[], from: number, to: number): Map<string, number | undefined> {
-  const at = new Map<string, number | undefined>()
-  for (let i = from; i < to; i++) {
-    const line = lines[i] as string
-    at.set(line, at.has(line) ? undefined : i)
-  }
-  return at
-}
-
-// 行の並び from を to にする行の違い（from の行番号の順）
-export function hunksOf(from: readonly string[], to: readonly string[]): TextHunk[] {
-  const pairs = [...matchLines(from, to)].sort(([x], [y]) => x - y)
-  const hunks: TextHunk[] = []
-  let i = 0
-  let j = 0
-  for (const [a, b] of [...pairs, [from.length, to.length] as const]) {
-    if (a > i || b > j) hunks.push({ start: i, end: a, lines: to.slice(j, b) })
-    i = a + 1
-    j = b + 1
-  }
-  return hunks
-}
-
 // 今の行の並び now に、from から to への行の違いを当てる。違いの所の from の行が now でもそのまま並んでいればそこを替え、ほかで変わっていれば、
 // 前後の変わっていない行（from と now で対応の取れる行）に挟まれた所を丸ごと替える（重なった所は to で上書き）
 function mergeText(from: readonly string[], to: readonly string[], now: readonly string[]): string[] {
   const hunks = hunksOf(from, to)
-  const pairs = matchLines(from, now)
+  const { pairs } = matchLines(from, now)
   const out: string[] = []
   let at = 0 // now の、まだ出していない最初の行
   for (const h of hunks) {
@@ -402,16 +283,15 @@ export function undoneIn(made: Patch, before: unknown, after: unknown, at = ""):
   const { removedLines } = linesOf(from, wrote)
   // 書いた行（made の後の文字列の行）を前の文字列に重ね、後の文字列に残ったかを見る（同じ字の行がほかにあっても取り違えない）
   const was = before.split("\n")
-  const toBefore = matchLines(wrote, was)
-  const kept = matchLines(was, now)
-  const ours = new Set(matchLines(from, wrote).values())
+  const toBefore = matchLines(wrote, was).pairs
+  const gone = onlyIn(was, now)
+  const ours = new Set(matchLines(from, wrote).pairs.values())
   const lost = wrote.filter((_, i) => {
     const j = toBefore.get(i)
-    return !ours.has(i) && j !== undefined && !kept.has(j)
+    return !ours.has(i) && j !== undefined && gone.inA.has(j)
   })
   // 消した行は、後の文字列に新しく足された行に、同じ字の物があれば戻された
-  const back = new Set(kept.values())
-  const added = new Set(now.filter((_, j) => !back.has(j)))
+  const added = new Set(now.filter((_, j) => gone.inB.has(j)))
   const returned = removedLines.filter(l => added.has(l))
   return lost.length > 0 || returned.length > 0
     ? [{ at, lines: lost, ...(returned.length > 0 ? { removedLines: returned } : {}) }]
