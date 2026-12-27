@@ -1,8 +1,6 @@
 import { expect, test } from "bun:test"
 import { NAMES, type Services, startClears } from "../../../clients/opencode/gui/clear"
 import * as names from "../../../clients/opencode/names"
-import pkg from "../../../clients/opencode/package.json"
-import { OPENCODE_EXPORTS } from "../../../scripts/npm-pack/manifest"
 
 const data = { sessionID: "old", request: "r1" }
 const settle = () => new Promise(resolve => setTimeout(resolve, 5))
@@ -63,9 +61,8 @@ function trial(active: boolean) {
   return { state, calls, emit, shown, methods: () => calls.map(c => c.method) }
 }
 
-test("アプリの中の名前と入口は、サーバーのプラグインと配るパッケージの物と同じ", () => {
+test("アプリの中の名前は、サーバーのプラグインの物と同じ", () => {
   for (const [key, name] of Object.entries(NAMES)) expect((names as Record<string, unknown>)[key]).toBe(name)
-  expect(pkg.exports).toEqual(OPENCODE_EXPORTS)
 })
 
 test("開いている会話を知らせ、クリアの知らせで新しい会話のタブを開き、参加が移ってから前のタブを閉じる", async () => {

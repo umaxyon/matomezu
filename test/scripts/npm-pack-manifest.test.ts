@@ -84,6 +84,8 @@ test("opencode のプラグインは、本体と同じ版の別のパッケー�
   })
   expect(pkg.files).toEqual([...OPENCODE_FILES, "LICENSE", "NOTICE"])
   const dir = join(import.meta.dir, "../../clients/opencode")
+  // リポジトリから直に読むときの入口も、配るパッケージの物と同じ
+  expect(JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).exports).toEqual(pkg.exports)
   for (const f of OPENCODE_FILES) expect(existsSync(join(dir, f))).toBe(true)
   // 入れたファイルが読む、同じフォルダのファイルも入っている
   for (const f of OPENCODE_FILES) {
