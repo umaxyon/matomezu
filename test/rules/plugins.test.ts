@@ -15,6 +15,7 @@ import {
   folders,
   isView,
   named,
+  pluginIdsIn,
   pluginRoot,
   plugins,
   ROOT,
@@ -57,12 +58,10 @@ test("型の書き足し（declare module）は core/catalog.ts そのもの（�
 
 test("base は、ほかのプラグインも、その物も、id で名指さない（AI に見せる文でも。使い方のツアーの値が名指すアクションは除く）", () => {
   const ALLOWED = new Set(["plugins/base/mail/tour.ts: @matomezu/question:tour-question-make"])
-  // 文の途中の id と、プラグインの id だけの物も拾う（行の頭か空白のあとの // から後ろのコメントは見ない）
   const found = sources
     .filter(f => f.rel.startsWith("plugins/base/"))
     .flatMap(f =>
-      [...f.text.replace(/(^|\s)\/\/.*$/gm, "").matchAll(/@matomezu\/[a-z0-9-]+(?::[a-z0-9-]+)?/g)]
-        .map(m => m[0])
+      pluginIdsIn(f.text)
         .filter(id => id.split(":")[0] !== "@matomezu/base")
         .map(id => `${f.rel}: ${id}`),
     )
