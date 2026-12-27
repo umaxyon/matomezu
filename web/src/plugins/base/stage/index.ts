@@ -8,6 +8,7 @@ import {
   calledScreenIdOf,
   calledStageOf,
   NO_BOOK,
+  narrowForStages,
   storeActionsOf,
   windowNowOf,
   workspaceOf,
@@ -20,7 +21,7 @@ import { RIGHT_SIDE_PANEL_STATE } from "../right-side-panel/state"
 import { applySplitFrom, openBesideShown, showsPage } from "../window/apply-split"
 import { hidesBeside, shownWideStage, WIDE_STAGE } from "./states"
 
-const isSplit = (ctx: CommandContext) => workspaceOf(ctx).stages.length > 1
+const isSplit = (ctx: CommandContext) => !narrowForStages(ctx) && workspaceOf(ctx).stages.length > 1
 
 // 画面を分割: 右に何も開いていないステージを足し、窓の下半分に書庫のスクリーンを出す（書庫で選んだ物が、足したステージに開く）。
 // 窓が低ければ、分けて並べる窓の決まり（ScreensView）が、カレントスクリーンだけを窓いっぱいに見せる
@@ -37,7 +38,7 @@ export const STAGE_SPLIT = kit.defineCommand({
     if (library === SCREEN_REFUSED) return
     applySplitFrom(store, { screens: [book, library], current: library })
   },
-  when: ctx => !isSplit(ctx),
+  when: ctx => !narrowForStages(ctx) && !isSplit(ctx),
   active: isSplit,
 })
 
@@ -119,7 +120,7 @@ export const PAGE_OPEN_SPLIT = kit.defineCommand({
       },
     })
   },
-  when: ctx => ctx.book !== NO_BOOK,
+  when: ctx => !narrowForStages(ctx) && ctx.book !== NO_BOOK,
   accepts: (ctx, args) => {
     const here = calledStageOf(ctx)
     const book = ctx.book
