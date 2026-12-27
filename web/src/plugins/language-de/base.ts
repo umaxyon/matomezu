@@ -1393,8 +1393,8 @@ export const DE_BASE = {
     "Nicht gesendeter Text geht verloren. Kopieren Sie ihn zuerst",
   "@matomezu/base:You can see this in your browser": "Sie können dies im Browser ansehen",
   "@matomezu/base:Open in your usual browser": "Im üblichen Browser öffnen",
-  "@matomezu/base:Could not open it. Run “{command}” in a terminal":
-    "Konnte nicht geöffnet werden. Führen Sie „{command}“ in einem Terminal aus",
+  "@matomezu/base:Could not open it. If matomezu has stopped, run “{command}” in a terminal":
+    "Konnte nicht geöffnet werden. Falls matomezu beendet ist, führen Sie „{command}“ in einem Terminal aus",
   "@matomezu/base:Wait nudge": "Warteerinnerung",
   "@matomezu/base:Send a wait nudge": "Warteerinnerung senden",
   "@matomezu/base:Mark a wait nudge answered": "Warteerinnerung als beantwortet markieren",

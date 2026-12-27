@@ -1360,8 +1360,8 @@ export const KO_BASE = {
     "아직 보내지 않은 글은 사라집니다. 먼저 복사하세요",
   "@matomezu/base:You can see this in your browser": "브라우저에서 볼 수 있습니다",
   "@matomezu/base:Open in your usual browser": "평소 쓰는 브라우저에서 열기",
-  "@matomezu/base:Could not open it. Run “{command}” in a terminal":
-    "열지 못했습니다. 터미널에서 {command}을(를) 실행하세요",
+  "@matomezu/base:Could not open it. If matomezu has stopped, run “{command}” in a terminal":
+    "열지 못했습니다. matomezu가 중지되었다면 터미널에서 {command}을(를) 실행하세요",
   "@matomezu/base:Wait nudge": "대기 알림",
   "@matomezu/base:Send a wait nudge": "대기 알림 보내기",
   "@matomezu/base:Mark a wait nudge answered": "대기 알림을 답변함으로 표시",

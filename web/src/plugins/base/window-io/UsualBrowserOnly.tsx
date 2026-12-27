@@ -23,7 +23,7 @@ export function UsualBrowserOnly() {
       <ActionButton onClick={onOpen}>{t("Open in your usual browser")}</ActionButton>
       {failed ? (
         <span role="alert" className={styles.failed}>
-          {t("Could not open it. Run “{command}” in a terminal", { command })}
+          {t("Could not open it. If matomezu has stopped, run “{command}” in a terminal", { command })}
         </span>
       ) : null}
     </div>

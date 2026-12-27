@@ -1285,7 +1285,8 @@ export const ZH_TW_BASE = {
   "@matomezu/base:The text you have not sent will be lost. Copy it first": "尚未傳送的文字將會遺失。請先複製",
   "@matomezu/base:You can see this in your browser": "可以在瀏覽器中查看",
   "@matomezu/base:Open in your usual browser": "在平常使用的瀏覽器中開啟",
-  "@matomezu/base:Could not open it. Run “{command}” in a terminal": "無法開啟。請在終端機中執行 {command}",
+  "@matomezu/base:Could not open it. If matomezu has stopped, run “{command}” in a terminal":
+    "無法開啟。如果 matomezu 已停止，請在終端機中執行 {command}",
   "@matomezu/base:Wait nudge": "等待催促",
   "@matomezu/base:Send a wait nudge": "送出等待催促",
   "@matomezu/base:Mark a wait nudge answered": "標示等待催促為已回答",

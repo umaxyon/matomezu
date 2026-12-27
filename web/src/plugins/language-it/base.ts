@@ -1329,8 +1329,8 @@ export const IT_BASE = {
     "Il testo non inviato andrà perso. Copialo prima",
   "@matomezu/base:You can see this in your browser": "Puoi vederlo nel browser",
   "@matomezu/base:Open in your usual browser": "Apri nel browser abituale",
-  "@matomezu/base:Could not open it. Run “{command}” in a terminal":
-    "Impossibile aprire. Esegui “{command}” in un terminale",
+  "@matomezu/base:Could not open it. If matomezu has stopped, run “{command}” in a terminal":
+    "Impossibile aprire. Se matomezu si è arrestato, esegui “{command}” in un terminale",
   "@matomezu/base:Wait nudge": "Sollecito",
   "@matomezu/base:Send a wait nudge": "Invia un sollecito",
   "@matomezu/base:Mark a wait nudge answered": "Segna sollecito come risposto",

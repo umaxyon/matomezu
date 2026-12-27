@@ -1306,8 +1306,8 @@ export const VI_BASE = {
     "Văn bản chưa gửi sẽ bị mất. Hãy sao chép trước",
   "@matomezu/base:You can see this in your browser": "Bạn có thể xem nội dung này trong trình duyệt",
   "@matomezu/base:Open in your usual browser": "Mở trong trình duyệt thường dùng",
-  "@matomezu/base:Could not open it. Run “{command}” in a terminal":
-    "Không mở được. Hãy chạy “{command}” trong terminal",
+  "@matomezu/base:Could not open it. If matomezu has stopped, run “{command}” in a terminal":
+    "Không mở được. Nếu matomezu đã dừng, hãy chạy “{command}” trong terminal",
   "@matomezu/base:Wait nudge": "Nhắc chờ",
   "@matomezu/base:Send a wait nudge": "Gửi lời nhắc chờ",
   "@matomezu/base:Mark a wait nudge answered": "Đánh dấu lời nhắc chờ đã trả lời",

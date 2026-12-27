@@ -1286,7 +1286,8 @@ export const ZH_CN_BASE = {
   "@matomezu/base:The text you have not sent will be lost. Copy it first": "尚未发送的文字将会丢失。请先复制",
   "@matomezu/base:You can see this in your browser": "可以在浏览器中查看",
   "@matomezu/base:Open in your usual browser": "在平时使用的浏览器中打开",
-  "@matomezu/base:Could not open it. Run “{command}” in a terminal": "无法打开。请在终端中运行 {command}",
+  "@matomezu/base:Could not open it. If matomezu has stopped, run “{command}” in a terminal":
+    "无法打开。如果 matomezu 已停止，请在终端中运行 {command}",
   "@matomezu/base:Wait nudge": "等待提醒",
   "@matomezu/base:Send a wait nudge": "发送等待提醒",
   "@matomezu/base:Mark a wait nudge answered": "将等待提醒标为已回答",

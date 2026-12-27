@@ -1325,8 +1325,8 @@ export const PT_BR_BASE = {
     "O texto que você não enviou será perdido. Copie-o antes",
   "@matomezu/base:You can see this in your browser": "Você pode ver isto no navegador",
   "@matomezu/base:Open in your usual browser": "Abrir no navegador habitual",
-  "@matomezu/base:Could not open it. Run “{command}” in a terminal":
-    "Não foi possível abrir. Execute “{command}” em um terminal",
+  "@matomezu/base:Could not open it. If matomezu has stopped, run “{command}” in a terminal":
+    "Não foi possível abrir. Se o matomezu tiver parado, execute “{command}” em um terminal",
   "@matomezu/base:Wait nudge": "Lembrete de espera",
   "@matomezu/base:Send a wait nudge": "Enviar um lembrete de espera",
   "@matomezu/base:Mark a wait nudge answered": "Marcar um lembrete de espera como respondido",

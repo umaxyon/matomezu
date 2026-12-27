@@ -1329,8 +1329,8 @@ export const ES_BASE = {
     "El texto que no has enviado se perderá. Cópialo primero",
   "@matomezu/base:You can see this in your browser": "Puedes verlo en el navegador",
   "@matomezu/base:Open in your usual browser": "Abrir en el navegador habitual",
-  "@matomezu/base:Could not open it. Run “{command}” in a terminal":
-    "No se pudo abrir. Ejecuta «{command}» en una terminal",
+  "@matomezu/base:Could not open it. If matomezu has stopped, run “{command}” in a terminal":
+    "No se pudo abrir. Si matomezu se ha detenido, ejecuta «{command}» en una terminal",
   "@matomezu/base:Wait nudge": "Recordatorio de espera",
   "@matomezu/base:Send a wait nudge": "Enviar un recordatorio de espera",
   "@matomezu/base:Mark a wait nudge answered": "Marcar un recordatorio de espera como respondido",

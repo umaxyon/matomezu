@@ -160,7 +160,9 @@ test("［ふだんのブラウザで開く］は常駐に頼み、開けなけ�
   expect([asked, screen.queryByRole("alert")]).toEqual([1, null])
   fails = true
   await press()
-  expect(screen.getByRole("alert").textContent).toBe("開けませんでした。ターミナルで matomezu open を実行してください")
+  expect(screen.getByRole("alert").textContent).toBe(
+    "開けませんでした。matomezu が止まっていたら、ターミナルで matomezu open を実行してください",
+  )
 })
 
 test("実行ログは、内蔵ブラウザの窓では出さず、ふだんのブラウザで見ると知らせる", () => {
