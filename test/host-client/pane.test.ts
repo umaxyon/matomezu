@@ -180,7 +180,7 @@ test("アクションは、遅れて送り直しても、押した時の番号�
   expect(toasts).toHaveLength(2)
 })
 
-test("ふだんのブラウザで開くのを常駐に頼み、断られるか、開けないか、つながらなければ投げる", async () => {
+test("通常のブラウザで開くのを常駐に頼み、断られるか、開けないか、つながらなければ投げる", async () => {
   const asked: string[] = []
   const answers = [
     Response.json({ ok: true }),

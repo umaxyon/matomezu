@@ -1,4 +1,4 @@
-// 内蔵ブラウザの窓に出さない物（許可の問い・自動判定の断り・実行ログ）: 中身の代わりに、知らせと［ふだんのブラウザで開く］を出す。ほかの操作は、ふつうの窓と同じに行える
+// 内蔵ブラウザの窓に出さない物（許可の問い・自動判定の断り・実行ログ）: 中身の代わりに、知らせと［通常のブラウザで開く］を出す。ほかの操作は、ふつうの窓と同じに行える
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import type { ReactNode } from "react"
@@ -47,7 +47,7 @@ const LIST = {
   entries: [{ name: "a.db", kind: "daily", at: "2026-12-11T00:00:00Z", size: 1, newer: false }],
 }
 
-// pane が偽ならふつうの窓。open は［ふだんのブラウザで開く］の頼み
+// pane が偽ならふつうの窓。open は［通常のブラウザで開く］の頼み
 function show(pane: boolean, view: ReactNode, open: () => Promise<void> = async () => {}) {
   const store = createMatomezu({
     controlCenter: BUILTIN_CONTROL_CENTER,
@@ -117,7 +117,7 @@ test("許可の問いは、内蔵ブラウザの窓では中身を出さず、�
   expect(screen.getByText(NOTE)).toBeTruthy()
 })
 
-test("自動判定の断りは、内蔵ブラウザの窓では断られた物を出さず、ふだんのブラウザで見ると知らせる", async () => {
+test("自動判定の断りは、内蔵ブラウザの窓では断られた物を出さず、通常のブラウザで見ると知らせる", async () => {
   const dialog = (
     <DialogViewScope>
       <ToolDeniedDialog args={{ denial: "d" }} onClose={none} />
@@ -148,14 +148,14 @@ test("ペアリングは、内蔵ブラウザの窓でも、待ち受けアド�
   expect(button("つなぐ").disabled).toBe(false)
 })
 
-test("［ふだんのブラウザで開く］は常駐に頼み、開けなければ、端末で打つコマンドを出す", async () => {
+test("［通常のブラウザで開く］は常駐に頼み、開けなければ、端末で打つコマンドを出す", async () => {
   let fails = false
   let asked = 0
   show(true, <DeveloperLogView />, async () => {
     asked++
     if (fails) throw new Error("no browser")
   })
-  const press = () => act(async () => fireEvent.click(button("ふだんのブラウザで開く")))
+  const press = () => act(async () => fireEvent.click(button("通常のブラウザで開く")))
   await press()
   expect([asked, screen.queryByRole("alert")]).toEqual([1, null])
   fails = true
@@ -165,7 +165,7 @@ test("［ふだんのブラウザで開く］は常駐に頼み、開けなけ�
   )
 })
 
-test("実行ログは、内蔵ブラウザの窓では出さず、ふだんのブラウザで見ると知らせる", () => {
+test("実行ログは、内蔵ブラウザの窓では出さず、通常のブラウザで見ると知らせる", () => {
   show(true, <DeveloperLogView />)
   expect(screen.queryByRole("tab", { hidden: true })).toBeNull()
   expect(screen.getByText(NOTE)).toBeTruthy()
