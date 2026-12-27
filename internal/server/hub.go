@@ -60,18 +60,6 @@ import (
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
-// entry は、組んだブック 1 冊（tables.go。本文は、並びにページとバインダの中身ごと持つ形。version はブックのフォルダの版）
-type entry struct {
-	body    json.RawMessage
-	version int64
-	pages   []string // ブックのページの id（バインダの中も。覚えるときに 1 度だけ読む）
-}
-
-// newEntry は、ブックの本文 body を覚える形にする
-func newEntry(body json.RawMessage, version int64) entry {
-	return entry{body, version, pageIDs(body)}
-}
-
 // bookOfPage は、ページ page を持っているブックの id（ゴミ箱の中のブックのページ・どのブックにも入っていないページ・無いページなら空。h.mu を持って呼ぶ）
 func (h *Hub) bookOfPage(page string) string {
 	if _, ok := h.pages[page]; !ok {
@@ -135,7 +123,6 @@ type Hub struct {
 	pages                  map[string]row       // ページの id → 本文と版（tables.go）
 	folders                map[string]folderRow // フォルダの id → 本文と版と、エントリの id（tables.go）
 	places                 map[string]string    // エントリ（ページかバインダ）の id → それを入れているフォルダの id（tables.go）
-	books                  map[string]entry     // ブックの id → 組んだブック（pages と folders から組んだ物。変わったブックだけ組み直す）
 	order                  []string             // ブックの id の並び（AI に見せる一覧の順。読んだ順に、足したブックを後ろへ）
 	settings               json.RawMessage
 	lastLang               string                                // 利用者の窓が最後に知らせた今の言語（窓を閉じても覚えておく。メモリだけ。window.go の UserLang）
@@ -358,7 +345,7 @@ func NewHubReinstalled(store storage.Storage, eng *engine.Engine, reinstalled []
 			return nil, fmt.Errorf("the AI edit tickets cannot be read: %w", err)
 		}
 	}
-	h := &Hub{store: store, engine: eng, books: map[string]entry{}, pageWarnings: map[string]engine.Warning{}, settings: settings, annotations: annotations, recordAnnotations: recordAnnotations, bookAnnotations: bookAnnotations, participantNotes: notes, departures: departures, clients: map[string]*client{}, conns: map[string]*conn{}, visitorHanded: map[string]bool{}, windowsGoneAt: time.Now(), startedAt: time.Now(), viewed: make(chan struct{}), bookWarnings: map[string]engine.BookWarning{}, windowWarnings: map[string][]engine.Warning{}, windowWarned: map[string][]string{}, touched: touched, aiEditTickets: aiEditTickets, actPrefix: strconv.FormatInt(time.Now().UnixNano(), 36)}
+	h := &Hub{store: store, engine: eng, pageWarnings: map[string]engine.Warning{}, settings: settings, annotations: annotations, recordAnnotations: recordAnnotations, bookAnnotations: bookAnnotations, participantNotes: notes, departures: departures, clients: map[string]*client{}, conns: map[string]*conn{}, visitorHanded: map[string]bool{}, windowsGoneAt: time.Now(), startedAt: time.Now(), viewed: make(chan struct{}), bookWarnings: map[string]engine.BookWarning{}, windowWarnings: map[string][]engine.Warning{}, windowWarned: map[string][]string{}, touched: touched, aiEditTickets: aiEditTickets, actPrefix: strconv.FormatInt(time.Now().UnixNano(), 36)}
 	if err := h.loadTables(); err != nil {
 		return nil, err
 	}
@@ -489,6 +476,13 @@ func (h *Hub) Data() (json.RawMessage, map[string]json.RawMessage) {
 	return h.settings, annotations
 }
 
+// ListedBook は、一覧に出すブック 1 冊（本文を組まずに、フォルダの行から読む。Version はブックのフォルダの版）
+type ListedBook struct {
+	ID      string
+	Title   string
+	Version int64
+}
+
 // Book は、組んだブック 1 冊（AI の口などに渡す。Version はブックのフォルダの版）
 type Book struct {
 	ID      string
@@ -497,13 +491,14 @@ type Book struct {
 }
 
 // AIBooks は、AI の MCP 公開ツールの一覧に出すブック（AI と CLI に見せない物と、バックヤードの中のブックを除く）を、並びの順に返す
-func (h *Hub) AIBooks() []Book {
+func (h *Hub) AIBooks() []ListedBook {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	books := make([]Book, 0, len(h.order))
+	books := make([]ListedBook, 0, len(h.order))
 	for _, id := range h.order {
-		if e := h.books[id]; !h.outOfSight(id) && !h.unshown(id) {
-			books = append(books, Book{ID: id, Body: e.body, Version: e.version})
+		if h.hasBook(id) && !h.outOfSight(id) && !h.unshown(id) {
+			f := h.folders[id]
+			books = append(books, ListedBook{ID: id, Title: bodyTitle(f.body), Version: f.version})
 		}
 	}
 	return books
@@ -511,19 +506,18 @@ func (h *Hub) AIBooks() []Book {
 
 // hasBook は、ブック id が置き場所にあるか（ゴミ箱の中のブックも。h.mu を持って呼ぶ）
 func (h *Hub) hasBook(id string) bool {
-	_, ok := h.books[id]
-	return ok
+	f, ok := h.folders[id]
+	return ok && f.isBook()
 }
 
 // Book は 1 冊のブック（無いかゴミ箱の中のブックなら nil）。本文の並びは、見せない物 outOfSight（隠しページ）を除いた並び（shownLineup）
 func (h *Hub) Book(id string) *Book {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	e, ok := h.books[id]
-	if !ok || h.outOfSight(id) {
+	if !h.hasBook(id) || h.outOfSight(id) {
 		return nil
 	}
-	return &Book{ID: id, Body: shownBody(e.body, h.outOfSight), Version: e.version}
+	return &Book{ID: id, Body: shownBody(h.assemble(id), h.outOfSight), Version: h.folders[id].version}
 }
 
 // AISettings は AI が読む設定（engine.AISettings）

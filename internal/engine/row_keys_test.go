@@ -2,6 +2,7 @@ package engine
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -20,5 +21,24 @@ func TestRowKeysFollowBodies(t *testing.T) {
 	}
 	if next := rowKeys([]json.RawMessage{changed}); next[0] == keys[0] {
 		t.Fatal("a changed body kept its key")
+	}
+}
+
+// 行の本文は、大きさの上限で切って鍵の順の頭から答える。1 つで超える行もそれだけで答え、表に無い鍵は null
+func TestRowBodiesAnswerAsManyAsFit(t *testing.T) {
+	t.Parallel()
+	big := json.RawMessage(`"` + strings.Repeat("x", partBytes) + `"`)
+	rows := map[string]json.RawMessage{"small": json.RawMessage(`1`), "big": big}
+	for _, c := range []struct {
+		keys string
+		want int
+	}{{`["small","none","big"]`, 2}, {`["big","small"]`, 1}, {`["small","none"]`, 2}, {`[]`, 0}} {
+		var got []json.RawMessage
+		if err := json.Unmarshal([]byte(rowBodies(rows, c.keys)), &got); err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != c.want {
+			t.Fatalf("%s: %d bodies, want %d", c.keys, len(got), c.want)
+		}
 	}
 }

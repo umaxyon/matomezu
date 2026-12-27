@@ -116,7 +116,7 @@ test("ページメタだけの行で行っても、前に受けた本物の行�
   expect(KEPT.pages.keyOf.get("p1")).toBe(key)
 })
 
-test("鍵だけを受けたら、覚えに無い行の本文だけを 1 回で引く。変わらない行の 2 回目は引かない", () => {
+test("鍵だけを受けたら、覚えに無い行の本文だけを引く。変わらない行の 2 回目は引かない", () => {
   const host = globalThis as { matomezuHostRows?: (keys: string) => string }
   const bodies: Record<string, unknown> = { k1: { id: "p1" }, k2: { id: "p2" }, k3: { id: "p2", title: "後" } }
   const asked: string[][] = []
@@ -134,6 +134,22 @@ test("鍵だけを受けたら、覚えに無い行の本文だけを 1 回で�
     // 変わった行だけを引く
     expect(rowsOfKeys(kept, [], ["k1", "k3"])).toEqual([{ id: "p1" }, { id: "p2", title: "後" }])
     expect(asked).toEqual([["k1", "k2"], ["k3"]])
+  } finally {
+    delete host.matomezuHostRows
+  }
+})
+
+test("常駐が頭の分だけを答えたら、残りの鍵で引き直し、鍵の順に並べる", () => {
+  const host = globalThis as { matomezuHostRows?: (keys: string) => string }
+  const asked: string[][] = []
+  host.matomezuHostRows = keys => {
+    asked.push(JSON.parse(keys) as string[])
+    return JSON.stringify((JSON.parse(keys) as string[]).slice(0, 2).map(k => ({ id: `id-${k}` })))
+  }
+  try {
+    const got = rowsOfKeys(keptRows(), [], ["k1", "k2", "k3", "k4", "k5"])
+    expect(got).toEqual(["k1", "k2", "k3", "k4", "k5"].map(k => ({ id: `id-${k}` })))
+    expect(asked).toEqual([["k1", "k2", "k3", "k4", "k5"], ["k3", "k4", "k5"], ["k5"]])
   } finally {
     delete host.matomezuHostRows
   }

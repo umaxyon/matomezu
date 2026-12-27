@@ -33,15 +33,24 @@ export function withKeptRows(kept: KeptRows, rows: readonly unknown[], keys: rea
   })
 }
 
-// 常駐が置いた、行の鍵の並び（JSON）から、同じ順の行の本文の並び（JSON）を引く口。答えるのは、その回に鍵を渡した行だけ
+// 1 回に渡す鍵の数の上限
+const ASK_AT_ONCE = 1000
+
+// 常駐が置いた、行の鍵の並び（JSON）から、同じ順の行の本文の並び（JSON）を引く口。答えるのは、その回に鍵を渡した行だけ。
+// 本文が大きければ、鍵の並びの頭から入る分だけを答える
 const hostRowsOf = globalThis as { matomezuHostRows?: (keys: string) => string }
 
-// 常駐が鍵 keys だけを渡した行を、覚えに無い物は常駐から 1 回で引いて並べる。行の並び rows があるか、鍵が無いか、口が無ければ withKeptRows と同じ
+// 常駐が鍵 keys だけを渡した行を、覚えに無い物は常駐から引いて並べる。行の並び rows があるか、鍵が無いか、口が無ければ withKeptRows と同じ
 export function rowsOfKeys(kept: KeptRows, rows: readonly unknown[], keys: readonly string[] | undefined): unknown[] {
   const ask = hostRowsOf.matomezuHostRows
   if (rows.length > 0 || !keys || keys.length === 0 || !ask) return withKeptRows(kept, rows, keys)
   const missing = [...new Set(keys.filter(k => !kept.byKey.has(k)))]
-  const bodies = missing.length > 0 ? (JSON.parse(ask(JSON.stringify(missing))) as unknown[]) : []
+  const bodies: unknown[] = []
+  while (bodies.length < missing.length) {
+    const got = JSON.parse(ask(JSON.stringify(missing.slice(bodies.length, bodies.length + ASK_AT_ONCE)))) as unknown[]
+    if (got.length === 0) break
+    for (const body of got) bodies.push(body)
+  }
   const asked = new Map(missing.map((k, i) => [k, bodies[i]]))
   return withKeptRows(
     kept,

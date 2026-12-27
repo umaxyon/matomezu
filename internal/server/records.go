@@ -426,15 +426,7 @@ func (h *Hub) matchPageCopies(kinds []engine.Kind) error {
 // takeRecordsMigrated は、窓への知らせ migrated（ページの数）に、版を移し替えたレコードの数と写しの数を添えて返し、その数を忘れる（h.mu を持って呼ぶ）
 func (h *Hub) takeRecordsMigrated(migrated []engine.Migrated) []engine.Migrated {
 	out := append([]engine.Migrated{}, migrated...)
-	for _, r := range h.recordsMigrated {
-		i := slices.IndexFunc(out, func(m engine.Migrated) bool { return m.Plugin == r.Plugin })
-		if i < 0 {
-			out = append(out, engine.Migrated{Plugin: r.Plugin})
-			i = len(out) - 1
-		}
-		out[i].Records += r.Records
-		out[i].Pages += r.Pages
-	}
+	out = engine.AddMigrated(out, h.recordsMigrated)
 	h.recordsMigrated = nil
 	return out
 }

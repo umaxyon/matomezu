@@ -199,15 +199,10 @@ func (h *Hub) SettleAIEditTicket(act, entry string, places []string, lost json.R
 
 // titleOfToldBook は、AI に渡す物のブック id の名前（置いていないブックとゴミ箱の中のブックの物は渡さないので false。h.mu を持って呼ぶ）
 func (h *Hub) titleOfToldBook(id string) (string, bool) {
-	e, ok := h.books[id]
-	if !ok || h.outOfSight(id) {
+	if !h.hasBook(id) || h.outOfSight(id) {
 		return "", false
 	}
-	var head struct {
-		Title string `json:"title"`
-	}
-	_ = json.Unmarshal(e.body, &head)
-	return head.Title, true
+	return bodyTitle(h.folders[id].body), true
 }
 
 // titleOfStageEntry は、見られる前に消えた分を記したときのステージエントリ id（ブックか、ブックの外のページ・バインダ）の、AI に渡す名前。記したあとでブックやバインダへ

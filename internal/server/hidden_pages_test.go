@@ -43,8 +43,6 @@ func hiddenPagesHub(t *testing.T) *Hub {
 		h.pages[id] = newPageRow(json.RawMessage(page(id, id == "hidden" || id == "hslide" || id == "outhidden" || id == "ohp")), 1)
 		h.places[id] = at
 	}
-	h.books["b"] = newEntry(json.RawMessage(`{"id":"b","title":"b","lineup":[`+page("shown", false)+`,`+page("hidden", true)+
-		`,{"kind":"binder","id":"bd","title":"bd","pageType":"t","lineup":[`+page("slide", false)+`,`+page("hslide", true)+`]}]}`), 1)
 	return h
 }
 
@@ -152,7 +150,7 @@ func TestAnnotationsOfAHiddenPageDoNotAwait(t *testing.T) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.annotations["hidden"] = json.RawMessage(`[{"id":"n"}]`)
-	if _, kept := h.annotatedIn([]string{"b"}); len(kept) != 0 {
+	if kept := h.annotatedIn([]string{"b"}); len(kept) != 0 {
 		t.Errorf("annotated = %v, want nothing", kept)
 	}
 }

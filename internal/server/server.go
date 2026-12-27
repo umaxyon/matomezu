@@ -536,7 +536,7 @@ func (o Options) data(w http.ResponseWriter, r *http.Request) {
 	if roleOf(r) == CookieRoleVisitor {
 		data = o.Hub.VisitorData(data)
 	}
-	writeJSON(w, data)
+	writeJSONInParts(w, data)
 }
 
 // checkUpdate は、画面の口: 新しい版を今確かめ、結果を返す。聞けなければ 502（前の結果は変えない）
