@@ -5,7 +5,7 @@ import { enumValuesOf } from "../../../web/src/core/enum"
 import { backyardIdOf, HOME_ID } from "../../../web/src/core/folders"
 import type { World } from "../../../web/src/core/perform-world"
 import { performIn } from "../../../web/src/core/perform-world"
-import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
+import { WORKER_BOOKS } from "../../../web/src/plugins/base/library/backyards"
 import { MANUAL, ORIGINALS } from "../../../web/src/plugins/manual"
 import { roomKey, YARD, yardCtx } from "../../backyard"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
@@ -36,7 +36,7 @@ function world(): World {
       [YARD]: {
         folderRole: "backyard",
         id: YARD,
-        backyard: TICKETS_HISTORY.id,
+        backyard: WORKER_BOOKS.id,
         lineup: [{ kind: "book", id: "b1", workKey: roomKey("r1") }],
       },
     },

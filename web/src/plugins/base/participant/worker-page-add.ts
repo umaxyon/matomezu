@@ -1,4 +1,4 @@
-// ワーカーブックにページを足す: ワークルームのワーカーブック（tickets-history の 1 冊。引数 owner が省かれれば workerBookOf が引く今の作業のブック、workroom ならワークルーム自身のブック）の最後に、ページを 1 枚足す。
+// ワーカーブックにページを足す: ワークルームのワーカーブック（worker-books の 1 冊。引数 owner が省かれれば workerBookOf が引く今の作業のブック、workroom ならワークルーム自身のブック）の最後に、ページを 1 枚足す。
 // ブックがまだ無ければ、同じ書き込みで作る（名前はワーカーブックの名前、並びのエントリに workKey）。空のブックは作らない。
 // どのワークルームかは、AI なら自分のワークルーム（workroom を省ける）、利用者なら workroom で渡す。書けるかは認可ステップ worker-book が決める
 import { z } from "zod"
@@ -8,7 +8,7 @@ import type { Library, WorkKey } from "../../../core/folders"
 import { idRef } from "../../../core/id-ref"
 import { kit } from "../kit"
 import { type BackyardBookEdit, withBackyardBook } from "../library/backyard-book"
-import { TICKETS_HISTORY } from "../library/backyards"
+import { WORKER_BOOKS } from "../library/backyards"
 import { MY_WORKDESK } from "../library/system-folders"
 import { NEW_PAGE_ARGS, type NewPageResult, type NotWritten, newPageIdShape, PAGE_ADD } from "../pages/page-add"
 import { readerIn } from "../utils/record-readers"
@@ -115,7 +115,7 @@ function ownersBookOf(ctx: ActionContext, room: string, owner: WorkerBookOwner):
   return { workKey, title: workerBookTitleOf(ctx.catalog, readerIn(ctx), workKey) }
 }
 
-// ワーカーブック（tickets-history の workKey のブック）を edit で変える。ワークルーム自身のブックなら、タイプが名乗ったページ（workroomPages）の欠けた物を先に足す
+// ワーカーブック（worker-books の workKey のブック）を edit で変える。ワークルーム自身のブックなら、タイプが名乗ったページ（workroomPages）の欠けた物を先に足す
 const editWorkerBook = <R>(
   library: Library,
   workKey: WorkKey,
@@ -125,7 +125,7 @@ const editWorkerBook = <R>(
 ): { next: Library; book: string; result: R } | NotWritten =>
   withBackyardBook(
     library,
-    TICKETS_HISTORY.id,
+    WORKER_BOOKS.id,
     workKey,
     title,
     ctx,

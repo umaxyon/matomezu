@@ -1,4 +1,4 @@
-// 書庫の検索の作業履歴（base の library/work-history-search）: tickets-history の中の、作業のレコードの名前を引けるワーカーブックから、
+// 書庫の検索の作業履歴（base の library/work-history-search）: worker-books の中の、作業のレコードの名前を引けるワーカーブックから、
 // 作業のレコードの名前に言葉を含むブックと、名前に言葉を含む中のバインダ・ページを探す
 import { expect, test } from "bun:test"
 import type { CoreCatalog } from "../../../web/src/core/core-catalog"
@@ -40,7 +40,7 @@ const records = {
 } as unknown as Records
 const read = readerOf(catalog, sourceOf(records), workRecordNameReadsOf(catalog))
 
-// tickets-history に、t9 のブック b9（ページ「絵の案」と、バインダ「閉じる絵」の中のページ「動き」と、ページの無いバインダ「閉じる空き」）・
+// worker-books に、t9 のブック b9（ページ「絵の案」と、バインダ「閉じる絵」の中のページ「動き」と、ページの無いバインダ「閉じる空き」）・
 // t12 のブック b12（ページ「閉じる」）・ワークルーム r1 自身のブック br（ページ「閉じる」）・t10000 と t9999 のブックを、作った順に置いた書庫
 function library(): Library {
   const base = libraryWith([
@@ -62,7 +62,7 @@ function library(): Library {
       [YARD]: {
         folderRole: "backyard",
         id: YARD,
-        backyard: "@matomezu/base:tickets-history",
+        backyard: "@matomezu/base:worker-books",
         lineup: [
           { kind: "book", id: "b9", workKey: { subject: "t", id: "t9" } },
           { kind: "book", id: "br", workKey: roomKey("r1") },

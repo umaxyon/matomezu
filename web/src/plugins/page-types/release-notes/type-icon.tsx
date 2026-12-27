@@ -1,4 +1,4 @@
-// リリースノートのアイコン（24 の四角の固定色。罫線の紙）。行の頭の半券は base の TicketStubIcon
+// リリースノートのアイコン（24 の四角の固定色。罫線の紙）。行の頭の半券は base の WorkRecordStubIcon
 
 export const ReleaseNotesIcon = ({ size = 16 }: { size?: number }) => (
   <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">

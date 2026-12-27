@@ -148,9 +148,9 @@ import {
   SHOWN_ROWS_CHECK,
   SHOWN_ROWS_COMMANDS_CHECK,
   SHOWN_UNDER_CHECK,
-  TICKETS_HISTORY,
   TRASH_EMPTY,
   UNREADABLE_NOTICE_CLOSED,
+  WORKER_BOOKS,
   WORKROOMS,
 } from "./library"
 import { BOOK_LOCK, BOOK_UNLOCK, ENTRY_LOCK, ENTRY_UNLOCK, LOCK, LOCKABLE_CHECK, PAGE_LOCK, PAGE_UNLOCK } from "./lock"
@@ -1283,7 +1283,7 @@ export const BASE = defineBuiltin(
     ],
     annotations: [NOTE, MARK],
     systemFolders: [DOCUMENTS, WORKROOMS, SCRAP_TRAY, EXAMPLES_FOLDER],
-    backyards: [TICKETS_HISTORY, ADMIN_BOOK, TOUR_BOOK],
+    backyards: [WORKER_BOOKS, ADMIN_BOOK, TOUR_BOOK],
     followSteps: [
       FOLLOW_WORKROOM_BOOK,
       FOLLOW_ADMIN_BOOK,
@@ -1807,7 +1807,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:examples": typeof EXAMPLES_FOLDER
   }
   interface BackyardTable {
-    "@matomezu/base:tickets-history": typeof TICKETS_HISTORY
+    "@matomezu/base:worker-books": typeof WORKER_BOOKS
     "@matomezu/base:admin-book": typeof ADMIN_BOOK
     "@matomezu/base:tour-book": typeof TOUR_BOOK
   }

@@ -30,6 +30,12 @@ export const sources = filesUnder(SRC).map(path => ({
   rel: relative(SRC, path),
   text: readFileSync(path, "utf8"),
 }))
+
+// 文の途中の id と、プラグインの id だけの物も拾う（行の頭か空白のあとの // から後ろのコメントは見ない）
+export function pluginIdsIn(text: string): string[] {
+  return text.replace(/(^|\s)\/\/.*$/gm, "").match(/@matomezu\/[a-z0-9-]+(?::[a-z0-9-]+)?/g) ?? []
+}
+
 export const crateOf = (rel: string) => rel.split("/")[0]!
 // 読んでよい物をクレートで 1 行に書いたクレートは、自分のフォルダの中のファイルも読んでよい（ファイルごとに書いたクレートは、その行のとおり）
 const READS_OWN = ["core", "store", "ui", "host-client", "engine"]

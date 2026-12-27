@@ -6,7 +6,7 @@ import type { CoreCatalog } from "../../../web/src/core/core-catalog"
 import type { Folder, Folders } from "../../../web/src/core/folders"
 import { sourceOf } from "../../../web/src/core/record-source"
 import type { Records } from "../../../web/src/core/records"
-import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
+import { WORKER_BOOKS } from "../../../web/src/plugins/base/library/backyards"
 import { MY_WORKDESK, WORKROOMS } from "../../../web/src/plugins/base/library/system-folders"
 import { type BriefingPart, joinedBriefingIn } from "../../../web/src/plugins/base/participant/joined-briefing"
 import { myWorkdeskIn } from "../../../web/src/plugins/base/participant/my-workdesk"
@@ -29,7 +29,7 @@ const folders: Folders = {
   [YARD]: {
     folderRole: "backyard",
     id: YARD,
-    backyard: TICKETS_HISTORY.id,
+    backyard: WORKER_BOOKS.id,
     lineup: [
       { kind: "book", id: "b1", workKey: { subject: WORKROOM.id, id: "r1" } },
       { kind: "book", id: "b2", workKey: { subject: WORKROOM.id, id: "r2" } },

@@ -1181,7 +1181,6 @@
 - `TextSettingControl`
 - `ThemeSelect`
 - `themeVars`
-- `TicketStubIcon`
 - `Tip`
 - `TitledArea`
 - `TokenScope`
@@ -1410,6 +1409,7 @@
 - `WIDE_SEARCH_TAB`
 - `WorkerBookPages`
 - `WorkRecordLink`
+- `WorkRecordStubIcon`
 - `WriteMailIcon`
 - `YouOrVisitor`
 

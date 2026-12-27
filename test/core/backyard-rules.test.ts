@@ -8,7 +8,7 @@ import type { Library } from "../../web/src/core/folders"
 import { backyardBreach } from "../../web/src/core/perform-library"
 import { performIn } from "../../web/src/core/perform-world"
 import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
-import { TICKETS_HISTORY } from "../../web/src/plugins/base/library/backyards"
+import { WORKER_BOOKS } from "../../web/src/plugins/base/library/backyards"
 import { placedInBackyard } from "../../web/src/plugins/base/participant/placed-in-backyard"
 import { withBook } from "../../web/src/plugins/base/utils/with-book"
 import { roomKey, yardCtx, yardWorld } from "../backyard"
@@ -34,12 +34,12 @@ test("バックヤードに新しいブックを作れるのは、持ち主の�
   const now = placedInBackyard(
     withBook(was, testBook("b9", "九", [drawingPage("n1")])),
     "b9",
-    TICKETS_HISTORY.id,
+    WORKER_BOOKS.id,
     roomKey("r9"),
   ) as Library
   const closed: CoreCatalog = {
     ...CORE_CATALOG,
-    backyards: new Map(CORE_CATALOG.backyards).set(TICKETS_HISTORY.id, { id: TICKETS_HISTORY.id }),
+    backyards: new Map(CORE_CATALOG.backyards).set(WORKER_BOOKS.id, { id: WORKER_BOOKS.id }),
   }
   const by = (id: string, catalog: CoreCatalog = closed) => backyardBreach(catalog, { id } as ActionDef, was, now)
   expect(by("@matomezu/base:worker-page-add")).toBeNull()

@@ -24,7 +24,7 @@ type Done = PerformedIn & {
 export function world() {
   const library = libraryWith([])
   const yards = Object.fromEntries(
-    [PROJECT_INFO, "@matomezu/base:admin-book", "@matomezu/base:tickets-history"].map(b => [
+    [PROJECT_INFO, "@matomezu/base:admin-book", "@matomezu/base:worker-books"].map(b => [
       backyardIdOf(b),
       { folderRole: "backyard" as const, id: backyardIdOf(b), backyard: b, lineup: [] },
     ]),
