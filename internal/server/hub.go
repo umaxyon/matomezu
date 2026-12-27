@@ -183,9 +183,11 @@ type Hub struct {
 	wakeLostAt             map[string]time.Time                  // 参加者の id → つながっていた通り道が切れた時点（つながるか、呼ばれたら消す。watch.go）
 	watchToldAt            map[string]time.Time                  // 参加者の id → 通り道が無いので watch を動かすよう、AI に最後に伝えた時点（つながるか、会話が移ったら消す。watch_due.go）
 	startedAt              time.Time                             // 常駐が起動した時点
-	offscreen              map[aiProgram]offscreenSet            // AI のプログラム → 利用者と話している所のどこにも出ていないと伝えたセッションの集まり（メモリだけ。offscreen.go）
+	offscreen              map[aiProgram]toldSessions            // AI のプログラム → 利用者と話している所のどこにも出ていないと伝えたセッションの集まり（メモリだけ。offscreen.go）
 	offscreenTold          map[string]bool                       // 最後に知らせた、出ていないセッションの集まり（offscreen.go）
 	offscreenTimer         *time.Timer                           // 次に出ていないセッションの集まりが古くなる時点のタイマー（offscreen.go）
+	clearable              map[aiProgram]toldSessions            // AI のプログラム → 今会話のクリアができると伝えたセッションの集まり（メモリだけ。clearable.go）
+	clearableTimer         *time.Timer                           // 次にクリアできるセッションの集まりが古くなる時点のタイマー（clearable.go）
 	waitingShown           map[string]int                        // 参加者の id → 窓に知らせた、未配達のメッセージ（AI 未達）の数（0 は持たない。waiting_wakes.go）
 	programsKept           json.RawMessage                       // 置き場所に書いた、AI のプログラムの後の会話の残す形（wake_kept.go）
 	wakesKept              json.RawMessage                       // 置き場所に書いた、起こす知らせのキューの残す形（変わったときだけ書く。wake_kept.go）

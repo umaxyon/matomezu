@@ -402,7 +402,7 @@ test("クリア後の起こす知らせで参加が移らなければ、元の�
     try {
       const clears = clearsOf(m)!
       let request = ""
-      clears.ready("old", async data => {
+      clears.ready("old", async (_event, data) => {
         request = data.request
         clears.claim(data)
       })

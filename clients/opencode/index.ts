@@ -11,8 +11,10 @@
 // - 利用者に見せる文（hook prompt の答えの message）: プラグインの RPC の知らせで、その会話を開いている TUI に渡す（TUI のプラグイン tui.ts がトーストで出す）
 // - 置き換えた会話（RPC のメソッド left・arrived）: TUI のプラグインが、/new と /clear で離れた会話と、そのあと開いた会話を渡す。
 //   新しい会話の最初のターンで、置き換えた前の会話を hook prompt に添える（replaced.ts）
-// - 出ていない会話（RPC のメソッド shown）: TUI のプラグインが出している会話を間をおいて渡す。どの TUI にも出ていない会話の集まりを、
+// - 出ていない会話（RPC のメソッド shown）: TUI のプラグインが出している会話を間をおいて渡す。どの TUI にもデスクトップ版のタブにも出ていない会話の集まりを、
 //   matomezu opencode hook offscreen で matomezu に送る（offscreen.ts。ターンの始まりとモデルの呼び出しも、会話が動いた印にする）
+// - クリアを引き受けられる会話（RPC のメソッド clearable）: TUI とデスクトップ版の画面の部品（gui/）が間をおいて渡す。その集まりを watch の標準入力で
+//   matomezu に送り、画面の無い会話のクリアの頼みを初めから断らせる（clearable.ts）
 // - MCP: matomezu の MCP を、フォルダごとに "matomezu" の名で足す（開くフォルダが matomezu のリポジトリなら、開発の常駐を選ぶ）
 // 親を持つ会話（サブエージェントの会話）では、ターンの始まりとモデルを行わない（Claude Code はサブエージェントのターンでフックを呼ばない）
 // どの matomezu を呼ぶかは findMatomezu が決める。見つからなければ何もしない。PATH に入口はあるが本体が分からなければ、ターンの始まりにその訳を AI に伝えるだけ（tellMissing）
@@ -25,6 +27,7 @@ import {
   ignore,
   type McpServer,
   mcpServer,
+  noteClearable,
   onCompaction,
   quietly,
   replaced,
@@ -47,12 +50,15 @@ import {
   type ArrivedData,
   CLAIM_METHOD,
   CLEAR_EVENT,
+  CLEARABLE_METHOD,
+  type ClearableData,
   type ClearData,
   FAILED_METHOD,
   LEFT_METHOD,
   type LeftData,
   MESSAGE_EVENT,
   type MessageData,
+  MOVED_EVENT,
   RPC_ID,
   SHOWN_METHOD,
   type ShownData,
@@ -68,6 +74,7 @@ const notices = Rpc.define({
   methods: {
     [CLAIM_METHOD]: { input: clearData, output: Schema.Struct({ text: Schema.String }) },
     [FAILED_METHOD]: { input: clearData, output: done },
+    [CLEARABLE_METHOD]: { input: Schema.Struct({ sessions: Schema.Array(Schema.String) }), output: done },
     [LEFT_METHOD]: { input: Schema.Struct({ tui: Schema.String, from: Schema.String }), output: done },
     [ARRIVED_METHOD]: {
       input: Schema.Struct({ tui: Schema.String, sessionID: Schema.String, from: Schema.String }),
@@ -77,6 +84,7 @@ const notices = Rpc.define({
   },
   events: {
     [CLEAR_EVENT]: { schema: clearData },
+    [MOVED_EVENT]: { schema: clearData },
     [MESSAGE_EVENT]: { schema: Schema.Struct({ sessionID: Schema.String, message: Schema.String }) },
   },
 })
@@ -90,6 +98,7 @@ type Context = UsageApi & {
       handlers: {
         [CLAIM_METHOD]: (input: ClearData) => Promise<object>
         [FAILED_METHOD]: (input: ClearData) => Promise<object>
+        [CLEARABLE_METHOD]: (input: ClearableData) => Promise<object>
         [LEFT_METHOD]: (input: LeftData) => Promise<object>
         [ARRIVED_METHOD]: (input: ArrivedData) => Promise<object>
         [SHOWN_METHOD]: (input: ShownData) => Promise<object>
@@ -118,6 +127,12 @@ export default {
           clearsOf(m)?.failed(input)
           return {}
         },
+        [CLEARABLE_METHOD]: async input => {
+          // 画面に開いている会話は、寝かせない（TUI に出たあとデスクトップ版で開いた会話は、shown が来なくなる）
+          for (const id of input.sessions) onActive(seen(), id)
+          noteClearable(input.sessions)
+          return {}
+        },
         [LEFT_METHOD]: async input => {
           onLeft(replaced(), input)
           return {}
@@ -135,7 +150,7 @@ export default {
     const say: Say = async (sessionID, message) => rpc?.events.emit(MESSAGE_EVENT, { sessionID, message })
     const usage = new AbortController()
     void quietly(() =>
-      watchUsage(ctx, m, usage.signal, undefined, rpc ? data => rpc.events.emit(CLEAR_EVENT, data) : undefined),
+      watchUsage(ctx, m, usage.signal, undefined, rpc ? (event, data) => rpc.events.emit(event, data) : undefined),
     )
     const stopWatch = startWatch(m)
     const stopOffscreen = startOffscreen(m)

@@ -16,6 +16,7 @@ const (
 	RepliedNoticesPath = "api/ai/replied-notices"
 	HeardRepliesPath   = "api/ai/replied-notices/heard"
 	OffscreenPath      = "api/ai/offscreen"
+	ClearablePath      = "api/ai/clearable"
 	ContextUsePath     = "api/ai/context-use"
 	WorktreeEditPath   = "api/ai/worktree-edit"
 )
@@ -89,6 +90,13 @@ type CompactedRequest struct {
 
 // Offscreen は画面に出ていない会話の一覧。空の配列は該当なし。
 type Offscreen struct {
+	Host      string   `json:"host"`
+	HostSpace string   `json:"hostSpace"`
+	Sessions  []string `json:"sessions"`
+}
+
+// Clearable は、今会話のクリアができる会話の一覧。空の配列は該当なし。
+type Clearable struct {
 	Host      string   `json:"host"`
 	HostSpace string   `json:"hostSpace"`
 	Sessions  []string `json:"sessions"`

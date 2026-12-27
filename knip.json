@@ -12,6 +12,7 @@
     "e2e/global-setup.ts",
     "scripts/*.ts",
     "clients/claude-code/hooks/*.ts",
+    "clients/opencode/gui/init.ts",
     "clients/opencode/index.ts",
     "clients/opencode/tui.ts",
     "playwright*.ts"

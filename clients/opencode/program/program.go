@@ -17,6 +17,9 @@ const PluginRootEnv = "MATOMEZU_OPENCODE_PLUGIN_ROOT"
 // ClearEnv は、プラグインが会話のクリアを受け取れると見張りに伝える環境変数。
 const ClearEnv = "MATOMEZU_OPENCODE_CLEAR"
 
+// ClearableEnv は、プラグインが、クリアできる会話の集まりを見張りの標準入力に送ると伝える環境変数。
+const ClearableEnv = "MATOMEZU_OPENCODE_CLEARABLE"
+
 // MetaSession は、opencode が MCP のツールの呼び出しの _meta に添えるセッション id の置き場所（matomezu mcp --meta-session の値。JSON Pointer）
 var MetaSession = []string{"/ai.opencode~1sessionID"}
 

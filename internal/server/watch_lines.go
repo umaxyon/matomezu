@@ -45,14 +45,15 @@ const programSessionsMax = 256
 
 // WakeLimits は、受け取る側が名乗る流し方（0 は上限なし・間なし）
 type WakeLimits struct {
-	MaxLine   int           // 1 行の上限（字）。超える行は改行で分ける
-	MaxNotice int           // 1 回の知らせの上限（字。分けた改行も数える）
-	Gap       time.Duration // 知らせと知らせの間
-	Breaks    bool          // 改行を含む知らせを 1 つの知らせで受ける（AI 間メッセージは、送り手の行と本文の行に分けて流す）
-	Ahead     bool          // 貸した知らせの結果を待たずに、続きの知らせも流す（受け取る側は、会話に入ったかが分かるまで結果を返さない。AI のターンの間は入らない）
-	Sessions  bool          // この通り道に届く参加中の会話のセッション id 一覧を event: sessions で流す（sessions=1）
-	ClearIn   string        // 会話のクリアのあとの会話（aiwire.ClearInSame なら同じ会話のまま空になる。空なら別の会話になる。clearIn=...）
-	Refresh   []string      // この通り道が受けられるリフレッシュリクエストのやり方（aiwire.RefreshClear・RefreshCompact。refresh=...）
+	MaxLine     int           // 1 行の上限（字）。超える行は改行で分ける
+	MaxNotice   int           // 1 回の知らせの上限（字。分けた改行も数える）
+	Gap         time.Duration // 知らせと知らせの間
+	Breaks      bool          // 改行を含む知らせを 1 つの知らせで受ける（AI 間メッセージは、送り手の行と本文の行に分けて流す）
+	Ahead       bool          // 貸した知らせの結果を待たずに、続きの知らせも流す（受け取る側は、会話に入ったかが分かるまで結果を返さない。AI のターンの間は入らない）
+	Sessions    bool          // この通り道に届く参加中の会話のセッション id 一覧を event: sessions で流す（sessions=1）
+	ClearIn     string        // 会話のクリアのあとの会話（aiwire.ClearInSame なら同じ会話のまま空になる。空なら別の会話になる。clearIn=...）
+	ClearListed bool          // 会話のクリアは、同じ AI のプログラムがクリアできると伝えたセッション（clearable.go）だけでできる（clearListed=1）
+	Refresh     []string      // この通り道が受けられるリフレッシュリクエストのやり方（aiwire.RefreshClear・RefreshCompact。refresh=...）
 }
 
 // shape は、知らせ text のうち 1 行の上限を超える行を、改行で分けた文。続きの行の頭には、知らせの頭にならない印を付ける（印も上限に数える。上限が印より短ければ 1 字ずつ）
@@ -330,7 +331,7 @@ func (h *Hub) noteWakesLocked() {
 }
 
 // refreshModesLocked は、参加者 id が受けられるリフレッシュリクエストのやり方（フックが名乗ったやり方と、
-// 届いている通り道が名乗ったやり方の和集合。固定順・重複なし。準備中か終わったセッションなら空。h.mu を持って呼ぶ）
+// 届いている通り道が名乗ったやり方の和集合。clearListed の通り道の会話のクリアは、伝えられたセッションだけ。固定順・重複なし。準備中か終わったセッションなら空。h.mu を持って呼ぶ）
 func (h *Hub) refreshModesLocked(id string) []string {
 	n := h.participantNotes[id]
 	if !n.ready() || n.Ended {
@@ -348,6 +349,9 @@ func (h *Hub) refreshModesLocked(id string) []string {
 	for l := range h.wakeLines {
 		if len(l.limits.Refresh) > 0 && h.lendsTo(l, n) && !h.wakeAbsent[id][l.id] {
 			for _, m := range l.limits.Refresh {
+				if m == aiwire.RefreshClear && l.limits.ClearListed && !h.clearableLocked(l.program, n.SessionID, time.Now()) {
+					continue
+				}
 				add(m)
 			}
 		}

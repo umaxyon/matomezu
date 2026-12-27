@@ -107,7 +107,7 @@ func (h *Hub) nextWake(l *wakeLine, now time.Time) (aiwire.WakeOut, bool) {
 			if it.kind != wakeRefreshFailed && h.refreshingOnWatchLocked(id) {
 				break
 			}
-			if l.limits.Ahead && it.lentTo == l.id {
+			if l.limits.Ahead && it.lentTo == l.id || h.handoffWaits(*it) {
 				continue
 			}
 			if it.lentTo == 0 && it.heldBy == 0 && !now.Before(it.notBefore) && (pick == nil || it.seq < pick.seq) {
@@ -129,7 +129,7 @@ func (h *Hub) nextWake(l *wakeLine, now time.Time) (aiwire.WakeOut, bool) {
 		at := slices.IndexFunc(q, func(it wakeItem) bool { return it.seq == pick.seq })
 		for i := at + 1; i < len(q); i++ {
 			it := &q[i]
-			if it.act != pick.act || it.lentTo != 0 || it.heldBy != 0 || it.replyOnly || !it.replied.IsZero() || it.pointed || now.Before(it.notBefore) {
+			if it.act != pick.act || h.handoffWaits(*it) || it.lentTo != 0 || it.heldBy != 0 || it.replyOnly || !it.replied.IsZero() || it.pointed || now.Before(it.notBefore) {
 				break
 			}
 			joined := text + "\n" + wakeText(*it, l.limits)
@@ -293,6 +293,8 @@ func (h *Hub) takeCallLines(id string) []string {
 		case !it.replied.IsZero() || h.passesReplyHeld(id, it):
 			kept = append(kept, it)
 		case it.kind == wakeHandoff && h.handoffGone(it):
+		case h.handoffWaits(it):
+			kept = append(kept, it)
 		case it.kind == wakeAwaiting && h.awaitedGone(it.awaited):
 		case !answer:
 			lines = append(lines, it.line)

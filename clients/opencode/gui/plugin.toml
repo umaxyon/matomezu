@@ -1,0 +1,7 @@
+id = "matomezu"
+name = "matomezu"
+version = "0.1.0"
+contract = "1.22"
+description = "Opens the new conversation when matomezu clears a conversation that is open in a tab"
+entry = "init.ts"
+capabilities = ["server-write", "server-rpc"]
