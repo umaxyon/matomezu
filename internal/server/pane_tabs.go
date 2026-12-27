@@ -55,11 +55,12 @@ type paneRun struct {
 }
 
 // paneSession は 1 つの会話の、AI のプログラムのプロセス id と、動いているツール（呼び出しの id で引く）と、終わりの知らせが来ないままターンが終わったツールと、
-// このターンにツールを使ったかと、今の番号と、番号が替わったら閉じる物
+// ターンの間でないか（ターンが終わってから、次のターンの始まりの知らせが来るまで）と、最後のターンの始まりよりあとにツールを使ったかと、今の番号と、番号が替わったら閉じる物
 type paneSession struct {
 	host    string
 	running map[string]paneRun
 	left    map[string]paneRun
+	idle    bool
 	used    bool
 	seq     string
 	changed chan struct{}
@@ -83,7 +84,7 @@ func NewPaneTabs() *PaneTabs {
 func (p *PaneTabs) sessionLocked(id string) *paneSession {
 	s := p.sessions[id]
 	if s == nil {
-		s = &paneSession{running: map[string]paneRun{}, left: map[string]paneRun{}, seq: randomHex(), changed: make(chan struct{})}
+		s = &paneSession{running: map[string]paneRun{}, left: map[string]paneRun{}, idle: true, seq: randomHex(), changed: make(chan struct{})}
 		p.sessions[id] = s
 	}
 	return s
@@ -185,6 +186,32 @@ func (p *PaneTabs) Lingers(session string) time.Duration {
 	return 0
 }
 
+// Talk は、会話 session のターンが始まった知らせ。ターンの間でないときに利用者が部品のボタンで動かしたツールを、始まったターンで AI が使った物に数えない
+// （数えると、そのターンを利用者が止めただけで、鍵が無効になる）。ターンの途中に届いた話しかけでは、そのターンで使った物を忘れない
+func (p *PaneTabs) Talk(session string) {
+	if session == "" {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	s := p.sessions[session]
+	if s == nil {
+		p.sessionLocked(session).idle = false
+		return
+	}
+	if s.idle && len(s.running) == 0 {
+		s.used = false
+	}
+	s.idle = false
+}
+
+// Busy は、会話 session の内蔵ブラウザで、今開いても鍵を渡せないツールが動いているか、動いているかもしれないか
+func (p *PaneTabs) Busy(session string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.sessions[session] != nil && p.touchedLocked(session)
+}
+
 // Stop は、会話 session のターンが終わったか、利用者が止めた（interrupted）知らせ。終わりの知らせが来ていないツールがあるか、
 // ツールを使ったターンを利用者が止めたなら、残りの操作があとから届いても通らないように、その会話の鍵を無効にする
 func (p *PaneTabs) Stop(session string, interrupted bool) {
@@ -195,7 +222,7 @@ func (p *PaneTabs) Stop(session string, interrupted bool) {
 		return
 	}
 	cut := len(s.running) > 0 || interrupted && s.used
-	s.used = false
+	s.used, s.idle = false, true
 	if !cut {
 		return
 	}

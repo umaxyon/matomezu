@@ -1630,6 +1630,7 @@ Removing or renaming an id listed here counts as a breaking change of the plugin
 - `@matomezu/base:listed-workrooms`
 - `@matomezu/base:mailbox-unread`
 - `@matomezu/base:note-expiry`
+- `@matomezu/base:open-button`
 - `@matomezu/base:participant-alive`
 - `@matomezu/base:session-rename`
 - `@matomezu/base:show-unreadable-folder`

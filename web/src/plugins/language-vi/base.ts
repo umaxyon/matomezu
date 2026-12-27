@@ -747,6 +747,17 @@ export const VI_BASE = {
   "@matomezu/base:Stopped: auto mode refused a tool": "Đã dừng: chế độ tự động từ chối công cụ",
   "@matomezu/base:Request to participate": "Yêu cầu tham gia",
   "@matomezu/base:Write a rejoin": "Viết lời đề nghị tham gia lại",
+  "@matomezu/base:Show the button that opens matomezu in the AI's app": "Hiện nút mở matomezu trong ứng dụng AI",
+  "@matomezu/base:Show a small bird below the message box of the AI's app. It works in Claude Desktop":
+    "Hiện một chú chim nhỏ dưới ô nhập của ứng dụng AI. Dùng được trong Claude Desktop",
+  "@matomezu/base:Open matomezu": "Mở matomezu",
+  "@matomezu/base:Open beside the chat": "Mở bên cạnh cuộc trò chuyện",
+  "@matomezu/base:The tab beside the chat is in front": "Đã đưa thẻ bên cạnh ra trước",
+  "@matomezu/base:Open it again": "Mở lại",
+  "@matomezu/base:Text you have not sent will be lost": "Văn bản chưa gửi sẽ mất",
+  "@matomezu/base:The AI is using the browser. Press this after it finishes":
+    "AI đang dùng trình duyệt. Hãy nhấn sau khi AI dùng xong",
+  "@matomezu/base:Could not open matomezu": "Không mở được matomezu",
   "@matomezu/base:Name sessions by work": "Đặt tên phiên theo công việc",
   "@matomezu/base:Name each AI's conversation by its work name, made from its workroom's name and its current work":
     "Đặt tên cuộc trò chuyện của mỗi AI theo tên công việc, ghép từ tên phòng làm việc và công việc hiện tại",

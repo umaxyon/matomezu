@@ -30,6 +30,7 @@ type claudeCodeCmd struct {
 	WatchAck   claudeWatchAckCmd   `cmd:"" name:"watch-ack" help:"For the plugin's mod that reads watch --via mod --ack=mod: tell matomezu whether a notice entered the conversation (exits with an error when matomezu could not be told)."`
 	RefreshDue claudeRefreshDueCmd `cmd:"" name:"refresh-due" help:"For the plugin's mod at the end of a turn: when the session's AI asked to have its conversation refreshed (refresh-request), print the text to submit after clearing the conversation (with --json, one JSON line {mode, text}: mode clear or compact, text only for clear), or nothing."`
 	ReloadDue  claudeReloadDueCmd  `cmd:"" name:"reload-due" help:"For the plugin's mod at the end of a turn: print reload when the session's plugin is older than the installed one and /reload-plugins brings the update, or nothing."`
+	OpenChoice claudeOpenChoiceCmd `cmd:"" name:"open-choice" help:"For the plugin's mod that draws the button that opens matomezu: print one JSON line telling whether matomezu runs, whether to show the button, its texts, and the address to open."`
 }
 
 type claudeReloadDueCmd struct {

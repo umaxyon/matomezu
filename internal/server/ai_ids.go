@@ -390,6 +390,7 @@ var shortenedPatterns = map[string]bool{
 	"POST /" + aiwire.RefreshReadyPath:        false,
 	"POST /" + aiwire.CompactedPath:           false,
 	"POST /" + aiwire.ReloadDuePath:           false,
+	"POST /" + aiwire.OpenChoicePath:          false,
 	"POST /" + aiwire.WatchDuePath:            false,
 	"POST /" + aiwire.HandoffDuePath:          false,
 	"POST /" + aiwire.ModelPath:               false,

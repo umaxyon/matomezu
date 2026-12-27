@@ -25,7 +25,7 @@ func (o Options) events(w http.ResponseWriter, r *http.Request) {
 	} else if roleOf(r) == CookieRolePane {
 		c = o.Hub.JoinPane(owner).conn
 	} else {
-		c = o.Hub.Join(owner).conn
+		c = o.Hub.join(owner, windowFrom{lan: lanScreenOf(r.Context()) != nil}).conn
 	}
 	defer o.Hub.Leave(c)
 	// 画面 cookie を取り消したら、その鍵でつないでいる知らせを切る（ブラウザはつなぎ直して断られ、開き方の案内になる）

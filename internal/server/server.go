@@ -105,6 +105,7 @@
 //	POST /api/ai/work-title {"sessionId"} そのセッションの作業名 {"workTitle"}（読むだけ。ターンの終わりのフックが読む。書かないなら空。talk_session.go の WorkTitle）
 //	POST /api/ai/watch/ack   {"line", "id", "result"} 起こす知らせの通り道に流した知らせを渡せたか（delivered・woken・absent・held・failed）。{} を返す（watch.go）
 //	POST /api/ai/reload-due  {"sessionId"} そのセッションの AI ごとの部品が今自分で読み直すか {"reload"}（AI のプログラムの部品がターンの終わりに訊く。client_update.go）
+//	POST /api/ai/open-choice {"sessionId"} AI のプログラムの画面に部品が出す、matomezu を開くボタンの様子 {"show", "usualOpen", "busy", "words"}（matomezu に参加していない会話の部品も訊く。open_choice.go）
 //	POST /api/ai/watch-due   {"sessionId", "talked"} そのセッションに起こす知らせの通り道が無い事を、AI に今伝えるか {"due", "reaches"}（AI が自分で watch を動かす AI のプログラムのフックが訊く。watch_due.go）
 //	POST /api/ai/talked      {"sessionId", "host", "hostSpace", "candidates", "woken", "prompt", "refreshModes", "refreshable", "pendingUpdate", "installed"} AI のターンが始まった（AI のフックが知らせる）。candidates が無く woken でなければ、利用者トリガートークのときに行うアクションを、アノテーションのあるブックごとに行い、AI に渡した、見られる前に消えた AI の変更を消す。 refreshModes は、AI ごとの部品ができるリフレッシュリクエストのやり方（無く refreshable なら会話のクリアだけ。refreshable は古い部品の名乗り）。
 //	                         woken は、利用者トリガートークでなく、裏の知らせ（watch の 1 行など）で始まったターンのフック（結びつけと「参加しました」の知らせだけを行う）。prompt（ターンの入力）が起こす知らせの通り道に貸した知らせの文（幾つかを改行でつないだ物も。WokenBy）でも同じ。
@@ -397,6 +398,7 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /"+aiwire.RefreshReadyPath, o.ai(o.aiRefreshReady))
 	mux.Handle("POST /"+aiwire.CompactedPath, o.ai(o.aiCompacted))
 	mux.Handle("POST /"+aiwire.ReloadDuePath, o.ai(o.aiReloadDue))
+	mux.Handle("POST /"+aiwire.OpenChoicePath, o.auth(o.aiOpenChoice))
 	mux.Handle("POST /"+aiwire.WatchDuePath, o.ai(o.aiWatchDue))
 	mux.Handle("POST /"+aiwire.HandoffDuePath, o.ai(o.aiHandoffDue))
 	mux.Handle("POST /"+aiwire.RepliedNoticesPath, o.ai(o.aiRepliedNotices))

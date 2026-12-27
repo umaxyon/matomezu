@@ -796,6 +796,17 @@ export const KO_BASE = {
   "@matomezu/base:Stopped: auto mode refused a tool": "자동 모드가 도구 사용을 거부함",
   "@matomezu/base:Request to participate": "참가 요청",
   "@matomezu/base:Write a rejoin": "재참가 작성",
+  "@matomezu/base:Show the button that opens matomezu in the AI's app": "AI 앱에 matomezu를 여는 버튼 표시",
+  "@matomezu/base:Show a small bird below the message box of the AI's app. It works in Claude Desktop":
+    "AI 앱의 입력란 아래에 작은 새를 표시합니다. Claude Desktop에서 쓸 수 있습니다",
+  "@matomezu/base:Open matomezu": "matomezu 열기",
+  "@matomezu/base:Open beside the chat": "옆에서 열기",
+  "@matomezu/base:The tab beside the chat is in front": "옆 탭을 앞으로 가져왔습니다",
+  "@matomezu/base:Open it again": "다시 열기",
+  "@matomezu/base:Text you have not sent will be lost": "보내지 않은 글은 사라집니다",
+  "@matomezu/base:The AI is using the browser. Press this after it finishes":
+    "AI가 브라우저를 쓰고 있습니다. 끝난 뒤에 눌러 주세요",
+  "@matomezu/base:Could not open matomezu": "열지 못했습니다",
   "@matomezu/base:Name sessions by work": "작업별로 세션 이름 짓기",
   "@matomezu/base:Name each AI's conversation by its work name, made from its workroom's name and its current work":
     "각 AI의 대화를 작업실 이름과 현재 작업으로 만든 작업 이름으로 지정",

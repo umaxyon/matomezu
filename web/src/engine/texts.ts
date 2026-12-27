@@ -6,7 +6,7 @@ import type { CoreCatalog } from "../core/core-catalog"
 import { detectLang, type Lang, translate } from "../core/i18n/i18n"
 import { langOf, restoreSettings } from "../core/settings"
 import { WARNINGS, type WarningLine, warning, warningLine } from "../core/warnings"
-import { JOINED_MESSAGE, leftTitleIn } from "../plugins/base"
+import { JOINED_MESSAGE, leftTitleIn, openChoiceIn } from "../plugins/base"
 import type { Assembled } from "../store/plugin"
 
 // 言語の設定が無いときの言語: 常駐が渡す利用者の窓の今の言語 userLang（空か、パックに無ければ英語）
@@ -38,6 +38,12 @@ export function leftTitle(of: Assembled, settings: string, userLang: string, wor
       room.sessionRename,
     ),
   )
+}
+
+// engine.ts の matomezuOpenChoice の中身（{"show", "words"} の JSON。言語は joinedText と同じ）
+export function openChoice(of: Assembled, settings: string, userLang: string): string {
+  const catalog = of.catalog.core
+  return JSON.stringify(openChoiceIn(catalog, restoreSettings(JSON.parse(settings)), userLangIn(catalog, userLang)))
 }
 
 const WindowWarningSchema = z.object({

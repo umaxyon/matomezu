@@ -1,0 +1,127 @@
+// matomezu を開くボタン（open-choice.tsx）を押した時の流れ。Claude Code の口には触れず、使う物を Ports で受ける。
+// 横（Claude Desktop の内蔵ブラウザ）で開くと、部品のフック（hooks.json の hook pane）が番地に印を足し、その窓から答えを送れるようになる
+
+import type { MatomezuOpenRow, MatomezuOpenWords } from "../types"
+
+// Choice は、matomezu claude-code open-choice の答え（常駐が立っていなければ running だけ）
+export type Choice = {
+  running: boolean
+  show?: boolean
+  url?: string
+  usualOpen?: boolean
+  busy?: boolean
+  words?: Record<string, string>
+}
+
+export type Row = MatomezuOpenRow
+
+export type Ports = {
+  // choose は、常駐の様子を訊く。start なら、立っていない常駐を立てる（読めなければ null）
+  choose: (start: boolean) => Promise<Choice | null>
+  // tool は、デスクトップアプリのツールを使う。断られた・失敗したなら投げる
+  tool: (call: { tool: string; [arg: string]: string }) => Promise<unknown>
+}
+
+const TABS = "mcp__Claude_Browser__tabs_context"
+const SELECT = "mcp__Claude_Browser__tabs_select"
+const OPEN = "mcp__Claude_Browser__preview_start"
+const NAVIGATE = "mcp__Claude_Browser__navigate"
+const SHOW = "mcp__ccd_view__show_pane"
+
+// WORDS は、常駐が一度も答えていない間の字（常駐が答えた字は、その上に重ねる）
+export const WORDS: MatomezuOpenWords = {
+  open: "Open matomezu",
+  beside: "Open beside the chat",
+  usual: "Open in your usual browser",
+  fronted: "The tab beside the chat is in front",
+  reopen: "Open it again",
+  reopenLoses: "Text you have not sent will be lost",
+  busy: "The AI is using the browser. Press this after it finishes",
+  failed: "Could not open matomezu",
+}
+
+// readChoice は、open-choice が出した 1 行を読む（形が違えば null）
+export function readChoice(line: string): Choice | null {
+  try {
+    const got = JSON.parse(line) as Partial<Choice> | null
+    return typeof got?.running === "boolean" ? (got as Choice) : null
+  } catch {
+    return null
+  }
+}
+
+// openedTab は、内蔵ブラウザのタブの一覧（ツールの返事）から、番地 url の matomezu を開いているタブの id を探す（前に出ている物を先に）。
+// 無い・読めないなら null（ほかのページを上書きしないように、新しいタブで開く）
+export function openedTab(said: unknown, url: string): string | null {
+  const here = placeOf(url)
+  const open = tabsIn(said).filter(t => here !== null && placeOf(t.origin) === here)
+  return (open.find(t => t.isActive) ?? open[0])?.tabId ?? null
+}
+
+type Tab = { tabId: string; origin: string; isActive?: boolean }
+
+// tabsIn は、ツールの返事の文にある一覧の JSON（後ろに、パネルが見えているかの 1 行が付く）
+function tabsIn(said: unknown): Tab[] {
+  const texts =
+    typeof said === "string" ? [said] : Array.isArray(said) ? said.map(b => (b as { text?: unknown })?.text) : []
+  for (const text of texts) {
+    if (typeof text !== "string") continue
+    try {
+      const got = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { tabs?: unknown }
+      if (Array.isArray(got.tabs))
+        return got.tabs.filter((t): t is Tab => typeof t?.tabId === "string" && typeof t.origin === "string")
+    } catch {
+      // 一覧でない文
+    }
+  }
+  return []
+}
+
+// placeOf は、番地のポート（このマシンの http でなければ null。localhost・127.0.0.1・[::1] は同じ所）
+function placeOf(url: string): string | null {
+  try {
+    const at = new URL(url)
+    const own = ["localhost", "127.0.0.1", "[::1]"].includes(at.hostname)
+    return at.protocol === "http:" && own ? at.port || "80" : null
+  } catch {
+    return null
+  }
+}
+
+// openBeside は、横で開く。開いているタブがあれば、読み直さずに前に出す（書きかけを失わない）
+export async function openBeside(ports: Ports): Promise<Row> {
+  return beside(ports, async url => {
+    const tab = openedTab(await ports.tool({ tool: TABS }), url)
+    if (tab === null) {
+      await ports.tool({ tool: OPEN, url })
+      return { kind: "closed" }
+    }
+    await ports.tool({ tool: SELECT, tabId: tab })
+    return { kind: "fronted", tab }
+  })
+}
+
+// reopenBeside は、前に出したタブ tab を開き直す（送れなくなったタブに、鍵を渡し直す）。タブが閉じられたか、ほかのページに移っていれば、新しいタブで開く
+export async function reopenBeside(ports: Ports, tab: string): Promise<Row> {
+  return beside(ports, async url => {
+    const still = tabsIn(await ports.tool({ tool: TABS })).some(
+      t => t.tabId === tab && placeOf(t.origin) === placeOf(url),
+    )
+    await ports.tool(still ? { tool: NAVIGATE, url, tabId: tab } : { tool: OPEN, url })
+    return { kind: "closed" }
+  })
+}
+
+async function beside(ports: Ports, open: (url: string) => Promise<Row>): Promise<Row> {
+  try {
+    const choice = await ports.choose(true)
+    if (!choice?.url) return { kind: "failed" }
+    if (choice.busy) return { kind: "busy" }
+    const row = await open(choice.url)
+    // 開くだけでは、アプリのパネルがブラウザに切り替わらない
+    await ports.tool({ tool: SHOW, pane: "preview" })
+    return row
+  } catch {
+    return { kind: "failed" }
+  }
+}

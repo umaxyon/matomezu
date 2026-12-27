@@ -175,8 +175,8 @@ func TestPartLinesHaveTheCurrentLines(t *testing.T) {
 		}
 		return out
 	})
-	// mod が呼ぶ行（register.ts の const X = ["matomezu", ...]。--session の後ろには会話の id を、watch-ack の後ろには知らせの値を入れる）
-	commands("claude-code/hooks/register.ts", func(data []byte) []string {
+	// mod が呼ぶ行（register.ts と open-choice.tsx の const X = ["matomezu", ...]。--session の後ろには会話の id を、watch-ack の後ろには知らせの値を入れる）
+	modLines := func(data []byte) []string {
 		var out []string
 		for _, m := range regexp.MustCompile(`(?m)^const \w+ = \[("matomezu".*)\]$`).FindAllStringSubmatch(string(data), -1) {
 			var argv []string
@@ -192,7 +192,9 @@ func TestPartLinesHaveTheCurrentLines(t *testing.T) {
 			out = append(out, strings.Join(argv, " "))
 		}
 		return out
-	})
+	}
+	commands("claude-code/hooks/register.ts", modLines)
+	commands("claude-code/hooks/open-choice.tsx", modLines)
 	// 部品の行から、matomezu の後ろを抜く（Codex のフックはシェルで包む: exec matomezu ...; と & $m.Source ...）
 	call := regexp.MustCompile(`(?:^matomezu |exec matomezu |& \$m\.Source )([^;}]*)`)
 	if len(current) < 10 {

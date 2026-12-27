@@ -53,6 +53,30 @@ export const PARTICIPANT_MESSAGES = defineMessages({
     en: "Name each AI's conversation by its work name, made from its workroom's name and its current work",
     ja: "AI の会話の名前を、ワークルームの名前と今の作業から作った作業名にする",
   },
+  "Show the button that opens matomezu in the AI's app": {
+    en: "Show the button that opens matomezu in the AI's app",
+    ja: "AI のアプリに、matomezu を開くボタンを出す",
+  },
+  "Show a small bird below the message box of the AI's app. It works in Claude Desktop": {
+    en: "Show a small bird below the message box of the AI's app. It works in Claude Desktop",
+    ja: "AI のアプリの、文を入力する所の下に、小さな鳥を出す。Claude Desktop で使える",
+  },
+  "Open matomezu": { en: "Open matomezu", ja: "matomezu を開く" },
+  "Open beside the chat": { en: "Open beside the chat", ja: "横で開く" },
+  "The tab beside the chat is in front": {
+    en: "The tab beside the chat is in front",
+    ja: "横のタブを前に出しました",
+  },
+  "Open it again": { en: "Open it again", ja: "開き直す" },
+  "Text you have not sent will be lost": {
+    en: "Text you have not sent will be lost",
+    ja: "送っていない文は消えます",
+  },
+  "The AI is using the browser. Press this after it finishes": {
+    en: "The AI is using the browser. Press this after it finishes",
+    ja: "AI がブラウザを使っています。終わってから押してください",
+  },
+  "Could not open matomezu": { en: "Could not open matomezu", ja: "開けませんでした" },
   "{name} (idle)": { en: "{name} (idle)", ja: "{name}（空き）" },
   "{name} (left)": { en: "{name} (left)", ja: "{name}（外れた）" },
   "Joined matomezu. Workroom name: {name}": {
