@@ -1,7 +1,7 @@
 package aiwire
 
-// PanePath は、AI の会話の中のブラウザ（内蔵ブラウザ）を AI が動かす前と後を、フックが知らせる口（POST。PaneCall に PaneMarks で答える）。
-// 会話が matomezu に参加していなくても知らせる
+// PanePath は、AI の会話の中のブラウザ（内蔵ブラウザ）について、matomezu のコマンドが常駐に知らせる口（POST。PaneCall に PaneMarks で答える）。
+// フックが、AI がツールを動かす前と後・ターンの終わりを知らせ（会話が matomezu に参加していなくても）、更新・削除のコマンドが、鍵を全部無効にするよう頼む（PaneForget）
 const PanePath = "api/ai/pane"
 
 // PaneStep は、内蔵ブラウザについての知らせの種類

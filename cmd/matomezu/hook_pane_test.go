@@ -9,6 +9,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -258,8 +261,16 @@ func TestAHookReadsALargeInput(t *testing.T) {
 	}
 }
 
-// matomezu が見つからないときは、ほかのサイトのツールまで止めない。時間切れだけは止める
-func TestThePaneHookLineEndsWellWithoutMatomezu(t *testing.T) {
+// paneBeforeLine は、使う前のフックの行の、matomezu を呼ぶ所
+const paneBeforeLine = "matomezu claude-code hook pane --before"
+
+// paneBeforeEnd は、そのあとの、見つからないときだけ成功で終える所。同じ字を、sh と PowerShell の両方が読む:
+//   - sh: PID と LASTEXITCODE は空。見つからないときの 127 だけが 0 になる（dash は、PATH にある実行権限の無い物も見つからないとする）。$( ) の中は、無いコマンドになって何も出さない
+//   - PowerShell: $PID があるので左の項は 0。右の項は、LASTEXITCODE が 0 でなく、最後の誤りが「コマンドが無い」（CommandName を持つ）でもないとき 1
+const paneBeforeEnd = `; exit $(( $? % 127 * !($PID + 0) + $($LASTEXITCODE -ne 0 -and !$Error[0].Exception.CommandName) + 0 ))`
+
+// matomezu が見つからないときは、ほかのサイトのツールまで止めない。ほかの失敗と時間切れは止める
+func TestThePaneHookLineFailsUnlessMatomezuIsMissing(t *testing.T) {
 	b, err := os.ReadFile("../../clients/claude-code/hooks/hooks.json")
 	if err != nil {
 		t.Fatal(err)
@@ -284,8 +295,56 @@ func TestThePaneHookLineEndsWellWithoutMatomezu(t *testing.T) {
 			got = append(got, g.Hooks...)
 		}
 	}
-	if want := (line{"matomezu claude-code hook pane --before; exit 0", 90, "block"}); len(got) != 1 || got[0] != want {
+	if want := (line{paneBeforeLine + paneBeforeEnd, 90, "block"}); len(got) != 1 || got[0] != want {
 		t.Errorf("the PreToolUse line of the pane hook is %+v; want %+v", got, want)
+	}
+}
+
+// 行の終わりは、どのシェルでも、コマンドが見つからないときだけ失敗を消す
+func TestThePaneHookLineEndsTheSameInEveryShell(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	broken := filepath.Join(dir, "broken.exe") // 在るのに動かせない物（Windows では壊れた実行ファイル、ほかでは実行権限が無い）
+	if err := os.WriteFile(broken, append([]byte("MZ"), make([]byte, 600)...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// 終了番号は、このテストの実行ファイル自身を呼んで作る
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := append(os.Environ(), "PATH="+strings.Join([]string{filepath.Dir(self), os.Getenv("PATH")}, string(os.PathListSeparator)))
+	shells := map[string][]string{"sh": {"-c"}, "bash": {"-c"}, "zsh": {"-c"}, "powershell": {"-NoProfile", "-NonInteractive", "-Command"}, "pwsh": {"-NoProfile", "-NonInteractive", "-Command"}}
+	ran := 0
+	for shell, flags := range shells {
+		path, err := exec.LookPath(shell)
+		if err != nil {
+			continue
+		}
+		ran++
+		for _, c := range []struct {
+			name, call string
+			fails      bool
+		}{
+			{"a missing command", "matomezu-that-is-not-here hook", false},
+			{"a command that ends well", filepath.Base(self) + " '-test.run=NoSuchTest'", false},
+			{"a command that fails", filepath.Base(self) + " '-test.no-such-flag'", true},
+			{"a command that cannot run", "./" + filepath.Base(broken) + " hook", true},
+		} {
+			cmd := exec.Command(path, append(slices.Clone(flags), c.call+paneBeforeEnd)...)
+			cmd.Dir, cmd.Env = dir, env
+			out, err := cmd.CombinedOutput()
+			var ended *exec.ExitError
+			if err != nil && !errors.As(err, &ended) {
+				t.Fatal(err)
+			}
+			if (err != nil) != c.fails {
+				t.Errorf("%s: %s ends with %v: %s", shell, c.name, err, out)
+			}
+		}
+	}
+	if ran == 0 {
+		t.Fatal("no shell is found")
 	}
 }
 
