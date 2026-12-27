@@ -23,6 +23,10 @@ const JOINED_KEY = "matomezu-joined"
 // opencode からこのプラグインを外すコマンド（clients/opencode/program の PluginRootEnv・Remove と同じ。Go のテストが見張る）
 const PLUGIN_ROOT_ENV = "MATOMEZU_OPENCODE_PLUGIN_ROOT"
 const REMOVE = "opencode plugin remove matomezu-opencode"
+
+// opencode のサーバーを立て直すために利用者がする操作（clients/opencode/program の RestartFix と同じ）
+const RESTART_FIX =
+  "run `opencode service restart` in a terminal (closing and opening opencode's screen is not enough; a reply in progress is interrupted, and goes on after the restart)."
 const pluginRoot = dirname(fileURLToPath(import.meta.url))
 
 // 会話のクリアを受け取れると見張りに伝える環境変数（clients/opencode/program の ClearEnv と同じ）
@@ -31,8 +35,20 @@ const CLEAR_ENV = "MATOMEZU_OPENCODE_CLEAR"
 // クリアできる会話の集まりを送ると見張りに伝える環境変数（clients/opencode/program の ClearableEnv と同じ）
 const CLEARABLE_ENV = "MATOMEZU_OPENCODE_CLEARABLE"
 
-// matomezu のコマンドの答えを待つ上限（ターンの始まりを止め続けない）
-const COMMAND_TIMEOUT = 10_000
+// 前の見張りが終わった訳を、次の見張りに伝える環境変数（clients/opencode/program の WatchEndedEnv と同じ。見張りがログに残す）
+const WATCH_ENDED_ENV = "MATOMEZU_OPENCODE_WATCH_ENDED"
+
+// 答えを待つコマンドの起動のしかた: 待つ上限（ターンの始まりを止め続けない）。opencode のサーバーはコンソールを持たないので、
+// windowsHide が無いと、Windows では動かすたびに空のコンソールの窓が開く
+const COMMAND = { timeout: 10_000, windowsHide: true }
+
+// 終わった watch を立て直すまで待つ間（続けて終わるたびに倍にする）と、立て直したあと動き続けたと見る長さ
+const RESTART_FIRST = 1_000
+export const RESTART_MAX = 60_000
+export const WATCH_STEADY = 60_000
+
+// 終わった訳のために持っておく、watch の標準エラーの末尾の字数（Go が落ちたときのスタックが収まる）
+const STDERR_KEEP = 16_000
 
 // 使う matomezu: 実行ファイルと、開発の常駐のとき（matomezu のリポジトリ）はそのリポジトリの根と保管庫フォルダ
 export type Matomezu = { bin: string; root?: string; home?: string }
@@ -41,12 +57,25 @@ export const ignore = () => {}
 
 // opencode のサーバーのプロセスに 1 つの、matomezu ごとの watch
 type Watch = {
+  // 動いている watch（終わって、立て直すのを待つ間は無い）と、起こした時刻
   child?: WatchChild
+  startedAt: number
   users: number
-  clears?: ReturnType<typeof newClears>
-  // クリアできる会話の集まりを送ると名乗った watch だけが持つ: 送り直すタイマーと、最後に送った行と時刻
-  clearable?: { timer: ReturnType<typeof setInterval>; line: string; at: number }
+  clears: ReturnType<typeof newClears>
+  // クリアできる会話の集まりを送り直すタイマーと、今の child に最後に送った行と時刻
+  clearable: { timer: ReturnType<typeof setInterval>; line: string; at: number }
+  restart: Restart
 }
+
+// Restart は、watch の立て直し: 前に待った間 wait（0 はまだ終わっていない）・待っているタイマー・最後に終わった訳・次の watch がログに残す文・続かないと伝えた会話
+type Restart = {
+  wait: number
+  timer?: ReturnType<typeof setTimeout>
+  why: () => string
+  log?: () => string
+  told: Set<string>
+}
+const newRestart = (): Restart => ({ wait: 0, why: () => "", told: new Set() })
 const watchKey = (m: Matomezu) => `${m.bin}\n${m.home ?? ""}`
 export const clearsOf = (m: Matomezu) => watches().get(watchKey(m))?.clears
 const watches = shared<Watch>("watches")
@@ -78,8 +107,6 @@ const executable = (path: string) => {
 export type WatchChild = {
   stdin?: NodeJS.WritableStream | null
   stdout?: NodeJS.ReadableStream | null
-  exitCode: number | null
-  signalCode: string | null
   kill(): unknown
 }
 
@@ -87,16 +114,26 @@ export type WatchChild = {
 // 時間切れと、起動できなかったときは無い）
 export type Ran = { out: string; failed?: string }
 
-// matomezu を動かす口: run は引数 args・標準入力 input で動かして答えを返し、spawn は立てたままにする
+// matomezu を動かす口: run は引数 args・標準入力 input で動かして答えを返し、spawn は立てたままにして、終わったら（起動できなかったときも）
+// ended を 1 度だけ呼ぶ。why は終わった訳。log は、前の watch が終わった訳（あれば、立てた watch がログに残す）
 export type Processes = {
   run(m: Matomezu, args: string[], input?: string): Promise<Ran>
-  spawn(m: Matomezu, args: string[]): WatchChild
+  spawn(m: Matomezu, args: string[], ended: (why: () => string) => void, log?: string): WatchChild
 }
 
-const processes: Processes = {
+// lastOutput は、標準エラーの末尾 tail から、終わった訳になる 1 行を選ぶ（Go が落ちたときは、スタックの前の行。無ければ最後の行）
+const lastOutput = (tail: string) => {
+  const lines = tail.split("\n").flatMap(line => line.trim() || [])
+  return (lines.filter(line => /^(panic:|fatal error:|Exception 0x)/.test(line)).at(-1) ?? lines.at(-1) ?? "").slice(
+    0,
+    200,
+  )
+}
+
+export const processes: Processes = {
   run: (m, args, input = "") =>
     new Promise<Ran>(resolve => {
-      const child = execFile(m.bin, args, { env: envOf(m), timeout: COMMAND_TIMEOUT }, (err, stdout, stderr) => {
+      const child = execFile(m.bin, args, { ...COMMAND, env: envOf(m) }, (err, stdout, stderr) => {
         if (!err) return resolve({ out: String(stdout) })
         if (typeof err.code !== "number" || err.killed) return resolve({ out: "" })
         resolve({ out: "", failed: String(stderr).trim().split("\n")[0] || `exit status ${err.code}` })
@@ -104,13 +141,33 @@ const processes: Processes = {
       child.stdin?.on("error", ignore)
       child.stdin?.end(input)
     }),
-  spawn: (m, args) => {
-    const child = spawn(m.bin, args, {
-      env: { ...envOf(m), [CLEAR_ENV]: "1", [CLEARABLE_ENV]: "1" },
-      stdio: ["pipe", "pipe", "ignore"],
-    })
-    child.on("error", ignore)
-    return child
+  spawn: (m, args, ended, log) => {
+    try {
+      const child = spawn(m.bin, args, {
+        env: { ...envOf(m), [CLEAR_ENV]: "1", [CLEARABLE_ENV]: "1", ...(log && { [WATCH_ENDED_ENV]: log }) },
+        stdio: ["pipe", "pipe", "pipe"],
+        windowsHide: true,
+      })
+      // 標準エラーは exit のあとにも届くので、訳は聞かれたときに組む
+      let tail = ""
+      child.stderr.setEncoding("utf8").on("data", (text: string) => {
+        tail = (tail + text).slice(-STDERR_KEEP)
+      })
+      child.on("exit", (code, signal) =>
+        ended(() => {
+          const last = lastOutput(tail)
+          return (signal ? `signal ${signal}` : `exit status ${code}`) + (last && `; last output: ${last}`)
+        }),
+      )
+      // 起動できなかったときは exit が来ない（止められなかったときの error では、まだ動いている）
+      child.on("error", err => {
+        if (child.pid === undefined) ended(() => err.message)
+      })
+      return child
+    } catch (err) {
+      queueMicrotask(() => ended(() => String(err)))
+      return { kill: ignore }
+    }
   },
 }
 
@@ -141,7 +198,7 @@ const askCmd = (cmd: string) =>
     execFile(
       "cmd.exe",
       ["/d", "/s", "/c", `""${cmd}" opencode executable"`],
-      { timeout: COMMAND_TIMEOUT, windowsVerbatimArguments: true },
+      { ...COMMAND, windowsVerbatimArguments: true },
       (err, stdout) => resolve(err ? "" : String(stdout).trim()),
     )
   })
@@ -153,7 +210,7 @@ const asked = shared<string>("asked")
 
 // missingText は、PATH の入口 cmd から本体の場所を聞けなかったときに AI に伝える文
 const missingText = (cmd: string) =>
-  `matomezu: the matomezu plugin of opencode found ${cmd} but could not find the matomezu program behind it (that matomezu may be older than the plugin), so matomezu's features do not work in opencode. Tell the user, in the user's language, what happened and how to fix it: update matomezu the way it was installed (with npm: npm.cmd i -g matomezu), then restart opencode.`
+  `matomezu: the matomezu plugin of opencode found ${cmd} but could not find the matomezu program behind it (that matomezu may be older than the plugin), so matomezu's features do not work in opencode. Tell the user, in the user's language, what happened and how to fix it: update matomezu the way it was installed (with npm: npm.cmd i -g matomezu), then ${RESTART_FIX}`
 
 // onPath は、PATH の matomezu。Windows で実行ファイルが無く、npm の入口 matomezu.cmd があれば、それに本体の場所を 1 度だけ聞き、以後は本体を直に呼ぶ
 // （聞けなければ Missing）。どれも無ければ undefined
@@ -181,7 +238,7 @@ export const findMatomezu = (directory: string) =>
     execFile(
       "git",
       ["-C", directory, "rev-parse", "--path-format=absolute", "--git-common-dir"],
-      { timeout: COMMAND_TIMEOUT },
+      COMMAND,
       (err, stdout) => {
         const common = err ? "" : String(stdout).trim()
         if (common !== "") {
@@ -200,25 +257,60 @@ export const tellMissing = async (session: SessionApi, m: Missing, e: PromptEven
   await session.instructions.entry.put({ sessionID: e.sessionID, key: ENTRY_KEY, value: m.missing })
 }
 
-// startWatch は、matomezu m の watch を（無いか止まっていれば）起こし、使う数を 1 つ増やす。返す関数で 1 つ減らし、0 になったら止める
+// newWatch は、まだ起こしていない watch
+const newWatch = (): Watch => {
+  const timer = setInterval(() => sendClearable(w), CLEARABLE_CHECK)
+  timer.unref()
+  const w: Watch = {
+    startedAt: 0,
+    users: 0,
+    clears: newClears((session, result) => w.child?.stdin?.write(`${JSON.stringify({ session, result })}\n`)),
+    clearable: { timer, line: "", at: 0 },
+    restart: newRestart(),
+  }
+  return w
+}
+
+// steady は、時点 now に、watch w が WATCH_STEADY 以上動き続けているか
+const steady = (w: Watch, now: number) => w.child !== undefined && now - w.startedAt >= WATCH_STEADY
+
+// launch は、matomezu m の watch w を起こす。使う間に終わったら、間をおいて立て直す（続けて終わるたびに間を延ばし、諦めない）。
+// 止めたか入れ替わった watch の終わりは、表と child が別の物なので何もしない。立て直すかを終わりの値では決めない（0 でも opencode のサーバーは動いている）
+const launch = (m: Matomezu, w: Watch, p: Processes) => {
+  clearTimeout(w.restart.timer)
+  const log = w.restart.log?.()
+  w.restart.log = undefined
+  const ended = (why: () => string) => {
+    if (watches().get(watchKey(m)) !== w || w.child !== child) return
+    const now = Date.now()
+    if (steady(w, now)) w.restart = newRestart()
+    w.child = undefined
+    const { restart } = w
+    const ran = now - w.startedAt
+    restart.why = why
+    // 間が上限まで延びたあとも続けて終わる分は、ログを増やさない
+    if (restart.wait < RESTART_MAX) restart.log = () => `ran ${ran}ms: ${why()}`
+    restart.wait = restart.wait === 0 ? RESTART_FIRST : Math.min(restart.wait * 2, RESTART_MAX)
+    restart.timer = setTimeout(() => launch(m, w, p), restart.wait)
+    restart.timer.unref()
+  }
+  const child = p.spawn(m, ["opencode", "watch", "--host", String(process.pid)], ended, log)
+  w.child = child
+  w.startedAt = Date.now()
+  child.stdin?.on("error", ignore)
+  if (child.stdout) createInterface({ input: child.stdout }).on("line", w.clears.receive)
+  w.clearable.line = clearableLine([])
+  w.clearable.at = 0
+  sendClearable(w)
+}
+
+// startWatch は、matomezu m の watch を（動いていなければ）起こし、使う数を 1 つ増やす。返す関数で 1 つ減らし、0 になったら止める
 export const startWatch = (m: Matomezu, p: Processes = processes) => {
   const key = watchKey(m)
   const all = watches()
-  const w = all.get(key) ?? { users: 0 }
+  const w = all.get(key) ?? newWatch()
   all.set(key, w)
-  if (w.child === undefined || w.child.exitCode !== null || w.child.signalCode !== null) {
-    const child = p.spawn(m, ["opencode", "watch", "--host", String(process.pid)])
-    w.child = child
-    child.stdin?.on("error", ignore)
-    const clears = newClears((session, result) => child.stdin?.write(`${JSON.stringify({ session, result })}\n`))
-    w.clears = clears
-    if (child.stdout) createInterface({ input: child.stdout }).on("line", clears.receive)
-    clearInterval(w.clearable?.timer)
-    const timer = setInterval(() => sendClearable(w), CLEARABLE_CHECK)
-    timer.unref()
-    w.clearable = { timer, line: clearableLine([]), at: 0 }
-    sendClearable(w)
-  }
+  if (w.child === undefined) launch(m, w, p)
   w.users++
   let released = false
   return () => {
@@ -227,9 +319,16 @@ export const startWatch = (m: Matomezu, p: Processes = processes) => {
     w.users--
     if (w.users > 0) return
     all.delete(key)
-    clearInterval(w.clearable?.timer)
+    clearInterval(w.clearable.timer)
+    clearTimeout(w.restart.timer)
     w.child?.kill()
   }
+}
+
+// unsteady は、matomezu m の watch を立て直す間が上限まで延びても続かないときの、立て直しの様子（続いていれば undefined）
+const unsteady = (m: Matomezu) => {
+  const w = watches().get(watchKey(m))
+  return w && w.restart.wait >= RESTART_MAX && !steady(w, Date.now()) ? w.restart : undefined
 }
 
 // clearables は、サーバーのプロセスに 1 つの、会話ごとの、画面がクリアを引き受けられると最後に知らせた時刻（clearable.ts）
@@ -245,7 +344,6 @@ const clearableLine = (clearable: string[]) => JSON.stringify({ clearable })
 
 // sendClearable は、時点 now にクリアできる会話の集まりを、前に送った物から変わったか、空でなく CLEARABLE_RESEND を過ぎていれば watch に送る
 const sendClearable = (w: Watch, now = Date.now()) => {
-  if (!w.clearable) return
   const sessions = clearableOf(clearables(), now)
   const line = clearableLine(sessions)
   if (line === w.clearable.line && (sessions.length === 0 || now - w.clearable.at < CLEARABLE_RESEND)) return
@@ -256,13 +354,14 @@ const sendClearable = (w: Watch, now = Date.now()) => {
 
 // failedText は、matomezu m が部品の行 args を、訳 failed で動かせなかったときに AI に伝える文。この部品の行を読めない matomezu は、
 // フックの失敗を 0 で終えて自分で伝える（cmd/matomezu の partFailed）。0 でない値で終わるのは、それより古い matomezu か、落ちた matomezu。
-// ほかの行（watch・model）の失敗は伝えない: 同じ matomezu で、次のターンの始まりの hook prompt が失敗して伝わる
+// ほかの行（model など）の失敗は伝えない: 同じ matomezu で、次のターンの始まりの hook prompt が失敗して伝わる。watch だけが続かないことは、
+// hook prompt の --watch-failed で matomezu が伝える
 export const failedText = (m: Matomezu, args: string[], failed: string) => {
   const update =
     m.root === undefined
       ? "update that matomezu the way it was installed"
       : "build that matomezu again from its repository"
-  return `matomezu: the matomezu plugin of opencode could not run \`matomezu ${args.join(" ")}\` with ${m.bin} (${failed}), so matomezu does not work in this conversation (that matomezu may be older than the plugin). Tell the user, in the user's language, what happened and how to fix it: ${update}, or remove the plugin (\`${REMOVE}\`), then restart opencode.`
+  return `matomezu: the matomezu plugin of opencode could not run \`matomezu ${args.join(" ")}\` with ${m.bin} (${failed}), so matomezu does not work in this conversation (that matomezu may be older than the plugin). Tell the user, in the user's language, what happened and how to fix it: ${update}, or remove the plugin (\`${REMOVE}\`), then ${RESTART_FIX}`
 }
 
 // TalkedAnswer は、matomezu opencode hook prompt --joined=split の答え（matomezu talked --format split と同じ形）と、matomezu opencode hook compacted の答え
@@ -363,14 +462,21 @@ const answerTurn = async (session: SessionApi, m: Matomezu, say: Say, turn: Turn
   const args = ["opencode", "hook", "prompt"]
   if (turn.woken) args.push("--woken")
   if (turn.replaces) args.push(`--replaces=${turn.replaces}`)
+  // watch が続かないことは、利用者の発言のターンに、続くようになるまで会話ごとに 1 度だけ伝える（matomezu は、参加者が結ばれた会話でだけ伝える）
+  const restart = turn.woken ? undefined : unsteady(m)
+  const stopped = restart?.told.has(turn.sessionID) ? undefined : restart
+  if (stopped) args.push(`--watch-failed=${stopped.why()}`)
   args.push("--joined=split")
   const answer = await ask(m, args, { session_id: turn.sessionID, prompt: turn.prompt }, p)
+  const held = answer.joinedState === "held"
+  // --watch-failed を読めない古い matomezu は、代わりに、更新が要ることを自分で伝える
+  if (held) stopped?.told.add(turn.sessionID)
   const texts = await applyEntries(session, turn.sessionID, answer, true)
   const title = answer.sessionTitle
   if (title) await quietly(() => session.update({ sessionID: turn.sessionID, title }))
   const message = answer.message
   if (message) await quietly(() => say(turn.sessionID, message))
-  return { texts, held: answer.joinedState === "held" }
+  return { texts, held }
 }
 
 const marked = (metadata: Record<string, unknown> | undefined) => metadata?.[WAKE_KEY] === WAKE_VALUE

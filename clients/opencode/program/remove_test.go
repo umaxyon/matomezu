@@ -25,14 +25,14 @@ func TestRemoveNamesThePackage(t *testing.T) {
 	}
 }
 
-// プラグイン（../matomezu.ts）が matomezu に入れる環境変数と、AI に伝える外すコマンドは、ここの PluginRootEnv・ClearEnv・ClearableEnv・Remove と同じ
-func TestPluginUsesTheSameEnvAndRemove(t *testing.T) {
+// プラグイン（../matomezu.ts）が matomezu に入れる環境変数と、AI に伝える外すコマンドと立て直す操作は、ここの PluginRootEnv・ClearEnv・ClearableEnv・WatchEndedEnv・Remove・RestartFix と同じ
+func TestPluginUsesTheSameConstants(t *testing.T) {
 	b, err := os.ReadFile("../matomezu.ts")
 	if err != nil {
 		t.Fatal(err)
 	}
 	find := func(name string) string {
-		m := regexp.MustCompile(`(?m)^const ` + name + ` = "([^"]*)"$`).FindSubmatch(b)
+		m := regexp.MustCompile(`(?m)^const ` + name + ` =\s+"([^"]*)"$`).FindSubmatch(b)
 		if m == nil {
 			t.Fatalf("matomezu.ts has no const %s", name)
 		}
@@ -46,6 +46,12 @@ func TestPluginUsesTheSameEnvAndRemove(t *testing.T) {
 	}
 	if got := find("CLEARABLE_ENV"); got != ClearableEnv {
 		t.Errorf("CLEARABLE_ENV %q, want %q", got, ClearableEnv)
+	}
+	if got := find("WATCH_ENDED_ENV"); got != WatchEndedEnv {
+		t.Errorf("WATCH_ENDED_ENV %q, want %q", got, WatchEndedEnv)
+	}
+	if got := find("RESTART_FIX"); got != RestartFix {
+		t.Errorf("RESTART_FIX %q, want %q", got, RestartFix)
 	}
 	if got, want := find("REMOVE"), strings.Join(Remove[0], " "); got != want || len(Remove) != 1 {
 		t.Errorf("REMOVE %q, want %q", got, want)

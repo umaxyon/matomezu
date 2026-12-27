@@ -33,6 +33,8 @@ opencode hook prompt --joined=split
 opencode hook prompt --woken --joined=split
 opencode hook prompt --replaces=<id> --joined=split
 opencode hook prompt --woken --replaces=<id> --joined=split
+opencode hook prompt --watch-failed=<why> --joined=split
+opencode hook prompt --replaces=<id> --watch-failed=<why> --joined=split
 opencode hook compacted
 opencode hook model
 opencode hook offscreen --host=<pid>

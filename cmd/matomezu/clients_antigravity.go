@@ -11,7 +11,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -203,17 +202,10 @@ func logAgyRefresh(homeDir, line string) {
 
 // logAgy は、1 行を stderr と保管庫フォルダのログに残す
 func logAgy(homeDir, prefix, file, line string) {
-	ts := time.Now().UTC().Format(time.RFC3339)
-	fmt.Fprintf(os.Stderr, "%s %s: %s\n", ts, prefix, line)
-	if homeDir == "" {
-		return
+	fmt.Fprintf(os.Stderr, "%s %s: %s\n", time.Now().UTC().Format(time.RFC3339), prefix, line)
+	if homeDir != "" {
+		appendLog(homeDir, file, line)
 	}
-	f, err := os.OpenFile(filepath.Join(homeDir, file), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
-	if err != nil {
-		return
-	}
-	_, _ = fmt.Fprintf(f, "%s %s\n", ts, line)
-	_ = f.Close()
 }
 
 // postAgyPermission は、サイドカーが検出した許可待ちの始まり・終わりを常駐の POST /api/ai/context-use に伝える

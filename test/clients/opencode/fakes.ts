@@ -1,6 +1,9 @@
-// 出力のない子プロセス。引数と標準入力を呼ばれた順に記録する
-import type { Processes, SessionApi } from "../../../clients/opencode/matomezu"
+import type { Processes, SessionApi, WatchChild } from "../../../clients/opencode/matomezu"
 
+// 立てた watch の代わり（stdin があれば、送った行を受ける）
+export const fakeWatch = (stdin?: NodeJS.WritableStream): WatchChild => ({ stdin, kill() {} })
+
+// 出力のない子プロセス。引数と標準入力を呼ばれた順に記録する
 export function recordingProcesses(
   run: (args: string[], input?: string) => void,
   spawn?: (args: string[]) => void,
@@ -12,7 +15,7 @@ export function recordingProcesses(
     },
     spawn: (_m, args) => {
       spawn?.(args)
-      return { exitCode: null, signalCode: null, kill() {} }
+      return fakeWatch()
     },
   }
 }

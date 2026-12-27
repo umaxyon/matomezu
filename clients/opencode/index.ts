@@ -1,6 +1,6 @@
 // opencode のプラグイン（V2）: opencode のサーバー（opencode serve --service）のプロセスの中で動き、会話を開いたフォルダごとに setup が 1 回ずつ走る。
 // - 起こす知らせ: opencode のサーバーのプロセスに、使う matomezu ごとに 1 本だけ matomezu opencode watch を起こし、知らせを matomezu opencode deliver で会話に渡させる
-//   （どのフォルダの setup からでも同じ 1 本を使い、最後の後始末で止める。--host はこのプロセスの id で、MCP の親と同じ）
+//   （どのフォルダの setup からでも同じ 1 本を使い、最後の後始末で止める。--host はこのプロセスの id で、MCP の親と同じ）。終わったら間をおいて立て直し、それでも続かなければ、利用者の発言のターンに AI に伝える
 // - ターンの始まり（prompt のフック）: matomezu opencode hook prompt を呼び（待つアノテーションは matomezu が添える）、
 //   AI に足す文を、その会話の文脈の項目（instructions の entry）に入れ、題名があれば会話の題名にする
 // - 起こす知らせで始まったターン（synthetic の入力。prompt のフックは走らない）: 最初のモデルの呼び出しの context のフックで、--woken を付けて同じことをする
