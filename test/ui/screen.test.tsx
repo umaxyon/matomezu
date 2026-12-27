@@ -27,10 +27,10 @@ afterEach(() => {
   globalThis.matchMedia = realMatchMedia
 })
 
-// 窓を、上下に分けて並べられる高さにする（低い窓では、分けてもカレントスクリーンだけが見え、ほかのスクリーンのフッタメニューは上がらない）
-const tallWindow = () => {
+// 窓を、左右・上下に分けて並べられる幅と高さにする（低い窓では、分けてもカレントスクリーンだけが見え、ほかのスクリーンのフッタメニューは上がらない）
+const splittableWindow = () => {
   globalThis.matchMedia = ((query: string) => ({
-    matches: query.includes("min-height"),
+    matches: query.includes("min-height") || query.includes("min-width"),
     addEventListener: () => {},
     removeEventListener: () => {},
   })) as unknown as typeof matchMedia
@@ -75,7 +75,7 @@ test("スライドのツールボックスは、描画シェイプ、「形」�
 const lowerLibrary = () => screen.getAllByRole("list", { name: "書庫 の中身", hidden: true }).at(-1)!
 
 test("分割すると、右のステージは何も開いておらず、下に書庫のスクリーンが出る。もう一度押すと 1 つに戻る", () => {
-  tallWindow()
+  splittableWindow()
   renderScreen()
   expect(screen.queryByRole("button", { name: "画面を分割" })).toBeNull()
   fireEvent.click(fromMenu("画面を分割"))
@@ -186,7 +186,7 @@ test("言語を英語にすると、画面の文言が英語になり、＋で�
 })
 
 test("分割すると、それぞれのステージの下の行の頭に閉じるボタンが出て、閉じると残りのステージだけになる", () => {
-  tallWindow()
+  splittableWindow()
   renderScreen()
   expect(screen.queryByRole("button", { name: "ステージを閉じる" })).toBeNull()
   fireEvent.click(fromMenu("画面を分割"))
@@ -221,7 +221,7 @@ test("分割すると、それぞれのステージの下の行の右端に □ 
 })
 
 test("ステージを広げたまま分割をやめ、もう一度分割すると、どちらのステージも隠れない", () => {
-  tallWindow()
+  splittableWindow()
   renderScreen()
   fireEvent.click(fromMenu("画面を分割"))
   fireEvent.click(screen.getAllByRole("button", { name: "ステージを広げる" })[0]!)
