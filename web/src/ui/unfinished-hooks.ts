@@ -1,15 +1,51 @@
 // 書きかけを預けるフック（matomezu/ui）: 利用者が自由に書き、確定するまで保存しないテキストForm の値を、書きかけ置き場（core/unfinished.ts）に預ける。
 // 窓を読み直しても（matomezu でも、利用者がブラウザででも）、同じテキストForm（持ち主のプラグイン・向け先・名前が同じ）を描くと戻る。戻った値はテキストForm に入れるだけで、アクションは行わない
-import { useEffect, useRef, useState } from "react"
+import { type RefObject, useEffect, useRef, useState } from "react"
 import { NO_UNFINISHED, type Unfinished, type UnfinishedOn, unfinishedKey } from "../core/unfinished"
+import { PANE_TEXT_NOT_KEPT, warnOnce } from "../store/actions"
 import type { Owner } from "./at-hooks"
 import { useInstance } from "./store-context"
+
+// 内蔵ブラウザの窓で、AI が字を入れうるツールを動かしている間に変わった値を、ツールが終わったら前の値に戻し、トーストで知らせる（AI が打った物かもしれないので、利用者の物として書かない）。
+// value は今の値、key は持ち主を見分ける物（変われば、覚えた値を捨てる）。返すのは、ツールが始まった時の値（動いていなければ null）
+export function useUndoPaneTyping<T>(
+  key: string,
+  value: T,
+  restore: (value: T) => void,
+): RefObject<{ value: T } | null> {
+  const instance = useInstance()
+  const now = useRef({ value, restore })
+  now.current = { value, restore }
+  const before = useRef<{ value: T } | null>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 値と restore は now で読む
+  useEffect(() => {
+    const follow = () => {
+      if (instance.paneSending() === "typing") {
+        before.current ??= { value: now.current.value }
+        return
+      }
+      const was = before.current
+      before.current = null
+      if (was === null || now.current.value === was.value) return
+      now.current.restore(was.value)
+      warnOnce(instance.state.getState(), instance.actions, PANE_TEXT_NOT_KEPT)
+    }
+    follow()
+    const stop = instance.watchPaneSending(follow)
+    return () => {
+      stop()
+      before.current = null
+    }
+  }, [key, instance])
+  return before
+}
 
 type At = { on?: UnfinishedOn | undefined; form: string }
 
 // 値をほかの所（プラグイン状態など）に持つテキストForm の書きかけを預ける。text は今の値、saved は今の保存した値（新しく書く物なら空）。
 // 描いたとき（鍵ごとに 1 回）、値が saved のままで書きかけがあれば、restore でそれを入れる。値が saved と違う間だけ預け、同じになったら外す。
 // 閉じたら（描かなくなったら）外す（取り消した物は戻さない）。外すのは、置き場の物が自分の預けた物のときだけ（同じテキストForm をほかの所にも描いていれば、そちらの物は残す）。
+// 内蔵ブラウザの窓で、AI が字を入れうるツールを動かしている間に変わった値は預けない（戻し方は useUndoPaneTyping）。
 // 返すのは、確定したときに呼ぶ関数（書きかけを外す）
 export function useHoldUnfinished(
   kit: Owner,
@@ -24,6 +60,10 @@ export function useHoldUnfinished(
   const mine = useRef<Unfinished | null>(null)
   const now = useRef({ text, saved, restore })
   now.current = { text, saved, restore }
+  // 書いていないなら undefined（戻すのは、ツールが始まった時の保存した値でなく、今の物）
+  const before = useUndoPaneTyping<string | undefined>(key, text === saved ? undefined : text, was =>
+    now.current.restore(was ?? now.current.saved),
+  )
   const drop = () => {
     if (mine.current && instance.unfinished(key) === mine.current) instance.dropUnfinished(key)
     mine.current = null
@@ -31,13 +71,21 @@ export function useHoldUnfinished(
   // biome-ignore lint/correctness/useExhaustiveDependencies: 鍵ごとに 1 回だけ戻す（値は now で読む）
   useEffect(() => {
     const held = instance.unfinished(key)
-    if (held !== NO_UNFINISHED && now.current.text === now.current.saved) now.current.restore(held.text)
+    const back = held !== NO_UNFINISHED && now.current.text === now.current.saved ? held.text : null
+    if (back !== null) {
+      now.current.restore(back)
+      if (before.current) before.current = { value: back }
+    }
     return drop
   }, [key, instance])
   // biome-ignore lint/correctness/useExhaustiveDependencies: 鍵・値・保存した値が変わったときだけ写す
   useEffect(() => {
-    if (text === saved) return drop()
-    const held: Unfinished = { plugin: kit.id, ...(on ? { on } : {}), form, text }
+    const mineNow = before.current ? (before.current.value ?? saved) : text
+    if (mineNow === saved) return drop()
+    // 戻した書きかけがまだ描かれていない間は、置き場の物のまま（自分の物にすると、描き直しの片付けで外してしまう）
+    const there = instance.unfinished(key)
+    if (text === saved && there !== NO_UNFINISHED && there.text === mineNow && there !== mine.current) return
+    const held: Unfinished = { plugin: kit.id, ...(on ? { on } : {}), form, text: mineNow }
     instance.holdUnfinished(held)
     mine.current = held
   }, [key, text, saved, instance])

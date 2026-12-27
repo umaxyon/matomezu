@@ -10,6 +10,7 @@ import { ActionButton, controlClass } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { TextField } from "../text/TextField"
 import { dateTimeText } from "../utils/shown-time"
+import { useCanSend } from "../window-io/hooks"
 import styles from "./AskActions.module.css"
 import { PROPOSAL_CHECK } from "./ask"
 import own from "./Mail.module.css"
@@ -119,6 +120,7 @@ function Decide({ mail, props }: MailActionsProps & { props: AskProps }) {
   const [reason, setReason, settleReason] = useUnfinishedText(kit, at, "")
   const [asking, setAsking] = useState(false)
   const { action, args, on } = props.asked
+  const canSend = useCanSend()
   const applicable = useAllowedOn(action as never, args as never, on as never).ok
   const settled = props.appliedAt
     ? { title: t("Change allowed"), at: props.appliedAt }
@@ -184,10 +186,10 @@ function Decide({ mail, props }: MailActionsProps & { props: AskProps }) {
         onChange={e => setReason(e.target.value)}
       />
       <div className={styles.choices}>
-        <ActionButton disabled={asking} onClick={decline}>
+        <ActionButton disabled={asking || !canSend} onClick={decline}>
           {t("Decline the change")}
         </ActionButton>
-        <ActionButton primary disabled={asking || outdated || !applicable} onClick={() => void allow()}>
+        <ActionButton primary disabled={asking || outdated || !applicable || !canSend} onClick={() => void allow()}>
           {t("Allow this change once")}
         </ActionButton>
       </div>

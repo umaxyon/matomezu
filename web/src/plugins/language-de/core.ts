@@ -3,6 +3,10 @@ import type { MessageKey } from "../../plugin-api"
 
 export const DE_CORE = {
   "An edit could not be saved": "Eine Änderung konnte nicht gespeichert werden",
+  "This was not sent. Click the screen once, then try again":
+    "Dies wurde nicht gesendet. Klicken Sie einmal auf den Bildschirm und versuchen Sie es erneut",
+  "Text that changed while the AI was using this browser was not kept. Check what you wrote":
+    "Text, der sich geändert hat, während die KI diesen Browser benutzte, wurde nicht übernommen. Prüfen Sie Ihren Text",
   "The data written by another version of the plugin is kept, so this cannot be written":
     "Daten einer anderen Version des Plugins sind vorhanden, daher kann nicht geschrieben werden",
   "Whole screen": "Ganzer Bildschirm",

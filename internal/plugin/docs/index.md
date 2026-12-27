@@ -1223,6 +1223,7 @@
 - `useBundledNewer`
 - `useCameNear`
 - `useCanImportArchive`
+- `useCanSend`
 - `useChangeUserSettings`
 - `useClickOrDouble`
 - `useClipPaste`

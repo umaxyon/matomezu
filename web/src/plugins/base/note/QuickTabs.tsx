@@ -13,6 +13,7 @@ import { useLandmarkRef } from "../landmark/landmarks"
 import { EmojiText } from "../text/EmojiText"
 import { NOTE_DIRECT_TAB_LANDMARK, NOTE_HAND_BY_ADMIN_LANDMARK } from "../usage-tour/press-landmarks"
 import { refusalToast } from "../utils/refusal"
+import { useCanSend } from "../window-io/hooks"
 import { noteTextOver } from "./length"
 import form from "./NoteForm.module.css"
 import styles from "./NoteStand.module.css"
@@ -82,6 +83,7 @@ export function AdminNoteButtons({
 }) {
   const t = useMessages(kit)
   const hand = useLandmarkRef<HTMLButtonElement>(NOTE_HAND_BY_ADMIN_LANDMARK.id)
+  const canSend = useCanSend()
   const buttons = notes.map(({ label, hands }) => {
     const text = t(label)
     return { label, hands, text, note: noteFor(text) }
@@ -100,7 +102,7 @@ export function AdminNoteButtons({
               ref={hands ? hand : undefined}
               type="button"
               className={form.button}
-              disabled={!send}
+              disabled={!canSend || !send}
               onClick={send}
             >
               {text}
@@ -146,6 +148,7 @@ export function QuickPerformButtons({
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
   const { performById, showToast } = useActions()
+  const paneReady = useCanSend()
   const [choosing, setChoosing] = useState<string | null>(null)
   const on = { record }
   // 押せるかを、選ぶ物のあるボタンは選ぶ物ごとに問う（どれか 1 つでも行えれば押せる）
@@ -211,7 +214,7 @@ export function QuickPerformButtons({
               ref={b.hands ? handRef : undefined}
               type="button"
               className={form.button}
-              disabled={!usable}
+              disabled={!paneReady || !usable}
               aria-expanded={"choose" in b ? choosing === b.label : undefined}
               onClick={() =>
                 "choose" in b ? setChoosing(choosing === b.label ? null : b.label) : run(i, b.action, b.args)
@@ -236,7 +239,7 @@ export function QuickPerformButtons({
                 key={JSON.stringify(o.args)}
                 type="button"
                 className={form.button}
-                disabled={!checks[i]?.usable || !checks[i]?.each[j]?.ok}
+                disabled={!paneReady || !checks[i]?.usable || !checks[i]?.each[j]?.ok}
                 onClick={() => run(i, b.action, o.args)}
               >
                 {typeof o.label === "string" ? <EmojiText text={o.label} /> : t(o.label.message)}

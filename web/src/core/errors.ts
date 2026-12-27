@@ -284,6 +284,8 @@ export const ERRORS = {
   E467: "the server could not pack the entry {id}: {status}",
   E468: "plugin {plugin}: only built-in plugins may use carry files ({id})",
   E470: "action {id}: only built-in plugins may use asksDeliveryReview",
+  E471: "this window is not in a pane browser",
+  E472: "the server could not open the usual browser: {status}",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

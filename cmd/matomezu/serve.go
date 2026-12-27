@@ -578,6 +578,22 @@ func localRunning(h *home.Home) (*home.Server, error) {
 	return s, nil
 }
 
+// standingServer は、立っているはずの常駐のつなぎ方（立っていなければ nil）と、このマシンで立っていると確かめられたか（here。相手の OS の常駐は確かめられない）。答えるかは確かめない
+// （running と違い、立っているのに答えない常駐を、立っていないとは見ない。見ると、内蔵ブラウザのツールが守られないまま動く）
+func standingServer(h *home.Home) (s *home.Server, here bool, err error) {
+	if u, err := h.ReadCounterpart(); err != nil {
+		return nil, false, err
+	} else if u != nil {
+		s, err := (&home.Home{Dir: u.Vault}).ReadServer()
+		return s, false, err
+	}
+	if up, err := h.Running(); err != nil || !up {
+		return nil, false, err
+	}
+	s, err = h.ReadServer()
+	return s, true, err
+}
+
 func (c *stopCmd) Run() error {
 	useDevHere()
 	h, err := openHome()

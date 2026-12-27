@@ -151,6 +151,7 @@ type Hub struct {
 	visitorHidden          map[string]bool                       // ビジターの窓に見せない書庫の id（visitor.go。一番上のフォルダの行かプラグインが変わると決め直す。決められなければ nil）
 	visitorAnnotationKinds map[string]bool                       // ビジターの窓に見せるアノテーションの種類の id（visitor.go。同じ）
 	windowsGoneAt          time.Time                             // つながっている窓が 0 になった時刻（初めは起動した時刻。window.go の noWindow）
+	answeringGoneAt        time.Time                             // 許可の問いに答えられる窓が 0 になった時刻（初めは起動した時刻。window.go の noAnsweringWindow）
 	refusedNoWindow        bool                                  // 窓が無いのでほかのホストからの封筒を断ったか（窓が開いたら、ペアリングしたホストみなとつながりを確かめ直す。window.go の Join）
 	wakeLines              map[*wakeLine]struct{}                // AI を起こす知らせの通り道（watch.go）
 	programSessions        map[startedProgram]programSessions    // 起こす知らせの通り道を開いた AI のプログラム → 立てたあとに動かした会話（watch.go。置き場所に残す。wake_kept.go）
@@ -345,7 +346,7 @@ func NewHubReinstalled(store storage.Storage, eng *engine.Engine, reinstalled []
 			return nil, fmt.Errorf("the AI edit tickets cannot be read: %w", err)
 		}
 	}
-	h := &Hub{store: store, engine: eng, pageWarnings: map[string]engine.Warning{}, settings: settings, annotations: annotations, recordAnnotations: recordAnnotations, bookAnnotations: bookAnnotations, participantNotes: notes, departures: departures, clients: map[string]*client{}, conns: map[string]*conn{}, visitorHanded: map[string]bool{}, windowsGoneAt: time.Now(), startedAt: time.Now(), viewed: make(chan struct{}), bookWarnings: map[string]engine.BookWarning{}, windowWarnings: map[string][]engine.Warning{}, windowWarned: map[string][]string{}, touched: touched, aiEditTickets: aiEditTickets, actPrefix: strconv.FormatInt(time.Now().UnixNano(), 36)}
+	h := &Hub{store: store, engine: eng, pageWarnings: map[string]engine.Warning{}, settings: settings, annotations: annotations, recordAnnotations: recordAnnotations, bookAnnotations: bookAnnotations, participantNotes: notes, departures: departures, clients: map[string]*client{}, conns: map[string]*conn{}, visitorHanded: map[string]bool{}, windowsGoneAt: time.Now(), answeringGoneAt: time.Now(), startedAt: time.Now(), viewed: make(chan struct{}), bookWarnings: map[string]engine.BookWarning{}, windowWarnings: map[string][]engine.Warning{}, windowWarned: map[string][]string{}, touched: touched, aiEditTickets: aiEditTickets, actPrefix: strconv.FormatInt(time.Now().UnixNano(), 36)}
 	if err := h.loadTables(); err != nil {
 		return nil, err
 	}

@@ -133,6 +133,7 @@ export function MailboxView({ className, onRead }: { className?: string; onRead?
   useLayoutEffect(() => {
     if (reveal === NO_STATE) return
     setShown(now => shownRevealing(rows, reveal, now))
+    setReturned(undefined) // 選んだままの郵便をしおりで開き直しても、本文を出す
     resetReveal()
   }, [reveal, resetReveal, rows])
   // 今のタブに無い・消えた郵便は、選んでいないのと同じ
@@ -156,8 +157,9 @@ export function MailboxView({ className, onRead }: { className?: string; onRead?
     setPicked(m.id)
     if (!m.seenAt) perform(MAIL_SEEN.id, {}, { record: m.id })
   }
+  // タブを押したら一覧を出す（前に選んだ郵便がそのタブに在っても、本文へは飛ばさない）
   const switchTab = (next: MailboxTab) => {
-    setReturned(undefined)
+    setReturned(pickedState === NO_STATE ? undefined : pickedState)
     setTab(next)
     setShown(FIRST_SHOWN)
   }

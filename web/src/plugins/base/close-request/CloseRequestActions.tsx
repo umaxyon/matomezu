@@ -17,6 +17,7 @@ import { TextArea } from "../text/TextField"
 import { useIsTourMail } from "../usage-tour/last-made"
 import { TOUR_MAIL_CLOSE_OK_LANDMARK } from "../usage-tour/press-landmarks"
 import { dateTimeText } from "../utils/shown-time"
+import { useCanSend } from "../window-io/hooks"
 import {
   CLOSE_REQUEST,
   CLOSE_REQUEST_OK,
@@ -132,7 +133,8 @@ function CloseButton({ action, record, mail }: { action: string; record: string;
   const tourClose = useLandmarkRef<HTMLButtonElement>(TOUR_MAIL_CLOSE_OK_LANDMARK.id)
   // 作業の種類が名乗るアクションは、どれかを型で言えないので、id を言い張る
   const id = action as ActionId
-  const allowed = useAllowedOn(id, {} as never, { record }).ok
+  const canSend = useCanSend()
+  const allowed = useAllowedOn(id, {} as never, { record }).ok && canSend
   const close = () => {
     const done = actions.performById(action, {}, { record })
     if (!done.ok) actions.showToast({ kind: "warn", message: kit.message("Could not close") })
@@ -148,7 +150,8 @@ function CloseButton({ action, record, mail }: { action: string; record: string;
 function OkButton({ request, label }: { request: string; label: "OK ai-closes" | "OK ask-again" }) {
   const t = useMessages(kit)
   const actions = useActions()
-  const allowed = useAllowedOn(CLOSE_REQUEST_OK.id, {}, { record: request }).ok
+  const canSend = useCanSend()
+  const allowed = useAllowedOn(CLOSE_REQUEST_OK.id, {}, { record: request }).ok && canSend
   const ok = () => {
     const done = actions.perform(CLOSE_REQUEST_OK.id, {}, { record: request })
     if (!done.ok) actions.showToast({ kind: "warn", message: kit.message("Could not close") })
@@ -172,6 +175,7 @@ function ReviseButton({ request, onClick }: { request: string; onClick: () => vo
 
 // 直しを頼む文の入力（書きかけ置き場に預ける）と［送る］［キャンセル］
 function Revise({ request, onDone }: { request: string; onDone: () => void }) {
+  const canSend = useCanSend()
   const t = useMessages(kit)
   const actions = useActions()
   const [text, setText, settle] = useUnfinishedText(
@@ -202,7 +206,7 @@ function Revise({ request, onDone }: { request: string; onDone: () => void }) {
         onChange={e => setText(e.target.value)}
       />
       <div className={styles.buttons}>
-        <ActionButton primary onClick={send} disabled={text.trim() === ""}>
+        <ActionButton primary onClick={send} disabled={text.trim() === "" || !canSend}>
           {t("Send revise")}
         </ActionButton>
         <ActionButton onClick={cancel}>{t("Cancel revise")}</ActionButton>

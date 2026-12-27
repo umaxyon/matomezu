@@ -9,6 +9,7 @@ import { useActions, useAllowedOn, useCoreCatalog, useSettings } from "../../../
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { dateTimeText } from "../utils/shown-time"
+import { useCanSend } from "../window-io/hooks"
 import { AskActions } from "./AskActions"
 import own from "./Mail.module.css"
 import { PROPOSAL_APPLY, PROPOSAL_APPLY_PAGE, PROPOSAL_SETTLE, proposalChanged, snapshotIds } from "./proposal"
@@ -38,7 +39,8 @@ function Proposal({ mail, props }: MailActionsProps & { props: ProposalProps }) 
   const onPage = useAllowedOn(PROPOSAL_APPLY_PAGE.id, args, { page: page ?? "" }).ok
   const bookArgs = { ...(page ? { page } : {}), ...args }
   const onBook = useAllowedOn(PROPOSAL_APPLY.id, bookArgs, { book: book ?? "" }).ok
-  const applicable = book ? onBook : onPage
+  const canSend = useCanSend()
+  const applicable = (book ? onBook : onPage) && canSend
   if (props.appliedAt)
     return (
       <p className={own.meta}>

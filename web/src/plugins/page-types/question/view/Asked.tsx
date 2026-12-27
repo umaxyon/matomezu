@@ -30,6 +30,7 @@ import {
   SnippetsView,
   useAnchorRef,
   useBookOpenChoice,
+  useCanSend,
   useLandmarkRef,
   useLandmarkRefs,
   useStartTour,
@@ -84,6 +85,7 @@ export function Asked({
   review: () => void
 }) {
   const t = useMessages(kit)
+  const canSend = useCanSend()
   const actions = useActions()
   const windowOnly = useWindowOnlyWrites()
   const openPage = useCommand(PAGE_OPEN)
@@ -220,7 +222,7 @@ export function Asked({
         <footer className={styles.buttons}>
           <ActionButton
             danger
-            disabled={windowOnly}
+            disabled={windowOnly || !canSend}
             onClick={() => actions.perform(SETTLE, { sheet: sheet.id, book, outcome: "cancelled" })}
           >
             {t("Close without answering")}

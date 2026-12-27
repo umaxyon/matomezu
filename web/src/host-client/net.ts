@@ -2,6 +2,7 @@
 // 窓を離れるときに運ぶ物と離れる確かめも、ここが窓ごとに 1 つ持つ
 
 import { keepCarried } from "./carried"
+import type { PaneTab } from "./pane"
 
 // 外とのやり取り（テストでは差し替える）
 export interface Net {
@@ -25,6 +26,7 @@ export interface Net {
   later(run: () => void, ms: number): () => void // ms 後に run を呼ぶ。取り消す関数を返す
   newKey(): string // アクションの一意の番号
   now(): number // 壁時計の時刻（ミリ秒。スリープの間も進む）
+  pane?: PaneTab // 内蔵ブラウザの窓の、タブの鍵（ふつうの窓には無い）。fetch は、頼みに鍵と、利用者が押した時の番号を添える
 }
 export interface Events {
   on(name: string, listener: (data: string) => void): void
@@ -42,7 +44,13 @@ let leaveCarry: (() => string | undefined) | null = null
 let leaveAsk: (() => boolean) | null = null // 窓を離れる前に、離れる確かめを出すか
 
 export const browserNet: Net = {
-  fetch: (url, init) => fetch(url, init),
+  fetch: (url, init) => {
+    const pane = browserNet.pane
+    if (!pane) return fetch(url, init)
+    const headers = new Headers(init?.headers)
+    for (const [name, value] of Object.entries(pane.headers())) if (!headers.has(name)) headers.set(name, value)
+    return fetch(url, { ...init, headers })
+  },
   events: url => {
     const source = new EventSource(url)
     return {

@@ -27,7 +27,7 @@ import {
   useSetPluginState,
   useShownPage,
 } from "../../../../../plugin-api/ui"
-import { ActionButton, EmojiText, TextField, useEditLock } from "../../../../base/ui"
+import { ActionButton, EmojiText, TextField, useEditLock, useOnUnmount } from "../../../../base/ui"
 import { kit } from "../../kit"
 import { ColumnsModal } from "../ColumnsModal"
 import {
@@ -77,6 +77,14 @@ function DatasetBody({ page }: { page: ItemPage }) {
   const openMenu = useContextMenu(DATASET_CONTEXT)
   const table = tableOf(page)
   const draft = toDraft(table)
+  // AI が打ったかもしれない字は、次にセルを動いたときに利用者の物として書くので、入力中のセルと足した行を戻す（選んだセルだけの変わりは戻さない）。閉じるときに書く物は無い
+  useOnUnmount(() => {}, {
+    value: sheet.entered === "none" && sheet.added === NO_ADDED ? null : sheet,
+    restore: was => {
+      const row = Math.max(0, Math.min(sheet.cell.row, table.rows.length - 1))
+      set(was?.page === page.id ? was : { ...startSheet(page.id), cell: { ...sheet.cell, row } })
+    },
+  })
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: 右クリックのメニューはポインタの操作で、キーの操作はメニューとコマンドが受ける
     <div className={styles.dataset} onContextMenu={(e: MouseEvent) => openMenu(e, {})}>

@@ -22,6 +22,7 @@ import {
   PEER_UNKNOWN,
   Problem,
   TextField,
+  useCanSend,
   useEnabledPlugins,
   usePairedHosts,
   useRefusalText,
@@ -240,6 +241,7 @@ function Decide({ request, mail, again = false }: { request: TrialRequest; mail:
     { on: { record: { kind: "@matomezu/base:mail", id: mail } }, form: "decline-reason" },
     "",
   )
+  const canSend = useCanSend()
   const launch = useLaunch(request)
   // 始めるのも断るのも利用者だけなので、断れるかで両方を決める
   const allowed = useAllowedOn(TRIAL_REQUEST_DECLINE.id, {}, { record: request.id }).ok
@@ -288,7 +290,7 @@ function Decide({ request, mail, again = false }: { request: TrialRequest; mail:
       />
       <div className={styles.choices}>
         <ActionButton
-          disabled={!allowed}
+          disabled={!canSend || !allowed}
           onClick={() =>
             settle(perform(TRIAL_REQUEST_DECLINE.id, written ? { reason: written } : {}, { record: request.id }))
           }
@@ -297,7 +299,7 @@ function Decide({ request, mail, again = false }: { request: TrialRequest; mail:
         </ActionButton>
         <ActionButton
           primary
-          disabled={!allowed || !launch.start}
+          disabled={!canSend || !allowed || !launch.start}
           onClick={() => launch.start && settle(launch.start())}
         >
           {t(again ? "Try again" : "Start")}

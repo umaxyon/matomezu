@@ -959,6 +959,7 @@ test("matomezu/ui が出す名前", () => {
     "useBundledNewer",
     "useCameNear",
     "useCanImportArchive",
+    "useCanSend",
     "useChangeUserSettings",
     "useClickOrDouble",
     "useClipPaste",

@@ -104,6 +104,16 @@
   background: #e6edf3;
 }
 
+/* AI に頼む言葉と［コピー］（内蔵ブラウザの窓） */
+.words {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  font-size: 15px;
+}
+
 /* 画面コードを入れる所と［開く］（ほかのマシンのブラウザ） */
 .code {
   display: flex;

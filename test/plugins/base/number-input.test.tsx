@@ -1,11 +1,23 @@
 // 数の入力Form（base の NumberInput）: 受ける字は打つたびに知らせ、外へ出たら数か NOT_A_NUMBER を知らせる。受けない字は value に戻す。
 // enterLeaves なら Enter で外へ出る（変換中の Enter では出ない）
 import { afterEach, expect, test } from "bun:test"
-import { cleanup, fireEvent, render } from "@testing-library/react"
+import { cleanup, fireEvent, render as renderBare } from "@testing-library/react"
+import type { ReactElement } from "react"
 import { NOT_A_NUMBER, NumberInput } from "../../../web/src/plugins/base/ui"
+import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
+import { createMatomezu } from "../../../web/src/store/create"
+import { MatomezuProvider } from "../../../web/src/ui/store-context"
 
 afterEach(cleanup)
 
+const render = (field: ReactElement) =>
+  renderBare(field, {
+    wrapper: ({ children }) => (
+      <MatomezuProvider instance={createMatomezu({ plugins: BUILTIN_UI, lang: "ja" })} layout={DEFAULT_LAYOUT}>
+        {children}
+      </MatomezuProvider>
+    ),
+  })
 const input = (c: HTMLElement) => c.querySelector("input")!
 
 test("受ける字は打つたびに onTyped で知らせ、外へ出たら onLeave にその数が来て字はその数の字になる", () => {

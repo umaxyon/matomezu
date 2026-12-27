@@ -114,7 +114,7 @@ func TestAPermissionWaitEndsWithoutAnAnswer(t *testing.T) {
 			for _, w := range hub.clients {
 				hub.drop(w.conn)
 			}
-			hub.windowsGoneAt = time.Now().Add(-windowGrace)
+			hub.answeringGoneAt = time.Now().Add(-windowGrace)
 			hub.mu.Unlock()
 		}, true},
 	} {

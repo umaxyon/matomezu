@@ -3,6 +3,10 @@ import type { MessageKey } from "../../plugin-api"
 
 export const VI_CORE = {
   "An edit could not be saved": "Một chỉnh sửa không lưu được",
+  "This was not sent. Click the screen once, then try again":
+    "Nội dung chưa được gửi. Hãy nhấp vào màn hình một lần rồi thử lại",
+  "Text that changed while the AI was using this browser was not kept. Check what you wrote":
+    "Văn bản thay đổi trong khi AI dùng trình duyệt này không được giữ lại. Hãy kiểm tra nội dung bạn đã viết",
   "The data written by another version of the plugin is kept, so this cannot be written":
     "Dữ liệu do phiên bản plugin khác ghi được giữ lại, nên không ghi được",
   "Whole screen": "Toàn màn hình",

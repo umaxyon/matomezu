@@ -111,6 +111,7 @@ export function memoryClient(books: readonly Book[] = [], settings?: Settings): 
     browserCode: async () => ({ code: "000000", expiry: new Date(0).toISOString() }), // 常駐を持たないので、ほかのマシンのブラウザも無い
     browsersInUse: async () => [],
     revokeBrowser: async () => false,
+    openUsualBrowser: async () => {}, // 内蔵ブラウザの窓ではない
     runUpdate: async () => false, // 常駐を持たないので、上げる版も無い
     updateLog: async () => "",
     backups: async () => fail("E443"), // 常駐を持たないので、バックアップも無い

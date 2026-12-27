@@ -39,7 +39,7 @@ import type {
   UpdateStatus,
 } from "./host-state"
 import type { KeyTable } from "./keys"
-import type { DrawRequest, StartupError } from "./options"
+import type { DrawRequest, PaneSending, StartupError } from "./options"
 import type { Assembled, Plugin } from "./plugin"
 import type { PluginPlace } from "./plugin-state"
 import type {
@@ -271,6 +271,13 @@ export interface HostCalls {
   revokeBrowser(id: string): Promise<boolean>
   // 画面コードを打って画面 cookie を受ける（受けたら true）。開き方の案内が使う。受ける口が無ければ（HTTPS で開いた窓でなければ）false
   redeemCode(code: string): Promise<boolean>
+  // 内蔵ブラウザの窓か（AI も画面を読める）
+  inPane(): boolean
+  // 利用者が押せば送れるか（内蔵ブラウザの窓でなければ、いつも ready）と、その変わりの知らせ（止める関数を返す）
+  paneSending(): PaneSending
+  watchPaneSending(listener: () => void): () => void
+  // ふだんのブラウザで matomezu を開くのをホストに頼む。base のフックを通して使う。内蔵ブラウザの窓でないか、開けなければ投げる
+  openUsualBrowser(): Promise<void>
   // 画面コードを打てる窓か（HTTPS で開いた、開き方の案内の窓）
   canRedeemCode(): boolean
   // 新しい版を今確かめるのをホストに頼む（結果はホストの知らせで入る）。base のフックを通して使う。ホストが無いか、頼めなければ投げる

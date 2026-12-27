@@ -50,6 +50,9 @@ const (
 	// CookieRoleDraw は、裏窓の役: AI に頼まれてページを描くために常駐が見えない形で起こしたブラウザの役。
 	// 読む口（screenForDrawing）と描く口だけを使え、何も書けない。鍵は覚えず（保存も一覧もしない）、撮り終えたら消す
 	CookieRoleDraw CookieRole = "draw"
+	// CookieRolePane は、内蔵ブラウザの役: 利用者の役と同じ物を読める（screenNotInPane で包む口を除く）が、書くには、頼みごとにタブの鍵が要る（pane_tabs.go）。
+	// 鍵は覚えない（保存も一覧もしない）
+	CookieRolePane CookieRole = "pane"
 )
 
 // maxCookieKeys は役ごとに持つ鍵の数の上限（最後に使った順に残す。知らない役は 0）
@@ -94,6 +97,7 @@ type ScreenCookies struct {
 	now         func() time.Time
 	drawCodes   map[string]drawGrant // 裏窓の役のコード → 描く物と期限
 	draws       map[string]drawGrant // 裏窓の役の鍵のハッシュ → 描く物と期限
+	panes       map[string]bool      // 内蔵ブラウザの役の鍵のハッシュ
 }
 
 // drawGrant は、裏窓の役のコードか鍵が名指す描く物（shot）と、使える期限
@@ -104,7 +108,7 @@ type drawGrant struct {
 
 // NewScreenCookies は、保存してあった鍵 keys を持つ画面 cookie を作る（役の無い鍵は、役ができる前に手元で作った物なので利用者の役）
 func NewScreenCookies(keys []CookieKey, save func([]CookieKey) error) *ScreenCookies {
-	p := &ScreenCookies{codes: map[string]time.Time{}, keys: append([]CookieKey(nil), keys...), saved: map[string]time.Time{}, revoked: map[string]chan struct{}{}, save: save, now: time.Now, drawCodes: map[string]drawGrant{}, draws: map[string]drawGrant{}}
+	p := &ScreenCookies{codes: map[string]time.Time{}, keys: append([]CookieKey(nil), keys...), saved: map[string]time.Time{}, revoked: map[string]chan struct{}{}, save: save, now: time.Now, drawCodes: map[string]drawGrant{}, draws: map[string]drawGrant{}, panes: map[string]bool{}}
 	for i, k := range p.keys {
 		if k.Role == "" {
 			p.keys[i].Role = CookieRoleUser
@@ -147,6 +151,22 @@ func (p *ScreenCookies) DropCode(code string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	delete(p.codes, code)
+}
+
+// NewPane は、内蔵ブラウザの役の鍵（覚えない）を作って返す
+func (p *ScreenCookies) NewPane() string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	secret := randomHex()
+	p.panes[hashOf(secret)] = true
+	return secret
+}
+
+// isPane は、鍵 secret が内蔵ブラウザの役の物か
+func (p *ScreenCookies) isPane(secret string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.panes[hashOf(secret)]
 }
 
 // drawTTL は、裏窓の役のコードと鍵が使える長さ（撮り終えたら、それより前に消す）
@@ -311,6 +331,9 @@ func (p *ScreenCookies) find(secret string, v Visit) (CookieKey, bool) {
 	if d, ok := p.draws[h]; ok {
 		return CookieKey{Hash: h, Role: CookieRoleDraw}, d.expires.After(now)
 	}
+	if p.panes[h] {
+		return CookieKey{Hash: h, Role: CookieRolePane}, true
+	}
 	for i := range p.keys {
 		if subtle.ConstantTimeCompare([]byte(p.keys[i].Hash), []byte(h)) == 1 {
 			p.keys[i].Used = now
@@ -378,11 +401,14 @@ func (p *ScreenCookies) cutLocked(hash string) {
 	}
 }
 
-// Revoked は、鍵 secret が取り消されたら閉じる通り道（知らせをつないでいる間に見る）。今の鍵でなければ閉じた物
+// Revoked は、鍵 secret が取り消されたら閉じる通り道（知らせをつないでいる間に見る）。今の鍵でなければ閉じた物。内蔵ブラウザの役の鍵は取り消せないので、閉じない物（nil）
 func (p *ScreenCookies) Revoked(secret string) <-chan struct{} {
 	h := hashOf(secret)
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if p.panes[h] {
+		return nil
+	}
 	for _, k := range p.keys {
 		if k.Hash == h {
 			ch, ok := p.revoked[h]
@@ -420,8 +446,8 @@ func (o Options) withCookie(h http.HandlerFunc, roles ...CookieRole) http.Handle
 		k, ok := o.Cookies.find(c.Value, visitOf(r))
 		role := k.Role
 		if lanScreenOf(r.Context()) != nil {
-			// 裏窓の役の鍵は、この PC の中のブラウザだけが使う
-			if role == CookieRoleDraw {
+			// 裏窓と内蔵ブラウザの役の鍵は、この PC の中のブラウザだけが使う
+			if role == CookieRoleDraw || role == CookieRolePane {
 				ok = false
 			}
 			role = CookieRoleVisitor
@@ -431,6 +457,8 @@ func (o Options) withCookie(h http.HandlerFunc, roles ...CookieRole) http.Handle
 			http.Error(w, "cookie-required", http.StatusForbidden)
 		case !slices.Contains(roles, role) && role == CookieRoleVisitor:
 			http.Error(w, "visitor-refused", http.StatusForbidden)
+		case !slices.Contains(roles, role) && role == CookieRolePane:
+			http.Error(w, paneNeedsUsualBrowser, http.StatusForbidden)
 		case !slices.Contains(roles, role):
 			http.Error(w, "cookie-required", http.StatusForbidden)
 		default:
@@ -503,24 +531,37 @@ func userAgentOf(ua string) (browser, os string) {
 }
 
 // screen は「画面から」の入口を包む（この常駐の画面からの頼みで、利用者の役の画面 cookie を持つブラウザから）。LAN の画面の入口でも通す。
+// 内蔵ブラウザの役のブラウザからは、タブの鍵を添えた頼みだけを通す（書く頼みは、利用者が押したと分かる物だけ）。
 // 書く頼みの本文は JSON だけ。media を書けば、その種類だけ（バイト列を受ける口は octetStream）
 func (o Options) screen(h http.HandlerFunc, media ...string) http.Handler {
+	wrapped := o.withCookie(o.withPaneKey(h, true), CookieRoleUser, CookieRolePane)
 	if len(media) == 1 {
-		return screenRoute{sameOriginWith(media[0], o.withCookie(h, CookieRoleUser))}
+		return screenRoute{sameOriginWith(media[0], wrapped)}
 	}
+	return screenRoute{sameOrigin(wrapped)}
+}
+
+// screenByWindow は、利用者が押さなくても窓が自分で送る「画面から」の入口を包む（screen と違い、内蔵ブラウザの役でも、押した時を問わない。タブの鍵は要る）。
+// 包むのは、窓の様子を知らせる口と、書庫も設定も変えずに調べるだけの口だけ
+func (o Options) screenByWindow(h http.HandlerFunc) http.Handler {
+	return screenRoute{sameOrigin(o.withCookie(o.withPaneKey(h, false), CookieRoleUser, CookieRolePane))}
+}
+
+// screenNotInPane は、内蔵ブラウザに出さない「画面から」の入口を包む（AI が画面から読めるので、許可の問い・自動判定の断り・実行ログの中身を読む口と、許可の問いに答える口）
+func (o Options) screenNotInPane(h http.HandlerFunc) http.Handler {
 	return screenRoute{sameOrigin(o.withCookie(h, CookieRoleUser))}
 }
 
-// screenForVisitors は、ビジターにも開く「画面から」の入口を包む（利用者の役とビジターの役の画面 cookie を持つブラウザから）。
+// screenForVisitors は、ビジターにも開く「画面から」の入口を包む（利用者・内蔵ブラウザ・ビジターの役の画面 cookie を持つブラウザから）。
 // 包むのは、何も書かず、窓の様子（AI の view・show・warning）にも関わらない読み取りの口だけ
 func (o Options) screenForVisitors(h http.HandlerFunc) http.Handler {
-	return screenRoute{sameOrigin(o.withCookie(h, CookieRoleUser, CookieRoleVisitor))}
+	return screenRoute{sameOrigin(o.withCookie(h, CookieRoleUser, CookieRolePane, CookieRoleVisitor))}
 }
 
-// screenForDrawing は、裏窓の役にも開く読み取りの口を包む（利用者・ビジター・裏窓の役の画面 cookie を持つブラウザから）。
+// screenForDrawing は、裏窓の役にも開く読み取りの口を包む（利用者・内蔵ブラウザ・ビジター・裏窓の役の画面 cookie を持つブラウザから）。
 // 包むのは、screenForVisitors で包める口のうち、ページを描くのに読む物（データ・プラグインのファイル・アセット）だけ
 func (o Options) screenForDrawing(h http.HandlerFunc) http.Handler {
-	return screenRoute{sameOrigin(o.withCookie(h, CookieRoleUser, CookieRoleVisitor, CookieRoleDraw))}
+	return screenRoute{sameOrigin(o.withCookie(h, CookieRoleUser, CookieRolePane, CookieRoleVisitor, CookieRoleDraw))}
 }
 
 // drawOnly は、裏窓の役のブラウザだけが使う口を包む（描く物を読む・描き終えたと知らせる）
@@ -596,7 +637,7 @@ func (o Options) openScreen() error {
 	return nil
 }
 
-// openAPI は POST /api/open（合言葉つき）。cookie のコード付きでブラウザを開く（コードは返さない）
+// openAPI は POST /api/open（合言葉つき）と、内蔵ブラウザの窓からの POST /api/pane/open（タブの鍵が無効になった窓からも頼める）。cookie のコード付きでブラウザを開く（コードは返さない）
 func (o Options) openAPI(w http.ResponseWriter, _ *http.Request) {
 	if o.Open == nil {
 		writeJSON(w, map[string]any{"ok": false, "reason": "no-browser"})

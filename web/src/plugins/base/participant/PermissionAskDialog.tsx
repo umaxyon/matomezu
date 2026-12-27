@@ -1,5 +1,6 @@
 // 許可の問いのダイアログ: だれの、何の操作かと、その中身を全部見せ、その 1 回を許すか断る。閉じるだけなら答えない（しおりと「?」は残る）。
 // 答えると、続けて次の問い（ほかの参加者の物も、古い順）を出し、無ければ閉じる。見せている問いが画面の外で終わったら（端末で答えた・待つのをやめた）閉じる。
+// 内蔵ブラウザの窓では、AI も画面を読めるので、中身を出さない（常駐も渡さない）。
 // 押せるのは、中身を出して READ_MS たってから（答えた続きの 2 度押しで、見ていない次の問いを許さないように）
 import { useEffect, useState } from "react"
 import type { PermissionAsk, PermissionCall } from "../../../store/host-state"
@@ -12,6 +13,8 @@ import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { EmojiText } from "../text/EmojiText"
 import { TextField } from "../text/TextField"
+import { useInPane } from "../window-io/hooks"
+import { UsualBrowserOnly } from "../window-io/UsualBrowserOnly"
 import { useAnswerPermission, useParticipants, useReadPermissionCall, useWorkrooms } from "./hooks"
 import styles from "./PermissionAskDialog.module.css"
 import { PermissionCallView } from "./PermissionCallView"
@@ -66,6 +69,7 @@ function Asked({
   const t = useMessages(kit)
   const read = useReadPermissionCall()
   const answer = useAnswerPermission()
+  const inPane = useInPane()
   const [participant] = useState(ask?.participant)
   const who = useParticipants().find(p => p.id === participant)
   const room = useWorkrooms().find(r => r.id === who?.workroom)
@@ -74,6 +78,7 @@ function Asked({
   const [reason, setReason] = useUnfinishedText(kit, { form: `permission-decline:${id}` }, "")
   const [problem, setProblem] = useState<"none" | "read" | "answer">("none")
   useEffect(() => {
+    if (inPane) return
     let live = true
     read(id).then(
       got => {
@@ -88,7 +93,7 @@ function Asked({
     return () => {
       live = false
     }
-  }, [read, id, onClose])
+  }, [read, id, onClose, inPane])
   useEffect(() => {
     if (call === undefined) return
     const timer = setTimeout(() => setReady(true), READ_MS)
@@ -113,20 +118,23 @@ function Asked({
       </p>
       {call === undefined ? null : <PermissionCallView call={call} />}
       {problem === "read" ? <p className={styles.warn}>{t("The question could not be read")}</p> : null}
-      <TextField
-        className={styles.reason}
-        value={reason}
-        aria-label={t("Reason to decline")}
-        placeholder={t("Reason to decline (optional, told to the AI)")}
-        onChange={e => setReason(e.target.value)}
-      />
+      {inPane ? null : (
+        <TextField
+          className={styles.reason}
+          value={reason}
+          aria-label={t("Reason to decline")}
+          placeholder={t("Reason to decline (optional, told to the AI)")}
+          onChange={e => setReason(e.target.value)}
+        />
+      )}
+      <UsualBrowserOnly />
       {problem === "answer" ? <p className={styles.warn}>{t("The answer could not be sent")}</p> : null}
       <div className={styles.buttons}>
         <span className={styles.others}>{others > 0 ? t("{count} other questions", { count: others }) : null}</span>
-        <ActionButton disabled={!ready} onClick={() => decide("deny")}>
+        <ActionButton disabled={!ready || inPane} onClick={() => decide("deny")}>
           {t("Decline")}
         </ActionButton>
-        <ActionButton disabled={!ready} onClick={() => decide("allow")}>
+        <ActionButton disabled={!ready || inPane} onClick={() => decide("allow")}>
           {t("Allow this once")}
         </ActionButton>
       </div>

@@ -22,6 +22,8 @@ func (o Options) events(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeWait = visitorWriteWait
+	} else if roleOf(r) == CookieRolePane {
+		c = o.Hub.JoinPane(owner).conn
 	} else {
 		c = o.Hub.Join(owner).conn
 	}
