@@ -1114,6 +1114,7 @@
 - `PEER_UNKNOWN`
 - `PendingBalloon`
 - `PermissionBalloon`
+- `pickedRowProps`
 - `PickStore`
 - `PluginImage`
 - `PluginViewBoundary`
@@ -1158,6 +1159,7 @@
 - `ShapeSceneProvider`
 - `shapeUnder`
 - `ShownRowsList`
+- `showPickedRow`
 - `SideTabs`
 - `Slot`
 - `SnippetsView`

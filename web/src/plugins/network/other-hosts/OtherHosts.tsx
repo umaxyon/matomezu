@@ -18,6 +18,7 @@ import {
   OneLineText,
   Panel,
   type PeerLive,
+  pickedRowProps,
   useAskHosts,
   useOutboxLetterWritable,
   useScreenRegionRef,
@@ -58,6 +59,7 @@ function Section({ picked, peopleHidden }: HostProps) {
       if (!next.delete(id)) next.add(id)
       return next
     })
+  const isPicked = (id: string) => picked !== NO_STATE && picked.kind === PAIRED_HOST.id && picked.id === id
   useEffect(() => {
     void ask({ kind: "check" }).catch(() => {})
   }, [ask])
@@ -98,7 +100,8 @@ function Section({ picked, peopleHidden }: HostProps) {
             <li
               key={row.record.id}
               className={styles.row}
-              data-selected={picked !== NO_STATE && picked.kind === PAIRED_HOST.id && picked.id === row.record.id}
+              data-selected={isPicked(row.record.id)}
+              {...pickedRowProps(isPicked(row.record.id))}
               data-paired-host={row.record.hostId}
             >
               <div className={styles.line}>

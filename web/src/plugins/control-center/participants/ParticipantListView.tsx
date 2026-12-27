@@ -27,6 +27,7 @@ import {
   Panel,
   PendingBalloon,
   pageTypeIconOf,
+  pickedRowProps,
   Tip,
   useAdminBook,
   useAnchorRef,
@@ -100,6 +101,7 @@ export function ParticipantListView({ peopleHidden }: { peopleHidden: boolean })
               ref={rowRef(row.room.id)}
               className={styles.row}
               data-selected={isPicked(WORKROOM_SUBJECT, row.room.id)}
+              {...pickedRowProps(isPicked(WORKROOM_SUBJECT, row.room.id))}
               data-admin={row.admin}
               data-workroom={row.room.id}
             >

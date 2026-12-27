@@ -8,6 +8,7 @@ import { usePluginState, useSlotWidgetIds, useUiCatalog } from "../../../plugin-
 import {
   ControlCenterMaximizeScope,
   joinRefs,
+  showPickedRow,
   useAnchorsScroll,
   useBookmarksAtEdge,
   useControlCenterCovered,
@@ -113,7 +114,7 @@ export function ControlCenterScreen() {
   // 詳細を広げたり左列へ戻したりしたときも、選んだ行が見えるところまで一覧を送る。
   useResize(column, () => {
     if (hidden || menu) return
-    column.current?.querySelector('[data-side="people"] [data-selected="true"]')?.scrollIntoView({ block: "nearest" })
+    if (column.current) showPickedRow(column.current)
   })
   return (
     <Compact.Provider value={compact ? { count, people, close } : undefined}>

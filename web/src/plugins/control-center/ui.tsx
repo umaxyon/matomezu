@@ -39,6 +39,7 @@ import type { RowOccupancy } from "./participants"
 import { ParticipantListView } from "./participants/ui"
 import { ControlCenterScreen, UserPanel } from "./screen/ui"
 import {
+  COMPACT_WITH_PARTICIPANTS,
   CONTENT_AREA_TILE,
   CONTENT_AREAS,
   DEVELOPER_LOG_AREA,
@@ -52,7 +53,6 @@ import {
   SIDE_COLUMN,
   USER_PANEL,
   WIDE_SEARCH_TILE,
-  WITH_PARTICIPANTS,
   WORKROOM_COLUMNS,
   WORKROOM_FOOTER,
   WORKROOM_ROW_LINE,
@@ -87,7 +87,7 @@ const PARTICIPANT_LIST_WIDGET = defineWidget({
   id: PARTICIPANT_LIST,
   title: kit.message("Participant list"),
   slots: [SIDE_COLUMN],
-  [WITH_PARTICIPANTS]: true,
+  [COMPACT_WITH_PARTICIPANTS]: true,
   opens: [WORKROOM_ROW_LINE],
   view: ParticipantListView,
 })
@@ -248,7 +248,7 @@ declare module "../../core/catalog" {
     "@matomezu/control-center:workroom-footer": typeof WORKROOM_FOOTER_WIDGET
   }
   interface WidgetExtras {
-    "@matomezu/control-center:with-participants"?: true // スロット side-column に置く物のうち、狭い窓で［参加者］のボタンで出す物
+    "@matomezu/control-center:compact-with-participants"?: true // スロット side-column に置く物のうち、狭い窓で［参加者］のボタンで出す物
     "@matomezu/control-center:content-area-tile"?: ContentAreaTile // スロット content-areas に置く物（ContentAreaTile）
   }
 }
