@@ -120,7 +120,8 @@ type WatchDueRequest struct {
 
 // WorkTitle は会話につける題名。
 type WorkTitle struct {
-	WorkTitle string `json:"workTitle"`
+	SessionTitle *string `json:"sessionTitle,omitempty"` // 会話用の名前（空なら書かない。項目が無ければ workTitle と同じ）
+	WorkTitle    string  `json:"workTitle"`
 }
 
 // RefreshDue はリフレッシュのやり方とクリア後に打つ文。

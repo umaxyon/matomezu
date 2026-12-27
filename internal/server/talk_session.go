@@ -251,7 +251,8 @@ func (h *Hub) TalkedBy(sessionID string, p aiProgram, candidates []string, joine
 	if told == nil {
 		told = []aiwire.Welcome{}
 	}
-	talk := aiwire.SessionTalk{Welcomes: told, Unbound: unbound, WorkTitle: h.WorkTitle(sessionID), LeftTitle: leftTitle}
+	titles := h.workTitles(sessionID)
+	talk := aiwire.SessionTalk{Welcomes: told, Unbound: unbound, WorkTitle: titles.Workspace, SessionTitle: &titles.Session, LeftTitle: leftTitle}
 	if apart {
 		talk.Carried = strings.Join(carried, "\n")
 		talk.Joined = aiwire.JoinedNone
@@ -296,49 +297,44 @@ func (h *Hub) soleWorkerHeld(sessionID string) (participant, room, name string, 
 	return participant, room, name, name != ""
 }
 
-// ParticipantWorkTitle は、参加者 id のセッション名に書く作業名（ワークルームに入っていないか、書かないなら空）
+// ParticipantWorkTitle は、参加者 id の ADE に書く作業名。
 func (h *Hub) ParticipantWorkTitle(id string) string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.participantWorkTitleHeld(id)
+	return h.participantTitlesHeld(id).Workspace
 }
 
-// participantWorkTitleHeld は、参加者 id のセッション名に書く作業名（h.mu を持って呼ぶ）
-func (h *Hub) participantWorkTitleHeld(id string) string {
+// participantTitlesHeld は会話を作り直すときにも使う（h.mu を持って呼ぶ）。
+func (h *Hub) participantTitlesHeld(id string) engine.WorkTitles {
 	room := h.actorOfParticipantHeld(id).Workroom
 	if room == "" {
-		return ""
+		return engine.WorkTitles{}
 	}
 	rooms, err := h.workroomsHeld()
 	if err != nil {
-		return ""
+		return engine.WorkTitles{}
 	}
-	name := roomName(rooms, room)
-	if name == "" {
-		return ""
-	}
-	title, ok, err := h.engine.WorkTitle(h.settings, h.userLangHeld(), room, name, hubSource{h})
-	if err != nil || !ok {
-		return ""
-	}
-	return title
+	return h.titlesHeld(room, roomName(rooms, room))
 }
 
-// WorkTitle は、セッション sessionID の作業名: そのセッションに結ばれた、受け入れ済みでワークルームに入っている参加者がちょうど 1 人なら、
-// そのワークルームの名前と作業から作った名前（エンジンの WorkTitle）。そうでない・利用者の設定が書くのを止めている・作れないなら空（フックは名前を書かない。
-// 利用者が付けたセッション名を消さないため）
-func (h *Hub) WorkTitle(sessionID string) string {
+func (h *Hub) titlesHeld(room, name string) engine.WorkTitles {
+	if name != "" {
+		if titles, ok, err := h.engine.TitlesForWork(h.settings, h.userLangHeld(), room, name, hubSource{h}); err == nil && ok {
+			return titles
+		}
+	}
+	return engine.WorkTitles{}
+}
+
+// workTitles はセッションに結ばれた参加者がちょうど 1 人のときだけ、会話と ADE それぞれの作業名を返す。
+func (h *Hub) workTitles(sessionID string) engine.WorkTitles {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	_, room, name, ok := h.soleWorkerHeld(sessionID)
 	if !ok {
-		return ""
+		return engine.WorkTitles{}
 	}
-	title, ok, err := h.engine.WorkTitle(h.settings, h.userLangHeld(), room, name, hubSource{h})
-	if err != nil || !ok {
-		return ""
-	}
-	return title
+	return h.titlesHeld(room, name)
 }
 
 // aiWorkTitle は、セッションの作業名を答える（読むだけ。ターンの終わりのフックが、ADE のワークスペースの表示名に書くのに読む）
@@ -347,7 +343,8 @@ func (o Options) aiWorkTitle(w http.ResponseWriter, r *http.Request) {
 	if r.ContentLength != 0 && !readJSON(w, r, &req) {
 		return
 	}
-	writeJSON(w, aiwire.WorkTitle{WorkTitle: o.Hub.WorkTitle(req.SessionID)})
+	titles := o.Hub.workTitles(req.SessionID)
+	writeJSON(w, aiwire.WorkTitle{WorkTitle: titles.Workspace, SessionTitle: &titles.Session})
 }
 
 // aiTalked は、AI のターンの始まりを受ける（AI のフックが知らせる。{"sessionId", "host", "candidates", "woken", "prompt"}）。

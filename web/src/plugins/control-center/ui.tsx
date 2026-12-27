@@ -29,6 +29,7 @@ import {
   CONTROL_CENTER_SCREEN,
   type Picked,
   REFRESH_ASK_DIALOG,
+  SESSION_NAME_DIALOG,
   WORKROOM_LEAVE_DIALOG,
   WORKROOM_PALETTE_DIALOG,
 } from "./control-center"
@@ -59,6 +60,7 @@ import { TOUR_PICTURES } from "./tour-pictures/ui"
 import {
   AdminSetDialog,
   RefreshAskDialog,
+  SessionNameDialog,
   WorkroomFooter,
   WorkroomLeaveDialog,
   WorkroomPaletteDialog,
@@ -205,6 +207,7 @@ export const CONTROL_CENTER_UI = definePluginUi(CONTROL_CENTER_PLUGIN, {
     [WORKROOM_LEAVE_DIALOG.id]: WorkroomLeaveDialog,
     [REFRESH_ASK_DIALOG.id]: RefreshAskDialog,
     [ADMIN_SET_DIALOG.id]: AdminSetDialog,
+    [SESSION_NAME_DIALOG.id]: SessionNameDialog,
     [WORKROOM_PALETTE_DIALOG.id]: WorkroomPaletteDialog,
   },
   // 右プレスメニューの右プレスボタンに出す絵（利用者パネルのボタンと同じ絵）
