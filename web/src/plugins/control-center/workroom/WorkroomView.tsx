@@ -1,6 +1,6 @@
 // 右の下のワークルームの枠: 選んでいるワークルームの参加者の鳥・名前・matomezu の更新（起動し直さないと会話に入らないときだけ。（？）に直し方）・
 // 管理者の王冠（管理者なら金、ほかは薄い灰色。押すと管理者にする）と、情報（最終アクセス・ブランチ（あれば）・モデル・環境・インターフェース（あれば））。
-// 情報の列の右下に、ノートを直して会話を空にするよう AI に頼むアイコン（確かめのダイアログを開く）と退室のアイコン。情報の列の右には、スロット workroom-columns に置かれたウィジェットの列が並ぶ。
+// 情報の列の右下に、セッション名の設定・ノートを直して会話を空にするよう AI に頼むアイコン（確かめのダイアログを開く）と退室のアイコン。情報の列の右には、スロット workroom-columns に置かれたウィジェットの列が並ぶ。
 // 空室なら、名前と（空室）と、管理者の部屋なら王冠と、部屋を削除するアイコン。ワークルームのほかの種類を選んでいれば、スロット picked-detail のその種類の物が枠の中を描く
 import { useContext } from "react"
 import { KindSlot, Slot, useActions, useAllowedOn, useMessages, useT } from "../../../plugin-api/ui"
@@ -26,8 +26,14 @@ import {
   useAnchorsScroll,
   useLandmarkRef,
 } from "../../base/ui"
-import { ADMIN_SET_DIALOG, type Picked, REFRESH_ASK_DIALOG, WORKROOM_LEAVE_DIALOG } from "../control-center"
-import { ClearIcon, LeaveIcon } from "../icons"
+import {
+  ADMIN_SET_DIALOG,
+  type Picked,
+  REFRESH_ASK_DIALOG,
+  SESSION_NAME_DIALOG,
+  WORKROOM_LEAVE_DIALOG,
+} from "../control-center"
+import { ClearIcon, LeaveIcon, SessionNameIcon } from "../icons"
 import { kit } from "../kit"
 import { Bird, BirdBalloon } from "../participants/Bird"
 import { lastAccessOf } from "../participants/rows"
@@ -110,6 +116,7 @@ function Empty({ row }: { row: WorkroomRow }) {
         {row.admin ? <CrownButton row={row} /> : null}
       </div>
       <span className={styles.leave}>
+        <SessionNameButton workroom={row.room.id} />
         <Tip text={t("Delete the room")} side="above">
           <IconButton
             className={styles.leaveButton}
@@ -210,6 +217,7 @@ function Occupied({ row }: { row: WorkroomRow }) {
           <AiUiFact aiUi={row.aiUi} />
         </dl>
         <span className={styles.leave} ref={buttonsLandmark}>
+          <SessionNameButton workroom={row.room.id} />
           {participant !== NO_OCCUPANT ? (
             <>
               <RefreshAskButton workroom={row.room.id} participant={participant.id} />
@@ -244,6 +252,25 @@ function LeaveIconButton({ workroom, enabled }: { workroom: string; enabled: boo
         onClick={() => openDialog(WORKROOM_LEAVE_DIALOG.id, { workroom })}
       >
         <LeaveIcon />
+      </IconButton>
+    </Tip>
+  )
+}
+
+function SessionNameButton({ workroom }: { workroom: string }) {
+  const t = useMessages(kit)
+  const { openDialog } = useActions()
+  const allowed = useAllowedOn("@matomezu/base:workroom-update", {}, { record: workroom }).ok
+  return (
+    <Tip text={t("Session name")} side="above">
+      <IconButton
+        className={styles.leaveButton}
+        label={t("Session name")}
+        title={undefined}
+        disabled={!allowed}
+        onClick={() => openDialog(SESSION_NAME_DIALOG.id, { workroom })}
+      >
+        <SessionNameIcon />
       </IconButton>
     </Tip>
   )

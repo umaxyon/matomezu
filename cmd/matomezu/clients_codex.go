@@ -325,6 +325,13 @@ type codexHookCmd struct {
 	ContextUse codexContextUseCmd `cmd:"" name:"context-use" help:"PostToolUse, PostCompact and PermissionRequest: tell matomezu how much context the session uses, read from its rollout, and that a tool was used or the user is asked for leave to use one (prints nothing: the user is asked as usual)."`
 }
 
+// renameCodexSession は作業名を付ける。接続できなくても、本来のフックの仕事は続ける。
+func renameCodexSession(session, title string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer cancel()
+	_ = codexdeliver.RenameThread(ctx, codexdeliver.SocketPath(codexprogram.Home()), session, version, title)
+}
+
 type codexStopCmd struct{}
 
 // Run は、ターンの終わり（割り込まれたときも）に、作業名を ADE のワークスペースの表示名に書き、返事に載った知らせが AI に渡ったかを確かめ、ターンの終わりとコンテキストの量を知らせる。
@@ -340,6 +347,7 @@ func (codexStopCmd) Run() error {
 	refreshable := len(run.refreshModes()) > 0 && keepable
 	hook.HookEventName = codexprogram.TurnEndName(event)
 	hook.Host = codexHookHost(run)
+	hook.RenameSession = renameCodexSession
 	hookStop(hook)
 	hook.ChecksReplies = true
 	checkReplies(hook, codexprogram.Heard, runningAPI(aiwire.RepliedNoticesPath), runningAPI(aiwire.HeardRepliesPath))
@@ -484,11 +492,12 @@ func (codexPromptCmd) Run(call partCall) error {
 	codexDev()
 	run := findRun().asked()
 	hookPrompt(promptClient{
-		host:      codexHookHost(run),
-		titled:    codexprogram.HookSetsTitle,
-		mismatch:  call.newerPart(),
-		refresh:   run.refreshModes(),
-		joinedMax: codexprogram.JoinedMax,
+		renameSession: renameCodexSession,
+		host:          codexHookHost(run),
+		titled:        codexprogram.HookSetsTitle,
+		mismatch:      call.newerPart(),
+		refresh:       run.refreshModes(),
+		joinedMax:     codexprogram.JoinedMax,
 		seen: func(hook hookInput) {
 			run.notify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID, hook.TurnID)
 		},

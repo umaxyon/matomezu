@@ -79,11 +79,15 @@ func ThreadHooks(ctx context.Context, socket, thread, version string) (json.RawM
 	return rpc.call(ctx, "hooks/list", map[string]any{"threadId": thread})
 }
 
-// Request は、ソケット socket の app-server に、名乗ってから頼み method を 1 つ送り、答えの result を返す（会話は要らない）
-func Request(ctx context.Context, socket, version, method string, params any) (json.RawMessage, error) {
-	client := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+func socketClient(socket string) *http.Client {
+	return &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", socket)
 	}}}
+}
+
+// Request は、ソケット socket の app-server に、名乗ってから頼み method を 1 つ送り、答えの result を返す（会話は要らない）
+func Request(ctx context.Context, socket, version, method string, params any) (json.RawMessage, error) {
+	client := socketClient(socket)
 	defer client.CloseIdleConnections()
 	conn, _, err := websocket.Dial(ctx, "ws://localhost/", &websocket.DialOptions{HTTPClient: client})
 	if err != nil {
@@ -106,9 +110,7 @@ func waitForThread(ctx context.Context, socket, thread, version string) (*sessio
 	readyCtx, cancel := context.WithTimeout(ctx, readyTimeout)
 	defer cancel()
 	// ソケットのファイルの有無は先に見ない（Windows の AF_UNIX のソケットは os.Stat が読めないことがある）
-	client := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return (&net.Dialer{}).DialContext(ctx, "unix", socket)
-	}}}
+	client := socketClient(socket)
 	defer client.CloseIdleConnections()
 	for {
 		rpc, err := connectToThread(readyCtx, client, thread, version)
@@ -220,4 +222,36 @@ func (s *session) call(ctx context.Context, method string, params any) (json.Raw
 		}
 		return answer.Result, nil
 	}
+}
+
+// RenameThread は、接続先が実際に開いている会話だけを対象にする。名前を消す操作はしない。
+func RenameThread(ctx context.Context, socket, thread, version, title string) error {
+	if thread == "" || title == "" {
+		return errors.New("missing thread or name")
+	}
+	client := socketClient(socket)
+	defer client.CloseIdleConnections()
+	rpc, err := connectToThread(ctx, client, thread, version)
+	if err != nil {
+		return err
+	}
+	defer rpc.conn.CloseNow()
+	data, err := rpc.call(ctx, "thread/read", map[string]any{"threadId": thread, "includeTurns": false})
+	if err != nil {
+		return err
+	}
+	var result struct {
+		Thread struct {
+			ID   string `json:"id"`
+			Name string `json:"name"`
+		} `json:"thread"`
+	}
+	if json.Unmarshal(data, &result) != nil || result.Thread.ID != thread {
+		return errors.New("unknown thread")
+	}
+	if result.Thread.Name == title {
+		return nil
+	}
+	_, err = rpc.call(ctx, "thread/name/set", map[string]string{"threadId": thread, "name": title})
+	return err
 }

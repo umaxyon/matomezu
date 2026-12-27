@@ -86,10 +86,16 @@ const (
 	WakeEnded   = "ended" // セッションと同じだけ生きると名乗ったプロセスが終わった（会話が終わった。もう戻らない）
 )
 
-// WorkTitle は、ワークルーム（id と名前 name）に参加している AI のセッションに書く名前。利用者の設定 settings が書き換えを止めていれば、書かない（ok が false）。
+// WorkTitles は同じ作業を、ADE と AI の会話の一覧でそれぞれ見分けるための名前。
+type WorkTitles struct {
+	Workspace string
+	Session   string
+}
+
+// TitlesForWork は、同じ時点の作業から両方の名前を作る。利用者の設定 settings が書き換えを止めていれば、書かない（ok が false）。
 // 言語は設定の言語で、選んでいなければ userLang（利用者の窓の今の言語。空なら英語）。
 // ワークルームの作業はレコードから決まるので、レコードを引く口 src を渡す
-func (e *Engine) WorkTitle(settings json.RawMessage, userLang, workroom, name string, src Source) (title string, ok bool, err error) {
+func (e *Engine) TitlesForWork(settings json.RawMessage, userLang, workroom, name string, src Source) (titles WorkTitles, ok bool, err error) {
 	if len(settings) == 0 {
 		settings = json.RawMessage("null")
 	}
@@ -97,17 +103,21 @@ func (e *Engine) WorkTitle(settings json.RawMessage, userLang, workroom, name st
 	e.source = src
 	defer func() { e.source = nil }()
 	var got struct {
-		Kind  string `json:"kind"`
-		Title string `json:"title"`
+		Kind         string  `json:"kind"`
+		Title        string  `json:"title"`
+		SessionTitle *string `json:"sessionTitle"`
 	}
 	if err := json.Unmarshal([]byte(e.workTitle(string(settings), userLang, workroom, name)), &got); err != nil {
-		return "", false, err
+		return WorkTitles{}, false, err
 	}
-	return got.Title, got.Kind == "title", nil
+	if got.SessionTitle == nil {
+		got.SessionTitle = &got.Title
+	}
+	return WorkTitles{Workspace: got.Title, Session: *got.SessionTitle}, got.Kind == "title", nil
 }
 
 // LeftTitle は、利用者の設定 settings で、ワークルームの名前 name から外れたセッションに書く名前（言語は WorkTitle と同じ）。ok が false なら、利用者の設定が書くのを止めている
-func (e *Engine) LeftTitle(settings json.RawMessage, userLang, name string) (title string, ok bool, err error) {
+func (e *Engine) LeftTitle(settings json.RawMessage, userLang, name string, rename *bool) (title string, ok bool, err error) {
 	if len(settings) == 0 {
 		settings = json.RawMessage("null")
 	}
@@ -116,7 +126,14 @@ func (e *Engine) LeftTitle(settings json.RawMessage, userLang, name string) (tit
 		Kind  string `json:"kind"`
 		Title string `json:"title"`
 	}
-	if err := json.Unmarshal([]byte(e.leftTitle(string(settings), userLang, name)), &got); err != nil {
+	room, err := json.Marshal(struct {
+		Name   string `json:"name"`
+		Rename *bool  `json:"sessionRename,omitempty"`
+	}{name, rename})
+	if err != nil {
+		return "", false, err
+	}
+	if err := json.Unmarshal([]byte(e.leftTitle(string(settings), userLang, string(room))), &got); err != nil {
 		return "", false, err
 	}
 	return got.Title, got.Kind == "title", nil
