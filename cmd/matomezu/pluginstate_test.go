@@ -10,13 +10,12 @@ import (
 	"github.com/umaxyon/matomezu/internal/home"
 	"github.com/umaxyon/matomezu/internal/plugin"
 	"github.com/umaxyon/matomezu/internal/ptyrun"
-	"github.com/umaxyon/matomezu/internal/server"
 )
 
 // matomezu list-plugins の行: 列をそろえ、様子は短い英語で。外した物の版は -
 func TestWritePluginStates(t *testing.T) {
 	t.Parallel()
-	var plugins []pluginState
+	var plugins []plugin.State
 	if err := json.Unmarshal([]byte(`[
 		{"id":"@you/hello","version":"1.2.0","state":"on"},
 		{"id":"@you/tetris","version":"0.3.0","state":"off"},
@@ -43,33 +42,6 @@ func TestWritePluginStates(t *testing.T) {
 	writePluginStates(&b, nil)
 	if b.String() != "No plugins are installed.\n" {
 		t.Fatalf("none = %q", b.String())
-	}
-}
-
-// 常駐の PluginState を JSON にして読み戻しても、list-plugins の写しの中身は変わらない
-func TestPluginStateReadsServerPluginState(t *testing.T) {
-	t.Parallel()
-	src := server.PluginState{
-		ID:      "@you/chess",
-		Version: "0.1.0",
-		State:   "unmet",
-		Warned:  true,
-		Unmet:   []plugin.Unmet{{Kind: plugin.UnmetVersion, Dependency: "@you/rules", Range: "^2.0.0", Version: "1.0.0"}},
-		Reason:  "E331",
-	}
-	b, err := json.Marshal(src)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got pluginState
-	if err := json.Unmarshal(b, &got); err != nil {
-		t.Fatal(err)
-	}
-	if got.ID != src.ID || got.Version != src.Version || got.State != src.State || got.Warned != src.Warned || got.Reason != src.Reason {
-		t.Fatalf("got %+v", got)
-	}
-	if len(got.Unmet) != 1 || got.Unmet[0] != src.Unmet[0] {
-		t.Fatalf("unmet = %+v", got.Unmet)
 	}
 }
 

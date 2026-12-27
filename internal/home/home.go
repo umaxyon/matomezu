@@ -142,11 +142,7 @@ type Server struct {
 
 // writeFile は、保管庫フォルダの name を本人だけが読める権限で書く（書きかけを読ませないよう、別名に書いてから置き換える）
 func (h *Home) writeFile(name string, b []byte) error {
-	tmp := filepath.Join(h.Dir, name+".tmp")
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, filepath.Join(h.Dir, name))
+	return privatefile.Replace(filepath.Join(h.Dir, name), b)
 }
 
 // WriteServer は server.json を本人だけが読める権限で書く（書きかけを読ませないよう、別名に書いてから置き換える）
