@@ -3,11 +3,13 @@
 // - 置き換えた会話: /new と /clear は、会話を離れて空の画面へ移る。離れた会話と、そのあと開いた会話を、RPC のメソッドでサーバーのプラグインに渡す（replaced.ts）
 // - 出ていない会話: 出している会話と、実行中の会話（ほかの会話へ移っても、ターンの途中の会話は寝かせない）を、変わったときと SHOWN_EVERY ごとに、
 //   RPC のメソッドでサーバーのプラグインに渡す（offscreen.ts。閉じた・落ちた TUI は渡さなくなる）
+// - 会話のクリア: 出している会話を、クリアを引き受けられる会話として同じ間隔で渡し（clearable.ts）、頼みを引き受けて新しい会話へ移る（clearShown）
 import {
   ARRIVED_METHOD,
   type ArrivedData,
   CLAIM_METHOD,
   CLEAR_EVENT,
+  CLEARABLE_METHOD,
   type ClearData,
   EXECUTION_ENDED,
   FAILED_METHOD,
@@ -114,6 +116,12 @@ export const tellShown = async ({ client }: Pick<Api, "client">, sessionID: stri
   await client.rpc.call({ rpcID: RPC_ID, method: SHOWN_METHOD, location, input: { sessionID } })
 }
 
+// tellClearable は、クリアを引き受けられる会話（今出している会話）を、その会話のフォルダのサーバーのプラグインに知らせる
+export const tellClearable = async ({ client }: Pick<Api, "client">, sessionID: string) => {
+  const { location } = await client.session.get({ sessionID })
+  await client.rpc.call({ rpcID: RPC_ID, method: CLEARABLE_METHOD, location, input: { sessions: [sessionID] } })
+}
+
 // clearShown は、表示中で止まっている会話だけを引き受ける。非同期の操作の間に利用者が移ったら追いかけない。
 export const clearShown = async (api: Api, running: Set<string>, data: ClearData) => {
   const { sessionID, request } = data
@@ -182,10 +190,12 @@ export default {
       arrived: (d, directory) => send(ARRIVED_METHOD, d, directory),
     })
     const shown = watchShown(sessionID => void tellShown(api, sessionID).catch(() => {}))
+    const clearable = watchShown(sessionID => void tellClearable(api, sessionID).catch(() => {}))
     const timer = setInterval(() => {
       const route = api.ui.router.current()
       seen(route)
       shown(route, running)
+      clearable(route)
     }, ROUTE_POLL)
     return () => {
       clearInterval(timer)

@@ -11,6 +11,7 @@ import (
 	opencodeserver "github.com/umaxyon/matomezu/clients/opencode/server"
 	"io"
 	"os"
+	"sync"
 
 	opencodeprogram "github.com/umaxyon/matomezu/clients/opencode/program"
 	"github.com/umaxyon/matomezu/internal/aiwire"
@@ -70,21 +71,67 @@ func (c opencodeWatchCmd) Run() error {
 				postRefreshAck(s, r.Session, r.Mode, aiwire.WakeFailed)
 			}
 		}
-		go readOpencodeRefresh(os.Stdin, runningAPI)
+		list := &opencodeClearable{host: c.Host, api: runningAPI}
+		// 印の無い古いプラグインは集まりを送らないので、名乗らない（どの会話もクリアできなくなる）
+		if os.Getenv(opencodeprogram.ClearableEnv) == "1" {
+			w.ClearListed = true
+			w.OnConnected = func(context.Context, *home.Server) { list.tell() }
+		}
+		go readOpencodeRefresh(os.Stdin, runningAPI, list)
 	}
 	return w.Run()
 }
 
-// readOpencodeRefresh は、プラグインから届くターンの正常終了と、クリアできなかった知らせを常駐へ渡す。
-func readOpencodeRefresh(in io.Reader, api func(string) hookAPI) {
+// opencodeClearable は、プラグインが最後に送った、クリアできる会話の集まり（常駐につなぎ直したら、送り直しを待たずに伝える）
+type opencodeClearable struct {
+	host string
+	api  func(string) hookAPI
+
+	mu       sync.Mutex
+	sessions []string
+	told     bool // プラグインが 1 度でも送ったか
+}
+
+// set は、集まりを sessions に入れ替えて常駐に伝える
+func (l *opencodeClearable) set(sessions []string) {
+	l.mu.Lock()
+	l.sessions, l.told = sessions, true
+	l.mu.Unlock()
+	l.tell()
+}
+
+// tell は、最後の集まりを常駐に伝える。常駐が立っていない・口を知らない古い常駐なら何もしない（プラグインが送り直す）。
+// 伝える順が前後して古い集まりが残らないよう、伝え終えるまで l.mu を持つ
+func (l *opencodeClearable) tell() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if !l.told {
+		return
+	}
+	send := l.api(aiwire.ClearablePath)
+	if send == nil {
+		return
+	}
+	body, _ := json.Marshal(aiwire.Clearable{Host: l.host, HostSpace: hostSpace(l.host), Sessions: append([]string{}, l.sessions...)})
+	_, _ = send(body)
+}
+
+// readOpencodeRefresh は、プラグインから届くターンの正常終了と、クリアできなかった知らせと、クリアできる会話の集まりを常駐へ渡す。
+func readOpencodeRefresh(in io.Reader, api func(string) hookAPI, list *opencodeClearable) {
 	dec := json.NewDecoder(in)
 	for {
 		var row struct {
 			Session string `json:"session"`
 			Result  string `json:"result"`
+			// Clearable は、クリアできる会話の集まり（この行のときだけある）
+			Clearable *[]string `json:"clearable"`
 		}
 		if dec.Decode(&row) != nil {
 			return
+		}
+		if row.Clearable != nil {
+			list.set(*row.Clearable)
+			continue
 		}
 		if row.Session == "" {
 			continue

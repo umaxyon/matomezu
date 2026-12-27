@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { newClears } from "../../../clients/opencode/clear"
-import { CLAIM_METHOD, type ClearData, FAILED_METHOD, SHOWN_METHOD } from "../../../clients/opencode/names"
+import { CLAIM_METHOD, CLEAR_EVENT, type ClearData, FAILED_METHOD, SHOWN_METHOD } from "../../../clients/opencode/names"
 import { clearShown, type Route, tellShown } from "../../../clients/opencode/tui"
 
 const old = "old"
@@ -11,7 +11,11 @@ function trial() {
   const results: string[] = []
   const clears = newClears((id, result) => results.push(`${id} ${result}`))
   const offers: ClearData[] = []
-  clears.ready(old, async data => offers.push(data))
+  const events: string[] = []
+  clears.ready(old, async (event, data) => {
+    events.push(`${event} ${data.request === offers[0]?.request}`)
+    if (event === CLEAR_EVENT) offers.push(data)
+  })
   clears.receive(row)
   clears.receive(row)
   const offered = offers[0]!
@@ -52,7 +56,7 @@ function trial() {
   }
   const run = (running = new Set<string>()) =>
     clearShown({ client, ui: { router, toast: { show() {} } } }, running, offered)
-  return { run, client, router, moves, inputs, offers, clears, results, offered, asked }
+  return { run, client, router, moves, inputs, offers, clears, results, offered, asked, events }
 }
 
 test("同じ会話を表示する端末が複数あっても、同じ場所に新会話を一つだけ作り、最初の入力だけが旧会話を引き継ぐ", async () => {
@@ -66,6 +70,7 @@ test("同じ会話を表示する端末が複数あっても、同じ場所に�
   const move = t.clears.handoff(input.metadata, text)
   expect(move?.from).toBe(old)
   move?.done(true)
+  expect(t.events).toEqual(["clear false", "moved true"])
   expect(t.clears.handoff(input.metadata, text)).toBeUndefined()
   expect(t.results).toEqual(["old ready"])
 })

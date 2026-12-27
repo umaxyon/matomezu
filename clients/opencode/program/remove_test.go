@@ -25,7 +25,7 @@ func TestRemoveNamesThePackage(t *testing.T) {
 	}
 }
 
-// プラグイン（../matomezu.ts）が matomezu に入れる環境変数と、AI に伝える外すコマンドは、ここの PluginRootEnv・ClearEnv・Remove と同じ
+// プラグイン（../matomezu.ts）が matomezu に入れる環境変数と、AI に伝える外すコマンドは、ここの PluginRootEnv・ClearEnv・ClearableEnv・Remove と同じ
 func TestPluginUsesTheSameEnvAndRemove(t *testing.T) {
 	b, err := os.ReadFile("../matomezu.ts")
 	if err != nil {
@@ -43,6 +43,9 @@ func TestPluginUsesTheSameEnvAndRemove(t *testing.T) {
 	}
 	if got := find("CLEAR_ENV"); got != ClearEnv {
 		t.Errorf("CLEAR_ENV %q, want %q", got, ClearEnv)
+	}
+	if got := find("CLEARABLE_ENV"); got != ClearableEnv {
+		t.Errorf("CLEARABLE_ENV %q, want %q", got, ClearableEnv)
 	}
 	if got, want := find("REMOVE"), strings.Join(Remove[0], " "); got != want || len(Remove) != 1 {
 		t.Errorf("REMOVE %q, want %q", got, want)

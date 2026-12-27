@@ -65,9 +65,13 @@ export const mainPackageJson = (version: string, targets: Target[] = TARGETS) =>
   optionalDependencies: Object.fromEntries(targets.map(t => [platformPackageName(t), version])),
 })
 
-/** opencode のプラグインのパッケージに入れるファイル（clients/opencode の中。サーバーの入口 index.ts と TUI の入口 tui.ts、それらが読む物） */
+/** opencode のプラグインのパッケージに入れるファイル（clients/opencode の中。サーバーの入口 index.ts、TUI の入口 tui.ts、デスクトップ版の画面の入口 gui/plugin.toml と、それらが読む物） */
 export const OPENCODE_FILES = [
   "clear.ts",
+  "clearable.ts",
+  "gui/clear.ts",
+  "gui/init.ts",
+  "gui/plugin.toml",
   "index.ts",
   "matomezu.ts",
   "names.ts",
@@ -75,6 +79,13 @@ export const OPENCODE_FILES = [
   "replaced.ts",
   "tui.ts",
 ]
+
+/** opencode が入口を探す名前。clients/opencode の package.json と同じ（テストが見張る） */
+export const OPENCODE_EXPORTS = {
+  ".": "./index.ts",
+  "./tui": "./tui.ts",
+  "./gui-experimental": "./gui/plugin.toml",
+}
 
 export const opencodePackageJson = (version: string) => ({
   name: "matomezu-opencode",
@@ -84,6 +95,7 @@ export const opencodePackageJson = (version: string) => ({
     "matomezu for opencode: the MCP tools, the hooks that tell matomezu the user talked to AI, and the wake notices",
   type: "module",
   main: "index.ts",
+  exports: OPENCODE_EXPORTS,
   files: [...OPENCODE_FILES, ...LICENSE_FILES],
 })
 

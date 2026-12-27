@@ -4,8 +4,9 @@ import { accessSync, constants, existsSync } from "node:fs"
 import { delimiter, dirname, join } from "node:path"
 import { createInterface } from "node:readline"
 import { fileURLToPath } from "node:url"
-import { newClears } from "./clear"
-import { type ClearData, EXECUTION_ENDED, SUCCEEDED } from "./names"
+import { newClears, type Offer } from "./clear"
+import { CLEARABLE_CHECK, CLEARABLE_RESEND, clearableOf, onClearable } from "./clearable"
+import { EXECUTION_ENDED, SUCCEEDED } from "./names"
 import { newSeen, offscreenOf, type Seen } from "./offscreen"
 import { newReplaced, type Replaced, replacesOf } from "./replaced"
 
@@ -27,6 +28,9 @@ const pluginRoot = dirname(fileURLToPath(import.meta.url))
 // 会話のクリアを受け取れると見張りに伝える環境変数（clients/opencode/program の ClearEnv と同じ）
 const CLEAR_ENV = "MATOMEZU_OPENCODE_CLEAR"
 
+// クリアできる会話の集まりを送ると見張りに伝える環境変数（clients/opencode/program の ClearableEnv と同じ）
+const CLEARABLE_ENV = "MATOMEZU_OPENCODE_CLEARABLE"
+
 // matomezu のコマンドの答えを待つ上限（ターンの始まりを止め続けない）
 const COMMAND_TIMEOUT = 10_000
 
@@ -36,7 +40,13 @@ export type Matomezu = { bin: string; root?: string; home?: string }
 export const ignore = () => {}
 
 // opencode のサーバーのプロセスに 1 つの、matomezu ごとの watch
-type Watch = { child?: WatchChild; users: number; clears?: ReturnType<typeof newClears> }
+type Watch = {
+  child?: WatchChild
+  users: number
+  clears?: ReturnType<typeof newClears>
+  // クリアできる会話の集まりを送ると名乗った watch だけが持つ: 送り直すタイマーと、最後に送った行と時刻
+  clearable?: { timer: ReturnType<typeof setInterval>; line: string; at: number }
+}
 const watchKey = (m: Matomezu) => `${m.bin}\n${m.home ?? ""}`
 export const clearsOf = (m: Matomezu) => watches().get(watchKey(m))?.clears
 const watches = shared<Watch>("watches")
@@ -96,7 +106,7 @@ const processes: Processes = {
     }),
   spawn: (m, args) => {
     const child = spawn(m.bin, args, {
-      env: { ...envOf(m), [CLEAR_ENV]: "1" },
+      env: { ...envOf(m), [CLEAR_ENV]: "1", [CLEARABLE_ENV]: "1" },
       stdio: ["pipe", "pipe", "ignore"],
     })
     child.on("error", ignore)
@@ -203,6 +213,11 @@ export const startWatch = (m: Matomezu, p: Processes = processes) => {
     const clears = newClears((session, result) => child.stdin?.write(`${JSON.stringify({ session, result })}\n`))
     w.clears = clears
     if (child.stdout) createInterface({ input: child.stdout }).on("line", clears.receive)
+    clearInterval(w.clearable?.timer)
+    const timer = setInterval(() => sendClearable(w), CLEARABLE_CHECK)
+    timer.unref()
+    w.clearable = { timer, line: clearableLine([]), at: 0 }
+    sendClearable(w)
   }
   w.users++
   let released = false
@@ -212,8 +227,31 @@ export const startWatch = (m: Matomezu, p: Processes = processes) => {
     w.users--
     if (w.users > 0) return
     all.delete(key)
+    clearInterval(w.clearable?.timer)
     w.child?.kill()
   }
+}
+
+// clearables は、サーバーのプロセスに 1 つの、会話ごとの、画面がクリアを引き受けられると最後に知らせた時刻（clearable.ts）
+const clearables = shared<number>("clearable")
+
+// noteClearable は、画面が会話 sessions のクリアを引き受けられると知らせた。集まりが変われば、使っている matomezu の全部にすぐ送る
+export const noteClearable = (sessions: readonly string[], now = Date.now()) => {
+  onClearable(clearables(), sessions, now)
+  for (const w of watches().values()) sendClearable(w, now)
+}
+
+const clearableLine = (clearable: string[]) => JSON.stringify({ clearable })
+
+// sendClearable は、時点 now にクリアできる会話の集まりを、前に送った物から変わったか、空でなく CLEARABLE_RESEND を過ぎていれば watch に送る
+const sendClearable = (w: Watch, now = Date.now()) => {
+  if (!w.clearable) return
+  const sessions = clearableOf(clearables(), now)
+  const line = clearableLine(sessions)
+  if (line === w.clearable.line && (sessions.length === 0 || now - w.clearable.at < CLEARABLE_RESEND)) return
+  w.clearable.line = line
+  w.clearable.at = now
+  w.child?.stdin?.write(`${line}\n`)
 }
 
 // failedText は、matomezu m が部品の行 args を、訳 failed で動かせなかったときに AI に伝える文。この部品の行を読めない matomezu は、
@@ -595,7 +633,7 @@ export const watchUsage = async (
   m: Matomezu,
   signal: AbortSignal,
   p: Processes = processes,
-  offer?: (data: ClearData) => Promise<unknown>,
+  offer?: Offer,
 ) => {
   const active = new Map<string, Step["data"]>()
   // v2.3.0 の execution の終わりには location が無い。このフォルダで応答した会話だけを扱う。
@@ -606,8 +644,7 @@ export const watchUsage = async (
     const { sessionID, assistantMessageID, tokens } = e.data
     if (EXECUTION_ENDED.has(e.type)) {
       active.delete(sessionID)
-      if (answered.delete(sessionID) && e.type === SUCCEEDED && offer)
-        clearsOf(m)?.ready(sessionID, data => offer(data))
+      if (answered.delete(sessionID) && e.type === SUCCEEDED && offer) clearsOf(m)?.ready(sessionID, offer)
       continue
     }
     if (ctx.location?.directory && e.location?.directory !== ctx.location.directory) continue

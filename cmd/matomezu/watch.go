@@ -51,6 +51,8 @@ type watchCmd struct {
 	Refresh []string `kong:"-"`
 	// ClearIn は、会話のクリアのあとの会話（aiwire.ClearInSame なら同じ会話のまま空になる。空なら添えず、別の会話になる）
 	ClearIn string `kong:"-"`
+	// ClearListed は、会話のクリアを、クリアできると伝えた会話（aiwire.ClearablePath）だけですると名乗るか
+	ClearListed bool `kong:"-"`
 	// OnRefresh は、event: refresh で届いたリフレッシュリクエストを受け取る（非 nil なら呼ぶ）
 	OnRefresh func(ctx context.Context, s *home.Server, r aiwire.WatchRefresh) `kong:"-"`
 	// RefreshModes は、つなぐたびに Refresh を決め直す（nil なら Refresh のまま）
@@ -234,6 +236,9 @@ func (c *watchCmd) query() string {
 		q.Set("refresh", strings.Join(c.Refresh, ","))
 		if c.ClearIn != "" {
 			q.Set("clearIn", c.ClearIn)
+		}
+		if c.ClearListed {
+			q.Set("clearListed", "1")
 		}
 	}
 	return q.Encode()
