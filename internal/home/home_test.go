@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sync"
 	"testing"
 	"time"
 )
@@ -40,6 +41,31 @@ func TestOpenMakesPrivateDir(t *testing.T) {
 	}
 	if runtime.GOOS != "windows" && st.Mode().Perm() != 0o700 {
 		t.Fatalf("perm = %v; want 0700", st.Mode().Perm())
+	}
+}
+
+// 何人が同時に確かめても、立っていない常駐を立っているとは見ない
+func TestRunningIsNotFooledByOthersWhoAsk(t *testing.T) {
+	h := &Home{Dir: t.TempDir()}
+	var asking sync.WaitGroup
+	for range 6 {
+		asking.Go(func() {
+			for range 200 {
+				if up, err := h.Running(); up || err != nil {
+					t.Errorf("Running() = %v, %v with no server", up, err)
+					return
+				}
+			}
+		})
+	}
+	asking.Wait()
+	l, err := h.Lock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Unlock()
+	if up, err := h.Running(); !up || err != nil {
+		t.Errorf("Running() = %v, %v while the server stands", up, err)
 	}
 }
 

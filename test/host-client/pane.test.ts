@@ -4,6 +4,7 @@ import type { Net } from "../../web/src/host-client/net"
 import { enterPane, PANE_INPUT_HEADER, type PaneTab, type PaneWindow } from "../../web/src/host-client/pane"
 import { createSendQueue } from "../../web/src/host-client/send-queue"
 import { serverRequests } from "../../web/src/host-client/server-requests"
+import { PaneStateSchema } from "../../web/src/host-client/server-schemas"
 
 const KEY = "Matomezu-Pane-Key"
 
@@ -106,6 +107,15 @@ test("押した事は、AI がツールを動かすまで通る。キーだけ�
   tab.told({ live: true, input: "3" })
   expect(w.log).toEqual(["undone"])
   expect(tab.press()).toBe("stale")
+})
+
+test("常駐の知らせから、字を入れうるツールが動いていると分かる", async () => {
+  const tab = await entered(fakeWindow({ kept: "k" }))
+  const tell = (json: string) => tab.told(PaneStateSchema.parse(JSON.parse(json)))
+  tell('{"live":true,"input":"1","running":true}')
+  expect(tab.sending()).toBe("busy")
+  tell('{"live":true,"input":"2","running":true,"types":true}')
+  expect(tab.sending()).toBe("typing")
 })
 
 test("AI が字を入れうるツールで、焦点を移したか打ち込んだときだけ、ツールの終わりに焦点を外す", async () => {

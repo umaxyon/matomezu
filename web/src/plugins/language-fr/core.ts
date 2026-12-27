@@ -5,8 +5,8 @@ export const FR_CORE = {
   "An edit could not be saved": "Une modification n'a pas pu être enregistrée",
   "This was not sent. Click the screen once, then try again":
     "Rien n’a été envoyé. Cliquez une fois sur l’écran, puis réessayez",
-  "Text that changed while the AI was using this browser was put back":
-    "Le texte modifié pendant que l’IA utilisait ce navigateur a été rétabli",
+  "Text that changed while the AI was using this browser was not kept. Check what you wrote":
+    "Le texte modifié pendant que l’IA utilisait ce navigateur n’a pas été conservé. Vérifiez votre texte",
   "The data written by another version of the plugin is kept, so this cannot be written":
     "Les données écrites par une autre version du plugin sont conservées, l'écriture est donc impossible",
   "Whole screen": "Tout l'écran",

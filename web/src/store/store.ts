@@ -389,7 +389,8 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       if (!getState().toasts.some(t => t.message === message)) actions.showToast({ kind: "warn", message })
     }
     const press = localOnly() ? "taken" : (options.paneHost?.press() ?? "taken")
-    if (press === "undone") warnOnce("Text that changed while the AI was using this browser was put back")
+    if (press === "undone")
+      warnOnce("Text that changed while the AI was using this browser was not kept. Check what you wrote")
     if (press === "stale")
       warnOnce(
         options.paneHost?.sending() === "lost"

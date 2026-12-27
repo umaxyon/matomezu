@@ -442,6 +442,7 @@ export const PaneStateSchema = z.object({
   live: z.boolean(),
   input: z.string().optional(),
   running: z.boolean().optional(),
+  types: z.boolean().optional(),
 })
 const Mark = { client: z.string().optional(), seq: z.number().int().optional() }
 // 変わったページ・フォルダ 1 つ（消したなら removed が true で、中身と版は無い）

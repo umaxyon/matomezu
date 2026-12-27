@@ -43,10 +43,13 @@ export function NumberInput({
     return s.trim() === "" || !Number.isFinite(n) || !accepts(n) ? NOT_A_NUMBER : n
   }
   const typed = useRef(false) // 最後に外へ出たあとに打ったか
-  useOnUnmount(() => {
-    const n = read(text)
-    if (leavesOnClose && typed.current && n !== NOT_A_NUMBER) onLeave?.(n)
-  })
+  useOnUnmount(
+    () => {
+      const n = read(text)
+      if (leavesOnClose && typed.current && n !== NOT_A_NUMBER) onLeave?.(n)
+    },
+    { value: text, restore: setText },
+  )
   return (
     <input
       id={id}

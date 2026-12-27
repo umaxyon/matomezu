@@ -119,7 +119,8 @@ func (h *Home) Lock() (*flock.Flock, error) {
 // Running は、鍵を持つ常駐が立っているか（鍵を取れなければ立っている）
 func (h *Home) Running() (bool, error) {
 	l := flock.New(filepath.Join(h.Dir, lockName))
-	ok, err := l.TryLock()
+	// 共有で取る（ほかのプロセスが同時に確かめても、立っているとは見ない）
+	ok, err := l.TryRLock()
 	if err != nil {
 		return false, err
 	}

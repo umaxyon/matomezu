@@ -2,7 +2,9 @@
 // 常駐は、AI がツールを動かすたびに番号を替える。窓は、利用者がポインターで押した時の番号を頼みに添え、常駐は今の番号と同じ頼みだけを通す。
 // キーだけでは番号を取り直さない（AI が焦点を置いたボタンを、利用者が知らずに Enter で押しても通らない）
 
+import type { z } from "zod"
 import type { PanePress, PaneSending } from "../store/options"
+import type { PaneStateSchema } from "./server-schemas"
 
 // 鍵と番号のヘッダと、渡し状の meta の name（internal/server/pane.go と同じ）
 const KEY_HEADER = "Matomezu-Pane-Key"
@@ -13,12 +15,7 @@ const PRESSED_UNSENDABLE = "unsendable"
 const STATE_KEY = "paneKey" // 鍵を置く、ブラウザの履歴の行の項目（読み直しても残り、ほかのタブには渡らない）
 
 // タブの鍵の様子（常駐の知らせ pane）: 使えるか、今の番号、AI がツールを動かしているか、それが字を入れうる物か
-interface PaneState {
-  live: boolean
-  input?: string
-  running?: boolean
-  types?: boolean
-}
+type PaneState = z.infer<typeof PaneStateSchema>
 
 export interface PaneTab {
   sending(): PaneSending // 今、利用者が押せば送れるか（様子をまだ知らない間は busy）

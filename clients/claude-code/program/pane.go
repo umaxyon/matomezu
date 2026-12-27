@@ -20,18 +20,15 @@ const paneBatch = "browser_batch"
 // paneOpeners は、番地 url を開くツール
 var paneOpeners = []string{"navigate", "preview_start"}
 
-// paneOutside は、窓の中身を、画面を通さずに扱えないツール（利用者と同じに押す・打つ物と、見るだけの物）。
-// ここに無いツール（JavaScript を動かす物・通信を読む物・あとから増えた物）は、タブの鍵を取り出せるかもしれないと見る
-var paneOutside = append([]string{
-	"computer", "find", "form_input", "get_page_text", "preview_list", "preview_logs", "preview_stop", "read_console_messages",
-	"read_page", "request_access", "resize_window", "tabs_close", "tabs_context", "tabs_create", "tabs_select",
-}, paneOpeners...)
-
 // paneLooks は、窓に字を入れないツール（見るだけの物と、番地やタブを動かすだけの物）
 var paneLooks = append([]string{
 	"find", "get_page_text", "preview_list", "preview_logs", "preview_stop", "read_console_messages",
 	"read_page", "request_access", "resize_window", "tabs_close", "tabs_context", "tabs_create", "tabs_select",
 }, paneOpeners...)
+
+// paneOutside は、窓の中身を、画面を通さずに扱えないツール（利用者と同じに押す・打つ物と、窓に字を入れない物）。
+// ここに無いツール（JavaScript を動かす物・通信を読む物・あとから増えた物）は、タブの鍵を取り出せるかもしれないと見る
+var paneOutside = append([]string{"computer", "form_input"}, paneLooks...)
 
 // paneLookActions は、computer の操作のうち、窓に字を入れない物
 var paneLookActions = []string{"screenshot", "zoom", "wait", "scroll", "scroll_to", "hover"}

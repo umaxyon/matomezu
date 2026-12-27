@@ -5,8 +5,8 @@ export const IT_CORE = {
   "An edit could not be saved": "Impossibile salvare una modifica",
   "This was not sent. Click the screen once, then try again":
     "Non è stato inviato. Fai clic una volta sullo schermo e riprova",
-  "Text that changed while the AI was using this browser was put back":
-    "Il testo cambiato mentre l’IA usava questo browser è stato ripristinato",
+  "Text that changed while the AI was using this browser was not kept. Check what you wrote":
+    "Il testo cambiato mentre l’IA usava questo browser non è stato conservato. Controlla il testo che hai scritto",
   "The data written by another version of the plugin is kept, so this cannot be written":
     "Ci sono dati scritti da un'altra versione del plugin: impossibile scrivere",
   "Whole screen": "Tutta la schermata",

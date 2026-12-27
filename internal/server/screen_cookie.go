@@ -50,7 +50,7 @@ const (
 	// CookieRoleDraw は、裏窓の役: AI に頼まれてページを描くために常駐が見えない形で起こしたブラウザの役。
 	// 読む口（screenForDrawing）と描く口だけを使え、何も書けない。鍵は覚えず（保存も一覧もしない）、撮り終えたら消す
 	CookieRoleDraw CookieRole = "draw"
-	// CookieRolePane は、内蔵ブラウザの役: 利用者の役と同じ物を読めるが、書くには、頼みごとにタブの鍵が要る（pane_tabs.go）。
+	// CookieRolePane は、内蔵ブラウザの役: 利用者の役と同じ物を読める（screenNotInPane で包む口を除く）が、書くには、頼みごとにタブの鍵が要る（pane_tabs.go）。
 	// 鍵は覚えない（保存も一覧もしない）
 	CookieRolePane CookieRole = "pane"
 )

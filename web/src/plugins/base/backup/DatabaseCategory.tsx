@@ -115,7 +115,13 @@ function Backups({
   const leaveDir = () => {
     if (typed.current) onDir()
   }
-  useOnUnmount(leaveDir)
+  useOnUnmount(leaveDir, {
+    value: typed.current ? dir : null,
+    restore: was => {
+      typed.current = was !== null
+      setDir(was ?? latest.current.dir)
+    },
+  })
   const onTake = () => {
     setTaking("working")
     take().then(

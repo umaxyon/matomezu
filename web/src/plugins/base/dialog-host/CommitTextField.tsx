@@ -55,7 +55,13 @@ export function CommitTextField({
     setRefused(why)
     if (why === NO_REFUSAL) setDraft(null)
   }
-  useOnUnmount(() => commit(true))
+  useOnUnmount(() => commit(true), {
+    value: draft,
+    restore: was => {
+      setDraft(was)
+      setRefused(NO_REFUSAL)
+    },
+  })
   const field = (id?: string) => (
     <TextField
       id={id}
