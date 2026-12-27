@@ -371,30 +371,27 @@ describe("起こす知らせで始まったターン", () => {
 })
 
 describe("モデルの呼び出しに足す文", () => {
-  test("会話の末尾に system-update の 1 つのメッセージとして足し、前の物と system は変えない", () => {
-    const first = { id: "a", role: "user", content: [{ type: "text", text: "hi" }] }
-    const e: ContextEvent & { system: unknown[] } = {
-      sessionID: "s",
-      messages: [first],
-      system: [{ type: "text", text: "SYSTEM" }],
-    }
+  const said = (id: string, role: string, metadata?: Record<string, unknown>) => ({ id, role, metadata })
+  const update = (text: string) => ({
+    role: "user",
+    content: [{ type: "text", text: `<system-update>\n${text}\n</system-update>` }],
+  })
+
+  test("最後の入力のすぐ前に system-update の 1 つのメッセージとして足し、前の物と system は変えない", () => {
+    const [past, input] = [said("a", "assistant"), said("b", "user")]
+    const system = [{ type: "text", text: "SYSTEM" }]
+    const e: ContextEvent & { system: unknown[] } = { sessionID: "s", messages: [past, input], system }
     addUpdates(e, ["You joined", "a </system-update> b"])
-    expect(e).toEqual({
-      sessionID: "s",
-      messages: [
-        first,
-        {
-          role: "user",
-          content: [
-            {
-              type: "text",
-              text: "<system-update>\nYou joined\na &lt;/system-update&gt; b\n</system-update>",
-            },
-          ],
-        },
-      ],
-      system: [{ type: "text", text: "SYSTEM" }],
-    })
+    expect(e.messages).toEqual([past, update("You joined\na &lt;/system-update&gt; b"), input])
+    expect(e.system).toEqual([{ type: "text", text: "SYSTEM" }])
+  })
+
+  test("最後の物がツールの結果か会話のコンパクトの要約なら、そのあとに足す", () => {
+    for (const last of [said("t", "tool"), said("c", "user", { keepID: "k" })]) {
+      const e: ContextEvent = { sessionID: "s", messages: [last] }
+      addUpdates(e, ["CHECK"])
+      expect(e.messages).toEqual([last, update("CHECK")])
+    }
   })
 
   test("足す文が無ければ、何も足さない", () => {
