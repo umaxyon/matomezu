@@ -5,6 +5,14 @@ import { dirname, join } from "node:path"
 import { PLUGIN_SDK_DEPENDENCIES, PLUGIN_SDK_ENTRIES, PLUGIN_SDK_PEERS } from "../../scripts/npm-pack/manifest"
 import { referenceIndex } from "../../scripts/plugin-reference"
 import { buildPluginSdk, catalogAugmenters, sdkDifferences } from "../../scripts/plugin-sdk"
+import {
+  goneIds,
+  messageKeys,
+  messageKeysOfSdk,
+  publicIds,
+  publicIdsOfSdk,
+  SDK_MESSAGE_KEYS,
+} from "../../scripts/public-ids"
 import * as ENTRY from "../../web/src/plugin-entry/index"
 import * as UI_ENTRY from "../../web/src/plugin-entry/ui"
 import { UI_NAMES } from "../../web/src/plugin-modules"
@@ -61,6 +69,10 @@ test("2 つのパッケージの違いは、型のファイル（増えた・消
   pack("base", base, pkg)
   pack("changed", { ...base, "types/core/b.d.ts": "/** bb */\nexport type B = 2;", "types/c.d.ts": "" }, pkg)
   pack("removed", { "types/a.d.ts": base["types/a.d.ts"] }, pkg)
+  const ids = "## slots\n\n- `@a/b:one`\n"
+  pack("ids", { ...base, "docs/ids.md": ids }, pkg)
+  pack("ids-title", { ...base, "docs/ids.md": `# Ids\n\n${ids}` }, pkg)
+  pack("ids-gone", { ...base, "docs/ids.md": "## slots\n" }, pkg)
   pack("deps", base, { ...pkg, dependencies: { zod: "4.0.1" } })
   try {
     const at = (n: string) => join(root, n)
@@ -68,6 +80,12 @@ test("2 つのパッケージの違いは、型のファイル（増えた・消
     expect(sdkDifferences(at("base"), at("changed"))).toEqual(["types/c.d.ts", "types/core/b.d.ts"])
     expect(sdkDifferences(at("base"), at("removed"))).toEqual(["types/core/b.d.ts"])
     expect(sdkDifferences(at("base"), at("deps"))).toEqual(["package.json"])
+    // 名指してよい id は、一覧の文でなく id で比べる
+    expect(sdkDifferences(at("ids"), at("ids-title"))).toEqual([])
+    expect(sdkDifferences(at("ids"), at("ids-gone"))).toEqual(["docs/ids.md"])
+    expect(goneIds(publicIdsOfSdk(at("ids")), publicIdsOfSdk(at("ids-gone")))).toEqual(["slots @a/b:one"])
+    // 一覧の無い SDK とは比べずに止める（黙って通すと、消えた id を見落とす）
+    expect(() => publicIdsOfSdk(at("base"))).toThrow()
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
@@ -259,6 +277,13 @@ test("手引きの読める import とバンドルしない名前は、SDK の�
   expect(kept.sort()).toEqual([...UI_NAMES, "zod"].sort())
 })
 
+test("SDK は、名指してよい id と文言の鍵の一覧を持つ（リリースのときに、前の版から消えた物を調べる）", () => {
+  const sdk = join(work, "sdk")
+  expect(JSON.parse(readFileSync(join(sdk, "package.json"), "utf8")).files).toContain(SDK_MESSAGE_KEYS)
+  expect([...publicIdsOfSdk(sdk)]).toEqual([...publicIds()])
+  expect(messageKeysOfSdk(sdk)).toEqual(messageKeys())
+})
+
 // 開発入門と目的別 API は同じ言語の組で配る。公開名一覧は日英共用。
 const guides = ["", ".ja"].map(suffix => ({ intro: `README${suffix}.md`, api: `api${suffix}.md` }))
 
@@ -273,7 +298,7 @@ test("SDK の日英の入門と API から同梱した文書を辿れ、公開�
   for (const name of [...Object.keys(ENTRY), ...Object.keys(UI_ENTRY), ...Object.keys(pluginKit("@you/hello", {}))]) {
     expect(names.has(name), name).toBe(true)
   }
-  for (const file of ["index.md", ...guides.flatMap(g => [g.intro, g.api])]) {
+  for (const file of ["index.md", "ids.md", ...guides.flatMap(g => [g.intro, g.api])]) {
     const content = readFileSync(join(docs, file), "utf8")
     expect(content).toBe(readFileSync(join(ROOT, "internal/plugin/docs", file), "utf8"))
     for (const [, target, anchor] of content.matchAll(/\]\(([^)#]+)(?:#([^)]+))?\)/g)) {

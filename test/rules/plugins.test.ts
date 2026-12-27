@@ -1,8 +1,9 @@
-// 「プラグイン」の決まりを見張る: プラグインの中のファイルの役割、base の utils、core/catalog.ts への書き足し、見本、ステージ・スクリーンを id で名指すファイル、隠しページ入りの状態を読む口
+// 「プラグイン」の決まりを見張る: プラグインの中のファイルの役割、base の utils、core/catalog.ts への書き足し、見本、ステージ・スクリーンを id で名指すファイル、隠しページ入りの状態を読む口、名指してよい id の一覧
 import { expect, test } from "bun:test"
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { basename, dirname, join, posix, resolve } from "node:path"
 import { importsIn } from "../../scripts/import-graph"
+import { goneIds, messageKeys, PUBLIC_IDS_DOC, publicIds, publicIdsDoc, publicIdsIn } from "../../scripts/public-ids"
 import { WEB_ENTRIES } from "../../scripts/web-build"
 import {
   ADDED,
@@ -12,6 +13,7 @@ import {
   bundledFolders,
   crateOf,
   filesEnding,
+  filesUnder,
   folders,
   isView,
   named,
@@ -443,4 +445,43 @@ test("画面の入口から静的に辿れるファイルに、言語ごとの�
   const language = [...seen].map(f => relative(SRC, f)).filter(f => /^plugins\/language-/.test(f))
   expect(language.length).toBeGreaterThan(0)
   expect(language.filter(f => !/\/(ui|plugin|kit|messages|folder-names)\.ts$/.test(f))).toEqual([])
+})
+
+// 追加プラグインが名指してよい id の一覧（API リファレンス）が、今の定義と合うか
+const publicIdsNow = publicIds()
+const publicIdsText = readFileSync(join(ROOT, PUBLIC_IDS_DOC), "utf8")
+
+test("名指してよい id の一覧は、今の定義と同じ", () => {
+  const listed = publicIdsIn(publicIdsText)
+  expect(goneIds(listed, publicIdsNow), "消えた id。壊す変更なので、ユーザーに聞いてから一覧を作り直す").toEqual([])
+  expect(goneIds(publicIdsNow, listed), "一覧に足りない id。bun scripts/plugin-reference.ts で作り直す").toEqual([])
+  expect(publicIdsText, "bun scripts/plugin-reference.ts で作り直す").toBe(publicIdsDoc(publicIdsNow))
+})
+
+test("プラグイン状態は address を持つ宣言だけ、文言の鍵は一覧に入れない", () => {
+  expect(publicIdsNow.get("pluginStates")).toContain("@matomezu/control-center:content-area")
+  expect(publicIdsNow.get("pluginStates")).not.toContain("@matomezu/control-center:library-maximized")
+  const listed = new Set([...publicIdsNow.values()].flat())
+  expect(listed.has("@matomezu/base:Split screen")).toBe(false)
+  expect(messageKeys()).toContain("@matomezu/base:Split screen")
+})
+
+test("同じ id が別の種類に残っていても、消えた種類の id を見つける", () => {
+  const before = new Map([
+    ["actions", ["@a/b:c"]],
+    ["commands", ["@a/b:c"]],
+  ])
+  expect(goneIds(before, new Map([["actions", ["@a/b:c"]]]))).toEqual(["commands @a/b:c"])
+})
+
+test("同梱プラグインと見本が名指すビルトインの id は、どれも一覧に在る", () => {
+  const listed = new Set([...publicIdsNow.values()].flat())
+  const used = new Map<string, string>()
+  for (const dir of [BUNDLED, ADDED])
+    for (const path of filesUnder(dir))
+      if (/\.tsx?$/.test(path))
+        for (const [, id] of readFileSync(path, "utf8").matchAll(/["'`](@matomezu\/[a-z-]+:[a-z0-9-]+)["'`]/g))
+          used.set(id as string, path)
+  expect(used.size).toBeGreaterThan(0)
+  expect([...used].filter(([id]) => !listed.has(id))).toEqual([])
 })
