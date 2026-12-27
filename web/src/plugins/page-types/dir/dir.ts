@@ -42,7 +42,7 @@ export const DIR_PRESENTATION = kit.definePresentation({
 export const DIR_CONTEXT = kit.name("dir-context")
 export const NODE_CONTEXT = kit.name("node-context")
 
-// ノード（中身。根も）の設定のダイアログ（開いたステージのブックの、ページ page の中身 node の名前・説明・色）
+// ノード（中身。根も）の設定のダイアログ（開いたステージのブックの、ページ page の中身 node の名前・説明）
 export const NODE_SETTINGS_DIALOG = kit.defineDialogWith<{ page: string; node: string }>()({
   id: "node-settings",
   title: "Node settings",

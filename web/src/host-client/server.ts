@@ -248,12 +248,12 @@ export function serverClient(net: Net = browserNet): HostClient {
     if (!instance || reloading || queue.count() > 0 || instance.windowOnly()) return
     if (needsReload(instance.state.getState().lang)) reloadWindow()
   }
-  // ページ page のアノテーションを list にした、ページごとのアノテーション（空の並びなら、そのページを持たない）
   // id → アノテーションの並びの all に、id の新しい並び list を当てた物（空の並びなら外す）
   const withListOf = (all: Record<string, unknown>, id: string, list: unknown) => {
     const { [id]: _, ...rest } = all
     return Array.isArray(list) && list.length === 0 ? rest : { ...rest, [id]: list }
   }
+  // ページ page のアノテーションを list にした、ページごとのアノテーション（空の並びなら、そのページを持たない）
   const withPageAnnotations = (page: string, list: unknown) => withListOf(annotations, page, list)
   const withBookAnnotations = (changed: Record<string, unknown> | undefined) => {
     for (const [id, list] of Object.entries(changed ?? {})) bookAnnotations = withListOf(bookAnnotations, id, list)

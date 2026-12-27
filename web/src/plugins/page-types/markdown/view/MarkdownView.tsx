@@ -397,7 +397,7 @@ function marksOf(el: HTMLElement, starts: readonly number[]): PaneMarks {
   return { blocks, end: el.scrollHeight - el.clientHeight }
 }
 
-// 上の行の右端の、並べ方の 4 つのボタン（今の並べ方のボタンは押した見た目）
+// 上の行の左端の、並べ方の 4 つのボタン（今の並べ方のボタンは押した見た目）
 function LayoutButtons() {
   const t = useMessages(kit)
   return (

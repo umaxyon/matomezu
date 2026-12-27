@@ -32,8 +32,6 @@ export function lineEndAreaOf(
   return end === "from" ? areaOn(areas, l.from, l.props.exitOn) : areaOn(areas, l.to, l.props.enterOn)
 }
 
-// 形 id に、紙の点 drop で落とした線の端がつながる所: ピクトを持つ形で、ピクトの下の辺より形の全体の下の辺に近い所なら whole、ほかは figure。
-// ピクトを持たない形は無し（書かない）
 // 形 id がピクトを持つか（線の端をピクトか全体につなげる形）
 export const holdsFigure = (areas: ReadonlyMap<string, PortArea>, id: string): boolean =>
   areas.get(id)?.figure !== undefined
@@ -49,6 +47,8 @@ export function endsOnWithoutFigure(
   }
 }
 
+// 形 id に、紙の点 drop で落とした線の端がつながる所: ピクトを持つ形で、ピクトの下の辺より形の全体の下の辺に近い所なら whole、ほかは figure。
+// ピクトを持たない形は無し（書かない）
 export function dropOn(areas: ReadonlyMap<string, PortArea>, id: string, drop: Point): EndOn | undefined {
   const a = areas.get(id)
   if (!a?.figure) return undefined

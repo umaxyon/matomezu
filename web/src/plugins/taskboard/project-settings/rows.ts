@@ -126,7 +126,6 @@ export function moveRow<R extends { key: string }>(rows: readonly R[], dragging:
   return a && b ? moved([...rows], a, b) : [...rows]
 }
 
-// ダイアログの行から、プロジェクトを直すアクションの引数を作る（名前は前後の空白を除く。空の名前の行は入れない）
 // 完了のレーン・作業中のレーンに選べる行: 名前のあるレーン（未分類の行と、名前が空の行は選べない）
 type NamedLaneRow = Extract<LaneRow, { kind: "lane" }>
 export const roleChoices = (lanes: readonly LaneRow[]): NamedLaneRow[] =>
@@ -165,6 +164,7 @@ export function doneLaneBlocked(
   return [was, next].some(l => l !== undefined && l !== NO_LANE && used.has(l))
 }
 
+// ダイアログの行から、プロジェクトを直すアクションの引数を作る（名前は前後の空白を除く。空の名前の行は入れない）
 export function updateArgsOf(
   name: string,
   prefix: string,
