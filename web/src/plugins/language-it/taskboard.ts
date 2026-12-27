@@ -265,12 +265,16 @@ export const IT_TASKBOARD = {
   "@matomezu/taskboard:One letter": "Una lettera",
   "@matomezu/taskboard:Add a tag": "Aggiungi un'etichetta",
   "@matomezu/taskboard:Tag prompt": "Prompt dell'etichetta",
+  "@matomezu/taskboard:What the tag prompt does":
+    "Scrivi per quali ticket è questa etichetta e come trattarli: le IA ne tengono conto quando creano i ticket o ci lavorano.",
   "@matomezu/taskboard:Tag name": "Nome etichetta",
   "@matomezu/taskboard:Color {n}": "Colore {n}",
   "@matomezu/taskboard:Color of {name}": "Colore di {name}",
   "@matomezu/taskboard:Use {name}": "Usa {name}",
   "@matomezu/taskboard:Add a lane": "Aggiungi una colonna",
   "@matomezu/taskboard:Lane prompt": "Prompt della colonna",
+  "@matomezu/taskboard:What the lane prompt does":
+    "Scrivi quali ticket vanno in questa colonna e come trattarli: le IA ne tengono conto quando creano i ticket o ci lavorano.",
   "@matomezu/taskboard:Lane name": "Nome colonna",
   "@matomezu/taskboard:Show unsorted": "Mostra da smistare",
   "@matomezu/taskboard:Show ticket counts": "Mostra il numero di ticket",

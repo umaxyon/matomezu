@@ -267,12 +267,16 @@ export const DE_TASKBOARD = {
   "@matomezu/taskboard:One letter": "Ein Buchstabe",
   "@matomezu/taskboard:Add a tag": "Tag hinzufügen",
   "@matomezu/taskboard:Tag prompt": "Tag-Prompt",
+  "@matomezu/taskboard:What the tag prompt does":
+    "Schreiben Sie, für welche Tickets dieser Tag gedacht ist und wie mit ihnen umzugehen ist. KIs berücksichtigen das, wenn sie Tickets anlegen oder bearbeiten.",
   "@matomezu/taskboard:Tag name": "Tag-Name",
   "@matomezu/taskboard:Color {n}": "Farbe {n}",
   "@matomezu/taskboard:Color of {name}": "Farbe von {name}",
   "@matomezu/taskboard:Use {name}": "{name} verwenden",
   "@matomezu/taskboard:Add a lane": "Bahn hinzufügen",
   "@matomezu/taskboard:Lane prompt": "Bahn-Prompt",
+  "@matomezu/taskboard:What the lane prompt does":
+    "Schreiben Sie, welche Tickets in diese Bahn gehören und wie mit ihnen umzugehen ist. KIs berücksichtigen das, wenn sie Tickets anlegen oder bearbeiten.",
   "@matomezu/taskboard:Lane name": "Bahnname",
   "@matomezu/taskboard:Show unsorted": "Unsortiert anzeigen",
   "@matomezu/taskboard:Show ticket counts": "Ticketanzahl anzeigen",

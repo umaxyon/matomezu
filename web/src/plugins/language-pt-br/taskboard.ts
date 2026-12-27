@@ -264,12 +264,16 @@ export const PT_BR_TASKBOARD = {
   "@matomezu/taskboard:One letter": "Uma letra",
   "@matomezu/taskboard:Add a tag": "Adicionar uma etiqueta",
   "@matomezu/taskboard:Tag prompt": "Prompt da etiqueta",
+  "@matomezu/taskboard:What the tag prompt does":
+    "Escreva para quais tickets é esta etiqueta e como tratá-los, e as IAs levam isso em conta quando criam tickets ou trabalham neles.",
   "@matomezu/taskboard:Tag name": "Nome da etiqueta",
   "@matomezu/taskboard:Color {n}": "Cor {n}",
   "@matomezu/taskboard:Color of {name}": "Cor de {name}",
   "@matomezu/taskboard:Use {name}": "Usar {name}",
   "@matomezu/taskboard:Add a lane": "Adicionar uma raia",
   "@matomezu/taskboard:Lane prompt": "Prompt da raia",
+  "@matomezu/taskboard:What the lane prompt does":
+    "Escreva quais tickets ficam nesta raia e como tratá-los, e as IAs levam isso em conta quando criam tickets ou trabalham neles.",
   "@matomezu/taskboard:Lane name": "Nome da raia",
   "@matomezu/taskboard:Show unsorted": "Mostrar não classificados",
   "@matomezu/taskboard:Show ticket counts": "Mostrar a contagem de tickets",

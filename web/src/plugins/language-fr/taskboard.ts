@@ -265,12 +265,16 @@ export const FR_TASKBOARD = {
   "@matomezu/taskboard:One letter": "Une lettre",
   "@matomezu/taskboard:Add a tag": "Ajouter une étiquette",
   "@matomezu/taskboard:Tag prompt": "Prompt de l'étiquette",
+  "@matomezu/taskboard:What the tag prompt does":
+    "Écrivez à quels tickets cette étiquette est destinée et comment les traiter : les IA en tiendront compte quand elles créeront des tickets ou y travailleront.",
   "@matomezu/taskboard:Tag name": "Nom de l'étiquette",
   "@matomezu/taskboard:Color {n}": "Couleur {n}",
   "@matomezu/taskboard:Color of {name}": "Couleur de {name}",
   "@matomezu/taskboard:Use {name}": "Utiliser {name}",
   "@matomezu/taskboard:Add a lane": "Ajouter un couloir",
   "@matomezu/taskboard:Lane prompt": "Prompt du couloir",
+  "@matomezu/taskboard:What the lane prompt does":
+    "Écrivez quels tickets vont dans ce couloir et comment les traiter : les IA en tiendront compte quand elles créeront des tickets ou y travailleront.",
   "@matomezu/taskboard:Lane name": "Nom du couloir",
   "@matomezu/taskboard:Show unsorted": "Afficher les non triés",
   "@matomezu/taskboard:Show ticket counts": "Afficher le nombre de tickets",

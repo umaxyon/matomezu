@@ -110,6 +110,7 @@ export function LaneSettings({
         addLabel={t("Add a lane")}
         onAdd={() => setSelected(add())}
         promptTitle={t("Lane prompt")}
+        promptHelp={t("What the lane prompt does")}
         promptHead={
           chosen?.kind === "lane" ? (
             <div className={settings.promptHeadRows}>
