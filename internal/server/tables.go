@@ -3,7 +3,7 @@ package server
 // ページとフォルダの表: 常駐が持つブックのデータは、ページ 1 枚ずつとフォルダ 1 つずつ（置き場所と同じ単位。版もそれぞれが持つ）。
 // フォルダは、書庫ホーム・ゴミ箱・フォルダ・ブック・バインダ（storage/library.go）。どれもエントリ（ページ・バインダ・ブック・フォルダ）の id を順に持つ。
 // エントリの入っているフォルダは places にも持つ（ページから持ち主のブックを引くのに使う）。
-// ブックの本文（並びにページとバインダの中身ごと持つ形）が要る所（AI に見せる・エンジンに確かめさせる）には、要るたびにここで組んだ物を渡す（組んだ物は持たない。1 冊を組むのは速く、持つとページの本文を 2 つずつ持つことになる）。
+// ブックの本文（並びにページとバインダの中身ごと持つ形）が要る所（AI に見せる・エンジンに確かめさせる）には、要るたびにここで組んだ物を渡す（組んだ物は持たない）。
 // 組むのは形だけ: フォルダの lineup のうち、id だけのエントリ（kind と id だけを持つ）を、表の中身に替える（core/folders-unreadable.ts の rawBooksOf と同じ決まり）。
 // ブックは、役（folderRole）が home・trash・folder・binder のどれでもないフォルダ（形の壊れた物も、読めないブックとして 1 冊に数える）
 
@@ -177,7 +177,7 @@ func (h *Hub) referringBooks(ids []string) []string {
 	return out
 }
 
-// loadTables は、置き場所からページとフォルダとエントリの入っているフォルダを読み、ブックを組む（NewHub が呼ぶ）
+// loadTables は、置き場所からページとフォルダとエントリの入っているフォルダを読む（NewHub が呼ぶ）
 func (h *Hub) loadTables() error {
 	pages, err := h.store.Pages()
 	if err != nil {
@@ -209,9 +209,15 @@ func (h *Hub) loadTables() error {
 	return nil
 }
 
+// bookRows は、ブックを組むのに要るページとフォルダの行
+type bookRows struct {
+	pages   map[string]row
+	folders map[string]folderRow
+}
+
 // assemble は、フォルダ id を、エントリを中身に替えて組んだ本文（binder なら、並びのエントリの形にする。フォルダが無ければ nil）
-func (h *Hub) assemble(id string, binder bool) json.RawMessage {
-	f, ok := h.folders[id]
+func (r bookRows) assemble(id string, binder bool) json.RawMessage {
+	f, ok := r.folders[id]
 	if !ok {
 		return nil
 	}
@@ -230,11 +236,11 @@ func (h *Hub) assemble(id string, binder bool) json.RawMessage {
 			kind, entry, isRef := entryRef(f.role, e)
 			switch {
 			case isRef && kind == storage.KindPage:
-				if p, ok := h.pages[entry]; ok {
+				if p, ok := r.pages[entry]; ok {
 					e = p.body
 				}
 			case isRef && kind == storage.KindBinder:
-				if inner := h.assemble(entry, true); inner != nil {
+				if inner := r.assemble(entry, true); inner != nil {
 					e = inner
 				}
 			}
@@ -246,7 +252,7 @@ func (h *Hub) assemble(id string, binder bool) json.RawMessage {
 		}
 		fields["lineup"] = raw
 	}
-	if p, ok := h.pages[f.background]; ok && f.background != "" {
+	if p, ok := r.pages[f.background]; ok && f.background != "" {
 		fields["background"] = p.body
 	}
 	out, err := json.Marshal(fields)
@@ -254,6 +260,27 @@ func (h *Hub) assemble(id string, binder bool) json.RawMessage {
 		return f.body
 	}
 	return out
+}
+
+// assemble は、ブック id を組んだ本文（h.mu を持って呼ぶ）
+func (h *Hub) assemble(id string) json.RawMessage {
+	return bookRows{h.pages, h.folders}.assemble(id, false)
+}
+
+// add は、ブックかバインダ id を組むのに要る行を h から写し取る（本文は書き換えずに行ごと差し替える物なので、h.mu を放したあとも組める。h.mu を持って呼ぶ）
+func (r bookRows) add(h *Hub, id string) {
+	f, ok := h.folders[id]
+	if !ok {
+		return
+	}
+	r.folders[id] = f
+	for _, e := range append([]string{f.background}, f.entries...) {
+		if p, ok := h.pages[e]; ok {
+			r.pages[e] = p
+		} else if _, seen := r.folders[e]; !seen {
+			r.add(h, e)
+		}
+	}
 }
 
 // pagesIn は、ブック book の並びのページの id（バインダの中も。並びの順。h.mu を持って呼ぶ）

@@ -118,8 +118,8 @@ func recordsInParts(records map[string]json.RawMessage, ask func(part map[string
 	return nil
 }
 
-// addCounts は、移し替えた数 counts に more を、プラグインごとに足し合わせた並び（ページとレコードの和の多い順）
-func addCounts(counts, more []Migrated) []Migrated {
+// AddMigrated は、移し替えた数 counts に more を、プラグインごとに足した並び（無いプラグインは後ろに足す）
+func AddMigrated(counts, more []Migrated) []Migrated {
 	for _, m := range more {
 		i := slices.IndexFunc(counts, func(c Migrated) bool { return c.Plugin == m.Plugin })
 		if i < 0 {
@@ -129,8 +129,14 @@ func addCounts(counts, more []Migrated) []Migrated {
 		counts[i].Pages += m.Pages
 		counts[i].Records += m.Records
 	}
-	slices.SortStableFunc(counts, func(a, b Migrated) int { return cmp.Compare(b.Pages+b.Records, a.Pages+a.Records) })
 	return counts
+}
+
+// sortMigrated は、移し替えた数を多い順（同じ数ならプラグインの id の順）に並べる
+func sortMigrated(counts []Migrated) {
+	slices.SortFunc(counts, func(a, b Migrated) int {
+		return cmp.Or(cmp.Compare(b.Pages+b.Records, a.Pages+a.Records), cmp.Compare(a.Plugin, b.Plugin))
+	})
 }
 
 // keysOfPart は KeysOf の、1 回で渡す分
@@ -286,8 +292,9 @@ func (e *Engine) MatchRecordVersions(rows []OtherVersionRow) (out RecordsMatched
 		}
 		out.Migrated = append(out.Migrated, got.Migrated...)
 		out.Warnings = append(out.Warnings, got.Warnings...)
-		out.Counts = addCounts(out.Counts, got.Counts)
+		out.Counts = AddMigrated(out.Counts, got.Counts)
 	}
+	sortMigrated(out.Counts)
 	return out, nil
 }
 
@@ -320,9 +327,10 @@ func (e *Engine) MatchPageCopies(subject string, records map[string]json.RawMess
 		got, err := e.matchPageCopiesPart(subject, part)
 		out.Migrated = append(out.Migrated, got.Migrated...)
 		out.Warnings = append(out.Warnings, got.Warnings...)
-		out.Counts = addCounts(out.Counts, got.Counts)
+		out.Counts = AddMigrated(out.Counts, got.Counts)
 		return err
 	})
+	sortMigrated(out.Counts)
 	return out, err
 }
 

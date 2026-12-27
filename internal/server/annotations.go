@@ -17,18 +17,13 @@ import (
 // 新しい warning は常駐のログに書く（h.mu を持って呼ぶ）
 func (h *Hub) checkAnnotations() error {
 	lines := map[string][]engine.Warning{}
-	// 組んだブックを全部いっぺんに持たないよう、中のページの大きさで分けて組み、確かめる
-	ids := h.stageEntryIDs()
-	for _, part := range engine.PartsBySize(len(ids), func(i int) int { return h.pagesSize(ids[i]) }) {
-		pairs, _ := h.annotatedIn(ids[part[0]:part[1]])
-		if len(pairs) == 0 {
-			continue
-		}
+	err := pairsInParts(h.annotatedIn(nil), func(pairs []engine.Annotated, _ []string) error {
 		found, err := h.engine.CheckAnnotations(pairs)
-		if err != nil {
-			return err
-		}
 		maps.Copy(lines, found)
+		return err
+	})
+	if err != nil {
+		return err
 	}
 	for _, page := range slices.Sorted(maps.Keys(lines)) {
 		for _, line := range lines[page] {
@@ -39,15 +34,6 @@ func (h *Hub) checkAnnotations() error {
 	}
 	h.annotationWarnings = lines
 	return nil
-}
-
-// pagesSize は、ステージエントリ id の中のページ（ページならそれ自身）の本文の大きさの和（h.mu を持って呼ぶ）
-func (h *Hub) pagesSize(id string) int {
-	size := len(h.pages[id].body)
-	for _, page := range h.pagesIn(id) {
-		size += len(h.pages[page].body)
-	}
-	return size
 }
 
 // annotationWarningLines は、効かないアノテーションの warning の 1 行ずつ（ページの id の順。h.mu を持って呼ぶ）
@@ -241,7 +227,7 @@ func (h *Hub) recheckAnnotationsOf(page string) {
 	lists := map[string]json.RawMessage{page: h.annotations[page]}
 	var pair engine.Annotated
 	if book := h.bookOfPage(page); book != "" {
-		pair = engine.AnnotatedBook(h.assemble(book, false), lists)
+		pair = engine.AnnotatedBook(h.assemble(book), lists)
 	} else if h.entryNotInBook(page) != "" {
 		pair = engine.AnnotatedPage(h.pages[page].body, lists)
 	} else {

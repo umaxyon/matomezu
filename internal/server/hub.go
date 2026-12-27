@@ -476,8 +476,8 @@ func (h *Hub) Data() (json.RawMessage, map[string]json.RawMessage) {
 	return h.settings, annotations
 }
 
-// BookHead は、一覧に出すブック 1 冊（本文を組まずに、フォルダの行から読む。Version はブックのフォルダの版）
-type BookHead struct {
+// ListedBook は、一覧に出すブック 1 冊（本文を組まずに、フォルダの行から読む。Version はブックのフォルダの版）
+type ListedBook struct {
 	ID      string
 	Title   string
 	Version int64
@@ -491,14 +491,14 @@ type Book struct {
 }
 
 // AIBooks は、AI の MCP 公開ツールの一覧に出すブック（AI と CLI に見せない物と、バックヤードの中のブックを除く）を、並びの順に返す
-func (h *Hub) AIBooks() []BookHead {
+func (h *Hub) AIBooks() []ListedBook {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	books := make([]BookHead, 0, len(h.order))
+	books := make([]ListedBook, 0, len(h.order))
 	for _, id := range h.order {
 		if h.hasBook(id) && !h.outOfSight(id) && !h.unshown(id) {
 			f := h.folders[id]
-			books = append(books, BookHead{ID: id, Title: bodyTitle(f.body), Version: f.version})
+			books = append(books, ListedBook{ID: id, Title: bodyTitle(f.body), Version: f.version})
 		}
 	}
 	return books
@@ -517,7 +517,7 @@ func (h *Hub) Book(id string) *Book {
 	if !h.hasBook(id) || h.outOfSight(id) {
 		return nil
 	}
-	return &Book{ID: id, Body: shownBody(h.assemble(id, false), h.outOfSight), Version: h.folders[id].version}
+	return &Book{ID: id, Body: shownBody(h.assemble(id), h.outOfSight), Version: h.folders[id].version}
 }
 
 // AISettings は AI が読む設定（engine.AISettings）

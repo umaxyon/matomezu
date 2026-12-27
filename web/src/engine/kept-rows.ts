@@ -33,9 +33,11 @@ export function withKeptRows(kept: KeptRows, rows: readonly unknown[], keys: rea
   })
 }
 
+// 1 回に渡す鍵の数の上限
+const ASK_AT_ONCE = 1000
+
 // 常駐が置いた、行の鍵の並び（JSON）から、同じ順の行の本文の並び（JSON）を引く口。答えるのは、その回に鍵を渡した行だけ。
 // 本文が大きければ、鍵の並びの頭から入る分だけを答える
-const ASK_AT_ONCE = 1000 // 1 回に渡す鍵の数の上限
 const hostRowsOf = globalThis as { matomezuHostRows?: (keys: string) => string }
 
 // 常駐が鍵 keys だけを渡した行を、覚えに無い物は常駐から引いて並べる。行の並び rows があるか、鍵が無いか、口が無ければ withKeptRows と同じ

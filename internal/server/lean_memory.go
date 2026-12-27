@@ -18,7 +18,7 @@ var leanGC struct {
 	was int
 }
 
-// LeanMemory は、GC の割合を leanGCPercent に下げ、戻す関数を返す（もっと下げてあるか、GC を止めてある常駐では変えない）
+// LeanMemory は、GC の割合を leanGCPercent に下げ、戻す関数（2 度目からは何もしない）を返す（もっと下げてあるか、GC を止めてある常駐では変えない）
 func LeanMemory() (restore func()) {
 	leanGC.mu.Lock()
 	defer leanGC.mu.Unlock()
@@ -27,11 +27,11 @@ func LeanMemory() (restore func()) {
 			debug.SetGCPercent(leanGC.was)
 		}
 	}
-	return func() {
+	return sync.OnceFunc(func() {
 		leanGC.mu.Lock()
 		defer leanGC.mu.Unlock()
 		if leanGC.n--; leanGC.n == 0 {
 			debug.SetGCPercent(leanGC.was)
 		}
-	}
+	})
 }

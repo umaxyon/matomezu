@@ -110,7 +110,7 @@ func (h *Hub) assembledBooksForTest() []json.RawMessage {
 		if _, distributed := h.catalogProviders[id]; distributed {
 			continue
 		}
-		books = append(books, h.assemble(id, false))
+		books = append(books, h.assemble(id))
 	}
 	return books
 }

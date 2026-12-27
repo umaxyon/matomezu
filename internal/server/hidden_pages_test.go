@@ -150,7 +150,7 @@ func TestAnnotationsOfAHiddenPageDoNotAwait(t *testing.T) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.annotations["hidden"] = json.RawMessage(`[{"id":"n"}]`)
-	if _, kept := h.annotatedIn([]string{"b"}); len(kept) != 0 {
+	if kept := h.annotatedIn([]string{"b"}); len(kept) != 0 {
 		t.Errorf("annotated = %v, want nothing", kept)
 	}
 }

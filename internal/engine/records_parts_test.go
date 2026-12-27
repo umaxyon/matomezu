@@ -50,11 +50,12 @@ func TestMatchRecordVersionsAnswersForEveryPart(t *testing.T) {
 	}
 }
 
-// 移し替えた数は、プラグインごとに足して多い順に並べる
-func TestAddCountsAddsUpByPlugin(t *testing.T) {
+// 移し替えた数は、プラグインごとに足し、多い順（同じ数なら id の順）に並べる
+func TestMigratedCountsAddUpByPlugin(t *testing.T) {
 	t.Parallel()
-	got := addCounts([]Migrated{{Plugin: "a", Pages: 2}, {Plugin: "b", Pages: 1}}, []Migrated{{Plugin: "b", Pages: 4}, {Plugin: "c", Records: 1}})
-	if want := []Migrated{{Plugin: "b", Pages: 5}, {Plugin: "a", Pages: 2}, {Plugin: "c", Records: 1}}; !slices.Equal(got, want) {
+	got := AddMigrated([]Migrated{{Plugin: "c", Pages: 1}, {Plugin: "a", Pages: 1}, {Plugin: "b", Pages: 1}}, []Migrated{{Plugin: "b", Pages: 4}, {Plugin: "d", Records: 9}})
+	sortMigrated(got)
+	if want := []Migrated{{Plugin: "d", Records: 9}, {Plugin: "b", Pages: 5}, {Plugin: "a", Pages: 1}, {Plugin: "c", Pages: 1}}; !slices.Equal(got, want) {
 		t.Fatalf("counts = %v, want %v", got, want)
 	}
 }
