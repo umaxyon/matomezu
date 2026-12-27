@@ -620,8 +620,11 @@ function protectedRoute(file: string, method: string, args: string, e2e: boolean
   if (method === "HandleLAN") return false
   if (file === "books_for_test_e2e.go" && e2e && testRoutes.has(path)) return handler.startsWith("sameOrigin(")
   // cookie を渡す前に、つないできた OS 利用者を確かめる。
-  if (path === "GET /cookie" || path === "GET /draw") return handler.startsWith("o.fromSameOSUser(")
-  return /^o\.(auth|ai|screen|screenForVisitors|screenForDrawing|drawOnly)\(/.test(handler)
+  if (path === "GET /cookie" || path === "GET /draw" || path === "GET /pane")
+    return handler.startsWith("o.fromSameOSUser(")
+  return /^o\.(auth|ai|screen|screenByWindow|screenNotInPane|screenForVisitors|screenForDrawing|drawOnly|paneOnly)\(/.test(
+    handler,
+  )
 }
 
 // 登録を先にすべて拾う。引数の書き方を解釈できない所も見逃さず、ファイルと該当箇所を出す。

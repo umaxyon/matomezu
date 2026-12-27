@@ -185,6 +185,7 @@ type Options struct {
 	URL     string                 // 画面の URL
 	Open    func(url string) error // url をブラウザで開く（無ければ開かない）。cookie のコードを付けた url を渡す
 	Cookies *ScreenCookies         // 画面 cookie（無ければ、保存しない物を作る）
+	Panes   *PaneTabs              // 内蔵ブラウザのタブの鍵（無ければ作る）
 	// SameOSUser は、client から server へつないできたのが常駐と同じ OS 利用者のプログラムかを確かめ、違うか確かめられなければ誤りを返す（SameOSUser の返す物。無ければ、画面 cookie の鍵を渡す口は断る）
 	SameOSUser func(ctx context.Context, client, server netip.AddrPort) error
 	// Shoot は、見えない形で起こしたブラウザに url を width×height の窓で描かせて撮った PNG を返す（無ければページを描けない）。
@@ -222,6 +223,9 @@ func Handler(o Options) http.Handler {
 	if o.Drawings == nil {
 		o.Drawings = NewDrawings()
 	}
+	if o.Panes == nil {
+		o.Panes = NewPaneTabs()
+	}
 	if o.Hub != nil && o.URL != "" {
 		o.Hub.screenURL.Store(&o.URL)
 	}
@@ -242,6 +246,9 @@ func Handler(o Options) http.Handler {
 	mux.Handle("GET /api/plugins/{id}/files/{path...}", o.screenForDrawing(o.pluginFolderFile))
 	mux.Handle("GET /cookie", o.fromSameOSUser(o.giveCookie))
 	mux.Handle("GET /draw", o.fromSameOSUser(o.giveDrawCookie))
+	mux.Handle("GET /pane", o.fromSameOSUser(o.enterPane))
+	mux.Handle("POST /api/pane/key", o.paneOnly(o.paneKeyAPI))
+	mux.Handle("POST /api/pane/listen", o.paneOnly(o.paneListenAPI))
 	mux.Handle("GET /api/draw/{shot}", o.drawOnly(o.drawSpecAPI))
 	mux.Handle("GET /api/draw/{shot}/hold", o.drawOnly(o.drawHold))
 	mux.Handle("POST /api/draw/{shot}/drawn", o.drawOnly(o.drawDone))
@@ -260,20 +267,20 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/assets", o.screen(o.importAsset, octetStream))
 	mux.Handle("POST /api/carry-files", o.screen(o.packCarryFile))
 	mux.Handle("GET /api/assets/{id}", o.screenForDrawing(o.serveAsset))
-	mux.Handle("POST /api/view", o.screen(o.view))
+	mux.Handle("POST /api/view", o.screenByWindow(o.view))
 	mux.Handle("POST /api/hold", o.screenForVisitors(o.hold))
-	mux.Handle("POST /api/asset-pages", o.screen(o.assetPages))
-	mux.Handle("POST /api/warnings", o.screen(o.warnings))
-	mux.Handle("POST /api/log", o.screen(o.windowLog))
+	mux.Handle("POST /api/asset-pages", o.screenByWindow(o.assetPages))
+	mux.Handle("POST /api/warnings", o.screenByWindow(o.warnings))
+	mux.Handle("POST /api/log", o.screenByWindow(o.windowLog))
 	mux.Handle("GET /api/developer-log", o.screen(o.readDeveloperLog))
 	mux.Handle("POST /api/developer-log/clear", o.screen(o.clearDeveloperLog))
-	mux.Handle("POST /api/ai-edit-tickets", o.screen(o.aiEditTicket))
+	mux.Handle("POST /api/ai-edit-tickets", o.screenByWindow(o.aiEditTicket))
 	mux.Handle("POST /api/screen-plugins/disable", o.screen(o.disablePluginsFromScreen))
 	mux.Handle("POST /api/screen-plugins/uninstall", o.screen(o.uninstallPlugin))
-	mux.Handle("POST /api/screen-plugins/if-uninstalled", o.screen(o.ifUninstalled))
+	mux.Handle("POST /api/screen-plugins/if-uninstalled", o.screenByWindow(o.ifUninstalled))
 	mux.Handle("POST /api/screen-plugins/stage-source", o.screen(o.stageSource))
 	mux.Handle("POST /api/screen-plugins/stage-zip", o.screen(o.stageZip, octetStream))
-	mux.Handle("POST /api/screen-plugins/install", o.screen(o.installStaged))
+	mux.Handle("POST /api/screen-plugins/install", o.screenNotInPane(o.installStaged))
 	mux.Handle("POST /api/screen-plugins/unstage", o.screen(o.unstage))
 	mux.Handle("POST /api/unreadable/purge", o.screen(o.purgeUnreadable))
 	mux.Handle("POST /api/update/check", o.screen(o.checkUpdate))
@@ -327,7 +334,7 @@ func Handler(o Options) http.Handler {
 		}
 		writeJSON(w, map[string]bool{"ok": true})
 	}))
-	mux.Handle("POST /api/hosts/pair", o.screen(o.startPairing))
+	mux.Handle("POST /api/hosts/pair", o.screenNotInPane(o.startPairing))
 	mux.Handle("POST /api/hosts/pair/end", o.screen(func(w http.ResponseWriter, _ *http.Request) {
 		o.Hub.EndPairing()
 		writeJSON(w, map[string]bool{"ok": true})
@@ -340,7 +347,7 @@ func Handler(o Options) http.Handler {
 		o.Hub.Discover()
 		writeJSON(w, map[string]bool{"ok": true})
 	}))
-	mux.Handle("POST /api/update/run", o.screen(func(w http.ResponseWriter, _ *http.Request) {
+	mux.Handle("POST /api/update/run", o.screenNotInPane(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, map[string]bool{"ok": o.Hub.RunUpdate()})
 	}))
 	mux.Handle("GET /api/update/log", o.screen(func(w http.ResponseWriter, _ *http.Request) {
@@ -362,11 +369,11 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/message/approve", o.screen(o.approveMessage))
 	mux.Handle("POST /api/message/cancel", o.screen(o.cancelMessage))
 	mux.Handle("GET /api/permission-asks/{id}", o.screen(o.permissionAsk))
-	mux.Handle("POST /api/permission-asks/answer", o.screen(o.answerPermission))
+	mux.Handle("POST /api/permission-asks/answer", o.screenNotInPane(o.answerPermission))
 	mux.Handle("GET /api/tool-denials/{id}", o.screen(o.toolDenial))
 	mux.Handle("POST /api/tool-denials/dismiss", o.screen(o.dismissToolDenial))
-	mux.Handle("POST /api/unreadable/if-off", o.screen(o.movedIfOff))
-	mux.Handle("POST /api/page-users", o.screen(o.pageUsers))
+	mux.Handle("POST /api/unreadable/if-off", o.screenByWindow(o.movedIfOff))
+	mux.Handle("POST /api/page-users", o.screenByWindow(o.pageUsers))
 	mux.Handle("GET /api/ai/view", o.ai(o.aiView))
 	mux.Handle("GET /api/ai/books", o.ai(o.aiBooks))
 	mux.Handle("GET /api/ai/books/{id}", o.ai(o.aiBook))
@@ -394,6 +401,7 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /"+aiwire.HeardRepliesPath, o.ai(o.aiHeardReplies))
 	mux.Handle("POST /"+aiwire.ModelPath, o.ai(o.aiModel))
 	mux.Handle("POST /"+aiwire.SubagentCallPath, o.auth(o.aiSubagentCall))
+	mux.Handle("POST /"+aiwire.PanePath, o.auth(o.aiPane))
 	mux.Handle("POST /"+aiwire.OffscreenPath, o.ai(o.aiOffscreen))
 	mux.Handle("POST /"+aiwire.ClearablePath, o.ai(o.aiClearable))
 	mux.Handle("POST /"+aiwire.RefusedPath, o.ai(o.aiRefused))
@@ -634,7 +642,7 @@ func (o Options) perform(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "actions must have at least one action", http.StatusBadRequest)
 		return
 	}
-	if !o.ownClient(w, r, p.Client) {
+	if !o.ownClient(w, r, p.Client) || !o.paneMayPerform(w, r, p) {
 		return
 	}
 	done, err := o.Hub.Perform(p)
@@ -659,7 +667,7 @@ func (o Options) performBulks(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bulks must have at least one bulk, each with at least one action", http.StatusBadRequest)
 		return
 	}
-	if !o.ownClient(w, r, req.Client) {
+	if !o.ownClient(w, r, req.Client) || !o.paneMayPerform(w, r, req.Bulks...) {
 		return
 	}
 	for _, p := range req.Bulks {

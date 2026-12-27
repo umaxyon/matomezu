@@ -1,0 +1,214 @@
+package server
+
+import (
+	"maps"
+	"slices"
+	"sync"
+	"time"
+)
+
+// タブの鍵: AI の会話の中のブラウザ（内蔵ブラウザ）は AI も操作できるので、画面 cookie だけでは、利用者が押したのか AI が押したのかが分からない。
+// そこで、AI の部品の知らせで「どの会話が開いたか」が分かるタブにだけ鍵を渡し、その会話の AI がツールを動かしていない間に、利用者が押した頼みだけを通す:
+//   - 印: 部品が matomezu の番地を開く前に、番地に足す 1 度だけの物。印を付けたツールが終われば、使われていなくても消える
+//   - 渡し状: 印で開いた文書に載せる 1 度だけの物。文書は自分で作った鍵を、これと引き換えに登録する（鍵は返事に載せない。AI は返事の中身を読めるため）
+//   - 番号: 会話ごとに、ツールの始まりと終わりで替わる、当てられない値。文書は利用者が押した時の番号を頼みに添える。
+//     AI が押した物は、画面が遅れて送っても番号が古いので通らない
+// 窓の中身を扱えるツール（JavaScript など）を AI が使うと、その会話の鍵は全部無効になる。鍵も印も常駐のメモリにだけ置き、起動し直すと消える
+
+// paneMarkTTL は、印と渡し状が使える長さ（ツールの終わりの知らせが来ないときのため）
+const paneMarkTTL = time.Minute
+
+// PaneRefusal は、タブの鍵の要る頼みを断る理由（空なら通す）
+type PaneRefusal string
+
+const (
+	// PaneNoKey は、鍵が無いか、無効になった
+	PaneNoKey PaneRefusal = "no-tab-key"
+	// PaneToolRunning は、その会話の AI がツールを動かしている
+	PaneToolRunning PaneRefusal = "tool-running"
+	// PaneOldInput は、押したあとに、その会話の AI がツールを動かした
+	PaneOldInput PaneRefusal = "old-input"
+)
+
+// paneGrant は、印か渡し状が名指す会話と、印を付けたツールの呼び出しと、使える期限
+type paneGrant struct {
+	session string
+	call    string
+	expires time.Time
+}
+
+// paneSession は 1 つの会話の、動いているツール（呼び出しの id → 窓の中身を扱えるか）と、今の番号と、番号が替わったら閉じる物
+type paneSession struct {
+	running map[string]bool
+	seq     string
+	changed chan struct{}
+}
+
+// PaneTabs は、内蔵ブラウザのタブの鍵と、それを決める会話の様子
+type PaneTabs struct {
+	mu       sync.Mutex
+	marks    map[string]paneGrant
+	grants   map[string]paneGrant
+	keys     map[string]string // 鍵のハッシュ → 会話
+	sessions map[string]*paneSession
+	now      func() time.Time
+}
+
+// NewPaneTabs は、何も渡していないタブの鍵の記録を作る
+func NewPaneTabs() *PaneTabs {
+	return &PaneTabs{marks: map[string]paneGrant{}, grants: map[string]paneGrant{}, keys: map[string]string{}, sessions: map[string]*paneSession{}, now: time.Now}
+}
+
+func (p *PaneTabs) sessionLocked(id string) *paneSession {
+	s := p.sessions[id]
+	if s == nil {
+		s = &paneSession{running: map[string]bool{}, seq: randomHex(), changed: make(chan struct{})}
+		p.sessions[id] = s
+	}
+	return s
+}
+
+// stepLocked は番号を替えて、待っている窓に知らせる
+func (s *paneSession) stepLocked() {
+	s.seq = randomHex()
+	close(s.changed)
+	s.changed = make(chan struct{})
+}
+
+// voidLocked は会話 session の鍵・印・渡し状を全部無効にする
+func (p *PaneTabs) voidLocked(session string) {
+	of := func(_ string, g paneGrant) bool { return g.session == session }
+	maps.DeleteFunc(p.marks, of)
+	maps.DeleteFunc(p.grants, of)
+	maps.DeleteFunc(p.keys, func(_, s string) bool { return s == session })
+}
+
+// Start は、会話 session の AI が内蔵ブラウザのツール call を動かす前の知らせ。touches は、窓の中身を扱えるツールか（分からないツールも）。
+// 開く matomezu の番地の数 opens だけ印を返す
+func (p *PaneTabs) Start(session, call string, touches bool, opens int) []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	now := p.now()
+	past := func(_ string, g paneGrant) bool { return !g.expires.After(now) }
+	maps.DeleteFunc(p.marks, past)
+	maps.DeleteFunc(p.grants, past)
+	s := p.sessionLocked(session)
+	s.running[call] = touches
+	s.stepLocked()
+	if touches {
+		p.voidLocked(session)
+	}
+	marks := make([]string, 0, opens)
+	for range opens {
+		mark := randomHex()
+		p.marks[mark] = paneGrant{session: session, call: call, expires: now.Add(paneMarkTTL)}
+		marks = append(marks, mark)
+	}
+	return marks
+}
+
+// End は、ツール call が終わった（失敗した物も）知らせ。使われなかった印を消す
+func (p *PaneTabs) End(session, call string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	maps.DeleteFunc(p.marks, func(_ string, g paneGrant) bool { return g.session == session && g.call == call })
+	s := p.sessionLocked(session)
+	delete(s.running, call)
+	s.stepLocked()
+}
+
+// Stop は、会話 session のターンが終わったか、利用者が止めた知らせ。終わりの知らせが来ていないツールがあれば、
+// 残りの操作があとから届いても通らないように、その会話の鍵を無効にする
+func (p *PaneTabs) Stop(session string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	s := p.sessions[session]
+	if s == nil || len(s.running) == 0 {
+		return
+	}
+	p.voidLocked(session)
+	clear(s.running)
+	s.stepLocked()
+}
+
+// Leave は、会話 session が終わった知らせ。その会話の物を全部消す
+func (p *PaneTabs) Leave(session string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.voidLocked(session)
+	if s := p.sessions[session]; s != nil {
+		s.stepLocked()
+		delete(p.sessions, session)
+	}
+}
+
+// Enter は、印 mark で文書を開いた頼みに、渡し状を返す。印は 1 度で消える。
+// 窓の中身を扱えるツールが動いている間に開いた文書には渡さない（開かせたのがそのツールかもしれない）
+func (p *PaneTabs) Enter(mark string) (grant string, ok bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	now := p.now()
+	m, found := p.marks[mark]
+	delete(p.marks, mark)
+	if !found || !m.expires.After(now) || p.touchedLocked(m.session) {
+		return "", false
+	}
+	grant = randomHex()
+	p.grants[grant] = paneGrant{session: m.session, call: m.call, expires: now.Add(paneMarkTTL)}
+	return grant, true
+}
+
+func (p *PaneTabs) touchedLocked(session string) bool {
+	s := p.sessions[session]
+	return s == nil || slices.Contains(slices.Collect(maps.Values(s.running)), true)
+}
+
+// Accept は、渡し状と引き換えに、文書が作った鍵 secret を受ける。渡し状は 1 度で消える
+func (p *PaneTabs) Accept(grant, secret string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	g, found := p.grants[grant]
+	delete(p.grants, grant)
+	if !found || !g.expires.After(p.now()) || p.touchedLocked(g.session) || len(secret) < 32 {
+		return false
+	}
+	h := hashOf(secret)
+	if _, used := p.keys[h]; used {
+		return false
+	}
+	p.keys[h] = g.session
+	return true
+}
+
+// Check は、鍵 secret と、押した時の番号 seq を添えた頼みを断る理由（空なら通す）
+func (p *PaneTabs) Check(secret, seq string) PaneRefusal {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	s := p.sessions[p.keys[hashOf(secret)]]
+	switch {
+	case s == nil:
+		return PaneNoKey
+	case len(s.running) > 0:
+		return PaneToolRunning
+	case seq != s.seq:
+		return PaneOldInput
+	}
+	return ""
+}
+
+// Now は、鍵 secret の会話の今の番号と、AI がツールを動かしているかと、替わったら閉じる物（鍵が無効なら ok は false）
+func (p *PaneTabs) Now(secret string) (seq string, running bool, changed <-chan struct{}, ok bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	s := p.sessions[p.keys[hashOf(secret)]]
+	if s == nil {
+		return "", false, nil, false
+	}
+	return s.seq, len(s.running) > 0, s.changed, true
+}
+
+// Holds は、鍵 secret が生きているか
+func (p *PaneTabs) Holds(secret string) bool {
+	_, _, _, ok := p.Now(secret)
+	return ok
+}

@@ -151,7 +151,7 @@ func (o Options) backupRoutes(mux *lanRoutes) {
 		}
 		writeJSON(w, map[string]any{"ok": true, "backups": list})
 	}))
-	mux.Handle("POST /api/backup/restore", o.screen(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("POST /api/backup/restore", o.screenNotInPane(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Name string `json:"name"`
 		}

@@ -172,6 +172,7 @@ const DEF_FIELDS = {
     runsWhenAIEnds: p,
     runsWhenAIJoins: p,
     unattended: p,
+    usualBrowserOnly: p,
     carryFiles: p,
     runsWhenUserTalks: p,
     takesBook: p,

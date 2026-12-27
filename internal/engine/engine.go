@@ -91,6 +91,7 @@ type Engine struct {
 	end            func() string
 	hosts          func() string
 	unattended     func() string
+	usualBrowser   func() string
 	alive          func(string, string, string, float64) bool
 	lapsesAt       func(string, string) float64
 	updateCheck    func(string) bool
@@ -380,6 +381,7 @@ func New() (*Engine, error) {
 		{"matomezuEndActions", &e.end},
 		{"matomezuHostActions", &e.hosts},
 		{"matomezuUnattendedReceivers", &e.unattended},
+		{"matomezuUsualBrowserActions", &e.usualBrowser},
 		{"matomezuParticipantAlive", &e.alive},
 		{"matomezuParticipantLapsesAt", &e.lapsesAt},
 		{"matomezuUpdateCheck", &e.updateCheck},

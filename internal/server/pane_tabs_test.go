@@ -1,0 +1,160 @@
+package server
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+const paneSecret = "0123456789abcdef0123456789abcdef"
+
+// openPaneTab は、会話 session の AI が matomezu を開いて、文書が鍵 secret を登録するまで
+func openPaneTab(t *testing.T, p *PaneTabs, session, secret string) {
+	t.Helper()
+	marks := p.Start(session, "open", false, 1)
+	grant, ok := p.Enter(marks[0])
+	if !ok || !p.Accept(grant, secret) {
+		t.Fatalf("a tab opened with a mark takes no key")
+	}
+	p.End(session, "open")
+}
+
+func paneSeq(t *testing.T, p *PaneTabs, secret string) string {
+	t.Helper()
+	seq, _, _, ok := p.Now(secret)
+	if !ok {
+		t.Fatal("the key is void")
+	}
+	return seq
+}
+
+func wantRefusal(t *testing.T, p *PaneTabs, secret, seq string, want PaneRefusal) {
+	t.Helper()
+	if got := p.Check(secret, seq); got != want {
+		t.Errorf("Check = %q, want %q", got, want)
+	}
+}
+
+func TestATabKeyPassesOnlyInputBetweenTools(t *testing.T) {
+	t.Parallel()
+	p := NewPaneTabs()
+	openPaneTab(t, p, "a", paneSecret)
+	before := paneSeq(t, p, paneSecret)
+	wantRefusal(t, p, paneSecret, before, "")
+	wantRefusal(t, p, paneSecret, "", PaneOldInput)
+	wantRefusal(t, p, strings.Repeat("x", 32), before, PaneNoKey)
+
+	p.Start("a", "click", false, 0)
+	during := paneSeq(t, p, paneSecret)
+	wantRefusal(t, p, paneSecret, during, PaneToolRunning)
+	p.End("a", "click")
+	// AI が押した物を、画面がツールの終わりのあとに送る
+	wantRefusal(t, p, paneSecret, during, PaneOldInput)
+	wantRefusal(t, p, paneSecret, before, PaneOldInput)
+	wantRefusal(t, p, paneSecret, paneSeq(t, p, paneSecret), "")
+}
+
+func TestAnotherConversationDoesNotTouchATabKey(t *testing.T) {
+	t.Parallel()
+	p := NewPaneTabs()
+	openPaneTab(t, p, "a", paneSecret)
+	seq := paneSeq(t, p, paneSecret)
+	p.Start("b", "js", true, 0)
+	wantRefusal(t, p, paneSecret, seq, "")
+	p.Stop("b")
+	p.Leave("b")
+	wantRefusal(t, p, paneSecret, seq, "")
+}
+
+func TestAToolThatTouchesTheWindowVoidsTheKeys(t *testing.T) {
+	t.Parallel()
+	p := NewPaneTabs()
+	openPaneTab(t, p, "a", paneSecret)
+	marks := p.Start("a", "js", true, 1)
+	wantRefusal(t, p, paneSecret, "", PaneNoKey)
+	if _, ok := p.Enter(marks[0]); ok {
+		t.Error("a document opened while the tool runs takes a grant")
+	}
+	p.End("a", "js")
+	wantRefusal(t, p, paneSecret, "", PaneNoKey)
+	// 開き直して、新しい鍵を登録すると、また通る
+	fresh := strings.Repeat("f", 32)
+	openPaneTab(t, p, "a", fresh)
+	wantRefusal(t, p, fresh, paneSeq(t, p, fresh), "")
+	wantRefusal(t, p, paneSecret, paneSeq(t, p, fresh), PaneNoKey)
+}
+
+func TestAGrantWaitingWhenTheWindowIsTouchedIsVoid(t *testing.T) {
+	t.Parallel()
+	p := NewPaneTabs()
+	grant, _ := p.Enter(p.Start("a", "open", false, 1)[0])
+	p.End("a", "open")
+	p.Start("a", "js", true, 0)
+	p.End("a", "js")
+	if p.Accept(grant, paneSecret) {
+		t.Error("a grant from before the tool still takes a key")
+	}
+}
+
+func TestMarksAndGrantsWorkOnce(t *testing.T) {
+	t.Parallel()
+	p := NewPaneTabs()
+	now := time.Now()
+	p.now = func() time.Time { return now }
+	mark := p.Start("a", "open", false, 1)[0]
+	grant, ok := p.Enter(mark)
+	if !ok {
+		t.Fatal("the mark is refused")
+	}
+	if _, again := p.Enter(mark); again {
+		t.Error("the mark works twice")
+	}
+	if p.Accept(grant, "short") || p.Accept(grant, paneSecret) {
+		t.Error("the grant works after it was tried")
+	}
+
+	unused := p.Start("a", "failed", false, 1)[0]
+	p.End("a", "failed")
+	if _, ok := p.Enter(unused); ok {
+		t.Error("an unused mark works after its tool ended")
+	}
+
+	late := p.Start("a", "slow", false, 1)[0]
+	now = now.Add(paneMarkTTL)
+	if _, ok := p.Enter(late); ok {
+		t.Error("a mark works past its time")
+	}
+}
+
+func TestStoppingInTheMiddleOfAToolVoidsTheKeys(t *testing.T) {
+	t.Parallel()
+	p := NewPaneTabs()
+	openPaneTab(t, p, "a", paneSecret)
+	p.Stop("a")
+	wantRefusal(t, p, paneSecret, paneSeq(t, p, paneSecret), "")
+	p.Start("a", "batch", false, 0)
+	p.Stop("a")
+	wantRefusal(t, p, paneSecret, "", PaneNoKey)
+}
+
+func TestWindowsHearEachStep(t *testing.T) {
+	t.Parallel()
+	p := NewPaneTabs()
+	openPaneTab(t, p, "a", paneSecret)
+	for _, step := range []func(){
+		func() { p.Start("a", "click", false, 0) },
+		func() { p.End("a", "click") },
+		func() { p.Leave("a") },
+	} {
+		_, _, changed, _ := p.Now(paneSecret)
+		step()
+		select {
+		case <-changed:
+		default:
+			t.Error("a step is not told")
+		}
+	}
+	if _, _, _, ok := p.Now(paneSecret); ok {
+		t.Error("the key outlives its conversation")
+	}
+}

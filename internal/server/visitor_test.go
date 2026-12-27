@@ -72,13 +72,19 @@ func screenRoutes(t *testing.T) []routeOfScreen {
 	if err != nil {
 		t.Fatal(err)
 	}
-	placeholder := regexp.MustCompile(`\{[a-z]+\}`)
-	var out []routeOfScreen
-	for _, m := range regexp.MustCompile(`mux\.Handle\("(GET|POST) (/api/[^"]+)", o\.(screen|screenForVisitors|screenForDrawing|drawOnly)\(`).FindAllStringSubmatch(string(src), -1) {
-		out = append(out, routeOfScreen{m[1] + " " + m[2], m[1], placeholder.ReplaceAllString(m[2], "x"), m[3]})
-	}
+	out := screenRoutesIn(string(src))
 	if len(out) < 10 {
 		t.Fatalf("read only %d screen routes from server.go", len(out))
+	}
+	return out
+}
+
+// screenRoutesIn は、Go の文 src に登録した画面の口
+func screenRoutesIn(src string) []routeOfScreen {
+	placeholder := regexp.MustCompile(`\{[a-z]+\}`)
+	var out []routeOfScreen
+	for _, m := range regexp.MustCompile(`mux\.Handle\("(GET|POST) (/api/[^"]+)", o\.(screen|screenByWindow|screenNotInPane|screenForVisitors|screenForDrawing|drawOnly)\(`).FindAllStringSubmatch(src, -1) {
+		out = append(out, routeOfScreen{m[1] + " " + m[2], m[1], placeholder.ReplaceAllString(m[2], "x"), m[3]})
 	}
 	return out
 }
