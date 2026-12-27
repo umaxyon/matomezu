@@ -1,5 +1,5 @@
 // 参加した AI のフックか MCP が知らせたモデルを、プログラムと組にして残す。プログラムの版が変わっても同じタブを使う。
-// AI が名乗っただけのモデルは残さない（参加中は画面が候補に足す。Workflow.tsx の useModels）。
+// AI が名乗っただけのモデルは残さない（参加中は画面が候補に足す。use-workflow.tsx の useModels）。
 import { z } from "zod"
 import { type FollowStepDef, REMOVED } from "../../plugin-api"
 import { aiProgramOf } from "../base"
