@@ -6,6 +6,8 @@ import (
 	"errors"
 	"io"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -226,20 +228,24 @@ func TestThePaneHookDeniesWhenItFails(t *testing.T) {
 		{"an error", true, func(io.Writer) error { return errors.New("no home") }, true},
 		{"a panic", true, func(io.Writer) error { panic("broken") }, true},
 		{"an input that cannot be read", true, func(out io.Writer) error { return claudePaneHook(out, hookInput{}, true) }, true},
-		{"an error after the tool", false, func(io.Writer) error { return errors.New("no home") }, false},
+		// 使う前の行でないか、--before の無い古い行: 終了番号で失敗を伝える
+		{"an error in another line", false, func(io.Writer) error { return errors.New("no home") }, false},
 	} {
 		var out bytes.Buffer
-		guardPaneTool(&out, c.before, func(half io.Writer) error {
+		err := guardPaneTool(&out, c.before, func(half io.Writer) error {
 			_, _ = half.Write([]byte("{"))
 			return c.work(half)
 		})
+		if (err == nil) != c.deny {
+			t.Errorf("%s ends with %v", c.name, err)
+		}
 		if got := out.String(); c.deny && (!json.Valid(out.Bytes()) || !strings.Contains(got, `"permissionDecision":"deny"`)) || !c.deny && got != "" {
 			t.Errorf("%s answers %q", c.name, got)
 		}
 	}
 	var out bytes.Buffer
-	guardPaneTool(&out, true, func(out io.Writer) error { _, err := out.Write([]byte("as it is")); return err })
-	if out.String() != "as it is" {
+	err := guardPaneTool(&out, true, func(out io.Writer) error { _, err := out.Write([]byte("as it is")); return err })
+	if err != nil || out.String() != "as it is" {
 		t.Errorf("an answer becomes %q", out.String())
 	}
 }
@@ -280,5 +286,39 @@ func TestThePaneHookLineEndsWellWithoutMatomezu(t *testing.T) {
 	}
 	if want := (line{"matomezu claude-code hook pane --before; exit 0", 90, "block"}); len(got) != 1 || got[0] != want {
 		t.Errorf("the PreToolUse line of the pane hook is %+v; want %+v", got, want)
+	}
+}
+
+// 更新と削除が呼ぶ頼みは、立っている常駐に届く
+func TestForgettingThePaneKeysReachesTheServer(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(home.EnvHome, dir)
+	told := make(chan aiwire.PaneCall, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		var call aiwire.PaneCall
+		_ = json.NewDecoder(r.Body).Decode(&call)
+		told <- call
+	}))
+	defer server.Close()
+	h, err := openHome()
+	if err != nil {
+		t.Fatal(err)
+	}
+	lock, err := h.Lock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = lock.Unlock() }()
+	if err := h.WriteServer(home.Server{URL: server.URL + "/"}); err != nil {
+		t.Fatal(err)
+	}
+	forgetPaneKeys()
+	select {
+	case call := <-told:
+		if call.Step != aiwire.PaneForget {
+			t.Errorf("told %+v", call)
+		}
+	default:
+		t.Error("the server is not told")
 	}
 }

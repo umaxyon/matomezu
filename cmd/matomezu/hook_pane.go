@@ -23,11 +23,10 @@ type claudePaneCmd struct {
 
 // Run は、AI が内蔵ブラウザのツールを使う前と後を常駐に知らせる
 func (c claudePaneCmd) Run() error {
-	guardPaneTool(os.Stdout, c.Before, func(out io.Writer) error {
+	return guardPaneTool(os.Stdout, c.Before, func(out io.Writer) error {
 		claudeDev()
 		return claudePaneHook(out, stdinHook(), c.Before)
 	})
-	return nil
 }
 
 // claudePaneHook は、フック hook の仕事。before は、使う前のフックの行か
@@ -42,17 +41,19 @@ func claudePaneHook(out io.Writer, hook hookInput, before bool) error {
 	return nil
 }
 
-// guardPaneTool は、内蔵ブラウザのフックの仕事 work をする。使う前のフックの行（before）で失敗したら、使わせない答えを out に書く。
-// その行（hooks.json）は、matomezu が見つからないときにほかのサイトのツールまで止めないよう、いつも成功で終わる。だから、matomezu の中の失敗は、終了番号でなくこの答えで止める
-func guardPaneTool(out io.Writer, before bool, work func(out io.Writer) error) {
+// guardPaneTool は、内蔵ブラウザのフックの仕事 work をする。使う前のフックの行（before）で失敗したら、使わせない答えを out に書く。ほかの行なら、失敗をそのまま返す。
+// 使う前のフックの行（hooks.json）は、matomezu が見つからないときにほかのサイトのツールまで止めないよう、いつも成功で終わる。だから、仕事の中の失敗は、終了番号でなくこの答えで止める
+func guardPaneTool(out io.Writer, before bool, work func(out io.Writer) error) error {
 	var answer bytes.Buffer
 	if err := caught(func() error { return work(&answer) }); err != nil {
-		answer.Reset()
-		if before {
-			claudeprogram.DenyTool(&answer, fmt.Sprintf("%s (%v)", paneNoAnswer, err))
+		if !before {
+			return err
 		}
+		answer.Reset()
+		claudeprogram.DenyTool(&answer, fmt.Sprintf("matomezu failed, so it cannot tell your clicks in this browser from the user's: %v", err))
 	}
-	_, _ = out.Write(answer.Bytes())
+	_, err := out.Write(answer.Bytes())
+	return err
 }
 
 // caught は run をして、落ちたら（panic）それも失敗として返す
@@ -86,6 +87,9 @@ func claudePaneBefore(out io.Writer, hook hookInput) error {
 	return nil
 }
 
+// paneForgetWait は、鍵を無効にする頼みの答えを待つ上限（答えない常駐のために、更新や削除を長く止めない）
+const paneForgetWait = 3 * time.Second
+
 // forgetPaneKeys は、内蔵ブラウザのタブの鍵を全部無効にするよう、立っている常駐（相手の OS の物も）に頼む。
 // matomezu のコマンドが消える前に呼ぶ（消えている間は、AI がツールを使う前の知らせが来ず、AI が押した物を利用者の物と見るため）。頼めなくても続ける
 func forgetPaneKeys() {
@@ -95,7 +99,9 @@ func forgetPaneKeys() {
 	}
 	if s, _, err := standingServer(h); err == nil && s != nil {
 		b, _ := json.Marshal(aiwire.PaneCall{Step: aiwire.PaneForget})
-		_, _ = paneAPI(s)(b)
+		if res, err := request(s, http.MethodPost, aiwire.PanePath, b, paneForgetWait, nil); err == nil {
+			res.Body.Close()
+		}
 	}
 }
 
