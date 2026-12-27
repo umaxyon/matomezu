@@ -1,7 +1,7 @@
 // 押すボタンを囲む箱の中に absolute で開くパネルやメニューを、見えている所（切る箱と窓の重なり）に収める置き方。開いたとき、描く前に測る。
 // opener は押すボタンを囲む箱、opened は開いた物。返す x は左右へずらす幅（opened の left に足す）、above は上に開くか（下に入らず、上なら入るとき）
 import { type RefObject, useLayoutEffect, useState } from "react"
-import { keepOpenedIn } from "../utils/fit"
+import { keepOpenedIn } from "./opened-in-sight"
 import { seenBoxIn } from "./seen-box"
 
 const AS_IS = { x: 0, above: false }
