@@ -3,6 +3,7 @@ import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { CommitTextField } from "../../../web/src/plugins/base/dialog-host/CommitTextField"
+import { NumberInput } from "../../../web/src/plugins/base/dialog-host/NumberInput"
 import { useCanSend } from "../../../web/src/plugins/base/window-io/hooks"
 import { PANE_LOST_BAND } from "../../../web/src/plugins/base/window-io/ui"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
@@ -113,4 +114,20 @@ test("すぐ書く名前の入力Form は、AI が打った字をツールの終
   expect(written).toEqual([])
   cleanup()
   expect(written).toEqual(["利用者の名前"])
+})
+
+test("数の入力Form は、AI が打った字を戻したら、打つたびに受け取っていた親の数も戻す", () => {
+  let size = 10
+  const set = (n: number) => {
+    size = n
+  }
+  const change = show("ready", <NumberInput label="大きさ" value={10} onTyped={set} onUndone={set} />)
+  const field = () => screen.getByRole<HTMLInputElement>("spinbutton", { name: "大きさ" })
+  fireEvent.change(field(), { target: { value: "12" } })
+  fireEvent.change(field(), { target: { value: "" } })
+  change("typing")
+  fireEvent.change(field(), { target: { value: "99" } })
+  expect(size).toBe(99)
+  change("ready")
+  expect([field().value, size]).toEqual(["", 12])
 })

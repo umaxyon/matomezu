@@ -8,12 +8,15 @@ import { DATASET } from "../../../../web/src/plugins/page-types/data/dataset"
 import type { DatasetTable } from "../../../../web/src/plugins/page-types/data/dataset/table"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../../web/src/store/create"
+import type { PaneSending } from "../../../../web/src/store/options"
 import { MatomezuProvider } from "../../../../web/src/ui/store-context"
 import { WindowRoot } from "../../../../web/src/ui/WindowRoot"
 import { testPage } from "../../../lineup"
 import { showFirstBook, worldRows } from "../../../support"
 
 afterEach(cleanup)
+
+type PaneHost = NonNullable<NonNullable<Parameters<typeof createMatomezu>[0]>["paneHost"]>
 
 const TABLE: DatasetTable = {
   columns: [
@@ -26,12 +29,13 @@ const TABLE: DatasetTable = {
   ],
 }
 
-function setup({ locked = false } = {}) {
+function setup({ locked = false, paneHost }: { locked?: boolean; paneHost?: PaneHost } = {}) {
   const store = createMatomezu({
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
     plugins: BUILTIN_UI,
     clipboardEventOf: key => CLIPBOARD_KEYS[key],
+    ...(paneHost ? { paneHost } : {}),
   })
   const page = testPage(DATASET.id, "d1", { title: "売上", table: TABLE, ...(locked ? { locked } : {}) } as never)
   act(() => store.receive({ ...worldRows([], [page]), settings: {} }, []))
@@ -160,4 +164,41 @@ test("書けない表で Mod+V を押すと、貼らずにトーストで知ら�
   act(() => void store.clipboardEvent("paste", carried("15"), HOST))
   expect(tableOf()).toEqual(TABLE)
   expect(store.state.getState().toasts.length).toBe(1)
+})
+
+test("内蔵ブラウザで AI がセルに打った字は、ツールの終わりに戻し、次のセルを押しても書かない。利用者が打ちかけた字は残す", () => {
+  let now: PaneSending = "ready"
+  const listeners = new Set<() => void>()
+  const turn = (next: PaneSending) =>
+    act(() => {
+      now = next
+      for (const tell of listeners) tell()
+    })
+  const { tableOf } = setup({
+    paneHost: {
+      sending: () => now,
+      press: () => (now === "ready" ? "taken" : "stale"),
+      watch: listener => {
+        listeners.add(listener)
+        return () => listeners.delete(listener)
+      },
+      openUsualBrowser: async () => {},
+    },
+  })
+  turn("typing")
+  fireEvent.pointerDown(cell(0, 1), { button: 0 })
+  fireEvent.change(input(), { target: { value: "99" } })
+  fireEvent.blur(input())
+  turn("ready")
+  expect(input().value).toBe("")
+  fireEvent.pointerDown(cell(1, 1), { button: 0 })
+  expect(tableOf()).toEqual(TABLE)
+
+  fireEvent.change(input(), { target: { value: "25" } })
+  turn("typing")
+  fireEvent.change(input(), { target: { value: "99" } })
+  turn("ready")
+  expect(input().value).toBe("25")
+  fireEvent.pointerDown(cell(0, 1), { button: 0 })
+  expect(tableOf().rows[1]).toEqual({ id: "r2", cells: ["2月", 25] })
 })
