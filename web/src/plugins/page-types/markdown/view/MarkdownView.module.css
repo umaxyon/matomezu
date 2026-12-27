@@ -146,15 +146,17 @@
 }
 /* 写しの字は描かない（色を透明に。見えなくすると検索の当たりの光も描かれないため、見える物のまま字の色だけ消す） */
 .sourceCopy {
+  counter-reset: source-line;
   color: transparent;
 }
 /* 写しの 1 行（折り返せば何段にもなる）。印は、写しが見えない中で、印だけを見せて描く（字は描かない。テキストFormの字と重ならない） */
 .line {
   position: relative;
+  counter-increment: source-line;
 }
-/* 行番号: 左の列（--source-gutter の幅）に、行の最初の段の高さで */
+/* 行番号: 写しの頭からの行を数えて（番号を行に書くと、行を足すたびに後ろの全部の行を描き直す）、左の列（--source-gutter の幅）に、行の最初の段の高さで */
 .sourceBox[data-line-numbers="true"] .line::before {
-  content: attr(data-line);
+  content: counter(source-line);
   position: absolute;
   right: 100%;
   width: var(--source-gutter);
