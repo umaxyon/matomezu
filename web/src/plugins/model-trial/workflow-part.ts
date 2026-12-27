@@ -210,6 +210,10 @@ export function sceneSinceOf(
   return (tried.scenes.includes("receive") ? receiptSettledBy(calls)?.time : undefined) ?? startedAt
 }
 
+// 進み中の場面に入った時点 since のあとに、催促したか
+export const isNudgedSince = ({ nudges }: Pick<WorkflowSteps, "nudges">, since: string): boolean =>
+  nudges.some(n => Date.parse(n.at) >= Date.parse(since))
+
 // 条件の結果: 満たしたかと、報告の字数（報告が無ければ、どの条件も満たさない）
 export function conditionResultOf(
   run: Pick<WorkflowRunPart, "steps">,

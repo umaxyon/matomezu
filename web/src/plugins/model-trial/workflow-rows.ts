@@ -1,4 +1,4 @@
-// ワークフローの試験のダイアログが見せる物を決める純粋な関数: 結果の表の並びと、初めに入れておく条件
+// ワークフローの試験のダイアログと試験会場が見せる物を決める純粋な関数: 結果の表の並びと、初めに入れておく条件と、終わった試験の結果の在り処
 import type { ArrivedTrial } from "./request"
 import type { WorkflowResult } from "./results"
 import type { Trial, WorkflowRun } from "./trial"

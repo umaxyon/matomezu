@@ -9,7 +9,7 @@ import { Seconds } from "./TrialProgressList"
 import styles from "./TrialVenue.module.css"
 import type { Trial } from "./trial"
 import { SCENE_WORDS } from "./words"
-import { conditionProgressOf, sceneProgressOf, sceneSinceOf, TRIED_SCENES } from "./workflow-part"
+import { conditionProgressOf, isNudgedSince, sceneProgressOf, sceneSinceOf, TRIED_SCENES } from "./workflow-part"
 
 export function WorkflowProgressList({ trial, tried }: { trial: Trial; tried: NonNullable<Trial["workflow"]> }) {
   const t = useMessages(kit)
@@ -18,7 +18,7 @@ export function WorkflowProgressList({ trial, tried }: { trial: Trial; tried: No
   const name = useWorkflowName(trial.origin?.kind === "arrived" ? undefined : tried.project)
   const marks = sceneProgressOf(tried, calls)
   const since = sceneSinceOf(tried, calls, trial.startedAt)
-  const nudged = tried.steps.nudges.some(n => Date.parse(n.at) >= Date.parse(since))
+  const nudged = isNudgedSince(tried.steps, since)
   return (
     <>
       <p className={styles.heading}>
