@@ -10,6 +10,7 @@ import { useActions } from "../../../ui/view-hooks"
 import { NO_ASSET, useFileAsset } from "../assets/file-asset"
 import type { PageFromFileDef } from "../assets/page-from-file"
 import { kit } from "../kit"
+import { draggingFiles } from "../utils/dragging-files"
 import { useCreatePageAskingIn } from "./useCreatePageAsking"
 
 type Handlers = {
@@ -93,7 +94,7 @@ export function useLibraryFileDrop(): LibraryFileDrop {
   return {
     on: (folder, marked = true) => ({
       onDragOver: e => {
-        if (!e.dataTransfer.types.includes("Files")) return
+        if (!draggingFiles(e)) return
         e.preventDefault()
         e.stopPropagation()
         const makers = filesOf(e).map(i => files.makerOf(i.type))
@@ -110,7 +111,7 @@ export function useLibraryFileDrop(): LibraryFileDrop {
         if (over === folder && !e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null)
       },
       onDrop: e => {
-        if (!e.dataTransfer.types.includes("Files")) return
+        if (!draggingFiles(e)) return
         e.preventDefault()
         e.stopPropagation()
         setOver(null)

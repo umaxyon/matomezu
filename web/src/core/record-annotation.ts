@@ -16,7 +16,7 @@ import {
 import { briefLine } from "./brief"
 import type { CoreCatalog } from "./core-catalog"
 import { recipientOf } from "./mediator"
-import { REMOVED, type RecordChange } from "./records"
+import { REMOVED, type RecordChange, recordKeyOf } from "./records"
 
 // 種類ごとのレコードのアノテーション（種類の id → レコードの id → 並び。1 つも無いレコードは持たなくてよい）
 export type RecordAnnotations = Readonly<Record<string, Readonly<Record<string, readonly Annotation[]>>>>
@@ -185,7 +185,7 @@ export function recordAnchorsGone(
   changes: readonly RecordChange[],
 ): readonly RecordAnnotationsChange[] {
   const last = new Map<string, RecordChange>()
-  for (const c of changes) last.set(`${c.subject}\n${c.id}`, c)
+  for (const c of changes) last.set(recordKeyOf(c), c)
   return [...last.values()].flatMap(c => {
     const now = of(c.subject, c.id)
     if (now.length === 0) return []

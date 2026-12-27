@@ -337,6 +337,7 @@ test("matomezu が出す名前", () => {
     "entryStandingOf",
     "enumRef",
     "enumValuesOf",
+    "escapeRegExp",
     "evenGap",
     "extentOf",
     "figureLayout",

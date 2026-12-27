@@ -6,7 +6,7 @@ import { kit } from "./kit"
 
 type Written = { page: ItemPage; id: string }
 
-const noTerm = (id: string): Declined => ({
+export const noTerm = (id: string): Declined => ({
   declined: `there is no term ${idInText(id)} in the glossary`,
   message: kit.message("The term is gone"),
 })

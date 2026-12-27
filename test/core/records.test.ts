@@ -5,7 +5,15 @@ import { AI, AI_NOT_JOINED, USER, VISITOR } from "../../web/src/core/actor"
 import type { ActionDef } from "../../web/src/core/def/action"
 import type { SubjectDef } from "../../web/src/core/def/subject"
 import { type PerformedIn, performIn, permittedIn, type World } from "../../web/src/core/perform-world"
-import { checkRecords, RECORDS_MAX, REMOVED, withCounters, withRecords } from "../../web/src/core/records"
+import {
+  checkRecords,
+  RECORDS_MAX,
+  REMOVED,
+  recordKeyOf,
+  recordOfKey,
+  withCounters,
+  withRecords,
+} from "../../web/src/core/records"
 import { BUILTIN } from "../../web/src/plugins"
 import { assemble, defineBuiltin, type Plugin } from "../../web/src/store/plugin"
 import { libraryWith, OFF_CATALOG, unmarked } from "../support"
@@ -824,4 +832,12 @@ test("書き込みで新しく指したレコードが無ければ断る。前�
   expect(run(world, "note-point", { card: "gone" }, { record: "n1" })).toMatchObject({ ok: true })
   expect(run(world, "note-point", { card: "nope" }, { record: "n1" })).toMatchObject(refusedFor("which does not exist"))
   expect(run(empty, "note-card", { label: "a", of: CARD })).toMatchObject({ ok: true })
+})
+
+test("レコードを指す鍵は、id に改行があっても、元の種類と id に戻る", () => {
+  for (const r of [
+    { subject: CARD, id: "c1" },
+    { subject: CARD, id: "a\nb" },
+  ])
+    expect(recordOfKey(recordKeyOf(r))).toEqual(r)
 })

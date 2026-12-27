@@ -3,10 +3,9 @@
 // 個別指示のボタンは、押せるかを認可で問い（種類が添えた理由 refused があれば押せない）、押せない物はボタンを薄くして理由（refused か、止めた認可ステップの名前か、文言を足すと伝言の上限を超えること）を下に添える（書いている文だけで超えていれば、理由は文のテキストForm の下に出る）。
 // 選ぶ物のあるボタンは、押すと下に選ぶ物を並べ、選ぶと行う。行えたら onDone を呼ぶ
 import { type Ref, useMemo, useState } from "react"
-import { useShallow } from "zustand/react/shallow"
 import type { MessageKey } from "../../../core/i18n/i18n"
-import { readerOf, sourceOf } from "../../../core/record-source"
 import { useMessages } from "../../../ui/i18n"
+import { useRecordReader } from "../../../ui/record-hooks"
 import { useMatomezuState } from "../../../ui/store-context"
 import { type Allowed, NO_PERMISSION, useActions, useAllowedEach, useCoreCatalog } from "../../../ui/view-hooks"
 import { kit } from "../kit"
@@ -31,12 +30,11 @@ export function useQuickActions(on: NoteOn): QuickActions {
   const subject = isRecordOn(on) ? catalog.subjects.get(on.subject) : undefined
   const reads = subject?.quickActionsReads ?? NO_READS
   const record = useMatomezuState(s => (isRecordOn(on) ? s.records[on.subject]?.[on.record] : undefined))
-  const tables = useMatomezuState(useShallow(s => reads.map(k => s.records[k])))
+  const read = useRecordReader(reads)
   return useMemo(() => {
     if (!subject?.quickActions || record === undefined) return NO_QUICK_ACTIONS
-    const source = sourceOf(Object.fromEntries(reads.flatMap((k, i) => (tables[i] ? [[k, tables[i]]] : []))))
-    return subject.quickActions(record, readerOf(catalog, source, reads))
-  }, [catalog, subject, record, reads, tables])
+    return subject.quickActions(record, read)
+  }, [subject, record, read])
 }
 
 const TAB_LABELS: Record<NoteTab, MessageKey> = {

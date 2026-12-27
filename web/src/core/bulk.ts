@@ -19,7 +19,7 @@ import { applyPatch, patchOf } from "./patch"
 import { type PerformedIn, performIn, type World } from "./perform-world"
 import type { RecordAnnotationsChange, RecordAnnotationsOf } from "./record-annotation"
 import { overlaid, sourceOf } from "./record-source"
-import { type Counters, REMOVED, type RecordChange, withCounters, withRecords } from "./records"
+import { type Counters, REMOVED, type RecordChange, recordKeyOf, withCounters, withRecords } from "./records"
 import { sameData } from "./same"
 import type { Settings } from "./settings"
 
@@ -236,7 +236,7 @@ const allAnnotationsOf =
 const recordAnnotationsOver =
   (of: RecordAnnotationsOf, changed: ReadonlyMap<string, RecordAnnotationsChange>): RecordAnnotationsOf =>
   (subject, id) =>
-    changed.get(`${subject}\n${id}`)?.annotations ?? of(subject, id)
+    changed.get(recordKeyOf({ subject, id }))?.annotations ?? of(subject, id)
 
 // ブックのアノテーションの読み口 of に、バルクの中で変えたブックの並び changed を重ねた読み口
 const bookAnnotationsOver =
@@ -250,7 +250,7 @@ const allRecordAnnotationsOver =
     all: () => readonly RecordAnnotationsChange[],
     changed: ReadonlyMap<string, RecordAnnotationsChange>,
   ): (() => readonly RecordAnnotationsChange[]) =>
-  () => [...all().filter(c => !changed.has(`${c.subject}\n${c.id}`)), ...changed.values()]
+  () => [...all().filter(c => !changed.has(recordKeyOf(c))), ...changed.values()]
 
 // ページが書庫に在るかの読み口 has（バルクの前の様子を答える）に、バルクの中で変えたページ changed を重ねた読み口
 const hasPageOver =
@@ -352,13 +352,13 @@ export function performBulk<R extends { ok: false } = never>(
     }
     if (done.settings) settings = done.settings
     if (done.annotations) annotations = { ...annotations, ...done.annotations }
-    for (const c of done.recordAnnotations ?? []) recordNotes.set(`${c.subject}\n${c.id}`, c)
+    for (const c of done.recordAnnotations ?? []) recordNotes.set(recordKeyOf(c), c)
     if (done.bookAnnotations) bookNotes = { ...bookNotes, ...done.bookAnnotations }
     if (done.records) {
       for (const c of done.records)
         written = { ...written, [c.subject]: { ...(written[c.subject] ?? {}), [c.id]: c.record } }
-      const replaced = new Set(done.records.map(c => `${c.subject}\n${c.id}`))
-      records = [...records.filter(c => !replaced.has(`${c.subject}\n${c.id}`)), ...done.records]
+      const replaced = new Set(done.records.map(c => recordKeyOf(c)))
+      records = [...records.filter(c => !replaced.has(recordKeyOf(c))), ...done.records]
     }
     if (done.counters) counters = withCounters(counters ?? {}, done.counters)
     const subject = ctx.catalog.actions.get(step.action)?.target ?? ""
@@ -369,7 +369,7 @@ export function performBulk<R extends { ok: false } = never>(
       refresh = done.refreshRequest
     }
     hostMessages.push(...(done.hostMessages ?? []))
-    for (const c of done.followed ?? []) followed.set(`${c.subject}\n${c.id}`, c)
+    for (const c of done.followed ?? []) followed.set(recordKeyOf(c), c)
     now = after
   }
   // 作って消したページ・フォルダ・レコードは、前も後も無いので持たない

@@ -327,3 +327,10 @@ test("作業の行は、見える用語集の在るプロジェクトのチケ�
   expect(line("@matomezu/taskboard:release-notes")).toBeUndefined()
   expect(line(G("project-glossary"), { subject: "other:work", id: "t1" })).toBeUndefined()
 })
+
+test("直す提案は、直す行が消えていれば、用語が無いと断る", () => {
+  const x = on()
+  x.propose([{ change: "edit", now: "書庫", meaning: "新しい意味", reason: "r" }])
+  x.act(USER, G("term-remove"), { id: x.terms()[0]!.id }, { page: x.page() })
+  expect(JSON.stringify(x.adopt(x.proposals()[0]!.id, "1"))).toContain("there is no term")
+})

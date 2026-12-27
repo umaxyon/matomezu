@@ -4,10 +4,8 @@ import type { CoreCatalog } from "../core-catalog"
 import type { BackyardFollow } from "../def/follow-step"
 import { backyardIdOf, type Library } from "../folders"
 import type { RecordSource } from "../record-source"
-import { REMOVED, type RecordChange } from "../records"
+import { REMOVED, type RecordChange, recordKeyOf } from "../records"
 import { boundRecordChanges } from "./bound-records"
-
-const keyOf = (c: { subject: string; id: string }) => `${c.subject}\n${c.id}`
 
 // 書庫 library のバックヤードのブックのうち、変わり records（読み口 source は書く前）と、それに続く消えた先の片付けで消えるレコードを workKey に持つ物を、
 // 完全に消す事の並び（バックヤードの印の順）
@@ -21,13 +19,13 @@ export function backyardRemovals(
   if (removed.length === 0) return []
   const bound = boundRecordChanges(catalog, source, records)
   const gone = new Set(
-    [...removed, ...("changes" in bound ? bound.changes.filter(c => c.record === REMOVED) : [])].map(keyOf),
+    [...removed, ...("changes" in bound ? bound.changes.filter(c => c.record === REMOVED) : [])].map(recordKeyOf),
   )
   return [...catalog.backyards.keys()].sort().flatMap(backyard => {
     const row = library.folders[backyardIdOf(backyard)]
     if (row?.folderRole !== "backyard") return []
     return row.lineup.flatMap(r =>
-      gone.has(keyOf(r.workKey)) ? [{ backyard, key: r.workKey, does: "purge" as const }] : [],
+      gone.has(recordKeyOf(r.workKey)) ? [{ backyard, key: r.workKey, does: "purge" as const }] : [],
     )
   })
 }

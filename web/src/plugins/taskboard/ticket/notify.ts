@@ -1,10 +1,10 @@
 // チケットの本文に足したとき（bodyAppend）の知らせ: 名指したワークルーム（このホストとほかのホスト）を決め、その AI へ送る文を作る
-import { type ActionContext, idInText, NO_WORKROOM, type WorkroomPayload, workroomOfActor } from "../../../plugin-api"
+import { type ActionContext, NO_WORKROOM, type WorkroomPayload, workroomOfActor } from "../../../plugin-api"
 import { type Records, workroomsOf } from "../by"
 import type { Project } from "../project"
-import { ticketLabel } from "./label"
 import { pickAll } from "./pick"
 import { resolve } from "./resolve"
+import { ticketText, ticketTitle } from "./text"
 import type { Ticket } from "./ticket"
 
 // ほかのホストへ運ぶワークルーム宛ての文の字数の上限（常駐の上限 internal/aiwire の MessageTextMax の写し。超えると常駐が書き込みを断る）
@@ -46,13 +46,6 @@ export function pickNotify(
   return keys.size === others.length ? { ids: picked.ids, others } : { declined: twice }
 }
 
-// 知らせの文でチケットを指す形: 番号 "名前"（ほかのホストへの文はこれだけ。そのホストでは id を引けないので）
-const ticketTitle = (ticket: Ticket, project: Project) =>
-  `${ticketLabel(project.prefix, ticket.number)} "${ticket.name}"`
-
-// 知らせの文でチケットを指す形: 番号 "名前" (id)
-const ticketRef = (ticket: Ticket, project: Project) => `${ticketTitle(ticket, project)} (${idInText(ticket.id)})`
-
 // 本文に足した文 appended を、名指したワークルーム notify の AI へ知らせる 1 通ずつ。このホストの送り先に AI がいなければ、その 1 通だけ送らずに、書いた AI への結果の知らせに載せる（report）。
 // ほかのホストへの文には、チケットの id を載せない（そのホストでは引けないので、番号と名前だけ）
 export function notifyMessages(
@@ -67,7 +60,7 @@ export function notifyMessages(
   return [
     ...names.map(name => ({
       to: { workroom: name },
-      text: text(ticketRef(ticket, project)),
+      text: text(ticketText(ticket, project)),
       noRecipient: "report" as const,
     })),
     ...notify.others.map(o => ({

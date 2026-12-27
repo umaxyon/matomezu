@@ -171,6 +171,14 @@ export function screenActionsOf(deps: {
   // ステージ stage に操作をかける
   const withStage = (stage: string, change: (s: Stage) => Stage) =>
     withStageScreen(stage, ws => mapStage(ws, stage, change))
+  // ステージ stage を焦点のあるステージにして操作をかけ、そのブックスクリーンをカレントスクリーンにする
+  const openIn = (stage: string, change: (ws: Workspace) => Workspace) =>
+    withWindow(win =>
+      makeCurrent(
+        mapScreenOfStage(win, stage, ws => change(focus(ws, stage))),
+        screenOfStage(win, stage)?.id ?? "",
+      ),
+    )
   const withWindow = (change: (win: WindowState) => WindowState) => {
     const { window: win } = getState()
     let next = change(win)
@@ -255,14 +263,7 @@ export function screenActionsOf(deps: {
       const { pages, folders } = getState()
       const page = outsidePageMetaIn({ pages, folders }, id)
       if (!page || !inWindow(stage)) return NO_STAGE
-      withWindow(win =>
-        makeCurrent(
-          mapScreenOfStage(win, stage, ws =>
-            mapStage(focus(ws, stage), stage, s => openOutsidePage(catalog(), s, page)),
-          ),
-          screenOfStage(win, stage)?.id ?? "",
-        ),
-      )
+      openIn(stage, ws => mapStage(ws, stage, s => openOutsidePage(catalog(), s, page)))
       return stage
     },
     showOutsideBinderStage: (id, page) => {
@@ -277,14 +278,7 @@ export function screenActionsOf(deps: {
       const { pages, folders } = getState()
       const binder = outsideBinderMetaIn({ pages, folders }, id)
       if (!binder || !inWindow(stage)) return NO_STAGE
-      withWindow(win =>
-        makeCurrent(
-          mapScreenOfStage(win, stage, ws =>
-            mapStage(focus(ws, stage), stage, s => openOutsideBinder(catalog(), s, binder, page)),
-          ),
-          screenOfStage(win, stage)?.id ?? "",
-        ),
-      )
+      openIn(stage, ws => mapStage(ws, stage, s => openOutsideBinder(catalog(), s, binder, page)))
       return stage
     },
     openToStage: (to, stage) => {
@@ -320,13 +314,7 @@ export function screenActionsOf(deps: {
       const screen = screenAt(getState().window, at)
       if (screen) withWindow(win => closeScreen(win, catalog(), screen.id))
     },
-    showStage: id =>
-      withWindow(win =>
-        makeCurrent(
-          mapScreenOfStage(win, id, ws => focus(ws, id)),
-          screenOfStage(win, id)?.id ?? "",
-        ),
-      ),
+    showStage: id => openIn(id, ws => ws),
     // 無いステージ（閉じたステージなど）への分割は、カレントへの分割にしない
     setNarrowForStages: narrowForStages => setState({ narrowForStages }),
     splitStage: stage => {
@@ -354,13 +342,7 @@ export function screenActionsOf(deps: {
     openBook: (stage, bookId) => {
       const book = openableBookMetaIn(getState(), bookId)
       // ブックを開くと、そのブックスクリーンをカレントスクリーンにする
-      if (book && inWindow(stage))
-        withWindow(win =>
-          makeCurrent(
-            mapScreenOfStage(win, stage, ws => mapStage(focus(ws, stage), stage, s => openBook(catalog(), s, book))),
-            screenOfStage(win, stage)?.id ?? "",
-          ),
-        )
+      if (book && inWindow(stage)) openIn(stage, ws => mapStage(ws, stage, s => openBook(catalog(), s, book)))
     },
     openPage: (stage, page) => {
       const { window, pages, folders } = getState()
@@ -379,37 +361,17 @@ export function screenActionsOf(deps: {
       }
       const book = openedBookMeta({ pages, folders }, opened)
       // ページを開くと、そのブックスクリーンをカレントスクリーンにする
-      if (book && inWindow(stage))
-        withWindow(win =>
-          makeCurrent(
-            mapScreenOfStage(win, stage, ws => showPage(catalog(), focus(ws, stage), stage, book, page)),
-            screenOfStage(win, stage)?.id ?? "",
-          ),
-        )
+      if (book && inWindow(stage)) openIn(stage, ws => showPage(catalog(), ws, stage, book, page))
     },
     openReference: (stage, reference, chosen) => {
       const book = openedBookMeta(getState(), stageIn(getState().window, stage)?.opened)
       // 参照エントリを開くと、そのブックスクリーンをカレントスクリーンにする
-      if (book && inWindow(stage))
-        withWindow(win =>
-          makeCurrent(
-            mapScreenOfStage(win, stage, ws =>
-              showReference(getState(), focus(ws, stage), stage, book, reference, chosen),
-            ),
-            screenOfStage(win, stage)?.id ?? "",
-          ),
-        )
+      if (book && inWindow(stage)) openIn(stage, ws => showReference(getState(), ws, stage, book, reference, chosen))
     },
     openBinder: (stage, binder) => {
       const book = openedBookMeta(getState(), stageIn(getState().window, stage)?.opened)
       // バインダを開くと、そのブックスクリーンをカレントスクリーンにする
-      if (book && inWindow(stage))
-        withWindow(win =>
-          makeCurrent(
-            mapScreenOfStage(win, stage, ws => showBinder(catalog(), focus(ws, stage), stage, book, binder)),
-            screenOfStage(win, stage)?.id ?? "",
-          ),
-        )
+      if (book && inWindow(stage)) openIn(stage, ws => showBinder(catalog(), ws, stage, book, binder))
     },
     openPageById: (stage, page) => {
       const at = openablePageMeta(getState(), page)
