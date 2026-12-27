@@ -1,5 +1,6 @@
 // 書庫が対象のアクションの、行う前に問う相手と確かめ（backyardPage で名乗るページが 1 枚に決まるか）と、行った後の確かめ（守らせること・整え・システムフォルダ・バックヤード・名前の重なりと書庫の形の決まり）
 
+import { isUser } from "./actor"
 import { keepsTypesIn, outsideHolds } from "./book"
 import type { LibraryPageRows } from "./changes"
 import type { CoreCatalog } from "./core-catalog"
@@ -15,6 +16,7 @@ import {
 import { binnedBetween, type EntryKind, isWithin } from "./entries"
 import { titleClashes } from "./entry-titles"
 import {
+  containedRefsOf,
   type Folder,
   type Folders,
   homeOrFolderHolds,
@@ -22,10 +24,12 @@ import {
   type Library,
   type PageMeta,
   type PageRow,
+  TRASH_ID,
 } from "./folders"
 import { bookMetaOf, libraryOf } from "./folders-books"
 import { bookIdOf, foldersOver, inTrash, isKeptSystemFolder, permissionFoldersOf, systemFolderOf } from "./folders-tree"
 import { shownBetween } from "./hidden-library"
+import { idInText } from "./id-in-text"
 import type { AskedPage, AskedPlace } from "./inspect"
 import { broken, brokenPage, brokenPlace, followedOnly, makesBookIn, normalizedPage } from "./mediator"
 import {
@@ -41,6 +45,7 @@ import {
   PAGE_TYPE_KEPT,
   type Refused,
   type RefusedWith,
+  refusedForUserOnly,
   refusedInBackyard,
   refusedWith,
   titleTaken,
@@ -406,10 +411,39 @@ function systemFoldersKept(catalog: CoreCatalog, was: Library, now: Library): bo
 // 作るブックを認可ステップに問うときの、空のブック（問うためだけの物）
 export const NEW_BOOK: Book = { id: "new-book", title: "new book", lineup: [] }
 
+// バックヤードの中（何段下でも）に在る物の id → そのバックヤードの行の id
+function backyardsOver(folders: Folders): ReadonlyMap<string, string> {
+  const over = new Map<string, string>()
+  const add = (holder: Folder, yard: string) => {
+    for (const { id } of containedRefsOf(holder)) {
+      if (over.has(id)) continue
+      over.set(id, yard)
+      const inner = folders[id]
+      if (inner) add(inner, yard)
+    }
+  }
+  for (const row of Object.values(folders)) if (row.folderRole === "backyard") add(row, row.id)
+  return over
+}
+
 // 書庫が was から now に変わる間に、バックヤードの決まりを守らない訳（守れば null）: バックヤードに在るブックは名前を変えない（持ち主は名前でなく workKey で引く）。
+// 中のブックを消さず、中の物（ブックの中のページとバインダも）を外へ出さず（ゴミ箱へも）、ほかの所の物を中へ入れない（ブックを消すのは、フォローステップと core の片付け。画面の履歴の置き直し restores は、作ったブックを消す戻しがあるので、消してよい）。
 // バックヤードに新しく作るブックは、そのバックヤードの持ち主のプラグインのアクションだけが作る（読めない物のフォルダから戻す物は、前から在るので作るでない）。
 // 定義に othersMakeBooks を書いたバックヤードには、ほかのプラグインのアクションも作れる
 export function backyardBreach(catalog: CoreCatalog, action: ActionDef, was: Library, now: Library): string | null {
+  if (was.folders === now.folders) return null
+  const heldBefore = backyardsOver(was.folders)
+  const heldAfter = backyardsOver(now.folders)
+  const stays = (id: string) => now.pages[id] !== undefined || now.folders[id] !== undefined
+  for (const [id, yard] of heldBefore) {
+    if (stays(id)) {
+      if (heldAfter.get(id) !== yard) return "what is in a backyard cannot be moved out of it"
+    } else if (was.folders[id]?.folderRole === "book" && action.restores !== true)
+      return "a book in a backyard is not deleted by an action"
+  }
+  for (const id of heldAfter.keys())
+    if (!heldBefore.has(id) && (was.pages[id] !== undefined || was.folders[id] !== undefined))
+      return "what is elsewhere cannot be moved into a backyard"
   for (const row of Object.values(now.folders)) {
     if (row.folderRole !== "backyard") continue
     for (const ref of row.lineup) {
@@ -422,6 +456,33 @@ export function backyardBreach(catalog: CoreCatalog, action: ActionDef, was: Lib
       const after = now.folders[ref.id]
       if (before.folderRole === "book" && after?.folderRole === "book" && after.title !== before.title)
         return "a book in a backyard cannot be renamed"
+    }
+  }
+  return null
+}
+
+// 書庫が was から now に変わる間に、利用者だけができる消し方・出し方をした訳（しなければ null）: ゴミ箱の外の、書庫ホームかフォルダの直下の物を、ゴミ箱に入れずに消す・
+// ゴミ箱の中の物（何段下でも）を、消すか外へ出す。ブックの中と、ブックの外のバインダの中の物を消すのは入らない。
+// 中のページがどれも残っているバインダは、ページを動かして空になったので消えた物で、消したに入らない
+function userOnlyRemoval(was: Library, now: Library): string | null {
+  if (was.folders === now.folders && was.pages === now.pages) return null
+  const stays = (id: string) => now.pages[id] !== undefined || now.folders[id] !== undefined
+  const emptied = (id: string) => {
+    const row = was.folders[id]
+    return row?.folderRole === "binder" && row.lineup.every(r => stays(r.id))
+  }
+  // ゴミ箱の直下から見る（断りの文が、中の物でなく、入れた物を名指す）
+  const trash = was.folders[TRASH_ID]
+  for (const row of [...(trash ? [trash] : []), ...Object.values(was.folders)]) {
+    const trashed = row.folderRole === "trash" || inTrash(was.folders, row.id)
+    if (!trashed && !isOpenRole(row.folderRole)) continue
+    for (const { id } of row.lineup) {
+      if (!stays(id)) {
+        if (trashed) return `${idInText(id)} is in the trash, and only the user deletes what is there`
+        if (!emptied(id))
+          return `${idInText(id)} would be deleted without going to the trash, which only the user does; move it to the trash instead`
+      } else if (trashed && !inTrash(now.folders, id))
+        return `${idInText(id)} is in the trash, and only the user takes things out of it`
     }
   }
   return null
@@ -440,7 +501,7 @@ export function backyardPageMissed(action: ActionDef, args: unknown, library: Li
 }
 
 // 書庫を was から next に変えるアクション action の結果の確かめ（書庫が対象のアクションと、ブックの外のバインダに行った、ブックが対象のアクションで同じ決まりを使う）。
-// 認可ステップの守らせること・ブックと書庫ホームやフォルダの行の形・システムフォルダ・バックヤード（in-backyard）・ページのタイプ・名前の重なり・ブックの外の決まりとページの形のどれかを守らなければ、その断り（守れば null）
+// 認可ステップの守らせること・ブックと書庫ホームやフォルダの行の形・システムフォルダ・バックヤード（in-backyard）・利用者だけができる消し方（user-only）・ページのタイプ・名前の重なり・ブックの外の決まりとページの形のどれかを守らなければ、その断り（守れば null）
 export function libraryRefusal(ctx: ActionContext, action: ActionDef, was: Library, next: Library): Refused | null {
   const broke = (what: string) => brokenResult(action.id, what)
   const kept = brokenIn(ctx, action, was, next)
@@ -460,6 +521,8 @@ export function libraryRefusal(ctx: ActionContext, action: ActionDef, was: Libra
     return refusedWith("a system folder keeps its mark, and is not removed while its plugin is on")
   const breach = backyardBreach(ctx.catalog, action, was, next)
   if (breach) return refusedInBackyard(breach)
+  const removal = isUser(ctx.actor) ? null : userOnlyRemoval(was, next)
+  if (removal) return refusedForUserOnly(removal)
   // 行う前から在るページとバインダのタイプも、変えない（ブックの中と外の間を動いても）
   const typesKept = keepsTypesIn(was, next)
   // 同じ入れ物の中の名前の重なりは、ブックの決まりで断る前に、名前が重なる断りにする

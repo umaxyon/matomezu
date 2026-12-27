@@ -93,17 +93,9 @@ const stored = (id: string, kind: string, order: number, over: Partial<Mail> = {
   ...over,
 })
 
-// 書庫が対象のアクションは、コントロールセンターが 1 つずつ許す
-function allowing(catalog: CoreCatalog): CoreCatalog {
-  const center = catalog.controlCenters.get(BUILTIN_CONTROL_CENTER)
-  if (!center) throw new Error("no control center")
-  const actions = [...center.actions, LIBRARY_SEND.id, BLIND_SEND.id] as typeof center.actions
-  return { ...catalog, controlCenters: new Map([[center.id, { ...center, actions }]]) }
-}
-
 // send が使う台帳と土台の状態は、組むのが重いので 1 回だけ組む（1 つのテストで何度も send を呼ぶ）
 let sendBase: { catalog: CoreCatalog; state: ReturnType<ReturnType<typeof newStore>["state"]["getState"]> } | undefined
-const sendBaseOf = () => (sendBase ??= { catalog: allowing(catalogWith({})), state: newStore().state.getState() })
+const sendBaseOf = () => (sendBase ??= { catalog: catalogWith({}), state: newStore().state.getState() })
 
 // 郵便 mails の在る状態で SEND を行う
 function send(args: object, mails: readonly Mail[] = [], actor: Actor = AI, action = SEND.id, records: Records = {}) {
