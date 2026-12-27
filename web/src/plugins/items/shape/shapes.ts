@@ -140,13 +140,13 @@ const shapeAddDialog = <const Id extends string>(name: Id) =>
   })
 
 // 形のケイパビリティ: つなげる・大きさを変えられる・形だけの並び（slide）にも置ける（回せない）
-const SHAPE_CAPABILITIES = ["connectable", "resizable", "@matomezu/slide:on-slide"] as const
+const SHAPE_CAPABILITIES = ["connectable", "resizable", "@matomezu/base:on-slide"] as const
 
 // どの形の定義にも共にある項目: 形のケイパビリティと、slide で中身ごと拡大して描ける（星形は除く）。キャプションは caption、道具箱はパネル
 const SHAPE_COMMON = {
   kind: "shape",
   version: 1,
-  capabilities: [...SHAPE_CAPABILITIES, "@matomezu/slide:scales"],
+  capabilities: [...SHAPE_CAPABILITIES, "@matomezu/base:scales"],
   captionProp: "caption",
   toolbox: "panel",
 } as const

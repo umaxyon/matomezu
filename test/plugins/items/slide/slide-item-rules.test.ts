@@ -48,7 +48,7 @@ test("slide に置けるテキストレンジ・スクラップボックス・�
     "@matomezu/scrap:shape-scrap-box",
     "@matomezu/art:shape-person",
   ]) {
-    expect(CORE_CATALOG.items.get(item)?.capabilities).toContain("@matomezu/slide:on-slide")
+    expect(CORE_CATALOG.items.get(item)?.capabilities).toContain("@matomezu/base:on-slide")
     expect(lineRuleOf(CORE_CATALOG, item)).toBe(NOT_LINE)
     expect(textItemRuleOf(CORE_CATALOG, item)).toBe(NOT_TEXT_ITEM)
     expect(writesText(CORE_CATALOG, item)).toBe(false)

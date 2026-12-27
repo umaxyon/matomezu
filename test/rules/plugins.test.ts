@@ -58,14 +58,8 @@ test("型の書き足し（declare module）は core/catalog.ts そのもの（�
 // プラグインの中のファイルの役割: 機能台帳に足す定義（kit.define…）は見た目でないファイル、文言の表は messages.ts、見た目を結ぶのはプラグインの ui（plugins の「プラグインの中の形」）
 // 同梱プラグイン（bundled-plugins）のテストのファイルは除く
 const bundledSources = bundled.filter(f => f.rel.split("/")[1] !== "test").map(f => ({ ...f, rel: `bundled/${f.rel}` }))
-test("base は、ほかのプラグインも、その物も、id で名指さない（AI に見せる文でも。使い方のツアーの値が名指すアクションと、ケイパビリティの名前は除く）", () => {
-  const ALLOWED = new Set([
-    "plugins/base/mail/tour.ts: @matomezu/question:tour-question-make",
-    "plugins/base/place/slide-scale.ts: @matomezu/slide:on-slide",
-    "plugins/base/place/slide-scale.ts: @matomezu/slide:scales",
-    "plugins/base/art/art.ts: @matomezu/slide:on-slide",
-    "plugins/base/art/art.ts: @matomezu/slide:scales",
-  ])
+test("base は、ほかのプラグインも、その物も、id で名指さない（AI に見せる文でも。使い方のツアーの値が名指すアクションは除く）", () => {
+  const ALLOWED = new Set(["plugins/base/mail/tour.ts: @matomezu/question:tour-question-make"])
   // 文の途中の id と、プラグインの id だけの物も拾う（行の頭か空白のあとの // から後ろのコメントは見ない）
   const found = sources
     .filter(f => f.rel.startsWith("plugins/base/"))

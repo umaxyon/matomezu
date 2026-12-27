@@ -64,16 +64,14 @@ import {
 // 置くと最背面に入る形の印（拡張ポイントに書き足した、自分の名前）
 export const BEHIND = kit.name("behind")
 
-// slide に置ける形・slide の上で回せる形・slide で中身ごと拡大して描ける形のケイパビリティ
-export const ON_SLIDE = kit.name("on-slide")
+// slide に置ける形（base のケイパビリティ）と、slide の上で回せる形のケイパビリティ
+export const ON_SLIDE = "@matomezu/base:on-slide"
 export const ROTATES = kit.name("rotates")
 const DRAWING_CAPABILITIES = [ON_SLIDE, ROTATES] as const
 
 declare module "../../../core/catalog" {
   interface CapabilityTable {
-    "@matomezu/slide:on-slide": true // 形だけの並び（ページの slide）に置ける
     "@matomezu/slide:rotates": true // slide の上で回せる（項目に角度 rotation を持つ）
-    "@matomezu/slide:scales": true // slide で中身ごと拡大して描ける（タイプが slide.scaled に印で選ぶ）
   }
   interface ShapeItemExtras<D extends ShapeData = ShapeData> {
     // 置くと最背面に入る形（模様など）。置くアクション slide-place が読む（写しを貼るときも slide-place を通る）

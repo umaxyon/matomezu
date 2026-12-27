@@ -93,9 +93,9 @@ test("印は、その場所に機能台帳の順で広げ、並べた物は二�
 })
 
 test("slide.allowed にも印を書け、広げた並びにケイパビリティ on-slide の確かめがかかる", () => {
-  const onSlide = BUILTIN_PARTS.items.filter(i => i.capabilities.includes("@matomezu/slide:on-slide")).map(i => i.id)
+  const onSlide = BUILTIN_PARTS.items.filter(i => i.capabilities.includes("@matomezu/base:on-slide")).map(i => i.id)
   const catalog = buildCoreCatalog(
-    withDrawing({ slide: { allowed: [{ capability: "@matomezu/slide:on-slide" }], background: true } }),
+    withDrawing({ slide: { allowed: [{ capability: "@matomezu/base:on-slide" }], background: true } }),
   )
   expect(catalog.pageTypes.get(DRAWING)?.slide?.allowed).toEqual(onSlide)
   // on-slide でない形（回せる印だけを持つ形）を印で選べば、広げた並びの確かめ（slide の台帳アセンブルのときの確かめ）で断る
