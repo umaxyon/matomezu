@@ -25,8 +25,6 @@ import { useMovedIfOff, useNameOf, useReadNaming } from "../library/hooks"
 import { movedPlacesOf } from "../library/library-rows"
 import { HelpButton } from "../utils/HelpButton"
 import { settingOr } from "../utils/setting-or"
-import { useInPane } from "../window-io/hooks"
-import { UsualBrowserOnly } from "../window-io/UsualBrowserOnly"
 import { useArrangeSections } from "./arrangement-sections"
 import { BundledNewerLine, BundledPluginRows } from "./BundledPluginRows"
 import { ARRANGEMENT_CATEGORY } from "./categories"
@@ -76,7 +74,6 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
   const uninstallPlugin = useUninstallPlugin()
   const [uninstalling, setUninstalling] = useState<Uninstalling | null>(null)
   const { installStaged, unstagePlugin } = useInstallPlugin()
-  const inPane = useInPane()
   // インストールの入れる元を選んでいるか（1 段目のダイアログ）と、読めた物の確かめ
   const [choosingSource, setChoosingSource] = useState(false)
   const [installing, setInstalling] = useState<Installing | null>(null)
@@ -291,11 +288,10 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
       ))}
       {focused ? null : <BundledPluginRows bundled={bundled} onStaged={confirmInstall} />}
       <span className={styles.install}>
-        <ActionButton primary disabled={inPane} onClick={() => setChoosingSource(true)}>
+        <ActionButton primary onClick={() => setChoosingSource(true)}>
           {t("Install an added plugin…")}
         </ActionButton>
       </span>
-      <UsualBrowserOnly />
       {choosingSource && (
         <InstallSourceDialog
           onCancel={() => setChoosingSource(false)}

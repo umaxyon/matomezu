@@ -282,7 +282,7 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/screen-plugins/if-uninstalled", o.screenByWindow(o.ifUninstalled))
 	mux.Handle("POST /api/screen-plugins/stage-source", o.screen(o.stageSource))
 	mux.Handle("POST /api/screen-plugins/stage-zip", o.screen(o.stageZip, octetStream))
-	mux.Handle("POST /api/screen-plugins/install", o.screenNotInPane(o.installStaged))
+	mux.Handle("POST /api/screen-plugins/install", o.screen(o.installStaged))
 	mux.Handle("POST /api/screen-plugins/unstage", o.screen(o.unstage))
 	mux.Handle("POST /api/unreadable/purge", o.screen(o.purgeUnreadable))
 	mux.Handle("POST /api/update/check", o.screen(o.checkUpdate))
@@ -336,7 +336,7 @@ func Handler(o Options) http.Handler {
 		}
 		writeJSON(w, map[string]bool{"ok": true})
 	}))
-	mux.Handle("POST /api/hosts/pair", o.screenNotInPane(o.startPairing))
+	mux.Handle("POST /api/hosts/pair", o.screen(o.startPairing))
 	mux.Handle("POST /api/hosts/pair/end", o.screen(func(w http.ResponseWriter, _ *http.Request) {
 		o.Hub.EndPairing()
 		writeJSON(w, map[string]bool{"ok": true})
@@ -349,7 +349,7 @@ func Handler(o Options) http.Handler {
 		o.Hub.Discover()
 		writeJSON(w, map[string]bool{"ok": true})
 	}))
-	mux.Handle("POST /api/update/run", o.screenNotInPane(func(w http.ResponseWriter, _ *http.Request) {
+	mux.Handle("POST /api/update/run", o.screen(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, map[string]bool{"ok": o.Hub.RunUpdate()})
 	}))
 	mux.Handle("GET /api/update/log", o.screen(func(w http.ResponseWriter, _ *http.Request) {
@@ -644,7 +644,7 @@ func (o Options) perform(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "actions must have at least one action", http.StatusBadRequest)
 		return
 	}
-	if !o.ownClient(w, r, p.Client) || !o.paneMayPerform(w, r, p) {
+	if !o.ownClient(w, r, p.Client) {
 		return
 	}
 	done, err := o.Hub.Perform(p)
@@ -669,7 +669,7 @@ func (o Options) performBulks(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bulks must have at least one bulk, each with at least one action", http.StatusBadRequest)
 		return
 	}
-	if !o.ownClient(w, r, req.Client) || !o.paneMayPerform(w, r, req.Bulks...) {
+	if !o.ownClient(w, r, req.Client) {
 		return
 	}
 	for _, p := range req.Bulks {

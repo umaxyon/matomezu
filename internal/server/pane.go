@@ -2,11 +2,9 @@ package server
 
 import (
 	"net/http"
-	"slices"
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
-	"github.com/umaxyon/matomezu/internal/engine"
 )
 
 // 内蔵ブラウザの窓の口: 印の付いた番地を受け、タブの鍵を登録し、頼みごとに確かめる（決まりは pane_tabs.go）
@@ -17,7 +15,7 @@ const (
 	// paneKeyHeader と paneInputHeader は、頼みに添えるタブの鍵と、利用者が押した時の番号のヘッダ（web/src/host-client/pane.ts と同じ）
 	paneKeyHeader   = "Matomezu-Pane-Key"
 	paneInputHeader = "Matomezu-Pane-Input"
-	// paneNeedsUsualBrowser は、内蔵ブラウザからは行えない操作を断る理由
+	// paneNeedsUsualBrowser は、内蔵ブラウザに出さない物の口を断る理由
 	paneNeedsUsualBrowser = "usual-browser-only"
 	// paneOpensMax は、1 つのツールの呼び出しに渡す印の数の上限
 	paneOpensMax = 50
@@ -47,25 +45,6 @@ func (o Options) withPaneKey(h http.HandlerFunc, byInput bool) http.HandlerFunc 
 		}
 		h(w, r)
 	}
-}
-
-// paneMayPerform は、内蔵ブラウザの役の頼みのアクションバルクに、内蔵ブラウザからは行えないアクションが無いか（在れば断りを答えて false。どのバルクも行わない）
-func (o Options) paneMayPerform(w http.ResponseWriter, r *http.Request, bulks ...Perform) bool {
-	if roleOf(r) != CookieRolePane {
-		return true
-	}
-	ids, err := o.Hub.engine.UsualBrowserActions()
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return false
-	}
-	for _, p := range bulks {
-		if slices.ContainsFunc(p.Actions, func(a engine.BulkAction) bool { return slices.Contains(ids, a.Action) }) {
-			http.Error(w, paneNeedsUsualBrowser, http.StatusForbidden)
-			return false
-		}
-	}
-	return true
 }
 
 // enterPane は GET /pane?mark=…。印が合えば、内蔵ブラウザの役の画面 cookie と渡し状を付けて画面を答える。

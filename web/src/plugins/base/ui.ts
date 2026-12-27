@@ -439,13 +439,11 @@ export {
 export {
   CopyButton,
   safeFileName,
-  UsualBrowserOnly,
   useCanSend,
   useCopied,
   useCopyText,
   useDownloadText,
   useFontsCss,
-  useInPane,
   useMatomezuCommand,
   useOpenInNewTab,
   useWindowTitle,

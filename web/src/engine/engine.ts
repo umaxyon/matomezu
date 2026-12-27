@@ -11,7 +11,7 @@ import type { CoreCatalog } from "../core/core-catalog"
 import { enumValuesOf } from "../core/enum"
 import { causedText, matomezuError, problem } from "../core/errors"
 import { type PageRow, pageMetaRowOf } from "../core/folders"
-import { hostActions, unattendedReceivers, usualBrowserActions } from "../core/hosts"
+import { hostActions, unattendedReceivers } from "../core/hosts"
 import { splitId } from "../core/names"
 import { pageUsersOf } from "../core/page-users"
 import { ACCEPT_ARG_NAMES, endActions, JOIN_ARG_NAMES, joinActions } from "../core/participant"
@@ -500,10 +500,6 @@ const settingsForAI = (catalog: CoreCatalog, settings: Settings): Settings => ({
 // 留守受けレシーバーの id の並び（常駐が、ほかのホストから届いたレシーバー宛ての封筒を、窓が無い間・プラグインメッセージを受けない間も通すか決める）
 ;(globalThis as { matomezuUnattendedReceivers?: () => string }).matomezuUnattendedReceivers = () =>
   JSON.stringify(unattendedReceivers(assembled.catalog.core))
-
-// 内蔵ブラウザの窓からは行えないアクションの id の並び（常駐が、内蔵ブラウザからの頼みを断るのに読む）
-;(globalThis as { matomezuUsualBrowserActions?: () => string }).matomezuUsualBrowserActions = () =>
-  JSON.stringify(usualBrowserActions(assembled.catalog.core))
 
 // 参加者が時点 nowMs（ミリ秒）で生きているか（wake は起こす知らせを渡せる matomezu watch がつながっているか。利用者の設定の参加の有効時間で決まる。
 // 常駐が、同じ名前の参加者を引き継げるかと、ワークルームの一覧の生きているかを決めるのに読む）

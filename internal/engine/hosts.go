@@ -48,10 +48,3 @@ func (e *Engine) UnattendedReceivers() (ids []string, err error) {
 	err = json.Unmarshal([]byte(e.unattended()), &ids)
 	return ids, err
 }
-
-// UsualBrowserActions は、内蔵ブラウザの窓からは行えないアクション（定義の usualBrowserOnly）の id（Go はアクションの id を知らない）
-func (e *Engine) UsualBrowserActions() (ids []string, err error) {
-	defer e.lock(&err)()
-	err = json.Unmarshal([]byte(e.usualBrowser()), &ids)
-	return ids, err
-}

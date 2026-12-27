@@ -146,7 +146,6 @@ export const PAIRING_ACCEPT = kit.defineAction({
   title: "Accept a pairing request",
   target: PAIRING_REQUEST.id,
   userOnly: true,
-  usualBrowserOnly: true,
   writes: [PAIRED_HOST.id],
   // 宛先の頼みのホスト id は引数に無いので、ペアリングしたホストの索引キーを全部読む（数は少ない）
   reads: () => [readsPaired([])],

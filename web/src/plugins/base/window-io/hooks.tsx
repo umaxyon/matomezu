@@ -32,7 +32,7 @@ export function usePreloadFont(): (family: string) => void {
   return instance.preloadFont
 }
 
-// 内蔵ブラウザの窓か（重い操作は行えないので、押せない見た目にして UsualBrowserOnly を添える）
+// 内蔵ブラウザの窓か（AI も画面を読めるので、出さない物の代わりに UsualBrowserOnly を出す）
 export function useInPane(): boolean {
   return useInstance().inPane()
 }

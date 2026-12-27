@@ -138,7 +138,7 @@ func TestThePaneWritesOnlyByTheUsersInput(t *testing.T) {
 	if want := []string{"POST /api/ai-edit-tickets", "POST /api/asset-pages", "POST /api/log", "POST /api/page-users", "POST /api/screen-plugins/if-uninstalled", "POST /api/unreadable/if-off", "POST /api/view", "POST /api/warnings"}; !slices.Equal(byWindow, want) {
 		t.Errorf("routes a window uses by itself = %v; want %v", byWindow, want)
 	}
-	if want := []string{"GET /api/developer-log", "GET /api/permission-asks/{id}", "GET /api/tool-denials/{id}", "POST /api/backup/restore", "POST /api/hosts/pair", "POST /api/permission-asks/answer", "POST /api/screen-plugins/install", "POST /api/update/run"}; !slices.Equal(notInPane, want) {
+	if want := []string{"GET /api/developer-log", "GET /api/permission-asks/{id}", "GET /api/tool-denials/{id}", "POST /api/permission-asks/answer"}; !slices.Equal(notInPane, want) {
 		t.Errorf("routes closed to the pane = %v; want %v", notInPane, want)
 	}
 }
@@ -169,18 +169,6 @@ func TestThePaneTakesTheUsersInputBetweenTools(t *testing.T) {
 	ask("")
 	p.tell(aiwire.PaneCall{Step: aiwire.PaneToolStart, Call: "js", Touches: true})
 	ask(string(PaneNoKey))
-}
-
-// 内蔵ブラウザからは、ペアリングの受け入れを行えない（アクションの口を通るので、口でなくアクションで断る）
-func TestThePaneDoesNotAcceptAPairing(t *testing.T) {
-	t.Parallel()
-	p := newPaneTab(t, Options{}, "a")
-	bulk := `{"actions":[{"action":"@matomezu/network:pairing-accept","args":{},"on":{"record":"x"}}]}`
-	for path, body := range map[string]string{"/api/perform": bulk, "/api/perform-bulks": `{"bulks":[` + bulk + `]}`} {
-		if code, got := p.send("POST", path, body, paneSeq(t, p.panes, p.key), ""); code != 403 || got != paneNeedsUsualBrowser {
-			t.Errorf("%s = %d %q; want 403 %s", path, code, got, paneNeedsUsualBrowser)
-		}
-	}
 }
 
 // 渡し状は、印で開いた文書にだけ、1 度だけ渡す。印の無いタブも、画面は開く（案内を出す）
@@ -230,7 +218,7 @@ func TestAPaneIsNotAWindowThatAnswersPermissions(t *testing.T) {
 	h.Leave(pane.conn)
 }
 
-// 重い操作を行えない窓と、鍵が無効になった窓から、ふだんのブラウザで開ける。コードは窓に返さない
+// 鍵の有る窓からも、鍵が無効になった窓からも、ふだんのブラウザで開ける。コードは窓に返さない
 func TestAPaneOpensTheUsualBrowser(t *testing.T) {
 	t.Parallel()
 	var opened []string

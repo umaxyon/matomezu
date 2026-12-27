@@ -17,10 +17,6 @@ export type HostRole = (typeof HOST_ROLES)[number]
 export const unattendedReceivers = (catalog: CoreCatalog): readonly string[] =>
   [...catalog.actions.values()].filter(a => a.unattended && a.receives === "messages").map(a => a.id)
 
-// 内蔵ブラウザの窓からは行えないアクション（usualBrowserOnly）の id（常駐が、内蔵ブラウザからの頼みを断るのに読む）
-export const usualBrowserActions = (catalog: CoreCatalog): readonly string[] =>
-  [...catalog.actions.values()].filter(a => a.usualBrowserOnly).map(a => a.id)
-
 // 役ごとの、名乗るアクションの id（名乗る物の無い役は入らない）
 export function hostActions(catalog: CoreCatalog): Partial<Record<HostRole, string>> {
   const out: Partial<Record<HostRole, string>> = {}

@@ -376,8 +376,6 @@ export interface ActionDef<
   // 留守受けレシーバー（receives が messages の物だけ。ビルトインプラグインだけ）: ペアリングしたホストからの 1 通を、窓が無い間も、
   // 利用者がそのホストのプラグインメッセージを受けるにしていなくても行う。そのため matomezu ペイロードを返せない（返せば断る）
   unattended?: T extends SubjectId ? true : never
-  // 内蔵ブラウザの窓からは行えないアクション（常駐が断る。画面は、出す所で useInPane を見て押せなくする）。matomezu やほかのホストとのつながりを変える重い操作だけに書く
-  usualBrowserOnly?: true
   // 運搬ファイルを扱うアクション（ビルトインプラグインだけが書ける）: reads は、書庫が対象のアクションが、readsSubjects に書いた種類のレコードの指す運搬ファイルの中身を ctx.carryFile で読む
   // （中身を持つのは常駐だけなので、画面は先に行わずに常駐へ送る）。sends は、レコードが対象のアクションが、送る 1 通に運搬ファイルを添える
   carryFiles?: T extends "library" ? "reads" : T extends SubjectId ? "sends" : never

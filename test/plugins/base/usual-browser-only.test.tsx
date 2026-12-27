@@ -1,4 +1,4 @@
-// 内蔵ブラウザの窓では行えない操作: ボタンは押せない見た目で、押す場所に知らせと［ふだんのブラウザで開く］を出す。ふつうの窓では何も変わらない
+// 内蔵ブラウザの窓に出さない物（許可の問い・自動判定の断り・実行ログ）: 中身の代わりに、知らせと［ふだんのブラウザで開く］を出す。ほかの操作は、ふつうの窓と同じに行える
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import type { ReactNode } from "react"
@@ -6,7 +6,7 @@ import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { DeveloperLogView } from "../../../web/src/plugins/base/developer-log/DeveloperLogView"
 import { PermissionAskDialog } from "../../../web/src/plugins/base/participant/PermissionAskDialog"
 import { ToolDeniedDialog } from "../../../web/src/plugins/base/participant/ToolDeniedDialog"
-import { BundledNewerLine, BundledPluginRows } from "../../../web/src/plugins/base/settings/BundledPluginRows"
+import { BundledNewerLine } from "../../../web/src/plugins/base/settings/BundledPluginRows"
 import { PairingDialog } from "../../../web/src/plugins/network/pair-requests/PairingDialog"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
@@ -82,8 +82,8 @@ const category = async (name: string) => {
 }
 const bundled = { id: "@x/y", title: "Y", version: "1.1.0", description: "" }
 
-// 操作ごとの、見せ方と、押せなくなるボタン
-const HEAVY: [string, ReactNode, string, (() => Promise<void>)?][] = [
+// matomezu やほかのホストを変える操作の、見せ方とボタン
+const CHANGES: [string, ReactNode, string, (() => Promise<void>)?][] = [
   [
     "同梱プラグインのインストール",
     <BundledNewerLine key="n" bundled={{ ...bundled, state: "newer" }} onStaged={none} />,
@@ -94,23 +94,13 @@ const HEAVY: [string, ReactNode, string, (() => Promise<void>)?][] = [
   ["プラグインのインストール", <WindowRoot key="w" />, "追加プラグインをインストール…", () => category("プラグイン")],
 ]
 
-for (const [what, view, name, reach] of HEAVY)
-  test(`${what}は、内蔵ブラウザの窓では押せず、ふだんのブラウザで行うと知らせる`, async () => {
+for (const [what, view, name, reach] of CHANGES)
+  test(`${what}は、内蔵ブラウザの窓でも行える`, async () => {
     show(true, view)
-    await reach?.()
-    expect(button(name).disabled).toBe(true)
-    expect(screen.getByText(NOTE)).toBeTruthy()
-    cleanup()
-    show(false, view)
     await reach?.()
     expect(button(name).disabled).toBe(false)
     expect(screen.queryByText(NOTE)).toBeNull()
   })
-
-test("まだ入れていない同梱プラグインのインストールも、内蔵ブラウザの窓では押せない", () => {
-  show(true, <BundledPluginRows bundled={[{ ...bundled, state: "absent" }]} onStaged={none} />)
-  expect(button("インストール…").disabled).toBe(true)
-})
 
 test("許可の問いは、内蔵ブラウザの窓では中身を出さず、読む間が過ぎても断るも許すも押せない", async () => {
   show(
@@ -143,22 +133,25 @@ test("自動判定の断りは、内蔵ブラウザの窓では断られた物�
   expect(screen.queryByText(NOTE)).toBeNull()
 })
 
-test("ペアリングは、内蔵ブラウザの窓では待ち受けアドレスを入れても頼めない", () => {
+test("ペアリングは、内蔵ブラウザの窓でも、待ち受けアドレスを入れれば頼める", () => {
   show(
     true,
     <DialogViewScope>
       <PairingDialog args={undefined} onClose={none} />
     </DialogViewScope>,
   )
+  const manual = document.querySelector("details")
+  if (!manual) throw new Error("no manual address")
+  manual.open = true
+  fireEvent(manual, new Event("toggle"))
   fireEvent.change(screen.getByRole("textbox", { hidden: true }), { target: { value: "192.168.0.2:7240" } })
-  expect(button("つなぐ").disabled).toBe(true)
-  expect(screen.getByText(NOTE)).toBeTruthy()
+  expect(button("つなぐ").disabled).toBe(false)
 })
 
 test("［ふだんのブラウザで開く］は常駐に頼み、開けなければ、端末で打つコマンドを出す", async () => {
   let fails = false
   let asked = 0
-  show(true, <BundledNewerLine bundled={{ ...bundled, state: "newer" }} onStaged={none} />, async () => {
+  show(true, <DeveloperLogView />, async () => {
     asked++
     if (fails) throw new Error("no browser")
   })

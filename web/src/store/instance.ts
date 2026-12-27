@@ -271,7 +271,7 @@ export interface HostCalls {
   revokeBrowser(id: string): Promise<boolean>
   // 画面コードを打って画面 cookie を受ける（受けたら true）。開き方の案内が使う。受ける口が無ければ（HTTPS で開いた窓でなければ）false
   redeemCode(code: string): Promise<boolean>
-  // 内蔵ブラウザの窓か（重い操作は行えない）
+  // 内蔵ブラウザの窓か（AI も画面を読める）
   inPane(): boolean
   // 利用者が押せば送れるか（内蔵ブラウザの窓でなければ、いつも ready）と、その変わりの知らせ（止める関数を返す）
   paneSending(): PaneSending

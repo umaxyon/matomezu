@@ -15,8 +15,7 @@ import { kit } from "../kit"
 import { SettingLine } from "../settings/SettingLine"
 import { TextField } from "../text/TextField"
 import { dateTimeText, numberText } from "../utils/shown-time"
-import { useCopied, useInPane, useMatomezuCommand } from "../window-io/hooks"
-import { UsualBrowserOnly } from "../window-io/UsualBrowserOnly"
+import { useCopied, useMatomezuCommand } from "../window-io/hooks"
 import styles from "./DatabaseCategory.module.css"
 import { BACKUPS_LOADING, BACKUPS_UNAVAILABLE, useBackups } from "./hooks"
 
@@ -64,7 +63,6 @@ function Backups({
   const [refusals, setRefusals] = useState<Refusals>({})
   const [taking, setTaking] = useState<Pending>("idle")
   const [restoring, setRestoring] = useState<BackupEntry | null>(null)
-  const inPane = useInPane()
   const [restored, setRestored] = useState<"idle" | "started" | "failed" | "unknown" | "newer">("idle")
   const [askedWith, setAskedWith] = useState<BackupList | null>(null) // リストアを頼んだときの一覧
   const typed = useRef(false) // 置き場を、最後に頼んだあとに打ったか
@@ -223,7 +221,6 @@ function Backups({
       {restored === "failed" && <Problem>{t("Could not restore the data")}</Problem>}
       {restored === "unknown" && <Problem>{t("This backup is no longer there")}</Problem>}
       {restored === "newer" && <Problem>{t("This backup is from a newer version of matomezu")}</Problem>}
-      {list.entries.length > 0 && <UsualBrowserOnly />}
       {list.entries.length === 0 ? (
         <p className={styles.about}>{t("No backups yet")}</p>
       ) : (
@@ -246,7 +243,7 @@ function Backups({
                   {e.newer ? (
                     <span>{t("From a newer version")}</span>
                   ) : (
-                    <ActionButton disabled={restored === "started" || inPane} onClick={() => setRestoring(e)}>
+                    <ActionButton disabled={restored === "started"} onClick={() => setRestoring(e)}>
                       {t("Restore the data")}
                     </ActionButton>
                   )}
