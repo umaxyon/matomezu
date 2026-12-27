@@ -63,3 +63,52 @@ func TestRefreshRequestIsRefusedUntilTheSessionIsClearable(t *testing.T) {
 		t.Fatalf("told: %s", got)
 	}
 }
+
+// 引継ぎの頼みを積んだあと、画面が閉じて（常駐を起動し直して）クリアできなくなっても、頼みは捨てずに残し、後ろの知らせは待たせない。クリアできるようになったら渡す
+func TestQueuedHandoffWaitsUntilTheSessionIsClearableAgain(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	b := joinedIn(t, s.URL, "LB", "200", "S1", "すずめ")
+	noticeOf(t, s.URL, b)
+	line := hub.OpenWakesWith("200", "", "", WakeLimits{Refresh: []string{aiwire.RefreshClear}, ClearListed: true})
+	defer hub.CloseWakes(line)
+	p := aiProgram{Host: "200"}
+	hub.NoteClearable(p, []string{"S1"}, time.Now())
+	project := projectOf(t, s.URL)
+	for _, name := range []string{"b1", "b2"} {
+		if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"`+name+`","lane":"Doing"}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+			t.Fatalf("ticket-add %s = %d %s", name, code, got)
+		}
+	}
+	ids := map[string]string{}
+	for id, r := range recordsOf(t, s.URL, "@matomezu/taskboard:ticket") {
+		ids[r["name"].(string)] = id
+	}
+	for _, name := range []string{"b1", "b2"} {
+		if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-update","args":{"assignees":["すずめ"],"makeCurrent":true},"on":{"record":"`+ids[name]+`"}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+			t.Fatalf("makeCurrent %s = %d %s", name, code, got)
+		}
+	}
+	hub.NoteClearable(p, nil, time.Now())
+	hub.mu.Lock()
+	hub.enqueueWake(wakeItem{participant: b, kind: wakeMessage, line: "LATER"})
+	hub.mu.Unlock()
+	given := func() string {
+		var got []string
+		for {
+			w, ok := hub.nextWake(line, time.Now())
+			if !ok {
+				return strings.Join(got, "\n")
+			}
+			got = append(got, w.Text)
+			hub.AckWake(line.id, w.ID, aiwire.WakeDelivered, time.Now())
+		}
+	}
+	if got := given(); strings.Contains(got, "You left") || !strings.Contains(got, "LATER") {
+		t.Fatalf("while no screen can clear it: %s", got)
+	}
+	hub.NoteClearable(p, []string{"S1"}, time.Now())
+	if got := given(); strings.Count(got, "You left") != 1 {
+		t.Fatalf("clearable again: %s", got)
+	}
+}

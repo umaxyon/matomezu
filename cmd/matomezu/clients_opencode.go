@@ -154,7 +154,7 @@ type opencodeHookCmd struct {
 	Model      opencodeModelCmd      `cmd:"" help:"The conversation's model changed ({session_id, model} on stdin): tell matomezu (prints nothing)."`
 	Compacted  opencodeCompactedCmd  `cmd:"" help:"The conversation was compacted ({session_id} on stdin): tell matomezu, and print the text that tells the AI it joined, given again, as one JSON {joined} (the same field as hook prompt --joined=split), or nothing."`
 	Edit       opencodeEditCmd       `cmd:"" help:"A tool edited files ({session_id, cwd, paths} on stdin): tell matomezu the Git worktree of the files, and print, as one JSON {notice}, what to add to the tool's result when another AI is in that worktree (or nothing)."`
-	Offscreen  opencodeOffscreenCmd  `cmd:"" help:"The conversations of the opencode server that are shown in no TUI now ({sessions} on stdin, all of them each time): tell matomezu, which wakes none of them until they are shown again (prints nothing)."`
+	Offscreen  opencodeOffscreenCmd  `cmd:"" help:"The conversations of the opencode server that are shown in no TUI and no desktop tab now ({sessions} on stdin, all of them each time): tell matomezu, which wakes none of them until they are shown again (prints nothing)."`
 }
 
 // opencodePromptCmd は、ターンの始まりのフック。AI のプログラムのプロセス id は添えない（常駐は同じプロセスの新しいセッション id を同じ会話として結び直すが、opencode は 1 つのプロセスに会話がいくつもある）
@@ -243,7 +243,7 @@ func (opencodeEditCmd) Run() error {
 	return nil
 }
 
-// opencodeOffscreenCmd は、opencode のサーバーのプラグインが伝える、どの TUI にも出ていない会話の集まり（決まった間隔で、まるごと送り直す）
+// opencodeOffscreenCmd は、opencode のサーバーのプラグインが伝える、どの TUI にもデスクトップ版のタブにも出ていない会話の集まり（決まった間隔で、まるごと送り直す）
 type opencodeOffscreenCmd struct {
 	Host string `required:"" help:"Process id of the opencode server whose conversations they are (the same as matomezu opencode watch --host)."`
 }

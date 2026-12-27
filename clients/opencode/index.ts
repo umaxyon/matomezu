@@ -11,7 +11,7 @@
 // - 利用者に見せる文（hook prompt の答えの message）: プラグインの RPC の知らせで、その会話を開いている TUI に渡す（TUI のプラグイン tui.ts がトーストで出す）
 // - 置き換えた会話（RPC のメソッド left・arrived）: TUI のプラグインが、/new と /clear で離れた会話と、そのあと開いた会話を渡す。
 //   新しい会話の最初のターンで、置き換えた前の会話を hook prompt に添える（replaced.ts）
-// - 出ていない会話（RPC のメソッド shown）: TUI のプラグインが出している会話を間をおいて渡す。どの TUI にも出ていない会話の集まりを、
+// - 出ていない会話（RPC のメソッド shown）: TUI のプラグインが出している会話を間をおいて渡す。どの TUI にもデスクトップ版のタブにも出ていない会話の集まりを、
 //   matomezu opencode hook offscreen で matomezu に送る（offscreen.ts。ターンの始まりとモデルの呼び出しも、会話が動いた印にする）
 // - クリアを引き受けられる会話（RPC のメソッド clearable）: TUI とデスクトップ版の画面の部品（gui/）が間をおいて渡す。その集まりを watch の標準入力で
 //   matomezu に送り、画面の無い会話のクリアの頼みを初めから断らせる（clearable.ts）

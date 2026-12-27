@@ -9,6 +9,7 @@ package server
 
 import (
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
@@ -50,6 +51,9 @@ func (h *Hub) settleClearableLocked(now time.Time) {
 		}
 	}
 	h.noteWakesLocked()
+	for id := range h.wakeQueue {
+		h.signalWakes(id) // クリアできるまで待たせた頼みを流す（handoffWaits）
+	}
 	if h.clearableTimer != nil {
 		h.clearableTimer.Stop()
 		h.clearableTimer = nil
@@ -67,6 +71,19 @@ func (h *Hub) settleClearableLocked(now time.Time) {
 func (h *Hub) clearableLocked(p aiProgram, session string, now time.Time) bool {
 	for q, set := range h.clearable {
 		if q.is(p) && now.Before(set.at.Add(clearableKeep)) && set.sessions[session] {
+			return true
+		}
+	}
+	return false
+}
+
+// clearUntoldLocked は、参加者 id に届く通り道が、クリアできるセッションを伝えると名乗っていて、参加者のセッションがまだ伝えられていないか
+// （常駐を起動し直した直後・画面が閉じている間。あとでクリアできるようになりうる。h.mu を持って呼ぶ）
+func (h *Hub) clearUntoldLocked(id string) bool {
+	n := h.participantNotes[id]
+	for l := range h.wakeLines {
+		if l.limits.ClearListed && slices.Contains(l.limits.Refresh, aiwire.RefreshClear) && h.lendsTo(l, n) &&
+			!h.clearableLocked(l.program, n.SessionID, time.Now()) {
 			return true
 		}
 	}
