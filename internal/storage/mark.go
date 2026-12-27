@@ -7,6 +7,8 @@ import (
 	"os"
 	"sync"
 	"sync/atomic"
+
+	"github.com/umaxyon/matomezu/internal/privatefile"
 )
 
 // backupMark は、毎日の分・今すぐの分を取ったあとに書いていないことの印（中身はそのバックアップのファイル名）。
@@ -130,16 +132,7 @@ func (m fileMark) read() (string, error) {
 }
 
 func (m fileMark) leave(name string) error {
-	tmp := m.path + ".part"
-	if err := os.WriteFile(tmp, []byte(name), 0o600); err != nil {
-		os.Remove(tmp)
-		return err
-	}
-	if err := os.Rename(tmp, m.path); err != nil {
-		os.Remove(tmp)
-		return err
-	}
-	return nil
+	return privatefile.Replace(m.path, []byte(name))
 }
 
 func (m fileMark) remove() error {

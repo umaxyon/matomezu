@@ -1,4 +1,4 @@
-// Package privatefile は、ほかの OS 利用者が触れないファイルとフォルダを作る・直す・確かめる（OS の管理者は除く）。
+// Package privatefile は、ほかの OS 利用者が触れないファイルとフォルダを作る・直す・確かめる・書き換える（OS の管理者は除く）。
 // いくつものパッケージが共に使う
 package privatefile
 
@@ -10,6 +10,21 @@ import (
 // Create は、ほかの利用者が触れない空のファイル path を作る。既に在れば、だれの物か分からないので断る（os.ErrExist）。
 // 権限を付けて作れないときは、ふつうのファイルを作る（守れなければ困る物は、使う側で確かめる）
 func Create(path string) error { return create(path) }
+
+// Replace は、path の中身を b にする（無ければ作る）。書きかけを読ませないよう、横の別名（path + ".tmp"）に書いてから置き換える。
+// 失敗したら別名のファイルを残さず、前の中身も変えない。Linux と macOS では本人だけが読み書きできる。
+// Windows では許可を変えない（置いたフォルダから継ぐ）
+func Replace(path string, b []byte) error {
+	tmp := path + ".tmp"
+	err := os.WriteFile(tmp, b, 0o600)
+	if err == nil {
+		err = os.Rename(tmp, path)
+	}
+	if err != nil {
+		os.Remove(tmp)
+	}
+	return err
+}
 
 // Restrict は、在る path（ファイルかフォルダ。Windows ではファイルだけ）を、ほかの利用者が触れないように直す（リンクなら、その先を直す）。
 // Linux と macOS では、本人の分を変えない。Windows では、許可の表を、作るときと同じ物に置き換える。

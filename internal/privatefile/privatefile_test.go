@@ -51,6 +51,35 @@ func TestRestrict(t *testing.T) {
 	}
 }
 
+// 無ければ作り、在れば中身を替える。別名のファイルは残さない。置き換えられなければ、前の物を残して誤りを返す
+func TestReplace(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "kept")
+	for _, want := range []string{"one", "two"} {
+		if err := Replace(path, []byte(want)); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := os.ReadFile(path); err != nil || string(got) != want {
+			t.Fatalf("got %q, %v", got, err)
+		}
+	}
+	blocked := filepath.Join(dir, "blocked")
+	if err := os.MkdirAll(filepath.Join(blocked, "inside"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := Replace(blocked, []byte("x")); err == nil {
+		t.Fatal("replaced a folder that is not empty")
+	}
+	if _, err := os.Stat(filepath.Join(blocked, "inside")); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{path, blocked} {
+		if _, err := os.Stat(p + ".tmp"); !os.IsNotExist(err) {
+			t.Fatalf("left %s.tmp: %v", p, err)
+		}
+	}
+}
+
 // ふつうに作ったフォルダ（親の許可を継ぐ）でなく、自分だけの許可で作ったフォルダを使う
 func TestMakeDir(t *testing.T) {
 	dir := filepath.Join(openDir(t), "new", "run")
