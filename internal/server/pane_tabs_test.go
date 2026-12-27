@@ -61,8 +61,8 @@ func TestAnotherConversationDoesNotTouchATabKey(t *testing.T) {
 	seq := paneSeq(t, p, paneSecret)
 	p.Start("b", "js", true, 0)
 	wantRefusal(t, p, paneSecret, seq, "")
-	p.Stop("b")
-	p.Leave("b")
+	p.Stop("b", true)
+	p.Replace("b", "2")
 	wantRefusal(t, p, paneSecret, seq, "")
 }
 
@@ -130,21 +130,29 @@ func TestStoppingInTheMiddleOfAToolVoidsTheKeys(t *testing.T) {
 	t.Parallel()
 	p := NewPaneTabs()
 	openPaneTab(t, p, "a", paneSecret)
-	p.Stop("a")
+	p.Stop("a", false)
+	p.Stop("a", true) // 前のターンに使ったツールでは、無効にしない
 	wantRefusal(t, p, paneSecret, paneSeq(t, p, paneSecret), "")
 	p.Start("a", "batch", false, 0)
-	p.Stop("a")
+	p.Stop("a", false)
 	wantRefusal(t, p, paneSecret, "", PaneNoKey)
+
+	// 終わりの知らせが、止めた知らせより先に来る
+	fresh := strings.Repeat("f", 32)
+	openPaneTab(t, p, "a", fresh)
+	p.Stop("a", true)
+	wantRefusal(t, p, fresh, "", PaneNoKey)
 }
 
 func TestWindowsHearEachStep(t *testing.T) {
 	t.Parallel()
 	p := NewPaneTabs()
+	p.Replace("a", "1")
 	openPaneTab(t, p, "a", paneSecret)
 	for _, step := range []func(){
 		func() { p.Start("a", "click", false, 0) },
 		func() { p.End("a", "click") },
-		func() { p.Leave("a") },
+		func() { p.Replace("b", "1") },
 	} {
 		_, _, changed, _ := p.Now(paneSecret)
 		step()
@@ -155,6 +163,6 @@ func TestWindowsHearEachStep(t *testing.T) {
 		}
 	}
 	if _, _, _, ok := p.Now(paneSecret); ok {
-		t.Error("the key outlives its conversation")
+		t.Error("the key outlives the conversation that another one replaced")
 	}
 }

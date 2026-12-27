@@ -8,16 +8,17 @@ const PanePath = "api/ai/pane"
 type PaneStep string
 
 const (
-	PaneToolStart PaneStep = "start" // ツールを動かす前
-	PaneToolEnd   PaneStep = "end"   // ツールが終わった（失敗した物も）
-	PaneTurnEnd   PaneStep = "turn"  // ターンが終わったか、利用者が止めた
-	PaneLeave     PaneStep = "leave" // 会話が終わった
+	PaneToolStart PaneStep = "start"     // ツールを動かす前
+	PaneToolEnd   PaneStep = "end"       // ツールが終わった（失敗した物も）
+	PaneTurnEnd   PaneStep = "turn"      // ターンが終わった
+	PaneInterrupt PaneStep = "interrupt" // 利用者がターンを止めた
 )
 
 // PaneCall は、会話 Session での知らせ。Call はツールの呼び出しの id（ツールの知らせのときだけ）
 type PaneCall struct {
 	Step    PaneStep `json:"step"`
 	Session string   `json:"session"`
+	Host    string   `json:"host,omitempty"` // AI のプログラムのプロセス id（会話をクリアすると、同じプロセスのまま Session が替わる）
 	Call    string   `json:"call,omitempty"`
 	Touches bool     `json:"touches,omitempty"` // 窓の中身を扱えるツールか（部品が知らないツールも）
 	Opens   int      `json:"opens,omitempty"`   // そのツールが開く matomezu の番地の数

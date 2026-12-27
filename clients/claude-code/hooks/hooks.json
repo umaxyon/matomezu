@@ -9,9 +9,25 @@
       {
         "matcher": "Edit|Write|MultiEdit|NotebookEdit",
         "hooks": [{ "type": "command", "command": "matomezu claude-code hook edit" }]
+      },
+      {
+        "matcher": "mcp__Claude_Browser__.*",
+        "hooks": [{ "type": "command", "command": "matomezu claude-code hook pane", "timeout": 90 }]
       }
     ],
-    "PostToolUse": [{ "hooks": [{ "type": "command", "command": "matomezu claude-code hook context-use" }] }],
+    "PostToolUse": [
+      { "hooks": [{ "type": "command", "command": "matomezu claude-code hook context-use" }] },
+      {
+        "matcher": "mcp__Claude_Browser__.*",
+        "hooks": [{ "type": "command", "command": "matomezu claude-code hook pane" }]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "mcp__Claude_Browser__.*",
+        "hooks": [{ "type": "command", "command": "matomezu claude-code hook pane" }]
+      }
+    ],
     "PermissionRequest": [
       { "hooks": [{ "type": "command", "command": "matomezu claude-code hook context-use", "timeout": 43200 }] }
     ],

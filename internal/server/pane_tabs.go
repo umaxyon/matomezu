@@ -37,9 +37,11 @@ type paneGrant struct {
 	expires time.Time
 }
 
-// paneSession は 1 つの会話の、動いているツール（呼び出しの id → 窓の中身を扱えるか）と、今の番号と、番号が替わったら閉じる物
+// paneSession は 1 つの会話の、AI のプログラムのプロセス id と、動いているツール（呼び出しの id → 窓の中身を扱えるか）と、このターンにツールを使ったかと、今の番号と、番号が替わったら閉じる物
 type paneSession struct {
+	host    string
 	running map[string]bool
+	used    bool
 	seq     string
 	changed chan struct{}
 }
@@ -93,7 +95,7 @@ func (p *PaneTabs) Start(session, call string, touches bool, opens int) []string
 	maps.DeleteFunc(p.marks, past)
 	maps.DeleteFunc(p.grants, past)
 	s := p.sessionLocked(session)
-	s.running[call] = touches
+	s.running[call], s.used = touches, true
 	s.stepLocked()
 	if touches {
 		p.voidLocked(session)
@@ -117,13 +119,18 @@ func (p *PaneTabs) End(session, call string) {
 	s.stepLocked()
 }
 
-// Stop は、会話 session のターンが終わったか、利用者が止めた知らせ。終わりの知らせが来ていないツールがあれば、
-// 残りの操作があとから届いても通らないように、その会話の鍵を無効にする
-func (p *PaneTabs) Stop(session string) {
+// Stop は、会話 session のターンが終わったか、利用者が止めた（interrupted）知らせ。終わりの知らせが来ていないツールがあるか、
+// ツールを使ったターンを利用者が止めたなら、残りの操作があとから届いても通らないように、その会話の鍵を無効にする
+func (p *PaneTabs) Stop(session string, interrupted bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	s := p.sessions[session]
-	if s == nil || len(s.running) == 0 {
+	if s == nil {
+		return
+	}
+	cut := len(s.running) > 0 || interrupted && s.used
+	s.used = false
+	if !cut {
 		return
 	}
 	p.voidLocked(session)
@@ -131,15 +138,22 @@ func (p *PaneTabs) Stop(session string) {
 	s.stepLocked()
 }
 
-// Leave は、会話 session が終わった知らせ。その会話の物を全部消す
-func (p *PaneTabs) Leave(session string) {
+// Replace は、会話 session が、同じプロセス host の前の会話に置き換わっていれば、前の会話の物を全部消す
+// （会話をクリアしても、同じブラウザを、会話の id の替わった AI が動かせるため）
+func (p *PaneTabs) Replace(session, host string) {
+	if host == "" {
+		return
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.voidLocked(session)
-	if s := p.sessions[session]; s != nil {
-		s.stepLocked()
-		delete(p.sessions, session)
+	for id, s := range p.sessions {
+		if id != session && s.host == host {
+			p.voidLocked(id)
+			s.stepLocked()
+			delete(p.sessions, id)
+		}
 	}
+	p.sessionLocked(session).host = host
 }
 
 // Enter は、印 mark で文書を開いた頼みに、渡し状を返す。印は 1 度で消える。

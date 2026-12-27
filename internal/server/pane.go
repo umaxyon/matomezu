@@ -134,7 +134,7 @@ func (h *Hub) tellPane(client string, s paneState) bool {
 	return ok
 }
 
-// aiPane は、AI の会話の部品から: 内蔵ブラウザのツールの始まりと終わり、ターンと会話の終わり
+// aiPane は、AI の会話の部品から: 内蔵ブラウザのツールの始まりと終わり、ターンの終わり
 func (o Options) aiPane(w http.ResponseWriter, r *http.Request) {
 	var call aiwire.PaneCall
 	if !readJSON(w, r, &call) {
@@ -146,13 +146,12 @@ func (o Options) aiPane(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	case call.Step == aiwire.PaneToolStart && tool:
+		o.Panes.Replace(call.Session, call.Host)
 		marks = o.Panes.Start(call.Session, call.Call, call.Touches, call.Opens)
 	case call.Step == aiwire.PaneToolEnd && tool:
 		o.Panes.End(call.Session, call.Call)
-	case call.Step == aiwire.PaneTurnEnd:
-		o.Panes.Stop(call.Session)
-	case call.Step == aiwire.PaneLeave:
-		o.Panes.Leave(call.Session)
+	case call.Step == aiwire.PaneTurnEnd || call.Step == aiwire.PaneInterrupt:
+		o.Panes.Stop(call.Session, call.Step == aiwire.PaneInterrupt)
 	default:
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
