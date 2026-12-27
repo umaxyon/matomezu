@@ -301,6 +301,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       (staleBuild.from.dataVersion !== staleBuild.to.dataVersion || staleBuild.from.restored !== staleBuild.to.restored)
     )
       return { ok: false, reason: "refused", kind: "stale-build", detail: "the screen is of an older build; reload it" }
+    if (pressRefused()) return { ok: false, reason: "refused", detail: "the user has not pressed since the AI used it" }
     // 同じアクションバルクで前に送った物があれば、これも先に行わない（画面の状態に、送った物の変更がまだ無いため）
     if (openStep()?.sentFrom !== undefined) return sendAhead(id, args, on)
     const ids: string[] = []
@@ -380,6 +381,19 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     if (done.records) next.records = recordsNow
     if (done.counters) next.counters = withCounters(getState().counters, done.counters)
     return { ok: true, result: done.result, next, answer }
+  }
+  // 内蔵ブラウザの窓で、常駐に通らないと分かっているアクションか。行ってから断られると、テキストForm が書いた文を手放すので、行う前に断る。
+  // 利用者が押した物なら、もう一度押すようトーストで知らせる（まだ誰も押していなければ、窓が自分で行った物なので知らせない）
+  const pressRefused = () => {
+    const press = localOnly() ? "taken" : (options.paneHost?.press() ?? "taken")
+    if (press === "stale") {
+      const message =
+        options.paneHost?.sending() === "lost"
+          ? "An edit could not be saved"
+          : "The AI was using this browser, so this was not sent. Click the screen once, then try again"
+      if (!getState().toasts.some(t => t.message === message)) actions.showToast({ kind: "warn", message })
+    }
+    return press !== "taken"
   }
   // アクションを画面で先に行わずに常駐へ送る（状態は変えず、id は常駐が振る）。答えは、常駐が行った結果か断り。ホストが無ければ断る
   const sendAhead = (

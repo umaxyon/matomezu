@@ -1283,6 +1283,7 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Ask the AI like this": "请这样对 AI 说",
   "@matomezu/base:“{words}”": "“{words}”",
   "@matomezu/base:open matomezu beside the chat": "在旁边打开 matomezu",
+  "@matomezu/base:The text you have not sent will be lost. Copy it first": "尚未发送的文字将会丢失。请先复制",
   "@matomezu/base:This is done in your usual browser": "此操作请在平时使用的浏览器中进行",
   "@matomezu/base:Open in your usual browser": "在平时使用的浏览器中打开",
   "@matomezu/base:Could not open it. Run “{command}” in a terminal": "无法打开。请在终端中运行 {command}",

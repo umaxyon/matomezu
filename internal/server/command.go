@@ -46,7 +46,7 @@ func (o Options) webFiles() http.Handler {
 	})
 }
 
-// indexPage は index.html を答える。内蔵ブラウザの役のブラウザには、その印の meta に渡し状 grant（無ければ空）を入れ、覚えさせず、ほかのタブから操れないようにする
+// indexPage は index.html を答える。内蔵ブラウザの役のブラウザには、その印の meta に渡し状 grant（無ければ空）を入れ、覚えさせず、開いた元のタブ（同じ番地の物も）から操れないようにする
 func (o Options) indexPage(grant string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		page, err := fs.ReadFile(o.Web, "index.html")
@@ -59,7 +59,7 @@ func (o Options) indexPage(grant string) http.HandlerFunc {
 		if grant != "" || o.Cookies.isPane(cookieSecret(r)) {
 			meta += `<meta name="` + paneMeta + `" content="` + grant + `" />`
 			w.Header().Set("Cache-Control", "no-store")
-			w.Header().Set("Cross-Origin-Opener-Policy", "same-origin")
+			w.Header().Set("Cross-Origin-Opener-Policy", "noopener-allow-popups")
 			w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
 		}
 		page = bytes.Replace(page, []byte("</head>"), []byte(meta+"\n  </head>"), 1)

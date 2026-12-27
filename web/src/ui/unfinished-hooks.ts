@@ -10,6 +10,7 @@ type At = { on?: UnfinishedOn | undefined; form: string }
 // 値をほかの所（プラグイン状態など）に持つテキストForm の書きかけを預ける。text は今の値、saved は今の保存した値（新しく書く物なら空）。
 // 描いたとき（鍵ごとに 1 回）、値が saved のままで書きかけがあれば、restore でそれを入れる。値が saved と違う間だけ預け、同じになったら外す。
 // 閉じたら（描かなくなったら）外す（取り消した物は戻さない）。外すのは、置き場の物が自分の預けた物のときだけ（同じテキストForm をほかの所にも描いていれば、そちらの物は残す）。
+// 内蔵ブラウザの窓で AI がツールを動かしている間に変わった値は、AI が打った物かもしれないので預けず、ツールが終わったら前の値に戻す（利用者の答えに混ぜない）。
 // 返すのは、確定したときに呼ぶ関数（書きかけを外す）
 export function useHoldUnfinished(
   kit: Owner,
@@ -24,6 +25,7 @@ export function useHoldUnfinished(
   const mine = useRef<Unfinished | null>(null)
   const now = useRef({ text, saved, restore })
   now.current = { text, saved, restore }
+  const before = useRef<string | null>(null) // AI がツールを動かし始めた時の値（動かしていなければ null）
   const drop = () => {
     if (mine.current && instance.unfinished(key) === mine.current) instance.dropUnfinished(key)
     mine.current = null
@@ -31,13 +33,33 @@ export function useHoldUnfinished(
   // biome-ignore lint/correctness/useExhaustiveDependencies: 鍵ごとに 1 回だけ戻す（値は now で読む）
   useEffect(() => {
     const held = instance.unfinished(key)
-    if (held !== NO_UNFINISHED && now.current.text === now.current.saved) now.current.restore(held.text)
-    return drop
+    const back = held !== NO_UNFINISHED && now.current.text === now.current.saved ? held.text : null
+    if (back !== null) now.current.restore(back)
+    const follow = (text: string) => {
+      const busy = instance.paneSending() === "busy"
+      if (busy) before.current ??= text
+      else if (before.current !== null) {
+        const was = before.current
+        before.current = null
+        if (now.current.text !== was) now.current.restore(was)
+      }
+    }
+    follow(back ?? now.current.text)
+    const stop = instance.watchPaneSending(() => follow(now.current.text))
+    return () => {
+      stop()
+      before.current = null
+      drop()
+    }
   }, [key, instance])
   // biome-ignore lint/correctness/useExhaustiveDependencies: 鍵・値・保存した値が変わったときだけ写す
   useEffect(() => {
-    if (text === saved) return drop()
-    const held: Unfinished = { plugin: kit.id, ...(on ? { on } : {}), form, text }
+    const mineNow = before.current ?? text
+    if (mineNow === saved) return drop()
+    // 戻した書きかけがまだ描かれていない間は、置き場の物のまま（自分の物にすると、描き直しの片付けで外してしまう）
+    const there = instance.unfinished(key)
+    if (text === saved && there !== NO_UNFINISHED && there.text === mineNow && there !== mine.current) return
+    const held: Unfinished = { plugin: kit.id, ...(on ? { on } : {}), form, text: mineNow }
     instance.holdUnfinished(held)
     mine.current = held
   }, [key, text, saved, instance])

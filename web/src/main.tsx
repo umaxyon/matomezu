@@ -117,6 +117,7 @@ const store = createMatomezu({
         paneHost: {
           sending: browserNet.pane.sending,
           watch: browserNet.pane.watch,
+          press: browserNet.pane.press,
           openUsualBrowser: () => client.openUsualBrowser(),
         },
       }

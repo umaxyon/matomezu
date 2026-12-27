@@ -3,6 +3,7 @@ package server
 import (
 	"net/http"
 	"slices"
+	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
@@ -140,14 +141,18 @@ func (o Options) aiPane(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &call) {
 		return
 	}
-	marks := []string{}
+	answer := aiwire.PaneMarks{Marks: []string{}}
 	switch tool := call.Call != ""; {
 	case call.Session == "" || call.Opens < 0 || call.Opens > paneOpensMax:
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	case call.Step == aiwire.PaneToolStart && tool:
 		o.Panes.Replace(call.Session, call.Host)
-		marks = o.Panes.Start(call.Session, call.Call, call.Touches, call.Opens)
+		if wait := o.Panes.Lingers(call.Session); call.Opens > 0 && wait > 0 {
+			answer.Wait = int(wait/time.Second) + 1
+			break
+		}
+		answer.Marks = o.Panes.Start(call.Session, call.Call, call.Touches, call.Opens, call.Steps)
 	case call.Step == aiwire.PaneToolEnd && tool:
 		o.Panes.End(call.Session, call.Call)
 	case call.Step == aiwire.PaneTurnEnd || call.Step == aiwire.PaneInterrupt:
@@ -156,5 +161,5 @@ func (o Options) aiPane(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	writeJSON(w, aiwire.PaneMarks{Marks: marks})
+	writeJSON(w, answer)
 }

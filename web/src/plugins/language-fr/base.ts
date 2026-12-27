@@ -1338,6 +1338,8 @@ export const FR_BASE = {
   "@matomezu/base:Ask the AI like this": "Demandez-le ainsi à l’IA",
   "@matomezu/base:“{words}”": "« {words} »",
   "@matomezu/base:open matomezu beside the chat": "ouvre matomezu à côté de la discussion",
+  "@matomezu/base:The text you have not sent will be lost. Copy it first":
+    "Le texte non envoyé sera perdu. Copiez-le d’abord",
   "@matomezu/base:This is done in your usual browser": "Cette opération se fait dans votre navigateur habituel",
   "@matomezu/base:Open in your usual browser": "Ouvrir dans le navigateur habituel",
   "@matomezu/base:Could not open it. Run “{command}” in a terminal":

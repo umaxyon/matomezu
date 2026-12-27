@@ -1302,6 +1302,8 @@ export const VI_BASE = {
   "@matomezu/base:Ask the AI like this": "Hãy bảo AI như sau",
   "@matomezu/base:“{words}”": "“{words}”",
   "@matomezu/base:open matomezu beside the chat": "mở matomezu bên cạnh cuộc trò chuyện",
+  "@matomezu/base:The text you have not sent will be lost. Copy it first":
+    "Văn bản chưa gửi sẽ bị mất. Hãy sao chép trước",
   "@matomezu/base:This is done in your usual browser": "Thao tác này được thực hiện trong trình duyệt thường dùng",
   "@matomezu/base:Open in your usual browser": "Mở trong trình duyệt thường dùng",
   "@matomezu/base:Could not open it. Run “{command}” in a terminal":

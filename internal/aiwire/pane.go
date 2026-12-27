@@ -22,9 +22,12 @@ type PaneCall struct {
 	Call    string   `json:"call,omitempty"`
 	Touches bool     `json:"touches,omitempty"` // 窓の中身を扱えるツールか（部品が知らないツールも）
 	Opens   int      `json:"opens,omitempty"`   // そのツールが開く matomezu の番地の数
+	Steps   int      `json:"steps,omitempty"`   // そのツールが順に行う操作の数（1 つなら省いてよい）
 }
 
-// PaneMarks は、開く番地に 1 つずつ足す印（PaneCall の Opens の数）
+// PaneMarks は、開く番地に 1 つずつ足す印（PaneCall の Opens の数）。
+// Wait が 0 でなければ、前に止めたツールがまだ動いているかもしれないので、番地を開かせず、Wait 秒待たせる（印は無い）
 type PaneMarks struct {
 	Marks []string `json:"marks"`
+	Wait  int      `json:"wait,omitempty"`
 }

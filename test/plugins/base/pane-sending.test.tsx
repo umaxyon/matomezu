@@ -30,7 +30,12 @@ function show(first?: PaneSending) {
     listeners.add(listener)
     return () => listeners.delete(listener)
   }
-  const paneHost = { sending: () => now ?? "ready", watch, openUsualBrowser: async () => {} }
+  const paneHost = {
+    sending: () => now ?? "ready",
+    watch,
+    press: () => "taken" as const,
+    openUsualBrowser: async () => {},
+  }
   const instance = createMatomezu({ plugins: BUILTIN_UI, lang: "ja", ...(first ? { paneHost } : {}) })
   render(
     <MatomezuProvider instance={instance} layout={LAYOUT} warnings={[]}>

@@ -1389,6 +1389,8 @@ export const DE_BASE = {
   "@matomezu/base:Ask the AI like this": "Bitten Sie die KI zum Beispiel so",
   "@matomezu/base:“{words}”": "„{words}“",
   "@matomezu/base:open matomezu beside the chat": "öffne matomezu neben dem Chat",
+  "@matomezu/base:The text you have not sent will be lost. Copy it first":
+    "Nicht gesendeter Text geht verloren. Kopieren Sie ihn zuerst",
   "@matomezu/base:This is done in your usual browser": "Das geht nur in Ihrem üblichen Browser",
   "@matomezu/base:Open in your usual browser": "Im üblichen Browser öffnen",
   "@matomezu/base:Could not open it. Run “{command}” in a terminal":

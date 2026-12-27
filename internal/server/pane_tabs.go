@@ -13,10 +13,18 @@ import (
 //   - 渡し状: 印で開いた文書に載せる 1 度だけの物。文書は自分で作った鍵を、これと引き換えに登録する（鍵は返事に載せない。AI は返事の中身を読めるため）
 //   - 番号: 会話ごとに、ツールの始まりと終わりで替わる、当てられない値。文書は利用者が押した時の番号を頼みに添える。
 //     AI が押した物は、画面が遅れて送っても番号が古いので通らない
+// 終わりの知らせが来ないままターンが終わった・止められたツールは、残りの操作をあとから行うかもしれないので、終わりが来るか期限が切れるまで、新しい鍵も渡さない。
 // 窓の中身を扱えるツール（JavaScript など）を AI が使うと、その会話の鍵は全部無効になる。鍵も印も常駐のメモリにだけ置き、起動し直すと消える
 
 // paneMarkTTL は、印と渡し状が使える長さ（ツールの終わりの知らせが来ないときのため）
 const paneMarkTTL = time.Minute
+
+const (
+	// paneStepMax は、ツールの 1 つの操作に掛かる長さの上限（待つ操作は 30 秒まで）
+	paneStepMax = time.Minute
+	// paneStepsMax は、数える操作の数の上限
+	paneStepsMax = 1000
+)
 
 // PaneRefusal は、タブの鍵の要る頼みを断る理由（空なら通す）
 type PaneRefusal string
@@ -37,10 +45,18 @@ type paneGrant struct {
 	expires time.Time
 }
 
-// paneSession は 1 つの会話の、AI のプログラムのプロセス id と、動いているツール（呼び出しの id → 窓の中身を扱えるか）と、このターンにツールを使ったかと、今の番号と、番号が替わったら閉じる物
+// paneRun は、動いているツールが窓の中身を扱えるかと、終わりの知らせが来なくても、もう終わっているはずの時刻
+type paneRun struct {
+	touches bool
+	ends    time.Time
+}
+
+// paneSession は 1 つの会話の、AI のプログラムのプロセス id と、動いているツール（呼び出しの id で引く）と、終わりの知らせが来ないままターンが終わったツールと、
+// このターンにツールを使ったかと、今の番号と、番号が替わったら閉じる物
 type paneSession struct {
 	host    string
-	running map[string]bool
+	running map[string]paneRun
+	left    map[string]paneRun
 	used    bool
 	seq     string
 	changed chan struct{}
@@ -64,7 +80,7 @@ func NewPaneTabs() *PaneTabs {
 func (p *PaneTabs) sessionLocked(id string) *paneSession {
 	s := p.sessions[id]
 	if s == nil {
-		s = &paneSession{running: map[string]bool{}, seq: randomHex(), changed: make(chan struct{})}
+		s = &paneSession{running: map[string]paneRun{}, left: map[string]paneRun{}, seq: randomHex(), changed: make(chan struct{})}
 		p.sessions[id] = s
 	}
 	return s
@@ -86,8 +102,8 @@ func (p *PaneTabs) voidLocked(session string) {
 }
 
 // Start は、会話 session の AI が内蔵ブラウザのツール call を動かす前の知らせ。touches は、窓の中身を扱えるツールか（分からないツールも）。
-// 開く matomezu の番地の数 opens だけ印を返す
-func (p *PaneTabs) Start(session, call string, touches bool, opens int) []string {
+// steps は、順に行う操作の数。開く matomezu の番地の数 opens だけ印を返す
+func (p *PaneTabs) Start(session, call string, touches bool, opens, steps int) []string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	now := p.now()
@@ -95,7 +111,8 @@ func (p *PaneTabs) Start(session, call string, touches bool, opens int) []string
 	maps.DeleteFunc(p.marks, past)
 	maps.DeleteFunc(p.grants, past)
 	s := p.sessionLocked(session)
-	s.running[call], s.used = touches, true
+	s.running[call] = paneRun{touches, now.Add(time.Duration(min(max(steps, 1), paneStepsMax)) * paneStepMax)}
+	s.used = true
 	s.stepLocked()
 	if touches {
 		p.voidLocked(session)
@@ -116,7 +133,27 @@ func (p *PaneTabs) End(session, call string) {
 	maps.DeleteFunc(p.marks, func(_ string, g paneGrant) bool { return g.session == session && g.call == call })
 	s := p.sessionLocked(session)
 	delete(s.running, call)
+	delete(s.left, call)
 	s.stepLocked()
+}
+
+// lingersLocked は、終わりの知らせが来ないままターンが終わったツールが、もう終わっているはずになるまでの長さ（無ければ 0）
+func (s *paneSession) lingersLocked(now time.Time) time.Duration {
+	longest := time.Duration(0)
+	for _, r := range s.left {
+		longest = max(longest, r.ends.Sub(now))
+	}
+	return longest
+}
+
+// Lingers は、会話 session の、終わりの知らせが来ないままターンが終わったツールを待つ長さ（無ければ 0）
+func (p *PaneTabs) Lingers(session string) time.Duration {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if s := p.sessions[session]; s != nil {
+		return s.lingersLocked(p.now())
+	}
+	return 0
 }
 
 // Stop は、会話 session のターンが終わったか、利用者が止めた（interrupted）知らせ。終わりの知らせが来ていないツールがあるか、
@@ -134,11 +171,12 @@ func (p *PaneTabs) Stop(session string, interrupted bool) {
 		return
 	}
 	p.voidLocked(session)
+	maps.Copy(s.left, s.running)
 	clear(s.running)
 	s.stepLocked()
 }
 
-// Replace は、会話 session が、同じプロセス host の前の会話に置き換わっていれば、前の会話の物を全部消す
+// Replace は、会話 session が、同じプロセス host の前の会話に置き換わっていれば、前の会話の物を全部消し、終わっていないツールだけを引き継ぐ
 // （会話をクリアしても、同じブラウザを、会話の id の替わった AI が動かせるため）
 func (p *PaneTabs) Replace(session, host string) {
 	if host == "" {
@@ -146,18 +184,21 @@ func (p *PaneTabs) Replace(session, host string) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	now := p.sessionLocked(session)
 	for id, s := range p.sessions {
 		if id != session && s.host == host {
 			p.voidLocked(id)
 			s.stepLocked()
+			maps.Copy(now.left, s.left)
+			maps.Copy(now.left, s.running)
 			delete(p.sessions, id)
 		}
 	}
-	p.sessionLocked(session).host = host
+	now.host = host
 }
 
 // Enter は、印 mark で文書を開いた頼みに、渡し状を返す。印は 1 度で消える。
-// 窓の中身を扱えるツールが動いている間に開いた文書には渡さない（開かせたのがそのツールかもしれない）
+// 窓の中身を扱えるツールが動いている間に開いた文書と、止めたツールが残っているかもしれない間には渡さない（開かせたのがそのツールかもしれない）
 func (p *PaneTabs) Enter(mark string) (grant string, ok bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -174,7 +215,8 @@ func (p *PaneTabs) Enter(mark string) (grant string, ok bool) {
 
 func (p *PaneTabs) touchedLocked(session string) bool {
 	s := p.sessions[session]
-	return s == nil || slices.Contains(slices.Collect(maps.Values(s.running)), true)
+	return s == nil || s.lingersLocked(p.now()) > 0 ||
+		slices.ContainsFunc(slices.Collect(maps.Values(s.running)), func(r paneRun) bool { return r.touches })
 }
 
 // Accept は、渡し状と引き換えに、文書が作った鍵 secret を受ける。渡し状は 1 度で消える

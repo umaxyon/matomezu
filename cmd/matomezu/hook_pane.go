@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -24,29 +25,42 @@ func (claudePaneCmd) Run() error {
 		return nil
 	}
 	hook.Host = hookHost(claudeprogram.HooksSendHost)
-	screen := ""
-	if h, err := openHome(); err == nil {
-		if s, err := running(h); err == nil && s != nil {
-			screen = s.URL
-		}
+	h, err := openHome()
+	if err != nil {
+		return err
 	}
-	claudePaneStart(os.Stdout, hook, screen, runningAPI(aiwire.PanePath))
+	s, err := standingServer(h)
+	if err != nil || s == nil {
+		return err
+	}
+	claudePaneStart(os.Stdout, hook, s.URL, func(body []byte) ([]byte, error) {
+		out, _, _, err := send(s, http.MethodPost, aiwire.PanePath, body, nil)
+		return out, err
+	})
 	return nil
 }
 
 // claudePaneStart は、内蔵ブラウザのツールを使う前に常駐 api に知らせ、開く matomezu の番地（画面の URL は screen）に印を足す。
-// 常駐が立っていないか、この口を知らない古い物なら、そのまま使わせる（守る画面が無い）。立っているのに知らせが受け取られなければ、使わせない
+// 常駐につながらないか、この口を知らない古い物なら、そのまま使わせる（守る画面が無い）。立っているのに知らせが受け取られなければ、使わせない
 // （使わせると、AI が押した物を、常駐が利用者の物と見る）
 func claudePaneStart(out io.Writer, hook hookInput, screen string, api hookAPI) {
-	if api == nil || !claudeprogram.PaneTool(hook.ToolName) || hook.SessionID == "" || hook.ToolUseID == "" {
+	if !claudeprogram.PaneTool(hook.ToolName) {
+		return
+	}
+	if hook.SessionID == "" || hook.ToolUseID == "" {
+		claudeprogram.DenyTool(out, "matomezu cannot tell which conversation uses this browser, so it cannot tell your clicks from the user's")
 		return
 	}
 	use := claudeprogram.ReadPaneUse(hook.ToolName, hook.ToolInput, screen)
-	b, _ := json.Marshal(aiwire.PaneCall{Step: aiwire.PaneToolStart, Session: hook.SessionID, Host: hook.Host, Call: hook.ToolUseID, Touches: use.Touches, Opens: use.Opens})
+	b, _ := json.Marshal(aiwire.PaneCall{Step: aiwire.PaneToolStart, Session: hook.SessionID, Host: hook.Host, Call: hook.ToolUseID, Touches: use.Touches, Opens: use.Opens, Steps: use.Steps})
 	answer, err := api(b)
 	var marks aiwire.PaneMarks
 	if err == nil {
 		err = json.Unmarshal(answer, &marks)
+	}
+	if err == nil && marks.Wait > 0 {
+		claudeprogram.DenyTool(out, fmt.Sprintf("a browser tool that was stopped may still be running, so matomezu cannot be opened here yet: try again in %d seconds", marks.Wait))
+		return
 	}
 	if err == nil && len(marks.Marks) != use.Opens {
 		err = errors.New("the marks do not match the addresses")

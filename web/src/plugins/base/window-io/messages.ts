@@ -10,6 +10,10 @@ export const WINDOW_IO_MESSAGES = defineMessages({
     en: "Ask the AI to “{words}” to send again",
     ja: "AI に「{words}」と頼むと、また送れます",
   },
+  "The text you have not sent will be lost. Copy it first": {
+    en: "The text you have not sent will be lost. Copy it first",
+    ja: "まだ送っていない文は消えます。先にコピーしてください",
+  },
   "This is done in your usual browser": {
     en: "This is done in your usual browser",
     ja: "この操作は、ふだんのブラウザで行います",

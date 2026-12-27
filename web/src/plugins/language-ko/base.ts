@@ -1356,6 +1356,8 @@ export const KO_BASE = {
   "@matomezu/base:Ask the AI like this": "AI에게 다음과 같이 부탁하세요",
   "@matomezu/base:“{words}”": "“{words}”",
   "@matomezu/base:open matomezu beside the chat": "matomezu를 옆에서 열어 줘",
+  "@matomezu/base:The text you have not sent will be lost. Copy it first":
+    "아직 보내지 않은 글은 사라집니다. 먼저 복사하세요",
   "@matomezu/base:This is done in your usual browser": "이 작업은 평소 쓰는 브라우저에서 합니다",
   "@matomezu/base:Open in your usual browser": "평소 쓰는 브라우저에서 열기",
   "@matomezu/base:Could not open it. Run “{command}” in a terminal":

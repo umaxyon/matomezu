@@ -9,6 +9,7 @@ import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { kit } from "../../web/src/plugins/base/kit"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../web/src/plugins/ui"
 import { createMatomezu } from "../../web/src/store/create"
+import type { PanePress, PaneSending } from "../../web/src/store/options"
 import type { Owner } from "../../web/src/ui/at-hooks"
 import { MatomezuProvider } from "../../web/src/ui/store-context"
 import { useHoldUnfinished, useUnfinishedText } from "../../web/src/ui/unfinished-hooks"
@@ -109,4 +110,88 @@ test("同じテキストForm を 2 か所に描いて片方を閉じても、も
   expect(texts(store)).toEqual(["二"])
   other.unmount()
   expect(texts(store)).toEqual([])
+})
+
+// 内蔵ブラウザの窓
+function pane(unfinished?: readonly Unfinished[]) {
+  let sending: PaneSending = "ready"
+  let press: PanePress = "taken"
+  const listeners = new Set<() => void>()
+  const store = createMatomezu({
+    controlCenter: BUILTIN_CONTROL_CENTER,
+    lang: "ja",
+    plugins: BUILTIN_UI,
+    ...(unfinished ? { unfinished } : {}),
+    paneHost: {
+      sending: () => sending,
+      press: () => press,
+      watch: l => {
+        listeners.add(l)
+        return () => listeners.delete(l)
+      },
+      openUsualBrowser: async () => {},
+    },
+  })
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+      {children}
+    </MatomezuProvider>
+  )
+  const turn = (next: PaneSending) =>
+    act(() => {
+      sending = next
+      for (const l of listeners) l()
+    })
+  return {
+    store,
+    wrapper,
+    turn,
+    pressIs: (next: PanePress) => {
+      press = next
+    },
+  }
+}
+
+for (const reactStrictMode of [false, true])
+  test(`AI がツールを動かしている間に変わった値は運ばず、終わったら前の値に戻す${reactStrictMode ? "（StrictMode）" : ""}`, () => {
+    const { store, wrapper, turn } = pane()
+    const hook = renderHook(() => useUnfinishedText(kit, AT, ""), { wrapper, reactStrictMode })
+    act(() => hook.result.current[1]("利用者"))
+    turn("busy")
+    act(() => hook.result.current[1]("利用者と AI"))
+    expect(texts(store)).toEqual(["利用者"])
+    turn("ready")
+    expect(hook.result.current[0]).toBe("利用者")
+    expect(texts(store)).toEqual(["利用者"])
+    act(() => hook.result.current[1]("利用者の続き"))
+    expect(texts(store)).toEqual(["利用者の続き"])
+
+    // 運んだ書きかけは、ツールが動いている間に描いても戻る
+    const next = pane(store.unfinishedToCarry())
+    next.turn("busy")
+    const again = renderHook(() => useUnfinishedText(kit, AT, ""), { wrapper: next.wrapper, reactStrictMode })
+    expect(again.result.current[0]).toBe("利用者の続き")
+    act(() => again.result.current[1]("AI"))
+    next.turn("ready")
+    expect(again.result.current[0]).toBe("利用者の続き")
+  })
+
+test("押したあとに AI がツールを動かしていれば、アクションを行わずに断り、利用者が押した物だけトーストで知らせる", () => {
+  const { store, pressIs } = pane()
+  const act = () =>
+    store.actions.perform("@matomezu/base:settings-change" as never, {} as never, {} as never) as {
+      ok: boolean
+      detail?: string
+    }
+  const refused = { ok: false, detail: "the user has not pressed since the AI used it" }
+  const toasts = () => store.state.getState().toasts.length
+  pressIs("none")
+  expect(act()).toMatchObject(refused)
+  expect(toasts()).toBe(0)
+  pressIs("stale")
+  expect(act()).toMatchObject(refused)
+  expect(act()).toMatchObject(refused)
+  expect(toasts()).toBe(1)
+  pressIs("taken")
+  expect(act()).not.toMatchObject(refused)
 })

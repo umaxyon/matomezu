@@ -31,6 +31,7 @@ var paneOutside = append([]string{
 type PaneUse struct {
 	Touches bool // 窓の中身を扱えるツールか（分からないツールも）
 	Opens   int  // 開く matomezu の番地の数
+	Steps   int  // 順に行う操作の数
 	mark    func(marks []string) json.RawMessage
 }
 
@@ -44,11 +45,11 @@ func PaneTool(full string) bool { return strings.HasPrefix(full, PanePrefix) }
 func ReadPaneUse(full string, input json.RawMessage, screen string) PaneUse {
 	name := strings.TrimPrefix(full, PanePrefix)
 	if name != paneBatch {
-		opened := ""
+		opened, runs := "", false
 		if slices.Contains(paneOpeners, name) {
-			opened = screenAddress(input, screen)
+			opened, runs = screenAddress(input, screen), !opensPage(input)
 		}
-		u := PaneUse{Touches: !slices.Contains(paneOutside, name), mark: func([]string) json.RawMessage { return input }}
+		u := PaneUse{Touches: runs || !slices.Contains(paneOutside, name), Steps: 1, mark: func([]string) json.RawMessage { return input }}
 		if opened != "" {
 			u.Opens = 1
 			u.mark = func(marks []string) json.RawMessage {
@@ -61,9 +62,9 @@ func ReadPaneUse(full string, input json.RawMessage, screen string) PaneUse {
 		Actions []json.RawMessage `json:"actions"`
 	}
 	if json.Unmarshal(input, &in) != nil {
-		return PaneUse{Touches: true, mark: func([]string) json.RawMessage { return input }}
+		return PaneUse{Touches: true, Steps: 1, mark: func([]string) json.RawMessage { return input }}
 	}
-	all := PaneUse{}
+	all := PaneUse{Steps: len(in.Actions)}
 	uses := make([]PaneUse, len(in.Actions))
 	for i, raw := range in.Actions {
 		var a struct {
@@ -91,7 +92,33 @@ func ReadPaneUse(full string, input json.RawMessage, screen string) PaneUse {
 	return all
 }
 
-// screenAddress は、入力 input の url が常駐の画面 screen を開く物なら、印の所を MARK とした番地（ほかの番地なら空）。
+// opensPage は、入力 input の url が、ページを開くだけの物か（javascript: のように、開いている文書の中で動くかもしれない物は false）
+func opensPage(input json.RawMessage) bool {
+	var in struct {
+		URL string `json:"url"`
+	}
+	if json.Unmarshal(input, &in) != nil {
+		return false
+	}
+	// ブラウザは、番地の頭の空白と、途中の改行とタブを読み飛ばす
+	at := strings.ToLower(strings.Map(func(c rune) rune {
+		if c <= ' ' {
+			return -1
+		}
+		return c
+	}, in.URL))
+	scheme, rest, found := strings.Cut(at, ":")
+	if !found || strings.ContainsAny(scheme, "/?#.") || strings.HasPrefix(scheme, "[") || at == "about:blank" {
+		return true
+	}
+	// 「localhost:5300」のように、スキームでなくホストとポート
+	if port, _, _ := strings.Cut(rest, "/"); scheme != "javascript" && port != "" && strings.Trim(port, "0123456789") == "" {
+		return true
+	}
+	return (scheme == "http" || scheme == "https") && strings.HasPrefix(rest, "//")
+}
+
+// screenAddress は、入力 input の url が常駐の画面 screen を開く物なら、印の所を MARK とした番地（画面の場所はそのまま。ほかの番地なら空）。
 // 同じマシンを指すどの名前（localhost・127.0.0.1・[::1]）で書いても、頭の http:// が無くても、画面と見る
 func screenAddress(input json.RawMessage, screen string) string {
 	var in struct {
@@ -110,7 +137,13 @@ func screenAddress(input json.RawMessage, screen string) string {
 		!slices.Contains([]string{"", "/", "/index.html", "/pane"}, u.Path) {
 		return ""
 	}
-	return (&url.URL{Scheme: "http", Host: u.Host, Path: "/pane", RawQuery: "mark=MARK", Fragment: u.Fragment}).String()
+	place := u.Query()
+	place.Del("mark")
+	query := "mark=MARK"
+	if len(place) > 0 {
+		query += "&" + place.Encode()
+	}
+	return (&url.URL{Scheme: "http", Host: u.Host, Path: "/pane", RawQuery: query, Fragment: u.Fragment}).String()
 }
 
 // withField は、JSON のオブジェクト obj の項目 name を v にした物

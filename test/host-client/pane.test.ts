@@ -11,6 +11,7 @@ function fakeWindow(over: { grant?: string; kept?: string; registers?: boolean }
   const log: string[] = []
   let press = () => {}
   let type = () => {}
+  let key = () => {}
   let focus: unknown = "body"
   const win: PaneWindow = {
     grant: () => over.grant,
@@ -25,6 +26,9 @@ function fakeWindow(over: { grant?: string; kept?: string; registers?: boolean }
     onPress: l => {
       press = l
     },
+    onKey: l => {
+      key = l
+    },
     onInput: l => {
       type = l
     },
@@ -36,6 +40,7 @@ function fakeWindow(over: { grant?: string; kept?: string; registers?: boolean }
     log,
     press: () => press(),
     type: () => type(),
+    key: () => key(),
     focusOn: (at: string) => {
       focus = at
     },
@@ -77,6 +82,29 @@ test("番号は、AI がツールを動かしていない間に押した時だ�
   tab.told({ live: false })
   w.press()
   expect(tab.input()).toBe("unsendable")
+})
+
+test("押した事は、AI がツールを動かすまで通る。キーだけの操作は番号を取らないが、通らないと分かる", async () => {
+  const w = fakeWindow({ kept: "k" })
+  const tab = await entered(w)
+  tab.told({ live: true, input: "1" })
+  expect(tab.press()).toBe("none")
+  w.key()
+  expect(tab.press()).toBe("stale")
+  w.press()
+  expect(tab.press()).toBe("taken")
+  w.key()
+  expect(tab.press()).toBe("taken")
+  tab.told({ live: true, input: "2", running: true })
+  expect(tab.press()).toBe("stale")
+  w.type()
+  // ツールの終わりに窓が自分で焦点を外す間は、誰も押していないと見る
+  w.win.blur = () => {
+    w.log.push(tab.press())
+  }
+  tab.told({ live: true, input: "3" })
+  expect(w.log).toEqual(["none"])
+  expect(tab.press()).toBe("stale")
 })
 
 test("AI が焦点を移したか打ち込んだときだけ、ツールの終わりに焦点を外す", async () => {

@@ -2,6 +2,8 @@
 // 常駐は、AI がツールを動かすたびに番号を替える。窓は、利用者がポインターで押した時の番号を頼みに添え、常駐は今の番号と同じ頼みだけを通す。
 // キーだけでは番号を取り直さない（AI が焦点を置いたボタンを、利用者が知らずに Enter で押しても通らない）
 
+import type { PanePress } from "../store/options"
+
 // 鍵と番号のヘッダと、渡し状の meta の name（internal/server/pane.go と同じ）
 const KEY_HEADER = "Matomezu-Pane-Key"
 export const PANE_INPUT_HEADER = "Matomezu-Pane-Input"
@@ -20,6 +22,7 @@ interface PaneState {
 export interface PaneTab {
   sending(): "ready" | "busy" | "lost" // 今、利用者が押せば送れるか（busy は AI がツールを動かしている間か、様子をまだ知らない間。lost は鍵が無効になった）
   headers(): Record<string, string> // 頼みに添えるヘッダ
+  press(): PanePress // 利用者が最後に押した時の番号が、今も通るか
   input(): string // 利用者が最後に押した時の番号（まだ押していなければ ""。送れない時に押したなら PRESSED_UNSENDABLE）
   told(state: PaneState): void // 常駐が様子を知らせた
   state(): PaneState | undefined // 最後に知らされた様子（まだなら無し）
@@ -35,6 +38,7 @@ export interface PaneWindow {
   newKey(): string
   register(grant: string, headers: Record<string, string>): Promise<boolean> // 渡し状と引き換えに、鍵を常駐に登録する
   onPress(listener: () => void): void // 利用者か AI がポインターで押したら、画面の部品より先に呼ぶ
+  onKey(listener: () => void): void // ポインターを使わずに（キーや読み上げソフトで）操作したら呼ぶ
   onInput(listener: () => void): void // 何かが打ち込まれたら呼ぶ
   focused(): unknown // 今、焦点の在る部品
   blur(): void
@@ -61,15 +65,23 @@ function paneTab(win: PaneWindow, key: string): PaneTab {
   let pressed = ""
   let focusBefore: unknown // AI のツールが始まった時に、焦点の在った部品
   let typed = false // ツールが動いている間に、何かが打ち込まれたか
+  let blurring = false // ツールの終わりに、窓が自分で焦点を外している
   const listeners = new Set<() => void>()
   win.onPress(() => {
     pressed = (now?.live && !now.running && now.input) || PRESSED_UNSENDABLE
+  })
+  win.onKey(() => {
+    pressed ||= PRESSED_UNSENDABLE
   })
   win.onInput(() => {
     typed = true
   })
   return {
     headers: () => ({ [KEY_HEADER]: key, [PANE_INPUT_HEADER]: pressed }),
+    press: () => {
+      if (blurring || pressed === "") return "none"
+      return now?.live && !now.running && pressed === now.input ? "taken" : "stale"
+    },
     input: () => pressed,
     told: state => {
       if (state.running && !now?.running) {
@@ -77,7 +89,11 @@ function paneTab(win: PaneWindow, key: string): PaneTab {
         typed = false
       }
       // AI が焦点を移したか打ち込んだなら、焦点を外す（打ちかけを、利用者が次に押した時の物として送らない）
-      if (now?.running && !state.running && (typed || win.focused() !== focusBefore)) win.blur()
+      if (now?.running && !state.running && (typed || win.focused() !== focusBefore)) {
+        blurring = true
+        win.blur()
+        blurring = false
+      }
       now = state
       for (const told of listeners) told()
     },
@@ -112,7 +128,12 @@ const browserPaneWindow: PaneWindow = {
     })
     return res.ok && ((await res.json()) as { ok?: unknown }).ok === true
   },
-  onPress: listener => window.addEventListener("pointerdown", listener, { capture: true }),
+  // 文書の中のプログラムが作った知らせは、押した物と見ない
+  onPress: listener => window.addEventListener("pointerdown", e => e.isTrusted && listener(), { capture: true }),
+  onKey: listener => {
+    for (const name of ["keydown", "click"])
+      window.addEventListener(name, e => e.isTrusted && listener(), { capture: true })
+  },
   onInput: listener => window.addEventListener("input", listener, { capture: true }),
   focused: () => document.activeElement,
   blur: () => (document.activeElement as HTMLElement | null)?.blur?.(),

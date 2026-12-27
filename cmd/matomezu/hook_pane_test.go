@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/home"
 	"github.com/umaxyon/matomezu/internal/mcp"
 )
 
@@ -42,6 +43,13 @@ func TestThePaneHookMarksTheAddressesOfMatomezu(t *testing.T) {
 		{"navigate", `{"url":"http://127.0.0.1:5300/","tabId":"t"}`, false, `{"tabId":"t","url":"http://127.0.0.1:5300/pane?mark=a"}`},
 		{"preview_start", `{"url":"localhost:5300"}`, false, `{"url":"http://localhost:5300/pane?mark=a"}`},
 		{"navigate", `{"url":"http://127.0.0.1:5300/pane?mark=old"}`, false, `{"url":"http://127.0.0.1:5300/pane?mark=a"}`},
+		{"navigate", `{"url":"http://127.0.0.1:5300/pane?mark=old&sc=x"}`, false, `{"url":"http://127.0.0.1:5300/pane?mark=a\u0026sc=x"}`},
+		{"navigate", `{"url":"javascript:alert(1)"}`, true, ""},
+		{"navigate", `{"url":" java\nscript:1/2"}`, true, ""},
+		{"navigate", `{"url":"data:text/html,x"}`, true, ""},
+		{"navigate", `{"url":"about:blank"}`, false, ""},
+		{"navigate", `{"url":"example.com/a:b"}`, false, ""},
+		{"preview_start", `{"name":"web"}`, false, ""},
 		{"navigate", `{"url":"http://127.0.0.1:5301/"}`, false, ""},
 		{"navigate", `{"url":"https://example.com:5300/"}`, false, ""},
 		{"navigate", `{"url":"http://127.0.0.1:5300/api/data"}`, false, ""},
@@ -105,5 +113,43 @@ func TestThePaneHookTellsTheEnds(t *testing.T) {
 		if ok != (c.want != "") || ok && call.Step != c.want {
 			t.Errorf("%s %s tells %+v %v", c.event, c.tool, call, ok)
 		}
+	}
+}
+
+// 止めたツールが残っているかもしれない間は、開かせない。どの会話か分からない使用も、使わせない
+func TestThePaneHookDeniesWhatItCannotGuard(t *testing.T) {
+	var out bytes.Buffer
+	in := hookInput{SessionID: "s", ToolUseID: "c", ToolName: "mcp__Claude_Browser__navigate", ToolInput: json.RawMessage(`{"url":"http://127.0.0.1:5300/"}`)}
+	claudePaneStart(&out, in, paneScreen, func([]byte) ([]byte, error) { return []byte(`{"marks":[],"wait":40}`), nil })
+	if got := out.String(); !strings.Contains(got, `"deny"`) || !strings.Contains(got, "40 seconds") {
+		t.Errorf("a tool that may linger answers %s", got)
+	}
+	for _, lacks := range []func(*hookInput){func(h *hookInput) { h.SessionID = "" }, func(h *hookInput) { h.ToolUseID = "" }} {
+		out.Reset()
+		h := in
+		lacks(&h)
+		claudePaneStart(&out, h, paneScreen, func([]byte) ([]byte, error) { t.Error("told without an id"); return nil, nil })
+		if !strings.Contains(out.String(), `"deny"`) {
+			t.Errorf("a use without an id answers %q", out.String())
+		}
+	}
+}
+
+// 錠があるのに答えない常駐を、立っていないとは見ない
+func TestThePaneHookSeesAServerThatDoesNotAnswer(t *testing.T) {
+	h := &home.Home{Dir: t.TempDir()}
+	if s, err := standingServer(h); s != nil || err != nil {
+		t.Fatalf("no server is %v %v", s, err)
+	}
+	lock, err := h.Lock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = lock.Unlock() }()
+	if err := h.WriteServer(home.Server{URL: "http://127.0.0.1:1/"}); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := standingServer(h); s == nil || err != nil {
+		t.Errorf("a server that does not answer is %v %v", s, err)
 	}
 }

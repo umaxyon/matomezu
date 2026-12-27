@@ -1282,6 +1282,7 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Ask the AI like this": "請這樣對 AI 說",
   "@matomezu/base:“{words}”": "「{words}」",
   "@matomezu/base:open matomezu beside the chat": "在旁邊開啟 matomezu",
+  "@matomezu/base:The text you have not sent will be lost. Copy it first": "尚未傳送的文字將會遺失。請先複製",
   "@matomezu/base:This is done in your usual browser": "此操作請在平常使用的瀏覽器中進行",
   "@matomezu/base:Open in your usual browser": "在平常使用的瀏覽器中開啟",
   "@matomezu/base:Could not open it. Run “{command}” in a terminal": "無法開啟。請在終端機中執行 {command}",
