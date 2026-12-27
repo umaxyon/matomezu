@@ -80,6 +80,8 @@ const memos = useRecords(MEMO.id, {
 
 Read the screen arguments with `useScreen`. The `useRecords` query returns up to 50 memos, newest first. A button in each row calls `perform(MEMO_DONE.id, {}, { record: m.id })`. The completed memo drops out of the list.
 
+Disable a button that sends an answer or mail while `useCanSend()` is false. In a window opened in the browser inside an AI's conversation (a pane browser), it is false while the AI operates that browser, and once that window can no longer send.
+
 ```tsx
 const view = defineWidget({
   id: kit.name("memo-screen-view"),
