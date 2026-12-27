@@ -57,10 +57,10 @@ export {
 } from "./consult"
 export {
   ANSWERING_BINDER,
+  ASKS_DELIVERY_REVIEW_CHECK,
   CONSULT_MARK,
   QUESTION_BY_AI,
   SHEET_OPENED_BY_ASKER,
-  WRITES_DELIVERY_CHECK,
 } from "./permission"
 export { INBOX_QUESTION, QUESTION_MAIL } from "./question-mail"
 export {

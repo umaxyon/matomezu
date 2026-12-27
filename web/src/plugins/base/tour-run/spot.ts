@@ -72,11 +72,11 @@ export function tourSpotsRefused(spots: readonly TourSpot[]): string | typeof SP
   return SPOTS_FIT
 }
 
-// AI に見せるスポットの形の説明（スポットを受けるアクションの aiDescription に足す）
+// AI に見せるスポットの形の説明（スポットを受けるアクションの aiDescription に足す。view に書ける中の画面の id は言わないので、tourViewsAIDescription と対で使う）
 export const TOUR_SPOTS_AI_DESCRIPTION = `A tour spot is {"text"} with one of: {"book", "page"?, "ids"?} (a place in a book: a page, and the things on it to frame; ids need page; without ids, the whole page shown is framed), {"landmark"} (a part of the screen, a value of the enum ${LANDMARK.id}), or nothing more (the text alone in the middle, larger). A landmark spot or a text spot may say "view" (the id of a screen definition, such as @matomezu/base:library-screen, or of a view a screen says it draws inside): before it shows, the window shows that screen (the screen that draws it inside, such as the control center, when one does), and goes back when the tour ends going back. Text is Markdown, ${MAX_SPOT_TEXT} characters at most, ${MAX_SPOTS} spots at most. A spot whose place is not on the screen when shown shows its text alone in the middle. Places in books show in a screen of their own, one stage by default; when a spot says "side" ("left" or "right"), the tour shows two stages side by side: a spot without side shows on the right, and the left starts with what the user had open where the tour started (or in the book screen the user saw last). To keep that on the left and show every spot on the right, say "side": "right" on one spot.`
 
-// AI に見せる、スポットの view に書ける、スクリーンの定義の無い画面の id の説明（スクリーンが定義の viewsInside に名乗った物。スポットを受ける引数の説明に足す）
-export function tourViewsForAI(catalog: Pick<CoreCatalog, "screens">): string {
+// AI に見せる、スポットの view に書ける、スクリーンの定義の無い画面の id の説明（スクリーンが定義の viewsInside に名乗った物。アクションの describeArgs で、スポットを受ける引数の説明に足す。TOUR_SPOTS_AI_DESCRIPTION と対で使う）
+export function tourViewsAIDescription(catalog: Pick<CoreCatalog, "screens">): string {
   const views = [...catalog.screens.values()].flatMap(s =>
     Object.keys(s.viewsInside ?? {})
       .filter(view => !catalog.screens.has(view))

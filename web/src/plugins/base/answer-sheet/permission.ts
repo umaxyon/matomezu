@@ -22,14 +22,14 @@ import { ANSWER_SHEET, consultStage, NO_CONSULT } from "./sheet"
 
 declare module "../../../core/catalog" {
   interface ActionExtras {
-    writesDelivery?: true // 納品の確認（delivery）を付けたアンサーシートを開けるアクション（ビルトインプラグインだけが書ける）
+    asksDeliveryReview?: true // 納品の確認（delivery）を付けたアンサーシートを開けるアクション（ビルトインプラグインだけが書ける）
   }
 }
 
-// writesDelivery は、ビルトインプラグインのアクションだけが書く
-export const WRITES_DELIVERY_CHECK: CatalogCheckDef = catalog =>
+// asksDeliveryReview は、ビルトインプラグインのアクションだけが書く
+export const ASKS_DELIVERY_REVIEW_CHECK: CatalogCheckDef = catalog =>
   [...catalog.actions.values()]
-    .filter(a => a.writesDelivery && !isBuiltinId(a.id))
+    .filter(a => a.asksDeliveryReview && !isBuiltinId(a.id))
     .map(a => problem("E470", { id: a.id }))
 
 // バインダ binder のページの id の並び
@@ -206,7 +206,7 @@ function keepsOpenedSheet(c: PermissionCheck, input: PermissionInput): boolean {
   if (c.subject === ANSWER_SHEET.id) {
     if (c.before !== NO_RECORD || c.after === REMOVED || !isAI(c.actor)) return false
     const sheet = ANSWER_SHEET.record.safeParse(c.after).data
-    if (!sheet || (sheet.delivery && !c.action.writesDelivery)) return false
+    if (!sheet || (sheet.delivery && !c.action.asksDeliveryReview)) return false
     const answering = input.readAfter.find(ANSWER_SHEET.id, [
       { key: "binder", eq: sheet.binder },
       { key: "state", eq: "answering" },

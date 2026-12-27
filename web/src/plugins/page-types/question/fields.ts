@@ -22,7 +22,7 @@ import {
   TourSpotsSchema,
   textUpTo,
   tourSpotsRefused,
-  tourViewsForAI,
+  tourViewsAIDescription,
 } from "../../base"
 
 export const MAX_QUESTION_LENGTH = 300
@@ -199,7 +199,7 @@ export const pageFieldsInput: { add: PageFieldsWay; update: PageFieldsWay } = {
         snippets: NEW_SNIPPETS.optional(),
         callouts: NEW_CALLOUTS.optional(),
         detail: DETAIL_INPUT.optional(),
-        tour: TOUR_INPUT.describe(`${TOUR_DESCRIPTION} ${tourViewsForAI(catalog)}`).optional(),
+        tour: TOUR_INPUT.describe(`${TOUR_DESCRIPTION} ${tourViewsAIDescription(catalog)}`).optional(),
       }),
     write: (page, input, makeId) => write(page, input, makeId),
   }),
@@ -207,7 +207,7 @@ export const pageFieldsInput: { add: PageFieldsWay; update: PageFieldsWay } = {
     args: catalog =>
       z.strictObject({
         tour: TOUR_INPUT.nullable()
-          .describe(`${TOUR_DESCRIPTION} ${tourViewsForAI(catalog)} Replaces the tour; null removes it`)
+          .describe(`${TOUR_DESCRIPTION} ${tourViewsAIDescription(catalog)} Replaces the tour; null removes it`)
           .optional(),
         question: QUESTION_TEXT_INPUT.optional(),
         choices: NEW_CHOICES.nullable()

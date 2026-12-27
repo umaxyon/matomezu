@@ -11,7 +11,7 @@ import {
   TOUR_SPOTS_AI_DESCRIPTION,
   TourEndArgsSchema,
   tourSpotsRefused,
-  tourViewsForAI,
+  tourViewsAIDescription,
   workroomNameIn,
 } from "../base"
 import { kit } from "./kit"
@@ -24,7 +24,8 @@ function tourOn(now: Mail | "none"): { mail: Mail; props: TourMailProps } | { de
   return props ? { mail: now, props } : { declined: `the mail ${idInText(now.id)} is not a tour mail` }
 }
 
-const OFFER_ARGS = z.strictObject({ title: TourMailSchema.shape.title, spots: TourMailSchema.shape.spots })
+const { title, spots } = TourMailSchema.shape
+const OFFER_ARGS = z.strictObject({ title, spots })
 
 export const TOUR_OFFER = kit.defineAction({
   id: "tour-offer",
@@ -36,7 +37,7 @@ export const TOUR_OFFER = kit.defineAction({
   target: MAIL.id,
   reads: (_, actor) => readsMailSender(actor),
   args: OFFER_ARGS,
-  describeArgs: catalog => OFFER_ARGS.describe(tourViewsForAI(catalog)),
+  describeArgs: catalog => z.strictObject({ title, spots: spots.describe(tourViewsAIDescription(catalog)) }),
   run: (now, args, ctx) => {
     if (now !== NO_RECORD) return { declined: "this sends a new tour mail: leave on out" }
     if (!isAI(ctx.actor) || workroomOfActor(ctx.actor) === NO_WORKROOM)

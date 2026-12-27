@@ -30,7 +30,7 @@ import {
   scrapAreaRange,
   scrapSize,
   tourSpotsRefused,
-  tourViewsForAI,
+  tourViewsAIDescription,
   WORKER_BOOK_OWNER,
   withWorkerBook,
   withWorkroomBook,
@@ -69,16 +69,17 @@ const SCRAP = z
     "A figure for the question: a live view of a part of another page (nothing is copied, so change that page to change the figure)",
   )
 
-const QUESTION_ARGS = z.strictObject({
-  title: QUESTION_TITLE_INPUT.describe("A short heading of the question"),
-  question: QUESTION_TEXT_INPUT,
-  choices: NEW_CHOICES.optional(),
-  snippets: NEW_SNIPPETS.optional(),
-  callouts: NEW_CALLOUTS.optional(),
-  detail: DETAIL_INPUT.optional(),
-  scrap: SCRAP.optional(),
-  tour: TOUR.describe(TOUR_DESCRIPTION).optional(),
-})
+const questionArgs = (tour: string) =>
+  z.strictObject({
+    title: QUESTION_TITLE_INPUT.describe("A short heading of the question"),
+    question: QUESTION_TEXT_INPUT,
+    choices: NEW_CHOICES.optional(),
+    snippets: NEW_SNIPPETS.optional(),
+    callouts: NEW_CALLOUTS.optional(),
+    detail: DETAIL_INPUT.optional(),
+    scrap: SCRAP.optional(),
+    tour: TOUR.describe(tour).optional(),
+  })
 
 // 納品の確認で、問いの文につなげて利用者にそのまま見せる文。id だけの値は、利用者には何の事か読めないので断る（文の中に id が混じるのはよい）
 const ID = /^(?:[0-9a-f]{8}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{64})$/
@@ -97,25 +98,26 @@ const shownText = (what: string) =>
     )
     .describe(`${what}, in words the user reads as they are, not an id`)
 
-const ASK_ARGS = z.strictObject({
-  title: z.string().trim().min(1).describe("The name of the question (the binder of the question pages)"),
-  questions: z.array(QUESTION_ARGS).min(1).max(MAX_QUESTIONS),
-  owner: WORKER_BOOK_OWNER,
-  review: z
-    .discriminatedUnion("kind", [
-      z.strictObject({ kind: z.literal("screen") }),
-      z.strictObject({ kind: z.literal("document"), excerpt: shownText("The part of the document to approve") }),
-      z.strictObject({
-        kind: z.literal("process"),
-        checked: shownText("What you checked, and how"),
-        result: shownText("What came of the check"),
-      }),
-    ])
-    .optional()
-    .describe(
-      "For approval before delivery only. Use one question without choices (Approve delivery / Request changes are added). For screen use scrap showing a screenshot in the worker book. Document excerpt or process check and result are appended to the question (300 characters total): put a longer report in a page of the same worker book and point to it with detail.",
-    ),
-})
+const askArgs = (tour: string) =>
+  z.strictObject({
+    title: z.string().trim().min(1).describe("The name of the question (the binder of the question pages)"),
+    questions: z.array(questionArgs(tour)).min(1).max(MAX_QUESTIONS),
+    owner: WORKER_BOOK_OWNER,
+    review: z
+      .discriminatedUnion("kind", [
+        z.strictObject({ kind: z.literal("screen") }),
+        z.strictObject({ kind: z.literal("document"), excerpt: shownText("The part of the document to approve") }),
+        z.strictObject({
+          kind: z.literal("process"),
+          checked: shownText("What you checked, and how"),
+          result: shownText("What came of the check"),
+        }),
+      ])
+      .optional()
+      .describe(
+        "For approval before delivery only. Use one question without choices (Approve delivery / Request changes are added). For screen use scrap showing a screenshot in the worker book. Document excerpt or process check and result are appended to the question (300 characters total): put a longer report in a page of the same worker book and point to it with detail.",
+      ),
+  })
 
 // 参加した AI に、参加を伝える文で先に伝える（base の aiJoinedHint）: 利用者に問うときは、いつもこのアクションとアンサーシートで問う
 const JOINED_HINT = `Whenever you ask the user something (anything about your current work included, except whether it may be closed: @matomezu/base:close-request-open), ask with ${kit.name("question-ask")} (it opens an answer sheet), not with your AI program's own tool for asking the user.`
@@ -130,9 +132,9 @@ export const QUESTION_ASK = kit.defineAction({
   readsSubjects: catalog => [...new Set([...workerBookReadsOf(catalog), ...answerSheetOpenReadsSubjects(catalog)])],
   // 同じ書き込みで、作ったクエスチョンにアンサーシートを開き、クエスチョン郵便を足す
   writes: [ANSWER_SHEET.id, MAIL.id],
-  args: ASK_ARGS,
-  describeArgs: catalog => ASK_ARGS.describe(tourViewsForAI(catalog)),
-  writesDelivery: true,
+  args: askArgs(TOUR_DESCRIPTION),
+  describeArgs: catalog => askArgs(`${TOUR_DESCRIPTION} ${tourViewsAIDescription(catalog)}`),
+  asksDeliveryReview: true,
   run: (library, args, ctx) => {
     const room = workroomOfActor(ctx.actor)
     if (room === NO_WORKROOM) return { declined: "join a workroom first: questions go in your workroom's worker book" }

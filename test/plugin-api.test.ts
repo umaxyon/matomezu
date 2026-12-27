@@ -578,7 +578,7 @@ test("matomezu が出す名前", () => {
     "toggledSelection",
     "tooClose",
     "tourSpotsRefused",
-    "tourViewsForAI",
+    "tourViewsAIDescription",
     "translate",
     "typeSettingsCommand",
     "unpinPage",

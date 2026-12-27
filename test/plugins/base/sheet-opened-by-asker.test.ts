@@ -59,7 +59,7 @@ const keeps = (
   after: unknown,
   options: {
     action?: string
-    writesDelivery?: true
+    asksDeliveryReview?: true
     actor?: unknown
     sheetsBefore?: Record<string, unknown>[]
     added?: Record<string, unknown>[]
@@ -68,7 +68,7 @@ const keeps = (
   SHEET_OPENED_BY_ASKER.keeps?.(
     {
       kind: "record",
-      action: { id: options.action ?? ASK, writesDelivery: options.writesDelivery },
+      action: { id: options.action ?? ASK, asksDeliveryReview: options.asksDeliveryReview },
       actor: options.actor ?? AI,
       subject,
       before,
@@ -90,15 +90,15 @@ test("base 以外のプラグインは、ほかのワークルームのシート
   expect(keeps(ANSWER_SHEET.id, "none", sheet(), { actor: { kind: "user" } })).toBe(false)
 })
 
-test("納品の確認付きのシートを開けるのは、writesDelivery を名乗るアクションだけ", () => {
+test("納品の確認付きのシートを開けるのは、asksDeliveryReview を名乗るアクションだけ", () => {
   const added = sheet({ delivery: { page: "p1", choice: "c1" } })
   expect(keeps(ANSWER_SHEET.id, "none", added)).toBe(false)
   expect(keeps(ANSWER_SHEET.id, "none", added, { action: "@matomezu/tour:tour-offer" })).toBe(false)
-  expect(keeps(ANSWER_SHEET.id, "none", added, { writesDelivery: true })).toBe(true)
+  expect(keeps(ANSWER_SHEET.id, "none", added, { asksDeliveryReview: true })).toBe(true)
 })
 
-test("納品の確認付きのシートを開ける名乗り（writesDelivery）は、ビルトインプラグインだけが書ける（追加プラグインが書けば E470）", () => {
-  const action = BUILTIN_PARTS.actions.find(a => a.writesDelivery)
+test("納品の確認付きのシートを開ける名乗り（asksDeliveryReview）は、ビルトインプラグインだけが書ける（追加プラグインが書けば E470）", () => {
+  const action = BUILTIN_PARTS.actions.find(a => a.asksDeliveryReview)
   if (!action) throw new Error("no action writes delivery")
   const { aiJoinedHint: _, ...rest } = action
   const plugin = { id: "@ex/keep", actions: [{ ...rest, id: "@ex/keep:ask" }] } as unknown as Plugin
