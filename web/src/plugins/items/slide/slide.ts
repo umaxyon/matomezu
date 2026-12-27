@@ -1,6 +1,6 @@
 // 描画シェイプ（SLIDE_ITEMS）。ページの items に置くアイテム（箱や線）とは別の物。
 // 置き場はページの slide（ページのタイプが選ぶ）で、押し合わず、線もつながず、紙をはみ出てもよい（紙は表示の範囲）。
-// slide に置ける形は、ほかのプラグインの形も、ケイパビリティ ON_SLIDE を宣言する（タイプの slide.allowed に書けるのは、宣言した形だけ。check.ts）。回せる形は ROTATES も宣言する（角度 rotation を項目に持つ）
+// slide に置ける形は、ほかのプラグインの形も、ケイパビリティ ON_SLIDE を宣言する（タイプの slide.allowed に書けるのは、宣言した形だけ。base が確かめる）。回せる形は ROTATES も宣言する（角度 rotation を項目に持つ）
 // 線の点は、枠（幅と高さ）の中の割合（0 から 1）で持つ。枠を拡大すれば線も一緒に拡大する。
 // 角度（rotation）は、描画シェイプのどれもが持つ
 import type { z } from "zod"
@@ -65,7 +65,7 @@ import {
 export const BEHIND = kit.name("behind")
 
 // slide に置ける形（base のケイパビリティ）と、slide の上で回せる形のケイパビリティ
-export const ON_SLIDE = "@matomezu/base:on-slide"
+const ON_SLIDE = "@matomezu/base:on-slide"
 export const ROTATES = kit.name("rotates")
 const DRAWING_CAPABILITIES = [ON_SLIDE, ROTATES] as const
 

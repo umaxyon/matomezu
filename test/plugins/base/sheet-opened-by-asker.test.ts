@@ -99,7 +99,7 @@ test("納品の確認付きのシートを開けるのは、asksDeliveryReview �
 
 test("納品の確認付きのシートを開ける名乗り（asksDeliveryReview）は、ビルトインプラグインだけが書ける（追加プラグインが書けば E470）", () => {
   const action = BUILTIN_PARTS.actions.find(a => a.asksDeliveryReview)
-  if (!action) throw new Error("no action writes delivery")
+  if (!action) throw new Error("no action asks for delivery review")
   const { aiJoinedHint: _, ...rest } = action
   const plugin = { id: "@ex/keep", actions: [{ ...rest, id: "@ex/keep:ask" }] } as unknown as Plugin
   expect(() => assemble(BUILTIN, [plugin])).toThrow("E470")

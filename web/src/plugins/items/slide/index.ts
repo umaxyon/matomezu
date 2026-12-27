@@ -13,7 +13,6 @@ import {
   SLIDE_SPACE,
   SLIDE_UPDATE,
 } from "./actions"
-import { ON_SLIDE_CHECK } from "./check"
 import {
   SLIDE_ALIGN_SELECTED,
   SLIDE_BACKWARD,
@@ -118,7 +117,6 @@ export const SLIDE_PLUGIN = defineBuiltin(
     keys: SLIDE_KEYS,
     keyScopes: [SLIDE_KEY_SCOPE, SLIDE_CURVE_KEY_SCOPE, SLIDE_TEXT_KEY_SCOPE],
     pluginStates: [CURVE_DRAW, CURVE_POINT_PICK],
-    checks: [ON_SLIDE_CHECK],
   }),
 )
 
