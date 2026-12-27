@@ -1,4 +1,4 @@
-// 書庫のエントリを動かす・ゴミ箱に入れる・ゴミ箱から戻す計算（base の library/moves.ts）と、バックヤードにブックを置く計算（participant/placed-in-backyard.ts）
+// 書庫のエントリを動かす・ゴミ箱に入れる・ゴミ箱から戻す計算（base の library/moves.ts）と、バックヤードにブックを置く計算（library/placed-in-backyard.ts）
 
 import { describe, expect, test } from "bun:test"
 import { outsideHolds } from "../../../web/src/core/book"

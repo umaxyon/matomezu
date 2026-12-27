@@ -22,7 +22,7 @@ test("ペアリングしたホストへは、何も足りていれば送り、�
   expect(launch(host({ venue: { known: false } }))).toEqual({ kind: "send", otherVersion: false })
 })
 
-test("始められない訳は、プロジェクト・試す段・ペアリング・許可・試験会場の順に 1 つ答える", () => {
+test("始められない訳は、プロジェクト・試す場面と条件・ペアリング・許可・試験会場の順に 1 つ答える", () => {
   const bad = { paired: false, refuses: true, venue: known(undefined) }
   expect(launch(host(bad), { gone: true, tries: 0 })).toEqual({ kind: "stop", why: "project-gone" })
   expect(launch(host(bad), { gone: false, tries: 0 })).toEqual({ kind: "stop", why: "nothing-to-try" })

@@ -1,5 +1,8 @@
+// このホストから頼んでいるペアリングの様子（base の HostPairing の phase と同じ値）
+type Phase = "asking" | "waiting" | "accepted" | "declined" | "timed-out" | "unreachable" | "refused" | "key-mismatch"
+
 // ペアリングの頼みがうまくいかなかったときの 1 行（文言の鍵）: 終わり方 phase と、refused のわけ reason から決める
-export function failureText(p: { phase: string; reason: string | symbol }) {
+export function failureText(p: { phase: Phase; reason: string | symbol }) {
   switch (p.phase) {
     case "declined":
       return "{name} declined"
