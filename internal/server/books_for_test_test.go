@@ -448,7 +448,6 @@ func (h *Hub) clearBooksForTest() error {
 		storage.UnreadableID: newFolderRow(unreadable, unreadableVersion+1)}
 	h.unreadableWarning = engine.Warning{}
 	h.places = map[string]string{}
-	h.books = map[string]entry{}
 	h.order = nil
 	h.annotations = map[string]json.RawMessage{}
 	h.aiEditTickets = nil

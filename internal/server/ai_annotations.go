@@ -19,37 +19,67 @@ type aiAnnotation struct {
 	Workroom string            `json:"workroom"` // 送り先のワークルームの id（どの AI にもなら空）
 }
 
-// annotated は、ステージエントリ（ids。ブックか、ブックの外のページ・バインダの id。ページとフォルダの id は状態の中で重ならないので、1 つの並びで受ける。nil なら全部: ブックの並び、続けてブックの外のステージエントリ）のうち、
-// アノテーションの有る物（ゴミ箱の中・読めない物は入れない。隠しページのアノテーションは残っていても入れない）の、エンジンに渡す組と、その id
-func (h *Hub) annotated(ids []string) ([]engine.Annotated, []string) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.annotatedIn(ids)
+// stageEntryIDs は、ステージエントリの id の全部（ブックを並びの順に、続けてブックの外のページ・バインダ。h.mu を持って呼ぶ）
+func (h *Hub) stageEntryIDs() []string {
+	ids := slices.Clone(h.order)
+	for _, e := range h.stageEntriesNotInBooks() {
+		ids = append(ids, e.ID)
+	}
+	return ids
 }
 
-// annotatedIn は annotated の中身（h.mu を持って呼ぶ）
-func (h *Hub) annotatedIn(ids []string) ([]engine.Annotated, []string) {
-	var pairs []engine.Annotated
-	var kept []string
+// annotatedEntry は、アノテーションの有るステージエントリ 1 つと、それを組むのに要る行（h.mu を放したあとに組む）
+type annotatedEntry struct {
+	id    string
+	kind  string                     // ブックかページかバインダ（storage の KindBook・KindPage・KindBinder）
+	rows  bookRows                   // ブックなら、組むのに要る行
+	pages []json.RawMessage          // ページならそれ自身、バインダなら中のページを並びの順に
+	lists map[string]json.RawMessage // ページの id → アノテーションの並び
+}
+
+// size は、組んだ本文の大きさの目安（中のページの本文の大きさの和）
+func (a annotatedEntry) size() int {
+	size := 0
+	for _, p := range a.rows.pages {
+		size += len(p.body)
+	}
+	for _, p := range a.pages {
+		size += len(p)
+	}
+	return size
+}
+
+// pair は、エンジンに渡す組
+func (a annotatedEntry) pair() engine.Annotated {
+	switch a.kind {
+	case storage.KindBook:
+		return engine.AnnotatedBook(a.rows.assemble(a.id, false), a.lists)
+	case storage.KindPage:
+		return engine.AnnotatedPage(a.pages[0], a.lists)
+	}
+	return engine.AnnotatedBinder(a.pages, a.lists)
+}
+
+// annotatedIn は、ステージエントリ（ids。ブックか、ブックの外のページ・バインダの id。ページとフォルダの id は状態の中で重ならないので、1 つの並びでよい。nil なら全部）のうち、
+// アノテーションの有る物（ゴミ箱の中・読めない物は入れない。隠しページのアノテーションは残っていても入れない）。h.mu を持って呼ぶ
+func (h *Hub) annotatedIn(ids []string) []annotatedEntry {
+	out := []annotatedEntry{}
 	if ids == nil {
-		ids = slices.Clone(h.order)
-		for _, e := range h.stageEntriesNotInBooks() {
-			ids = append(ids, e.ID)
-		}
+		ids = h.stageEntryIDs()
 	}
 	for _, id := range ids {
-		if e, ok := h.books[id]; ok {
+		if h.hasBook(id) {
 			lists := h.annotationsIn(id)
 			maps.DeleteFunc(lists, func(page string, _ json.RawMessage) bool { return h.outOfSight(page) })
 			if !h.outOfSight(id) && len(lists) > 0 {
-				pairs = append(pairs, engine.AnnotatedBook(e.body, lists))
-				kept = append(kept, id)
+				rows := bookRows{map[string]row{}, map[string]folderRow{}}
+				rows.add(h, id)
+				out = append(out, annotatedEntry{id: id, kind: storage.KindBook, rows: rows, lists: lists})
 			}
 			continue
 		}
 		if list, ok := h.annotations[id]; ok && h.entryNotInBook(id) == id {
-			pairs = append(pairs, engine.AnnotatedPage(h.pages[id].body, map[string]json.RawMessage{id: list}))
-			kept = append(kept, id)
+			out = append(out, annotatedEntry{id: id, kind: storage.KindPage, pages: []json.RawMessage{h.pages[id].body}, lists: map[string]json.RawMessage{id: list}})
 			continue
 		}
 		if !h.binderNotInBook(id) {
@@ -63,50 +93,77 @@ func (h *Hub) annotatedIn(ids []string) ([]engine.Annotated, []string) {
 			}
 		}
 		if len(lists) > 0 {
-			pairs = append(pairs, engine.AnnotatedBinder(bodies, lists))
-			kept = append(kept, id)
+			out = append(out, annotatedEntry{id: id, kind: storage.KindBinder, pages: bodies, lists: lists})
 		}
 	}
-	return pairs, kept
+	return out
+}
+
+// pairsInParts は、entries を大きさで分け（engine.PartsBySize）、分けた分だけを組んで ask に渡す（組んだ本文を全部いっぺんに持たない。
+// ids は pairs と同じ順のステージエントリの id。ask が error を返せば、そこでやめる）
+func pairsInParts(entries []annotatedEntry, ask func(pairs []engine.Annotated, ids []string) error) error {
+	for _, p := range engine.PartsBySize(len(entries), func(i int) int { return entries[i].size() }) {
+		pairs, ids := []engine.Annotated{}, []string{}
+		for _, e := range entries[p[0]:p[1]] {
+			pairs = append(pairs, e.pair())
+			ids = append(ids, e.id)
+		}
+		if err := ask(pairs, ids); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// annotated は annotatedIn（h.mu を持たずに呼ぶ）
+func (h *Hub) annotated(ids []string) []annotatedEntry {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.annotatedIn(ids)
 }
 
 // AIAnnotations は、ステージエントリ（ids。nil なら全部）ごとに、AI に見せるアノテーションの並び（engine.AIAnnotations）を返す。
 // ゴミ箱の中の物と、アノテーションの無い物は入れない
 func (h *Hub) AIAnnotations(ids []string) (map[string][]json.RawMessage, error) {
-	pairs, kept := h.annotated(ids)
 	out := map[string][]json.RawMessage{}
-	if len(pairs) == 0 {
-		return out, nil
-	}
+	err := pairsInParts(h.annotated(ids), func(pairs []engine.Annotated, ids []string) error { return h.annotationsForAI(pairs, ids, out) })
+	return out, err
+}
+
+// AIAnnotationsWithBriefs は、ステージエントリの全部の AIAnnotations と、待っている物を AI に知らせる 1 行（ステージエントリの id → ページの id →
+// アノテーションの id → 1 行。engine.AIBriefs）
+func (h *Hub) AIAnnotationsWithBriefs() (map[string][]json.RawMessage, map[string]map[string]map[string]string, error) {
+	lists, briefs := map[string][]json.RawMessage{}, map[string]map[string]map[string]string{}
+	err := pairsInParts(h.annotated(nil), func(pairs []engine.Annotated, ids []string) error {
+		if err := h.annotationsForAI(pairs, ids, lists); err != nil {
+			return err
+		}
+		got, err := h.engine.AIBriefs(pairs)
+		if err != nil {
+			return err
+		}
+		for i, b := range got {
+			briefs[ids[i]] = b
+		}
+		return nil
+	})
+	return lists, briefs, err
+}
+
+// annotationsForAI は、組 pairs の AI に見せるアノテーションの並びを、同じ順の id で out に入れる
+func (h *Hub) annotationsForAI(pairs []engine.Annotated, ids []string, out map[string][]json.RawMessage) error {
 	lists, err := h.engine.AIAnnotations(pairs)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for i, raw := range lists {
 		var list []json.RawMessage
 		if err := json.Unmarshal(raw, &list); err != nil {
-			return nil, err
+			return err
 		}
-		out[kept[i]] = list
+		out[ids[i]] = list
 	}
-	return out, nil
-}
-
-// AIBriefs は、ステージエントリごとに、待っている物を AI に知らせる 1 行（ページの id → アノテーションの id → 1 行。engine.AIBriefs）を返す。AIAnnotations と同じ物だけ
-func (h *Hub) AIBriefs() (map[string]map[string]map[string]string, error) {
-	pairs, kept := h.annotated(nil)
-	out := map[string]map[string]map[string]string{}
-	if len(pairs) == 0 {
-		return out, nil
-	}
-	lists, err := h.engine.AIBriefs(pairs)
-	if err != nil {
-		return nil, err
-	}
-	for i, briefs := range lists {
-		out[kept[i]] = briefs
-	}
-	return out, nil
+	return nil
 }
 
 // AIBook は、AI に見せるブック id（本文 book）: 並びの全部のページ（バインダの中も）を AIPage に通す（読めない形のブックは、渡したまま返す）
@@ -214,12 +271,7 @@ func (o Options) entryAnnotationsOf(entry string) ([]json.RawMessage, error) {
 func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
 	workroom := o.Hub.workroomOfSession(r.URL.Query().Get("session"))
 	awaitAs := awaitingFor(workroom)
-	all, err := o.Hub.AIAnnotations(nil)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	briefs, err := o.Hub.AIBriefs()
+	all, briefs, err := o.Hub.AIAnnotationsWithBriefs()
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -252,8 +304,7 @@ func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	for _, b := range o.Hub.AIBooks() {
-		title, _, _ := rowHead(b.Body)
-		add(stageEntry{Kind: storage.KindBook, ID: b.ID}, title)
+		add(stageEntry{Kind: storage.KindBook, ID: b.ID}, b.Title)
 	}
 	// 聞いた会話のセッション（session。フックが渡す）の AI の作業机のブック（今の作業のブックと、作業中ならワークルーム自身のブックと、管理者なら管理者のブック。
 	// バックヤードの中なので AIBooks に無い）も

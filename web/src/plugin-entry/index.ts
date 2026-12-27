@@ -500,6 +500,7 @@ export {
   toData,
   tooClose,
   tourSpotsRefused,
+  tourViewsAIDescription,
   typeSettingsCommand,
   unpinPage,
   vertexAt,

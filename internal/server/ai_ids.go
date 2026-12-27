@@ -61,15 +61,15 @@ func (h *Hub) idHeadsHeld() idHeads {
 		seen[id] = true
 		heads[id[:idHeadLen]] = append(heads[id[:idHeadLen]], idKnown{id: id, kind: kind})
 	}
-	for id := range h.books {
-		add(id, shownBook)
-	}
 	for id := range h.pages {
 		add(id, shownPage)
 	}
 	for id, f := range h.folders {
 		kind := shownFolder
-		if f.role == storage.RoleBinder {
+		switch {
+		case f.isBook():
+			kind = shownBook
+		case f.role == storage.RoleBinder:
 			kind = shownBinder
 		}
 		add(id, kind)

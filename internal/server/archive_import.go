@@ -42,7 +42,7 @@ func (h *Hub) PreviewArchive(z io.ReaderAt, size int64, edits map[string]string,
 
 // withStagedArchive は、zip z のアーカイブを読んで中身を確かめ（h.mu の外）、h.mu を持って use を呼ぶ。確かめている間に機能台帳が変わったら、読む所からやり直す
 func (h *Hub) withStagedArchive(z io.ReaderAt, size int64, edits map[string]string, steps *archiveSteps, use func(*stagedArchive) error) error {
-	defer leanMemory()()
+	defer LeanMemory()()
 	for {
 		a, err := readArchive(z, size, steps)
 		if err != nil {

@@ -15,6 +15,7 @@ import { LANDMARK } from "../landmark/landmark"
 import { MAX_SCENES } from "../tour-run/scenes"
 import { MAX_SPOTS } from "../tour-run/spot"
 import { enumRef } from "../utils/enum-ref"
+import { isBuiltinId } from "../utils/plugin-id"
 
 // ツアーの絵: 使い方のツアーのスポットが、文の横に出す絵の名前。絵を描くプラグインが値を足し、絵は見た目の側で結ぶ（ui の enumValueIcons）。
 // 結んだ絵が無ければ、文だけを出す
@@ -198,7 +199,6 @@ export const USAGE_TOUR_CHECK: CatalogCheckDef = catalog =>
 // 値 tour を足したプラグインが、アクション action を名指せるか: 自分のプラグインの物か、どちらもビルトインプラグイン（id が @matomezu/ で始まる）の物
 const mayName = (tour: string, action: string): boolean =>
   splitId(tour).owner === splitId(action).owner || (isBuiltinId(tour) && isBuiltinId(action))
-const isBuiltinId = (id: string): boolean => id.startsWith("@matomezu/")
 
 // ヘルプセンター（入っているツアーを並べ、選んで始める）
 export const USAGE_TOURS_DIALOG = kit.defineDialog({ id: "usage-tours", title: "Usage tours" })

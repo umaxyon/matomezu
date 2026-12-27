@@ -39,8 +39,15 @@ func (e *Engine) CheckBooks(pages, folders []json.RawMessage) (out []BookWarning
 
 // CheckOutsidePages はブックの外のページを今の機能台帳で確かめ、読めるが機能台帳に無い物を持つページの id → warning（W007）の 1 行を返す（データには手を付けない）
 func (e *Engine) CheckOutsidePages(pages []json.RawMessage) (out map[string]Warning, err error) {
-	err = e.checked(pages, func(s string) string { return e.checkOutside(s) }, &out)
-	return out, err
+	out = map[string]Warning{}
+	for _, p := range PartsBySize(len(pages), func(i int) int { return len(pages[i]) }) {
+		var got map[string]Warning
+		if err := e.checked(pages[p[0]:p[1]], func(s string) string { return e.checkOutside(s) }, &got); err != nil {
+			return nil, err
+		}
+		maps.Copy(out, got)
+	}
+	return out, nil
 }
 
 // checked は、本文の並び bodies をエンジンの確かめ check に渡し、答えを out に読む

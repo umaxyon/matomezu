@@ -202,7 +202,7 @@ func New() (*Engine, error) {
 	}); err != nil {
 		return nil, err
 	}
-	// engine.js が、鍵だけで受けた行のうち覚えに無い物の本文を引く口（鍵の並びの JSON → 同じ順の本文の並びの JSON）
+	// engine.js が、鍵だけで受けた行のうち覚えに無い物の本文を引く口（鍵の並びの JSON → 同じ順の、頭から入る分だけの本文の並びの JSON）
 	if err := vm.Set("matomezuHostRows", func(keys string) string { return rowBodies(e.rows, keys) }); err != nil {
 		return nil, err
 	}

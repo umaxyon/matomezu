@@ -219,9 +219,9 @@ export const definePlugin = <const P extends Plugin>(
     TypeActionsCheck<P> & { checks?: never } & BuiltinOnlyParts,
 ): P => plugin
 
-// ビルトインプラグインが台帳アセンブルのときの確かめ（checks）を書くための型と、問題と warning の作り方、テーマキーに書かれた値の引き方（plugin-api/builtin が出し直す）
+// ビルトインプラグインが台帳アセンブルのときの確かめ（checks）を書くための型と、warning の作り方、テーマキーに書かれた値の引き方（plugin-api/builtin が出し直す）
 export type { CatalogCheckDef }
-export { problem, warning, writtenValues }
+export { warning, writtenValues }
 
 // ビルトインプラグインを書く入口: definePlugin と同じく型で確かめ、ビルトインだけが書ける部品（checks・コントロールセンターなど）も書ける。印は付けない
 // （ビルトインか追加かは、台帳アセンブルにどちらで渡したかで決まる）

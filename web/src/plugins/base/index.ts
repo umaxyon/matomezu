@@ -12,6 +12,7 @@ import {
   ANSWER_SHEET_SETTLE,
   ANSWER_SHEET_WITHDRAW,
   ANSWERING_BINDER,
+  ASKS_DELIVERY_REVIEW_CHECK,
   CONSULT_MARK,
   FOLLOW_CONSULT_ASK,
   FOLLOW_CONSULT_SEEN,
@@ -391,7 +392,7 @@ import {
   WORKROOM_REMOVE,
   WORKROOM_UPDATE,
 } from "./participant"
-import { FAMILY_TITLE_CHECK, PROP_NAMES_CHECK } from "./place"
+import { FAMILY_TITLE_CHECK, ON_SLIDE_CHECK, PROP_NAMES_CHECK } from "./place"
 import { SERVICE_ICON } from "./service-icon"
 
 export { CLOSE_REQUEST, okayedReaderIn, okayedToClose, READS_OKAYED_CLOSE_REQUESTS } from "./close-request"
@@ -1091,6 +1092,7 @@ export {
   type TourSpot,
   TourSpotsSchema,
   tourSpotsRefused,
+  tourViewsAIDescription,
 } from "./tour-run"
 export { lastMade, NOT_MADE, TourDataArgsSchema } from "./usage-tour"
 // プラグインに公開する共通の処理（utils。ビルトインプラグインもここから使う）
@@ -1342,6 +1344,8 @@ export const BASE = defineBuiltin(
       SEARCH_REPLACE_CHECK,
       AI_COLORS_CHECK,
       TRUNCATED_FIX_CHECK,
+      ASKS_DELIVERY_REVIEW_CHECK,
+      ON_SLIDE_CHECK,
     ],
     normalizeSteps: [VARIABLE_PAGES],
     irreversibleTypes: [QUESTION_TYPES],

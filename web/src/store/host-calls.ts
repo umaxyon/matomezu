@@ -64,7 +64,7 @@ export function hostCallsOf(
     inPane: () => options.paneHost !== undefined,
     paneSending: () => options.paneHost?.sending() ?? "ready",
     watchPaneSending: listener => options.paneHost?.watch(listener) ?? (() => {}),
-    openUsualBrowser: async () => await need(options.paneHost, "E470").openUsualBrowser(),
+    openUsualBrowser: async () => await need(options.paneHost, "E471").openUsualBrowser(),
     canRedeemCode: () => options.redeemCode !== undefined,
     checkUpdate: async () => await need(options.updateHost, "E409").check(),
     runUpdate: async () => await need(options.updateHost, "E409").run(),

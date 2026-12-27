@@ -195,6 +195,6 @@ test("ふだんのブラウザで開くのを常駐に頼み、断られるか�
   } as unknown as Net
   const { openUsualBrowser } = serverRequests(net, {} as never)
   await openUsualBrowser()
-  for (let i = 0; i < 3; i++) await expect(openUsualBrowser()).rejects.toMatchObject({ code: "E471" })
+  for (let i = 0; i < 3; i++) await expect(openUsualBrowser()).rejects.toMatchObject({ code: "E472" })
   expect(asked).toEqual(Array(4).fill("api/pane/open"))
 })

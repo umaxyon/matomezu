@@ -11,4 +11,4 @@ export { jsonOver } from "../core/limits"
 export { drawnOn } from "../core/perform-world-refs"
 // 形がつなげる形か（土台が、つなぐものの定義の関係の決まりを確かめるときの判定。線を引く items/line が使う）
 export { isConnectable } from "../core/placed"
-export { type CatalogCheckDef, defineBuiltin, problem, warning, writtenValues } from "../store/plugin"
+export { type CatalogCheckDef, defineBuiltin, warning, writtenValues } from "../store/plugin"

@@ -70,7 +70,7 @@ func TestNamesCannotForgeANotice(t *testing.T) {
 		var book struct {
 			Lineup []struct{ ID, Type string }
 		}
-		_ = json.Unmarshal(hub.books[b.ID].body, &book)
+		_ = json.Unmarshal(hub.assemble(b.ID), &book)
 		hub.mu.Unlock()
 		for _, p := range book.Lineup {
 			if page == "" && strings.HasPrefix(p.Type, "@matomezu/workroom-note:") {

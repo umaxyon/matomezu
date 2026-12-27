@@ -96,8 +96,10 @@ func (h *Hub) planWrites(out engine.Output, by, act, at, workroom string) (*writ
 	}
 	plan.batch.Entries = h.entryPuts(changed, gone)
 	has := map[string]bool{} // 書いたか、置いてあるブック（消したら外す）
-	for id := range h.books {
-		has[id] = true
+	for id, f := range h.folders {
+		if f.isBook() {
+			has[id] = true
+		}
 	}
 	for _, id := range out.Books {
 		if body, folder := changed[id]; folder && body == nil {
@@ -293,7 +295,6 @@ func (h *Hub) applyWrites(plan *writePlan, out engine.Output, p Perform, by, act
 			h.order = append(h.order, id)
 		}
 	}
-	h.rebuild(out.Books...)
 	if len(out.Settings) > 0 {
 		h.settings = out.Settings
 		h.developerLogOnHeld() // 切ったら、持っていた呼び出しをここで消す
@@ -314,7 +315,7 @@ func (h *Hub) applyWrites(plan *writePlan, out engine.Output, p Perform, by, act
 		h.dropBook(id)
 	}
 	for i, id := range out.Books {
-		if _, ok := h.books[id]; ok {
+		if h.hasBook(id) {
 			h.checkBook(id)
 		}
 		if plan.progress != nil {
@@ -325,7 +326,7 @@ func (h *Hub) applyWrites(plan *writePlan, out engine.Output, p Perform, by, act
 		h.broadcastChanged(h.changedEvent(pages, folders, records, annotations, out, p, by, act))
 	}
 	for _, id := range out.Books {
-		if _, ok := h.books[id]; ok && !plan.quiet && !plan.untouched {
+		if h.hasBook(id) && !plan.quiet && !plan.untouched {
 			h.touch(id, stamp())
 		}
 	}
@@ -434,7 +435,7 @@ func (h *Hub) checkWritten(plan *writePlan, was map[string]bool, flipped []strin
 		if was[id] {
 			continue
 		}
-		if _, book := h.books[id]; book {
+		if h.hasBook(id) {
 			back = back || len(h.annotationsIn(id)) > 0
 			continue
 		}

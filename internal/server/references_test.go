@@ -173,3 +173,17 @@ func TestAnOutlinedReferenceToTheTrashHidesItsName(t *testing.T) {
 		t.Fatalf("outlined = %s", outlined)
 	}
 }
+
+// pageIDs は、ブックの本文のページの id（バインダの中も、並びの順に。id を読めないページは飛ばす）
+func pageIDs(body json.RawMessage) []string {
+	out := []string{}
+	for _, p := range pagesOfBook(body) {
+		var head struct {
+			ID string `json:"id"`
+		}
+		if json.Unmarshal(p, &head) == nil && head.ID != "" {
+			out = append(out, head.ID)
+		}
+	}
+	return out
+}

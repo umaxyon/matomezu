@@ -234,8 +234,8 @@ export function serverRequests(
     },
     openUsualBrowser: async () => {
       const res = await post("api/pane/open", {})
-      if (!res?.ok) fail("E471", { status: res ? `${res.status}` : "no answer" })
-      if (!OkSchema.parse(await res.json()).ok) fail("E471", { status: "no browser" })
+      if (!res?.ok) fail("E472", { status: res ? `${res.status}` : "no answer" })
+      if (!OkSchema.parse(await res.json()).ok) fail("E472", { status: "no browser" })
     },
     answerMessage: async (id, answer) => {
       const res = await sendWrite(`api/message/${answer}`, { id })

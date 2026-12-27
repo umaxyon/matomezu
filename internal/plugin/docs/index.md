@@ -527,6 +527,7 @@
 - `TourEndArgsSchema`
 - `tourSpotsRefused`
 - `TourSpotsSchema`
+- `tourViewsAIDescription`
 - `translate`
 - `TRASH_ID`
 - `TYPE_SETTINGS_DIALOG`

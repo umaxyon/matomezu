@@ -1,8 +1,11 @@
-// slide プラグインの台帳アセンブルのときの確かめ: ページのタイプの slide.allowed は、ケイパビリティ ON_SLIDE を持つ形だけ。
-// slide.scaled（中身ごと拡大して描く形）は、大きさを項目に写さない形（base の resizedTo を持たない形）だけ
-import { type CatalogCheckDef, problem } from "../../../plugin-api/builtin"
-import { writesSize } from "../../base"
-import { ON_SLIDE } from "./slide"
+// 形だけの並び（slide）の、台帳アセンブルのときの確かめ: ページのタイプの slide.allowed は、ケイパビリティ on-slide を持つ形だけ。
+// slide.scaled（中身ごと拡大して描く形）は、大きさを項目に写さない形（resizedTo を持たない形）だけ
+import type { CatalogCheckDef } from "../../../core/core-catalog"
+import { problem } from "../../../core/errors"
+import { kit } from "../kit"
+import { writesSize } from "./size"
+
+const ON_SLIDE = kit.name("on-slide")
 
 export const ON_SLIDE_CHECK: CatalogCheckDef = catalog =>
   [...catalog.pageTypes.values()].flatMap(t =>

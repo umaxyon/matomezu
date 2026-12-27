@@ -16,14 +16,14 @@ import (
 // checkAnnotations は、ブックとブックの外のページ（バインダの中も）のアノテーション（ゴミ箱の中・読めない物は除く。annotatedIn）を今のプラグインで確かめ、効かないもの（種類が無い・形が合わない）の warning の一覧を直す。
 // 新しい warning は常駐のログに書く（h.mu を持って呼ぶ）
 func (h *Hub) checkAnnotations() error {
-	pairs, _ := h.annotatedIn(nil)
 	lines := map[string][]engine.Warning{}
-	if len(pairs) > 0 {
+	err := pairsInParts(h.annotatedIn(nil), func(pairs []engine.Annotated, _ []string) error {
 		found, err := h.engine.CheckAnnotations(pairs)
-		if err != nil {
-			return err
-		}
-		lines = found
+		maps.Copy(lines, found)
+		return err
+	})
+	if err != nil {
+		return err
 	}
 	for _, page := range slices.Sorted(maps.Keys(lines)) {
 		for _, line := range lines[page] {
@@ -48,7 +48,7 @@ func (h *Hub) annotationWarningLines() []engine.Warning {
 // annotationsIn は、ブック book のページのうち、アノテーションの有るページの id → その並び（h.mu を持って呼ぶ）
 func (h *Hub) annotationsIn(book string) map[string]json.RawMessage {
 	out := map[string]json.RawMessage{}
-	for _, page := range h.books[book].pages {
+	for _, page := range h.pagesIn(book) {
 		if list, ok := h.annotations[page]; ok {
 			out[page] = list
 		}
@@ -227,7 +227,7 @@ func (h *Hub) recheckAnnotationsOf(page string) {
 	lists := map[string]json.RawMessage{page: h.annotations[page]}
 	var pair engine.Annotated
 	if book := h.bookOfPage(page); book != "" {
-		pair = engine.AnnotatedBook(h.books[book].body, lists)
+		pair = engine.AnnotatedBook(h.assemble(book), lists)
 	} else if h.entryNotInBook(page) != "" {
 		pair = engine.AnnotatedPage(h.pages[page].body, lists)
 	} else {

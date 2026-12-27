@@ -143,7 +143,7 @@ func (h *Hub) performHeld(p Perform) (Performed, []pendingReceive, error) {
 	out, err := h.engine.PerformWith(in, hubSource{h})
 	// フォローステップがバックヤードの中に行う事の先のブックか、ブックが新しく置いた参照エントリの指す先を渡していなければ、その行を足して行い直す
 	// （どちらもアクションのあとに決まるので、先には渡せない。1 回ごとに足りない物が減るので、ブックの数で止まる）。足せる行が無ければ断る
-	for tries := 0; err == nil && !out.OK && out.Reason == "needs-rows" && tries < len(h.books)+1; tries++ {
+	for tries := 0; err == nil && !out.OK && out.Reason == "needs-rows" && tries < len(h.order)+1; tries++ {
 		if !h.addNeededInputs(&in, out.Needs) {
 			out = engine.Output{OK: false, Reason: reasonRefused, At: out.At}
 			break
