@@ -74,30 +74,7 @@ import { TextAround } from "../utils/TextAround"
 import { inTextAssist } from "../utils/text-assist-area"
 import { useAnnotationEditLock } from "../utils/useEditLock"
 import { useNow } from "../utils/useNow"
-import {
-  imageRemoved,
-  imagesAdded,
-  isBookOn,
-  isNewNote,
-  isRecordOn,
-  isScreenOn,
-  NO_RECIPIENT,
-  NOTE,
-  NOTE_LAST_RECIPIENT,
-  NOTE_REMOVE,
-  NOTE_SEND,
-  NOTE_STAND,
-  NOTE_UPDATE,
-  type NoteProps,
-  type NoteStandState,
-  newNoteAnchors,
-  noteEdit,
-  noteSendOf,
-  noteToOf,
-  quickNoteOf,
-  type ScreenOn,
-  unfinishedOnOf,
-} from "."
+import { NOTE_REMOVE, NOTE_UPDATE } from "./actions"
 import { expiryOutlook, hoursAndMinutes, NOTE_EXPIRY } from "./expiry"
 import { directChoice, useFirstRecipient } from "./first-recipient"
 import { NOTE_TEXT_MAX, noteTextOver } from "./length"
@@ -105,9 +82,13 @@ import { GrowingText } from "./NoteForm"
 import form from "./NoteForm.module.css"
 import { NoteRequestChoices, NoteRequestChosen, NoteRequestTitle } from "./NoteRequestView"
 import styles from "./NoteStand.module.css"
+import { imageRemoved, imagesAdded, NOTE, type NoteProps } from "./note"
+import { isBookOn, isRecordOn, isScreenOn, noteToOf, type ScreenOn, unfinishedOnOf } from "./note-on"
+import { isNewNote, NO_RECIPIENT, NOTE_LAST_RECIPIENT, NOTE_STAND, type NoteStandState } from "./note-stand"
 import { AdminNoteButtons, NoteTabs, QuickPerformButtons, useQuickActions } from "./QuickTabs"
 import { RecipientLine } from "./Recipient"
 import { useRunOnNote, useScreenRecord } from "./screen-note"
+import { NOTE_SEND, newNoteAnchors, noteEdit, noteSendOf, quickNoteOf } from "./send"
 
 const FACE = 20 // 送り先の行の鳥の顔の大きさ
 

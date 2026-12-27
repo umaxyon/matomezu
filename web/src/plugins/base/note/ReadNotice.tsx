@@ -7,7 +7,7 @@ import type { RecordAnnotations } from "../../../core/record-annotation"
 import { useMatomezuState } from "../../../ui/store-context"
 import { useActions } from "../../../ui/view-hooks"
 import { kit } from "../kit"
-import { NOTE, type NoteProps } from "."
+import { NOTE, type NoteProps } from "./note"
 
 // 伝言を探すアノテーションの並びの全部（ページの・レコードの・ブックの）
 export function annotationListsOf(

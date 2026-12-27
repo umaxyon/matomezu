@@ -93,7 +93,7 @@ export const IT_TREE = {
   "@matomezu/tree:Delete page": "Elimina pagina",
   "@matomezu/tree:Lock page": "Blocca pagina",
   "@matomezu/tree:Unlock page": "Sblocca pagina",
-  "@matomezu/tree:The page and its contents will be deleted": "La pagina e il suo contenuto saranno eliminati",
+  "@matomezu/tree:The page and its contents will be deleted": "La pagina e il suo contenuto verranno eliminati",
   "@matomezu/tree:Paper": "Carta",
   "@matomezu/tree:Right-click: tree": "Clic destro: albero",
   "@matomezu/tree:Right-click: tree node": "Clic destro: nodo dell'albero",

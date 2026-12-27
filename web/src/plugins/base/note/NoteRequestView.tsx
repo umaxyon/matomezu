@@ -8,8 +8,8 @@ import { useRecordReader } from "../../../ui/record-hooks"
 import { useMatomezuState } from "../../../ui/store-context"
 import { useCoreCatalog } from "../../../ui/view-hooks"
 import { kit } from "../kit"
-import { isRecordOn, type NoteOn } from "."
 import styles from "./NoteStand.module.css"
+import { isRecordOn, type NoteOn } from "./note-on"
 import type { NoteRequest, NoteRequestChoice, NoteRequestOffer, NoteRequestOption } from "./request"
 
 const NO_READS: readonly string[] = []
