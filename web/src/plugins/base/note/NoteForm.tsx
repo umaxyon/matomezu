@@ -1,8 +1,9 @@
 // 伝言を書く所の部品（AI に伝えるスタンドで使う）: 文と添える画像のテキストForm
 import { useEffect, useLayoutEffect, useRef } from "react"
 import { ImageTextArea } from "../image-attach/ImageTextArea"
-import { NOTE_IMAGES_MAX, NOTE_TEXT_KEY_SCOPE } from "."
 import styles from "./NoteForm.module.css"
+import { NOTE_IMAGES_MAX } from "./note"
+import { NOTE_TEXT_KEY_SCOPE } from "./send"
 
 // 文のテキストForm: 幅は置いた所の幅で折り返し、5 行の高さから、書いた分だけ下へ伸びる（画面の高さの上限からは中で巻く）。
 // テキストForm そのものが画像の貼り付けと落とすを受け、下に縮めた絵と［添付＋］を並べる（ImageTextArea）。

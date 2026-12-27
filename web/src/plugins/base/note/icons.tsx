@@ -1,6 +1,6 @@
 // 鳥ツールのアイコン（24 の四角の中に描く線）
 import { icon } from "../utils/icon"
-import { BIRD_TOOL } from "."
+import { BIRD_TOOL } from "./tell"
 
 export const BIRD_TOOL_ICONS = {
   [BIRD_TOOL.id]: icon(
