@@ -1,6 +1,7 @@
 // テストで使う、ビルトインプラグインだけの表と store
 import { USER } from "../web/src/core/actor"
 import { findPage } from "../web/src/core/book"
+import type { DialogExtras } from "../web/src/core/catalog"
 import type { ActionContext } from "../web/src/core/def/action"
 import { namingOf } from "../web/src/core/entry-titles"
 import {
@@ -12,6 +13,7 @@ import {
   type PageRow,
 } from "../web/src/core/folders"
 import { tablesOf } from "../web/src/core/folders-books"
+import type { MessageKey } from "../web/src/core/i18n/i18n"
 import { ID_MARK_CLOSE, ID_MARK_OPEN } from "../web/src/core/id-in-text"
 import { findShape, type ItemPage, NO_ITEM, type ShapeOnPage } from "../web/src/core/placed"
 import type { AnyPage, BinderEntry, Book, StageLineup } from "../web/src/core/schema/book"
@@ -20,6 +22,7 @@ import { NO_PAGE, NO_PAPER, NO_PLACING, openedPage, type Placing, paperOf, place
 import { recentBookScreen, stagesDefOf } from "../web/src/core/window"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../web/src/plugins"
 import { recentPlainScreen } from "../web/src/plugins/base/window/recent-plain"
+import type { DialogDef } from "../web/src/store/dialogs"
 import type { StoreOptions } from "../web/src/store/options"
 import { assemble, type Plugin, withoutParts } from "../web/src/store/plugin"
 import { createMatomezuInstance } from "../web/src/store/store"
@@ -35,6 +38,11 @@ export function pageTypeOf(id: string) {
   if (!type) throw new Error(`no page type: ${id}`)
   return type
 }
+
+// 値を渡さないダイアログの定義を、id を文字のまま残して作る（キットを通さずに組むテストのプラグインに置く）
+export const dialogDef = <const Id extends string>(
+  def: { id: Id; title: MessageKey } & DialogExtras,
+): DialogDef & { id: Id } => def
 
 // 順に n1, n2, … を返す newId（振った id を読みやすく、決まった値にする）
 export function sequence(prefix = "n"): () => string {
@@ -160,7 +168,7 @@ export const NAMING = namingOf(CORE_CATALOG, NO_SETTINGS)
 export const settled = () => Promise.resolve()
 
 // 常駐が書庫を整えた（core/library-settle.ts の settleLibrary。足りないシステムフォルダを足し、名前の重なりに番号を付ける）あとの状態を、store に届ける（matomezu/testing と同じ物）
-export { settleIn } from "../web/src/store/settle"
+export { settleIn } from "../web/src/testing/settle"
 
 // 残したブック books（形を確かめる前の値。壊れた物も）を、ホストが置き場所に持つ形の行にした物（createMatomezu の saved に渡す）。
 // 並びのページとバインダは、id だけの並びの要素と、ページの行・バインダの行に分ける。並びを持たない物は、フォルダの行としてそのまま残す。書庫ホームの行は作らない（store が足す）

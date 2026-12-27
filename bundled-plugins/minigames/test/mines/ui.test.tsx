@@ -12,8 +12,9 @@ import {
   WindowRoot,
 } from "matomezu/testing"
 import type { MinesGame } from "../../mines"
-import { neighbors, newBoard, placeMines } from "../../mines/game/rules"
+import { neighbors, placeMines } from "../../mines/game/rules"
 import MINIGAMES_UI from "../../ui"
+import { newBoard } from "./board"
 
 afterEach(cleanup)
 

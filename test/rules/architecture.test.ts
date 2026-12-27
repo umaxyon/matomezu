@@ -230,8 +230,12 @@ const ENTRY_ALLOWED: Record<string, (target: string) => boolean> = {
     t === "plugins" ||
     t === "plugins/ui" ||
     t === "testing/builtin-ui" ||
+    t === "testing/opened-in" ||
+    t === "testing/settle" ||
     t === "testing/stopped-views",
   "testing/builtin-ui.ts": t => t === "plugins" || t === "plugins/ui",
+  "testing/opened-in.ts": t => ["core", "store"].includes(topOf(t)),
+  "testing/settle.ts": t => ["core", "store"].includes(topOf(t)),
   // bun test の preload（matomezu/testing/preload）: DOM の登録と、止めた所の見張り
   "testing/preload.ts": t => t === "bun:test" || t === "@happy-dom/global-registrator" || t === "testing/stopped-views",
   "testing/stopped-views.ts": t => topOf(t) === "ui",

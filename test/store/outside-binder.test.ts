@@ -6,7 +6,7 @@ import { openedEntry, shownPageId } from "../../web/src/core/stage"
 import { stageIn } from "../../web/src/core/window"
 import { isShown } from "../../web/src/store/commands"
 import { NO_STAGE } from "../../web/src/store/dialogs"
-import { openedIn } from "../../web/src/store/store"
+import { openedIn } from "../../web/src/testing/opened-in"
 import { drawingPage, SLIDE, testBinder, testPage } from "../lineup"
 import { newStore, sequence, worldRows } from "../support"
 

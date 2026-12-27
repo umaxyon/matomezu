@@ -349,19 +349,6 @@ var tools = []tool{
 	},
 }
 
-// refusedAnswer は、常駐の答えが {"ok": false, "reason", "detail"} なら、断った理由の 1 行
-func refusedAnswer(out json.RawMessage) (string, bool) {
-	var r struct {
-		OK     *bool  `json:"ok"`
-		Reason string `json:"reason"`
-		Detail string `json:"detail"`
-	}
-	if json.Unmarshal(out, &r) != nil || r.OK == nil || *r.OK {
-		return "", false
-	}
-	return refusalText(r.Reason, r.Detail), true
-}
-
 // reading は、読む MCP 公開ツールの呼び出しを tools の表の形にする。narrow があれば、上限を超える答えを返さずに絞り方を返す
 // （受け取る側〈AI のクライアント〉に上限があり、超えると途中で切れて AI が気づけないため）。
 // refused は、常駐の答えが断りなら、その AI に返す 1 行を答える（読めないページの断りなど）
