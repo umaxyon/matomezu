@@ -19,7 +19,7 @@ export function UsualBrowserOnly() {
   }
   return (
     <div className={styles.row}>
-      <span>{t("This is done in your usual browser")}</span>
+      <span>{t("You can see this in your browser")}</span>
       <ActionButton onClick={onOpen}>{t("Open in your usual browser")}</ActionButton>
       {failed ? (
         <span role="alert" className={styles.failed}>

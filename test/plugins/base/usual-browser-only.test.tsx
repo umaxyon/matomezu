@@ -17,7 +17,7 @@ import { WindowRoot } from "../../../web/src/ui/WindowRoot"
 
 afterEach(cleanup)
 
-const NOTE = "この操作は、ふだんのブラウザで行います"
+const NOTE = "ブラウザで見られます"
 const none = () => {}
 const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name, hidden: true })
 

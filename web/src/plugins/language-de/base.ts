@@ -1391,7 +1391,7 @@ export const DE_BASE = {
   "@matomezu/base:open matomezu beside the chat": "öffne matomezu neben dem Chat",
   "@matomezu/base:The text you have not sent will be lost. Copy it first":
     "Nicht gesendeter Text geht verloren. Kopieren Sie ihn zuerst",
-  "@matomezu/base:This is done in your usual browser": "Das geht nur in Ihrem üblichen Browser",
+  "@matomezu/base:You can see this in your browser": "Sie können dies im Browser ansehen",
   "@matomezu/base:Open in your usual browser": "Im üblichen Browser öffnen",
   "@matomezu/base:Could not open it. Run “{command}” in a terminal":
     "Konnte nicht geöffnet werden. Führen Sie „{command}“ in einem Terminal aus",

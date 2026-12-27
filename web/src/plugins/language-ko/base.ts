@@ -1358,7 +1358,7 @@ export const KO_BASE = {
   "@matomezu/base:open matomezu beside the chat": "matomezu를 옆에서 열어 줘",
   "@matomezu/base:The text you have not sent will be lost. Copy it first":
     "아직 보내지 않은 글은 사라집니다. 먼저 복사하세요",
-  "@matomezu/base:This is done in your usual browser": "이 작업은 평소 쓰는 브라우저에서 합니다",
+  "@matomezu/base:You can see this in your browser": "브라우저에서 볼 수 있습니다",
   "@matomezu/base:Open in your usual browser": "평소 쓰는 브라우저에서 열기",
   "@matomezu/base:Could not open it. Run “{command}” in a terminal":
     "열지 못했습니다. 터미널에서 {command}을(를) 실행하세요",

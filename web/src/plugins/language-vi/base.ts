@@ -1304,7 +1304,7 @@ export const VI_BASE = {
   "@matomezu/base:open matomezu beside the chat": "mở matomezu bên cạnh cuộc trò chuyện",
   "@matomezu/base:The text you have not sent will be lost. Copy it first":
     "Văn bản chưa gửi sẽ bị mất. Hãy sao chép trước",
-  "@matomezu/base:This is done in your usual browser": "Thao tác này được thực hiện trong trình duyệt thường dùng",
+  "@matomezu/base:You can see this in your browser": "Bạn có thể xem nội dung này trong trình duyệt",
   "@matomezu/base:Open in your usual browser": "Mở trong trình duyệt thường dùng",
   "@matomezu/base:Could not open it. Run “{command}” in a terminal":
     "Không mở được. Hãy chạy “{command}” trong terminal",
