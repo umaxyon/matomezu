@@ -3,7 +3,7 @@
 
 import { expect, test } from "bun:test"
 import { type Folder, HOME_ID, type HomeFolder, type Library, type PlainFolder } from "../../../web/src/core/folders"
-import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
+import { WORKER_BOOKS } from "../../../web/src/plugins/base/library/backyards"
 import { draggable, droppable } from "../../../web/src/plugins/base/library/drop"
 import { rowsIn } from "../../../web/src/plugins/base/library/library-rows"
 import {
@@ -44,7 +44,7 @@ const library = (): Library => {
   const yard = {
     folderRole: "backyard",
     id: YARD,
-    backyard: TICKETS_HISTORY.id,
+    backyard: WORKER_BOOKS.id,
     lineup: [
       { kind: "book", id: "wb", workKey: { subject: "t", id: "1" } },
       { kind: "book", id: "wc", workKey: { subject: "t", id: "2" } },

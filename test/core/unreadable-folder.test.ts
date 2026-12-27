@@ -599,7 +599,7 @@ test("書庫から外した物と、読めない物のフォルダの直下の�
 })
 
 describe("バックヤードに在った物", () => {
-  const TICKETS = "@matomezu/base:tickets-history"
+  const TICKETS = "@matomezu/base:worker-books"
   const YARD = backyardIdOf(TICKETS)
   const key = { subject: "s", id: "k1" }
   // b5 はバックヤードから読めない物のフォルダへ移っていた（今は読める）。yard はバックヤードの今の並び
@@ -643,7 +643,7 @@ describe("バックヤードに在った物", () => {
 })
 
 describe("バックヤードに在った物の持ち主", () => {
-  const TICKETS = "@matomezu/base:tickets-history"
+  const TICKETS = "@matomezu/base:worker-books"
   const YARD = backyardIdOf(TICKETS)
   const rows = (subject: string): Rows => {
     const r = worldRows([testBook("b5", "B5", [drawingPage("p5")])])
@@ -761,7 +761,7 @@ describe("書庫を整える: 足りないシステムフォルダを足し、�
   })
 
   test("定義が在って行の無いバックヤードを、どこにも入れない空の行で足す。2 回目は何も書かない", () => {
-    const TICKETS = "@matomezu/base:tickets-history"
+    const TICKETS = "@matomezu/base:worker-books"
     const rows = worldRows([testBook("b1", "B", [drawingPage("p1")])])
     const done = full(rows) as Settled
     const id = backyardIdOf(TICKETS)

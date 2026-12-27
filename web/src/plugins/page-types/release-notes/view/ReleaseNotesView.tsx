@@ -17,9 +17,9 @@ import {
   NO_RECORD_PARENT,
   NOT_IN_BOX,
   RecordOpenButton,
-  TicketStubIcon,
   useAnchorRef,
   useAnchorsScroll,
+  WorkRecordStubIcon,
 } from "../../../base/ui"
 import { kit } from "../kit"
 import { notesReadsOf, type ReleaseNoteLine, releaseNoteDaysOf } from "../lines"
@@ -77,7 +77,7 @@ function Line({ line }: { line: ReleaseNoteLine }) {
         className={styles.line}
       >
         <span className={styles.stub}>
-          <TicketStubIcon />
+          <WorkRecordStubIcon />
         </span>
         <EmojiText text={line.text} />
       </RecordOpenButton>

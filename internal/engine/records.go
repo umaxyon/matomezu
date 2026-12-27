@@ -247,7 +247,7 @@ type BackyardBook struct {
 	Pages    int    `json:"pages"`
 }
 
-// RecordBooks は、種類 kind のレコード ids のうち、AI に見せるバックヤード（base の tickets-history など。定義が名乗る）にブックが在る物の id → そのブックの並び。
+// RecordBooks は、種類 kind のレコード ids のうち、AI に見せるバックヤード（base の worker-books など。定義が名乗る）にブックが在る物の id → そのブックの並び。
 // folders は書庫のフォルダの行の全部
 func (e *Engine) RecordBooks(kind string, ids []string, folders []json.RawMessage) (out map[string][]BackyardBook, err error) {
 	in, err := json.Marshal(ids)

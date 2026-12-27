@@ -175,27 +175,15 @@ func (h *Hub) installedID(dir string) string {
 	return filepath.ToSlash(rel)
 }
 
-// PluginState は、入れた追加プラグイン 1 つの様子（matomezu list-plugins の 1 行）。
-// State は on（有効）・off（利用者が無効にした）・unmet（依存先が足りずに無効で組んだ）・failed（有効にしたのに組めず、常駐が無効に戻した）・
-// dropped（立つときに読めずに外した）。Warned は、有効だが定義の一部が効いていない（設定画面の行と同じ）
-type PluginState struct {
-	ID      string         `json:"id"`
-	Version string         `json:"version,omitempty"` // 外した物には無い
-	State   string         `json:"state"`
-	Warned  bool           `json:"warned,omitempty"`
-	Unmet   []plugin.Unmet `json:"unmet,omitempty"`
-	Reason  string         `json:"reason,omitempty"` // failed の訳
-}
-
 // PluginStates は、入れた追加プラグインの様子（足した順。そのあとに外した物）。設定画面の行と同じく pluginProblems から決める
-func (h *Hub) PluginStates() []PluginState {
+func (h *Hub) PluginStates() []plugin.State {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	p := h.pluginProblems()
-	out := make([]PluginState, 0, len(h.plugins)+len(p.Dropped))
+	out := make([]plugin.State, 0, len(h.plugins)+len(p.Dropped))
 	for _, b := range h.plugins {
 		id := b.Manifest.ID
-		s := PluginState{ID: id, Version: b.Manifest.Version, State: "on"}
+		s := plugin.State{ID: id, Version: b.Manifest.Version, State: "on"}
 		if why, ok := p.Failed[id]; ok {
 			s.State, s.Reason = "failed", why
 		} else if unmet, ok := p.Unmet[id]; ok {
@@ -215,7 +203,7 @@ func (h *Hub) PluginStates() []PluginState {
 		if id == "" {
 			id = d.Folder
 		}
-		out = append(out, PluginState{ID: id, State: "dropped"})
+		out = append(out, plugin.State{ID: id, State: "dropped"})
 	}
 	return out
 }

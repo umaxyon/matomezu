@@ -10,7 +10,7 @@ import {
   withRecordAnnotations,
 } from "../../../web/src/core/record-annotation"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
-import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
+import { WORKER_BOOKS } from "../../../web/src/plugins/base/library/backyards"
 import { PROJECT, type Project } from "../../../web/src/plugins/taskboard/project"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket/ticket"
 import { CORE_CATALOG, libraryWith } from "../../support"
@@ -46,7 +46,7 @@ export function boardActions(today: string, lang: "ja" | "en") {
 // history なら、ワーカーブックのバックヤードも置く
 export function board({ history = false } = {}) {
   const library = libraryWith([])
-  const yards = [A("project-info"), ...(history ? [TICKETS_HISTORY.id] : [])]
+  const yards = [A("project-info"), ...(history ? [WORKER_BOOKS.id] : [])]
   let w: World = {
     pages: library.pages,
     folders: {

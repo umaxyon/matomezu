@@ -6,7 +6,7 @@ import { namingOf } from "../../../web/src/core/entry-titles"
 import { backyardIdOf, type Folder, type Folders, HOME_ID, type Pages } from "../../../web/src/core/folders"
 import { readerOf, sourceOf } from "../../../web/src/core/record-source"
 import type { Records } from "../../../web/src/core/records"
-import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
+import { WORKER_BOOKS } from "../../../web/src/plugins/base/library/backyards"
 import { rowsIn } from "../../../web/src/plugins/base/library/library-rows"
 import { entryPlaceOf } from "../../../web/src/plugins/base/library/open-target"
 import { LIBRARY_PLACE_OPEN } from "../../../web/src/plugins/base/library/screen"
@@ -67,12 +67,12 @@ const requested = (id: string) => ({
   requestedAt: "2026-11-01T00:00:00Z",
 })
 
-// バックヤード tickets-history に、ワークルーム r2 の作業（空きのときは、ワークルーム自身）のブック wb2 が在る書庫の表
+// バックヤード worker-books に、ワークルーム r2 の作業（空きのときは、ワークルーム自身）のブック wb2 が在る書庫の表
 const folders: Folders = {
   [YARD]: {
     folderRole: "backyard",
     id: YARD,
-    backyard: TICKETS_HISTORY.id,
+    backyard: WORKER_BOOKS.id,
     lineup: [{ kind: "book", id: "wb2", workKey: { subject: WORKROOM.id, id: "r2" } }],
   } as Folder,
   // 管理者のブック ab
@@ -213,7 +213,7 @@ test("ワークルーム自身のワーカーブックの消える物: ノート
     [YARD]: {
       folderRole: "backyard",
       id: YARD,
-      backyard: TICKETS_HISTORY.id,
+      backyard: WORKER_BOOKS.id,
       lineup: [
         { kind: "book", id: "own", workKey: { subject: WORKROOM.id, id: "r1" } },
         { kind: "book", id: "tk", workKey: { subject: "@matomezu/taskboard:ticket", id: "r1" } },

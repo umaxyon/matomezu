@@ -3,7 +3,7 @@ import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { HOME_ID } from "../../../web/src/core/folders"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
-import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
+import { WORKER_BOOKS } from "../../../web/src/plugins/base/library/backyards"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
@@ -16,7 +16,7 @@ afterEach(cleanup)
 
 const BOOK = testBook("b1", "M-0626", [drawingPage("p1")])
 
-// worker: ブック b1 を tickets-history に置く（でなければ書庫の家に置く）。基本設定のダイアログをブックのタブで開いて返す
+// worker: ブック b1 を worker-books に置く（でなければ書庫の家に置く）。基本設定のダイアログをブックのタブで開いて返す
 function openBookTab(worker: boolean): HTMLElement {
   const store = createMatomezu({ controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja", plugins: BUILTIN_UI })
   const rows = worldRows([BOOK])
@@ -26,7 +26,7 @@ function openBookTab(worker: boolean): HTMLElement {
         {
           folderRole: "backyard",
           id: YARD,
-          backyard: TICKETS_HISTORY.id,
+          backyard: WORKER_BOOKS.id,
           lineup: [{ kind: "book", id: "b1", workKey: roomKey("r1") }],
         },
       ]

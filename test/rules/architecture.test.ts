@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test"
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { basename, dirname, join, resolve } from "node:path"
 import { importsIn, localName } from "../../scripts/import-graph"
+import { SUBJECT_ROLE_FIELDS, type SubjectRole } from "../../web/src/core/def/subject"
 import { MEDIATED, MEDIATED_CATALOG_KEYS, MEDIATED_FIELDS, MEDIATED_KEYS } from "../../web/src/core/mediator/assemble"
 import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import {
@@ -18,6 +19,7 @@ import {
   inOwnCrate,
   isView,
   LIBRARY_READERS,
+  pluginIdsIn,
   pluginRoot,
   ROOT,
   ROOT_FILES,
@@ -145,10 +147,39 @@ test("状態を変えるのは store の中だけ（画面は setState を使わ
 test("土台（core・store・ui）は、プラグインの物を id で名指さない", () => {
   const offenders = sources
     .filter(f => ["core", "store", "ui"].includes(crateOf(f.rel)))
-    .flatMap(f =>
-      [...f.text.replace(/\/\/.*$/gm, "").matchAll(/["'`](@matomezu\/[^"'`]*)["'`]/g)].map(m => `${f.rel}: ${m[1]}`),
-    )
+    .flatMap(f => pluginIdsIn(f.text).map(id => `${f.rel}: ${id}`))
   expect(offenders).toEqual([])
+})
+
+test("プラグインの id は文の途中でも拾い、行末のコメントは除く", () => {
+  expect(
+    pluginIdsIn('const text = "先に @matomezu/example:open と @matomezu/other を確認" // @matomezu/comment'),
+  ).toEqual(["@matomezu/example:open", "@matomezu/other"])
+})
+
+test("server が役のレコードから読むフィールドは core の取り決めにある", () => {
+  // 役ごとに、レコードを読む構造体の宣言を引く。recorded-calls だけは関数の中の無名の構造体
+  const records: Record<SubjectRole, [string, RegExp]> = {
+    participants: ["join.go", /^type participantRecord struct \{([^}]+)\}/m],
+    workrooms: ["join.go", /^type workroomRecord struct \{([^}]+)\}/m],
+    "paired-hosts": ["pairing.go", /^type pairedHostRecord struct \{([^}]+)\}/m],
+    "pairing-requests": ["pairing.go", /^type pairingRequestRecord struct \{([^}]+)\}/m],
+    "recorded-calls": ["recorded_calls.go", /h\.roles\["recorded-calls"\]\] \{\s+var r struct \{([^}]+)\}/],
+  }
+  const bad: string[] = []
+  for (const role of Object.keys(SUBJECT_ROLE_FIELDS) as SubjectRole[]) {
+    const [file, declaration] = records[role]
+    const text = readFileSync(join(ROOT, "internal/server", file), "utf8").replace(/\/\/.*$/gm, "")
+    const body = declaration.exec(text)?.[1]?.trim()
+    if (!body) throw new Error(`${file}: ${role} の構造体を読めない`)
+    const allowed = new Set<string>(SUBJECT_ROLE_FIELDS[role])
+    for (const line of body.split("\n")) {
+      if (!line.trim()) continue
+      const field = /\bjson:"([^",]+)(?:,[^"]*)?"/.exec(line)?.[1]
+      if (!field || !allowed.has(field)) bad.push(`${file}: ${role}: ${line.trim()}`)
+    }
+  }
+  expect(bad).toEqual([])
 })
 
 describe("プラグインをまたぐ決まり（メディエーター）", () => {
@@ -505,7 +536,7 @@ const GO_ALLOWED: Record<string, readonly string[]> = {
   browser: [],
   aiwire: [],
   process: [],
-  peer: [],
+  peer: ["privatefile"],
   firewall: [],
   npmreg: [],
   ptyrun: ["privatefile"],
@@ -545,7 +576,7 @@ test("Go のパッケージは internal の下と、実行ファイルの入口�
   expect(readsClients).toEqual([])
 })
 
-// cmd/matomezu の AI の側のコマンド（フック・MCP・watch）は server を読まない（共に使う物は aiwire・process）。読むのは常駐を立てる所だけ
+// ほかのコマンドが server と共に使う物は、役割の合う、server が読めるパッケージに置く（AI の側のコマンドなら aiwire・process）
 test("cmd/matomezu で internal/server を読むのは、常駐を立てる所（serve.go・hosts.go）だけ", () => {
   const dir = join(ROOT, "cmd/matomezu")
   const readsServer = readdirSync(dir)
