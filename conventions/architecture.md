@@ -48,9 +48,10 @@
 | パッケージ | 役割 | 読んでよいもの |
 |---|---|---|
 | `storage` | matomezu のデータ（ブック・設定など）の保存（SQLite か PostgreSQL）。ブックの中身は、ページとフォルダの行に分けるための土台のフィールド（エントリの種類・id、フォルダの役〈`folderRole`〉、バインダのバインダ背景のページ〈`background`〉）のほかは解釈しない（一度きりのデータの移し替えは除く） | `privatefile` |
-| `plugin` | 追加プラグインのフォルダ（`matomezu.json`）を読み、Go に組み込んだ esbuild で変換する。プラグイン API の版と、開発者プロジェクトの雛形（`matomezu new-plugin` が書く）を持ち、ほかの人に渡す zip にまとめる（`matomezu pack-plugin`） | なし |
+| `plugin` | 追加プラグインのフォルダ（`matomezu.json`）を読み、Go に組み込んだ esbuild で変換する。プラグイン API の版と、開発者プロジェクトの雛形（`matomezu new-plugin` が書く）を持ち、ほかの人に渡す zip にまとめる（`matomezu pack-plugin`）。追加プラグインの zip・tgz を広げる | なし |
+| `imageasset` | アセットの SVG を安全な形に書き直し、JPEG の EXIF の向きを読み取って画像に反映する | なし |
 | `engine` | ホストのエンジン: `engine.js` を goja で動かし、アクション・組み直し・ブックとアノテーションの確かめを行う | `plugin` |
-| `server` | ホスト: HTTP の口・知らせ（SSE）・窓・データをまとめる Hub | `aiwire`・`engine`・`firewall`・`npmreg`・`peer`・`plugin`・`process`・`storage` |
+| `server` | ホスト: HTTP の口・知らせ（SSE）・窓・データをまとめる Hub | `aiwire`・`engine`・`firewall`・`imageasset`・`npmreg`・`peer`・`plugin`・`process`・`storage` |
 | `mcp` | AI に matomezu を MCP 公開ツールとして渡すサーバー。ホストのエンドポイント(MCP)（`/api/ai/...`）にだけ話す | `aiwire` |
 | `aiwire` | `mcp`・AI の側のコマンド（フック・watch）とホストのエンドポイント(MCP)で同じでなければならない値と形（ヘッダの名前、部品の食い違いの中身と文など）。読み合えない物どうしが共に使う物だけを置く | なし |
 | `process` | AI のプログラムのプロセスが居るかと、プロセス id が通じる範囲の印。ホストと AI の側のコマンドが共に使う | なし |

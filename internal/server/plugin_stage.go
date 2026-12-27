@@ -19,9 +19,6 @@ import (
 	"github.com/umaxyon/matomezu/internal/plugin"
 )
 
-// maxStagedZip は、窓が送る zip の大きさの上限（node_modules などを除いた開発者プロジェクトが収まる大きさ）
-const maxStagedZip = 50 << 20
-
 // maxStaged は、持つ入れる元の数。超えたら古い物から捨てる（確かめのダイアログを閉じずに窓を閉じた物が溜まらないよう）
 const maxStaged = 8
 
@@ -274,19 +271,4 @@ func stageToken() (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(b[:]), nil
-}
-
-// projectRoot は、広げた dst の中の開発者プロジェクトのフォルダ: matomezu.json の在る dst か、dst の中にフォルダ 1 つだけが在ればその中
-func projectRoot(dst string) (string, error) {
-	if _, err := os.Stat(filepath.Join(dst, "matomezu.json")); err == nil {
-		return dst, nil
-	}
-	entries, err := os.ReadDir(dst)
-	if err != nil {
-		return "", err
-	}
-	if len(entries) == 1 && entries[0].IsDir() {
-		return filepath.Join(dst, entries[0].Name()), nil
-	}
-	return dst, nil
 }
