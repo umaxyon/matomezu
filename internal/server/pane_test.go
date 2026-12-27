@@ -240,6 +240,7 @@ func TestAPaneOpensTheUsualBrowser(t *testing.T) {
 
 // 更新と削除は、会話を名指さずに、鍵を全部無効にするよう知らせる
 func TestTheServerForgetsThePaneKeys(t *testing.T) {
+	t.Parallel()
 	o := Options{Panes: NewPaneTabs()}
 	openPaneTab(t, o.Panes, "a", paneSecret)
 	r := httptest.NewRequest("POST", "/"+aiwire.PanePath, strings.NewReader(`{"step":"forget"}`))
