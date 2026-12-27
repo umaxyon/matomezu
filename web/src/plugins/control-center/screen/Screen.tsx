@@ -159,9 +159,7 @@ export function ControlCenterScreen() {
             aria-hidden={hidden}
             inert={hidden}
           >
-            <SideColumnSlot
-              props={{ picked: chosen, menuHidden: compact && !menu, peopleHidden: compact && (!people || menu) }}
-            />
+            <SideColumnSlot picked={chosen} menuHidden={compact && !menu} peopleHidden={compact && (!people || menu)} />
           </div>
           <div className={styles.content} inert={compact && menu} data-max={retreat.left} ref={contentLandmark}>
             {areas.map(({ id, footer, View }) => (

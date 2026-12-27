@@ -105,7 +105,7 @@ test("長い参加者一覧とほかのホストは一緒に送り、詳細は�
 
 test("郵便箱の実幅が640pxを境に切り替わり、メニューから設定に届く", async ({ page }) => {
   await button(page, "メニュー").click()
-  await expect(page.locator('[data-mode="menu"] > [data-side="people"] > *').first()).toHaveAttribute("inert", "")
+  await expect(page.locator('[data-mode="menu"] > [data-side="people"]').first()).toHaveAttribute("inert", "")
   await expect(button(page, "全体設定")).toBeVisible()
   await button(page, "メニュー").click()
   await button(page, "郵便箱").click()

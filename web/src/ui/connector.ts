@@ -45,7 +45,7 @@ export const KEEP_ALL = "all"
 // 相手として強調する形が無いときの値
 export const NO_TARGET = "none"
 
-// 形を並べるビューが、形 1 つの要素に付ける印（id は形の id）
+// 形を並べるビューが、形 1 つの要素に付ける印（id は形の id。data-item は、ほかのプラグインがアイテムの上かを見分けるのにも読むので、属性の名前は約束）
 export const shapeElementProps = (id: string) => ({ "data-item": id, "data-shape": true }) as const
 
 // 窓の中の点（ポインタのイベントをそのまま渡せる）の下の要素を手前から見て、それを囲む一番内側の形の id を返す（線など、形の中に無い物は飛ばす。形が無ければ NO_HOVER）

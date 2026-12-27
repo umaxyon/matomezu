@@ -111,7 +111,7 @@ test("サイドカラムのウィジェットは、定義で名乗った物だ�
       title: kit.message("Extra") as never,
       slots: ["@matomezu/control-center:side-column"],
       place: "@matomezu/control-center:side-column",
-      ...(id === "people" ? { "@matomezu/control-center:compact-with-participants": true as const } : {}),
+      ...(id === "people" ? { "@matomezu/control-center:narrow-with-participants": true as const } : {}),
       view: () => <p data-ex-side={id}>extra</p>,
     })
   renderCenter(definePluginUi(kit.plugin({}), { widgets: [side("people"), side("menu")] }))
