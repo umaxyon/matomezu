@@ -33,7 +33,7 @@ type hostQueues struct {
 	// heldKept は、置き場所に書いた、未配達のメッセージ（ホスト接続待ち）の残す形（held_message.go）
 	heldKept  json.RawMessage
 	lent      map[string]lentAssets        // 封筒の id → 運んで答えを待つ間、受けるホストに配るアセット（peer_asset.go）
-	receiving map[receivedID]*receivedOnce // ほかのホストから届き、行っている最中のレシーバー宛ての封筒（peer_asset.go の receiveOnce）
+	receiving map[receivedID]*receivedOnce // ほかのホストから届き、行っている最中のレシーバー宛ての封筒（receiveOnce）
 	// 未配達のメッセージ（ホスト接続待ち）を送り直してみる最初の間と上限（0 なら heldRetryFirst・heldRetryMax）
 	retryFirst, retryMax time.Duration
 	log                  io.Writer // 未配達のメッセージの出来事を書く所（nil なら常駐のログ。テストが替える。held_message.go の heldLog）
@@ -491,4 +491,49 @@ func (h *Hub) receiveNotApproved(env Envelope) bool {
 	}
 	h.runUndeliveredHeld(r, why)
 	return true
+}
+
+// receivedOnce は、ほかのホストから届いたレシーバー宛ての封筒 1 通を行った答え（行い終えるまで done は閉じない）
+type receivedOnce struct {
+	done chan struct{}
+	sent MessageSent
+}
+
+// receiveOnce は、ほかのホスト host から届いたレシーバー宛ての封筒 id を 1 回だけ行う（do）。行っている最中なら、その答えを待って返し、行って受けた id なら、行わずに受けたと答える。
+// 運ぶ側が答えを待ちきれずに同じ封筒を送り直しても、利用者があとで送り直しても、レコードを二度作らない。受けた id は常駐を起動し直しても残す（received。resident_kept.go）。
+// 受けなかった id は覚えない（あとで送り直されたら行う。h.mu を持たずに呼ぶ）
+func (h *Hub) receiveOnce(host, id string, do func() MessageSent) MessageSent {
+	key := receivedID{Host: host, ID: id}
+	q := &h.hostQueues
+	h.mu.Lock()
+	if _, ok := h.received.get(key.key()); ok {
+		h.mu.Unlock()
+		return MessageSent{OK: true}
+	}
+	q.mu.Lock()
+	r, running := q.receiving[key]
+	if !running {
+		if q.receiving == nil {
+			q.receiving = map[receivedID]*receivedOnce{}
+		}
+		r = &receivedOnce{done: make(chan struct{})}
+		q.receiving[key] = r
+	}
+	q.mu.Unlock()
+	h.mu.Unlock()
+	if running {
+		<-r.done
+		return r.sent
+	}
+	r.sent = do()
+	h.mu.Lock()
+	if r.sent.OK {
+		h.keepReceivedHeld(key)
+	}
+	q.mu.Lock()
+	delete(q.receiving, key)
+	q.mu.Unlock()
+	h.mu.Unlock()
+	close(r.done)
+	return r.sent
 }

@@ -455,27 +455,6 @@ func (h *Hub) refetchRooms(e *hostEntrance, hostID string) {
 	})
 }
 
-// fetchOnce は、鍵 key ごとに、fetch を 1 つずつ行う（している間にまた頼まれたら、終わってからもう 1 度。ps.mu を持たずに呼ぶ）
-func (ps *peerState) fetchOnce(key string, fetch func()) {
-	ps.mu.Lock()
-	if ps.fetching[key] != fetchIdle {
-		ps.fetching[key] = fetchAgain
-		ps.mu.Unlock()
-		return
-	}
-	for {
-		ps.fetching[key] = fetchBusy
-		ps.mu.Unlock()
-		fetch()
-		ps.mu.Lock()
-		if ps.fetching[key] != fetchAgain {
-			delete(ps.fetching, key)
-			ps.mu.Unlock()
-			return
-		}
-	}
-}
-
 // peerCopy は、ペアリングしたホスト 1 つの写し（まだ取っていない物は nil）
 type peerCopy struct {
 	rooms   *roomCopy
@@ -499,13 +478,6 @@ func (ps *peerState) roomCopyLocked(hostID string) *roomCopy {
 	}
 	return nil
 }
-
-// fetchOnce の鍵ごとの様子
-const (
-	fetchIdle  = 0 // していない（map に無い）
-	fetchBusy  = 1 // している
-	fetchAgain = 2 // している間にまた頼まれた
-)
 
 // fetchRooms は、相手の取り直しの口に頼み、答えで写しを直して窓に知らせる
 func (h *Hub) fetchRooms(e *hostEntrance, hostID, epoch string, since int) {
@@ -564,11 +536,6 @@ func (ps *peerState) roomsOfLocked(hostID string) []RoomRow {
 		return nil
 	}
 	return rowsOf(statesOf(c.rows))
-}
-
-// peerClient は、ペアリングしたホスト hostID に、固定した鍵で頼む口
-func peerClient(e *hostEntrance, hostID string) *http.Client {
-	return peer.Client(e.config.Identity, hostID, int(e.proto.Load()), peerAskTimeout)
 }
 
 // --- AI が読む ---

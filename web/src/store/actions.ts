@@ -189,8 +189,7 @@ interface FrameActions {
 export interface PlaceActions {
   // そのステージから呼んだコマンドを行う。出ていない・押せないコマンドは行わず、行ったか返す
   command<Id extends CommandId>(stage: string, id: Id, ...args: CommandArgs<Id>): boolean
-  // そのステージから開くダイアログを出す（出ていたものは閉じる）。値を渡すダイアログには、その値を渡す
-  // ダイアログを開く。at は、開く場所: ステージの id か、開いているスクリーンの id（ステージを持たないスクリーンから開くとき）。どちらでもなければ開かない
+  // ダイアログを開く（開いていたものは閉じ、値を受け取るものには args を渡す）。at は、開く場所: ステージの id か、開いているスクリーンの id（ステージを持たないスクリーンから開くとき）。どちらでもなければ開かない
   openDialog<Id extends DialogId>(at: string, id: Id, ...args: DialogArgs<Id>): void
   // 場所 from（ステージの id か、開いているスクリーンの id）で右クリックされた物 target のメニュー id を、画面の座標 at に出す（出ていたものは閉じる）
   openContextMenu(from: string, id: string, target: unknown, at: Point, opens?: MenuOpens): void
@@ -339,7 +338,6 @@ export const REFUSED_WINDOW_ACTIONS: WindowActions = {
   continueStep: NOTHING,
 }
 
-// 画面の操作（store が持つ形。場所に向ける操作は、場所を第 1 引数に取る）
 // アクションを行わずに確かめる操作。プラグイン API には出さない（base の元に戻す・やり直すが、store/commands/def.ts の tryPerformOf で読む）
 export interface ProbeActions {
   // アクションを行わずに、今の状態で行ったらどうなるかの答えを返す（状態に入れず、ホストにも送らず、画面の履歴にも入れない。
@@ -347,6 +345,7 @@ export interface ProbeActions {
   tryPerform<Id extends ActionId>(id: Id, ...args: PerformArgs<Id>): Finished<Id> | { ok: false; reason: "needs-rows" }
 }
 
+// 画面の操作（store が持つ形。場所に向ける操作は、場所を第 1 引数に取る）
 export interface Actions extends WindowActions, FrameActions, PlaceActions, ProbeActions {}
 
 // 窓に向ける操作の名前（WindowActions に操作を足したら、ここにも書く。書き忘れは型の誤り）。プラグインに渡す操作は、store の操作からこれと場所に向ける物だけを選ぶ

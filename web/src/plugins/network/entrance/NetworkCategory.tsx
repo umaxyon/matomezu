@@ -32,6 +32,7 @@ import { PORT_REPICK_DIALOG } from "../dialogs"
 import { kit } from "../kit"
 import { shownHostKey } from "../other-hosts/hosts"
 import { CONNECT_HOSTS, HOST_NAME, LAN_SCREEN } from "../settings"
+import { worstFirewall } from "./firewall"
 import { LanEntranceRows } from "./LanEntrance"
 import styles from "./NetworkCategory.module.css"
 
@@ -202,12 +203,6 @@ function FirewallSetting({
     </div>
   )
 }
-
-const FIREWALL_ORDER = ["ineffective", "absent", "allowed"] as const
-
-// 規則の様子のうち一番悪い物（無ければ許可している）
-export const worstFirewall = (states: readonly (typeof FIREWALL_ORDER)[number][]): (typeof FIREWALL_ORDER)[number] =>
-  FIREWALL_ORDER.find(s => states.includes(s)) ?? "allowed"
 
 function Address({ text }: { text: string }) {
   return (

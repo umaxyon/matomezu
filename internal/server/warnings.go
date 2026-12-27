@@ -119,8 +119,8 @@ func withWarnings(catalog json.RawMessage, warnings []engine.Warning) json.RawMe
 	return out
 }
 
-// recordWarnings は、ブック ids を確かめた結果 found を一覧に持つ（変わった warning はログに書く。h.mu を持って呼ぶ）
-func (h *Hub) recordWarnings(ids []string, found []engine.BookWarning) {
+// holdBookWarnings は、ブック ids を確かめた結果 found を一覧に持つ（変わった warning はログに書く。h.mu を持って呼ぶ）
+func (h *Hub) holdBookWarnings(ids []string, found []engine.BookWarning) {
 	before := map[engine.Warning]bool{}
 	for _, id := range ids {
 		if n, ok := h.bookWarnings[id]; ok {

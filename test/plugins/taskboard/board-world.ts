@@ -5,7 +5,7 @@ import { type Actor, USER } from "../../../web/src/core/actor"
 import { backyardIdOf } from "../../../web/src/core/folders"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
 import {
-  type RecordAnnotations,
+  type RecordAnnotationTable,
   recordAnnotationsIn,
   withRecordAnnotations,
 } from "../../../web/src/core/record-annotation"
@@ -64,7 +64,7 @@ export function board({ history = false } = {}) {
     counters: {},
   }
   // レコードのアノテーション（種類 → id → 並び）
-  let notes: RecordAnnotations = {}
+  let notes: RecordAnnotationTable = {}
   let n = 0
   const act = (actor: Actor, action: string, args: unknown, on?: { record: string; subject?: string }) => {
     w = { ...w, recordAnnotations: recordAnnotationsIn(notes) }

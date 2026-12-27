@@ -63,8 +63,6 @@ import { useBodyUpdateLine } from "./useBodyUpdateLine"
 import { useWorkroomNames } from "./useWorkroomNames"
 import { historyRows, laneNamesOf } from "./view"
 
-// ワーカーブックが無いときに、ブックとアンサーシートを読むフックへ渡す id（どのブックにも当たらない）
-
 export function TicketScreen() {
   const t = useMessages(kit)
   const id = useScreen(TICKET_SCREEN).props.ticket

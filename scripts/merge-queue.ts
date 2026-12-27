@@ -349,8 +349,6 @@ export async function runStep(s: Step, queue: string, logs: string, stop?: Abort
   return result({ ok: false, failures, log, rerun: "passed" })
 }
 
-// 軽い物は全部流して落ちた所をまとめて返す。go はいつも流し、軽い物がどれも通れば、go と同時に e2e を流す。
-// go が落ちたら e2e を止めて、e2e の結果は返さない
 // testAll が流す段（テストが作り物を渡す）
 export type Steps = {
   install: string[]
@@ -366,6 +364,8 @@ export const STEPS: Steps = {
   e2e: e2eStep,
 }
 
+// インストールが通れば、軽い物を全部流して落ちた所をまとめて返す。go も流し、軽い物がどれも通れば、go と同時に e2e を流す。
+// go が落ちたら e2e を止めて、e2e の結果は返さない
 export async function testAll(queue: string, logs: string, steps: Steps = STEPS): Promise<StepResult[]> {
   keepEarlier(logs)
   mkdirSync(logs, { recursive: true })

@@ -21,7 +21,7 @@ export type Revealable =
   | { reveal(id: string): void; hold?(el: Element): () => void }
   | { reveal?(id: string): void; hold(el: Element): () => void }
 
-// 要素ごとの実装（名乗り出た要素の印は revealable-dom.ts）
+// 要素ごとの実装（名乗り出た要素の印は REVEALABLE_ATTR）
 const registered = new WeakMap<Element, { current: Revealable }>()
 // 見せたまま持っている要素ごとの、頼まれている数と離す関数
 const holding = new WeakMap<Element, { count: number; release: () => void }>()

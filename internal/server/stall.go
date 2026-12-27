@@ -3,15 +3,13 @@ package server
 // 停滞: 生きている参加者のワークルームが作業中のまま、最後に呼ばれてから決まった長さが過ぎ、利用者を待っていない様子（決めるのは base の stall.ts）。
 // 常駐は StallCheckEvery ごとに確かめ、様子を窓に知らせ（participantLive の Stalled）、停滞した AI に 1 度だけ知らせる。
 // 知らせた覚えは、その AI がツールを使って動いたら消す（ターンが始まっただけでは消さない。知らせで起きて待つだけの AI に送り直さない）。
-// 停滞を決めるのに要る、常駐だけが知る様子（利用者トリガートークのときの作業・最後にターンが始まった時刻・利用者にツールの許可を求めているか）もここで持つ。
+// 停滞を決めるのに要る、常駐だけが知る様子（利用者トリガートークのときの作業・最後にターンが始まった時刻・利用者にツールの許可を求めているか）の入れ物（stallNote）もここで持つ（許可の印の上げ下げは permission_ask.go）。
 // 待ち催促（作業中の AI が利用者を待ったまま決まった長さ動かなければ、利用者に郵便を 1 通足す。AI待機対象 1 つに 1 度の覚えはワークルームのレコードにあるので、起動し直しても重ねない）もここで確かめる。
 // ターンの終わりのマージ催促（同じ判定で、作業中で利用者を待っていない AI のブランチにだけあるコミットがあれば 1 度催促する）と、催促した覚えもここで持つ。どれも常駐だけが持つ記録で、起動し直すと消える
 
 import (
 	"errors"
 	"fmt"
-	"maps"
-	"slices"
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
@@ -42,7 +40,7 @@ type stallNote struct {
 	// mergeNudged は、マージを催促した作業のレコードとブランチの先頭のコミット（同じ物には催促し直さない。作業が替わるか先頭が進めば、また催促する）
 	mergeNudged mergeNudge
 	// goOnNudged は、今の作業を続けるよう促した作業のレコード（同じ作業には促し直さない。作業が替わって戻っても）。
-	// askingTools と同じく、変えるときは写してから足す
+	// 変えるときは写してから足す
 	goOnNudged map[engine.WorkKey]bool
 }
 
@@ -290,56 +288,9 @@ func (h *Hub) workingUnreachedLocked(p, wake string) bool {
 	return wake == engine.WakeLost && h.stalls[p].inTurn
 }
 
-// waitsOf は、許可を求めているツールの覚え asking の、待っているフックの全部
-func waitsOf(asking map[string][]*permissionWait) []*permissionWait {
-	return slices.Concat(slices.Collect(maps.Values(asking))...)
-}
-
-// permissionAskedLocked は、参加者 p の AI のプログラムが、鍵 tool のツールの使用の許可を利用者に求めたことを覚え、停滞を解く（利用者を待っている。h.mu を持って呼ぶ）
-func (h *Hub) permissionAskedLocked(p, tool string) {
-	stalled, was := h.stalledLocked(p), h.askingPermissionLocked(p)
-	st := h.stalls[p]
-	asking := map[string][]*permissionWait{tool: nil}
-	maps.Copy(asking, st.askingTools)
-	st.askingTools = asking
-	st.stalled = false
-	h.setStallLocked(p, st)
-	h.askingMovedLocked(p, stalled, was)
-}
-
-// askingPermissionLocked は、参加者 p の AI のプログラムが、ツールの使用の許可を利用者に求めていて、利用者がまだ答えていないか（h.mu を持って呼ぶ）
-func (h *Hub) askingPermissionLocked(p string) bool {
-	return len(h.stalls[p].askingTools) > 0
-}
-
 // askingMovedLocked は、参加者 p の停滞（前は stalled）か、許可を求めている様子（前は asking）が変わっていれば、窓に 1 度だけ知らせる（h.mu を持って呼ぶ）
 func (h *Hub) askingMovedLocked(p string, stalled, asking bool) {
 	if h.stalledLocked(p) != stalled || h.askingPermissionLocked(p) != asking {
-		h.announceLive(p)
-	}
-}
-
-// permissionAnsweredLocked は、参加者 p が許可を求めている印を下ろし、全部下りたら窓に知らせる（h.mu を持って呼ぶ）: 鍵 tool のツールを使い終えた・
-// その許可の問いに利用者が答えたならそのツールの印を、tool が空なら（ターンが終わった・どの問いに答えたかを部品が知らない）全部を。
-// 断られてツールを使わずにターンが終わることもある
-func (h *Hub) permissionAnsweredLocked(p, tool string) {
-	st, ok := h.stalls[p]
-	if !ok || len(st.askingTools) == 0 {
-		return
-	}
-	asking, ended := map[string][]*permissionWait{}, waitsOf(st.askingTools)
-	if tool != "" {
-		asking = maps.Clone(st.askingTools)
-		delete(asking, tool)
-		ended = st.askingTools[tool]
-	}
-	endWaitsLocked(ended)
-	st.askingTools = asking
-	h.stalls[p] = st
-	if len(ended) > 0 {
-		h.permissionAsksChangedLocked()
-	}
-	if len(asking) == 0 {
 		h.announceLive(p)
 	}
 }

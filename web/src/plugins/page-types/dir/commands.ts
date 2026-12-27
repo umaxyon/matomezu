@@ -235,7 +235,7 @@ export const NODE_KIND_PICK = kit.defineCommand({
   },
 })
 
-// 選んでいる行（根も）のノードの設定のダイアログ（名前・説明・色）を開く
+// 選んでいる行（根も）のノードの設定のダイアログ（名前・説明）を開く
 export const NODE_SETTINGS = kit.defineCommand({
   id: "node-settings",
   performs: [NODE_UPDATE.id],

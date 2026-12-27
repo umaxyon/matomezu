@@ -193,7 +193,7 @@ type Hub struct {
 	worktreeTold           map[worktreePair]bool                 // worktree 重複通知を送った参加者の組（worktree.go）
 	worktreeFarTold        map[worktreeFar]bool                  // worktree 重複通知を送った、参加者と同機ホストのワークルームの組（worktree_far.go）
 	pending                []pendingMessage                      // 承認待ちの AI 間メッセージ（届いた順。置き場所に残す。pending_message.go）
-	received               recentKept[receivedID]                // ほかのホストから受けた、レシーバー宛ての封筒（ホストごとに receivedPerHost 件まで。peer_asset.go の receiveOnce。置き場所に残す。resident_kept.go）
+	received               recentKept[receivedID]                // ほかのホストから受けた、レシーバー宛ての封筒（ホストごとに receivedPerHost 件まで。peer_payload.go の receiveOnce。置き場所に残す。resident_kept.go）
 	receivedKept           json.RawMessage                       // 置き場所に書いた、受けた封筒の残す形（resident_kept.go）
 	repliesKept            json.RawMessage                       // 置き場所に書いた、返事を待つ 1 通の残す形（resident_kept.go）
 	sentAwayKept           json.RawMessage                       // 置き場所に書いた、AI が送り手の 1 通の控えの残す形（resident_kept.go）
@@ -462,7 +462,7 @@ func (h *Hub) checkBooks(ids []string) error {
 	if err != nil {
 		return err
 	}
-	h.recordWarnings(ids, found)
+	h.holdBookWarnings(ids, found)
 	return nil
 }
 
