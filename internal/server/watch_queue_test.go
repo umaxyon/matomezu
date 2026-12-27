@@ -10,6 +10,7 @@ import (
 )
 
 func TestApplyWakeResult(t *testing.T) {
+	t.Parallel()
 	now := time.Unix(1000, 0)
 	lent := wakeItem{seq: 1, lentTo: 7}
 	with := wakeItem{seq: 2, lentTo: 7, lentWith: 1}
