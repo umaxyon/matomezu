@@ -1,6 +1,6 @@
 # Build your first matomezu plugin
 
-[日本語](README.ja.md) · [API by task](api.md) · [SDK index](index.md)
+[日本語](README.ja.md) · [API by task](api.md) · [SDK index](index.md) · [Ids you may name](ids.md)
 
 Save a short note, read it back in a test, install the plugin locally and package it for someone else.
 
