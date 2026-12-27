@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,6 +27,35 @@ func (claudePaneCmd) Run() error {
 		claudePaneNote(hook)
 		return nil
 	}
+	guardPaneTool(os.Stdout, hook.ToolName, func(out io.Writer) error { return claudePaneBefore(out, hook) })
+	return nil
+}
+
+// guardPaneTool は、内蔵ブラウザのツール tool を使う前の仕事 before をする。失敗したら、使わせない答えを out に書く。
+// フックの行（hooks.json）は、matomezu が見つからないときにほかのサイトのツールまで止めないよう、いつも成功で終わる。だから、matomezu の中の失敗は、終了番号でなくこの答えで止める
+func guardPaneTool(out io.Writer, tool string, before func(out io.Writer) error) {
+	var answer bytes.Buffer
+	if err := caught(func() error { return before(&answer) }); err != nil {
+		answer.Reset()
+		if claudeprogram.PaneTool(tool) {
+			claudeprogram.DenyTool(&answer, fmt.Sprintf("%s (%v)", paneNoAnswer, err))
+		}
+	}
+	_, _ = out.Write(answer.Bytes())
+}
+
+// caught は run をして、落ちたら（panic）それも失敗として返す
+func caught(run func() error) (err error) {
+	defer func() {
+		if failed := recover(); failed != nil {
+			err = fmt.Errorf("%v", failed)
+		}
+	}()
+	return run()
+}
+
+// claudePaneBefore は、内蔵ブラウザのツールを使う前のフック hook の仕事
+func claudePaneBefore(out io.Writer, hook hookInput) error {
 	hook.Host = hookHost(claudeprogram.HooksSendHost)
 	h, err := openHome()
 	if err != nil {
@@ -37,11 +67,11 @@ func (claudePaneCmd) Run() error {
 	}
 	if s == nil {
 		if here && claudeprogram.PaneTool(hook.ToolName) {
-			claudeprogram.DenyTool(os.Stdout, paneNoAnswer)
+			claudeprogram.DenyTool(out, paneNoAnswer)
 		}
 		return nil
 	}
-	claudePaneStart(os.Stdout, hook, s.URL, here, paneAPI(s))
+	claudePaneStart(out, hook, s.URL, here, paneAPI(s))
 	return nil
 }
 

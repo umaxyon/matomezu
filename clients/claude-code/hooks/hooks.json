@@ -13,7 +13,12 @@
       {
         "matcher": "mcp__Claude_Browser__.*",
         "hooks": [
-          { "type": "command", "command": "matomezu claude-code hook pane", "timeout": 90, "onFailure": "block" }
+          {
+            "type": "command",
+            "command": "matomezu claude-code hook pane; exit 0",
+            "timeout": 90,
+            "onFailure": "block"
+          }
         ]
       }
     ],

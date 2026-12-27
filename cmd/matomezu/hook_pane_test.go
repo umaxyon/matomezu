@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io"
 	"net"
+	"os"
 	"strings"
 	"testing"
 
@@ -210,5 +212,33 @@ func TestThePaneHookTellsWhatAToolMayDo(t *testing.T) {
 		if _, told := paneStart(t, c.tool, c.input, nil); told.Types != c.types || told.Seconds != c.seconds {
 			t.Errorf("%s %s tells types %v, %d seconds; want %v, %d", c.tool, c.input, told.Types, told.Seconds, c.types, c.seconds)
 		}
+	}
+}
+
+// 使う前の仕事が失敗しても落ちても、書きかけの答えを捨てて使わせない（フックの行は、いつも成功で終わるため）
+func TestThePaneHookDeniesWhenItFails(t *testing.T) {
+	for name, fail := range map[string]func() error{
+		"an error": func() error { return errors.New("no home") },
+		"a panic":  func() error { panic("broken") },
+	} {
+		var out bytes.Buffer
+		guardPaneTool(&out, "mcp__Claude_Browser__computer", func(half io.Writer) error {
+			_, _ = half.Write([]byte("{"))
+			return fail()
+		})
+		if !json.Valid(out.Bytes()) || !strings.Contains(out.String(), `"permissionDecision":"deny"`) {
+			t.Errorf("%s answers %q", name, out.String())
+		}
+	}
+}
+
+// matomezu が見つからないときは、ほかのサイトのツールまで止めない。時間切れだけは止める
+func TestThePaneHookLineEndsWellWithoutMatomezu(t *testing.T) {
+	b, err := os.ReadFile("../../clients/claude-code/hooks/hooks.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), `"command": "matomezu claude-code hook pane; exit 0", "timeout": 90, "onFailure": "block"`) {
+		t.Error("the PreToolUse line of the pane hook must end with exit 0 and block when it takes too long")
 	}
 }
