@@ -695,7 +695,6 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Back to the screen": "回到畫面",
   "@matomezu/base:Drag it onto the page": "拖曳到頁面上",
   "@matomezu/base:Shown at {percent}% of its size on the page": "在頁面上以 {percent}% 的大小顯示",
-  "@matomezu/base:Does not fit on the paper at this size": "超出紙張大小",
   "@matomezu/base:Sample shown large": "範例放大顯示",
   "@matomezu/base:Copy example": "複製範例",
   "@matomezu/base:Copy to library": "複製到書庫",

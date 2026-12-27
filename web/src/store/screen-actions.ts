@@ -7,7 +7,7 @@ import { findReference } from "../core/book"
 import { openableBookMetaIn, outsideBinderMetaIn, outsidePageMetaIn } from "../core/folders-tree"
 import { openablePageMeta } from "../core/library"
 import type { Stage } from "../core/stage"
-import { openedBookMeta, openedEntry } from "../core/stage"
+import { NOTHING_OPENED, openedBookMeta, openedEntry } from "../core/stage"
 import {
   closePrintPreview,
   endBackground,
@@ -31,6 +31,7 @@ import {
   mapBookScreenOfStage,
   mapScreen,
   mapScreenOfStage,
+  mapScreens,
   markedTransient,
   NO_SCREEN_DEF,
   type OpenedScreen,
@@ -48,6 +49,7 @@ import {
 } from "../core/window"
 import {
   close,
+  currentStage,
   evenDivider,
   focus,
   MAX_STAGES,
@@ -67,6 +69,23 @@ import { NO_STAGE, type OpenedPlace } from "./dialogs"
 import { pickerOpenedAt } from "./picker"
 import type { MatomezuState } from "./state"
 import { setToolAt } from "./tools-at"
+
+function samePlace(a: Stage, b: Stage): boolean {
+  const left = a.opened
+  const right = b.opened
+  if (left === right) return true
+  if (left === NOTHING_OPENED || right === NOTHING_OPENED || left.outermost.id !== right.outermost.id) return false
+  switch (left.kind) {
+    case "page":
+      return right.kind === "page" && left.page === right.page
+    case "binder":
+      return right.kind === "binder" && left.binder === right.binder
+    case "reference":
+      return right.kind === "reference" && left.reference === right.reference && left.chosen === right.chosen
+    case "none":
+      return right.kind === "none"
+  }
+}
 
 // 場所 at（スクリーンの id か、ステージの id）のスクリーン
 const screenAt = (win: WindowState, at: string): OpenedScreen | undefined =>
@@ -94,6 +113,7 @@ export type ScreenActions = Pick<
   | "replaceHistory"
   | "closeScreen"
   | "showStage"
+  | "setNarrowForStages"
   | "splitStage"
   | "split"
   | "unsplit"
@@ -161,7 +181,17 @@ export function screenActionsOf(deps: {
     )
   const withWindow = (change: (win: WindowState) => WindowState) => {
     const { window: win } = getState()
-    const next = change(win)
+    let next = change(win)
+    // 幅を戻したときに左右を復元するのは、狭い間に別の物を開かなかったときだけ。
+    // 倍率・表示位置や選択の変化は、開き直しに数えない
+    if (next !== win && getState().narrowForStages) {
+      next = mapScreens(next, ws => {
+        if (ws.stages.length < 2) return ws
+        const before = screenOfStage(win, ws.current)?.stages
+        if (!before || before === ws) return ws
+        return before.current !== ws.current || !samePlace(currentStage(before), currentStage(ws)) ? unsplit(ws) : ws
+      })
+    }
     if (next !== win) commit({ window: next })
   }
   // スクリーンを、一時スクリーンとして 1 枚開く（開いたままにする枚数を超えても、ほかを閉じない）
@@ -216,7 +246,7 @@ export function screenActionsOf(deps: {
       const book = openableBookMetaIn(getState(), bookId)
       if (!book) return NO_STAGE
       const { win, stage } = shownBook(getState().window, catalog(), book)
-      if (win !== getState().window) commit({ window: win })
+      withWindow(() => win)
       if (page !== undefined && findReference(book, page)) actions.openReference(stage, page)
       else if (page !== undefined) actions.openPage(stage, page)
       return stage
@@ -226,7 +256,7 @@ export function screenActionsOf(deps: {
       const page = outsidePageMetaIn({ pages, folders }, id)
       if (!page) return NO_STAGE
       const { win, stage } = shownOutsidePage(window, catalog(), page)
-      if (win !== window) commit({ window: win })
+      withWindow(() => win)
       return stage
     },
     openOutsidePage: (stage, id) => {
@@ -241,7 +271,7 @@ export function screenActionsOf(deps: {
       const binder = outsideBinderMetaIn({ pages, folders }, id)
       if (!binder) return NO_STAGE
       const { win, stage } = shownOutsideBinder(window, catalog(), binder, page)
-      if (win !== window) commit({ window: win })
+      withWindow(() => win)
       return stage
     },
     openOutsideBinder: (stage, id, page) => {
@@ -286,7 +316,9 @@ export function screenActionsOf(deps: {
     },
     showStage: id => openIn(id, ws => ws),
     // 無いステージ（閉じたステージなど）への分割は、カレントへの分割にしない
+    setNarrowForStages: narrowForStages => setState({ narrowForStages }),
     splitStage: stage => {
+      if (getState().narrowForStages) return NO_STAGE
       let added = NO_STAGE
       withWindow(win => {
         const ws = screenOfStage(win, stage)?.stages

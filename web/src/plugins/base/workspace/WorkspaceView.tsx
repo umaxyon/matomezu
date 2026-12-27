@@ -52,11 +52,13 @@ export function WorkspaceView() {
   const ref = useRef<HTMLElement>(null)
   const [scrollbar, setScrollbar] = useState(0)
   useLayoutEffect(() => setScrollbar(scrollbarWidth()), [])
-  const split = ids.length === 2
+  const narrow = useMatomezuState(s => s.narrowForStages)
+  const split = !narrow && ids.length === 2
   const right = useOpenedRightSidePanel()?.stage ?? null
   const wide = usePluginState(kit, WIDE_STAGE)
   // 広げるステージ: 右サイドパネルを開いたステージ。無ければ、下の行の「□」で広げたステージ
   const panel = right ?? shownWideStage(ids, wide)
+  const visible = narrow ? [current] : ids
   // カレントのステージが隠れているか（状態を残すと、広げていたステージを押したときにまた広がるので、見え方でなく状態を消す）
   const currentHidden = panel !== null && ids.includes(panel) && current !== panel
   const unwiden = useResetPluginState(kit, WIDE_STAGE)
@@ -80,7 +82,7 @@ export function WorkspaceView() {
       }
     >
       <PressClosedContext.Provider value={pressClosed}>
-        {ids.map((stage, i) => (
+        {visible.map((stage, i) => (
           <div
             key={stage}
             className={styles.column}

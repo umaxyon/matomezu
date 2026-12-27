@@ -1,7 +1,7 @@
-package server
+package plugin
 
 // 入れる元の zip と tgz を、作業用のフォルダに広げる。どちらも同じ守りを通す: フォルダとふつうのファイルだけを広げ
-// （シンボリックリンク・ハードリンクなどは広げない）、写さない物（plugin.Skipped）は広げず、広げる先の外を指す物は断り、
+// （シンボリックリンク・ハードリンクなどは広げない）、写さない物（Skipped）は広げず、広げる先の外を指す物は断り、
 // 広げた大きさとファイルの数に上限を置く（大きさは書きながら数える。zip の書く大きさは信じない）
 
 import (
@@ -17,12 +17,13 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-
-	"github.com/umaxyon/matomezu/internal/plugin"
 )
 
+// MaxArchiveBytes は、入れる元の zip・tgz の大きさの上限
+const MaxArchiveBytes = 50 << 20
+
 // maxUnpacked は、広げた大きさの上限
-const maxUnpacked = maxStagedZip * 4
+const maxUnpacked = MaxArchiveBytes * 4
 
 // maxUnpackedFiles は、広げるファイルとフォルダの数の上限
 const maxUnpackedFiles = 20000
@@ -50,7 +51,7 @@ func (u *unpacker) place(name string, dir, regular bool, open func() (io.ReadClo
 	if path.IsAbs(name) || clean != strings.TrimSuffix(strings.TrimPrefix(name, "./"), "/") || slices.Contains(strings.Split(clean, "/"), "..") {
 		return fmt.Errorf("it has a path outside its folder: %q", name)
 	}
-	if slices.ContainsFunc(strings.Split(clean, "/"), plugin.Skipped) || (!dir && !regular) {
+	if slices.ContainsFunc(strings.Split(clean, "/"), Skipped) || (!dir && !regular) {
 		return nil
 	}
 	if u.count++; u.count > u.maxFiles {
@@ -83,14 +84,18 @@ func (u *unpacker) place(name string, dir, regular bool, open func() (io.ReadClo
 	return err
 }
 
-// unzipProject は、zip を dst に広げ、開発者プロジェクトのフォルダを返す
-func unzipProject(body []byte, dst string) (string, error) {
-	return newUnpacker(dst).zip(body)
-}
-
-// untgzProject は、tgz（npm のパッケージなど）を dst に広げ、開発者プロジェクトのフォルダを返す
-func untgzProject(body []byte, dst string) (string, error) {
-	return newUnpacker(dst).tgz(body)
+// UnpackProject は、zip・tgz を中身の頭で見分けて広げ、開発者プロジェクトのフォルダを返す。
+// 呼び出し側が空の作業用フォルダ dst を用意し、失敗したときも片付ける。
+func UnpackProject(body []byte, dst string) (string, error) {
+	u := newUnpacker(dst)
+	switch {
+	case bytes.HasPrefix(body, []byte("PK\x03\x04")):
+		return u.zip(body)
+	case bytes.HasPrefix(body, []byte{0x1f, 0x8b}):
+		return u.tgz(body)
+	default:
+		return "", errors.New("it is not a zip or a tgz")
+	}
 }
 
 func (u *unpacker) zip(body []byte) (string, error) {
@@ -128,4 +133,19 @@ func (u *unpacker) tgz(body []byte) (string, error) {
 		}
 	}
 	return projectRoot(u.dst)
+}
+
+// projectRoot は、広げた dst の中の開発者プロジェクトのフォルダ: matomezu.json の在る dst か、dst の中にフォルダ 1 つだけが在ればその中
+func projectRoot(dst string) (string, error) {
+	if _, err := os.Stat(filepath.Join(dst, "matomezu.json")); err == nil {
+		return dst, nil
+	}
+	entries, err := os.ReadDir(dst)
+	if err != nil {
+		return "", err
+	}
+	if len(entries) == 1 && entries[0].IsDir() {
+		return filepath.Join(dst, entries[0].Name()), nil
+	}
+	return dst, nil
 }

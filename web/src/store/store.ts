@@ -25,7 +25,6 @@ import { restoreRecordAnnotationsChanges, withRecordAnnotations } from "../core/
 import { restoreCounters, restoreRecords, withCounters, withRecords } from "../core/records"
 import { sameData } from "../core/same"
 import { keyChangesOf, langOf, restoreSettings, type Settings } from "../core/settings"
-import { NO_PAGE, NOTHING_OPENED, shownPageId } from "../core/stage"
 import { NO_UNFINISHED, type UnfinishedOn, unfinishedKey } from "../core/unfinished"
 import { followLibraryIn, latestScreenOf, NO_SCREEN_DEF, screenOfStage, stageIn } from "../core/window"
 import {
@@ -1080,17 +1079,6 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     },
   }
   return instance
-}
-
-// インスタンスのステージ stage で開いているブックとページの id（何も開いていない・無いステージなら null）。テストが、開いた物を確かめるのに使う
-export const openedIn = (
-  instance: Pick<MatomezuInstance, "state">,
-  stage = "s1",
-): { book: string; page: string | null } | null => {
-  const opened = stageIn(instance.state.getState().window, stage)?.opened
-  if (opened === undefined || opened === NOTHING_OPENED) return null
-  const page = shownPageId(opened)
-  return { book: opened.outermost.id, page: page === NO_PAGE ? null : page }
 }
 
 // 作ったときに読む行: 残した行 saved と、books を分けた行（core/folders-books.ts の recordsOf）。

@@ -1,16 +1,7 @@
 // Mines rules: mines decided from a seed, none around the first cell, opening spreads, flags, opening around a number cell, win or loss
 import { expect, test } from "bun:test"
-import {
-  BOOM,
-  type Board,
-  boardText,
-  flag,
-  minesFor,
-  minesLeft,
-  newBoard,
-  open,
-  placeMines,
-} from "../../mines/game/rules"
+import { BOOM, type Board, boardText, flag, minesFor, minesLeft, open, placeMines } from "../../mines/game/rules"
+import { newBoard } from "./board"
 
 const small = (cells: string, mines: number[], w = 5): Board => ({
   w,

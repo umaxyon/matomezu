@@ -252,3 +252,17 @@ test("窓が進めているレコードを常駐に知らせ、どこかの窓�
   s.emit("tended-records", { records: ["t2", "t9"] })
   expect(s.store.state.getState().tendedRecords).toEqual(["t2", "t9"])
 })
+
+test("狭い窓では分割できないと知らせ、show の split でも分けない", async () => {
+  const s = await connected()
+  const last = () => s.sent.filter(x => x.url === "api/view").at(-1)
+  s.store.actions.setNarrowForStages(true)
+  expect(last()).toMatchObject({ view: { canSplit: false } })
+  s.emit("show", { to: "book", book: "b1", split: true })
+  expect(screenOf(s.store.state.getState().window).stages).toHaveLength(1)
+  s.store.actions.setNarrowForStages(false)
+  expect(last()).toMatchObject({ view: { canSplit: true } })
+  s.store.actions.split("s1")
+  s.store.actions.setNarrowForStages(true)
+  expect(last()).toMatchObject({ view: { stages: [{ id: "s1" }], canSplit: false } })
+})
