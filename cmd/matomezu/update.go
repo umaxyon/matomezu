@@ -78,6 +78,8 @@ type updater struct {
 	partsInstalled func(c aiClient) bool
 	// restartServer は、古い常駐を新しい版で立て直す（立っていなければ何もしない）
 	restartServer func() error
+	// forgetPaneKeys は、内蔵ブラウザのタブの鍵を無効にする（入れ替える間は、matomezu のコマンドが無いことがある）
+	forgetPaneKeys func()
 	// updateApp は、install.ps1 で入れた本体を、版 from より新しい版があれば置き直す
 	updateApp func(from string) error
 }
@@ -120,6 +122,7 @@ func (c *updateCmd) Run() error {
 		},
 		partsInstalled: func(c aiClient) bool { return c.parts.installed() },
 		restartServer:  restartOlderServer,
+		forgetPaneKeys: forgetPaneKeys,
 	}
 	u.updateApp = func(from string) error {
 		if c.Placed {
@@ -143,6 +146,7 @@ func (u updater) update(in installer, known bool, from string) error {
 		fmt.Fprintf(u.out, "  %s install -g matomezu@latest\n", typedName("npm"))
 		return errors.New("not updated")
 	}
+	u.forgetPaneKeys()
 	self, err := u.install(in, from)
 	if err != nil {
 		return err
