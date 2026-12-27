@@ -416,16 +416,16 @@ export const mcpServer = (m: Matomezu): McpServer => {
   return { type: "local", command, environment: m.home ? { MATOMEZU_HOME: m.home } : {} }
 }
 
-// addUpdates は、文 texts を、このモデルの呼び出し e の会話の終わりに、opencode が文脈の項目の変わりを伝えるのと同じ形（<system-update>。opencode の system の文が、
-// 利用者の言葉でない指示と AI に教えている）で足す。足した物は会話に残らない。system には足さない: 会話より前にあるので、出し入れのたびにモデルのサーバーが会話を全部読み直す。
+// addUpdates は、文 texts を、このモデルの呼び出し e の会話の終わりに、文脈の項目の変わりと同じく会話の中の system のメッセージで足す（モデルに合わせた形には opencode が直す）。
+// 足した物は会話に残らない。会話より前の system の文には足さない: 出し入れのたびに、モデルのサーバーが会話を全部読み直す。
 // 最後の物が入力なら、opencode と同じくその前に置く（あとに置くと、入力の中の「利用者の頼み」の印を、AI が文に打ち消された物と読むことがある）
 export const addUpdates = (e: ContextEvent, texts: string[]) => {
   if (texts.length === 0 || e.messages === undefined) return
-  const text = `<system-update>\n${texts.join("\n").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}\n</system-update>`
   const last = e.messages.at(-1)
   // 会話のコンパクトの要約（keepID を持つ）は、入力ではない
   const input = last?.role === "user" && last.metadata?.keepID === undefined
-  e.messages.splice(input ? -1 : e.messages.length, 0, { role: "user", content: [{ type: "text", text }] })
+  const at = input ? -1 : e.messages.length
+  e.messages.splice(at, 0, { role: "system", content: [{ type: "text", text: texts.join("\n") }] })
 }
 
 // textsOf は、fn の返す文の並び（投げたら空。opencode のターンを止めない）

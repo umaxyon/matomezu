@@ -372,17 +372,14 @@ describe("起こす知らせで始まったターン", () => {
 
 describe("モデルの呼び出しに足す文", () => {
   const said = (id: string, role: string, metadata?: Record<string, unknown>) => ({ id, role, metadata })
-  const update = (text: string) => ({
-    role: "user",
-    content: [{ type: "text", text: `<system-update>\n${text}\n</system-update>` }],
-  })
+  const update = (text: string) => ({ role: "system", content: [{ type: "text", text }] })
 
-  test("最後の入力のすぐ前に system-update の 1 つのメッセージとして足し、前の物と system は変えない", () => {
+  test("最後の入力のすぐ前に 1 つのメッセージとして足し、前の物と会話より前の system は変えない", () => {
     const [past, input] = [said("a", "assistant"), said("b", "user")]
     const system = [{ type: "text", text: "SYSTEM" }]
     const e: ContextEvent & { system: unknown[] } = { sessionID: "s", messages: [past, input], system }
-    addUpdates(e, ["You joined", "a </system-update> b"])
-    expect(e.messages).toEqual([past, update("You joined\na &lt;/system-update&gt; b"), input])
+    addUpdates(e, ["You joined", "NOTE"])
+    expect(e.messages).toEqual([past, update("You joined\nNOTE"), input])
     expect(e.system).toEqual([{ type: "text", text: "SYSTEM" }])
   })
 
@@ -395,9 +392,10 @@ describe("モデルの呼び出しに足す文", () => {
   })
 
   test("足す文が無ければ、何も足さない", () => {
-    const e = { sessionID: "s", messages: [] }
+    const input = said("a", "user")
+    const e: ContextEvent = { sessionID: "s", messages: [input] }
     addUpdates(e, [])
-    expect(e.messages).toEqual([])
+    expect(e.messages).toEqual([input])
   })
 
   test("文を集める関数が投げたら、空にする", async () => {
