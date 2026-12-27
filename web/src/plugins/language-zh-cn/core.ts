@@ -3,8 +3,8 @@ import type { MessageKey } from "../../plugin-api"
 
 export const ZH_CN_CORE = {
   "An edit could not be saved": "无法保存编辑",
-  "The AI was using this browser, so this was not sent. Click the screen once, then try again":
-    "AI 正在操作此浏览器，因此未发送。请先点击一次屏幕，然后重试",
+  "This was not sent. Click the screen once, then try again": "未发送。请先点击一次屏幕，然后重试",
+  "Text that changed while the AI was using this browser was put back": "AI 操作此浏览器期间更改的文字已恢复原样",
   "The data written by another version of the plugin is kept, so this cannot be written":
     "插件的其他版本写入的数据已保留，因此无法写入",
   "Whole screen": "整个界面",

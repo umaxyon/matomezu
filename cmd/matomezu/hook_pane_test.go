@@ -20,7 +20,7 @@ func paneStart(t *testing.T, tool, input string, err error) (string, aiwire.Pane
 	t.Helper()
 	var told aiwire.PaneCall
 	var out bytes.Buffer
-	claudePaneStart(&out, hookInput{SessionID: "s", ToolUseID: "c", Host: "9", HookEventName: "PreToolUse", ToolName: "mcp__Claude_Browser__" + tool, ToolInput: json.RawMessage(input)}, paneScreen, func(b []byte) ([]byte, error) {
+	claudePaneStart(&out, hookInput{SessionID: "s", ToolUseID: "c", Host: "9", HookEventName: "PreToolUse", ToolName: "mcp__Claude_Browser__" + tool, ToolInput: json.RawMessage(input)}, paneScreen, false, func(b []byte) ([]byte, error) {
 		if e := json.Unmarshal(b, &told); e != nil {
 			t.Fatal(e)
 		}
@@ -120,7 +120,7 @@ func TestThePaneHookTellsTheEnds(t *testing.T) {
 func TestThePaneHookDeniesWhatItCannotGuard(t *testing.T) {
 	var out bytes.Buffer
 	in := hookInput{SessionID: "s", ToolUseID: "c", ToolName: "mcp__Claude_Browser__navigate", ToolInput: json.RawMessage(`{"url":"http://127.0.0.1:5300/"}`)}
-	claudePaneStart(&out, in, paneScreen, func([]byte) ([]byte, error) { return []byte(`{"marks":[],"wait":40}`), nil })
+	claudePaneStart(&out, in, paneScreen, false, func([]byte) ([]byte, error) { return []byte(`{"marks":[],"wait":40}`), nil })
 	if got := out.String(); !strings.Contains(got, `"deny"`) || !strings.Contains(got, "40 seconds") {
 		t.Errorf("a tool that may linger answers %s", got)
 	}
@@ -128,7 +128,7 @@ func TestThePaneHookDeniesWhatItCannotGuard(t *testing.T) {
 		out.Reset()
 		h := in
 		lacks(&h)
-		claudePaneStart(&out, h, paneScreen, func([]byte) ([]byte, error) { t.Error("told without an id"); return nil, nil })
+		claudePaneStart(&out, h, paneScreen, false, func([]byte) ([]byte, error) { t.Error("told without an id"); return nil, nil })
 		if !strings.Contains(out.String(), `"deny"`) {
 			t.Errorf("a use without an id answers %q", out.String())
 		}
@@ -138,7 +138,7 @@ func TestThePaneHookDeniesWhatItCannotGuard(t *testing.T) {
 // 錠があるのに答えない常駐を、立っていないとは見ない
 func TestThePaneHookSeesAServerThatDoesNotAnswer(t *testing.T) {
 	h := &home.Home{Dir: t.TempDir()}
-	if s, err := standingServer(h); s != nil || err != nil {
+	if s, here, err := standingServer(h); s != nil || here || err != nil {
 		t.Fatalf("no server is %v %v", s, err)
 	}
 	lock, err := h.Lock()
@@ -149,7 +149,38 @@ func TestThePaneHookSeesAServerThatDoesNotAnswer(t *testing.T) {
 	if err := h.WriteServer(home.Server{URL: "http://127.0.0.1:1/"}); err != nil {
 		t.Fatal(err)
 	}
-	if s, err := standingServer(h); s == nil || err != nil {
-		t.Errorf("a server that does not answer is %v %v", s, err)
+	s, here, err := standingServer(h)
+	if s == nil || !here || err != nil {
+		t.Errorf("a server that does not answer is %v %v %v", s, here, err)
+	}
+	refused := &net.OpError{Op: "dial", Err: errors.New("refused")}
+	if paneUnguarded(refused, true) || !paneUnguarded(refused, false) {
+		t.Error("a server that stands here but takes no connection must count as guarding, and only that one")
+	}
+}
+
+// 窓に字を入れうる物かと、掛かる長さの見積もり
+func TestThePaneHookTellsWhatAToolMayDo(t *testing.T) {
+	for _, c := range []struct {
+		tool, input string
+		types       bool
+		seconds     int
+	}{
+		{"computer", `{"action":"screenshot"}`, false, 10},
+		{"computer", `{"action":"wait","duration":20}`, false, 30},
+		{"computer", `{"action":"wait","duration":900}`, false, 40},
+		{"computer", `{"action":"type","text":"x"}`, true, 10},
+		{"computer", `{"action":"left_click"}`, true, 10},
+		{"computer", `{"action":"an_action_of_tomorrow"}`, true, 10},
+		{"read_page", `{}`, false, 10},
+		{"navigate", `{"url":"example.com"}`, false, 30},
+		{"form_input", `{}`, true, 10},
+		{"javascript_tool", `{}`, true, 30},
+		{"browser_batch", `{"actions":[{"name":"computer","input":{"action":"screenshot"}},{"name":"navigate","input":{"url":"example.com"}}]}`, false, 40},
+		{"browser_batch", `{"actions":[{"name":"computer","input":{"action":"screenshot"}},{"name":"form_input","input":{}}]}`, true, 20},
+	} {
+		if _, told := paneStart(t, c.tool, c.input, nil); told.Types != c.types || told.Seconds != c.seconds {
+			t.Errorf("%s %s tells types %v, %d seconds; want %v, %d", c.tool, c.input, told.Types, told.Seconds, c.types, c.seconds)
+		}
 	}
 }

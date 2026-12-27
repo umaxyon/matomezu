@@ -29,21 +29,30 @@ func (claudePaneCmd) Run() error {
 	if err != nil {
 		return err
 	}
-	s, err := standingServer(h)
-	if err != nil || s == nil {
+	s, here, err := standingServer(h)
+	if err != nil {
 		return err
 	}
-	claudePaneStart(os.Stdout, hook, s.URL, func(body []byte) ([]byte, error) {
+	if s == nil {
+		if here && claudeprogram.PaneTool(hook.ToolName) {
+			claudeprogram.DenyTool(os.Stdout, paneNoAnswer)
+		}
+		return nil
+	}
+	claudePaneStart(os.Stdout, hook, s.URL, here, func(body []byte) ([]byte, error) {
 		out, _, _, err := send(s, http.MethodPost, aiwire.PanePath, body, nil)
 		return out, err
 	})
 	return nil
 }
 
+// paneNoAnswer は、立っている常駐が答えないので、ツールを使わせない訳
+const paneNoAnswer = "matomezu did not answer, so it cannot tell your clicks in this browser from the user's: try again in a moment"
+
 // claudePaneStart は、内蔵ブラウザのツールを使う前に常駐 api に知らせ、開く matomezu の番地（画面の URL は screen）に印を足す。
-// 常駐につながらないか、この口を知らない古い物なら、そのまま使わせる（守る画面が無い）。立っているのに知らせが受け取られなければ、使わせない
+// here は、常駐がこのマシンで立っていると確かめられたか。確かめられていない常駐につながらないか、この口を知らない古い物なら、そのまま使わせる（守る画面が無い）。立っているのに知らせが受け取られなければ、使わせない
 // （使わせると、AI が押した物を、常駐が利用者の物と見る）
-func claudePaneStart(out io.Writer, hook hookInput, screen string, api hookAPI) {
+func claudePaneStart(out io.Writer, hook hookInput, screen string, here bool, api hookAPI) {
 	if !claudeprogram.PaneTool(hook.ToolName) {
 		return
 	}
@@ -52,7 +61,7 @@ func claudePaneStart(out io.Writer, hook hookInput, screen string, api hookAPI) 
 		return
 	}
 	use := claudeprogram.ReadPaneUse(hook.ToolName, hook.ToolInput, screen)
-	b, _ := json.Marshal(aiwire.PaneCall{Step: aiwire.PaneToolStart, Session: hook.SessionID, Host: hook.Host, Call: hook.ToolUseID, Touches: use.Touches, Opens: use.Opens, Steps: use.Steps})
+	b, _ := json.Marshal(aiwire.PaneCall{Step: aiwire.PaneToolStart, Session: hook.SessionID, Host: hook.Host, Call: hook.ToolUseID, Touches: use.Touches, Types: use.Types, Opens: use.Opens, Seconds: use.Seconds})
 	answer, err := api(b)
 	var marks aiwire.PaneMarks
 	if err == nil {
@@ -66,18 +75,19 @@ func claudePaneStart(out io.Writer, hook hookInput, screen string, api hookAPI) 
 		err = errors.New("the marks do not match the addresses")
 	}
 	switch {
-	case err != nil && !paneUnguarded(err):
-		claudeprogram.DenyTool(out, "matomezu did not answer, so it cannot tell your clicks in this browser from the user's: try again in a moment")
+	case err != nil && !paneUnguarded(err, here):
+		claudeprogram.DenyTool(out, paneNoAnswer)
 	case err == nil && use.Opens > 0:
 		claudeprogram.ChangeInput(out, use.Marked(marks.Marks))
 	}
 }
 
-// paneUnguarded は、知らせを送れなかった訳 err が、内蔵ブラウザを守る常駐が無い事か（つながらない・口を知らない古い常駐）
-func paneUnguarded(err error) bool {
+// paneUnguarded は、知らせを送れなかった訳 err が、内蔵ブラウザを守る常駐が無い事か（つながらない・口を知らない古い常駐）。
+// このマシンで立っていると確かめられた（here）なら、つながらないのは、答えられないだけと見る
+func paneUnguarded(err error, here bool) bool {
 	var op *net.OpError
 	var host *mcp.HostError
-	return errors.As(err, &op) && op.Op == "dial" || errors.As(err, &host) && host.Code == http.StatusNotFound
+	return !here && errors.As(err, &op) && op.Op == "dial" || errors.As(err, &host) && host.Code == http.StatusNotFound
 }
 
 // claudePaneNote は、内蔵ブラウザのツールが終わった事と、ターンが終わったか利用者が止めた事を、常駐に知らせる（ほかのフックなら何もしない）

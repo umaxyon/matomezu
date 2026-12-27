@@ -176,7 +176,7 @@ func TestOnlyADocumentOpenedWithAMarkTakesAGrant(t *testing.T) {
 	t.Parallel()
 	panes := NewPaneTabs()
 	s := newServerWith(t, Options{Panes: panes})
-	marks := panes.Start("a", "open", false, 2, 1)
+	marks := panes.Start(aiwire.PaneCall{Session: "a", Call: "open", Opens: 2})
 	if grant, cookie, _ := enterPaneTab(t, s.URL, marks[0], "empty"); grant != "" || cookie != "" {
 		t.Error("a program that reads the address takes a grant")
 	}

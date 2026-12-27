@@ -3,8 +3,10 @@ import type { MessageKey } from "../../plugin-api"
 
 export const PT_BR_CORE = {
   "An edit could not be saved": "Não foi possível salvar uma edição",
-  "The AI was using this browser, so this was not sent. Click the screen once, then try again":
-    "A IA estava usando este navegador, então isto não foi enviado. Clique uma vez na tela e tente de novo",
+  "This was not sent. Click the screen once, then try again":
+    "Isto não foi enviado. Clique uma vez na tela e tente de novo",
+  "Text that changed while the AI was using this browser was put back":
+    "O texto que mudou enquanto a IA usava este navegador foi restaurado",
   "The data written by another version of the plugin is kept, so this cannot be written":
     "Os dados escritos por outra versão do plugin são mantidos, então não é possível gravar isto",
   "Whole screen": "Tela inteira",

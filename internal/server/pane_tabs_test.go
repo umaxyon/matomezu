@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 const paneSecret = "0123456789abcdef0123456789abcdef"
@@ -11,7 +13,7 @@ const paneSecret = "0123456789abcdef0123456789abcdef"
 // openPaneTab は、会話 session の AI が matomezu を開いて、文書が鍵 secret を登録するまで
 func openPaneTab(t *testing.T, p *PaneTabs, session, secret string) {
 	t.Helper()
-	marks := p.Start(session, "open", false, 1, 1)
+	marks := p.Start(aiwire.PaneCall{Session: session, Call: "open", Opens: 1})
 	grant, ok := p.Enter(marks[0])
 	if !ok || !p.Accept(grant, secret) {
 		t.Fatalf("a tab opened with a mark takes no key")
@@ -21,11 +23,11 @@ func openPaneTab(t *testing.T, p *PaneTabs, session, secret string) {
 
 func paneSeq(t *testing.T, p *PaneTabs, secret string) string {
 	t.Helper()
-	seq, _, _, ok := p.Now(secret)
-	if !ok {
+	state, _ := p.Now(secret)
+	if !state.Live {
 		t.Fatal("the key is void")
 	}
-	return seq
+	return state.Input
 }
 
 func wantRefusal(t *testing.T, p *PaneTabs, secret, seq string, want PaneRefusal) {
@@ -44,7 +46,7 @@ func TestATabKeyPassesOnlyInputBetweenTools(t *testing.T) {
 	wantRefusal(t, p, paneSecret, "", PaneOldInput)
 	wantRefusal(t, p, strings.Repeat("x", 32), before, PaneNoKey)
 
-	p.Start("a", "click", false, 0, 1)
+	p.Start(aiwire.PaneCall{Session: "a", Call: "click"})
 	during := paneSeq(t, p, paneSecret)
 	wantRefusal(t, p, paneSecret, during, PaneToolRunning)
 	p.End("a", "click")
@@ -59,7 +61,7 @@ func TestAnotherConversationDoesNotTouchATabKey(t *testing.T) {
 	p := NewPaneTabs()
 	openPaneTab(t, p, "a", paneSecret)
 	seq := paneSeq(t, p, paneSecret)
-	p.Start("b", "js", true, 0, 1)
+	p.Start(aiwire.PaneCall{Session: "b", Call: "js", Touches: true})
 	wantRefusal(t, p, paneSecret, seq, "")
 	p.Stop("b", true)
 	p.Replace("b", "2")
@@ -70,7 +72,7 @@ func TestAToolThatTouchesTheWindowVoidsTheKeys(t *testing.T) {
 	t.Parallel()
 	p := NewPaneTabs()
 	openPaneTab(t, p, "a", paneSecret)
-	marks := p.Start("a", "js", true, 1, 1)
+	marks := p.Start(aiwire.PaneCall{Session: "a", Call: "js", Touches: true, Opens: 1})
 	wantRefusal(t, p, paneSecret, "", PaneNoKey)
 	if _, ok := p.Enter(marks[0]); ok {
 		t.Error("a document opened while the tool runs takes a grant")
@@ -87,9 +89,9 @@ func TestAToolThatTouchesTheWindowVoidsTheKeys(t *testing.T) {
 func TestAGrantWaitingWhenTheWindowIsTouchedIsVoid(t *testing.T) {
 	t.Parallel()
 	p := NewPaneTabs()
-	grant, _ := p.Enter(p.Start("a", "open", false, 1, 1)[0])
+	grant, _ := p.Enter(p.Start(aiwire.PaneCall{Session: "a", Call: "open", Opens: 1})[0])
 	p.End("a", "open")
-	p.Start("a", "js", true, 0, 1)
+	p.Start(aiwire.PaneCall{Session: "a", Call: "js", Touches: true})
 	p.End("a", "js")
 	if p.Accept(grant, paneSecret) {
 		t.Error("a grant from before the tool still takes a key")
@@ -101,7 +103,7 @@ func TestMarksAndGrantsWorkOnce(t *testing.T) {
 	p := NewPaneTabs()
 	now := time.Now()
 	p.now = func() time.Time { return now }
-	mark := p.Start("a", "open", false, 1, 1)[0]
+	mark := p.Start(aiwire.PaneCall{Session: "a", Call: "open", Opens: 1})[0]
 	grant, ok := p.Enter(mark)
 	if !ok {
 		t.Fatal("the mark is refused")
@@ -113,13 +115,13 @@ func TestMarksAndGrantsWorkOnce(t *testing.T) {
 		t.Error("the grant works after it was tried")
 	}
 
-	unused := p.Start("a", "failed", false, 1, 1)[0]
+	unused := p.Start(aiwire.PaneCall{Session: "a", Call: "failed", Opens: 1})[0]
 	p.End("a", "failed")
 	if _, ok := p.Enter(unused); ok {
 		t.Error("an unused mark works after its tool ended")
 	}
 
-	late := p.Start("a", "slow", false, 1, 1)[0]
+	late := p.Start(aiwire.PaneCall{Session: "a", Call: "slow", Opens: 1})[0]
 	now = now.Add(paneMarkTTL)
 	if _, ok := p.Enter(late); ok {
 		t.Error("a mark works past its time")
@@ -133,7 +135,7 @@ func TestStoppingInTheMiddleOfAToolVoidsTheKeys(t *testing.T) {
 	p.Stop("a", false)
 	p.Stop("a", true) // 前のターンに使ったツールでは、無効にしない
 	wantRefusal(t, p, paneSecret, paneSeq(t, p, paneSecret), "")
-	p.Start("a", "batch", false, 0, 1)
+	p.Start(aiwire.PaneCall{Session: "a", Call: "batch"})
 	p.Stop("a", false)
 	wantRefusal(t, p, paneSecret, "", PaneNoKey)
 
@@ -153,23 +155,62 @@ func TestAToolLeftBehindKeepsNewKeysAway(t *testing.T) {
 	p.now = func() time.Time { return now }
 	p.Replace("a", "1")
 	openPaneTab(t, p, "a", paneSecret)
-	p.Start("a", "batch", false, 0, 3)
+	p.Start(aiwire.PaneCall{Session: "a", Call: "batch", Seconds: 60})
 	p.Stop("a", false)
 	p.Replace("b", "1") // 会話をクリアしても残る
-	if _, ok := p.Enter(p.Start("b", "open", false, 1, 1)[0]); ok {
+	if _, ok := p.Enter(p.Start(aiwire.PaneCall{Session: "b", Call: "open", Opens: 1})[0]); ok {
 		t.Error("a document takes a grant while a tool may still run")
 	}
 	p.End("b", "open")
-	if got := p.Lingers("b"); got != 3*paneStepMax {
+	if got := p.Lingers("b"); got != time.Minute {
 		t.Errorf("waits %v", got)
 	}
-	now = now.Add(3 * paneStepMax)
+	now = now.Add(time.Minute)
 	openPaneTab(t, p, "b", strings.Repeat("e", 32))
 
-	p.Start("b", "batch", false, 0, 3)
+	p.Start(aiwire.PaneCall{Session: "b", Call: "batch", Seconds: 60})
 	p.Stop("b", true)
 	p.End("b", "batch") // 遅れて終わりが来れば、待たない
 	openPaneTab(t, p, "b", strings.Repeat("f", 32))
+
+	// クリアしたあとに、前の会話の id で終わりが来る
+	p.Start(aiwire.PaneCall{Session: "b", Call: "late", Seconds: 60})
+	p.Replace("c", "1")
+	p.End("b", "late")
+	openPaneTab(t, p, "c", strings.Repeat("d", 32))
+}
+
+// 見積もりは、短すぎれば止めた時から決まった長さ、長すぎれば上限にする
+func TestTheWaitForAToolLeftBehindIsBounded(t *testing.T) {
+	t.Parallel()
+	for seconds, want := range map[int]time.Duration{0: paneStopGrace, 1 << 40: paneRunMax} {
+		p := NewPaneTabs()
+		now := time.Now()
+		p.now = func() time.Time { return now }
+		p.Start(aiwire.PaneCall{Session: "a", Call: "tool", Seconds: seconds})
+		p.Stop("a", true)
+		if got := p.Lingers("a"); got != want {
+			t.Errorf("%d seconds waits %v; want %v", seconds, got, want)
+		}
+	}
+}
+
+func TestWindowsHearWhetherAToolMayType(t *testing.T) {
+	t.Parallel()
+	p := NewPaneTabs()
+	openPaneTab(t, p, "a", paneSecret)
+	p.Start(aiwire.PaneCall{Session: "a", Call: "look"})
+	if s, _ := p.Now(paneSecret); !s.Running || s.Types {
+		t.Errorf("a tool that looks tells %+v", s)
+	}
+	p.Start(aiwire.PaneCall{Session: "a", Call: "type", Types: true})
+	if s, _ := p.Now(paneSecret); !s.Types {
+		t.Errorf("a tool that types tells %+v", s)
+	}
+	p.End("a", "type")
+	if s, _ := p.Now(paneSecret); !s.Running || s.Types {
+		t.Errorf("after the tool that types: %+v", s)
+	}
 }
 
 func TestWindowsHearEachStep(t *testing.T) {
@@ -178,11 +219,11 @@ func TestWindowsHearEachStep(t *testing.T) {
 	p.Replace("a", "1")
 	openPaneTab(t, p, "a", paneSecret)
 	for _, step := range []func(){
-		func() { p.Start("a", "click", false, 0, 1) },
+		func() { p.Start(aiwire.PaneCall{Session: "a", Call: "click"}) },
 		func() { p.End("a", "click") },
 		func() { p.Replace("b", "1") },
 	} {
-		_, _, changed, _ := p.Now(paneSecret)
+		_, changed := p.Now(paneSecret)
 		step()
 		select {
 		case <-changed:
@@ -190,7 +231,7 @@ func TestWindowsHearEachStep(t *testing.T) {
 			t.Error("a step is not told")
 		}
 	}
-	if _, _, _, ok := p.Now(paneSecret); ok {
+	if p.Holds(paneSecret) {
 		t.Error("the key outlives the conversation that another one replaced")
 	}
 }

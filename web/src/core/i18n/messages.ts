@@ -46,8 +46,12 @@ export const LANGUAGES: readonly LanguagePackDef[] = [
 export const MESSAGES = defineMessages({
   "An edit could not be saved": { ja: "編集を反映できませんでした" },
   // 内蔵ブラウザの窓で、利用者が押したあとに AI がブラウザを操作していたとき（store/store.ts の pressRefused）
-  "The AI was using this browser, so this was not sent. Click the screen once, then try again": {
-    ja: "AI がブラウザを操作していたので、送りませんでした。画面を 1 回クリックしてから、もう一度行ってください",
+  "This was not sent. Click the screen once, then try again": {
+    ja: "送りませんでした。画面を 1 回クリックしてから、もう一度行ってください",
+  },
+  // 内蔵ブラウザの窓で、AI が字を入れうるツールを動かしている間に変わった書きかけを、前に戻したとき（ui/unfinished-hooks.ts）
+  "Text that changed while the AI was using this browser was put back": {
+    ja: "AI がブラウザを操作している間に変わった文字を、元に戻しました",
   },
   // 常駐が、定義と違う版で書いて残したレコードと同じ id へ書くアクションを断ったとき（internal/server/records.go の hiddenRecordMessage）
   "The data written by another version of the plugin is kept, so this cannot be written": {

@@ -22,7 +22,8 @@ type PaneCall struct {
 	Call    string   `json:"call,omitempty"`
 	Touches bool     `json:"touches,omitempty"` // 窓の中身を扱えるツールか（部品が知らないツールも）
 	Opens   int      `json:"opens,omitempty"`   // そのツールが開く matomezu の番地の数
-	Steps   int      `json:"steps,omitempty"`   // そのツールが順に行う操作の数（1 つなら省いてよい）
+	Types   bool     `json:"types,omitempty"`   // 窓に字を入れうるツールか（押す物・部品が知らないツールも。見るだけの物は false）
+	Seconds int      `json:"seconds,omitempty"` // そのツールに掛かる長さの見積もり（秒）
 }
 
 // PaneMarks は、開く番地に 1 つずつ足す印（PaneCall の Opens の数）。

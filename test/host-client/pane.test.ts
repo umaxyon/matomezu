@@ -95,23 +95,24 @@ test("押した事は、AI がツールを動かすまで通る。キーだけ�
   expect(tab.press()).toBe("taken")
   w.key()
   expect(tab.press()).toBe("taken")
-  tab.told({ live: true, input: "2", running: true })
+  tab.told({ live: true, input: "2", running: true, types: true })
+  expect(tab.sending()).toBe("typing")
   expect(tab.press()).toBe("stale")
   w.type()
-  // ツールの終わりに窓が自分で焦点を外す間は、誰も押していないと見る
+  // ツールの終わりに窓が自分で焦点を外す間は、利用者の物でないと分かる
   w.win.blur = () => {
     w.log.push(tab.press())
   }
   tab.told({ live: true, input: "3" })
-  expect(w.log).toEqual(["none"])
+  expect(w.log).toEqual(["undone"])
   expect(tab.press()).toBe("stale")
 })
 
-test("AI が焦点を移したか打ち込んだときだけ、ツールの終わりに焦点を外す", async () => {
+test("AI が字を入れうるツールで、焦点を移したか打ち込んだときだけ、ツールの終わりに焦点を外す", async () => {
   const w = fakeWindow({ kept: "k" })
   const tab = await entered(w)
-  const tool = (during: () => void) => {
-    tab.told({ live: true, input: "a", running: true })
+  const tool = (during: () => void, types = true) => {
+    tab.told({ live: true, input: "a", running: true, types })
     during()
     tab.told({ live: true, input: "b" })
     return w.log.splice(0)
@@ -119,6 +120,7 @@ test("AI が焦点を移したか打ち込んだときだけ、ツールの終�
   expect(tool(() => {})).toEqual([])
   expect(tool(() => w.focusOn("button"))).toEqual(["blur"])
   expect(tool(() => w.type())).toEqual(["blur"])
+  expect(tool(() => w.type(), false)).toEqual([])
 })
 
 test("アクションは、遅れて送り直しても、押した時の番号を添える。窓が自分で行った物が断られても知らせない", async () => {

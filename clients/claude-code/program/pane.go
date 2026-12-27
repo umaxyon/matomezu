@@ -27,11 +27,30 @@ var paneOutside = append([]string{
 	"read_page", "request_access", "resize_window", "tabs_close", "tabs_context", "tabs_create", "tabs_select",
 }, paneOpeners...)
 
+// paneLooks は、窓に字を入れないツール（見るだけの物と、番地やタブを動かすだけの物）
+var paneLooks = append([]string{
+	"find", "get_page_text", "preview_list", "preview_logs", "preview_stop", "read_console_messages",
+	"read_page", "request_access", "resize_window", "tabs_close", "tabs_context", "tabs_create", "tabs_select",
+}, paneOpeners...)
+
+// paneLookActions は、computer の操作のうち、窓に字を入れない物
+var paneLookActions = []string{"screenshot", "zoom", "wait", "scroll", "scroll_to", "hover"}
+
+const (
+	// paneSlowSeconds は、ページを開くか、中でプログラムを動かす操作に掛かる長さの見積もり
+	paneSlowSeconds = 30
+	// paneStepSeconds は、ほかの 1 つの操作に掛かる長さの見積もり
+	paneStepSeconds = 10
+	// paneWaitMax は、待つ操作が待つ長さの上限
+	paneWaitMax = 30
+)
+
 // PaneUse は、内蔵ブラウザのツールの 1 回の使用
 type PaneUse struct {
 	Touches bool // 窓の中身を扱えるツールか（分からないツールも）
 	Opens   int  // 開く matomezu の番地の数
-	Steps   int  // 順に行う操作の数
+	Types   bool // 窓に字を入れうるツールか（分からないツールも）
+	Seconds int  // 掛かる長さの見積もり（秒）
 	mark    func(marks []string) json.RawMessage
 }
 
@@ -45,11 +64,16 @@ func PaneTool(full string) bool { return strings.HasPrefix(full, PanePrefix) }
 func ReadPaneUse(full string, input json.RawMessage, screen string) PaneUse {
 	name := strings.TrimPrefix(full, PanePrefix)
 	if name != paneBatch {
-		opened, runs := "", false
-		if slices.Contains(paneOpeners, name) {
+		opened, runs, opens := "", false, slices.Contains(paneOpeners, name)
+		if opens {
 			opened, runs = screenAddress(input, screen), !opensPage(input)
 		}
-		u := PaneUse{Touches: runs || !slices.Contains(paneOutside, name), Steps: 1, mark: func([]string) json.RawMessage { return input }}
+		u := PaneUse{Touches: runs || !slices.Contains(paneOutside, name), mark: func([]string) json.RawMessage { return input }}
+		looks, wait := paneAction(name, input)
+		u.Types = u.Touches || !looks
+		if u.Seconds = paneStepSeconds + wait; u.Touches || opens {
+			u.Seconds = paneSlowSeconds
+		}
 		if opened != "" {
 			u.Opens = 1
 			u.mark = func(marks []string) json.RawMessage {
@@ -62,9 +86,9 @@ func ReadPaneUse(full string, input json.RawMessage, screen string) PaneUse {
 		Actions []json.RawMessage `json:"actions"`
 	}
 	if json.Unmarshal(input, &in) != nil {
-		return PaneUse{Touches: true, Steps: 1, mark: func([]string) json.RawMessage { return input }}
+		return PaneUse{Touches: true, Types: true, Seconds: paneSlowSeconds, mark: func([]string) json.RawMessage { return input }}
 	}
-	all := PaneUse{Steps: len(in.Actions)}
+	all := PaneUse{}
 	uses := make([]PaneUse, len(in.Actions))
 	for i, raw := range in.Actions {
 		var a struct {
@@ -72,11 +96,13 @@ func ReadPaneUse(full string, input json.RawMessage, screen string) PaneUse {
 			Input json.RawMessage `json:"input"`
 		}
 		if json.Unmarshal(raw, &a) != nil || strings.TrimPrefix(a.Name, PanePrefix) == paneBatch {
-			uses[i] = PaneUse{Touches: true}
+			uses[i] = PaneUse{Touches: true, Types: true, Seconds: paneSlowSeconds}
 		} else {
 			uses[i] = ReadPaneUse(a.Name, a.Input, screen)
 		}
 		all.Touches = all.Touches || uses[i].Touches
+		all.Types = all.Types || uses[i].Types
+		all.Seconds += uses[i].Seconds
 		all.Opens += uses[i].Opens
 	}
 	all.mark = func(marks []string) json.RawMessage {
@@ -90,6 +116,24 @@ func ReadPaneUse(full string, input json.RawMessage, screen string) PaneUse {
 		return withField(input, "actions", out)
 	}
 	return all
+}
+
+// paneAction は、ツール name の入力 input の操作が、窓に字を入れない物か（looks）と、待つ秒数（待つ操作でなければ 0）
+func paneAction(name string, input json.RawMessage) (looks bool, wait int) {
+	if name != "computer" {
+		return slices.Contains(paneLooks, name), 0
+	}
+	var in struct {
+		Action   string  `json:"action"`
+		Duration float64 `json:"duration"`
+	}
+	if json.Unmarshal(input, &in) != nil {
+		return false, 0
+	}
+	if in.Action == "wait" {
+		wait = int(min(max(in.Duration, 0), paneWaitMax))
+	}
+	return slices.Contains(paneLookActions, in.Action), wait
 }
 
 // opensPage は、入力 input の url が、ページを開くだけの物か（javascript: のように、開いている文書の中で動くかもしれない物は false）

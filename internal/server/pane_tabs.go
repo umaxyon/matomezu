@@ -5,6 +5,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 // タブの鍵: AI の会話の中のブラウザ（内蔵ブラウザ）は AI も操作できるので、画面 cookie だけでは、利用者が押したのか AI が押したのかが分からない。
@@ -20,10 +22,10 @@ import (
 const paneMarkTTL = time.Minute
 
 const (
-	// paneStepMax は、ツールの 1 つの操作に掛かる長さの上限（待つ操作は 30 秒まで）
-	paneStepMax = time.Minute
-	// paneStepsMax は、数える操作の数の上限
-	paneStepsMax = 1000
+	// paneRunMax は、1 つのツールに掛かると見る長さの上限
+	paneRunMax = 5 * time.Minute
+	// paneStopGrace は、終わりの知らせが来ないままターンが終わったツールを、見積もりが過ぎていても待つ長さ（許可を待っていた分は見積もりに入らない）
+	paneStopGrace = 30 * time.Second
 )
 
 // PaneRefusal は、タブの鍵の要る頼みを断る理由（空なら通す）
@@ -45,9 +47,10 @@ type paneGrant struct {
 	expires time.Time
 }
 
-// paneRun は、動いているツールが窓の中身を扱えるかと、終わりの知らせが来なくても、もう終わっているはずの時刻
+// paneRun は、動いているツールが窓の中身を扱えるかと、窓に字を入れうるかと、終わりの知らせが来なくても、もう終わっているはずの時刻
 type paneRun struct {
 	touches bool
+	types   bool
 	ends    time.Time
 }
 
@@ -101,40 +104,54 @@ func (p *PaneTabs) voidLocked(session string) {
 	maps.DeleteFunc(p.keys, func(_, s string) bool { return s == session })
 }
 
-// Start は、会話 session の AI が内蔵ブラウザのツール call を動かす前の知らせ。touches は、窓の中身を扱えるツールか（分からないツールも）。
-// steps は、順に行う操作の数。開く matomezu の番地の数 opens だけ印を返す
-func (p *PaneTabs) Start(session, call string, touches bool, opens, steps int) []string {
+// Start は、AI が内蔵ブラウザのツールを動かす前の知らせ call。開く matomezu の番地の数だけ印を返す
+func (p *PaneTabs) Start(call aiwire.PaneCall) []string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	now := p.now()
 	past := func(_ string, g paneGrant) bool { return !g.expires.After(now) }
 	maps.DeleteFunc(p.marks, past)
 	maps.DeleteFunc(p.grants, past)
-	s := p.sessionLocked(session)
-	s.running[call] = paneRun{touches, now.Add(time.Duration(min(max(steps, 1), paneStepsMax)) * paneStepMax)}
+	s := p.sessionLocked(call.Session)
+	lasts := time.Duration(min(max(call.Seconds, 0), int(paneRunMax/time.Second))) * time.Second
+	s.running[call.Call] = paneRun{call.Touches, call.Types || call.Touches, now.Add(lasts)}
 	s.used = true
 	s.stepLocked()
-	if touches {
-		p.voidLocked(session)
+	if call.Touches {
+		p.voidLocked(call.Session)
 	}
-	marks := make([]string, 0, opens)
-	for range opens {
+	marks := make([]string, 0, call.Opens)
+	for range call.Opens {
 		mark := randomHex()
-		p.marks[mark] = paneGrant{session: session, call: call, expires: now.Add(paneMarkTTL)}
+		p.marks[mark] = paneGrant{session: call.Session, call: call.Call, expires: now.Add(paneMarkTTL)}
 		marks = append(marks, mark)
 	}
 	return marks
 }
 
-// End は、ツール call が終わった（失敗した物も）知らせ。使われなかった印を消す
+// End は、ツール call が終わった（失敗した物も）知らせ。使われなかった印を消す。会話がクリアされていれば、引き継いだ会話の物を消す
 func (p *PaneTabs) End(session, call string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	maps.DeleteFunc(p.marks, func(_ string, g paneGrant) bool { return g.session == session && g.call == call })
-	s := p.sessionLocked(session)
-	delete(s.running, call)
-	delete(s.left, call)
-	s.stepLocked()
+	for _, s := range p.sessions {
+		delete(s.left, call)
+	}
+	if s := p.sessions[session]; s != nil {
+		delete(s.running, call)
+		s.stepLocked()
+	}
+}
+
+// leaveLocked は、会話 from の動いているツールを、終わりの知らせが来ないままターンが終わった物として s に置く
+func (s *paneSession) leaveLocked(from *paneSession, now time.Time) {
+	for call, r := range from.running {
+		if grace := now.Add(paneStopGrace); r.ends.Before(grace) {
+			r.ends = grace
+		}
+		s.left[call] = r
+	}
+	clear(from.running)
 }
 
 // lingersLocked は、終わりの知らせが来ないままターンが終わったツールが、もう終わっているはずになるまでの長さ（無ければ 0）
@@ -171,8 +188,7 @@ func (p *PaneTabs) Stop(session string, interrupted bool) {
 		return
 	}
 	p.voidLocked(session)
-	maps.Copy(s.left, s.running)
-	clear(s.running)
+	s.leaveLocked(s, p.now())
 	s.stepLocked()
 }
 
@@ -190,7 +206,7 @@ func (p *PaneTabs) Replace(session, host string) {
 			p.voidLocked(id)
 			s.stepLocked()
 			maps.Copy(now.left, s.left)
-			maps.Copy(now.left, s.running)
+			now.leaveLocked(s, p.now())
 			delete(p.sessions, id)
 		}
 	}
@@ -252,19 +268,20 @@ func (p *PaneTabs) Check(secret, seq string) PaneRefusal {
 	return ""
 }
 
-// Now は、鍵 secret の会話の今の番号と、AI がツールを動かしているかと、替わったら閉じる物（鍵が無効なら ok は false）
-func (p *PaneTabs) Now(secret string) (seq string, running bool, changed <-chan struct{}, ok bool) {
+// Now は、鍵 secret のタブの様子と、それが変わったら閉じる物
+func (p *PaneTabs) Now(secret string) (state paneState, changed <-chan struct{}) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	s := p.sessions[p.keys[hashOf(secret)]]
 	if s == nil {
-		return "", false, nil, false
+		return paneState{}, nil
 	}
-	return s.seq, len(s.running) > 0, s.changed, true
+	types := slices.ContainsFunc(slices.Collect(maps.Values(s.running)), func(r paneRun) bool { return r.types })
+	return paneState{Live: true, Input: s.seq, Running: len(s.running) > 0, Types: types}, s.changed
 }
 
 // Holds は、鍵 secret が生きているか
 func (p *PaneTabs) Holds(secret string) bool {
-	_, _, _, ok := p.Now(secret)
-	return ok
+	state, _ := p.Now(secret)
+	return state.Live
 }

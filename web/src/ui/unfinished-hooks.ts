@@ -10,7 +10,7 @@ type At = { on?: UnfinishedOn | undefined; form: string }
 // 値をほかの所（プラグイン状態など）に持つテキストForm の書きかけを預ける。text は今の値、saved は今の保存した値（新しく書く物なら空）。
 // 描いたとき（鍵ごとに 1 回）、値が saved のままで書きかけがあれば、restore でそれを入れる。値が saved と違う間だけ預け、同じになったら外す。
 // 閉じたら（描かなくなったら）外す（取り消した物は戻さない）。外すのは、置き場の物が自分の預けた物のときだけ（同じテキストForm をほかの所にも描いていれば、そちらの物は残す）。
-// 内蔵ブラウザの窓で AI がツールを動かしている間に変わった値は、AI が打った物かもしれないので預けず、ツールが終わったら前の値に戻す（利用者の答えに混ぜない）。
+// 内蔵ブラウザの窓で、AI が字を入れうるツールを動かしている間に変わった値は、AI が打った物かもしれないので預けず、ツールが終わったら前の値に戻してトーストで知らせる（利用者の答えに混ぜない）。
 // 返すのは、確定したときに呼ぶ関数（書きかけを外す）
 export function useHoldUnfinished(
   kit: Owner,
@@ -25,7 +25,9 @@ export function useHoldUnfinished(
   const mine = useRef<Unfinished | null>(null)
   const now = useRef({ text, saved, restore })
   now.current = { text, saved, restore }
-  const before = useRef<string | null>(null) // AI がツールを動かし始めた時の値（動かしていなければ null）
+  // AI が字を入れうるツールを動かし始めた時の値（動かしていなければ null）。書いていなかったなら undefined（戻すのは、その時の保存した値でなく、今の物）
+  const before = useRef<{ text: string | undefined } | null>(null)
+  const kept = (was: { text: string | undefined }) => was.text ?? now.current.saved
   const drop = () => {
     if (mine.current && instance.unfinished(key) === mine.current) instance.dropUnfinished(key)
     mine.current = null
@@ -36,12 +38,16 @@ export function useHoldUnfinished(
     const back = held !== NO_UNFINISHED && now.current.text === now.current.saved ? held.text : null
     if (back !== null) now.current.restore(back)
     const follow = (text: string) => {
-      const busy = instance.paneSending() === "busy"
-      if (busy) before.current ??= text
+      if (instance.paneSending() === "typing")
+        before.current ??= { text: text === now.current.saved ? undefined : text }
       else if (before.current !== null) {
-        const was = before.current
+        const was = kept(before.current)
         before.current = null
-        if (now.current.text !== was) now.current.restore(was)
+        if (now.current.text === was) return
+        now.current.restore(was)
+        const message = "Text that changed while the AI was using this browser was put back"
+        if (!instance.state.getState().toasts.some(t => t.message === message))
+          instance.actions.showToast({ kind: "warn", message })
       }
     }
     follow(back ?? now.current.text)
@@ -54,7 +60,7 @@ export function useHoldUnfinished(
   }, [key, instance])
   // biome-ignore lint/correctness/useExhaustiveDependencies: 鍵・値・保存した値が変わったときだけ写す
   useEffect(() => {
-    const mineNow = before.current ?? text
+    const mineNow = before.current ? kept(before.current) : text
     if (mineNow === saved) return drop()
     // 戻した書きかけがまだ描かれていない間は、置き場の物のまま（自分の物にすると、描き直しの片付けで外してしまう）
     const there = instance.unfinished(key)

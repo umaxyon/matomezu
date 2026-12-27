@@ -383,16 +383,19 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     return { ok: true, result: done.result, next, answer }
   }
   // 内蔵ブラウザの窓で、常駐に通らないと分かっているアクションか。行ってから断られると、テキストForm が書いた文を手放すので、行う前に断る。
-  // 利用者が押した物なら、もう一度押すようトーストで知らせる（まだ誰も押していなければ、窓が自分で行った物なので知らせない）
+  // 利用者が押した物なら、もう一度押すようトーストで知らせ、AI が字を入れたかもしれないので閉じるテキストForm の物なら、そうと知らせる（まだ誰も押していなければ、窓が自分で行った物なので知らせない）
   const pressRefused = () => {
-    const press = localOnly() ? "taken" : (options.paneHost?.press() ?? "taken")
-    if (press === "stale") {
-      const message =
-        options.paneHost?.sending() === "lost"
-          ? "An edit could not be saved"
-          : "The AI was using this browser, so this was not sent. Click the screen once, then try again"
+    const warnOnce = (message: MessageKey) => {
       if (!getState().toasts.some(t => t.message === message)) actions.showToast({ kind: "warn", message })
     }
+    const press = localOnly() ? "taken" : (options.paneHost?.press() ?? "taken")
+    if (press === "undone") warnOnce("Text that changed while the AI was using this browser was put back")
+    if (press === "stale")
+      warnOnce(
+        options.paneHost?.sending() === "lost"
+          ? "An edit could not be saved"
+          : "This was not sent. Click the screen once, then try again",
+      )
     return press !== "taken"
   }
   // アクションを画面で先に行わずに常駐へ送る（状態は変えず、id は常駐が振る）。答えは、常駐が行った結果か断り。ホストが無ければ断る

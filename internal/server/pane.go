@@ -75,11 +75,12 @@ func (o Options) paneKeyAPI(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]bool{"ok": o.Panes.Accept(in.Grant, r.Header.Get(paneKeyHeader))})
 }
 
-// paneState は、窓に知らせるタブの鍵の様子: 使えるか、今の番号、AI がツールを動かしているか
+// paneState は、窓に知らせるタブの鍵の様子: 使えるか、今の番号、AI がツールを動かしているか、それが字を入れうる物か
 type paneState struct {
 	Live    bool   `json:"live"`
 	Input   string `json:"input,omitempty"`
 	Running bool   `json:"running,omitempty"`
+	Types   bool   `json:"types,omitempty"`
 }
 
 // paneListenAPI は POST /api/pane/listen（本文 {"client"}。鍵はヘッダ）。その窓へ、鍵が無効になるまで、番号が替わるたびに知らせる（知らせの名前は pane）
@@ -93,8 +94,8 @@ func (o Options) paneListenAPI(w http.ResponseWriter, r *http.Request) {
 	key := r.Header.Get(paneKeyHeader)
 	go func() {
 		for {
-			seq, running, changed, live := o.Panes.Now(key)
-			if !o.Hub.tellPane(in.Client, paneState{live, seq, running}) || !live {
+			state, changed := o.Panes.Now(key)
+			if !o.Hub.tellPane(in.Client, state) || !state.Live {
 				return
 			}
 			<-changed
@@ -131,7 +132,7 @@ func (o Options) aiPane(w http.ResponseWriter, r *http.Request) {
 			answer.Wait = int(wait/time.Second) + 1
 			break
 		}
-		answer.Marks = o.Panes.Start(call.Session, call.Call, call.Touches, call.Opens, call.Steps)
+		answer.Marks = o.Panes.Start(call)
 	case call.Step == aiwire.PaneToolEnd && tool:
 		o.Panes.End(call.Session, call.Call)
 	case call.Step == aiwire.PaneTurnEnd || call.Step == aiwire.PaneInterrupt:

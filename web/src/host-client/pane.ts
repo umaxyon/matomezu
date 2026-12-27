@@ -2,7 +2,7 @@
 // 常駐は、AI がツールを動かすたびに番号を替える。窓は、利用者がポインターで押した時の番号を頼みに添え、常駐は今の番号と同じ頼みだけを通す。
 // キーだけでは番号を取り直さない（AI が焦点を置いたボタンを、利用者が知らずに Enter で押しても通らない）
 
-import type { PanePress } from "../store/options"
+import type { PanePress, PaneSending } from "../store/options"
 
 // 鍵と番号のヘッダと、渡し状の meta の name（internal/server/pane.go と同じ）
 const KEY_HEADER = "Matomezu-Pane-Key"
@@ -12,15 +12,16 @@ const GRANT_META = "matomezu-pane"
 const PRESSED_UNSENDABLE = "unsendable"
 const STATE_KEY = "paneKey" // 鍵を置く、ブラウザの履歴の行の項目（読み直しても残り、ほかのタブには渡らない）
 
-// タブの鍵の様子（常駐の知らせ pane）: 使えるか、今の番号、AI がツールを動かしているか
+// タブの鍵の様子（常駐の知らせ pane）: 使えるか、今の番号、AI がツールを動かしているか、それが字を入れうる物か
 interface PaneState {
   live: boolean
   input?: string
   running?: boolean
+  types?: boolean
 }
 
 export interface PaneTab {
-  sending(): "ready" | "busy" | "lost" // 今、利用者が押せば送れるか（busy は AI がツールを動かしている間か、様子をまだ知らない間。lost は鍵が無効になった）
+  sending(): PaneSending // 今、利用者が押せば送れるか（様子をまだ知らない間は busy）
   headers(): Record<string, string> // 頼みに添えるヘッダ
   press(): PanePress // 利用者が最後に押した時の番号が、今も通るか
   input(): string // 利用者が最後に押した時の番号（まだ押していなければ ""。送れない時に押したなら PRESSED_UNSENDABLE）
@@ -63,9 +64,9 @@ export async function enterPane(win: PaneWindow = browserPaneWindow): Promise<Pa
 function paneTab(win: PaneWindow, key: string): PaneTab {
   let now: PaneState | undefined
   let pressed = ""
-  let focusBefore: unknown // AI のツールが始まった時に、焦点の在った部品
-  let typed = false // ツールが動いている間に、何かが打ち込まれたか
-  let blurring = false // ツールの終わりに、窓が自分で焦点を外している
+  let focusBefore: unknown // 字を入れうるツールが始まった時に、焦点の在った部品
+  let typed = false // 字を入れうるツールが動いている間に、何かが打ち込まれたか
+  let undoing = false // 字を入れうるツールの終わりに、窓が自分で焦点を外している
   const listeners = new Set<() => void>()
   win.onPress(() => {
     pressed = (now?.live && !now.running && now.input) || PRESSED_UNSENDABLE
@@ -79,26 +80,28 @@ function paneTab(win: PaneWindow, key: string): PaneTab {
   return {
     headers: () => ({ [KEY_HEADER]: key, [PANE_INPUT_HEADER]: pressed }),
     press: () => {
-      if (blurring || pressed === "") return "none"
+      if (undoing) return "undone"
+      if (pressed === "") return "none"
       return now?.live && !now.running && pressed === now.input ? "taken" : "stale"
     },
     input: () => pressed,
     told: state => {
-      if (state.running && !now?.running) {
+      if (state.types && !now?.types) {
         focusBefore = win.focused()
         typed = false
       }
       // AI が焦点を移したか打ち込んだなら、焦点を外す（打ちかけを、利用者が次に押した時の物として送らない）
-      if (now?.running && !state.running && (typed || win.focused() !== focusBefore)) {
-        blurring = true
+      if (now?.types && !state.types && (typed || win.focused() !== focusBefore)) {
+        undoing = true
         win.blur()
-        blurring = false
+        undoing = false
       }
       now = state
       for (const told of listeners) told()
     },
     state: () => now,
-    sending: () => (now === undefined ? "busy" : !now.live ? "lost" : now.running ? "busy" : "ready"),
+    sending: () =>
+      now === undefined ? "busy" : !now.live ? "lost" : now.types ? "typing" : now.running ? "busy" : "ready",
     watch: listener => {
       listeners.add(listener)
       return () => listeners.delete(listener)
