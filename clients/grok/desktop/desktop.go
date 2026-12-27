@@ -84,7 +84,7 @@ var quoteRuns = regexp.MustCompile(`'+`)
 
 // undoubleQuotes は、Windows のアプリが 2 倍に増やした ' を元に戻す。アプリ（3.36.4）は、入力を PowerShell の @'…'@ で渡すとき、
 // その中では元に戻らないのに ' を 2 つに増やす。奇数の並びが 1 つでもあれば、増やされていないので変えない。
-// 増やさないアプリから、偶数の並びだけの入力が来ると、見分けられずに縮む。アプリが増やさなくなったら、この関数を消す
+// 増やさないアプリから、偶数の並びだけの入力が来ると、見分けられずに縮む
 func undoubleQuotes(data []byte) []byte {
 	for _, run := range quoteRuns.FindAll(data, -1) {
 		if len(run)%2 != 0 {
