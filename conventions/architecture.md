@@ -48,7 +48,7 @@
 | パッケージ | 役割 | 読んでよいもの |
 |---|---|---|
 | `storage` | matomezu のデータ（ブック・設定など）の保存（SQLite か PostgreSQL）。ブックの中身は、ページとフォルダの行に分けるための土台のフィールド（エントリの種類・id、フォルダの役〈`folderRole`〉、バインダのバインダ背景のページ〈`background`〉）のほかは解釈しない（一度きりのデータの移し替えは除く） | `privatefile` |
-| `plugin` | 追加プラグインのフォルダ（`matomezu.json`）を読み、Go に組み込んだ esbuild で変換する。プラグイン API の版と、開発者プロジェクトの雛形（`matomezu new-plugin` が書く）を持ち、ほかの人に渡す zip にまとめる（`matomezu pack-plugin`）。追加プラグインの zip・tgz を広げる。追加プラグインの様子の、常駐とコマンドが共に使う形を持つ | なし |
+| `plugin` | 追加プラグインのフォルダ（`matomezu.json`）を読み、Go に組み込んだ esbuild で変換する。プラグイン API の版と、開発者プロジェクトの雛形（`matomezu new-plugin` が書く）を持ち、ほかの人に渡す zip にまとめる（`matomezu pack-plugin`）。追加プラグインの zip・tgz を広げる | なし |
 | `imageasset` | アセットの SVG を安全な形に書き直し、JPEG の EXIF の向きを読み取って画像に反映する | なし |
 | `engine` | ホストのエンジン: `engine.js` を goja で動かし、アクション・組み直し・ブックとアノテーションの確かめを行う | `plugin` |
 | `server` | ホスト: HTTP の口・知らせ（SSE）・窓・データをまとめる Hub | `aiwire`・`engine`・`firewall`・`imageasset`・`npmreg`・`peer`・`plugin`・`process`・`storage` |
@@ -67,10 +67,10 @@
 | `clients/<AI の名前>` | AI のプログラムごとの事情を抱える部品（その AI のプログラムに起こす知らせを渡すなど） | `clients/agentio` |
 | `clients/ade/<ADE の名前>` | ADE ごとの事情を抱える部品（ADE のワークスペースの名前を読む・表示名を書くなど） | `clients/agentio` |
 | `clients/agentio` | AI のプログラム・ADE ごとの部品が共に使う、AI の種類を知らない形 | なし |
-| `cmd/matomezu` | 実行ファイルの入口。上のパッケージを組み合わせる。ほかのパッケージが使わない部品も持つ（AI のプログラム・ADE ごとの事情は `clients`） | 全部（`web`・`clients` も。`server` は下の決まり） |
+| `cmd/matomezu` | 実行ファイルの入口。上のパッケージを組み合わせる。ほかのパッケージが使わない部品も持つ | 全部（`web`・`clients` も。`server` は常駐を立てる所だけ） |
 | `cmd/<プログラムの名前>` | ビルドの時だけ使うプログラムの入口。配る実行ファイルには入らない | なし |
 
-- `mcp` は `server` を読まない。AI からの頼みは、人の画面と同じくホストの HTTP の口を通す。`cmd/matomezu` で `server` を読むのは、常駐を立てる所だけ（テストが見張る）。ほかのコマンドが `server` と共に使う物は、役割の合う、両方が読めるパッケージに置く（AI の側のコマンド〈フック・MCP・watch〉なら `aiwire`・`process`）
+- `mcp` は `server` を読まない。AI からの頼みは、人の画面と同じくホストの HTTP の口を通す。`cmd/matomezu` の、常駐を立てる所のほかのコマンドが `server` と共に使う物は、役割の合う、`server` が読めるパッケージに置く（AI の側のコマンド〈フック・MCP・watch〉なら `aiwire`・`process`）
 - `clients` の外で `clients` を読むのは `cmd/matomezu` だけ。`clients` の中で読み合ってよいのは `clients/agentio` だけ
 - これらはテストが見張る
 - `server` がブックの JSON から直に読んでよいのは、土台のフィールド（ブックの名前、エントリの種類〈ページ・バインダ・ブック・フォルダ・参照エントリ〉・id・名前、参照エントリの指す先（`of` の種類と id）、ページのタイプ、ページの隠し（`hidden`）、バインダが入れるタイプ、バインダの中のページ、バインダのバインダ背景（`background` の種類と id）、フォルダの行の役（`folderRole`）・システムフォルダの印（`systemFolder`）と並び、読めない物のフォルダの並びの要素が持つ元の要素（`entry`））と、`role` を名乗る種類（`SubjectDef` の `role`。「定義と機能台帳」の「アクション」）のレコードの、core が取り決めたフィールドだけ。アイテムやタイプのフィールドは読まず、中身の解釈はホストのエンジンに任せる（見張りは無い）

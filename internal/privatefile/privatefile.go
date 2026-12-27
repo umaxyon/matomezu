@@ -13,9 +13,10 @@ func Create(path string) error { return create(path) }
 
 // Replace は、path の中身を b にする（無ければ作る）。書きかけを読ませないよう、横の別名（path + ".tmp"）に書いてから置き換える。
 // 失敗したら別名のファイルを残さず、前の中身も変えない。Linux と macOS では本人だけが読み書きできる。
-// Windows では許可を変えない（置いたフォルダから継ぐ）
+// Windows では許可を付けない（置いたフォルダから継ぐ。前のファイルに付けた許可は残らない）
 func Replace(path string, b []byte) error {
 	tmp := path + ".tmp"
+	os.Remove(tmp) // 残っていた別名のファイルの権限を継がない
 	err := os.WriteFile(tmp, b, 0o600)
 	if err == nil {
 		err = os.Rename(tmp, path)
