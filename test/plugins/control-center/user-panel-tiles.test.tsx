@@ -28,12 +28,12 @@ const AREA = defineWidget({
 const EX = definePluginUi(kit.plugin({}), { widgets: [AREA] })
 
 const T = CONTROL_CENTER_MESSAGES
-const renderCenter = () => {
+const renderCenter = (added = EX) => {
   const store = createMatomezu({
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
     plugins: BUILTIN_UI,
-    added: [EX] as never,
+    added: [added] as never,
   })
   render(
     <MatomezuProvider instance={store} layout={placeAdded(DEFAULT_LAYOUT, store.plugins)}>
@@ -102,4 +102,22 @@ test("サイドカラムの参加者リストと利用者パネルを隠して�
     })
   })
   expect(screen.queryByRole("button", { name: "全体設定", hidden: true })).toBeNull()
+})
+
+test("サイドカラムのウィジェットは、定義で名乗った物だけが［参加者］のボタンの側に入る", () => {
+  const side = (id: string) =>
+    defineWidget({
+      id: kit.name(id),
+      title: kit.message("Extra") as never,
+      slots: ["@matomezu/control-center:side-column"],
+      place: "@matomezu/control-center:side-column",
+      ...(id === "people" ? { "@matomezu/control-center:narrow-with-participants": true as const } : {}),
+      view: () => <p data-ex-side={id}>extra</p>,
+    })
+  renderCenter(definePluginUi(kit.plugin({}), { widgets: [side("people"), side("menu")] }))
+  const sideOf = (selector: string) =>
+    document.querySelector(selector)?.closest("[data-side]")?.getAttribute("data-side")
+  expect(sideOf('[data-ex-side="people"]')).toBe("people")
+  expect(sideOf('[data-ex-side="menu"]')).toBe("menu")
+  expect(panel().closest("[data-side]")?.getAttribute("data-side")).toBe("menu")
 })

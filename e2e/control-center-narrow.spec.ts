@@ -128,7 +128,7 @@ test("長い参加者一覧とほかのホストは一緒に送り、詳細は�
 
 test("郵便箱の実幅が640pxを境に切り替わり、メニューから設定に届く", async ({ page }) => {
   await button(page, "メニュー").click()
-  await expect(page.locator('[data-mode="menu"] > [data-participants]').first()).toHaveAttribute("inert", "")
+  await expect(page.locator('[data-mode="menu"] > [data-side="people"]').first()).toHaveAttribute("inert", "")
   await expect(button(page, "全体設定")).toBeVisible()
   await button(page, "メニュー").click()
   await button(page, "郵便箱").click()
@@ -141,6 +141,19 @@ test("郵便箱の実幅が640pxを境に切り替わり、メニューから設
   await page.setViewportSize({ width: frame + 640, height: 900 })
   await expect(mail).not.toHaveAttribute("data-single", "list")
   await expect(mail.locator("[data-mail-reader]")).not.toHaveAttribute("inert", "")
+})
+
+test("参加者リストを隠し、ほかのホストも出ていなければ、［参加者］のボタンも出ない", async ({ page }) => {
+  await expect(button(page, "参加者")).toBeVisible()
+  await userPerform(page, "@matomezu/base:settings-set", {
+    values: {
+      "@matomezu/base:ui-mapping-changes": {
+        "@matomezu/control-center:side-column": { hidden: ["@matomezu/control-center:participant-list"] },
+      },
+    },
+  })
+  await expect(page.getByRole("button", { name: "参加者", exact: true })).toBeHidden()
+  await expect(button(page, "メニュー")).toBeVisible()
 })
 
 test("しおりが5本と残数でも、参加者と郵便箱を押せる", async ({ page }) => {

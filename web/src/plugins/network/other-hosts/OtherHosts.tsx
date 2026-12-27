@@ -18,6 +18,7 @@ import {
   OneLineText,
   Panel,
   type PeerLive,
+  pickedRowProps,
   useAskHosts,
   useOutboxLetterWritable,
   useScreenRegionRef,
@@ -37,14 +38,14 @@ import { useHostRows } from "./useHostRows"
 // 行のアバターの大きさ（上の参加者リストの鳥と同じ。px）
 const AVATAR_SIZE = 22
 
-type HostProps = { peopleHidden: boolean; picked: { kind: string; id: string } | typeof NO_STATE }
+type HostProps = { hidden: boolean; picked: { kind: string; id: string } | typeof NO_STATE }
 
 export function OtherHosts(props: HostProps) {
   const on = useSettings().values[CONNECT_HOSTS.id] === true
   return on ? <Section {...props} /> : null
 }
 
-function Section({ picked, peopleHidden }: HostProps) {
+function Section({ picked, hidden }: HostProps) {
   const t = useMessages(kit)
   const ask = useAskHosts()
   const { openDialog } = useActions()
@@ -58,11 +59,12 @@ function Section({ picked, peopleHidden }: HostProps) {
       if (!next.delete(id)) next.add(id)
       return next
     })
+  const isPicked = (id: string) => picked !== NO_STATE && picked.kind === PAIRED_HOST.id && picked.id === id
   useEffect(() => {
     void ask({ kind: "check" }).catch(() => {})
   }, [ask])
   return (
-    <Panel inert={peopleHidden} data-participants="" className={styles.section}>
+    <Panel className={styles.section}>
       <Band spread>
         <h2 className={styles.heading}>{t("Other hosts")}</h2>
         <span className={styles.tools}>
@@ -92,13 +94,14 @@ function Section({ picked, peopleHidden }: HostProps) {
         </span>
       </Band>
       {rows.length === 0 ? <p className={styles.note}>{t("No paired hosts")}</p> : null}
-      <HiddenPaneScope shown={!peopleHidden}>
+      <HiddenPaneScope shown={!hidden}>
         <HostRows>
           {rows.map(row => (
             <li
               key={row.record.id}
               className={styles.row}
-              data-selected={picked !== NO_STATE && picked.kind === PAIRED_HOST.id && picked.id === row.record.id}
+              data-selected={isPicked(row.record.id)}
+              {...pickedRowProps(isPicked(row.record.id))}
               data-paired-host={row.record.hostId}
             >
               <div className={styles.line}>
