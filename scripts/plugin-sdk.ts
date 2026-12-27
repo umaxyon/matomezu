@@ -14,6 +14,7 @@ import {
   PLUGIN_SDK_PEERS,
   pluginSdkPackageJson,
 } from "./npm-pack/manifest"
+import { goneIds, messageKeys, messageKeysText, publicIdsIn, SDK_MESSAGE_KEYS, SDK_PUBLIC_IDS } from "./public-ids"
 
 const ROOT = join(import.meta.dir, "..")
 const SRC = join(ROOT, "web", "src")
@@ -90,6 +91,7 @@ function entryPreamble(entryFile: string, typesRoot: string, augmenters: string[
 }
 
 /** 2 つの組んだパッケージで、作り手から見て違う物: 型（types/ の下のファイル）と、版と files を除いた package.json。違うファイルの名前（パッケージからのパス）を返す。
+ * 名指してよい id の一覧も比べる（型に出ない id もある）。
  * 実物の JS は比べない（型が同じなら、中の作りの違い）。手引きも比べない（手引きだけの直しでは版を上げず、次に型が変わる回で届ける） */
 export function sdkDifferences(a: string, b: string): string[] {
   const types = (root: string) => {
@@ -112,6 +114,9 @@ export function sdkDifferences(a: string, b: string): string[] {
   const [ta, tb] = [types(a), types(b)]
   const differ = [...new Set([...ta.keys(), ...tb.keys()])].filter(f => ta.get(f) !== tb.get(f))
   if (manifest(a) !== manifest(b)) differ.push("package.json")
+  const ids = (root: string) =>
+    existsSync(join(root, SDK_PUBLIC_IDS)) ? publicIdsIn(readFileSync(join(root, SDK_PUBLIC_IDS), "utf8")) : new Map()
+  if (goneIds(ids(a), ids(b)).length + goneIds(ids(b), ids(a)).length > 0) differ.push(SDK_PUBLIC_IDS)
   return differ.sort()
 }
 
@@ -195,6 +200,7 @@ export async function buildPluginSdk(to: string, version: string) {
   )
   writeFileSync(join(out, "GUIDE.md"), readFileSync(GUIDE))
   cpSync(join(dirname(GUIDE), "docs"), join(out, "docs"), { recursive: true })
+  writeFileSync(join(out, SDK_MESSAGE_KEYS), messageKeysText(messageKeys()))
   writeExamples(join(out, "examples"))
   writeFileSync(join(out, "package.json"), `${JSON.stringify(pluginSdkPackageJson(version, installed), null, 2)}\n`)
   return { augmenters }
