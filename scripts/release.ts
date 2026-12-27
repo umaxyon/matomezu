@@ -65,7 +65,7 @@ async function sdkChanges() {
   const latest = latestVersion(publishedSdkVersions(npm))
   if (latest === undefined) return undefined
   const published = publishedSdk(npm, latest)
-  if (published === undefined) return fail(`${PLUGIN_SDK_NAME} ${latest} is listed but could not be fetched`)
+  if (published === undefined) throw new Error(`${PLUGIN_SDK_NAME} ${latest} is listed but could not be fetched`)
   const built = join(published, "..", "built")
   const current = pluginApiVersion()
   await buildPluginSdk(built, current)
@@ -108,7 +108,10 @@ if (process.argv.includes("--draft")) {
     if (!shipped && found.failed.length === 0)
       console.log("配る物の既知の脆弱性（Go・JS の外のライブラリ・third_party の Go の写し）: 無し")
     tellDevVulns(found.dev)
-    const sdk = await sdkChanges()
+    const sdk = await sdkChanges().catch((e: unknown) => {
+      console.log(`注意: 消えた id と文言の鍵を調べられなかった: ${e instanceof Error ? e.message : String(e)}`)
+      return undefined
+    })
     if (sdk && sdk.gone.length > 0)
       console.log(
         `${PLUGIN_SDK_NAME} ${sdk.latest} から消えた、名指してよい id（壊す変更）:\n  ${sdk.gone.join("\n  ")}`,
@@ -164,7 +167,7 @@ if (!gitOk(repo, "diff", "--quiet", tip))
 
 // プラグインSDK は npm で同じ版を出し直せず、タグを付けたあとではその版の番号を使い直せないので、プラグイン API の版の上げ方を、
 // 公開の npm に出ている一番新しい SDK と比べて、git のタグを付ける前に確かめる（上げ方は規約の「プラグイン」の「プラグインどうしの関係」。公開の npm にまだ無ければ確かめない）
-const sdk = await sdkChanges()
+const sdk = await sdkChanges().catch((e: unknown) => fail(e instanceof Error ? e.message : String(e)))
 if (sdk !== undefined) {
   const sdkProblem =
     sdkVersionProblem({ ...sdk, raiseReason: arg("--raise-reason") }) ?? goneKeysProblem(sdk.goneKeys, text)

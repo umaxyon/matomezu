@@ -61,7 +61,7 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 
 ## Other plugins
 
-- The ids of matomezu's own things that you may name are listed in `docs/ids.md`, by kind. Removing or renaming one, or changing its shape (such as an action's args or a record) so that earlier uses fail, counts as a breaking change of the plugin API. Do not name a plugin state that is not listed there. Message keys are not listed: they can change without a breaking change (the release notes tell which are gone), and a key that is gone shows as the key itself, so write the texts you need in your own messages.
+- The ids of matomezu's own things that you may name are listed in `docs/ids.md`, by kind. Removing or renaming one, or changing its shape (such as an action's args or a record) so that earlier uses fail, counts as a breaking change of the plugin API. Do not name a plugin state or an in-place edit that is not listed there. Message keys are not listed: they can change without a breaking change (the release notes tell which are gone).
 - Use another plugin's things only by their ids, and read its integration points with `import type` only. A value import of another plugin is an error when the host reads your plugin.
 - Do not tell elements drawn by another plugin apart by their `data-` attributes or CSS classes. Let definitions declare the difference in a field added to an extension point, and mark and find elements inside a view with the functions and hooks of the plugin API.
 - Write that plugin in `dependencies` (id → version range, as npm writes it) when you name its things in your definitions or code, or replace them with `overrides`. Do not write it when you only add answers to its extension points: your plugin works without it.
