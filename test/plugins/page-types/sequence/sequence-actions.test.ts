@@ -186,7 +186,7 @@ test("作るときも絵を選べる。無い絵は断る", () => {
 test("シェイプの絵は、項目の形を通して描く（既定の値が入り、色の項目が無ければ色なし）。機能台帳に無い絵は、枠の大きさ", () => {
   const def = (props: z.ZodType) => ({
     kind: "shape",
-    capabilities: ["@matomezu/base:art", "@matomezu/slide:on-slide"],
+    capabilities: ["@matomezu/base:art", "@matomezu/base:on-slide"],
     props,
     size: { w: 9, h: 9 },
   })

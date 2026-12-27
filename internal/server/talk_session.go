@@ -88,11 +88,10 @@ func (h *Hub) joinedBriefingHeld(room string, budget int, part engine.BriefingPa
 		return ""
 	}
 	bookOf := func(id string) (json.RawMessage, bool) {
-		e, ok := h.books[id]
-		if !ok || h.outOfSight(id) {
+		if !h.hasBook(id) || h.outOfSight(id) {
 			return nil, false
 		}
-		return e.body, true
+		return h.assemble(id), true
 	}
 	text, err := h.engine.JoinedBriefing(h.settings, room, h.folderRowsHeld(), max(budget, 0), part, hubSource{h}, bookOf)
 	if err != nil {

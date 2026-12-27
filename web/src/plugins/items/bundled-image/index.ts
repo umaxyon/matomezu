@@ -29,7 +29,7 @@ export const PICTURE = kit.defineShape({
   kind: "shape",
   version: 1,
   title: "Bundled image",
-  capabilities: ["resizable", "@matomezu/slide:on-slide"],
+  capabilities: ["resizable", "@matomezu/base:on-slide"],
   toolbox: false,
   tokens: [{ id: kit.name("image-line"), fallback: "paper-line" }],
   props: ScrapSchema.omit({ page: true })

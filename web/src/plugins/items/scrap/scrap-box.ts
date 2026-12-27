@@ -37,7 +37,7 @@ export const SCRAP_BOX = kit.defineShape({
   kind: "shape",
   version: 1,
   title: "Scrap box",
-  capabilities: ["connectable", "resizable", "@matomezu/slide:on-slide"], // 形だけの並び（slide）にも置ける（回せない）
+  capabilities: ["connectable", "resizable", "@matomezu/base:on-slide"], // 形だけの並び（slide）にも置ける（回せない）
   toolbox: false,
   scrapFrame: true,
   drawsFrom: s => [s.props.page],

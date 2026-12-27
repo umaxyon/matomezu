@@ -340,7 +340,7 @@ func TestRefusalsLeaveOutTheTitlesOfWhatAIDoesNotSee(t *testing.T) {
 		unseen["abcd000"+n] = "abcd000" + n + tail + n
 	}
 	const broken = "abcd0005" + tail + "5"
-	h.books[broken] = newEntry(json.RawMessage(`{"id":"`+broken+`","title":"Secret 5","lineup":[]}`), 1)
+	h.folders[broken] = newFolderRow(json.RawMessage(`{"id":"`+broken+`","title":"Secret 5","lineup":[]}`), 1)
 	h.places[broken] = storage.HomeID
 	h.bookWarnings[broken] = engine.BookWarning{Unreadable: true}
 	unseen["abcd0005"] = broken

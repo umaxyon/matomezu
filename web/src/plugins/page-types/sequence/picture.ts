@@ -13,7 +13,7 @@ const pictureOf = (ids?: readonly string[]) =>
         .string()
         .min(1)
         .describe(
-          `The id of a shape (an item with the capabilities @matomezu/base:art and @matomezu/slide:on-slide)${ids ? `: ${ids.join(", ")}` : ""}.`,
+          `The id of a shape (an item with the capabilities @matomezu/base:art and @matomezu/base:on-slide)${ids ? `: ${ids.join(", ")}` : ""}.`,
         ),
     }),
     z.strictObject({ serviceIcon: enumRef(SERVICE_ICON.id) }),
@@ -27,7 +27,7 @@ export const SERVICE_SIDE = 56 // サービスアイコンの一辺
 export const LOST_SIDE = 52 // 機能台帳に無い絵の枠の一辺
 
 // 絵として選べるシェイプが持つケイパビリティ（スライドに置けるシェイプは、テーマキーの値がこのページにも置かれる）
-const NEEDED = ["@matomezu/base:art", "@matomezu/slide:on-slide"] as const
+const NEEDED = ["@matomezu/base:art", "@matomezu/base:on-slide"] as const
 
 // 絵として選べるシェイプ d を描くときの項目（字は、シーケンス図が下に書く。色の項目が無いシェイプは色なし）。選べないアイテムなら undefined
 function propsOf(d: ItemDef, color?: string): object | undefined {
@@ -62,7 +62,7 @@ export const pictureProblem = (catalog: CoreCatalog, picture: Picture): string |
   hasPicture(catalog, picture)
     ? null
     : "shape" in picture
-      ? `picture: ${picture.shape} is not an item drawn as a picture (one with the capabilities @matomezu/base:art and @matomezu/slide:on-slide that needs nothing but a caption)`
+      ? `picture: ${picture.shape} is not an item drawn as a picture (one with the capabilities @matomezu/base:art and @matomezu/base:on-slide that needs nothing but a caption)`
       : `picture: there is no service icon ${picture.serviceIcon}`
 
 export const samePicture = (a: Picture | undefined, b: Picture | undefined): boolean =>

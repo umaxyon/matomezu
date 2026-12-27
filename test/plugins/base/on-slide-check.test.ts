@@ -1,8 +1,8 @@
-// slide のプラグインの台帳の確かめ: ページのタイプの slide.allowed には、ケイパビリティ on-slide を持つ形だけを書ける（E134）
+// base の台帳の確かめ: ページのタイプの slide.allowed には、ケイパビリティ on-slide を持つ形だけを書ける（E134）
 import { expect, test } from "bun:test"
-import { ON_SLIDE_CHECK } from "../../../../web/src/plugins/items/slide/check"
-import { DRAWING } from "../../../lineup"
-import { CORE_CATALOG, pageTypeOf } from "../../../support"
+import { ON_SLIDE_CHECK } from "../../../web/src/plugins/base/place/on-slide-check"
+import { DRAWING } from "../../lineup"
+import { CORE_CATALOG, pageTypeOf } from "../../support"
 
 test("slide.allowed に、ケイパビリティ on-slide を持たない形を書いたタイプは E134", () => {
   const drawing = pageTypeOf(DRAWING)

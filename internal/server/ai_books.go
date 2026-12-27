@@ -3,7 +3,6 @@ package server
 // AI の list_books と read_book（GET /api/ai/books・GET /api/ai/books/{id}）
 
 import (
-	"encoding/json"
 	"net/http"
 )
 
@@ -30,12 +29,7 @@ func (o Options) aiBooks(w http.ResponseWriter, r *http.Request) {
 	}
 	heads := make([]head, 0, len(books))
 	for _, b := range books {
-		// ブックの本文から読むのはブックの名前（title）だけ（ほかの項目は常駐が組む。本文に同じ名前のフィールドがあっても拾わない）
-		var body struct {
-			Title string `json:"title"`
-		}
-		_ = json.Unmarshal(b.Body, &body)
-		h := head{ID: b.ID, Title: body.Title, Version: b.Version, Awaits: len(pick(annotations[b.ID], awaiting)) + len(pick(bookAnnotations[b.ID].Annotations, awaiting))}
+		h := head{ID: b.ID, Title: b.Title, Version: b.Version, Awaits: len(pick(annotations[b.ID], awaiting)) + len(pick(bookAnnotations[b.ID].Annotations, awaiting))}
 		if n, ok := warnings[b.ID]; ok {
 			h.Warning = n.Warning.String()
 		}

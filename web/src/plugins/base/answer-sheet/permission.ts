@@ -3,8 +3,9 @@
 // 作る・中身を変えるのを止めるのは、AI 書きのタイプの認可ステップ（pages/ai-written.ts。答えの形を書いたタイプは AI 書きのタイプ）
 import { isAI, workroomOfActor } from "../../../core/actor"
 import { bindersOf, findBinder, findPage, NO_BINDER, NO_PAGE } from "../../../core/book"
-import type { CoreCatalog } from "../../../core/core-catalog"
+import type { CatalogCheckDef, CoreCatalog } from "../../../core/core-catalog"
 import type { PageChange, PermissionCheck, PermissionInput, PermissionQuery } from "../../../core/def/permission"
+import { problem } from "../../../core/errors"
 import { splitId } from "../../../core/names"
 import { parsedRecord } from "../../../core/record-source"
 import { NO_RECORD, REMOVED } from "../../../core/records"
@@ -15,9 +16,21 @@ import type { Mail } from "../mail/mail"
 import { MAIL } from "../mail/subject"
 import { MARK_REMOVE } from "../mark"
 import { PAGE_REMOVE } from "../pages/page-remove"
-import { BASE_ID } from "../utils/plugin-id"
+import { BASE_ID, isBuiltinId } from "../utils/plugin-id"
 import { QUESTION_MAIL, questionMailOf } from "./question-mail"
 import { ANSWER_SHEET, consultStage, NO_CONSULT } from "./sheet"
+
+declare module "../../../core/catalog" {
+  interface ActionExtras {
+    asksDeliveryReview?: true // 納品の確認（delivery）を付けたアンサーシートを開けるアクション（ビルトインプラグインだけが書ける）
+  }
+}
+
+// asksDeliveryReview は、ビルトインプラグインのアクションだけが書く
+export const ASKS_DELIVERY_REVIEW_CHECK: CatalogCheckDef = catalog =>
+  [...catalog.actions.values()]
+    .filter(a => a.asksDeliveryReview && !isBuiltinId(a.id))
+    .map(a => problem("E470", { id: a.id }))
 
 // バインダ binder のページの id の並び
 const pageIds = (binder: BinderEntry): string => binder.lineup.map(p => p.id).join("\n")
@@ -193,7 +206,7 @@ function keepsOpenedSheet(c: PermissionCheck, input: PermissionInput): boolean {
   if (c.subject === ANSWER_SHEET.id) {
     if (c.before !== NO_RECORD || c.after === REMOVED || !isAI(c.actor)) return false
     const sheet = ANSWER_SHEET.record.safeParse(c.after).data
-    if (!sheet || (sheet.delivery && splitId(c.action.id).owner !== "@matomezu/question")) return false
+    if (!sheet || (sheet.delivery && !c.action.asksDeliveryReview)) return false
     const answering = input.readAfter.find(ANSWER_SHEET.id, [
       { key: "binder", eq: sheet.binder },
       { key: "state", eq: "answering" },

@@ -8,8 +8,8 @@ import type { ItemDef, ShapeItemDef } from "../../web/src/core/def/item"
 import type { ItemPick, PageTypeDef } from "../../web/src/core/def/page-type"
 import { slideShapeSchema } from "../../web/src/core/placed"
 import type { PageOf } from "../../web/src/core/schema/book"
+import { ON_SLIDE_CHECK } from "../../web/src/plugins/base/place/on-slide-check"
 import { ARTS } from "../../web/src/plugins/items/art/art"
-import { ON_SLIDE_CHECK } from "../../web/src/plugins/items/slide/check"
 import { DIR as DIR_TYPE } from "../../web/src/plugins/page-types/dir/dir"
 import { DRAWING as DRAWING_TYPE } from "../../web/src/plugins/page-types/drawing/drawing"
 import { FLOWCHART as FLOWCHART_TYPE } from "../../web/src/plugins/page-types/flowchart/flowchart"
@@ -93,12 +93,12 @@ test("印は、その場所に機能台帳の順で広げ、並べた物は二�
 })
 
 test("slide.allowed にも印を書け、広げた並びにケイパビリティ on-slide の確かめがかかる", () => {
-  const onSlide = BUILTIN_PARTS.items.filter(i => i.capabilities.includes("@matomezu/slide:on-slide")).map(i => i.id)
+  const onSlide = BUILTIN_PARTS.items.filter(i => i.capabilities.includes("@matomezu/base:on-slide")).map(i => i.id)
   const catalog = buildCoreCatalog(
-    withDrawing({ slide: { allowed: [{ capability: "@matomezu/slide:on-slide" }], background: true } }),
+    withDrawing({ slide: { allowed: [{ capability: "@matomezu/base:on-slide" }], background: true } }),
   )
   expect(catalog.pageTypes.get(DRAWING)?.slide?.allowed).toEqual(onSlide)
-  // on-slide でない形（回せる印だけを持つ形）を印で選べば、広げた並びの確かめ（slide の台帳アセンブルのときの確かめ）で断る
+  // on-slide でない形（回せる印だけを持つ形）を印で選べば、広げた並びの確かめ（base の台帳アセンブルのときの確かめ）で断る
   const cat = BUILTIN_PARTS.items.find(i => i.id === CAT) as ItemDef
   const offSlide = { ...cat, id: "@ex/pic:off", capabilities: ["connectable", "@matomezu/slide:rotates"] } as ItemDef
   const marked = buildCoreCatalog(

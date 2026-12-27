@@ -105,7 +105,7 @@ test("use で足した形が描くのに使うほかのブックのページも�
     kind: "shape",
     version: 1,
     title: "Drawn",
-    capabilities: ["@matomezu/base:art", "@matomezu/slide:on-slide"],
+    capabilities: ["@matomezu/base:art", "@matomezu/base:on-slide"],
     toolbox: false,
     props: z.strictObject({ page: z.string() }),
     size: { w: 10, h: 10 },

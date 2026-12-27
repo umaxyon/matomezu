@@ -123,7 +123,8 @@ func keyedRows(pageKeys []string, pages []json.RawMessage, folderKeys []string, 
 	return rows
 }
 
-// rowBodies は、鍵の並び keys（JSON）と同じ順の、表 rows の本文の並び（JSON）。表に無い鍵は null
+// rowBodies は、鍵の並び keys（JSON）と同じ順の、表 rows の本文の並び（JSON）。表に無い鍵は null。
+// 本文の大きさの和が partBytes を超える所で切り、そこまでの分だけを答える（少なくとも 1 つは答える。エンジンは残りの鍵で引き直す）
 func rowBodies(rows map[string]json.RawMessage, keys string) string {
 	var asked []string
 	if json.Unmarshal([]byte(keys), &asked) != nil {
@@ -132,10 +133,14 @@ func rowBodies(rows map[string]json.RawMessage, keys string) string {
 	var b strings.Builder
 	b.WriteByte('[')
 	for i, k := range asked {
+		body := rows[k]
 		if i > 0 {
+			if b.Len()+len(body) > partBytes {
+				break
+			}
 			b.WriteByte(',')
 		}
-		if body := rows[k]; len(body) > 0 {
+		if len(body) > 0 {
 			b.Write(body)
 		} else {
 			b.WriteString("null")

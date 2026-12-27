@@ -42,8 +42,8 @@ export type ArtProps = z.infer<typeof ArtPropsSchema>
 const ART_CAPABILITIES = [
   "connectable",
   "resizable",
-  "@matomezu/slide:on-slide",
-  "@matomezu/slide:scales",
+  kit.name("on-slide"),
+  kit.name("scales"),
   kit.name("art"),
 ] as const
 

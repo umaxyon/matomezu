@@ -87,24 +87,14 @@ func (h *Hub) AISeesBinderBackground(page string) bool {
 // 見せない所（ゴミ箱の中・読めない物・開けないとしたブック）のページと、隠しページと、バインダ背景のページ（AIBinderBackgroundOf で読む）と、無いページは nil
 func (h *Hub) AIPageOf(want string) (stageEntry, json.RawMessage) {
 	h.mu.Lock()
-	background := h.isBinderBackground(want)
-	h.mu.Unlock()
-	if background {
+	defer h.mu.Unlock()
+	if h.isBinderBackground(want) {
 		return stageEntry{}, nil
 	}
-	entry, page := h.PageNotInBook(want)
-	if b := h.Book(h.BookShowingPage(want)); b != nil {
-		entry = stageEntry{Kind: "book", ID: b.ID}
-		for _, p := range pagesOfBook(b.Body) {
-			var head struct {
-				ID string `json:"id"`
-			}
-			if json.Unmarshal(p, &head) == nil && head.ID == want {
-				page = p
-			}
-		}
+	if book := h.bookShowingPage(want); book != "" {
+		return stageEntry{Kind: storage.KindBook, ID: book}, h.pages[want].body
 	}
-	return entry, page
+	return h.pageNotInBook(want)
 }
 
 // AIBinderBackgroundOf は、AI に見せるバインダ binder のバインダ背景のページの、それを開くステージエントリ（ブックの中ならブック、外ならそのバインダ）と id と本文。
@@ -130,6 +120,11 @@ func (h *Hub) AIBinderBackgroundOf(binder string) (stageEntry, string, json.RawM
 func (h *Hub) PageNotInBook(id string) (stageEntry, json.RawMessage) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	return h.pageNotInBook(id)
+}
+
+// pageNotInBook は PageNotInBook の中身（h.mu を持って呼ぶ）
+func (h *Hub) pageNotInBook(id string) (stageEntry, json.RawMessage) {
 	switch e := h.entryNotInBook(id); e {
 	case "":
 		return stageEntry{}, nil
