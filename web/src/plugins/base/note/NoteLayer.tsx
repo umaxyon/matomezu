@@ -39,11 +39,13 @@ import {
   usePerformOrToast,
   useRecordAnnotationsOf,
 } from "../utils/annotation-hooks"
-import { NOTE, NOTE_OPEN, NOTE_REMOVE, NOTE_UPDATE, type NoteProps } from "."
+import { NOTE_REMOVE, NOTE_UPDATE } from "./actions"
 import { FOLDED_NOTE_STATUS_ID, READ_NOTE_STATUS_ID } from "./ids"
 import styles from "./NoteLayer.module.css"
 import { NoteStand } from "./NoteStand"
+import { NOTE, type NoteProps } from "./note"
 import { RecipientFace } from "./Recipient"
+import { NOTE_OPEN } from "./tell"
 
 const BUBBLE_CHARS = 20 // 吹き出しに出す、文の始めの字数
 const POINTER = 24 // マークポインタの丸の大きさ（マークと同じ）

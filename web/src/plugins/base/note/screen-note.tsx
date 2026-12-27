@@ -7,7 +7,7 @@ import { type AnnotationActionId, useActions, useCoreCatalog } from "../../../ui
 import { SCREEN_RECORD, screenRecordIn } from "../screen-record"
 import { usePerformOrToast } from "../utils/annotation-hooks"
 import { refusalToast } from "../utils/refusal"
-import { isScreenOn, type NoteOn, noteStepsOf, noteToOf } from "."
+import { isScreenOn, type NoteOn, noteStepsOf, noteToOf } from "./note-on"
 
 const SCREEN_RECORD_ONLY = [SCREEN_RECORD.id]
 
