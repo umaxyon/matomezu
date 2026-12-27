@@ -1,0 +1,171 @@
+// OpenCode（v2.6.7 で確かめた）のデスクトップ版と端末版。WSL・Linux だけ
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
+import { createServer } from "node:net"
+import { homedir } from "node:os"
+import { join } from "node:path"
+import { STATE } from "../tool/place"
+import type { EnvProgram, Launch, Model, Place } from "./program"
+
+const DENIED = ["shell", "read", "grep", "glob", "edit", "write", "patch", "webfetch", "websearch", "subagent"]
+const OWN = ["HOME", "MATOMEZU_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"]
+
+// 端末版の実行ファイルと、広げたデスクトップ版のフォルダ（AppRun のある所）
+const terminal = () => process.env.EVAL_OPENCODE ?? join(homedir(), ".opencode/bin/opencode")
+const desktop = () => {
+  const dir = process.env.EVAL_OPENCODE_DESKTOP
+  if (!dir || !existsSync(join(dir, "AppRun")))
+    throw new Error("EVAL_OPENCODE_DESKTOP に、広げた AppImage のフォルダ（AppRun のある所）を渡す")
+  return dir
+}
+
+export function config(model: Model, plugin: string): object {
+  const fake = "fake" in model
+  return {
+    $schema: "https://opencode.ai/config.json",
+    autoupdate: false,
+    model: fake ? "fake/fake" : model.real,
+    ...(fake
+      ? {
+          providers: {
+            fake: {
+              package: "@opencode/ai/providers/openai-compatible",
+              settings: { baseURL: model.fake },
+              models: { fake: { limit: { context: 60_000, output: 4_000 } } },
+            },
+          },
+        }
+      : {}),
+    plugins: [`file://${plugin}`],
+    permissions: DENIED.map(action => ({ action, resource: "*", effect: "deny" })),
+  }
+}
+
+// 空いているポート。設定のフォルダを分けても既定のポートは同じなので、ふだんの OpenCode とぶつからないように決めておく
+const freePort = () =>
+  new Promise<number>((resolve, reject) => {
+    const s = createServer()
+    s.once("error", reject)
+    s.listen(0, "127.0.0.1", () => {
+      const at = s.address()
+      s.close(() => (at && typeof at === "object" ? resolve(at.port) : reject(new Error("空いているポートが無い"))))
+    })
+  })
+
+async function prepare(place: Place, model: Model): Promise<Record<string, string>> {
+  const xdg = (name: string) => join(place.dir, "xdg", name)
+  const conf = join(xdg("config"), "opencode")
+  for (const d of [conf, xdg("state"), xdg("data"), xdg("cache"), join(place.dir, "user")]) mkdirSync(d, { recursive: true })
+  const plugin = join(place.dir, "plugin")
+  cpSync(join(place.repo, "clients/opencode"), plugin, { recursive: true })
+  writeFileSync(join(conf, "opencode.jsonc"), JSON.stringify(config(model, plugin), null, 2))
+  // これが無いと、OpenCode は ~/.claude/CLAUDE.md を読む
+  writeFileSync(join(conf, "AGENTS.md"), "<!-- 環境の確かめ -->\n")
+  writeFileSync(join(conf, "service.json"), JSON.stringify({ port: await freePort() }))
+  return {
+    HOME: join(place.dir, "user"),
+    USER: process.env.USER ?? "user",
+    SHELL: "/bin/bash",
+    LANG: "ja_JP.UTF-8",
+    TERM: "xterm-256color",
+    PATH: `${place.bin}:/usr/local/bin:/usr/bin:/bin`,
+    MATOMEZU_HOME: place.home,
+    XDG_CONFIG_HOME: xdg("config"),
+    XDG_STATE_HOME: xdg("state"),
+    XDG_DATA_HOME: xdg("data"),
+    XDG_CACHE_HOME: xdg("cache"),
+    OPENCODE_DISABLE_AUTOUPDATE: "1",
+  }
+}
+
+interface Service {
+  url: string
+  password?: string
+}
+const service = (place: Place): Service | undefined => {
+  const file = join(place.dir, "xdg/state/opencode/service.json")
+  if (!existsSync(file)) return undefined
+  return JSON.parse(readFileSync(file, "utf8")) as Service
+}
+
+async function call(place: Place, method: string, path: string, body?: object): Promise<Response> {
+  const s = service(place)
+  if (!s) throw new Error("OpenCode のサーバーが動いていない")
+  return fetch(`${s.url.replace(/\/$/, "")}${path}`, {
+    method,
+    headers: { Authorization: `Basic ${btoa(`opencode:${s.password ?? ""}`)}`, "Content-Type": "application/json" },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(20_000),
+  })
+}
+
+const started = async (place: Place): Promise<boolean> => {
+  const s = service(place)
+  if (!s) return false
+  const { port } = JSON.parse(readFileSync(join(place.dir, "xdg/config/opencode/service.json"), "utf8")) as { port: number }
+  if (new URL(s.url).port !== String(port)) throw new Error(`OpenCode のサーバーが、決めたポート ${port} で動いていない: ${s.url}`)
+  return call(place, "GET", "/api/session").then(
+    r => r.ok,
+    () => false,
+  )
+}
+
+const say = async (place: Place, session: string, text: string): Promise<void> => {
+  const res = await call(place, "POST", `/api/session/${session}/prompt`, { text })
+  if (!res.ok) throw new Error(`会話に送れなかった: ${res.status} ${(await res.text()).slice(0, 200)}`)
+}
+
+const compact = async (place: Place, session: string): Promise<void> => {
+  const res = await call(place, "POST", `/api/session/${session}/compact`, {})
+  if (!res.ok) throw new Error(`要約を頼めなかった: ${res.status} ${(await res.text()).slice(0, 200)}`)
+}
+
+const shared = {
+  plugin: "リポジトリの clients/opencode の写しを設定の plugins に書いた（npm からの導入は確かめていない）",
+  version: () => Bun.spawnSync([terminal(), "--version"]).stdout.toString().trim(),
+  started,
+  say,
+  compact,
+}
+
+export const opencodeDesktop: EnvProgram = {
+  ...shared,
+  title: "WSL の OpenCode デスクトップ版",
+  humanFirst: [
+    "「Enable plugin \"matomezu\"?」と出たら、許す",
+    "新しい会話を開き、何か 1 文打つ（プロジェクトのフォルダを選ぶ画面は開かない。WSLg が固まることがある）",
+  ],
+  humanReopen: "アプリの窓を閉じる。道具がもう一度開く",
+  // アプリが広げた、裏のサーバーのフォルダの名前（2.6.7-x64-… の形）
+  version: place => {
+    const dir = join(place.dir, "xdg/data/rune-opencode.stable/cli")
+    return (existsSync(dir) ? readdirSync(dir) : []).map(n => /^[\d.]+/.exec(n)?.[0]).find(Boolean) ?? "不明"
+  },
+  prepare: async (place, model): Promise<Launch> => {
+    const env = await prepare(place, model)
+    // 画面を描く部品（約 360MB）は、回ごとに取り直さない
+    const engine = join(STATE, ".cache/opencode-browser-engine")
+    mkdirSync(engine, { recursive: true })
+    mkdirSync(join(place.dir, "xdg/state/co.anomaly.opencode"), { recursive: true })
+    symlinkSync(engine, join(place.dir, "xdg/state/co.anomaly.opencode/browser-engine"))
+    // 画面につなぐための、ふだんと同じ物
+    for (const name of ["DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"])
+      if (process.env[name]) env[name] = process.env[name]
+    return { cmd: [join(desktop(), "AppRun")], env: { ...env, APPDIR: desktop() }, own: OWN }
+  },
+}
+
+export const opencodeTerminal: EnvProgram = {
+  ...shared,
+  title: "WSL の OpenCode 端末版",
+  humanFirst: ["道具が出した tmux のコマンドを別の端末で打って画面を開き、何か 1 文打つ"],
+  humanReopen: "/exit で閉じる。道具がもう一度開いたら、同じ tmux のコマンドを打つ",
+  prepare: async (place, model): Promise<Launch> => {
+    const env = await prepare(place, model)
+    const socket = join(place.dir, "t")
+    console.log(`画面を開くコマンド: tmux -S ${socket} attach`)
+    // -D で前に居続けさせ、画面を閉じたら終わるようにする。2 度目からは、前の会話を開く
+    const open = `if [ -e ${place.dir}/opened ]; then exec ${terminal()} -c; else touch ${place.dir}/opened; exec ${terminal()}; fi`
+    const wait = `tmux -S ${socket} new-session -d -x 140 -y 40 -c ${place.work} '${open}' && while tmux -S ${socket} has-session 2>/dev/null; do sleep 0.5; done`
+    return { cmd: ["/bin/sh", "-c", wait], env, own: OWN }
+  },
+}
