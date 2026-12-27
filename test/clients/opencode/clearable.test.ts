@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 import { CLEARABLE_KEEP, CLEARABLE_RESEND, clearableOf, onClearable } from "../../../clients/opencode/clearable"
 import { noteClearable, type Processes, startWatch } from "../../../clients/opencode/matomezu"
+import { fakeWatch } from "./fakes"
 
 // 画面の知らせが止まって CLEARABLE_KEEP を過ぎた会話は、クリアできる会話から外れる
 test("a conversation stays clearable only while a screen keeps telling it", () => {
@@ -22,7 +23,7 @@ test("the watch gets the clearable conversations when they change and again afte
   } as unknown as NodeJS.WritableStream
   const p: Processes = {
     run: async () => ({ out: "" }),
-    spawn: () => ({ stdin, exitCode: null, signalCode: null, kill() {} }),
+    spawn: () => fakeWatch(stdin),
   }
   const stop = startWatch({ bin: "/x/clearable-matomezu" }, p)
   try {

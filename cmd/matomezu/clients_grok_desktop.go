@@ -517,12 +517,7 @@ func logDesktopRefresh(line string) {
 	if err != nil {
 		return
 	}
-	f, err := os.OpenFile(filepath.Join(h.Dir, desktopRefreshLogFile), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
-	if err != nil {
-		return
-	}
-	defer f.Close()
-	fmt.Fprintf(f, "%s %s\n", time.Now().UTC().Format(time.RFC3339), line)
+	appendLog(h.Dir, desktopRefreshLogFile, line)
 }
 
 // 見張りの出力を読むのは Grok。通常の知らせとは違い、利用者に対処を伝えてもらう。
