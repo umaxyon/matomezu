@@ -416,7 +416,7 @@ export const restoreBooks = (catalog: CoreCatalog, saved: readonly unknown[]): B
 
 // 置き場所から読んだままの行を、今の機能台帳で読んだ書庫。library は書庫の表、books・warnings・partial は checkBooks と同じ（読めるブック・読めないブック・読めるブックの中の問題）、
 // catalogHidden は、窓（window）が、配布元の登録が無いので表に入れなかったブックと、その中の物（ページ・バインダ・背景）の id（窓でなければ空）
-export interface LibraryRead {
+export interface CheckedLibrary {
   library: Library
   books: readonly Book[]
   warnings: readonly Warning[]
@@ -439,7 +439,7 @@ export function readLibrary(
   allPages: readonly unknown[],
   allFolders: readonly unknown[],
   given: { unreadable?: ReadonlySet<string>; metaRows?: true; window?: true } = {},
-): LibraryRead {
+): CheckedLibrary {
   const { unreadable = new Set<string>(), metaRows } = given
   const { pageRows, folderRows } = outsideUnreadable(allPages, allFolders)
   const open = homeAndFoldersOf(folderRows)

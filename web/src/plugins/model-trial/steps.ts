@@ -1,4 +1,4 @@
-// モデル試験の用意・進行・片付けの手順（runBulk に渡すアクションの並び）。どれも 1 度に全部行うか、全部行わない。
+// モデル試験の用意・進行・片付けの手順と、試験の許し（runBulk に渡すアクションの並び）。どれも 1 度に全部行うか、全部行わない。
 // 試験用プロジェクトとそのチケットは taskboard の物なので、アクションと種類を id で名指す
 import { z } from "zod"
 import { type BulkStep, NO_ON, NO_RECORD, type RecordReader, type SubjectId } from "../../plugin-api"
@@ -15,6 +15,7 @@ import {
 import type { ArgsOfTrialEnd, ArgsOfTrialStart, ArgsOfTrialStep, ArgsOfWorkflowStep } from "./actions"
 import { kit } from "./kit"
 import { type NextMove, openSheetsOf, receiptsFrom, type TrialSight } from "./next-move"
+import { ALLOW_SET } from "./request-actions"
 import { NOTE_TEXT, REVISE_AGAIN_TEXT, REVISE_TEXT, TICKET_BODY } from "./tasks"
 import { PROJECT, runningOf, TICKET, type Trial } from "./trial"
 import { isAboutTime, isLateTime, LATE_ANSWER, NOTICE_BODY, noticeIn, REPORT_LENGTH_MAX } from "./workflow-part"
@@ -286,3 +287,18 @@ export function cleanupSteps(trial: Trial, read: Read, { clear, ...end }: ArgsOf
     step(kit.name("trial-end"), trial.id, { ...end, ...(clear && made.work !== "other" ? { clear } : {}) }),
   ]
 }
+
+// 許し: ペアリングしたホスト pairedHost（レコードの id）に試験を許す。そのホストのプラグインメッセージの許可 accepted がまだなら、先に入れる
+export const allowSteps = (pairedHost: string, accepted: boolean): BulkStep[] => [
+  ...(accepted
+    ? []
+    : [
+        {
+          action: "@matomezu/network:paired-host-receiver-payloads-set",
+          args: { receiverPayloads: "accepted" },
+          on: { record: pairedHost },
+          fill: [],
+        } satisfies BulkStep,
+      ]),
+  { action: ALLOW_SET.id, args: { pairedHost, allowed: true }, on: NO_ON, fill: [] },
+]

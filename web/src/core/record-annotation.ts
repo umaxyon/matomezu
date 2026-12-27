@@ -19,7 +19,7 @@ import { recipientOf } from "./mediator"
 import { REMOVED, type RecordChange, recordKeyOf } from "./records"
 
 // 種類ごとのレコードのアノテーション（種類の id → レコードの id → 並び。1 つも無いレコードは持たなくてよい）
-export type RecordAnnotations = Readonly<Record<string, Readonly<Record<string, readonly Annotation[]>>>>
+export type RecordAnnotationTable = Readonly<Record<string, Readonly<Record<string, readonly Annotation[]>>>>
 
 // レコード 1 件のアノテーションの並びの置き換え（空の並びなら消す）
 export interface RecordAnnotationsChange {
@@ -45,15 +45,15 @@ export interface RecordOn {
 
 // 並び all を読む読み口
 export const recordAnnotationsIn =
-  (all: RecordAnnotations): RecordAnnotationsOf =>
+  (all: RecordAnnotationTable): RecordAnnotationsOf =>
   (subject, id) =>
     all[subject]?.[id] ?? []
 
 // 並び all に、変わったレコードの並び changed を入れた物（空の並びのレコードは持たない。変わりが無ければ all のまま）
 export function withRecordAnnotations(
-  all: RecordAnnotations,
+  all: RecordAnnotationTable,
   changed: readonly RecordAnnotationsChange[] | undefined,
-): RecordAnnotations {
+): RecordAnnotationTable {
   if (!changed || changed.length === 0) return all
   const next: Record<string, Record<string, readonly Annotation[]>> = { ...all }
   for (const c of changed) {
@@ -76,7 +76,7 @@ export const restoreRecordAnnotationsChanges = (saved: unknown): RecordAnnotatio
     : []
 
 // 並び all の全部を、レコードごとの並びにした物（アノテーションの有るレコードだけ）
-export const recordAnnotationsList = (all: RecordAnnotations): RecordAnnotationsChange[] =>
+export const recordAnnotationsList = (all: RecordAnnotationTable): RecordAnnotationsChange[] =>
   Object.entries(all).flatMap(([subject, byId]) =>
     Object.entries(byId).flatMap(([id, annotations]) => (annotations.length > 0 ? [{ subject, id, annotations }] : [])),
   )

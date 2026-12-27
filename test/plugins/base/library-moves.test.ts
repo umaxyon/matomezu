@@ -24,7 +24,7 @@ import {
   trashedEntry,
   trashRefOf,
 } from "../../../web/src/plugins/base/library/moves"
-import { placedInBackyard } from "../../../web/src/plugins/base/participant/placed-in-backyard"
+import { placedInBackyard } from "../../../web/src/plugins/base/library/placed-in-backyard"
 import { isMoveRefusal } from "../../../web/src/plugins/base/utils/placed-entry"
 import { withBook } from "../../../web/src/plugins/base/utils/with-book"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
