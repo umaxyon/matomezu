@@ -100,11 +100,11 @@ type peerState struct {
 	dropping map[string]bool             // 常駐が消しているペアリングしたホスト（相手に知らせない）
 	beacon   hostBeacon
 	kick     chan struct{}
+	fetching map[string]int // fetchOnce の鍵 → その様子
 	// リバース接続（peer_reverse.go）
 	reverseIn  map[string]*http.Client // ペアリングしたホスト id → 相手が張って、こちらが預かった接続の上で頼むクライアント
 	reverseOut map[string]*reverseDial // ペアリングしたホスト id → こちらが相手へ張り続ける物
 	reverseGen int                     // 入口を閉じるたびに 1 つ進める（閉じる前に受け始めたリバース接続を、閉じたあとで預からない）
-	fetching   map[string]int          // fetchOnce の鍵 → その様子
 	// ワークルームの一覧（peer_rooms.go）
 	rooms      localRooms           // 自分の一覧
 	copies     map[string]*peerCopy // ペアリングしたホスト id → 相手の写し（つながりが切れたら捨てる）

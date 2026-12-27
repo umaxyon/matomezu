@@ -1,6 +1,6 @@
 package server
 
-// エンジンがレコードとページとアノテーションを引く口（hubSource）
+// エンジンが、アクションを行う間と AI に見せる間に、ホストのデータを引く口（hubSource）
 
 import (
 	"encoding/json"
