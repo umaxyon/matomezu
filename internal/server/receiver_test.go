@@ -67,7 +67,7 @@ func tallies(hub *Hub) []string {
 	return ids
 }
 
-// 窓の利用者が送った 1 通をレシーバーがその場で受け（on を省けば作る）、その run が送った AI 宛ては、利用者の頼みの印とリプライの封筒の id を付けて届く。
+// 窓の利用者が送った 1 通をレシーバーがその場で受け（on を省けば作る）、その run が送った AI 宛ては、利用者の頼みの印とリプライを求める元の封筒の id を付けて届く。
 // AI は send_message の replyTo で 1 回だけ返せ、リプライはその AI をアクターにしてリプライを受けるレシーバーへ届く（リプライの元の封筒の id が ctx.received に載る）
 func TestReceiverChain(t *testing.T) {
 	t.Parallel()
@@ -115,7 +115,7 @@ func TestReceiverChain(t *testing.T) {
 	}
 }
 
-// replyToOf は、届いた 1 行 line のリプライの封筒の id（無ければ空）
+// replyToOf は、届いた 1 行 line の replyTo が指す、リプライを求める元の封筒の id（無ければ空）
 func replyToOf(line string) string {
 	if m := regexp.MustCompile(`\(replyTo "([^"]+)"\)$`).FindStringSubmatch(strings.TrimSuffix(line, messageWorkflow)); m != nil {
 		return m[1]
