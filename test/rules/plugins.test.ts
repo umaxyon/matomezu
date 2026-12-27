@@ -124,16 +124,37 @@ test("プラグインの ui.tsx は JSX を持つ（JSX が無ければ ui.ts。
   expect(readdirSync(SCAFFOLD).filter(n => /^ui\.tsx?\.tmpl$/.test(n))).toHaveLength(1)
 })
 
-// コンポーネントになる物: function・class・memo・forwardRef と、JSX か中かっこの本体を返すアロー関数（JSX の値だけの ui.tsx には、どれも要らない）
-const DEFINES_COMPONENT = /\bfunction\b|\bclass [A-Z]|\b(memo|forwardRef)\(|=>\s*(\(?\s*<|\{)/
-test("ビルトインプラグインの ui.tsx にはコンポーネントを書かない（別の .tsx に置いて結ぶ。アイコンなどの JSX の値は書いてよい）", () => {
-  expect("const A = () => <b />").toMatch(DEFINES_COMPONENT)
-  expect("const A = ({ x }: P) => {\n  return <b />\n}").toMatch(DEFINES_COMPONENT)
-  expect("function A() {").toMatch(DEFINES_COMPONENT)
-  expect("{ [ICON.id]: <Icon />, s: LIMITS.map(s => s.id) }").not.toMatch(DEFINES_COMPONENT)
+// 描くコンポーネントになる物: 大文字で始まる名前の関数・クラス、memo などで包んだ物、ビューのフィールドに直に書いた関数（何も描かない () => null は除く）
+const COMPONENT_FORMS = [
+  /\b(function|class) [A-Z]/,
+  /\bconst [A-Z]\w*\s*(:[^=]*)?=\s*(async\s*)?(\((?=\s*[){\w])|\w+\s*=>)/,
+  /\b(memo|forwardRef|lazy)\s*(<[^(]*>)?\(/,
+  /\b(view|control|\w+View)\s*:\s*(\(|function\b|\w+\s*=>)/,
+]
+const definesComponent = (text: string) => {
+  const drawn = text.replace(/\(\) => null\b/g, "NOTHING")
+  return COMPONENT_FORMS.some(form => form.test(drawn))
+}
+test("ビルトインプラグインの ui.tsx には描くコンポーネントを書かない（別の .tsx に置いて結ぶ。アイコンなどの JSX の値は書いてよい）", () => {
+  for (const text of [
+    "function A() {",
+    "const A = ({ x = 1 }: P) => (x ? <b /> : null)",
+    "const A: FC<P> = p => <b />",
+    "const A = memo<P>(B)",
+    "{ view: () => made && <b /> }",
+  ])
+    expect([text, definesComponent(text)]).toEqual([text, true])
+  for (const text of [
+    "const ICON = (\n  <svg />\n)",
+    "const ICONS = { [ICON.id]: <Icon />, ids: LIMITS.map(s => s.id) }",
+    "{ view: () => null }",
+    "{ view: NoteView, onPick: () => { open() } }",
+    "function iconsOf(ids: string[]) {",
+  ])
+    expect([text, definesComponent(text)]).toEqual([text, false])
   const offenders = sources
     .filter(f => crateOf(f.rel) === "plugins" && f.rel.endsWith("/ui.tsx"))
-    .filter(f => DEFINES_COMPONENT.test(f.text))
+    .filter(f => definesComponent(f.text))
     .map(f => f.rel)
   expect(offenders).toEqual([])
 })

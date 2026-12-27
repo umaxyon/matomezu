@@ -236,7 +236,7 @@ export const STORY_MAP_TOUR = kit.defineEnumValue({
   },
 })
 
-// チケット番号の絵（描くのは ui.tsx）
+// チケット番号の絵（描くのは TicketNumberPicture.tsx）
 export const TICKET_NUMBER_PICTURE = kit.defineEnumValue({
   id: "ticket-number-picture",
   enum: "@matomezu/base:tour-picture",
