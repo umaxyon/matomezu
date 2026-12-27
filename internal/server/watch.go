@@ -10,7 +10,7 @@ package server
 //     delivered（渡せた）ならキューから外し、absent（その AI のプログラムにその会話が無い）なら通り道には流さず呼び出しの返事だけで渡し、
 //     woken（決まり文で会話を起こせたが、中身は渡していない）なら、その参加者に溜まっている物を全部、呼び出しの結果だけで渡し、
 //     failed（失敗）なら間を置いて流し直す。通り道が切れたら、貸していた知らせを戻す（渡せたのに結果が届かなかった物は、もう一度渡る）。
-//     同じ参加者の知らせは一度に 1 つだけ貸す（順を守る）。ただし、同じアクションバルクから出た続きの知らせは、改行を含む知らせを受ける通り道になら、
+//     同じ参加者の知らせは順に貸す。ahead=1 の通り道は自分が借りた知らせの結果を待たずに続きを受け取れる。ほかは一度に 1 つだけ貸す。ただし、同じアクションバルクから出た続きの知らせは、改行を含む知らせを受ける通り道になら、
 //     1 回の知らせに入るだけ一緒に貸し（行ごとの送り手の頭は保つ。送った順のまま）、結果も全部に同じに当てる（同じ書き込みで同じ AI を何度も起こさない）。
 //     通り道は AI のプログラムのプロセス id（host）ごと。参加者の送り先エッジのプロセス id は、join のときに MCP が添えた物。
 //     MCP と通り道の両方が、AI のプログラムが立てたときのセッション id を添えていれば、それも合う通り道だけ（プロセス id が別の AI のプログラムに使い回されたときに届けない）。
@@ -25,9 +25,11 @@ package server
 // 流す前に、もう役目の終わった知らせは捨てる: 受け入れは参加を伝え済み（Told）なら、断り・キャンセルは伝え済み（記録が無いか、伝えた印がある。departure.go）なら。参加者が受け入れ済みでなくなった AI 間メッセージも捨てる。
 // 参加の知らせの行は英語の短い文で、中身（「参加しました」）は、話しかけのフックか、その参加者の次の呼び出しの返事が添える
 //
-//	GET  /api/ai/watch?host=<プロセス id>&session=<立てたときのセッション id>（どちらか一方は要る）[&hostSpace=<host が通じる範囲の印>][&maxLine=<字>][&maxNotice=<字>][&gap=<ミリ秒>][&breaks=1][&sessions=1]
-//	     SSE。event: wake、data: {"line", "id", "session", "text"}（text は改行を含みうる。session は送り先の参加者に結んだセッション id、分からなければ空）。
+//	GET  /api/ai/watch?host=<プロセス id>&session=<立てたときのセッション id>（どちらか一方は要る）[&hostSpace=<host が通じる範囲の印>][&maxLine=<字>][&maxNotice=<字>][&gap=<ミリ秒>][&breaks=1][&ahead=1][&sessions=1][&refresh=<方式の並び>][&clearIn=same][&clearListed=1]
+//	     SSE。event: wake、data: {"line", "id", "session", "text"}（text は改行を含みうる。session は送り先の参加者に結んだセッション id、分からなければ空）。一緒に貸した知らせがあれば、その番号の並び with も付く。
 //	     sessions=1 を添えると、この通り道に届く参加中の会話のセッション id 一覧も、つながった直後と変わったときに event: sessions、data: {"sessions": [...]} で流す
+//	     refresh に受け取れる方式（clear・compact）をコンマで区切って渡すと、リフレッシュの頼みを event: refresh、data: {"session", "mode"} で流す（会話に送る文 text、作業名 title はあるときだけ）。
+//	     clearIn=same はクリアしてもセッション id が変わらない印。clearListed=1 はクリアできると AI のプログラムが伝えたセッションだけをクリアできる印
 //	POST /api/ai/watch/ack {"line", "id", "result"}  result は delivered・absent・failed・held・woken。{} を返す
 
 import (

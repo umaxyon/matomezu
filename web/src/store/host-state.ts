@@ -3,9 +3,6 @@
 import type { ImportPreview } from "../core/archive-import"
 import type { IfOff } from "../core/library-settle"
 
-// 新しい版の確かめの結果: state は unchecked（まだ）・current（今の版が一番新しい）・newer（新しい版 latest がある）・dev（開発の版なので確かめない）。
-// checkedAt は最後に聞けた時刻（ISO 8601 の UTC）。
-// run は画面から版を上げる様子: ready（上げられる）・running（上げている）・failed（上げられなかったか、上げる途中でできなかった事がある。もう一度上げられる）。無ければ、画面から上げられない
 // 実行ログ（常駐の developer_log.go の DeveloperLog）: on は設定が入か、epoch は消すたびに変わる番号、calls は呼び出し（古い順）、warnings は今の warning。
 // 呼び出しの workroom は呼んだときのワークルームの名前、at は並べて頼んだアクションのうち断られた物の番号、permission は止めた認可ステップの id、
 // args は断られた・失敗したアクションの引数の文（argsCut なら長いので途中まで）。無いフィールドは、その事が無い
@@ -89,6 +86,9 @@ export interface ArchiveWatch {
 // リストアを頼んだ答え: 始めた（常駐は止まって立ち直る）か、一覧に無い・この版より新しい版のデータの形
 export type BackupRestoring = { ok: true } | { ok: false; reason: "unknown" | "newer" }
 
+// 版の確認結果: state は unchecked（未確認）・current（使用中の版が最新）・newer（使用中の版より後の版 latest がある）・dev（開発の版なので確かめない）。
+// checkedAt は最後に聞けた時刻（ISO 8601 の UTC）。
+// run は画面から版を上げる様子: ready（上げられる）・running（上げている）・failed（上げられなかったか、上げる途中でできなかった事がある。もう一度上げられる）。無ければ、画面から上げられない
 export interface UpdateStatus {
   state: "unchecked" | "current" | "newer" | "dev"
   version: string
@@ -204,16 +204,16 @@ export interface EnabledPlugin {
   version: string
 }
 
-// このホストのプラグインの版: enabled は有効のプラグイン（ペアリングしたホストに伝える物と同じ）、versions は追加プラグインの id → 版（無効の物も）、
-// names は追加プラグインの id → 名乗り（matomezu.json の title・description。無効の物も）、
-// problems は設定画面の追加プラグインの行に出す問題（常駐が送らなければ無い）。
-// どれも、プラグインが変われば窓を読み直すので、窓を開いている間は変わらない（problems の読めない物は、手元の読めない物のフォルダにある物だけ数える）
 // 追加プラグインの名乗り（matomezu.json の title と description。追加プラグインはコードに名乗りを書かない）
 interface PluginNaming {
   title: string
   description?: string
 }
 
+// このホストのプラグインの版: enabled は有効のプラグイン（ペアリングしたホストに伝える物と同じ）、versions は追加プラグインの id → 版（無効の物も）、
+// names は追加プラグインの id → 名乗り（matomezu.json の title・description。無効の物も）、
+// problems は設定画面の追加プラグインの行に出す問題（常駐が送らなければ無い）。
+// どれも、プラグインが変われば窓を読み直すので、窓を開いている間は変わらない（problems の読めない物は、手元の読めない物のフォルダにある物だけ数える）
 export interface HostPlugins {
   enabled: readonly EnabledPlugin[]
   versions: Readonly<Record<string, string>>

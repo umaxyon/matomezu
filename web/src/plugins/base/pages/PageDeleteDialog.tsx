@@ -1,4 +1,4 @@
-// ページを消す前に確かめるダイアログ: ページ一覧の右クリックのメニューから開く。消す（アクション page-remove）と中身ごと消え戻せないので、押す前に知らせる。断られたら開いたままにする
+// ページを消す前に確かめるダイアログ: ページ一覧の右クリックのメニューから開く。確定すると page-remove でページを中身ごと消す。断られたら開いたままにする
 import { NO_PAGE } from "../../../core/stage"
 import { useMessages } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"

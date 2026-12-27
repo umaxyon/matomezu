@@ -14,10 +14,10 @@ const RowPatchSchema = z.strictObject(textPatch())
 // 足す行の項目（書かなかった項目は既定）
 const RowNewSchema = z.strictObject(textNew())
 
-// リスト list の最後に行を足す
 // 行のアクションは、リストを置けるタイプについて来る
 const ON_LISTS = { items: [kit.name("shape-list")] }
 
+// リスト list の行 before の前（指定がなければ末尾）に行を足す
 export const ROW_ADD = kit.defineAction({
   id: "row-add",
   attach: ON_LISTS,
