@@ -164,46 +164,12 @@ func (h *Hub) AckWake(line int64, id, result string, now time.Time) {
 	logWake("%d on line %d: %s", seq, line, result)
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	answered := func(it wakeItem) bool {
-		return (it.seq == seq || it.lentWith == seq) && (it.lentTo == line || (it.heldBy == line && result == aiwire.WakeFailed))
-	}
 	for participant, q := range h.wakeQueue {
-		if !slices.ContainsFunc(q, answered) {
+		kept, matched := applyWakeResult(q, line, seq, result, now)
+		if !matched {
 			continue
 		}
-		kept := q[:0:0]
-		for _, it := range q {
-			if !answered(it) {
-				kept = append(kept, it)
-				continue
-			}
-			if result == aiwire.WakeHeld {
-				it.lentTo, it.heldBy = 0, line
-				kept = append(kept, it)
-				continue
-			}
-			it.lentTo, it.lentWith, it.heldBy = 0, 0, 0
-			switch result {
-			case aiwire.WakeDelivered:
-				if !it.lentPointer {
-					continue // 渡せたのでキューから外す
-				}
-				it.pointed = true
-			case aiwire.WakeAbsent:
-				it.replyOnly = true
-			case aiwire.WakeWoken: // 溜まっているほかの知らせと一緒に、下で印を付ける
-			default:
-				it.notBefore = now.Add(wakeRetry)
-			}
-			kept = append(kept, it)
-		}
 		if result == aiwire.WakeWoken {
-			// 起きた AI の次の呼び出しの結果で全部渡るので、溜まっているほかの知らせでは起こさない
-			for i := range kept {
-				if it := &kept[i]; it.lentTo == 0 && it.replied.IsZero() {
-					it.replyOnly, it.wokenAt, it.unread = true, now, false
-				}
-			}
 			time.AfterFunc(wakeUnreadAfter, h.recheckWakes)
 		}
 		switch result {
@@ -234,6 +200,51 @@ func (h *Hub) AckWake(line int64, id, result string, now time.Time) {
 		h.signalWakes(participant)
 		return
 	}
+}
+
+// applyWakeResult は、参加者 1 人分のキューに配達結果を当てる。元のキューは変えず、結果を受ける知らせがなければ false を返す
+func applyWakeResult(q []wakeItem, line, seq int64, result string, now time.Time) ([]wakeItem, bool) {
+	answered := func(it wakeItem) bool {
+		return (it.seq == seq || it.lentWith == seq) && (it.lentTo == line || (it.heldBy == line && result == aiwire.WakeFailed))
+	}
+	if !slices.ContainsFunc(q, answered) {
+		return q, false
+	}
+	kept := q[:0:0]
+	for _, it := range q {
+		if !answered(it) {
+			kept = append(kept, it)
+			continue
+		}
+		if result == aiwire.WakeHeld {
+			it.lentTo, it.heldBy = 0, line
+			kept = append(kept, it)
+			continue
+		}
+		it.lentTo, it.lentWith, it.heldBy = 0, 0, 0
+		switch result {
+		case aiwire.WakeDelivered:
+			if !it.lentPointer {
+				continue // 渡せたのでキューから外す
+			}
+			it.pointed = true
+		case aiwire.WakeAbsent:
+			it.replyOnly = true
+		case aiwire.WakeWoken: // 溜まっているほかの知らせと一緒に、下で印を付ける
+		default:
+			it.notBefore = now.Add(wakeRetry)
+		}
+		kept = append(kept, it)
+	}
+	if result == aiwire.WakeWoken {
+		// 起きた AI の次の呼び出しの結果で全部渡るので、溜まっているほかの知らせでは起こさない
+		for i := range kept {
+			if it := &kept[i]; it.lentTo == 0 && it.replied.IsZero() {
+				it.replyOnly, it.wokenAt, it.unread = true, now, false
+			}
+		}
+	}
+	return kept, true
 }
 
 // noteUnreadWakesHeld は、参加者 id のターンが終わったとき、会話を起こしたのに残っている知らせに、AI が MCP 公開ツールを呼ばなかった印を付ける（未配達のメッセージと数える。h.mu を持って呼ぶ）
