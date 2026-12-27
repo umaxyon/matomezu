@@ -48,8 +48,9 @@ func hookHost(send bool) string {
 
 // promptClient は、話しかけのフックの、AI のプログラムごとの事情（無い物はゼロ値）
 type promptClient struct {
-	host   string // AI のプログラムのプロセス id（分からなければ空）
-	titled bool   // 答えに会話の題名 sessionTitle を書くか
+	renameSession func(session, name string)
+	host          string // AI のプログラムのプロセス id（分からなければ空）
+	titled        bool   // 答えに会話の題名 sessionTitle を書くか
 	// woken は、フックが --woken を渡せない AI のプログラムが、裏の知らせで始まったターンを入力から見分ける物（渡せるなら nil）
 	woken func(prompt string) bool
 	// thread は、AI のプログラムのプロセス id とセッション id からチャットスレッドの id を読む物（読めない AI のプログラムは nil）
@@ -80,6 +81,7 @@ func hookPrompt(c promptClient) {
 	writeAnnotations(&notes, hook.SessionID)
 	hook.Host = c.host
 	hook.Titled = c.titled
+	hook.RenameSession = c.renameSession
 	hook.Woken = hook.Woken || (c.woken != nil && c.woken(hook.Prompt))
 	hook.Rename = renameAdeWorkspace
 	hook.Thread = c.thread

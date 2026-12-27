@@ -23,6 +23,7 @@ import (
 type departure struct {
 	Participant   string     `json:"participant"`
 	Sessions      []string   `json:"sessions,omitempty"` // 結ばれていたセッション id と、送り先エッジのセッション id（空と、参加者が移る前にいた会話は省く）
+	SessionRename *bool      `json:"sessionRename,omitempty"`
 	Workroom      string     `json:"workroom,omitempty"` // 入っていたワークルームの名前（要求中は空）
 	Why           string     `json:"why"`                // departTaken など
 	At            string     `json:"at"`
@@ -47,7 +48,7 @@ const (
 const departuresMax = 100
 
 // leavingParticipants は、アクションの出力 out が消す参加者のレコードの、消す前の中身と、消す前のワークルームの id → 名前（h.mu を持って呼ぶ）
-func (h *Hub) leavingParticipants(records []engine.RecordChange) (map[string]participantRecord, map[string]string) {
+func (h *Hub) leavingParticipants(records []engine.RecordChange) (map[string]participantRecord, map[string]workroomRecord) {
 	subject := h.roles["participants"]
 	if subject == "" {
 		return nil, nil
@@ -66,10 +67,10 @@ func (h *Hub) leavingParticipants(records []engine.RecordChange) (map[string]par
 	if len(leaving) == 0 {
 		return nil, nil
 	}
-	rooms := map[string]string{}
+	rooms := map[string]workroomRecord{}
 	if list, err := h.workroomsHeld(); err == nil {
 		for _, r := range list {
-			rooms[r.ID] = r.Name
+			rooms[r.ID] = r
 		}
 	}
 	return leaving, rooms
@@ -77,7 +78,7 @@ func (h *Hub) leavingParticipants(records []engine.RecordChange) (map[string]par
 
 // noteDepartures は、頼み p を書いたあと、消えた参加者 leaving（消す前の中身。rooms は消す前のワークルームの id → 名前）の記録を残す。
 // 常駐が知らせずに消した要求中の参加者（セッションが終わった）と、自分のセッションで入り直した会話（そのセッションに参加（要求）中の参加者が結ばれている）は残さない（h.mu を持って呼ぶ）
-func (h *Hub) noteDepartures(leaving map[string]participantRecord, rooms map[string]string, p Perform) {
+func (h *Hub) noteDepartures(leaving map[string]participantRecord, rooms map[string]workroomRecord, p Perform) {
 	if len(leaving) == 0 {
 		return
 	}
@@ -101,7 +102,7 @@ func (h *Hub) noteDepartures(leaving map[string]participantRecord, rooms map[str
 			why = departDeclined
 		case !s.accepted():
 			continue
-		case s.State == stateJoined && h.roomTakenHeld(rooms[s.Workroom], id):
+		case s.State == stateJoined && h.roomTakenHeld(rooms[s.Workroom].Name, id):
 			why = departTaken
 		case p.ended:
 			why = departEnded
@@ -111,7 +112,8 @@ func (h *Hub) noteDepartures(leaving map[string]participantRecord, rooms map[str
 		n := h.participantNotes[id]
 		d := departure{Participant: id, Why: why, At: now}
 		if s.State == stateJoined {
-			d.Workroom = rooms[s.Workroom]
+			d.Workroom = rooms[s.Workroom].Name
+			d.SessionRename = rooms[s.Workroom].SessionRename
 		}
 		changed = h.addDepartureHeld(d, n) || changed
 	}
@@ -313,7 +315,8 @@ func (h *Hub) departedTitleHeld(session string) string {
 	if i < 0 || h.departures[i].Titled || h.departures[i].Workroom == "" {
 		return ""
 	}
-	title, ok, err := h.engine.LeftTitle(h.settings, h.userLangHeld(), h.departures[i].Workroom)
+	d := h.departures[i]
+	title, ok, err := h.engine.LeftTitle(h.settings, h.userLangHeld(), d.Workroom, d.SessionRename)
 	if err != nil {
 		return ""
 	}

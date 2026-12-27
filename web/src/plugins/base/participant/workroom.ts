@@ -50,6 +50,7 @@ export const WORKROOM = kit.defineSubject({
     name: z.string().trim().min(1).max(WORKROOM_NAME_MAX),
     bird: enumRef(BIRD_KIND.id), // 鳥の種類の値の id（機能台帳に無い値も残す。描くときはつなぎどり）
     palette: enumRef(BIRD_PALETTE.id).optional(), // 配色の値の id（機能台帳に無い値も残す。描くときは鳥の元の配色）
+    sessionRename: z.boolean().optional(), // 無ければ利用者の全体設定に従う
     createdAt: z.string(),
     // 今の作業の写し（作業のレコード。空きなら無い）と、引継ぎ対象チケット（その前の作業のレコード。AI が refresh-request で会話を空にしたら外し、ほかの参加者が入っても外す）。
     // どちらも base のフォローステップ（work-change.ts）が、作業が替わった書き込みの中で書く（引継ぎ対象チケットを外すのは、refresh-request と参加者の受け入れ）

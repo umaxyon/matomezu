@@ -22,6 +22,7 @@ import {
   MAILBOX_MAXIMIZED,
   PICKED,
   REFRESH_ASK_DIALOG,
+  SESSION_NAME_DIALOG,
   WORKROOM_LEAVE_DIALOG,
   WORKROOM_PALETTE_DIALOG,
 } from "./control-center"
@@ -54,7 +55,13 @@ export const CONTROL_CENTER_PLUGIN = defineBuiltin(
     controlCenters: [CONTROL_CENTER],
     screens: [CONTROL_CENTER_SCREEN],
     pluginStates: [CONTENT_AREA, PICKED, LIBRARY_MAXIMIZED, MAILBOX_MAXIMIZED, DEVELOPER_LOG_MAXIMIZED],
-    dialogs: [WORKROOM_LEAVE_DIALOG, REFRESH_ASK_DIALOG, ADMIN_SET_DIALOG, WORKROOM_PALETTE_DIALOG],
+    dialogs: [
+      WORKROOM_LEAVE_DIALOG,
+      REFRESH_ASK_DIALOG,
+      ADMIN_SET_DIALOG,
+      WORKROOM_PALETTE_DIALOG,
+      SESSION_NAME_DIALOG,
+    ],
     commands: [...CONTENT_AREA_COMMANDS],
     keys: [...CONTENT_AREA_KEYS],
     enumValues: [...CONTROL_CENTER_LANDMARKS, RIGHT_PRESS_PICTURE, OVERVIEW_TOUR],
@@ -88,6 +95,7 @@ declare module "../../core/catalog" {
     "@matomezu/control-center:workroom-leave": typeof WORKROOM_LEAVE_DIALOG
     "@matomezu/control-center:refresh-ask": typeof REFRESH_ASK_DIALOG
     "@matomezu/control-center:admin-set": typeof ADMIN_SET_DIALOG
+    "@matomezu/control-center:session-name": typeof SESSION_NAME_DIALOG
     "@matomezu/control-center:workroom-palette": typeof WORKROOM_PALETTE_DIALOG
   }
   interface EnumValueTable {

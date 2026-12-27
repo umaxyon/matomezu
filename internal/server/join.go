@@ -195,8 +195,9 @@ func (s participantRecord) sitting() bool { return s.State == stateRequested || 
 
 // workroomRecord はワークルームのレコード（役 workrooms）のうち、常駐が読む所
 type workroomRecord struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	SessionRename *bool  `json:"sessionRename,omitempty"`
+	ID            string `json:"id"`
+	Name          string `json:"name"`
 }
 
 // JoinRequest は AI の参加の頼み。Participant は呼び出しに付いていた参加の id（無ければ空）

@@ -27,20 +27,28 @@ export const WORKROOM_ADD = kit.defineAction({
 export const WORKROOM_UPDATE = kit.defineAction({
   id: "workroom-update",
   aiDescription:
-    "Change the name, the bird or the palette of the workroom named by on.record (only the user). The name is not repeated.",
+    "Change the name, the bird, the palette or session renaming (null follows the global setting) of the workroom named by on.record (only the user). The name is not repeated.",
   title: "Change a workroom",
   target: WORKROOM.id,
   reads: args =>
     args.name === undefined ? [] : [{ subject: WORKROOM.id, where: [{ key: "name", eq: args.name }], keysOnly: true }],
   userOnly: true,
-  args: z.strictObject({ name: NAME.optional(), bird: BIRD_ARGS.bird.optional(), palette: BIRD_ARGS.palette }),
+  args: z.strictObject({
+    name: NAME.optional(),
+    bird: BIRD_ARGS.bird.optional(),
+    palette: BIRD_ARGS.palette,
+    sessionRename: z.boolean().nullable().optional(),
+  }),
   run: (now, args, ctx) => {
     if (now === NO_RECORD) return { declined: "name the workroom to change with on.record" }
     if (args.name !== undefined && indexKeyRowsIn(ctx, WORKROOM.id).some(w => w.id !== now.id))
       return { declined: `a workroom named ${args.name} already exists` }
+    const room = { ...now }
+    if (args.sessionRename === null) delete room.sessionRename
+    else if (args.sessionRename !== undefined) room.sessionRename = args.sessionRename
     return {
       next: {
-        ...now,
+        ...room,
         ...(args.name === undefined ? {} : { name: args.name }),
         ...(args.bird === undefined ? {} : { bird: args.bird }),
         ...(args.palette === undefined ? {} : { palette: args.palette }),

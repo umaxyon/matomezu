@@ -113,11 +113,12 @@ type Welcome struct {
 
 // SessionTalk は、ターンの始まり（POST /api/ai/talked）に対する、そのセッションについての答え
 type SessionTalk struct {
-	Welcomes  []Welcome `json:"welcomes"`
-	Unbound   bool      `json:"unbound"`
-	ForAI     string    `json:"forAi,omitempty"`     // AI にだけ伝える英語の文
-	WorkTitle string    `json:"workTitle,omitempty"` // 作業名（書かないなら空）
-	LeftTitle string    `json:"leftTitle,omitempty"` // ワークルームから外れたセッションに 1 度だけ書く名前（セッション名だけに書き、ADE のワークスペースの表示名には書かない）
+	Welcomes     []Welcome `json:"welcomes"`
+	Unbound      bool      `json:"unbound"`
+	ForAI        string    `json:"forAi,omitempty"`        // AI にだけ伝える英語の文
+	SessionTitle *string   `json:"sessionTitle,omitempty"` // 会話用の名前（空なら書かない。項目が無ければ workTitle と同じ）
+	WorkTitle    string    `json:"workTitle,omitempty"`    // 作業名（書かないなら空）
+	LeftTitle    string    `json:"leftTitle,omitempty"`    // ワークルームから外れたセッションに 1 度だけ書く名前（セッション名だけに書き、ADE のワークスペースの表示名には書かない）
 	// PartMismatchSeen は、添えられた partMismatch を常駐が受けた（伝えるかは常駐が決め、伝える文は ForAI に入る。受けない古い常駐なら、フックがその場で伝える）
 	PartMismatchSeen bool `json:"partMismatchSeen,omitempty"`
 	// Carried と Joined は、ターンの始まりに joined の JoinedApart を添えたときだけ答える（添えなければ、前の会話から移した参加者を伝える文は ForAI に入る）

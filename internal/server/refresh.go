@@ -360,7 +360,7 @@ func (h *Hub) nextWatchRefresh(l *wakeLine) (aiwire.WatchRefresh, bool) {
 			Session: n.SessionID,
 			Mode:    due.Mode,
 			Text:    due.Text,
-			Title:   h.participantWorkTitleHeld(id),
+			Title:   h.participantTitlesHeld(id).Session,
 		}, true
 	}
 	return aiwire.WatchRefresh{}, false

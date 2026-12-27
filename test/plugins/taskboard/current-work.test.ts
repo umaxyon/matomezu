@@ -429,10 +429,21 @@ test("作業名: 作業中なら題名とワークルームの名前、空きな
   user("@matomezu/base:admin-set", { workroom: "none" }, { record: "admin" })
   expect(title(CORE_CATALOG, ja)).toEqual({ kind: "title", title: "ひよこ（空き）" })
   act(ai(a), "ticket-start", {}, { record: add({ name: "鳥と表示名" }) })
-  expect(title(CORE_CATALOG, ja)).toEqual({ kind: "title", title: "T-0001 鳥と表示名 ひよこ" })
+  expect(title(CORE_CATALOG, ja)).toEqual({
+    kind: "title",
+    title: "T-0001 鳥と表示名 ひよこ",
+    sessionTitle: "ひよこ T-0001 鳥と表示名",
+  })
   const noAnswer = { ...CORE_CATALOG, subjects: new Map() } as CoreCatalog
   expect(title(noAnswer, ja)).toEqual({ kind: "title", title: "ひよこ" })
   expect(title(CORE_CATALOG, { ...ja, "@matomezu/base:session-rename": false })).toEqual({ kind: "off" })
+  const off = { ...ja, "@matomezu/base:session-rename": false }
+  user("@matomezu/base:workroom-update", { sessionRename: true }, { record: a })
+  expect(title(CORE_CATALOG, off)).toEqual({ kind: "title", title: "", sessionTitle: "ひよこ T-0001 鳥と表示名" })
+  user("@matomezu/base:workroom-update", { sessionRename: false }, { record: a })
+  expect(title(CORE_CATALOG, ja)).toEqual({ kind: "title", title: "T-0001 鳥と表示名 ひよこ", sessionTitle: "" })
+  user("@matomezu/base:workroom-update", { sessionRename: null }, { record: a })
+  expect(title(CORE_CATALOG, off)).toEqual({ kind: "off" })
 })
 
 test("今の作業が替わると、同じ書き込みでワークルームのレコードに今の作業と離れた作業を写し、その AI に 1 通だけ知らせる（誰が替えても）", () => {
