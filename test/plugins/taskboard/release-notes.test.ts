@@ -1,6 +1,7 @@
 // リリースノート（タスクボード）: ticket-complete で完了したチケットは、リリースノートの未記入（releaseNote pending）になり、
 // 完了のレーンから出すと外れる。完了のレーンを付け替えて完了になったチケットは載らない
 import { expect, test } from "bun:test"
+import { PAIRED_HOST } from "../../../web/src/core/actor"
 import { translate } from "../../../web/src/core/i18n/i18n"
 import type { World } from "../../../web/src/core/perform-world"
 import { readerOf, sourceOf } from "../../../web/src/core/record-source"
@@ -164,6 +165,19 @@ test("リリースノートを書けるのは利用者と管理者の AI だけ�
   })
   // 管理者の AI が行の文を直すのは通る
   expect(b.act(ai(b.admin), "release-note-write", { ticket: b.t, releaseNote: written("x2") }).ok).toBe(true)
+})
+
+test("管理者が決まっていないとき、ワークルームの無い者はリリースノートを書けない（利用者は書ける）", () => {
+  // PAIRED_HOST はワークルームが無いので、旧判定では管理者も無い（NO_WORKROOM 同士）と等しくなっていた
+  const b = board()
+  const t = b.ticket()
+  expect(b.user("ticket-complete", {}, { record: t }).ok).toBe(true)
+  expect(b.act(PAIRED_HOST, "release-note-write", { ticket: t, releaseNote: written("x") })).toMatchObject({
+    ok: false,
+    reason: "denied",
+  })
+  expect(b.record(t).releaseNote).toEqual({ state: "pending" })
+  expect(b.user("release-note-write", { ticket: t, releaseNote: written("x") }).ok).toBe(true)
 })
 
 test("プロジェクトを作るとプロジェクト情報のブックをプロジェクトの管理者ノートを入れて作り、名前を変えるとブックの名前が変わり、プロジェクトが消えてもフォローステップは何もしない（ブックは core が消す）", () => {
