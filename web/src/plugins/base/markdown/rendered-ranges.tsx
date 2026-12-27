@@ -58,10 +58,12 @@ function renderedTexts(
   tops: readonly HTMLElement[],
 ): RenderedText[] {
   // 中身が同じブロックは描き直さないので、その中の data-markdown-at と data-markdown-block は描いたときの位置のまま。今のブロックの頭との差で直す（脚注は毎回描くのでそのまま）
+  const shifts = new Map<Element, number>(
+    tops.map((top, i) => [top, (blocks[i]?.range.start ?? 0) - Number(top.dataset.markdownBlock)]),
+  )
   const shiftOf = (el: HTMLElement) => {
-    const i = tops.findIndex(top => top.contains(el))
-    const top = tops[i]
-    return top ? (blocks[i]?.range.start ?? 0) - Number(top.dataset.markdownBlock) : 0
+    const top = el.closest("[data-markdown-block]")
+    return (top && shifts.get(top)) ?? 0
   }
   return [...root.querySelectorAll<HTMLElement>("[data-markdown-at]")].map(el => {
     const [start, length, shift] = [Number(el.dataset.markdownAt), el.textContent?.length ?? 0, shiftOf(el)]
