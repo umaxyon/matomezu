@@ -7,7 +7,6 @@ import { useMessages } from "../../../ui/i18n"
 import { useReadPluginState, useResetPluginState, useUpdatePluginState } from "../../../ui/plugin-state-hooks"
 import { useInstance, useMatomezuState, useReadState, useUiCatalog } from "../../../ui/store-context"
 import { useActions } from "../../../ui/view-hooks"
-import { Confirm } from "../dialog-host/Confirm"
 import { CutoutModal } from "../dialog-host/CutoutModal"
 import dialog from "../dialog-host/Dialog.module.css"
 import { PressCurtain } from "../dialog-host/PressCurtain"
@@ -16,6 +15,7 @@ import { landmarkElement, landmarkElements } from "../landmark/landmarks"
 import { CompactMarkdown } from "../markdown/CompactMarkdown"
 import { NOTE_STAND } from "../note"
 import { TOUR_SCOPE } from "./commands"
+import { EndTourConfirm } from "./EndTourConfirm"
 import { useEndTour } from "./hooks"
 import { useLeaveBirdTool } from "./kept-window"
 import { removeTourNotes } from "./remove-notes"
@@ -26,7 +26,6 @@ import tour from "./Tour.module.css"
 import { makeTourData, NOT_PREPARED } from "./tour-data"
 import { useShowTourView } from "./tour-screen"
 
-const END_WIDTH = 440
 // 押す所が画面に無いまま、これだけ経ったらツアーの場面の画面を出し直す（ミリ秒）
 const LOST_AFTER = 3000
 
@@ -74,11 +73,7 @@ export function SceneView({ run }: { run: SceneRun }) {
         <Result key={run.at} run={run} scene={scene} onClose={ask} />
       )}
       {run.asking && (
-        <Confirm
-          message={t("End the tour?")}
-          ok={t("Back to where you started")}
-          cancel={t("Continue the tour")}
-          width={END_WIDTH}
+        <EndTourConfirm
           onOk={() => end(run, true, "stopped")}
           onCancel={() => update(now => ({ ...now, asking: false }))}
         />

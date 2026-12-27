@@ -23,8 +23,8 @@ import { plainWord } from "./match"
 import {
   type Adopted,
   AdoptedSchema,
+  adoptedValue,
   consulting,
-  editedRow,
   itemHits,
   outcomeLines,
   type ProposalItem,
@@ -46,7 +46,7 @@ import {
   termProposalMailOf,
   unopenedMailsOf,
 } from "./proposal-mail"
-import { bannedWritten, termRemoved, termWritten } from "./rows"
+import { bannedWritten, noTerm, termRemoved, termWritten } from "./rows"
 
 // 1 回に出せる語の数
 const ITEMS_MAX = 50
@@ -256,19 +256,20 @@ export const waitingItemIn = (proposal: TermProposal | undefined, item: string):
 function adoptedPage(page: Glossary["page"], item: ProposalItem, as: Adopted | undefined, newId: () => string) {
   if (item.change === "remove")
     return as ? { declined: "a removal is adopted as it is: leave as out" } : termRemoved(page, item.row)
+  const value =
+    as ??
+    adoptedValue(
+      item,
+      termsOf(page).find(t => "row" in item && t.id === item.row),
+    )
   if (item.change === "ban") {
-    const value = as ?? { word: item.word, instead: item.instead }
-    if (!("word" in value)) return { declined: "as is a word not to use: give word and instead" }
+    if (!value || !("word" in value)) return { declined: "as is a word not to use: give word and instead" }
     return bannedWritten(page, [...bannedOf(page), value], newId)
   }
-  if (as && !("term" in as)) return { declined: "as is a term: give term, meaning and category" }
-  if (item.change === "add") {
-    const { term, meaning, category } = as ?? item
-    return termWritten(page, { term, meaning, category }, newId)
-  }
-  const row = termsOf(page).find(t => t.id === item.row)
-  const value = as ?? editedRow(item, row ?? { term: item.now, meaning: "", category: "" })
-  return termWritten(page, { ...value, id: item.row }, newId)
+  const id = item.change === "edit" ? item.row : undefined
+  if (!value && id !== undefined) return noTerm(id)
+  if (!value || !("term" in value)) return { declined: "as is a term: give term, meaning and category" }
+  return termWritten(page, { ...value, id }, newId)
 }
 
 // 提案 proposal の確認待ちの語を、並んだ順に全部、用語集のページ page に書いたページ。1 語でも書けなければ、その語 item と断りのわけ

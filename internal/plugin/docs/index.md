@@ -130,6 +130,7 @@
 - `entryStandingOf`
 - `enumRef`
 - `enumValuesOf`
+- `escapeRegExp`
 - `evenGap`
 - `EVERY_TOOL_SET`
 - `extentOf`

@@ -7,8 +7,9 @@ import { type FollowStepDef, NO_RECORD, NO_WORKROOM, REMOVED } from "../../../pl
 import { adminWorkroom, READS_ADMIN, READS_WORKROOM_KEYS, recordIn } from "../../base"
 import { workroomsOf } from "../by"
 import { inWorkingLane, isTrialProject, PROJECT } from "../project"
+import { ticketText } from "../ticket/text"
 import { TICKET, type Ticket } from "../ticket/ticket"
-import { currentWorksOf, NO_TICKET, READS_CURRENT_WORK, ticketText } from "./work"
+import { currentWorksOf, NO_TICKET, READS_CURRENT_WORK } from "./work"
 
 export const NOTICE_ASSIGNEES: FollowStepDef<typeof TICKET.id> = {
   watches: TICKET.id,

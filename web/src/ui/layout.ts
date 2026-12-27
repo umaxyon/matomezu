@@ -296,6 +296,26 @@ export function skipAbsent(
   return { layout: warnings.length > 0 ? skipped : layout, warnings }
 }
 
+// UI マッピングから開くスロットとメニューをたどるのに読む、組み込まれたビュー
+interface LayoutViews {
+  widgets: ReadonlyMap<string, AnyWidgetDef>
+  presentationViews: ReadonlyMap<string, { contextMenus?: readonly string[] }>
+  connectors: ReadonlyMap<string, { contextMenus?: readonly string[] }>
+  items: ReadonlyMap<string, { contextMenus?: readonly string[] }>
+  dialogContextMenus: ReadonlyMap<string, readonly string[]>
+  dialogSlots: ReadonlyMap<string, readonly string[]>
+}
+
+// 定義の id と同じ名前のスロットを持つ定義: スクリーンの定義と、スクリーンアレンジメントの定義の id
+interface NamedDefs {
+  screens: ReadonlySet<string>
+  screenArrangements: ReadonlySet<string>
+}
+const namedOf = (plugins: readonly Plugin[]): NamedDefs => ({
+  screens: new Set(plugins.flatMap(p => (p.screens ?? []).map(s => s.id))),
+  screenArrangements: new Set(plugins.flatMap(p => (p.screenArrangements ?? []).map(s => s.id))),
+})
+
 // 画面に出す UI マッピング: 持ち主のプラグインが組み込まれていない物を除き（warning W010）、残りを確かめる。食い違いがあれば投げる（E210）
 export function shownLayout(
   layout: LayoutDef,
@@ -304,26 +324,14 @@ export function shownLayout(
 ): { layout: LayoutDef; warnings: Warning[] } {
   const skipped = skipAbsent(layout, new Set(plugins.map(p => p.id)))
   const commands = new Set(plugins.flatMap(p => (p.commands ?? []).map(c => c.id)))
-  const named = {
-    screens: new Set(plugins.flatMap(p => (p.screens ?? []).map(s => s.id))),
-    screenArrangements: new Set(plugins.flatMap(p => (p.screenArrangements ?? []).map(s => s.id))),
-  }
-  const problems = checkLayout(skipped.layout, ui, commands, named)
+  const problems = checkLayout(skipped.layout, ui, commands, namedOf(plugins))
   if (problems.length > 0) throw matomezuError(problem("E210", { layout: layout.id, count: problems.length }), problems)
   return skipped
 }
 
 // UI マッピングのうち、置いたウィジェットとビューが開くスロットとメニューだけを残した物（根を置き換えた UI マッピングや、利用者が隠した物を重ねた UI マッピングから、届かなくなった物を落とす）
 export function onlyOpened(layout: LayoutDef, plugins: readonly Plugin[], ui: UiCatalog): LayoutDef {
-  const named = {
-    screens: new Set(plugins.flatMap(p => (p.screens ?? []).map(s => s.id))),
-    screenArrangements: new Set(plugins.flatMap(p => (p.screenArrangements ?? []).map(s => s.id))),
-  }
-  const open = opened(layout, ui.widgets, named, [...ui.dialogSlots.values()].flat())
-  // 右クリックのメニューは、ビュー（プレゼンテーション・線・アイテム・ダイアログ）が開く物も数える（checkLayout と同じ）
-  for (const view of [...ui.presentationViews.values(), ...ui.connectors.values(), ...ui.items.values()])
-    for (const m of view.contextMenus ?? []) open.contextMenus.add(m)
-  for (const menus of ui.dialogContextMenus.values()) for (const m of menus) open.contextMenus.add(m)
+  const open = opened(layout, ui, namedOf(plugins))
   const keep = <T>(of: Record<string, T> | undefined, by: ReadonlySet<string>) =>
     Object.fromEntries(Object.entries(of ?? {}).filter(([k]) => by.has(k)))
   return {
@@ -346,17 +354,9 @@ export const STOPPED_SLOT = "stopped" satisfies SlotId
 // 中身を書いたのに、置いたウィジェットとダイアログのビューのどれも開けないスロットとメニュー、置いたウィジェットとプレゼンテーション・アイテム・ダイアログのビューのどれも開かない右クリックのメニュー（無ければ空）
 export function checkLayout(
   layout: LayoutDef,
-  views: {
-    widgets: ReadonlyMap<string, AnyWidgetDef>
-    presentationViews: ReadonlyMap<string, { contextMenus?: readonly string[] }>
-    connectors: ReadonlyMap<string, { contextMenus?: readonly string[] }>
-    items: ReadonlyMap<string, { contextMenus?: readonly string[] }>
-    dialogContextMenus: ReadonlyMap<string, readonly string[]>
-    dialogSlots: ReadonlyMap<string, readonly string[]>
-  },
+  views: LayoutViews,
   commands: ReadonlySet<string>,
-  // 定義の id と同じ名前のスロットを持つ定義: スクリーンの定義と、スクリーンアレンジメントの定義の id
-  named: { screens: ReadonlySet<string>; screenArrangements: ReadonlySet<string> },
+  named: NamedDefs,
 ): Problem[] {
   const { widgets } = views
   const problems: Problem[] = []
@@ -384,14 +384,7 @@ export function checkLayout(
   for (const id of [...(layout.pageMenu?.head ?? []), ...(layout.pageMenu?.tail ?? [])])
     if (id !== SEPARATOR && !commands.has(id))
       problems.push(problem("E209", { layout: layout.id, menu: "pageMenu", command: id }))
-  const {
-    slots,
-    menus,
-    contextMenus: openedMenus,
-  } = opened(layout, widgets, named, [...views.dialogSlots.values()].flat())
-  for (const view of [...views.presentationViews.values(), ...views.connectors.values(), ...views.items.values()])
-    for (const m of view.contextMenus ?? []) openedMenus.add(m)
-  for (const menus of views.dialogContextMenus.values()) for (const m of menus) openedMenus.add(m)
+  const { slots, menus, contextMenus: openedMenus } = opened(layout, views, named)
   for (const [slot, ids] of Object.entries(layout.slots) as [string, readonly string[]][])
     if (ids.length > 0 && !slots.has(slot)) problems.push(problem("E211", { layout: layout.id, slot }))
   for (const [menu, items] of Object.entries(layout.menus) as [string, readonly MenuItem[]][])
@@ -403,24 +396,23 @@ export function checkLayout(
 
 // 画面に開くスロットとメニュー（右クリックのメニューも）: 土台が開けるスロットと、ダイアログのビューが描くスロットから、置いたウィジェットが開けるものをたどる。
 // screens・screenArrangements を名乗るウィジェットは、その種類の定義 named の id と同じ名前のスロットを全部開ける
-function opened(
-  layout: LayoutDef,
-  widgets: ReadonlyMap<string, AnyWidgetDef>,
-  named: { screens: ReadonlySet<string>; screenArrangements: ReadonlySet<string> },
-  // ダイアログのビューが描くスロット（ダイアログはどこからでも開けるので、根のスロットと同じく開いている）
-  dialogSlots: readonly string[],
-) {
-  const slots = new Set<string>([ROOT_SLOT, STOPPED_SLOT, ...dialogSlots])
+function opened(layout: LayoutDef, views: LayoutViews, named: NamedDefs) {
+  // ダイアログはどこからでも開けるので、ダイアログのビューが描くスロットは、根のスロットと同じく開いている
+  const slots = new Set<string>([ROOT_SLOT, STOPPED_SLOT, ...[...views.dialogSlots.values()].flat()])
   const menus = new Set<string>()
   const contextMenus = new Set<string>()
   const next = [...slots]
   for (let slot = next.pop(); slot !== undefined; slot = next.pop())
     for (const id of (layout.slots as Record<string, readonly string[] | undefined>)[slot] ?? []) {
-      const w = widgets.get(id)
+      const w = views.widgets.get(id)
       const byDefs = [...(w?.screens ? named.screens : []), ...(w?.screenArrangements ? named.screenArrangements : [])]
       for (const s of [...(w?.opens ?? []), ...byDefs]) if (!slots.has(s)) next.push(slots.add(s) && s)
       for (const m of w?.menus ?? []) menus.add(m)
       for (const m of w?.contextMenus ?? []) contextMenus.add(m)
     }
+  // 右クリックのメニューは、ビュー（プレゼンテーション・線・アイテム・ダイアログ）が開く物も数える
+  for (const view of [...views.presentationViews.values(), ...views.connectors.values(), ...views.items.values()])
+    for (const m of view.contextMenus ?? []) contextMenus.add(m)
+  for (const menus of views.dialogContextMenus.values()) for (const m of menus) contextMenus.add(m)
   return { slots, menus, contextMenus }
 }

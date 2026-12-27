@@ -6,7 +6,7 @@ import { rowsWithin } from "./entries"
 import { backyardIdOf, type Library, type WorkKey } from "./folders"
 import { backyardRemovals, boundRecordChanges, entryGoneChanges } from "./mediator"
 import type { RecordSource } from "./record-source"
-import { REMOVED, type RecordChange } from "./records"
+import { REMOVED, type RecordChange, recordKeyOf } from "./records"
 
 export interface ArchiveScope {
   // 入るレコード（元のレコードが先）
@@ -18,8 +18,6 @@ export interface ArchiveScope {
   folders: readonly string[]
 }
 
-const keyOf = (c: WorkKey) => `${c.subject}\n${c.id}`
-
 // 種類 subject の id のレコード root のアーカイブの範囲（読み口 source と書庫 library は今の物）。消えた先の片付けの形が種類の形に合わなければ、その種類の id を wrongShape に返す
 export function archiveScope(
   catalog: CoreCatalog,
@@ -27,7 +25,7 @@ export function archiveScope(
   library: Pick<Library, "folders">,
   root: WorkKey,
 ): ArchiveScope | { wrongShape: string } {
-  const records = new Map<string, RecordChange>([[keyOf(root), { ...root, record: REMOVED }]])
+  const records = new Map<string, RecordChange>([[recordKeyOf(root), { ...root, record: REMOVED }]])
   const books = new Map<string, ArchiveScope["books"][number]>()
   const pages = new Set<string>()
   const folders = new Set<string>()
@@ -57,7 +55,7 @@ export function archiveScope(
 
 // 消える変わりだけを、まだ無ければ足す
 function addRemoved(into: Map<string, RecordChange>, changes: readonly RecordChange[]) {
-  for (const c of changes) if (c.record === REMOVED && !into.has(keyOf(c))) into.set(keyOf(c), c)
+  for (const c of changes) if (c.record === REMOVED && !into.has(recordKeyOf(c))) into.set(recordKeyOf(c), c)
 }
 
 // バックヤード backyard の並びで workKey key を持つブックの id

@@ -2,7 +2,7 @@
 // アクションの書き込み（core/perform-world-gone.ts）と、読めない物のフォルダから完全に消す書き込み（core の読む関数が決めて常駐が書く）で同じ決まりを使う
 import type { CoreCatalog } from "../core-catalog"
 import { find, type RecordSource } from "../record-source"
-import { REMOVED, type RecordChange } from "../records"
+import { REMOVED, type RecordChange, recordKeyOf } from "../records"
 
 // 完全に消えたページ・フォルダ（バインダ・ブックも）の id gone に結び付くレコードを、読み口 source から引いて消す変わりの並び（種類と id で重ならない）
 export function boundRemovals(
@@ -16,7 +16,7 @@ export function boundRemovals(
     if (s.boundEntry === undefined) continue
     for (const entry of gone)
       for (const id of Object.keys(find(catalog, source, s.id, [{ key: s.boundEntry, eq: entry }], true)))
-        removed.set(`${s.id}\n${id}`, { subject: s.id, id, record: REMOVED })
+        removed.set(recordKeyOf({ subject: s.id, id }), { subject: s.id, id, record: REMOVED })
   }
   return [...removed.values()]
 }
