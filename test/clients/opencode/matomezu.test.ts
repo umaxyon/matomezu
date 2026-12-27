@@ -3,6 +3,8 @@ import { delimiter, join } from "node:path"
 import { PassThrough } from "node:stream"
 import { CLEARABLE_KEEP } from "../../../clients/opencode/clearable"
 import {
+  addUpdates,
+  type ContextEvent,
   clearsOf,
   compactedTurn,
   editedPaths,
@@ -22,6 +24,7 @@ import {
   sendModel,
   startWatch,
   talked,
+  textsOf,
   toolEdited,
   WATCH_STEADY,
   type WatchChild,
@@ -343,28 +346,23 @@ describe("起こす知らせで始まったターン", () => {
     metadata,
   })
 
-  test("最後の入力が起こす知らせなら、1 度だけ --woken を付けて知らせ、AI に足す文と参加を伝える文をこの呼び出しの system にも足す", async () => {
+  test("最後の入力が起こす知らせなら、1 度だけ --woken を付けて知らせ、AI に足す文と参加を伝える文をこの呼び出しにも足す物として返す", async () => {
     const { session, calls } = fakeSession()
     const { p, runs } = fakeProcesses(`{"forAi":"NOTE","joined":"You joined"}`)
     const id = sessionID()
-    const system: unknown[] = []
-    const e = { sessionID: id, messages: [wake(`msg_${id}`)], system }
-    await wokenTurn(session, m, say, e, p)
-    await wokenTurn(session, m, say, e, p)
+    const e = { sessionID: id, messages: [wake(`msg_${id}`)] }
+    expect(await wokenTurn(session, m, say, e, p)).toEqual(["You joined", "NOTE"])
+    expect(await wokenTurn(session, m, say, e, p)).toEqual([])
     expect(runs.map(r => r.args)).toEqual([["opencode", "hook", "prompt", "--woken", "--joined=split"]])
     expect(JSON.parse(runs[0]?.input ?? "")).toEqual({ session_id: id, prompt: "matomezu: the user accepted" })
     expect(calls).toEqual(["put matomezu NOTE", "put matomezu-joined You joined"])
-    expect(system).toEqual([
-      { type: "text", text: "You joined" },
-      { type: "text", text: "NOTE" },
-    ])
   })
 
   test("印の無い入力・利用者の発言でない最後の物では、何もしない", async () => {
     const { session, calls } = fakeSession()
     const { p, runs } = fakeProcesses(`{"forAi":"x"}`)
     const id = sessionID()
-    await wokenTurn(session, m, say, { sessionID: id, messages: [wake(`msg_a_${id}`, {})], system: [] }, p)
+    await wokenTurn(session, m, say, { sessionID: id, messages: [wake(`msg_a_${id}`, {})] }, p)
     await wokenTurn(session, m, say, { sessionID: id, messages: [{ ...wake(`msg_b_${id}`), role: "assistant" }] }, p)
     await wokenTurn(session, m, say, { sessionID: id }, p)
     expect(runs).toEqual([])
@@ -372,11 +370,44 @@ describe("起こす知らせで始まったターン", () => {
   })
 })
 
+describe("モデルの呼び出しに足す文", () => {
+  const said = (id: string, role: string, metadata?: Record<string, unknown>) => ({ id, role, metadata })
+  const update = (text: string) => ({ role: "system", content: [{ type: "text", text }] })
+
+  test("最後の入力のすぐ前に 1 つのメッセージとして足し、前の物と会話より前の system は変えない", () => {
+    const [past, input] = [said("a", "assistant"), said("b", "user")]
+    const system = [{ type: "text", text: "SYSTEM" }]
+    const e: ContextEvent & { system: unknown[] } = { sessionID: "s", messages: [past, input], system }
+    addUpdates(e, ["You joined", "NOTE"])
+    expect(e.messages).toEqual([past, update("You joined\nNOTE"), input])
+    expect(e.system).toEqual([{ type: "text", text: "SYSTEM" }])
+  })
+
+  test("最後の物がツールの結果か会話のコンパクトの要約なら、そのあとに足す", () => {
+    for (const last of [said("t", "tool"), said("c", "user", { keepID: "k" })]) {
+      const e: ContextEvent = { sessionID: "s", messages: [last] }
+      addUpdates(e, ["CHECK"])
+      expect(e.messages).toEqual([last, update("CHECK")])
+    }
+  })
+
+  test("足す文が無ければ、何も足さない", () => {
+    const input = said("a", "user")
+    const e: ContextEvent = { sessionID: "s", messages: [input] }
+    addUpdates(e, [])
+    expect(e.messages).toEqual([input])
+  })
+
+  test("文を集める関数が投げたら、空にする", async () => {
+    expect(await textsOf(() => Promise.reject(new Error("x")))).toEqual([])
+  })
+})
+
 describe("会話のコンパクト", () => {
   const user = (id: string) => ({ id, role: "user", content: [{ type: "text", text: "hi" }] })
   const checkpoint = (id: string) => ({ ...user(id), metadata: { keepID: "msg_kept" } })
 
-  test("compaction のフックのあと、会話の頭が新しい要約になった最初の呼び出しで 1 度だけ hook compacted を呼び、参加を伝える文を項目と system に入れる", async () => {
+  test("compaction のフックのあと、会話の頭が新しい要約になった最初の呼び出しで 1 度だけ hook compacted を呼び、参加を伝える文を項目に入れ、この呼び出しにも足す物として返す", async () => {
     const { session, calls } = fakeSession()
     const { p, runs } = fakeProcesses(`{"joined":"Your conversation was compacted"}`)
     const id = sessionID()
@@ -385,14 +416,12 @@ describe("会話のコンパクト", () => {
     // 要約させる呼び出しなどで会話の頭が変わらなければ、まだ呼ばない
     await compactedTurn(session, m, { sessionID: id, messages: [user(`a_${id}`)] }, p)
     expect(runs).toEqual([])
-    const system: unknown[] = []
-    const e = { sessionID: id, messages: [checkpoint(`c_${id}`)], system }
-    await compactedTurn(session, m, e, p)
-    await compactedTurn(session, m, e, p)
+    const e = { sessionID: id, messages: [checkpoint(`c_${id}`)] }
+    expect(await compactedTurn(session, m, e, p)).toEqual(["Your conversation was compacted"])
+    expect(await compactedTurn(session, m, e, p)).toEqual([])
     expect(runs.map(r => r.args)).toEqual([["opencode", "hook", "compacted"]])
     expect(JSON.parse(runs[0]?.input ?? "")).toEqual({ session_id: id })
     expect(calls).toEqual(["put matomezu-joined Your conversation was compacted"])
-    expect(system).toEqual([{ type: "text", text: "Your conversation was compacted" }])
   })
 
   test("compaction のフックが無ければ、会話の頭が要約でも呼ばない。サブエージェントの会話でも呼ばない", async () => {
@@ -504,7 +533,7 @@ describe("worktree 重複通知", () => {
     expect(editedPaths("edit", undefined)).toEqual([])
   })
 
-  test("編集のあと、一番上の会話で matomezu に知らせ、答えの文をその会話の次のモデルの呼び出しの system に 1 度だけ足す", async () => {
+  test("編集のあと、一番上の会話で matomezu に知らせ、答えの文をその会話の次のモデルの呼び出しに足す物として 1 度だけ返す", async () => {
     const runs: { args: string[]; input?: string }[] = []
     const p: Processes = {
       run: async (_m, args, input) => {
@@ -525,10 +554,8 @@ describe("worktree 重複通知", () => {
         input: JSON.stringify({ session_id: "parent", agent_id: "child", cwd: "/w", paths: ["/w/a"] }),
       },
     ])
-    const system: unknown[] = []
-    worktreeTurn({ sessionID: "child", system })
-    worktreeTurn({ sessionID: "child", system })
-    expect(system).toEqual([{ type: "text", text: "CHECK" }])
+    expect(worktreeTurn({ sessionID: "child" })).toEqual(["CHECK"])
+    expect(worktreeTurn({ sessionID: "child" })).toEqual([])
   })
 })
 
