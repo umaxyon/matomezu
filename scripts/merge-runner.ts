@@ -16,7 +16,7 @@ import {
   runnerLock,
   writeResult,
 } from "./request-store"
-import { fixOfRed } from "./tester"
+import { fixOfRed } from "./tester-state"
 
 function resultOf(r: Queued, kind: ResultKind, lines: string[], now = new Date()): Result {
   const head = `取り込みの頼み（${r.addressee.ticket}${r.addressee.done ? " done" : ""}、${r.branch} ${short(r.sha)}）の結果:`

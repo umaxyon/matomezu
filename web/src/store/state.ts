@@ -100,6 +100,7 @@ export interface MatomezuState {
   // 窓の変わりをブラウザの履歴に積まずに書き換えてほしいと頼んだ回数（replaceHistory で増える。ホストクライアントが、
   // 増えたら、その同期の処理の中の変わりをまとめて書き換える）
   historyReplaces: number
+  narrowForStages: boolean // 窓の幅が左右の分割に足りない
 }
 
 // 常駐の版とデータの形の番号（移し替えの数）と、配る画面の印（index.html から求めた物。無い常駐もある）
@@ -314,6 +315,7 @@ export function initialState(
     backRequests: 0,
     canGoBack: false,
     historyReplaces: 0,
+    narrowForStages: false,
   }
 }
 

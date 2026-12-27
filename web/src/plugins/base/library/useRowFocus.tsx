@@ -43,7 +43,7 @@ export function useRowFocus({
       ...(root.current?.querySelectorAll<HTMLElement>(`[data-library-row][data-key-scope="${scope}"]`) ?? []),
     ].find(r => r.dataset.libraryRow === id)
     if (to && to !== at) to.focus()
-  }, [current, picked, root.current?.querySelectorAll])
+  }, [current, picked, root])
   // ツリーで今いる行が変わったら（パンくずで移ったなど）と、検索の結果を押すたびに、その行が見える所までツリーを送る（見えていれば動かさない）
   // biome-ignore lint/correctness/useExhaustiveDependencies: reveals は検索の結果を押し直したときにも送るための合図
   useEffect(() => {

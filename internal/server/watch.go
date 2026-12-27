@@ -146,14 +146,15 @@ func (o Options) aiWatch(w http.ResponseWriter, r *http.Request) {
 		return max(n, 0)
 	}
 	line := o.Hub.OpenWakesWith(host, q.Get("hostSpace"), q.Get("session"), WakeLimits{
-		MaxLine:   number("maxLine"),
-		MaxNotice: number("maxNotice"),
-		Gap:       time.Duration(number("gap")) * time.Millisecond,
-		Breaks:    q.Get("breaks") == "1",
-		Ahead:     q.Get("ahead") == "1",
-		Sessions:  q.Get("sessions") == "1",
-		ClearIn:   parseClearIn(q.Get("clearIn")),
-		Refresh:   parseRefreshQuery(q.Get("refresh")),
+		MaxLine:     number("maxLine"),
+		MaxNotice:   number("maxNotice"),
+		Gap:         time.Duration(number("gap")) * time.Millisecond,
+		Breaks:      q.Get("breaks") == "1",
+		Ahead:       q.Get("ahead") == "1",
+		Sessions:    q.Get("sessions") == "1",
+		ClearIn:     parseClearIn(q.Get("clearIn")),
+		ClearListed: q.Get("clearListed") == "1",
+		Refresh:     parseRefreshQuery(q.Get("refresh")),
 	})
 	defer o.Hub.CloseWakes(line)
 	out, ok := openSSE(w)

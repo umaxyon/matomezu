@@ -1,5 +1,7 @@
 // Mines rules (functions that read neither React, zod nor matomezu): difficulty, deciding the mines from a seed, open, flag, win or loss.
 // The board is a string of 1 character per cell (row by row from the top left): . not opened, F flag, 0 to 8 opened (the number of mines around), * a mine that was hit
+import { random } from "../../common/random"
+
 // The ratio of mines for each difficulty (of the number of cells). The screen decides the board size by the count that fits the place, and the number of mines comes from this ratio
 export const DENSITY = { beginner: 10 / 81, intermediate: 40 / 256, expert: 99 / 480 } as const
 export type Level = keyof typeof DENSITY
@@ -20,8 +22,6 @@ export interface Board {
   mines?: readonly number[] // the cells with mines (y * w + x); not decided until the first open
 }
 
-export const newBoard = (w: number, h: number, count: number): Board => ({ w, h, count, cells: HIDDEN.repeat(w * h) })
-
 const inside = (b: Board, x: number, y: number) => x >= 0 && y >= 0 && x < b.w && y < b.h
 
 // The 8 cells around (only inside the board)
@@ -33,18 +33,6 @@ export function neighbors(b: Board, i: number): number[] {
     for (let dx = -1; dx <= 1; dx++)
       if ((dx !== 0 || dy !== 0) && inside(b, x + dx, y + dy)) out.push((y + dy) * b.w + x + dx)
   return out
-}
-
-// Random numbers decided by a seed (mulberry32). The same seed gives the same sequence
-function random(seed: number): () => number {
-  let a = seed >>> 0
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0
-    let t = a
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
 }
 
 // Place mines from the seed, excluding the first opened cell and its surroundings (if there is not enough room around, exclude only the first cell)

@@ -151,7 +151,8 @@ function useOpenPlace(mail: Mail): { choices: OpenChoices; run: (choice: OpenCho
   const read = useReadState()
   const actions = useStoreActions()
   const showPlace = useShowMailPlaceAt()
-  const choices = (stages && openChoices(stages, start)) ?? WINDOW_CHOICES
+  const narrow = useMatomezuState(s => s.narrowForStages)
+  const choices = narrow ? WINDOW_CHOICES : ((stages && openChoices(stages, start)) ?? WINDOW_CHOICES)
   const run = (choice: OpenChoice) => {
     const to = placeNow(mail, read())
     if (!to || isRecordPlace(to)) return

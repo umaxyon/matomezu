@@ -47,11 +47,7 @@ func (h *Home) WriteCounterpart(u Counterpart) error {
 	if err != nil {
 		return err
 	}
-	tmp := filepath.Join(h.Dir, counterpartFile+".tmp")
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, filepath.Join(h.Dir, counterpartFile))
+	return h.writeFile(counterpartFile, b)
 }
 
 // RemoveCounterpart は、相手の常駐を使うのをやめる（覚えていなければ何もしない）

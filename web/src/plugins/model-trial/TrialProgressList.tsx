@@ -37,7 +37,7 @@ export function TrialProgressList({ trial }: { trial: Trial }) {
 }
 
 // 時点 since からの秒数。始めた窓の時計が進んでいれば 0 秒とする
-function Seconds({ since }: { since: string }) {
+export function Seconds({ since }: { since: string }) {
   const t = useMessages(kit)
   const { lang } = useSettings()
   const [now, setNow] = useState(() => Date.now())

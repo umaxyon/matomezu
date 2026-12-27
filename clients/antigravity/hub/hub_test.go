@@ -13,18 +13,16 @@ import (
 )
 
 type fakeHub struct {
-	mu           sync.Mutex
-	token        string
-	convStatus   map[string]int
-	convBody     map[string]string
-	stepsStatus  map[string]int
-	stepsByConv  map[string][]string
-	createStatus int
-	createBody   string
-	createdReqs  []map[string]any
-	convCalls    int
-	stepsCalls   int
-	lastOffsets  map[string]int
+	mu          sync.Mutex
+	token       string
+	convStatus  map[string]int
+	convBody    map[string]string
+	stepsByConv map[string][]string
+	createBody  string
+	createdReqs []map[string]any
+	convCalls   int
+	stepsCalls  int
+	lastOffsets map[string]int
 
 	sentReqs       []map[string]any
 	readsAfterSend int
@@ -36,7 +34,6 @@ func newFakeHub(token string) *fakeHub {
 		token:       token,
 		convStatus:  map[string]int{},
 		convBody:    map[string]string{},
-		stepsStatus: map[string]int{},
 		stepsByConv: map[string][]string{},
 		lastOffsets: map[string]int{},
 	}
@@ -80,13 +77,8 @@ func (f *fakeHub) handler() http.Handler {
 			var req map[string]any
 			_ = json.NewDecoder(r.Body).Decode(&req)
 			f.createdReqs = append(f.createdReqs, req)
-			st := f.createStatus
-			if st == 0 {
-				st = http.StatusOK
-			}
-			w.WriteHeader(st)
 			body := f.createBody
-			if body == "" && st == http.StatusOK {
+			if body == "" {
 				body = `{"conversation":{"id":"new-conv-1"}}`
 			}
 			_, _ = w.Write([]byte(body))
@@ -117,15 +109,6 @@ func (f *fakeHub) handler() http.Handler {
 			}
 			_ = json.NewDecoder(r.Body).Decode(&req)
 			f.lastOffsets[req.CascadeID] = req.StepOffset
-			st := f.stepsStatus[req.CascadeID]
-			if st == 0 {
-				st = http.StatusOK
-			}
-			if st != http.StatusOK {
-				w.WriteHeader(st)
-				_, _ = w.Write([]byte(f.convBody["steps:"+req.CascadeID]))
-				return
-			}
 			all := f.stepsByConv[req.CascadeID]
 			if req.StepOffset >= len(all) {
 				_, _ = w.Write([]byte(`{}`))

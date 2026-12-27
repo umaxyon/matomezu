@@ -5,7 +5,7 @@ import type { Size } from "../../../../plugin-api"
 import { useCoreCatalog, useUserSetting } from "../../../../plugin-api/ui"
 import { paperSize, SOFT_BREAK, softBreakOf } from "../../../base"
 import { MarkdownDocumentView, type PrintSheetProps, usePrintHold } from "../../../base/ui"
-import { pageText } from "../print"
+import { pageText } from "../page-fields"
 import { documentOf } from "./MarkdownPrint"
 import styles from "./MarkdownView.module.css"
 

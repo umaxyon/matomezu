@@ -12,6 +12,7 @@ export const MINIGAMES = definePlugin(
     subjects: [...REVERSI_PARTS.subjects, ...MINES_PARTS.subjects, ...KLONDIKE_PARTS.subjects],
     actions: [...REVERSI_PARTS.actions, ...MINES_PARTS.actions, ...KLONDIKE_PARTS.actions],
     dialogs: [...REVERSI_PARTS.dialogs, ...MINES_PARTS.dialogs, ...PACK_PARTS.dialogs],
+    pluginStates: [...REVERSI_PARTS.pluginStates],
   }),
 )
 

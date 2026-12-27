@@ -11,6 +11,8 @@ import (
 	opencodeserver "github.com/umaxyon/matomezu/clients/opencode/server"
 	"io"
 	"os"
+	"strings"
+	"sync"
 
 	opencodeprogram "github.com/umaxyon/matomezu/clients/opencode/program"
 	"github.com/umaxyon/matomezu/internal/aiwire"
@@ -53,6 +55,21 @@ func opencodeMCP(f serverFlags) mcpCmd {
 	return mcpCmd{serverFlags: f, MetaSession: opencodeprogram.MetaSession, AdeWorkspace: adeWorkspaceName, sessions: true, rootSession: roots.Root}
 }
 
+const opencodeWatchLogFile = "opencode-watch.log"
+
+// logOpencodeWatchEnded は、プラグインが伝えた、前の見張りの終わった訳を、保管庫フォルダのログに残す
+// （この見張りから起こす物が継いで 2 度書かないよう、環境変数は消す）
+func logOpencodeWatchEnded() {
+	why := os.Getenv(opencodeprogram.WatchEndedEnv)
+	if why == "" {
+		return
+	}
+	_ = os.Unsetenv(opencodeprogram.WatchEndedEnv)
+	if h, err := openHome(); err == nil {
+		appendLog(h.Dir, opencodeWatchLogFile, strings.Join(strings.Fields(why), " "))
+	}
+}
+
 // opencodeWatchCmd は、opencode のサーバーのプロセスに 1 つの watch（そのプロセスの会話への起こす知らせを、会話に渡す）
 type opencodeWatchCmd struct {
 	Host string `required:"" help:"Process id of the opencode server whose conversations get the notices."`
@@ -60,6 +77,7 @@ type opencodeWatchCmd struct {
 
 // Run は、起こす知らせを matomezu opencode deliver で opencode の会話に渡し続ける
 func (c opencodeWatchCmd) Run() error {
+	logOpencodeWatchEnded()
 	w := watchCmd{Host: c.Host, Deliver: append([]string{selfExecutable()}, opencodeprogram.DeliverArgs...)}
 	// 標準入出力をつないだ新しいプラグインだけが、会話のクリアを受け取れる。
 	if os.Getenv(opencodeprogram.ClearEnv) == "1" {
@@ -70,21 +88,67 @@ func (c opencodeWatchCmd) Run() error {
 				postRefreshAck(s, r.Session, r.Mode, aiwire.WakeFailed)
 			}
 		}
-		go readOpencodeRefresh(os.Stdin, runningAPI)
+		list := &opencodeClearable{host: c.Host, api: runningAPI}
+		// 印の無い古いプラグインは集まりを送らないので、名乗らない（どの会話もクリアできなくなる）
+		if os.Getenv(opencodeprogram.ClearableEnv) == "1" {
+			w.ClearListed = true
+			w.OnConnected = func(context.Context, *home.Server) { list.tell() }
+		}
+		go readOpencodeRefresh(os.Stdin, runningAPI, list)
 	}
 	return w.Run()
 }
 
-// readOpencodeRefresh は、プラグインから届くターンの正常終了と、クリアできなかった知らせを常駐へ渡す。
-func readOpencodeRefresh(in io.Reader, api func(string) hookAPI) {
+// opencodeClearable は、プラグインが最後に送った、クリアできる会話の集まり（常駐につなぎ直したら、送り直しを待たずに伝える）
+type opencodeClearable struct {
+	host string
+	api  func(string) hookAPI
+
+	mu       sync.Mutex
+	sessions []string
+	told     bool // プラグインが 1 度でも送ったか
+}
+
+// set は、集まりを sessions に入れ替えて常駐に伝える
+func (l *opencodeClearable) set(sessions []string) {
+	l.mu.Lock()
+	l.sessions, l.told = sessions, true
+	l.mu.Unlock()
+	l.tell()
+}
+
+// tell は、最後の集まりを常駐に伝える。常駐が立っていない・口を知らない古い常駐なら何もしない（プラグインが送り直す）。
+// 伝える順が前後して古い集まりが残らないよう、伝え終えるまで l.mu を持つ
+func (l *opencodeClearable) tell() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if !l.told {
+		return
+	}
+	send := l.api(aiwire.ClearablePath)
+	if send == nil {
+		return
+	}
+	body, _ := json.Marshal(aiwire.Clearable{Host: l.host, HostSpace: hostSpace(l.host), Sessions: append([]string{}, l.sessions...)})
+	_, _ = send(body)
+}
+
+// readOpencodeRefresh は、プラグインから届くターンの正常終了と、クリアできなかった知らせと、クリアできる会話の集まりを常駐へ渡す。
+func readOpencodeRefresh(in io.Reader, api func(string) hookAPI, list *opencodeClearable) {
 	dec := json.NewDecoder(in)
 	for {
 		var row struct {
 			Session string `json:"session"`
 			Result  string `json:"result"`
+			// Clearable は、クリアできる会話の集まり（この行のときだけある）
+			Clearable *[]string `json:"clearable"`
 		}
 		if dec.Decode(&row) != nil {
 			return
+		}
+		if row.Clearable != nil {
+			list.set(*row.Clearable)
+			continue
 		}
 		if row.Session == "" {
 			continue
@@ -107,7 +171,7 @@ type opencodeHookCmd struct {
 	Model      opencodeModelCmd      `cmd:"" help:"The conversation's model changed ({session_id, model} on stdin): tell matomezu (prints nothing)."`
 	Compacted  opencodeCompactedCmd  `cmd:"" help:"The conversation was compacted ({session_id} on stdin): tell matomezu, and print the text that tells the AI it joined, given again, as one JSON {joined} (the same field as hook prompt --joined=split), or nothing."`
 	Edit       opencodeEditCmd       `cmd:"" help:"A tool edited files ({session_id, cwd, paths} on stdin): tell matomezu the Git worktree of the files, and print, as one JSON {notice}, what to add to the tool's result when another AI is in that worktree (or nothing)."`
-	Offscreen  opencodeOffscreenCmd  `cmd:"" help:"The conversations of the opencode server that are shown in no TUI now ({sessions} on stdin, all of them each time): tell matomezu, which wakes none of them until they are shown again (prints nothing)."`
+	Offscreen  opencodeOffscreenCmd  `cmd:"" help:"The conversations of the opencode server that are shown in no TUI and no desktop tab now ({sessions} on stdin, all of them each time): tell matomezu, which wakes none of them until they are shown again (prints nothing)."`
 }
 
 // opencodePromptCmd は、ターンの始まりのフック。AI のプログラムのプロセス id は添えない（常駐は同じプロセスの新しいセッション id を同じ会話として結び直すが、opencode は 1 つのプロセスに会話がいくつもある）
@@ -115,6 +179,8 @@ type opencodePromptCmd struct {
 	Woken    bool   `help:"The turn was started by a wake notice (matomezu opencode deliver), not by the user talking."`
 	Replaces string `help:"The session id of the conversation this new conversation replaces (the user left it with /new or /clear in the same TUI): matomezu moves its participant here."`
 	Joined   string `help:"With split, answer the text that tells the AI it joined (and that it was carried from the conversation it replaced) apart from the rest, as joined, with joinedState (held or none: whether a participant is in this conversation), for the plugin to keep in the conversation."`
+
+	WatchFailed string `help:"Why the plugin's watch (matomezu opencode watch) keeps stopping although the plugin starts it again: matomezu tells the AI, when a participant is in this conversation."`
 }
 
 // Run は、待つアノテーションを添えて、ターンの始まりを知らせる
@@ -124,6 +190,9 @@ func (c opencodePromptCmd) Run(call partCall) error {
 	hook.Replaces = c.Replaces
 	hook.JoinedApart = c.Joined == joinedSplit
 	hook.PartMismatch = call.newerPart()
+	if c.WatchFailed != "" {
+		hook.WakesStopped = wakesStoppedText(c.WatchFailed, opencodeprogram.RestartFix)
+	}
 	var notes bytes.Buffer
 	writeAnnotations(&notes, hook.SessionID)
 	talked(os.Stdout, hook, notes.String(), formatSplit, runningAPI(aiwire.TalkedPath))
@@ -196,7 +265,7 @@ func (opencodeEditCmd) Run() error {
 	return nil
 }
 
-// opencodeOffscreenCmd は、opencode のサーバーのプラグインが伝える、どの TUI にも出ていない会話の集まり（決まった間隔で、まるごと送り直す）
+// opencodeOffscreenCmd は、opencode のサーバーのプラグインが伝える、どの TUI にもデスクトップ版のタブにも出ていない会話の集まり（決まった間隔で、まるごと送り直す）
 type opencodeOffscreenCmd struct {
 	Host string `required:"" help:"Process id of the opencode server whose conversations they are (the same as matomezu opencode watch --host)."`
 }

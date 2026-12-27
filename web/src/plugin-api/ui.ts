@@ -38,7 +38,7 @@ export type {
   SettingControlProps,
   UserSettingControlProps,
 } from "../ui/plugin"
-export { definePluginUi, NO_HELP, NO_REFUSAL } from "../ui/plugin"
+export { definePluginUi, enumValueIconAt, NO_HELP, NO_REFUSAL } from "../ui/plugin"
 export {
   usePluginState,
   useReadPluginState,

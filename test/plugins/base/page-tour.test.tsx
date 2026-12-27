@@ -1,6 +1,7 @@
 // 使い方のツアー「ページの直し方」とツアー用データ: 始めるとツアー用のブックを窓の中だけの書き込みで作って一時スクリーンに開き、終えると消えて始めた所に戻る（常駐には何も送らず、終わりのアクションは捨てたあとに送る）。
 // ツアー用データの値の食い違いは台帳アセンブルで error
-import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
+
+import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, renderHook, screen, within } from "@testing-library/react"
 import { USER, VISITOR } from "../../../web/src/core/actor"
 import { buildCoreCatalog } from "../../../web/src/core/core-catalog"
@@ -42,19 +43,9 @@ import { MatomezuProvider } from "../../../web/src/ui/store-context"
 import { SAMPLE_BOOKS } from "../../sample-books"
 import { renderScreen } from "../../screen"
 import { actionCtx, BUILTIN_PARTS, joinedWorkroom, libraryWith, worldRows } from "../../support"
+import { setupTourWindow } from "../../tour-window"
 
-// 窓の中で見えているかは大きさで測るので、どの要素にも大きさを持たせる。鳥が描き直し続けないよう、動きを減らす設定にする
-const rect = HTMLElement.prototype.getBoundingClientRect
-const media = globalThis.matchMedia
-beforeAll(() => {
-  HTMLElement.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 10, 10)
-  globalThis.matchMedia = (query: string) =>
-    Object.defineProperty(media(query), "matches", { value: query.includes("reduced-motion") })
-})
-afterAll(() => {
-  HTMLElement.prototype.getBoundingClientRect = rect
-  globalThis.matchMedia = media
-})
+setupTourWindow()
 afterEach(cleanup)
 
 const WORK_KEY = { subject: USAGE_TOUR.id, id: PAGE_TOUR.id }

@@ -73,11 +73,7 @@ func (h *Home) WriteBackupSettings(s BackupSettings) error {
 	if err != nil {
 		return err
 	}
-	tmp := filepath.Join(h.Dir, backupSettingsFile+".tmp")
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, filepath.Join(h.Dir, backupSettingsFile))
+	return h.writeFile(backupSettingsFile, b)
 }
 
 // BackupsDir は、バックアップの置き場（設定に無いか読めなければ既定）
@@ -139,9 +135,5 @@ func (h *Home) writeRestored(r Restored) error {
 	if err != nil {
 		return err
 	}
-	tmp := filepath.Join(h.Dir, restoredFile+".tmp")
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, filepath.Join(h.Dir, restoredFile))
+	return h.writeFile(restoredFile, b)
 }

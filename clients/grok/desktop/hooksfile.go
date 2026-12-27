@@ -1,15 +1,13 @@
 package desktop
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
+
+	"github.com/umaxyon/matomezu/clients/agentio"
 )
 
 // hookCommand は、hooks.json に書く matomezu の行の頭（後ろにフックの名前が付く。自分の行はこれで見分けるので、変えない）
@@ -98,24 +96,9 @@ func (f HooksFile) change(add bool) (bool, error) {
 
 // read は、ファイルの全体と、フックの名前ごとの行の並びを読む（ファイルが無ければ空。知らない形なら失敗する）
 func (f HooksFile) read() (settings, hooks map[string]any, err error) {
-	data, err := os.ReadFile(f.Path)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+	settings, err = agentio.ReadJSONObject(f.Path)
+	if err != nil {
 		return nil, nil, err
-	}
-	settings = map[string]any{}
-	if len(bytes.TrimSpace(data)) > 0 {
-		// 大きな数を崩さないよう、数は書かれたとおりに持つ
-		dec := json.NewDecoder(bytes.NewReader(data))
-		dec.UseNumber()
-		if err := dec.Decode(&settings); err != nil {
-			return nil, nil, err
-		}
-		if _, err := dec.Token(); !errors.Is(err, io.EOF) {
-			return nil, nil, errors.New("there is something after the JSON object")
-		}
-		if settings == nil {
-			return nil, nil, errors.New("it is not an object")
-		}
 	}
 	if settings["hooks"] == nil {
 		return settings, map[string]any{}, nil
@@ -134,31 +117,5 @@ func (f HooksFile) read() (settings, hooks map[string]any, err error) {
 
 // write は、別の名前で書いてから置き換える（リンクなら、指す先を置き換える）
 func (f HooksFile) write(settings map[string]any) error {
-	var out bytes.Buffer
-	enc := json.NewEncoder(&out)
-	enc.SetEscapeHTML(false)
-	enc.SetIndent("", "  ")
-	if err := enc.Encode(settings); err != nil {
-		return err
-	}
-	path, mode := f.Path, os.FileMode(0o600)
-	if real, err := filepath.EvalSymlinks(path); err == nil {
-		path = real
-		if info, err := os.Stat(path); err == nil {
-			mode = info.Mode().Perm()
-		}
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".hooks-*.json")
-	if err != nil {
-		return err
-	}
-	defer func() { _ = os.Remove(tmp.Name()) }()
-	_, err = tmp.Write(out.Bytes())
-	if err = errors.Join(err, tmp.Chmod(mode), tmp.Close()); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
+	return agentio.WriteJSONObject(f.Path, settings, ".hooks-*.json")
 }

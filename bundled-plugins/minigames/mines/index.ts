@@ -3,7 +3,7 @@
 import { type Payload, UNDELIVERED_ARGS, z } from "matomezu"
 import { afterUndelivered, asking, HINT_STATE, hintLetter as letter, replyFrom } from "../common/hint"
 import { kit } from "../kit"
-import { type Board, boardText, flag, minesLeft, open } from "./game/rules"
+import { type Board, boardText, FLAG, flag, HIDDEN, minesLeft, open } from "./game/rules"
 
 const PLACE = z.enum(["card", "lane", "area"]) // beginner is a card in a lane, intermediate is a frame the size of one lane, expert is the content area
 const LEVEL = z.enum(["beginner", "intermediate", "expert"]) // difficulty (the ratio of mines; DENSITY in game/rules.ts)
@@ -87,7 +87,7 @@ export const MINES_START = kit.defineAction({
       w: args.w,
       h: args.h,
       count: args.count,
-      cells: ".".repeat(args.w * args.h),
+      cells: HIDDEN.repeat(args.w * args.h),
       seed: args.seed,
       status: "playing",
       startedAt: ctx.now,
@@ -187,7 +187,7 @@ export const MINES_HINT_RECEIVE = kit.defineAction({
     if ("declined" in from) return from
     if (args.x >= now.w || args.y >= now.h) return { declined: "That square is outside the board." }
     const c = now.cells[args.y * now.w + args.x]
-    if (c !== "." && c !== "F") return { declined: "That square is open already. Choose a closed square." }
+    if (c !== HIDDEN && c !== FLAG) return { declined: "That square is open already. Choose a closed square." }
     return {
       next: {
         ...now,

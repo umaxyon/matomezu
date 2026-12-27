@@ -18,7 +18,7 @@ import { isEnabled, isShown } from "../../web/src/store/commands"
 import { NO_STAGE } from "../../web/src/store/dialogs"
 import { pluginValueOf } from "../../web/src/store/plugin-state"
 import type { AIEditTicketOutcome } from "../../web/src/store/state"
-import { openedIn } from "../../web/src/store/store"
+import { openedIn } from "../../web/src/testing/opened-in"
 import { drawingPage, MARKDOWN, testPage } from "../lineup"
 import { newStore, sequence, worldRows } from "../support"
 

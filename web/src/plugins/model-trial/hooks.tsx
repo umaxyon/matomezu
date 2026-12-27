@@ -1,12 +1,12 @@
 // 試験を始める所（試験会場・試験の頼みの郵便・届いた試験）と、進めるウィジェットが使うフック
 import { useEffect, useRef } from "react"
-import { NO_STATE } from "../../plugin-api"
+import { NO_RECORD, NO_STATE } from "../../plugin-api"
 import { useActions, useCoreCatalog, useMessages, useRecord, useUpdatePluginState } from "../../plugin-api/ui"
 import { NO_EFFORT } from "../base"
 import { kit } from "./kit"
 import { RUNNING } from "./running"
 import { prepareSteps } from "./steps"
-import type { Trial } from "./trial"
+import { PROJECT, type Trial } from "./trial"
 import type { Candidate } from "./venue"
 import { type TriedWorkflow, WORKFLOW, workflowIn } from "./workflow-part"
 
@@ -16,6 +16,13 @@ const CHECK_MS = 1000 // 様子を見直す間隔
 export function useTriedIn(project: string): Pick<TriedWorkflow, "text" | "scenes"> {
   const read = workflowIn(useCoreCatalog(), useRecord(WORKFLOW, project))
   return { scenes: read?.scenes ?? [], text: read?.text ?? "" }
+}
+
+// プロジェクト project のワークフローの呼び方（ほかのホストの物か消えていて、名前が分からなければ、ワークフローの試験とだけ呼ぶ）
+export function useWorkflowName(project: string | undefined): string {
+  const t = useMessages(kit)
+  const record = useRecord(PROJECT, project ?? "")
+  return record === NO_RECORD ? t("Workflow trial") : t("Workflow of the project {name}", { name: record.name })
 }
 
 // 試験を始める: 用意をまとめて行い、この窓が進める試験にする（断られたら、何も作らない）。

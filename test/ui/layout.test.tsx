@@ -232,6 +232,8 @@ describe("UI マッピング", () => {
     const layout = { ...DEFAULT_LAYOUT, contextMenus: { ...DEFAULT_LAYOUT.contextMenus, "x:dialog-context": first } }
     const named = { ...ui, dialogContextMenus: new Map([["x:dialog", ["x:dialog-context"]]]) }
     expect(checkLayout(layout as never, named, commands, screens).map(problemText)).toEqual([])
+    const kept = onlyOpened(layout as never, BUILTIN, named as never)
+    expect((kept.contextMenus as Record<string, unknown>)["x:dialog-context"]).toEqual(first)
     const without = { ...ui, dialogContextMenus: new Map() }
     expect(checkLayout(layout as never, without, commands, screens).map(problemText)).toEqual([
       "E213 layout default: context menu x:dialog-context is not opened by any placed widget or book view",

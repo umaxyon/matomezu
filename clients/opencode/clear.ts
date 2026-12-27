@@ -1,11 +1,13 @@
-// watch が受けた会話のクリアを、その会話を出している TUI の 1 つに渡す。
-// フォルダごとに別の RPC を使う。本文は TUI 全部に放送せず、引き受けた 1 台だけが読む。
-import type { ClearData } from "./names"
+// watch が受けた会話のクリアを、その会話を出している画面（TUI かデスクトップ版のタブ）の 1 つに渡す。
+// フォルダごとに別の RPC を使う。本文は画面の全部に放送せず、引き受けた 1 つだけが読む。
+import { CLEAR_EVENT, type ClearData, MOVED_EVENT } from "./names"
 
-type Offer = (data: ClearData) => Promise<unknown>
+// Offer は、クリアの知らせを画面の全部に出す
+export type Offer = (event: typeof CLEAR_EVENT | typeof MOVED_EVENT, data: ClearData) => Promise<unknown>
 type Reply = (session: string, result: "ready" | "failed") => void
 type Pending = ClearData & {
   text: string
+  offer: Offer
   state: "offered" | "claimed" | "moving"
   timer: ReturnType<typeof setTimeout>
 }
@@ -45,9 +47,9 @@ export const newClears = (reply: Reply) => {
       routes.delete(sessionID)
       const data = { sessionID, request: crypto.randomUUID() }
       const timer = setTimeout(() => finish(p, true), WAIT)
-      const p: Pending = { ...data, text: row.text, state: "offered", timer }
+      const p: Pending = { ...data, text: row.text, offer, state: "offered", timer }
       pending.set(sessionID, p)
-      void offer(data).catch(() => finish(p, true))
+      void offer(CLEAR_EVENT, data).catch(() => finish(p, true))
     },
     claim({ sessionID, request }: ClearData) {
       const p = pending.get(sessionID)
@@ -66,7 +68,13 @@ export const newClears = (reply: Reply) => {
       if (p?.state !== "claimed" || p.request !== metadata.request || p.text !== text) return
       // フックが参加を確かめるまでは、時間切れでも失敗を知らせる。
       p.state = "moving"
-      return { from: p.sessionID, done: (held: boolean) => finish(p, !held) }
+      return {
+        from: p.sessionID,
+        done: (held: boolean) => {
+          finish(p, !held)
+          if (held) void p.offer(MOVED_EVENT, { sessionID: p.sessionID, request: p.request }).catch(() => {})
+        },
+      }
     },
   }
 }

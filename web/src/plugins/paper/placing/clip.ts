@@ -35,9 +35,17 @@ import {
   shapeThemeFits,
   survivesRenewedIds,
 } from "../../base"
-import { ancestorsOf, crowded, movedShapes, NO_FREE_SPOT } from "./crowd"
+import { ancestorsOf, movedShapes } from "./crowd"
 import { stepToward } from "./items"
-import { freeAt, HOLDS_CHILDREN, holdsChildren, isDeclined, parsePlaced, placedOrDeclined } from "./place-target"
+import {
+  freeAt,
+  HOLDS_CHILDREN,
+  holdsChildren,
+  isDeclined,
+  parsePlaced,
+  placedOrDeclined,
+  triedAt,
+} from "./place-target"
 import { subtreeOf } from "./reparent"
 
 export interface Clip {
@@ -217,7 +225,6 @@ export function pasted(catalog: CoreCatalog, page: ItemPage, newId: () => string
   }
   const holds = holdsChildren(catalog, page, parent)
   if (holds !== HOLDS_CHILDREN) return holds
-  const push = args.crowd === "push"
   const grows = new Set(parent === PAGE_ITSELF ? [] : [parent, ...ancestorsOf(page, parent)])
   // 範囲の左上を at にして貼ったページと、動いたほかの形
   const tryAt = (at: Point) => {
@@ -236,26 +243,16 @@ export function pasted(catalog: CoreCatalog, page: ItemPage, newId: () => string
     const withLines = { ...placed, items: [...pageItemsOf(placed), ...copy.connectors] }
     return { next: withLines, moved: movedShapes(catalog, page, placed, new Set(), grows) }
   }
-  const calm = (at: Point) => {
-    const tried = tryAt(at)
-    return tried !== null && (push || tried.moved.length === 0)
-  }
-  const at = args.at ?? freeAt(catalog, page, parent, box.size, calm)
-  if (!at)
-    return {
-      declined: `there is no free spot for it${push ? "" : ' (crowd "push" pushes the others)'}`,
-      kind: NO_FREE_SPOT,
-    }
-  const tried = tryAt(at)
-  if (!tried)
-    return declined(
-      parent === PAGE_ITSELF
-        ? "they do not fit on the paper there"
-        : `they do not fit on the paper there, inside ${parent}`,
-    )
-  if (!push && tried.moved.length > 0)
-    return crowded(catalog, page, tried.moved, freeAt(catalog, page, parent, box.size, calm))
-  return { next: tried.next, items: copy.shapes.map(s => s.id), at }
+  const tried = triedAt(catalog, page, {
+    parent,
+    size: box.size,
+    at: args.at,
+    push: args.crowd === "push",
+    what: "they do",
+    tryAt,
+  })
+  if (isDeclined(tried)) return tried
+  return { next: tried.next, items: copy.shapes.map(s => s.id), at: tried.at }
 }
 
 // 貼る場所 asked（写しの範囲の左上）に収まらないときの、収まる一番近い場所。asked に貼れるならそこ。

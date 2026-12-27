@@ -89,15 +89,24 @@ func (p *wslProxy) bind() string {
 	return ""
 }
 
-// listen は、LAN で待ち始め、名乗り始めて答える（待っていれば、やめて待ち直す）
-func (p *wslProxy) listen(l wslListenAsk) {
-	p.unlisten()
-	ln, err := net.Listen("tcp4", net.JoinHostPort(p.bind(), strconv.Itoa(l.Port)))
+// listenTCP は、LAN の待ち受けを開く。開けなければ失敗の種類（listen か port-in-use）
+func (p *wslProxy) listenTCP(port int) (net.Listener, WSLProxyState, error) {
+	ln, err := net.Listen("tcp4", net.JoinHostPort(p.bind(), strconv.Itoa(port)))
 	if err != nil {
 		failed := WSLProxyListen
 		if PortTaken(err) {
 			failed = WSLProxyPortInUse
 		}
+		return nil, failed, err
+	}
+	return ln, "", nil
+}
+
+// listen は、LAN で待ち始め、名乗り始めて答える（待っていれば、やめて待ち直す）
+func (p *wslProxy) listen(l wslListenAsk) {
+	p.unlisten()
+	ln, failed, err := p.listenTCP(l.Port)
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "wsl-proxy: could not listen:", err)
 		p.write(wslFromProxy{Listened: &wslListened{ID: l.ID, Failed: string(failed)}})
 		return
@@ -116,12 +125,8 @@ func (p *wslProxy) listen(l wslListenAsk) {
 // listenScreen は、LAN の画面の入口の分を待ち始めて答える（名乗らない。待っていれば、やめて待ち直す）
 func (p *wslProxy) listenScreen(l wslListenAsk) {
 	p.unlistenScreen()
-	ln, err := net.Listen("tcp4", net.JoinHostPort(p.bind(), strconv.Itoa(l.Port)))
+	ln, failed, err := p.listenTCP(l.Port)
 	if err != nil {
-		failed := WSLProxyListen
-		if PortTaken(err) {
-			failed = WSLProxyPortInUse
-		}
 		fmt.Fprintln(os.Stderr, "wsl-proxy: could not listen for the screen:", err)
 		p.write(wslFromProxy{ListenedScreen: &wslListened{ID: l.ID, Failed: string(failed)}})
 		return

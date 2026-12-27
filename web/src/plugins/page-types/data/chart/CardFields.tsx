@@ -17,12 +17,9 @@ import {
 } from "../../../base/ui"
 import type { Draft } from "../dataset/draft"
 import { kit } from "../kit"
-import { type AxesDraft, toggleValue } from "./axes-draft"
+import { type AxesDraft, indexOf, indexValue, toggleValue } from "./axes-draft"
 import { CARD_DELTAS, CARD_UNIT_MAX, type CardDelta } from "./chart"
 import styles from "./ViewFields.module.css"
-
-const indexValue = (i: number | null) => (i === null ? "" : String(i))
-const indexOf = (v: string) => (v === "" ? null : Number(v))
 
 export function CardFields({
   draft,

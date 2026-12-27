@@ -24,11 +24,11 @@ import (
 )
 
 // watch は SSE の wake の知らせの文だけを 1 行ずつ書き、ほかの知らせ（keep）は書かない
-func TestReadWakesPrintsOnlyWakeLines(t *testing.T) {
+func TestReadWatchPrintsOnlyWakeLines(t *testing.T) {
 	in := "event: keep\ndata: {}\n\nevent: wake\ndata: {\"text\":\"matomezu: the user accepted\"}\n\nevent: wake\ndata: {\"text\":\"\"}\n\n"
 	var out bytes.Buffer
 	p := printDeliverer{out: &out}
-	if err := readWakes(strings.NewReader(in), func() bool { return true }, func(w aiwire.WakeOut) { p.deliver(w) }); err != nil {
+	if err := readWatch(strings.NewReader(in), func() bool { return true }, func(w aiwire.WakeOut) { p.deliver(w) }, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if out.String() != "matomezu: the user accepted\n" {
@@ -74,12 +74,12 @@ func TestWatchAckTellsTheServer(t *testing.T) {
 }
 
 // プロセス id のプロセスが居なければ、読むのをやめる。居るプロセス（自分）と、数でない id は居るとみなす
-func TestAliveAndReadWakesStops(t *testing.T) {
+func TestAliveAndReadWatchStops(t *testing.T) {
 	if !process.Alive(strconv.Itoa(os.Getpid())) || !process.Alive("x") || process.Alive("999999999") {
 		t.Fatal("process.Alive")
 	}
 	called := false
-	if err := readWakes(strings.NewReader("event: wake\ndata: {\"text\":\"a\"}\n\n"), func() bool { return false }, func(aiwire.WakeOut) { called = true }); err != nil || called {
+	if err := readWatch(strings.NewReader("event: wake\ndata: {\"text\":\"a\"}\n\n"), func() bool { return false }, func(aiwire.WakeOut) { called = true }, nil, nil); err != nil || called {
 		t.Fatal("read after the host was gone")
 	}
 }

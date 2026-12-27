@@ -13,7 +13,7 @@ import { rawBooksOf, rowsById } from "./folders-unreadable"
 import { boundRecordChanges, boundRemovals, importRetitles, withoutMissing } from "./mediator"
 import { splitId } from "./names"
 import { overlaid, type RecordSource, sourceOf } from "./record-source"
-import { matchPageCopies, matchRecordVersions, REMOVED, type RecordChange } from "./records"
+import { matchPageCopies, matchRecordVersions, REMOVED, type RecordChange, recordKeyOf, recordOfKey } from "./records"
 import { sameData } from "./same"
 import { unreadableOwners } from "./unreadable-owners"
 
@@ -88,12 +88,6 @@ export const unfixable = (p: ImportPreview): boolean =>
 // 下見で入れてよいか
 export const importable = (p: ImportPreview): boolean => !unfixable(p) && p.conflicts.length === 0
 
-const keyOf = (k: WorkKey) => `${k.subject}\n${k.id}`
-const workKeyOf = (key: string): WorkKey => {
-  const at = key.indexOf("\n")
-  return { subject: key.slice(0, at), id: key.slice(at + 1) }
-}
-
 // 読んだレコード rows（アーカイブの一部）を 1 件ずつ、今の版に移し替え、元のレコード root なら edits で直して（元の種類の archive.edits に書いた物だけ）、
 // 今の定義の形かを確かめる。inArchive は、レコードがアーカイブに在るか
 export function stagedRecords(
@@ -109,7 +103,7 @@ export function stagedRecords(
   const out = rows.map((r): StagedRecord => {
     const def = catalog.subjects.get(r.subject)
     const matched = matchedRecord(catalog, r)
-    const isRoot = keyOf(r) === keyOf(root)
+    const isRoot = recordKeyOf(r) === recordKeyOf(root)
     const body = isRoot ? edited(matched.body, edits, def?.archive?.edits) : matched.body
     const staged = { body, ...(isRoot ? { before: matched.body } : {}) }
     if (def === undefined) for (const o of ownerOf(r.subject)) if (!installed.has(o)) missing.add(o)
@@ -126,7 +120,7 @@ export function stagedRecords(
     }
     // 今の物が何も無いとして外してみて、変わる物だけが、アーカイブの外を指す
     const change = { subject: r.subject, id: r.id, record: body }
-    const without = withoutMissing(catalog, NOTHING, { has: key => inArchive(workKeyOf(key)) }, change)
+    const without = withoutMissing(catalog, NOTHING, { has: key => inArchive(recordOfKey(key)) }, change)
     return { ...staged, fits, outside: "wrongShape" in without || without.record !== body }
   })
   return { rows: out, found: { misfits, missingPlugins: [...missing] } }
@@ -215,12 +209,13 @@ export function importPreview(
   const scope = replaces ? archiveScope(catalog, here.source, here.library, root) : undefined
   if (scope && "wrongShape" in scope) misfit("root")
   const now = scope && !("wrongShape" in scope) ? scope : undefined
-  const nowRecords = new Set(now?.records.map(keyOf))
+  const nowRecords = new Set(now?.records.map(recordKeyOf))
   const nowEntries = new Set(now ? [...now.pages, ...now.folders] : [])
   const nowCounts: Record<string, number> = {}
   for (const r of now?.records ?? []) nowCounts[r.subject] = (nowCounts[r.subject] ?? 0) + 1
   let collisions = 0
-  for (const r of staged.records) if (!nowRecords.has(keyOf(r)) && here.hasRecord(r.subject, r.id)) collisions += 1
+  for (const r of staged.records)
+    if (!nowRecords.has(recordKeyOf(r)) && here.hasRecord(r.subject, r.id)) collisions += 1
   for (const id of [...staged.pages, ...staged.folders.map(f => f.id)])
     if (!nowEntries.has(id) && here.hasEntry(id)) collisions += 1
   // 元のレコードと、今のほかのレコードとのぶつかり
@@ -290,7 +285,7 @@ function scopeMismatch(
     return [...x].filter(k => !y.has(k)).length + [...y].filter(k => !x.has(k)).length
   }
   return (
-    diff(scope.records.map(keyOf), staged.records.map(keyOf)) +
+    diff(scope.records.map(recordKeyOf), staged.records.map(recordKeyOf)) +
     diff(
       scope.books.map(b => b.book),
       staged.books.map(b => b.book),
@@ -349,7 +344,7 @@ export function importWrites(
     found,
   )
   if (!importable(preview) || preview.replaces !== replace) return "not-importable"
-  const kept = new Set(staged.records.map(keyOf)) // 入れるレコード（外して消える物は抜く）
+  const kept = new Set(staged.records.map(recordKeyOf)) // 入れるレコード（外して消える物は抜く）
   // ファイルにもここにも無いレコードを指す物を外す（外して消える物は消す物に回す）
   const changed = new Map<string, RecordChange>()
   const removed: RecordChange[] = []
@@ -359,41 +354,41 @@ export function importWrites(
     const next = withoutMissing(catalog, here.source, kept, c)
     if ("wrongShape" in next) return "not-importable"
     if (next.record === REMOVED) {
-      kept.delete(keyOf(k))
-      droppedKeys.add(keyOf(k))
+      kept.delete(recordKeyOf(k))
+      droppedKeys.add(recordKeyOf(k))
       removed.push({ ...c, record: REMOVED })
-    } else if (next.record !== c.record) changed.set(keyOf(k), { ...c, record: next.record })
+    } else if (next.record !== c.record) changed.set(recordKeyOf(k), { ...c, record: next.record })
   }
   // 外して消えたレコードのブックと、その中の物は入れない
   const stagedFolderRows = Object.fromEntries(rowsById(staged.folders.map(f => f.body))) as unknown as Folders
-  const books = staged.books.filter(b => !droppedKeys.has(keyOf(b.workKey)))
+  const books = staged.books.filter(b => !droppedKeys.has(recordKeyOf(b.workKey)))
   const leftOut = { pages: new Set<string>(), folders: new Set<string>() }
   for (const b of staged.books) {
-    if (!droppedKeys.has(keyOf(b.workKey))) continue
+    if (!droppedKeys.has(recordKeyOf(b.workKey))) continue
     const within = rowsWithin(stagedFolderRows, b.book)
     for (const id of within.pages) leftOut.pages.add(id)
     for (const id of within.folders) leftOut.folders.add(id)
   }
   for (const k of now.records)
-    if (!kept.has(keyOf(k)) && !droppedKeys.has(keyOf(k))) removed.push({ ...k, record: REMOVED })
+    if (!kept.has(recordKeyOf(k)) && !droppedKeys.has(recordKeyOf(k))) removed.push({ ...k, record: REMOVED })
   // 行: ファイルの物を置き、今の範囲のうちファイルに無い物を消す
   const keptPages = new Set(staged.pages.filter(id => !leftOut.pages.has(id)))
   const keptFolders = new Set(staged.folders.flatMap(f => (leftOut.folders.has(f.id) ? [] : [f.id])))
   const gonePages = now.pages.filter(id => !keptPages.has(id))
   const goneFolders = now.folders.filter(id => !keptFolders.has(id))
   // 消えた先の片付け: 消すレコード・消す行に結び付くレコードと、それらで変わる物（ファイルの物と、範囲の外の物）を 1 度に
-  const removedKeys = new Set(removed.map(keyOf))
+  const removedKeys = new Set(removed.map(recordKeyOf))
   for (const c of boundRemovals(catalog, here.source, [...gonePages, ...goneFolders]))
-    if (!kept.has(keyOf(c)) && !removedKeys.has(keyOf(c))) {
+    if (!kept.has(recordKeyOf(c)) && !removedKeys.has(recordKeyOf(c))) {
       removed.push(c)
-      removedKeys.add(keyOf(c))
+      removedKeys.add(recordKeyOf(c))
     }
   const changes = [...changed.values(), ...removed]
   const source = stagedOver(here.source, staged)
   const bound = boundRecordChanges(catalog, source, changes)
   if ("wrongShape" in bound) return "not-importable"
-  const out = new Map(changes.map(c => [keyOf(c), c]))
-  for (const c of bound.changes) if (out.get(keyOf(c))?.record !== REMOVED) out.set(keyOf(c), c)
+  const out = new Map(changes.map(c => [recordKeyOf(c), c]))
+  for (const c of bound.changes) if (out.get(recordKeyOf(c))?.record !== REMOVED) out.set(recordKeyOf(c), c)
   // 元のレコードを直したら、それで名前が変わるブックの名前を直す（フォローステップの onImport）
   const titles = retitledBooks(catalog, source, staged, books, out)
   if (titles === "refused") return "not-importable"
@@ -439,12 +434,12 @@ type BackyardRow = { id: string; lineup: { kind: "book"; id: string; workKey: Wo
 
 // 今の物 here に、アーカイブのレコードを重ねた読み口（同じ種類と id の物は、アーカイブの物）
 function stagedOver(here: RecordSource, staged: Pick<StagedArchive, "records" | "source">): RecordSource {
-  const keys = new Set(staged.records.map(keyOf))
+  const keys = new Set(staged.records.map(recordKeyOf))
   return {
-    byId: (subject, id) => (keys.has(keyOf({ subject, id })) ? staged.source : here).byId(subject, id),
+    byId: (subject, id) => (keys.has(recordKeyOf({ subject, id })) ? staged.source : here).byId(subject, id),
     candidates: (subject, where) => ({
       ...Object.fromEntries(
-        Object.entries(here.candidates(subject, where)).filter(([id]) => !keys.has(keyOf({ subject, id }))),
+        Object.entries(here.candidates(subject, where)).filter(([id]) => !keys.has(recordKeyOf({ subject, id }))),
       ),
       ...staged.source.candidates(subject, where),
     }),
@@ -461,7 +456,7 @@ function retitledBooks(
   changes: ReadonlyMap<string, RecordChange>,
 ): ReadonlyMap<string, string> | "refused" {
   const { root, rootBefore: before } = staged
-  const change = changes.get(keyOf(root))
+  const change = changes.get(recordKeyOf(root))
   const after = change === undefined ? staged.source.byId(root.subject, root.id) : change.record
   if (before === undefined || after === undefined || sameData(before, after)) return new Map()
   const written: Record<string, Record<string, unknown>> = {}
@@ -477,10 +472,10 @@ function retitledBooks(
     after,
   } as FollowedChange)
   if ("refused" in retitles) return "refused"
-  const byKey = new Map(books.map(b => [`${b.backyard}\n${keyOf(b.workKey)}`, b.book]))
+  const byKey = new Map(books.map(b => [`${b.backyard}\n${recordKeyOf(b.workKey)}`, b.book]))
   const titles = new Map<string, string>()
   for (const t of retitles) {
-    const book = byKey.get(`${t.backyard}\n${keyOf(t.key)}`)
+    const book = byKey.get(`${t.backyard}\n${recordKeyOf(t.key)}`)
     if (book !== undefined) titles.set(book, t.title)
   }
   return titles

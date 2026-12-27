@@ -4,5 +4,10 @@
   "private": true,
   "description": "matomezu for opencode: tells matomezu the user talked to AI (and brings the notes that wait for AI), and keeps the watch that wakes an opencode conversation when the user does something on the screen that AI should answer or another AI sends it a message.",
   "type": "module",
-  "main": "index.ts"
+  "main": "index.ts",
+  "exports": {
+    ".": "./index.ts",
+    "./tui": "./tui.ts",
+    "./gui-experimental": "./gui/plugin.toml"
+  }
 }

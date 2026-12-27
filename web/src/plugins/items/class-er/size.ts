@@ -31,7 +31,7 @@ export const headHeight = (stereotype: string): number =>
   2 * L.padY + L.name + (stereotypeText(stereotype) === "" ? 0 : L.stereotype)
 
 // 行の区画の高さ（行が無くても上下の余白は空ける）
-const sectionHeight = (rows: number): number => 2 * L.section + rows * L.row
+export const sectionHeight = (rows: number): number => 2 * L.section + rows * L.row
 
 // 区画の中の行の帯（形の左上からの y）。from は区画の上の縁の y
 const bands = (ids: readonly string[], from: number): PortPart[] =>

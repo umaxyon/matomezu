@@ -14,11 +14,6 @@ export interface DialogDef<A = undefined, Tt extends string = MessageKey> extend
   readonly [ARGS]?: A
 }
 
-// 値を渡さないダイアログ
-export const defineDialog = <const Id extends string>(
-  def: { id: Id; title: MessageKey } & DialogExtras,
-): DialogDef & { id: Id } => def
-
 export type DialogArgsOf<Id extends DialogId> = DialogTable[Id] extends DialogDef<infer A> ? A : never
 // ダイアログを開くときに渡す値の並び（値を渡さないダイアログには何も渡さない）
 // 渡す値がちょうど A のダイアログの id

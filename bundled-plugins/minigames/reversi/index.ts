@@ -644,6 +644,13 @@ const GAME_RELAY_MOVE_ID = kit.name("reversi-relay-move")
 const GAME_RELAY_END_ID = kit.name("reversi-relay-end")
 const GAME_UNDELIVERED_ID = kit.name("reversi-undelivered")
 
+// The boards visible in the window now, by the id of each view (a window can show more than one, one in each control center)
+export const BOARDS_SHOWN = kit.definePluginStateOf<readonly string[]>()({
+  id: "reversi-boards-shown",
+  scope: "window",
+  default: [],
+})
+
 // Reversi definitions (the root index.ts joins them with the other games into one plugin)
 export const REVERSI_PARTS = {
   subjects: [GAME],
@@ -664,6 +671,7 @@ export const REVERSI_PARTS = {
     GAME_RESTORED,
   ],
   dialogs: [START_DIALOG, ACCEPT_DIALOG],
+  pluginStates: [BOARDS_SHOWN],
 }
 
 declare module "matomezu/catalog" {
@@ -685,6 +693,9 @@ declare module "matomezu/catalog" {
     "@umaxyon/minigames:reversi-relay-end": typeof GAME_RELAY_END
     "@umaxyon/minigames:reversi-wait": typeof GAME_WAIT
     "@umaxyon/minigames:reversi-restored": typeof GAME_RESTORED
+  }
+  interface PluginStateTable {
+    "@umaxyon/minigames:reversi-boards-shown": typeof BOARDS_SHOWN
   }
   interface DialogTable {
     "@umaxyon/minigames:reversi-start": typeof START_DIALOG

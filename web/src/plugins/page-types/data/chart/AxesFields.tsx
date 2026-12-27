@@ -8,15 +8,21 @@ import { controlClass, EmojiText, Field, useScreenRegionRef } from "../../../bas
 import styles from "../dataset/DataDialog.module.css"
 import type { Draft } from "../dataset/draft"
 import { kit } from "../kit"
-import { type AxesDraft, canSort, canSortBy, chooseChart, togglePicked, toggleValue, withView } from "./axes-draft"
+import {
+  type AxesDraft,
+  canSort,
+  canSortBy,
+  chooseChart,
+  indexOf,
+  indexValue,
+  togglePicked,
+  toggleValue,
+  withView,
+} from "./axes-draft"
 import { CardFields } from "./CardFields"
 import { CellVisualFields } from "./CellVisualFields"
 import { CHART_VIEW_TITLES, CHART_VIEWS, type ChartViewKind, defaultChart, mixesCharts } from "./chart"
 import { SeriesChartToggle } from "./SeriesChartToggle"
-
-// 列の位置の select の値（選んでいなければ空）
-const indexValue = (i: number | null) => (i === null ? "" : String(i))
-const indexOf = (v: string) => (v === "" ? null : Number(v))
 
 export function AxesFields({
   draft,

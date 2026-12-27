@@ -11,6 +11,7 @@
 //   alignShapes([{ id: "a", x: 0, y: 0, w: 80, h: 40 }, …], [{ from: "a", to: "b", w: 30, h: 16 }], { gap: 40, capPad: 12, edge: "near", pack: false })
 //     → Map { "a" => { x, y }, … }（左上の位置）
 import type { Point, Rect } from "../../../plugin-api"
+import { type Axis, apart, LEN } from "../../base"
 
 export interface AlignShape extends Rect {
   id: string
@@ -30,15 +31,10 @@ export interface AlignOptions {
   pack: boolean
 }
 
-type Axis = "x" | "y"
-const sizeOf = (axis: Axis) => (axis === "x" ? "w" : "h")
 const other = (axis: Axis): Axis => (axis === "x" ? "y" : "x")
 // 端の位置: 0 は左（上）、0.5 は真ん中、1 は右（下）
 const EDGES = [0, 0.5, 1] as const
-const at = (r: Rect, axis: Axis, edge: number) => r[axis] + r[sizeOf(axis)] * edge
-// 2 つの四角の、向き axis での隙間（重なれば負）
-const apart = (a: Rect, b: Rect, axis: Axis) =>
-  Math.max(b[axis] - (a[axis] + a[sizeOf(axis)]), a[axis] - (b[axis] + b[sizeOf(axis)]))
+const at = (r: Rect, axis: Axis, edge: number) => r[axis] + r[LEN[axis]] * edge
 
 // 列（axis が "x"）か行（"y"）: そろえる形と端
 interface Line {
@@ -61,7 +57,7 @@ function linesOf(shapes: readonly AlignShape[], axis: Axis, edges: readonly numb
         if (t === s || used.has(t.id)) continue
         const all = [...members, t]
         const vals = all.map(m => at(m, axis, edge))
-        const limit = Math.min(...all.map(m => m[sizeOf(axis)])) / 2
+        const limit = Math.min(...all.map(m => m[LEN[axis]])) / 2
         if (Math.max(...vals) - Math.min(...vals) > limit) continue
         if (members.some(m => apart(m, t, cross) <= 0)) continue
         members.push(t)
@@ -91,7 +87,7 @@ function snapped(rects: ReadonlyMap<string, Rect>, lines: readonly Line[], axis:
     const to = rs.reduce((n, r) => n + at(r, axis, l.edge), 0) / rs.length
     for (const id of l.ids) {
       const r = rects.get(id) as Rect
-      out.set(id, { ...r, [axis]: Math.round(to - r[sizeOf(axis)] * l.edge) })
+      out.set(id, { ...r, [axis]: Math.round(to - r[LEN[axis]] * l.edge) })
     }
   }
   return out
@@ -151,7 +147,7 @@ function spaced(
     if (c === d) return null
     const f = rects.get(o.first) as Rect
     // next の位置 ≥ first の位置 + first の大きさ + 間  を、列の位置で
-    before[d]?.push({ c, gap: offset(o.first) + f[sizeOf(axis)] + need(o) - offset(o.next) })
+    before[d]?.push({ c, gap: offset(o.first) + f[LEN[axis]] + need(o) - offset(o.next) })
   }
   // 前の列が先に決まる順に（輪になれば null）
   const pos: (number | null)[] = groups.map(() => null)

@@ -3,7 +3,6 @@ package server
 // 追加プラグインの画面の口: ファイルを渡し、インストール・アンインストール・無効にし、無効やアンインストールで移る物を先に答える。口の一覧は server.go
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -44,7 +43,10 @@ func (o Options) installPlugin(w http.ResponseWriter, r *http.Request) {
 		Source    plugin.Source `json:"source"`
 		Downgrade bool          `json:"downgrade"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || req.Source.Kind == "" {
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if req.Source.Kind == "" {
 		http.Error(w, "the body must be {\"source\", \"downgrade\"}", http.StatusBadRequest)
 		return
 	}
@@ -61,7 +63,10 @@ func (o Options) uninstallPlugin(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		ID string `json:"id"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || req.ID == "" {
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if req.ID == "" {
 		http.Error(w, "the body must be {\"id\"}", http.StatusBadRequest)
 		return
 	}
@@ -84,7 +89,10 @@ func (o Options) disablePlugin(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		ID string `json:"id"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || req.ID == "" {
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if req.ID == "" {
 		http.Error(w, "the body must be {\"id\"}", http.StatusBadRequest)
 		return
 	}
@@ -120,7 +128,10 @@ func (o Options) disablePluginsFromScreen(w http.ResponseWriter, r *http.Request
 		Plugins []unbuilt `json:"plugins"`
 	}
 	empty := func(p unbuilt) bool { return p.ID == "" || p.Reason == "" }
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || len(req.Plugins) == 0 || slices.ContainsFunc(req.Plugins, empty) {
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if len(req.Plugins) == 0 || slices.ContainsFunc(req.Plugins, empty) {
 		http.Error(w, "the body must be {\"plugins\": [{\"id\", \"reason\"}]}", http.StatusBadRequest)
 		return
 	}
@@ -139,7 +150,10 @@ func (o Options) movedIfOff(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		IDs []string `json:"ids"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || len(req.IDs) == 0 || slices.Contains(req.IDs, "") {
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if len(req.IDs) == 0 || slices.Contains(req.IDs, "") {
 		http.Error(w, "the body must be {\"ids\"}", http.StatusBadRequest)
 		return
 	}
@@ -163,7 +177,10 @@ func (o Options) ifUninstalled(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		ID string `json:"id"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || req.ID == "" {
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if req.ID == "" {
 		http.Error(w, "the body must be {\"id\"}", http.StatusBadRequest)
 		return
 	}
@@ -203,7 +220,10 @@ func (o Options) stageSource(w http.ResponseWriter, r *http.Request) {
 		Text   string         `json:"text"`
 		Source *plugin.Source `json:"source"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || (strings.TrimSpace(req.Text) == "") == (req.Source == nil) {
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if (strings.TrimSpace(req.Text) == "") == (req.Source == nil) {
 		http.Error(w, "the body must be {\"text\"} or {\"source\"}", http.StatusBadRequest)
 		return
 	}
@@ -218,8 +238,8 @@ func (o Options) stageSource(w http.ResponseWriter, r *http.Request) {
 
 // stageZip は、画面の口: 窓が送った zip（本文のバイト列）を、インストールする前に読む（インストールの 1 段目）
 func (o Options) stageZip(w http.ResponseWriter, r *http.Request) {
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxStagedZip+1))
-	if err != nil || len(body) > maxStagedZip {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, plugin.MaxArchiveBytes+1))
+	if err != nil || len(body) > plugin.MaxArchiveBytes {
 		writeJSON(w, map[string]any{"ok": false, "reason": "too-large"})
 		return
 	}
@@ -233,7 +253,10 @@ func (o Options) installStaged(w http.ResponseWriter, r *http.Request) {
 		Staged string `json:"staged"`
 		ID     string `json:"id"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || req.Staged == "" || req.ID == "" {
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if req.Staged == "" || req.ID == "" {
 		http.Error(w, "the body must be {\"staged\", \"id\"}", http.StatusBadRequest)
 		return
 	}
@@ -250,7 +273,10 @@ func (o Options) unstage(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Staged string `json:"staged"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || req.Staged == "" {
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if req.Staged == "" {
 		http.Error(w, "the body must be {\"staged\"}", http.StatusBadRequest)
 		return
 	}

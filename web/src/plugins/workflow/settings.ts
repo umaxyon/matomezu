@@ -6,6 +6,8 @@ import { kit } from "./kit"
 
 export const PROJECT = "@matomezu/taskboard:project"
 export const TICKET = "@matomezu/taskboard:ticket"
+export const CURRENT_WORK = "@matomezu/taskboard:current-work"
+export const NO_TICKET = "none"
 export const COMMON = "common"
 export const GIT = ["direct", "merge", "pr", "none"] as const
 export type Git = (typeof GIT)[number]

@@ -111,6 +111,13 @@ export const editedRow = (item: Extract<ProposalItem, { change: "edit" }>, row: 
   category: item.category ?? row.category,
 })
 
+// 採用すると書かれる値（外す提案と、直す行 row が無いときは undefined）
+export function adoptedValue(item: ProposalItem, row: Term | undefined): Adopted | undefined {
+  if (item.change === "ban") return { word: item.word, instead: item.instead }
+  if (item.change === "add") return { term: item.term, meaning: item.meaning, category: item.category }
+  return item.change === "edit" && row ? editedRow(item, row) : undefined
+}
+
 // 提案 item の、用語集のページ page と、ほかの確認待ちの語 proposed との字面の当たり
 export function itemHits(
   item: ProposalItem,

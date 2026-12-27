@@ -96,6 +96,33 @@ func TestServerFileIsPrivateAndRoundTrips(t *testing.T) {
 	}
 }
 
+func TestWriteFileReplacesAndLeavesNoTemp(t *testing.T) {
+	h, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.writeFile("kept.json", []byte("one")); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.writeFile("kept.json", []byte("two")); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(h.Dir, "kept.json"))
+	if err != nil || string(got) != "two" {
+		t.Fatalf("kept.json = %q, %v", got, err)
+	}
+	if _, err := os.Stat(filepath.Join(h.Dir, "kept.json.tmp")); !os.IsNotExist(err) {
+		t.Fatalf("temp file left: %v", err)
+	}
+	st, err := os.Stat(filepath.Join(h.Dir, "kept.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
+		t.Fatalf("perm = %v; want 0600", st.Mode().Perm())
+	}
+}
+
 func TestCookieKeysAreKeptPrivateAndReadBack(t *testing.T) {
 	h, err := Open(t.TempDir())
 	if err != nil {

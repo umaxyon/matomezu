@@ -1,5 +1,6 @@
 // Klondike rules: cards, dealing, flipping, whether a move is allowed, moving, score, and the board text shown to the AI. Random numbers are made from a seed (an action can rebuild the same table)
 // A card is a number 0 to 51. The suit changes every 13 (0 owl ♠, 1 parakeet ♥, 2 sparrow ♣, 3 Java sparrow ♦; odd is red); the rank is the remainder of dividing by 13, plus 1
+import { random } from "../../common/random"
 
 export type Card = number
 export type Column = { down: Card[]; up: Card[] }
@@ -24,17 +25,6 @@ export const POINTS = {
 // Pile names: stock is the stock, waste is the flipped cards, f0 to f3 are the foundations, t0 to t6 are the tableau piles
 export const PILE = /^(stock|waste|f[0-3]|t[0-6])$/
 export type Pile = string
-
-function random(seed: number): () => number {
-  let a = seed >>> 0
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0
-    let t = a
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
 
 // Deal: pile i gets i face-down cards and 1 face-up card. The rest is the stock (the end of the array is the top)
 export function deal(seed: number): Table {

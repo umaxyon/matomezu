@@ -9,6 +9,7 @@ import { ActionButton, Note, Problem } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { TextField } from "../text/TextField"
 import { HelpButton } from "../utils/HelpButton"
+import { useDropZone } from "./drop-zone"
 import { useInstallPlugin } from "./hooks"
 import styles from "./InstallSourceDialog.module.css"
 import { type ZipEntry, zipStored } from "./zip"
@@ -159,28 +160,12 @@ function DropZone({
 }) {
   const t = useMessages(kit)
   const input = useRef<HTMLInputElement>(null)
-  const [over, setOver] = useState(false)
+  const drop = useDropZone(dropped => {
+    if (!busy) void droppedPluginZip(dropped.items).then(zip => (zip ? onZip(zip) : onNotDropped()))
+  })
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: 落とす枠。キーで選ぶ道は中の［zip を選ぶ…］
-    <div
-      className={styles.drop}
-      data-over={over || undefined}
-      onDragOver={e => {
-        if (!e.dataTransfer.types.includes("Files")) return
-        e.preventDefault()
-        e.stopPropagation() // 受けるので上へ伝えない（伝えると、WindowRoot が受けない物として止める）
-        e.dataTransfer.dropEffect = "copy"
-        setOver(true)
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={e => {
-        e.preventDefault()
-        e.stopPropagation()
-        setOver(false)
-        if (busy) return
-        void droppedPluginZip(e.dataTransfer.items).then(zip => (zip ? onZip(zip) : onNotDropped()))
-      }}
-    >
+    // 落とす枠。キーで選ぶ道は中の［zip を選ぶ…］
+    <div className={styles.drop} data-over={drop.over || undefined} {...drop.on}>
       <span>{t("Drop the plugin's folder or a zip here")}</span>
       <ActionButton disabled={busy} onClick={() => input.current?.click()}>
         {t("Choose a zip…")}

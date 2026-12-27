@@ -21,8 +21,13 @@ export type ArrivedData = { tui: string; sessionID: string; from: string }
 export const SHOWN_METHOD = "shown"
 export type ShownData = { sessionID: string }
 
-// 会話のクリアの知らせ。本文は最初に引き受けた TUI だけに返す。
+// 画面（TUI かデスクトップ版のタブ）が、今クリアを引き受けられる会話をサーバーのプラグインに知らせ直す RPC のメソッドの名前（clearable.ts）と、その中身
+export const CLEARABLE_METHOD = "clearable"
+export type ClearableData = { sessions: readonly string[] }
+
+// 会話のクリアの知らせ。本文は最初に引き受けた画面だけに返す。MOVED_EVENT は、参加が新しい会話へ移った知らせ
 export const CLEAR_EVENT = "clear"
+export const MOVED_EVENT = "moved"
 export const CLAIM_METHOD = "claimClear"
 export const FAILED_METHOD = "clearFailed"
 export const SUCCEEDED = "session.execution.succeeded"

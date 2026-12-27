@@ -48,7 +48,7 @@ import { withFrameFollowed } from "./frame-follow"
 import { scalesText } from "./item-rules"
 import { kit } from "./kit"
 import { ORDERS } from "./order"
-import { drawnBoundsOf, scaledFontSize, sizedShapes, unionOf } from "./rect"
+import { drawnBoundsOf, round, scaledFontSize, sizedShapes, unionOf } from "./rect"
 import { BEHIND } from "./slide"
 import { DEFAULT_FONT_SIZE } from "./text-fit"
 
@@ -86,8 +86,6 @@ export const initialScaleOf = (catalog: CoreCatalog, type: string, item: string)
 // アイテム item を、ページ page のタイプが slide に置けるか
 export const placeableOn = (catalog: CoreCatalog, page: ItemPage, item: string): boolean =>
   pageType(catalog, page.type).slide?.allowed.includes(item) ?? false
-
-const round = (n: number): number => Math.round(n * 100) / 100
 
 // 断り（返す値の形を Declined に決め、run の結果の型に undefined を混ぜない）
 const refused = (declined: string): Declined => ({ declined })

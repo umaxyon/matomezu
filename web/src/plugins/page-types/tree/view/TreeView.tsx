@@ -10,8 +10,8 @@
 // 子として入る節には点線の枠、兄弟の間に入る所には線を出す）。押している間は、選んだ節を真ん中に持ってこない（離してから）。
 // ドラッグの間は倍率を 100% にし、ポインタが端に近ければ紙をずらす（遠くの節にも落とせる）。終えたら編集の倍率に戻す。
 // 足す・書き換える・付け替えるのが紙に入らないので断られたら、トーストで知らせる
-import { Fragment, memo, type RefObject, useMemo, useRef, useState } from "react"
-import { NO_AREA, NO_PAGE, NO_PAPER, NO_STAGE, paperOf, type Size, type StageView } from "../../../../plugin-api"
+import { Fragment, memo, type RefObject, useRef, useState } from "react"
+import { NO_AREA, NO_PAGE, NO_PAPER, NO_STAGE, type Size, type StageView } from "../../../../plugin-api"
 import {
   useActions,
   useAllowed,
@@ -36,12 +36,14 @@ import {
   RichText,
   Stand,
   useAnchorRef,
+  useEditorElement,
   useInPlaceInput,
   usePageTheme,
   usePaperDrag,
   useResize,
   useSearchLit,
   useSearchOpen,
+  useStablePaperSize,
   useSwatches,
 } from "../../../base/ui"
 import { NODE_ADD, NODE_MOVE, NODE_UPDATE } from "../actions"
@@ -103,11 +105,8 @@ function Content({
 }) {
   const t = useMessages(kit)
   // 紙の大きさ（変わらなければ同じ物を渡し、紙をずらしただけでは木を描き直さない）
-  const size = paperOf(stage)
-  const w = size === NO_PAPER ? undefined : size.w
-  const h = size === NO_PAPER ? undefined : size.h
-  const paperSize = useMemo(() => (w !== undefined && h !== undefined ? { w, h } : null), [w, h])
-  if (!paperSize) return null
+  const paperSize = useStablePaperSize(stage)
+  if (paperSize === NO_PAPER) return null
   return (
     <PaperFrame stage={stage} role="img" aria-label={t("Paper")}>
       <TreeBody stage={stage} paper={paperSize} view={view} area={area} />
@@ -170,14 +169,7 @@ const TreeBody = memo(function TreeBody({
   })
   const editor = useRef<RichInputHandle>(null)
   // 装飾のボックスを立てる所（書いている入力Form の要素）
-  const editorAt = useMemo(
-    () => ({
-      get current() {
-        return editor.current?.element ?? null
-      },
-    }),
-    [],
-  )
+  const editorAt = useEditorElement(editor)
   // 節のドラッグ: 動かし始めたら、ポインタの所を中心に倍率を 100% にし（遠くの節にも落とせる）、終えたら編集の道具の倍率に戻す
   const drag = usePaperDrag(stage, area, {
     begin: p => zoomStage(1, p),

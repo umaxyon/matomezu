@@ -28,11 +28,13 @@ import { ROW_ADD, ROW_REMOVE, ROW_UPDATE, type Section, sectionOfRow } from "./a
 import { CLASS, TABLE } from "./boxes"
 import { kit } from "./kit"
 import {
+  ACCESS_MARK,
   ACCESSES,
   type Access,
   AttrPropsSchema,
   ColumnPropsSchema,
   type Display,
+  KEY_MARK,
   KEYS,
   type Key,
   OpPropsSchema,
@@ -293,8 +295,7 @@ const START: Record<Section, RowProps> = {
   ops: OpPropsSchema.parse({ name: "" }),
   columns: ColumnPropsSchema.parse({ name: "" }),
 }
-const ACCESS_MARK: Record<Access, string> = { public: "+", private: "-", protected: "#", package: "~" }
-const KEY_TEXT: Record<Key, string> = { none: "—", pk: "PK", fk: "FK", pkfk: "PK FK" }
+const KEY_TEXT: Record<Key, string> = { ...KEY_MARK, none: "—" }
 
 function RowFields({
   held,

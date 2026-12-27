@@ -13,10 +13,21 @@ import (
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
-// offscreenSet は、AI のプログラムが伝えた、出ていないセッションの集まりと、伝えた時点
-type offscreenSet struct {
+// toldSessions は、AI のプログラムがまるごと伝えたセッションの集まりと、伝えた時点（出ていないセッションと、clearable.go のクリアできるセッション）
+type toldSessions struct {
 	sessions map[string]bool
 	at       time.Time
+}
+
+// newToldSessions は、時点 now に伝えられたセッション sessions の集まり（空の id は除く）
+func newToldSessions(sessions []string, now time.Time) toldSessions {
+	set := map[string]bool{}
+	for _, s := range sessions {
+		if s != "" {
+			set[s] = true
+		}
+	}
+	return toldSessions{sessions: set, at: now}
 }
 
 // offscreenKeep は、出ていないセッションの集まりを、送り直されなくても覚えておく長さ（部品は、これより短い間隔で送り直す）
@@ -33,16 +44,10 @@ func (h *Hub) NoteOffscreen(p aiProgram, sessions []string, now time.Time) {
 	if len(sessions) == 0 {
 		delete(h.offscreen, p)
 	} else {
-		set := map[string]bool{}
-		for _, s := range sessions {
-			if s != "" {
-				set[s] = true
-			}
-		}
 		if h.offscreen == nil {
-			h.offscreen = map[aiProgram]offscreenSet{}
+			h.offscreen = map[aiProgram]toldSessions{}
 		}
-		h.offscreen[p] = offscreenSet{sessions: set, at: now}
+		h.offscreen[p] = newToldSessions(sessions, now)
 	}
 	h.settleOffscreenLocked(now)
 }

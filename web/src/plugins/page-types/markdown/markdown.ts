@@ -16,7 +16,7 @@ import {
 } from "../../base"
 import { MINUTES_EXAMPLE } from "./examples"
 import { kit } from "./kit"
-import { pageFieldsInput } from "./page-fields"
+import { pageFieldsInput, pageText } from "./page-fields"
 import { sourceEdit } from "./source-edit"
 import { MARKDOWN_TOKENS } from "./tokens"
 
@@ -37,9 +37,9 @@ export const MARKDOWN_PRESENTATION = kit.definePresentation({
     return drawn === NOT_DRAWN ? [] : drawn
   },
   search: {
-    piecesOf: page => [{ piece: "text", text: sourceOf(page), marks: "none" }],
+    piecesOf: page => [{ piece: "text", text: pageText(page), marks: "none" }],
     replaceIn: (page, { after }) => {
-      const before = sourceOf(page)
+      const before = pageText(page)
       const edit = sourceEdit(before, after, before)
       return {
         action: "@matomezu/base:page-update",
@@ -48,9 +48,6 @@ export const MARKDOWN_PRESENTATION = kit.definePresentation({
     },
   },
 })
-
-// ページの原文（無ければ空）
-const sourceOf = (page: object): string => ("text" in page && typeof page.text === "string" ? page.text : "")
 
 // 最後に読んだ原文と、読んだ形（スパンの名前は開いているページが変わるたびに引くので、同じ原文を読み直さない）
 let lastRead: { text: string; doc: MarkdownDocument } | null = null
@@ -81,7 +78,7 @@ export const MARKDOWN = kit.definePageType({
   },
   fields: { text: z.string().describe("The page's document, in Markdown").optional() }, // 無ければ空の文書
   annotations: { texts: ["text"] }, // 原文の字の所（スパン）にもアノテーションを付けられる
-  spanLabelOf: (page, span) => visibleTextIn(readSource(sourceOf(page)), span.start, span.end), // スパンの名前は描いた文書に見える字（base の拡張ポイント）
+  spanLabelOf: (page, span) => visibleTextIn(readSource(pageText(page)), span.start, span.end), // スパンの名前は描いた文書に見える字（base の拡張ポイント）
   items: { allowed: [] },
   actions: {},
   theme: "@matomezu/base:standard",

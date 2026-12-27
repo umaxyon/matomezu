@@ -5,7 +5,7 @@
 // - 縦の線の上にポインタが来ると＋を出し、そこからほかの縦の線へ引くと矢印を足す（同じ線で離すか、押すだけなら自分への矢印）
 // - シーケンスステップを上下に動かすと順番が、名前の箱を左右に動かすと並びが替わる。選んだ矢印の端のつまみを動かすと、出る所・届く所が替わる
 // 書いている間は、その字で並べ直す。紙に入らず断られたら、トーストで知らせる
-import { memo, type RefObject, useMemo, useRef, useState } from "react"
+import { memo, type RefObject, useRef, useState } from "react"
 import {
   NO_AREA,
   NO_PAGE,
@@ -13,7 +13,6 @@ import {
   NO_STAGE,
   NOT_EDITING,
   type Point,
-  paperOf,
   type Rect,
   type Size,
   type StageView,
@@ -42,12 +41,14 @@ import {
   type RichInputHandle,
   Stand,
   useAnchorRef,
+  useEditorElement,
   useInPlaceInput,
   usePageTheme,
   usePaperDrag,
   useResize,
   useSearchLit,
   useSearchOpen,
+  useStablePaperSize,
   useSwatches,
 } from "../../../base/ui"
 import { LIFELINE_MOVE, LIFELINE_UPDATE, STEP_ADD, STEP_MOVE, STEP_UPDATE, STEP_WRAP } from "../actions"
@@ -88,15 +89,12 @@ export function SequenceView() {
   const [view, setView] = useState<Size | null>(null)
   useResize(ref, setView)
   // 紙の大きさ（変わらなければ同じ物を渡し、紙をずらしただけでは図を描き直さない）
-  const size = stage === NO_STAGE ? NO_PAPER : paperOf(stage)
-  const w = size === NO_PAPER ? undefined : size.w
-  const h = size === NO_PAPER ? undefined : size.h
-  const paper = useMemo(() => (w !== undefined && h !== undefined ? { w, h } : null), [w, h])
+  const paper = useStablePaperSize(stage)
   if (stage === NO_STAGE) return null
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: 右クリックのメニューはポインタの操作で、キーの操作はメニューとコマンドが受ける
     <div ref={ref} className={styles.view} onContextMenu={e => openMenu(e, {})}>
-      {paper && (
+      {paper !== NO_PAPER && (
         <PaperFrame stage={stage} role="img" aria-label={t("Paper")}>
           <Body stage={stage} paper={paper} view={view} area={ref} />
         </PaperFrame>
@@ -160,14 +158,7 @@ const Body = memo(function Body({
   })
   const editor = useRef<RichInputHandle>(null)
   // 装飾のボックスを立てる所（書いている入力Form の要素）
-  const editorAt = useMemo(
-    () => ({
-      get current() {
-        return editor.current?.element ?? null
-      },
-    }),
-    [],
-  )
+  const editorAt = useEditorElement(editor)
   const drag = usePaperDrag(stage, area)
   const [press, setPress] = useState<Press | null>(null)
   const dropped = useRef(false) // ＋を引いて離したか（続いて来る click で、もう 1 つ足さない）

@@ -93,6 +93,7 @@
 - `clamp`
 - `clampLines`
 - `clampRich`
+- `CLOSE_REQUEST`
 - `colorPaint`
 - `ColorSchema`
 - `commitChildren`
@@ -129,6 +130,7 @@
 - `entryStandingOf`
 - `enumRef`
 - `enumValuesOf`
+- `escapeRegExp`
 - `evenGap`
 - `EVERY_TOOL_SET`
 - `extentOf`
@@ -164,6 +166,7 @@
 - `idRef`
 - `idsFilled`
 - `IN_BACKYARD`
+- `INBOX_QUESTION`
 - `innerOfPiece`
 - `inPaper`
 - `inPlaceText`
@@ -315,6 +318,7 @@
 - `occursOnce`
 - `okayedReaderIn`
 - `okayedToClose`
+- `ON_SLIDE_ITEMS`
 - `onlySelected`
 - `onOffText`
 - `openedPage`
@@ -455,6 +459,7 @@
 - `sideVertex`
 - `singleBlockWidth`
 - `sizedTo`
+- `SLIDE_SCALED_ITEMS`
 - `slideAiBrokenWords`
 - `slideAiPlaced`
 - `slideAiTruncated`
@@ -903,6 +908,7 @@
 - `addStageIframe`
 - `AdminCrown`
 - `ALIGN_ICONS`
+- `AlignDialogFrame`
 - `AreaModal`
 - `artIcon`
 - `artUiOf`
@@ -978,6 +984,7 @@
 - `Elapsed`
 - `EmojiSvgText`
 - `EmojiText`
+- `enumValueIconAt`
 - `Field`
 - `Fields`
 - `FigureCaption`
@@ -1238,6 +1245,7 @@
 - `useDownloadText`
 - `useDrawnMinimap`
 - `useEditLock`
+- `useEditorElement`
 - `useElapsed`
 - `useEnabledPlugins`
 - `useEndWhenBlocked`
@@ -1348,6 +1356,7 @@
 - `useShownPage`
 - `useSlotWidgetIds`
 - `useStableHandlers`
+- `useStablePaperSize`
 - `useStage`
 - `useStageArea`
 - `useStagePan`

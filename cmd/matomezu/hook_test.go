@@ -144,6 +144,22 @@ func TestTalkedWithoutNewsPrintsTheContextOnly(t *testing.T) {
 	}
 }
 
+// 起こす知らせが届かないままだという文は、参加者が結ばれている会話でだけ、待つアノテーションの文に足す
+func TestTalkedTellsThatWakesStoppedOnlyToAParticipant(t *testing.T) {
+	for joined, want := range map[string]string{aiwire.JoinedHeld: "NOTE\nSTOPPED", aiwire.JoinedNone: "NOTE"} {
+		var out bytes.Buffer
+		api := func([]byte) ([]byte, error) { return json.Marshal(aiwire.SessionTalk{Joined: joined}) }
+		talked(&out, hookInput{SessionID: "S1", WakesStopped: "STOPPED"}, "NOTE", formatSplit, api)
+		var split talkedSplit
+		if err := json.Unmarshal(out.Bytes(), &split); err != nil || split.ForAI != want {
+			t.Errorf("%s: forAi = %q, %v", joined, split.ForAI, err)
+		}
+	}
+	if text := wakesStoppedText("a\r\nb", "FIX."); strings.ContainsAny(text, "\r\n") || !strings.Contains(text, "(a b)") || !strings.HasSuffix(text, "FIX.") {
+		t.Errorf("text = %q", text)
+	}
+}
+
 // モデルのフックは、SessionStart の model と PostModelSwitch の to_model を、セッション id とAI のプログラムのプロセス id を添えて送る。どちらも無ければ送らない
 func TestModelHookSendsTheModel(t *testing.T) {
 	var sent []string

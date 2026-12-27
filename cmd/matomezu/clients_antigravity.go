@@ -11,7 +11,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -198,17 +197,15 @@ func (r agyRefresher) clear(ctx context.Context, req aiwire.WatchRefresh) *agyhu
 const agyRefreshLogFile = "antigravity-refresh.log"
 
 func logAgyRefresh(homeDir, line string) {
-	ts := time.Now().UTC().Format(time.RFC3339)
-	fmt.Fprintf(os.Stderr, "%s antigravity-refresh: %s\n", ts, line)
-	if homeDir == "" {
-		return
+	logAgy(homeDir, "antigravity-refresh", agyRefreshLogFile, line)
+}
+
+// logAgy は、1 行を stderr と保管庫フォルダのログに残す
+func logAgy(homeDir, prefix, file, line string) {
+	fmt.Fprintf(os.Stderr, "%s %s: %s\n", time.Now().UTC().Format(time.RFC3339), prefix, line)
+	if homeDir != "" {
+		appendLog(homeDir, file, line)
 	}
-	f, err := os.OpenFile(filepath.Join(homeDir, agyRefreshLogFile), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
-	if err != nil {
-		return
-	}
-	_, _ = fmt.Fprintf(f, "%s %s\n", ts, line)
-	_ = f.Close()
 }
 
 // postAgyPermission は、サイドカーが検出した許可待ちの始まり・終わりを常駐の POST /api/ai/context-use に伝える
@@ -228,17 +225,7 @@ const agyPermLogFile = "antigravity-permission.log"
 
 // logAgyPerm は、Antigravity デスクトップ版の許可待ち監視の状態変化（鍵を含まない 1 行）を stderr と保管庫フォルダのログに残す
 func logAgyPerm(homeDir, line string) {
-	ts := time.Now().UTC().Format(time.RFC3339)
-	fmt.Fprintf(os.Stderr, "%s antigravity-permission: %s\n", ts, line)
-	if homeDir == "" {
-		return
-	}
-	f, err := os.OpenFile(filepath.Join(homeDir, agyPermLogFile), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
-	if err != nil {
-		return
-	}
-	_, _ = fmt.Fprintf(f, "%s %s\n", ts, line)
-	_ = f.Close()
+	logAgy(homeDir, "antigravity-permission", agyPermLogFile, line)
 }
 
 type antigravityDeliverCmd struct{}

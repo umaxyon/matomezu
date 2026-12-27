@@ -209,6 +209,7 @@ export {
 } from "./corner-status/ui"
 export {
   ActionButton,
+  AlignDialogFrame,
   AreaModal,
   Choices,
   ChoiceText,
@@ -538,6 +539,7 @@ export {
   TextField,
   type TextTarget,
   useBodyGrips,
+  useEditorElement,
   useEndWhenBlocked,
   useInPlaceInput,
   usePageFont,

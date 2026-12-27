@@ -223,7 +223,7 @@ const NOTHING_CATALOG_HIDDEN: readonly string[] = []
 // コマンドの文脈ごとの、ステージの並びと道具（表示領域の大きさ・右プレスメニューなども持つので、プラグイン API の文脈のフィールドにはしない。base のコマンドが workspaceOf で読む）と、
 // 開けるブックの一覧（base のコマンドが booksOf で読む）。
 // これを読む workspaceOf・booksOf・calledStageOf は、使うのが base だけでも土台に置く（store の外に出さない workspaces を読むので、base からは書けない）
-const workspaces = new WeakMap<CommandContext, { workspace: Workspace; stage: string; books: Books }>()
+const workspaces = new WeakMap<CommandContext, { workspace: Workspace; stage: string; narrow: boolean; books: Books }>()
 
 // ctx に、ステージの並び workspace から紙の上の点を求める toPaper を足した、コマンドの文脈（books は、開けるブックの一覧）
 export function withWorkspace(
@@ -231,6 +231,7 @@ export function withWorkspace(
   workspace: Workspace,
   stageId: string,
   books: Books,
+  narrow: boolean,
 ): CommandContext {
   const full: CommandContext = {
     ...ctx,
@@ -239,11 +240,12 @@ export function withWorkspace(
       return stage ? toPaper(stage, p) : NO_PAPER
     },
   }
-  workspaces.set(full, { workspace, stage: stageId, books })
+  workspaces.set(full, { workspace, stage: stageId, books, narrow })
   return full
 }
 
 // コマンドの文脈 ctx の、ステージの並びと道具（withWorkspace が作った文脈だけが持つ。写した文脈は持たない）
+export const narrowForStages = (ctx: CommandContext): boolean => workspaces.get(ctx)?.narrow ?? fail("E116")
 export const workspaceOf = (ctx: CommandContext): Workspace => workspaces.get(ctx)?.workspace ?? fail("E116")
 
 // 文脈 ctx のステージで開いている物のうち、アクションを使えるかを問う相手（core/stage.ts の askedOutermostOf と同じ分け方: ブックか、ブックでないステージエントリなら開いているページ 1 枚。

@@ -13,7 +13,6 @@ import { NEW_NOTE } from "../../../web/src/plugins/base/note/ids"
 import type { ShownContext } from "../../../web/src/plugins/base/utils/shown"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
-import { defineDialog } from "../../../web/src/store/dialogs"
 import { pluginKit } from "../../../web/src/store/kit"
 import { definePlugin } from "../../../web/src/store/plugin"
 import { DialogViewScope } from "../../../web/src/ui/dialog-view-scope"
@@ -22,14 +21,14 @@ import { definePluginUi } from "../../../web/src/ui/plugin"
 import { usePluginState, useSetPluginState } from "../../../web/src/ui/plugin-state-hooks"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
 import { SAMPLE_BOOKS } from "../../sample-books"
-import { showFirstBook } from "../../support"
+import { dialogDef, showFirstBook } from "../../support"
 
 afterEach(cleanup)
 
 // スクリーンの範囲のプラグイン状態を、ダイアログの中から読み書きするテストのプラグイン
 const kit = pluginKit("probe", defineMessages({}))
 const PICKED = kit.definePluginStateOf<string>()({ id: "picked", scope: "screen" })
-const SHOW = defineDialog({ id: "probe:show", title: "@matomezu/base:Settings" })
+const SHOW = dialogDef({ id: "probe:show", title: "@matomezu/base:Settings" })
 function ShowDialog() {
   const picked = usePluginState(kit, PICKED)
   const set = useSetPluginState(kit, PICKED)
@@ -41,7 +40,7 @@ function ShowDialog() {
 }
 // 鳥レンジ表示対象の文脈を受け取ったら覚えるダイアログ（受けた文脈と同じ、開いたステージの物を鳥レンジ表示対象に返す）
 let shownCtx: ShownContext | undefined
-const SHOWN = defineDialog({
+const SHOWN = dialogDef({
   id: "probe:shown",
   title: "@matomezu/base:Settings",
   content: (_a: undefined, ctx: ShownContext) => {
@@ -169,7 +168,7 @@ test("ダイアログの content は、書庫の表と、開いたステージ�
 
 // 文を書くダイアログ（決めた回数を数える）
 let submits = 0
-const WRITE = defineDialog({ id: "probe:write", title: "@matomezu/base:Settings" })
+const WRITE = dialogDef({ id: "probe:write", title: "@matomezu/base:Settings" })
 function WriteDialog() {
   return (
     <Dialog title="文を書く" onClose={() => {}}>

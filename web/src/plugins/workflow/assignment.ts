@@ -3,9 +3,8 @@ import { z } from "zod"
 import { type FollowStepDef, NO_RECORD, REMOVED, type RecordReader, type WorkKey } from "../../plugin-api"
 import { ANSWER_RECEIPT, ANSWER_SHEET, WORKROOM } from "../base"
 import { kit } from "./kit"
-import { empty, GIT, guarded, PROJECT, type Settings, TICKET, WORKFLOW } from "./settings"
+import { CURRENT_WORK, empty, GIT, guarded, PROJECT, type Settings, TICKET, WORKFLOW } from "./settings"
 
-const CURRENT = "@matomezu/taskboard:current-work"
 const projectOfTicket = z.object({ project: z.string() })
 const reviewFields = z.strictObject({ sheet: z.string(), page: z.string(), choice: z.string(), approved: z.boolean() })
 
@@ -39,7 +38,7 @@ export const ASSIGNMENT = kit.defineSubject({
   record: ASSIGNED,
   keys: { ticket: { type: "text", of: r => r.ticket } },
   refers: r => [
-    { subject: CURRENT, id: r.id },
+    { subject: CURRENT_WORK, id: r.id },
     { subject: TICKET, id: r.ticket },
   ],
   // チケットの作業には、そのプロジェクトのワークフローの守りのとおりに催促を送る
@@ -86,8 +85,8 @@ function settingsOfWork(work: WorkKey, read: RecordReader): Settings {
   const found = project ? WORKFLOW.record.safeParse(read.record(WORKFLOW.id, project)).data : undefined
   return found ?? empty(project ?? "")
 }
-export const SNAPSHOT: FollowStepDef<typeof CURRENT> = {
-  watches: CURRENT,
+export const SNAPSHOT: FollowStepDef<typeof CURRENT_WORK> = {
+  watches: CURRENT_WORK,
   writes: [ASSIGNMENT.id],
   reads: ({ after, id }) =>
     after === REMOVED || after.ticket === NO_RECORD

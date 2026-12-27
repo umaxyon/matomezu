@@ -16,6 +16,13 @@ export interface RecordChange {
   record: unknown
 }
 
+// レコード 1 件を指す鍵（種類と id を 1 つの文字にした物。Map と Set で引く）と、その逆。種類の id に改行は無い
+export const recordKeyOf = (r: { subject: string; id: string }): string => `${r.subject}\n${r.id}`
+export function recordOfKey(key: string): { subject: string; id: string } {
+  const at = key.indexOf("\n")
+  return { subject: key.slice(0, at), id: key.slice(at + 1) }
+}
+
 // 番号を振る種類ごとの、区切り → 次の番号（種類の id → 区切り → 次の番号。使い回さないので、レコードを消しても戻さない）。
 // アクションの結果では、そのアクションが進めた区切りだけを持つ（レコードを書くのと同じ 1 回の書き込みで進める）
 export type Counters = Readonly<Record<string, Readonly<Record<string, number>>>>
