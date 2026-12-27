@@ -27,7 +27,7 @@ export const SUBJECT_ROLE_FIELDS = {
     "joinedAt",
     "aiUi",
   ],
-  workrooms: ["id", "name"],
+  workrooms: ["id", "name", "sessionRename"],
   "paired-hosts": [
     "id",
     "hostId",
