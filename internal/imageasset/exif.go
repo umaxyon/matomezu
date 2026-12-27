@@ -1,7 +1,7 @@
-package server
+package imageasset
 
 // JPEG の EXIF の向き（Orientation）: 写真の画素を、どう回して・裏返して見るか（1 はそのまま、6 は右へ 90 度など。2〜8）。
-// ブラウザは向きを当てて描くので、常駐も幅と高さを向きを当てた値で持ち（assets.go）、AI に渡す画像にも向きを当てる（ai_image.go）
+// ブラウザは向きを当てて描くので、常駐も幅と高さを向きを当てた値で持ち、AI に渡す画像にも向きを当てる
 
 import (
 	"encoding/binary"
@@ -9,8 +9,8 @@ import (
 	"image/draw"
 )
 
-// exifOrientation は、JPEG の b の EXIF の向き（読めなければ・無ければ 1）
-func exifOrientation(b []byte) int {
+// EXIFOrientation は、JPEG の b の EXIF の向き（読めなければ・無ければ 1）
+func EXIFOrientation(b []byte) int {
 	if len(b) < 4 || b[0] != 0xFF || b[1] != 0xD8 {
 		return 1
 	}
@@ -69,11 +69,11 @@ func tiffOrientation(t []byte) int {
 	return 1
 }
 
-// turned は、向き o が幅と高さを入れ替えるか（5〜8）
-func turned(o int) bool { return o >= 5 && o <= 8 }
+// SwapsDimensions は、向き o が幅と高さを入れ替えるか（5〜8）
+func SwapsDimensions(o int) bool { return o >= 5 && o <= 8 }
 
-// oriented は、画素の並び img に向き o を当てた画像（o が 1 なら img のまま）
-func oriented(img image.Image, o int) image.Image {
+// Oriented は、画素の並び img に向き o を当てた画像（o が 1 なら img のまま）
+func Oriented(img image.Image, o int) image.Image {
 	if o <= 1 || o > 8 {
 		return img
 	}
@@ -82,7 +82,7 @@ func oriented(img image.Image, o int) image.Image {
 	src := image.NewRGBA(image.Rect(0, 0, w, h))
 	draw.Draw(src, src.Bounds(), img, r.Min, draw.Src)
 	dw, dh := w, h
-	if turned(o) {
+	if SwapsDimensions(o) {
 		dw, dh = h, w
 	}
 	dst := image.NewRGBA(image.Rect(0, 0, dw, dh))

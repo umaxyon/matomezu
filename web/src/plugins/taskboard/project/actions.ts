@@ -110,7 +110,6 @@ const LANE_INPUT = zod.union([
     name: nameWithin(LANE_NAME_MAX),
     prompt: zod.string(),
     cardSize: zod.enum([INHERIT_CARD_SIZE, ...CARD_SIZES]),
-    working: zod.literal(true).optional(),
   }),
   zod.strictObject({ kind: zod.literal("unsorted"), shown: zod.boolean() }),
 ])

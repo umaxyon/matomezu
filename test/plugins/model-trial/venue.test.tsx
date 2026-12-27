@@ -3,10 +3,12 @@ import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { TRIAL_ITEMS } from "../../../web/src/plugins/model-trial/items"
 import { ALLOW, ARRIVED, type ArrivedTrial } from "../../../web/src/plugins/model-trial/request"
-import { RESULT, type TrialResult } from "../../../web/src/plugins/model-trial/results"
+import { RESULT, type TrialResult, WORKFLOW_RESULT } from "../../../web/src/plugins/model-trial/results"
+import { RUNNING } from "../../../web/src/plugins/model-trial/running"
 import { TRIAL, type Trial, type TrialRun } from "../../../web/src/plugins/model-trial/trial"
 import { type Candidate, candidatesOf, NOBODY, resultRowsOf } from "../../../web/src/plugins/model-trial/venue"
 import { TRIAL_VENUE_DIALOG } from "../../../web/src/plugins/model-trial/venue-dialog"
+import { WINDOW_PLACE } from "../../../web/src/store/plugin-state"
 import { renderScreen } from "../../screen"
 
 afterEach(cleanup)
@@ -247,4 +249,125 @@ test("試験会場にはペアリングしたホストの名前を出さず、�
   fireEvent.click(screen.getByRole("button", { name: "キャンセル" }))
   fireEvent.click(within(screen.getByRole("dialog", { name: "試験の許し" })).getByRole("button", { name: "閉じる" }))
   expect(venue().getByText("許しているホスト: 1")).toBeTruthy()
+})
+
+const WORKFLOW_STEPS = { nudges: [], sheets: [] }
+const FINISHED = {
+  asked: { at: AT, question: "何時からですか" },
+  finished: { at: AT, requested: true, report: "できた", notice: "Notice: Room 2, 19:30" },
+}
+// ワークフローの試験を受けている AI と、開いた試験会場
+function onWorkflowTrial(more: Partial<Trial> = {}) {
+  const x = joined()
+  const project = x.perform("@matomezu/taskboard:project-add", { name: "読書会" }).result?.project ?? ""
+  const workflow = {
+    project,
+    text: "t",
+    scenes: ["receive", "ask", "answer"] as const,
+    conditions: [{ kind: "within" as const, count: 200 }],
+  }
+  const trial = {
+    id: "trial",
+    participant: x.participant,
+    workroom: x.workroom,
+    project: "copied",
+    ticket: "ticket",
+    program: "Claude",
+    model: "haiku",
+    startedAt: AT,
+    earlierSheets: [],
+    progress: {},
+    workflow: { ...workflow, scenes: [...workflow.scenes], steps: WORKFLOW_STEPS },
+    ...more,
+  }
+  x.put(TRIAL.id, [trial as { id: string }])
+  x.open()
+  return { ...x, project, trial }
+}
+const WHO = { program: "Claude", model: "haiku" }
+// 全部の場面ができた回
+const endedRun = ({ workflow }: ReturnType<typeof onWorkflowTrial>["trial"]) => ({
+  startedAt: AT,
+  endedAt: AT,
+  scenes: workflow.scenes,
+  conditions: workflow.conditions,
+  steps: { ...WORKFLOW_STEPS, ...FINISHED },
+  received: "before" as const,
+})
+const signsIn = (list: string) =>
+  within(venue().getByRole("list", { name: list }))
+    .getAllByRole("img")
+    .map(sign => sign.getAttribute("aria-label"))
+
+test("ワークフローの試験中は、場面と条件の進みと、どのプロジェクトの文かを出す。終わると、点の枠からその場で結果を開く", () => {
+  const x = onWorkflowTrial()
+  expect(signsIn("試験の進み")).toEqual(["進み中", "まだ", "まだ", "試していない"])
+  expect(signsIn("合格の条件")).toEqual(["まだ"])
+  expect(venue().getByText("プロジェクト「読書会」のワークフロー")).toBeTruthy()
+  expect(venue().getByText("報告が 200 字以内")).toBeTruthy()
+  expect(venue().queryByText("これまでの結果")).toBeNull()
+
+  const { project, text } = x.trial.workflow
+  act(() => {
+    x.put(WORKFLOW_RESULT.id, [{ id: "r", project, text, ...WHO, runs: [endedRun(x.trial)] } as { id: string }])
+    x.put(TRIAL.id, [])
+  })
+  expect(venue().getByText("ワークフローの試験が終わりました: 100 点")).toBeTruthy()
+  expect(venue().getByText("これまでの結果")).toBeTruthy()
+  expect(venue().queryByText("Notice: Room 2, 19:30")).toBeNull()
+  fireEvent.click(venue().getByRole("button", { name: "結果を見る" }))
+  expect(venue().getByText("Notice: Room 2, 19:30")).toBeTruthy()
+  fireEvent.click(venue().getByRole("button", { name: "結果を閉じる" }))
+  expect(venue().queryByText("Notice: Room 2, 19:30")).toBeNull()
+})
+
+test("催促したワークフローの試験は、進み中の場面にだけ催促を出す。質問のあとは、前の催促を出さない", () => {
+  const x = onWorkflowTrial()
+  const nudged = (steps: object) => {
+    const workflow = { ...x.trial.workflow, steps: { ...WORKFLOW_STEPS, ...steps } }
+    x.put(TRIAL.id, [{ ...x.trial, workflow } as { id: string }])
+  }
+  const nudges = [{ at: "2026-12-20T01:01:00.000Z" }]
+  nudged({ nudges })
+  expect(venue().getByText("催促しました。答えを待っています").closest("li")?.textContent).toContain("受領")
+  nudged({ nudges, asked: { at: "2026-12-20T01:02:00.000Z", question: "何時から" } })
+  expect(venue().queryByText("催促しました。答えを待っています")).toBeNull()
+})
+
+test("届いたワークフローの試験は、プロジェクトの名前を出さず、終わると、結果を頼んだホストに返すことだけを出す", () => {
+  const x = onWorkflowTrial({ origin: { kind: "arrived", id: "a" } })
+  expect(venue().getByText("ワークフローの試験")).toBeTruthy()
+  expect(venue().queryByText("プロジェクト「読書会」のワークフロー")).toBeNull()
+  const at = { since: AT, sentAt: AT, failed: false }
+  const returned = { kind: "workflow" as const, ...WHO, run: endedRun(x.trial) }
+  const arrived: ArrivedTrial = {
+    id: "a",
+    pairedHost: "h1",
+    hostId: "a".repeat(64),
+    request: "r",
+    envelope: "e",
+    asker: "sub6",
+    target: "すずめ",
+    arrivedAt: AT,
+    state: { kind: "returning", returned, ...at },
+  }
+  act(() => {
+    x.put(ARRIVED.id, [arrived])
+    x.put(TRIAL.id, [])
+  })
+  expect(venue().getByText("結果は、頼んだホストに返します")).toBeTruthy()
+  expect(venue().queryByRole("button", { name: "結果を見る" })).toBeNull()
+})
+
+test("点が付かずに終わったワークフローの試験の訳を、プロジェクトの名前を添えて試験会場にも出す", () => {
+  const x = onWorkflowTrial()
+  const unscored = { trial: "trial", name: "すずめ", project: x.project, interrupted: "participant-left" as const }
+  act(() => {
+    x.store.setPluginState(RUNNING.id, WINDOW_PLACE, { trials: [], unscored: [unscored] })
+    x.put(TRIAL.id, [])
+  })
+  expect(venue().getByRole("alert").textContent).toContain(
+    "すずめ: 点が付かずに終わりました（プロジェクト「読書会」のワークフロー）",
+  )
+  expect(venue().queryByText(/ワークフローの試験が終わりました/)).toBeNull()
 })

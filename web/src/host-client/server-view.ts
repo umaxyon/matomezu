@@ -51,8 +51,8 @@ function bookScreenView(state: MatomezuState, book: BookScreen) {
     ...openedOf(state, stage),
     selection: stage.selection,
     stage: stage.id,
-    stages: ws.stages.map(s => ({ id: s.id, ...openedOf(state, s) })),
-    canSplit: ws.stages.length < MAX_STAGES,
+    stages: (state.narrowForStages ? [stage] : ws.stages).map(s => ({ id: s.id, ...openedOf(state, s) })),
+    canSplit: !state.narrowForStages && ws.stages.length < MAX_STAGES,
   }
 }
 

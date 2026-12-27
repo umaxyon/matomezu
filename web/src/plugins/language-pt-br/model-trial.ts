@@ -48,6 +48,17 @@ export const PT_BR_MODEL_TRIAL = {
   "@matomezu/model-trial:In a workroom now": "Em uma sala agora",
   "@matomezu/model-trial:{count} times": "{count} vezes",
   "@matomezu/model-trial:{got} / {points} points": "{got} / {points} pontos",
+  "@matomezu/model-trial:Workflow of the project {name}": "Fluxo de trabalho do projeto “{name}”",
+  "@matomezu/model-trial:Conditions to pass": "Condições para passar",
+  "@matomezu/model-trial:The workflow trial ended": "O teste do fluxo de trabalho terminou",
+  "@matomezu/model-trial:The workflow trial ended: {score} points":
+    "O teste do fluxo de trabalho terminou: {score} pontos",
+  "@matomezu/model-trial:The result goes back to the host that asked for it": "O resultado volta ao host que o pediu",
+  "@matomezu/model-trial:See the result": "Ver o resultado",
+  "@matomezu/model-trial:Close the result": "Fechar o resultado",
+  "@matomezu/model-trial:{name}: ended without a score ({workflow})": "{name}: terminou sem pontuação ({workflow})",
+  "@matomezu/model-trial:The text of a project is copied to a project for the trial, and the AI is given one small task there. It is asked not to touch files.":
+    "O texto de um projeto é copiado para um projeto de teste, onde a IA recebe uma pequena tarefa. Pede-se que ela não mexa em arquivos.",
   "@matomezu/model-trial:Progress of the trial": "Andamento do teste",
   "@matomezu/model-trial:In progress": "Em andamento",
   "@matomezu/model-trial:Not yet": "Ainda não",

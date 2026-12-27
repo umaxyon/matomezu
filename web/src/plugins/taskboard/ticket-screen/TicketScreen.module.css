@@ -452,26 +452,3 @@
 .ticket[data-locked="true"] .steps {
   opacity: 0.5;
 }
-
-/* 中身を外さずに切り替え、編集中の入力とスクロール位置を保つ */
-.screen[data-single] .ticket {
-  flex: 1;
-  transition: none;
-}
-.ticket[hidden],
-.right[hidden] {
-  display: none;
-}
-.screen[data-single] .band {
-  flex-wrap: wrap;
-}
-.screen[data-single] .questionMeta {
-  flex-shrink: 1;
-}
-/* 長い題でも戻るボタンの隣で切り、右上のしおりの下に字を置かない */
-.screen[data-single] .question .band {
-  padding-right: 40px;
-}
-.screen[data-single] .question .bandTitle {
-  flex: 1 1 140px;
-}

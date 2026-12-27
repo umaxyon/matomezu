@@ -55,7 +55,7 @@ func OpenSQLiteWith(path string, o OpenOptions) (Storage, error) {
 	return s, nil
 }
 
-// openSQLiteAt は path の SQLite を開き（無ければ作り）、表の形を形 form まで移し替える（backups は migrate と同じ）
+// openSQLiteAt は path の SQLite を開き（無ければ作り）、表の形を形 form まで移し替える（backups は migrateTo と同じ）
 func openSQLiteAt(path string, form int, backups string) (*sqlStorage, error) {
 	if path != ":memory:" {
 		makeDataPrivate(path)

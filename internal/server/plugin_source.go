@@ -6,7 +6,6 @@ package server
 // npm のパッケージのスクリプトは走らせず、package.json は name と version を読むだけ
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -68,8 +67,8 @@ func (h *Hub) fetchPath(p string) (*fetched, error) {
 		origin.Path = filepath.Dir(at)
 		return h.takeFolder(origin.Path, origin)
 	case isPacked(at):
-		if st.Size() > maxStagedZip {
-			return nil, fmt.Errorf("%s is larger than %d bytes", at, maxStagedZip)
+		if st.Size() > plugin.MaxArchiveBytes {
+			return nil, fmt.Errorf("%s is larger than %d bytes", at, plugin.MaxArchiveBytes)
 		}
 		body, err := os.ReadFile(at)
 		if err != nil {
@@ -112,21 +111,13 @@ func (h *Hub) takeFolder(from string, origin plugin.Origin) (*fetched, error) {
 	return &fetched{dir: dir, temp: temp, from: from, origin: origin}, nil
 }
 
-// unpack は、zip か tgz の body を作業用のフォルダに広げる（中身の頭で見分ける）
+// unpack は、zip か tgz の body を作業用のフォルダに広げる
 func (h *Hub) unpack(body []byte, origin plugin.Origin) (*fetched, error) {
 	temp, err := h.stageTemp()
 	if err != nil {
 		return nil, err
 	}
-	var dir string
-	switch {
-	case bytes.HasPrefix(body, []byte("PK\x03\x04")):
-		dir, err = unzipProject(body, temp)
-	case bytes.HasPrefix(body, []byte{0x1f, 0x8b}):
-		dir, err = untgzProject(body, temp)
-	default:
-		err = errors.New("it is not a zip or a tgz")
-	}
+	dir, err := plugin.UnpackProject(body, temp)
 	if err != nil {
 		_ = os.RemoveAll(temp)
 		return nil, err
@@ -142,7 +133,7 @@ func (h *Hub) fetchNpm(spec string) (*fetched, error) {
 	if h.npmConfig != nil {
 		config = h.npmConfig
 	}
-	p, err := config().Fetch(ctx, http.DefaultClient, spec, maxStagedZip)
+	p, err := config().Fetch(ctx, http.DefaultClient, spec, plugin.MaxArchiveBytes)
 	if errors.Is(err, npmreg.ErrNotFound) {
 		return nil, fmt.Errorf("%w: %v", errSourceNotFound, err)
 	}
@@ -249,12 +240,12 @@ func (h *Hub) fetchURL(raw string) (*fetched, error) {
 	if res.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("%s answered %s", u.Host, res.Status)
 	}
-	body, err := io.ReadAll(io.LimitReader(res.Body, maxStagedZip+1))
+	body, err := io.ReadAll(io.LimitReader(res.Body, plugin.MaxArchiveBytes+1))
 	if err != nil {
 		return nil, err
 	}
-	if len(body) > maxStagedZip {
-		return nil, fmt.Errorf("it is larger than %d bytes", maxStagedZip)
+	if len(body) > plugin.MaxArchiveBytes {
+		return nil, fmt.Errorf("it is larger than %d bytes", plugin.MaxArchiveBytes)
 	}
 	return h.unpack(body, plugin.Origin{Kind: plugin.OriginURL, URL: shown})
 }

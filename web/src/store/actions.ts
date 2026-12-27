@@ -177,6 +177,7 @@ interface FrameActions {
   showStage(id: string): void // ステージ id をカレントにし、それを並べているスクリーンをカレントスクリーンにする（そのステージを見せる）
   // ステージ stage をカレントにして右に何も開いていないステージを足し、足したステージの id を返す（足せなければ NO_STAGE）。ほかは split と同じ
   splitStage(stage: string): string
+  setNarrowForStages(narrow: boolean): void
   // ステージ stage のビューが、貼り付けのコマンド command で貼ったファイル（クリップボードの passFiles）を受ける。受けるのをやめる関数を返す
   receivePastedFiles(stage: string, command: string, receive: (files: readonly File[]) => void): () => void
   // ステージ stage のビューが、貼り付けのコマンド command が確かめて渡した写し（クリップボードの passClip）を受ける。受けるのをやめる関数を返す

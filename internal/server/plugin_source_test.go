@@ -1,6 +1,9 @@
 package server
 
 import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
 	"crypto/sha512"
 	"encoding/base64"
 	"encoding/json"
@@ -11,40 +14,68 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/umaxyon/matomezu/internal/npmreg"
 	"github.com/umaxyon/matomezu/internal/plugin"
 )
 
-// packedDir は、フォルダ dir の中身を prefix の下に並べた物（packageJSON が空でなければ prefix の下の package.json も）
-func packedDir(t *testing.T, dir, prefix, packageJSON string) []packed {
+// pathSource は、このマシンの場所 dir のインストール元
+func pathSource(dir string) plugin.Source {
+	return plugin.Source{Kind: plugin.OriginPath, Path: dir}
+}
+
+// tgzOf は、npm のレジストリが返す通常のファイルだけの包みを作る
+func tgzOf(t *testing.T, files map[string]string) []byte {
 	t.Helper()
-	var es []packed
+	entries := fstest.MapFS{}
+	for name, text := range files {
+		entries[name] = &fstest.MapFile{Data: []byte(text), Mode: 0o644}
+	}
+	var buf bytes.Buffer
+	z := gzip.NewWriter(&buf)
+	w := tar.NewWriter(z)
+	if err := w.AddFS(entries); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := z.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+// packedDir は、フォルダ dir の中身を prefix の下に並べた物（packageJSON が空でなければ prefix の下の package.json も）
+func packedDir(t *testing.T, dir, prefix, packageJSON string) map[string]string {
+	t.Helper()
+	files := map[string]string{}
 	err := filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
 		rel, _ := filepath.Rel(dir, p)
 		b, err := os.ReadFile(p)
-		es = append(es, packed{name: prefix + filepath.ToSlash(rel), text: string(b)})
+		files[prefix+filepath.ToSlash(rel)] = string(b)
 		return err
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if packageJSON != "" {
-		es = append(es, packed{name: prefix + "package.json", text: packageJSON})
+		files[prefix+"package.json"] = packageJSON
 	}
-	return es
+	return files
 }
 
 // npm のパッケージから読むと、レジストリと名前をインストール元にする。名前と版が matomezu.json と違えば断る。無い名前は not-found
 func TestStagesAnNpmPackage(t *testing.T) {
 	t.Parallel()
 	tarballs := map[string][]byte{
-		"ex2":   tgzEntries(t, packedDir(t, ex2Dir, "package/", `{"name":"ex2","version":"1.0.0"}`)),
-		"other": tgzEntries(t, packedDir(t, ex2Dir, "package/", `{"name":"other","version":"1.0.0"}`)),
-		"older": tgzEntries(t, packedDir(t, ex2Dir, "package/", `{"name":"older","version":"0.9.0"}`)),
+		"ex2":   tgzOf(t, packedDir(t, ex2Dir, "package/", `{"name":"ex2","version":"1.0.0"}`)),
+		"other": tgzOf(t, packedDir(t, ex2Dir, "package/", `{"name":"other","version":"1.0.0"}`)),
+		"older": tgzOf(t, packedDir(t, ex2Dir, "package/", `{"name":"older","version":"0.9.0"}`)),
 	}
 	versions := map[string]string{"ex2": "1.0.0", "other": "1.0.0", "older": "0.9.0"}
 	var srv *httptest.Server
@@ -111,7 +142,7 @@ func TestStagesAnNpmPackage(t *testing.T) {
 // URL から読むと、その URL をインストール元にし、入れ直しても同じ所とは見ない。localhost のほかへの http と、利用者名の入った URL は断る
 func TestStagesAURL(t *testing.T) {
 	t.Parallel()
-	zip := zipEntries(t, packedDir(t, ex2Dir, "ex2/", ""))
+	zip := zipOf(t, packedDir(t, ex2Dir, "ex2/", ""))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/ex2.zip" {
 			w.Write(zip)

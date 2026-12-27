@@ -3,12 +3,13 @@ import { Fragment } from "react"
 import { useMessages, useSettings } from "../../plugin-api/ui"
 import { dateTimeText, numberText } from "../base"
 import { EmojiText } from "../base/ui"
+import { ConditionText } from "./ConditionText"
 import { kit } from "./kit"
 import { MarkSign, SceneMarkSign } from "./MarkSign"
 import venueStyles from "./TrialVenue.module.css"
 import type { WorkflowRun } from "./trial"
 import styles from "./WorkflowTrial.module.css"
-import { CONDITION_WORDS, SCENE_WORDS } from "./words"
+import { SCENE_WORDS } from "./words"
 import { type Condition, conditionResultOf, sceneMarkOf, TRIED_SCENES, workflowScoreOf } from "./workflow-part"
 import type { WorkflowRow } from "./workflow-rows"
 
@@ -90,7 +91,7 @@ export function WorkflowResults({
 }
 
 // 1 回の中身: 場面ごとの印、条件ごとの結果、AI が書いた文（そのまま）
-function RunDetail({ run }: { run: WorkflowRun }) {
+export function RunDetail({ run }: { run: WorkflowRun }) {
   const t = useMessages(kit)
   const { lang } = useSettings()
   const { asked, finished, nudges } = run.steps
@@ -137,11 +138,7 @@ function ConditionRow({ run, condition }: { run: WorkflowRun; condition: Conditi
   return (
     <li>
       <MarkSign mark={met ? "passed" : "failed"} />
-      <span>
-        {t(CONDITION_WORDS[condition.kind], {
-          value: condition.kind === "within" ? numberText(condition.count, lang) : `“${condition.words}”`,
-        })}
-      </span>
+      <ConditionText condition={condition} />
       <span className={venueStyles.points}>
         {count === 0
           ? t("There was no report")
