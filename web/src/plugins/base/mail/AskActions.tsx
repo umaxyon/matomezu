@@ -2,7 +2,7 @@
 // ［断る］［この 1 回を許す］。許すと、確かめ・乗せたアクション・「許した」を待たずに続けて行う（同じアクションバルクなので、全部書くか全部断る。確かめが先なので、
 // 送ったあとに変わっていれば何も行わない）。行えなければ失敗と残し、トーストで知らせる。直している最中と断られたときだけは残さず、あとで押し直せる
 import { useState } from "react"
-import { hunksOf } from "../../../core/patch"
+import { hunksOf } from "../../../core/line-match"
 import { useMessages, useT } from "../../../ui/i18n"
 import { useUnfinishedText } from "../../../ui/unfinished-hooks"
 import { useActions, useAllowedOn, useCoreCatalog, useSettings } from "../../../ui/view-hooks"
