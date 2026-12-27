@@ -261,12 +261,16 @@ export const VI_TASKBOARD = {
   "@matomezu/taskboard:One letter": "Một chữ cái",
   "@matomezu/taskboard:Add a tag": "Thêm nhãn",
   "@matomezu/taskboard:Tag prompt": "Prompt của nhãn",
+  "@matomezu/taskboard:What the tag prompt does":
+    "Ghi nhãn này dành cho những ticket nào và cách xử lý chúng, AI sẽ xét đến khi tạo ticket hoặc làm ticket.",
   "@matomezu/taskboard:Tag name": "Tên nhãn",
   "@matomezu/taskboard:Color {n}": "Màu {n}",
   "@matomezu/taskboard:Color of {name}": "Màu của {name}",
   "@matomezu/taskboard:Use {name}": "Dùng {name}",
   "@matomezu/taskboard:Add a lane": "Thêm cột",
   "@matomezu/taskboard:Lane prompt": "Prompt của cột",
+  "@matomezu/taskboard:What the lane prompt does":
+    "Ghi những ticket nào đặt ở cột này và cách xử lý chúng, AI sẽ xét đến khi tạo ticket hoặc làm ticket.",
   "@matomezu/taskboard:Lane name": "Tên cột",
   "@matomezu/taskboard:Show unsorted": "Hiện mục chưa phân loại",
   "@matomezu/taskboard:Show ticket counts": "Hiện số ticket",

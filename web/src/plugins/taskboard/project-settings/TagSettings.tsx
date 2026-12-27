@@ -37,6 +37,7 @@ export function TagSettings({
       addLabel={t("Add a tag")}
       onAdd={() => setSelected(add())}
       promptTitle={t("Tag prompt")}
+      promptHelp={t("What the tag prompt does")}
       prompt={chosen?.prompt}
       onPromptChange={prompt => chosen && change(chosen.key, { prompt })}
     >
