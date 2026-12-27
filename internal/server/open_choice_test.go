@@ -90,10 +90,12 @@ func TestAPaneOpenedWithTheButtonOutlivesAStoppedTurn(t *testing.T) {
 	for _, c := range []struct {
 		name          string
 		before, among bool
+		ends          bool // 押してから開き終えるまでに、ターンがふつうに終わる
 		holds         bool
 	}{
 		{name: "only the button", holds: true},
 		{name: "the AI before the button", before: true},
+		{name: "the AI before the button, in a turn that ends meanwhile", before: true, ends: true, holds: true},
 		{name: "the AI while the button works", among: true},
 	} {
 		p := newPaneTab(t, Options{}, "a")
@@ -104,6 +106,9 @@ func TestAPaneOpenedWithTheButtonOutlivesAStoppedTurn(t *testing.T) {
 		press(p, `{"sessionId":"a","press":true}`)
 		if !p.panes.Pressed("a") {
 			t.Fatal(c.name, ": not pressed")
+		}
+		if c.ends {
+			p.tell(aiwire.PaneCall{Step: aiwire.PaneTurnEnd})
 		}
 		tool(p, "list")
 		tool(p, "front")
@@ -119,4 +124,15 @@ func TestAPaneOpenedWithTheButtonOutlivesAStoppedTurn(t *testing.T) {
 			t.Errorf("%s: holds = %v", c.name, !c.holds)
 		}
 	}
+}
+
+// 利用者が部品のボタンで開いている途中でも、ツールを使い終えたら、そのツールの許可の問いの印は下りる
+func TestThePermissionMarkComesDownWhileTheButtonWorks(t *testing.T) {
+	t.Parallel()
+	url, _, _, ask, waiting := permissionWorld(t)
+	ask("A")
+	waiting(1)
+	call(t, "POST", url+"/"+aiwire.OpenChoicePath, `{"sessionId":"S1","press":true}`, nil)
+	call(t, "POST", url+"/api/ai/context-use", `{"sessionId":"S1","event":"tool-used","tool":"A"}`, nil)
+	waiting(0)
 }

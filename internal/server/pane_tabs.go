@@ -240,6 +240,7 @@ func (p *PaneTabs) Busy(session string) bool {
 
 // Stop は、会話 session のターンが終わったか、利用者が止めた（interrupted）知らせ。終わりの知らせが来ていないツールがあるか、
 // ツールを使ったターンを利用者が止めたなら、残りの操作があとから届いても通らないように、その会話の鍵を無効にする
+// （部品のボタンが動かしているツールも、AI の物と見分けずに無効にする。利用者はもう一度押せばよい）
 func (p *PaneTabs) Stop(session string, interrupted bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -249,6 +250,9 @@ func (p *PaneTabs) Stop(session string, interrupted bool) {
 	}
 	cut := len(s.running) > 0 || interrupted && s.used
 	s.used = false
+	if s.button != nil {
+		s.button.used = false
+	}
 	if !cut {
 		return
 	}
