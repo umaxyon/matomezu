@@ -157,7 +157,7 @@ if (npmrc) {
     const differ = sdkDifferences(published, sdk)
     if (differ.length > 0) {
       console.error(
-        `${PLUGIN_SDK_NAME} ${sdkVersion} is already published with other types: raise the plugin API version (internal/plugin/api-version.txt). Differ:\n  ${differ.join("\n  ")}`,
+        `${PLUGIN_SDK_NAME} ${sdkVersion} is already published with other types or ids: raise the plugin API version (internal/plugin/api-version.txt). Differ:\n  ${differ.join("\n  ")}`,
       )
       process.exit(1)
     }

@@ -1,6 +1,6 @@
 # 追加プラグインの API リファレンス
 
-[English](api.md) · [開発入門](README.ja.md) · [全入口の公開名一覧](index.md)
+[English](api.md) · [開発入門](README.ja.md) · [全入口の公開名一覧](index.md) · [名指してよい id の一覧](ids.md)
 
 手元の SDK に対応する説明は `node_modules/matomezu/docs/` にあります。引数の正確な型はエディタの「定義へ移動」で確認できます。以下は入門の雛形と SDK の見本から、目的ごとに抜き出した例です。
 

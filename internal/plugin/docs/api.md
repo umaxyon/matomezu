@@ -1,6 +1,6 @@
 # Plugin API reference
 
-[日本語](api.ja.md) · [Getting started](README.md) · [Full SDK index](index.md)
+[日本語](api.ja.md) · [Getting started](README.md) · [Full SDK index](index.md) · [Ids you may name](ids.md)
 
 For the documentation matching your installed SDK, open `node_modules/matomezu/docs/`. Use Go to Definition in your editor for exact parameter types. The examples below use the starter project and the SDK examples.
 
