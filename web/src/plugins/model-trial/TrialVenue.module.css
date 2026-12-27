@@ -198,6 +198,9 @@
   max-height: 40vh;
   overflow: auto;
 }
+.progress > .verdict {
+  margin-top: 14px;
+}
 .items small {
   color: var(--skin-text-muted);
   font-size: 12px;
