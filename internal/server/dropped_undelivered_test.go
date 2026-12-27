@@ -106,7 +106,7 @@ func TestATakenPayloadDoesNotRunItsUndelivered(t *testing.T) {
 		hub.mu.Unlock()
 		t.Fatalf("the queue = %+v", q)
 	}
-	q[len(q)-1].replied = time.Now() // 呼び出しの返事に載せた
+	q[len(q)-1].replied = time.Now() // 呼び出しの結果に載せた
 	hub.mu.Unlock()
 	userDoes(t, hub, "@matomezu/base:participant-remove", b)
 	time.Sleep(200 * time.Millisecond)

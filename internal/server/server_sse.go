@@ -73,14 +73,14 @@ func (o Options) stream(w http.ResponseWriter, r *http.Request, ch <-chan event,
 	}
 }
 
-// sse は、SSE で書き出す返事（openSSE で開く）
+// sse は、SSE で書き出すHTTP レスポンス（openSSE で開く）
 type sse struct {
 	w       http.ResponseWriter
 	flusher http.Flusher
 	wait    time.Duration // 知らせ 1 つを書き出す上限（0 なら待ち続ける）
 }
 
-// openSSE は、返事を SSE にして、つながったことを最初の知らせを待たずに返す。書き出せない返事なら断って ok が false
+// openSSE は、HTTP レスポンスを SSE にして、つながったことを最初の知らせを待たずに返す。書き出せないHTTP レスポンスなら断って ok が false
 func openSSE(w http.ResponseWriter) (out sse, ok bool) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {

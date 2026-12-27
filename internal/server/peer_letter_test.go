@@ -131,7 +131,7 @@ func TestTheSameLetterEnvelopeIsReceivedOnce(t *testing.T) {
 	}
 }
 
-// 留守受けレシーバーでなければ、窓が無い間は no-window で断る。印のレシーバーが返事の封筒を受けることも無い
+// 留守受けレシーバーでなければ、窓が無い間は no-window で断る。印のレシーバーがリプライの封筒を受けることも無い
 func TestOnlyUnattendedReceiversSkipTheWindowCheck(t *testing.T) {
 	t.Parallel()
 	_, _, a, b := pairedWorlds(t)

@@ -19,7 +19,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/peer"
 )
 
-// pairedWorlds は、入口を開いてペアリングした 2 つのホスト（a・b。AI の入口つき）を組み、両方がつながるまで待つ
+// pairedWorlds は、入口を開いてペアリングした 2 つのホスト（a・b。エンドポイント(MCP)つき）を組み、両方がつながるまで待つ
 func pairedWorlds(t *testing.T) (as, bs *httptest.Server, a, b *Hub) {
 	t.Helper()
 	return pairedWorldsOn(t, "", "")
@@ -145,7 +145,7 @@ func TestQueuedLinesFollowTheRequestsAndThePairing(t *testing.T) {
 		t.Fatalf("wakes = %q", got)
 	}
 	set("as-user")
-	// ペアリングを解いたら、そのホストから届いてまだ渡していない行は捨てる（返事の送り先をもう引けない）
+	// ペアリングを解いたら、そのホストから届いてまだ渡していない行は捨てる（リプライの送り先をもう引けない）
 	if sent := sendTo(t, as.URL, s1, lb, "s2", "もう 1 つ"); !sent.OK {
 		t.Fatalf("sent = %+v", sent)
 	}
@@ -225,7 +225,7 @@ func TestTheMessageEntranceChecksTheEnvelope(t *testing.T) {
 	noSender.ID, noSender.Sender = "e5", ""
 	byMatomezu.ID, byMatomezu.Sender = "e6", "matomezu"
 	userInRoom.ID, userInRoom.Sender = "e7", "user"
-	// レシーバー宛ては、ワークルームも本文も持たない。返事の封筒はレシーバーを持たない
+	// レシーバー宛ては、ワークルームも本文も持たない。リプライの封筒はレシーバーを持たない
 	toReceiverInRoom := good
 	toReceiverInRoom.ID, toReceiverInRoom.Text, toReceiverInRoom.Receiver, toReceiverInRoom.Plugin = "e8", "", &engine.ReceiverDestination{Receiver: "ex16:tally-receive"}, "ex16"
 	replyWithReceiver := toReceiverInRoom

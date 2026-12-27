@@ -285,7 +285,7 @@ func (h *Hub) receiveEnvelope(env Envelope) MessageSent {
 		return MessageSent{Reason: reasonUnknownRecipient, Detail: "this host does not connect to other hosts now"}
 	}
 	// 窓が無い間は、キャンセルの知らせ（承認待ちのまま終わった知らせと、届かなかった結果の先を書いた 1 通を捨てた知らせも）と、留守受けレシーバー宛てのほかは断る（送ったホストは持って、窓が開いたら送り直す）。
-	// 返事は返事を待つ覚えを消す前に断るので、窓が開いたあとに返し直せる
+	// リプライを断っても待っている封筒の記録は残すので、窓が開いたあとに返し直せる
 	if env.Cancel == "" && !h.unattendedReceiver(env) && h.noWindow(time.Now()) {
 		h.mu.Lock()
 		first := !h.refusedNoWindow
@@ -366,10 +366,10 @@ func (h *Hub) receiveHeld(records []participantRecord, rooms []workroomRecord, d
 }
 
 // followPeerLines は、キューに残っている、ほかのホストから届いた行を、ペアリングしたホストの今の様子に合わせる: ペアリングを解いたホスト（known に無い）から届いた物は
-// 捨て（返事の送り先をもう引けない。そのホストから届いた承認待ちも消す）、もう as-user でないホスト（asUser に無い）から届いた、まだ渡していない物は、印を外して承認待ちへ移す（putWakesLocked。利用者が承認した 1 通は残す）。
+// 捨て（リプライの送り先をもう引けない。そのホストから届いた承認待ちも消す）、もう as-user でないホスト（asUser に無い）から届いた、まだ渡していない物は、印を外して承認待ちへ移す（putWakesLocked。利用者が承認した 1 通は残す）。
 // 起こす知らせの通り道に貸している行は、渡せずに戻ったら移す（h.mu を持って呼ぶ）
 func (h *Hub) followPeerLines(known, asUser map[string]bool) {
-	// ペアリングを解いたホストとの間の、返事と承認を待つ 1 通と受けた封筒も忘れ、そのホストから届いた承認待ちも知らせずに消す（receiver.go・peer_payload.go・pending_message.go）
+	// ペアリングを解いたホストとの間の、リプライと承認を待つ 1 通と受けた封筒も忘れ、そのホストから届いた承認待ちも知らせずに消す（receiver.go・peer_payload.go・pending_message.go）
 	h.replies.forgetIf(func(_ string, w replyWait) bool { return w.peer != "" && !known[w.peer] })
 	h.undeliveredWaits.forgetIf(func(k string, _ pendingReceive) bool { return !known[undeliveredWaitHost(k)] })
 	h.sentAway.forgetIf(func(k string, _ sentAway) bool { return !known[sentAwayHost(k)] })

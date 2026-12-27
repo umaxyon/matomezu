@@ -165,7 +165,7 @@ export function timeline({ from, to, requests, context, facts }: TimelineRows): 
     const key = `${f.data.via}\t${f.data.text}`
     sent.set(key, [...(sent.get(key) ?? []), { origin, to: f.data.to, sender: r.session, used: false }])
   }
-  // 受信は、送った側の名前（from-name・ワークルーム名）と文で送信と結ぶ。宛先が受け手のセッションの名前と合う物があれば、そちらに
+  // 受信は、送った側の名前（from-name・ワークルーム名）と文で送信と結ぶ。送り先が受け手のセッションの名前と合う物があれば、そちらに
   // 絞る（同じ文を何人かに送ったとき）。絞っても 2 つ以上残るときだけ、受信より前の送信のうち早い物から、時刻の順に結ぶ。
   // 名前の合う送信が無いとき（from-name が表示の名前と違うセッション）は、同じ文の送信が 1 つだけなら結ぶ
   const receipts = of("receipt")

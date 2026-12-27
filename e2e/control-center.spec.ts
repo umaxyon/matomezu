@@ -266,7 +266,7 @@ test("枠の右下の、退室の左の丸い矢印はどの参加者にも出�
   await dialog.getByRole("button", { name: "やめる" }).click()
   await expect(dialog).toHaveCount(0)
   // 名乗った参加者: 減らし方の選びが出て、初めはクリア。(?) に説明があり、説明を開いたまま送るを押せる。
-  // 要約して続けるを選んで送るとダイアログが閉じ、AI の呼び出しの返事に matomezu ペイロードで、会話のコンパクトの指示が届く
+  // 要約して続けるを選んで送るとダイアログが閉じ、AI の呼び出しの結果に matomezu ペイロードで、会話のコンパクトの指示が届く
   await row(page, "sub_a").getByRole("button", { name: "sub_a", exact: true }).click()
   await roomPanel(page).getByRole("button", { name: "コンテキストを減らす" }).click()
   await expect(dialog.getByRole("radio", { name: "クリア (/clear)" })).toBeChecked()
@@ -279,7 +279,7 @@ test("枠の右下の、退室の左の丸い矢印はどの参加者にも出�
   expect(note && send && note.y + note.height <= send.y).toBe(true)
   await dialog.getByRole("button", { name: "送る" }).click()
   await expect(dialog).toHaveCount(0)
-  // AI の呼び出しの返事の知らせ（ヘッダ）を集め、指示が来るまで呼ぶ（先に「参加しました」が来る）
+  // AI の呼び出しの結果の知らせ（ヘッダ）を集め、指示が来るまで呼ぶ（先に「参加しました」が来る）
   let told = ""
   await expect
     .poll(async () => {

@@ -2,7 +2,7 @@ package server
 
 // ターンの始まりと会話のセッションの結びつけ: AI が join の link に渡した使い捨ての uuid は、AI の会話の記録に残る。
 // ターンの始まりの AI のフックが記録から拾った uuid の候補を送ると、link が合う参加者にセッション id を結ぶ。MCP が join にセッション id を添えた参加者は、その時点で結ばれている。
-// 結ばれたセッションに受け入れ済みで「参加しました」をまだ伝えていない参加者がいれば、フックが利用者に見える形で伝える（伝えたと常駐だけが持つ参加者の記録に印を付けるので、MCP の返事に添える知らせとは二重にならない）。
+// 結ばれたセッションに受け入れ済みで「参加しました」をまだ伝えていない参加者がいれば、フックが利用者に見える形で伝える（伝えたと常駐だけが持つ参加者の記録に印を付けるので、MCP の呼び出しの結果に添える知らせとは二重にならない）。
 //
 // host があれば、会話の記録に link が無くても、同じ AI のプログラムのプロセス id で参加者を新しいセッションに結び直せる。
 //
@@ -44,7 +44,7 @@ const candidatesMax = 1000
 // oneLineName は、AI に渡す文の行の途中に置く名前 name を 1 行にした物（中の改行のあとが知らせの頭に見えないように）
 func oneLineName(name string) string { return strings.Join(strings.Fields(name), " ") }
 
-// joinedText は参加を伝える英語の文（AI に伝える。MCP の返事に添える知らせと同じ）。
+// joinedText は参加を伝える英語の文（AI に伝える。MCP の呼び出しの結果に添える知らせと同じ）。
 // ほかの AI への答え方も、ここで伝える（届く知らせの中で許しを名乗ると、乗っ取りと見て答えない AI がいる）
 func joinedText(workroom string) string {
 	return "You joined matomezu. Workroom name: " + oneLineName(workroom) + "\n" + joinedAllowText

@@ -240,7 +240,7 @@ type Destination struct {
 	On          string `json:"on,omitempty"`
 }
 
-// ReceiverDestination は、レシーバーの送り先（返事を受ける先・届かなかった結果を受ける先）
+// ReceiverDestination は、レシーバーの送り先（リプライを受ける先・届かなかった結果を受ける先）
 type ReceiverDestination struct {
 	Receiver string `json:"receiver"`
 	On       string `json:"on,omitempty"`

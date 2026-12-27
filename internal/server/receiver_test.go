@@ -67,8 +67,8 @@ func tallies(hub *Hub) []string {
 	return ids
 }
 
-// 窓の利用者が送った 1 通をレシーバーがその場で受け（on を省けば作る）、その run が送った AI 宛ては、利用者の頼みの印と返事の封筒の id を付けて届く。
-// AI は send_message の replyTo で 1 回だけ返せ、返事はその AI をアクターにして返事を受けるレシーバーへ届く（返事の元の封筒の id が ctx.received に載る）
+// 窓の利用者が送った 1 通をレシーバーがその場で受け（on を省けば作る）、その run が送った AI 宛ては、利用者の頼みの印とリプライの封筒の id を付けて届く。
+// AI は send_message の replyTo で 1 回だけ返せ、リプライはその AI をアクターにしてリプライを受けるレシーバーへ届く（リプライの元の封筒の id が ctx.received に載る）
 func TestReceiverChain(t *testing.T) {
 	t.Parallel()
 	hub, b := receiverWorld(t)
@@ -107,7 +107,7 @@ func TestReceiverChain(t *testing.T) {
 	if _, log := tally(t, hub, reply.Tally); len(log) != 1 || !strings.HasPrefix(log[0], "ai:すずめ:") || !strings.HasSuffix(log[0], ":"+envelope) {
 		t.Fatalf("the reply's log = %q", log)
 	}
-	// 1 通への返事は 1 回だけ。ほかの参加者も、無い id にも返せない
+	// 1 通へのリプライは 1 回だけ。ほかの参加者も、無い id にも返せない
 	for _, req := range []MessageRequest{{ReplyTo: envelope, Participant: b}, {ReplyTo: "nothing", Participant: b}} {
 		if again, _ := hub.SendMessage(req, time.Now()); again.OK || again.Reason != "no-reply-wait" {
 			t.Fatalf("reply %+v = %+v", req, again)
@@ -115,7 +115,7 @@ func TestReceiverChain(t *testing.T) {
 	}
 }
 
-// replyToOf は、届いた 1 行 line の返事の封筒の id（無ければ空）
+// replyToOf は、届いた 1 行 line のリプライの封筒の id（無ければ空）
 func replyToOf(line string) string {
 	if m := regexp.MustCompile(`\(replyTo "([^"]+)"\)$`).FindStringSubmatch(strings.TrimSuffix(line, messageWorkflow)); m != nil {
 		return m[1]
@@ -123,8 +123,8 @@ func replyToOf(line string) string {
 	return ""
 }
 
-// AI とレシーバーの往復は止めない: 返事を受けたレシーバーが、返した AI 自身にまた返事を求めても届き、AI はまた返せる。
-// AI の返事から始まった鎖なので、届く行に利用者の頼みの印は付かない
+// AI とレシーバーの往復は止めない: リプライを受けたレシーバーが、返した AI 自身にまたリプライを求めても届き、AI はまた返せる。
+// AI のリプライから始まった鎖なので、届く行に利用者の頼みの印は付かない
 func TestReceiverRoundTrips(t *testing.T) {
 	t.Parallel()
 	hub, b := receiverWorld(t)
@@ -149,7 +149,7 @@ func TestReceiverRoundTrips(t *testing.T) {
 	}
 }
 
-// レシーバーが断った返事は、覚えを戻すので、もう一度返せる。参加していない者は返せず、受けた参加者が退室すれば忘れる
+// レシーバーが断ったリプライは、覚えを戻すので、もう一度返せる。参加していない者は返せず、受けた参加者が退室すれば忘れる
 func TestRefusedReplyCanBeSentAgain(t *testing.T) {
 	t.Parallel()
 	hub, b := receiverWorld(t)
@@ -185,7 +185,7 @@ func TestRefusedReplyCanBeSentAgain(t *testing.T) {
 	}
 }
 
-// 返事を待つ 1 通は repliesMax 件まで覚え、古い物から忘れる。忘れた 1 通には返せない
+// リプライを待つ 1 通は repliesMax 件まで覚え、古い物から忘れる。忘れた 1 通には返せない
 func TestReplyWaitsKeepTheNewest(t *testing.T) {
 	t.Parallel()
 	hub, b := receiverWorld(t)
@@ -280,7 +280,7 @@ func TestReceiverHopLimit(t *testing.T) {
 	}
 }
 
-// レシーバーを挟んだ AI どうしの往復は、行った AI からほかの AI への向きで AI ラリーに数える（上限を超えた返事は断り、もう一度返せる）
+// レシーバーを挟んだ AI どうしの往復は、行った AI からほかの AI への向きで AI ラリーに数える（上限を超えたリプライは断り、もう一度返せる）
 func TestReceiverBetweenAIsIsRallied(t *testing.T) {
 	t.Parallel()
 	hub, a, srv := receiverWorldOn(t)
@@ -314,7 +314,7 @@ func TestReceiverBetweenAIsIsRallied(t *testing.T) {
 	t.Fatalf("the AIs went on past the rally limit %d", rallyLocalLimit)
 }
 
-// レシーバーは届いた 1 通からだけ行う。送り先・返事・届かなかった結果の先は、その印を持つレシーバーでなければバルクごと断る
+// レシーバーは届いた 1 通からだけ行う。送り先・リプライ・届かなかった結果の先は、その印を持つレシーバーでなければバルクごと断る
 func TestReceiverRefusals(t *testing.T) {
 	t.Parallel()
 	hub, b := receiverWorld(t)
@@ -339,7 +339,7 @@ func TestReceiverRefusals(t *testing.T) {
 	if ids := tallies(hub); len(ids) != 0 {
 		t.Fatalf("tallies after the refusals = %v", ids)
 	}
-	// AI の actions には、返事を受けるレシーバーを receives と出し、届かなかった結果を受けるレシーバーは出さない
+	// AI の actions には、リプライを受けるレシーバーを receives と出し、届かなかった結果を受けるレシーバーは出さない
 	catalog := string(hub.AICatalog([]string{"ex16:tally-receive", "ex16:tally-undelivered"}))
 	if !strings.Contains(catalog, `"receives":"messages"`) || !strings.Contains(catalog, `"unknown":["ex16:tally-undelivered"]`) {
 		t.Fatalf("the AI's actions = %s", catalog)

@@ -141,7 +141,7 @@ func webpSize(b []byte) (int, int, bool) {
 	return 0, 0, false
 }
 
-// importAsset は、本文の画像のバイト列を置き場に入れる口（画面の口と AI の口で同じ）。受けなければ ok false と訳を返す
+// importAsset は、本文の画像のバイト列を置き場に入れる口（エンドポイント(画面)とエンドポイント(MCP)で同じ）。受けなければ ok false と訳を返す
 func (o Options) importAsset(w http.ResponseWriter, r *http.Request) {
 	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxAsset+1))
 	var tooLarge *http.MaxBytesError

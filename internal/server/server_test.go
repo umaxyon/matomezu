@@ -1761,7 +1761,7 @@ func aiWrite(t *testing.T, url, req string) (int, string) {
 	return send(t, "POST", url+"/api/ai/perform", readFirst(t, url, req, header), header)
 }
 
-// readFirst は、AI の頼み req に、宛先のページ（on.page）を AI の口で読んだ版を versions で添えた頼み（AI が読んでから書くのと同じ。宛先のページが無ければ req のまま）
+// readFirst は、AI の頼み req に、宛先のページ（on.page）をエンドポイント(MCP)で読んだ版を versions で添えた頼み（AI が読んでから書くのと同じ。宛先のページが無ければ req のまま）
 func readFirst(t *testing.T, url, req string, header map[string]string) string {
 	t.Helper()
 	var body map[string]any

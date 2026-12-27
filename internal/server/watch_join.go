@@ -30,7 +30,7 @@ func (h *Hub) requestedParticipants() map[string]bool {
 	return out
 }
 
-// cancelledText は、利用者が参加の要求をキャンセルしたと、AI の次の呼び出しの返事で伝える文
+// cancelledText は、利用者が参加の要求をキャンセルしたと、AI の次の呼び出しの結果で伝える文
 const cancelledText = "The user cancelled your request to join matomezu. Tell the user; you may ask again when the user asks."
 
 // cancelledIn は、バルク actions のうち、要求をキャンセルとして終えるアクション（アクションの定義が cancelsJoinRequest で名乗る物）の宛先の参加者の id（h.mu を持って呼ぶ）
@@ -75,7 +75,7 @@ func (h *Hub) wakeOnParticipants(before, cancelled map[string]bool) {
 		case !ok:
 			h.enqueueWake(declinedWake(id))
 		case s.State == stateJoined:
-			// 「参加しました」は、このターンの始まりのフック（talked）か、その参加者の次の呼び出しの返事の、先に来た方が 1 度だけ添える
+			// 「参加しました」は、このターンの始まりのフック（talked）か、その参加者の次の呼び出しの結果の、先に来た方が 1 度だけ添える
 			// （伝えたと印を付けるので二重にならない。どちらが先かは AI のプログラムによるので、文は両方を言う）
 			h.enqueueWake(joinedWake(id, rooms[s.Workroom]))
 		}

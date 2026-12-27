@@ -3,7 +3,7 @@
 // 無ければ ~/.local/state/opencode）の service.json に、待ち受けの url と Basic 認証の鍵を置く。そこへ POST /api/session/{セッション id}/synthetic で本文を送る。
 // 送った本文は利用者の発言でない入力（synthetic）としてその会話に入り（入力を待っている会話は動き出し、生成中の会話には割り込む）、TUI には説明（description）だけが出る。
 // サーバーは受け付けた時点で答える。本文には起こす知らせの印（WakeMetadata）を付け、clients/opencode のプラグインが、そのターンの最初のモデルの呼び出しで見分ける。
-// service.json が無い・サーバーにつながらない・会話が無いときは Absent（その AI のプログラムに会話が無い。matomezu は次の呼び出しの返事で渡す）。
+// service.json が無い・サーバーにつながらない・会話が無いときは Absent（その AI のプログラムに会話が無い。matomezu は次の呼び出しの結果で渡す）。
 // つながったのに断られたときは Failed。matomezu の常駐やほかのパッケージは読まない（共に使う形の clients/agentio は除く）
 package server
 

@@ -472,7 +472,7 @@ test("〇から引いた線を、ピクトの足元にキャプションを出�
     await expect(line).toHaveCount(1)
     return e
   }
-  // 線の終点のつながる所（AI の入口で読んだブックの線の enterOn）
+  // 線の終点のつながる所（エンドポイント(MCP)で読んだブックの線の enterOn）
   const enterOn = async () => {
     const book = await (await page.request.get("/api/ai/books/b1", { headers: await joinedAiAuth() })).json()
     return JSON.stringify(book).match(/"enterOn":"(\w+)"/)?.[1]

@@ -138,7 +138,7 @@ func TestStartingRebuildsTheSearchTexts(t *testing.T) {
 		t.Fatal(err)
 	}
 	cleanup(t, hub.CloseAll)
-	// AI の口はチケット履歴を探さない（AI に見せない種類）。何に当たったかの名前は付けない
+	// エンドポイント(MCP)はチケット履歴を探さない（AI に見せない種類）。何に当たったかの名前は付けない
 	a, refusal, err := hub.Search(SearchQuery{Terms: []string{"cartridge", "toner"}})
 	if err != nil || refusal != "" || a.Total != 1 || a.Hits[0].Kind != ticket || a.Hits[0].Of != nil || a.Hits[0].Label != "" {
 		t.Fatalf("search = %+v, %q, %v", a, refusal, err)
@@ -224,7 +224,7 @@ func TestSearchLeavesOutCompletedTicketsAndTheirHistory(t *testing.T) {
 		slices.Sort(out)
 		return strings.Join(out, ",")
 	}
-	// AI の口はチケット履歴を探さない（AI に見せない種類）
+	// エンドポイント(MCP)はチケット履歴を探さない（AI に見せない種類）
 	a := find("/api/ai/search", "")
 	if a.Total != 1 || a.Unlisted != 1 || ids(a) != "t2" {
 		t.Fatalf("default = %+v", a)

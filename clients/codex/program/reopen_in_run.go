@@ -17,8 +17,8 @@ import (
 // （デスクトップ版は Codex Desktop、VS Code の拡張は codex_vscode、codex exec は codex_exec。Codex の文書には無い、Codex 0.180.0 までの記録で見た値）
 const terminalOriginator = "codex-tui"
 
-// firstOriginator は、共有の常駐に端末の Codex より先に matomezu がつないだときの、端末の Codex が作った会話の記録の originator。
-// 常駐は、最初につないだ相手の名前を、そのあと作る会話の全部に書く（Codex 0.180.0 で見た）。deliver の ClientName と同じ値
+// firstOriginator は、共有の app-server に端末の Codex より先に matomezu がつないだときの、端末の Codex が作った会話の記録の originator。
+// 共有の app-server は、最初につないだ相手の名前を、そのあと作る会話の全部に書く（Codex 0.180.0 で見た）。deliver の ClientName と同じ値
 const firstOriginator = "matomezu"
 
 // sessionMetaMost は、会話の記録の 1 行目（指示の全文が入る）を読む上限
@@ -116,7 +116,7 @@ func ReopenAfterExec(session string) string {
 }
 
 // resumeInRun は、閉じた会話 session の続きを matomezu run で開く操作。
-// 閉じた会話は、共有の常駐が 1 分ほど持ち続け、その間は開けない（Codex 0.180.0 で 63 秒）
+// 閉じた会話は、共有の app-server が 1 分ほど持ち続け、その間は開けない（Codex 0.180.0 で 63 秒）
 func resumeInRun(session string) string {
 	return "Run `" + resumeCommand + " " + session + "` in the terminal to go on with this conversation " +
 		"(if Codex says that it is open in another app, wait about a minute and press R), or `matomezu run codex` for a new conversation."

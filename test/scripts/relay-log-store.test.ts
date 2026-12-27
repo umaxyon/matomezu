@@ -121,7 +121,7 @@ test("Codex の本文も元の形で読み戻し、input の項目を 1 度だ�
   expect(store.body(id1)).toEqual(cx(1))
   expect(store.body(id2)).toEqual(cx(2))
   expect(store.clientOf(id2)).toBe("codex")
-  // 道具の説明・m0・m1・返答 3 つ・Claude の system・tools・m0
+  // ツールの説明・m0・m1・返答 3 つ・Claude の system・tools・m0
   expect(store.blobCount()).toBe(9)
   // Codex の session_id は頭が時刻なので、後ろの 8 字を名前にする
   expect(store.entries(undefined, "codex").map(x => [x.client, x.session])).toEqual([

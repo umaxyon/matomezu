@@ -41,7 +41,7 @@ export type Entry = {
   // 同じ流れの前のリクエストと、前置きが最初に食い違った所。前が無いか、伸びただけなら none
   diverge: string
   summary: Omit<Summary, "prefix" | "results">
-  // この中継で初めて見た道具の結果（同じ id は毎回送り直されるので、初めの 1 回だけ数える）
+  // この中継で初めて見たツールの結果（同じ id は毎回送り直されるので、初めの 1 回だけ数える）
   newResults: ResultSize[]
   tokens: Tokens
   // API が返した usage を、入れ子のキーを . でつないで平らにした物
@@ -66,7 +66,7 @@ export type ReplyBlock =
   // 部品が知らない種類の項目。中身は JSON のまま見せる
   | { type: "unknown"; text: string }
 
-// 道具の呼び出しと、その結果。id で結ぶ。字数は結果を JSON にした長さ
+// ツールの呼び出しと、その結果。id で結ぶ。字数は結果を JSON にした長さ
 export type ToolUse = { id: string; name: string; input: unknown }
 export type ToolResult = { id: string; chars: number }
 
@@ -86,7 +86,7 @@ type Spawn = { callId: string; agentType: string; description: string }
 type Started = { callId: string; agentId: string }
 // 子の戻り: 同期の呼び出しの結果、非同期の子が止まった知らせ（task-notification）、子の報告（agent-message）
 export type Return = { agentId: string; how: "result" | "notification" | "handback" }
-// 送信。to は宛先（SendMessage はセッション名・uds: のアドレス・子の id、send_message はワークルーム名）
+// 送信。to は送り先（SendMessage はセッション名・uds: のアドレス・子の id、send_message はワークルーム名）
 type Send = { callId: string; via: Via; to: string; text: string }
 // 受信。from は送った側のセッションの名前（SendMessage は from-name、send_message は送ったワークルームの名前）
 type Receipt = { via: Via; from: string; text: string }
@@ -124,7 +124,7 @@ export type Client<B> = {
   endEvent: string
   tokens(usage: Usage): Tokens
   parseReply(raw: string): ReplyBlock[]
-  // 本文の並びの 1 つの項目にある、道具の呼び出しと結果
+  // 本文の並びの 1 つの項目にある、ツールの呼び出しと結果
   toolUses(item: unknown): ToolUse[]
   toolResults(item: unknown): ToolResult[]
   factsOf(item: unknown): ItemFacts

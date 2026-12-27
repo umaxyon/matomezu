@@ -1,8 +1,8 @@
-// Package aiwire は、mcp・AI の側のコマンド（フック・watch）とホストの AI の口（/api/ai/...）で同じでなければならない値と形（ヘッダの名前、答えの値、部品の食い違いの中身と文）
+// Package aiwire は、mcp・AI の側のコマンド（フック・watch）とホストのエンドポイント(MCP)（/api/ai/...）で同じでなければならない値と形（ヘッダの名前、答えの値、部品の食い違いの中身と文）
 package aiwire
 
 const (
-	// ParticipantHeader は、MCP が join の返事で受けた参加の id を添えるヘッダ
+	// ParticipantHeader は、MCP が join の呼び出しの結果で受けた参加の id を添えるヘッダ
 	ParticipantHeader = "X-Matomezu-Participant"
 	// NoticeHeader は、ホストが AI への知らせを返すヘッダ（値は URL エンコード）
 	NoticeHeader = "X-Matomezu-Notice"
@@ -31,7 +31,7 @@ const (
 	ModelHeader = "X-Matomezu-Model"
 	// ToolHeader は、MCP が、いま処理している MCP 公開ツールの名前を添えるヘッダ（MCP のほかの物は添えない。常駐が呼び出しの記録に使う）
 	ToolHeader = "X-Matomezu-Tool"
-	// JoinedMaxHeader は、MCP が、呼び出しの返事に添える参加を伝える文の字数の上限を添えるヘッダ（AI のプログラムが名乗った値。0 か無ければ上限なし）
+	// JoinedMaxHeader は、MCP が、呼び出しの結果に添える参加を伝える文の字数の上限を添えるヘッダ（AI のプログラムが名乗った値。0 か無ければ上限なし）
 	JoinedMaxHeader = "X-Matomezu-Joined-Max"
 	// ExeReplacedHeader は、MCP が、自分を動かす matomezu の本体（matomezu run の中なら、run の本体も）が、起動したあとに入れ替わったときに添えるヘッダ（値は 1。
 	// 入れ替わっていなければ添えない。動いている MCP は古い本体のまま動き続け、AI のプログラムは起動し直さないと新しい本体の MCP を立てない）
@@ -62,7 +62,7 @@ const AdeWorkspaceMax = 120
 // AI 間メッセージを受けたときの、いつ渡るか（send_message の答えの delivers）
 const (
 	DeliversNow      = "now"       // 起こす知らせを渡せる matomezu watch がつながっていて、すぐ渡す
-	DeliversNextCall = "next-call" // 送り先の AI が次に matomezu を呼んだときの返事で渡す
+	DeliversNextCall = "next-call" // 送り先の AI が次に matomezu を呼んだとき、常駐がその呼び出しの結果に添えて渡す
 	DeliversUnknown  = "unknown"   // 分からない（古い版の常駐やほかのホストが受けた）
 	// DeliversHostReturns は、ほかのホストへ届かず、送ったホストが未配達のメッセージとして持った（そのホストとつながったら送り直す）
 	DeliversHostReturns  = "host-returns"

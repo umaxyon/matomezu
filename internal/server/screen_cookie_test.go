@@ -105,7 +105,7 @@ func TestCookieCodeIsUsedOnceAndExpires(t *testing.T) {
 	}
 }
 
-// show がブラウザを開くとき、コードはブラウザの URL にだけ載り、どの返事にも載らない（開けなかったときのコードは使えなくなる）
+// show がブラウザを開くとき、コードはブラウザの URL にだけ載り、どの呼び出しの結果にも載らない（開けなかったときのコードは使えなくなる）
 func TestCookieCodeIsOnlyInTheBrowserURL(t *testing.T) {
 	t.Parallel()
 	var opened []string

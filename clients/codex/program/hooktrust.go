@@ -155,7 +155,7 @@ func ReapproveText() string {
 // reopenConversation は、開いている会話を開き直す操作
 const reopenConversation = "close it and open it again (in the terminal: " + resumeCommand + ")"
 
-// StoppedFix は、共有の常駐か、matomezu run の外の端末の Codex が持つ会話の matomezu のフックが止まっているときに、利用者がそれを直す操作（join の答えに添える文の終わり）
+// StoppedFix は、共有の app-server か、matomezu run の外の端末の Codex が持つ会話の matomezu のフックが止まっているときに、利用者がそれを直す操作（join の答えに添える文の終わり）
 const StoppedFix = "type /hooks in this Codex conversation and press t to trust them all (or restart Codex and choose Trust all and continue)."
 
 // StoppedFixInRun は、matomezu run の中の会話 session の StoppedFix
@@ -163,5 +163,5 @@ func StoppedFixInRun(session string) string {
 	return "close this Codex, run `" + resumeCommand + " " + session + "` in the terminal, and " + trustWhenAsked + "."
 }
 
-// StoppedFixOwnServer は、共有の常駐でない app-server が持つ会話（デスクトップ版など）での StoppedFix（デスクトップ版では /hooks と打てない）
+// StoppedFixOwnServer は、共有しない app-server が持つ会話（デスクトップ版など）での StoppedFix（デスクトップ版では /hooks と打てない）
 const StoppedFixOwnServer = "in the Codex desktop app, open Plugins → matomezu → Hooks and trust them. Where there is no such screen (such as the VS Code extension), type /hooks in Codex in the terminal and press t."

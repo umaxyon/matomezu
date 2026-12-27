@@ -133,7 +133,7 @@ func drawnImage(t *testing.T, at, page, query string) (int, aiImage) {
 	return code, got
 }
 
-// AI の口: 画像のページでないページは、見えないブラウザに描かせて撮り、画面が知らせた矩形で切り抜いて渡す。
+// エンドポイント(MCP): 画像のページでないページは、見えないブラウザに描かせて撮り、画面が知らせた矩形で切り抜いて渡す。
 // 範囲を渡せばそこだけを倍率で描く窓にし、渡さなければページ全体を収める窓にする
 func TestAIReadsADrawnPage(t *testing.T) {
 	t.Parallel()

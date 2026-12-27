@@ -27,7 +27,7 @@ func joinedWith(t *testing.T, srv, link, session, room, occupant string) string 
 	return joined.Participant
 }
 
-// sessionNotice は、参加の id を持たずにセッション id session を運ぶ呼び出し（MCP が起動し直した会話）の返事の知らせ
+// sessionNotice は、参加の id を持たずにセッション id session を運ぶ呼び出し（MCP が起動し直した会話）の結果に載る知らせ
 func sessionNotice(t *testing.T, srv, session string) string {
 	t.Helper()
 	_, h := call(t, "GET", srv+"/api/ai/books", "", map[string]string{aiwire.HostSessionHeader: session})
@@ -36,7 +36,7 @@ func sessionNotice(t *testing.T, srv, session string) string {
 }
 
 // 受け入れで別の会話に替えられた会話には、常駐を起動し直したあとでも、次のターンの始まりのフックで 1 度だけ「別の会話が入った」と伝わり、
-// 外れたと分かるセッション名（作業名ではない）も 1 度だけ渡る。同じセッションの呼び出しの返事では重ねて伝えない
+// 外れたと分かるセッション名（作業名ではない）も 1 度だけ渡る。同じセッションの呼び出しの結果では重ねて伝えない
 func TestTakenOverSessionIsToldOnceAtItsNextTurn(t *testing.T) {
 	t.Parallel()
 	store := joinStore(t)
@@ -58,7 +58,7 @@ func TestTakenOverSessionIsToldOnceAtItsNextTurn(t *testing.T) {
 	}
 }
 
-// 呼び出しの返事が先に伝えても、外れたと分かるセッション名は次のターンの始まりのフックで渡る（伝える文は重ねない）
+// 呼び出しの結果が先に伝えても、外れたと分かるセッション名は次のターンの始まりのフックで渡る（伝える文は重ねない）
 func TestTakenOverSessionToldOnACallStillGetsItsTitle(t *testing.T) {
 	t.Parallel()
 	s, _ := joinWorld(t, joinStore(t))
