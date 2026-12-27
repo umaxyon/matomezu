@@ -4,17 +4,16 @@ import { idRef, NO_RECORD, parsedRecord } from "../../plugin-api"
 import { proposable, proposedChange } from "../base"
 import { kit } from "./kit"
 import { promptText } from "./prompts"
+import { sceneTitle } from "./scene-title"
 import {
   CHANGE,
   COMMON,
   changed,
   empty,
   enabled,
-  type Git,
   GUARDS,
   isCommon,
   PROJECT,
-  type Scene,
   SETTINGS,
   type Settings,
   sameTarget,
@@ -29,31 +28,6 @@ function settingsIdOf(project: string, change: z.infer<typeof CHANGE>): string {
     change.kind === "scene" ? change.scene : change.kind === "guard" ? GUARDS[change.guard].scene : undefined
   return scene && isCommon(scene) ? COMMON : project
 }
-
-// 場面の名前（取り込む場面は、Git の選択ごとに言い方が違う）
-const DELIVER_TITLES = {
-  direct: kit.message("commit"),
-  merge: kit.message("integrate"),
-  pr: kit.message("submit"),
-  none: kit.message("deliver"),
-} as const satisfies Record<Git, string>
-const SCENE_TITLES = {
-  receive: kit.message("receive"),
-  ask: kit.message("ask"),
-  answer: kit.message("answer"),
-  branch: kit.message("branch"),
-  build: kit.message("build"),
-  review: kit.message("review"),
-  deliver: kit.message("deliver"),
-  mergePR: kit.message("mergePR"),
-  complete: kit.message("complete"),
-  stall: kit.message("stall"),
-  refresh: kit.message("refresh"),
-  join: kit.message("join"),
-  admin: kit.message("admin"),
-  note: kit.message("note"),
-  message: kit.message("message"),
-} as const satisfies Record<Scene, string>
 
 // 設定 s から、変更 c の場面・対象のプロンプト 1 つを除いた残りの全部（書いていない事と、初めの値を書いた事は同じ。項目を足したら、ここにも足す）
 function othersOf(s: Settings, c: Extract<z.infer<typeof CHANGE>, { kind: "scene" }>): string {
@@ -100,7 +74,7 @@ const PROPOSABLE_SAVE = proposable(SAVE_ARGS, {
         id === COMMON
           ? { message: kit.message("Common") }
           : { message: kit.message("Workflow of {name}"), params: { name: String(found.name ?? "") } },
-        { message: scene === "deliver" && now.git ? DELIVER_TITLES[now.git] : SCENE_TITLES[scene] },
+        { message: sceneTitle(scene, now.git) },
         ...(target
           ? [{ text: [target.program, ...(target.model === undefined ? [] : [target.model])].join(" ") }]
           : []),
