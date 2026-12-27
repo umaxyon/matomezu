@@ -23,6 +23,10 @@ const JOINED_KEY = "matomezu-joined"
 // opencode からこのプラグインを外すコマンド（clients/opencode/program の PluginRootEnv・Remove と同じ。Go のテストが見張る）
 const PLUGIN_ROOT_ENV = "MATOMEZU_OPENCODE_PLUGIN_ROOT"
 const REMOVE = "opencode plugin remove matomezu-opencode"
+
+// opencode のサーバーを立て直すために利用者がする操作（clients/opencode/program の RestartFix と同じ）
+const RESTART_FIX =
+  "run `opencode service restart` in a terminal (closing and opening opencode's screen is not enough; a reply in progress is interrupted, and goes on after the restart)."
 const pluginRoot = dirname(fileURLToPath(import.meta.url))
 
 // 会話のクリアを受け取れると見張りに伝える環境変数（clients/opencode/program の ClearEnv と同じ）
@@ -206,7 +210,7 @@ const asked = shared<string>("asked")
 
 // missingText は、PATH の入口 cmd から本体の場所を聞けなかったときに AI に伝える文
 const missingText = (cmd: string) =>
-  `matomezu: the matomezu plugin of opencode found ${cmd} but could not find the matomezu program behind it (that matomezu may be older than the plugin), so matomezu's features do not work in opencode. Tell the user, in the user's language, what happened and how to fix it: update matomezu the way it was installed (with npm: npm.cmd i -g matomezu), then restart opencode.`
+  `matomezu: the matomezu plugin of opencode found ${cmd} but could not find the matomezu program behind it (that matomezu may be older than the plugin), so matomezu's features do not work in opencode. Tell the user, in the user's language, what happened and how to fix it: update matomezu the way it was installed (with npm: npm.cmd i -g matomezu), then ${RESTART_FIX}`
 
 // onPath は、PATH の matomezu。Windows で実行ファイルが無く、npm の入口 matomezu.cmd があれば、それに本体の場所を 1 度だけ聞き、以後は本体を直に呼ぶ
 // （聞けなければ Missing）。どれも無ければ undefined
@@ -357,7 +361,7 @@ export const failedText = (m: Matomezu, args: string[], failed: string) => {
     m.root === undefined
       ? "update that matomezu the way it was installed"
       : "build that matomezu again from its repository"
-  return `matomezu: the matomezu plugin of opencode could not run \`matomezu ${args.join(" ")}\` with ${m.bin} (${failed}), so matomezu does not work in this conversation (that matomezu may be older than the plugin). Tell the user, in the user's language, what happened and how to fix it: ${update}, or remove the plugin (\`${REMOVE}\`), then restart opencode.`
+  return `matomezu: the matomezu plugin of opencode could not run \`matomezu ${args.join(" ")}\` with ${m.bin} (${failed}), so matomezu does not work in this conversation (that matomezu may be older than the plugin). Tell the user, in the user's language, what happened and how to fix it: ${update}, or remove the plugin (\`${REMOVE}\`), then ${RESTART_FIX}`
 }
 
 // TalkedAnswer は、matomezu opencode hook prompt --joined=split の答え（matomezu talked --format split と同じ形）と、matomezu opencode hook compacted の答え
