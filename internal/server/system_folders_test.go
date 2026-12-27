@@ -16,8 +16,8 @@ import (
 )
 
 // documentsOf は、書庫ホームの直下のシステムフォルダ（起動したときに足す base のドキュメントとワークルーム）の行の id（並びの順）
-// ticketsHistoryYard は、base の tickets-history のバックヤードの行の id（起動したときに足す。一覧のアクションには、フォルダの全部の後ろに渡す）
-const ticketsHistoryYard = "library-backyard-@matomezu/base:tickets-history"
+// workerBooksYard は、base の worker-books のバックヤードの行の id（起動したときに足す。一覧のアクションには、フォルダの全部の後ろに渡す）
+const workerBooksYard = "library-backyard-@matomezu/base:worker-books"
 
 // adminBookYard と projectInfoYard は、管理者のブック・マニュアル・プロジェクト情報のバックヤードの行の id
 const (
@@ -25,11 +25,11 @@ const (
 	projectInfoYard = "library-backyard-@matomezu/taskboard:project-info"
 )
 
-// builtinYards は、ビルトインが定義するバックヤードの行の id（base の admin-book と tickets-history と tour-book、マニュアル、タスクボードの project-info。一覧のアクションには、この順でフォルダの全部の後ろに渡す）
-var builtinYards = []string{adminBookYard, ticketsHistoryYard, "library-backyard-@matomezu/base:tour-book", manualYard, projectInfoYard}
+// builtinYards は、ビルトインが定義するバックヤードの行の id（base の admin-book と tour-book と worker-books、マニュアル、タスクボードの project-info。一覧のアクションには、この順でフォルダの全部の後ろに渡す）
+var builtinYards = []string{adminBookYard, "library-backyard-@matomezu/base:tour-book", workerBooksYard, manualYard, projectInfoYard}
 
 // yardBooksOf は、管理者のブックとプロジェクト情報のバックヤードに直に在るブックの id（プロジェクト情報のブックなど。
-// ワークルーム自身のブックの在る tickets-history は見ない。h.mu を持たずに呼ぶ）
+// ワークルーム自身のブックの在る worker-books は見ない。h.mu を持たずに呼ぶ）
 func yardBooksOf(t *testing.T, h *Hub) map[string]bool {
 	t.Helper()
 	h.mu.Lock()

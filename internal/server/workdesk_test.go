@@ -297,7 +297,7 @@ func TestTicketRecordsAnswerTheirWorkerBooks(t *testing.T) {
 	b := joinedIn(t, s.URL, "LB", "100", "SB", "からす")
 	noticeOf(t, s.URL, b)
 	bs := map[string]string{aiwire.ParticipantHeader: b}
-	want := `[{"backyard":"@matomezu/base:tickets-history","book":"` + book + `","pages":2}]`
+	want := `[{"backyard":"@matomezu/base:worker-books","book":"` + book + `","pages":2}]`
 	if got, _ := call(t, "GET", s.URL+"/api/ai/records?kind="+ticket+"&id="+worked, "", bs); !strings.Contains(fullIDs(hub, got), `"books":`+want) {
 		t.Fatalf("the worked ticket in full = %s", got)
 	}

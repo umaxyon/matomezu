@@ -4,22 +4,22 @@ import type { PermissionInput } from "../../../core/def/permission"
 import { type BackyardEntry, sameWorkKey } from "../../../core/folders"
 import type { Book } from "../../../core/schema/book"
 import { kit } from "../kit"
-import { TICKETS_HISTORY } from "../library/backyards"
+import { WORKER_BOOKS } from "../library/backyards"
 import { workerBookOf, workerBookReadsOf, workerBookTitleOf } from "./worker-book"
 import { WORKROOM } from "./workroom"
 
-// 利用者でないアクター actor が、バックヤードのブック entry を書けるか: tickets-history のブックなら、自分のワークルームのワーカーブック（workKey が同じ）と、
+// 利用者でないアクター actor が、バックヤードのブック entry を書けるか: worker-books のブックなら、自分のワークルームのワーカーブック（workKey が同じ）と、
 // 作業中でも自分のワークルーム自身のワーカーブックだけ。
 // ほかのバックヤードのブックと、利用者は止めない
 function writable(input: PermissionInput, actor: Actor, entry: BackyardEntry | undefined): boolean {
-  if (!entry || entry.backyard !== TICKETS_HISTORY.id || isUser(actor)) return true
+  if (!entry || entry.backyard !== WORKER_BOOKS.id || isUser(actor)) return true
   const room = workroomOfActor(actor)
   if (room === NO_WORKROOM) return false
   if (sameWorkKey({ subject: WORKROOM.id, id: room }, entry.workKey)) return true
   return sameWorkKey(workerBookOf(input.catalog, input.read, room).workKey, entry.workKey)
 }
 
-// ワーカーブック: tickets-history のブック（とその中のページ）を書けるのは、そのブックがワーカーブックのワークルームの AI と、利用者だけ（ほかの AI は読むだけ）。
+// ワーカーブック: worker-books のブック（とその中のページ）を書けるのは、そのブックがワーカーブックのワークルームの AI と、利用者だけ（ほかの AI は読むだけ）。
 // 新しく作るブックは、名前がその workKey のワーカーブックの名前でなければ止める。
 // アノテーションはブックの中身ではないので止めない（ほかの AI も伝言とマークに答えられる）。行った後は、前と後のどちらの側も確かめる
 export const WORKER_BOOK = kit.definePermission({
@@ -40,13 +40,13 @@ export const WORKER_BOOK = kit.definePermission({
       (c.kind !== "folder" || namedRight(input, c.before, c.after, c.backyardEntry.after))),
 })
 
-// 新しく作った tickets-history のブック after（前 before は無い）の名前が、その workKey のワーカーブックの名前か（ほかのプラグインのアクションも作れるので、名前のずれを残さない）
+// 新しく作った worker-books のブック after（前 before は無い）の名前が、その workKey のワーカーブックの名前か（ほかのプラグインのアクションも作れるので、名前のずれを残さない）
 function namedRight(
   input: PermissionInput,
   before: Book | undefined,
   after: Book | undefined,
   entry: BackyardEntry | undefined,
 ): boolean {
-  if (before || !after || !entry || entry.backyard !== TICKETS_HISTORY.id) return true
+  if (before || !after || !entry || entry.backyard !== WORKER_BOOKS.id) return true
   return after.title === workerBookTitleOf(input.catalog, input.read, entry.workKey)
 }

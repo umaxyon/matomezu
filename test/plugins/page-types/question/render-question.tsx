@@ -36,7 +36,7 @@ const ticket = {
 }
 const project = fullProject({ id: "p1", name: "matomezu", prefix: "M-" })
 
-// worker: ブック b1 をチケット t1 のワーカーブックとして tickets-history に置く（でなければ書庫の家に置く）
+// worker: ブック b1 をチケット t1 のワーカーブックとして worker-books に置く（でなければ書庫の家に置く）
 export function renderQuestion(
   pageType: typeof QUESTION.id,
   {
@@ -70,7 +70,7 @@ export function renderQuestion(
         {
           folderRole: "backyard",
           id: YARD,
-          backyard: "@matomezu/base:tickets-history",
+          backyard: "@matomezu/base:worker-books",
           lineup: [{ kind: "book", id: "b1", workKey: { subject: TICKET, id: "t1" } }],
         },
       ]

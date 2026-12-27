@@ -339,6 +339,8 @@ var migrations = []string{
 		bytes BLOB NOT NULL,
 		created_at TEXT NOT NULL
 	);`,
+	// ワーカーブックを置くバックヤードの id を変える（Go の移し替え。migrate_worker_books_yard.go）
+	`SELECT 1;`,
 }
 
 // goMigrations は、SQL だけでは書けない移し替え（JSON の中をたどる物）。鍵は migrations の番号（0 から）で、その SQL を行ったあと、同じトランザクションの中で行う
@@ -393,6 +395,7 @@ var goMigrations = map[int]func(tx *sql.Tx) error{
 	74: dropMailSenderBird,
 	76: addRecordDefVersions,
 	78: dropPageSetting(droppedBackgroundPrint),
+	80: renameWorkerBooksYard,
 }
 
 // DataVersion は、この matomezu が書くデータの形の番号（移し替えの数）

@@ -46,7 +46,7 @@ const rows = (store: Store, kind: string) =>
 // 見本の書庫に、ワーカーブックを置くバックヤードを足した世界
 function world() {
   const rows = worldRows(SAMPLE_BOOKS)
-  const yard = `${BASE}tickets-history`
+  const yard = `${BASE}worker-books`
   const folders = [...rows.folders, { folderRole: "backyard", id: backyardIdOf(yard), backyard: yard, lineup: [] }]
   return { ...rows, folders, settings: {} } as Parameters<Store["receive"]>[0]
 }

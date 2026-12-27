@@ -387,7 +387,7 @@ func TestAVisitorDoesNotSeeTheInsideOfAnUnshownBackyard(t *testing.T) {
 		h.folders[id] = newFolderRow(json.RawMessage(`{"folderRole":"backyard","id":"`+id+`","backyard":"`+def+`","lineup":[]}`), 1)
 	}
 	yard("hidden-yard", "@someone/else:secret")
-	yard("shown-yard", "@matomezu/base:tickets-history")
+	yard("shown-yard", "@matomezu/base:worker-books")
 	for book, at := range map[string]string{"hidden-book": "hidden-yard", "shown-book": "shown-yard"} {
 		h.folders[book] = newFolderRow(json.RawMessage(`{"folderRole":"book","id":"`+book+`","lineup":[]}`), 1)
 		h.places[book] = at

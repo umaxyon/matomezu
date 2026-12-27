@@ -307,7 +307,7 @@ describe("ゴミ箱", () => {
 })
 
 describe("バックヤード", () => {
-  const TICKETS = "@matomezu/base:tickets-history"
+  const TICKETS = "@matomezu/base:worker-books"
   const YARD = backyardIdOf(TICKETS)
   // 書庫ホーム > a（b1・c（b2））・d、バックヤード（b3）
   const b3 = testBook("b3", "三", [drawingPage("p3")])

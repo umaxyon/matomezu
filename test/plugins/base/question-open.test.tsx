@@ -54,7 +54,7 @@ const ticket = {
 const yard = {
   folderRole: "backyard",
   id: YARD,
-  backyard: "@matomezu/base:tickets-history",
+  backyard: "@matomezu/base:worker-books",
   lineup: [{ kind: "book", id: "b1", workKey: { subject: TICKET, id: "t1" } }],
 }
 

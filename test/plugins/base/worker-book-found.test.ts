@@ -2,7 +2,7 @@
 
 import { expect, test } from "bun:test"
 import type { Folder, Folders } from "../../../web/src/core/folders"
-import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
+import { WORKER_BOOKS } from "../../../web/src/plugins/base/library/backyards"
 import { foundWorkerBookOf, NO_WORKER_BOOK } from "../../../web/src/plugins/base/participant/worker-book"
 import { YARD } from "../../backyard"
 
@@ -13,7 +13,7 @@ const folders: Folders = {
   [YARD]: {
     folderRole: "backyard",
     id: YARD,
-    backyard: TICKETS_HISTORY.id,
+    backyard: WORKER_BOOKS.id,
     lineup: [
       { kind: "book", id: "b1", workKey: T1 },
       { kind: "book", id: "b2", workKey: T2 },

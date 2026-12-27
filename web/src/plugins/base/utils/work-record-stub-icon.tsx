@@ -1,6 +1,6 @@
 // 半券の絵（切り込みと点線のチケット。字の色、字の大きさ）: レコードへのリンクの頭や後ろに置く（リリースノートの行・ワーカーブックの名前の後ろ）
 
-export const TicketStubIcon = () => (
+export const WorkRecordStubIcon = () => (
   <svg
     viewBox="0 0 24 24"
     width="1em"

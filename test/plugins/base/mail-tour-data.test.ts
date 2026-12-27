@@ -14,7 +14,7 @@ type Row = Record<string, unknown>
 
 function started() {
   const store = newStore()
-  const yards = [TOUR_BOOK.id, `${BASE}tickets-history`].map(yard => ({
+  const yards = [TOUR_BOOK.id, `${BASE}worker-books`].map(yard => ({
     folderRole: "backyard",
     id: backyardIdOf(yard),
     backyard: yard,

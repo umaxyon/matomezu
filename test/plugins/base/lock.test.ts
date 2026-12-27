@@ -13,7 +13,7 @@ import { NO_PLACING } from "../../../web/src/core/stage"
 import { screenOf } from "../../../web/src/core/window"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { refusalMessage, refusalToast } from "../../../web/src/plugins/base"
-import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
+import { WORKER_BOOKS } from "../../../web/src/plugins/base/library/backyards"
 import { LOCK } from "../../../web/src/plugins/base/lock"
 import { addPageIn } from "../../../web/src/plugins/base/pages/add-page"
 import { canPlace } from "../../../web/src/plugins/base/toolbox/toolbox"
@@ -304,7 +304,7 @@ test("バックヤードのブックとその中のページは、利用者も�
     })
   const action = CORE_CATALOG.actions.get("@matomezu/base:page-add")!
   const before = testBook("b1", "r1", [drawingPage("p1")])
-  const entry = { backyard: TICKETS_HISTORY.id, workKey: roomKey("r1") }
+  const entry = { backyard: WORKER_BOOKS.id, workKey: roomKey("r1") }
   const kept = (after: Book, backyardEntry: object) =>
     LOCK.keeps!({
       kind: "folder",

@@ -9,7 +9,7 @@ import { backyardIdOf, type Folders, HOME_ID, TRASH_ID } from "../../../web/src/
 import { readerOf, sourceOf } from "../../../web/src/core/record-source"
 import type { Records } from "../../../web/src/core/records"
 import { CLIPBOARD_KEYS } from "../../../web/src/host-client/window-io"
-import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
+import { WORKER_BOOKS } from "../../../web/src/plugins/base/library/backyards"
 import { LIBRARY_ENTRY_COPY, LIBRARY_ENTRY_PASTE } from "../../../web/src/plugins/base/library/entry-clip"
 import { ENTRY_DUPLICATE } from "../../../web/src/plugins/base/library/entry-duplicate"
 import { libraryShownReadsOf } from "../../../web/src/plugins/base/library/shown-rows"
@@ -166,12 +166,12 @@ test("作業机の下のワーカーブックの中の行をコピーし、ワ�
     requestedAt: "2026-11-01T00:00:00Z",
     joinedAt: "2026-11-23T01:00:00Z",
   }
-  const yard = backyardIdOf(TICKETS_HISTORY.id)
+  const yard = backyardIdOf(WORKER_BOOKS.id)
   const folders = {
     [yard]: {
       folderRole: "backyard",
       id: yard,
-      backyard: TICKETS_HISTORY.id,
+      backyard: WORKER_BOOKS.id,
       lineup: [{ kind: "book", id: "wb", workKey: { subject: WORKROOM.id, id: "r2" } }],
     },
     wb: { folderRole: "book", id: "wb", title: "二", lineup: [{ kind: "page", id: "wp" }] },
