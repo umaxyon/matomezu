@@ -1296,6 +1296,18 @@ export const VI_BASE = {
   "@matomezu/base:Copy": "Sao chép",
   "@matomezu/base:Copied": "Đã sao chép",
   "@matomezu/base:Could not copy": "Không thể sao chép",
+  "@matomezu/base:This tab can no longer send": "Thẻ này không thể gửi được nữa",
+  "@matomezu/base:Ask the AI to “{words}” to send again": "Hãy bảo AI “{words}” để gửi lại được",
+  "@matomezu/base:How to open matomezu beside the chat": "Cách mở matomezu bên cạnh cuộc trò chuyện",
+  "@matomezu/base:Ask the AI like this": "Hãy bảo AI như sau",
+  "@matomezu/base:“{words}”": "“{words}”",
+  "@matomezu/base:open matomezu beside the chat": "mở matomezu bên cạnh cuộc trò chuyện",
+  "@matomezu/base:The text you have not sent will be lost. Copy it first":
+    "Văn bản chưa gửi sẽ bị mất. Hãy sao chép trước",
+  "@matomezu/base:You can see this in your browser": "Bạn có thể xem nội dung này trong trình duyệt",
+  "@matomezu/base:Open in your usual browser": "Mở trong trình duyệt thường dùng",
+  "@matomezu/base:Could not open it. If matomezu has stopped, run “{command}” in a terminal":
+    "Không mở được. Nếu matomezu đã dừng, hãy chạy “{command}” trong terminal",
   "@matomezu/base:Wait nudge": "Nhắc chờ",
   "@matomezu/base:Send a wait nudge": "Gửi lời nhắc chờ",
   "@matomezu/base:Mark a wait nudge answered": "Đánh dấu lời nhắc chờ đã trả lời",

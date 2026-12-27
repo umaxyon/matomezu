@@ -35,7 +35,9 @@ export function TreeRootFields({ page, disabled, refused }: PageSettingsPaneProp
   const saved = root?.body ?? ""
   const [body, setBody] = useState<string | null>(null) // 打っている本文（打っていなければ null）
   const [bodyRefused, setBodyRefused] = useState<string | typeof NO_REFUSAL>(NO_REFUSAL)
-  const held = useHoldUnfinished(kit, { on: { page: page.id }, form: "root-body" }, saved, body ?? saved, setBody)
+  const held = useHoldUnfinished(kit, { on: { page: page.id }, form: "root-body" }, saved, body ?? saved, text =>
+    setBody(text === saved ? null : text),
+  )
   // 根に patch を書く
   const write = (patch: { caption?: string; body?: string | null; showBody?: boolean }) =>
     perform(PAGE_UPDATE, { fields: { root: patch } }, { page: page.id })

@@ -22,6 +22,7 @@ import {
   TextArea,
   TextField,
   useAnchorRef,
+  useCanSend,
   useRecordEditLock,
 } from "../../base/ui"
 import { categoriesOf, NO_CATEGORY, type Term, termsOf } from "../glossary"
@@ -82,6 +83,7 @@ export function ProposalDetail({
     adopt: useAllowedOn(TERM_ADOPT.id, { proposal: proposal.id, item: item.id }).ok,
     decline: useAllowedOn(TERM_DECLINE.id, { item: item.id, reason: PROBE_ARG }, { record: proposal.id }).ok,
   }
+  const canSend = useCanSend()
   useRecordEditLock(TERM_PROPOSAL.id, shown && mode !== "read" ? [proposal.id] : [])
   const terms = page ? termsOf(page) : []
   const rowId = "row" in item ? item.row : undefined
@@ -169,7 +171,7 @@ export function ProposalDetail({
               <DeclineForm at={at} ready={allowed.decline} onDecline={decline} onStop={() => to("read")} />
             ) : (
               <div className={styles.buttons}>
-                <ActionButton primary disabled={!ready} onClick={() => adopt()}>
+                <ActionButton primary disabled={!canSend || !ready} onClick={() => adopt()}>
                   {t("Adopt")}
                 </ActionButton>
                 {item.change === "remove" ? null : (
@@ -326,6 +328,7 @@ function ChangeForm({
   children: ReactNode
 }) {
   const t = useMessages(kit)
+  const canSend = useCanSend()
   const form = useId()
   const banned = "word" in value
   const on = { record: { kind: TERM_PROPOSAL.id, id: at.proposal } }
@@ -374,7 +377,7 @@ function ChangeForm({
       {banned ? null : <CategoryField categories={categories} value={category} onChange={setCategory} />}
       <div>{children}</div>
       <div className={styles.buttons}>
-        <ActionButton form={form} primary disabled={!filled}>
+        <ActionButton form={form} primary disabled={!canSend || !filled}>
           {t("Adopt")}
         </ActionButton>
         <ActionButton
@@ -403,6 +406,7 @@ function DeclineForm({
   onStop: () => void
 }) {
   const t = useMessages(kit)
+  const canSend = useCanSend()
   const form = useId()
   const on = { record: { kind: TERM_PROPOSAL.id, id: at.proposal } }
   const [reason, setReason, settle] = useUnfinishedText(kit, { on, form: `decline:${at.item}` }, "")
@@ -423,7 +427,7 @@ function DeclineForm({
         )}
       </Field>
       <div className={styles.buttons}>
-        <ActionButton form={form} danger disabled={!ready}>
+        <ActionButton form={form} danger disabled={!canSend || !ready}>
           {t("Decline")}
         </ActionButton>
         <ActionButton

@@ -105,7 +105,7 @@ func newServerWith(t *testing.T, o Options) *httptest.Server {
 // newServerOn は、newServerWith と同じ常駐を、置き場所 store の状態で作る（その Hub も返す）
 func newServerOn(t *testing.T, o Options, store storage.Storage) (*httptest.Server, *Hub) {
 	web := fstest.MapFS{
-		"index.html": {Data: []byte("<!doctype html>top")},
+		"index.html": {Data: []byte("<!doctype html><head></head>top")},
 		"app.js":     {Data: []byte("js")},
 	}
 	eng := testEngine(t)
@@ -150,7 +150,7 @@ func get(t *testing.T, url, token string) (int, string) {
 func TestServesScreen(t *testing.T) {
 	t.Parallel()
 	s := newServer(t, nil)
-	if code, body := get(t, s.URL+"/", ""); code != 200 || body != "<!doctype html>top" {
+	if code, body := get(t, s.URL+"/", ""); code != 200 || !strings.HasSuffix(body, "</head>top") {
 		t.Fatalf("/ = %d %q", code, body)
 	}
 	if code, body := get(t, s.URL+"/app.js", ""); code != 200 || body != "js" {

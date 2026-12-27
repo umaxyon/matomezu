@@ -297,6 +297,7 @@ export {
   useBrowsersInUse,
   useBundledNewer,
   useCanImportArchive,
+  useCanSend,
   useChangeUserSettings,
   useClipPasteAt,
   useCloseLeftSidePanel,

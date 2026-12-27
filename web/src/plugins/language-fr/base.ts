@@ -1332,6 +1332,18 @@ export const FR_BASE = {
   "@matomezu/base:Copy": "Copier",
   "@matomezu/base:Copied": "Copié",
   "@matomezu/base:Could not copy": "Impossible de copier",
+  "@matomezu/base:This tab can no longer send": "Cet onglet ne peut plus envoyer",
+  "@matomezu/base:Ask the AI to “{words}” to send again": "Demandez à l’IA « {words} » pour pouvoir envoyer de nouveau",
+  "@matomezu/base:How to open matomezu beside the chat": "Comment ouvrir matomezu à côté de la discussion",
+  "@matomezu/base:Ask the AI like this": "Demandez-le ainsi à l’IA",
+  "@matomezu/base:“{words}”": "« {words} »",
+  "@matomezu/base:open matomezu beside the chat": "ouvre matomezu à côté de la discussion",
+  "@matomezu/base:The text you have not sent will be lost. Copy it first":
+    "Le texte non envoyé sera perdu. Copiez-le d’abord",
+  "@matomezu/base:You can see this in your browser": "Vous pouvez le voir dans votre navigateur",
+  "@matomezu/base:Open in your usual browser": "Ouvrir dans le navigateur habituel",
+  "@matomezu/base:Could not open it. If matomezu has stopped, run “{command}” in a terminal":
+    "Ouverture impossible. Si matomezu est arrêté, exécutez « {command} » dans un terminal",
   "@matomezu/base:Wait nudge": "Relance d'attente",
   "@matomezu/base:Send a wait nudge": "Envoyer une relance d'attente",
   "@matomezu/base:Mark a wait nudge answered": "Marquer une relance d'attente comme répondue",

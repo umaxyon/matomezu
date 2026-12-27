@@ -115,6 +115,7 @@ type claudeHookCmd struct {
 	Edit       claudeEditCmd       `cmd:"" help:"PreToolUse of the tools that edit files: tell matomezu the Git worktree of the file, and, when another AI is in that worktree, tell this AI to check with it (the edit is not stopped)."`
 	Stop       claudeStopCmd       `cmd:"" help:"Stop: write the work title to the display name of the ADE workspace this session runs in, if any, tell matomezu the session's model, how much context the session uses and how many commits only its git branch has, and keep the turn going once when the session's AI must write what belongs to the work it left and have its conversation cleared first (refresh-request) or be told its conversation could not be cleared, or, once for each work, be told to go on with the work it holds while not waiting for the user."`
 	Denied     claudeDeniedCmd     `cmd:"" help:"PermissionDenied: tell matomezu that auto mode refused a tool, so that the screen can show it when this AI stops there."`
+	Pane       claudePaneCmd       `cmd:"" help:"PreToolUse, PostToolUse and PostToolUseFailure of the tools of the browser in the conversation: tell matomezu when the AI starts and ends one, so that its screen there takes only what the user presses, and mark the addresses of matomezu it opens."`
 	ContextUse claudeContextUseCmd `cmd:"" name:"context-use" help:"PostToolUse, PermissionRequest and Interrupt, and the matomezu mod when the user lets a tool run: tell matomezu how much context the session uses, read from its transcript, the session's model (PostToolUse), and that a tool was used, the user is asked for leave to use one, or the user answered that (prints nothing: the user is asked as usual)."`
 }
 
@@ -123,7 +124,9 @@ type claudeDeniedCmd struct{}
 // Run は、自動モードがツールの使用を断った事を知らせる（何も書き出さない。サブエージェントの中の断りは、親の会話が続くので知らせない）
 func (claudeDeniedCmd) Run() error {
 	claudeDev()
-	sendDenied(stdinHook(), runningAPI(aiwire.ToolDeniedPath))
+	hook := stdinHook()
+	sendDenied(hook, runningAPI(aiwire.ToolDeniedPath))
+	claudePaneNote(hook)
 	return nil
 }
 
@@ -159,6 +162,7 @@ func (claudeStopCmd) Run() error {
 	claudeDev()
 	hook := stdinHook()
 	hook.Host = hookHost(claudeprogram.HooksSendHost)
+	claudePaneNote(hook)
 	hookStop(hook)
 	hook.Effort = &hook.EffortSetting.Level
 	claudeModelNow(hook, runningAPI(aiwire.ModelPath))
@@ -176,6 +180,9 @@ func (claudeContextUseCmd) Run() error {
 	hook := stdinHook()
 	hook.Host = hookHost(claudeprogram.HooksSendHost)
 	hook.Effort = &hook.EffortSetting.Level
+	if hook.HookEventName == claudeprogram.InterruptName {
+		claudePaneNote(hook)
+	}
 	claudeModelNow(hook, runningAPI(aiwire.ModelPath))
 	sendContextUse(hook, claudeContextUse, runningAPI(aiwire.ContextUsePath))
 	if hook.HookEventName == claudeprogram.PermissionRequestName {

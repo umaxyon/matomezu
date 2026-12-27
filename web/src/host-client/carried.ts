@@ -13,10 +13,16 @@ export interface Carried {
   unconfirmed?: Unconfirmed
   dropped?: number
 }
+// input は、内蔵ブラウザの窓で、利用者が押した時の番号（pane.ts）
+export interface UnconfirmedBulk {
+  key: string
+  done: DoneBulk
+  input?: string
+}
 export interface Unconfirmed {
   dataVersion: number // バルクを書いた窓が開いたときの、常駐のデータの形
   restored?: string // バルクを書いた窓が開いたときの、常駐のデータを入れ替えた印
-  bulks: readonly { key: string; done: DoneBulk }[]
+  bulks: readonly UnconfirmedBulk[]
 }
 
 // 読み直す前の窓が運んだ物 carried（形に合わない所は無い）

@@ -28,7 +28,13 @@ export function RallyLimitField({ id, value }: { id: string; value: number }) {
     const done = perform(PAIRED_HOST_RALLY_LIMIT_SET.id, { rallyLimit: n }, { record: id })
     if (closing) toastRefused(done)
   }
-  useOnUnmount(() => commit(true))
+  useOnUnmount(() => commit(true), {
+    value: draft,
+    restore: was => {
+      setDraft(was)
+      setWrong(false)
+    },
+  })
   return (
     <>
       <dt>{t("AI rally limit:")}</dt>

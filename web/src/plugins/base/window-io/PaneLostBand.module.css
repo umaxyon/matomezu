@@ -1,0 +1,11 @@
+.band {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--skin-warn);
+  background: color-mix(in srgb, var(--skin-warn) 15%, var(--skin-surface));
+  color: var(--skin-text);
+  font-size: 12px;
+}

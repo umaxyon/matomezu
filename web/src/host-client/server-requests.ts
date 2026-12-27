@@ -232,6 +232,11 @@ export function serverRequests(
       if (!res?.ok) fail("E422", { request: "revoke", status: res ? `${res.status}` : "no answer" })
       return OkSchema.parse(await res.json()).ok
     },
+    openUsualBrowser: async () => {
+      const res = await post("api/pane/open", {})
+      if (!res?.ok) fail("E472", { status: res ? `${res.status}` : "no answer" })
+      if (!OkSchema.parse(await res.json()).ok) fail("E472", { status: "no browser" })
+    },
     answerMessage: async (id, answer) => {
       const res = await sendWrite(`api/message/${answer}`, { id })
       if (!res?.ok) fail("E415", { id, answer, status: res ? `${res.status}` : "no answer" })

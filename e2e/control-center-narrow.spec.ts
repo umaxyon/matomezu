@@ -77,6 +77,29 @@ test("郵便一覧に戻って同じ郵便を開き直せる", async ({ page }) 
   await expect(title).toHaveCount(2)
 })
 
+test("郵便を読んだあと、ほかのタブから戻ると一覧が出て、同じ郵便を開き直せる", async ({ page }) => {
+  const { headers } = await joinInNewWorkroom(page, { name: "sub6_work", bird: "@matomezu/base:bird-kind-inko" })
+  await aiPerform(
+    page,
+    {
+      action: "@matomezu/base:mail-send",
+      args: { from: "sub6_work", title: "目次の確認", body: "見出しを確認してください。" },
+    },
+    headers,
+  )
+  await button(page, "郵便箱").click()
+  const mail = page.getByRole("region", { name: "郵便箱", exact: true })
+  await mail.getByText("目次の確認", { exact: true }).filter({ visible: true }).click()
+  await expect(mail).toHaveAttribute("data-single", "reader")
+  await button(page, "‹ 受信トレイ").click()
+  await mail.getByRole("tab", { name: "質問" }).click()
+  await expect(mail).toHaveAttribute("data-single", "list")
+  await mail.getByRole("tab", { name: "AI" }).click()
+  await expect(mail).toHaveAttribute("data-single", "list")
+  await mail.getByText("目次の確認", { exact: true }).filter({ visible: true }).click()
+  await expect(mail).toHaveAttribute("data-single", "reader")
+})
+
 test("長い参加者一覧とほかのホストは一緒に送り、詳細は固定する", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await readyToMail(page)

@@ -25,6 +25,7 @@ import { WORKROOM } from "../participant"
 import { WorkRecordLink } from "../record-open/WorkRecordLink"
 import { STAGE_CLOSE } from "../stage"
 import { BOOK_SCREEN_CLOSE } from "../window"
+import { useCanSend } from "../window-io/hooks"
 import { ANSWER_SHEET_SETTLE, TOUR_ANSWER_SHEET_SUBMIT } from "./index"
 import { ANSWER_RECEIPT } from "./receipt"
 import styles from "./SubmittedLayer.module.css"
@@ -117,6 +118,7 @@ function Refused({ value, stage }: { value: SubmittedShown; stage: "refused" | "
   const receipt = useRecord(ANSWER_RECEIPT.id, value.receipt)
   const book = sheet === NO_RECORD ? "" : sheet.book
   const allowed = useAllowedOn(ANSWER_SHEET_SETTLE.id, { sheet: value.receipt, book, outcome: "submitted" }).ok
+  const canSend = useCanSend()
   const resend = resendOf(stage, { receipt: receipt !== NO_RECORD, sheet, workroom: asker !== NO_RECORD })
   if (resend === "received") return <Answered receipt={value.receipt} />
   // ステージがクエスチョンから隣のページへ移っていれば、クエスチョンの最初のページを開き直す
@@ -133,7 +135,7 @@ function Refused({ value, stage }: { value: SubmittedShown; stage: "refused" | "
       <div className={styles.buttons}>
         <ActionButton onClick={back}>{t("Back to the answers")}</ActionButton>
         {resend === "again" ? (
-          <ActionButton primary disabled={!allowed} onClick={() => submit(value.receipt, book, value.gone)}>
+          <ActionButton primary disabled={!allowed || !canSend} onClick={() => submit(value.receipt, book, value.gone)}>
             {t("Submit again")}
           </ActionButton>
         ) : null}

@@ -182,6 +182,8 @@ export const DEFAULT_LAYOUT = defineLayout({
     root: [
       // 字体の並びを先に置く（ほかの物が字を測る前に）
       "@matomezu/base:page-font",
+      // 窓の上に出す帯（窓の中身を下げる）なので、窓より先に置く
+      "@matomezu/base:pane-lost-band",
       "@matomezu/base:window",
       "@matomezu/base:dialog-host",
       "@matomezu/base:menu-host",
@@ -614,6 +616,13 @@ export const DEFAULT_LAYOUT = defineLayout({
 export const UNKNOWN_BROWSER_LAYOUT = defineLayout({
   id: "unknown-browser",
   slots: { root: ["@matomezu/base:open-guide"] },
+  menus: {},
+})
+
+// AI の会話の中のブラウザで、AI が開いたと分からない窓の UI マッピング: 根に、横で開く案内だけを置く
+export const PANE_GUIDE_LAYOUT = defineLayout({
+  id: "pane-guide",
+  slots: { root: ["@matomezu/base:pane-guide"] },
   menus: {},
 })
 

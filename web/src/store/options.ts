@@ -64,6 +64,11 @@ export interface DrawRequest {
 }
 export type DrawResult = { x: number; y: number; w: number; h: number } | { error: string }
 
+// 内蔵ブラウザの窓から、利用者が押せば送れるか: ready 送れる・busy AI がツールを動かしている間は送れない・typing 同じで、AI が字を入れるかもしれない・lost もう送れない（AI が開き直すまで）
+export type PaneSending = "ready" | "busy" | "typing" | "lost"
+// 内蔵ブラウザの窓で、利用者が最後に押した事が、今も常駐に通るか: taken は通る、stale は通らない（押したあとに AI がツールを動かした・送れない時に押した）、none はまだ誰も押していない、undone は AI が字を入れたかもしれないテキストForm を、窓が閉じている
+export type PanePress = "taken" | "stale" | "none" | "undone"
+
 export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> {
   plugins: Ps // ビルトインプラグイン（ビルトインだけが書ける部品を書ける。キーバインドで追加プラグインより先に扱う）
   added?: readonly Plugin[] // 作ったときから入れる追加プラグイン（use で足す物と同じに扱う。use で置き換わらない）
@@ -142,6 +147,13 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
     code(): Promise<BrowserCode>
     list(): Promise<readonly BrowserListed[]>
     revoke(id: string): Promise<boolean>
+  }
+  // 内蔵ブラウザの窓だけが渡す口: 今送れるか（PaneSending）とその変わりの知らせ、最後に押した事が今も通るか（通らないアクションは、行わずに断る）、常駐にふだんのブラウザで matomezu を開いてもらう。無ければ、内蔵ブラウザの窓でない（開くのを頼むと投げる。E471）
+  paneHost?: {
+    sending(): PaneSending
+    watch(listener: () => void): () => void
+    press(): PanePress
+    openUsualBrowser(): Promise<void>
   }
   // 画面 cookie の無いブラウザが、画面コードを打って画面 cookie を受ける口（HTTPS で開いた、開き方の案内の窓だけが渡す）。受けたら true
   redeemCode?: (code: string) => Promise<boolean>

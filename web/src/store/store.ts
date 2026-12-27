@@ -37,8 +37,10 @@ import {
   NO_DENIED_BY,
   NO_ON,
   NO_REFUSAL_KIND,
+  PANE_TEXT_NOT_KEPT,
   type Performed,
   SENT_TO_HOST,
+  warnOnce,
   windowActionsOf,
 } from "./actions"
 import { createClipboardWait } from "./clipboard-wait"
@@ -301,6 +303,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       (staleBuild.from.dataVersion !== staleBuild.to.dataVersion || staleBuild.from.restored !== staleBuild.to.restored)
     )
       return { ok: false, reason: "refused", kind: "stale-build", detail: "the screen is of an older build; reload it" }
+    if (pressRefused()) return { ok: false, reason: "refused", detail: "the user has not pressed since the AI used it" }
     // 同じアクションバルクで前に送った物があれば、これも先に行わない（画面の状態に、送った物の変更がまだ無いため）
     if (openStep()?.sentFrom !== undefined) return sendAhead(id, args, on)
     const ids: string[] = []
@@ -380,6 +383,20 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     if (done.records) next.records = recordsNow
     if (done.counters) next.counters = withCounters(getState().counters, done.counters)
     return { ok: true, result: done.result, next, answer }
+  }
+  // 内蔵ブラウザの窓で、常駐に通らないと分かっているアクションか。行ってから断られると、テキストForm が書いた文を手放すので、行う前に断る。
+  // 利用者が押した物なら、もう一度押すようトーストで知らせ、AI が字を入れたかもしれないので閉じるテキストForm の物なら、そうと知らせる（まだ誰も押していなければ、窓が自分で行った物なので知らせない）
+  const pressRefused = () => {
+    const warn = (message: MessageKey) => warnOnce(getState(), actions, message)
+    const press = localOnly() ? "taken" : (options.paneHost?.press() ?? "taken")
+    if (press === "undone") warn(PANE_TEXT_NOT_KEPT)
+    if (press === "stale")
+      warn(
+        options.paneHost?.sending() === "lost"
+          ? "An edit could not be saved"
+          : "This was not sent. Click the screen once, then try again",
+      )
+    return press !== "taken"
   }
   // アクションを画面で先に行わずに常駐へ送る（状態は変えず、id は常駐が振る）。答えは、常駐が行った結果か断り。ホストが無ければ断る
   const sendAhead = (

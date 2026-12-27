@@ -7,6 +7,7 @@ import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { EmojiText } from "../text/EmojiText"
+import { useCanSend } from "../window-io/hooks"
 import { useAnswerMessage, usePendingMessageById } from "./hooks"
 import styles from "./PendingMessageDialog.module.css"
 
@@ -14,6 +15,7 @@ export function PendingMessageDialog({ args, onClose }: DialogProps<{ message: s
   const t = useMessages(kit)
   const message = usePendingMessageById(args.message)
   const answer = useAnswerMessage()
+  const canSend = useCanSend()
   // 頼んでいる間は二度頼まない
   const asked = useRef(false)
   const [failed, setFailed] = useState(false)
@@ -46,8 +48,12 @@ export function PendingMessageDialog({ args, onClose }: DialogProps<{ message: s
       <p className={styles.body}>{message.body}</p>
       {failed ? <p className={styles.warn}>{t("The answer could not be sent")}</p> : null}
       <div className={styles.buttons}>
-        <ActionButton onClick={() => decide("cancel")}>{t("Cancel")}</ActionButton>
-        <ActionButton onClick={() => decide("approve")}>{t("Approve")}</ActionButton>
+        <ActionButton disabled={!canSend} onClick={() => decide("cancel")}>
+          {t("Cancel")}
+        </ActionButton>
+        <ActionButton disabled={!canSend} onClick={() => decide("approve")}>
+          {t("Approve")}
+        </ActionButton>
       </div>
     </Dialog>
   )

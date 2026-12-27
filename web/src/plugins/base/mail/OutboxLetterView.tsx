@@ -16,6 +16,7 @@ import { NO_AVATAR } from "../settings"
 import { AvatarView } from "../settings/AvatarView"
 import { refusalToast } from "../utils/refusal"
 import { dateTimeText, shownTime } from "../utils/shown-time"
+import { useCanSend } from "../window-io/hooks"
 import { AttachmentCard } from "./AttachmentCard"
 import { type Addressee, addresseeOf, useAddressees } from "./addressees"
 import { OUTBOX_LETTER_WRITE_DIALOG } from "./dialogs"
@@ -109,6 +110,7 @@ export function OutboxLetterReader() {
 function LetterReader({ letter }: { letter: OutboxLetter }) {
   const { lang } = useSettings()
   const t = useMessages(kit)
+  const canSend = useCanSend()
   const catalog = useCoreCatalog()
   const { perform, openDialog, showToast } = useActions()
   const addressees = useAddressees()
@@ -176,7 +178,7 @@ function LetterReader({ letter }: { letter: OutboxLetter }) {
         )}
         <div className={own.buttons}>
           {again && (
-            <ActionButton primary disabled={!sendable || !to?.sendable} onClick={sendAgain}>
+            <ActionButton primary disabled={!canSend || !sendable || !to?.sendable} onClick={sendAgain}>
               {t("Send again")}
             </ActionButton>
           )}

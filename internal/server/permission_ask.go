@@ -100,9 +100,9 @@ func (h *Hub) findWaitLocked(id string) (w *permissionWait, participant, tool st
 }
 
 // startPermissionWait は、セッション sessionID のフックが、鍵 tool のツールの許可の問いに利用者が窓で答えるのを待ち始める。
-// 参加が確定した参加者のセッションでない・窓が無い・その問いがもう終わった・鍵が無い（どの問いか分からない）なら nil
+// 参加が確定した参加者のセッションでない・答えられる窓が無い・その問いがもう終わった・鍵が無い（どの問いか分からない）なら nil
 func (h *Hub) startPermissionWait(sessionID, tool string, call aiwire.PermissionCall, now time.Time) *permissionWait {
-	if sessionID == "" || tool == "" || h.noWindow(now) {
+	if sessionID == "" || tool == "" || h.noAnsweringWindow(now) {
 		return nil
 	}
 	h.mu.Lock()
@@ -139,9 +139,9 @@ func without(waits []*permissionWait, w *permissionWait) []*permissionWait {
 	return slices.DeleteFunc(slices.Clone(waits), func(x *permissionWait) bool { return x == w })
 }
 
-// permissionWaitHolds は、待ち w を続けてよいか（窓があり、参加者がまだ同じ会話に居る）
+// permissionWaitHolds は、待ち w を続けてよいか（答えられる窓があり、参加者がまだ同じ会話に居る）
 func (h *Hub) permissionWaitHolds(w *permissionWait, now time.Time) bool {
-	if h.noWindow(now) {
+	if h.noAnsweringWindow(now) {
 		return false
 	}
 	h.mu.Lock()

@@ -10,7 +10,7 @@ import {
   useRecord,
   useT,
 } from "../../plugin-api/ui"
-import { ActionButton, Dialog, Problem, useAddressees, useDownloadText } from "../base/ui"
+import { ActionButton, Dialog, Problem, useAddressees, useCanSend, useDownloadText } from "../base/ui"
 import { comparisonRows } from "./comparison"
 import { kit } from "./kit"
 import { SEND } from "./mail"
@@ -385,6 +385,7 @@ function SendSettings({ current, close }: { current: Settings; close: () => void
   const hosts = peers.filter(p => p.sendable && selected.includes(p.hostId)).map(p => p.hostId)
   const args = { id: current.id, expected: snapshot(current), hosts }
   const allowed = useAllowedOn(SEND.id, args).ok
+  const canSend = useCanSend()
   async function send() {
     setSending(true)
     const result = await actions.performConfirmed(SEND.id, args)
@@ -416,7 +417,7 @@ function SendSettings({ current, close }: { current: Settings; close: () => void
         <ActionButton disabled={sending} onClick={close}>
           {t("Cancel")}
         </ActionButton>
-        <ActionButton primary disabled={!allowed || !hosts.length || sending} onClick={send}>
+        <ActionButton primary disabled={!canSend || !allowed || !hosts.length || sending} onClick={send}>
           {t("Send")}
         </ActionButton>
       </footer>

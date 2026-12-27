@@ -1,0 +1,34 @@
+package aiwire
+
+// PanePath は、AI の会話の中のブラウザ（内蔵ブラウザ）を AI が動かす前と後を、フックが知らせる口（POST。PaneCall に PaneMarks で答える）。
+// 会話が matomezu に参加していなくても知らせる
+const PanePath = "api/ai/pane"
+
+// PaneStep は、内蔵ブラウザについての知らせの種類
+type PaneStep string
+
+const (
+	PaneToolStart PaneStep = "start"     // ツールを動かす前
+	PaneToolEnd   PaneStep = "end"       // ツールが終わった（失敗した物も）
+	PaneTurnEnd   PaneStep = "turn"      // ターンが終わった
+	PaneInterrupt PaneStep = "interrupt" // 利用者がターンを止めた
+)
+
+// PaneCall は、会話 Session での知らせ。Call はツールの呼び出しの id（ツールの知らせのときだけ）
+type PaneCall struct {
+	Step    PaneStep `json:"step"`
+	Session string   `json:"session"`
+	Host    string   `json:"host,omitempty"` // AI のプログラムのプロセス id（会話をクリアすると、同じプロセスのまま Session が替わる）
+	Call    string   `json:"call,omitempty"`
+	Touches bool     `json:"touches,omitempty"` // 窓の中身を扱えるツールか（部品が知らないツールも）
+	Opens   int      `json:"opens,omitempty"`   // そのツールが開く matomezu の番地の数
+	Types   bool     `json:"types,omitempty"`   // 窓に字を入れうるツールか（押す物・部品が知らないツールも。見るだけの物は false）
+	Seconds int      `json:"seconds,omitempty"` // そのツールに掛かる長さの見積もり（秒）
+}
+
+// PaneMarks は、開く番地に 1 つずつ足す印（PaneCall の Opens の数）。
+// Wait が 0 でなければ、前に止めたツールがまだ動いているかもしれないので、番地を開かせず、Wait 秒待たせる（印は無い）
+type PaneMarks struct {
+	Marks []string `json:"marks"`
+	Wait  int      `json:"wait,omitempty"`
+}

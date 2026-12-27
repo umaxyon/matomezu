@@ -3,6 +3,13 @@ import { defineMessages } from "../../../core/i18n/messages"
 
 export const OPEN_GUIDE_MESSAGES = defineMessages({
   "How to open matomezu": { en: "How to open matomezu", ja: "matomezu の開き方" },
+  "How to open matomezu beside the chat": {
+    en: "How to open matomezu beside the chat",
+    ja: "matomezu を横で開くには",
+  },
+  "Ask the AI like this": { en: "Ask the AI like this", ja: "AI に、次のように頼んでください" },
+  "“{words}”": { en: "“{words}”", ja: "「{words}」" },
+  "open matomezu beside the chat": { en: "open matomezu beside the chat", ja: "matomezu を横で開いて" },
   "Too many windows are open": { en: "Too many windows are open", ja: "開いている窓が多すぎます" },
   "Close another window in this browser, and matomezu opens here": {
     en: "Close another window in this browser, and matomezu opens here",

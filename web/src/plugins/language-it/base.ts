@@ -1319,6 +1319,18 @@ export const IT_BASE = {
   "@matomezu/base:Copy": "Copia",
   "@matomezu/base:Copied": "Copiato",
   "@matomezu/base:Could not copy": "Impossibile copiare",
+  "@matomezu/base:This tab can no longer send": "Questa scheda non può più inviare",
+  "@matomezu/base:Ask the AI to “{words}” to send again": "Chiedi all’IA “{words}” per poter inviare di nuovo",
+  "@matomezu/base:How to open matomezu beside the chat": "Come aprire matomezu accanto alla chat",
+  "@matomezu/base:Ask the AI like this": "Chiedilo così all’IA",
+  "@matomezu/base:“{words}”": "“{words}”",
+  "@matomezu/base:open matomezu beside the chat": "apri matomezu accanto alla chat",
+  "@matomezu/base:The text you have not sent will be lost. Copy it first":
+    "Il testo non inviato andrà perso. Copialo prima",
+  "@matomezu/base:You can see this in your browser": "Puoi vederlo nel browser",
+  "@matomezu/base:Open in your usual browser": "Apri nel browser abituale",
+  "@matomezu/base:Could not open it. If matomezu has stopped, run “{command}” in a terminal":
+    "Impossibile aprire. Se matomezu si è arrestato, esegui “{command}” in un terminale",
   "@matomezu/base:Wait nudge": "Sollecito",
   "@matomezu/base:Send a wait nudge": "Invia un sollecito",
   "@matomezu/base:Mark a wait nudge answered": "Segna sollecito come risposto",

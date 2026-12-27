@@ -80,6 +80,8 @@ const memos = useRecords(MEMO.id, {
 
 `useScreen` から開いた画面の引数を読み、`useRecords` で新しい順に最大 50 件を取得します。各行のボタンで `perform(MEMO_DONE.id, {}, { record: m.id })` を呼ぶと、そのメモが完了して一覧から外れます。
 
+答えや郵便を送るボタンは、`useCanSend()` が false の間は押せなくします。AI の会話の中のブラウザ（内蔵ブラウザ）で開いた窓では、AI がそのブラウザを操作している間と、その窓から送れなくなったあとに false になります。
+
 ```tsx
 const view = defineWidget({
   id: kit.name("memo-screen-view"),

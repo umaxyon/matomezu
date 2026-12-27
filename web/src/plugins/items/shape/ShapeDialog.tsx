@@ -220,6 +220,7 @@ function ShapeDialog({
               value={size}
               accepts={n => n >= CAPTION_SIZE.min && n <= CAPTION_SIZE.max}
               onTyped={setSize}
+              onUndone={setSize}
             />
           </div>
         )}

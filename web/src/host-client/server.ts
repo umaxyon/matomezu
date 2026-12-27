@@ -60,6 +60,7 @@ import {
   HelloSchema,
   HostPeersSchema,
   HostStatusSchema,
+  PaneStateSchema,
   ParticipantCallSchema,
   ParticipantLiveFieldsSchema,
   ParticipantLiveSchema,
@@ -174,6 +175,21 @@ export function serverClient(net: Net = browserNet): HostClient {
         body: JSON.stringify({ client, warnings }),
       })
       .catch(() => {})
+  }
+  // 内蔵ブラウザの窓なら、つなぐたびに、タブの鍵の様子（pane）を受け始める。頼みが届かなければ、同じつながりの間は頼み直す
+  const listenPane = () => {
+    if (!net.pane) return
+    const to = client
+    const again = () => {
+      net.later(() => client === to && listenPane(), RETRY_MS)
+    }
+    void net
+      .fetch("api/pane/listen", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ client }),
+      })
+      .then(res => res.status >= 500 && again(), again)
   }
   let retell: (() => void) | null = null // 見ているものを知らせ直す（connect で作る。常駐は窓の見ているものをつながりごとに持つので、つなぎ直したら知らせ直す）
   let instance: MatomezuInstance | null = null
@@ -501,6 +517,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       const hello = HelloSchema.parse(JSON.parse(data))
       client = hello.client
       watch.opened()
+      listenPane()
       // 承認待ちは常駐がつないだ直後に、あるときだけ送り直す。持っている物は捨てる（切れていた間に、終わった承認待ちがある）
       if (pendingMessages?.length) {
         pendingMessages = []
@@ -722,6 +739,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       touched = { ...touched, [e.book]: e.at }
       show()
     })
+    on("pane", data => net.pane?.told(PaneStateSchema.parse(JSON.parse(data))))
     on("keep", () => {}) // 待ちを始め直すためだけに受ける
     // 機能台帳が変わった: 読めない物のフォルダへ移った・戻った物と、版を移し替えたページがあれば、読み直したあとの窓に運ぶ（この窓が設定で無効にして移した物は、確かめたので運ばない）
     on("plugins", data => {

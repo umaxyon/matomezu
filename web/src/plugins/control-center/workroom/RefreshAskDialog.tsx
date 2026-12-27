@@ -9,12 +9,13 @@ import { REFRESH_CLEAR, REFRESH_COMPACT, type RefreshMode } from "../../../plugi
 import type { DialogProps } from "../../../plugin-api/ui"
 import { useActions, useMessages } from "../../../plugin-api/ui"
 import { NO_OCCUPANT } from "../../base"
-import { ActionButton, Dialog, HelpButton, RowChoices, useAskRefresh, useWorkroomRows } from "../../base/ui"
+import { ActionButton, Dialog, HelpButton, RowChoices, useAskRefresh, useCanSend, useWorkroomRows } from "../../base/ui"
 import { kit } from "../kit"
 import styles from "./WorkroomLeaveDialog.module.css"
 
 export function RefreshAskDialog({ args, onClose }: DialogProps<{ workroom: string; participant: string }>) {
   const t = useMessages(kit)
+  const canSend = useCanSend()
   const { showToast } = useActions()
   const ask = useAskRefresh()
   const [mode, setMode] = useState<RefreshMode>(REFRESH_CLEAR)
@@ -61,7 +62,7 @@ export function RefreshAskDialog({ args, onClose }: DialogProps<{ workroom: stri
       <div className={styles.buttons}>
         <ActionButton
           primary
-          disabled={modes.length === 0}
+          disabled={!canSend || modes.length === 0}
           onClick={() => {
             onClose()
             ask(args.workroom, args.participant, choosing ? mode : (modes[0] ?? REFRESH_CLEAR)).then(ok => {

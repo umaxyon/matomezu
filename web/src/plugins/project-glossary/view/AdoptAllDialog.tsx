@@ -11,7 +11,7 @@ import {
   useRecords,
 } from "../../../plugin-api/ui"
 import { refusalMessage } from "../../base"
-import { ActionButton, Dialog, EmojiText, Problem, TextAround, useRecordEditLock } from "../../base/ui"
+import { ActionButton, Dialog, EmojiText, Problem, TextAround, useCanSend, useRecordEditLock } from "../../base/ui"
 import type { AdoptAllDialogArgs } from "../dialogs"
 import { kit } from "../kit"
 import { consulting, TERM_PROPOSAL, waiting, wordOf } from "../proposal"
@@ -30,6 +30,7 @@ export function AdoptAllDialog({ args, onClose }: DialogProps<AdoptAllDialogArgs
   )
   const [refused, setRefused] = useState<{ key: MessageKey; word?: string } | null>(null)
   const [sending, setSending] = useState(false)
+  const canSend = useCanSend()
   const allowed = useAllowedOn(TERM_ADOPT_ALL.id, { proposal: args.proposal }).ok
   const over = proposal === undefined || consulting(proposal)
   useRecordEditLock(TERM_PROPOSAL.id, over ? [] : [args.proposal])
@@ -59,7 +60,7 @@ export function AdoptAllDialog({ args, onClose }: DialogProps<AdoptAllDialogArgs
       actions={
         <>
           <ActionButton onClick={onClose}>{t("Cancel")}</ActionButton>
-          <ActionButton primary disabled={!allowed || sending || !page} onClick={adopt}>
+          <ActionButton primary disabled={!canSend || !allowed || sending || !page} onClick={adopt}>
             {t("Adopt")}
           </ActionButton>
         </>

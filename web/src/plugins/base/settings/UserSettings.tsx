@@ -257,7 +257,7 @@ function TextInput({
     if (draft !== null && !draft.unreadable) onCommit(draft.text)
     setDraft(null)
   }
-  useOnUnmount(commit)
+  useOnUnmount(commit, { value: draft, restore: setDraft })
   const props = {
     className: styles.control,
     "aria-label": label,
