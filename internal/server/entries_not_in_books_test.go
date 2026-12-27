@@ -364,7 +364,7 @@ func TestRowsKeepTheirSettings(t *testing.T) {
 	if err := hub.loadTables(); err != nil {
 		t.Fatal(err)
 	}
-	b1, b2 := string(hub.books["b1"].body), string(hub.books["b2"].body)
+	b1, b2 := string(hub.assemble("b1", false)), string(hub.assemble("b2", false))
 	if !strings.HasPrefix(b1, `{"id":"b1",`) || strings.Count(b1, settings) != 1 {
 		t.Fatalf("book b1 = %s; want its settings", b1)
 	}

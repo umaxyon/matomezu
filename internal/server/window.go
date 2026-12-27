@@ -327,7 +327,7 @@ func (h *Hub) shownOf(s Show) (shownTo, error) {
 		return h.binderShown(s)
 	}
 	if s.Book != "" {
-		if _, ok := h.books[s.Book]; !ok || h.outOfSight(s.Book) {
+		if !h.hasBook(s.Book) || h.outOfSight(s.Book) {
 			return to, ErrNoBook
 		}
 		if s.Page != "" && h.bookShowingPage(s.Page) != s.Book {

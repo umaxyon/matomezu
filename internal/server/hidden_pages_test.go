@@ -43,8 +43,6 @@ func hiddenPagesHub(t *testing.T) *Hub {
 		h.pages[id] = newPageRow(json.RawMessage(page(id, id == "hidden" || id == "hslide" || id == "outhidden" || id == "ohp")), 1)
 		h.places[id] = at
 	}
-	h.books["b"] = newEntry(json.RawMessage(`{"id":"b","title":"b","lineup":[`+page("shown", false)+`,`+page("hidden", true)+
-		`,{"kind":"binder","id":"bd","title":"bd","pageType":"t","lineup":[`+page("slide", false)+`,`+page("hslide", true)+`]}]}`), 1)
 	return h
 }
 

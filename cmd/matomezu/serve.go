@@ -128,6 +128,7 @@ func (c *serveCmd) Run() error {
 	if err != nil {
 		return err
 	}
+	usualMemory := server.LeanMemory()
 	// ホストのエンジンの用意はデータを読まないので、データベースを開く間に並べて行う
 	newEngine := async(engine.New)
 	store, dirty, err := openStore(h, db)
@@ -327,6 +328,7 @@ func (c *serveCmd) Run() error {
 		return err
 	}
 	defer h.RemoveServer()
+	usualMemory()
 	fmt.Println(url)
 
 	done := make(chan error, 1)

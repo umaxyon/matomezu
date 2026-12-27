@@ -83,8 +83,8 @@ func TestBooksInFoldersAreBooksOfTheHub(t *testing.T) {
 	defer hub.mu.Unlock()
 	// プロジェクト情報のブックは除いて見る
 	yard := yardBooksHeld(hub)
-	if !slices.Equal(withoutYardBooks(yard, hub.order), []string{"b1", "b2"}) || len(hub.books) != 2+len(yard) {
-		t.Fatalf("order = %v, books %v", hub.order, slices.Sorted(maps.Keys(hub.books)))
+	if !slices.Equal(withoutYardBooks(yard, hub.order), []string{"b1", "b2"}) {
+		t.Fatalf("order = %v", hub.order)
 	}
 	for page, book := range map[string]string{"p1": "b1", "s1": "b2", "f1": "b2", "b1": "", "d2": ""} {
 		if got := hub.bookOfEntry(page); got != book {

@@ -27,22 +27,28 @@ func (h *Hub) annotated(ids []string) ([]engine.Annotated, []string) {
 	return h.annotatedIn(ids)
 }
 
+// stageEntryIDs は、ステージエントリの id の全部（ブックを並びの順に、続けてブックの外のページ・バインダ。h.mu を持って呼ぶ）
+func (h *Hub) stageEntryIDs() []string {
+	ids := slices.Clone(h.order)
+	for _, e := range h.stageEntriesNotInBooks() {
+		ids = append(ids, e.ID)
+	}
+	return ids
+}
+
 // annotatedIn は annotated の中身（h.mu を持って呼ぶ）
 func (h *Hub) annotatedIn(ids []string) ([]engine.Annotated, []string) {
 	var pairs []engine.Annotated
 	var kept []string
 	if ids == nil {
-		ids = slices.Clone(h.order)
-		for _, e := range h.stageEntriesNotInBooks() {
-			ids = append(ids, e.ID)
-		}
+		ids = h.stageEntryIDs()
 	}
 	for _, id := range ids {
-		if e, ok := h.books[id]; ok {
+		if h.hasBook(id) {
 			lists := h.annotationsIn(id)
 			maps.DeleteFunc(lists, func(page string, _ json.RawMessage) bool { return h.outOfSight(page) })
 			if !h.outOfSight(id) && len(lists) > 0 {
-				pairs = append(pairs, engine.AnnotatedBook(e.body, lists))
+				pairs = append(pairs, engine.AnnotatedBook(h.assemble(id, false), lists))
 				kept = append(kept, id)
 			}
 			continue
@@ -252,8 +258,7 @@ func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	for _, b := range o.Hub.AIBooks() {
-		title, _, _ := rowHead(b.Body)
-		add(stageEntry{Kind: storage.KindBook, ID: b.ID}, title)
+		add(stageEntry{Kind: storage.KindBook, ID: b.ID}, b.Title)
 	}
 	// 聞いた会話のセッション（session。フックが渡す）の AI の作業机のブック（今の作業のブックと、作業中ならワークルーム自身のブックと、管理者なら管理者のブック。
 	// バックヤードの中なので AIBooks に無い）も

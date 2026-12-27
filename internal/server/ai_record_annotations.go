@@ -131,8 +131,8 @@ func (h *Hub) libraryTitle(kind, id string) string {
 	}
 	switch kind {
 	case shownBook:
-		if b, ok := h.books[id]; ok {
-			return bodyTitle(b.body)
+		if h.hasBook(id) {
+			return bodyTitle(h.folders[id].body)
 		}
 	case shownPage:
 		if p, ok := h.pages[id]; ok {

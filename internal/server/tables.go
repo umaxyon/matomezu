@@ -3,7 +3,7 @@ package server
 // ページとフォルダの表: 常駐が持つブックのデータは、ページ 1 枚ずつとフォルダ 1 つずつ（置き場所と同じ単位。版もそれぞれが持つ）。
 // フォルダは、書庫ホーム・ゴミ箱・フォルダ・ブック・バインダ（storage/library.go）。どれもエントリ（ページ・バインダ・ブック・フォルダ）の id を順に持つ。
 // エントリの入っているフォルダは places にも持つ（ページから持ち主のブックを引くのに使う）。
-// ブックの本文（並びにページとバインダの中身ごと持つ形）が要る所（AI に見せる・エンジンに確かめさせる）には、ここで組んだ物を渡す（books。変わったブックだけ組み直す）。
+// ブックの本文（並びにページとバインダの中身ごと持つ形）が要る所（AI に見せる・エンジンに確かめさせる）には、要るたびにここで組んだ物を渡す（組んだ物は持たない。1 冊を組むのは速く、持つとページの本文を 2 つずつ持つことになる）。
 // 組むのは形だけ: フォルダの lineup のうち、id だけのエントリ（kind と id だけを持つ）を、表の中身に替える（core/folders-unreadable.ts の rawBooksOf と同じ決まり）。
 // ブックは、役（folderRole）が home・trash・folder・binder のどれでもないフォルダ（形の壊れた物も、読めないブックとして 1 冊に数える）
 
@@ -200,12 +200,10 @@ func (h *Hub) loadTables() error {
 		h.folders[f.ID] = newFolderRow(f.Body, f.Version)
 	}
 	h.places = places
-	h.books = map[string]entry{}
 	h.order = nil
 	for _, f := range folders {
 		if h.folders[f.ID].isBook() {
 			h.order = append(h.order, f.ID)
-			h.rebuild(f.ID)
 		}
 	}
 	return nil
@@ -258,16 +256,17 @@ func (h *Hub) assemble(id string, binder bool) json.RawMessage {
 	return out
 }
 
-// rebuild は、ブック ids の組んだ本文を作り直す（ブックのフォルダが無くなっていれば・ブックでないフォルダなら、books から外す。h.mu を持って呼ぶ）
-func (h *Hub) rebuild(ids ...string) {
-	for _, id := range ids {
-		f, ok := h.folders[id]
-		if !ok || !f.isBook() {
-			delete(h.books, id)
-			continue
+// pagesIn は、ブック book の並びのページの id（バインダの中も。並びの順。h.mu を持って呼ぶ）
+func (h *Hub) pagesIn(book string) []string {
+	out := []string{}
+	for _, id := range h.folders[book].entries {
+		if f, ok := h.folders[id]; ok {
+			out = append(out, f.entries...)
+		} else {
+			out = append(out, id)
 		}
-		h.books[id] = newEntry(h.assemble(id, false), f.version)
 	}
+	return out
 }
 
 // bookOfEntry は、エントリ（ページかバインダ）id を持っているブックの id: 入っているフォルダを上へたどって、最初のブック（どのブックにも入っていなければ空。h.mu を持って呼ぶ）

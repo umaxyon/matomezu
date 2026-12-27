@@ -1,7 +1,10 @@
 package engine
 
 import (
+	"cmp"
 	"encoding/json"
+	"maps"
+	"slices"
 )
 
 // SearchText は、レコード 1 件の、横断検索に使う文字（題と本文。どちらも空でありうる）
@@ -88,7 +91,50 @@ func (e *Engine) AIFulls(kind string, records []json.RawMessage, src Source) (fu
 }
 
 // KeysOf は、種類 subject のレコード records（id → レコード）の索引キーの値（id → 名前 → 値）
-func (e *Engine) KeysOf(subject string, records map[string]json.RawMessage) (keys map[string]map[string]any, err error) {
+// レコードは、大きさで分けて渡す（recordsInParts）
+func (e *Engine) KeysOf(subject string, records map[string]json.RawMessage) (map[string]map[string]any, error) {
+	keys := make(map[string]map[string]any, len(records))
+	err := recordsInParts(records, func(part map[string]json.RawMessage) error {
+		got, err := e.keysOfPart(subject, part)
+		maps.Copy(keys, got)
+		return err
+	})
+	return keys, err
+}
+
+// recordsInParts は、レコード records（id → レコード）を、id の順に PartsBySize で分けて ask に渡す
+// （一度に渡すと、エンジンのメモリが本文の何倍も要る。レコードが無ければ呼ばない。ask が error を返せば、そこでやめる）
+func recordsInParts(records map[string]json.RawMessage, ask func(part map[string]json.RawMessage) error) error {
+	ids := slices.Sorted(maps.Keys(records))
+	for _, p := range PartsBySize(len(ids), func(i int) int { return len(records[ids[i]]) }) {
+		part := make(map[string]json.RawMessage, p[1]-p[0])
+		for _, id := range ids[p[0]:p[1]] {
+			part[id] = records[id]
+		}
+		if err := ask(part); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// addCounts は、移し替えた数 counts に more を、プラグインごとに足し合わせた並び（ページとレコードの和の多い順）
+func addCounts(counts, more []Migrated) []Migrated {
+	for _, m := range more {
+		i := slices.IndexFunc(counts, func(c Migrated) bool { return c.Plugin == m.Plugin })
+		if i < 0 {
+			counts = append(counts, m)
+			continue
+		}
+		counts[i].Pages += m.Pages
+		counts[i].Records += m.Records
+	}
+	slices.SortStableFunc(counts, func(a, b Migrated) int { return cmp.Compare(b.Pages+b.Records, a.Pages+a.Records) })
+	return counts
+}
+
+// keysOfPart は KeysOf の、1 回で渡す分
+func (e *Engine) keysOfPart(subject string, records map[string]json.RawMessage) (keys map[string]map[string]any, err error) {
 	b, err := json.Marshal(records)
 	if err != nil {
 		return nil, err
@@ -99,7 +145,19 @@ func (e *Engine) KeysOf(subject string, records map[string]json.RawMessage) (key
 }
 
 // SearchTextsOf は、種類 subject のレコード records（id → レコード）の、横断検索に使う文字（id → 題と本文）。形に合わないレコードは含めない
-func (e *Engine) SearchTextsOf(subject string, records map[string]json.RawMessage) (texts map[string]SearchText, err error) {
+// レコードは、大きさで分けて渡す（recordsInParts）
+func (e *Engine) SearchTextsOf(subject string, records map[string]json.RawMessage) (map[string]SearchText, error) {
+	texts := make(map[string]SearchText, len(records))
+	err := recordsInParts(records, func(part map[string]json.RawMessage) error {
+		got, err := e.searchTextsOfPart(subject, part)
+		maps.Copy(texts, got)
+		return err
+	})
+	return texts, err
+}
+
+// searchTextsOfPart は SearchTextsOf の、1 回で渡す分
+func (e *Engine) searchTextsOfPart(subject string, records map[string]json.RawMessage) (texts map[string]SearchText, err error) {
 	b, err := json.Marshal(records)
 	if err != nil {
 		return nil, err
@@ -219,7 +277,22 @@ type RecordsMatched struct {
 }
 
 // MatchRecordVersions は、今の対象の定義と違う版で書いたレコードの行 rows を、今の版に合わせる（core/records.ts の matchRecordVersions）
+// 行は、大きさで分けて渡す（PartsBySize）
 func (e *Engine) MatchRecordVersions(rows []OtherVersionRow) (out RecordsMatched, err error) {
+	for _, p := range PartsBySize(len(rows), func(i int) int { return len(rows[i].Record) }) {
+		got, err := e.matchRecordVersionsPart(rows[p[0]:p[1]])
+		if err != nil {
+			return out, err
+		}
+		out.Migrated = append(out.Migrated, got.Migrated...)
+		out.Warnings = append(out.Warnings, got.Warnings...)
+		out.Counts = addCounts(out.Counts, got.Counts)
+	}
+	return out, nil
+}
+
+// matchRecordVersionsPart は MatchRecordVersions の、1 回で渡す分
+func (e *Engine) matchRecordVersionsPart(rows []OtherVersionRow) (out RecordsMatched, err error) {
 	b, err := json.Marshal(rows)
 	if err != nil {
 		return out, err
@@ -241,7 +314,20 @@ type PageCopiesMatched struct {
 }
 
 // MatchPageCopies は、ページの写しを持つ種類 subject のレコード records（id → レコード）の写しを、今の定義の版に合わせる（core/records.ts の matchPageCopies）
+// レコードは、大きさで分けて渡す（recordsInParts）
 func (e *Engine) MatchPageCopies(subject string, records map[string]json.RawMessage) (out PageCopiesMatched, err error) {
+	err = recordsInParts(records, func(part map[string]json.RawMessage) error {
+		got, err := e.matchPageCopiesPart(subject, part)
+		out.Migrated = append(out.Migrated, got.Migrated...)
+		out.Warnings = append(out.Warnings, got.Warnings...)
+		out.Counts = addCounts(out.Counts, got.Counts)
+		return err
+	})
+	return out, err
+}
+
+// matchPageCopiesPart は MatchPageCopies の、1 回で渡す分
+func (e *Engine) matchPageCopiesPart(subject string, records map[string]json.RawMessage) (out PageCopiesMatched, err error) {
 	b, err := json.Marshal(records)
 	if err != nil {
 		return out, err

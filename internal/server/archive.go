@@ -78,7 +78,7 @@ type archived struct {
 
 // ExportArchive は、種類 subject の id のレコードのアーカイブの zip を w に書く。元のレコードが無ければ ErrNoArchiveRoot、途中でやめられれば refusedArchive
 func (h *Hub) ExportArchive(w io.Writer, subject, id string, steps *archiveSteps) error {
-	defer leanMemory()()
+	defer LeanMemory()()
 	a, err := h.archive(subject, id, steps)
 	if err != nil {
 		return err
