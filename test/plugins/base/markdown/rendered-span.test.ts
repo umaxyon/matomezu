@@ -81,3 +81,24 @@ test("原文の範囲から作った Range を逆に引くと、元の範囲に�
   whole.setEnd(parts[1]!.endContainer, parts[1]!.endOffset)
   expect(renderedSpan(root, blocks, whole)).toEqual({ start: 20, end: 23 })
 })
+
+test("前に字が足されて描いたときの位置からずれたブロックは、今のブロックの頭との差で直す。ブロックの外の字は直さない", () => {
+  const root = drawn()
+  const note = document.createElement("section")
+  note.innerHTML = '<span data-markdown-at="60">脚注</span>'
+  root.append(note)
+  // 見出しのあとに 4 字足した。段落 2 つは描き直していない
+  const moved = blocks.map((b, i) => ({
+    range: i === 0 ? b.range : { start: b.range.start + 4, end: b.range.end + 4 },
+  })) as unknown as MarkdownBlock[]
+  for (const [hit, drawnText] of [
+    [{ start: 2, end: 5 }, "見出し"],
+    [{ start: 13, end: 15 }, "太い"],
+    [{ start: 29, end: 31 }, "cd"],
+    [{ start: 60, end: 62 }, "脚注"],
+  ] as const) {
+    const [range] = renderedRanges(root, moved, [hit])
+    expect(range?.toString()).toBe(drawnText)
+    expect(range && renderedSpan(root, moved, range)).toEqual(hit)
+  }
+})

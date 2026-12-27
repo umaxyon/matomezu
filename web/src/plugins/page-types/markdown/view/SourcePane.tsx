@@ -32,13 +32,13 @@ import {
 } from "../../../base/ui"
 import { SOURCE_KEY_SCOPE } from "../markdown"
 import type { PaneMarks } from "../scroll-sync"
-import { type SourceChunk, type SourceLines, sourceChunks, sourceLinesOf } from "../source-chunks"
+import { type HeldSource, heldSourceOf } from "../source-chunks"
 import { caretMoved, followCaret, PAUSED, planWrite, type Writing, wrote } from "../source-edit"
 import { CURRENT_LINE, LINE_NUMBERS, SHOW_WHITESPACE } from "../source-look"
 import { TAB_KEY, tabKeyText } from "../tab-key"
 import styles from "./MarkdownView.module.css"
 import { mirrorMarks, mirrorRanges, SourceMirror } from "./SourceMirror"
-import { scrollToRange } from "./search-ranges"
+import { scrollToRange } from "./scroll-to-range"
 
 const NO_LOCK: readonly string[] = []
 const NO_MARKS: PaneMarks = { blocks: new Map(), end: 0 }
@@ -71,8 +71,8 @@ export function SourcePane({ outermost, page, text, scrollRef, onScroll }: Props
   const caret = useRef<number | null>(null) // 次に描いたあとに置く書く所
   const mirror = useRef<HTMLPreElement>(null)
   // 写しに描く行のまとまり。書いている物が変わったら、前のまとまりから作り直す（変わっていないまとまりは同じ物のまま）
-  const [held, setHeld] = useState<Held>(() => heldOf(draft, []))
-  const now = held.text === draft ? held : heldOf(draft, held.chunks)
+  const [held, setHeld] = useState<HeldSource>(() => heldSourceOf(draft, []))
+  const now = held.text === draft ? held : heldSourceOf(draft, held.chunks)
   if (now !== held) setHeld(now)
   const { chunks, lines } = now
 
@@ -233,11 +233,4 @@ export function SourcePane({ outermost, page, text, scrollRef, onScroll }: Props
       </div>
     </div>
   )
-}
-
-// 書いている物 text と、その行のまとまり・行を引く表
-type Held = { text: string; chunks: readonly SourceChunk[]; lines: SourceLines }
-function heldOf(text: string, was: readonly SourceChunk[]): Held {
-  const chunks = sourceChunks(text, was)
-  return { text, chunks, lines: sourceLinesOf(chunks) }
 }

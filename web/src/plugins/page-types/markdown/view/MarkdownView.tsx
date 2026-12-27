@@ -72,7 +72,7 @@ import { type PageScroll, positionOf, remember, SCROLL_STATE, type Scrolls } fro
 import { followScroll, type PaneMarks } from "../scroll-sync"
 import styles from "./MarkdownView.module.css"
 import { SourcePane } from "./SourcePane"
-import { scrollToRange } from "./search-ranges"
+import { scrollToRange } from "./scroll-to-range"
 import { usePaneSwap } from "./usePaneSwap"
 
 const TITLES = { source: "Source", rendered: "Preview" } as const

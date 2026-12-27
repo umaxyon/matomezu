@@ -8,7 +8,7 @@ export interface SourceChunk {
 }
 
 const CHUNK_LINES = 100
-// これより短いまとまりは作らない（原文がこれより短いときのほかは）
+// 変わった所がこれより短ければ、隣のまとまりと合わせる（短い原文だったときのまとまりは、そのまま残ることがある）
 const MIN_LINES = 50
 
 const holds = (lines: readonly string[], at: number, chunk: SourceChunk): boolean =>
@@ -95,4 +95,16 @@ export function sourceLinesOf(chunks: readonly SourceChunk[]): SourceLines {
       return { chunk, line: index - (firsts[chunk] ?? 0), offset: position - (starts[index] ?? 0) }
     },
   }
+}
+
+// 原文 text と、その行のまとまり・行を引く表
+export interface HeldSource {
+  text: string
+  chunks: readonly SourceChunk[]
+  lines: SourceLines
+}
+// 前のまとまり was から作る（変わっていないまとまりは同じ物を使う）
+export function heldSourceOf(text: string, was: readonly SourceChunk[]): HeldSource {
+  const chunks = sourceChunks(text, was)
+  return { text, chunks, lines: sourceLinesOf(chunks) }
 }
