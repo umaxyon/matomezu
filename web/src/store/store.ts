@@ -37,8 +37,10 @@ import {
   NO_DENIED_BY,
   NO_ON,
   NO_REFUSAL_KIND,
+  PANE_TEXT_NOT_KEPT,
   type Performed,
   SENT_TO_HOST,
+  warnOnce,
   windowActionsOf,
 } from "./actions"
 import { createClipboardWait } from "./clipboard-wait"
@@ -385,14 +387,11 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   // 内蔵ブラウザの窓で、常駐に通らないと分かっているアクションか。行ってから断られると、テキストForm が書いた文を手放すので、行う前に断る。
   // 利用者が押した物なら、もう一度押すようトーストで知らせ、AI が字を入れたかもしれないので閉じるテキストForm の物なら、そうと知らせる（まだ誰も押していなければ、窓が自分で行った物なので知らせない）
   const pressRefused = () => {
-    const warnOnce = (message: MessageKey) => {
-      if (!getState().toasts.some(t => t.message === message)) actions.showToast({ kind: "warn", message })
-    }
+    const warn = (message: MessageKey) => warnOnce(getState(), actions, message)
     const press = localOnly() ? "taken" : (options.paneHost?.press() ?? "taken")
-    if (press === "undone")
-      warnOnce("Text that changed while the AI was using this browser was not kept. Check what you wrote")
+    if (press === "undone") warn(PANE_TEXT_NOT_KEPT)
     if (press === "stale")
-      warnOnce(
+      warn(
         options.paneHost?.sending() === "lost"
           ? "An edit could not be saved"
           : "This was not sent. Click the screen once, then try again",

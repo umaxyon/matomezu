@@ -35,7 +35,7 @@ export interface PaneWindow {
   clearCarried(): void // 前の文書がこのタブに残した物を消す
   newKey(): string
   register(grant: string, headers: Record<string, string>): Promise<boolean> // 渡し状と引き換えに、鍵を常駐に登録する
-  onPress(listener: () => void): void // 利用者か AI がポインターで押したか、物を落としたら、画面の部品より先に呼ぶ
+  onPress(listener: () => void): void // 利用者か AI がポインターで押したか、OS からファイルを落としたら、画面の部品より先に呼ぶ
   onKey(listener: () => void): void // ポインターを使わずに（キーや読み上げソフトで）操作したら呼ぶ
   onInput(listener: () => void): void // 何かが打ち込まれたら呼ぶ
   focused(): unknown // 今、焦点の在る部品
@@ -129,10 +129,12 @@ const browserPaneWindow: PaneWindow = {
     return res.ok && ((await res.json()) as { ok?: unknown }).ok === true
   },
   // 文書の中のプログラムが作った知らせは、押した物と見ない
-  // ほかのアプリから落とした物（ファイルなど）には pointerdown が来ないので、drop も見る
+  // OS から落としたファイルには pointerdown が来ないので、drop も見る
   onPress: listener => {
-    for (const name of ["pointerdown", "drop"])
-      window.addEventListener(name, e => e.isTrusted && listener(), { capture: true })
+    window.addEventListener("pointerdown", e => e.isTrusted && listener(), { capture: true })
+    window.addEventListener("drop", e => e.isTrusted && e.dataTransfer?.types.includes("Files") && listener(), {
+      capture: true,
+    })
   },
   onKey: listener => {
     for (const name of ["keydown", "click"])

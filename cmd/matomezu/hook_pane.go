@@ -119,16 +119,19 @@ const (
 	paneNoteTries = 3
 	// paneNoteWait は、終わりの知らせを送り直すまでの間
 	paneNoteWait = time.Second
+	// paneNoteLimit は、終わりの知らせを送り直してよい長さ（答えを待つだけで過ぎたら、もう送り直さない。ターンの終わりのほかの仕事を待たせない）
+	paneNoteLimit = 10 * time.Second
 )
 
 // tellPaneNote は、終わりの知らせ call を常駐 api に送る。このマシンで立っている（here）常駐が答えなければ、wait ずつ空けて送り直す
 // （届かないと、常駐はツールが動いたままと見て、利用者の押した物を断り続ける。止めた知らせなら、鍵が有効なまま残る。同じ知らせが 2 度届いてもよい）
 func tellPaneNote(call aiwire.PaneCall, here bool, wait time.Duration, api hookAPI) {
 	b, _ := json.Marshal(call)
+	began := time.Now()
 	for try := 1; ; try++ {
 		_, err := api(b)
 		var refused *mcp.HostError
-		if err == nil || errors.As(err, &refused) || !here || try == paneNoteTries {
+		if err == nil || errors.As(err, &refused) || !here || try == paneNoteTries || time.Since(began) > paneNoteLimit {
 			return
 		}
 		time.Sleep(wait)

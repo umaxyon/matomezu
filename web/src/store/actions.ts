@@ -16,7 +16,7 @@ import type { CommandArgs, CommandId } from "./commands"
 import type { MenuOpens } from "./context-menus"
 import type { DialogArgs, DialogPreview, NO_DIALOG_PREVIEW } from "./dialogs"
 import type { KeyReach } from "./keys"
-import type { ToastInput } from "./state"
+import type { MatomezuState, ToastInput } from "./state"
 
 // openScreen が開かなかったときに返す値
 export const SCREEN_REFUSED = "refused"
@@ -384,3 +384,16 @@ export const windowActionsOf = (actions: WindowActions): WindowActions =>
   Object.fromEntries(
     Object.keys(WINDOW_ACTIONS).map(k => [k, (actions as unknown as Record<string, unknown>)[k]]),
   ) as unknown as WindowActions
+
+// 注意のトースト message を、同じ物がまだ出ていなければ出す
+export function warnOnce(
+  state: Pick<MatomezuState, "toasts">,
+  actions: Pick<WindowActions, "showToast">,
+  message: MessageKey,
+): void {
+  if (!state.toasts.some(t => t.message === message)) actions.showToast({ kind: "warn", message })
+}
+
+// 内蔵ブラウザの窓で、AI が字を入れうるツールを動かしている間に変わった字を、残さなかった知らせ
+export const PANE_TEXT_NOT_KEPT =
+  "Text that changed while the AI was using this browser was not kept. Check what you wrote" satisfies MessageKey

@@ -2,6 +2,7 @@
 // 窓を読み直しても（matomezu でも、利用者がブラウザででも）、同じテキストForm（持ち主のプラグイン・向け先・名前が同じ）を描くと戻る。戻った値はテキストForm に入れるだけで、アクションは行わない
 import { type RefObject, useEffect, useRef, useState } from "react"
 import { NO_UNFINISHED, type Unfinished, type UnfinishedOn, unfinishedKey } from "../core/unfinished"
+import { PANE_TEXT_NOT_KEPT, warnOnce } from "../store/actions"
 import type { Owner } from "./at-hooks"
 import { useInstance } from "./store-context"
 
@@ -27,9 +28,7 @@ export function useUndoPaneTyping<T>(
       before.current = null
       if (was === null || now.current.value === was.value) return
       now.current.restore(was.value)
-      const message = "Text that changed while the AI was using this browser was not kept. Check what you wrote"
-      if (!instance.state.getState().toasts.some(t => t.message === message))
-        instance.actions.showToast({ kind: "warn", message })
+      warnOnce(instance.state.getState(), instance.actions, PANE_TEXT_NOT_KEPT)
     }
     follow()
     const stop = instance.watchPaneSending(follow)
