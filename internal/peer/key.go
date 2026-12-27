@@ -1,5 +1,5 @@
 // Package peer は、ホストどうしのつなぎの部品: ホストの鍵とホスト id、ホストどうしの入口の TLS（相手の鍵の固定）、常駐間通信プロトコルの版。
-// matomezu のほかのパッケージを読まない（鍵の置き場所は呼ぶ側が渡す）
+// 鍵の置き場所は呼ぶ側が渡す（matomezu のほかのパッケージで読むのは privatefile だけ）
 package peer
 
 import (
@@ -17,6 +17,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/umaxyon/matomezu/internal/privatefile"
 )
 
 // Protocol は、常駐間通信プロトコルの版。入口の包み（Pinned・Unpinned）が、どの頼みでも見出しで確かめ、合わなければ断る。mDNS の知らせにも載せる
@@ -75,12 +77,7 @@ func createKey(path string) (ed25519.PrivateKey, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
-	// 書きかけを読ませないよう、別名に書いてから置き換える
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, pem.EncodeToMemory(&pem.Block{Type: keyPEMType, Bytes: der}), 0o600); err != nil {
-		return nil, err
-	}
-	if err := os.Rename(tmp, path); err != nil {
+	if err := privatefile.Replace(path, pem.EncodeToMemory(&pem.Block{Type: keyPEMType, Bytes: der})); err != nil {
 		return nil, err
 	}
 	return key, nil

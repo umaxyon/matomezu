@@ -505,7 +505,7 @@ const GO_ALLOWED: Record<string, readonly string[]> = {
   browser: [],
   aiwire: [],
   process: [],
-  peer: [],
+  peer: ["privatefile"],
   firewall: [],
   npmreg: [],
   ptyrun: ["privatefile"],
@@ -545,7 +545,7 @@ test("Go のパッケージは internal の下と、実行ファイルの入口�
   expect(readsClients).toEqual([])
 })
 
-// cmd/matomezu の AI の側のコマンド（フック・MCP・watch）は server を読まない（共に使う物は aiwire・process）。読むのは常駐を立てる所だけ
+// ほかのコマンドが server と共に使う物は、役割の合う、server が読めるパッケージに置く（AI の側のコマンドなら aiwire・process）
 test("cmd/matomezu で internal/server を読むのは、常駐を立てる所（serve.go・hosts.go）だけ", () => {
   const dir = join(ROOT, "cmd/matomezu")
   const readsServer = readdirSync(dir)
