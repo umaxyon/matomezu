@@ -1,17 +1,16 @@
 // 認可ステップ release-note-writers: リリースノートを書けるのは、利用者と管理者のワークルームの AI だけ（ほかの AI は読むだけ）。
 // 止めるのは、プロジェクト情報のブックとその中のページを変える事と、チケットのリリースノートの行を書く・直す・記入不要にする・未記入に戻す事。
 // 完了で未記入になる事と、完了のレーンから出して外れる事は止めない（ticket-complete・ticket-update は誰でも行える）。アノテーションはブックの中身ではないので止めない
-import { isUser, type PermissionInput, workroomOfActor } from "../../../plugin-api"
+import { isUser, type PermissionInput } from "../../../plugin-api"
 
-import { adminWorkroomIn, READS_ADMIN } from "../../base"
+import { isAdminActorIn, READS_ADMIN } from "../../base"
 import { kit } from "../kit"
 import { TICKET } from "../ticket"
 import { PROJECT_INFO } from "./project-info"
 
 type Actor = Parameters<typeof isUser>[0]
 
-const writer = (actor: Actor, input: PermissionInput): boolean =>
-  isUser(actor) || workroomOfActor(actor) === adminWorkroomIn(input.read)
+const writer = (actor: Actor, input: PermissionInput): boolean => isUser(actor) || isAdminActorIn(actor, input.read)
 
 const inProjectInfo = (entry: { backyard: string } | undefined) => entry?.backyard === PROJECT_INFO.id
 
