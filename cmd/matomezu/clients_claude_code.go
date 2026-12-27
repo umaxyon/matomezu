@@ -257,16 +257,21 @@ type claudePromptCmd struct {
 // Run は、ターンの始まりを知らせ、待つアノテーションを添える
 func (c claudePromptCmd) Run(call partCall) error {
 	claudeDev()
-	liveClaudeHooks().prompt(os.Stdout, stdinHook(), promptClient{
-		mismatch:  call.newerPart(),
+	liveClaudeHooks().talk(os.Stdout, stdinHook(), c.refreshModes(), c.update(), call.newerPart())
+	return nil
+}
+
+// talk は、ターンの始まりのフック（refresh はプラグインができるリフレッシュリクエストのやり方、update は会話が読み込んだプラグインが古い事、mismatch は、部品がこの matomezu より新しい事。新しくなければ nil）
+func (h claudeHooks) talk(out io.Writer, hook hookInput, refresh []string, update updateReport, mismatch *aiwire.PartMismatch) {
+	h.prompt(out, hook, promptClient{
+		mismatch:  mismatch,
 		titled:    claudeprogram.HookSetsTitle,
 		woken:     claudeprogram.Woken,
 		thread:    claudeprogram.ChatThread,
-		refresh:   c.refreshModes(),
-		update:    c.update(),
+		refresh:   refresh,
+		update:    update,
 		joinedMax: claudeprogram.JoinedMax,
 	})
-	return nil
 }
 
 // refreshModes は、フックを呼ぶプラグインが名乗った、できるリフレッシュリクエストのやり方（Refresh。無く Refreshable なら会話のクリアだけ）。

@@ -183,29 +183,39 @@ type opencodePromptCmd struct {
 	WatchFailed string `help:"Why the plugin's watch (matomezu opencode watch) keeps stopping although the plugin starts it again: matomezu tells the AI, when a participant is in this conversation."`
 }
 
-// opencodeHooks は、OpenCode のフックが使う口（テストで差し替える）
-type opencodeHooks struct{ hookPorts }
+// opencodeHooks は、OpenCode のフックが使う常駐への口（テストで差し替える。項目は hookPorts と同じ）
+type opencodeHooks struct {
+	api   func(path string) hookAPI
+	notes func(session string) string
+}
 
-// liveOpencodeHooks は、立っている常駐を使う口（プロセス id は添えない。opencodePromptCmd）
+// liveOpencodeHooks は、立っている常駐を使う口
 func liveOpencodeHooks() opencodeHooks {
-	return opencodeHooks{liveHookPorts(func() string { return "" })}
+	live := liveHookPorts(nil)
+	return opencodeHooks{api: live.api, notes: live.notes}
 }
 
 // Run は、待つアノテーションを添えて、ターンの始まりを知らせる
 func (c opencodePromptCmd) Run(call partCall) error {
-	liveOpencodeHooks().talk(os.Stdout, stdinHook(), c, call.newerPart())
+	hook := c.told(stdinHook())
+	hook.PartMismatch = call.newerPart()
+	liveOpencodeHooks().talk(os.Stdout, hook)
 	return nil
 }
 
-// talk は、ターンの始まりのフック（c はプラグインが渡した事、mismatch は、部品がこの matomezu より新しい事。新しくなければ nil）
-func (h opencodeHooks) talk(out io.Writer, hook hookInput, c opencodePromptCmd, mismatch *aiwire.PartMismatch) {
+// told は、フックの入力 hook に、プラグインが引数で渡した事を足した物
+func (c opencodePromptCmd) told(hook hookInput) hookInput {
 	hook.Woken = c.Woken
 	hook.Replaces = c.Replaces
 	hook.JoinedApart = c.Joined == joinedSplit
-	hook.PartMismatch = mismatch
 	if c.WatchFailed != "" {
 		hook.WakesStopped = wakesStoppedText(c.WatchFailed, opencodeprogram.RestartFix)
 	}
+	return hook
+}
+
+// talk は、ターンの始まりのフック
+func (h opencodeHooks) talk(out io.Writer, hook hookInput) {
 	talked(out, hook, h.notes(hook.SessionID), formatSplit, h.api(aiwire.TalkedPath))
 }
 
