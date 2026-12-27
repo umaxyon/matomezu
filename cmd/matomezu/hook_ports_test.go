@@ -114,7 +114,7 @@ func TestClaudeStartAfterCompact(t *testing.T) {
 
 const codexStop = `{"session_id":"S","hook_event_name":"Stop","transcript_path":"/none/rollout.jsonl"}`
 
-// Codex のターンの終わり: 作業名・返事に載せた知らせ・量の順に伝え、続けさせないときだけ、matomezu run に入力待ちとリフレッシュを伝える
+// Codex のターンの終わり: 作業名・呼び出しの結果に載せた知らせ・量の順に伝え、続けさせないときだけ、matomezu run に入力待ちとリフレッシュを伝える
 func TestCodexStop(t *testing.T) {
 	idle := "run " + codexprogram.RunEventIdle
 	told := []string{"work-title", "rename T", "title C", "replied-notices", "context-use"}

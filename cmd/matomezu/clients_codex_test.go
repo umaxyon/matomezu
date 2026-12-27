@@ -114,7 +114,7 @@ func TestCodexWatchReopened(t *testing.T) {
 	}
 }
 
-// 共有の常駐でない Codex の会話は伝えない
+// 共有の app-server でない Codex の会話は伝えない
 func TestCodexWatchNotDaemon(t *testing.T) {
 	t.Setenv("CODEX_HOME", t.TempDir())
 	bare := codexWatchCmd{Host: "12"}.watch()
@@ -155,7 +155,7 @@ func TestCodexAllowTools(t *testing.T) {
 }
 
 // codex exec の会話は、matomezu run の中でも、開き直した端末の会話でも、codex exec の断りになる。端末の Codex は matomezu run の外でだけ断る。
-// 共有の常駐に matomezu が先につなぎ、記録の originator が matomezu の名前になっても（named）同じ
+// 共有の app-server に matomezu が先につなぎ、記録の originator が matomezu の名前になっても（named）同じ
 func TestCodexRefuseJoin(t *testing.T) {
 	const terminal, exec = "01a2a1e0-2d46-7b90-b90b-cecd665be41f", "01a2a1e0-2d46-7b90-b90b-cecd665be420"
 	const named, namedExec = "01a2a1e0-2d46-7b90-b90b-cecd665be421", "01a2a1e0-2d46-7b90-b90b-cecd665be422"

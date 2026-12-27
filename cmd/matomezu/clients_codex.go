@@ -71,7 +71,7 @@ func codexRefuseJoin(home, launcher string, outside bool, atTerminal func() bool
 	}
 }
 
-// codexAtTerminal は、会話を持つ Codex（MCP の親）が、端末の Codex の物（共有の常駐か、端末の Codex のプロセス）か。
+// codexAtTerminal は、会話を持つ Codex（MCP の親）が、端末の Codex の物（共有の app-server か、端末の Codex のプロセス）か。
 // デスクトップ版・VS Code の拡張などの app-server と、確かめられないときは偽
 func codexAtTerminal() bool {
 	host := hostProcess()
@@ -174,7 +174,7 @@ func codexAllowTools(request func(method string, params any) ([]byte, error), as
 
 // codexHooksStoppedFix は、Codex の会話 thread（会話を持つ app-server の制御ソケットで読む）が matomezu のフックを、利用者が承認し直すまで止めているときの、利用者が直す操作（止めていないか、読めなければ空）。
 // Codex は MCP に CODEX_HOME を渡さないので、起こす知らせを渡すのと同じく、家は ~/.codex か matomezu の環境の CODEX_HOME。
-// 共有の常駐とは別の app-server（デスクトップ版など）が持つ会話なら、その app-server には訊けないので、同じ設定を読む app-server を立てて、フォルダで頼んだ一覧だけを見る
+// 共有の物とは別の app-server（デスクトップ版など）が持つ会話なら、その app-server には訊けないので、同じ設定を読む app-server を立てて、フォルダで頼んだ一覧だけを見る
 func codexHooksStoppedFix(thread string) string {
 	if host := hostProcess(); codexprogram.OwnServer(codexprogram.Home(), host) {
 		if !codexOwnServerHooksStopped(host) {
@@ -184,7 +184,7 @@ func codexHooksStoppedFix(thread string) string {
 			return codexprogram.StoppedFixInRun(thread)
 		}
 		if codexAtTerminal() {
-			return codexprogram.StoppedFix // matomezu run の外で、共有の常駐を使わない端末の Codex
+			return codexprogram.StoppedFix // matomezu run の外で、共有の app-server を使わない端末の Codex
 		}
 		return codexprogram.StoppedFixOwnServer
 	}
@@ -225,7 +225,7 @@ func codexStoppedInTurn(run runPlace) func(session string, meta json.RawMessage)
 // codexHooksLimit は、join の答えに添えるフックの様子を、立てた app-server に訊くのを待つ上限（join の答えを長く待たせない）
 const codexHooksLimit = 5 * time.Second
 
-// codexOwnServerHooksStopped は、共有の常駐とは別の Codex のプロセス host と同じ設定を読む app-server を立てて訊いたとき、matomezu のフックが止まっているか（読めなければ偽）
+// codexOwnServerHooksStopped は、共有の app-server とは別の Codex のプロセス host と同じ設定を読む app-server を立てて訊いたとき、matomezu のフックが止まっているか（読めなければ偽）
 func codexOwnServerHooksStopped(host string) bool {
 	params, err := codexprogram.HooksListParams()
 	if err != nil {
@@ -306,8 +306,8 @@ func codexReopened(host string) string {
 	return codexprogram.OpenedConversation(openFiles(host))
 }
 
-// codexLoaded は、Codex のプロセス host が共有の常駐（制御ソケットの app-server）なら、今持っている会話の id（違うか、確かめられなければ空:
-// ほかの常駐の会話を host の物と取り違えないように）
+// codexLoaded は、Codex のプロセス host が共有の app-server（制御ソケットの物）なら、今持っている会話の id（違うか、確かめられなければ空:
+// 別の app-server の会話を host の物と取り違えないように）
 func codexLoaded(host string) []string {
 	home := codexprogram.Home()
 	if codexprogram.DaemonPID(home) != host {
@@ -366,7 +366,7 @@ func liveCodexHooks(askRun bool) codexHooks {
 
 type codexStopCmd struct{}
 
-// Run は、ターンの終わり（割り込まれたときも）に、作業名を ADE のワークスペースの表示名に書き、返事に載った知らせが AI に渡ったかを確かめ、ターンの終わりとコンテキストの量を知らせる。
+// Run は、ターンの終わり（割り込まれたときも）に、作業名を ADE のワークスペースの表示名に書き、呼び出しの結果に載った知らせが AI に渡ったかを確かめ、ターンの終わりとコンテキストの量を知らせる。
 // matomezu run の中でリフレッシュリクエストのやり方があるなら、割り込まれたのでないターンの終わりに、AI がする事が残っていればターンを止めずに続けさせ、
 // 無ければ、AI のリフレッシュリクエスト（会話のクリアをして文を打つ、または会話のコンパクト）を matomezu run に頼む
 func (codexStopCmd) Run() error {
@@ -435,7 +435,7 @@ func endCodexTurn(event string, keepable, refreshable bool, t codexTurnEnd) []by
 }
 
 // codexHookHost は、フックが常駐に添える Codex のプロセス id。matomezu run の中なら、会話を 1 つずつしか持たない Codex のプロセス（たどれたとき）。
-// 外なら添えない（共有の常駐は、全部の会話のプロセス id が同じ。codexprogram.HooksSendHost）
+// 外なら添えない（共有の app-server は、全部の会話のプロセス id が同じ。codexprogram.HooksSendHost）
 func codexHookHost(run runPlace) string {
 	if run.host != "" {
 		return run.host
@@ -579,7 +579,7 @@ type deliverCodexCmd struct {
 
 // Run は、標準入力の本文を、MATOMEZU_SESSION の Codex の会話に渡す。matomezu run の疑似端末の中なら、matomezu run にCLIプロンプトへ打たせる
 // （ターンが動いている間など、打てないあいだと、打ってもターンが始まらなかったときは失敗と答え、常駐が間を置いて渡し直す。始まらなかったときは、matomezu run が次のターンの終わりまで打たない）。
-// でなければ共有の常駐（app-server）に渡す。そこに会話が無く、会話を持つ Codex（Host）が共有の常駐とは別の物なら、Codex のキューに決まり文を積んで起こす（本文は、AI の次の呼び出しの結果で渡る）
+// でなければ共有の app-server に渡す。そこに会話が無く、会話を持つ Codex（Host）が共有の app-server とは別の物なら、Codex のキューに決まり文を積んで起こす（本文は、AI の次の呼び出しの結果で渡る）
 func (c deliverCodexCmd) Run() error {
 	return deliverWith("codex deliver", func(ctx context.Context, session, text string) (agentio.Result, error) {
 		if socket := runSocket(); socket != "" {
