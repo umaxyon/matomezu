@@ -31,6 +31,9 @@ const CLEAR_ENV = "MATOMEZU_OPENCODE_CLEAR"
 // クリアできる会話の集まりを送ると見張りに伝える環境変数（clients/opencode/program の ClearableEnv と同じ）
 const CLEARABLE_ENV = "MATOMEZU_OPENCODE_CLEARABLE"
 
+// 前の見張りが終わった訳を、次の見張りに伝える環境変数（clients/opencode/program の WatchEndedEnv と同じ。見張りがログに残す）
+const WATCH_ENDED_ENV = "MATOMEZU_OPENCODE_WATCH_ENDED"
+
 // 答えを待つコマンドの起動のしかた: 待つ上限（ターンの始まりを止め続けない）。opencode のサーバーはコンソールを持たないので、
 // windowsHide が無いと、Windows では動かすたびに空のコンソールの窓が開く
 const COMMAND = { timeout: 10_000, windowsHide: true }
@@ -39,6 +42,9 @@ const COMMAND = { timeout: 10_000, windowsHide: true }
 const RESTART_FIRST = 1_000
 export const RESTART_MAX = 60_000
 export const WATCH_STEADY = 60_000
+
+// 終わった訳のために持っておく、watch の標準エラーの末尾の字数（Go が落ちたときのスタックが収まる）
+const STDERR_KEEP = 16_000
 
 // 使う matomezu: 実行ファイルと、開発の常駐のとき（matomezu のリポジトリ）はそのリポジトリの根と保管庫フォルダ
 export type Matomezu = { bin: string; root?: string; home?: string }
@@ -57,8 +63,14 @@ type Watch = {
   restart: Restart
 }
 
-// Restart は、watch の立て直し: 前に待った間 wait（0 はまだ終わっていない）・待っているタイマー・最後に終わった訳・続かないと伝えた会話
-type Restart = { wait: number; timer?: ReturnType<typeof setTimeout>; why: () => string; told: Set<string> }
+// Restart は、watch の立て直し: 前に待った間 wait（0 はまだ終わっていない）・待っているタイマー・最後に終わった訳・次の watch がログに残す文・続かないと伝えた会話
+type Restart = {
+  wait: number
+  timer?: ReturnType<typeof setTimeout>
+  why: () => string
+  log?: () => string
+  told: Set<string>
+}
 const newRestart = (): Restart => ({ wait: 0, why: () => "", told: new Set() })
 const watchKey = (m: Matomezu) => `${m.bin}\n${m.home ?? ""}`
 export const clearsOf = (m: Matomezu) => watches().get(watchKey(m))?.clears
@@ -99,10 +111,19 @@ export type WatchChild = {
 export type Ran = { out: string; failed?: string }
 
 // matomezu を動かす口: run は引数 args・標準入力 input で動かして答えを返し、spawn は立てたままにして、終わったら（起動できなかったときも）
-// ended を 1 度だけ呼ぶ。why は終わった訳
+// ended を 1 度だけ呼ぶ。why は終わった訳。log は、前の watch が終わった訳（あれば、立てた watch がログに残す）
 export type Processes = {
   run(m: Matomezu, args: string[], input?: string): Promise<Ran>
-  spawn(m: Matomezu, args: string[], ended: (why: () => string) => void): WatchChild
+  spawn(m: Matomezu, args: string[], ended: (why: () => string) => void, log?: string): WatchChild
+}
+
+// lastOutput は、標準エラーの末尾 tail から、終わった訳になる 1 行を選ぶ（Go が落ちたときは、スタックの前の行。無ければ最後の行）
+const lastOutput = (tail: string) => {
+  const lines = tail.split("\n").flatMap(line => line.trim() || [])
+  return (lines.filter(line => /^(panic:|fatal error:|Exception 0x)/.test(line)).at(-1) ?? lines.at(-1) ?? "").slice(
+    0,
+    200,
+  )
 }
 
 export const processes: Processes = {
@@ -116,19 +137,24 @@ export const processes: Processes = {
       child.stdin?.on("error", ignore)
       child.stdin?.end(input)
     }),
-  spawn: (m, args, ended) => {
+  spawn: (m, args, ended, log) => {
     try {
       const child = spawn(m.bin, args, {
-        env: { ...envOf(m), [CLEAR_ENV]: "1", [CLEARABLE_ENV]: "1" },
+        env: { ...envOf(m), [CLEAR_ENV]: "1", [CLEARABLE_ENV]: "1", ...(log && { [WATCH_ENDED_ENV]: log }) },
         stdio: ["pipe", "pipe", "pipe"],
         windowsHide: true,
       })
       // 標準エラーは exit のあとにも届くので、訳は聞かれたときに組む
-      let last = ""
-      createInterface({ input: child.stderr }).on("line", line => {
-        if (line.trim() !== "") last = line.trim().slice(0, 200)
+      let tail = ""
+      child.stderr.setEncoding("utf8").on("data", (text: string) => {
+        tail = (tail + text).slice(-STDERR_KEEP)
       })
-      child.on("exit", (code, signal) => ended(() => last || (signal ? `signal ${signal}` : `exit status ${code}`)))
+      child.on("exit", (code, signal) =>
+        ended(() => {
+          const last = lastOutput(tail)
+          return (signal ? `signal ${signal}` : `exit status ${code}`) + (last && `; last output: ${last}`)
+        }),
+      )
       // 起動できなかったときは exit が来ない（止められなかったときの error では、まだ動いている）
       child.on("error", err => {
         if (child.pid === undefined) ended(() => err.message)
@@ -248,16 +274,23 @@ const steady = (w: Watch, now: number) => w.child !== undefined && now - w.start
 // 止めたか入れ替わった watch の終わりは、表と child が別の物なので何もしない。終わりの値は見ない（0 でも opencode のサーバーは動いている）
 const launch = (m: Matomezu, w: Watch, p: Processes) => {
   clearTimeout(w.restart.timer)
-  const child = p.spawn(m, ["opencode", "watch", "--host", String(process.pid)], why => {
+  const log = w.restart.log?.()
+  w.restart.log = undefined
+  const ended = (why: () => string) => {
     if (watches().get(watchKey(m)) !== w || w.child !== child) return
-    if (steady(w, Date.now())) w.restart = newRestart()
+    const now = Date.now()
+    if (steady(w, now)) w.restart = newRestart()
     w.child = undefined
     const { restart } = w
+    const ran = now - w.startedAt
     restart.why = why
+    // 間が上限まで延びたあとも続けて終わる分は、ログを増やさない
+    if (restart.wait < RESTART_MAX) restart.log = () => `ran ${ran}ms: ${why()}`
     restart.wait = restart.wait === 0 ? RESTART_FIRST : Math.min(restart.wait * 2, RESTART_MAX)
     restart.timer = setTimeout(() => launch(m, w, p), restart.wait)
     restart.timer.unref()
-  })
+  }
+  const child = p.spawn(m, ["opencode", "watch", "--host", String(process.pid)], ended, log)
   w.child = child
   w.startedAt = Date.now()
   child.stdin?.on("error", ignore)
@@ -432,6 +465,7 @@ const answerTurn = async (session: SessionApi, m: Matomezu, say: Say, turn: Turn
   args.push("--joined=split")
   const answer = await ask(m, args, { session_id: turn.sessionID, prompt: turn.prompt }, p)
   const held = answer.joinedState === "held"
+  // --watch-failed を読めない古い matomezu は、代わりに、更新が要ることを自分で伝える
   if (held) stopped?.told.add(turn.sessionID)
   const texts = await applyEntries(session, turn.sessionID, answer, true)
   const title = answer.sessionTitle

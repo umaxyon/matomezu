@@ -26,6 +26,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -562,4 +563,20 @@ func startWatchText(command, how string) string {
 	return fmt.Sprintf("matomezu cannot wake this conversation now: its notices wait until your next matomezu call. "+
 		"Before you end this turn, start `%s` %s, and leave it running (do not wait for it to end). "+
 		"A line it prints means that a notice waits for you.", command, how)
+}
+
+// wakesStoppedText は、起こす知らせを会話に渡す watch が、立て直しても why で終わり続けるときに、AI に伝える文（部品は自分で立て直し続ける）。
+// why は終わった訳（プロセスの出した文のことがあるので、1 行にする）、fix は、それでも続かないときに利用者がする操作（AI のプログラムごとに、その側が渡す）
+func wakesStoppedText(why, fix string) string {
+	return aiwire.NoticeHead + "matomezu's notices (such as what the user does on the matomezu screen for you, and messages from other AIs) do not reach this conversation by themselves now: the program that brings them keeps stopping (" + strings.Join(strings.Fields(why), " ") + "). matomezu keeps trying to start it again. Tell the user, in the user's language, what happened, and what to do if this goes on: " + fix
+}
+
+// appendLog は、保管庫フォルダ dir のログ file に、時刻を付けた 1 行 line を足す（書けなければ捨てる）
+func appendLog(dir, file, line string) {
+	f, err := os.OpenFile(filepath.Join(dir, file), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	fmt.Fprintf(f, "%s %s\n", time.Now().UTC().Format(time.RFC3339), line)
 }

@@ -34,18 +34,25 @@ import { fakeWatch } from "./fakes"
 // 偽の子プロセス: run は呼ばれた引数と標準入力を残し、ターンの始まり（opencode hook prompt）と会話のコンパクトのあと（opencode hook compacted）には answer（文字列なら標準出力）を返す。spawn は立てた watch を残す
 const fakeProcesses = (answer: string | Ran = "") => {
   const runs: { args: string[]; input?: string }[] = []
-  const spawned: (WatchChild & { killed: number; args: string[]; stdin: PassThrough; end(why: string): void })[] = []
+  const spawned: (WatchChild & {
+    killed: number
+    args: string[]
+    log?: string
+    stdin: PassThrough
+    end(why: string): void
+  })[] = []
   const p: Processes = {
     run: async (_m, args, input) => {
       runs.push({ args, input })
       if (!["opencode hook prompt", "opencode hook compacted"].includes(args.slice(0, 3).join(" "))) return { out: "" }
       return typeof answer === "string" ? { out: answer } : answer
     },
-    spawn: (_m, args, ended) => {
+    spawn: (_m, args, ended, log) => {
       const child = {
         stdin: new PassThrough(),
         killed: 0,
         args,
+        log,
         end: (why: string) => ended(() => why),
         kill() {
           child.killed++
@@ -128,6 +135,19 @@ describe("watch の立て直し", () => {
     for (const wait of [...WAITS, RESTART_MAX]) fail(spawned, wait)
     jest.advanceTimersByTime(WATCH_STEADY)
     fail(spawned, 1_000)
+    stop()
+  })
+
+  test("終わった訳と動いていた長さを、次に起こす watch に渡す。間が上限まで延びたあとの分は渡さない", () => {
+    const { p, spawned } = fakeProcesses()
+    const stop = startWatch({ bin: "/r5/matomezu" }, p)
+    jest.advanceTimersByTime(300)
+    fail(spawned, 1_000)
+    expect(spawned.map(child => child.log)).toEqual([undefined, "ran 300ms: exit status 5"])
+    for (const wait of WAITS.slice(1)) fail(spawned, wait)
+    expect(spawned.at(-1)!.log).toBe("ran 0ms: exit status 5")
+    fail(spawned, RESTART_MAX)
+    expect(spawned.at(-1)!.log).toBeUndefined()
     stop()
   })
 
@@ -216,11 +236,16 @@ describe("本物の watch のプロセス", () => {
     return { ends, why: why() }
   }
 
-  test("終わりは 1 度だけ知らせ、訳は標準エラーの最後の行か終わりの値。起動できなかったときも知らせる", async () => {
+  test("終わりは 1 度だけ知らせ、訳は終わりの値と、標準エラーの最後の行（Go が落ちたときは、その訳の行）。起動できなかったときも知らせる", async () => {
     expect(await endOf("/no/such/matomezu", [])).toEqual({ ends: 1, why: expect.stringContaining("ENOENT") })
     expect(await endOf(process.execPath, ["-e", "process.exit(5)"])).toEqual({ ends: 1, why: "exit status 5" })
     const failing = ["-e", "console.error('a\\nboom'); process.exit(1)"]
-    expect(await endOf(process.execPath, failing)).toEqual({ ends: 1, why: "boom" })
+    expect(await endOf(process.execPath, failing)).toEqual({ ends: 1, why: "exit status 1; last output: boom" })
+    const panicking = ["-e", "console.error('old\\npanic: nil map\\n\\nmain.go:3 +0x5b'); process.exit(2)"]
+    expect(await endOf(process.execPath, panicking)).toEqual({
+      ends: 1,
+      why: "exit status 2; last output: panic: nil map",
+    })
   })
 })
 

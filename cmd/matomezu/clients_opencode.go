@@ -11,6 +11,7 @@ import (
 	opencodeserver "github.com/umaxyon/matomezu/clients/opencode/server"
 	"io"
 	"os"
+	"strings"
 	"sync"
 
 	opencodeprogram "github.com/umaxyon/matomezu/clients/opencode/program"
@@ -54,6 +55,21 @@ func opencodeMCP(f serverFlags) mcpCmd {
 	return mcpCmd{serverFlags: f, MetaSession: opencodeprogram.MetaSession, AdeWorkspace: adeWorkspaceName, sessions: true, rootSession: roots.Root}
 }
 
+const opencodeWatchLogFile = "opencode-watch.log"
+
+// logOpencodeWatchEnded は、プラグインが伝えた、前の見張りの終わった訳を、保管庫フォルダのログに残す
+// （この見張りから起こす物が継いで 2 度書かないよう、環境変数は消す）
+func logOpencodeWatchEnded() {
+	why := os.Getenv(opencodeprogram.WatchEndedEnv)
+	if why == "" {
+		return
+	}
+	_ = os.Unsetenv(opencodeprogram.WatchEndedEnv)
+	if h, err := openHome(); err == nil {
+		appendLog(h.Dir, opencodeWatchLogFile, strings.Join(strings.Fields(why), " "))
+	}
+}
+
 // opencodeWatchCmd は、opencode のサーバーのプロセスに 1 つの watch（そのプロセスの会話への起こす知らせを、会話に渡す）
 type opencodeWatchCmd struct {
 	Host string `required:"" help:"Process id of the opencode server whose conversations get the notices."`
@@ -61,6 +77,7 @@ type opencodeWatchCmd struct {
 
 // Run は、起こす知らせを matomezu opencode deliver で opencode の会話に渡し続ける
 func (c opencodeWatchCmd) Run() error {
+	logOpencodeWatchEnded()
 	w := watchCmd{Host: c.Host, Deliver: append([]string{selfExecutable()}, opencodeprogram.DeliverArgs...)}
 	// 標準入出力をつないだ新しいプラグインだけが、会話のクリアを受け取れる。
 	if os.Getenv(opencodeprogram.ClearEnv) == "1" {
@@ -174,7 +191,7 @@ func (c opencodePromptCmd) Run(call partCall) error {
 	hook.JoinedApart = c.Joined == joinedSplit
 	hook.PartMismatch = call.newerPart()
 	if c.WatchFailed != "" {
-		hook.WakesStopped = aiwire.WakesStopped(c.WatchFailed, opencodeprogram.RestartFix)
+		hook.WakesStopped = wakesStoppedText(c.WatchFailed, opencodeprogram.RestartFix)
 	}
 	var notes bytes.Buffer
 	writeAnnotations(&notes, hook.SessionID)

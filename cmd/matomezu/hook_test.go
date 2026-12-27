@@ -155,7 +155,7 @@ func TestTalkedTellsThatWakesStoppedOnlyToAParticipant(t *testing.T) {
 			t.Errorf("%s: forAi = %q, %v", joined, split.ForAI, err)
 		}
 	}
-	if text := aiwire.WakesStopped("a\r\nb", "FIX."); strings.ContainsAny(text, "\r\n") || !strings.Contains(text, "(a b)") || !strings.HasSuffix(text, "FIX.") {
+	if text := wakesStoppedText("a\r\nb", "FIX."); strings.ContainsAny(text, "\r\n") || !strings.Contains(text, "(a b)") || !strings.HasSuffix(text, "FIX.") {
 		t.Errorf("text = %q", text)
 	}
 }
