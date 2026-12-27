@@ -62,6 +62,7 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 ## Other plugins
 
 - Use another plugin's things only by their ids, and read its integration points with `import type` only. A value import of another plugin is an error when the host reads your plugin.
+- Do not tell elements drawn by another plugin apart by their `data-` attributes or CSS classes. Let definitions declare the difference in a field added to an extension point, and mark and find elements inside a view with the functions and hooks of the plugin API.
 - Write that plugin in `dependencies` (id → version range, as npm writes it) when you name its things in your definitions or code, or replace them with `overrides`. Do not write it when you only add answers to its extension points: your plugin works without it.
 - Built-in plugins (`@matomezu/...`) are never written in `dependencies`.
 - To let other plugins answer an extension point of yours, put its types in a package of its own, which they read with `import type` (examples `ex6-spec`, `ex6`, `ex7`).

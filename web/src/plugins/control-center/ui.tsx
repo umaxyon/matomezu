@@ -45,6 +45,7 @@ import {
   FOOTER_FRAMES,
   LIBRARY_AREA,
   MAILBOX_AREA,
+  NARROW_WITH_PARTICIPANTS,
   PARTICIPANT_LIST,
   PICKED_DETAIL,
   PROJECTS,
@@ -86,6 +87,7 @@ const PARTICIPANT_LIST_WIDGET = defineWidget({
   id: PARTICIPANT_LIST,
   title: kit.message("Participant list"),
   slots: [SIDE_COLUMN],
+  [NARROW_WITH_PARTICIPANTS]: true,
   opens: [WORKROOM_ROW_LINE],
   view: ParticipantListView,
 })
@@ -224,9 +226,8 @@ declare module "../../core/catalog" {
   interface SlotTable {
     "@matomezu/control-center:side-column": {
       picked: Picked | typeof NO_STATE
-      menuHidden: boolean
-      peopleHidden: boolean
-    } // サイドカラム（選んでいる物を受け取る。選んでいなければ NO_STATE）
+      hidden: boolean
+    } // サイドカラム（選んでいる物〈選んでいなければ NO_STATE〉と、狭い窓で自分が隠れているかを受け取る。隠れている間に押せなくするのはコントロールセンターがする）
     "@matomezu/control-center:picked-detail": { id: string; summary: boolean } // フッタフレームのワークルームの詳しい所（選んでいる物の種類を名乗る 1 つだけ。そのレコードの id を受け取る）
     "@matomezu/control-center:projects": Record<string, never> // プロジェクトの画面の上の領域（何も受け取らない）
     "@matomezu/control-center:content-areas": Record<string, never> // 利用者パネルのボタンの並び（画面を出す物・ダイアログを開く物・左サイドパネルを開け閉めする物。何も受け取らない。画面は出している 1 つのほかは描いたまま隠す）
@@ -246,6 +247,7 @@ declare module "../../core/catalog" {
     "@matomezu/control-center:workroom-footer": typeof WORKROOM_FOOTER_WIDGET
   }
   interface WidgetExtras {
+    "@matomezu/control-center:narrow-with-participants"?: true // スロット side-column に置く物のうち、狭い窓で［参加者］のボタンで出す物
     "@matomezu/control-center:content-area-tile"?: ContentAreaTile // スロット content-areas に置く物（ContentAreaTile）
   }
 }
