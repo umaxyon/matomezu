@@ -3,7 +3,7 @@
 // バルクの中で同じ物をもう一度変えた分を重ねるとき（core/bulk.ts の joined）だけ。元に戻す・やり直すは toPutBack で確かめ、重なればぶつかりとして断る）。
 // toPutBack は、今の値で所ごとに反対側の値のままかを確かめ、置き直す所だけにする（どちらの値でもない所が在れば CLASH）
 import { expect, test } from "bun:test"
-import { applyPatch, CLASH, type Patch, patchOf, toPutBack, undoneIn } from "../../web/src/core/patch"
+import { applyPatch, CLASH, hunksOf, type Patch, patchOf, toPutBack, undoneIn } from "../../web/src/core/patch"
 
 const back = (from: unknown, to: unknown, now: unknown) => applyPatch(now, patchOf(from, to) ?? { set: now })
 
@@ -178,4 +178,57 @@ test("置き直す所: 行の違いは、違いの所の反対側の行が今も
   expect(putBack(before, after, "一\n弐\n三\n四")).toEqual({ text: { from: after, to: before } })
   expect(putBack(before, after, before)).toBeUndefined()
   expect(putBack(before, after, "一\nに\n三")).toBe(CLASH)
+})
+
+// 行の違いを表で求める上限（行数の積で 100 万）を超える文
+const longText = Array.from({ length: 3000 }, (_, i) => `${i} 行目`)
+const edited = (lines: readonly string[], at: Readonly<Record<number, string>>) => lines.map((l, i) => at[i] ?? l)
+
+test("行の違い: 同じ字の行が並ぶときの組の選び方", () => {
+  expect(hunksOf(["a", "", "b", "", "c"], ["", "b", "x", "", "", "c"])).toEqual([
+    { start: 0, end: 1, lines: [] },
+    { start: 3, end: 3, lines: ["x", ""] },
+  ])
+  expect(hunksOf(["a", "b", "c"], ["c", "a", "b"])).toEqual([
+    { start: 0, end: 0, lines: ["c"] },
+    { start: 2, end: 3, lines: [] },
+  ])
+})
+
+test("行の違い: 長い文の先頭と末尾を変えても、間の行は違いにしない", () => {
+  expect(hunksOf(longText, edited(longText, { 0: "頭", 2999: "尾" }))).toEqual([
+    { start: 0, end: 1, lines: ["頭"] },
+    { start: 2999, end: 3000, lines: ["尾"] },
+  ])
+})
+
+test("行の違い: 長い文でも、2 度以上在る行（空行）を、間ごとに組にする", () => {
+  const from = longText.map((l, i) => (i % 2 ? "" : l))
+  const to = edited(from, { 0: "頭", 1000: "中", 2999: "尾" })
+  expect(hunksOf(from, to)).toEqual([
+    { start: 0, end: 1, lines: ["頭"] },
+    { start: 1000, end: 1001, lines: ["中"] },
+    { start: 2999, end: 3000, lines: ["尾"] },
+  ])
+})
+
+test("行の違い: 長い文で、1 度だけ在る同じ行が無ければ、前後の同じ行を除いた 1 つの違いにする", () => {
+  const from = ["前", ...longText.map((_, i) => `a${i % 9}`), "後"]
+  const to = ["前", ...longText.map((_, i) => `b${i % 9}`), "後"]
+  expect(hunksOf(from, to)).toEqual([{ start: 1, end: 3001, lines: to.slice(1, 3001) }])
+})
+
+test("行ごと: 長い文の離れた 2 か所を元に戻しても、間にほかで書いた行は残す", () => {
+  const to = edited(longText, { 0: "頭", 2999: "尾" })
+  const back = patchOf(to.join("\n"), longText.join("\n")) as Patch
+  const now = edited(to, { 1500: "ほかの行" }).join("\n")
+  expect(toPutBack(now, back)).toEqual(back)
+  expect(applyPatch(now, back)).toBe(edited(longText, { 1500: "ほかの行" }).join("\n"))
+})
+
+test("並び順: 長い並びでも、動かした物だけを挙げる", () => {
+  const list = longText.map(id => ({ id }))
+  const [first, ...others] = list
+  const last = others.pop()
+  expect(patchOf(list, [last, ...others, first])).toMatchObject({ moved: ["2999 行目", "0 行目"] })
 })
