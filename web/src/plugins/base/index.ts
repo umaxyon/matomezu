@@ -394,7 +394,7 @@ import {
 import { FAMILY_TITLE_CHECK, PROP_NAMES_CHECK } from "./place"
 import { SERVICE_ICON } from "./service-icon"
 
-export { okayedReaderIn, okayedToClose, READS_OKAYED_CLOSE_REQUESTS } from "./close-request"
+export { CLOSE_REQUEST, okayedReaderIn, okayedToClose, READS_OKAYED_CLOSE_REQUESTS } from "./close-request"
 export { type ConnectArgs, type Side, sideVertex, vertexAt } from "./connect"
 export { workEnded } from "./participant"
 
@@ -587,6 +587,7 @@ export {
   type ConsultStage,
   consultCopyOf,
   consultStage,
+  INBOX_QUESTION,
   isAnswerReceipt,
   latestReceipt,
   latestSheet,
