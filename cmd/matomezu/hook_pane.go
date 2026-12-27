@@ -42,7 +42,7 @@ func claudePaneHook(out io.Writer, hook hookInput, before bool) error {
 }
 
 // guardPaneTool は、内蔵ブラウザのフックの仕事 work をする。使う前のフックの行（before）で失敗したら、使わせない答えを out に書く。ほかの行なら、失敗をそのまま返す。
-// 使う前のフックの行（hooks.json）は、matomezu が見つからないときにほかのサイトのツールまで止めないよう、いつも成功で終わる。だから、仕事の中の失敗は、終了番号でなくこの答えで止める
+// 使う前のフックの行（hooks.json）は、matomezu が見つからないときだけ成功で終わり、動かせない・途中で落ちたときは失敗で終わって onFailure が止める。ここで捕まえられる失敗は、訳を AI に伝えるために、この答えで止める
 func guardPaneTool(out io.Writer, before bool, work func(out io.Writer) error) error {
 	var answer bytes.Buffer
 	if err := caught(func() error { return work(&answer) }); err != nil {
