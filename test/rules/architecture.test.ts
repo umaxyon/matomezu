@@ -491,8 +491,9 @@ test("web/src のファイルどうしは、値で読む輪を作らない（型
 const GO_ALLOWED: Record<string, readonly string[]> = {
   storage: ["privatefile"],
   plugin: [],
+  imageasset: [],
   engine: ["plugin"],
-  server: ["aiwire", "engine", "firewall", "npmreg", "peer", "plugin", "process", "storage"],
+  server: ["aiwire", "engine", "firewall", "imageasset", "npmreg", "peer", "plugin", "process", "storage"],
   mcp: ["aiwire"],
   home: ["privatefile"],
   browser: [],

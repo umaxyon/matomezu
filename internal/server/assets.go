@@ -1,7 +1,7 @@
 package server
 
 // アセットの口: 画面と AI から画像のバイト列を受けて置き場に入れ（アクションの外。返す id をページが page-create で指すか、利用者の設定の値が指す）、画面に配る。
-// 受けるのは中身で見分けた PNG・JPEG・GIF・WebP・SVG だけ。SVG は許す要素と属性の表で落としてから置く（svg_clean.go）。
+// 受けるのは中身で見分けた PNG・JPEG・GIF・WebP・SVG だけ。SVG は許す要素と属性の表で落としてから置く（imageasset.CleanSVG）。
 // id は置く中身の sha256 なので、同じ画像は 1 つで、ほかのマシンでも同じ id。縮めない
 
 import (
@@ -25,6 +25,7 @@ import (
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
+	"github.com/umaxyon/matomezu/internal/imageasset"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
@@ -77,7 +78,7 @@ func (h *Hub) Asset(id string) (*storage.Asset, error) {
 	return h.store.Asset(id)
 }
 
-// readImage は、b を中身で見分け、置く形（SVG は落とした後の物）と種類・幅・高さ（JPEG は EXIF の向きを当てた、見える大きさ。exif.go）にする
+// readImage は、b を中身で見分け、置く形（SVG は落とした後の物）と種類・幅・高さ（JPEG は EXIF の向きを当てた、見える大きさ）にする
 func readImage(b []byte) (storage.Asset, bool) {
 	switch {
 	case bytes.HasPrefix(b, []byte("\x89PNG\r\n\x1a\n")):
@@ -90,7 +91,7 @@ func readImage(b []byte) (storage.Asset, bool) {
 		w, h, ok := webpSize(b)
 		return storage.Asset{Mime: "image/webp", Width: w, Height: h, Bytes: b}, ok
 	}
-	clean, w, h, ok := cleanSVG(b)
+	clean, w, h, ok := imageasset.CleanSVG(b)
 	if !ok {
 		return storage.Asset{}, false
 	}
@@ -103,7 +104,7 @@ func rasterOf(b []byte, mime string) (storage.Asset, bool) {
 		return storage.Asset{}, false
 	}
 	w, h := c.Width, c.Height
-	if mime == "image/jpeg" && turned(exifOrientation(b)) {
+	if mime == "image/jpeg" && imageasset.SwapsDimensions(imageasset.EXIFOrientation(b)) {
 		w, h = h, w
 	}
 	return storage.Asset{Mime: mime, Width: w, Height: h, Bytes: b}, true
