@@ -54,6 +54,7 @@ export function Side({
       className={`${styles.side} ${className ?? ""}`}
       data-open={open}
       inert={!open || covered}
+      aria-hidden={!open || covered}
       aria-label={title}
     >
       <HiddenPaneScope shown={open && !covered}>{children}</HiddenPaneScope>
@@ -63,6 +64,7 @@ export function Side({
 
 // 本文の枠: 帯（題・4 つの並べ方・最大化）と、編集（原文）とプレビュー
 export function BodyPanes({
+  back,
   ticket,
   body,
   mode,
@@ -73,6 +75,7 @@ export function BodyPanes({
   onEditing,
   onBody,
 }: {
+  back: React.ReactNode
   ticket: string
   body: string
   mode: TicketScreenState["mode"]
@@ -95,6 +98,7 @@ export function BodyPanes({
   return (
     <>
       <div className={styles.band}>
+        {back}
         <span className={styles.bandTitle}>{t("Body")}</span>
         <div className={styles.modes} role="toolbar" aria-label={t("How to show the body")}>
           {MODES.map(m => (
@@ -111,7 +115,7 @@ export function BodyPanes({
             </button>
           ))}
         </div>
-        <MaxButton maximized={maximized} onToggle={onMaximize} />
+        {!back && <MaxButton maximized={maximized} onToggle={onMaximize} />}
       </div>
       <div className={styles.panes} data-mode={mode}>
         {mode !== "rendered-only" ? (
@@ -157,11 +161,13 @@ export function BodyPanes({
 // 枠の全体は、アンサーシートごとの画面区画（ほかのクエスチョンに替えると、付けた伝言は出ない）。
 // 答えている間は［答える］で、ブックのクエスチョンを開く（ここでは答えない）
 export function AnswerSheetSide({
+  back,
   bubble,
   pages,
   by,
   onClose,
 }: {
+  back: React.ReactNode
   bubble: SheetBubble
   pages: readonly ItemPage[]
   by: By | undefined
@@ -176,17 +182,20 @@ export function AnswerSheetSide({
   return (
     <div ref={region} className={styles.questionPane}>
       <div className={styles.band}>
+        {back}
         <OneLineText className={styles.bandTitle} text={t("「{title}」", { title })} />
         {by && <WriterBird by={by} />}
         <span className={styles.questionMeta}>
           {dateTimeText(sheet.openedAt, lang)} {t(SHEET_STATES[state])}
         </span>
-        <span className={styles.bandEnd}>
-          {/* 右上にはしおりがぶら下がるので、その右に収まる幅にする */}
-          <IconButton label={t("Close")} onClick={onClose}>
-            ×
-          </IconButton>
-        </span>
+        {!back && (
+          <span className={styles.bandEnd}>
+            {/* 右上にはしおりがぶら下がるので、その右に収まる幅にする */}
+            <IconButton label={t("Close")} onClick={onClose}>
+              ×
+            </IconButton>
+          </span>
+        )}
       </div>
       <AskedAnswers pages={pages} answers={sheet.answers} />
       {state === "answering" && (
