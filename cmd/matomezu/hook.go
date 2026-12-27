@@ -96,27 +96,28 @@ type effortSetting struct {
 
 // hookInput はフックの標準入力の JSON のうち、使う所
 type hookInput struct {
-	SessionID      string          `json:"session_id"`
-	TurnID         string          `json:"turn_id"` // フックが走ったターンの id（Codex）
-	TranscriptPath string          `json:"transcript_path"`
-	HookEventName  string          `json:"hook_event_name"`  // 話しかけのフックのイベント名（答えに同じ名前を書く。無ければ UserPromptSubmit）
-	Model          string          `json:"model"`            // SessionStart と、ツールを使い終えた・ターンが終わったフックのモデル
-	Source         string          `json:"source"`           // SessionStart の、会話が始まった訳（compact は会話のコンパクトのあと。sourceCompact）
-	ToModel        string          `json:"to_model"`         // PostModelSwitch の、切り替えた先のモデル
-	Prompt         string          `json:"prompt"`           // 話しかけのフックの、ターンを始めた入力
-	ToolName       string          `json:"tool_name"`        // ツールを使う前・使い終えた・許可を求めたフックの、ツールの名前
-	ToolInput      json.RawMessage `json:"tool_input"`       // ツールを使い終えた・許可を求めたフックの、ツールに渡した入力
-	ToolUseID      string          `json:"tool_use_id"`      // ツールを使う前のフックと、自動モードがツールの使用を断ったフックの、ツールの呼び出しの id
-	ToolCallID     string          `json:"-"`                // ツールの呼び出しの id（Antigravity など、許可待ちと PostToolUse で同じ呼び出し id を持つ AI の突き合わせ用）
-	Reason         string          `json:"reason"`           // 自動モードがツールの使用を断ったフックの、断ったわけ
-	LastTools      []string        `json:"-"`                // ターンが終わったフックが会話の記録から読んだ、最後に使ったツールの呼び出しの id の並び（読めない部品は空）
-	EffortSetting  effortSetting   `json:"effort"`           // ツールを使い終えた・ターンが終わったフックの、モデルの effort（Claude Code と、opencode の部品のモデルの知らせ。effort の無いモデルなら無い）
-	Host           string          `json:"-"`                // AI のプログラムのプロセス id（フックが --host で渡す）
-	Woken          bool            `json:"-"`                // 起こす知らせで始まったターン（フックが --woken で渡す。渡せない AI のプログラムは、その AI の事情で入力から見分ける。hookPrompt。知らせをそのまま入力の道で受ける AI のプログラムは、talked に添える入力を常駐が照らす）
-	Titled         bool            `json:"-"`                // formatHook の答えに sessionTitle を書くか（それを読む AI のプログラムだけ。知らない項目のある JSON を断る AI がある）
-	Cwd            string          `json:"cwd"`              // AI のセッションのフォルダ
-	AgentID        string          `json:"agent_id"`         // サブエージェントの中のフックなら、そのサブエージェントの id
-	StopHookActive bool            `json:"stop_hook_active"` // ターンの終わりのフックが止めて続けさせた続きのターンの終わり（Claude Code）
+	SessionID      string                     `json:"session_id"`
+	TurnID         string                     `json:"turn_id"` // フックが走ったターンの id（Codex）
+	TranscriptPath string                     `json:"transcript_path"`
+	HookEventName  string                     `json:"hook_event_name"`  // 話しかけのフックのイベント名（答えに同じ名前を書く。無ければ UserPromptSubmit）
+	Model          string                     `json:"model"`            // SessionStart と、ツールを使い終えた・ターンが終わったフックのモデル
+	Source         string                     `json:"source"`           // SessionStart の、会話が始まった訳（compact は会話のコンパクトのあと。sourceCompact）
+	ToModel        string                     `json:"to_model"`         // PostModelSwitch の、切り替えた先のモデル
+	Prompt         string                     `json:"prompt"`           // 話しかけのフックの、ターンを始めた入力
+	ToolName       string                     `json:"tool_name"`        // ツールを使う前・使い終えた・許可を求めたフックの、ツールの名前
+	ToolInput      json.RawMessage            `json:"tool_input"`       // ツールを使い終えた・許可を求めたフックの、ツールに渡した入力
+	ToolUseID      string                     `json:"tool_use_id"`      // ツールを使う前のフックと、自動モードがツールの使用を断ったフックの、ツールの呼び出しの id
+	ToolCallID     string                     `json:"-"`                // ツールの呼び出しの id（Antigravity など、許可待ちと PostToolUse で同じ呼び出し id を持つ AI の突き合わせ用）
+	Reason         string                     `json:"reason"`           // 自動モードがツールの使用を断ったフックの、断ったわけ
+	LastTools      []string                   `json:"-"`                // ターンが終わったフックが会話の記録から読んだ、最後に使ったツールの呼び出しの id の並び（読めない部品は空）
+	EffortSetting  effortSetting              `json:"effort"`           // ツールを使い終えた・ターンが終わったフックの、モデルの effort（Claude Code と、opencode の部品のモデルの知らせ。effort の無いモデルなら無い）
+	Host           string                     `json:"-"`                // AI のプログラムのプロセス id（フックが --host で渡す）
+	Woken          bool                       `json:"-"`                // 起こす知らせで始まったターン（フックが --woken で渡す。渡せない AI のプログラムは、その AI の事情で入力から見分ける。hookPrompt。知らせをそのまま入力の道で受ける AI のプログラムは、talked に添える入力を常駐が照らす）
+	Titled         bool                       `json:"-"`                // formatHook の答えに sessionTitle を書くか（それを読む AI のプログラムだけ。知らない項目のある JSON を断る AI がある）
+	Cwd            string                     `json:"cwd"`              // AI のセッションのフォルダ
+	AgentID        string                     `json:"agent_id"`         // サブエージェントの中のフックなら、そのサブエージェントの id
+	StopHookActive bool                       `json:"stop_hook_active"` // ターンの終わりのフックが止めて続けさせた続きのターンの終わり（Claude Code）
+	RenameSession  func(session, name string) `json:"-"`                // フックの出力で名前を変えられないアプリ用
 	// Rename は、作業名を ADE のワークスペースの表示名にも書く（dir は AI のセッションのフォルダ。答えを書いたあとに呼ぶ。nil なら書かない）
 	Rename func(dir, name string) `json:"-"`
 	// Replaces は、AI の側の部品が、この会話に置き換えられたと名指した前の会話のセッション id（opencode の /new と /clear、Grok Build のアプリの作業フォルダの移し。フックが --replaces で渡す。空なら送らない）
@@ -234,8 +235,14 @@ func talked(out io.Writer, hook hookInput, context, format string, api hookAPI) 
 	if title != "" && hook.Rename != nil {
 		defer hook.Rename(hook.Cwd, title)
 	}
+	if reply.SessionTitle != nil {
+		title = *reply.SessionTitle
+	}
 	if title == "" {
 		title = reply.LeftTitle
+	}
+	if title != "" && hook.RenameSession != nil && hook.AgentID == "" && hook.SessionID != "" {
+		defer hook.RenameSession(hook.SessionID, title)
 	}
 	forAI := strings.TrimSpace(strings.Join(append(ai, context), "\n"))
 	if format == formatSplit {
@@ -348,8 +355,10 @@ func askTalked(hook hookInput, api hookAPI) aiwire.SessionTalk {
 		}
 		reply.Unbound = next.Unbound
 		reply.Welcomes = append(reply.Welcomes, next.Welcomes...)
-		if next.WorkTitle != "" { // 結べたら、作業名も決まる
+		if next.WorkTitle != "" || next.SessionTitle != nil { // 結べたら、作業名も決まる
 			reply.WorkTitle = next.WorkTitle
+			reply.SessionTitle = next.SessionTitle
+			reply.LeftTitle = next.LeftTitle
 		}
 	}
 	return reply
