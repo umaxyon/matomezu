@@ -20,7 +20,7 @@ interface Work {
 const MOST_WORK = 500_000
 
 // 2 つの並び a と b の、比べる所: a の [aFrom, aTo) と b の [bFrom, bTo)
-export interface LineRange {
+interface LineRange {
   aFrom: number
   aTo: number
   bFrom: number
@@ -60,13 +60,21 @@ export function matchLines(a: readonly string[], b: readonly string[]): LineMatc
   const work: Work = { left: MOST_WORK }
   const unknown: LineRange[] = []
   for (const gap of gaps.filter(g => cellsOf(g) > 0).sort((x, y) => cellsOf(x) - cellsOf(y))) {
-    const xs = a.slice(gap.aFrom, gap.aTo)
-    const ys = b.slice(gap.bFrom, gap.bTo)
-    const found = matchByEdits(xs, ys, Number.POSITIVE_INFINITY, work)
-    if (found) for (const [x, y] of found) pairs.set(gap.aFrom + x, gap.bFrom + y)
+    // 向かいに同じ字の行が無い行は、組にならないので先に除く
+    const xs = sharedLines(a, gap.aFrom, gap.aTo, new Set(b.slice(gap.bFrom, gap.bTo)))
+    const ys = sharedLines(b, gap.bFrom, gap.bTo, new Set(a.slice(gap.aFrom, gap.aTo)))
+    const found = matchByEdits(xs.lines, ys.lines, Number.POSITIVE_INFINITY, work)
+    if (found) for (const [x, y] of found) pairs.set(xs.at[x] as number, ys.at[y] as number)
     else unknown.push(gap)
   }
   return { pairs, unknown }
+}
+
+// 行の並びの [from, to) のうち、others に在る行と、その行番号
+function sharedLines(lines: readonly string[], from: number, to: number, others: ReadonlySet<string>) {
+  const at: number[] = []
+  for (let i = from; i < to; i++) if (others.has(lines[i] as string)) at.push(i)
+  return { at, lines: at.map(i => lines[i] as string) }
 }
 
 // 組の並び（前の位置の順）

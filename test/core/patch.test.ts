@@ -237,27 +237,33 @@ test("並び順: 長い並びでも、動かした物だけを挙げる", () => 
 // 同じ行の繰り返しが多い長い文（1 度だけ在る行は、頭と終わりだけ）
 const repeated = ["前", ...longText.map((_, i) => `a${i % 9}`), "後"]
 
+// 2000 行目を消した文
+const shortened = repeated.filter((_, i) => i !== 2000)
+const undoShortened = patchOf(shortened.join("\n"), repeated.join("\n")) as Patch
+// 頭と終わりのほかの行の並びを、同じ字の行のまま大きく変えた文（違いを求めきれない）
+const shuffle = (lines: readonly string[]) =>
+  lines.map((l, i) => (i === 0 || i === lines.length - 1 ? l : `a${(i * i + (i >> 3)) % 9}`))
+
 test("行ごと: 同じ行の繰り返しが多い長い文でも、消した行は元の所に戻し、ほかで書いた行は残す", () => {
-  const to = repeated.toSpliced(2000, 1)
-  const others = { 1: "ほかの行", 3000: "ほかの行 2" }
-  const now = edited(to, others).join("\n")
-  const made = patchOf(repeated.join("\n"), to.join("\n")) as Patch
-  const back = patchOf(to.join("\n"), repeated.join("\n")) as Patch
-  expect(toPutBack(now, back)).toEqual(back)
-  expect(applyPatch(now, back)).toBe(
-    edited(to, others)
-      .toSpliced(2000, 0, repeated[2000] as string)
-      .join("\n"),
-  )
-  expect(undoneIn(made, to.join("\n"), now)).toEqual([])
+  const now = edited(shortened, { 1: "ほかの行", 3000: "ほかの行 2" }).join("\n")
+  expect(toPutBack(now, undoShortened)).toEqual(undoShortened)
+  expect(applyPatch(now, undoShortened)).toBe(edited(repeated, { 1: "ほかの行", 3001: "ほかの行 2" }).join("\n"))
+  const made = patchOf(repeated.join("\n"), shortened.join("\n")) as Patch
+  expect(undoneIn(made, shortened.join("\n"), now)).toEqual([])
 })
 
-test("置き直す所: 行の違いを求めきれないほど変わった所に掛かれば、ぶつかりにする", () => {
-  // now は、頭と終わりのほかを大きく書き換え、同じ行を飛び飛びに残した文
-  const to = repeated.toSpliced(2000, 1)
-  const now = to.map((l, i) => (i === 0 || i === to.length - 1 || i % 5 === 0 ? l : `z${i % 4}`))
-  const back = patchOf(to.join("\n"), repeated.join("\n")) as Patch
-  expect(toPutBack(now.join("\n"), back)).toBe(CLASH)
-  const made = patchOf(repeated.join("\n"), to.join("\n")) as Patch
-  expect(undoneIn(made, to.join("\n"), now.join("\n"))).toEqual([])
+test("置き直す所: 長い文の多くの行がほかで別の字に変わっても、離れた所は置き直せる", () => {
+  const now = shortened.map((l, i) => (i > 0 && i < 1900 && i % 2 ? `ほか ${i}` : l)).join("\n")
+  expect(toPutBack(now, undoShortened)).toEqual(undoShortened)
+})
+
+test("置き直す所: 行の違いを求めきれない所に掛かれば、ぶつかりにする", () => {
+  expect(toPutBack(shuffle(shortened).join("\n"), undoShortened)).toBe(CLASH)
+})
+
+test("消えたか: 行の違いを求めきれないとき、前から在った行は、書いた行に数えない", () => {
+  const wrote = shuffle(repeated)
+  const made = patchOf(repeated.join("\n"), wrote.join("\n")) as Patch
+  const after = wrote.filter((_, i) => i !== 1500)
+  expect(undoneIn(made, wrote.join("\n"), after.join("\n"))).toEqual([])
 })

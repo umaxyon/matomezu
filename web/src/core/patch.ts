@@ -1,7 +1,7 @@
 // データの置き直し（画面の履歴の段を戻す・やり直す）: 2 つの値 from・to の違う所だけを to にする値（Patch）を作り、今の値の上で行う。
 // オブジェクトはフィールドごと、どの要素も id を持つ並びは id ごと（並びの順も）、改行を含む文字列は行ごとにたどる。
 // Patch は所ごとに反対側（from）の値も持つ。toPutBack が、今の値でそれを確かめ、置き直す所だけの Patch にする（反対側のままの所だけを置き直し、
-// どちらの値でもない所が 1 つでも在れば、ぶつかりとして断る）。applyPatch は確かめずに行う（Patch が変えた所のほかで変わった所は残し、重なれば to で上書きする）。
+// どちらの値でもない所か、行の違いを求めきれなかった所に掛かる物が 1 つでも在れば、ぶつかりとして断る）。applyPatch は確かめずに行う（Patch が変えた所のほかで変わった所は残し、重なれば to で上書きする）。
 // applyPatch を使うのは、toPutBack で確かめた所だけを当てる置き直し（base の restoredTables）と、バルクの中で同じ物をもう一度変えた分を
 // 前の分の後の値に重ねる所（core/bulk.ts の joined）。重なる所を上書きするのは、バルクの重ね方だけ
 import { hunksOf, matchLines, onlyIn } from "./line-match"
@@ -280,19 +280,18 @@ export function undoneIn(made: Patch, before: unknown, after: unknown, at = ""):
   const from = made.text.from.split("\n")
   const wrote = made.text.to.split("\n")
   const now = typeof after === "string" ? after.split("\n") : []
-  const { removedLines } = linesOf(from, wrote)
+  const written = onlyIn(from, wrote)
   // 書いた行（made の後の文字列の行）を前の文字列に重ね、後の文字列に残ったかを見る（同じ字の行がほかにあっても取り違えない）
   const was = before.split("\n")
   const toBefore = matchLines(wrote, was).pairs
   const gone = onlyIn(was, now)
-  const ours = new Set(matchLines(from, wrote).pairs.values())
   const lost = wrote.filter((_, i) => {
     const j = toBefore.get(i)
-    return !ours.has(i) && j !== undefined && gone.inA.has(j)
+    return written.inB.has(i) && j !== undefined && gone.inA.has(j)
   })
   // 消した行は、後の文字列に新しく足された行に、同じ字の物があれば戻された
   const added = new Set(now.filter((_, j) => gone.inB.has(j)))
-  const returned = removedLines.filter(l => added.has(l))
+  const returned = from.filter((l, i) => written.inA.has(i) && added.has(l))
   return lost.length > 0 || returned.length > 0
     ? [{ at, lines: lost, ...(returned.length > 0 ? { removedLines: returned } : {}) }]
     : []
@@ -305,12 +304,3 @@ export type Written = { at: string } & (
   | { removed: true }
   | { lines: readonly string[]; removedLines?: readonly string[] }
 )
-
-// 行の並び from を to にした違いの、足した・書き換えた行と、消した行
-function linesOf(from: readonly string[], to: readonly string[]): { lines: string[]; removedLines: string[] } {
-  const hunks = hunksOf(from, to)
-  return {
-    lines: hunks.flatMap(h => h.lines),
-    removedLines: hunks.flatMap(h => from.slice(h.start, h.end)),
-  }
-}
