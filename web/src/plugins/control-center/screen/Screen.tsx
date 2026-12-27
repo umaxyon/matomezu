@@ -4,7 +4,7 @@
 // 同じフッタを名指す画面どうしを替えても、フッタフレームは動かずに上だけが替わる。出している画面がコンテンツエリアの全部を覆う名乗り（AreaModal）の間は、フッタフレームも暗くして押せなくする。フッタフレームを出さない画面の間と、画面いっぱいを使う名乗りの間は、枠が出ていく（retreatOf）。
 // コンテンツエリアに出す画面は、このスクリーンの値として画面の場所に入る（CONTENT_AREA。どれを出すかは areas.tsx）
 import { type ReactNode, useMemo, useRef, useState } from "react"
-import { Slot, usePluginState, useSlotWidgetIds, useUiCatalog } from "../../../plugin-api/ui"
+import { usePluginState, useSlotWidgetIds, useUiCatalog } from "../../../plugin-api/ui"
 import {
   ControlCenterMaximizeScope,
   joinRefs,
@@ -26,6 +26,7 @@ import { Compact, Disclosure } from "./compact"
 import { footerOf, NO_FOOTER, retreatOf } from "./frame"
 import styles from "./Screen.module.css"
 import { ScreenPane } from "./ScreenPane"
+import { SideColumnSlot } from "./SideColumnSlot"
 
 export function ControlCenterScreen() {
   const contentLandmark = useLandmarkRef<HTMLDivElement>(CONTENT_AREA_LANDMARK.id)
@@ -69,7 +70,7 @@ export function ControlCenterScreen() {
   const [held, setHeld] = useState<"menu" | "people" | "content">()
   const hold = useRevealable({
     hold: el => {
-      setHeld(column.current?.contains(el) ? (el.closest("[data-participants]") ? "people" : "menu") : "content")
+      setHeld(column.current?.contains(el) ? (el.closest('[data-side="people"]') ? "people" : "menu") : "content")
       return () => setHeld(undefined)
     },
   })
@@ -112,7 +113,7 @@ export function ControlCenterScreen() {
   // 詳細を広げたり左列へ戻したりしたときも、選んだ行が見えるところまで一覧を送る。
   useResize(column, () => {
     if (hidden || menu) return
-    column.current?.querySelector('[data-participants] [data-selected="true"]')?.scrollIntoView({ block: "nearest" })
+    column.current?.querySelector('[data-side="people"] [data-selected="true"]')?.scrollIntoView({ block: "nearest" })
   })
   return (
     <Compact.Provider value={compact ? { count, people, close } : undefined}>
@@ -157,8 +158,7 @@ export function ControlCenterScreen() {
             aria-hidden={hidden}
             inert={hidden}
           >
-            <Slot
-              name={SIDE_COLUMN}
+            <SideColumnSlot
               props={{ picked: chosen, menuHidden: compact && !menu, peopleHidden: compact && (!people || menu) }}
             />
           </div>

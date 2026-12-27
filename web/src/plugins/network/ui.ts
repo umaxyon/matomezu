@@ -51,6 +51,7 @@ const OTHER_HOSTS = defineWidget({
   id: kit.name("other-hosts"),
   title: kit.message("Other hosts"),
   slots: [SIDE_COLUMN],
+  "@matomezu/control-center:with-participants": true,
   view: OtherHosts,
 })
 

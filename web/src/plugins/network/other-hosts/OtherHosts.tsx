@@ -62,7 +62,7 @@ function Section({ picked, peopleHidden }: HostProps) {
     void ask({ kind: "check" }).catch(() => {})
   }, [ask])
   return (
-    <Panel inert={peopleHidden} data-participants="" className={styles.section}>
+    <Panel inert={peopleHidden} className={styles.section}>
       <Band spread>
         <h2 className={styles.heading}>{t("Other hosts")}</h2>
         <span className={styles.tools}>

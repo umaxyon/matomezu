@@ -41,6 +41,10 @@
   min-height: 0;
   transition: transform var(--motion) ease;
 }
+/* ウィジェットの包み。どちらのボタンで出すかだけを持ち、大きさと並びは中のウィジェットが決める */
+.side {
+  display: contents;
+}
 .left[data-max="true"] {
   transform: translateX(calc(-100% - var(--gap)));
 }
@@ -175,8 +179,8 @@
   background: var(--skin-stage);
 }
 .left[data-mode="closed"],
-.left[data-mode="people"] > :not([data-participants]),
-.left[data-mode="menu"] > [data-participants] {
+.left[data-mode="people"] > [data-side="menu"],
+.left[data-mode="menu"] > [data-side="people"] {
   display: none;
 }
 .left[data-mode="people"] {
@@ -184,7 +188,7 @@
   bottom: calc(var(--room-height) + var(--gap));
   z-index: 3;
 }
-.left[data-mode="people"] > [data-participants] {
+.left[data-mode="people"] > [data-side="people"] > * {
   flex: none;
   max-height: none;
 }
@@ -202,7 +206,7 @@
   z-index: 4;
   border: none;
 }
-.left[data-mode="menu"] > * {
+.left[data-mode="menu"] > [data-side="menu"] > * {
   flex-shrink: 0;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -215,6 +219,6 @@
 }
 
 /* 非表示設定や接続機能の切り替えで一覧が空なら、入口も出さない。 */
-.layout:not(:has([data-participants])) .bar > .people {
+.layout:not(:has([data-side="people"] > *)) .bar > .people {
   display: none;
 }

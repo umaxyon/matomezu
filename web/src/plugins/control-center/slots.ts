@@ -4,6 +4,8 @@ import { kit } from "./kit"
 
 // サイドカラムに並べるウィジェットを置くスロット（利用者パネル・プロジェクトの一覧・参加者リスト・ほかのホストなど）。利用者が並べ替え・隠せる。選んでいる物（PICKED。無ければ NO_STATE）を受け取る
 export const SIDE_COLUMN = kit.name("side-column")
+// スロット side-column に置くウィジェットの定義に書き足すフィールドの名前（WidgetExtras）。書いた物は、狭い窓では［参加者］のボタンで出し、書かない物は［メニュー］のボタンで出す
+export const WITH_PARTICIPANTS = kit.name("with-participants")
 // コントロールセンターがスロット side-column に置く、利用者パネルと参加者リストのウィジェットの id
 export const USER_PANEL = kit.name("user-panel")
 export const PARTICIPANT_LIST = kit.name("participant-list")

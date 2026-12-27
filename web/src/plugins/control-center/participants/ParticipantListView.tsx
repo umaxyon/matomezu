@@ -83,7 +83,7 @@ export function ParticipantListView({ peopleHidden }: { peopleHidden: boolean })
   const isPicked = (kind: string, id: string) => picked !== NO_STATE && picked.kind === kind && picked.id === id
   const detailText = (d: RowDetail) => (d === "preparing" ? t("(preparing)") : null)
   return (
-    <Panel inert={peopleHidden} data-participants="" className={styles.list} ref={landmark}>
+    <Panel inert={peopleHidden} className={styles.list} ref={landmark}>
       <Band>
         <h2 className={text.heading}>{t("Workrooms")}</h2>
       </Band>
