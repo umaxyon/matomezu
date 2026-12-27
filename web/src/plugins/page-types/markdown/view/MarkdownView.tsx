@@ -72,7 +72,7 @@ import { type PageScroll, positionOf, remember, SCROLL_STATE, type Scrolls } fro
 import { followScroll, type PaneMarks } from "../scroll-sync"
 import styles from "./MarkdownView.module.css"
 import { SourcePane } from "./SourcePane"
-import { scrollToRange } from "./search-ranges"
+import { scrollToRange } from "./scroll-to-range"
 import { usePaneSwap } from "./usePaneSwap"
 
 const TITLES = { source: "Source", rendered: "Preview" } as const
@@ -128,13 +128,13 @@ function MarkdownPage({ page, outermost }: { page: ItemPage; outermost: string }
     () => renderedZoom.current(),
   )
   // ソースのペインのスクロールに、描いた文書のペインを付いて行かせる（片方だけ見せている間は、描いた文書のペインが無い）
-  const follow = () => {
+  const follow = (marksAt: (starts: readonly number[]) => PaneMarks) => {
     const [from, to] = [source.current, rendered.current]
     memory.moved("source")
     if (!from || !to || memory.restoring()) return
-    // ソースの目印は原文の中の始まりの位置を持ち、描いた文書の目印は並びの順に文書のブロックに当たる
-    const written = marksOf(from, mark => Number(mark.getAttribute("data-markdown-block")))
-    const drawn = marksOf(to, (_, i) => document.blocks[i]?.range.start ?? -1)
+    const starts = document.blocks.map(b => b.range.start)
+    const written = marksAt(starts)
+    const drawn = marksOf(to, starts)
     to.scrollTop = followScroll(written, drawn, from.scrollTop)
   }
   const split = splitOf(layout.mode)
@@ -175,7 +175,6 @@ function MarkdownPage({ page, outermost }: { page: ItemPage; outermost: string }
                   outermost={outermost}
                   page={page.id}
                   text={text}
-                  document={document}
                   scrollRef={source}
                   onScroll={follow}
                 />
@@ -388,13 +387,13 @@ function useScrollMemory(
   }
 }
 
-// スクロールするペイン el の、ブロックの目印（data-markdown-block）ごとの上端と、いちばん下までのスクロールの量（縮めた倍率も含めて、見えている位置で測る）。
-// startOf は、目印（並びの i 番目）が当たるブロックの、原文の中の始まりの位置
-function marksOf(el: HTMLElement, startOf: (mark: Element, i: number) => number): PaneMarks {
+// 描いた文書のペイン el の、ブロックの目印（data-markdown-block）ごとの上端と、いちばん下までのスクロールの量（縮めた倍率も含めて、見えている位置で測る）。
+// 目印は並びの順に文書のブロックに当たる（starts は、ブロックの原文の中の始まりの位置の並び）
+function marksOf(el: HTMLElement, starts: readonly number[]): PaneMarks {
   const top = el.getBoundingClientRect().top - el.scrollTop
   const blocks = new Map<number, number>()
   for (const [i, mark] of [...el.querySelectorAll("[data-markdown-block]")].entries())
-    blocks.set(startOf(mark, i), mark.getBoundingClientRect().top - top)
+    blocks.set(starts[i] ?? -1, mark.getBoundingClientRect().top - top)
   return { blocks, end: el.scrollHeight - el.clientHeight }
 }
 

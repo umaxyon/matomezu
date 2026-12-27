@@ -2,15 +2,15 @@
 // 続けて書いた物は 1 つの画面の履歴の段にまとめる（いつ切るかは source-edit.ts。日本語の変換中は、書く所の動きを見ない）。
 // ほかから原文が変わったら（AI・元に戻す・送れなかったなど）、書いている物をページの原文にし、書く所をずらして保つ。日本語の変換中は送らず、変換が終わってから送る・合わせる。
 // 書いている間（テキストFormにフォーカスがある間）は、そのページに編集ロックを掛ける。行えなければ（ロック中など）書けない。Tab キーは利用者の設定の項目（tab-key.ts）の字を書く。元に戻す・やり直すのキーは、このテキストFormが名乗るキーの範囲で base のコマンドに渡し、テキストForm自身の元に戻すは使わない。
-// テキストFormは、同じ原文を同じ字の並びで写した物（行ごとに分け、行の中をブロックごとに切った、見えない写し）に重ね、写しの高さで伸ばす（ペインがスクロールする。ブロックの上端は写しで測る）。
+// テキストFormは、同じ原文を同じ字の並びで写した物（見えない写し。SourceMirror.tsx）に重ね、写しの高さで伸ばす（ペインがスクロールする。ブロックの上端は写しで測る）。
 // 利用者の設定で、写しの上に印を描く（字は足さない）: 左の列の行番号、カーソルのある行の下線（折り返した行は最後の見た目の行の下）、空白（半角・全角・Tab）の印。
 // base の検索ダイアログを開いている間は、写しの字の上で当たりを光らせ（今の当たりは濃く、見えるようにスクロールする）、閉じたら今の当たりをテキストFormで選ぶ
 import {
   type ChangeEvent,
   type CSSProperties,
-  Fragment,
   type KeyboardEvent,
   type RefObject,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -18,7 +18,6 @@ import {
   useState,
 } from "react"
 import { useActions, useAllowed, usePerform, useUserSetting } from "../../../../plugin-api/ui"
-import type { MarkdownDocument } from "../../../base"
 import {
   NO_CARET,
   NO_SPAN,
@@ -32,25 +31,27 @@ import {
   useSearchPick,
 } from "../../../base/ui"
 import { SOURCE_KEY_SCOPE } from "../markdown"
-import { blankRuns, sourceLines } from "../scroll-sync"
+import type { PaneMarks } from "../scroll-sync"
+import { type HeldSource, heldSourceOf } from "../source-chunks"
 import { caretMoved, followCaret, PAUSED, planWrite, type Writing, wrote } from "../source-edit"
 import { CURRENT_LINE, LINE_NUMBERS, SHOW_WHITESPACE } from "../source-look"
 import { TAB_KEY, tabKeyText } from "../tab-key"
 import styles from "./MarkdownView.module.css"
-import { mirrorRanges, scrollToRange } from "./search-ranges"
+import { mirrorMarks, mirrorRanges, SourceMirror } from "./SourceMirror"
+import { scrollToRange } from "./scroll-to-range"
 
 const NO_LOCK: readonly string[] = []
+const NO_MARKS: PaneMarks = { blocks: new Map(), end: 0 }
 
 type Props = {
   outermost: string // ステージで開いているステージエントリの id（画面の履歴の段を続ける先）
   page: string
   text: string // ページの原文
-  document: MarkdownDocument // ページの原文を読んだ物（書いている物より古いことがある。ブロックの始まりの位置だけを使う）
   scrollRef: RefObject<HTMLDivElement | null>
-  onScroll: () => void
+  onScroll: (marksAt: (starts: readonly number[]) => PaneMarks) => void // marksAt は、ブロックの原文の中の始まりの位置から、このペインの目印を測る
 }
 
-export function SourcePane({ outermost, page, text, document, scrollRef, onScroll }: Props) {
+export function SourcePane({ outermost, page, text, scrollRef, onScroll }: Props) {
   const perform = usePerform()
   const { continueStep } = useActions()
   const allowed = useAllowed("@matomezu/base:page-update", { page })
@@ -58,10 +59,9 @@ export function SourcePane({ outermost, page, text, document, scrollRef, onScrol
   const numbered = useUserSetting(LINE_NUMBERS.id) === true
   const underlined = useUserSetting(CURRENT_LINE.id) === true
   const blanks = useUserSetting(SHOW_WHITESPACE.id) === true
-  const [caretLine, setCaretLine] = useState<number | null>(null) // 書く所のある行の番号（テキストFormにフォーカスがある間）
   const [caretAt, setCaretAt] = useState<number | typeof NO_CARET>(NO_CARET) // 書く所（テキストFormにフォーカスがある間）
   // 書いている間（テキストFormにフォーカスがある間）は、そのページに編集ロックを掛ける（開いているだけでは掛けない）
-  useEditLock(page, caretLine === null ? NO_LOCK : [page])
+  useEditLock(page, caretAt === NO_CARET ? NO_LOCK : [page])
   const [draft, setDraft] = useState(text)
   const field = useRef<HTMLTextAreaElement>(null)
   const base = useRef(text) // 書いている物の元にした、ページの原文
@@ -70,25 +70,31 @@ export function SourcePane({ outermost, page, text, document, scrollRef, onScrol
   const writing = useRef<Writing>(PAUSED)
   const caret = useRef<number | null>(null) // 次に描いたあとに置く書く所
   const mirror = useRef<HTMLPreElement>(null)
+  // 写しに描く行のまとまり。書いている物が変わったら、前のまとまりから作り直す（変わっていないまとまりは同じ物のまま）
+  const [held, setHeld] = useState<HeldSource>(() => heldSourceOf(draft, []))
+  const now = held.text === draft ? held : heldSourceOf(draft, held.chunks)
+  if (now !== held) setHeld(now)
+  const { chunks, lines } = now
 
   // 検索の当たりを写しの上で光らせ、今の当たりが変わったら見えるようにスクロールする
   const search = useSearchHits(page)
   const [lit, setLit] = useState<{ all: Range[]; current: Range[] }>({ all: [], current: [] })
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 写しは書いている物 draft で描き直すので、そのたびに Range を作り直す
   useLayoutEffect(() => {
-    const current = search.current === "none" ? [] : mirrorRanges(mirror.current, [search.current])
-    setLit({ all: mirrorRanges(mirror.current, search.hits), current })
-  }, [search, draft])
+    const current = search.current === "none" ? [] : mirrorRanges(mirror.current, lines, [search.current])
+    const all = mirrorRanges(mirror.current, lines, search.hits)
+    // 当たりの無いままなら、描き直さない
+    setLit(was => (was.all.length + was.current.length + all.length + current.length === 0 ? was : { all, current }))
+  }, [search, lines])
   // 写しを、原文の text の字のアンカーにする（書いている物 draft の字。付いた字を塗り、ほかのペインが無ければ乗せている間か書く所が字の中にある間だけ鳥とスタンドを立てる）
   const textAnchor = useMemo(
     () => ({
       text: draft,
       stands: "hover" as const,
       caret: caretAt,
-      rangesOf: (span: { start: number; end: number }) => mirrorRanges(mirror.current, [span]),
+      rangesOf: (span: { start: number; end: number }) => mirrorRanges(mirror.current, lines, [span]),
       spanOf: () => NO_SPAN,
     }),
-    [draft, caretAt],
+    [draft, lines, caretAt],
   )
   const anchorRef = useAnchorTextRef("text", textAnchor)
   useHighlightRanges(SEARCH_HIGHLIGHT, lit.all)
@@ -156,7 +162,6 @@ export function SourcePane({ outermost, page, text, document, scrollRef, onScrol
   const onSelect = () => {
     const el = field.current
     if (el && !composing.current) writing.current = caretMoved(writing.current, el.selectionStart, el.selectionEnd)
-    if (el) setCaretLine(lineAt(el.value, el.selectionStart))
     if (el) setCaretAt(el.selectionStart)
   }
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -178,65 +183,27 @@ export function SourcePane({ outermost, page, text, document, scrollRef, onScrol
     return () => el?.removeEventListener("beforeinput", stop)
   }, [])
 
-  const lines = useMemo(
-    () =>
-      sourceLines(
-        draft,
-        document.blocks.map(b => b.range.start),
-      ),
-    [draft, document],
+  const look = { "--source-gutter": numbered ? `${String(lines.count).length + 2}ch` : "0px" } as CSSProperties
+  const mirrorRef = useCallback(
+    (el: HTMLPreElement | null) => {
+      mirror.current = el
+      anchorRef(el)
+    },
+    [anchorRef],
   )
-  const look = { "--source-gutter": numbered ? `${String(lines.length).length + 2}ch` : "0px" } as CSSProperties
-  const shown = (text: string) =>
-    blanks
-      ? blankRuns(text).map((r, i) =>
-          r.blank ? (
-            // biome-ignore lint/suspicious/noArrayIndexKey: 字の並びの中の位置で区別する
-            <span key={i} className={styles.blank} data-blank={r.blank}>
-              {r.text}
-            </span>
-          ) : (
-            // biome-ignore lint/suspicious/noArrayIndexKey: 字の並びの中の位置で区別する
-            <Fragment key={i}>{r.text}</Fragment>
-          ),
-        )
-      : text
+  const scrolled = () =>
+    onScroll(starts =>
+      scrollRef.current && mirror.current ? mirrorMarks(scrollRef.current, mirror.current, lines, starts) : NO_MARKS,
+    )
   return (
-    <div ref={scrollRef} className={styles.scroll} onScroll={onScroll}>
+    <div ref={scrollRef} className={styles.scroll} onScroll={scrolled}>
       <div className={styles.sourceBox} style={look} data-line-numbers={numbered}>
-        <pre
-          ref={el => {
-            mirror.current = el
-            anchorRef(el)
-          }}
-          className={`${styles.source} ${styles.sourceCopy}`}
-          aria-hidden
-        >
-          {lines.map(line => (
-            <div
-              // 行の番号で区別する（前で字を書いても、後ろの行を作り直さない）
-              key={line.n}
-              className={styles.line}
-              data-line={line.n}
-              data-line-start={line.start}
-              data-current={underlined && line.n === caretLine ? true : undefined}
-            >
-              {line.pieces.map((p, i) =>
-                p.block ? (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: 行の中の何番目かで区別する（原文の中の位置は前で字を書くとずれる）
-                  <span key={i} data-markdown-block={p.start}>
-                    {shown(p.text)}
-                  </span>
-                ) : (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: 行の中の何番目かで区別する（原文の中の位置は前で字を書くとずれる）
-                  <Fragment key={i}>{shown(p.text)}</Fragment>
-                ),
-              )}
-              {/* 空の行も、テキストFormと同じ高さにする（幅の無い字） */}
-              {line.pieces.every(p => p.text === "") && "\u200b"}
-            </div>
-          ))}
-        </pre>
+        <SourceMirror
+          chunks={chunks}
+          current={underlined && caretAt !== NO_CARET ? lines.at(caretAt) : "none"}
+          blanks={blanks}
+          mirrorRef={mirrorRef}
+        />
         <TextArea
           ref={field}
           className={`${styles.source} ${styles.sourceField}`}
@@ -248,12 +215,10 @@ export function SourcePane({ outermost, page, text, document, scrollRef, onScrol
           onSelect={onSelect}
           onKeyDown={onKeyDown}
           onFocus={e => {
-            setCaretLine(lineAt(e.currentTarget.value, e.currentTarget.selectionStart))
             setCaretAt(e.currentTarget.selectionStart)
           }}
           onBlur={() => {
             writing.current = PAUSED
-            setCaretLine(null)
             setCaretAt(NO_CARET)
           }}
           onCompositionStart={() => {
@@ -269,6 +234,3 @@ export function SourcePane({ outermost, page, text, document, scrollRef, onScrol
     </div>
   )
 }
-
-// 原文 text の位置 at がある行の番号（1 から）
-const lineAt = (text: string, at: number): number => text.slice(0, at).split("\n").length
