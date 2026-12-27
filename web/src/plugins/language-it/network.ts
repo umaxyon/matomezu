@@ -53,7 +53,7 @@ export const IT_NETWORK = {
   "@matomezu/network:Waiting for {name} to accept": "In attesa che {name} accetti",
   "@matomezu/network:Close": "Chiudi",
   "@matomezu/network:Undelivered messages": "Messaggi non consegnati",
-  "@matomezu/network:{count} undelivered messages": "{count} messaggi non consegnati",
+  "@matomezu/network:{count} undelivered messages": "Messaggi non consegnati: {count}",
   "@matomezu/network:No matomezu screen was open on that host, so they have not arrived":
     "Su quell'host non era aperta una schermata di matomezu: non sono arrivati",
   "@matomezu/network:On that host, check that {screen} is open in a browser. If they still do not arrive, ask an AI":

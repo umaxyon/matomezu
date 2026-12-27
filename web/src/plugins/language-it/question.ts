@@ -55,7 +55,7 @@ export const IT_QUESTION = {
   "@matomezu/question:The original page is gone": "La pagina originale non c'è più",
   "@matomezu/question:More in": "Altro in",
   "@matomezu/question:Take the tour": "Fai il tour",
-  "@matomezu/question:{count} spots": "{count} tappe",
+  "@matomezu/question:{count} spots": "Tappe: {count}",
   "@matomezu/question:The explanation page is gone": "La pagina di spiegazione non c'è più",
   "@matomezu/question:Right-click: question": "Clic destro: domanda",
   "@matomezu/question:Pick a choice": "Scegli un'opzione",

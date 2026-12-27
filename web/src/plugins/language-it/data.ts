@@ -27,7 +27,7 @@ export const IT_DATA = {
   "@matomezu/data:Some cells are not numbers": "Alcune celle non sono numeri",
   "@matomezu/data:A column that cannot be empty cannot be added while there are rows":
     "Con righe presenti non si può aggiungere una colonna obbligatoria",
-  "@matomezu/data:Does not fit on the paper": "Non sta sulla carta",
+  "@matomezu/data:Does not fit on the paper": "Non entra nella carta",
   "@matomezu/data:Table": "Tabella",
   "@matomezu/data:Bar chart": "Grafico a barre",
   "@matomezu/data:Line chart": "Grafico a linee",
@@ -156,7 +156,7 @@ export const IT_DATA = {
     'La tabella delle card numeriche di "Parliamone con i numeri"',
   "@matomezu/data:Month": "Mese",
   "@matomezu/data:Received": "Ricevute",
-  "@matomezu/data:Hours until the answer": "Ore per la risposta",
+  "@matomezu/data:Hours until the answer": "Ore fino alla risposta",
   "@matomezu/data:Still open": "Ancora aperte",
   "@matomezu/data:September": "Settembre",
   "@matomezu/data:October": "Ottobre",
