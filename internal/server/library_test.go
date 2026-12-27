@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"maps"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -43,6 +44,9 @@ func libraryStore(t *testing.T, nested bool) storage.Storage {
 	return store
 }
 
+// madeBackground は、AI に見せるブックの中の、バインダ背景の id
+var madeBackground = regexp.MustCompile(`"background":\{"id":"[0-9a-f]{8}"`)
+
 // ブックが書庫ホームの直下に在っても、フォルダの下に在っても、AI に見せる答え（list_books・read_book・read_page・view）は同じで、
 // 書庫ホームとフォルダはブックに数えない
 func TestBooksInFoldersLookTheSameToTheAI(t *testing.T) {
@@ -61,6 +65,7 @@ func TestBooksInFoldersLookTheSameToTheAI(t *testing.T) {
 		out := []string{}
 		for _, path := range []string{"/api/ai/books", "/api/ai/books/b1", "/api/ai/books/b2", "/api/ai/pages/p1", "/api/ai/pages/s1", "/api/ai/view", "/api/ai/books/" + storage.HomeID, "/api/ai/books/d1"} {
 			code, body := send(t, "GET", s.URL+path, "", ai)
+			body = madeBackground.ReplaceAllString(body, `"background":{"id":"made"`) // 整えが足すバインダ背景の id は、保管庫ごとに違う
 			out = append(out, path+" "+string(rune('0'+code/100))+" "+body)
 		}
 		return out
@@ -68,6 +73,9 @@ func TestBooksInFoldersLookTheSameToTheAI(t *testing.T) {
 	flat, nested := answers(false), answers(true)
 	if !slices.Equal(flat, nested) {
 		t.Fatalf("the answers differ:\n%s\n---\n%s", strings.Join(flat, "\n"), strings.Join(nested, "\n"))
+	}
+	if !strings.Contains(flat[2], `"background":{"id":"made"`) {
+		t.Fatalf("the background added at start is not shown: %s", flat[2])
 	}
 	if !strings.Contains(flat[0], `"id":"b1"`) || !strings.Contains(flat[0], `"id":"b2"`) || strings.Contains(flat[0], storage.HomeID) ||
 		!strings.Contains(flat[4], `"entry":{"kind":"book","id":"b2"}`) || !strings.Contains(flat[5], `"entry":{"kind":"book","id":"b2"}`) || !strings.Contains(flat[5], `"page":"s1"`) || !strings.HasPrefix(flat[6], "/api/ai/books/"+storage.HomeID+" 4") {
