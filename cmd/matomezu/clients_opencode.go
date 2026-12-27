@@ -183,20 +183,30 @@ type opencodePromptCmd struct {
 	WatchFailed string `help:"Why the plugin's watch (matomezu opencode watch) keeps stopping although the plugin starts it again: matomezu tells the AI, when a participant is in this conversation."`
 }
 
+// opencodeHooks は、OpenCode のフックが使う口（テストで差し替える）
+type opencodeHooks struct{ hookPorts }
+
+// liveOpencodeHooks は、立っている常駐を使う口（プロセス id は添えない。opencodePromptCmd）
+func liveOpencodeHooks() opencodeHooks {
+	return opencodeHooks{liveHookPorts(func() string { return "" })}
+}
+
 // Run は、待つアノテーションを添えて、ターンの始まりを知らせる
 func (c opencodePromptCmd) Run(call partCall) error {
-	hook := stdinHook()
+	liveOpencodeHooks().talk(os.Stdout, stdinHook(), c, call.newerPart())
+	return nil
+}
+
+// talk は、ターンの始まりのフック（c はプラグインが渡した事、mismatch は、部品がこの matomezu より新しい事。新しくなければ nil）
+func (h opencodeHooks) talk(out io.Writer, hook hookInput, c opencodePromptCmd, mismatch *aiwire.PartMismatch) {
 	hook.Woken = c.Woken
 	hook.Replaces = c.Replaces
 	hook.JoinedApart = c.Joined == joinedSplit
-	hook.PartMismatch = call.newerPart()
+	hook.PartMismatch = mismatch
 	if c.WatchFailed != "" {
 		hook.WakesStopped = wakesStoppedText(c.WatchFailed, opencodeprogram.RestartFix)
 	}
-	var notes bytes.Buffer
-	writeAnnotations(&notes, hook.SessionID)
-	talked(os.Stdout, hook, notes.String(), formatSplit, runningAPI(aiwire.TalkedPath))
-	return nil
+	talked(out, hook, h.notes(hook.SessionID), formatSplit, h.api(aiwire.TalkedPath))
 }
 
 // joinedSplit は、opencode hook prompt --joined の、参加を伝える文を分けて答える値
@@ -207,40 +217,50 @@ type opencodeCompactedCmd struct{}
 
 // Run は、会話がコンパクトされたと常駐に知らせ、渡し直す参加を伝える文を、hook prompt --joined=split の答えの joined に入れて出す（無ければ何も出さない）
 func (opencodeCompactedCmd) Run() error {
-	hook := stdinHook()
-	if text := compacted(hook.SessionID, 0, runningAPI(aiwire.CompactedPath)); text != "" {
-		_ = json.NewEncoder(os.Stdout).Encode(talkedSplit{Joined: text})
-	}
+	liveOpencodeHooks().compacted(os.Stdout, stdinHook())
 	return nil
+}
+
+func (h opencodeHooks) compacted(out io.Writer, hook hookInput) {
+	if text := compacted(hook.SessionID, 0, h.api(aiwire.CompactedPath)); text != "" {
+		_ = json.NewEncoder(out).Encode(talkedSplit{Joined: text})
+	}
 }
 
 type opencodeContextUseCmd struct{}
 
 // Run は、プラグインが応答ごとに渡す量を、会話の id で知らせる。
 func (opencodeContextUseCmd) Run() error {
+	liveOpencodeHooks().contextUse(os.Stdin)
+	return nil
+}
+
+func (h opencodeHooks) contextUse(stdin io.Reader) {
 	var in struct {
 		SessionID string `json:"session_id"`
 		Used      int64  `json:"used"`
 		Limit     int64  `json:"limit"`
 	}
-	if json.NewDecoder(io.LimitReader(os.Stdin, 1<<20)).Decode(&in) != nil {
-		return nil
+	if json.NewDecoder(io.LimitReader(stdin, 1<<20)).Decode(&in) != nil {
+		return
 	}
 	sendContextUse(hookInput{SessionID: in.SessionID}, func(hookInput) (aiwire.ContextUse, bool) {
 		u := agentio.WithScale(in.Used, in.Limit)
 		return aiwire.ContextUse(u), u != agentio.NoContextUse
-	}, runningAPI(aiwire.ContextUsePath))
-	return nil
+	}, h.api(aiwire.ContextUsePath))
 }
 
 type opencodeModelCmd struct{}
 
 // Run は、会話のモデルと effort を知らせる（AI のプログラムのプロセス id は、opencodePromptCmd と同じ理由で添えない）
 func (opencodeModelCmd) Run() error {
-	hook := stdinHook()
-	hook.Effort = &hook.EffortSetting.Level
-	hookModel(hook)
+	liveOpencodeHooks().model(stdinHook())
 	return nil
+}
+
+func (h opencodeHooks) model(hook hookInput) {
+	hook.Effort = &hook.EffortSetting.Level
+	sendModel(hook, h.api(aiwire.ModelPath))
 }
 
 // opencodeEditCmd は、opencode のプラグインが、ファイルを編集したツールのあとに呼ぶ（opencode には、編集の前に AI へ文を渡す口が無い）
@@ -249,20 +269,24 @@ type opencodeEditCmd struct{}
 // Run は、標準入力の会話 session_id（cwd はそのフォルダ）が編集したファイル paths の worktree を常駐に知らせ、AI に渡す文を {notice} で書く。
 // --host は渡さない（opencode hook prompt と同じ理由）
 func (opencodeEditCmd) Run() error {
-	b, err := io.ReadAll(io.LimitReader(os.Stdin, 1<<20))
+	liveOpencodeHooks().edit(os.Stdout, os.Stdin)
+	return nil
+}
+
+func (h opencodeHooks) edit(out io.Writer, stdin io.Reader) {
+	b, err := io.ReadAll(io.LimitReader(stdin, 1<<20))
 	if err != nil {
-		return nil
+		return
 	}
 	hook := readHookInput(bytes.NewReader(b))
 	var in struct {
 		Paths []string `json:"paths"`
 	}
 	_ = json.Unmarshal(b, &in)
-	if notice := worktreeEditNotice(hook, in.Paths, runningAPI(aiwire.WorktreeEditPath)); notice != "" {
-		out, _ := json.Marshal(map[string]string{"notice": notice})
-		_, _ = os.Stdout.Write(out)
+	if notice := worktreeEditNotice(hook, in.Paths, h.api(aiwire.WorktreeEditPath)); notice != "" {
+		line, _ := json.Marshal(map[string]string{"notice": notice})
+		_, _ = out.Write(line)
 	}
-	return nil
 }
 
 // opencodeOffscreenCmd は、opencode のサーバーのプラグインが伝える、どの TUI にもデスクトップ版のタブにも出ていない会話の集まり（決まった間隔で、まるごと送り直す）
