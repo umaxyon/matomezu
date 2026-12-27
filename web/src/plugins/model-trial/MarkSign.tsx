@@ -18,6 +18,11 @@ export function MarkSign({ mark, name }: { mark: ProgressMark; name?: MessageKey
   )
 }
 
+// ワークフローの試験の、試験中の場面の印
+export function SceneProgressSign({ mark }: { mark: SceneMark | "working" | "waiting" }) {
+  return mark === "working" || mark === "waiting" ? <MarkSign mark={mark} /> : <SceneMarkSign mark={mark} />
+}
+
 // ワークフローの試験の、場面の判定の印
 export function SceneMarkSign({ mark }: { mark: SceneMark }) {
   return <MarkSign mark={mark === "excluded" ? "unreached" : mark} name={SCENE_MARK_WORDS[mark].name} />
