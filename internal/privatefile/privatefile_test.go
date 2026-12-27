@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -48,6 +49,47 @@ func TestRestrict(t *testing.T) {
 	wantOnlyMine(t, moved)
 	if err := os.WriteFile(moved, []byte("again"), 0o600); err != nil {
 		t.Error(err)
+	}
+}
+
+// 無ければ作り、在れば中身を替える。別名のファイルは残さない。置き換えられなければ、前の物を残して誤りを返す
+func TestReplace(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "kept")
+	for _, want := range []string{"one", "two"} {
+		if err := Replace(path, []byte(want)); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := os.ReadFile(path); err != nil || string(got) != want {
+			t.Fatalf("got %q, %v", got, err)
+		}
+	}
+	if err := os.WriteFile(path+".tmp", nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path+".tmp", 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Replace(path, []byte("three")); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(path); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+		t.Fatalf("got %v, %v", info, err)
+	}
+	blocked := filepath.Join(dir, "blocked")
+	if err := os.MkdirAll(filepath.Join(blocked, "inside"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := Replace(blocked, []byte("x")); err == nil {
+		t.Fatal("replaced a folder that is not empty")
+	}
+	if _, err := os.Stat(filepath.Join(blocked, "inside")); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{path, blocked} {
+		if _, err := os.Stat(p + ".tmp"); !os.IsNotExist(err) {
+			t.Fatalf("left %s.tmp: %v", p, err)
+		}
 	}
 }
 
