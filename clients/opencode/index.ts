@@ -21,6 +21,7 @@
 import { Rpc } from "@opencode/plugin/rpc"
 import { Schema } from "effect"
 import {
+  addUpdates,
   clearsOf,
   compactedTurn,
   findMatomezu,
@@ -39,6 +40,7 @@ import {
   type ToolAfterEvent,
   talked,
   tellMissing,
+  textsOf,
   toolEdited,
   type UsageApi,
   watchUsage,
@@ -162,9 +164,10 @@ export default {
       onActive(seen(), e.sessionID)
       // モデルを呼ぶたびに走るので、モデルの知らせは待たせない
       void quietly(() => sendModel(ctx.session, m, e))
-      await quietly(() => compactedTurn(ctx.session, m, e))
-      await quietly(() => wokenTurn(ctx.session, m, say, e))
-      worktreeTurn(e)
+      const compacted = await textsOf(() => compactedTurn(ctx.session, m, e))
+      const woken = await textsOf(() => wokenTurn(ctx.session, m, say, e))
+      // 足すのは、会話の最後の物を見る wokenTurn のあと
+      addUpdates(e, [...compacted, ...woken, ...worktreeTurn(e)])
     })
     const directory = ctx.location?.directory ?? process.cwd()
     // ツールのフックの無い opencode では、編集の知らせを出さない

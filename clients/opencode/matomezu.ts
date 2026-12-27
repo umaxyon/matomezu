@@ -388,7 +388,6 @@ export type ContextEvent = {
   sessionID: string
   model?: { id?: string; providerID?: string; variant?: string } // variant は effort（high など。選んでいなければ NO_VARIANT）
   messages?: ContextMessage[]
-  system?: unknown[]
 }
 export type SessionApi = {
   hook(name: "prompt", fn: (e: PromptEvent) => Promise<void>): Promise<unknown>
@@ -416,6 +415,17 @@ export const mcpServer = (m: Matomezu): McpServer => {
   const command = [m.bin, "opencode", "mcp", ...(existsSync(web) ? ["--web", web] : [])]
   return { type: "local", command, environment: m.home ? { MATOMEZU_HOME: m.home } : {} }
 }
+
+// addUpdates は、文 texts を、このモデルの呼び出し e の会話の末尾に、opencode が文脈の項目の変わりを伝えるのと同じ形（<system-update>。opencode の system の文が、
+// 利用者の言葉でない指示と AI に教えている）で足す。足した物は会話に残らない。system には足さない: 会話より前にあるので、出し入れのたびにモデルのサーバーが会話を全部読み直す
+export const addUpdates = (e: ContextEvent, texts: string[]) => {
+  if (texts.length === 0) return
+  const text = `<system-update>\n${texts.join("\n").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}\n</system-update>`
+  e.messages?.push({ role: "user", content: [{ type: "text", text }] })
+}
+
+// textsOf は、fn の返す文の並び（投げたら空。opencode のターンを止めない）
+export const textsOf = (fn: () => Promise<string[]>) => fn().catch((): string[] => [])
 
 // quietly は、fn を行い、投げた物を捨てる（opencode のターンを止めない）
 export const quietly = (fn: () => unknown) => Promise.resolve().then(fn).then(ignore, ignore)
@@ -583,18 +593,18 @@ const wakes = shared<true>("wakes")
 
 // wokenTurn は、起こす知らせ（matomezu opencode deliver が synthetic の入力で渡す。prompt のフックは走らない）で始まったターンを、
 // そのターンの最初のモデルの呼び出し（context のフック e）で matomezu m に知らせ、答えを会話に当てる。
-// 文脈の項目は次の段から効くので、AI に足す文（参加を伝える文も）はこの呼び出しの system にも足す
+// 文脈の項目は次の段から効くので、AI に足す文（参加を伝える文も）を、この呼び出しにも足す物（addUpdates）として返す
 export const wokenTurn = async (
   session: SessionApi,
   m: Matomezu,
   say: Say,
   e: ContextEvent,
   p: Processes = processes,
-) => {
+): Promise<string[]> => {
   const last = e.messages?.at(-1)
-  if (last?.id === undefined || last.role !== "user" || !marked(last.metadata) || wakes().has(last.id)) return
+  if (last?.id === undefined || last.role !== "user" || !marked(last.metadata) || wakes().has(last.id)) return []
   wakes().set(last.id, true)
-  if (await isChild(session, e.sessionID)) return
+  if (await isChild(session, e.sessionID)) return []
   const prompt = (last.content ?? []).map(c => c.text ?? "").join("")
   const move = clearsOf(m)?.handoff(last.metadata, prompt)
   const { texts, held } = await answerTurn(
@@ -605,7 +615,7 @@ export const wokenTurn = async (
     p,
   )
   move?.done(held)
-  for (const text of texts) e.system?.push({ type: "text", text })
+  return texts
 }
 
 // 会話ごとの、会話のコンパクトが始まったときの会話の頭のメッセージの id（compaction のフックで付け、済んだのを見たら外す）と、最後に見た会話の頭のメッセージの id
@@ -618,19 +628,23 @@ export const onCompaction = (sessionID: string) => {
 }
 
 // compactedTurn は、モデルの呼び出し（context のフック e）が、会話のコンパクトが済んだあとの最初の物なら（会話の頭が、印を付けたときと違う新しい要約。keepID を持つ）、
-// matomezu m に知らせ（matomezu opencode hook compacted）、渡し直す参加を伝える文を項目とこの呼び出しの system に入れる。
+// matomezu m に知らせ（matomezu opencode hook compacted）、渡し直す参加を伝える文を項目に入れ、この呼び出しにも足す物（addUpdates）として返す。
 // opencode には会話の始まりのフックが無いので、Claude Code・Codex の SessionStart（source compact）の代わりにここで見分ける
-export const compactedTurn = async (session: SessionApi, m: Matomezu, e: ContextEvent, p: Processes = processes) => {
+export const compactedTurn = async (
+  session: SessionApi,
+  m: Matomezu,
+  e: ContextEvent,
+  p: Processes = processes,
+): Promise<string[]> => {
   const head = e.messages?.[0]
   if (head?.id !== undefined) heads().set(e.sessionID, head.id)
   const before = compacting().get(e.sessionID)
   if (before === undefined || head?.id === undefined || head.id === before || head.metadata?.keepID === undefined)
-    return
+    return []
   compacting().delete(e.sessionID)
-  if (await isChild(session, e.sessionID)) return
+  if (await isChild(session, e.sessionID)) return []
   const answer = await ask(m, ["opencode", "hook", "compacted"], { session_id: e.sessionID }, p)
-  const texts = await applyEntries(session, e.sessionID, { joined: answer.joined, forAi: answer.forAi }, false)
-  for (const text of texts) e.system?.push({ type: "text", text })
+  return applyEntries(session, e.sessionID, { joined: answer.joined, forAi: answer.forAi }, false)
 }
 
 // variant を選んでいないときに opencode が入れる名前（opencode v2.3.0 の context のフックで確かめた）
@@ -704,12 +718,12 @@ export const toolEdited = async (
   worktreeNotices().set(e.sessionID, kept ? `${kept}\n${notice}` : notice)
 }
 
-// worktreeTurn は、会話の、覚えた worktree 重複通知の文を、このモデルの呼び出し（context のフック e）の system に足し、忘れる
-export const worktreeTurn = (e: ContextEvent) => {
+// worktreeTurn は、会話の、覚えた worktree 重複通知の文を、このモデルの呼び出し（context のフック e）に足す物（addUpdates）として返し、忘れる
+export const worktreeTurn = (e: ContextEvent): string[] => {
   const notice = worktreeNotices().get(e.sessionID)
-  if (notice === undefined) return
+  if (notice === undefined) return []
   worktreeNotices().delete(e.sessionID)
-  e.system?.push({ type: "text", text: notice })
+  return [notice]
 }
 
 // opencode v2.3.0 の session.usage.updated は会話の累計（題名の生成分も含む）。
