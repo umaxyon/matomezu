@@ -4,7 +4,7 @@
 import type { Actor } from "./actor"
 import type { CoreCatalog } from "./core-catalog"
 import type { ActionDef, AnyRecordRead } from "./def/action"
-import { fitsRecord, type RecordKind, type RowOfKind } from "./held-records"
+import { fitsRecord, type RecordKind, type RowOfKind, unheldRecordOf } from "./held-records"
 import { type Condition, type KeyValues, keyValuesOf, matches, unknownKey } from "./record-keys"
 import { NO_RECORD, REMOVED, type Records } from "./records"
 
@@ -31,6 +31,14 @@ export interface RecordReader {
 // 窓が中身を持っていない行は、後読みフィールドを抜いた形で確かめる（だから返す型に、後読みフィールドは無い）
 export function parsedRecord<K extends RecordKind>(kind: K, value: unknown): RowOfKind<K> | typeof NO_RECORD {
   return value !== undefined && fitsRecord(kind, value) ? (value as RowOfKind<K>) : NO_RECORD
+}
+
+// 窓に在る値 value を種類 kind のレコードとして見せられるか: 中身を持っている間も、後読みフィールドを抜いた形で確かめる
+// （後読みフィールドだけが形に合わないレコードが、中身を読んだとたんに画面から消えないように。後読みフィールドまでは parsedRecord で確かめる）
+export function shownRecord<K extends RecordKind>(kind: K, value: unknown): RowOfKind<K> | typeof NO_RECORD {
+  if (typeof value !== "object" || value === null) return NO_RECORD
+  const row = unheldRecordOf(kind.heldLater, value as Readonly<Record<string, unknown>>)
+  return fitsRecord(kind, row) ? (value as RowOfKind<K>) : NO_RECORD
 }
 
 // 読み口 source から、種類 subjects だけを読む RecordReader（ほかの種類は none と空。source が無ければ、どの種類も none と空）

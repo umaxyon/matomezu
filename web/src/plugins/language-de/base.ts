@@ -687,6 +687,7 @@ export const DE_BASE = {
   "@matomezu/base:Answer sheet": "Antwortbogen",
   "@matomezu/base:Answer receipt": "Antwortbeleg",
   "@matomezu/base:Loading": "Wird geladen …",
+  "@matomezu/base:The questions and answers cannot be read": "Die Fragen und Antworten sind nicht lesbar",
   "@matomezu/base:This page cannot be read": "Diese Seite ist nicht lesbar",
   "@matomezu/base:Questions": "Fragen",
   "@matomezu/base:Open an answer sheet": "Antwortbogen öffnen",

@@ -6,9 +6,11 @@ import { unheldRecordOf } from "../../../web/src/core/held-records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { ANSWER_RECEIPT } from "../../../web/src/plugins/base"
 import { QuestionMailMark } from "../../../web/src/plugins/base/answer-sheet/QuestionMailMark"
+import { ReceiptDialog } from "../../../web/src/plugins/base/answer-sheet/ReceiptDialog"
 import { ReceiptAnswers } from "../../../web/src/plugins/base/ui"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
+import { DialogViewScope } from "../../../web/src/ui/dialog-view-scope"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
 import { worldRows } from "../../support"
 
@@ -52,20 +54,25 @@ test("控えの索引キー・指す先・AI に見せる 1 行は、抜いた�
   expect([def.check, def.annotations, def.boundRecords]).toEqual([undefined, undefined, undefined])
 })
 
-test("届いた中身が形に合わなければ、待ちのまま頼み直しを繰り返さず、描いている間は持ち続ける", () => {
+test("問いと答えだけが形に合わない控えは、ダイアログを閉じずに読めない旨を出し、頼み直しを繰り返さず持ち続ける", () => {
   const store = createMatomezu({ controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja", plugins: BUILTIN_UI })
   const receive = (row: unknown) =>
     act(() =>
       store.receive({ ...worldRows([]), settings: {}, records: { [ANSWER_RECEIPT.id]: { s1: row } } } as never, []),
     )
   receive(light)
+  let closed = 0
   render(
     <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
-      <ReceiptAnswers receipt="s1" />
+      <DialogViewScope>
+        <ReceiptDialog args={{ receipt: "s1" }} onClose={() => closed++} />
+      </DialogViewScope>
     </MatomezuProvider>,
   )
   receive({ ...whole, answers: "broken" })
   expect(screen.queryByRole("status")).toBeNull()
+  expect(screen.getByText("問いと答えを読めません")).toBeTruthy()
+  expect(closed).toBe(0)
   expect(store.state.getState().askedRecords).toEqual([{ subject: ANSWER_RECEIPT.id, id: "s1" }])
 })
 

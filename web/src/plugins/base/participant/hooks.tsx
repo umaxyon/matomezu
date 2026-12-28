@@ -4,7 +4,7 @@ import { useShallow } from "zustand/react/shallow"
 import { isVisitor } from "../../../core/actor"
 import type { RefreshMode } from "../../../core/def/action"
 import type { WorkKey } from "../../../core/folders"
-import { parsedRecord, readerOf, sourceOf } from "../../../core/record-source"
+import { parsedRecord, readerOf, shownRecord, sourceOf } from "../../../core/record-source"
 import { NO_RECORD, type Records } from "../../../core/records"
 import { isParticipantAlive } from "../../../core/settings"
 import type {
@@ -293,7 +293,7 @@ export function useWorkerBookAsks(key: WorkKey): WorkerBookAsks {
         return parsed.success && parsed.data.book === book ? [parsed.data] : []
       }),
       receipts: Object.values(receipts ?? {}).flatMap(r => {
-        const row = parsedRecord(ANSWER_RECEIPT, r)
+        const row = shownRecord(ANSWER_RECEIPT, r)
         return row !== NO_RECORD && row.book === book ? [row] : []
       }),
     }

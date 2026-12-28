@@ -636,6 +636,7 @@ export const ES_BASE = {
   "@matomezu/base:Answer sheet": "Hoja de respuestas",
   "@matomezu/base:Answer receipt": "Acuse de respuesta",
   "@matomezu/base:Loading": "Cargando…",
+  "@matomezu/base:The questions and answers cannot be read": "Las preguntas y respuestas no se pueden leer",
   "@matomezu/base:This page cannot be read": "Esta página no se puede leer",
   "@matomezu/base:Questions": "Preguntas",
   "@matomezu/base:Open an answer sheet": "Abrir una hoja de respuestas",

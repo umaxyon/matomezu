@@ -616,6 +616,7 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Answer sheet": "答题卡",
   "@matomezu/base:Answer receipt": "回答回执",
   "@matomezu/base:Loading": "正在加载…",
+  "@matomezu/base:The questions and answers cannot be read": "无法读取问题和回答",
   "@matomezu/base:This page cannot be read": "无法读取此页面",
   "@matomezu/base:Questions": "问题",
   "@matomezu/base:Open an answer sheet": "打开答题卡",

@@ -642,6 +642,7 @@ export const FR_BASE = {
   "@matomezu/base:Answer sheet": "Feuille de réponses",
   "@matomezu/base:Answer receipt": "Accusé de réponse",
   "@matomezu/base:Loading": "Chargement…",
+  "@matomezu/base:The questions and answers cannot be read": "Les questions et réponses sont illisibles",
   "@matomezu/base:This page cannot be read": "Cette page est illisible",
   "@matomezu/base:Questions": "Questions",
   "@matomezu/base:Open an answer sheet": "Ouvrir une feuille de réponses",

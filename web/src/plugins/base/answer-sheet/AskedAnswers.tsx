@@ -7,7 +7,7 @@ import type { ItemPage } from "../../../core/placed"
 import { NO_RECORD } from "../../../core/records"
 import { useMessages } from "../../../ui/i18n"
 import { PluginViewBoundary } from "../../../ui/plugin-view-boundary"
-import { RECORD_WAITING, useWholeRecord } from "../../../ui/record-hooks"
+import { RECORD_WAITING, useRecord, useWholeRecord } from "../../../ui/record-hooks"
 import { useCoreCatalog, useUiCatalog } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import { useAnchorsScroll } from "../stand/anchor-context"
@@ -46,10 +46,14 @@ export function AskedAnswers({
   )
 }
 
-// アンサー控え receipt（id）の、写したページと答え。中身が届くまでは、灰色の面に読み込み中と出す
+// アンサー控え receipt（id）の、写したページと答え。中身が届くまでは、灰色の面に読み込み中と出し、問いと答えが形に合わなければ、読めない旨を出す
 export function ReceiptAnswers({ receipt }: { receipt: string }) {
+  const t = useMessages(kit)
+  const row = useRecord(ANSWER_RECEIPT.id, receipt)
   const whole = useWholeRecord(ANSWER_RECEIPT.id, receipt)
-  if (whole === NO_RECORD) return null
+  if (row === NO_RECORD) return null
+  if (whole === NO_RECORD)
+    return <p className={styles.unreadableReceipt}>{t("The questions and answers cannot be read")}</p>
   if (whole === RECORD_WAITING) return <LoadingArea />
   return <AskedAnswers pages={receiptPages(whole)} answers={whole.answers} />
 }
