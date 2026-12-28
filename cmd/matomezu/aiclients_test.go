@@ -43,7 +43,7 @@ func TestAIClientsMatchThePartGroups(t *testing.T) {
 	if _, err := aiPluginFor("opencode"); err == nil {
 		t.Error("opencode has no bundled plugin")
 	}
-	if got := aiClientNames(withPlugin); got != "claude-code, codex, antigravity or grok" {
+	if got := aiClientNames(withPlugin); got != "claude-code, codex, antigravity, grok or muse" {
 		t.Errorf("names: %q", got)
 	}
 }
@@ -63,7 +63,7 @@ func TestAIClientsNameTheirCommand(t *testing.T) {
 // 閉じるか起動し直すプログラムの文は、AI の表の全部と Claude Desktop を並べる
 func TestAIAppTitles(t *testing.T) {
 	t.Parallel()
-	if got := aiAppTitles(); got != "Claude Code, Claude Desktop, Codex, opencode, Antigravity and Grok Build" {
+	if got := aiAppTitles(); got != "Claude Code, Claude Desktop, Codex, opencode, Antigravity, Grok Build and Muse Code" {
 		t.Errorf("titles: %q", got)
 	}
 }

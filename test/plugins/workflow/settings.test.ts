@@ -88,8 +88,15 @@ test("参加した AI が知らせたモデルだけをプログラム別に覚�
   expect(x.records(MODELS.id)).toEqual([{ id: "models", models: [{ program: "Codex", model: "test" }] }])
 })
 test("AI の名乗りから、版を除いたプログラムの名前にする", () => {
-  const names = ["claude-code 2.1.357", "codex-mcp-client 0.172.0", "Grok Build", "Grok Build 2.0.25", "opencode 1.0"]
-  expect(names.map(aiProgramOf)).toEqual(["Claude", "Codex", "Grok Build", "Grok Build", "opencode"])
+  const names = [
+    "claude-code 2.1.357",
+    "codex-mcp-client 0.172.0",
+    "Grok Build",
+    "Grok Build 2.0.25",
+    "opencode 1.0",
+    "Muse Code 1.5.5",
+  ]
+  expect(names.map(aiProgramOf)).toEqual(["Claude", "Codex", "Grok Build", "Grok Build", "opencode", "Muse Code"])
 })
 test("名乗ったモデルも残していた版 1 の候補は、空にする", () => {
   const old = { id: "models", models: [{ program: "antigravity-client", model: "Gemini" }] }

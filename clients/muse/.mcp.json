@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "matomezu": { "command": "matomezu", "args": ["muse", "mcp"] }
+  }
+}

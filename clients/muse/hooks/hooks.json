@@ -1,0 +1,7 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "matomezu muse hook" }] }],
+    "PreLLMCall": [{ "hooks": [{ "type": "command", "command": "matomezu muse hook" }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "matomezu muse hook" }] }]
+  }
+}
