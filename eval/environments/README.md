@@ -17,7 +17,7 @@ AI のプログラムの環境（製品 × OS × デスクトップ版・端末�
 
 - 公式サイトの一覧表（`site/environments.html`）に ✓ を付ける条件は、5 のほかが全部通ること。5 が落ちたら起票し、`docs/manual-checks.md` に制限として書く
 - この条件は、これから足す環境に使う。前に付けた ✓ は見直さない
-- **2 と 3 の文は、必ず窓に打つ。** API で送ると、窓が動くかが分からない。窓を通さずに送ってよいのは、クリアと退室のあとに断られるかを見る所だけ
+- **2 と 3 の文は、必ず窓に打つ。** API で送ると、窓が動くかが分からない。窓を通さずに送ってよいのは、クリアと退室のあとに断られるかを見る所と、要約の頼みだけ
 - 2〜6 は偽のモデルで流す。確かめられるのは配線（MCP・フック・知らせ）だけで、モデルが自分で参加の仕方を見つけられるかは 7 で見る
 - モデル試験はこの手順に入れない。新しいモデルを試すときに 1 回だけする
 
@@ -27,10 +27,12 @@ AI のプログラムの環境（製品 × OS × デスクトップ版・端末�
 
 ```sh
 bun eval/environments/run.ts opencode-terminal                    # 1〜6 を偽のモデルで
-bun eval/environments/run.ts opencode-terminal --model <モデル>   # 1 と 7 を本物のモデルで
-bun eval/environments/run.ts opencode-terminal --rebuild          # 試しの常駐の実行ファイルを作り直してから（Go・アクションを変えたあと）
+bun eval/environments/run.ts opencode-terminal --model <モデル>   # 1 と 7 を本物のモデルで（今のモデルは opencode/deepseek-v4.1-flash-free。無料のままかを先に公式の頁で見る）
+bun eval/environments/run.ts opencode-terminal --rebuild          # コミットする前の Go・アクションの直しを試すとき（アクションを変えたら、先に bun run build:engine）
 ```
 
+- 要る物: Linux（WSL）、Go と bun、OpenCode の端末版（既定の置き場は `~/.opencode/bin/opencode`）と tmux、またはデスクトップ版の AppImage（公式の配布元から取り、空のフォルダで `--appimage-extract` で広げる）
+- 試しの常駐の実行ファイルは、コミットが変わると自動で作り直す
 - デスクトップ版は、広げた AppImage のフォルダ（`AppRun` のある所）を `EVAL_OPENCODE_DESKTOP` で渡す。端末版の実行ファイルは `EVAL_OPENCODE` で変えられる
 - 道具が「▶ 人がする事」を出したら、その操作をする。受け入れ・退室・送信・判定は道具がする。人の操作は 20 分まで待つ
 - 2 では、返事に出る合言葉を窓に打ち返す。字が崩れずに出ているかは人が見る
@@ -38,6 +40,12 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # 試しの常
 - 日本語の入力のソフトが無い WSL では、窓に文を貼り付けてよい（窓の入力欄から送っていれば、条件を満たす）
 - デスクトップ版で「変更は保存されません」と出た回は、開き直した窓に前の会話が出ないことがある。会話の一覧から開き直すか、初めから流し直す
 - 途中でやめるときは、アプリを閉じてから道具を止める。残った物は、`MATOMEZU_HOME` がその回のフォルダを指すプロセスだけを止める
+
+### AI が窓に打つとき
+
+- 人の代わりに AI が流し直すときも、文は窓の入力欄に打つ。初めの 1 回は人が流し、見た目を見る
+- 端末版: 道具が出した tmux のソケットに `tmux -S <ソケット> send-keys` で打つ
+- デスクトップ版: Xvfb の画面を立て、`DISPLAY` をそこに向け、`WAYLAND_DISPLAY` を外して道具を流す。XTEST で押して打ち、画面の写しで見る
 
 ### 気を付ける事
 
@@ -50,10 +58,26 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # 試しの常
 
 同じ段を、同じ条件で、手で流す。
 
-- 偽のモデルに差し替えられない製品（Claude Code・Codex・Antigravity・Grok Build）は、本物のモデルで 2〜6 を 1 回流し、7 は省く。4 と 5 の返信は 5 分まで待つ
-- 参加の文が届いたかは、AI にワークルームの名前を聞く。退室とクリアのあとに断られるかは、その会話で「tester に send_message で一言送って」と頼む
+- 偽のモデルに差し替えられない製品（Claude Code・Codex・Antigravity・Grok Build）は、本物のモデルで 2〜6 を 1 回流し、7 は省く（3 を 1 文だけで頼むので、3 と 4 が 7 を兼ねる）。4 と 5 の返信は 5 分まで待つ
+- 流す AI は、開発の常駐に参加している自分のワークルームから確かめる。受け入れと退室は、matomezu の画面で利用者がする
+
+| 段 | 手での流し方 |
+|---|---|
+| 3 参加 | 窓に「matomezu のワークルームに参加して」と打ってもらい、試し用の名前のワークルームに受け入れてもらう。`list_workrooms` に出たら、その AI にワークルームの名前を聞く |
+| 4 知らせ | 試しのワークルームへ `send_message` で「合言葉 ○○ を、send_message で自分に返して」と送り、返信が届くまでの時間を見る |
+| 5 クリア | `send_message` で、1 回の `perform` に `@matomezu/workroom-note:note-line-add`（「クリアのあと、○○ に合言葉を返す」）と `@matomezu/base:refresh-request`（`mode` は `clear`）を並べて行うよう頼む。合言葉が新しい会話から届けば合格。窓で /clear や /new を打つのは別の道なので、代わりにしない |
+| 5 要約・開き直し | 窓で製品の要約のコマンドを打つ・アプリを閉じて開き直して同じ会話を開く。そのあと 4 をもう一度する |
+| 6 退室 | 利用者に画面で退室させてもらい、一覧から消えたかを見る |
+| 5・6 の断り | 前の会話と退室させた会話の窓に「matomezu の read_folder で my-workdesk を読んで、返ってきた文をそのまま見せて」と打つ。not-joined と出れば合格 |
+
+- 結果は、上の「段と合格の条件」と同じ段の並びで「段・結果・メモ」の表にし、版・OS・matomezu のコミット・モデルを添えて `docs/manual-checks.md` に書く
 - Mac と Windows の試しの常駐は未対応（Windows はそのままでは動かず、Mac は未確認）。開発の常駐につなぎ、新しいワークルームに受け入れる。設定をふだんの物と分けられないアプリでは、変える物と戻し方を先にユーザーに見せて OK をもらう
 
 ## 環境を足す
 
-`programs/` に、起動の仕方（`prepare`・`started`）を書いた物を 1 つ足し、`run.ts` の `PROGRAMS` に並べる。会話に文を送る口（`say`）と要約を頼む口（`compact`）は、製品に無ければ書かない（人が窓に打つ）。段と合格の条件は変えない。
+`programs/` に、`programs/program.ts` の `EnvProgram` の形（題・プラグインの入れ方・人がする事・版の読み方・起動の仕方）の物を 1 つ足し、`run.ts` の `PROGRAMS` に並べる。会話に文を送る口（`say`）と要約を頼む口（`compact`）は、製品に無ければ書かない（人が窓に打つ）。段と合格の条件は変えない。
+
+今の道具のままでは通らない所:
+
+- 道具は Linux だけで動く（`tool/place.ts` が `/proc` を読む。`run.ts` は OS の名前を Linux と書く）
+- 偽のモデル（`tool/fake.ts`）は OpenCode の要求の形に頼る: 会話の id のヘッダ `x-session-id`・ツール `execute`・要約と題名の依頼の見分け。ほかの製品では、ここも合わせる

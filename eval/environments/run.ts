@@ -33,14 +33,13 @@ const newWord = () => `${WORDS[Math.floor(Math.random() * WORDS.length)]}${Math.
 async function run(name: string, program: EnvProgram, real: string | undefined, rebuild: boolean): Promise<boolean> {
   const cache = join(STATE, ".cache")
   buildOnLoopback(join(import.meta.dir, "../.."), cache)
-  // 実行ファイルは作り置きを使い回すので、作ったときのコミットを横に書いておき、結果にはそれを書く
+  // 実行ファイルは作り置きを使い回す。作ったときのコミットを横に書いておき、今と違えば作り直す
   const builtAt = join(cache, "matomezu.commit")
-  const fresh = rebuild || !existsSync(join(cache, "matomezu"))
-  const binary = await ensureBinary(cache, rebuild)
-  if (fresh) {
-    const head = Bun.spawnSync(["git", "rev-parse", "--short=9", "HEAD"], { cwd: join(import.meta.dir, "../..") })
-    writeFileSync(builtAt, head.stdout.toString().trim())
-  }
+  const git = Bun.spawnSync(["git", "rev-parse", "--short=9", "HEAD"], { cwd: join(import.meta.dir, "../..") })
+  const head = git.stdout.toString().trim()
+  const stale = !existsSync(builtAt) || readFileSync(builtAt, "utf8") !== head
+  const binary = await ensureBinary(cache, rebuild || stale)
+  writeFileSync(builtAt, head)
   const place = makePlace(`${new Date().toISOString().slice(5, 19).replace(/\D/g, "")}-${name}`, binary)
   const resident = await startResident(place.dir, binary, undefined, join(place.dir, "resident.log"))
   const user = new EnvUser(resident)
@@ -121,6 +120,7 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
       for (const t of program.humanOpen) human(t)
       human("新しい会話で、何か 1 文打つ")
       await until("窓に打った最初の文", HUMAN, () => script.sessions.size > 0)
+      if (script.sessions.has("")) throw new Error("偽のモデルへの要求に会話の id（x-session-id）が無い。tool/fake.ts をこの製品の形に合わせる")
       console.log(`窓に合言葉「${script.word}」が出る。文と返事が正しく出ているかを見て、同じ合言葉を窓に打つ`)
       await until("窓に打ち返した合言葉", HUMAN, () => script.echoed)
       return `窓に出た合言葉「${script.word}」が打ち返された`
@@ -199,7 +199,7 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
       title: program.title,
       version: program.version(place),
       os: `Linux ${release()}`,
-      commit: existsSync(builtAt) ? readFileSync(builtAt, "utf8") : "不明",
+      commit: head,
       model: real ?? "偽のモデル",
       plugin: program.plugin,
     }
