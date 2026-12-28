@@ -10,6 +10,7 @@ import { NOTE_EXPIRY } from "../note/expiry"
 import { PARTICIPANT_ALIVE } from "../participant/alive"
 import { CONTEXT_SCALE } from "../participant/context-gauge"
 import { LISTED_WORKROOMS_SETTING } from "../participant/listed-workrooms"
+import { OPEN_BUTTON } from "../participant/open-choice"
 import { SESSION_RENAME } from "../participant/work-title"
 import { type PlaceInSlot, placeIn } from "../utils/place-in"
 import { ArrangementPane } from "./ArrangementPane"
@@ -52,11 +53,18 @@ export const GENERAL_CATEGORY = defineSettingsCategory({
   ),
 })
 
-// ワークルーム: ワークルームの AI にかかわる利用者の設定（伝言・参加・コンテキストバー・セッション名・AI に見せるワークルーム）
+// ワークルーム: ワークルームの AI にかかわる利用者の設定（伝言・参加・コンテキストバー・セッション名・AI のアプリに出す matomezu を開くボタン・AI に見せるワークルーム）
 export const WORKROOM_CATEGORY = defineSettingsCategory({
   id: kit.name("settings-workroom"),
   title: kit.message("Workroom"),
-  settings: [NOTE_EXPIRY.id, PARTICIPANT_ALIVE.id, CONTEXT_SCALE.id, SESSION_RENAME.id, LISTED_WORKROOMS_SETTING.id],
+  settings: [
+    NOTE_EXPIRY.id,
+    PARTICIPANT_ALIVE.id,
+    CONTEXT_SCALE.id,
+    SESSION_RENAME.id,
+    OPEN_BUTTON.id,
+    LISTED_WORKROOMS_SETTING.id,
+  ],
 })
 
 // プラグイン: 追加プラグインの有効・無効と、作る人向けの実行ログ

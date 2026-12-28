@@ -101,7 +101,7 @@ import {
   searchTextsOf,
   subjectRolesOf,
 } from "./records"
-import { joinedText, leftTitle, userLangIn, windowWarningLines } from "./texts"
+import { joinedText, leftTitle, openChoice, userLangIn, windowWarningLines } from "./texts"
 import { visitorHiddenOf, visitorNotesOf } from "./visitor"
 import {
   handoffDue,
@@ -547,6 +547,12 @@ const settingsForAI = (catalog: CoreCatalog, settings: Settings): Settings => ({
 ;(
   globalThis as { matomezuJoinedText?: (settings: string, userLang: string, workroom: string) => string }
 ).matomezuJoinedText = (settings, userLang, workroom) => joinedText(assembled, settings, userLang, workroom)
+
+// AI のプログラムの画面に部品が matomezu を開くボタンを出すかと、ボタンの字（常駐が、部品に答える）
+;(globalThis as { matomezuOpenChoice?: (settings: string, userLang: string) => string }).matomezuOpenChoice = (
+  settings,
+  userLang,
+) => openChoice(assembled, settings, userLang)
 
 // ワークルーム（id）が、このホストの利用者が選んだ管理者のワークルームか（管理者の印が指し、利用者が王冠で選んだ物。受け入れで自動に付いた印は数えない。常駐が、同じホストの管理者の AI 間メッセージに利用者の頼みの印を付けるかに読む。読み口を置いている間に呼ぶ）
 ;(globalThis as { matomezuIsChosenAdminWorkroom?: (workroom: string) => boolean }).matomezuIsChosenAdminWorkroom =

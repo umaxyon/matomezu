@@ -175,8 +175,8 @@ func TestPartLinesHaveTheCurrentLines(t *testing.T) {
 		}
 		return out
 	})
-	// mod が呼ぶ行（register.ts の const X = ["matomezu", ...]。--session の後ろには会話の id を、watch-ack の後ろには知らせの値を入れる）
-	commands("claude-code/hooks/register.ts", func(data []byte) []string {
+	// mod が呼ぶ行（register.ts と open-choice.tsx の const X = ["matomezu", ...]。--session の後ろには会話の id を、watch-ack の後ろには知らせの値を入れる）
+	modLines := func(data []byte) []string {
 		var out []string
 		for _, m := range regexp.MustCompile(`(?m)^const \w+ = \[("matomezu".*)\]$`).FindAllStringSubmatch(string(data), -1) {
 			var argv []string
@@ -186,13 +186,21 @@ func TestPartLinesHaveTheCurrentLines(t *testing.T) {
 			if argv[len(argv)-1] == "--session" {
 				argv = append(argv, "<id>")
 			}
+			if slices.Contains(argv, "open-choice") {
+				argv = append(argv, "--session=<id>")
+			}
+			if argv[len(argv)-2] == "--done" {
+				argv = append(argv, "--tools=1")
+			}
 			if argv[len(argv)-1] == "watch-ack" {
 				argv = append(argv, "--line=1", "--id=1", "--result=delivered")
 			}
 			out = append(out, strings.Join(argv, " "))
 		}
 		return out
-	})
+	}
+	commands("claude-code/hooks/register.ts", modLines)
+	commands("claude-code/hooks/open-choice.tsx", modLines)
 	// 部品の行から、matomezu の後ろを抜く（Codex のフックはシェルで包む: exec matomezu ...; と & $m.Source ...）
 	call := regexp.MustCompile(`(?:^matomezu |exec matomezu |& \$m\.Source )([^;}]*)`)
 	if len(current) < 10 {

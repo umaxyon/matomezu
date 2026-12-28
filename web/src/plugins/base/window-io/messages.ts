@@ -18,7 +18,7 @@ export const WINDOW_IO_MESSAGES = defineMessages({
     en: "You can see this in your browser",
     ja: "ブラウザで見られます",
   },
-  "Open in your usual browser": { en: "Open in your usual browser", ja: "ふだんのブラウザで開く" },
+  "Open in your usual browser": { en: "Open in your usual browser", ja: "通常のブラウザで開く" },
   "Could not open it. If matomezu has stopped, run “{command}” in a terminal": {
     en: "Could not open it. If matomezu has stopped, run “{command}” in a terminal",
     ja: "開けませんでした。matomezu が止まっていたら、ターミナルで {command} を実行してください",

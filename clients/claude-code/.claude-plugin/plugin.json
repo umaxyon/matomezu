@@ -2,5 +2,6 @@
   "name": "matomezu",
   "version": "0.2.0",
   "mcpServers": "./mcp-claude-code.json",
-  "description": "matomezu for Claude Code: the MCP tools, the hooks that tell matomezu the session started, switched models or was talked to (and bring the notes that wait for AI), and a monitor that wakes Claude Code when the user does something on the screen that AI should answer (such as accepting AI's request to join), with a mod that does it in Claude Desktop, where the monitor is not started."
+  "types": "./types/index.d.ts",
+  "description": "matomezu for Claude Code: the MCP tools, the hooks that tell matomezu the session started, switched models or was talked to (and bring the notes that wait for AI), and a monitor that wakes Claude Code when the user does something on the screen that AI should answer (such as accepting AI's request to join), with a mod that does it in Claude Desktop, where the monitor is not started, and draws the button that opens matomezu there."
 }

@@ -26,6 +26,11 @@ func TestAnAIStoppedByARefusalIsTold(t *testing.T) {
 		"a subagent's tool": func() {
 			post("/api/ai/context-use", `{"sessionId":"S1","event":"tool-used","tool":"k","subagent":true}`)
 		},
+		"the user opens matomezu with the button": func() {
+			post("/api/ai/open-choice", `{"sessionId":"S1","press":true}`)
+			post("/api/ai/context-use", `{"sessionId":"S1","event":"tool-used","tool":"k"}`)
+			post("/api/ai/open-choice", `{"sessionId":"S1","done":true,"tools":1}`)
+		},
 		"woken":          func() { post("/api/ai/talked", `{"sessionId":"S1","woken":true}`) },
 		"the user talks": func() { post("/api/ai/talked", `{"sessionId":"S1"}`) },
 		"another conversation": func() {
@@ -46,6 +51,8 @@ func TestAnAIStoppedByARefusalIsTold(t *testing.T) {
 		{[]string{"refused", "uses a tool", "ends on another", "ends on it"}, false}, // 忘れた断りでは止まらない
 		{[]string{"refused", "a subagent's tool", "ends on it"}, true},
 		{[]string{"refused", "ends on it", "a subagent's tool"}, true},
+		{[]string{"refused", "ends on it", "the user opens matomezu with the button"}, true},
+		{[]string{"refused", "ends on it", "the user opens matomezu with the button", "uses a tool"}, false},
 		{[]string{"refused", "ends on it", "woken"}, true},
 		{[]string{"refused", "ends on it", "woken", "ends on it"}, true},
 		{[]string{"refused", "ends on it", "woken", "uses a tool"}, false},

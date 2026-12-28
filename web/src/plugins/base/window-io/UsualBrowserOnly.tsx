@@ -1,4 +1,4 @@
-// 内蔵ブラウザの窓に出さない物の代わりに出す 1 行と［ふだんのブラウザで開く］（ふつうの窓では何も出さない）
+// 内蔵ブラウザの窓に出さない物の代わりに出す 1 行と［通常のブラウザで開く］（ふつうの窓では何も出さない）
 import { useState } from "react"
 import { useMessages } from "../../../ui/i18n"
 import { ActionButton } from "../dialog-host/FormParts"

@@ -121,6 +121,7 @@ type Engine struct {
 	matchRecords   func(string) string
 	matchCopies    func(string, string) string
 	joinedMsg      func(string, string, string) string
+	openChoice     func(string, string) string
 	workTitle      func(string, string, string, string) string
 	leftTitle      func(string, string, string) string
 	isChosenAdmin  func(string) bool
@@ -410,6 +411,7 @@ func New() (*Engine, error) {
 		{"matomezuActionNeeds", &e.needs},
 		{"matomezuActionIdPaths", &e.idPaths},
 		{"matomezuJoinedText", &e.joinedMsg},
+		{"matomezuOpenChoice", &e.openChoice},
 		{"matomezuWorkTitle", &e.workTitle},
 		{"matomezuLeftTitle", &e.leftTitle},
 		{"matomezuIsChosenAdminWorkroom", &e.isChosenAdmin},

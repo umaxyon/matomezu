@@ -150,7 +150,7 @@ test("頼めるのはワークルームの AI だけで、頼めない物・AI �
   expect(x.records(B("mail"))).toHaveLength(0)
 })
 
-test("頼める物は、決めたアクション 4 つと設定の項目 3 つだけ（増やすときは、利用者の確認や AI への制限を外す物でないことを確かめる）", () => {
+test("頼める物は、決めたアクション 4 つと設定の項目 4 つだけ（増やすときは、利用者の確認や AI への制限を外す物でないことを確かめる）", () => {
   const actions = [...CORE_CATALOG.actions.values()].filter(a => a.proposable)
   expect(actions.map(a => a.id).sort()).toEqual([
     B("entry-move-over"),
@@ -163,7 +163,7 @@ test("頼める物は、決めたアクション 4 つと設定の項目 3 つ�
     proposableSettings(CORE_CATALOG)
       .map(s => s.id)
       .sort(),
-  ).toEqual([B("session-rename"), B("update-check"), "@matomezu/emoji:skin-tone"])
+  ).toEqual([B("open-button"), B("session-rename"), B("update-check"), "@matomezu/emoji:skin-tone"])
 })
 
 test("許しても必ず断られる頼み（ほかのプロジェクトと重なるプレフィクス・チケットのいる完了のレーンの付け替え）は、送るときに断る", () => {
@@ -342,6 +342,7 @@ test("AI に見せる一覧は、頼める物を行える物と分け、頼め�
       T("project-update"),
       T("story-prompt-write"),
       "@matomezu/workflow:workflow-save",
+      B("open-button"),
       B("session-rename"),
       B("update-check"),
       "@matomezu/emoji:skin-tone",

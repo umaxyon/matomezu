@@ -8,6 +8,7 @@ import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { EmojiText } from "../text/EmojiText"
 import { refusalToast } from "../utils/refusal"
+import { useCanSend } from "../window-io/hooks"
 import { PARTICIPANT_ACCEPT, PARTICIPANT_DECLINE } from "."
 import { PARTICIPANT_JOIN_DIALOG } from "./dialogs"
 import { useParticipantLive, useParticipants } from "./hooks"
@@ -22,6 +23,7 @@ export function JoinRequestDialog({ args, onClose }: DialogProps<{ participant: 
   const id = args.participant
   const requested = useParticipants().find(p => p.id === id && p.state === "requested")
   const live = useParticipantLive()
+  const canSend = useCanSend()
   const canDecline = useAllowedOn(PARTICIPANT_DECLINE.id, {}, { record: id }).ok
   // 受け入れるダイアログを開く前に、受け入れが行えるかを聞く（ワークルームは試しの値）
   const canAccept = useAllowedOn(PARTICIPANT_ACCEPT.id, { workroom: PROBE_ARG }, { record: id }).ok
@@ -49,7 +51,7 @@ export function JoinRequestDialog({ args, onClose }: DialogProps<{ participant: 
             ))}
           </dl>
           <div className={styles.buttons}>
-            <ActionButton onClick={decline} disabled={!canDecline} danger>
+            <ActionButton onClick={decline} disabled={!canDecline || !canSend} danger>
               {t("Decline")}
             </ActionButton>
             <ActionButton primary onClick={accept} disabled={!canAccept}>
