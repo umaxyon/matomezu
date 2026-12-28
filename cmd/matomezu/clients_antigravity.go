@@ -281,6 +281,7 @@ type antigravityHookCmd struct {
 // agyHooks は、Antigravity のフックが使う常駐への口（テストで差し替える）
 type agyHooks struct {
 	api        func(path string) hookAPI   // 常駐の POST path を呼ぶ口（立っていなければ nil を返す）
+	git        gitPorts                    // git を読む口
 	notes      func(session string) string // 待つアノテーションの文
 	ren        func(dir, name string)      // 作業名を ADE のワークスペースの表示名に書く（nil なら書かない）
 	part       *aiwire.PartMismatch        // 部品が、それを動かすこの matomezu より新しい事（新しくない・分からないなら nil）
@@ -319,6 +320,7 @@ func liveAgyHooks(part *aiwire.PartMismatch, askRun bool) agyHooks {
 		runPending: run.pending,
 		refresh:    run.refreshModes(),
 		api:        runningAPI,
+		git:        liveGit(),
 		notes: func(session string) string {
 			var b bytes.Buffer
 			writeAnnotations(&b, session)
@@ -451,7 +453,7 @@ func (h agyHooks) model(in agyprogram.Input) []byte {
 	}
 	hook := h.input(in)
 	h.sendModel(hook, in)
-	sendContextUse(hook, agyContextUse, h.api(aiwire.ContextUsePath))
+	sendContextUse(hook, agyContextUse, h.git, h.api(aiwire.ContextUsePath))
 	return agyprogram.Empty
 }
 
@@ -471,9 +473,9 @@ func (h agyHooks) sendModel(hook hookInput, in agyprogram.Input) {
 // 常駐が答えた文を次のモデルの呼び出しで会話に足すよう書き留める（PostToolUse の答えは会話に文を足せない）
 func (h agyHooks) contextUse(in agyprogram.Input) []byte {
 	hook := h.input(in)
-	sendContextUse(hook, agyContextUse, h.api(aiwire.ContextUsePath))
+	sendContextUse(hook, agyContextUse, h.git, h.api(aiwire.ContextUsePath))
 	if paths := agyprogram.EditPaths(in.ToolCall.Name, in.ToolCall.Args); len(paths) > 0 {
-		agyprogram.HoldWorktreeNotice(in.ArtifactDirectoryPath, worktreeEditNotice(hook, paths, h.api(aiwire.WorktreeEditPath)))
+		agyprogram.HoldWorktreeNotice(in.ArtifactDirectoryPath, worktreeEditNotice(hook, paths, h.git, h.api(aiwire.WorktreeEditPath)))
 	}
 	return agyprogram.Empty
 }
@@ -485,7 +487,7 @@ func (h agyHooks) stop(in agyprogram.Input) []byte {
 	hook := h.input(in)
 	if !in.Subagent() && agyprogram.CompactedTurnEnd(in) {
 		if _, ok := agyprogram.NewCheckpoint(in.ArtifactDirectoryPath, in.TranscriptPath); ok {
-			sendContextUse(hook, agyContextUse, h.api(aiwire.ContextUsePath))
+			sendContextUse(hook, agyContextUse, h.git, h.api(aiwire.ContextUsePath))
 			compacted(hook.SessionID, 0, h.api(aiwire.CompactedPath))
 			if h.run != nil {
 				h.run(agyprogram.RunEventCompacted, hook.SessionID)
@@ -497,7 +499,7 @@ func (h agyHooks) stop(in agyprogram.Input) []byte {
 		hook.Rename = h.ren
 		workTitle(hook, h.api(aiwire.WorkTitlePath))
 	}
-	sendContextUse(hook, agyContextUse, h.api(aiwire.ContextUsePath))
+	sendContextUse(hook, agyContextUse, h.git, h.api(aiwire.ContextUsePath))
 	keepable := !in.Subagent() && !h.runPending && in.KeepableTurnEnd()
 	var keep []byte
 	if keepable {

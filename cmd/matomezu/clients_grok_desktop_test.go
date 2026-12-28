@@ -24,6 +24,7 @@ import (
 func testDesktopHooks(t *testing.T, answers map[string]string) desktopHooks {
 	return desktopHooks{grokHooks: grokHooks{
 		held:  t.TempDir(),
+		git:   liveGit(),
 		notes: func(string) string { return "" },
 		api: func(path string) hookAPI {
 			return func([]byte) ([]byte, error) {

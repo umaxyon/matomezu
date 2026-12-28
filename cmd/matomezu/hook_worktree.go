@@ -13,13 +13,13 @@ import (
 
 // worktreeEditNotice は、フック hook が編集した（する）ファイル paths（絶対か、hook.Cwd からの相対）の worktree ごとに常駐 api へ知らせ、
 // AI に渡す文を答える（無ければ空）。常駐が立っていない・セッション id が無い・git が読めないなら何もしない
-func worktreeEditNotice(hook hookInput, paths []string, api hookAPI) string {
+func worktreeEditNotice(hook hookInput, paths []string, git gitPorts, api hookAPI) string {
 	if api == nil || hook.SessionID == "" {
 		return ""
 	}
 	seen := map[string]bool{}
 	var notice string
-	at, atOK := gitWorktree(hook.Cwd)
+	at, atOK := git.worktree(hook.Cwd)
 	for _, p := range paths {
 		if !filepath.IsAbs(p) {
 			if hook.Cwd == "" {
@@ -27,7 +27,7 @@ func worktreeEditNotice(hook hookInput, paths []string, api hookAPI) string {
 			}
 			p = filepath.Join(hook.Cwd, p)
 		}
-		edit, ok := gitWorktree(existingDir(filepath.Dir(p)))
+		edit, ok := git.worktree(existingDir(filepath.Dir(p)))
 		if !ok || seen[edit.Local] {
 			continue
 		}

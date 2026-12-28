@@ -389,7 +389,7 @@ func (h codexHooks) stop(out io.Writer, hook hookInput) {
 	hook.ChecksReplies = true
 	checkReplies(hook, codexprogram.Heard, h.api(aiwire.RepliedNoticesPath), h.api(aiwire.HeardRepliesPath))
 	hook.Effort = codexprogram.Effort(hook.TranscriptPath)
-	sendContextUse(hook, codexContextUse, h.api(aiwire.ContextUsePath))
+	sendContextUse(hook, codexContextUse, h.git, h.api(aiwire.ContextUsePath))
 	h.endTurn(out, hook, codexprogram.RunEvent(event), keepable, refreshable)
 }
 
@@ -450,13 +450,13 @@ func (h codexHooks) contextUse(out io.Writer, hook hookInput) {
 	hook.Host = h.host()
 	hook.ChecksReplies = true
 	hook.Effort = codexprogram.Effort(hook.TranscriptPath)
-	sendContextUse(hook, codexContextUse, h.api(aiwire.ContextUsePath))
+	sendContextUse(hook, codexContextUse, h.git, h.api(aiwire.ContextUsePath))
 	if hook.HookEventName == codexprogram.PermissionRequestName {
 		h.askPermission(out, hook)
 	}
 	// ファイルを編集したあと: 編集先の worktree を知らせ、答えの文を AI に渡す（Codex には編集の前に文を渡すフックが無い）
 	if hook.HookEventName == "PostToolUse" && hook.ToolName == codexprogram.ApplyPatchName {
-		if notice := worktreeEditNotice(hook, codexprogram.PatchPaths(hook.ToolInput), h.api(aiwire.WorktreeEditPath)); notice != "" {
+		if notice := worktreeEditNotice(hook, codexprogram.PatchPaths(hook.ToolInput), h.git, h.api(aiwire.WorktreeEditPath)); notice != "" {
 			_, _ = out.Write(hookContextOutput("PostToolUse", notice))
 		}
 	}
@@ -540,7 +540,7 @@ func (h codexHooks) model(out io.Writer, hook hookInput) {
 	hook.Host = h.host()
 	sendModel(hook, h.api(aiwire.ModelPath))
 	hook.ChecksReplies = true
-	sendContextUse(hook, codexContextUse, h.api(aiwire.ContextUsePath))
+	sendContextUse(hook, codexContextUse, h.git, h.api(aiwire.ContextUsePath))
 	hookCompacted(out, hook, codexprogram.JoinedMax, h.api(aiwire.CompactedPath))
 }
 

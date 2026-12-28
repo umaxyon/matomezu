@@ -45,6 +45,7 @@ func (s *hookSteps) ports(replies map[string]string) hookPorts {
 		permission: func() permissionWaiter {
 			return func(_ context.Context, body []byte) ([]byte, error) { return answer("permission", body) }
 		},
+		git:   liveGit(),
 		notes: func(string) string { s.add("notes"); return "a note waits" },
 		ren:   func(_, name string) { s.add("rename " + name) },
 		host:  func() string { return "42" },
@@ -327,7 +328,7 @@ func TestHooksWithoutServer(t *testing.T) {
 // fakeOpencodeHooks は、作り物の常駐を使う口（順は s に）
 func fakeOpencodeHooks(s *hookSteps, replies map[string]string) opencodeHooks {
 	p := s.ports(replies)
-	return opencodeHooks{api: p.api, notes: p.notes}
+	return opencodeHooks{api: p.api, git: p.git, notes: p.notes}
 }
 
 // OpenCode のターンの始まりは、プラグインが渡した事を添え、プロセス id を添えない

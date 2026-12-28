@@ -25,7 +25,7 @@ func TestWorktreeEditNoticeTellsEachWorktreeOnce(t *testing.T) {
 		return []byte(`{"notice":"N"}`), nil
 	}
 	hook := hookInput{SessionID: "S", Cwd: repo}
-	got := worktreeEditNotice(hook, []string{"a.go", filepath.Join(repo, "new", "dir", "b.go"), filepath.Join(root, "out.txt")}, api)
+	got := worktreeEditNotice(hook, []string{"a.go", filepath.Join(repo, "new", "dir", "b.go"), filepath.Join(root, "out.txt")}, liveGit(), api)
 	if got != "N" || len(bodies) != 1 {
 		t.Fatalf("notice %q, bodies %v", got, bodies)
 	}
@@ -37,11 +37,11 @@ func TestWorktreeEditNoticeTellsEachWorktreeOnce(t *testing.T) {
 		t.Fatalf("a subagent was told: %v", bodies[0])
 	}
 	hook.AgentID = "C"
-	if worktreeEditNotice(hook, []string{"a.go"}, api); bodies[1]["subagent"] != "C" {
+	if worktreeEditNotice(hook, []string{"a.go"}, liveGit(), api); bodies[1]["subagent"] != "C" {
 		t.Fatalf("the subagent was not told: %v", bodies[1])
 	}
 	bodies = bodies[:1]
-	if got := worktreeEditNotice(hookInput{Cwd: repo}, []string{"a.go"}, api); got != "" || len(bodies) != 1 {
+	if got := worktreeEditNotice(hookInput{Cwd: repo}, []string{"a.go"}, liveGit(), api); got != "" || len(bodies) != 1 {
 		t.Fatal("told without a session id")
 	}
 }

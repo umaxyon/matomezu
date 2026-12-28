@@ -50,6 +50,7 @@ func fakeAgyHooks(replies map[string]string) (agyHooks, *[]agyCall) {
 				return []byte(replies[path]), nil
 			}
 		},
+		git:   liveGit(),
 		notes: func(string) string { return "a note waits" },
 		ren:   func(dir, name string) {},
 	}, calls

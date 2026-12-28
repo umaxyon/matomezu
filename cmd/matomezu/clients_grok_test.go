@@ -30,6 +30,7 @@ func fakeGrok(t *testing.T, replies map[string]string) (grokHooks, *[]string) {
 				return []byte(replies[path]), nil
 			}
 		},
+		git:     liveGit(),
 		notes:   func(string) string { return "" },
 		ren:     func(string, string) {},
 		host:    "42",
