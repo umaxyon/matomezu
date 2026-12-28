@@ -1,5 +1,5 @@
 // 書庫の「ツリーで追う」（検索の入力の横の ⇄ のボタン。既定は入っている）: 入っている間は、ブックスクリーン（上下に並んだ物、無ければいちばん最近カレントにした物）で
-// 開いている物の行と、書庫で選んだ行まで、ツリーを開き足す（中を出せる行なら、その中も。ほかのフォルダは開いたまま。中身の一覧は動かさない）。切ると追わない
+// 開いている物の行と、書庫で選んだ行（選んでいなければ、開いているフォルダの行）まで、ツリーを開き足す（中を出せる行なら、その中も。ほかのフォルダは開いたまま。中身の一覧は動かさない）。切ると追わない
 
 import { expect, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
@@ -74,4 +74,91 @@ test("窓いっぱいの書庫では、いちばん最近カレントにした�
   await openLibraryScreen(page)
   const tree = page.getByRole("navigation", { name: "フォルダ" })
   await expect(tree.locator('[data-library-row="p1"]')).toBeVisible()
+})
+
+test("追う間は、中身の一覧でページを選んだときも、戻るで前のフォルダへ移ったときも、そこまでの閉じたツリーを開く。閉じただけでは開き直さず、入れ直すと開く", async ({
+  page,
+}) => {
+  await page.goto(CONTROL_CENTER_URL)
+  await page.bringToFront()
+  const made = await aiPerform(page, {
+    action: "@matomezu/base:folder-create",
+    args: { title: "閉じる所", into: "library-home" },
+  })
+  const folder = (made.result as { folder: string }).folder
+  expect(
+    await aiPerform(page, { action: "@matomezu/base:entry-move", args: { entry: "b1", into: folder } }),
+  ).toMatchObject({ ok: true })
+  await openLibraryScreen(page)
+  const tree = page.getByRole("navigation", { name: "フォルダ" })
+  // AI の口が答えるフォルダの id は先頭の 8 字なので、前方一致で探す
+  const row = (id: string) => tree.locator(`[data-library-row^="${id}"]`)
+  const book = tree.locator('[data-library-row="b1"]')
+  const fold = row(folder).locator("xpath=preceding-sibling::button[1]")
+  const opensPage = tree.locator('[data-library-row="p1"]')
+  const contents = page.locator("[data-library-contents]")
+  const follow = page.getByRole("button", { name: FOLLOW })
+  await row(folder).click()
+  await book.click()
+  await expect(opensPage).toBeVisible()
+
+  // ブック b1 の中身を出したまま、ツリーのフォルダを閉じる。閉じたままで、すぐ開き直さない
+  await fold.click()
+  await expect(book).toHaveCount(0)
+  // 中身の一覧でページを選ぶと、そのページの行まで開く
+  await contents.locator('[data-library-row="p1"]').click()
+  await expect(opensPage).toBeInViewport()
+
+  // もう一度閉じて、⇄ を切って入れ直すと、選んでいるページの行まで開く
+  await fold.click()
+  await expect(book).toHaveCount(0)
+  await follow.click()
+  await expect(follow).toHaveAttribute("aria-pressed", "false")
+  await expect(book).toHaveCount(0)
+  await follow.click()
+  await expect(opensPage).toBeInViewport()
+
+  // 道は開いたまま、行がスクロールで隠れているときも、入れ直すと見える所まで送る
+  await page.setViewportSize({ width: 1280, height: 500 })
+  await row("library-home").scrollIntoViewIfNeeded()
+  await expect(opensPage).not.toBeInViewport()
+  await follow.click()
+  await expect(follow).toHaveAttribute("aria-pressed", "false")
+  await follow.click()
+  await expect(opensPage).toBeInViewport()
+
+  // ほかのフォルダへ移ってからツリーを閉じ、ブラウザの戻るで b1 へ戻ると、b1 の行まで開く
+  await row("library-home").click()
+  await fold.click()
+  await expect(book).toHaveCount(0)
+  await page.goBack()
+  await expect(contents.locator('[data-library-row="p1"]')).toBeVisible()
+  await expect(book).toBeInViewport()
+})
+
+test("システムフォルダの中のブックを出したまま読み直すと、そのブックの行までツリーが開いていて、中身の一覧でページを選ぶと、そのページの行まで開く", async ({
+  page,
+}) => {
+  await page.goto(CONTROL_CENTER_URL)
+  await page.bringToFront()
+  await openLibraryScreen(page)
+  const tree = page.getByRole("navigation", { name: "フォルダ" })
+  const documents = tree.locator("[data-library-row]", { hasText: "ドキュメント" })
+  const into = await documents.getAttribute("data-library-row")
+  expect(await aiPerform(page, { action: "@matomezu/base:entry-move", args: { entry: "b1", into } })).toMatchObject({
+    ok: true,
+  })
+  const book = tree.locator('[data-library-row="b1"]')
+  const opensPage = tree.locator('[data-library-row="p1"]')
+  const listed = page.locator('[data-library-contents] [data-library-row="p1"]')
+  await documents.click()
+  await book.click()
+  await expect(listed).toBeVisible()
+
+  await page.reload()
+  await expect(listed).toBeVisible()
+  await expect(book).toBeInViewport()
+  await expect(opensPage).toHaveCount(0)
+  await listed.click()
+  await expect(opensPage).toBeInViewport()
 })
