@@ -427,8 +427,8 @@
 }
 
 /* ストーリーを消すごみ箱のアイコン */
-.removeButton,
-.removeButton:hover {
+.removeButton:not(:disabled),
+.removeButton:hover:not(:disabled) {
   color: var(--skin-danger);
 }
 
