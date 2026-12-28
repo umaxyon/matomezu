@@ -53,9 +53,23 @@ func museDev() {
 
 // Muse は会話ごとに MCP を立て直す。呼び出しのメタデータに依存せず、
 // 参加と、MCP を開き直したあとの呼び出しに同じ会話の id を付ける。
-func museMCP(session string) mcpCmd {
-	return mcpCmd{ai: museprogram.Title, Session: session, SessionEndsWith: museprogram.SessionEndsWith, sessions: true,
+// matomezu run run が watch を持つなら、MCP は立てない
+func museMCP(session string, run runPlace) mcpCmd {
+	c := mcpCmd{ai: museprogram.Title, Session: session, SessionEndsWith: museprogram.SessionEndsWith, sessions: true,
 		rootSession: func(string) string { return session }, AdeWorkspace: adeWorkspaceName, WatchArgs: museprogram.WatchArgs(session)}
+	if run.host != "" && slices.Contains(run.can, ptyrun.CanWatch) {
+		c.WatchArgs = nil
+	}
+	return c
+}
+
+// museRunPlace は、この Muse を動かしている matomezu run（中でなければゼロ値）。
+// 会話間の送信がある OS では、ほかの AI の matomezu run の中で開いた Muse がその run に触れないよう、いつもゼロ値
+func museRunPlace() runPlace {
+	if !museprogram.WakesInRun {
+		return runPlace{}
+	}
+	return findRun().asked()
 }
 
 func (museMCPCmd) Run() error {
@@ -66,11 +80,8 @@ func (museMCPCmd) Run() error {
 	}
 	// /new・/clear 直後は最初の入力まで SessionStart が来ない。MCP の起動で先に移す。
 	serverPorts().SendSession(agenthook.Input{SessionID: session, Host: hostProcess()})
-	c := museMCP(session)
-	run := findRun().asked()
-	if run.host != "" && slices.Contains(run.can, ptyrun.CanWatch) {
-		c.WatchArgs = nil // matomezu run が watch を持つ
-	}
+	run := museRunPlace()
+	c := museMCP(session, run)
 	if run.host != "" {
 		go func() {
 			// 開き直した会話には、最初の入力までフックが来ない。matomezu run に Muse のプロセス id を知らせて調べさせてから、今の会話を知らせる
@@ -100,7 +111,7 @@ func (museHookCmd) Run(call partCall) error {
 
 // liveMuseHooks は、立っている常駐と、このフックが中で動いている matomezu run を使う口
 func liveMuseHooks() museprogram.Hooks {
-	place := findRun().asked()
+	place := museRunPlace()
 	run := func() runPlace { return place }
 	return museprogram.Hooks{
 		Ports: liveHookPorts(func() string { return runHookHost(place, true) }),
@@ -117,28 +128,34 @@ func (c museWatchCmd) Run() error {
 
 // 開き直した会話では、前のプロセスの通り道が閉じてからも開いたことを伝える。
 // 同じ端末で会話が替わると MCP ごと止まるので、この見張りの間は同じ id。
-// matomezu run が立てたときは、起動のときに開き直した会話だけを伝える。
+// matomezu run が立てたときは会話が替わっても続くので、起動のときに開き直した会話が今も開いているときだけ伝える。
 func (c museWatchCmd) watch() *watchCmd {
-	opened, most := c.Session, museprogram.MaxNotice
-	if opened == "" {
-		opened, most = c.Opened, typedMost()
-	}
-	var sessions []string
-	if opened != "" {
-		sessions = []string{opened}
+	most, sessions := museprogram.MaxNotice, func() []string { return []string{c.Session} }
+	if c.Session == "" {
+		most, sessions = typedMost(), func() []string { return museStillOpen(c.Opened, runHello(runSocket()).Session) }
 	}
 	return &watchCmd{
 		Host: c.Host, MaxNotice: most, Deliver: append([]string{selfExecutable()}, museprogram.DeliverArgs...),
-		Opened: &openedLook{sessions: func() []string { return sessions }, endWithHost: museprogram.SessionEndsWith == "program", waits: museprogram.OpenedWaits},
+		Opened: &openedLook{sessions: sessions, endWithHost: museprogram.SessionEndsWith == "program", waits: museprogram.OpenedWaits},
 	}
+}
+
+// museStillOpen は、起動のときに開き直した会話 opened が、matomezu run の今の会話 now なら、その id（替わったか、分からなければ空）
+func museStillOpen(opened, now string) []string {
+	if opened == "" || opened != now {
+		return nil
+	}
+	return []string{opened}
 }
 
 // Run は、標準入力の本文を、MATOMEZU_SESSION の Muse の会話に渡す。matomezu run の中なら、CLIプロンプトへ打たせる
 func (museDeliverCmd) Run() error {
 	return deliverWith("muse deliver", func(ctx context.Context, session, text string) (agentio.Result, error) {
-		if socket := runSocket(); socket != "" {
-			got, err := ptyrun.Type(ctx, socket, session, text)
-			return agentio.Result(got), err
+		if museprogram.WakesInRun {
+			if socket := runSocket(); socket != "" {
+				got, err := ptyrun.Type(ctx, socket, session, text)
+				return agentio.Result(got), err
+			}
 		}
 		return museprogram.Deliver(ctx, session, text)
 	})

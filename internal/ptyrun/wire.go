@@ -86,6 +86,7 @@ type reply struct {
 	Pending  bool   `json:"clearing,omitempty"` // Hello への答え: 会話のクリアかコンパクトの頼みを待っている
 	Away     bool   `json:"away,omitempty"`     // Hello への答え: 利用者の端末からフォーカスが外れている
 	Replaced bool   `json:"replaced,omitempty"` // Hello への答え: matomezu run の本体が、起動したあとに入れ替わった
+	Session  string `json:"session,omitempty"`  // Hello への答え: 今の会話のセッション id（分からなければ空）
 	Missed   bool   `json:"missed,omitempty"`   // Turn のある Hello への答え: そのターンのフックを 1 つも聞いていない
 }
 
@@ -97,6 +98,8 @@ type HelloReply struct {
 	Away bool
 	// Replaced は、matomezu run の本体が、起動したあとに入れ替わった（matomezu run は長く動くので、古い本体のまま残る。この答えを知らない古い run は答えない）
 	Replaced bool
+	// Session は、今の会話のセッション id（分からない・この答えを知らない古い run は空）
+	Session string
 }
 
 // Can は、matomezu run ができる事（Hello で訊く。matomezu run は長く動くので、中のフックや MCP より古い版のことがある）
@@ -148,7 +151,7 @@ func TurnMissed(ctx context.Context, socket, turn string) bool {
 // Hello は、ソケット socket の matomezu run ができる事と、会話を空にする頼みを待っているか
 func Hello(ctx context.Context, socket string) (HelloReply, error) {
 	got, err := roundTrip(ctx, socket, request{Hello: true})
-	return HelloReply{Can: got.Can, Pending: got.Pending, Away: got.Away, Replaced: got.Replaced}, err
+	return HelloReply{Can: got.Can, Pending: got.Pending, Away: got.Away, Replaced: got.Replaced, Session: got.Session}, err
 }
 
 // Command は、会話のクリアかコンパクトのコマンドの打ち方

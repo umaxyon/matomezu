@@ -2,10 +2,20 @@ package main
 
 import (
 	"os"
+	"strings"
 	"testing"
 )
 
 func TestFillUserEnv(t *testing.T) {
+	before := os.Environ()
+	t.Cleanup(func() {
+		os.Clearenv()
+		for _, pair := range before {
+			if at := strings.Index(pair[1:], "=") + 1; at > 0 { // Windows には = で始まる名前もある
+				_ = os.Setenv(pair[:at], pair[at+1:])
+			}
+		}
+	})
 	home := os.Getenv("USERPROFILE")
 	t.Setenv("USERPROFILE", home)
 	t.Setenv("MATOMEZU_HOME", "chosen")

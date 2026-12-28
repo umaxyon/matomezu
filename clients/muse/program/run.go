@@ -2,6 +2,7 @@ package program
 
 import (
 	"errors"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -64,6 +65,9 @@ func ReopenInRun(session string) string {
 	}
 	return "1. Close this Muse Code. 2. Run `matomezu run muse resume " + session + "` in the terminal to go on with this conversation, or " + fresh + " for a new conversation."
 }
+
+// sessionShape は、Muse のセッション id の形
+var sessionShape = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 
 // Resumed は、引数 args で起動した Muse が開き直した会話のセッション id（id で名指していなければ空）
 func Resumed(args []string) string {

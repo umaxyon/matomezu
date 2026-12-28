@@ -3,11 +3,13 @@ package main
 import (
 	"slices"
 	"testing"
+
+	"github.com/umaxyon/matomezu/internal/ptyrun"
 )
 
 func TestMuseConversationAndReopen(t *testing.T) {
 	for _, session := range []string{"first", "new", "clear"} {
-		c := museMCP(session)
+		c := museMCP(session, runPlace{})
 		if c.Session != session || !c.sessions || c.SessionEndsWith != "program" || c.rootSession("other") != session {
 			t.Fatalf("MCP did not use the conversation supplied at startup: %+v", c)
 		}
@@ -22,12 +24,22 @@ func TestMuseConversationAndReopen(t *testing.T) {
 }
 
 func TestMuseWatchInRun(t *testing.T) {
-	w := museWatchCmd{Host: "42", Opened: "back"}.watch()
-	if !slices.Equal(w.Opened.sessions(), []string{"back"}) {
-		t.Fatal(w.Opened.sessions())
+	run := runPlace{host: "42", can: []ptyrun.Can{ptyrun.CanWatch}}
+	if got := museMCP("s", run); got.WatchArgs != nil {
+		t.Error("the MCP starts a second watch inside matomezu run")
 	}
-	if got := (museWatchCmd{Host: "42"}).watch().Opened.sessions(); len(got) != 0 {
-		t.Fatal(got)
+	for _, c := range []struct {
+		opened, now string
+		want        []string
+	}{
+		{"back", "back", []string{"back"}},
+		{"back", "new", nil},
+		{"back", "", nil},
+		{"", "", nil},
+	} {
+		if got := museStillOpen(c.opened, c.now); !slices.Equal(got, c.want) {
+			t.Errorf("opened %q, now %q: %v", c.opened, c.now, got)
+		}
 	}
 }
 

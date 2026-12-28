@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"os/exec"
-	"regexp"
 	"strings"
 	"time"
 
@@ -22,13 +21,11 @@ const (
 	SessionEndsWith = "program"
 	// Muse の上限は 8192 バイト。watch の長さは文字数なので、UTF-8 の最大幅で割る。
 	MaxNotice   = 8192 / 4
-	InstallNote = "In a terminal, review the hooks and MCP server with muse plugins inspect matomezu, then run muse plugins approve matomezu if you trust them. Open a new Muse Code terminal session."
+	installNote = "In a terminal, review the hooks and MCP server with muse plugins inspect matomezu, then run muse plugins approve matomezu if you trust them. "
+	InstallNote = installNote + "Open a new Muse Code terminal session."
 	// InstallNoteInRun は、会話を matomezu run の中でだけ起こせる OS の InstallNote
-	InstallNoteInRun = "In a terminal, review the hooks and MCP server with muse plugins inspect matomezu, then run muse plugins approve matomezu if you trust them. Open a new conversation with matomezu run muse."
+	InstallNoteInRun = installNote + "Open a new conversation with matomezu run muse."
 )
-
-// sessionShape は、Muse のセッション id の形
-var sessionShape = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 
 func WatchArgs(session string) []string {
 	return []string{"muse", "watch", "--session", session}
