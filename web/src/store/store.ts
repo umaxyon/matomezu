@@ -837,7 +837,6 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       partial?: MatomezuState["partial"]
       catalogHidden?: MatomezuState["catalogHidden"]
       unreadableFolder?: MatomezuState["unreadableFolder"]
-      touched?: MatomezuState["touched"] | undefined
       participantCalls?: MatomezuState["participantCalls"] | undefined
       participantReady?: MatomezuState["participantReady"] | undefined
       participantLive?: MatomezuState["participantLive"] | undefined
@@ -860,7 +859,6 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     const partial = kept(also.partial, now.partial)
     const catalogHidden = kept(also.catalogHidden, now.catalogHidden)
     const unreadableFolder = kept(also.unreadableFolder, now.unreadableFolder)
-    const touched = kept(also.touched, now.touched)
     const participantCalls = kept(also.participantCalls, now.participantCalls)
     const participantReady = kept(also.participantReady, now.participantReady)
     const participantLive = kept(also.participantLive, now.participantLive)
@@ -869,7 +867,6 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     // 入れた値と、それで見えた変更の履歴を、1 回で知らせる
     together(() => {
       commit({
-        ...(touched === now.touched ? {} : { touched }),
         ...(participantCalls === now.participantCalls ? {} : { participantCalls }),
         ...(participantReady === now.participantReady ? {} : { participantReady }),
         ...(participantLive === now.participantLive ? {} : { participantLive }),
@@ -948,7 +945,6 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         partial: found.partial,
         catalogHidden: found.catalogHidden,
         unreadableFolder: found.unreadableFolder,
-        touched: world.touched,
         participantCalls: world.participantCalls,
         participantReady: world.participantReady,
         participantLive: world.participantLive,

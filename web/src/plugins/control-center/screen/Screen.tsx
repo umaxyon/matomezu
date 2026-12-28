@@ -30,7 +30,7 @@ import { ScreenPane } from "./ScreenPane"
 import { SideColumnSlot } from "./SideColumnSlot"
 
 // コンテンツエリアに出す画面の中身。スクリーンの値（幅が狭いか・メニューの開け閉めなど）が変わっても、画面の中身は描き直さない
-const AreaView = memo(({ View }: { View: () => ReactNode }) => <View />)
+const ContentAreaView = memo(({ View }: { View: () => ReactNode }) => <View />)
 
 export function ControlCenterScreen() {
   const contentLandmark = useLandmarkRef<HTMLDivElement>(CONTENT_AREA_LANDMARK.id)
@@ -176,11 +176,11 @@ export function ControlCenterScreen() {
                   {footer !== undefined ? (
                     <div className={styles.overRoom}>
                       <div className={styles.aboveRoom} data-max={retreat.footer}>
-                        <AreaView View={View} />
+                        <ContentAreaView View={View} />
                       </div>
                     </div>
                   ) : (
-                    <AreaView View={View} />
+                    <ContentAreaView View={View} />
                   )}
                 </ControlCenterMaximizeScope>
               </ScreenPane>

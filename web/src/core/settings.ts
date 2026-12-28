@@ -1,6 +1,8 @@
 // 利用者の設定: 利用者の設定の項目の id → 値。ブックのデータではなく、変えるのは対象 settings のアクション（使えるかはコントロールセンターが決める）。
 // 項目はプラグインの userSettings が持つ（core/def/setting.ts）。機能台帳に無い項目・今の形に合わない値も捨てずに残し（プラグインを戻せばまた効く）、読むときに形に合わなければ既定を使う
+
 import { z } from "zod"
+import { keptFor } from "./catalog-kept"
 import type { CoreCatalog } from "./core-catalog"
 import type { SettingDef, SettingOwner, SettingRole } from "./def/setting"
 import type { Lang } from "./i18n/i18n"
@@ -25,10 +27,12 @@ export function userSetting(catalog: CoreCatalog, settings: Settings, id: string
   const def = catalog.userSettings.get(id)
   if (!def) return undefined
   if (!(id in settings)) return def.default
-  const ofCatalog = settingValues.get(catalog) ?? new WeakMap<Settings, Map<string, unknown>>()
-  settingValues.set(catalog, ofCatalog)
-  const values = ofCatalog.get(settings) ?? new Map<string, unknown>()
-  ofCatalog.set(settings, values)
+  const kept = keptFor(settingValues, catalog)
+  let values = kept.get(settings)
+  if (!values) {
+    values = new Map()
+    kept.set(settings, values)
+  }
   if (values.has(id)) return values.get(id)
   const parsed = settingSchema(catalog, def, "user").safeParse(settings[id])
   const value = parsed.success ? parsed.data : def.default
@@ -36,7 +40,7 @@ export function userSetting(catalog: CoreCatalog, settings: Settings, id: string
   return value
 }
 // 機能台帳 → 設定 → 項目の id → 確かめた値（同じ機能台帳と設定では、確かめた値を覚えて使う）
-const settingValues = new WeakMap<CoreCatalog, WeakMap<Settings, Map<string, unknown>>>()
+const settingValues = new WeakMap<CoreCatalog, WeakMap<object, Map<string, unknown>>>()
 
 const byRole = (catalog: CoreCatalog, settings: Settings, role: SettingRole): unknown => {
   const def = catalog.roles.get(role)

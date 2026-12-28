@@ -145,7 +145,9 @@ const mailboxes = new WeakMap<object, readonly Mail[]>()
 export function mailboxOf(records: Records): readonly Mail[] {
   const table = records[MAIL.id]
   if (!table) return NO_MAILS
-  const mailbox = mailboxes.get(table) ?? mailsInOrder(Object.values(table))
+  const hit = mailboxes.get(table)
+  if (hit) return hit
+  const mailbox = mailsInOrder(Object.values(table))
   mailboxes.set(table, mailbox)
   return mailbox
 }

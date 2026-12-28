@@ -50,26 +50,27 @@ import {
 import { NOT_CALLED, type Presence } from "./workroom"
 
 // 参加者のレコード（種類 PARTICIPANT。要求が届いた順）と、ワークルームのレコード（作った順）。
-// 種類の表が同じ値の間は、並べた物を覚えて使う（表は種類ごとに別の値で、種類ごとに並べる鍵は 1 つ）
+// 種類の表が同じ値の間は、並べた物を覚えて使う
 const NO_ROWS: readonly never[] = []
-const sortedRows = new WeakMap<object, readonly { id: string }[]>()
-function sorted<T extends { id: string }>(
-  records: Readonly<Record<string, unknown>> | undefined,
-  key: keyof T,
-): readonly T[] {
-  if (!records) return NO_ROWS
-  const rows =
-    (sortedRows.get(records) as readonly T[] | undefined) ??
-    (Object.values(records) as T[]).sort(
+function sortedBy<T extends { id: string }>(key: keyof T) {
+  const kept = new WeakMap<object, readonly T[]>()
+  return (records: Readonly<Record<string, unknown>> | undefined): readonly T[] => {
+    if (!records) return NO_ROWS
+    const hit = kept.get(records)
+    if (hit) return hit
+    const rows = (Object.values(records) as T[]).sort(
       (a, b) => String(a[key]).localeCompare(String(b[key])) || a.id.localeCompare(b.id),
     )
-  sortedRows.set(records, rows)
-  return rows
+    kept.set(records, rows)
+    return rows
+  }
 }
+const participantsIn = sortedBy<Participant>("requestedAt")
+const workroomsIn = sortedBy<Workroom>("createdAt")
 export const useParticipants = (): readonly Participant[] =>
-  useMatomezuState(useShallow(s => sorted<Participant>(s.records[PARTICIPANT.id], "requestedAt")))
+  useMatomezuState(useShallow(s => participantsIn(s.records[PARTICIPANT.id])))
 export const useWorkrooms = (): readonly Workroom[] =>
-  useMatomezuState(useShallow(s => sorted<Workroom>(s.records[WORKROOM.id], "createdAt")))
+  useMatomezuState(useShallow(s => workroomsIn(s.records[WORKROOM.id])))
 
 // 参加者の id → 最後に呼ばれた時刻
 const useParticipantCalls = (): Readonly<Record<string, string>> => useMatomezuState(s => s.participantCalls)

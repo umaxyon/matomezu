@@ -301,10 +301,15 @@ test("ページとフォルダの行が前と同じ知らせでも、行の変�
   store.receive({ ...rows, settings: {} }, [])
   const { pages, folders } = store.state.getState()
   store.receive(
-    { pages: [...rows.pages], folders: [...rows.folders], settings: {}, touched: { b1: "2026-12-28T00:00:00Z" } },
+    {
+      pages: [...rows.pages],
+      folders: [...rows.folders],
+      settings: {},
+      participantCalls: { a1: "2026-12-28T00:00:00Z" },
+    },
     [],
   )
-  expect(store.state.getState().touched).toEqual({ b1: "2026-12-28T00:00:00Z" })
+  expect(store.state.getState().participantCalls).toEqual({ a1: "2026-12-28T00:00:00Z" })
   expect(store.state.getState().pages).toBe(pages)
   expect(store.state.getState().folders).toBe(folders)
 })

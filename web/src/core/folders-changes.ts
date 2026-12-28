@@ -71,7 +71,7 @@ export function settledOn(next: Library, now: Library): Library {
       if (value !== old) same = false
       puts[id] = value
     }
-    // 変わった行だけを差し替える（行は何千もあるので、1 行ずつ作り直さない）
+    // 変わった行だけを差し替える
     return same ? b : { ...a, ...puts }
   }
   const pages = settled(next.pages, now.pages)

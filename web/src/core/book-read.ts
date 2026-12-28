@@ -10,6 +10,7 @@ import {
   pageHoldsOutsideBinder,
   pagesOf,
 } from "./book"
+import { keptFor } from "./catalog-kept"
 import { type CoreCatalog, ofDisabledPlugin } from "./core-catalog"
 import { rowsWithin } from "./entries"
 import { enumValuesOf } from "./enum"
@@ -133,16 +134,6 @@ const pageChecks = new WeakMap<CoreCatalog, WeakMap<object, AnyPage | Unreadable
 const outermostPageChecks = new WeakMap<CoreCatalog, WeakMap<object, AnyPage | UnreadableCode>>()
 const pageChecksOf = (catalog: CoreCatalog, asOutermost = false) =>
   keptFor(asOutermost ? outermostPageChecks : pageChecks, catalog)
-
-// 機能台帳 catalog の覚え（無ければ作る。機能台帳を組み直すと、新しい台帳の覚えになる）
-function keptFor<T>(all: WeakMap<CoreCatalog, WeakMap<object, T>>, catalog: CoreCatalog): WeakMap<object, T> {
-  let kept = all.get(catalog)
-  if (!kept) {
-    kept = new WeakMap()
-    all.set(catalog, kept)
-  }
-  return kept
-}
 
 // 残したブック（形を確かめる前）が、ブックの形に合い、どのページもタイプが機能台帳に在ってタイプの決まりを守れば、読んだブック。そうでなければ null
 // （null のときは、ページごとに確かめて読めないページを探す）
@@ -533,9 +524,11 @@ const hasMetaRow = (raw: unknown): boolean =>
 const metaRowChecks = new WeakMap<CoreCatalog, WeakMap<object, { row: PageMetaRow | undefined }>>()
 function metaRowRead(catalog: CoreCatalog, raw: object): PageMetaRow | undefined {
   const kept = keptFor(metaRowChecks, catalog)
-  const hit = kept.get(raw) ?? { row: pageMetaRowRead(catalog.pageTypes, raw) }
-  kept.set(raw, hit)
-  return hit.row
+  const hit = kept.get(raw)
+  if (hit) return hit.row
+  const row = pageMetaRowRead(catalog.pageTypes, raw)
+  kept.set(raw, { row })
+  return row
 }
 
 // 並びのページ raws を、中身を持っていない行はその形で、持っている行は judgePage で読んだ物（type を渡せば、どれもそのタイプ）。1 つでも読めなければ undefined
