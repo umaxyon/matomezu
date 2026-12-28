@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/alecthomas/kong"
+	"github.com/umaxyon/matomezu/clients/agenthook"
 	grokdesktop "github.com/umaxyon/matomezu/clients/grok/desktop"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
@@ -23,23 +24,25 @@ import (
 // testDesktopHooks は、常駐の代わりに answers（POST の path → 答え）を使う口
 func testDesktopHooks(t *testing.T, answers map[string]string) desktopHooks {
 	return desktopHooks{grokHooks: grokHooks{
-		held:  t.TempDir(),
-		git:   liveGit(),
-		notes: func(string) string { return "" },
-		api: func(path string) hookAPI {
-			return func([]byte) ([]byte, error) {
-				if a, ok := answers[path]; ok {
-					return []byte(a), nil
+		held: t.TempDir(),
+		Ports: agenthook.Ports{
+			Git:   liveGit(),
+			Notes: func(string) string { return "" },
+			API: func(path string) agenthook.API {
+				return func([]byte) ([]byte, error) {
+					if a, ok := answers[path]; ok {
+						return []byte(a), nil
+					}
+					return []byte("{}"), nil
 				}
-				return []byte("{}"), nil
-			}
+			},
 		},
 	}}
 }
 
 func TestDesktopPromptAsksForTheWatch(t *testing.T) {
 	h := testDesktopHooks(t, map[string]string{"api/ai/talked": `{"forAi":"hello from matomezu"}`, aiwire.WatchDuePath: `{"due":true}`})
-	got := string(h.prompt(grokdesktop.Input{ConversationID: "C"}))
+	got := string(h.prompt(grokdesktop.Input{ConversationID: "C"}, nil))
 	for _, want := range []string{"additional_context", "hello from matomezu", grokdesktop.WatchCommand} {
 		if !strings.Contains(got, want) {
 			t.Errorf("%q is missing: %s", want, got)
@@ -52,7 +55,7 @@ func TestDesktopPromptAsksForTheWatch(t *testing.T) {
 
 func TestDesktopSubagentCallsCountAsTheParent(t *testing.T) {
 	h := testDesktopHooks(t, nil)
-	h.prompt(grokdesktop.Input{ConversationID: "P"})
+	h.prompt(grokdesktop.Input{ConversationID: "P"}, nil)
 	in := grokdesktop.ReadInput([]byte(`{"conversation_id":"S","generation_id":"P","tool_name":"MCP:view","tool_input":{"matomezu_call":{}}}`))
 	if got := string(h.preTool(in)); !strings.Contains(got, `"sessionId":"P"`) || !strings.Contains(got, `"own":"S"`) {
 		t.Errorf("view: %s", got)
@@ -70,8 +73,8 @@ func TestDesktopSubagentCallsCountAsTheParent(t *testing.T) {
 // 会話のコンパクトのあと、参加を伝える文を、次のツールのあとに 1 度だけ渡し直す
 func TestDesktopCompactHandsTheJoinedTextAgain(t *testing.T) {
 	h := testDesktopHooks(t, map[string]string{"api/ai/compacted": `{"text":"you joined matomezu"}`})
-	api, told := h.api, ""
-	h.api = func(path string) hookAPI {
+	api, told := h.API, ""
+	h.API = func(path string) agenthook.API {
 		return func(b []byte) ([]byte, error) {
 			if path == "api/ai/compacted" {
 				told = string(b)
@@ -190,8 +193,8 @@ func TestDesktopStopTellsReady(t *testing.T) {
 		{"aborted", "", grokdesktop.Input{Status: "aborted"}, 0},
 	} {
 		h := testDesktopHooks(t, nil)
-		api, ready := h.api, 0
-		h.api = func(path string) hookAPI {
+		api, ready := h.API, 0
+		h.API = func(path string) agenthook.API {
 			if path == aiwire.RefreshReadyPath {
 				return func([]byte) ([]byte, error) { ready++; return nil, nil }
 			}
@@ -423,7 +426,7 @@ func TestDesktopMovedConversationAsksToBeCarried(t *testing.T) {
 	answer := `{"joined":"none"}`
 	var asked []string
 	h := testDesktopHooks(t, nil)
-	h.api = func(path string) hookAPI {
+	h.API = func(path string) agenthook.API {
 		return func(body []byte) ([]byte, error) {
 			var ask struct {
 				SessionID  string   `json:"sessionId"`
@@ -466,7 +469,7 @@ func TestDesktopMoveNamesTheConversationItLeft(t *testing.T) {
 	answer := "{}"
 	var asked []string
 	h := testDesktopHooks(t, nil)
-	h.api = func(path string) hookAPI {
+	h.API = func(path string) agenthook.API {
 		return func(body []byte) ([]byte, error) {
 			var ask struct {
 				SessionID string `json:"sessionId"`
@@ -480,13 +483,13 @@ func TestDesktopMoveNamesTheConversationItLeft(t *testing.T) {
 			return []byte(answer), nil
 		}
 	}
-	h.prompt(grokdesktop.Input{ConversationID: "OLD"})
+	h.prompt(grokdesktop.Input{ConversationID: "OLD"}, nil)
 	move := grokdesktop.Input{ConversationID: "OLD", ToolName: "MCP:move_agent_to_root", ToolInput: json.RawMessage(`{"rootPath":"C:\\wk\\new"}`)}
 	h.preTool(move)
 	in := func(session, generation string) grokdesktop.Input {
 		return grokdesktop.Input{ConversationID: session, GenerationID: generation, ToolName: "Shell", WorkspaceRoots: []string{`c:\wk\new`}}
 	}
-	h.prompt(in("USER", ""))
+	h.prompt(in("USER", ""), nil)
 	h.preTool(in("USER", ""))
 	h.preTool(in("SUB", "OLD"))
 	if len(asked) != 0 {
@@ -504,7 +507,7 @@ func TestDesktopMoveNamesTheConversationItLeft(t *testing.T) {
 		t.Errorf("asked = %s", got)
 	}
 	h.preTool(move)
-	h.prompt(grokdesktop.Input{ConversationID: "OLD"})
+	h.prompt(grokdesktop.Input{ConversationID: "OLD"}, nil)
 	h.preTool(in("AFTER", ""))
 	if len(asked) != 2 {
 		t.Errorf("carried though the user went on in the old conversation: %v", asked)
@@ -524,7 +527,7 @@ func TestDesktopMoveNamesTheConversationItLeft(t *testing.T) {
 func TestDesktopWatchDueTellsWhetherTheUserTalked(t *testing.T) {
 	var asked []string
 	h := testDesktopHooks(t, nil)
-	h.api = func(path string) hookAPI {
+	h.API = func(path string) agenthook.API {
 		return func(body []byte) ([]byte, error) {
 			if path == aiwire.WatchDuePath {
 				asked = append(asked, string(body))
@@ -533,7 +536,7 @@ func TestDesktopWatchDueTellsWhetherTheUserTalked(t *testing.T) {
 		}
 	}
 	in := grokdesktop.Input{ConversationID: "C", ToolName: "Shell"}
-	h.prompt(in)
+	h.prompt(in, nil)
 	h.postTool(in)
 	if got := strings.Join(asked, " "); got != `{"sessionId":"C","talked":true} {"sessionId":"C","talked":false}` {
 		t.Errorf("asked = %s", got)
@@ -550,7 +553,7 @@ func TestDesktopSessionName(t *testing.T) {
 	h.renameSession = func(id, title string) { names = append(names, id+" "+title) }
 	join := grokdesktop.Input{ConversationID: "C", ToolName: "MCP:join"}
 	h.postTool(join)
-	if out := h.prompt(grokdesktop.Input{ConversationID: "C"}); !strings.Contains(string(out), "still delivered") {
+	if out := h.prompt(grokdesktop.Input{ConversationID: "C"}, nil); !strings.Contains(string(out), "still delivered") {
 		t.Fatal(string(out))
 	}
 	h.postTool(grokdesktop.Input{ConversationID: "child", GenerationID: "C", ToolName: "MCP:join"})
@@ -561,7 +564,7 @@ func TestDesktopSessionName(t *testing.T) {
 	answers[aiwire.WorkTitlePath] = `{"sessionTitle":"","workTitle":"ignored"}`
 	answers[aiwire.TalkedPath] = answers[aiwire.WorkTitlePath]
 	h.postTool(join)
-	h.prompt(join)
+	h.prompt(join, nil)
 	h.stop(stop)
 	if !slices.Equal(names, []string{"C room first", "C room next", "C room done"}) {
 		t.Fatal(names)

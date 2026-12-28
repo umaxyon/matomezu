@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 
+	"github.com/umaxyon/matomezu/clients/agenthook"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/home"
 	"github.com/umaxyon/matomezu/internal/mcp"
@@ -61,7 +62,7 @@ func (c claudeOpenChoiceCmd) Run() error {
 
 // writeOpenChoice は、画面の URL が url の常駐 api（立っていなければ nil）にボタンの様子を ask で訊いて、1 行で書く。
 // この口を知らない古い常駐なら、ボタンを出さないと書く
-func writeOpenChoice(out io.Writer, ask aiwire.OpenChoiceAsk, url string, api hookAPI) error {
+func writeOpenChoice(out io.Writer, ask aiwire.OpenChoiceAsk, url string, api agenthook.API) error {
 	line := openChoiceLine{Running: api != nil, URL: url}
 	if api != nil {
 		line.OpenChoice = &aiwire.OpenChoice{}

@@ -20,7 +20,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/umaxyon/matomezu/internal/aiwire"
 	"io"
 	"net/http"
 	"net/url"
@@ -30,6 +29,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/umaxyon/matomezu/clients/agenthook"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/home"
 	"github.com/umaxyon/matomezu/internal/process"
 )
@@ -354,7 +355,7 @@ func ackBody(line int64, id, result string) []byte {
 }
 
 // watchAck は、通り道 line の知らせ id の結果 result を、行を読んだ側（ReaderAcks）に代わって常駐に返す。届かなければ誤りを返す（読んだ側が返し直す）
-func watchAck(line int64, id, result string, api hookAPI) error {
+func watchAck(line int64, id, result string, api agenthook.API) error {
 	if api == nil {
 		return errors.New("matomezu is not running")
 	}

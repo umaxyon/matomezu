@@ -11,6 +11,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/umaxyon/matomezu/clients/agenthook"
 	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/home"
@@ -30,7 +31,7 @@ func (c claudePaneCmd) Run() error {
 }
 
 // claudePaneHook は、フック hook の仕事。before は、使う前のフックの行か
-func claudePaneHook(out io.Writer, hook hookInput, before bool) error {
+func claudePaneHook(out io.Writer, hook agenthook.Input, before bool) error {
 	if hook.HookEventName == "PreToolUse" {
 		return claudePaneBefore(out, hook)
 	}
@@ -67,7 +68,7 @@ func caught(run func() error) (err error) {
 }
 
 // claudePaneBefore は、内蔵ブラウザのツールを使う前のフック hook の仕事
-func claudePaneBefore(out io.Writer, hook hookInput) error {
+func claudePaneBefore(out io.Writer, hook agenthook.Input) error {
 	hook.Host = hookHost(claudeprogram.HooksSendHost)
 	h, err := openHome()
 	if err != nil {
@@ -106,7 +107,7 @@ func forgetPaneKeys() {
 }
 
 // paneAPI は、常駐 s に内蔵ブラウザの知らせを送る口
-func paneAPI(s *home.Server) hookAPI {
+func paneAPI(s *home.Server) agenthook.API {
 	return func(body []byte) ([]byte, error) {
 		out, _, _, err := send(s, http.MethodPost, aiwire.PanePath, body, nil)
 		return out, err
@@ -119,7 +120,7 @@ const paneNoAnswer = "matomezu did not answer, so it cannot tell your clicks in 
 // claudePaneStart は、内蔵ブラウザのツールを使う前に常駐 api に知らせ、開く matomezu の番地（画面の URL は screen）に印を足す。
 // here は、常駐がこのマシンで立っていると確かめられたか。確かめられていない常駐につながらないか、この口を知らない古い物なら、そのまま使わせる（守る画面が無い）。立っているのに知らせが受け取られなければ、使わせない
 // （使わせると、AI が押した物を、常駐が利用者の物と見る）
-func claudePaneStart(out io.Writer, hook hookInput, screen string, here bool, api hookAPI) {
+func claudePaneStart(out io.Writer, hook agenthook.Input, screen string, here bool, api agenthook.API) {
 	if !claudeprogram.PaneTool(hook.ToolName) {
 		return
 	}
@@ -158,7 +159,7 @@ func paneUnguarded(err error, here bool) bool {
 }
 
 // claudePaneNote は、内蔵ブラウザのツールが終わった事と、ターンが終わったか利用者が止めた事を、常駐に知らせる（ほかのフックなら何もしない）
-func claudePaneNote(hook hookInput) {
+func claudePaneNote(hook agenthook.Input) {
 	call, ok := paneNote(hook)
 	if !ok {
 		return
@@ -185,7 +186,7 @@ const (
 
 // tellPaneNote は、終わりの知らせ call を常駐 api に送る。このマシンで立っている（here）常駐が答えなければ、wait ずつ空けて送り直す
 // （届かないと、常駐はツールが動いたままと見て、利用者の押した物を断り続ける。止めた知らせなら、鍵が有効なまま残る。同じ知らせが 2 度届いてもよい）
-func tellPaneNote(call aiwire.PaneCall, here bool, wait time.Duration, api hookAPI) {
+func tellPaneNote(call aiwire.PaneCall, here bool, wait time.Duration, api agenthook.API) {
 	b, _ := json.Marshal(call)
 	began := time.Now()
 	for try := 1; ; try++ {
@@ -199,7 +200,7 @@ func tellPaneNote(call aiwire.PaneCall, here bool, wait time.Duration, api hookA
 }
 
 // paneNote は、フック hook について常駐に知らせる事（無ければ false）
-func paneNote(hook hookInput) (aiwire.PaneCall, bool) {
+func paneNote(hook agenthook.Input) (aiwire.PaneCall, bool) {
 	call := aiwire.PaneCall{Session: hook.SessionID, Call: hook.ToolUseID}
 	switch hook.HookEventName {
 	case "PostToolUse", "PostToolUseFailure", claudeprogram.PermissionDeniedName:

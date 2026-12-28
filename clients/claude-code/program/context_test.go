@@ -6,7 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/umaxyon/matomezu/clients/agentio"
+	"github.com/umaxyon/matomezu/clients/agenthook"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 // 会話の記録の見本の行
@@ -135,16 +136,16 @@ func TestAutoCompactWindow(t *testing.T) {
 	}
 }
 
-// 上限は自動で縮める所、無ければ（自動の縮めが切られていれば）モデルの上限。表に無いモデルは指定か共通の目安。読めない記録は agentio.NoContextUse
+// 上限は自動で縮める所、無ければ（自動の縮めが切られていれば）モデルの上限。表に無いモデルは指定か共通の目安。読めない記録は agenthook.NoContextUse
 func TestReadContextUse(t *testing.T) {
 	config, project := t.TempDir(), t.TempDir()
 	path := writeTranscript(t, lines(userLine, plainLine))
 	noEnv := func(string) string { return "" }
-	if got := ReadContextUse(path, project, config, noEnv); got != (agentio.ContextUse{Used: 112000, AIScale: window1m}) {
+	if got := ReadContextUse(path, project, config, noEnv); got != (aiwire.ContextUse{Used: 112000, AIScale: window1m}) {
 		t.Errorf("limit: %+v", got)
 	}
 	writeSettings(t, filepath.Join(config, "settings.json"), `{"autoCompactWindow":300000}`)
-	if got := ReadContextUse(path, project, config, noEnv); got != (agentio.ContextUse{Used: 112000, AIScale: 300000}) {
+	if got := ReadContextUse(path, project, config, noEnv); got != (aiwire.ContextUse{Used: 112000, AIScale: 300000}) {
 		t.Errorf("window: %+v", got)
 	}
 	off := func(k string) string {
@@ -160,10 +161,10 @@ func TestReadContextUse(t *testing.T) {
 	if got := ReadContextUse(other, project, config, noEnv); got.AIScale != 300000 {
 		t.Errorf("unknown model with override: %+v", got)
 	}
-	if got := ReadContextUse(other, project, config, off); got != (agentio.ContextUse{Used: 112000, AIScale: 250000}) {
+	if got := ReadContextUse(other, project, config, off); got != (aiwire.ContextUse{Used: 112000, AIScale: 250000}) {
 		t.Errorf("unknown model: %+v", got)
 	}
-	if got := ReadContextUse(writeTranscript(t, lines(plainLine, boundaryLine)), project, config, noEnv); got != agentio.NoContextUse {
+	if got := ReadContextUse(writeTranscript(t, lines(plainLine, boundaryLine)), project, config, noEnv); got != agenthook.NoContextUse {
 		t.Errorf("after boundary: %+v", got)
 	}
 }

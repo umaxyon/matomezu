@@ -16,9 +16,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/umaxyon/matomezu/clients/agenthook"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	_ "modernc.org/sqlite" // C を使わない SQLite
-
-	"github.com/umaxyon/matomezu/clients/agentio"
 )
 
 const (
@@ -41,19 +41,19 @@ const (
 
 // ReadContextUse は、利用者のホームのフォルダ home の下の、会話 session の記録から、今のコンテキストの量と上限を読む（読めなければ NoContextUse）。
 // 読むだけで開き、アプリの書き込みを止めない。最新の値はまだ WAL にだけあることが多いので、WAL も読む開き方にする
-func ReadContextUse(home, session string) agentio.ContextUse {
+func ReadContextUse(home, session string) aiwire.ContextUse {
 	if home == "" || session == "" || strings.ContainsAny(session, `/\:`) || strings.Trim(session, ".") == "" {
-		return agentio.NoContextUse
+		return agenthook.NoContextUse
 	}
 	path := filepath.Join(appDir(home), "sessions", session, "session.sqlite")
 	if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
-		return agentio.NoContextUse
+		return agenthook.NoContextUse
 	}
 	root, ok := readRoot(path)
 	if !ok {
-		return agentio.NoContextUse
+		return agenthook.NoContextUse
 	}
-	return agentio.WithScale(tokenDetails(root))
+	return agenthook.WithScale(tokenDetails(root))
 }
 
 // readRoot は、記録 path の今の会話の根の中身を読む（id と中身は、同じ時点の物を 1 つの読み取りで読む）

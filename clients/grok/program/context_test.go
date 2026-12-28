@@ -7,7 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/umaxyon/matomezu/clients/agentio"
+	"github.com/umaxyon/matomezu/clients/agenthook"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 func update(kind string, tokens int) string {
@@ -26,17 +27,17 @@ func TestReadContextUse(t *testing.T) {
 	for name, c := range map[string]struct {
 		lines   []string
 		signals string
-		want    agentio.ContextUse
+		want    aiwire.ContextUse
 	}{
-		"after a tool":             {append(tool, bare("hook_execution")), signals, agentio.ContextUse{Used: 16040, AIScale: 256000}},
-		"at the end of a turn":     {append(tool, update("agent_message_chunk", 17185), bare("turn_completed")), signals, agentio.ContextUse{Used: 17185, AIScale: 256000}},
-		"in the next turn":         {append(first, bare("turn_completed"), update("agent_message_chunk", 21061)), signals, agentio.ContextUse{Used: 21061, AIScale: 256000}},
-		"only the first estimate":  {append(first, update("agent_message_chunk", 1990)), signals, agentio.NoContextUse},
-		"just compacted":           {append(tool, bare("compaction_checkpoint"), bare("auto_compact_completed")), signals, agentio.NoContextUse},
-		"estimate after compacted": {append(tool, bare("auto_compact_completed"), update("agent_thought_chunk", 2000)), signals, agentio.NoContextUse},
-		"tool after compacted":     {append(tool, bare("auto_compact_completed"), update("tool_call", 14000)), signals, agentio.ContextUse{Used: 14000, AIScale: 256000}},
-		"no limit yet":             {tool, "", agentio.WithScale(16040, 0)},
-		"broken signals":           {tool, "{", agentio.WithScale(16040, 0)},
+		"after a tool":             {append(tool, bare("hook_execution")), signals, aiwire.ContextUse{Used: 16040, AIScale: 256000}},
+		"at the end of a turn":     {append(tool, update("agent_message_chunk", 17185), bare("turn_completed")), signals, aiwire.ContextUse{Used: 17185, AIScale: 256000}},
+		"in the next turn":         {append(first, bare("turn_completed"), update("agent_message_chunk", 21061)), signals, aiwire.ContextUse{Used: 21061, AIScale: 256000}},
+		"only the first estimate":  {append(first, update("agent_message_chunk", 1990)), signals, agenthook.NoContextUse},
+		"just compacted":           {append(tool, bare("compaction_checkpoint"), bare("auto_compact_completed")), signals, agenthook.NoContextUse},
+		"estimate after compacted": {append(tool, bare("auto_compact_completed"), update("agent_thought_chunk", 2000)), signals, agenthook.NoContextUse},
+		"tool after compacted":     {append(tool, bare("auto_compact_completed"), update("tool_call", 14000)), signals, aiwire.ContextUse{Used: 14000, AIScale: 256000}},
+		"no limit yet":             {tool, "", agenthook.WithScale(16040, 0)},
+		"broken signals":           {tool, "{", agenthook.WithScale(16040, 0)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			home := t.TempDir()
@@ -56,7 +57,7 @@ func TestReadContextUse(t *testing.T) {
 				t.Errorf("got %+v, want %+v", got, c.want)
 			}
 			for _, session := range []string{"", "S*", "none", "../S1"} {
-				if got := ReadContextUse(home, session); got != agentio.NoContextUse {
+				if got := ReadContextUse(home, session); got != agenthook.NoContextUse {
 					t.Errorf("%q: got %+v", session, got)
 				}
 			}

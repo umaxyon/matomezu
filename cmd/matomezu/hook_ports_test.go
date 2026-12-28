@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/umaxyon/matomezu/clients/agenthook"
 	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
 	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
 	"github.com/umaxyon/matomezu/internal/aiwire"
@@ -27,7 +28,7 @@ type hookSteps struct {
 func (s *hookSteps) add(step string) { s.steps = append(s.steps, step) }
 
 // ports は、答え replies（入口の名前 → 答えの JSON）を返す作り物の常駐を使う口
-func (s *hookSteps) ports(replies map[string]string) hookPorts {
+func (s *hookSteps) ports(replies map[string]string) agenthook.Ports {
 	s.bodies = map[string]map[string]any{}
 	answer := func(name string, body []byte) ([]byte, error) {
 		s.add(name)
@@ -36,19 +37,19 @@ func (s *hookSteps) ports(replies map[string]string) hookPorts {
 		s.bodies[name] = b
 		return []byte(replies[name]), nil
 	}
-	return hookPorts{
-		api: func(path string) hookAPI {
+	return agenthook.Ports{
+		API: func(path string) agenthook.API {
 			name := path[strings.LastIndex(path, "/")+1:]
 			s.opened = append(s.opened, name)
 			return func(body []byte) ([]byte, error) { return answer(name, body) }
 		},
-		permission: func() permissionWaiter {
+		Permission: func() agenthook.PermissionWaiter {
 			return func(_ context.Context, body []byte) ([]byte, error) { return answer("permission", body) }
 		},
-		git:   liveGit(),
-		notes: func(string) string { s.add("notes"); return "a note waits" },
-		ren:   func(_, name string) { s.add("rename " + name) },
-		host:  func() string { return "42" },
+		Git:    liveGit(),
+		Notes:  func(string) string { s.add("notes"); return "a note waits" },
+		Rename: func(_, name string) { s.add("rename " + name) },
+		Host:   func() string { return "42" },
 	}
 }
 
@@ -60,26 +61,28 @@ func (s *hookSteps) check(t *testing.T, want ...string) {
 }
 
 // aHook は、JSON in をフックの入力として読んだ物
-func aHook(in string) hookInput { return readHookInput(strings.NewReader(in)) }
+func aHook(in string) agenthook.Input { return agenthook.ReadInput(strings.NewReader(in)) }
 
 func fakeClaudeHooks(t *testing.T, replies map[string]string) (claudeHooks, *hookSteps) {
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	s := &hookSteps{}
-	return claudeHooks{hookPorts: s.ports(replies), pane: func(hookInput) { s.add("pane") }}, s
+	return claudeHooks{Ports: s.ports(replies), pane: func(agenthook.Input) { s.add("pane") }}, s
 }
 
 func fakeCodexHooks(t *testing.T, replies map[string]string) (codexHooks, *hookSteps) {
 	t.Setenv("CODEX_HOME", t.TempDir())
 	s := &hookSteps{}
 	return codexHooks{
-		hookPorts:     s.ports(replies),
+		Ports:         s.ports(replies),
 		renameSession: func(_, title string) { s.add("title " + title) },
-		notify:        func(event, _, _ string) { s.add("run " + event) },
-		away:          func() bool { return true },
-		pending:       func() bool { return false },
-		refresh:       func() []string { return []string{aiwire.RefreshClear, aiwire.RefreshCompact} },
-		clearThen:     func(_, text string) { s.add("clear then " + text) },
-		compact:       func(string) { s.add("compact") },
+		run: agenthook.RunPorts{
+			Notify:    func(event, _, _ string) { s.add("run " + event) },
+			Away:      func() bool { return true },
+			Pending:   func() bool { return false },
+			Refresh:   func() []string { return []string{aiwire.RefreshClear, aiwire.RefreshCompact} },
+			ClearThen: func(_, text string) { s.add("clear then " + text) },
+			Compact:   func(string) { s.add("compact") },
+		},
 	}, s
 }
 
@@ -146,9 +149,9 @@ func TestCodexStop(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			h, s := fakeCodexHooks(t, map[string]string{"work-title": `{"workTitle":"T","sessionTitle":"C"}`, "handoff-due": c.handoff, "refresh-due": c.refresh})
-			h.pending = func() bool { return c.pending }
+			h.run.Pending = func() bool { return c.pending }
 			if c.noWay {
-				h.refresh = func() []string { return nil }
+				h.run.Refresh = func() []string { return nil }
 			}
 			var out bytes.Buffer
 			h.stop(&out, aHook(c.in))
@@ -181,7 +184,7 @@ func TestCodexAsksForPermission(t *testing.T) {
 	}
 
 	h, s = fakeCodexHooks(t, nil)
-	h.away = func() bool { return false }
+	h.run.Away = func() bool { return false }
 	out.Reset()
 	h.contextUse(&out, aHook(in))
 	s.check(t, asked, "context-use")
@@ -222,7 +225,7 @@ func TestTalkOfASubagentTellsNobody(t *testing.T) {
 	codex.talk(&bytes.Buffer{}, aHook(in), nil)
 	s.check(t)
 	claude, s := fakeClaudeHooks(t, nil)
-	claude.talk(&bytes.Buffer{}, aHook(in), nil, updateReport{}, nil)
+	claude.talk(&bytes.Buffer{}, aHook(in), nil, agenthook.UpdateReport{}, nil)
 	s.check(t)
 }
 
@@ -237,7 +240,7 @@ func TestCodexAutoReviewedPermission(t *testing.T) {
 	if !codexprogram.AutoReviewed(rollout) {
 		t.Fatal("the sample is not an auto-reviewed turn")
 	}
-	h.contextUse(&bytes.Buffer{}, hookInput{SessionID: "S", HookEventName: codexprogram.PermissionRequestName, ToolName: "Bash", TranscriptPath: rollout})
+	h.contextUse(&bytes.Buffer{}, agenthook.Input{SessionID: "S", HookEventName: codexprogram.PermissionRequestName, ToolName: "Bash", TranscriptPath: rollout})
 	s.check(t, "run "+codexprogram.RunEvent(codexprogram.PermissionRequestName))
 }
 
@@ -248,7 +251,7 @@ func TestEditHooks(t *testing.T) {
 		t.Fatalf("git init: %v %s", err, out)
 	}
 	file := filepath.Join(dir, "a.txt")
-	input := func(event, tool string, args map[string]any) hookInput {
+	input := func(event, tool string, args map[string]any) agenthook.Input {
 		b, _ := json.Marshal(map[string]any{"session_id": "S", "cwd": dir, "hook_event_name": event, "tool_name": tool, "tool_input": args, "paths": []string{file}})
 		return aHook(string(b))
 	}
@@ -275,10 +278,10 @@ func TestClaudePaneAndAllow(t *testing.T) {
 	h.contextUse(&bytes.Buffer{}, aHook(`{"session_id":"S","hook_event_name":"PostToolUse","tool_name":"Bash"}`))
 	s.check(t, "context-use")
 	h, s = fakeClaudeHooks(t, nil)
-	h.contextUse(&bytes.Buffer{}, hookInput{SessionID: "S", HookEventName: claudeprogram.InterruptName})
+	h.contextUse(&bytes.Buffer{}, agenthook.Input{SessionID: "S", HookEventName: claudeprogram.InterruptName})
 	s.check(t, "pane", "context-use")
 	h, s = fakeClaudeHooks(t, nil)
-	h.denied(hookInput{SessionID: "S", HookEventName: claudeprogram.PermissionDeniedName, ToolUseID: "T", ToolName: "Bash"})
+	h.denied(agenthook.Input{SessionID: "S", HookEventName: claudeprogram.PermissionDeniedName, ToolUseID: "T", ToolName: "Bash"})
 	s.check(t, "tool-denied", "pane")
 	h, s = fakeClaudeHooks(t, nil)
 	h.allow(&bytes.Buffer{}, aHook(`{"session_id":"S","tool_use_id":"T","tool_name":"mcp__plugin_matomezu_matomezu__perform"}`))
@@ -293,18 +296,18 @@ func TestHooksWithoutServer(t *testing.T) {
 	t.Setenv("CODEX_HOME", t.TempDir())
 	s := &hookSteps{}
 	down := s.ports(nil)
-	down.api = func(string) hookAPI { return nil }
-	down.permission = func() permissionWaiter { return nil }
+	down.API = func(string) agenthook.API { return nil }
+	down.Permission = func() agenthook.PermissionWaiter { return nil }
 	claude, _ := fakeClaudeHooks(t, nil)
-	claude.hookPorts = down
+	claude.Ports = down
 	codex, _ := fakeCodexHooks(t, nil)
-	codex.hookPorts = down
-	opencode := opencodeHooks{api: down.api, notes: down.notes}
+	codex.Ports = down
+	opencode := opencodeHooks{api: down.API, notes: down.Notes}
 	talk := aHook(`{"session_id":"S","hook_event_name":"UserPromptSubmit","prompt":"hi"}`)
 	stop := aHook(codexStop)
 	ask := aHook(`{"session_id":"S","hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"ls"}}`)
 	for name, run := range map[string]func(out io.Writer){
-		"claude":   func(out io.Writer) { claude.talk(out, talk, nil, updateReport{}, nil) },
+		"claude":   func(out io.Writer) { claude.talk(out, talk, nil, agenthook.UpdateReport{}, nil) },
 		"codex":    func(out io.Writer) { codex.talk(out, talk, nil) },
 		"opencode": func(out io.Writer) { opencode.talk(out, talk) },
 	} {
@@ -328,7 +331,7 @@ func TestHooksWithoutServer(t *testing.T) {
 // fakeOpencodeHooks は、作り物の常駐を使う口（順は s に）
 func fakeOpencodeHooks(s *hookSteps, replies map[string]string) opencodeHooks {
 	p := s.ports(replies)
-	return opencodeHooks{api: p.api, git: p.git, notes: p.notes}
+	return opencodeHooks{api: p.API, git: p.Git, notes: p.Notes}
 }
 
 // OpenCode のターンの始まりは、プラグインが渡した事を添え、プロセス id を添えない
@@ -369,7 +372,7 @@ func TestOpencodeCompacted(t *testing.T) {
 	var out bytes.Buffer
 	fakeOpencodeHooks(s, map[string]string{"compacted": `{"text":"you joined"}`}).compacted(&out, aHook(`{"session_id":"S"}`))
 	s.check(t, "compacted")
-	var got talkedSplit
+	var got agenthook.TalkedSplit
 	if json.Unmarshal(out.Bytes(), &got) != nil || got.Joined != "you joined" {
 		t.Errorf("answer: %q", out.String())
 	}

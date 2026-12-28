@@ -6,7 +6,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"github.com/umaxyon/matomezu/internal/aiwire"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,6 +13,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/umaxyon/matomezu/clients/agenthook"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 // gitWait は、git を 1 回呼ぶのを待つ長さ
@@ -30,14 +32,10 @@ func gitOut(dir string, args ...string) (string, bool) {
 	return strings.TrimSpace(string(out)), true
 }
 
-// gitPorts は、フックが作業フォルダと、編集するファイルのフォルダの git を読む口（テストで差し替える）
-type gitPorts struct {
-	branchOnly func(dir string) (aiwire.TurnBranch, bool) // gitBranchOnly
-	worktree   func(dir string) (aiwire.Worktree, bool)   // gitWorktree
-}
-
 // liveGit は、git のコマンドで読む口
-func liveGit() gitPorts { return gitPorts{branchOnly: gitBranchOnly, worktree: gitWorktree} }
+func liveGit() agenthook.GitPorts {
+	return agenthook.GitPorts{BranchOnly: gitBranchOnly, Worktree: gitWorktree}
+}
 
 // gitBranchOnly は、フォルダ dir の今のブランチと、ほかのローカルのブランチにもリモートの参照にも無いそのブランチのコミットの数。
 // git が無い・リポジトリでない・ブランチに居ない（detached）・待ちきれないなら false（0 個とは分ける。分からなければ催促さない）

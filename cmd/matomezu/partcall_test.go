@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/alecthomas/kong"
+	"github.com/umaxyon/matomezu/clients/agenthook"
 	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
 	opencodeprogram "github.com/umaxyon/matomezu/clients/opencode/program"
 )
@@ -255,14 +256,14 @@ func TestPartFailed(t *testing.T) {
 	}
 	for _, c := range cases {
 		var out, errOut strings.Builder
-		code := partFailed(c.call, []string{c.call.program, "hook", "x-future"}, os.ErrInvalid, func() hookInput { return hookInput{HookEventName: c.event} }, &out, &errOut)
+		code := partFailed(c.call, []string{c.call.program, "hook", "x-future"}, os.ErrInvalid, func() agenthook.Input { return agenthook.Input{HookEventName: c.event} }, &out, &errOut)
 		if code != c.code || (out.Len() > 0) != c.out || (errOut.Len() > 0) != c.err {
 			t.Errorf("%s: code %d, out %q, err %q", c.name, code, out.String(), errOut.String())
 		}
 		if c.out && (!strings.Contains(out.String(), "x-future") || !strings.Contains(out.String(), "plugin uninstall") && !strings.Contains(out.String(), "plugin remove")) {
 			t.Errorf("%s: out %q", c.name, out.String())
 		}
-		var split talkedSplit
+		var split agenthook.TalkedSplit
 		if c.call.program == "opencode" && (json.Unmarshal([]byte(out.String()), &split) != nil || !strings.Contains(split.ForAI, "x-future")) {
 			t.Errorf("%s: not a split answer: %q", c.name, out.String())
 		}
