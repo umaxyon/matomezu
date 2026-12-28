@@ -1,5 +1,5 @@
 // チケットスクリーンの右の領域: 出し入れする枠と、その中の本文の枠（4 つの並べ方・最大化・編集とプレビュー）とアンサーシートの枠
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { NO_RECORD, type RecordOf } from "../../../plugin-api"
 import { RECORD_WAITING, useMessages, useSettings, useUserSetting } from "../../../plugin-api/ui"
 import { dateTimeText, wordLinksOf } from "../../base"
@@ -88,16 +88,6 @@ export function BodyPanes({
   onBody: (body: string) => void
 }) {
   const t = useMessages(kit)
-  const scroll = useAnchorsScroll(kit.name("ticket-body"))
-  const source = useScreenRegionRef(kit.name("ticket-body-source"))
-  const [composing, setComposing] = useState<string | null>(null) // 変換中の字（変換が決まるまで送らない）
-  const held = record !== RECORD_WAITING && record !== NO_RECORD
-  const body = held ? record.body : ""
-  const document = useMarkdownDocument(body, ticket)
-  // 本文の文中のチケットの番号は、今あるチケットのときだけリンクにする（原文は変えない）
-  const refs = useTicketRefs(ticket)
-  const wordLinks = useMemo(() => wordLinksOf(document, refs.find), [document, refs.find])
-  const softBreak = useUserSetting("@matomezu/base:soft-break") === "space" ? "space" : "line-break"
   return (
     <>
       <div className={styles.band}>
@@ -122,44 +112,83 @@ export function BodyPanes({
       </div>
       {record === RECORD_WAITING ? <LoadingArea /> : null}
       {record === NO_RECORD ? <p className={styles.empty}>{t("The body cannot be read")}</p> : null}
-      {held ? (
-        <div className={styles.panes} data-mode={mode}>
-          {mode !== "rendered-only" ? (
-            <TextArea
-              ref={source}
-              className={styles.source}
-              aria-label={t("Body (markdown)")}
-              readOnly={!canEdit}
-              value={composing ?? body}
-              onFocus={() => canEdit && onEditing(true)}
-              onBlur={() => onEditing(false)}
-              onCompositionStart={e => setComposing(e.currentTarget.value)}
-              onCompositionEnd={e => {
-                setComposing(null)
-                onBody(e.currentTarget.value)
-              }}
-              onChange={e => (composing !== null ? setComposing(e.target.value) : onBody(e.target.value))}
-            />
-          ) : null}
-          {mode !== "source-only" ? (
-            <div ref={scroll} className={styles.preview}>
-              {body ? (
-                <div className={styles.markdown} style={markdownDocumentOnSkin()}>
-                  <MarkdownDocumentView
-                    document={document}
-                    softBreak={softBreak}
-                    wordLinks={wordLinks}
-                    onWordLink={refs.open}
-                  />
-                </div>
-              ) : (
-                <p className={styles.empty}>{t("No body")}</p>
-              )}
-            </div>
-          ) : null}
-        </div>
+      {record !== RECORD_WAITING && record !== NO_RECORD ? (
+        <HeldBody
+          ticket={ticket}
+          body={record.body}
+          mode={mode}
+          canEdit={canEdit}
+          onEditing={onEditing}
+          onBody={onBody}
+        />
       ) : null}
     </>
+  )
+}
+
+// 届いた本文 body の、編集（原文）とプレビュー。編集している間に本文を持たなくなったら（つなぎ直しで抜いた行に戻った）、編集を終える
+function HeldBody({
+  ticket,
+  body,
+  mode,
+  canEdit,
+  onEditing,
+  onBody,
+}: {
+  ticket: string
+  body: string
+  mode: TicketScreenState["mode"]
+  canEdit: boolean
+  onEditing: (on: boolean) => void
+  onBody: (body: string) => void
+}) {
+  const t = useMessages(kit)
+  const scroll = useAnchorsScroll(kit.name("ticket-body"))
+  const source = useScreenRegionRef(kit.name("ticket-body-source"))
+  const [composing, setComposing] = useState<string | null>(null) // 変換中の字（変換が決まるまで送らない）
+  const document = useMarkdownDocument(body, ticket)
+  // 本文の文中のチケットの番号は、今あるチケットのときだけリンクにする（原文は変えない）
+  const refs = useTicketRefs(ticket)
+  const wordLinks = useMemo(() => wordLinksOf(document, refs.find), [document, refs.find])
+  const softBreak = useUserSetting("@matomezu/base:soft-break") === "space" ? "space" : "line-break"
+  // 外れる入力欄は、フォーカスが外れた事を知らせない
+  useEffect(() => () => onEditing(false), [onEditing])
+  return (
+    <div className={styles.panes} data-mode={mode}>
+      {mode !== "rendered-only" ? (
+        <TextArea
+          ref={source}
+          className={styles.source}
+          aria-label={t("Body (markdown)")}
+          readOnly={!canEdit}
+          value={composing ?? body}
+          onFocus={() => canEdit && onEditing(true)}
+          onBlur={() => onEditing(false)}
+          onCompositionStart={e => setComposing(e.currentTarget.value)}
+          onCompositionEnd={e => {
+            setComposing(null)
+            onBody(e.currentTarget.value)
+          }}
+          onChange={e => (composing !== null ? setComposing(e.target.value) : onBody(e.target.value))}
+        />
+      ) : null}
+      {mode !== "source-only" ? (
+        <div ref={scroll} className={styles.preview}>
+          {body ? (
+            <div className={styles.markdown} style={markdownDocumentOnSkin()}>
+              <MarkdownDocumentView
+                document={document}
+                softBreak={softBreak}
+                wordLinks={wordLinks}
+                onWordLink={refs.open}
+              />
+            </div>
+          ) : (
+            <p className={styles.empty}>{t("No body")}</p>
+          )}
+        </div>
+      ) : null}
+    </div>
   )
 }
 

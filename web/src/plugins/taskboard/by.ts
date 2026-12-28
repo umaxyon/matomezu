@@ -36,7 +36,8 @@ export type By = z.output<typeof BY>
 // アクションが読んだ物（reads が答えたレコードと索引キー、宛先のレコードが指す先を読む record）
 export type Records = Pick<ActionContext, "records" | "keys" | "record">
 
-// アクションが読んだ、種類 kind の id のレコード（reads が id で答えた物か、宛先のレコードが指す先。無いか、定義の record に合わなければ NO_RECORD）
+// アクションが読んだ、種類 kind の id のレコード（reads が id で答えた物か、宛先のレコードが指す先。無いか、定義の record に合わなければ NO_RECORD）。
+// アクションの中だけで使う: 後読みフィールドまである型で返し、窓が持っていなければ、読んだ時に needs-rows になる
 export const readRecord = <R extends z.ZodType>(ctx: Records, kind: { id: string; record: R }, id: string) =>
   parsedRecord(kind, ctx.records?.[kind.id]?.[id] ?? ctx.record?.(kind.id, id))
 
