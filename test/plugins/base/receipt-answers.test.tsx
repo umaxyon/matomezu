@@ -1,4 +1,4 @@
-// 控えの問いと答えのウィジェット ReceiptAnswers: 窓が後読みフィールドを持っていない間は「読み込み中」、届いたら答えを見せる
+// 控えの問いと答えのコンポーネント ReceiptAnswers: 窓が後読みフィールドを持っていない間は「読み込み中」、届いたら答えを見せる
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, render, screen } from "@testing-library/react"
 import type { SubjectDef } from "../../../web/src/core/def/subject"

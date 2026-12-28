@@ -136,7 +136,7 @@ export const ANSWER_RECEIPT = kit.defineSubject({
 export type AnswerReceiptRow = RowOfKind<typeof ANSWER_RECEIPT>
 
 // 問うた 1 回の、画面が見せる物: 答えている途中かキャンセル・取り下げのアンサーシートか、サブミットしたアンサー控え
-// （控えは、後読みフィールドの無い行。問いの写しと答えは、ウィジェット ReceiptAnswers が読む）
+// （控えは、後読みフィールドの無い行。問いの写しと答えは、コンポーネント ReceiptAnswers が読む）
 export type SheetOrReceipt = AnswerSheet | AnswerReceiptRow
 
 // 問うた 1 回の様子（答えている・サブミットした・キャンセルした・取り下げた）
@@ -171,7 +171,7 @@ export function latestReceipt(receipts: readonly AnswerReceiptRow[]): AnswerRece
 // 問うた 1 回の問いのページが無いとき（シートのクエスチョンが無いか、ブックの中身を持っていない）
 export const NO_ASKED_PAGES: readonly ItemPage[] = []
 
-// アンサーシート sheet の、画面が見せる問いのページ（ブック book は、中身を持っていなければ NO_BOOK。控えの問いはウィジェット ReceiptAnswers が見せる）
+// アンサーシート sheet の、画面が見せる問いのページ（ブック book は、中身を持っていなければ NO_BOOK。控えの問いはコンポーネント ReceiptAnswers が見せる）
 export function askedPages(sheet: AnswerSheet, book: StageLineup | typeof NO_BOOK): readonly ItemPage[] {
   if (book === NO_BOOK || findBinder(book, sheet.binder) === NO_BINDER) return NO_ASKED_PAGES
   return pagesIn(book, sheet.binder)
