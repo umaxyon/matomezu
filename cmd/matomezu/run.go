@@ -20,7 +20,7 @@ import (
 )
 
 type runCmd struct {
-	Program string   `arg:"" enum:"codex,antigravity,agy,grok" help:"The AI program to start: codex, antigravity (agy) or grok."`
+	Program string   `arg:"" enum:"codex,antigravity,agy,grok,muse" help:"The AI program to start: codex, antigravity (agy), grok or muse (on Windows)."`
 	Args    []string `arg:"" optional:"" passthrough:"" help:"The AI program's own options and arguments, passed to it as they are."`
 }
 

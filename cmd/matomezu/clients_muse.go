@@ -1,11 +1,16 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"os"
+	"slices"
 
 	"github.com/umaxyon/matomezu/clients/agenthook"
+	"github.com/umaxyon/matomezu/clients/agentio"
 	museprogram "github.com/umaxyon/matomezu/clients/muse/program"
+	"github.com/umaxyon/matomezu/internal/mcp"
+	"github.com/umaxyon/matomezu/internal/ptyrun"
 )
 
 type museCmd struct {
@@ -18,12 +23,27 @@ type museCmd struct {
 type museMCPCmd struct{}
 type museHookCmd struct{}
 type museWatchCmd struct {
-	Session string `required:"" help:"The conversation opened by this MCP."`
+	Session string `help:"The conversation opened by this MCP."`
+	Opened  string `help:"The conversation that Muse Code reopened (matomezu run gives it)."`
 	Host    string `required:"" help:"Process ID of the Muse Code terminal."`
 }
 type museDeliverCmd struct{}
 
+// museRun は、matomezu run muse の事情
+var museRun = &ptyProgram{
+	check:          museprogram.CheckRun,
+	command:        museprogram.RunCommand,
+	watch:          museprogram.RunWatchArgs,
+	reopened:       func(host string) string { return museprogram.Resumed(processArgs(host)) },
+	clears:         museprogram.ClearCommands,
+	keeps:          museprogram.KeepCommands,
+	promptShown:    museprogram.PromptShown,
+	newline:        ptyrun.Newline(museprogram.RunNewline),
+	interruptIdles: true,
+}
+
 func museDev() {
+	fillUserEnv() // Windows の Muse は、フックと MCP に USERPROFILE を渡さない
 	if root := useDevHere(); root == "" {
 		if root := exeDevRoot(selfExecutable()); root != "" {
 			useDev(root)
@@ -47,13 +67,48 @@ func (museMCPCmd) Run() error {
 	// /new・/clear 直後は最初の入力まで SessionStart が来ない。MCP の起動で先に移す。
 	serverPorts().SendSession(agenthook.Input{SessionID: session, Host: hostProcess()})
 	c := museMCP(session)
+	run := findRun().asked()
+	if run.host != "" && slices.Contains(run.can, ptyrun.CanWatch) {
+		c.WatchArgs = nil // matomezu run が watch を持つ
+	}
+	if run.host != "" {
+		go func() {
+			// 開き直した会話には、最初の入力までフックが来ない。matomezu run に Muse のプロセス id を知らせて調べさせてから、今の会話を知らせる
+			run.notify(string(ptyrun.EventOther), "", "")
+			run.notify(string(ptyrun.EventSession), session, "")
+		}()
+	}
+	c.RefuseJoin = museRefuseJoin(museprogram.WakesInRun && outsideRun())
 	return c.Run()
+}
+
+// museRefuseJoin は、Muse の会話の join を断るかを見る関数（outside は、起こせるのが matomezu run の中だけなのに、その外だと言い切れるか）
+func museRefuseJoin(outside bool) func(session string) *mcp.JoinRefusal {
+	return func(session string) *mcp.JoinRefusal {
+		if outside {
+			return mcp.NotInRun(museprogram.ReopenInRun(session))
+		}
+		return nil
+	}
 }
 
 func (museHookCmd) Run(call partCall) error {
 	museDev()
-	museprogram.Hook(liveHookPorts(hostProcess), os.Getenv(museprogram.SessionEnv), os.Stdin, os.Stdout, call.newerPart())
+	liveMuseHooks().Hook(os.Getenv(museprogram.SessionEnv), os.Stdin, os.Stdout, call.newerPart())
 	return nil
+}
+
+// liveMuseHooks は、立っている常駐と、このフックが中で動いている matomezu run を使う口
+func liveMuseHooks() museprogram.Hooks {
+	place := findRun().asked()
+	run := func() runPlace { return place }
+	return museprogram.Hooks{
+		Ports: liveHookPorts(func() string { return runHookHost(place, true) }),
+		Run: liveRunPorts(run, run,
+			ptyrun.Clear{Command: ptyrun.Command{Line: museprogram.ClearCommand, Refused: museprogram.ClearRefused, Wait: museprogram.ClearWait}},
+			ptyrun.Compact{Command: ptyrun.Command{Line: museprogram.CompactCommand, Refused: museprogram.ClearRefused, Wait: museprogram.ClearWait}, Most: museprogram.CompactMost}),
+		InRun: place.host != "",
+	}
 }
 
 func (c museWatchCmd) Run() error {
@@ -62,11 +117,29 @@ func (c museWatchCmd) Run() error {
 
 // 開き直した会話では、前のプロセスの通り道が閉じてからも開いたことを伝える。
 // 同じ端末で会話が替わると MCP ごと止まるので、この見張りの間は同じ id。
+// matomezu run が立てたときは、起動のときに開き直した会話だけを伝える。
 func (c museWatchCmd) watch() *watchCmd {
+	opened, most := c.Session, museprogram.MaxNotice
+	if opened == "" {
+		opened, most = c.Opened, typedMost()
+	}
+	var sessions []string
+	if opened != "" {
+		sessions = []string{opened}
+	}
 	return &watchCmd{
-		Host: c.Host, MaxNotice: museprogram.MaxNotice, Deliver: append([]string{selfExecutable()}, museprogram.DeliverArgs...),
-		Opened: &openedLook{sessions: func() []string { return []string{c.Session} }, endWithHost: museprogram.SessionEndsWith == "program", waits: museprogram.OpenedWaits},
+		Host: c.Host, MaxNotice: most, Deliver: append([]string{selfExecutable()}, museprogram.DeliverArgs...),
+		Opened: &openedLook{sessions: func() []string { return sessions }, endWithHost: museprogram.SessionEndsWith == "program", waits: museprogram.OpenedWaits},
 	}
 }
 
-func (museDeliverCmd) Run() error { return deliverWith("muse deliver", museprogram.Deliver) }
+// Run は、標準入力の本文を、MATOMEZU_SESSION の Muse の会話に渡す。matomezu run の中なら、CLIプロンプトへ打たせる
+func (museDeliverCmd) Run() error {
+	return deliverWith("muse deliver", func(ctx context.Context, session, text string) (agentio.Result, error) {
+		if socket := runSocket(); socket != "" {
+			got, err := ptyrun.Type(ctx, socket, session, text)
+			return agentio.Result(got), err
+		}
+		return museprogram.Deliver(ctx, session, text)
+	})
+}

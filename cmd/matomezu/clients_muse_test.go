@@ -20,3 +20,22 @@ func TestMuseConversationAndReopen(t *testing.T) {
 		}
 	}
 }
+
+func TestMuseWatchInRun(t *testing.T) {
+	w := museWatchCmd{Host: "42", Opened: "back"}.watch()
+	if !slices.Equal(w.Opened.sessions(), []string{"back"}) {
+		t.Fatal(w.Opened.sessions())
+	}
+	if got := (museWatchCmd{Host: "42"}).watch().Opened.sessions(); len(got) != 0 {
+		t.Fatal(got)
+	}
+}
+
+func TestMuseJoinIsRefusedOutsideRun(t *testing.T) {
+	if museRefuseJoin(true)("s") == nil {
+		t.Error("joined where it cannot be woken")
+	}
+	if museRefuseJoin(false)("s") != nil {
+		t.Error("refused where it can be woken")
+	}
+}
