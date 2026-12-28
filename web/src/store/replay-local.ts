@@ -1,5 +1,5 @@
 // 窓の中で行い直す: 常駐から読み直した値の上で、まだ確かめられていない本物の書き込みと、窓の中だけで行った物（ビジターの窓の物・窓の中だけの書き込み）を、
-// アクションバルクごとに行い直す（store.ts の receive と、窓の中だけの書き込みを捨てるとき）
+// アクションバルクごとに行い直す（local-writes.ts の replay）
 
 import { withAnnotations } from "../core/annotation"
 import { bulkActionOf, performBulk } from "../core/bulk"

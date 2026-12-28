@@ -45,11 +45,11 @@ export const LANGUAGES: readonly LanguagePackDef[] = [
 // 土台（core・store・ui）が使う文言
 export const MESSAGES = defineMessages({
   "An edit could not be saved": { ja: "編集を反映できませんでした" },
-  // 内蔵ブラウザの窓で、利用者が押したあとに AI がブラウザを操作していたとき（store/store.ts の pressRefused）
+  // 内蔵ブラウザの窓で、利用者が押したあとに AI がブラウザを操作していたとき（store/perform.ts の pressRefused）
   "This was not sent. Click the screen once, then try again": {
     ja: "送りませんでした。画面を 1 回クリックしてから、もう一度行ってください",
   },
-  // 内蔵ブラウザの窓で、AI が字を入れうるツールを動かしている間に変わった書きかけを、前に戻したとき（ui/unfinished-hooks.ts と、store/store.ts の pressRefused）
+  // 内蔵ブラウザの窓で、AI が字を入れうるツールを動かしている間に変わった書きかけを、前に戻したとき（ui/unfinished-hooks.ts と、store/perform.ts の pressRefused）
   "Text that changed while the AI was using this browser was not kept. Check what you wrote": {
     ja: "AI がブラウザを操作している間に変わった文字は、保存していません。書いた文を確かめてください",
   },
