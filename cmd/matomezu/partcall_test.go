@@ -111,7 +111,7 @@ func TestPartLinesHaveTheCurrentLines(t *testing.T) {
 		return []string{f.MCPServers["matomezu"].Command + " " + strings.Join(f.MCPServers["matomezu"].Args, " ")}
 	}
 	commands("claude-code/hooks/hooks.json", hookCommands)
-	commands("claude-code/.mcp.json", mcpArgs)
+	commands("claude-code/mcp-claude-code.json", mcpArgs)
 	commands("codex/hooks/hooks.json", hookCommands)
 	commands("codex/.mcp.json", mcpArgs)
 	commands("grok/hooks/hooks.json", hookCommands)
@@ -304,5 +304,27 @@ func TestCodexPartVersionIsNotCompared(t *testing.T) {
 		if m := (partCall{program: "codex", hook: true, skipped: []string{"--x-future"}}).newerPart(); m == nil || m.PartVersion != "0.2.1+0123456789ab" {
 			t.Errorf("matomezu %s with an unknown flag: %+v, want the newer part", self, m)
 		}
+	}
+}
+
+// Grok Build のアプリは Claude Code に入れたプラグインも読む。そこに matomezu が見えると AI が選び間違えるので、アプリが先に読む説明ファイルで何も見せない。
+// .mcp.json と mcp.json は、説明ファイルに関係なくアプリが読む
+func TestClaudeCodePluginShowsNothingInTheGrokApp(t *testing.T) {
+	const part = "../../clients/claude-code"
+	for _, name := range []string{".mcp.json", "mcp.json"} {
+		if _, err := os.Stat(filepath.Join(part, name)); err == nil {
+			t.Errorf("the app reads %s of the Claude Code plugin", name)
+		}
+	}
+	data, err := os.ReadFile(filepath.Join(part, ".cursor-plugin", "plugin.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var shown map[string]json.RawMessage
+	if err := json.Unmarshal(data, &shown); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := shown["mcpServers"]; ok || string(shown["skills"]) != "[]" || string(shown["hooks"]) != "{}" {
+		t.Errorf("the app is shown something of the Claude Code plugin: %s", data)
 	}
 }

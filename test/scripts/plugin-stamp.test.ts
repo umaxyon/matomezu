@@ -19,7 +19,7 @@ test("stampPlugin writes the stamps the hook reads", () => {
   expect(hooks).toContain(
     `hook prompt --refreshable --refresh=clear,compact --reloadable --reload-stamp=${s.reload} --restart-stamp=${s.restart}"`,
   )
-  expect(JSON.parse(readFileSync(join(dir, ".mcp.json"), "utf8")).mcpServers.matomezu.args).toEqual([
+  expect(JSON.parse(readFileSync(join(dir, "mcp-claude-code.json"), "utf8")).mcpServers.matomezu.args).toEqual([
     "claude-code",
     "mcp",
     `--reload-stamp=${s.reload}`,
