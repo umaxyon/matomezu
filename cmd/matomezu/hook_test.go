@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -213,9 +214,9 @@ func TestContextUseHookSendsTheUse(t *testing.T) {
 		if hook.HookEventName == "Stop" {
 			hook.LastTools = []string{"t1"}
 		}
-		sendContextUse(hook, read, api)
+		sendContextUse(hook, read, liveGit(), api)
 	}
-	sendContextUse(hookInput{SessionID: "S1"}, read, nil)
+	sendContextUse(hookInput{SessionID: "S1"}, read, liveGit(), nil)
 	space, _ := json.Marshal(process.Space())
 	bash := toolKey(hookInput{ToolName: "Bash"})
 	sub := toolKey(hookInput{ToolName: "Bash", AgentID: "a1"})
@@ -233,12 +234,51 @@ func TestContextUseHookSendsTheUse(t *testing.T) {
 	}
 }
 
+// コンテキストの量のフックは、作業フォルダの git を親の会話のターンの終わりにだけ読み、読めた物を添える（ツールを使うたびに git を動かさない）
+func TestContextUseHookReadsGitAtTheTurnEnd(t *testing.T) {
+	noUse := func(hookInput) (aiwire.ContextUse, bool) { return aiwire.ContextUse{}, false }
+	for _, c := range []struct {
+		name string
+		hook hookInput
+		read bool // git を読めるか
+		want []string
+	}{
+		{"turn end", hookInput{HookEventName: "Stop"}, true, []string{"branch /w", "worktree /w"}},
+		{"unreadable", hookInput{HookEventName: "Stop"}, false, []string{"branch /w", "worktree /w"}},
+		{"tool used", hookInput{HookEventName: "PostToolUse", ToolName: "Bash"}, true, nil},
+		{"permission", hookInput{HookEventName: "PermissionRequest", ToolName: "Bash"}, true, nil},
+		{"subagent", hookInput{HookEventName: "Stop", AgentID: "a1"}, true, nil},
+	} {
+		var asked []string
+		git := gitPorts{
+			branchOnly: func(dir string) (aiwire.TurnBranch, bool) {
+				asked = append(asked, "branch "+dir)
+				return aiwire.TurnBranch{Branch: "b", Head: "h", Only: 2}, c.read
+			},
+			worktree: func(dir string) (aiwire.Worktree, bool) {
+				asked = append(asked, "worktree "+dir)
+				return aiwire.Worktree{Local: "l"}, c.read
+			},
+		}
+		var body aiwire.ContextReport
+		c.hook.SessionID, c.hook.Cwd = "S1", "/w"
+		sendContextUse(c.hook, noUse, git, func(b []byte) ([]byte, error) { return []byte("{}"), json.Unmarshal(b, &body) })
+		if !slices.Equal(asked, c.want) {
+			t.Errorf("%s: asked git %q, want %q", c.name, asked, c.want)
+		}
+		sent := body.Branch != nil && body.Branch.Only == 2 && body.Worktree != nil && body.Worktree.Local == "l"
+		if none := body.Branch == nil && body.Worktree == nil; sent != (c.read && c.want != nil) || none == sent {
+			t.Errorf("%s: sent %+v %+v", c.name, body.Branch, body.Worktree)
+		}
+	}
+}
+
 // 部品が読んだ effort は、モデルの知らせと、ツールを使い終えた・ターンが終わった知らせに添える。読めなければ添えず、effort の無いモデルなら空で送る。
 // 会話の始まり・許可を求めた・サブエージェントの中のフックには添えない
 func TestHooksSendTheEffort(t *testing.T) {
 	high, none := "high", ""
 	noUse := func(hookInput) (aiwire.ContextUse, bool) { return aiwire.ContextUse{}, false }
-	context := func(hook hookInput, api hookAPI) { sendContextUse(hook, noUse, api) }
+	context := func(hook hookInput, api hookAPI) { sendContextUse(hook, noUse, liveGit(), api) }
 	for _, c := range []struct {
 		name string
 		send func(hookInput, hookAPI)

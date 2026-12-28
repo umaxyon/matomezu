@@ -35,10 +35,10 @@ type contextReader func(hook hookInput) (use aiwire.ContextUse, ok bool)
 // ツールを使い終えた・ターンが終わったフックは、部品がモデルの effort を読んでいれば添える（サブエージェントの物は親の会話の物ではないので添えない）。
 // サブエージェントの中のフックは、量を読まずに、ツールを使い終えた・許可を求めた・許可の問いに答えた印だけを送る（量は親の会話の物ではない。サブエージェントを待つ間も AI は動いている）。ツールを使い終えた物には、サブエージェントの物だと添える（subagent）。
 // ターンが終わったフックは、部品が読んでいれば、最後に使ったツールの呼び出しの id の並び（lastTools）も添える（自動の判定に断られて止まったかを常駐が見分ける）。
-// 許可を求めた・許可の問いに答えたフックも量を読まない。ターンが終わったフックは、AI のプログラムが動くディレクトリの git のブランチにだけあるコミット（gitBranchOnly。読めなければ添えない）も添える（マージ催促）。
-// 同じディレクトリの worktree の値（gitWorktree。読めなければ添えない）も添える（worktree 重複通知の居る所）。
+// 許可を求めた・許可の問いに答えたフックも量を読まない。ターンが終わったフックは、AI のプログラムが動くディレクトリの git のブランチにだけあるコミット（git.branchOnly。読めなければ添えない）も添える（マージ催促）。
+// 同じディレクトリの worktree の値（git.worktree。読めなければ添えない）も添える（worktree 重複通知の居る所）。
 // 何も書かない（AI のコンテキストを使わない。許可を求めたフックでは、何も書かなければ AI のプログラムがいつもどおり利用者に聞く）。常駐が立っていない・セッション id が無いなら何もしない（答えは読まない）
-func sendContextUse(hook hookInput, read contextReader, api hookAPI) {
+func sendContextUse(hook hookInput, read contextReader, git gitPorts, api hookAPI) {
 	if api == nil || hook.SessionID == "" {
 		return
 	}
@@ -74,10 +74,10 @@ func sendContextUse(hook hookInput, read contextReader, api hookAPI) {
 		if len(hook.LastTools) > 0 {
 			body.LastTools = hook.LastTools
 		}
-		if branch, ok := gitBranchOnly(hook.Cwd); ok {
+		if branch, ok := git.branchOnly(hook.Cwd); ok {
 			body.Branch = &branch
 		}
-		if w, ok := gitWorktree(hook.Cwd); ok {
+		if w, ok := git.worktree(hook.Cwd); ok {
 			body.Worktree = &w
 		}
 	}
