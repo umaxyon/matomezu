@@ -539,8 +539,7 @@ test("完了したチケットのあるストーリーを消すと、消える�
   })
   const on = { record: added.result.ticket }
   expect((await aiPerform(page, { action: "@matomezu/taskboard:ticket-complete", args: {}, on })).ok).toBe(true)
-  await page.reload() // 完了したチケットの本文を、窓が持っていない形にする
-  await showStoryMap(board)
+  await page.reload() // 完了したチケットの本文を、窓が持っていない形にする（ストーリーの地図は開いたまま）
   await boardEntered(board)
 
   const send = Promise.withResolvers<void>()
