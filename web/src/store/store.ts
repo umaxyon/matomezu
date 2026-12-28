@@ -4,25 +4,21 @@
 import { createStore } from "zustand/vanilla"
 import { isVisitor, USER } from "../core/actor"
 import { addressOf, keepPlace, placeAt } from "../core/address"
-import { restoreAllAnnotations, withAnnotations } from "../core/annotation"
-import { readLibrary } from "../core/book-read"
+import { withAnnotations } from "../core/annotation"
 import { entersLibraryHistory, filled, laterThan, localDateOf, performBulk } from "../core/bulk"
 import type { ActionId, CommandId, MessageKey } from "../core/catalog"
 import type { CoreCatalog } from "../core/core-catalog"
 import { type ActionContext, type ActionOn, NO_CONTROL_CENTER } from "../core/def/action"
 import { type PluginStateDef, stateRead, storedOf } from "../core/def/plugin-state"
 import { fail, matomezuError, type Problem, problem } from "../core/errors"
-import { homeOver } from "../core/folders"
-import { recordsOf } from "../core/folders-books"
-import { settledOn, withChanges } from "../core/folders-changes"
-import { outsideUnreadable, rawBooksOf } from "../core/folders-unreadable"
+import { withChanges } from "../core/folders-changes"
 import { deepFreeze } from "../core/freeze"
 import { changesByCause, irreversibleRowsIn, rowChangesOf } from "../core/history"
 import { detectLang, type Lang } from "../core/i18n/i18n"
 import type { Refused } from "../core/perform-refusals"
 import { performIn } from "../core/perform-world"
-import { restoreRecordAnnotationsChanges, withRecordAnnotations } from "../core/record-annotation"
-import { restoreCounters, restoreRecords, withCounters, withRecords } from "../core/records"
+import { withRecordAnnotations } from "../core/record-annotation"
+import { withCounters, withRecords } from "../core/records"
 import { sameData } from "../core/same"
 import { keyChangesOf, langOf, restoreSettings, type Settings } from "../core/settings"
 import { NO_UNFINISHED, type UnfinishedOn, unfinishedKey } from "../core/unfinished"
@@ -62,6 +58,8 @@ import { createHistorySteps } from "./history-steps"
 import { hostCallsOf } from "./host-calls"
 import type { MatomezuInstance } from "./instance"
 import { findKey, type KeyTable, keyScopes, keyTable, keyTargetOf } from "./keys"
+import { createLibraryRows } from "./library-rows"
+import { createLocalWrites } from "./local-writes"
 import type { StoreOptions } from "./options"
 import { type OpenedPicker, pickerStays } from "./picker"
 import { assemble, type Plugin } from "./plugin"
@@ -77,16 +75,13 @@ import {
   pushingIds,
   withPluginValueIn,
 } from "./plugin-state"
-import { type DataTables, dataOf, replayedOn } from "./replay-local"
+import { createReceive } from "./receive"
 import { screenActionsOf } from "./screen-actions"
 import {
   booksAndTrashMaker,
   type DoneAction,
-  type DoneBulk,
   type HostAnswer,
   initialState,
-  type LibraryLoaded,
-  type LibraryRows,
   type MatomezuState,
   type ReadonlyStore,
 } from "./state"
@@ -102,12 +97,6 @@ const hostRefused = (a: { reason: string; kind?: string; message?: string; permi
   permission: a.permission ?? NO_DENIED_BY,
   by: "host",
 })
-
-// 行 a と b が、同じ値の同じ並びか（中身は比べない）
-const sameRows = (a: LibraryRows, b: LibraryRows): boolean =>
-  a.unreadableBooks === b.unreadableBooks && sameItems(a.pages, b.pages) && sameItems(a.folders, b.folders)
-const sameItems = (a: readonly unknown[], b: readonly unknown[]): boolean =>
-  a === b || (a.length === b.length && a.every((v, i) => v === b[i]))
 
 function startLang(catalog: CoreCatalog, lang: Lang | readonly string[] = []): Lang {
   return detectLang(typeof lang === "string" ? [lang] : lang, catalog.langTags)
@@ -127,63 +116,19 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   let catalog = defs.catalog.core
   // 設定の言語の項目が選んでいないときの言語
   let fallback = startLang(catalog, options.lang)
+  // 設定 settings のときの言語
+  const langNow = (settings: Settings) => langOf(catalog, settings, fallback)
   const booksAndTrashOf = booksAndTrashMaker()
   // 書きかけ置き場（鍵 → 書きかけ）。打つたびに描き直さないよう、store の値の外に持つ
   const unfinished = new Map((options.unfinished ?? []).map(u => [unfinishedKey(u), u]))
-  // 最後に読んだ行（作ったときは残した行と books の行。知らせを受けたら、その行）。機能台帳を組み直したら読み直す
-  let rows = startRows(options)
-  // 行 rows を今の機能台帳で読んだ書庫（窓の書庫の表は、起動・知らせ・組み直しのどれも、常駐のエンジンと同じ readLibrary で読む）と、読めない物のフォルダの直下の物
-  // 常駐が読めないと決めたブックは判じない。読めないブックは、その warning と、ほかを画面が判じて読めなかった物の和
-  // 行も機能台帳も前に読んだときと同じなら、読み直さずに前に読んだ物を返す（知らせの多くは、ページとフォルダの行を変えない）
-  let loaded: { rows: LibraryRows; catalog: CoreCatalog; library: LibraryLoaded } | undefined
-  const loadRows = (): LibraryLoaded => {
-    if (loaded && loaded.catalog === catalog && sameRows(loaded.rows, rows)) return loaded.library
-    const library = readRows()
-    loaded = { rows, catalog, library }
-    return library
-  }
-  const readRows = (): LibraryLoaded => {
-    const host = rows.unreadableBooks ?? []
-    const read = readLibrary(catalog, rows.pages, rows.folders, {
-      window: true,
-      unreadable: new Set(host.map(w => w.params.book ?? "")),
-      metaRows: true,
-    })
-    return {
-      library: read.library,
-      warnings: [...host, ...read.warnings],
-      partial: read.partial,
-      catalogHidden: read.catalogHidden,
-      unreadableFolder: outsideUnreadable(rows.pages, rows.folders).unreadable,
-    }
-  }
+  // 最後に読んだ書庫の行（library-rows.ts。機能台帳は組み直しで差し替わるので、getter で渡す）
+  const rows = createLibraryRows({ catalog: () => catalog, options })
   const savedSettings = restoreSettings(options.settings)
   const initial =
-    options.initial ??
-    initialState(booksAndTrashOf, catalog, loadRows(), savedSettings, langOf(catalog, savedSettings, fallback))
-  // ビジターの窓は、行ったアクション（その窓の中だけで行えるアクション）を常駐に送らず、ここに溜めて、常駐から読み直すたびに行い直す（窓を閉じるまで。
-  // 行い直しで断られた物は捨てる）。画面の履歴にも入れない（元に戻すを持たない）
+    options.initial ?? initialState(booksAndTrashOf, catalog, rows.load(), savedSettings, langNow(savedSettings))
   const visitorWindow = isVisitor(actor)
   // この窓に開くスクリーンの定義か（ビジターの窓は、定義に shownToVisitors を書いたスクリーンだけ）
   const screenHere = (def: string) => !visitorWindow || catalog.screens.get(def)?.shownToVisitors === true
-  let localBulks: DoneBulk[] = []
-  // 窓の中だけの書き込みの間（状態の windowOnly が true の間）に溜める物: その間に行ったアクションバルク bulks（常駐に送らず、読み直すたびに本物の上に行い直す）と、
-  // それを除いた値 base（始めたときの値。常駐から読み直したら、読んだ物に送り途中の本物の書き込みとビジターの窓の物を行い直した値）。捨てたら base に戻す
-  let windowWrites: { bulks: DoneBulk[]; base: DataTables } = { bulks: [], base: dataOf(initial) }
-  // 行ったアクションを常駐に送らず窓の中に溜めるか（ビジターの窓と、窓の中だけの書き込みを始めている間）
-  const localOnly = () => visitorWindow || getState().windowOnly
-  const observe: StoreOptions["observe"] = (bulk, answered) => {
-    if (getState().windowOnly) {
-      windowWrites.bulks.push(bulk)
-      setState({ windowOnlyDone: [...getState().windowOnlyDone, ...bulk.map(done => done.action)] })
-      return undefined
-    }
-    if (visitorWindow) {
-      localBulks.push(bulk)
-      return undefined
-    }
-    return options.observe?.(bulk, answered)
-  }
   const newId = options.newId ?? (() => crypto.randomUUID())
   // この窓が決める時点（ctx.now）。時計が後ろへ戻っても、前に決めた時点より後にする（laterThan）
   const readClock = options.now ?? (() => new Date().toISOString())
@@ -251,6 +196,9 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     const inWindowOnly = windowOnly ? { inWindowOnly: true as const } : {}
     return { catalog, controlCenter, lang, newId, now, today: localDateOf(now), actor, ...inWindowOnly }
   }
+  // 窓の中だけに溜めるアクションバルク（local-writes.ts。機能台帳は組み直しで差し替わるので、getter で渡す）
+  const local = createLocalWrites({ getState, setState, defs: () => defs, visitorWindow, newId, options })
+  const { localOnly } = local
   // キーバインドの表（利用者の変更が変わったときだけ作り直す）
   let keyCache: { settings: Settings; table: KeyTable } | null = null
   const keysFor = (settings: Settings): KeyTable => {
@@ -274,7 +222,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     getState,
     setState,
     catalog: () => catalog,
-    observe,
+    observe: local.observe,
     nextSeq,
     dropHeld: () => dropHeld(),
     localOnly,
@@ -388,7 +336,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     }
     if (done.settings) {
       next.settings = done.settings
-      next.lang = langOf(catalog, done.settings, fallback)
+      next.lang = langNow(done.settings)
     }
     if (done.annotations) next.annotations = withAnnotations(annotations, done.annotations)
     if (done.recordAnnotations)
@@ -829,71 +777,20 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     moveHistory,
     dropHistory,
   }
-  // 読み直した・行い直した値 data を入れる（行い直した値と、ホストが知らせた値 also は、無いか変わっていなければ今の値のまま）
-  const commitData = (
-    data: DataTables,
-    also: {
-      warnings?: MatomezuState["unreadable"]
-      partial?: MatomezuState["partial"]
-      catalogHidden?: MatomezuState["catalogHidden"]
-      unreadableFolder?: MatomezuState["unreadableFolder"]
-      participantCalls?: MatomezuState["participantCalls"] | undefined
-      participantReady?: MatomezuState["participantReady"] | undefined
-      participantLive?: MatomezuState["participantLive"] | undefined
-      recordedCalls?: MatomezuState["recordedCalls"] | undefined
-      tendedRecords?: MatomezuState["tendedRecords"] | undefined
-    },
-  ) => {
-    const now = getState()
-    const tables = { pages: data.pages, folders: data.folders }
-    const { books, trash } = booksAndTrashOf(tables)
-    const kept = <T>(next: T | undefined, current: T): T =>
-      next === undefined || sameData(next, current) ? current : next
-    const settings = kept(data.settings, now.settings)
-    const annotations = kept(data.annotations, now.annotations)
-    const recordAnnotations = kept(data.recordAnnotations, now.recordAnnotations)
-    const bookAnnotations = kept(data.bookAnnotations, now.bookAnnotations)
-    const records = kept(data.records, now.records)
-    const counters = kept(data.counters, now.counters)
-    const unreadable = kept(also.warnings, now.unreadable)
-    const partial = kept(also.partial, now.partial)
-    const catalogHidden = kept(also.catalogHidden, now.catalogHidden)
-    const unreadableFolder = kept(also.unreadableFolder, now.unreadableFolder)
-    const participantCalls = kept(also.participantCalls, now.participantCalls)
-    const participantReady = kept(also.participantReady, now.participantReady)
-    const participantLive = kept(also.participantLive, now.participantLive)
-    const recordedCalls = kept(also.recordedCalls, now.recordedCalls)
-    const tendedRecords = kept(also.tendedRecords, now.tendedRecords)
-    // 入れた値と、それで見えた変更の画面の履歴を、1 回で知らせる
-    together(() => {
-      commit({
-        ...(participantCalls === now.participantCalls ? {} : { participantCalls }),
-        ...(participantReady === now.participantReady ? {} : { participantReady }),
-        ...(participantLive === now.participantLive ? {} : { participantLive }),
-        ...(recordedCalls === now.recordedCalls ? {} : { recordedCalls }),
-        ...(tendedRecords === now.tendedRecords ? {} : { tendedRecords }),
-        ...(tables.pages === now.pages ? {} : { pages: tables.pages }),
-        ...(tables.folders === now.folders ? {} : { folders: tables.folders }),
-        ...(trash === now.trash ? {} : { trash }),
-        ...(books === now.books ? {} : { books }),
-        ...(tables.pages === now.pages && tables.folders === now.folders
-          ? {}
-          : { window: followLibraryIn(now.window, catalog, { books, ...tables }, records, now) }),
-        ...(settings === now.settings ? {} : { settings, lang: langOf(catalog, settings, fallback) }),
-        ...(annotations === now.annotations ? {} : { annotations }),
-        ...(recordAnnotations === now.recordAnnotations ? {} : { recordAnnotations }),
-        ...(bookAnnotations === now.bookAnnotations ? {} : { bookAnnotations }),
-        ...(records === now.records ? {} : { records }),
-        ...(counters === now.counters ? {} : { counters }),
-        ...(unreadable === now.unreadable ? {} : { unreadable }),
-        ...(partial === now.partial ? {} : { partial }),
-        ...(catalogHidden === now.catalogHidden ? {} : { catalogHidden }),
-        ...(unreadableFolder === now.unreadableFolder ? {} : { unreadableFolder }),
-      })
-      checkSeen()
-      return true
-    })
-  }
+  // 常駐から読み直した値を入れる所（receive.ts。機能台帳は組み直しで差し替わるので、getter で渡す）
+  const received = createReceive({
+    getState,
+    setState,
+    commit,
+    together,
+    catalog: () => catalog,
+    langNow,
+    booksAndTrashOf,
+    rows,
+    local,
+    closeStep,
+    unseen: { addForeign, checkSeen },
+  })
   const instance: MatomezuInstance<Ps> = {
     ...defs,
     actor,
@@ -901,79 +798,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     added,
     state,
     actions,
-    receive: (world, replay, change) => {
-      rows = {
-        pages: world.pages,
-        folders: world.folders,
-        ...(world.unreadableBooks ? { unreadableBooks: world.unreadableBooks } : {}),
-      }
-      const found = loadRows()
-      const now = getState()
-      // 知らせに無い物の今の値（窓の中だけの書き込みを始めていれば、それを除いた値）
-      const was = getState().windowOnly ? windowWrites.base : now
-      // 確かめた状態の表（中身の同じページ・フォルダは、今の値に寄せる。組んだブックも同じ値のままになる）
-      const tables = settledOn(found.library, now)
-      // よその変更を、まだ見ていない変更に足す（確かめた状態の表から比べる）
-      addForeign(change, tables)
-      const read: DataTables = {
-        pages: tables.pages,
-        folders: tables.folders,
-        settings: restoreSettings(world.settings),
-        annotations: restoreAllAnnotations(world.annotations),
-        recordAnnotations:
-          world.recordAnnotations === undefined
-            ? was.recordAnnotations
-            : withRecordAnnotations({}, restoreRecordAnnotationsChanges(world.recordAnnotations)),
-        bookAnnotations:
-          world.bookAnnotations === undefined ? was.bookAnnotations : restoreAllAnnotations(world.bookAnnotations),
-        records: world.records === undefined ? was.records : restoreRecords(world.records),
-        counters: world.counters === undefined ? was.counters : restoreCounters(world.counters),
-      }
-      // 読み直した状態の上で、送り途中の本物の書き込みを先に、ビジターの窓の物をその上に行い直す。投げるアクションバルクは、断られたものと同じに落とし、あとの行い直しを続ける。
-      // 送り途中の物は、ここでは知らせない（送る列には残り、常駐が断れば、その答えで列が知らせる。常駐が行えば、次の状態に戻ってくる）。ビジターの窓の物で断られた物は捨てる
-      const replayDeps = { catalog, controlCenter, lang: getState().lang, actor, newId }
-      const real = replayedOn(read, [...replay, ...localBulks], now, replayDeps)
-      if (real.refused.size > 0) localBulks = localBulks.filter(b => !real.refused.has(b))
-      // 窓の中だけの書き込みは、その上に行い直す（断られた物も捨てずに持ち、次に読み直したときにまた行う）
-      let data = real.data
-      if (getState().windowOnly) {
-        windowWrites.base = real.data
-        data = replayedOn(real.data, windowWrites.bulks, now, { ...replayDeps, inWindowOnly: true }).data
-      }
-      commitData(data, {
-        warnings: found.warnings,
-        partial: found.partial,
-        catalogHidden: found.catalogHidden,
-        unreadableFolder: found.unreadableFolder,
-        participantCalls: world.participantCalls,
-        participantReady: world.participantReady,
-        participantLive: world.participantLive,
-        recordedCalls: world.recordedCalls,
-        tendedRecords: world.tendedRecords,
-      })
-    },
-    startWindowOnly: () => {
-      if (getState().windowOnly) return
-      // 開いているアクションバルクは、始める前の物なので本物として送る
-      closeStep()
-      windowWrites = { bulks: [], base: dataOf(getState()) }
-      setState({ windowOnly: true, windowOnlyDone: [] })
-    },
-    dropWindowOnly: () => {
-      if (!getState().windowOnly) return
-      // 開いているアクションバルクは、始めてから行った物なので窓の中に溜めてから捨てる
-      closeStep()
-      const { base } = windowWrites
-      windowWrites = { bulks: [], base }
-      // 始めていない値と、捨てた値を、1 回で知らせる
-      together(() => {
-        setState({ windowOnly: false, windowOnlyDone: [] })
-        // settledOn は、表が変わらなければ今の状態を丸ごと返すので、表だけを取る
-        const { pages, folders } = settledOn(base, getState())
-        commitData({ ...base, pages, folders }, {})
-        return true
-      })
-    },
+    ...received,
     windowOnly: () => getState().windowOnly,
     checkSeen,
     heldEntries,
@@ -1105,32 +930,9 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       Object.assign(instance, next, { plugins: [...plugins, ...added, ...used], added: [...added, ...used] })
       resetUnseen()
       const { settings } = getState()
-      setState(initialState(booksAndTrashOf, catalog, loadRows(), settings, langOf(catalog, settings, fallback)), true)
+      setState(initialState(booksAndTrashOf, catalog, rows.load(), settings, langNow(settings)), true)
       instance.locate(at)
     },
   }
   return instance
-}
-
-// 作ったときに読む行: 残した行 saved と、books を分けた行（core/folders-books.ts の recordsOf）。
-// 書庫ホームの行が無ければ（ホストの無い窓とテスト。常駐の置き場所はいつも持つ）、どのフォルダ（ゴミ箱も）にも持たれていないブックを並べた書庫ホームの行を足す
-function startRows(options: Pick<StoreOptions, "saved" | "books">): LibraryRows {
-  const made = (options.books ?? []).map(recordsOf)
-  const pages = [...(options.saved?.pages ?? []), ...made.flatMap(r => r.pages)]
-  const folders = [...(options.saved?.folders ?? []), ...made.flatMap(r => r.folders)]
-  const told = options.saved?.unreadableBooks
-  const unreadableBooks = told ? { unreadableBooks: told } : {}
-  const roleOf = (f: unknown) => (f as { folderRole?: unknown } | null)?.folderRole
-  if (folders.some(f => roleOf(f) === "home")) return { pages, folders, ...unreadableBooks }
-  const held = new Set(
-    folders.flatMap(f => {
-      const lineup = (f as { lineup?: unknown } | null)?.lineup
-      return Array.isArray(lineup) ? lineup.map(r => (r as { id?: unknown } | null)?.id) : []
-    }),
-  )
-  const books = rawBooksOf(pages, folders).flatMap(b => {
-    const id = (b as { id?: unknown } | null)?.id
-    return typeof id === "string" && !held.has(id) ? [{ id }] : []
-  })
-  return { pages, folders: [...folders, homeOver(books)], ...unreadableBooks }
 }
