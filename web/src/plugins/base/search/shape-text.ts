@@ -4,7 +4,7 @@ import type { CoreCatalog } from "../../../core/core-catalog"
 import type { ShapeData } from "../../../core/def/item"
 import { NO_SHAPE_DEF, shapeDefOf } from "../place/placed"
 import { inReadingOrder } from "../place/reading-order"
-import { piecesText, shapePieces } from "../search/items"
+import { piecesText, shapePieces } from "./items"
 
 declare module "../../../core/catalog" {
   interface ShapeItemExtras<D extends ShapeData = ShapeData> {

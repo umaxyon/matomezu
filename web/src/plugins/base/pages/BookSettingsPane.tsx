@@ -8,16 +8,16 @@ import { useMessages } from "../../../ui/i18n"
 import { NO_BACKYARD_ENTRY, useBackyardEntry } from "../../../ui/record-hooks"
 import { NO_PERMISSION, useAllowed, useBook, usePerform } from "../../../ui/view-hooks"
 import { BOOK_UPDATE } from "../book-settings"
-import { useSettingControls } from "../book-settings/SettingControls"
 import { CommitTextField } from "../dialog-host/CommitTextField"
 import { Fields, Line, lineTextClass } from "../dialog-host/FormParts"
 import { useToastRefused } from "../dialog-host/refusal-hooks"
+import { SettingLinePlace } from "../dialog-host/SettingLine"
 import { kit } from "../kit"
 import { BOOK_LOCK, BOOK_UNLOCK, LOCK } from "../lock"
 import { LockToggle } from "../lock/LockToggle"
-import { SettingLinePlace } from "../settings/SettingLine"
 import { OneLineText } from "../text/OneLineText"
 import { titleTaken } from "../utils/refusal"
+import { useSettingControls } from "./SettingControls"
 
 export function BookSettingsPane() {
   const t = useMessages(kit)

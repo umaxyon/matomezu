@@ -62,7 +62,6 @@ export {
   textColorRef,
   wrapRich,
 } from "./rich"
-export { shapesText } from "./shape-text"
 export type { Font, Weight } from "./text"
 export { clampLines, textWidth, wrap } from "./text"
 export {

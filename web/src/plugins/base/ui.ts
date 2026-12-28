@@ -29,7 +29,7 @@ import { DATABASE_CATEGORY } from "./backup/ui"
 export { useTakeBackup } from "./backup/ui"
 export { DeveloperLogView } from "./developer-log/ui"
 
-import { BOOK_LOOK_ICONS, BOOK_LOOK_SETTING_VIEWS } from "./book-look/ui"
+import { BOOK_LOOK_SETTING_VIEWS } from "./book-look/ui"
 import { BOOK_NAME } from "./book-name/ui"
 import { BOOK_NEW_DIALOG_VIEWS } from "./book-new/ui"
 import { BOOKMARK_HOST, type BookmarksProps } from "./bookmarks/ui"
@@ -211,7 +211,7 @@ export {
 export {
   ActionButton,
   AlignDialogFrame,
-  AreaModal,
+  ChoiceSetting,
   Choices,
   ChoiceText,
   ColorPicker,
@@ -245,11 +245,15 @@ export {
   rowClass,
   Section,
   SelectButton,
+  SettingLine,
+  type SettingLineMode,
+  SettingLinePlace,
   type Swatch,
   Switch,
   SwitchPanel,
   useOnUnmount,
   useRefusalText,
+  useRefusedLabel,
   useToastRefused,
 } from "./dialog-host/ui"
 export { ImageTextArea, ImageThumbs } from "./image-attach/ui"
@@ -334,13 +338,13 @@ export {
 export { blockMinimapMarks, KEEP_DRAWN, useDrawnMinimap } from "./minimap/ui"
 export { OutlineShape } from "./outline/ui"
 export {
-  NO_LINEUP,
   PagePaneHost,
   type PagePaneHostProps,
   type PaperValue,
   pageTypeIconOf,
   useNewPage,
   usePaperControls,
+  useSettingControls,
 } from "./pages/ui"
 export {
   AdminCrown,
@@ -372,7 +376,6 @@ export {
   type PrintMeasured,
   type PrintMeasureProps,
   type PrintSheetProps,
-  usePrintHold,
 } from "./print-preview/ui"
 export {
   defineRecordOpener,
@@ -394,7 +397,6 @@ export {
 } from "./scrap/ui"
 export { type ScrollSurfaceRefs, useScrollSurface } from "./scroll-surface/ui"
 export { ServiceIconPicker, ServiceIconView } from "./service-icon/ui"
-export { ChoiceSetting, SettingLine, type SettingLineMode, SettingLinePlace, useRefusedLabel } from "./settings/ui"
 export { SnippetsView } from "./snippets/ui"
 export { useContentHidden } from "./stage/ui"
 export {
@@ -451,8 +453,6 @@ export {
 
 import type { PrintSheetProps } from "./print-preview/ui"
 
-// ページの設定の項目とステージエントリが持つ設定の項目のコンポーネントの並び（基本設定のダイアログが使う）
-export { useSettingControls } from "./book-settings/ui"
 export {
   type BrowserCode,
   type BrowserInUse,
@@ -560,6 +560,7 @@ export { NO_LATEST, NO_UPDATE_RUN, NO_UPDATE_STATUS, NOT_CHECKED, useBundledNewe
 export * from "./utils/ui"
 export { YouOrVisitor } from "./visitor/ui"
 export {
+  AreaModal,
   BOOK_SCREEN,
   type BookOpenChoiceOptions,
   type BookShower,
@@ -712,7 +713,6 @@ export const BASE_UI = definePluginUi(BASE, {
   commandIcons: {
     ...STAGE_ICONS,
     ...ZOOM_ICONS,
-    ...BOOK_LOOK_ICONS,
     ...PAGE_SETTINGS_ICONS,
     ...PRINT_PREVIEW_ICONS,
     ...HISTORY_ICONS,

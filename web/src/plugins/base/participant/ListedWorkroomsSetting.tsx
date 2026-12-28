@@ -4,8 +4,8 @@ import type { LISTED_WORKROOMS } from "../../../core/settings"
 import { useMessages } from "../../../ui/i18n"
 import type { UserSettingControlProps } from "../../../ui/plugin"
 import { Choices, ChoiceText } from "../dialog-host/FormParts"
+import { SettingLine } from "../dialog-host/SettingLine"
 import { kit } from "../kit"
-import { SettingLine } from "../settings/SettingLine"
 
 export function ListedWorkroomsSetting({
   label,

@@ -9,9 +9,9 @@ import { openablePage } from "../../../core/library"
 import { PageScope } from "../../../ui/scope"
 import { useCatalog, useMatomezuState, useUiCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
-import { PrintHolds } from "../print-preview/print-hold"
 import { drawsPage, ScrapSheet } from "../scrap/ScrapView"
 import { scrapSpaceOf } from "../scrap/scrap"
+import { PrintHolds } from "../utils/print-hold"
 import { useDrawRequest } from "./hooks"
 
 export const DRAW_PAGE_ID = kit.name("draw-page")

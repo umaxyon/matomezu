@@ -30,7 +30,6 @@ export const USER_SETTING_VIEWS = {
 }
 
 export { AvatarView } from "./AvatarView"
-export { ChoiceSetting, useRefusedLabel } from "./ChoiceSetting"
 export {
   ARRANGEMENT_CATEGORY,
   defineSettingsCategory,
@@ -42,5 +41,4 @@ export {
 export { useAvatar, useChangeUserSettings, useUserName, useUserNameGuard } from "./hooks"
 export { SETTINGS_ICONS } from "./icons"
 export { useOpenSettings } from "./open-settings"
-export { SettingLine, type SettingLineMode, SettingLinePlace } from "./SettingLine"
 export { NumberSettingControl, TextSettingControl } from "./UserSettings"

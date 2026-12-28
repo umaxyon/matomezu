@@ -8,6 +8,7 @@ import { slideIsBackground } from "../../../core/def/page-type"
 import type { Point, Rect } from "../../../core/geom"
 import { byConnector, type ItemPage, shapesOf, slideOf } from "../../../core/placed"
 import { type SettingReader, settingsAt } from "../book-settings"
+import type { Outline } from "../outline"
 import { type GrowSides, growOf, type NO_GROW } from "../place/grow"
 import { NO_SHAPE_DEF, NO_SIZE, portAreasOf, rectsOf, shapeDefOf } from "../place/placed"
 import { slideScaleOf } from "../place/slide-scale"
@@ -89,4 +90,11 @@ export function itemMinimapMarks(catalog: CoreCatalog, page: ItemPage, { setting
     marks.push(...(def !== NO_SHAPE_DEF && def.minimap ? def.minimap(s as ShapeData, r) : [rectMark(r)]))
   }
   return marks
+}
+
+// 輪郭 o を、紙の上の四角 r の所に置いたミニマップの絵
+export function outlineMinimapMark(o: Outline, r: Rect): MinimapMark {
+  if (o.kind === "polygon") return { kind: "polygon", points: o.points.map(p => ({ x: p.x + r.x, y: p.y + r.y })) }
+  if (o.kind === "ellipse") return { kind: "ellipse", x: r.x, y: r.y, w: o.w, h: o.h }
+  return { kind: "rect", x: r.x, y: r.y, w: o.w, h: o.h, rx: o.rx }
 }

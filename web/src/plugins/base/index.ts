@@ -34,7 +34,7 @@ import {
   type BirdKindTable,
   type BirdPaletteTable,
 } from "./birds"
-import { BOOK_SETTINGS, PAGE_PAPER_COLOR, PAGE_THEME, PAGES_UPDATE, THEME_TYPES_CHECK } from "./book-look"
+import { PAGE_PAPER_COLOR, PAGE_THEME, THEME_TYPES_CHECK } from "./book-look"
 import { BOOK_CREATE, BOOK_NEW, NEW_BOOK_DIALOG } from "./book-new"
 import { BOOK_UPDATE, PRINT_SETTING_CHECK, TYPE_SETTING_LINES_CHECK } from "./book-settings"
 import {
@@ -320,6 +320,7 @@ import {
   BINDER_SETTINGS_DIALOG,
   BINDER_SETTINGS_OPENED,
   BINDER_UPDATE,
+  BOOK_SETTINGS,
   NEW_PAGE_DIALOG,
   PAGE_ADD,
   PAGE_ADD_AFTER,
@@ -338,6 +339,7 @@ import {
   PAGE_SETTINGS_OF,
   PAGE_STAYS,
   PAGE_UPDATE,
+  PAGES_UPDATE,
   REFERENCE_ADD,
   REFERENCE_DELETE,
   REFERENCE_MOVE,
@@ -739,14 +741,13 @@ export {
   wordLinksOf,
 } from "./markdown"
 // 拡張ポイントに書き足した物の型（定義を書くプラグインが使う。追加プラグインには matomezu から出す）
-export { itemMinimapMarks, type MinimapMark, NOT_DRAWN } from "./minimap"
+export { itemMinimapMarks, type MinimapMark, NOT_DRAWN, outlineMinimapMark } from "./minimap"
 export {
   OUTLINE_FORMS,
   OUTLINE_RULES,
   type Outline,
   type OutlineForm,
   type OutlineRule,
-  outlineMinimapMark,
   outlineTextInset,
 } from "./outline"
 export type { PageProblem } from "./pages"
@@ -994,6 +995,7 @@ export {
   ownerOfPiece,
   type PropsChange,
   pageTextOf,
+  shapesText,
 } from "./search"
 export { NO_SERVICE_ICON, SERVICE_ICON, type ServiceIcon, type ServiceIconGroup, serviceIconOf } from "./service-icon"
 export { NO_AVATAR } from "./settings"
@@ -1071,7 +1073,6 @@ export {
   type Run,
   richText,
   richWidth,
-  shapesText,
   singleBlockWidth,
   stringifyRich,
   TEXT_LOOK,

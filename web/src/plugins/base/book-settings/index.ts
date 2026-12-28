@@ -1,5 +1,5 @@
 // ページの設定の項目と、ステージエントリ（ブック・ブックの外のバインダ・ブックの外のページ 1 枚）が持つ設定の項目。
-// 項目のコンポーネントの並び（useSettingControls。SettingControls.tsx）と、ブックの名前と設定の項目を変えるアクション book-update も、このフォルダに置く
+// ブックの名前と設定の項目を変えるアクション book-update も、このフォルダに置く（項目のコンポーネントの並びは pages/SettingControls.tsx）
 // ページの項目: ページのタイプが設定の定義（core/def/setting.ts。holder が "page"）を id で選び、機能台帳がページの形に settings のフィールド（項目の id → 値）を足す。
 // ステージエントリが持つ項目: holder が "outermost" の設定の定義で、タイプに依らず、どのステージエントリも持てる。ブックかバインダの中へ入った物は持たない。
 // 変える base のアクション（page-update・pages-update・book-update・print-preview-update）は、名前などの共通の項目に加えて、項目を settings（項目の id → 値）として受け付ける。書いた項目だけを変え、null は項目を消す（既定に戻す）。

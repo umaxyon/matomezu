@@ -13,7 +13,7 @@ export const DIALOG_HOST = defineWidget({
 })
 
 export { AlignDialogFrame } from "./AlignDialogFrame"
-export { AreaModal } from "./AreaModal"
+export { ChoiceSetting, useRefusedLabel } from "./ChoiceSetting"
 export { ColorPicker, NO_COLOR, type Swatch } from "./ColorPicker"
 export { CommitTextField } from "./CommitTextField"
 export { Confirm, ModalForm, Notice } from "./Confirm"
@@ -49,4 +49,5 @@ export {
 export { NOT_A_NUMBER, NumberInput } from "./NumberInput"
 export { RunDialog } from "./RunDialog"
 export { useRefusalText, useToastRefused } from "./refusal-hooks"
+export { SettingLine, type SettingLineMode, SettingLinePlace } from "./SettingLine"
 export { useOnUnmount } from "./useOnUnmount"

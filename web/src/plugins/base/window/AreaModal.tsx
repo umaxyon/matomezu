@@ -3,10 +3,10 @@
 // 出している間、中身を薄く暗くして押せなくする（inert）。covers が content-area なら、コントロールセンターのコンテンツエリアの全部（フッタフレームも）を覆う（コンテンツエリアの外では、包んだ所だけ）。
 // 出たときに焦点は移さない（利用者の操作でなく、物の様子で出るため。ほかで打っているキーが当たらないように）。焦点が枠の中にある間、Escape は onClose（無ければ何もしない）で、どのキーも後ろのキーバインドには渡さない
 import type { ReactNode } from "react"
+import { keysStopped, ModalCard, modalFrameClass } from "../dialog-host/Confirm"
 import { FLOATING_WINDOW } from "../utils/floating"
-import { useControlCenterCover } from "../window/maximize"
-import { keysStopped, ModalCard } from "./Confirm"
-import styles from "./Dialog.module.css"
+import styles from "./AreaModal.module.css"
+import { useControlCenterCover } from "./maximize"
 
 // 出している間の枠の中身
 type Shown = {
@@ -37,7 +37,7 @@ export function AreaModal(
             {...FLOATING_WINDOW}
             role="alertdialog"
             aria-label={props.message}
-            className={styles.dialog}
+            className={modalFrameClass}
             onKeyDown={keysStopped(props.onClose)}
           >
             <ModalCard message={props.message} detail={props.detail} content={props.content}>

@@ -1,7 +1,7 @@
 // 印刷を待たせる口: 印刷区画の包み（PrintHolds）の中で usePrintHold(false) を描いている間だけ、待っている物の表に入り、done になるか消えると外れる。包みの外では何もしない
 import { afterEach, expect, test } from "bun:test"
 import { cleanup, render } from "@testing-library/react"
-import { PrintHolds, usePrintHold } from "../../../web/src/plugins/base/print-preview/print-hold"
+import { PrintHolds, usePrintHold } from "../../../web/src/plugins/base/utils/print-hold"
 
 afterEach(cleanup)
 

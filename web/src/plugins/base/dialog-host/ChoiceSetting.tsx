@@ -3,9 +3,9 @@
 import type { ReactNode } from "react"
 import { useMessages } from "../../../ui/i18n"
 import { NO_REFUSAL, type SettingControlProps } from "../../../ui/plugin"
-import { Choices, NO_CHOICE, Note } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { settingOr } from "../utils/setting-or"
+import { Choices, NO_CHOICE, Note } from "./FormParts"
 import { SettingLine } from "./SettingLine"
 
 export function ChoiceSetting<V extends string>({

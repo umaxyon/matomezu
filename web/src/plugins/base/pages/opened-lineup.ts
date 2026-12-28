@@ -1,22 +1,11 @@
-// ステージで開いている物の並び（ブックが対象のアクションの宛先になる物）と、それがブックかブックの外のバインダかで変わる事: 削除を出すか・バインダの設定の確定で行うアクション
+// ステージで開いている物の並び（utils/opened-lineup.ts）がブックかブックの外のバインダかで変わる事: 削除を出すか・バインダの設定の確定で行うアクション
 import type { Orientation } from "../../../core/def/paper"
 import type { BinderEntry, Book, StageLineup } from "../../../core/schema/book"
 import { type CommandContext, NO_BOOK, NO_OUTSIDE_BINDER } from "../../../store/commands/def"
 import { ENTRY_RENAME } from "../library/entry-move"
+import { type NO_LINEUP, openedLineup } from "../utils/opened-lineup"
 import { BINDER_UPDATE } from "./binders"
 import { leavesOutsideBinder } from "./page-remove"
-
-// 開いている物の並びが無いときの値（ブックもブックの外のバインダも開いていない）
-export const NO_LINEUP = "none"
-
-// 開いているブック book か、開いているブックの外のバインダ binder（その id と、そのバインダ 1 つだけの並び）
-export function openedLineup(
-  book: Book | typeof NO_BOOK,
-  binder: BinderEntry | typeof NO_OUTSIDE_BINDER,
-): StageLineup | typeof NO_LINEUP {
-  if (book !== NO_BOOK) return book
-  return binder === NO_OUTSIDE_BINDER ? NO_LINEUP : { id: binder.id, lineup: [binder] }
-}
 
 // コマンドの文脈 ctx のステージで開いている物の並び
 export const lineupIn = (ctx: CommandContext): StageLineup | typeof NO_LINEUP =>

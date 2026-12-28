@@ -72,5 +72,4 @@ export const SHEET_CONTENT = defineWidget({ id: kit.name("sheet-content"), slots
 
 export { drawnScaleOf } from "./drawn-scale"
 export { NOT_MEASURED, type PrintMeasured } from "./measures-state"
-export { usePrintHold } from "./print-hold"
 export type { PrintMeasureProps, PrintSheetProps } from "./sheet-props"

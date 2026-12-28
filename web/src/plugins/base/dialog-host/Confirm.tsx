@@ -318,6 +318,9 @@ function ModalFrame({
   )
 }
 
+// モーダルの枠のクラス（top layer に出さない AreaModal が、同じ見た目の枠に使う）
+export const modalFrameClass = styles.dialog
+
 // モーダルの中身（ModalFrame と AreaModal）: 文 message・行 detail・中身 content と、ボタンの並び children
 export function ModalCard({
   message,

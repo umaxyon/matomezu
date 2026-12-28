@@ -26,8 +26,8 @@ import { GONE, type TextSpan } from "../../../core/text-span"
 import type { OpenedPlace } from "../../../store/dialogs"
 import { useActions, usePage } from "../../../ui/view-hooks"
 import { aboutKey, type ScreenAbout } from "../screen-record"
+import { useFrameShown } from "../utils/frame-shown"
 import { closestOut } from "../utils/iframes"
-import { useFrameShown } from "../window/maximize"
 import {
   measureIn,
   onKey,

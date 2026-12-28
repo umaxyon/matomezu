@@ -7,10 +7,10 @@ import { type ReactNode, useState } from "react"
 import { useT } from "../../../ui/i18n"
 import { useLayout, useUiCatalog } from "../../../ui/store-context"
 import { linesClass } from "../dialog-host/FormParts"
+import { SettingLinePlace } from "../dialog-host/SettingLine"
 import { ScreenRegion } from "../stand/ScreenRegion"
 import { SideTabs } from "../utils/SideTabs"
 import { CategoryFocusProvider } from "./category-focus"
-import { SettingLinePlace } from "./SettingLine"
 import { SETTINGS_CATEGORIES } from "./settings-screen"
 
 // initial は、初めに選んでおく設定カテゴリのウィジェットの id（無ければ先頭）、focus は、それへの初めの絞り込みの値

@@ -9,10 +9,9 @@ import { usePluginState, useUpdatePluginState } from "../../../ui/plugin-state-h
 import { NO_SCREEN } from "../../../ui/screen-context"
 import { useScreenHere } from "../../../ui/screen-hooks"
 import { kit } from "../kit"
+import { FrameShown, useFrameShown } from "../utils/frame-shown"
 import { COVERERS, MAXIMIZERS } from "./maximize-state"
 
-// 中身が見えているか（包まなければ見えている）
-const Shown = createContext(true)
 // コントロールセンターの枠が包んだ中身か（包まなければ違う）
 const InControlCenter = createContext(false)
 
@@ -20,7 +19,7 @@ const InControlCenter = createContext(false)
 export function ControlCenterMaximizeScope({ shown, children }: { shown: boolean; children: ReactNode }) {
   return (
     <InControlCenter.Provider value={true}>
-      <Shown.Provider value={shown}>{children}</Shown.Provider>
+      <FrameShown.Provider value={shown}>{children}</FrameShown.Provider>
     </InControlCenter.Provider>
   )
 }
@@ -28,8 +27,8 @@ export function ControlCenterMaximizeScope({ shown, children }: { shown: boolean
 // 描いたまま隠す所（重ねて下に隠すペイン・畳んだ所など）を包み、見えているか（shown）を知らせる。外の枠が隠していれば、shown が true でも隠れている。
 // 隠れた中身は、アンカーも画面区画も名乗らない（操作と読み上げは、使う側が inert で止める）
 export function HiddenPaneScope({ shown, children }: { shown: boolean; children: ReactNode }) {
-  const outer = useContext(Shown)
-  return <Shown.Provider value={outer && shown}>{children}</Shown.Provider>
+  const outer = useFrameShown()
+  return <FrameShown.Provider value={outer && shown}>{children}</FrameShown.Provider>
 }
 
 // 画面いっぱいを使っている間 active を true にする（枠が退く）。
@@ -46,7 +45,7 @@ export function useControlCenterCover(active: boolean): void {
 
 // 名乗りの並び state に、枠の中で見えていて active の間だけ自分の id を入れておく
 function useClaim(state: typeof MAXIMIZERS | typeof COVERERS, active: boolean): void {
-  const shown = useContext(Shown)
+  const shown = useFrameShown()
   const inside = useContext(InControlCenter)
   const on = active && shown && inside
   const id = useId()
@@ -63,13 +62,9 @@ function useClaim(state: typeof MAXIMIZERS | typeof COVERERS, active: boolean): 
 // 外のプラグインが、自分の画面が隠れている時だけ知らせを出すのに使う）
 export function useContentAreaShown(): boolean {
   const here = useScreenHere()
-  const shown = useContext(Shown)
+  const shown = useFrameShown()
   return shown && here !== NO_SCREEN && here.shown
 }
-
-// 枠や HiddenPaneScope が描いたまま隠している中身の中でないか（包まれていなければ true）。隠した中身の物にスタンド（伝言の吹き出しなど）を立てないのに使う
-// （隠した中身も大きさを持ったまま後ろに描かれているので、測ると見えている中身の上に立ってしまう）
-export const useFrameShown = (): boolean => useContext(Shown)
 
 // 画面いっぱいを使っている物があるか（枠が退くか）
 export const useControlCenterMaximized = (): boolean => usePluginState(kit, MAXIMIZERS).length > 0

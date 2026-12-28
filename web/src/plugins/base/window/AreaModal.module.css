@@ -1,0 +1,29 @@
+/* 包んだ所の中にだけ重ねるモーダル（AreaModal）: 包んだ所を覆い、真ん中に確かめるモーダルと同じ枠を出す。出している間、中身は押せない */
+.areaModal {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.areaContent {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.areaBackdrop {
+  position: absolute;
+  z-index: 10;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.2);
+  /* 包んだ所の幅に収める（中の枠の本体は dialog-host/Dialog.module.css の .confirmBody） */
+  --modal-max-width: 100%;
+}
+.areaBackdrop > * {
+  max-width: 100%;
+}

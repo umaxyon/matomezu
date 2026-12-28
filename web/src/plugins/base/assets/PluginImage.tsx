@@ -1,6 +1,6 @@
 // プラグインが配る静止画 1 枚: 配布元 plugin の files/ の file を、中身を確かめて読んで描く。読み終えるまで印刷を待たせ、読めなければ missing を描く
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react"
-import { usePrintHold } from "../print-preview/print-hold"
+import { usePrintHold } from "../utils/print-hold"
 import { useReadPluginImage } from "./hooks"
 
 interface PluginImageProps {

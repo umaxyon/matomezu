@@ -1,4 +1,4 @@
-// ページ・バインダ・参照エントリのコマンドとダイアログ: ページを作る・開くコマンドと、ページ作成ダイアログ（作るものはダイアログで決める）。基本設定のダイアログと、それをページのタブで開くコマンド。
+// ページ・バインダ・参照エントリのコマンドとダイアログ: ページを作る・開くコマンドと、ページ作成ダイアログ（作るものはダイアログで決める）。基本設定のダイアログと、それをページかブックのタブで開くコマンド。
 // バインダと参照エントリを開く・変える・消すコマンドと、バインダの設定・削除のダイアログ。
 // ページ作成ダイアログは、ページのタイプが自分のものにできる（dialogs.add。行うアクションは同じ page-add）
 
@@ -10,11 +10,13 @@ import { ANY_PAGE_TYPE } from "../../../core/def/action"
 import { binderOf, editingBackground, NOTHING_OPENED } from "../../../core/stage"
 import { type CommandActions, type CommandContext, NO_BOOK, NO_OUTSIDE_BINDER } from "../../../store/commands/def"
 import type { DialogTaking, NewPageDialogArgs } from "../../../store/dialogs"
+import { BOOK_UPDATE } from "../book-settings"
 import { kit } from "../kit"
 import { PAGE_CREATE } from "../library/page-create"
-import { PAGE_LOCK, PAGE_UNLOCK } from "../lock"
+import { BOOK_LOCK, BOOK_UNLOCK, PAGE_LOCK, PAGE_UNLOCK } from "../lock"
 import { entriesIn } from "../utils/entries-in"
 import { siblingsOf } from "../utils/lineup"
+import { NO_LINEUP } from "../utils/opened-lineup"
 import { hasOpenedPage } from "../utils/opened-page"
 import { whenPerformed } from "../utils/performed"
 import { refusalMessage } from "../utils/refusal"
@@ -22,11 +24,12 @@ import { newPageShownOf } from "../utils/shown"
 import { isAiWritten } from "./ai-written"
 import { BINDER_DUPLICATE, BINDER_REMOVE, BINDER_UPDATE } from "./binders"
 import { UNSEEN_REFERENCE } from "./book-duplicate"
-import { lineupIn, NO_LINEUP, showsPageDelete } from "./opened-lineup"
+import { lineupIn, showsPageDelete } from "./opened-lineup"
 import { PAGE_ADD } from "./page-add"
 import { duplicatesPages, PAGE_DUPLICATE, UNRENEWABLE_SHAPE } from "./page-duplicate"
 import { PAGE_REMOVE } from "./page-remove"
 import { PAGE_UPDATE } from "./page-update"
+import { PAGES_UPDATE } from "./pages-update"
 import { REFERENCE_REMOVE } from "./references"
 import { pageStays } from "./stays"
 
@@ -220,6 +223,20 @@ export const PAGE_SETTINGS = kit.defineCommand({
     if (hasOpenedPage(ctx)) a.openDialog(PAGE_BOOK_SETTINGS_DIALOG.id, { tab: "page", page: ctx.page.id })
   },
   when: hasOpenedPage,
+})
+
+// ブックの設定を、基本設定のダイアログのブックのタブで開く（ページを開いていれば、ページのタブも出す）
+export const BOOK_SETTINGS = kit.defineCommand({
+  id: "book-settings",
+  performs: [BOOK_UPDATE.id, PAGES_UPDATE.id, BOOK_LOCK.id, BOOK_UNLOCK.id],
+  permissionScope: "book",
+  title: "Book settings…",
+  run: (ctx, a) =>
+    a.openDialog(
+      PAGE_BOOK_SETTINGS_DIALOG.id,
+      hasOpenedPage(ctx) ? { tab: "book", page: ctx.page.id } : { tab: "book" },
+    ),
+  when: () => true,
 })
 
 // 紙の右クリックのメニューの「基本設定…」: 開いているページ（ブックの外のページでも）を、基本設定のダイアログのページのタブで開く（ブックに入っていれば、ブックのタブも出す）。

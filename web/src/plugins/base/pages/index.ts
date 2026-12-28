@@ -20,6 +20,7 @@ export {
   BINDER_SETTINGS,
   BINDER_SETTINGS_DIALOG,
   BINDER_SETTINGS_OPENED,
+  BOOK_SETTINGS,
   NEW_PAGE_DIALOG,
   PAGE_ADD_AFTER,
   PAGE_BOOK_SETTINGS,
@@ -47,6 +48,7 @@ export type { PageProblem } from "./page-problems"
 export { PAGE_REMOVE } from "./page-remove"
 export { pageTypeShapes } from "./page-shapes"
 export { PAGE_UPDATE } from "./page-update"
+export { PAGES_UPDATE } from "./pages-update"
 export { REFERENCE_ADD, REFERENCE_MOVE, REFERENCE_REMOVE } from "./references"
 export { PAGE_STAYS } from "./stays"
 export { occursOnce, wholeTextFields } from "./text-fields"

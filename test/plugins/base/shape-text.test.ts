@@ -1,4 +1,4 @@
-// 形の文字: 定義の textOf（無ければキャプション）を、紙の上の位置の順に空行で区切って並べる（base/text/shape-text.ts）
+// 形の文字: 定義の textOf（無ければキャプション）を、紙の上の位置の順に空行で区切って並べる（base/search/shape-text.ts）
 
 import { expect, test } from "bun:test"
 import type { ShapeData } from "../../../web/src/core/def/item"
