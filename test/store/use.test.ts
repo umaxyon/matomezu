@@ -98,6 +98,28 @@ test("use で足したプラグインのスクリーンも開ける（スクリ�
   expect(bareScreen(make())).not.toBe("")
 })
 
+test("use で足したプラグインのキーも効く（設定を変えないままキーの表を読んだあとでも、組み直した台帳で作り直す）", () => {
+  const kit = pluginKit("keyed", defineMessages({ Keyed: { en: "Keyed" } }))
+  let ran = 0
+  const press = kit.defineCommand({
+    id: "press",
+    title: "Keyed",
+    run: () => {
+      ran++
+    },
+    when: () => true,
+  })
+  const plugin = kit.plugin({
+    commands: [press],
+    keys: [kit.defineKey({ id: "press-key", key: "Shift+F9", command: press.id as never, scope: "stage" })],
+  })
+  const instance = make()
+  expect(instance.actions.pressKey("Shift+F9")).toBe(false)
+  instance.use([plugin])
+  expect(instance.actions.pressKey("Shift+F9")).toBe(true)
+  expect(ran).toBe(1)
+})
+
 test("use で足した形が描くのに使うほかのブックのページも、窓が中身を持つ物に入る（中身を持つ物を決めるのが、組み直した台帳を読む）", () => {
   const kit = pluginKit("drawn", defineMessages({ Drawn: { en: "Drawn" } }))
   const window = kit.defineShape({
