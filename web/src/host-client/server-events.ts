@@ -76,7 +76,7 @@ export function listenServerEvents(
         : undefined,
     )
   })
-  on("update-status", data => hostState.setUpdateStatus(UpdateStatusSchema.parse(JSON.parse(data))))
+  on("update-status", data => hostState.applyUpdateStatus(UpdateStatusSchema.parse(JSON.parse(data))))
   on("host-status", data => hostState.applyHostStatus(HostStatusSchema.parse(JSON.parse(data))))
   on("pending-messages", data => hostState.setPendingMessages(PENDING_MESSAGES.parse(JSON.parse(data))))
   on("permission-asks", data => hostState.setPermissionAsks(PERMISSION_ASKS.parse(JSON.parse(data))))

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { existsSync, readFileSync } from "node:fs"
-import { dirname, join } from "node:path"
+import { join, posix } from "node:path"
 import {
   binEntry,
   labPluginSdkVersion,
@@ -90,7 +90,7 @@ test("opencode のプラグインは、本体と同じ版の別のパッケー�
   // 入れたファイルが読む、同じフォルダのファイルも入っている
   for (const f of OPENCODE_FILES) {
     for (const m of readFileSync(join(dir, f), "utf8").matchAll(/from "\.\/([^"]+)"/g))
-      expect(OPENCODE_FILES).toContain(join(dirname(f), `${m[1]}.ts`))
+      expect(OPENCODE_FILES).toContain(posix.join(posix.dirname(f), `${m[1]}.ts`))
   }
 })
 
