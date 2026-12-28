@@ -46,7 +46,7 @@ import { NoteStandBox } from "./NoteStandBox"
 import { useNewNoteRecipient } from "./new-note-recipient"
 import { imageRemoved, imagesAdded } from "./note"
 import { isRecordOn, noteToOf, unfinishedOnOf } from "./note-on"
-import { type NewNoteState, NO_RECIPIENT, NOTE_STAND } from "./note-stand"
+import { isNewNote, type NewNoteState, NO_RECIPIENT, NOTE_STAND } from "./note-stand"
 import { AdminNoteButtons, NoteTabs, QuickPerformButtons, useQuickActions } from "./QuickTabs"
 import { RECIPIENT_FACE } from "./Recipient"
 import { RecipientBird } from "./RecipientBird"
@@ -66,6 +66,7 @@ export function NewNote({
   const t = useMessages(kit)
   const canSend = useCanSend()
   const set = useSetPluginState(kit, NOTE_STAND)
+  const update = useUpdatePluginState(kit, NOTE_STAND)
   const reset = useResetPluginState(kit, NOTE_STAND)
   const send = useCommand(NOTE_SEND.id)
   const told = useLandmarkRef<HTMLDivElement>(BIRD_TOLD_LANDMARK.id)
@@ -88,7 +89,8 @@ export function NewNote({
   )
   // 文は書きかけ置き場にも預ける（読み直したあと、同じ所で新しい伝言を書き始めると戻る）
   const text = stand.text
-  const setText = (text: string) => set({ ...stand, text })
+  // 今の状態に文だけを足す（書きかけを戻すとき、同じ描画のあとに useNewNoteRecipient が書いた送り先を、描いたときの物へ戻さない）
+  const setText = (text: string) => update(now => (now !== NO_STATE && isNewNote(now) ? { ...now, text } : now))
   useHoldUnfinished(kit, { on: unfinishedOnOf(stand.on), form: "new-note" }, "", text, setText)
   const images = stand.images ?? []
   // 画像は置き終えるまで待つので、置く間に書いた文を消さないよう、置き終えたときの状態に足す
@@ -105,7 +107,6 @@ export function NewNote({
   // ボタンの文言を先頭に置き、本文と画像も通常の伝言と同じように送る
   const catalog = useCoreCatalog()
   const { performConfirmed, showToast } = useActions()
-  const update = useUpdatePluginState(kit, NOTE_STAND)
   const [sending, setSending] = useState(false)
   const sendQuick = async (note: NonNullable<ReturnType<typeof quickNoteOf>>) => {
     setSending(true)
