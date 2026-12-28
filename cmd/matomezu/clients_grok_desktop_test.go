@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/alecthomas/kong"
+	"github.com/umaxyon/matomezu/clients/agenthook"
 	grokdesktop "github.com/umaxyon/matomezu/clients/grok/desktop"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
@@ -24,10 +25,10 @@ import (
 func testDesktopHooks(t *testing.T, answers map[string]string) desktopHooks {
 	return desktopHooks{grokHooks: grokHooks{
 		held: t.TempDir(),
-		hookPorts: hookPorts{
-			git:   liveGit(),
-			notes: func(string) string { return "" },
-			api: func(path string) hookAPI {
+		Ports: agenthook.Ports{
+			Git:   liveGit(),
+			Notes: func(string) string { return "" },
+			API: func(path string) agenthook.API {
 				return func([]byte) ([]byte, error) {
 					if a, ok := answers[path]; ok {
 						return []byte(a), nil
@@ -72,8 +73,8 @@ func TestDesktopSubagentCallsCountAsTheParent(t *testing.T) {
 // 会話のコンパクトのあと、参加を伝える文を、次のツールのあとに 1 度だけ渡し直す
 func TestDesktopCompactHandsTheJoinedTextAgain(t *testing.T) {
 	h := testDesktopHooks(t, map[string]string{"api/ai/compacted": `{"text":"you joined matomezu"}`})
-	api, told := h.api, ""
-	h.api = func(path string) hookAPI {
+	api, told := h.API, ""
+	h.API = func(path string) agenthook.API {
 		return func(b []byte) ([]byte, error) {
 			if path == "api/ai/compacted" {
 				told = string(b)
@@ -192,8 +193,8 @@ func TestDesktopStopTellsReady(t *testing.T) {
 		{"aborted", "", grokdesktop.Input{Status: "aborted"}, 0},
 	} {
 		h := testDesktopHooks(t, nil)
-		api, ready := h.api, 0
-		h.api = func(path string) hookAPI {
+		api, ready := h.API, 0
+		h.API = func(path string) agenthook.API {
 			if path == aiwire.RefreshReadyPath {
 				return func([]byte) ([]byte, error) { ready++; return nil, nil }
 			}
@@ -425,7 +426,7 @@ func TestDesktopMovedConversationAsksToBeCarried(t *testing.T) {
 	answer := `{"joined":"none"}`
 	var asked []string
 	h := testDesktopHooks(t, nil)
-	h.api = func(path string) hookAPI {
+	h.API = func(path string) agenthook.API {
 		return func(body []byte) ([]byte, error) {
 			var ask struct {
 				SessionID  string   `json:"sessionId"`
@@ -468,7 +469,7 @@ func TestDesktopMoveNamesTheConversationItLeft(t *testing.T) {
 	answer := "{}"
 	var asked []string
 	h := testDesktopHooks(t, nil)
-	h.api = func(path string) hookAPI {
+	h.API = func(path string) agenthook.API {
 		return func(body []byte) ([]byte, error) {
 			var ask struct {
 				SessionID string `json:"sessionId"`
@@ -526,7 +527,7 @@ func TestDesktopMoveNamesTheConversationItLeft(t *testing.T) {
 func TestDesktopWatchDueTellsWhetherTheUserTalked(t *testing.T) {
 	var asked []string
 	h := testDesktopHooks(t, nil)
-	h.api = func(path string) hookAPI {
+	h.API = func(path string) agenthook.API {
 		return func(body []byte) ([]byte, error) {
 			if path == aiwire.WatchDuePath {
 				asked = append(asked, string(body))

@@ -9,7 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/umaxyon/matomezu/clients/agentio"
+	"github.com/umaxyon/matomezu/clients/agenthook"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 // rootBlob は、アプリの根の形（長さ・JSON・protobuf）。量の項目の前後に、ほかの項目を挟む
@@ -67,7 +68,7 @@ const manifestAB = `{"manifestVersion":2,"latestRootBlobIdHex":"ab"}`
 func TestReadContextUseWhileTheAppWrites(t *testing.T) {
 	home := t.TempDir()
 	db := record(t, home, manifestAB, rootBlob(1000, 256000))
-	if got, want := ReadContextUse(home, "C"), (agentio.ContextUse{Used: 1000, AIScale: 256000}); got != want {
+	if got, want := ReadContextUse(home, "C"), (aiwire.ContextUse{Used: 1000, AIScale: 256000}); got != want {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
 	put(t, db, manifestAB, rootBlob(198011, 256000))
@@ -78,7 +79,7 @@ func TestReadContextUseWhileTheAppWrites(t *testing.T) {
 	if _, err := tx.Exec("INSERT INTO cursorDiskKV VALUES (?, ?)", rootKeyPrefix+"ab", rootBlob(5, 6)); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := ReadContextUse(home, "C"), (agentio.ContextUse{Used: 198011, AIScale: 256000}); got != want {
+	if got, want := ReadContextUse(home, "C"), (aiwire.ContextUse{Used: 198011, AIScale: 256000}); got != want {
 		t.Fatalf("while writing: got %+v, want %+v", got, want)
 	}
 	if err := tx.Commit(); err != nil {
@@ -90,7 +91,7 @@ func TestReadContextUseWhileTheAppWrites(t *testing.T) {
 func TestReadContextUseWithoutALimit(t *testing.T) {
 	home := t.TempDir()
 	record(t, home, manifestAB, rootBlob(1000, 0))
-	if got, want := ReadContextUse(home, "C"), agentio.WithScale(1000, 0); got != want {
+	if got, want := ReadContextUse(home, "C"), agenthook.WithScale(1000, 0); got != want {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
 }
@@ -126,14 +127,14 @@ func TestReadContextUseGivesNothingForAnUnknownShape(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			home := t.TempDir()
 			record(t, home, c.manifest, c.root)
-			if got := ReadContextUse(home, "C"); got != agentio.NoContextUse {
+			if got := ReadContextUse(home, "C"); got != agenthook.NoContextUse {
 				t.Fatalf("got %+v", got)
 			}
 		})
 	}
 	home := t.TempDir()
 	for _, session := range []string{"", "..", "none", "../C"} {
-		if got := ReadContextUse(home, session); got != agentio.NoContextUse {
+		if got := ReadContextUse(home, session); got != agenthook.NoContextUse {
 			t.Fatalf("%q: got %+v", session, got)
 		}
 	}
@@ -149,7 +150,7 @@ func TestReadContextUseGivesUpOnALockedRecord(t *testing.T) {
 		}
 	}
 	start := time.Now()
-	if got := ReadContextUse(home, "C"); got != agentio.NoContextUse {
+	if got := ReadContextUse(home, "C"); got != agenthook.NoContextUse {
 		t.Fatalf("got %+v", got)
 	}
 	if took := time.Since(start); took > 2*contextReadMost {

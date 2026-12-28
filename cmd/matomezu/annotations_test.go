@@ -2,9 +2,10 @@ package main
 
 import (
 	"encoding/json"
-	"github.com/umaxyon/matomezu/internal/aiwire"
 	"strings"
 	"testing"
+
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 func TestWriteAwaiting(t *testing.T) {

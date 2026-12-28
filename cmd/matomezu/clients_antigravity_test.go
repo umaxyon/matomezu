@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/umaxyon/matomezu/clients/agenthook"
 	agyhub "github.com/umaxyon/matomezu/clients/antigravity/hub"
 	agyprogram "github.com/umaxyon/matomezu/clients/antigravity/program"
 	"github.com/umaxyon/matomezu/internal/aiwire"
@@ -42,10 +43,10 @@ type agyCall struct {
 func agyPrompt(h agyHooks, in agyprogram.Input) []byte { return h.prompt(in, nil) }
 
 // noRunPorts は、matomezu run の外の口
-func noRunPorts() runPorts {
-	return runPorts{
-		notify: func(_, _, _ string) {}, away: func() bool { return false }, pending: func() bool { return false }, refresh: func() []string { return nil },
-		clearThen: func(_, _ string) {}, compact: func(string) {},
+func noRunPorts() agenthook.RunPorts {
+	return agenthook.RunPorts{
+		Notify: func(_, _, _ string) {}, Away: func() bool { return false }, Pending: func() bool { return false }, Refresh: func() []string { return nil },
+		ClearThen: func(_, _ string) {}, Compact: func(string) {},
 	}
 }
 
@@ -53,8 +54,8 @@ func noRunPorts() runPorts {
 func fakeAgyHooks(replies map[string]string) (agyHooks, *[]agyCall) {
 	calls := &[]agyCall{}
 	return agyHooks{
-		hookPorts: hookPorts{
-			api: func(path string) hookAPI {
+		Ports: agenthook.Ports{
+			API: func(path string) agenthook.API {
 				return func(body []byte) ([]byte, error) {
 					var b map[string]any
 					_ = json.Unmarshal(body, &b)
@@ -62,10 +63,10 @@ func fakeAgyHooks(replies map[string]string) (agyHooks, *[]agyCall) {
 					return []byte(replies[path]), nil
 				}
 			},
-			git:   liveGit(),
-			notes: func(string) string { return "a note waits" },
-			ren:   func(dir, name string) {},
-			host:  func() string { return "" },
+			Git:    liveGit(),
+			Notes:  func(string) string { return "a note waits" },
+			Rename: func(dir, name string) {},
+			Host:   func() string { return "" },
 		},
 		run: noRunPorts(),
 	}, calls
@@ -211,7 +212,7 @@ func TestAntigravitySubagentTool(t *testing.T) {
 // 常駐が立っていない間は、モデルを書き留めず、立ったあとの呼び出しで知らせる
 func TestAntigravityModelAfterServerStarts(t *testing.T) {
 	in := agySample(t, "SessionStart")
-	down := agyHooks{hookPorts: hookPorts{api: func(string) hookAPI { return nil }, notes: func(string) string { return "" }, host: func() string { return "" }}, run: noRunPorts()}
+	down := agyHooks{Ports: agenthook.Ports{API: func(string) agenthook.API { return nil }, Notes: func(string) string { return "" }, Host: func() string { return "" }}, run: noRunPorts()}
 	down.model(in)
 	h, calls := fakeAgyHooks(nil)
 	later := agySample(t, "PreInvocation-later")
@@ -248,7 +249,7 @@ func TestAntigravityModelOnlyWhenChanged(t *testing.T) {
 
 // 常駐が立っていなければ、どのフックも何も足さない答えを返す
 func TestAntigravityHooksWithoutServer(t *testing.T) {
-	h := agyHooks{hookPorts: hookPorts{api: func(string) hookAPI { return nil }, notes: func(string) string { return "" }, host: func() string { return "" }}, run: noRunPorts()}
+	h := agyHooks{Ports: agenthook.Ports{API: func(string) agenthook.API { return nil }, Notes: func(string) string { return "" }, Host: func() string { return "" }}, run: noRunPorts()}
 	for name, run := range map[string]func(agyHooks, agyprogram.Input) []byte{
 		"SessionStart": agyHooks.model, "PreInvocation": agyPrompt, "PostToolUse": agyHooks.contextUse, "Stop": agyHooks.stop,
 	} {
@@ -301,7 +302,7 @@ func TestAntigravityHooksTellRun(t *testing.T) {
 	for _, c := range cases {
 		h, _ := fakeAgyHooks(map[string]string{"api/ai/handoff-due": c.handoff})
 		var told []string
-		h.run.notify = func(event, session, _ string) {
+		h.run.Notify = func(event, session, _ string) {
 			if session == "" {
 				t.Errorf("%s: %s without the session", c.name, event)
 			}
@@ -430,7 +431,7 @@ func TestAgyPermBrokenNoticeAndLog(t *testing.T) {
 
 	noteAgyPermBroken(dir, err1)
 	h, _ := fakeAgyHooks(map[string]string{"api/ai/talked": `{}`})
-	h.notes = func(string) string { return "" }
+	h.Notes = func(string) string { return "" }
 	h.permNotice = func() string { return takeAgyPermBrokenNotice(dir) }
 
 	// 1 回目のターン開始で 1 度だけ会話に足す
@@ -456,7 +457,7 @@ func TestAgyPermBrokenNoticeAndLog(t *testing.T) {
 func TestAntigravityCLIRefreshAndCompact(t *testing.T) {
 	inPrompt := agySample(t, "PreInvocation")
 	h, calls := fakeAgyHooks(map[string]string{"api/ai/talked": `{}`})
-	h.run.refresh = func() []string { return []string{aiwire.RefreshClear, aiwire.RefreshCompact} }
+	h.run.Refresh = func() []string { return []string{aiwire.RefreshClear, aiwire.RefreshCompact} }
 	h.prompt(inPrompt, nil)
 	foundModes := false
 	for _, c := range *calls {
@@ -474,8 +475,8 @@ func TestAntigravityCLIRefreshAndCompact(t *testing.T) {
 	// clear
 	var cleared string
 	hClear, _ := fakeAgyHooks(map[string]string{"api/ai/refresh-due": `{"mode":"clear","text":"matomezu: refreshed"}`})
-	hClear.run.refresh = func() []string { return []string{aiwire.RefreshClear} }
-	hClear.run.clearThen = func(_, text string) { cleared = text }
+	hClear.run.Refresh = func() []string { return []string{aiwire.RefreshClear} }
+	hClear.run.ClearThen = func(_, text string) { cleared = text }
 	hClear.stop(agySample(t, "Stop"))
 	if cleared != "matomezu: refreshed" {
 		t.Fatalf("cleared = %q", cleared)
@@ -484,8 +485,8 @@ func TestAntigravityCLIRefreshAndCompact(t *testing.T) {
 	// compact
 	compactedCalled := false
 	hCompact, _ := fakeAgyHooks(map[string]string{"api/ai/refresh-due": `{"mode":"compact"}`})
-	hCompact.run.refresh = func() []string { return []string{aiwire.RefreshCompact} }
-	hCompact.run.compact = func(string) { compactedCalled = true }
+	hCompact.run.Refresh = func() []string { return []string{aiwire.RefreshCompact} }
+	hCompact.run.Compact = func(string) { compactedCalled = true }
 	hCompact.stop(agySample(t, "Stop"))
 	if !compactedCalled {
 		t.Fatal("compact was not called")
@@ -493,9 +494,9 @@ func TestAntigravityCLIRefreshAndCompact(t *testing.T) {
 
 	// matomezu run が頼みを待っていれば handoff-due も refresh-due も呼ばない
 	hPending, pCalls := fakeAgyHooks(map[string]string{"api/ai/handoff-due": `{"text":"keep"}`, "api/ai/refresh-due": `{"mode":"clear","text":"x"}`})
-	hPending.run.pending = func() bool { return true }
-	hPending.run.refresh = func() []string { return []string{aiwire.RefreshClear} }
-	hPending.run.clearThen = func(_, _ string) { t.Fatal("clearThen should not run while pending") }
+	hPending.run.Pending = func() bool { return true }
+	hPending.run.Refresh = func() []string { return []string{aiwire.RefreshClear} }
+	hPending.run.ClearThen = func(_, _ string) { t.Fatal("clearThen should not run while pending") }
 	hPending.stop(agySample(t, "Stop"))
 	for _, c := range *pCalls {
 		if c.path == "api/ai/handoff-due" || c.path == "api/ai/refresh-due" {
@@ -519,7 +520,7 @@ func TestAntigravityCheckpointCompactedFlow(t *testing.T) {
 
 	h, calls := fakeAgyHooks(map[string]string{"api/ai/compacted": `{"text":"rejoined after compact"}`})
 	var runEvents []string
-	h.run.notify = func(ev, _, _ string) { runEvents = append(runEvents, ev) }
+	h.run.Notify = func(ev, _, _ string) { runEvents = append(runEvents, ev) }
 	h.stop(stopIn)
 	if !slices.Equal(runEvents, []string{agyprogram.RunEventCompacted}) {
 		t.Fatalf("runEvents = %v", runEvents)
@@ -556,7 +557,7 @@ func TestAntigravityCompactTurnIsNotATalk(t *testing.T) {
 	agyprogram.HoldWorktreeNotice(dir, "held notice")
 	h, calls := fakeAgyHooks(map[string]string{"api/ai/talked": `{}`})
 	var runEvents []string
-	h.run.notify = func(ev, _, _ string) { runEvents = append(runEvents, ev) }
+	h.run.Notify = func(ev, _, _ string) { runEvents = append(runEvents, ev) }
 	if out := h.prompt(in, nil); !bytes.Equal(out, agyprogram.Empty) || len(*calls) != 0 {
 		t.Fatalf("out = %s, calls = %v", out, *calls)
 	}

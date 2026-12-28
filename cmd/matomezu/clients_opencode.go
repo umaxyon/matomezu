@@ -7,14 +7,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/umaxyon/matomezu/clients/agentio"
-	opencodeserver "github.com/umaxyon/matomezu/clients/opencode/server"
 	"io"
 	"os"
 	"strings"
 	"sync"
 
+	"github.com/umaxyon/matomezu/clients/agenthook"
+	"github.com/umaxyon/matomezu/clients/agentio"
 	opencodeprogram "github.com/umaxyon/matomezu/clients/opencode/program"
+	opencodeserver "github.com/umaxyon/matomezu/clients/opencode/server"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/home"
 )
@@ -102,7 +103,7 @@ func (c opencodeWatchCmd) Run() error {
 // opencodeClearable は、プラグインが最後に送った、クリアできる会話の集まり（常駐につなぎ直したら、送り直しを待たずに伝える）
 type opencodeClearable struct {
 	host string
-	api  func(string) hookAPI
+	api  func(string) agenthook.API
 
 	mu       sync.Mutex
 	sessions []string
@@ -129,12 +130,12 @@ func (l *opencodeClearable) tell() {
 	if send == nil {
 		return
 	}
-	body, _ := json.Marshal(aiwire.Clearable{Host: l.host, HostSpace: hostSpace(l.host), Sessions: append([]string{}, l.sessions...)})
+	body, _ := json.Marshal(aiwire.Clearable{Host: l.host, HostSpace: agenthook.HostSpace(l.host), Sessions: append([]string{}, l.sessions...)})
 	_, _ = send(body)
 }
 
 // readOpencodeRefresh は、プラグインから届くターンの正常終了と、クリアできなかった知らせと、クリアできる会話の集まりを常駐へ渡す。
-func readOpencodeRefresh(in io.Reader, api func(string) hookAPI, list *opencodeClearable) {
+func readOpencodeRefresh(in io.Reader, api func(string) agenthook.API, list *opencodeClearable) {
 	dec := json.NewDecoder(in)
 	for {
 		var row struct {
@@ -155,7 +156,7 @@ func readOpencodeRefresh(in io.Reader, api func(string) hookAPI, list *opencodeC
 		}
 		switch row.Result {
 		case "ready":
-			refreshReady(row.Session, api(aiwire.RefreshReadyPath))
+			agenthook.RefreshReady(row.Session, api(aiwire.RefreshReadyPath))
 		case aiwire.WakeFailed:
 			if send := api(aiwire.RefreshAckPath); send != nil {
 				b, _ := json.Marshal(aiwire.RefreshAck{Session: row.Session, Mode: aiwire.RefreshClear, Result: aiwire.WakeFailed})
@@ -183,17 +184,17 @@ type opencodePromptCmd struct {
 	WatchFailed string `help:"Why the plugin's watch (matomezu opencode watch) keeps stopping although the plugin starts it again: matomezu tells the AI, when a participant is in this conversation."`
 }
 
-// opencodeHooks は、OpenCode のフックが使う常駐への口（テストで差し替える。項目は hookPorts と同じ）
+// opencodeHooks は、OpenCode のフックが使う常駐への口（テストで差し替える。項目は agenthook.Ports と同じ）
 type opencodeHooks struct {
-	api   func(path string) hookAPI
-	git   gitPorts
+	api   func(path string) agenthook.API
+	git   agenthook.GitPorts
 	notes func(session string) string
 }
 
 // liveOpencodeHooks は、立っている常駐を使う口
 func liveOpencodeHooks() opencodeHooks {
 	live := liveHookPorts(nil)
-	return opencodeHooks{api: live.api, git: live.git, notes: live.notes}
+	return opencodeHooks{api: live.API, git: live.Git, notes: live.Notes}
 }
 
 // Run は、待つアノテーションを添えて、ターンの始まりを知らせる
@@ -205,7 +206,7 @@ func (c opencodePromptCmd) Run(call partCall) error {
 }
 
 // told は、フックの入力 hook に、プラグインが引数で渡した事を足した物
-func (c opencodePromptCmd) told(hook hookInput) hookInput {
+func (c opencodePromptCmd) told(hook agenthook.Input) agenthook.Input {
 	hook.Woken = c.Woken
 	hook.Replaces = c.Replaces
 	hook.JoinedApart = c.Joined == joinedSplit
@@ -216,8 +217,8 @@ func (c opencodePromptCmd) told(hook hookInput) hookInput {
 }
 
 // talk は、ターンの始まりのフック
-func (h opencodeHooks) talk(out io.Writer, hook hookInput) {
-	talked(out, hook, h.notes(hook.SessionID), formatSplit, h.api(aiwire.TalkedPath))
+func (h opencodeHooks) talk(out io.Writer, hook agenthook.Input) {
+	agenthook.Talked(out, hook, h.notes(hook.SessionID), agenthook.FormatSplit, h.api(aiwire.TalkedPath))
 }
 
 // joinedSplit は、opencode hook prompt --joined の、参加を伝える文を分けて答える値
@@ -232,9 +233,9 @@ func (opencodeCompactedCmd) Run() error {
 	return nil
 }
 
-func (h opencodeHooks) compacted(out io.Writer, hook hookInput) {
-	if text := compacted(hook.SessionID, 0, h.api(aiwire.CompactedPath)); text != "" {
-		_ = json.NewEncoder(out).Encode(talkedSplit{Joined: text})
+func (h opencodeHooks) compacted(out io.Writer, hook agenthook.Input) {
+	if text := agenthook.Compacted(hook.SessionID, 0, h.api(aiwire.CompactedPath)); text != "" {
+		_ = json.NewEncoder(out).Encode(agenthook.TalkedSplit{Joined: text})
 	}
 }
 
@@ -255,9 +256,9 @@ func (h opencodeHooks) contextUse(stdin io.Reader) {
 	if json.NewDecoder(io.LimitReader(stdin, 1<<20)).Decode(&in) != nil {
 		return
 	}
-	sendContextUse(hookInput{SessionID: in.SessionID}, func(hookInput) (aiwire.ContextUse, bool) {
-		u := agentio.WithScale(in.Used, in.Limit)
-		return aiwire.ContextUse(u), u != agentio.NoContextUse
+	agenthook.SendContextUse(agenthook.Input{SessionID: in.SessionID}, func(agenthook.Input) (aiwire.ContextUse, bool) {
+		u := agenthook.WithScale(in.Used, in.Limit)
+		return u, u != agenthook.NoContextUse
 	}, h.git, h.api(aiwire.ContextUsePath))
 }
 
@@ -269,9 +270,9 @@ func (opencodeModelCmd) Run() error {
 	return nil
 }
 
-func (h opencodeHooks) model(hook hookInput) {
+func (h opencodeHooks) model(hook agenthook.Input) {
 	hook.Effort = &hook.EffortSetting.Level
-	sendModel(hook, h.api(aiwire.ModelPath))
+	agenthook.SendModel(hook, h.api(aiwire.ModelPath))
 }
 
 // opencodeEditCmd は、opencode のプラグインが、ファイルを編集したツールのあとに呼ぶ（opencode には、編集の前に AI へ文を渡す口が無い）
@@ -289,12 +290,12 @@ func (h opencodeHooks) edit(out io.Writer, stdin io.Reader) {
 	if err != nil {
 		return
 	}
-	hook := readHookInput(bytes.NewReader(b))
+	hook := agenthook.ReadInput(bytes.NewReader(b))
 	var in struct {
 		Paths []string `json:"paths"`
 	}
 	_ = json.Unmarshal(b, &in)
-	if notice := worktreeEditNotice(hook, in.Paths, h.git, h.api(aiwire.WorktreeEditPath)); notice != "" {
+	if notice := agenthook.WorktreeEditNotice(hook, in.Paths, h.git, h.api(aiwire.WorktreeEditPath)); notice != "" {
 		line, _ := json.Marshal(map[string]string{"notice": notice})
 		_, _ = out.Write(line)
 	}
@@ -317,7 +318,7 @@ func (c opencodeOffscreenCmd) Run() error {
 	if api == nil {
 		return nil
 	}
-	body, _ := json.Marshal(aiwire.Offscreen{Host: c.Host, HostSpace: hostSpace(c.Host), Sessions: append([]string{}, in.Sessions...)})
+	body, _ := json.Marshal(aiwire.Offscreen{Host: c.Host, HostSpace: agenthook.HostSpace(c.Host), Sessions: append([]string{}, in.Sessions...)})
 	_, _ = api(body)
 	return nil
 }

@@ -6,7 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/umaxyon/matomezu/clients/agentio"
+	"github.com/umaxyon/matomezu/clients/agenthook"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 // 会話の記録の見本の行
@@ -40,29 +41,29 @@ func lines(ls ...string) string { return strings.Join(ls, "\n") + "\n" }
 func TestReadContextUse(t *testing.T) {
 	for name, c := range map[string]struct {
 		text string
-		want agentio.ContextUse
+		want aiwire.ContextUse
 	}{
-		"plain":           {lines(messageLine, countLine, messageLine), agentio.ContextUse{Used: 237957, AIScale: 475000}},
-		"latest":          {lines(countLine, laterLine), agentio.ContextUse{Used: 20158, AIScale: 475000}},
-		"null info":       {lines(countLine, nullInfoLine), agentio.ContextUse{Used: 237957, AIScale: 475000}},
-		"tool output":     {lines(countLine, outputLine), agentio.ContextUse{Used: 237957, AIScale: 475000}},
-		"after compacted": {lines(countLine, compactedLine, messageLine), agentio.NoContextUse},
-		"count after it":  {lines(countLine, compactedLine, laterLine), agentio.ContextUse{Used: 20158, AIScale: 475000}},
-		"compact count":   {lines(countLine, compactedLine, compactLine), agentio.ContextUse{Used: 31000, AIScale: 475000}},
-		"no window":       {lines(countLine, noWindowLine), agentio.ContextUse{Used: 5, AIScale: 250000}},
-		"no info":         {lines(countLine, noInfoLine), agentio.ContextUse{Used: 237957, AIScale: 475000}},
-		"half written":    {lines(countLine) + laterLine[:60], agentio.ContextUse{Used: 237957, AIScale: 475000}},
-		"only half":       {countLine[:50], agentio.NoContextUse},
-		"no count":        {lines(messageLine), agentio.NoContextUse},
+		"plain":           {lines(messageLine, countLine, messageLine), aiwire.ContextUse{Used: 237957, AIScale: 475000}},
+		"latest":          {lines(countLine, laterLine), aiwire.ContextUse{Used: 20158, AIScale: 475000}},
+		"null info":       {lines(countLine, nullInfoLine), aiwire.ContextUse{Used: 237957, AIScale: 475000}},
+		"tool output":     {lines(countLine, outputLine), aiwire.ContextUse{Used: 237957, AIScale: 475000}},
+		"after compacted": {lines(countLine, compactedLine, messageLine), agenthook.NoContextUse},
+		"count after it":  {lines(countLine, compactedLine, laterLine), aiwire.ContextUse{Used: 20158, AIScale: 475000}},
+		"compact count":   {lines(countLine, compactedLine, compactLine), aiwire.ContextUse{Used: 31000, AIScale: 475000}},
+		"no window":       {lines(countLine, noWindowLine), aiwire.ContextUse{Used: 5, AIScale: 250000}},
+		"no info":         {lines(countLine, noInfoLine), aiwire.ContextUse{Used: 237957, AIScale: 475000}},
+		"half written":    {lines(countLine) + laterLine[:60], aiwire.ContextUse{Used: 237957, AIScale: 475000}},
+		"only half":       {countLine[:50], agenthook.NoContextUse},
+		"no count":        {lines(messageLine), agenthook.NoContextUse},
 	} {
 		if got := ReadContextUse(writeRollout(t, c.text), ""); got != c.want {
 			t.Errorf("%s: got %+v, want %+v", name, got, c.want)
 		}
 	}
-	if got := ReadContextUse("", ""); got != agentio.NoContextUse {
+	if got := ReadContextUse("", ""); got != agenthook.NoContextUse {
 		t.Errorf("no transcript_path = %+v", got)
 	}
-	if got := ReadContextUse(filepath.Join(t.TempDir(), "none.jsonl"), ""); got != agentio.NoContextUse {
+	if got := ReadContextUse(filepath.Join(t.TempDir(), "none.jsonl"), ""); got != agenthook.NoContextUse {
 		t.Errorf("a missing rollout = %+v", got)
 	}
 }

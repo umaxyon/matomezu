@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/umaxyon/matomezu/clients/agenthook"
 	"github.com/umaxyon/matomezu/clients/agentio"
 	grokdesktop "github.com/umaxyon/matomezu/clients/grok/desktop"
 	grokprogram "github.com/umaxyon/matomezu/clients/grok/program"
@@ -120,8 +121,8 @@ type grokHookCmd struct {
 
 // grokHooks は、Grok のフックが使う常駐と matomezu run への口（テストで差し替える）
 type grokHooks struct {
-	hookPorts
-	run  runPorts
+	agenthook.Ports
+	run  agenthook.RunPorts
 	held string // AI に渡せるフックが走るまで文を書き留めるフォルダ（空なら書き留めない）
 }
 
@@ -130,7 +131,7 @@ func liveGrokHooks() grokHooks {
 	place := findRun().asked()
 	run := func() runPlace { return place }
 	return grokHooks{
-		hookPorts: liveHookPorts(func() string { return runHookHost(place, true) }),
+		Ports: liveHookPorts(func() string { return runHookHost(place, true) }),
 		run: liveRunPorts(run, run,
 			ptyrun.Clear{Command: ptyrun.Command{Line: grokprogram.ClearCommand, Wait: grokprogram.ClearWait}},
 			ptyrun.Compact{Command: ptyrun.Command{Line: grokprogram.CompactCommand, Wait: grokprogram.ClearWait}, Most: grokprogram.CompactMost}),
@@ -155,10 +156,10 @@ func grokHeldFolder() string {
 func stdinGrokInput() grokprogram.Input { return grokprogram.ReadInput(stdinHookBytes()) }
 
 // input は、フックの入力 in を、AI を問わないフックの入力に読み替える
-func (h grokHooks) input(in grokprogram.Input) hookInput {
-	hook := hookInput{
+func (h grokHooks) input(in grokprogram.Input) agenthook.Input {
+	hook := agenthook.Input{
 		SessionID: in.SessionID, HookEventName: in.HookEventName, Model: in.ModelID, Prompt: in.Prompt, ToolName: in.ToolName, ToolInput: in.ToolInput,
-		Cwd: in.Cwd, StopHookActive: in.StopHookActive, Host: h.host(), Rename: h.ren, RefreshModes: h.run.refresh(), JoinedMax: grokprogram.JoinedMax,
+		Cwd: in.Cwd, StopHookActive: in.StopHookActive, Host: h.Host(), Rename: h.Rename, RefreshModes: h.run.Refresh(), JoinedMax: grokprogram.JoinedMax,
 	}
 	switch {
 	case in.AsksPermission():
@@ -208,12 +209,12 @@ func (h grokHooks) prompt(in grokprogram.Input, part *aiwire.PartMismatch) {
 	if in.Subagent() {
 		return
 	}
-	h.run.notify(grokprogram.RunEvent(in), in.SessionID, "")
+	h.run.Notify(grokprogram.RunEvent(in), in.SessionID, "")
 	var out bytes.Buffer
 	hook := h.input(in)
 	hook.PartMismatch = part
-	talked(&out, hook, h.notes(in.SessionID), formatSplit, h.api(aiwire.TalkedPath))
-	var split talkedSplit
+	agenthook.Talked(&out, hook, h.Notes(in.SessionID), agenthook.FormatSplit, h.API(aiwire.TalkedPath))
+	var split agenthook.TalkedSplit
 	_ = json.Unmarshal(out.Bytes(), &split)
 	h.takeTurn(in.SessionID) // 前のターンの物
 	text, woken := strings.CutPrefix(split.ForAI, aiwire.WokenText)
@@ -229,8 +230,8 @@ func (h grokHooks) model(in grokprogram.Input) {
 		return
 	}
 	agentio.DropHeldTexts(h.held, heldFor)
-	h.run.notify(grokprogram.RunEvent(in), in.SessionID, "")
-	sendSession(h.input(in), h.api(aiwire.ModelPath))
+	h.run.Notify(grokprogram.RunEvent(in), in.SessionID, "")
+	agenthook.SendSession(h.input(in), h.API(aiwire.ModelPath))
 }
 
 // edit は、ファイルを編集するツールを使う前のフックの答え（ほかの AI が同じ worktree に居ることを伝える文。無ければ nil）
@@ -243,7 +244,7 @@ func (h grokHooks) edit(in grokprogram.Input) []byte {
 	if in.Subagent() {
 		hook.SessionID, hook.AgentID = h.parentOf(in.SessionID), in.SessionID
 	}
-	return grokprogram.Inject(in.HookEventName, worktreeEditNotice(hook, paths, h.git, h.api(aiwire.WorktreeEditPath)))
+	return grokprogram.Inject(in.HookEventName, agenthook.WorktreeEditNotice(hook, paths, h.Git, h.API(aiwire.WorktreeEditPath)))
 }
 
 // parentSuffix は、サブエージェントの会話の、一番上の親の会話を覚えるファイルの名前の終わり
@@ -273,15 +274,15 @@ func (h grokHooks) contextUse(in grokprogram.Input) []byte {
 	if in.Subagent() || (in.HookEventName == "Notification" && !in.AsksPermission() && !in.Settled()) {
 		return nil
 	}
-	h.run.notify(grokprogram.RunEvent(in), in.SessionID, "")
+	h.run.Notify(grokprogram.RunEvent(in), in.SessionID, "")
 	hook := h.input(in)
 	if grokprogram.RunEvent(in) == grokprogram.RunEventCompacted {
-		h.hold(in.SessionID, compacted(in.SessionID, grokprogram.JoinedMax, h.api(aiwire.CompactedPath)))
+		h.hold(in.SessionID, agenthook.Compacted(in.SessionID, grokprogram.JoinedMax, h.API(aiwire.CompactedPath)))
 		// コンパクトのあとの量は、次のモデルの応答まで記録に無い。前の量を残さないよう、読めないと送る
-		sendContextUse(hook, noContextUse, h.git, h.api(aiwire.ContextUsePath))
+		agenthook.SendContextUse(hook, noContextUse, h.Git, h.API(aiwire.ContextUsePath))
 		return nil
 	}
-	sendContextUse(hook, grokContextUse, h.git, h.api(aiwire.ContextUsePath))
+	agenthook.SendContextUse(hook, grokContextUse, h.Git, h.API(aiwire.ContextUsePath))
 	if !grokprogram.TakesText(in.HookEventName) {
 		return nil
 	}
@@ -295,36 +296,36 @@ func (h grokHooks) stop(in grokprogram.Input) []byte {
 		return nil
 	}
 	hook := h.input(in)
-	workTitle(hook, h.api(aiwire.WorkTitlePath))
-	sendContextUse(hook, grokContextUse, h.git, h.api(aiwire.ContextUsePath))
-	keepable := in.KeepableTurnEnd() && !h.run.pending()
+	agenthook.WorkTitle(hook, h.API(aiwire.WorkTitlePath))
+	agenthook.SendContextUse(hook, grokContextUse, h.Git, h.API(aiwire.ContextUsePath))
+	keepable := in.KeepableTurnEnd() && !h.run.Pending()
 	if keepable && !in.StopHookActive {
-		blockForHandoff(io.Discard, hook, h.api(aiwire.HandoffDuePath), func(_ io.Writer, reason string) { h.hold(in.SessionID, reason) })
+		agenthook.BlockForHandoff(io.Discard, hook, h.API(aiwire.HandoffDuePath), func(_ io.Writer, reason string) { h.hold(in.SessionID, reason) })
 		if text := h.take(in.SessionID); text != "" {
 			return grokprogram.KeepTurnGoing(text)
 		}
 	}
-	h.run.notify(grokprogram.RunEvent(in), in.SessionID, "")
-	if !keepable || len(h.run.refresh()) == 0 {
+	h.run.Notify(grokprogram.RunEvent(in), in.SessionID, "")
+	if !keepable || len(h.run.Refresh()) == 0 {
 		return nil
 	}
-	switch due := refreshDue(in.SessionID, h.api(aiwire.RefreshDuePath)); due.Mode {
+	switch due := agenthook.RefreshDue(in.SessionID, h.API(aiwire.RefreshDuePath)); due.Mode {
 	case aiwire.RefreshClear:
-		h.run.clearThen(in.SessionID, due.Text)
+		h.run.ClearThen(in.SessionID, due.Text)
 	case aiwire.RefreshCompact:
-		h.run.compact(in.SessionID)
+		h.run.Compact(in.SessionID)
 	}
 	return nil
 }
 
 // grokContextUse は、端末版の Grok の会話の記録から、今のコンテキストの量と上限を読む（grokprogram の context.go）
-func grokContextUse(hook hookInput) (aiwire.ContextUse, bool) {
+func grokContextUse(hook agenthook.Input) (aiwire.ContextUse, bool) {
 	u := grokprogram.ReadContextUse(grokprogram.Home(), hook.SessionID)
-	return aiwire.ContextUse(u), u != agentio.NoContextUse
+	return u, u != agenthook.NoContextUse
 }
 
-// noContextUse は、今のコンテキストの量が分からないと分かっているときの contextReader
-func noContextUse(hookInput) (aiwire.ContextUse, bool) { return aiwire.ContextUse{}, false }
+// noContextUse は、今のコンテキストの量が分からないと分かっているときの agenthook.ContextReader
+func noContextUse(agenthook.Input) (aiwire.ContextUse, bool) { return aiwire.ContextUse{}, false }
 
 type grokEditCmd struct{}
 

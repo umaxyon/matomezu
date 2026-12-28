@@ -7,7 +7,7 @@
 // Asked は、問いになったツールの呼び出し: ツールの名前・入力・サブエージェントの id（PermissionRequest のフックの tool_name・tool_input・agent_id に当たる）
 export type Asked = { tool: string; input: unknown; agentId?: string | undefined }
 
-// ANSWERED_EVENT は、常駐に渡すフックの入力のイベント名（cmd/matomezu の PermissionAnsweredName）
+// ANSWERED_EVENT は、常駐に渡すフックの入力のイベント名（clients/agenthook の PermissionAnsweredName）
 export const ANSWERED_EVENT = "PermissionAnswered"
 
 // Answers は、問いになって、まだ動き出していない呼び出し（ツールの呼び出しの id ごと）

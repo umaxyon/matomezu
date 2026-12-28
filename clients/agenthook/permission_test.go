@@ -1,4 +1,4 @@
-package main
+package agenthook
 
 import (
 	"bytes"
@@ -8,14 +8,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/umaxyon/matomezu/clients/agentio"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 // 利用者が画面で答えたときだけ、AI のプログラムへの答えを書く。答えなかった・口の無い古い常駐・大きすぎる中身では、何も書かない（端末の問いに任せる）
 func TestWaitPermissionWritesOnlyTheUsersAnswer(t *testing.T) {
-	hook := hookInput{SessionID: "S1", ToolName: "Bash", ToolInput: json.RawMessage(`{"command":"ls"}`), AgentID: "sub"}
-	call := agentio.PermissionCall{Kind: agentio.PermissionCommand, Text: "ls"}
+	hook := Input{SessionID: "S1", ToolName: "Bash", ToolInput: json.RawMessage(`{"command":"ls"}`), AgentID: "sub"}
+	call := aiwire.PermissionCall{Kind: aiwire.PermissionCommand, Text: "ls"}
 	for _, c := range []struct {
 		name, reply string
 		err         error
@@ -30,9 +29,9 @@ func TestWaitPermissionWritesOnlyTheUsersAnswer(t *testing.T) {
 		{"not JSON", `top`, nil, ""},
 	} {
 		var out bytes.Buffer
-		wrote := waitPermission(context.Background(), &out, hook, call, func(_ context.Context, body []byte) ([]byte, error) {
+		wrote := WaitPermission(context.Background(), &out, hook, call, func(_ context.Context, body []byte) ([]byte, error) {
 			var sent aiwire.PermissionWait
-			if json.Unmarshal(body, &sent) != nil || sent.SessionID != "S1" || sent.Tool != toolKey(hook) || sent.Call.Text != "ls" || !sent.Call.Subagent {
+			if json.Unmarshal(body, &sent) != nil || sent.SessionID != "S1" || sent.Tool != ToolKey(hook) || sent.Call.Text != "ls" || !sent.Call.Subagent {
 				t.Fatalf("%s: sent %s", c.name, body)
 			}
 			return []byte(c.reply), c.err
@@ -41,9 +40,9 @@ func TestWaitPermissionWritesOnlyTheUsersAnswer(t *testing.T) {
 			t.Fatalf("%s: wrote %v %s, want %s", c.name, wrote, got, c.want)
 		}
 	}
-	call.Text = strings.Repeat("x", permissionTextMax+1)
+	call.Text = strings.Repeat("x", PermissionTextMax+1)
 	never := func(context.Context, []byte) ([]byte, error) { t.Fatal("asked"); return nil, nil }
-	if waitPermission(context.Background(), &bytes.Buffer{}, hook, call, never) {
+	if WaitPermission(context.Background(), &bytes.Buffer{}, hook, call, never) {
 		t.Fatal("answered a question too large to show")
 	}
 }

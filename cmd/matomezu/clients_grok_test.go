@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/umaxyon/matomezu/clients/agenthook"
 	grokdesktop "github.com/umaxyon/matomezu/clients/grok/desktop"
 	grokprogram "github.com/umaxyon/matomezu/clients/grok/program"
 	"github.com/umaxyon/matomezu/internal/aiwire"
@@ -20,8 +21,8 @@ func fakeGrok(t *testing.T, replies map[string]string) (grokHooks, *[]string) {
 	did := &[]string{}
 	add := func(s string) { *did = append(*did, s) }
 	return grokHooks{
-		hookPorts: hookPorts{
-			api: func(path string) hookAPI {
+		Ports: agenthook.Ports{
+			API: func(path string) agenthook.API {
 				return func(body []byte) ([]byte, error) {
 					var b struct {
 						Event string `json:"event"`
@@ -31,17 +32,17 @@ func fakeGrok(t *testing.T, replies map[string]string) (grokHooks, *[]string) {
 					return []byte(replies[path]), nil
 				}
 			},
-			git:   liveGit(),
-			notes: func(string) string { return "" },
-			ren:   func(string, string) {},
-			host:  func() string { return "42" },
+			Git:    liveGit(),
+			Notes:  func(string) string { return "" },
+			Rename: func(string, string) {},
+			Host:   func() string { return "42" },
 		},
-		run: runPorts{
-			notify:    func(event, session, _ string) { add("run " + event + " " + session) },
-			pending:   func() bool { return false },
-			refresh:   func() []string { return []string{aiwire.RefreshClear, aiwire.RefreshCompact} },
-			clearThen: func(session, text string) { add("clear " + session + " " + text) },
-			compact:   func(session string) { add("compact " + session) },
+		run: agenthook.RunPorts{
+			Notify:    func(event, session, _ string) { add("run " + event + " " + session) },
+			Pending:   func() bool { return false },
+			Refresh:   func() []string { return []string{aiwire.RefreshClear, aiwire.RefreshCompact} },
+			ClearThen: func(session, text string) { add("clear " + session + " " + text) },
+			Compact:   func(session string) { add("compact " + session) },
 		},
 		held: t.TempDir(),
 	}, did
@@ -201,7 +202,7 @@ func TestGrokStopRefreshes(t *testing.T) {
 		{"a subagent", `{"hook_event_name":"Stop","reason":"end_turn","sessionId":"C","subagentType":"explore"}`, false, false},
 	} {
 		h, did := fakeGrok(t, due)
-		h.run.pending = func() bool { return c.pending }
+		h.run.Pending = func() bool { return c.pending }
 		h.stop(grokIn(c.in))
 		if got := slices.Contains(*did, "clear A go on"); got != c.clears {
 			t.Errorf("%s: %q", c.name, *did)
@@ -255,7 +256,7 @@ func TestGrokTellsAboutTheWorktreeBeforeAnEdit(t *testing.T) {
 	}
 	h, _ := fakeGrok(t, nil)
 	var told []string
-	h.api = func(string) hookAPI {
+	h.API = func(string) agenthook.API {
 		return func(body []byte) ([]byte, error) {
 			var b struct{ SessionID, Subagent string }
 			_ = json.Unmarshal(body, &b)
@@ -319,7 +320,7 @@ func TestGrokHooksSendTheContextUse(t *testing.T) {
 
 	var sent []string
 	h, _ := fakeGrok(t, nil)
-	h.api = func(path string) hookAPI {
+	h.API = func(path string) agenthook.API {
 		return func(body []byte) ([]byte, error) {
 			var b struct {
 				ContextUse json.RawMessage `json:"contextUse"`

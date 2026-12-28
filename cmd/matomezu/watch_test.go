@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/umaxyon/matomezu/internal/aiwire"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -19,6 +18,7 @@ import (
 	"time"
 
 	"github.com/alecthomas/kong"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/home"
 	"github.com/umaxyon/matomezu/internal/process"
 )
@@ -294,5 +294,12 @@ func TestWatchTellsAnOldServerAbsent(t *testing.T) {
 		if err != nil || strings.Join(got, ",") != c.want {
 			t.Errorf("old %v: %v, %v", c.old, got, err)
 		}
+	}
+}
+
+// 起こす知らせが届かないままだと伝える文は、訳を 1 行に収め、直し方で終える
+func TestWakesStoppedText(t *testing.T) {
+	if text := wakesStoppedText("a\r\nb", "FIX."); strings.ContainsAny(text, "\r\n") || !strings.Contains(text, "(a b)") || !strings.HasSuffix(text, "FIX.") {
+		t.Errorf("text = %q", text)
 	}
 }

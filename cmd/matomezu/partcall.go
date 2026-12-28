@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/alecthomas/kong"
+	"github.com/umaxyon/matomezu/clients/agenthook"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
@@ -143,7 +144,7 @@ func partVersion(p aiClient) string {
 }
 
 // partFailed は、部品が呼んだ行 args を読めなかったときに、原因の部品と直し方を出し、終える値を返す（err は読めなかった訳。hook はフックの入力を読む）
-func partFailed(c partCall, args []string, err error, hook func() hookInput, out, errOut io.Writer) int {
+func partFailed(c partCall, args []string, err error, hook func() agenthook.Input, out, errOut io.Writer) int {
 	text := c.mismatch("matomezu " + strings.Join(args, " ")).Text()
 	if !c.hook {
 		fmt.Fprintf(errOut, "error: %v\n%s\n", err, text)
@@ -154,13 +155,13 @@ func partFailed(c partCall, args []string, err error, hook func() hookInput, out
 		return 0
 	}
 	if a, ok := aiClientNamed(c.program); ok && a.splitAnswer {
-		_ = json.NewEncoder(out).Encode(talkedSplit{ForAI: text})
+		_ = json.NewEncoder(out).Encode(agenthook.TalkedSplit{ForAI: text})
 		return 0
 	}
 	in := hook()
-	switch in.eventName() {
+	switch in.EventName() {
 	case "UserPromptSubmit", "SessionStart":
-		answer := map[string]any{"hookSpecificOutput": map[string]any{"hookEventName": in.eventName(), "additionalContext": text}}
+		answer := map[string]any{"hookSpecificOutput": map[string]any{"hookEventName": in.EventName(), "additionalContext": text}}
 		_ = json.NewEncoder(out).Encode(answer)
 	}
 	return 0

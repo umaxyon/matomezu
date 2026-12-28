@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/umaxyon/matomezu/clients/agenthook"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/home"
 	"github.com/umaxyon/matomezu/internal/ptyrun"
@@ -61,7 +62,7 @@ func (c runCmd) Run() error {
 		Reopened:          reopened,
 		Notice:            run.notice,
 		Answered: func(session string) {
-			sendContextUse(hookInput{SessionID: session, Host: w.hostID(), HookEventName: PermissionAnsweredName}, nil, liveGit(), runningAPI(aiwire.ContextUsePath))
+			agenthook.SendContextUse(agenthook.Input{SessionID: session, Host: w.hostID(), HookEventName: agenthook.PermissionAnsweredName}, nil, liveGit(), runningAPI(aiwire.ContextUsePath))
 		},
 		Newline:  run.newline,
 		Replaced: exeReplaced(),

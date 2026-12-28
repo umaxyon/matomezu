@@ -4,13 +4,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/umaxyon/matomezu/clients/agenthook"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 func TestOpencodeRefreshReports(t *testing.T) {
 	t.Parallel()
 	var calls []string
-	api := func(path string) hookAPI {
+	api := func(path string) agenthook.API {
 		return func(body []byte) ([]byte, error) {
 			calls = append(calls, path+" "+string(body))
 			return nil, nil
