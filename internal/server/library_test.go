@@ -83,7 +83,7 @@ func TestBooksInFoldersLookTheSameToTheAI(t *testing.T) {
 	}
 }
 
-// 書庫ホームとフォルダの下のブックも、ページの持ち主・触れた時刻・エンジンへ渡す行は、ブックの物として決まる
+// 書庫ホームとフォルダの下のブックも、ページの持ち主・エンジンへ渡す行は、ブックの物として決まる
 func TestBooksInFoldersAreBooksOfTheHub(t *testing.T) {
 	t.Parallel()
 	_, hub := newServerOn(t, Options{}, libraryStore(t, true))
@@ -98,9 +98,6 @@ func TestBooksInFoldersAreBooksOfTheHub(t *testing.T) {
 		if got := hub.bookOfEntry(page); got != book {
 			t.Fatalf("book of %s = %q; want %q", page, got, book)
 		}
-	}
-	if got := withoutYardBooks(yard, slices.Sorted(maps.Keys(hub.touched))); !slices.Equal(got, []string{"b1", "b2"}) {
-		t.Fatalf("touched = %v", hub.touched)
 	}
 	folders := func(steps ...engine.BulkAction) []string {
 		t.Helper()
@@ -278,9 +275,6 @@ func TestAIEditTicketsLeaveOutTheLibrary(t *testing.T) {
 	order := withoutYardBooks(yard, hub.order)
 	if slices.Contains(hub.order, storage.HomeID) || len(order) != 4 {
 		t.Fatalf("order = %v, yard books %v", hub.order, yard)
-	}
-	if _, ok := hub.touched[storage.HomeID]; ok {
-		t.Fatalf("touched = %v", hub.touched)
 	}
 }
 

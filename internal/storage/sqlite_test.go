@@ -8,7 +8,6 @@ import (
 	"maps"
 	"path/filepath"
 	"testing"
-	"time"
 )
 
 // ページかフォルダ 1 つの書き込み
@@ -145,87 +144,6 @@ func TestReopenKeepsDataAndRefusesNewerForm(t *testing.T) {
 	entries, _ := b.Entries()
 	if len(pages) != 1 || len(folders) != 1 || len(entries) != 1 || entries["p1"] != "b1" {
 		t.Fatalf("after reopen: pages %v, folders %v, entries %v", pages, folders, entries)
-	}
-}
-
-// ブックのフォルダの時刻は、フォルダを書いた時刻・その中のページとバインダを書いた時刻・バインダの中のページを書いた時刻・開いた時刻の、いちばん新しい物。
-// ほかのブックの時刻は動かない
-func TestTouchedIsTheNewestOfOpenedAndWrittenBelow(t *testing.T) {
-	s := open(t, filepath.Join(t.TempDir(), "data.db"))
-	if err := s.Apply(Batch{
-		Pages:   []RowWrite{row("p1", 0, `{"id":"p1"}`), row("p2", 0, `{"id":"p2"}`)},
-		Folders: []RowWrite{row("b1", 0, `{"id":"b1"}`), row("f1", 0, `{"folderRole":"binder","id":"f1"}`), row("b2", 0, `{"id":"b2"}`)},
-		Entries: []EntryPut{{"p1", "b1"}, {"f1", "b1"}, {"p2", "f1"}},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	got, err := s.Touched()
-	if err != nil || got["b1"] == "" || got["b2"] == "" {
-		t.Fatalf("touched after writing = %v, %v", got, err)
-	}
-	// バインダは、入っているブックの時刻に数える（それ自身の時刻は返さない）
-	if _, binder := got["f1"]; binder {
-		t.Fatalf("touched = %v; want no time for the binder f1", got)
-	}
-	last, other := got["b1"], got["b2"]
-	for _, step := range []struct {
-		name  string
-		batch Batch
-	}{
-		{"a page in the book", Batch{Pages: []RowWrite{row("p1", 1, `{"id":"p1","x":1}`)}}},
-		{"a page in the binder", Batch{Pages: []RowWrite{row("p2", 1, `{"id":"p2","x":1}`)}}},
-		{"the binder", Batch{Folders: []RowWrite{row("f1", 1, `{"folderRole":"binder","id":"f1","x":1}`)}}},
-		{"the book's folder", Batch{Folders: []RowWrite{row("b1", 1, `{"id":"b1","x":1}`)}}},
-	} {
-		time.Sleep(2 * time.Millisecond)
-		if err := s.Apply(step.batch); err != nil {
-			t.Fatal(err)
-		}
-		if got, _ = s.Touched(); got["b1"] <= last || got["b2"] != other {
-			t.Fatalf("touched after writing %s = %v; want b1 newer than %s and b2 still %s", step.name, got, last, other)
-		}
-		last = got["b1"]
-	}
-	// 開いた時刻は、置き場所に無い id にも残る。書いた時刻より新しければ、そちら
-	if err := s.Open("unsaved", "2030-01-01T00:00:00Z"); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Open("b1", "2030-01-02T00:00:00Z"); err != nil {
-		t.Fatal(err)
-	}
-	if got, _ = s.Touched(); got["unsaved"] != "2030-01-01T00:00:00Z" || got["b1"] != "2030-01-02T00:00:00Z" {
-		t.Fatalf("touched after opening = %v", got)
-	}
-	// 書いた時刻の方が新しければ、書いた時刻
-	if err := s.Open("b1", "2000-01-01T00:00:00Z"); err != nil {
-		t.Fatal(err)
-	}
-	if got, _ = s.Touched(); got["b1"] != last {
-		t.Fatalf("touched = %v; want the written time %s", got, last)
-	}
-}
-
-// 消したブック（RemovedBooks）は、開いた時刻が消える。ほかのブックの物は残る
-func TestRemovedBooksLoseOpened(t *testing.T) {
-	s := open(t, filepath.Join(t.TempDir(), "data.db"))
-	for _, id := range []string{"b1", "b2"} {
-		if err := s.Apply(Batch{
-			Folders: []RowWrite{row(id, 0, `{"id":"`+id+`"}`)},
-		}); err != nil {
-			t.Fatal(err)
-		}
-		if err := s.Open(id, "2030-01-01T00:00:00.000Z"); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := s.Apply(Batch{Folders: []RowWrite{{ID: "b2", Base: 1, Removed: true}}, RemovedBooks: []string{"b2"}}); err != nil {
-		t.Fatal(err)
-	}
-	if _, folders := stored(t, s); len(folders) != 1 || folders["b1"] == "" {
-		t.Fatalf("folders = %v", folders)
-	}
-	if touched, _ := s.Touched(); len(touched) != 1 || touched["b1"] != "2030-01-01T00:00:00.000Z" {
-		t.Fatalf("touched = %v; want only b1 at its opened time", touched)
 	}
 }
 
@@ -370,9 +288,6 @@ func TestMasterBookIsRemoved(t *testing.T) {
 	s := open(t, path)
 	if _, books := stored(t, s); len(books) != 1 || books["b1"] != `1 {"folderRole":"book","id":"b1"}` {
 		t.Fatalf("books' folders = %v", books)
-	}
-	if got, _ := s.Touched(); len(got) != 1 || got["b1"] == "" {
-		t.Fatalf("touched = %v", got)
 	}
 	if all, _ := s.Annotations(); len(all) != 0 {
 		t.Fatalf("annotations = %v", all)
@@ -990,9 +905,12 @@ func TestBooksBecomePagesAndFolders(t *testing.T) {
 		"a1": old, "b2": old, "c1": old, "d-broken": old, "e-other": old, old: HomeID}) {
 		t.Fatalf("entries = %v, %v", entries, err)
 	}
-	// 書いた時刻は、ブックの行の時刻を引き継ぐ（バインダとページも、ブックの時刻に数える）
-	if touched, _ := s.Touched(); !maps.Equal(touched, map[string]string{"a1": "at-a1", "b2": "at-b2", "c1": "at-c1", "d-broken": "at-d-broken", "e-other": "at-e-other"}) {
-		t.Fatalf("touched = %v", touched)
+	// 書いた時刻は、元のブックの行から引き継ぐ
+	for id, book := range map[string]string{"a1": "a1", "f1": "a1", "b2": "b2", "c1": "c1", "d-broken": "d-broken", "e-other": "e-other"} {
+		var at string
+		if err := s.(*sqlStorage).db.QueryRow(`SELECT updated_at FROM folders WHERE id = ?`, id).Scan(&at); err != nil || at != "at-"+book {
+			t.Fatalf("updated_at of %s = %q, %v", id, at, err)
+		}
 	}
 	var n int
 	if err := s.(*sqlStorage).db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE name = 'books'`).Scan(&n); err != nil || n != 0 {

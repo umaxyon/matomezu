@@ -353,12 +353,25 @@ func TestPostgresBackupIsAnSQLiteFile(t *testing.T) {
 
 // 形の古い PostgreSQL のデータベースは、開くときに最新の形に移し替わる（データは残る。前のデータはバックアップに）
 func TestOpenPostgresUpgradesAnOldForm(t *testing.T) {
+	checkPostgresUpgrade(t, DataVersion()-1)
+	if DataVersion()-1 != beforeDropOpened {
+		checkPostgresUpgrade(t, beforeDropOpened)
+	}
+}
+
+func checkPostgresUpgrade(t *testing.T, form int) {
+	t.Helper()
 	url := pgURL(t)
-	old, cleanup, err := freshSQLite(DataVersion()-1, t.TempDir())
+	old, cleanup, err := freshSQLite(form, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer cleanup()
+	if form == beforeDropOpened {
+		if _, err := old.db.Exec(`INSERT INTO opened VALUES ('b1', 'recent')`); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if _, err := old.db.Exec(`INSERT INTO pages (id, body, version, updated_at) VALUES ('p1', '{"id":"p1"}', 3, '2026-12-12T00:00:00.000Z')`); err != nil {
 		t.Fatal(err)
 	}
@@ -377,6 +390,10 @@ func TestOpenPostgresUpgradesAnOldForm(t *testing.T) {
 	defer s.Close()
 	if f, err := pgForm(c); err != nil || f != DataVersion() {
 		t.Fatalf("form after open: %d, %v", f, err)
+	}
+	var dropped bool
+	if err := c.QueryRow(`SELECT to_regclass('opened') IS NULL`).Scan(&dropped); err != nil || !dropped {
+		t.Fatalf("opened dropped = %v, %v", dropped, err)
 	}
 	ps, err := s.Pages()
 	if err != nil || len(ps) != 1 || ps[0].Version != 3 {

@@ -31,9 +31,7 @@ type writePlan struct {
 	removed []string        // 置いてあって消すブック
 	tickets *[]AIEditTicket // 書き換えた AI 編集チケットの並びの全部（変えなければ nil）
 	records []recordPut     // 変えたレコードの全部
-	quiet   bool            // 窓に知らせず、触れた時刻も残さない（テストの用意で状態を置き直すとき）
-	// untouched なら、窓に知らせても、触れた時刻は残さない（常駐が読めない物を移す・戻すとき。利用者がブックに触れたのでない）
-	untouched bool
+	quiet   bool            // 窓に知らせない（テストの用意で状態を置き直すとき）
 	// progress は、当てている間に、済んだ割合（0〜1）で何度か呼ぶ（要らなければ nil）
 	progress func(part float64)
 }
@@ -111,7 +109,6 @@ func (h *Hub) planWrites(out engine.Output, by, act, at, workroom string) (*writ
 		}
 		has[id] = true
 	}
-	plan.batch.RemovedBooks = plan.removed
 	// AI 編集チケット: 消すブックと、消すブックの外のページ・バインダの分を外し、AI のアクションなら 1 つ開く（変えたページとフォルダ。消す物と、書庫ホーム・ゴミ箱・フォルダは入れない）
 	tickets, ticketsChanged := h.aiEditTickets, false
 	removedTargets, goneRows := map[string]bool{}, map[string]bool{}
@@ -324,19 +321,6 @@ func (h *Hub) applyWrites(plan *writePlan, out engine.Output, p Perform, by, act
 	}
 	if !plan.quiet && (len(pages) > 0 || len(folders) > 0 || len(out.Settings) > 0 || len(records) > 0 || len(out.Counters) > 0 || len(annotations) > 0 || len(out.RecordAnnotations) > 0 || len(out.BookAnnotations) > 0) {
 		h.broadcastChanged(h.changedEvent(pages, folders, records, annotations, out, p, by, act))
-	}
-	for _, id := range out.Books {
-		if h.hasBook(id) && !plan.quiet && !plan.untouched {
-			h.touch(id, stamp())
-		}
-	}
-	// ゴミ箱や読めない物のフォルダから出たブックは、触った時刻も知らせ直す（ビジターの窓には、中に在る間は渡していない）
-	if tops && !plan.quiet {
-		for _, id := range h.order {
-			if at, ok := h.touched[id]; ok && !was[id] && !h.outOfSight(id) {
-				h.broadcastAllAbout(id, "touched", map[string]any{"book": id, "at": at})
-			}
-		}
 	}
 	h.checkWritten(plan, was, flipped)
 	if plan.tickets != nil {
