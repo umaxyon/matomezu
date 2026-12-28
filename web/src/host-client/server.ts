@@ -19,7 +19,7 @@
 import type { z } from "zod"
 import { fail, matomezuError, problem } from "../core/errors"
 import { namesPageMetaRow, type PageRow, pageMetaRowOf } from "../core/folders"
-import { type NeededRecord, unheldRecordOf } from "../core/held-records"
+import { type RecordAt, unheldRecordOf } from "../core/held-records"
 import type { Lang } from "../core/i18n/i18n"
 import type { UnreadableNotice } from "../core/library-settle"
 import {
@@ -292,17 +292,15 @@ export function serverClient(net: Net = browserNet): HostClient {
   }
   // 常駐に名乗るレコード: 一時に頼んだ物 asked のうち、常駐に在る物（窓の中だけで作った物の id は渡さない）。
   // まだ確かめられていないアクションバルクがある間は、前に名乗った物も持ち続ける（手放すと、行い直しが読む中身が無くなり、先に見せた変更が消える）
-  const recordsToHold = (asked: readonly NeededRecord[]): readonly NeededRecord[] => {
+  const recordsToHold = (asked: readonly RecordAt[]): readonly RecordAt[] => {
     const all = queue.count() > 0 ? [...recordRows.named(), ...asked] : asked
     const keys = new Set(all.filter(r => recordRows.all()[r.subject]?.[r.id] !== undefined).map(recordKeyOf))
     return [...keys].sort().map(recordOfKey)
   }
-  // 名乗りの答え answer を確かめた状態に当てる（hold.ts の applied）。current は、答えを待つ間に窓が持つ物を変えなかったか
-  const applyHeld = (asked: { records: readonly NeededRecord[] }, answer: HoldAnswer, current: boolean) => {
-    // 読んでいる間に来た答えは、読み終えたときにも当て直す（読みが名乗りより先に作られていれば、中身を抜いた行に戻るため）
-    noticed(() => recordRows.held(asked.records, answer.records, current))
-    heldPages = new Set([...answer.pages.map(p => p.id), ...(heldWhileAsking ?? [])])
-    for (const p of answer.pages) {
+  // 名乗ったステージエントリの中のページ held を、中身ごと確かめた状態に当て、持たなくなったページをページメタに戻す
+  const holdPages = (held: NonNullable<HoldAnswer["pages"]>, current: boolean) => {
+    heldPages = new Set([...held.map(p => p.id), ...(heldWhileAsking ?? [])])
+    for (const p of held) {
       if (replaces(confirmed.pages.get(p.id), p.page, p.version))
         confirmed.pages.set(p.id, { row: p.page, version: p.version })
       changed(p.id)
@@ -314,6 +312,12 @@ export function serverClient(net: Net = browserNet): HostClient {
       if (current) confirmed.pages.set(id, { row: pageMetaRowOf(have.row as PageRow), version: have.version })
       else heldPages.add(id)
     }
+  }
+  // 名乗りの答え answer を確かめた状態に当てる（hold.ts の applied）。current は、答えを待つ間に窓が持つ物を変えなかったか
+  const applyHeld = (asked: { records: readonly RecordAt[] }, answer: HoldAnswer, current: boolean) => {
+    // 読んでいる間に来た答えは、読み終えたときにも当て直す（読みが名乗りより先に作られていれば、中身を抜いた行に戻るため）
+    noticed(() => recordRows.held(asked.records, answer.records, current))
+    if (answer.pages) holdPages(answer.pages, current)
     show()
   }
   // 読んだ状態を入れる。読んでいる間に届いた知らせの方が新しければ、そちらを残す

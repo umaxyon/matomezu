@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test"
 import { WORKROOM } from "../../web/src/plugins/base/participant/workroom"
 import { SAMPLE_BOOKS } from "../sample-books"
-import { connected, dataOf, fakeServer, flush } from "./fake-server"
+import { connected, dataOf, fakeServer, flush, place } from "./fake-server"
 
 const REF = { subject: WORKROOM.id, id: "w1" }
 const ROOM = { id: "w1", name: "A" }
@@ -11,7 +11,7 @@ async function windowWithRow() {
   const s = fakeServer({
     ...dataOf([SAMPLE_BOOKS[0]!]),
     settings: null,
-    records: { [WORKROOM.id]: { w1: { id: "w1", unheld: true } } },
+    records: { [WORKROOM.id]: { w1: { id: "w1", "@unheld": true } } },
   })
   s.answer.holdRecords = refs =>
     refs.filter(r => r.id === "w1").map(r => ({ subject: r.subject, id: r.id, record: ROOM, version: 1 }))
@@ -58,4 +58,30 @@ test("holdRecords は、返した関数を呼ぶまで名乗り続け、つな�
   other()
   await flush()
   expect(heldRecords().at(-1)).toEqual([])
+})
+
+test("レコードだけを頼む名乗りには、ステージエントリを添えない", async () => {
+  const { store, sent } = await windowWithRow()
+  store.actions.withRecordsOf([REF], () => {})
+  await flush()
+  await flush()
+  const holds = sent.filter(x => x.url === "api/hold")
+  expect(holds.map(x => ["entries" in x, x.records])).toEqual([
+    [true, []],
+    [false, [REF]],
+    [false, []],
+  ])
+})
+
+test("まだ確かめられていないアクションがある間は、手放さない", async () => {
+  const s = await windowWithRow()
+  const release = s.store.actions.holdRecords([REF])
+  await flush()
+  s.answer.perform = () => null
+  expect(place(s.store)).toMatchObject({ ok: true })
+  await flush()
+  release()
+  await flush()
+  expect(s.heldRecords().at(-1)).toEqual(["w1"])
+  expect(s.row()).toEqual(ROOM)
 })

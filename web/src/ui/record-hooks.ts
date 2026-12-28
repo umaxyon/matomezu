@@ -63,7 +63,8 @@ export function useWholeRecord<const T extends SubjectId>(
 ): RecordOf<T> | typeof RECORD_WAITING | typeof NO_RECORD {
   const row = useRecord(subject, id)
   const { holdRecords } = useActions()
-  const there = row !== NO_RECORD
+  // 形が合わないと分かっても持ち続ける（手放すと抜いた行に戻り、頼み直しを繰り返す）
+  const there = useMatomezuState(s => s.records[subject]?.[id] !== undefined)
   useEffect(() => (there ? holdRecords([{ subject, id }]) : undefined), [there, subject, id, holdRecords])
   if (row === NO_RECORD) return NO_RECORD
   return isUnheldRecord(row) ? RECORD_WAITING : (row as RecordOf<T>)

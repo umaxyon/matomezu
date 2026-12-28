@@ -7,7 +7,7 @@ import type { ActionId, MessageKey } from "../core/catalog"
 import type { ActionContext, ActionOn } from "../core/def/action"
 import type { Library } from "../core/folders"
 import { withChanges } from "../core/folders-changes"
-import type { NeededRecord } from "../core/held-records"
+import type { RecordAt } from "../core/held-records"
 import { changesByCause, irreversibleRowsIn, rowChangesOf } from "../core/history"
 import type { Lang } from "../core/i18n/i18n"
 import type { Refused } from "../core/perform-refusals"
@@ -62,7 +62,7 @@ export function createPerform(deps: {
   newId: () => string
   localOnly: () => boolean // 行ったアクションを常駐に送らず窓の中に溜めるか
   withRecordsOf: Actions["withRecordsOf"]
-  keepRecords: (records: readonly NeededRecord[], dropped: () => void) => void // レコードを、窓の中だけの書き込みを捨てるまで持つ（捨てたら dropped を呼ぶ）
+  keepRecords: (records: readonly RecordAt[], dropped: () => void) => void // レコードを、窓の中だけの書き込みを捨てるまで持つ（捨てたら dropped を呼ぶ）
   history: Pick<
     ReturnType<typeof createHistorySteps>,
     "openStep" | "opened" | "record" | "recordLibrary" | "joinBulk" | "sendAlone"
@@ -215,7 +215,7 @@ export function createPerform(deps: {
     id: string,
     args: unknown,
     on: ActionOn | undefined,
-    records: readonly NeededRecord[],
+    records: readonly RecordAt[],
   ): AnsweredLater => {
     const confirmed = new Promise<Finished<ActionId> | HostRefused>((resolve, reject) => {
       // 待つ間に窓の中だけの書き込みを捨てたら、行わない（本物として常駐へ送らない）

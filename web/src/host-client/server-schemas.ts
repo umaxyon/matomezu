@@ -455,8 +455,9 @@ const rowSchema = <K extends "page" | "folder">(field: K) =>
 const RowSides = z.object({ before: z.unknown(), after: z.unknown() })
 const LibrarySides = z.object({ pages: z.record(z.string(), RowSides), folders: z.record(z.string(), RowSides) })
 // POST /api/hold の答え: 名乗ったステージエントリの中の全部のページと、名乗ったうちの在るレコード（中身ごと）
+// （ステージエントリを省いた名乗りなら、pages は無い）
 export const HOLD_ANSWER = z.object({
-  pages: z.array(z.object({ id: z.string(), page: z.unknown(), version: z.number().int() })),
+  pages: z.array(z.object({ id: z.string(), page: z.unknown(), version: z.number().int() })).optional(),
   records: z.array(z.object({ subject: z.string(), id: z.string(), record: z.unknown(), version: z.number().int() })),
 })
 // POST /api/asset-pages の答え: アセットを指すページの id

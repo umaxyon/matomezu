@@ -2,6 +2,8 @@ package server
 
 import (
 	"encoding/json"
+	"os"
+	"reflect"
 	"testing"
 
 	"github.com/umaxyon/matomezu/internal/engine"
@@ -53,7 +55,7 @@ func renameProject(t *testing.T, hub *Hub, id, name string) {
 
 func isUnheld(r map[string]json.RawMessage) bool {
 	_, name := r["name"]
-	return string(r["unheld"]) == "true" && !name && len(r["id"]) > 0
+	return string(r["@unheld"]) == "true" && !name && len(r["id"]) > 0
 }
 
 // 名乗らないレコードは後読みフィールドを抜いた行で、名乗ったレコードは中身ごと渡す（読みと知らせのどちらも）
@@ -73,7 +75,7 @@ func TestAWindowGetsWholeOnlyTheRecordsItHolds(t *testing.T) {
 	if r := read(c.id); !isUnheld(r) {
 		t.Fatalf("a window that holds nothing read %s", r)
 	}
-	if r := read(""); string(r["name"]) != `"P"` || r["unheld"] != nil {
+	if r := read(""); string(r["name"]) != `"P"` || r["@unheld"] != nil {
 		t.Fatalf("a read without a window = %s", r)
 	}
 	renameProject(t, hub, id, "Q")
@@ -89,7 +91,7 @@ func TestAWindowGetsWholeOnlyTheRecordsItHolds(t *testing.T) {
 		t.Fatalf("hold = %s", held[0]["record"])
 	}
 	renameProject(t, hub, id, "R")
-	if r := changedRecords(t, c.conn)[id]; string(r["name"]) != `"R"` || r["unheld"] != nil {
+	if r := changedRecords(t, c.conn)[id]; string(r["name"]) != `"R"` || r["@unheld"] != nil {
 		t.Fatalf("changed to a window that holds the record = %s", r)
 	}
 	if r := read(c.id); string(r["name"]) != `"R"` {
@@ -102,7 +104,7 @@ func TestAWindowGetsWholeOnlyTheRecordsItHolds(t *testing.T) {
 	}
 	// 条件のフィールドが無いレコードは、中身ごと
 	laterIn(hub, "nothing")
-	if r := read(c.id); string(r["name"]) != `"R"` || r["unheld"] != nil {
+	if r := read(c.id); string(r["name"]) != `"R"` || r["@unheld"] != nil {
 		t.Fatalf("a record without the field of onlyWith = %s", r)
 	}
 }
@@ -131,5 +133,44 @@ func TestAVisitorCannotHoldARecordOfAKindNotShownToVisitors(t *testing.T) {
 	}
 	if n := hold(false); n != 0 {
 		t.Fatalf("a visitor held %d records of a kind not shown to visitors", n)
+	}
+}
+
+// 抜き方は、窓（web/src/core/held-records.ts の unheldRecordOf）と同じ。同じ表を test/core/held-records.test.ts も読む
+func TestUnheldRecordFollowsTheTableTheWindowFollows(t *testing.T) {
+	t.Parallel()
+	raw, err := os.ReadFile("testdata/unheld-records.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Why    string
+		Later  engine.HeldLater
+		Record json.RawMessage
+		Row    map[string]any
+	}
+	if err := json.Unmarshal(raw, &cases); err != nil || len(cases) == 0 {
+		t.Fatal(len(cases), err)
+	}
+	for _, c := range cases {
+		out, err := unheldRecord(&c.Later, c.Record)
+		var row map[string]any
+		if err != nil || json.Unmarshal(out, &row) != nil || !reflect.DeepEqual(row, c.Row) {
+			t.Errorf("%s: %s, %v", c.Why, out, err)
+		}
+	}
+}
+
+// ステージエントリを省いた名乗りは、前に名乗ったステージエントリを変えず、ページを返さない
+func TestHoldingOnlyRecordsKeepsTheEntries(t *testing.T) {
+	t.Parallel()
+	hub, _, c := bulkHub(t, heldOther)
+	hub.Hold(c.id, []string{"b1"}, nil)
+	if pages, held, ok := hub.Hold(c.id, nil, nil); !ok || pages != nil || held == nil {
+		t.Fatalf("hold = %v, %v, %v", pages, held, ok)
+	}
+	placeOnBoth(t, hub)
+	if got := changedPages(t, c); got["p1"]["unheld"] != nil || string(got["q1"]["unheld"]) != "true" {
+		t.Fatalf("pages = %v", got)
 	}
 }

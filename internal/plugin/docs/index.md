@@ -765,6 +765,7 @@
 - `RecordOn`
 - `RecordRead`
 - `RecordReader`
+- `RecordRowOf`
 - `Rect`
 - `RefreshMode`
 - `RichLine`

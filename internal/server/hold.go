@@ -17,7 +17,7 @@ import (
 
 // Hold は、窓 id が中身を持つステージエントリを entries に、レコードを records にし、その中の全部のページの行（中身ごと。{"id", "page", "version"}）と、
 // 在るレコードの行（中身ごと。{"subject", "id", "record", "version"}）を返す
-// （名乗りと行を同じ排他で決めるので、返した行より後の変更は、中身ごと知らせる）。知らない窓なら ok が false
+// （名乗りと行を同じ排他で決めるので、返した行より後の変更は、中身ごと知らせる）。entries が nil なら、名乗ったステージエントリは変えず、pages も nil。知らない窓なら ok が false
 func (h *Hub) Hold(id string, entries []string, records []engine.RecordRef) (pages, held []map[string]any, ok bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -25,12 +25,16 @@ func (h *Hub) Hold(id string, entries []string, records []engine.RecordRef) (pag
 	if !ok {
 		return nil, nil, false
 	}
+	_, window := h.clients[id]
+	held = h.holdRecords(c, records, window)
+	if entries == nil {
+		return nil, held, true
+	}
 	c.holding = make(map[string]bool, len(entries))
 	for _, e := range entries {
 		c.holding[e] = true
 	}
 	// ビジターの窓には、見せるページだけを渡す（visitor.go）
-	_, window := h.clients[id]
 	pages = []map[string]any{}
 	for _, page := range slices.Sorted(maps.Keys(h.pages)) {
 		if h.holds(c, page) && (window || h.visitorSees(page)) {
@@ -41,7 +45,7 @@ func (h *Hub) Hold(id string, entries []string, records []engine.RecordRef) (pag
 			pages = append(pages, map[string]any{"id": page, "page": r.body, "version": r.version})
 		}
 	}
-	return pages, h.holdRecords(c, records, window), true
+	return pages, held, true
 }
 
 // AssetPages は、アセット asset を指すページの id（id の順）。窓が中身を持たないページからも、落としたファイルと同じ物を探すため（中身は、窓が名乗って取る）

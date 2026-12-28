@@ -6,7 +6,7 @@ import type { BulkFill } from "../core/bulk"
 import type { ActionId, DialogId, ItemId, MessageKey, SubjectId, ToolId } from "../core/catalog"
 import type { ActionOn, PageTarget } from "../core/def/action"
 import type { Point, Size } from "../core/geom"
-import type { NeededRecord } from "../core/held-records"
+import type { RecordAt } from "../core/held-records"
 import type { ArgsOf, ResultOf, TargetOf } from "../core/perform"
 import type { Refused } from "../core/perform-refusals"
 import type { ItemPage } from "../core/placed"
@@ -98,9 +98,9 @@ export interface WindowActions {
   // ステージエントリ entries の中身を、開かずに、返した関数を呼ぶまで持つ（描くのに開いていない物の中身を使うビューが、描いている間だけ持つ。スクラップトレイの絵など）
   holdContents(entries: readonly string[]): () => void
   // レコード refs を、後読みフィールドまで全部持ってから run を行う（持っていれば、すぐ行う。無いレコードは待たない）。完了したチケットを動かす前などに使う
-  withRecordsOf(refs: readonly NeededRecord[], run: () => void): void
+  withRecordsOf(refs: readonly RecordAt[], run: () => void): void
   // レコード refs を、返した関数を呼ぶまで全部持つ（ビューが描いている間だけ持つ。ui/record-hooks.ts の useWholeRecord）
-  holdRecords(refs: readonly NeededRecord[]): () => void
+  holdRecords(refs: readonly RecordAt[]): () => void
   closeDialog(): void
   // 開いているダイアログの下書きを置く（NO_DIALOG_PREVIEW で消す）。ダイアログを閉じると下書きも消える
   previewDialog(preview: DialogPreview | typeof NO_DIALOG_PREVIEW): void

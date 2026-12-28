@@ -8,7 +8,7 @@ import type { CoreCatalog } from "../core/core-catalog"
 import type { ActionOn } from "../core/def/action"
 import type { Folder, Folders, Library, PageRow, Pages } from "../core/folders"
 import type { UnreadableItem } from "../core/folders-unreadable"
-import type { NeededRecord } from "../core/held-records"
+import type { RecordAt } from "../core/held-records"
 import type { History, HistoryStep, RowChange } from "../core/history"
 import type { Lang, Params } from "../core/i18n/i18n"
 import { type Books, splitTrash } from "../core/library"
@@ -81,7 +81,7 @@ export interface MatomezuState {
   // 開いていないのに、一時に中身を頼んだステージエントリの id（withContentsOf・holdContents。頼んだ数だけ並ぶ。heldEntries に入り、済んだら・手放したら外す）
   askedContents: readonly string[]
   // 一時に中身を頼んだレコード（withRecordsOf・holdRecords。頼んだ数だけ並び、済んだら・手放したら 1 つずつ減る。ホストクライアントが常駐に名乗る）
-  askedRecords: readonly NeededRecord[]
+  askedRecords: readonly RecordAt[]
   lastWindow: boolean // この窓が、最後にフォーカスされた窓か（ホストクライアントが、常駐のレコードの知らせに添えられた値で入れる）
   // ステージエントリの id → 画面の履歴（この画面で利用者が行ったアクションだけ。読み直すと消える）。画面の履歴の段がいくつかのステージエントリを変えたら、その全部に同じ画面の履歴の段が入る
   history: Readonly<Record<string, History>>
