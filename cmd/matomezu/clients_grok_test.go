@@ -343,3 +343,20 @@ func TestGrokHooksSendTheContextUse(t *testing.T) {
 		t.Errorf("sent %q, want %q", sent, want)
 	}
 }
+
+// 常駐が立っていなくても、フックは落ちずに終わる
+func TestGrokHooksWithoutServer(t *testing.T) {
+	h, _ := fakeGrok(t, nil)
+	h.API = func(string) agenthook.API { return nil }
+	h.prompt(grokIn(`{"sessionId":"S","hook_event_name":"UserPromptSubmit","prompt":"hi"}`), nil)
+	h.model(grokIn(`{"sessionId":"S","hook_event_name":"SessionStart"}`))
+	for name, got := range map[string][]byte{
+		"edit": h.edit(grokIn(`{"sessionId":"S","hook_event_name":"PreToolUse","toolName":"search_replace","toolInput":{"file_path":"a.txt"}}`)),
+		"stop": h.stop(grokIn(`{"sessionId":"S","hook_event_name":"Stop","reason":"end_turn"}`)),
+	} {
+		if len(got) != 0 {
+			t.Errorf("%s answered without a server: %s", name, got)
+		}
+	}
+	h.contextUse(grokIn(`{"sessionId":"S","hook_event_name":"PostToolUse","toolName":"read_file"}`))
+}

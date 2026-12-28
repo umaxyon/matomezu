@@ -234,11 +234,15 @@ func (h desktopHooks) carryByLinks(in grokdesktop.Input) {
 	if len(links) == 0 {
 		return
 	}
+	api := h.API(aiwire.TalkedPath)
+	if api == nil {
+		return
+	}
 	body, _ := json.Marshal(aiwire.TalkedCandidates{
 		SessionID: session, Candidates: links, Moved: true, Joined: aiwire.JoinedApart, JoinedMax: grokprogram.JoinedMax,
 	})
 	var talk aiwire.SessionTalk
-	if got, err := h.API(aiwire.TalkedPath)(body); err != nil || json.Unmarshal(got, &talk) != nil || talk.Joined != aiwire.JoinedHeld {
+	if got, err := api(body); err != nil || json.Unmarshal(got, &talk) != nil || talk.Joined != aiwire.JoinedHeld {
 		return
 	}
 	_ = os.Remove(file)

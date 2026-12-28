@@ -463,6 +463,32 @@ func TestDesktopMovedConversationAsksToBeCarried(t *testing.T) {
 	}
 }
 
+// 常駐が立っていなくても、フックは落ちずに終わる（作り直された会話の、書き留めた link があっても。link は残し、常駐が立ってから頼む）
+func TestDesktopHooksWithoutServer(t *testing.T) {
+	h := testDesktopHooks(t, nil)
+	h.API = func(string) agenthook.API { return nil }
+	links := filepath.Join(h.held, "C"+linksSuffix)
+	if err := os.WriteFile(links, []byte("L1"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	in := grokdesktop.Input{ConversationID: "C"}
+	for name, run := range map[string]func() []byte{
+		"session-start": func() []byte { return h.sessionStart(in) },
+		"prompt":        func() []byte { return h.prompt(in, nil) },
+		"pre-tool":      func() []byte { return h.preTool(in) },
+		"post-tool":     func() []byte { return h.postTool(in) },
+		"pre-compact":   func() []byte { return h.preCompact(in) },
+		"stop":          func() []byte { return h.stop(in) },
+	} {
+		if got := string(run()); strings.Contains(got, "additional_context") {
+			t.Errorf("%s: %s", name, got)
+		}
+	}
+	if _, err := os.Stat(links); err != nil {
+		t.Errorf("the links are gone: %v", err)
+	}
+}
+
 // 作業フォルダを移すツールの前に行き先を書き留め、作り直された会話の最初のツールのフックが、前の会話を名指して参加を引き継がせる。
 // 届かなければ頼み直し、移ったら参加を伝える文と watch の動かし方を渡す。利用者が同じフォルダで始めた会話と、サブエージェントは引き継がない
 func TestDesktopMoveNamesTheConversationItLeft(t *testing.T) {
