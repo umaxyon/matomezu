@@ -65,6 +65,12 @@ export const register: Register = on => {
     })()
     return started
   })
+  // 会話のクリアは覚えた値（鳥を出すか）を消すのに、session.start は来ない（出どころ: Claude Code 2.1.358 の mod の API の型）。訊き直さないと、次のターンの終わりまで鳥が出ない
+  on("classic.SessionStart", async ($, e, next) => {
+    const started = await next(e)
+    if (e.source === "clear" && !onTerminal) void learnOpenChoice($)
+    return started
+  })
   on("turn.start", async ($, e, next) => {
     // サブエージェントのターンは見ない
     if (e.agentId === undefined) {
