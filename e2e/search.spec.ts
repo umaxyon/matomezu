@@ -236,6 +236,13 @@ test("図面では線のキャプションの当たりに枠を付け、閉じ�
   await expect(line).toHaveAttribute("data-selected", "true")
 })
 
+// 大きさを測るために検索ダイアログを開き、中の字のフォントが読めるまで待つ（読めるまでは代わりのフォントで描かれ、高さが 1px 違う）
+async function openToMeasure(page: Page) {
+  await page.keyboard.press("ControlOrMeta+f")
+  await expect(dialog(page)).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+}
+
 // 検索ダイアログの見出しをつかんで、窓の (x, y) まで動かす（離さない）
 async function dragHead(page: Page, x: number, y: number) {
   const at = (await dialog(page).getByText("検索", { exact: true }).boundingBox())!
@@ -248,7 +255,7 @@ test("検索ダイアログを動かしている間に Escape を押すと、閉
   page,
 }) => {
   await markdownBook(page, "猫")
-  await page.keyboard.press("ControlOrMeta+f")
+  await openToMeasure(page)
   const first = (await dialog(page).boundingBox())!
   await dragHead(page, 300, 300)
   await expect.poll(async () => (await dialog(page).boundingBox())!.x).toBeLessThan(first.x - 50)
@@ -272,7 +279,7 @@ test("検索ダイアログを動かしている間に Escape を押すと、閉
 
 test("右下へ寄せた検索ダイアログは、窓を縮めても見出しをつかめる所に残り、窓を戻すと元の所へ戻る", async ({ page }) => {
   await markdownBook(page, "猫")
-  await page.keyboard.press("ControlOrMeta+f")
+  await openToMeasure(page)
   const view = page.viewportSize()!
   await dragHead(page, view.width - 5, view.height - 5)
   await page.mouse.up()
