@@ -1,6 +1,6 @@
 package desktop
 
-// アプリの裏の daemon（会話を動かすプロセス）の口。会話のクリアとコンパクトを頼むのに使う。
+// アプリの裏の daemon（会話を動かすプロセス）の口。会話の名前の変更・クリア・コンパクトを頼むのに使う。
 // アプリが公式に約束した口ではないので、頼る所はこのファイルと、つなぎ方の daemon_dial_*.go に閉じ、知らない形なら使えないとする。
 // 鍵は要らず、利用者本人だけが開ける。形の出どころは、アプリ 3.36.4 の extensions/cursor-agent-host の 9544.js（名前の決め方）と
 // daemon.cjs（agent.v1.AgentHostService）と、実物の答え
@@ -163,6 +163,7 @@ const sessionIdle = "AGENT_HOST_SESSION_STATUS_IDLE"
 // daemonSession は、daemon が答える会話の様子
 type daemonSession struct {
 	ID          string          `json:"sessionId"`
+	Title       string          `json:"title"`
 	Status      string          `json:"status"`
 	LastEventID string          `json:"lastEventId"`
 	Model       json.RawMessage `json:"requestedModel"` // 読まずに、頼みにそのまま添える
@@ -170,6 +171,27 @@ type daemonSession struct {
 
 // session は、会話 id の様子（しまった会話も。要る項目の無い答えは、知らない形として失敗にする）
 func (d Daemon) session(ctx context.Context, id string) (daemonSession, error) {
+	s, err := d.lookupSession(ctx, id)
+	if err == nil && (s.Status == "" || s.LastEventID == "" || len(s.Model) == 0 || string(s.Model) == "null") {
+		return daemonSession{}, &DaemonError{Method: "ListSessions", Status: http.StatusOK, Code: "unknown-shape"}
+	}
+	return s, err
+}
+
+// SetSessionTitle は、デスクトップ版の一覧で会話を特定し、異なる題だけを書く。空の題で消す操作はしない。
+func (d Daemon) SetSessionTitle(ctx context.Context, id, title string) error {
+	if id == "" || strings.TrimSpace(title) == "" {
+		return errors.New("missing conversation or title")
+	}
+	s, err := d.lookupSession(ctx, id)
+	if err != nil || s.Title == title {
+		return err
+	}
+	return d.call(ctx, "SetSessionTitle", map[string]string{"sessionId": id, "title": title}, &struct{}{})
+}
+
+// lookupSession は一覧のうち指定した会話だけを返す。新しい会話にはまだモデルや出来事がないことがある。
+func (d Daemon) lookupSession(ctx context.Context, id string) (daemonSession, error) {
 	const method = "ListSessions"
 	var list struct {
 		Sessions []daemonSession `json:"sessions"`
@@ -181,9 +203,6 @@ func (d Daemon) session(ctx context.Context, id string) (daemonSession, error) {
 	for _, s := range list.Sessions {
 		if s.ID != id {
 			continue
-		}
-		if s.Status == "" || s.LastEventID == "" || len(s.Model) == 0 || string(s.Model) == "null" {
-			return daemonSession{}, &DaemonError{Method: method, Status: http.StatusOK, Code: "unknown-shape"}
 		}
 		return s, nil
 	}
