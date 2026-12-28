@@ -131,10 +131,10 @@ export const opencodeDesktop: EnvProgram = {
   ...shared,
   title: "WSL の OpenCode デスクトップ版",
   humanFirst: [
-    "「Enable plugin \"matomezu\"?」と出たら、許す",
+    "「プラグイン「matomezu」を有効にしますか？」と出たら、「有効にする」を押す",
     "新しい会話を開き、何か 1 文打つ（プロジェクトのフォルダを選ぶ画面は開かない。WSLg が固まることがある）",
   ],
-  humanReopen: "アプリの窓を閉じる。道具がもう一度開く",
+  humanReopen: "アプリの窓を閉じる（「終了」を聞かれたら押す）。道具がもう一度開く",
   // アプリが広げた、裏のサーバーのフォルダの名前（2.6.7-x64-… の形）
   version: place => {
     const dir = join(place.dir, "xdg/data/rune-opencode.stable/cli")

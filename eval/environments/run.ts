@@ -150,9 +150,17 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
       await until("窓が閉じる", HUMAN, () => app?.exitCode !== null || app?.signalCode !== null)
       app = open(launch)
       human(`開き直した窓でさっきの会話を開き、「${BACK}」と打つ`)
-      await until("開き直した窓に打った文", HUMAN, () => script.back !== "")
-      if (script.back !== script.now) throw new Error("前と違う会話に打たれた")
-      return ping()
+      // 開き直した窓が新しい会話の画面を出すことがある。別の会話に打たれたら、前の会話を開いてもらう
+      let other = ""
+      await until("前の会話に、開き直した窓から打った文", HUMAN, () => {
+        if (script.back !== "" && script.back !== script.now && script.back !== other) {
+          other = script.back
+          human(`別の会話に打たれた。会話の一覧から、参加している会話を開いて「${BACK}」と打つ`)
+        }
+        return script.back !== "" && script.back === script.now
+      })
+      const wake = await ping()
+      return other ? `${wake}（初めは別の会話に打たれた）` : wake
     }
     flow.leave = async () => {
       await idle()
