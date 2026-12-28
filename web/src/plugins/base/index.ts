@@ -49,7 +49,8 @@ import {
   TOUR_CLOSE_REQUEST_OPEN,
 } from "./close-request"
 import { CONTEXT_MENU_STATES, MENU_CLOSE, MENU_KEYS, type PRESSED_ANCHOR } from "./context-menu"
-import { DIALOG_CLOSE, DIALOG_KEYS, DIALOG_SUBMIT, DIALOG_SUBMIT_WRITING } from "./dialog-host"
+import { DIALOG_CLOSE, DIALOG_KEYS, DIALOG_SUBMIT } from "./dialog-host"
+import { DIALOG_SUBMIT_WRITING, DIALOG_SUBMIT_WRITING_KEYS } from "./dialog-submit-writing"
 import { EXAMPLE_COPY, EXAMPLE_COPY_OPEN, EXAMPLES_CHECK, EXAMPLES_FOLDER, SAMPLE_LOOK_LANDMARK } from "./examples"
 import { HISTORY_KEYS, HISTORY_REVERT, REDO, UNDO } from "./history"
 import { IMAGE_VIEW_DIALOG } from "./image-attach"
@@ -1561,6 +1562,7 @@ export const BASE = defineBuiltin(
       ...TOOL_PICKER_KEYS,
       ...ZOOM_KEYS,
       ...DIALOG_KEYS,
+      ...DIALOG_SUBMIT_WRITING_KEYS,
       ...MENU_KEYS,
       ...HISTORY_KEYS,
       ...LIBRARY_KEYS,

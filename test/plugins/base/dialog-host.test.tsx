@@ -222,4 +222,7 @@ test("ダイアログの複数行のテキストFormでは、Mod+Enter で決ま
   })
   press("伝言", true)
   expect(submits).toBe(1)
+  // スタンドを開いている間は、ダイアログの文の中でも決めない
+  press("文", true)
+  expect(submits).toBe(1)
 })
