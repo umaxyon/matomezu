@@ -29,7 +29,7 @@ import { DATABASE_CATEGORY } from "./backup/ui"
 export { useTakeBackup } from "./backup/ui"
 export { DeveloperLogView } from "./developer-log/ui"
 
-import { BOOK_LOOK_ICONS, BOOK_LOOK_SETTING_VIEWS } from "./book-look/ui"
+import { BOOK_LOOK_SETTING_VIEWS } from "./book-look/ui"
 import { BOOK_NAME } from "./book-name/ui"
 import { BOOK_NEW_DIALOG_VIEWS } from "./book-new/ui"
 import { BOOKMARK_HOST, type BookmarksProps } from "./bookmarks/ui"
@@ -344,6 +344,7 @@ export {
   pageTypeIconOf,
   useNewPage,
   usePaperControls,
+  useSettingControls,
 } from "./pages/ui"
 export {
   AdminCrown,
@@ -453,7 +454,6 @@ export {
 import type { PrintSheetProps } from "./print-preview/ui"
 
 // ページの設定の項目とステージエントリが持つ設定の項目のコンポーネントの並び（基本設定のダイアログが使う）
-export { useSettingControls } from "./book-settings/ui"
 export {
   type BrowserCode,
   type BrowserInUse,
@@ -714,7 +714,6 @@ export const BASE_UI = definePluginUi(BASE, {
   commandIcons: {
     ...STAGE_ICONS,
     ...ZOOM_ICONS,
-    ...BOOK_LOOK_ICONS,
     ...PAGE_SETTINGS_ICONS,
     ...PRINT_PREVIEW_ICONS,
     ...HISTORY_ICONS,

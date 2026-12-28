@@ -81,5 +81,9 @@ export const PAGE_MESSAGES = defineMessages({
   "Right only": { en: "Right", ja: "右だけ" },
   "Down only": { en: "Down", ja: "下だけ" },
   "All ways": { en: "All", ja: "上下左右" },
+  "Change pages": { en: "Change pages", ja: "ページをまとめて変える" },
+  "Book settings…": { en: "Book settings…", ja: "ブックの設定…" },
+  // 基本設定のダイアログのブックのタブ
+  Book: { en: "Book", ja: "ブック" },
   "The shapes do not fit on the paper": { en: "The shapes do not fit on the paper", ja: "形が紙に入りません" },
 })

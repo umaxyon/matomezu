@@ -9,6 +9,7 @@ import {
   BINDER_SETTINGS,
   BINDER_SETTINGS_DIALOG,
   BINDER_SETTINGS_OPENED,
+  BOOK_SETTINGS,
   NEW_PAGE_DIALOG,
   PAGE_ADD_AFTER,
   PAGE_BOOK_SETTINGS,
@@ -29,12 +30,13 @@ import { PageBookSettingsDialog } from "./PageBookSettingsDialog"
 import { PageDeleteDialog } from "./PageDeleteDialog"
 import { TypeSettingsDialog } from "./TypeSettingsDialog"
 
-// 開いている物（ページかバインダ）の設定を開くコマンドのアイコン
+// 開いている物（ページ・ブック・バインダ）の設定を開くコマンドのアイコン
 export const PAGE_SETTINGS_ICONS = {
   [PAGE_SETTINGS.id]: GEAR_ICON,
   [PAGE_SETTINGS_OF.id]: GEAR_ICON,
   [PAGE_BOOK_SETTINGS.id]: GEAR_ICON,
   [BINDER_SETTINGS_OPENED.id]: GEAR_ICON,
+  [BOOK_SETTINGS.id]: GEAR_ICON,
   // ページタブ・バインダのタブ・ページ一覧・参照の右クリックのメニューの行（背景を編集は stage が結ぶ）
   [PAGE_DUPLICATE_COMMAND.id]: MENU_ICONS.duplicate,
   [PAGE_DELETE.id]: MENU_ICONS.delete,
@@ -58,4 +60,5 @@ export const PAGE_DIALOG_VIEWS = {
 export { PagePaneHost, type PagePaneHostProps } from "./PagePaneHost"
 export { type PaperValue, usePaperControls } from "./PaperControls"
 export { pageTypeIconOf } from "./page-type-icon"
+export { useSettingControls } from "./SettingControls"
 export { useNewPage } from "./useNewPage"

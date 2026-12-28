@@ -10,11 +10,11 @@ import { NO_BOOK } from "../../../store/commands/def"
 import { useMessages } from "../../../ui/i18n"
 import { useCatalog, useUiCatalog } from "../../../ui/store-context"
 import { usePerform, useTryPerform } from "../../../ui/view-hooks"
+import { BOOK_UPDATE, outermostSettingDefs, ownSettings, settingDefs } from "../book-settings"
 import { useRefusalText, useToastRefused } from "../dialog-host/refusal-hooks"
 import { helpOf } from "../dialog-host/SettingLine"
 import { kit } from "../kit"
-import { PAGE_UPDATE } from "../pages/page-update"
-import { BOOK_UPDATE, outermostSettingDefs, ownSettings, settingDefs } from "."
+import { PAGE_UPDATE } from "./page-update"
 
 // 項目を持つ所: ページ（変えるページ。無ければ NO_PAGE）か、ステージエントリのブック（無ければ NO_BOOK）
 export type SettingsAt = { of: "page"; page: Page | typeof NO_PAGE } | { of: "outermost"; book: Book | typeof NO_BOOK }

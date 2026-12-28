@@ -9,7 +9,6 @@ import { type DialogProps, NO_HELP } from "../../../ui/plugin"
 import { useCatalog, useUiCatalog } from "../../../ui/store-context"
 import { NO_PERMISSION, useAllowed, usePageById } from "../../../ui/view-hooks"
 import { NO_LINE_LABEL, typeSettingLinesOf } from "../book-settings"
-import { useSettingControls } from "../book-settings/SettingControls"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton, Fields } from "../dialog-host/FormParts"
 import { helpOf, SettingLineGroup } from "../dialog-host/SettingLine"
@@ -17,6 +16,7 @@ import { kit } from "../kit"
 import type { TypeSettingsArgs } from "./commands"
 import { PagePaneHost } from "./PagePaneHost"
 import { PAGE_UPDATE } from "./page-update"
+import { useSettingControls } from "./SettingControls"
 
 export function TypeSettingsDialog({ args, onClose }: DialogProps<TypeSettingsArgs>) {
   const t = useMessages(kit)
