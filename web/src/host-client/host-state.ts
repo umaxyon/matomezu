@@ -62,21 +62,18 @@ export function createHostState({ during, instance }: HostStateDeps) {
     setPendingMessages,
     setPermissionAsks,
     setToolDenials,
-    setUpdateStatus,
-    // 知らせで届いたホストどうしの入口の様子・ほかのホストの様子（読んでいる間なら、読み終えたときにも当て直す）
+    // 知らせ（更新の様子は、新しい版の確かめの答えも）で届いた、更新の様子・ホストどうしの入口の様子・ほかのホストの様子（読んでいる間なら、読み終えたときにも当て直す）
+    applyUpdateStatus: (status: UpdateStatus) => during.noticed(() => setUpdateStatus(status)),
     applyHostStatus: (status: HostStatus) => during.noticed(() => setHostStatus(status)),
     applyHostPeers: (peers: HostPeers) => during.noticed(() => setHostPeers(peers)),
-    // 読んだ状態 data の、ホストの様子を入れる（読んでいる間に届いた知らせを当て直す前に呼ぶ）
-    takeHosts: (data: z.output<typeof DataSchema>) => {
+    // 読んだ状態 data の、ホストとほかのホストの様子・プラグインの版・更新の様子を入れる（読んでいる間に届いた知らせを当て直す前に呼ぶ）
+    take: (data: z.output<typeof DataSchema>) => {
       if (data.host) setHostStatus(data.host)
       if (data.aiPrograms) {
         aiPrograms = data.aiPrograms
         instance()?.setAiPrograms(data.aiPrograms)
       }
       if (data.hostPeers) setHostPeers(data.hostPeers)
-    },
-    // 読んだ状態 data の、プラグインの版と更新の様子を入れる（読んでいる間に届いた知らせを当て直したあとに呼ぶ）
-    takeVersions: (data: z.output<typeof DataSchema>) => {
       if (data.enabledPlugins) {
         const plugins = data.plugins ?? []
         hostPlugins = {
