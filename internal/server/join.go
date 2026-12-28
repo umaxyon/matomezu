@@ -8,7 +8,7 @@ package server
 // 参加者・ワークルームはアクションの結果（レコード）が持つ。ここが持つ常駐だけが持つ参加者の記録はアクションを通さない記録で、参加者の id ごとに
 //   - 最後に呼ばれた時刻（参加者が決まった /api/ai の呼び出しのたびに更新。前に窓に知らせてから callsAnnounceGap 以上たっていたときだけ、置き場所に書いて窓に知らせる）
 //   - セッション id（join のときに MCP が添えるか、ターンの始まりの AI のフックが結ぶ。置き場所に残す）と、それを結んだ所（join の MCP か、ターンの始まりの AI のフックか）
-//   - 参加を伝えたかの印（置き場所に残す。伝えたのは、参加者が決まった呼び出しへの返事のヘッダ、またはターンの始まりの AI のフック）
+//   - 参加を伝えたかの印（置き場所に残す。伝えたのは、参加者が決まった呼び出しの結果のヘッダ、またはターンの始まりの AI のフック）
 //   - 前の会話から移したか、同じ会話のまま空になったことを、その会話の AI にまだ伝えていない印（置き場所に残す。伝えるのはターンの始まりの AI のフック。join_session.go の tellAgainLocked）
 //   - チャットスレッドの id（フックが talked に添える。置き場所に残す。AI のプログラムごと替わった新しい会話へ参加者を移すのに使う。join_session.go の rebindByThread）
 //   - モデル（AI のフックが知らせる〈model.go〉か、MCP が X-Matomezu-Model ヘッダで添える。あとに届いた方を使う。置き場所に残し、変わったら窓に知らせる）
@@ -106,7 +106,7 @@ type participantLive struct {
 	PendingUpdate string            `json:"pendingUpdate,omitempty"`
 	Stalled       bool              `json:"stalled,omitempty"`      // 停滞している（stall.go）
 	WaitingWakes  int               `json:"waitingWakes,omitempty"` // 未配達のメッセージ（AI 未達）の数（waiting_wakes.go。0 は省く）
-	// AskingPermission は、AI のプログラムがツールの使用の許可を利用者に求めていて、利用者がまだ答えていない（stall.go の askingTools）
+	// AskingPermission は、AI のプログラムがツールの使用の許可を利用者に求めていて、利用者がまだ答えていない（permission_ask.go の askingPermissionLocked）
 	AskingPermission bool `json:"askingPermission,omitempty"`
 	// WorkingUnreached は、起こす知らせの通り道が切れたまま、ターンの途中か（stall.go の workingUnreachedLocked）
 	WorkingUnreached bool `json:"workingUnreached,omitempty"`
@@ -529,29 +529,6 @@ func (o Options) aiJoin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, done)
-}
-
-// showRefusal は、参加者 id の AI が show を頼んだときの断りの理由と文（参加が確定してワークルームに入っている AI なら、どちらも空）。
-// プラグインが断る（ワークフローの守りなど）なら、理由 mail-instead と、そのプラグインの文
-func (h *Hub) showRefusal(id string) (reason, detail string, err error) {
-	if reason, detail := h.workroomRefusal(id,
-		"only an AI whose request to join was accepted shows books on the user's screen (call join first)"); reason != "" {
-		return reason, detail, nil
-	}
-	h.mu.Lock()
-	room := h.actorOfParticipantHeld(id).Workroom
-	h.mu.Unlock()
-	text, plugin, err := h.engine.WorkroomShowRefusal(room, hubSource{h})
-	if err != nil || text == "" {
-		return "", "", err
-	}
-	return "mail-instead", pluginHostLine(plugin, text), nil
-}
-
-// assetRefusal は、参加者 id の AI が画像を置こうとしたときの断りの理由と文（参加が確定してワークルームに入っている AI なら、どちらも空）
-func (h *Hub) assetRefusal(id string) (reason, detail string) {
-	return h.workroomRefusal(id,
-		"only an AI whose request to join was accepted puts images in matomezu (call join first)")
 }
 
 // workroomRefusal は、参加者 id の AI がワークルームに入っていなければ、その断りの理由 not-joined と文 notJoined

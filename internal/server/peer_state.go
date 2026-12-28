@@ -100,6 +100,7 @@ type peerState struct {
 	dropping map[string]bool             // 常駐が消しているペアリングしたホスト（相手に知らせない）
 	beacon   hostBeacon
 	kick     chan struct{}
+	fetching map[string]int // fetchOnce の鍵 → その様子
 	// リバース接続（peer_reverse.go）
 	reverseIn  map[string]*http.Client // ペアリングしたホスト id → 相手が張って、こちらが預かった接続の上で頼むクライアント
 	reverseOut map[string]*reverseDial // ペアリングしたホスト id → こちらが相手へ張り続ける物
@@ -107,7 +108,6 @@ type peerState struct {
 	// ワークルームの一覧（peer_rooms.go）
 	rooms      localRooms           // 自分の一覧
 	copies     map[string]*peerCopy // ペアリングしたホスト id → 相手の写し（つながりが切れたら捨てる）
-	fetching   map[string]int       // fetchOnce の鍵 → その様子
 	roomsKick  chan struct{}
 	lapseTimer *time.Timer // 自分の一覧の作り直しの予約（参加の有効時間が過ぎる時点。peer_rooms.go の scheduleLapseLocked）
 	roomSeq    uint64      // 一覧の行の様子が変わった順の通し番号（自分の一覧と写しで共に使う。このホストの中だけの物）
@@ -532,4 +532,37 @@ func (h *Hub) noteConnected(id string, heard *peerHeard) {
 			fmt.Fprintln(os.Stderr, "hosts: could not write that the paired host is connected:", err, done.Detail)
 		}
 	}
+}
+
+// fetchOnce の鍵ごとの様子
+const (
+	fetchIdle  = 0 // していない（map に無い）
+	fetchBusy  = 1 // している
+	fetchAgain = 2 // している間にまた頼まれた
+)
+
+// fetchOnce は、鍵 key ごとに、fetch を 1 つずつ行う（している間にまた頼まれたら、終わってからもう 1 度。ps.mu を持たずに呼ぶ）
+func (ps *peerState) fetchOnce(key string, fetch func()) {
+	ps.mu.Lock()
+	if ps.fetching[key] != fetchIdle {
+		ps.fetching[key] = fetchAgain
+		ps.mu.Unlock()
+		return
+	}
+	for {
+		ps.fetching[key] = fetchBusy
+		ps.mu.Unlock()
+		fetch()
+		ps.mu.Lock()
+		if ps.fetching[key] != fetchAgain {
+			delete(ps.fetching, key)
+			ps.mu.Unlock()
+			return
+		}
+	}
+}
+
+// peerClient は、ペアリングしたホスト hostID に、固定した鍵で頼む口
+func peerClient(e *hostEntrance, hostID string) *http.Client {
+	return peer.Client(e.config.Identity, hostID, int(e.proto.Load()), peerAskTimeout)
 }

@@ -165,7 +165,7 @@ test("同じブラウザで開いたビジターの窓が多すぎると訳を�
   const cookie = (await v.context().cookies()).map(c => `${c.name}=${c.value}`).join("; ")
   const stops = Array.from({ length: 19 }, () => new AbortController())
   try {
-    // 本文を読まずに返事を手放すと、Node がメモリを回収したときに接続も切れる。
+    // 本文を読まずにHTTP レスポンスを手放すと、Node がメモリを回収したときに接続も切れる。
     // 上限で断られても 200 が返るので、最初の知らせが hello なのを確かめ、読み口を持っておく
     const others = await Promise.all(
       stops.map(async stop => {

@@ -57,3 +57,8 @@ grok hook model
 grok hook context-use
 grok hook stop
 claude-code hook pane
+claude-code hook pane --before
+claude-code open-choice --session=<id>
+claude-code open-choice --start --session=<id>
+claude-code open-choice --done --session=<id> --tools=1
+claude-code open-choice --usual --session=<id>

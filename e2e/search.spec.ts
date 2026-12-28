@@ -75,6 +75,30 @@ test("原文の上の方に書き足して後ろのブロックの位置がず�
   await expect.poll(previewHits).toEqual(["猫"])
 })
 
+test("長い文でも、前の行を直したあとに、ソースのその字だけを光らせる", async ({ page }) => {
+  await markdownBook(
+    page,
+    Array.from({ length: 260 }, (_, i) => (i % 120 === 110 ? `行 ${i} の猫です` : `行 ${i}`)).join("\n"),
+  )
+  await page.getByRole("toolbar", { name: "ペイン" }).getByRole("button", { name: "ソース", exact: true }).click()
+  const hits = () =>
+    page.evaluate(() =>
+      [...(CSS.highlights.get("matomezu-search") ?? [])].map(r => {
+        const range = r as Range
+        const line = range.startContainer.parentElement?.closest("[data-line]")
+        return `${range} / ${line?.textContent}`
+      }),
+    )
+  await page.keyboard.press("ControlOrMeta+f")
+  await page.keyboard.type("猫")
+  await expect.poll(hits).toEqual(["猫 / 行 110 の猫です", "猫 / 行 230 の猫です"])
+  // 検索ダイアログを開いたまま、先頭に 1 行と、途中の行に字を足す
+  await source(page).press(TO_TEXT_START)
+  await page.keyboard.type("猫の行\n")
+  await expect(source(page)).toHaveValue(/^猫の行\n行 0\n/)
+  await expect.poll(hits).toEqual(["猫 / 猫の行", "猫 / 行 110 の猫です", "猫 / 行 230 の猫です"])
+})
+
 test("プレビューでは、文中のコードの中とエスケープの当たりも、その字だけを光らせる", async ({ page }) => {
   await markdownBook(page, "# 題\n\n犬 `let 猫 = 1` と \\*猫")
   await page.keyboard.press("ControlOrMeta+f")

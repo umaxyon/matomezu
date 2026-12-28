@@ -87,7 +87,7 @@ test("機能台帳に無い色の {名前:文字} は、記号を外して字だ
   expect(vars).toContain(textColorVarName(W))
 })
 
-test("装飾の無い本文は、今までの折り返しと同じ行。太字は太字の幅で測り、… も付く", () => {
+test("装飾の無い本文は、wrap と同じ位置で折り返す。太字は太字の幅で測り、… も付く", () => {
   const text = "あいうえおかきくけこ abc def ghi\n次の段落"
   expect(wrapRich(text, 80, TEXT_LOOK.body, "rich").map(plainOf)).toEqual(wrap(text, 80, TEXT_LOOK.body))
   const plain = wrapRich("W".repeat(20), 100, TEXT_LOOK.body, "rich").length

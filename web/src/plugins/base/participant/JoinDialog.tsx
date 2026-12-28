@@ -19,6 +19,7 @@ import { TextField } from "../text/TextField"
 import { refusalToast } from "../utils/refusal"
 import { dateTimeText } from "../utils/shown-time"
 import { useNow } from "../utils/useNow"
+import { useCanSend } from "../window-io/hooks"
 import { PARTICIPANT_ACCEPT, PARTICIPANT_CANCEL, WORKROOM_NAME_MAX, type Workroom } from "."
 import { BirdFaceView } from "./BirdFaceView"
 import { BirdPalettePicks } from "./BirdPalettePicks"
@@ -67,6 +68,7 @@ function JoinForm({ participant, onClose }: { participant: string; onClose: () =
   const trimmed = name.trim()
   const chosen = quiet.find(r => r.id === pick)
   const room = { name: trimmed, bird, ...(palette ? { palette } : {}) }
+  const canSend = useCanSend()
   const allowedNew = useAllowedOn(
     PARTICIPANT_ACCEPT.id,
     { newWorkroom: { name: trimmed || PROBE_ARG, bird } },
@@ -74,7 +76,8 @@ function JoinForm({ participant, onClose }: { participant: string; onClose: () =
   ).ok
   const allowedAccept = useAllowedOn(PARTICIPANT_ACCEPT.id, { workroom: PROBE_ARG }, { record: participant }).ok
   const choice = joinChoice({ mode, rooms, quiet, name, chosen, allowedNew, allowedAccept })
-  const { inUse, sameQuiet, ready } = choice
+  const { inUse, sameQuiet } = choice
+  const ready = choice.ready && canSend
   const refused = (done: Parameters<typeof refusalToast>[1]) =>
     showToast(refusalToast(catalog, done, kit.message("Could not answer the request")))
   const allowedCancel = useAllowedOn(PARTICIPANT_CANCEL.id, {}, { record: participant }).ok
@@ -129,11 +132,15 @@ function JoinForm({ participant, onClose }: { participant: string; onClose: () =
         <div className={styles.buttons}>
           <ActionButton onClick={() => setConfirming(undefined)}>{t("Back")}</ActionButton>
           {discardable && (
-            <ActionButton danger disabled={!stillQuiet || !allowedNew} onClick={() => discardAndStartNew(target)}>
+            <ActionButton
+              danger
+              disabled={!stillQuiet || !allowedNew || !canSend}
+              onClick={() => discardAndStartNew(target)}
+            >
               {t("Discard and start new")}
             </ActionButton>
           )}
-          <ActionButton primary disabled={!stillQuiet || !allowedAccept} onClick={() => takeOver(target)}>
+          <ActionButton primary disabled={!stillQuiet || !allowedAccept || !canSend} onClick={() => takeOver(target)}>
             {t("Take over")}
           </ActionButton>
         </div>
@@ -217,7 +224,7 @@ function JoinForm({ participant, onClose }: { participant: string; onClose: () =
         </>
       )}
       <div className={styles.buttons}>
-        <ActionButton onClick={cancel} disabled={!allowedCancel}>
+        <ActionButton onClick={cancel} disabled={!allowedCancel || !canSend}>
           {t("Cancel")}
         </ActionButton>
         <ActionButton form={form} primary disabled={!ready}>

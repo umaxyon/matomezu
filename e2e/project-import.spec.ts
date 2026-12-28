@@ -88,7 +88,7 @@ test("書き込んでいる間は、［やめる］も Escape も効かない", 
   const { zip } = await exported(page)
   const dialog = await choose(page, zip)
   await expect(dialog.getByRole("button", { name: "入れ替える" })).toBeEnabled()
-  // 書き込みの途中で止めた返事（本文を少しずつ返すのは page.route ではできないので、窓の fetch を替える）
+  // 書き込みの途中で止めたHTTP レスポンス（本文を少しずつ返すのは page.route ではできないので、窓の fetch を替える）
   await page.evaluate(() => {
     const real = window.fetch
     const held = async (...[input, init]: Parameters<typeof fetch>) => {

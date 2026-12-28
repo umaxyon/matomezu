@@ -22,7 +22,7 @@ import { namesPageMetaRow, type PageRow, pageMetaRowOf } from "../core/folders"
 import type { Lang } from "../core/i18n/i18n"
 import type { UnreadableNotice } from "../core/library-settle"
 import {
-  type RecordAnnotations,
+  type RecordAnnotationTable,
   recordAnnotationsList,
   restoreRecordAnnotationsChanges,
   withRecordAnnotations,
@@ -73,7 +73,6 @@ import {
   ShowSchema,
   TendedRecordsSchema,
   TOOL_DENIALS,
-  TouchedSchema,
   UpdateStatusSchema,
 } from "./server-schemas"
 import {
@@ -127,11 +126,10 @@ export function serverClient(net: Net = browserNet): HostClient {
   let unreadableBooks: readonly Warning[] | undefined // 常駐が読めないと決めたブック（読んだか知らされた物。行と組で store に渡す）
   let startMigrated: UnreadableNotice["migrated"] // 常駐が起動したときに版を移し替えたページの数（この窓が最初に読んだときだけ来る）
   let annotations: Record<string, unknown> = {} // ページの id → アノテーションの並び
-  let recordAnnotations: RecordAnnotations = {} // 種類の id → レコードの id → アノテーションの並び
+  let recordAnnotations: RecordAnnotationTable = {} // 種類の id → レコードの id → アノテーションの並び
   let bookAnnotations: Record<string, unknown> = {} // ブック・ブックの外のバインダの id → アノテーションの並び
   let records: unknown = {} // 対象の定義が足した種類のレコード（種類の id → id → レコード）
   let counters: unknown = {} // 番号を振る種類の、区切りごとの次の番号
-  let touched: Record<string, string> = {} // ブックの id → 触れた（開いたか書いた）時刻
   let participantCalls: Record<string, string> = {} // 参加者の id → 最後に呼ばれた時刻
   let permissionAsks: readonly PermissionAsk[] | undefined // 画面で答えられる許可の問い（知らされた物。つなぐときに入れる）
   let toolDenials: readonly ToolDenial[] | undefined // 自動の判定に断られて止まっている AI の断り（知らされた物。つなぐときに入れる）
@@ -230,7 +228,6 @@ export function serverClient(net: Net = browserNet): HostClient {
         bookAnnotations,
         records,
         counters,
-        touched,
         participantCalls,
         participantReady,
         participantLive,
@@ -248,12 +245,12 @@ export function serverClient(net: Net = browserNet): HostClient {
     if (!instance || reloading || queue.count() > 0 || instance.windowOnly()) return
     if (needsReload(instance.state.getState().lang)) reloadWindow()
   }
-  // ページ page のアノテーションを list にした、ページごとのアノテーション（空の並びなら、そのページを持たない）
   // id → アノテーションの並びの all に、id の新しい並び list を当てた物（空の並びなら外す）
   const withListOf = (all: Record<string, unknown>, id: string, list: unknown) => {
     const { [id]: _, ...rest } = all
     return Array.isArray(list) && list.length === 0 ? rest : { ...rest, [id]: list }
   }
+  // ページ page のアノテーションを list にした、ページごとのアノテーション（空の並びなら、そのページを持たない）
   const withPageAnnotations = (page: string, list: unknown) => withListOf(annotations, page, list)
   const withBookAnnotations = (changed: Record<string, unknown> | undefined) => {
     for (const [id, list] of Object.entries(changed ?? {})) bookAnnotations = withListOf(bookAnnotations, id, list)
@@ -373,8 +370,6 @@ export function serverClient(net: Net = browserNet): HostClient {
       instance?.setHostPlugins(hostPlugins)
     }
     // 読んでいる間に届いた知らせの方が新しければ、そちらを残す
-    for (const [id, at] of Object.entries(data.touched ?? {}))
-      if ((touched[id] ?? "") < at) touched = { ...touched, [id]: at }
     for (const [id, at] of Object.entries(data.participantCalls ?? {}))
       if ((participantCalls[id] ?? "") < at) participantCalls = { ...participantCalls, [id]: at }
     for (const id of data.participantReady ?? [])
@@ -733,14 +728,10 @@ export function serverClient(net: Net = browserNet): HostClient {
       tendedRecords = TendedRecordsSchema.parse(JSON.parse(data)).records
       show()
     })
-    on("touched", data => {
-      const e = TouchedSchema.parse(JSON.parse(data))
-      if ((touched[e.book] ?? "") >= e.at) return
-      touched = { ...touched, [e.book]: e.at }
-      show()
-    })
     on("pane", data => net.pane?.told(PaneStateSchema.parse(JSON.parse(data))))
-    on("keep", () => {}) // 待ちを始め直すためだけに受ける
+    // 待ちを始め直すためだけに受ける（ブックに触れた時刻 touched は、窓では使わない）
+    on("keep", () => {})
+    on("touched", () => {})
     // 機能台帳が変わった: 読めない物のフォルダへ移った・戻った物と、版を移し替えたページがあれば、読み直したあとの窓に運ぶ（この窓が設定で無効にして移した物は、確かめたので運ばない）
     on("plugins", data => {
       const told = PluginsSchema.parse(JSON.parse(data))

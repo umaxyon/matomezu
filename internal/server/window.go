@@ -176,6 +176,13 @@ func (h *Hub) answeringWindowHeld() bool {
 	return false
 }
 
+// usualWindow は、このマシンの通常のブラウザの窓がつながっているか（ほかのマシンの窓はビジターで、窓に数えない。h.mu を持たずに呼ぶ）
+func (h *Hub) usualWindow() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.answeringWindowHeld()
+}
+
 // noAnsweringWindow は、許可の問いに答えられる窓が 1 つも無く、無くなってから windowGrace 過ぎたか（h.mu を持たずに呼ぶ）
 func (h *Hub) noAnsweringWindow(now time.Time) bool {
 	h.mu.Lock()

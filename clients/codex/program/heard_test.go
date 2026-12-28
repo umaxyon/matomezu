@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// 会話の記録のうち、AI に渡したツールの出力に全文がある知らせだけを渡ったとする（ツールの返事そのものの記録・切れた文・前のターンの出力では、渡ったとしない）
+// 会話の記録のうち、AI に渡したツールの出力に全文がある知らせだけを渡ったとする（ツールの呼び出しの結果そのものの記録・切れた文・前のターンの出力では、渡ったとしない）
 func TestHeardReadsOnlyWhatTheModelWasGiven(t *testing.T) {
 	rollout := filepath.Join(t.TempDir(), "rollout.jsonl")
 	lines := `{"timestamp":"2026-12-15T09:00:00.000Z","type":"response_item","payload":{"type":"custom_tool_call_output","output":[{"type":"input_text","text":"matomezu: old"}]}}

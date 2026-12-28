@@ -1,0 +1,6 @@
+{
+  "name": "matomezu",
+  "description": "matomezu for Claude Code. It gives nothing to the Grok Build app: run `matomezu plugin install grok` to use matomezu there.",
+  "skills": [],
+  "hooks": {}
+}

@@ -23,7 +23,7 @@ const (
 )
 
 // JoinedMax は、参加を伝える文の字数の上限（常駐に名乗り、常駐が収める）。Claude Code のフックの additionalContext は 1 つの値に 10,000 字までで、
-// 超えると先頭の 2,000 字しか AI に届かない。フックが同じ値に足す文（待つアノテーションなど）の分を空けて、9,000 字にする。MCP の呼び出しの返事に添える知らせも同じ値で収める
+// 超えると先頭の 2,000 字しか AI に届かない。フックが同じ値に足す文（待つアノテーションなど）の分を空けて、9,000 字にする。MCP の呼び出しの結果に添える知らせも同じ値で収める
 const JoinedMax = 9000
 
 // MetaToolUse は、Claude Code が MCP のツールの呼び出しの _meta に添える、ツールの呼び出しの id の置き場所（JSON Pointer。フックの tool_use_id と同じ値）。
@@ -42,7 +42,7 @@ const (
 	cliEntrypoint     = "cli"
 )
 
-// ModWakes は、起動のされ方 entrypoint の会話を mod の watch で起こすか（Desktop の会話だけ。-p・SDK は起こさず、知らせは呼び出しの返事で渡る）
+// ModWakes は、起動のされ方 entrypoint の会話を mod の watch で起こすか（Desktop の会話だけ。-p・SDK は起こさず、知らせは呼び出しの結果で渡る）
 func ModWakes(entrypoint string) bool {
 	return entrypoint == desktopEntrypoint
 }

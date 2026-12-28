@@ -31,15 +31,23 @@ import {
 import { scoreOf, verdictOf } from "./grade"
 import { useStartTrial, useTriedIn } from "./hooks"
 import { kit } from "./kit"
+import { launchOf } from "./launch"
 import { type Outcome, PAIRED_HOST, REASON_MAX, REQUEST, type TrialRequest } from "./request"
 import { TRIAL_REQUEST_DECLINE, TRIAL_REQUEST_GIVE_UP, TRIAL_REQUEST_SEND } from "./request-actions"
 import { trialRequestMailOf } from "./request-mail"
 import { WORKFLOW_RESULT } from "./results"
 import styles from "./TrialRequestMail.module.css"
 import { PROJECT } from "./trial"
-import { candidatesOf, readinessOf } from "./venue"
+import { candidatesOf } from "./venue"
 import { TRIAL_VENUE_DIALOG } from "./venue-dialog"
-import { CONDITION_WORDS, INTERRUPTION_WORDS, NOT_STARTED_WORDS, notStartedKind, VERDICT_WORDS } from "./words"
+import {
+  CONDITION_WORDS,
+  INTERRUPTION_WORDS,
+  NOT_STARTED_WORDS,
+  notStartedKind,
+  STOP_WORDS,
+  VERDICT_WORDS,
+} from "./words"
 import { workflowScoreOf } from "./workflow-part"
 import { lastConditionsOf } from "./workflow-rows"
 
@@ -325,30 +333,43 @@ function useLaunch(request: TrialRequest): {
   const { paired, name: host } = useHostOf(request)
   const here = useEnabledPlugins()
   const workflow = project === undefined ? undefined : { project, ...tried }
-  if (workflow && gone) return { notice: t("The project is gone") }
-  if (workflow && workflow.scenes.length + workflow.conditions.length === 0)
-    return { notice: t("Every step to try is off. Add a condition, or turn a step on.") }
-  if ("host" in target) {
-    if (!record) return { notice: t("{host} is not paired with this host", { host }) }
-    if (paired?.acceptsPluginMessages === false) return { notice: t(NOT_STARTED_WORDS["not-allowed"]) }
-    const versionIn = (plugins: ReturnType<typeof useEnabledPlugins>) =>
-      plugins.find(p => p.id === "@matomezu/model-trial")?.version
-    const known = paired && paired.enabledPlugins !== PEER_UNKNOWN ? paired.enabledPlugins : undefined
-    if (known && versionIn(known) === undefined)
-      return { notice: t("The matomezu of {host} has no trial venue", { host }) }
-    // 版が違っても、運ぶ物の形が同じなら始められるので、止めずに知らせる
-    const own = versionIn(here)
-    const differs = known !== undefined && own !== undefined && versionIn(known) !== own
-    const args = workflow ? { workflow: { project: workflow.project, conditions: workflow.conditions } } : {}
-    return {
-      notice: differs ? t("The matomezu of {host} is of another version, so the trial may not start", { host }) : "",
-      start: () => perform(TRIAL_REQUEST_SEND.id, args, { record: request.id }),
+  const versionIn = (plugins: ReturnType<typeof useEnabledPlugins>) =>
+    plugins.find(p => p.id === "@matomezu/model-trial")?.version
+  const launch = launchOf({
+    project: workflow && { gone, tries: workflow.scenes.length + workflow.conditions.length },
+    target:
+      "host" in target
+        ? {
+            kind: "host",
+            host: {
+              paired: record !== undefined,
+              refuses: paired?.acceptsPluginMessages === false,
+              venue:
+                paired && paired.enabledPlugins !== PEER_UNKNOWN
+                  ? { known: true, version: versionIn(paired.enabledPlugins) }
+                  : { known: false },
+              ownVersion: versionIn(here),
+            },
+          }
+        : { kind: "here", chosen: candidates.find(c => c.room.id === target.workroom) },
+  })
+  switch (launch.kind) {
+    case "not-ready":
+      return { notice: t(NOT_STARTED_WORDS[launch.why]) }
+    case "stop":
+      return { notice: t(STOP_WORDS[launch.why], { host }) }
+    case "send": {
+      const args = workflow ? { workflow: { project: workflow.project, conditions: workflow.conditions } } : {}
+      return {
+        notice: launch.otherVersion
+          ? t("The matomezu of {host} is of another version, so the trial may not start", { host })
+          : "",
+        start: () => perform(TRIAL_REQUEST_SEND.id, args, { record: request.id }),
+      }
+    }
+    case "begin": {
+      const origin = { kind: "request" as const, id: request.id }
+      return { notice: "", start: () => begin(launch.chosen, { ...(workflow ? { workflow } : {}), origin }) }
     }
   }
-  const chosen = candidates.find(c => c.room.id === target.workroom)
-  if (!chosen) return { notice: t(NOT_STARTED_WORDS["no-ai"]) }
-  const readiness = readinessOf(chosen)
-  if (readiness !== "ready") return { notice: t(NOT_STARTED_WORDS[readiness]) }
-  const origin = { kind: "request" as const, id: request.id }
-  return { notice: "", start: () => begin(chosen, { ...(workflow ? { workflow } : {}), origin }) }
 }

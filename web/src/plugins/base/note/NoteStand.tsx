@@ -311,7 +311,7 @@ function NewNote({ stand, page, anchors }: { stand: NewNoteState; page: ItemPage
       showToast(refusalToast(catalog, done, kit.message("The note was refused")))
       return
     }
-    // 返事を待つ間に書き足した文や別のスタンドは閉じない
+    // 呼び出しの結果を待つ間に書き足した文や別のスタンドは閉じない
     if (tab === "direct" && bird && latest.current === stand) setLeaving(true)
     else update(current => (current === stand ? NO_STATE : current))
   }

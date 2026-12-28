@@ -1,4 +1,4 @@
-// プロジェクトのエクスポートとインポートの返事の本文を読む（常駐の archive_steps.go）: 1 行ずつの JSON で、進み具合の行が続き、進み具合でない行が答え。
+// プロジェクトのエクスポートとインポートのHTTP レスポンスの本文を読む（常駐の archive_steps.go）: 1 行ずつの JSON で、進み具合の行が続き、進み具合でない行が答え。
 // 答えの後ろに続く中身（エクスポートの zip）は、読まずに返す。答えの前に終わった本文は null
 
 import type { ArchiveProgress } from "../store/host-state"

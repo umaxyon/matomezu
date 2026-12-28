@@ -1,9 +1,9 @@
 // プラグインの写しに、中身から決まる印を書く: Claude Code のプラグインの行の印（stampPlugin）と、Codex のプラグインの版（withContentVersion）。
 //
 // Claude Code のプラグインの写しに、中身の印を書く（開発のテスター（main-rebuild.ts の rebuild） と、リリースの包みの npm-pack.ts が使う。git の中のファイルには書かない）。
-// 動いている会話は、起動したときの hooks.json の行と .mcp.json の引数を持ち続けるので、話しかけのフックがその行の印を、今入っているプラグインの印と比べて、
+// 動いている会話は、起動したときの hooks.json の行と mcp-claude-code.json の引数を持ち続けるので、話しかけのフックがその行の印を、今入っているプラグインの印と比べて、
 // 会話が読み込んだプラグインの古さを知る（clients/claude-code/program/stamp.go）。
-// reload は /reload-plugins で入る分（monitors/ と program/ のほかのファイルと、入れる本体の印 build）の印。.mcp.json の matomezu mcp の引数にも書くので、
+// reload は /reload-plugins で入る分（monitors/ と program/ のほかのファイルと、入れる本体の印 build）の印。mcp-claude-code.json の matomezu mcp の引数にも書くので、
 // 変われば /reload-plugins が MCP のプロセスを新しい本体で立て直す。restart は monitors/ の印（monitor は起動し直さないと入らない）。
 // program/ は Go のパッケージで本体に組み込まれる（本体の変わりは build に入る）
 import { createHash } from "node:crypto"
@@ -24,7 +24,7 @@ const SKIPPED = new Set(["program"])
 const RESTART_DIRS = new Set(["monitors"])
 // 印を書くファイル（印を外した中身で数える）
 const HOOKS = "hooks/hooks.json"
-const MCP = ".mcp.json"
+const MCP = "mcp-claude-code.json"
 
 // files は、dir の下のファイルの相対パス（/ で区切る。並びは決まった順）
 function files(dir: string, under = ""): string[] {
@@ -71,7 +71,7 @@ export function stampHooks(text: string, stamps?: PluginStamps): string {
   return `${JSON.stringify(file, null, 2)}\n`
 }
 
-// stampMcp は、.mcp.json の中身 text の matomezu の MCP の引数に、reload の印を書く（前の印は外す）。stamps が無ければ外すだけ
+// stampMcp は、mcp-claude-code.json の中身 text の matomezu の MCP の引数に、reload の印を書く（前の印は外す）。stamps が無ければ外すだけ
 export function stampMcp(text: string, stamps?: PluginStamps): string {
   const file = JSON.parse(text) as { mcpServers?: Record<string, { args?: string[] }> }
   const server = file.mcpServers?.matomezu
@@ -107,7 +107,7 @@ export function pluginStamps(dir: string, build: string): PluginStamps {
   return { reload: reload.digest("hex").slice(0, 16), restart: restart.digest("hex").slice(0, 16) }
 }
 
-// stampPlugin は、プラグインの写し dir の hooks.json と .mcp.json に印を書き、書いた印を返す（使われていない写しに書く。使われている所へは、書いたあとで移す）
+// stampPlugin は、プラグインの写し dir の hooks.json と mcp-claude-code.json に印を書き、書いた印を返す（使われていない写しに書く。使われている所へは、書いたあとで移す）
 export function stampPlugin(dir: string, build: string): PluginStamps {
   const stamps = pluginStamps(dir, build)
   writeFileSync(join(dir, HOOKS), stampHooks(readFileSync(join(dir, HOOKS), "utf8"), stamps))

@@ -25,6 +25,7 @@ const OPPOSITE: Record<StandPlace, StandPlace> = {
 }
 
 // アンカーの四角 anchor の side に、大きさ size のスタンドを置く左上（area は置ける範囲の大きさ。左上が 0,0）
+// 収める範囲より大きければ、左上を優先する
 export function standAt(
   anchor: Rect,
   size: Size,
@@ -171,8 +172,6 @@ export function standBeside(a: Rect, size: Size, side: StandPlace, align: StandA
       return { x: a.x, y: a.y - size.h }
   }
 }
-
-// 収める範囲より大きければ、左上を優先する
 
 // 四角をまとめて囲む四角
 export function unionRect(rects: readonly Rect[]): Rect {

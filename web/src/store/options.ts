@@ -148,7 +148,7 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
     list(): Promise<readonly BrowserListed[]>
     revoke(id: string): Promise<boolean>
   }
-  // 内蔵ブラウザの窓だけが渡す口: 今送れるか（PaneSending）とその変わりの知らせ、最後に押した事が今も通るか（通らないアクションは、行わずに断る）、常駐にふだんのブラウザで matomezu を開いてもらう。無ければ、内蔵ブラウザの窓でない（開くのを頼むと投げる。E471）
+  // 内蔵ブラウザの窓だけが渡す口: 今送れるか（PaneSending）とその変わりの知らせ、最後に押した事が今も通るか（通らないアクションは、行わずに断る）、常駐に通常のブラウザで matomezu を開いてもらう。無ければ、内蔵ブラウザの窓でない（開くのを頼むと投げる。E471）
   paneHost?: {
     sending(): PaneSending
     watch(listener: () => void): () => void

@@ -13,8 +13,8 @@ import type { Book } from "../../../core/schema/book"
 import type { Page } from "../../../core/schema/page"
 import { NO_BOOK } from "../../../store/commands/def"
 import type { NotWritten } from "../pages/page-add"
-import { placedInBackyard } from "../participant/placed-in-backyard"
 import { withBook } from "../utils/with-book"
+import { placedInBackyard } from "./placed-in-backyard"
 
 // 書庫 library で、ブック book がバックヤードに直に在れば、そのバックヤードの印と workKey（無ければ NO_BACKYARD_ENTRY）
 export const backyardEntryIn = (

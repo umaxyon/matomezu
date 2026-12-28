@@ -1,13 +1,15 @@
 // 箱を数百と線を置いたときの速さ。合否は付けず、数値を端末の表と e2e/.perf/<日時>.json に出す。
 // - 描き方: 箱 100・200・250 と線のブックを置き（JSON を PUT）、開くまで・パン（ホイール）・箱のドラッグ・〇から線を引く・左右に同じブックを開いてのパンを測る。
 //   ツリー（節 100・200・250）とディレクトリ構成図（中身 100・200・250）も、開くまで・パン・左右でのパンを測る
-// - アクション: AI の入口から item-place と line-connect を 250 まで重ね、1 回の perform の時間を COUNTS の区切りごとに分けて測る
+// - アクション: エンドポイント(MCP)から item-place と line-connect を 250 まで重ね、1 回の perform の時間を COUNTS の区切りごとに分けて測る
 // - 書庫から開く: 参加者の AI（用意の口が置く 1 人）と、その担当のチケット 0・200・400 枚、書庫ホームにブック 20 冊を置き、コントロールセンターの書庫でブックを 2 回押して開くまでの
 //   操作の応答（INP が見る、押してから次の絵が出るまで）と長い処理を測る（書庫の行ごとに出す作業机の計算が、担当のチケットの数で重くならないか）
 // - 書庫の大きさ: 箱 100 のページを持つブックを 0・100・200 冊と増やし、それぞれで小さなブックを開くまでと、/api/data の大きさと、開いたあとの JS ヒープ（ガベージコレクションの後）と、
 //   書庫の画面でフォルダを作って行が出るまで（書庫の操作は、窓が中身を持たない物が在れば常駐の答えを待って出る）を測る
 // - サイドパネル: 書庫ホームにブック 20 冊を置いた書庫の画面で、横断検索の左サイドパネルを開け閉めし、コマの間隔と長い処理と、並べ直しの時間（Chrome の LayoutDuration）を測る
 //   （開け閉めの動きの間に、隣の画面を何度も並べ直していないか）
+// - 続けて書く: 書庫ホームにブック 400 冊を置き、開いている図面のページに、AI が箱を 64 個休まず足す間と、間を空けて 20 個足す間の、コマの間隔と長い処理を測る
+//   （よその変更 1 通の重さが、書庫の大きさで重くならないか）
 // - マークダウン: 原文 1000・3000・5000 行のページを左右に並べて開き直すまで・ソースのペインの末尾と先頭に書く・ソースのペインをホイールでスクロールする（描いた文書が付いて行く）のを測る
 import { execSync } from "node:child_process"
 import { mkdirSync, writeFileSync } from "node:fs"
@@ -55,6 +57,11 @@ const LIBRARY_BOOKS = 20 // 書庫ホームに並べるブックの数
 
 const SIZE_BOOKS = [0, 65, 100, 200] // 書庫の大きさで置くブックの数（前の段に足して増やす）
 const SIZE_ITEMS = 100 // そのブックのページ 1 枚の箱の数
+const FOLLOW_BOOKS = 400 // 続けて書くときに、書庫ホームに置くブックの数
+const FOLLOW_WRITES = [
+  { writes: 64, gapMs: 0 },
+  { writes: 20, gapMs: 300 },
+] // AI が足す箱の数と、1 個ごとに空ける時間
 
 const results: {
   drawing: Record<string, unknown>[]
@@ -62,8 +69,9 @@ const results: {
   library: Record<string, unknown>[]
   sidePanel: Record<string, unknown>[]
   size: Record<string, unknown>[]
+  following: Record<string, unknown>[]
   markdown: Record<string, unknown>[]
-} = { drawing: [], actions: [], library: [], sidePanel: [], size: [], markdown: [] }
+} = { drawing: [], actions: [], library: [], sidePanel: [], size: [], following: [], markdown: [] }
 
 // 開いて、図の要素が want 個そろうまでの時間（ページを開き始めてから）
 async function open(page: Page, url: string, want: number) {
@@ -252,6 +260,41 @@ test("アクション: AI の入口から箱と線を 250 まで足す", async (
       itemPlace: summary(places.slice(from, upTo)),
       lineConnect: summary(connects.slice(from, upTo)),
     })
+  }
+})
+
+test("続けて書く: 大きい書庫で開いている図面に、AI が箱を続けて足す", async ({ newPage, request }) => {
+  for (let i = 0; i < FOLLOW_BOOKS; i++) {
+    const id = `perf-follow-${i}`
+    const put = await request.put(`/api/books-for-test/${id}`, {
+      data: { book: namedGridBook(id, `続きの本 ${i + 1}`, `${id}-p`, 10), base: 0 },
+    })
+    expect(put.ok()).toBe(true)
+  }
+  const headers = await joinedAiAuth()
+  for (const [nth, { writes, gapMs }] of FOLLOW_WRITES.entries()) {
+    const id = `perf-follow-${nth}`
+    const page = await newPage()
+    await open(page, bookScreenUrl(id, `${id}-p`), 10)
+    const items = page.locator("[data-item]")
+    const before = await items.count()
+    const since = await startRecording(page)
+    for (let i = 0; i < writes; i++) {
+      const res = await request.post("/api/ai/perform", {
+        headers,
+        data: {
+          action: "@matomezu/paper:item-place",
+          args: { item: "@matomezu/box:shape-nest-box", at: boxAt(i + 20), ...BOX_SIZE, props: {} },
+          on: { page: `${id}-p` },
+        },
+      })
+      expect(await res.json()).toMatchObject({ ok: true })
+      if (gapMs > 0) await page.waitForTimeout(gapMs)
+    }
+    await expect(items).toHaveCount(before + writes)
+    await page.waitForTimeout(200)
+    results.following.push({ writes, gapMs, follow: measured(await stopRecording(page, since)) })
+    await page.close()
   }
 })
 
@@ -567,6 +610,22 @@ test.afterAll(({ browserName }) => {
           "JS ヒープ MB": r.heapMB,
           "フォルダが出るまで ms": r.folderMs,
           "もう 1 つ開くまで ms": r.againMs,
+        }
+      }),
+    )
+  }
+  if (results.following.length > 0) {
+    console.log(`\n続けて書く（書庫ホームのブック ${FOLLOW_BOOKS} 冊。開いている図面に AI が箱を足す）`)
+    console.table(
+      results.following.map(d => {
+        const r = d as { writes: number; gapMs: number; follow: M }
+        return {
+          足した箱: r.writes,
+          "空けた時間 ms": r.gapMs,
+          "1コマ ms 平均/中央/95%/最大": f(r.follow.frame),
+          "長い処理 回/ms": `${r.follow.longTasks.count}/${r.follow.longTasks.total}`,
+          コミット: r.follow.commits,
+          描き直したコンポーネント: r.follow.renders,
         }
       }),
     )

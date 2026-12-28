@@ -13,7 +13,7 @@ import {
 } from "../../scripts/relay-log/clients/codex"
 import { UsageReader } from "../../scripts/relay-log/common"
 
-// Codex が送る本文の形を短くした物（道具の説明・指示・会話・exec の呼び出しと結果）
+// Codex が送る本文の形を短くした物（ツールの説明・指示・会話・exec の呼び出しと結果）
 const text = (t: string) => ({ type: "input_text", text: t })
 const message = (role: string, ...texts: string[]): Item => ({ type: "message", role, content: texts.map(text) })
 const call = (id: string, input: string): Item => ({ type: "custom_tool_call", call_id: id, name: "exec", input })
@@ -88,12 +88,12 @@ test("前置きは input の項目の順で、最初に食い違った項目を�
 test("中身は場所と確かめた見出しで分け、matomezu の結果は matomezu、知らない項目は不明にする", () => {
   const parts = classify(body([{ type: "reasoning", summary: [] }]))
   expect(parts.map(p => [p.where, p.label, p.group])).toEqual([
-    ["input0.tools[0]", "道具の名前空間 functions", "固定"],
-    ["input0.tools[1]", "道具の名前空間 collaboration", "固定"],
+    ["input0.tools[0]", "ツールの名前空間 functions", "固定"],
+    ["input0.tools[1]", "ツールの名前空間 collaboration", "固定"],
     ["input1[0]", "Codex の指示", "固定"],
     ["input2[0]", "スキルの一覧", "スキル"],
     ["input2[1]", "permissions instructions", "固定"],
-    ["input2[2]", "遅延の道具の名前空間の一覧", "他の MCP"],
+    ["input2[2]", "遅延のツールの名前空間の一覧", "他の MCP"],
     ["input3[0]", "AGENTS.md の指示", "指示・メモリ"],
     ["input3[1]", "environment_context", "固定"],
     ["input4[0]", "利用者の入力", "会話"],

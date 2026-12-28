@@ -38,6 +38,7 @@ export {
 export { type AiJoinedPage, type AiWorkLibrary, type BriefingPart, joinedBriefingIn } from "./joined-briefing"
 export { LISTED_WORKROOMS_SETTING } from "./listed-workrooms"
 export { myWorkdeskIn } from "./my-workdesk"
+export { OPEN_BUTTON, openChoiceIn } from "./open-choice"
 export { JOINED_MESSAGE, PARTICIPANT, readsParticipantsIn } from "./participant-subject"
 export { aiProgramOf } from "./program"
 export { REFRESH_ASK } from "./refresh-ask"

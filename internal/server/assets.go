@@ -141,7 +141,7 @@ func webpSize(b []byte) (int, int, bool) {
 	return 0, 0, false
 }
 
-// importAsset は、本文の画像のバイト列を置き場に入れる口（画面の口と AI の口で同じ）。受けなければ ok false と訳を返す
+// importAsset は、本文の画像のバイト列を置き場に入れる口（エンドポイント(画面)とエンドポイント(MCP)で同じ）。受けなければ ok false と訳を返す
 func (o Options) importAsset(w http.ResponseWriter, r *http.Request) {
 	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxAsset+1))
 	var tooLarge *http.MaxBytesError
@@ -313,4 +313,10 @@ func (h *Hub) pointingBodies(pageIn, bookIn func(id string) bool, kindIn func(su
 // assetsInUse は、指す物 p が指すアセット（利用者の設定 settings の値も。engine.AssetsInUse）
 func (h *Hub) assetsInUse(p pointing, settings json.RawMessage) (engine.AssetsInUse, error) {
 	return h.engine.AssetsInUse(p.pages, settings, p.records, p.notes)
+}
+
+// assetRefusal は、参加者 id の AI が画像を置こうとしたときの断りの理由と文（参加が確定してワークルームに入っている AI なら、どちらも空）
+func (h *Hub) assetRefusal(id string) (reason, detail string) {
+	return h.workroomRefusal(id,
+		"only an AI whose request to join was accepted puts images in matomezu (call join first)")
 }

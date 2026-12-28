@@ -33,7 +33,7 @@ type hostQueues struct {
 	// heldKept は、置き場所に書いた、未配達のメッセージ（ホスト接続待ち）の残す形（held_message.go）
 	heldKept  json.RawMessage
 	lent      map[string]lentAssets        // 封筒の id → 運んで答えを待つ間、受けるホストに配るアセット（peer_asset.go）
-	receiving map[receivedID]*receivedOnce // ほかのホストから届き、行っている最中のレシーバー宛ての封筒（peer_asset.go の receiveOnce）
+	receiving map[receivedID]*receivedOnce // ほかのホストから届き、行っている最中のレシーバー宛ての封筒（receiveOnce）
 	// 未配達のメッセージ（ホスト接続待ち）を送り直してみる最初の間と上限（0 なら heldRetryFirst・heldRetryMax）
 	retryFirst, retryMax time.Duration
 	log                  io.Writer // 未配達のメッセージの出来事を書く所（nil なら常駐のログ。テストが替える。held_message.go の heldLog）
@@ -243,7 +243,7 @@ func (h *Hub) unattendedReceiver(env Envelope) bool {
 }
 
 // carryLaterHeld は、ほかのホストへ運ぶ 1 通 ds を、ホストごとのキューに入れる（キューが一杯なら、その 1 通は運ばずに届かなかった結果の先を行う）。
-// 返事を受けるレシーバーを書いた物は、運ぶ前に、そのホストから返事を待つ物として覚える（運べなければ忘れる。h.mu を持って呼ぶ）
+// リプライを受けるレシーバーを書いた物は、運ぶ前に、そのホストからリプライを待つ物として覚える（運べなければ忘れる。h.mu を持って呼ぶ）
 func (h *Hub) carryLaterHeld(ds []delivery) {
 	if len(ds) == 0 {
 		return
@@ -334,7 +334,7 @@ func notCarriedText(d delivery, why Performed) string {
 	return text + "); matomezu does not send it again"
 }
 
-// notCarried は、ほかのホストへの 1 通 d が届かなかった（理由 why）ので、返事と承認を待つ覚えを忘れ、その届かなかった結果の先を行う。書いていなければ常駐のログに残し、送り手が AI ならその AI に常駐メッセージで知らせる（h.mu を持たずに呼ぶ）
+// notCarried は、ほかのホストへの 1 通 d が届かなかった（理由 why）ので、リプライと承認を待つ覚えを忘れ、その届かなかった結果の先を行う。書いていなければ常駐のログに残し、送り手が AI ならその AI に常駐メッセージで知らせる（h.mu を持たずに呼ぶ）
 func (h *Hub) notCarried(d delivery, why Performed) {
 	h.mu.Lock()
 	h.forgetSentHeld(d.toHost, d.envelope.ID)
@@ -355,8 +355,8 @@ func (h *Hub) notCarried(d delivery, why Performed) {
 	h.receiveAll(more)
 }
 
-// replyToHost は、ほかのホスト hostID のアクションが返事を待つ 1 通 req.ReplyTo へ、ワークルーム room の AI が返事（引数 req.Args）を封筒で送り返し、
-// そのホストで返事を受けたレシーバーの答えを返す（h.mu を持たずに呼ぶ）
+// replyToHost は、ほかのホスト hostID のアクションがリプライを待つ 1 通 req.ReplyTo へ、ワークルーム room の AI がリプライ（引数 req.Args）を封筒で送り返し、
+// そのホストでリプライを受けたレシーバーの答えを返す（h.mu を持たずに呼ぶ）
 func (h *Hub) replyToHost(hostID, room string, req MessageRequest) MessageSent {
 	e := h.entrance.Load()
 	if e == nil {
@@ -390,8 +390,8 @@ func (h *Hub) replyToHost(hostID, room string, req MessageRequest) MessageSent {
 	return sent
 }
 
-// receiveReply は、ほかのホストの AI が、こちらのアクションが返事を待つ 1 通へ送り返した返事の封筒 env を、返事を受けるレシーバーで行い、その答えを返す。
-// こちらがそのホストから返事を待つ 1 通にだけ受ける（そのホストの receiverPayloads に関わらない）。レシーバーが断ったら、もう一度返せるように覚えを戻す。
+// receiveReply は、ほかのホストの AI が、こちらのアクションがリプライを待つ 1 通へ送り返したリプライの封筒 env を、リプライを受けるレシーバーで行い、その答えを返す。
+// こちらがそのホストからリプライを待つ 1 通にだけ受ける（そのホストの receiverPayloads に関わらない）。レシーバーが断ったら、もう一度返せるように覚えを戻す。
 // 同じ封筒が二度届いたら、前の答えを返す（h.mu を持たずに呼ぶ）
 func (h *Hub) receiveReply(env Envelope) MessageSent {
 	host := env.From.Host
@@ -408,7 +408,7 @@ func (h *Hub) receiveReply(env Envelope) MessageSent {
 		return MessageSent{Reason: "no-reply-wait", Detail: "no message from this host waits for a reply with that replyTo (a message takes one reply)"}
 	}
 	h.replies.forget(env.InReplyTo)
-	h.undeliveredWaits.forget(undeliveredWaitKey(host, env.InReplyTo)) // 返事が来たので、承認待ちのまま終わる事はもう無い
+	h.undeliveredWaits.forget(undeliveredWaitKey(host, env.InReplyTo)) // リプライが来たので、承認待ちのまま終わる事はもう無い
 	h.mu.Unlock()
 	r.to, r.plugin = w.to, w.plugin
 	done, more := h.receiveOne(r)
@@ -421,7 +421,7 @@ func (h *Hub) receiveReply(env Envelope) MessageSent {
 	return replySent(done)
 }
 
-// replySent は、返事を受けたレシーバーの答え done を、返事を送った AI への答えにする
+// replySent は、リプライを受けたレシーバーの答え done を、リプライを送った AI への答えにする
 func replySent(done Performed) MessageSent {
 	if !done.OK {
 		return MessageSent{Reason: done.Reason, Detail: done.Detail}
@@ -442,7 +442,7 @@ func undeliveredWaitKey(hostID, id string) string { return hostID + "\x00" + id 
 // undeliveredWaitHost は、覚えの鍵 k のホスト id
 func undeliveredWaitHost(k string) string { host, _, _ := strings.Cut(k, "\x00"); return host }
 
-// forgetSentHeld は、ホスト hostID へ送った封筒 id の、返事・届かなかった結果の先・捨てた知らせのための覚えを忘れる（h.mu を持って呼ぶ）
+// forgetSentHeld は、ホスト hostID へ送った封筒 id の、リプライ・届かなかった結果の先・捨てた知らせのための覚えを忘れる（h.mu を持って呼ぶ）
 func (h *Hub) forgetSentHeld(hostID, id string) {
 	if w, ok := h.replies.get(id); ok && w.peer == hostID {
 		h.replies.forget(id)
@@ -491,4 +491,49 @@ func (h *Hub) receiveNotApproved(env Envelope) bool {
 	}
 	h.runUndeliveredHeld(r, why)
 	return true
+}
+
+// receivedOnce は、ほかのホストから届いたレシーバー宛ての封筒 1 通を行った答え（行い終えるまで done は閉じない）
+type receivedOnce struct {
+	done chan struct{}
+	sent MessageSent
+}
+
+// receiveOnce は、ほかのホスト host から届いたレシーバー宛ての封筒 id を 1 回だけ行う（do）。行っている最中なら、その答えを待って返し、行って受けた id なら、行わずに受けたと答える。
+// 運ぶ側が答えを待ちきれずに同じ封筒を送り直しても、利用者があとで送り直しても、レコードを二度作らない。受けた id は常駐を起動し直しても残す（received。resident_kept.go）。
+// 受けなかった id は覚えない（あとで送り直されたら行う。h.mu を持たずに呼ぶ）
+func (h *Hub) receiveOnce(host, id string, do func() MessageSent) MessageSent {
+	key := receivedID{Host: host, ID: id}
+	q := &h.hostQueues
+	h.mu.Lock()
+	if _, ok := h.received.get(key.key()); ok {
+		h.mu.Unlock()
+		return MessageSent{OK: true}
+	}
+	q.mu.Lock()
+	r, running := q.receiving[key]
+	if !running {
+		if q.receiving == nil {
+			q.receiving = map[receivedID]*receivedOnce{}
+		}
+		r = &receivedOnce{done: make(chan struct{})}
+		q.receiving[key] = r
+	}
+	q.mu.Unlock()
+	h.mu.Unlock()
+	if running {
+		<-r.done
+		return r.sent
+	}
+	r.sent = do()
+	h.mu.Lock()
+	if r.sent.OK {
+		h.keepReceivedHeld(key)
+	}
+	q.mu.Lock()
+	delete(q.receiving, key)
+	q.mu.Unlock()
+	h.mu.Unlock()
+	close(r.done)
+	return r.sent
 }

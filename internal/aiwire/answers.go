@@ -108,7 +108,7 @@ type Welcome struct {
 	Participant string `json:"participant"`
 	Workroom    string `json:"workroom"` // ワークルームの名前
 	Message     string `json:"message"`  // 利用者の言語の文（利用者に見える形で伝える）
-	ForAI       string `json:"forAi"`    // AI に伝える英語の文（MCP の返事に添える知らせと同じ）
+	ForAI       string `json:"forAi"`    // AI に伝える英語の文（MCP の呼び出しの結果に添える知らせと同じ）
 }
 
 // SessionTalk は、ターンの始まり（POST /api/ai/talked）に対する、そのセッションについての答え
@@ -150,19 +150,19 @@ type ContextUse struct {
 	AIScale int64 `json:"aiScale"`
 }
 
-// RepliedNotices は、POST /api/ai/replied-notices の答え: 呼び出しの返事に載せて、AI に渡ったかをまだ確かめていない知らせ（Since は一番古い物を載せた時点）
+// RepliedNotices は、POST /api/ai/replied-notices の答え: 呼び出しの結果に載せて、AI に渡ったかをまだ確かめていない知らせ（Since は一番古い物を載せた時点）
 type RepliedNotices struct {
 	Since   time.Time       `json:"since,omitzero"`
 	Notices []RepliedNotice `json:"notices"`
 }
 
-// RepliedNotice は、呼び出しの返事に載せた知らせ 1 つ
+// RepliedNotice は、呼び出しの結果に載せた知らせ 1 つ
 type RepliedNotice struct {
 	ID   string `json:"id"`
 	Text string `json:"text"`
 }
 
-// HeardReplies は、POST /api/ai/replied-notices/heard で伝える、返事に載せた知らせのうち AI に渡った物 Heard と、渡っていない物 Unheard（どちらも知らせの id）
+// HeardReplies は、POST /api/ai/replied-notices/heard で伝える、呼び出しの結果に載せた知らせのうち AI に渡った物 Heard と、渡っていない物 Unheard（どちらも知らせの id）
 type HeardReplies struct {
 	SessionID string   `json:"sessionId"`
 	Heard     []string `json:"heard"`

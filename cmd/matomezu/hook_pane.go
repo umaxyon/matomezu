@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,16 +17,57 @@ import (
 	"github.com/umaxyon/matomezu/internal/mcp"
 )
 
-type claudePaneCmd struct{}
+type claudePaneCmd struct {
+	Before bool `help:"The line of PreToolUse: refuse the tool when the hook's input cannot be read."`
+}
 
 // Run は、AI が内蔵ブラウザのツールを使う前と後を常駐に知らせる
-func (claudePaneCmd) Run() error {
-	claudeDev()
-	hook := stdinHook()
-	if hook.HookEventName != "PreToolUse" {
-		claudePaneNote(hook)
-		return nil
+func (c claudePaneCmd) Run() error {
+	return guardPaneTool(os.Stdout, c.Before, func(out io.Writer) error {
+		claudeDev()
+		return claudePaneHook(out, stdinHook(), c.Before)
+	})
+}
+
+// claudePaneHook は、フック hook の仕事。before は、使う前のフックの行か
+func claudePaneHook(out io.Writer, hook hookInput, before bool) error {
+	if hook.HookEventName == "PreToolUse" {
+		return claudePaneBefore(out, hook)
 	}
+	if before {
+		return errors.New("the hook's input could not be read")
+	}
+	claudePaneNote(hook)
+	return nil
+}
+
+// guardPaneTool は、内蔵ブラウザのフックの仕事 work をする。使う前のフックの行（before）で失敗したら、使わせない答えを out に書く。ほかの行なら、失敗をそのまま返す。
+// 使う前のフックの行（hooks.json）は、matomezu が見つからないときだけ成功で終わり、動かせない・途中で落ちたときは失敗で終わって onFailure が止める。ここで捕まえられる失敗は、訳を AI に伝えるために、この答えで止める
+func guardPaneTool(out io.Writer, before bool, work func(out io.Writer) error) error {
+	var answer bytes.Buffer
+	if err := caught(func() error { return work(&answer) }); err != nil {
+		if !before {
+			return err
+		}
+		answer.Reset()
+		claudeprogram.DenyTool(&answer, fmt.Sprintf("matomezu failed, so it cannot tell your clicks in this browser from the user's: %v", err))
+	}
+	_, err := out.Write(answer.Bytes())
+	return err
+}
+
+// caught は run をして、落ちたら（panic）それも失敗として返す
+func caught(run func() error) (err error) {
+	defer func() {
+		if failed := recover(); failed != nil {
+			err = fmt.Errorf("%v", failed)
+		}
+	}()
+	return run()
+}
+
+// claudePaneBefore は、内蔵ブラウザのツールを使う前のフック hook の仕事
+func claudePaneBefore(out io.Writer, hook hookInput) error {
 	hook.Host = hookHost(claudeprogram.HooksSendHost)
 	h, err := openHome()
 	if err != nil {
@@ -37,12 +79,30 @@ func (claudePaneCmd) Run() error {
 	}
 	if s == nil {
 		if here && claudeprogram.PaneTool(hook.ToolName) {
-			claudeprogram.DenyTool(os.Stdout, paneNoAnswer)
+			claudeprogram.DenyTool(out, paneNoAnswer)
 		}
 		return nil
 	}
-	claudePaneStart(os.Stdout, hook, s.URL, here, paneAPI(s))
+	claudePaneStart(out, hook, s.URL, here, paneAPI(s))
 	return nil
+}
+
+// paneForgetWait は、鍵を無効にする頼みの答えを待つ上限（答えない常駐のために、更新や削除を長く止めない）
+const paneForgetWait = 3 * time.Second
+
+// forgetPaneKeys は、内蔵ブラウザのタブの鍵を全部無効にするよう、立っている常駐（相手の OS の物も）に頼む。
+// matomezu のコマンドが消える前に呼ぶ（消えている間は、AI がツールを使う前の知らせが来ず、AI が押した物を利用者の物と見るため）。頼めなくても続ける
+func forgetPaneKeys() {
+	h, err := openHome()
+	if err != nil {
+		return
+	}
+	if s, _, err := standingServer(h); err == nil && s != nil {
+		b, _ := json.Marshal(aiwire.PaneCall{Step: aiwire.PaneForget})
+		if res, err := request(s, http.MethodPost, aiwire.PanePath, b, paneForgetWait, nil); err == nil {
+			res.Body.Close()
+		}
+	}
 }
 
 // paneAPI は、常駐 s に内蔵ブラウザの知らせを送る口

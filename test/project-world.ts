@@ -5,7 +5,11 @@ import { type Actor, USER } from "../web/src/core/actor"
 import { performBulk } from "../web/src/core/bulk"
 import { backyardIdOf } from "../web/src/core/folders"
 import { type PerformedIn, performIn, type World } from "../web/src/core/perform-world"
-import { type RecordAnnotations, recordAnnotationsIn, withRecordAnnotations } from "../web/src/core/record-annotation"
+import {
+  type RecordAnnotationTable,
+  recordAnnotationsIn,
+  withRecordAnnotations,
+} from "../web/src/core/record-annotation"
 import { BUILTIN_CONTROL_CENTER } from "../web/src/plugins"
 import { PROJECT_GLOSSARY } from "../web/src/plugins/project-glossary/glossary"
 import { CORE_CATALOG, libraryWith } from "./support"
@@ -39,7 +43,7 @@ export function world() {
   }
   let n = 0
   // レコードのアノテーション（種類 → id → 並び）
-  let notes: RecordAnnotations = {}
+  let notes: RecordAnnotationTable = {}
   const act = (
     actor: Actor,
     action: string,

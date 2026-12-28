@@ -768,6 +768,18 @@ export const FR_BASE = {
   "@matomezu/base:Stopped: auto mode refused a tool": "Arrêtée : le mode automatique a refusé un outil",
   "@matomezu/base:Request to participate": "Demande de participation",
   "@matomezu/base:Write a rejoin": "Écrire une reprise",
+  "@matomezu/base:Show the button that opens matomezu in the AI's app":
+    "Afficher le bouton qui ouvre matomezu dans l'app de l'IA",
+  "@matomezu/base:Show a small bird below the message box of the AI's app. It works in Claude Desktop":
+    "Affiche un petit oiseau sous la zone de message de l'app de l'IA. Fonctionne dans Claude Desktop",
+  "@matomezu/base:Open matomezu": "Ouvrir matomezu",
+  "@matomezu/base:Open beside the chat": "Ouvrir à côté du chat",
+  "@matomezu/base:The tab beside the chat is in front": "L'onglet à côté du chat est au premier plan",
+  "@matomezu/base:Open it again": "Rouvrir",
+  "@matomezu/base:Text you have not sent will be lost": "Le texte non envoyé sera perdu",
+  "@matomezu/base:The AI is using the browser. Press this after it finishes":
+    "L'IA utilise le navigateur. Appuyez quand elle aura fini",
+  "@matomezu/base:Could not open matomezu": "Impossible d'ouvrir matomezu",
   "@matomezu/base:Name sessions by work": "Nommer les sessions d'après le travail",
   "@matomezu/base:Name each AI's conversation by its work name, made from its workroom's name and its current work":
     "Nommer la conversation de chaque IA d'après son nom de travail, composé du nom de sa salle de travail et de son travail en cours",

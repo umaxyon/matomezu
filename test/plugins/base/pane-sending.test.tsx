@@ -1,11 +1,12 @@
 // 内蔵ブラウザの窓が送れるかの見え方: もう送れなければ窓の上に帯を出し、AI がツールを動かしている間は帯を出さずに送るボタンだけを押せなくする
 import { afterEach, expect, test } from "bun:test"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { CommitTextField } from "../../../web/src/plugins/base/dialog-host/CommitTextField"
 import { NumberInput } from "../../../web/src/plugins/base/dialog-host/NumberInput"
 import { useCanSend } from "../../../web/src/plugins/base/window-io/hooks"
 import { PANE_LOST_BAND } from "../../../web/src/plugins/base/window-io/ui"
+import { CONTROL_CENTER } from "../../../web/src/plugins/control-center"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
 import type { PaneSending } from "../../../web/src/store/options"
@@ -25,8 +26,8 @@ function Send() {
   )
 }
 
-// first が無ければ、ふつうの窓
-function show(first?: PaneSending, field?: ReactNode) {
+// first が無ければ、ふつうの窓。whole なら、帯だけでなく、コントロールセンターの窓の全部を置く
+function show(first?: PaneSending, field?: ReactNode, whole = false) {
   let now = first
   const listeners = new Set<() => void>()
   const watch = (listener: () => void) => {
@@ -39,19 +40,25 @@ function show(first?: PaneSending, field?: ReactNode) {
     press: () => "taken" as const,
     openUsualBrowser: async () => {},
   }
-  const instance = createMatomezu({ plugins: BUILTIN_UI, lang: "ja", ...(first ? { paneHost } : {}) })
+  const instance = createMatomezu({
+    plugins: BUILTIN_UI,
+    lang: "ja",
+    ...(first ? { paneHost } : {}),
+    ...(whole ? { controlCenter: CONTROL_CENTER.id, books: [] } : {}),
+  })
   render(
-    <MatomezuProvider instance={instance} layout={LAYOUT} warnings={[]}>
+    <MatomezuProvider instance={instance} layout={whole ? DEFAULT_LAYOUT : LAYOUT} warnings={[]}>
       <WindowRoot />
       <Send />
       {field}
     </MatomezuProvider>,
   )
-  return (next: PaneSending) =>
+  const change = (next: PaneSending) =>
     act(() => {
       now = next
       for (const tell of listeners) tell()
     })
+  return Object.assign(change, { instance })
 }
 const canSend = () => !screen.getByRole<HTMLButtonElement>("button", { name: "send" }).disabled
 
@@ -130,4 +137,42 @@ test("数の入力Form は、AI が打った字を戻したら、打つたびに
   expect(size).toBe(99)
   change("ready")
   expect([field().value, size]).toEqual(["", 12])
+})
+
+// 押しても常駐が断るボタンを、押せる見た目にしない
+test("参加とペアリングの頼みに答えるボタンも、送れない間は押せない", () => {
+  const change = show("ready", undefined, true)
+  const { perform } = change.instance.actions
+  act(() => {
+    perform("@matomezu/base:participant-request", {
+      ai: "claude",
+      model: "opus",
+      env: "wsl",
+      link: "L1",
+      wantedName: "部屋",
+    })
+    perform("@matomezu/network:pairing-request-add", {
+      hostId: "b".repeat(64),
+      name: "host",
+      userName: "user",
+      addr: "192.0.2.1:7240",
+      code: "482913",
+    })
+  })
+  const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }))
+  const held = (names: string[]) => {
+    const disabled = () =>
+      names.map(name => within(screen.getByRole("dialog")).getByRole<HTMLButtonElement>("button", { name }).disabled)
+    expect(disabled()).toEqual(names.map(() => false))
+    change("busy")
+    expect(disabled()).toEqual(names.map(() => true))
+    change("ready")
+  }
+  press("AI エージェントから参加要求が届きました")
+  held(["断る"])
+  press("受け入れる")
+  held(["キャンセル", "受け入れる"])
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
+  press("ほかのホストからつなぐ頼みが届きました")
+  held(["断る", "受け入れる"])
 })

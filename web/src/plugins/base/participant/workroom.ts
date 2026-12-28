@@ -71,7 +71,6 @@ export const WORKROOM = kit.defineSubject({
   },
 })
 
-// 参加者が呼ばれていないときの、最後に呼ばれた時刻の値
 // 読み口 read の、id のワークルームの今のレコード（無いか、定義の record に合わないか、id が違えば NO_RECORD）
 export const workroomIn = (read: Pick<RecordReader, "record">, id: string): Workroom | typeof NO_RECORD => {
   const room = recordIn(read, WORKROOM, id)
@@ -82,6 +81,7 @@ export const workroomIn = (read: Pick<RecordReader, "record">, id: string): Work
 export const workroomInRecords = (records: Records | undefined, id: string) =>
   workroomIn({ record: (subject, at) => records?.[subject]?.[at] }, id)
 
+// 参加者が呼ばれていないときの、最後に呼ばれた時刻の値
 export const NOT_CALLED = "none"
 
 // 参加者の、生きているかを決める様子: 最後に呼ばれた時刻（呼ばれていなければ NOT_CALLED）と、起こす知らせを渡せる matomezu watch がつながっているか

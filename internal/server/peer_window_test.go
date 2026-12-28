@@ -42,7 +42,7 @@ func TestNoWindowAfterTheGrace(t *testing.T) {
 	}
 }
 
-// 窓が無い間は、レシーバー宛て・返事・ワークルーム宛てを no-window で断り、キャンセルの知らせは受ける。断った返事は、返事を待つ覚えを残す
+// 窓が無い間は、レシーバー宛て・リプライ・ワークルーム宛てを no-window で断り、キャンセルの知らせは受ける。断ったリプライは、リプライを待つ覚えを残す
 func TestNoWindowRefusesEnvelopes(t *testing.T) {
 	t.Parallel()
 	_, _, a, b := pairedWorlds(t)

@@ -6,23 +6,11 @@ package main
 
 import (
 	"bytes"
+	"io"
 	"os"
-	"path/filepath"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
-
-// devPort は、利用者がポートを選んでいない開発の保管庫（.dev-home）の常駐が待つポート
-const devPort = 5300
-
-// devServerFlags は、開発の常駐を使うとき（リポジトリの根 root）の常駐の立て方: 開発の画面を配る web/dist（あれば）
-func devServerFlags(root string) serverFlags {
-	var f serverFlags
-	if info, err := os.Stat(filepath.Join(root, "web", "dist")); err == nil && info.IsDir() {
-		f.Web = filepath.Join(root, "web", "dist")
-	}
-	return f
-}
 
 // selfExecutable は、この matomezu の実行ファイル（渡すコマンドに書く）
 func selfExecutable() string {
@@ -46,11 +34,31 @@ func hookHost(send bool) string {
 	return hostProcess()
 }
 
+// hookPorts は、フックが使う常駐などへの口（テストで差し替える）
+type hookPorts struct {
+	api        func(path string) hookAPI   // 常駐の POST path を呼ぶ口（立っていなければ nil を返す。呼ぶたびに常駐を確かめるので、要るときに呼ぶ）
+	permission func() permissionWaiter     // 利用者が画面で許可の問いに答えるのを待つ口（立っていなければ nil を返す）
+	notes      func(session string) string // 待つアノテーションの文
+	ren        func(dir, name string)      // 作業名を ADE のワークスペースの表示名に書く
+	host       func() string               // 常駐に添える AI のプログラムのプロセス id（添えない・分からなければ空）
+}
+
+// liveHookPorts は、立っている常駐を使う口（host は、常駐に添える AI のプログラムのプロセス id を引く物）
+func liveHookPorts(host func() string) hookPorts {
+	return hookPorts{
+		api: runningAPI, permission: permissionAPI, ren: renameAdeWorkspace, host: host,
+		notes: func(session string) string {
+			var b bytes.Buffer
+			writeAnnotations(&b, session)
+			return b.String()
+		},
+	}
+}
+
 // promptClient は、話しかけのフックの、AI のプログラムごとの事情（無い物はゼロ値）
 type promptClient struct {
 	renameSession func(session, name string)
-	host          string // AI のプログラムのプロセス id（分からなければ空）
-	titled        bool   // 答えに会話の題名 sessionTitle を書くか
+	titled        bool // 答えに会話の題名 sessionTitle を書くか
 	// woken は、フックが --woken を渡せない AI のプログラムが、裏の知らせで始まったターンを入力から見分ける物（渡せるなら nil）
 	woken func(prompt string) bool
 	// thread は、AI のプログラムのプロセス id とセッション id からチャットスレッドの id を読む物（読めない AI のプログラムは nil）
@@ -67,38 +75,31 @@ type promptClient struct {
 	seen func(hook hookInput)
 }
 
-// hookPrompt は、話しかけのフック: 待つアノテーションの文を添えて、ターンの始まりを常駐に知らせ、フックの答えを出す（c は AI のプログラムごとの事情）。
+// prompt は、話しかけのフック hook: 待つアノテーションの文を添えて、ターンの始まりを常駐に知らせ、フックの答えを out に出す（c は AI のプログラムごとの事情）。
 // サブエージェントの中のフックなら何もしない（ここで渡す文は親の会話に宛てた物で、1 度しか渡らない）
-func hookPrompt(c promptClient) {
-	hook := stdinHook()
+func (p hookPorts) prompt(out io.Writer, hook hookInput, c promptClient) {
 	if hook.AgentID != "" {
 		return
 	}
 	if c.seen != nil {
 		c.seen(hook)
 	}
-	var notes bytes.Buffer
-	writeAnnotations(&notes, hook.SessionID)
-	hook.Host = c.host
+	notes := p.notes(hook.SessionID)
+	hook.Host = p.host()
 	hook.Titled = c.titled
 	hook.RenameSession = c.renameSession
 	hook.Woken = hook.Woken || (c.woken != nil && c.woken(hook.Prompt))
-	hook.Rename = renameAdeWorkspace
+	hook.Rename = p.ren
 	hook.Thread = c.thread
 	hook.RefreshModes = c.refresh
 	hook.Update = c.update
 	hook.PartMismatch = c.mismatch
 	hook.JoinedMax = c.joinedMax
-	talked(os.Stdout, hook, notes.String(), formatHook, runningAPI(aiwire.TalkedPath))
+	talked(out, hook, notes, formatHook, p.api(aiwire.TalkedPath))
 }
 
-// hookStop は、ターンの終わりのフック: 作業名を ADE のワークスペースの表示名に書く（何も出さない。hook はフックの入力）
-func hookStop(hook hookInput) {
-	hook.Rename = renameAdeWorkspace
-	workTitle(hook, runningAPI(aiwire.WorkTitlePath))
-}
-
-// hookModel は、モデルのフック: セッションのモデルを常駐に知らせる（hook はフックの入力。Host は AI のプログラムのプロセス id、分からなければ空）
-func hookModel(hook hookInput) {
-	sendModel(hook, runningAPI(aiwire.ModelPath))
+// workTitle は、ターンの終わりのフック: 作業名を ADE のワークスペースの表示名に書く（何も出さない。hook はフックの入力）
+func (p hookPorts) workTitle(hook hookInput) {
+	hook.Rename = p.ren
+	workTitle(hook, p.api(aiwire.WorkTitlePath))
 }

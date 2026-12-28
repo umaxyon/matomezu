@@ -4,11 +4,11 @@ package server
 // アクションが返したレシーバー宛ての 1 通は、知らせのキューに乗せず、送ったバルクを書き終えて鍵を外したあとに、常駐がその場で順に行う（Perform）。
 // 行うのは送り手（利用者か AI）で、封筒の id を Perform の番号にするので、同じ 1 通は二度行わず、前の答えを返す。
 // レシーバーが断ったら、その 1 通が届かなかった結果の先（undelivered）を、送り手と同じ者で行う（それも断られたら捨てる）。送ったバルクはもう書き終えているので、送り手には返さない。
-// 段数は、人も AI も挟まずに、レシーバーからレシーバーへ続いた段の数で、上限を超える 1 通は送らない（hopLimit）。AI の返事から行うレシーバーは 0 から数え直す。
+// 段数は、人も AI も挟まずに、レシーバーからレシーバーへ続いた段の数で、上限を超える 1 通は送らない（hopLimit）。AI のリプライから行うレシーバーは 0 から数え直す。
 // 1 つの頼みから広がって行うレシーバーの数の合計も receivesMax までで、超える 1 通は送らない（段数と同じ hop-limit）。
 // レシーバーの run が返した AI 宛ては、行った AI 自身へなら AI ラリーに数えず、ほかの AI へなら、行った AI からの向きで数える。
 //
-// 返事: replyReceiver を書いた AI 宛ての 1 通を届けたら、その封筒の id と返事を受けるレシーバーを、受けた参加者の物として覚える（replies。置き場所に残し、起動し直しても残る。resident_kept.go）。
+// リプライ: replyReceiver を書いた AI 宛ての 1 通を届けたら、その封筒の id とリプライを受けるレシーバーを、受けた参加者の物として覚える（replies。置き場所に残し、起動し直しても残る。resident_kept.go）。
 // 受けた AI は send_message の replyTo と args で 1 回だけ返せ、常駐はその AI をアクターにしてレシーバーを行う（レシーバーが断ったら、覚えを残して断りを返す）
 
 import (
@@ -26,7 +26,7 @@ const hopLimit = 20
 // receivesMax は、1 つの頼みから広がって行ってよいレシーバーの数の合計（段数は深さしか抑えず、1 回の run が何通でも返せるため）
 const receivesMax = 100
 
-// repliesMax は、返事を待つ 1 通を覚えておく数（古い物から忘れる）
+// repliesMax は、リプライを待つ 1 通を覚えておく数（古い物から忘れる）
 const repliesMax = 1000
 
 // chain は、レシーバーを届いた 1 通から行う頼みの、その 1 通（received）と、そこまでの鎖（ほかの頼みでは空）
@@ -58,7 +58,7 @@ func (c chain) next(byWindow bool) sendChain {
 
 // pendingReceive は、あとで行うレシーバー宛ての 1 通
 type pendingReceive struct {
-	toHost      string // ほかのホストへの配達に失敗したとき、送り手に知らせる宛先
+	toHost      string // ほかのホストへの配達に失敗したとき、送り手に知らせる送り先
 	envelope    string
 	to          engine.ReceiverDestination
 	args        json.RawMessage
@@ -74,13 +74,13 @@ type pendingReceive struct {
 	failed      *Performed // 行う前に届けられないと決まった 1 通の、その理由（行わずに、届かなかった結果の先だけを行う）
 }
 
-// replyWait は、返事を待つ AI 宛ての 1 通の、返事を受けるレシーバーと、受けた参加者の id。
-// ほかのホストとの間の 1 通なら peer がそのホスト id で、送ったホストでは受けた参加者が無く（返事は封筒で届く。peer_payload.go）、
-// 受けたホストでは返事を受けるレシーバーが無い（返事を封筒で送り返す）
+// replyWait は、リプライを待つ AI 宛ての 1 通の、リプライを受けるレシーバーと、受けた参加者の id。
+// ほかのホストとの間の 1 通なら peer がそのホスト id で、送ったホストでは受けた参加者が無く（リプライは封筒で届く。peer_payload.go）、
+// 受けたホストではリプライを受けるレシーバーが無い（リプライを封筒で送り返す）
 type replyWait struct {
 	to        engine.ReceiverDestination
 	recipient string
-	plugin    string // 返事を受けるレシーバーを書いた 1 通を返したアクションのプラグイン
+	plugin    string // リプライを受けるレシーバーを書いた 1 通を返したアクションのプラグイン
 	peer      string
 }
 
@@ -155,13 +155,13 @@ func receivePerform(to engine.ReceiverDestination, args json.RawMessage, partici
 	return p
 }
 
-// replyWaitOf は、AI 宛ての 1 通 d が送り先の参加者の返事を待つ物なら、届けたときに覚える物（待たなければ nil）
+// replyWaitOf は、AI 宛ての 1 通 d が送り先の参加者のリプライを待つ物なら、届けたときに覚える物（待たなければ nil）
 func replyWaitOf(d delivery) *replyWait {
 	switch {
 	case d.reply != nil:
 		return &replyWait{to: *d.reply, plugin: d.plugin}
 	case d.peer != "" && d.envelope.Reply:
-		// ほかのホストのアクションが返事を待つ 1 通: 返事はそのホストへ封筒で送り返す
+		// ほかのホストのアクションがリプライを待つ 1 通: リプライはそのホストへ封筒で送り返す
 		return &replyWait{peer: d.peer}
 	}
 	return nil
@@ -172,7 +172,7 @@ func (h *Hub) replyBody(d delivery) string {
 	return h.messageBodyHeld(d.envelope.ID, d.envelope.Text, d.to, replyWaitOf(d))
 }
 
-// messageBodyHeld は、参加者 recipient に届ける封筒 id の本文 text の、届く 1 行の本文。返事を待つ 1 通（reply がある）なら、recipient の返事を待つ物として覚え、
+// messageBodyHeld は、参加者 recipient に届ける封筒 id の本文 text の、届く 1 行の本文。リプライを待つ 1 通（reply がある）なら、recipient のリプライを待つ物として覚え、
 // 封筒の id を添える（h.mu を持って呼ぶ）
 func (h *Hub) messageBodyHeld(id, text, recipient string, reply *replyWait) string {
 	if reply == nil {
@@ -184,10 +184,10 @@ func (h *Hub) messageBodyHeld(id, text, recipient string, reply *replyWait) stri
 	return quote(text) + " (replyTo " + quote(id) + ")"
 }
 
-// keepReplyHeld は、返事を待つ 1 通を覚える（repliesMax 件まで。古い物から忘れる。h.mu を持って呼ぶ）
+// keepReplyHeld は、リプライを待つ 1 通を覚える（repliesMax 件まで。古い物から忘れる。h.mu を持って呼ぶ）
 func (h *Hub) keepReplyHeld(id string, w replyWait) { h.replies.keep(id, w, repliesMax) }
 
-// dropGoneRepliesHeld は、受けた参加者が退室した、返事を待つ 1 通を忘れる（行き場が無いので。ほかのホストの参加者が受けた物は、ペアリングを解いたときに忘れる。h.mu を持って呼ぶ）
+// dropGoneRepliesHeld は、受けた参加者が退室した、リプライを待つ 1 通を忘れる（行き場が無いので。ほかのホストの参加者が受けた物は、ペアリングを解いたときに忘れる。h.mu を持って呼ぶ）
 func (h *Hub) dropGoneRepliesHeld() {
 	if h.replies.len() == 0 {
 		return
@@ -199,8 +199,8 @@ func (h *Hub) dropGoneRepliesHeld() {
 	h.replies.forgetIf(func(_ string, w replyWait) bool { return w.recipient != "" && !joined[w.recipient] })
 }
 
-// replyTo は、参加者 req.Participant が、封筒 req.ReplyTo に返事する（引数 req.Args で、返事を受けるレシーバーをその AI が行う）。
-// 送り手が参加の確定した AI でないか、返事を待つ 1 通がその参加者宛てでなければ断る。レシーバーが断ったら、もう一度返せるように覚えを戻して、断りを返す
+// replyTo は、参加者 req.Participant が、封筒 req.ReplyTo にリプライする（引数 req.Args で、リプライを受けるレシーバーをその AI が行う）。
+// 送り手が参加の確定した AI でないか、リプライを待つ 1 通がその参加者宛てでなければ断る。レシーバーが断ったら、もう一度返せるように覚えを戻して、断りを返す
 func (h *Hub) replyTo(req MessageRequest) (MessageSent, error) {
 	records, err := h.records()
 	if err != nil {

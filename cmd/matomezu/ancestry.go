@@ -116,7 +116,7 @@ func lineage(self int, table procTable, entry int) ([]ancestor, int, string) {
 	return line, 0, ""
 }
 
-// serviceOwner は、当たったプロセス pid（p）が、AI のプログラムが立てた裏方の node（フックと MCP はその下で動く。nodeHosts）なら、その AI のプログラム（でなければ 0）。
+// serviceOwner は、当たったプロセス pid（p）が、AI のプログラムが立てた裏方の node（フックと MCP はその下で動く。aiClient の nodeHost）なら、その AI のプログラム（でなければ 0）。
 // node で動くほかの AI のプログラムと取り違えないよう、中継だけを挟んだ親がその AI のプログラムのときだけ
 func serviceOwner(pid int, p procInfo, table procTable) (line []ancestor, owner int, name string) {
 	if procName(p.name) != "node" {
@@ -132,8 +132,8 @@ func serviceOwner(pid int, p procInfo, table procTable) (line []ancestor, owner 
 			return nil, 0, ""
 		}
 		line = append(line, ancestor{pid: up, started: q.started})
-		for _, is := range nodeHosts {
-			if is(strconv.Itoa(up), q.name) {
+		for _, c := range aiClients {
+			if c.nodeHost && c.isProcess(up, q.name) {
 				return line, up, q.name
 			}
 		}

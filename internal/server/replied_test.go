@@ -9,7 +9,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
-// repliedOf は、セッション session の、返事に載せてまだ確かめていない知らせ
+// repliedOf は、セッション session の、呼び出しの結果に載せてまだ確かめていない知らせ
 func repliedOf(t *testing.T, srv, session string) aiwire.RepliedNotices {
 	t.Helper()
 	got, _ := call(t, "POST", srv+"/api/ai/replied-notices", `{"sessionId":"`+session+`"}`, nil)
@@ -29,13 +29,13 @@ func answerReplies(t *testing.T, srv, session string, heard, unheard []string) {
 	}
 }
 
-// checksRepliesOf は、セッション session のフックとして、返事に載せた知らせを確かめると名乗る
+// checksRepliesOf は、セッション session のフックとして、呼び出しの結果に載せた知らせを確かめると名乗る
 func checksRepliesOf(t *testing.T, srv, host, session string) {
 	t.Helper()
 	call(t, "POST", srv+"/api/ai/context-use", `{"sessionId":"`+session+`","host":"`+host+`","event":"tool-used","tool":"k","checksReplies":true}`, nil)
 }
 
-// 確かめると名乗らないセッションの参加者には、返事に載せたら渡せたとする
+// 確かめると名乗らないセッションの参加者には、呼び出しの結果に載せたら渡せたとする
 func TestNoticeOnAReplyIsDeliveredUnlessTheHookChecks(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -51,7 +51,7 @@ func TestNoticeOnAReplyIsDeliveredUnlessTheHookChecks(t *testing.T) {
 	}
 }
 
-// 確かめると名乗ったセッションの参加者には、渡っていなかった物だけを、起こす知らせで流し直す。答えが来るまでは、次の返事にも通り道にも渡さない
+// 確かめると名乗ったセッションの参加者には、渡っていなかった物だけを、起こす知らせで流し直す。答えが来るまでは、次の呼び出しの結果にも通り道にも渡さない
 func TestUnheardNoticeOnAReplyWakesAgain(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -88,7 +88,7 @@ func TestUnheardNoticeOnAReplyWakesAgain(t *testing.T) {
 	}
 }
 
-// 通り道が無ければ、渡っていない物は、渡ったと分かるまで次の返事に載せる
+// 通り道が無ければ、渡っていない物は、渡ったと分かるまで次の呼び出しの結果に載せる
 func TestUnheardNoticeWithoutALineComesWithReplies(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -116,7 +116,7 @@ func TestUnheardNoticeWithoutALineComesWithReplies(t *testing.T) {
 	}
 }
 
-// 返事に載せた印は、置き場所に残す形にも残る
+// 呼び出しの結果に載せた印は、置き場所に残す形にも残る
 func TestRepliedNoticeIsKeptAsReplied(t *testing.T) {
 	t.Parallel()
 	at := time.Now().UTC().Round(0)
@@ -130,7 +130,7 @@ func TestRepliedNoticeIsKeptAsReplied(t *testing.T) {
 	}
 }
 
-// 返事に載せた「参加しました」が渡っていなければ、伝えていないことに戻し、参加の知らせで起こして、次の返事でもう一度伝える
+// 呼び出しの結果に載せた「参加しました」が渡っていなければ、伝えていないことに戻し、参加の知らせで起こして、次の呼び出しの結果でもう一度伝える
 func TestUnheardJoinedTextIsToldAgain(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -160,7 +160,7 @@ func TestUnheardJoinedTextIsToldAgain(t *testing.T) {
 	}
 }
 
-// ターンが動いていて渡せなかった知らせは、間を置いている間も、後ろの物と順に呼び出しの返事に載る
+// ターンが動いていて渡せなかった知らせは、間を置いている間も、後ろの物と順に呼び出しの結果に載る
 func TestFailedWakeComesWithTheNextReplyInOrder(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))

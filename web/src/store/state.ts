@@ -12,7 +12,7 @@ import type { History, HistoryStep, RowChange } from "../core/history"
 import type { Lang, Params } from "../core/i18n/i18n"
 import { type Books, splitTrash } from "../core/library"
 import type { Written } from "../core/patch"
-import type { RecordAnnotations } from "../core/record-annotation"
+import type { RecordAnnotationTable } from "../core/record-annotation"
 import type { Counters, Records } from "../core/records"
 import type { Book } from "../core/schema/book"
 import type { LiveWake, Settings } from "../core/settings"
@@ -45,7 +45,7 @@ export interface MatomezuState {
   window: WindowState // 窓の、開いているスクリーンとカレントにした順・スクリーンアレンジメント（core/window.ts）
   settings: Settings
   annotations: Annotations // ページの id → そのページのアノテーション（core/annotation.ts。1 つも無いページは持たない）
-  recordAnnotations: RecordAnnotations // レコードのアノテーション（core/record-annotation.ts。種類の id → id → 並び。1 つも無いレコードは持たない）
+  recordAnnotations: RecordAnnotationTable // レコードのアノテーション（core/record-annotation.ts。種類の id → id → 並び。1 つも無いレコードは持たない）
   bookAnnotations: Annotations // ブックとブックの外のバインダのアノテーション（core/book-annotation.ts。id → 並び。1 つも無い物は持たない）
   records: Records // 対象の定義が足した種類ごとのレコード（core/records.ts。種類の id → id → レコード）
   counters: Counters // 番号を振る種類ごとの、区切りごとの次の番号（core/records.ts）
@@ -56,8 +56,6 @@ export interface MatomezuState {
   pickerMenu: readonly CommandId[] // 右プレスボタンのコマンドの並び（ui が書く、パーツポジションを重ねたあとの UI マッピングの pickerMenu。右プレスメニューを開けるかに使う）
   toasts: readonly Toast[] // 出しているトースト（古い順）
   windowClip: WindowClip | typeof NO_WINDOW_CLIP // matomezuクリップ置き場（core/clipboard.ts。読み込み直すと消える）
-  // ブックの id → 触れた（開いたか書いた）時刻（ISO 8601 の UTC）。ホストが知らせたもの（receive）で、無ければ空
-  touched: Readonly<Record<string, string>>
   participantCalls: Readonly<Record<string, string>> // 参加者の id → 最後に呼ばれた時刻（常駐だけが持つ参加者の記録。ホストが知らせる。生きているかの判定に使う）
   participantReady: readonly string[] // 準備中でない参加者の id（常駐だけが持つ参加者の記録。ホストが知らせる。受け入れ済みの参加者の準備中を見分けるのに使う）
   // 参加者の id → AI のフックが知らせたモデルと、MCP が添えた git のブランチ（常駐だけが持つ参加者の記録。ホストが知らせる。どちらも無い参加者は持たない）
@@ -285,7 +283,6 @@ export function initialState(
     pickerMenu: [],
     toasts: [],
     windowClip: NO_WINDOW_CLIP,
-    touched: {},
     participantCalls: {},
     participantReady: [],
     participantLive: {},

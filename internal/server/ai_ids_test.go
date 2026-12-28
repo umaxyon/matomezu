@@ -9,7 +9,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
-// AI の口（/api/ai/ の口）の全部が、答えの id を縮めるかの表 shortenedPatterns に載っている（表には足した口だけが載っている）
+// エンドポイント(MCP)（/api/ai/ の口）の全部が、答えの id を縮めるかの表 shortenedPatterns に載っている（表には足した口だけが載っている）
 func TestShortenedPatternsCoverEveryAIRoute(t *testing.T) {
 	t.Parallel()
 	routes := Handler(Options{Token: "secret"}).(*lanRoutes)
@@ -63,7 +63,7 @@ func TestIDHeadsFull(t *testing.T) {
 	}
 }
 
-// AI の口は、パスの値・クエリの値・perform の宛先に、id の先頭 8 文字を受ける
+// エンドポイント(MCP)は、パスの値・クエリの値・perform の宛先に、id の先頭 8 文字を受ける
 func TestAITakesIDHeads(t *testing.T) {
 	t.Parallel()
 	s, h := joinWorld(t, joinStore(t))
@@ -240,7 +240,7 @@ func TestAIAssetIDHeads(t *testing.T) {
 	}
 }
 
-// fullIDs は、AI の口の答え s の中の id の先頭 8 文字（"" で囲まれた物）を、完全な id に戻した文（AI の答えの id を、常駐の中や画面の口で使うテストのため）
+// fullIDs は、エンドポイント(MCP)の答え s の中の id の先頭 8 文字（"" で囲まれた物）を、完全な id に戻した文（AI の答えの id を、常駐の中や画面の口で使うテストのため）
 func fullIDs(h *Hub, s string) string {
 	heads := h.idHeads()
 	var b strings.Builder
@@ -276,7 +276,7 @@ func TestMarkedIDsInText(t *testing.T) {
 	}
 }
 
-// 答えをためずに流す AI の口は、AI の口だけ（ほかの口の答えは、文に埋めた印の id を shortWriter が縮める）
+// 答えをためずに流す口は、すべてエンドポイント(MCP)に含まれる（ほかの口の答えは、文に埋めた印の id を shortWriter が縮める）
 func TestStreamedPatternsAreAIRoutes(t *testing.T) {
 	t.Parallel()
 	for pattern := range streamedPatterns {
@@ -286,7 +286,7 @@ func TestStreamedPatternsAreAIRoutes(t *testing.T) {
 	}
 }
 
-// matomezu が組む文（断った理由の文）に埋めた id も、AI の口の答えでは先頭 8 文字に縮み、印は残らない
+// matomezu が組む文（断った理由の文）に埋めた id も、エンドポイント(MCP)の答えでは先頭 8 文字に縮み、印は残らない
 func TestAIAnswerShortensIDsInComposedText(t *testing.T) {
 	t.Parallel()
 	s, h := joinWorld(t, joinStore(t))

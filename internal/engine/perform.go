@@ -69,7 +69,8 @@ type Input struct {
 	Actor *Actor `json:"actor,omitempty"`
 	// Received は、レシーバーを届いた 1 通から行うときだけの、その 1 通（バルクはそのレシーバー 1 つ）
 	Received *Received `json:"received,omitempty"`
-	// TalkedWorkroom は、利用者トリガートークのときに行うときだけの、話した AI のワークルームの id（入っていなければ "none"）
+	// CatalogValue は常駐が台帳の値ごとにアクションを行うときの値の id
+	// TalkedWorkroom は利用者トリガートークで話した AI のワークルームの id（入っていなければ "none"）
 	CatalogValue   string `json:"catalogValue,omitempty"`
 	TalkedWorkroom string `json:"talkedWorkroom,omitempty"`
 	// TimeoutSec は、アクションを待つ秒数（0 なら DefaultTimeoutSec。MaxTimeoutSec まで）。走った時間がこれを超えたら打ち切って断る
@@ -239,7 +240,7 @@ type Destination struct {
 	On          string `json:"on,omitempty"`
 }
 
-// ReceiverDestination は、レシーバーの送り先（返事を受ける先・届かなかった結果を受ける先）
+// ReceiverDestination は、レシーバーの送り先（リプライを受ける先・届かなかった結果を受ける先）
 type ReceiverDestination struct {
 	Receiver string `json:"receiver"`
 	On       string `json:"on,omitempty"`

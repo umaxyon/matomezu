@@ -112,7 +112,7 @@ type hookInput struct {
 	LastTools      []string                   `json:"-"`                // ターンが終わったフックが会話の記録から読んだ、最後に使ったツールの呼び出しの id の並び（読めない部品は空）
 	EffortSetting  effortSetting              `json:"effort"`           // ツールを使い終えた・ターンが終わったフックの、モデルの effort（Claude Code と、opencode の部品のモデルの知らせ。effort の無いモデルなら無い）
 	Host           string                     `json:"-"`                // AI のプログラムのプロセス id（フックが --host で渡す）
-	Woken          bool                       `json:"-"`                // 起こす知らせで始まったターン（フックが --woken で渡す。渡せない AI のプログラムは、その AI の事情で入力から見分ける。hookPrompt。知らせをそのまま入力の道で受ける AI のプログラムは、talked に添える入力を常駐が照らす）
+	Woken          bool                       `json:"-"`                // 起こす知らせで始まったターン（フックが --woken で渡す。渡せない AI のプログラムは、その AI の事情で入力から見分ける。hookPorts.prompt。知らせをそのまま入力の道で受ける AI のプログラムは、talked に添える入力を常駐が照らす）
 	Titled         bool                       `json:"-"`                // formatHook の答えに sessionTitle を書くか（それを読む AI のプログラムだけ。知らない項目のある JSON を断る AI がある）
 	Cwd            string                     `json:"cwd"`              // AI のセッションのフォルダ
 	AgentID        string                     `json:"agent_id"`         // サブエージェントの中のフックなら、そのサブエージェントの id
@@ -134,7 +134,7 @@ type hookInput struct {
 	WakesStopped string `json:"-"`
 	// JoinedMax は、フックが AI に渡せる、参加を伝える文の字数の上限（話しかけに添えて名乗る。常駐が収める。0 は上限なし）
 	JoinedMax int `json:"-"`
-	// ChecksReplies は、AI ごとの部品が、呼び出しの返事に載せた知らせが AI に渡ったかをターンの終わりに確かめる（コンテキストの量に添えて名乗る。checkReplies）
+	// ChecksReplies は、AI ごとの部品が、呼び出しの結果に載せた知らせが AI に渡ったかをターンの終わりに確かめる（コンテキストの量に添えて名乗る。checkReplies）
 	ChecksReplies bool `json:"-"`
 	// Effort は、AI ごとの部品が読んだ、モデルの effort（nil は分からない。空は effort の無いモデル）
 	Effort *string `json:"-"`
@@ -167,14 +167,15 @@ func (in hookInput) model() string {
 
 func readHookInput(r io.Reader) hookInput {
 	var in hookInput
-	b, err := io.ReadAll(io.LimitReader(r, 1<<20))
+	// ツールのフックの入力には、ツールに渡した文や、写した画面も入る
+	b, err := io.ReadAll(io.LimitReader(r, 64<<20))
 	if err == nil {
 		_ = json.Unmarshal(b, &in)
 	}
 	return in
 }
 
-// hookAPI は、フックが使う常駐の AI の入口の 1 つ（POST /api/ai/talked か /api/ai/model）を呼ぶ口（常駐が立っていなければ nil）
+// hookAPI は、フックが使う常駐のエンドポイント(MCP)の 1 つ（POST /api/ai/talked か /api/ai/model）を呼ぶ口（常駐が立っていなければ nil）
 type hookAPI func(body []byte) ([]byte, error)
 
 const (

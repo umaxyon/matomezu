@@ -241,10 +241,13 @@ test("ソースのエディタは既定で行番号を出し、設定画面の�
   await page.keyboard.insertText(long)
   await expect(source.locator("[data-line-numbers='true']")).toHaveCount(1)
   await expect(source.locator("[data-line]")).toHaveCount(4)
+  // 下線のある行が、上から何行目か
+  const currentLine = () =>
+    source.locator("[data-line]").evaluateAll(lines => lines.findIndex(l => l.hasAttribute("data-current")) + 1)
   // 書く所は 4 行目（折り返した長い行）
-  await expect(source.locator("[data-current]")).toHaveAttribute("data-line", "4")
+  await expect.poll(currentLine).toBe(4)
   await page.keyboard.press(TO_TEXT_START)
-  await expect(source.locator("[data-current]")).toHaveAttribute("data-line", "1")
+  await expect.poll(currentLine).toBe(1)
   await expect(source.locator("[data-blank='space']")).toHaveCount(3) // 「# 」「- 」「項目 」
   await expect(source.locator("[data-blank='wide']")).toHaveCount(1)
   await expect(source.locator("[data-blank='tab']")).toHaveCount(1)
@@ -489,6 +492,37 @@ test("ソースの上で Ctrl+ホイールを回すと、プレビューが拡�
   await page.mouse.up()
   await expect.poll(() => previewScroller(page).evaluate(el => el.scrollTop)).toBeGreaterThan(100)
   expect(await sourceScroller(page).evaluate(el => el.scrollTop)).toBe(source)
+})
+
+test("ソースをスクロールすると、プレビューは同じ段落を上端に合わせて付いて行く。前に行を足したあとも合う", async ({
+  page,
+}) => {
+  await newMarkdownBook(page)
+  const field = pane(page, "ソース").getByRole("textbox")
+  await field.click()
+  await page.keyboard.insertText(LONG)
+  await expect(pane(page, "プレビュー").getByText("段落 120", { exact: true })).toBeAttached()
+  // 段落 n の行（空の行を挟むので 2 行に 1 つ。extra は前に足した行の数）をソースの上端に合わせ、プレビューのその段落の上端とのずれを返す
+  const gap = async (n: number, extra: number) => {
+    await sourceScroller(page).evaluate(
+      (el, line) => {
+        const look = getComputedStyle(el.querySelector("textarea")!)
+        el.scrollTop = Number.parseFloat(look.paddingTop) + line * Number.parseFloat(look.lineHeight)
+      },
+      (n - 1) * 2 + extra,
+    )
+    return pane(page, "プレビュー")
+      .getByText(`段落 ${n}`, { exact: true })
+      .evaluate(el =>
+        Math.abs(el.getBoundingClientRect().top - el.closest("[class*=scroll]")!.getBoundingClientRect().top),
+      )
+  }
+  await expect.poll(() => gap(60, 0)).toBeLessThan(6)
+  await field.press(TO_TEXT_START)
+  await page.keyboard.insertText("足した行\n\n")
+  await expect(pane(page, "プレビュー").getByText("足した行")).toBeAttached()
+  await expect.poll(() => gap(80, 2)).toBeLessThan(6)
+  await expect.poll(() => gap(30, 2)).toBeLessThan(6)
 })
 
 test("倍率を変えてからページを替えて戻しても、プレビューは前と同じ所を見せる", async ({ page }) => {

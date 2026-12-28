@@ -152,7 +152,7 @@ export interface ServerRequests {
   browsersInUse(): Promise<readonly BrowserListed[]>
   // ブラウザ id の画面 cookie を取り消す（POST /api/screen/browsers/revoke。もう無ければ false）。常駐が断るか（200 でない）つながらなければ E422 を投げる
   revokeBrowser(id: string): Promise<boolean>
-  // ふだんのブラウザで matomezu を開いてもらう（POST /api/pane/open。内蔵ブラウザの窓だけ）。常駐が断るか、開けないか、つながらなければ E472 を投げる
+  // 通常のブラウザで matomezu を開いてもらう（POST /api/pane/open。内蔵ブラウザの窓だけ）。常駐が断るか、開けないか、つながらなければ E472 を投げる
   openUsualBrowser(): Promise<void>
   // 承認待ちの AI 間メッセージに、承認（approve）かキャンセル（cancel）を頼む（答えは知らせでも入る）。not-pending で断られても投げない（もう承認待ちでない）。常駐が断るか（200 でない）つながらなければ E415 を投げる
   answerMessage(id: string, answer: "approve" | "cancel"): Promise<void>

@@ -25,6 +25,7 @@ import { kit } from "../kit"
 import { ipOf } from "../other-hosts/hosts"
 import styles from "../Pairing.module.css"
 import { PAIRED_HOST } from "../pairing"
+import { failureText } from "./failure-text"
 
 export function PairingDialog({ onClose }: DialogProps) {
   const t = useMessages(kit)
@@ -161,28 +162,6 @@ function Asked({ pairing, onClose }: { pairing: HostPairing; onClose: () => void
       </div>
     </>
   )
-}
-
-// うまくいかなかったときの 1 行
-function failureText(p: HostPairing) {
-  switch (p.phase) {
-    case "declined":
-      return "{name} declined"
-    case "timed-out":
-      return "Time ran out before it was accepted"
-    case "key-mismatch":
-      return "The key of {name} changed on the way. Try again"
-    case "refused":
-      return p.reason === "self"
-        ? "This is this host itself"
-        : p.reason === "busy"
-          ? "{name} is answering other requests. Wait a little and try again"
-          : p.reason === "protocol"
-            ? "The version of matomezu on {name} does not match"
-            : "{name} did not take the request"
-    default:
-      return "Could not reach the host"
-  }
 }
 
 // 接続確認コード（3 桁ずつ）と、相手の画面と見比べる一言

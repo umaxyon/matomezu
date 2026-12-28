@@ -55,6 +55,20 @@ func (e *Engine) JoinedText(settings json.RawMessage, userLang, workroom string)
 	return e.joinedMsg(string(settings), userLang, workroom), nil
 }
 
+// OpenChoice は、AI のプログラムの画面に部品が matomezu を開くボタンを出すか（利用者の設定 settings）と、ボタンと知らせの字（言語は JoinedText と同じ。設定も userLang も無ければ、字は無し）
+func (e *Engine) OpenChoice(settings json.RawMessage, userLang string) (show bool, words map[string]string, err error) {
+	if len(settings) == 0 {
+		settings = json.RawMessage("null")
+	}
+	defer e.lock(&err)()
+	var got struct {
+		Show  bool              `json:"show"`
+		Words map[string]string `json:"words"`
+	}
+	err = json.Unmarshal([]byte(e.openChoice(string(settings), userLang)), &got)
+	return got.Show, got.Words, err
+}
+
 // ParticipantAlive は、参加者が時点 now で生きているか（最後に呼ばれた時刻 calledAt は RFC 3339 の文字。空なら呼ばれていない。
 // wake は、起こす知らせを渡せる matomezu watch がつながっているか（WakeReaches・WakeNone・WakeLost・WakeEnded）。利用者の設定 settings の参加の有効時間で決まる）
 func (e *Engine) ParticipantAlive(settings json.RawMessage, calledAt, wake string, now time.Time) (alive bool, err error) {

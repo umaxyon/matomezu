@@ -282,3 +282,34 @@ test("AI が足したページを、見る前に利用者がロックしても�
   store.actions.openPage("s1", "p-ai")
   expect(told).toEqual([{ act: "4", places: ["p-ai", "b1"], outcome: "seen" }])
 })
+
+test("見えている所の AI の変更 1 通は、中身と画面の履歴を合わせて、購読に 1 回で知らせる", async () => {
+  const store = ready()
+  place(store, "自分")
+  await settled()
+  confirm(store)
+  let told = 0
+  store.state.subscribe(() => told++)
+  foreign(store, renamed(bookOf(store), 0, "AI"))
+  expect(historyOf(store)?.undo.at(-1)?.by).toBe("ai")
+  expect(told).toBe(1)
+})
+
+test("ページとフォルダの行が前と同じ知らせでも、行の変わらない書庫のまま、ほかの値は入る", () => {
+  const store = ready()
+  const rows = worldRows([bookOf(store)])
+  store.receive({ ...rows, settings: {} }, [])
+  const { pages, folders } = store.state.getState()
+  store.receive(
+    {
+      pages: [...rows.pages],
+      folders: [...rows.folders],
+      settings: {},
+      participantCalls: { a1: "2026-12-28T00:00:00Z" },
+    },
+    [],
+  )
+  expect(store.state.getState().participantCalls).toEqual({ a1: "2026-12-28T00:00:00Z" })
+  expect(store.state.getState().pages).toBe(pages)
+  expect(store.state.getState().folders).toBe(folders)
+})

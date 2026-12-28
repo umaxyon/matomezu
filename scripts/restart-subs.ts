@@ -53,7 +53,7 @@ export const NG_MARK = "再起動の準備NG"
 export const MCP_SERVER = "plugin:matomezu:matomezu"
 
 export const CONFIRM_PROMPT = "参加の確かめです。返事は短く"
-// join の返事のあと、フックが参加を伝えるのを待つ長さ（伝えなければ CONFIRM_PROMPT を送る）
+// join の呼び出しの結果のあと、フックが参加を伝えるのを待つ長さ（伝えなければ CONFIRM_PROMPT を送る）
 const BOUND_WAIT_MS = 120_000
 
 export type Target = { workroom: string; model?: string }

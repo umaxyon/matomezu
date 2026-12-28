@@ -11,6 +11,7 @@ const (
 	RefreshDuePath     = "api/ai/refresh-due"
 	CompactedPath      = "api/ai/compacted"
 	ReloadDuePath      = "api/ai/reload-due"
+	OpenChoicePath     = "api/ai/open-choice"
 	HandoffDuePath     = "api/ai/handoff-due"
 	ModelPath          = "api/ai/model"
 	RepliedNoticesPath = "api/ai/replied-notices"
@@ -133,6 +134,22 @@ type RefreshDue struct {
 // ReloadDue は部品を読み直すかどうか。
 type ReloadDue struct {
 	Reload bool `json:"reload"`
+}
+
+// OpenChoiceAsk は、部品が matomezu を開くボタンの様子を訊く頼み。
+type OpenChoiceAsk struct {
+	SessionID string `json:"sessionId"`
+	Press     bool   `json:"press,omitempty"` // 利用者がボタンを押し、部品が内蔵ブラウザのツールを動かし始める
+	Done      bool   `json:"done,omitempty"`  // 部品がツールを動かし終えた
+	Tools     int    `json:"tools,omitempty"` // Done のとき、部品が動かした内蔵ブラウザのツールの数
+}
+
+// OpenChoice は、AI のプログラムの画面に部品が出す、matomezu を開くボタンの様子（OpenChoiceAsk の答え）。
+type OpenChoice struct {
+	Show      bool              `json:"show"`      // ボタンを出すか（利用者の設定）
+	UsualOpen bool              `json:"usualOpen"` // このマシンの、内蔵ブラウザでない窓がつながっているか
+	Busy      bool              `json:"busy"`      // その会話の内蔵ブラウザで、今開くと鍵を渡せないツールが動いているか
+	Words     map[string]string `json:"words"`     // ボタンと知らせの字（利用者の言語。まだ分からなければ空で、部品は前の字のまま出す）
 }
 
 // HookText はコンパクトや引き継ぎの際にフックが渡す文。

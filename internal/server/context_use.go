@@ -8,7 +8,7 @@ package server
 // host が添えてあれば、先に、同じ AI のプログラムのプロセス id の参加者にそのセッション id を結び直す（model.go と同じ）。
 //
 //	POST /api/ai/context-use  {"sessionId", "host", "contextUse": {"used", "aiScale"} か "unknown"（無ければ量は知らせていない）, "event", "tool"}  {} を返す。
-//	event は、ツールを使い終えた（"tool-used"）・ターンが終わった（"turn-ended"）・利用者にツールの許可を求めた（"permission-asked"）フックの知らせ（停滞を決めるのに使う。stall.go）。
+//	event は、ツールを使い終えた（"tool-used"）・ターンが終わった（"turn-ended"）・利用者にツールの許可を求めた（"permission-asked"）フックの知らせ（停滞を決めるのに使う。stall.go・permission_ask.go）。
 //	"tool-used" なら結ばれた参加者を呼ばれたとして数え（ツールを使う AI は動いている）、"permission-asked" なら許可を求めている印をツールごとに立て、
 //	"tool-used" はそのツールの印を、"turn-ended" は全部を下ろす。tool は、ツールを使い終えた・許可を求めたフックの、ツールの鍵（同じツールなら同じ）
 //	"tool-used" と "turn-ended" には、分かれば、モデルの effort（high など。空は effort の無いモデル）を添える（添えなければ変えない）。
@@ -121,6 +121,7 @@ func (h *Hub) HeardEffort(sessionID string, p aiProgram, effort string) error {
 type hookTool struct {
 	key      string   // ツールの鍵（ツールの知らせでなければ空）
 	subagent bool     // サブエージェントの中のフックか
+	pressed  bool     // 利用者が部品のボタンで matomezu を開いている途中か（ツールは AI でなくボタンが動かした物と見る）
 	last     []string // ターンの終わりの、最後に使ったツールの呼び出しの id の並び（読めない部品は空）
 }
 
@@ -202,6 +203,9 @@ func (h *Hub) heardEventLocked(records []participantRecord, id, event string, to
 		if tool.key != "" {
 			h.permissionAnsweredLocked(id, tool.key)
 		}
+		if tool.pressed {
+			return false
+		}
 		if !tool.subagent {
 			h.deniedMovedLocked(id)
 		}
@@ -265,7 +269,8 @@ func (o Options) aiContextUse(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := o.Hub.HeardHookEvent(req.SessionID, p, req.Event, hookTool{req.Tool, req.Subagent, req.LastTools}, now); err != nil {
+	tool := hookTool{key: req.Tool, subagent: req.Subagent, pressed: o.Panes.Pressed(req.SessionID), last: req.LastTools}
+	if err := o.Hub.HeardHookEvent(req.SessionID, p, req.Event, tool, now); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}

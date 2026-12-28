@@ -42,6 +42,15 @@
 //	POST /api/screen-plugins/unstage {"staged"} 読んだ入れる元 staged を捨てる。{"ok"}  … 画面から
 //	POST /api/update/check   新しい版を今確かめ、結果（UpdateStatus）を返す（全部の窓にも update-status で知らせる）。聞けなければ 502 で、前の結果は変えない  … 画面から
 //	POST /api/update/run     版を上げ始める（様子は update-status で知らせる）。{"ok": true} か、上げられない・もう上げているなら {"ok": false}  … 画面から
+//	GET  /api/archive?subject=<種類>&id=<レコードの id>  アーカイブを書き出す。進み具合と結果の行に続けて、成功したときだけ zip を返す
+//	POST /api/archive/preview  本文の zip を取り込むときの変更を調べる。名前などの変更はクエリ edits に JSON で渡す
+//	POST /api/archive/import   本文の zip を取り込む（edits は preview と同じ。置き換えるときは replace=1、中止のための印は import）
+//	POST /api/archive/cancel   {"import"} その印の取り込みの中止を頼み、{"stopped"} を返す
+//	POST /api/carry-files      {"entry"} 郵便に添付するファイルをまとめ、成功すれば {"ok": true, "attachment"} を返す
+//	GET  /api/permission-asks/{id}      許可の答えを待つ呼び出しを返す
+//	POST /api/permission-asks/answer    {"id", "decision", "message"} 許可の問いに答える（message は断る理由を書いたときだけ）
+//	GET  /api/tool-denials/{id}         断られた呼び出し call と理由 why を返す
+//	POST /api/tool-denials/dismiss      {"id"} 断りの印を消す
 //	GET  /api/backup         バックアップの置き場と一覧（BackupList）  … 画面から
 //	POST /api/backup/take    今すぐの分を取り、古い物を消して、一覧（BackupList）を返す  … 画面から
 //	POST /api/backup/restore {name} 一覧の中のその名前のバックアップにリストアし始める（常駐は止まって立て直る）。{"ok": true} か {"ok": false, "reason": "unknown" | "newer"}  … 画面から
@@ -75,7 +84,7 @@
 //	POST /api/hosts/check     ペアリングしたホストとつながっているかを確かめ始める（ファイアウォールの規則も読み直す）。{"ok": true}  … 画面から
 //	POST /api/hosts/discover  mDNS で今すぐほかのホストを問う。{"ok": true}  … 画面から
 //
-// AI の入口（MCP。internal/mcp）は合言葉で通す:
+// エンドポイント(MCP)（internal/mcp）は合言葉で通す:
 //
 //	GET  /api/ai/view        最後にフォーカスされた窓が見ているもの（{"current", "entry", "page", "selection", "awaiting"}。entry は開いているステージエントリ {"kind", "id"}（ブックか、ブックの外のページ・バインダ。何も開いていなければ無い）。無ければ null。awaiting は見ているステージエントリの、AI の応えを待つアノテーション。
 //	                      ステージを並べないスクリーン（コントロールセンターなど）がカレントスクリーンの窓は {"current": "plain-screen", "hidden": {後ろに隠れているブックスクリーンの entry, page, selection, awaiting など}}）。
@@ -96,15 +105,18 @@
 //	                         AI の応えを待つアノテーションの全部と、見られる前に利用者が戻した AI の変更の全部と、失敗にした AI 編集チケット（変更提案郵便など）の全部と、
 //	                         郵便が消えたと記した AI 編集チケット（cause は上限で消えた limit か、利用者が消した user）の全部
 //	                         （undone と failed と removed は、渡したら、次の利用者トリガートークのときに消える）
-//	GET  /api/ai/watch?host=<プロセス id>&session=<立てたときのセッション id>（どちらか一方は要る）[&hostSpace&maxLine&maxNotice&gap&breaks&ahead&sessions&refresh&clearIn&clearListed]  SSE。そのプロセス id かセッション id の AI を起こす知らせ（event: wake、data: {"line", "id", "session", "text"}。参加の要求が受け入れられた・断られた、AI 間メッセージ。sessions=1 なら参加中の会話のセッション id 一覧も event: sessions で流す。watch.go）
+//	GET  /api/ai/watch?host=<プロセス id>&session=<立てたときのセッション id>（どちらか一方は要る）[&hostSpace&maxLine&maxNotice&gap&breaks&ahead&sessions&refresh&clearIn&clearListed]  SSE。そのプロセス id かセッション id の AI を起こす知らせ（event: wake、data: {"line", "id", "session", "text"}。参加の要求が受け入れられた・断られた、AI 間メッセージ。sessions=1 なら参加中の会話のセッション id 一覧も event: sessions で流す。refresh で受け取れる方式を伝えると event: refresh でリフレッシュの頼みも流す。watch.go）
+//	POST /api/ai/refresh-ready {"sessionId"} ターンの終わりに、watch 側でリフレッシュを実行してよいと伝える
+//	POST /api/ai/watch/refresh-ack {"session", "mode", "result"} watch 側でリフレッシュできなかった結果（failed・shortened・overtaken）を返す
 //	POST /api/ai/refresh-due {"sessionId"} そのセッションが受けたリフレッシュリクエスト {"mode", "text"}（mode は clear か compact。text は会話のクリアのあとの会話に打つ文。無ければどちらも空。済むまで残す。AI のプログラムの部品がターンの終わりに訊く。refresh.go）
 //	POST /api/ai/compacted   {"sessionId", "joinedMax"} そのセッションの会話がコンパクトされた（AI のプログラムの部品が知らせる）。頼んだ会話のコンパクトを済んだと見て、会話に渡し直す参加を伝える文 {"text"} を返す（compacted.go）
 //	POST /api/ai/handoff-due {"sessionId"} そのセッションの AI がターンを終える前にする事 {"text"}（会話を空にできると名乗った AI には、前の作業の事とノートを書いて会話を空にする頼みか、会話を空にできなかった知らせ。どの AI にも、作業中で利用者を待っていなければ作業ごとに 1 度、今の作業を続けるよう促す文。無ければ空。ターンの終わりのフックが訊いて止める。refresh.go）
-//	POST /api/ai/replied-notices {"sessionId"} そのセッションの参加者への返事に載せた知らせのうち、AI に渡ったかを確かめていない物 {"since", "notices": [{"id", "text"}]}（ターンの終わりのフックが訊く。replied.go）
+//	POST /api/ai/replied-notices {"sessionId"} そのセッションの参加者の呼び出しの結果に載せた知らせのうち、AI に渡ったかを確かめていない物 {"since", "notices": [{"id", "text"}]}（ターンの終わりのフックが訊く。replied.go）
 //	POST /api/ai/replied-notices/heard {"sessionId", "heard", "unheard"} 確かめた答え（知らせの id。渡っていない物は流し直す）。{} を返す
 //	POST /api/ai/work-title {"sessionId"} そのセッションの作業名 {"workTitle"}（読むだけ。ターンの終わりのフックが読む。書かないなら空。talk_session.go の WorkTitle）
 //	POST /api/ai/watch/ack   {"line", "id", "result"} 起こす知らせの通り道に流した知らせを渡せたか（delivered・woken・absent・held・failed）。{} を返す（watch.go）
 //	POST /api/ai/reload-due  {"sessionId"} そのセッションの AI ごとの部品が今自分で読み直すか {"reload"}（AI のプログラムの部品がターンの終わりに訊く。client_update.go）
+//	POST /api/ai/open-choice {"sessionId", "press", "done", "tools"} AI のプログラムの画面に部品が出す、matomezu を開くボタンの様子 {"show", "usualOpen", "busy", "words"}（press・done は、ボタンの仕事の始めと終わり。tools は、その間に部品が使った内蔵ブラウザのツールの数。words は、利用者の言語がまだ分からなければ空。matomezu に参加していない会話の部品も訊く。open_choice.go）
 //	POST /api/ai/watch-due   {"sessionId", "talked"} そのセッションに起こす知らせの通り道が無い事を、AI に今伝えるか {"due", "reaches"}（AI が自分で watch を動かす AI のプログラムのフックが訊く。watch_due.go）
 //	POST /api/ai/talked      {"sessionId", "host", "hostSpace", "candidates", "woken", "prompt", "refreshModes", "refreshable", "pendingUpdate", "installed"} AI のターンが始まった（AI のフックが知らせる）。candidates が無く woken でなければ、利用者トリガートークのときに行うアクションを、アノテーションのあるブックごとに行い、AI に渡した、見られる前に消えた AI の変更を消す。 refreshModes は、AI ごとの部品ができるリフレッシュリクエストのやり方（無く refreshable なら会話のクリアだけ。refreshable は古い部品の名乗り）。
 //	                         woken は、利用者トリガートークでなく、裏の知らせ（watch の 1 行など）で始まったターンのフック（結びつけと「参加しました」の知らせだけを行う）。prompt（ターンの入力）が起こす知らせの通り道に貸した知らせの文（幾つかを改行でつないだ物も。WokenBy）でも同じ。
@@ -397,6 +409,7 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /"+aiwire.RefreshReadyPath, o.ai(o.aiRefreshReady))
 	mux.Handle("POST /"+aiwire.CompactedPath, o.ai(o.aiCompacted))
 	mux.Handle("POST /"+aiwire.ReloadDuePath, o.ai(o.aiReloadDue))
+	mux.Handle("POST /"+aiwire.OpenChoicePath, o.auth(o.aiOpenChoice))
 	mux.Handle("POST /"+aiwire.WatchDuePath, o.ai(o.aiWatchDue))
 	mux.Handle("POST /"+aiwire.HandoffDuePath, o.ai(o.aiHandoffDue))
 	mux.Handle("POST /"+aiwire.RepliedNoticesPath, o.ai(o.aiRepliedNotices))

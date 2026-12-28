@@ -243,7 +243,7 @@ func TestUnpairingTellsTheOtherHost(t *testing.T) {
 	}
 }
 
-// ペアリングを解くと、そのホストとの間の返事を待つ 1 通の覚えを忘れる
+// ペアリングを解くと、そのホストとの間のリプライを待つ 1 通の覚えを忘れる
 func TestUnpairingForgetsTheReplyWaitsWithThatHost(t *testing.T) {
 	t.Parallel()
 	a, b, _, _ := pair(t)

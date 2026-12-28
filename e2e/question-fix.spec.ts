@@ -53,7 +53,7 @@ test("選択肢に伝言を付けると答えられなくなり、AI が読む�
   await expect(page.getByText(SEEN)).toBeVisible()
   await expect(page.getByRole("button", { name: /左/ })).toBeDisabled()
 
-  // 直しと、相談への答え（続きはコンソールで）を、AI の入口で 1 回のバルクに
+  // 直しと、相談への答え（続きはコンソールで）を、エンドポイント(MCP)で 1 回のバルクに
   const fixing = await page.request.post("/api/ai/perform", {
     headers: await joinedAiAuth(),
     data: {

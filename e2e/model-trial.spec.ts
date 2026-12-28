@@ -143,7 +143,7 @@ test("AI が全部の項目を行うと、画面が問いに答え、クロー�
   ).json()
   await act("@matomezu/base:note-read", { note: shown.annotations[0].id }, onTicket)
 
-  // 返信の宛先の id は AI への知らせにだけ載るので、返事を受けた事を利用者の口で残す
+  // リプライに使う封筒の id は AI への知らせにだけ載るので、リプライを受けた事を利用者の口で残す
   await asked("reply")
   await userPerform(
     page,

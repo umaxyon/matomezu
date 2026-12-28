@@ -23,7 +23,7 @@ export function firstDiff(prev: string[] | undefined, cur: string[]): number | "
   return cur.length < prev.length ? cur.length : "none"
 }
 
-// 並びの項目の道具の結果を、呼び出した道具の名前を付けて並べる。呼び出しが見つからない結果の名前は ?
+// 並びの項目のツールの結果を、呼び出したツールの名前を付けて並べる。呼び出しが見つからない結果の名前は ?
 export function resultsOf(client: Client<unknown>, items: unknown[]): ResultSize[] {
   const uses = new Map<string, ToolUse>()
   for (const item of items) for (const u of client.toolUses(item)) uses.set(u.id, u)

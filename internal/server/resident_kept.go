@@ -43,7 +43,7 @@ func loadResident(store storage.Storage, name string, v any) (json.RawMessage, e
 	return body, nil
 }
 
-// 置き場所の常駐だけが持つ記録のうち、返事を待つ 1 通と、承認を待つかもしれない 1 通と、ほかのホストから受けた封筒と、ほかのホストへ運んだ 1 通の控えの名前
+// 置き場所の常駐だけが持つ記録のうち、リプライを待つ 1 通と、承認を待つかもしれない 1 通と、ほかのホストから受けた封筒と、ほかのホストへ運んだ 1 通の控えの名前
 const (
 	repliesRecord          = "reply-waits"
 	undeliveredWaitsRecord = "approval-waits"
@@ -51,7 +51,7 @@ const (
 	sentAwayRecord         = "sent-away"
 )
 
-// keptReply は、置き場所に残す返事を待つ 1 通（封筒の id と replyWait）
+// keptReply は、置き場所に残すリプライを待つ 1 通（封筒の id と replyWait）
 type keptReply struct {
 	ID        string                     `json:"id"`
 	To        engine.ReceiverDestination `json:"to"`
@@ -68,7 +68,7 @@ func (k keptReply) wait() replyWait {
 	return replyWait{to: k.To, recipient: k.Recipient, plugin: k.Plugin, peer: k.Peer}
 }
 
-// loadReplies は、置き場所に残した返事を待つ 1 通を、入れた順に読み込み、変えたら書くようにする（h を作るときに呼ぶ）
+// loadReplies は、置き場所に残したリプライを待つ 1 通を、入れた順に読み込み、変えたら書くようにする（h を作るときに呼ぶ）
 func (h *Hub) loadReplies() error {
 	h.replies.changed = h.saveRepliesLocked
 	var kept []keptReply
@@ -83,7 +83,7 @@ func (h *Hub) loadReplies() error {
 	return nil
 }
 
-// saveRepliesLocked は、返事を待つ 1 通を、前に書いた物と違えば置き場所に書く（h.mu を持って呼ぶ）
+// saveRepliesLocked は、リプライを待つ 1 通を、前に書いた物と違えば置き場所に書く（h.mu を持って呼ぶ）
 func (h *Hub) saveRepliesLocked() {
 	kept := []keptReply{}
 	h.replies.each(func(id string, w replyWait) {

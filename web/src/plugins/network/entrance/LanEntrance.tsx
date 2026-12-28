@@ -27,16 +27,11 @@ import {
 } from "../../base/ui"
 import { BROWSER_CODE_DIALOG, BROWSERS_IN_USE_DIALOG, PORT_REPICK_DIALOG } from "../dialogs"
 import { kit } from "../kit"
+import { blockedByFirewall } from "./firewall"
 import styles from "./LanEntrance.module.css"
+import { minutesSeconds, screenUrl, shownCode } from "./shown"
 
 const TICK_MS = 1000
-
-// 番地 addr とポート port の画面の URL（IPv6 の番地は [] で囲む）
-export const screenUrl = (addr: string, port: number): string =>
-  `https://${addr.includes(":") ? `[${addr}]` : addr}:${port}`
-
-// 画面コードの見せ方（3 桁ずつ空ける。例 482 913）
-export const shownCode = (code: string): string => code.replace(/^(\d{3})(\d{3})$/, "$1 $2")
 
 // 「ほかのマシンから使う」の項目のビュー: 入口が設定に合わせ終えるまで、切り替えの横に回る印を出す
 // （ファイアウォールで許可する前・許可が効かないときは、合わせ終えないので出さない）
@@ -48,7 +43,7 @@ export function LanEntranceSetting({ label, help, value, onChange }: UserSetting
     status !== NO_HOST_STATUS &&
     on !== status.lan.open &&
     status.lan.failed === "none" &&
-    !(on && blockedByFirewall(status))
+    !(on && blockedByFirewall(status.lan.firewall))
   return (
     <SettingLine label={label} help={help}>
       <span className={styles.toggle}>
@@ -58,10 +53,6 @@ export function LanEntranceSetting({ label, help, value, onChange }: UserSetting
     </SettingLine>
   )
 }
-
-// 画面のポートが Windows のファイアウォールで許可されていないか（許可するまで開かない）
-const blockedByFirewall = (status: HostEntrance): boolean =>
-  status.lan.firewall === "absent" || status.lan.firewall === "ineffective"
 
 // 入のときの行: 開いていれば画面のアドレス・コード・ブラウザ、開けなければ理由
 export function LanEntranceRows({ status }: { status: HostEntrance }) {
@@ -208,12 +199,6 @@ function useTick(): number {
     return () => clearInterval(timer)
   }, [])
   return now
-}
-
-// 残り ms を「4:52」の形に
-export const minutesSeconds = (ms: number): string => {
-  const s = Math.floor(ms / 1000)
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`
 }
 
 type Listed = { state: "asking" } | { state: "got"; browsers: readonly BrowserInUse[] } | { state: "failed" }

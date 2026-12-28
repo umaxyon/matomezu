@@ -9,13 +9,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
-	"time"
-
-	"github.com/umaxyon/matomezu/internal/storage"
 )
-
-// stamp は今の時刻（置き場所と同じ、桁の決まった形。文字のまま比べられる）
-func stamp() string { return storage.Stamp(time.Now()) }
 
 // touch はブック id に触れた時刻を at にして、窓に知らせる（h.mu を持って呼ぶ）
 func (h *Hub) touch(id, at string) {

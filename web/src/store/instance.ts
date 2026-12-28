@@ -77,7 +77,6 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
       bookAnnotations?: unknown // アノテーションの有るブック・ブックの外のバインダの全部（id → 並び）
       records?: unknown
       counters?: unknown
-      touched?: Readonly<Record<string, string>>
       participantCalls?: Readonly<Record<string, string>>
       participantReady?: readonly string[]
       participantLive?: Readonly<Record<string, ParticipantLive>>
@@ -276,7 +275,7 @@ export interface HostCalls {
   // 利用者が押せば送れるか（内蔵ブラウザの窓でなければ、いつも ready）と、その変わりの知らせ（止める関数を返す）
   paneSending(): PaneSending
   watchPaneSending(listener: () => void): () => void
-  // ふだんのブラウザで matomezu を開くのをホストに頼む。base のフックを通して使う。内蔵ブラウザの窓でないか、開けなければ投げる
+  // 通常のブラウザで matomezu を開くのをホストに頼む。base のフックを通して使う。内蔵ブラウザの窓でないか、開けなければ投げる
   openUsualBrowser(): Promise<void>
   // 画面コードを打てる窓か（HTTPS で開いた、開き方の案内の窓）
   canRedeemCode(): boolean

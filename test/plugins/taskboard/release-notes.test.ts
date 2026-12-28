@@ -380,3 +380,31 @@ test("残した行は、ストーリーが消えるとまとまりが外れ、�
   expect(b.user("project-remove", {}, { record: project }).ok).toBe(true)
   expect(keptOf(b)).toEqual([])
 })
+
+test("リリースノートの行は、同じストーリーの行が何本あっても、ストーリーのレコードを 1 度だけ引く", () => {
+  const b = completed()
+  const story = b.user("story-add", { project: b.project().id, name: "s" }).result?.story as string
+  const second = b.ticket()
+  b.user("ticket-complete", {}, { record: second })
+  for (const t of [b.t, second]) {
+    expect(b.user("ticket-update", { story }, { record: t }).ok).toBe(true)
+    expect(b.user("release-note-write", { ticket: t, releaseNote: written(`${t} の文`) }).ok).toBe(true)
+  }
+  const read = readerOf(CORE_CATALOG, sourceOf(b.world().records), NOTES_READS)
+  const asked: string[] = []
+  const lines = releaseNoteLinesOf(
+    { subject: PROJECT.id, id: b.project().id },
+    {
+      ...read,
+      record: (subject, id) => {
+        asked.push(id)
+        return read.record(subject, id)
+      },
+    },
+  )
+  expect(lines.map(l => l.group)).toEqual([
+    expect.objectContaining({ id: story }),
+    expect.objectContaining({ id: story }),
+  ])
+  expect(asked.filter(id => id === story)).toHaveLength(1)
+})

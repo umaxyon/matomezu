@@ -1,7 +1,7 @@
 package program
 
-// matomezu の返事に載った知らせが、AI に渡ったか: Codex は、ツールの返事を自分の書いたスクリプトで受け、スクリプトが書き出した物だけを AI に渡す。
-// 返事の一部だけを書き出すと、同じ返事に載った知らせは AI に渡らない。会話の記録（rollout の jsonl）には、ツールの返事そのもの（event_msg）と、
+// matomezu の呼び出しの結果に載った知らせが、AI に渡ったか: Codex は、ツールの呼び出しの結果を自分の書いたスクリプトで受け、スクリプトが書き出した物だけを AI に渡す。
+// 呼び出しの結果の一部だけを書き出すと、同じ結果に載った知らせは AI に渡らない。会話の記録（rollout の jsonl）には、ツールの呼び出しの結果そのもの（event_msg）と、
 // AI に渡した物（response_item の、ツールの出力）が別々に残るので、渡した物だけを読む。
 // 会話の記録の形は Codex が公式に約束した物ではないので、頼る所はこのファイルの名前の付いた関数に閉じる。
 
@@ -14,10 +14,10 @@ import (
 	"github.com/umaxyon/matomezu/clients/agentio"
 )
 
-// heardMargin は、知らせを返事に載せた時点より、どれだけ前の行まで読むか（マシンの時計が少し戻ることがある）
+// heardMargin は、知らせを呼び出しの結果に載せた時点より、どれだけ前の行まで読むか（マシンの時計が少し戻ることがある）
 const heardMargin = time.Minute
 
-// Heard は、時点 since から後に返事に載せた知らせ texts のうち、会話の記録 rollout で AI に全文が渡った物を真にして返す（texts と同じ並び）。
+// Heard は、時点 since から後に呼び出しの結果に載せた知らせ texts のうち、会話の記録 rollout で AI に全文が渡った物を真にして返す（texts と同じ並び）。
 // 読めなければどれも偽
 func Heard(rollout string, since time.Time, texts []string) []bool {
 	heard := make([]bool, len(texts))
@@ -87,7 +87,7 @@ func toolOutput(line []byte) (time.Time, string) {
 }
 
 // unescaped は、文 s から、JSON の文字列にすると変わる所（\ と、それに続く改行の印の n、引用符、改行）を除いた物。
-// スクリプトが返事を JSON の文字列にして（何重にでも）書き出しても、同じ文と見分けるため
+// スクリプトが呼び出しの結果を JSON の文字列にして（何重にでも）書き出しても、同じ文と見分けるため
 func unescaped(s string) string {
 	var out strings.Builder
 	out.Grow(len(s))

@@ -58,7 +58,7 @@ type CallerSays struct {
 	SessionPid      string // セッションと同じだけ生きるプロセスだと MCP が名乗ったプロセス id（空なら変えない）
 	SessionPidSpace string // そのプロセス id が通じる範囲の印
 	Model           string // 呼び出しが運んだモデル（空なら変えない）
-	JoinedMax       int    // 呼び出しの返事に添えられる、参加を伝える文の字数の上限（MCP が名乗る。0 は上限なし）
+	JoinedMax       int    // 呼び出しの結果に添えられる、参加を伝える文の字数の上限（MCP が名乗る。0 は上限なし）
 	ExeReplaced     bool   // MCP を動かす本体が、起動したあとに入れ替わった（aiwire.ExeReplacedHeader）
 }
 
@@ -176,7 +176,7 @@ func (h *Hub) Called(id string, says CallerSays, now time.Time) string {
 		if says.Subagent != "" {
 			return ""
 		}
-		// キューの AI 間メッセージも、この返事で渡す（watch.go。起こす知らせの通り道で先に渡った物はキューに無い）
+		// キューの AI 間メッセージも、この呼び出しの結果で渡す（watch.go。起こす知らせの通り道で先に渡った物はキューに無い）
 		notices := h.takeCallLines(id)
 		if !n.Told {
 			report = n.Model
@@ -197,11 +197,11 @@ func (h *Hub) Called(id string, says CallerSays, now time.Time) string {
 	return h.replyDepartureHeld(h.departureOfParticipantHeld(id), says.Subagent, now)
 }
 
-// declinedText は、利用者が参加の要求を断ったと、AI の次の呼び出しの返事で伝える文
+// declinedText は、利用者が参加の要求を断ったと、AI の次の呼び出しの結果で伝える文
 const declinedText = "The user declined your request to join matomezu. Tell the user, and do not ask again unless the user asks."
 
 // ai は /api/ai の口を包む。合言葉を確かめたあと（auth）、呼び出しの参加者を決め（participantOf で読む）、ブランチ・AI のプログラムのプロセス id のヘッダを読んで
-// 常駐だけが持つ参加者の記録を更新し、知らせがあれば返事のヘッダに付ける。
+// 常駐だけが持つ参加者の記録を更新し、知らせがあれば呼び出しの結果のヘッダに付ける。
 // 参加者は、参加の id のヘッダか、無ければ AI のプログラムが MCP を立てたときのセッション id のヘッダに結ばれた参加者（SessionParticipant。
 // MCP が起動し直されて、join で受けた参加の id を失ったとき）。呼び出しを運んだ会話のヘッダと参加の id があれば、その id がほかの会話に結ばれていれば外す（CallParticipant。参加を新しい会話へ移したあとの、前の会話の呼び出し）。
 // 呼び出しを運んだ会話のヘッダがあって参加の id が無ければ（MCP がその会話の参加者を知らない）、その会話だけで引く（ConversationParticipant。同じプロセスの、参加していない会話の呼び出しを、参加者の物にしない）

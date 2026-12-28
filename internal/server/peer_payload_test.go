@@ -208,7 +208,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 	if sent := b.receiveEnvelope(deep); sent.Reason != reasonHopLimit {
 		t.Fatalf("deep = %+v", sent)
 	}
-	// その run がこのホストの中のレシーバーで返事を受ける 1 通も承認待ちになり、承認したら返事できる
+	// その run がこのホストの中のレシーバーでリプライを受ける 1 通も承認待ちになり、承認したらリプライできる
 	inner := fmt.Sprintf(`[{"to":{"workroom":"s2"},"id":"r6q","text":"中で返して","replyReceiver":{"receiver":"ex16:tally-receive","on":%q}}]`, bTally)
 	if out, err := a.Perform(fromWindow(toB("r6", 1, inner), id)); err != nil || !out.OK {
 		t.Fatalf("r6 = %+v, %v", out, err)
@@ -218,7 +218,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 	if answer, _ := call(t, "POST", bURL+"/api/ai/message", string(body), map[string]string{aiwire.ParticipantHeader: s2}); !strings.Contains(answer, `"ok":true`) {
 		t.Fatalf("inner reply = %s", answer)
 	}
-	// 返事: 返事を受けるレシーバーを書いた 1 通は、受けた AI が 1 回だけ返せ、送ったホストで、返したホストをアクターにしてそのレシーバーを行う（受けるかの設定に関わらない）
+	// リプライ: リプライを受けるレシーバーを書いた 1 通は、受けた AI が 1 回だけ返せ、送ったホストで、返したホストをアクターにしてそのレシーバーを行う（受けるかの設定に関わらない）
 	ask := fmt.Sprintf(`[{"to":{"workroom":"s2","hostId":%q},"id":"q1","text":"いくつ？","replyReceiver":{"receiver":"ex16:tally-receive","on":%q}}]`, bID, id)
 	if out, err := a.Perform(fromWindow(ask, id)); err != nil || !out.OK {
 		t.Fatalf("ask = %+v, %v", out, err)
@@ -246,7 +246,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 	if sent := reply(); sent.OK || sent.Reason != "no-reply-wait" {
 		t.Fatalf("second reply = %+v", sent)
 	}
-	// 返事の封筒が二度届いても、返事を受けるレシーバーは 1 回だけ行う
+	// リプライの封筒が二度届いても、リプライを受けるレシーバーは 1 回だけ行う
 	ask2 := fmt.Sprintf(`[{"to":{"workroom":"s2","hostId":%q},"id":"q2","text":"もう一つ","replyReceiver":{"receiver":"ex16:tally-receive","on":%q}}]`, bID, id)
 	if out, err := a.Perform(fromWindow(ask2, id)); err != nil || !out.OK {
 		t.Fatalf("ask2 = %+v, %v", out, err)
@@ -295,11 +295,11 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 		t.Fatalf("remove s2 = %+v, %v", out, err)
 	}
 	waitFor(t, "c2 cancelled", func() bool { _, log := tally(t, a, id); return slices.Contains(log, "undelivered:c2:cancelled") })
-	// 待っていない 1 通への返事の封筒は、受けるかの設定を通らずにレシーバーを行う道にならない
+	// 待っていない 1 通へのリプライの封筒は、受けるかの設定を通らずにレシーバーを行う道にならない
 	if sent := a.receiveReply(Envelope{ID: "x1", From: WorkroomAddress{Host: bID, Workroom: "s2"}, InReplyTo: "w1", Sender: "ai", Args: json.RawMessage(`{"n":1}`)}); sent.Reason != "no-reply-wait" {
 		t.Fatalf("forged reply = %+v", sent)
 	}
-	// ペアリングを解いたら、そのホストとの間の、返事と承認を待つ覚えを忘れる
+	// ペアリングを解いたら、そのホストとの間の、リプライと承認を待つ覚えを忘れる
 	joinedIn(t, bURL, "LB3", "300", "SB3", "s3")
 	keep := fmt.Sprintf(`[{"to":{"workroom":"s3","hostId":%q},"id":"q3","text":"残す","replyReceiver":{"receiver":"ex16:tally-receive","on":%q},%s}]`, bID, id, undelivered)
 	if out, err := a.Perform(fromWindow(keep, id)); err != nil || !out.OK {
