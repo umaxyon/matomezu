@@ -389,7 +389,6 @@ export const DataSchema = z.object({
     .optional(),
   // 見た目を確かめる追加プラグインごとの依存先（常駐の plugin.Closures）。古い常駐は送らない
   pluginClosures: z.record(z.string(), z.array(z.string())).optional(),
-  touched: z.record(z.string(), z.string()).optional(),
   unreadableBooks: z.array(WarningSchema).optional(),
   migrated: NoticeSchema.shape.migrated, // 起動したときに版を移し替えたページの数（最初に読んだ窓にだけ来る）
   // 設定画面の追加プラグインの行に出す問題（常駐の plugin_problems.go）。古い常駐は送らない
@@ -495,7 +494,6 @@ export const AckSchema = z.object({
 export const ParticipantCallSchema = z.object({ participant: z.string(), at: z.string() })
 export const ParticipantReadySchema = z.object({ participant: z.string() })
 export const ParticipantLiveSchema = ParticipantLiveFieldsSchema.extend({ participant: z.string() })
-export const TouchedSchema = z.object({ book: z.string(), at: z.string() })
 export const AnnotationsSchema = z.object({ page: z.string(), annotations: z.unknown() })
 // record-annotations の知らせ: Perform の外でアノテーションが変わったレコードの新しい並び
 export const RecordAnnotationsSchema = z.object({ recordAnnotations: z.unknown() })
