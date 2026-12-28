@@ -19,7 +19,7 @@ export interface Launch {
 export interface EnvProgram {
   title: string
   plugin: string // プラグインの入れ方（結果に残す）
-  humanFirst: string[] // 起動してから文を打つまでに、人がする事
+  humanOpen: string[] // 起動してから文を打つまでに、人がする事
   humanReopen: string // 閉じて開き直すときに、人がする事
   version(place: Place): string // 起動したあとに読む
   // 設定を試しのフォルダに書き、起動のコマンドを答える

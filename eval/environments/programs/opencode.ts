@@ -18,7 +18,7 @@ const desktop = () => {
   return dir
 }
 
-export function config(model: Model, plugin: string): object {
+function config(model: Model, plugin: string): object {
   const fake = "fake" in model
   return {
     $schema: "https://opencode.ai/config.json",
@@ -130,9 +130,9 @@ const shared = {
 export const opencodeDesktop: EnvProgram = {
   ...shared,
   title: "WSL の OpenCode デスクトップ版",
-  humanFirst: [
+  humanOpen: [
     "「プラグイン「matomezu」を有効にしますか？」と出たら、「有効にする」を押す",
-    "新しい会話を開き、何か 1 文打つ（プロジェクトのフォルダを選ぶ画面は開かない。WSLg が固まることがある）",
+    "プロジェクトのフォルダを選ぶ画面は開かない（WSLg が固まることがある）",
   ],
   humanReopen: "アプリの窓を閉じる（「終了」を聞かれたら押す）。道具がもう一度開く",
   // アプリが広げた、裏のサーバーのフォルダの名前（2.6.7-x64-… の形）
@@ -157,7 +157,7 @@ export const opencodeDesktop: EnvProgram = {
 export const opencodeTerminal: EnvProgram = {
   ...shared,
   title: "WSL の OpenCode 端末版",
-  humanFirst: ["道具が出した tmux のコマンドを別の端末で打って画面を開き、何か 1 文打つ"],
+  humanOpen: ["道具が出した tmux のコマンドを別の端末で打って、画面を開く"],
   humanReopen: "/exit で閉じる。道具がもう一度開いたら、同じ tmux のコマンドを打つ",
   prepare: async (place, model): Promise<Launch> => {
     const env = await prepare(place, model)

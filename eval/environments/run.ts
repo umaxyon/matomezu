@@ -1,5 +1,5 @@
 // 環境（製品 × OS × デスクトップ版・端末版）を、同じ段と同じ合格の条件で確かめる。使い方は README.md
-import { appendFileSync, writeFileSync } from "node:fs"
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs"
 import { release } from "node:os"
 import { join } from "node:path"
 import { ensureBinary, startResident } from "../drawing/tool/resident"
@@ -33,7 +33,14 @@ const newWord = () => `${WORDS[Math.floor(Math.random() * WORDS.length)]}${Math.
 async function run(name: string, program: EnvProgram, real: string | undefined, rebuild: boolean): Promise<boolean> {
   const cache = join(STATE, ".cache")
   buildOnLoopback(join(import.meta.dir, "../.."), cache)
+  // 実行ファイルは作り置きを使い回すので、作ったときのコミットを横に書いておき、結果にはそれを書く
+  const builtAt = join(cache, "matomezu.commit")
+  const fresh = rebuild || !existsSync(join(cache, "matomezu"))
   const binary = await ensureBinary(cache, rebuild)
+  if (fresh) {
+    const head = Bun.spawnSync(["git", "rev-parse", "--short=9", "HEAD"], { cwd: join(import.meta.dir, "../..") })
+    writeFileSync(builtAt, head.stdout.toString().trim())
+  }
   const place = makePlace(`${new Date().toISOString().slice(5, 19).replace(/\D/g, "")}-${name}`, binary)
   const resident = await startResident(place.dir, binary, undefined, join(place.dir, "resident.log"))
   const user = new EnvUser(resident)
@@ -111,7 +118,8 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
       return "設定・会話・ポート・常駐は、試しの場所の物だけ"
     }
     flow.window = async () => {
-      for (const t of program.humanFirst) human(t)
+      for (const t of program.humanOpen) human(t)
+      human("新しい会話で、何か 1 文打つ")
       await until("窓に打った最初の文", HUMAN, () => script.sessions.size > 0)
       console.log(`窓に合言葉「${script.word}」が出る。文と返事が正しく出ているかを見て、同じ合言葉を窓に打つ`)
       await until("窓に打ち返した合言葉", HUMAN, () => script.echoed)
@@ -170,8 +178,8 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
       return `一覧から消えた。${await refused(session)}`
     }
     flow.model = async () => {
-      for (const t of program.humanFirst.slice(0, -1)) human(t)
-      human("新しい会話を開き、「matomezu のワークルームに参加して」とだけ打つ")
+      for (const t of program.humanOpen) human(t)
+      human("新しい会話で、「matomezu のワークルームに参加して」とだけ打つ")
       await accept()
       await until("参加者が動いている", REAL, () => user.alive())
       await Bun.sleep(20_000) // 受け入れの知らせへの返事が終わるのを待つ
@@ -183,21 +191,21 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
     }
     for (const s of steps) if (!(await step(s, flow[s] as () => Promise<string>))) break
   } finally {
-    const git = Bun.spawnSync(["git", "rev-parse", "--short=9", "HEAD"], { cwd: place.repo }).stdout.toString().trim()
+    // 版が読めなくても片付くように、止めるのを先にする
+    await stopAll(place)
+    await resident.stop()
+    fake?.stop()
     const about = {
       title: program.title,
       version: program.version(place),
       os: `Linux ${release()}`,
-      commit: git,
+      commit: existsSync(builtAt) ? readFileSync(builtAt, "utf8") : "不明",
       model: real ?? "偽のモデル",
       plugin: program.plugin,
     }
     const text = report(about, steps, results)
     writeFileSync(join(place.dir, "result.md"), text)
     console.log(`\n${text}\n記録: ${place.dir}`)
-    await stopAll(place)
-    await resident.stop()
-    fake?.stop()
   }
   return verdict(steps, results).pass
 }
