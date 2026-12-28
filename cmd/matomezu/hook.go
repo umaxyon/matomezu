@@ -6,7 +6,7 @@ package main
 // --format split は、AI の側の部品（opencode のプラグインなど）が、その AI のプログラムでの見せ方・渡し方を決めるための形。
 //
 // model は、AI の SessionStart と PostModelSwitch のフックが標準入力に渡す JSON を読む（モデルは参加者の様子に出す）。
-// Claude Code では、ツールを使い終えた・ターンが終わったフックも知らせる（claudeModelNow）。
+// Claude Code では、ツールを使い終えた・ターンが終わったフックも知らせる（clients/claude-code/program の Hooks.modelNow）。
 //
 // どちらも、フックが --host で渡す AI のプログラム（Claude Code など）のプロセス id を添える。常駐は、セッション id が変わったとき（/clear など）、
 // 同じプロセス id の参加者に新しいセッション id を結び直す
@@ -38,7 +38,7 @@ func (c *talkedCmd) Run() error {
 	hook := stdinHook()
 	hook.Host = c.Host
 	hook.Woken = c.Woken
-	agenthook.Talked(os.Stdout, hook, c.Context, c.Format, runningAPI(aiwire.TalkedPath))
+	serverPorts().WriteTalked(os.Stdout, hook, c.Context, c.Format, agenthook.Talk{})
 	return nil
 }
 
@@ -47,7 +47,7 @@ func (c *talkedCmd) Run() error {
 func (c *modelCmd) Run() error {
 	hook := stdinHook()
 	hook.Host = c.Host
-	agenthook.SendModel(hook, runningAPI(aiwire.ModelPath))
+	serverPorts().SendModel(hook)
 	return nil
 }
 

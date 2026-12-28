@@ -62,7 +62,7 @@ func (c runCmd) Run() error {
 		Reopened:          reopened,
 		Notice:            run.notice,
 		Answered: func(session string) {
-			agenthook.SendContextUse(agenthook.Input{SessionID: session, Host: w.hostID(), HookEventName: agenthook.PermissionAnsweredName}, nil, liveGit(), runningAPI(aiwire.ContextUsePath))
+			serverPorts().SendContextUse(agenthook.Input{SessionID: session, Host: w.hostID(), HookEventName: agenthook.PermissionAnsweredName}, nil)
 		},
 		Newline:  run.newline,
 		Replaced: exeReplaced(),

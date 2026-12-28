@@ -3,18 +3,11 @@ package main
 // Claude Code のコマンド（matomezu claude-code ...）。AI を問わない部分は clients.go
 
 import (
-	"context"
-	"encoding/json"
 	"errors"
-	"io"
 	"os"
 	"runtime"
-	"slices"
-	"strings"
-	"time"
 
 	"github.com/umaxyon/matomezu/clients/agenthook"
-	"github.com/umaxyon/matomezu/clients/agentio"
 	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
 	grokdesktop "github.com/umaxyon/matomezu/clients/grok/desktop"
 	grokprogram "github.com/umaxyon/matomezu/clients/grok/program"
@@ -40,7 +33,7 @@ type claudeReloadDueCmd struct {
 // Run は、ターンの終わりに、セッションの会話が読み込んだプラグインを今読み直すかを常駐に訊き、読み直すなら reload を 1 行出す（ほか・常駐が立っていなければ何も出さない）
 func (c claudeReloadDueCmd) Run() error {
 	claudeDev()
-	agenthook.ReloadDue(os.Stdout, c.Session, runningAPI(aiwire.ReloadDuePath))
+	serverPorts().ReloadDue(os.Stdout, c.Session)
 	return nil
 }
 
@@ -53,7 +46,7 @@ type claudeRefreshDueCmd struct {
 // Run は、ターンの終わりに、セッションの AI が受けたリフレッシュリクエストを常駐に訊き、あれば 1 行出す（agenthook.WriteRefreshDue。無い・常駐が立っていなければ何も出さない）
 func (c claudeRefreshDueCmd) Run() error {
 	claudeDev()
-	agenthook.WriteRefreshDue(os.Stdout, agenthook.RefreshDue(c.Session, runningAPI(aiwire.RefreshDuePath)), c.JSON)
+	agenthook.WriteRefreshDue(os.Stdout, serverPorts().RefreshDue(c.Session), c.JSON)
 	return nil
 }
 
@@ -120,127 +113,40 @@ type claudeHookCmd struct {
 	ContextUse claudeContextUseCmd `cmd:"" name:"context-use" help:"PostToolUse, PermissionRequest and Interrupt, and the matomezu mod when the user lets a tool run: tell matomezu how much context the session uses, read from its transcript, the session's model (PostToolUse), and that a tool was used, the user is asked for leave to use one, or the user answered that (prints nothing: the user is asked as usual)."`
 }
 
-// claudeHooks は、Claude Code のフックが使う口（テストで差し替える）
-type claudeHooks struct {
-	agenthook.Ports
-	pane func(hook agenthook.Input) // 内蔵ブラウザのツールとターンの終わりを常駐に知らせる
-}
-
 // liveClaudeHooks は、立っている常駐を使う口
-func liveClaudeHooks() claudeHooks {
-	return claudeHooks{Ports: liveHookPorts(func() string { return hookHost(claudeprogram.HooksSendHost) }), pane: claudePaneNote}
+func liveClaudeHooks() claudeprogram.Hooks {
+	return claudeprogram.Hooks{
+		Ports:      liveHookPorts(func() string { return hookHost(claudeprogram.HooksSendHost) }),
+		ReadsOnly:  mcp.ReadOnly,
+		PaneServer: livePaneServer,
+	}
 }
 
 type claudeDeniedCmd struct{}
 
-// Run は、自動モードがツールの使用を断った事を知らせる（何も書き出さない。サブエージェントの中の断りは、親の会話が続くので知らせない）
+// Run は、自動モードがツールの使用を断ったフックの仕事をする（何も書き出さない）
 func (claudeDeniedCmd) Run() error {
 	claudeDev()
-	liveClaudeHooks().denied(stdinHook())
+	liveClaudeHooks().Denied(stdinHook())
 	return nil
-}
-
-func (h claudeHooks) denied(hook agenthook.Input) {
-	sendDenied(hook, h.API(aiwire.ToolDeniedPath))
-	h.pane(hook)
-}
-
-// sendDenied は、自動モードがツールの使用を断ったフック hook の中身を常駐に送る
-func sendDenied(hook agenthook.Input, api agenthook.API) {
-	if api == nil || hook.HookEventName != claudeprogram.PermissionDeniedName || hook.SessionID == "" || hook.ToolUseID == "" || hook.AgentID != "" {
-		return
-	}
-	call, ok := claudeprogram.PermissionCall(hook.ToolName, hook.ToolInput)
-	if !ok {
-		call = agenthook.ToolCall(hook.ToolName, hook.ToolInput)
-	}
-	call.Text, call.Extra = cutText(call.Text), cutText(call.Extra)
-	b, err := json.Marshal(aiwire.ToolDenied{SessionID: hook.SessionID, ID: hook.ToolUseID, Call: call, Reason: cutText(hook.Reason)})
-	if err != nil {
-		return
-	}
-	_, _ = api(b)
-}
-
-// cutText は、見せるだけの文 s を agenthook.PermissionTextMax で切る（切ったら末尾に … を付ける）
-func cutText(s string) string {
-	if len(s) <= agenthook.PermissionTextMax {
-		return s
-	}
-	return strings.ToValidUTF8(s[:agenthook.PermissionTextMax], "") + "…"
 }
 
 type claudeStopCmd struct{}
 
-// Run は、ターンの終わりに、作業名を ADE のワークスペースの表示名に書き、コンテキストの量を知らせ、AI がする事が残っていればターンを止めずに続けさせる
+// Run は、ターンの終わりのフックの答えを出す
 func (claudeStopCmd) Run() error {
 	claudeDev()
-	liveClaudeHooks().stop(os.Stdout, stdinHook())
+	liveClaudeHooks().Stop(os.Stdout, stdinHook())
 	return nil
-}
-
-func (h claudeHooks) stop(out io.Writer, hook agenthook.Input) {
-	hook.Host = h.Host()
-	h.pane(hook)
-	h.WorkTitle(hook)
-	hook.Effort = &hook.EffortSetting.Level
-	claudeModelNow(hook, h.API(aiwire.ModelPath))
-	hook.LastTools = claudeprogram.LastTools(hook.TranscriptPath)
-	agenthook.SendContextUse(hook, claudeContextUse, h.Git, h.API(aiwire.ContextUsePath))
-	agenthook.BlockForHandoff(out, hook, h.API(aiwire.HandoffDuePath), agentio.KeepTurnGoing)
 }
 
 type claudeContextUseCmd struct{}
 
-// Run は、ツールを使ったあとに、コンテキストの量を知らせる
+// Run は、ツールを使ったあと・許可を求めたとき・割り込まれたときのフックの答えを出す
 func (claudeContextUseCmd) Run() error {
 	claudeDev()
-	liveClaudeHooks().contextUse(os.Stdout, stdinHook())
+	liveClaudeHooks().ContextUse(os.Stdout, stdinHook())
 	return nil
-}
-
-func (h claudeHooks) contextUse(out io.Writer, hook agenthook.Input) {
-	hook.Host = h.Host()
-	hook.Effort = &hook.EffortSetting.Level
-	if hook.HookEventName == claudeprogram.InterruptName {
-		h.pane(hook)
-	}
-	claudeModelNow(hook, h.API(aiwire.ModelPath))
-	agenthook.SendContextUse(hook, claudeContextUse, h.Git, h.API(aiwire.ContextUsePath))
-	if hook.HookEventName == claudeprogram.PermissionRequestName {
-		// 待つ間も端末で答えられるので、長く待ってよい（端末で答えたら、常駐が待ちを終える）
-		if call, ok := claudeprogram.PermissionCall(hook.ToolName, hook.ToolInput); ok {
-			ctx, cancel := context.WithTimeout(context.Background(), claudePermissionWait)
-			defer cancel()
-			agenthook.WaitPermission(ctx, out, hook, call, h.Permission())
-		}
-	}
-}
-
-// claudePermissionWait は、許可を求めたフックが、利用者が画面で答えるのを待つ上限（clients/claude-code/hooks/hooks.json の PermissionRequest の timeout より短く）
-const claudePermissionWait = 12*time.Hour - time.Minute
-
-// claudeModelNow は、ツールを使い終えた・ターンが終わったフックの入力にある今のモデルを、effort と一緒に知らせる。
-// SessionStart の入力のモデルは、会話のクリアのあとなどに無い（Claude Code 2.1.355 で確かめた）ので、そのままだと前のモデルか、参加を頼んだ AI が名乗ったモデルが残る。
-// サブエージェントの中のフックは、親の会話のモデルではないので知らせない
-func claudeModelNow(hook agenthook.Input, api agenthook.API) {
-	if hook.AgentID != "" || (hook.HookEventName != "PostToolUse" && hook.HookEventName != "Stop") {
-		return
-	}
-	agenthook.SendModel(hook, api)
-}
-
-// claudeContextUse は、Claude Code の会話の記録と設定から、今のコンテキストの量と上限を読む（設定を重ねるプロジェクトは ProjectDirEnv、無ければフックの cwd）
-func claudeContextUse(hook agenthook.Input) (aiwire.ContextUse, bool) {
-	project := os.Getenv(claudeprogram.ProjectDirEnv)
-	if project == "" {
-		project = hook.Cwd
-	}
-	u := claudeprogram.ReadContextUse(hook.TranscriptPath, project, claudeprogram.ConfigDir(), os.Getenv)
-	if u == agenthook.NoContextUse {
-		return aiwire.ContextUse{}, false
-	}
-	return u, true
 }
 
 type claudePromptCmd struct {
@@ -255,122 +161,40 @@ type claudePromptCmd struct {
 	RestartStamp string `name:"restart-stamp" help:"The stamp of what only a restart loads (the monitor), written by the plugin's installer."`
 }
 
-// Run は、ターンの始まりを知らせ、待つアノテーションを添える
+// Run は、ターンの始まりのフックの答えを出す
 func (c claudePromptCmd) Run(call partCall) error {
 	claudeDev()
-	liveClaudeHooks().talk(os.Stdout, stdinHook(), c.refreshModes(), c.update(), call.newerPart())
+	refresh := claudeprogram.RefreshModes(c.Refresh, c.Refreshable, claudeProjectDir())
+	update := claudeprogram.ReportUpdate(claudeprogram.Stamps{Reload: c.ReloadStamp, Restart: c.RestartStamp}, c.Reloadable)
+	liveClaudeHooks().Prompt(os.Stdout, stdinHook(), refresh, update, call.newerPart())
 	return nil
-}
-
-// talk は、ターンの始まりのフック（refresh はプラグインができるリフレッシュリクエストのやり方、update は会話が読み込んだプラグインが古い事、mismatch は、部品がこの matomezu より新しい事。新しくなければ nil）
-func (h claudeHooks) talk(out io.Writer, hook agenthook.Input, refresh []string, update agenthook.UpdateReport, mismatch *aiwire.PartMismatch) {
-	h.Prompt(out, hook, agenthook.PromptClient{
-		Mismatch:  mismatch,
-		Titled:    claudeprogram.HookSetsTitle,
-		Woken:     claudeprogram.Woken,
-		Thread:    claudeprogram.ChatThread,
-		Refresh:   refresh,
-		Update:    update,
-		JoinedMax: claudeprogram.JoinedMax,
-	})
-}
-
-// refreshModes は、フックを呼ぶプラグインが名乗った、できるリフレッシュリクエストのやり方（Refresh。無く Refreshable なら会話のクリアだけ）。
-// 会話のコンパクトは、Claude Code の手のコンパクトが切られていれば外す（claudeprogram.CompactDisabled）
-func (c claudePromptCmd) refreshModes() []string {
-	modes := c.Refresh
-	if len(modes) == 0 && c.Refreshable {
-		modes = []string{aiwire.RefreshClear}
-	}
-	if slices.Contains(modes, aiwire.RefreshCompact) && claudeprogram.CompactDisabled(claudeProjectDir(), claudeprogram.ConfigDir(), os.Getenv) {
-		modes = slices.DeleteFunc(slices.Clone(modes), func(m string) bool { return m == aiwire.RefreshCompact })
-	}
-	return modes
-}
-
-// update は、会話が読み込んだプラグイン（この行の印）を、今入っているプラグインと比べた知らせ（分からない・古くないなら Fix が空）
-func (c claudePromptCmd) update() agenthook.UpdateReport {
-	installed, ok := claudeprogram.InstalledStamps(claudeprogram.ConfigDir(), os.Getenv(claudeprogram.PluginRootEnv))
-	if !ok {
-		return agenthook.UpdateReport{}
-	}
-	switch u := claudeprogram.CompareStamps(claudeprogram.Stamps{Reload: c.ReloadStamp, Restart: c.RestartStamp}, installed, c.Reloadable); u {
-	case claudeprogram.UpdateReload, claudeprogram.UpdateRestart:
-		return agenthook.UpdateReport{Fix: string(u), Installed: installed.Key()}
-	default:
-		return agenthook.UpdateReport{}
-	}
 }
 
 type claudeModelCmd struct{}
 
-// Run は、セッションのモデルとコンテキストの量を知らせる。会話のコンパクトのあとの始まりなら、参加を伝える文を会話に渡し直す（agenthook.AnswerCompacted）
+// Run は、会話の始まりのフックの答えを出す
 func (claudeModelCmd) Run() error {
 	claudeDev()
-	liveClaudeHooks().model(os.Stdout, stdinHook())
+	liveClaudeHooks().Model(os.Stdout, stdinHook())
 	return nil
 }
 
-func (h claudeHooks) model(out io.Writer, hook agenthook.Input) {
-	hook.Host = h.Host()
-	agenthook.SendModel(hook, h.API(aiwire.ModelPath))
-	agenthook.SendContextUse(hook, claudeContextUse, h.Git, h.API(aiwire.ContextUsePath))
-	agenthook.AnswerCompacted(out, hook, claudeprogram.JoinedMax, h.API(aiwire.CompactedPath))
+type claudeEditCmd struct{}
+
+// Run は、ファイルを編集するツールを使う前のフックの答えを出す
+func (claudeEditCmd) Run() error {
+	claudeDev()
+	liveClaudeHooks().Edit(os.Stdout, stdinHook())
+	return nil
 }
 
 type claudePermissionCmd struct{}
-type claudeEditCmd struct{}
 
-// Run は、ファイルを編集するツール（Edit・Write・MultiEdit・NotebookEdit）を使う前に、編集先の worktree を常駐に知らせ、答えの文を AI に渡す
-func (claudeEditCmd) Run() error {
-	claudeDev()
-	liveClaudeHooks().edit(os.Stdout, stdinHook())
-	return nil
-}
-
-func (h claudeHooks) edit(out io.Writer, hook agenthook.Input) {
-	hook.Host = h.Host()
-	var in struct {
-		FilePath     string `json:"file_path"`
-		NotebookPath string `json:"notebook_path"`
-	}
-	_ = json.Unmarshal(hook.ToolInput, &in)
-	var paths []string
-	for _, p := range []string{in.FilePath, in.NotebookPath} {
-		if p != "" {
-			paths = append(paths, p)
-		}
-	}
-	if notice := agenthook.WorktreeEditNotice(hook, paths, h.Git, h.API(aiwire.WorktreeEditPath)); notice != "" {
-		_, _ = out.Write(agenthook.ContextOutput("PreToolUse", notice))
-	}
-}
-
-// Run は、読むだけの matomezu の MCP 公開ツールを、聞かずに使ってよいと答える。サブエージェントの呼び出しなら、先に常駐に知らせる
+// Run は、matomezu の MCP 公開ツールを使う前のフックの答えを出す
 func (claudePermissionCmd) Run() error {
 	claudeDev()
-	liveClaudeHooks().allow(os.Stdout, stdinHook())
+	liveClaudeHooks().Allow(os.Stdout, stdinHook())
 	return nil
-}
-
-func (h claudeHooks) allow(out io.Writer, hook agenthook.Input) {
-	claudeSubagentCall(hook, func() agenthook.API { return h.API(aiwire.SubagentCallPath) })
-	claudePermission(out, hook)
-}
-
-// claudeSubagentCall は、サブエージェントが matomezu の MCP 公開ツールを使うところなら、その呼び出しの id を常駐 api に知らせ、答えを待つ（Claude Code はフックが終わってから MCP を呼ぶ）。
-// 親の会話の呼び出しでは api も呼ばない
-func claudeSubagentCall(hook agenthook.Input, api func() agenthook.API) {
-	if hook.AgentID == "" || hook.ToolUseID == "" {
-		return
-	}
-	if _, ok := claudeprogram.MatomezuTool(hook.ToolName); !ok {
-		return
-	}
-	if post := api(); post != nil {
-		b, _ := json.Marshal(aiwire.SubagentCall{ToolUse: hook.ToolUseID, Subagent: hook.AgentID})
-		_, _ = post(b)
-	}
 }
 
 type claudeWatchCmd struct {
@@ -437,11 +261,4 @@ func newestClaudeDesktopCLI(roots []string, exe string) (string, error) {
 		return "", errNoClaude
 	}
 	return newest.Path, nil
-}
-
-// claudePermission は、ツールを使う前のフックの出力。読むだけの matomezu の MCP 公開ツール（MCP 公開ツールの表の印）なら、聞かずに使ってよいと答える。ほかのツールには何も言わず、利用者に聞く
-func claudePermission(out io.Writer, hook agenthook.Input) {
-	if name, ok := claudeprogram.MatomezuTool(hook.ToolName); ok && mcp.ReadOnly(name) {
-		claudeprogram.AllowTool(out, "matomezu tool that only reads")
-	}
 }

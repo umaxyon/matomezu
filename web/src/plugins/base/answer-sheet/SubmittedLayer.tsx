@@ -83,9 +83,7 @@ function Answered({ receipt }: { receipt: string }) {
   const reset = useResetPluginState(kit, SUBMITTED_SHOWN)
   const closeStage = useCommand(STAGE_CLOSE.id)
   const closeScreen = useCommand(BOOK_SCREEN_CLOSE.id)
-  const book = useMatomezuState(
-    s => ANSWER_RECEIPT.record.safeParse(s.records[ANSWER_RECEIPT.id]?.[receipt]).data?.book,
-  )
+  const answered = useRecord(ANSWER_RECEIPT.id, receipt)
   const close = () => {
     reset()
     if (closeStage.shown) closeStage.run()
@@ -94,7 +92,7 @@ function Answered({ receipt }: { receipt: string }) {
   return (
     <>
       <Mark mark="✓" text={t("Answered")} />
-      {book === undefined ? null : <WorkRecordLink book={book} />}
+      {answered === NO_RECORD ? null : <WorkRecordLink book={answered.book} />}
       <ActionButton onClick={close}>{t("Close")}</ActionButton>
     </>
   )

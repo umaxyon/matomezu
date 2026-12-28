@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/umaxyon/matomezu/clients/agentio"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/process"
 )
@@ -55,7 +54,7 @@ func TestTalkedBindsTheSessionAndWelcomes(t *testing.T) {
 	}
 	f := &fakeTalk{}
 	var out bytes.Buffer
-	Talked(&out, Input{SessionID: "S1", TranscriptPath: path, Titled: true}, "NOTE", FormatHook, f.api)
+	serving(f.api).WriteTalked(&out, Input{SessionID: "S1", TranscriptPath: path}, "NOTE", FormatHook, Talk{Titled: true})
 	var got struct {
 		SystemMessage string `json:"systemMessage"`
 		Special       struct {
@@ -78,7 +77,7 @@ func TestTalkedBindsTheSessionAndWelcomes(t *testing.T) {
 	// 結べたあと: 伝え済みなので文だけ（記録は読まない）
 	f.bodies = nil
 	out.Reset()
-	Talked(&out, Input{SessionID: "S1", TranscriptPath: path}, "NOTE", FormatHook, f.api)
+	serving(f.api).WriteTalked(&out, Input{SessionID: "S1", TranscriptPath: path}, "NOTE", FormatHook, Talk{})
 	if out.String() != "NOTE\n" || len(f.bodies) != 1 {
 		t.Fatalf("after: %q, calls %v", out.String(), f.bodies)
 	}
@@ -107,24 +106,24 @@ func TestTalkedSendsTheChatThread(t *testing.T) {
 		}
 		return "T1"
 	}
-	Talked(&out, Input{SessionID: "S2", Host: "300", TranscriptPath: transcript, Thread: thread}, "", FormatHook, api)
+	serving(api).WriteTalked(&out, Input{SessionID: "S2", Host: "300", TranscriptPath: transcript}, "", FormatHook, Talk{Thread: thread})
 	if len(bodies) != 2 || bodies[0]["chatThread"] != "T1" || bodies[1]["chatThread"] != "T1" || !strings.Contains(out.String(), `"additionalContext":"CARRIED"`) || strings.Contains(out.String(), "systemMessage") {
 		t.Fatalf("calls = %v, out = %s", bodies, out.String())
 	}
 	bodies = nil
-	Talked(&out, Input{SessionID: "S2", Thread: func(string, string) string { return "" }}, "", FormatHook, api)
+	serving(api).WriteTalked(&out, Input{SessionID: "S2"}, "", FormatHook, Talk{Thread: func(string, string) string { return "" }})
 	if len(bodies) != 1 || bodies[0]["chatThread"] != nil || bodies[0]["joinedMax"] != nil {
 		t.Fatalf("calls = %v", bodies)
 	}
 	// 部品が名指した前の会話は、ターンの始まりの知らせに添える（名指さなければ添えない）
 	bodies = nil
-	Talked(&out, Input{SessionID: "S2", Replaces: "S1"}, "", FormatSplit, api)
+	serving(api).WriteTalked(&out, Input{SessionID: "S2"}, "", FormatSplit, Talk{Replaces: "S1"})
 	if len(bodies) != 1 || bodies[0]["replaces"] != "S1" {
 		t.Fatalf("calls = %v", bodies)
 	}
 	// 参加を伝える文の字数の上限は、名乗ったときだけ添える。会話の記録から結ばせる知らせにも添える（結んだその答えで参加を伝えるため）
 	bodies = nil
-	Talked(&out, Input{SessionID: "S2", JoinedMax: 9000, TranscriptPath: transcript}, "", FormatHook, api)
+	serving(api).WriteTalked(&out, Input{SessionID: "S2", TranscriptPath: transcript}, "", FormatHook, Talk{JoinedMax: 9000})
 	if len(bodies) != 2 || bodies[0]["joinedMax"] != float64(9000) || bodies[1]["joinedMax"] != float64(9000) {
 		t.Fatalf("calls = %v", bodies)
 	}
@@ -133,12 +132,12 @@ func TestTalkedSendsTheChatThread(t *testing.T) {
 // 常駐が無いときと、伝えることが無いときは、渡された文だけを書く（文も無ければ何も書かない）
 func TestTalkedWithoutNewsPrintsTheContextOnly(t *testing.T) {
 	var out bytes.Buffer
-	Talked(&out, Input{}, "NOTE\n", FormatHook, nil)
+	serving(nil).WriteTalked(&out, Input{}, "NOTE\n", FormatHook, Talk{})
 	if out.String() != "NOTE\n" {
 		t.Fatalf("out = %q", out.String())
 	}
 	out.Reset()
-	Talked(&out, Input{SessionID: "S1"}, "", FormatHook, (&fakeTalk{bound: true, told: true}).api)
+	serving((&fakeTalk{bound: true, told: true}).api).WriteTalked(&out, Input{SessionID: "S1"}, "", FormatHook, Talk{})
 	if out.String() != "" {
 		t.Fatalf("out = %q", out.String())
 	}
@@ -149,7 +148,7 @@ func TestTalkedTellsThatWakesStoppedOnlyToAParticipant(t *testing.T) {
 	for joined, want := range map[string]string{aiwire.JoinedHeld: "NOTE\nSTOPPED", aiwire.JoinedNone: "NOTE"} {
 		var out bytes.Buffer
 		api := func([]byte) ([]byte, error) { return json.Marshal(aiwire.SessionTalk{Joined: joined}) }
-		Talked(&out, Input{SessionID: "S1", WakesStopped: "STOPPED"}, "NOTE", FormatSplit, api)
+		serving(api).WriteTalked(&out, Input{SessionID: "S1"}, "NOTE", FormatSplit, Talk{WakesStopped: "STOPPED"})
 		var split TalkedSplit
 		if err := json.Unmarshal(out.Bytes(), &split); err != nil || split.ForAI != want {
 			t.Errorf("%s: forAi = %q, %v", joined, split.ForAI, err)
@@ -157,7 +156,7 @@ func TestTalkedTellsThatWakesStoppedOnlyToAParticipant(t *testing.T) {
 	}
 }
 
-// 裏の知らせで始まったターン（--woken を渡したフックか、AI の事情で入力から見分けた物。Ports.Prompt）は woken を付けて知らせる。利用者トリガートークには付けない
+// 裏の知らせで始まったターン（--woken を渡したフックか、部品が入力から見分けた物）は woken を付けて知らせる。利用者トリガートークには付けない
 func TestTalkedTellsWhetherTheTurnWasWoken(t *testing.T) {
 	for _, c := range []struct {
 		hook  Input
@@ -167,7 +166,7 @@ func TestTalkedTellsWhetherTheTurnWasWoken(t *testing.T) {
 		{Input{SessionID: "S1", Prompt: "こんにちは"}, false},
 	} {
 		f := &fakeTalk{bound: true, told: true}
-		Talked(&bytes.Buffer{}, c.hook, "", FormatHook, f.api)
+		serving(f.api).WriteTalked(&bytes.Buffer{}, c.hook, "", FormatHook, Talk{})
 		if len(f.bodies) != 1 || f.bodies[0]["woken"] != c.woken {
 			t.Errorf("%q (flag %v): calls = %v", c.hook.Prompt, c.hook.Woken, f.bodies)
 		}
@@ -180,23 +179,23 @@ func TestTalkedSplitAnswer(t *testing.T) {
 		return []byte(`{"welcomes":[{"workroom":"ひよこ","message":"参加しました","forAi":"You joined"}],"unbound":false,"workTitle":"ひよこ（空き）"}`), nil
 	}
 	var out bytes.Buffer
-	Talked(&out, Input{SessionID: "S1"}, "NOTE\n", FormatSplit, welcome)
+	serving(welcome).WriteTalked(&out, Input{SessionID: "S1"}, "NOTE\n", FormatSplit, Talk{})
 	if out.String() != `{"message":"参加しました","forAi":"You joined\nNOTE","sessionTitle":"ひよこ（空き）"}`+"\n" {
 		t.Fatalf("welcome: %q", out.String())
 	}
 	out.Reset()
-	Talked(&out, Input{SessionID: "S1"}, "NOTE\n", FormatSplit, nil)
+	serving(nil).WriteTalked(&out, Input{SessionID: "S1"}, "NOTE\n", FormatSplit, Talk{})
 	if out.String() != `{"forAi":"NOTE"}`+"\n" {
 		t.Fatalf("context only: %q", out.String())
 	}
 	out.Reset()
 	// 伝えることが無くても、作業名は毎ターン書く
-	Talked(&out, Input{SessionID: "S1"}, " \n", FormatSplit, (&fakeTalk{bound: true, told: true}).api)
+	serving((&fakeTalk{bound: true, told: true}).api).WriteTalked(&out, Input{SessionID: "S1"}, " \n", FormatSplit, Talk{})
 	if out.String() != `{"sessionTitle":"ひよこ M-0001 作業"}`+"\n" {
 		t.Fatalf("title only: %q", out.String())
 	}
 	out.Reset()
-	Talked(&out, Input{SessionID: "S1"}, " \n", FormatSplit, func([]byte) ([]byte, error) { return []byte(`{"welcomes":[]}`), nil })
+	serving(func([]byte) ([]byte, error) { return []byte(`{"welcomes":[]}`), nil }).WriteTalked(&out, Input{SessionID: "S1"}, " \n", FormatSplit, Talk{})
 	if out.String() != "" {
 		t.Fatalf("nothing: %q", out.String())
 	}
@@ -228,7 +227,7 @@ func TestTalkedSplitJoinedApart(t *testing.T) {
 	} {
 		bodies = nil
 		var out bytes.Buffer
-		Talked(&out, Input{SessionID: "S1", JoinedApart: c.apart}, "NOTE\n", FormatSplit, api(c.answer))
+		serving(api(c.answer)).WriteTalked(&out, Input{SessionID: "S1"}, "NOTE\n", FormatSplit, Talk{JoinedApart: c.apart})
 		if out.String() != c.want+"\n" {
 			t.Errorf("%s: %q", c.name, out.String())
 		}
@@ -245,7 +244,7 @@ func TestTalkedEchoesTheHookEventName(t *testing.T) {
 			return []byte(`{"welcomes":[{"workroom":"ひよこ","message":"m","forAi":"a"}],"unbound":false}`), nil
 		}
 		var out bytes.Buffer
-		Talked(&out, Input{SessionID: "S1", HookEventName: c.in}, "NOTE", FormatHook, welcome)
+		serving(welcome).WriteTalked(&out, Input{SessionID: "S1", HookEventName: c.in}, "NOTE", FormatHook, Talk{})
 		var got struct {
 			Special struct {
 				Event string `json:"hookEventName"`
@@ -264,7 +263,7 @@ func TestTalkedWritesTheTitleOnlyWhenTitled(t *testing.T) {
 	}
 	for _, titled := range []bool{true, false} {
 		var out bytes.Buffer
-		Talked(&out, Input{SessionID: "S1", Titled: titled}, "", FormatHook, welcome)
+		serving(welcome).WriteTalked(&out, Input{SessionID: "S1"}, "", FormatHook, Talk{Titled: titled})
 		if got := strings.Contains(out.String(), `"sessionTitle"`); got != titled {
 			t.Errorf("titled %v: %s", titled, out.String())
 		}
@@ -277,7 +276,7 @@ func TestTalkedPassesTheWokenNoteToTheAI(t *testing.T) {
 		return []byte(`{"welcomes":[],"unbound":false,"forAi":"NOT THE USER"}`), nil
 	}
 	var out bytes.Buffer
-	Talked(&out, Input{SessionID: "S1", Prompt: "matomezu from AI \"a\": \"x\""}, "NOTE", FormatHook, api)
+	serving(api).WriteTalked(&out, Input{SessionID: "S1", Prompt: "matomezu from AI \"a\": \"x\""}, "NOTE", FormatHook, Talk{})
 	var got map[string]any
 	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
 		t.Fatalf("not one JSON: %q", out.String())
@@ -298,7 +297,7 @@ func TestTalkedWritesTheTitleEveryTurn(t *testing.T) {
 	var renamed []string
 	rename := func(dir, name string) { renamed = append(renamed, dir+"|"+name) }
 	var out bytes.Buffer
-	Talked(&out, Input{SessionID: "S1", Titled: true, Cwd: "/w", Rename: rename}, "NOTE", FormatHook, titled)
+	renaming(titled, rename).WriteTalked(&out, Input{SessionID: "S1", Cwd: "/w"}, "NOTE", FormatHook, Talk{Titled: true})
 	var got struct {
 		Special struct {
 			Title   string `json:"sessionTitle"`
@@ -313,13 +312,13 @@ func TestTalkedWritesTheTitleEveryTurn(t *testing.T) {
 	}
 	// Codex: 答えは文のまま。表示名には書く
 	out.Reset()
-	Talked(&out, Input{SessionID: "S1", Cwd: "/w", Rename: rename}, "NOTE", FormatHook, titled)
+	renaming(titled, rename).WriteTalked(&out, Input{SessionID: "S1", Cwd: "/w"}, "NOTE", FormatHook, Talk{})
 	if out.String() != "NOTE\n" || len(renamed) != 2 {
 		t.Fatalf("codex: %q, renamed = %v", out.String(), renamed)
 	}
 	// 名前が無ければ、どちらも書かない
 	out.Reset()
-	Talked(&out, Input{SessionID: "S1", Titled: true, Cwd: "/w", Rename: rename}, "NOTE", FormatHook, untitled)
+	renaming(untitled, rename).WriteTalked(&out, Input{SessionID: "S1", Cwd: "/w"}, "NOTE", FormatHook, Talk{Titled: true})
 	if out.String() != "NOTE\n" || len(renamed) != 2 {
 		t.Fatalf("untitled: %q, renamed = %v", out.String(), renamed)
 	}
@@ -333,7 +332,7 @@ func TestTalkedWritesTheLeftTitleOnlyToTheSession(t *testing.T) {
 	var renamed []string
 	rename := func(dir, name string) { renamed = append(renamed, dir+"|"+name) }
 	var out bytes.Buffer
-	Talked(&out, Input{SessionID: "S1", Titled: true, Cwd: "/w", Rename: rename}, "", FormatHook, left)
+	renaming(left, rename).WriteTalked(&out, Input{SessionID: "S1", Cwd: "/w"}, "", FormatHook, Talk{Titled: true})
 	var got struct {
 		Special struct {
 			Title   string `json:"sessionTitle"`
@@ -357,12 +356,12 @@ func TestStopRenamesTheAdeWorkspace(t *testing.T) {
 		_ = json.Unmarshal(body, &asked)
 		return []byte(`{"workTitle":"ひよこ（空き）"}`), nil
 	}
-	WorkTitle(Input{SessionID: "S1", Cwd: "/w", Rename: rename}, api)
+	renaming(api, rename).WorkTitle(Input{SessionID: "S1", Cwd: "/w"})
 	if asked["sessionId"] != "S1" || len(renamed) != 1 || renamed[0] != "/w|ひよこ（空き）" {
 		t.Fatalf("asked %v, renamed %v", asked, renamed)
 	}
-	WorkTitle(Input{SessionID: "S1", Cwd: "/w", Rename: rename}, func([]byte) ([]byte, error) { return []byte(`{"workTitle":""}`), nil })
-	WorkTitle(Input{SessionID: "S1", Cwd: "/w", Rename: rename}, nil)
+	renaming(func([]byte) ([]byte, error) { return []byte(`{"workTitle":""}`), nil }, rename).WorkTitle(Input{SessionID: "S1", Cwd: "/w"})
+	renaming(nil, rename).WorkTitle(Input{SessionID: "S1", Cwd: "/w"})
 	if len(renamed) != 1 {
 		t.Fatalf("renamed %v", renamed)
 	}
@@ -370,31 +369,26 @@ func TestStopRenamesTheAdeWorkspace(t *testing.T) {
 
 // Claude Code のターンの終わりのフックは、AI がターンを終える前にする事があれば、止めて続けさせる答えを出す。
 // 止めて続けさせたターンの終わり・サブエージェント・する事が無い・常駐に届かないときは何も出さない
-func TestBlockForHandoffKeepsTheTurnGoingOnce(t *testing.T) {
+func TestHandoffDueKeepsTheTurnGoingOnce(t *testing.T) {
 	t.Parallel()
 	var asked map[string]any
 	api := func(body []byte) ([]byte, error) {
 		_ = json.Unmarshal(body, &asked)
 		return []byte(`{"text":"perform refresh-request"}`), nil
 	}
-	var out bytes.Buffer
-	BlockForHandoff(&out, Input{SessionID: "S1"}, api, agentio.KeepTurnGoing)
-	var got struct{ Decision, Reason string }
-	if asked["sessionId"] != "S1" || json.Unmarshal(out.Bytes(), &got) != nil || got.Decision != "block" || got.Reason != "perform refresh-request" {
-		t.Fatalf("asked %v, printed %q", asked, out.String())
+	if got := serving(api).HandoffDue(Input{SessionID: "S1"}); asked["sessionId"] != "S1" || got != "perform refresh-request" {
+		t.Fatalf("asked %v, got %q", asked, got)
 	}
 	for _, in := range []Input{{SessionID: "S1", StopHookActive: true}, {SessionID: "S1", AgentID: "sub"}, {}} {
-		out.Reset()
-		BlockForHandoff(&out, in, api, agentio.KeepTurnGoing)
-		if out.Len() != 0 {
-			t.Fatalf("%+v printed %q", in, out.String())
+		if got := serving(api).HandoffDue(in); got != "" {
+			t.Fatalf("%+v: %q", in, got)
 		}
 	}
-	out.Reset()
-	BlockForHandoff(&out, Input{SessionID: "S1"}, func([]byte) ([]byte, error) { return []byte(`{"text":""}`), nil }, agentio.KeepTurnGoing)
-	BlockForHandoff(&out, Input{SessionID: "S1"}, nil, agentio.KeepTurnGoing)
-	if out.Len() != 0 {
-		t.Fatalf("printed %q", out.String())
+	nothing := func([]byte) ([]byte, error) { return []byte(`{"text":""}`), nil }
+	for _, p := range []Ports{serving(nothing), serving(nil)} {
+		if got := p.HandoffDue(Input{SessionID: "S1"}); got != "" {
+			t.Fatalf("got %q", got)
+		}
 	}
 }
 
@@ -406,7 +400,7 @@ func TestTalkedCarriesTheHostSpace(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := &fakeTalk{}
-	Talked(&bytes.Buffer{}, Input{SessionID: "S1", TranscriptPath: path, Host: "100"}, "", FormatHook, f.api)
+	serving(f.api).WriteTalked(&bytes.Buffer{}, Input{SessionID: "S1", TranscriptPath: path, Host: "100"}, "", FormatHook, Talk{})
 	if len(f.bodies) < 2 {
 		t.Fatalf("bodies = %v", f.bodies)
 	}
@@ -424,7 +418,7 @@ func TestTalkedCarriesTheHostSpace(t *testing.T) {
 func TestTalkedTellsThePartMismatchWhenTheServerDoesNot(t *testing.T) {
 	m := &aiwire.PartMismatch{Program: "Claude Code", Exe: "/old/matomezu", Version: "0.3.1", Remove: "claude plugin uninstall matomezu@matomezu"}
 	var out bytes.Buffer
-	Talked(&out, Input{SessionID: "S1", PartMismatch: m}, "", FormatHook, nil)
+	serving(nil).WriteTalked(&out, Input{SessionID: "S1"}, "", FormatHook, Talk{PartMismatch: m})
 	if !strings.Contains(out.String(), "/old/matomezu update") {
 		t.Fatalf("without a server: %q", out.String())
 	}
@@ -434,13 +428,13 @@ func TestTalkedTellsThePartMismatchWhenTheServerDoesNot(t *testing.T) {
 		return []byte(`{"partMismatchSeen":true}`), nil
 	}
 	out.Reset()
-	Talked(&out, Input{SessionID: "S1", PartMismatch: m}, "", FormatHook, seen)
+	serving(seen).WriteTalked(&out, Input{SessionID: "S1"}, "", FormatHook, Talk{PartMismatch: m})
 	if out.String() != "" || !strings.Contains(sent, `"partMismatch":{"program":"Claude Code"`) {
 		t.Fatalf("seen: out %q, sent %q", out.String(), sent)
 	}
 	old := func([]byte) ([]byte, error) { return []byte(`{}`), nil }
 	out.Reset()
-	Talked(&out, Input{SessionID: "S1", PartMismatch: m}, "", FormatHook, old)
+	serving(old).WriteTalked(&out, Input{SessionID: "S1"}, "", FormatHook, Talk{PartMismatch: m})
 	if !strings.Contains(out.String(), "/old/matomezu update") {
 		t.Fatalf("an old server: %q", out.String())
 	}
@@ -452,9 +446,11 @@ func TestTalkedSeparatesSessionAndWorkspaceTitles(t *testing.T) {
 			return json.Marshal(map[string]string{"workTitle": "M-0001 room", "sessionTitle": name})
 		}
 		var session, workspace string
-		hook := Input{SessionID: "S", Titled: true, Rename: func(_, n string) { workspace = n }, RenameSession: func(id, n string) { session = id + " " + n }}
+		p := renaming(api, func(_, n string) { workspace = n })
+		p.RenameSession = func(id, n string) { session = id + " " + n }
+		hook := Input{SessionID: "S"}
 		var out bytes.Buffer
-		Talked(&out, hook, "", FormatHook, api)
+		p.WriteTalked(&out, hook, "", FormatHook, Talk{Titled: true})
 		want := ""
 		if name != "" {
 			want = "S " + name
@@ -463,9 +459,19 @@ func TestTalkedSeparatesSessionAndWorkspaceTitles(t *testing.T) {
 			t.Fatal(workspace, session, out.String())
 		}
 		session, workspace = "", ""
-		WorkTitle(hook, api)
+		p.WorkTitle(hook)
 		if workspace != "M-0001 room" || session != want {
 			t.Fatal(workspace, session)
 		}
+	}
+}
+
+// Claude Code と Codex の、ターンを終えずに続けさせる答え
+func TestKeepTurnGoing(t *testing.T) {
+	var out bytes.Buffer
+	KeepTurnGoing(&out, "go on")
+	var got struct{ Decision, Reason string }
+	if json.Unmarshal(out.Bytes(), &got) != nil || got.Decision != "block" || got.Reason != "go on" {
+		t.Fatalf("%q", out.String())
 	}
 }

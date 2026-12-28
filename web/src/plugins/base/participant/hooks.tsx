@@ -4,7 +4,7 @@ import { useShallow } from "zustand/react/shallow"
 import { isVisitor } from "../../../core/actor"
 import type { RefreshMode } from "../../../core/def/action"
 import type { WorkKey } from "../../../core/folders"
-import { parsedRecord, readerOf, sourceOf } from "../../../core/record-source"
+import { parsedRecord, readerOf, sourceOf, windowRow } from "../../../core/record-source"
 import { NO_RECORD, type Records } from "../../../core/records"
 import { isParticipantAlive } from "../../../core/settings"
 import type {
@@ -17,7 +17,7 @@ import type {
 import type { ContextUse, ParticipantLive } from "../../../store/state"
 import { useActor, useInstance, useMatomezuState } from "../../../ui/store-context"
 import { useActions, useCoreCatalog, useUserSetting } from "../../../ui/view-hooks"
-import { ANSWER_RECEIPT, type AnswerReceipt, isAnswerReceipt, type SheetOrReceipt } from "../answer-sheet/receipt"
+import { ANSWER_RECEIPT, type AnswerReceiptRow, isAnswerReceipt, type SheetOrReceipt } from "../answer-sheet/receipt"
 import { ANSWER_SHEET, type AnswerSheet } from "../answer-sheet/sheet"
 import { kit } from "../kit"
 import { refusalToast } from "../utils/refusal"
@@ -275,11 +275,11 @@ export function useWorkerBook(key: WorkKey): FoundWorkerBook | typeof NO_WORKER_
 // ワーカーブックのアンサーシートとアンサー控え（ワーカーブックがまだ無ければ NO_WORKER_BOOK_ASKS）
 export interface WorkerBookAsks {
   sheets: readonly AnswerSheet[]
-  receipts: readonly AnswerReceipt[]
+  receipts: readonly AnswerReceiptRow[]
 }
 const NO_WORKER_BOOK_ASKS: WorkerBookAsks = { sheets: [], receipts: [] }
 
-// workKey が key のワーカーブックの、アンサーシートとアンサー控え。定義の record に合わない物は返さない
+// workKey が key のワーカーブックの、アンサーシートとアンサー控え。定義の record に合わない物は返さない（控えは、後読みフィールドを除いた形で確かめる）
 export function useWorkerBookAsks(key: WorkKey): WorkerBookAsks {
   const found = useWorkerBook(key)
   const sheets = useMatomezuState(s => s.records[ANSWER_SHEET.id])
@@ -293,8 +293,8 @@ export function useWorkerBookAsks(key: WorkKey): WorkerBookAsks {
         return parsed.success && parsed.data.book === book ? [parsed.data] : []
       }),
       receipts: Object.values(receipts ?? {}).flatMap(r => {
-        const parsed = ANSWER_RECEIPT.record.safeParse(r)
-        return parsed.success && parsed.data.book === book ? [parsed.data] : []
+        const row = windowRow(ANSWER_RECEIPT, r)
+        return row !== NO_RECORD && row.book === book ? [row] : []
       }),
     }
   }, [found, sheets, receipts])

@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/umaxyon/matomezu/clients/agenthook"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
@@ -136,7 +135,7 @@ func TestAutoCompactWindow(t *testing.T) {
 	}
 }
 
-// 上限は自動で縮める所、無ければ（自動の縮めが切られていれば）モデルの上限。表に無いモデルは指定か共通の目安。読めない記録は agenthook.NoContextUse
+// 上限は自動で縮める所、無ければ（自動の縮めが切られていれば）モデルの上限。表に無いモデルは指定か共通の目安。読めない記録はゼロ値
 func TestReadContextUse(t *testing.T) {
 	config, project := t.TempDir(), t.TempDir()
 	path := writeTranscript(t, lines(userLine, plainLine))
@@ -164,7 +163,7 @@ func TestReadContextUse(t *testing.T) {
 	if got := ReadContextUse(other, project, config, off); got != (aiwire.ContextUse{Used: 112000, AIScale: 250000}) {
 		t.Errorf("unknown model: %+v", got)
 	}
-	if got := ReadContextUse(writeTranscript(t, lines(plainLine, boundaryLine)), project, config, noEnv); got != agenthook.NoContextUse {
+	if got := ReadContextUse(writeTranscript(t, lines(plainLine, boundaryLine)), project, config, noEnv); got != (aiwire.ContextUse{}) {
 		t.Errorf("after boundary: %+v", got)
 	}
 }

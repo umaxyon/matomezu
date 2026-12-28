@@ -593,6 +593,7 @@
 - `AnnotationDef`
 - `AnnotationId`
 - `AnswerReceipt`
+- `AnswerReceiptRow`
 - `AnswerSheet`
 - `ArtProps`
 - `AskedState`
@@ -1024,6 +1025,7 @@
 - `Line`
 - `LineIcon`
 - `LinePart`
+- `LoadingArea`
 - `LockToggle`
 - `MAC_FIREWALL_NOT_BLOCKING`
 - `MAIL_ACTIONS`
@@ -1125,6 +1127,7 @@
 - `Problem`
 - `putForLandmark`
 - `QUESTION_OPENERS`
+- `ReceiptAnswers`
 - `RECORD_OPENERS`
 - `RECORD_WAITING`
 - `RecordOpenButton`

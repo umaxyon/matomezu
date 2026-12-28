@@ -204,6 +204,7 @@ export {
   QUESTION_OPENERS,
   type QuestionOpener,
   RECORD_OPENERS,
+  ReceiptAnswers,
   RecordOpenButton,
   type RecordOpened,
   type RecordRef,

@@ -17,12 +17,14 @@ import {
   useSettings,
   useUpdatePluginState,
 } from "../../../plugin-api/ui"
-import { askedPages, dateTimeText, NO_ASKED_PAGES, NO_WORKER_BOOK } from "../../base"
+import { type AnswerSheet, askedPages, dateTimeText, isAnswerReceipt, NO_ASKED_PAGES, NO_WORKER_BOOK } from "../../base"
 import {
+  AskedAnswers,
   BookIcon,
   HiddenPaneScope,
   joinRefs,
   LockToggle,
+  ReceiptAnswers,
   useAnchorRef,
   useAnchorsScroll,
   useRecordEditLock,
@@ -415,9 +417,26 @@ function HistoryBox({
   )
 }
 
-// 右に出したクエスチョン: 問いのページは、シートならワーカーブックから、控えなら控えの写しから（読めなければ描かない）
-function ShownQuestion({ back, bubble, by, onClose }: Omit<Parameters<typeof AnswerSheetSide>[0], "pages">) {
-  const pages = askedPages(bubble.sheet, useBookById(bubble.sheet.book))
-  if (pages === NO_ASKED_PAGES) return back ? <div className={styles.band}>{back}</div> : null
-  return <AnswerSheetSide back={back} bubble={bubble} pages={pages} by={by} onClose={onClose} />
+type ShownQuestionProps = Omit<Parameters<typeof AnswerSheetSide>[0], "firstPage" | "children">
+
+// 右に出したクエスチョン: 問いのページは、シートならワーカーブックから、控えなら控えの写しから
+function ShownQuestion({ bubble, ...rest }: ShownQuestionProps) {
+  const { sheet } = bubble
+  if (!isAnswerReceipt(sheet)) return <ShownSheet bubble={bubble} sheet={sheet} {...rest} />
+  return (
+    <AnswerSheetSide bubble={bubble} firstPage={undefined} {...rest}>
+      <ReceiptAnswers receipt={sheet.id} />
+    </AnswerSheetSide>
+  )
+}
+
+// アンサーシート sheet の問い（ブックを読めなければ、戻るボタンの帯だけ）
+function ShownSheet({ sheet, ...rest }: ShownQuestionProps & { sheet: AnswerSheet }) {
+  const pages = askedPages(sheet, useBookById(sheet.book))
+  if (pages === NO_ASKED_PAGES) return rest.back ? <div className={styles.band}>{rest.back}</div> : null
+  return (
+    <AnswerSheetSide firstPage={pages[0]?.id} {...rest}>
+      <AskedAnswers pages={pages} answers={sheet.answers} />
+    </AnswerSheetSide>
+  )
 }

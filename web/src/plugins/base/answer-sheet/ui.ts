@@ -1,5 +1,5 @@
 // アンサーシートの見た目のウィジェット: クエスチョン郵便の、受信トレイの行の印（スロット mail-mark）。問うた 1 回の問いと答えの並び（AskedAnswers）も出す
-export { AskedAnswers } from "./AskedAnswers"
+export { AskedAnswers, ReceiptAnswers } from "./AskedAnswers"
 export { useSubmitAnswers } from "./SubmittedLayer"
 
 import { defineWidget } from "../../../ui/layout"

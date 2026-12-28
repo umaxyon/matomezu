@@ -8,7 +8,7 @@ import { backyardBookOf, backyardEntryOf, NO_BACKYARD_ENTRY } from "../core/entr
 import type { BackyardEntry, WorkKey } from "../core/folders"
 import { isUnheldRecord } from "../core/held-records"
 import { type Condition, type ConditionOf, inOrder, type Order, type OrderOf, unknownKey } from "../core/record-keys"
-import { find, parsedRecord, type RecordReader, readerOf, sourceOf } from "../core/record-source"
+import { find, parsedRecord, type RecordReader, readerOf, sourceOf, windowRow } from "../core/record-source"
 import { NO_RECORD } from "../core/records"
 import { NO_BOOK } from "../store/commands/def"
 import { useMatomezuState } from "./store-context"
@@ -23,7 +23,7 @@ export interface RecordsQuery<T extends SubjectId> {
   limit?: number
 }
 
-// 対象の定義の種類 subject のレコードのうち、query に合う物。定義の record に合わない物（warning W025 の物）は返さない。
+// 対象の定義の種類 subject のレコードのうち、query に合う物。後読みフィールドを除いた形が、定義の record に合わない物は返さない。
 // 宣言に無い索引キーを条件か並びに書けば、何も返さない。返す配列は、その種類のレコードと query が変わらない間は同じ参照
 export function useRecords<const T extends SubjectId>(subject: T, query: RecordsQuery<T>): readonly RecordRowOf<T>[] {
   const catalog = useCoreCatalog()
@@ -35,7 +35,7 @@ export function useRecords<const T extends SubjectId>(subject: T, query: Records
     // 並びのキーは find が見ないので、ここで確かめる（宣言に無ければ何も返さない）
     if (!def || unknownKey(def, [], order) !== null) return []
     const rows = Object.entries(find(catalog, sourceOf({ [subject]: table ?? {} }), subject, where))
-      .filter(([, r]) => parsedRecord(def, r.record) !== NO_RECORD)
+      .filter(([, r]) => windowRow(def, r.record) !== NO_RECORD)
       .map(([id, r]) => ({ id, keys: r.keys, record: r.record }))
     return inOrder(rows, order)
       .slice(0, limit)
@@ -43,13 +43,13 @@ export function useRecords<const T extends SubjectId>(subject: T, query: Records
   }, [catalog, subject, table, asked])
 }
 
-// 種類 subject の id のレコード 1 件（無いか、定義の record に合わなければ NO_RECORD）
+// 種類 subject の id のレコード 1 件（無いか、後読みフィールドを除いた形が、定義の record に合わなければ NO_RECORD）
 export function useRecord<const T extends SubjectId>(subject: T, id: string): RecordRowOf<T> | typeof NO_RECORD {
   const catalog = useCoreCatalog()
   const one = useMatomezuState(s => s.records[subject]?.[id])
   return useMemo(() => {
     const def = catalog.subjects.get(subject)
-    return def ? (parsedRecord(def, one) as RecordRowOf<T> | typeof NO_RECORD) : NO_RECORD
+    return def ? (windowRow(def, one) as RecordRowOf<T> | typeof NO_RECORD) : NO_RECORD
   }, [catalog, subject, one])
 }
 
@@ -61,13 +61,16 @@ export function useWholeRecord<const T extends SubjectId>(
   subject: T,
   id: string,
 ): RecordOf<T> | typeof RECORD_WAITING | typeof NO_RECORD {
+  const catalog = useCoreCatalog()
   const row = useRecord(subject, id)
   const { holdRecords } = useActions()
   // 形が合わないと分かっても持ち続ける（手放すと抜いた行に戻り、頼み直しを繰り返す）
   const there = useMatomezuState(s => s.records[subject]?.[id] !== undefined)
   useEffect(() => (there ? holdRecords([{ subject, id }]) : undefined), [there, subject, id, holdRecords])
   if (row === NO_RECORD) return NO_RECORD
-  return isUnheldRecord(row) ? RECORD_WAITING : (row as RecordOf<T>)
+  if (isUnheldRecord(row)) return RECORD_WAITING
+  const def = catalog.subjects.get(subject)
+  return def ? (parsedRecord(def, row) as RecordOf<T> | typeof NO_RECORD) : NO_RECORD
 }
 
 // ブックがバックヤードに直に無いときの、useBackyardEntry の答え

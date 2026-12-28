@@ -80,7 +80,7 @@ const memos = useRecords(MEMO.id, {
 
 Read the screen arguments with `useScreen`. The `useRecords` query returns up to 50 memos, newest first. A button in each row calls `perform(MEMO_DONE.id, {}, { record: m.id })`. The completed memo drops out of the list.
 
-Name heavy fields that only an opened record needs in `heldLater: { fields: ["body"] }` of `defineSubject`, and windows get them later. `useRecords` and `useRecord` do not return them. Read the one opened record with `useWholeRecord(MEMO.id, id)`, and show that it is loading while it returns `RECORD_WAITING`. To leave the fields out only of some records, write in `onlyWith` the name of an optional field that only those records have.
+Name heavy fields that only an opened record needs in `heldLater: { fields: ["body"] }` of `defineSubject`, and windows get them later. `useRecords` and `useRecord` do not return them. Read the one opened record with `useWholeRecord(MEMO.id, id)`, and show that it is loading while it returns `RECORD_WAITING`. When only the later fields do not fit the record, `useRecord` still returns the row and `useWholeRecord` returns `NO_RECORD`: say that they cannot be read. To leave the fields out only of some records, write in `onlyWith` the name of an optional field that only those records have.
 
 Disable a button that sends an answer or mail while `useCanSend()` is false. In a window opened in the browser inside an AI's conversation (a pane browser), it is false while the AI operates that browser, and once that window can no longer send.
 

@@ -1,31 +1,16 @@
 package agenthook
 
-// 許可を求めたフックの、許可の問いの中身を作る所と、AI のプログラムへの答え
+// 許可を求めたフックの、許可の問いの中身を作る所
 
 import (
 	"bytes"
 	"encoding/json"
-	"io"
 	"maps"
 	"slices"
 	"strings"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
-
-// AnswerPermission は、許可を求めたフック（PermissionRequest）の、その 1 回を許す（allow）・断る答えを書く。message は断るわけ（空でよい）。
-// Claude Code の形で、Codex も同じ形を受ける（Codex は、知らない項目があると断る）
-func AnswerPermission(out io.Writer, allow bool, message string) {
-	decision := map[string]string{"behavior": "allow"}
-	if !allow {
-		said := "The user declined this tool use."
-		if message = strings.TrimSpace(message); message != "" {
-			said = "The user declined this tool use and said: " + message
-		}
-		decision = map[string]string{"behavior": "deny", "message": said}
-	}
-	_ = json.NewEncoder(out).Encode(map[string]any{"hookSpecificOutput": map[string]any{"hookEventName": "PermissionRequest", "decision": decision}})
-}
 
 // CommandCall は、コマンドを実行するツールの入力 input（{"command", "description"?, ...}）の中身（コマンドが読めなければ ok が偽）
 func CommandCall(input json.RawMessage) (call aiwire.PermissionCall, ok bool) {

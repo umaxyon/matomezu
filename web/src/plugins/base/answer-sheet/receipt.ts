@@ -5,6 +5,7 @@ import { z } from "zod"
 import { findBinder, NO_BINDER, pagesIn } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { fail } from "../../../core/errors"
+import type { RowOfKind } from "../../../core/held-records"
 import { idInText } from "../../../core/id-in-text"
 import type { ItemPage } from "../../../core/placed"
 import type { RecordReader } from "../../../core/record-source"
@@ -62,7 +63,7 @@ function answersMoved(
 }
 
 // 控え receipt が写したクエスチョンのページ（画面がタイプのビューで描く形）
-const receiptPages = (receipt: AnswerReceipt): readonly ItemPage[] => receipt.pages as readonly ItemPage[]
+export const receiptPages = (receipt: AnswerReceipt): readonly ItemPage[] => receipt.pages as readonly ItemPage[]
 
 // 参加した AI に添える件数
 const RECEIPTS_SHOWN = 3
@@ -90,6 +91,8 @@ export const ANSWER_RECEIPT = kit.defineSubject({
   aiDescription:
     "The answers the user submitted on an answer sheet, as they were sent to the workroom that asked (sent: one for each question page in order, with the page's title then, and images: the ids of the images the user added to the answer, to see with read_image), kept with the sheet's id, with a copy of the question's pages (pages, shown as read_page shows a page; the question itself goes from its book when submitted). No action changes it (only the copied pages are moved to the current versions of the plugins). Read it to see answers again, such as when you did not keep the message they came in.",
   record: AnswerReceiptSchema,
+  // 問いの写しと答えは、控えを開いたときだけ要る
+  heldLater: { fields: ["pages", "sent", "answers"] },
   // 写しを移し替えたページの答えも、そのページのタイプの答えの migrate で今の版の形にする（sent は送った時の物なので直さない）
   pageCopies: {
     of: r => r.pages,
@@ -129,14 +132,18 @@ export const ANSWER_RECEIPT = kit.defineSubject({
   aiJoinedWorkroom: recentReceiptsText,
 })
 
+// 窓に在るアンサー控えの行（後読みフィールドが無い）
+export type AnswerReceiptRow = RowOfKind<typeof ANSWER_RECEIPT>
+
 // 問うた 1 回の、画面が見せる物: 答えている途中かキャンセル・取り下げのアンサーシートか、サブミットしたアンサー控え
-export type SheetOrReceipt = AnswerSheet | AnswerReceipt
+// （控えは、後読みフィールドの無い行。問いの写しと答えは、コンポーネント ReceiptAnswers が読む）
+export type SheetOrReceipt = AnswerSheet | AnswerReceiptRow
 
 // 問うた 1 回の様子（答えている・サブミットした・キャンセルした・取り下げた）
 export type AskedState = AnswerSheet["state"] | "submitted"
 
 // x がアンサー控えか
-export const isAnswerReceipt = (x: SheetOrReceipt): x is AnswerReceipt => !("state" in x)
+export const isAnswerReceipt = (x: SheetOrReceipt): x is AnswerReceiptRow => !("state" in x)
 
 // x の様子
 export const askedStateOf = (x: SheetOrReceipt): AskedState => (isAnswerReceipt(x) ? "submitted" : x.state)
@@ -155,8 +162,8 @@ export function latestSheet(sheets: readonly AnswerSheet[]): AnswerSheet | typeo
 export const NO_ANSWER_RECEIPT = "no-answer-receipt"
 
 // アンサー控え receipts のうち、一番あとにサブミットした物
-export function latestReceipt(receipts: readonly AnswerReceipt[]): AnswerReceipt | typeof NO_ANSWER_RECEIPT {
-  let latest: AnswerReceipt | typeof NO_ANSWER_RECEIPT = NO_ANSWER_RECEIPT
+export function latestReceipt(receipts: readonly AnswerReceiptRow[]): AnswerReceiptRow | typeof NO_ANSWER_RECEIPT {
+  let latest: AnswerReceiptRow | typeof NO_ANSWER_RECEIPT = NO_ANSWER_RECEIPT
   for (const x of receipts) if (latest === NO_ANSWER_RECEIPT || x.submittedAt >= latest.submittedAt) latest = x
   return latest
 }
@@ -164,9 +171,8 @@ export function latestReceipt(receipts: readonly AnswerReceipt[]): AnswerReceipt
 // 問うた 1 回の問いのページが無いとき（シートのクエスチョンが無いか、ブックの中身を持っていない）
 export const NO_ASKED_PAGES: readonly ItemPage[] = []
 
-// 問うた 1 回 asked の、画面が見せる問いのページ: 控えならサブミットの時の写し、シートならブック book（中身を持っていなければ NO_BOOK）の中のクエスチョンの今のページ
-export function askedPages(asked: SheetOrReceipt, book: StageLineup | typeof NO_BOOK): readonly ItemPage[] {
-  if (isAnswerReceipt(asked)) return receiptPages(asked)
-  if (book === NO_BOOK || findBinder(book, asked.binder) === NO_BINDER) return NO_ASKED_PAGES
-  return pagesIn(book, asked.binder)
+// アンサーシート sheet の、画面が見せる問いのページ（ブック book は、中身を持っていなければ NO_BOOK。控えの問いはコンポーネント ReceiptAnswers が見せる）
+export function askedPages(sheet: AnswerSheet, book: StageLineup | typeof NO_BOOK): readonly ItemPage[] {
+  if (book === NO_BOOK || findBinder(book, sheet.binder) === NO_BINDER) return NO_ASKED_PAGES
+  return pagesIn(book, sheet.binder)
 }

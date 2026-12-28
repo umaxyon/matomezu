@@ -66,6 +66,7 @@ export { INBOX_QUESTION, QUESTION_MAIL } from "./question-mail"
 export {
   ANSWER_RECEIPT,
   type AnswerReceipt,
+  type AnswerReceiptRow,
   type AskedState,
   askedPages,
   askedStateOf,

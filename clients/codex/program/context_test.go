@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/umaxyon/matomezu/clients/agenthook"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
@@ -47,23 +46,23 @@ func TestReadContextUse(t *testing.T) {
 		"latest":          {lines(countLine, laterLine), aiwire.ContextUse{Used: 20158, AIScale: 475000}},
 		"null info":       {lines(countLine, nullInfoLine), aiwire.ContextUse{Used: 237957, AIScale: 475000}},
 		"tool output":     {lines(countLine, outputLine), aiwire.ContextUse{Used: 237957, AIScale: 475000}},
-		"after compacted": {lines(countLine, compactedLine, messageLine), agenthook.NoContextUse},
+		"after compacted": {lines(countLine, compactedLine, messageLine), aiwire.ContextUse{}},
 		"count after it":  {lines(countLine, compactedLine, laterLine), aiwire.ContextUse{Used: 20158, AIScale: 475000}},
 		"compact count":   {lines(countLine, compactedLine, compactLine), aiwire.ContextUse{Used: 31000, AIScale: 475000}},
 		"no window":       {lines(countLine, noWindowLine), aiwire.ContextUse{Used: 5, AIScale: 250000}},
 		"no info":         {lines(countLine, noInfoLine), aiwire.ContextUse{Used: 237957, AIScale: 475000}},
 		"half written":    {lines(countLine) + laterLine[:60], aiwire.ContextUse{Used: 237957, AIScale: 475000}},
-		"only half":       {countLine[:50], agenthook.NoContextUse},
-		"no count":        {lines(messageLine), agenthook.NoContextUse},
+		"only half":       {countLine[:50], aiwire.ContextUse{}},
+		"no count":        {lines(messageLine), aiwire.ContextUse{}},
 	} {
 		if got := ReadContextUse(writeRollout(t, c.text), ""); got != c.want {
 			t.Errorf("%s: got %+v, want %+v", name, got, c.want)
 		}
 	}
-	if got := ReadContextUse("", ""); got != agenthook.NoContextUse {
+	if got := ReadContextUse("", ""); got != (aiwire.ContextUse{}) {
 		t.Errorf("no transcript_path = %+v", got)
 	}
-	if got := ReadContextUse(filepath.Join(t.TempDir(), "none.jsonl"), ""); got != agenthook.NoContextUse {
+	if got := ReadContextUse(filepath.Join(t.TempDir(), "none.jsonl"), ""); got != (aiwire.ContextUse{}) {
 		t.Errorf("a missing rollout = %+v", got)
 	}
 }

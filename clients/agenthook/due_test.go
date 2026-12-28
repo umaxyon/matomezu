@@ -7,6 +7,16 @@ import (
 	"testing"
 )
 
+// serving は、どの path も api で呼ぶ常駐の口（nil なら立っていない）。git は読めない
+func serving(api API) Ports { return Ports{API: func(string) API { return api }, Git: noGit} }
+
+// renaming は、serving に、作業名を ADE のワークスペースに書く口を足した物
+func renaming(api API, rename func(dir, name string)) Ports {
+	p := serving(api)
+	p.RenameWorkspace = rename
+	return p
+}
+
 // answering は、常駐の答え answer を返す API（answer が空なら届かない）
 func answering(answer string) API {
 	return func([]byte) ([]byte, error) {
@@ -37,7 +47,7 @@ func TestRefreshDue(t *testing.T) {
 	}
 	for _, c := range cases {
 		var out bytes.Buffer
-		WriteRefreshDue(&out, RefreshDue("s1", answering(c.answer)), c.asJSON)
+		WriteRefreshDue(&out, serving(answering(c.answer)).RefreshDue("s1"), c.asJSON)
 		if out.String() != c.want {
 			t.Errorf("%s: %q, want %q", c.name, out.String(), c.want)
 		}
@@ -59,7 +69,7 @@ func TestHookCompacted(t *testing.T) {
 	}
 	for _, c := range cases {
 		var out bytes.Buffer
-		AnswerCompacted(&out, c.hook, 0, answering(c.answer))
+		serving(answering(c.answer)).AnswerCompacted(&out, c.hook, 0)
 		if !c.want {
 			if out.Len() != 0 {
 				t.Errorf("%s: %q, want nothing", c.name, out.String())

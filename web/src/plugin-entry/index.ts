@@ -117,6 +117,7 @@ export {
   AlignSchema,
   ANSWER_RECEIPT,
   ANSWER_SHEET,
+  type AnswerReceiptRow,
   ART_LOOK,
   ART_TOKENS,
   type ArtProps,

@@ -18,11 +18,11 @@ import (
 )
 
 // ReadContextUse は、会話の記録 transcript と、プロジェクトのフォルダ project（設定を重ねる所）、設定のフォルダ configDir、環境変数を引く getenv から、
-// 今のコンテキストの量と上限を読む。量が分からなければ agenthook.NoContextUse（圧縮の境目のあとなど）
+// 今のコンテキストの量と上限を読む。量が分からなければゼロ値（圧縮の境目のあとなど）
 func ReadContextUse(transcript, project, configDir string, getenv func(string) string) aiwire.ContextUse {
 	last, ok := lastTurnUsage(transcript)
 	if !ok {
-		return agenthook.NoContextUse
+		return aiwire.ContextUse{}
 	}
 	scale, _ := ModelLimit(last.model)
 	if window, ok := AutoCompactWindow(last.model, project, configDir, getenv); ok {

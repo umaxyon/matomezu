@@ -13,7 +13,7 @@ import {
 } from "./answer-sheet/ui"
 import type { QuestionOpener } from "./question-open/ui"
 
-export { AskedAnswers, useSubmitAnswers } from "./answer-sheet/ui"
+export { AskedAnswers, ReceiptAnswers, useSubmitAnswers } from "./answer-sheet/ui"
 export {
   AskedOpener,
   type AskedPlace,
