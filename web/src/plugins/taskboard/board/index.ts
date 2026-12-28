@@ -2,7 +2,7 @@
 // タスクボードとレーンの最大化・鳥のチケットカードへの立ち寄り（この 2 つは窓の中だけ。読み直すと消える）。
 // チケットカードの右クリックのメニュー（受け取るのは、右クリックしたチケットの id）と、その行のコマンド: プロジェクトボード・チケットのストーリーのボード・ストーリーの地図を見せる
 import { z } from "zod"
-import { NO_STATE, type ScreenCommandContext } from "../../../plugin-api"
+import { NO_RECORD, NO_STATE, parsedRecord, type ScreenCommandContext } from "../../../plugin-api"
 import { kit } from "../kit"
 import type { Story } from "../story"
 import { STORY } from "../story"
@@ -76,8 +76,8 @@ function switchFor(
   ticket: string,
   board: (ticket: Ticket, stories: readonly Story[]) => ShownBoard | undefined,
 ): { project: string; board: ShownBoard } | undefined {
-  const record = TICKET.record.safeParse(ctx.read.record(TICKET.id, ticket)).data
-  if (record === undefined) return undefined
+  const record = parsedRecord(TICKET, ctx.read.record(TICKET.id, ticket))
+  if (record === NO_RECORD) return undefined
   const stories = storiesOf(
     ctx.read
       .find(STORY.id, [{ key: "project", eq: record.project }])

@@ -16,6 +16,7 @@ import {
   useScreen,
   useSettings,
   useUpdatePluginState,
+  useWholeRecord,
 } from "../../../plugin-api/ui"
 import { type AnswerSheet, askedPages, dateTimeText, isAnswerReceipt, NO_ASKED_PAGES, NO_WORKER_BOOK } from "../../base"
 import {
@@ -88,6 +89,8 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   const { lang } = useSettings()
   const t = useMessages(kit)
   const id = ticket.id
+  // 完了のチケットの本文は、開いてから届く
+  const whole = useWholeRecord(TICKET.id, id)
   const project = useRecord(PROJECT.id, ticket.project)
   const lines = useRecords(HISTORY.id, { where: [{ key: "ticket", eq: ticket.id }] })
   const { workrooms, workroomNames, birdOf } = useWorkroomNames()
@@ -125,13 +128,13 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   const [editing, setEditing] = useState(false) // 名前の入力か本文の編集にフォーカスがある間
   useRecordEditLock(TICKET.id, editing ? [id] : [])
   const tour = useTicketTour(id)
-  const whole = tour?.whole
+  const tourWhole = tour?.whole
   const screenRef = useCallback(
     (el: HTMLElement | null) => {
       root.current = el
-      return whole?.(el)
+      return tourWhole?.(el)
     },
-    [whole],
+    [tourWhole],
   )
   const allowed = useAllowedOn(TICKET_UPDATE.id, {}, { record: id })
   const locked = ticket.locked === true
@@ -341,7 +344,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
               <BodyPanes
                 back={back}
                 ticket={id}
-                body={ticket.body}
+                record={whole}
                 mode={view.mode}
                 maximized={view.maximized}
                 canEdit={canEdit}

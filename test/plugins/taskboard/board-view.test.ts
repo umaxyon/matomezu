@@ -29,7 +29,7 @@ import { PROJECT_ORDER, SHOWN_PROJECTS } from "../../../web/src/plugins/taskboar
 import { CURRENT_WORK } from "../../../web/src/plugins/taskboard/current-work"
 import { canBecomeCurrent, staysCurrent } from "../../../web/src/plugins/taskboard/current-work/work"
 import { PROJECT, type Project } from "../../../web/src/plugins/taskboard/project"
-import { TICKET, type Ticket } from "../../../web/src/plugins/taskboard/ticket"
+import { TICKET, type WholeTicket } from "../../../web/src/plugins/taskboard/ticket"
 import { assigneesOf } from "../../../web/src/plugins/taskboard/ticket/assignees"
 import { ticketLabel } from "../../../web/src/plugins/taskboard/ticket/label"
 import { tagsOf } from "../../../web/src/plugins/taskboard/ticket/tags"
@@ -58,7 +58,7 @@ const project = (id: string, over: Partial<Project> = {}): Project => ({
   storyPrefix: "S",
   ...over,
 })
-const ticket = (id: string, over: Partial<Ticket> = {}): Ticket => ({
+const ticket = (id: string, over: Partial<WholeTicket> = {}): WholeTicket => ({
   id,
   project: "p1",
   number: Number(id.replace(/\D/g, "")) || 1,
@@ -321,7 +321,7 @@ test("ワークルームの作業の様子は、カレントワークが指す�
       { kind: "unsorted", shown: false },
     ],
   })
-  const records = (t?: Partial<Ticket>, work = "t1"): Record<string, Record<string, unknown>> => ({
+  const records = (t?: Partial<WholeTicket>, work = "t1"): Record<string, Record<string, unknown>> => ({
     [TICKET.id]: t ? { t1: ticket("t1", t) } : {},
     [PROJECT.id]: { p1: p },
     [CURRENT_WORK.id]: { w: { id: "w", ticket: work, ...(work === "none" ? {} : { afterSwitch: "start" }) } },

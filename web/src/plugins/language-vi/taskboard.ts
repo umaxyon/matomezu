@@ -84,6 +84,7 @@ export const VI_TASKBOARD = {
     "Ghi những ticket nào thuộc story này, AI sẽ xét đến khi bạn nhờ tạo ticket.",
   "@matomezu/taskboard:Changed elsewhere: open the prompt again": "Đã bị thay đổi ở nơi khác. Hãy mở lại prompt",
   "@matomezu/taskboard:Edit the body": "Chỉnh sửa nội dung",
+  "@matomezu/taskboard:The body cannot be read": "Không đọc được nội dung",
   "@matomezu/taskboard:No body": "(Không có nội dung)",
   "@matomezu/taskboard:ticket": "Ticket",
   "@matomezu/taskboard:closedProject": "Dự án đã đóng",

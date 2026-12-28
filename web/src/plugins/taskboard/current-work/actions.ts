@@ -8,7 +8,7 @@ import { byOf, type Records, readsBy, workroomsOf } from "../by"
 import { kit } from "../kit"
 import { laneToWorkOn } from "../project"
 import { projectOf } from "../project/actions"
-import { TICKET, type Ticket } from "../ticket"
+import { TICKET, type WholeTicket } from "../ticket"
 import { resolve } from "../ticket/resolve"
 import { HISTORY_SUBJECT, leaveRow, startRow } from "../ticket-history/rows"
 import {
@@ -68,7 +68,7 @@ export const TICKET_START = kit.defineAction({
     const before = work?.ticket ?? NO_TICKET
     const assignees = now.assignees.includes(room.id) ? now.assignees : [...now.assignees, room.id]
     const changed = lane !== now.lane || assignees !== now.assignees
-    const next: Ticket = changed ? { ...now, lane, assignees, updatedAt: ctx.now } : now
+    const next: WholeTicket = changed ? { ...now, lane, assignees, updatedAt: ctx.now } : now
     // このワークルームの取り替え（ほかの担当のカレントワークは、チケットの変わりに応じるフォローステップが直す）
     const others = before === now.id ? [] : [currentWorkSet(room.id, now.id, work)]
     const by = byOf(ctx.actor, ctx)
@@ -149,7 +149,7 @@ export const TICKET_LEAVE = kit.defineAction({
     if (!left && !assigned)
       return { declined: "the ticket is not the workroom's current ticket and not assigned to it" }
     const unassigned = args.unassign === true && assigned
-    const next: Ticket = unassigned
+    const next: WholeTicket = unassigned
       ? { ...now, assignees: now.assignees.filter(w => w !== room.id), updatedAt: ctx.now }
       : now
     // 抜けたら、このチケットを除いて、担当で作業中のレーンにある物が 1 枚ならそれを、ほかは none をカレントワークにする

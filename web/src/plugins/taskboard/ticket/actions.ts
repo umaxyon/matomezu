@@ -13,7 +13,15 @@ import { currentWorkWritesFor, laneForNewAssignees, makeCurrentFor } from "./ass
 import { ticketLabel } from "./label"
 import { notifyMessages, OTHER_HOST_TEXT_MAX, pickNotify } from "./notify"
 import { assigneeRefs, pickAssignees, pickLane, pickStory, pickTags, readsStories } from "./pick"
-import { PRIORITIES, PRIORITY_DEFAULT, TICKET, TICKET_NAME_MAX, type Ticket, VOLUME_DEFAULT, VOLUMES } from "./ticket"
+import {
+  PRIORITIES,
+  PRIORITY_DEFAULT,
+  TICKET,
+  TICKET_NAME_MAX,
+  VOLUME_DEFAULT,
+  VOLUMES,
+  type WholeTicket,
+} from "./ticket"
 
 // アクションが読んだチケット（reads が id で答えた物）
 export const ticketOf = (ctx: Records, id: string) => readRecord(ctx, TICKET, id)
@@ -35,10 +43,10 @@ const MAKE_CURRENT_TEXT =
 export function newTicket(
   ctx: Pick<ActionContext, "newId" | "now">,
   id: string,
-  given: Pick<Ticket, "project" | "number" | "name" | "lane" | "createdBy"> &
-    Partial<Pick<Ticket, "body" | "priority" | "volume" | "assignees" | "tags" | "story">>,
-): { ticket: Ticket; created: HistoryWrite } {
-  const ticket: Ticket = {
+  given: Pick<WholeTicket, "project" | "number" | "name" | "lane" | "createdBy"> &
+    Partial<Pick<WholeTicket, "body" | "priority" | "volume" | "assignees" | "tags" | "story">>,
+): { ticket: WholeTicket; created: HistoryWrite } {
+  const ticket: WholeTicket = {
     id,
     project: given.project,
     number: given.number,
@@ -261,7 +269,7 @@ export const TICKET_UPDATE = kit.defineAction({
     const leavesDone = lane !== undefined && inDoneLane(project, now.lane) && !inDoneLane(project, lane)
     const { story: _story, releaseNote, completedAt, ...rest } = now
     const nextStory = args.story === STORY_UNSET_ARG ? undefined : (story?.id ?? now.story)
-    const next: Ticket = {
+    const next: WholeTicket = {
       ...rest,
       ...(releaseNote === undefined || leavesDone ? {} : { releaseNote }),
       ...(completedAt === undefined || leavesDone ? {} : { completedAt }),
@@ -275,7 +283,7 @@ export const TICKET_UPDATE = kit.defineAction({
       ...(tags === undefined ? {} : { tags: tags.ids }),
     }
     // 外した項目（ストーリー無しにした story）も数えるため、前とあとの両方の項目を比べる
-    const changed = ([...new Set([...Object.keys(next), ...Object.keys(now)])] as (keyof Ticket)[]).some(
+    const changed = ([...new Set([...Object.keys(next), ...Object.keys(now)])] as (keyof WholeTicket)[]).some(
       k => JSON.stringify(next[k]) !== JSON.stringify(now[k]),
     )
     const others = currentWorkWritesFor(ctx, now.id, args.waitingAssignees, next.assignees, made.rooms)

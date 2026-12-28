@@ -979,6 +979,41 @@ test("ワークルームの枠の履歴に、そのワークルームが問う�
   await expect(page.getByRole("region", { name: "クエスチョン" }).getByText("この物の名前は？")).toBeVisible()
 })
 
+test("完了のチケットを開くと、本文が届くまで「読み込み中」と出し、その間も名前を直せる。届いた本文は直せ、ビジターの窓でも読める", async ({
+  page,
+  newVisitorPage,
+}) => {
+  await page.goto(CONTROL_CENTER_URL)
+  const { ticket } = await setup(page)
+  expect((await userPerform(page, "@matomezu/taskboard:ticket-complete", {}, { record: ticket }, AT_NOW)).ok).toBe(true)
+  const arrive = Promise.withResolvers<void>()
+  await page.route("**/api/hold", async route => {
+    await arrive.promise
+    await route.continue()
+  })
+  await page.goto(open(ticket))
+  const screen = page.getByRole("region", { name: "チケット" }).first()
+  await expect(screen.getByRole("status")).toHaveText("読み込み中…")
+  await expect(screen.getByText("（本文なし）")).toHaveCount(0)
+  await screen.getByRole("button", { name: "名前を編集" }).click()
+  await screen.getByRole("textbox", { name: "チケットの名前" }).fill("届く前に直した名前")
+  await page.keyboard.press("Enter")
+  await expect(screen.getByRole("heading", { name: "届く前に直した名前" })).toBeVisible()
+  arrive.resolve()
+  await expect(screen.getByText("はじめの文")).toBeVisible()
+  await expect(screen.getByRole("status")).toHaveCount(0)
+  const stored = async () =>
+    (await storedRecords<{ id: string; name: string; body: string }>(page.request, TICKET)).find(t => t.id === ticket)
+  expect(await stored()).toMatchObject({ name: "届く前に直した名前", body: "# 本文\n\nはじめの文" })
+
+  await screen.getByRole("button", { name: "縦分割" }).click()
+  await screen.getByRole("textbox", { name: "本文（マークダウン）" }).fill("閉じたあとに直した文")
+  await expect.poll(async () => (await stored())?.body).toBe("閉じたあとに直した文")
+  const v = await newVisitorPage()
+  await v.goto(open(ticket))
+  await expect(v.getByRole("region", { name: "チケット" }).first().getByText("閉じたあとに直した文")).toBeVisible()
+})
+
 test("完了のチケットだけ、帯の削除のボタンから確かめて消せる。記入済みの行は、チェックボックスを外したままならリリースノートに残り、スクリーンは閉じる", async ({
   page,
 }) => {
