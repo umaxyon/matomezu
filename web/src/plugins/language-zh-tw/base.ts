@@ -615,6 +615,7 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Mail arrived: {title}": "郵件已送達：{title}",
   "@matomezu/base:Answer sheet": "答題卡",
   "@matomezu/base:Answer receipt": "回答回執",
+  "@matomezu/base:Loading answers": "載入中…",
   "@matomezu/base:This page cannot be read": "無法讀取此頁面",
   "@matomezu/base:Questions": "問題",
   "@matomezu/base:Open an answer sheet": "開啟答題卡",

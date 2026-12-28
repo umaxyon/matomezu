@@ -5,7 +5,7 @@ import { type BulkStep, NO_ON, NO_RECORD, type RecordReader, type SubjectId } fr
 import {
   ANSWER_RECEIPT,
   ANSWER_SHEET,
-  type AnswerReceipt,
+  type AnswerReceiptRow,
   type AnswerSheet,
   CLOSE_REQUEST,
   MAIL,
@@ -241,7 +241,7 @@ export function roomRecordsOf(trial: Trial, read: Read) {
     body: ticket?.body,
     completed: ticket?.completedAt !== undefined,
     sheets: read.find(ANSWER_SHEET.id, where) as readonly AnswerSheet[],
-    receipts: read.find(ANSWER_RECEIPT.id, where) as readonly AnswerReceipt[],
+    receipts: read.find(ANSWER_RECEIPT.id, where) as readonly AnswerReceiptRow[],
     requests: requests.filter(r => r.work.id === trial.ticket),
   }
 }

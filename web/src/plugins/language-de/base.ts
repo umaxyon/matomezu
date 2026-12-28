@@ -686,6 +686,7 @@ export const DE_BASE = {
   "@matomezu/base:Reading mail": "Post lesen",
   "@matomezu/base:Answer sheet": "Antwortbogen",
   "@matomezu/base:Answer receipt": "Antwortbeleg",
+  "@matomezu/base:Loading answers": "Wird geladen …",
   "@matomezu/base:This page cannot be read": "Diese Seite ist nicht lesbar",
   "@matomezu/base:Questions": "Fragen",
   "@matomezu/base:Open an answer sheet": "Antwortbogen öffnen",

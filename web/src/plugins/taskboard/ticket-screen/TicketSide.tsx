@@ -1,11 +1,9 @@
 // チケットスクリーンの右の領域: 出し入れする枠と、その中の本文の枠（4 つの並べ方・最大化・編集とプレビュー）とアンサーシートの枠
 import { useMemo, useState } from "react"
-import type { ItemPage } from "../../../plugin-api"
 import { useMessages, useSettings, useUserSetting } from "../../../plugin-api/ui"
 import { dateTimeText, wordLinksOf } from "../../base"
 import {
   ActionButton,
-  AskedAnswers,
   HiddenPaneScope,
   IconButton,
   MARKDOWN_PANE_MODE_ICONS,
@@ -163,22 +161,28 @@ export function BodyPanes({
 export function AnswerSheetSide({
   back,
   bubble,
-  pages,
+  firstPage,
   by,
   onClose,
+  children,
 }: {
   back: React.ReactNode
   bubble: SheetBubble
-  pages: readonly ItemPage[]
+  firstPage: string | undefined // クエスチョンの最初のページの id（［答える］が開く。控えなら無い）
   by: By | undefined
   onClose: () => void
+  children: React.ReactNode // 問いのページと答え
 }) {
   const { lang } = useSettings()
   const t = useMessages(kit)
   const { sheet, state, title } = bubble
   const region = useScreenRegionRef(kit.name(`ticket-question-${sheet.id}`))
   // ［答える］: 作業ブックのページ一覧と同じく、「開く／分割で開く」でクエスチョンの最初のページを開く（チケットスクリーンを残す）
-  const choice = useBookOpenChoice({ book: sheet.book, ...(pages[0] ? { page: pages[0].id } : {}), keepHere: true })
+  const choice = useBookOpenChoice({
+    book: sheet.book,
+    ...(firstPage === undefined ? {} : { page: firstPage }),
+    keepHere: true,
+  })
   return (
     <div ref={region} className={styles.questionPane}>
       <div className={styles.band}>
@@ -197,7 +201,7 @@ export function AnswerSheetSide({
           </span>
         )}
       </div>
-      <AskedAnswers pages={pages} answers={sheet.answers} />
+      {children}
       {state === "answering" && (
         <div className={styles.answerButtons}>
           <ActionButton primary onClick={choice.onClick}>

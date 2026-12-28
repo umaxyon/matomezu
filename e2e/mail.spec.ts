@@ -726,15 +726,29 @@ test("問いをサブミットすると、そのステージを覆って ✓「�
   const answered = page.getByText("回答済み", { exact: true })
   await expect(answered).toBeVisible()
   await expect(answered.locator("../..")).toHaveCSS("background-color", surface)
-  await page.reload()
+  // 読み直した窓が始めに受け取る控えには、問いの写しと答えが無い
+  const [data] = await Promise.all([page.waitForResponse(r => r.url().includes("/api/data")), page.reload()])
+  const first = (await data.json()) as { records: Record<string, Record<string, object>> }
+  const receipts = Object.values(first.records["@matomezu/base:answer-receipt"] ?? {})
+  expect(receipts).toHaveLength(1)
+  expect(receipts[0]).toMatchObject({ title: "配置の相談", unheld: true })
+  expect(receipts[0]).not.toHaveProperty("answers")
   await expect(page.getByRole("button", { name: "閉じる", exact: true })).toHaveCount(0)
   await expect(page.getByText("回答済み", { exact: true })).toHaveCount(0)
 
   await openMailboxRow(page)
   await mailboxPane(page).getByRole("tab").first().click()
   await rows(page).first().getByRole("button").click()
+  // 中身が届くまでは「読み込み中」、届いたら問いと答え
+  const arrive = Promise.withResolvers<void>()
+  await page.route("**/api/hold", async route => {
+    await arrive.promise
+    await route.continue()
+  })
   await letter(page).getByRole("button", { name: "控えを見る" }).click()
   const dialog = page.getByRole("dialog", { name: "「配置の相談」" })
+  await expect(dialog.getByRole("status")).toHaveText("読み込み中…")
+  arrive.resolve()
   await expect(dialog.getByText("一覧の列はどちらに？")).toBeVisible()
   await expect(dialog.getByText("左の上")).toBeVisible()
 })

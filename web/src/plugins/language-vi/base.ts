@@ -624,6 +624,7 @@ export const VI_BASE = {
   "@matomezu/base:Mail arrived: {title}": "Có thư mới: {title}",
   "@matomezu/base:Answer sheet": "Phiếu trả lời",
   "@matomezu/base:Answer receipt": "Bản lưu câu trả lời",
+  "@matomezu/base:Loading answers": "Đang tải…",
   "@matomezu/base:This page cannot be read": "Không đọc được trang này",
   "@matomezu/base:Questions": "Câu hỏi",
   "@matomezu/base:Open an answer sheet": "Mở phiếu trả lời",

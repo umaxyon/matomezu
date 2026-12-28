@@ -17,7 +17,7 @@ import type {
 import type { ContextUse, ParticipantLive } from "../../../store/state"
 import { useActor, useInstance, useMatomezuState } from "../../../ui/store-context"
 import { useActions, useCoreCatalog, useUserSetting } from "../../../ui/view-hooks"
-import { ANSWER_RECEIPT, type AnswerReceipt, isAnswerReceipt, type SheetOrReceipt } from "../answer-sheet/receipt"
+import { ANSWER_RECEIPT, type AnswerReceiptRow, isAnswerReceipt, type SheetOrReceipt } from "../answer-sheet/receipt"
 import { ANSWER_SHEET, type AnswerSheet } from "../answer-sheet/sheet"
 import { kit } from "../kit"
 import { refusalToast } from "../utils/refusal"
@@ -275,7 +275,7 @@ export function useWorkerBook(key: WorkKey): FoundWorkerBook | typeof NO_WORKER_
 // ワーカーブックのアンサーシートとアンサー控え（ワーカーブックがまだ無ければ NO_WORKER_BOOK_ASKS）
 export interface WorkerBookAsks {
   sheets: readonly AnswerSheet[]
-  receipts: readonly AnswerReceipt[]
+  receipts: readonly AnswerReceiptRow[]
 }
 const NO_WORKER_BOOK_ASKS: WorkerBookAsks = { sheets: [], receipts: [] }
 
@@ -293,8 +293,8 @@ export function useWorkerBookAsks(key: WorkKey): WorkerBookAsks {
         return parsed.success && parsed.data.book === book ? [parsed.data] : []
       }),
       receipts: Object.values(receipts ?? {}).flatMap(r => {
-        const parsed = ANSWER_RECEIPT.record.safeParse(r)
-        return parsed.success && parsed.data.book === book ? [parsed.data] : []
+        const row = parsedRecord(ANSWER_RECEIPT, r)
+        return row !== NO_RECORD && row.book === book ? [row] : []
       }),
     }
   }, [found, sheets, receipts])

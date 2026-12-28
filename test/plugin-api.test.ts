@@ -803,6 +803,7 @@ test("matomezu/ui が出す名前", () => {
     "RECORD_OPENERS",
     "RECORD_WAITING",
     "RIGHT_SIDE_PANEL",
+    "ReceiptAnswers",
     "RecordOpenButton",
     "RichBar",
     "RichBody",

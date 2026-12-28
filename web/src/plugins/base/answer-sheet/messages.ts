@@ -9,6 +9,7 @@ export const ANSWER_SHEET_MESSAGES = defineMessages({
   },
   "Answer sheet": { en: "Answer sheet", ja: "アンサーシート" },
   "Answer receipt": { en: "Answer receipt", ja: "アンサー控え" },
+  "Loading answers": { en: "Loading…", ja: "読み込み中…" },
   "This page cannot be read": { en: "This page cannot be read", ja: "このページは読めません" },
   Questions: { en: "Questions", ja: "質問" },
   "Open an answer sheet": { en: "Open an answer sheet", ja: "アンサーシートを開く" },
