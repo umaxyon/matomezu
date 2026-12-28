@@ -39,6 +39,23 @@ export function useFollowOpened({
   const followed = useRef<string | undefined>(undefined)
   // ツリーを送る先の行（追ったとき。描き直したあとで送る）
   const [followedRow, setFollowedRow] = useState<{ id: string } | undefined>(undefined)
+  // 追う間は、中身の一覧で選んだ行（押した・矢印で動かした）か、選んでいなければ開いているフォルダの行までの道を、ツリーに出す
+  // （選んだ行が中を出せる行なら、その行の中も。ほかのフォルダは開いたまま）。その行が見える所まで、描き直したあとでツリーを送る
+  // （ブックスクリーンで開いている物も同時に追ったときは、下の effect があとで置く、開いている物の行へ送る）
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 選んだ行・開いているフォルダが変わったとき・追い始めたときだけ開き足す（ツリーの印で閉じても、行の中身が変わっても、開き直さない）
+  useEffect(() => {
+    if (!follows) return
+    const row = rows.find(r => r.id === picked)
+    const now = readUnfolded()
+    const next = viewedUnfoldedOf(
+      read().folders,
+      { opened, picked: picked === undefined ? undefined : { id: picked, holds: row !== undefined && holdsRows(row) } },
+      libraryShown,
+      now,
+    )
+    if (next !== now) setUnfolded([...next])
+    setFollowedRow({ id: picked ?? opened })
+  }, [follows, picked, opened])
   // biome-ignore lint/correctness/useExhaustiveDependencies: 開いている物が変わったとき・追い始めたときだけ追う（ほかの値が変わっても追い直さない）
   useEffect(() => {
     if (!follows) {
@@ -61,22 +78,4 @@ export function useFollowOpened({
       )
       ?.scrollIntoView({ block: "nearest" })
   }, [followedRow, root])
-  // 追う間は、中身の一覧で選んだ行（押した・矢印で動かした）か、選んでいなければ開いているフォルダの行までの道を、ツリーに出す
-  // （選んだ行が中を出せる行なら、その行の中も。ほかのフォルダは開いたまま）。道を開き足したら、描き直したあとで、その行が見える所までツリーを送る
-  // （ブックスクリーンで開いている物も同時に追ったときは、書庫で見ているこちらの行へ送る）
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 選んだ行・開いているフォルダが変わったとき・追い始めたときだけ開き足す（ツリーの印で閉じても、行の中身が変わっても、開き直さない）
-  useEffect(() => {
-    if (!follows) return
-    const row = rows.find(r => r.id === picked)
-    const now = readUnfolded()
-    const next = viewedUnfoldedOf(
-      read().folders,
-      { opened, picked: picked === undefined ? undefined : { id: picked, holds: row !== undefined && holdsRows(row) } },
-      libraryShown,
-      now,
-    )
-    if (next === now) return
-    setUnfolded([...next])
-    setFollowedRow({ id: picked ?? opened })
-  }, [follows, picked, opened])
 }
