@@ -61,10 +61,6 @@ func TestTrashedBooksMoveIntoTheTrash(t *testing.T) {
 	if !maps.Equal(entries, map[string]string{"d1": HomeID, "b1": HomeID, "b2": TrashID, "b3": TrashID, "b4": "d1", "p1": "b3"}) {
 		t.Fatalf("entries = %v", entries)
 	}
-	// ゴミ箱はブックでないので、触れた時刻を返さない
-	if touched, err := s.Touched(); err != nil || !maps.Equal(touched, map[string]string{"b1": "t-b1", "b2": "t-b2", "b3": "t-p1", "b4": "t-b4"}) {
-		t.Fatalf("touched = %v, %v", touched, err)
-	}
 }
 
 // withField は、ほかのキーの順と値を変えずに、1 つのキーを替える・外す・足す

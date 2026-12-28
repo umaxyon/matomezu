@@ -187,7 +187,6 @@ func (h *Hub) UninstallPlugin(id string) error {
 	}
 	if plan != nil {
 		plan.quiet = true
-		plan.untouched = true
 		plan.batch.Settings = batch.Settings
 		batch = plan.batch
 	}

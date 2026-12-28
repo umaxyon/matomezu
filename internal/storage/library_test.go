@@ -85,9 +85,6 @@ func TestEmptyStorageGetsOnlyTheLibraryHomeTheTrashAndTheUnreadableFolder(t *tes
 	if entries, err := s.Entries(); err != nil || len(entries) != 0 {
 		t.Fatalf("entries = %v, %v", entries, err)
 	}
-	if touched, err := s.Touched(); err != nil || len(touched) != 0 {
-		t.Fatalf("touched = %v, %v", touched, err)
-	}
 }
 
 // どのフォルダにも入っていないフォルダ（ブック。読めない物も）は、書庫ホームの中のフォルダ「旧ブック」に id の順で入る。
@@ -155,10 +152,6 @@ func TestBooksMoveIntoTheOldBooksFolder(t *testing.T) {
 		fmt.Sprint(rawStrings(folder.Lineup)) != `[{"id":"a1","kind":"book"} {"id":"b2","kind":"book"} {"id":"c-broken","kind":"book"}]` {
 		t.Fatalf("the old books folder = %s, %v", bodies[old], err)
 	}
-	// ブックの書いた時刻は、入っているフォルダに数えず、ブックのまま
-	if touched, err := s.Touched(); err != nil || !maps.Equal(touched, map[string]string{"a1": "t-a1", "b2": "t-p2", "c-broken": "t-c"}) {
-		t.Fatalf("touched = %v, %v", touched, err)
-	}
 }
 
 func rawStrings(list []json.RawMessage) []string {
@@ -167,60 +160,6 @@ func rawStrings(list []json.RawMessage) []string {
 		out[i] = string(e)
 	}
 	return out
-}
-
-// ブックの触れた時刻は、書庫ホームやフォルダの下に入っていても、入っていないときと同じ。書庫ホームとフォルダの時刻は返さない
-func TestTouchedOfBooksInFolders(t *testing.T) {
-	sqliteOnly(t)
-	put := func(s Storage, placed bool) {
-		t.Helper()
-		batch := Batch{
-			Pages: []RowWrite{row("p1", 0, `{"id":"p1"}`), row("p2", 0, `{"id":"p2"}`)},
-			Folders: []RowWrite{row("b1", 0, `{"folderRole":"book","id":"b1"}`), row("f1", 0, `{"folderRole":"binder","id":"f1"}`),
-				row("b2", 0, `not json`)},
-			Entries: []EntryPut{{"p1", "b1"}, {"f1", "b1"}, {"p2", "f1"}},
-		}
-		if placed {
-			batch.Folders = append(batch.Folders, row("d1", 0, `{"folderRole":"folder","id":"d1","lineup":[{"kind":"book","id":"b1"}]}`),
-				RowWrite{ID: HomeID, Base: 1, Body: HomeBody([]json.RawMessage{RefOf("folder", "d1"), RefOf("book", "b2")})})
-			batch.Entries = append(batch.Entries, EntryPut{"b1", "d1"}, EntryPut{"d1", HomeID}, EntryPut{"b2", HomeID})
-		}
-		if err := s.Apply(batch); err != nil {
-			t.Fatal(err)
-		}
-		if err := s.Open("b2", "x-b2"); err != nil {
-			t.Fatal(err)
-		}
-		if err := s.Open("gone", "x-gone"); err != nil {
-			t.Fatal(err)
-		}
-	}
-	// 書いた時刻を揃えるため、どちらの置き場所の行も同じ時刻に書き直す
-	same := func(s Storage) map[string]string {
-		t.Helper()
-		db := s.(*sqlStorage).db.DB
-		for _, q := range []string{`UPDATE folders SET updated_at = 't-' || id`, `UPDATE pages SET updated_at = 't-' || id`} {
-			if _, err := db.Exec(q); err != nil {
-				t.Fatal(err)
-			}
-		}
-		got, err := s.Touched()
-		if err != nil {
-			t.Fatal(err)
-		}
-		return got
-	}
-	flat := open(t, filepath.Join(t.TempDir(), "flat.db"))
-	put(flat, false)
-	placed := open(t, filepath.Join(t.TempDir(), "placed.db"))
-	put(placed, true)
-	want := map[string]string{"b1": "t-p2", "b2": "x-b2", "gone": "x-gone"}
-	if got := same(flat); !maps.Equal(got, want) {
-		t.Fatalf("touched without folders = %v; want %v", got, want)
-	}
-	if got := same(placed); !maps.Equal(got, want) {
-		t.Fatalf("touched in folders = %v; want %v", got, want)
-	}
 }
 
 // 読めない物のフォルダの移し替えは、行が無ければ空の行を作り、在れば触らない。同じ id がほかの役の行なら止める

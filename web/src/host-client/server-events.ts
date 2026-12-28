@@ -76,7 +76,7 @@ export function listenServerEvents(
         : undefined,
     )
   })
-  on("update-status", data => hostState.setUpdateStatus(UpdateStatusSchema.parse(JSON.parse(data))))
+  on("update-status", data => hostState.applyUpdateStatus(UpdateStatusSchema.parse(JSON.parse(data))))
   on("host-status", data => hostState.applyHostStatus(HostStatusSchema.parse(JSON.parse(data))))
   on("pending-messages", data => hostState.setPendingMessages(PENDING_MESSAGES.parse(JSON.parse(data))))
   on("permission-asks", data => hostState.setPermissionAsks(PERMISSION_ASKS.parse(JSON.parse(data))))
@@ -124,9 +124,8 @@ export function listenServerEvents(
     show()
   })
   on("pane", data => net.pane?.told(PaneStateSchema.parse(JSON.parse(data))))
-  // 待ちを始め直すためだけに受ける（ブックに触れた時刻 touched は、窓では使わない）
+  // 待ちを始め直すためだけに受ける
   on("keep", () => {})
-  on("touched", () => {})
   // 機能台帳が変わった（台帳アセンブルし直すために窓を読み直す）: 読めない物のフォルダへ移った・戻った物と、版を移し替えたページがあれば、読み直したあとの窓に運ぶ（この窓が設定で無効にして移した物は、確かめたので運ばない）
   on("plugins", data => {
     const told = PluginsSchema.parse(JSON.parse(data))

@@ -31,7 +31,6 @@ package server
 //	developer-log {} 実行ログに呼び出しが足されたか消されたか、窓の warning が変わった（入の間だけ。developer_log.go。中身は GET /api/developer-log で読む。ビジターの窓には送らない）
 //	tended-records {"records"} どこかの窓が進めているレコードの id の並びが変わった（そのときの全部。tending.go）
 //	participant-live {"participant", "model", "branch", "wake", "contextUse"} 参加者のモデル・ブランチ・起こす知らせの通り道・コンテキストの量（{"used", "aiScale"}）のどれかが変わった（そのときの全部。無い物は省く。join.go・model.go・context_use.go）
-//	touched   {"book", "at"} ブックに触れた時刻（開いた・変えた。touched.go）
 //	update-status {"state", "version", "latest"?, "checkedAt"?, "run"?} 新しい版の確かめの結果が変わった（update.go）
 //	host-status {"hostId", "name", "osHostName", "open", "port"?, "addrs"?, "wsl"?, "failed"?, "wslProxy"?, "wslProxyAddrs"?, "screen", "firewall"?, "connect"?} ホストどうしの入口と LAN の画面の入口の様子が変わった（hosts.go の HostStatus）
 //	host-peers {"paired", "found", "requests", "pairing"?} ほかのホストの様子（ペアリングしたホスト・見つけたホスト・届いたペアリングの頼み・頼んでいるペアリング）が変わった（peer_state.go の HostPeers）
@@ -248,7 +247,6 @@ type Hub struct {
 	recordLines map[recordKey][]engine.Warning
 	// 窓が見つけて知らせた warning（窓のつながりの id → warning の 1 行ずつ。warnings.go）。窓が離れたら消す
 	windowWarnings map[string][]engine.Warning
-	touched        map[string]string // ブックの id → 触れた時刻（touched.go）
 	performed      recent[Performed] // 最近行ったアクションバルクの番号（Perform の Key）→ その結果（performedKeys 件まで）
 	acts           int64             // 行ったアクションの数（changed の知らせの act の後ろ。1 回の Perform に 1 つの印）
 	actPrefix      string            // changed の知らせの act の前（起動ごとに違う値。起動し直しても、前の act と重ならない）
@@ -292,10 +290,6 @@ func NewHub(store storage.Storage, eng *engine.Engine, added ...*plugin.Bundle) 
 // NewHubReinstalled は NewHub。reinstalled は、added のうち立つときに入れ直した物の id（無効に戻す）
 func NewHubReinstalled(store storage.Storage, eng *engine.Engine, reinstalled []string, added ...*plugin.Bundle) (*Hub, error) {
 	settings, err := store.Settings(user)
-	if err != nil {
-		return nil, err
-	}
-	touched, err := store.Touched()
 	if err != nil {
 		return nil, err
 	}
@@ -346,7 +340,7 @@ func NewHubReinstalled(store storage.Storage, eng *engine.Engine, reinstalled []
 			return nil, fmt.Errorf("the AI edit tickets cannot be read: %w", err)
 		}
 	}
-	h := &Hub{store: store, engine: eng, pageWarnings: map[string]engine.Warning{}, settings: settings, annotations: annotations, recordAnnotations: recordAnnotations, bookAnnotations: bookAnnotations, participantNotes: notes, departures: departures, clients: map[string]*client{}, conns: map[string]*conn{}, visitorHanded: map[string]bool{}, windowsGoneAt: time.Now(), answeringGoneAt: time.Now(), startedAt: time.Now(), viewed: make(chan struct{}), bookWarnings: map[string]engine.BookWarning{}, windowWarnings: map[string][]engine.Warning{}, windowWarned: map[string][]string{}, touched: touched, aiEditTickets: aiEditTickets, actPrefix: strconv.FormatInt(time.Now().UnixNano(), 36)}
+	h := &Hub{store: store, engine: eng, pageWarnings: map[string]engine.Warning{}, settings: settings, annotations: annotations, recordAnnotations: recordAnnotations, bookAnnotations: bookAnnotations, participantNotes: notes, departures: departures, clients: map[string]*client{}, conns: map[string]*conn{}, visitorHanded: map[string]bool{}, windowsGoneAt: time.Now(), answeringGoneAt: time.Now(), startedAt: time.Now(), viewed: make(chan struct{}), bookWarnings: map[string]engine.BookWarning{}, windowWarnings: map[string][]engine.Warning{}, windowWarned: map[string][]string{}, aiEditTickets: aiEditTickets, actPrefix: strconv.FormatInt(time.Now().UnixNano(), 36)}
 	if err := h.loadTables(); err != nil {
 		return nil, err
 	}

@@ -266,16 +266,19 @@ export function createConfirmedState({ during, lighten, logLine }: ConfirmedStat
       participantReady = [...participantReady, participant]
       return true
     },
-    applyParticipantLive: (e: z.output<typeof ParticipantLiveSchema>) => {
-      const { [e.participant]: _, ...rest } = participantLive
-      const l = liveOf(e)
-      participantLive = l ? { ...rest, [e.participant]: l } : rest
-    },
-    applyRecordedCall: (e: z.output<typeof RecordedCallSchema>) => {
-      recordedCalls = e.call ? withCall(recordedCalls, e.record, e.call) : withoutCalls(recordedCalls, e.record)
-    },
-    applyTendedRecords: (records: readonly string[]) => {
-      tendedRecords = records
-    },
+    applyParticipantLive: (e: z.output<typeof ParticipantLiveSchema>) =>
+      noticed(() => {
+        const { [e.participant]: _, ...rest } = participantLive
+        const l = liveOf(e)
+        participantLive = l ? { ...rest, [e.participant]: l } : rest
+      }),
+    applyRecordedCall: (e: z.output<typeof RecordedCallSchema>) =>
+      noticed(() => {
+        recordedCalls = e.call ? withCall(recordedCalls, e.record, e.call) : withoutCalls(recordedCalls, e.record)
+      }),
+    applyTendedRecords: (records: readonly string[]) =>
+      noticed(() => {
+        tendedRecords = records
+      }),
   }
 }

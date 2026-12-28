@@ -141,9 +141,6 @@ func TestMailLimitDropsTheOldestInOneAction(t *testing.T) {
 	}
 	var got []event
 	for e := range c.ch {
-		if e.name == "touched" {
-			continue
-		}
 		got = append(got, e)
 		if e.name == "ack" {
 			break

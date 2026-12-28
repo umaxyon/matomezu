@@ -108,9 +108,9 @@ func TestAVisitorWindowIsNotAWindow(t *testing.T) {
 	}
 	h.mu.Lock()
 	h.pendingChangedHeld()
-	h.broadcastVisitors("touched", map[string]any{})
+	h.broadcastVisitors("plugins", map[string]any{})
 	h.mu.Unlock()
-	if e := <-v.ch; e.name != "touched" {
+	if e := <-v.ch; e.name != "plugins" {
 		t.Errorf("a visitor window got %s", e.name)
 	}
 }
@@ -162,7 +162,7 @@ func TestAVisitorReadsOnlyWhatVisitorsSee(t *testing.T) {
 	}
 	user, seen := read(nil), read(visitor)
 	for k := range seen {
-		if !slices.Contains([]string{"pages", "folders", "settings", "annotations", "recordAnnotations", "bookAnnotations", "records", "counters", "plugins", "enabledPlugins", "pluginClosures", "touched", "unreadableBooks"}, k) {
+		if !slices.Contains([]string{"pages", "folders", "settings", "annotations", "recordAnnotations", "bookAnnotations", "records", "counters", "plugins", "enabledPlugins", "pluginClosures", "unreadableBooks"}, k) {
 			t.Errorf("a visitor reads %s", k)
 		}
 	}
@@ -245,14 +245,14 @@ func TestAVisitorWindowGetsOnlyWhatVisitorsSee(t *testing.T) {
 	<-v.ch // hello
 	h.mu.Lock()
 	h.broadcast("participant-calls", map[string]any{})
-	h.broadcastVisitors("touched", map[string]any{})
+	h.broadcastVisitors("plugins", map[string]any{})
 	// 見せる物の無い知らせは送らない
 	h.broadcastChanged(map[string]any{"pages": []map[string]any{}, "window": "c1",
 		"records": []map[string]any{{"subject": "@matomezu/base:mail", "id": "m", "record": json.RawMessage(`{}`)}}})
 	h.broadcastChanged(map[string]any{"pages": []map[string]any{{"id": "p", "page": json.RawMessage(`{}`), "version": 1}}, "folders": []any{}, "books": []string{}, "window": "c1", "results": []any{},
 		"records": []map[string]any{{"subject": "@matomezu/base:mail", "id": "m", "record": json.RawMessage(`{}`)}}, "counters": map[string]map[string]int64{"@matomezu/base:mail": {"": 1}}})
 	h.mu.Unlock()
-	if e := <-v.ch; e.name != "touched" {
+	if e := <-v.ch; e.name != "plugins" {
 		t.Fatalf("a visitor window got %s", e.name)
 	}
 	e := <-v.ch
@@ -381,7 +381,7 @@ func TestAVisitorGetsOnlyTheAssetsOfWhatItSees(t *testing.T) {
 }
 
 // 中を見せると名乗らないバックヤード（定義の無い物も）の行と中の物は、ビジターの窓に渡さない: 読み物からも変わりの知らせからも除き
-// （渡していない物は、消した知らせにもしない）、アノテーション・触った時刻・持つページにも数えない。中を見せると名乗ったバックヤード（チケット履歴）の中は渡す
+// （渡していない物は、消した知らせにもしない）、アノテーション・持つページにも数えない。中を見せると名乗ったバックヤード（チケット履歴）の中は渡す
 func TestAVisitorDoesNotSeeTheInsideOfAnUnshownBackyard(t *testing.T) {
 	t.Parallel()
 	h := emptyHub(t)
@@ -408,7 +408,6 @@ func TestAVisitorDoesNotSeeTheInsideOfAnUnshownBackyard(t *testing.T) {
 	data := h.forVisitor(map[string]any{
 		"pages": pages, "folders": folders,
 		"annotations": map[string]json.RawMessage{"hidden-page": json.RawMessage(`[]`), "shown-page": json.RawMessage(`[]`)},
-		"touched":     map[string]string{"hidden-book": "t", "shown-book": "t"},
 	}, visitorData)
 	h.broadcastChanged(map[string]any{
 		"pages": []map[string]any{
@@ -418,8 +417,6 @@ func TestAVisitorDoesNotSeeTheInsideOfAnUnshownBackyard(t *testing.T) {
 		},
 		"folders": []map[string]any{}, "books": []string{"hidden-book", "shown-book"},
 	})
-	h.touch("hidden-book", "9")
-	h.touch("shown-book", "9")
 	h.mu.Unlock()
 	ids := func(v any) []string {
 		out := []string{}
@@ -436,16 +433,12 @@ func TestAVisitorDoesNotSeeTheInsideOfAnUnshownBackyard(t *testing.T) {
 			for id := range rows {
 				out = append(out, id)
 			}
-		case map[string]string:
-			for id := range rows {
-				out = append(out, id)
-			}
 		}
 		slices.Sort(out)
 		return out
 	}
 	for k, want := range map[string]string{
-		"pages": "shown-page", "folders": "shown-book shown-yard", "annotations": "shown-page", "touched": "shown-book",
+		"pages": "shown-page", "folders": "shown-book shown-yard", "annotations": "shown-page",
 	} {
 		if got := strings.Join(ids(data[k]), " "); !strings.HasSuffix(got, want) || strings.Contains(got, "hidden") {
 			t.Errorf("%s for a visitor = %s", k, got)
@@ -462,9 +455,6 @@ func TestAVisitorDoesNotSeeTheInsideOfAnUnshownBackyard(t *testing.T) {
 	if len(changed.Pages) != 1 || changed.Pages[0]["id"] != "shown-page" || changed.Pages[0]["removed"] != nil ||
 		!slices.Equal(changed.Books, []string{"shown-book"}) || strings.Contains(string(e.data), "hidden") || strings.Contains(string(e.data), "gone") {
 		t.Errorf("changed for a visitor = %s", e.data)
-	}
-	if e := <-v.ch; e.name != "touched" || !strings.Contains(string(e.data), "shown-book") {
-		t.Errorf("a visitor window got %s %s", e.name, e.data)
 	}
 	if extra := drained(&client{conn: v}); len(extra) != 0 {
 		t.Errorf("a visitor window also got %v", extra)
@@ -676,42 +666,6 @@ func TestAVisitorWindowLosesATrashedBookAndGetsItBack(t *testing.T) {
 	for id, list := range notes {
 		if string(list) != "[]" {
 			t.Errorf("after restoring, a visitor window still has the notes of %s: %s", id, list)
-		}
-	}
-}
-
-// フォルダごと捨てて戻したブックは、捨てたあとに来たビジターの窓に、触った時刻も届く
-func TestAVisitorWindowGetsTheTouchedTimeOfABookThatCameBackInsideAFolder(t *testing.T) {
-	t.Parallel()
-	hub, _, _ := bulkHub(t)
-	perform := func(action, args string) json.RawMessage {
-		t.Helper()
-		done, err := hub.Perform(performOne(action, json.RawMessage(args), nil))
-		if err != nil || !done.OK {
-			t.Fatalf("%s = %+v, %v", action, done, err)
-		}
-		return done.Result
-	}
-	var made struct{ Folder string }
-	if err := json.Unmarshal(perform("@matomezu/base:folder-create", `{"title":"F","into":"`+storage.HomeID+`"}`), &made); err != nil || made.Folder == "" {
-		t.Fatalf("folder-create = %+v, %v", made, err)
-	}
-	perform("@matomezu/base:entry-move", `{"entry":"b1","into":"`+made.Folder+`"}`)
-	hub.mu.Lock()
-	hub.touch("b1", "9")
-	hub.mu.Unlock()
-	perform("@matomezu/base:entry-trash", `{"entry":"`+made.Folder+`"}`)
-	v := hub.JoinVisitor("k")
-	cleanup(t, func() { hub.Leave(v) })
-	perform("@matomezu/base:entry-restore", `{"entry":"`+made.Folder+`"}`)
-	for {
-		select {
-		case e := <-v.ch:
-			if e.name == "touched" && strings.Contains(string(e.data), `"b1"`) {
-				return
-			}
-		default:
-			t.Fatal("a visitor window did not get the touched time of b1")
 		}
 	}
 }

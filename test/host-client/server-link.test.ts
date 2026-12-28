@@ -15,14 +15,6 @@ test("画面が見つけた warning は、つながりの id を添えて常駐�
   ])
 })
 
-test("ブックに触れた時刻の知らせ（touched）では、購読に知らせない", async () => {
-  const { store, emit } = await connected()
-  let told = 0
-  store.state.subscribe(() => told++)
-  emit("touched", { book: "b1", at: "2026-10-27T02:00:00Z" })
-  expect(told).toBe(0)
-})
-
 test("切れている間に書き残した事は、つなぎ直してから新しいつながりの id で常駐のログに送る", async () => {
   const s = await connected()
   s.fail()

@@ -341,6 +341,8 @@ var migrations = []string{
 	);`,
 	// ワーカーブックを置くバックヤードの id を変える（Go の移し替え。migrate_worker_books_yard.go）
 	`SELECT 1;`,
+	// ブックを開いた時刻の表を捨てる
+	`DROP TABLE IF EXISTS opened;`,
 }
 
 // goMigrations は、SQL だけでは書けない移し替え（JSON の中をたどる物）。鍵は migrations の番号（0 から）で、その SQL を行ったあと、同じトランザクションの中で行う
