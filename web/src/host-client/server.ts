@@ -130,13 +130,12 @@ export function serverClient(net: Net = browserNet): HostClient {
       during.end(now)
     }
   }
-  // 読んだ状態を入れる。読んでいる間に届いた知らせは、ホストの様子まで入れてから、その上に当て直す
+  // 読んだ状態を入れる。読んでいる間に届いた知らせは、全部を入れてから、その上に当て直す
   const take = (data: z.output<typeof DataSchema>, { ids, replays }: During) => {
     confirmed.take(data, ids)
-    hostState.takeHosts(data)
-    for (const replay of replays) replay()
+    hostState.take(data)
     addedPlugins.take(data)
-    hostState.takeVersions(data)
+    for (const replay of replays) replay()
     tellDeveloperLog()
   }
   // つなぎ直したときに読み直し、読み直した状態の上に、まだ確かめられていないアクションを出して送り直す。
@@ -317,7 +316,7 @@ export function serverClient(net: Net = browserNet): HostClient {
   const requests = serverRequests(net, {
     sendWrite,
     sendWriteBody,
-    updated: hostState.setUpdateStatus,
+    updated: hostState.applyUpdateStatus,
     reloadWindow: () => reloadWindow(),
   })
   return {
