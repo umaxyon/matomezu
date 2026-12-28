@@ -173,6 +173,55 @@ test("base の utils は、base の utils の外のファイルを読まない",
   expect(offenders).toEqual([])
 })
 
+// base の、多くの機能のフォルダが使う部品や計算を置くフォルダ。直すときに機能のコードまで読まなくてよいように、base の中では、この一覧のフォルダと utils・kit と、messages.ts の型だけを読む（型だけの読みも数える）。
+// 画面やアクションを持つかは問わない。多くの機能のフォルダが使い、機能を読まない物を載せる
+const SHARED_BY_FEATURES = [
+  "assets",
+  "birds",
+  "book-look",
+  "book-settings",
+  "code-highlight",
+  "corner-status",
+  "dialog-host",
+  "files", // 絵だけ
+  "history",
+  "image-attach",
+  "item-parts",
+  "label",
+  "landmark",
+  "markdown",
+  "outline",
+  "place",
+  "screen-record",
+  "stand",
+  "text",
+  "window-io",
+]
+// 一覧の外を読んでよい所（読むファイル → 読まれるファイル）。直したら除く
+const SHARED_READS_FEATURE = [
+  "dialog-host/index.ts → note", // 伝言のスタンドを開いている間は、文を書きながら決めるキーで後ろのダイアログを決めない
+  "dialog-host/ui.ts → settings/settings-screen", // ダイアログの置き場が、設定カテゴリのスロットを開ける
+]
+test("base の、多くの機能のフォルダが使うフォルダは、機能のフォルダを読まない", () => {
+  const BASE = "plugins/base/"
+  const inBase = sources.filter(f => f.rel.startsWith(BASE)).map(f => ({ rel: f.rel.slice(BASE.length), text: f.text }))
+  // 無くなったか名前の変わったフォルダが、一覧に残っていない
+  expect(SHARED_BY_FEATURES.filter(folder => !existsSync(join(SRC, BASE, folder)))).toEqual([])
+  const readable = [...SHARED_BY_FEATURES, "utils", "kit"]
+  const reads = inBase
+    .filter(f => SHARED_BY_FEATURES.includes(f.rel.split("/")[0]!))
+    .flatMap(f =>
+      importsIn(f.text)
+        .filter(i => i.to.startsWith("."))
+        .map(i => ({ typeOnly: i.typeOnly, to: posix.join(BASE, posix.dirname(f.rel), i.to) }))
+        .filter(i => `${i.to}/`.startsWith(BASE))
+        .map(i => ({ ...i, to: i.to.slice(BASE.length) }))
+        .filter(i => !readable.includes(i.to.split("/")[0]!) && !(i.to === "messages" && i.typeOnly))
+        .map(i => `${f.rel} → ${i.to}`),
+    )
+  expect(reads.sort()).toEqual(SHARED_READS_FEATURE)
+})
+
 // プラグインの index.ts・ui・messages.ts は、機能のフォルダの同じ役割のファイル（ui は、見た目を結ぶ定義の index も）だけを読み、フォルダの奥のファイルを直に読まない。
 // フォルダの中は、そのフォルダが組み直してよい。base の utils は機能のフォルダでないので除く（plugins の「プラグインの中の形」）
 const ENTRY_READS: Record<string, readonly string[]> = {
