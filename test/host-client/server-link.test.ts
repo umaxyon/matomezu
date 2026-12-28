@@ -1,7 +1,7 @@
 // 常駐とつなぐホストクライアント（server.ts）: つながりの見張り: warning とログ、黙って切れたときのつなぎ直し（link-watch.ts）
 import { expect, test } from "bun:test"
 import { QUIET_MS } from "../../web/src/host-client/link-watch"
-import { b1With, connected, flush, itemsOf, pageChangedOf, place } from "./fake-server"
+import { b1With, connected, dataOf, flush, itemsOf, pageChangedOf, place } from "./fake-server"
 
 test("画面が見つけた warning は、つながりの id を添えて常駐に知らせ、つなぎ直すたびに知らせ直す", async () => {
   const { host, sent, emit } = await connected()

@@ -88,12 +88,14 @@ test("値の形は機能台帳から組み立て（言語は入れてある言�
 })
 
 test("同じ設定の値でも、機能台帳を組み直すと、新しい項目の形で確かめ直す", () => {
-  const def = { id: "@ex/a:x", title: "x", schema: z.string(), default: "none" } as unknown as HeldSettingDef
-  const catalogWith = (d: HeldSettingDef) =>
-    buildCoreCatalog({ ...BUILTIN_PARTS, userSettings: [...BUILTIN_PARTS.userSettings, d] })
-  const settings = { "@ex/a:x": "value" }
-  expect(userSetting(catalogWith(def), settings, "@ex/a:x")).toBe("value")
-  expect(userSetting(catalogWith({ ...def, schema: z.literal("other") }), settings, "@ex/a:x")).toBe("none")
+  const id = "@matomezu/base:skin"
+  const settings = { [id]: "nope" }
+  expect(userSetting(CORE_CATALOG, settings, id)).toBe("auto")
+  const loose = BUILTIN_PARTS.userSettings.map(d =>
+    d.id === id ? { ...d, schema: z.string(), describe: undefined } : d,
+  )
+  const rebuilt = buildCoreCatalog({ ...BUILTIN_PARTS, userSettings: loose as never })
+  expect(userSetting(rebuilt, settings, id)).toBe("nope")
 })
 
 test("role・userOnly・assetsOf は利用者の設定の項目だけが持ち、1 つの role は 1 つの項目だけ。ブックの設定の項目と同じ id は持てない", () => {
