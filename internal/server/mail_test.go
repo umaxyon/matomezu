@@ -91,7 +91,7 @@ func TestUnknownMailIsAWarning(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	records, _ := h.Records()
+	records, _ := h.Records("")
 	if got := strings.Join(warningTexts(h), "\n"); !strings.Contains(got, "W022") || !strings.Contains(got, "mail m1") || records[mailKind]["m1"] == nil {
 		t.Fatalf("warnings = %s, records = %v", got, records)
 	}
@@ -172,7 +172,7 @@ func TestMailLimitDropsTheOldestInOneAction(t *testing.T) {
 		change.Counters[mailKind]["mail"] != 202 || change.Window != c.id || change.Client != c.id || change.Seq != 1 {
 		t.Fatalf("changed event = %s", got[0].data)
 	}
-	records, counters := h.Records()
+	records, counters := h.Records("")
 	if len(records[mailKind]) != 200 || records[mailKind]["m002"] != nil || records[mailKind]["m001"] == nil || records[mailKind][sent.Mail] == nil || counters[mailKind]["mail"] != 202 {
 		t.Fatalf("mail = %d letters, counters = %v", len(records[mailKind]), counters)
 	}
@@ -256,7 +256,7 @@ func TestProposalSendOpensAndRemovesTicketsInOneWrite(t *testing.T) {
 	if len(list) != 2 || list[0].Removed != "limit" || list[1].Key != sent.Mail || list[1].Removed != "" {
 		t.Fatalf("tickets = %+v", list)
 	}
-	if records, _ := h.Records(); records[mailKind]["m001"] != nil {
+	if records, _ := h.Records(""); records[mailKind]["m001"] != nil {
 		t.Fatal("the proposal over the limit is still there")
 	}
 }

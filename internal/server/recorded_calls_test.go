@@ -15,7 +15,7 @@ func recordFor(hub *Hub, record, participant string) {
 	hub.mu.Lock()
 	defer hub.mu.Unlock()
 	hub.roles["recorded-calls"] = "test:recorded"
-	hub.recordTables["test:recorded"] = map[string]recordEntry{record: {json.RawMessage(`{"id":"` + record + `","participant":"` + participant + `"}`), 1}}
+	hub.recordTables["test:recorded"] = map[string]recordEntry{record: {body: json.RawMessage(`{"id":"` + record + `","participant":"` + participant + `"}`), version: 1}}
 }
 
 // 役のレコードが在る間だけ、その参加者の MCP 公開ツールの呼び出しを、結末と一緒に記録して窓に知らせる

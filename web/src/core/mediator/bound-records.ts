@@ -2,6 +2,7 @@
 // 直して消したレコードを指す物も、続けて直す
 import type { CoreCatalog } from "../core-catalog"
 import type { BoundRecord } from "../def/subject"
+import { fitsRecord, isUnheldRecord } from "../held-records"
 import { keyValuesOf, matches } from "../record-keys"
 import { find, type RecordSource } from "../record-source"
 import { REMOVED, type RecordChange, recordKeyOf } from "../records"
@@ -37,17 +38,18 @@ export function boundRecordChanges(
       for (const id of new Set([...ids, ...extra])) {
         const was = now(owner, id)
         if (was === undefined || was === REMOVED) continue
-        const parsed = def.record.safeParse(was)
-        if (!parsed.success) continue
-        if ("where" in read && !matches(keyValuesOf(def, parsed.data), read.where)) continue
-        const next = binding.without(parsed.data, gone.id)
+        // 中身を持っていない行は、形だけを確かめて、そのまま渡す（直すときに後読みフィールドを読めば、行わずに常駐へ送る）
+        const record = isUnheldRecord(was) ? (fitsRecord(def, was) ? was : undefined) : def.record.safeParse(was).data
+        if (record === undefined) continue
+        if ("where" in read && !matches(keyValuesOf(def, record), read.where)) continue
+        const next = binding.without(record as never, gone.id)
         if (next === REMOVED) {
           const change = { subject: owner, id, record: REMOVED } as const
           out.set(recordKeyOf(change), change)
           queue.push(change)
           continue
         }
-        if (JSON.stringify(next) === JSON.stringify(parsed.data)) continue
+        if (next === record || JSON.stringify(next) === JSON.stringify(record)) continue
         if (!def.record.safeParse(next).success) return { wrongShape: owner }
         out.set(recordKeyOf({ subject: owner, id }), { subject: owner, id, record: next })
       }

@@ -56,7 +56,7 @@ func TestChangedSendsPageMetaToAWindowThatDoesNotHoldThePage(t *testing.T) {
 	other := hub.Join("")
 	cleanup(t, func() { hub.Leave(other.conn) })
 	<-other.ch // hello
-	pages, ok := hub.Hold(c.id, []string{"b1"})
+	pages, _, ok := hub.Hold(c.id, []string{"b1"}, nil)
 	if !ok || len(pages) != 1 || pages[0]["id"] != "p1" {
 		t.Fatalf("hold = %v, %v", pages, ok)
 	}
@@ -78,8 +78,8 @@ func TestChangedSendsPageMetaToAWindowThatDoesNotHoldThePage(t *testing.T) {
 func TestHoldAgainChangesWhatIsSentWhole(t *testing.T) {
 	t.Parallel()
 	hub, _, c := bulkHub(t, heldOther)
-	hub.Hold(c.id, []string{"b1"})
-	pages, _ := hub.Hold(c.id, []string{"b2"})
+	hub.Hold(c.id, []string{"b1"}, nil)
+	pages, _, _ := hub.Hold(c.id, []string{"b2"}, nil)
 	if len(pages) != 1 || pages[0]["id"] != "q1" {
 		t.Fatalf("hold = %v", pages)
 	}
@@ -88,7 +88,7 @@ func TestHoldAgainChangesWhatIsSentWhole(t *testing.T) {
 	if string(got["p1"]["unheld"]) != "true" || got["q1"]["unheld"] != nil {
 		t.Fatalf("pages = %v", got)
 	}
-	if _, ok := hub.Hold("nobody", nil); ok {
+	if _, _, ok := hub.Hold("nobody", nil, nil); ok {
 		t.Fatal("hold by an unknown window was taken")
 	}
 }
@@ -121,7 +121,7 @@ func TestScreenRowsForAWindowSendsPageMetaOutsideWhatItHolds(t *testing.T) {
 	if got := changedPages(t, c); string(got["p1"]["unheld"]) != "true" {
 		t.Fatalf("a window that read with its id got p1 = %v", got["p1"])
 	}
-	hub.Hold(c.id, []string{"b1"})
+	hub.Hold(c.id, []string{"b1"}, nil)
 	got := screenPages(t, hub, c.id)
 	if _, held := got["p1"]["items"]; !held || got["p1"]["unheld"] != nil {
 		t.Fatalf("p1 = %v; want the whole page", got["p1"])

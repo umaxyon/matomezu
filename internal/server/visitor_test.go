@@ -469,7 +469,7 @@ func TestAVisitorDoesNotSeeTheInsideOfAnUnshownBackyard(t *testing.T) {
 	if extra := drained(&client{conn: v}); len(extra) != 0 {
 		t.Errorf("a visitor window also got %v", extra)
 	}
-	held, _ := h.Hold(v.id, []string{"hidden-book", "shown-book"})
+	held, _, _ := h.Hold(v.id, []string{"hidden-book", "shown-book"}, nil)
 	if len(held) != 1 || held[0]["id"] != "shown-page" {
 		t.Errorf("held for a visitor = %v", held)
 	}

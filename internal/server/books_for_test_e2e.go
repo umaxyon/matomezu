@@ -276,7 +276,7 @@ func (h *Hub) joinedAIForTest() (string, error) {
 		if h.recordTables[w.Subject] == nil {
 			h.recordTables[w.Subject] = map[string]recordEntry{}
 		}
-		h.recordTables[w.Subject][w.ID] = recordEntry{w.Body, 1}
+		h.recordTables[w.Subject][w.ID] = recordEntry{body: w.Body, version: 1}
 		changes = append(changes, map[string]any{"subject": w.Subject, "id": w.ID, "record": json.RawMessage(w.Body), "version": 1})
 	}
 	h.broadcast("changed", map[string]any{"pages": []any{}, "folders": []any{}, "books": []any{}, "records": changes})

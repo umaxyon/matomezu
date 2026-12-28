@@ -65,8 +65,8 @@
 //	POST /api/view        {"client", "view", "editLocks", "recordLocks", "recordNoteLocks", "bookNoteLocks", "tending", "opened", "focused", "seq", "lang"} 窓のカレントのステージが見ているもの（view）と、利用者が直している物（editLocks。
 //	                      ブックの id → 物の id の並び。AI のアクションがそれを変えるか消すなら断る。editlock.go）と、その窓がフォーカスされたか。
 //	                      seq は窓ごとに増やす番号で、受けたものより古い番号の view と editLocks は捨てる（届く順が入れ替わるため）。lang は窓の今の言語（window.go の UserLang）  … 画面から
-//	POST /api/hold        {"client", "entries"} 窓が中身を持つステージエントリ（ブックと、ブックの外のページ・バインダの id。hold.go）。{"pages": [{"id", "page", "version"}]}（その中の全部のページ。中身ごと）か、
-//	                      知らない窓なら 404。名乗った後の changed は、その中のページだけを中身ごと、ほかをページメタだけにする  … 画面から
+//	POST /api/hold        {"client", "entries", "records": [{"subject", "id"}]} 窓が中身を持つステージエントリ（ブックと、ブックの外のページ・バインダの id。hold.go）とレコード（record_hold.go）。{"pages": [{"id", "page", "version"}], "records": [{"subject", "id", "record", "version"}]}（その中の全部のページと、在るレコード。中身ごと）か、
+//	                      知らない窓なら 404。名乗った後の changed は、その中のページとレコードだけを中身ごと、ほかのページをページメタだけ、ほかのレコードを後読みフィールドを抜いた行にする  … 画面から
 //	POST /api/asset-pages {"asset"} アセット asset を指すページ（ゴミ箱・読めない物のフォルダ・バックヤードの中も。hold.go）。{"pages": [ページの id]}（中身は、窓が名乗って取る）。
 //	                      落としたファイルと同じアセットを指すページを、窓の持つ表でなく書庫の全部から引く。答えられなければ 500  … 画面から
 //	GET  /api/search      横断検索（search.go。頼みは GET /api/ai/search と同じ形。aiBrief の無い種類も探し、当たりに label を添え、載せない物を既定で含める）  … 画面から
@@ -179,6 +179,7 @@ import (
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/plugin"
 )
 
@@ -532,7 +533,7 @@ func (o Options) data(w http.ResponseWriter, r *http.Request) {
 			plugins[i].CSS = fmt.Sprintf("api/plugins/%s/ui.css?v=%d", url.PathEscape(p.ID), v)
 		}
 	}
-	records, counters := o.Hub.Records()
+	records, counters := o.Hub.Records(client)
 	data := map[string]any{"pages": pages, "folders": folders, "settings": settings, "annotations": annotations, "records": records, "counters": counters, "plugins": plugins, "touched": o.Hub.Touched(), "participantCalls": o.Hub.ParticipantCalls(), "participantReady": o.Hub.ParticipantReady(), "participantLive": o.Hub.ParticipantLive(), "recordedCalls": o.Hub.RecordedCalls(), "tendedRecords": o.Hub.TendedRecords(), "unreadableBooks": unreadable, "pluginProblems": o.Hub.PluginProblems(), "pluginClosures": o.Hub.PluginClosures()}
 	// 起動したときの移し替えは、知らせにつないだ利用者の窓（client を添えた読み）にだけ渡す（ビジターの窓・裏窓や、つながる前の確かめの読みには渡さず、取っておく）
 	if m := o.Hub.TakeStartMigrated(client); len(m) > 0 {
@@ -724,18 +725,19 @@ func (o Options) view(w http.ResponseWriter, r *http.Request) {
 
 func (o Options) hold(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Client  string   `json:"client"`
-		Entries []string `json:"entries"`
+		Client  string             `json:"client"`
+		Entries []string           `json:"entries"`
+		Records []engine.RecordRef `json:"records"`
 	}
 	if !readJSON(w, r, &req) || !o.ownClient(w, r, req.Client) {
 		return
 	}
-	pages, ok := o.Hub.Hold(req.Client, req.Entries)
+	pages, records, ok := o.Hub.Hold(req.Client, req.Entries, req.Records)
 	if !ok {
 		http.Error(w, "unknown client", http.StatusNotFound)
 		return
 	}
-	writeJSON(w, map[string]any{"pages": pages})
+	writeJSON(w, map[string]any{"pages": pages, "records": records})
 }
 
 func (o Options) assetPages(w http.ResponseWriter, r *http.Request) {

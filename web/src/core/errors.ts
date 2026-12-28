@@ -152,6 +152,7 @@ export const ERRORS = {
   E168: "{kind} {id}: version {version} is not a whole number from 1",
   E169: "there is no print output to export as HTML",
   E170: "{put} of {printed} sheets of the print output went into a page tab",
+  E171: "subject {id}: heldLater {why}",
 
   E201: "MatomezuProvider is missing",
   E202: "#root is missing",

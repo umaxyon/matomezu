@@ -46,7 +46,7 @@ func fromWindow(payloads string, on string) Perform {
 // tally は、かぞえ id の数と記録
 func tally(t *testing.T, hub *Hub, id string) (int, []string) {
 	t.Helper()
-	records, _ := hub.Records()
+	records, _ := hub.Records("")
 	var got struct {
 		Count int      `json:"count"`
 		Log   []string `json:"log"`
@@ -59,7 +59,7 @@ func tally(t *testing.T, hub *Hub, id string) (int, []string) {
 
 // tallies は、ex16 のかぞえの id の全部
 func tallies(hub *Hub) []string {
-	records, _ := hub.Records()
+	records, _ := hub.Records("")
 	var ids []string
 	for id := range records["ex16:tally"] {
 		ids = append(ids, id)

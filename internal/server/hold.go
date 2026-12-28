@@ -8,19 +8,22 @@ import (
 	"os"
 	"reflect"
 	"slices"
+
+	"github.com/umaxyon/matomezu/internal/engine"
 )
 
 // 窓が中身を持つ物: 窓は、中身を持つステージエントリを名乗る（POST /api/hold）。常駐は、名乗った窓には、その中のページだけを中身ごと知らせ、
 // ほかのページはページメタだけにして知らせる（changed の pages）。まだ名乗っていない窓は、何も中身を持たない
 
-// Hold は、窓 id が中身を持つステージエントリを entries にし、その中の全部のページの行（中身ごと。{"id", "page", "version"}）を返す
+// Hold は、窓 id が中身を持つステージエントリを entries に、レコードを records にし、その中の全部のページの行（中身ごと。{"id", "page", "version"}）と、
+// 在るレコードの行（中身ごと。{"subject", "id", "record", "version"}）を返す
 // （名乗りと行を同じ排他で決めるので、返した行より後の変更は、中身ごと知らせる）。知らない窓なら ok が false
-func (h *Hub) Hold(id string, entries []string) (pages []map[string]any, ok bool) {
+func (h *Hub) Hold(id string, entries []string, records []engine.RecordRef) (pages, held []map[string]any, ok bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	c, ok := h.conns[id]
 	if !ok {
-		return nil, false
+		return nil, nil, false
 	}
 	c.holding = make(map[string]bool, len(entries))
 	for _, e := range entries {
@@ -38,7 +41,7 @@ func (h *Hub) Hold(id string, entries []string) (pages []map[string]any, ok bool
 			pages = append(pages, map[string]any{"id": page, "page": r.body, "version": r.version})
 		}
 	}
-	return pages, true
+	return pages, h.holdRecords(c, records, window), true
 }
 
 // AssetPages は、アセット asset を指すページの id（id の順）。窓が中身を持たないページからも、落としたファイルと同じ物を探すため（中身は、窓が名乗って取る）
@@ -122,7 +125,7 @@ func nothingIn(event map[string]any) bool {
 	return true
 }
 
-// broadcastChanged は、changed の知らせ event を、つながりごとに、中身を持たないページをページメタだけにして送る。
+// broadcastChanged は、changed の知らせ event を、つながりごとに、中身を持たないページをページメタだけに、中身を持たないレコードを後読みフィールドを抜いた行にして送る。
 // ビジターの窓には、ビジターの窓に送る物だけにして送る（visitor.go。送る物が残らなければ送らない。h.mu を持って呼ぶ）
 func (h *Hub) broadcastChanged(event map[string]any) {
 	var forVisitor map[string]any
@@ -143,6 +146,8 @@ func (h *Hub) broadcastChanged(event map[string]any) {
 		}
 		pages, _ := from["pages"].([]map[string]any)
 		own["pages"] = h.pagesFor(c, pages)
+		records, _ := from["records"].([]map[string]any)
+		own["records"] = h.recordsFor(c, records)
 		h.send(c, "changed", own)
 	}
 }

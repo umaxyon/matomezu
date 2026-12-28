@@ -30,6 +30,7 @@ import {
   outsideBinderMetaIn,
   permissionFoldersOf,
 } from "./folders-tree"
+import { isUnheldRecord, type NeededRecord, stoppingSource } from "./held-records"
 import { idInText } from "./id-in-text"
 import { contentsRead, entryToRead, libraryRead, libraryReadOf } from "./library-read"
 import { ARGS_BYTES_MAX, jsonOver, pageGrewPastLimits, recordGrewPastLimit } from "./limits"
@@ -47,7 +48,7 @@ import { FOLDERS, type WithFolders } from "./permission-input"
 import type { RecordAnnotationsChange, RecordAnnotationsOf } from "./record-annotation"
 import { otherChanges } from "./record-changes"
 import { type RecordSource, readerOf, readFrom, SOURCE, sourceIn, sourceOf, type WithSource } from "./record-source"
-import { type Counters, NO_RECORD, REMOVED, type RecordChange, type Records } from "./records"
+import { type Counters, NO_RECORD, REMOVED, type RecordChange, type Records, recordKeyOf } from "./records"
 import { sameData } from "./same"
 import type { Book, BookMeta } from "./schema/book"
 import type { Page } from "./schema/page"
@@ -111,7 +112,7 @@ export type PerformedIn =
   | Refused
   // 要る行が状態に無いか、中身を持っていない（常駐は、その行を足して行い直す）。books は、フォローステップがバックヤードの中に行う事の先のブックか、
   // ブックが新しく置いた参照エントリの指す先か、中身を持っていないページの id
-  | { ok: false; reason: "needs-rows"; books: readonly string[] }
+  | { ok: false; reason: "needs-rows"; books: readonly string[]; records?: readonly NeededRecord[] }
   | NoBook
   | { ok: false; reason: "no-record"; detail: string }
 
@@ -202,6 +203,36 @@ export function performIn(
   given: Omit<ActionContext, "naming">,
 ): PerformedIn {
   if (jsonOver(args, ARGS_BYTES_MAX)) return { ok: false, reason: "refused", detail: ARGS_TOO_LARGE(id) }
+  const source = world.source ?? sourceOf(world.records)
+  if (!source.mayBeUnheld) return performedWhole(world, id, args, on, given)
+  // 中身を持っていないレコードの後読みフィールドを読んだら、行わずに、足りないレコードを返す
+  const needs = new Map<string, NeededRecord>()
+  const lacking = (): PerformedIn => ({ ok: false, reason: "needs-rows", books: [], records: [...needs.values()] })
+  try {
+    const done = performedWhole(
+      { ...world, source: stoppingSource(given.catalog, source, r => needs.set(recordKeyOf(r), r)) },
+      id,
+      args,
+      on,
+      given,
+    )
+    if (!done.ok) return needs.size > 0 ? lacking() : done
+    for (const c of done.records ?? []) if (isUnheldRecord(c.record)) needs.set(recordKeyOf(c), c)
+    return needs.size > 0 ? lacking() : done
+  } catch (e) {
+    if (needs.size > 0) return lacking()
+    throw e
+  }
+}
+
+// アクションを行い、またぐ決まりを当てた結果
+function performedWhole(
+  world: World,
+  id: string,
+  args: unknown,
+  on: ActionOn | undefined,
+  given: Omit<ActionContext, "naming">,
+): PerformedIn {
   const done = performed(world, id, args, on, given)
   if (!done.ok) return done
   const refused = grownPastLimits(world, done) ?? goneReferredIn(given.catalog, world, done)

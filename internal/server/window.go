@@ -29,6 +29,8 @@ type conn struct {
 	owner string
 	// その窓が中身を持つステージエントリ（ブックと、ブックの外のページ・バインダの id。POST /api/hold。hold.go）。つないだときは空（何も中身を持たない）
 	holding map[string]bool
+	// その窓が中身を持つレコード（POST /api/hold。record_hold.go）
+	holdingRecords map[recordKey]bool
 }
 
 // client は窓: つながりに、見ているもの・フォーカス・編集ロックなど、AI の view・show や窓の数に関わる物を足した物

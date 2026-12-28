@@ -68,7 +68,7 @@ func bulkProject(t *testing.T, hub *Hub, store *refusing, c *client) string {
 	if err != nil || !done.OK {
 		t.Fatalf("project-add = %+v, %v", done, err)
 	}
-	records, _ := hub.Records()
+	records, _ := hub.Records("")
 	project := ""
 	for id := range records["@matomezu/taskboard:project"] {
 		project = id
@@ -525,7 +525,7 @@ func TestBulkInputsAreTheUnionOfTheActions(t *testing.T) {
 	if got := folders(update("p9"), update("p1")); !slices.Equal(got, []string{"b1", storage.HomeID}) {
 		t.Fatalf("a page that is nowhere, at the first action = %v", got)
 	}
-	hub.recordTables[mailKind] = map[string]recordEntry{"m1": {json.RawMessage(`{"id":"m1"}`), 1}, "m2": {json.RawMessage(`{"id":"m2"}`), 1}}
+	hub.recordTables[mailKind] = map[string]recordEntry{"m1": {body: json.RawMessage(`{"id":"m1"}`), version: 1}, "m2": {body: json.RawMessage(`{"id":"m2"}`), version: 1}}
 	in := engine.Input{Actions: []engine.BulkAction{
 		step("@matomezu/base:mail-seen", `{}`, &engine.On{Record: "m1"}),
 		step("@matomezu/base:mail-seen", `{}`, &engine.On{Record: "m2"}),
