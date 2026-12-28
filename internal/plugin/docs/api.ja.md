@@ -80,7 +80,7 @@ const memos = useRecords(MEMO.id, {
 
 `useScreen` から開いた画面の引数を読み、`useRecords` で新しい順に最大 50 件を取得します。各行のボタンで `perform(MEMO_DONE.id, {}, { record: m.id })` を呼ぶと、そのメモが完了して一覧から外れます。
 
-開いたときだけ要る重いフィールドは、`defineSubject` の `heldLater: { fields: ["body"] }` に名乗ると、窓には後から渡します。`useRecords`・`useRecord` の答えには入りません。開いた 1 件は `useWholeRecord(MEMO.id, id)` で読み、`RECORD_WAITING` の間は「読み込み中」と見せます。一部のレコードだけで後から渡すときは、そのレコードだけが持つ省略可能なフィールドの名前を `onlyWith` に書きます。
+開いたときだけ要る重いフィールドは、`defineSubject` の `heldLater: { fields: ["body"] }` に名乗ると、窓には後から渡します。`useRecords`・`useRecord` の答えには入りません。開いた 1 件は `useWholeRecord(MEMO.id, id)` で読み、`RECORD_WAITING` の間は「読み込み中」と見せます。後読みフィールドだけが形に合わないレコードでは、`useRecord` は行を返し、`useWholeRecord` は `NO_RECORD` を返します。読めない事を見せてください。一部のレコードだけで後から渡すときは、そのレコードだけが持つ省略可能なフィールドの名前を `onlyWith` に書きます。
 
 答えや郵便を送るボタンは、`useCanSend()` が false の間は押せなくします。AI の会話の中のブラウザ（内蔵ブラウザ）で開いた窓では、AI がそのブラウザを操作している間と、その窓から送れなくなったあとに false になります。
 

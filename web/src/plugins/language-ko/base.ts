@@ -672,6 +672,8 @@ export const KO_BASE = {
   "@matomezu/base:Reading mail": "우편 읽는 법",
   "@matomezu/base:Answer sheet": "답안지",
   "@matomezu/base:Answer receipt": "답변 접수증",
+  "@matomezu/base:Loading": "불러오는 중…",
+  "@matomezu/base:The questions and answers cannot be read": "질문과 답변을 읽을 수 없습니다",
   "@matomezu/base:This page cannot be read": "이 페이지를 읽을 수 없습니다",
   "@matomezu/base:Questions": "질문",
   "@matomezu/base:Open an answer sheet": "답안지 열기",

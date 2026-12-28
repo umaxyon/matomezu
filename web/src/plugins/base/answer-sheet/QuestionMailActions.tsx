@@ -1,7 +1,8 @@
 // クエスチョン郵便の、郵便箱の画面の選んだ郵便の下の行: サブミットしたあと（控えが在るとき）だけ、問いを見返すボタンを出す。
 // 問うた作業の種類がサブミットした問いの開き方を名乗っていれば「種類「名前」へ →」でその作業へ（チケットならチケットスクリーンの右の枠）。ほかは［控えを見る］で控えのダイアログ
+import { NO_RECORD } from "../../../core/records"
 import { useMessages, useT } from "../../../ui/i18n"
-import { useMatomezuState } from "../../../ui/store-context"
+import { useRecord } from "../../../ui/record-hooks"
 import { useActions, useCoreCatalog } from "../../../ui/view-hooks"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
@@ -15,11 +16,9 @@ import { ANSWER_RECEIPT } from "./receipt"
 
 export function QuestionMailActions({ mail }: MailActionsProps) {
   const sheet = questionMailOf(mail.props)?.sheet
-  const book = useMatomezuState(s =>
-    sheet === undefined ? undefined : ANSWER_RECEIPT.record.safeParse(s.records[ANSWER_RECEIPT.id]?.[sheet]).data?.book,
-  )
-  if (sheet === undefined || book === undefined) return null
-  return <QuestionMailButton sheet={sheet} book={book} />
+  const receipt = useRecord(ANSWER_RECEIPT.id, sheet ?? "")
+  if (sheet === undefined || receipt === NO_RECORD) return null
+  return <QuestionMailButton sheet={sheet} book={receipt.book} />
 }
 
 // アンサー控え sheet（ワーカーブック book の問い）の郵便のボタン: 問うた作業の開き方が在ればそれで開き、無ければ控えを見る

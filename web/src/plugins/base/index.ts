@@ -579,6 +579,7 @@ export {
   ANSWER_RECEIPT,
   ANSWER_SHEET,
   type AnswerReceipt,
+  type AnswerReceiptRow,
   type AnswerSheet,
   type AskedState,
   answerSheetOpened,

@@ -23,6 +23,12 @@
   font-size: 13px;
   font-weight: bold;
 }
+.unreadableReceipt {
+  margin: 12px 20px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--skin-text-muted);
+}
 .unreadable {
   font-weight: normal;
   color: var(--skin-text-muted);

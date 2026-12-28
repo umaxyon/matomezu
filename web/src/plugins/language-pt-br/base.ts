@@ -632,6 +632,8 @@ export const PT_BR_BASE = {
   "@matomezu/base:Mail arrived: {title}": "Correio chegou: {title}",
   "@matomezu/base:Answer sheet": "Folha de respostas",
   "@matomezu/base:Answer receipt": "Comprovante de resposta",
+  "@matomezu/base:Loading": "Carregando…",
+  "@matomezu/base:The questions and answers cannot be read": "As perguntas e respostas não podem ser lidas",
   "@matomezu/base:This page cannot be read": "Esta página não pode ser lida",
   "@matomezu/base:Questions": "Perguntas",
   "@matomezu/base:Open an answer sheet": "Abrir uma folha de respostas",

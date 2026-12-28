@@ -708,6 +708,7 @@ test("本文の字を囲んで付けた伝言は、本文のスクロールに�
 
 test("チケットのワーカーブックのクエスチョンをサブミットすると、様子の行の右にチケットへのリンクが出て、押すとチケットスクリーンを見せる", async ({
   page,
+  newVisitorPage,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
   const { ticket } = await setup(page)
@@ -739,6 +740,11 @@ test("チケットのワーカーブックのクエスチョンをサブミッ�
   await link.click()
   await expect(page.getByRole("menuitem", { name: "分割で開く" })).toHaveCount(0)
   await expect(page.getByRole("region", { name: "チケット" }).first()).toBeVisible()
+  // ビジターの窓でも、サブミットした問いを開くと中身が届く
+  const v = await newVisitorPage()
+  await v.goto(open(ticket))
+  await v.getByRole("button", { name: /^「配置の相談」/ }).click()
+  await expect(v.getByRole("region", { name: "クエスチョン" }).getByText("この物の名前は？")).toBeVisible()
 })
 
 test("クエスチョンの「前回の回答」を押すと、クエスチョンを上に残し、下半分のチケットスクリーンの右に前回の回答が出る。途中の答えは残る。低い窓では全画面で開き、戻ると続きから答えられる", async ({

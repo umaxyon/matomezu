@@ -1,6 +1,6 @@
 // チケットスクリーンとワークルームの枠が見せるアンサーシート: チケットのワーカーブックに今在るクエスチョンの、取り下げていないシートとアンサー控え（サブミットした物）を、
 // チケット履歴の行と同じ時間の並びに入れる
-import { type AnswerReceipt, type AnswerSheet, askedStateOf, type SheetOrReceipt } from "../../base"
+import { type AnswerReceiptRow, type AnswerSheet, askedStateOf, type SheetOrReceipt } from "../../base"
 import { TICKET } from "../ticket/ticket"
 import type { HistoryRow } from "./view"
 
@@ -15,7 +15,7 @@ export interface SheetBubble {
 // シート sheets とアンサー控え receipts のうち、チケットのワーカーブックに今在るクエスチョンの、取り下げていない物（クエスチョン questions は base の useSheetQuestions）
 export function sheetBubbles(
   sheets: readonly AnswerSheet[],
-  receipts: readonly AnswerReceipt[],
+  receipts: readonly AnswerReceiptRow[],
   questions: ReadonlyMap<string, { work: { subject: string; id: string }; title: string }>,
 ): SheetBubble[] {
   return [...sheets, ...receipts].flatMap((sheet): SheetBubble[] => {
