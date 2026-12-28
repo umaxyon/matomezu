@@ -140,6 +140,27 @@ func TestAppTakeOutTellsItsFailure(t *testing.T) {
 	}
 }
 
+// ターンの終わり: コンテキストの量・作業名・引き継ぎの順に常駐へ伝えて訊き、続けさせないときだけリフレッシュを始めてよいと伝える。途中で止まったターンは量だけを伝える
+func TestDesktopStopOrder(t *testing.T) {
+	for _, c := range []struct {
+		name, handoff string
+		in            grokdesktop.Input
+		want          []string
+	}{
+		{"completed", "", grokdesktop.Input{Status: "completed"}, []string{"context-use turn-ended", "work-title", "handoff-due", "refresh-ready"}},
+		{"goes on", `{"text":"write the notes"}`, grokdesktop.Input{Status: "completed"}, []string{"context-use turn-ended", "work-title", "handoff-due"}},
+		{"went on once", `{"text":"write the notes"}`, grokdesktop.Input{Status: "completed", LoopCount: 1}, []string{"context-use turn-ended", "work-title", "refresh-ready"}},
+		{"aborted", "", grokdesktop.Input{Status: "aborted"}, []string{"context-use turn-ended"}},
+	} {
+		live, did := fakeGrok(t, map[string]string{aiwire.HandoffDuePath: c.handoff})
+		c.in.ConversationID, c.in.Event = "C", "stop"
+		desktopHooks{grokHooks: live, renameSession: func(_, _ string) {}}.stop(c.in)
+		if !slices.Equal(*did, c.want) {
+			t.Errorf("%s: %q, want %q", c.name, *did, c.want)
+		}
+	}
+}
+
 func TestDesktopStopKeepsTheTurnOnce(t *testing.T) {
 	h := testDesktopHooks(t, nil)
 	h.hold("C", "waiting text")
