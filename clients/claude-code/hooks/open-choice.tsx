@@ -114,7 +114,9 @@ async function ask($: Engine, argv: readonly string[], ...more: string[]): Promi
     const choice = ran.exitCode === 0 ? readChoice(ran.stdout.trim()) : null
     if (choice === null) return null
     const last = await lastAnswer($)
-    const now: Last = choice.running ? { show: choice.show, words: choice.words } : last
+    // 字が空なら、matomezu は利用者の言語をまだ知らない（前の字のまま出す）
+    const said = Object.keys(choice.words ?? {}).length > 0 ? choice.words : last.words
+    const now: Last = choice.running ? { show: choice.show, words: said } : last
     await update($, shown, () => now.show !== false)
     if (now.words) await update($, words, was => ({ ...was, ...now.words }))
     if (JSON.stringify(now) !== JSON.stringify(last)) await $.store.set(LAST, now).catch(() => undefined)

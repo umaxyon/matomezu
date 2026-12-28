@@ -21,7 +21,14 @@ func askOpenChoice(t *testing.T, url, session string) (aiwire.OpenChoice, string
 // ボタンを出すかと字は、利用者の設定と言語で決まる
 func TestTheOpenButtonFollowsTheUsersSettings(t *testing.T) {
 	t.Parallel()
-	s, _ := joinWorld(t, joinStore(t))
+	s, hub := joinWorld(t, joinStore(t))
+	// 利用者の言語をまだ知らなければ、英語の字を渡さない（部品が覚えている字を替えてしまう）
+	if got, _ := askOpenChoice(t, s.URL, "a"); !got.Show || got.Words == nil || len(got.Words) != 0 {
+		t.Fatalf("before the language is known = %+v", got)
+	}
+	hub.mu.Lock()
+	hub.lastLang = "en"
+	hub.mu.Unlock()
 	if got, _ := askOpenChoice(t, s.URL, "a"); !got.Show || got.Words["beside"] != "Open beside the chat" || len(got.Words) != 8 {
 		t.Fatalf("by default = %+v", got)
 	}

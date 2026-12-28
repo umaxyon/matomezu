@@ -55,7 +55,7 @@ func (e *Engine) JoinedText(settings json.RawMessage, userLang, workroom string)
 	return e.joinedMsg(string(settings), userLang, workroom), nil
 }
 
-// OpenChoice は、AI のプログラムの画面に部品が matomezu を開くボタンを出すか（利用者の設定 settings）と、ボタンと知らせの字（言語は JoinedText と同じ）
+// OpenChoice は、AI のプログラムの画面に部品が matomezu を開くボタンを出すか（利用者の設定 settings）と、ボタンと知らせの字（言語は JoinedText と同じ。設定も userLang も無ければ、字は無し）
 func (e *Engine) OpenChoice(settings json.RawMessage, userLang string) (show bool, words map[string]string, err error) {
 	if len(settings) == 0 {
 		settings = json.RawMessage("null")

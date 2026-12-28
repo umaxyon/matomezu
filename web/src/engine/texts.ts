@@ -40,10 +40,11 @@ export function leftTitle(of: Assembled, settings: string, userLang: string, wor
   )
 }
 
-// engine.ts の matomezuOpenChoice の中身（{"show", "words"} の JSON。言語は joinedText と同じ）
+// engine.ts の matomezuOpenChoice の中身（{"show", "words"} の JSON。言語は joinedText と同じで、設定も userLang も無ければ字は無し）
 export function openChoice(of: Assembled, settings: string, userLang: string): string {
   const catalog = of.catalog.core
-  return JSON.stringify(openChoiceIn(catalog, restoreSettings(JSON.parse(settings)), userLangIn(catalog, userLang)))
+  const lang = userLang ? userLangIn(catalog, userLang) : ""
+  return JSON.stringify(openChoiceIn(catalog, restoreSettings(JSON.parse(settings)), lang))
 }
 
 const WindowWarningSchema = z.object({

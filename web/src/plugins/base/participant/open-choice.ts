@@ -28,13 +28,14 @@ const WORDS = {
   failed: kit.message("Could not open matomezu"),
 }
 
-// ボタンを出すかと、ボタンと知らせの字（言語は設定の言語。選んでいなければ fallback）
-export function openChoiceIn(catalog: CoreCatalog, settings: Settings, fallback: Lang = "en") {
-  const lang = langOf(catalog, settings, fallback)
+// ボタンを出すかと、ボタンと知らせの字（言語は設定の言語。選んでいなければ利用者の窓の言語 userLang。
+// それも分からなければ、字は無し: 常駐は窓の言語を起動のたびに忘れるので、部品が前に覚えた字を英語で替えないように）
+export function openChoiceIn(catalog: CoreCatalog, settings: Settings, userLang: Lang | "") {
+  const lang = langOf(catalog, settings, userLang)
   return {
     show: userSetting(catalog, settings, OPEN_BUTTON.id) !== false,
     words: Object.fromEntries(
-      Object.entries(WORDS).map(([name, key]) => [name, translate(catalog.messages, lang, key)]),
+      lang === "" ? [] : Object.entries(WORDS).map(([name, key]) => [name, translate(catalog.messages, lang, key)]),
     ),
   }
 }

@@ -149,7 +149,7 @@ type OpenChoice struct {
 	Show      bool              `json:"show"`      // ボタンを出すか（利用者の設定）
 	UsualOpen bool              `json:"usualOpen"` // このマシンの、内蔵ブラウザでない窓がつながっているか
 	Busy      bool              `json:"busy"`      // その会話の内蔵ブラウザで、今開くと鍵を渡せないツールが動いているか
-	Words     map[string]string `json:"words"`     // ボタンと知らせの字（利用者の言語）
+	Words     map[string]string `json:"words"`     // ボタンと知らせの字（利用者の言語。まだ分からなければ空で、部品は前の字のまま出す）
 }
 
 // HookText はコンパクトや引き継ぎの際にフックが渡す文。
