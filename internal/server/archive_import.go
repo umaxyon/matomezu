@@ -233,7 +233,7 @@ func (h *Hub) importOutput(s *stagedArchive, got engine.ArchiveImport) (engine.O
 }
 
 // previewArchiveRequest は、画面が上げたプロジェクトアーカイブの zip の下見を返す（利用者の画面から）。edits は、元のレコードの直したフィールド（JSON の名前 → 値）。
-// 返事の本文は、進み具合の行（archiveStep）と、答えの行。受けなければ ok: false と訳（reason）、行えなければ ok: false と error
+// HTTP レスポンスの本文は、進み具合の行（archiveStep）と、答えの行。受けなければ ok: false と訳（reason）、行えなければ ok: false と error
 func (o Options) previewArchiveRequest(w http.ResponseWriter, r *http.Request) {
 	dir, err := o.Hub.tempRoot()
 	if err != nil {
@@ -247,7 +247,7 @@ func (o Options) previewArchiveRequest(w http.ResponseWriter, r *http.Request) {
 }
 
 // importArchiveRequest は、画面が上げたプロジェクトアーカイブの zip を入れる（利用者の画面から）。edits は下見と同じ、replace は "1" なら入れ替える。
-// import は、やめるとき（cancelArchiveRequest）に名指す、画面が付けた名前。返事の本文は下見と同じ（訳は、下見の訳と not-importable・being-edited・cancelled）
+// import は、やめるとき（cancelArchiveRequest）に名指す、画面が付けた名前。HTTP レスポンスの本文は下見と同じ（訳は、下見の訳と not-importable・being-edited・cancelled）
 func (o Options) importArchiveRequest(w http.ResponseWriter, r *http.Request) {
 	stop := o.Hub.importStops.named(r.URL.Query().Get("import"))
 	dir, err := o.Hub.tempRoot()
@@ -261,7 +261,7 @@ func (o Options) importArchiveRequest(w http.ResponseWriter, r *http.Request) {
 }
 
 // cancelArchiveRequest は、インポート import（まだ届いていない物も）をやめさせる（利用者の画面から）。stopped は、何も変えずに終わると決まったか。
-// 書き込みを始めた後なら何もせず false（入ったかは、インポートの頼みへの返事が答える）
+// 書き込みを始めた後なら何もせず false（入ったかは、インポートの呼び出しの結果で分かる）
 func (o Options) cancelArchiveRequest(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Import string `json:"import"`

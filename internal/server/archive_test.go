@@ -16,7 +16,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
-// archiveAnswer は、エクスポートとインポートの口の返事 body の、答えの行と、進み具合の行と、答えの行の後ろ（エクスポートの zip）
+// archiveAnswer は、エクスポートとインポートのHTTP レスポンス body の、答えの行と、進み具合の行と、答えの行の後ろ（エクスポートの zip）
 func archiveAnswer(t *testing.T, body io.Reader) (answer []byte, steps []archiveStep, rest []byte) {
 	t.Helper()
 	r := bufio.NewReader(body)

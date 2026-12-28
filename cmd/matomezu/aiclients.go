@@ -18,9 +18,6 @@ import (
 	opencodeprogram "github.com/umaxyon/matomezu/clients/opencode/program"
 )
 
-// nodeHosts は、フックと MCP を、自分の立てた裏方の node の下で動かす AI のプログラムかを、プロセスの id と名前から見る物
-var nodeHosts = []func(pid, name string) bool{grokProcess}
-
 // aiClient は、部品を配る AI のプログラム 1 つ
 type aiClient struct {
 	name    string     // 部品の組の名前（clients/<AI の名前>・matomezu <AI の名前>）
@@ -49,6 +46,8 @@ type aiClient struct {
 	app func() *aiApp
 	// process は、プロセスの id と名前から、この AI のプログラムかを見る物（nil なら、名前がコマンドの名前と同じか）
 	process func(pid, name string) bool
+	// nodeHost は、フックと MCP を、自分の立てた裏方の node の下で動かすか
+	nodeHost bool
 	// desktop は、コマンドが PATH に無いときに使う、デスクトップアプリが置いた CLI（無ければ nil）
 	desktop *desktopCLI
 	// run は、matomezu run が疑似端末の中で起動するときの事情（matomezu run で起動しないなら nil）
@@ -138,7 +137,7 @@ var aiClients = []aiClient{
 		},
 	},
 	{
-		name: "grok", typed: "grok", title: grokprogram.Title, remove: grokprogram.Remove, hookFailed: grokPartFailed, process: grokProcess, run: grokRun, opensInRun: true,
+		name: "grok", typed: "grok", title: grokprogram.Title, remove: grokprogram.Remove, hookFailed: grokPartFailed, process: grokProcess, nodeHost: true, run: grokRun, opensInRun: true,
 		app: grokApp, afterRemove: func() []string { return grokApp().afterRemove() },
 		packageFolder: grokprogram.PackageFolder, pluginRootEnvs: grokprogram.PluginRootEnvs, partManifest: "plugin.json",
 		plugin: func() aiPlugin {

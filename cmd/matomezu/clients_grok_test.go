@@ -306,7 +306,7 @@ func TestGrokHooksSendTheContextUse(t *testing.T) {
 	h.contextUse(grokIn(`{"hook_event_name":"PostToolUse","sessionId":"A","toolName":"read_file"}`))
 	h.contextUse(grokIn(`{"hook_event_name":"PostCompact","sessionId":"A"}`))
 	h.stop(grokIn(`{"hook_event_name":"Stop","reason":"end_turn","sessionId":"A"}`))
-	d := desktopHooks{h}
+	d := desktopHooks{grokHooks: h}
 	d.postTool(grokdesktop.ReadInput([]byte(`{"hook_event_name":"postToolUse","conversation_id":"A","tool_name":"Read"}`)))
 	d.stop(grokdesktop.ReadInput([]byte(`{"hook_event_name":"stop","conversation_id":"A","status":"completed"}`)))
 	const inTerminal, inDesktop = `{"used":16037,"aiScale":256000}`, `{"used":300,"aiScale":1000}`

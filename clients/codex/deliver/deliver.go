@@ -2,7 +2,7 @@
 // 会話を持つ Codex の app-server（daemon）の制御ソケット（<CODEX_HOME>/app-server-control/app-server-control.sock）に WebSocket でつなぎ、
 // initialize・initialized のあと、thread/loaded/list でその app-server が会話を持つかを確かめ、turn/start の toolOutput で本文を渡す。
 // 入力を待っている会話はそれで動き出し、生成中の会話には同じターンに足される。
-// 接続や会話の読み込みは少し待つ。確認できなければ Absent と答え、matomezu が次の呼び出しの返事で渡す。
+// 接続や会話の読み込みは少し待つ。確認できなければ Absent と答え、matomezu が次の呼び出しの結果で渡す。
 // turn/start で失敗したときは Failed。matomezu の常駐やほかのパッケージは読まない（共に使う形の clients/agentio は除く）。
 // 同じソケットで、フックの承認の様子を読み（ThreadHooks・Request。join の答えに、フックが止まっている事を添えるため）、
 // 承認を書く（Request。matomezu update と plugin install が、開いている会話にも承認を読み直させるため）
@@ -28,7 +28,7 @@ import (
 const toolName = "matomezu_notice"
 
 // ClientName は、app-server に名乗る名前。
-// 共有の常駐に最初につなぐと、そのあと端末の Codex が作る会話の記録の originator もこの名前になる（program の InTerminal が見る）
+// 共有の app-server に最初につなぐと、そのあと端末の Codex が作る会話の記録の originator もこの名前になる（program の InTerminal が見る）
 const ClientName = "matomezu"
 
 const (

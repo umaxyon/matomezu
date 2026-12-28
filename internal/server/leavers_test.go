@@ -50,7 +50,7 @@ func TestContinuingMovesTheWaitingMessagesToTheNewParticipant(t *testing.T) {
 	}
 }
 
-// 承認待ちを「続ける」で入った参加者へ移すと、承認したらその参加者に届き、返事もできる。参加者を名指した 1 通は移らない
+// 承認待ちを「続ける」で入った参加者へ移すと、承認したらその参加者に届き、リプライもできる。参加者を名指した 1 通は移らない
 func TestContinuingMovesThePending(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -83,7 +83,7 @@ func TestContinuingMovesThePending(t *testing.T) {
 	}
 }
 
-// 返事を待つ 1 通を「続ける」で入った参加者へ移すと、返事を待つ覚えも移り、入った参加者が返せる
+// リプライを待つ 1 通を「続ける」で入った参加者へ移すと、リプライを待つ覚えも移り、入った参加者が返せる
 func TestContinuingMovesTheReplyWait(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))

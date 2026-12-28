@@ -6,7 +6,7 @@ import type { ArchiveProgress } from "../../web/src/store/host-state"
 const lines = (...rows: unknown[]) => rows.map(r => `${JSON.stringify(r)}\n`).join("")
 const STEP: ArchiveProgress = { step: "checking", percent: 30 }
 
-// 頼みに reply が返す返事で答えるホスト（sent は頼まれた url と本文）
+// 頼みに reply の HTTP レスポンスで答えるホスト（sent は頼まれた url と本文）
 function hostOf(reply: (url: string, init?: RequestInit) => Response | Promise<Response>) {
   const sent: { url: string; body: unknown }[] = []
   const fetch = async (url: string, init?: RequestInit) => {

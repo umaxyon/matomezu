@@ -120,7 +120,7 @@ func (h *Hub) RecordedCalls() map[string][]recordedCall {
 	return out
 }
 
-// recorded は、AI の口 next を包み、記録する参加者 id の呼び出しなら、answered が返す答え（状態と本文）の結末を足す。ツールの名前の無い呼び出し（フックなど）は記録しない
+// recorded は、エンドポイント(MCP) next を包み、記録する参加者 id の呼び出しなら、answered が返す答え（状態と本文）の結末を足す。ツールの名前の無い呼び出し（フックなど）は記録しない
 func (o Options) recorded(id string, r *http.Request, answered func() (int, []byte), next func()) {
 	call := recordedCall{Time: time.Now().UTC().Format(recordedTime), Tool: cutRunes(r.Header.Get(aiwire.ToolHeader), recordedToolMax)}
 	var args []json.RawMessage

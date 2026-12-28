@@ -28,7 +28,7 @@ func wakesWith(hub *Hub, host, sub string) []string {
 	return out
 }
 
-// answerPending は、承認かキャンセルの口を id で呼び、返事を返す
+// answerPending は、承認かキャンセルの口を id で呼び、呼び出しの結果を返す
 func answerPending(t *testing.T, srv, path, id string) string {
 	t.Helper()
 	body, _ := json.Marshal(map[string]string{"id": id})
@@ -68,7 +68,7 @@ func fromHost(hub *Hub, to, id, text string) {
 	hub.deliver(remoteDelivery(to, id, text))
 }
 
-// ほかのホストから届いた AI 間メッセージは、承認するまで送り先の参加者に何も届かない（呼び出しの返事にも）。承認すると、全文が利用者の頼みの印を付けて 1 通だけ届く。
+// ほかのホストから届いた AI 間メッセージは、承認するまで送り先の参加者に何も届かない（呼び出しの結果にも）。承認すると、全文が利用者の頼みの印を付けて 1 通だけ届く。
 // 承認は、その送り手から送り先への向きの AI ラリーの数を 0 に戻す。2 度目の承認は not-pending
 func TestAIMessageWaitsForTheUsersApproval(t *testing.T) {
 	t.Parallel()
@@ -208,7 +208,7 @@ func TestPendingListIsToldToWindows(t *testing.T) {
 	}
 }
 
-// 起こされる通り道を持たない AI にも、承認した 1 通は、呼び出しの返事に添って届く（キャンセルした 1 通は届かない）
+// 起こされる通り道を持たない AI にも、承認した 1 通は、呼び出しの結果に添って届く（キャンセルした 1 通は届かない）
 func TestAnApprovedMessageComesWithACallReply(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -241,7 +241,7 @@ func TestAnApprovedMessageKeepsItsMark(t *testing.T) {
 	}
 }
 
-// 返事を待つ 1 通は、承認したときに封筒の id を添えて届く、そのときから返事を待つ
+// リプライを待つ 1 通は、承認したときに封筒の id を添えて届く、そのときからリプライを待つ
 func TestAPendingThatTakesAReply(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -253,7 +253,7 @@ func TestAPendingThatTakesAReply(t *testing.T) {
 		hub.deliver(d)
 		hub.mu.Unlock()
 	}
-	// 承認の前は、id を知っていても返事できない
+	// 承認の前は、id を知っていてもリプライできない
 	body, _ := json.Marshal(map[string]any{"replyTo": "q1", "args": map[string]int{"n": 1}})
 	if got, _ := call(t, "POST", s.URL+"/api/ai/message", string(body), map[string]string{aiwire.ParticipantHeader: b}); !strings.Contains(got, `"no-reply-wait"`) {
 		t.Fatalf("reply before the approval = %s", got)

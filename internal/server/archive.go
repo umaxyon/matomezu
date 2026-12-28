@@ -312,7 +312,7 @@ func archiveFile(dir string) (*os.File, func(), error) {
 }
 
 // exportArchive は、画面が頼んだ、種類 subject の id のレコードのアーカイブの zip を返す（利用者の画面から。名前は画面が付ける）。
-// 返事の本文は、進み具合の行（archiveStep）と、答えの行（ok。できなければ、わけ error を添える）と、ok なら zip の中身
+// HTTP レスポンスの本文は、進み具合の行（archiveStep）と、答えの行（ok。できなければ、わけ error を添える）と、ok なら zip の中身
 func (o Options) exportArchive(w http.ResponseWriter, r *http.Request) {
 	subject, id := r.URL.Query().Get("subject"), r.URL.Query().Get("id")
 	if subject == "" || id == "" {

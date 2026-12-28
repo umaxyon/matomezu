@@ -55,7 +55,7 @@ func TestAdminMarkFollowsTheUserChoice(t *testing.T) {
 	if !sent.OK {
 		t.Fatalf("sent = %+v", sent)
 	}
-	// 新しい管理者には、管理者になった事の知らせに、その時点の管理者ノートの中身が続く（呼び出しの返事に添って届く）
+	// 新しい管理者には、管理者になった事の知らせに、その時点の管理者ノートの中身が続く（呼び出しの結果に添って届く）
 	if !strings.Contains(told, "made your workroom the administrator") || !strings.Contains(told, "起票はレーンを決めて") {
 		t.Fatalf("the new administrator is told %q", told)
 	}

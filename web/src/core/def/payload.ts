@@ -49,7 +49,7 @@ type WhenUndelivered<To> =
 export type Payload = WorkroomPayload | ReceiverPayload
 
 // ワークルームの AI への 1 通: 文 text（AI に見せる英語。利用者の言語に合わせない）。
-// replyReceiver を書けば、受けた AI は send_message の replyTo でこの 1 通に 1 回だけ返事でき、返事はそのレシーバーに届く（返事を受けるのは、送ったこのホスト）。
+// replyReceiver を書けば、受けた AI は send_message の replyTo でこの 1 通に 1 回だけリプライでき、リプライはそのレシーバーに届く（リプライを受けるのは、送ったこのホスト）。
 // id は封筒の id（run が ctx.newId で振る）で、undelivered を書くなら要る（届かなかった結果に載る）
 export type WorkroomPayload = WhenUndelivered<WorkroomDestination> & {
   id?: string
@@ -83,7 +83,7 @@ export type PayloadSender =
   | { kind: "ai"; workroom: string; hostId?: string }
   | { kind: "matomezu" }
 
-// レシーバーの run が受ける、届いた 1 通: 封筒の id・送り手・返事なら返した元の封筒の id・送ったプラグイン（そのレシーバーを名指した 1 通を返したアクションのプラグインの id）
+// レシーバーの run が受ける、届いた 1 通: 封筒の id・送り手・リプライなら返した元の封筒の id・送ったプラグイン（そのレシーバーを名指した 1 通を返したアクションのプラグインの id）
 export interface Received {
   envelope: string
   from: PayloadSender
@@ -94,7 +94,7 @@ export interface Received {
 // 行ったバルクが送る matomezu ペイロード 1 通: run が返した物に、それを返したアクションのプラグインの id を core が添える（常駐が封筒に載せ、受けるレシーバーの Received.plugin になる）
 export type SentPayload = Payload & { readonly plugin: string }
 
-// 届かなかった結果（receives が "undelivered" のレシーバーの引数）: 届かなかった封筒の id・宛先のホスト id（別ホストのみ）・理由・AI への説明
+// 届かなかった結果（receives が "undelivered" のレシーバーの引数）: 届かなかった封筒の id・送り先のホスト id（別ホストのみ）・理由・AI への説明
 export const UNDELIVERED_ARGS = z.object({
   envelope: z.string(),
   hostId: z.string().optional(),
@@ -103,10 +103,10 @@ export const UNDELIVERED_ARGS = z.object({
 })
 export type Undelivered = z.infer<typeof UNDELIVERED_ARGS>
 
-// レシーバーの印: messages は matomezu ペイロードと AI の返事を受け、undelivered は届かなかった結果を受ける
+// レシーバーの印: messages は matomezu ペイロードと AI のリプライを受け、undelivered は届かなかった結果を受ける
 export type Receives = "messages" | "undelivered"
 
 // レシーバーに送ってよいプラグイン: own は同じプラグインだけ、プラグインの id の並びは、その並びと同じプラグイン、any はどのプラグインでも。
-// 送ったプラグインは、そのレシーバーを名指した 1 通（送り先・返事を受けるレシーバー・届かなかった結果の先）を返したアクションのプラグイン。
+// 送ったプラグインは、そのレシーバーを名指した 1 通（送り先・リプライを受けるレシーバー・届かなかった結果の先）を返したアクションのプラグイン。
 // ほかのホストから届いた物は、さらに利用者がそのホストからのレシーバー宛ての 1 通を受ける（receiverPayloads）にしたときだけ届く
 export type ReceivesFrom = "own" | readonly string[] | "any"

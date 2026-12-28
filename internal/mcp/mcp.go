@@ -1,6 +1,6 @@
 // Package mcp は、AI に matomezu を MCP 公開ツールとして渡す MCP のサーバー（標準入出力で 1 行 1 つの JSON-RPC 2.0）。
 //
-// MCP 公開ツールは常駐の AI の入口（/api/ai/...）を呼ぶ。アクションは 1 つずつ MCP 公開ツールにせず、actions（今使えるアクションの一覧などを返す）で今使えるものを読み、
+// MCP 公開ツールは常駐のエンドポイント(MCP)（/api/ai/...）を呼ぶ。アクションは 1 つずつ MCP 公開ツールにせず、actions（今使えるアクションの一覧などを返す）で今使えるものを読み、
 // perform で行う。追加プラグインを足し・外しても、MCP 公開ツールの一覧は変わらない。
 package mcp
 
@@ -21,7 +21,7 @@ import (
 // Bytes は、Post の本文を JSON にせず、そのまま送るバイト列（application/octet-stream）
 type Bytes []byte
 
-// API は常駐の AI の入口を呼ぶ口。header は送るヘッダ、戻りの 2 つ目は返事のヘッダ
+// API は常駐のエンドポイント(MCP)を呼ぶ口。header は送るヘッダ、戻りの 2 つ目は呼び出しの結果のヘッダ
 type API interface {
 	Get(path string, header http.Header) (json.RawMessage, http.Header, error)
 	Post(path string, body any, header http.Header) (json.RawMessage, http.Header, error)
@@ -46,7 +46,7 @@ type caller interface {
 	Post(path string, body any) (json.RawMessage, error)
 }
 
-// conn は 1 つの接続の状態。join で受けた参加の id を、その呼び出しのセッション id に結んで持ち、以後の呼び出しに添える。返事のヘッダの知らせは 1 回の呼び出しの間だけ持つ。
+// conn は 1 つの接続の状態。join で受けた参加の id を、その呼び出しのセッション id に結んで持ち、以後の呼び出しに添える。呼び出しの結果のヘッダの知らせは 1 回の呼び出しの間だけ持つ。
 // 1 つの MCP のプロセスを、いくつものセッションが使い回す AI のプログラムがあるので、参加の id はセッション id ごとに持つ
 type conn struct {
 	api          API
@@ -72,16 +72,16 @@ type conn struct {
 	readOnlyFor   func(string) string // 名乗った名前から readOnly を決める（nil なら見ない）
 	callArg       CallArg             // _meta の代わりに、AI の側のフックが会話を書き足す引数（Name が空なら使わない）
 	note          string              // AI に渡す説明の後ろに足す文（空なら足さない）
-	joinedMax     int                 // 呼び出しの返事に添える、参加を伝える文の字数の上限（0 は上限なし）
+	joinedMax     int                 // 呼び出しの結果に添える、参加を伝える文の字数の上限（0 は上限なし）
 	replaced      func() bool         // 呼び出しのたびに、この MCP を動かす本体が起動したあとに入れ替わったかを見る（nil なら見ない）
-	participants  map[string]string   // join の返事で受けた参加の id。join の呼び出しのセッション id（無ければ空）ごと
+	participants  map[string]string   // join の呼び出しの結果で受けた参加の id。join の呼び出しのセッション id（無ければ空）ごと
 	sessionID     string              // いま処理している呼び出しの _meta にあったセッション id
 	subagent      string              // いま処理している呼び出しがサブエージェントの物なら、サブエージェント自身のセッション id（違うか分からなければ空）
 	model         string              // いま処理している呼び出しの _meta にあったモデル（無ければ空）
 	toolUse       string              // いま処理している呼び出しの _meta にあった、ツールの呼び出しの id（無ければ空）
 	tool          string              // いま処理している MCP 公開ツールの名前（呼び出しの外では空）
 	reached       bool                // いま処理している呼び出しが、常駐に届いたか
-	notice        string              // いま処理している呼び出しの返事で届いた知らせ
+	notice        string              // いま処理している呼び出しの結果で届いた知らせ
 	image         *imageBlock         // いま処理している呼び出しで、文のあとに渡す画像（read_image）
 }
 
@@ -159,7 +159,7 @@ func (c *conn) participant() string {
 	return ""
 }
 
-// heard は、常駐の返事のヘッダ h に載った知らせを、いま処理している呼び出しの返事に載せる知らせに足す（1 つの呼び出しが常駐を何度も呼ぶことがある）
+// heard は、常駐から届いた HTTP レスポンスのヘッダ h にある知らせを、MCP の呼び出しの結果に追加する（1 回の呼び出しで常駐に何度も問い合わせることがある）
 func (c *conn) heard(h http.Header) {
 	if v := h.Get(aiwire.NoticeHeader); v != "" {
 		if text, err := url.QueryUnescape(v); err == nil {
@@ -250,7 +250,7 @@ type Options struct {
 	// _meta にサブエージェント自身の会話の id しか無い AI のプログラムのとき。nil なら替えない）
 	RootSession func(session string) string
 	Note        string // AI に渡す説明（instructions）の後ろに足す文（空なら足さない）
-	JoinedMax   int    // 呼び出しの返事に添える、参加を伝える文の字数の上限（常駐に名乗る。0 は上限なし）
+	JoinedMax   int    // 呼び出しの結果に添える、参加を伝える文の字数の上限（常駐に名乗る。0 は上限なし）
 	// Replaced は、この MCP を動かす本体が、起動したあとに入れ替わったか（呼び出しのたびに見て、そうなら常駐に ExeReplacedHeader で添える。nil なら見ない）
 	Replaced func() bool
 }

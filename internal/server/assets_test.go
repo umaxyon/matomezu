@@ -222,7 +222,7 @@ func TestDropUnusedAssetsKeepsSystemAssets(t *testing.T) {
 	}
 }
 
-// AI の口も、同じアセットの置き場に、合言葉で置ける（合言葉が無ければ受けない）。置けるのはワークルームに入った AI だけ（参加していなければ not-joined）
+// エンドポイント(MCP)も、同じアセットの置き場に、合言葉で置ける（合言葉が無ければ受けない）。置けるのはワークルームに入った AI だけ（参加していなければ not-joined）
 func TestAIImportsAnAsset(t *testing.T) {
 	t.Parallel()
 	s, _ := joinWorld(t, joinStore(t))

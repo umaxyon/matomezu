@@ -134,7 +134,7 @@ func (h *Hub) shortMarkedHeld(s string) string {
 	return h.idHeadsHeld().short(s)
 }
 
-// fullMarked は、文 s の印を外し、印で囲んだ id を完全な id のまま残した文（AI の口で縮めない所・ほかのホストへ渡す所）
+// fullMarked は、文 s の印を外し、印で囲んだ id を完全な id のまま残した文（エンドポイント(MCP)で縮めない所・ほかのホストへ渡す所）
 func fullMarked(s string) string {
 	if !strings.Contains(s, idMarkOpen) {
 		return s
@@ -365,9 +365,9 @@ func (h *Hub) knownList(hits []idKnown) string {
 	return strings.Join(list, ", ")
 }
 
-// shortenedPatterns は、AI の口（/api/ai/ の口）の全部と、答えの id を先頭 8 文字に縮めるか（縮めるのは MCP 公開ツールが AI に渡す答え）。
+// shortenedPatterns は、エンドポイント(MCP)（/api/ai/ の口）の全部と、答えの id を先頭 8 文字に縮めるか（縮めるのは MCP 公開ツールが AI に渡す答え）。
 // 参加（参加の id を MCP が覚えて送り返す）・起こす知らせ（watch）・フックの口・AI の応えを待つ物の一覧（CLI も読む）・画像・機能台帳は縮めない。
-// AI の口を足したら、ここに縮めるかを書く（無ければテストが落ちる）
+// エンドポイント(MCP)を足したら、ここに縮めるかを書く（無ければテストが落ちる）
 var shortenedPatterns = map[string]bool{
 	"GET /api/ai/view":                        true,
 	"GET /api/ai/books":                       true,
@@ -417,14 +417,14 @@ var shortenedPatterns = map[string]bool{
 	"GET /api/ai/workrooms":                   true,
 }
 
-// streamedPatterns は、答えをためずに流す AI の口（起こす知らせはキューに入れるときに縮める・画像は文でない）。ほかの口の答えは shortWriter が通す
+// streamedPatterns は、答えをためずに流すエンドポイント(MCP)（起こす知らせはキューに入れるときに縮める・画像は文でない）。ほかの口の答えは shortWriter が通す
 var streamedPatterns = map[string]bool{
 	"GET /" + aiwire.WatchPath:         true,
 	"GET /api/ai/pages/{page}/image":   true,
 	"GET /api/ai/assets/{asset}/image": true,
 }
 
-// shortWriter は、AI の口の答えをためておき、書き終えたら、文に埋めた印の id を AI に見せる形にし（shortMarked）、
+// shortWriter は、エンドポイント(MCP)の答えをためておき、書き終えたら、文に埋めた印の id を AI に見せる形にし（shortMarked）、
 // values のときは JSON の文字の値とキーで丸ごと知っている id の物も、先頭 8 文字がほかと重ならなければ先頭 8 文字に縮めて書く ResponseWriter
 type shortWriter struct {
 	http.ResponseWriter

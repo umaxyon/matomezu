@@ -100,7 +100,7 @@ export function startRelay({ port, store, keepBody = true, upstream = {} }: Rela
       const key = `${route.client}:${sessionId || route.session}:${thread}:${stream}`
       const diverge = client.divergeAt(lastPrefix.get(key), prefix)
       lastPrefix.set(key, prefix)
-      // 道具の結果の id は AI ごとに付くので、AI で分けて覚える
+      // ツールの結果の id は AI ごとに付くので、AI で分けて覚える
       const newResults = results.filter(r => !seen.has(`${route.client}:${r.id}`))
       for (const r of newResults) seen.add(`${route.client}:${r.id}`)
       const parts = client.split(body)

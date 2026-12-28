@@ -82,7 +82,7 @@ async function redeemBrowserCode(code: string, net: Net = browserNet): Promise<b
   return OkSchema.parse(await res.json()).ok
 }
 
-// アーカイブの頼みの返事 res の答え（進み具合は watch に知らせる）。途中で切れたら code を投げる
+// アーカイブのHTTP レスポンス res から読む結果（進み具合は watch に知らせる）。途中で切れたら code を投げる
 const answerOf = async (res: Response, watch: ArchiveWatch | undefined, code: "E446" | "E447") =>
   (await readArchiveAnswer(res, watch?.told).catch(() => null)) ?? fail(code, { status: "no answer" })
 

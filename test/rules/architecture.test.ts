@@ -602,7 +602,7 @@ test("Go の internal のパッケージは、決めたパッケージだけを�
   expect(bad).toEqual([])
 })
 
-// MCP とホストの AI の口のヘッダの名前は aiwire にだけ書く（テストのファイルは、送る・返る値として直に書いてよい）
+// MCP とホストのエンドポイント(MCP)のヘッダの名前は aiwire にだけ書く（テストのファイルは、送る・返る値として直に書いてよい）
 test("Go のヘッダの名前（X-Matomezu-）の文字は、aiwire の外に書かない", () => {
   const bad = [...filesEnding(join(ROOT, "internal"), ".go"), ...filesEnding(join(ROOT, "cmd"), ".go")]
     .filter(f => !f.endsWith("_test.go") && !relative(ROOT, f).startsWith("internal/aiwire/"))

@@ -36,7 +36,7 @@ func joinedIn(t *testing.T, srv, link, host, session, room string) string {
 	return joined.Participant
 }
 
-// sendMessage は、参加の id from の AI として AI 間メッセージを送り、返事と、返事に添った知らせを返す
+// sendMessage は、参加の id from の AI として AI 間メッセージを送り、呼び出しの結果と、それに添った知らせを返す
 func sendMessage(t *testing.T, srv, from, to, text string) (MessageSent, string) {
 	t.Helper()
 	body, _ := json.Marshal(map[string]string{"to": to, "text": text})
@@ -49,7 +49,7 @@ func sendMessage(t *testing.T, srv, from, to, text string) (MessageSent, string)
 	return sent, notice
 }
 
-// noticeOf は、参加の id id の AI が matomezu を呼んだときの返事に添う知らせ
+// noticeOf は、参加の id id の AI が matomezu の呼び出しの結果に添う知らせ
 func noticeOf(t *testing.T, srv, id string) string {
 	t.Helper()
 	_, header := call(t, "GET", srv+"/api/ai/settings", "", map[string]string{aiwire.ParticipantHeader: id})
@@ -134,7 +134,7 @@ func TestWakeQueueKeepsTheNewest(t *testing.T) {
 	}
 }
 
-// 通り道で受け取る前に matomezu を呼んだら、その返事に添って届き、通り道には二度流れない
+// 通り道で受け取る前に matomezu を呼んだら、その呼び出しの結果に添って届き、通り道には二度流れない
 func TestMessageComesWithTheNextCall(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -219,7 +219,7 @@ func TestAcceptedWakeIsDroppedOnceWelcomed(t *testing.T) {
 	}
 }
 
-// 受け取る側が名乗った 1 行の上限で分け、1 回の知らせに入りきらない本文は「届いた」だけを流して、本文は次の呼び出しの返事で渡す
+// 受け取る側が名乗った 1 行の上限で分け、1 回の知らせに入りきらない本文は「届いた」だけを流して、本文は次の呼び出しの結果で渡す
 func TestLongMessageFollowsTheLineLimits(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -251,7 +251,7 @@ func TestLongMessageFollowsTheLineLimits(t *testing.T) {
 	}
 }
 
-// 通り道に貸した知らせは、結果が返るまで、ほかの通り道にも呼び出しの返事にも渡らない。同じ参加者の知らせは一度に 1 つだけ貸す
+// 通り道に貸した知らせは、結果が返るまで、ほかの通り道にも呼び出しの結果にも渡らない。同じ参加者の知らせは一度に 1 つだけ貸す
 func TestLentWakeWaitsForItsResult(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -311,7 +311,7 @@ func TestAheadLineTakesTheNextBeforeTheResult(t *testing.T) {
 	next(later, "")
 }
 
-// 会話が動くまで渡せない（held）と答えた知らせは、後ろの物と一緒に待つ。同じ通り道の failed で流し直しに戻り、通り道が切れたらすぐ流せる。待つ間も呼び出しの返事では順に渡り、
+// 会話が動くまで渡せない（held）と答えた知らせは、後ろの物と一緒に待つ。同じ通り道の failed で流し直しに戻り、通り道が切れたらすぐ流せる。待つ間も呼び出しの結果では順に渡り、
 // 上限で捨てたら送り手に知らせる
 func TestHeldWakeWaitsUntilTheConversationMoves(t *testing.T) {
 	t.Parallel()
@@ -398,7 +398,7 @@ func TestTheResultSettlesTheRestWithoutTheHead(t *testing.T) {
 	}
 }
 
-// absent（その AI のプログラムに会話が無い）なら、通り道には二度と流さず、呼び出しの返事で渡す。failed なら間を置いて流し直す
+// absent（その AI のプログラムに会話が無い）なら、通り道には二度と流さず、呼び出しの結果で渡す。failed なら間を置いて流し直す
 func TestAbsentGoesByCallAndFailedRetries(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -634,7 +634,7 @@ func TestUserPayload(t *testing.T) {
 }
 
 // 同じアクションバルクから同じ参加者へ出た知らせ（作業が替わった常駐メッセージと notify の AI 間メッセージ）は、改行を受ける通り道には送った順の 1 回の知らせで渡り、
-// 行ごとの送り手の頭は保つ。1 回の知らせに入りきらなければ分ける。会話が無いと返れば、一緒に貸した全部を呼び出しの返事で渡す
+// 行ごとの送り手の頭は保つ。1 回の知らせに入りきらなければ分ける。会話が無いと返れば、一緒に貸した全部を呼び出しの結果で渡す
 func TestOneBulkWakesOnce(t *testing.T) {
 	t.Parallel()
 	bulk := func(t *testing.T) (*Hub, string) {
