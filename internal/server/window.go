@@ -76,7 +76,7 @@ func (h *Hub) join(owner string, pane bool) *client {
 		h.heldLog("a window is open; checking the paired hosts again, so that they send what this host refused")
 	}
 	h.hello(c.conn, CookieRoleUser)
-	// あるときだけ送る（窓は hello を受けたら持っている承認待ちを空にするので、常駐を起動し直したあとも前の承認待ちは残らない。host-client/server.ts）
+	// あるときだけ送る（窓は hello を受けたら持っている承認待ちを空にするので、常駐を起動し直したあとも前の承認待ちは残らない。host-client/host-state.ts）
 	if len(h.pending) > 0 {
 		h.send(c.conn, "pending-messages", h.pendingListHeld())
 	}

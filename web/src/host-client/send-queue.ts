@@ -39,6 +39,8 @@ export interface SendQueueDeps {
   formStale: () => boolean // データの形が違う常駐につながったか（読み込み直すまで、AI 編集チケットを変える知らせを送らない）
 }
 
+export type SendQueue = ReturnType<typeof createSendQueue>
+
 export function createSendQueue(deps: SendQueueDeps) {
   const { net, client, online, onlineWithin, link, instance, show, visitor, formStale } = deps
   let pending: Pending[] = []
