@@ -32,9 +32,9 @@ func TestReadContextUse(t *testing.T) {
 		"after a tool":             {append(tool, bare("hook_execution")), signals, aiwire.ContextUse{Used: 16040, AIScale: 256000}},
 		"at the end of a turn":     {append(tool, update("agent_message_chunk", 17185), bare("turn_completed")), signals, aiwire.ContextUse{Used: 17185, AIScale: 256000}},
 		"in the next turn":         {append(first, bare("turn_completed"), update("agent_message_chunk", 21061)), signals, aiwire.ContextUse{Used: 21061, AIScale: 256000}},
-		"only the first estimate":  {append(first, update("agent_message_chunk", 1990)), signals, agenthook.NoContextUse},
-		"just compacted":           {append(tool, bare("compaction_checkpoint"), bare("auto_compact_completed")), signals, agenthook.NoContextUse},
-		"estimate after compacted": {append(tool, bare("auto_compact_completed"), update("agent_thought_chunk", 2000)), signals, agenthook.NoContextUse},
+		"only the first estimate":  {append(first, update("agent_message_chunk", 1990)), signals, aiwire.ContextUse{}},
+		"just compacted":           {append(tool, bare("compaction_checkpoint"), bare("auto_compact_completed")), signals, aiwire.ContextUse{}},
+		"estimate after compacted": {append(tool, bare("auto_compact_completed"), update("agent_thought_chunk", 2000)), signals, aiwire.ContextUse{}},
 		"tool after compacted":     {append(tool, bare("auto_compact_completed"), update("tool_call", 14000)), signals, aiwire.ContextUse{Used: 14000, AIScale: 256000}},
 		"no limit yet":             {tool, "", agenthook.WithScale(16040, 0)},
 		"broken signals":           {tool, "{", agenthook.WithScale(16040, 0)},
@@ -57,7 +57,7 @@ func TestReadContextUse(t *testing.T) {
 				t.Errorf("got %+v, want %+v", got, c.want)
 			}
 			for _, session := range []string{"", "S*", "none", "../S1"} {
-				if got := ReadContextUse(home, session); got != agenthook.NoContextUse {
+				if got := ReadContextUse(home, session); got != (aiwire.ContextUse{}) {
 					t.Errorf("%q: got %+v", session, got)
 				}
 			}

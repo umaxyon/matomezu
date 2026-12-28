@@ -60,12 +60,13 @@ func TestClaudeModelNow(t *testing.T) {
 		hook := agenthook.ReadInput(strings.NewReader(c.in))
 		hook.Effort = &hook.EffortSetting.Level
 		got := ""
-		claudeModelNow(hook, func(b []byte) ([]byte, error) {
+		api := func(b []byte) ([]byte, error) {
 			var body struct{ Model, Effort string }
 			err := json.Unmarshal(b, &body)
 			got = body.Model + " " + body.Effort
 			return []byte("{}"), err
-		})
+		}
+		claudeHooks{Ports: agenthook.Ports{API: func(string) agenthook.API { return api }}}.modelNow(hook)
 		if got != c.want {
 			t.Errorf("%s: sent %q, want %q", c.in, got, c.want)
 		}

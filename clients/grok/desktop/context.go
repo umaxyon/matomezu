@@ -39,19 +39,19 @@ const (
 	fieldMaxTokens    = 2 // その中の、上限
 )
 
-// ReadContextUse は、利用者のホームのフォルダ home の下の、会話 session の記録から、今のコンテキストの量と上限を読む（読めなければ NoContextUse）。
+// ReadContextUse は、利用者のホームのフォルダ home の下の、会話 session の記録から、今のコンテキストの量と上限を読む（読めなければゼロ値）。
 // 読むだけで開き、アプリの書き込みを止めない。最新の値はまだ WAL にだけあることが多いので、WAL も読む開き方にする
 func ReadContextUse(home, session string) aiwire.ContextUse {
 	if home == "" || session == "" || strings.ContainsAny(session, `/\:`) || strings.Trim(session, ".") == "" {
-		return agenthook.NoContextUse
+		return aiwire.ContextUse{}
 	}
 	path := filepath.Join(appDir(home), "sessions", session, "session.sqlite")
 	if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
-		return agenthook.NoContextUse
+		return aiwire.ContextUse{}
 	}
 	root, ok := readRoot(path)
 	if !ok {
-		return agenthook.NoContextUse
+		return aiwire.ContextUse{}
 	}
 	return agenthook.WithScale(tokenDetails(root))
 }

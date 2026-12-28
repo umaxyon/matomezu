@@ -27,15 +27,15 @@ func Home() string {
 	return filepath.Join(home, ".grok")
 }
 
-// ReadContextUse は、Grok のフォルダ home の下の、会話 session の記録から、今のコンテキストの量と上限を読む（読めなければ NoContextUse）。
+// ReadContextUse は、Grok のフォルダ home の下の、会話 session の記録から、今のコンテキストの量と上限を読む（読めなければゼロ値）。
 // 量は updates.jsonl から読む。signals.json にも量（contextTokensUsed）はあるが、ターンの終わりにだけ書かれ、会話のコンパクトのあとも古いまま残る
 func ReadContextUse(home, session string) aiwire.ContextUse {
 	if home == "" || session == "" || strings.ContainsAny(session, `/\*?[`) || strings.Contains(session, "..") {
-		return agenthook.NoContextUse
+		return aiwire.ContextUse{}
 	}
 	updates, _ := filepath.Glob(filepath.Join(home, "sessions", "*", session, "updates.jsonl"))
 	if len(updates) != 1 {
-		return agenthook.NoContextUse
+		return aiwire.ContextUse{}
 	}
 	return agenthook.WithScale(usedTokens(updates[0]), contextWindow(filepath.Join(filepath.Dir(updates[0]), "signals.json")))
 }

@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/umaxyon/matomezu/clients/agenthook"
-	"github.com/umaxyon/matomezu/clients/agentio"
 	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
 	grokdesktop "github.com/umaxyon/matomezu/clients/grok/desktop"
 	grokprogram "github.com/umaxyon/matomezu/clients/grok/program"
@@ -40,7 +39,7 @@ type claudeReloadDueCmd struct {
 // Run は、ターンの終わりに、セッションの会話が読み込んだプラグインを今読み直すかを常駐に訊き、読み直すなら reload を 1 行出す（ほか・常駐が立っていなければ何も出さない）
 func (c claudeReloadDueCmd) Run() error {
 	claudeDev()
-	agenthook.ReloadDue(os.Stdout, c.Session, runningAPI(aiwire.ReloadDuePath))
+	serverPorts().ReloadDue(os.Stdout, c.Session)
 	return nil
 }
 
@@ -53,7 +52,7 @@ type claudeRefreshDueCmd struct {
 // Run は、ターンの終わりに、セッションの AI が受けたリフレッシュリクエストを常駐に訊き、あれば 1 行出す（agenthook.WriteRefreshDue。無い・常駐が立っていなければ何も出さない）
 func (c claudeRefreshDueCmd) Run() error {
 	claudeDev()
-	agenthook.WriteRefreshDue(os.Stdout, agenthook.RefreshDue(c.Session, runningAPI(aiwire.RefreshDuePath)), c.JSON)
+	agenthook.WriteRefreshDue(os.Stdout, serverPorts().RefreshDue(c.Session), c.JSON)
 	return nil
 }
 
@@ -184,10 +183,12 @@ func (h claudeHooks) stop(out io.Writer, hook agenthook.Input) {
 	h.pane(hook)
 	h.WorkTitle(hook)
 	hook.Effort = &hook.EffortSetting.Level
-	claudeModelNow(hook, h.API(aiwire.ModelPath))
+	h.modelNow(hook)
 	hook.LastTools = claudeprogram.LastTools(hook.TranscriptPath)
-	agenthook.SendContextUse(hook, claudeContextUse, h.Git, h.API(aiwire.ContextUsePath))
-	agenthook.BlockForHandoff(out, hook, h.API(aiwire.HandoffDuePath), agentio.KeepTurnGoing)
+	h.SendContextUse(hook, claudeContextUse)
+	if text := h.HandoffDue(hook); text != "" {
+		agenthook.KeepTurnGoing(out, text)
+	}
 }
 
 type claudeContextUseCmd struct{}
@@ -205,8 +206,8 @@ func (h claudeHooks) contextUse(out io.Writer, hook agenthook.Input) {
 	if hook.HookEventName == claudeprogram.InterruptName {
 		h.pane(hook)
 	}
-	claudeModelNow(hook, h.API(aiwire.ModelPath))
-	agenthook.SendContextUse(hook, claudeContextUse, h.Git, h.API(aiwire.ContextUsePath))
+	h.modelNow(hook)
+	h.SendContextUse(hook, claudeContextUse)
 	if hook.HookEventName == claudeprogram.PermissionRequestName {
 		// 待つ間も端末で答えられるので、長く待ってよい（端末で答えたら、常駐が待ちを終える）
 		if call, ok := claudeprogram.PermissionCall(hook.ToolName, hook.ToolInput); ok {
@@ -220,27 +221,23 @@ func (h claudeHooks) contextUse(out io.Writer, hook agenthook.Input) {
 // claudePermissionWait は、許可を求めたフックが、利用者が画面で答えるのを待つ上限（clients/claude-code/hooks/hooks.json の PermissionRequest の timeout より短く）
 const claudePermissionWait = 12*time.Hour - time.Minute
 
-// claudeModelNow は、ツールを使い終えた・ターンが終わったフックの入力にある今のモデルを、effort と一緒に知らせる。
+// modelNow は、ツールを使い終えた・ターンが終わったフックの入力にある今のモデルを、effort と一緒に知らせる。
 // SessionStart の入力のモデルは、会話のクリアのあとなどに無い（Claude Code 2.1.355 で確かめた）ので、そのままだと前のモデルか、参加を頼んだ AI が名乗ったモデルが残る。
 // サブエージェントの中のフックは、親の会話のモデルではないので知らせない
-func claudeModelNow(hook agenthook.Input, api agenthook.API) {
+func (h claudeHooks) modelNow(hook agenthook.Input) {
 	if hook.AgentID != "" || (hook.HookEventName != "PostToolUse" && hook.HookEventName != "Stop") {
 		return
 	}
-	agenthook.SendModel(hook, api)
+	h.SendModel(hook)
 }
 
 // claudeContextUse は、Claude Code の会話の記録と設定から、今のコンテキストの量と上限を読む（設定を重ねるプロジェクトは ProjectDirEnv、無ければフックの cwd）
-func claudeContextUse(hook agenthook.Input) (aiwire.ContextUse, bool) {
+func claudeContextUse(hook agenthook.Input) aiwire.ContextUse {
 	project := os.Getenv(claudeprogram.ProjectDirEnv)
 	if project == "" {
 		project = hook.Cwd
 	}
-	u := claudeprogram.ReadContextUse(hook.TranscriptPath, project, claudeprogram.ConfigDir(), os.Getenv)
-	if u == agenthook.NoContextUse {
-		return aiwire.ContextUse{}, false
-	}
-	return u, true
+	return claudeprogram.ReadContextUse(hook.TranscriptPath, project, claudeprogram.ConfigDir(), os.Getenv)
 }
 
 type claudePromptCmd struct {
@@ -264,14 +261,14 @@ func (c claudePromptCmd) Run(call partCall) error {
 
 // talk は、ターンの始まりのフック（refresh はプラグインができるリフレッシュリクエストのやり方、update は会話が読み込んだプラグインが古い事、mismatch は、部品がこの matomezu より新しい事。新しくなければ nil）
 func (h claudeHooks) talk(out io.Writer, hook agenthook.Input, refresh []string, update agenthook.UpdateReport, mismatch *aiwire.PartMismatch) {
-	h.Prompt(out, hook, agenthook.PromptClient{
-		Mismatch:  mismatch,
-		Titled:    claudeprogram.HookSetsTitle,
-		Woken:     claudeprogram.Woken,
-		Thread:    claudeprogram.ChatThread,
-		Refresh:   refresh,
-		Update:    update,
-		JoinedMax: claudeprogram.JoinedMax,
+	hook.Woken = hook.Woken || claudeprogram.Woken(hook.Prompt)
+	h.Prompt(out, hook, agenthook.Talk{
+		PartMismatch: mismatch,
+		Titled:       claudeprogram.HookSetsTitle,
+		Thread:       claudeprogram.ChatThread,
+		RefreshModes: refresh,
+		Update:       update,
+		JoinedMax:    claudeprogram.JoinedMax,
 	})
 }
 
@@ -304,7 +301,7 @@ func (c claudePromptCmd) update() agenthook.UpdateReport {
 
 type claudeModelCmd struct{}
 
-// Run は、セッションのモデルとコンテキストの量を知らせる。会話のコンパクトのあとの始まりなら、参加を伝える文を会話に渡し直す（agenthook.AnswerCompacted）
+// Run は、セッションのモデルとコンテキストの量を知らせる。会話のコンパクトのあとの始まりなら、参加を伝える文を会話に渡し直す（AnswerCompacted）
 func (claudeModelCmd) Run() error {
 	claudeDev()
 	liveClaudeHooks().model(os.Stdout, stdinHook())
@@ -313,9 +310,9 @@ func (claudeModelCmd) Run() error {
 
 func (h claudeHooks) model(out io.Writer, hook agenthook.Input) {
 	hook.Host = h.Host()
-	agenthook.SendModel(hook, h.API(aiwire.ModelPath))
-	agenthook.SendContextUse(hook, claudeContextUse, h.Git, h.API(aiwire.ContextUsePath))
-	agenthook.AnswerCompacted(out, hook, claudeprogram.JoinedMax, h.API(aiwire.CompactedPath))
+	h.SendModel(hook)
+	h.SendContextUse(hook, claudeContextUse)
+	h.AnswerCompacted(out, hook, claudeprogram.JoinedMax)
 }
 
 type claudePermissionCmd struct{}
@@ -341,7 +338,7 @@ func (h claudeHooks) edit(out io.Writer, hook agenthook.Input) {
 			paths = append(paths, p)
 		}
 	}
-	if notice := agenthook.WorktreeEditNotice(hook, paths, h.Git, h.API(aiwire.WorktreeEditPath)); notice != "" {
+	if notice := h.WorktreeEditNotice(hook, paths); notice != "" {
 		_, _ = out.Write(agenthook.ContextOutput("PreToolUse", notice))
 	}
 }

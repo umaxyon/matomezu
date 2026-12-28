@@ -11,23 +11,24 @@ import (
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
-// WorktreeEditNotice は、フック hook が編集した（する）ファイル paths（絶対か、hook.Cwd からの相対）の worktree ごとに常駐 api へ知らせ、
+// WorktreeEditNotice は、フック hook が編集した（する）ファイル paths（絶対か、hook.Cwd からの相対）の worktree ごとに常駐へ知らせ、
 // AI に渡す文を答える（無ければ空）。常駐が立っていない・セッション id が無い・git が読めないなら何もしない
-func WorktreeEditNotice(hook Input, paths []string, git GitPorts, api API) string {
+func (p Ports) WorktreeEditNotice(hook Input, paths []string) string {
+	api := p.API(aiwire.WorktreeEditPath)
 	if api == nil || hook.SessionID == "" {
 		return ""
 	}
 	seen := map[string]bool{}
 	var notice string
-	at, atOK := git.Worktree(hook.Cwd)
-	for _, p := range paths {
-		if !filepath.IsAbs(p) {
+	at, atOK := p.Git.Worktree(hook.Cwd)
+	for _, path := range paths {
+		if !filepath.IsAbs(path) {
 			if hook.Cwd == "" {
 				continue
 			}
-			p = filepath.Join(hook.Cwd, p)
+			path = filepath.Join(hook.Cwd, path)
 		}
-		edit, ok := git.Worktree(existingDir(filepath.Dir(p)))
+		edit, ok := p.Git.Worktree(existingDir(filepath.Dir(path)))
 		if !ok || seen[edit.Local] {
 			continue
 		}
@@ -67,10 +68,4 @@ func existingDir(dir string) string {
 		}
 		dir = up
 	}
-}
-
-// ContextOutput は、フックのイベント event の答えで、AI に文 text を渡す JSON（Claude Code と Codex の hookSpecificOutput.additionalContext）
-func ContextOutput(event, text string) []byte {
-	b, _ := json.Marshal(map[string]any{"hookSpecificOutput": map[string]string{"hookEventName": event, "additionalContext": text}})
-	return b
 }

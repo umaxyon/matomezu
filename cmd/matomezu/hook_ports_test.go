@@ -46,10 +46,10 @@ func (s *hookSteps) ports(replies map[string]string) agenthook.Ports {
 		Permission: func() agenthook.PermissionWaiter {
 			return func(_ context.Context, body []byte) ([]byte, error) { return answer("permission", body) }
 		},
-		Git:    liveGit(),
-		Notes:  func(string) string { s.add("notes"); return "a note waits" },
-		Rename: func(_, name string) { s.add("rename " + name) },
-		Host:   func() string { return "42" },
+		Git:             liveGit(),
+		Annotations:     func(string) string { s.add("notes"); return "a note waits" },
+		RenameWorkspace: func(_, name string) { s.add("rename " + name) },
+		Host:            func() string { return "42" },
 	}
 }
 
@@ -72,16 +72,17 @@ func fakeClaudeHooks(t *testing.T, replies map[string]string) (claudeHooks, *hoo
 func fakeCodexHooks(t *testing.T, replies map[string]string) (codexHooks, *hookSteps) {
 	t.Setenv("CODEX_HOME", t.TempDir())
 	s := &hookSteps{}
+	ports := s.ports(replies)
+	ports.RenameSession = func(_, title string) { s.add("title " + title) }
 	return codexHooks{
-		Ports:         s.ports(replies),
-		renameSession: func(_, title string) { s.add("title " + title) },
+		Ports: ports,
 		run: agenthook.RunPorts{
-			Notify:    func(event, _, _ string) { s.add("run " + event) },
-			Away:      func() bool { return true },
-			Pending:   func() bool { return false },
-			Refresh:   func() []string { return []string{aiwire.RefreshClear, aiwire.RefreshCompact} },
-			ClearThen: func(_, text string) { s.add("clear then " + text) },
-			Compact:   func(string) { s.add("compact") },
+			Notify:       func(event, _, _ string) { s.add("run " + event) },
+			Away:         func() bool { return true },
+			Pending:      func() bool { return false },
+			RefreshModes: func() []string { return []string{aiwire.RefreshClear, aiwire.RefreshCompact} },
+			ClearThen:    func(_, text string) { s.add("clear then " + text) },
+			Compact:      func(string) { s.add("compact") },
 		},
 	}, s
 }
@@ -151,7 +152,7 @@ func TestCodexStop(t *testing.T) {
 			h, s := fakeCodexHooks(t, map[string]string{"work-title": `{"workTitle":"T","sessionTitle":"C"}`, "handoff-due": c.handoff, "refresh-due": c.refresh})
 			h.run.Pending = func() bool { return c.pending }
 			if c.noWay {
-				h.run.Refresh = func() []string { return nil }
+				h.run.RefreshModes = func() []string { return nil }
 			}
 			var out bytes.Buffer
 			h.stop(&out, aHook(c.in))
@@ -215,6 +216,17 @@ func TestCodexTalk(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "a note waits") {
 		t.Errorf("answer: %q", out.String())
+	}
+}
+
+// Claude Code のターンの始まりは、裏の知らせで始まったかを、フックの入力から見分けて伝える
+func TestClaudeTalkTellsWhetherTheTurnWasWoken(t *testing.T) {
+	for prompt, want := range map[string]bool{"<task-notification>\n<summary>Monitor event: \"matomezu\"</summary>\n</task-notification>": true, "hi": false} {
+		h, s := fakeClaudeHooks(t, nil)
+		h.talk(io.Discard, agenthook.Input{SessionID: "S", Prompt: prompt}, nil, agenthook.UpdateReport{}, nil)
+		if got := s.bodies["talked"]["woken"]; got != want {
+			t.Errorf("%q: woken = %v", prompt, got)
+		}
 	}
 }
 
@@ -302,14 +314,14 @@ func TestHooksWithoutServer(t *testing.T) {
 	claude.Ports = down
 	codex, _ := fakeCodexHooks(t, nil)
 	codex.Ports = down
-	opencode := opencodeHooks{api: down.API, notes: down.Notes}
+	opencode := opencodeHooks{Ports: down}
 	talk := aHook(`{"session_id":"S","hook_event_name":"UserPromptSubmit","prompt":"hi"}`)
 	stop := aHook(codexStop)
 	ask := aHook(`{"session_id":"S","hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"ls"}}`)
 	for name, run := range map[string]func(out io.Writer){
 		"claude":   func(out io.Writer) { claude.talk(out, talk, nil, agenthook.UpdateReport{}, nil) },
 		"codex":    func(out io.Writer) { codex.talk(out, talk, nil) },
-		"opencode": func(out io.Writer) { opencode.talk(out, talk) },
+		"opencode": func(out io.Writer) { opencode.talk(out, talk, agenthook.Talk{}) },
 	} {
 		var out bytes.Buffer
 		if run(&out); !strings.Contains(out.String(), "a note waits") {
@@ -331,7 +343,8 @@ func TestHooksWithoutServer(t *testing.T) {
 // fakeOpencodeHooks は、作り物の常駐を使う口（順は s に）
 func fakeOpencodeHooks(s *hookSteps, replies map[string]string) opencodeHooks {
 	p := s.ports(replies)
-	return opencodeHooks{api: p.API, git: p.Git, notes: p.Notes}
+	p.RenameWorkspace = nil
+	return opencodeHooks{Ports: p}
 }
 
 // OpenCode のターンの始まりは、プラグインが渡した事を添え、プロセス id を添えない
@@ -339,14 +352,14 @@ func TestOpencodeTalk(t *testing.T) {
 	s := &hookSteps{}
 	var out bytes.Buffer
 	c := opencodePromptCmd{Woken: true, Replaces: "OLD", Joined: joinedSplit, WatchFailed: "why"}
-	hook := c.told(aHook(`{"session_id":"S","prompt":"hi"}`))
-	fakeOpencodeHooks(s, nil).talk(&out, hook)
+	hook, told := c.told(aHook(`{"session_id":"S","prompt":"hi"}`), nil)
+	fakeOpencodeHooks(s, nil).talk(&out, hook, told)
 	s.check(t, "notes", "talked")
 	if b := s.bodies["talked"]; b["host"] != "" || b["woken"] != true || b["replaces"] != "OLD" {
 		t.Errorf("talked: %v", b)
 	}
-	if !hook.JoinedApart || !strings.Contains(hook.WakesStopped, "why") {
-		t.Errorf("told: %v %q", hook.JoinedApart, hook.WakesStopped)
+	if !told.JoinedApart || !strings.Contains(told.WakesStopped, "why") {
+		t.Errorf("told: %v %q", told.JoinedApart, told.WakesStopped)
 	}
 	if !strings.Contains(out.String(), "a note waits") {
 		t.Errorf("answer: %q", out.String())

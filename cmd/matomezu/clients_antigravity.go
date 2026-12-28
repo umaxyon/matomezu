@@ -3,7 +3,6 @@ package main
 // Antigravity のコマンド（matomezu antigravity ...）。AI を問わない部分は clients.go
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -390,8 +389,8 @@ func (h agyHooks) prompt(in agyprogram.Input, part *aiwire.PartMismatch) []byte 
 	}
 	extra := held
 	if stepIdx, ok := agyprogram.NewCheckpoint(in.ArtifactDirectoryPath, in.TranscriptPath); ok {
-		if api := h.API(aiwire.CompactedPath); api != nil {
-			if note := agenthook.Compacted(hook.SessionID, 0, api); note != "" {
+		if note, running := h.TellCompacted(hook.SessionID, 0); running {
+			if note != "" {
 				extra = strings.TrimSpace(note + "\n" + extra)
 			}
 			agyprogram.RememberCheckpoint(in.ArtifactDirectoryPath, stepIdx)
@@ -400,21 +399,14 @@ func (h agyHooks) prompt(in agyprogram.Input, part *aiwire.PartMismatch) []byte 
 	if !in.TurnStart() {
 		return agyprogram.Inject(extra)
 	}
-	hook.Rename = h.Rename
-	hook.PartMismatch = part
-	hook.RefreshModes = h.run.Refresh()
+	modes := h.run.RefreshModes()
 	if h.permNotice != nil {
 		if note := h.permNotice(); note != "" {
 			extra = strings.TrimSpace(extra + "\n" + note)
 		}
 	}
-	var out bytes.Buffer
-	agenthook.Talked(&out, hook, h.Notes(hook.SessionID), agenthook.FormatSplit, h.API(aiwire.TalkedPath))
-	var split agenthook.TalkedSplit
-	if json.Unmarshal(out.Bytes(), &split) != nil {
-		return agyprogram.Inject(extra)
-	}
-	return agyprogram.Inject(strings.TrimSpace(split.ForAI + "\n" + extra))
+	said := h.Talked(hook, h.Annotations(hook.SessionID), agenthook.Talk{RefreshModes: modes, PartMismatch: part})
+	return agyprogram.Inject(strings.TrimSpace(said.ForAI + "\n" + extra))
 }
 
 // model は、会話の始まりのフック: 会話のモデルとコンテキストの量を知らせる（サブエージェントの会話のモデルは知らせない）
@@ -424,29 +416,29 @@ func (h agyHooks) model(in agyprogram.Input) []byte {
 	}
 	hook := h.input(in)
 	h.sendModel(hook, in)
-	agenthook.SendContextUse(hook, agyContextUse, h.Git, h.API(aiwire.ContextUsePath))
+	h.SendContextUse(hook, agyContextUse)
 	return agyprogram.Empty
 }
 
 // sendModel は、会話のモデルと effort を常駐に知らせ、知らせたモデルを会話の成果物のフォルダに書き留める（常駐が立っていなければ書き留めない。立ったあとの呼び出しで知らせる）
 func (h agyHooks) sendModel(hook agenthook.Input, in agyprogram.Input) {
-	api := h.API(aiwire.ModelPath)
-	if api == nil || hook.SessionID == "" || in.ModelName == "" {
+	if in.ModelName == "" {
 		return
 	}
 	model, effort := agyprogram.SplitModel(in.ModelName)
 	hook.Model, hook.Effort = model, &effort
-	agenthook.SendModel(hook, api)
-	agyprogram.RememberModel(in.ArtifactDirectoryPath, in.ModelName)
+	if h.SendModel(hook) {
+		agyprogram.RememberModel(in.ArtifactDirectoryPath, in.ModelName)
+	}
 }
 
 // contextUse は、ツールを使い終えたフック: ツールを使い終えた事を知らせる。ファイルを編集したツールなら、編集先の worktree を知らせ、
 // 常駐が答えた文を次のモデルの呼び出しで会話に足すよう書き留める（PostToolUse の答えは会話に文を足せない）
 func (h agyHooks) contextUse(in agyprogram.Input) []byte {
 	hook := h.input(in)
-	agenthook.SendContextUse(hook, agyContextUse, h.Git, h.API(aiwire.ContextUsePath))
+	h.SendContextUse(hook, agyContextUse)
 	if paths := agyprogram.EditPaths(in.ToolCall.Name, in.ToolCall.Args); len(paths) > 0 {
-		agyprogram.HoldWorktreeNotice(in.ArtifactDirectoryPath, agenthook.WorktreeEditNotice(hook, paths, h.Git, h.API(aiwire.WorktreeEditPath)))
+		agyprogram.HoldWorktreeNotice(in.ArtifactDirectoryPath, h.WorktreeEditNotice(hook, paths))
 	}
 	return agyprogram.Empty
 }
@@ -458,50 +450,40 @@ func (h agyHooks) stop(in agyprogram.Input) []byte {
 	hook := h.input(in)
 	if !in.Subagent() && agyprogram.CompactedTurnEnd(in) {
 		if _, ok := agyprogram.NewCheckpoint(in.ArtifactDirectoryPath, in.TranscriptPath); ok {
-			agenthook.SendContextUse(hook, agyContextUse, h.Git, h.API(aiwire.ContextUsePath))
-			agenthook.Compacted(hook.SessionID, 0, h.API(aiwire.CompactedPath))
+			h.SendContextUse(hook, agyContextUse)
+			h.Compacted(hook.SessionID, 0)
 			h.run.Notify(agyprogram.RunEventCompacted, hook.SessionID, "")
 			return agyprogram.Empty
 		}
 	}
 	if !in.Subagent() {
-		hook.Rename = h.Rename
-		agenthook.WorkTitle(hook, h.API(aiwire.WorkTitlePath))
+		h.WorkTitle(hook)
 	}
-	agenthook.SendContextUse(hook, agyContextUse, h.Git, h.API(aiwire.ContextUsePath))
+	h.SendContextUse(hook, agyContextUse)
 	keepable := !in.Subagent() && !h.run.Pending() && in.KeepableTurnEnd()
-	var keep []byte
 	if keepable {
-		agenthook.BlockForHandoff(io.Discard, hook, h.API(aiwire.HandoffDuePath), func(_ io.Writer, reason string) {
-			keep = agyprogram.KeepTurnGoing(reason)
-		})
-	}
-	if keep != nil {
-		return keep
+		if text := h.HandoffDue(hook); text != "" {
+			return agyprogram.KeepTurnGoing(text)
+		}
 	}
 	if agyprogram.RunEvent(in) == agyprogram.RunEventIdle {
 		h.run.Notify(agyprogram.RunEventIdle, hook.SessionID, "")
 	}
 	if keepable {
-		if modes := h.run.Refresh(); len(modes) > 0 {
-			switch due := agenthook.RefreshDue(hook.SessionID, h.API(aiwire.RefreshDuePath)); {
-			case !slices.Contains(modes, due.Mode):
-			case due.Mode == aiwire.RefreshClear:
-				h.run.ClearThen(hook.SessionID, due.Text)
-			case due.Mode == aiwire.RefreshCompact:
-				h.run.Compact(hook.SessionID)
+		if modes := h.run.RefreshModes(); len(modes) > 0 {
+			if due := h.RefreshDue(hook.SessionID); slices.Contains(modes, due.Mode) {
+				h.run.RunRefresh(hook.SessionID, due)
 			}
 		} else {
-			agenthook.RefreshReady(hook.SessionID, h.API(aiwire.RefreshReadyPath))
+			h.RefreshReady(hook.SessionID)
 		}
 	}
 	return agyprogram.Empty
 }
 
 // agyContextUse は、Antigravity の会話のコンテキストの量と棒の上限を読む
-func agyContextUse(hook agenthook.Input) (aiwire.ContextUse, bool) {
-	u := agyprogram.ReadContextUse(hook.TranscriptPath, os.Getenv)
-	return u, u != agenthook.NoContextUse
+func agyContextUse(hook agenthook.Input) aiwire.ContextUse {
+	return agyprogram.ReadContextUse(hook.TranscriptPath, os.Getenv)
 }
 
 type antigravityPromptCmd struct{}

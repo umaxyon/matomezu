@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/umaxyon/matomezu/clients/agenthook"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
@@ -29,7 +28,7 @@ func TestReadContextUse(t *testing.T) {
 	}
 	for _, line := range []string{"", `{"type":"PLANNER_RESPONSE","input_tokens":-1,"output_tokens":3}`, `{"type":"PLANNER_RESPONSE"}`} {
 		write(line + "\n")
-		if got := ReadContextUse(path, os.Getenv); got != agenthook.NoContextUse {
+		if got := ReadContextUse(path, os.Getenv); got != (aiwire.ContextUse{}) {
 			t.Errorf("%s: %+v", line, got)
 		}
 	}

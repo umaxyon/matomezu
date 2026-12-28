@@ -23,11 +23,11 @@ import (
 
 // testDesktopHooks は、常駐の代わりに answers（POST の path → 答え）を使う口
 func testDesktopHooks(t *testing.T, answers map[string]string) desktopHooks {
-	return desktopHooks{grokHooks: grokHooks{
-		held: t.TempDir(),
+	return desktopHooks{
+		grokHeld: grokHeld{t.TempDir()},
 		Ports: agenthook.Ports{
-			Git:   liveGit(),
-			Notes: func(string) string { return "" },
+			Git:         liveGit(),
+			Annotations: func(string) string { return "" },
 			API: func(path string) agenthook.API {
 				return func([]byte) ([]byte, error) {
 					if a, ok := answers[path]; ok {
@@ -37,7 +37,7 @@ func testDesktopHooks(t *testing.T, answers map[string]string) desktopHooks {
 				}
 			},
 		},
-	}}
+	}
 }
 
 func TestDesktopPromptAsksForTheWatch(t *testing.T) {
@@ -158,7 +158,8 @@ func TestDesktopStopOrder(t *testing.T) {
 	} {
 		live, did := fakeGrok(t, map[string]string{aiwire.HandoffDuePath: c.handoff})
 		c.in.ConversationID, c.in.Event = "C", "stop"
-		desktopHooks{grokHooks: live, renameSession: func(_, _ string) {}}.stop(c.in)
+		live.RenameSession = func(_, _ string) {}
+		desktopHooks{Ports: live.Ports, grokHeld: live.grokHeld}.stop(c.in)
 		if !slices.Equal(*did, c.want) {
 			t.Errorf("%s: %q, want %q", c.name, *did, c.want)
 		}
@@ -576,7 +577,7 @@ func TestDesktopSessionName(t *testing.T) {
 	}
 	h := testDesktopHooks(t, answers)
 	var names []string
-	h.renameSession = func(id, title string) { names = append(names, id+" "+title) }
+	h.RenameSession = func(id, title string) { names = append(names, id+" "+title) }
 	join := grokdesktop.Input{ConversationID: "C", ToolName: "MCP:join"}
 	h.postTool(join)
 	if out := h.prompt(grokdesktop.Input{ConversationID: "C"}, nil); !strings.Contains(string(out), "still delivered") {

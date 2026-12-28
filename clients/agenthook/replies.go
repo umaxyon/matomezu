@@ -12,9 +12,10 @@ import (
 // ReplyReader は、時点 since から後に呼び出しの結果に載せた知らせの文 texts のうち、会話の記録 transcript で AI に渡っていた物を真にして返す物（その AI の事情）
 type ReplyReader func(transcript string, since time.Time, texts []string) []bool
 
-// CheckReplies は、フックのセッションでの呼び出しの結果に載せてまだ確かめていない知らせを常駐に訊き（due）、read で確かめて答える（heard）。
+// CheckReplies は、フックのセッションでの呼び出しの結果に載せてまだ確かめていない知らせを常駐に訊き、read で確かめて答える。
 // 常駐が立っていない・知らせが無いなら何もしない
-func CheckReplies(hook Input, read ReplyReader, due, heard API) {
+func (p Ports) CheckReplies(hook Input, read ReplyReader) {
+	due, heard := p.API(aiwire.RepliedNoticesPath), p.API(aiwire.HeardRepliesPath)
 	if due == nil || heard == nil || hook.SessionID == "" || hook.TranscriptPath == "" || hook.AgentID != "" {
 		return
 	}

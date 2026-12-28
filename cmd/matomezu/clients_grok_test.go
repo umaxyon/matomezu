@@ -32,19 +32,19 @@ func fakeGrok(t *testing.T, replies map[string]string) (grokHooks, *[]string) {
 					return []byte(replies[path]), nil
 				}
 			},
-			Git:    liveGit(),
-			Notes:  func(string) string { return "" },
-			Rename: func(string, string) {},
-			Host:   func() string { return "42" },
+			Git:             liveGit(),
+			Annotations:     func(string) string { return "" },
+			RenameWorkspace: func(string, string) {},
+			Host:            func() string { return "42" },
 		},
 		run: agenthook.RunPorts{
-			Notify:    func(event, session, _ string) { add("run " + event + " " + session) },
-			Pending:   func() bool { return false },
-			Refresh:   func() []string { return []string{aiwire.RefreshClear, aiwire.RefreshCompact} },
-			ClearThen: func(session, text string) { add("clear " + session + " " + text) },
-			Compact:   func(session string) { add("compact " + session) },
+			Notify:       func(event, session, _ string) { add("run " + event + " " + session) },
+			Pending:      func() bool { return false },
+			RefreshModes: func() []string { return []string{aiwire.RefreshClear, aiwire.RefreshCompact} },
+			ClearThen:    func(session, text string) { add("clear " + session + " " + text) },
+			Compact:      func(session string) { add("compact " + session) },
 		},
-		held: t.TempDir(),
+		grokHeld: grokHeld{t.TempDir()},
 	}, did
 }
 
@@ -335,7 +335,7 @@ func TestGrokHooksSendTheContextUse(t *testing.T) {
 	h.contextUse(grokIn(`{"hook_event_name":"PostToolUse","sessionId":"A","toolName":"read_file"}`))
 	h.contextUse(grokIn(`{"hook_event_name":"PostCompact","sessionId":"A"}`))
 	h.stop(grokIn(`{"hook_event_name":"Stop","reason":"end_turn","sessionId":"A"}`))
-	d := desktopHooks{grokHooks: h}
+	d := desktopHooks{Ports: h.Ports, grokHeld: h.grokHeld}
 	d.postTool(grokdesktop.ReadInput([]byte(`{"hook_event_name":"postToolUse","conversation_id":"A","tool_name":"Read"}`)))
 	d.stop(grokdesktop.ReadInput([]byte(`{"hook_event_name":"stop","conversation_id":"A","status":"completed"}`)))
 	const inTerminal, inDesktop = `{"used":16037,"aiScale":256000}`, `{"used":300,"aiScale":1000}`

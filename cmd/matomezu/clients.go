@@ -34,11 +34,19 @@ func hookHost(send bool) string {
 	return hostProcess()
 }
 
-// liveHookPorts は、立っている常駐を使う口（host は、常駐に添える AI のプログラムのプロセス id を引く物）
+// serverPorts は、立っている常駐と git だけを使う口（作業名は付けない）
+func serverPorts() agenthook.Ports {
+	return agenthook.Ports{API: runningAPI, Git: liveGit()}
+}
+
+// liveHookPorts は、立っている常駐を使う口（host は、常駐に添える AI のプログラムのプロセス id を引く物。添えないなら nil）
 func liveHookPorts(host func() string) agenthook.Ports {
+	if host == nil {
+		host = func() string { return "" }
+	}
 	return agenthook.Ports{
-		API: runningAPI, Git: liveGit(), Permission: permissionAPI, Rename: renameAdeWorkspace, Host: host,
-		Notes: func(session string) string {
+		API: runningAPI, Git: liveGit(), Permission: permissionAPI, RenameWorkspace: renameAdeWorkspace, Host: host,
+		Annotations: func(session string) string {
 			var b bytes.Buffer
 			writeAnnotations(&b, session)
 			return b.String()
@@ -49,12 +57,12 @@ func liveHookPorts(host func() string) agenthook.Ports {
 // liveRunPorts は、matomezu run を使う口（run は場所、asked はできる事と待つ頼みも訊いた物。clear と compact は、AI のプログラムに打つコマンド）
 func liveRunPorts(run, asked func() runPlace, clear ptyrun.Clear, compact ptyrun.Compact) agenthook.RunPorts {
 	return agenthook.RunPorts{
-		Notify:    func(event, session, turn string) { run().notify(event, session, turn) },
-		Away:      func() bool { return run().away() },
-		Pending:   func() bool { return asked().pending },
-		Refresh:   func() []string { return asked().refreshModes() },
-		ClearThen: func(session, text string) { run().typeAfterClear(session, clear, text) },
-		Compact:   func(session string) { run().typeCompact(session, compact) },
+		Notify:       func(event, session, turn string) { run().notify(event, session, turn) },
+		Away:         func() bool { return run().away() },
+		Pending:      func() bool { return asked().pending },
+		RefreshModes: func() []string { return asked().refreshModes() },
+		ClearThen:    func(session, text string) { run().typeAfterClear(session, clear, text) },
+		Compact:      func(session string) { run().typeCompact(session, compact) },
 	}
 }
 

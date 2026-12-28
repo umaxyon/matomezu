@@ -156,7 +156,7 @@ func readOpencodeRefresh(in io.Reader, api func(string) agenthook.API, list *ope
 		}
 		switch row.Result {
 		case "ready":
-			agenthook.RefreshReady(row.Session, api(aiwire.RefreshReadyPath))
+			agenthook.Ports{API: api}.RefreshReady(row.Session)
 		case aiwire.WakeFailed:
 			if send := api(aiwire.RefreshAckPath); send != nil {
 				b, _ := json.Marshal(aiwire.RefreshAck{Session: row.Session, Mode: aiwire.RefreshClear, Result: aiwire.WakeFailed})
@@ -184,41 +184,38 @@ type opencodePromptCmd struct {
 	WatchFailed string `help:"Why the plugin's watch (matomezu opencode watch) keeps stopping although the plugin starts it again: matomezu tells the AI, when a participant is in this conversation."`
 }
 
-// opencodeHooks は、OpenCode のフックが使う常駐への口（テストで差し替える。項目は agenthook.Ports と同じ）
+// opencodeHooks は、OpenCode のフックが使う常駐への口（テストで差し替える）
 type opencodeHooks struct {
-	api   func(path string) agenthook.API
-	git   agenthook.GitPorts
-	notes func(session string) string
+	agenthook.Ports
 }
 
-// liveOpencodeHooks は、立っている常駐を使う口
+// liveOpencodeHooks は、立っている常駐を使う口（会話の題名は、プラグインが答えを読んで付ける）
 func liveOpencodeHooks() opencodeHooks {
-	live := liveHookPorts(nil)
-	return opencodeHooks{api: live.API, git: live.Git, notes: live.Notes}
+	ports := liveHookPorts(nil)
+	ports.RenameWorkspace = nil
+	return opencodeHooks{Ports: ports}
 }
 
 // Run は、待つアノテーションを添えて、ターンの始まりを知らせる
 func (c opencodePromptCmd) Run(call partCall) error {
-	hook := c.told(stdinHook())
-	hook.PartMismatch = call.newerPart()
-	liveOpencodeHooks().talk(os.Stdout, hook)
+	hook, told := c.told(stdinHook(), call.newerPart())
+	liveOpencodeHooks().talk(os.Stdout, hook, told)
 	return nil
 }
 
-// told は、フックの入力 hook に、プラグインが引数で渡した事を足した物
-func (c opencodePromptCmd) told(hook agenthook.Input) agenthook.Input {
+// told は、フックの入力 hook に、プラグインが引数で渡した事を足した物（mismatch は、部品がこの matomezu より新しい事。新しくなければ nil）
+func (c opencodePromptCmd) told(hook agenthook.Input, mismatch *aiwire.PartMismatch) (agenthook.Input, agenthook.Talk) {
 	hook.Woken = c.Woken
-	hook.Replaces = c.Replaces
-	hook.JoinedApart = c.Joined == joinedSplit
+	told := agenthook.Talk{PartMismatch: mismatch, Replaces: c.Replaces, JoinedApart: c.Joined == joinedSplit}
 	if c.WatchFailed != "" {
-		hook.WakesStopped = wakesStoppedText(c.WatchFailed, opencodeprogram.RestartFix)
+		told.WakesStopped = wakesStoppedText(c.WatchFailed, opencodeprogram.RestartFix)
 	}
-	return hook
+	return hook, told
 }
 
 // talk は、ターンの始まりのフック
-func (h opencodeHooks) talk(out io.Writer, hook agenthook.Input) {
-	agenthook.Talked(out, hook, h.notes(hook.SessionID), agenthook.FormatSplit, h.api(aiwire.TalkedPath))
+func (h opencodeHooks) talk(out io.Writer, hook agenthook.Input, told agenthook.Talk) {
+	h.WriteTalked(out, hook, h.Annotations(hook.SessionID), agenthook.FormatSplit, told)
 }
 
 // joinedSplit は、opencode hook prompt --joined の、参加を伝える文を分けて答える値
@@ -234,7 +231,7 @@ func (opencodeCompactedCmd) Run() error {
 }
 
 func (h opencodeHooks) compacted(out io.Writer, hook agenthook.Input) {
-	if text := agenthook.Compacted(hook.SessionID, 0, h.api(aiwire.CompactedPath)); text != "" {
+	if text := h.Compacted(hook.SessionID, 0); text != "" {
 		_ = json.NewEncoder(out).Encode(agenthook.TalkedSplit{Joined: text})
 	}
 }
@@ -256,10 +253,7 @@ func (h opencodeHooks) contextUse(stdin io.Reader) {
 	if json.NewDecoder(io.LimitReader(stdin, 1<<20)).Decode(&in) != nil {
 		return
 	}
-	agenthook.SendContextUse(agenthook.Input{SessionID: in.SessionID}, func(agenthook.Input) (aiwire.ContextUse, bool) {
-		u := agenthook.WithScale(in.Used, in.Limit)
-		return u, u != agenthook.NoContextUse
-	}, h.git, h.api(aiwire.ContextUsePath))
+	h.SendContextUse(agenthook.Input{SessionID: in.SessionID}, func(agenthook.Input) aiwire.ContextUse { return agenthook.WithScale(in.Used, in.Limit) })
 }
 
 type opencodeModelCmd struct{}
@@ -272,7 +266,7 @@ func (opencodeModelCmd) Run() error {
 
 func (h opencodeHooks) model(hook agenthook.Input) {
 	hook.Effort = &hook.EffortSetting.Level
-	agenthook.SendModel(hook, h.api(aiwire.ModelPath))
+	h.SendModel(hook)
 }
 
 // opencodeEditCmd は、opencode のプラグインが、ファイルを編集したツールのあとに呼ぶ（opencode には、編集の前に AI へ文を渡す口が無い）
@@ -295,7 +289,7 @@ func (h opencodeHooks) edit(out io.Writer, stdin io.Reader) {
 		Paths []string `json:"paths"`
 	}
 	_ = json.Unmarshal(b, &in)
-	if notice := agenthook.WorktreeEditNotice(hook, in.Paths, h.git, h.api(aiwire.WorktreeEditPath)); notice != "" {
+	if notice := h.WorktreeEditNotice(hook, in.Paths); notice != "" {
 		line, _ := json.Marshal(map[string]string{"notice": notice})
 		_, _ = out.Write(line)
 	}

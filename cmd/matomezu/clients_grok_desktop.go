@@ -79,8 +79,8 @@ func (grokDesktopHookCmd) AfterApply() error {
 
 // desktopHooks は、アプリのフックが使う口（文の書き留めは、端末の Grok と同じ物を使う）
 type desktopHooks struct {
-	grokHooks
-	renameSession func(session, title string)
+	agenthook.Ports
+	grokHeld
 }
 
 // renameDesktopSession は会話に作業名を付ける。アプリが応じなくても参加や知らせを止めない。
@@ -96,8 +96,10 @@ func renameDesktopSession(session, title string) {
 
 func liveDesktopHooks() desktopHooks {
 	// アプリの 1 つのプロセスがいくつもの会話を持つので、プロセス id は名乗らない
-	live := liveGrokHooks()
-	return desktopHooks{grokHooks: grokHooks{Ports: agenthook.Ports{API: live.API, Git: live.Git, Notes: live.Notes}, held: live.held}, renameSession: renameDesktopSession}
+	ports := liveHookPorts(nil)
+	ports.RenameWorkspace = nil
+	ports.RenameSession = renameDesktopSession
+	return desktopHooks{Ports: ports, grokHeld: grokHeld{grokHeldFolder()}}
 }
 
 func stdinDesktopInput() grokdesktop.Input { return grokdesktop.ReadInput(stdinHookBytes()) }
@@ -106,7 +108,7 @@ func stdinDesktopInput() grokdesktop.Input { return grokdesktop.ReadInput(stdinH
 func (h desktopHooks) input(event string, in grokdesktop.Input) agenthook.Input {
 	return agenthook.Input{
 		SessionID: in.ConversationID, HookEventName: event, Model: in.ModelName(), Prompt: in.Prompt, ToolName: in.ToolName, ToolInput: in.ToolInput,
-		Cwd: in.Folder(), RenameSession: h.renameSession, StopHookActive: in.Kept(), JoinedMax: grokprogram.JoinedMax,
+		Cwd: in.Folder(), StopHookActive: in.Kept(),
 	}
 }
 
@@ -185,19 +187,17 @@ func (h desktopHooks) carryNamed(in grokdesktop.Input) {
 		return
 	}
 	hook := h.input("UserPromptSubmit", in)
-	hook.Prompt, hook.Woken, hook.Replaces, hook.JoinedApart = "", true, from, true
-	var out strings.Builder
-	agenthook.Talked(&out, hook, "", agenthook.FormatSplit, h.API(aiwire.TalkedPath))
-	var split agenthook.TalkedSplit
-	if json.Unmarshal([]byte(out.String()), &split) != nil || split.JoinedState == "" {
+	hook.Prompt, hook.Woken = "", true
+	said := h.Talked(hook, "", agenthook.Talk{Replaces: from, JoinedApart: true, JoinedMax: grokprogram.JoinedMax})
+	if said.JoinedState == "" {
 		return
 	}
 	h.remember(session)
 	_ = os.Remove(h.movingFile(from))
-	h.hold(session, split.Joined)
-	h.hold(session, split.ForAI)
+	h.hold(session, said.Joined)
+	h.hold(session, said.ForAI)
 	// 前の会話の watch は、会話と一緒に必ず閉じる。常駐は切れて間もない間は伝えないので（watchDue）、短いターンでも伝わるよう、訊かずに伝える
-	if split.JoinedState == aiwire.JoinedHeld && split.Joined != "" {
+	if said.JoinedState == aiwire.JoinedHeld && said.Joined != "" {
 		h.hold(session, watchText())
 	}
 }
@@ -278,7 +278,7 @@ func askWatchDue(session string, talked bool, api agenthook.API) (due aiwire.Wat
 
 func (h desktopHooks) sessionStart(in grokdesktop.Input) []byte {
 	agentio.DropHeldTexts(h.held, heldFor)
-	agenthook.SendSession(h.input("SessionStart", in), h.API(aiwire.ModelPath))
+	h.SendSession(h.input("SessionStart", in))
 	return nil
 }
 
@@ -290,14 +290,9 @@ func (h desktopHooks) prompt(in grokdesktop.Input, part *aiwire.PartMismatch) []
 	}
 	h.carryByLinks(in)
 	h.remember(session)
-	var out strings.Builder
-	hook := h.input("UserPromptSubmit", in)
-	hook.PartMismatch = part
-	agenthook.Talked(&out, hook, h.Notes(session), agenthook.FormatSplit, h.API(aiwire.TalkedPath))
-	var split agenthook.TalkedSplit
-	_ = json.Unmarshal([]byte(out.String()), &split)
-	h.hold(session, split.Joined)
-	h.hold(session, split.ForAI)
+	said := h.Talked(h.input("UserPromptSubmit", in), h.Annotations(session), agenthook.Talk{PartMismatch: part, JoinedMax: grokprogram.JoinedMax})
+	h.hold(session, said.Joined)
+	h.hold(session, said.ForAI)
 	h.hold(session, h.watchDue(session, true))
 	return grokdesktop.Inject(h.take(session))
 }
@@ -319,7 +314,7 @@ func (h desktopHooks) preTool(in grokdesktop.Input) []byte {
 		if parent != "" {
 			hook.SessionID, hook.AgentID = parent, in.ConversationID
 		}
-		h.hold(in.ConversationID, agenthook.WorktreeEditNotice(hook, paths, h.Git, h.API(aiwire.WorktreeEditPath)))
+		h.hold(in.ConversationID, h.WorktreeEditNotice(hook, paths))
 	}
 	return nil
 }
@@ -329,9 +324,9 @@ func (h desktopHooks) postTool(in grokdesktop.Input) []byte {
 	h.carryByLinks(in)
 	if in.ParentOfTool(h.known) == "" {
 		hook := h.input("PostToolUse", in)
-		agenthook.SendContextUse(hook, desktopContextUse, h.Git, h.API(aiwire.ContextUsePath))
+		h.SendContextUse(hook, desktopContextUse)
 		if in.Joins() {
-			agenthook.WorkTitle(hook, h.API(aiwire.WorkTitlePath))
+			h.WorkTitle(hook)
 		}
 		h.hold(session, h.watchDue(session, false))
 	}
@@ -339,15 +334,14 @@ func (h desktopHooks) postTool(in grokdesktop.Input) []byte {
 }
 
 // desktopContextUse は、デスクトップ版の会話の記録から、今のコンテキストの量と上限を読む（grokdesktop の context.go）
-func desktopContextUse(hook agenthook.Input) (aiwire.ContextUse, bool) {
+func desktopContextUse(hook agenthook.Input) aiwire.ContextUse {
 	home, _ := os.UserHomeDir()
-	u := grokdesktop.ReadContextUse(home, hook.SessionID)
-	return u, u != agenthook.NoContextUse
+	return grokdesktop.ReadContextUse(home, hook.SessionID)
 }
 
 // preCompact は、会話のコンパクトの前のフックで常駐に知らせ、参加を伝える文を書き留める（アプリにコンパクトのあとのフックは無い。文は次のツールのあとかターンの終わりに渡る）
 func (h desktopHooks) preCompact(in grokdesktop.Input) []byte {
-	h.hold(in.ConversationID, agenthook.CompactStarting(in.ConversationID, grokprogram.JoinedMax, h.API(aiwire.CompactedPath)))
+	h.hold(in.ConversationID, h.CompactStarting(in.ConversationID, grokprogram.JoinedMax))
 	return nil
 }
 
@@ -355,18 +349,18 @@ func (h desktopHooks) preCompact(in grokdesktop.Input) []byte {
 // 続けさせずに終わるなら、watch がリフレッシュを始めてよいと常駐に伝える
 func (h desktopHooks) stop(in grokdesktop.Input) []byte {
 	hook := h.input("Stop", in)
-	agenthook.SendContextUse(hook, desktopContextUse, h.Git, h.API(aiwire.ContextUsePath))
+	h.SendContextUse(hook, desktopContextUse)
 	if !in.Completed() {
 		return nil
 	}
-	agenthook.WorkTitle(hook, h.API(aiwire.WorkTitlePath))
+	h.WorkTitle(hook)
 	if !in.Kept() {
-		agenthook.BlockForHandoff(io.Discard, hook, h.API(aiwire.HandoffDuePath), func(_ io.Writer, reason string) { h.hold(in.ConversationID, reason) })
+		h.hold(in.ConversationID, h.HandoffDue(hook))
 		if text := h.take(in.ConversationID); text != "" {
 			return grokdesktop.KeepTurnGoing(text)
 		}
 	}
-	agenthook.RefreshReady(in.ConversationID, h.API(aiwire.RefreshReadyPath))
+	h.RefreshReady(in.ConversationID)
 	return nil
 }
 

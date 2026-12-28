@@ -27,7 +27,7 @@ func TestModelHookSendsTheModel(t *testing.T) {
 	} {
 		hook := ReadInput(strings.NewReader(in))
 		hook.Host = "100"
-		SendModel(hook, api)
+		serving(api).SendModel(hook)
 	}
 	space, _ := json.Marshal(process.Space())
 	want := []string{
@@ -46,12 +46,12 @@ func TestContextUseHookSendsTheUse(t *testing.T) {
 	var sent []string
 	api := func(body []byte) ([]byte, error) { sent = append(sent, string(body)); return []byte("{}"), nil }
 	reads := 0
-	read := func(hook Input) (aiwire.ContextUse, bool) {
+	read := func(hook Input) aiwire.ContextUse {
 		reads++
 		if hook.TranscriptPath == "" {
-			return aiwire.ContextUse{}, false
+			return aiwire.ContextUse{}
 		}
-		return aiwire.ContextUse{Used: 120000, AIScale: 300000}, true
+		return aiwire.ContextUse{Used: 120000, AIScale: 300000}
 	}
 	for _, in := range []string{
 		`{"session_id":"S1","transcript_path":"/t/S1.jsonl","hook_event_name":"PostToolUse","tool_name":"Bash"}`,
@@ -69,9 +69,9 @@ func TestContextUseHookSendsTheUse(t *testing.T) {
 		if hook.HookEventName == "Stop" {
 			hook.LastTools = []string{"t1"}
 		}
-		SendContextUse(hook, read, noGit, api)
+		serving(api).SendContextUse(hook, read)
 	}
-	SendContextUse(Input{SessionID: "S1"}, read, noGit, nil)
+	serving(nil).SendContextUse(Input{SessionID: "S1"}, read)
 	space, _ := json.Marshal(process.Space())
 	bash := ToolKey(Input{ToolName: "Bash"})
 	sub := ToolKey(Input{ToolName: "Bash", AgentID: "a1"})
@@ -91,7 +91,6 @@ func TestContextUseHookSendsTheUse(t *testing.T) {
 
 // コンテキストの量のフックは、作業フォルダの git を親の会話のターンの終わりにだけ読み、読めた物を添える（ツールを使うたびに git を動かさない）
 func TestContextUseHookReadsGitAtTheTurnEnd(t *testing.T) {
-	noUse := func(Input) (aiwire.ContextUse, bool) { return aiwire.ContextUse{}, false }
 	for _, c := range []struct {
 		name string
 		hook Input
@@ -117,7 +116,9 @@ func TestContextUseHookReadsGitAtTheTurnEnd(t *testing.T) {
 		}
 		var body aiwire.ContextReport
 		c.hook.SessionID, c.hook.Cwd = "S1", "/w"
-		SendContextUse(c.hook, noUse, git, func(b []byte) ([]byte, error) { return []byte("{}"), json.Unmarshal(b, &body) })
+		Ports{API: func(string) API {
+			return func(b []byte) ([]byte, error) { return []byte("{}"), json.Unmarshal(b, &body) }
+		}, Git: git}.SendContextUse(c.hook, nil)
 		if !slices.Equal(asked, c.want) {
 			t.Errorf("%s: asked git %q, want %q", c.name, asked, c.want)
 		}
@@ -132,16 +133,16 @@ func TestContextUseHookReadsGitAtTheTurnEnd(t *testing.T) {
 // 会話の始まり・許可を求めた・サブエージェントの中のフックには添えない
 func TestHooksSendTheEffort(t *testing.T) {
 	high, none := "high", ""
-	noUse := func(Input) (aiwire.ContextUse, bool) { return aiwire.ContextUse{}, false }
-	context := func(hook Input, api API) { SendContextUse(hook, noUse, noGit, api) }
+	model := func(hook Input, api API) { serving(api).SendModel(hook) }
+	context := func(hook Input, api API) { serving(api).SendContextUse(hook, nil) }
 	for _, c := range []struct {
 		name string
 		send func(Input, API)
 		hook Input
 		want any // 送った effort（添えなければ nil）
 	}{
-		{"model", SendModel, Input{Model: "m", Effort: &high}, "high"},
-		{"model without effort", SendModel, Input{Model: "m"}, nil},
+		{"model", model, Input{Model: "m", Effort: &high}, "high"},
+		{"model without effort", model, Input{Model: "m"}, nil},
 		{"tool used", context, Input{HookEventName: "PostToolUse", Effort: &high}, "high"},
 		{"turn end, a model with no effort", context, Input{HookEventName: "Stop", Effort: &none}, ""},
 		{"unreadable", context, Input{HookEventName: "Stop"}, nil},
