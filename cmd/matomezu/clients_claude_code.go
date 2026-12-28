@@ -186,7 +186,7 @@ func (h claudeHooks) stop(out io.Writer, hook hookInput) {
 	hook.Effort = &hook.EffortSetting.Level
 	claudeModelNow(hook, h.api(aiwire.ModelPath))
 	hook.LastTools = claudeprogram.LastTools(hook.TranscriptPath)
-	sendContextUse(hook, claudeContextUse, h.api(aiwire.ContextUsePath))
+	sendContextUse(hook, claudeContextUse, h.git, h.api(aiwire.ContextUsePath))
 	blockForHandoff(out, hook, h.api(aiwire.HandoffDuePath), agentio.KeepTurnGoing)
 }
 
@@ -206,7 +206,7 @@ func (h claudeHooks) contextUse(out io.Writer, hook hookInput) {
 		h.pane(hook)
 	}
 	claudeModelNow(hook, h.api(aiwire.ModelPath))
-	sendContextUse(hook, claudeContextUse, h.api(aiwire.ContextUsePath))
+	sendContextUse(hook, claudeContextUse, h.git, h.api(aiwire.ContextUsePath))
 	if hook.HookEventName == claudeprogram.PermissionRequestName {
 		// 待つ間も端末で答えられるので、長く待ってよい（端末で答えたら、常駐が待ちを終える）
 		if call, ok := claudeprogram.PermissionCall(hook.ToolName, hook.ToolInput); ok {
@@ -314,7 +314,7 @@ func (claudeModelCmd) Run() error {
 func (h claudeHooks) model(out io.Writer, hook hookInput) {
 	hook.Host = h.host()
 	sendModel(hook, h.api(aiwire.ModelPath))
-	sendContextUse(hook, claudeContextUse, h.api(aiwire.ContextUsePath))
+	sendContextUse(hook, claudeContextUse, h.git, h.api(aiwire.ContextUsePath))
 	hookCompacted(out, hook, claudeprogram.JoinedMax, h.api(aiwire.CompactedPath))
 }
 
@@ -341,7 +341,7 @@ func (h claudeHooks) edit(out io.Writer, hook hookInput) {
 			paths = append(paths, p)
 		}
 	}
-	if notice := worktreeEditNotice(hook, paths, h.api(aiwire.WorktreeEditPath)); notice != "" {
+	if notice := worktreeEditNotice(hook, paths, h.git, h.api(aiwire.WorktreeEditPath)); notice != "" {
 		_, _ = out.Write(hookContextOutput("PreToolUse", notice))
 	}
 }

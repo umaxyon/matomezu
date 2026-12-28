@@ -30,6 +30,7 @@ func fakeGrok(t *testing.T, replies map[string]string) (grokHooks, *[]string) {
 				return []byte(replies[path]), nil
 			}
 		},
+		git:     liveGit(),
 		notes:   func(string) string { return "" },
 		ren:     func(string, string) {},
 		host:    "42",
@@ -156,6 +157,28 @@ func TestGrokTellsTheReopenedSessionWithoutAModel(t *testing.T) {
 	h.model(grokIn(`{"hook_event_name":"SessionStart","sessionId":"A","subagentType":"explore"}`))
 	if len(*did) != 0 {
 		t.Errorf("told of a subagent: %q", *did)
+	}
+}
+
+// ターンの終わり: 作業名・コンテキストの量・引き継ぎの順に常駐へ伝えて訊き、続けさせないときだけ matomezu run に知らせてからリフレッシュリクエストを頼む
+func TestGrokStopOrder(t *testing.T) {
+	const end = `{"hook_event_name":"Stop","reason":"end_turn","sessionId":"A"}`
+	const handoff = `{"text":"write the notes"}`
+	for _, c := range []struct {
+		name, in, handoff, refresh string
+		want                       []string
+	}{
+		{"clears", end, "", `{"mode":"clear","text":"go on"}`, []string{"work-title", "context-use turn-ended", "handoff-due", "run idle A", "refresh-due", "clear A go on"}},
+		{"compacts", end, "", `{"mode":"compact"}`, []string{"work-title", "context-use turn-ended", "handoff-due", "run idle A", "refresh-due", "compact A"}},
+		{"goes on", end, handoff, "", []string{"work-title", "context-use turn-ended", "handoff-due"}},
+		{"went on once", `{"hook_event_name":"Stop","reason":"end_turn","sessionId":"A","stopHookActive":true}`, handoff, "", []string{"work-title", "context-use turn-ended", "run idle A", "refresh-due"}},
+		{"interrupted", `{"hook_event_name":"StopCancelled","sessionId":"A"}`, handoff, "", []string{"work-title", "context-use turn-ended", "run idle A"}},
+	} {
+		h, did := fakeGrok(t, map[string]string{aiwire.HandoffDuePath: c.handoff, aiwire.RefreshDuePath: c.refresh})
+		h.stop(grokIn(c.in))
+		if !slices.Equal(*did, c.want) {
+			t.Errorf("%s: %q, want %q", c.name, *did, c.want)
+		}
 	}
 }
 

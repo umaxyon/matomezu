@@ -186,13 +186,14 @@ type opencodePromptCmd struct {
 // opencodeHooks は、OpenCode のフックが使う常駐への口（テストで差し替える。項目は hookPorts と同じ）
 type opencodeHooks struct {
 	api   func(path string) hookAPI
+	git   gitPorts
 	notes func(session string) string
 }
 
 // liveOpencodeHooks は、立っている常駐を使う口
 func liveOpencodeHooks() opencodeHooks {
 	live := liveHookPorts(nil)
-	return opencodeHooks{api: live.api, notes: live.notes}
+	return opencodeHooks{api: live.api, git: live.git, notes: live.notes}
 }
 
 // Run は、待つアノテーションを添えて、ターンの始まりを知らせる
@@ -257,7 +258,7 @@ func (h opencodeHooks) contextUse(stdin io.Reader) {
 	sendContextUse(hookInput{SessionID: in.SessionID}, func(hookInput) (aiwire.ContextUse, bool) {
 		u := agentio.WithScale(in.Used, in.Limit)
 		return aiwire.ContextUse(u), u != agentio.NoContextUse
-	}, h.api(aiwire.ContextUsePath))
+	}, h.git, h.api(aiwire.ContextUsePath))
 }
 
 type opencodeModelCmd struct{}
@@ -293,7 +294,7 @@ func (h opencodeHooks) edit(out io.Writer, stdin io.Reader) {
 		Paths []string `json:"paths"`
 	}
 	_ = json.Unmarshal(b, &in)
-	if notice := worktreeEditNotice(hook, in.Paths, h.api(aiwire.WorktreeEditPath)); notice != "" {
+	if notice := worktreeEditNotice(hook, in.Paths, h.git, h.api(aiwire.WorktreeEditPath)); notice != "" {
 		line, _ := json.Marshal(map[string]string{"notice": notice})
 		_, _ = out.Write(line)
 	}

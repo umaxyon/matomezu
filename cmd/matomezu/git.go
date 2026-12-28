@@ -30,6 +30,15 @@ func gitOut(dir string, args ...string) (string, bool) {
 	return strings.TrimSpace(string(out)), true
 }
 
+// gitPorts は、フックが作業フォルダと、編集するファイルのフォルダの git を読む口（テストで差し替える）
+type gitPorts struct {
+	branchOnly func(dir string) (aiwire.TurnBranch, bool) // gitBranchOnly
+	worktree   func(dir string) (aiwire.Worktree, bool)   // gitWorktree
+}
+
+// liveGit は、git のコマンドで読む口
+func liveGit() gitPorts { return gitPorts{branchOnly: gitBranchOnly, worktree: gitWorktree} }
+
 // gitBranchOnly は、フォルダ dir の今のブランチと、ほかのローカルのブランチにもリモートの参照にも無いそのブランチのコミットの数。
 // git が無い・リポジトリでない・ブランチに居ない（detached）・待ちきれないなら false（0 個とは分ける。分からなければ催促さない）
 func gitBranchOnly(dir string) (aiwire.TurnBranch, bool) {
