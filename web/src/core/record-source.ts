@@ -35,7 +35,7 @@ export function parsedRecord<K extends RecordKind>(kind: K, value: unknown): Row
 
 // 窓に在る値 value を種類 kind のレコードとして見せられるか: 中身を持っている間も、後読みフィールドを抜いた形で確かめる
 // （後読みフィールドだけが形に合わないレコードが、中身を読んだとたんに画面から消えないように。後読みフィールドまでは parsedRecord で確かめる）
-export function shownRecord<K extends RecordKind>(kind: K, value: unknown): RowOfKind<K> | typeof NO_RECORD {
+export function windowRow<K extends RecordKind>(kind: K, value: unknown): RowOfKind<K> | typeof NO_RECORD {
   if (typeof value !== "object" || value === null) return NO_RECORD
   const row = unheldRecordOf(kind.heldLater, value as Readonly<Record<string, unknown>>)
   return fitsRecord(kind, row) ? (value as RowOfKind<K>) : NO_RECORD

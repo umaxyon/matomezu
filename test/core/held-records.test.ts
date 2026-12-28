@@ -8,7 +8,7 @@ import { checkCoreCatalog } from "../../web/src/core/core-catalog-check"
 import type { SubjectDef } from "../../web/src/core/def/subject"
 import { isUnheldRecord, unheldRecordOf } from "../../web/src/core/held-records"
 import { performIn, type World } from "../../web/src/core/perform-world"
-import { parsedRecord, shownRecord, sourceOf } from "../../web/src/core/record-source"
+import { parsedRecord, sourceOf, windowRow } from "../../web/src/core/record-source"
 import { NO_RECORD, REMOVED } from "../../web/src/core/records"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { assemble, type Plugin } from "../../web/src/store/plugin"
@@ -99,15 +99,15 @@ test("parsedRecord は、持っていない行を抜いた形で、持ってい�
   expect(parsedRecord({ record: RECORD }, light)).toBe(NO_RECORD)
 })
 
-test("shownRecord は、中身を持っていても、後読みフィールドを抜いた形で確かめる", () => {
+test("windowRow は、中身を持っていても、後読みフィールドを抜いた形で確かめる", () => {
   const broken = { ...WHOLE, [LATER.fields[0]]: 1 }
   expect(parsedRecord(KIND, broken)).toBe(NO_RECORD)
-  expect(shownRecord(KIND, broken)).toBe(broken as never)
-  expect(shownRecord(KIND, row(WHOLE))).toEqual(row(WHOLE) as never)
-  expect(shownRecord(KIND, { ...broken, lane: 1 })).toBe(NO_RECORD)
+  expect(windowRow(KIND, broken)).toBe(broken as never)
+  expect(windowRow(KIND, row(WHOLE))).toEqual(row(WHOLE) as never)
+  expect(windowRow(KIND, { ...broken, lane: 1 })).toBe(NO_RECORD)
   // 後から渡さないレコードは、全部の形で確かめる
-  expect(shownRecord(KIND, { ...OPEN, [LATER.fields[0]]: 1 })).toBe(NO_RECORD)
-  expect(shownRecord(KIND, undefined)).toBe(NO_RECORD)
+  expect(windowRow(KIND, { ...OPEN, [LATER.fields[0]]: 1 })).toBe(NO_RECORD)
+  expect(windowRow(KIND, undefined)).toBe(NO_RECORD)
 })
 
 test("持っていないレコードの後読みフィールドを読むアクションは、行わずに足りないレコードを返す", () => {

@@ -4,7 +4,7 @@ import { useShallow } from "zustand/react/shallow"
 import { isVisitor } from "../../../core/actor"
 import type { RefreshMode } from "../../../core/def/action"
 import type { WorkKey } from "../../../core/folders"
-import { parsedRecord, readerOf, shownRecord, sourceOf } from "../../../core/record-source"
+import { parsedRecord, readerOf, sourceOf, windowRow } from "../../../core/record-source"
 import { NO_RECORD, type Records } from "../../../core/records"
 import { isParticipantAlive } from "../../../core/settings"
 import type {
@@ -279,7 +279,7 @@ export interface WorkerBookAsks {
 }
 const NO_WORKER_BOOK_ASKS: WorkerBookAsks = { sheets: [], receipts: [] }
 
-// workKey が key のワーカーブックの、アンサーシートとアンサー控え。定義の record に合わない物は返さない
+// workKey が key のワーカーブックの、アンサーシートとアンサー控え。定義の record に合わない物は返さない（控えは、後読みフィールドを除いた形で確かめる）
 export function useWorkerBookAsks(key: WorkKey): WorkerBookAsks {
   const found = useWorkerBook(key)
   const sheets = useMatomezuState(s => s.records[ANSWER_SHEET.id])
@@ -293,7 +293,7 @@ export function useWorkerBookAsks(key: WorkKey): WorkerBookAsks {
         return parsed.success && parsed.data.book === book ? [parsed.data] : []
       }),
       receipts: Object.values(receipts ?? {}).flatMap(r => {
-        const row = shownRecord(ANSWER_RECEIPT, r)
+        const row = windowRow(ANSWER_RECEIPT, r)
         return row !== NO_RECORD && row.book === book ? [row] : []
       }),
     }
