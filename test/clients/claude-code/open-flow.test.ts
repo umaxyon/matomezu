@@ -12,7 +12,7 @@ import {
 
 const URL = "http://127.0.0.1:5300/"
 const tab = (tabId: string, origin: string, isActive = false) => ({ tabId, origin, isActive })
-// 内蔵ブラウザの tabs_context の返事の形（Claude Desktop で 2026-12-27 に確かめた。JSON の後ろに 1 行付く）
+// 内蔵ブラウザの tabs_context の返事の形（Claude Desktop の物。JSON の後ろに 1 行付く）
 const listed = (...tabs: object[]) => [
   {
     type: "text",
