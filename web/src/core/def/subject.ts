@@ -119,7 +119,7 @@ export interface SubjectDef<
     of(record: z.output<R>): readonly unknown[]
     with(record: z.output<R>, pages: readonly unknown[], catalog: CoreCatalog): z.output<R>
   }
-  // 後読みフィールド: 窓が求めたときにだけ渡す、重いフィールド（core/held-records.ts。宣言の誤りは E171）。窓でも呼ばれる関数（索引キー・refers・check・annotations・boundRecords）は、これを読まない
+  // 後読みフィールド: 窓が求めたときにだけ渡す、重いフィールド（core/held-records.ts。宣言の誤りは E171）。窓でも呼ばれる関数（索引キー・refers など）は、これを読まない（boundRecords の without は読んでよい）
   heldLater?: HeldLater<FieldOf<R>>
   // このレコードが指す、ほかのレコード（種類の id と id。レコードの中を読むのはこの定義だけ）。認可ステップが、行った後の実際のレコードの参照で守るのに使う（指す先は core が読むので、アクションの reads に書かなくてよい）。先頭は、そのレコードが属するレコード（チケット履歴ならチケット）。横断検索の当たりは、それも探せる種類のときだけ添える
   refers?(record: z.output<R>): readonly { subject: string; id: string }[]
