@@ -10,7 +10,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -279,36 +278,19 @@ type antigravityHookCmd struct {
 	Stop       antigravityStopCmd       `cmd:"" help:"Stop: write the work title to the display name of the ADE workspace this conversation runs in, if any, tell matomezu the turn ended, and keep the turn going once when the conversation's AI must be told to go on with the work it holds."`
 }
 
-// agyHooks は、Antigravity のフックが使う常駐への口（テストで差し替える）
-type agyHooks struct {
-	agenthook.Ports
-	run        agenthook.RunPorts
-	permNotice func() string // 開発用: 許可待ち監視の壊れを 1 度だけ返す（nil なら何も返さない）
-}
-
-// input は、フックの入力 in を、常駐に添える Antigravity のプロセス id を付けて読み替え、matomezu run にフックの出来事を知らせる（ターンの終わりは stop が知らせる）
-func (h agyHooks) input(in agyprogram.Input) agenthook.Input {
-	hook := antigravityHookInput(in)
-	hook.Host = h.Host()
-	if event := agyprogram.RunEvent(in); event != agyprogram.RunEventIdle {
-		h.run.Notify(event, hook.SessionID, "")
-	}
-	return hook
-}
-
 // liveAgyHooks は、立っている常駐を使う口（askRun が真なら matomezu run の機能と待ち状態も訊く）
-func liveAgyHooks(askRun bool) agyHooks {
+func liveAgyHooks(askRun bool) agyprogram.Hooks {
 	place := findRun()
 	if askRun {
 		place = place.asked()
 	}
 	run := func() runPlace { return place }
-	return agyHooks{
+	return agyprogram.Hooks{
 		Ports: liveHookPorts(func() string { return runHookHost(place, true) }),
-		run: liveRunPorts(run, run,
+		Run: liveRunPorts(run, run,
 			ptyrun.Clear{Command: ptyrun.Command{Line: agyprogram.ClearCommand, Wait: agyprogram.ClearWait}},
 			ptyrun.Compact{Command: ptyrun.Command{Line: agyprogram.CompactCommand, Wait: agyprogram.ClearWait}, Most: agyprogram.CompactMost}),
-		permNotice: func() string {
+		PermNotice: func() string {
 			h, err := openHome()
 			if err != nil {
 				return ""
@@ -346,151 +328,11 @@ func stdinAgyInput() agyprogram.Input {
 	return in
 }
 
-// antigravityHookInput は、Antigravity のフックの入力 in を、AI を問わないフックの入力に読み替える。
-// 会話は一番上の会話の id で名乗り、サブエージェントの会話なら、その会話の id をサブエージェントの id にする
-func antigravityHookInput(in agyprogram.Input) agenthook.Input {
-	hook := agenthook.Input{
-		SessionID:      in.Session(),
-		TranscriptPath: in.TranscriptPath,
-		HookEventName:  in.HookEventName,
-		Model:          in.ModelName,
-		Prompt:         in.LastUserInput,
-		ToolName:       in.ToolCall.Name,
-		ToolInput:      in.ToolCall.Args,
-		ToolCallID:     in.ToolCall.ID,
-		Cwd:            in.Cwd,
-		StopHookActive: in.ContinuationActive,
-	}
-	if in.Subagent() {
-		hook.AgentID = in.ConversationID
-	}
-	return hook
-}
-
-// prompt は、モデルの呼び出しの前のフック: ターンの頭の呼び出しか、会話のモデルが変わっていれば、モデルを知らせる（常駐は、参加していない会話のモデルを
-// メモリにだけ持ち、起動し直すと忘れるので、ターンの頭では変わっていなくても知らせる）。ターンの頭の呼び出しなら、待つアノテーションの文を添えてターンの始まりを知らせ、
-// 常駐が AI に渡す文を会話に足す答えを返す（サブエージェントの会話のターンは、利用者が話しかけたのでないので知らせない）。
-// 自動・手動のコンパクト（transcript の新規 CHECKPOINT）を検知したら、参加を伝える文を渡し直す（ターンの途中の自動コンパクトも次のモデル呼び出しで拾う）。
-// 編集の直後に書き留めた worktree 重複通知があれば、どの呼び出しでも（サブエージェントの会話でも）会話に足す。
-// 会話のコンパクトのコマンドのターンは、利用者が話しかけたのでないので知らせず、文も足さない（足しても要約に紛れる。待つ文は次のターンで渡す）。
-// part は、部品が、それを動かすこの matomezu より新しい事（新しくない・分からないなら nil）
-func (h agyHooks) prompt(in agyprogram.Input, part *aiwire.PartMismatch) []byte {
-	if !in.Subagent() && in.CompactTurnStart() {
-		h.input(in)
-		return agyprogram.Empty
-	}
-	held := agyprogram.TakeWorktreeNotice(in.ArtifactDirectoryPath)
-	if in.Subagent() {
-		return agyprogram.Inject(held)
-	}
-	hook := h.input(in)
-	if in.TurnStart() || agyprogram.ModelChanged(in.ArtifactDirectoryPath, in.ModelName) {
-		h.sendModel(hook, in)
-	}
-	extra := held
-	if stepIdx, ok := agyprogram.NewCheckpoint(in.ArtifactDirectoryPath, in.TranscriptPath); ok {
-		if note, running := h.TellCompacted(hook.SessionID, 0); running {
-			if note != "" {
-				extra = strings.TrimSpace(note + "\n" + extra)
-			}
-			agyprogram.RememberCheckpoint(in.ArtifactDirectoryPath, stepIdx)
-		}
-	}
-	if !in.TurnStart() {
-		return agyprogram.Inject(extra)
-	}
-	modes := h.run.RefreshModes()
-	if h.permNotice != nil {
-		if note := h.permNotice(); note != "" {
-			extra = strings.TrimSpace(extra + "\n" + note)
-		}
-	}
-	said := h.Talked(hook, h.Annotations(hook.SessionID), agenthook.Talk{RefreshModes: modes, PartMismatch: part})
-	return agyprogram.Inject(strings.TrimSpace(said.ForAI + "\n" + extra))
-}
-
-// model は、会話の始まりのフック: 会話のモデルとコンテキストの量を知らせる（サブエージェントの会話のモデルは知らせない）
-func (h agyHooks) model(in agyprogram.Input) []byte {
-	if in.Subagent() {
-		return agyprogram.Empty
-	}
-	hook := h.input(in)
-	h.sendModel(hook, in)
-	h.SendContextUse(hook, agyContextUse)
-	return agyprogram.Empty
-}
-
-// sendModel は、会話のモデルと effort を常駐に知らせ、知らせたモデルを会話の成果物のフォルダに書き留める（常駐が立っていなければ書き留めない。立ったあとの呼び出しで知らせる）
-func (h agyHooks) sendModel(hook agenthook.Input, in agyprogram.Input) {
-	if in.ModelName == "" {
-		return
-	}
-	model, effort := agyprogram.SplitModel(in.ModelName)
-	hook.Model, hook.Effort = model, &effort
-	if h.SendModel(hook) {
-		agyprogram.RememberModel(in.ArtifactDirectoryPath, in.ModelName)
-	}
-}
-
-// contextUse は、ツールを使い終えたフック: ツールを使い終えた事を知らせる。ファイルを編集したツールなら、編集先の worktree を知らせ、
-// 常駐が答えた文を次のモデルの呼び出しで会話に足すよう書き留める（PostToolUse の答えは会話に文を足せない）
-func (h agyHooks) contextUse(in agyprogram.Input) []byte {
-	hook := h.input(in)
-	h.SendContextUse(hook, agyContextUse)
-	if paths := agyprogram.EditPaths(in.ToolCall.Name, in.ToolCall.Args); len(paths) > 0 {
-		agyprogram.HoldWorktreeNotice(in.ArtifactDirectoryPath, h.WorktreeEditNotice(hook, paths))
-	}
-	return agyprogram.Empty
-}
-
-// stop は、ターンの終わりのフック: 作業名を ADE のワークスペースの表示名に書き、ターンの終わりを知らせる。
-// /compact 完了の Stop なら常駐と matomezu run にコンパクト完了を知らせる（参加文の渡し直しは次の PreInvocation で行う）。
-// 利用者が中断したのでないターンの終わりに、AI がする事が残っていれば、1 度だけ続けさせ、続けさせないときにリフレッシュリクエストを実行（または watch へ合図）する
-func (h agyHooks) stop(in agyprogram.Input) []byte {
-	hook := h.input(in)
-	if !in.Subagent() && agyprogram.CompactedTurnEnd(in) {
-		if _, ok := agyprogram.NewCheckpoint(in.ArtifactDirectoryPath, in.TranscriptPath); ok {
-			h.SendContextUse(hook, agyContextUse)
-			h.Compacted(hook.SessionID, 0)
-			h.run.Notify(agyprogram.RunEventCompacted, hook.SessionID, "")
-			return agyprogram.Empty
-		}
-	}
-	if !in.Subagent() {
-		h.WorkTitle(hook)
-	}
-	h.SendContextUse(hook, agyContextUse)
-	keepable := !in.Subagent() && !h.run.Pending() && in.KeepableTurnEnd()
-	if keepable {
-		if text := h.HandoffDue(hook); text != "" {
-			return agyprogram.KeepTurnGoing(text)
-		}
-	}
-	if agyprogram.RunEvent(in) == agyprogram.RunEventIdle {
-		h.run.Notify(agyprogram.RunEventIdle, hook.SessionID, "")
-	}
-	if keepable {
-		if modes := h.run.RefreshModes(); len(modes) > 0 {
-			if due := h.RefreshDue(hook.SessionID); slices.Contains(modes, due.Mode) {
-				h.run.RunRefresh(hook.SessionID, due)
-			}
-		} else {
-			h.RefreshReady(hook.SessionID)
-		}
-	}
-	return agyprogram.Empty
-}
-
-// agyContextUse は、Antigravity の会話のコンテキストの量と棒の上限を読む
-func agyContextUse(hook agenthook.Input) aiwire.ContextUse {
-	return agyprogram.ReadContextUse(hook.TranscriptPath, os.Getenv)
-}
-
 type antigravityPromptCmd struct{}
 
 // Run は、モデルの呼び出しの前のフックの答えを出す（フックは何があっても 0 で終える）
 func (antigravityPromptCmd) Run(call partCall) error {
-	_, _ = os.Stdout.Write(liveAgyHooks(true).prompt(stdinAgyInput(), call.newerPart()))
+	_, _ = os.Stdout.Write(liveAgyHooks(true).Prompt(stdinAgyInput(), call.newerPart()))
 	return nil
 }
 
@@ -498,7 +340,7 @@ type antigravityModelCmd struct{}
 
 // Run は、会話の始まりのフックの答えを出す
 func (antigravityModelCmd) Run() error {
-	_, _ = os.Stdout.Write(liveAgyHooks(false).model(stdinAgyInput()))
+	_, _ = os.Stdout.Write(liveAgyHooks(false).Model(stdinAgyInput()))
 	return nil
 }
 
@@ -506,7 +348,7 @@ type antigravityContextUseCmd struct{}
 
 // Run は、ツールを使い終えたフックの答えを出す
 func (antigravityContextUseCmd) Run() error {
-	_, _ = os.Stdout.Write(liveAgyHooks(false).contextUse(stdinAgyInput()))
+	_, _ = os.Stdout.Write(liveAgyHooks(false).ContextUse(stdinAgyInput()))
 	return nil
 }
 
@@ -514,22 +356,13 @@ type antigravityStopCmd struct{}
 
 // Run は、ターンの終わりのフックの答えを出す
 func (antigravityStopCmd) Run() error {
-	_, _ = os.Stdout.Write(liveAgyHooks(true).stop(stdinAgyInput()))
+	_, _ = os.Stdout.Write(liveAgyHooks(true).Stop(stdinAgyInput()))
 	return nil
 }
 
-// antigravityPartFailed は、部品の行を読めなかったフックの答えを out に書く: 原因の部品と直し方 text を、文を足せるフック（会話の始まりとターンの頭の呼び出し）でだけ会話に足す
+// antigravityPartFailed は、部品の行を読めなかったフックの答えを out に書く（text は原因の部品と直し方）
 func antigravityPartFailed(out io.Writer, text string) {
-	writeAgyPartFailed(out, stdinAgyInput(), text)
-}
-
-// writeAgyPartFailed は、フックの入力 in に、部品の行を読めなかった答え（原因の部品と直し方 text）を out に書く
-func writeAgyPartFailed(out io.Writer, in agyprogram.Input, text string) {
-	if in.HookEventName == agyprogram.SessionStartName || in.TurnStart() {
-		_, _ = out.Write(agyprogram.Inject(text))
-		return
-	}
-	_, _ = out.Write(agyprogram.Empty)
+	_, _ = out.Write(agyprogram.PartFailed(stdinAgyInput(), text))
 }
 
 // antigravityAfterInstall は、プラグインを入れたあと: matomezu の MCP 公開ツールを呼ぶ許可が足りなければ、端末の利用者に訊いてから Antigravity の設定に書き、
