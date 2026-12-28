@@ -6,6 +6,8 @@ import { useWorkrooms } from "../participant/hooks"
 import { EmojiText } from "../text/EmojiText"
 import styles from "./Recipient.module.css"
 
+export const RECIPIENT_FACE = 20 // スタンドの送り先の行の鳥の顔の大きさ
+
 // 送り先のワークルーム workroom の鳥の顔（大きさ size）。ワークルームが無ければ何も出さない
 export function RecipientFace({ workroom, size }: { workroom: string; size: number }) {
   const t = useMessages(kit)
@@ -19,14 +21,14 @@ export function RecipientFace({ workroom, size }: { workroom: string; size: numb
 }
 
 // 送り先を読むだけの 1 行: 「送り先」と、鳥の顔と名前
-export function RecipientLine({ workroom, size }: { workroom: string; size: number }) {
+export function RecipientLine({ workroom }: { workroom: string }) {
   const t = useMessages(kit)
   const room = useWorkrooms().find(r => r.id === workroom)
   if (!room) return null
   return (
     <p className={styles.line} data-note-recipient>
       <span className={styles.label}>{t("Send to")}</span>
-      <BirdFaceView bird={room.bird} palette={room.palette} size={size} />
+      <BirdFaceView bird={room.bird} palette={room.palette} size={RECIPIENT_FACE} />
       <span>
         <EmojiText text={room.name} />
       </span>

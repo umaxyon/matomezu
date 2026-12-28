@@ -1,7 +1,13 @@
-// 伝言を書く所の部品（AI に伝えるスタンドで使う）: 文と添える画像のテキストForm
+// 伝言を書く所の部品（AI に伝えるスタンドで使う）: 文と添える画像のテキストForm、文が長すぎるときの字の数、送れない理由、「読んだら消す」
 import { useEffect, useLayoutEffect, useRef } from "react"
+import { useMessages } from "../../../ui/i18n"
+import { useSettings } from "../../../ui/view-hooks"
 import { ImageTextArea } from "../image-attach/ImageTextArea"
+import { kit } from "../kit"
+import { numberText } from "../utils/shown-time"
+import { NOTE_TEXT_MAX, noteTextOver } from "./length"
 import styles from "./NoteForm.module.css"
+import stand from "./NoteStand.module.css"
 import { NOTE_IMAGES_MAX } from "./note"
 import { NOTE_TEXT_KEY_SCOPE } from "./send"
 
@@ -66,5 +72,53 @@ export function GrowingText({
       onAdded={onImagesAdded}
       onRemove={onImageRemove}
     />
+  )
+}
+
+// 送り先に送れない理由 reason と、伝言を送れないこと
+export function CannotSend({ reason }: { reason: string }) {
+  const t = useMessages(kit)
+  return (
+    <p className={stand.none} role="status">
+      {reason}
+      <br />
+      {t("A note cannot be sent")}
+    </p>
+  )
+}
+
+// 文が伝言の上限を超えている間だけ出す、字の数と超えた数（伝言も再送も押せない理由）
+export function NoteOver({ text }: { text: string }) {
+  const t = useMessages(kit)
+  const { lang } = useSettings()
+  const over = noteTextOver(text)
+  if (over === 0) return null
+  return (
+    <p className={stand.none} role="status">
+      {t("{count} / {limit} characters · {over} over", {
+        count: numberText(text.length, lang),
+        limit: numberText(NOTE_TEXT_MAX, lang),
+        over: numberText(over, lang),
+      })}
+    </p>
+  )
+}
+
+// 「読んだら消す」のチェックボックス
+export function RemoveOnRead({
+  checked,
+  disabled,
+  onChange,
+}: {
+  checked: boolean
+  disabled: boolean
+  onChange: (checked: boolean) => void
+}) {
+  const t = useMessages(kit)
+  return (
+    <label className={stand.removeOnRead}>
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={e => onChange(e.target.checked)} />
+      {t("Remove when read")}
+    </label>
   )
 }

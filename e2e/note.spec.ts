@@ -332,6 +332,25 @@ test("書いている間は Esc で付けずに閉じ、開き直すと書きか
   await expect(noteText(tellStand(page))).toHaveValue("")
 })
 
+test("書きかけのまま窓を読み直し、同じ箱でスタンドを開き直すと、文が戻って送り先も選ばれていて、そのまま付けられる", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  await addBox(page, 200, 150, "一")
+  const box = items(page).filter({ hasText: "一" })
+  await openTell(page, box)
+  await noteText(tellStand(page)).fill("書きかけ")
+  await page.reload()
+  await openTell(page, box)
+  await expect(noteText(tellStand(page))).toHaveValue("書きかけ")
+  await directTab(page)
+  const recipients = tellStand(page).getByRole("group", { name: "送り先", exact: true })
+  await expect(recipients.getByRole("radio", { checked: true })).toHaveCount(1)
+  await expect(noteText(tellStand(page))).toHaveValue("書きかけ")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  await expect(page.getByRole("button", { name: "伝言を開く" })).toHaveText("書きかけ")
+})
+
 test("書きかけのまま付ける先の箱をドラッグすると、箱が動き、スタンドも付いて動き、書きかけは残る", async ({ page }) => {
   await openFirstBook(page)
   await addBox(page, 200, 150, "一")
