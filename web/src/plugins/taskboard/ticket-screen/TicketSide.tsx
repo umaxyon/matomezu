@@ -1,11 +1,13 @@
 // チケットスクリーンの右の領域: 出し入れする枠と、その中の本文の枠（4 つの並べ方・最大化・編集とプレビュー）とアンサーシートの枠
 import { useMemo, useState } from "react"
-import { useMessages, useSettings, useUserSetting } from "../../../plugin-api/ui"
+import { NO_RECORD, type RecordOf } from "../../../plugin-api"
+import { RECORD_WAITING, useMessages, useSettings, useUserSetting } from "../../../plugin-api/ui"
 import { dateTimeText, wordLinksOf } from "../../base"
 import {
   ActionButton,
   HiddenPaneScope,
   IconButton,
+  LoadingArea,
   MARKDOWN_PANE_MODE_ICONS,
   MarkdownDocumentView,
   MaxButton,
@@ -19,6 +21,7 @@ import {
 } from "../../base/ui"
 import type { By } from "../by"
 import { kit } from "../kit"
+import type { TICKET } from "../ticket"
 import type { TicketScreenState } from "."
 import { SHEET_STATES, type SheetBubble } from "./sheets"
 import styles from "./TicketScreen.module.css"
@@ -60,11 +63,11 @@ export function Side({
   )
 }
 
-// 本文の枠: 帯（題・4 つの並べ方・最大化）と、編集（原文）とプレビュー
+// 本文の枠: 帯（題・4 つの並べ方・最大化）と、編集（原文）とプレビュー。本文が届くまでは、灰色の面に読み込み中と出す
 export function BodyPanes({
   back,
   ticket,
-  body,
+  record,
   mode,
   maximized,
   canEdit,
@@ -75,7 +78,7 @@ export function BodyPanes({
 }: {
   back: React.ReactNode
   ticket: string
-  body: string
+  record: RecordOf<typeof TICKET.id> | typeof RECORD_WAITING | typeof NO_RECORD // 本文まで全部のレコード
   mode: TicketScreenState["mode"]
   maximized: boolean
   canEdit: boolean
@@ -88,6 +91,8 @@ export function BodyPanes({
   const scroll = useAnchorsScroll(kit.name("ticket-body"))
   const source = useScreenRegionRef(kit.name("ticket-body-source"))
   const [composing, setComposing] = useState<string | null>(null) // 変換中の字（変換が決まるまで送らない）
+  const held = record !== RECORD_WAITING && record !== NO_RECORD
+  const body = held ? record.body : ""
   const document = useMarkdownDocument(body, ticket)
   // 本文の文中のチケットの番号は、今あるチケットのときだけリンクにする（原文は変えない）
   const refs = useTicketRefs(ticket)
@@ -115,41 +120,45 @@ export function BodyPanes({
         </div>
         {!back && <MaxButton maximized={maximized} onToggle={onMaximize} />}
       </div>
-      <div className={styles.panes} data-mode={mode}>
-        {mode !== "rendered-only" ? (
-          <TextArea
-            ref={source}
-            className={styles.source}
-            aria-label={t("Body (markdown)")}
-            readOnly={!canEdit}
-            value={composing ?? body}
-            onFocus={() => canEdit && onEditing(true)}
-            onBlur={() => onEditing(false)}
-            onCompositionStart={e => setComposing(e.currentTarget.value)}
-            onCompositionEnd={e => {
-              setComposing(null)
-              onBody(e.currentTarget.value)
-            }}
-            onChange={e => (composing !== null ? setComposing(e.target.value) : onBody(e.target.value))}
-          />
-        ) : null}
-        {mode !== "source-only" ? (
-          <div ref={scroll} className={styles.preview}>
-            {body ? (
-              <div className={styles.markdown} style={markdownDocumentOnSkin()}>
-                <MarkdownDocumentView
-                  document={document}
-                  softBreak={softBreak}
-                  wordLinks={wordLinks}
-                  onWordLink={refs.open}
-                />
-              </div>
-            ) : (
-              <p className={styles.empty}>{t("No body")}</p>
-            )}
-          </div>
-        ) : null}
-      </div>
+      {record === RECORD_WAITING ? <LoadingArea /> : null}
+      {record === NO_RECORD ? <p className={styles.empty}>{t("The body cannot be read")}</p> : null}
+      {held ? (
+        <div className={styles.panes} data-mode={mode}>
+          {mode !== "rendered-only" ? (
+            <TextArea
+              ref={source}
+              className={styles.source}
+              aria-label={t("Body (markdown)")}
+              readOnly={!canEdit}
+              value={composing ?? body}
+              onFocus={() => canEdit && onEditing(true)}
+              onBlur={() => onEditing(false)}
+              onCompositionStart={e => setComposing(e.currentTarget.value)}
+              onCompositionEnd={e => {
+                setComposing(null)
+                onBody(e.currentTarget.value)
+              }}
+              onChange={e => (composing !== null ? setComposing(e.target.value) : onBody(e.target.value))}
+            />
+          ) : null}
+          {mode !== "source-only" ? (
+            <div ref={scroll} className={styles.preview}>
+              {body ? (
+                <div className={styles.markdown} style={markdownDocumentOnSkin()}>
+                  <MarkdownDocumentView
+                    document={document}
+                    softBreak={softBreak}
+                    wordLinks={wordLinks}
+                    onWordLink={refs.open}
+                  />
+                </div>
+              ) : (
+                <p className={styles.empty}>{t("No body")}</p>
+              )}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </>
   )
 }

@@ -88,6 +88,7 @@ export const DE_TASKBOARD = {
     "Schreiben Sie, welche Tickets zu dieser Story gehören. KIs berücksichtigen das, wenn Sie sie bitten, Tickets anzulegen.",
   "@matomezu/taskboard:Changed elsewhere: open the prompt again": "Anderswo geändert. Prompt erneut öffnen",
   "@matomezu/taskboard:Edit the body": "Text bearbeiten",
+  "@matomezu/taskboard:The body cannot be read": "Der Text ist nicht lesbar",
   "@matomezu/taskboard:No body": "(Kein Text)",
   "@matomezu/taskboard:ticket": "Ticket",
   "@matomezu/taskboard:closedProject": "Abgeschlossenes Projekt",

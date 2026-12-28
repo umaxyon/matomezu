@@ -85,6 +85,7 @@ export const PT_BR_TASKBOARD = {
     "Escreva quais tickets pertencem a esta história, e as IAs levam isso em conta quando você pede que elas criem tickets.",
   "@matomezu/taskboard:Changed elsewhere: open the prompt again": "Alterado em outro lugar. Abra o prompt de novo",
   "@matomezu/taskboard:Edit the body": "Editar o corpo",
+  "@matomezu/taskboard:The body cannot be read": "O corpo não pode ser lido",
   "@matomezu/taskboard:No body": "(Sem corpo)",
   "@matomezu/taskboard:ticket": "Ticket",
   "@matomezu/taskboard:closedProject": "Projeto encerrado",

@@ -84,6 +84,7 @@ export const KO_TASKBOARD = {
     "이 스토리에 속하는 티켓을 적어 두면, AI가 티켓을 만들 때 이를 반영합니다.",
   "@matomezu/taskboard:Changed elsewhere: open the prompt again": "다른 곳에서 변경됨. 프롬프트를 다시 여십시오",
   "@matomezu/taskboard:Edit the body": "본문 편집",
+  "@matomezu/taskboard:The body cannot be read": "본문을 읽을 수 없습니다",
   "@matomezu/taskboard:No body": "(본문 없음)",
   "@matomezu/taskboard:ticket": "티켓",
   "@matomezu/taskboard:closedProject": "종료된 프로젝트",

@@ -2,7 +2,7 @@
 
 import { expect, test } from "bun:test"
 import { NO_STATE } from "../../../web/src/core/def/plugin-state"
-import type { Ticket } from "../../../web/src/plugins/taskboard/ticket"
+import type { WholeTicket } from "../../../web/src/plugins/taskboard/ticket"
 import { ticketLabelParts } from "../../../web/src/plugins/taskboard/ticket/label"
 import {
   boardsToShow,
@@ -21,7 +21,7 @@ import {
 
 const TICKET = "@matomezu/taskboard:ticket"
 const HISTORY = "@matomezu/taskboard:ticket-history"
-const ticket = (id: string, over: Partial<Ticket> = {}): Ticket => ({
+const ticket = (id: string, over: Partial<WholeTicket> = {}): WholeTicket => ({
   id,
   project: "p1",
   number: 1,
