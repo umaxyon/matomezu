@@ -3,6 +3,7 @@ import { expect, joinedAiAuth, type Locator, type Page, test } from "./fixtures"
 import { aiPerform, aiView, fullIds, joinedAiIn, userPerform } from "./helpers/ai"
 import { browserMenuStopped } from "./helpers/browser-menu"
 import { addList, addRow } from "./helpers/list"
+import { addPage } from "./helpers/new-book"
 import {
   chooseRecipient,
   directTab,
@@ -349,6 +350,46 @@ test("書きかけのまま窓を読み直し、同じ箱でスタンドを開�
   await expect(noteText(tellStand(page))).toHaveValue("書きかけ")
   await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
   await expect(page.getByRole("button", { name: "伝言を開く" })).toHaveText("書きかけ")
+})
+
+test("書きかけのまま窓を読み直し、覚えた送り先が空室のまま開き直すと、文は戻り、空室でない送り先が選ばれる。選び直した空室はそのまま", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  // ページタブを押し、マウスを紙へ戻す（タブの上に残すと、出たままの下の帯が道具の輪を隠す）
+  const toPage = async (name: string) => {
+    await page.getByRole("tab", { name }).click()
+    await page.mouse.move(640, 300)
+  }
+  await addPage(page)
+  await addBox(page, 200, 150, "二")
+  await toPage("ページ 1")
+  await addBox(page, 200, 150, "一")
+  const box = items(page).filter({ hasText: "一" })
+  await openTell(page, box)
+  await noteText(tellStand(page)).fill("書きかけ")
+  expect(
+    await userPerform(page, "@matomezu/base:workroom-add", {
+      name: "空き部屋",
+      bird: "@matomezu/base:bird-kind-suzume",
+    }),
+  ).toMatchObject({ ok: true })
+  await page.reload()
+  // 書きかけの無いページで空室を選んで閉じると、空室を送り先に覚える（書きかけはページごとに預かる）
+  await toPage("ページ 2")
+  await openTell(page, items(page).filter({ hasText: "二" }))
+  await chooseRecipient(page, "空き部屋")
+  await page.keyboard.press("Escape")
+  await expect(tellStand(page)).toHaveCount(0)
+  await toPage("ページ 1")
+  await openTell(page, box)
+  await expect(noteText(tellStand(page))).toHaveValue("書きかけ")
+  const recipients = tellStand(page).getByRole("group", { name: "送り先", exact: true })
+  await expect(recipients.getByRole("radio", { checked: true })).toHaveAccessibleName(/^e2e/)
+  await expect(tellStand(page).getByRole("button", { name: "伝言", exact: true })).toBeEnabled()
+  await chooseRecipient(page, "空き部屋")
+  await noteText(tellStand(page)).fill("書きかけの続き")
+  await expect(recipients.getByRole("radio", { checked: true })).toHaveAccessibleName(/^空き部屋/)
 })
 
 test("書きかけのまま付ける先の箱をドラッグすると、箱が動き、スタンドも付いて動き、書きかけは残る", async ({ page }) => {
