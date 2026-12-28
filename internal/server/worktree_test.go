@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// worktree 重複通知は、ほかの参加者の居る worktree を編集したときにだけ、編集した AI には答えで、居る AI には次の呼び出しの返事で、組ごとに 1 度だけ届く
+// worktree 重複通知は、ほかの参加者の居る worktree を編集したときにだけ、編集した AI には答えで、居る AI には次の呼び出しの結果で、組ごとに 1 度だけ届く
 func TestWorktreeNudgeIsToldOncePerPairWhenEditingWhereAnotherIs(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))

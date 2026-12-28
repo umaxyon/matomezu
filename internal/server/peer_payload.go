@@ -243,7 +243,7 @@ func (h *Hub) unattendedReceiver(env Envelope) bool {
 }
 
 // carryLaterHeld は、ほかのホストへ運ぶ 1 通 ds を、ホストごとのキューに入れる（キューが一杯なら、その 1 通は運ばずに届かなかった結果の先を行う）。
-// 返事を受けるレシーバーを書いた物は、運ぶ前に、そのホストから返事を待つ物として覚える（運べなければ忘れる。h.mu を持って呼ぶ）
+// リプライを受けるレシーバーを書いた物は、運ぶ前に、そのホストからリプライを待つ物として覚える（運べなければ忘れる。h.mu を持って呼ぶ）
 func (h *Hub) carryLaterHeld(ds []delivery) {
 	if len(ds) == 0 {
 		return
@@ -334,7 +334,7 @@ func notCarriedText(d delivery, why Performed) string {
 	return text + "); matomezu does not send it again"
 }
 
-// notCarried は、ほかのホストへの 1 通 d が届かなかった（理由 why）ので、返事と承認を待つ覚えを忘れ、その届かなかった結果の先を行う。書いていなければ常駐のログに残し、送り手が AI ならその AI に常駐メッセージで知らせる（h.mu を持たずに呼ぶ）
+// notCarried は、ほかのホストへの 1 通 d が届かなかった（理由 why）ので、リプライと承認を待つ覚えを忘れ、その届かなかった結果の先を行う。書いていなければ常駐のログに残し、送り手が AI ならその AI に常駐メッセージで知らせる（h.mu を持たずに呼ぶ）
 func (h *Hub) notCarried(d delivery, why Performed) {
 	h.mu.Lock()
 	h.forgetSentHeld(d.toHost, d.envelope.ID)
@@ -355,8 +355,8 @@ func (h *Hub) notCarried(d delivery, why Performed) {
 	h.receiveAll(more)
 }
 
-// replyToHost は、ほかのホスト hostID のアクションが返事を待つ 1 通 req.ReplyTo へ、ワークルーム room の AI が返事（引数 req.Args）を封筒で送り返し、
-// そのホストで返事を受けたレシーバーの答えを返す（h.mu を持たずに呼ぶ）
+// replyToHost は、ほかのホスト hostID のアクションがリプライを待つ 1 通 req.ReplyTo へ、ワークルーム room の AI がリプライ（引数 req.Args）を封筒で送り返し、
+// そのホストでリプライを受けたレシーバーの答えを返す（h.mu を持たずに呼ぶ）
 func (h *Hub) replyToHost(hostID, room string, req MessageRequest) MessageSent {
 	e := h.entrance.Load()
 	if e == nil {
@@ -390,8 +390,8 @@ func (h *Hub) replyToHost(hostID, room string, req MessageRequest) MessageSent {
 	return sent
 }
 
-// receiveReply は、ほかのホストの AI が、こちらのアクションが返事を待つ 1 通へ送り返した返事の封筒 env を、返事を受けるレシーバーで行い、その答えを返す。
-// こちらがそのホストから返事を待つ 1 通にだけ受ける（そのホストの receiverPayloads に関わらない）。レシーバーが断ったら、もう一度返せるように覚えを戻す。
+// receiveReply は、ほかのホストの AI が、こちらのアクションがリプライを待つ 1 通へ送り返したリプライの封筒 env を、リプライを受けるレシーバーで行い、その答えを返す。
+// こちらがそのホストからリプライを待つ 1 通にだけ受ける（そのホストの receiverPayloads に関わらない）。レシーバーが断ったら、もう一度返せるように覚えを戻す。
 // 同じ封筒が二度届いたら、前の答えを返す（h.mu を持たずに呼ぶ）
 func (h *Hub) receiveReply(env Envelope) MessageSent {
 	host := env.From.Host
@@ -408,7 +408,7 @@ func (h *Hub) receiveReply(env Envelope) MessageSent {
 		return MessageSent{Reason: "no-reply-wait", Detail: "no message from this host waits for a reply with that replyTo (a message takes one reply)"}
 	}
 	h.replies.forget(env.InReplyTo)
-	h.undeliveredWaits.forget(undeliveredWaitKey(host, env.InReplyTo)) // 返事が来たので、承認待ちのまま終わる事はもう無い
+	h.undeliveredWaits.forget(undeliveredWaitKey(host, env.InReplyTo)) // リプライが来たので、承認待ちのまま終わる事はもう無い
 	h.mu.Unlock()
 	r.to, r.plugin = w.to, w.plugin
 	done, more := h.receiveOne(r)
@@ -421,7 +421,7 @@ func (h *Hub) receiveReply(env Envelope) MessageSent {
 	return replySent(done)
 }
 
-// replySent は、返事を受けたレシーバーの答え done を、返事を送った AI への答えにする
+// replySent は、リプライを受けたレシーバーの答え done を、リプライを送った AI への答えにする
 func replySent(done Performed) MessageSent {
 	if !done.OK {
 		return MessageSent{Reason: done.Reason, Detail: done.Detail}
@@ -442,7 +442,7 @@ func undeliveredWaitKey(hostID, id string) string { return hostID + "\x00" + id 
 // undeliveredWaitHost は、覚えの鍵 k のホスト id
 func undeliveredWaitHost(k string) string { host, _, _ := strings.Cut(k, "\x00"); return host }
 
-// forgetSentHeld は、ホスト hostID へ送った封筒 id の、返事・届かなかった結果の先・捨てた知らせのための覚えを忘れる（h.mu を持って呼ぶ）
+// forgetSentHeld は、ホスト hostID へ送った封筒 id の、リプライ・届かなかった結果の先・捨てた知らせのための覚えを忘れる（h.mu を持って呼ぶ）
 func (h *Hub) forgetSentHeld(hostID, id string) {
 	if w, ok := h.replies.get(id); ok && w.peer == hostID {
 		h.replies.forget(id)

@@ -87,7 +87,7 @@ export function ToolSwitch({
   const landmark = useLandmarkRef<HTMLButtonElement>(TOOL_SWITCH_LANDMARK.id)
   const birdIcon = useLandmarkRef<HTMLSpanElement>(BIRD_TOOL_LANDMARK.id)
   const birdButton = useLandmarkRef<HTMLButtonElement>(BIRD_TOOL_LANDMARK.id)
-  // 鳥ツールを使えるか（伝言の宛先の AI が参加していなければ使えない）。使えなければ、前に出せない絵でなく、ボタンの全体を鳥ツールのランドマークにする
+  // 鳥ツールを使えるか（伝言の送り先の AI が参加していなければ使えない）。使えなければ、前に出せない絵でなく、ボタンの全体を鳥ツールのランドマークにする
   const birdUsable = order.includes(BIRD_TOOL.id) && !unusable.includes(BIRD_TOOL.id)
   const read = useReadState()
   const { setTool } = useStoreActions()

@@ -31,10 +31,10 @@ type Perform struct {
 	Key            string              `json:"key,omitempty"`
 	// TimeoutSec は、バルクを待つ秒数（省略は 5、上限 60）
 	TimeoutSec int `json:"timeoutSec,omitempty"`
-	// Versions は、AI が添えた読んだページの版（ページの id → 版。AI の口だけが入れる。窓からは受けない）
+	// Versions は、AI が添えた読んだページの版（ページの id → 版。エンドポイント(MCP)だけが入れる。窓からは受けない）
 	Versions map[string]int64 `json:"-"`
-	By       string           `json:"-"` // 頼んだのが AI なら "ai"（AI の口だけが入れる。窓からは受けない）
-	// Participant は、AI の口が受け取った参加者の id（窓からは受けない）
+	By       string           `json:"-"` // 頼んだのが AI なら "ai"（エンドポイント(MCP)だけが入れる。窓からは受けない）
+	// Participant は、エンドポイント(MCP)が受け取った参加者の id（窓からは受けない）
 	Participant string `json:"-"`
 	// ended は、常駐がセッションが終わったと見て参加者を外す頼みか（leave だけが入れる。外れた記録の訳。departure.go）
 	ended bool
@@ -92,7 +92,7 @@ type Performed struct {
 	// 名前が重なる断り（title-taken）で、重なった相手がシステムフォルダのときの、その印（定義の id。AI に見せる名前は英語なので、利用者の言語で重なった相手が分かるように）
 	SystemFolder string          `json:"systemFolder,omitempty"`
 	Result       json.RawMessage `json:"result,omitempty"`
-	// Results は、アクションごとの結果（バルクの順。AI がいくつものアクションを 1 回で頼んだときに、AI の口が返す）
+	// Results は、アクションごとの結果（バルクの順。AI がいくつものアクションを 1 回で頼んだときに、エンドポイント(MCP)が返す）
 	Results []json.RawMessage `json:"-"`
 	// Library は、書庫の履歴に入るアクションが変えたページとフォルダごとの前と後（engine.Output の Library。ack で送った窓に返す）
 	Library json.RawMessage `json:"-"`
@@ -239,7 +239,7 @@ func (h *Hub) performHeld(p Perform) (Performed, []pendingReceive, error) {
 	if err := h.store.Apply(plan.batch); err != nil {
 		return Performed{}, nil, err
 	}
-	// 起動時は書庫を整えるだけ。窓への通知や、退室した参加者の返事待ちを片付ける通常操作の後処理は行わない。
+	// 起動時は書庫を整えるだけ。窓への通知や、退室した参加者のリプライ待ちを片付ける通常操作の後処理は行わない。
 	if p.catalogInitial {
 		plan.quiet = true
 		h.applyWrites(plan, out, p, by, act)
@@ -271,7 +271,7 @@ func (h *Hub) performHeld(p Perform) (Performed, []pendingReceive, error) {
 		h.deliverHost(e)
 	}
 	h.wakeOnParticipants(requested, cancelled)
-	// 外れた参加者のキューは、引き継いだ参加者へ移すか捨てる（leavers.go。参加の知らせの後ろに並べる）。移さなかった承認待ちは捨てて送り手に知らせ、返事を待つ 1 通は知らせずに消す
+	// 外れた参加者のキューは、引き継いだ参加者へ移すか捨てる（leavers.go。参加の知らせの後ろに並べる）。移さなかった承認待ちは捨てて送り手に知らせ、リプライを待つ 1 通は知らせずに消す
 	h.settleLeaversHeld(leaving)
 	h.signalWatchSessionsLocked()
 	h.dropGonePendingHeld() // pending_message.go

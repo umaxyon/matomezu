@@ -41,7 +41,7 @@ func joinFromSession(t *testing.T, url, link, host, session string) string {
 	return joined.Participant
 }
 
-// wakes は、通り道 l に流れる知らせの文の全部（流すたびに「渡せた」を返す。知らせはアクションの返事より前に入るので、待たない）
+// wakes は、通り道 l に流れる知らせの文の全部（流すたびに「渡せた」を返す。知らせはアクションの呼び出しの結果より前に入るので、待たない）
 func wakes(hub *Hub, l *wakeLine) []string {
 	var out []string
 	for {

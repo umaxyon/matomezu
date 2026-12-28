@@ -18,7 +18,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/mcp"
 )
 
-// httpAPI は、合言葉を付けて常駐の AI の入口を呼ぶ。
+// httpAPI は、合言葉を付けて常駐のエンドポイント(MCP)を呼ぶ。
 // 常駐を立て直すと合言葉もアドレスの先も変わるので、401 か、つなげなかった（送る前に断られた）ときは、
 // reconnect でつなぎ方を取り直して（止まっていれば立て直して）1 度だけやり直す
 type httpAPI struct {
@@ -223,7 +223,7 @@ func otherVersionNote(running string) string {
 	return fmt.Sprintf("matomezu: the matomezu server is version %s, but the matomezu of this conversation is %s. Tell the user that restarting this conversation uses the new version.", running, version)
 }
 
-// withNotice は、常駐が返した知らせ（あれば）の後ろに text を足した返事の見出し
+// withNotice は、常駐が返した知らせ（あれば）の後ろに text を足した呼び出しの結果の見出し
 func withNotice(h http.Header, text string) http.Header {
 	out := h.Clone()
 	if out == nil {
@@ -240,7 +240,7 @@ func withNotice(h http.Header, text string) http.Header {
 
 // send は 1 度だけ呼ぶ。stale は、つなぎ方が古いかもしれない（401 か、つなげなかった）とき。
 // 送ったあとに答えが来なかったときは、常駐がもう行ったかもしれないので stale にしない。
-// 常駐が断った返事でも、見出しを返す（常駐は知らせを見出しに載せてキューから外しているので、捨てると知らせが消える）
+// 常駐が呼び出しを断っても、見出しを返す（常駐は知らせを見出しに載せてキューから外しているので、捨てると知らせが消える）
 func send(s *home.Server, method, path string, body []byte, header http.Header) (out json.RawMessage, reply http.Header, stale bool, err error) {
 	res, err := request(s, method, path, body, 60*time.Second, header)
 	if err != nil {

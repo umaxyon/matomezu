@@ -464,7 +464,7 @@ func withCallArg(schema map[string]any, arg CallArg) map[string]any {
 
 // callTool は MCP 公開ツールを呼び、AI に返す文と、matomezu の側の失敗か（isError にする）を返す。
 // 断り（呼び方の誤り・できない理由）は失敗にせず、文で断りと直し方を言う。matomezu の側の失敗は、常駐につながらない・常駐の答えが読めないなど、AI が呼び方を直しても済まない物
-// 常駐の返事に AI への知らせ（参加しましたなど）があれば、どの MCP 公開ツールでも文の末尾に足す。文のあとに渡す画像（read_image）があれば、それも返す
+// 常駐の呼び出しの結果に AI への知らせ（参加しましたなど）があれば、どの MCP 公開ツールでも文の末尾に足す。文のあとに渡す画像（read_image）があれば、それも返す
 func callTool(c *conn, name string, raw json.RawMessage) (string, *imageBlock, bool) {
 	c.notice, c.image, c.tool, c.reached = "", nil, name, false
 	text, fault := dispatch(c, name, raw)

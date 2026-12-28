@@ -128,7 +128,7 @@ func TestTheLANScreenFollowsTheSetting(t *testing.T) {
 	}
 }
 
-// LAN の画面の入口は、画面の口・画面コードを打つ口・画面のファイルのほかは無い物として答える（AI の口は合言葉があっても通さない）。
+// LAN の画面の入口は、画面の口・画面コードを打つ口・画面のファイルのほかは無い物として答える（エンドポイント(MCP)は合言葉があっても通さない）。
 // 宛先がこの常駐の名前でない頼み・ほかのサイトのページからの頼みは断る。画面コードで受けた cookie は Secure で、その cookie で画面の口を使える
 func TestTheLANScreenPassesOnlyTheScreen(t *testing.T) {
 	t.Parallel()

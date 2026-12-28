@@ -1,12 +1,12 @@
 package server
 
-// 呼び出しの返事に載せた知らせが、AI に渡ったかを確かめる: AI のプログラムには、ツールの返事を自分のスクリプトで受け、その一部だけを AI に渡す物がある。
-// 返事に載せただけでは渡せたと言えないので、渡ったかをフックが確かめると名乗った（checksReplies）セッションの参加者には、返事に載せた知らせを、確かめた答えが来るまでキューに残す（wakeItem の replied）。
+// 呼び出しの結果に載せた知らせが、AI に渡ったかを確かめる: AI のプログラムには、ツールの呼び出しの結果を自分のスクリプトで受け、その一部だけを AI に渡す物がある。
+// 呼び出しの結果に載せただけでは渡せたと言えないので、渡ったかをフックが確かめると名乗った（checksReplies）セッションの参加者には、呼び出しの結果に載せた知らせを、確かめた答えが来るまでキューに残す（wakeItem の replied）。
 // ターンの終わりのフックが、確かめていない知らせを訊き（RepliedNotices）、会話の記録と照らして答える（HeardReplies）。渡っていた物はキューから外し、渡っていない物は起こす知らせとして流し直す。
 // 外れた参加者の会話に結果で伝えた、外れた事の知らせも同じに確かめる（departure.go の Reply。キューでなく、外れた参加者の記録が持つ）。
-// 名乗らないセッションの参加者には、返事に載せたら渡せたとする。会話を空にする頼みは、ターンの終わりの問いへの答えでも渡すので、残さない（refresh.go）。
+// 名乗らないセッションの参加者には、呼び出しの結果に載せたら渡せたとする。会話を空にする頼みは、ターンの終わりの問いへの答えでも渡すので、残さない（refresh.go）。
 //
-//	POST /api/ai/replied-notices        {"sessionId"} そのセッションの参加者の、返事に載せてまだ確かめていない知らせ {"since", "notices": [{"id", "text"}]}（since は一番古い物を載せた時点。無ければ notices は空）
+//	POST /api/ai/replied-notices        {"sessionId"} そのセッションの参加者の、呼び出しの結果に載せてまだ確かめていない知らせ {"since", "notices": [{"id", "text"}]}（since は一番古い物を載せた時点。無ければ notices は空）
 //	POST /api/ai/replied-notices/heard  {"sessionId", "heard": [id], "unheard": [id]} 確かめた答え。{} を返す
 
 import (
@@ -22,10 +22,10 @@ import (
 type heldReply struct {
 	ID   int64     `json:"id"` // 知らせの番号（キューの知らせと同じ並びから振る）
 	Text string    `json:"text"`
-	At   time.Time `json:"at"` // 返事に載せた時点
+	At   time.Time `json:"at"` // 呼び出しの結果に載せた時点
 }
 
-// holdRepliedHeld は、参加者 id のキューの知らせ it を、呼び出しの返事に載せたあとも、渡ったと確かめるまでキューに残すか（残すなら、載せた印を付ける。h.mu を持って呼ぶ）
+// holdRepliedHeld は、参加者 id のキューの知らせ it を、呼び出しの結果に載せたあとも、渡ったと確かめるまでキューに残すか（残すなら、載せた印を付ける。h.mu を持って呼ぶ）
 func (h *Hub) holdRepliedHeld(id string, it *wakeItem, now time.Time) bool {
 	if !h.checksReplies[id] || it.kind == wakeHandoff {
 		return false
@@ -34,8 +34,8 @@ func (h *Hub) holdRepliedHeld(id string, it *wakeItem, now time.Time) bool {
 	return true
 }
 
-// passesReplyHeld は、呼び出しの返事に載せたのに AI に渡らなかった知らせ it を、次の返事には載せずに通り道に任せるか（同じ返事の受け方で、また捨てられる。
-// 届く通り道が無い物と、返事でしか渡せない物は、返事に載せる。h.mu を持って呼ぶ）
+// passesReplyHeld は、呼び出しの結果に載せたのに AI に渡らなかった知らせ it を、次の呼び出しの結果には載せずに通り道に任せるか（同じ結果の受け方で、また捨てられる。
+// 届く通り道が無い物と、呼び出しの結果でしか渡せない物は、呼び出しの結果に載せる。h.mu を持って呼ぶ）
 func (h *Hub) passesReplyHeld(id string, it wakeItem) bool {
 	if !it.unheard || it.replyOnly || it.pointed {
 		return false
@@ -64,7 +64,7 @@ func (h *Hub) repliedSessionHeld(sessionID string) []string {
 	return ids
 }
 
-// RepliedNotices は、セッション sessionID の参加者の、呼び出しの返事に載せて、AI に渡ったかをまだ確かめていない知らせ
+// RepliedNotices は、セッション sessionID の参加者の、呼び出しの結果に載せて、AI に渡ったかをまだ確かめていない知らせ
 func (h *Hub) RepliedNotices(sessionID string) aiwire.RepliedNotices {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -93,7 +93,7 @@ func (h *Hub) RepliedNotices(sessionID string) aiwire.RepliedNotices {
 	return out
 }
 
-// HeardReplies は、セッション sessionID の参加者の、呼び出しの返事に載せた知らせのうち、AI に渡っていた物 heard と渡っていなかった物 unheard を受ける。
+// HeardReplies は、セッション sessionID の参加者の、呼び出しの結果に載せた知らせのうち、AI に渡っていた物 heard と渡っていなかった物 unheard を受ける。
 // 渡っていなかった「参加しました」は、伝えていないことに戻して、参加の知らせで起こす。
 // 渡っていなかった、外れた事の知らせも、伝えていないことに戻す（heardDepartureHeld）
 func (h *Hub) HeardReplies(sessionID string, heard, unheard []string) error {
@@ -118,7 +118,7 @@ func (h *Hub) HeardReplies(sessionID string, heard, unheard []string) error {
 				continue
 			}
 			logWake("%d (%s) on a reply did not enter the conversation of participant %s", it.seq, it.kind, id)
-			// 「届いた」だけを渡し済みの物（pointed）は、そのままにして次の呼び出しの返事に載せる（「届いた」で何度も起こさない）
+			// 「届いた」だけを渡し済みの物（pointed）は、そのままにして次の呼び出しの結果に載せる（「届いた」で何度も起こさない）
 			it.replied, it.unheard = time.Time{}, true
 			kept = append(kept, it)
 		}
@@ -130,7 +130,7 @@ func (h *Hub) HeardReplies(sessionID string, heard, unheard []string) error {
 	return nil
 }
 
-// heardJoinedHeld は、参加者 id の返事に載せた「参加しました」について、HeardReplies の答えを当てる（h.mu を持って呼ぶ）
+// heardJoinedHeld は、参加者 id の呼び出しの結果に載せた「参加しました」について、HeardReplies の答えを当てる（h.mu を持って呼ぶ）
 func (h *Hub) heardJoinedHeld(id string, heard, unheard []string) error {
 	n := h.participantNotes[id]
 	if n.JoinedReply == nil {
@@ -182,7 +182,7 @@ func (h *Hub) heldReplyHeld(checks bool, text string, now time.Time) *heldReply 
 	return &heldReply{ID: h.wakeSeq, Text: text, At: now}
 }
 
-// HeardChecksReplies は、セッション sessionID のフックが、呼び出しの返事に載せた知らせが AI に渡ったかを確かめると名乗ったことを受ける
+// HeardChecksReplies は、セッション sessionID のフックが、呼び出しの結果に載せた知らせが AI に渡ったかを確かめると名乗ったことを受ける
 func (h *Hub) HeardChecksReplies(sessionID string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()

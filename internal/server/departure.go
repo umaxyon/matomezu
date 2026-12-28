@@ -254,7 +254,7 @@ func (h *Hub) replyDepartureHeld(i int, subagent string, now time.Time) string {
 }
 
 // heardDepartureHeld は、記録 i の結果に載せた文について、HeardReplies の答えを当てる（h.mu を持って呼ぶ）。
-// 渡っていなければ、伝えていないことに戻す（次のターンの始まりか呼び出しの結果の、先に来た方で伝える）。断られた・キャンセルされた参加者は、返事を待っているのでもう一度起こす
+// 渡っていなければ、伝えていないことに戻す（次のターンの始まりか呼び出しの結果の、先に来た方で伝える）。断られた・キャンセルされた参加者は、参加の結果を待っているのでもう一度起こす
 func (h *Hub) heardDepartureHeld(i int, heard, unheard []string) {
 	if i < 0 || h.departures[i].Reply == nil {
 		return

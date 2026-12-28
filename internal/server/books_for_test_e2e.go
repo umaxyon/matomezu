@@ -242,7 +242,7 @@ func (h *Hub) putOutsidePagesForTest(pages []json.RawMessage) error {
 }
 
 // joinedAIForTest は、参加が確定した AI の参加者（受け入れ済みで準備中でない）を、ワークルーム e2e-room（無ければ置く）に 1 人置く（まだ無ければ。アクションも郵便も通さない）。参加の id を返す。
-// AI はアクションを、参加が確定してワークルームに入るまで使えないので、AI の入口を使うテストの用意に使う
+// AI はアクションを、参加が確定してワークルームに入るまで使えないので、エンドポイント(MCP)を使うテストの用意に使う
 func (h *Hub) joinedAIForTest() (string, error) {
 	const id = "e2e-ai"
 	h.mu.Lock()

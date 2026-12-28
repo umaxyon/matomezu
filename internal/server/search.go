@@ -1,9 +1,9 @@
 package server
 
 // 横断検索: チケットやチケット履歴などの文字を、言葉で探す。探す仕組みは置き場所の 1 つ（storage.Search）で、画面と AI は同じ Hub.Search を呼び、返し方だけが違う。
-// 探せるのは、searchTexts を書いた種類。AI の口は、さらに aiBrief を書いた種類だけ（横断検索の当たりに種類の aiBrief の 1 行を添えるため。画面の口は書かない種類も探し、brief は空）。
+// 探せるのは、searchTexts を書いた種類。エンドポイント(MCP)は、さらに aiBrief を書いた種類だけ（横断検索の当たりに種類の aiBrief の 1 行を添えるため。画面の口は書かない種類も探し、brief は空）。
 //
-//	GET /api/ai/search（AI）・GET /api/search（画面）  ?term=言葉（何度でも。OR）&kinds=[{"kind":"種類の id","where":{"索引キー":値}}]（任意の JSON）&limit=&offset=&unlisted=hide|include|only（AI の口の既定は hide、画面の口は include）
+//	GET /api/ai/search（AI）・GET /api/search（画面）  ?term=言葉（何度でも。OR）&kinds=[{"kind":"種類の id","where":{"索引キー":値}}]（任意の JSON）&limit=&offset=&unlisted=hide|include|only（エンドポイント(MCP)の既定は hide、画面の口は include）
 //	  → {"total": 横断検索の当たりの総数, "hits": [{"kind","id","part"（title か body）,"brief","snippet"（当たった所の前後）,"label"?（画面の口だけ）,"of"?: {"kind","id"}（親）}], "more"?: 残りの数, "next"?: 続きの offset}
 
 import (
@@ -25,7 +25,7 @@ const (
 	searchLimitMax     = 50
 	searchTermsMax     = 10
 	searchTermRunesMax = 100
-	// 画面の口の件数の上限（当たった id を全部使うので、AI の口より大きい）
+	// 画面の口の件数の上限（当たった id を全部使うので、エンドポイント(MCP)より大きい）
 	screenSearchLimitMax = 1000
 )
 
@@ -45,7 +45,7 @@ type SearchQuery struct {
 	// MaxLimit は Limit の上限（0 なら searchLimitMax）
 	Unlisted string
 	MaxLimit int
-	// Screen は画面の口か（aiBrief を書かない種類も探す）。AI の口は searchTexts と aiBrief の両方を書いた種類だけ探す。
+	// Screen は画面の口か（aiBrief を書かない種類も探す）。エンドポイント(MCP)は searchTexts と aiBrief の両方を書いた種類だけ探す。
 	// Visitor はビジターの窓の頼みか（ビジターの窓に見せる種類だけ探す）
 	Screen  bool
 	Visitor bool
@@ -280,7 +280,7 @@ func (h *Hub) searchConds(k SearchKind) ([]storage.Cond, string) {
 }
 
 // search は GET /api/ai/search と GET /api/search の頼みを Hub.Search にする。
-// AI の口は載せない物を既定で除き（unlisted の既定 hide）、件数の上限は searchLimitMax。画面の口は、横断検索の当たりを全部使うので既定で含め（include）、上限は screenSearchLimitMax
+// エンドポイント(MCP)は載せない物を既定で除き（unlisted の既定 hide）、件数の上限は searchLimitMax。画面の口は、横断検索の当たりを全部使うので既定で含め（include）、上限は screenSearchLimitMax
 func (o Options) search(screen bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) { o.searchWith(w, r, screen) }
 }

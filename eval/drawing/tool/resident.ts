@@ -147,7 +147,7 @@ export async function userData(r: Resident): Promise<{ records: unknown }> {
   return (await res.json()) as { records: unknown }
 }
 
-// AI の入口で読む（参加していなくても読める物）
+// エンドポイント(MCP)で読む（参加していなくても読める物）
 export async function aiGet<T>(r: Resident, path: string): Promise<T> {
   const res = await fetch(`${r.url}${path}`, { headers: { Authorization: `Bearer ${r.token}` } })
   if (!res.ok) throw new Error(`${path}: ${res.status} ${await res.text()}`)

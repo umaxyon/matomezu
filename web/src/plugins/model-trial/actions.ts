@@ -120,7 +120,7 @@ export const TRIAL_START = kit.defineAction({
 
 export type ArgsOfTrialStart = z.output<typeof TRIAL_START.args>
 
-// 返信の項目の返事を受けるレシーバー: できた時点を残す（答えの正しさは問わない。返し方だけを試す）
+// 返信の項目のリプライを受けるレシーバー: できた時点を残す（答えの正しさは問わない。返し方だけを試す）
 export const TRIAL_REPLY = kit.defineAction({
   id: "trial-reply",
   title: "Reply in a model trial",

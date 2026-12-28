@@ -66,7 +66,7 @@ function readOf(call: RecordedCall): string {
   }
 }
 
-// 項目 item（頼んだ時点 askedAt）ができたか。返信は、届いた返事を受けたアクションが記録するので、ここでは見ない
+// 項目 item（頼んだ時点 askedAt）ができたか。返信は、届いたリプライを受けたアクションが記録するので、ここでは見ない
 function isDone(trial: Trial, item: TrialItem, askedAt: string, sight: TrialSight): boolean {
   const passed = sight.calls.filter(c => c.outcome === "ok")
   switch (item) {

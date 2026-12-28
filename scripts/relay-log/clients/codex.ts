@@ -31,7 +31,7 @@ export type Item = {
   output?: unknown
   [key: string]: unknown
 }
-// 毎回全文が送り直される（previous_response_id は使わない）。instructions と tools も使わず、道具の説明は input の頭に入る
+// 毎回全文が送り直される（previous_response_id は使わない）。instructions と tools も使わず、ツールの説明は input の頭に入る
 export type ResponsesBody = { model?: string; input?: Item[]; [key: string]: unknown }
 
 const textsOf = (item: Item): ContentPart[] =>
@@ -39,7 +39,7 @@ const textsOf = (item: Item): ContentPart[] =>
 
 const isMessage = (item: Item, role: string) => item.type === "message" && item.role === role
 
-// exec は JavaScript の中から tools.<名前>(...) で道具を呼ぶ。名前は、その中の最初の MCP の道具（tools.mcp__…）、無ければ最初の
+// exec は JavaScript の中から tools.<名前>(...) でツールを呼ぶ。名前は、その中の最初の MCP 公開ツール（tools.mcp__…）、無ければ最初の
 // tools.<名前>（シェルの exec_command など）、どちらも無ければ exec。1 つの exec で複数を呼んでも、結果はその exec の出力の全体を
 // この 1 つの名前で数える
 export function execToolName(input: string, fallback = "exec"): string {
@@ -63,7 +63,7 @@ function toolResults(value: unknown): ToolResult[] {
   return [{ id: item.call_id, chars: chars(item.output) }]
 }
 
-// additional_tools の道具の名前空間を開いた、道具 1 つずつ
+// additional_tools のツールの名前空間を開いた、ツール 1 つずつ
 const flatTools = (items: Item[]): { ns?: string; tool: Tool }[] =>
   items
     .filter(i => i.type === "additional_tools")
@@ -121,7 +121,7 @@ export function divergeAt(prev: string[] | undefined, cur: string[]): string {
 }
 
 // join のあとに入る「Workroom name: <名前>」の最後の 1 つ。フックの文は user と developer のどちらの message の文からも探す
-// （道具の結果に入る join の答えは見ない）
+// （ツールの結果に入る join の答えは見ない）
 export function workroomNameOf(body: ResponsesBody): string | undefined {
   let name: string | undefined
   for (const i of body.input ?? []) {
@@ -176,7 +176,7 @@ function toolGroup(name: string): Group {
 // 利用者の入力より後ろの developer の message は、フックが足した文（話しかけのフックの additionalContext）
 const DEVELOPER: { re: RegExp; label: string; group: Group }[] = [
   { re: /^<skills_instructions>/, label: "スキルの一覧", group: "スキル" },
-  { re: /^<tools>/, label: "遅延の道具の名前空間の一覧", group: "他の MCP" },
+  { re: /^<tools>/, label: "遅延のツールの名前空間の一覧", group: "他の MCP" },
 ]
 // user の message の文の頭の見出し。無い物は利用者の入力、ほかの <見出し> は不明
 const USER: { re: RegExp; label: string; group: Group }[] = [
@@ -206,7 +206,7 @@ function textGroup(role: string, text: string, talked: boolean): { label: string
 
 const asText = (c: unknown) => (typeof c === "string" ? c : JSON.stringify(c, null, 1))
 
-// 道具の結果の文（input_text の並びなら文をつないだ物）
+// ツールの結果の文（input_text の並びなら文をつないだ物）
 const outputText = (output: unknown) =>
   Array.isArray(output) && output.every(p => typeof (p as ContentPart)?.text === "string")
     ? output.map(p => (p as ContentPart).text).join("")
@@ -245,7 +245,7 @@ export function classify(body: ResponsesBody, usage: Usage = {}): Part[] {
             : toolGroup(t.name ?? "")
         parts.push({
           where: `${where}.tools[${k}]`,
-          label: `${t.type === "namespace" ? "道具の名前空間" : "道具"} ${t.name ?? "?"}`,
+          label: `${t.type === "namespace" ? "ツールの名前空間" : "ツール"} ${t.name ?? "?"}`,
           group,
           chars: JSON.stringify(t).length,
           text: JSON.stringify(t, null, 1),
@@ -365,7 +365,7 @@ export const codex: Client<ResponsesBody> = {
   toolUses,
   toolResults,
   factsOf,
-  // 道具の説明（additional_tools）も input の頭の項目なので、並びの項目として 1 度だけ保存される
+  // ツールの説明（additional_tools）も input の頭の項目なので、並びの項目として 1 度だけ保存される
   split: ({ input, ...rest }) => ({ rest, fixed: {}, list: { name: "input", items: input ?? [] } }),
   probeOf: () => undefined,
 }
