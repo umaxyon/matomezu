@@ -14,7 +14,7 @@ import { useAnchorsScroll } from "../stand/anchor-context"
 import { EmojiText } from "../text/EmojiText"
 import { LoadingArea } from "../utils/LoadingArea"
 import styles from "./AskedAnswers.module.css"
-import { NO_ANSWER } from "./index"
+import { NO_ANSWER } from "./question"
 import { ANSWER_RECEIPT, receiptPages } from "./receipt"
 
 declare module "../../../core/catalog" {
