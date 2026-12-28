@@ -51,7 +51,7 @@ function setup() {
 test("常駐へ送れる窓では、先に行わずに送る", async () => {
   const { sent, row, move } = setup()
   expect(move()).toMatchObject({ ok: true })
-  expect(row()).toMatchObject({ lane: "a", unheld: true })
+  expect(row()).toMatchObject({ lane: "a", "@unheld": true })
   await Bun.sleep(1)
   expect(sent).toHaveLength(1)
 })
@@ -60,7 +60,7 @@ test("窓の中だけの書き込みの間は、中身が届いてから窓の�
   const { store, sent, receive, row, move } = setup()
   store.startWindowOnly()
   const done = move() as { ok: true; confirmed: Promise<unknown> }
-  expect(row()).toMatchObject({ lane: "a", unheld: true })
+  expect(row()).toMatchObject({ lane: "a", "@unheld": true })
   receive(whole)
   expect(await done.confirmed).toMatchObject({ ok: true })
   expect(row()).toEqual({ ...whole, lane: "b" })

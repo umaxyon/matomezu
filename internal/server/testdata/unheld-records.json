@@ -1,0 +1,9 @@
+[
+  { "why": "names a field", "later": { "fields": ["body"] }, "record": { "id": "a", "body": "x" }, "row": { "id": "a", "@unheld": true } },
+  { "why": "an empty value is still a field", "later": { "fields": ["body"] }, "record": { "id": "a", "body": "" }, "row": { "id": "a", "@unheld": true } },
+  { "why": "a null value is still a field", "later": { "fields": ["body"] }, "record": { "id": "a", "body": null }, "row": { "id": "a", "@unheld": true } },
+  { "why": "the record has none of the fields", "later": { "fields": ["body"] }, "record": { "id": "a" }, "row": { "id": "a" } },
+  { "why": "the record has one of the fields", "later": { "fields": ["body", "log"] }, "record": { "id": "a", "log": [1] }, "row": { "id": "a", "@unheld": true } },
+  { "why": "without the field of onlyWith", "later": { "fields": ["body"], "onlyWith": "doneAt" }, "record": { "id": "a", "body": "x" }, "row": { "id": "a", "body": "x" } },
+  { "why": "with the field of onlyWith", "later": { "fields": ["body"], "onlyWith": "doneAt" }, "record": { "id": "a", "body": "x", "doneAt": "t" }, "row": { "id": "a", "doneAt": "t", "@unheld": true } }
+]

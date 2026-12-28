@@ -119,11 +119,17 @@ export function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), sett
       }
       if (url === "api/hold") {
         const asked = JSON.parse(String(init?.body))
-        const held = answer.hold(asked.entries)
+        const held = answer.hold(asked.entries ?? [])
         if (held === null) throw new TypeError("Failed to fetch")
-        return new Response(JSON.stringify({ pages: held.pages, records: answer.holdRecords(asked.records) }), {
-          status: held.status,
-        })
+        return new Response(
+          JSON.stringify({
+            ...(asked.entries ? { pages: held.pages } : {}),
+            records: answer.holdRecords(asked.records),
+          }),
+          {
+            status: held.status,
+          },
+        )
       }
       if (url === "api/screen/browsers")
         return answer.cookie()
@@ -202,7 +208,7 @@ export function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), sett
       }))
   const tickets = () => sent.filter(x => x.url === "api/ai-edit-tickets").map(({ url: _, ...ticket }) => ticket)
   // 名乗った窓の id と、中身を持つステージエントリ
-  const holds = () => sent.filter(x => x.url === "api/hold").map(x => [x.client, x.entries])
+  const holds = () => sent.filter(x => x.url === "api/hold" && x.entries).map(x => [x.client, x.entries])
   // 名乗ったレコードの id
   const heldRecords = () =>
     sent.filter(x => x.url === "api/hold").map(x => (x.records as { id: string }[]).map(r => r.id))

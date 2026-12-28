@@ -1,4 +1,4 @@
-// 窓が中身を持っていないレコードの行: 対象の定義が名乗った後読みフィールド（heldLater）を抜き、印 unheld を付けた物。
+// 窓が中身を持っていないレコードの行: 対象の定義が名乗った後読みフィールド（heldLater）を抜き、印 @unheld を付けた物。
 // 常駐が窓に渡し、窓は要るときに全部のレコードを常駐から受け取る。ホストのエンジンと保存する所には、この行は無い
 import { z } from "zod"
 import type { CoreCatalog } from "./core-catalog"
@@ -6,7 +6,7 @@ import type { HeldLater, SubjectDef } from "./def/subject"
 import type { RecordSource } from "./record-source"
 
 // 持っていないレコードの行に付く印のフィールドの名前（レコードの形は、この名前のフィールドを持てない。E171）
-const UNHELD = "unheld"
+export const UNHELD = "@unheld"
 
 // レコードの形 record と、後読みフィールドの宣言（書かない種類もある）
 export type RecordKind = { readonly record: z.ZodType; readonly heldLater?: HeldLater }
@@ -18,11 +18,11 @@ export type RowOfKind<K extends { readonly record: z.ZodType }> = K extends {
   ? Omit<z.output<K["record"]>, F>
   : z.output<K["record"]>
 
-// 値 value が、中身を持っていないレコードの行か
+// 値 value が、中身を持っていないレコードの行か（種類が自分のフィールドに付けない名前の印なので、種類を見ずに決める）
 export const isUnheldRecord = (
   value: unknown,
-): value is Readonly<Record<string, unknown>> & { readonly unheld: true } =>
-  typeof value === "object" && value !== null && (value as { unheld?: unknown })[UNHELD] === true
+): value is Readonly<Record<string, unknown>> & { readonly [UNHELD]: true } =>
+  typeof value === "object" && value !== null && (value as { [UNHELD]?: unknown })[UNHELD] === true
 
 // レコード record の、中身を持っていない行（抜くフィールドが無ければ record のまま）。常駐の Go も同じ決め方で抜く（internal/server）
 export function unheldRecordOf(later: HeldLater | undefined, record: Readonly<Record<string, unknown>>): unknown {
@@ -82,8 +82,8 @@ export function heldLaterProblems(def: Pick<SubjectDef, "record" | "heldLater">)
   return problems
 }
 
-// アクションが読んで足りなかったレコード 1 件
-export type NeededRecord = { readonly subject: string; readonly id: string }
+// レコード 1 件の在り処（種類と id）
+export type RecordAt = { readonly subject: string; readonly id: string }
 
 // 足りないレコードを読んだ印（アクションを止めるために投げる。performIn が受ける）
 class NeedsRecord extends Error {}
@@ -98,7 +98,7 @@ const rawRecord = (value: unknown): unknown =>
 export function stoppingSource(
   catalog: CoreCatalog,
   source: RecordSource,
-  lacks: (record: NeededRecord) => void,
+  lacks: (record: RecordAt) => void,
 ): RecordSource {
   const made = new Map<object, object>()
   const stopping = (subject: string, id: string, row: unknown): unknown => {

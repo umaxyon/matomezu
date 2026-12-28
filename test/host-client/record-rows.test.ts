@@ -67,3 +67,12 @@ test("答えを待つ間に頼む物が変わったら、手放した物も次�
   rows.held([], [], true)
   expect(now()).toEqual(light("a"))
 })
+
+test("切れている間に消えて作り直されたレコードは、読み直したあとの答えの版が小さくても、中身を持つ", () => {
+  const { rows, now, answer, changed } = made()
+  answer(whole("a"), 9)
+  changed("removed", 0)
+  rows.read({ [K]: { n1: light("b") } })
+  answer(whole("b"), 1)
+  expect(now()).toEqual(whole("b"))
+})

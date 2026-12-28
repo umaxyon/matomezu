@@ -4,7 +4,7 @@
 // 窓のインスタンスとつなぐ（connect）たびに作る
 
 import type { z } from "zod"
-import type { NeededRecord } from "../core/held-records"
+import type { RecordAt } from "../core/held-records"
 import type { Net } from "./net"
 import { RETRY_MS } from "./send-queue"
 import { HOLD_ANSWER } from "./server-schemas"
@@ -14,14 +14,15 @@ const HOLD_SLOW_MS = 5_000
 
 export type HoldAnswer = z.infer<typeof HOLD_ANSWER>
 
-type Held = { entries: readonly string[]; records: readonly NeededRecord[] }
+// 名乗り 1 回。entries は、前に名乗ったままなら省く（常駐は変えず、答えに pages も無い）
+type Held = { entries?: readonly string[]; records: readonly RecordAt[] }
 
 export function createHolding(
   net: Net,
   deps: {
     client: () => string // 今のつながりの番号（つながっていなければ空）
     entries: () => readonly string[] // 窓が中身を持つステージエントリ
-    records: () => readonly NeededRecord[] // 窓が中身を持つレコード（常駐に在る物だけ）
+    records: () => readonly RecordAt[] // 窓が中身を持つレコード（常駐に在る物だけ）
     paused: () => boolean // ステージエントリを名乗り直さない間か（窓の中だけの書き込みの間。窓の中だけで作った物の id を常駐に渡さない）
     online: () => boolean
     logLine: (line: string) => void
@@ -31,32 +32,27 @@ export function createHolding(
     applied: (asked: Held, answer: HoldAnswer, current: boolean) => void
   },
 ): { tell: () => void; stop: () => void } {
-  let heldAs: { client: string; entries: readonly string[]; held: string } | null = null // 答えを受けた名乗り
+  // 答えを受けた名乗り（entries と records は、比べるための字。entries は、つながり client で名乗り終えていなければ null）
+  let heldAs: { client: string; entries: string | null; records: string } | null = null
   let holding = false
   let stopRetry = () => {} // 名乗り直すまでの待ちを止める
-  // 今の名乗り。ステージエントリを名乗り直さない間は、レコードだけを変える
-  const heldNow = (): Held => ({
-    entries: deps.paused() ? (heldAs?.entries ?? []) : deps.entries(),
-    records: deps.records(),
-  })
   const tell = () => {
     const client = deps.client()
     if (holding || !client) return
-    const asked = heldNow()
-    const { entries, records } = asked
-    const now = JSON.stringify(asked)
-    if (heldAs?.client === client && heldAs.held === now) return
-    // 窓の中だけの書き込みの間につなぎ直したら、ステージエントリは終わってから名乗る
-    if (deps.paused() && heldAs?.client !== client && records.length === 0) return
+    const before = heldAs?.client === client ? heldAs : { entries: null, records: "[]" }
+    const records = deps.records()
+    const entries = deps.paused() ? undefined : deps.entries()
+    const now = { entries: entries && JSON.stringify(entries), records: JSON.stringify(records) }
+    const changed = now.entries !== undefined && now.entries !== before.entries
+    if (!changed && now.records === before.records) return
+    const asked: Held = changed && entries ? { entries, records } : { records }
+    const count = `${asked.entries?.length ?? 0} entries and ${records.length} records`
     holding = true
     deps.asking(true)
     const as = client
     // 答えが HOLD_SLOW_MS 来なければ、常駐のログに書く（答えないまま残ると、つなぎ直しても名乗り直さず、開いた物の中身が出ない）
     const stopWaiting = net.later(
-      () =>
-        deps.logLine(
-          `no answer in ${HOLD_SLOW_MS}ms to holding ${entries.length} entries and ${records.length} records as ${as}`,
-        ),
+      () => deps.logLine(`no answer in ${HOLD_SLOW_MS}ms to holding ${count} as ${as}`),
       HOLD_SLOW_MS,
     )
     const settled = () => {
@@ -69,9 +65,7 @@ export function createHolding(
     const refused = (why: string) => {
       stopWaiting()
       deps.asking(false)
-      deps.logLine(
-        `could not hold ${entries.length} entries and ${records.length} records as ${as}: ${why}; asking again in ${RETRY_MS}ms`,
-      )
+      deps.logLine(`could not hold ${count} as ${as}: ${why}; asking again in ${RETRY_MS}ms`)
       stopRetry = net.later(() => {
         holding = false
         if (deps.online()) tell()
@@ -81,15 +75,20 @@ export function createHolding(
       .fetch("api/hold", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ client: as, entries, records }),
+        body: JSON.stringify({ client: as, ...asked }),
       })
       .then(async res => {
         if (!res.ok) return refused(`status ${res.status}`)
         const answer = HOLD_ANSWER.parse(await res.json())
         // 答えの前につなぎ直した: 新しいつながりで名乗り直す
         if (as !== deps.client()) return settled()
-        deps.applied(asked, answer, JSON.stringify(heldNow()) === now)
-        heldAs = { client: as, entries, held: now }
+        const current =
+          JSON.stringify(deps.records()) === now.records &&
+          (asked.entries === undefined || JSON.stringify(deps.entries()) === now.entries)
+        deps.applied(asked, answer, current)
+        // 待つ間に持つ物を変えたら、ステージエントリも次に名乗り直す（手放した中身を、その答えで戻す）
+        const told = asked.entries === undefined ? before.entries : (now.entries ?? null)
+        heldAs = { client: as, entries: current ? told : null, records: now.records }
         settled()
       })
       .catch(e => refused(e instanceof Error ? e.message : String(e)))

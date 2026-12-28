@@ -10,7 +10,7 @@ import (
 )
 
 // 窓が中身を持つレコード: 後読みフィールドを名乗った種類（対象の定義の heldLater）のレコードは、窓が名乗った物（POST /api/hold の records）だけを全部渡し、
-// ほかは後読みフィールドを抜いて、印 "unheld": true を付けた行にする。
+// ほかは後読みフィールドを抜いて、印 "@unheld": true を付けた行にする。
 // 抜くかはフィールドの有無だけで決め、値は解釈しない（決め方は web/src/core/held-records.ts の unheldRecordOf と同じ）
 
 // holdRecords は、窓 c が中身を持つレコードを refs にし、そのうち在る物の行（中身ごと）を返す。
@@ -88,6 +88,6 @@ func unheldRecord(later *engine.HeldLater, body json.RawMessage) (json.RawMessag
 	if len(fields) == before {
 		return body, nil
 	}
-	fields["unheld"] = json.RawMessage("true")
+	fields["@unheld"] = json.RawMessage("true")
 	return json.Marshal(fields)
 }

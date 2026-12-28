@@ -30,7 +30,7 @@ import {
   outsideBinderMetaIn,
   permissionFoldersOf,
 } from "./folders-tree"
-import { isUnheldRecord, type NeededRecord, stoppingSource } from "./held-records"
+import { isUnheldRecord, type RecordAt, stoppingSource } from "./held-records"
 import { idInText } from "./id-in-text"
 import { contentsRead, entryToRead, libraryRead, libraryReadOf } from "./library-read"
 import { ARGS_BYTES_MAX, jsonOver, pageGrewPastLimits, recordGrewPastLimit } from "./limits"
@@ -112,7 +112,7 @@ export type PerformedIn =
   | Refused
   // 要る行が状態に無いか、中身を持っていない（常駐は、その行を足して行い直す）。books は、フォローステップがバックヤードの中に行う事の先のブックか、
   // ブックが新しく置いた参照エントリの指す先か、中身を持っていないページの id
-  | { ok: false; reason: "needs-rows"; books: readonly string[]; records?: readonly NeededRecord[] }
+  | { ok: false; reason: "needs-rows"; books: readonly string[]; records?: readonly RecordAt[] }
   | NoBook
   | { ok: false; reason: "no-record"; detail: string }
 
@@ -206,7 +206,7 @@ export function performIn(
   const source = world.source ?? sourceOf(world.records)
   if (!source.mayBeUnheld) return performedWhole(world, id, args, on, given)
   // 中身を持っていないレコードの後読みフィールドを読んだら、行わずに、足りないレコードを返す
-  const needs = new Map<string, NeededRecord>()
+  const needs = new Map<string, RecordAt>()
   const lacking = (): PerformedIn => ({ ok: false, reason: "needs-rows", books: [], records: [...needs.values()] })
   try {
     const done = performedWhole(

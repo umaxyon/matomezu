@@ -65,7 +65,7 @@
 //	POST /api/view        {"client", "view", "editLocks", "recordLocks", "recordNoteLocks", "bookNoteLocks", "tending", "opened", "focused", "seq", "lang"} 窓のカレントのステージが見ているもの（view）と、利用者が直している物（editLocks。
 //	                      ブックの id → 物の id の並び。AI のアクションがそれを変えるか消すなら断る。editlock.go）と、その窓がフォーカスされたか。
 //	                      seq は窓ごとに増やす番号で、受けたものより古い番号の view と editLocks は捨てる（届く順が入れ替わるため）。lang は窓の今の言語（window.go の UserLang）  … 画面から
-//	POST /api/hold        {"client", "entries", "records": [{"subject", "id"}]} 窓が中身を持つステージエントリ（ブックと、ブックの外のページ・バインダの id。hold.go）とレコード（record_hold.go）。{"pages": [{"id", "page", "version"}], "records": [{"subject", "id", "record", "version"}]}（その中の全部のページと、在るレコード。中身ごと）か、
+//	POST /api/hold        {"client", "entries", "records": [{"subject", "id"}]} 窓が中身を持つステージエントリ（ブックと、ブックの外のページ・バインダの id。hold.go）とレコード（record_hold.go）。{"pages": [{"id", "page", "version"}], "records": [{"subject", "id", "record", "version"}]}（その中の全部のページと、在るレコード。中身ごと。entries を省けば、ステージエントリの名乗りは変えず、pages も無い）か、
 //	                      知らない窓なら 404。名乗った後の changed は、その中のページとレコードだけを中身ごと、ほかのページをページメタだけ、ほかのレコードを後読みフィールドを抜いた行にする  … 画面から
 //	POST /api/asset-pages {"asset"} アセット asset を指すページ（ゴミ箱・読めない物のフォルダ・バックヤードの中も。hold.go）。{"pages": [ページの id]}（中身は、窓が名乗って取る）。
 //	                      落としたファイルと同じアセットを指すページを、窓の持つ表でなく書庫の全部から引く。答えられなければ 500  … 画面から
@@ -737,7 +737,11 @@ func (o Options) hold(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unknown client", http.StatusNotFound)
 		return
 	}
-	writeJSON(w, map[string]any{"pages": pages, "records": records})
+	answer := map[string]any{"records": records}
+	if pages != nil {
+		answer["pages"] = pages
+	}
+	writeJSON(w, answer)
 }
 
 func (o Options) assetPages(w http.ResponseWriter, r *http.Request) {

@@ -84,7 +84,7 @@ const done = (world: World, name: string, record = "n1") =>
 const NEEDS = { ok: false, reason: "needs-rows", books: [], records: [{ subject: NOTE, id: "n1" }] }
 
 test("後読みフィールドを抜いた行は、条件のフィールドが在るレコードだけで、抜く物が無ければそのまま", () => {
-  expect(row(WHOLE)).toEqual({ id: "n1", lane: "a", done: "2026-12-01", unheld: true })
+  expect(row(WHOLE)).toEqual({ id: "n1", lane: "a", done: "2026-12-01", "@unheld": true })
   expect(row(OPEN)).toBe(OPEN)
   const bare = { id: "n3", lane: "a", done: "x" }
   expect(unheldRecordOf(LATER, bare)).toBe(bare)
@@ -159,6 +159,17 @@ test("後読みフィールドの宣言の誤りは E171", () => {
   ])
     expect(codesWith({ heldLater })).toEqual(["E171"])
   expect(codesWith({ record: RECORD.refine(() => true) })).toEqual(["E171"])
-  expect(codesWith({ record: RECORD.extend({ unheld: z.string() }) })).toEqual(["E171"])
+  expect(codesWith({ record: RECORD.extend({ "@unheld": z.string() }) })).toEqual(["E171"])
   expect(isUnheldRecord(WHOLE)).toBe(false)
+})
+
+test("抜き方は、常駐（internal/server の unheldRecord）と同じ表のとおり", async () => {
+  const cases = (await Bun.file("internal/server/testdata/unheld-records.json").json()) as {
+    why: string
+    later: { fields: string[]; onlyWith?: string }
+    record: Record<string, unknown>
+    row: unknown
+  }[]
+  expect(cases.length).toBeGreaterThan(0)
+  for (const c of cases) expect(unheldRecordOf(c.later, c.record), c.why).toEqual(c.row)
 })
