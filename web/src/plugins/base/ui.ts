@@ -212,6 +212,7 @@ export {
   ActionButton,
   AlignDialogFrame,
   AreaModal,
+  ChoiceSetting,
   Choices,
   ChoiceText,
   ColorPicker,
@@ -245,11 +246,15 @@ export {
   rowClass,
   Section,
   SelectButton,
+  SettingLine,
+  type SettingLineMode,
+  SettingLinePlace,
   type Swatch,
   Switch,
   SwitchPanel,
   useOnUnmount,
   useRefusalText,
+  useRefusedLabel,
   useToastRefused,
 } from "./dialog-host/ui"
 export { ImageTextArea, ImageThumbs } from "./image-attach/ui"
@@ -394,7 +399,6 @@ export {
 } from "./scrap/ui"
 export { type ScrollSurfaceRefs, useScrollSurface } from "./scroll-surface/ui"
 export { ServiceIconPicker, ServiceIconView } from "./service-icon/ui"
-export { ChoiceSetting, SettingLine, type SettingLineMode, SettingLinePlace, useRefusedLabel } from "./settings/ui"
 export { SnippetsView } from "./snippets/ui"
 export { useContentHidden } from "./stage/ui"
 export {

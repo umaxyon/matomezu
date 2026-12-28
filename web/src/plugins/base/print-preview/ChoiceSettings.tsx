@@ -1,9 +1,9 @@
 // 印刷プレビューの設定の項目のうち、選ぶ物のビュー（流す向き・並べる順・背景を刷るか）
 import { useMessages } from "../../../ui/i18n"
 import type { SettingControlProps } from "../../../ui/plugin"
+import { ChoiceSetting } from "../dialog-host/ChoiceSetting"
 import { ChoiceText } from "../dialog-host/FormParts"
 import { kit } from "../kit"
-import { ChoiceSetting } from "../settings/ChoiceSetting"
 import type { BackgroundPrint, SheetFlow, SheetOrder } from "./settings"
 
 export function FlowSetting(props: SettingControlProps<SheetFlow>) {

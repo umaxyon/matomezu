@@ -10,4 +10,6 @@ export const DIALOG_MESSAGES = defineMessages({
   Hue: { en: "Hue", ja: "色合い" },
   Gray: { en: "Gray", ja: "灰色" },
   "Color value (#rrggbb)": { en: "Color value (#rrggbb)", ja: "色の値（#rrggbb）" },
+  // 書けない選択肢と、その理由（ChoiceSetting）
+  "{choice}: {reason}": { en: "{choice}: {reason}", ja: "{choice}：{reason}" },
 })

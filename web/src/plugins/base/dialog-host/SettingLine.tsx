@@ -5,7 +5,7 @@ import { createContext, type ReactNode, useContext } from "react"
 import type { SettingDef } from "../../../core/def/setting"
 import type { MessageKey } from "../../../core/i18n/i18n"
 import { NO_HELP } from "../../../ui/plugin"
-import { Line, LinePart, rowClass } from "../dialog-host/FormParts"
+import { Line, LinePart, rowClass } from "./FormParts"
 
 export type SettingLineMode = "row" | "line" | "part" | "bare"
 

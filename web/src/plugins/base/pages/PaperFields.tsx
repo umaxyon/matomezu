@@ -4,9 +4,9 @@ import type { Orientation } from "../../../core/def/paper"
 import { useMessages } from "../../../ui/i18n"
 import { NO_REFUSAL } from "../../../ui/plugin"
 import { useCatalog } from "../../../ui/store-context"
+import { useRefusedLabel } from "../dialog-host/ChoiceSetting"
 import { Choices, ChoiceText, compactControlClass, controlClass, Field, Line } from "../dialog-host/FormParts"
 import { kit } from "../kit"
-import { useRefusedLabel } from "../settings/ChoiceSetting"
 
 // 向きの名前
 const ORIENTATION_TITLES = { portrait: "Portrait", landscape: "Landscape" } as const satisfies Record<
