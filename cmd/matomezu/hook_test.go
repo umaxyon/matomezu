@@ -266,7 +266,7 @@ func TestHooksSendTheEffort(t *testing.T) {
 	}
 }
 
-// 裏の知らせで始まったターン（--woken を渡したフックか、AI の事情で入力から見分けた物。hookPrompt）は woken を付けて知らせる。利用者トリガートークには付けない
+// 裏の知らせで始まったターン（--woken を渡したフックか、AI の事情で入力から見分けた物。hookPorts.prompt）は woken を付けて知らせる。利用者トリガートークには付けない
 func TestTalkedTellsWhetherTheTurnWasWoken(t *testing.T) {
 	for _, c := range []struct {
 		hook  hookInput

@@ -112,7 +112,7 @@ type hookInput struct {
 	LastTools      []string                   `json:"-"`                // ターンが終わったフックが会話の記録から読んだ、最後に使ったツールの呼び出しの id の並び（読めない部品は空）
 	EffortSetting  effortSetting              `json:"effort"`           // ツールを使い終えた・ターンが終わったフックの、モデルの effort（Claude Code と、opencode の部品のモデルの知らせ。effort の無いモデルなら無い）
 	Host           string                     `json:"-"`                // AI のプログラムのプロセス id（フックが --host で渡す）
-	Woken          bool                       `json:"-"`                // 起こす知らせで始まったターン（フックが --woken で渡す。渡せない AI のプログラムは、その AI の事情で入力から見分ける。hookPrompt。知らせをそのまま入力の道で受ける AI のプログラムは、talked に添える入力を常駐が照らす）
+	Woken          bool                       `json:"-"`                // 起こす知らせで始まったターン（フックが --woken で渡す。渡せない AI のプログラムは、その AI の事情で入力から見分ける。hookPorts.prompt。知らせをそのまま入力の道で受ける AI のプログラムは、talked に添える入力を常駐が照らす）
 	Titled         bool                       `json:"-"`                // formatHook の答えに sessionTitle を書くか（それを読む AI のプログラムだけ。知らない項目のある JSON を断る AI がある）
 	Cwd            string                     `json:"cwd"`              // AI のセッションのフォルダ
 	AgentID        string                     `json:"agent_id"`         // サブエージェントの中のフックなら、そのサブエージェントの id
