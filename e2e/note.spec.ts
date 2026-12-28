@@ -356,7 +356,7 @@ test("書きかけのまま窓を読み直し、覚えた送り先が空室の�
   page,
 }) => {
   await openFirstBook(page)
-  // ページタブを押し、マウスを紙へ戻す（タブの上に残すと、出たままの下の帯が道具の輪を隠す）
+  // ページタブを押し、マウスを紙へ戻す（タブの上に残すと、フッタメニューが上がったままで道具の輪を隠す）
   const toPage = async (name: string) => {
     await page.getByRole("tab", { name }).click()
     await page.mouse.move(640, 300)
