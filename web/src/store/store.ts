@@ -864,7 +864,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     const participantLive = kept(also.participantLive, now.participantLive)
     const recordedCalls = kept(also.recordedCalls, now.recordedCalls)
     const tendedRecords = kept(also.tendedRecords, now.tendedRecords)
-    // 入れた値と、それで見えた変更の履歴を、1 回で知らせる
+    // 入れた値と、それで見えた変更の画面の履歴を、1 回で知らせる
     together(() => {
       commit({
         ...(participantCalls === now.participantCalls ? {} : { participantCalls }),

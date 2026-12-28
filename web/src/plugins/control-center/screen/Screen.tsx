@@ -29,7 +29,7 @@ import styles from "./Screen.module.css"
 import { ScreenPane } from "./ScreenPane"
 import { SideColumnSlot } from "./SideColumnSlot"
 
-// コンテンツエリアに出す画面の中身。スクリーンの値（幅が狭いか・メニューの開け閉めなど）が変わっても、画面の中身は描き直さない
+// コンテンツエリアに出す画面の中身。スクリーンの状態（幅が狭いか・メニューの開け閉めなど）が変わっても、画面の中身は描き直さない
 const ContentAreaView = memo(({ View }: { View: () => ReactNode }) => <View />)
 
 export function ControlCenterScreen() {
