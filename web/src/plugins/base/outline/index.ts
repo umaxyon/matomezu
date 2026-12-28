@@ -4,6 +4,5 @@ export {
   type Outline,
   type OutlineForm,
   type OutlineRule,
-  outlineMinimapMark,
   outlineTextInset,
 } from "./outline"

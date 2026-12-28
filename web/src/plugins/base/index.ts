@@ -741,14 +741,13 @@ export {
   wordLinksOf,
 } from "./markdown"
 // 拡張ポイントに書き足した物の型（定義を書くプラグインが使う。追加プラグインには matomezu から出す）
-export { itemMinimapMarks, type MinimapMark, NOT_DRAWN } from "./minimap"
+export { itemMinimapMarks, type MinimapMark, NOT_DRAWN, outlineMinimapMark } from "./minimap"
 export {
   OUTLINE_FORMS,
   OUTLINE_RULES,
   type Outline,
   type OutlineForm,
   type OutlineRule,
-  outlineMinimapMark,
   outlineTextInset,
 } from "./outline"
 export type { PageProblem } from "./pages"
@@ -996,6 +995,7 @@ export {
   ownerOfPiece,
   type PropsChange,
   pageTextOf,
+  shapesText,
 } from "./search"
 export { NO_SERVICE_ICON, SERVICE_ICON, type ServiceIcon, type ServiceIconGroup, serviceIconOf } from "./service-icon"
 export { NO_AVATAR } from "./settings"
@@ -1073,7 +1073,6 @@ export {
   type Run,
   richText,
   richWidth,
-  shapesText,
   singleBlockWidth,
   stringifyRich,
   TEXT_LOOK,

@@ -1,7 +1,6 @@
 // 外形: 幅 w・高さ h の四角の中に描く輪郭と、中に字を置ける幅の割合。外形の種類ごとの決まりは、この表に 1 行ずつ書く。
 // 形（中に文字を書く形）と描画シェイプの文字枠が同じ表を使う。線のつなぎ口・回した形・置いたときの大きさは、使う側が持つ
-import type { Point, Rect, Size } from "../../../core/geom"
-import type { MinimapMark } from "../minimap/marks"
+import type { Point, Size } from "../../../core/geom"
 
 export const OUTLINE_FORMS = [
   "rect",
@@ -190,11 +189,4 @@ function crossings(points: readonly Point[], axis: "x" | "y", at: number): numbe
     if (t >= 0 && t <= 1) found.push(p[other] + t * (q[other] - p[other]))
   })
   return found
-}
-
-// 輪郭 o を、紙の上の四角 r の所に置いたミニマップの絵
-export function outlineMinimapMark(o: Outline, r: Rect): MinimapMark {
-  if (o.kind === "polygon") return { kind: "polygon", points: o.points.map(p => ({ x: p.x + r.x, y: p.y + r.y })) }
-  if (o.kind === "ellipse") return { kind: "ellipse", x: r.x, y: r.y, w: o.w, h: o.h }
-  return { kind: "rect", x: r.x, y: r.y, w: o.w, h: o.h, rx: o.rx }
 }
