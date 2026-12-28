@@ -37,7 +37,7 @@ type mcpCmd struct {
 	// PartWatchesExe は、AI ごとの部品が、MCP の本体の入れ替わりを自分で見る（読み直して MCP を新しい本体で立て直すか、起動し直しが要ると常駐に知らせる）。
 	// AI ごとのコマンドが入れ、真なら MCP は入れ替わりを常駐に添えない（添えると、部品が読み直すまでと、読み直した MCP が呼ぶまで、起動し直しが要ると誤って出る）
 	PartWatchesExe bool `kong:"-"`
-	// Session は、AI のプログラムが立てたときのセッション id（常駐への呼び出しに添える）。claude-code mcp だけが Claude Code の環境変数から入れる
+	// Session は、AI のプログラムが立てたときのセッション id（常駐への呼び出しに添える）。AI ごとのコマンドがその AI の環境変数から入れる
 	// （Claude Code の Bash から起こされたほかの AI もその環境変数を受け継ぐので、ほかの MCP が読むと、常駐がその Claude Code の参加者と取り違える）
 	Session string `kong:"-"`
 	// DevDir は、配る版が開発のリポジトリの中で呼ばれたかを見るフォルダ（AI が開いているプロジェクト）。空なら今いるフォルダ

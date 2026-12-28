@@ -1,4 +1,4 @@
-# AI ごとの部品（matomezu が配る Claude Code・Codex・opencode・Antigravity・Grok Build の部品）が、PATH の matomezu を呼ぶ行（matomezu の後ろ）。
+# AI ごとの部品（matomezu が配る Claude Code・Codex・opencode・Antigravity・Grok Build・Muse Code の部品）が、PATH の matomezu を呼ぶ行（matomezu の後ろ）。
 # 出した部品の行は、後の版の matomezu でも動かなければならないので、ここから消さない。部品の行を変えたら、新しい行を足す（partcall_test.go。opencode の部品の行は test/clients/opencode/part-lines.test.ts が見張る）。
 # <id> などの <...> は、部品が実行のときに入れる値（opencode mcp --web の . は、部品が入れるフォルダ。在るフォルダでないと読めない）
 claude-code mcp
@@ -62,3 +62,5 @@ claude-code open-choice --session=<id>
 claude-code open-choice --start --session=<id>
 claude-code open-choice --done --session=<id> --tools=1
 claude-code open-choice --usual --session=<id>
+muse mcp
+muse hook

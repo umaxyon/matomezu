@@ -35,6 +35,7 @@ test("本体は、実行ファイルのパッケージを全部、同じ版で o
   expect(main.files).toContain("codex-plugin")
   expect(main.files).toContain("antigravity-plugin")
   expect(main.files).toContain("grok-plugin")
+  expect(main.files).toContain("muse-plugin")
 })
 
 test("実行ファイルのパッケージは、その OS と CPU のときだけ入る", () => {
@@ -52,7 +53,7 @@ test("Windows の実行ファイルのパッケージだけが、AI のプラグ
     expect(platformPackageJson(t, "1.2.3").license).toBe("Apache-2.0")
     expect(platformPackageJson(t, "1.2.3").files).toEqual([
       "bin",
-      ...(t.os === "win32" ? ["plugin", "codex-plugin", "antigravity-plugin", "grok-plugin"] : []),
+      ...(t.os === "win32" ? ["plugin", "codex-plugin", "antigravity-plugin", "grok-plugin", "muse-plugin"] : []),
       "LICENSE",
       "NOTICE",
       "THIRD-PARTY.txt",

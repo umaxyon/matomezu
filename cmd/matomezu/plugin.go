@@ -22,7 +22,7 @@ type pluginCmd struct {
 }
 
 type pluginInstallCmd struct {
-	AI string `arg:"" enum:"claude,claude-code,codex,antigravity,agy,grok" help:"The AI program: claude (or claude-code), codex, antigravity (or agy) or grok."`
+	AI string `arg:"" enum:"claude,claude-code,codex,antigravity,agy,grok,muse" help:"The AI program: claude (or claude-code), codex, antigravity (or agy), grok or muse."`
 	// InstalledOnly は、入っている部品を新しくするだけにする（matomezu update が付ける）
 	InstalledOnly bool `hidden:"" help:"Only update what is installed (for matomezu update)."`
 }

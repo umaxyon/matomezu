@@ -15,6 +15,7 @@ import (
 	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
 	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
 	grokprogram "github.com/umaxyon/matomezu/clients/grok/program"
+	museprogram "github.com/umaxyon/matomezu/clients/muse/program"
 	opencodeprogram "github.com/umaxyon/matomezu/clients/opencode/program"
 )
 
@@ -145,6 +146,20 @@ var aiClients = []aiClient{
 				name: "grok", program: "grok", list: grokprogram.ListPlugins, installFolder: grokprogram.InstallPlugin, askFirst: grokprogram.AskInstall, replaceFirst: grokprogram.Remove[0][1:], status: grokPluginStatus,
 				setEnabled: func(executable string, enabled bool) error {
 					return runPluginCommand(executable, grokprogram.SetEnabledArgs(enabled)...)
+				},
+			}
+		},
+	},
+	{
+		name: "muse", typed: "muse", title: museprogram.Title, remove: museprogram.Remove, asksHookTrust: true,
+		packageFolder: museprogram.PackageFolder, pluginRootEnvs: []string{"MUSE_PLUGIN_ROOT"}, partManifest: filepath.Join(museprogram.ManifestDir, "plugin.json"),
+		plugin: func() aiPlugin {
+			return aiPlugin{
+				name: "muse", program: "muse", manifest: museprogram.ManifestDir, list: []string{"plugins", "list", "--json"},
+				installFolder: museprogram.InstallPlugin, status: museprogram.PluginStatus,
+				installNote: func(string) string { return museprogram.InstallNote },
+				setEnabled: func(executable string, enabled bool) error {
+					return runPluginCommand(executable, museprogram.SetEnabledArgs(enabled)...)
 				},
 			}
 		},

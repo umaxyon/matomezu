@@ -117,6 +117,8 @@ func TestPartLinesHaveTheCurrentLines(t *testing.T) {
 	commands("codex/.mcp.json", mcpArgs)
 	commands("grok/hooks/hooks.json", hookCommands)
 	commands("grok/.mcp.json", mcpArgs)
+	commands("muse/hooks/hooks.json", hookCommands)
+	commands("muse/.mcp.json", mcpArgs)
 	// Antigravity の hooks.json は、プラグインの名前の下にイベントごとの行を並べる（ツールのフックだけは matcher の組の下）
 	commands("antigravity/hooks.json", func(data []byte) []string {
 		type handler struct {
