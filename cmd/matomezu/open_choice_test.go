@@ -29,7 +29,7 @@ func TestTheOpenChoiceLine(t *testing.T) {
 		{"running", answers(`{"show":true,"usualOpen":true,"busy":false,"words":{"open":"開く"}}`, nil), `{"running":true,"url":"http://127.0.0.1:5300/","show":true,"usualOpen":true,"busy":false,"words":{"open":"開く"}}`},
 		{"an old server", answers("", &mcp.HostError{Code: 404}), `{"running":true,"url":"http://127.0.0.1:5300/","show":false,"usualOpen":false,"busy":false,"words":{}}`},
 	} {
-		url := paneScreen
+		url := "http://127.0.0.1:5300/"
 		if c.api == nil {
 			url = ""
 		}
@@ -39,7 +39,7 @@ func TestTheOpenChoiceLine(t *testing.T) {
 		}
 	}
 	var out bytes.Buffer
-	if err := writeOpenChoice(&out, aiwire.OpenChoiceAsk{SessionID: "s"}, paneScreen, answers("", errors.New("no answer"))); err == nil || out.Len() != 0 {
+	if err := writeOpenChoice(&out, aiwire.OpenChoiceAsk{SessionID: "s"}, "http://127.0.0.1:5300/", answers("", errors.New("no answer"))); err == nil || out.Len() != 0 {
 		t.Errorf("an unreadable answer = %q %v", out.String(), err)
 	}
 }
