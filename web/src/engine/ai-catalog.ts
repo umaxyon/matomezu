@@ -113,7 +113,7 @@ function aiTables(of: Assembled) {
   })
   return {
     actions: [...catalog.actions.values()]
-      // 届かなかった結果を受けるレシーバーは、AI からは使えない（返事を受けるレシーバーは、send_message の replyTo の args の形を見せるために出す）
+      // 届かなかった結果を受けるレシーバーは、AI からは使えない（リプライを受けるレシーバーは、send_message の replyTo の args の形を見せるために出す）
       .filter(a => !a.userOnly && !a.windowOnly && a.receives !== "undelivered")
       .map(actionRow),
     // 利用者限定の提案対象: AI は行えず、proposal-ask で利用者に頼める、利用者だけのアクションと設定の項目（base の proposable）

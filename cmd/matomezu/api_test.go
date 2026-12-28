@@ -263,7 +263,7 @@ func TestOtherServerVersionIsToldOnce(t *testing.T) {
 	}
 }
 
-// 常駐は、断る返事にも知らせを載せてキューから外すので、断りの返事でもヘッダを捨てない（捨てると、知らせが誰にも届かずに消える）
+// 常駐は、断った呼び出しの結果にも知らせを載せてキューから外すので、断られてもヘッダを捨てない（捨てると、知らせが誰にも届かずに消える）
 func TestRefusedCallKeepsTheNotice(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set(aiwire.NoticeHeader, url.QueryEscape("the user left 1 note(s)"))

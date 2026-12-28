@@ -279,7 +279,7 @@ for (const move of [false, true]) {
     await button("取り込む").click()
     const merge = board.getByRole("switch", { name: "取り込まれていないコミットが残っていたら、AI に知らせる" })
     const problem = board.getByText("保存できませんでした", { exact: true })
-    // 最初の保存だけ、場面を移れる間は返事を待たせ、知らない守りの名前で常駐に断らせる
+    // 最初の保存だけ、場面を移れる間は結果を返すのを待たせ、知らない守りの名前で常駐に断らせる
     let release = () => {}
     const held = new Promise<void>(resolve => {
       release = resolve

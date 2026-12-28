@@ -4,7 +4,7 @@
 // AI の参加の様子: 参加が確定していて（受け入れ済みで準備中でない）ワークルームに入っている AI は入っているワークルーム { id }、
 // 確定していない AI（参加者でない・要求中・準備中）は "none"。
 // 利用者でない者（AI とペアリングしたホストとビジター）は、利用者だけのアクション・項目を行えず、編集ロックで止まる（!isUser で見る）。
-// 外（ホスト・AI の口）からは WireActor で来る（actorOfWire）。無ければ利用者
+// 外（ホスト・エンドポイント(MCP)）からは WireActor で来る（actorOfWire）。無ければ利用者
 type Workroom = "none" | { readonly id: string }
 
 export type Actor =

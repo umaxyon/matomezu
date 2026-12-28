@@ -155,7 +155,7 @@ type Hub struct {
 	refusedNoWindow        bool                                  // 窓が無いのでほかのホストからの封筒を断ったか（窓が開いたら、ペアリングしたホストみなとつながりを確かめ直す。window.go の Join）
 	wakeLines              map[*wakeLine]struct{}                // AI を起こす知らせの通り道（watch.go）
 	programSessions        map[startedProgram]programSessions    // 起こす知らせの通り道を開いた AI のプログラム → 立てたあとに動かした会話（watch.go。置き場所に残す。wake_kept.go）
-	checksReplies          map[string]bool                       // 参加者の id → 呼び出しの返事に載せた知らせが AI に渡ったかを、フックが確かめると名乗った（replied.go）
+	checksReplies          map[string]bool                       // 参加者の id → 呼び出しの結果に載せた知らせが AI に渡ったかを、フックが確かめると名乗った（replied.go）
 	subagentCalls          []aiwire.SubagentCall                 // フックが知らせた、サブエージェントの呼び出し（古い順。subagent_calls.go）
 	wakeQueue              map[string][]wakeItem                 // 参加者の id → 受け取られるまで持つ、起こす知らせのキュー（watch.go）
 	wakeSeq                int64                                 // 起こす知らせの番号の最後（watch.go）
@@ -182,7 +182,7 @@ type Hub struct {
 	lentWakes              []string                              // 起こす知らせの通り道に貸した知らせの文の、新しい物（watch_lent.go の WokenBy が照らす）
 	seenEnvelopes          recent[struct{}]                      // キューに入れた AI 間メッセージの封筒の id（seenEnvelopesMax 件まで。message.go。二度入れない）
 	sentAway               recentKept[sentAway]                  // ほかのホストへ運んだ、AI が送り手の AI 間メッセージの控え（送り先のホストと封筒の id から。seenEnvelopesMax 件まで。leavers.go。置き場所に残す。resident_kept.go）
-	replies                recentKept[replyWait]                 // 返事を待つ AI 宛ての封筒の id → 返事を受けるレシーバーと受けた参加者（repliesMax 件まで。receiver.go。置き場所に残す。resident_kept.go）
+	replies                recentKept[replyWait]                 // リプライを待つ AI 宛ての封筒の id → リプライを受けるレシーバーと受けた参加者（repliesMax 件まで。receiver.go。置き場所に残す。resident_kept.go）
 	rallies                map[rallyKey]int                      // AI ラリーの向き → 利用者トリガートークの後に起こした数（rally.go）
 	ralliesStopped         map[rallyKey]bool                     // 上限で止め、送り先に知らせた AI ラリーの向き（rally.go）
 	ralliesSent            map[rallySentKey]int                  // ほかのホストへ送った向き → 送り手の利用者トリガートークの後に送った数（rally.go）
@@ -195,7 +195,7 @@ type Hub struct {
 	pending                []pendingMessage                      // 承認待ちの AI 間メッセージ（届いた順。置き場所に残す。pending_message.go）
 	received               recentKept[receivedID]                // ほかのホストから受けた、レシーバー宛ての封筒（ホストごとに receivedPerHost 件まで。peer_payload.go の receiveOnce。置き場所に残す。resident_kept.go）
 	receivedKept           json.RawMessage                       // 置き場所に書いた、受けた封筒の残す形（resident_kept.go）
-	repliesKept            json.RawMessage                       // 置き場所に書いた、返事を待つ 1 通の残す形（resident_kept.go）
+	repliesKept            json.RawMessage                       // 置き場所に書いた、リプライを待つ 1 通の残す形（resident_kept.go）
 	sentAwayKept           json.RawMessage                       // 置き場所に書いた、AI が送り手の 1 通の控えの残す形（resident_kept.go）
 	undeliveredWaitsKept   json.RawMessage                       // 置き場所に書いた、承認を待つかもしれない 1 通の残す形（resident_kept.go）
 	pendingKept            json.RawMessage                       // 置き場所に書いた、承認待ちの残す形（pending_message.go）
@@ -484,7 +484,7 @@ type ListedBook struct {
 	Version int64
 }
 
-// Book は、組んだブック 1 冊（AI の口などに渡す。Version はブックのフォルダの版）
+// Book は、組んだブック 1 冊（エンドポイント(MCP)などに渡す。Version はブックのフォルダの版）
 type Book struct {
 	ID      string
 	Body    json.RawMessage

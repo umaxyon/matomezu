@@ -22,7 +22,7 @@ type fakeAPI struct {
 	answers []string      // あれば、post ごとに先頭から 1 つずつ answer の代わりに返す
 	sent    []string      // 呼び出しごとに添えた参加の id
 	headers []http.Header // 呼び出しごとに添えたヘッダ
-	replied http.Header   // 返事に付けるヘッダ
+	replied http.Header   // 呼び出しの結果に付けるヘッダ
 	refused []string      // MCP の中で断ったと知らされた呼び出し（ほかの頼みとは別に覚える）
 }
 
@@ -488,7 +488,7 @@ func TestTheParticipantGoesOnlyWithTheSessionThatJoined(t *testing.T) {
 	}
 }
 
-// 返事のヘッダの知らせは、読むツールにも perform にも、本文の末尾に足す
+// 呼び出しの結果のヘッダの知らせは、読むツールにも perform にも、本文の末尾に足す
 func TestNoticeHeaderIsAddedToEveryTool(t *testing.T) {
 	api := &fakeAPI{answer: `{"ok":true,"result":{"item":"k1"}}`, replied: http.Header{"X-Matomezu-Notice": {url.QueryEscape("You joined matomezu. Workroom name: ひよこ")}}}
 	got := talk(t, api,
@@ -501,7 +501,7 @@ func TestNoticeHeaderIsAddedToEveryTool(t *testing.T) {
 	}
 }
 
-// 1 つの呼び出しの中で常駐の返事に 2 度載った知らせは、どちらも返事に載る
+// 1 回の MCP の呼び出しで常駐から知らせが 2 件届いたら、両方とも呼び出しの結果に載る
 func TestNoticesOfOneCallAreAllKept(t *testing.T) {
 	c := &conn{}
 	for _, text := range []string{"one", "two"} {

@@ -216,7 +216,7 @@ func rootLine(self int, table procTable, goneIsRoot bool) ([]int, bool) {
 }
 
 // runHost は、このプロセスが matomezu run の疑似端末の中なら、そのソケットのパスと、たどった AI のプログラムのプロセス id host（matomezu run より下に
-// たどれたときだけ。共有の常駐の下のプロセスのように、matomezu run の外の AI のプログラムを名指さないように。でなければ空）
+// たどれたときだけ。Codex の共有の app-server の下のプロセスのように、matomezu run の外の AI のプログラムを名指さないように。でなければ空）
 func runHost() (socket, host string) {
 	dir, err := home.RunDir()
 	if err != nil {

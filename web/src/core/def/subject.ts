@@ -55,7 +55,7 @@ export const PAIRED_HOST_REQUESTS = ["ask-user", "as-user"] as const
 // 載せない（名前で引く・そのホストを読む・送れないときの断りでは見つかる）。常駐もこの値で読む
 export const PAIRED_HOST_LISTED = ["listed", "hidden"] as const
 // ペアリングしたホスト（役 paired-hosts）の receiverPayloads の値: そのホストから届いたレシーバー宛ての 1 通（そのホストの者が送った、このホストのプラグインのレシーバーへの 1 通）を
-// 受けない（既定）・受ける。常駐もこの値で読み、受けないなら断る（not-accepted。このホストが頼んだ返事は、これによらず受ける）
+// 受けない（既定）・受ける。常駐もこの値で読み、受けないなら断る（not-accepted。このホストが頼んだリプライは、これによらず受ける）
 export const PAIRED_HOST_RECEIVER_PAYLOADS = ["not-accepted", "accepted"] as const
 // 役ごとの、常駐が値で読むフィールドと、そのフィールドがちょうど受ける値（台帳アセンブルのときに確かめる）
 export const SUBJECT_ROLE_VALUES: { readonly [R in SubjectRole]?: Readonly<Record<string, readonly string[]>> } = {

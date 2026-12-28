@@ -47,7 +47,7 @@ func TestDaemonPID(t *testing.T) {
 	}
 }
 
-// 共有の常駐とは別の Codex だと言うのは、会話を持つプロセスが分かり、共有の常駐の物でないときだけ
+// 共有の app-server とは別の Codex だと言うのは、会話を持つプロセスが分かり、共有の app-server の物でないときだけ
 func TestOwnServer(t *testing.T) {
 	home := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(home, "app-server-daemon"), 0o755); err != nil {

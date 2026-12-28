@@ -119,7 +119,7 @@ func TestCodexRunEvents(t *testing.T) {
 	}
 }
 
-// フックがたどった AI のプログラムは、matomezu run より下にあるときだけ名指す（共有の常駐の下のプロセスは名指さない）
+// フックがたどった AI のプログラムは、matomezu run より下にあるときだけ名指す（Codex の共有の app-server の下のプロセスは名指さない）
 func TestHostBelow(t *testing.T) {
 	ancestors := []int{40, 30, 20, 10}
 	cases := map[string]struct{ host, socket, want string }{

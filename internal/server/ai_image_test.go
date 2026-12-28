@@ -119,7 +119,7 @@ func TestEncodeForAIFallsBackToJPEGOnWhite(t *testing.T) {
 	}
 }
 
-// AI の口: 画像のページの画像を渡す。画像の無いページは no-image、ゴミ箱の中のページは無い物（404）
+// エンドポイント(MCP): 画像のページの画像を渡す。画像の無いページは no-image、ゴミ箱の中のページは無い物（404）
 func TestAIReadsThePageImage(t *testing.T) {
 	t.Parallel()
 	s, h := joinWorld(t, joinStore(t))
@@ -183,7 +183,7 @@ func firstPageOfNewBook(t *testing.T, h *Hub) string {
 	return head.ID
 }
 
-// AI の口: 画像の id でも渡す。AI が読めるページかレコードが指す物だけで、どれからも指されない物とゴミ箱の中のページだけが指す物は無い物（404）。
+// エンドポイント(MCP): 画像の id でも渡す。AI が読めるページかレコードが指す物だけで、どれからも指されない物とゴミ箱の中のページだけが指す物は無い物（404）。
 // アンサーシートは AI に見せない種類なので、答えている途中の画像は渡さず、アンサー控えは見せる種類なので、サブミットした答えの画像は渡す
 func TestAIReadsAnImageByID(t *testing.T) {
 	t.Parallel()

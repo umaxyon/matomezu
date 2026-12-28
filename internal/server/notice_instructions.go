@@ -50,7 +50,7 @@ func (h *Hub) instructionsHeld(event string, p participantRecord) []engine.Notic
 	return parts
 }
 
-// noticeSuffixHeld はワークルームか参加者を宛先とする短い通知に続ける指示。h.mu を持って呼ぶ
+// noticeSuffixHeld はワークルームか参加者を送り先とする短い通知に続ける指示。h.mu を持って呼ぶ
 func (h *Hub) noticeSuffixHeld(event, room, id string) string {
 	if h.engine == nil {
 		return ""

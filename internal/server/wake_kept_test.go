@@ -107,7 +107,7 @@ func TestPendingOutlivesARestart(t *testing.T) {
 	}
 }
 
-// 返事を待つ 1 通と、承認を待つかもしれない 1 通は、常駐を起動し直しても、入れた順と中身のまま残る
+// リプライを待つ 1 通と、承認を待つかもしれない 1 通は、常駐を起動し直しても、入れた順と中身のまま残る
 func TestReplyAndApprovalWaitsOutliveARestart(t *testing.T) {
 	t.Parallel()
 	store := joinStore(t)

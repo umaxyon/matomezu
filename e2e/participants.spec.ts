@@ -57,7 +57,7 @@ async function participants(page: Page) {
     })
 }
 
-// この参加者の id で AI の口を呼ぶ（参加が済んでいれば、最後に呼ばれた時刻が進み、受け入れた直後なら参加の知らせが返る）
+// この参加者の id でエンドポイント(MCP)を呼ぶ（参加が済んでいれば、最後に呼ばれた時刻が進み、受け入れた直後なら参加の知らせが返る）
 const call = (page: Page, participant: string) =>
   page.request.get("/api/ai/books", {
     headers: { ...aiAuth(), "X-Matomezu-Participant": participant },
@@ -147,7 +147,7 @@ test("参加要求のしおりで受け入れるを押すと、名前・鳥・�
   const row = page.getByRole("listitem").filter({ hasText: "ひよこ" })
   await expect(row).toContainText("（準備中）")
   await expect(row.locator("[data-preparing=true]")).toHaveCount(1)
-  // 準備中の間は、AI の口を呼んでも参加者として数えない（知らせも返らない）
+  // 準備中の間は、エンドポイント(MCP)を呼んでも参加者として数えない（知らせも返らない）
   const early = await call(page, made.participant)
   expect(early.headers()["x-matomezu-notice"]).toBeUndefined()
   await expect(row).toContainText("（準備中）")

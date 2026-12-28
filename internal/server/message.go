@@ -34,7 +34,7 @@ type WorkroomAddress struct {
 	Workroom string `json:"workroom"` // ワークルームの名前
 }
 
-// Envelope は封筒: matomezu ペイロードか AI 間メッセージ 1 通を運ぶ形。ほかのホストへは、返事（InReplyTo）とキャンセルの知らせ（Cancel）も運ぶ
+// Envelope は封筒: matomezu ペイロードか AI 間メッセージ 1 通を運ぶ形。ほかのホストへは、リプライ（InReplyTo）とキャンセルの知らせ（Cancel）も運ぶ
 type Envelope struct {
 	ID     string          `json:"id"`
 	From   WorkroomAddress `json:"from"`
@@ -46,7 +46,7 @@ type Envelope struct {
 	Cancel string `json:"cancel,omitempty"`
 	// Sender は送り手の種類（ai か user。どの封筒も書く）。user なら送り手はそのホストの利用者で、From.Workroom は空。ここから下は matomezu ペイロードを運ぶ封筒の値（peer_payload.go）
 	Sender string `json:"sender"`
-	// Receiver は、レシーバー宛ての封筒の送り先のレシーバー（To.Workroom は空）で、Args はその引数。返事の封筒（InReplyTo）も Args に返事の引数を持つ
+	// Receiver は、レシーバー宛ての封筒の送り先のレシーバー（To.Workroom は空）で、Args はその引数。リプライの封筒（InReplyTo）も Args にリプライの引数を持つ
 	Receiver *engine.ReceiverDestination `json:"receiver,omitempty"`
 	Args     json.RawMessage             `json:"args,omitempty"`
 	// Plugin は、その 1 通を返したアクションのプラグイン（受けるレシーバーの Received.plugin）
@@ -54,9 +54,9 @@ type Envelope struct {
 	// Hops と Spent は、レシーバーの鎖の段数と、鎖の元の頼みから送るまでに行うと決めたレシーバーの数（受けたホストが引き継ぐ）
 	Hops  int `json:"hops,omitempty"`
 	Spent int `json:"spent,omitempty"`
-	// Reply は、受けた AI がこの 1 通に返事できるか（返事を受けるレシーバーは送り手のホストが覚える）
+	// Reply は、受けた AI がこの 1 通にリプライできるか（リプライを受けるレシーバーは送り手のホストが覚える）
 	Reply bool `json:"reply,omitempty"`
-	// InReplyTo は、返事の封筒だけが持つ: 返事した元の封筒の id
+	// InReplyTo は、リプライの封筒だけが持つ: リプライした元の封筒の id
 	InReplyTo string `json:"inReplyTo,omitempty"`
 	// Undelivered は、承認待ちのまま終わったら（キャンセル・上限で捨てる・送り先の参加者が抜ける）か、受け取られる前に捨てたら、キャンセルの知らせの封筒で送り手のホストへ知らせてほしいか
 	Undelivered bool `json:"undelivered,omitempty"`
@@ -74,7 +74,7 @@ type MessageRequest struct {
 	To   string `json:"to"`
 	Host string `json:"host"` // 送り先のホストエイリアス（ペアリングしたホスト。空なら自分のホスト）
 	Text string `json:"text"`
-	// ReplyTo は、返事なら、返す元の封筒の id（To・Host・Text は使わず、Args をその 1 通の返事を受けるレシーバーの引数にする。receiver.go）
+	// ReplyTo は、リプライなら、返す元の封筒の id（To・Host・Text は使わず、Args をその 1 通のリプライを受けるレシーバーの引数にする。receiver.go）
 	ReplyTo     string          `json:"replyTo,omitempty"`
 	Args        json.RawMessage `json:"args,omitempty"`
 	Participant string          `json:"-"`
@@ -95,7 +95,7 @@ type MessageSent struct {
 	// Screen は、受けたホストが窓が無いので断ったとき（no-window）の、そのホストの画面の URL（そのマシンの上の物。ホストどうしの答えだけが持つ。
 	// 送り手のホストは、持っている間の答えと画面に出す。この項目を知らない版の受け手は書かない）
 	Screen string `json:"screen,omitempty"`
-	// Result は、返事を受けたレシーバーの結果（返事のときだけ）
+	// Result は、リプライを受けたレシーバーの結果（リプライのときだけ）
 	Result json.RawMessage `json:"result,omitempty"`
 }
 
@@ -216,9 +216,9 @@ type delivery struct {
 	fromUser bool   // 送り手が画面の利用者か（AI ラリーに数えず、送り先の AI ラリーの数を 0 に戻す）
 	// unrallied は、AI ラリーに数えない物か: レシーバーの run が、行った AI 自身に返した物（AI とレシーバーの往復）と、ほかのホストの利用者が送り手の物
 	unrallied bool
-	// reply は、返事を受けるレシーバー（このホストのアクションが返した、replyReceiver を書いた matomezu ペイロードだけ。封筒には載せず、ほかのホストへは返事を待つかだけを運ぶ。receiver.go）
+	// reply は、リプライを受けるレシーバー（このホストのアクションが返した、replyReceiver を書いた matomezu ペイロードだけ。封筒には載せず、ほかのホストへはリプライを待つかだけを運ぶ。receiver.go）
 	reply  *engine.ReceiverDestination
-	plugin string // その 1 通を返したアクションのプラグイン（返事を受けるレシーバーの Received.plugin）
+	plugin string // その 1 通を返したアクションのプラグイン（リプライを受けるレシーバーの Received.plugin）
 	limit  int    // ほかのホストから届いた物の、AI ラリーの上限（送り手のホストの rallyLimit）
 	// toHost は、ほかのホストへ運ぶ 1 通の、送り先のホスト id（host はそのホストエイリアス）。failed は、運べなかったか、このホストの中で受け取られる前に捨てたときに行う届かなかった結果の先（peer_payload.go）
 	toHost string

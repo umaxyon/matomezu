@@ -1,4 +1,4 @@
-// 設定の郵便。送り手と宛先はホストが確かめた情報を使い、受信だけでは設定を変えない。
+// 設定の郵便。送り手と送り先はホストが確かめた情報を使い、受信だけでは設定を変えない。
 import { z } from "zod"
 import { idRef, isPairedHost, NO_RECORD, UNDELIVERED_ARGS } from "../../plugin-api"
 import { MAIL, mailAdded, readsMailSender } from "../base"

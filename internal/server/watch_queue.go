@@ -1,6 +1,6 @@
 package server
 
-// 起こす知らせのキュー: 参加者ごとに知らせを入れ、役目の終わった物を捨て、通り道に 1 つずつ貸して結果（ack）を受ける。通り道に流さない物は、呼び出しの返事で渡す。知らせの決まりは watch.go
+// 起こす知らせのキュー: 参加者ごとに知らせを入れ、役目の終わった物を捨て、通り道に 1 つずつ貸して結果（ack）を受ける。通り道に流さない物は、呼び出しの結果で渡す。知らせの決まりは watch.go
 
 import (
 	"slices"
@@ -33,7 +33,7 @@ func (h *Hub) enqueueWake(it wakeItem) {
 	q := append(h.wakeQueue[it.participant], it)
 	if over := len(q) - wakeQueueMax; over > 0 {
 		for _, gone := range q[:over] {
-			if gone.lentTo == 0 && gone.replied.IsZero() { // 通り道に貸している物と、呼び出しの返事に載せた物は、渡せたかもしれないので知らせない
+			if gone.lentTo == 0 && gone.replied.IsZero() { // 通り道に貸している物と、呼び出しの結果に載せた物は、渡せたかもしれないので知らせない
 				h.tellDroppedHeld(gone, dropOverflow)
 			}
 		}
@@ -69,7 +69,7 @@ func (h *Hub) stale(it wakeItem, joined map[string]bool) bool {
 }
 
 // nextWake は、通り道 l に流す知らせを 1 つ選んで l に貸し、流す形にして返す（無ければ false）。役目を終えた知らせは捨てる。
-// 参加者ごとにキューの先頭から見て、呼び出しの返事だけで渡す物と、返事に載せて渡ったかを確かめている物と、1 回の知らせに入りきらず「届いた」を渡し済みの物は飛ばす。
+// 参加者ごとにキューの先頭から見て、呼び出しの結果だけで渡す物と、呼び出しの結果に載せて渡ったかを確かめている物と、1 回の知らせに入りきらず「届いた」を渡し済みの物は飛ばす。
 // 貸している物か、流し直しか会話が動くのを待っている物に当たったら、その参加者の後ろの物も流さない（順を守る）。結果を待たない通り道（Ahead）は、自分が借りている物を飛ばして続きを流す。
 // 1 回の知らせに入りきらない AI 間メッセージは、「届いた」だけの知らせにして貸す
 func (h *Hub) nextWake(l *wakeLine, now time.Time) (aiwire.WakeOut, bool) {
@@ -285,10 +285,10 @@ func wakeText(it wakeItem, lim WakeLimits) string {
 	return it.line
 }
 
-// takeCallLines は、参加者 id のキューから、呼び出しの返事で渡す行（参加の知らせのほか全部: AI 間メッセージ・常駐メッセージ・更新の頼み・AI ラリーの知らせ・
+// takeCallLines は、参加者 id のキューから、呼び出しの結果で渡す行（参加の知らせのほか全部: AI 間メッセージ・常駐メッセージ・更新の頼み・AI ラリーの知らせ・
 // 送った 1 通のキャンセルの知らせ・会話を空にする頼み）を取り出す。通り道に貸している物は残し（結果を待つ）、その後ろの物も残す（送った順に渡す）。
 // もう要らない会話を空にする頼みと、どれも応えを待たなくなった伝言・マークの知らせと、役目を終えた催促（spent_notices.go）は捨てる。呼び出しの結果に載せた物を渡ったと確かめる参加者なら、載せた物もキューに残す（replied.go）。
-// 参加の知らせは、呼び出しの返事の「参加しました」が兼ねるので捨てる（h.mu を持って呼ぶ）
+// 参加の知らせは、呼び出しの結果の「参加しました」が兼ねるので捨てる（h.mu を持って呼ぶ）
 func (h *Hub) takeCallLines(id string) []string {
 	h.dropSpentNoticesLocked(id)
 	var lines []string

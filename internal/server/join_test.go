@@ -49,7 +49,7 @@ func joinStore(t *testing.T) storage.Storage {
 	return store
 }
 
-// call は合言葉と header を付けて呼び、本文と返事のヘッダを返す
+// call は合言葉と header を付けて呼び、呼び出しの結果の本文とヘッダを返す
 func call(t *testing.T, method, url, body string, header map[string]string) (string, http.Header) {
 	t.Helper()
 	req, _ := http.NewRequest(method, url, strings.NewReader(body))
@@ -385,7 +385,7 @@ const (
 )
 
 // ターンを始めたセッションが誰にも結ばれていなければ unbound を返し、候補に link が合えば結ぶ。
-// 受け入れ済みで伝えていない参加者は、結ばれたセッションのターンの始まりで 1 度だけ伝え（MCP の返事の知らせとは二重にならない）、ほかのセッションには伝えない
+// 受け入れ済みで伝えていない参加者は、結ばれたセッションのターンの始まりで 1 度だけ伝え（MCP の呼び出しの結果の知らせとは二重にならない）、ほかのセッションには伝えない
 func TestTalkedBindsTheSessionByLinkAndWelcomesOnce(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -471,13 +471,13 @@ func TestTalkedBindsTheSessionByLinkAndWelcomesOnce(t *testing.T) {
 	if now := hub.ParticipantCalls()[joined.Participant]; now < at {
 		t.Fatalf("a talk moved the time back: %q -> %q", at, now)
 	}
-	// 伝えたので、MCP の返事には添えない
+	// 伝えたので、MCP の呼び出しの結果には添えない
 	if _, h := call(t, "GET", s.URL+"/api/ai/books", "", map[string]string{aiwire.ParticipantHeader: joined.Participant}); h.Get(aiwire.NoticeHeader) != "" {
 		t.Fatalf("told by the hook and then by MCP: %q", h.Get(aiwire.NoticeHeader))
 	}
 }
 
-// MCP の返事で先に伝えたときは、UserPromptSubmit のフックは伝えない
+// MCP の呼び出しの結果で先に伝えたときは、UserPromptSubmit のフックは伝えない
 func TestTalkedDoesNotWelcomeWhatMCPToldFirst(t *testing.T) {
 	t.Parallel()
 	s, _ := joinWorld(t, joinStore(t))
@@ -638,7 +638,7 @@ func TestJoinWithAWorkroomOfAQuietParticipantCanBeAcceptedByTakingOver(t *testin
 	if len(rows) != 1 || rows[0].ID != second.Participant || rows[0].State != "joined" || rows[0].Room != "ひよこ" || rows[0].Bird != "@matomezu/base:bird-kind-inko" {
 		t.Fatalf("after: %+v", rows)
 	}
-	// 新しい持ち主には MCP の返事で伝わる。元の持ち主の id は表に無いので、利用者が外した知らせ（departure.go）
+	// 新しい持ち主には MCP の呼び出しの結果で伝わる。元の持ち主の id は表に無いので、利用者が外した知らせ（departure.go）
 	if _, h := call(t, "GET", s.URL+"/api/ai/books", "", map[string]string{aiwire.ParticipantHeader: second.Participant}); h.Get(aiwire.NoticeHeader) == "" {
 		t.Fatal("the new owner was not welcomed")
 	}

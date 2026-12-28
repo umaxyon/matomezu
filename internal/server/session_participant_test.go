@@ -8,7 +8,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
-// sendWith は、ヘッダ header の呼び出しとして AI 間メッセージを送り、返事を返す
+// sendWith は、ヘッダ header の呼び出しとして AI 間メッセージを送り、呼び出しの結果を返す
 func sendWith(t *testing.T, srv string, header map[string]string, to string) MessageSent {
 	t.Helper()
 	got, _ := call(t, "POST", srv+"/api/ai/message", `{"to":"`+to+`","text":"hi"}`, header)

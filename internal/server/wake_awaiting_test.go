@@ -170,7 +170,7 @@ func TestAWakeOutlivesAChangeOfItsNote(t *testing.T) {
 				t.Errorf("wakes after the note was sent again = %q", got)
 			}
 
-			// 読まれた物の知らせは、起動し直しても戻らない（読む呼び出しの返事に載って渡らないよう、残る物より先に読む）
+			// 読まれた物の知らせは、起動し直しても戻らない（読む呼び出しの結果に載って渡らないよう、残る物より先に読む）
 			add("e2")
 			read("e2")
 			add("e1")

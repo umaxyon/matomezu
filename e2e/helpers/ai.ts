@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test"
 import { aiAuth, expect, joinedAiAuth } from "../fixtures"
 
-// AI の入口でアクション body（action・args・on）を 1 つ行い、答え（JSON）を返す。headers を渡さなければ、参加が確定した AI（joinedAiAuth）として行う
+// エンドポイント(MCP)でアクション body（action・args・on）を 1 つ行い、答え（JSON）を返す。headers を渡さなければ、参加が確定した AI（joinedAiAuth）として行う
 export const aiPerform = async (
   page: Page,
   body: { action: string; args: object; on?: object },
@@ -10,7 +10,7 @@ export const aiPerform = async (
 ): Promise<any> =>
   (await page.request.post("/api/ai/perform", { headers: headers ?? (await joinedAiAuth()), data: body })).json()
 
-// aiPerform の、宛先のページ（on.page）を AI の入口で読んでから、読んだ版を versions に添えて行う物（AI がページの文字を変えるときは版が要る）
+// aiPerform の、宛先のページ（on.page）をエンドポイント(MCP)で読んでから、読んだ版を versions に添えて行う物（AI がページの文字を変えるときは版が要る）
 export const aiWrite = async (
   page: Page,
   body: { action: string; args: object; on?: object },
@@ -27,7 +27,7 @@ export const aiWrite = async (
   )
 }
 
-// AI の入口の view（利用者の画面に出ている物）を、ステージが出るまで待ってから読む（headers を渡さなければ、参加が確定した AI として読む）
+// エンドポイント(MCP)の view（利用者の画面に出ている物）を、ステージが出るまで待ってから読む（headers を渡さなければ、参加が確定した AI として読む）
 // biome-ignore lint/suspicious/noExplicitAny: 答えの JSON を、テストごとの形で読む
 export async function aiView(page: Page, headers?: Record<string, string>): Promise<any> {
   const auth = headers ?? (await joinedAiAuth())
@@ -36,7 +36,7 @@ export async function aiView(page: Page, headers?: Record<string, string>): Prom
   return read()
 }
 
-// ページ id を AI の入口で読んだ版（headers を渡さなければ、参加が確定した AI として読む）
+// ページ id をエンドポイント(MCP)で読んだ版（headers を渡さなければ、参加が確定した AI として読む）
 export async function pageVersion(page: Page, id: string, headers?: Record<string, string>): Promise<number> {
   const read = await page.request.get(`/api/ai/pages/${id}`, { headers: headers ?? (await joinedAiAuth()) })
   return ((await read.json()) as { version: number }).version
@@ -135,7 +135,7 @@ export async function joinParticipant(
 const longId = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{64})$/
 const idHead = /^[0-9a-f]{8}$/
 
-// AI の口の答え answer の中の id の頭（8 文字の値とキー）を、画面の口（/api/data・/api/books-for-test）で読める完全な id に戻した物。
+// エンドポイント(MCP)の答え answer の中の id の頭（8 文字の値とキー）を、画面の口（/api/data・/api/books-for-test）で読める完全な id に戻した物。
 // AI の答えの id を、画面の口や画面のデータと比べるテストのため。頭が 1 つの id に決まらない物は、そのまま
 export async function fullIds<T>(page: Page, answer: T): Promise<T> {
   const known: string[] = []
