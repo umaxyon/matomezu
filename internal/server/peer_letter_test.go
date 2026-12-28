@@ -44,7 +44,7 @@ func sendLetter(t *testing.T, a *Hub, to, title string, images ...string) string
 // heldRecords は、h のレコードのうち種類 kind の物を、中身を読んで返す
 func heldRecords[T any](t *testing.T, h *Hub, kind string) map[string]T {
 	t.Helper()
-	records, _ := h.Records()
+	records, _ := h.Records("")
 	out := map[string]T{}
 	for id, raw := range records[kind] {
 		var v T

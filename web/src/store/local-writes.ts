@@ -12,6 +12,7 @@ export interface LocalWrites {
   without(now: MatomezuState): DataTables // 今の状態 now の値。窓の中だけの書き込みを始めていれば、それを除いた値
   replay(read: DataTables, sending: readonly DoneBulk[], now: MatomezuState): DataTables // 読み直した値 read の上に、送り途中の物 sending と溜めた物を行い直した値
   begin(): void // 窓の中だけの書き込みを始める
+  keep(release: () => void): void // 窓の中だけの書き込みを捨てるときに呼ぶ関数を足す（行い直すために持つレコードを手放す）
   drop(): DataTables // 窓の中だけの書き込みを捨てて、それを除いた値を返す
 }
 
@@ -30,6 +31,7 @@ export function createLocalWrites(deps: {
   // 窓の中だけの書き込みの間（状態の windowOnly が true の間）に溜める物: その間に行ったアクションバルク bulks（常駐に送らず、読み直すたびに本物の上に行い直す）と、
   // それを除いた値 base（始めたときの値。常駐から読み直したら、読んだ物に送り途中の本物の書き込みとビジターの窓の物を行い直した値）。捨てたら base に戻す
   let windowWrites: { bulks: DoneBulk[]; base: DataTables } = { bulks: [], base: dataOf(getState()) }
+  const kept: (() => void)[] = []
   return {
     localOnly: () => visitorWindow || getState().windowOnly,
     observe: (bulk, answered) => {
@@ -61,7 +63,11 @@ export function createLocalWrites(deps: {
       windowWrites = { bulks: [], base: dataOf(getState()) }
       setState({ windowOnly: true, windowOnlyDone: [] })
     },
+    keep: release => {
+      kept.push(release)
+    },
     drop: () => {
+      for (const release of kept.splice(0)) release()
       const { base } = windowWrites
       windowWrites = { bulks: [], base }
       return base

@@ -765,6 +765,7 @@
 - `RecordOn`
 - `RecordRead`
 - `RecordReader`
+- `RecordRowOf`
 - `Rect`
 - `RefreshMode`
 - `RichLine`
@@ -1125,6 +1126,7 @@
 - `putForLandmark`
 - `QUESTION_OPENERS`
 - `RECORD_OPENERS`
+- `RECORD_WAITING`
 - `RecordOpenButton`
 - `renderedRanges`
 - `renderedSpan`
@@ -1392,6 +1394,7 @@
 - `useUserName`
 - `useUserNameGuard`
 - `useUserSetting`
+- `useWholeRecord`
 - `useWideSearch`
 - `useWideSearchPanel`
 - `useWindowOnlyWrites`

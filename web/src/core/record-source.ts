@@ -1,14 +1,16 @@
 // レコードの読み口: レコードが対象のアクションが読む物を、1 件ずつ・条件つきで引く所。画面は持っているレコードから、ホストのエンジンは置き場所から引く。
 // 条件に合うかは core/record-keys.ts の関数で決める（読み口が返すのは候補で、ここで絞る。画面とホストで同じ結果になる）。
 // アクションの読む物の宣言（ActionDef の reads が関数のとき）を引いた結果が、run に渡る ctx.records（中身）と ctx.keys（索引キーだけ）
-import type { z } from "zod"
 import type { Actor } from "./actor"
 import type { CoreCatalog } from "./core-catalog"
 import type { ActionDef, AnyRecordRead } from "./def/action"
+import { fitsRecord, type RecordKind, type RowOfKind } from "./held-records"
 import { type Condition, type KeyValues, keyValuesOf, matches, unknownKey } from "./record-keys"
 import { NO_RECORD, REMOVED, type Records } from "./records"
 
 export interface RecordSource {
+  // 中身を持っていないレコードの行（core/held-records.ts）が混ざりうる読み口か（窓の読み口。ホストのエンジンの読み口は書かない）
+  mayBeUnheld?: true
   // 種類 subject の id のレコード（無ければ undefined）
   byId(subject: string, id: string): unknown | undefined
   // 種類 subject の、条件 where に合うかもしれないレコードの全部（id → レコード。合わない物が混ざってよい）
@@ -26,8 +28,9 @@ export interface RecordReader {
 
 // 値 value を種類 kind（対象の定義）のレコードとして読む（無いか、定義の record に合わなければ NO_RECORD）。
 // 合えば value をそのまま返す（書き戻すときに、定義に無いフィールドも落とさない）
-export function parsedRecord<R extends z.ZodType>(kind: { record: R }, value: unknown): z.output<R> | typeof NO_RECORD {
-  return value !== undefined && kind.record.safeParse(value).success ? (value as z.output<R>) : NO_RECORD
+// 窓が中身を持っていない行は、後読みフィールドを抜いた形で確かめる（だから返す型に、後読みフィールドは無い）
+export function parsedRecord<K extends RecordKind>(kind: K, value: unknown): RowOfKind<K> | typeof NO_RECORD {
+  return value !== undefined && fitsRecord(kind, value) ? (value as RowOfKind<K>) : NO_RECORD
 }
 
 // 読み口 source から、種類 subjects だけを読む RecordReader（ほかの種類は none と空。source が無ければ、どの種類も none と空）
@@ -47,6 +50,7 @@ export function readerOf(
 // 持っているレコード records から引く読み口
 export function sourceOf(records: Records): RecordSource {
   return {
+    mayBeUnheld: true,
     byId: (subject, id) => records[subject]?.[id],
     candidates: subject => records[subject] ?? {},
   }
@@ -168,6 +172,7 @@ export function overlaid(
   const without = <T>(subject: string, rows: Readonly<Record<string, T>>) =>
     Object.fromEntries(Object.entries(rows).filter(([id]) => !(id in mine(subject))))
   return {
+    ...(base.mayBeUnheld ? { mayBeUnheld: true } : {}),
     byId: (subject, id) => {
       const r = mine(subject)[id]
       return r === undefined ? base.byId(subject, id) : r === REMOVED ? undefined : r

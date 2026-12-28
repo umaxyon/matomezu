@@ -19,7 +19,7 @@ import type { ScreenArrangementDef } from "../core/def/screen-arrangement"
 import type { ScreenDef } from "../core/def/screen-def"
 import type { DefaultedSettingDef, SettingDef, SettingHolder } from "../core/def/setting"
 import type { SkinDef } from "../core/def/skin"
-import type { KeysOfTypes, RecordKeyDef, SubjectDef } from "../core/def/subject"
+import type { FieldOf, HeldLater, KeysOfTypes, RecordKeyDef, SubjectDef } from "../core/def/subject"
 import type { SystemFolderDef } from "../core/def/system-folder"
 import type { TextColorDef } from "../core/def/text-color"
 import type { ThemeDef, TokenDef } from "../core/def/theme"
@@ -184,17 +184,22 @@ export interface PluginKit<in out P extends string, out M extends MessageMap> {
   ): Omit<MailDef<Pr>, "id"> & { id: Owned<P, Id> }
 
   // 対象の定義（アクションの対象の種類。レコード 1 件の形を record に書く）
+  // 後読みフィールド（heldLater）の名前も残す（useRecord などが返す型から外れる）
   // 索引キー（keys）は、書いたとおりの名前と値の型（text か number）で残す（条件・並び・ctx.keys の型が、そこから決まる）
   defineSubject<
     const Id extends string,
     R extends SubjectDef["record"],
     const Kt extends Readonly<Record<string, RecordKeyDef["type"]>> = Record<never, never>,
+    const Later extends FieldOf<R> = never,
   >(
-    def: Omit<SubjectDef<R, keyof M & string, KeysOfTypes<Kt, R>>, "keys"> & {
+    def: Omit<SubjectDef<R, keyof M & string, KeysOfTypes<Kt, R>>, "keys" | "heldLater"> & {
       id: Id
       keys?: KeysOfTypes<Kt, R>
+      heldLater?: { readonly fields: readonly Later[]; readonly onlyWith?: FieldOf<R> }
     },
-  ): Omit<SubjectDef<R, MessageKey, KeysOfTypes<Kt, R>>, "id"> & { id: Owned<P, Id> }
+  ): Omit<SubjectDef<R, MessageKey, KeysOfTypes<Kt, R>>, "id" | "heldLater"> & {
+    id: Owned<P, Id>
+  } & ([Later] extends [never] ? unknown : { heldLater: HeldLater<Later> })
 
   // スクリーンの定義（窓が見せる画面 1 枚の種類。開くときに渡す値の形を props に書く）
   defineScreen<const Id extends string, Pr extends ScreenDef["props"]>(

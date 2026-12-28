@@ -7,6 +7,7 @@ import type { ActionId, MessageKey } from "../core/catalog"
 import type { ActionContext, ActionOn } from "../core/def/action"
 import type { Library } from "../core/folders"
 import { withChanges } from "../core/folders-changes"
+import type { RecordAt } from "../core/held-records"
 import { changesByCause, irreversibleRowsIn, rowChangesOf } from "../core/history"
 import type { Lang } from "../core/i18n/i18n"
 import type { Refused } from "../core/perform-refusals"
@@ -44,6 +45,14 @@ const hostRefused = (a: { reason: string; kind?: string; message?: string; permi
   by: "host",
 })
 
+// 画面で先に行わなかったアクションの答え（confirmed で、行った結果か断りを受ける）
+interface AnsweredLater {
+  ok: true
+  result: typeof SENT_TO_HOST
+  next: Partial<MatomezuState>
+  confirmed: Promise<Finished<ActionId> | HostRefused>
+}
+
 export function createPerform(deps: {
   getState: () => MatomezuState
   commit: (next: Partial<MatomezuState>) => void // 状態の差分を入れる（開けなくなったダイアログなどを閉じる。store.ts）
@@ -52,6 +61,8 @@ export function createPerform(deps: {
   booksAndTrashOf: (tables: Library) => BooksAndTrash // インスタンスに 1 つの物を渡す（前に組んだブックを覚えている）
   newId: () => string
   localOnly: () => boolean // 行ったアクションを常駐に送らず窓の中に溜めるか
+  withRecordsOf: Actions["withRecordsOf"]
+  keepRecords: (records: readonly RecordAt[], dropped: () => void) => void // レコードを、窓の中だけの書き込みを捨てるまで持つ（捨てたら dropped を呼ぶ）
   history: Pick<
     ReturnType<typeof createHistorySteps>,
     "openStep" | "opened" | "record" | "recordLibrary" | "joinBulk" | "sendAlone"
@@ -91,12 +102,7 @@ export function createPerform(deps: {
     answered: boolean,
   ):
     | { ok: true; result: unknown; next: Partial<MatomezuState>; answer: Promise<HostAnswer> | undefined }
-    | {
-        ok: true
-        result: typeof SENT_TO_HOST
-        next: Partial<MatomezuState>
-        confirmed: Promise<Finished<ActionId> | HostRefused>
-      }
+    | AnsweredLater
     | Refused
     | { ok: false; reason: "no-book" | "no-record" } => {
     const { books, pages, folders, window, annotations, staleBuild } = getState()
@@ -120,7 +126,10 @@ export function createPerform(deps: {
       },
     })
     // 画面が中身を持っていない行を読むなら、先に行わずに常駐へ送る
-    if (!done.ok) return done.reason === "needs-rows" ? sendAhead(id, args, on) : done
+    if (!done.ok) {
+      if (done.reason !== "needs-rows") return done
+      return localOnly() && done.records?.length ? performLater(id, args, on, done.records) : sendAhead(id, args, on)
+    }
     const sent: DoneAction = { action: id, args, ...(on ? { on } : {}), ids, lang: c.lang, now: c.now, today: c.today }
     const answer = catalog().actions.get(id)?.bulk === "alone" ? sendAlone(sent, answered) : joinBulk(sent, answered)
     const next: Partial<MatomezuState> = {}
@@ -200,19 +209,38 @@ export function createPerform(deps: {
       )
     return press !== "taken"
   }
-  // アクションを画面で先に行わずに常駐へ送る（状態は変えず、id は常駐が振る）。答えは、常駐が行った結果か断り。ホストが無ければ断る
-  const sendAhead = (
+  // 常駐へ送れない窓で、中身を持っていないレコード records を読むアクションを、全部届いてから窓の中で行う。
+  // 行い直すたびに読むので、レコードは、窓の中だけの書き込みを捨てるまで持つ
+  const performLater = (
     id: string,
     args: unknown,
     on: ActionOn | undefined,
-  ):
-    | {
-        ok: true
-        result: typeof SENT_TO_HOST
-        next: Partial<MatomezuState>
-        confirmed: Promise<Finished<ActionId> | HostRefused>
-      }
-    | Refused => {
+    records: readonly RecordAt[],
+  ): AnsweredLater => {
+    const confirmed = new Promise<Finished<ActionId> | HostRefused>((resolve, reject) => {
+      // 待つ間に窓の中だけの書き込みを捨てたら、行わない（本物として常駐へ送らない）
+      let dropped = false
+      deps.keepRecords(records, () => {
+        dropped = true
+        resolve(hostRefused({ reason: "not-saved" }))
+      })
+      deps.withRecordsOf(records, () => {
+        if (dropped) return
+        try {
+          const done = run(id, args, on, true)
+          if (!done.ok) return resolve(done)
+          commit(done.next)
+          resolve("confirmed" in done ? done.confirmed : { ok: true, result: done.result as never })
+        } catch (e) {
+          reject(e)
+        }
+      })
+    })
+    countSent(confirmed)
+    return { ok: true, result: SENT_TO_HOST, next: {}, confirmed }
+  }
+  // アクションを画面で先に行わずに常駐へ送る（状態は変えず、id は常駐が振る）。答えは、常駐が行った結果か断り。ホストが無ければ断る
+  const sendAhead = (id: string, args: unknown, on: ActionOn | undefined): AnsweredLater | Refused => {
     if (!options.observe || localOnly())
       return { ok: false, reason: "refused", detail: "this window does not send actions to the host" }
     const c = ctx()

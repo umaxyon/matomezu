@@ -4,6 +4,7 @@ import type { CoreCatalogParts } from "../core-catalog"
 import type { AwaitingEndedFollowStepDef, EntryFollowStepDef, SentFollowStepDef } from "../def/follow-step"
 import type { Versioned } from "../def/migrate"
 import { type Problem, problem } from "../errors"
+import { heldLaterProblems } from "../held-records"
 import { splitId } from "../names"
 import { type Warning, warning } from "../warnings"
 import {
@@ -90,6 +91,9 @@ export function mediatedProblems(parts: CoreCatalogParts): Problem[] {
   for (const s of parts.subjects)
     if (s.boundEntry !== undefined && !(s.boundEntry in (s.keys ?? {})))
       problems.push(problem("E135", { id: s.id, key: s.boundEntry }))
+  // 後読みフィールドは、レコードの一番上のフィールドで、抜いた行の形が作れる
+  for (const s of parts.subjects)
+    for (const why of heldLaterProblems(s)) problems.push(problem("E171", { id: s.id, why }))
   // アーカイブの元になる種類は、ほかの物と一緒に消えない
   for (const s of parts.subjects)
     for (const field of ["boundEntry", "boundRecords"] as const)

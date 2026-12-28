@@ -20,19 +20,27 @@ type KeySpec struct {
 }
 
 type Kind struct {
-	Subject    string    `json:"subject"`
-	Keys       []KeySpec `json:"keys"`
-	Version    int       `json:"version"`              // 対象の定義の版
-	Search     bool      `json:"search"`               // 横断検索できる種類か（searchTexts を書いた種類）
-	AI         bool      `json:"ai"`                   // AI に見せる種類か（read_records）
-	Visitor    bool      `json:"visitor"`              // ビジターの窓に見せる種類か（書かない種類のレコードは、常駐がビジターの窓に渡さない）
-	PageCopies bool      `json:"pageCopies,omitempty"` // ページの写しを持つ種類か（種類を伝えたあとに、写しの中の物の定義の版を合わせる。MatchPageCopies）
-	AIList     *AIList   `json:"aiList,omitempty"`     // 一覧の既定の並びと件数（索引キーで探す種類だけ）
+	Subject string    `json:"subject"`
+	Keys    []KeySpec `json:"keys"`
+	Version int       `json:"version"` // 対象の定義の版
+	Search  bool      `json:"search"`  // 横断検索できる種類か（searchTexts を書いた種類）
+	AI      bool      `json:"ai"`      // AI に見せる種類か（read_records）
+	Visitor bool      `json:"visitor"` // ビジターの窓に見せる種類か（書かない種類のレコードは、常駐がビジターの窓に渡さない）
+	// 後読みフィールドの宣言（heldLater。書かない種類には無い。窓が中身を持たないレコードからは、これを抜いて渡す）
+	HeldLater  *HeldLater `json:"heldLater,omitempty"`
+	PageCopies bool       `json:"pageCopies,omitempty"` // ページの写しを持つ種類か（種類を伝えたあとに、写しの中の物の定義の版を合わせる。MatchPageCopies）
+	AIList     *AIList    `json:"aiList,omitempty"`     // 一覧の既定の並びと件数（索引キーで探す種類だけ）
 	// 一覧の既定の目次に載せない物がある種類の、載せない物の説明（read_records の unlisted を受ける種類）と、載せない物を分ける索引キー（値がある物が載せない物）
 	AIUnlisted    string `json:"aiUnlisted,omitempty"`
 	AIUnlistedKey string `json:"aiUnlistedKey,omitempty"`
 	// 索引キーで探す種類の、載せない物だけの一覧（unlisted: only）の並びと件数（無ければ AIList の物）
 	AIUnlistedList *AIList `json:"aiUnlistedList,omitempty"`
+}
+
+// HeldLater は後読みフィールドの宣言: レコードの一番上のフィールドの名前と、このフィールドが在るレコードだけで抜く OnlyWith（空ならいつも）
+type HeldLater struct {
+	Fields   []string `json:"fields"`
+	OnlyWith string   `json:"onlyWith,omitempty"`
 }
 
 // AIList は、AI に見せる一覧の既定の並び（索引キー Key の asc か desc）と件数

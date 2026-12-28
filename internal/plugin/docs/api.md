@@ -80,6 +80,8 @@ const memos = useRecords(MEMO.id, {
 
 Read the screen arguments with `useScreen`. The `useRecords` query returns up to 50 memos, newest first. A button in each row calls `perform(MEMO_DONE.id, {}, { record: m.id })`. The completed memo drops out of the list.
 
+Name heavy fields that only an opened record needs in `heldLater: { fields: ["body"] }` of `defineSubject`, and windows get them later. `useRecords` and `useRecord` do not return them. Read the one opened record with `useWholeRecord(MEMO.id, id)`, and show that it is loading while it returns `RECORD_WAITING`. To leave the fields out only of some records, write in `onlyWith` the name of an optional field that only those records have.
+
 Disable a button that sends an answer or mail while `useCanSend()` is false. In a window opened in the browser inside an AI's conversation (a pane browser), it is false while the AI operates that browser, and once that window can no longer send.
 
 In a pane browser, a value that changes while the AI may be typing in the browser is not necessarily what the user wrote, so it is put back afterwards. For this, `restore` of `useHoldUnfinished` is called not only with a held draft, but also with the value from before the AI's operation (`saved` when nothing was being written). If you use `useOnUnmount` to write a half-typed value, pass `{ value, restore }` as its second argument `undo`: the current value, and a function that puts a value back. Without it, text typed by the AI is also written when the input closes.

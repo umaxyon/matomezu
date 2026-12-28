@@ -10,6 +10,7 @@ import { type AnyLibraryScope, libraryScopeOf } from "./def/permission-scope"
 import { backyardEntryOf, binnedBetween } from "./entries"
 import { type Folders, isHiddenPage, type Library, META_KEYS, type PageMeta } from "./folders"
 import { bookIdOf, foldersOver, isAbsent, permissionFoldersOf } from "./folders-tree"
+import { fitsRecord } from "./held-records"
 import { idInText } from "./id-in-text"
 import type { Books } from "./library"
 import type { PageCheck } from "./mediator"
@@ -209,8 +210,7 @@ export const isRecordTarget = (catalog: CoreCatalog, target: string): boolean =>
 export function recordSettles(catalog: CoreCatalog, target: string, now: unknown, next: unknown): boolean {
   if (next === REMOVED) return now !== NO_RECORD
   const def = catalog.subjects.get(target)
-  const fits = def?.record.safeParse(next)
-  if (!fits?.success) return false
-  if (def?.check && def.check(next, catalog).length > 0) return false
+  if (!def || !fitsRecord(def, next)) return false
+  if (def.check && def.check(next, catalog).length > 0) return false
   return now === NO_RECORD || (now as { id: string }).id === (next as { id: string }).id
 }

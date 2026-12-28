@@ -10,7 +10,13 @@ import type { ItemPage } from "../core/placed"
 import { NO_PAGE, openedEntry } from "../core/stage"
 import { stageIn } from "../core/window"
 import type { Actions } from "./actions"
+import { createHeldRecords } from "./held-records"
 import type { MatomezuState, ReadonlyStore } from "./state"
+
+type HeldActions = Pick<
+  Actions,
+  "whenContentsHeld" | "withContentsOf" | "holdContents" | "withRecordsOf" | "holdRecords"
+>
 
 export function createHeldContents(deps: {
   catalog: () => CoreCatalog
@@ -19,7 +25,7 @@ export function createHeldContents(deps: {
   subscribe: ReadonlyStore["subscribe"]
 }): {
   heldEntries: () => readonly string[]
-  actions: Pick<Actions, "whenContentsHeld" | "withContentsOf" | "holdContents">
+  actions: HeldActions
 } {
   const { getState, setState } = deps
   // 中身を持ったら行う事（ステージの id ごと。entry は頼んだときにそのステージが開いていた物）。窓か表が替わるたびに確かめる
@@ -81,7 +87,8 @@ export function createHeldContents(deps: {
     }
     return heldWas.entries
   }
-  const actions: Pick<Actions, "whenContentsHeld" | "withContentsOf" | "holdContents"> = {
+  const actions: HeldActions = {
+    ...createHeldRecords(deps),
     whenContentsHeld: (stage, run) => {
       const entry = openedEntry(stageIn(getState().window, stage)?.opened)?.id
       if (entry === undefined) return

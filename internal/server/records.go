@@ -19,6 +19,9 @@ import (
 type recordEntry struct {
 	body    json.RawMessage
 	version int64
+	// 後読みフィールドを抜いた行と、それを作った宣言（まだ作っていなければ nil。record_hold.go）
+	unheld      json.RawMessage
+	unheldUnder *engine.HeldLater
 }
 
 // recordPut は、書くレコード 1 件。version は書いた後の版（消すなら 0）
@@ -43,7 +46,7 @@ func (h *Hub) loadRecords() error {
 		if h.recordTables[r.Subject] == nil {
 			h.recordTables[r.Subject] = map[string]recordEntry{}
 		}
-		h.recordTables[r.Subject][r.ID] = recordEntry{r.Body, r.Version}
+		h.recordTables[r.Subject][r.ID] = recordEntry{body: r.Body, version: r.Version}
 	}
 	counters, err := h.store.Counters()
 	if err != nil {
@@ -59,15 +62,16 @@ func (h *Hub) loadRecords() error {
 	return nil
 }
 
-// Records は、GET /api/data に載せるレコード（種類の id → id → レコード）と番号の表（種類の id → 区切り → 次の番号）
-func (h *Hub) Records() (map[string]map[string]json.RawMessage, map[string]map[string]int64) {
+// Records は、GET /api/data に載せるレコード（種類の id → id → レコード。client が知っている窓なら、その窓が中身を持たない物は、後読みフィールドを抜いた行。record_hold.go。空か知らない窓なら、全部を中身ごと）と番号の表（種類の id → 区切り → 次の番号）
+func (h *Hub) Records(client string) (map[string]map[string]json.RawMessage, map[string]map[string]int64) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	c := h.conns[client]
 	records := map[string]map[string]json.RawMessage{}
 	for subject, table := range h.recordTables {
-		records[subject] = map[string]json.RawMessage{}
+		records[subject] = make(map[string]json.RawMessage, len(table))
 		for id, e := range table {
-			records[subject][id] = e.body
+			records[subject][id] = h.recordFor(c, recordKey{subject, id}, e.body)
 		}
 	}
 	counters := map[string]map[string]int64{}
@@ -161,7 +165,7 @@ func (h *Hub) applyRecords(plan *writePlan, out engine.Output) []map[string]any 
 			if h.recordTables[put.subject] == nil {
 				h.recordTables[put.subject] = map[string]recordEntry{}
 			}
-			h.recordTables[put.subject][put.id] = recordEntry{put.body, put.version}
+			h.recordTables[put.subject][put.id] = recordEntry{body: put.body, version: put.version}
 		}
 		keys = append(keys, recordKey{put.subject, put.id})
 		changes = append(changes, map[string]any{"subject": put.subject, "id": put.id, "record": json.RawMessage(put.body), "version": put.version})

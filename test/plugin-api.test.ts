@@ -801,6 +801,7 @@ test("matomezu/ui が出す名前", () => {
     "Problem",
     "QUESTION_OPENERS",
     "RECORD_OPENERS",
+    "RECORD_WAITING",
     "RIGHT_SIDE_PANEL",
     "RecordOpenButton",
     "RichBar",
@@ -1127,6 +1128,7 @@ test("matomezu/ui が出す名前", () => {
     "useUserName",
     "useUserNameGuard",
     "useUserSetting",
+    "useWholeRecord",
     "useWideSearch",
     "useWideSearchPanel",
     "useWindowOnlyWrites",
@@ -1534,6 +1536,7 @@ test("コマンドの run が受け取る操作（CommandActions）は、useActi
     "evenDivider",
     "focusStage",
     "holdContents",
+    "holdRecords",
     "moveDivider",
     "moveHistory",
     "openBinder",
@@ -1581,6 +1584,7 @@ test("コマンドの run が受け取る操作（CommandActions）は、useActi
     "unsplit",
     "updatePluginState",
     "withContentsOf",
+    "withRecordsOf",
     "zoomStage",
   ])
   // useActions の操作は、そこから updatePluginState と resetPluginState を除いた物（store の素の操作のうち、ほかのスクリーン・ステージを名指す FrameActions と、

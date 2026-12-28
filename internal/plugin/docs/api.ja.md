@@ -80,6 +80,8 @@ const memos = useRecords(MEMO.id, {
 
 `useScreen` から開いた画面の引数を読み、`useRecords` で新しい順に最大 50 件を取得します。各行のボタンで `perform(MEMO_DONE.id, {}, { record: m.id })` を呼ぶと、そのメモが完了して一覧から外れます。
 
+開いたときだけ要る重いフィールドは、`defineSubject` の `heldLater: { fields: ["body"] }` に名乗ると、窓には後から渡します。`useRecords`・`useRecord` の答えには入りません。開いた 1 件は `useWholeRecord(MEMO.id, id)` で読み、`RECORD_WAITING` の間は「読み込み中」と見せます。一部のレコードだけで後から渡すときは、そのレコードだけが持つ省略可能なフィールドの名前を `onlyWith` に書きます。
+
 答えや郵便を送るボタンは、`useCanSend()` が false の間は押せなくします。AI の会話の中のブラウザ（内蔵ブラウザ）で開いた窓では、AI がそのブラウザを操作している間と、その窓から送れなくなったあとに false になります。
 
 内蔵ブラウザの窓では、AI がそのブラウザに字を打てる間に変わった値は、利用者の書いた物とは限らないので、あとで元に戻します。そのため `useHoldUnfinished` の `restore` は、預けた書きかけのほか、AI の操作の前の値（書いていなかったときは `saved`）でも呼ばれます。`useOnUnmount` で打ちかけの値を書くなら、2 つ目の引数 `undo` に、今の値 `value` と、値を戻す関数 `restore` を渡します。渡さないと、AI が打った字も、入力欄が閉じるときに書かれます。

@@ -228,6 +228,8 @@ export function kindsOf(of: Assembled): string {
         ai: shownToAI(s),
         // ビジターの窓に見せる種類か（shownToVisitors を書いた種類）
         visitor: s.shownToVisitors === true,
+        // 後読みフィールドの宣言（heldLater を書いた種類。常駐が、窓が中身を持たないレコードから抜く）
+        ...(s.heldLater ? { heldLater: s.heldLater } : {}),
         // ページの写しを持つ種類か（pageCopies を書いた種類。常駐が種類を伝えたあとに、写しの版を合わせる）
         ...(s.pageCopies ? { pageCopies: true } : {}),
         // 目次に載せない物がある種類の、載せない物の説明と、載せない物を分ける索引キー（aiListed。read_records の unlisted を受ける種類）

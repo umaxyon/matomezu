@@ -1,5 +1,6 @@
 import { type CoreCatalog, ofDisabledPlugin } from "./core-catalog"
 import { copyToMigrate, migrated } from "./def/migrate"
+import { fitsRecord } from "./held-records"
 import { splitId } from "./names"
 import { matchVersions, olderIn, versionsDiffer } from "./page-versions"
 import { type Warning, warning } from "./warnings"
@@ -206,7 +207,7 @@ export function checkRecords(catalog: CoreCatalog, records: Records): Warning[] 
     return Object.entries(table).flatMap(([id, record]) => {
       if (!def) return [warning("W024", owner, { id, subject })]
       if (def.check) return def.check(record, catalog)
-      return def.record.safeParse(record).success ? [] : [warning("W025", owner, { id, subject })]
+      return fitsRecord(def, record) ? [] : [warning("W025", owner, { id, subject })]
     })
   })
 }
