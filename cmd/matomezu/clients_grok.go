@@ -121,6 +121,7 @@ type grokHookCmd struct {
 // grokHooks は、Grok のフックが使う常駐と matomezu run への口（テストで差し替える）
 type grokHooks struct {
 	api     func(path string) hookAPI   // 常駐の POST path を呼ぶ口（立っていなければ nil を返す）
+	git     gitPorts                    // git を読む口
 	notes   func(session string) string // 待つアノテーションの文
 	ren     func(dir, name string)      // 作業名を ADE のワークスペースの表示名に書く（nil なら書かない）
 	part    *aiwire.PartMismatch        // 部品が、それを動かすこの matomezu より新しい事（新しくない・分からないなら nil）
@@ -141,7 +142,7 @@ func liveGrokHooks(part *aiwire.PartMismatch) grokHooks {
 		host = hostProcess()
 	}
 	return grokHooks{
-		api: runningAPI, ren: renameAdeWorkspace, part: part, host: host,
+		api: runningAPI, git: liveGit(), ren: renameAdeWorkspace, part: part, host: host,
 		notes: func(session string) string {
 			var b bytes.Buffer
 			writeAnnotations(&b, session)
@@ -261,7 +262,7 @@ func (h grokHooks) edit(in grokprogram.Input) []byte {
 	if in.Subagent() {
 		hook.SessionID, hook.AgentID = h.parentOf(in.SessionID), in.SessionID
 	}
-	return grokprogram.Inject(in.HookEventName, worktreeEditNotice(hook, paths, h.api(aiwire.WorktreeEditPath)))
+	return grokprogram.Inject(in.HookEventName, worktreeEditNotice(hook, paths, h.git, h.api(aiwire.WorktreeEditPath)))
 }
 
 // parentSuffix は、サブエージェントの会話の、一番上の親の会話を覚えるファイルの名前の終わり
@@ -296,10 +297,10 @@ func (h grokHooks) contextUse(in grokprogram.Input) []byte {
 	if grokprogram.RunEvent(in) == grokprogram.RunEventCompacted {
 		h.hold(in.SessionID, compacted(in.SessionID, grokprogram.JoinedMax, h.api(aiwire.CompactedPath)))
 		// コンパクトのあとの量は、次のモデルの応答まで記録に無い。前の量を残さないよう、読めないと送る
-		sendContextUse(hook, noContextUse, h.api(aiwire.ContextUsePath))
+		sendContextUse(hook, noContextUse, h.git, h.api(aiwire.ContextUsePath))
 		return nil
 	}
-	sendContextUse(hook, grokContextUse, h.api(aiwire.ContextUsePath))
+	sendContextUse(hook, grokContextUse, h.git, h.api(aiwire.ContextUsePath))
 	if !grokprogram.TakesText(in.HookEventName) {
 		return nil
 	}
@@ -314,7 +315,7 @@ func (h grokHooks) stop(in grokprogram.Input) []byte {
 	}
 	hook := h.input(in)
 	workTitle(hook, h.api(aiwire.WorkTitlePath))
-	sendContextUse(hook, grokContextUse, h.api(aiwire.ContextUsePath))
+	sendContextUse(hook, grokContextUse, h.git, h.api(aiwire.ContextUsePath))
 	keepable := in.KeepableTurnEnd() && !h.pending
 	if keepable && !in.StopHookActive {
 		blockForHandoff(io.Discard, hook, h.api(aiwire.HandoffDuePath), func(_ io.Writer, reason string) { h.hold(in.SessionID, reason) })
