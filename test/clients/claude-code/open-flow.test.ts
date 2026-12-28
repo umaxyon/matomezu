@@ -1,7 +1,5 @@
 // Claude Desktop の文を入力する所の下の鳥から、matomezu を横で開く流れ（open-flow.ts）
 import { expect, test } from "bun:test"
-import { readFileSync } from "node:fs"
-import { BIRD } from "../../../clients/claude-code/hooks/bird"
 import {
   type Choice,
   openBeside,
@@ -111,8 +109,4 @@ test("パネルを切り替えられなくても、開けたタブの行を出�
 test("open-choice の 1 行を読み、形が違えば捨てる", () => {
   expect(readChoice('{"running":false}')).toEqual({ running: false })
   for (const line of ["", "null", "{}", "reload", '{"running":"yes"}']) expect(readChoice(line)).toBeNull()
-})
-
-test("部品の鳥は、サイトの鳥と同じ絵", () => {
-  expect(BIRD).toBe(readFileSync("site/images/bird.svg", "utf8").replaceAll("\r\n", "\n").trim())
 })

@@ -3,13 +3,15 @@
 // 会話の始まりとターンの終わりに訊き直すので、利用者が設定を変えると、次のターンの終わりに変わる。常駐が立っていない間は、最後の答えのとおりに出す（一度も答えていなければ出す。押すと常駐を立てる）。
 // 知らない古い matomezu なら、何も出さない
 import { atom, type Hook, type Register, read, update } from "claude-code"
-import { BIRD } from "./bird"
 import { type Choice, openBeside, type Ports, type Row, readChoice, reopenBeside, WORDS } from "./open-flow"
 
 const OPEN_CHOICE = ["matomezu", "claude-code", "open-choice"]
 const OPEN_START = ["matomezu", "claude-code", "open-choice", "--start"]
 const OPEN_DONE = ["matomezu", "claude-code", "open-choice", "--done"]
 const OPEN_USUAL = ["matomezu", "claude-code", "open-choice", "--usual"]
+
+// BIRD は、ボタンの字。文を入力する所の下では、Claude Desktop がボタンの字だけを描き、中の絵（Svg）を捨てるので、絵文字にする
+const BIRD = "🐦"
 
 // LAST は、matomezu が最後に答えた、鳥を出すかと字を、会話をまたいで覚える所の鍵
 const LAST = "openChoice"
@@ -50,8 +52,7 @@ async function once($: Engine, work: () => Promise<Row>) {
 export function drawOpenChoice(on: Parameters<Register>[0]) {
   on("ui.render", { component: "SessionMode" }, async ($, e, next) => {
     if (e.surface !== "desktop" || !(await read($, shown))) return next(e)
-    const { Box, Button, Svg } = $.ui.resolve(e)
-    const say = await read($, words)
+    const { Box, Button } = $.ui.resolve(e)
     // ほかの mod と、アプリ自身の表示を残す
     const beneath = await next(e)
     const press = () =>
@@ -62,9 +63,7 @@ export function drawOpenChoice(on: Parameters<Register>[0]) {
       })
     return (
       <Box gap="sm">
-        <Button key="matomezu-bird" label={say.open} onPress={press}>
-          <Svg source={BIRD} alt={say.open} width={16} height={16} />
-        </Button>
+        <Button key="matomezu-bird" label={BIRD} onPress={press} />
         {beneath}
       </Box>
     )
