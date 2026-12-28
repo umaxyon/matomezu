@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"io"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -14,7 +13,6 @@ import (
 
 	"github.com/umaxyon/matomezu/clients/agenthook"
 	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
-	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
@@ -69,24 +67,6 @@ func fakeClaudeHooks(t *testing.T, replies map[string]string) (claudeHooks, *hoo
 	return claudeHooks{Ports: s.ports(replies), pane: func(agenthook.Input) { s.add("pane") }}, s
 }
 
-func fakeCodexHooks(t *testing.T, replies map[string]string) (codexHooks, *hookSteps) {
-	t.Setenv("CODEX_HOME", t.TempDir())
-	s := &hookSteps{}
-	ports := s.ports(replies)
-	ports.RenameSession = func(_, title string) { s.add("title " + title) }
-	return codexHooks{
-		Ports: ports,
-		run: agenthook.RunPorts{
-			Notify:       func(event, _, _ string) { s.add("run " + event) },
-			Away:         func() bool { return true },
-			Pending:      func() bool { return false },
-			RefreshModes: func() []string { return []string{aiwire.RefreshClear, aiwire.RefreshCompact} },
-			ClearThen:    func(_, text string) { s.add("clear then " + text) },
-			Compact:      func(string) { s.add("compact") },
-		},
-	}, s
-}
-
 // Claude Code のターンの終わり: 作業名・モデル・コンテキストの量の順に伝えてから、続けさせるかを訊く
 func TestClaudeStop(t *testing.T) {
 	h, s := fakeClaudeHooks(t, map[string]string{"work-title": `{"workTitle":"T"}`, "handoff-due": `{"text":"go on"}`})
@@ -126,99 +106,6 @@ func TestClaudeStartAfterCompact(t *testing.T) {
 	}
 }
 
-const codexStop = `{"session_id":"S","hook_event_name":"Stop","transcript_path":"/none/rollout.jsonl"}`
-
-// Codex のターンの終わり: 作業名・呼び出しの結果に載せた知らせ・コンテキストの量の順に伝え、続けさせないときだけ、matomezu run に入力待ちとリフレッシュリクエストを伝える。
-// 割り込まれたか matomezu run が頼みを待っているなら、続けさせるかもリフレッシュリクエストも訊かない。やり方が無くても、続けさせるかは訊く
-func TestCodexStop(t *testing.T) {
-	const handoff, interrupt = `{"text":"go on"}`, `{"session_id":"S","hook_event_name":"Interrupt","transcript_path":"/none/rollout.jsonl"}`
-	idle := "run " + codexprogram.RunEventIdle
-	told := []string{"work-title", "rename T", "title C", "replied-notices", "context-use"}
-	for name, c := range map[string]struct {
-		in, handoff, refresh string
-		pending, noWay       bool
-		want                 []string
-	}{
-		"keeps going":             {in: codexStop, handoff: handoff, want: []string{"handoff-due"}},
-		"keeps going without run": {in: codexStop, handoff: handoff, noWay: true, want: []string{"handoff-due"}},
-		"no way to refresh":       {in: codexStop, noWay: true, want: []string{"handoff-due", idle}},
-		"nothing due":             {in: codexStop, want: []string{"handoff-due", idle, "refresh-due"}},
-		"clears":                  {in: codexStop, refresh: `{"mode":"clear","text":"next"}`, want: []string{"handoff-due", idle, "refresh-due", "clear then next"}},
-		"compacts":                {in: codexStop, refresh: `{"mode":"compact"}`, want: []string{"handoff-due", idle, "refresh-due", "compact"}},
-		"run waits":               {in: codexStop, handoff: handoff, pending: true, want: []string{idle}},
-		"interrupted":             {in: interrupt, handoff: handoff, want: []string{idle}},
-	} {
-		t.Run(name, func(t *testing.T) {
-			h, s := fakeCodexHooks(t, map[string]string{"work-title": `{"workTitle":"T","sessionTitle":"C"}`, "handoff-due": c.handoff, "refresh-due": c.refresh})
-			h.run.Pending = func() bool { return c.pending }
-			if c.noWay {
-				h.run.RefreshModes = func() []string { return nil }
-			}
-			var out bytes.Buffer
-			h.stop(&out, aHook(c.in))
-			s.check(t, append(slices.Clone(told), c.want...)...)
-			for _, due := range []string{"handoff-due", "refresh-due"} {
-				if slices.Contains(s.opened, due) != slices.Contains(c.want, due) {
-					t.Errorf("opened %q", s.opened)
-				}
-			}
-			if keeps := strings.Contains(out.String(), "go on"); keeps != strings.HasPrefix(name, "keeps going") {
-				t.Errorf("answer %q", out.String())
-			}
-			if b := s.bodies["context-use"]; b["event"] != aiwire.EventTurnEnded || b["checksReplies"] != true || b["host"] != "42" {
-				t.Errorf("context-use %v", b)
-			}
-		})
-	}
-}
-
-// Codex の許可の問いは、利用者が端末の前にいないときだけ待ち、答えたら、問いが出ないと matomezu run に伝える
-func TestCodexAsksForPermission(t *testing.T) {
-	const in = `{"session_id":"S","hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"ls"}}`
-	asked := "run " + codexprogram.RunEvent(codexprogram.PermissionRequestName)
-	h, s := fakeCodexHooks(t, map[string]string{"permission": `{"decision":"allow"}`})
-	var out bytes.Buffer
-	h.contextUse(&out, aHook(in))
-	s.check(t, asked, "context-use", "permission", "run "+codexprogram.RunEventTool)
-	if !strings.Contains(out.String(), "allow") {
-		t.Errorf("answer: %q", out.String())
-	}
-
-	h, s = fakeCodexHooks(t, nil)
-	h.run.Away = func() bool { return false }
-	out.Reset()
-	h.contextUse(&out, aHook(in))
-	s.check(t, asked, "context-use")
-	if out.Len() != 0 {
-		t.Errorf("answer at the terminal: %q", out.String())
-	}
-}
-
-// Codex の会話のコンパクトのあとは済んだと伝え、サブエージェントのコンパクトでは何もしない
-func TestCodexCompacted(t *testing.T) {
-	h, s := fakeCodexHooks(t, nil)
-	h.contextUse(&bytes.Buffer{}, aHook(`{"session_id":"S","hook_event_name":"PostCompact"}`))
-	s.check(t, "run "+codexprogram.RunEvent(codexprogram.PostCompactName), "context-use", "compacted")
-
-	h, s = fakeCodexHooks(t, nil)
-	h.contextUse(&bytes.Buffer{}, aHook(`{"session_id":"S","agent_id":"C","hook_event_name":"PostCompact"}`))
-	s.check(t)
-}
-
-// Codex のターンの始まりは、matomezu run に伝えてから常駐に伝え、matomezu run ができるリフレッシュリクエストのやり方を名乗る
-func TestCodexTalk(t *testing.T) {
-	h, s := fakeCodexHooks(t, nil)
-	var out bytes.Buffer
-	h.talk(&out, aHook(`{"session_id":"S","hook_event_name":"UserPromptSubmit","prompt":"hi"}`), nil)
-	s.check(t, "run "+codexprogram.RunEvent("UserPromptSubmit"), "notes", "talked")
-	if got, _ := json.Marshal(s.bodies["talked"]); !strings.Contains(string(got), `["clear","compact"]`) {
-		t.Errorf("talked: %s", got)
-	}
-	if !strings.Contains(out.String(), "a note waits") {
-		t.Errorf("answer: %q", out.String())
-	}
-}
-
 // Claude Code のターンの始まりは、裏の知らせで始まったかを、フックの入力から見分けて伝える
 func TestClaudeTalkTellsWhetherTheTurnWasWoken(t *testing.T) {
 	for prompt, want := range map[string]bool{"<task-notification>\n<summary>Monitor event: \"matomezu\"</summary>\n</task-notification>": true, "hi": false} {
@@ -230,30 +117,12 @@ func TestClaudeTalkTellsWhetherTheTurnWasWoken(t *testing.T) {
 	}
 }
 
-// サブエージェントのターンの始まりは、matomezu run にも常駐にも伝えない
+// サブエージェントのターンの始まりは、常駐に伝えない
 func TestTalkOfASubagentTellsNobody(t *testing.T) {
 	const in = `{"session_id":"S","agent_id":"C","hook_event_name":"UserPromptSubmit","prompt":"hi"}`
-	codex, s := fakeCodexHooks(t, nil)
-	codex.talk(&bytes.Buffer{}, aHook(in), nil)
-	s.check(t)
 	claude, s := fakeClaudeHooks(t, nil)
 	claude.talk(&bytes.Buffer{}, aHook(in), nil, agenthook.UpdateReport{}, nil)
 	s.check(t)
-}
-
-// Codex の自動の判定が答える許可の問いは、常駐に伝えない
-func TestCodexAutoReviewedPermission(t *testing.T) {
-	h, s := fakeCodexHooks(t, nil)
-	rollout := filepath.Join(t.TempDir(), "rollout.jsonl")
-	line := `{"type":"turn_context","payload":{"approvals_reviewer":"auto_review"}}` + "\n"
-	if err := os.WriteFile(rollout, []byte(line), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if !codexprogram.AutoReviewed(rollout) {
-		t.Fatal("the sample is not an auto-reviewed turn")
-	}
-	h.contextUse(&bytes.Buffer{}, agenthook.Input{SessionID: "S", HookEventName: codexprogram.PermissionRequestName, ToolName: "Bash", TranscriptPath: rollout})
-	s.check(t, "run "+codexprogram.RunEvent(codexprogram.PermissionRequestName))
 }
 
 // 編集のフックは、編集した worktree を伝え、答えの文をその AI の形で渡す
@@ -272,14 +141,11 @@ func TestEditHooks(t *testing.T) {
 	claude, s := fakeClaudeHooks(t, replies)
 	claude.edit(&out, input("PreToolUse", "Edit", map[string]any{"file_path": file}))
 	s.check(t, "worktree-edit")
-	codex, s := fakeCodexHooks(t, replies)
-	codex.contextUse(&out, input("PostToolUse", codexprogram.ApplyPatchName, map[string]any{"command": "*** Begin Patch\n*** Add File: a.txt\n+a\n*** End Patch"}))
-	s.check(t, "run "+codexprogram.RunEvent("PostToolUse"), "context-use", "worktree-edit")
 	s = &hookSteps{}
 	stdin, _ := json.Marshal(map[string]any{"session_id": "S", "cwd": dir, "paths": []string{file}})
 	fakeOpencodeHooks(s, replies).edit(&out, bytes.NewReader(stdin))
 	s.check(t, "worktree-edit")
-	if got := strings.Count(out.String(), "someone is here"); got != 3 {
+	if got := strings.Count(out.String(), "someone is here"); got != 2 {
 		t.Errorf("answers: %q", out.String())
 	}
 }
@@ -305,22 +171,18 @@ func TestClaudePaneAndAllow(t *testing.T) {
 // 常駐が立っていなくても、どのフックも落ちず、待つアノテーションの文は渡す
 func TestHooksWithoutServer(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
-	t.Setenv("CODEX_HOME", t.TempDir())
 	s := &hookSteps{}
 	down := s.ports(nil)
 	down.API = func(string) agenthook.API { return nil }
 	down.Permission = func() agenthook.PermissionWaiter { return nil }
 	claude, _ := fakeClaudeHooks(t, nil)
 	claude.Ports = down
-	codex, _ := fakeCodexHooks(t, nil)
-	codex.Ports = down
 	opencode := opencodeHooks{Ports: down}
 	talk := aHook(`{"session_id":"S","hook_event_name":"UserPromptSubmit","prompt":"hi"}`)
-	stop := aHook(codexStop)
+	stop := aHook(`{"session_id":"S","hook_event_name":"Stop"}`)
 	ask := aHook(`{"session_id":"S","hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"ls"}}`)
 	for name, run := range map[string]func(out io.Writer){
 		"claude":   func(out io.Writer) { claude.talk(out, talk, nil, agenthook.UpdateReport{}, nil) },
-		"codex":    func(out io.Writer) { codex.talk(out, talk, nil) },
 		"opencode": func(out io.Writer) { opencode.talk(out, talk, agenthook.Talk{}) },
 	} {
 		var out bytes.Buffer
@@ -331,8 +193,6 @@ func TestHooksWithoutServer(t *testing.T) {
 	var out bytes.Buffer
 	claude.stop(&out, stop)
 	claude.contextUse(&out, ask)
-	codex.stop(&out, stop)
-	codex.contextUse(&out, ask)
 	opencode.compacted(&out, stop)
 	opencode.model(stop)
 	if out.Len() != 0 {
