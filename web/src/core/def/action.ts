@@ -17,6 +17,7 @@ import { keptFor } from "../catalog-kept"
 import type { CoreCatalog } from "../core-catalog"
 import type { Naming } from "../entry-titles"
 import type { Library } from "../folders"
+import type { RowOfKind } from "../held-records"
 import type { HostRole } from "../hosts"
 import type { Lang, MessageKey } from "../i18n/i18n"
 import type { WaitLongRole } from "../participant"
@@ -64,6 +65,12 @@ type JoinRole = "make-participant" | "rejoin-participant" | "accept-participant"
 export type RecordOf<T extends string> = T extends keyof SubjectTable
   ? SubjectTable[T] extends { record: infer R extends z.ZodType }
     ? z.output<R>
+    : never
+  : never
+// 窓が画面に描く、種類 T のレコード 1 件（中身を持っていないことがあるので、後読みフィールドは無い）
+export type RecordRowOf<T extends string> = T extends keyof SubjectTable
+  ? SubjectTable[T] extends { record: z.ZodType }
+    ? RowOfKind<SubjectTable[T]>
     : never
   : never
 // アクションが受け取る対象: 土台の対象はそのデータ、種類の対象は指したレコードか、新しく作るときの none

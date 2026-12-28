@@ -44,7 +44,7 @@ export const removedOf = (book: Book) => ({
 // 常駐の代わり: 送られたアクションを覚え、知らせ（emit）を手で送る。perform はアクションを送られたときの答え（null は送れない）、
 // read は読まれたときの答えの status、log はログを送られたときの答えの status、data は読まれたときに返す状態。待ち（later）は tick で進める。
 // 知らせのつながりは、つなぐたびに新しく作り（opened は作った数、closed は閉じた数）、emit と fail は最後に作ったつながりに送る
-// answer.view は見ているものを知らされたときの答えの status（null は送れない）。answer.hold は名乗られたときの答え（status と、返すページ。null は送れない）。answer.assetPages は、アセットを指すページを頼まれたときの答え
+// answer.view は見ているものを知らされたときの答えの status（null は送れない）。answer.hold は名乗られたときの答え（status と、返すページ。null は送れない）。answer.holdRecords は、名乗られたレコードの答えの行。answer.assetPages は、アセットを指すページを頼まれたときの答え
 export function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), settings: null }) {
   const sent: Record<string, unknown>[] = []
   const answer: {
@@ -53,6 +53,7 @@ export function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), sett
     read: () => number
     log: () => number
     tickets: () => number | null
+    holdRecords: (records: readonly { subject: string; id: string }[]) => unknown[]
     hold: (entries: readonly string[]) => { status: number; pages: unknown[] } | null
     assetPages: (asset: string) => { status: number; pages: unknown[] }
     cookie: () => boolean // このブラウザの画面 cookie が通るか（無ければ画面 cookie の要る口は 403 cookie-required）
@@ -64,6 +65,7 @@ export function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), sett
     log: () => 200,
     tickets: () => 200,
     // 名乗りの答えは、既定では読んだ物の全部のページ（名乗りを確かめないテストの窓は、全部の中身を持つ）
+    holdRecords: () => [],
     hold: () => ({ status: 200, pages: (answer.data as { pages?: unknown[] } | null)?.pages ?? [] }),
     assetPages: () => ({ status: 200, pages: [] }),
     cookie: () => true,
@@ -116,9 +118,12 @@ export function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), sett
         dataUrls.push(url)
       }
       if (url === "api/hold") {
-        const held = answer.hold(JSON.parse(String(init?.body)).entries)
+        const asked = JSON.parse(String(init?.body))
+        const held = answer.hold(asked.entries)
         if (held === null) throw new TypeError("Failed to fetch")
-        return new Response(JSON.stringify({ pages: held.pages }), { status: held.status })
+        return new Response(JSON.stringify({ pages: held.pages, records: answer.holdRecords(asked.records) }), {
+          status: held.status,
+        })
       }
       if (url === "api/screen/browsers")
         return answer.cookie()
@@ -198,6 +203,9 @@ export function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), sett
   const tickets = () => sent.filter(x => x.url === "api/ai-edit-tickets").map(({ url: _, ...ticket }) => ticket)
   // 名乗った窓の id と、中身を持つステージエントリ
   const holds = () => sent.filter(x => x.url === "api/hold").map(x => [x.client, x.entries])
+  // 名乗ったレコードの id
+  const heldRecords = () =>
+    sent.filter(x => x.url === "api/hold").map(x => (x.records as { id: string }[]).map(r => r.id))
   // 常駐のログに送った行（窓の id と文）
   const logged = () =>
     sent.filter(x => x.url === "api/log").flatMap(x => (x.lines as { text: string }[]).map(l => [x.client, l.text]))
@@ -209,6 +217,7 @@ export function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), sett
     leftBulks,
     tickets,
     holds,
+    heldRecords,
     logged,
     emit,
     tick,

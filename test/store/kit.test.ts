@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import { z } from "zod"
+import type { RowOfKind } from "../../web/src/core/held-records"
 import { BUILTIN } from "../../web/src/plugins"
 import { createMatomezu } from "../../web/src/store/create"
 import { pluginKit } from "../../web/src/store/kit"
@@ -107,4 +108,30 @@ test("プラグインの名前と概要（title・description）は、自分の�
   const plain = kit.plugin({})
   expect("title" in plain).toBe(false)
   expect("description" in plain).toBe(false)
+})
+
+test("後読みフィールドを名乗った種類は、名乗ったフィールドの名前と条件を持ったまま返る", () => {
+  const record = z.strictObject({ id: z.string(), done: z.string().optional(), body: z.string() })
+  const def = kit.defineSubject({
+    id: "memo",
+    title: "Star",
+    aiDescription: "x",
+    record,
+    heldLater: { fields: ["body"], onlyWith: "done" },
+  })
+  expect(def.heldLater).toEqual({ fields: ["body"], onlyWith: "done" })
+  // 画面に描く型には、後読みフィールドが無い
+  const read = (row: RowOfKind<typeof def>) => {
+    // @ts-expect-error 後読みフィールドは、画面に描く型に無い
+    return [row.done, row.body]
+  }
+  expect(read({ id: "a", done: "x" })).toEqual(["x", undefined])
+  kit.defineSubject({
+    id: "other",
+    title: "Star",
+    aiDescription: "x",
+    record,
+    // @ts-expect-error レコードに無いフィールドは名乗れない
+    heldLater: { fields: ["nothing"] },
+  })
 })

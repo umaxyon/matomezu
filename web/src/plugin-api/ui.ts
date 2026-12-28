@@ -53,11 +53,13 @@ export { PluginViewBoundary } from "../ui/plugin-view-boundary"
 export {
   NO_BACKYARD_BOOK,
   NO_BACKYARD_ENTRY,
+  RECORD_WAITING,
   useBackyardBook,
   useBackyardEntry,
   useRecord,
   useRecordReader,
   useRecords,
+  useWholeRecord,
 } from "../ui/record-hooks"
 export { ScreenView } from "../ui/ScreenView"
 export { KindSlot, NO_KIND, NO_KIND_VIEW, Slot, useHasKindView, useKindView, useSlotWidgetIds } from "../ui/Slot"

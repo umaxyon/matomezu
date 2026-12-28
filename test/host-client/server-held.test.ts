@@ -216,7 +216,9 @@ test("名乗れなかったら、名乗っている間のまま少し待ち、�
   })
   await flush()
   expect(s.holds().length).toBe(2)
-  expect(s.logged()).toEqual([["c1", `could not hold 2 entries as c1: status 404; asking again in ${RETRY_MS}ms`]])
+  expect(s.logged()).toEqual([
+    ["c1", `could not hold 2 entries and 0 records as c1: status 404; asking again in ${RETRY_MS}ms`],
+  ])
   // 待つ間は、窓が変わっても送らない
   s.store.actions.showBook("b1")
   await flush()
@@ -238,7 +240,9 @@ test("名乗れずに待つ間につなぎ直したら、待ったあと新し�
     c.store.actions.showBook("b2")
   })
   await flush()
-  expect(s.logged()).toEqual([["c1", `could not hold 2 entries as c1: Failed to fetch; asking again in ${RETRY_MS}ms`]])
+  expect(s.logged()).toEqual([
+    ["c1", `could not hold 2 entries and 0 records as c1: Failed to fetch; asking again in ${RETRY_MS}ms`],
+  ])
   s.answer.hold = entries => ({ status: 200, pages: holdRows.pages.filter(p => entries.includes(bookOfPage(p.id))) })
   s.fail()
   s.emit("hello", { client: "c2" })

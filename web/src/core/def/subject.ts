@@ -93,8 +93,11 @@ export interface AIRecordContext {
 // （書かなければいつも。常駐はフィールドの有無だけを見て、値を解釈しない）
 export interface HeldLater<F extends string = string> {
   readonly fields: readonly F[]
-  readonly onlyWith?: F
+  readonly onlyWith?: string
 }
+
+// レコードの形 R の、一番上のフィールドの名前
+export type FieldOf<R extends z.ZodObject> = keyof z.output<R> & string
 
 // Ks は索引キーの宣言の組の型（kit.defineSubject が書いたとおりに残す。条件・並び・ctx.keys の型は、ここから決まる。core/record-keys.ts の KeyNameOf など）
 export interface SubjectDef<
@@ -117,7 +120,7 @@ export interface SubjectDef<
     with(record: z.output<R>, pages: readonly unknown[], catalog: CoreCatalog): z.output<R>
   }
   // 後読みフィールド: 窓が求めたときにだけ渡す、重いフィールド（core/held-records.ts。宣言の誤りは E171）。窓でも呼ばれる関数（索引キー・refers・check・annotations・boundRecords）は、これを読まない
-  heldLater?: HeldLater<keyof z.output<R> & string>
+  heldLater?: HeldLater<FieldOf<R>>
   // このレコードが指す、ほかのレコード（種類の id と id。レコードの中を読むのはこの定義だけ）。認可ステップが、行った後の実際のレコードの参照で守るのに使う（指す先は core が読むので、アクションの reads に書かなくてよい）。先頭は、そのレコードが属するレコード（チケット履歴ならチケット）。横断検索の当たりは、それも探せる種類のときだけ添える
   refers?(record: z.output<R>): readonly { subject: string; id: string }[]
   role?: SubjectRole // 常駐が種類で引く役（参加者・ワークルーム）

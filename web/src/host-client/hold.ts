@@ -1,9 +1,10 @@
-// 中身を持つステージエントリを常駐に名乗る手順（POST /api/hold）: 1 つずつ送り、答えが来たら最新の組を送る。
+// 中身を持つステージエントリとレコードを常駐に名乗る手順（POST /api/hold）: 1 つずつ送り、答えが来たら最新の組を送る。
 // 名乗れなかったら、名乗っている間のまま RETRY_MS 待ち、そのときのつながりで名乗り直す（切れていれば、次の hello で名乗る）。
 // 答えを確かめた状態に当てるのと、名乗っている間に常駐が中身ごと知らせたページを覚えるのは serverClient（applied・asking）。
 // 窓のインスタンスとつなぐ（connect）たびに作る
 
 import type { z } from "zod"
+import type { NeededRecord } from "../core/held-records"
 import type { Net } from "./net"
 import { RETRY_MS } from "./send-queue"
 import { HOLD_ANSWER } from "./server-schemas"
@@ -13,35 +14,49 @@ const HOLD_SLOW_MS = 5_000
 
 export type HoldAnswer = z.infer<typeof HOLD_ANSWER>
 
+type Held = { entries: readonly string[]; records: readonly NeededRecord[] }
+
 export function createHolding(
   net: Net,
   deps: {
     client: () => string // 今のつながりの番号（つながっていなければ空）
     entries: () => readonly string[] // 窓が中身を持つステージエントリ
-    paused: () => boolean // 名乗らない間か（窓の中だけの書き込みの間。窓の中だけで作った物の id を常駐に渡さない）
+    records: () => readonly NeededRecord[] // 窓が中身を持つレコード（常駐に在る物だけ）
+    paused: () => boolean // ステージエントリを名乗り直さない間か（窓の中だけの書き込みの間。窓の中だけで作った物の id を常駐に渡さない）
     online: () => boolean
     logLine: (line: string) => void
     // 名乗りを送ったとき（true）と、答えを当て終えたか名乗れなかったとき（false）
     asking: (on: boolean) => void
     // 名乗りの答えを当てる。current は、答えを待つ間に窓が持つ物を変えなかったか
-    applied: (answer: HoldAnswer, current: boolean) => void
+    applied: (asked: Held, answer: HoldAnswer, current: boolean) => void
   },
 ): { tell: () => void; stop: () => void } {
-  let heldAs: { client: string; entries: string } | null = null // 答えを受けた名乗り
+  let heldAs: { client: string; entries: readonly string[]; held: string } | null = null // 答えを受けた名乗り
   let holding = false
   let stopRetry = () => {} // 名乗り直すまでの待ちを止める
+  // 今の名乗り。ステージエントリを名乗り直さない間は、レコードだけを変える
+  const heldNow = (): Held => ({
+    entries: deps.paused() ? (heldAs?.entries ?? []) : deps.entries(),
+    records: deps.records(),
+  })
   const tell = () => {
     const client = deps.client()
-    if (holding || !client || deps.paused()) return
-    const entries = deps.entries()
-    const now = JSON.stringify(entries)
-    if (heldAs?.client === client && heldAs.entries === now) return
+    if (holding || !client) return
+    const asked = heldNow()
+    const { entries, records } = asked
+    const now = JSON.stringify(asked)
+    if (heldAs?.client === client && heldAs.held === now) return
+    // 窓の中だけの書き込みの間につなぎ直したら、ステージエントリは終わってから名乗る
+    if (deps.paused() && heldAs?.client !== client && records.length === 0) return
     holding = true
     deps.asking(true)
     const as = client
     // 答えが HOLD_SLOW_MS 来なければ、常駐のログに書く（答えないまま残ると、つなぎ直しても名乗り直さず、開いた物の中身が出ない）
     const stopWaiting = net.later(
-      () => deps.logLine(`no answer in ${HOLD_SLOW_MS}ms to holding ${entries.length} entries as ${as}`),
+      () =>
+        deps.logLine(
+          `no answer in ${HOLD_SLOW_MS}ms to holding ${entries.length} entries and ${records.length} records as ${as}`,
+        ),
       HOLD_SLOW_MS,
     )
     const settled = () => {
@@ -54,7 +69,9 @@ export function createHolding(
     const refused = (why: string) => {
       stopWaiting()
       deps.asking(false)
-      deps.logLine(`could not hold ${entries.length} entries as ${as}: ${why}; asking again in ${RETRY_MS}ms`)
+      deps.logLine(
+        `could not hold ${entries.length} entries and ${records.length} records as ${as}: ${why}; asking again in ${RETRY_MS}ms`,
+      )
       stopRetry = net.later(() => {
         holding = false
         if (deps.online()) tell()
@@ -64,15 +81,15 @@ export function createHolding(
       .fetch("api/hold", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ client: as, entries }),
+        body: JSON.stringify({ client: as, entries, records }),
       })
       .then(async res => {
         if (!res.ok) return refused(`status ${res.status}`)
         const answer = HOLD_ANSWER.parse(await res.json())
         // 答えの前につなぎ直した: 新しいつながりで名乗り直す
         if (as !== deps.client()) return settled()
-        deps.applied(answer, JSON.stringify(deps.entries()) === now)
-        heldAs = { client: as, entries: now }
+        deps.applied(asked, answer, JSON.stringify(heldNow()) === now)
+        heldAs = { client: as, entries, held: now }
         settled()
       })
       .catch(e => refused(e instanceof Error ? e.message : String(e)))

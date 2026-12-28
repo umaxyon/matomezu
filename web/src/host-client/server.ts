@@ -19,6 +19,7 @@
 import type { z } from "zod"
 import { fail, matomezuError, problem } from "../core/errors"
 import { namesPageMetaRow, type PageRow, pageMetaRowOf } from "../core/folders"
+import { type NeededRecord, unheldRecordOf } from "../core/held-records"
 import type { Lang } from "../core/i18n/i18n"
 import type { UnreadableNotice } from "../core/library-settle"
 import {
@@ -27,7 +28,7 @@ import {
   restoreRecordAnnotationsChanges,
   withRecordAnnotations,
 } from "../core/record-annotation"
-import { restoreCounters, restoreRecords, withCounters, withRecords } from "../core/records"
+import { recordKeyOf, recordOfKey, restoreCounters, withCounters } from "../core/records"
 import type { Unfinished } from "../core/unfinished"
 import type { Warning } from "../core/warnings"
 import type {
@@ -48,6 +49,7 @@ import type { HostClient, Loaded } from "./client"
 import { createHolding, type HoldAnswer } from "./hold"
 import { createLinkWatch } from "./link-watch"
 import { browserNet, type Events, type Net } from "./net"
+import { createRecordRows } from "./record-rows"
 import { type RecordedCalls, withCall, withoutCalls, withReadCalls } from "./recorded-calls"
 import { createSendQueue, RETRY_MS } from "./send-queue"
 import { serverRequests } from "./server-requests"
@@ -128,7 +130,10 @@ export function serverClient(net: Net = browserNet): HostClient {
   let annotations: Record<string, unknown> = {} // ページの id → アノテーションの並び
   let recordAnnotations: RecordAnnotationTable = {} // 種類の id → レコードの id → アノテーションの並び
   let bookAnnotations: Record<string, unknown> = {} // ブック・ブックの外のバインダの id → アノテーションの並び
-  let records: unknown = {} // 対象の定義が足した種類のレコード（種類の id → id → レコード）
+  // 対象の定義が足した種類のレコード（種類の id → id → レコード。中身を持たない物は、後読みフィールドを抜いた行）
+  const recordRows = createRecordRows((subject, record) =>
+    unheldRecordOf(instance?.catalog.core.subjects.get(subject)?.heldLater, record as Record<string, unknown>),
+  )
   let counters: unknown = {} // 番号を振る種類の、区切りごとの次の番号
   let participantCalls: Record<string, string> = {} // 参加者の id → 最後に呼ばれた時刻
   let permissionAsks: readonly PermissionAsk[] | undefined // 画面で答えられる許可の問い（知らされた物。つなぐときに入れる）
@@ -226,7 +231,7 @@ export function serverClient(net: Net = browserNet): HostClient {
         annotations,
         recordAnnotations: recordAnnotationsList(recordAnnotations),
         bookAnnotations,
-        records,
+        records: recordRows.all(),
         counters,
         participantCalls,
         participantReady,
@@ -285,8 +290,17 @@ export function serverClient(net: Net = browserNet): HostClient {
       reading.delete(during)
     }
   }
+  // 常駐に名乗るレコード: 一時に頼んだ物 asked のうち、常駐に在る物（窓の中だけで作った物の id は渡さない）。
+  // まだ確かめられていないアクションバルクがある間は、前に名乗った物も持ち続ける（手放すと、行い直しが読む中身が無くなり、先に見せた変更が消える）
+  const recordsToHold = (asked: readonly NeededRecord[]): readonly NeededRecord[] => {
+    const all = queue.count() > 0 ? [...recordRows.named(), ...asked] : asked
+    const keys = new Set(all.filter(r => recordRows.all()[r.subject]?.[r.id] !== undefined).map(recordKeyOf))
+    return [...keys].sort().map(recordOfKey)
+  }
   // 名乗りの答え answer を確かめた状態に当てる（hold.ts の applied）。current は、答えを待つ間に窓が持つ物を変えなかったか
-  const applyHeld = (answer: HoldAnswer, current: boolean) => {
+  const applyHeld = (asked: { records: readonly NeededRecord[] }, answer: HoldAnswer, current: boolean) => {
+    // 読んでいる間に来た答えは、読み終えたときにも当て直す（読みが名乗りより先に作られていれば、中身を抜いた行に戻るため）
+    noticed(() => recordRows.held(asked.records, answer.records, current))
     heldPages = new Set([...answer.pages.map(p => p.id), ...(heldWhileAsking ?? [])])
     for (const p of answer.pages) {
       if (replaces(confirmed.pages.get(p.id), p.page, p.version))
@@ -339,7 +353,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     annotations = data.annotations ?? {}
     recordAnnotations = withRecordAnnotations({}, restoreRecordAnnotationsChanges(data.recordAnnotations))
     bookAnnotations = data.bookAnnotations ?? {}
-    records = data.records ?? {}
+    recordRows.read(data.records)
     counters = data.counters ?? {}
     if (data.host) {
       hostStatus = data.host
@@ -617,7 +631,7 @@ export function serverClient(net: Net = browserNet): HostClient {
           restoreRecordAnnotationsChanges(e.recordAnnotations),
         )
         withBookAnnotations(e.bookAnnotations)
-        if (e.records && e.records.length > 0) records = withRecords(restoreRecords(records), e.records)
+        if (e.records && e.records.length > 0) recordRows.changed(e.records)
         if (e.counters) counters = withCounters(restoreCounters(counters), e.counters)
       })
       // レコードが変わったときだけ、最後にフォーカスされた窓を受ける（郵便が届いたことを、その窓がマーキーで知らせる）
@@ -950,6 +964,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       const holding = createHolding(net, {
         client: () => client,
         entries: () => next.heldEntries(),
+        records: () => recordsToHold(next.state.getState().askedRecords),
         paused: () => next.windowOnly(),
         online: () => watch.online(),
         logLine,
