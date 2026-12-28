@@ -295,6 +295,14 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     booksAndTrashOf,
     newId,
     localOnly,
+    withRecordsOf: heldActions.withRecordsOf,
+    keepRecords: (records, dropped) => {
+      const release = heldActions.holdRecords(records)
+      local.keep(() => {
+        release()
+        dropped()
+      })
+    },
     history: { openStep, opened, record, recordLibrary, joinBulk, sendAlone },
     dropOverwritten,
     countSent: sent.count,
