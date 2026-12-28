@@ -87,3 +87,19 @@ export function openedKeyOf(opened: Opened | typeof NOTHING_OPENED): string | un
   if (opened === NOTHING_OPENED) return undefined
   return `${opened.outermost.kind}:${opened.outermost.id}:${innerOf(opened) ?? ""}`
 }
+
+// 書庫の画面で見ている所を追ったときの、ツリーで中を出すフォルダ: now に、選んでいる行 picked（opened が持つ行。無ければ、中身の一覧に中身を出しているフォルダ opened の行）までの道を足した物。
+// 選んでいる行が中を出せる行（holds）なら、その行の中も出す。足す物が無ければ now のまま。中をツリーに出さないフォルダ（ゴミ箱・読めない物）を開いていれば、now のまま
+export function viewedUnfoldedOf(
+  folders: Folders,
+  viewed: { opened: string; picked: { id: string; holds: boolean } | undefined },
+  shown: LibraryShown,
+  now: readonly string[],
+): readonly string[] {
+  const { opened, picked } = viewed
+  if (!unfoldable(opened, true)) return now
+  if (picked === undefined)
+    return arrivedAt(folders, { id: opened, holder: opened, holds: true }, now, shown, false).unfolded
+  const row = { id: picked.id, holder: opened, holds: false }
+  return arrivedAt(folders, row, now, shown, unfoldable(picked.id, picked.holds)).unfolded
+}
