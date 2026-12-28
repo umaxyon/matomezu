@@ -10,6 +10,7 @@ import (
 	"os"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/ptyrun"
 )
 
 // selfExecutable は、この matomezu の実行ファイル（渡すコマンドに書く）
@@ -54,6 +55,36 @@ func liveHookPorts(host func() string) hookPorts {
 			return b.String()
 		},
 	}
+}
+
+// runPorts は、フックが中で動いている matomezu run への口（テストで差し替える。中でなければ、知らせても頼んでも何もせず、できる事は無い）
+type runPorts struct {
+	notify    func(event, session, turn string) // フックの出来事を知らせる（turn はターンの id。無い AI は空）
+	away      func() bool                       // 利用者が端末の前にいないと分かるか
+	pending   func() bool                       // 会話のクリアかコンパクトの頼みを待っているか
+	refresh   func() []string                   // できるリフレッシュリクエストのやり方
+	clearThen func(session, text string)        // 会話のクリアをしてから text を打つよう頼む
+	compact   func(session string)              // 会話のコンパクトを頼む
+}
+
+// liveRunPorts は、matomezu run を使う口（run は場所、asked はできる事と待つ頼みも訊いた物。clear と compact は、AI のプログラムに打つコマンド）
+func liveRunPorts(run, asked func() runPlace, clear ptyrun.Clear, compact ptyrun.Compact) runPorts {
+	return runPorts{
+		notify:    func(event, session, turn string) { run().notify(event, session, turn) },
+		away:      func() bool { return run().away() },
+		pending:   func() bool { return asked().pending },
+		refresh:   func() []string { return asked().refreshModes() },
+		clearThen: func(session, text string) { run().typeAfterClear(session, clear, text) },
+		compact:   func(session string) { run().typeCompact(session, compact) },
+	}
+}
+
+// runHookHost は、フックが常駐に添える AI のプログラムのプロセス id: matomezu run の中なら、それが動かしている物（たどれたとき）、外なら hookHost(send)
+func runHookHost(run runPlace, send bool) string {
+	if run.host != "" {
+		return run.host
+	}
+	return hookHost(send)
 }
 
 // promptClient は、話しかけのフックの、AI のプログラムごとの事情（無い物はゼロ値）

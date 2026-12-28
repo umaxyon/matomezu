@@ -93,10 +93,10 @@ func renameDesktopSession(session, title string) {
 	_ = grokdesktop.UserDaemon(home).SetSessionTitle(ctx, session, title)
 }
 
-func liveDesktopHooks(part *aiwire.PartMismatch) desktopHooks {
+func liveDesktopHooks() desktopHooks {
 	// アプリの 1 つのプロセスがいくつもの会話を持つので、プロセス id は名乗らない
-	live := liveGrokHooks(part)
-	return desktopHooks{grokHooks: grokHooks{api: live.api, git: live.git, notes: live.notes, part: part, held: live.held}, renameSession: renameDesktopSession}
+	live := liveGrokHooks()
+	return desktopHooks{grokHooks: grokHooks{hookPorts: hookPorts{api: live.api, git: live.git, notes: live.notes}, held: live.held}, renameSession: renameDesktopSession}
 }
 
 func stdinDesktopInput() grokdesktop.Input { return grokdesktop.ReadInput(stdinHookBytes()) }
@@ -105,7 +105,7 @@ func stdinDesktopInput() grokdesktop.Input { return grokdesktop.ReadInput(stdinH
 func (h desktopHooks) input(event string, in grokdesktop.Input) hookInput {
 	return hookInput{
 		SessionID: in.ConversationID, HookEventName: event, Model: in.ModelName(), Prompt: in.Prompt, ToolName: in.ToolName, ToolInput: in.ToolInput,
-		Cwd: in.Folder(), RenameSession: h.renameSession, StopHookActive: in.Kept(), PartMismatch: h.part, JoinedMax: grokprogram.JoinedMax,
+		Cwd: in.Folder(), RenameSession: h.renameSession, StopHookActive: in.Kept(), JoinedMax: grokprogram.JoinedMax,
 	}
 }
 
@@ -277,8 +277,8 @@ func (h desktopHooks) sessionStart(in grokdesktop.Input) []byte {
 	return nil
 }
 
-// prompt は、話しかけのフックの答え（ターンの始まりを常駐に知らせ、AI に渡す文を添える）
-func (h desktopHooks) prompt(in grokdesktop.Input) []byte {
+// prompt は、話しかけのフックの答え（ターンの始まりを常駐に知らせ、AI に渡す文を添える。part は grokHooks.prompt と同じ）
+func (h desktopHooks) prompt(in grokdesktop.Input, part *aiwire.PartMismatch) []byte {
 	session := in.ConversationID
 	if file := h.movingFile(session); file != "" {
 		_ = os.Remove(file) // 話しかけられた会話は、移っていない
@@ -286,7 +286,9 @@ func (h desktopHooks) prompt(in grokdesktop.Input) []byte {
 	h.carryByLinks(in)
 	h.remember(session)
 	var out strings.Builder
-	talked(&out, h.input("UserPromptSubmit", in), h.notes(session), formatSplit, h.api(aiwire.TalkedPath))
+	hook := h.input("UserPromptSubmit", in)
+	hook.PartMismatch = part
+	talked(&out, hook, h.notes(session), formatSplit, h.api(aiwire.TalkedPath))
 	var split talkedSplit
 	_ = json.Unmarshal([]byte(out.String()), &split)
 	h.hold(session, split.Joined)
@@ -363,42 +365,42 @@ func (h desktopHooks) stop(in grokdesktop.Input) []byte {
 	return nil
 }
 
-func answerDesktopHook(part *aiwire.PartMismatch, answer func(desktopHooks, grokdesktop.Input) []byte) error {
+func answerDesktopHook(answer func(desktopHooks, grokdesktop.Input) []byte) error {
 	in := stdinDesktopInput()
 	if in.ConversationID == "" {
 		return nil
 	}
-	_, _ = os.Stdout.Write(answer(liveDesktopHooks(part), in))
+	_, _ = os.Stdout.Write(answer(liveDesktopHooks(), in))
 	return nil
 }
 
 type grokDesktopSessionStartCmd struct{}
 
 func (grokDesktopSessionStartCmd) Run() error {
-	return answerDesktopHook(nil, desktopHooks.sessionStart)
+	return answerDesktopHook(desktopHooks.sessionStart)
 }
 
 type grokDesktopPromptCmd struct{}
 
 func (grokDesktopPromptCmd) Run(call partCall) error {
-	return answerDesktopHook(call.newerPart(), desktopHooks.prompt)
+	return answerDesktopHook(func(h desktopHooks, in grokdesktop.Input) []byte { return h.prompt(in, call.newerPart()) })
 }
 
 type grokDesktopPreToolCmd struct{}
 
-func (grokDesktopPreToolCmd) Run() error { return answerDesktopHook(nil, desktopHooks.preTool) }
+func (grokDesktopPreToolCmd) Run() error { return answerDesktopHook(desktopHooks.preTool) }
 
 type grokDesktopPostToolCmd struct{}
 
-func (grokDesktopPostToolCmd) Run() error { return answerDesktopHook(nil, desktopHooks.postTool) }
+func (grokDesktopPostToolCmd) Run() error { return answerDesktopHook(desktopHooks.postTool) }
 
 type grokDesktopPreCompactCmd struct{}
 
-func (grokDesktopPreCompactCmd) Run() error { return answerDesktopHook(nil, desktopHooks.preCompact) }
+func (grokDesktopPreCompactCmd) Run() error { return answerDesktopHook(desktopHooks.preCompact) }
 
 type grokDesktopStopCmd struct{}
 
-func (grokDesktopStopCmd) Run() error { return answerDesktopHook(nil, desktopHooks.stop) }
+func (grokDesktopStopCmd) Run() error { return answerDesktopHook(desktopHooks.stop) }
 
 type grokDesktopWatchCmd struct{}
 

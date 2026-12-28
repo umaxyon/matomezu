@@ -40,21 +40,21 @@ func TestAntigravityWorktreeEditNotice(t *testing.T) {
 
 	later := agySample(t, "PreInvocation-later")
 	later.ArtifactDirectoryPath = edit.ArtifactDirectoryPath
-	if got := agyInjected(t, h.prompt(later)); got != "another AI works here" {
+	if got := agyInjected(t, h.prompt(later, nil)); got != "another AI works here" {
 		t.Fatalf("later invocation injected %q", got)
 	}
 
 	h.contextUse(edit)
 	start := agySample(t, "PreInvocation")
 	start.ArtifactDirectoryPath = edit.ArtifactDirectoryPath
-	if got := agyInjected(t, h.prompt(start)); !strings.HasPrefix(got, "turn started") || !strings.HasSuffix(got, "another AI works here") {
+	if got := agyInjected(t, h.prompt(start, nil)); !strings.HasPrefix(got, "turn started") || !strings.HasSuffix(got, "another AI works here") {
 		t.Fatalf("turn start injected %q", got)
 	}
 
 	h.contextUse(edit)
 	child := later
 	child.ConversationID = "child"
-	if got := agyInjected(t, h.prompt(child)); got != "another AI works here" {
+	if got := agyInjected(t, h.prompt(child, nil)); got != "another AI works here" {
 		t.Fatalf("subagent invocation injected %q", got)
 	}
 }

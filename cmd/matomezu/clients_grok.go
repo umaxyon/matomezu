@@ -120,41 +120,20 @@ type grokHookCmd struct {
 
 // grokHooks は、Grok のフックが使う常駐と matomezu run への口（テストで差し替える）
 type grokHooks struct {
-	api     func(path string) hookAPI   // 常駐の POST path を呼ぶ口（立っていなければ nil を返す）
-	git     gitPorts                    // git を読む口
-	notes   func(session string) string // 待つアノテーションの文
-	ren     func(dir, name string)      // 作業名を ADE のワークスペースの表示名に書く（nil なら書かない）
-	part    *aiwire.PartMismatch        // 部品が、それを動かすこの matomezu より新しい事（新しくない・分からないなら nil）
-	host    string                      // Grok のプロセス id（分からなければ空）
-	run     func(event, session string) // matomezu run にフックの出来事を知らせる（中でなければ何もしない）
-	pending bool                        // matomezu run が会話のクリアかコンパクトの頼みを待っているか
-	refresh []string                    // matomezu run ができるリフレッシュリクエストのやり方
-	clear   func(session, text string)  // matomezu run に、会話のクリアをしてから text を打つよう頼む
-	compact func(session string)        // matomezu run に、会話のコンパクトを頼む
-	held    string                      // AI に渡せるフックが走るまで文を書き留めるフォルダ（空なら書き留めない）
+	hookPorts
+	run  runPorts
+	held string // AI に渡せるフックが走るまで文を書き留めるフォルダ（空なら書き留めない）
 }
 
 // liveGrokHooks は、立っている常駐と、このフックが中で動いている matomezu run を使う口
-func liveGrokHooks(part *aiwire.PartMismatch) grokHooks {
-	run := findRun().asked()
-	host := run.host
-	if host == "" {
-		host = hostProcess()
-	}
+func liveGrokHooks() grokHooks {
+	place := findRun().asked()
+	run := func() runPlace { return place }
 	return grokHooks{
-		api: runningAPI, git: liveGit(), ren: renameAdeWorkspace, part: part, host: host,
-		notes: func(session string) string {
-			var b bytes.Buffer
-			writeAnnotations(&b, session)
-			return b.String()
-		},
-		run: func(event, session string) { run.notify(event, session, "") }, pending: run.pending, refresh: run.refreshModes(),
-		clear: func(session, text string) {
-			run.typeAfterClear(session, ptyrun.Clear{Command: ptyrun.Command{Line: grokprogram.ClearCommand, Wait: grokprogram.ClearWait}}, text)
-		},
-		compact: func(session string) {
-			run.typeCompact(session, ptyrun.Compact{Command: ptyrun.Command{Line: grokprogram.CompactCommand, Wait: grokprogram.ClearWait}, Most: grokprogram.CompactMost})
-		},
+		hookPorts: liveHookPorts(func() string { return runHookHost(place, true) }),
+		run: liveRunPorts(run, run,
+			ptyrun.Clear{Command: ptyrun.Command{Line: grokprogram.ClearCommand, Wait: grokprogram.ClearWait}},
+			ptyrun.Compact{Command: ptyrun.Command{Line: grokprogram.CompactCommand, Wait: grokprogram.ClearWait}, Most: grokprogram.CompactMost}),
 		held: grokHeldFolder(),
 	}
 }
@@ -179,7 +158,7 @@ func stdinGrokInput() grokprogram.Input { return grokprogram.ReadInput(stdinHook
 func (h grokHooks) input(in grokprogram.Input) hookInput {
 	hook := hookInput{
 		SessionID: in.SessionID, HookEventName: in.HookEventName, Model: in.ModelID, Prompt: in.Prompt, ToolName: in.ToolName, ToolInput: in.ToolInput,
-		Cwd: in.Cwd, StopHookActive: in.StopHookActive, Host: h.host, Rename: h.ren, RefreshModes: h.refresh, PartMismatch: h.part, JoinedMax: grokprogram.JoinedMax,
+		Cwd: in.Cwd, StopHookActive: in.StopHookActive, Host: h.host(), Rename: h.ren, RefreshModes: h.run.refresh(), JoinedMax: grokprogram.JoinedMax,
 	}
 	switch {
 	case in.AsksPermission():
@@ -224,14 +203,16 @@ func (h grokHooks) takeTurn(session string) string {
 	return agentio.TakeText(h.held, name+turnSuffix)
 }
 
-// prompt は、話しかけのフック: ターンの始まりを常駐に知らせ、AI に渡す文を書き留める（Grok は、このフックの答えを AI に渡さない）
-func (h grokHooks) prompt(in grokprogram.Input) {
+// prompt は、話しかけのフック: ターンの始まりを常駐に知らせ、AI に渡す文を書き留める（Grok は、このフックの答えを AI に渡さない）。part は、部品が、それを動かすこの matomezu より新しい事（新しくない・分からないなら nil）
+func (h grokHooks) prompt(in grokprogram.Input, part *aiwire.PartMismatch) {
 	if in.Subagent() {
 		return
 	}
-	h.run(grokprogram.RunEvent(in), in.SessionID)
+	h.run.notify(grokprogram.RunEvent(in), in.SessionID, "")
 	var out bytes.Buffer
-	talked(&out, h.input(in), h.notes(in.SessionID), formatSplit, h.api(aiwire.TalkedPath))
+	hook := h.input(in)
+	hook.PartMismatch = part
+	talked(&out, hook, h.notes(in.SessionID), formatSplit, h.api(aiwire.TalkedPath))
 	var split talkedSplit
 	_ = json.Unmarshal(out.Bytes(), &split)
 	h.takeTurn(in.SessionID) // 前のターンの物
@@ -248,7 +229,7 @@ func (h grokHooks) model(in grokprogram.Input) {
 		return
 	}
 	agentio.DropHeldTexts(h.held, heldFor)
-	h.run(grokprogram.RunEvent(in), in.SessionID)
+	h.run.notify(grokprogram.RunEvent(in), in.SessionID, "")
 	sendSession(h.input(in), h.api(aiwire.ModelPath))
 }
 
@@ -292,7 +273,7 @@ func (h grokHooks) contextUse(in grokprogram.Input) []byte {
 	if in.Subagent() || (in.HookEventName == "Notification" && !in.AsksPermission() && !in.Settled()) {
 		return nil
 	}
-	h.run(grokprogram.RunEvent(in), in.SessionID)
+	h.run.notify(grokprogram.RunEvent(in), in.SessionID, "")
 	hook := h.input(in)
 	if grokprogram.RunEvent(in) == grokprogram.RunEventCompacted {
 		h.hold(in.SessionID, compacted(in.SessionID, grokprogram.JoinedMax, h.api(aiwire.CompactedPath)))
@@ -316,22 +297,22 @@ func (h grokHooks) stop(in grokprogram.Input) []byte {
 	hook := h.input(in)
 	workTitle(hook, h.api(aiwire.WorkTitlePath))
 	sendContextUse(hook, grokContextUse, h.git, h.api(aiwire.ContextUsePath))
-	keepable := in.KeepableTurnEnd() && !h.pending
+	keepable := in.KeepableTurnEnd() && !h.run.pending()
 	if keepable && !in.StopHookActive {
 		blockForHandoff(io.Discard, hook, h.api(aiwire.HandoffDuePath), func(_ io.Writer, reason string) { h.hold(in.SessionID, reason) })
 		if text := h.take(in.SessionID); text != "" {
 			return grokprogram.KeepTurnGoing(text)
 		}
 	}
-	h.run(grokprogram.RunEvent(in), in.SessionID)
-	if !keepable || len(h.refresh) == 0 {
+	h.run.notify(grokprogram.RunEvent(in), in.SessionID, "")
+	if !keepable || len(h.run.refresh()) == 0 {
 		return nil
 	}
 	switch due := refreshDue(in.SessionID, h.api(aiwire.RefreshDuePath)); due.Mode {
 	case aiwire.RefreshClear:
-		h.clear(in.SessionID, due.Text)
+		h.run.clearThen(in.SessionID, due.Text)
 	case aiwire.RefreshCompact:
-		h.compact(in.SessionID)
+		h.run.compact(in.SessionID)
 	}
 	return nil
 }
@@ -350,7 +331,7 @@ type grokEditCmd struct{}
 // Run は、ファイルを編集するツールを使う前のフックの答えを出す
 func (grokEditCmd) Run() error {
 	grokDev()
-	_, _ = os.Stdout.Write(liveGrokHooks(nil).edit(stdinGrokInput()))
+	_, _ = os.Stdout.Write(liveGrokHooks().edit(stdinGrokInput()))
 	return nil
 }
 
@@ -359,7 +340,7 @@ type grokSubagentCmd struct{}
 // Run は、サブエージェントが始まるフックを受ける（答えは無い）
 func (grokSubagentCmd) Run() error {
 	grokDev()
-	liveGrokHooks(nil).subagent(stdinGrokInput())
+	liveGrokHooks().subagent(stdinGrokInput())
 	return nil
 }
 
@@ -381,7 +362,7 @@ type grokPromptCmd struct{}
 // Run は、話しかけのフック（何も出さない）
 func (grokPromptCmd) Run(call partCall) error {
 	grokDev()
-	liveGrokHooks(call.newerPart()).prompt(stdinGrokInput())
+	liveGrokHooks().prompt(stdinGrokInput(), call.newerPart())
 	return nil
 }
 
@@ -390,7 +371,7 @@ type grokModelCmd struct{}
 // Run は、会話の始まりのフック（何も出さない）
 func (grokModelCmd) Run() error {
 	grokDev()
-	liveGrokHooks(nil).model(stdinGrokInput())
+	liveGrokHooks().model(stdinGrokInput())
 	return nil
 }
 
@@ -399,7 +380,7 @@ type grokContextUseCmd struct{}
 // Run は、ツールを使い終えた・会話のコンパクトをした・許可を求めたフックの答えを出す
 func (grokContextUseCmd) Run() error {
 	grokDev()
-	_, _ = os.Stdout.Write(liveGrokHooks(nil).contextUse(stdinGrokInput()))
+	_, _ = os.Stdout.Write(liveGrokHooks().contextUse(stdinGrokInput()))
 	return nil
 }
 
@@ -408,7 +389,7 @@ type grokStopCmd struct{}
 // Run は、ターンの終わりのフックの答えを出す
 func (grokStopCmd) Run() error {
 	grokDev()
-	_, _ = os.Stdout.Write(liveGrokHooks(nil).stop(stdinGrokInput()))
+	_, _ = os.Stdout.Write(liveGrokHooks().stop(stdinGrokInput()))
 	return nil
 }
 

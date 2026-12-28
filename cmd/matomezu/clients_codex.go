@@ -337,13 +337,8 @@ func renameCodexSession(session, title string) {
 // codexHooks は、Codex のフックが使う常駐と matomezu run への口（テストで差し替える）
 type codexHooks struct {
 	hookPorts
-	renameSession func(session, title string)       // 会話に作業名を付ける
-	notify        func(event, session, turn string) // matomezu run にフックの出来事を知らせる（中でなければ何もしない）
-	away          func() bool                       // 利用者が端末の前にいないと matomezu run が分かるか
-	pending       func() bool                       // matomezu run が会話のクリアかコンパクトの頼みを待っているか
-	refresh       func() []string                   // matomezu run ができるリフレッシュリクエストのやり方
-	clearThen     func(session, text string)        // matomezu run に、会話のクリアをしてから text を打つよう頼む
-	compact       func(session string)              // matomezu run に、会話のコンパクトを頼む
+	renameSession func(session, title string) // 会話に作業名を付ける
+	run           runPorts
 }
 
 // liveCodexHooks は、立っている常駐と、このフックが中で動いている matomezu run を使う口。matomezu run は、要るときに 1 度だけ探し、できる事と待つ頼みも要るときに 1 度だけ訊く
@@ -351,18 +346,11 @@ func liveCodexHooks() codexHooks {
 	run := sync.OnceValue(findRun)
 	asked := sync.OnceValue(func() runPlace { return run().asked() })
 	return codexHooks{
-		hookPorts:     liveHookPorts(func() string { return codexHookHost(run()) }),
+		hookPorts:     liveHookPorts(func() string { return runHookHost(run(), codexprogram.HooksSendHost) }),
 		renameSession: renameCodexSession,
-		notify:        func(event, session, turn string) { run().notify(event, session, turn) },
-		away:          func() bool { return run().away() },
-		pending:       func() bool { return asked().pending },
-		refresh:       func() []string { return asked().refreshModes() },
-		clearThen: func(session, text string) {
-			run().typeAfterClear(session, ptyrun.Clear{Command: ptyrun.Command{Line: codexprogram.ClearCommand, Refused: codexprogram.ClearRefused, Wait: codexprogram.ClearWait}}, text)
-		},
-		compact: func(session string) {
-			run().typeCompact(session, ptyrun.Compact{Command: ptyrun.Command{Line: codexprogram.CompactCommand, Refused: codexprogram.CompactRefused, Wait: codexprogram.ClearWait}, Most: codexprogram.CompactMost})
-		},
+		run: liveRunPorts(run, asked,
+			ptyrun.Clear{Command: ptyrun.Command{Line: codexprogram.ClearCommand, Refused: codexprogram.ClearRefused, Wait: codexprogram.ClearWait}},
+			ptyrun.Compact{Command: ptyrun.Command{Line: codexprogram.CompactCommand, Refused: codexprogram.CompactRefused, Wait: codexprogram.ClearWait}, Most: codexprogram.CompactMost}),
 	}
 }
 
@@ -380,8 +368,8 @@ func (codexStopCmd) Run() error {
 func (h codexHooks) stop(out io.Writer, hook hookInput) {
 	event := hook.HookEventName
 	// matomezu run が会話のクリアかコンパクトの頼みをまだ待っているなら（下書きが消えるのを待つ間に、利用者が話しかけた）、そのまま任せる（続けさせもしない）
-	keepable := !h.pending() && codexprogram.ClearableTurnEnd(event)
-	refreshable := len(h.refresh()) > 0 && keepable
+	keepable := !h.run.pending() && codexprogram.ClearableTurnEnd(event)
+	refreshable := len(h.run.refresh()) > 0 && keepable
 	hook.HookEventName = codexprogram.TurnEndName(event)
 	hook.Host = h.host()
 	hook.RenameSession = h.renameSession
@@ -406,25 +394,16 @@ func (h codexHooks) endTurn(out io.Writer, hook hookInput, event string, keepabl
 			return
 		}
 	}
-	h.notify(event, hook.SessionID, hook.TurnID)
+	h.run.notify(event, hook.SessionID, hook.TurnID)
 	if !refreshable {
 		return
 	}
 	switch due := refreshDue(hook.SessionID, h.api(aiwire.RefreshDuePath)); due.Mode {
 	case aiwire.RefreshClear:
-		h.clearThen(hook.SessionID, due.Text)
+		h.run.clearThen(hook.SessionID, due.Text)
 	case aiwire.RefreshCompact:
-		h.compact(hook.SessionID)
+		h.run.compact(hook.SessionID)
 	}
-}
-
-// codexHookHost は、フックが常駐に添える Codex のプロセス id。matomezu run の中なら、会話を 1 つずつしか持たない Codex のプロセス（たどれたとき）。
-// 外なら添えない（共有の app-server は、全部の会話のプロセス id が同じ。codexprogram.HooksSendHost）
-func codexHookHost(run runPlace) string {
-	if run.host != "" {
-		return run.host
-	}
-	return hookHost(codexprogram.HooksSendHost)
 }
 
 type codexContextUseCmd struct{}
@@ -442,7 +421,7 @@ func (h codexHooks) contextUse(out io.Writer, hook hookInput) {
 		// サブエージェントのコンパクトは、親の会話に頼んだ会話のコンパクトが済んだのではない
 		return
 	}
-	h.notify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID, hook.TurnID)
+	h.run.notify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID, hook.TurnID)
 	if hook.HookEventName == codexprogram.PermissionRequestName && codexprogram.AutoReviewed(hook.TranscriptPath) {
 		// 問いには Codex の自動の判定が答え、利用者の画面には出ない（鳥に許可待ちの印を出さない）
 		return
@@ -472,21 +451,21 @@ const codexPermissionWait = 570 * time.Second
 // Codex は、フックが終わるまで端末に問いを出さないので、待つのは、利用者が端末の前にいないと matomezu run が分かる間だけ
 func (h codexHooks) askPermission(out io.Writer, hook hookInput) {
 	call, ok := codexprogram.PermissionCall(hook.ToolName, hook.ToolInput)
-	if !ok || !h.away() {
+	if !ok || !h.run.away() {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), codexPermissionWait)
 	defer cancel()
 	go func() {
 		// 利用者が端末に戻ったら、待つのをやめる（Codex が端末に問いを出す）
-		for ctx.Err() == nil && h.away() {
+		for ctx.Err() == nil && h.run.away() {
 			time.Sleep(codexAwayEvery)
 		}
 		cancel()
 	}()
 	if waitPermission(ctx, out, hook, call, h.permission()) {
 		// 端末に問いは出ない。matomezu run に、キーを問いへの答えと見るのをやめさせる
-		h.notify(codexprogram.RunEventTool, hook.SessionID, hook.TurnID)
+		h.run.notify(codexprogram.RunEventTool, hook.SessionID, hook.TurnID)
 	}
 }
 
@@ -517,10 +496,10 @@ func (h codexHooks) talk(out io.Writer, hook hookInput, mismatch *aiwire.PartMis
 		renameSession: h.renameSession,
 		titled:        codexprogram.HookSetsTitle,
 		mismatch:      mismatch,
-		refresh:       h.refresh(),
+		refresh:       h.run.refresh(),
 		joinedMax:     codexprogram.JoinedMax,
 		seen: func(hook hookInput) {
-			h.notify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID, hook.TurnID)
+			h.run.notify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID, hook.TurnID)
 		},
 	})
 }
@@ -536,7 +515,7 @@ func (codexModelCmd) Run() error {
 }
 
 func (h codexHooks) model(out io.Writer, hook hookInput) {
-	h.notify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID, hook.TurnID)
+	h.run.notify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID, hook.TurnID)
 	hook.Host = h.host()
 	sendModel(hook, h.api(aiwire.ModelPath))
 	hook.ChecksReplies = true

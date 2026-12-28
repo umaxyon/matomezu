@@ -74,12 +74,14 @@ func fakeCodexHooks(t *testing.T, replies map[string]string) (codexHooks, *hookS
 	return codexHooks{
 		hookPorts:     s.ports(replies),
 		renameSession: func(_, title string) { s.add("title " + title) },
-		notify:        func(event, _, _ string) { s.add("run " + event) },
-		away:          func() bool { return true },
-		pending:       func() bool { return false },
-		refresh:       func() []string { return []string{aiwire.RefreshClear, aiwire.RefreshCompact} },
-		clearThen:     func(_, text string) { s.add("clear then " + text) },
-		compact:       func(string) { s.add("compact") },
+		run: runPorts{
+			notify:    func(event, _, _ string) { s.add("run " + event) },
+			away:      func() bool { return true },
+			pending:   func() bool { return false },
+			refresh:   func() []string { return []string{aiwire.RefreshClear, aiwire.RefreshCompact} },
+			clearThen: func(_, text string) { s.add("clear then " + text) },
+			compact:   func(string) { s.add("compact") },
+		},
 	}, s
 }
 
@@ -146,9 +148,9 @@ func TestCodexStop(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			h, s := fakeCodexHooks(t, map[string]string{"work-title": `{"workTitle":"T","sessionTitle":"C"}`, "handoff-due": c.handoff, "refresh-due": c.refresh})
-			h.pending = func() bool { return c.pending }
+			h.run.pending = func() bool { return c.pending }
 			if c.noWay {
-				h.refresh = func() []string { return nil }
+				h.run.refresh = func() []string { return nil }
 			}
 			var out bytes.Buffer
 			h.stop(&out, aHook(c.in))
@@ -181,7 +183,7 @@ func TestCodexAsksForPermission(t *testing.T) {
 	}
 
 	h, s = fakeCodexHooks(t, nil)
-	h.away = func() bool { return false }
+	h.run.away = func() bool { return false }
 	out.Reset()
 	h.contextUse(&out, aHook(in))
 	s.check(t, asked, "context-use")
