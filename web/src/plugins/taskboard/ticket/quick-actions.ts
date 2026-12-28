@@ -7,7 +7,7 @@ import type { QuickActions, QuickPerform } from "../../base"
 import { recordIn } from "../../base"
 import { kit } from "../kit"
 import { inDoneLane, inWorkingLane, PROJECT, type Project, takesAssignees, UNSORTED } from "../project"
-import type { TicketRecord } from "./ticket"
+import type { Ticket } from "./ticket"
 
 const UPDATE = kit.name("ticket-update")
 
@@ -21,7 +21,7 @@ const laneOptions = (project: Project, keep: (lane: string) => boolean) => [
 const NO_BUTTONS: QuickActions = { admin: [], record: [], workroom: () => [], role: () => undefined }
 
 export function ticketQuickActions(
-  ticket: TicketRecord | typeof NO_RECORD,
+  ticket: Ticket | typeof NO_RECORD,
   read: { record(subject: string, id: string): unknown },
 ): QuickActions {
   if (ticket === NO_RECORD) return NO_BUTTONS

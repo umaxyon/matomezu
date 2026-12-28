@@ -1,6 +1,6 @@
 // Claude Desktop の文を入力する所の下に、matomezu を開く小さな鳥を出す。押すと、文を入力する所の上に、横（内蔵ブラウザ）で開くか、通常のブラウザで開くかの行が出る。
 // 出すか・字・今の様子は matomezu が決める（matomezu claude-code open-choice）。ここは出して、押した事を行うだけ（流れは open-flow.ts）。
-// 会話の始まりとターンの終わりに訊き直すので、利用者が設定を変えると、次のターンの終わりに変わる。常駐が立っていない間は、最後の答えのとおりに出す（一度も答えていなければ出す。押すと常駐を立てる）。
+// 会話の始まり・会話のクリアのあと・ターンの終わりに訊き直すので、利用者が設定を変えると、次のターンの終わりに変わる。常駐が立っていない間は、最後の答えのとおりに出す（一度も答えていなければ出す。押すと常駐を立てる）。
 // 知らない古い matomezu なら、何も出さない
 import { atom, type Hook, type Register, read, update } from "claude-code"
 import {
@@ -32,7 +32,7 @@ const words = atom({ plugin: "matomezu", key: "openWords" } as const, WORDS)
 
 type Engine = Parameters<Hook<"turn.complete">>[0]
 
-// learnOpenChoice は、鳥を出すかと字を matomezu に訊き直す（会話の始まりと、ターンの終わりに呼ぶ）
+// learnOpenChoice は、鳥を出すかと字を matomezu に訊き直す（会話の始まりと、会話のクリアのあとと、ターンの終わりに呼ぶ）
 export async function learnOpenChoice($: Engine) {
   await ask($, OPEN_CHOICE)
 }

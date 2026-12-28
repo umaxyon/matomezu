@@ -226,6 +226,7 @@ const trialMailsOf = (trial: Trial, read: Read, made: ReadonlySet<string>): Tria
   )
 const ticketOf = (trial: Trial, read: Read) => TICKET_STATE.safeParse(read.record(TICKET, trial.ticket)).data
 
+// 本文は、呼ぶ側が試験のチケットを全部持っている間だけ正しい（持っていなければ空）
 // 試験のチケットの本文と、試験を受けているワークルームのシート・控え・試験のチケットのクローズリクエストと、今の作業
 export function roomRecordsOf(trial: Trial, read: Read) {
   const where = [{ key: "workroom", eq: trial.workroom }]

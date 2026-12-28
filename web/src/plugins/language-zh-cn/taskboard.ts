@@ -80,6 +80,7 @@ export const ZH_CN_TASKBOARD = {
   "@matomezu/taskboard:What the story prompt does": "写下哪些工单属于此故事，请 AI 制作工单时会参考。",
   "@matomezu/taskboard:Changed elsewhere: open the prompt again": "已在别处更改。请重新打开提示",
   "@matomezu/taskboard:Edit the body": "编辑正文",
+  "@matomezu/taskboard:The body cannot be read": "无法读取正文",
   "@matomezu/taskboard:No body": "（无正文）",
   "@matomezu/taskboard:ticket": "工单",
   "@matomezu/taskboard:closedProject": "已关闭的项目",
