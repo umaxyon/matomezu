@@ -18,14 +18,14 @@ import (
 // ReadContextUse は、会話の記録 rollout を後ろから読み、最後の量の知らせ（tokenCount）から、今のコンテキストの量と上限を読む。
 // その知らせより後に圧縮の印（compacted）があれば読めない。書きかけの最後の行（改行で終わっていない物）は読まない
 func ReadContextUse(rollout, home string) aiwire.ContextUse {
-	use := agenthook.NoContextUse
+	use := aiwire.ContextUse{}
 	agentio.ScanBackward(rollout, func(line []byte) bool {
 		var verdict lineVerdict
 		use, verdict = judgeLine(line)
 		return verdict != lineSkip
 	})
 	if use.Used == 0 {
-		return agenthook.NoContextUse
+		return aiwire.ContextUse{}
 	}
 	if limit := autoCompactLimit(home); limit > 0 && (use.AIScale <= 0 || limit <= use.AIScale) {
 		use.AIScale = limit
@@ -94,17 +94,17 @@ const (
 // 決めるのは上の段の type と payload.type
 func judgeLine(line []byte) (aiwire.ContextUse, lineVerdict) {
 	if !bytes.Contains(line, []byte(tokenCount)) && !bytes.Contains(line, []byte(compacted)) {
-		return agenthook.NoContextUse, lineSkip
+		return aiwire.ContextUse{}, lineSkip
 	}
 	var l rolloutLine
 	if json.Unmarshal(line, &l) != nil {
-		return agenthook.NoContextUse, lineSkip
+		return aiwire.ContextUse{}, lineSkip
 	}
 	if l.Type == compacted {
-		return agenthook.NoContextUse, lineStop
+		return aiwire.ContextUse{}, lineStop
 	}
 	if l.Type != "event_msg" || l.Payload.Type != tokenCount || l.Payload.Info == nil {
-		return agenthook.NoContextUse, lineSkip
+		return aiwire.ContextUse{}, lineSkip
 	}
 	return contextOf(l), lineStop
 }
@@ -125,7 +125,7 @@ const (
 func contextOf(l rolloutLine) aiwire.ContextUse {
 	used, window := l.Payload.Info.LastTokenUsage.TotalTokens, l.Payload.Info.ModelContextWindow
 	if used <= 0 {
-		return agenthook.NoContextUse
+		return aiwire.ContextUse{}
 	}
 	return aiwire.ContextUse{Used: used, AIScale: window}
 }

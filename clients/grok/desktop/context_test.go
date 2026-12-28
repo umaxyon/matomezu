@@ -127,14 +127,14 @@ func TestReadContextUseGivesNothingForAnUnknownShape(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			home := t.TempDir()
 			record(t, home, c.manifest, c.root)
-			if got := ReadContextUse(home, "C"); got != agenthook.NoContextUse {
+			if got := ReadContextUse(home, "C"); got != (aiwire.ContextUse{}) {
 				t.Fatalf("got %+v", got)
 			}
 		})
 	}
 	home := t.TempDir()
 	for _, session := range []string{"", "..", "none", "../C"} {
-		if got := ReadContextUse(home, session); got != agenthook.NoContextUse {
+		if got := ReadContextUse(home, session); got != (aiwire.ContextUse{}) {
 			t.Fatalf("%q: got %+v", session, got)
 		}
 	}
@@ -150,7 +150,7 @@ func TestReadContextUseGivesUpOnALockedRecord(t *testing.T) {
 		}
 	}
 	start := time.Now()
-	if got := ReadContextUse(home, "C"); got != agenthook.NoContextUse {
+	if got := ReadContextUse(home, "C"); got != (aiwire.ContextUse{}) {
 		t.Fatalf("got %+v", got)
 	}
 	if took := time.Since(start); took > 2*contextReadMost {
