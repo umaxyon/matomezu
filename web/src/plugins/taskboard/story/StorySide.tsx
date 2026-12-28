@@ -229,7 +229,7 @@ function RemoveButton({ disabled, onClick }: { disabled: boolean; onClick: () =>
 }
 
 // 登録したストーリー story を消すボタン（ビジターの窓では出さない）。押してから常駐の答えが届くまでは押せない
-// （完了したチケットの多いストーリーは、消えるまでに間がある）。消えれば枠ごと無くなるので、押せる形に戻すのは断られたときだけ
+// （完了したチケットのあるストーリーは、消えるまでに間がある）。消えれば枠ごと無くなるので、押せる形に戻すのは断られたときだけ
 function RemoveStoryButton({
   story,
   check: done,
