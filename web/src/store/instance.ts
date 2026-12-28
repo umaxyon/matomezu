@@ -77,7 +77,6 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
       bookAnnotations?: unknown // アノテーションの有るブック・ブックの外のバインダの全部（id → 並び）
       records?: unknown
       counters?: unknown
-      touched?: Readonly<Record<string, string>>
       participantCalls?: Readonly<Record<string, string>>
       participantReady?: readonly string[]
       participantLive?: Readonly<Record<string, ParticipantLive>>

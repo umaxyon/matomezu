@@ -22,11 +22,21 @@ export function releaseNoteLinesOf(key: WorkKey, read: RecordReader) {
       { key: "releaseNote", eq: "written" },
     ])
     .map(t => parsedRecord(TICKET, t))
-  const groupOf = (story: string | undefined) => {
-    const found = story === undefined ? NO_RECORD : recordIn(read, STORY, story)
+  const readGroup = (story: string) => {
+    const found = recordIn(read, STORY, story)
     return found === NO_RECORD || found.project !== project.id
       ? ("none" as const)
       : { id: found.id, name: found.name, order: found.number }
+  }
+  // ストーリーの id → まとまり（同じストーリーの行が多いので、1 度だけ引く）
+  const groups = new Map<string, ReturnType<typeof readGroup>>()
+  const groupOf = (story: string | undefined) => {
+    if (story === undefined) return "none" as const
+    const hit = groups.get(story)
+    if (hit) return hit
+    const group = readGroup(story)
+    groups.set(story, group)
+    return group
   }
   // 消したチケットから残した行（行の id はそのレコードの id。開き方が無いので、押しても開かない）
   const kept = read.find(KEPT_RELEASE_NOTE.id, [{ key: "project", eq: project.id }]).flatMap(r => {

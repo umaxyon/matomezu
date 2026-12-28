@@ -17,7 +17,6 @@ import {
   type Library,
   libraryReferencesOf,
   type PageMeta,
-  sameWorkKey,
   type WorkKey,
 } from "./folders"
 import { bookIdOf, foldersOver, inTrash, systemFolderIndex, systemFolderOf } from "./folders-tree"
@@ -51,13 +50,20 @@ export const NO_BACKYARD_ENTRY = "none"
 
 // ブック book がバックヤードに直に在るなら、そのバックヤードの印と、並びのエントリの workKey（無ければ undefined）
 export function backyardEntryOf(folders: Folders, book: string): BackyardEntry | undefined {
-  for (const f of Object.values(folders)) {
-    if (f.folderRole !== "backyard") continue
-    const ref = f.lineup.find(r => r.id === book)
-    if (ref) return { backyard: f.backyard, workKey: ref.workKey }
+  let entries = backyardEntries.get(folders)
+  if (!entries) {
+    entries = new Map()
+    for (const f of Object.values(folders)) {
+      if (f.folderRole !== "backyard") continue
+      for (const ref of f.lineup)
+        if (!entries.has(ref.id)) entries.set(ref.id, { backyard: f.backyard, workKey: ref.workKey })
+    }
+    backyardEntries.set(folders, entries)
   }
-  return undefined
+  return entries.get(book)
 }
+// フォルダの表 → 中のバックヤードに直に在るブックの id → そのエントリ（同じ表では、組んだ物を覚えて使う）
+const backyardEntries = new WeakMap<Folders, Map<string, BackyardEntry>>()
 
 // 動かせない訳: エントリが無い（no-entry）・先のフォルダが無い（no-folder）・先が自分かその中（into-itself）・先のフォルダが持てない種類（kind）・
 // index が末尾より先（past-end）・動かしても同じ場所（same-place）・動かす物か先が、ゴミ箱かその中（in-trash。ゴミ箱へは入れる・戻すでだけ出入りする）・
@@ -91,8 +97,21 @@ export const pagesWantedIn = (library: Library, book: string, { type, fields = {
 // 書庫 library のバックヤード（印 backyard）の中の、workKey が key のブックの id（無ければ undefined）。持ち主は、中のブックを名前でなくこれで引く
 export function backyardBookOf(library: Pick<Library, "folders">, backyard: string, key: WorkKey): string | undefined {
   const row = library.folders[backyardIdOf(backyard)]
-  return row?.folderRole === "backyard" ? row.lineup.find(r => sameWorkKey(r.workKey, key))?.id : undefined
+  if (row?.folderRole !== "backyard") return undefined
+  let books = backyardBooks.get(row)
+  if (!books) {
+    books = new Map()
+    for (const r of row.lineup) {
+      const at = r.workKey && workKeyText(r.workKey)
+      if (at !== undefined && !books.has(at)) books.set(at, r.id)
+    }
+    backyardBooks.set(row, books)
+  }
+  return books.get(workKeyText(key))
 }
+// バックヤードの行 → 中のブックの workKey（workKeyText）→ ブックの id（同じ行では、組んだ物を覚えて使う）
+const backyardBooks = new WeakMap<Folder, Map<string, string>>()
+const workKeyText = (key: WorkKey): string => JSON.stringify([key.subject, key.id])
 
 // レコード key の物として、AI に見せると名乗ったバックヤード（aiShown）に在るブック: バックヤードの印 backyard、ブックの id book、中のページの数 pages（バインダの中も）。
 // 機能台帳 catalog のバックヤードの順。read_records の全文に添える

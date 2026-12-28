@@ -139,8 +139,18 @@ function mailSender(ctx: ActionContext): Mail["sender"] {
   return senderMark(roomId, participants, ctx.records?.[WORKROOM.id]?.[roomId])
 }
 
-// 郵便のレコードを届いた順に並べた郵便箱（画面のフックが読む）
-export const mailboxOf = (records: Records): readonly Mail[] => mailsInOrder(Object.values(records[MAIL.id] ?? {}))
+// 郵便のレコードを届いた順に並べた郵便箱（画面のフックが読む）。郵便の表が同じ値の間は、並べた物を覚えて使う
+const NO_MAILS: readonly Mail[] = []
+const mailboxes = new WeakMap<object, readonly Mail[]>()
+export function mailboxOf(records: Records): readonly Mail[] {
+  const table = records[MAIL.id]
+  if (!table) return NO_MAILS
+  const hit = mailboxes.get(table)
+  if (hit) return hit
+  const mailbox = mailsInOrder(Object.values(table))
+  mailboxes.set(table, mailbox)
+  return mailbox
+}
 
 // writes に郵便を書いたアクションの ctx を、mailAdded に渡す形にする（number で郵便の番号を受け取る）
 export function mailNumbered(ctx: ActionContext): ActionContext {
