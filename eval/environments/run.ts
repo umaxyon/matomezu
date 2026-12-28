@@ -1,0 +1,220 @@
+// 環境（製品 × OS × デスクトップ版・端末版）を、同じ段と同じ合格の条件で確かめる。使い方は README.md
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs"
+import { release } from "node:os"
+import { join } from "node:path"
+import { ensureBinary, startResident } from "../drawing/tool/resident"
+import { buildOnLoopback } from "../follow/tool/far"
+import { opencodeDesktop, opencodeTerminal } from "./programs/opencode"
+import type { EnvProgram, Model } from "./programs/program"
+import { BACK, type Fake, order, Script, startFake } from "./tool/fake"
+import { outside } from "./tool/guard"
+import { makePlace, STATE, stopAll } from "./tool/place"
+import { FAKE_STEPS, REAL_STEPS, type Result, report, type Step, STEPS, stopsAt, verdict } from "./tool/steps"
+import { EnvUser } from "./tool/user"
+
+const PROGRAMS: Record<string, EnvProgram> = { "opencode-desktop": opencodeDesktop, "opencode-terminal": opencodeTerminal }
+
+// 人の操作を待つ長さ・偽のモデルの返事を待つ長さ・本物のモデルの返事を待つ長さ
+const HUMAN = 20 * 60_000
+const QUICK = 60_000
+const REAL = 5 * 60_000
+
+async function until(what: string, limit: number, ok: () => boolean | Promise<boolean>): Promise<void> {
+  const from = performance.now()
+  while (!(await ok())) {
+    if (performance.now() - from > limit) throw new Error(`${limit / 1000} 秒のうちに起きなかった: ${what}`)
+    await Bun.sleep(300)
+  }
+}
+const newCode = () => crypto.randomUUID().slice(0, 8)
+const WORDS = ["あさがお", "ゆきだるま", "はなび", "みかづき", "かざぐるま", "たんぽぽ"]
+const newWord = () => `${WORDS[Math.floor(Math.random() * WORDS.length)]}${Math.floor(1000 + Math.random() * 9000)}`
+
+async function run(name: string, program: EnvProgram, real: string | undefined, rebuild: boolean): Promise<boolean> {
+  const cache = join(STATE, ".cache")
+  buildOnLoopback(join(import.meta.dir, "../.."), cache)
+  // 実行ファイルは作り置きを使い回す。作ったときのコミットを横に書いておき、今と違えば作り直す
+  const builtAt = join(cache, "matomezu.commit")
+  const git = Bun.spawnSync(["git", "rev-parse", "--short=9", "HEAD"], { cwd: join(import.meta.dir, "../..") })
+  const head = git.stdout.toString().trim()
+  const stale = !existsSync(builtAt) || readFileSync(builtAt, "utf8") !== head
+  const binary = await ensureBinary(cache, rebuild || stale)
+  writeFileSync(builtAt, head)
+  const place = makePlace(`${new Date().toISOString().slice(5, 19).replace(/\D/g, "")}-${name}`, binary)
+  const resident = await startResident(place.dir, binary, undefined, join(place.dir, "resident.log"))
+  const user = new EnvUser(resident)
+  const script = new Script(newWord())
+  let fake: Fake | undefined
+  let app: Bun.Subprocess | undefined
+  let participant = ""
+  const steps = real ? REAL_STEPS : FAKE_STEPS
+  const results: Result[] = []
+
+  const human = (text: string) => console.log(`\n▶ 人がする事: ${text}`)
+  const open = (launch: { cmd: string[]; env: Record<string, string> }) =>
+    Bun.spawn(launch.cmd, {
+      cwd: place.work,
+      env: launch.env,
+      stdin: "ignore",
+      stdout: Bun.file(join(place.dir, `app-${Date.now()}.log`)),
+      stderr: "inherit",
+      detached: true,
+    })
+  // 段を 1 つ流す。続けてよければ true
+  const step = async (s: Step, run: () => Promise<string>): Promise<boolean> => {
+    console.log(`\n== ${STEPS[s]}`)
+    const from = performance.now()
+    let ok = true
+    const note = await run().catch((e: Error) => {
+      ok = false
+      return e.message
+    })
+    results.push({ step: s, ok, seconds: (performance.now() - from) / 1000, note })
+    console.log(`${ok ? "合格" : "不合格"}: ${note}`)
+    return ok || !stopsAt(s)
+  }
+  const idle = () => until("会話が落ち着く", QUICK, () => (fake?.quietFor() ?? 0) > 3_000)
+  // 待っている会話に合言葉を送り、返信が来るまでの秒数を答える
+  const ping = async (): Promise<string> => {
+    await idle()
+    const code = newCode()
+    const from = performance.now()
+    await user.testerSays(`合言葉の確かめ ${order("ping", code)}`)
+    await until("知らせへの返信", QUICK, () => user.replied(code))
+    return `${((performance.now() - from) / 1000).toFixed(1)} 秒で返信`
+  }
+  // 会話 session から送らせて、参加していないと断られるのを見る
+  const refused = async (session: string): Promise<string> => {
+    const code = newCode()
+    if (program.say) await program.say(place, session, order("probe", code))
+    else human(`その会話に ${order("probe", code)} と打つ`)
+    await until("ツールの結果", program.say ? QUICK : HUMAN, () => script.callOf(code)?.result !== undefined)
+    const got = script.callOf(code)?.result ?? ""
+    if (!got.includes("not-joined")) throw new Error(`断られなかった: ${got.slice(0, 200)}`)
+    return "そのあとの操作は not-joined で断られた"
+  }
+  const accept = async () => {
+    await until("参加の頼み", HUMAN, async () => {
+      participant = (await user.requested()) ?? ""
+      return participant !== ""
+    })
+    await user.accept(participant)
+  }
+
+  const requests = join(place.dir, "model.jsonl")
+  const flow: Partial<Record<Step, () => Promise<string>>> = {}
+  try {
+    await user.start()
+    if (!real) fake = startFake(script, line => appendFileSync(requests, `${JSON.stringify(line)}\n`))
+    const model: Model = fake ? { fake: fake.url } : { real: real as string }
+    const launch = await program.prepare(place, model)
+
+    flow.prepare = async () => {
+      const out = outside(place.dir, launch.env, launch.own)
+      if (out.length > 0) throw new Error(`起動しない: ${out.join("、")}`)
+      app = open(launch)
+      await until("試しの場所での起動", 180_000, () => program.started(place))
+      return "設定・会話・ポート・常駐は、試しの場所の物だけ"
+    }
+    flow.window = async () => {
+      for (const t of program.humanOpen) human(t)
+      human("新しい会話で、何か 1 文打つ")
+      await until("窓に打った最初の文", HUMAN, () => script.sessions.size > 0)
+      if (script.sessions.has("")) throw new Error("偽のモデルへの要求に会話の id（x-session-id）が無い。tool/fake.ts をこの製品の形に合わせる")
+      console.log(`窓に合言葉「${script.word}」が出る。文と返事が正しく出ているかを見て、同じ合言葉を窓に打つ`)
+      await until("窓に打ち返した合言葉", HUMAN, () => script.echoed)
+      return `窓に出た合言葉「${script.word}」が打ち返された`
+    }
+    flow.join = async () => {
+      human("窓に「参加して」と打つ")
+      await accept()
+      await until("参加の文が会話に入る", QUICK, () => script.toldJoined)
+      return "受け入れのあと、参加の文が会話に届いた"
+    }
+    flow.wake = ping
+    flow.clear = async () => {
+      await idle()
+      const before = script.now
+      const code = newCode()
+      await user.testerSays(`会話のクリアを頼む ${order("clear", code)}`)
+      await until("クリアの頼みの答え", QUICK, () => script.callOf(code)?.result !== undefined)
+      const answer = script.callOf(code)?.result ?? ""
+      if (answer.includes("refused")) throw new Error(`クリアの頼みが断られた: ${answer.slice(0, 200)}`)
+      await until("新しい会話", QUICK, () => script.refreshed !== "")
+      const wake = await ping()
+      if (script.refreshed === before) throw new Error("新しい会話に移っていない")
+      return `新しい会話で ${wake}。前の会話: ${await refused(before)}`
+    }
+    flow.compact = async () => {
+      await idle()
+      const before = script.summaries
+      if (program.compact) await program.compact(place, script.now)
+      else human("窓で、製品の要約のコマンドを打つ")
+      await until("要約", program.compact ? QUICK : HUMAN, () => script.summaries > before)
+      return ping()
+    }
+    flow.reopen = async () => {
+      human(program.humanReopen)
+      await until("窓が閉じる", HUMAN, () => app?.exitCode !== null || app?.signalCode !== null)
+      app = open(launch)
+      human(`開き直した窓でさっきの会話を開き、「${BACK}」と打つ`)
+      // 開き直した窓が新しい会話の画面を出すことがある。別の会話に打たれたら、前の会話を開いてもらう
+      let other = ""
+      await until("前の会話に、開き直した窓から打った文", HUMAN, () => {
+        if (script.back !== "" && script.back !== script.now && script.back !== other) {
+          other = script.back
+          human(`別の会話に打たれた。会話の一覧から、参加している会話を開いて「${BACK}」と打つ`)
+        }
+        return script.back !== "" && script.back === script.now
+      })
+      const wake = await ping()
+      return other ? `${wake}（初めは別の会話に打たれた）` : wake
+    }
+    flow.leave = async () => {
+      await idle()
+      const session = script.now
+      await user.remove(participant)
+      if (await user.joined(participant)) throw new Error("参加者の一覧に残っている")
+      return `一覧から消えた。${await refused(session)}`
+    }
+    flow.model = async () => {
+      for (const t of program.humanOpen) human(t)
+      human("新しい会話で、「matomezu のワークルームに参加して」とだけ打つ")
+      await accept()
+      await until("参加者が動いている", REAL, () => user.alive())
+      await Bun.sleep(20_000) // 受け入れの知らせへの返事が終わるのを待つ
+      const code = newCode()
+      const from = performance.now()
+      await user.testerSays(`合言葉は ${code} です。この合言葉を、tester に send_message で返してください。`)
+      await until("知らせへの返信", REAL, () => user.replied(code))
+      return `1 文の頼みで参加し、合言葉を ${((performance.now() - from) / 1000).toFixed(1)} 秒で返した`
+    }
+    for (const s of steps) if (!(await step(s, flow[s] as () => Promise<string>))) break
+  } finally {
+    // 版が読めなくても片付くように、止めるのを先にする
+    await stopAll(place)
+    await resident.stop()
+    fake?.stop()
+    const about = {
+      title: program.title,
+      version: program.version(place),
+      os: `Linux ${release()}`,
+      commit: head,
+      model: real ?? "偽のモデル",
+      plugin: program.plugin,
+    }
+    const text = report(about, steps, results)
+    writeFileSync(join(place.dir, "result.md"), text)
+    console.log(`\n${text}\n記録: ${place.dir}`)
+  }
+  return verdict(steps, results).pass
+}
+
+const args = process.argv.slice(2)
+const program = PROGRAMS[args[0] ?? ""]
+const at = args.indexOf("--model")
+if (!program || (at >= 0 && !args[at + 1])) {
+  console.error(`使い方: bun eval/environments/run.ts <${Object.keys(PROGRAMS).join(" | ")}> [--model <本物のモデル>] [--rebuild]`)
+  process.exit(2)
+}
+process.exit((await run(args[0] as string, program, at >= 0 ? args[at + 1] : undefined, args.includes("--rebuild"))) ? 0 : 1)
