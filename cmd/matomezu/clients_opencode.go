@@ -3,7 +3,6 @@ package main
 // OpenCode のコマンド（matomezu opencode ...）。AI を問わない部分は clients.go
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -184,22 +183,17 @@ type opencodePromptCmd struct {
 	WatchFailed string `help:"Why the plugin's watch (matomezu opencode watch) keeps stopping although the plugin starts it again: matomezu tells the AI, when a participant is in this conversation."`
 }
 
-// opencodeHooks は、OpenCode のフックが使う常駐への口（テストで差し替える）
-type opencodeHooks struct {
-	agenthook.Ports
-}
-
 // liveOpencodeHooks は、立っている常駐を使う口（会話の題名は、プラグインが答えを読んで付ける）
-func liveOpencodeHooks() opencodeHooks {
+func liveOpencodeHooks() opencodeprogram.Hooks {
 	ports := liveHookPorts(nil)
 	ports.RenameWorkspace = nil
-	return opencodeHooks{Ports: ports}
+	return opencodeprogram.Hooks{Ports: ports}
 }
 
 // Run は、待つアノテーションを添えて、ターンの始まりを知らせる
 func (c opencodePromptCmd) Run(call partCall) error {
 	hook, told := c.told(stdinHook(), call.newerPart())
-	liveOpencodeHooks().talk(os.Stdout, hook, told)
+	liveOpencodeHooks().Talk(os.Stdout, hook, told)
 	return nil
 }
 
@@ -213,86 +207,41 @@ func (c opencodePromptCmd) told(hook agenthook.Input, mismatch *aiwire.PartMisma
 	return hook, told
 }
 
-// talk は、ターンの始まりのフック
-func (h opencodeHooks) talk(out io.Writer, hook agenthook.Input, told agenthook.Talk) {
-	h.WriteTalked(out, hook, h.Annotations(hook.SessionID), agenthook.FormatSplit, told)
-}
-
 // joinedSplit は、opencode hook prompt --joined の、参加を伝える文を分けて答える値
 const joinedSplit = "split"
 
 // opencodeCompactedCmd は、会話のコンパクトのあと（opencode には会話の始まりのフックが無いので、プラグインがコンパクトを見分けて呼ぶ）
 type opencodeCompactedCmd struct{}
 
-// Run は、会話がコンパクトされたと常駐に知らせ、渡し直す参加を伝える文を、hook prompt --joined=split の答えの joined に入れて出す（無ければ何も出さない）
+// Run は、会話のコンパクトのあとの答えを出す
 func (opencodeCompactedCmd) Run() error {
-	liveOpencodeHooks().compacted(os.Stdout, stdinHook())
+	liveOpencodeHooks().AfterCompact(os.Stdout, stdinHook())
 	return nil
-}
-
-func (h opencodeHooks) compacted(out io.Writer, hook agenthook.Input) {
-	if text := h.Compacted(hook.SessionID, 0); text != "" {
-		_ = json.NewEncoder(out).Encode(agenthook.TalkedSplit{Joined: text})
-	}
 }
 
 type opencodeContextUseCmd struct{}
 
 // Run は、プラグインが応答ごとに渡す量を、会話の id で知らせる。
 func (opencodeContextUseCmd) Run() error {
-	liveOpencodeHooks().contextUse(os.Stdin)
+	liveOpencodeHooks().ContextUse(os.Stdin)
 	return nil
-}
-
-func (h opencodeHooks) contextUse(stdin io.Reader) {
-	var in struct {
-		SessionID string `json:"session_id"`
-		Used      int64  `json:"used"`
-		Limit     int64  `json:"limit"`
-	}
-	if json.NewDecoder(io.LimitReader(stdin, 1<<20)).Decode(&in) != nil {
-		return
-	}
-	h.SendContextUse(agenthook.Input{SessionID: in.SessionID}, func(agenthook.Input) aiwire.ContextUse { return agenthook.WithScale(in.Used, in.Limit) })
 }
 
 type opencodeModelCmd struct{}
 
 // Run は、会話のモデルと effort を知らせる（AI のプログラムのプロセス id は、opencodePromptCmd と同じ理由で添えない）
 func (opencodeModelCmd) Run() error {
-	liveOpencodeHooks().model(stdinHook())
+	liveOpencodeHooks().Model(stdinHook())
 	return nil
-}
-
-func (h opencodeHooks) model(hook agenthook.Input) {
-	hook.Effort = &hook.EffortSetting.Level
-	h.SendModel(hook)
 }
 
 // opencodeEditCmd は、opencode のプラグインが、ファイルを編集したツールのあとに呼ぶ（opencode には、編集の前に AI へ文を渡す口が無い）
 type opencodeEditCmd struct{}
 
-// Run は、標準入力の会話 session_id（cwd はそのフォルダ）が編集したファイル paths の worktree を常駐に知らせ、AI に渡す文を {notice} で書く。
-// --host は渡さない（opencode hook prompt と同じ理由）
+// Run は、編集のあとの答えを出す。--host は渡さない（opencode hook prompt と同じ理由）
 func (opencodeEditCmd) Run() error {
-	liveOpencodeHooks().edit(os.Stdout, os.Stdin)
+	liveOpencodeHooks().Edit(os.Stdout, os.Stdin)
 	return nil
-}
-
-func (h opencodeHooks) edit(out io.Writer, stdin io.Reader) {
-	b, err := io.ReadAll(io.LimitReader(stdin, 1<<20))
-	if err != nil {
-		return
-	}
-	hook := agenthook.ReadInput(bytes.NewReader(b))
-	var in struct {
-		Paths []string `json:"paths"`
-	}
-	_ = json.Unmarshal(b, &in)
-	if notice := h.WorktreeEditNotice(hook, in.Paths); notice != "" {
-		line, _ := json.Marshal(map[string]string{"notice": notice})
-		_, _ = out.Write(line)
-	}
 }
 
 // opencodeOffscreenCmd は、opencode のサーバーのプラグインが伝える、どの TUI にもデスクトップ版のタブにも出ていない会話の集まり（決まった間隔で、まるごと送り直す）

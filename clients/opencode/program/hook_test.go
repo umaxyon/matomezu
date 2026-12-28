@@ -1,4 +1,4 @@
-package main
+package program
 
 import (
 	"bytes"
@@ -12,6 +12,12 @@ import (
 	"github.com/umaxyon/matomezu/clients/agenthook"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
+
+// noGit は、git のリポジトリの外
+var noGit = agenthook.GitPorts{
+	BranchOnly: func(string) (aiwire.TurnBranch, bool) { return aiwire.TurnBranch{}, false },
+	Worktree:   func(string) (aiwire.Worktree, bool) { return aiwire.Worktree{}, false },
+}
 
 // hookSteps は、フックが口を使った順（常駐の入口はその名前）と、常駐に送った中身
 type hookSteps struct {
@@ -41,7 +47,7 @@ func (s *hookSteps) ports(replies map[string]string) agenthook.Ports {
 		Permission: func() agenthook.PermissionWaiter {
 			return func(_ context.Context, body []byte) ([]byte, error) { return answer("permission", body) }
 		},
-		Git:             liveGit(),
+		Git:             noGit,
 		Annotations:     func(string) string { s.add("notes"); return "a note waits" },
 		RenameWorkspace: func(_, name string) { s.add("rename " + name) },
 		Host:            func() string { return "42" },
@@ -58,15 +64,15 @@ func (s *hookSteps) check(t *testing.T, want ...string) {
 // aHook は、JSON in をフックの入力として読んだ物
 func aHook(in string) agenthook.Input { return agenthook.ReadInput(strings.NewReader(in)) }
 
-// OpenCode の編集のフックは、編集した worktree を伝え、答えの文を返す
-func TestOpencodeEdit(t *testing.T) {
+// 編集のフックは、編集した worktree を伝え、答えの文を返す
+func TestEdit(t *testing.T) {
 	s := &hookSteps{}
-	h := fakeOpencodeHooks(s, map[string]string{"worktree-edit": `{"notice":"someone is here"}`})
+	h := fakeHooks(s, map[string]string{"worktree-edit": `{"notice":"someone is here"}`})
 	h.Git.Worktree = func(dir string) (aiwire.Worktree, bool) { return aiwire.Worktree{Local: dir}, true }
 	dir := t.TempDir()
 	stdin, _ := json.Marshal(map[string]any{"session_id": "S", "cwd": dir, "paths": []string{filepath.Join(dir, "a.txt")}})
 	var out bytes.Buffer
-	h.edit(&out, bytes.NewReader(stdin))
+	h.Edit(&out, bytes.NewReader(stdin))
 	s.check(t, "worktree-edit")
 	if !strings.Contains(out.String(), "someone is here") {
 		t.Errorf("answer: %q", out.String())
@@ -74,66 +80,63 @@ func TestOpencodeEdit(t *testing.T) {
 }
 
 // 常駐が立っていなくても、どのフックも落ちず、待つアノテーションの文は渡す
-func TestOpencodeHooksWithoutServer(t *testing.T) {
-	h := fakeOpencodeHooks(&hookSteps{}, nil)
+func TestHooksWithoutServer(t *testing.T) {
+	h := fakeHooks(&hookSteps{}, nil)
 	h.API = func(string) agenthook.API { return nil }
 	var out bytes.Buffer
-	if h.talk(&out, aHook(`{"session_id":"S","prompt":"hi"}`), agenthook.Talk{}); !strings.Contains(out.String(), "a note waits") {
+	if h.Talk(&out, aHook(`{"session_id":"S","prompt":"hi"}`), agenthook.Talk{}); !strings.Contains(out.String(), "a note waits") {
 		t.Errorf("talk: %q", out.String())
 	}
 	out.Reset()
 	in := aHook(`{"session_id":"S","model":"m"}`)
-	h.compacted(&out, in)
-	h.model(in)
+	h.AfterCompact(&out, in)
+	h.Model(in)
 	if out.Len() != 0 {
 		t.Errorf("answered without a server: %q", out.String())
 	}
 }
 
-// fakeOpencodeHooks は、作り物の常駐を使う口（順は s に）
-func fakeOpencodeHooks(s *hookSteps, replies map[string]string) opencodeHooks {
+// fakeHooks は、作り物の常駐を使う口（順は s に）
+func fakeHooks(s *hookSteps, replies map[string]string) Hooks {
 	p := s.ports(replies)
 	p.RenameWorkspace = nil
-	return opencodeHooks{Ports: p}
+	return Hooks{Ports: p}
 }
 
-// OpenCode のターンの始まりは、プラグインが渡した事を添え、プロセス id を添えない
-func TestOpencodeTalk(t *testing.T) {
+// ターンの始まりは、待つアノテーションを添えて伝え、プロセス id を添えない
+func TestTalk(t *testing.T) {
 	s := &hookSteps{}
 	var out bytes.Buffer
-	c := opencodePromptCmd{Woken: true, Replaces: "OLD", Joined: joinedSplit, WatchFailed: "why"}
-	hook, told := c.told(aHook(`{"session_id":"S","prompt":"hi"}`), nil)
-	fakeOpencodeHooks(s, nil).talk(&out, hook, told)
+	in := aHook(`{"session_id":"S","prompt":"hi"}`)
+	in.Woken = true
+	fakeHooks(s, nil).Talk(&out, in, agenthook.Talk{Replaces: "OLD"})
 	s.check(t, "notes", "talked")
 	if b := s.bodies["talked"]; b["host"] != "" || b["woken"] != true || b["replaces"] != "OLD" {
 		t.Errorf("talked: %v", b)
-	}
-	if !told.JoinedApart || !strings.Contains(told.WakesStopped, "why") {
-		t.Errorf("told: %v %q", told.JoinedApart, told.WakesStopped)
 	}
 	if !strings.Contains(out.String(), "a note waits") {
 		t.Errorf("answer: %q", out.String())
 	}
 }
 
-// OpenCode のプラグインが渡すコンテキストの量とモデルを、会話の id で知らせる
-func TestOpencodeUseAndModel(t *testing.T) {
+// プラグインが渡すコンテキストの量とモデルを、会話の id で知らせる
+func TestUseAndModel(t *testing.T) {
 	s := &hookSteps{}
-	h := fakeOpencodeHooks(s, nil)
-	h.contextUse(strings.NewReader(`{"session_id":"S","used":10,"limit":100}`))
-	h.model(aHook(`{"session_id":"S","model":"m","effort":{"level":"high"}}`))
-	h.contextUse(strings.NewReader("broken"))
+	h := fakeHooks(s, nil)
+	h.ContextUse(strings.NewReader(`{"session_id":"S","used":10,"limit":100}`))
+	h.Model(aHook(`{"session_id":"S","model":"m","effort":{"level":"high"}}`))
+	h.ContextUse(strings.NewReader("broken"))
 	s.check(t, "context-use", "model")
 	if use, _ := s.bodies["context-use"]["contextUse"].(map[string]any); use["used"] != 10.0 || s.bodies["model"]["effort"] != "high" {
 		t.Errorf("bodies: %v", s.bodies)
 	}
 }
 
-// OpenCode の会話のコンパクトのあとは、参加を伝える文を joined で返す
-func TestOpencodeCompacted(t *testing.T) {
+// 会話のコンパクトのあとは、参加を伝える文を joined で返す
+func TestCompacted(t *testing.T) {
 	s := &hookSteps{}
 	var out bytes.Buffer
-	fakeOpencodeHooks(s, map[string]string{"compacted": `{"text":"you joined"}`}).compacted(&out, aHook(`{"session_id":"S"}`))
+	fakeHooks(s, map[string]string{"compacted": `{"text":"you joined"}`}).AfterCompact(&out, aHook(`{"session_id":"S"}`))
 	s.check(t, "compacted")
 	var got agenthook.TalkedSplit
 	if json.Unmarshal(out.Bytes(), &got) != nil || got.Joined != "you joined" {
