@@ -528,3 +528,32 @@ test("［＋ ストーリー］は名前を変えて離れるまで足さず、�
   await side.getByRole("button", { name: "再開" }).click()
   await expect(card).toHaveAttribute("data-state", "in-progress")
 })
+
+test("完了したチケットのあるストーリーを消すと、消えるまでの間は［消す］が押せない", async ({ page }) => {
+  const { project, board } = await ready(page)
+  await addStory(page, project.id, "済んだ話")
+  const story = (await storyNamed(page, "済んだ話"))!
+  const added = await aiPerform(page, {
+    action: "@matomezu/taskboard:ticket-add",
+    args: { project: project.id, name: "済んだ事", lane: "unsorted", body: "窓に来ていない本文", story: story.id },
+  })
+  const on = { record: added.result.ticket }
+  expect((await aiPerform(page, { action: "@matomezu/taskboard:ticket-complete", args: {}, on })).ok).toBe(true)
+  await page.reload() // 完了したチケットの本文を、窓が持っていない形にする（ストーリーの地図は開いたまま）
+  await boardEntered(board)
+
+  const send = Promise.withResolvers<void>()
+  await page.route("**/api/perform", async route => {
+    await send.promise
+    await route.continue()
+  })
+  const card = board.locator(`[data-story-card="${story.id}"]`)
+  await card.click()
+  const remove = board.getByRole("button", { name: "消す" })
+  await remove.click()
+  await expect(remove).toBeDisabled()
+  await expect(card).toBeVisible()
+  send.resolve()
+  await expect(card).toHaveCount(0)
+  await expect(remove).toHaveCount(0)
+})
