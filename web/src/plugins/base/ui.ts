@@ -211,7 +211,6 @@ export {
 export {
   ActionButton,
   AlignDialogFrame,
-  AreaModal,
   ChoiceSetting,
   Choices,
   ChoiceText,
@@ -562,6 +561,7 @@ export { NO_LATEST, NO_UPDATE_RUN, NO_UPDATE_STATUS, NOT_CHECKED, useBundledNewe
 export * from "./utils/ui"
 export { YouOrVisitor } from "./visitor/ui"
 export {
+  AreaModal,
   BOOK_SCREEN,
   type BookOpenChoiceOptions,
   type BookShower,

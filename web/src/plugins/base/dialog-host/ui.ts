@@ -13,7 +13,6 @@ export const DIALOG_HOST = defineWidget({
 })
 
 export { AlignDialogFrame } from "./AlignDialogFrame"
-export { AreaModal } from "./AreaModal"
 export { ChoiceSetting, useRefusedLabel } from "./ChoiceSetting"
 export { ColorPicker, NO_COLOR, type Swatch } from "./ColorPicker"
 export { CommitTextField } from "./CommitTextField"

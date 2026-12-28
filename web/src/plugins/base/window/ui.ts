@@ -28,6 +28,7 @@ export const SCREENS_WIDGET = defineWidget({
   view: ScreensView,
 })
 
+export { AreaModal } from "./AreaModal"
 export { WINDOW_ICONS } from "./icons"
 export {
   ControlCenterMaximizeScope,
