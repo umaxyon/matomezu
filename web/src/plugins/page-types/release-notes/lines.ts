@@ -44,11 +44,15 @@ export interface ReleaseNoteDay {
 
 // 行 lines を、日付（dateOf で時点から決める）の新しい順に分け、日の中はまとまりの無い行を先に、続けてまとまりの順（order）に並べる。行は時点の新しい順
 export function daysOf(lines: readonly ReleaseNoteLine[], dateOf: (at: string) => string): ReleaseNoteDay[] {
-  const sorted = [...lines].sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || a.label.localeCompare(b.label))
+  const sorted = lines
+    .map(line => ({ line, time: Date.parse(line.at) }))
+    .sort((a, b) => b.time - a.time || a.line.label.localeCompare(b.line.label))
   const byDate = new Map<string, ReleaseNoteLine[]>()
-  for (const line of sorted) {
+  for (const { line } of sorted) {
     const date = dateOf(line.at)
-    byDate.set(date, [...(byDate.get(date) ?? []), line])
+    const found = byDate.get(date)
+    if (found) found.push(line)
+    else byDate.set(date, [line])
   }
   return [...byDate.entries()]
     .sort(([a], [b]) => b.localeCompare(a))

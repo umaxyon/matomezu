@@ -56,8 +56,6 @@ export interface MatomezuState {
   pickerMenu: readonly CommandId[] // 右プレスボタンのコマンドの並び（ui が書く、パーツポジションを重ねたあとの UI マッピングの pickerMenu。右プレスメニューを開けるかに使う）
   toasts: readonly Toast[] // 出しているトースト（古い順）
   windowClip: WindowClip | typeof NO_WINDOW_CLIP // matomezuクリップ置き場（core/clipboard.ts。読み込み直すと消える）
-  // ブックの id → 触れた（開いたか書いた）時刻（ISO 8601 の UTC）。ホストが知らせたもの（receive）で、無ければ空
-  touched: Readonly<Record<string, string>>
   participantCalls: Readonly<Record<string, string>> // 参加者の id → 最後に呼ばれた時刻（常駐だけが持つ参加者の記録。ホストが知らせる。生きているかの判定に使う）
   participantReady: readonly string[] // 準備中でない参加者の id（常駐だけが持つ参加者の記録。ホストが知らせる。受け入れ済みの参加者の準備中を見分けるのに使う）
   // 参加者の id → AI のフックが知らせたモデルと、MCP が添えた git のブランチ（常駐だけが持つ参加者の記録。ホストが知らせる。どちらも無い参加者は持たない）
@@ -285,7 +283,6 @@ export function initialState(
     pickerMenu: [],
     toasts: [],
     windowClip: NO_WINDOW_CLIP,
-    touched: {},
     participantCalls: {},
     participantReady: [],
     participantLive: {},

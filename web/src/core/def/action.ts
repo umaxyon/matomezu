@@ -13,6 +13,7 @@ import type {
   SubjectTable,
   UserSettingId,
 } from "../catalog"
+import { keptFor } from "../catalog-kept"
 import type { CoreCatalog } from "../core-catalog"
 import type { Naming } from "../entry-titles"
 import type { Library } from "../folders"
@@ -444,8 +445,7 @@ export function actionIdShape(
 const DESCRIBED = new WeakMap<CoreCatalog, WeakMap<object, z.ZodType>>()
 function describedArgs(def: Pick<ActionDef, "args" | "describeArgs">, catalog: CoreCatalog): z.ZodType {
   if (!def.describeArgs) return def.args
-  const byDef = DESCRIBED.get(catalog) ?? new WeakMap<object, z.ZodType>()
-  DESCRIBED.set(catalog, byDef)
+  const byDef = keptFor(DESCRIBED, catalog)
   const known = byDef.get(def)
   if (known) return known
   const made = def.describeArgs(catalog)
