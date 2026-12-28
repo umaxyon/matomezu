@@ -2,12 +2,8 @@
 
 import { expect, test } from "bun:test"
 import type { BinderEntry } from "../../../web/src/core/schema/book"
-import {
-  binderSettingsSteps,
-  NO_LINEUP,
-  openedLineup,
-  showsPageDelete,
-} from "../../../web/src/plugins/base/pages/opened-lineup"
+import { binderSettingsSteps, showsPageDelete } from "../../../web/src/plugins/base/pages/opened-lineup"
+import { NO_LINEUP, openedLineup } from "../../../web/src/plugins/base/utils/opened-lineup"
 import { NO_BOOK, NO_OUTSIDE_BINDER } from "../../../web/src/store/commands/def"
 import { SLIDE, testBinder, testBook, testPage } from "../../lineup"
 

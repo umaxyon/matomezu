@@ -10,7 +10,7 @@ import { NO_BOOK, NO_OUTSIDE_BINDER } from "../../../store/commands/def"
 import { DialogViewScope } from "../../../ui/dialog-view-scope"
 import { InOpenedPlace } from "../../../ui/opened-place"
 import { useCatalog, useMatomezuState, useStoreActions, useUiCatalog } from "../../../ui/store-context"
-import { openedLineup } from "../pages/opened-lineup"
+import { openedLineup } from "../utils/opened-lineup"
 import { useEditLock } from "../utils/useEditLock"
 import { locksOf } from "./locks"
 

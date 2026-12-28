@@ -339,7 +339,6 @@ export {
 export { blockMinimapMarks, KEEP_DRAWN, useDrawnMinimap } from "./minimap/ui"
 export { OutlineShape } from "./outline/ui"
 export {
-  NO_LINEUP,
   PagePaneHost,
   type PagePaneHostProps,
   type PaperValue,
@@ -377,7 +376,6 @@ export {
   type PrintMeasured,
   type PrintMeasureProps,
   type PrintSheetProps,
-  usePrintHold,
 } from "./print-preview/ui"
 export {
   defineRecordOpener,

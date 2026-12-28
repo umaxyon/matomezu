@@ -16,7 +16,7 @@ import { Choices, ChoiceText, Line, Note, Switch } from "../dialog-host/FormPart
 import { useRefusalText, useToastRefused } from "../dialog-host/refusal-hooks"
 import { kit } from "../kit"
 import { canGrow, growChoices } from "../place/grow"
-import { NO_LINEUP } from "./opened-lineup"
+import { NO_LINEUP } from "../utils/opened-lineup"
 import { PaperFields } from "./PaperFields"
 import { PAGE_UPDATE } from "./page-update"
 import {

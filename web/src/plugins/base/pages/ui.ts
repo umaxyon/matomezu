@@ -55,7 +55,6 @@ export const PAGE_DIALOG_VIEWS = {
   [TYPE_SETTINGS_DIALOG.id]: TypeSettingsDialog,
 }
 
-export { NO_LINEUP } from "./opened-lineup"
 export { PagePaneHost, type PagePaneHostProps } from "./PagePaneHost"
 export { type PaperValue, usePaperControls } from "./PaperControls"
 export { pageTypeIconOf } from "./page-type-icon"
