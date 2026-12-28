@@ -40,6 +40,7 @@ export const TICKET_SCREEN_MESSAGES = defineMessages({
   Body: { en: "Body", ja: "本文" },
   "Work book": { en: "Work book", ja: "作業ブック" },
   "Body (markdown)": { en: "Body (markdown)", ja: "本文（マークダウン）" },
+  "The body cannot be read": { en: "The body cannot be read", ja: "本文を読めません" },
   "No body": { en: "(No body)", ja: "（本文なし）" },
   "How to show the body": { en: "How to show the body", ja: "本文の見せ方" },
   "Source only": { en: "Edit", ja: "編集" },

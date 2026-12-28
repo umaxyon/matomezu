@@ -11,4 +11,5 @@ export {
   TICKET_NAME_MAX,
   type Ticket,
   VOLUMES,
+  type WholeTicket,
 } from "./ticket"

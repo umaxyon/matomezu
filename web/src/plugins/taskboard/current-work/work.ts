@@ -85,8 +85,8 @@ export function openTicketsIn(records: ActionContext["records"]): {
   projectOf: (id: string) => Project | typeof NO_RECORD
 } {
   const tickets = Object.values(records?.[TICKET.id] ?? {}).flatMap(r => {
-    const t = TICKET.record.safeParse(r)
-    return t.success ? [t.data] : []
+    const t = parsedRecord(TICKET, r)
+    return t === NO_RECORD ? [] : [t]
   })
   const projects = records?.[PROJECT.id] ?? {}
   return { tickets, projectOf: id => parsedRecord(PROJECT, projects[id]) }

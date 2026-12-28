@@ -210,3 +210,33 @@ test("個別指示では空室も送り先に並び、伝言は送れない。�
   await stand.getByRole("group", { name: "レーンを移す", exact: true }).getByRole("button", { name: todo.name }).click()
   await expect.poll(async () => (await ticketNow(page)).lane).toBe(todo.id)
 })
+
+test("完了のチケットのレーンを個別指示で移すと、常駐と切れている間は完了のレーンに残り、つながると本文を保ったまま移る", async ({
+  page,
+}) => {
+  const { project, reopen } = await openOnTicket(page)
+  const { id } = await ticketNow(page)
+  const on = { record: id }
+  const body = "閉じる前に書いた本文"
+  expect(await userPerform(page, "@matomezu/taskboard:ticket-update", { body }, on)).toMatchObject({ ok: true })
+  expect(await userPerform(page, "@matomezu/taskboard:ticket-complete", {}, on)).toMatchObject({ ok: true })
+  await page.keyboard.press("Escape")
+  const todo = project.lanes.find(l => l.kind === "lane" && l.id !== project.workingLane && l.id !== project.doneLane)!
+  const inLane = (lane: string) => page.locator(`[data-lane="${lane}"]`).locator("[data-card]", { hasText: NAME })
+  await expect(inLane(project.doneLane!)).toBeVisible()
+  await reopen()
+
+  let refused = 0
+  await page.route("**/api/perform", async route => {
+    refused += 1
+    await route.abort()
+  })
+  const stand = tellStand(page)
+  await stand.getByRole("button", { name: /レーンを移す/ }).click()
+  await stand.getByRole("group", { name: "レーンを移す", exact: true }).getByRole("button", { name: todo.name }).click()
+  await expect.poll(() => refused).toBeGreaterThan(0)
+  await expect(inLane(project.doneLane!)).toBeVisible()
+  await page.unroute("**/api/perform")
+  await expect(inLane(todo.id)).toBeVisible()
+  expect(await ticketNow(page)).toMatchObject({ lane: todo.id, body })
+})

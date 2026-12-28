@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react"
 import { type BulkStep, NO_BOOK, NO_PAGE, NO_STATE, pagesIn } from "../../plugin-api"
 import {
+  RECORD_WAITING,
   useActions,
   useBookById,
   usePluginState,
@@ -12,6 +13,7 @@ import {
   useTendedRecords,
   useTendRecords,
   useUpdatePluginState,
+  useWholeRecord,
 } from "../../plugin-api/ui"
 import { NO_CONTEXT_USE, NO_EFFORT, NO_MODEL, NO_OCCUPANT } from "../base"
 import { useRecordAnnotationsOf, useWindowOnlyWrites, useWorkroomRows } from "../base/ui"
@@ -179,6 +181,8 @@ function Running({ trial, tries }: { trial: Trial; tries: Map<string, Tried> }) 
   const occupant = useOccupantOf(trial)
   const { finish, drop } = useEndUnscored(trial)
   const made = roomRecordsOf(trial, read)
+  // 試験のチケットの本文で項目のできを決めるので、完了したあとも本文まで持つ
+  const ticket = useWholeRecord(TICKET, trial.ticket)
   const sheet = openSheetsOf(trial, made)[0]
   const asked = sheet?.book
   const book = useBookById(asked ?? "")
@@ -241,6 +245,7 @@ function Running({ trial, tries }: { trial: Trial; tries: Map<string, Tried> }) 
       })
   }
   useEverySecond(() => {
+    if (ticket === RECORD_WAITING) return
     const move = nextMove(trial, sight())
     if (move.kind === "wait" || (move.kind === "answer" && book === NO_BOOK)) return // 問いのブックが届くのを待つ
     const key = JSON.stringify(move)

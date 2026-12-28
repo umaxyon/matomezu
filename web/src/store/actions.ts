@@ -97,7 +97,7 @@ export interface WindowActions {
   withContentsOf(entries: readonly string[], run: (pageOf: (page: string) => ItemPage | typeof NO_PAGE) => void): void
   // ステージエントリ entries の中身を、開かずに、返した関数を呼ぶまで持つ（描くのに開いていない物の中身を使うビューが、描いている間だけ持つ。スクラップトレイの絵など）
   holdContents(entries: readonly string[]): () => void
-  // レコード refs を、後読みフィールドまで全部持ってから run を行う（持っていれば、すぐ行う。無いレコードは待たない）。完了したチケットを動かす前などに使う
+  // レコード refs を、後読みフィールドまで全部持ってから run を行う（持っていれば、すぐ行う。無いレコードは待たない）。先に画面へ出したい操作に使う
   withRecordsOf(refs: readonly RecordAt[], run: () => void): void
   // レコード refs を、返した関数を呼ぶまで全部持つ（ビューが描いている間だけ持つ。ui/record-hooks.ts の useWholeRecord）
   holdRecords(refs: readonly RecordAt[]): () => void

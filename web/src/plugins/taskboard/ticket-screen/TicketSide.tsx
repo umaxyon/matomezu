@@ -1,11 +1,13 @@
 // チケットスクリーンの右の領域: 出し入れする枠と、その中の本文の枠（4 つの並べ方・最大化・編集とプレビュー）とアンサーシートの枠
-import { useMemo, useState } from "react"
-import { useMessages, useSettings, useUserSetting } from "../../../plugin-api/ui"
+import { useEffect, useMemo, useState } from "react"
+import { NO_RECORD, type RecordOf } from "../../../plugin-api"
+import { RECORD_WAITING, useMessages, useSettings, useUserSetting } from "../../../plugin-api/ui"
 import { dateTimeText, wordLinksOf } from "../../base"
 import {
   ActionButton,
   HiddenPaneScope,
   IconButton,
+  LoadingArea,
   MARKDOWN_PANE_MODE_ICONS,
   MarkdownDocumentView,
   MaxButton,
@@ -19,6 +21,7 @@ import {
 } from "../../base/ui"
 import type { By } from "../by"
 import { kit } from "../kit"
+import type { TICKET } from "../ticket"
 import type { TicketScreenState } from "."
 import { SHEET_STATES, type SheetBubble } from "./sheets"
 import styles from "./TicketScreen.module.css"
@@ -60,11 +63,11 @@ export function Side({
   )
 }
 
-// 本文の枠: 帯（題・4 つの並べ方・最大化）と、編集（原文）とプレビュー
+// 本文の枠: 帯（題・4 つの並べ方・最大化）と、編集（原文）とプレビュー。本文が届くまでは、灰色の面に読み込み中と出す
 export function BodyPanes({
   back,
   ticket,
-  body,
+  record,
   mode,
   maximized,
   canEdit,
@@ -75,7 +78,7 @@ export function BodyPanes({
 }: {
   back: React.ReactNode
   ticket: string
-  body: string
+  record: RecordOf<typeof TICKET.id> | typeof RECORD_WAITING | typeof NO_RECORD // 本文まで全部のレコード
   mode: TicketScreenState["mode"]
   maximized: boolean
   canEdit: boolean
@@ -85,14 +88,6 @@ export function BodyPanes({
   onBody: (body: string) => void
 }) {
   const t = useMessages(kit)
-  const scroll = useAnchorsScroll(kit.name("ticket-body"))
-  const source = useScreenRegionRef(kit.name("ticket-body-source"))
-  const [composing, setComposing] = useState<string | null>(null) // 変換中の字（変換が決まるまで送らない）
-  const document = useMarkdownDocument(body, ticket)
-  // 本文の文中のチケットの番号は、今あるチケットのときだけリンクにする（原文は変えない）
-  const refs = useTicketRefs(ticket)
-  const wordLinks = useMemo(() => wordLinksOf(document, refs.find), [document, refs.find])
-  const softBreak = useUserSetting("@matomezu/base:soft-break") === "space" ? "space" : "line-break"
   return (
     <>
       <div className={styles.band}>
@@ -115,42 +110,85 @@ export function BodyPanes({
         </div>
         {!back && <MaxButton maximized={maximized} onToggle={onMaximize} />}
       </div>
-      <div className={styles.panes} data-mode={mode}>
-        {mode !== "rendered-only" ? (
-          <TextArea
-            ref={source}
-            className={styles.source}
-            aria-label={t("Body (markdown)")}
-            readOnly={!canEdit}
-            value={composing ?? body}
-            onFocus={() => canEdit && onEditing(true)}
-            onBlur={() => onEditing(false)}
-            onCompositionStart={e => setComposing(e.currentTarget.value)}
-            onCompositionEnd={e => {
-              setComposing(null)
-              onBody(e.currentTarget.value)
-            }}
-            onChange={e => (composing !== null ? setComposing(e.target.value) : onBody(e.target.value))}
-          />
-        ) : null}
-        {mode !== "source-only" ? (
-          <div ref={scroll} className={styles.preview}>
-            {body ? (
-              <div className={styles.markdown} style={markdownDocumentOnSkin()}>
-                <MarkdownDocumentView
-                  document={document}
-                  softBreak={softBreak}
-                  wordLinks={wordLinks}
-                  onWordLink={refs.open}
-                />
-              </div>
-            ) : (
-              <p className={styles.empty}>{t("No body")}</p>
-            )}
-          </div>
-        ) : null}
-      </div>
+      {record === RECORD_WAITING ? <LoadingArea /> : null}
+      {record === NO_RECORD ? <p className={styles.empty}>{t("The body cannot be read")}</p> : null}
+      {record !== RECORD_WAITING && record !== NO_RECORD ? (
+        <HeldBody
+          ticket={ticket}
+          body={record.body}
+          mode={mode}
+          canEdit={canEdit}
+          onEditing={onEditing}
+          onBody={onBody}
+        />
+      ) : null}
     </>
+  )
+}
+
+// 届いた本文 body の、編集（原文）とプレビュー。編集している間に本文を持たなくなったら（つなぎ直しで抜いた行に戻った）、編集を終える
+function HeldBody({
+  ticket,
+  body,
+  mode,
+  canEdit,
+  onEditing,
+  onBody,
+}: {
+  ticket: string
+  body: string
+  mode: TicketScreenState["mode"]
+  canEdit: boolean
+  onEditing: (on: boolean) => void
+  onBody: (body: string) => void
+}) {
+  const t = useMessages(kit)
+  const scroll = useAnchorsScroll(kit.name("ticket-body"))
+  const source = useScreenRegionRef(kit.name("ticket-body-source"))
+  const [composing, setComposing] = useState<string | null>(null) // 変換中の字（変換が決まるまで送らない）
+  const document = useMarkdownDocument(body, ticket)
+  // 本文の文中のチケットの番号は、今あるチケットのときだけリンクにする（原文は変えない）
+  const refs = useTicketRefs(ticket)
+  const wordLinks = useMemo(() => wordLinksOf(document, refs.find), [document, refs.find])
+  const softBreak = useUserSetting("@matomezu/base:soft-break") === "space" ? "space" : "line-break"
+  // 外れる入力は、フォーカスが外れた事を知らせない
+  useEffect(() => () => onEditing(false), [onEditing])
+  return (
+    <div className={styles.panes} data-mode={mode}>
+      {mode !== "rendered-only" ? (
+        <TextArea
+          ref={source}
+          className={styles.source}
+          aria-label={t("Body (markdown)")}
+          readOnly={!canEdit}
+          value={composing ?? body}
+          onFocus={() => canEdit && onEditing(true)}
+          onBlur={() => onEditing(false)}
+          onCompositionStart={e => setComposing(e.currentTarget.value)}
+          onCompositionEnd={e => {
+            setComposing(null)
+            onBody(e.currentTarget.value)
+          }}
+          onChange={e => (composing !== null ? setComposing(e.target.value) : onBody(e.target.value))}
+        />
+      ) : null}
+      {mode !== "source-only" ? (
+        <div ref={scroll} className={styles.preview}>
+          {body ? (
+            <div className={styles.markdown} style={markdownDocumentOnSkin()}>
+              <MarkdownDocumentView
+                document={document}
+                softBreak={softBreak}
+                wordLinks={wordLinks}
+                onWordLink={refs.open}
+              />
+            </div>
+          ) : (
+            <p className={styles.empty}>{t("No body")}</p>
+          )}
+        </div>
+      ) : null}
+    </div>
   )
 }
 
