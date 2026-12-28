@@ -134,7 +134,7 @@ func TestPromptOfASubagentTellsNobody(t *testing.T) {
 // Claude Code: 内蔵ブラウザへ終わりを知らせるのは割り込みと断りで、ツールを使い終えたときは知らせない。親の会話のツールの前では常駐を確かめない
 func TestPaneAndAllow(t *testing.T) {
 	h, s := fakeHooks(t, nil)
-	h.ContextUse(&bytes.Buffer{}, aHook(`{"session_id":"S","hook_event_name":"PostToolUse","tool_name":"Bash"}`))
+	h.ContextUse(&bytes.Buffer{}, aHook(`{"session_id":"S","hook_event_name":"PostToolUse","tool_use_id":"T","tool_name":"mcp__Claude_Browser__navigate"}`))
 	s.check(t, "context-use")
 	h, s = fakeHooks(t, nil)
 	h.ContextUse(&bytes.Buffer{}, agenthook.Input{SessionID: "S", HookEventName: InterruptName})
@@ -142,6 +142,9 @@ func TestPaneAndAllow(t *testing.T) {
 	h, s = fakeHooks(t, nil)
 	h.Denied(agenthook.Input{SessionID: "S", HookEventName: PermissionDeniedName, ToolUseID: "T", ToolName: "mcp__Claude_Browser__navigate"})
 	s.check(t, "tool-denied", "pane")
+	h, s = fakeHooks(t, nil)
+	h.Denied(agenthook.Input{SessionID: "S", HookEventName: PermissionDeniedName, ToolUseID: "T", ToolName: "Bash"})
+	s.check(t, "tool-denied")
 	h, s = fakeHooks(t, nil)
 	h.Allow(&bytes.Buffer{}, aHook(`{"session_id":"S","tool_use_id":"T","tool_name":"mcp__plugin_matomezu_matomezu__perform"}`))
 	if s.check(t); len(s.opened) != 0 {
