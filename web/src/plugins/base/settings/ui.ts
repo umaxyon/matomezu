@@ -11,13 +11,14 @@ import { USER_TEXT_COLORS } from "../text/text-colors"
 import { EnabledPluginsSetting } from "./EnabledPluginsSetting"
 import { ENABLED_PLUGINS } from "./enabled-plugins"
 import { SettingsDialog } from "./SettingsDialog"
-import { SETTINGS_DIALOG } from "./settings-screen"
+import { SETTINGS_CATEGORIES, SETTINGS_DIALOG } from "./settings-screen"
 import { LANG, SKIN } from "./user-settings"
 import { LangSetting, SkinSetting } from "./views"
 
 export { UserSettings } from "./UserSettings"
 
 export const SETTINGS_DIALOG_VIEWS = { [SETTINGS_DIALOG.id]: SettingsDialog }
+export const SETTINGS_DIALOG_SLOTS = { [SETTINGS_DIALOG.id]: [SETTINGS_CATEGORIES] }
 
 export const USER_SETTING_VIEWS = {
   [LANG.id]: { control: LangSetting },
