@@ -151,7 +151,7 @@ function HeldBody({
   const refs = useTicketRefs(ticket)
   const wordLinks = useMemo(() => wordLinksOf(document, refs.find), [document, refs.find])
   const softBreak = useUserSetting("@matomezu/base:soft-break") === "space" ? "space" : "line-break"
-  // 外れる入力欄は、フォーカスが外れた事を知らせない
+  // 外れる入力は、フォーカスが外れた事を知らせない
   useEffect(() => () => onEditing(false), [onEditing])
   return (
     <div className={styles.panes} data-mode={mode}>
