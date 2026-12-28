@@ -5,13 +5,14 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/umaxyon/matomezu/clients/agenthook"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/mcp"
 )
 
 func TestTheOpenChoiceLine(t *testing.T) {
 	t.Parallel()
-	answers := func(answer string, err error) hookAPI {
+	answers := func(answer string, err error) agenthook.API {
 		return func(body []byte) ([]byte, error) {
 			if string(body) != `{"sessionId":"s"}` {
 				t.Errorf("asked %s", body)
@@ -21,7 +22,7 @@ func TestTheOpenChoiceLine(t *testing.T) {
 	}
 	for _, c := range []struct {
 		name string
-		api  hookAPI
+		api  agenthook.API
 		want string
 	}{
 		{"not running", nil, `{"running":false}`},

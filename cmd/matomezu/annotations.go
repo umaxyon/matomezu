@@ -3,11 +3,12 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/umaxyon/matomezu/internal/aiwire"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
+
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 type annotationsCmd struct {

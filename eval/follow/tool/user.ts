@@ -17,8 +17,8 @@ export class User {
   private room = ""
   private ticket = ""
   private noteId = ""
-  private tester = ""
-  constructor(private readonly r: Resident) {}
+  protected tester = ""
+  constructor(protected readonly r: Resident) {}
 
   private headers() {
     return { Cookie: this.r.cookie, Origin: this.r.url }

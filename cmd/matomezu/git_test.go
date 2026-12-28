@@ -1,12 +1,13 @@
 package main
 
 import (
-	"github.com/umaxyon/matomezu/internal/aiwire"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 // gitBranchOnly は、ほかのローカルのブランチにもリモートの参照にも無いコミットを数え、ブランチに居ない・リポジトリでないなら分からないと答える

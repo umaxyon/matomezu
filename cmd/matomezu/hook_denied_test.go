@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/umaxyon/matomezu/clients/agenthook"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
@@ -19,11 +20,11 @@ func TestTheRefusalOfAutoModeIsSent(t *testing.T) {
 		sent = append(sent, d)
 		return nil, nil
 	}
-	hook := hookInput{SessionID: "S1", HookEventName: "PermissionDenied", ToolName: "Bash", ToolInput: json.RawMessage(`{"command":"git push"}`), ToolUseID: "t1", Reason: "[Git Push] not asked"}
+	hook := agenthook.Input{SessionID: "S1", HookEventName: "PermissionDenied", ToolName: "Bash", ToolInput: json.RawMessage(`{"command":"git push"}`), ToolUseID: "t1", Reason: "[Git Push] not asked"}
 	sendDenied(hook, api)
-	hook.Reason = strings.Repeat("あ", permissionTextMax)
+	hook.Reason = strings.Repeat("あ", agenthook.PermissionTextMax)
 	sendDenied(hook, api)
-	if got := sent[len(sent)-1].Reason; len(got) > permissionTextMax+len("…") || !strings.HasSuffix(got, "あ…") {
+	if got := sent[len(sent)-1].Reason; len(got) > agenthook.PermissionTextMax+len("…") || !strings.HasSuffix(got, "あ…") {
 		t.Fatalf("the long reason has %d bytes", len(got))
 	}
 	sent = sent[:1]

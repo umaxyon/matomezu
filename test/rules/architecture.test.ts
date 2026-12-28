@@ -544,7 +544,7 @@ const GO_ALLOWED: Record<string, readonly string[]> = {
   bundled: [],
 }
 
-test("Go のパッケージは internal の下と、実行ファイルの入口（cmd/matomezu）とビルドの時だけ使うプログラムの入口（cmd/<プログラムの名前>）と埋め込みの画面（web）と、AI のプログラムと ADE ごとの部品（clients/<AI の名前>・clients/ade/<ADE の名前>）とそれらが共に使う物（clients/agentio）と、外のモジュールの写し（third_party/<名前>）だけ。そのプログラム・web・clients・third_party は matomezu のほかのパッケージを読まず（clients の中で clients/agentio を読むのは除く）、clients の外で clients を読むのは cmd/matomezu だけ", () => {
+test("Go のパッケージは internal の下と、実行ファイルの入口（cmd/matomezu）とビルドの時だけ使うプログラムの入口（cmd/<プログラムの名前>）と埋め込みの画面（web）と、AI のプログラムと ADE ごとの部品（clients/<AI の名前>・clients/ade/<ADE の名前>）とそれらが共に使う物（clients/agentio・clients/agenthook）と、外のモジュールの写し（third_party/<名前>）だけ。そのプログラム・web・third_party は matomezu のほかのパッケージを読まず、clients は決めたパッケージだけを読み（AI のプログラムごとの部品は、ほかの AI の部品を読まない）、clients の外で clients を読むのは cmd/matomezu だけ", () => {
   const tops = readdirSync(ROOT, { withFileTypes: true })
     .filter(e => e.isDirectory() && !e.name.startsWith(".") && !["node_modules", "internal"].includes(e.name))
     .map(e => e.name)
@@ -560,13 +560,19 @@ test("Go のパッケージは internal の下と、実行ファイルの入口�
   const reads = (f: string) => [...readFileSync(f, "utf8").matchAll(own)].map(m => m[1]!)
   const allowed = (f: string) => {
     const dir = relative(ROOT, dirname(f))
-    return dir.startsWith("clients/") && dir !== "clients/agentio" ? ["clients/agentio"] : []
+    const [top, name] = dir.split("/")
+    if (top !== "clients" || name === "agentio") return () => false
+    if (name === "ade") return (r: string) => r === "clients/agentio"
+    if (name === "agenthook")
+      return (r: string) => ["clients/agentio", "internal/aiwire", "internal/process"].includes(r)
+    return (r: string) =>
+      ["clients/agentio", "clients/agenthook", "internal/aiwire"].includes(r) || r.startsWith(`clients/${name}/`)
   }
   const bad = [...tools, "web", "clients", "third_party"]
     .flatMap(d => filesEnding(join(ROOT, d), ".go"))
     .flatMap(f =>
       reads(f)
-        .filter(r => !allowed(f).includes(r))
+        .filter(r => !allowed(f)(r))
         .map(r => `${relative(ROOT, f)}: ${r}`),
     )
   expect(bad).toEqual([])
@@ -604,7 +610,11 @@ test("Go の internal のパッケージは、決めたパッケージだけを�
 
 // MCP とホストのエンドポイント(MCP)のヘッダの名前は aiwire にだけ書く（テストのファイルは、送る・返る値として直に書いてよい）
 test("Go のヘッダの名前（X-Matomezu-）の文字は、aiwire の外に書かない", () => {
-  const bad = [...filesEnding(join(ROOT, "internal"), ".go"), ...filesEnding(join(ROOT, "cmd"), ".go")]
+  const bad = [
+    ...filesEnding(join(ROOT, "internal"), ".go"),
+    ...filesEnding(join(ROOT, "cmd"), ".go"),
+    ...filesEnding(join(ROOT, "clients"), ".go"),
+  ]
     .filter(f => !f.endsWith("_test.go") && !relative(ROOT, f).startsWith("internal/aiwire/"))
     .filter(f => /"X-Matomezu-/.test(readFileSync(f, "utf8")))
     .map(f => relative(ROOT, f))

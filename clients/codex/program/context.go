@@ -10,26 +10,27 @@ import (
 	"path/filepath"
 
 	"github.com/pelletier/go-toml/v2"
-
+	"github.com/umaxyon/matomezu/clients/agenthook"
 	"github.com/umaxyon/matomezu/clients/agentio"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 // ReadContextUse は、会話の記録 rollout を後ろから読み、最後の量の知らせ（tokenCount）から、今のコンテキストの量と上限を読む。
 // その知らせより後に圧縮の印（compacted）があれば読めない。書きかけの最後の行（改行で終わっていない物）は読まない
-func ReadContextUse(rollout, home string) agentio.ContextUse {
-	use := agentio.NoContextUse
+func ReadContextUse(rollout, home string) aiwire.ContextUse {
+	use := agenthook.NoContextUse
 	agentio.ScanBackward(rollout, func(line []byte) bool {
 		var verdict lineVerdict
 		use, verdict = judgeLine(line)
 		return verdict != lineSkip
 	})
 	if use.Used == 0 {
-		return agentio.NoContextUse
+		return agenthook.NoContextUse
 	}
 	if limit := autoCompactLimit(home); limit > 0 && (use.AIScale <= 0 || limit <= use.AIScale) {
 		use.AIScale = limit
 	}
-	return agentio.WithScale(use.Used, use.AIScale)
+	return agenthook.WithScale(use.Used, use.AIScale)
 }
 
 // autoCompactLimit は Codex の config.toml に明示した総量の基準。圧縮後の増加分だけを数える設定は棒の総量と比べられない。
@@ -91,19 +92,19 @@ const (
 
 // judgeLine は、会話の記録の 1 行 line を後ろから読んだときの扱い。文字の照らしは JSON を読むかの篩だけにし（ツールの結果の中にも同じ文字が出る）、
 // 決めるのは上の段の type と payload.type
-func judgeLine(line []byte) (agentio.ContextUse, lineVerdict) {
+func judgeLine(line []byte) (aiwire.ContextUse, lineVerdict) {
 	if !bytes.Contains(line, []byte(tokenCount)) && !bytes.Contains(line, []byte(compacted)) {
-		return agentio.NoContextUse, lineSkip
+		return agenthook.NoContextUse, lineSkip
 	}
 	var l rolloutLine
 	if json.Unmarshal(line, &l) != nil {
-		return agentio.NoContextUse, lineSkip
+		return agenthook.NoContextUse, lineSkip
 	}
 	if l.Type == compacted {
-		return agentio.NoContextUse, lineStop
+		return agenthook.NoContextUse, lineStop
 	}
 	if l.Type != "event_msg" || l.Payload.Type != tokenCount || l.Payload.Info == nil {
-		return agentio.NoContextUse, lineSkip
+		return agenthook.NoContextUse, lineSkip
 	}
 	return contextOf(l), lineStop
 }
@@ -121,10 +122,10 @@ const (
 // 圧縮の直後に Codex が出す知らせは、input_tokens が 0 でも total_tokens に縮めたあとの推定が入る（core/src/session/mod.rs）。
 // キャッシュから読んだ分（cached_input_tokens）は、モデルの文脈に入るので引かない（Codex の画面と scripts/relay-log が引くのは、キャッシュに無かった分を見せるため）。
 // 棒は量を上限で割っただけの占有率で、Codex の画面の残りの割合（決まった 12000 を引いて測る）とは合わせない
-func contextOf(l rolloutLine) agentio.ContextUse {
+func contextOf(l rolloutLine) aiwire.ContextUse {
 	used, window := l.Payload.Info.LastTokenUsage.TotalTokens, l.Payload.Info.ModelContextWindow
 	if used <= 0 {
-		return agentio.NoContextUse
+		return agenthook.NoContextUse
 	}
-	return agentio.ContextUse{Used: used, AIScale: window}
+	return aiwire.ContextUse{Used: used, AIScale: window}
 }

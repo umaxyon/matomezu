@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/umaxyon/matomezu/clients/agenthook"
 	"github.com/umaxyon/matomezu/internal/browser"
 	"github.com/umaxyon/matomezu/internal/home"
 	"github.com/umaxyon/matomezu/internal/mcp"
@@ -103,7 +104,7 @@ func (c *mcpCmd) Run() error {
 		StoppedInTurn: c.StoppedInTurn,
 		Branch:        gitBranch,
 		Host:          host,
-		HostSpace:     hostSpace(host),
+		HostSpace:     agenthook.HostSpace(host),
 		HostSession:   session,
 		CallSession:   c.CallSession,
 		Sessions:      c.sessions,

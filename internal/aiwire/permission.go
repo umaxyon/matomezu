@@ -5,15 +5,21 @@ package aiwire
 // PermissionWaitPath は、ツールの使用の許可を求めたフックが、利用者が画面で答えるのを待つ口（POST。古い常駐には無い）
 const PermissionWaitPath = "api/ai/permission-wait"
 
-// PermissionCall は、許可の問いの中身: AI がしようとしている、ツールの 1 回の使用（AI のプログラムの種類によらない形。
-// 作るのは AI ごとの部品で、項目の意味と Kind の値は clients/agentio の PermissionCall。変えるときは両方を同じ並びで変える）
+// PermissionCall の Kind
+const (
+	PermissionCommand = "command" // コマンドの実行（Text はコマンド）
+	PermissionEdit    = "edit"    // ファイルの編集（Name はファイル、Text は変わる所。頭が - の行は消え、+ の行は足す）
+	PermissionTool    = "tool"    // ほかのツールの使用（Name はツールの名前、Text は渡す入力）
+)
+
+// PermissionCall は、許可の問いの中身: AI がしようとしている、ツールの 1 回の使用（AI のプログラムの種類によらない形。作るのは AI ごとの部品）
 type PermissionCall struct {
 	Kind     string `json:"kind"`
 	Name     string `json:"name,omitempty"`
-	Reason   string `json:"reason,omitempty"`
+	Reason   string `json:"reason,omitempty"` // AI が書いた、何のための使用か
 	Text     string `json:"text"`
-	Extra    string `json:"extra,omitempty"`
-	Subagent bool   `json:"subagent,omitempty"`
+	Extra    string `json:"extra,omitempty"`    // ほかの所に出していない入力（1 行に 1 つ、名前: 値）。利用者が見ずに許すことが無いよう、残りは全部ここに出す
+	Subagent bool   `json:"subagent,omitempty"` // サブエージェントの使用
 }
 
 // PermissionWait は、フックの頼み。Tool は、同じ許可の問いを知らせた POST /api/ai/context-use の tool（ツールの鍵）

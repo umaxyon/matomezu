@@ -1,10 +1,12 @@
 package program
 
 import (
-	"github.com/umaxyon/matomezu/clients/agentio"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/umaxyon/matomezu/clients/agenthook"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 func TestReadContextUse(t *testing.T) {
@@ -21,13 +23,13 @@ func TestReadContextUse(t *testing.T) {
 {"type":"PLANNER_RESPONSE","input_tokens":7}`)
 	for value, want := range map[string]int64{"": 250000, "80%": 250000, "0.5M": 500000, "800K": 800000, "120000": 120000, "-1": 250000, "abc": 250000} {
 		t.Setenv("AGY_CLI_AUTO_COMPACT_OVERRIDE", value)
-		if got := ReadContextUse(path, os.Getenv); got != (agentio.ContextUse{Used: 15254, AIScale: want}) {
+		if got := ReadContextUse(path, os.Getenv); got != (aiwire.ContextUse{Used: 15254, AIScale: want}) {
 			t.Errorf("%s: %+v", value, got)
 		}
 	}
 	for _, line := range []string{"", `{"type":"PLANNER_RESPONSE","input_tokens":-1,"output_tokens":3}`, `{"type":"PLANNER_RESPONSE"}`} {
 		write(line + "\n")
-		if got := ReadContextUse(path, os.Getenv); got != agentio.NoContextUse {
+		if got := ReadContextUse(path, os.Getenv); got != agenthook.NoContextUse {
 			t.Errorf("%s: %+v", line, got)
 		}
 	}

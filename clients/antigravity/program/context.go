@@ -6,13 +6,15 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/umaxyon/matomezu/clients/agenthook"
 	"github.com/umaxyon/matomezu/clients/agentio"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 // ReadContextUse は、Antigravity CLI 1.6.2 の transcript_full.jsonl の最後の応答を読む。
 // input_tokens はキャッシュから読んだ分を含まない。応答以外の行と書きかけの末尾は飛ばす。
-func ReadContextUse(path string, getenv func(string) string) agentio.ContextUse {
-	var use agentio.ContextUse
+func ReadContextUse(path string, getenv func(string) string) aiwire.ContextUse {
+	var use aiwire.ContextUse
 	agentio.ScanBackward(path, func(line []byte) bool {
 		var step struct {
 			Type   string `json:"type"`
@@ -24,7 +26,7 @@ func ReadContextUse(path string, getenv func(string) string) agentio.ContextUse 
 			return false
 		}
 		if step.Input != nil && *step.Input >= 0 && step.Read >= 0 && step.Output >= 0 {
-			use = agentio.WithScale(*step.Input+step.Read+step.Output, compactOverride(getenv("AGY_CLI_AUTO_COMPACT_OVERRIDE")))
+			use = agenthook.WithScale(*step.Input+step.Read+step.Output, compactOverride(getenv("AGY_CLI_AUTO_COMPACT_OVERRIDE")))
 		}
 		return true
 	})

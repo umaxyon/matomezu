@@ -6,10 +6,10 @@ package main
 
 import (
 	"bytes"
-	"io"
 	"os"
 
-	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/clients/agenthook"
+	"github.com/umaxyon/matomezu/internal/ptyrun"
 )
 
 // selfExecutable は、この matomezu の実行ファイル（渡すコマンドに書く）
@@ -34,21 +34,11 @@ func hookHost(send bool) string {
 	return hostProcess()
 }
 
-// hookPorts は、フックが使う常駐などへの口（テストで差し替える）
-type hookPorts struct {
-	api        func(path string) hookAPI   // 常駐の POST path を呼ぶ口（立っていなければ nil を返す。呼ぶたびに常駐を確かめるので、要るときに呼ぶ）
-	git        gitPorts                    // git を読む口
-	permission func() permissionWaiter     // 利用者が画面で許可の問いに答えるのを待つ口（立っていなければ nil を返す）
-	notes      func(session string) string // 待つアノテーションの文
-	ren        func(dir, name string)      // 作業名を ADE のワークスペースの表示名に書く
-	host       func() string               // 常駐に添える AI のプログラムのプロセス id（添えない・分からなければ空）
-}
-
 // liveHookPorts は、立っている常駐を使う口（host は、常駐に添える AI のプログラムのプロセス id を引く物）
-func liveHookPorts(host func() string) hookPorts {
-	return hookPorts{
-		api: runningAPI, git: liveGit(), permission: permissionAPI, ren: renameAdeWorkspace, host: host,
-		notes: func(session string) string {
+func liveHookPorts(host func() string) agenthook.Ports {
+	return agenthook.Ports{
+		API: runningAPI, Git: liveGit(), Permission: permissionAPI, Rename: renameAdeWorkspace, Host: host,
+		Notes: func(session string) string {
 			var b bytes.Buffer
 			writeAnnotations(&b, session)
 			return b.String()
@@ -56,51 +46,22 @@ func liveHookPorts(host func() string) hookPorts {
 	}
 }
 
-// promptClient は、話しかけのフックの、AI のプログラムごとの事情（無い物はゼロ値）
-type promptClient struct {
-	renameSession func(session, name string)
-	titled        bool // 答えに会話の題名 sessionTitle を書くか
-	// woken は、フックが --woken を渡せない AI のプログラムが、裏の知らせで始まったターンを入力から見分ける物（渡せるなら nil）
-	woken func(prompt string) bool
-	// thread は、AI のプログラムのプロセス id とセッション id からチャットスレッドの id を読む物（読めない AI のプログラムは nil）
-	thread func(host, session string) string
-	// refresh は、AI のプログラムの部品ができると名乗った、リフレッシュリクエストのやり方（aiwire.RefreshClear・RefreshCompact。できなければ空）
-	refresh []string
-	// update は、会話が読み込んだプラグインが今入っている物より古いかの知らせ（その AI の事情で比べる。比べない AI は空）
-	update updateReport
-	// mismatch は、部品が、それを動かすこの matomezu より新しい事（partCall.newerPart。新しくない・分からないなら nil）
-	mismatch *aiwire.PartMismatch
-	// joinedMax は、フックが AI に渡せる、参加を伝える文の字数の上限（その AI の事情。0 は上限なし）
-	joinedMax int
-	// seen は、フックの入力を読んだすぐあとに呼ぶ物（matomezu run に知らせるなど。要らなければ nil）
-	seen func(hook hookInput)
+// liveRunPorts は、matomezu run を使う口（run は場所、asked はできる事と待つ頼みも訊いた物。clear と compact は、AI のプログラムに打つコマンド）
+func liveRunPorts(run, asked func() runPlace, clear ptyrun.Clear, compact ptyrun.Compact) agenthook.RunPorts {
+	return agenthook.RunPorts{
+		Notify:    func(event, session, turn string) { run().notify(event, session, turn) },
+		Away:      func() bool { return run().away() },
+		Pending:   func() bool { return asked().pending },
+		Refresh:   func() []string { return asked().refreshModes() },
+		ClearThen: func(session, text string) { run().typeAfterClear(session, clear, text) },
+		Compact:   func(session string) { run().typeCompact(session, compact) },
+	}
 }
 
-// prompt は、話しかけのフック hook: 待つアノテーションの文を添えて、ターンの始まりを常駐に知らせ、フックの答えを out に出す（c は AI のプログラムごとの事情）。
-// サブエージェントの中のフックなら何もしない（ここで渡す文は親の会話に宛てた物で、1 度しか渡らない）
-func (p hookPorts) prompt(out io.Writer, hook hookInput, c promptClient) {
-	if hook.AgentID != "" {
-		return
+// runHookHost は、フックが常駐に添える AI のプログラムのプロセス id: matomezu run の中なら、それが動かしている物（会話を 1 つずつしか持たない。たどれたとき）、外なら hookHost(send)
+func runHookHost(run runPlace, send bool) string {
+	if run.host != "" {
+		return run.host
 	}
-	if c.seen != nil {
-		c.seen(hook)
-	}
-	notes := p.notes(hook.SessionID)
-	hook.Host = p.host()
-	hook.Titled = c.titled
-	hook.RenameSession = c.renameSession
-	hook.Woken = hook.Woken || (c.woken != nil && c.woken(hook.Prompt))
-	hook.Rename = p.ren
-	hook.Thread = c.thread
-	hook.RefreshModes = c.refresh
-	hook.Update = c.update
-	hook.PartMismatch = c.mismatch
-	hook.JoinedMax = c.joinedMax
-	talked(out, hook, notes, formatHook, p.api(aiwire.TalkedPath))
-}
-
-// workTitle は、ターンの終わりのフック: 作業名を ADE のワークスペースの表示名に書く（何も出さない。hook はフックの入力）
-func (p hookPorts) workTitle(hook hookInput) {
-	hook.Rename = p.ren
-	workTitle(hook, p.api(aiwire.WorkTitlePath))
+	return hookHost(send)
 }

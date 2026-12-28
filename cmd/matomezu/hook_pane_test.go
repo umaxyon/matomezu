@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/umaxyon/matomezu/clients/agenthook"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/home"
 	"github.com/umaxyon/matomezu/internal/mcp"
@@ -27,7 +28,7 @@ func paneStart(t *testing.T, tool, input string, err error) (string, aiwire.Pane
 	t.Helper()
 	var told aiwire.PaneCall
 	var out bytes.Buffer
-	claudePaneStart(&out, hookInput{SessionID: "s", ToolUseID: "c", Host: "9", HookEventName: "PreToolUse", ToolName: "mcp__Claude_Browser__" + tool, ToolInput: json.RawMessage(input)}, paneScreen, false, func(b []byte) ([]byte, error) {
+	claudePaneStart(&out, agenthook.Input{SessionID: "s", ToolUseID: "c", Host: "9", HookEventName: "PreToolUse", ToolName: "mcp__Claude_Browser__" + tool, ToolInput: json.RawMessage(input)}, paneScreen, false, func(b []byte) ([]byte, error) {
 		if e := json.Unmarshal(b, &told); e != nil {
 			t.Fatal(e)
 		}
@@ -116,7 +117,7 @@ func TestThePaneHookTellsTheEnds(t *testing.T) {
 		{"Interrupt", "", aiwire.PaneInterrupt},
 		{"PermissionRequest", tool, ""},
 	} {
-		call, ok := paneNote(hookInput{SessionID: "s", ToolUseID: "c", HookEventName: c.event, ToolName: c.tool})
+		call, ok := paneNote(agenthook.Input{SessionID: "s", ToolUseID: "c", HookEventName: c.event, ToolName: c.tool})
 		if ok != (c.want != "") || ok && call.Step != c.want {
 			t.Errorf("%s %s tells %+v %v", c.event, c.tool, call, ok)
 		}
@@ -126,12 +127,12 @@ func TestThePaneHookTellsTheEnds(t *testing.T) {
 // 止めたツールが残っているかもしれない間は、開かせない。どの会話か分からない使用も、使わせない
 func TestThePaneHookDeniesWhatItCannotGuard(t *testing.T) {
 	var out bytes.Buffer
-	in := hookInput{SessionID: "s", ToolUseID: "c", ToolName: "mcp__Claude_Browser__navigate", ToolInput: json.RawMessage(`{"url":"http://127.0.0.1:5300/"}`)}
+	in := agenthook.Input{SessionID: "s", ToolUseID: "c", ToolName: "mcp__Claude_Browser__navigate", ToolInput: json.RawMessage(`{"url":"http://127.0.0.1:5300/"}`)}
 	claudePaneStart(&out, in, paneScreen, false, func([]byte) ([]byte, error) { return []byte(`{"marks":[],"wait":40}`), nil })
 	if got := out.String(); !strings.Contains(got, `"deny"`) || !strings.Contains(got, "after 40 seconds") {
 		t.Errorf("a tool that may linger answers %s", got)
 	}
-	for _, lacks := range []func(*hookInput){func(h *hookInput) { h.SessionID = "" }, func(h *hookInput) { h.ToolUseID = "" }} {
+	for _, lacks := range []func(*agenthook.Input){func(h *agenthook.Input) { h.SessionID = "" }, func(h *agenthook.Input) { h.ToolUseID = "" }} {
 		out.Reset()
 		h := in
 		lacks(&h)
@@ -230,7 +231,7 @@ func TestThePaneHookDeniesWhenItFails(t *testing.T) {
 	}{
 		{"an error", true, func(io.Writer) error { return errors.New("no home") }, true},
 		{"a panic", true, func(io.Writer) error { panic("broken") }, true},
-		{"an input that cannot be read", true, func(out io.Writer) error { return claudePaneHook(out, hookInput{}, true) }, true},
+		{"an input that cannot be read", true, func(out io.Writer) error { return claudePaneHook(out, agenthook.Input{}, true) }, true},
 		// 使う前の行でないか、--before の無い古い行: 終了番号で失敗を伝える
 		{"an error in another line", false, func(io.Writer) error { return errors.New("no home") }, false},
 	} {
@@ -255,7 +256,7 @@ func TestThePaneHookDeniesWhenItFails(t *testing.T) {
 
 // 大きな入力（ツールに渡した長い文・写した画面）も読む
 func TestAHookReadsALargeInput(t *testing.T) {
-	in := readHookInput(strings.NewReader(`{"tool_input":{"text":"` + strings.Repeat("a", 4<<20) + `"},"hook_event_name":"PreToolUse"}`))
+	in := agenthook.ReadInput(strings.NewReader(`{"tool_input":{"text":"` + strings.Repeat("a", 4<<20) + `"},"hook_event_name":"PreToolUse"}`))
 	if in.HookEventName != "PreToolUse" {
 		t.Error("a large input is not read")
 	}

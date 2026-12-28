@@ -10,7 +10,9 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/umaxyon/matomezu/clients/agenthook"
 	"github.com/umaxyon/matomezu/clients/agentio"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 // Home は、Grok の設定と記録のフォルダ（GROK_HOME か、利用者のホームの .grok。分からなければ空）
@@ -27,15 +29,15 @@ func Home() string {
 
 // ReadContextUse は、Grok のフォルダ home の下の、会話 session の記録から、今のコンテキストの量と上限を読む（読めなければ NoContextUse）。
 // 量は updates.jsonl から読む。signals.json にも量（contextTokensUsed）はあるが、ターンの終わりにだけ書かれ、会話のコンパクトのあとも古いまま残る
-func ReadContextUse(home, session string) agentio.ContextUse {
+func ReadContextUse(home, session string) aiwire.ContextUse {
 	if home == "" || session == "" || strings.ContainsAny(session, `/\*?[`) || strings.Contains(session, "..") {
-		return agentio.NoContextUse
+		return agenthook.NoContextUse
 	}
 	updates, _ := filepath.Glob(filepath.Join(home, "sessions", "*", session, "updates.jsonl"))
 	if len(updates) != 1 {
-		return agentio.NoContextUse
+		return agenthook.NoContextUse
 	}
-	return agentio.WithScale(usedTokens(updates[0]), contextWindow(filepath.Join(filepath.Dir(updates[0]), "signals.json")))
+	return agenthook.WithScale(usedTokens(updates[0]), contextWindow(filepath.Join(filepath.Dir(updates[0]), "signals.json")))
 }
 
 // updateLine は、updates.jsonl の 1 行のうち読む所。
