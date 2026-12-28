@@ -3,20 +3,16 @@ package main
 // Grok Build のコマンド（matomezu grok ...）。AI を問わない部分は clients.go
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
-	"github.com/umaxyon/matomezu/clients/agenthook"
 	"github.com/umaxyon/matomezu/clients/agentio"
 	grokdesktop "github.com/umaxyon/matomezu/clients/grok/desktop"
 	grokprogram "github.com/umaxyon/matomezu/clients/grok/program"
-	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/mcp"
 	"github.com/umaxyon/matomezu/internal/ptyrun"
 )
@@ -117,28 +113,16 @@ type grokHookCmd struct {
 	Stop       grokStopCmd       `cmd:"" help:"Stop, StopFailure and StopCancelled: write the work title to the display name of the ADE workspace, if any, tell matomezu the turn ended, and keep the turn going when texts are held for the AI or matomezu has something left to do."`
 }
 
-// grokHooks は、Grok のフックが使う常駐と matomezu run への口（テストで差し替える）
-type grokHooks struct {
-	agenthook.Ports
-	run agenthook.RunPorts
-	grokHeld
-}
-
-// grokHeld は、Grok の AI に渡せるフックが走るまで文を書き留める所（端末版もアプリも、話しかけのフックの答えだけでは AI に文を渡しきれない）
-type grokHeld struct {
-	held string // 書き留めるフォルダ（空なら書き留めない）
-}
-
 // liveGrokHooks は、立っている常駐と、このフックが中で動いている matomezu run を使う口
-func liveGrokHooks() grokHooks {
+func liveGrokHooks() grokprogram.Hooks {
 	place := findRun().asked()
 	run := func() runPlace { return place }
-	return grokHooks{
+	return grokprogram.Hooks{
 		Ports: liveHookPorts(func() string { return runHookHost(place, true) }),
-		run: liveRunPorts(run, run,
+		Run: liveRunPorts(run, run,
 			ptyrun.Clear{Command: ptyrun.Command{Line: grokprogram.ClearCommand, Wait: grokprogram.ClearWait}},
 			ptyrun.Compact{Command: ptyrun.Command{Line: grokprogram.CompactCommand, Wait: grokprogram.ClearWait}, Most: grokprogram.CompactMost}),
-		grokHeld: grokHeld{grokHeldFolder()},
+		Held: grokprogram.Held{Dir: grokHeldFolder()},
 	}
 }
 
@@ -158,172 +142,12 @@ func grokHeldFolder() string {
 // stdinGrokInput は、標準入力に来た Grok のフックの入力（端末なら読まない）
 func stdinGrokInput() grokprogram.Input { return grokprogram.ReadInput(stdinHookBytes()) }
 
-// input は、フックの入力 in を、AI を問わないフックの入力に読み替える
-func (h grokHooks) input(in grokprogram.Input) agenthook.Input {
-	hook := agenthook.Input{
-		SessionID: in.SessionID, HookEventName: in.HookEventName, Model: in.ModelID, Prompt: in.Prompt, ToolName: in.ToolName, ToolInput: in.ToolInput,
-		Cwd: in.Cwd, StopHookActive: in.StopHookActive, Host: h.Host(),
-	}
-	switch {
-	case in.AsksPermission():
-		// 何の許可かは来ないので、ツールを名指さない
-		hook.HookEventName, hook.ToolName = "PermissionRequest", ""
-	case in.TurnEnd():
-		hook.HookEventName = "Stop"
-	}
-	return hook
-}
-
-// hold は、会話 session の AI に渡す文 text を、渡せるフックが走るまで書き留める
-func (h grokHeld) hold(session, text string) {
-	if name := grokprogram.HeldFile(session); name != "" {
-		agentio.HoldText(h.held, name, text)
-	}
-}
-
-// take は、会話 session の AI に渡す、書き留めた文（1 度に渡せる長さまで。残りは次のフックのために書き留め直す）
-func (h grokHeld) take(session string) string {
-	name := grokprogram.HeldFile(session)
-	if name == "" {
-		return ""
-	}
-	head, rest := agentio.CutText(agentio.TakeText(h.held, name), grokprogram.TextMost)
-	h.hold(session, rest)
-	return head
-}
-
-// heldFor は、書き留めた文を残しておく長さ（閉じたまま、これより長く開き直されない会話の物は捨てる）
-const heldFor = 30 * 24 * time.Hour
-
-// turnSuffix は、そのターンの間だけ要る文（ターンの始まり方。aiwire.WokenText）を書き留めるファイルの名前の終わり
-const turnSuffix = ".turn"
-
-// takeTurn は、会話 session の、そのターンの間だけ要る文を読んで消す。ターンの終わりには渡さない（これだけのために続けさせない）
-func (h grokHeld) takeTurn(session string) string {
-	name := grokprogram.HeldFile(session)
-	if name == "" {
-		return ""
-	}
-	return agentio.TakeText(h.held, name+turnSuffix)
-}
-
-// prompt は、話しかけのフック: ターンの始まりを常駐に知らせ、AI に渡す文を書き留める（Grok は、このフックの答えを AI に渡さない）。part は、部品が、それを動かすこの matomezu より新しい事（新しくない・分からないなら nil）
-func (h grokHooks) prompt(in grokprogram.Input, part *aiwire.PartMismatch) {
-	if in.Subagent() {
-		return
-	}
-	h.run.Notify(grokprogram.RunEvent(in), in.SessionID, "")
-	said := h.Talked(h.input(in), h.Annotations(in.SessionID), agenthook.Talk{
-		RefreshModes: h.run.RefreshModes(), PartMismatch: part, JoinedMax: grokprogram.JoinedMax,
-	})
-	h.takeTurn(in.SessionID) // 前のターンの物
-	text, woken := strings.CutPrefix(said.ForAI, aiwire.WokenText)
-	h.hold(in.SessionID, text)
-	if name := grokprogram.HeldFile(in.SessionID); woken && name != "" {
-		agentio.HoldText(h.held, name+turnSuffix, aiwire.WokenText)
-	}
-}
-
-// model は、会話の始まりのフック: 会話がこのプロセスで動いている事と、分かれば会話のモデルを知らせる（開き直した会話は、モデルが来なくても、話しかける前から起こす知らせが届くように）
-func (h grokHooks) model(in grokprogram.Input) {
-	if in.Subagent() {
-		return
-	}
-	agentio.DropHeldTexts(h.held, heldFor)
-	h.run.Notify(grokprogram.RunEvent(in), in.SessionID, "")
-	h.SendSession(h.input(in))
-}
-
-// edit は、ファイルを編集するツールを使う前のフックの答え（ほかの AI が同じ worktree に居ることを伝える文。無ければ nil）
-func (h grokHooks) edit(in grokprogram.Input) []byte {
-	paths := in.EditPaths()
-	if len(paths) == 0 {
-		return nil
-	}
-	hook := h.input(in)
-	if in.Subagent() {
-		hook.SessionID, hook.AgentID = h.parentOf(in.SessionID), in.SessionID
-	}
-	return grokprogram.Inject(in.HookEventName, h.WorktreeEditNotice(hook, paths))
-}
-
-// parentSuffix は、サブエージェントの会話の、一番上の親の会話を覚えるファイルの名前の終わり
-const parentSuffix = ".parent"
-
-// subagent は、サブエージェントが始まるフック: 一番上の親の会話を覚える（サブエージェントのほかのフックには、親の会話の id が来ない）
-func (h grokHooks) subagent(in grokprogram.Input) {
-	name := grokprogram.HeldFile(in.SubagentID)
-	if name == "" || h.held == "" {
-		return
-	}
-	_ = os.WriteFile(filepath.Join(h.held, name+parentSuffix), []byte(cmp.Or(h.parentOf(in.SessionID), in.SessionID)), 0o600)
-}
-
-// parentOf は、サブエージェントの会話 session の、一番上の親の会話（分からなければ空）
-func (h grokHooks) parentOf(session string) string {
-	name := grokprogram.HeldFile(session)
-	if name == "" || h.held == "" {
-		return ""
-	}
-	b, _ := os.ReadFile(filepath.Join(h.held, name+parentSuffix))
-	return string(b)
-}
-
-// contextUse は、ツールを使い終えた・会話のコンパクトをした・許可を求めたフックの答え（渡す文が無ければ nil）
-func (h grokHooks) contextUse(in grokprogram.Input) []byte {
-	if in.Subagent() || (in.HookEventName == "Notification" && !in.AsksPermission() && !in.Settled()) {
-		return nil
-	}
-	h.run.Notify(grokprogram.RunEvent(in), in.SessionID, "")
-	hook := h.input(in)
-	if grokprogram.RunEvent(in) == grokprogram.RunEventCompacted {
-		h.hold(in.SessionID, h.Compacted(in.SessionID, grokprogram.JoinedMax))
-		// コンパクトのあとの量は、次のモデルの応答まで記録に無い。前の量を残さないよう、読めないと送る
-		h.SendContextUse(hook, nil)
-		return nil
-	}
-	h.SendContextUse(hook, grokContextUse)
-	if !grokprogram.TakesText(in.HookEventName) {
-		return nil
-	}
-	return grokprogram.Inject(in.HookEventName, strings.TrimSpace(h.takeTurn(in.SessionID)+"\n"+h.take(in.SessionID)))
-}
-
-// stop は、ターンの終わりのフックの答え。続けさせてよい終わりに、AI に渡していない文か、AI がする事が残っていれば、1 度だけターンを続けさせる。
-// 続けさせないときは、matomezu run に入力待ちを知らせ、AI のリフレッシュリクエストを頼む
-func (h grokHooks) stop(in grokprogram.Input) []byte {
-	if in.Subagent() {
-		return nil
-	}
-	hook := h.input(in)
-	h.WorkTitle(hook)
-	h.SendContextUse(hook, grokContextUse)
-	keepable := in.KeepableTurnEnd() && !h.run.Pending()
-	if keepable && !in.StopHookActive {
-		h.hold(in.SessionID, h.HandoffDue(hook))
-		if text := h.take(in.SessionID); text != "" {
-			return grokprogram.KeepTurnGoing(text)
-		}
-	}
-	h.run.Notify(grokprogram.RunEvent(in), in.SessionID, "")
-	if !keepable || len(h.run.RefreshModes()) == 0 {
-		return nil
-	}
-	h.run.RunRefresh(in.SessionID, h.RefreshDue(in.SessionID))
-	return nil
-}
-
-// grokContextUse は、端末版の Grok の会話の記録から、今のコンテキストの量と上限を読む（grokprogram の context.go）
-func grokContextUse(hook agenthook.Input) aiwire.ContextUse {
-	return grokprogram.ReadContextUse(grokprogram.Home(), hook.SessionID)
-}
-
 type grokEditCmd struct{}
 
 // Run は、ファイルを編集するツールを使う前のフックの答えを出す
 func (grokEditCmd) Run() error {
 	grokDev()
-	_, _ = os.Stdout.Write(liveGrokHooks().edit(stdinGrokInput()))
+	_, _ = os.Stdout.Write(liveGrokHooks().Edit(stdinGrokInput()))
 	return nil
 }
 
@@ -332,7 +156,7 @@ type grokSubagentCmd struct{}
 // Run は、サブエージェントが始まるフックを受ける（答えは無い）
 func (grokSubagentCmd) Run() error {
 	grokDev()
-	liveGrokHooks().subagent(stdinGrokInput())
+	liveGrokHooks().Subagent(stdinGrokInput())
 	return nil
 }
 
@@ -340,12 +164,7 @@ type grokCallCmd struct{}
 
 // Run は、matomezu のツールを使う前のフックの答え（会話を書き足した引数）を出す
 func (grokCallCmd) Run() error {
-	switch in := stdinGrokInput(); {
-	case in.JoinsFromSubagent():
-		_, _ = os.Stdout.Write(grokprogram.DenyCall(mcp.SubagentJoinText))
-	case in.MatomezuCall():
-		_, _ = os.Stdout.Write(grokprogram.AddCall(in))
-	}
+	_, _ = os.Stdout.Write(grokprogram.Call(stdinGrokInput()))
 	return nil
 }
 
@@ -354,7 +173,7 @@ type grokPromptCmd struct{}
 // Run は、話しかけのフック（何も出さない）
 func (grokPromptCmd) Run(call partCall) error {
 	grokDev()
-	liveGrokHooks().prompt(stdinGrokInput(), call.newerPart())
+	liveGrokHooks().Prompt(stdinGrokInput(), call.newerPart())
 	return nil
 }
 
@@ -363,7 +182,7 @@ type grokModelCmd struct{}
 // Run は、会話の始まりのフック（何も出さない）
 func (grokModelCmd) Run() error {
 	grokDev()
-	liveGrokHooks().model(stdinGrokInput())
+	liveGrokHooks().Model(stdinGrokInput())
 	return nil
 }
 
@@ -372,7 +191,7 @@ type grokContextUseCmd struct{}
 // Run は、ツールを使い終えた・会話のコンパクトをした・許可を求めたフックの答えを出す
 func (grokContextUseCmd) Run() error {
 	grokDev()
-	_, _ = os.Stdout.Write(liveGrokHooks().contextUse(stdinGrokInput()))
+	_, _ = os.Stdout.Write(liveGrokHooks().ContextUse(stdinGrokInput()))
 	return nil
 }
 
@@ -381,7 +200,7 @@ type grokStopCmd struct{}
 // Run は、ターンの終わりのフックの答えを出す
 func (grokStopCmd) Run() error {
 	grokDev()
-	_, _ = os.Stdout.Write(liveGrokHooks().stop(stdinGrokInput()))
+	_, _ = os.Stdout.Write(liveGrokHooks().Stop(stdinGrokInput()))
 	return nil
 }
 
@@ -393,15 +212,10 @@ func grokPartFailed(out io.Writer, text string) {
 // answerGrokPartFailed は、grokPartFailed の中身。フックの入力 data の形で、アプリのフックか端末の Grok のフックかを見分ける
 func answerGrokPartFailed(out io.Writer, data []byte, text string) {
 	if in := grokdesktop.ReadInput(data); in.ConversationID != "" {
-		if in.Event == "beforeSubmitPrompt" {
-			_, _ = out.Write(grokdesktop.Inject(text))
-		}
+		_, _ = out.Write(grokdesktop.PartFailed(in, text))
 		return
 	}
-	in := grokprogram.ReadInput(data)
-	if in.KeepableTurnEnd() && !in.StopHookActive {
-		_, _ = out.Write(grokprogram.KeepTurnGoing(text))
-	}
+	_, _ = out.Write(grokprogram.PartFailed(grokprogram.ReadInput(data), text))
 }
 
 // grokPluginStatus は、Grok のプラグインの一覧 data から、入っている matomezu のプラグインの版と、使うことになっているかを読む（入っていなければ空）
