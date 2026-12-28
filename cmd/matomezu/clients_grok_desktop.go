@@ -77,12 +77,26 @@ func (grokDesktopHookCmd) AfterApply() error {
 }
 
 // desktopHooks は、アプリのフックが使う口（文の書き留めは、端末の Grok と同じ物を使う）
-type desktopHooks struct{ grokHooks }
+type desktopHooks struct {
+	grokHooks
+	renameSession func(session, title string)
+}
+
+// renameDesktopSession は会話に作業名を付ける。アプリが応じなくても参加や知らせを止めない。
+func renameDesktopSession(session, title string) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer cancel()
+	_ = grokdesktop.UserDaemon(home).SetSessionTitle(ctx, session, title)
+}
 
 func liveDesktopHooks(part *aiwire.PartMismatch) desktopHooks {
 	// アプリの 1 つのプロセスがいくつもの会話を持つので、プロセス id は名乗らない
 	live := liveGrokHooks(part)
-	return desktopHooks{grokHooks{api: live.api, notes: live.notes, part: part, held: live.held}}
+	return desktopHooks{grokHooks: grokHooks{api: live.api, notes: live.notes, part: part, held: live.held}, renameSession: renameDesktopSession}
 }
 
 func stdinDesktopInput() grokdesktop.Input { return grokdesktop.ReadInput(stdinHookBytes()) }
@@ -91,7 +105,7 @@ func stdinDesktopInput() grokdesktop.Input { return grokdesktop.ReadInput(stdinH
 func (h desktopHooks) input(event string, in grokdesktop.Input) hookInput {
 	return hookInput{
 		SessionID: in.ConversationID, HookEventName: event, Model: in.ModelName(), Prompt: in.Prompt, ToolName: in.ToolName, ToolInput: in.ToolInput,
-		Cwd: in.Folder(), StopHookActive: in.Kept(), PartMismatch: h.part, JoinedMax: grokprogram.JoinedMax,
+		Cwd: in.Folder(), RenameSession: h.renameSession, StopHookActive: in.Kept(), PartMismatch: h.part, JoinedMax: grokprogram.JoinedMax,
 	}
 }
 
@@ -307,7 +321,11 @@ func (h desktopHooks) postTool(in grokdesktop.Input) []byte {
 	session := in.ConversationID
 	h.carryByLinks(in)
 	if in.ParentOfTool(h.known) == "" {
-		sendContextUse(h.input("PostToolUse", in), desktopContextUse, h.api(aiwire.ContextUsePath))
+		hook := h.input("PostToolUse", in)
+		sendContextUse(hook, desktopContextUse, h.api(aiwire.ContextUsePath))
+		if in.Joins() {
+			workTitle(hook, h.api(aiwire.WorkTitlePath))
+		}
 		h.hold(session, h.watchDue(session, false))
 	}
 	return grokdesktop.Inject(h.take(session))
@@ -334,6 +352,7 @@ func (h desktopHooks) stop(in grokdesktop.Input) []byte {
 	if !in.Completed() {
 		return nil
 	}
+	workTitle(hook, h.api(aiwire.WorkTitlePath))
 	if !in.Kept() {
 		blockForHandoff(io.Discard, hook, h.api(aiwire.HandoffDuePath), func(_ io.Writer, reason string) { h.hold(in.ConversationID, reason) })
 		if text := h.take(in.ConversationID); text != "" {

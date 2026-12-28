@@ -33,6 +33,7 @@ const (
 
 // fakeDaemon は、daemon の代わり。流れ（AttachSession）は、つなぐたびに streams を 1 つずつ流して切る（尽きたら、切れるまで黙る）
 type fakeDaemon struct {
+	titles  chan map[string]string
 	mu      sync.Mutex
 	status  string
 	sent    []map[string]any
@@ -66,9 +67,19 @@ func (f *fakeDaemon) serveOn(t *testing.T, listener net.Listener) {
 	mux := http.NewServeMux()
 	mux.HandleFunc(daemonService+"ListSessions", func(w http.ResponseWriter, _ *http.Request) {
 		reply(w, map[string]any{"sessions": []any{map[string]any{
-			"sessionId": "C", "status": f.status, "lastEventId": "7", "requestedModel": map[string]any{"modelId": "grok-4.7", "parameters": []any{"kept as it is"}},
+			"sessionId": "C", "title": "previous", "status": f.status, "lastEventId": "7", "requestedModel": map[string]any{"modelId": "grok-4.7", "parameters": []any{"kept as it is"}},
 		}}})
 	})
+	if f.titles != nil {
+		mux.HandleFunc(daemonService+"SetSessionTitle", func(w http.ResponseWriter, r *http.Request) {
+			var body map[string]string
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Error(err)
+			}
+			f.titles <- body
+			reply(w, struct{}{})
+		})
+	}
 	mux.HandleFunc(daemonService+"SendAction", func(w http.ResponseWriter, r *http.Request) {
 		if f.refuse != nil {
 			f.refuse(w, r)
@@ -350,5 +361,26 @@ func TestPipeName(t *testing.T) {
 	}
 	if got := pipeName(root, "a b+c"); !strings.Contains(got, "-a_b_c-") {
 		t.Errorf("other letters = %s", got)
+	}
+}
+
+func TestSetSessionTitle(t *testing.T) {
+	writes := make(chan map[string]string, 5)
+	d := (&fakeDaemon{titles: writes}).serve(t)
+	for _, c := range []struct {
+		id, title string
+		wantErr   bool
+	}{
+		{"C", "", true}, {"", "name", true}, {"unknown", "name", true}, {"C", "previous", false}, {"C", "部屋 作業", false},
+	} {
+		if err := d.SetSessionTitle(t.Context(), c.id, c.title); (err != nil) != c.wantErr {
+			t.Fatal(c, err)
+		}
+	}
+	if len(writes) != 1 {
+		t.Fatal(len(writes))
+	}
+	if got := <-writes; got["sessionId"] != "C" || got["title"] != "部屋 作業" {
+		t.Fatal(got)
 	}
 }

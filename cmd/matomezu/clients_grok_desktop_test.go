@@ -22,7 +22,7 @@ import (
 
 // testDesktopHooks は、常駐の代わりに answers（POST の path → 答え）を使う口
 func testDesktopHooks(t *testing.T, answers map[string]string) desktopHooks {
-	return desktopHooks{grokHooks{
+	return desktopHooks{grokHooks: grokHooks{
 		held:  t.TempDir(),
 		notes: func(string) string { return "" },
 		api: func(path string) hookAPI {
@@ -515,5 +515,33 @@ func TestDesktopWatchDueTellsWhetherTheUserTalked(t *testing.T) {
 	h.postTool(in)
 	if got := strings.Join(asked, " "); got != `{"sessionId":"C","talked":true} {"sessionId":"C","talked":false}` {
 		t.Errorf("asked = %s", got)
+	}
+}
+
+func TestDesktopSessionName(t *testing.T) {
+	answers := map[string]string{
+		aiwire.WorkTitlePath: `{"sessionTitle":"room first","workTitle":"first room"}`,
+		aiwire.TalkedPath:    `{"sessionTitle":"room next","forAi":"still delivered"}`,
+	}
+	h := testDesktopHooks(t, answers)
+	var names []string
+	h.renameSession = func(id, title string) { names = append(names, id+" "+title) }
+	join := grokdesktop.Input{ConversationID: "C", ToolName: "MCP:join"}
+	h.postTool(join)
+	if out := h.prompt(grokdesktop.Input{ConversationID: "C"}); !strings.Contains(string(out), "still delivered") {
+		t.Fatal(string(out))
+	}
+	h.postTool(grokdesktop.Input{ConversationID: "child", GenerationID: "C", ToolName: "MCP:join"})
+	h.postTool(grokdesktop.Input{ConversationID: "C", ToolName: "Read"})
+	answers[aiwire.WorkTitlePath] = `{"sessionTitle":"room done"}`
+	stop := grokdesktop.Input{ConversationID: "C", Event: "stop", Status: "completed"}
+	h.stop(stop)
+	answers[aiwire.WorkTitlePath] = `{"sessionTitle":"","workTitle":"ignored"}`
+	answers[aiwire.TalkedPath] = answers[aiwire.WorkTitlePath]
+	h.postTool(join)
+	h.prompt(join)
+	h.stop(stop)
+	if !slices.Equal(names, []string{"C room first", "C room next", "C room done"}) {
+		t.Fatal(names)
 	}
 }
