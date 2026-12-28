@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { join } from "node:path"
 import { uncertain } from "../../eval/follow/bare/clock"
 import { matchesFlow } from "../../eval/follow/bare/handoff"
 import { localConfig, localEvents } from "../../eval/follow/bare/opencode"
@@ -22,7 +23,7 @@ test("初稿と修正後を区別し、逆向きの線、文字切れ、重な�
 test("opencode は専用常駐と手元のモデルだけを使い、作業机の再指定を実際の応答で判定", () => {
   const config = localConfig("/trial/bin")
   expect(config.enabled_providers).toEqual(["ollama"])
-  expect(config.mcp.matomezu.command[0]).toBe("/trial/bin/matomezu")
+  expect(config.mcp.matomezu.command[0]).toBe(join("/trial/bin", "matomezu"))
   expect(config.permission["*"]).toBe("deny")
   const row = (id: string, folder: string, output: string, start: number) => ({
     type: "tool_use",
