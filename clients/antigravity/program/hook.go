@@ -152,7 +152,7 @@ func (h Hooks) Stop(in Input) []byte {
 	if keepable {
 		if modes := h.Run.RefreshModes(); len(modes) > 0 {
 			if due := h.RefreshDue(hook.SessionID); slices.Contains(modes, due.Mode) {
-				h.Run.RunRefresh(hook.SessionID, due)
+				h.Run.Refresh(hook.SessionID, due)
 			}
 		} else {
 			h.RefreshReady(hook.SessionID)

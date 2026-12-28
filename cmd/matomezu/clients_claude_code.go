@@ -116,9 +116,9 @@ type claudeHookCmd struct {
 // liveClaudeHooks は、立っている常駐を使う口
 func liveClaudeHooks() claudeprogram.Hooks {
 	return claudeprogram.Hooks{
-		Ports:     liveHookPorts(func() string { return hookHost(claudeprogram.HooksSendHost) }),
-		ReadsOnly: mcp.ReadOnly,
-		Pane:      claudePaneNote,
+		Ports:      liveHookPorts(func() string { return hookHost(claudeprogram.HooksSendHost) }),
+		ReadsOnly:  mcp.ReadOnly,
+		PaneServer: livePaneServer,
 	}
 }
 
@@ -166,7 +166,7 @@ func (c claudePromptCmd) Run(call partCall) error {
 	claudeDev()
 	refresh := claudeprogram.RefreshModes(c.Refresh, c.Refreshable, claudeProjectDir())
 	update := claudeprogram.ReportUpdate(claudeprogram.Stamps{Reload: c.ReloadStamp, Restart: c.RestartStamp}, c.Reloadable)
-	liveClaudeHooks().Talk(os.Stdout, stdinHook(), refresh, update, call.newerPart())
+	liveClaudeHooks().Prompt(os.Stdout, stdinHook(), refresh, update, call.newerPart())
 	return nil
 }
 

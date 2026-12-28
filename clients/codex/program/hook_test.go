@@ -163,10 +163,10 @@ func TestCompacted(t *testing.T) {
 }
 
 // Codex のターンの始まりは、matomezu run に伝えてから常駐に伝え、matomezu run ができるリフレッシュリクエストのやり方を名乗る
-func TestTalk(t *testing.T) {
+func TestPrompt(t *testing.T) {
 	h, s := fakeHooks(t, nil)
 	var out bytes.Buffer
-	h.Talk(&out, aHook(`{"session_id":"S","hook_event_name":"UserPromptSubmit","prompt":"hi"}`), nil)
+	h.Prompt(&out, aHook(`{"session_id":"S","hook_event_name":"UserPromptSubmit","prompt":"hi"}`), nil)
 	s.check(t, "run "+RunEvent("UserPromptSubmit"), "notes", "talked")
 	if got, _ := json.Marshal(s.bodies["talked"]); !strings.Contains(string(got), `["clear","compact"]`) {
 		t.Errorf("talked: %s", got)
@@ -192,9 +192,9 @@ func TestAutoReviewedPermission(t *testing.T) {
 }
 
 // サブエージェントのターンの始まりは、matomezu run にも常駐にも伝えない
-func TestTalkOfASubagentTellsNobody(t *testing.T) {
+func TestPromptOfASubagentTellsNobody(t *testing.T) {
 	h, s := fakeHooks(t, nil)
-	h.Talk(&bytes.Buffer{}, aHook(`{"session_id":"S","agent_id":"C","hook_event_name":"UserPromptSubmit","prompt":"hi"}`), nil)
+	h.Prompt(&bytes.Buffer{}, aHook(`{"session_id":"S","agent_id":"C","hook_event_name":"UserPromptSubmit","prompt":"hi"}`), nil)
 	s.check(t)
 }
 
@@ -220,7 +220,7 @@ func TestHooksWithoutServer(t *testing.T) {
 	h.API = func(string) agenthook.API { return nil }
 	h.Permission = func() agenthook.PermissionWaiter { return nil }
 	var out bytes.Buffer
-	if h.Talk(&out, aHook(`{"session_id":"S","hook_event_name":"UserPromptSubmit","prompt":"hi"}`), nil); !strings.Contains(out.String(), "a note waits") {
+	if h.Prompt(&out, aHook(`{"session_id":"S","hook_event_name":"UserPromptSubmit","prompt":"hi"}`), nil); !strings.Contains(out.String(), "a note waits") {
 		t.Errorf("talk: %q", out.String())
 	}
 	out.Reset()

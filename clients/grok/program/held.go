@@ -7,7 +7,7 @@ import (
 	"github.com/umaxyon/matomezu/clients/agentio"
 )
 
-// Held は、Grok の AI に渡せるフックが走るまで文を書き留める所（端末版もアプリも、話しかけのフックの答えだけでは AI に文を渡しきれない）
+// Held は、Grok の AI に渡せるフックが走るまで文を書き留め、フックどうしが伝え合う印を置く、会話ごとのファイルの所（端末版もアプリも、話しかけのフックの答えだけでは AI に文を渡しきれない）
 type Held struct {
 	Dir string // 書き留めるフォルダ（空なら書き留めない）
 }

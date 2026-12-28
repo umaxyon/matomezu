@@ -158,11 +158,8 @@ func partFailed(c partCall, args []string, err error, hook func() agenthook.Inpu
 		_ = json.NewEncoder(out).Encode(agenthook.TalkedSplit{ForAI: text})
 		return 0
 	}
-	in := hook()
-	switch in.EventName() {
-	case "UserPromptSubmit", "SessionStart":
-		answer := map[string]any{"hookSpecificOutput": map[string]any{"hookEventName": in.EventName(), "additionalContext": text}}
-		_ = json.NewEncoder(out).Encode(answer)
+	if answer := agenthook.PartFailed(hook(), text); answer != nil {
+		fmt.Fprintf(out, "%s\n", answer)
 	}
 	return 0
 }

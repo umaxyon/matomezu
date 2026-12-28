@@ -30,7 +30,7 @@ func paneStart(t *testing.T, tool, input string, err error) (string, aiwire.Pane
 	t.Helper()
 	var told aiwire.PaneCall
 	var out bytes.Buffer
-	StartPaneTool(&out, agenthook.Input{SessionID: "s", ToolUseID: "c", Host: "9", HookEventName: "PreToolUse", ToolName: "mcp__Claude_Browser__" + tool, ToolInput: json.RawMessage(input)}, paneServer(func(b []byte) ([]byte, error) {
+	startPaneTool(&out, agenthook.Input{SessionID: "s", ToolUseID: "c", Host: "9", HookEventName: "PreToolUse", ToolName: "mcp__Claude_Browser__" + tool, ToolInput: json.RawMessage(input)}, paneServer(func(b []byte) ([]byte, error) {
 		if e := json.Unmarshal(b, &told); e != nil {
 			t.Fatal(e)
 		}
@@ -117,7 +117,7 @@ func TestThePaneHookTellsTheEnds(t *testing.T) {
 		{"Interrupt", "", aiwire.PaneInterrupt},
 		{"PermissionRequest", tool, ""},
 	} {
-		call, ok := PaneNote(agenthook.Input{SessionID: "s", ToolUseID: "c", HookEventName: c.event, ToolName: c.tool})
+		call, ok := paneNote(agenthook.Input{SessionID: "s", ToolUseID: "c", HookEventName: c.event, ToolName: c.tool})
 		if ok != (c.want != "") || ok && call.Step != c.want {
 			t.Errorf("%s %s tells %+v %v", c.event, c.tool, call, ok)
 		}
@@ -128,7 +128,7 @@ func TestThePaneHookTellsTheEnds(t *testing.T) {
 func TestThePaneHookDeniesWhatItCannotGuard(t *testing.T) {
 	var out bytes.Buffer
 	in := agenthook.Input{SessionID: "s", ToolUseID: "c", ToolName: "mcp__Claude_Browser__navigate", ToolInput: json.RawMessage(`{"url":"http://127.0.0.1:5300/"}`)}
-	StartPaneTool(&out, in, paneServer(func([]byte) ([]byte, error) { return []byte(`{"marks":[],"wait":40}`), nil }))
+	startPaneTool(&out, in, paneServer(func([]byte) ([]byte, error) { return []byte(`{"marks":[],"wait":40}`), nil }))
 	if got := out.String(); !strings.Contains(got, `"deny"`) || !strings.Contains(got, "after 40 seconds") {
 		t.Errorf("a tool that may linger answers %s", got)
 	}
@@ -136,7 +136,7 @@ func TestThePaneHookDeniesWhatItCannotGuard(t *testing.T) {
 		out.Reset()
 		h := in
 		lacks(&h)
-		StartPaneTool(&out, h, paneServer(func([]byte) ([]byte, error) { t.Error("told without an id"); return nil, nil }))
+		startPaneTool(&out, h, paneServer(func([]byte) ([]byte, error) { t.Error("told without an id"); return nil, nil }))
 		if !strings.Contains(out.String(), `"deny"`) {
 			t.Errorf("a use without an id answers %q", out.String())
 		}
@@ -166,7 +166,7 @@ func TestThePaneHookTellsTheEndAgainWhenMatomezuDoesNotAnswer(t *testing.T) {
 			return nil, nil
 		})
 		s.Here = c.here
-		s.TellPaneNote(aiwire.PaneCall{Step: aiwire.PaneToolEnd, Session: "s", Call: "c"}, 0)
+		s.tellPaneNote(aiwire.PaneCall{Step: aiwire.PaneToolEnd, Session: "s", Call: "c"}, 0)
 		if tries != c.tries {
 			t.Errorf("%s: sent %d times; want %d", c.name, tries, c.tries)
 		}
@@ -195,6 +195,31 @@ func TestThePaneHookTellsWhatAToolMayDo(t *testing.T) {
 	} {
 		if _, told := paneStart(t, c.tool, c.input, nil); told.Types != c.types || told.Seconds != c.seconds {
 			t.Errorf("%s %s tells types %v, %d seconds; want %v, %d", c.tool, c.input, told.Types, told.Seconds, c.types, c.seconds)
+		}
+	}
+}
+
+// 使う前のフックは、このマシンで立っているはずの常駐を引けないときだけ、内蔵ブラウザのツールを使わせない
+func TestThePaneHookDeniesWhenTheServerIsMissing(t *testing.T) {
+	for _, c := range []struct {
+		tool   string
+		here   bool
+		err    error
+		denied bool
+	}{
+		{"mcp__Claude_Browser__navigate", true, nil, true},
+		{"mcp__Claude_Browser__navigate", false, nil, false},
+		{"Bash", true, nil, false},
+		{"mcp__Claude_Browser__navigate", true, errRefused, false},
+	} {
+		h := Hooks{
+			Ports:      agenthook.Ports{Host: func() string { return "" }},
+			PaneServer: func() (*PaneServer, bool, error) { return nil, c.here, c.err },
+		}
+		var out bytes.Buffer
+		err := h.Pane(&out, agenthook.Input{HookEventName: "PreToolUse", SessionID: "s", ToolUseID: "c", ToolName: c.tool}, true)
+		if denied := strings.Contains(out.String(), paneNoAnswer); denied != c.denied || !errors.Is(err, c.err) {
+			t.Errorf("%s here %v: %q %v", c.tool, c.here, out.String(), err)
 		}
 	}
 }

@@ -369,7 +369,7 @@ type codexPromptCmd struct{}
 // Run は、ターンの始まりのフックの答えを出す
 func (codexPromptCmd) Run(call partCall) error {
 	codexDev()
-	liveCodexHooks().Talk(os.Stdout, stdinHook(), call.newerPart())
+	liveCodexHooks().Prompt(os.Stdout, stdinHook(), call.newerPart())
 	return nil
 }
 

@@ -135,7 +135,7 @@ func TestAutoCompactWindow(t *testing.T) {
 	}
 }
 
-// 上限は自動で縮める所、無ければ（自動の縮めが切られていれば）モデルの上限。表に無いモデルは指定か共通の目安。読めない記録は ゼロ値
+// 上限は自動で縮める所、無ければ（自動の縮めが切られていれば）モデルの上限。表に無いモデルは指定か共通の目安。読めない記録はゼロ値
 func TestReadContextUse(t *testing.T) {
 	config, project := t.TempDir(), t.TempDir()
 	path := writeTranscript(t, lines(userLine, plainLine))

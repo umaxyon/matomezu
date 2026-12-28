@@ -14,8 +14,8 @@ type Hooks struct {
 	agenthook.Ports
 }
 
-// Talk は、ターンの始まりのフック
-func (h Hooks) Talk(out io.Writer, hook agenthook.Input, told agenthook.Talk) {
+// Prompt は、ターンの始まりのフック
+func (h Hooks) Prompt(out io.Writer, hook agenthook.Input, told agenthook.Talk) {
 	h.WriteTalked(out, hook, h.Annotations(hook.SessionID), agenthook.FormatSplit, told)
 }
 
@@ -60,4 +60,20 @@ func (h Hooks) Edit(out io.Writer, stdin io.Reader) {
 		line, _ := json.Marshal(map[string]string{"notice": notice})
 		_, _ = out.Write(line)
 	}
+}
+
+// Offscreen は、標準入力 stdin の、画面に出ていない会話の集まり sessions を、opencode のサーバーのプロセス id host と一緒に常駐に伝える
+func (h Hooks) Offscreen(stdin io.Reader, host string) {
+	var in struct {
+		Sessions []string `json:"sessions"`
+	}
+	if json.NewDecoder(stdin).Decode(&in) != nil {
+		return
+	}
+	api := h.API(aiwire.OffscreenPath)
+	if api == nil {
+		return
+	}
+	body, _ := json.Marshal(aiwire.Offscreen{Host: host, HostSpace: agenthook.HostSpace(host), Sessions: append([]string{}, in.Sessions...)})
+	_, _ = api(body)
 }

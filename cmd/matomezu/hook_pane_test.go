@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/umaxyon/matomezu/clients/agenthook"
+	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/home"
 	"github.com/umaxyon/matomezu/internal/mcp"
@@ -73,7 +74,7 @@ func TestThePaneHookDeniesWhenItFails(t *testing.T) {
 	}{
 		{"an error", true, func(io.Writer) error { return errors.New("no home") }, true},
 		{"a panic", true, func(io.Writer) error { panic("broken") }, true},
-		{"an input that cannot be read", true, func(out io.Writer) error { return claudePaneHook(out, agenthook.Input{}, true) }, true},
+		{"an input that cannot be read", true, func(out io.Writer) error { return claudeprogram.Hooks{}.Pane(out, agenthook.Input{}, true) }, true},
 		// 使う前の行でないか、--before の無い古い行: 終了番号で失敗を伝える
 		{"an error in another line", false, func(io.Writer) error { return errors.New("no home") }, false},
 	} {

@@ -220,7 +220,7 @@ func (h Hooks) PreTool(in Input) []byte {
 	parent := in.ParentOfTool(h.known)
 	if in.MatomezuCall(h.Tools) {
 		if parent != "" && in.Joins() {
-			return DenyCall(aiwire.SubagentJoinText)
+			return DenyCall(agenthook.SubagentJoinText)
 		}
 		return AddCall(in, parent)
 	}

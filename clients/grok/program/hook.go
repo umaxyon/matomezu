@@ -132,7 +132,7 @@ func (h Hooks) Stop(in Input) []byte {
 	if !keepable || len(h.Run.RefreshModes()) == 0 {
 		return nil
 	}
-	h.Run.RunRefresh(in.SessionID, h.RefreshDue(in.SessionID))
+	h.Run.Refresh(in.SessionID, h.RefreshDue(in.SessionID))
 	return nil
 }
 
@@ -145,7 +145,7 @@ func readContextUse(hook agenthook.Input) aiwire.ContextUse {
 func Call(in Input) []byte {
 	switch {
 	case in.JoinsFromSubagent():
-		return DenyCall(aiwire.SubagentJoinText)
+		return DenyCall(agenthook.SubagentJoinText)
 	case in.MatomezuCall():
 		return AddCall(in)
 	}

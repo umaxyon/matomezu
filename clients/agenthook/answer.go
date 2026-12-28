@@ -33,3 +33,15 @@ func AnswerPermission(out io.Writer, allow bool, message string) {
 	}
 	_ = json.NewEncoder(out).Encode(map[string]any{"hookSpecificOutput": map[string]any{"hookEventName": "PermissionRequest", "decision": decision}})
 }
+
+// SubagentJoinText は、サブエージェントの join を断る文
+const SubagentJoinText = "You are a subagent, and only the conversation the user talks to can join matomezu. Your request to join was not sent; do not ask again, and tell the AI that started you to call join itself."
+
+// PartFailed は、AI の部品が呼んだ行を読めなかったフック hook の答え: 直し方の文 text を、文を渡せるイベントなら AI に渡す（渡せなければ nil）
+func PartFailed(hook Input, text string) []byte {
+	switch hook.EventName() {
+	case "UserPromptSubmit", "SessionStart":
+		return ContextOutput(hook.EventName(), text)
+	}
+	return nil
+}

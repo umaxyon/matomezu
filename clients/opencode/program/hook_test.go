@@ -84,7 +84,7 @@ func TestHooksWithoutServer(t *testing.T) {
 	h := fakeHooks(&hookSteps{}, nil)
 	h.API = func(string) agenthook.API { return nil }
 	var out bytes.Buffer
-	if h.Talk(&out, aHook(`{"session_id":"S","prompt":"hi"}`), agenthook.Talk{}); !strings.Contains(out.String(), "a note waits") {
+	if h.Prompt(&out, aHook(`{"session_id":"S","prompt":"hi"}`), agenthook.Talk{}); !strings.Contains(out.String(), "a note waits") {
 		t.Errorf("talk: %q", out.String())
 	}
 	out.Reset()
@@ -104,12 +104,12 @@ func fakeHooks(s *hookSteps, replies map[string]string) Hooks {
 }
 
 // ターンの始まりは、待つアノテーションを添えて伝え、プロセス id を添えない
-func TestTalk(t *testing.T) {
+func TestPrompt(t *testing.T) {
 	s := &hookSteps{}
 	var out bytes.Buffer
 	in := aHook(`{"session_id":"S","prompt":"hi"}`)
 	in.Woken = true
-	fakeHooks(s, nil).Talk(&out, in, agenthook.Talk{Replaces: "OLD"})
+	fakeHooks(s, nil).Prompt(&out, in, agenthook.Talk{Replaces: "OLD"})
 	s.check(t, "notes", "talked")
 	if b := s.bodies["talked"]; b["host"] != "" || b["woken"] != true || b["replaces"] != "OLD" {
 		t.Errorf("talked: %v", b)
@@ -141,5 +141,40 @@ func TestCompacted(t *testing.T) {
 	var got agenthook.TalkedSplit
 	if json.Unmarshal(out.Bytes(), &got) != nil || got.Joined != "you joined" {
 		t.Errorf("answer: %q", out.String())
+	}
+}
+
+// 画面に出ていない会話の集まりは、無くても空の並びで伝え、読めない入力と常駐の無いときは何もしない
+func TestOffscreen(t *testing.T) {
+	for _, c := range []struct {
+		in, sent string // 送る中身の sessions（送らないなら空）
+		server   bool
+	}{
+		{`{"sessions":["A","B"]}`, `["A","B"]`, true},
+		{`{}`, `[]`, true},
+		{`{`, "", true},
+		{`{"sessions":["A"]}`, "", false},
+	} {
+		sent := ""
+		h := Hooks{Ports: agenthook.Ports{API: func(path string) agenthook.API {
+			if !c.server || path != aiwire.OffscreenPath {
+				return nil
+			}
+			return func(body []byte) ([]byte, error) {
+				var b struct {
+					Host     string          `json:"host"`
+					Sessions json.RawMessage `json:"sessions"`
+				}
+				if json.Unmarshal(body, &b) != nil || b.Host != "7" {
+					t.Errorf("%s: sent %s", c.in, body)
+				}
+				sent = string(b.Sessions)
+				return nil, nil
+			}
+		}}}
+		h.Offscreen(strings.NewReader(c.in), "7")
+		if sent != c.sent {
+			t.Errorf("%s: sessions %q, want %q", c.in, sent, c.sent)
+		}
 	}
 }

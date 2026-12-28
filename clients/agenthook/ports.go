@@ -33,8 +33,8 @@ type RunPorts struct {
 	Compact      func(session string)              // 会話のコンパクトを頼む
 }
 
-// RunRefresh は、会話 session の AI が受けたリフレッシュリクエスト due を、matomezu run にそのやり方で頼む（受けていなければ何もしない）
-func (r RunPorts) RunRefresh(session string, due aiwire.RefreshDue) {
+// Refresh は、会話 session の AI が受けたリフレッシュリクエスト due を、matomezu run にそのやり方で頼む（受けていなければ何もしない）
+func (r RunPorts) Refresh(session string, due aiwire.RefreshDue) {
 	switch due.Mode {
 	case aiwire.RefreshClear:
 		r.ClearThen(session, due.Text)

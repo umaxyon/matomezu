@@ -11,7 +11,6 @@ import (
 	"os"
 	"time"
 
-	"github.com/umaxyon/matomezu/clients/agenthook"
 	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/home"
@@ -26,20 +25,8 @@ type claudePaneCmd struct {
 func (c claudePaneCmd) Run() error {
 	return guardPaneTool(os.Stdout, c.Before, func(out io.Writer) error {
 		claudeDev()
-		return claudePaneHook(out, stdinHook(), c.Before)
+		return liveClaudeHooks().Pane(out, stdinHook(), c.Before)
 	})
-}
-
-// claudePaneHook は、フック hook の仕事。before は、使う前のフックの行か
-func claudePaneHook(out io.Writer, hook agenthook.Input, before bool) error {
-	if hook.HookEventName == "PreToolUse" {
-		return claudePaneBefore(out, hook)
-	}
-	if before {
-		return errors.New("the hook's input could not be read")
-	}
-	claudePaneNote(hook)
-	return nil
 }
 
 // guardPaneTool は、内蔵ブラウザのフックの仕事 work をする。使う前のフックの行（before）で失敗したら、使わせない答えを out に書く。ほかの行なら、失敗をそのまま返す。
@@ -67,27 +54,6 @@ func caught(run func() error) (err error) {
 	return run()
 }
 
-// claudePaneBefore は、内蔵ブラウザのツールを使う前のフック hook の仕事
-func claudePaneBefore(out io.Writer, hook agenthook.Input) error {
-	hook.Host = hookHost(claudeprogram.HooksSendHost)
-	h, err := openHome()
-	if err != nil {
-		return err
-	}
-	s, here, err := standingServer(h)
-	if err != nil {
-		return err
-	}
-	if s == nil {
-		if here && claudeprogram.PaneTool(hook.ToolName) {
-			claudeprogram.DenyTool(out, claudeprogram.PaneNoAnswer)
-		}
-		return nil
-	}
-	claudeprogram.StartPaneTool(out, hook, paneServer(s, here))
-	return nil
-}
-
 // paneForgetWait は、鍵を無効にする頼みの答えを待つ上限（答えない常駐のために、更新や削除を長く止めない）
 const paneForgetWait = 3 * time.Second
 
@@ -106,9 +72,22 @@ func forgetPaneKeys() {
 	}
 }
 
+// livePaneServer は、内蔵ブラウザの知らせを受ける、立っている常駐を引く（claudeprogram.Hooks の PaneServer）
+func livePaneServer() (*claudeprogram.PaneServer, bool, error) {
+	h, err := openHome()
+	if err != nil {
+		return nil, false, err
+	}
+	s, here, err := standingServer(h)
+	if err != nil || s == nil {
+		return nil, here, err
+	}
+	return paneServer(s, here), here, nil
+}
+
 // paneServer は、立っている常駐 s（here は、このマシンで立っていると確かめられたか）に、内蔵ブラウザの知らせを送る口
-func paneServer(s *home.Server, here bool) claudeprogram.PaneServer {
-	return claudeprogram.PaneServer{
+func paneServer(s *home.Server, here bool) *claudeprogram.PaneServer {
+	return &claudeprogram.PaneServer{
 		Screen: s.URL,
 		Here:   here,
 		Send: func(body []byte) ([]byte, error) {
@@ -132,21 +111,4 @@ func paneUnguarded(err error, here bool) bool {
 	var op *net.OpError
 	var host *mcp.HostError
 	return !here && errors.As(err, &op) && op.Op == "dial" || errors.As(err, &host) && host.Code == http.StatusNotFound
-}
-
-// claudePaneNote は、内蔵ブラウザのツールが終わった事と、ターンが終わったか利用者が止めた事を、常駐に知らせる（ほかのフックなら何もしない）
-func claudePaneNote(hook agenthook.Input) {
-	call, ok := claudeprogram.PaneNote(hook)
-	if !ok {
-		return
-	}
-	h, err := openHome()
-	if err != nil {
-		return
-	}
-	s, here, err := standingServer(h)
-	if err != nil || s == nil {
-		return
-	}
-	paneServer(s, here).TellPaneNote(call, claudeprogram.PaneNoteWait)
 }

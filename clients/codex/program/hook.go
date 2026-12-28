@@ -16,8 +16,8 @@ type Hooks struct {
 }
 
 // Stop は、ターンの終わり（割り込まれたときも）に、作業名を ADE のワークスペースの表示名に書き、呼び出しの結果に載った知らせが AI に渡ったかを確かめ、ターンの終わりとコンテキストの量を知らせる。
-// matomezu run の中でリフレッシュリクエストのやり方があるなら、割り込まれたのでないターンの終わりに、AI がする事が残っていればターンを止めずに続けさせ、
-// 無ければ、AI のリフレッシュリクエスト（会話のクリアをして文を打つ、または会話のコンパクト）を matomezu run に頼む
+// 割り込まれたのでないターンの終わりに、AI がする事が残っていればターンを止めずに続けさせる。
+// 無ければ、matomezu run の中でリフレッシュリクエストのやり方があるとき、AI のリフレッシュリクエスト（会話のクリアをして文を打つ、または会話のコンパクト）を matomezu run に頼む
 func (h Hooks) Stop(out io.Writer, hook agenthook.Input) {
 	event := hook.HookEventName
 	// matomezu run が会話のクリアかコンパクトの頼みをまだ待っているなら（下書きが消えるのを待つ間に、利用者が話しかけた）、そのまま任せる（続けさせもしない）
@@ -48,7 +48,7 @@ func (h Hooks) endTurn(out io.Writer, hook agenthook.Input, event string, keepab
 	if !refreshable {
 		return
 	}
-	h.Run.RunRefresh(hook.SessionID, h.RefreshDue(hook.SessionID))
+	h.Run.Refresh(hook.SessionID, h.RefreshDue(hook.SessionID))
 }
 
 // ContextUse は、ツールを使ったあと・会話のコンパクトのあと・許可を求めたときに、コンテキストの量を知らせる（matomezu run の中なら、それにもフックの出来事を知らせる）。
@@ -114,13 +114,13 @@ func readContextUse(hook agenthook.Input) aiwire.ContextUse {
 	return ReadContextUse(hook.TranscriptPath, Home())
 }
 
-// Talk は、ターンの始まりのフック（mismatch は、部品がこの matomezu より新しい事。新しくなければ nil）
-func (h Hooks) Talk(out io.Writer, hook agenthook.Input, mismatch *aiwire.PartMismatch) {
+// Prompt は、ターンの始まりのフック（mismatch は、部品がこの matomezu より新しい事。新しくなければ nil）
+func (h Hooks) Prompt(out io.Writer, hook agenthook.Input, mismatch *aiwire.PartMismatch) {
 	modes := h.Run.RefreshModes()
 	if hook.AgentID == "" {
 		h.Run.Notify(RunEvent(hook.HookEventName), hook.SessionID, hook.TurnID)
 	}
-	h.Prompt(out, hook, agenthook.Talk{
+	h.AnswerPrompt(out, hook, agenthook.Talk{
 		Titled:       HookSetsTitle,
 		PartMismatch: mismatch,
 		RefreshModes: modes,

@@ -193,7 +193,7 @@ func liveOpencodeHooks() opencodeprogram.Hooks {
 // Run は、待つアノテーションを添えて、ターンの始まりを知らせる
 func (c opencodePromptCmd) Run(call partCall) error {
 	hook, told := c.told(stdinHook(), call.newerPart())
-	liveOpencodeHooks().Talk(os.Stdout, hook, told)
+	liveOpencodeHooks().Prompt(os.Stdout, hook, told)
 	return nil
 }
 
@@ -251,18 +251,7 @@ type opencodeOffscreenCmd struct {
 
 // Run は、標準入力の出ていない会話の集まりを常駐に伝える。常駐を立てず、立っていない・答えないときは何もしない
 func (c opencodeOffscreenCmd) Run() error {
-	var in struct {
-		Sessions []string `json:"sessions"`
-	}
-	if err := json.NewDecoder(os.Stdin).Decode(&in); err != nil {
-		return nil
-	}
-	api := runningAPI(aiwire.OffscreenPath)
-	if api == nil {
-		return nil
-	}
-	body, _ := json.Marshal(aiwire.Offscreen{Host: c.Host, HostSpace: agenthook.HostSpace(c.Host), Sessions: append([]string{}, in.Sessions...)})
-	_, _ = api(body)
+	liveOpencodeHooks().Offscreen(os.Stdin, c.Host)
 	return nil
 }
 

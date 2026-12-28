@@ -15,7 +15,7 @@ func TestTheTurnOfASubagentIsNotTheConversations(t *testing.T) {
 			Annotations: func(string) string { used++; return "" },
 			Host:        func() string { return "" },
 		}
-		if ports.Prompt(io.Discard, ReadInput(strings.NewReader(in)), Talk{}); used != want {
+		if ports.AnswerPrompt(io.Discard, ReadInput(strings.NewReader(in)), Talk{}); used != want {
 			t.Errorf("%s: used %d times", in, used)
 		}
 	}

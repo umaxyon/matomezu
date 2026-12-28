@@ -76,6 +76,9 @@ func TestGitWorktreeTellsWorktreesApart(t *testing.T) {
 		t.Fatal(err)
 	}
 	git(repo, "init", "-q", "-b", "main")
+	if w, ok := gitWorktree(repo); !ok || w.Local == "" {
+		t.Fatal("a repository without a commit: not answered")
+	}
 	git(repo, "commit", "--allow-empty", "-q", "-m", "1")
 	git(repo, "worktree", "add", "-q", filepath.Join(root, "wt"), "-b", "feat")
 	git(root, "clone", "-q", repo, filepath.Join(root, "clone"))

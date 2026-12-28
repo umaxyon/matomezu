@@ -33,7 +33,7 @@ const (
 	FormatSplit = "split" // AI の種類を問わない JSON（利用者に見せる文・AI に足す文・題名を分けた物）。伝えることも context も無ければ何も書かない
 )
 
-// TalkedSplit は、--format split の答え（無い物は書かない）
+// TalkedSplit は、ターンの始まりの答えを、AI の種類を問わずに分けた物。--format split はこの形で書く（無い物は書かない）
 type TalkedSplit struct {
 	Message      string `json:"message,omitempty"`      // 利用者に見せる文
 	ForAI        string `json:"forAi,omitempty"`        // AI に足す文（このターンの AI への入力に添える）
@@ -63,9 +63,9 @@ type UpdateReport struct {
 	Installed string
 }
 
-// Prompt は、話しかけのフック hook: 待つアノテーションの文を添えて、ターンの始まりを常駐に知らせ、フックの答えを out に出す。
+// AnswerPrompt は、話しかけのフック hook: 待つアノテーションの文を添えて、ターンの始まりを常駐に知らせ、フックの答えを out に出す。
 // サブエージェントの中のフックなら何もしない（ここで渡す文は親の会話に宛てた物で、1 度しか渡らない）
-func (p Ports) Prompt(out io.Writer, hook Input, t Talk) {
+func (p Ports) AnswerPrompt(out io.Writer, hook Input, t Talk) {
 	if hook.AgentID != "" {
 		return
 	}
