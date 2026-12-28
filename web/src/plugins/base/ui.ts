@@ -453,7 +453,6 @@ export {
 
 import type { PrintSheetProps } from "./print-preview/ui"
 
-// ページの設定の項目とステージエントリが持つ設定の項目のコンポーネントの並び（基本設定のダイアログが使う）
 export {
   type BrowserCode,
   type BrowserInUse,

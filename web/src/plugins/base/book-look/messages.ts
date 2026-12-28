@@ -1,4 +1,4 @@
-// ブックの見た目と設定の文言
+// ブックの見た目の文言
 import { defineMessages } from "../../../core/i18n/messages"
 
 export const BOOK_LOOK_MESSAGES = defineMessages({

@@ -1,5 +1,5 @@
 // ファイルからページを作る口（外から落としたファイルをスクラップにするとき（scrap/file-drop.tsx）・書庫に取り込むとき（library/file-drop.tsx）・届いた郵便の画像を保存するとき（mail/SaveImages.tsx））:
-// ファイルからページを作れるプレゼンテーション（page-from-file.ts）を探してファイルをアセットの置き場に置くフックと、置いたアセットからページを作るフック
+// ファイルからページを作れるプレゼンテーション（assets/page-from-file.ts）を探してファイルをアセットの置き場に置くフックと、置いたアセットからページを作るフック
 
 import type { MessageKey } from "../../../core/catalog"
 import { freeTitle, titlesIn } from "../../../core/entry-titles"
