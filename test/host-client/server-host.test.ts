@@ -407,3 +407,36 @@ test("役を名乗らない hello の窓は、利用者の窓", async () => {
   const s = await connected()
   expect(s.host.role()).toBe("user")
 })
+
+// 承認待ちの AI 間メッセージ・許可の問い・自動判定の断りの、1 件ずつ
+const waiting = {
+  "pending-messages": [
+    { id: "m1", receiver: "r", senderRoom: "s", senderHost: "h", senderHostName: "H", body: "b", at: "2026-11-09" },
+  ],
+  "permission-asks": [{ id: "a1", participant: "p1", at: "2026-11-09" }],
+  "tool-denials": [{ id: "d1", participant: "p1", at: "2026-11-09" }],
+}
+const waitingIn = (store: ReturnType<typeof newStore>) => {
+  const { pendingMessages, permissionAsks, toolDenials } = store.state.getState()
+  return { "pending-messages": pendingMessages, "permission-asks": permissionAsks, "tool-denials": toolDenials }
+}
+
+test("承認待ち・許可の問い・自動判定の断りは、インスタンスとつなぐ前に届いても、つないだときに入る", async () => {
+  const server = fakeServer()
+  const loading = server.host.load()
+  server.emit("hello", { client: "c1" })
+  const { saved } = await loading
+  for (const [name, list] of Object.entries(waiting)) server.emit(name, list)
+  const store = newStore({ books: [], saved })
+  server.host.connect(store)
+  expect(waitingIn(store)).toEqual(waiting)
+})
+
+test("承認待ち・許可の問い・自動判定の断りは、つなぎ直すと空になる", async () => {
+  const s = await connected()
+  for (const [name, list] of Object.entries(waiting)) s.emit(name, list)
+  expect(waitingIn(s.store)).toEqual(waiting)
+  s.fail()
+  s.emit("hello", { client: "c2" })
+  expect(waitingIn(s.store)).toEqual({ "pending-messages": [], "permission-asks": [], "tool-denials": [] })
+})
