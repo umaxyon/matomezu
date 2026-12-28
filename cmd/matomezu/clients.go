@@ -37,6 +37,7 @@ func hookHost(send bool) string {
 // hookPorts は、フックが使う常駐などへの口（テストで差し替える）
 type hookPorts struct {
 	api        func(path string) hookAPI   // 常駐の POST path を呼ぶ口（立っていなければ nil を返す。呼ぶたびに常駐を確かめるので、要るときに呼ぶ）
+	git        gitPorts                    // git を読む口
 	permission func() permissionWaiter     // 利用者が画面で許可の問いに答えるのを待つ口（立っていなければ nil を返す）
 	notes      func(session string) string // 待つアノテーションの文
 	ren        func(dir, name string)      // 作業名を ADE のワークスペースの表示名に書く
@@ -46,7 +47,7 @@ type hookPorts struct {
 // liveHookPorts は、立っている常駐を使う口（host は、常駐に添える AI のプログラムのプロセス id を引く物）
 func liveHookPorts(host func() string) hookPorts {
 	return hookPorts{
-		api: runningAPI, permission: permissionAPI, ren: renameAdeWorkspace, host: host,
+		api: runningAPI, git: liveGit(), permission: permissionAPI, ren: renameAdeWorkspace, host: host,
 		notes: func(session string) string {
 			var b bytes.Buffer
 			writeAnnotations(&b, session)

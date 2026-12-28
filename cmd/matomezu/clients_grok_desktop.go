@@ -96,7 +96,7 @@ func renameDesktopSession(session, title string) {
 func liveDesktopHooks(part *aiwire.PartMismatch) desktopHooks {
 	// アプリの 1 つのプロセスがいくつもの会話を持つので、プロセス id は名乗らない
 	live := liveGrokHooks(part)
-	return desktopHooks{grokHooks: grokHooks{api: live.api, notes: live.notes, part: part, held: live.held}, renameSession: renameDesktopSession}
+	return desktopHooks{grokHooks: grokHooks{api: live.api, git: live.git, notes: live.notes, part: part, held: live.held}, renameSession: renameDesktopSession}
 }
 
 func stdinDesktopInput() grokdesktop.Input { return grokdesktop.ReadInput(stdinHookBytes()) }
@@ -312,7 +312,7 @@ func (h desktopHooks) preTool(in grokdesktop.Input) []byte {
 		if parent != "" {
 			hook.SessionID, hook.AgentID = parent, in.ConversationID
 		}
-		h.hold(in.ConversationID, worktreeEditNotice(hook, paths, h.api(aiwire.WorktreeEditPath)))
+		h.hold(in.ConversationID, worktreeEditNotice(hook, paths, h.git, h.api(aiwire.WorktreeEditPath)))
 	}
 	return nil
 }
@@ -322,7 +322,7 @@ func (h desktopHooks) postTool(in grokdesktop.Input) []byte {
 	h.carryByLinks(in)
 	if in.ParentOfTool(h.known) == "" {
 		hook := h.input("PostToolUse", in)
-		sendContextUse(hook, desktopContextUse, h.api(aiwire.ContextUsePath))
+		sendContextUse(hook, desktopContextUse, h.git, h.api(aiwire.ContextUsePath))
 		if in.Joins() {
 			workTitle(hook, h.api(aiwire.WorkTitlePath))
 		}
@@ -348,7 +348,7 @@ func (h desktopHooks) preCompact(in grokdesktop.Input) []byte {
 // 続けさせずに終わるなら、watch がリフレッシュを始めてよいと常駐に伝える
 func (h desktopHooks) stop(in grokdesktop.Input) []byte {
 	hook := h.input("Stop", in)
-	sendContextUse(hook, desktopContextUse, h.api(aiwire.ContextUsePath))
+	sendContextUse(hook, desktopContextUse, h.git, h.api(aiwire.ContextUsePath))
 	if !in.Completed() {
 		return nil
 	}
