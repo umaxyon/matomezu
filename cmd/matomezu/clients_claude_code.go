@@ -77,7 +77,7 @@ func claudeProjectDir() string {
 }
 
 type claudeMCPCmd struct {
-	// ReloadStamp は、プラグインを入れる側が .mcp.json の引数に書いた印（読まない。印が変わると、/reload-plugins が MCP のプロセスを新しい本体で立て直す）
+	// ReloadStamp は、プラグインを入れる側が mcp-claude-code.json の引数に書いた印（読まない。印が変わると、/reload-plugins が MCP のプロセスを新しい本体で立て直す）
 	ReloadStamp string `name:"reload-stamp" help:"The stamp the plugin's installer writes, so that /reload-plugins starts this MCP again when the plugin or matomezu changed (not read)."`
 }
 
