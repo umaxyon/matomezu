@@ -198,7 +198,7 @@ export const CONSULT_MARK = kit.definePermission({
   denies: deniesUnansweredMark,
 })
 
-// 確かめ: base 以外のプラグインのアクションが書けるアンサーシートとクエスチョン郵便は、入口の関数 answerSheetOpened で開いた物だけ（index.ts）。
+// 確かめ: base 以外のプラグインのアクションが書けるアンサーシートとクエスチョン郵便は、入口の関数 answerSheetOpened で開いた物だけ（open.ts）。
 // シートは、行った AI のワークルームの、答えのまだ無い新しいシートを足すだけ（変えない・消さない。同じバインダに答えている途中のシートが 2 つにならない）。
 // クエスチョン郵便は、同じ書き込みで足したそのシートを指す物を足すだけ（送り手・番号・届く順は、郵便の種類の持ち主の確かめ mail-kind-owner と同じに確かめる）
 function keepsOpenedSheet(c: PermissionCheck, input: PermissionInput): boolean {
