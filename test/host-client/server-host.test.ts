@@ -408,7 +408,7 @@ test("役を名乗らない hello の窓は、利用者の窓", async () => {
   expect(s.host.role()).toBe("user")
 })
 
-// 承認待ちの AI 間メッセージ・許可の問い・自動の判定の断りの、1 件ずつ
+// 承認待ちの AI 間メッセージ・許可の問い・自動判定の断りの、1 件ずつ
 const waiting = {
   "pending-messages": [
     { id: "m1", receiver: "r", senderRoom: "s", senderHost: "h", senderHostName: "H", body: "b", at: "2026-11-09" },
@@ -421,7 +421,7 @@ const waitingIn = (store: ReturnType<typeof newStore>) => {
   return { "pending-messages": pendingMessages, "permission-asks": permissionAsks, "tool-denials": toolDenials }
 }
 
-test("承認待ち・許可の問い・自動の判定の断りは、インスタンスとつなぐ前に届いても、つないだときに入る", async () => {
+test("承認待ち・許可の問い・自動判定の断りは、インスタンスとつなぐ前に届いても、つないだときに入る", async () => {
   const server = fakeServer()
   const loading = server.host.load()
   server.emit("hello", { client: "c1" })
@@ -432,7 +432,7 @@ test("承認待ち・許可の問い・自動の判定の断りは、インス�
   expect(waitingIn(store)).toEqual(waiting)
 })
 
-test("承認待ち・許可の問い・自動の判定の断りは、つなぎ直すと空になる", async () => {
+test("承認待ち・許可の問い・自動判定の断りは、つなぎ直すと空になる", async () => {
   const s = await connected()
   for (const [name, list] of Object.entries(waiting)) s.emit(name, list)
   expect(waitingIn(s.store)).toEqual(waiting)

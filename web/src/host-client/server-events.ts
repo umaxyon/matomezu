@@ -1,4 +1,4 @@
-// 常駐からの知らせ（/api/events。internal/server/hub.go）の受け手: 名前ごとに形を確かめて、確かめた状態・ホストの様子・送る列に当てる。
+// 常駐からの知らせ（/api/events。internal/server/hub.go）を受ける処理: 名前ごとに形を確かめて、確かめた状態・ホストの様子・送る列に当てる。
 // つながりそのものの知らせ（hello・too-many-windows）は serverClient が受ける
 
 import type { UnreadableNotice } from "../core/library-settle"
@@ -43,7 +43,7 @@ export interface ServerEventsDeps {
   reloadWindow: (notice?: UnreadableNotice) => void
 }
 
-// 知らせの受け手を on で付ける（on は、名前 name の知らせが届くたびに listener を呼ぶ。listener が投げたら、形の合わない知らせとして捨てる）
+// 知らせを受ける処理を on で付ける（on は、名前 name の知らせが届くたびに listener を呼ぶ。listener が投げたら、形の合わない知らせとして捨てる）
 export function listenServerEvents(
   on: (name: string, listener: (data: string) => void) => void,
   { net, confirmed, hostState, settle, client, instance, show, tellDeveloperLog, reloadWindow }: ServerEventsDeps,
