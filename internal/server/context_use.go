@@ -121,6 +121,7 @@ func (h *Hub) HeardEffort(sessionID string, p aiProgram, effort string) error {
 type hookTool struct {
 	key      string   // ツールの鍵（ツールの知らせでなければ空）
 	subagent bool     // サブエージェントの中のフックか
+	pressed  bool     // 利用者が部品のボタンで matomezu を開いている途中か（ツールは AI でなくボタンが動かした物と見る）
 	last     []string // ターンの終わりの、最後に使ったツールの呼び出しの id の並び（読めない部品は空）
 }
 
@@ -202,6 +203,9 @@ func (h *Hub) heardEventLocked(records []participantRecord, id, event string, to
 		if tool.key != "" {
 			h.permissionAnsweredLocked(id, tool.key)
 		}
+		if tool.pressed {
+			return false
+		}
 		if !tool.subagent {
 			h.deniedMovedLocked(id)
 		}
@@ -265,7 +269,8 @@ func (o Options) aiContextUse(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := o.Hub.HeardHookEvent(req.SessionID, p, req.Event, hookTool{req.Tool, req.Subagent, req.LastTools}, now); err != nil {
+	tool := hookTool{key: req.Tool, subagent: req.Subagent, pressed: o.Panes.Pressed(req.SessionID), last: req.LastTools}
+	if err := o.Hub.HeardHookEvent(req.SessionID, p, req.Event, tool, now); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}

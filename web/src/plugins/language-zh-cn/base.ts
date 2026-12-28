@@ -739,6 +739,16 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Stopped: auto mode refused a tool": "被自动模式拒绝",
   "@matomezu/base:Request to participate": "参与请求",
   "@matomezu/base:Write a rejoin": "写入重新加入",
+  "@matomezu/base:Show the button that opens matomezu in the AI's app": "在 AI 的应用中显示打开 matomezu 的按钮",
+  "@matomezu/base:Show a small bird below the message box of the AI's app. It works in Claude Desktop":
+    "在 AI 的应用的输入框下方显示一只小鸟。可在 Claude Desktop 中使用",
+  "@matomezu/base:Open matomezu": "打开 matomezu",
+  "@matomezu/base:Open beside the chat": "在旁边打开",
+  "@matomezu/base:The tab beside the chat is in front": "已将旁边的标签页切换到前面",
+  "@matomezu/base:Open it again": "重新打开",
+  "@matomezu/base:Text you have not sent will be lost": "未发送的文字会丢失",
+  "@matomezu/base:The AI is using the browser. Press this after it finishes": "AI 正在使用浏览器。请等它用完后再按",
+  "@matomezu/base:Could not open matomezu": "无法打开",
   "@matomezu/base:Name sessions by work": "按工作命名会话",
   "@matomezu/base:Name each AI's conversation by its work name, made from its workroom's name and its current work":
     "以工作名称为每个 AI 的对话命名，工作名称由其工作室的名称和当前工作组成",

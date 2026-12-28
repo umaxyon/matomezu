@@ -13,8 +13,10 @@
 // 話しかけのフックの --reloadable が、この mod が読み直すと名乗る）。読み直すかは matomezu が決める。
 // リフレッシュリクエストのどのやり方ができるかは、話しかけのフックの --refresh が名乗る。
 // ツールの使用の許可の問いに利用者が答えて許したら、そのツールが動き出す前に常駐に知らせる（鳥の許可待ちの印を下ろす。answers.ts）
+// matomezu を開くボタンも出す（open-choice.tsx）
 import type { Hook, Register } from "claude-code"
 import { Answers, type Asked, answeredInput } from "./answers"
+import { drawOpenChoice, learnOpenChoice, settleOpenRow } from "./open-choice"
 import { type Ports, readWake, Wakes } from "./wakes"
 
 const WATCH = ["matomezu", "claude-code", "watch", "--via", "mod", "--ack=mod"]
@@ -30,10 +32,14 @@ const RUN_HEARD = /^(?!(WebFetch|WebSearch)$)/
 export const register: Register = on => {
   const wakes = new Wakes()
   const answers = new Answers()
+  let onTerminal = false
+  drawOpenChoice(on)
   on("session.start", async ($, e, next) => {
     const started = await next(e)
-    // 対話の会話はプラグインの monitor が起こす
-    if (e.isInteractive) return started
+    // 対話の会話（端末）はプラグインの monitor が起こす。matomezu を開くボタンも出さない
+    onTerminal = e.isInteractive
+    if (onTerminal) return started
+    void learnOpenChoice($)
     const env = await $.process.hookEnv()
     const ports: Ports = {
       submit: text => $.prompt.submit({ text, asUser: true }),
@@ -59,9 +65,12 @@ export const register: Register = on => {
     })()
     return started
   })
-  on("turn.start", async (_, e, next) => {
+  on("turn.start", async ($, e, next) => {
     // サブエージェントのターンは見ない
-    if (e.agentId === undefined) wakes.turnStarted(e.text)
+    if (e.agentId === undefined) {
+      wakes.turnStarted(e.text)
+      void settleOpenRow($)
+    }
     return next(e)
   })
   on("command.run", async (_, e, next) => {
@@ -88,6 +97,7 @@ export const register: Register = on => {
     answers.forget()
     const aborted = e.reason === "aborted"
     if (!aborted) wakes.returnDropped()
+    if (!onTerminal) void learnOpenChoice($)
     void (async () => {
       await reloadIfDue($)
       if (!aborted) await refreshIfDue($)

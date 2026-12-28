@@ -12,7 +12,7 @@ import (
 // タブの鍵: AI の会話の中のブラウザ（内蔵ブラウザ）は AI も操作できるので、画面 cookie だけでは、利用者が押したのか AI が押したのかが分からない。
 // そこで、AI の部品の知らせで「どの会話が開いたか」が分かるタブにだけ鍵を渡し、その会話の AI がツールを動かしていない間に、利用者が押した頼みだけを通す:
 //   - 印: 部品が matomezu の番地を開く前に、番地に足す 1 度だけの物。印を付けたツールが終われば、使われていなくても消える
-//   - 渡し状: 印で開いた文書に載せる 1 度だけの物。文書は自分で作った鍵を、これと引き換えに登録する（鍵は返事に載せない。AI は返事の中身を読めるため）
+//   - 渡し状: 印で開いた文書に載せる 1 度だけの物。文書は自分で作った鍵を、これと引き換えに登録する（鍵は常駐の答えに載せない。AI は、内蔵ブラウザが受けた答えの中身を読めるため）
 //   - 番号: 会話ごとに、ツールの始まりと終わりで替わる、当てられない値。文書は利用者が押した時の番号を頼みに添える。
 //     AI が押した物は、画面が遅れて送っても番号が古いので通らない
 // 終わりの知らせが来ないままターンが終わった・止められたツールは、残りの操作をあとから行うかもしれないので、終わりが来るか期限が切れるまで、新しい鍵も渡さない。
@@ -55,14 +55,22 @@ type paneRun struct {
 }
 
 // paneSession は 1 つの会話の、AI のプログラムのプロセス id と、動いているツール（呼び出しの id で引く）と、終わりの知らせが来ないままターンが終わったツールと、
-// このターンにツールを使ったかと、今の番号と、番号が替わったら閉じる物
+// 最後のターンの終わりよりあとに AI がツールを使ったかと、利用者が部品のボタンで開いている途中の様子（途中でなければ nil）と、今の番号と、番号が替わったら閉じる物
 type paneSession struct {
 	host    string
 	running map[string]paneRun
 	left    map[string]paneRun
 	used    bool
+	button  *paneButton
 	seq     string
 	changed chan struct{}
+}
+
+// paneButton は、利用者が部品のボタンで matomezu を開いている途中の様子: 押す前に AI がツールを使っていたかと、押してから始まったツールの数と、終わりの知らせが来なくても終わったと見る時刻
+type paneButton struct {
+	used   bool
+	starts int
+	ends   time.Time
 }
 
 // PaneTabs は、内蔵ブラウザのタブの鍵と、それを決める会話の様子
@@ -128,6 +136,9 @@ func (p *PaneTabs) Start(call aiwire.PaneCall) []string {
 	lasts := time.Duration(min(max(call.Seconds, 0), int(paneRunMax/time.Second))) * time.Second
 	s.running[call.Call] = paneRun{call.Touches, call.Types || call.Touches, now.Add(lasts)}
 	s.used = true
+	if s.button != nil {
+		s.button.starts++
+	}
 	s.stepLocked()
 	if call.Touches {
 		p.voidLocked(call.Session)
@@ -185,8 +196,51 @@ func (p *PaneTabs) Lingers(session string) time.Duration {
 	return 0
 }
 
+// paneButtonMax は、部品のボタンで開き終えた知らせを待つ長さの上限
+const paneButtonMax = 2 * time.Minute
+
+// Press は、会話 session の利用者が、部品のボタンで matomezu を開き始めた知らせ。このあと部品が動かすツールは、AI が使った物に数えない（Released）
+func (p *PaneTabs) Press(session string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	s := p.sessionLocked(session)
+	s.button = &paneButton{used: s.used, ends: p.now().Add(paneButtonMax)}
+}
+
+// Released は、部品がボタンの仕事を終えた知らせ。tools は、部品が動かした内蔵ブラウザのツールの数。
+// 押してから始まったツールがその数だけなら、AI は使っていないので、使った印を押す前に戻す（戻さないと、次のターンを利用者が止めただけで、鍵が無効になる）
+func (p *PaneTabs) Released(session string, tools int) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	s := p.sessions[session]
+	if s == nil || s.button == nil {
+		return
+	}
+	b := s.button
+	s.button = nil
+	if b.ends.After(p.now()) && b.starts == tools && len(s.running) == 0 {
+		s.used = b.used
+	}
+}
+
+// Pressed は、会話 session の利用者が、部品のボタンで開いている途中か
+func (p *PaneTabs) Pressed(session string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	s := p.sessions[session]
+	return s != nil && s.button != nil && s.button.ends.After(p.now())
+}
+
+// Busy は、会話 session の内蔵ブラウザで、今開いても鍵を渡せないツールが動いているか、動いているかもしれないか
+func (p *PaneTabs) Busy(session string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.sessions[session] != nil && p.touchedLocked(session)
+}
+
 // Stop は、会話 session のターンが終わったか、利用者が止めた（interrupted）知らせ。終わりの知らせが来ていないツールがあるか、
 // ツールを使ったターンを利用者が止めたなら、残りの操作があとから届いても通らないように、その会話の鍵を無効にする
+// （部品のボタンが動かしているツールも、AI の物と見分けずに無効にする。利用者はもう一度押せばよい）
 func (p *PaneTabs) Stop(session string, interrupted bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -196,6 +250,9 @@ func (p *PaneTabs) Stop(session string, interrupted bool) {
 	}
 	cut := len(s.running) > 0 || interrupted && s.used
 	s.used = false
+	if s.button != nil {
+		s.button.used = false
+	}
 	if !cut {
 		return
 	}

@@ -48,7 +48,7 @@ export function useCanSend(): boolean {
   return usePaneSending() === "ready"
 }
 
-// ふだんのブラウザで matomezu を開く関数。開けなければ投げる
+// 通常のブラウザで matomezu を開く関数。開けなければ投げる
 export function useOpenUsualBrowser(): () => Promise<void> {
   return useInstance().openUsualBrowser
 }

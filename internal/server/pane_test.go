@@ -219,7 +219,7 @@ func TestAPaneIsNotAWindowThatAnswersPermissions(t *testing.T) {
 	h.Leave(pane.conn)
 }
 
-// 鍵の有る窓からも、鍵が無効になった窓からも、ふだんのブラウザで開ける。コードは窓に返さない
+// 鍵の有る窓からも、鍵が無効になった窓からも、通常のブラウザで開ける。コードは窓に返さない
 func TestAPaneOpensTheUsualBrowser(t *testing.T) {
 	t.Parallel()
 	var opened []string

@@ -12,6 +12,7 @@ import {
   LETTER_ICON,
   NO_HOST_PEERS,
   useArrivalMarquee,
+  useCanSend,
   useHostPeers,
   useOpenDialogInRecentStage,
   useShowBookmarks,
@@ -54,6 +55,7 @@ export function PairingRequestDialog({ args, onClose }: DialogProps<{ request: s
   const { perform } = useActions()
   const request = useRecord(PAIRING_REQUEST.id, args.request)
   const on = { record: args.request }
+  const canSend = useCanSend()
   const canAccept = useAllowedOn(PAIRING_ACCEPT.id, {}, on).ok
   const canDecline = useAllowedOn(PAIRING_DECLINE.id, {}, on).ok
   const answer = (action: typeof PAIRING_ACCEPT.id | typeof PAIRING_DECLINE.id) => {
@@ -75,10 +77,10 @@ export function PairingRequestDialog({ args, onClose }: DialogProps<{ request: s
           </p>
           <Code code={request.code} />
           <div className={styles.buttons}>
-            <ActionButton danger disabled={!canDecline} onClick={() => answer(PAIRING_DECLINE.id)}>
+            <ActionButton danger disabled={!canDecline || !canSend} onClick={() => answer(PAIRING_DECLINE.id)}>
               {t("Decline")}
             </ActionButton>
-            <ActionButton primary disabled={!canAccept} onClick={() => answer(PAIRING_ACCEPT.id)}>
+            <ActionButton primary disabled={!canAccept || !canSend} onClick={() => answer(PAIRING_ACCEPT.id)}>
               {t("Accept")}
             </ActionButton>
           </div>
