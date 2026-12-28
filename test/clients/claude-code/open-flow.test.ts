@@ -2,6 +2,7 @@
 import { expect, test } from "bun:test"
 import {
   type Choice,
+  keptAnswer,
   openBeside,
   openedTab,
   type Ports,
@@ -38,6 +39,17 @@ function app(tabs: unknown, choice: Choice | null = { running: true, url: URL },
   }
   return { ports, calls }
 }
+
+test("常駐が字を答えなければ前の字を、立っていなければ全部を、前のまま覚えておく", () => {
+  const last = { show: true, words: { open: "matomezu を開く" } }
+  expect(keptAnswer({ running: true, show: true, words: {} }, last)).toEqual(last)
+  expect(keptAnswer({ running: true, show: true, words: { open: "Open matomezu" } }, last).words).toEqual({
+    open: "Open matomezu",
+  })
+  expect(keptAnswer({ running: false }, last)).toEqual(last)
+  // ボタンを知らない古い常駐
+  expect(keptAnswer({ running: true, show: false }, last)).toEqual({ show: false, words: last.words })
+})
 
 test("開いているタブを、名前の書き方が違っても見つけ、前に出ている物を先に選ぶ", () => {
   const tabs = listed(

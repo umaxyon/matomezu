@@ -30,7 +30,7 @@ const OPEN = "mcp__Claude_Browser__preview_start"
 const NAVIGATE = "mcp__Claude_Browser__navigate"
 const SHOW = "mcp__ccd_view__show_pane"
 
-// WORDS は、常駐が一度も答えていない間の字（常駐が答えた字は、その上に重ねる）
+// WORDS は、常駐が一度も字を答えていない間の字（常駐が答えた字は、その上に重ねる）
 export const WORDS: MatomezuOpenWords = {
   open: "Open matomezu",
   beside: "Open beside the chat",
@@ -50,6 +50,16 @@ export function readChoice(line: string): Choice | null {
   } catch {
     return null
   }
+}
+
+// Last は、常駐が最後に答えた、鳥を出すかと字
+export type Last = Pick<Choice, "show" | "words">
+
+// keptAnswer は、答え choice のあとに覚えておく物。常駐が立っていなければ前のまま。
+// 字が空なら、常駐は利用者の言語をまだ知らないので、字だけ前のまま
+export function keptAnswer(choice: Choice, last: Last): Last {
+  if (!choice.running) return last
+  return { show: choice.show, words: Object.keys(choice.words ?? {}).length > 0 ? choice.words : last.words }
 }
 
 // openedTab は、内蔵ブラウザのタブの一覧（ツールの返事）から、番地 url の matomezu を開いているタブの id を探す（前に出ている物を先に）。

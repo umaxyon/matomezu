@@ -3,7 +3,17 @@
 // 会話の始まりとターンの終わりに訊き直すので、利用者が設定を変えると、次のターンの終わりに変わる。常駐が立っていない間は、最後の答えのとおりに出す（一度も答えていなければ出す。押すと常駐を立てる）。
 // 知らない古い matomezu なら、何も出さない
 import { atom, type Hook, type Register, read, update } from "claude-code"
-import { type Choice, openBeside, type Ports, type Row, readChoice, reopenBeside, WORDS } from "./open-flow"
+import {
+  type Choice,
+  keptAnswer,
+  type Last,
+  openBeside,
+  type Ports,
+  type Row,
+  readChoice,
+  reopenBeside,
+  WORDS,
+} from "./open-flow"
 
 const OPEN_CHOICE = ["matomezu", "claude-code", "open-choice"]
 const OPEN_START = ["matomezu", "claude-code", "open-choice", "--start"]
@@ -15,7 +25,6 @@ const BIRD = "🐦"
 
 // LAST は、matomezu が最後に答えた、鳥を出すかと字を、会話をまたいで覚える所の鍵
 const LAST = "openChoice"
-type Last = Pick<Choice, "show" | "words">
 
 const shown = atom({ plugin: "matomezu", key: "openShown" } as const, false)
 const row = atom({ plugin: "matomezu", key: "openRow" } as const, { kind: "closed" })
@@ -113,9 +122,7 @@ async function ask($: Engine, argv: readonly string[], ...more: string[]): Promi
     const choice = ran.exitCode === 0 ? readChoice(ran.stdout.trim()) : null
     if (choice === null) return null
     const last = await lastAnswer($)
-    // 字が空なら、matomezu は利用者の言語をまだ知らない（前の字のまま出す）
-    const said = Object.keys(choice.words ?? {}).length > 0 ? choice.words : last.words
-    const now: Last = choice.running ? { show: choice.show, words: said } : last
+    const now = keptAnswer(choice, last)
     await update($, shown, () => now.show !== false)
     if (now.words) await update($, words, was => ({ ...was, ...now.words }))
     if (JSON.stringify(now) !== JSON.stringify(last)) await $.store.set(LAST, now).catch(() => undefined)

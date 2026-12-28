@@ -36,6 +36,13 @@ func TestTheOpenButtonFollowsTheUsersSettings(t *testing.T) {
 	if got, _ := askOpenChoice(t, s.URL, "a"); got.Show || got.Words["beside"] != "横で開く" {
 		t.Fatalf("turned off = %+v", got)
 	}
+	// 利用者が言語を選んでいれば、起動し直したあと窓が 1 つも来ていなくても、その言語の字を答える
+	hub.mu.Lock()
+	hub.lastLang = ""
+	hub.mu.Unlock()
+	if got, _ := askOpenChoice(t, s.URL, "a"); got.Words["beside"] != "横で開く" {
+		t.Fatalf("with a chosen language, before any window = %+v", got)
+	}
 }
 
 // 内蔵ブラウザの窓は、通常のブラウザの窓に数えない
