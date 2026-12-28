@@ -245,9 +245,6 @@ func (h *Hub) performHeld(p Perform) (Performed, []pendingReceive, error) {
 		h.applyWrites(plan, out, p, by, act)
 		return done, nil, nil
 	}
-	if p.catalogValue != "" {
-		plan.untouched = true
-	}
 	h.acts++
 	leaving, leavingRooms := h.leavingParticipants(out.Records)
 	h.applyWrites(plan, out, p, by, act)

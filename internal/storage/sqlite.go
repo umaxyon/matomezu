@@ -101,63 +101,6 @@ func Stamp(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000Z
 
 func now() string { return Stamp(time.Now()) }
 
-func (s *sqlStorage) Touched() (map[string]string, error) {
-	// ブックごとの、フォルダを書いた時刻・その中のページとバインダを書いた時刻・バインダの中のページを書いた時刻・開いた時刻の、いちばん新しい物。
-	// 返すのはブック（library.go）と、開いた時刻だけが残る物（フォルダの行もエントリも無い id）。バインダは、入っているブックの時刻に数えるので、それ自身は返さない。
-	// 書庫ホームとフォルダは返さない（ブックの時刻は、入っているフォルダに数えない）
-	notBook, err := s.notBookFolders()
-	if err != nil {
-		return nil, err
-	}
-	rows, err := s.db.Query(`SELECT id, MAX(t) FROM (
-		SELECT id, updated_at AS t FROM folders
-		UNION ALL SELECT e.folder, p.updated_at FROM pages p JOIN entries e ON e.id = p.id
-		UNION ALL SELECT e.folder, f.updated_at FROM folders f JOIN entries e ON e.id = f.id
-		UNION ALL SELECT up.folder, p.updated_at FROM pages p JOIN entries e ON e.id = p.id JOIN entries up ON up.id = e.folder
-		UNION ALL SELECT id, at FROM opened) AS w
-		WHERE id IN (SELECT id FROM folders) OR id NOT IN (SELECT id FROM entries) GROUP BY id`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[string]string{}
-	for rows.Next() {
-		var id, at string
-		if err := rows.Scan(&id, &at); err != nil {
-			return nil, err
-		}
-		if !notBook[id] {
-			out[id] = at
-		}
-	}
-	return out, rows.Err()
-}
-
-// notBookFolders は、ブックでないフォルダの行の id（一番上のフォルダ・フォルダ・バインダ。本文が読めない行はブックに数える）
-func (s *sqlStorage) notBookFolders() (map[string]bool, error) {
-	rows, err := s.db.Query(`SELECT id, body FROM folders`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[string]bool{}
-	for rows.Next() {
-		var id, body string
-		if err := rows.Scan(&id, &body); err != nil {
-			return nil, err
-		}
-		if role := RoleOf(json.RawMessage(body)); role != "" && !IsBookRole(role) {
-			out[id] = true
-		}
-	}
-	return out, rows.Err()
-}
-
-func (s *sqlStorage) Open(id, at string) error {
-	_, err := s.db.Exec(`INSERT INTO opened (id, at) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET at = excluded.at`, id, at)
-	return err
-}
-
 func (s *sqlStorage) Pages() ([]Page, error) {
 	rows, err := s.db.Query(`SELECT id, body, version FROM pages ORDER BY id`)
 	if err != nil {
@@ -252,11 +195,6 @@ func (s *sqlStorage) Apply(b Batch) error {
 				continue
 			}
 			if _, err := tx.Exec(`INSERT INTO entries (id, folder) VALUES (?, ?)`, e.ID, e.Folder); err != nil {
-				return err
-			}
-		}
-		for _, id := range b.RemovedBooks {
-			if _, err := tx.Exec(`DELETE FROM opened WHERE id = ?`, id); err != nil {
 				return err
 			}
 		}

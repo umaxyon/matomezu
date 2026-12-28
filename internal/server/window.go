@@ -41,7 +41,6 @@ type client struct {
 	focused     int64               // 最後にフォーカスされた順（大きいほど新しい。つないだときも 1 つ進める）
 	viewSeq     int64               // 受けた見ているものの番号（窓が知らせるたびに増やす。古い番号の知らせは捨てる）
 	lang        string              // 窓が知らせた今の言語（POST /api/view。まだ知らせが無ければ空）
-	shown       []string            // いまその窓に見えているブック（touched.go。新しく見えたブックだけを「開いた」とする。コントロールセンターがカレントスクリーンの間は空）
 	held        []string            // いまその窓のブックスクリーンが開いているステージエントリ（ブックと、ブックの外のページの id。ページとフォルダの id は状態の中で重ならないので、id だけで持つ。隠れている物も含む。trash.go。AI はゴミ箱に入れられない）
 	editLocks   map[string][]string // 利用者がその窓で直している物（ページかブックの id → その中の物の id の並び。editlock.go）
 	recordLocks map[string][]string // 利用者がその窓で直しているレコード（対象の種類の id → レコードの id の並び。editlock.go）
@@ -221,7 +220,6 @@ func (h *Hub) SetView(clientID string, view json.RawMessage, locks Locks, opened
 	}
 	if len(view) > 0 && !stale {
 		c.view = view
-		h.opened(c, view)
 		close(h.viewed)
 		h.viewed = make(chan struct{})
 	}
@@ -487,4 +485,20 @@ func (h *Hub) send(c *conn, name string, v any) {
 		fmt.Fprintln(os.Stderr, stamp(), "window", c.id, "is cut off: too many events waiting")
 		h.drop(c)
 	}
+}
+
+// windowView は、窓が知らせた最近のブックスクリーンと、後ろに隠れた物、ほかに見えている物。show の行き先を確かめる
+type windowView struct {
+	screen
+	Hidden    *screen  `json:"hidden"`
+	AlsoShown []screen `json:"alsoShown"`
+}
+
+type screen struct {
+	Stages   []stageOfScreen `json:"stages"`
+	CanSplit bool            `json:"canSplit"`
+}
+
+type stageOfScreen struct {
+	ID string `json:"id"`
 }

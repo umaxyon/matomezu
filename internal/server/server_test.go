@@ -548,7 +548,7 @@ func TestBooksAreKeptWithVersions(t *testing.T) {
 	// 起動したときに足したドキュメントは除いて比べる
 	if code, body := send(t, "GET", s.URL+"/api/data", "", nil); code != 200 ||
 		!strings.HasPrefix(withoutDocuments(body), `{"annotations":{},"bookAnnotations":{},"counters":{},"folders":[{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[]},"version":2},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":1},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":1}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginClosures":{},"pluginProblems":{"dropped":[],"owners":{},"warned":[],"unmet":{},"failed":{}},"plugins":[],"recordAnnotations":[],"recordedCalls":{},"records":{}`) ||
-		!strings.HasSuffix(withoutYardBooksJSON(body), `},"settings":null,"tendedRecords":[],"touched":{},"unreadableBooks":[]}`) {
+		!strings.HasSuffix(withoutYardBooksJSON(body), `},"settings":null,"tendedRecords":[],"unreadableBooks":[]}`) {
 		t.Fatalf("empty data = %d %s", code, body)
 	}
 	book := func(title string) string {
@@ -563,9 +563,8 @@ func TestBooksAreKeptWithVersions(t *testing.T) {
 	if code, body := put("B", 1); code != 200 || body != `{"version":2}` {
 		t.Fatalf("update = %d %s", code, body)
 	}
-	// 触れた時刻（touched）は書いた時刻なので、その前までを比べる
 	want := `{"annotations":{},"bookAnnotations":{},"counters":{},"folders":[{"id":"b1","folder":{"folderRole":"book","id":"b1","lineup":[],"title":"B"},"version":2},{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[{"id":"b1","kind":"book"}]},"version":3},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":1},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":1}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginClosures":{},"pluginProblems":{"dropped":[],"owners":{},"warned":[],"unmet":{},"failed":{}},"plugins":[],"recordAnnotations":[],"recordedCalls":{},"records":{}`
-	if code, body := send(t, "GET", s.URL+"/api/data", "", nil); code != 200 || !strings.HasPrefix(withoutDocuments(body), want) || !strings.Contains(withoutYardBooksJSON(body), `"touched":{"b1":"`) {
+	if code, body := send(t, "GET", s.URL+"/api/data", "", nil); code != 200 || !strings.HasPrefix(withoutDocuments(body), want) {
 		t.Fatalf("data = %d %s", code, withoutDocuments(body))
 	}
 }
@@ -585,9 +584,8 @@ func TestResetForTestLeavesOnlyTheGivenBooks(t *testing.T) {
 	folder := func(id string) string {
 		return `{"id":"` + id + `","folder":{"folderRole":"book","id":"` + id + `","lineup":[],"title":"` + id + `"},"version":1}`
 	}
-	// 触れた時刻（touched）は置いた時刻なので、その前までを比べる
-	want := `{"annotations":{},"bookAnnotations":{},"counters":{},"folders":[` + folder("b2") + `,` + folder("b3") + `,{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[{"id":"b3","kind":"book"},{"id":"b2","kind":"book"}]},"version":7},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":2},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":2}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginClosures":{},"pluginProblems":{"dropped":[],"owners":{},"warned":[],"unmet":{},"failed":{}},"plugins":[],"recordAnnotations":[],"recordedCalls":{},"records":{},"settings":null,"tendedRecords":[],"touched":{`
-	if code, body := send(t, "GET", s.URL+"/api/data", "", nil); code != 200 || !strings.HasPrefix(withoutDocuments(body), want) {
+	want := `{"annotations":{},"bookAnnotations":{},"counters":{},"folders":[` + folder("b2") + `,` + folder("b3") + `,{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[{"id":"b3","kind":"book"},{"id":"b2","kind":"book"}]},"version":7},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":2},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":2}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginClosures":{},"pluginProblems":{"dropped":[],"owners":{},"warned":[],"unmet":{},"failed":{}},"plugins":[],"recordAnnotations":[],"recordedCalls":{},"records":{},"settings":null,"tendedRecords":[],"unreadableBooks":[]}`
+	if code, body := send(t, "GET", s.URL+"/api/data", "", nil); code != 200 || withoutDocuments(body) != want {
 		t.Fatalf("data = %d %s", code, body)
 	}
 	// AI に見せる並びは、置いた順
@@ -670,12 +668,12 @@ func listen(t *testing.T, url string) <-chan string {
 	return lines
 }
 
-// next は次の知らせ（ブックに触れた時刻の知らせ touched と、keepAlive ごとの keep と、AI の呼び出しが callsAnnounceGap 空いたときの participant-calls は飛ばす。touched は nextTouched で、ほかは nextAny で読む）
+// next は次の知らせ（keep と participant-calls は飛ばす）
 func next(t *testing.T, lines <-chan string) string {
 	t.Helper()
 	for {
 		l := nextAny(t, lines)
-		if !strings.HasPrefix(l, "touched ") && l != "keep {}" && !strings.HasPrefix(l, "participant-calls ") {
+		if l != "keep {}" && !strings.HasPrefix(l, "participant-calls ") {
 			return l
 		}
 	}
@@ -692,13 +690,29 @@ func nextAny(t *testing.T, lines <-chan string) string {
 	}
 }
 
-// nextTouched は次の、ブックに触れた時刻の知らせ（ほかの知らせは飛ばす）
-func nextTouched(t *testing.T, lines <-chan string) string {
-	t.Helper()
-	for {
-		if l := nextAny(t, lines); strings.HasPrefix(l, "touched ") {
-			return l
+// 作成と書き換えの間にブックを開いても、窓には変更の知らせだけが届く
+func TestOpeningAndWritingABookSendNoTouchedTime(t *testing.T) {
+	t.Parallel()
+	s := newServer(t, nil)
+	lines := listen(t, s.URL)
+	next(t, lines)
+	for base := 0; base < 2; base++ {
+		if code, body := send(t, "PUT", s.URL+"/api/books-for-test/b1", fmt.Sprintf(`{"book":{"id":"b1","title":"v%d","lineup":[]},"base":%d}`, base, base), nil); code != 200 {
+			t.Fatalf("write = %d %s", code, body)
 		}
+		if got := next(t, lines); !strings.HasPrefix(got, "changed ") {
+			t.Fatalf("event = %s", got)
+		}
+		if base == 0 {
+			if code, body := send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":{"entry":{"kind":"book","id":"b1"}}}`, nil); code >= 300 {
+				t.Fatalf("view = %d %s", code, body)
+			}
+		}
+	}
+	code, body := send(t, "GET", s.URL+"/api/data", "", nil)
+	var data map[string]json.RawMessage
+	if code != 200 || json.Unmarshal([]byte(body), &data) != nil || data["touched"] != nil {
+		t.Fatalf("data = %d %s", code, body)
 	}
 }
 
@@ -971,7 +985,7 @@ func TestABookWithBindersIsAssembledTheSameAfterARestart(t *testing.T) {
 		`{"kind":"binder","id":"f1","title":"スライド","pageType":"@matomezu/slide-page:slide","lineup":[]},` +
 		`{"kind":"binder","id":"f2","title":"空","pageType":"@matomezu/slide-page:slide","lineup":[]}]}`
 	path := filepath.Join(t.TempDir(), "data.db")
-	// read は、AI に見せるブックと、画面に渡すページとフォルダ（触れた時刻の前まで）
+	// read は、AI に見せるブックと、画面に渡すページとフォルダ
 	read := func(s *httptest.Server) (string, string) {
 		code, shown := send(t, "GET", s.URL+"/api/ai/books/b1", "", ai)
 		if code != 200 {
@@ -1184,33 +1198,6 @@ func TestAICannotTrashABookBehindTheControlCenter(t *testing.T) {
 	}
 }
 
-// コントロールセンターがカレントスクリーンの間、後ろのブックスクリーンのブックは開いたことにならない。ブックスクリーンがカレントスクリーンに戻ったら開いたことになる
-func TestTouchedIgnoresTheBookScreenBehindTheControlCenter(t *testing.T) {
-	t.Parallel()
-	s := newServer(t, nil)
-	screen := listen(t, s.URL)
-	next(t, screen)
-	touched := func() map[string]string {
-		_, body := send(t, "GET", s.URL+"/api/data", "", nil)
-		var data struct {
-			Touched map[string]string `json:"touched"`
-		}
-		if err := json.Unmarshal([]byte(body), &data); err != nil {
-			t.Fatal(err)
-		}
-		return data.Touched
-	}
-	send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":{"current":"plain-screen","hidden":{"entry":{"kind":"book","id":"b0"},"stages":[{"id":"s1","entry":{"kind":"book","id":"b0"}}]}},"seq":1}`, nil)
-	if got := touched(); got["b0"] != "" {
-		t.Fatalf("touched behind the control center = %v", got)
-	}
-	send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":{"current":"book-screen","entry":{"kind":"book","id":"b0"},"stages":[{"id":"s1","entry":{"kind":"book","id":"b0"}}]},"seq":2}`, nil)
-	nextTouched(t, screen)
-	if got := touched(); got["b0"] == "" {
-		t.Fatalf("touched after the book screen became the current screen = %v", got)
-	}
-}
-
 // AI の view は、コントロールセンターがカレントスクリーンの間、カレントスクリーンの種類（current）と、隠れているブックスクリーンの entry・page（hidden）を分けて返す。
 // show は隠れているブックスクリーンのステージを指せる
 func TestViewSeparatesTheHiddenBookScreen(t *testing.T) {
@@ -1233,7 +1220,7 @@ func TestViewSeparatesTheHiddenBookScreen(t *testing.T) {
 }
 
 // 上下に並べて見えているほかのブックスクリーン（alsoShown）: AI の view はそれぞれに awaiting を添え、show はそのステージを指せ（分けられるかはそのブックスクリーンの canSplit）、
-// そのブックは開いたことになる。窓が開いていると知らせたステージエントリ（opened）は、AI はゴミ箱に入れられない
+// 窓が開いていると知らせたステージエントリ（opened）は、AI はゴミ箱に入れられない
 func TestViewAddsTheOtherBookScreensOnView(t *testing.T) {
 	t.Parallel()
 	s := newServer(t, nil)
@@ -1245,7 +1232,6 @@ func TestViewAddsTheOtherBookScreensOnView(t *testing.T) {
 	next(t, a)
 	send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":{"current":"book-screen","entry":{"kind":"book","id":"b1"},"page":"p1","stage":"s1","stages":[{"id":"s1","entry":{"kind":"book","id":"b1"}}],"canSplit":true,"shownAt":1,`+
 		`"alsoShown":[{"shownAt":2,"entry":{"kind":"book","id":"b2"},"page":"p2","stage":"s2","stages":[{"id":"s2","entry":{"kind":"book","id":"b2"}},{"id":"s3","entry":{"kind":"book","id":"b2"}}],"canSplit":false}]},"opened":["b1","b2"],"focused":true}`, nil)
-	nextTouched(t, a)
 	_, got := send(t, "GET", s.URL+"/api/ai/view", "", writer)
 	if !strings.Contains(got, `"alsoShown":[{"awaiting":[],"canSplit":false,"entry":{"kind":"book","id":"b2"}`) || !strings.Contains(got, `"shownAt":1`) {
 		t.Fatalf("view = %s", got)
@@ -1262,13 +1248,6 @@ func TestViewAddsTheOtherBookScreensOnView(t *testing.T) {
 	trash := `{"action":"@matomezu/base:entry-trash","args":{"entry":"b2"}}`
 	if _, got := send(t, "POST", s.URL+"/api/ai/perform", trash, writer); got != `{"ok":false,"reason":"open-on-screen"}` {
 		t.Fatalf("ai trash of the other book on view = %s", got)
-	}
-	_, body := send(t, "GET", s.URL+"/api/data", "", nil)
-	var data struct {
-		Touched map[string]string `json:"touched"`
-	}
-	if err := json.Unmarshal([]byte(body), &data); err != nil || data.Touched["b2"] == "" {
-		t.Fatalf("touched = %v (%v)", data.Touched, err)
 	}
 }
 
@@ -1416,17 +1395,10 @@ func TestShowGoesToTheLastFocusedWindow(t *testing.T) {
 			t.Errorf("show %s = %s; want %s", body, got, reason)
 		}
 	}
-	// ブックに触れた時刻の知らせ（窓が b1 を開いた）はどの窓にも届くので飛ばす
-	for {
-		select {
-		case l := <-a:
-			if strings.HasPrefix(l, "touched ") {
-				continue
-			}
-			t.Fatalf("a window not focused last got %s", l)
-		default:
-		}
-		break
+	select {
+	case l := <-a:
+		t.Fatalf("a window not focused last got %s", l)
+	default:
 	}
 }
 
@@ -1604,69 +1576,6 @@ func TestWindowWarningsAreGatheredForAI(t *testing.T) {
 	}
 	if code, _ := send(t, "POST", s.URL+"/api/warnings", `{"client":"c1","warnings":[]}`, map[string]string{"Origin": "https://evil.example"}); code != 403 {
 		t.Fatalf("from another site = %d", code)
-	}
-}
-
-func TestTouchedIsWhenABookWasOpenedOrWritten(t *testing.T) {
-	t.Parallel()
-	s := newServer(t, nil)
-	screen := listen(t, s.URL)
-	next(t, screen)
-	// 書くと、そのブックに触れた時刻を知らせ、/api/data にも出る
-	send(t, "PUT", s.URL+"/api/books-for-test/b1", `{"book":`+drawing+`,"base":0}`, nil)
-	if got := nextTouched(t, screen); !strings.Contains(got, `"book":"b1"`) {
-		t.Fatalf("touched after writing = %s", got)
-	}
-	// 窓に新しく出たブックは開いた時刻を残す（DB に無いブックも）
-	view := func(seq int, books ...string) {
-		stages := ""
-		for i, b := range books {
-			if i > 0 {
-				stages += ","
-			}
-			stages += fmt.Sprintf(`{"id":"s%d","entry":{"kind":"book","id":"%s"}}`, i+1, b)
-		}
-		send(t, "POST", s.URL+"/api/view", fmt.Sprintf(`{"client":"c1","view":{"entry":{"kind":"book","id":"%s"},"stages":[%s]},"seq":%d}`, books[0], stages, seq), nil)
-	}
-	touched := func() map[string]string {
-		_, body := send(t, "GET", s.URL+"/api/data", "", nil)
-		var data struct {
-			Touched map[string]string `json:"touched"`
-		}
-		if err := json.Unmarshal([]byte(body), &data); err != nil {
-			t.Fatal(err)
-		}
-		return data.Touched
-	}
-	view(1, "b0", "b1")
-	if got := nextTouched(t, screen); !strings.Contains(got, `"book":"b0"`) && !strings.Contains(got, `"book":"b1"`) {
-		t.Fatalf("touched after opening = %s", got)
-	}
-	first := touched()
-	if first["b0"] == "" || first["b1"] == "" {
-		t.Fatalf("touched = %v", first)
-	}
-	// 出したままのブックは、ほかの知らせ（カレントの操作など）があっても開き直さない
-	time.Sleep(5 * time.Millisecond)
-	view(2, "b0", "b1")
-	if got := touched(); got["b0"] != first["b0"] || got["b1"] != first["b1"] {
-		t.Fatalf("kept on screen = %v; want %v", got, first)
-	}
-	// 一度消えてまた出たら、開き直した。時刻は新しい方を残すので、時計が戻った（WSL が時計を合わせ直すなど）ときは、前の時刻を過ぎるまで出し直す
-	seq := 3
-	var got map[string]string
-	for deadline := time.Now().Add(5 * time.Second); ; {
-		view(seq, "b0")
-		time.Sleep(5 * time.Millisecond)
-		view(seq+1, "b0", "b1")
-		seq += 2
-		if got = touched(); got["b1"] > first["b1"] || time.Now().After(deadline) {
-			break
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	if got["b1"] <= first["b1"] || got["b0"] != first["b0"] {
-		t.Fatalf("shown again = %v; was %v", got, first)
 	}
 }
 

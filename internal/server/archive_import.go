@@ -127,7 +127,6 @@ func (h *Hub) importStaged(s *stagedArchive, replace bool, steps *archiveSteps) 
 	if plan == nil {
 		return refusedArchive{archiveNotImportable}
 	}
-	plan.untouched = true
 	if !steps.startWriting() {
 		return refusedArchive{archiveCancelled}
 	}

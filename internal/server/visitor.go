@@ -15,7 +15,7 @@ import (
 // 書庫（ページ・フォルダ）とアノテーションは、ゴミ箱と、中を見せると名乗らないバックヤード（定義の shownToVisitors。定義の無い物も）の行と中の物を除いた物、追加プラグインは、有効の物の、画面を組むのに要る物だけ、
 // レコードは見せる種類（定義が shownToVisitors を書いた種類）だけ、
 // 利用者の設定は値を渡す項目（同じく定義が名乗る）だけ。参加者の様子・ホスト・更新・承認待ちの AI 間メッセージなどは渡さない。
-// 読み物（GET /api/data）と変わりの知らせ（changed）は、ここで削る。ほかの知らせは、broadcastVisitors か broadcastAllAbout などで、ビジターの窓に見せる物を分けて送る物だけが届く
+// 読み物（GET /api/data）と変わりの知らせ（changed）は、ここで削る。ほかの知らせは、broadcastVisitorsで、ビジターの窓に見せる物を分けて送る物だけが届く
 
 // visitorTrims は、読み物か知らせの項目 → ビジターの窓に渡す物だけにする関数（渡せない形なら nil。h.mu を持って呼ぶ）。
 // 項目を渡すには、ここに削り方を書く（書いていない項目は渡らない）
@@ -34,7 +34,6 @@ var visitorData = visitorTrims{
 	"plugins":           (*Hub).visitorPlugins,
 	"enabledPlugins":    (*Hub).visitorEnabledPlugins,
 	"pluginClosures":    (*Hub).visitorClosures,
-	"touched":           (*Hub).visitorByID,
 	"unreadableBooks":   (*Hub).visitorUnreadable,
 }
 
@@ -290,16 +289,6 @@ func (h *Hub) visitorSees(id string) bool {
 	return true
 }
 
-// broadcastAllAbout は、エントリ id についての知らせを、ビジターの窓も含めて全部のつながりに知らせる（ビジターの窓には、id を見せるときだけ。h.mu を持って呼ぶ）
-func (h *Hub) broadcastAllAbout(id, name string, v any) {
-	sees := h.visitorSees(id)
-	for cid, c := range h.conns {
-		if _, window := h.clients[cid]; window || sees {
-			h.send(c, name, v)
-		}
-	}
-}
-
 // visitorRows は、ページかフォルダの行（読み物の storage.Page・storage.Folder の並びか、知らせの {id, page か folder, version} の並び）の、ビジターの窓に渡す物。
 // 見せない行は除く。ただし、前にビジターの窓に渡した行（visitorHanded）が見せない所へ移ったか消えたなら、消した知らせにする（窓から消える）。
 // 読めない物のフォルダの行は、並びから見せない物を除く（ほかの形なら nil。h.mu を持って呼ぶ）
@@ -388,21 +377,6 @@ func (h *Hub) visitorIDs(v any) any {
 		return nil
 	}
 	return slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return !h.visitorSees(id) })
-}
-
-// visitorByID は、ブック id → 触った時刻のうち、ビジターの窓に見せるブックの物（ほかの形なら nil。h.mu を持って呼ぶ）
-func (h *Hub) visitorByID(v any) any {
-	byID, ok := v.(map[string]string)
-	if !ok {
-		return nil
-	}
-	out := make(map[string]string, len(byID))
-	for id, at := range byID {
-		if h.visitorSees(id) {
-			out[id] = at
-		}
-	}
-	return out
 }
 
 // visitorAnnotations は、ページ id → アノテーションの並びのうち、ビジターの窓に見せるページの、見せる種類の物（ほかの形なら nil。h.mu を持って呼ぶ）

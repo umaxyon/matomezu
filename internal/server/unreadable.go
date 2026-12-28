@@ -70,7 +70,7 @@ func (h *Hub) allRows() (pages, folders []json.RawMessage) {
 }
 
 // settleLibrary は、書庫を今の機能台帳に合わせて整える: 読めない物を読めない物のフォルダへ移し、読めるようになった物を在った所へ戻し、足りないシステムフォルダを足して、
-// 名前の重なりに番号を付ける（core/library-settle.ts の settleLibrary が決める。1 回の書き込みで。触れた時刻は残さない）。
+// 名前の重なりに番号を付ける（core/library-settle.ts の settleLibrary が決める。1 回の書き込みで）。
 // quiet なら窓に知らせない（起動の途中・窓が読み直す所）。そうでなければ、変えた行を changed で知らせる。
 // 移した・戻した物、足したシステムフォルダ、名前に番号を付けた物と、読めない物の warning（W032）が変わったときは、常駐のログに書く。失敗は止めず、失敗している間は warning（W033）を持つ
 // 返すのは、移した物を訳（番号と無いタイプと原因の定義のプラグイン）ごとに数えた物と、戻した物の数と、版を移し替えたページの数（窓が読み直したあとに知らせるため。失敗したときは何も移っていない）
@@ -307,7 +307,7 @@ func (h *Hub) purgeUnreadable(id string) (bool, error) {
 	return true, nil
 }
 
-// writeUnreadable は、書庫を整える（settleLibrary）・読めない物を消す行の変わり pages・folders と、消えるエントリに結び付くレコードを消す変わり records を、perform と同じ書き込みで 1 回に書く（触れた時刻は残さない。quiet なら窓に知らせない）。
+// writeUnreadable は、書庫を整える（settleLibrary）・読めない物を消す行の変わり pages・folders と、消えるエントリに結び付くレコードを消す変わり records を、perform と同じ書き込みで 1 回に書く（quiet なら窓に知らせない）。
 // 変わるブック（並びを変えたブック・消すブック）は組み直して確かめ直し、消すページのアノテーションも消す（h.mu を持って呼ぶ）
 func (h *Hub) writeUnreadable(pages, folders []engine.RowChange, records []engine.RecordChange, quiet bool) error {
 	if len(pages) == 0 && len(folders) == 0 {
@@ -332,7 +332,6 @@ func (h *Hub) writeUnreadable(pages, folders []engine.RowChange, records []engin
 		return fmt.Errorf("the rows to write are already in the world")
 	}
 	plan.quiet = quiet
-	plan.untouched = true
 	if err := h.store.Apply(plan.batch); err != nil {
 		return err
 	}

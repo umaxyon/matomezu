@@ -78,15 +78,13 @@ func bulkProject(t *testing.T, hub *Hub, store *refusing, c *client) string {
 	return project
 }
 
-// drained は、窓 c に届いている知らせ（touched を除く）
+// drained は、窓 c に届いている知らせ
 func drained(c *client) []event {
 	got := []event{}
 	for {
 		select {
 		case ev := <-c.ch:
-			if ev.name != "touched" {
-				got = append(got, ev)
-			}
+			got = append(got, ev)
 		default:
 			return got
 		}

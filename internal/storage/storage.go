@@ -1,5 +1,5 @@
 // Package storage は、常駐が持つ物の置き場所: ページとフォルダ、利用者の設定、アノテーション、レコードと番号の表、横断検索の探す文字、アセット、
-// AI 編集チケット、常駐だけが持つ参加者の記録と外れた参加者の記録、ブックに触れた時刻。
+// AI 編集チケット、常駐だけが持つ参加者の記録と外れた参加者の記録。
 //
 // 置き場所は Storage の型 1 つにまとめ、SQLite（sqlite.go）はその実装の 1 つ。置き場所を替えても、常駐の API と画面は変わらない。
 // ページとフォルダの中身は JSON のまま持ち、中を解釈しない（形を決めるのは画面と同じ core のスキーマ）。
@@ -158,7 +158,6 @@ type Batch struct {
 	Pages             []RowWrite
 	Folders           []RowWrite
 	Entries           []EntryPut // 入っているフォルダが変わったエントリ（足した・消した・動かした）。消す分（Folder が空）を先に、入れる分を後に当てる
-	RemovedBooks      []string   // 消したブックの id（そのブックを開いた時刻を消す。ページとフォルダは Pages・Folders に Removed で並べる）
 	Settings          *UserBody
 	Annotations       []PageBody
 	RecordAnnotations []RecordBody    // レコードごとのアノテーションの並びの置き換え
@@ -233,9 +232,6 @@ type Storage interface {
 	AIEditTickets() (json.RawMessage, error)
 	// PutAIEditTickets は、AI 編集チケットの並びの全部を body にする（空の並びなら消す）
 	PutAIEditTickets(body json.RawMessage) error
-	// Touched は、フォルダの id ごとの、開いたか書いた時刻の新しい方（Stamp の形）。書いた時刻は、そのフォルダと、その下（バインダの中まで）のページとフォルダを書いた時刻。
-	// 開いた時刻は、置き場所に無い id にも残る
-	Touched() (map[string]string, error)
 	// PutAsset はアセットを置く（同じ id がもう在れば何もしない。中身で決まる id なので、在れば同じ物）
 	PutAsset(a Asset) error
 	// Asset は id のアセット（中身も。無ければ nil）
@@ -255,8 +251,6 @@ type Storage interface {
 	// CarryFileAssets は、置いてある全部の運搬ファイルの id と、その中の物が指すアセットの id、RemoveCarryFiles は ids の運搬ファイルを消す
 	CarryFileAssets() (map[string][]string, error)
 	RemoveCarryFiles(ids []string) error
-	// Open は、ブック id を開いた時刻を at にする
-	Open(id, at string) error
 	// BackupTo は、今のデータの全部を、無いファイル path へ写す（在れば断る）
 	BackupTo(path string) error
 	// Changes は、開いてから書いた行の数（前に見た数と比べて、書き込みがあったかを見分ける）

@@ -120,7 +120,7 @@ var backyardRow = regexp.MustCompile(`\{"id":"[^"]+","folder":\{"folderRole":"ba
 var yardBookRef = regexp.MustCompile(`\{"kind":"book","id":"([^"]+)","workKey":\{[^{}]*\}\},?`)
 
 // withoutYardBooksJSON は、/api/data の答え body から、バックヤードに直に在るブック（プロジェクト情報のブックなど）の行と、
-// その中のバインダ・ページ・バインダ背景の行と、触れた時刻と、バックヤードの並びのエントリを除いた物
+// その中のバインダ・ページ・バインダ背景の行と、バックヤードの並びのエントリを除いた物
 func withoutYardBooksJSON(body string) string {
 	type row struct {
 		ID     string
@@ -152,7 +152,6 @@ func withoutYardBooksJSON(body string) string {
 		if text, ok := texts[id]; ok {
 			body = strings.Replace(strings.Replace(body, text+",", "", 1), text, "", 1)
 		}
-		body = regexp.MustCompile(`"`+regexp.QuoteMeta(id)+`":"[^"]*",?`).ReplaceAllString(body, "")
 		for _, e := range rows[id].Folder.Lineup {
 			drop(e.ID)
 		}
