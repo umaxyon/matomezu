@@ -731,7 +731,7 @@ test("問いをサブミットすると、そのステージを覆って ✓「�
   const first = (await data.json()) as { records: Record<string, Record<string, object>> }
   const receipts = Object.values(first.records["@matomezu/base:answer-receipt"] ?? {})
   expect(receipts).toHaveLength(1)
-  expect(receipts[0]).toMatchObject({ title: "配置の相談", unheld: true })
+  expect(receipts[0]).toMatchObject({ title: "配置の相談", "@unheld": true })
   expect(receipts[0]).not.toHaveProperty("answers")
   await expect(page.getByRole("button", { name: "閉じる", exact: true })).toHaveCount(0)
   await expect(page.getByText("回答済み", { exact: true })).toHaveCount(0)

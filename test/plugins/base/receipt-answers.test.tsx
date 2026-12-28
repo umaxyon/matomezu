@@ -1,6 +1,7 @@
 // 控えの問いと答えのウィジェット ReceiptAnswers: 窓が後読みフィールドを持っていない間は「読み込み中」、届いたら答えを見せる
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, render, screen } from "@testing-library/react"
+import type { SubjectDef } from "../../../web/src/core/def/subject"
 import { unheldRecordOf } from "../../../web/src/core/held-records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { ANSWER_RECEIPT } from "../../../web/src/plugins/base"
@@ -39,16 +40,33 @@ const whole = {
 const light = unheldRecordOf(ANSWER_RECEIPT.heldLater, whole)
 const mail = { id: "m1", kind: "@matomezu/base:question-mail", props: { sheet: "s1", title: "x" }, sentAt: AT } as never
 
-test("抜いた行には、問いの写し・送った答え・答えが無い", () => {
-  expect(light).toEqual({
-    id: "s1",
-    book: "b1",
-    title: "名前の決め",
-    workroom: "r1",
-    openedAt: AT,
-    submittedAt: AT,
-    unheld: true,
-  })
+test("控えの索引キー・指す先・AI に見せる 1 行は、抜いた行でも同じ（後読みフィールドを読まない）", () => {
+  const def = ANSWER_RECEIPT as unknown as SubjectDef
+  const read = (row: unknown) => [
+    Object.values(def.keys ?? {}).map(k => k.of(row as never)),
+    def.refers?.(row as never),
+    def.aiBrief?.(row as never, undefined as never),
+  ]
+  expect(read(light)).toEqual(read(whole))
+  // 足したら、ここで抜いた行でも同じかを確かめる
+  expect([def.check, def.annotations, def.boundRecords]).toEqual([undefined, undefined, undefined])
+})
+
+test("届いた中身が形に合わなければ、待ちのまま頼み直しを繰り返さず、描いている間は持ち続ける", () => {
+  const store = createMatomezu({ controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja", plugins: BUILTIN_UI })
+  const receive = (row: unknown) =>
+    act(() =>
+      store.receive({ ...worldRows([]), settings: {}, records: { [ANSWER_RECEIPT.id]: { s1: row } } } as never, []),
+    )
+  receive(light)
+  render(
+    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+      <ReceiptAnswers receipt="s1" />
+    </MatomezuProvider>,
+  )
+  receive({ ...whole, answers: "broken" })
+  expect(screen.queryByRole("status")).toBeNull()
+  expect(store.state.getState().askedRecords).toEqual([{ subject: ANSWER_RECEIPT.id, id: "s1" }])
 })
 
 test("中身が届くまで読み込み中と出し、届いたら問いを出す。描いている間だけ中身を頼む。郵便の印は抜いた行でも済み", () => {

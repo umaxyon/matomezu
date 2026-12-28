@@ -63,7 +63,7 @@ function answersMoved(
 }
 
 // 控え receipt が写したクエスチョンのページ（画面がタイプのビューで描く形）
-const receiptPages = (receipt: AnswerReceipt): readonly ItemPage[] => receipt.pages as readonly ItemPage[]
+export const receiptPages = (receipt: AnswerReceipt): readonly ItemPage[] => receipt.pages as readonly ItemPage[]
 
 // 参加した AI に添える件数
 const RECEIPTS_SHOWN = 3
@@ -171,12 +171,8 @@ export function latestReceipt(receipts: readonly AnswerReceiptRow[]): AnswerRece
 // 問うた 1 回の問いのページが無いとき（シートのクエスチョンが無いか、ブックの中身を持っていない）
 export const NO_ASKED_PAGES: readonly ItemPage[] = []
 
-// 問うた 1 回 asked の、画面が見せる問いのページ: 控えならサブミットの時の写し、シートならブック book（中身を持っていなければ NO_BOOK）の中のクエスチョンの今のページ
-export function askedPages(
-  asked: AnswerSheet | AnswerReceipt,
-  book: StageLineup | typeof NO_BOOK,
-): readonly ItemPage[] {
-  if (!("state" in asked)) return receiptPages(asked)
-  if (book === NO_BOOK || findBinder(book, asked.binder) === NO_BINDER) return NO_ASKED_PAGES
-  return pagesIn(book, asked.binder)
+// アンサーシート sheet の、画面が見せる問いのページ（ブック book は、中身を持っていなければ NO_BOOK。控えの問いはウィジェット ReceiptAnswers が見せる）
+export function askedPages(sheet: AnswerSheet, book: StageLineup | typeof NO_BOOK): readonly ItemPage[] {
+  if (book === NO_BOOK || findBinder(book, sheet.binder) === NO_BINDER) return NO_ASKED_PAGES
+  return pagesIn(book, sheet.binder)
 }

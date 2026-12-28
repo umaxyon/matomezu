@@ -1,0 +1,10 @@
+.loading {
+  margin: 12px 20px;
+  min-height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: var(--skin-text-muted);
+  background: var(--skin-surface-muted);
+}

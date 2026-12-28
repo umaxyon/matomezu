@@ -5,7 +5,6 @@ import { pageType } from "../../../core/core-catalog"
 import { versionsDiffer } from "../../../core/page-versions"
 import type { ItemPage } from "../../../core/placed"
 import { NO_RECORD } from "../../../core/records"
-import { NO_BOOK } from "../../../store/commands/def"
 import { useMessages } from "../../../ui/i18n"
 import { PluginViewBoundary } from "../../../ui/plugin-view-boundary"
 import { RECORD_WAITING, useWholeRecord } from "../../../ui/record-hooks"
@@ -13,9 +12,10 @@ import { useCoreCatalog, useUiCatalog } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import { useAnchorsScroll } from "../stand/anchor-context"
 import { EmojiText } from "../text/EmojiText"
+import { LoadingArea } from "../utils/LoadingArea"
 import styles from "./AskedAnswers.module.css"
 import { NO_ANSWER } from "./index"
-import { ANSWER_RECEIPT, askedPages } from "./receipt"
+import { ANSWER_RECEIPT, receiptPages } from "./receipt"
 
 declare module "../../../core/catalog" {
   interface PresentationViewExtras {
@@ -48,16 +48,10 @@ export function AskedAnswers({
 
 // アンサー控え receipt（id）の、写したページと答え。中身が届くまでは、灰色の面に読み込み中と出す
 export function ReceiptAnswers({ receipt }: { receipt: string }) {
-  const t = useMessages(kit)
   const whole = useWholeRecord(ANSWER_RECEIPT.id, receipt)
   if (whole === NO_RECORD) return null
-  if (whole === RECORD_WAITING)
-    return (
-      <p className={styles.waiting} role="status">
-        {t("Loading answers")}
-      </p>
-    )
-  return <AskedAnswers pages={askedPages(whole, NO_BOOK)} answers={whole.answers} />
+  if (whole === RECORD_WAITING) return <LoadingArea />
+  return <AskedAnswers pages={receiptPages(whole)} answers={whole.answers} />
 }
 
 // クエスチョンのページ 1 枚と答え（そのタイプの answerView が無ければページの名前だけ）。

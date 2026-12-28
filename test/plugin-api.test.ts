@@ -710,6 +710,7 @@ test("matomezu/ui が出す名前", () => {
     "Line",
     "LineIcon",
     "LinePart",
+    "LoadingArea",
     "LockToggle",
     "MAC_FIREWALL_NOT_BLOCKING",
     "MAIL_ACTIONS",

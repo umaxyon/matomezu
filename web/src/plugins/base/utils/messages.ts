@@ -1,4 +1,4 @@
-// 経った時間（「〜前」）と、同じ名前で断られた原因と、領域の最大化のボタン（MaxButton.tsx）の文言。
+// 経った時間（「〜前」）と、同じ名前で断られた原因と、領域の最大化のボタン（MaxButton.tsx）と、中身を待つ面（LoadingArea.tsx）の文言。
 // utils の部品は、base の定義の関数の組（kit）を読まずに、文言だけの組 UTILS_TEXT で引く
 import { defineMessages } from "../../../core/i18n/messages"
 import { pluginMessages } from "../../../store/kit"
@@ -23,5 +23,8 @@ const MAX_BUTTON_MESSAGES = defineMessages({
   "Restore area": { en: "Restore size", ja: "元の大きさに戻す" },
 })
 
-export const UTILS_MESSAGES = joinMessages(ELAPSED_MESSAGES, MAX_BUTTON_MESSAGES)
+// 後から届く中身を待つ面（LoadingArea.tsx）
+const LOADING_MESSAGES = defineMessages({ Loading: { en: "Loading…", ja: "読み込み中…" } })
+
+export const UTILS_MESSAGES = joinMessages(ELAPSED_MESSAGES, LOADING_MESSAGES, MAX_BUTTON_MESSAGES)
 export const UTILS_TEXT = pluginMessages(BASE_ID, UTILS_MESSAGES)
