@@ -3,6 +3,7 @@ import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, render } from "@testing-library/react"
 import { defineMessages } from "../../../web/src/core/i18n/messages"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { CONTENT_AREAS } from "../../../web/src/plugins/control-center/slots"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
 import { pluginKit } from "../../../web/src/store/kit"
@@ -43,8 +44,8 @@ test("幅が境目をまたいで並びが替わっても、画面の中身は�
   const AREA = defineWidget({
     id: kit.name("area"),
     title: kit.message("Extra") as never,
-    slots: ["@matomezu/control-center:content-areas"],
-    place: "@matomezu/control-center:content-areas",
+    slots: [CONTENT_AREAS],
+    place: CONTENT_AREAS,
     "@matomezu/control-center:content-area-tile": { title: kit.message("Extra") as never, icon: <span>E</span> },
     view: () => {
       drawn++
