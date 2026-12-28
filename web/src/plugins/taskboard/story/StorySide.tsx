@@ -228,7 +228,8 @@ function RemoveButton({ disabled, onClick }: { disabled: boolean; onClick: () =>
   )
 }
 
-// 登録したストーリー story を消すボタン（ビジターの窓では出さない）
+// 登録したストーリー story を消すボタン（ビジターの窓では出さない）。押してから常駐の答えが届くまでは押せない
+// （完了したチケットの多いストーリーは、消えるまでに間がある）。消えれば枠ごと無くなるので、押せる形に戻すのは断られたときだけ
 function RemoveStoryButton({
   story,
   check: done,
@@ -239,8 +240,15 @@ function RemoveStoryButton({
   const actions = useActions()
   const on = { record: story.id }
   const removing = useAllowedOn(STORY_REMOVE.id, {}, on)
+  const [sent, setSent] = useState(false)
   if (!removing.ok && removing.hidden) return null
-  return <RemoveButton disabled={!removing.ok} onClick={() => done(actions.perform(STORY_REMOVE.id, {}, on))} />
+  const remove = async () => {
+    setSent(true)
+    const answer = await actions.performConfirmed(STORY_REMOVE.id, {}, on)
+    if (!answer.ok) setSent(false)
+    done(answer)
+  }
+  return <RemoveButton disabled={!removing.ok || sent} onClick={() => void remove()} />
 }
 
 // 枠の上の帯の右: 様子のラベルと、［終了させる］か［再開］（ビジターの窓では出さない）
