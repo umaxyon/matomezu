@@ -3,7 +3,6 @@ package main
 import (
 	"errors"
 	"os"
-	"time"
 
 	"github.com/umaxyon/matomezu/clients/agenthook"
 	museprogram "github.com/umaxyon/matomezu/clients/muse/program"
@@ -35,8 +34,8 @@ func museDev() {
 // Muse は会話ごとに MCP を立て直す。呼び出しのメタデータに依存せず、
 // 参加と、MCP を開き直したあとの呼び出しに同じ会話の id を付ける。
 func museMCP(session string) mcpCmd {
-	return mcpCmd{ai: museprogram.Title, Session: session, SessionEndsWith: "program", sessions: true,
-		rootSession: func(string) string { return session }, AdeWorkspace: adeWorkspaceName, WatchArgs: []string{"muse", "watch", "--session", session}}
+	return mcpCmd{ai: museprogram.Title, Session: session, SessionEndsWith: museprogram.SessionEndsWith, sessions: true,
+		rootSession: func(string) string { return session }, AdeWorkspace: adeWorkspaceName, WatchArgs: museprogram.WatchArgs(session)}
 }
 
 func (museMCPCmd) Run() error {
@@ -65,8 +64,8 @@ func (c museWatchCmd) Run() error {
 // 同じ端末で会話が替わると MCP ごと止まるので、この見張りの間は同じ id。
 func (c museWatchCmd) watch() *watchCmd {
 	return &watchCmd{
-		Host: c.Host, MaxNotice: museprogram.MaxNotice, Deliver: []string{selfExecutable(), "muse", "deliver"},
-		Opened: &openedLook{sessions: func() []string { return []string{c.Session} }, endWithHost: true, waits: []time.Duration{0, time.Second, 3 * time.Second}},
+		Host: c.Host, MaxNotice: museprogram.MaxNotice, Deliver: append([]string{selfExecutable()}, museprogram.DeliverArgs...),
+		Opened: &openedLook{sessions: func() []string { return []string{c.Session} }, endWithHost: museprogram.SessionEndsWith == "program", waits: museprogram.OpenedWaits},
 	}
 }
 

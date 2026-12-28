@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os/exec"
 	"strings"
+	"time"
 
 	"github.com/umaxyon/matomezu/clients/agentio"
 )
@@ -16,10 +17,19 @@ const (
 	ManifestDir   = ".claude-plugin"
 	PackageFolder = "muse-plugin"
 	SessionEnv    = "MUSE_SESSION_ID"
+	// 端末は会話を一つずつ持ち、/new・/clear で MCP だけを立て直す。
+	SessionEndsWith = "program"
 	// Muse の上限は 8192 バイト。watch の長さは文字数なので、UTF-8 の最大幅で割る。
 	MaxNotice   = 8192 / 4
 	InstallNote = "In a terminal, review the hooks and MCP server with muse plugins inspect matomezu, then run muse plugins approve matomezu if you trust them. Open a new Muse Code terminal session."
 )
+
+func WatchArgs(session string) []string {
+	return []string{"muse", "watch", "--session", session}
+}
+
+var DeliverArgs = []string{"muse", "deliver"}
+var OpenedWaits = []time.Duration{0, time.Second, 3 * time.Second}
 
 var Remove = [][]string{{"muse", "plugins", "remove", "matomezu"}}
 
