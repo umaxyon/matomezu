@@ -49,11 +49,11 @@ export function createLocalWrites(deps: {
       // 読み直した状態の上で、送り途中の本物の書き込みを先に、ビジターの窓の物をその上に行い直す。投げるアクションバルクは、断られたものと同じに落とし、あとの行い直しを続ける。
       // 送り途中の物は、ここでは知らせない（送る列には残り、常駐が断れば、その答えで列が知らせる。常駐が行えば、次の状態に戻ってくる）。ビジターの窓の物で断られた物は捨てる
       const { catalog, controlCenter, actor } = defs()
-      const replayDeps = { catalog: catalog.core, controlCenter, lang: now.lang, actor, newId }
+      const replayDeps = { catalog: catalog.core, controlCenter, lang: getState().lang, actor, newId }
       const real = replayedOn(read, [...sending, ...localBulks], now, replayDeps)
       if (real.refused.size > 0) localBulks = localBulks.filter(b => !real.refused.has(b))
       // 窓の中だけの書き込みは、その上に行い直す（断られた物も捨てずに持ち、次に読み直したときにまた行う）
-      if (!now.windowOnly) return real.data
+      if (!getState().windowOnly) return real.data
       windowWrites.base = real.data
       return replayedOn(real.data, windowWrites.bulks, now, { ...replayDeps, inWindowOnly: true }).data
     },
