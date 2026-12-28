@@ -11,6 +11,13 @@ import { KEPT_RELEASE_NOTE } from "./kept"
 
 export const NOTES_READS: readonly string[] = [PROJECT.id, TICKET.id, STORY.id, KEPT_RELEASE_NOTE.id]
 
+// 行に使うフィールドだけの、チケットのレコードの形（何百枚も読むので、ほかのフィールドは確かめない）
+const LINE_TICKET = {
+  record: TICKET.record
+    .pick({ id: true, number: true, story: true, updatedAt: true, completedAt: true, releaseNote: true })
+    .strip(),
+}
+
 // 読み口 read で、ブックの workKey key のプロジェクトの、リリースノートの行
 export function releaseNoteLinesOf(key: WorkKey, read: RecordReader) {
   if (key.subject !== PROJECT.id) return []
@@ -21,12 +28,20 @@ export function releaseNoteLinesOf(key: WorkKey, read: RecordReader) {
       { key: "project", eq: project.id },
       { key: "releaseNote", eq: "written" },
     ])
-    .map(t => parsedRecord(TICKET, t))
-  const groupOf = (story: string | undefined) => {
-    const found = story === undefined ? NO_RECORD : recordIn(read, STORY, story)
+    .map(t => parsedRecord(LINE_TICKET, t))
+  const readGroup = (story: string) => {
+    const found = recordIn(read, STORY, story)
     return found === NO_RECORD || found.project !== project.id
       ? ("none" as const)
       : { id: found.id, name: found.name, order: found.number }
+  }
+  // ストーリーの id → まとまり（同じストーリーの行が多いので、1 度だけ引く）
+  const groups = new Map<string, ReturnType<typeof readGroup>>()
+  const groupOf = (story: string | undefined) => {
+    if (story === undefined) return "none" as const
+    const group = groups.get(story) ?? readGroup(story)
+    groups.set(story, group)
+    return group
   }
   // 消したチケットから残した行（行の id はそのレコードの id。開き方が無いので、押しても開かない）
   const kept = read.find(KEPT_RELEASE_NOTE.id, [{ key: "project", eq: project.id }]).flatMap(r => {

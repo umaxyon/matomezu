@@ -3,7 +3,7 @@
 // コンテンツエリアの下にはフッタフレームを 1 つ置き、出している画面の定義の footer が名指す物（スロット footer-frames に置いたウィジェット）を描く。フッタフレームを出す画面はその上のメインフレームに描き、
 // 同じフッタを名指す画面どうしを替えても、フッタフレームは動かずに上だけが替わる。出している画面がコンテンツエリアの全部を覆う名乗り（AreaModal）の間は、フッタフレームも暗くして押せなくする。フッタフレームを出さない画面の間と、画面いっぱいを使う名乗りの間は、枠が出ていく（retreatOf）。
 // コンテンツエリアに出す画面は、このスクリーンの値として画面の場所に入る（CONTENT_AREA。どれを出すかは areas.tsx）
-import { type ReactNode, useMemo, useRef, useState } from "react"
+import { memo, type ReactNode, useMemo, useRef, useState } from "react"
 import { usePluginState, useSlotWidgetIds, useUiCatalog } from "../../../plugin-api/ui"
 import {
   ControlCenterMaximizeScope,
@@ -28,6 +28,9 @@ import { footerOf, NO_FOOTER, retreatOf } from "./frame"
 import styles from "./Screen.module.css"
 import { ScreenPane } from "./ScreenPane"
 import { SideColumnSlot } from "./SideColumnSlot"
+
+// コンテンツエリアに出す画面の中身。スクリーンの値（幅が狭いか・メニューの開け閉めなど）が変わっても、画面の中身は描き直さない
+const AreaView = memo(({ View }: { View: () => ReactNode }) => <View />)
 
 export function ControlCenterScreen() {
   const contentLandmark = useLandmarkRef<HTMLDivElement>(CONTENT_AREA_LANDMARK.id)
@@ -173,11 +176,11 @@ export function ControlCenterScreen() {
                   {footer !== undefined ? (
                     <div className={styles.overRoom}>
                       <div className={styles.aboveRoom} data-max={retreat.footer}>
-                        <View />
+                        <AreaView View={View} />
                       </div>
                     </div>
                   ) : (
-                    <View />
+                    <AreaView View={View} />
                   )}
                 </ControlCenterMaximizeScope>
               </ScreenPane>

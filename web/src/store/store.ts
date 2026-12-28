@@ -103,6 +103,12 @@ const hostRefused = (a: { reason: string; kind?: string; message?: string; permi
   by: "host",
 })
 
+// 行 a と b が、同じ値の同じ並びか（中身は比べない）
+const sameRows = (a: LibraryRows, b: LibraryRows): boolean =>
+  a.unreadableBooks === b.unreadableBooks && sameItems(a.pages, b.pages) && sameItems(a.folders, b.folders)
+const sameItems = (a: readonly unknown[], b: readonly unknown[]): boolean =>
+  a === b || (a.length === b.length && a.every((v, i) => v === b[i]))
+
 function startLang(catalog: CoreCatalog, lang: Lang | readonly string[] = []): Lang {
   return detectLang(typeof lang === "string" ? [lang] : lang, catalog.langTags)
 }
@@ -128,7 +134,15 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   let rows = startRows(options)
   // 行 rows を今の機能台帳で読んだ書庫（窓の書庫の表は、起動・知らせ・組み直しのどれも、常駐のエンジンと同じ readLibrary で読む）と、読めない物のフォルダの直下の物
   // 常駐が読めないと決めたブックは判じない。読めないブックは、その warning と、ほかを画面が判じて読めなかった物の和
+  // 行も機能台帳も前に読んだときと同じなら、読み直さずに前に読んだ物を返す（知らせの多くは、ページとフォルダの行を変えない）
+  let loaded: { rows: LibraryRows; catalog: CoreCatalog; library: LibraryLoaded } | undefined
   const loadRows = (): LibraryLoaded => {
+    if (loaded && loaded.catalog === catalog && sameRows(loaded.rows, rows)) return loaded.library
+    const library = readRows()
+    loaded = { rows, catalog, library }
+    return library
+  }
+  const readRows = (): LibraryLoaded => {
     const host = rows.unreadableBooks ?? []
     const read = readLibrary(catalog, rows.pages, rows.folders, {
       window: true,
@@ -852,32 +866,36 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     const participantLive = kept(also.participantLive, now.participantLive)
     const recordedCalls = kept(also.recordedCalls, now.recordedCalls)
     const tendedRecords = kept(also.tendedRecords, now.tendedRecords)
-    commit({
-      ...(touched === now.touched ? {} : { touched }),
-      ...(participantCalls === now.participantCalls ? {} : { participantCalls }),
-      ...(participantReady === now.participantReady ? {} : { participantReady }),
-      ...(participantLive === now.participantLive ? {} : { participantLive }),
-      ...(recordedCalls === now.recordedCalls ? {} : { recordedCalls }),
-      ...(tendedRecords === now.tendedRecords ? {} : { tendedRecords }),
-      ...(tables.pages === now.pages ? {} : { pages: tables.pages }),
-      ...(tables.folders === now.folders ? {} : { folders: tables.folders }),
-      ...(trash === now.trash ? {} : { trash }),
-      ...(books === now.books ? {} : { books }),
-      ...(tables.pages === now.pages && tables.folders === now.folders
-        ? {}
-        : { window: followLibraryIn(now.window, catalog, { books, ...tables }, records, now) }),
-      ...(settings === now.settings ? {} : { settings, lang: langOf(catalog, settings, fallback) }),
-      ...(annotations === now.annotations ? {} : { annotations }),
-      ...(recordAnnotations === now.recordAnnotations ? {} : { recordAnnotations }),
-      ...(bookAnnotations === now.bookAnnotations ? {} : { bookAnnotations }),
-      ...(records === now.records ? {} : { records }),
-      ...(counters === now.counters ? {} : { counters }),
-      ...(unreadable === now.unreadable ? {} : { unreadable }),
-      ...(partial === now.partial ? {} : { partial }),
-      ...(catalogHidden === now.catalogHidden ? {} : { catalogHidden }),
-      ...(unreadableFolder === now.unreadableFolder ? {} : { unreadableFolder }),
+    // 入れた値と、それで見えた変更の履歴を、1 回で知らせる
+    together(() => {
+      commit({
+        ...(touched === now.touched ? {} : { touched }),
+        ...(participantCalls === now.participantCalls ? {} : { participantCalls }),
+        ...(participantReady === now.participantReady ? {} : { participantReady }),
+        ...(participantLive === now.participantLive ? {} : { participantLive }),
+        ...(recordedCalls === now.recordedCalls ? {} : { recordedCalls }),
+        ...(tendedRecords === now.tendedRecords ? {} : { tendedRecords }),
+        ...(tables.pages === now.pages ? {} : { pages: tables.pages }),
+        ...(tables.folders === now.folders ? {} : { folders: tables.folders }),
+        ...(trash === now.trash ? {} : { trash }),
+        ...(books === now.books ? {} : { books }),
+        ...(tables.pages === now.pages && tables.folders === now.folders
+          ? {}
+          : { window: followLibraryIn(now.window, catalog, { books, ...tables }, records, now) }),
+        ...(settings === now.settings ? {} : { settings, lang: langOf(catalog, settings, fallback) }),
+        ...(annotations === now.annotations ? {} : { annotations }),
+        ...(recordAnnotations === now.recordAnnotations ? {} : { recordAnnotations }),
+        ...(bookAnnotations === now.bookAnnotations ? {} : { bookAnnotations }),
+        ...(records === now.records ? {} : { records }),
+        ...(counters === now.counters ? {} : { counters }),
+        ...(unreadable === now.unreadable ? {} : { unreadable }),
+        ...(partial === now.partial ? {} : { partial }),
+        ...(catalogHidden === now.catalogHidden ? {} : { catalogHidden }),
+        ...(unreadableFolder === now.unreadableFolder ? {} : { unreadableFolder }),
+      })
+      checkSeen()
+      return true
     })
-    checkSeen()
   }
   const instance: MatomezuInstance<Ps> = {
     ...defs,

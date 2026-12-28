@@ -60,14 +60,19 @@ export function rowChanges(was: Library, now: Library): TableChanges {
 // 中身の変わったページ・フォルダも、値の同じ所（変わっていないアイテムなど）は今の値を使う（core/same.ts の dataSettledOn）
 export function settledOn(next: Library, now: Library): Library {
   const settled = <T>(a: Readonly<Record<string, T>>, b: Readonly<Record<string, T>>) => {
-    const kept: Record<string, T> = {}
-    for (const [id, v] of Object.entries(a)) {
+    const ids = Object.keys(a)
+    let same = ids.length === Object.keys(b).length
+    const puts: Record<string, T> = {}
+    for (const id of ids) {
+      const v = a[id] as T
       const old = b[id]
-      kept[id] = old !== undefined && old !== v ? dataSettledOn(v, old) : v
+      if (old === v) continue
+      const value = old === undefined ? v : dataSettledOn(v, old)
+      if (value !== old) same = false
+      puts[id] = value
     }
-    const same =
-      Object.keys(kept).length === Object.keys(b).length && Object.entries(kept).every(([id, v]) => b[id] === v)
-    return same ? b : kept
+    // 変わった行だけを差し替える（行は何千もあるので、1 行ずつ作り直さない）
+    return same ? b : { ...a, ...puts }
   }
   const pages = settled(next.pages, now.pages)
   const folders = settled(next.folders, now.folders)

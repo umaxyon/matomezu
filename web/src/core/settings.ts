@@ -24,9 +24,19 @@ export const settingSchema = (catalog: CoreCatalog, def: SettingDef, of: Setting
 export function userSetting(catalog: CoreCatalog, settings: Settings, id: string): unknown {
   const def = catalog.userSettings.get(id)
   if (!def) return undefined
-  const parsed = id in settings ? settingSchema(catalog, def, "user").safeParse(settings[id]) : undefined
-  return parsed?.success ? parsed.data : def.default
+  if (!(id in settings)) return def.default
+  const ofCatalog = settingValues.get(catalog) ?? new WeakMap<Settings, Map<string, unknown>>()
+  settingValues.set(catalog, ofCatalog)
+  const values = ofCatalog.get(settings) ?? new Map<string, unknown>()
+  ofCatalog.set(settings, values)
+  if (values.has(id)) return values.get(id)
+  const parsed = settingSchema(catalog, def, "user").safeParse(settings[id])
+  const value = parsed.success ? parsed.data : def.default
+  values.set(id, value)
+  return value
 }
+// 機能台帳 → 設定 → 項目の id → 確かめた値（同じ機能台帳と設定では、確かめた値を覚えて使う）
+const settingValues = new WeakMap<CoreCatalog, WeakMap<Settings, Map<string, unknown>>>()
 
 const byRole = (catalog: CoreCatalog, settings: Settings, role: SettingRole): unknown => {
   const def = catalog.roles.get(role)

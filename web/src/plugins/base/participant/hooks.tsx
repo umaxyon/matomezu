@@ -49,11 +49,23 @@ import {
 } from "./worker-book"
 import { NOT_CALLED, type Presence } from "./workroom"
 
-// 参加者のレコード（種類 PARTICIPANT。要求が届いた順）と、ワークルームのレコード（作った順）
-const sorted = <T extends { id: string }>(records: Readonly<Record<string, unknown>> | undefined, key: keyof T) =>
-  (Object.values(records ?? {}) as T[]).sort(
-    (a, b) => String(a[key]).localeCompare(String(b[key])) || a.id.localeCompare(b.id),
-  )
+// 参加者のレコード（種類 PARTICIPANT。要求が届いた順）と、ワークルームのレコード（作った順）。
+// 種類の表が同じ値の間は、並べた物を覚えて使う（表は種類ごとに別の値で、種類ごとに並べる鍵は 1 つ）
+const NO_ROWS: readonly never[] = []
+const sortedRows = new WeakMap<object, readonly { id: string }[]>()
+function sorted<T extends { id: string }>(
+  records: Readonly<Record<string, unknown>> | undefined,
+  key: keyof T,
+): readonly T[] {
+  if (!records) return NO_ROWS
+  const rows =
+    (sortedRows.get(records) as readonly T[] | undefined) ??
+    (Object.values(records) as T[]).sort(
+      (a, b) => String(a[key]).localeCompare(String(b[key])) || a.id.localeCompare(b.id),
+    )
+  sortedRows.set(records, rows)
+  return rows
+}
 export const useParticipants = (): readonly Participant[] =>
   useMatomezuState(useShallow(s => sorted<Participant>(s.records[PARTICIPANT.id], "requestedAt")))
 export const useWorkrooms = (): readonly Workroom[] =>
