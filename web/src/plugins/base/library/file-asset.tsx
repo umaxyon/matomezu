@@ -7,11 +7,11 @@ import { NO_PAGE } from "../../../core/stage"
 import { useT } from "../../../ui/i18n"
 import { useInstance, useReadState, useUiCatalog } from "../../../ui/store-context"
 import { useActions } from "../../../ui/view-hooks"
+import type { PageFromFile, PageFromFileDef, PutAsset } from "../assets/page-from-file"
 import { kit } from "../kit"
-import { useReadNaming } from "../library/hooks"
-import { PAGE_CREATE } from "../library/page-create"
-import { systemFolderIdOf } from "../library/system-folders"
-import type { PageFromFile, PageFromFileDef, PutAsset } from "./page-from-file"
+import { useReadNaming } from "./hooks"
+import { PAGE_CREATE } from "./page-create"
+import { systemFolderIdOf } from "./system-folders"
 
 // 置き場に置いたアセット put から、ファイルからページを作るプレゼンテーション maker の形 made でページを作る。同じ物のページ（maker.same）がもうあれば作らずにそれを使う
 // （窓が中身を持たないページからも、常駐に id を引いてもらい、その中身を一時に持って比べる）。名前は made.title で、フォルダに同じ名前があれば番号を付ける。
