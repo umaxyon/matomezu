@@ -194,7 +194,7 @@ func TestTypeAfterClear(t *testing.T) {
 		t.Errorf("noted %q", noted)
 	}
 	mu.Unlock()
-	if got, err := Hello(ctx, socket); err != nil || !slices.Equal(got.Can, []Can{CanClear, CanCompact, CanWatch}) || got.Pending {
+	if got, err := Hello(ctx, socket); err != nil || !slices.Equal(got.Can, []Can{CanClear, CanCompact, CanWatch}) || got.Pending || got.Session != "s1" {
 		t.Errorf("hello: %+v %v", got, err)
 	}
 	if err := Notify(ctx, socket, EventOther, "s1", "t1", ""); err != nil {
