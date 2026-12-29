@@ -174,7 +174,7 @@ const scopeHead = (name: SliceName): string[] =>
 
 // 開発の常駐を置く所（systemd のユーザーの既定の枠）と上限
 export const RESIDENT_SLICE = "app.slice"
-const RESIDENT_LIMIT: ScopeLimit = { gb: 3 }
+export const RESIDENT_LIMIT: ScopeLimit = { gb: 3 }
 
 // 開発の常駐を起こす cmd を、matomezu.slice の外の自分の scope で動かす形にする（使えない所では cmd のまま）
 export function residentScope(cmd: string[], can = okOrTell(scopeFault)): string[] {
@@ -216,9 +216,9 @@ export type Proc = { pid: number; ppid: number; argv: string[]; cwd: string; cgr
 type Move = { unit: string; slice: string; limit: ScopeLimit; pids: number[] }
 
 const AI = new Set(["claude", "codex"])
-const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1)
+export const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1)
 // AI のセッションの頭になるプロセス（claude・codex と、codex を包む matomezu run）
-const isSession = (p: Proc) =>
+export const isSession = (p: Proc) =>
   AI.has(baseName(p.argv[0] ?? "")) || (baseName(p.argv[0] ?? "") === "matomezu" && p.argv[1] === "run")
 const inMatomezu = (cgroup: string) => cgroup.split("/").includes(ALL.slice)
 
@@ -304,7 +304,7 @@ export function adoptCall(move: Move): string[] {
 }
 
 // 読める自分のプロセスの表（読めない物と、読むうちに終えた物は入れない）
-function readProcs(): Proc[] {
+export function readProcs(): Proc[] {
   return procPids().flatMap(pid => {
     const stat = statOf(pid)
     const argv = argvOf(pid)
@@ -335,6 +335,15 @@ function devHome(): string | undefined {
   }
 }
 
+// 常駐のプロセスの保管庫（常駐でなければ undefined）
+const homeOf = (p: Proc) => (p.argv[1] === "serve" ? residentOf(p.pid)?.home : undefined)
+
+// procs のうち、main の開発の常駐
+export function devResidents(procs: Proc[]): Proc[] {
+  const home = devHome()
+  return home ? procs.filter(p => homeOf(p) === home) : []
+}
+
 // このリポジトリの worktree で枠の外に動くセッションを、子ごとセッションの枠へ移し、main の開発の常駐を matomezu.slice の外へ出し、
 // 上限の無いセッションの scope に上限を付ける。できなかった物を返す。
 // 渡した pid が 1 つでも終えていると、その scope は作れない（短い子が多い）。表を読み直して 3 回までやり直す
@@ -347,7 +356,6 @@ function adopt(): string[] {
     return seen.get(cwd) === true
   }
   const home = devHome()
-  const homeOf = (p: Proc) => (p.argv[1] === "serve" ? residentOf(p.pid)?.home : undefined)
   let failed: string[] = []
   for (let round = 0; round < 3; round++) {
     failed = []
