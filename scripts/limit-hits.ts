@@ -171,14 +171,8 @@ export function collect(open: Open, lines: Line[], known: Known): Open {
   const hits = structuredClone(open.hits)
   let last = open.last
   const byPid = new Map(Object.entries(known).flatMap(([name, s]) => s.pids.map(pid => [pid, name] as const)))
-  const limits = new Set(Object.values(known).map(s => s.cgroup))
-  // 知らせる物に掛かる上限か（テストの枠などでない）
-  const ours = (limit: string) =>
-    limit === MACHINE ||
-    baseName(limit) === ALL.slice ||
-    baseName(limit) === SLICES.sessions.slice ||
-    !!sessionScope(limit) ||
-    limits.has(limit)
+  // 上限 limit が、cgroup にいる物に掛かるか
+  const covers = (limit: string, cgroup: string) => limit === MACHINE || `${cgroup}/`.startsWith(`${limit}/`)
   const hitOf = (limit: string, at: number): Hit => {
     hits[limit] ??= { limit, from: at, to: at, stopped: [], commands: {} }
     const hit = hits[limit]
@@ -216,7 +210,7 @@ export function collect(open: Open, lines: Line[], known: Known): Open {
       }
       continue
     }
-    const hit = hitOf(last && ours(last) ? last : session.cgroup, at)
+    const hit = hitOf(last && covers(last, session.cgroup) ? last : session.cgroup, at)
     if (seen.kind === "killed") stop(hit, name)
     else hit.commands[name] ??= {}
   }

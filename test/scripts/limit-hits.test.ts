@@ -93,6 +93,16 @@ test("AI の行がどれも無くても、止められた物のいた scope の 
   expect(collect(none, lines, {}).hits).toEqual({})
 })
 
+test("2 つのセッションがそれぞれ自分の上限に当たったとき、混ぜない", () => {
+  const known = { ...session("a.scope", [10]), ...session("b.scope", [20]) }
+  const a = `${SLICE}/a.scope`
+  const unit = row(3, "b.scope: A process of this unit has been killed by the OOM killer.", "b.scope")
+  const lines = parseLines([row(1, oom(a, a, "claude", 10)), row(2, killed("claude", 10)), unit].join("\n"), START)
+  expect(done(collect(none, lines, known), known, live)).toMatchObject([
+    { limit: a, stopped: ["a.scope"], commands: {} },
+  ])
+})
+
 test("テストの枠とほかの枠で止められた物は拾わない", () => {
   const tests = `${ROOT}/matomezu.slice/matomezu-tests.slice/run-r1.scope`
   const trial = `${ROOT}/m1trial.slice/run-r2.scope`
