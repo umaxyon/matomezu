@@ -73,10 +73,14 @@ export const GAME_DECLINE = kit.defineAction({
   target: GAME.id,
   userOnly: true,
   args: z.strictObject({}),
-  run: now => {
+  run: (now, _args, ctx) => {
     if (now === "none") return NO_GAME
     if (now.status !== "awaiting-user") return { declined: "The game is not waiting to be accepted." }
-    return { next: { ...now, status: "ended", endReason: "ended" }, result: {}, payloads: endToPeer(now, "declined") }
+    return {
+      next: { ...now, status: "ended", endReason: "ended" },
+      result: {},
+      payloads: endToPeer(now, ctx.newId(), "declined"),
+    }
   },
 })
 

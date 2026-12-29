@@ -74,10 +74,10 @@ export const GAME_END = kit.defineAction({
     "End the reversi game (a reply to its letter is refused afterwards; the paired host of the game is told too).",
   target: GAME.id,
   args: z.strictObject({ reason: z.enum(["ended", "no-response"]).optional() }),
-  run: (now, args) => {
+  run: (now, args, ctx) => {
     if (now === "none") return NO_GAME
     const reason = now.status === "awaiting-peer" ? "cancelled" : (args.reason ?? "ended")
-    const payloads = isActive(now.status) && now.peer ? endToPeer(now, reason) : []
+    const payloads = isActive(now.status) && now.peer ? endToPeer(now, ctx.newId(), reason) : []
     return {
       next: {
         ...now,
