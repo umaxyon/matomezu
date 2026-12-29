@@ -21,7 +21,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { cpus } from "node:os"
 import { join } from "node:path"
 import { commonDir, mainWorktree } from "./git-main"
-import { argvOf, cwdOf, procFile, procPids, residentOf, statOf } from "./proc"
+import { argvOf, cwdOf, exeOf, procFile, procPids, residentOf, statOf } from "./proc"
 
 export const MEM_CAP_MARK = "mem-cap:"
 
@@ -212,19 +212,25 @@ function selfCgroup(): string {
 
 // ---- 動いているセッションと常駐を移す ----
 
-export type Proc = { pid: number; ppid: number; argv: string[]; cwd: string; cgroup: string }
+// exe は実行ファイルの道（読めなければ無い）
+export type Proc = { pid: number; ppid: number; argv: string[]; exe?: string; cwd: string; cgroup: string }
 type Move = { unit: string; slice: string; limit: ScopeLimit; pids: number[] }
 
-const AI = new Set(["claude", "codex"])
+// 端末で動く AI のプログラムの、プロセスの名前（muse は muse-bin-<版> の実行ファイルを動かす）
+const AI = /^(claude|codex|opencode|agy|grok|muse-bin-.*)$/
 export const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1)
-// AI のセッションの頭になるプロセス（claude・codex と、codex を包む matomezu run）
-export const isSession = (p: Proc) =>
-  AI.has(baseName(p.argv[0] ?? "")) || (baseName(p.argv[0] ?? "") === "matomezu" && p.argv[1] === "run")
+// grok は agent などの名前でも起こせる。agent はほかの製品も使う名前なので、実行ファイル（agent-host-<版>）で見分ける
+const isAi = (p: Proc) => AI.test(baseName(p.argv[0] ?? "")) || baseName(p.exe ?? "").startsWith("agent-host-")
+// AI のセッションの頭になるプロセス（AI のプログラムと、それを包む matomezu run）
+export const isSession = (p: Proc) => isAi(p) || (baseName(p.argv[0] ?? "") === "matomezu" && p.argv[1] === "run")
 const inMatomezu = (cgroup: string) => cgroup.split("/").includes(ALL.slice)
 
 // procs から、移す物を決める。ours は cwd がこのリポジトリの worktree の中か。
 // 頭は、ours の cwd を持ち、matomezu.slice の外にいて、親がセッションでない物。移すのは頭と、頭と同じ cgroup にいる子孫
 // （子孫のうち、テストの枠などすでに別の所に入った物は動かさない）
+// opencode の会話を動かすのは、どの画面もつなぐ 1 つの裏のサーバーで、最初の画面の子として起きる。会話ごとには分けられないので、その画面の scope に一緒に入れる
+// （サーバーの cwd はホームなので、worktree の外の画面が起こしたサーバーは拾わない。そのサーバーで動く worktree の会話も、枠の外のまま。
+// worktree の画面が起こした物も、拾う前に画面が閉じると拾えない）
 export function adoptPlan(procs: Proc[], ours: (cwd: string) => boolean): Move[] {
   const byPid = new Map(procs.map(p => [p.pid, p]))
   const moves: Move[] = []
@@ -308,10 +314,20 @@ export function readProcs(): Proc[] {
   return procPids().flatMap(pid => {
     const stat = statOf(pid)
     const argv = argvOf(pid)
+    const exe = exeOf(pid)
     const cwd = cwdOf(pid)
     const cgroup = procFile(pid, "cgroup")
     return stat && argv && cwd !== undefined && cgroup !== undefined
-      ? [{ pid, ppid: stat.ppid, argv: argv.filter(Boolean), cwd, cgroup: cgroup.trim().split(":").slice(2).join(":") }]
+      ? [
+          {
+            pid,
+            ppid: stat.ppid,
+            argv: argv.filter(Boolean),
+            ...(exe ? { exe } : {}),
+            cwd,
+            cgroup: cgroup.trim().split(":").slice(2).join(":"),
+          },
+        ]
       : []
   })
 }
@@ -381,7 +397,7 @@ function adopt(): string[] {
 }
 
 // 今と、ms ごとに、別のプロセスで --adopt を流す（重ならないように、前の回が終わるまで次を流さない）。
-// codex には SessionStart のフックが無いので、長く動く物（scripts/dev.ts・scripts/tester.ts）がこれで拾う。使えない所では何もしない
+// SessionStart のフックで拾うのは Claude Code だけなので、ほかの AI は、長く動く物（scripts/dev.ts・scripts/tester.ts）がこれで拾う。使えない所では何もしない
 export function adoptEvery(ms: number): void {
   if (!capUsable()) return
   let running = false

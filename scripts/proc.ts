@@ -50,6 +50,15 @@ export function cwdOf(pid: number): string | undefined {
   }
 }
 
+// プロセスが動かしている実行ファイルの道（起動のあとに消されていれば、末尾に " (deleted)" が付く）
+export function exeOf(pid: number): string | undefined {
+  try {
+    return readlinkSync(`/proc/${pid}/exe`)
+  } catch {
+    return undefined
+  }
+}
+
 // /proc/<pid>/environ の中身 environ から、環境変数 name の値（無ければ undefined）
 export function envIn(environ: string, name: string): string | undefined {
   return environ
