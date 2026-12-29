@@ -271,6 +271,81 @@ func TestRestoreKeepsWritesLeftInTheWAL(t *testing.T) {
 	}
 }
 
+// 前のリストアが書き込みの途中で落ちて残した -journal が、次に選んだバックアップに書き戻されない
+func TestRestoreIsNotMixedWithTheOneThatStopped(t *testing.T) {
+	sqliteOnly(t)
+	dir := t.TempDir()
+	first, second, data := filepath.Join(dir, "first.db"), filepath.Join(dir, "second.db"), filepath.Join(dir, "data.db")
+	withMark(t, data, "now").Close()
+	withMark(t, first, "first").Close()
+	withMark(t, second, "second").Close()
+	work := filepath.Join(dir, "work.db")
+	if err := copyBackupFile(first, work); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", work)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	for _, q := range []string{`PRAGMA journal_mode = DELETE`, `PRAGMA cache_size = 1`} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	// 小さなキャッシュからあふれさせ、書き込みの途中のファイルと -journal を、落ちたときの形で写す
+	if _, err := tx.Exec(`UPDATE records SET body = '{"id":"m","v":"half"}'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(`CREATE TABLE filler AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 200) SELECT randomblob(4000) AS b FROM n`); err != nil {
+		t.Fatal(err)
+	}
+	for _, side := range []string{"", "-journal"} {
+		if err := copyBackupFile(work+side, data+".restoring"+side); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := RestoreData(data, filepath.Join(dir, "backups"), second, t0); err != nil {
+		t.Fatal(err)
+	}
+	if got := markOf(t, data); got != `{"id":"m","v":"second"}` {
+		t.Fatalf("restored: %s", got)
+	}
+}
+
+// 今すぐの分が取れていれば、古い物を消せなくても失敗にしない
+func TestTakeNowSucceedsWhenOldBackupsCannotBeRemoved(t *testing.T) {
+	sqliteOnly(t)
+	dir := t.TempDir()
+	s := withMark(t, filepath.Join(dir, "data.db"), "a")
+	defer s.Close()
+	dst := filepath.Join(dir, "backups")
+	if err := os.MkdirAll(dst, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	old := BackupName(BackupDaily, t0.Add(-24*time.Hour), DataVersion())
+	if err := os.WriteFile(filepath.Join(dst, old), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	usual := removeBackup
+	t.Cleanup(func() { removeBackup = usual })
+	refused := false
+	removeBackup = func(string) error { refused = true; return errors.New("permission denied") }
+	d, err := NewDailyBackups(s, func() BackupPolicy { return BackupPolicy{Dir: dst, Keep: 1} }, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e, err := d.TakeNow(t0); err != nil || e.Kind != BackupManual || !refused {
+		t.Fatalf("taken = %+v, %v (removal refused: %v)", e, err, refused)
+	}
+}
+
 // バックアップのあとに作ったページを、リストアしたあとに同じ id で作り直すと（アーカイブの取り込みなど）、版は前のデータの続きから
 func TestAPageMadeAgainAfterRestoringContinuesItsVersions(t *testing.T) {
 	sqliteOnly(t)
@@ -334,11 +409,19 @@ func TestRestoreOverBrokenData(t *testing.T) {
 	if err := os.WriteFile(data, []byte(strings.Repeat("broken", 100)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := RestoreData(data, dst, src, t0); err != nil {
+	before, err := RestoreData(data, dst, src, t0)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(before); err != nil || string(b) != strings.Repeat("broken", 100) {
+		t.Fatalf("the broken data is not kept as it was: %d bytes, %v", len(b), err)
 	}
 	if got := markOf(t, data); got != `{"id":"m","v":"old"}` {
 		t.Fatalf("restored: %s", got)
+	}
+	// 前の版が読めないので、どの版とも重ならない所から振る
+	if v := versionOfMark(t, data); v <= unreadableVersions {
+		t.Fatalf("version after restoring over broken data: %d", v)
 	}
 }
 

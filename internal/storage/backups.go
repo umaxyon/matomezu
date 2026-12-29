@@ -171,6 +171,9 @@ func TakeBackup(store Storage, dir, kind string, now time.Time) (BackupEntry, er
 	return BackupEntry{Name: name, Kind: kind, At: now.UTC().Truncate(time.Second), Form: DataVersion(), Size: info.Size()}, nil
 }
 
+// removeBackup は、バックアップのファイルを消す（テストが失敗に替える）
+var removeBackup = os.Remove
+
 // PruneBackups は、dir のきっかけが kinds のどれかのバックアップを、まとめて新しい keep 個だけ残して消す
 func PruneBackups(dir string, keep int, kinds ...string) error {
 	all, err := ListBackups(dir)
@@ -183,7 +186,7 @@ func PruneBackups(dir string, keep int, kinds ...string) error {
 			continue
 		}
 		if n++; n > keep {
-			if err := os.Remove(filepath.Join(dir, e.Name)); err != nil {
+			if err := removeBackup(filepath.Join(dir, e.Name)); err != nil {
 				return err
 			}
 		}
@@ -199,7 +202,7 @@ var ErrNewerForm = errors.New("the backup was taken by a newer matomezu")
 
 // RestoreData は、止まっている常駐のデータ dataPath を、データのファイル src（dir のバックアップか、書き出したファイル）に差し替える。
 // 差し替える前に、今のデータを dir に「戻す前」のバックアップとして取る（今のデータが壊れて開けなければ、ファイルをそのまま写す）。
-// 差し替える物の版は、今のデータが使った版の続きにする（AI が前に読んだ版と同じ番号で、別の中身を通さない。今のデータが壊れて開けなければ、進めない）。
+// 差し替える物の版は、今のデータが使った版の続きにする（AI が前に読んだ版と同じ番号で、別の中身を通さない。今のデータが壊れて使った版を読めなければ、unreadableVersions だけ進める）。
 // 失敗を返すのは、差し替えていないときだけ。古い「戻す前」のバックアップは消さない（呼ぶ側が PruneBackups で消す）。返すのは「戻す前」のバックアップのパス（今のデータが無ければ空）
 func RestoreData(dataPath, dir, src string, now time.Time) (string, error) {
 	form, err := FormOf(src)
@@ -210,14 +213,16 @@ func RestoreData(dataPath, dir, src string, now time.Time) (string, error) {
 		return "", ErrNewerForm
 	}
 	next := dataPath + ".restoring"
-	os.Remove(next) // 前のリストアが途中で止まって残した物
+	if err := removeData(next); err != nil { // 前のリストアが途中で止まって残した物
+		return "", err
+	}
 	if err := copyRestored(src, next); err != nil {
-		os.Remove(next)
+		removeData(next)
 		return "", err
 	}
 	// 形の番号が -wal にだけ在ることがあるので、写した物でも見る
 	if form, err := FormOf(next); err != nil || form > DataVersion() {
-		os.Remove(next)
+		removeData(next)
 		if err != nil {
 			return "", err
 		}
@@ -228,7 +233,8 @@ func RestoreData(dataPath, dir, src string, now time.Time) (string, error) {
 	if _, err := os.Stat(dataPath); err == nil {
 		opens := false
 		before, err = writeBackup(dir, BackupName(BackupBeforeRestore, now, formOrZero(dataPath)), func(path string) error {
-			if CopyData(dataPath, path) == nil {
+			// 形の番号が 0 なのは、1 ページに満たない壊れたファイルを、SQLite が空のデータベースとして開いたとき
+			if CopyData(dataPath, path) == nil && formOrZero(path) > 0 {
 				opens = true
 				return nil
 			}
@@ -236,34 +242,56 @@ func RestoreData(dataPath, dir, src string, now time.Time) (string, error) {
 			return copyBackupPrivately(dataPath, path)
 		})
 		if err != nil {
-			os.Remove(next)
+			removeData(next)
 			return "", fmt.Errorf("back up the data before restoring: %w", err)
 		}
-		if opens {
-			if used, err = usedVersionsOf(dataPath); err != nil {
-				os.Remove(next)
-				return "", fmt.Errorf("read the versions of the data before restoring: %w", err)
-			}
+		used, err = usedVersionsOf(dataPath)
+		switch {
+		case opens && err != nil:
+			removeData(next)
+			return "", fmt.Errorf("read the versions of the data before restoring: %w", err)
+		case !opens && (err != nil || used.top == 0):
+			used = usedVersions{top: unreadableVersions}
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
-		os.Remove(next)
+		removeData(next)
 		return "", err
 	}
 	if err := continueFileFrom(next, used); err != nil {
-		os.Remove(next)
+		removeData(next)
 		return "", err
 	}
-	for _, side := range []string{"-wal", "-shm", markFileSuffix} {
-		if err := os.Remove(dataPath + side); err != nil && !errors.Is(err, os.ErrNotExist) {
-			os.Remove(next)
-			return "", err
-		}
+	if err := removeSides(dataPath, append(slices.Clone(sqliteSides), markFileSuffix)...); err != nil {
+		removeData(next)
+		return "", err
 	}
 	if err := os.Rename(next, dataPath); err != nil {
-		os.Remove(next)
+		removeData(next)
 		return "", err
 	}
 	return before, nil
+}
+
+// unreadableVersions は、今のデータが壊れて使った版を読めないときに、リストアで版を進める数。
+// どの保管庫の版も届かない大きさで、窓と AI が読む JSON の数（2^53 まで）を、繰り返しても超えない
+const unreadableVersions = 1 << 32
+
+// sqliteSides は、SQLite がファイルの横に置く物の名前の終わり。残すと、同じ名前の別の中身に、前の書き込みを戻すか足す
+var sqliteSides = []string{"-journal", "-wal", "-shm"}
+
+// removeSides は、ファイル path の横の、名前の終わりが sides の物を消す（無ければ何もしない）
+func removeSides(path string, sides ...string) error {
+	for _, side := range sides {
+		if err := os.Remove(path + side); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
+}
+
+// removeData は、SQLite のファイル path を、横の物も一緒に消す（無ければ何もしない）
+func removeData(path string) error {
+	return removeSides(path, append([]string{""}, sqliteSides...)...)
 }
 
 // copyRestored は、戻す元 src を next へ写す。-wal が残っていれば（閉じずに止まった保管庫のファイル）、その中の書き込みも写す。
@@ -358,7 +386,7 @@ func (d *DailyBackups) Tick(now time.Time) error {
 	return PruneBackups(p.Dir, p.Keep, BackupDaily, BackupManual)
 }
 
-// TakeNow は、利用者が頼んだ今すぐの分を取り、毎日の分と合わせて古い物を消す
+// TakeNow は、利用者が頼んだ今すぐの分を取り、毎日の分と合わせて古い物を消す。取れていれば、古い物を消せなくても失敗にしない
 func (d *DailyBackups) TakeNow(now time.Time) (BackupEntry, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -373,7 +401,10 @@ func (d *DailyBackups) TakeNow(now time.Time) (BackupEntry, error) {
 		return BackupEntry{}, err
 	}
 	d.seen, d.dirty = n, false
-	return e, PruneBackups(p.Dir, p.Keep, BackupDaily, BackupManual)
+	if err := PruneBackups(p.Dir, p.Keep, BackupDaily, BackupManual); err != nil {
+		fmt.Fprintln(os.Stderr, "backup:", err)
+	}
+	return e, nil
 }
 
 // lastDailyBackup は、dir の最後の毎日の分（今すぐ取った物も）（無ければゼロの値）
