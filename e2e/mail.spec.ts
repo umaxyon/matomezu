@@ -753,6 +753,63 @@ test("問いをサブミットすると、そのステージを覆って ✓「�
   await expect(dialog.getByText("左の上")).toBeVisible()
 })
 
+test("控えのダイアログの画像を押すと、控えの上に重ねて大きく見え、Escape か外側を押すと控えに戻る", async ({
+  page,
+}) => {
+  await ready(page)
+  const asked = await aiPerform(page, {
+    action: "@matomezu/question:question-ask",
+    args: {
+      title: "見た目の相談",
+      questions: [
+        { title: "見た目", question: "どこが崩れていますか" },
+        { title: "配置", question: "一覧の列はどちらに？" },
+      ],
+    },
+  })
+  expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
+  const { book, pages } = await fullIds(page, asked.result as { book: string; binder: string; pages: string[] })
+  await page.goto(stagesUrl([{ book, page: pages[0] }]))
+  const svg = (color: string) =>
+    Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="${color}"/></svg>`,
+    )
+  const chooser = page.waitForEvent("filechooser")
+  await page.getByRole("button", { name: "添付＋" }).click()
+  await (await chooser).setFiles([
+    { name: "a.svg", mimeType: "image/svg+xml", buffer: svg("#c00") },
+    { name: "b.svg", mimeType: "image/svg+xml", buffer: svg("#0c0") },
+  ])
+  await expect(page.getByRole("list", { name: "画像" }).getByRole("listitem")).toHaveCount(2)
+  await page.getByRole("button", { name: "次へ" }).click()
+  await page.getByRole("textbox", { name: "ほかの答え・補足" }).fill("左の上")
+  await page.getByRole("button", { name: "次へ" }).click()
+  await page.getByRole("button", { name: "サブミット" }).click()
+  await expect(page.getByText("回答済み", { exact: true })).toBeVisible()
+  await openMailboxRow(page)
+  await mailboxPane(page).getByRole("tab").first().click()
+  await rows(page).first().getByRole("button").click()
+  await letter(page).getByRole("button", { name: "控えを見る" }).click()
+  const dialog = page.getByRole("dialog", { name: "「見た目の相談」" })
+  // 最後の画像まで送ると［次の画像］が押せなくなり、そのあとの Escape も、重ねた画像だけを閉じる
+  await dialog.getByRole("button", { name: "画像 1 を大きく見る" }).click()
+  await expect(page.getByRole("dialog", { name: "画像 1 / 2" })).toBeVisible()
+  await expect(dialog).toBeVisible()
+  await page.getByRole("button", { name: "次の画像" }).click()
+  const last = page.getByRole("dialog", { name: "画像 2 / 2" })
+  await expect(last.locator("img")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(last).toHaveCount(0)
+  await expect(dialog.getByText("どこが崩れていますか")).toBeVisible()
+  await dialog.getByRole("button", { name: "画像 2 を大きく見る" }).click()
+  await expect(last).toBeVisible()
+  await page.mouse.click(5, 5)
+  await expect(last).toHaveCount(0)
+  await expect(dialog.getByText("どこが崩れていますか")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(dialog).toHaveCount(0)
+})
+
 test("✓「回答済み」の［閉じる］は、ステージを分けていればそのステージを閉じ、分けていなければブックスクリーンを閉じる", async ({
   page,
 }) => {
