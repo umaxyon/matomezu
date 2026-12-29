@@ -356,7 +356,8 @@ func TestCLIRefreshAndCompact(t *testing.T) {
 	}
 }
 
-// /compact 完了の Stop（TERMINAL_CUSTOM_HOOK + 新規 CHECKPOINT）で compacted と RunEventCompacted を通知し、
+// /compact 完了の Stop（TERMINAL_CUSTOM_HOOK + 新規 CHECKPOINT）で compacted を常駐に、RunEventCompacted と RunEventIdle をこの順で matomezu run に通知し
+// （ターンの頭のフックで動いている事になっているので、手が空いたと知らせないと、次のターンが終わるまで文を打てない）、
 // 次の PreInvocation（ターン頭・途中とも）で新規 CHECKPOINT を検知して参加文を 1 度だけ注入する
 func TestCheckpointCompactedFlow(t *testing.T) {
 	dir := t.TempDir()
@@ -373,7 +374,7 @@ func TestCheckpointCompactedFlow(t *testing.T) {
 	var runEvents []string
 	h.Run.Notify = func(ev, _, _ string) { runEvents = append(runEvents, ev) }
 	h.Stop(stopIn)
-	if !slices.Equal(runEvents, []string{RunEventCompacted}) {
+	if !slices.Equal(runEvents, []string{RunEventCompacted, RunEventIdle}) {
 		t.Fatalf("runEvents = %v", runEvents)
 	}
 	sawCompacted := false

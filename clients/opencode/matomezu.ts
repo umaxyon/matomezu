@@ -472,6 +472,10 @@ const JOINED_NONE = "none"
 
 // answerTurn は、ターンの始まり turn を matomezu m に知らせ、答えを会話に当てて（文脈の項目・題名・利用者に見せる文）、このモデルの呼び出しに足す文と参加の有無を返す
 const answerTurn = async (session: SessionApi, m: Matomezu, say: Say, turn: Turn, p: Processes) => {
+  // 常駐は起動し直すとモデルを忘れることがあるので、ターンごとに 1 度は sendModel に送らせる
+  models().delete(turn.sessionID)
+  // 前のターンの終わりがあとから届くと、常駐がこのターンを終わったと見るので、送り終えていなければ待つ
+  await turnEnds().get(turn.sessionID)
   // 待つアノテーションは matomezu が添える。--host は渡さない（matomezu opencode hook prompt）
   const args = ["opencode", "hook", "prompt"]
   if (turn.woken) args.push("--woken")
@@ -654,15 +658,19 @@ export const compactedTurn = async (
 // variant を選んでいないときに opencode が入れる名前（opencode v2.3.0 の context のフックで確かめた）
 const NO_VARIANT = "default"
 
-// sendModel は、会話 e のモデルか effort が前に知らせた物と違えば、matomezu m に知らせる（--host は opencode hook prompt と同じ理由で渡さない）
+// sendModel は、会話 e のモデルか effort を、そのターンでまだ知らせていないか前に知らせた物と違えば、matomezu m に知らせる（--host は opencode hook prompt と同じ理由で渡さない）。
+// 送っている間の呼び出しが重ねて送らないよう先に覚え、matomezu が知らせたと答えなければ忘れて、次のモデルの呼び出しで送り直す（答えを持たない古い matomezu には、呼び出しのたびに送る）
 export const sendModel = async (session: SessionApi, m: Matomezu, e: ContextEvent, p: Processes = processes) => {
   const model = e.model?.id ? [e.model.providerID, e.model.id].filter(Boolean).join("/") : ""
   const variant = e.model?.variant ?? ""
   const level = variant === NO_VARIANT ? "" : variant
   const told = JSON.stringify([model, level])
-  if (model === "" || models().get(e.sessionID) === told || (await isChild(session, e.sessionID))) return
+  if (model === "" || (await isChild(session, e.sessionID)) || models().get(e.sessionID) === told) return
   models().set(e.sessionID, told)
-  await p.run(m, ["opencode", "hook", "model"], JSON.stringify({ session_id: e.sessionID, model, effort: { level } }))
+  const input = JSON.stringify({ session_id: e.sessionID, model, effort: { level } })
+  const ran = await p.run(m, ["opencode", "hook", "model"], input)
+  const { sent } = readAnswer(ran.out) as { sent?: boolean }
+  if (sent !== true && models().get(e.sessionID) === told) models().delete(e.sessionID)
 }
 
 // ツールを使い終えたフック（tool の execute.after）が受け取る物のうち、使う所
@@ -695,6 +703,44 @@ const rootOf = async (session: SessionApi, sessionID: string) => {
     at = info.parentID
   }
   return sessionID
+}
+
+// 会話ごとの、最後に始めたツールの使い終わりの知らせ（waiting は、前の知らせが済むのを待っている。root は一番上の会話）
+type ToolReport = { waiting: boolean; root: Promise<string>; sent: Promise<unknown> }
+const toolReports = shared<ToolReport>("toolReports")
+
+// toolUsed は、会話 sessionID がツールを使い終えた事を matomezu m に知らせる（matomezu opencode hook tool-used。サブエージェントの会話なら toolEdited と同じ形）。
+// 1 度に 1 つだけ送り、送っている間に使い終えた物は、次の 1 つにまとめる（execute は、中のツールをいくつも続けて使う）
+export const toolUsed = (session: SessionApi, m: Matomezu, sessionID: string, p: Processes = processes) => {
+  const before = toolReports().get(sessionID)
+  if (before?.waiting) return before.sent
+  const report: ToolReport = {
+    waiting: before !== undefined,
+    root: before?.root ?? rootOf(session, sessionID),
+    sent: Promise.resolve(),
+  }
+  toolReports().set(sessionID, report)
+  report.sent = quietly(async () => {
+    await before?.sent
+    report.waiting = false
+    const root = await report.root
+    const subagent = root === sessionID ? {} : { agent_id: sessionID }
+    await p.run(m, ["opencode", "hook", "tool-used"], JSON.stringify({ session_id: root, ...subagent }))
+  }).finally(() => {
+    if (toolReports().get(sessionID) === report) toolReports().delete(sessionID)
+  })
+  return report.sent
+}
+
+// 会話ごとの、送り終えていないターンの終わりの知らせ
+const turnEnds = shared<Promise<unknown>>("turnEnds")
+
+// turnEnded は、会話 sessionID（directory はそのフォルダ）のターンが終わった事を matomezu m に知らせる（matomezu opencode hook turn-ended。サブエージェントの会話は知らせない）。
+// ツールの使い終わりがあとから届くと、常駐がターンの途中に戻すので、この会話とそのサブエージェントの、送っている途中の知らせを待つ（中断すると、サブエージェントの物も同時に来る）
+const turnEnded = async (session: SessionApi, m: Matomezu, sessionID: string, directory: string, p: Processes) => {
+  if (await isChild(session, sessionID)) return
+  await Promise.all([...toolReports().values()].map(async r => (await r.root) === sessionID && r.sent))
+  await p.run(m, ["opencode", "hook", "turn-ended"], JSON.stringify({ session_id: sessionID, cwd: directory }))
 }
 
 // toolEdited は、ファイルを編集したツール（e）のあとに、編集先の worktree を matomezu m に知らせ（matomezu opencode hook edit。サブエージェントの会話なら、参加者の結ばれた一番上の会話で、サブエージェントの id を添える）、
@@ -752,23 +798,46 @@ export type UsageApi = {
   model: { list(): Promise<{ data: (StepModel & { limit?: { context?: number } })[] }> }
 }
 
+// watchUsage は、応答ごとの量と、ターンの終わりを matomezu m に知らせる。turns は、このフォルダでターンが始まった会話（始まりのフックが足し、終わったら外す。
+// 最初の応答の前に失敗・中断したターンの終わりも知らせるため、応答とは別に持つ）
 export const watchUsage = async (
   ctx: UsageApi,
   m: Matomezu,
   signal: AbortSignal,
   p: Processes = processes,
   offer?: Offer,
+  turns = new Set<string>(),
 ) => {
   const active = new Map<string, Step["data"]>()
   // v2.3.0 の execution の終わりには location が無い。このフォルダで応答した会話だけを扱う。
   const answered = new Set<string>()
+  // 知らせは会話ごとの列で順に送る。イベントは受けたらすぐ列に並べ、ほかの会話の遅い知らせに待たせない
+  const queues = new Map<string, Promise<unknown>>()
+  const enqueue = (sessionID: string, work: () => Promise<unknown>) => {
+    const sent = (queues.get(sessionID) ?? Promise.resolve())
+      .then(() => quietly(work))
+      .finally(() => {
+        if (queues.get(sessionID) === sent) queues.delete(sessionID)
+      })
+    queues.set(sessionID, sent)
+    return sent
+  }
   const events = await ctx.event.subscribe({ types: [STEP_STARTED, STEP_ENDED, ...EXECUTION_ENDED], signal })
   for await (const e of events) {
     if (signal.aborted) break
     const { sessionID, assistantMessageID, tokens } = e.data
     if (EXECUTION_ENDED.has(e.type)) {
       active.delete(sessionID)
-      if (answered.delete(sessionID) && e.type === SUCCEEDED && offer) clearsOf(m)?.ready(sessionID, offer)
+      const directory = ctx.location?.directory ?? process.cwd()
+      if (turns.delete(sessionID)) {
+        const sent = enqueue(sessionID, () => turnEnded(ctx.session, m, sessionID, directory, p)).finally(() => {
+          if (turnEnds().get(sessionID) === sent) turnEnds().delete(sessionID)
+        })
+        turnEnds().set(sessionID, sent)
+      }
+      void enqueue(sessionID, async () => {
+        if (answered.delete(sessionID) && e.type === SUCCEEDED && offer) clearsOf(m)?.ready(sessionID, offer)
+      })
       continue
     }
     if (ctx.location?.directory && e.location?.directory !== ctx.location.directory) continue
@@ -779,7 +848,7 @@ export const watchUsage = async (
     const start = active.get(sessionID)
     if (!start || start.assistantMessageID !== assistantMessageID || e.type !== STEP_ENDED) continue
     active.delete(sessionID)
-    await quietly(async () => {
+    void enqueue(sessionID, async () => {
       if (await isChild(ctx.session, sessionID)) return
       answered.add(sessionID)
       const used = tokens ? tokens.input + tokens.output + tokens.reasoning + tokens.cache.read + tokens.cache.write : 0
@@ -792,4 +861,5 @@ export const watchUsage = async (
       )
     })
   }
+  await Promise.all(queues.values())
 }

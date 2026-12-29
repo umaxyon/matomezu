@@ -10,12 +10,12 @@ import (
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
-// SendModel は、フックが知らせるモデルを常駐に送る（部品が effort を読んでいれば添える）。モデルかセッション id が無いか、常駐が立っていなければ何もしない（答えは読まない）
+// SendModel は、フックが知らせるモデルを常駐に送る（部品が effort を読んでいれば添える）。モデルかセッション id が無いか、常駐が立っていなければ何もしない。常駐が受け取ったかを返す
 func (p Ports) SendModel(hook Input) (sent bool) {
 	return hook.model() != "" && p.SendSession(hook)
 }
 
-// SendSession は、セッションが AI のプログラムのどのプロセスで動いているかを、分かればモデルを添えて常駐に送る（モデルが空なら、常駐は参加者の結び直しだけを行う）。常駐が立っていて送ったかを返す
+// SendSession は、セッションが AI のプログラムのどのプロセスで動いているかを、分かればモデルを添えて常駐に送る（モデルが空なら、常駐は参加者の結び直しだけを行う）。常駐が受け取ったかを返す
 func (p Ports) SendSession(hook Input) (sent bool) {
 	api := p.API(aiwire.ModelPath)
 	if api == nil || hook.SessionID == "" {
@@ -23,14 +23,14 @@ func (p Ports) SendSession(hook Input) (sent bool) {
 	}
 	body := aiwire.ModelReport{SessionID: hook.SessionID, Model: hook.model(), Host: hook.Host, HostSpace: HostSpace(hook.Host), Effort: hook.Effort}
 	b, _ := json.Marshal(body)
-	_, _ = api(b)
-	return true
+	_, err := api(b)
+	return err == nil
 }
 
 // ContextReader は、フックの入力から、そのセッションの今のコンテキストの量と AI の側の上限を読む物（その AI の事情。読めなければゼロ値）
 type ContextReader func(hook Input) aiwire.ContextUse
 
-// SendContextUse は、セッションの今のコンテキストの量と上限を常駐に送る（読めなければ読めないと送る。read が nil なら、いつも読めない）。ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めた・
+// SendContextUse は、セッションの今のコンテキストの量と上限を常駐に送る（読めなければ読めないと送る。read が nil なら、いつも読めない）。部品が量をほかのフックで知らせるなら（ContextUseApart）、量には触れない。ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めた・
 // 利用者が許可の問いに答えたフックなら、その印（event）と、ツールを使い終えた・許可を求めた・許可の問いに答えたフックならツールの鍵（tool。ToolKey。どの問いか分からなければ添えない）も添える。
 // ツールを使い終えた・ターンが終わったフックは、部品がモデルの effort を読んでいれば添える（サブエージェントの物は親の会話の物ではないので添えない）。
 // サブエージェントの中のフックは、量を読まずに、ツールを使い終えた・許可を求めた・許可の問いに答えた印だけを送る（量は親の会話の物ではない。サブエージェントを待つ間も AI は動いている）。ツールを使い終えた物には、サブエージェントの物だと添える（subagent）。
@@ -58,7 +58,7 @@ func (p Ports) SendContextUse(hook Input, read ContextReader) {
 		return
 	}
 	// 許可を求めたフックは、利用者に聞くのを遅らせないよう量を読まない。許可の問いに答えた知らせも、ツールが動き出すのを遅らせないよう読まない
-	if hook.AgentID == "" && event != aiwire.EventPermissionAsked && event != aiwire.EventPermissionAnswered {
+	if hook.AgentID == "" && !hook.ContextUseApart && event != aiwire.EventPermissionAsked && event != aiwire.EventPermissionAnswered {
 		var value any = aiwire.ContextUnknown
 		if read != nil {
 			if use := read(hook); use != (aiwire.ContextUse{}) {
