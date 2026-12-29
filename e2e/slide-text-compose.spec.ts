@@ -4,6 +4,7 @@ import { expect, type Page, test } from "./fixtures"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { imeCompose } from "./helpers/ime"
 import { onPaper, zoomOf } from "./helpers/paper"
+import { selectText } from "./helpers/rich"
 import { openFirstBook } from "./helpers/url"
 
 const TEXT = "@matomezu/slide:slide-text"
@@ -15,6 +16,24 @@ const BOOK = testBook("b1", "スライド", [
     "スライド",
     SLIDE,
     withSlide(testPage(SLIDE, "p1", { title: "1" }), [
+      {
+        id: "tall",
+        x: 480,
+        y: 340,
+        item: "@matomezu/slide:slide-callout",
+        w: 110,
+        h: 94,
+        props: { text: "折り返しの字", fontSize: 20 },
+      },
+      {
+        id: "bubble",
+        x: 400,
+        y: 160,
+        item: "@matomezu/slide:slide-callout",
+        w: 120,
+        h: 60,
+        props: { text: "matom", tail: { x: -1, y: 0.5 } },
+      },
       { id: "boxed", x: 80, y: 60, item: TEXT, w: 74, h: 58, props: { text: "箱字", box: {} } },
       { id: "wrapped", x: 80, y: 200, item: TEXT, w: 100, h: 63, props: { text: "折り返している字" } },
     ]),
@@ -176,4 +195,85 @@ test("文字枠を Shift を押しながらクリックすると、書いてい�
   await expect(boxed).toContainText("追記")
   await expect(page.locator("[data-group-edge]")).toHaveCount(4)
   expect(await chosenText()).toBe("")
+})
+
+const calloutTip = (page: Page, id: string) =>
+  page
+    .locator(`[data-item="${id}"]`)
+    .locator("polygon[mask]")
+    .evaluate(el => {
+      const polygon = el as SVGPolygonElement
+      const point = polygon.points.getItem(0).matrixTransform(polygon.getScreenCTM()!)
+      return [Math.round(point.x), Math.round(point.y)]
+    })
+
+test("吹き出しの尾の先は変換中も確定後も同じ所に残り、元に戻す・やり直しで枠と一緒に戻る", {
+  tag: "@chromium",
+}, async ({ page }) => {
+  await openFirstBook(page)
+  const input = page.getByRole("textbox", { name: "吹き出し", includeHidden: true })
+  const bubble = page.locator('[data-item="bubble"]')
+  const tip = () => calloutTip(page, "bubble")
+  const original = await tip()
+  const size = () => sizeOf(page, "bubble")
+  const before = await size()
+  await bubble.dblclick()
+  await expect(input).toBeFocused()
+  await page.keyboard.press("End")
+  await imeCompose(page, "えずにじょいんして")
+  await expect.poll(async () => (await size()).w).toBeGreaterThan(before.w)
+  expect(await tip()).toEqual(original)
+  await imeCompose(page, "")
+  await expect.poll(size).toEqual(before)
+  expect(await tip()).toEqual(original)
+  await imeCompose(page, "えずにじょいんして")
+  await page.keyboard.insertText("ezuに joinして")
+  await page.mouse.click(1, 1)
+  await expect(input).toHaveCount(0)
+  const after = await size()
+  expect(after.w).toBeGreaterThan(before.w)
+  expect(await tip()).toEqual(original)
+  await page.keyboard.press("ControlOrMeta+z")
+  await expect.poll(size).toEqual(before)
+  expect(await tip()).toEqual(original)
+  await page.keyboard.press("ControlOrMeta+Shift+z")
+  await expect.poll(size).toEqual(after)
+  expect(await tip()).toEqual(original)
+  await bubble.dblclick()
+  await expect(input).toBeFocused()
+  await page.keyboard.press("ControlOrMeta+a")
+  await page.keyboard.press("Backspace")
+  await expect.poll(async () => (await size()).w).toBeLessThan(before.w)
+  expect(await tip()).toEqual(original)
+  await page.mouse.click(1, 1)
+  await expect(input).toHaveCount(0)
+  expect(await tip()).toEqual(original)
+})
+
+test("折り返しで吹き出しが高くなっても、既定の尾の先が動かない", { tag: "@chromium" }, async ({ page }) => {
+  await openFirstBook(page)
+  const original = await calloutTip(page, "tall")
+  const before = await sizeOf(page, "tall")
+  await page.locator('[data-item="tall"]').dblclick()
+  const input = page.getByRole("textbox", { name: "吹き出し", includeHidden: true })
+  await expect(input).toBeFocused()
+  await page.keyboard.press("ControlOrMeta+End")
+  await imeCompose(page, "あいうえおかきくけこさしすせそ")
+  await expect.poll(async () => (await sizeOf(page, "tall")).h).toBeGreaterThan(before.h)
+  // 枠が指した点を覆うと尾は隠れ、点が外に出れば同じ位置に現れる
+  await expect(page.locator('[data-item="tall"] polygon[mask]')).toHaveCount(0)
+  await imeCompose(page, "あいうえお")
+  await expect.poll(async () => (await sizeOf(page, "tall")).h).toBeGreaterThan(before.h)
+  expect(await calloutTip(page, "tall")).toEqual(original)
+  await page.keyboard.insertText("日本語の文")
+  await selectText(input, 0, 2)
+  const bar = page.getByRole("toolbar", { name: "文字の装飾", includeHidden: true })
+  await bar.getByRole("button", { name: "太字", includeHidden: true }).click()
+  await expect(input.locator("[data-bold]")).toHaveCount(1)
+  await page.mouse.click(1, 1)
+  await expect(input).toHaveCount(0)
+  const after = await sizeOf(page, "tall")
+  expect(after.w).toBe(before.w)
+  expect(after.h).toBeGreaterThan(before.h)
+  expect(await calloutTip(page, "tall")).toEqual(original)
 })
