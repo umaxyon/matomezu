@@ -1,8 +1,11 @@
 // 常駐とつなぐホストクライアント（server.ts）: 常駐に送るアクション: 断り・確かめ、つなぎ直しての送り直し、送れないときの待ちと 5xx（send-queue.ts）
 import { expect, test } from "bun:test"
+import { pageMetaRowOf } from "../../web/src/core/folders"
+import type { AnyPage } from "../../web/src/core/schema/book"
 import { keepCarried } from "../../web/src/host-client/carried"
 import { OFFLINE_MS } from "../../web/src/host-client/link-watch"
-import { NO_DENIED_BY, NO_REFUSAL_KIND } from "../../web/src/store/actions"
+import { NO_DENIED_BY, NO_REFUSAL_KIND, SENT_TO_HOST } from "../../web/src/store/actions"
+import { drawingPage, testBook } from "../lineup"
 import { SAMPLE_BOOKS } from "../sample-books"
 import { newStore } from "../support"
 import {
@@ -532,4 +535,34 @@ test("まだ確かめられていないアクションバルクがある窓は�
   none.fail()
   none.pass(1000)
   expect(none.asksOnLeave()).toBe(false)
+})
+
+// b1 は中身を持ち、b2 の q1 はページメタだけの常駐とつないだ store
+const connectedWithMeta = () => {
+  const data = dataOf([SAMPLE_BOOKS[0]!, testBook("b2", "B", [drawingPage("q1", { title: "設計" })])])
+  const pages = data.pages.map(p => (p.id === "q1" ? { ...p, page: pageMetaRowOf(p.page as AnyPage) } : p))
+  return connected(fakeServer({ ...data, pages, settings: null }))
+}
+const rename = ["@matomezu/base:page-update", { title: "改" }, { page: "q1" }] as const
+
+test("画面で先に行った物と、先に行わずに送った物の混じったバルクが断られたら、画面の変更を戻してトーストで知らせる", async () => {
+  const { store, emit } = await connectedWithMeta()
+  place(store)
+  expect(store.actions.perform(...rename)).toMatchObject({ result: SENT_TO_HOST })
+  await flush()
+  expect(itemsOf(store)).toHaveLength(1)
+  emit("ack", { seq: 1, ok: false, reason: "refused" })
+  await flush()
+  expect(itemsOf(store)).toEqual([])
+  expect(store.state.getState().toasts.map(t => t.message)).toEqual(["An edit could not be saved"])
+})
+
+test("混じったバルクでも、断りを performConfirmed の呼び手が受けるなら、トーストを出さない", async () => {
+  const { store, emit } = await connectedWithMeta()
+  place(store)
+  const answer = store.actions.performConfirmed(...rename)
+  await flush()
+  emit("ack", { seq: 1, ok: false, reason: "refused" })
+  expect(await answer).toMatchObject({ ok: false })
+  expect(store.state.getState().toasts).toEqual([])
 })

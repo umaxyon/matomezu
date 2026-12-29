@@ -989,6 +989,7 @@ export const VI_BASE = {
   "@matomezu/base:⚠ It is not found": "⚠ Không tìm thấy",
   "@matomezu/base:⚠ The zip is too large": "⚠ Tệp zip quá lớn",
   "@matomezu/base:⚠ Drop the plugin's folder or a zip": "⚠ Hãy thả thư mục plugin hoặc tệp zip",
+  "@matomezu/base:⚠ The folder could not be read": "⚠ Không đọc được thư mục",
   "@matomezu/base:⚠ It could not be read. Ask the AI for the reason": "⚠ Không đọc được. Hỏi AI để biết lý do",
   '@matomezu/base:Install "{plugin}"?': 'Cài "{plugin}"?',
   "@matomezu/base:It replaces the installed {version} and is disabled again":

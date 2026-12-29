@@ -224,6 +224,7 @@ export interface DoneAction {
   lang: Lang
   now: string // 行った時点（ActionContext の now）
   today: string // 行った日付（ActionContext の today。now と同じ時点の、画面の暦の日付）
+  notAhead?: true // 画面で先に行わずに送った（id は常駐が振る。答えを待つ間に行が揃っても、窓の中では行い直さない）
 }
 
 // アクションバルク: 同期の 1 回の流れで行ったアクションの並び（画面の履歴の段と同じ区切り）。ホストは 1 回で書き、全部通すか全部断る

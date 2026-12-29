@@ -1,17 +1,18 @@
 // ブックを作るダイアログ: 名前を決めて作り（アクション book-create）、そのステージで開く。
 // 出来るのはページの無いブック（ブックはタイプを持たない。ページは、開いたあとにページタブの＋から、タイプを選んで足す）
 
-import { useState } from "react"
+import { type ReactNode, useState } from "react"
 import type { Performed } from "../../../store/actions"
-import { useMessages } from "../../../ui/i18n"
+import { useMessages, useT } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
 import { useUnfinishedText } from "../../../ui/unfinished-hooks"
+import { useCoreCatalog } from "../../../ui/view-hooks"
 import { Dialog } from "../dialog-host/Dialog"
 import { controlClass, Field, Form, Problem } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { TextField } from "../text/TextField"
 import { whenAnswered } from "../utils/performed"
-import { titleTaken } from "../utils/refusal"
+import { refusalMessage, titleTaken } from "../utils/refusal"
 import type { BOOK_CREATE } from "./book-create"
 import { useCreateBook } from "./useCreateBook"
 
@@ -36,16 +37,25 @@ export function NewBookForm({
 }) {
   const t = useMessages(kit)
   const [title, setTitle] = useUnfinishedText(kit, { form }, "")
-  const [taken, setTaken] = useState(false) // 同じ名前の物が在って、断られた
+  const anyT = useT()
+  const catalog = useCoreCatalog()
+  const [problem, setProblem] = useState<ReactNode>(null) // 断られたわけ
   return (
     <Form
       submit={t("Create")}
       ready={title.trim() !== ""}
       onSubmit={() => {
         const done = createAndOpen({ title })
-        if (done === null) return setTaken(false)
+        if (done === null) return setProblem(null)
         // 常駐へ送ったなら、常駐の答えで閉じるか断りを出す
-        whenAnswered(done, settled => (settled.ok ? onDone() : setTaken(titleTaken(settled))))
+        whenAnswered(done, settled => {
+          if (settled.ok) return onDone()
+          setProblem(
+            titleTaken(settled)
+              ? t("The name is taken")
+              : anyT(refusalMessage(catalog, settled, kit.message("Could not create"))),
+          )
+        })
       }}
     >
       <Field label={t("Book name")}>
@@ -59,7 +69,7 @@ export function NewBookForm({
           />
         )}
       </Field>
-      {taken && <Problem>{t("The name is taken")}</Problem>}
+      {problem && <Problem>{problem}</Problem>}
     </Form>
   )
 }

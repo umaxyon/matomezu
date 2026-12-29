@@ -1,7 +1,7 @@
 // タスクボード 1 枚のレーンの横並び。レーンのタイトル帯をドラッグすると、レーンを左右に入れ替える（プロジェクトのレーンの並びを書き換える。直せないプロジェクトと、レーンを最大化している間は動かせない）
 import { useMemo } from "react"
 import { Slot, useActions, useAllowedOn, useMessages } from "../../../plugin-api/ui"
-import { joinRefs, useAnchorsScroll, useGripDrag } from "../../base/ui"
+import { EmojiText, joinRefs, useAnchorsScroll, useGripDrag } from "../../base/ui"
 import { kit } from "../kit"
 import type { Project } from "../project"
 import { PROJECT_UPDATE } from "../project/actions"
@@ -56,7 +56,10 @@ export function BoardLanes({
       actions.perform(PROJECT_UPDATE.id, { lanes: movedLanes(project.lanes, dragging, over) }, { record: project.id })
     },
     project.lanes.map(laneKeyOf),
-    id => lanes.find(lane => lane.id === id)?.name ?? t("Unsorted"),
+    id => {
+      const name = lanes.find(lane => lane.id === id)?.name ?? null
+      return name === null ? t("Unsorted") : <EmojiText text={name} />
+    },
     "x",
   )
   const tourProject = useTourProject()
