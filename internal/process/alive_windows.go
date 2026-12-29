@@ -17,7 +17,7 @@ func Alive(pid string) bool {
 	}
 	h, err := syscall.OpenProcess(processQueryLimitedInformation, false, uint32(n))
 	if err != nil {
-		return false
+		return err == syscall.ERROR_ACCESS_DENIED // 権限が無くて開けないなら、居る
 	}
 	defer syscall.CloseHandle(h)
 	var code uint32
