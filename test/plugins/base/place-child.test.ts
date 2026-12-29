@@ -42,3 +42,10 @@ test("子を置いて右へ押すと親が紙からはみ出すなら、下へ�
   expect(where(next, "a")).toEqual({ x: left + 8, y: 8 + 40 + GAP })
   expect(where(next, "x")).toEqual({ x: left + 8, y: 8 })
 })
+
+test("子の領域より左に出た子があっても、離れた所に子を置ける。出ていた子は動かない", () => {
+  const page = pageWith([nest("p", 100, 100, 400, 300, [nest("out", 2, 8, 80, 40)])])
+  const next = placeChild(CORE_CATALOG, page, "p", nest("x", 0, 0, 80, 40), { x: 200, y: 200 })
+  expect(where(next, "x")).toEqual({ x: 300, y: 300 })
+  expect(where(next, "out")).toEqual({ x: 102, y: 108 })
+})

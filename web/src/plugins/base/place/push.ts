@@ -6,6 +6,7 @@
 //   押す向きは、元と相手の組なら呼ぶ側が決め（大きさを変えた・置いたで違う）、押された箱と相手の組なら、変わる前の位置で離れていた方の向き
 // - 押した先が紙からはみ出す・元を押し返すなら、収まらない（null）
 // - 変わる前から近づきすぎていた組（よそから来たデータ）は押さない
+// - 変わる前から紙の外にあった箱は、紙からはみ出しても問わない（元は問う）
 // - 押した列が紙からはみ出すときは、その列の押された箱を、縮めてよい下限まで余裕に比例して縮めて収める（pushShrinking。呼ぶ側が使うか決める）
 // 置いたとき（planPlace）は、動きの向きが無いので、重なった相手を右へ押し、駄目なら下へ押す。動かしたとき（ドラッグ）の決まりは紙のプラグインの placing/drag.ts
 import type { Rect, Size } from "../../../core/geom"
@@ -39,6 +40,10 @@ export const tooClose = (a: Rect, b: Rect, gap: number): boolean => apart(a, b, 
 
 export const inPaper = (r: Rect, paper: Size): boolean =>
   r.x >= 0 && r.y >= 0 && r.x + r.w <= paper.w && r.y + r.h <= paper.h
+
+// 箱が、was から now になって紙からはみ出したか（前から紙の外にあった箱は問わない。新しく置いた箱は was が無い）
+export const leavesPaper = (was: Rect | undefined, now: Rect, paper: Size): boolean =>
+  (!was || inPaper(was, paper)) && !inPaper(now, paper)
 
 const centerAhead = (from: Rect, to: Rect, axis: Axis): boolean =>
   to[axis] + to[LEN[axis]] / 2 >= from[axis] + from[LEN[axis]] / 2
@@ -100,8 +105,9 @@ function push(
   way?: (source: Rect, other: Rect) => Way,
   gap: Gap = evenGap,
 ): Map<string, Rect> | null {
+  for (const r of sources.values()) if (!inPaper(r, paper)) return null
   const done = spread(before, sources, way, gap)
-  return done && [...done.now.values()].every(r => inPaper(r, paper)) ? done.now : null
+  return done && ![...done.now].some(([id, r]) => leavesPaper(before.get(id), r, paper)) ? done.now : null
 }
 
 // 縮めてよい下限（縮められない箱は今の大きさ）
@@ -132,8 +138,9 @@ export function pushShrinking(
     let fits = true
     let cut = false
     const next = new Map(sized)
+    const left = [...done.now].filter(([id, r]) => leavesPaper(before.get(id), r, paper))
     for (const axis of ["x", "y"] as const) {
-      const out = [...done.now].filter(([, r]) => overflow(r, paper, axis) > 0)
+      const out = left.filter(([, r]) => overflow(r, paper, axis) > 0)
       if (out.length === 0) continue
       fits = false
       const short = Math.max(...out.map(([, r]) => overflow(r, paper, axis)))
