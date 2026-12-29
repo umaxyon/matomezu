@@ -1,4 +1,4 @@
-// What the paired host sends during a game: its moves and the end
+// What the paired host sends for a game: its moves and the end
 
 import { z } from "matomezu"
 import { kit } from "../kit"

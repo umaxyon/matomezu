@@ -227,7 +227,7 @@ test("if the move to the paired host is undelivered, it stops, and Continue send
   a = game(run(GAME_UNDELIVERED, a, { envelope: sent.id, reason: "no-answer" }))
   expect(a.status).toBe("stopped")
   const resumed = run(GAME_RESUME, a, {})
-  expect(resumed?.payloads?.[0]?.args).toEqual(sent.args)
+  expect(resumed?.payloads).toEqual([{ ...sent, id: game(resumed).relay?.envelope as string }])
   expect(game(resumed).status).toBe("playing")
   const waited = game(run(GAME_WAIT, game(resumed), {}))
   expect(waited.waitUntil).toBe("2026-11-30T00:01:00.000Z")

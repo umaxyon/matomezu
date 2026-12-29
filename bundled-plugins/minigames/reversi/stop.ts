@@ -7,8 +7,8 @@ import { endedFor, GAME, type Game, isActive, NO_GAME } from "./record"
 import { endToPeer, moveOf } from "./to-peer"
 import { withDeadline, withTurnLetter } from "./turn"
 
-// A letter was undelivered: if it was the letter to the AI whose turn it is, the move to the paired host, or the acceptance, stop the game (keep the reason),
-// and if it was a game sent to the paired host, end it (the other side is playing, has not allowed it, cannot be reached, and so on; keep the reason)
+// A letter was undelivered: if it was the letter to the AI whose turn it is or the move to the paired host, stop the game (keep the reason),
+// and if it was a game sent to the paired host or the acceptance, end it (the other side is playing, has not allowed it, cannot be reached, and so on; keep the reason)
 export const GAME_UNDELIVERED = kit.defineAction({
   id: "reversi-undelivered",
   title: "take an undelivered letter",
