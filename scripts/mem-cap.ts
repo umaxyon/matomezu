@@ -216,9 +216,9 @@ export type Proc = { pid: number; ppid: number; argv: string[]; cwd: string; cgr
 type Move = { unit: string; slice: string; limit: ScopeLimit; pids: number[] }
 
 const AI = new Set(["claude", "codex"])
-const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1)
+export const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1)
 // AI のセッションの頭になるプロセス（claude・codex と、codex を包む matomezu run）
-const isSession = (p: Proc) =>
+export const isSession = (p: Proc) =>
   AI.has(baseName(p.argv[0] ?? "")) || (baseName(p.argv[0] ?? "") === "matomezu" && p.argv[1] === "run")
 const inMatomezu = (cgroup: string) => cgroup.split("/").includes(ALL.slice)
 
@@ -304,7 +304,7 @@ export function adoptCall(move: Move): string[] {
 }
 
 // 読める自分のプロセスの表（読めない物と、読むうちに終えた物は入れない）
-function readProcs(): Proc[] {
+export function readProcs(): Proc[] {
   return procPids().flatMap(pid => {
     const stat = statOf(pid)
     const argv = argvOf(pid)
