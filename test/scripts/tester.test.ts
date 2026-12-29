@@ -20,7 +20,7 @@ import { e2eStep, HISTORY, queueDir, type Step, unreadFailure } from "../../scri
 import { enterDirect } from "../../scripts/merge-request"
 import { drain } from "../../scripts/merge-runner"
 import { isFullyTested } from "../../scripts/release/version"
-import { place, queued, removeQueued } from "../../scripts/request-store"
+import { MANAGER, place, queued, removeQueued } from "../../scripts/request-store"
 import {
   type Failure,
   goCut,
@@ -30,7 +30,6 @@ import {
   typecheckFailures,
 } from "../../scripts/step-failures"
 import {
-  MANAGER,
   mainOf,
   once,
   RETRY_MINUTES,
