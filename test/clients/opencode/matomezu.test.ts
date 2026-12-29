@@ -702,7 +702,12 @@ test("参加前に使う open のスキルは、各プラグインで同じ依�
     const invocation =
       client === "claude-code" ? "/matomezu:open" : client === "codex" ? "$matomezu-open" : "matomezu-open"
     const expected = openSkill.content.replace("@matomezu-open", invocation)
-    if (client === "codex") {
+    if (client === "codex" || client === "antigravity") {
+      if (client === "antigravity") {
+        expect(body).toContain("On Windows when sandboxed")
+        expect(body).toContain("one-time run")
+        expect(body).toContain("Never change permission settings")
+      }
       expect(body.trim().split("\n")[0]).toBe(expected.split("\n")[0])
       expect(body).toContain("only `matomezu open`")
       expect(body).toContain("outside the sandbox from the start")
