@@ -14,6 +14,7 @@ import type { BubbleAt } from "../utils/fit"
 import styles from "./ImageTextArea.module.css"
 import { ImageThumbs } from "./ImageThumbs"
 import { useImageAdding } from "./image-adding"
+import type { ImageBatch } from "./image-batch"
 
 export function ImageTextArea({
   images,
@@ -21,6 +22,7 @@ export function ImageTextArea({
   onAdded,
   onRemove,
   onPutting,
+  onBatch,
   onLibrary,
   attachBusy = false,
   className,
@@ -28,14 +30,15 @@ export function ImageTextArea({
 }: ComponentProps<typeof TextArea> & {
   images: readonly string[]
   max: number // 添えられる画像の数
-  onAdded: (assets: readonly string[]) => void
+  onAdded: (assets: readonly string[], batch: ImageBatch) => void
   onRemove: (asset: string) => void
   onLibrary?: () => void // 書庫の物を添えられる所なら、選び始める
   attachBusy?: boolean // 添えている最中か（終わるまで［添付＋］を押せない）
   onPutting?: (count: number) => void // 置き場に置いている最中の画像の数が変わったら（置き終えるまで送らないダイアログなどが受ける）
+  onBatch?: (batch: ImageBatch, running: boolean) => void // 1 回に足した画像を置き始めたら・置き終えたら（描かなくなったあとも知らせる。値をほかの所に持つ伝言が受ける）
 }) {
   const t = useMessages(kit)
-  const adding = useImageAdding(images, max, onAdded)
+  const adding = useImageAdding(images, max, onAdded, onBatch)
   useEffect(() => onPutting?.(adding.putting), [adding.putting, onPutting])
   const [over, setOver] = useState(false)
   const choose = useRef<HTMLInputElement>(null)

@@ -87,3 +87,37 @@ test("待ち催促の郵便の断りの行は、［開く］でダイアログ�
   expect(screen.queryByRole("button", { name: "開く", hidden: true })).toBeNull()
   expect(document.body.textContent).toContain("回答済み")
 })
+
+test("待ち催促の郵便が回答済みでも、断りが残っている間は、断りの行に［開く］を出す", () => {
+  const store = createMatomezu({ lang: "ja", plugins: BUILTIN_UI })
+  act(() => store.receive({ ...worldRows([]), settings: {}, records: {} }, []))
+  showFirstBook(store)
+  store.setToolDenials([{ id: "t1", participant: "p1", at: "2026-12-23T00:00:00Z" }])
+  const mail = {
+    id: "nudge",
+    mail: WAIT_NUDGE_MAIL.id,
+    from: "matomezu",
+    senderKind: "matomezu" as const,
+    sentAt: "2026-12-23T01:00:00Z",
+    order: 1,
+    props: {
+      workroom: "w",
+      room: "あ",
+      work: { subject: "@matomezu/taskboard:ticket", id: "t" },
+      workTitle: "T",
+      minutes: 60,
+      answeredAt: "2026-12-23T02:00:00Z",
+      waits: [{ kind: "tool-denied", key: "tool-denied:t1", denial: "t1" }],
+    },
+  }
+  render(
+    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+      <WaitNudgeActions mail={mail} />
+    </MatomezuProvider>,
+  )
+  expect(screen.queryByRole("button", { name: "開く", hidden: true })).not.toBeNull()
+  expect(document.body.textContent).not.toContain("回答済み")
+  act(() => store.setToolDenials([]))
+  expect(screen.queryByRole("button", { name: "開く", hidden: true })).toBeNull()
+  expect(document.body.textContent).toContain("回答済み")
+})
