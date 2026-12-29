@@ -31,7 +31,7 @@ export function ProjectListView() {
       settings.setOrder(moved(ids, dragging, over), settings.shown === undefined ? shown : undefined)
     },
     ids,
-    id => ordered.find(p => p.id === id)?.name,
+    id => <EmojiText text={ordered.find(p => p.id === id)?.name ?? ""} />,
   )
   const toggle = (id: string) => {
     if (!settings.canChange) return
