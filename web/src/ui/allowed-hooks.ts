@@ -19,7 +19,7 @@ import { useActor, useCatalog, useControlCenter, useStateWithHidden } from "./st
 // Allowed の permission の、止めたのが認可ステップでない（タイプなどで使えない）ときの値は NO_PERMISSION（core/inspect.ts）
 export type Allowed = { ok: true } | { ok: false; permission: string | typeof NO_PERMISSION; hidden: boolean }
 
-// アクションを行えるか（認可ステップも見る）: 使えれば ok、認可ステップが止めたなら permission にそのステップの id（タイプなどで使えなければ null）。
+// アクションを行えるか（認可ステップも見る）: 使えれば ok、認可ステップが止めたなら permission にそのステップの id（タイプなどで使えなければ NO_PERMISSION）。
 // ブックかページが対象のアクションは、向け先のステージで開いているブックの where の所で問う（where を渡さなければ、開いているページ）。
 // 向け先が無い所（ステージの外で見るだけに描くページの中）では、行えない。
 // 利用者の設定が対象のアクションは、where に変える項目の id（settings）を渡して問う。
