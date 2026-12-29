@@ -81,6 +81,65 @@ func TestAISearchesTickets(t *testing.T) {
 	}
 }
 
+// ビジターの横断検索は、ビジターの窓に見せる種類だけを探す: 見せない種類は当たらず、名指しても断る（利用者の窓では、同じ言葉で当たる）
+func TestAVisitorSearchesOnlyTheKindsShownToVisitors(t *testing.T) {
+	t.Parallel()
+	p := NewScreenCookies(nil, nil)
+	s := newServerWith(t, Options{Cookies: p})
+	hub := hubOf(s)
+	const ticket, history = "@matomezu/taskboard:ticket", "@matomezu/taskboard:ticket-history"
+	body := fmt.Sprintf(`{"action":"@matomezu/taskboard:ticket-add","args":{"project":%q,"name":"login page","lane":"unsorted"},"lang":"ja","ids":["t1"],"now":"2026-11-12T00:00:00.000Z"}`, projectOf(t, s.URL))
+	if _, got := postPerform(t, s.URL, body); !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("ticket-add = %s", got)
+	}
+	code, _ := p.NewBrowserCode()
+	secret, ok := p.RedeemBrowserCode(code, Visit{})
+	if !ok {
+		t.Fatal("the visitor's code is not taken")
+	}
+	visitor := map[string]string{"Cookie": strings.Split(testCookie(s.URL), "=")[0] + "=" + secret}
+	show := func(kind string, shown bool) {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+		k, has := hub.kinds[kind]
+		if !has || !k.Search {
+			t.Fatalf("%s is not a kind that can be searched", kind)
+		}
+		k.Visitor = shown
+		hub.kinds[kind] = k
+	}
+	find := func(headers map[string]string, query string) (int, searchAnswer) {
+		t.Helper()
+		code, got := send(t, "GET", s.URL+"/api/search?term=login"+query, "", headers)
+		var a searchAnswer
+		if code == 200 && json.Unmarshal([]byte(got), &a) != nil {
+			t.Fatalf("search%s = %s", query, got)
+		}
+		return code, a
+	}
+	named := "&kinds=" + url.QueryEscape(fmt.Sprintf(`[{"kind":%q}]`, ticket))
+	show(history, true)
+	for _, c := range []struct {
+		name      string
+		headers   map[string]string
+		shown     bool
+		total     int
+		namedCode int
+	}{
+		{"a visitor, tickets shown", visitor, true, 1, 200},
+		{"a visitor, tickets not shown", visitor, false, 0, 400},
+		{"the user, tickets not shown to visitors", nil, false, 1, 200},
+	} {
+		show(ticket, c.shown)
+		if code, a := find(c.headers, ""); code != 200 || a.Total != c.total || len(a.Hits) != c.total {
+			t.Errorf("%s: search = %d %+v; want %d hits", c.name, code, a, c.total)
+		}
+		if code, a := find(c.headers, named); code != c.namedCode || (code == 200 && a.Total != c.total) {
+			t.Errorf("%s: search in tickets = %d %+v; want %d", c.name, code, a, c.namedCode)
+		}
+	}
+}
+
 // テストの用意の reset-for-test は、横断検索の探す文字も消す（消したレコードの当たりが総数に残らない）
 func TestResetForTestEmptiesTheSearchTexts(t *testing.T) {
 	t.Parallel()
