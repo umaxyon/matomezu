@@ -6,7 +6,7 @@
 // HEAD が動いたら（pull・コミット・切り替え）作り直す: Go は作り直した実行ファイルが今の物と違うときだけ常駐を立て直し、package.json・bun.lock が変われば bun install、
 // 画面のビルドのスクリプトか絵文字の画像が変われば画面の watch を立て直す（scripts/dev-follow.ts）。作り直せなければ今の常駐のまま続ける。コミットする前の Go の直しは、起動し直して試す
 // 常駐の起動を確かめた HEAD と常駐の印 を .dev-home/dev-head に書く（integration の常駐の --has が読む。scripts/integration-dev.ts）
-// メモリの枠（scripts/mem-cap.ts）: 常駐はセッションの枠の中で起こす。起動した時と 30 秒ごとに、このリポジトリの worktree で枠の外に動く
+// メモリの枠（scripts/mem-cap.ts）: 常駐は、セッションの枠の外の自分の scope で起こす。起動した時と 30 秒ごとに、このリポジトリの worktree で枠の外に動く
 // AI のセッションを枠へ移す（claude は SessionStart のフックで移るが、codex にはフックが無い。テスターも同じく拾う）。
 // 自分がすでに matomezu.slice の下にいる時（integration の常駐）は、どちらもしない
 
@@ -15,7 +15,7 @@ import { envPerFolder } from "./bun-env"
 import { followFor, printsOf, sameBytes } from "./dev-follow"
 import { placeDev, runningExe, startDev, writeHead } from "./dev-resident"
 import { goBuild as goBuildWith } from "./go-build"
-import { adoptEvery, residentInSlice, selfInMatomezu } from "./mem-cap"
+import { adoptEvery, residentScope, selfInMatomezu } from "./mem-cap"
 import { buildPanel } from "./panel-build"
 import { copyPluginFiles, webBuild } from "./web-build"
 
@@ -75,7 +75,7 @@ const startServe = async (replacing: boolean) => {
     () => {
       serve = Bun.spawn(
         outside
-          ? residentInSlice([exe, "serve", "--web", "web/dist", ...args])
+          ? residentScope([exe, "serve", "--web", "web/dist", ...args])
           : [exe, "serve", "--web", "web/dist", ...args],
         {
           ...inherit,

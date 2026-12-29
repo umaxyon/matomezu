@@ -2,6 +2,8 @@
 // systemd のユーザーのスコープ（systemd-run --user --scope）を、上限を付けた枠（slice）に入れる。枠は 2 つで、どちらも matomezu.slice の下にあり、
 // matomezu.slice が全体の合計を縛る。テストの枠（テスターと、テスターの外で流す全部のテストと、integration の常駐 scripts/integration-dev.ts）と、セッションの枠（AI のセッションと、そこから流す物）。
 // テストの枠には CPU の上限も置き、機械のコアの 1/3 を、ほかの物（WSL なら Windows の側も）に残す（TESTS_CPU_SHARE）。
+// セッションの scope には、1 つずつにもメモリとタスク数の上限を付ける（SLICES.sessions.scope）。1 つが暴走しても、枠を使い切る前にその中で止まる。
+// 開発の常駐は、セッションの暴走に巻き込まれないように、matomezu.slice の外（RESIDENT_SLICE）の自分の scope に、メモリの上限を付けて置く。
 // 枠の上限は、使う前に毎回 systemctl --user set-property --runtime で置く（/run に置かれ、機械を起動し直すと消える）。
 // 段ごとの上限（capped の gb）は、枠の中で、その段だけが使い切らないように付ける。
 // 使えない所（macOS・Windows・systemd の無い Linux）では、何も言わずに上限を付けずに流す。
@@ -11,20 +13,23 @@
 // capped で流し終えたら、使ったメモリの最大と、止められた数と、自分の上限に達した回数を、標準エラーに 1 行（MEM_CAP_MARK で始まる）書く。
 // 枠と段の上限は scripts のスクリプトが選び、手では選ばない（規約の「作業の進め方」の「テスト」）。
 //   bun scripts/mem-cap.ts --prepare <枠>            枠の上限を置き、その枠で起こすときにコマンドの頭に付ける語を 1 行に 1 つ書く（scripts/relay-log/relay.sh がセッションを起こす前に使う）
-//   bun scripts/mem-cap.ts --adopt                   このリポジトリの worktree で枠の外に動く AI のセッションを、子ごとセッションの枠へ移す（.claude/settings.json の SessionStart のフック）
+//   bun scripts/mem-cap.ts --adopt                   このリポジトリの worktree で枠の外に動く AI のセッションを、子ごとセッションの枠へ移す（.claude/settings.json の SessionStart のフック）。
+//                                                    枠の中の、上限の無いセッションの scope に上限を付け、main の開発の常駐が matomezu.slice の下にいれば外へ出す
 // 上限に当たったときは、選ばれたプロセスだけを止める（OOMPolicy=continue）。既定の stop だと、同じ scope の全部が止まる（セッションから流したテストでセッションごと落ちる）
 import { spawn, spawnSync } from "node:child_process"
 import { existsSync, readFileSync } from "node:fs"
 import { cpus } from "node:os"
-import { commonDir } from "./git-main"
-import { argvOf, cwdOf, procFile, procPids, statOf } from "./proc"
+import { join } from "node:path"
+import { commonDir, mainWorktree } from "./git-main"
+import { argvOf, cwdOf, procFile, procPids, residentOf, statOf } from "./proc"
 
 export const MEM_CAP_MARK = "mem-cap:"
 
 export const ALL = { slice: "matomezu.slice", gb: 34 }
 export const SLICES = {
   tests: { slice: "matomezu-tests.slice", gb: 22 },
-  sessions: { slice: "matomezu-sessions.slice", gb: 12 },
+  // scope は、セッション 1 つの上限。タスク（プロセスとスレッド）は小さい物でも 1 つ約 2MB なので、増え続ける暴走はメモリより先にタスク数で止まる
+  sessions: { slice: "matomezu-sessions.slice", gb: 12, scope: { gb: 6, tasks: 2000 } },
 } as const
 type SliceName = keyof typeof SLICES
 
@@ -79,7 +84,7 @@ export function uncappedNotice(fault: string, o: { uid?: number; distro?: string
       `  ${root} systemctl start user@${o.uid}.service`,
     )
   }
-  lines.push("直したら、開発の常駐を起こし直す（上限なしで起きた常駐は、直しても枠に入らない）")
+  lines.push("直したら、開発の常駐を起こし直す（上限なしで起きた常駐には、直しても上限が付かない）")
   return lines.join("\n")
 }
 
@@ -100,9 +105,11 @@ export function uncapped(name: SliceName): string | undefined {
 
 let told = false
 // 枠 name を使えるか。使えるはずの所で使えなければ、プロセスごとに 1 度、標準エラーに出す
-function readyOrTell(name: SliceName): boolean {
+const readyOrTell = (name: SliceName): boolean => okOrTell(() => sliceFault(name))
+
+function okOrTell(faultNow: () => string | undefined): boolean {
   if (process.platform !== "linux") return false
-  const fault = sliceFault(name)
+  const fault = faultNow()
   if (fault === undefined) return true
   const notice = told ? undefined : noticeOf(fault)
   if (notice) {
@@ -141,28 +148,41 @@ export function capped(cmd: string[], gb: number, can = readyOrTell("tests")): s
   ]
 }
 
-// 枠 name の中で起こすときに、コマンドの頭に付ける語
-const scopeHead = (name: SliceName): string[] => [
+// scope 1 つに付ける上限
+type ScopeLimit = { gb: number; tasks?: number }
+
+// 上限 l を、systemd-run の -p と systemctl set-property に渡す形にする
+const limitProps = (l: ScopeLimit): string[] => [
+  `MemoryMax=${l.gb}G`,
+  "MemorySwapMax=0",
+  ...(l.tasks === undefined ? [] : [`TasksMax=${l.tasks}`]),
+]
+
+// slice の下の scope で起こすときに、コマンドの頭に付ける語
+const scopeIn = (slice: string, limit?: ScopeLimit): string[] => [
   "systemd-run",
   "--user",
   "--scope",
   "--quiet",
-  `--slice=${SLICES[name].slice}`,
-  "-p",
-  "OOMPolicy=continue",
+  `--slice=${slice}`,
+  ...["OOMPolicy=continue", ...(limit ? limitProps(limit) : [])].flatMap(p => ["-p", p]),
 ]
 
-// 開発の常駐に付ける、CPU の重み（ほかの scope は 100）。同じセッションの枠の中のテストや typecheck と取り合っても、利用者の操作を先に行えるように。
-// テストの枠とは、枠どうしの重みが同じなので半分ずつになり、常駐 1 つには足りる
-export const RESIDENT_WEIGHT = 1000
+// 枠 name の中で起こすときに、コマンドの頭に付ける語
+const scopeHead = (name: SliceName): string[] =>
+  scopeIn(SLICES[name].slice, name === "sessions" ? SLICES.sessions.scope : undefined)
 
-// 開発の常駐を起こす cmd を、セッションの枠の中で、重みを付けて動かす形にする（使えない所では cmd のまま）
-export function residentInSlice(cmd: string[], can = readyOrTell("sessions")): string[] {
+// 開発の常駐を置く所（systemd のユーザーの既定の枠）と上限
+export const RESIDENT_SLICE = "app.slice"
+const RESIDENT_LIMIT: ScopeLimit = { gb: 3 }
+
+// 開発の常駐を起こす cmd を、matomezu.slice の外の自分の scope で動かす形にする（使えない所では cmd のまま）
+export function residentScope(cmd: string[], can = okOrTell(scopeFault)): string[] {
   if (!can) return cmd
-  return [...scopeHead("sessions"), "-p", `CPUWeight=${RESIDENT_WEIGHT}`, ...cmd]
+  return [...scopeIn(RESIDENT_SLICE, RESIDENT_LIMIT), ...cmd]
 }
 
-// cmd を、枠 name の中で動かす形にする（段ごとの上限は付けない。使えない所では cmd のまま）
+// cmd を、枠 name の中で動かす形にする（使えない所では cmd のまま）
 export function inSlice(cmd: string[], name: SliceName, can = readyOrTell(name)): string[] {
   if (!can) return cmd
   return [...scopeHead(name), ...cmd]
@@ -190,10 +210,10 @@ function selfCgroup(): string {
   }
 }
 
-// ---- 動いているセッションを枠へ移す ----
+// ---- 動いているセッションと常駐を移す ----
 
 export type Proc = { pid: number; ppid: number; argv: string[]; cwd: string; cgroup: string }
-type Move = { unit: string; pids: number[] }
+type Move = { unit: string; slice: string; limit: ScopeLimit; pids: number[] }
 
 const AI = new Set(["claude", "codex"])
 const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1)
@@ -207,49 +227,81 @@ const inMatomezu = (cgroup: string) => cgroup.split("/").includes(ALL.slice)
 // （子孫のうち、テストの枠などすでに別の所に入った物は動かさない）
 export function adoptPlan(procs: Proc[], ours: (cwd: string) => boolean): Move[] {
   const byPid = new Map(procs.map(p => [p.pid, p]))
-  const children = new Map<number, Proc[]>()
-  for (const p of procs) children.set(p.ppid, [...(children.get(p.ppid) ?? []), p])
   const moves: Move[] = []
   for (const head of procs) {
     if (!isSession(head) || inMatomezu(head.cgroup) || !ours(head.cwd)) continue
     const parent = byPid.get(head.ppid)
     if (parent && isSession(parent)) continue
-    const pids: number[] = []
-    const walk = (p: Proc) => {
-      if (p.cgroup === head.cgroup) pids.push(p.pid)
-      for (const c of children.get(p.pid) ?? []) walk(c)
-    }
-    walk(head)
-    moves.push({ unit: `matomezu-session-${head.pid}.scope`, pids })
+    const { slice, scope: limit } = SLICES.sessions
+    moves.push({ unit: `matomezu-session-${head.pid}.scope`, slice, limit, pids: family(procs, head) })
   }
   return moves
 }
 
-// 移す物を、セッションの枠の下の新しい scope にする systemd の呼び出し
-export const adoptCall = (move: Move): string[] => [
-  "busctl",
-  "--user",
-  "call",
-  "org.freedesktop.systemd1",
-  "/org/freedesktop/systemd1",
-  "org.freedesktop.systemd1.Manager",
-  "StartTransientUnit",
-  "ssa(sv)a(sa(sv))",
-  move.unit,
-  "fail",
-  "3",
-  "PIDs",
-  "au",
-  String(move.pids.length),
-  ...move.pids.map(String),
-  "Slice",
-  "s",
-  SLICES.sessions.slice,
-  "OOMPolicy",
-  "s",
-  "continue",
-  "0",
-]
+// head と、head と同じ cgroup にいる子孫の pid
+function family(procs: Proc[], head: Proc): number[] {
+  const children = new Map<number, Proc[]>()
+  for (const p of procs) children.set(p.ppid, [...(children.get(p.ppid) ?? []), p])
+  const pids: number[] = []
+  const walk = (p: Proc) => {
+    if (p.cgroup === head.cgroup) pids.push(p.pid)
+    for (const c of children.get(p.pid) ?? []) walk(c)
+  }
+  walk(head)
+  return pids
+}
+
+// procs から、matomezu.slice の外へ出す常駐を決める。home は main の開発の常駐の保管庫、homeOf はプロセスの保管庫（常駐でなければ undefined）。
+// AI の会話の matomezu が常駐を起動すると（cmd/matomezu/serve.go の ensure）、その会話の scope に入り、会話の上限と暴走に巻き込まれる
+export const residentPlan = (procs: Proc[], home: string, homeOf: (p: Proc) => string | undefined): Move[] =>
+  procs
+    .filter(p => inMatomezu(p.cgroup) && homeOf(p) === home)
+    .map(p => ({
+      unit: `matomezu-resident-${p.pid}.scope`,
+      slice: RESIDENT_SLICE,
+      limit: RESIDENT_LIMIT,
+      pids: family(procs, p),
+    }))
+
+// 今ある cgroup の並びから、セッションの枠のすぐ下の、メモリの上限の無い scope の名前を選ぶ。maxOf は cgroup の memory.max
+export function unlimitedSessions(cgroups: string[], maxOf: (cgroup: string) => string | undefined): string[] {
+  const units = new Set<string>()
+  for (const cgroup of new Set(cgroups)) {
+    const parts = cgroup.split("/")
+    const at = parts.indexOf(SLICES.sessions.slice) + 1
+    const unit = parts[at]
+    if (at > 0 && unit?.endsWith(".scope") && maxOf(parts.slice(0, at + 1).join("/")) === "max") units.add(unit)
+  }
+  return [...units]
+}
+
+// 移す物を、上限の付いた新しい scope にする systemd の呼び出し
+export function adoptCall(move: Move): string[] {
+  // 性質ごとの、名前・型・値（t は 64 ビットの数で、メモリはバイト）
+  const props = [
+    ["PIDs", "au", String(move.pids.length), ...move.pids.map(String)],
+    ["Slice", "s", move.slice],
+    ["OOMPolicy", "s", "continue"],
+    ["MemoryMax", "t", String(move.limit.gb * 1024 ** 3)],
+    ["MemorySwapMax", "t", "0"],
+    ...(move.limit.tasks === undefined ? [] : [["TasksMax", "t", String(move.limit.tasks)]]),
+  ]
+  return [
+    "busctl",
+    "--user",
+    "call",
+    "org.freedesktop.systemd1",
+    "/org/freedesktop/systemd1",
+    "org.freedesktop.systemd1.Manager",
+    "StartTransientUnit",
+    "ssa(sv)a(sa(sv))",
+    move.unit,
+    "fail",
+    String(props.length),
+    ...props.flat(),
+    "0",
+  ]
+}
 
 // 読める自分のプロセスの表（読めない物と、読むうちに終えた物は入れない）
 function readProcs(): Proc[] {
@@ -273,7 +325,18 @@ const repoOf = (cwd: string) => {
   }
 }
 
-// このリポジトリの worktree で枠の外に動くセッションを、子ごとセッションの枠へ移す。移せなかった物を返す。
+// main の開発の常駐の保管庫（main の worktree が無ければ undefined）
+function devHome(): string | undefined {
+  try {
+    const main = mainWorktree(import.meta.dir)
+    return main && join(main, ".dev-home")
+  } catch {
+    return undefined
+  }
+}
+
+// このリポジトリの worktree で枠の外に動くセッションを、子ごとセッションの枠へ移し、main の開発の常駐を matomezu.slice の外へ出し、
+// 上限の無いセッションの scope に上限を付ける。できなかった物を返す。
 // 渡した pid が 1 つでも終えていると、その scope は作れない（短い子が多い）。表を読み直して 3 回までやり直す
 function adopt(): string[] {
   if (!sliceReady("sessions")) return []
@@ -283,16 +346,30 @@ function adopt(): string[] {
     if (!seen.has(cwd)) seen.set(cwd, mine !== "" && repoOf(cwd) === mine)
     return seen.get(cwd) === true
   }
+  const home = devHome()
+  const homeOf = (p: Proc) => (p.argv[1] === "serve" ? residentOf(p.pid)?.home : undefined)
   let failed: string[] = []
   for (let round = 0; round < 3; round++) {
     failed = []
-    for (const move of adoptPlan(readProcs(), ours)) {
+    const procs = readProcs()
+    for (const move of [...adoptPlan(procs, ours), ...(home ? residentPlan(procs, home, homeOf) : [])]) {
       const [bin = "", ...args] = adoptCall(move)
       if (spawnSync(bin, args, { stdio: "ignore" }).status !== 0) failed.push(move.unit)
     }
     if (failed.length === 0) break
   }
-  return failed
+  const maxOf = (cgroup: string) => {
+    try {
+      return readFileSync(`/sys/fs/cgroup${cgroup}/memory.max`, "utf8").trim()
+    } catch {
+      return undefined
+    }
+  }
+  const unlimited = unlimitedSessions(
+    readProcs().map(p => p.cgroup),
+    maxOf,
+  )
+  return [...failed, ...unlimited.filter(unit => setLimit(unit, limitProps(SLICES.sessions.scope)) !== undefined)]
 }
 
 // 今と、ms ごとに、別のプロセスで --adopt を流す（重ならないように、前の回が終わるまで次を流さない）。
@@ -336,7 +413,7 @@ if (import.meta.main) {
   // SessionStart のフックの標準出力は AI の文脈に入るので、何も書かない。移せなかったときだけ標準エラーに書き、セッションの起動は止めない
   if (first === "--adopt") {
     const failed = adopt()
-    if (failed.length > 0) console.error(`メモリの枠へ移せなかった: ${failed.join(" ")}`)
+    if (failed.length > 0) console.error(`メモリの枠へ移せなかったか、上限を付けられなかった: ${failed.join(" ")}`)
     process.exit(0)
   }
   console.error("bun scripts/mem-cap.ts --prepare <tests|sessions> | --adopt")
