@@ -1,6 +1,6 @@
 // 右クリックのメニュー: コンポーネントが右クリックを受けてメニューを開く口と、UI マッピングに書いたメニューの中身を読む口
 
-import { type MouseEvent, useRef } from "react"
+import { type MouseEvent, useEffect, useRef } from "react"
 import { useShallow } from "zustand/react/shallow"
 import type { ContextMenuId, ContextMenuTable } from "../core/catalog"
 import type { Point } from "../core/geom"
@@ -55,7 +55,8 @@ export function useButtonMenu<M extends ContextMenuId>(
 }
 
 // ボタンを押すたびに開け閉めするメニュー id の口: open はボタンの onClick で呼んで開く。開いている間に押したときは、閉じるだけにする
-// （メニューは外を押した扱いで先に閉じるので、ボタンの onPointerDown に渡す pressed が、押し始めに開いていたかを覚える）。opened は開いているか
+// （メニューは外を押した扱いで、ボタンの onPointerDown より先に閉じる。閉じる側は document の捕まえる段で受けるので、その前の window の捕まえる段で開いていたかを見ておき、
+// ボタンの onPointerDown に渡す pressed が、このボタンの押し始めの分として覚える）。キーボードの押しは、いつも開く。opened は開いているか
 // hold は、ボタンを押さずに開いて見せ、閉じる関数を返す（使い方のツアーが指す間など。閉じるのは、このメニューが開いたままのときだけ）
 export function useToggledMenu<M extends ContextMenuId>(
   id: M,
@@ -69,14 +70,32 @@ export function useToggledMenu<M extends ContextMenuId>(
   const read = useReadState()
   const { closeContextMenu } = useStoreActions()
   const opened = useStateWithHidden(s => s.contextMenu?.id === id)
-  const wasOpened = useRef(false)
+  const openedAtPress = useRef(false) // 窓のどこかを押し始めたときに、開いていたか
+  const closing = useRef(false) // このボタンの今の押しは、閉じるだけか
+  useEffect(() => {
+    const onPress = () => {
+      openedAtPress.current = read().contextMenu?.id === id
+    }
+    // ボタンの外で離すと onClick が来ず、閉じるだけの印が残る
+    const onKey = () => {
+      closing.current = false
+    }
+    window.addEventListener("pointerdown", onPress, true)
+    window.addEventListener("keydown", onKey, true)
+    return () => {
+      window.removeEventListener("pointerdown", onPress, true)
+      window.removeEventListener("keydown", onKey, true)
+    }
+  }, [id, read])
   return {
     opened,
     pressed: () => {
-      wasOpened.current = opened
+      closing.current = openedAtPress.current
     },
     open: (...args) => {
-      if (!wasOpened.current) openMenu(...args)
+      const closes = closing.current
+      closing.current = false
+      if (!closes) openMenu(...args)
     },
     hold: (...args) => {
       openMenu(...args)
