@@ -156,11 +156,16 @@ func (in Input) EditPaths() []string {
 	if !editTools[in.ToolName] {
 		return nil
 	}
+	return PathsOf(in.ToolInput)
+}
+
+// PathsOf は、ファイルを編集するツールの入力 toolInput に書かれた、編集するファイルのパス（読めなければ無い）
+func PathsOf(toolInput json.RawMessage) []string {
 	var input struct {
 		FilePath string `json:"file_path"`
 		Path     string `json:"path"`
 	}
-	if json.Unmarshal(in.ToolInput, &input) != nil {
+	if json.Unmarshal(toolInput, &input) != nil {
 		return nil
 	}
 	for _, p := range []string{input.FilePath, input.Path} {

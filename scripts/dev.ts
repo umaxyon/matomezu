@@ -16,8 +16,7 @@ import { followFor, printsOf, sameBytes } from "./dev-follow"
 import { placeDev, runningExe, startDev, writeHead } from "./dev-resident"
 import { goBuild as goBuildWith } from "./go-build"
 import { adoptEvery, residentScope, selfInMatomezu } from "./mem-cap"
-import { buildPanel } from "./panel-build"
-import { copyPluginFiles, webBuild } from "./web-build"
+import { shipFiles, webBuild } from "./web-build"
 
 const args = process.argv.slice(2)
 const build = webBuild("web/dist", "development")
@@ -28,14 +27,6 @@ const say = (line: string) => console.log(`[dev] ${line}`)
 
 // コミット番号を埋め込まない（埋め込むと HEAD が動くたびに中身が変わり、毎回常駐を立て直す）
 const goBuild = (out: string) => goBuildWith({ out, vcs: false })
-// 画面の隣に置くファイル（base が配るファイル・フォント・絵文字）を web/dist に写す
-const copyShippedFiles = async () => {
-  copyPluginFiles("web/dist")
-  await buildPanel("web/dist")
-  const fonts = await Bun.spawn(["bun", "scripts/fonts.ts", "copy", "web/dist/fonts"], inherit).exited
-  return fonts !== 0 ? fonts : Bun.spawn(["bun", "scripts/emoji.ts", "copy", "web/dist"], inherit).exited
-}
-
 const gitHead = () => {
   const r = Bun.spawnSync(["git", "rev-parse", "HEAD"])
   return r.exitCode === 0 ? r.stdout.toString().trim() : ""
@@ -47,8 +38,8 @@ let prints = printsOf(".")
 const built = await goBuild(exe)
 if (built !== 0) process.exit(built)
 await Bun.spawn(build, inherit).exited
-const fonts = await copyShippedFiles()
-if (fonts !== 0) process.exit(fonts)
+const shipped = await shipFiles("web/dist", inherit.env)
+if (shipped !== 0) process.exit(shipped)
 
 // 自分で止めた子（立て直すため）。これ以外の子が止まったら、もう片方も止めて終わる（止まった常駐を自分で立て直さない。
 // WSL のテスター（tester.ts）は常駐を止めてから立て直すので、ここで立て直すと取り合いになる）
@@ -146,7 +137,7 @@ async function follow(
   if (todo.rewatch) {
     say("画面のビルドが変わったので、画面の watch を立て直す")
     await stop(watch)
-    await copyShippedFiles()
+    await shipFiles("web/dist", inherit.env)
     watch = startWatch()
   }
   return { prints: now, built }
