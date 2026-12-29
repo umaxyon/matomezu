@@ -139,7 +139,7 @@ func TestTheLANScreenPassesOnlyTheScreen(t *testing.T) {
 	url := "https://" + host
 	c := lanClient(nil)
 
-	secret, _ := l.cookies.Redeem(l.cookies.NewCode(), Visit{})
+	secret, _ := l.cookies.Redeem(l.cookies.NewCode(), "", Visit{})
 	cookie := "matomezu-" + strconv.Itoa(s.Screen.Port) + "=" + secret
 	for _, pattern := range l.routes.all {
 		if l.routes.lan[pattern] {

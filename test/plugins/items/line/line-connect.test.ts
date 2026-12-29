@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test"
 import { pagesOf } from "../../../../web/src/core/book"
 import type { Book } from "../../../../web/src/core/schema/book"
-import { rectsOf } from "../../../../web/src/plugins/base"
+import { portAreasOf, rectsOf } from "../../../../web/src/plugins/base"
 import { targetsFrom } from "../../../../web/src/plugins/base/connect/connectors"
 import { handleAt } from "../../../../web/src/plugins/base/connect/handles"
 import { drawnLineProps } from "../../../../web/src/plugins/items/line/connect"
@@ -53,4 +53,25 @@ test("自分に戻る線: 離した所に一番近い角が自動の角（右上
   const left = drawnLineProps(page(store), rects, true, "n1", "t", "n1", { x: 105, y: 105 })!
   expect(left.exitAt).toBeDefined()
   expect(left.enterAt).toBeDefined()
+})
+
+test("自分に戻る線: 内包ボックスの中の形でも、離した所に一番近い角に固定する（囲む形は角をふさがない）", () => {
+  const store = sizedStore()
+  const place = (args: Record<string, unknown>) =>
+    store.actions.perform(
+      "@matomezu/paper:item-place",
+      { item: "@matomezu/box:shape-nest-box", ...args },
+      { page: "p1" },
+    )
+  expect(place({ at: { x: 100, y: 100 }, w: 500, h: 400 }).ok).toBe(true) // n1
+  expect(place({ parent: "n1", at: { x: 200, y: 200 }, w: 100, h: 64 }).ok).toBe(true) // n2
+  const areas = portAreasOf(CORE_CATALOG, page(store))
+  expect(areas.get("n2")!.ancestors).toEqual(["n1"])
+  const inner = areas.get("n2")!
+  const left = drawnLineProps(page(store), areas, true, "n2", "t", "n2", { x: inner.x + 5, y: inner.y + 5 })!
+  // 2 つの端は、左上の角をはさむ上の辺と左の辺の、角に近い方の半分（ふち一周の割合は、左上から時計回り）
+  const around = 2 * (inner.w + inner.h)
+  const [top, side] = [left.exitAt!, left.enterAt!].sort((p, q) => p - q) as [number, number]
+  expect(top).toBeLessThan(inner.w / 2 / around)
+  expect(side).toBeGreaterThan(1 - inner.h / 2 / around)
 })

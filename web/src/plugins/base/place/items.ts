@@ -26,7 +26,7 @@ import type { ShownLines } from "../text/word-break"
 import { contentIdMaker } from "../utils/ids"
 import { roomOf, shiftedConnectors } from "./grow"
 import { connectorGaps, NO_SHAPE_DEF, NO_SIZE, type PortArea, placedSize, rectsOf, shapeDefOf } from "./placed"
-import { apartWay, evenGap, type Gap, inPaper, newClash, planPlace, pushFrom, type Rect, tooClose } from "./push"
+import { apartWay, evenGap, type Gap, leavesPaper, newClash, planPlace, pushFrom, type Rect, tooClose } from "./push"
 import { floorsOf } from "./size"
 
 // 形の仲間の名前（familyTitle）が文言の表にあるか（台帳アセンブルのときの確かめ）
@@ -150,8 +150,7 @@ export const CANNOT_PLACE = "cannot"
 function pushedPage(catalog: CoreCatalog, page: ItemPage, next: ItemPage, paper: Size): ItemPage | typeof CANNOT_PLACE {
   const was = rectsOf(catalog, page)
   for (const [id, r] of rectsOf(catalog, next)) {
-    const old = was.get(id)
-    if ((!old || inPaper(old, paper)) && !inPaper(r, paper)) return CANNOT_PLACE
+    if (leavesPaper(was.get(id), r, paper)) return CANNOT_PLACE
   }
   return tidyPage(catalog, next)
 }
