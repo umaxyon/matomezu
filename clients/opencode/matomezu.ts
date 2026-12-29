@@ -474,7 +474,7 @@ const JOINED_NONE = "none"
 const answerTurn = async (session: SessionApi, m: Matomezu, say: Say, turn: Turn, p: Processes) => {
   // 常駐は起動し直すとモデルを忘れることがあるので、ターンごとに 1 度は sendModel に送らせる
   models().delete(turn.sessionID)
-  // 前のターンの終わりがあとから届くと、常駐がこのターンを終わったと見るので、送っている途中なら待つ
+  // 前のターンの終わりがあとから届くと、常駐がこのターンを終わったと見るので、送り終えていなければ待つ
   await turnEnds().get(turn.sessionID)
   // 待つアノテーションは matomezu が添える。--host は渡さない（matomezu opencode hook prompt）
   const args = ["opencode", "hook", "prompt"]
@@ -732,21 +732,15 @@ export const toolUsed = (session: SessionApi, m: Matomezu, sessionID: string, p:
   return report.sent
 }
 
-// 会話ごとの、送っている途中のターンの終わりの知らせ
+// 会話ごとの、送り終えていないターンの終わりの知らせ
 const turnEnds = shared<Promise<unknown>>("turnEnds")
 
 // turnEnded は、会話 sessionID（directory はそのフォルダ）のターンが終わった事を matomezu m に知らせる（matomezu opencode hook turn-ended。サブエージェントの会話は知らせない）。
 // ツールの使い終わりがあとから届くと、常駐がターンの途中に戻すので、この会話とそのサブエージェントの、送っている途中の知らせを待つ（中断すると、サブエージェントの物も同時に来る）
-const turnEnded = (session: SessionApi, m: Matomezu, sessionID: string, directory: string, p: Processes) => {
-  const sent = quietly(async () => {
-    if (await isChild(session, sessionID)) return
-    await Promise.all([...toolReports().values()].map(async r => (await r.root) === sessionID && r.sent))
-    await p.run(m, ["opencode", "hook", "turn-ended"], JSON.stringify({ session_id: sessionID, cwd: directory }))
-  }).finally(() => {
-    if (turnEnds().get(sessionID) === sent) turnEnds().delete(sessionID)
-  })
-  turnEnds().set(sessionID, sent)
-  return sent
+const turnEnded = async (session: SessionApi, m: Matomezu, sessionID: string, directory: string, p: Processes) => {
+  if (await isChild(session, sessionID)) return
+  await Promise.all([...toolReports().values()].map(async r => (await r.root) === sessionID && r.sent))
+  await p.run(m, ["opencode", "hook", "turn-ended"], JSON.stringify({ session_id: sessionID, cwd: directory }))
 }
 
 // toolEdited は、ファイルを編集したツール（e）のあとに、編集先の worktree を matomezu m に知らせ（matomezu opencode hook edit。サブエージェントの会話なら、参加者の結ばれた一番上の会話で、サブエージェントの id を添える）、
@@ -817,6 +811,17 @@ export const watchUsage = async (
   const active = new Map<string, Step["data"]>()
   // v2.3.0 の execution の終わりには location が無い。このフォルダで応答した会話だけを扱う。
   const answered = new Set<string>()
+  // 知らせは会話ごとの列で順に送る。イベントは受けたらすぐ列に並べ、ほかの会話の遅い知らせに待たせない
+  const queues = new Map<string, Promise<unknown>>()
+  const enqueue = (sessionID: string, work: () => Promise<unknown>) => {
+    const sent = (queues.get(sessionID) ?? Promise.resolve())
+      .then(() => quietly(work))
+      .finally(() => {
+        if (queues.get(sessionID) === sent) queues.delete(sessionID)
+      })
+    queues.set(sessionID, sent)
+    return sent
+  }
   const events = await ctx.event.subscribe({ types: [STEP_STARTED, STEP_ENDED, ...EXECUTION_ENDED], signal })
   for await (const e of events) {
     if (signal.aborted) break
@@ -824,8 +829,15 @@ export const watchUsage = async (
     if (EXECUTION_ENDED.has(e.type)) {
       active.delete(sessionID)
       const directory = ctx.location?.directory ?? process.cwd()
-      if (turns.delete(sessionID)) await turnEnded(ctx.session, m, sessionID, directory, p)
-      if (answered.delete(sessionID) && e.type === SUCCEEDED && offer) clearsOf(m)?.ready(sessionID, offer)
+      if (turns.delete(sessionID)) {
+        const sent = enqueue(sessionID, () => turnEnded(ctx.session, m, sessionID, directory, p)).finally(() => {
+          if (turnEnds().get(sessionID) === sent) turnEnds().delete(sessionID)
+        })
+        turnEnds().set(sessionID, sent)
+      }
+      void enqueue(sessionID, async () => {
+        if (answered.delete(sessionID) && e.type === SUCCEEDED && offer) clearsOf(m)?.ready(sessionID, offer)
+      })
       continue
     }
     if (ctx.location?.directory && e.location?.directory !== ctx.location.directory) continue
@@ -836,7 +848,7 @@ export const watchUsage = async (
     const start = active.get(sessionID)
     if (!start || start.assistantMessageID !== assistantMessageID || e.type !== STEP_ENDED) continue
     active.delete(sessionID)
-    await quietly(async () => {
+    void enqueue(sessionID, async () => {
       if (await isChild(ctx.session, sessionID)) return
       answered.add(sessionID)
       const used = tokens ? tokens.input + tokens.output + tokens.reasoning + tokens.cache.read + tokens.cache.write : 0
@@ -849,4 +861,5 @@ export const watchUsage = async (
       )
     })
   }
+  await Promise.all(queues.values())
 }

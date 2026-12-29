@@ -730,25 +730,29 @@ describe("ツールの使い終わりとターンの終わり", () => {
     await Promise.all([used, watched])
   })
 
-  test("次のターンの始まりは、送っている途中の前のターンの終わりのあとに知らせる", async () => {
+  test("次のターンの始まりは、量の知らせを待つ前のターンの終わりのあとに知らせる", async () => {
     const id = sessionID()
     const { p, runs, done } = slow()
     const { session } = fakeSession()
-    const api = {
-      session,
-      location: { directory: "/one" },
-      event: ends([id, "succeeded"]),
-      model: { list: async () => ({ data: [] }) },
+    const data = { sessionID: id, assistantMessageID: "a1" }
+    const event = {
+      async subscribe() {
+        return (async function* () {
+          for (const type of ["session.step.started", "session.step.ended", "session.execution.succeeded"])
+            yield { type, location: { directory: "/one" }, data }
+        })()
+      },
     }
+    const api = { session, location: { directory: "/one" }, event, model: { list: async () => ({ data: [] }) } }
     const watched = watchUsage(api, m, signal, p, undefined, new Set([id]))
     await settle()
     const next = talked(session, m, async () => {}, { sessionID: id, prompt: { text: "hi" } }, p)
-    await settle()
-    expect(runs.map(r => r.args[2])).toEqual(["turn-ended"])
-    done()
-    await settle()
-    expect(runs.map(r => r.args[2])).toEqual(["turn-ended", "prompt"])
-    done()
+    const sent = ["context-use", "turn-ended", "prompt"]
+    for (let n = 1; n <= sent.length; n++) {
+      await settle()
+      expect(runs.map(r => r.args[2])).toEqual(sent.slice(0, n))
+      done()
+    }
     await Promise.all([watched, next])
   })
 })
