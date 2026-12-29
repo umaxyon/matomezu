@@ -158,6 +158,7 @@ export const SETTINGS_MESSAGES = defineMessages({
     en: "⚠ Drop the plugin's folder or a zip",
     ja: "⚠ プラグインのフォルダか zip を落としてください",
   },
+  "⚠ The folder could not be read": { en: "⚠ The folder could not be read", ja: "⚠ フォルダを読めませんでした" },
   "⚠ It could not be read. Ask the AI for the reason": {
     en: "⚠ It could not be read. Ask the AI for the reason",
     ja: "⚠ 読めませんでした。理由は AI に聞いてください",

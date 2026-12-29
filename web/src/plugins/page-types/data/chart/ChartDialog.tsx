@@ -2,17 +2,20 @@
 // その下にキャプション・本文と文字の置き場所（TextFields）、見た目と軸（AxesFields）。軸の列と選んだ行は、開いたときのデータセットの表から選ぶ。
 // 表はダイアログでは書き換えない（データセットのページで書く）。確定は item-update 1 回で、軸は表の列と行の id で書く
 import { useId, useState } from "react"
-import type { CommandId } from "../../../../plugin-api"
+import type { CommandId, MessageKey } from "../../../../plugin-api"
 import { NO_ITEM, NO_PAGE, type UnfinishedOn } from "../../../../plugin-api"
 import {
   type DialogProps,
   useCommand,
+  useCoreCatalog,
   useHoldUnfinished,
   useItem,
   useMessages,
   usePerform,
+  useT,
   useUsedPage,
 } from "../../../../plugin-api/ui"
+import { refusalMessage } from "../../../base"
 import { ActionButton, Dialog, Form, OneLineText, Problem, Switch } from "../../../base/ui"
 import styles from "../dataset/DataDialog.module.css"
 import { type Draft, toDraft } from "../dataset/draft"
@@ -54,6 +57,8 @@ function Loaded({
   const [text, setText] = useState<ChartTextDraft>(() => textDraftOf(props))
   const [axes, setAxes] = useState<AxesDraft>(start.axes)
   const [border, setBorder] = useState<ChartBorder>(props.border)
+  const [refused, setRefused] = useState<MessageKey | null>(null) // 断られたわけの文言
+  const catalog = useCoreCatalog()
   const perform = usePerform()
   const save = () => {
     const done = perform(
@@ -62,7 +67,7 @@ function Loaded({
       { page: args.page },
     )
     if (done.ok) onClose()
-    return done.ok
+    else setRefused(refusalMessage(catalog, done, kit.message("Does not fit on the paper")))
   }
   return (
     <ChartDialog
@@ -72,7 +77,11 @@ function Loaded({
       text={text}
       axes={axes}
       border={border}
-      onText={setText}
+      refused={refused}
+      onText={next => {
+        setText(next)
+        setRefused(null)
+      }}
       onBorder={setBorder}
       onAxes={setAxes}
       startBody={props.body ?? ""}
@@ -100,6 +109,7 @@ function ChartDialog({
   text,
   axes,
   border,
+  refused,
   onText,
   onBorder,
   onAxes,
@@ -114,17 +124,18 @@ function ChartDialog({
   text: ChartTextDraft
   axes: AxesDraft
   border: ChartBorder
+  refused: MessageKey | null // 断られたわけの文言（断られていなければ null）
   onText: (t: ChartTextDraft) => void
   onBorder: (b: ChartBorder) => void
   onAxes: (a: AxesDraft) => void
   startBody: string
   body: { on: UnfinishedOn; form: string } // 本文を書きかけ置き場に預ける所（窓を読み直したあと、同じダイアログを開くと戻る）
-  onSubmit: () => boolean // 変えられたか
+  onSubmit: () => void
   onClose: () => void
 }) {
   const t = useMessages(kit)
+  const anyT = useT()
   const form = useId()
-  const [problem, setProblem] = useState(false) // 紙に収まらず変えられなかった
   const open = useCommand(CHART_DATASET_OPEN.id, on)
   // 書庫で選ぶ（選んだデータセットを chart-dataset-set に渡す）
   const chosen = { command: CHART_DATASET_SET.id, args: on }
@@ -159,7 +170,7 @@ function ChartDialog({
         </>
       }
     >
-      <Form id={form} ready={ok} onSubmit={() => setProblem(!onSubmit())}>
+      <Form id={form} ready={ok} onSubmit={onSubmit}>
         <div className={styles.toolbar}>
           <OneLineText className={styles.dataset} text={`${t("Dataset")}: ${dataset ?? t("None")}`} />
           {dataset === undefined ? (
@@ -182,15 +193,9 @@ function ChartDialog({
             </>
           )}
         </div>
-        <TextFields
-          text={text}
-          onChange={next => {
-            onText(next)
-            setProblem(false)
-          }}
-        />
+        <TextFields text={text} onChange={onText} />
         <AxesFields draft={draft} axes={axes} onChange={onAxes} />
-        {problem && <Problem>{t("Does not fit on the paper")}</Problem>}
+        {refused && <Problem>{anyT(refused)}</Problem>}
       </Form>
     </Dialog>
   )
