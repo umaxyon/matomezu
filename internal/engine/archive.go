@@ -128,7 +128,7 @@ func (e *Engine) ArchiveStagedPages(pages []StagedRow, folders []json.RawMessage
 	return got.Bodies, got.StagedFound, err
 }
 
-// StagedBooks は、読んだアーカイブのブックごとの、中のページとフォルダ（ブックそれ自身も）の id（Rows）と、フォルダの本文を engine.js の書き方にした物（同じ順）
+// StagedBooks は、読んだアーカイブのブックごとの、中のページとフォルダ（ブックそれ自身も）の id（Rows。前のブックに在った物を持つブックの分は空）と、フォルダの本文を engine.js の書き方にした物（同じ順）
 type StagedBooks struct {
 	Rows []struct {
 		Pages   []string `json:"pages"`
