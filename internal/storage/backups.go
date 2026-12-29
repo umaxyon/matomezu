@@ -202,7 +202,7 @@ var ErrNewerForm = errors.New("the backup was taken by a newer matomezu")
 
 // RestoreData は、止まっている常駐のデータ dataPath を、データのファイル src（dir のバックアップか、書き出したファイル）に差し替える。
 // 差し替える前に、今のデータを dir に「戻す前」のバックアップとして取る（今のデータが壊れて開けなければ、ファイルをそのまま写す）。
-// 差し替える物の版は、今のデータが使った版の続きにする（AI が前に読んだ版と同じ番号で、別の中身を通さない。今のデータが壊れて使った版を読めなければ、unreadableVersions だけ進める）。
+// 差し替える物の版は、今のデータが使った版の続きにする（AI が前に読んだ版と同じ番号で、別の中身を通さない。今のデータが壊れて使った版を読めなければ、topWhenUnreadable の続き）。
 // 失敗を返すのは、差し替えていないときだけ。古い「戻す前」のバックアップは消さない（呼ぶ側が PruneBackups で消す）。返すのは「戻す前」のバックアップのパス（今のデータが無ければ空）
 func RestoreData(dataPath, dir, src string, now time.Time) (string, error) {
 	form, err := FormOf(src)
@@ -251,7 +251,7 @@ func RestoreData(dataPath, dir, src string, now time.Time) (string, error) {
 			removeData(next)
 			return "", fmt.Errorf("read the versions of the data before restoring: %w", err)
 		case !opens && (err != nil || used.top == 0):
-			used = usedVersions{top: unreadableVersions}
+			used = usedVersions{top: topWhenUnreadable(now)}
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		removeData(next)
@@ -272,9 +272,9 @@ func RestoreData(dataPath, dir, src string, now time.Time) (string, error) {
 	return before, nil
 }
 
-// unreadableVersions は、今のデータが壊れて使った版を読めないときに、リストアで版を進める数。
-// どの保管庫の版も届かない大きさで、窓と AI が読む JSON の数（2^53 まで）を、繰り返しても超えない
-const unreadableVersions = 1 << 32
+// topWhenUnreadable は、データが壊れて使った版を読めないときに、使った版の一番大きな番号とみなす数（時刻 now のミリ秒）。
+// 版は書くたびに 1 ずつ進むので、時刻には追いつかない。壊れたデータの上に何度リストアしても、前の回より大きい
+func topWhenUnreadable(now time.Time) int64 { return now.UnixMilli() }
 
 // sqliteSides は、SQLite がファイルの横に置く物の名前の終わり。残すと、同じ名前の別の中身に、前の書き込みを戻すか足す
 var sqliteSides = []string{"-journal", "-wal", "-shm"}

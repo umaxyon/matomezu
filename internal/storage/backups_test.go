@@ -420,8 +420,31 @@ func TestRestoreOverBrokenData(t *testing.T) {
 		t.Fatalf("restored: %s", got)
 	}
 	// 前の版が読めないので、どの版とも重ならない所から振る
-	if v := versionOfMark(t, data); v <= unreadableVersions {
-		t.Fatalf("version after restoring over broken data: %d", v)
+	first := versionOfMark(t, data)
+	if first <= topWhenUnreadable(t0) {
+		t.Fatalf("version after restoring over broken data: %d", first)
+	}
+	// 書いてからまた壊れても、前の回に使った版とは重ならない
+	s, err := OpenSQLite(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Apply(Batch{Records: []RecordWrite{{Subject: "x:mark", ID: "m", Body: []byte(`{"id":"m","v":"written after"}`), Base: first}}}); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	used := versionOfMark(t, data)
+	if used <= first {
+		t.Fatalf("version after writing: %d, not past %d", used, first)
+	}
+	if err := os.WriteFile(data, []byte(strings.Repeat("broken", 100)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := RestoreData(data, dst, src, t0.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if v := versionOfMark(t, data); v <= used {
+		t.Fatalf("version after restoring over broken data again: %d, not past %d", v, used)
 	}
 }
 

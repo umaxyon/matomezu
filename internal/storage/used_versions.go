@@ -79,7 +79,7 @@ func usedVersionsOf(path string) (usedVersions, error) {
 	return usedVersionsIn(&conn{DB: db})
 }
 
-// continueFrom は、入れ替えたデータ tx の版を、前のデータが使った版 used の続きにする: 在る物の版はどれも used.top だけ進め、
+// continueFrom は、入れ替えたデータ tx の版を、前のデータが使った版 used の続きにする: 在る物の版はどれも、前のデータと tx が使ったどの版よりも大きい番号にし、
 // 前のデータにだけ在ったページ・フォルダは、消した物として最後の版を覚える（同じ id で作り直したら、その続きから振る）
 func continueFrom(tx *txn, used usedVersions) error {
 	tables, err := versionTablesIn(tx)
@@ -87,8 +87,17 @@ func continueFrom(tx *txn, used usedVersions) error {
 		return err
 	}
 	if used.top > 0 {
+		next := used.top
 		for _, t := range tables {
-			if _, err := tx.Exec(`UPDATE `+quoteIdent(t)+` SET version = version + ?`, used.top); err != nil {
+			top, err := topVersion(tx, t)
+			if err != nil {
+				return err
+			}
+			next = max(next, top)
+		}
+		next++
+		for _, t := range tables {
+			if _, err := tx.Exec(`UPDATE `+quoteIdent(t)+` SET version = ?`, next); err != nil {
 				return err
 			}
 		}
