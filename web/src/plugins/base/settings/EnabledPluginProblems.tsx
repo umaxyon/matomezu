@@ -4,6 +4,7 @@ import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import { useMatomezuState } from "../../../ui/store-context"
 import { DIALOG_CLOSE } from "../dialog-host"
+import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { LIBRARY_SCREEN, LIBRARY_UNREADABLE_OPEN } from "../library/screen"
 import { usePutViewInside } from "../window/views-inside-hooks"
@@ -33,9 +34,7 @@ export function ProblemLines({ problems, onOpen }: { problems: readonly Problem[
       {problem.open ? (
         <>
           {" "}
-          <button type="button" className={styles.open} onClick={onOpen}>
-            {t("Open the unreadable folder from a plugin row")}
-          </button>
+          <ActionButton onClick={onOpen}>{t("Open the unreadable folder from a plugin row")}</ActionButton>
         </>
       ) : null}
     </small>

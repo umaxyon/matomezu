@@ -16,6 +16,24 @@
   flex: none;
 }
 
+/* 入力Form（ほかの設定の入力Form と同じ見た目） */
+.line input {
+  padding: 5px 8px;
+  border: 1px solid var(--skin-border);
+  border-radius: 6px;
+  background: var(--skin-surface);
+  color: var(--skin-text);
+  font: inherit;
+}
+.line input[type="number"] {
+  flex: none;
+  width: 7em;
+}
+.line input:focus-visible {
+  outline: 2px solid var(--skin-accent);
+  outline-offset: 1px;
+}
+
 .path {
   flex: 1;
   min-width: 0;
