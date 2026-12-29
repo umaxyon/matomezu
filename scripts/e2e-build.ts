@@ -14,20 +14,11 @@ import {
 } from "../e2e/text-widths"
 import { textWidth } from "../web/src/plugins/base"
 import { goBuild } from "./go-build"
-import { buildPanel } from "./panel-build"
-import { copyPluginFiles, webBuild } from "./web-build"
-
-const run = async (cmd: string[]) => {
-  const code = await Bun.spawn(cmd, { stdout: "inherit", stderr: "inherit" }).exited
-  if (code !== 0) process.exit(code)
-}
+import { buildWeb } from "./web-build"
 
 rmSync("e2e/.dist", { recursive: true, force: true })
-await run(webBuild("e2e/.dist", "production"))
-copyPluginFiles("e2e/.dist")
-await buildPanel("e2e/.dist")
-await run(["bun", "scripts/fonts.ts", "copy", "e2e/.dist/fonts"])
-await run(["bun", "scripts/emoji.ts", "copy", "e2e/.dist"])
+const web = await buildWeb("e2e/.dist", "production")
+if (web !== 0) process.exit(web)
 const built = await goBuild({ out: "e2e/.matomezu", tags: ["e2e"] })
 if (built !== 0) process.exit(built)
 const pageFontWidths = PAGE_FONT_WEIGHTS.flatMap(weight =>

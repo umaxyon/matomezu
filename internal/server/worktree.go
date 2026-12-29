@@ -114,7 +114,7 @@ func (h *Hub) HeardWorktreeEdit(sessionID string, p aiProgram, at *aiwire.Worktr
 	return notice, nil
 }
 
-// worktreeNudgeLocked は、参加者 editor が worktree edit を編集したとき、そこに居るほかの生きている参加者（ワークルームの占め手 occupant の中）との組に、
+// worktreeNudgeLocked は、参加者 editor が worktree edit を編集したとき、そこに居るほかの生きている参加者（occupant はワークルームの id → 居る参加者の id）との組に、
 // まだ知らせていなければ知らせる。editor に渡す行を答える（h.mu を持って呼ぶ）
 func (h *Hub) worktreeNudgeLocked(editor string, edit worktreeValue, subagent bool, occupant map[string]string, now time.Time) (string, error) {
 	editorRoom := h.actorOfParticipantHeld(editor).Workroom
@@ -189,7 +189,7 @@ func (h *Hub) setWorktreeAtLocked(id string, w aiwire.Worktree, p aiProgram) {
 	h.worktreeAt[id] = h.worktreeValueLocked(id, w, p)
 }
 
-// pruneWorktreesLocked は、ワークルームに居なくなった参加者（占め手 occupant に無い）の居る所と、その参加者を含む組の覚えを捨てる（h.mu を持って呼ぶ）
+// pruneWorktreesLocked は、ワークルームに居なくなった参加者（occupant に無い）の居る所と、その参加者を含む組の覚えを捨てる（h.mu を持って呼ぶ）
 func (h *Hub) pruneWorktreesLocked(occupant map[string]string) {
 	in := map[string]bool{}
 	for _, p := range occupant {

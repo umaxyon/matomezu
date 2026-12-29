@@ -55,7 +55,7 @@ func museDev() {
 
 // Muse は会話ごとに MCP を立て直す。呼び出しのメタデータに依存せず、
 // 参加と、MCP を開き直したあとの呼び出しに同じ会話の id を付ける。
-// matomezu run run が watch を持つなら、MCP は立てない
+// matomezu run が watch を動かすなら、MCP は watch を起動しない
 func museMCP(session string, run runPlace) mcpCmd {
 	c := mcpCmd{ai: museprogram.Title, Session: session, SessionEndsWith: museprogram.SessionEndsWith, sessions: true,
 		rootSession: func(string) string { return session }, AdeWorkspace: adeWorkspaceName, WatchArgs: museprogram.WatchArgs(session)}

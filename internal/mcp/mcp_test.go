@@ -232,7 +232,7 @@ func TestJoinRulesAndRequest(t *testing.T) {
 	join := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"join","arguments":{"model":"unknown","link":"L1"},"_meta":{"sessionId":"%s"}}}`
 	stopped := talkAt(t, api, func() string { return "" }, joining, fmt.Sprintf(join, "S2"))
 	running := talkAt(t, api, func() string { return "" }, joining, fmt.Sprintf(join, "S3"))
-	if textOf(stopped[0]) != `{"participant":"p7"}`+"\n"+aiwire.PartsStopped("type /fix.") || textOf(running[0]) != `{"participant":"p7"}` || !slices.Equal(asked, []string{"S2", "S3"}) {
+	if textOf(stopped[0]) != `{"participant":"p7"}`+"\n"+partsStopped("type /fix.") || textOf(running[0]) != `{"participant":"p7"}` || !slices.Equal(asked, []string{"S2", "S3"}) {
 		t.Fatalf("join = %v / %v, asked = %v", stopped[0], running[0], asked)
 	}
 	// 開き方のために断る会話の join は、常駐に送らずに、符号と文を返す
@@ -1200,7 +1200,7 @@ func TestStoppedInTurnIsToldOnce(t *testing.T) {
 		}
 		n := strings.Count(textOf(a), "is not running matomezu's hooks")
 		told = append(told, n)
-		if i == 1 && !strings.HasSuffix(textOf(a), "\n"+aiwire.PartsStopped("reopen S1.")) {
+		if i == 1 && !strings.HasSuffix(textOf(a), "\n"+partsStopped("reopen S1.")) {
 			t.Errorf("answer = %q", textOf(a))
 		}
 	}

@@ -3,6 +3,7 @@
 // 並べるボタンは StandBarButton（押した印は aria-pressed か aria-checked）、区切りは StandBarDivider。
 // StandBarChoice は今の値の絵を出し、押すと選べる物が下に開く（見えている所に入らなければ、左右にずらすか上に開く。選ぶか外を押すと閉じる。今の値を選んでも何もしない）
 import { type ComponentProps, type ReactNode, useRef } from "react"
+import type { MessageKey } from "../../../core/i18n/i18n"
 import { BarPlate } from "../utils/BarPlate"
 import { useOpenUntilPressOutside } from "../utils/open-until-press-outside"
 import { Stand } from "./anchors"
@@ -50,6 +51,15 @@ export interface StandBarChoiceLook {
   label: string
   icon: ReactNode
 }
+
+// 名前が文言の鍵の見え方 look の、名前を t で訳した見え方（StandBarChoice に渡す）
+export const choiceLooks = <V extends string>(
+  t: (key: MessageKey) => string,
+  look: Readonly<Record<V, { label: MessageKey; icon: ReactNode }>>,
+): Record<V, StandBarChoiceLook> =>
+  Object.fromEntries(
+    Object.entries<{ label: MessageKey; icon: ReactNode }>(look).map(([v, l]) => [v, { ...l, label: t(l.label) }]),
+  ) as Record<V, StandBarChoiceLook>
 
 // 今の値 value の絵を出し、押すと選べる物 options（絵と名前の行）を下に開く。選んだ物が今の値と違えば onChoose（allowReselect なら同じ値でも呼ぶ）
 export function StandBarChoice<V extends string>({
