@@ -31,11 +31,11 @@ const KINDS = [
   { name: "データの本文", select: "d", grip: '[data-body-grip="right"]', column: "[data-text-block] hr" },
 ]
 
-function setup(kind: (typeof KINDS)[number]) {
+function setup(kind: (typeof KINDS)[number], data: object = DATA) {
   const store = createMatomezu({
     controlCenter: BUILTIN_CONTROL_CENTER,
     books: [],
-    saved: savedRows([testBook("n1", "幅", [drawingPage("p1", { title: "P", items: [BOX, DATA] })])]),
+    saved: savedRows([testBook("n1", "幅", [drawingPage("p1", { title: "P", items: [BOX, data as typeof DATA] })])]),
     lang: "ja",
     plugins: BUILTIN_UI,
   })
@@ -98,3 +98,11 @@ for (const kind of KINDS) {
     expect(reached).toEqual([])
   })
 }
+
+test("書いてある幅が中の幅より広くても、つまみを動かさずに離せば、書いてある幅を変えない", () => {
+  const { grip, items } = setup(KINDS[1]!, { ...DATA, props: { ...DATA.props, bodyWidth: 900 } })
+  const saved = items()
+  fireEvent.pointerDown(grip(), { button: 0, pointerId: 7, clientX: 200 })
+  fireEvent.pointerUp(grip(), { pointerId: 7, clientX: 200 })
+  expect(items()).toEqual(saved)
+})
