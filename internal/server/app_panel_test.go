@@ -10,6 +10,7 @@ import (
 )
 
 func TestPanelOnePerConversation(t *testing.T) {
+	t.Parallel()
 	p := NewPaneTabs()
 	now := time.Now()
 	p.now = func() time.Time { return now }
@@ -74,6 +75,7 @@ func TestPanelOnePerConversation(t *testing.T) {
 }
 
 func TestPanelTicketOnlyOnce(t *testing.T) {
+	t.Parallel()
 	p := NewPaneTabs()
 	now := time.Now()
 	p.now = func() time.Time { return now }
@@ -107,6 +109,7 @@ func TestPanelTicketOnlyOnce(t *testing.T) {
 }
 
 func TestPanelScreenRoutes(t *testing.T) {
+	t.Parallel()
 	p := NewPaneTabs()
 	s := newServerWith(t, Options{Panes: p})
 	in := aiwire.PanelCall{Step: "show", Session: "a"}

@@ -18,6 +18,7 @@ claude-code hook stop
 codex mcp
 codex hook prompt
 codex hook model
+codex hook pane
 codex hook context-use
 codex hook stop
 claude-code hook prompt --refreshable --refresh=clear,compact --reloadable
