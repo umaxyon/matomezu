@@ -10,7 +10,7 @@ import { directChoice, useFirstRecipient } from "./first-recipient"
 import { type NewNoteState, NO_RECIPIENT, NOTE_LAST_RECIPIENT, NOTE_STAND, type NoteTab } from "./note-stand"
 
 // スタンド stand のタブ tab と送り先 recipient、それが空室か vacant、送れない理由 vacancy、選ぶ元のワークルームの行 rows と管理者 admin、選び直す関数。
-// 選んでいる物は stand に書いておく（描いたあとに今の stand から書くので、書きかけを戻す useHoldUnfinished より前に呼ぶ。後だと戻した文を消す）
+// 選んでいる物は stand に書いておく（描いたあとに今の stand から書くので、書きかけを戻す useHoldNote より前に呼ぶ。後だと戻した文を消す）
 export function useNewNoteRecipient(stand: NewNoteState) {
   const t = useMessages(kit)
   const set = useSetPluginState(kit, NOTE_STAND)
