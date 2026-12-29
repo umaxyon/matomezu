@@ -2,7 +2,16 @@ import { afterEach, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { addresseeFor, goPackages, parseArgs, refusal, type Situation, withoutKnown } from "../../scripts/merge-request"
+import { commonDir, git } from "../../scripts/git-main"
+import {
+  addresseeFor,
+  goPackages,
+  parseArgs,
+  refusal,
+  type Situation,
+  tipErrors,
+  withoutKnown,
+} from "../../scripts/merge-request"
 
 const dirs: string[] = []
 afterEach(() => {
@@ -96,4 +105,29 @@ test("Go は変わったファイルのうち今あるパッケージを流し�
   expect(goPackages(root, ["internal/gone/a.go", "internal/deleted/b.go"])).toEqual([])
   expect(goPackages(root, ["go.sum", "internal/a/a.go"])).toEqual(["./..."])
   expect(goPackages(root, ["docs/a.md"])).toEqual([])
+})
+
+test("integration の先頭の確かめが止められたら覚えず、流しきれたら覚えて使い回す", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "tip-errors-"))
+  dirs.push(dir)
+  git(dir, "init", "-q")
+  git(dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "a")
+  const base = git(dir, "rev-parse", "HEAD")
+  let ran = 0
+  const typecheck = (code: number, out: string) => async (_cmd: string[], _cwd: string, log: string) => {
+    ran++
+    const last = log.endsWith("typecheck.log")
+    writeFileSync(log, last ? out : "")
+    return { code: last ? code : 0, signal: null }
+  }
+  const common = commonDir(dir)
+  const error = "a.ts(1,1): error TS2322: no\n"
+  expect(await tipErrors(common, dir, base, base, typecheck(137, error))).toEqual({
+    unrun: "integration の先頭の typecheck: シグナル 9 で止められた",
+  })
+  const found = [{ step: "typecheck", where: "a.ts", title: "TS2322: no" }]
+  expect(await tipErrors(common, dir, base, base, typecheck(1, error))).toEqual(found)
+  expect(ran).toBe(4)
+  expect(await tipErrors(common, dir, base, base, typecheck(0, ""))).toEqual(found)
+  expect(ran).toBe(4)
 })
