@@ -150,7 +150,7 @@ func (grokDesktopWatchCmd) Run() error {
 		func(ctx context.Context) ([]grokdesktop.Refresh, error) { return daemon.CanRefresh(ctx, home, session) },
 		map[grokdesktop.Refresh]desktopRefresh{
 			grokdesktop.RefreshClear: func(ctx context.Context, text string) error {
-				return daemon.Clear(ctx, session, text, grokdesktop.DefaultRefreshWaits)
+				return daemon.Clear(ctx, session, text, grokdesktop.AutoReviewDecoration(home, os.Getenv("APPDATA")), grokdesktop.DefaultRefreshWaits)
 			},
 			grokdesktop.RefreshCompact: func(ctx context.Context, _ string) error {
 				return daemon.Compact(ctx, session, grokdesktop.DefaultRefreshWaits)
