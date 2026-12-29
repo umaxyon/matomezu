@@ -13,7 +13,6 @@ import type { NO_PAGE } from "../../../core/stage"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import { useResetPluginState, useSetPluginState, useUpdatePluginState } from "../../../ui/plugin-state-hooks"
-import { useHoldUnfinished } from "../../../ui/unfinished-hooks"
 import { useActions, useCoreCatalog } from "../../../ui/view-hooks"
 import { type RowChoice, RowChoices } from "../dialog-host/FormParts"
 import { kit } from "../kit"
@@ -45,8 +44,9 @@ import styles from "./NoteStand.module.css"
 import { NoteStandBox } from "./NoteStandBox"
 import { useNewNoteRecipient } from "./new-note-recipient"
 import { imageRemoved, imagesAdded } from "./note"
-import { isRecordOn, noteToOf, unfinishedOnOf } from "./note-on"
+import { isRecordOn, noteToOf } from "./note-on"
 import { isNewNote, type NewNoteState, NO_RECIPIENT, NOTE_STAND, withImageBatch } from "./note-stand"
+import { useHoldNote } from "./note-unfinished"
 import { AdminNoteButtons, NoteTabs, QuickPerformButtons, useQuickActions } from "./QuickTabs"
 import { RECIPIENT_FACE } from "./Recipient"
 import { RecipientBird } from "./RecipientBird"
@@ -75,7 +75,7 @@ export function NewNote({
   const run = useRunOnNote(stand.on, screenRecord, kit.message("The mark was refused"))
   const quick = useQuickActions(stand.on)
   const { tab, recipient, vacant, vacancy, rows, admin, chooseTab, chooseRecipient, rememberRecipient } =
-    useNewNoteRecipient(stand) // 書きかけを戻す useHoldUnfinished より前に呼ぶ（後だと、戻した文を消す）
+    useNewNoteRecipient(stand) // 書きかけを戻す useHoldNote より前に呼ぶ（後だと、戻した文を消す）
   // 個別指示のワンタッチ操作を行えたら、鳥が飛び去ってからスタンドを閉じる（鳥がいなければすぐ閉じる）
   const [leaving, setLeaving] = useState(false)
   // 画面レコードがまだ無い画面では、利用者がいつも付けられる（作るのと 1 つのアクションバルクで行う）
@@ -91,7 +91,7 @@ export function NewNote({
   const text = stand.text
   // 今の状態に文だけを足す（書きかけを戻すとき、同じ描画のあとに useNewNoteRecipient が書いた送り先を、描いたときの物へ戻さない）
   const setText = (text: string) => update(now => (now !== NO_STATE && isNewNote(now) ? { ...now, text } : now))
-  useHoldUnfinished(kit, { on: unfinishedOnOf(stand.on), form: "new-note" }, "", text, setText)
+  useHoldNote(stand, "", text, setText)
   const images = stand.images ?? []
   const latest = useRef(stand)
   latest.current = stand
