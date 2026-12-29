@@ -17,7 +17,7 @@ import (
 )
 
 type mcpCmd struct {
-	panel bool
+	panel *mcp.PanelOptions `kong:"-"`
 	serverFlags
 	Resident bool `help:"With a deliver command: start it once and keep it running (as watch --resident)."`
 	// sessions は、呼び出しが会話の id を運ぶ（AI のプログラムのプロセスがいくつもの会話を持つことがある。AI ごとの MCP のコマンドが決める。mcp.Options.Sessions）

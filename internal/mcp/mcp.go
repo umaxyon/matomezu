@@ -49,7 +49,7 @@ type caller interface {
 // conn は 1 つの接続の状態。join で受けた参加の id を、その呼び出しのセッション id に結んで持ち、以後の呼び出しに添える。呼び出しの結果のヘッダの知らせは 1 回の呼び出しの間だけ持つ。
 // 1 つの MCP のプロセスを、いくつものセッションが使い回す AI のプログラムがあるので、参加の id はセッション id ごとに持つ
 type conn struct {
-	panel        bool
+	panel        *PanelOptions
 	api          API
 	version      string
 	experimental map[string]any // capabilities.experimental に載せる物（Options.Experimental）
@@ -221,7 +221,7 @@ type Joining struct {
 
 // Options は、Serve が MCP のサーバーとして名乗る事柄と、常駐に添える事柄
 type Options struct {
-	Panel bool // 会話の横に MCP Apps の画面を開ける部品
+	Panel *PanelOptions // 会話の横に MCP Apps の画面を開ける部品
 	// Experimental は、initialize の答えの capabilities.experimental に載せる物（AI のプログラムごとの口の名前 → 値。空なら載せない）
 	Experimental map[string]any
 	Version      string        // matomezu の版
@@ -310,7 +310,7 @@ func handle(req request, c *conn) (any, *rpcError) {
 			v = protocolVersion
 		}
 		capabilities := map[string]any{"tools": map[string]any{}}
-		if c.panel {
+		if c.panel != nil {
 			capabilities["resources"] = map[string]any{}
 		}
 		if len(c.experimental) > 0 {
@@ -326,12 +326,12 @@ func handle(req request, c *conn) (any, *rpcError) {
 		return map[string]any{}, nil
 	case "tools/list":
 		list := listTools(c.callArg)
-		if c.panel && c.readOnly == "" {
+		if c.panel != nil && c.readOnly == "" {
 			list = append(list, panelTools()...)
 		}
 		return map[string]any{"tools": list}, nil
 	case "resources/list", "resources/read", "resources/templates/list":
-		if c.panel && c.readOnly == "" {
+		if c.panel != nil && c.readOnly == "" {
 			return c.panelResource(req)
 		}
 		return nil, &rpcError{-32601, "method not found"}
@@ -359,7 +359,7 @@ func handle(req request, c *conn) (any, *rpcError) {
 			}
 			return map[string]any{"content": []map[string]any{{"type": "text", "text": message}}}, nil
 		}
-		if c.panel && (p.Name == panelShow || p.Name == panelSend) {
+		if c.panel != nil && (p.Name == panelShow || p.Name == panelSend) {
 			return c.panelTool(p.Name, p.Meta, p.Arguments, own)
 		}
 		if c.rootSession != nil {

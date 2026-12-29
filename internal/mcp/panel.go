@@ -7,6 +7,13 @@ import (
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
+// PanelOptions は画面を持つ部品から渡す表示方法と、AI からの呼び出しの見分け方。
+type PanelOptions struct {
+	ResourceMeta map[string]any
+	FromModel func(map[string]json.RawMessage) bool
+	Unguarded string
+}
+
 const (
 	panelURI  = "ui://matomezu/panel.html"
 	panelShow = "show_matomezu"
@@ -39,7 +46,7 @@ func (c *conn) panelCall(in aiwire.PanelCall) (aiwire.PanelResult, bool) {
 }
 
 func (c *conn) panelResource(req request) (any, *rpcError) {
-	resource := map[string]any{"name": "matomezu", "uri": panelURI, "mimeType": "text/html;profile=mcp-app", "_meta": map[string]any{"openai/ui": map[string]any{"preferredDisplayMode": "fullscreen", "availableDisplayModes": []string{"fullscreen", "inline"}}}}
+	resource := map[string]any{"name": "matomezu", "uri": panelURI, "mimeType": "text/html;profile=mcp-app", "_meta": c.panel.ResourceMeta}
 	switch req.Method {
 	case "resources/templates/list":
 		return map[string]any{"resourceTemplates": []any{}}, nil
@@ -68,7 +75,7 @@ func (c *conn) panelTool(name string, meta, args json.RawMessage, own string) (a
 	}
 	in := aiwire.PanelCall{Step: "show"}
 	if name == panelSend {
-		if m["x-codex-turn-metadata"] != nil || json.Unmarshal(args, &in) != nil || in.Session != "" {
+		if c.panel.FromModel == nil || c.panel.FromModel(m) || json.Unmarshal(args, &in) != nil || in.Session != "" {
 			return refuse()
 		}
 		switch in.Step {
@@ -92,7 +99,7 @@ func (c *conn) panelTool(name string, meta, args json.RawMessage, own string) (a
 			message = "Requested the matomezu panel."
 			result["_meta"] = map[string]any{"ui": map[string]string{"resourceUri": panelURI}, "ticket": out.Ticket}
 		case "unguarded":
- message="Cannot open matomezu. Check that the matomezu PreToolUse hook is enabled and trusted in Codex."
+ message=c.panel.Unguarded
  case "already":
 			message = "matomezu is already open. Select its tab if another tab is in front."
 		case "revealing":

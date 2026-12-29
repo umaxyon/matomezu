@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -160,9 +161,46 @@ func TestPanelScreenRoutes(t *testing.T) {
  if call("request").Status!=403 {t.Fatal("write during tool")}
  p.End("a","busy")
  if call("request").Status!=403 {t.Fatal("old press after tool")}
+	in.Input = paneSeq(t, p, in.Key)
+	checkPanelApproval(t, s.URL, func(action string) string {
+		in.Body = `{"client":"c1","actions":[` + action + `]}`
+		return call("request").Body
+	})
  in.Mode = "inline"
  call("sync")
 	if call("request").State != "refused" {
 		t.Fatal("hidden panel may not send")
 	}
+}
+
+// 通常のブラウザで用意した架空の仕事を、横の画面から回答・送信して承認する。
+func checkPanelApproval(t *testing.T, url string, press func(string) string) {
+	t.Helper()
+	a := joinedIn(t, url, "LA", "100", "SA", "ひよこ")
+	noticeOf(t, url, a)
+	project := projectOf(t, url)
+	_, added := postPerform(t, url, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"鳥","lane":"Doing","assignees":["ひよこ"]}}`)
+	if !strings.Contains(added, `"ok":true`) {
+		t.Fatal(added)
+	}
+	opened, _ := call(t, "POST", url+"/api/ai/perform", `{"action":"@matomezu/question:question-ask","args":{"title":"確認","review":{"kind":"process","checked":"足した","result":"通った"},"questions":[{"title":"鳥","question":"取り込む？"}]}}`, map[string]string{aiwire.ParticipantHeader:a})
+	for sheet, r := range recordsOf(t, url, "@matomezu/base:answer-sheet") {
+		d, ok := r["delivery"].(map[string]any)
+		if !ok {
+			continue
+		}
+		book := r["book"].(string)
+		answer := `{"action":"@matomezu/base:answer-sheet-answer","on":{"record":"`+sheet+`"},"args":{"book":"`+book+`","page":"`+d["page"].(string)+`","answer":{"chosen":["`+d["choice"].(string)+`"]}}}`
+		submit := `{"action":"@matomezu/base:answer-sheet-settle","args":{"sheet":"`+sheet+`","book":"`+book+`","outcome":"submitted"}}`
+		for _, action := range []string{answer, submit} {
+			if got := press(action); !strings.Contains(got,`"ok":true`) {
+				t.Fatalf("panel approval: %.300s",got)
+			}
+		}
+		if got := press(submit); strings.Contains(got,`"ok":true`) {
+			t.Fatal("duplicate approval accepted")
+		}
+		return
+	}
+	t.Fatalf("no sheet: %.300s",opened)
 }

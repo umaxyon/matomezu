@@ -13,7 +13,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/umaxyon/matomezu/clients/agenthook"
  "github.com/umaxyon/matomezu/clients/agentio"
 	codexdeliver "github.com/umaxyon/matomezu/clients/codex/deliver"
 	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
@@ -46,7 +45,7 @@ type codexMCPCmd struct{}
 // codexMCP は、Codex の MCP のコマンド: matomezu run の中で、matomezu run が watch を持つか（inRun）、プラグインを入れた元のフォルダ devDir。
 // どちらでも呼び出しの会話の id を添える（CallSession）: 会話を resume で開き直すと MCP が立て直され、join で受けた参加の id を失うため
 func codexMCP(inRun bool, devDir string) mcpCmd {
-	c := mcpCmd{panel: true, SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), CallSession: true, Experimental: codexprogram.Experimental, MetaModel: codexprogram.MetaModel, metaOwn: codexprogram.MetaOwnSession, DevDir: devDir, WatchArgs: codexprogram.WatchArgs, AdeWorkspace: adeWorkspaceName, JoinedMax: codexprogram.JoinedMax, StoppedFix: codexHooksStoppedFix}
+	c := mcpCmd{panel: &mcp.PanelOptions{ResourceMeta:codexprogram.PanelResourceMeta(),FromModel:codexprogram.PanelFromModel,Unguarded:codexprogram.PanelUnguarded}, SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), CallSession: true, Experimental: codexprogram.Experimental, MetaModel: codexprogram.MetaModel, metaOwn: codexprogram.MetaOwnSession, DevDir: devDir, WatchArgs: codexprogram.WatchArgs, AdeWorkspace: adeWorkspaceName, JoinedMax: codexprogram.JoinedMax, StoppedFix: codexHooksStoppedFix}
 	if inRun {
 		c.SessionEndsWith, c.WatchArgs = codexSessionEndsWith(codexsessionend.WatchInRun()), nil
 	}
@@ -353,21 +352,26 @@ type codexPaneCmd struct{}
 // Run は、画面に触れる前に鍵を無効にできなければ、その操作を止める。
 func (codexPaneCmd) Run() error {
  codexDev()
- hook:=stdinHook()
- if !codexPaneNote(hook) {
-  return json.NewEncoder(os.Stdout).Encode(map[string]any{"hookSpecificOutput":map[string]string{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Could not protect the matomezu panel. Check the connection to matomezu."}})
- }
- return nil
+	return codexprogram.ProtectPanel(os.Stdout, stdinHook(), sendCodexPane)
 }
 
-func codexPaneNote(hook agenthook.Input) bool {
- call,ok:=codexprogram.PaneNote(hook)
- if !ok {return true}
- api:=runningAPI(aiwire.PanePath)
- if api==nil {return true}
- b,_:=json.Marshal(call)
- _,err:=api(b)
- return err==nil || !call.Touches
+// sendCodexPane は動いている常駐に知らせる。画面を守る常駐が無ければ知らせる必要もない。
+func sendCodexPane(body []byte) error {
+	s, here, err := livePaneServer()
+	if err != nil {
+		return err
+	}
+	if s == nil {
+		if here {
+			return fmt.Errorf("matomezu server unavailable")
+		}
+		return nil
+	}
+	_, err = s.Send(body)
+	if err != nil && s.Unguarded(err) {
+		return nil
+	}
+	return err
 }
 
 type codexStopCmd struct{}
@@ -376,7 +380,7 @@ type codexStopCmd struct{}
 func (codexStopCmd) Run() error {
 	codexDev()
 	hook:=stdinHook()
- codexPaneNote(hook)
+	_ = codexprogram.ProtectPanel(os.Stdout, hook, sendCodexPane)
  liveCodexHooks().Stop(os.Stdout, hook)
 	return nil
 }
@@ -387,7 +391,7 @@ type codexContextUseCmd struct{}
 func (codexContextUseCmd) Run() error {
 	codexDev()
 	hook:=stdinHook()
- codexPaneNote(hook)
+	_ = codexprogram.ProtectPanel(os.Stdout, hook, sendCodexPane)
  liveCodexHooks().ContextUse(os.Stdout, hook)
 	return nil
 }
