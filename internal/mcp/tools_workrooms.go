@@ -148,7 +148,7 @@ var sendMessageSchema = map[string]any{
 		"host":    map[string]any{"type": "string", "minLength": 1, "description": "The name this host uses for the paired host (the matomezu of another machine) that workroom is on, as list_workrooms and the messages that come to you give it. Leave it out for a workroom on this host."},
 		"text":    map[string]any{"type": "string", "minLength": 1, "maxLength": aiwire.MessageTextMax, "description": "The message."},
 		"replyTo": map[string]any{"type": "string", "minLength": 1, "description": "To reply to a message that came to you with (replyTo \"<id>\"), that id. Leave out to, host and text, and give args."},
-		"args":    map[string]any{"description": "With replyTo: the args of the reply, in the shape of the receiving action's args (actions lists that action with receives: messages)."},
+		"args":    map[string]any{"type": "object", "description": "With replyTo: the args of the reply, in the shape of the receiving action's args (actions lists that action with receives: messages)."},
 	},
 	"additionalProperties": false,
 }
