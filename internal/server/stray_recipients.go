@@ -9,13 +9,18 @@ import (
 	"slices"
 )
 
-// dropStrayRecipients は、送り先のワークルームが無いアノテーションを、どのページとレコードからも消して知らせる（ワークルームの種類が無ければ何もしない。h.mu を持って呼ぶ）
+// dropStrayRecipients は、送り先のワークルームが無いアノテーションを、どのページとレコードからも消して知らせる（今の定義と違う版で書いて使わないワークルームは、在るとする。ワークルームの種類が無ければ何もしない。h.mu を持って呼ぶ）
 func (h *Hub) dropStrayRecipients() error {
 	subject, ok := h.roles["workrooms"]
 	if !ok || subject == "" {
 		return nil
 	}
-	rooms := slices.Sorted(maps.Keys(h.recordTables[subject]))
+	rooms := slices.Collect(maps.Keys(h.recordTables[subject]))
+	for k := range h.hiddenRecords {
+		if k.subject == subject {
+			rooms = append(rooms, k.id)
+		}
+	}
 	kept := map[string]json.RawMessage{}
 	for page, body := range h.annotations {
 		sent, changed, err := h.engine.AnnotationsSentTo(body, rooms)
