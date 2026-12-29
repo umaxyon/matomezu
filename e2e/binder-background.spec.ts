@@ -77,6 +77,31 @@ test("バインダ背景は、どのスライドにも敷かれてふだんは�
   await expect(bg(page)).toHaveCount(1)
 })
 
+test("バインダ背景を編集中の帯は、場所があるうちは、ボタンの字を折り返さず、ステージの真ん中に出る", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1040, height: 800 })
+  await openFirstBook(page)
+  await pickFromMenu(page, "背景を編集")
+  await expect(band(page)).toContainText("バインダ背景を編集中")
+  // 帯の中の字が、それぞれ何行に分かれているか（字の行の頭の位置を数える）
+  const lines = await band(page).evaluate(el =>
+    [...el.querySelectorAll("span, button")].map(part => {
+      const range = document.createRange()
+      range.selectNodeContents(part)
+      return `${part.textContent} ${new Set([...range.getClientRects()].map(r => Math.round(r.top))).size}`
+    }),
+  )
+  expect(lines.length).toBeGreaterThan(4)
+  expect(lines.filter(line => !line.endsWith(" 1"))).toEqual([])
+  const off = await band(page).evaluate(el => {
+    const stage = (el as HTMLElement).offsetParent!.getBoundingClientRect()
+    const box = el.getBoundingClientRect()
+    return box.left + box.width / 2 - (stage.left + stage.width / 2)
+  })
+  expect(Math.abs(off)).toBeLessThan(1)
+})
+
 test("背景編集モードの間はページ一覧が消えて表示領域が広がるが、終了すると、紙は入る前の位置に戻る", async ({
   page,
 }) => {
