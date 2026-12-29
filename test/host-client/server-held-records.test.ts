@@ -85,3 +85,22 @@ test("まだ確かめられていないアクションがある間は、手放�
   expect(s.heldRecords().at(-1)).toEqual(["w1"])
   expect(s.row()).toEqual(ROOM)
 })
+
+test("名乗りの答えより先に、もっと新しい版の知らせが届いたら、古い答えで戻さない", async () => {
+  const { store, row, emit, answer } = await windowWithRow()
+  const newer = { ...ROOM, name: "B" }
+  const answered = answer.holdRecords
+  answer.holdRecords = refs => {
+    if (refs.length > 0)
+      emit("changed", {
+        pages: [],
+        folders: [],
+        books: [],
+        records: [{ ...REF, record: newer, version: 2 }],
+      })
+    return answered(refs)
+  }
+  store.actions.holdRecords([REF])
+  await flush()
+  expect(row()).toEqual(newer)
+})
