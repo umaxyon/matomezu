@@ -116,6 +116,10 @@ test("利用者がプロジェクトを作ると Git の選択が開き、キャ
   const dialog = await createProjectWithGitDialog(page)
   await dialog.getByRole("button", { name: "キャンセル", exact: true }).click()
   await expect(dialog).toHaveCount(0)
+  const board = page.locator("[data-board]")
+  await showStoryMap(board)
+  await board.getByRole("button", { name: "ワークフロー", exact: true }).click()
+  await expect(board.getByText("未設定", { exact: true })).toBeVisible()
   expect(await storedRecords(page.request, "@matomezu/workflow:workflow")).toMatchObject([
     { review: "both", prompts: [], off: [] },
   ])

@@ -364,6 +364,7 @@ test("データセットの列を消したり文字の列にしたりすると�
   await expect(sheet.locator("thead th")).toHaveText(["", "文字月", "文字目標"])
   // チャートは線を引かない。ダイアログは値が無いので確定を押せず、表にすれば確定できる
   await openFirstBook(page)
+  await expect(data).toContainText("軸を選んでください")
   await expect(data.locator("[data-line]")).toHaveCount(0)
   await data.dblclick()
   await expect(dialog.getByRole("button", { name: "確定" })).toBeDisabled()
