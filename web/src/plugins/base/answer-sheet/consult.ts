@@ -157,9 +157,13 @@ export const ANSWER_SHEET_CONSULT_ANSWER = kit.defineAction({
     if (!sheet) return { declined: `the sheet is ${now.state}, not answering` }
     let consults: readonly SheetConsult[] = sheet.consults ?? []
     for (const { note, text, continueIn } of args.answers) {
-      const at = consults.findIndex(c => c.note === note && OPEN_CONSULT.includes(c.state))
-      if (at < 0) return { declined: `the user does not wait for your answer to note ${note}` }
-      consults = consults.map((c, i) => (i === at ? replied(c, text, continueIn) : c))
+      const open = consults.filter(c => c.note === note && OPEN_CONSULT.includes(c.state))
+      const last = open.at(-1)
+      if (!last) return { declined: `the user does not wait for your answer to note ${note}` }
+      // 話している伝言を送り直すと、同じ伝言の相談が並ぶ。答えは一番新しい相談に足し、古い相談は答えた物にする
+      consults = consults.map(c =>
+        c === last ? replied(c, text, continueIn) : open.includes(c) ? { ...c, state: "answered" as const } : c,
+      )
     }
     const left = consults.find(c => c.state === "asking" || c.state === "seen")
     if (left) return { declined: `the user also asked with note ${left.note}: answer it too in the same call` }
