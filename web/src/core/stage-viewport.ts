@@ -38,9 +38,25 @@ export function setArea(stage: Stage, area: Size | null, origin: Point | null = 
     area: area ?? NO_AREA,
     origin: next.x !== 0 || next.y !== 0 ? next : NO_ORIGIN,
   }
-  const dx = (next.x - was.x) * sheet.w * stage.zoom
-  const dy = (next.y - was.y) * sheet.h * stage.zoom
-  return reachStart(settle({ ...stage, opened }, { x: stage.pan.x - dx, y: stage.pan.y - dy }))
+  const by = { x: (was.x - next.x) * sheet.w, y: (was.y - next.y) * sheet.h }
+  // 広さが無い間は紙 1 枚の範囲に収めているので、届いたら、収める前のずらす量から収め直す
+  const shown = now === null && !previewing(stage) ? { ...stage, pan: stage.panBeforeClamp } : stage
+  return reachStart(shiftContent({ ...shown, opened }, by))
+}
+
+// 描く中身が by（紙の px）だけ動いた・描く広さが変わったときに、中身が画面の同じ所に見えるようにずらし、範囲に収める。収める前の
+// ずらす量も同じだけ動かす。印刷プレビューの間は、閉じたときに戻すずらす量を動かす（並べた印刷区画は動かない）
+export function shiftContent(stage: Stage, by: Point): Stage {
+  const moved = (pan: Point, zoom: number): Point => ({ x: pan.x + by.x * zoom, y: pan.y + by.y * zoom })
+  if (stage.mode.kind === "print-preview") {
+    const back = stage.mode.back
+    return { ...stage, mode: { ...stage.mode, back: { ...back, pan: moved(back.pan, back.zoom) } } }
+  }
+  return {
+    ...stage,
+    pan: clamped(stage, moved(stage.pan, stage.zoom)),
+    panBeforeClamp: moved(stage.panBeforeClamp, stage.zoom),
+  }
 }
 
 // 初めの位置で表示領域の左上に置く紙の点を start にする（ビューが知らせる）。開いたばかりなら、初めの位置に合わせる
@@ -150,7 +166,8 @@ export function zoomTo(stage: Stage, zoom: number, at?: Point): Stage {
 // 開いたときの見え方に戻す: 倍率 1 からの初めの位置の見え方（startView。紙 1 枚の幅が入らなければ、入る倍率で左右の真ん中）。印刷プレビューの間は、倍率 1 で並べた広さの左上
 export function resetView(stage: Stage): Stage {
   const v = previewing(stage) ? { zoom: 1, pan: ORIGIN } : startView(stage, 1)
-  return stage.zoom === v.zoom ? slideTo(stage, v.pan) : moveTo({ ...stage, zoom: v.zoom }, v.pan)
+  if (stage.zoom === v.zoom && samePoint(clamped(stage, v.pan), stage.pan)) return stage
+  return stopStart(settle({ ...stage, zoom: v.zoom }, v.pan))
 }
 
 // 参照エントリを開いているとき、描く側が知らせた描いた広さ area を持つ（描く物が無ければ null）。初めて届いたら、左上を表示領域の左上に置く

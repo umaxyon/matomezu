@@ -101,6 +101,36 @@ describe("stage", () => {
     expect(resize(endBackground(editing), small).pan).toEqual(panned.pan)
   })
 
+  test("可変ページで、印刷プレビューの間にビューが外れて広さが無くなっても、閉じて広さが届いたら、開く前のずらす量に戻る", () => {
+    const sheet = sheetOf(stage)
+    const area = { w: sheet.w * 2, h: sheet.h * 3 }
+    const panned = panBy(setArea(resize(stage, small), area, { x: 1, y: 0 }), -200, -900)
+    const wide = { w: small.w + 300, h: small.h }
+    for (const view of [small, wide]) {
+      const during = setArea(resize(openPrintPreview(panned), view), null)
+      const back = setArea(closePrintPreview(during), area, { x: 1, y: 0 })
+      expect(resize(back, small).pan).toEqual(panned.pan)
+    }
+  })
+
+  test("表示領域が広い間に可変ページの広さが変わっても、見えている所は動かず、元の大きさに戻ったら元のずらす量に戻る", () => {
+    const sheet = sheetOf(stage)
+    const panned = panBy(setArea(resize(stage, small), { w: sheet.w, h: sheet.h }), -200, -100)
+    const wide = resize(panned, { w: content.w + 100, h: small.h })
+    const grown = setArea(wide, { w: sheet.w, h: sheet.h * 2 })
+    expect(grown.pan).toEqual(wide.pan)
+    expect(resize(grown, small).pan).toEqual(panned.pan)
+  })
+
+  test("表示領域が広い間に、開いたときの見え方に戻したら、元の大きさに戻っても、戻す前の位置にはならない", () => {
+    const roomy = { w: sheetOf(stage).w + 2 * MARGIN - 10, h: small.h }
+    const panned = panBy(resize(stage, roomy), -10, -100)
+    expect(panned.pan).toEqual({ x: -10, y: -100 })
+    const home = resetView(resize(panned, { w: content.w + 100, h: small.h }))
+    expect(home.zoom).toBe(1)
+    expect(resize(home, roomy).pan).toEqual({ x: 0, y: 0 })
+  })
+
   test("印刷プレビューの間に表示領域が広がり、閉じて元の大きさに戻ったら、開く前のずらす量に戻る", () => {
     const panned = panBy(resize(stage, small), -200, -100)
     const wide = { w: content.w + 100, h: small.h }
