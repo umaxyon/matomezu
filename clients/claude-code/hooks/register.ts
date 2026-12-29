@@ -64,9 +64,12 @@ export const register: Register = on => {
     return started
   })
   // 立て直しても watch が続かない訳を、話しかけのフック（matomezu claude-code hook prompt）の入力に足す。AI に伝える文は matomezu が決める
-  on("classic.UserPromptSubmit", (_, e, next) => {
-    const failed = watch.tell(e.session_id, Date.now())
-    return next(failed === undefined ? e : { ...e, matomezu_watch_failed: failed })
+  on("classic.UserPromptSubmit", async (_, e, next) => {
+    const failed = watch.failed(e.session_id, Date.now())
+    if (failed === undefined) return next(e)
+    const answer = await next({ ...e, matomezu_watch_failed: failed })
+    watch.answered(e.session_id, failed, answer.additionalContext ?? [])
+    return answer
   })
   // 会話のクリアは覚えた値（鳥を出すか）を消すのに、session.start は来ない（出どころ: Claude Code 2.1.358 の mod の API の型）。訊き直さないと、次のターンの終わりまで鳥が出ない
   on("classic.SessionStart", async ($, e, next) => {

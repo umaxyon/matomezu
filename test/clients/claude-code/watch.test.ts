@@ -72,20 +72,25 @@ test("この会話では要らないと答えたら、立て直さず、何も�
   await w.watch.run(w.ports)
   expect(w.started()).toBe(1)
   expect(w.waits).toEqual([])
-  expect(w.watch.tell("S", w.now())).toBeUndefined()
+  expect(w.watch.failed("S", w.now())).toBeUndefined()
 })
 
-test("間が上限まで延びても続かないときだけ、訳を会話ごとに 1 度伝える", async () => {
+test("間が上限まで延びても続かないときだけ、訳を、伝わるまで会話ごとに渡す", async () => {
   const crash: Piece = { stream: "stderr", text: "panic: boom\n\ngoroutine 1 [running]:\nmain.go:1\n" }
   const few = world(Array.from({ length: 6 }, () => () => exits(2, crash)))
   await few.watch.run(few.ports)
-  expect(few.watch.tell("S", few.now())).toBeUndefined()
+  expect(few.watch.failed("S", few.now())).toBeUndefined()
 
   const many = world(Array.from({ length: 7 }, () => () => exits(2, crash)))
   await many.watch.run(many.ports)
-  expect(many.watch.tell("S", many.now())).toBe("exit status 2; last output: panic: boom")
-  expect(many.watch.tell("S", many.now())).toBeUndefined()
-  expect(many.watch.tell("S2", many.now())).toBe("exit status 2; last output: panic: boom")
+  const why = "exit status 2; last output: panic: boom"
+  expect(many.watch.failed("S", many.now())).toBe(why)
+  // 参加していない会話では matomezu が伝えないので、次のターンでもう一度渡す
+  many.watch.answered("S", why, ["a note waits"])
+  expect(many.watch.failed("S", many.now())).toBe(why)
+  many.watch.answered("S", why, ["a note waits", `stopped (${why}).`])
+  expect(many.watch.failed("S", many.now())).toBeUndefined()
+  expect(many.watch.failed("S2", many.now())).toBe(why)
 })
 
 test("立て直した watch が動き続けていれば、伝えない", async () => {
@@ -98,6 +103,6 @@ test("立て直した watch が動き続けていれば、伝えない", async (
   const w = world([...Array.from({ length: 7 }, () => () => exits(1)), () => stays])
   void w.watch.run(w.ports)
   while (w.started() < 8) await new Promise(r => setImmediate(r))
-  expect(w.watch.tell("S", w.now() + WATCH_STEADY)).toBeUndefined()
-  expect(w.watch.tell("S", w.now() + WATCH_STEADY - 1)).toBe("exit status 1")
+  expect(w.watch.failed("S", w.now() + WATCH_STEADY)).toBeUndefined()
+  expect(w.watch.failed("S", w.now() + WATCH_STEADY - 1)).toBe("exit status 1")
 })

@@ -41,7 +41,8 @@ export class Watch {
       if (why === undefined) return
       if (this.steady(ports.now())) this.restartWait = 0
       this.startedAt = undefined
-      this.why = why
+      // matomezu が AI に伝える文（wakesStoppedText）と同じに、1 行にする
+      this.why = why.trim().split(/\s+/).join(" ")
       this.restartWait = this.restartWait === 0 ? RESTART_FIRST : Math.min(this.restartWait * 2, RESTART_MAX)
       if (this.restartWait === RESTART_FIRST) this.told.clear()
       try {
@@ -52,11 +53,16 @@ export class Watch {
     }
   }
 
-  // tell は、立て直す間が上限まで延びても時点 now に続いていないときに、会話 session に伝える訳（会話ごとに 1 度だけ。続いていれば undefined）
-  tell(session: string, now: number): string | undefined {
+  // failed は、立て直す間が上限まで延びても時点 now に続いていないときに、会話 session に伝える訳（続いているか、もう伝わっていれば undefined）
+  failed(session: string, now: number): string | undefined {
     if (this.restartWait < RESTART_MAX || this.steady(now) || this.told.has(session)) return undefined
-    this.told.add(session)
     return this.why
+  }
+
+  // answered は、訳 why を渡したフックが AI に足す文 texts に、その訳があれば、会話 session に伝わったと覚える
+  // （matomezu は、参加者が結ばれた会話でだけ伝える。伝えなかったら、次のターンでもう一度渡す）
+  answered(session: string, why: string, texts: readonly string[]) {
+    if (texts.some(text => text.includes(why))) this.told.add(session)
   }
 
   private steady(now: number) {
