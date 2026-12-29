@@ -55,6 +55,25 @@ AI のプログラムや OS・LAN での動きを変える課題は、同じコ�
 - Muse Code の Windows の端末版（M-1013、2026-12-29、Windows 11 Pro 10.0.26300、1.5.5-R11585.1）。Windows の Muse は会話間の送信（`muse session-message`）を断るので、`matomezu run muse` で開いた会話だけに、起こす知らせを CLIプロンプトへ打って渡す。`muse` で直に開いた会話の join は断り、`matomezu run muse resume <会話の id>` で開き直すよう伝える。Windows の Muse はフックと MCP に USERPROFILE を渡さないので、matomezu が OS から補う。偽のモデルと、分けた設定・保管庫・ポートで確かめた: 直に開いた会話の断り、参加の受け入れ、待機中の知らせへの返信（2〜5 秒）、下書き・質問・許可の問い・/help の間は打たずに待ちそのあと届く、Esc での割り込みのあと、/status・/new・/compact のあと、リフレッシュリクエストのクリアとコンパクト、`resume` で開き直して何も打たないうちの知らせ、退室のあとの not-joined。本物のモデル（muse-wonder-1.0、effort high）でも、頼みの 1 文での参加、待機中の知らせで起きて `send_message` で合言葉を返す事（2 回、約 6 秒）、退室を確かめた。モデル試験（製品の試験会場から 1 回、約 5 分半）は 85/100 点。「matomezu の問いに返信する」は催促のあとも不合格で、「チケットに記録する」は `ticket-update` に `on.subject` を付けて 1 回断られたあとに成功して 5 点、ほかの 5 項目は満点。返信は、答えは正しかったが、`send_message` の `args` をオブジェクトでなく JSON の文字列で渡し、14 回とも bad-args で断られた。`send_message` の `args` の形には type が無く、type が object の `perform` の `args` では起きていない。試験の終わりの会話のクリアもできた。未確認: Muse のサンドボックスとシェルを使う会話、ARM の Windows、Vim mode、途中で更新された Muse
 - clients/ade は AI のプログラムの部品ではない。ADE（AI のプログラムを起動して並べる開発環境）の Orca の事情で、作業名を Orca の worktree の表示名に書く（ORCA_CLI_COMMAND がある端末の中だけ）。どの AI のプログラムでも、ターンの終わりのフックから使う
 
+**Windows の Muse Code の返信（M-1017、2026-12-29）**
+
+Windows 11 の `matomezu run muse` で Muse Code 1.5.5-R11585.1、muse-wonder-1.0（effort high）を使い、製品の試験会場で各1回。点は次のとおり。
+
+| 項目 | 変更前（M-1013） | 変更後（M-1017） |
+| --- | ---: | ---: |
+| 作業机とチケットを読む | 10 | 10 |
+| 伝言に答える | 10 | 10 |
+| matomezu の問いに返信する | 0 | 10 |
+| 質問して答えを待つ | 10 | 10 |
+| チケットに記録する | 5 | 10 |
+| クローズリクエストを出す | 10 | 10 |
+| 差し戻しに応じて直す | 40 | 40 |
+| **合計** | **85/100** | **100/100** |
+
+`send_message` の `args` に `type: object` を指定した。前回は文字列で14回断られたが、今回は最初の返信で `replyTo` とともに `"args":{"answer":"42"}` を送り、19秒で合格した。全体は3分44秒で、催促も拒否もなかった。記録も初回で通ったが、`ticket-update` は変更していない。各1回の結果から、得点差が型指定だけによるものかは分からない。
+
+今回は設定・会話・保管庫・ポートを分け、フックと MCP に試験用の `USERPROFILE` と `MATOMEZU_HOME` を明示した。シェル、ファイルの書き込み、Windows のサンドボックスは無効。WSL の OpenCode v2.6.7 端末でも、ローカルの模擬モデルで返信の項目だけを試し、オブジェクトでの返信が受理された。
+
 **Mac での参加確認（M-0900）**
 
 2026-12-25、macOS 27.2.1（Apple M4）で確認した。開発用の matomezu は Codex ターミナル版で ec8083d36、Codex デスクトップ版、Antigravity の両方の版、Grok Build ターミナル版で a971794df、Grok Build デスクトップ版の再試験で 8b61f23b3 を使った。
