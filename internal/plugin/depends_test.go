@@ -23,6 +23,7 @@ func offOf(ids ...string) func(string) bool {
 // 依存先が足りない訳の表: 無い・無効・版が合わない・輪・推移的に止まる
 func TestUnsatisfiedDependencies(t *testing.T) {
 	parts := mf("parts", "1.2.0", nil)
+	oldParts := Unmet{Kind: UnmetVersion, Dependency: "parts", Range: "^2.0.0", Version: "1.2.0"}
 	cases := []struct {
 		name string
 		ms   []Manifest
@@ -43,7 +44,7 @@ func TestUnsatisfiedDependencies(t *testing.T) {
 			mf("board", "1.0.0", map[string]string{"lane": "*"}),
 		}, nil, map[string][]Unmet{
 			"lane":  {{Kind: UnmetMissing, Dependency: "parts"}},
-			"board": {{Kind: UnmetOff, Dependency: "lane"}},
+			"board": {{Kind: UnmetOff, Dependency: "lane", Causes: []Cause{{Plugin: "lane", Unmet: Unmet{Kind: UnmetMissing, Dependency: "parts"}}}}},
 		}},
 		{"the user's off has no reason", []Manifest{mf("lane", "0.1.0", map[string]string{"parts": "^1.0.0"})}, []string{"lane"}, map[string][]Unmet{}},
 		{"cycle", []Manifest{
@@ -54,14 +55,32 @@ func TestUnsatisfiedDependencies(t *testing.T) {
 		}, nil, map[string][]Unmet{
 			"a": {{Kind: UnmetCycle}},
 			"b": {{Kind: UnmetCycle}},
-			"c": {{Kind: UnmetOff, Dependency: "a"}},
+			"c": {{Kind: UnmetOff, Dependency: "a", Causes: []Cause{{Plugin: "a", Unmet: Unmet{Kind: UnmetCycle}}}}},
 		}},
 		{"a dependency stopped later is listed too", []Manifest{
 			mf("a", "1.0.0", map[string]string{"m": "*", "z": "*"}),
 			mf("z", "1.0.0", map[string]string{"q": "*"}),
 		}, nil, map[string][]Unmet{
-			"a": {{Kind: UnmetMissing, Dependency: "m"}, {Kind: UnmetOff, Dependency: "z"}},
+			"a": {{Kind: UnmetMissing, Dependency: "m"}, {Kind: UnmetOff, Dependency: "z", Causes: []Cause{{Plugin: "z", Unmet: Unmet{Kind: UnmetMissing, Dependency: "q"}}}}},
 			"z": {{Kind: UnmetMissing, Dependency: "q"}},
+		}},
+		{"the causes come from the end of the chain, each once", []Manifest{
+			mf("top", "1.0.0", map[string]string{"left": "*", "right": "*"}),
+			mf("upper", "1.0.0", map[string]string{"top": "*"}),
+			mf("left", "1.0.0", map[string]string{"base": "*"}),
+			mf("right", "1.0.0", map[string]string{"base": "*", "quiet": "*"}),
+			mf("base", "1.0.0", map[string]string{"parts": "^2.0.0"}),
+			mf("quiet", "1.0.0", nil),
+			parts,
+		}, []string{"quiet"}, map[string][]Unmet{
+			"base":  {oldParts},
+			"left":  {{Kind: UnmetOff, Dependency: "base", Causes: []Cause{{Plugin: "base", Unmet: oldParts}}}},
+			"right": {{Kind: UnmetOff, Dependency: "base", Causes: []Cause{{Plugin: "base", Unmet: oldParts}}}, {Kind: UnmetOff, Dependency: "quiet"}},
+			"top": {
+				{Kind: UnmetOff, Dependency: "left", Causes: []Cause{{Plugin: "base", Unmet: oldParts}}},
+				{Kind: UnmetOff, Dependency: "right", Causes: []Cause{{Plugin: "base", Unmet: oldParts}, {Plugin: "right", Unmet: Unmet{Kind: UnmetOff, Dependency: "quiet"}}}},
+			},
+			"upper": {{Kind: UnmetOff, Dependency: "top", Causes: []Cause{{Plugin: "base", Unmet: oldParts}, {Plugin: "right", Unmet: Unmet{Kind: UnmetOff, Dependency: "quiet"}}}}},
 		}},
 		{"every unmet dependency", []Manifest{parts, mf("lane", "0.1.0", map[string]string{"parts": "^1.0.0", "glue": "*", "zz": "*"})}, []string{"parts"},
 			map[string][]Unmet{"lane": {{Kind: UnmetMissing, Dependency: "glue"}, {Kind: UnmetOff, Dependency: "parts"}, {Kind: UnmetMissing, Dependency: "zz"}}}},
