@@ -599,6 +599,23 @@ func TestSendMessagePassesToAndText(t *testing.T) {
 	}
 }
 
+// 返信の args は JSON の文字列でなくオブジェクトとして AI に知らせる
+func TestSendMessageReplyArgsSchema(t *testing.T) {
+	got := talk(t, &fakeAPI{}, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
+	for _, x := range got[0]["result"].(map[string]any)["tools"].([]any) {
+		tool := x.(map[string]any)
+		if tool["name"] == "send_message" {
+			schema := tool["inputSchema"].(map[string]any)
+			args := schema["properties"].(map[string]any)["args"].(map[string]any)
+			if args["type"] != "object" {
+				t.Fatalf("send_message args = %v", args)
+			}
+			return
+		}
+	}
+	t.Fatal("send_message missing")
+}
+
 // send_message の replyTo は、args だけを常駐に渡し、レシーバーの結果を返す。to・host・text と一緒なら、常駐に渡さずに bad-args
 func TestSendMessageReplyTo(t *testing.T) {
 	api := &fakeAPI{answer: `{"ok":true,"result":{"count":5}}`}
@@ -613,6 +630,11 @@ func TestSendMessageReplyTo(t *testing.T) {
 		if len(api.posts) != 0 || !strings.HasPrefix(textOf(got[0]), "bad-args: ") {
 			t.Fatalf("%s: posted = %v, answered = %v", extra, api.posts, got[0])
 		}
+	}
+	api = &fakeAPI{}
+	got = talk(t, api, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"send_message","arguments":{"replyTo":"e1","args":"{\"n\":5}"}}}`)
+	if len(api.posts) != 0 || !strings.HasPrefix(textOf(got[0]), "bad-args: ") {
+		t.Fatalf("string args: posted = %v, answered = %v", api.posts, got[0])
 	}
 	api = &fakeAPI{}
 	got = talk(t, api, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"send_message","arguments":{"to":"すずめ"}}}`)
