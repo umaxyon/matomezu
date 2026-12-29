@@ -690,6 +690,8 @@ test("opencode は同じ呼び出しの開始と完了を組にし、直近の�
 
 test("参加前に使う open のスキルは、各プラグインで同じ依頼を受けて同じコマンドを呼ぶ", () => {
   expect(openSkill.id).toBe("matomezu-open")
+  expect(openSkill.content).toContain("invoking this skill by name alone")
+  expect(openSkill.content).toContain("@matomezu-open")
   expect(openSkill.content).toContain("only `matomezu open`")
   expect(openSkill.content).toContain("Never show or retrieve a screen URL")
   for (const client of ["claude-code", "codex", "grok", "grok/desktop/plugin", "antigravity"]) {
@@ -697,10 +699,14 @@ test("参加前に使う open のスキルは、各プラグインで同じ依�
     const file = join(import.meta.dir, "../../../clients", client, "skills", name, "SKILL.md")
     const [header, body = ""] = readFileSync(file, "utf8").replaceAll("\r\n", "\n").split("\n---\n")
     expect(header).toBe(`---\nname: ${name}\ndescription: ${openSkill.description}`)
+    const invocation =
+      client === "claude-code" ? "/matomezu:open" : client === "codex" ? "$matomezu-open" : "matomezu-open"
+    const expected = openSkill.content.replace("@matomezu-open", invocation)
     if (client === "codex") {
+      expect(body.trim().split("\n")[0]).toBe(expected.split("\n")[0])
       expect(body).toContain("only `matomezu open`")
       expect(body).toContain("outside the sandbox from the start")
       expect(body).toContain("Never show or retrieve a screen URL")
-    } else expect(body.trim()).toBe(openSkill.content)
+    } else expect(body.trim()).toBe(expected)
   }
 })
