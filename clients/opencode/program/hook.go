@@ -47,7 +47,7 @@ func (h Hooks) TurnEnded(hook agenthook.Input) { h.sendEvent(hook, "Stop") }
 
 // sendEvent は、フックのイベント name を知らせる（コンテキストの量は、応答ごとに ContextUse が知らせる）
 func (h Hooks) sendEvent(hook agenthook.Input, name string) {
-	hook.HookEventName, hook.UseApart = name, true
+	hook.HookEventName, hook.ContextUseApart = name, true
 	h.SendContextUse(hook, nil)
 }
 

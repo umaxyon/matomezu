@@ -474,6 +474,8 @@ const JOINED_NONE = "none"
 const answerTurn = async (session: SessionApi, m: Matomezu, say: Say, turn: Turn, p: Processes) => {
   // 常駐は起動し直すとモデルを忘れることがあるので、ターンごとに 1 度は sendModel に送らせる
   models().delete(turn.sessionID)
+  // 前のターンの終わりがあとから届くと、常駐がこのターンを終わったと見るので、送っている途中なら待つ
+  await turnEnds().get(turn.sessionID)
   // 待つアノテーションは matomezu が添える。--host は渡さない（matomezu opencode hook prompt）
   const args = ["opencode", "hook", "prompt"]
   if (turn.woken) args.push("--woken")
@@ -703,8 +705,8 @@ const rootOf = async (session: SessionApi, sessionID: string) => {
   return sessionID
 }
 
-// 会話ごとの、最後に始めたツールの使い終わりの知らせ（waiting は、前の知らせが済むのを待っている）
-type ToolReport = { waiting: boolean; sent: Promise<unknown> }
+// 会話ごとの、最後に始めたツールの使い終わりの知らせ（waiting は、前の知らせが済むのを待っている。root は一番上の会話）
+type ToolReport = { waiting: boolean; root: Promise<string>; sent: Promise<unknown> }
 const toolReports = shared<ToolReport>("toolReports")
 
 // toolUsed は、会話 sessionID がツールを使い終えた事を matomezu m に知らせる（matomezu opencode hook tool-used。サブエージェントの会話なら toolEdited と同じ形）。
@@ -712,12 +714,16 @@ const toolReports = shared<ToolReport>("toolReports")
 export const toolUsed = (session: SessionApi, m: Matomezu, sessionID: string, p: Processes = processes) => {
   const before = toolReports().get(sessionID)
   if (before?.waiting) return before.sent
-  const report: ToolReport = { waiting: before !== undefined, sent: Promise.resolve() }
+  const report: ToolReport = {
+    waiting: before !== undefined,
+    root: before?.root ?? rootOf(session, sessionID),
+    sent: Promise.resolve(),
+  }
   toolReports().set(sessionID, report)
   report.sent = quietly(async () => {
     await before?.sent
     report.waiting = false
-    const root = await rootOf(session, sessionID)
+    const root = await report.root
     const subagent = root === sessionID ? {} : { agent_id: sessionID }
     await p.run(m, ["opencode", "hook", "tool-used"], JSON.stringify({ session_id: root, ...subagent }))
   }).finally(() => {
@@ -726,12 +732,21 @@ export const toolUsed = (session: SessionApi, m: Matomezu, sessionID: string, p:
   return report.sent
 }
 
+// 会話ごとの、送っている途中のターンの終わりの知らせ
+const turnEnds = shared<Promise<unknown>>("turnEnds")
+
 // turnEnded は、会話 sessionID（directory はそのフォルダ）のターンが終わった事を matomezu m に知らせる（matomezu opencode hook turn-ended。サブエージェントの会話は知らせない）。
-// ツールの使い終わりがあとから届くと、常駐がターンの途中に戻すので、送っている途中の知らせを待つ（中断すると、サブエージェントの物も同時に来る）
-const turnEnded = async (session: SessionApi, m: Matomezu, sessionID: string, directory: string, p: Processes) => {
-  if (await isChild(session, sessionID)) return
-  await Promise.all([...toolReports().values()].map(r => r.sent))
-  await p.run(m, ["opencode", "hook", "turn-ended"], JSON.stringify({ session_id: sessionID, cwd: directory }))
+// ツールの使い終わりがあとから届くと、常駐がターンの途中に戻すので、この会話とそのサブエージェントの、送っている途中の知らせを待つ（中断すると、サブエージェントの物も同時に来る）
+const turnEnded = (session: SessionApi, m: Matomezu, sessionID: string, directory: string, p: Processes) => {
+  const sent = quietly(async () => {
+    if (await isChild(session, sessionID)) return
+    await Promise.all([...toolReports().values()].map(async r => (await r.root) === sessionID && r.sent))
+    await p.run(m, ["opencode", "hook", "turn-ended"], JSON.stringify({ session_id: sessionID, cwd: directory }))
+  }).finally(() => {
+    if (turnEnds().get(sessionID) === sent) turnEnds().delete(sessionID)
+  })
+  turnEnds().set(sessionID, sent)
+  return sent
 }
 
 // toolEdited は、ファイルを編集したツール（e）のあとに、編集先の worktree を matomezu m に知らせ（matomezu opencode hook edit。サブエージェントの会話なら、参加者の結ばれた一番上の会話で、サブエージェントの id を添える）、
@@ -809,7 +824,7 @@ export const watchUsage = async (
     if (EXECUTION_ENDED.has(e.type)) {
       active.delete(sessionID)
       const directory = ctx.location?.directory ?? process.cwd()
-      if (turns.delete(sessionID)) await quietly(() => turnEnded(ctx.session, m, sessionID, directory, p))
+      if (turns.delete(sessionID)) await turnEnded(ctx.session, m, sessionID, directory, p)
       if (answered.delete(sessionID) && e.type === SUCCEEDED && offer) clearsOf(m)?.ready(sessionID, offer)
       continue
     }

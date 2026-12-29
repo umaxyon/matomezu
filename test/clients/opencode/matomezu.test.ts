@@ -710,6 +710,47 @@ describe("ツールの使い終わりとターンの終わり", () => {
     done()
     await watched
   })
+
+  test("ターンの終わりは、ほかの会話のツールの使い終わりを待たない", async () => {
+    const [id, other] = [sessionID(), sessionID()]
+    const { p, runs, done } = slow()
+    const { session } = fakeSession()
+    const used = toolUsed(session, m, other, p)
+    const api = {
+      session,
+      location: { directory: "/one" },
+      event: ends([id, "succeeded"]),
+      model: { list: async () => ({ data: [] }) },
+    }
+    const watched = watchUsage(api, m, signal, p, undefined, new Set([id]))
+    await settle()
+    expect(runs.map(r => r.args[2])).toEqual(["tool-used", "turn-ended"])
+    done()
+    done()
+    await Promise.all([used, watched])
+  })
+
+  test("次のターンの始まりは、送っている途中の前のターンの終わりのあとに知らせる", async () => {
+    const id = sessionID()
+    const { p, runs, done } = slow()
+    const { session } = fakeSession()
+    const api = {
+      session,
+      location: { directory: "/one" },
+      event: ends([id, "succeeded"]),
+      model: { list: async () => ({ data: [] }) },
+    }
+    const watched = watchUsage(api, m, signal, p, undefined, new Set([id]))
+    await settle()
+    const next = talked(session, m, async () => {}, { sessionID: id, prompt: { text: "hi" } }, p)
+    await settle()
+    expect(runs.map(r => r.args[2])).toEqual(["turn-ended"])
+    done()
+    await settle()
+    expect(runs.map(r => r.args[2])).toEqual(["turn-ended", "prompt"])
+    done()
+    await Promise.all([watched, next])
+  })
 })
 
 test("クリア後の起こす知らせで参加が移らなければ、元の会話へ一度だけ失敗を返す", async () => {

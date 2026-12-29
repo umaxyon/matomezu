@@ -48,7 +48,7 @@ type Config struct {
 	OnAnswered func(session, tool string) error
 	// OnTellError は、会話 session の OnAsked か OnAnswered が失敗し始めたときに 1 度と、そのあとまた伝えられたとき（err が nil）に 1 度呼ばれる
 	OnTellError func(session string, err error)
-	// OnHubError は、ハブ全体の失敗（同じ読み口を、どの会話でも読めていない）が始まった・原因が変わったときに 1 度だけ呼ばれる（1 会話の 404 では呼ばない）
+	// OnHubError は、ハブ全体の失敗（同じ読み口を、最後に呼んだとき読めた会話が 1 つも無い）が始まった・原因が変わったときに 1 度だけ呼ばれる（1 会話の 404 では呼ばない）
 	OnHubError func(HubError)
 	// OnSessionError は、ほかの会話では読める口を、会話 session だけ読めなくなった・原因が変わったときに 1 度だけ呼ばれる（404 では呼ばない）
 	OnSessionError func(session string, err HubError)
@@ -301,7 +301,7 @@ func (w *Watcher) noteRead(id, endpoint string, ok bool) {
 	}
 }
 
-// readable は、読み口 endpoint を読めている会話が 1 つでもあるか（w.mu を持って呼ぶ）
+// readable は、読み口 endpoint を最後に呼んだとき読めた会話が 1 つでもあるか（今は入力を待っていて、もう呼んでいない会話も数える。w.mu を持って呼ぶ）
 func (w *Watcher) readable(endpoint string) bool {
 	for _, st := range w.sessions {
 		if st.reads[endpoint] {
