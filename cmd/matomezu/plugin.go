@@ -34,17 +34,17 @@ func (c *pluginInstallCmd) Run() error {
 	}
 	ai, _ := aiClientNamed(c.AI)
 	app := appOf(ai)
-	executable, missing := findProgram(client.program)
+	access, missing := client.access(findProgram)
 	return withPluginLock(func() error {
 		var terminal func() error
 		if missing == nil {
 			terminal = func() error {
 				if c.InstalledOnly {
-					if v, _, err := client.installed(executable); err != nil || v == "" {
+					if v, _, err := client.installed(access); err != nil || v == "" {
 						return err
 					}
 				}
-				return client.installBundled(executable)
+				return client.installBundled(access)
 			}
 		}
 		return installWithApp(app, terminal, missing, func() error {
@@ -110,7 +110,8 @@ func (c pluginTarget) change(enabled bool) error {
 		// アプリだけを使う人には、端末のプログラムが無くてもよい
 		required = required && !app.present()
 		if err := client.changeEnabled(enabled, required); err != nil {
-			failures = append(failures, fmt.Errorf("%s: %w", client.program, err))
+			access, _ := client.access(findProgram)
+			failures = append(failures, fmt.Errorf("%s: %w", client.label(access), err))
 		}
 		if err := app.change(os.Stdout, enabled, c.AI != "", ai.typed, askYes); err != nil {
 			failures = append(failures, fmt.Errorf("%s: %w", client.program, err))
@@ -135,20 +136,83 @@ type aiPlugin struct {
 	afterUpdate func(executable, bundle string) string
 	// installNote は、AI のプログラム executable にプラグインを入れたあと（入っていたときも）、要る設定を利用者に訊いて書き、利用者に伝える文を返す（無ければ空。nil なら何もしない）
 	installNote func(executable string) string
+	// files は、AI のプログラムのコマンドが無いときに、プラグインのファイルを matomezu が自分で出し入れする物（できない AI のプログラムなら nil）
+	files *pluginFiles
+}
+
+// pluginFiles は、AI のプログラムのコマンドを使わずに、プラグインのファイルを出し入れする物
+type pluginFiles struct {
+	title string // 利用者に見せる、入れる先の名前
+	// usable は、入れる先が在るか（プラグインがもう置いてあるときも）。missing は、無いときに利用者に伝える文
+	usable  func() bool
+	missing string
+	placed  func() bool // プラグインが置いてあるか
+	status  func() (string, bool, error)
+	place   func(dir string) error
+	enable  func(enabled bool) error
+	remove  func() (removed bool, err error)
+	// then は、置いたあとに利用者に伝える文
+	then string
+	// known は、置いてあるプラグインを、AI のプログラムのコマンドが入れたか（偽なら、コマンドが在れば入れ直す）
+	known func() bool
+}
+
+// pluginAccess は、プラグインを出し入れする道: AI のプログラムのコマンド executable か、それが無ければ files（どちらか一方だけを持つ）
+type pluginAccess struct {
+	executable string
+	files      *pluginFiles
+}
+
+// access は、プラグインを出し入れする道を選ぶ。find で AI のプログラムのコマンドが見つかればそれを使い、無ければファイルを使う。どちらもできなければその訳
+func (p aiPlugin) access(find func(string) (string, error)) (pluginAccess, error) {
+	executable, err := find(p.program)
+	if err == nil {
+		return pluginAccess{executable: executable}, nil
+	}
+	if p.files == nil {
+		return pluginAccess{}, err
+	}
+	if !p.files.usable() {
+		return pluginAccess{}, errors.New(p.files.missing)
+	}
+	return pluginAccess{files: p.files}, nil
+}
+
+// label は、利用者に伝える文の頭に付ける、入れる先の名前
+func (p aiPlugin) label(a pluginAccess) string {
+	if a.files != nil {
+		return a.files.title
+	}
+	return p.program
+}
+
+// installedWithoutProgram は、AI のプログラムのコマンドが無くても、matomezu の部品が入っていると分かるか
+func installedWithoutProgram(c aiClient) bool {
+	if app := appOf(c); app != nil && app.installed() {
+		return true
+	}
+	if !withPlugin(c) {
+		return false
+	}
+	files := c.plugin().files
+	return files != nil && files.placed()
 }
 
 // note は、入れたあとに利用者に伝える文があれば書く
-func (p aiPlugin) note(executable string) {
+func (p aiPlugin) note(a pluginAccess) {
 	if p.installNote == nil {
 		return
 	}
-	if text := p.installNote(executable); text != "" {
-		fmt.Printf("%s: %s\n", p.program, text)
+	if text := p.installNote(a.executable); text != "" {
+		fmt.Printf("%s: %s\n", p.label(a), text)
 	}
 }
 
-func (p aiPlugin) installed(executable string) (string, bool, error) {
-	out, err := pluginOutput(executable, p.list...)
+func (p aiPlugin) installed(a pluginAccess) (string, bool, error) {
+	if a.files != nil {
+		return a.files.status()
+	}
+	out, err := pluginOutput(a.executable, p.list...)
 	if err != nil {
 		return "", false, err
 	}
@@ -156,14 +220,14 @@ func (p aiPlugin) installed(executable string) (string, bool, error) {
 }
 
 func (p aiPlugin) changeEnabled(enabled, required bool) error {
-	executable, err := findProgram(p.program)
+	access, err := p.access(findProgram)
 	if err != nil {
 		if !required {
 			return nil
 		}
 		return err
 	}
-	installed, current, err := p.installed(executable)
+	installed, current, err := p.installed(access)
 	if err != nil {
 		return err
 	}
@@ -174,10 +238,10 @@ func (p aiPlugin) changeEnabled(enabled, required bool) error {
 		return fmt.Errorf("matomezu's plugin is not installed")
 	}
 	if current != enabled {
-		if err := p.setEnabled(executable, enabled); err != nil {
+		if err := p.switchEnabled(access, enabled); err != nil {
 			return err
 		}
-		_, current, err = p.installed(executable)
+		_, current, err = p.installed(access)
 		if err != nil {
 			return err
 		}
@@ -189,17 +253,24 @@ func (p aiPlugin) changeEnabled(enabled, required bool) error {
 	if enabled {
 		state = "enabled"
 	}
-	fmt.Printf("%s: matomezu plugin %s. Open a new session to apply the change.\n", p.program, state)
+	fmt.Printf("%s: matomezu plugin %s. Open a new session to apply the change.\n", p.label(access), state)
 	return nil
 }
 
-func (p aiPlugin) installBundled(executable string) error {
-	installed, enabled, err := p.installed(executable)
+func (p aiPlugin) switchEnabled(a pluginAccess, enabled bool) error {
+	if a.files != nil {
+		return a.files.enable(enabled)
+	}
+	return p.setEnabled(a.executable, enabled)
+}
+
+func (p aiPlugin) installBundled(access pluginAccess) error {
+	installed, enabled, err := p.installed(access)
 	if err != nil {
 		return err
 	}
 	if installed != "" && !enabled {
-		return fmt.Errorf("matomezu's plugin is disabled for %s. Run matomezu plugin enable %s", p.program, p.program)
+		return fmt.Errorf("matomezu's plugin is disabled for %s. Run matomezu plugin enable %s", p.label(access), p.program)
 	}
 
 	dir, err := pluginPath(p.name, os.Getenv(packageDirEnv), selfExecutable())
@@ -211,8 +282,9 @@ func (p aiPlugin) installBundled(executable string) error {
 		return err
 	}
 	if p.installFolder != nil {
-		return p.installFromFolder(executable, dir, installed, bundled)
+		return p.installFromFolder(access, dir, installed, bundled)
 	}
+	executable := access.executable
 	out, err := pluginOutput(executable, p.listMarketplaces...)
 	if err != nil {
 		return err
@@ -227,7 +299,7 @@ func (p aiPlugin) installBundled(executable string) error {
 	}
 	if found && installed == bundled {
 		fmt.Printf("%s: matomezu plugin %s is already installed.\n", p.program, bundled)
-		p.note(executable)
+		p.note(access)
 		return nil
 	}
 
@@ -246,7 +318,7 @@ func (p aiPlugin) installBundled(executable string) error {
 	if err := runPluginCommand(executable, args...); err != nil {
 		return err
 	}
-	got, enabled, err := p.installed(executable)
+	got, enabled, err := p.installed(access)
 	if err != nil {
 		return err
 	}
@@ -259,7 +331,7 @@ func (p aiPlugin) installBundled(executable string) error {
 			fmt.Println(text)
 		}
 	}
-	p.note(executable)
+	p.note(access)
 	if c, ok := aiClientOfProgram(p.program); ok && fromDesktop(p.program, executable) {
 		fmt.Println(c.desktop.restart)
 	}
@@ -275,37 +347,55 @@ func (p aiPlugin) mayInstall(installed string, yes func(question string) bool) e
 }
 
 // installFromFolder は、置き場所を使わない AI のプログラムに、包みのフォルダ dir のプラグイン（版 bundled）を入れる（installed は入っている版。無ければ空）
-func (p aiPlugin) installFromFolder(executable, dir, installed, bundled string) error {
-	if installed == bundled {
-		fmt.Printf("%s: matomezu plugin %s is already installed.\n", p.program, bundled)
-		p.note(executable)
+func (p aiPlugin) installFromFolder(access pluginAccess, dir, installed, bundled string) error {
+	// ファイルで置いた物は、あとから入ったコマンドで入れ直す（置いただけでは読まれなくなったとき、コマンドを入れれば直るように）
+	reinstall := access.files == nil && p.files != nil && p.files.placed() && !p.files.known()
+	if installed == bundled && !reinstall {
+		fmt.Printf("%s: matomezu plugin %s is already installed.\n", p.label(access), bundled)
+		p.note(access)
 		return nil
 	}
 	if err := p.mayInstall(installed, askYes); err != nil {
 		return err
 	}
 	if installed == "" {
-		fmt.Fprintf(os.Stderr, "Installing the bundled matomezu plugin in your %s settings.\n", p.program)
+		fmt.Fprintf(os.Stderr, "Installing the bundled matomezu plugin in your %s settings.\n", p.label(access))
+	} else if reinstall {
+		fmt.Fprintf(os.Stderr, "Installing the matomezu plugin again with %s.\n", p.program)
 	} else {
-		fmt.Fprintf(os.Stderr, "Updating the matomezu plugin for %s from %s to %s.\n", p.program, installed, bundled)
+		fmt.Fprintf(os.Stderr, "Updating the matomezu plugin for %s from %s to %s.\n", p.label(access), installed, bundled)
 	}
-	if installed != "" && p.replaceFirst != nil {
-		if err := runPluginCommand(executable, p.replaceFirst...); err != nil {
+	if installed != "" && access.files == nil && p.replaceFirst != nil {
+		if err := runPluginCommand(access.executable, p.replaceFirst...); err != nil {
 			return err
 		}
 	}
-	if err := runPluginCommand(executable, p.installFolder(dir)...); err != nil {
+	if err := p.putFolder(access, dir); err != nil {
 		return err
 	}
-	got, enabled, err := p.installed(executable)
+	got, enabled, err := p.installed(access)
 	if err != nil {
 		return err
 	}
 	if got != bundled || !enabled {
-		return fmt.Errorf("%s did not report the bundled plugin version %s as installed and enabled", p.program, bundled)
+		return fmt.Errorf("%s did not report the bundled plugin version %s as installed and enabled", p.label(access), bundled)
 	}
-	fmt.Printf("%s: matomezu plugin %s is installed. Open a new session to load it.\n", p.program, bundled)
-	p.note(executable)
+	fmt.Printf("%s: matomezu plugin %s is installed. Open a new session to load it.\n", p.label(access), bundled)
+	if access.files != nil {
+		fmt.Println(access.files.then)
+	}
+	p.note(access)
+	return nil
+}
+
+// putFolder は、フォルダ dir のプラグインを入れる
+func (p aiPlugin) putFolder(a pluginAccess, dir string) error {
+	if a.files == nil {
+		return runPluginCommand(a.executable, p.installFolder(dir)...)
+	}
+	if err := a.files.place(dir); err != nil {
+		return fmt.Errorf("%s: %w", a.files.title, err)
+	}
 	return nil
 }
 

@@ -17,6 +17,7 @@ func TestPluginRemove(t *testing.T) {
 		ran     []string
 		out     string // 出力に含む物
 		wantErr bool
+		files   string // コマンドが無いときに、ファイルで置いたプラグイン: placed は消せる、stuck は消せない
 	}{
 		{name: "all in order", out: "antigravity: cleaned up", ran: []string{
 			"claude plugin uninstall matomezu@matomezu", "claude plugin marketplace remove matomezu",
@@ -41,6 +42,8 @@ func TestPluginRemove(t *testing.T) {
 			"opencode plugin remove matomezu-opencode",
 		}},
 		{name: "cleans up the settings of a program not on PATH", ai: []string{"agy"}, missing: "agy", out: "antigravity: cleaned up"},
+		{name: "removes the files of a program not on PATH", ai: []string{"agy"}, missing: "agy", files: "placed", out: "antigravity: the matomezu plugin is removed\nantigravity: cleaned up"},
+		{name: "fails when the files stay", ai: []string{"agy"}, missing: "agy", files: "stuck", out: "antigravity: cleaned up", wantErr: true},
 		{name: "unknown name", ai: []string{"gemini"}, wantErr: true},
 	}
 	for _, c := range cases {
@@ -63,6 +66,12 @@ func TestPluginRemove(t *testing.T) {
 						return errors.New("exit status 1")
 					}
 					return nil
+				},
+				removeFiles: func(aiClient) (bool, error) {
+					if c.files == "stuck" {
+						return true, errors.New("in use")
+					}
+					return c.files == "placed", nil
 				},
 				afterRemove: func(c aiClient) []string {
 					if c.name != "antigravity" {

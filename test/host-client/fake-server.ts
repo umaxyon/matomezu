@@ -100,6 +100,7 @@ export function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), sett
   let opened = 0
   let closed = 0
   let reads = 0
+  let heldReads: (() => void)[] | null = null // 止めている読みの答えを返す処理（読まれた順。null なら止めずに返す）
   let focus = () => {}
   let reloads = 0
   const carries: (string | undefined)[] = [] // 読み直すときに運んだ物（読み直すごと）
@@ -174,7 +175,10 @@ export function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), sett
         return new Response("{}", { status })
       }
       const status = url.startsWith("api/data") ? answer.read() : url === "api/log" ? answer.log() : 200
-      return new Response(typeof answer.data === "string" ? answer.data : JSON.stringify(answer.data), { status })
+      const res = new Response(typeof answer.data === "string" ? answer.data : JSON.stringify(answer.data), { status })
+      const held = url.startsWith("api/data") ? heldReads : null
+      if (held) await new Promise<void>(r => held.push(r))
+      return res
     },
     events,
     focused: () => true,
@@ -248,6 +252,11 @@ export function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), sett
     tick,
     fail: () => onError(),
     reads: () => reads,
+    // 今からの読みの答えを、読まれたときの状態のまま止める。返す並び（読まれた順）の物を呼ぶと、その答えが届く
+    holdReads: () => {
+      heldReads = []
+      return heldReads
+    },
     dataUrls: () => dataUrls,
     opened: () => opened,
     closed: () => closed,
