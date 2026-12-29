@@ -278,6 +278,33 @@ test.skipIf(process.platform === "win32")("go が落ちたら e2e を止め、e2
   expect(existsSync(join(d, "finished"))).toBe(false)
 })
 
+// 1 回目だけ落ち、流し直すと通る段
+const flakyOnce = (name: string, before = ""): Step => {
+  const script = `echo ${name} >> ran; ${before}[ -e ${name}.again ] || { touch ${name}.again; exit 1; }`
+  return {
+    step: name,
+    cmd: ["sh", "-c", script],
+    failures: () => [{ step: name, where: "x", title: "t" }],
+    rerun: () => [["sh", "-c", script]],
+  }
+}
+
+test("軽い段が揺れても（流し直して通れば）、go と e2e を流す", async () => {
+  const d = tmp()
+  const rs = await testAll(d, join(d, "logs"), { ...fakeSteps("true", "true"), light: [flakyOnce("unit")] })
+  expect(stepsOf(rs)).toEqual(["unit:false", "go:true", "e2e:true"])
+  expect(rs[0]?.rerun).toBe("passed")
+  expect(ranIn(d)).toEqual(["e2e", "go", "unit", "unit"])
+})
+
+test("go が揺れても（流し直して通れば）、e2e を止めずに結果を返す", async () => {
+  const d = tmp()
+  const steps = { ...fakeSteps("true", "sleep 2; touch finished"), go: flakyOnce("go") }
+  const rs = await testAll(d, join(d, "logs"), steps)
+  expect(stepsOf(rs)).toEqual(["unit:true", "go:false", "e2e:true"])
+  expect(existsSync(join(d, "finished"))).toBe(true)
+})
+
 test("e2e の落ちに、はじめの回で止まった所を添える。表に無い落ちには何も添えない", () => {
   const stopped = { "shape-panel.spec.ts:15": "Click @ e2e/helpers/stage-menu.ts:50" }
   expect(stoppedNote("shape-panel.spec.ts:15", stopped)).toBe("（止まった所 Click @ e2e/helpers/stage-menu.ts:50）")
@@ -297,6 +324,38 @@ test("テスターは storage を PostgreSQL のデータベースでも流し�
   expect(pg?.rerun?.(fs)?.[0]).toContain("^(TestX)$")
   expect(pg?.missing?.("Docker is not running: start Docker Desktop")).toContain("Docker Desktop")
   expect(pg?.missing?.(out)).toBeUndefined()
+})
+
+test("途中で終わった（panic・時間切れ）Go のパッケージは、残りのテストが流れていないので、落ちたテストだけでなく全部を流し直す", async () => {
+  const line = (e: object) => JSON.stringify(e)
+  const out = [
+    line({ Action: "fail", Package: "m/cut", Test: "TestX" }),
+    line({ Action: "fail", Package: "m/cut" }),
+    line({ Action: "fail", Package: "m/ended", Test: "TestY" }),
+    line({ Action: "output", Package: "m/ended", Output: "FAIL\n" }),
+    line({ Action: "fail", Package: "m/ended" }),
+  ].join("\n")
+  const d = tmp()
+  writeFileSync(join(d, "out"), out)
+  for (const step of [STEPS.go, STEPS.light.find(s => s.step === "go-postgres")]) {
+    if (!step) throw new Error("段が無い")
+    const reruns: string[][] = []
+    const r = await runStep(
+      {
+        ...step,
+        cmd: ["sh", "-c", "cat out; exit 1"],
+        memGB: undefined,
+        rerun: (fs, cut) => {
+          reruns.push(...(step.rerun?.(fs, cut) ?? []))
+          return [["sh", "-c", "true"]]
+        },
+      },
+      d,
+      d,
+    )
+    expect(r.rerun).toBe("passed")
+    expect(reruns).toEqual([goTestCmd(["m/cut"]), [...goTestCmd(["m/ended"]), "-run", "^(TestY)$"]])
+  }
 })
 
 test("Go は差分・全体・PostgreSQL と流し直しで 1 パッケージの上限を 20 分にする", () => {
