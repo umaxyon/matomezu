@@ -2,11 +2,12 @@
 // ブロック矢印=文字色・塗り・枠の色・枠の太さ・矢じり、模様=模様の種類・色・起点の隅（間隔は図の上のつまみで変える）。
 // アイテムの種類に合う物だけを出し、変えるのはコマンド slide-setか、文字枠の箱なら slide-set-box（行えなければ押せない）。色は「なし」（塗りは塗らない。枠の色は枠なし）か、テーマの代表色か、好きな色
 import { type ReactNode, useRef } from "react"
-import { type CoreCatalog, type MessageKey, NO_OUTERMOST } from "../../../../plugin-api"
+import { type CoreCatalog, NO_OUTERMOST } from "../../../../plugin-api"
 import { useActions, useCommand, useCoreCatalog, useMessages } from "../../../../plugin-api/ui"
 import { OUTLINE_RULES } from "../../../base"
 import {
   ColorPicker,
+  choiceLooks,
   NO_COLOR,
   NO_SWATCHES,
   NOT_A_NUMBER,
@@ -14,7 +15,6 @@ import {
   OutlineShape,
   StandBarButton,
   StandBarChoice,
-  type StandBarChoiceLook,
   StandBarDivider,
   useOutermostOf,
   usePageTheme,
@@ -141,7 +141,7 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
                 label={t("Horizontal align")}
                 value={alignOf(subject.props.align)}
                 options={ALIGNS}
-                look={choiceLook(t, {
+                look={choiceLooks(t, {
                   left: { label: kit.message("Left"), icon: TEXT_ALIGN_ICONS.left },
                   center: { label: kit.message("Center"), icon: TEXT_ALIGN_ICONS.center },
                   right: { label: kit.message("Right"), icon: TEXT_ALIGN_ICONS.right },
@@ -157,7 +157,7 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
                 label={t("Vertical position")}
                 value={vAlignOf(subject.props.vAlign)}
                 options={VALIGNS}
-                look={choiceLook(t, {
+                look={choiceLooks(t, {
                   top: { label: kit.message("Top"), icon: TEXT_VALIGN_ICONS.top },
                   middle: { label: kit.message("Middle"), icon: TEXT_VALIGN_ICONS.middle },
                   bottom: { label: kit.message("Bottom"), icon: TEXT_VALIGN_ICONS.bottom },
@@ -362,14 +362,6 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
     </>
   )
 }
-
-const choiceLook = <V extends string>(
-  t: (key: MessageKey) => string,
-  look: Readonly<Record<V, { label: MessageKey; icon: ReactNode }>>,
-): Record<V, StandBarChoiceLook> =>
-  Object.fromEntries(
-    Object.entries<{ label: MessageKey; icon: ReactNode }>(look).map(([v, l]) => [v, { ...l, label: t(l.label) }]),
-  ) as Record<V, StandBarChoiceLook>
 
 type TextBoxForm = (typeof TEXT_BOX_FORMS)[number]
 

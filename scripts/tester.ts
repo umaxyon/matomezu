@@ -703,7 +703,7 @@ if (import.meta.main) {
     writeReport(commonDir(repo), unplacedReport(repo, placed.why, new Date()))
     process.exit(1)
   }
-  // codex にはセッションを枠へ移すフックが無いので、流している間 30 秒ごとに拾う（scripts/mem-cap.ts）
+  // セッションを枠へ移すフックがあるのは Claude Code だけなので、ほかの AI は、流している間 30 秒ごとに拾う（scripts/mem-cap.ts）
   adoptEvery(30_000)
   const beat = () => beatAlive(commonDir(placed.main))
   beat()

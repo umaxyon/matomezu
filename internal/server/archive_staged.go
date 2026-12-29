@@ -145,7 +145,7 @@ func (s *stagedArchive) checkPages(e *engine.Engine, done func(n int) error) err
 		s.body.Folders[i].Body = body
 	}
 	s.found.Add(found)
-	// ブック 1 冊か、どのブックにも入っていないページ 1 枚の、ページとフォルダ（何番目か）
+	// ブック 1 冊か、books.Rows のどのブックにも入っていないページ 1 枚の、ページとフォルダ（何番目か）
 	type group struct{ pages, folders []int }
 	pageAt := map[string]int{}
 	for i, p := range s.body.Pages {

@@ -6,7 +6,7 @@ import { chmodSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync
 import { join, resolve } from "node:path"
 import type { Resident } from "./programs"
 import { goBuild } from "../../../scripts/go-build"
-import { copyPluginFiles, webBuild } from "../../../scripts/web-build"
+import { buildWeb } from "../../../scripts/web-build"
 
 
 // 実行ファイルを作る（rebuild で作り直す）
@@ -24,14 +24,8 @@ export async function ensureBinary(cache: string, rebuild: boolean): Promise<str
 export async function ensureScreen(cache: string, rebuild: boolean): Promise<string> {
   const out = resolve(cache, "screen")
   if (rebuild || !existsSync(join(out, "index.html"))) {
-    const run = async (cmd: string[]) => {
-      const code = await Bun.spawn(cmd, { stdout: "inherit", stderr: "inherit" }).exited
-      if (code !== 0) throw new Error(`画面を作れなかった（${cmd.join(" ")}: ${code}）`)
-    }
-    await run(webBuild(out, "production"))
-    copyPluginFiles(out)
-    await run(["bun", "scripts/fonts.ts", "copy", join(out, "fonts")])
-    await run(["bun", "scripts/emoji.ts", "copy", out])
+    const code = await buildWeb(out, "production")
+    if (code !== 0) throw new Error(`画面を作れなかった（${code}）`)
   }
   return out
 }

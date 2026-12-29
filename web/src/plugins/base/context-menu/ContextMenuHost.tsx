@@ -4,7 +4,7 @@
 // 項目を押すと閉じてから、右クリックされた物を渡してコマンドを呼ぶ。項目の横には、そのコマンドのキーを添える。
 // 中の項目は、メニューを開いた場所の中で描く（ui/opened-place.tsx）。
 // kind が button のメニュー（ボタンから開くメニューと、選ぶ物を並べるだけのメニュー）のほかは、先頭に、区切り線を挟んで UI マッピングの leadMenu のコマンドを置く。
-// 開く向き（opens）に置き、窓に収める（place.ts）。行が多ければ高さを抑えて縦にスクロールする。開いたら、選ばれている行（choice が chosen）があればそこに、無ければ最初の押せる行に焦点を置き、その行が見える所まで送る。
+// 開く向き（opens）に置き、窓に収める（place.ts）。窓の高さに入りきらないときだけ縦にスクロールする。開いたら、選ばれている行（choice が chosen）があればそこに、無ければ最初の押せる行に焦点を置き、その行が見える所まで送る。
 // 押した物にアンカーが付いていれば、どのメニューにも、区切り線のあとに UI マッピングの anchorMenu のコマンドを足し、押した物のアンカーの id を渡す。
 // 開いたときにモーダルのダイアログが開いていれば、メニューはいちばん上のその中に描き（外に描くとダイアログの下に隠れて押せない）、閉じたら焦点を開く前の所へ戻す
 
@@ -119,8 +119,8 @@ function ContextMenu({
     },
     [landmark],
   )
-  const [placed, setPlaced] = useState<{ at: Point; height: number | null }>({ at: menu.at, height: null })
-  // 測った大きさで、開く向きに、窓からはみ出さない位置と高さにする
+  const [placed, setPlaced] = useState<Point>(menu.at)
+  // 測った大きさで、開く向きに、窓からはみ出さない位置にする
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
@@ -142,8 +142,8 @@ function ContextMenu({
       window.removeEventListener("resize", closeContextMenu)
     }
   }, [closeContextMenu])
-  // 置いたあと（縮めたなら縮めたあと）に焦点を置き、その行が見える所までメニューを送る（窓は動かさない）
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 置き場所と高さが決まるたびに送り直す
+  // 置いたあとに焦点を置き、その行が見える所までメニューを送る（窓は動かさない）
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 置き場所が決まるたびに送り直す
   useEffect(() => {
     const el = ref.current
     const row =
@@ -188,9 +188,8 @@ function ContextMenu({
       role="menu"
       aria-label={t("Menu")}
       style={{
-        left: placed.at.x - origin.x,
-        top: placed.at.y - origin.y,
-        ...(placed.height === null ? {} : { maxHeight: placed.height }),
+        left: placed.x - origin.x,
+        top: placed.y - origin.y,
       }}
     >
       {groups.map((group, g) => (

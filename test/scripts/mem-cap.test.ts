@@ -130,6 +130,38 @@ test("codex は包む matomezu run を頭にして移し、常駐の matomezu se
   expect(adoptPlan(procs, ours)).toMatchObject([{ unit: "matomezu-session-20.scope", pids: [20, 21] }])
 })
 
+test("端末で動くほかの AI も拾い、名前の似た別のプログラムは拾わない", () => {
+  const heads = [
+    "/home/u/.opencode/bin/opencode",
+    "/home/u/.local/bin/agy",
+    "/home/u/.local/bin/grok",
+    "/home/u/.local/bin/muse-bin-1.5.5-R11585.1",
+  ]
+  const others = ["/usr/bin/agent", "opencode-helper", "bash"]
+  const procs = [...heads, ...others].map((bin, i) => proc(50 + i, 1, [bin]))
+  expect(adoptPlan(procs, ours).map(m => m.pids)).toEqual(heads.map((_, i) => [50 + i]))
+})
+
+test("agent の名前で起こした grok は実行ファイルで見分け、ほかの製品の agent は拾わない", () => {
+  const procs = [
+    proc(60, 1, ["agent"], { exe: "/home/u/.grok/downloads/agent-host-2.0.31-linux-x86_64 (deleted)" }),
+    proc(61, 1, ["agent"], { exe: "/home/u/.local/share/cursor-agent/versions/1/node" }),
+  ]
+  expect(adoptPlan(procs, ours).map(m => m.pids)).toEqual([[60]])
+})
+
+test("opencode の裏のサーバーは、起こした画面と一緒に移し、worktree の外の画面が起こした物は移さない", () => {
+  const serve = ["/home/u/.opencode/bin/opencode", "serve", "--service"]
+  const procs = [
+    proc(70, 1, ["opencode"]),
+    proc(71, 70, serve, { cwd: "/home/u" }),
+    proc(72, 71, ["bash"]),
+    proc(80, 1, ["opencode"], { cwd: "/other/project" }),
+    proc(81, 80, serve, { cwd: "/home/u" }),
+  ]
+  expect(adoptPlan(procs, ours)).toMatchObject([{ unit: "matomezu-session-70.scope", pids: [70, 71, 72] }])
+})
+
 test("すでに matomezu.slice の下にいる物と、ほかのリポジトリの物は移さない", () => {
   const procs = [
     proc(40, 1, ["claude"], { cgroup: `/user.slice/${ALL.slice}/${SLICES.sessions.slice}/run-1.scope` }),

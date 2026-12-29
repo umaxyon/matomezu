@@ -9,6 +9,8 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+
+	grokprogram "github.com/umaxyon/matomezu/clients/grok/program"
 )
 
 // mcpClientPrefix は、アプリが MCP の initialize で名乗る名前の頭（Cursor と cursor-vscode。大文字と小文字は分けない）
@@ -45,7 +47,7 @@ func ClaudePart(client string) string {
 const claudePartText = "This matomezu plugin was installed for Claude Code, but it runs in the Grok Build app, where matomezu cannot tell its conversations apart, so it only reads here: joining and changing things are refused. If the MCP server matomezu-app is there, use its tools instead. If not, tell the user, in the user's language, to do this: 1. Run `matomezu plugin install grok` in a terminal and answer yes for the app. 2. Close the Grok Build app and open it again."
 
 // CallArg は、フックが会話を書き足す、MCP 公開ツールの引数の名前
-const CallArg = "matomezu_call"
+const CallArg = grokprogram.CallArg
 
 // CallArgMissing は、会話の書き足されていない呼び出しに返す文
 const CallArgMissing = "matomezu cannot tell which conversation this call comes from, because its hook did not run in the Grok Build app. Ask the user to do this: 1. Run `matomezu plugin install grok` in a terminal. 2. Close the Grok Build app and open it again."
@@ -151,19 +153,7 @@ func (in Input) EditPaths() []string {
 	if !editTools[in.ToolName] {
 		return nil
 	}
-	var input struct {
-		FilePath string `json:"file_path"`
-		Path     string `json:"path"`
-	}
-	if json.Unmarshal(in.ToolInput, &input) != nil {
-		return nil
-	}
-	for _, p := range []string{input.FilePath, input.Path} {
-		if p != "" {
-			return []string{p}
-		}
-	}
-	return nil
+	return grokprogram.PathsOf(in.ToolInput)
 }
 
 func answer(v any) []byte {

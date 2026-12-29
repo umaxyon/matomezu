@@ -213,6 +213,26 @@ test("AI は、頭と、matomezu run の子。AI が中から流した AI は入
   ])
 })
 
+test("opencode の裏のサーバーが止まったら、画面が生きていても AI が止まったと見る", () => {
+  const procs = [proc(20, 1, ["opencode"]), proc(21, 20, ["opencode", "serve", "--service"]), proc(22, 21, ["bun"])]
+  const known = remember({}, procs, [], 0, () => undefined)
+  const lines = read(oom(`${SLICE}/a.scope`, `${SLICE}/a.scope`, "opencode", 21))
+  expect(done(collect(none, lines, known), known, live)).toMatchObject([{ stopped: ["a.scope"], commands: {} }])
+})
+
+test("ほかの AI が中から起こした opencode のサーバーは、親を失っても、その AI に数えない", () => {
+  const serve = ["opencode", "serve", "--service"]
+  const procs = [proc(1, 0, ["claude"]), proc(2, 1, ["bash"]), proc(3, 2, serve), proc(4, 0, serve)]
+  expect([...sessionsIn(procs).values()].map(ps => ps.map(p => p.pid))).toEqual([[1]])
+})
+
+test("画面を閉じて opencode のサーバーだけが残っても、控えの作業フォルダは画面の物のまま", () => {
+  const server = proc(21, 20, ["opencode", "serve", "--service"])
+  const opened = remember({}, [{ ...proc(20, 1, ["opencode"]), cwd: "/w/wt" }, server], [], 0, () => undefined)
+  const left = remember(opened, [{ ...server, ppid: 1, cwd: "/home/u" }], [], 1000, () => undefined)
+  expect(left["a.scope"]).toMatchObject({ cwd: "/w/wt", at: 1000 })
+})
+
 test("控えは止まったあとも 1 日残し、常駐には作業フォルダを付けない", () => {
   const cgroup = `${ROOT}/app.slice/r.scope`
   const resident = { ...proc(7, 0, ["matomezu", "serve"]), cgroup }

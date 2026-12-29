@@ -1,4 +1,4 @@
-// Tests how the game actions and the receiver connect (put, the AI's reply, an old reply, when undelivered, continue).
+// Tests how the game actions and the receiver connect (put, the AI's reply, an old reply, when undelivered, resume).
 // Start and put run inside matomezu (the argument shape and the user-only mark also pass); the receiver makes the ctx of an arrived letter and calls run directly (carrying by the resident is tested in matomezu)
 import { expect, test } from "bun:test"
 import { BUILTIN, BUILTIN_CONTROL_CENTER, createMatomezu } from "matomezu/testing"
@@ -103,7 +103,7 @@ test("between AIs, putting by a reply sends the next letter to the other AI (to 
   expect(moved?.next?.waiting).toBe(moved?.payloads?.[0]?.id)
 })
 
-test("if the waiting letter is undelivered, it stops, and continuing sends it again. The result of another envelope is not accepted", () => {
+test("if the waiting letter is undelivered, it stops, and resuming sends it again. The result of another envelope is not accepted", () => {
   const started = run(GAME_START, "none", { players: [AI, USER] })
   const game = started?.next as Game
   expect(run(GAME_UNDELIVERED, game, { envelope: "other", reason: "rally-limit" })).toEqual({

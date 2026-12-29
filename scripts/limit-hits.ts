@@ -119,7 +119,12 @@ export function sessionScope(cgroup: string): string | undefined {
 
 const isRun = (p: Proc) => baseName(p.argv[0] ?? "") === "matomezu"
 
-// scope ごとの、セッションの頭と、頭が matomezu run ならその子の AI。AI が中から流した別の AI（claude -p など）は入れない
+// opencode の、画面の会話を動かす裏のサーバー
+const isOpencode = (p: Proc) => baseName(p.argv[0] ?? "") === "opencode"
+const isServer = (p: Proc) => isOpencode(p) && p.argv[1] === "serve"
+
+// scope ごとの、セッションの頭と、頭が matomezu run ならその子の AI、頭が opencode の画面ならその子のサーバー。
+// AI が中から流した別の AI（claude -p など）は入れない
 export function sessionsIn(procs: Proc[]): Map<string, Proc[]> {
   const byPid = new Map(procs.map(p => [p.pid, p]))
   const above = (p: Proc) => {
@@ -135,9 +140,16 @@ export function sessionsIn(procs: Proc[]): Map<string, Proc[]> {
     const scope = sessionScope(p.cgroup)
     if (!scope || !isSession(p)) continue
     const up = above(p)
-    if (up && !(isRun(up) && !above(up))) continue
+    if (up && !((isRun(up) || (isServer(p) && isOpencode(up))) && !above(up))) continue
     found.set(scope, [...(found.get(scope) ?? []), p])
   }
+  // ほかの AI が中から起こした opencode は、画面が閉じるとサーバーだけが親を失って残る。その AI の控えに入れない
+  for (const [scope, ps] of found)
+    if (ps.some(p => !isRun(p) && !isOpencode(p)))
+      found.set(
+        scope,
+        ps.filter(p => !isServer(p)),
+      )
   return found
 }
 
@@ -152,11 +164,13 @@ export function remember(
   const next: Known = Object.fromEntries(Object.entries(known).filter(([, s]) => now - s.at < KEEP_MS))
   const pidsOf = (name: string, ps: Proc[]) => [...new Set([...(known[name]?.pids ?? []), ...ps.map(p => p.pid)])]
   for (const [cgroup, ps] of sessionsIn(procs)) {
-    const ai = ps.find(p => !isRun(p)) ?? ps[0]
+    const ai = ps.find(p => !isRun(p) && !isServer(p)) ?? ps[0]
     if (!ai) continue
     const name = baseName(cgroup)
     const file = transcript(ai)
-    next[name] = { cgroup, pids: pidsOf(name, ps), cwd: ai.cwd, ...(file ? { transcript: file } : {}), at: now }
+    // 画面を閉じて残ったサーバーは、作業フォルダがホームなので、控えた画面の作業フォルダを使う
+    const cwd = (isServer(ai) ? known[name]?.cwd : undefined) ?? ai.cwd
+    next[name] = { cgroup, pids: pidsOf(name, ps), cwd, ...(file ? { transcript: file } : {}), at: now }
   }
   for (const p of residents) {
     // セッションの scope にいる常駐は、外へ移される（scripts/mem-cap.ts の --adopt）まで、その scope の AI の控えを残す

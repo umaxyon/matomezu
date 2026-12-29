@@ -1,4 +1,4 @@
-// reversi: an add-on plugin for reversi played in the control center's content area (a project outside the matomezu repository).
+// reversi: the reversi game of the minigame pack, played in the control center's content area.
 // A game (a record) holds the board, the players and the turn. When it is an AI's turn, it sends that AI the board picture and the places it can put, and puts the disc from the reply (the receiver).
 // The rules are functions in game/rules.ts, the kind of game is in record.ts, and the actions are in start.ts, invite.ts, play.ts, from-peer.ts and stop.ts; this file joins them, and defines the dialogs and the window's state.
 // ui.ts ties the views that draw it. It is the engine's entry, so it does not read the views (React)

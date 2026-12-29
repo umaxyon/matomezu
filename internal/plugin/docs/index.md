@@ -940,6 +940,7 @@
 - `CaptionField`
 - `ChevronIcon`
 - `ChoiceBubble`
+- `choiceLooks`
 - `Choices`
 - `ChoiceSetting`
 - `ChoiceText`
@@ -1015,6 +1016,7 @@
 - `joinRefs`
 - `KEEP_ALL`
 - `KEEP_DRAWN`
+- `KEEP_FOCUS`
 - `KindSlot`
 - `layerOf`
 - `LEFT_SIDE_PANEL`
@@ -1271,6 +1273,7 @@
 - `useHostStatus`
 - `useImportArchive`
 - `useImportAsset`
+- `useInPlaceFocus`
 - `useInPlaceInput`
 - `useItem`
 - `useKindView`
