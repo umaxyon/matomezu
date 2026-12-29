@@ -52,7 +52,6 @@ test("設定の「プラグイン」のボタンと「データベース」の�
   const plugins = dialog.getByRole("tabpanel", { name: "プラグイン" })
   for (const name of ["アンインストール", "インストール…", "開く"]) {
     const button = plugins.getByRole("button", { name, exact: true }).first()
-    await button.hover() // ポインタを別のボタンに残さない
     await page.mouse.move(0, 0)
     expect(await lookOf(button), name).toEqual(plain)
   }

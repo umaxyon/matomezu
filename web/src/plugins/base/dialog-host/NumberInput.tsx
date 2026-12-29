@@ -16,6 +16,7 @@ export function NumberInput({
   min,
   max,
   step,
+  className,
   disabled,
   enterLeaves = false,
   leavesOnClose = false,
@@ -31,6 +32,7 @@ export function NumberInput({
   min?: number
   max?: number
   step?: number
+  className?: string
   disabled?: boolean
   enterLeaves?: boolean // Enter（変換中は除く）で外へ出る（ダイアログの中では Enter で決めるので出さない）
   leavesOnClose?: boolean // 選び直しや key の変わりでも消える所（スライドの入力）では使わない
@@ -69,6 +71,7 @@ export function NumberInput({
       min={min}
       max={max}
       step={step}
+      className={className}
       value={text}
       disabled={disabled}
       onChange={e => {
