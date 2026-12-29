@@ -215,16 +215,19 @@ function selfCgroup(): string {
 export type Proc = { pid: number; ppid: number; argv: string[]; cwd: string; cgroup: string }
 type Move = { unit: string; slice: string; limit: ScopeLimit; pids: number[] }
 
-const AI = new Set(["claude", "codex"])
+// 端末で動く AI のプログラムの、プロセスの名前。grok は agent-host-<版>、muse は muse-bin-<版> の実行ファイルの名前でも動く
+const AI = /^(claude|codex|opencode|agy|grok|agent-host(-.*)?|muse-bin-.*)$/
 const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1)
-// AI のセッションの頭になるプロセス（claude・codex と、codex を包む matomezu run）
+// AI のセッションの頭になるプロセス（AI のプログラムと、それを包む matomezu run）
 const isSession = (p: Proc) =>
-  AI.has(baseName(p.argv[0] ?? "")) || (baseName(p.argv[0] ?? "") === "matomezu" && p.argv[1] === "run")
+  AI.test(baseName(p.argv[0] ?? "")) || (baseName(p.argv[0] ?? "") === "matomezu" && p.argv[1] === "run")
 const inMatomezu = (cgroup: string) => cgroup.split("/").includes(ALL.slice)
 
 // procs から、移す物を決める。ours は cwd がこのリポジトリの worktree の中か。
 // 頭は、ours の cwd を持ち、matomezu.slice の外にいて、親がセッションでない物。移すのは頭と、頭と同じ cgroup にいる子孫
 // （子孫のうち、テストの枠などすでに別の所に入った物は動かさない）
+// opencode の会話を動かすのは、どの画面もつなぐ 1 つの裏のサーバーで、最初の画面の子として起きる。会話ごとには分けられないので、その画面の scope に一緒に入れる
+// （サーバーの cwd はホームなので、worktree の外の画面が起こしたサーバーは拾わない）
 export function adoptPlan(procs: Proc[], ours: (cwd: string) => boolean): Move[] {
   const byPid = new Map(procs.map(p => [p.pid, p]))
   const moves: Move[] = []
