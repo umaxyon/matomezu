@@ -165,8 +165,9 @@ func (d Daemon) Compact(ctx context.Context, session string, waits RefreshWaits)
 }
 
 // Clear は、会話 session の履歴を空にし、同じ会話のまま文 text から始めるよう頼み、空になるまで待つ。
-// 会話が動いていれば、daemon がそのターンのあとで始める。ほかの文が先に動くなら、消さないようにやめる（ErrOthersMessage）
-func (d Daemon) Clear(ctx context.Context, session, text string, waits RefreshWaits) error {
+// 会話が動いていれば、daemon がそのターンのあとで始める。ほかの文が先に動くなら、消さないようにやめる（ErrOthersMessage）。
+// decoration は文のターンの設定（コンパクトには添えない。要約だけのターンでは要らず、送ると会話の前の設定が置き換わる）
+func (d Daemon) Clear(ctx context.Context, session, text string, decoration TurnDecoration, waits RefreshWaits) error {
 	before, err := d.sessionSoon(ctx, session, waits) // 並んだターンを数える前に読む（数えたあとに始まったターンを、出来事で見落とさない）
 	if err != nil {
 		return err
@@ -184,6 +185,9 @@ func (d Daemon) Clear(ctx context.Context, session, text string, waits RefreshWa
 		}},
 		// 空の履歴に置き換える。ほかの項目（baseHistoryKnownTurns など）を添えると、置き換えを黙って飛ばすことや、作業のファイルを戻すことがある
 		"baseHistory": struct{}{},
+	}
+	if decoration != nil {
+		action["requestContextDecoration"] = decoration
 	}
 	var turn *clearTurn
 	err = d.ask(ctx, session, before, action, waits, func(id string) askedTurn {
