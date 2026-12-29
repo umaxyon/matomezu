@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { spawnSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { followFor, printsOf, sameBytes } from "../../scripts/dev-follow"
@@ -80,4 +80,16 @@ test("rebuildsFor and printsOf rebuild on the same files", () => {
     writeFileSync(join(dir, f), `${f} changed`)
     expect(followFor(before, printsOf(dir)).rewatch).toBe(true)
   }
+})
+
+// 画面のビルドが読み込む・起こす scripts のファイルは、どれも WEB_SCRIPT_FILES にある（無いと、それだけを変えたときに画面を作り直さない）
+test("WEB_SCRIPT_FILES has every script the web build uses", () => {
+  const root = join(import.meta.dir, "../..")
+  const used = new Set(["scripts/web-build.ts"])
+  for (const file of used) {
+    const code = readFileSync(join(root, file), "utf8").replace(/^\s*\/\/.*$/gm, "")
+    for (const [, name] of code.matchAll(/["'`](?:\.\/|scripts\/)([\w-]+)(?:\.ts)?["'`]/g))
+      if (existsSync(join(root, `scripts/${name}.ts`))) used.add(`scripts/${name}.ts`)
+  }
+  expect([...used].sort()).toEqual([...WEB_SCRIPT_FILES].sort())
 })
