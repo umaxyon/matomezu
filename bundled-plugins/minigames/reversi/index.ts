@@ -1,6 +1,6 @@
 // reversi: an add-on plugin for reversi played in the control center's content area (a project outside the matomezu repository).
 // A game (a record) holds the board, the players and the turn. When it is an AI's turn, it sends that AI the board picture and the places it can put, and puts the disc from the reply (the receiver).
-// The rules are functions in game/rules.ts; this file defines the kind of game and the actions. ui.tsx draws. It is the engine's entry, so it does not read the views (React)
+// The rules are functions in game/rules.ts; this file defines the kind of game and the actions. ui.ts ties the views that draw it. It is the engine's entry, so it does not read the views (React)
 import { type Payload, UNDELIVERED_ARGS, z } from "matomezu"
 import { kit } from "../kit"
 import {

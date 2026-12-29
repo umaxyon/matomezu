@@ -55,6 +55,48 @@ test("書庫の木と中身を行き来し、最大化を戻す", async ({ page 
   await expect(button(page, "ブック新規作成")).toBeVisible()
 })
 
+test("開いているフォルダの中の物を木で押し直しても中身が出て、ほかのフォルダへ移ると作るボタンは畳まれる", async ({
+  page,
+}) => {
+  await button(page, "書庫").click()
+  const tree = page.getByRole("navigation", { name: "フォルダ", exact: true })
+  const contents = page.locator("[data-library-contents]")
+  const creates = contents.locator("[data-folded]")
+  await tree.getByRole("button", { name: "書庫", exact: true }).click()
+  await button(page, "新規作成 ⌄").click()
+  await button(page, "ページ新規作成").click()
+  await page.getByRole("menu").getByRole("menuitem", { name: "図面" }).click()
+  const dialog = page.getByRole("dialog", { name: "新しい図面" })
+  await dialog.getByLabel("名前", { exact: true }).fill("外の図")
+  await dialog.getByRole("button", { name: "作成" }).click()
+  await expect(dialog).toBeHidden()
+
+  const row = tree.getByRole("button", { name: "外の図", exact: true })
+  for (let i = 0; i < 2; i++) {
+    await button(page, "‹ フォルダの木").click()
+    await expect(contents).toHaveAttribute("inert", "")
+    await row.click()
+    await expect(contents).not.toHaveAttribute("inert", "")
+  }
+
+  await button(page, "‹ フォルダの木").click()
+  await tree.getByRole("button", { name: "ドキュメント", exact: true }).click()
+  await button(page, "新規作成 ⌄").click()
+  await expect(creates).not.toHaveAttribute("inert", "")
+  await contents.getByRole("navigation", { name: "場所" }).getByRole("button", { name: "書庫", exact: true }).click()
+  await expect(creates).toHaveAttribute("inert", "")
+})
+
+test("ツアーが作るボタンを指す間は、狭い幅でも中身と作るボタンを出す", async ({ page }) => {
+  await button(page, "メニュー").click()
+  await button(page, "matomezu ヘルプセンター").click()
+  const editing = page.getByRole("listitem").filter({ hasText: "ページの直し方" })
+  await editing.getByRole("button", { name: "始める" }).click()
+  await expect(page.getByRole("dialog", { name: "ツアー" }).getByText("ここから新しく作ります")).toBeVisible()
+  await expect(page.locator("[data-library-contents]")).not.toHaveAttribute("inert", "")
+  await expect(page.locator("[data-library-contents] [data-folded]")).toHaveAttribute("data-folded", "false")
+})
+
 test("郵便一覧に戻って同じ郵便を開き直せる", async ({ page }) => {
   const { headers } = await joinInNewWorkroom(page, { name: "sub6_work", bird: "@matomezu/base:bird-kind-inko" })
   await aiPerform(
@@ -187,6 +229,10 @@ test("検索結果から木へ戻り、検索語を消しても続けて入力�
   await field.press("Enter")
   await button(page, "‹ フォルダの木").click()
   await expect(field).toHaveValue("ドキュメント")
+  await expect(page.locator("[data-library-contents]")).toHaveAttribute("inert", "")
+  await field.press("Enter")
+  await expect(page.locator("[data-library-contents]")).not.toHaveAttribute("inert", "")
+  await button(page, "‹ フォルダの木").click()
   await field.fill("")
   await expect(field).toBeFocused()
   await page.keyboard.type("next")

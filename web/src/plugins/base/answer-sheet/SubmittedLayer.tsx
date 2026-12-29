@@ -26,11 +26,12 @@ import { WorkRecordLink } from "../record-open/WorkRecordLink"
 import { STAGE_CLOSE } from "../stage"
 import { BOOK_SCREEN_CLOSE } from "../window"
 import { useCanSend } from "../window-io/hooks"
-import { ANSWER_SHEET_SETTLE, TOUR_ANSWER_SHEET_SUBMIT } from "./index"
 import { ANSWER_RECEIPT } from "./receipt"
 import styles from "./SubmittedLayer.module.css"
+import { ANSWER_SHEET_SETTLE } from "./settle"
 import { ANSWER_SHEET } from "./sheet"
 import { NOT_SEEN, resendOf, SUBMITTED_SHOWN, type SubmittedShown, submittedShownNext } from "./submitted"
+import { TOUR_ANSWER_SHEET_SUBMIT } from "./tour"
 
 export function SubmittedLayer() {
   const stage = useStage()

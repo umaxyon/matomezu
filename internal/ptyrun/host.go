@@ -304,6 +304,7 @@ func (h *runner) handle(conn net.Conn) {
 		h.mu.Lock()
 		got.Pending = h.settled != h.asked
 		got.Away = h.gate.Away
+		got.Session = h.gate.Session
 		got.Missed = h.gate.Missed(req.Turn)
 		h.mu.Unlock()
 		got.Replaced = h.opts.Replaced != nil && h.opts.Replaced()

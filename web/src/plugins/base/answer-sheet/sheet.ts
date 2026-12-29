@@ -1,9 +1,10 @@
-// アンサーシートの対象の定義（レコードの形）。アクションと認可ステップは index.ts
+// アンサーシートの対象の定義（レコードの形）。開く・取り下げるは open.ts、答えるは answer.ts、サブミットとキャンセルは settle.ts、相談は consult.ts、認可ステップは permission.ts
 import { z } from "zod"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { fail } from "../../../core/errors"
 import { idInText } from "../../../core/id-in-text"
 import type { RecordReader } from "../../../core/record-source"
+import { NO_RECORD } from "../../../core/records"
 import { kit } from "../kit"
 import { WORKROOM } from "../participant"
 
@@ -52,6 +53,10 @@ export function answerAssets(catalog: CoreCatalog, pageType: string, answer: unk
 // シート sheet が、利用者の答えを待っているか（答えている途中か）
 export const sheetAwaits = (sheet: Pick<AnswerSheet, "state">): boolean => sheet.state === "answering"
 
+// 利用者が答えている途中のシート（閉じた物は変えない）
+export const answering = (now: AnswerSheet | typeof NO_RECORD): AnswerSheet | undefined =>
+  now !== NO_RECORD && sheetAwaits(now) ? now : undefined
+
 // 相談の段に無いこと（答えを待つ相談も、AI の UI で話している相談も無い）
 export const NO_CONSULT = "none"
 // シートの相談の段: AI がまだ読んでいない相談がある（asked）、読んで答えを待つ相談がある（seen）、答えたが AI の UI で話している（talking）、どれも無い（NO_CONSULT）
@@ -67,6 +72,9 @@ export function consultStage(sheet: Pick<AnswerSheet, "consults">): ConsultStage
 // シート sheet に、利用者が答えを書け、サブミットできるか（答えている途中で、問うた AI への相談の段に無い）
 export const sheetTakesAnswers = (sheet: Pick<AnswerSheet, "state" | "consults">): boolean =>
   sheetAwaits(sheet) && consultStage(sheet) === NO_CONSULT
+
+// 問うた AI に相談している間に、答える・サブミットするのを断る文
+export const CONSULTING = `the user is asking the AI that asked about the question: the user cannot answer or submit it until that AI answers (${kit.name("answer-sheet-consult-answer")}) or the user stops asking`
 
 // 利用者が相談しているシートの行に足す文（相談の段ごと）
 const CONSULT_TEXT: Record<Exclude<ConsultStage, typeof NO_CONSULT>, string> = {

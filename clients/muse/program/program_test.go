@@ -83,7 +83,7 @@ func TestOnlyFirstExternalCallOrManualPromptGetsNotes(t *testing.T) {
 				}
 			}}
 			var out bytes.Buffer
-			Hook(p, "s", strings.NewReader(tc.raw), &out, nil)
+			Hooks{Ports: p}.Hook("s", strings.NewReader(tc.raw), &out, nil)
 			if (calls == 1) != tc.talk || strings.Contains(out.String(), `"additionalContext":"welcome"`) != tc.talk {
 				t.Fatalf("calls %d output %s", calls, out.String())
 			}

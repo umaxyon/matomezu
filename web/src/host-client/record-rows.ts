@@ -4,7 +4,7 @@ import { isUnheldRecord, type RecordAt, UNHELD } from "../core/held-records"
 import { REMOVED, type RecordChange, type Records, recordKeyOf, restoreRecords, withRecords } from "../core/records"
 import { sameData } from "../core/same"
 
-type RecordNotice = RecordChange & { version?: number }
+type RecordNotice = RecordChange & { version: number }
 
 export function createRecordRows(lighten: (subject: string, record: unknown) => unknown) {
   let rows: Records = {}
@@ -22,10 +22,10 @@ export function createRecordRows(lighten: (subject: string, record: unknown) => 
       const fresh = changes.filter(c => {
         const key = recordKeyOf(c)
         const known = seen.get(key) ?? 0
-        const late = known !== GONE && (c.version ?? GONE) <= known
+        const late = known !== GONE && c.version <= known
         if (c.record !== REMOVED && late && isUnheldRecord(c.record) && isWhole(rowOf(c))) return false
         if (c.record === REMOVED) seen.set(key, GONE)
-        else if (c.version !== undefined) seen.set(key, c.version)
+        else seen.set(key, c.version)
         return true
       })
       rows = withRecords(rows, fresh)

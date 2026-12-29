@@ -1,11 +1,12 @@
 // 右クリックのメニュー: コンポーネントが右クリックを受けてメニューを開く口と、UI マッピングに書いたメニューの中身を読む口
 
-import { type MouseEvent, useRef } from "react"
+import { type MouseEvent, type PointerEvent as PressEvent, useEffect, useRef } from "react"
 import { useShallow } from "zustand/react/shallow"
 import type { ContextMenuId, ContextMenuTable } from "../core/catalog"
 import type { Point } from "../core/geom"
 import { isShown } from "../store/commands"
 import type { MenuOpens } from "../store/context-menus"
+import { openedAt } from "../store/dialogs"
 import { editableOf } from "./editable"
 import {
   type AnchorMenuCommandId,
@@ -55,28 +56,52 @@ export function useButtonMenu<M extends ContextMenuId>(
 }
 
 // ボタンを押すたびに開け閉めするメニュー id の口: open はボタンの onClick で呼んで開く。開いている間に押したときは、閉じるだけにする
-// （メニューは外を押した扱いで先に閉じるので、ボタンの onPointerDown に渡す pressed が、押し始めに開いていたかを覚える）。opened は開いているか
+// （メニューは外を押した扱いで、ボタンの onPointerDown より先に閉じる。閉じる側は document の捕まえる段で受けるので、その前の window の捕まえる段で開いていたかを見ておき、
+// ボタンの onPointerDown に渡す pressed が、このボタンの押し始めの分として覚える）。隣のステージの同じボタンが開いたメニューなら、閉じてから開く。opened は開いているか
 // hold は、ボタンを押さずに開いて見せ、閉じる関数を返す（使い方のツアーが指す間など。閉じるのは、このメニューが開いたままのときだけ）
 export function useToggledMenu<M extends ContextMenuId>(
   id: M,
 ): {
   opened: boolean
-  pressed: () => void
+  pressed: (e: PressEvent) => void
   open: ReturnType<typeof useButtonMenu<M>>
   hold: (...args: Parameters<ReturnType<typeof useButtonMenu<M>>>) => () => void
 } {
+  const at = useAt()
   const openMenu = useButtonMenu(id)
   const read = useReadState()
   const { closeContextMenu } = useStoreActions()
   const opened = useStateWithHidden(s => s.contextMenu?.id === id)
-  const wasOpened = useRef(false)
+  const openedAtPress = useRef(false) // 窓のどこかを押し始めたときに、このボタンのメニューが開いていたか
+  const closing = useRef(false) // このボタンの今の押しは、閉じるだけか
+  useEffect(() => {
+    const onPress = () => {
+      const menu = read().contextMenu
+      openedAtPress.current = menu?.id === id && openedAt(menu) === at
+    }
+    window.addEventListener("pointerdown", onPress, true)
+    return () => window.removeEventListener("pointerdown", onPress, true)
+  }, [id, at, read])
   return {
     opened,
-    pressed: () => {
-      wasOpened.current = opened
+    pressed: e => {
+      closing.current = openedAtPress.current
+      if (!closing.current) return
+      // ボタンの外で離したときと、左でないボタンで押したときは、onClick が来ないので、離したときに印を消す
+      const button = e.currentTarget
+      const onEnd = (end: PointerEvent) => {
+        window.removeEventListener("pointerup", onEnd, true)
+        window.removeEventListener("pointercancel", onEnd, true)
+        const clicks = end.type === "pointerup" && end.button === 0 && button.contains(end.target as Node)
+        if (!clicks) closing.current = false
+      }
+      window.addEventListener("pointerup", onEnd, true)
+      window.addEventListener("pointercancel", onEnd, true)
     },
     open: (...args) => {
-      if (!wasOpened.current) openMenu(...args)
+      const closes = closing.current
+      closing.current = false
+      if (!closes) openMenu(...args)
     },
     hold: (...args) => {
       openMenu(...args)

@@ -197,11 +197,6 @@ const SHARED_BY_FEATURES = [
   "text",
   "window-io",
 ]
-// 一覧の外を読んでよい所（読むファイル → 読まれるファイル）。直したら除く
-const SHARED_READS_FEATURE = [
-  "dialog-host/index.ts → note", // 伝言のスタンドを開いている間は、文を書きながら決めるキーで後ろのダイアログを決めない
-  "dialog-host/ui.ts → settings/settings-screen", // ダイアログの置き場が、設定カテゴリのスロットを開ける
-]
 test("base の、多くの機能のフォルダが使うフォルダは、機能のフォルダを読まない", () => {
   const BASE = "plugins/base/"
   const inBase = sources.filter(f => f.rel.startsWith(BASE)).map(f => ({ rel: f.rel.slice(BASE.length), text: f.text }))
@@ -219,7 +214,7 @@ test("base の、多くの機能のフォルダが使うフォルダは、機能
         .filter(i => !readable.includes(i.to.split("/")[0]!) && !(i.to === "messages" && i.typeOnly))
         .map(i => `${f.rel} → ${i.to}`),
     )
-  expect(reads.sort()).toEqual(SHARED_READS_FEATURE)
+  expect(reads).toEqual([])
 })
 
 // プラグインの index.ts・ui・messages.ts は、機能のフォルダの同じ役割のファイル（ui は、見た目を結ぶ定義の index も）だけを読み、フォルダの奥のファイルを直に読まない。
