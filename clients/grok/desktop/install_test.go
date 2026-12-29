@@ -49,7 +49,7 @@ func TestAppInstallAndRemove(t *testing.T) {
 	if err := a.Install(); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{".cursor-plugin/plugin.json", "mcp.json", "skills/matomezu-join/SKILL.md"} {
+	for _, name := range []string{".cursor-plugin/plugin.json", "mcp.json", "skills/matomezu-join/SKILL.md", "skills/matomezu-open/SKILL.md"} {
 		if _, err := os.Stat(filepath.Join(a.pluginDir(), name)); err != nil {
 			t.Error(err)
 		}

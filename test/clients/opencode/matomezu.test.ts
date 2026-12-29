@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test"
+import { readFileSync } from "node:fs"
 import { delimiter, join } from "node:path"
 import { PassThrough } from "node:stream"
 import { CLEARABLE_KEEP } from "../../../clients/opencode/clearable"
@@ -15,6 +16,7 @@ import {
   noteClearable,
   onCompaction,
   onPath,
+  openSkill,
   type Processes,
   type PromptEvent,
   processes,
@@ -684,4 +686,21 @@ test("opencode は同じ呼び出しの開始と完了を組にし、直近の�
     p,
   )
   expect(runs[2]?.input).toBe(JSON.stringify({ session_id: "usage-root", used: 615 }))
+})
+
+test("参加前に使う open のスキルは、各プラグインで同じ依頼を受けて同じコマンドを呼ぶ", () => {
+  expect(openSkill.id).toBe("matomezu-open")
+  expect(openSkill.content).toContain("only `matomezu open`")
+  expect(openSkill.content).toContain("Never show or retrieve a screen URL")
+  for (const client of ["claude-code", "codex", "grok", "grok/desktop/plugin", "antigravity"]) {
+    const name = client === "claude-code" ? "open" : openSkill.id
+    const file = join(import.meta.dir, "../../../clients", client, "skills", name, "SKILL.md")
+    const [header, body = ""] = readFileSync(file, "utf8").replaceAll("\r\n", "\n").split("\n---\n")
+    expect(header).toBe(`---\nname: ${name}\ndescription: ${openSkill.description}`)
+    if (client === "codex") {
+      expect(body).toContain("only `matomezu open`")
+      expect(body).toContain("outside the sandbox from the start")
+      expect(body).toContain("Never show or retrieve a screen URL")
+    } else expect(body.trim()).toBe(openSkill.content)
+  }
 })
