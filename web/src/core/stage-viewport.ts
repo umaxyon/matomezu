@@ -38,9 +38,25 @@ export function setArea(stage: Stage, area: Size | null, origin: Point | null = 
     area: area ?? NO_AREA,
     origin: next.x !== 0 || next.y !== 0 ? next : NO_ORIGIN,
   }
-  const dx = (next.x - was.x) * sheet.w * stage.zoom
-  const dy = (next.y - was.y) * sheet.h * stage.zoom
-  return reachStart(settle({ ...stage, opened }, { x: stage.pan.x - dx, y: stage.pan.y - dy }))
+  const by = { x: (was.x - next.x) * sheet.w, y: (was.y - next.y) * sheet.h }
+  // 広さが無い間は紙 1 枚の範囲に収めているので、届いたら、収める前のずらす量から収め直す
+  const shown = now === null && !previewing(stage) ? { ...stage, pan: stage.panBeforeClamp } : stage
+  return reachStart(shiftContent({ ...shown, opened }, by))
+}
+
+// 描く中身が by（紙の px）だけ動いた・描く広さが変わったときに、中身が画面の同じ所に見えるようにずらし、範囲に収める。収める前の
+// ずらす量も同じだけ動かす。印刷プレビューの間は、閉じたときに戻すずらす量を動かす（並べた印刷区画は動かない）
+export function shiftContent(stage: Stage, by: Point): Stage {
+  const moved = (pan: Point, zoom: number): Point => ({ x: pan.x + by.x * zoom, y: pan.y + by.y * zoom })
+  if (stage.mode.kind === "print-preview") {
+    const back = stage.mode.back
+    return { ...stage, mode: { ...stage.mode, back: { ...back, pan: moved(back.pan, back.zoom) } } }
+  }
+  return {
+    ...stage,
+    pan: clamped(stage, moved(stage.pan, stage.zoom)),
+    panBeforeClamp: moved(stage.panBeforeClamp, stage.zoom),
+  }
 }
 
 // 初めの位置で表示領域の左上に置く紙の点を start にする（ビューが知らせる）。開いたばかりなら、初めの位置に合わせる
@@ -81,8 +97,20 @@ function reachStart(stage: Stage): Stage {
 
 // ずらす量を pan にして範囲に収める。見え方が変われば、利用者やコマンドが動かしたので、初めの位置に合わせる印を下ろす
 function moveTo(stage: Stage, pan: Point): Stage {
-  const next = settle(stage, pan)
+  const next = settle(stage, clamped(stage, pan))
   return next === stage ? stage : stopStart(next)
+}
+
+// 倍率を変えずに、ずらす量を pan にして範囲に収める。動かなかった向きは、収める前のずらす量を残す
+function slideTo(stage: Stage, pan: Point): Stage {
+  const next = clamped(stage, pan)
+  if (samePoint(next, stage.pan)) return stage
+  const before = stage.panBeforeClamp
+  const panBeforeClamp = {
+    x: next.x === stage.pan.x ? before.x : next.x,
+    y: next.y === stage.pan.y ? before.y : next.y,
+  }
+  return stopStart({ ...stage, pan: next, panBeforeClamp })
 }
 
 // 利用者やコマンドが見え方を動かした（URL の場所を当てはめたときも）: 初めの位置に合わせる印を下ろす
@@ -90,24 +118,31 @@ export function stopStart(stage: Stage): Stage {
   return stage.starting ? { ...stage, starting: false } : stage
 }
 
-// ずらす量を pan にして、範囲に収める
-export function settle(stage: Stage, pan: Point): Stage {
+const samePoint = (a: Point, b: Point): boolean => a.x === b.x && a.y === b.y
+
+// ずらす量 pan を範囲に収めた値（表示領域か紙が無ければそのまま）
+function clamped(stage: Stage, pan: Point): Point {
   const paper = extentOf(stage)
-  const next = stage.view && paper ? clampPan(stage.view, contentSize(paper, stage.zoom), pan) : pan
-  if (next.x === stage.pan.x && next.y === stage.pan.y) return stage
-  return { ...stage, pan: next }
+  return stage.view && paper ? clampPan(stage.view, contentSize(paper, stage.zoom), pan) : pan
 }
 
-// 表示領域の大きさを view にする。開いてから初めて測ったなら、初めの位置に合わせる（そのあと大きさが変わっても、倍率は変えない）
+// ずらす量を pan にして、範囲に収める（収める前の pan も持つ）
+export function settle(stage: Stage, pan: Point): Stage {
+  const next = clamped(stage, pan)
+  if (samePoint(next, stage.pan) && samePoint(pan, stage.panBeforeClamp)) return stage
+  return { ...stage, pan: next, panBeforeClamp: pan }
+}
+
+// 表示領域の大きさを view にし、収める前のずらす量から収め直す。開いてから初めて測ったなら、初めの位置に合わせる（そのあと大きさが変わっても、倍率は変えない）
 export function resize(stage: Stage, view: Size): Stage {
   if (stage.measured && stage.view && stage.view.w === view.w && stage.view.h === view.h) return stage
-  return reachStart(settle({ ...stage, view, measured: true }, stage.pan))
+  return reachStart(settle({ ...stage, view, measured: true }, stage.panBeforeClamp))
 }
 
 // 紙が無ければずらさない
 export function panBy(stage: Stage, dx: number, dy: number): Stage {
   if (!extentOf(stage)) return stage
-  return moveTo(stage, { x: stage.pan.x + dx, y: stage.pan.y + dy })
+  return slideTo(stage, { x: stage.pan.x + dx, y: stage.pan.y + dy })
 }
 
 // 倍率を zoom にする。表示領域の中の点 at（無ければ真ん中）の下にある紙の点が動かないように、ずらす量を合わせる。
@@ -131,7 +166,8 @@ export function zoomTo(stage: Stage, zoom: number, at?: Point): Stage {
 // 開いたときの見え方に戻す: 倍率 1 からの初めの位置の見え方（startView。紙 1 枚の幅が入らなければ、入る倍率で左右の真ん中）。印刷プレビューの間は、倍率 1 で並べた広さの左上
 export function resetView(stage: Stage): Stage {
   const v = previewing(stage) ? { zoom: 1, pan: ORIGIN } : startView(stage, 1)
-  return stage.zoom === v.zoom ? moveTo(stage, v.pan) : moveTo({ ...stage, zoom: v.zoom }, v.pan)
+  if (stage.zoom === v.zoom && samePoint(clamped(stage, v.pan), stage.pan)) return stage
+  return stopStart(settle({ ...stage, zoom: v.zoom }, v.pan))
 }
 
 // 参照エントリを開いているとき、描く側が知らせた描いた広さ area を持つ（描く物が無ければ null）。初めて届いたら、左上を表示領域の左上に置く

@@ -181,6 +181,50 @@ test("置き直す所: 行の違いは、違いの所の反対側の行が今も
   expect(putBack(before, after, "一\nに\n三")).toBe(CLASH)
 })
 
+test("行ごと: 消した行を、ほかがもう書き戻していれば、二重に足さない（文の端・ほかの行と並ぶ・空行でも）", () => {
+  const cases: [before: string, after: string, now: string][] = [
+    ["a\nb\nc", "a\nc", "a\nb\nc\nd"],
+    ["x\na\nb", "x\na", "x\na\nb\nd"],
+    ["a\nb\n", "a\n", "a\nb\nd\n"],
+    ["b\na\nc", "a\nc", "d\nb\na\nc"],
+    ["a\nb\nc", "a\nc", "a\nb\nAI\nc"],
+    ["a\nb\nc", "a\nc", "a\nAI\nb\nc"],
+    ["a\nb1\nb2\nc", "a\nc", "a\nb1\nAI\nb2\nc"],
+    ["一\n\n\n二", "一\n\n二", "一\n\n\n二\nAI"],
+    ["a\nb\nb\nc", "a\nb\nc", "a\nb\nb\nc\nd"],
+  ]
+  for (const [before, after, now] of cases) {
+    expect([now, putBack(before, after, now)]).toEqual([now, undefined])
+    expect(back(after, before, now)).toBe(now)
+  }
+})
+
+test("行ごと: 消した行の一部だけがもう書き戻されていれば、無い行だけを、在る行との順を守って足す", () => {
+  const cases: [before: string, after: string, now: string, restored: string][] = [
+    ["a\nb1\nb2\nc", "a\nc", "a\nb1\nc", "a\nb1\nb2\nc"],
+    ["a\nb1\nb2\nc", "a\nc", "a\nb2\nc", "a\nb1\nb2\nc"],
+    ["a\nb1\nb2\nb3\nc", "a\nc", "a\nb2\nAI\nc", "a\nb1\nb2\nb3\nAI\nc"],
+    ["a\nb1\nb2\nc", "a\nc", "a\nAI\nb2\nc", "a\nb1\nAI\nb2\nc"],
+  ]
+  for (const [before, after, now, restored] of cases) expect([now, back(after, before, now)]).toEqual([now, restored])
+})
+
+test("行ごと: 2 か所のうち、片方の行だけがもう在れば、残りの所だけに足す", () => {
+  const before = "a\nb\nc\nd\ne"
+  const after = "a\nc\ne"
+  const now = "a\nb\nc\ne"
+  expect(putBack(before, after, now)).toEqual(patchOf(after, before))
+  expect(back(after, before, now)).toBe(before)
+})
+
+test("行ごと（バルクの重ね方）: ほかのアクションが消した行を足し直した分を、その行がまだ在る前の分の後の値に重ねても、二重に足さない", () => {
+  expect(back("a\nc", "a\nb\nc", "a\nb\nc\nd")).toBe("a\nb\nc\nd")
+})
+
+test("置き直す所: 消した行の所に、ほかで足した別の行だけが在れば、足す", () => {
+  expect(putBack("一\n二\n三", "一\n三", "一\nAI\n三")).toEqual({ text: { from: "一\n三", to: "一\n二\n三" } })
+})
+
 // 行の違いを 1 つの表で求める上限を超える長さの文
 const longText = Array.from({ length: 3000 }, (_, i) => `${i} 行目`)
 const edited = (lines: readonly string[], at: Readonly<Record<number, string>>) => lines.map((l, i) => at[i] ?? l)

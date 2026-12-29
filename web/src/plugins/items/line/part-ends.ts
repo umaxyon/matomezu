@@ -1,9 +1,10 @@
 // 接点パートと決まった点を持つ形の、線の端の位置: 接点パートの左右のうち相手のいる側か、決まった点のうち相手に向く点。
 // 道筋の計算（route.ts）には、その点のふち一周の割合を固定の端（exitAt・enterAt）として渡す。画面に依存しない純粋な関数
 import type { Point } from "../../../plugin-api"
-import type { PortArea } from "../../base"
+import { type PortArea, type Side, vertexAt } from "../../base"
 import { centerOf, pointAt, type Rect } from "./geom"
 import { perimeterAt, sideOf } from "./route-ends"
+import type { RouteInput } from "./route-shape"
 import { perimeter } from "./selfloop"
 
 const dist2 = (p: Point, q: Point): number => (p.x - q.x) ** 2 + (p.y - q.y) ** 2
@@ -28,6 +29,23 @@ function portPoint(area: PortArea, points: readonly Point[], at: number | null, 
   const side = gx >= gy ? (c.x < area.x + area.w / 2 ? "l" : "r") : c.y < area.y + area.h / 2 ? "t" : "b"
   const facing = points.filter(p => sideOf(area, p) === side)
   return nearest(facing.length > 0 ? facing : points, c)
+}
+
+// 線の道筋の入力（両端の箱は、接点パートと決まった点を持つ、形のつながる範囲）
+export interface LineRouteInput extends RouteInput {
+  a: PortArea
+  b: PortArea
+}
+
+// 端が範囲 area の接点パート part につながるか（その接点パートが無ければ、端は接点パートを書いていないのと同じに置く）
+export const holdsPart = (area: PortArea, part: string | undefined): boolean =>
+  part !== undefined && (area.parts?.some(p => p.id === part) ?? false)
+
+// 範囲 area の辺 side で、線の端を置ける点（ふち一周の割合）: 決まった点を持つ形はその辺の上の決まった点（その辺に無ければ null）、ほかは辺の真ん中
+export function spotOn(area: PortArea, side: Side): number | null {
+  if (!area.points || area.points.length === 0) return perimeterAt(area, vertexAt(area, side))
+  const p = area.points.find(p => sideOf(area, p) === side)
+  return p ? perimeterAt(area, p) : null
 }
 
 // 線の端の、道筋の計算に渡す固定の位置（ふち一周の割合。null は自由）: 接点パート part があればその端、

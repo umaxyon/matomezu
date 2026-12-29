@@ -49,7 +49,7 @@ import {
   withOpenedPage,
 } from "./stage"
 import { closePrintPreview, edited, leave } from "./stage-mode"
-import { settle } from "./stage-viewport"
+import { settle, shiftContent } from "./stage-viewport"
 
 // ページ page の紙を、ステージに置く紙に決める（タイプ type のプレゼンテーションが紙を置かなければ NO_PAPER）
 function stagePaper(catalog: CoreCatalog, page: PaperChoice & Pick<Page, "type">): ResolvedPaper | typeof NO_PAPER {
@@ -315,7 +315,7 @@ function followShown(catalog: CoreCatalog, stage: Stage, o: OpenedPage, found: P
       shift: shiftOf(found),
       area: base ? { w: base.w + dx, h: base.h + dy } : NO_AREA,
     }
-    return settle({ ...stage, opened }, { x: stage.pan.x - dx * stage.zoom, y: stage.pan.y - dy * stage.zoom })
+    return shiftContent({ ...stage, opened }, { x: 0 - dx, y: 0 - dy })
   }
   // 紙が変われば、プレゼンテーションが知らせた広さは捨てる（知らせ直すまで紙 1 枚）
   return settle({ ...stage, opened: openedAt(catalog, o.outermost, found) }, stage.pan)
