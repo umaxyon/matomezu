@@ -33,6 +33,9 @@ function widthStyle(width = 360, max?: number): CSSProperties {
   } as CSSProperties
 }
 
+// large の大きさ（LargeModal も使う）
+export const LARGE_SIZE: CSSProperties = { width: "90vw", height: "90vh" }
+
 // 上辺をずらすときに残す、画面の上下の端との間
 const EDGE = 16
 
@@ -143,7 +146,7 @@ export function Dialog({
         data-fixed={large || height !== undefined}
         style={
           large
-            ? { width: "90vw", height: "90vh" }
+            ? LARGE_SIZE
             : {
                 ...(height === undefined ? {} : { height: `min(${height}px, calc(100vh - 32px))` }),
                 ...(width === undefined && maxWidth === undefined ? {} : widthStyle(width, maxWidth)),

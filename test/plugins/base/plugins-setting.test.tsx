@@ -354,7 +354,23 @@ test("［追加プラグインをインストール…］は、入れる元を�
       origin: { kind: "npm", registry: "https://registry.npmjs.org/", name: "@ex/new" },
       sameOrigin: false,
       keepsOn: false,
-      unmet: [{ kind: "missing", dependency: "@ex/base" }],
+      unmet: [
+        { kind: "missing", dependency: "@ex/base" },
+        {
+          kind: "off",
+          dependency: "@ex/lane",
+          causes: [
+            { plugin: "@ex/lane", kind: "missing", dependency: "@ex/glue" },
+            { plugin: "@ex/lane", kind: "version", dependency: "@ex/parts", range: "^2.0.0", version: "1.2.0" },
+          ],
+        },
+        {
+          kind: "off",
+          dependency: "@ex/board",
+          causes: [{ plugin: "@ex/lane", kind: "missing", dependency: "@ex/glue" }],
+        },
+        { kind: "off", dependency: "@ex/ring", causes: [{ plugin: "@ex/ring", kind: "cycle" }] },
+      ],
       moved: [],
       stops: [],
     },
@@ -365,6 +381,14 @@ test("［追加プラグインをインストール…］は、入れる元を�
   fireEvent.click(within(dialog).getByRole("button", { name: "読む", hidden: true }))
   expect(await screen.findByText("インストールしても、有効にするまで動きません")).toBeTruthy()
   expect(screen.getByText("⚠ 依存先の @ex/base が入っていません。それもインストールしてください")).toBeTruthy()
+  // 依存先は入っていて、その依存先が足りないとき: 足りない元を出す（同じ元は 1 度だけ）
+  for (const line of [
+    "⚠ 依存先の @ex/lane は入っていますが、@ex/lane に必要な @ex/glue が入っていません。それもインストールしてください",
+    "⚠ 依存先の @ex/lane は入っていますが、@ex/lane に必要な @ex/parts は v1.2.0 で、^2.0.0 に合いません",
+    "⚠ 依存先の @ex/ring は入っていますが、@ex/ring の依存先が輪になっています",
+  ])
+    expect(screen.getByText(line)).toBeTruthy()
+  expect(screen.queryByText(/@ex\/(lane|board|ring) が入っていません/)).toBeNull()
   expect(screen.getByText("インストール元: npm の @ex/new")).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: "インストール", hidden: true }))
   await waitFor(() => expect(installed).toEqual([["s2", "@ex/new"]]))

@@ -2,6 +2,7 @@
 import { expect, type Page, test } from "./fixtures"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { TO_LINE_END } from "./helpers/keys"
+import { addList } from "./helpers/list"
 import { addBox, items, onPaper } from "./helpers/paper"
 import { selectText } from "./helpers/rich"
 import { backToBook, openGeneral, settingsDialog } from "./helpers/settings"
@@ -110,13 +111,7 @@ test("記号の字を打てばそのまま字として残り、箱でも装飾�
 
 test("行の編集で書いた本文は、確定の前からリストの行に重ねて見せ、キャンセルでは元に戻る", async ({ page }) => {
   await openFirstBook(page)
-  await pickFooterMenuTool(page, "リスト")
-  const at = await onPaper(page, 120, 120)
-  await page.mouse.click(at.x, at.y)
-  const add = page.getByRole("dialog", { name: "リストの追加" })
-  await add.getByLabel("キャプション", { exact: true }).fill("予定")
-  await add.getByRole("button", { name: "追加" }).click()
-  const list = items(page).filter({ hasText: "予定" })
+  const list = await addList(page, "予定")
   await list.getByRole("button", { name: "行の追加" }).click()
   const row = page.getByRole("dialog", { name: "行の追加" })
   await row.getByLabel("キャプション", { exact: true }).fill("会議")

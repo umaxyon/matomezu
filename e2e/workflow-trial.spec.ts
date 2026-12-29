@@ -78,7 +78,9 @@ test("この文を試すと、写した文で AI が作業し、質問に画面�
   await expect(dialog.getByRole("row").nth(1)).toContainText("2 / 2")
   await expect(dialog.getByRole("row").nth(1)).toContainText("今と同じ")
   await expect(dialog).toContainText("Notice: Reading club, Room 2, 19:30")
-  expect(await storedRecords(page.request, TRIAL)).toEqual([])
-  expect((await storedRecords<{ id: string }>(page.request, PROJECT)).map(p => p.id)).toEqual([original])
+  await expect.poll(() => storedRecords(page.request, TRIAL)).toEqual([])
+  await expect
+    .poll(async () => (await storedRecords<{ id: string }>(page.request, PROJECT)).map(p => p.id))
+    .toEqual([original])
   expect(await storedRecords(page.request, "@matomezu/base:mail")).toEqual([])
 })

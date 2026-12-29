@@ -1,6 +1,6 @@
 // 「構造とクレート」の決まりを見張る: クレートと Go のパッケージが読んでよいもの、状態を変える所、ホストとブラウザに触る所、error
 import { describe, expect, test } from "bun:test"
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { basename, dirname, join, resolve } from "node:path"
 import { importsIn, localName } from "../../scripts/import-graph"
 import { SUBJECT_ROLE_FIELDS, type SubjectRole } from "../../web/src/core/def/subject"
@@ -591,20 +591,19 @@ test("cmd/matomezu で internal/server を読むのは、常駐を立てる所�
   expect(readsServer.sort()).toEqual(["hosts.go", "serve.go"])
 })
 
-test("Go の internal のパッケージは、決めたパッケージだけを読む", () => {
+test("Go の internal のパッケージは、決めたパッケージだけを読む（下のフォルダのパッケージも表に載せる。画面の web と third_party も読まない）", () => {
   const internal = join(ROOT, "internal")
-  const packages = readdirSync(internal).filter(d => statSync(join(internal, d)).isDirectory())
-  expect(packages.sort()).toEqual(Object.keys(GO_ALLOWED).sort())
-  const bad = packages.flatMap(pkg =>
-    readdirSync(join(internal, pkg))
-      .filter(f => f.endsWith(".go") && !f.endsWith("_test.go"))
-      .flatMap(f =>
-        [...readFileSync(join(internal, pkg, f), "utf8").matchAll(/"github\.com\/umaxyon\/matomezu\/internal\/(\w+)"/g)]
-          .map(m => m[1]!)
-          .filter(dep => !GO_ALLOWED[pkg]!.includes(dep))
-          .map(dep => `${pkg}/${f} → ${dep}`),
-      ),
-  )
+  const files = filesEnding(internal, ".go")
+  const packageOf = (f: string) => relative(internal, dirname(f)).replaceAll("\\", "/")
+  expect([...new Set(files.map(packageOf))].sort()).toEqual(Object.keys(GO_ALLOWED).sort())
+  const bad = files
+    .filter(f => !f.endsWith("_test.go"))
+    .flatMap(f =>
+      [...readFileSync(f, "utf8").matchAll(/"github\.com\/umaxyon\/matomezu\/([^"]+)"/g)]
+        .map(m => m[1]!)
+        .filter(dep => !GO_ALLOWED[packageOf(f)]!.some(p => dep === `internal/${p}`))
+        .map(dep => `${relative(ROOT, f)} → ${dep}`),
+    )
   expect(bad).toEqual([])
 })
 

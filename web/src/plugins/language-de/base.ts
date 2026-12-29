@@ -1101,6 +1101,12 @@ export const DE_BASE = {
     "⚠ Die Abhängigkeit {plugin} wurde nicht hinzugefügt. Installieren Sie sie ebenfalls",
   "@matomezu/base:⚠ Its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ Die Abhängigkeit {plugin} ist v{version}, was nicht zu {range} passt",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is not. Install it too":
+    "⚠ Die Abhängigkeit {plugin} ist hinzugefügt, aber {needed}, das {plugin} benötigt, nicht. Installieren Sie es ebenfalls",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is v{version}, which does not fit {range}":
+    "⚠ Die Abhängigkeit {plugin} ist hinzugefügt, aber {needed}, das {plugin} benötigt, ist v{version}, was nicht zu {range} passt",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but the dependencies of {plugin} form a loop":
+    "⚠ Die Abhängigkeit {plugin} ist hinzugefügt, aber die Abhängigkeiten von {plugin} bilden eine Schleife",
   "@matomezu/base:⚠ Its dependencies form a loop": "⚠ Die Abhängigkeiten bilden eine Schleife",
   "@matomezu/base:Install the older version": "Ältere Version installieren",
   "@matomezu/base:Replace the plugin": "Ersetzen",

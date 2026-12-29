@@ -78,28 +78,34 @@ async function startOnCenter(page: Page): Promise<string> {
 }
 const send = (page: Page, args: object) =>
   aiPerform(page, { action: "@matomezu/base:mail-send", args: { from: "D92", ...args } })
-const visitedAt = async (page: Page) =>
+const firstMail = async (page: Page) =>
   (
     (
       await (
         await page.request.get("/api/ai/records?kind=%40matomezu%2Fbase%3Amail", { headers: await joinedAiAuth() })
       ).json()
     ).records as {
+      seenAt?: string
       visitedAt?: string
     }[]
-  )[0]?.visitedAt
+  )[0]
 
 test("コントロールセンターの間は、行き先のブックが後ろに開いていても行き先を見たことにならず、ブックスクリーンへ戻ると見たことになる", async ({
   page,
 }) => {
   const book = await startOnCenter(page)
   await send(page, { title: "後ろのブック", to: { book } })
-  await expect(page.getByRole("button", { name: "後ろのブック" })).toBeVisible()
-  expect(await visitedAt(page)).toBeUndefined()
-  // ブラウザの戻るでブックスクリーンへ戻る
+  // 画面の書き込みは順に届くので、しおりを押して郵便を見た時点が届いた後なら、行き先を見たと書いていないと分かる
+  await page.getByRole("button", { name: "後ろのブック", exact: true }).click()
+  await expect.poll(async () => (await firstMail(page))?.seenAt).toBeTruthy()
+  await expect(center(page)).toBeVisible()
+  expect((await firstMail(page))?.visitedAt).toBeUndefined()
+  // ブラウザの戻るで、郵便箱を出す前を経てブックスクリーンへ戻る
+  await page.goBack()
+  await expect(page.getByRole("region", { name: "郵便箱" })).toHaveCount(0)
   await page.goBack()
   await expect(center(page)).toBeHidden()
-  await expect.poll(() => visitedAt(page)).toBeTruthy()
+  await expect.poll(async () => (await firstMail(page))?.visitedAt).toBeTruthy()
 })
 
 test("コントロールセンターの間にしおりを押すと、コンテンツエリアの郵便箱でその郵便を選び、「開く」でブックスクリーンがカレントスクリーンになって行き先が見える", async ({

@@ -1052,6 +1052,12 @@ export const FR_BASE = {
     "⚠ Sa dépendance {plugin} n'est pas ajoutée. Installez-la aussi",
   "@matomezu/base:⚠ Its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ Sa dépendance {plugin} est en v{version}, ce qui ne convient pas à {range}",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is not. Install it too":
+    "⚠ Sa dépendance {plugin} est ajoutée, mais {needed}, dont {plugin} a besoin, ne l'est pas. Installez-la aussi",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is v{version}, which does not fit {range}":
+    "⚠ Sa dépendance {plugin} est ajoutée, mais {needed}, dont {plugin} a besoin, est en v{version}, ce qui ne convient pas à {range}",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but the dependencies of {plugin} form a loop":
+    "⚠ Sa dépendance {plugin} est ajoutée, mais les dépendances de {plugin} forment une boucle",
   "@matomezu/base:⚠ Its dependencies form a loop": "⚠ Ses dépendances forment une boucle",
   "@matomezu/base:Install the older version": "Installer la version plus ancienne",
   "@matomezu/base:Replace the plugin": "Remplacer",

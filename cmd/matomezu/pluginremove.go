@@ -27,6 +27,8 @@ type remover struct {
 	run         func(name string, args ...string) error
 	// afterRemove は、AI のプログラムの afterRemove（利用者の設定から、matomezu が書いた物を消す）
 	afterRemove func(aiClient) []string
+	// removeFiles は、AI のプログラムのコマンドが無いときに、ファイルで置いたプラグインを消し、在ったかを返す
+	removeFiles func(aiClient) (bool, error)
 }
 
 // Run は、常駐を止めてから、AI ごとにプラグインを外し、残りの手順を出す
@@ -44,6 +46,11 @@ func removePlugins(names []string) error {
 		cmd := exec.Command(name, args...)
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 		return cmd.Run()
+	}, removeFiles: func(c aiClient) (bool, error) {
+		if !withPlugin(c) || c.plugin().files == nil {
+			return false, nil
+		}
+		return c.plugin().files.remove()
 	}, afterRemove: func(c aiClient) []string {
 		if c.afterRemove == nil {
 			return nil
@@ -93,7 +100,7 @@ func stopHere() error {
 	return (&stopCmd{}).Run()
 }
 
-// remove は、名前 names の AI（空なら全部）のプラグインを外す。AI のプログラムが見つからない AI はコマンドを飛ばし、外すのに失敗しても残りを続ける。
+// remove は、名前 names の AI（空なら全部）のプラグインを外す。AI のプログラムが見つからない AI は、ファイルで置いたプラグインがあれば消し、外すのに失敗しても残りを続ける。
 // 入れていないプラグインを外すと、AI の CLI によっては失敗で返る（入れたかは CLI ごとに見分け方が違うので、確かめずに打つ）
 func (r remover) remove(names []string) error {
 	want := map[string]bool{}
@@ -105,6 +112,7 @@ func (r remover) remove(names []string) error {
 		want[c.name] = true
 	}
 	var failed []string
+	var failures []error
 	for _, rm := range aiClients {
 		if len(want) > 0 && !want[rm.name] {
 			continue
@@ -112,7 +120,15 @@ func (r remover) remove(names []string) error {
 		prog := rm.command()
 		executable, err := r.findProgram(prog)
 		if err != nil {
-			fmt.Fprintf(r.out, "%s: skipped (%s was not found)\n", rm.name, prog)
+			removed, err := r.removeFiles(rm)
+			switch {
+			case err != nil:
+				failures = append(failures, fmt.Errorf("%s: the matomezu plugin could not be removed: %w", rm.name, err))
+			case removed:
+				fmt.Fprintf(r.out, "%s: the matomezu plugin is removed\n", rm.name)
+			default:
+				fmt.Fprintf(r.out, "%s: skipped (%s was not found)\n", rm.name, prog)
+			}
 		} else {
 			for _, c := range rm.remove {
 				fmt.Fprintf(r.out, "%s: %s\n", rm.name, strings.Join(c, " "))
@@ -128,7 +144,7 @@ func (r remover) remove(names []string) error {
 		}
 	}
 	if len(failed) > 0 {
-		return errors.New("these commands failed (fine if matomezu's plugin was not added to that AI program): " + strings.Join(failed, "; "))
+		failures = append(failures, errors.New("these commands failed (fine if matomezu's plugin was not added to that AI program): "+strings.Join(failed, "; ")))
 	}
-	return nil
+	return errors.Join(failures...)
 }

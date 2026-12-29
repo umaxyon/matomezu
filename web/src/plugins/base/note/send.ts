@@ -76,7 +76,7 @@ export function quickNoteOf(stand: NewNoteState, workroom: string, label: string
 }
 
 // スタンドの伝言 stand で送るときに行うアクションと引数（送れなければ null）。note は付けた伝言（新しく書く伝言なら無し）、page は開いたページ（レコードの伝言なら NO_PAGE でよい）。
-// 新しく書く伝言は、文が書けていて、送り先を選んでいて、付ける物が消えていなければ（今の字の位置で）付ける。付けた伝言は、文が書けていて、文か画像が変わったら再送する
+// 画像を置いている間は送れない。新しく書く伝言は、文が書けていて、送り先を選んでいて、付ける物が消えていなければ（今の字の位置で）付ける。付けた伝言は、文が書けていて、文か画像が変わったら再送する
 export function noteSendOf(
   stand: NoteStandState,
   note: Annotation | undefined,
@@ -95,6 +95,7 @@ export function noteSendOf(
     }
   | { action: typeof NOTE_UPDATE.id; args: { note: string; text: string; images: string[] } }
   | null {
+  if (stand.putting !== undefined) return null
   if (isNewNote(stand)) {
     if (!NoteTextSchema.safeParse(stand.text).success || stand.workroom === NO_RECIPIENT) return null
     const anchors = newNoteAnchors(stand, page)

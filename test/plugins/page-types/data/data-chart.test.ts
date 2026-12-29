@@ -255,7 +255,9 @@ test("項目の文字の出し方: 等間隔は最初と最後、多い順は大
     props({ view: "bar", x: "m", series: [{ column: "s" }], skip: "picked", picked: ["w3", "w8"] }),
     SIZE,
   )!
-  for (const k of close.categories.filter(x => x.shown)) expect(k.text).toMatch(/…$/)
+  const cut = close.categories.filter(x => x.shown)
+  expect(cut.map(k => k.row)).toEqual(["w3", "w8"])
+  for (const k of cut) expect(k.text).toMatch(/…$/)
 })
 
 test("傾けると、文字の領域が文字の斜めの高さ（高さの 4 割まで）になり、飛ばす間隔が狭まる。横の棒は傾けない", () => {

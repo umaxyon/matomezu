@@ -4,7 +4,7 @@ import { kit } from "../kit"
 import { ACCEPT_DIALOG } from "."
 import { needsCard } from "./game/choices"
 import { useBoardShown, useShowReversi } from "./show-reversi"
-import { useGames, useLatestGame, usePassed } from "./use-game"
+import { useBoardGame, useGames, usePassed } from "./use-game"
 
 // Bookmark: a game that arrived from the paired host (pressing it opens the accept dialog), and a game that needs a card on the board (no response or stopped; pressing it opens the reversi screen)
 export function ReversiBookmarks() {
@@ -12,7 +12,7 @@ export function ReversiBookmarks() {
   const open = useOpenDialogInRecentStage()
   const showReversi = useShowReversi()
   const games = useGames()
-  const latest = useLatestGame()
+  const latest = useBoardGame()
   const passed = usePassed(latest?.waitUntil)
   const shown = useBoardShown()
   // A card for an ended game is not made a bookmark once seen

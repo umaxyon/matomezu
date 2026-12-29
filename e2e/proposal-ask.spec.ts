@@ -3,7 +3,6 @@
 import { expect, type Page, test } from "./fixtures"
 import { aiPerform, joinParticipant, userPerform } from "./helpers/ai"
 import { letter } from "./helpers/mail"
-import { animationsDone } from "./helpers/motion"
 import { storedRecords } from "./helpers/stored"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
@@ -53,10 +52,6 @@ test("AI が頼んだ変更を郵便で見て、許すと 1 度だけ変わり�
   await expect(mail).toContainText("プロジェクト 見本 > レーン「作業中」 > プロンプト")
   await expect(mail.locator("del")).toHaveText(["古い行"])
   await expect(mail.locator("ins")).toHaveText(["新しい行"])
-  if (process.env.SHOT) {
-    await animationsDone(page)
-    await page.screenshot({ path: `${process.env.SHOT}/ask.png` })
-  }
   await mail.getByRole("button", { name: "この 1 回を許す" }).click()
   await expect(mail).toContainText("許した")
   await expect(mail.getByRole("button", { name: "この 1 回を許す" })).toHaveCount(0)
@@ -73,7 +68,6 @@ test("AI が頼んだ変更を郵便で見て、許すと 1 度だけ変わり�
   await mail.getByRole("button", { name: "断る", exact: true }).click()
   await expect(mail).toContainText("断った")
   await expect(mail).toContainText("今の文でよい")
-  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/declined.png` })
   expect(promptOf(await projectOf(page, id))).toBe("利用者の行")
 
   // レーンを消すと一緒に起きる事と、タグの色の色見本
@@ -94,8 +88,4 @@ test("AI が頼んだ変更を郵便で見て、許すと 1 度だけ変わり�
     .locator("span")
   await expect(swatch).toHaveCSS("width", "14px")
   await expect(swatch).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
-  if (process.env.SHOT) {
-    await swatch.scrollIntoViewIfNeeded()
-    await page.screenshot({ path: `${process.env.SHOT}/follows.png` })
-  }
 })

@@ -4,7 +4,7 @@ import { z } from "matomezu"
 import { kit } from "../kit"
 import { after, FIRST_WAIT_MS } from "./game/peer"
 import { initialBoard } from "./game/rules"
-import { CHANGED, GAME, type Game, isActive, PLAYER, type Player } from "./record"
+import { ACTIVE_STATUSES, CHANGED, GAME, type Game, goesOnWithPeer, PLAYER, type Player } from "./record"
 import { inviteOf } from "./to-peer"
 import { withTurnLetter } from "./turn"
 
@@ -20,16 +20,18 @@ export const GAME_START = kit.defineAction({
   id: "reversi-start",
   title: "start a game",
   aiDescription:
-    "Start a reversi game with the players in args (1P first; each is {kind: user} or {kind: ai, workroom}, with hostId for one of a paired host); on a game, start it again from the first board (a reply to its earlier letter is refused). With a player of a paired host, the game is sent to the reversi of that host and waits until its user accepts. Returns the game's id.",
+    "Start a reversi game with the players in args (1P first; each is {kind: user} or {kind: ai, workroom}, with hostId for one of a paired host); on a game, start it again from the first board (a reply to its earlier letter is refused). With a player of a paired host, the game is sent to the reversi of that host and waits until its user accepts. Refused while a game with a paired host goes on: end that game first. Returns the game's id.",
   target: GAME.id,
+  reads: () => ACTIVE_STATUSES.map(status => ({ subject: GAME.id, where: [{ key: "status" as const, eq: status }] })),
   args: z.strictObject({ players: z.tuple([PLAYER, PLAYER]), changed: CHANGED.optional() }),
   run: (now, args, ctx) => {
     // changed is the settings that the screen restores as the user's operation when the game ends, so only a user can pass it
     if (args.changed && ctx.actor.kind !== "user") return { declined: "Only the user passes changed." }
     const host = peerHostOf(args.players)
     if (host === "two") return { declined: "Players of two paired hosts cannot play in one game here." }
-    if (now !== "none" && now.peer && isActive(now.status))
-      return { declined: "End the game with the paired host first." }
+    // The board shows one game, and the paired host waits in its copy of the one that goes on
+    const going = Object.values(ctx.records?.[GAME.id] ?? {}) as Game[]
+    if (going.some(goesOnWithPeer)) return { declined: "End the game with the paired host first." }
     // Starting again on this record would lose the values to restore, and the paired host would keep the wider permission
     if (now !== "none" && now.changed && !now.restored)
       return {

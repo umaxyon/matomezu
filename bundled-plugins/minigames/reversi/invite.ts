@@ -8,7 +8,8 @@ import { CHANGED, GAME, type Game, isActive, NO_GAME, PLAYER, type Status } from
 import { acceptOf, endToPeer } from "./to-peer"
 import { withTurnLetter } from "./turn"
 
-// Make a game that arrived from the paired host (this host's user accepts it on the screen). Refuse if a game is being played on this host
+// Make a game that arrived from the paired host (this host's user accepts it on the screen). Refuse if a game is being played on this host.
+// The game takes the id of the letter, which the sender knows: the sender can cancel before the acceptance tells it the id of the game here
 export const GAME_INVITE_RECEIVE = kit.defineAction({
   id: "reversi-invite-receive",
   title: "receive a game from a paired host",
@@ -19,14 +20,16 @@ export const GAME_INVITE_RECEIVE = kit.defineAction({
   args: z.strictObject({ game: z.string().min(1), players: z.tuple([PLAYER, PLAYER]), rules: z.number().int() }),
   run: (now, args, ctx) => {
     if (now !== "none") return { declined: "This receives a new game: leave on out." }
-    const from = ctx.received?.from
-    if (!from || from.kind === "matomezu" || from.hostId === undefined)
+    const { from, envelope } = ctx.received ?? {}
+    if (!from || !envelope || from.kind === "matomezu" || from.hostId === undefined)
       return { declined: "Only a paired host sends a game." }
     if (args.rules !== RULES_VERSION) return { declined: "rules" }
-    const busy = Object.values(ctx.keys?.[GAME.id] ?? {}).some(k => isActive(k.status as Status))
+    const games = ctx.keys?.[GAME.id] ?? {}
+    if (envelope in games) return { declined: "This game came already." }
+    const busy = Object.values(games).some(k => isActive(k.status as Status))
     if (busy) return { declined: "busy" }
     const game: Game = {
-      id: ctx.newId(),
+      id: envelope,
       players: playersSeenFrom(args.players, from.hostId),
       board: initialBoard(),
       turn: 1,

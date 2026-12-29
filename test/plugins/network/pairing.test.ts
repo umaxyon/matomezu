@@ -6,11 +6,10 @@ import { type Actor, USER } from "../../../web/src/core/actor"
 import { checkCoreCatalog } from "../../../web/src/core/core-catalog-check"
 import { hostActions } from "../../../web/src/core/hosts"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
-import { withCounters, withRecords } from "../../../web/src/core/records"
-import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { PAIRED_HOST, PAIRING_REQUEST } from "../../../web/src/plugins/network"
 import { cappedRallyLimitText } from "../../../web/src/plugins/network/pairing"
-import { BUILTIN_PARTS, CORE_CATALOG } from "../../support"
+import { actionCtx, BUILTIN_PARTS, CORE_CATALOG, sequence } from "../../support"
+import { afterAction } from "../../world"
 
 const N = (id: string) => `@matomezu/network:${id}`
 type Done = { ok: boolean; reason?: string; detail?: string; result?: Record<string, string> }
@@ -19,24 +18,11 @@ const B = "b".repeat(64)
 
 function host() {
   let w: World = { pages: {}, folders: {}, settings: {}, annotations: {}, records: {}, counters: {} }
-  let n = 0
+  const newId = sequence()
   let now = "2026-11-23T00:00:00.000Z"
   const act = (actor: Actor, action: string, args: unknown, on?: { record: string }) => {
-    const done = performIn(w, N(action), args, on, {
-      catalog: CORE_CATALOG,
-      controlCenter: BUILTIN_CONTROL_CENTER as never,
-      lang: "ja",
-      newId: () => `n${++n}`,
-      now,
-      today: "2026-11-23",
-      actor,
-    }) as PerformedIn
-    if (done.ok)
-      w = {
-        ...w,
-        ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
-        counters: withCounters(w.counters, done.counters),
-      }
+    const done = performIn(w, N(action), args, on, actionCtx({ lang: "ja", newId, now, actor })) as PerformedIn
+    if (done.ok) w = afterAction(w, done)
     return done as unknown as Done
   }
   const all = (kind: typeof PAIRED_HOST.id | typeof PAIRING_REQUEST.id) =>

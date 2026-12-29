@@ -3,7 +3,7 @@ import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render } from "@testing-library/react"
 import { pagesOf } from "../../../web/src/core/book"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
-import { columnWidthAfter } from "../../../web/src/plugins/base/text/column"
+import { columnSides } from "../../../web/src/plugins/base/text/column"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
@@ -26,16 +26,29 @@ const DATA = {
   props: { caption: "見出し", rule: true, body: TEXT, captionAlign: "left" },
 }
 
+// after は、右の端を左へ 40 動かしたあとの列の幅（初めは中いっぱい: 形の幅から、両側の余白と枠の 18 を引いた幅）
 const KINDS = [
-  { name: "箱のブロック", select: "a-b0", grip: '[data-block-grip="right"]', column: '[data-block="a-b0"]' },
-  { name: "データの本文", select: "d", grip: '[data-body-grip="right"]', column: "[data-text-block] hr" },
+  {
+    name: "箱のブロック",
+    select: "a-b0",
+    grip: '[data-block-grip="right"]',
+    column: '[data-block="a-b0"]',
+    after: "142px",
+  },
+  {
+    name: "データの本文",
+    select: "d",
+    grip: '[data-body-grip="right"]',
+    column: "[data-text-block] hr",
+    after: "162px",
+  },
 ]
 
-function setup(kind: (typeof KINDS)[number]) {
+function setup(kind: (typeof KINDS)[number], data: object = DATA) {
   const store = createMatomezu({
     controlCenter: BUILTIN_CONTROL_CENTER,
     books: [],
-    saved: savedRows([testBook("n1", "幅", [drawingPage("p1", { title: "P", items: [BOX, DATA] })])]),
+    saved: savedRows([testBook("n1", "幅", [drawingPage("p1", { title: "P", items: [BOX, data as typeof DATA] })])]),
     lang: "ja",
     plugins: BUILTIN_UI,
   })
@@ -53,6 +66,10 @@ function setup(kind: (typeof KINDS)[number]) {
     items: () => pagesOf(store.state.getState().books.n1!)[0]!.items,
   }
 }
+
+test("左揃えの列でつまめるのは右の端だけ", () => {
+  expect(columnSides("left")).toEqual(["right"])
+})
 
 for (const kind of KINDS) {
   test(`${kind.name}: 取り消すと列の幅は元に戻り、動かさずに離しても何も書かない`, () => {
@@ -77,9 +94,8 @@ for (const kind of KINDS) {
     expect(width()).toBe(before)
     expect(items()).toEqual(saved)
     fireEvent.pointerUp(grip(), { pointerId: 7, clientX: 160 })
-    const inner = Number.parseFloat(before) // 幅を書いていないので中いっぱい
     expect(items()).not.toEqual(saved)
-    expect(width()).toBe(`${columnWidthAfter({ align: "left" }, inner, 0, "right", -40)}px`)
+    expect(width()).toBe(kind.after)
   })
 
   test(`${kind.name}: つまみを押す・離す・ダブルクリックするのは、つまみの外に届かない`, () => {
@@ -98,3 +114,11 @@ for (const kind of KINDS) {
     expect(reached).toEqual([])
   })
 }
+
+test("書いてある幅が中の幅より広くても、つまみを動かさずに離せば、書いてある幅を変えない", () => {
+  const { grip, items } = setup(KINDS[1]!, { ...DATA, props: { ...DATA.props, bodyWidth: 900 } })
+  const saved = items()
+  fireEvent.pointerDown(grip(), { button: 0, pointerId: 7, clientX: 200 })
+  fireEvent.pointerUp(grip(), { pointerId: 7, clientX: 200 })
+  expect(items()).toEqual(saved)
+})

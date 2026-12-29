@@ -18,11 +18,11 @@ import { homedir, tmpdir } from "node:os"
 import { join, relative, resolve } from "node:path"
 import { git, short } from "./git-main"
 import { goBuild } from "./go-build"
-import { residentInSlice } from "./mem-cap"
+import { residentScope } from "./mem-cap"
 import { type Options, run } from "./merge-queue"
 import { notGoPackage } from "./plugin-copy"
 import { stampPlugin } from "./plugin-stamp"
-import { argvOf, cwdOf, envOf, procPids, runs } from "./proc"
+import { argvOf, procPids, residentOf, runs } from "./proc"
 import { BUNDLED_DIR, installs, rebuildsWeb } from "./rebuild-files"
 
 const MAX_STARTS = 3
@@ -78,15 +78,6 @@ function listener(addr: string): number | undefined {
 
 const alive = (pid: number) => existsSync(`/proc/${pid}`)
 
-type Resident = { pid: number; argv: string[]; cwd: string; home: string }
-
-function residentOf(pid: number): Resident | undefined {
-  const argv = argvOf(pid)
-  const cwd = cwdOf(pid)
-  const home = envOf(pid, "MATOMEZU_HOME")
-  return argv && cwd && home ? { pid, argv, cwd, home: resolve(cwd, home) } : undefined
-}
-
 // pid を止める。見つけてから止めるまでに終わっていれば何もしない
 function terminate(pid: number): void {
   try {
@@ -135,8 +126,8 @@ export async function replaceResident(
   addr: string,
   how: How = {
     build: out => goBuild({ out, cwd: main, stdio: "ignore" }),
-    // 開発の常駐はセッションの枠の中で起こす（scripts/mem-cap.ts。呼んだ側の枠を継がないように）
-    wrap: cmd => residentInSlice(cmd),
+    // 開発の常駐は自分の scope で起こす（scripts/mem-cap.ts。呼んだ側の枠を継がないように）
+    wrap: cmd => residentScope(cmd),
     goneMs: 30_000,
     startMs: 5 * 60_000,
   },
@@ -178,7 +169,8 @@ export async function replaceResident(
     const now = up === undefined ? undefined : residentOf(up)
     // 止めた隙にほかのプロセスが起動した、別の引数か、置いた本体でない（古い版の）常駐なら、止めて立て直す
     if (!now || !sameArgs(now.argv, old.argv) || now.home !== old.home || !runs(now.pid, bin)) continue
-    const added = readFileSync(log, "utf8").slice(from)
+    // from はバイト数なので、文字にする前に切る
+    const added = readFileSync(log).subarray(from).toString("utf8")
     if (/is not added/.test(added))
       return { said: `常駐 ${now.pid} を起動した。server.log に「is not added」がある`, placed: true }
     return { said: `常駐を入れ替えた（pid ${now.pid}）`, placed: true }

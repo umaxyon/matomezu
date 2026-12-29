@@ -167,8 +167,8 @@ test("ツリーとディレクトリ構成図も、印刷プレビューの紙�
 test("印刷できるものが何も無いブックでは、紙を並べず、印刷できるものが無いと知らせる", async ({ page }) => {
   await openFirstBook(page)
   await openPreview(page)
-  await expect(sheets(page)).toHaveCount(0)
   await expect(page.getByText("印刷できるものはありません")).toBeVisible()
+  await expect(sheets(page)).toHaveCount(0)
 })
 
 test("可変ページで印刷区画の境目をまたいだ箱があると、印刷プレビューを開かず、直してほしいと知らせてその箱のバッジを並べる", async ({

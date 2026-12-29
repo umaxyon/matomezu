@@ -3,12 +3,11 @@ import { expect, test } from "bun:test"
 import { type Actor, USER } from "../../../web/src/core/actor"
 import type { CoreCatalog } from "../../../web/src/core/core-catalog"
 import { withSystemFolders } from "../../../web/src/core/entries"
-import { withChanges } from "../../../web/src/core/folders-changes"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
-import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { AI_WRITTEN, isAiWritten } from "../../../web/src/plugins/base/pages"
 import { MARKDOWN, SLIDE, testBook, testPage } from "../../lineup"
-import { CORE_CATALOG, libraryWith, sequence } from "../../support"
+import { actionCtx, CORE_CATALOG, libraryWith, sequence } from "../../support"
+import { afterAction } from "../../world"
 
 // マークダウンのタイプを AI 書きのタイプにした機能台帳
 const markdown = CORE_CATALOG.pageTypes.get(MARKDOWN)
@@ -24,19 +23,23 @@ function world(systemFolders = false, catalog = CATALOG, inWindowOnly = false) {
   const library = libraryWith([testBook("b1", "B", [testPage(MARKDOWN, "m1", { title: "M", text: "# AI" })])])
   let w: World = { ...library, settings: {}, annotations: {}, records: {}, counters: {} }
   if (systemFolders) w = { ...w, folders: withSystemFolders(w, CATALOG, sequence("sf"))!.next.folders }
-  let n = 0
+  const newId = sequence()
   const act = (actor: Actor, action: string, args: unknown, on?: { book: string } | { page: string }) => {
-    const done = performIn(w, `@matomezu/base:${action}`, args, on, {
-      catalog,
-      controlCenter: BUILTIN_CONTROL_CENTER as never,
-      lang: "ja",
-      newId: () => `n${++n}`,
-      now: "2026-12-02T00:00:00.000Z",
-      today: "2026-12-02",
-      actor,
-      ...(inWindowOnly ? { inWindowOnly } : {}),
-    }) as PerformedIn
-    if (done.ok && done.changes) w = { ...w, ...withChanges(w, done.changes) }
+    const done = performIn(
+      w,
+      `@matomezu/base:${action}`,
+      args,
+      on,
+      actionCtx({
+        catalog,
+        lang: "ja",
+        newId,
+        now: "2026-12-02T00:00:00.000Z",
+        actor,
+        ...(inWindowOnly ? { inWindowOnly } : {}),
+      }),
+    ) as PerformedIn
+    if (done.ok) w = afterAction(w, done)
     return done
   }
   return { act }

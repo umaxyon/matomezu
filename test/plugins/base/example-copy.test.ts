@@ -48,6 +48,11 @@ function withDocuments(): Library {
   } as Library
 }
 
+type Shape = { id: string; from?: string; to?: string }
+// 線の両端の形が、並びの何番目か（指す形が無ければ -1）
+const endsOf = (items: Shape[]) =>
+  items.filter(i => i.from !== undefined).map(l => [l.from, l.to].map(end => items.findIndex(i => i.id === end)))
+
 test("作例を写すと、日付フォルダに、利用者の言語の名前と中身で、中の id を振り直したページができる。もう一度写すと名前に番号が付く", () => {
   const first = act(withDocuments(), COPY, { example: BRANCH }, ctx())
   expect(first).toMatchObject({ ok: true })
@@ -58,16 +63,16 @@ test("作例を写すと、日付フォルダに、利用者の言語の名前�
   const made = first.next!.pages[page] as unknown as {
     title: string
     type: string
-    items: { id: string; from?: string }[]
+    items: Shape[]
   }
   expect([made.title, made.type]).toEqual(["分岐", "@matomezu/flowchart:flowchart"])
   const example = examplesOf(CORE_CATALOG).find(e => e.def.id === BRANCH)!
-  const original = examplePage(CORE_CATALOG, example, "ja") as unknown as { items: { id: string }[] }
-  // 中の id は全部新しく、つなぐものは新しい id を指す
+  const original = examplePage(CORE_CATALOG, example, "ja") as unknown as { items: Shape[] }
+  // 中の id は全部新しく、線は写した先の、元と同じ形どうしをつなぐ
   const before = new Set(original.items.map(i => i.id))
   expect(made.items.some(i => before.has(i.id))).toBe(false)
-  const now = new Set(made.items.map(i => i.id))
-  expect(made.items.filter(i => i.from !== undefined).every(i => now.has(i.from!))).toBe(true)
+  expect(endsOf(original.items)).toHaveLength(7)
+  expect(endsOf(made.items)).toEqual(endsOf(original.items))
   expect(JSON.stringify(made)).toContain("申請を受け取る")
   const second = act(first.next!, COPY, { example: BRANCH }, ctx())
   expect((second.next!.pages[second.result!.page] as unknown as { title: string }).title).toBe("分岐 2")

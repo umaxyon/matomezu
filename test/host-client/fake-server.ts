@@ -3,7 +3,7 @@ import { pagesOf } from "../../web/src/core/book"
 import { recordsOf } from "../../web/src/core/folders-books"
 import type { Book } from "../../web/src/core/schema/book"
 import { QUIET_MS } from "../../web/src/host-client/link-watch"
-import type { Events } from "../../web/src/host-client/net"
+import type { Events, Net } from "../../web/src/host-client/net"
 import { serverClient } from "../../web/src/host-client/server"
 import { drawingPage } from "../lineup"
 import { SAMPLE_BOOKS } from "../sample-books"
@@ -39,6 +39,25 @@ export const removedOf = (book: Book) => ({
   pages: recordsOf(book).pages.map(page => ({ id: page.id, removed: true })),
   folders: recordsOf(book).folders.map(folder => ({ id: folder.id, removed: true })),
   books: [book.id],
+})
+
+// 何も起きない作り物の Net（窓は見えていて焦点は無く、時計は進まない）。試す所だけ over に書く（fetch は必ず書く）
+export const quietNet = (over: Partial<Net> & Pick<Net, "fetch">): Net => ({
+  events: () => ({ on: () => {}, onError: () => {}, close: () => {} }),
+  focused: () => false,
+  onFocus: () => () => {},
+  visible: () => true,
+  onVisible: () => () => {},
+  importModule: async () => ({}),
+  addStyle: () => {},
+  reload: () => {},
+  later: () => () => {},
+  newKey: () => "k",
+  carried: () => undefined,
+  onLeave: () => {},
+  onBeforeLeave: () => {},
+  now: () => 0,
+  ...over,
 })
 
 // 常駐の代わり: 送られたアクションを覚え、知らせ（emit）を手で送る。perform はアクションを送られたときの答え（null は送れない）、
@@ -81,6 +100,7 @@ export function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), sett
   let opened = 0
   let closed = 0
   let reads = 0
+  let heldReads: (() => void)[] | null = null // 止めている読みの答えを返す処理（読まれた順。null なら止めずに返す）
   let focus = () => {}
   let reloads = 0
   const carries: (string | undefined)[] = [] // 読み直すときに運んだ物（読み直すごと）
@@ -155,7 +175,10 @@ export function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), sett
         return new Response("{}", { status })
       }
       const status = url.startsWith("api/data") ? answer.read() : url === "api/log" ? answer.log() : 200
-      return new Response(typeof answer.data === "string" ? answer.data : JSON.stringify(answer.data), { status })
+      const res = new Response(typeof answer.data === "string" ? answer.data : JSON.stringify(answer.data), { status })
+      const held = url.startsWith("api/data") ? heldReads : null
+      if (held) await new Promise<void>(r => held.push(r))
+      return res
     },
     events,
     focused: () => true,
@@ -229,6 +252,11 @@ export function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), sett
     tick,
     fail: () => onError(),
     reads: () => reads,
+    // 今からの読みの答えを、読まれたときの状態のまま止める。返す並び（読まれた順）の物を呼ぶと、その答えが届く
+    holdReads: () => {
+      heldReads = []
+      return heldReads
+    },
     dataUrls: () => dataUrls,
     opened: () => opened,
     closed: () => closed,

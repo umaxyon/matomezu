@@ -65,6 +65,7 @@ test("書庫のスクリーンからブックを開くと、ブックスクリ�
 test("窓いっぱいの書庫のスクリーンでは、ブックとページの行のクリックで「開く／分割で開く」を出す。「画面を分割」の下の段では出さない", async ({
   page,
 }) => {
+  await page.clock.install()
   await page.goto(CONTROL_CENTER_URL)
   await openLibraryScreen(page)
   const library = page.getByRole("list", { name: "書庫 の中身" })
@@ -79,6 +80,8 @@ test("窓いっぱいの書庫のスクリーンでは、ブックとページ�
   await pickFromMenu(page, "画面を分割")
   const below = page.getByRole("list", { name: "書庫 の中身" })
   await below.getByRole("button", { name: "残課題" }).click()
+  // クリックから遅れて出るので、出るならもう出ている時間まで進める
+  await page.clock.runFor(1000)
   await expect(page.getByRole("menuitem", { name: "分割で開く" })).toHaveCount(0)
 })
 

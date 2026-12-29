@@ -7,7 +7,7 @@ import type { HostClient, Loaded } from "../../web/src/host-client/client"
 import { openClient } from "../../web/src/host-client/open"
 import { NoServer, serverClient, TOO_MANY_WINDOWS_RETRY_MS, TooManyWindows } from "../../web/src/host-client/server"
 import { SAMPLE_BOOKS } from "../sample-books"
-import { connected, dataOf, fakeServer } from "./fake-server"
+import { connected, dataOf, fakeServer, quietNet } from "./fake-server"
 
 test("知らせにつながらなければ NoServer", async () => {
   const s = fakeServer()
@@ -99,43 +99,34 @@ test("常駐が足した追加プラグインは、見た目の JS を読んで 
   const styles: string[] = []
   const imported: string[] = []
   const listeners = new Map<string, (data: string) => void>()
-  const host = serverClient({
-    fetch: async () =>
-      new Response(
-        JSON.stringify({
-          pages: [],
-          folders: [],
-          settings: null,
-          plugins: [
-            { id: "a", version: "1.0.0", title: "a", ui: "api/plugins/a/ui.js", css: "api/plugins/a/ui.css" },
-            { id: "b", version: "1.0.0", title: "b", ui: "api/plugins/b/ui.js" },
-            { id: "c", version: "1.0.0", title: "c", ui: "api/plugins/c/ui.js", css: "api/plugins/c/ui.css" },
-            { id: "d", version: "1.0.0", title: "d", ui: "api/plugins/d/ui.js", css: "api/plugins/d/ui.css" },
-          ],
-        }),
-      ),
-    events: () => ({ on: (name, l) => listeners.set(name, l), onError: () => {}, close: () => {} }),
-    focused: () => false,
-    onFocus: () => () => {},
-    visible: () => true,
-    onVisible: () => () => {},
-    importModule: async url => {
-      imported.push(url)
-      if (url === "api/plugins/c/ui.js") throw new Error("broken")
-      // b は default を出さず、d は manifest と違う id を出す
-      if (url === "api/plugins/b/ui.js") return {}
-      if (url === "api/plugins/d/ui.js") return { default: { id: "other" } }
-      return { default: { id: "a" } }
-    },
-    addStyle: url => styles.push(url),
-    reload: () => {},
-    later: () => () => {},
-    newKey: () => "k",
-    carried: () => undefined,
-    onLeave: () => {},
-    onBeforeLeave: () => {},
-    now: () => 0,
-  })
+  const host = serverClient(
+    quietNet({
+      fetch: async () =>
+        new Response(
+          JSON.stringify({
+            pages: [],
+            folders: [],
+            settings: null,
+            plugins: [
+              { id: "a", version: "1.0.0", title: "a", ui: "api/plugins/a/ui.js", css: "api/plugins/a/ui.css" },
+              { id: "b", version: "1.0.0", title: "b", ui: "api/plugins/b/ui.js" },
+              { id: "c", version: "1.0.0", title: "c", ui: "api/plugins/c/ui.js", css: "api/plugins/c/ui.css" },
+              { id: "d", version: "1.0.0", title: "d", ui: "api/plugins/d/ui.js", css: "api/plugins/d/ui.css" },
+            ],
+          }),
+        ),
+      events: () => ({ on: (name, l) => listeners.set(name, l), onError: () => {}, close: () => {} }),
+      importModule: async url => {
+        imported.push(url)
+        if (url === "api/plugins/c/ui.js") throw new Error("broken")
+        // b は default を出さず、d は manifest と違う id を出す
+        if (url === "api/plugins/b/ui.js") return {}
+        if (url === "api/plugins/d/ui.js") return { default: { id: "other" } }
+        return { default: { id: "a" } }
+      },
+      addStyle: url => styles.push(url),
+    }),
+  )
   const loading = host.load()
   listeners.get("hello")?.(JSON.stringify({ client: "c1" }))
   const loaded = await loading

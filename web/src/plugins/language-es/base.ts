@@ -1039,6 +1039,12 @@ export const ES_BASE = {
     "⚠ Su dependencia {plugin} no está agregada. Instálela también",
   "@matomezu/base:⚠ Its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ Su dependencia {plugin} es v{version}, que no cumple {range}",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is not. Install it too":
+    "⚠ Su dependencia {plugin} está agregada, pero {needed}, que {plugin} necesita, no lo está. Instálela también",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is v{version}, which does not fit {range}":
+    "⚠ Su dependencia {plugin} está agregada, pero {needed}, que {plugin} necesita, es v{version}, que no cumple {range}",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but the dependencies of {plugin} form a loop":
+    "⚠ Su dependencia {plugin} está agregada, pero las dependencias de {plugin} forman un ciclo",
   "@matomezu/base:⚠ Its dependencies form a loop": "⚠ Sus dependencias forman un ciclo",
   "@matomezu/base:Install the older version": "Instalar la versión más antigua",
   "@matomezu/base:Replace the plugin": "Reemplazar",

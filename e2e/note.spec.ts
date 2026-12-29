@@ -2,6 +2,7 @@ import { drawingPage, testBook } from "../test/lineup"
 import { expect, joinedAiAuth, type Locator, type Page, test } from "./fixtures"
 import { aiPerform, aiView, fullIds, joinedAiIn, userPerform } from "./helpers/ai"
 import { browserMenuStopped } from "./helpers/browser-menu"
+import { afterFrames } from "./helpers/frames"
 import { addList, addRow } from "./helpers/list"
 import { addPage } from "./helpers/new-book"
 import {
@@ -437,6 +438,7 @@ test("伝言の吹き出しと、たたんだ伝言の角の絵の右クリッ�
   const bubble = page.getByRole("button", { name: "伝言を開く" })
   expect(await browserMenuStopped(bubble)).toBe(true)
   await bubble.click({ button: "right" })
+  await afterFrames(page)
   await expect(page.getByRole("menu")).toHaveCount(0)
   await bubble.click()
   await noteStand(page).getByRole("button", { name: "隠す" }).click()
@@ -445,6 +447,7 @@ test("伝言の吹き出しと、たたんだ伝言の角の絵の右クリッ�
   await expect(folded).toHaveCount(1)
   expect(await browserMenuStopped(folded)).toBe(true)
   await folded.click({ button: "right" })
+  await afterFrames(page)
   await expect(page.getByRole("menu")).toHaveCount(0)
 })
 

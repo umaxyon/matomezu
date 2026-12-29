@@ -999,6 +999,12 @@ export const ZH_TW_BASE = {
   "@matomezu/base:⚠ Its dependency {plugin} is not added. Install it too": "⚠ 相依的 {plugin} 尚未新增。請一併安裝",
   "@matomezu/base:⚠ Its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ 相依的 {plugin} 為 v{version}，不符合 {range}",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is not. Install it too":
+    "⚠ 相依的 {plugin} 已新增，但 {plugin} 所需的 {needed} 尚未新增。請一併安裝",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is v{version}, which does not fit {range}":
+    "⚠ 相依的 {plugin} 已新增，但 {plugin} 所需的 {needed} 為 v{version}，不符合 {range}",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but the dependencies of {plugin} form a loop":
+    "⚠ 相依的 {plugin} 已新增，但 {plugin} 的相依關係形成循環",
   "@matomezu/base:⚠ Its dependencies form a loop": "⚠ 相依關係形成循環",
   "@matomezu/base:Install the older version": "安裝較舊的版本",
   "@matomezu/base:Replace the plugin": "取代",

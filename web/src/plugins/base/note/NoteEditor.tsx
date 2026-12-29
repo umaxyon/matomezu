@@ -2,11 +2,12 @@
 // 「再送」（文を変えたら押せる。空室なら押せない）・「隠す」か「表示」（読まれていない間）・「消す」を並べる
 import { useRef } from "react"
 import type { Annotation } from "../../../core/annotation"
+import { NO_STATE } from "../../../core/def/plugin-state"
 import type { ItemPage } from "../../../core/placed"
 import type { NO_PAGE } from "../../../core/stage"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
-import { useResetPluginState, useSetPluginState } from "../../../ui/plugin-state-hooks"
+import { useResetPluginState, useSetPluginState, useUpdatePluginState } from "../../../ui/plugin-state-hooks"
 import { useHoldUnfinished } from "../../../ui/unfinished-hooks"
 import { useUserSetting } from "../../../ui/view-hooks"
 import { ImageThumbs } from "../image-attach/ImageThumbs"
@@ -28,7 +29,7 @@ import styles from "./NoteStand.module.css"
 import { NoteStandBox } from "./NoteStandBox"
 import { imageRemoved, imagesAdded, type NoteProps } from "./note"
 import { noteToOf, unfinishedOnOf } from "./note-on"
-import { NOTE_STAND, type NoteStandState } from "./note-stand"
+import { NOTE_STAND, type NoteStandState, withImageBatch } from "./note-stand"
 import { RecipientLine } from "./Recipient"
 import { NOTE_SEND, noteEdit, noteSendOf } from "./send"
 
@@ -56,14 +57,15 @@ export function NoteEditor({
   // ビジターの窓では、文だけを見せる（書く所・消える見込み・ボタンは出さない）
   const viewOnly = !update.ok && update.hidden
   // 直している文は書きかけ置き場にも預ける（読み直したあと、同じ伝言を開くと戻る）
-  const { text, images, changed: written } = noteEdit(stand, props)
+  const { text, images, changed: edits } = noteEdit(stand, props)
+  const written = edits || stand.putting !== undefined
   const setText = (v: string) => set({ ...stand, text: v })
   useHoldUnfinished(kit, { on: unfinishedOnOf(stand.on), form: `note:${id}` }, props.text, text, setText)
-  // 画像は置き終えるまで待つので、置く間に書いた文を消さないよう、置き終えたときの状態に足す
+  const change = useUpdatePluginState(kit, NOTE_STAND)
   const latest = useRef(stand)
   latest.current = stand
   const imagesNow = () => latest.current.images ?? props.images
-  const edited = stand.text !== undefined || stand.images !== undefined
+  const edited = stand.text !== undefined || stand.images !== undefined || stand.putting !== undefined
   useAnnotationEditLock(to, edited ? [id] : [])
   const changed = updatable && send.enabled && noteSendOf(stand, note, page) !== null
   // 送り先が空室なら、送り直せない（理由を出す）
@@ -96,7 +98,17 @@ export function NoteEditor({
               value={text}
               onChange={setText}
               images={images}
-              onImagesAdded={added => set({ ...latest.current, images: imagesAdded(imagesNow(), added) })}
+              // 置き終えたときの状態に足す（置く間に書いた文を消さない）。閉じたか、ほかの伝言を開いていれば足さない
+              onImagesAdded={(added, batch) =>
+                change(now =>
+                  now !== NO_STATE && now.putting?.includes(batch)
+                    ? { ...now, images: imagesAdded(now.images ?? props.images, added) }
+                    : now,
+                )
+              }
+              onImageBatch={(batch, running) =>
+                change(now => (now === NO_STATE ? now : withImageBatch(now, batch, running)))
+              }
               onImageRemove={asset => set({ ...latest.current, images: imageRemoved(imagesNow(), asset) })}
               placeholder={t(updatable ? "Note… (screenshots can be pasted)" : "Note…")}
               label={t("Note")}

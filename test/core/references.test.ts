@@ -21,7 +21,7 @@ import {
 import type { AnyPage } from "../../web/src/core/schema/book"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { actionCtx, CORE_CATALOG, libraryWith } from "../support"
-import { worldOf } from "../world"
+import { afterAction, worldOf } from "../world"
 
 const base = (id: string) => `@matomezu/base:${id}`
 
@@ -46,7 +46,7 @@ const start = () =>
 function after(world: World, action: string, args: unknown, on?: Parameters<typeof performIn>[3]) {
   const done = performIn(world, base(action), args, on, ctxOf())
   if (!done.ok) return done
-  return { ...world, ...withChanges(world, done.changes ?? { pages: {}, folders: {} }), result: done.result }
+  return { ...afterAction(world, done), result: done.result }
 }
 
 const refsIn = (world: Library, book: string) =>

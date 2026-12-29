@@ -236,6 +236,18 @@ export const SETTINGS_MESSAGES = defineMessages({
     en: "⚠ Its dependency {plugin} is v{version}, which does not fit {range}",
     ja: "⚠ 依存先の {plugin} は v{version} で、{range} に合いません",
   },
+  "⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is not. Install it too": {
+    en: "⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is not. Install it too",
+    ja: "⚠ 依存先の {plugin} は入っていますが、{plugin} に必要な {needed} が入っていません。それもインストールしてください",
+  },
+  "⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is v{version}, which does not fit {range}": {
+    en: "⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is v{version}, which does not fit {range}",
+    ja: "⚠ 依存先の {plugin} は入っていますが、{plugin} に必要な {needed} は v{version} で、{range} に合いません",
+  },
+  "⚠ Its dependency {plugin} is added, but the dependencies of {plugin} form a loop": {
+    en: "⚠ Its dependency {plugin} is added, but the dependencies of {plugin} form a loop",
+    ja: "⚠ 依存先の {plugin} は入っていますが、{plugin} の依存先が輪になっています",
+  },
   "⚠ Its dependencies form a loop": { en: "⚠ Its dependencies form a loop", ja: "⚠ 依存先が輪になっています" },
   "Install the older version": { en: "Install the older version", ja: "古い版に戻す" },
   "Replace the plugin": { en: "Replace", ja: "入れ替える" },

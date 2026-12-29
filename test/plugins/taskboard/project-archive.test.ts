@@ -73,14 +73,9 @@ function stage(
   }
   const { rows, found: books } = stagedBooks(file)
   add(books)
-  for (const b of rows)
-    add(
-      stagedPages(
-        catalog,
-        file.pages.filter(p => b.pages.includes(p.id)),
-        file.folders.filter(f => b.folders.includes(f.id)).map(f => f.body),
-      ),
-    )
+  // 小さなアーカイブのページは、ブックに入っている物も、どのブックにも入っていない物も、1 度にまとめて渡る
+  const rowsOf = rows.flatMap(b => file.folders.filter(f => b.folders.includes(f.id)).map(f => f.body))
+  add(stagedPages(catalog, file.pages, rowsOf))
   const staged: StagedArchive = {
     root,
     rootBefore,
@@ -174,7 +169,7 @@ test("インポートの下見は、入れ替え・プレフィクスのぶつ�
   // アーカイブに無いレコードを区切りに持つ番号
   expect(preview(after, { ...file, counters: [id] }).misfits).toEqual([])
   expect(preview(after, { ...file, counters: [id, "elsewhere"] }).misfits).toEqual([{ kind: "counter", count: 1 }])
-  // 同じページを 2 冊が持つアーカイブは、2 冊目を合わない物にする
+  // 同じページを 2 冊が持つアーカイブは、2 冊目を合わない物にする（ブックの並びと、ブックの読み方の確かめの両方が数える）
   const [first] = file.books
   const row = file.folders.find(f => f.id === first?.book)
   if (!first || !row) throw new Error("no book")
@@ -184,7 +179,10 @@ test("インポートの下見は、入れ替え・プレフィクスのぶつ�
     books: [...file.books, twin],
     folders: [...file.folders, { id: "twin", body: { ...(row.body as object), id: "twin" } }],
   }
-  expect(preview(after, twins).misfits).toContainEqual({ kind: "book", count: 1 })
+  expect(preview(after, twins).misfits).toContainEqual({ kind: "book", count: 2 })
+  // どのブックにも入っていないページも、ページの形を確かめる
+  const loose = { ...file, pages: [...file.pages, { id: "loose", body: { id: "loose", type: "no-such-type" } }] }
+  expect(preview(after, loose).misfits).toContainEqual({ kind: "page", count: 1 })
   // 今の物と重なるページの id
   const page = file.pages[0]?.id as string
   const clash = preview({

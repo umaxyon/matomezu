@@ -289,11 +289,18 @@ export interface PluginProblems {
 
 // 足りない依存先 1 つ: kind は訳（missing 足されていない・off 無効・version 版が範囲に合わない・cycle 依存が輪になっている）。
 // dependency は依存先の id（輪のときは無い）、range と version は版が合わないときの、書いた範囲と依存先の版
+// causes は、依存先が動かない元（off で、依存先も依存先が足りないときだけ）
 export interface UnmetDependency {
   kind: "missing" | "off" | "version" | "cycle"
   dependency?: string
   range?: string
   version?: string
+  causes?: readonly UnmetCause[]
+}
+
+// 依存先が動かない元 1 つ: 入っている plugin の足りない依存先
+export interface UnmetCause extends Omit<UnmetDependency, "causes"> {
+  plugin: string
 }
 
 // mDNS で見つけた、ペアリングしていないホスト（相手が名乗ったまま）。label は出す名前（常駐が組む。ホスト名を名乗っていなければ空）、addr は待ち受けアドレス（番地:ポート）

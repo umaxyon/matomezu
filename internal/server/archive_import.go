@@ -11,6 +11,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strconv"
 
 	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
@@ -25,15 +26,27 @@ func (h *Hub) PreviewArchive(z io.ReaderAt, size int64, edits map[string]string,
 			return err
 		}
 		preview = got
-		if !h.lockedIn(s.touched(now)) {
+		hidden, locked := h.hiddenIn(s), h.lockedIn(s.touched(now))
+		if hidden == 0 && !locked {
 			return nil
 		}
-		// インポートが触る物のどれかを窓で直していれば、beingEdited を添えて入れられなくする
 		var fields map[string]json.RawMessage
 		if err := json.Unmarshal(got, &fields); err != nil {
 			return err
 		}
-		fields["beingEdited"], fields["importable"] = json.RawMessage("true"), json.RawMessage("false")
+		fields["importable"] = json.RawMessage("false")
+		// 使わないレコードと同じ id の物は、今の物と id が重なる物に数える
+		if hidden > 0 {
+			var collisions int
+			if err := json.Unmarshal(fields["collisions"], &collisions); err != nil {
+				return err
+			}
+			fields["collisions"] = json.RawMessage(strconv.Itoa(collisions + hidden))
+		}
+		// インポートが触る物のどれかを窓で直していれば、beingEdited を添える
+		if locked {
+			fields["beingEdited"] = json.RawMessage("true")
+		}
 		preview, err = json.Marshal(fields)
 		return err
 	})
@@ -82,6 +95,17 @@ func (h *Hub) folderBodies() []json.RawMessage {
 	return out
 }
 
+// hiddenIn は、アーカイブ s のレコードのうち、今の定義と違う版で書いて使わないレコード（hiddenRecords）と id が重なる物の数（h.mu を持って呼ぶ）
+func (h *Hub) hiddenIn(s *stagedArchive) int {
+	n := 0
+	for _, r := range s.body.Records {
+		if h.hiddenRecords[recordKey{r.Subject, r.ID}] {
+			n++
+		}
+	}
+	return n
+}
+
 // touched は、インポートが触る物: アーカイブの中身と、入れ替える今の範囲 now の、ページとフォルダ（ブックも）の id と、レコード
 func (s *stagedArchive) touched(now engine.ArchiveScope) (entries []string, records []engine.WorkKey) {
 	entries, records = slices.Concat(now.Pages, now.Folders), slices.Clone(now.Records)
@@ -102,6 +126,9 @@ func (h *Hub) ImportArchive(z io.ReaderAt, size int64, edits map[string]string, 
 
 // importStaged は、確かめたアーカイブ s を入れる（h.mu を持って呼ぶ）
 func (h *Hub) importStaged(s *stagedArchive, replace bool, steps *archiveSteps) error {
+	if h.hiddenIn(s) > 0 {
+		return refusedArchive{archiveNotImportable}
+	}
 	got, ok, err := h.engine.ArchiveImport(h.importInput(s, replace), hubSource{h}, s)
 	if err != nil {
 		return err

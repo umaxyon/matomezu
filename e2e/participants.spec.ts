@@ -3,6 +3,7 @@
 // 受け入れのダイアログの［キャンセル］は要求を終え、AI はキャンセルされたと分かる
 import { aiAuth, expect, type Page, test } from "./fixtures"
 import { joinParticipant, userPerform } from "./helpers/ai"
+import { afterFrames } from "./helpers/frames"
 import { openMailboxRow } from "./helpers/mail-row"
 import { pickFromMenu } from "./helpers/stage-menu"
 import { storedParticipantCalls, storedRecords, storedRecordTable } from "./helpers/stored"
@@ -499,8 +500,9 @@ test("頼まれた名前の参加要求を断ると、元の参加者はその�
   await join(page, "e2e-link-11", "新", "ひよこ")
   await page.getByRole("button", { name: REQUEST }).last().click()
   await page.getByRole("dialog", { name: REQUEST }).getByRole("button", { name: "断る" }).click()
-  const table = await participants(page)
-  expect(table).toMatchObject([{ id: old.participant, state: "joined", workroom: "ひよこ" }])
+  await expect
+    .poll(() => participants(page))
+    .toMatchObject([{ id: old.participant, state: "joined", workroom: "ひよこ" }])
 })
 
 test("生きている参加者のワークルームは引き継げない。断られ、要求も残らない", async ({ page }) => {
@@ -563,6 +565,13 @@ test("列は、呼ばれた時刻と参加の新しい順に並び、列に触�
   await page.locator("[data-workroom]").first().hover()
   await call(page, second.participant)
   await expect.poll(() => calledOf(second)).toBeTruthy()
+  // 呼ばれた知らせの後に送った名前の変更が画面に出れば、呼ばれた知らせも画面に届いている
+  const rooms = await storedRecordTable<{ name: string }>(page.request, "@matomezu/base:workroom")
+  const renamed = Object.entries(rooms).find(([, r]) => r.name === "かきく")![0]
+  const rename = await userPerform(page, "@matomezu/base:workroom-update", { name: "かきくけ" }, { record: renamed })
+  expect(rename).toMatchObject({ ok: true })
+  await expect(page.locator("[data-workroom]").filter({ hasText: "かきくけ" })).toHaveCount(1)
+  await afterFrames(page)
   await expect(page.locator("[data-workroom]").first()).toContainText(top)
   await page.mouse.move(0, 0)
   await expect.poll(followsTimes).toBe("follows")

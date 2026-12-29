@@ -90,11 +90,6 @@ func txPutSearchText(tx *txn, t SearchText) error {
 }
 
 func (s *sqlStorage) SyncSearch(keep []string, texts []SearchText) error {
-	tx, err := s.search.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
 	alive := map[string]bool{}
 	for _, k := range keep {
 		alive[k] = true
@@ -105,12 +100,12 @@ func (s *sqlStorage) SyncSearch(keep []string, texts []SearchText) error {
 			wanted[[2]string{t.Kind, t.Ref}] = true
 		}
 	}
-	// 置いてある文字と同じ物は書かない
-	rows, err := tx.Query(`SELECT d.kind, d.ref, COALESCE(f.title, ''), COALESCE(f.body, '') FROM search_docs d LEFT JOIN search_fts f ON f.rowid = d.rowid`)
+	// 置いてある文字と同じ物は書かない。違う物が無ければ書き始めない（書き始めると、毎日の分のあとに書いていない印が消える）
+	rows, err := s.search.Query(`SELECT d.kind, d.ref, COALESCE(f.title, ''), COALESCE(f.body, '') FROM search_docs d LEFT JOIN search_fts f ON f.rowid = d.rowid`)
 	if err != nil {
 		return err
 	}
-	var gone []SearchText
+	var changed []SearchText
 	held := map[[2]string][2]string{}
 	for rows.Next() {
 		var kind, ref, title, body string
@@ -119,7 +114,7 @@ func (s *sqlStorage) SyncSearch(keep []string, texts []SearchText) error {
 			return err
 		}
 		if !alive[kind] || !wanted[[2]string{kind, ref}] {
-			gone = append(gone, SearchText{Kind: kind, Ref: ref, Removed: true})
+			changed = append(changed, SearchText{Kind: kind, Ref: ref, Removed: true})
 		} else {
 			held[[2]string{kind, ref}] = [2]string{title, body}
 		}
@@ -129,23 +124,20 @@ func (s *sqlStorage) SyncSearch(keep []string, texts []SearchText) error {
 		return err
 	}
 	rows.Close()
-	for _, t := range gone {
-		if err := txPutSearchText(tx, t); err != nil {
-			return err
-		}
-	}
 	for _, t := range texts {
-		if !alive[t.Kind] {
+		key := [2]string{t.Kind, t.Ref}
+		if !wanted[key] {
+			continue // 置いてあれば、上で消す物に入れた
+		}
+		if was, ok := held[key]; ok && was == [2]string{t.Title, t.Body} {
 			continue
 		}
-		if was, ok := held[[2]string{t.Kind, t.Ref}]; ok && !t.Removed && was == [2]string{t.Title, t.Body} {
-			continue
-		}
-		if err := txPutSearchText(tx, t); err != nil {
-			return err
-		}
+		changed = append(changed, t)
 	}
-	return tx.Commit()
+	if len(changed) == 0 {
+		return nil
+	}
+	return s.putSearchTexts(changed, func() {})
 }
 
 // likeEscape は、LIKE の言葉の中の % _ \ を、そのままの字として当たるようにする（ESCAPE '\' と対で使う）

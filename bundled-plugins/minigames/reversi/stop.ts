@@ -5,7 +5,7 @@ import { kit } from "../kit"
 import { after, EXTEND_WAIT_MS } from "./game/peer"
 import { endedFor, GAME, type Game, isActive, NO_GAME } from "./record"
 import { endToPeer, moveOf } from "./to-peer"
-import { withDeadline, withTurnLetter } from "./turn"
+import { withTurnLetter } from "./turn"
 
 // A letter was undelivered: if it was the letter to the AI whose turn it is or the move to the paired host, stop the game (keep the reason),
 // and if it was a game sent to the paired host or the acceptance, end it (the other side is playing, has not allowed it, cannot be reached, and so on; keep the reason)
@@ -20,6 +20,8 @@ export const GAME_UNDELIVERED = kit.defineAction({
     if (now === "none") return NO_GAME
     if (now.status === "awaiting-peer" && args.envelope === now.waiting)
       return { next: endedFor(now, args.detail ?? args.reason), result: {} }
+    // The end did not reach the paired host: the game has ended here all the same
+    if (now.status === "ended") return { next: now, result: {} }
     if (now.status !== "playing")
       return { declined: "The game is not being played, and the letter is not the one it waits for." }
     // The acceptance did not arrive (the sender is no longer waiting, or cannot be reached): the game does not start
@@ -37,12 +39,14 @@ export const GAME_UNDELIVERED = kit.defineAction({
   },
 })
 
-// Continue a stopped game: if the move to the paired host was undelivered, send the same move again; if the letter to this host's AI of the turn, send it again with the current board
+// Continue a stopped game: if the last move is this host's, send it to the paired host again (a copy that has it already takes it as done), and if the turn is an AI of this host, send that AI the letter again with the current board.
+// Both can be needed: after a pass, the move and the letter of the next turn go out together
 // (the user becomes the sender, and the AI rally count starts over)
 export const GAME_RESUME = kit.defineAction({
   id: "reversi-resume",
   title: "resume the game",
-  aiDescription: "The user resumes a stopped game: the letter that did not arrive is sent again.",
+  aiDescription:
+    "The user resumes a stopped game: the last move goes to the paired host again, and the letter to the AI on turn too.",
   target: GAME.id,
   userOnly: true,
   args: z.strictObject({}),
@@ -50,23 +54,23 @@ export const GAME_RESUME = kit.defineAction({
     if (now === "none") return NO_GAME
     if (now.status !== "stopped") return { declined: "The game is not stopped." }
     const playing: Game = { ...now, status: "playing", stopped: undefined }
+    const { next, payloads } = withTurnLetter(playing, () => ctx.newId(), ctx.now)
     const r = now.relay
     if (r && now.peer?.game && r.n === now.moves.length) {
       const envelope = ctx.newId()
       const again = moveOf(playing, now.peer.hostId, now.peer.game, envelope, r.n, r)
       return {
-        next: { ...withDeadline(playing, ctx.now), relay: { ...r, envelope } },
+        next: { ...next, relay: { ...r, envelope } },
         result: { game: now.id },
-        payloads: [again],
+        payloads: [again, ...payloads],
       }
     }
-    const { next, payloads } = withTurnLetter(playing, () => ctx.newId(), ctx.now)
     return { next, result: { game: next.id }, payloads }
   },
 })
 
 // Quit a game (the waiting reply becomes stale). In a game with the paired host, send the end to the other side too (reason: no-response if it quit for no response, cancelled if it quit while waiting to accept).
-// While waiting to accept, the id of the other side's copy is not yet known, so it is not sent; when the other side accepts, this side's receiver refuses with "not waiting", and the other side's copy ends too
+// If the other side cannot take the cancellation (such as an older version), it can still accept: this side's receiver then refuses with "not waiting", and the other side's copy ends too
 export const GAME_END = kit.defineAction({
   id: "reversi-end",
   title: "end the game",

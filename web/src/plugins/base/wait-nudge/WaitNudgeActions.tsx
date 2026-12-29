@@ -1,6 +1,6 @@
 // 待ち催促の郵便の、郵便箱の画面の選んだ郵便の下の行（スロット mail-actions）: AI待機対象ごとに、題と開く口を並べる。ボタンは置かない（開く口だけ）。
 // 答えを待つ郵便は［郵便を開く］（郵便箱で選ぶ）、郵便が消えても答えを待つ物は［開く］（バインダを開く）、自動判定の断りは［開く］（断りのダイアログを開く）、
-// ツールの使用の許可は AI の画面で答え、配布された設定の案内があればそのブックを開ける。答えた AI待機対象（今は待っていない物）と、AI待機対象に全部答えた郵便（answeredAt）は、口の代わりに「答えた」を出す
+// ツールの使用の許可は AI の画面で答え、配布された設定の案内があればそのブックを開ける。答えた AI待機対象（今は待っていない物）と、AI待機対象に全部答えた郵便（answeredAt。断りを数えないので、残っている断りは除く）は、口の代わりに「答えた」を出す
 
 import { backyardBookOf } from "../../../core/entries"
 import { enumValuesOf } from "../../../core/enum"
@@ -34,7 +34,7 @@ export function WaitNudgeActions({ mail }: MailActionsProps) {
   )
 }
 
-// AI待機対象 1 つの行。settled なら、どの AI待機対象も答えた
+// AI待機対象 1 つの行。settled なら、郵便は回答済み（自動判定の断りは、それに依らず残っているかで決める）
 function WaitRow({ wait, workroom, settled }: { wait: UserWait; workroom: string; settled: boolean }) {
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
@@ -57,9 +57,9 @@ function WaitRow({ wait, workroom, settled }: { wait: UserWait; workroom: string
   const openDialog = useOpenDialogInRecentStage()
   // 今も待っているか（鍵が今の AI待機対象にあるか。許可は画面が鍵で見分けられないので、郵便が回答済みになるまで待っているとする）
   const waiting = useMatomezuState(s => {
+    if (wait.kind === "tool-denied") return s.toolDenials.some(d => d.id === wait.denial)
     if (settled) return false
     if (wait.kind === "permission") return true
-    if (wait.kind === "tool-denied") return s.toolDenials.some(d => d.id === wait.denial)
     const read = readerOf(catalog, sourceOf(s.records), userWaitReadsOf(catalog))
     const facts = { askingPermission: false }
     return userWaitsIn(catalog, read, workroom, facts).some(w => w.key === wait.key)
