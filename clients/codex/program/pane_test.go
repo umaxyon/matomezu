@@ -15,6 +15,7 @@ func TestPanelHook(t *testing.T) {
  {"mcp__matomezu__show_matomezu",true,false},
  {"mcp__cua_repl__js",false,true},
  {"Bash",false,false},
+ {"mcp__other__show_matomezu",false,true},
  {"mcp__browser__unknown",false,true},
  }{
  in:=agenthook.Input{HookEventName:"PreToolUse",SessionID:"a",ToolUseID:"b",ToolName:tc.name}

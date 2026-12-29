@@ -15,7 +15,7 @@ func PaneNote(in agenthook.Input) (aiwire.PaneCall,bool) {
  switch in.HookEventName {
  case "PreToolUse":
   call.Step=aiwire.PaneToolStart
-  call.Panel=strings.HasSuffix(in.ToolName,"__show_matomezu")||in.ToolName=="show_matomezu"
+  call.Panel=in.ToolName == "mcp__matomezu__show_matomezu"
   call.Touches = !call.Panel && !outsidePanel(in.ToolName)
   call.Seconds=60
  case "PostToolUse":
@@ -36,7 +36,7 @@ func outsidePanel(name string) bool {
 	case "Bash", "apply_patch", "exec_command", "write_stdin", "update_plan", "view_image", "web_search":
 		return true
 	}
-	return strings.HasPrefix(name,"mcp__matomezu__") || strings.HasPrefix(name,"mcp__matomezu-app__")
+	return strings.HasPrefix(name,"mcp__matomezu__")
 }
 
 // ProtectPanel は動いている常駐に知らせられないとき、画面を扱える操作を止める。

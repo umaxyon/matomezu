@@ -200,6 +200,21 @@ func checkPanelApproval(t *testing.T, url string, press func(string) string) {
 		if got := press(submit); strings.Contains(got,`"ok":true`) {
 			t.Fatal("duplicate approval accepted")
 		}
+		var ticket struct{ Result struct{ Ticket string } }
+		if json.Unmarshal([]byte(added), &ticket) != nil || ticket.Result.Ticket == "" {
+			t.Fatal(added)
+		}
+		closeRequest, _ := call(t, "POST", url+"/api/ai/perform", `{"action":"@matomezu/base:close-request-open","args":{"title":"閉じてよいか","checked":[],"unchecked":[]}}`, map[string]string{aiwire.ParticipantHeader: a})
+		if !strings.Contains(closeRequest, `"ok":true`) {
+			t.Fatal(closeRequest)
+		}
+		complete := `{"action":"@matomezu/taskboard:ticket-complete","on":{"record":"` + ticket.Result.Ticket + `"},"args":{}}`
+		if got := press(complete); !strings.Contains(got, `"ok":true`) {
+			t.Fatal(got)
+		}
+		if got := press(complete); strings.Contains(got, `"ok":true`) {
+			t.Fatal("duplicate completion accepted")
+		}
 		return
 	}
 	t.Fatalf("no sheet: %.300s",opened)
