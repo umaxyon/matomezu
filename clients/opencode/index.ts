@@ -42,6 +42,7 @@ import {
   tellMissing,
   textsOf,
   toolEdited,
+  toolUsed,
   type UsageApi,
   watchUsage,
   wokenTurn,
@@ -151,17 +152,20 @@ export default {
       .catch(() => undefined)
     const say: Say = async (sessionID, message) => rpc?.events.emit(MESSAGE_EVENT, { sessionID, message })
     const usage = new AbortController()
-    void quietly(() =>
-      watchUsage(ctx, m, usage.signal, undefined, rpc ? (event, data) => rpc.events.emit(event, data) : undefined),
-    )
+    const turns = new Set<string>()
+    const offer = rpc ? (event: string, data: ClearData) => rpc.events.emit(event, data) : undefined
+    void quietly(() => watchUsage(ctx, m, usage.signal, undefined, offer, turns))
     const stopWatch = startWatch(m)
     const stopOffscreen = startOffscreen(m)
     await ctx.session.hook("prompt", e => {
       onActive(seen(), e.sessionID)
+      turns.add(e.sessionID)
       return quietly(() => talked(ctx.session, m, say, e))
     })
     await ctx.session.hook("context", async e => {
       onActive(seen(), e.sessionID)
+      // 起こす知らせで始まったターンでは、prompt のフックが走らない
+      turns.add(e.sessionID)
       // モデルを呼ぶたびに走るので、モデルの知らせは待たせない
       void quietly(() => sendModel(ctx.session, m, e))
       const compacted = await textsOf(() => compactedTurn(ctx.session, m, e))
@@ -170,8 +174,12 @@ export default {
       addUpdates(e, [...compacted, ...woken, ...worktreeTurn(e)])
     })
     const directory = ctx.location?.directory ?? process.cwd()
-    // ツールのフックの無い opencode では、編集の知らせを出さない
-    await ctx.tool?.hook("execute.after", e => quietly(() => toolEdited(ctx.session, m, e, directory)))
+    // ツールのフックの無い opencode では、使い終わりも編集も知らせない
+    await ctx.tool?.hook("execute.after", e => {
+      // ツールを使うたびに走るので、使い終わりの知らせは待たせない
+      void toolUsed(ctx.session, m, e.sessionID)
+      return quietly(() => toolEdited(ctx.session, m, e, directory))
+    })
     await ctx.session.hook("compaction", async e => onCompaction(e.sessionID))
     return () => {
       usage.abort()

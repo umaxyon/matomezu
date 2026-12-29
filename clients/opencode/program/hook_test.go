@@ -132,6 +132,28 @@ func TestUseAndModel(t *testing.T) {
 	}
 }
 
+// ツールの使い終わりとターンの終わりは、別に知らせている量を消さないよう、量に触れない。ターンの終わりには、フォルダの git から読んだ事を添える
+func TestToolUsedAndTurnEnded(t *testing.T) {
+	s := &hookSteps{}
+	h := fakeHooks(s, nil)
+	h.Git.Worktree = func(dir string) (aiwire.Worktree, bool) { return aiwire.Worktree{Local: dir}, true }
+	h.Git.BranchOnly = func(dir string) (aiwire.TurnBranch, bool) { return aiwire.TurnBranch{Branch: dir}, true }
+	sent := func(send func(agenthook.Input), in string) string {
+		send(aHook(in))
+		b, _ := json.Marshal(s.bodies["context-use"])
+		return string(b)
+	}
+	for _, c := range []struct{ got, want string }{
+		{sent(h.ToolUsed, `{"session_id":"S"}`), `{"event":"tool-used","host":"","hostSpace":"","sessionId":"S"}`},
+		{sent(h.ToolUsed, `{"session_id":"S","agent_id":"A"}`), `{"event":"tool-used","host":"","hostSpace":"","sessionId":"S","subagent":true}`},
+		{sent(h.TurnEnded, `{"session_id":"S","cwd":"/w"}`), `{"branch":{"branch":"/w","head":"","only":0},"event":"turn-ended","host":"","hostSpace":"","sessionId":"S","worktree":{"local":"/w"}}`},
+	} {
+		if c.got != c.want {
+			t.Errorf("sent %s\nwant %s", c.got, c.want)
+		}
+	}
+}
+
 // 会話のコンパクトのあとは、参加を伝える文を joined で返す
 func TestCompacted(t *testing.T) {
 	s := &hookSteps{}

@@ -39,6 +39,18 @@ func (h Hooks) ContextUse(stdin io.Reader) {
 	h.SendContextUse(agenthook.Input{SessionID: in.SessionID}, func(agenthook.Input) aiwire.ContextUse { return agenthook.WithScale(in.Used, in.Limit) })
 }
 
+// ToolUsed は、会話（サブエージェントの中なら、一番上の会話と agent_id）がツールを使い終えた事を知らせる
+func (h Hooks) ToolUsed(hook agenthook.Input) { h.sendEvent(hook, "PostToolUse") }
+
+// TurnEnded は、会話のターンが終わった事を、会話のフォルダ cwd の git から読んだ事を添えて知らせる
+func (h Hooks) TurnEnded(hook agenthook.Input) { h.sendEvent(hook, "Stop") }
+
+// sendEvent は、フックのイベント name を知らせる（コンテキストの量は、応答ごとに ContextUse が知らせる）
+func (h Hooks) sendEvent(hook agenthook.Input, name string) {
+	hook.HookEventName, hook.UseApart = name, true
+	h.SendContextUse(hook, nil)
+}
+
 // Model は、会話のモデルと effort を知らせる
 func (h Hooks) Model(hook agenthook.Input) {
 	hook.Effort = &hook.EffortSetting.Level

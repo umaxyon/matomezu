@@ -697,6 +697,37 @@ const rootOf = async (session: SessionApi, sessionID: string) => {
   return sessionID
 }
 
+// 会話ごとの、最後に始めたツールの使い終わりの知らせ（waiting は、前の知らせが済むのを待っている）
+type ToolReport = { waiting: boolean; sent: Promise<unknown> }
+const toolReports = shared<ToolReport>("toolReports")
+
+// toolUsed は、会話 sessionID がツールを使い終えた事を matomezu m に知らせる（matomezu opencode hook tool-used。サブエージェントの会話なら toolEdited と同じ形）。
+// 1 度に 1 つだけ送り、送っている間に使い終えた物は、次の 1 つにまとめる（execute は、中のツールをいくつも続けて使う）
+export const toolUsed = (session: SessionApi, m: Matomezu, sessionID: string, p: Processes = processes) => {
+  const before = toolReports().get(sessionID)
+  if (before?.waiting) return before.sent
+  const report: ToolReport = { waiting: before !== undefined, sent: Promise.resolve() }
+  toolReports().set(sessionID, report)
+  report.sent = quietly(async () => {
+    await before?.sent
+    report.waiting = false
+    const root = await rootOf(session, sessionID)
+    const subagent = root === sessionID ? {} : { agent_id: sessionID }
+    await p.run(m, ["opencode", "hook", "tool-used"], JSON.stringify({ session_id: root, ...subagent }))
+  }).finally(() => {
+    if (toolReports().get(sessionID) === report) toolReports().delete(sessionID)
+  })
+  return report.sent
+}
+
+// turnEnded は、会話 sessionID（directory はそのフォルダ）のターンが終わった事を matomezu m に知らせる（matomezu opencode hook turn-ended。サブエージェントの会話は知らせない）。
+// ツールの使い終わりがあとから届くと、常駐がターンの途中に戻すので、送っている途中の知らせを待つ（中断すると、サブエージェントの物も同時に来る）
+const turnEnded = async (session: SessionApi, m: Matomezu, sessionID: string, directory: string, p: Processes) => {
+  if (await isChild(session, sessionID)) return
+  await Promise.all([...toolReports().values()].map(r => r.sent))
+  await p.run(m, ["opencode", "hook", "turn-ended"], JSON.stringify({ session_id: sessionID, cwd: directory }))
+}
+
 // toolEdited は、ファイルを編集したツール（e）のあとに、編集先の worktree を matomezu m に知らせ（matomezu opencode hook edit。サブエージェントの会話なら、参加者の結ばれた一番上の会話で、サブエージェントの id を添える）、
 // 答えの文を、その会話の次のモデルの呼び出しで渡すよう覚える（opencode には、編集の前に AI へ文を渡す口が無い）。directory は会話を開いたフォルダ
 export const toolEdited = async (
@@ -752,12 +783,15 @@ export type UsageApi = {
   model: { list(): Promise<{ data: (StepModel & { limit?: { context?: number } })[] }> }
 }
 
+// watchUsage は、応答ごとの量と、ターンの終わりを matomezu m に知らせる。turns は、このフォルダでターンが始まった会話（始まりのフックが足し、終わったら外す。
+// 最初の応答の前に失敗・中断したターンの終わりも知らせるため、応答とは別に持つ）
 export const watchUsage = async (
   ctx: UsageApi,
   m: Matomezu,
   signal: AbortSignal,
   p: Processes = processes,
   offer?: Offer,
+  turns = new Set<string>(),
 ) => {
   const active = new Map<string, Step["data"]>()
   // v2.3.0 の execution の終わりには location が無い。このフォルダで応答した会話だけを扱う。
@@ -768,6 +802,8 @@ export const watchUsage = async (
     const { sessionID, assistantMessageID, tokens } = e.data
     if (EXECUTION_ENDED.has(e.type)) {
       active.delete(sessionID)
+      const directory = ctx.location?.directory ?? process.cwd()
+      if (turns.delete(sessionID)) await quietly(() => turnEnded(ctx.session, m, sessionID, directory, p))
       if (answered.delete(sessionID) && e.type === SUCCEEDED && offer) clearsOf(m)?.ready(sessionID, offer)
       continue
     }

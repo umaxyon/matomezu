@@ -26,6 +26,7 @@ import {
   talked,
   textsOf,
   toolEdited,
+  toolUsed,
   WATCH_STEADY,
   type WatchChild,
   watchUsage,
@@ -556,6 +557,107 @@ describe("worktree 重複通知", () => {
     ])
     expect(worktreeTurn({ sessionID: "child" })).toEqual(["CHECK"])
     expect(worktreeTurn({ sessionID: "child" })).toEqual([])
+  })
+})
+
+describe("ツールの使い終わりとターンの終わり", () => {
+  // slow は、run がすぐ終わらず、done を呼ぶと 1 つ終わる偽の子プロセス
+  const slow = () => {
+    const { p, runs } = fakeProcesses()
+    const waits: (() => void)[] = []
+    const run = p.run
+    p.run = async (...args) => {
+      const answer = run(...args)
+      await new Promise<void>(resolve => waits.push(resolve))
+      return answer
+    }
+    return { p, runs, done: () => waits.shift()?.() }
+  }
+  const settle = () => new Promise(resolve => setTimeout(resolve, 5))
+  const ends = (...rows: [string, string][]) => ({
+    async subscribe() {
+      return (async function* () {
+        for (const [sessionID, result] of rows)
+          yield { type: `session.execution.${result}`, data: { sessionID, assistantMessageID: "" } }
+      })()
+    },
+  })
+  const signal = new AbortController().signal
+
+  test("ツールの使い終わりを、サブエージェントなら一番上の会話で知らせる", async () => {
+    const [own, child] = [sessionID(), sessionID()]
+    const { p, runs } = fakeProcesses()
+    await toolUsed(fakeSession().session, m, own, p)
+    await toolUsed(fakeSession(undefined, { [child]: own }).session, m, child, p)
+    const args = ["opencode", "hook", "tool-used"]
+    expect(runs).toEqual([
+      { args, input: JSON.stringify({ session_id: own }) },
+      { args, input: JSON.stringify({ session_id: own, agent_id: child }) },
+    ])
+  })
+
+  test("送っている間に使い終えたツールは、次の 1 つにまとめる", async () => {
+    const id = sessionID()
+    const { p, runs, done } = slow()
+    const { session } = fakeSession()
+    const sent = [1, 2, 3, 4].map(() => toolUsed(session, m, id, p))
+    await settle()
+    expect(runs).toHaveLength(1)
+    done()
+    await settle()
+    expect(runs).toHaveLength(2)
+    done()
+    await Promise.all(sent)
+    expect(runs).toHaveLength(2)
+  })
+
+  test("ターンの終わりは、応答の前の失敗でも中断でも、このフォルダで始まった会話で 1 度だけ知らせる。サブエージェントの会話は知らせない", async () => {
+    const [ok, failed, stopped, child, elsewhere] = [1, 2, 3, 4, 5].map(sessionID) as [
+      string,
+      string,
+      string,
+      string,
+      string,
+    ]
+    const { p, runs } = fakeProcesses()
+    const event = ends(
+      [ok, "succeeded"],
+      [ok, "succeeded"],
+      [failed, "failed"],
+      [stopped, "interrupted"],
+      [child, "succeeded"],
+      [elsewhere, "succeeded"],
+    )
+    const { session } = fakeSession(undefined, { [child]: ok })
+    const api = { session, location: { directory: "/one" }, event, model: { list: async () => ({ data: [] }) } }
+    await watchUsage(api, m, signal, p, undefined, new Set([ok, failed, stopped, child]))
+    expect(runs).toEqual(
+      [ok, failed, stopped].map(id => ({
+        args: ["opencode", "hook", "turn-ended"],
+        input: JSON.stringify({ session_id: id, cwd: "/one" }),
+      })),
+    )
+  })
+
+  test("ターンの終わりは、送っている途中のツールの使い終わりのあとに知らせる", async () => {
+    const [id, child] = [sessionID(), sessionID()]
+    const { p, runs, done } = slow()
+    const { session } = fakeSession(undefined, { [child]: id })
+    void toolUsed(session, m, child, p)
+    const api = {
+      session,
+      location: { directory: "/one" },
+      event: ends([id, "interrupted"]),
+      model: { list: async () => ({ data: [] }) },
+    }
+    const watched = watchUsage(api, m, signal, p, undefined, new Set([id]))
+    await settle()
+    expect(runs.map(r => r.args[2])).toEqual(["tool-used"])
+    done()
+    await settle()
+    expect(runs.map(r => r.args[2])).toEqual(["tool-used", "turn-ended"])
+    done()
+    await watched
   })
 })
 
