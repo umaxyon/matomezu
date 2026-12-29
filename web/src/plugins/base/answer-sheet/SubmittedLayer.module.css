@@ -16,9 +16,13 @@
   border-inline: 1px solid var(--skin-border);
   background: var(--skin-surface);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
 }
 .body {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding-inline: 22px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -43,7 +47,16 @@
   margin: 0;
   font-size: 14px;
 }
+/* 狭ければボタンを次の行へ送る。1 つでも収まらない長い文言は、ボタンの中で折り返す */
 .buttons {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 10px;
+}
+.buttons button {
+  flex-shrink: 1;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

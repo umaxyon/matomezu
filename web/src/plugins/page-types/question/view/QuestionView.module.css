@@ -420,13 +420,15 @@
 
 /* ボタンの行: 列の下に留める。
    左のボタンは、ステージの左下に浮かぶ道具の切り替え（左から 8px・幅 60px）に重ならないよう、ステージの左から --question-clear-left より右に置く。
-   列は真ん中に寄るので、ステージの左から列の左までの間（(100cqw - 880px) / 2。880px は .column の最大の幅）を引いた分だけ左を空ける */
+   列は真ん中に寄るので、ステージの左から列の左までの間（(100cqw - 880px) / 2。880px は .column の最大の幅）を引いた分だけ左を空ける。
+   1 行に収まらなければ、右のボタンの組を次の行へ送る。1 つでも収まらない長い文言は、ボタンの中で折り返す */
 .buttons {
   --question-clear-left: 76px;
   grid-column: 1 / -1;
   position: sticky;
   bottom: 0;
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
   padding: 12px 22px;
@@ -434,8 +436,21 @@
   border-top: 1px solid var(--skin-border);
   background: var(--skin-surface);
 }
-.gap {
-  flex: 1;
+/* 右のボタンの組（戻る・次へ／サブミット）。どの行でも右に寄せる */
+.onward {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-left: auto;
+}
+.buttons button {
+  flex-shrink: 1;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* 確かめの行: 印・問いの名前・直す／答える・答え。押すとその問いに戻る */
