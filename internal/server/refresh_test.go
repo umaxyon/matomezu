@@ -1108,6 +1108,37 @@ func (s *notesRefusing) PutParticipantNotes(user string, body json.RawMessage) e
 	return s.Storage.PutParticipantNotes(user, body)
 }
 
+// 記録を書けないとき、NoteRefreshModes は名乗りを覚えず、同じ名乗りがまた来たら書く
+func TestNoteRefreshModesIsWrittenAgainWhenNotesCouldNotBeWritten(t *testing.T) {
+	t.Parallel()
+	store := &notesRefusing{Storage: joinStore(t)}
+	s, hub := joinWorld(t, store)
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	noticeOf(t, s.URL, a)
+	modes := func() []string {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+		return hub.participantNotes[a].RefreshModes
+	}
+	before := modes()
+	told := []string{aiwire.RefreshClear, aiwire.RefreshCompact}
+	store.fail = true
+	if err := hub.NoteRefreshModes("SA", told); err == nil {
+		t.Fatal("no error when the notes cannot be written")
+	}
+	if got := modes(); !slices.Equal(got, before) {
+		t.Fatalf("modes after the failed write = %v, want %v", got, before)
+	}
+	store.fail = false
+	if err := hub.NoteRefreshModes("SA", told); err != nil {
+		t.Fatal(err)
+	}
+	body, err := store.ParticipantNotes(user)
+	if err != nil || !strings.Contains(string(body), `"`+aiwire.RefreshCompact+`"`) {
+		t.Fatalf("written notes = %s, %v", body, err)
+	}
+}
+
 // 記録を書けないとき、TakeRefresh は頼みを渡したと覚えず、RefreshDue を残す
 func TestTakeRefreshKeepsTheDueWhenNotesCannotBeWritten(t *testing.T) {
 	t.Parallel()

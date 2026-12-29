@@ -254,7 +254,7 @@ func TestPostgresSchemaPerPerson(t *testing.T) {
 	}
 }
 
-// init は、database が無ければ作る
+// init は、database が無ければ作る（名前がパスに在っても、引数の dbname に在っても）
 func TestInitPostgresMakesTheDatabase(t *testing.T) {
 	base := pgURL(t)
 	u, err := neturl.Parse(base)
@@ -263,12 +263,53 @@ func TestInitPostgresMakesTheDatabase(t *testing.T) {
 	}
 	name := strings.TrimPrefix(u.Path, "/") + "_made"
 	u.Path = "/" + name
+	admin, err := sql.Open("pgx", testPG.admin)
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() {
-		if a, err := sql.Open("pgx", testPG.admin); err == nil {
-			a.Exec(`DROP DATABASE IF EXISTS ` + name + ` WITH (FORCE)`)
-			a.Close()
-		}
+		admin.Exec(`DROP DATABASE IF EXISTS ` + name + ` WITH (FORCE)`)
+		admin.Close()
 	})
+	byQuery := *u
+	byQuery.Path = ""
+	byQuery.RawQuery += "&dbname=" + name
+	for _, url := range []string{u.String(), byQuery.String()} {
+		if _, err := admin.Exec(`DROP DATABASE IF EXISTS ` + name + ` WITH (FORCE)`); err != nil {
+			t.Fatal(err)
+		}
+		if err := InitPostgres(url); err != nil {
+			t.Fatal(err)
+		}
+		s, err := openPGForTest(t, url)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.Close()
+	}
+}
+
+// 接続文字列に database の名前が無ければ、サーバーがつなごうとする、利用者と同じ名前の database を作る
+func TestInitPostgresMakesTheDatabaseNamedAfterTheUser(t *testing.T) {
+	base := pgURL(t)
+	admin, err := sql.Open("pgx", testPG.admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		admin.Exec(`DROP DATABASE IF EXISTS maker WITH (FORCE)`)
+		admin.Exec(`DROP ROLE IF EXISTS maker`)
+		admin.Close()
+	})
+	if _, err := admin.Exec(`CREATE ROLE maker LOGIN CREATEDB`); err != nil {
+		t.Fatal(err)
+	}
+	u, err := neturl.Parse(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.User = neturl.User("maker")
+	u.Path = ""
 	if err := InitPostgres(u.String()); err != nil {
 		t.Fatal(err)
 	}
@@ -277,6 +318,10 @@ func TestInitPostgresMakesTheDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Close()
+	var n int
+	if err := admin.QueryRow(`SELECT count(*) FROM pg_database WHERE datname = 'maker'`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("databases named after the user: %d, %v", n, err)
+	}
 }
 
 // SQLite から PostgreSQL へ、PostgreSQL から SQLite へ写しても、行は同じ（版も時刻も）

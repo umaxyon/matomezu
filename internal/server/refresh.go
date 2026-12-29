@@ -52,7 +52,7 @@ func (h *Hub) keepRefresh(req *engine.RefreshRequest, participant string) {
 }
 
 // NoteRefreshModes は、会話のセッション session に結んだ参加者に、その AI のプログラムが名乗った、できるリフレッシュリクエストのやり方 modes を覚える
-// （名乗らなかった（空の）ときは前の名乗りのまま）
+// （名乗らなかった（空の）ときは前の名乗りのまま。置き場所に書けなければ覚えも前に戻し、次に名乗ったときに書く）
 func (h *Hub) NoteRefreshModes(session string, modes []string) error {
 	if len(modes) == 0 {
 		return nil
@@ -67,9 +67,11 @@ func (h *Hub) NoteRefreshModes(session string, modes []string) error {
 	if !ok || slices.Equal(n.RefreshModes, modes) {
 		return nil
 	}
+	was := n
 	n.RefreshModes = slices.Clone(modes)
 	h.participantNotes[id] = n
 	if err := h.putParticipantNotes(); err != nil {
+		h.participantNotes[id] = was
 		return err
 	}
 	h.announceLive(id)

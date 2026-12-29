@@ -2,7 +2,10 @@ package main
 
 import (
 	"errors"
+	"io"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -125,3 +128,70 @@ func TestSwapDataKeepsOnlyTheNewestBackupsBeforeRestoring(t *testing.T) {
 		t.Fatalf("kept %+v, %v", all, err)
 	}
 }
+
+// 戻す前に、選んだ物の日時を見せて訊く。いいえと Enter だけなら何も変えず、はいなら、訊いた物を戻す（訊いている間にバックアップが増えて番号がずれても）
+func TestRestoreAsksWithTheTimeOfTheBackup(t *testing.T) {
+	h, err := home.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := storage.OpenSQLite(h.DataPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.Close()
+	at := time.Date(2026, 12, 11, 3, 4, 5, 0, time.UTC)
+	backup := func(at time.Time) string {
+		path := filepath.Join(h.BackupsDir(), "daily-"+at.Format("20060102-150405")+"-v1.db")
+		if err := os.MkdirAll(h.BackupsDir(), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := storage.CopyData(h.DataPath(), path); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	path := backup(at)
+	other := filepath.Join(t.TempDir(), "copied.db")
+	if err := storage.CopyData(h.DataPath(), other); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(other, at, at); err != nil {
+		t.Fatal(err)
+	}
+	shown := at.Local().Format("2006-01-02 15:04")
+	ofBackup := "Restore the backup of " + shown + " (daily)? The current data is kept as a backup first. [y/N] "
+	for _, c := range []struct{ which, answer, question string }{
+		{"1", "n\n", ofBackup},
+		{"1", "\n", ofBackup},
+		{path, "\n", ofBackup},
+		{other, "\n", "Restore " + other + " (" + shown + ")? The current data is kept as a backup first. [y/N] "},
+	} {
+		var out strings.Builder
+		err := (&restoreCmd{Which: c.which}).run(h, terminalIO{on: func() bool { return true }, in: strings.NewReader(c.answer), out: &out})
+		if err != nil || out.String() != c.question+notDone+"\n" {
+			t.Fatalf("restore %s answered %q = %v %q", c.which, c.answer, err, out.String())
+		}
+	}
+	if r, err := h.ReadRestored(); err != nil || r.Mark != "" {
+		t.Fatalf("restored without a yes: %+v %v", r, err)
+	}
+	if err := (&restoreCmd{Which: "1"}).run(h, terminalIO{on: func() bool { return false }, in: strings.NewReader("y\n"), out: io.Discard}); !errors.Is(err, errNotTerminal) {
+		t.Fatalf("restore from an AI = %v", err)
+	}
+	yes := readerFunc(func(p []byte) (int, error) {
+		backup(at.Add(24 * time.Hour))
+		return copy(p, "y\n"), nil
+	})
+	if err := (&restoreCmd{Which: "1"}).run(h, terminalIO{on: func() bool { return true }, in: yes, out: io.Discard}); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := h.ReadRestored(); err != nil || r.Mark == "" || !r.At.Equal(at) {
+		t.Fatalf("restored = %+v %v, want the backup of %s", r, err, at)
+	}
+}
+
+// readerFunc は、読むたびに呼ぶ io.Reader
+type readerFunc func(p []byte) (int, error)
+
+func (f readerFunc) Read(p []byte) (int, error) { return f(p) }

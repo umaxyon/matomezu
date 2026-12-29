@@ -33,6 +33,7 @@ type museDeliverCmd struct{}
 
 // museRun は、matomezu run muse の事情
 var museRun = &ptyProgram{
+	onlyOn:         "Windows",
 	check:          museprogram.CheckRun,
 	command:        museprogram.RunCommand,
 	watch:          museprogram.RunWatchArgs,

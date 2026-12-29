@@ -26,7 +26,7 @@ var restoreKinds = map[string]string{
 }
 
 // Run は、引数が無ければバックアップを新しい順に番号付きで並べる。数字ならその番号のバックアップ、ほかはそのファイルを戻す物にし、
-// 常駐を止めて鍵を取り、今のデータを「リストアする前」のバックアップに取ってから差し替え、鍵を放してから、動いていたなら（差し替えられなくても）立て直す
+// 端末の利用者にその日時を見せて訊いてから（画面から頼まれた物は、画面で訊いてある）、常駐を止めて鍵を取り、今のデータを「リストアする前」のバックアップに取ってから差し替え、鍵を放してから、動いていたなら（差し替えられなくても）立て直す
 func (c *restoreCmd) Run() error {
 	useDevHere()
 	h, err := openHome()
@@ -38,6 +38,10 @@ func (c *restoreCmd) Run() error {
 	} else if u != nil {
 		return fmt.Errorf("this vault uses the server of %s: restore its data there", counterpartName(*u))
 	}
+	return c.run(h, userTerminal())
+}
+
+func (c *restoreCmd) run(h *home.Home, t terminalIO) error {
 	all, err := storage.ListBackups(h.BackupsDir())
 	if err != nil {
 		return err
@@ -45,8 +49,9 @@ func (c *restoreCmd) Run() error {
 	if c.Which == "" {
 		return listBackups(h, all)
 	}
-	if !restoreFromServer(h) {
-		if _, err := userTerminal().userOnly(""); err != nil {
+	fromServer := restoreFromServer(h)
+	if !fromServer {
+		if _, err := t.userOnly(""); err != nil {
 			return err
 		}
 	}
@@ -58,6 +63,10 @@ func (c *restoreCmd) Run() error {
 		return err
 	} else if form > storage.DataVersion() {
 		return fmt.Errorf("%s was made by a newer matomezu: update matomezu to restore it", c.Which)
+	}
+	if !fromServer && !t.ask(restoreQuestion(src, h.BackupsDir(), all), false) {
+		fmt.Fprintln(t.out, notDone)
+		return nil
 	}
 	s, err := running(h)
 	if err != nil {
@@ -130,6 +139,21 @@ func restoreSource(which, dir string, all []storage.BackupEntry) (string, error)
 	return abs, nil
 }
 
+// restoreQuestion は、src を戻す前に訊く文: 置き場 dir のバックアップの一覧 all に在れば、一覧と同じ日時ときっかけ、ほかはパスとファイルの日時。
+// 番号は、一覧を見てから打つまでにバックアップが増えるとずれるので、日時で確かめてもらう
+func restoreQuestion(src, dir string, all []storage.BackupEntry) string {
+	what := fmt.Sprintf("%s (%s)", src, storage.BackupTakenAt(src).Local().Format(backupTimeLayout))
+	for _, e := range all {
+		if e.Path(dir) == src {
+			what = fmt.Sprintf("the backup of %s (%s)", e.At.Local().Format(backupTimeLayout), restoreKinds[e.Kind])
+		}
+	}
+	return fmt.Sprintf("Restore %s? The current data is kept as a backup first. [y/N] ", what)
+}
+
+// backupTimeLayout は、端末に出すバックアップの日時の書き方
+const backupTimeLayout = "2006-01-02 15:04"
+
 func listBackups(h *home.Home, all []storage.BackupEntry) error {
 	if len(all) == 0 {
 		fmt.Fprintln(os.Stderr, "no backups in", h.BackupsDir())
@@ -141,7 +165,7 @@ func listBackups(h *home.Home, all []storage.BackupEntry) error {
 		if e.Form > storage.DataVersion() {
 			newer = " (taken by a newer matomezu: cannot be restored)"
 		}
-		fmt.Printf("%3d  %s  %-34s %5.1f MB%s\n", i+1, e.At.Local().Format("2006-01-02 15:04"), restoreKinds[e.Kind], float64(e.Size)/(1<<20), newer)
+		fmt.Printf("%3d  %s  %-34s %5.1f MB%s\n", i+1, e.At.Local().Format(backupTimeLayout), restoreKinds[e.Kind], float64(e.Size)/(1<<20), newer)
 	}
 	fmt.Fprintln(os.Stderr, "Run matomezu restore <number> to restore one.")
 	return nil
