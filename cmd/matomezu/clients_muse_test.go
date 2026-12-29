@@ -1,7 +1,12 @@
 package main
 
 import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"runtime"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/umaxyon/matomezu/internal/ptyrun"
@@ -49,5 +54,45 @@ func TestMuseJoinIsRefusedOutsideRun(t *testing.T) {
 	}
 	if museRefuseJoin(false)("s") != nil {
 		t.Error("refused where it can be woken")
+	}
+}
+
+func TestMuseInstallPermission(t *testing.T) {
+	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
+		t.Skip("Linux amd64 only")
+	}
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	path := filepath.Join(dir, "muse", "approval-policy.json")
+	run := func(args ...string) ([]byte, error) {
+		switch strings.Join(args, " ") {
+		case "--version":
+			return []byte("Muse Code 1.5.5 (1.5.5-R11585.1)"), nil
+		case "plugins inspect matomezu --json":
+			return []byte(`{"valid":true,"plugin":{"id":"matomezu","capabilities":{"mcp_servers":[{"id":"matomezu","transport":"stdio","command":["matomezu","muse","mcp"]}]}}}`), nil
+		}
+		t.Fatal(args)
+		return nil, nil
+	}
+	for _, tc := range []struct {
+		on         bool
+		answer     string
+		ask, grant bool
+	}{
+		{false, "y\n", false, false}, {true, "\n", true, false}, {true, "n\n", true, false}, {true, "y\n", true, true}, {true, "y\n", false, true},
+	} {
+		var out bytes.Buffer
+		note := museInstallNote(terminalIO{on: func() bool { return tc.on }, in: strings.NewReader(tc.answer), out: &out}, run)
+		if strings.Contains(out.String(), path) != tc.ask || !strings.Contains(note, "plugins approve matomezu") || strings.Contains(note, "Always allow this MCP tool") == tc.grant {
+			t.Fatal(tc, out.String(), note)
+		}
+		_, err := os.Stat(path)
+		if (err == nil) != tc.grant {
+			t.Fatal(tc, err)
+		}
+	}
+	client, _ := aiClientNamed("muse")
+	if client.afterRemove == nil || len(client.afterRemove()) != 1 || len(client.afterRemove()) != 0 {
+		t.Fatal("expected one permission removed")
 	}
 }

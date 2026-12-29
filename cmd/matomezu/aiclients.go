@@ -151,18 +151,13 @@ var aiClients = []aiClient{
 		},
 	},
 	{
-		name: "muse", typed: "muse", title: museprogram.Title, remove: museprogram.Remove, asksHookTrust: true, run: museRun, opensInRun: museprogram.WakesInRun,
+		name: "muse", typed: "muse", title: museprogram.Title, remove: museprogram.Remove, afterRemove: museAfterRemove, asksHookTrust: true, run: museRun, opensInRun: museprogram.WakesInRun,
 		packageFolder: museprogram.PackageFolder, pluginRootEnvs: []string{"MUSE_PLUGIN_ROOT"}, partManifest: filepath.Join(museprogram.ManifestDir, "plugin.json"),
 		plugin: func() aiPlugin {
 			return aiPlugin{
 				name: "muse", program: "muse", manifest: museprogram.ManifestDir, list: []string{"plugins", "list", "--json"},
 				installFolder: museprogram.InstallPlugin, status: museprogram.PluginStatus,
-				installNote: func(string) string {
-					if museprogram.WakesInRun {
-						return museprogram.InstallNoteInRun
-					}
-					return museprogram.InstallNote
-				},
+				installNote: museAfterInstall,
 				setEnabled: func(executable string, enabled bool) error {
 					return runPluginCommand(executable, museprogram.SetEnabledArgs(enabled)...)
 				},
