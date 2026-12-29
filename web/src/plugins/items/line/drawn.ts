@@ -5,12 +5,12 @@ import type { ConnectorData, Point } from "../../../plugin-api"
 import { type DrawnPath, endOwners, type PortArea, vertexAt } from "../../base"
 import { captionBox, captionLabel, captionLines } from "./caption"
 import { type Head, headDraw } from "./heads"
-import { endAtOf, partLoop } from "./part-ends"
+import { endAtOf, type LineRouteInput, partLoop } from "./part-ends"
 import { areaOn, BEND_MARGIN, type EndOn, endOnProps, holdsFigure, lineEndAreaOf, type PlacedLine } from "./placed"
 import { fewestRoute, type Route, route, sideAt } from "./route"
 import { scopeObstacles } from "./route-avoid"
 import { alignedEnds, isAligned, perimeterAt } from "./route-ends"
-import type { EndMemory, RouteInput, RouteShape, Segment } from "./route-shape"
+import type { EndMemory, RouteShape, Segment } from "./route-shape"
 import { selfLoop } from "./selfloop"
 import { keepApart, type Routed, separateEnds, splitVertices, type UntangleMemo, untangleLines } from "./spread"
 
@@ -52,7 +52,7 @@ export interface DrawOptions {
 // 線ごとの道筋の覚え（描く側が持つ）。rects は前に描いた形のつながる範囲（JSON）。それが同じなら、線の項目が同じ線は道筋の入力も作り直さない
 export interface LineCache {
   rects: string
-  lines: Map<string, { line: string; key: string; input: RouteInput; route: Route; on: EndOns }>
+  lines: Map<string, { line: string; key: string; input: LineRouteInput; route: Route; on: EndOns }>
   untangled?: UntangleMemo // もつれを減らす直し（spread.ts の untangleLines）の、線ごとの覚え
 }
 export const newLineCache = (): LineCache => ({ rects: "", lines: new Map() })
@@ -80,7 +80,11 @@ function painted(points: Point[], start: Head | undefined, end: Head | undefined
 
 // 2 つの形を結ぶ線の道筋を決める入力（ほかの形は、道筋に関わりうるものだけ）。rects は形のつながる範囲（辺の真ん中だけにつなぐ形は、端を頂点に限る）。
 // 両端の形の四角が無い線と、自分に戻る線は null
-export function routeInputOf(l: PlacedLine, rects: ReadonlyMap<string, PortArea>, elbow: boolean): RouteInput | null {
+export function routeInputOf(
+  l: PlacedLine,
+  rects: ReadonlyMap<string, PortArea>,
+  elbow: boolean,
+): LineRouteInput | null {
   return resolvedEnds(l, rects, elbow)?.input ?? null
 }
 
@@ -91,8 +95,8 @@ function resolvedEnds(
   l: PlacedLine,
   rects: ReadonlyMap<string, PortArea>,
   elbow: boolean,
-  routeOf: (input: RouteInput) => Route = fewestRoute,
-): { input: RouteInput; route: Route | null; on: EndOns } | null {
+  routeOf: (input: LineRouteInput) => Route = fewestRoute,
+): { input: LineRouteInput; route: Route | null; on: EndOns } | null {
   const a = lineEndAreaOf(rects, l, "from")
   const b = lineEndAreaOf(rects, l, "to")
   if (!a || !b || l.from === l.to) return null
@@ -127,7 +131,7 @@ function inputOf(
   elbow: boolean,
   a: PortArea,
   b: PortArea,
-): RouteInput {
+): LineRouteInput {
   const own = endOwners([l.from, l.to], rects)
   const input = {
     a,
@@ -209,10 +213,10 @@ export function drawLines(
       continue
     }
     // 辺の真ん中だけにつなぐ形から出る線は、始点を分けた頂点に置く
-    const withVertex = (input: RouteInput): RouteInput =>
+    const withVertex = (input: LineRouteInput): LineRouteInput =>
       v && input.exitAt == null ? { ...input, exitAt: perimeterAt(input.a, vertexAt(input.a, v)) } : input
     // 留まる辺が無ければ、折れ目の一番少ない形
-    const drawRoute = (base: RouteInput): Route => {
+    const drawRoute = (base: LineRouteInput): Route => {
       const r = memory ? route({ ...base, memory }) : fewestRoute(base)
       if (!memory || !loose) return r
       const best = fewestRoute(base)
