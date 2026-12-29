@@ -183,6 +183,25 @@ func TestToolsDoNotDependOnTheCatalog(t *testing.T) {
 	}
 }
 
+// 作業の有無を AI が応答中かどうかと取り違えないように、公開する説明で区別する。
+func TestListWorkroomsActivityDescription(t *testing.T) {
+	got := talk(t, &fakeAPI{}, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
+	for _, one := range got[0]["result"].(map[string]any)["tools"].([]any) {
+		tool := one.(map[string]any)
+		if tool["name"] != "list_workrooms" {
+			continue
+		}
+		desc := tool["description"].(string)
+		for _, want := range []string{"working means the workroom has current work", "idle means it has none", "does not tell you whether the AI is responding"} {
+			if !strings.Contains(desc, want) {
+				t.Errorf("list_workrooms description missing %q", want)
+			}
+		}
+		return
+	}
+	t.Fatal("list_workrooms missing from tools/list")
+}
+
 func TestJoinRulesAndRequest(t *testing.T) {
 	api := &fakeAPI{answer: `{"ok":true,"participant":"p7"}`}
 	// ADE のワークスペースの名前と AI の UI は AI が渡さず、MCP が添える
