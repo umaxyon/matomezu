@@ -72,8 +72,8 @@ type updater struct {
 	output  func(name string, args ...string) (string, error)
 	// pluginInstalled は、AI のプログラム ai（claude・codex）に matomezu のプラグインが入っているか
 	pluginInstalled func(ai, executable string) bool
-	// appInstalled は、AI のプログラムのデスクトップアプリに、別に入れる部品が入っているか
-	appInstalled func(aiClient) bool
+	// installedWithoutProgram は、AI のプログラムのコマンドが無くても、部品が入っていると分かるか（デスクトップアプリに別に入れる部品か、ファイルで置いた部品）
+	installedWithoutProgram func(aiClient) bool
 	// partsInstalled は、AI のプログラムの設定に書いて入れる部品（aiClients の parts）が入っているか
 	partsInstalled func(c aiClient) bool
 	// restartServer は、古い常駐を新しい版で立て直す（立っていなければ何もしない）
@@ -113,16 +113,13 @@ func (c *updateCmd) Run() error {
 			if err != nil {
 				return false
 			}
-			v, _, err := p.installed(executable)
+			v, _, err := p.installed(pluginAccess{executable: executable})
 			return err == nil && v != ""
 		},
-		appInstalled: func(c aiClient) bool {
-			app := appOf(c)
-			return app != nil && app.installed()
-		},
-		partsInstalled: func(c aiClient) bool { return c.parts.installed() },
-		restartServer:  restartOlderServer,
-		forgetPaneKeys: forgetPaneKeys,
+		installedWithoutProgram: installedWithoutProgram,
+		partsInstalled:          func(c aiClient) bool { return c.parts.installed() },
+		restartServer:           restartOlderServer,
+		forgetPaneKeys:          forgetPaneKeys,
 	}
 	u.updateApp = func(from string) error {
 		if c.Placed {
@@ -179,7 +176,7 @@ func (u updater) update(in installer, known bool, from string) error {
 		if ai.app != nil {
 			install = append(install, "--installed-only")
 		}
-		if (err != nil || !u.pluginInstalled(program, executable)) && !u.appInstalled(ai) {
+		if (err != nil || !u.pluginInstalled(program, executable)) && !u.installedWithoutProgram(ai) {
 			continue
 		}
 		if err := u.run(self, install...); err != nil {

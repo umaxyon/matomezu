@@ -41,7 +41,7 @@ type AllowFile struct {
 
 // SharedAllows は、dir（利用者のホーム）の、CLI とデスクトップ版が共に読む設定。アプリも書く
 func SharedAllows(dir string) AllowFile {
-	return AllowFile{filepath.Join(dir, ".gemini", "config", "config.json"), []string{"userSettings", "globalPermissionGrants"}}
+	return AllowFile{Files{Home: dir}.config(), []string{"userSettings", "globalPermissionGrants"}}
 }
 
 // CLIAllows は、dir（利用者のホーム）の、CLI だけが読む設定。matomezu はここに許可を書かず、あれば消す
