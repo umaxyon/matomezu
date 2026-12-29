@@ -184,6 +184,20 @@ test("紙の外にある箱があっても、紙の中の箱を押し出す・�
   expect(planPlace(before, "n", r(1100, 300), PAPER)).toBeNull()
 })
 
+test("前から紙の外にある箱を押すときは、さらに外へは出さない。直角の向きへ押すのと、縮めて収めるのはできる", () => {
+  const before = rects({ a: r(900, 100), out: r(1040, 100) }) // out は右へ 17 はみ出している
+  expect(pushFrom(before, "a", r(900, 100, 200), PAPER)).toBeNull()
+  // 増えた分だけ縮めれば収まる（はみ出しの量は前と同じ）
+  const shrunk = pushFrom(before, "a", r(900, 100, 150), PAPER, floor({ out: { w: 50, h: 28 } }))!.get("out")!
+  expect(shrunk.x).toBe(1050 + GAP)
+  expect(shrunk.x + shrunk.w).toBe(1140)
+  // 置いた箱は、右へ押せないので下へ押す
+  expect(planPlace(before, "n", r(1000, 80), PAPER)!.get("out")).toEqual(r(1040, 80 + 60 + GAP))
+  // はみ出した向きと直角の向き（上）へは押せる
+  const up = pushFrom(rects({ out: r(-20, 100), a: r(-20, 300) }), "a", r(0, 160, 100, 200), PAPER)
+  expect(up!.get("out")).toEqual(r(-20, 160 - GAP - 60))
+})
+
 test("紙の外に形があるページでも、離れた所に置け、紙の中の形を広げられる", () => {
   const first = ready()
   place(first, 100, 100, 100)
