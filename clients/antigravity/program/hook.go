@@ -100,7 +100,7 @@ func (h Hooks) Model(in Input) []byte {
 	return Empty
 }
 
-// sendModel は、会話のモデルと effort を常駐に知らせ、知らせたモデルを会話の成果物のフォルダに書き留める（常駐が立っていなければ書き留めない。立ったあとの呼び出しで知らせる）
+// sendModel は、会話のモデルと effort を常駐に知らせ、知らせたモデルを会話の成果物のフォルダに書き留める（常駐が受け取らなければ書き留めない。次の呼び出しで知らせる）
 func (h Hooks) sendModel(hook agenthook.Input, in Input) {
 	if in.ModelName == "" {
 		return

@@ -10,12 +10,12 @@ import (
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
-// SendModel は、フックが知らせるモデルを常駐に送る（部品が effort を読んでいれば添える）。モデルかセッション id が無いか、常駐が立っていなければ何もしない（答えは読まない）
+// SendModel は、フックが知らせるモデルを常駐に送る（部品が effort を読んでいれば添える）。モデルかセッション id が無いか、常駐が立っていなければ何もしない。常駐が受け取ったかを返す
 func (p Ports) SendModel(hook Input) (sent bool) {
 	return hook.model() != "" && p.SendSession(hook)
 }
 
-// SendSession は、セッションが AI のプログラムのどのプロセスで動いているかを、分かればモデルを添えて常駐に送る（モデルが空なら、常駐は参加者の結び直しだけを行う）。常駐が立っていて送ったかを返す
+// SendSession は、セッションが AI のプログラムのどのプロセスで動いているかを、分かればモデルを添えて常駐に送る（モデルが空なら、常駐は参加者の結び直しだけを行う）。常駐が受け取ったかを返す
 func (p Ports) SendSession(hook Input) (sent bool) {
 	api := p.API(aiwire.ModelPath)
 	if api == nil || hook.SessionID == "" {
@@ -23,8 +23,8 @@ func (p Ports) SendSession(hook Input) (sent bool) {
 	}
 	body := aiwire.ModelReport{SessionID: hook.SessionID, Model: hook.model(), Host: hook.Host, HostSpace: HostSpace(hook.Host), Effort: hook.Effort}
 	b, _ := json.Marshal(body)
-	_, _ = api(b)
-	return true
+	_, err := api(b)
+	return err == nil
 }
 
 // ContextReader は、フックの入力から、そのセッションの今のコンテキストの量と AI の側の上限を読む物（その AI の事情。読めなければゼロ値）

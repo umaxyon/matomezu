@@ -48,6 +48,7 @@ const fakeProcesses = (answer: string | Ran = "") => {
   const p: Processes = {
     run: async (_m, args, input) => {
       runs.push({ args, input })
+      if (args.join(" ") === "opencode hook model") return { out: `{"sent":true}\n` }
       if (!["opencode hook prompt", "opencode hook compacted"].includes(args.slice(0, 3).join(" "))) return { out: "" }
       return typeof answer === "string" ? { out: answer } : answer
     },
@@ -465,6 +466,56 @@ describe("モデル", () => {
       [["opencode", "hook", "model"], { session_id: id, model: "opencode/other", effort: { level: "" } }],
       [["opencode", "hook", "model"], { session_id: id, model: "opencode/other", effort: { level: "high" } }],
     ])
+  })
+
+  const model = { providerID: "opencode", id: "deepseek" }
+  const say = async () => {}
+
+  test("ターンが始まったら、変わっていなくても 1 度知らせる（起こす知らせで始まったターンも）", async () => {
+    const { session } = fakeSession()
+    const { p, runs } = fakeProcesses()
+    const id = sessionID()
+    const sends = () => runs.filter(r => r.args[2] === "model").length
+    const calls = async () => {
+      await sendModel(session, m, { sessionID: id, model }, p)
+      await sendModel(session, m, { sessionID: id, model }, p)
+    }
+    await calls()
+    expect(sends()).toBe(1)
+    await talked(session, m, say, { sessionID: id, prompt: { text: "hi" } }, p)
+    await calls()
+    expect(sends()).toBe(2)
+    const wake = { id: `w_${id}`, role: "user", metadata: { matomezu: "wake" }, content: [{ text: "PING" }] }
+    await wokenTurn(session, m, say, { sessionID: id, messages: [wake] }, p)
+    await calls()
+    expect(sends()).toBe(3)
+  })
+
+  test("知らせたと答えが無ければ次の呼び出しで送り直し、送っている間の呼び出しは重ねて送らない", async () => {
+    const { session } = fakeSession()
+    const { p } = fakeProcesses()
+    const id = sessionID()
+    const answers: ((out: string) => void)[] = []
+    const run: Processes["run"] = () => new Promise(resolve => answers.push(out => resolve({ out })))
+    const send = (id_ = model.id) =>
+      sendModel(session, m, { sessionID: id, model: { ...model, id: id_ } }, { ...p, run })
+    const first = send()
+    await send()
+    expect(answers.length).toBe(1)
+    answers[0]?.("")
+    await first
+    const second = send()
+    await Bun.sleep(0)
+    expect(answers.length).toBe(2)
+    // 前のモデルの失敗があとから分かっても、今のモデルの控えは消さない
+    const other = send("other")
+    await Bun.sleep(0)
+    answers[2]?.(`{"sent":true}`)
+    await other
+    answers[1]?.("")
+    await second
+    await send("other")
+    expect(answers.length).toBe(3)
   })
 })
 

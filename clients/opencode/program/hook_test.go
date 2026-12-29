@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -90,7 +91,7 @@ func TestHooksWithoutServer(t *testing.T) {
 	out.Reset()
 	in := aHook(`{"session_id":"S","model":"m"}`)
 	h.AfterCompact(&out, in)
-	h.Model(in)
+	h.Model(&out, in)
 	if out.Len() != 0 {
 		t.Errorf("answered without a server: %q", out.String())
 	}
@@ -119,12 +120,29 @@ func TestPrompt(t *testing.T) {
 	}
 }
 
+// 常駐がモデルを受け取れなければ、送ったと答えない
+func TestModelNotTaken(t *testing.T) {
+	h := fakeHooks(&hookSteps{}, nil)
+	h.API = func(string) agenthook.API {
+		return func([]byte) ([]byte, error) { return nil, errors.New("down") }
+	}
+	var out bytes.Buffer
+	h.Model(&out, aHook(`{"session_id":"S","model":"m"}`))
+	if out.Len() != 0 {
+		t.Errorf("answered: %q", out.String())
+	}
+}
+
 // プラグインが渡すコンテキストの量とモデルを、会話の id で知らせる
 func TestUseAndModel(t *testing.T) {
 	s := &hookSteps{}
 	h := fakeHooks(s, nil)
 	h.ContextUse(strings.NewReader(`{"session_id":"S","used":10,"limit":100}`))
-	h.Model(aHook(`{"session_id":"S","model":"m","effort":{"level":"high"}}`))
+	var out bytes.Buffer
+	h.Model(&out, aHook(`{"session_id":"S","model":"m","effort":{"level":"high"}}`))
+	if out.String() != "{\"sent\":true}\n" {
+		t.Errorf("model answer: %q", out.String())
+	}
 	h.ContextUse(strings.NewReader("broken"))
 	s.check(t, "context-use", "model")
 	if use, _ := s.bodies["context-use"]["contextUse"].(map[string]any); use["used"] != 10.0 || s.bodies["model"]["effort"] != "high" {

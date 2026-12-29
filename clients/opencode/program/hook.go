@@ -51,10 +51,12 @@ func (h Hooks) sendEvent(hook agenthook.Input, name string) {
 	h.SendContextUse(hook, nil)
 }
 
-// Model は、会話のモデルと effort を知らせる
-func (h Hooks) Model(hook agenthook.Input) {
+// Model は、会話のモデルと effort を知らせ、常駐が受け取ったら {"sent":true} を書く（書かなければ、プラグインが次のモデルの呼び出しで送り直す）
+func (h Hooks) Model(out io.Writer, hook agenthook.Input) {
 	hook.Effort = &hook.EffortSetting.Level
-	h.SendModel(hook)
+	if h.SendModel(hook) {
+		_ = json.NewEncoder(out).Encode(map[string]bool{"sent": true})
+	}
 }
 
 // Edit は、標準入力 stdin の会話 session_id（cwd はそのフォルダ）が編集したファイル paths の worktree を常駐に知らせ、AI に渡す文を {notice} で書く

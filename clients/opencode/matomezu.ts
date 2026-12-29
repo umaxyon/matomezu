@@ -472,6 +472,8 @@ const JOINED_NONE = "none"
 
 // answerTurn は、ターンの始まり turn を matomezu m に知らせ、答えを会話に当てて（文脈の項目・題名・利用者に見せる文）、このモデルの呼び出しに足す文と参加の有無を返す
 const answerTurn = async (session: SessionApi, m: Matomezu, say: Say, turn: Turn, p: Processes) => {
+  // 常駐は起動し直すとモデルを忘れることがあるので、ターンごとに 1 度は sendModel に送らせる
+  models().delete(turn.sessionID)
   // 待つアノテーションは matomezu が添える。--host は渡さない（matomezu opencode hook prompt）
   const args = ["opencode", "hook", "prompt"]
   if (turn.woken) args.push("--woken")
@@ -654,15 +656,19 @@ export const compactedTurn = async (
 // variant を選んでいないときに opencode が入れる名前（opencode v2.3.0 の context のフックで確かめた）
 const NO_VARIANT = "default"
 
-// sendModel は、会話 e のモデルか effort が前に知らせた物と違えば、matomezu m に知らせる（--host は opencode hook prompt と同じ理由で渡さない）
+// sendModel は、会話 e のモデルか effort を、そのターンでまだ知らせていないか前に知らせた物と違えば、matomezu m に知らせる（--host は opencode hook prompt と同じ理由で渡さない）。
+// 送っている間の呼び出しが重ねて送らないよう先に覚え、matomezu が知らせたと答えなければ忘れて、次のモデルの呼び出しで送り直す（答えを持たない古い matomezu には、呼び出しのたびに送る）
 export const sendModel = async (session: SessionApi, m: Matomezu, e: ContextEvent, p: Processes = processes) => {
   const model = e.model?.id ? [e.model.providerID, e.model.id].filter(Boolean).join("/") : ""
   const variant = e.model?.variant ?? ""
   const level = variant === NO_VARIANT ? "" : variant
   const told = JSON.stringify([model, level])
-  if (model === "" || models().get(e.sessionID) === told || (await isChild(session, e.sessionID))) return
+  if (model === "" || (await isChild(session, e.sessionID)) || models().get(e.sessionID) === told) return
   models().set(e.sessionID, told)
-  await p.run(m, ["opencode", "hook", "model"], JSON.stringify({ session_id: e.sessionID, model, effort: { level } }))
+  const input = JSON.stringify({ session_id: e.sessionID, model, effort: { level } })
+  const ran = await p.run(m, ["opencode", "hook", "model"], input)
+  const { sent } = readAnswer(ran.out) as { sent?: boolean }
+  if (sent !== true && models().get(e.sessionID) === told) models().delete(e.sessionID)
 }
 
 // ツールを使い終えたフック（tool の execute.after）が受け取る物のうち、使う所

@@ -5,7 +5,7 @@
 //   AI に足す文を、その会話の文脈の項目（instructions の entry）に入れ、題名があれば会話の題名にする
 // - 起こす知らせで始まったターン（synthetic の入力。prompt のフックは走らない）: 最初のモデルの呼び出しの context のフックで、--woken を付けて同じことをする
 // - コンテキストの量（session.step.started と session.step.ended）: 直近の量とモデルの上限を matomezu opencode hook context-use で知らせる
-// - モデル（context のフック）: 会話のモデルが変わったら matomezu opencode hook model で知らせる
+// - モデル（context のフック）: 会話のモデルを、ターンの頭と、変わったときに matomezu opencode hook model で知らせる（届かなければ次の呼び出しで送り直す）
 // - 参加を伝える文: ターンごとの文とは別の文脈の項目に持ち続ける（ターンごとの項目は足す文が無いターンに消すので、opencode が「無視せよ」と会話に足す）。
 //   会話のコンパクト（compaction のフックで印を付ける）のあとの最初のモデルの呼び出しで、matomezu opencode hook compacted で取り直して置き換える
 // - 利用者に見せる文（hook prompt の答えの message）: プラグインの RPC の知らせで、その会話を開いている TUI に渡す（TUI のプラグイン tui.ts がトーストで出す）
@@ -166,10 +166,10 @@ export default {
       onActive(seen(), e.sessionID)
       // 起こす知らせで始まったターンでは、prompt のフックが走らない
       turns.add(e.sessionID)
-      // モデルを呼ぶたびに走るので、モデルの知らせは待たせない
-      void quietly(() => sendModel(ctx.session, m, e))
       const compacted = await textsOf(() => compactedTurn(ctx.session, m, e))
       const woken = await textsOf(() => wokenTurn(ctx.session, m, say, e))
+      // モデルを呼ぶたびに走るので、モデルの知らせは待たせない。起こす知らせのターンの頭でも送るよう、wokenTurn のあとに呼ぶ
+      void quietly(() => sendModel(ctx.session, m, e))
       // 足すのは、会話の最後の物を見る wokenTurn のあと
       addUpdates(e, [...compacted, ...woken, ...worktreeTurn(e)])
     })
