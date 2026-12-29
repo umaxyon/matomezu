@@ -227,19 +227,20 @@ export function Asked({
           >
             {t("Close without answering")}
           </ActionButton>
-          <span className={styles.gap} />
-          {at > 0 && <ActionButton onClick={() => go(at - 1)}>{t("Back")}</ActionButton>}
-          <ActionButton
-            ref={isAnswered ? next : undefined}
-            primary
-            onClick={() => {
-              if (!last) return go(at + 1)
-              keepText()
-              review()
-            }}
-          >
-            {t("Next")}
-          </ActionButton>
+          <div className={styles.onward}>
+            {at > 0 && <ActionButton onClick={() => go(at - 1)}>{t("Back")}</ActionButton>}
+            <ActionButton
+              ref={isAnswered ? next : undefined}
+              primary
+              onClick={() => {
+                if (!last) return go(at + 1)
+                keepText()
+                review()
+              }}
+            >
+              {t("Next")}
+            </ActionButton>
+          </div>
         </footer>
       )}
     </>

@@ -420,22 +420,52 @@
 
 /* ボタンの行: 列の下に留める。
    左のボタンは、ステージの左下に浮かぶ道具の切り替え（左から 8px・幅 60px）に重ならないよう、ステージの左から --question-clear-left より右に置く。
-   列は真ん中に寄るので、ステージの左から列の左までの間（(100cqw - 880px) / 2。880px は .column の最大の幅）を引いた分だけ左を空ける */
+   列は真ん中に寄るので、ステージの左から列の左までの間（(100cqw - 880px) / 2。880px は .column の最大の幅）を引いた分だけ左を空ける。
+   1 行に収まらなければ、右のボタンの組を次の行へ送り、どの行も幅いっぱいに広げて両端をそろえる。1 つでも収まらない長い文言は、ボタンの中で折り返す */
 .buttons {
   --question-clear-left: 76px;
   grid-column: 1 / -1;
   position: sticky;
   bottom: 0;
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
   padding: 12px 22px;
-  padding-left: max(22px, var(--question-clear-left) - max(0px, (100cqw - 880px) / 2));
+  --question-buttons-left: max(22px, var(--question-clear-left) - max(0px, (100cqw - 880px) / 2));
+  --question-buttons-width: calc(min(100cqw, 880px) - var(--question-buttons-left) - 22px);
+  padding-left: var(--question-buttons-left);
   border-top: 1px solid var(--skin-border);
   background: var(--skin-surface);
 }
-.gap {
-  flex: 1;
+/* 右のボタンの組（戻る・次へ／サブミット）。左のボタンと同じ行にあれば、行の余りはこの組が取り、左のボタンは広がらない */
+.onward {
+  display: flex;
+  flex: 99999 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+/* 組の中の余りの取り手。組が行の幅より狭い（左のボタンと同じ行にある）ときは余りを全部取って、ボタンを元の幅で右に寄せる。
+   組が行の幅いっぱい（次の行へ送られた）なら幅 0 になり、余りはボタンが取る。8px は、幅の端数と列の枠線を見込んだ遊び */
+.onward::before {
+  content: "";
+  flex: 99999 1 0;
+  max-width: max(0px, (var(--question-buttons-width) - 100% - 8px) * 999);
+  margin-right: -8px; /* 隣との gap を打ち消す */
+}
+/* 狭いときは、枠のあるボタンと無いボタンの高さもそろえる */
+@container (max-width: 639.98px) {
+  .onward {
+    align-items: stretch;
+  }
+}
+.buttons button {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* 確かめの行: 印・問いの名前・直す／答える・答え。押すとその問いに戻る */

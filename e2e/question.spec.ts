@@ -1,6 +1,6 @@
 // クエスチョンの問いの画面: 問いの文はマークダウンで描き、題と文はなぞって選べる。説明のページは、問いの文の下の札から開く
-import { expect, test } from "./fixtures"
-import { aiPerform, fullIds } from "./helpers/ai"
+import { expect, type Locator, test } from "./fixtures"
+import { aiPerform, fullIds, userPerform } from "./helpers/ai"
 import { dragSelect } from "./helpers/text-drag"
 import { openFirstBook, stagesUrl } from "./helpers/url"
 
@@ -130,6 +130,102 @@ test("ステージが狭く列が左に寄っても、［答えずに閉じる�
   // 縦は重なる高さにあり、横で離れている
   expect(c.y < s.y + s.height && s.y < c.y + c.height).toBe(true)
   expect(c.x).toBeGreaterThanOrEqual(s.x + s.width)
+})
+
+test("画面が狭いとクエスチョンのボタンは次の行へ折り返して両端がそろい、文言の長い言語でも、どの段でも全部が見えて道具の切り替えと重ならない", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await openFirstBook(page)
+  const asked = await aiPerform(page, {
+    action: "@matomezu/question:question-ask",
+    args: {
+      title: "狭い所の相談",
+      questions: ["一つ目", "二つ目"].map(title => ({
+        title,
+        question: "どちらに置きますか",
+        choices: { pick: "one", options: [{ label: "左" }, { label: "右" }] },
+      })),
+    },
+  })
+  expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
+  const { book, pages } = (await fullIds(page, asked.result)) as { book: string; pages: string[] }
+  const footer = page.locator("footer")
+  // ボタンの行ごとの左端と右端。枠のある物と無い物で高さが違うので、行は縦の真ん中で見分ける
+  const rowsOf = (buttons: Locator) =>
+    buttons.evaluateAll(all => {
+      const rows = new Map<number, { left: number; right: number }>()
+      for (const r of all.map(b => b.getBoundingClientRect())) {
+        const middle = Math.round((r.top + r.bottom) / 2)
+        const row = rows.get(middle) ?? { left: r.left, right: r.right }
+        rows.set(middle, { left: Math.min(row.left, r.left), right: Math.max(row.right, r.right) })
+      }
+      return [...rows.values()]
+    })
+  const rows = async () => (await rowsOf(footer.getByRole("button"))).length
+  // 行どうしの、左端と右端のずれの大きい方
+  const uneven = async (buttons: Locator) => {
+    const all = await rowsOf(buttons)
+    const spread = (values: number[]) => Math.max(...values) - Math.min(...values)
+    return Math.max(spread(all.map(r => r.left)), spread(all.map(r => r.right)))
+  }
+  const allShown = async (names: string[], tool: string) => {
+    for (const width of [300, 400, 480, 1280]) {
+      await page.setViewportSize({ width, height: 700 })
+      await expect(footer.getByRole("button")).toHaveText(names)
+      const switcher = page.getByRole("button", { name: tool, exact: true })
+      await expect(switcher).toBeVisible()
+      for (const button of await footer.getByRole("button").all()) {
+        await expect(button).toBeInViewport({ ratio: 1 })
+        const s = (await switcher.boundingBox())!
+        await expect.poll(async () => (await button.boundingBox())!.x).toBeGreaterThanOrEqual(s.x + s.width)
+      }
+      await expect.poll(() => uneven(footer.getByRole("button"))).toBeLessThan(1)
+      if (width === 300 && names.length === 3) await expect.poll(rows).toBeGreaterThan(1)
+      if (width === 1280) await expect.poll(rows).toBe(1)
+    }
+  }
+  const left = page.getByRole("button", { name: "左", exact: true })
+  const pickLeft = async () => {
+    if ((await left.getAttribute("aria-pressed")) !== "true") await left.click()
+    await expect(left).toHaveAttribute("aria-pressed", "true")
+  }
+  const languages = [
+    { close: "答えずに閉じる", back: "戻る", next: "次へ", submit: "サブミット", tool: "選択ツール" },
+    { close: "Ohne Antwort schließen", back: "Zurück", next: "Weiter", submit: "Absenden", tool: "Auswahlwerkzeug" },
+  ]
+  for (const { close, back, next, submit, tool } of languages) {
+    if (close !== "答えずに閉じる") {
+      const german = { values: { "@matomezu/base:lang": "@matomezu/language-de:de" } }
+      expect((await userPerform(page, "@matomezu/base:settings-set", german)).ok).toBe(true)
+    }
+    await page.goto(stagesUrl([{ book, page: pages[0]! }]))
+    await allShown([close, next], tool)
+    await page.setViewportSize({ width: 300, height: 700 })
+    await pickLeft()
+    await footer.getByRole("button", { name: next }).click()
+    await allShown([close, back, next], tool)
+    await page.setViewportSize({ width: 300, height: 700 })
+    await pickLeft()
+    await footer.getByRole("button", { name: next }).click()
+    await allShown([close, back, submit], tool)
+  }
+
+  // 常駐に断らせる。断られたときのボタンも全部見えて、押せる
+  await page.route("**/api/perform", async route => {
+    const body = route.request().postData() ?? ""
+    await route.continue({ postData: body.replace('"outcome":"submitted"', '"outcome":"submitted","sheet":"nope"') })
+  })
+  await page.setViewportSize({ width: 300, height: 700 })
+  await footer.getByRole("button", { name: "Absenden" }).click()
+  const again = page.getByRole("button", { name: "Erneut absenden" })
+  const toAnswers = page.getByRole("button", { name: "Zurück zu den Antworten" })
+  await expect(again).toBeInViewport({ ratio: 1 })
+  await expect(toAnswers).toBeInViewport({ ratio: 1 })
+  await expect.poll(() => uneven(again.or(toAnswers))).toBeLessThan(1)
+  await page.unroute("**/api/perform")
+  await again.click()
+  await expect(page.getByText("Beantwortet", { exact: true })).toBeVisible()
 })
 
 test("サブミットは、常駐が答えるまで「送っています」を出し、断られたら「送れませんでした」に替わる。もう一度サブミットすると回答済みになる", async ({
