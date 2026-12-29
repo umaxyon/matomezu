@@ -39,9 +39,44 @@ func TestLoadFollowsNpmConfig(t *testing.T) {
 		{"other scope", nil, home, "@them/hello", "http://home.example/"},
 		{"default", nil, t.TempDir(), "hello", Default},
 	} {
-		got := Load(func(k string) string { return c.env[k] }, c.home).Registry(c.pkg)
-		if got != c.want {
-			t.Errorf("%s: Registry(%q) = %q; want %q", c.name, c.pkg, got, c.want)
+		got, err := Load(func(k string) string { return c.env[k] }, c.home).Registry(c.pkg)
+		if err != nil || got != c.want {
+			t.Errorf("%s: Registry(%q) = %q, %v; want %q", c.name, c.pkg, got, err, c.want)
+		}
+	}
+}
+
+// レジストリの ${名前} は環境変数の値にする。値が無ければ、その名前を添えて断る
+func TestRegistryTakesEnvironmentVariables(t *testing.T) {
+	home := t.TempDir()
+	rc := "registry=https://${REG_HOST}/npm\n@you:registry=${YOU_REGISTRY}\n"
+	if err := os.WriteFile(filepath.Join(home, ".npmrc"), []byte(rc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name  string
+		env   map[string]string
+		pkg   string
+		want  string
+		unset string
+	}{
+		{"part of the URL", map[string]string{"REG_HOST": "reg.example"}, "hello", "https://reg.example/npm/", ""},
+		{"the whole URL of a scope", map[string]string{"YOU_REGISTRY": "https://you.example/"}, "@you/hello", "https://you.example/", ""},
+		{"env", map[string]string{"npm_config_registry": "https://${REG_HOST}/env", "REG_HOST": "reg.example"}, "hello", "https://reg.example/env/", ""},
+		{"unset", nil, "hello", "", "REG_HOST"},
+		{"unset of a scope", map[string]string{"REG_HOST": "reg.example"}, "@you/hello", "", "YOU_REGISTRY"},
+	} {
+		cfg := Load(func(k string) string { return c.env[k] }, home)
+		got, err := cfg.Registry(c.pkg)
+		if c.unset != "" {
+			_, err = cfg.Latest(context.Background(), http.DefaultClient, c.pkg)
+			if !errors.Is(err, ErrRegistryUnset) || !strings.Contains(err.Error(), c.unset) {
+				t.Errorf("%s: err = %v; want %v with %s", c.name, err, ErrRegistryUnset, c.unset)
+			}
+			continue
+		}
+		if err != nil || got != c.want {
+			t.Errorf("%s: Registry(%q) = %q, %v; want %q", c.name, c.pkg, got, err, c.want)
 		}
 	}
 }
@@ -167,11 +202,11 @@ func TestTokenGoesOnlyWhereItsKeyNames(t *testing.T) {
 	}, nil)
 	host := strings.TrimPrefix(r.srv.URL, "http://")
 	home := t.TempDir()
-	rc := "@you:registry=" + r.srv.URL + "/\n//" + host + "/:_authToken=${MY_TOKEN}\n"
+	rc := "@you:registry=${MY_REGISTRY}\n//" + host + "/:_authToken=${MY_TOKEN}\n"
 	if err := os.WriteFile(filepath.Join(home, ".npmrc"), []byte(rc), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	env := map[string]string{"MY_TOKEN": "secret"}
+	env := map[string]string{"MY_TOKEN": "secret", "MY_REGISTRY": r.srv.URL}
 	cfg := Load(func(k string) string { return env[k] }, home)
 	if _, err := cfg.Fetch(context.Background(), http.DefaultClient, "@you/hello", 100); err != nil {
 		t.Fatal(err)

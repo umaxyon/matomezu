@@ -2,7 +2,8 @@ package npmreg
 
 // npm のレジストリから、パッケージの版の表と中身を取って確かめる。npm は起動せず、パッケージのスクリプトも走らせない。
 // レジストリと認証は npm の設定の順に決める: 環境変数 npm_config_registry（大文字でも）→ 利用者の .npmrc（NPM_CONFIG_USERCONFIG か ~/.npmrc）の
-// registry=・@<スコープ>:registry=・//<ホストと道>/:_authToken= → https://registry.npmjs.org/。トークンは、その鍵が名指すホストと道の下にだけ、https か localhost のときに送る（リダイレクトの先も同じ）
+// registry=・@<スコープ>:registry=・//<ホストと道>/:_authToken= → https://registry.npmjs.org/。トークンは、その鍵が名指すホストと道の下にだけ、https か localhost のときに送る（リダイレクトの先も同じ）。
+// レジストリとトークンの値の ${名前} は、npm と同じく環境変数の値にする
 
 import (
 	"bufio"
@@ -42,14 +43,16 @@ var (
 	ErrRegistryUser = errors.New("the npm registry URL must not have a user name or a password in it: use _authToken in .npmrc")
 	// ErrPlainTarball は、https のレジストリが、https でない所のパッケージの中身を指した
 	ErrPlainTarball = errors.New("the npm registry is https, but it points to a package that is not on https")
+	// ErrRegistryUnset は、npm の設定のレジストリが ${名前} を持ち、その環境変数が常駐に無い
+	ErrRegistryUnset = errors.New("the npm registry in the npm settings names an environment variable that is not set")
 	// ErrTokenUnset は、.npmrc のトークンが ${名前} で、その環境変数が常駐に無い
 	ErrTokenUnset = errors.New("the token in .npmrc names an environment variable that is not set")
 )
 
 // Config は、npm の設定から読んだレジストリと認証
 type Config struct {
-	registry string
-	scopes   map[string]string // スコープ（@you）→ レジストリ
+	registry string            // ${名前} のまま
+	scopes   map[string]string // スコープ（@you）→ レジストリ（${名前} のまま）
 	tokens   map[string]string // //ホスト/道/ → トークン（${名前} のまま）
 	getenv   func(string) string
 }
@@ -63,7 +66,7 @@ func Load(getenv func(string) string, home string) Config {
 	}
 	c.readRC(rc)
 	if v := firstEnv(getenv, "npm_config_registry", "NPM_CONFIG_REGISTRY"); v != "" {
-		c.registry = withSlash(v)
+		c.registry = v
 	}
 	return c
 }
@@ -104,9 +107,9 @@ func (c *Config) readRC(path string) {
 		value = strings.Trim(strings.TrimSpace(value), `"'`)
 		switch {
 		case key == "registry":
-			c.registry = withSlash(value)
+			c.registry = value
 		case strings.HasPrefix(key, "@") && strings.HasSuffix(key, ":registry"):
-			c.scopes[strings.TrimSuffix(key, ":registry")] = withSlash(value)
+			c.scopes[strings.TrimSuffix(key, ":registry")] = value
 		case strings.HasPrefix(key, "//") && strings.HasSuffix(key, ":_authToken"):
 			c.tokens[withSlash(strings.TrimSuffix(key, ":_authToken"))] = value
 		}
@@ -121,16 +124,38 @@ func withSlash(u string) string {
 }
 
 // Registry は、パッケージ name を取るレジストリ（末尾は /。スコープのレジストリがあればそれ）
-func (c Config) Registry(name string) string {
+func (c Config) Registry(name string) (string, error) {
+	raw := c.registry
 	if scope, _, ok := strings.Cut(name, "/"); ok && strings.HasPrefix(scope, "@") {
 		if r, ok := c.scopes[scope]; ok {
-			return r
+			raw = r
 		}
 	}
-	return c.registry
+	reg, err := c.expand(raw, ErrRegistryUnset)
+	if err != nil {
+		return "", err
+	}
+	return withSlash(reg), nil
 }
 
 var envRef = regexp.MustCompile(`\$\{([^}]+)\}`)
+
+// expand は、npm の設定の値 raw の ${名前} を、環境変数の値にする。値の無い名前があれば、その名前を添えた errUnset
+func (c Config) expand(raw string, errUnset error) (string, error) {
+	var unset []string
+	out := envRef.ReplaceAllStringFunc(raw, func(m string) string {
+		name := envRef.FindStringSubmatch(m)[1]
+		v := c.getenv(name)
+		if v == "" {
+			unset = append(unset, name)
+		}
+		return v
+	})
+	if len(unset) > 0 {
+		return "", fmt.Errorf("%w: %s", errUnset, strings.Join(unset, ", "))
+	}
+	return out, nil
+}
 
 // Loopback は、host がこのマシンを指すか（localhost か、ループバックの IP）
 func Loopback(host string) bool {
@@ -201,20 +226,7 @@ func (c Config) token(u *url.URL) (string, error) {
 	if best == "" || !safe(u) {
 		return "", nil
 	}
-	raw := c.tokens[best]
-	var unset []string
-	out := envRef.ReplaceAllStringFunc(raw, func(m string) string {
-		name := envRef.FindStringSubmatch(m)[1]
-		v := c.getenv(name)
-		if v == "" {
-			unset = append(unset, name)
-		}
-		return v
-	})
-	if len(unset) > 0 {
-		return "", fmt.Errorf("%w: %s", ErrTokenUnset, strings.Join(unset, ", "))
-	}
-	return out, nil
+	return c.expand(c.tokens[best], ErrTokenUnset)
 }
 
 // Client は、取りに行くクライアント: https から http へ移るリダイレクトを断る。前の URL（署名付きの URL の鍵が入りうる）は、行き先に伝えない
@@ -322,7 +334,10 @@ func checkRegistry(raw string) error {
 }
 
 func (c Config) packument(ctx context.Context, client *http.Client, name string) (*packument, string, error) {
-	reg := c.Registry(name)
+	reg, err := c.Registry(name)
+	if err != nil {
+		return nil, "", err
+	}
 	if err := checkRegistry(reg); err != nil {
 		return nil, reg, err
 	}
