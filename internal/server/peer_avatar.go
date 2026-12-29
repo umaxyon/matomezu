@@ -36,8 +36,13 @@ func (h *Hub) peerHelloChanged(w http.ResponseWriter, r *http.Request) {
 	if e == nil {
 		return
 	}
-	// 知らせが続いても、確かめは 1 つずつにまとまる。レコードは、前の確かめが書いた物を見るよう、そのたびに読み直す
-	go e.peers.fetchOnce("hello "+from, func() {
+	go h.checkPeerOnce(e, "hello", from)
+}
+
+// checkPeerOnce は、ペアリングしたホスト from を確かめる。きっかけ why が続いても、確かめは 1 つずつにまとまる（fetchOnce）。
+// レコードは、前の確かめが書いた物を見るよう、そのたびに読み直す
+func (h *Hub) checkPeerOnce(e *hostEntrance, why, from string) {
+	e.peers.fetchOnce(why+" "+from, func() {
 		for _, rec := range h.pairedHostRecords() {
 			if rec.HostID == from {
 				h.checkPeer(e, rec, "")
