@@ -273,6 +273,9 @@ test("手元のプラグインメッセージを許可していなくても送�
   for (const host of ["masa@win BBBB", "mac BBBB", "masa@mac CCCC", "masa@mac BBB", "masa@mac"])
     expect(ask({ host }).ok).toBe(false)
   expect(ask().ok).toBe(true)
+  // 同じホストを指していれば、ホストエイリアスの書き方が違っても同じ頼み
+  for (const host of ["masa@mac bbbb", "masa@mac  BBBB", "masa@mac BBBBBB"]) expect(ask({ host }).ok).toBe(false)
+  expect(ask({ workroom: "ほか" }).ok).toBe(true)
   expect(a.act(T("trial-request-send"), {}, a.request().id).ok).toBe(true)
 })
 
