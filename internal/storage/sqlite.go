@@ -170,6 +170,9 @@ func (s *sqlStorage) apply(f func(tx *txn) error) error {
 }
 
 func (s *sqlStorage) Apply(b Batch) error {
+	if b.empty() {
+		return nil
+	}
 	step := b.steps()
 	err := s.apply(func(tx *txn) error {
 		for _, w := range b.Pages {

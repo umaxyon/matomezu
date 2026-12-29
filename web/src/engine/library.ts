@@ -78,9 +78,11 @@ export function systemFoldersOf(of: Assembled): string {
 
 // ホストが置いたレコードを引く口で、種類 subject の id のレコードが在るか（口が無いか、今渡されていなければ分からない）
 function recordThere(subject: string, id: string): boolean | undefined {
-  const reads = (globalThis as { matomezuHostReads?: () => boolean }).matomezuHostReads
-  const source = hostSource({})
-  return source && reads?.() ? source.byId(subject, id) !== undefined : undefined
+  const { matomezuHostReads: reads, matomezuHostHasRecord: has } = globalThis as {
+    matomezuHostReads?: () => boolean
+    matomezuHostHasRecord?: (subject: string, id: string) => boolean
+  }
+  return has && reads?.() ? has(subject, id) : undefined
 }
 
 // engine.ts の matomezuSettleLibrary の中身。pageKeys・folderKeys は行の鍵の並び（checkBookLines と同じ覚えで、読んだ行を使い回す）

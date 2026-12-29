@@ -116,7 +116,11 @@ export function serverClient(net: Net = browserNet): HostClient {
     instance?.receive(confirmed.world(), queue.bulks(), change)
     followLang()
   }
+  let begun = 0 // 始めた読みの数
+  let taken = 0 // 入れた読みのうち、いちばん後に始めた物の番号
+  // 読んで入れる。後に始めた読みをもう入れていれば、その間に変わった物を古い物に戻すので、答えを捨てる（前のつながりの読みが遅れて届いたなど）
   const read = async () => {
+    const order = ++begun
     const now = during.begin()
     try {
       // 窓の id があれば添え、中身を持たないページをページメタだけで受ける（まだ名乗っていなければ、何も中身を持たない窓として）。id が無ければ全部を中身ごと
@@ -125,7 +129,11 @@ export function serverClient(net: Net = browserNet): HostClient {
         .catch(() => null)
       if (!res || res.status === 404) throw new NoServer()
       if (!res.ok) fail("E401", { status: `${res.status}` })
-      take(DataSchema.parse(await res.json()), now)
+      const data = DataSchema.parse(await res.json())
+      confirmed.keepStartMigrated(data)
+      if (order < taken) return logLine("dropped a late answer of an older read")
+      taken = order
+      take(data, now)
       net.onDataReady?.()
     } finally {
       during.end(now)
