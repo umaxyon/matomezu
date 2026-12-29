@@ -14,6 +14,7 @@ import {
   type ArrivedTrial,
   CARRIED_VERSION,
   envelopeFor,
+  hostOfAlias,
   packed,
   REQUEST,
   type Returned,
@@ -36,6 +37,7 @@ import { exported } from "../../../web/src/plugins/workflow/transfer"
 import { worldOf } from "../../../web/src/store/world"
 import { CORE_CATALOG, newStore } from "../../support"
 import { afterAction } from "../../world"
+import HOSTS from "./host-aliases.json"
 
 const T = (id: string) => `@matomezu/model-trial:${id}`
 const B = (id: string) => `@matomezu/base:${id}`
@@ -210,6 +212,11 @@ test("点を付けずに終わった試験は、訳を AI に知らせる", () =
   const ended = h.end({ refusals: {}, interrupted: "stopped" })
   expect(h.request().state).toMatchObject({ kind: "ended", outcome: { kind: "interrupted", why: "stopped" } })
   expect(ended.hostMessages?.some(m => m.text.includes("Why: stopped"))).toBe(true)
+})
+
+// 例は、常駐が組む物と同じ（internal/server/screen_limits_test.go が照らす）
+test("常駐の組むホストエイリアスから、指すホストが 1 つに決まる", () => {
+  expect(HOSTS.map(h => hostOfAlias(h.alias, HOSTS)?.hostId)).toEqual(HOSTS.map(h => h.hostId))
 })
 
 // 手元 a と相手 b。b の利用者が、a からの試験を許している
