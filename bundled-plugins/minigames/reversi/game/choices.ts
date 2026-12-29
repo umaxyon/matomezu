@@ -55,6 +55,9 @@ export function hostRows(peers: readonly PeerLook[]): HostRow[] {
   })
 }
 
+// The player of the paired host (1P if both are players of this host)
+export const peerPlayer = (game: Game): Player => game.players.find(p => p.hostId !== undefined) ?? game.players[0]
+
 // The hosts that can be chosen on one side when the other player other is chosen: if other is a player of the paired host, only this host (there is one paired host per game, and one side is always this host)
 export const hostsFor = (rows: readonly HostRow[], other: Player): readonly HostRow[] =>
   other.hostId === undefined ? rows : []
