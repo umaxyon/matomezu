@@ -1,4 +1,4 @@
-// 書庫の画面のコマンドが、ツリーの行へ移る所: 矢印キーと、開く・選ぶのコマンドが使う。開くフォルダ・選ぶ行・中を出すフォルダは、行を押したとき（LibraryView の arrive）と同じ arrivedAt で決める
+// 書庫の画面のコマンドが、ツリーの行へ移る所: 矢印キーと、開く・選ぶのコマンドが使う。開くフォルダ・選ぶ行・中を出すフォルダは、行を押したとき（useLibraryArrival の arrive）と同じ arrivedAt で決める
 
 import { NO_STATE } from "../../../core/def/plugin-state"
 import type { CommandActions, ScreenCommandContext } from "../../../store/commands/def"

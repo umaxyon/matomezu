@@ -18,7 +18,7 @@ import {
 export const LIBRARY_SCOPE = kit.name("library")
 export const LIBRARY_KEY_SCOPE = kit.defineKeyScope({ id: "library", title: "Library", commandsFrom: "screen" })
 
-// ツリーの中・中身の一覧の中に焦点がある間のキーの範囲（矢印キー。LibraryView のその要素が名乗る）
+// ツリーの中・中身の一覧の中に焦点がある間のキーの範囲（矢印キー。ツリーは LibraryTreeRow の行、中身の一覧は RowTable の usePickRows が名乗る）
 export const LIBRARY_TREE_SCOPE = kit.name("library-tree")
 export const LIBRARY_TREE_KEY_SCOPE = kit.defineKeyScope({
   id: "library-tree",
@@ -32,7 +32,7 @@ export const LIBRARY_CONTENTS_KEY_SCOPE = kit.defineKeyScope({
   commandsFrom: "screen",
 })
 
-// ツリー・中身の一覧の、行の外（余白）に焦点がある間のキーの範囲（矢印キーだけ。LibraryView のその要素が名乗る）。
+// ツリー・中身の一覧の、行の外（余白）に焦点がある間のキーの範囲（矢印キーだけ。ツリーは LibraryTree、中身の一覧は RowTable の usePickRows が名乗る）。
 // 矢印で移った行へ LibraryView が焦点を移すので、そのあとは行の範囲のキー（Enter・F2・Delete）も効く
 export const LIBRARY_TREE_AROUND_SCOPE = kit.name("library-tree-around")
 export const LIBRARY_TREE_AROUND_KEY_SCOPE = kit.defineKeyScope({
