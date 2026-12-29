@@ -114,7 +114,7 @@ export function createPerform(deps: {
       return { ok: false, reason: "refused", kind: "stale-build", detail: "the screen is of an older build; reload it" }
     if (pressRefused()) return { ok: false, reason: "refused", detail: "the user has not pressed since the AI used it" }
     // 同じアクションバルクで前に送った物があれば、これも先に行わない（画面の状態に、送った物の変更がまだ無いため）
-    if (openStep()?.sentFrom !== undefined) return sendAhead(id, args, on)
+    if (openStep()?.sentFrom !== undefined) return sendAhead(id, args, on, answered)
     const ids: string[] = []
     const c = ctx()
     const done = performIn(worldOf(getState()), id, args, on, {
@@ -128,7 +128,9 @@ export function createPerform(deps: {
     // 画面が中身を持っていない行を読むなら、先に行わずに常駐へ送る
     if (!done.ok) {
       if (done.reason !== "needs-rows") return done
-      return localOnly() && done.records?.length ? performLater(id, args, on, done.records) : sendAhead(id, args, on)
+      return localOnly() && done.records?.length
+        ? performLater(id, args, on, done.records)
+        : sendAhead(id, args, on, answered)
     }
     const sent: DoneAction = { action: id, args, ...(on ? { on } : {}), ids, lang: c.lang, now: c.now, today: c.today }
     const answer = catalog().actions.get(id)?.bulk === "alone" ? sendAlone(sent, answered) : joinBulk(sent, answered)
@@ -240,7 +242,12 @@ export function createPerform(deps: {
     return { ok: true, result: SENT_TO_HOST, next: {}, confirmed }
   }
   // アクションを画面で先に行わずに常駐へ送る（状態は変えず、id は常駐が振る）。答えは、常駐が行った結果か断り。ホストが無ければ断る
-  const sendAhead = (id: string, args: unknown, on: ActionOn | undefined): AnsweredLater | Refused => {
+  const sendAhead = (
+    id: string,
+    args: unknown,
+    on: ActionOn | undefined,
+    answered: boolean,
+  ): AnsweredLater | Refused => {
     if (!options.observe || localOnly())
       return { ok: false, reason: "refused", detail: "this window does not send actions to the host" }
     const c = ctx()
@@ -252,12 +259,13 @@ export function createPerform(deps: {
       lang: c.lang,
       now: c.now,
       today: c.today,
+      notAhead: true,
     }
     const alone = catalog().actions.get(id)?.bulk === "alone"
     const bulk = alone ? undefined : opened()
     const at = bulk ? bulk.done.length : 0
-    // 画面に出していないので、断りは呼び手が答え（confirmed）で受ける
-    const answer = alone ? sendAlone(sent, true) : joinBulk(sent, true)
+    // 画面に出していないので、断りは呼び手が答え（confirmed）で受ける。先に行った物と混じったバルクは、画面の変更が戻るので、列が知らせる（history-steps.ts の sendBulk）
+    const answer = alone ? sendAlone(sent, true) : joinBulk(sent, answered)
     if (bulk && bulk.sentFrom === undefined) bulk.sentFrom = at
     // 常駐が行えたと答えても、そのアクションの結果が載らなければ、行った結果を知れないので書けなかったと同じに答える
     const confirmed = (answer ?? Promise.resolve<HostAnswer>({ ok: false, reason: "not-saved" })).then(
