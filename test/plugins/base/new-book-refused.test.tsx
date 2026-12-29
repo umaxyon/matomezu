@@ -2,8 +2,8 @@
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { NEW_BOOK_DIALOG } from "../../../web/src/plugins/base/book-new"
+import { freezePlugin } from "../../freeze"
 import { renderScreen } from "../../screen"
-import { freezePlugin } from "../freeze"
 
 afterEach(cleanup)
 

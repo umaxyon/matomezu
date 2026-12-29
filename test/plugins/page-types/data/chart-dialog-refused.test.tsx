@@ -3,8 +3,8 @@ import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { WRITTEN } from "../../../../web/src/plugin-api"
 import { CHART, CHART_EDIT_DIALOG } from "../../../../web/src/plugins/page-types/data/chart/chart"
+import { freezePlugin } from "../../../freeze"
 import { renderScreen } from "../../../screen"
-import { freezePlugin } from "../../freeze"
 
 afterEach(cleanup)
 
