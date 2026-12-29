@@ -9,7 +9,7 @@ import { endAtOf, type LineRouteInput, partLoop } from "./part-ends"
 import { areaOn, BEND_MARGIN, type EndOn, endOnProps, holdsFigure, lineEndAreaOf, type PlacedLine } from "./placed"
 import { fewestRoute, type Route, route, sideAt } from "./route"
 import { scopeObstacles } from "./route-avoid"
-import { alignedEnds, isAligned, perimeterAt } from "./route-ends"
+import { alignedEnds, endSide, isAligned, perimeterAt, sideOf } from "./route-ends"
 import type { EndMemory, RouteShape, Segment } from "./route-shape"
 import { selfLoop } from "./selfloop"
 import { keepApart, type Routed, separateEnds, splitVertices, type UntangleMemo, untangleLines } from "./spread"
@@ -173,12 +173,26 @@ export function alignedEndsOf(
   const ends = resolvedEnds({ ...l, props: { ...l.props, ...on } }, rects, elbow)
   if (!ends) return null
   const held = { exit: l.props.exitPart !== undefined, enter: l.props.enterPart !== undefined }
-  if (isAligned(ends.input, drawn.points, held)) return null
-  const { exitAt, enterAt } = alignedEnds(ends.input, drawn.points)
+  const pts = drawn.points
+  const stuck = {
+    exit: stuckPoint(ends.input.a, held.exit, pts, false),
+    enter: stuckPoint(ends.input.b, held.enter, pts, true),
+  }
+  if (isAligned(ends.input, pts, stuck)) return null
+  const { exitAt, enterAt } = alignedEnds(ends.input, pts, stuck)
   return {
     ...(held.exit ? {} : { exitAt, ...endOnProps(drawn.on.exit, undefined) }),
     ...(held.enter ? {} : { enterAt, ...endOnProps(undefined, drawn.on.enter) }),
   }
+}
+
+// 整列しても辺の上を動かせない端の点: 接点パートにつないだ端（held）は今の点、決まった点を持つ形の端は今の辺の決まった点。動かせる端は undefined
+function stuckPoint(area: PortArea, held: boolean, pts: Point[], last: boolean): Point | undefined {
+  const now = pts[last ? pts.length - 1 : 0]
+  if (held) return now
+  if (!area.points || area.points.length === 0) return undefined
+  const side = endSide(area, pts, last)
+  return area.points.find(p => sideOf(area, p) === side) ?? now
 }
 
 // ページの線を描く形にする。rects は形のつながる範囲（紙の座標。portAreasOf）、elbow はページの既定が折れ線か。両端の形の四角が無い線は描かない

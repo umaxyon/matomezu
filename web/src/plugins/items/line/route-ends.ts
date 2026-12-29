@@ -59,25 +59,33 @@ export function fixedAts(r: RouteInput): EndsAt {
 }
 
 // 整列: 今の点の並び pts の両端を、その辺のままで一番よい位置に置き直す（ふち一周の割合で返す）。向き合う辺どうしで
-// まっすぐ結べるなら重なる範囲の真ん中でまっすぐ、そうでなければ辺の真ん中
-export function alignedEnds(r: RouteInput, pts: Point[]): { exitAt: number; enterAt: number } {
-  const [p, q] = alignTargets(r, pts)
+// まっすぐ結べるなら重なる範囲の真ん中でまっすぐ、そうでなければ辺の真ん中。stuck の端はその点のままで、もう一方をそろえる
+export function alignedEnds(r: RouteInput, pts: Point[], stuck: StuckEnds = {}): { exitAt: number; enterAt: number } {
+  const [p, q] = alignTargets(r, pts, stuck)
   return { exitAt: perimeterAt(r.a, p), enterAt: perimeterAt(r.b, q) }
 }
 
+// 整列しても辺の上を動かせない端の点（接点パートにつないだ端・決まった点を持つ形の端。動かせる端は無し）
+export interface StuckEnds {
+  exit?: Point
+  enter?: Point
+}
+
 // 整列したときの両端の点
-function alignTargets(r: RouteInput, pts: Point[]): [Point, Point] {
+function alignTargets(r: RouteInput, pts: Point[], stuck: StuckEnds): [Point, Point] {
   const { a, b } = r
   const sa = endSide(a, pts, false),
     sb = endSide(b, pts, true)
-  let p = vertexAt(a, sa),
-    q = vertexAt(b, sb)
+  let p = stuck.exit ?? vertexAt(a, sa),
+    q = stuck.enter ?? vertexAt(b, sb)
+  const keepsP = stuck.exit !== undefined || r.aVertex
+  const keepsQ = stuck.enter !== undefined || r.bVertex
   const facing =
     (sa === "r" && sb === "l" && a.x + a.w <= b.x) ||
     (sa === "l" && sb === "r" && b.x + b.w <= a.x) ||
     (sa === "b" && sb === "t" && a.y + a.h <= b.y) ||
     (sa === "t" && sb === "b" && b.y + b.h <= a.y)
-  if (facing && !r.aVertex && !r.bVertex) {
+  if (facing && !keepsP && !keepsQ) {
     if (axisOfSide(sa) === "horizontal") {
       const [lo, hi] = overlapSpan(a, b, "y")
       if (hi > lo) {
@@ -92,23 +100,22 @@ function alignTargets(r: RouteInput, pts: Point[]): [Point, Point] {
       }
     }
   } else if (facing) {
-    // ひし形の頂点は動かせないので、もう一方（普通の箱）を頂点にそろえる（重なる範囲にあれば）。
+    // 動かせない端（ひし形の頂点・stuck）はそのままで、もう一方をその点にそろえる（重なる範囲にあれば）。
     // 左右の辺どうしなら y を、上下の辺どうしなら x をそろえる
     const k = axisOfSide(sa) === "horizontal" ? "y" : "x"
     const size = k === "y" ? "h" : "w"
-    if (r.aVertex && !r.bVertex && p[k] > b[k] && p[k] < b[k] + b[size])
+    if (keepsP && !keepsQ && p[k] > b[k] && p[k] < b[k] + b[size])
       q = k === "y" ? { x: q.x, y: p.y } : { x: p.x, y: q.y }
-    if (r.bVertex && !r.aVertex && q[k] > a[k] && q[k] < a[k] + a[size])
+    if (keepsQ && !keepsP && q[k] > a[k] && q[k] < a[k] + a[size])
       p = k === "y" ? { x: p.x, y: q.y } : { x: q.x, y: p.y }
   }
   return [p, q]
 }
 
 // 整列しても変わらないか（両端がもう整列した位置にあり、手で直した区間も無い）。整列ボタンを押せなくするのに使う。
-// held は整列が動かさない端（接点パートにつないだ端）で、比べない
-export function isAligned(r: RouteInput, pts: Point[], held: { exit: boolean; enter: boolean }): boolean {
+export function isAligned(r: RouteInput, pts: Point[], stuck: StuckEnds): boolean {
   if (r.via || pts.length < 2) return false
-  const [p, q] = alignTargets(r, pts)
+  const [p, q] = alignTargets(r, pts, stuck)
   const near = (u: Point, v: Point) => Math.abs(u.x - v.x) < 0.5 && Math.abs(u.y - v.y) < 0.5
-  return (held.exit || near(pts[0] as Point, p)) && (held.enter || near(pts[pts.length - 1] as Point, q))
+  return near(pts[0] as Point, p) && near(pts[pts.length - 1] as Point, q)
 }
