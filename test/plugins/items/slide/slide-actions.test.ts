@@ -452,6 +452,8 @@ test("尾の先を紙に固定した吹き出しは、動かす・大きさを�
   expect(tailOf(fixed)).toEqual({ x: 1, y: 0.5 })
   s.perform(SLIDE_MOVE.id, { item: follows, at: { x: 300, y: 400 } }, on)
   expect(tailOf(follows)).toEqual(tail)
+  expect(s.perform(SLIDE_RESIZE.id, { item: follows, w: 300, h: 150, withContent: true }, on).ok).toBe(true)
+  expect(tailOf(follows)).toEqual(tail)
 })
 
 test("尾の先の固定だけを変えても先は変わらず、ドラッグの途中の描き方も動かしたあとと同じ先になる", () => {

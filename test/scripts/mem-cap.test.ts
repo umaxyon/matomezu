@@ -135,12 +135,19 @@ test("端末で動くほかの AI も拾い、名前の似た別のプログラ�
     "/home/u/.opencode/bin/opencode",
     "/home/u/.local/bin/agy",
     "/home/u/.local/bin/grok",
-    "/home/u/.grok/downloads/agent-host-2.0.31-linux-x86_64",
     "/home/u/.local/bin/muse-bin-1.5.5-R11585.1",
   ]
   const others = ["/usr/bin/agent", "opencode-helper", "bash"]
   const procs = [...heads, ...others].map((bin, i) => proc(50 + i, 1, [bin]))
   expect(adoptPlan(procs, ours).map(m => m.pids)).toEqual(heads.map((_, i) => [50 + i]))
+})
+
+test("agent の名前で起こした grok は実行ファイルで見分け、ほかの製品の agent は拾わない", () => {
+  const procs = [
+    proc(60, 1, ["agent"], { exe: "/home/u/.grok/downloads/agent-host-2.0.31-linux-x86_64 (deleted)" }),
+    proc(61, 1, ["agent"], { exe: "/home/u/.local/share/cursor-agent/versions/1/node" }),
+  ]
+  expect(adoptPlan(procs, ours).map(m => m.pids)).toEqual([[60]])
 })
 
 test("opencode の裏のサーバーは、起こした画面と一緒に移し、worktree の外の画面が起こした物は移さない", () => {
