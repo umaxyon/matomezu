@@ -163,3 +163,53 @@ test("組ごとの間隔: 押すときは、その組の間隔を空ける（線
   const placed = planPlace(rects({ b: r(200, 100) }), "a", r(100, 100), PAPER, new Map(), pairGap)!
   expect(placed.get("b")).toEqual(r(200 + 32, 100))
 })
+
+test("前から紙の外にある箱は問わない: 関係ない箱を置く・広げる・押した列を縮めるのを断らない", () => {
+  const out = r(1100, 600)
+  const before = rects({ a: r(0, 100), b: r(108, 100, 300), out })
+  const floors = floor({ b: { w: 100, h: 28 }, out: { w: 50, h: 28 } })
+  expect(planPlace(before, "n", r(100, 400), PAPER)!.get("out")).toEqual(out)
+  expect(pushFrom(before, "a", r(0, 100, 200), PAPER)!.get("out")).toEqual(out)
+  const shrunk = pushFrom(before, "a", r(0, 100, 900), PAPER, floors)!
+  expect(shrunk.get("b")!.w).toBe(PAPER.w - 900 - GAP)
+  expect(shrunk.get("out")).toEqual(out)
+})
+
+test("紙の外にある箱があっても、紙の中の箱を押し出す・元が紙からはみ出すなら収まらない", () => {
+  const before = rects({ a: r(800, 100), b: r(1000, 100), out: r(1100, 600) })
+  expect(pushFrom(before, "a", r(800, 100, 250), PAPER)).toBeNull()
+  expect(pushFrom(before, "a", r(800, 100, 250), PAPER, new Map())).toBeNull()
+  expect(pushFrom(before, "out", r(1100, 600, 120), PAPER)).toBeNull()
+  expect(pushFrom(before, "out", r(1100, 600, 120), PAPER, new Map())).toBeNull()
+  expect(planPlace(before, "n", r(1100, 300), PAPER)).toBeNull()
+})
+
+test("前から紙の外にある箱を押すときは、さらに外へは出さない。直角の向きへ押すのと、縮めて収めるのはできる", () => {
+  const before = rects({ a: r(900, 100), out: r(1040, 100) }) // out は右へ 17 はみ出している
+  expect(pushFrom(before, "a", r(900, 100, 200), PAPER)).toBeNull()
+  // 増えた分だけ縮めれば収まる（はみ出しの量は前と同じ）
+  const shrunk = pushFrom(before, "a", r(900, 100, 150), PAPER, floor({ out: { w: 50, h: 28 } }))!.get("out")!
+  expect(shrunk.x).toBe(1050 + GAP)
+  expect(shrunk.x + shrunk.w).toBe(1140)
+  // 置いた箱は、右へ押せないので下へ押す
+  expect(planPlace(before, "n", r(1000, 80), PAPER)!.get("out")).toEqual(r(1040, 80 + 60 + GAP))
+  // はみ出した向きと直角の向き（上）へは押せる
+  const up = pushFrom(rects({ out: r(-20, 100), a: r(-20, 300) }), "a", r(0, 160, 100, 200), PAPER)
+  expect(up!.get("out")).toEqual(r(-20, 160 - GAP - 60))
+})
+
+test("紙の外に形があるページでも、離れた所に置け、紙の中の形を広げられる", () => {
+  const first = ready()
+  place(first, 100, 100, 100)
+  place(first, 100, 600, 100)
+  const book = structuredClone(first.state.getState().books.b1) as Book
+  const outside = shapesOf(pagesOf(book)[0]!).find(i => i.id === "n2")!
+  outside.x = PAPER.w - 20
+  const store = sizedStore({ books: [book] })
+  expect(at(store, "n2").x).toBe(PAPER.w - 20)
+  expect(place(store, 400, 300, 100).ok).toBe(true)
+  const resized = store.actions.perform("@matomezu/paper:item-resize", { item: "n1", w: 200 }, { page: "p1" })
+  expect(resized.ok).toBe(true)
+  expect(at(store, "n1").w).toBe(200)
+  expect(at(store, "n2").x).toBe(PAPER.w - 20)
+})

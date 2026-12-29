@@ -89,12 +89,18 @@ export const MOVED_IF_OFF_ANSWER = z.union([
   z.object({ ok: z.literal(false), reason: z.literal(BROKEN), stops: z.array(z.string()).optional() }),
 ])
 
-// 足りない依存先 1 つ（常駐の plugin.Unmet）
-const UNMET = z.object({
+// 依存先が動かない元 1 つ（常駐の plugin.Cause）
+const UNMET_CAUSE = z.object({
+  plugin: z.string(),
   kind: z.enum(["missing", "off", "version", "cycle"]),
   dependency: z.string().optional(),
   range: z.string().optional(),
   version: z.string().optional(),
+})
+
+// 足りない依存先 1 つ（常駐の plugin.Unmet）
+const UNMET = UNMET_CAUSE.omit({ plugin: true }).extend({
+  causes: z.array(UNMET_CAUSE).optional(), // 依存先も依存先が足りないときだけ
 })
 
 // インストール元（常駐の plugin.Origin）

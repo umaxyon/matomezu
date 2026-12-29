@@ -49,15 +49,21 @@ export function relayOf(game: Game, newId: () => string): { next: Game; payloads
   }
 }
 
-// Send the end to the paired host (in a game with the paired host, when the copy on the other side is known).
+// The id of the copy on the paired host. Until it accepts, that is the id of the invitation: the paired host makes its copy with it (reversi-invite-receive)
+const copyOf = (game: Game) => game.peer?.game ?? (game.status === "awaiting-peer" ? game.waiting : undefined)
+
+// Send the end to the paired host (in a game with the paired host).
+// With where its undelivered result goes, the game ends here even when the letter cannot be sent (such as to a host that is no longer paired): without it, the whole end would be refused.
 // id is new for each end: the paired host does a letter of the same id only once, and a game can start again on the same record
-export const endToPeer = (game: Game, id: string, reason: string): Payload[] =>
-  game.peer?.game
-    ? [
-        {
-          id,
-          to: { receiver: GAME_RELAY_END_ID, on: game.peer.game, hostId: game.peer.hostId },
-          args: { reason },
-        },
-      ]
-    : []
+export function endToPeer(game: Game, id: string, reason: string): Payload[] {
+  const on = copyOf(game)
+  if (!game.peer || on === undefined) return []
+  return [
+    {
+      id,
+      to: { receiver: GAME_RELAY_END_ID, on, hostId: game.peer.hostId },
+      args: { reason },
+      undelivered: undelivered(game),
+    },
+  ]
+}

@@ -241,6 +241,14 @@ func (h *Hub) performHeld(p Perform) (Performed, []pendingReceive, error) {
 		h.ack(p, done)
 		return done, nil, nil
 	}
+	if by == "window" && p.Key != "" {
+		// 番号と結果も同じまとまりで書く（書いたあと答えが窓に届く前に常駐が落ちても、送り直されたバルクを二度行わない）
+		results, err := json.Marshal(resultsOf(done.Results))
+		if err != nil {
+			return Performed{}, nil, err
+		}
+		plan.batch.Performed = &storage.PerformedBulk{User: user, Key: p.Key, Results: results, Keep: performedKeys}
+	}
 	// 断りが全部済んだので、書き込みが指す、ほかのホストから取った物を先に置き場に入れる
 	if err := p.taken.keep(h.store); err != nil {
 		return Performed{}, nil, err
@@ -488,6 +496,24 @@ func (h *Hub) remember(key string, done Performed) {
 		return
 	}
 	h.performed.keep(key, done, performedKeys)
+}
+
+// loadPerformed は、置き場所に残した、窓の行い終えたアクションバルクの番号と結果を、行った順に読み込む（h を作るときに呼ぶ）。
+// 読めない物は捨ててログに残す。書庫の前と後（Library）は残さない（消した物の中身が残り続けるため。起動し直したあとに送り直されたバルクは、書庫の履歴の段を作らない）
+func (h *Hub) loadPerformed() error {
+	kept, err := h.store.PerformedBulks(user)
+	if err != nil {
+		return err
+	}
+	for _, k := range kept {
+		done := Performed{OK: true}
+		if err := json.Unmarshal(k.Results, &done.Results); err != nil {
+			fmt.Fprintf(os.Stderr, "could not read the kept results of the actions %s (dropped them): %v\n", k.Key, err)
+			continue
+		}
+		h.performed.keep(k.Key, done, performedKeys)
+	}
+	return nil
 }
 
 // openerWorkroom は、アクター actor が開く AI 編集チケットに持たせるワークルーム（AIEditTicket.Workroom）: AI なら入っているワークルームの id（入っていなければ noWorkroom）、AI でなければ空

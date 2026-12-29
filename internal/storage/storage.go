@@ -167,8 +167,17 @@ type Batch struct {
 	Records           []RecordWrite   // 変えるレコード（1 回の Perform が変えた全部）
 	SearchTexts       []SearchText    // 変える探す文字（レコードと同じ 1 回の書き込みで）
 	Counters          []Counter       // 番号を進めた区切り（レコードを書くのと同じ 1 回の書き込みで）
+	Performed         *PerformedBulk  // このまとまりを書かせた、窓のアクションバルクの番号と結果（同じ 1 回の書き込みで。無ければ nil）
 	// Progress は、書いている間に、済んだ割合（0〜1）で何度か呼ぶ（要らなければ nil）
 	Progress func(part float64)
+}
+
+// PerformedBulk は、利用者 User の、行い終えたアクションバルクの番号 Key とアクションごとの結果 Results（JSON の並び）。書くと、新しい方から Keep 件を残して古い物を消す
+type PerformedBulk struct {
+	User    string
+	Key     string
+	Results json.RawMessage
+	Keep    int
 }
 
 // empty は、書く物が 1 つも無いか（項目を足しても見落とさないよう、Progress のほかの全部の項目を見る）
@@ -235,6 +244,8 @@ type Storage interface {
 	// ResidentRecord は利用者の常駐だけが持つ記録のうち、起動し直しても残す物の 1 つ（記録の名前 name ごと。JSON のまま。無ければ nil）。アクションを通さない記録
 	ResidentRecord(user, name string) (json.RawMessage, error)
 	PutResidentRecord(user, name string, body json.RawMessage) error
+	// PerformedBulks は、利用者の行い終えたアクションバルクの番号と結果（Batch の Performed で書いた物。書いた順。Keep は 0）
+	PerformedBulks(user string) ([]PerformedBulk, error)
 	// Annotations はページの id ごとのアノテーションの並び（JSON のまま。1 つも無いページは無い）
 	Annotations() (map[string]json.RawMessage, error)
 	// RecordAnnotations はレコードごとのアノテーションの並び（JSON のまま。1 つも無いレコードは無い）

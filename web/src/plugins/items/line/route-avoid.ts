@@ -86,19 +86,14 @@ export function scopeObstacles(r: RouteInput): Rect[] {
   return obstacles.filter(o => o.x < x1 && o.x + o.w > x0 && o.y < y1 && o.y + o.h > y0)
 }
 
-// accept を満たさない形は挙げない（fewest で探すのをやめるのも、accept を満たす候補が見つかった折れ目の数で）
-export function candidatesWith(
-  r: RouteInput,
-  at: EndsAt,
-  fixedExit: Axis | null,
-  fixedEnter: Axis | null,
-  maxBends = MAX_BENDS,
-  fewest = false,
-  minBends = 1,
-  accept: (pts: Point[]) => boolean = () => true,
-): Candidate[] {
-  const { a, b, margin, obstacles } = r
-  // 途中の区間を置いてみる位置: 両端の箱の間の真ん中、両端の箱の外（LOOP_DEPTH）、行く手にあるほかの箱の脇（margin）
+const AXES: readonly Axis[] = ["horizontal", "vertical"]
+
+// 途中の区間が k 個の形で、exit の向きに出て enter の向きに入れるか
+const axesFit = (exit: Axis, enter: Axis, k: number): boolean => (exit === enter) === (k % 2 === 1)
+
+// 途中の区間を置いてみる位置: 両端の箱の間の真ん中、両端の箱の外（LOOP_DEPTH）、行く手にあるほかの箱の脇（margin）
+function viaCoords(r: RouteInput): { xs: number[]; ys: number[] } {
+  const { a, b, margin } = r
   const near = nearObstacles(r)
   const coords = (k: "x" | "y"): number[] => {
     const size = k === "x" ? "w" : "h"
@@ -113,18 +108,49 @@ export function candidatesWith(
     if (q[k] > p[k] + p[size]) set.push((p[k] + p[size] + q[k]) / 2)
     return [...new Set(set.map(v => Math.round(v)))]
   }
-  const xs = coords("x"),
-    ys = coords("y")
+  return { xs: coords("x"), ys: coords("y") }
+}
+
+// exit の向きに出る形の、途中の区間 k 個それぞれを置いてみる位置
+const viaSets = (exit: Axis, k: number, xs: number[], ys: number[]): number[][] =>
+  Array.from({ length: k }, (_, i) => ((i % 2 === 0) === (exit === "horizontal") ? xs : ys))
+
+// 折れ目が bends 本の候補を挙げる（routeCandidates）ときの、途中の区間の位置の組み合わせの数。候補を挙げる重さの目安で、挙げずに数える
+export function viaCombos(r: RouteInput, bends: number): number {
+  const f = fixedPlaces(r)
+  const { xs, ys } = viaCoords(r)
+  const k = bends - 1
+  let n = 0
+  for (const exit of AXES)
+    for (const enter of AXES) {
+      if ((f.a && axisOfSide(f.a.side) !== exit) || (f.b && axisOfSide(f.b.side) !== enter)) continue
+      if (axesFit(exit, enter, k)) n += viaSets(exit, k, xs, ys).reduce((m, s) => m * s.length, 1)
+    }
+  return n
+}
+
+// accept を満たさない形は挙げない（fewest で探すのをやめるのも、accept を満たす候補が見つかった折れ目の数で）
+export function candidatesWith(
+  r: RouteInput,
+  at: EndsAt,
+  fixedExit: Axis | null,
+  fixedEnter: Axis | null,
+  maxBends = MAX_BENDS,
+  fewest = false,
+  minBends = 1,
+  accept: (pts: Point[]) => boolean = () => true,
+): Candidate[] {
+  const { a, b, margin, obstacles } = r
+  const { xs, ys } = viaCoords(r)
   const out: Candidate[] = []
-  const axes: Axis[] = ["horizontal", "vertical"]
   for (let k = minBends - 1; k + 1 <= maxBends; k++) {
     if (fewest && out.length) break
-    for (const exit of axes) {
+    for (const exit of AXES) {
       if (fixedExit && fixedExit !== exit) continue
-      for (const enter of axes) {
+      for (const enter of AXES) {
         if (fixedEnter && fixedEnter !== enter) continue
-        if ((exit === enter) !== (k % 2 === 1)) continue
-        const sets = Array.from({ length: k }, (_, i) => ((i % 2 === 0) === (exit === "horizontal") ? xs : ys))
+        if (!axesFit(exit, enter, k)) continue
+        const sets = viaSets(exit, k, xs, ys)
         for (const via of unblockedVias(a, exit, at, sets, obstacles)) {
           const shape = { exit, enter, via }
           const pts = shapePoints(a, b, shape, at)

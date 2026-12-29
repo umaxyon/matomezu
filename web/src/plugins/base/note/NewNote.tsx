@@ -46,7 +46,7 @@ import { NoteStandBox } from "./NoteStandBox"
 import { useNewNoteRecipient } from "./new-note-recipient"
 import { imageRemoved, imagesAdded } from "./note"
 import { isRecordOn, noteToOf, unfinishedOnOf } from "./note-on"
-import { isNewNote, type NewNoteState, NO_RECIPIENT, NOTE_STAND } from "./note-stand"
+import { isNewNote, type NewNoteState, NO_RECIPIENT, NOTE_STAND, withImageBatch } from "./note-stand"
 import { AdminNoteButtons, NoteTabs, QuickPerformButtons, useQuickActions } from "./QuickTabs"
 import { RECIPIENT_FACE } from "./Recipient"
 import { RecipientBird } from "./RecipientBird"
@@ -93,11 +93,11 @@ export function NewNote({
   const setText = (text: string) => update(now => (now !== NO_STATE && isNewNote(now) ? { ...now, text } : now))
   useHoldUnfinished(kit, { on: unfinishedOnOf(stand.on), form: "new-note" }, "", text, setText)
   const images = stand.images ?? []
-  // 画像は置き終えるまで待つので、置く間に書いた文を消さないよう、置き終えたときの状態に足す
   const latest = useRef(stand)
   latest.current = stand
-  const written = text.trim() !== "" || images.length > 0
-  const pointable = !written || (images.length === 0 && text === stand.quote) // 文が空か、囲んだ字の引用のまま
+  const putting = stand.putting !== undefined
+  const written = text.trim() !== "" || images.length > 0 || putting
+  const pointable = !written || (images.length === 0 && !putting && text === stand.quote) // 文が空か、囲んだ字の引用のまま
   const ready = noteSendOf(stand, undefined, page) !== null
   const point = () => {
     if (!run(MARK_ADD.id, { workroom: recipient, anchors: [...anchors] })) return
@@ -243,7 +243,17 @@ export function NewNote({
             value={text}
             onChange={setText}
             images={images}
-            onImagesAdded={added => set({ ...latest.current, images: imagesAdded(latest.current.images, added) })}
+            // 置き終えたときの状態に足す（置く間に書いた文を消さない）。閉じたか、ほかの物に書き始めていれば足さない
+            onImagesAdded={(added, batch) =>
+              update(now =>
+                now !== NO_STATE && now.putting?.includes(batch)
+                  ? { ...now, images: imagesAdded(now.images, added) }
+                  : now,
+              )
+            }
+            onImageBatch={(batch, running) =>
+              update(now => (now === NO_STATE ? now : withImageBatch(now, batch, running)))
+            }
             onImageRemove={asset => set({ ...latest.current, images: imageRemoved(latest.current.images, asset) })}
             placeholder={t("Note… (screenshots can be pasted)")}
             label={t("Note")}

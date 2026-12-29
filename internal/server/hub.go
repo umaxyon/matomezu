@@ -247,7 +247,7 @@ type Hub struct {
 	recordLines map[recordKey][]engine.Warning
 	// 窓が見つけて知らせた warning（窓のつながりの id → warning の 1 行ずつ。warnings.go）。窓が離れたら消す
 	windowWarnings map[string][]engine.Warning
-	performed      recent[Performed] // 最近行ったアクションバルクの番号（Perform の Key）→ その結果（performedKeys 件まで）
+	performed      recent[Performed] // 最近行ったアクションバルクの番号（Perform の Key）→ その結果（performedKeys 件まで。窓の物は起動し直しても残す。loadPerformed）
 	acts           int64             // 行ったアクションの数（changed の知らせの act の後ろ。1 回の Perform に 1 つの印）
 	actPrefix      string            // changed の知らせの act の前（起動ごとに違う値。起動し直しても、前の act と重ならない）
 	aiEditTickets  []AIEditTicket    // AI 編集チケットの全部（古い順。ai_edit_tickets.go）
@@ -362,6 +362,9 @@ func NewHubReinstalled(store storage.Storage, eng *engine.Engine, reinstalled []
 	}
 	h.settleKeptMessages()
 	if err := h.loadUndeliveredWaits(); err != nil {
+		return nil, err
+	}
+	if err := h.loadPerformed(); err != nil {
 		return nil, err
 	}
 	if err := h.loadSentAway(); err != nil {

@@ -989,6 +989,7 @@ export const VI_BASE = {
   "@matomezu/base:⚠ It is not found": "⚠ Không tìm thấy",
   "@matomezu/base:⚠ The zip is too large": "⚠ Tệp zip quá lớn",
   "@matomezu/base:⚠ Drop the plugin's folder or a zip": "⚠ Hãy thả thư mục plugin hoặc tệp zip",
+  "@matomezu/base:⚠ The folder could not be read": "⚠ Không đọc được thư mục",
   "@matomezu/base:⚠ It could not be read. Ask the AI for the reason": "⚠ Không đọc được. Hỏi AI để biết lý do",
   '@matomezu/base:Install "{plugin}"?': 'Cài "{plugin}"?',
   "@matomezu/base:It replaces the installed {version} and is disabled again":
@@ -1017,6 +1018,12 @@ export const VI_BASE = {
     "⚠ Phụ thuộc {plugin} chưa được thêm. Hãy cài cả plugin đó",
   "@matomezu/base:⚠ Its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ Phụ thuộc {plugin} là v{version}, không khớp {range}",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is not. Install it too":
+    "⚠ Phụ thuộc {plugin} đã được thêm, nhưng {needed} mà {plugin} cần thì chưa. Hãy cài cả plugin đó",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is v{version}, which does not fit {range}":
+    "⚠ Phụ thuộc {plugin} đã được thêm, nhưng {needed} mà {plugin} cần là v{version}, không khớp {range}",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but the dependencies of {plugin} form a loop":
+    "⚠ Phụ thuộc {plugin} đã được thêm, nhưng các phụ thuộc của {plugin} tạo thành vòng lặp",
   "@matomezu/base:⚠ Its dependencies form a loop": "⚠ Các phụ thuộc tạo thành vòng lặp",
   "@matomezu/base:Install the older version": "Cài phiên bản cũ hơn",
   "@matomezu/base:Replace the plugin": "Thay thế",

@@ -58,3 +58,11 @@ test("テキストFormの中で見るのは Escape と、1 行のテキストFor
   ])
   expect(seenInText("Delete", "line")).toBe(false)
 })
+
+test("「+」のキーは Plus と書き、画面には「+」と出す。書いた物は読み直せる", () => {
+  const key = pressedKey(press("+", { ctrlKey: true, shiftKey: true }, "Semicolon"), false)
+  expect(key).toBe("Mod+Shift+Plus")
+  expect(normalizeKey(key as string)).toBe("Mod+Shift+Plus")
+  expect(keyLabel("Mod+Plus", false)).toBe("Ctrl++")
+  expect(keyLabel("Mod+Plus", true)).toBe("⌘+")
+})

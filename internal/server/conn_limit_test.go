@@ -102,7 +102,7 @@ func openedLANScreen(t *testing.T) (l *lanScreenHost, host, cookie string) {
 	l = newLANScreenHost(t, nil, 0)
 	setHostSettings(t, l.hub, `{"@matomezu/network:lan-screen":true}`)
 	s := waitHost(t, l.hub, func(s HostStatus) bool { return s.Screen.Open })
-	secret, _ := l.cookies.Redeem(l.cookies.NewCode(), Visit{})
+	secret, _ := l.cookies.Redeem(l.cookies.NewCode(), "", Visit{})
 	port := strconv.Itoa(s.Screen.Port)
 	return l, net.JoinHostPort("127.0.0.1", port), "matomezu-" + port + "=" + secret
 }

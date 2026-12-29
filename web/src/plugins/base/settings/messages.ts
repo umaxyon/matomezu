@@ -158,6 +158,7 @@ export const SETTINGS_MESSAGES = defineMessages({
     en: "⚠ Drop the plugin's folder or a zip",
     ja: "⚠ プラグインのフォルダか zip を落としてください",
   },
+  "⚠ The folder could not be read": { en: "⚠ The folder could not be read", ja: "⚠ フォルダを読めませんでした" },
   "⚠ It could not be read. Ask the AI for the reason": {
     en: "⚠ It could not be read. Ask the AI for the reason",
     ja: "⚠ 読めませんでした。理由は AI に聞いてください",
@@ -234,6 +235,18 @@ export const SETTINGS_MESSAGES = defineMessages({
   "⚠ Its dependency {plugin} is v{version}, which does not fit {range}": {
     en: "⚠ Its dependency {plugin} is v{version}, which does not fit {range}",
     ja: "⚠ 依存先の {plugin} は v{version} で、{range} に合いません",
+  },
+  "⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is not. Install it too": {
+    en: "⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is not. Install it too",
+    ja: "⚠ 依存先の {plugin} は入っていますが、{plugin} に必要な {needed} が入っていません。それもインストールしてください",
+  },
+  "⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is v{version}, which does not fit {range}": {
+    en: "⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is v{version}, which does not fit {range}",
+    ja: "⚠ 依存先の {plugin} は入っていますが、{plugin} に必要な {needed} は v{version} で、{range} に合いません",
+  },
+  "⚠ Its dependency {plugin} is added, but the dependencies of {plugin} form a loop": {
+    en: "⚠ Its dependency {plugin} is added, but the dependencies of {plugin} form a loop",
+    ja: "⚠ 依存先の {plugin} は入っていますが、{plugin} の依存先が輪になっています",
   },
   "⚠ Its dependencies form a loop": { en: "⚠ Its dependencies form a loop", ja: "⚠ 依存先が輪になっています" },
   "Install the older version": { en: "Install the older version", ja: "古い版に戻す" },

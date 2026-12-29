@@ -1,9 +1,11 @@
-/* 背景編集モードの帯: ステージの上に浮かべる */
+/* 背景編集モードの帯: ステージの上に浮かべる。左右の端を決めて真ん中に寄せる（left: 50% で寄せると、幅がステージの半分に限られて字が折り返す） */
 .band {
   position: absolute;
   top: 8px;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 8px;
+  right: 8px;
+  width: fit-content;
+  margin-inline: auto;
   z-index: 20;
   display: flex;
   align-items: center;

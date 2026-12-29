@@ -1005,6 +1005,7 @@ export const PT_BR_BASE = {
   "@matomezu/base:⚠ It is not found": "⚠ Não foi encontrado",
   "@matomezu/base:⚠ The zip is too large": "⚠ O zip é grande demais",
   "@matomezu/base:⚠ Drop the plugin's folder or a zip": "⚠ Solte a pasta do plugin ou um zip",
+  "@matomezu/base:⚠ The folder could not be read": "⚠ Não foi possível ler a pasta",
   "@matomezu/base:⚠ It could not be read. Ask the AI for the reason": "⚠ Não foi possível lê-lo. Peça o motivo à IA",
   '@matomezu/base:Install "{plugin}"?': 'Instalar "{plugin}"?',
   "@matomezu/base:It replaces the installed {version} and is disabled again":
@@ -1036,6 +1037,12 @@ export const PT_BR_BASE = {
     "⚠ Sua dependência {plugin} não foi adicionada. Instale-a também",
   "@matomezu/base:⚠ Its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ Sua dependência {plugin} está na v{version}, que não atende a {range}",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is not. Install it too":
+    "⚠ Sua dependência {plugin} foi adicionada, mas {needed}, de que {plugin} precisa, não. Instale-a também",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is v{version}, which does not fit {range}":
+    "⚠ Sua dependência {plugin} foi adicionada, mas {needed}, de que {plugin} precisa, está na v{version}, que não atende a {range}",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but the dependencies of {plugin} form a loop":
+    "⚠ Sua dependência {plugin} foi adicionada, mas as dependências de {plugin} formam um ciclo",
   "@matomezu/base:⚠ Its dependencies form a loop": "⚠ Suas dependências formam um ciclo",
   "@matomezu/base:Install the older version": "Instalar a versão mais antiga",
   "@matomezu/base:Replace the plugin": "Substituir",

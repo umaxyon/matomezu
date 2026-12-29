@@ -6,7 +6,7 @@
 //           （done でない頼みが入ってもチケットを動かさない）。--ticket none とは一緒に使えない
 //   --workroom: 頼んだワークルーム。この worktree の Claude Code から流すなら割り出す（渡した値と食い違えば断る）
 //   --host: ほかのホストのブランチを入れるとき、そのホストの名前（--workroom も渡す）
-//   --sync: integration をこのブランチに取り込む。取り込む中に、このブランチ（同じ名前）の頼みを戻した revert があれば、続けて戻し直す
+//   --sync: integration をこのブランチに取り込む。このブランチ（同じ名前）の頼みを戻した revert で、まだ戻し直していない物があれば、続けて戻し直す
 // 進め方
 //   1. 頼める状態か（refusal）と宛先（addresseeRefusal）を確かめる。integration が無ければ main から作る
 //   2. 頼みを並べ（request-store.ts の place。同じ sha は 1 つにまとめ、まだ入れ始めていない同じブランチの古い頼みは置き換える）、
@@ -53,6 +53,7 @@ import {
   inMain,
   integrateMessage,
   isRequest,
+  mergeTree,
   pushIntegration,
   refOf,
   revertsToRestore,
@@ -66,7 +67,6 @@ import {
   LINT,
   queueDir,
   regenerateWith,
-  run,
   runFull,
   stoppedOf,
   TYPECHECK,
@@ -167,7 +167,7 @@ export function addresseeFor(a: Args, branch: string, derived: string | undefine
 
 // ---- 確かめ ----
 
-// unrun は流しきれなかった理由（止められた。merge-queue.ts の stoppedOf）。そのとき failures は空
+// unrun は流しきれなかった理由（段か、integration の先頭の同じ確かめが止められた。merge-queue.ts の stoppedOf）。log は止められた方のログ。そのとき failures は空
 export type Check = {
   ok: boolean
   failures: Failure[]
@@ -197,8 +197,14 @@ export function goPackages(root: string, changed: string[]): string[] {
 const inTests = (cmd: string[]) => inSlice(cmd, "tests")
 
 // integration の先頭（base）の lint と typecheck の誤り。先頭の sha ごとに覚えて使い回す（覚えるのは今の先頭の分だけ）。
-// 確かめの worktree を base に切り替えて流し、head に戻す
-async function tipErrors(common: string, tree: string, base: string, head: string): Promise<Failure[]> {
+// 確かめの worktree を base に切り替えて流し、head に戻す。止められて流しきれなければ、覚えずに理由（unrun）とログを返す
+export async function tipErrors(
+  common: string,
+  tree: string,
+  base: string,
+  head: string,
+  runStep: typeof runFull = runFull,
+): Promise<Failure[] | { unrun: string; log: string }> {
   const dir = join(queueDir(common), "precheck", "tip")
   const file = join(dir, `${base}.json`)
   if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8")) as Failure[]
@@ -207,10 +213,18 @@ async function tipErrors(common: string, tree: string, base: string, head: strin
   git(tree, "checkout", "-q", "-f", "--detach", base)
   const found: Failure[] = []
   try {
-    if ((await run(inTests(LINT), tree, join(logs, "lint.log"))) !== 0)
-      found.push(...lintFailures(readFileSync(join(logs, "lint.log"), "utf8"), tree))
-    if ((await run(inTests(TYPECHECK), tree, join(logs, "typecheck.log"))) !== 0)
-      found.push(...typecheckFailures(readFileSync(join(logs, "typecheck.log"), "utf8")))
+    for (const [name, cmd, parse] of [
+      ["lint", inTests(LINT), (text: string) => lintFailures(text, tree)],
+      ["typecheck", inTests(TYPECHECK), typecheckFailures],
+    ] as const) {
+      const log = join(logs, `${name}.log`)
+      const ran = await runStep(cmd, tree, log)
+      if (ran.code === 0) continue
+      const text = readFileSync(log, "utf8")
+      const why = stoppedOf(ran, text)
+      if (why !== undefined) return { unrun: `integration の先頭の ${name}: ${why}`, log }
+      found.push(...parse(text))
+    }
   } finally {
     git(tree, "checkout", "-q", "-f", "--detach", head)
   }
@@ -219,13 +233,13 @@ async function tipErrors(common: string, tree: string, base: string, head: strin
   return found
 }
 
-// known はテスターが落としたと決めた物。atTip は integration の先頭の lint と typecheck の誤り（落ちたときだけ読む）
+// known はテスターが落としたと決めた物。atTip は integration の先頭の lint と typecheck の誤りか、止められた理由（落ちたときだけ読む）
 async function checks(
   tree: string,
   changed: string[],
   logs: string,
   known: Failure[],
-  atTip: () => Promise<Failure[]>,
+  atTip: () => Promise<Failure[] | { unrun: string; log: string }>,
 ): Promise<Check[]> {
   const out: Check[] = []
   const step = async (name: string, cmd: string[], parse?: (log: string) => Failure[]): Promise<boolean> => {
@@ -246,8 +260,13 @@ async function checks(
     const found = read.length > 0 ? read : [unreadFailure(name)]
     const light = name === "lint" || name === "typecheck"
     const first = withoutKnown(found, known)
-    const { counted, skipped } =
-      light && first.counted.length > 0 ? withoutKnown(found, [...known, ...(await atTip())]) : first
+    const tip = light && first.counted.length > 0 ? await atTip() : []
+    // 先頭の誤りが分からなければ、頼みの落ちかを決められない
+    if ("unrun" in tip) {
+      out.push({ ok: false, failures: [], skipped: [], log: tip.log, unrun: { step: name, why: tip.unrun } })
+      return false
+    }
+    const { counted, skipped } = withoutKnown(found, [...known, ...tip])
     // 読めた落ちが全部知っている物なら通す
     const passed = counted.length === 0
     out.push({ ok: passed, failures: counted, skipped, log })
@@ -439,8 +458,16 @@ export async function integrate(
   })
 }
 
+// revert のコミット sha を戻し直す。変わる物が無くても（衝突を解いたときに、もう戻してあった）、戻し直した印のコミットを置き、次の --sync で繰り返さない
+function restoreRevert(dir: string, sha: string): boolean {
+  const m = mergeTree(dir, "HEAD", `${sha}^`, sha)
+  if (m.kind === "clean" && m.tree === git(dir, "rev-parse", "HEAD^{tree}"))
+    return gitOk(dir, "commit", "--allow-empty", "-m", `Restore ${short(sha)}`, "-m", `This reverts commit ${sha}.`)
+  return gitOk(dir, "revert", "--no-edit", sha)
+}
+
 // integration をこのブランチに取り込み、このブランチの頼みを戻した revert を戻し直す
-function sync(dir: string, branch: string): number {
+export function sync(dir: string, branch: string): number {
   if (isDirty(dir)) {
     console.error("未コミットの変更がある")
     return 2
@@ -452,15 +479,20 @@ function sync(dir: string, branch: string): number {
     return 2
   }
   const restore = revertsToRestore(dir, head, tip, branch)
-  if (!gitOk(dir, "merge", "--no-edit", INTEGRATION)) {
+  // 戻し直す物があれば早送りにしない（revertsToRestore が、頼んだ sha をこのブランチの第 1 の親の並びで見分ける）
+  if (!gitOk(dir, "merge", "--no-edit", ...(restore.length > 0 ? ["--no-ff"] : []), INTEGRATION)) {
     console.log("integration を取り込むと衝突した。解いてコミットしてから、もう一度 --sync を流す")
+    if (restore.length > 0)
+      console.log(
+        `戻されたこのブランチの頼み（${restore.map(e => short(e.sha)).join("、")}）は、まだ戻し直していない。次の --sync が戻し直す`,
+      )
     if (git(dir, "diff", "--name-only", "--diff-filter=U").split("\n").includes(GLOSSARY)) console.log(GLOSSARY_REFUSAL)
     return 1
   }
   for (const e of restore) {
-    if (!gitOk(dir, "revert", "--no-edit", e.sha)) {
+    if (!restoreRevert(dir, e.sha)) {
       console.log(
-        `戻されたこのブランチの頼みを戻し直せなかった（git revert ${short(e.sha)} が衝突）。解いて git revert --continue する`,
+        `戻されたこのブランチの頼みを戻し直せなかった（git revert ${short(e.sha)} が衝突）。解いて git revert --continue（変わる物が残らなければ git commit --allow-empty --no-edit）してから、もう一度 --sync を流す`,
       )
       return 1
     }

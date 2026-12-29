@@ -974,6 +974,7 @@ export const ZH_CN_BASE = {
   "@matomezu/base:⚠ It is not found": "⚠ 未找到",
   "@matomezu/base:⚠ The zip is too large": "⚠ zip 过大",
   "@matomezu/base:⚠ Drop the plugin's folder or a zip": "⚠ 请拖放插件的文件夹或 zip",
+  "@matomezu/base:⚠ The folder could not be read": "⚠ 无法读取文件夹",
   "@matomezu/base:⚠ It could not be read. Ask the AI for the reason": "⚠ 无法读取。请向 AI 询问原因",
   '@matomezu/base:Install "{plugin}"?': "安装“{plugin}”？",
   "@matomezu/base:It replaces the installed {version} and is disabled again":
@@ -1000,6 +1001,12 @@ export const ZH_CN_BASE = {
   "@matomezu/base:⚠ Its dependency {plugin} is not added. Install it too": "⚠ 其依赖项 {plugin} 未添加。请一并安装",
   "@matomezu/base:⚠ Its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ 其依赖项 {plugin} 的版本 v{version} 不符合 {range}",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is not. Install it too":
+    "⚠ 其依赖项 {plugin} 已添加，但 {plugin} 所需的 {needed} 未添加。请一并安装",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is v{version}, which does not fit {range}":
+    "⚠ 其依赖项 {plugin} 已添加，但 {plugin} 所需的 {needed} 的版本 v{version} 不符合 {range}",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but the dependencies of {plugin} form a loop":
+    "⚠ 其依赖项 {plugin} 已添加，但 {plugin} 的依赖项形成了循环",
   "@matomezu/base:⚠ Its dependencies form a loop": "⚠ 其依赖项形成了循环",
   "@matomezu/base:Install the older version": "安装较旧的版本",
   "@matomezu/base:Replace the plugin": "替换",

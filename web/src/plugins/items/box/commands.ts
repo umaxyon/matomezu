@@ -49,9 +49,11 @@ export const BOX_SET_VALIGN = kit.defineCommand({
   run: (ctx, a, { box, vAlign }: { box: string; vAlign: VAlign | null }) => {
     if (!hasOpenedPage(ctx)) return
     const found = findShape(ctx.page, box)
-    if (found !== NO_ITEM && found.shape.item === NEST_BOX.id)
-      a.perform(BOX_VALIGN_SET.id, { box, vAlign }, { page: ctx.page.id })
-    else a.perform(ITEM_UPDATE, { item: box, props: { vAlign } }, { page: ctx.page.id })
+    const done =
+      found !== NO_ITEM && found.shape.item === NEST_BOX.id
+        ? a.perform(BOX_VALIGN_SET.id, { box, vAlign }, { page: ctx.page.id })
+        : a.perform(ITEM_UPDATE, { item: box, props: { vAlign } }, { page: ctx.page.id })
+    if (!done.ok) a.showToast(fitRefusal(ctx.catalog, done))
   },
   when: hasOpenedPage,
 })
@@ -99,7 +101,9 @@ export const BOX_SET_BLOCK = kit.defineCommand({
       }
     },
   ) => {
-    if (hasOpenedPage(ctx)) a.perform(BLOCK_UPDATE.id, { box, block, props }, { page: ctx.page.id })
+    if (!hasOpenedPage(ctx)) return
+    const done = a.perform(BLOCK_UPDATE.id, { box, block, props }, { page: ctx.page.id })
+    if (!done.ok) a.showToast(fitRefusal(ctx.catalog, done))
   },
   when: hasOpenedPage,
 })
@@ -116,11 +120,12 @@ export const BOX_DECORATE_BLOCK = kit.defineCommand({
     const now =
       found === NO_ITEM ? undefined : ((found.shape as BoxShape).blocks ?? []).find((b: Block) => b.id === block)
     if (!now) return
-    a.perform(
+    const done = a.perform(
       BLOCK_UPDATE.id,
       { box, block, props: { text: decoratedAll(now.text, decoration) } },
       { page: ctx.page.id },
     )
+    if (!done.ok) a.showToast(fitRefusal(ctx.catalog, done))
   },
   when: hasOpenedPage,
 })
@@ -137,6 +142,7 @@ export const BOX_DELETE_BLOCKS = kit.defineCommand({
     if (!found || !hasOpenedPage(ctx)) return
     const done = a.perform(BLOCK_REMOVE.id, { box: found.box, blocks: [...found.blocks] }, { page: ctx.page.id })
     if (done.ok) a.select([found.box])
+    else a.showToast(fitRefusal(ctx.catalog, done))
   },
   when: ctx => selected(ctx) !== null,
 })

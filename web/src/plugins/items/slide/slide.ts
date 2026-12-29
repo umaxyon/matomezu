@@ -5,7 +5,7 @@
 // 角度（rotation）は、描画シェイプのどれもが持つ
 import type { z } from "zod"
 import type { Rect, ShapeData, Size } from "../../../plugin-api"
-import { type MinimapMark, NOT_TRUNCATED, outlineMinimapMark } from "../../base"
+import { clamp, type MinimapMark, NOT_TRUNCATED, outlineMinimapMark } from "../../base"
 import {
   arrowFitLength,
   arrowFontSize,
@@ -24,6 +24,7 @@ import {
   KEEP_FRAME,
   type LinePointRule,
   lineHandles,
+  type PaperFrame,
   type SelectionRule,
   type StyleField,
 } from "./item-rules"
@@ -121,10 +122,17 @@ const CALLOUT_FRAME_FOLLOW: FrameFollowRule = (before, after, from, to) => {
   if (after.tailFixed !== true) return null
   const tail = tailOf(before)
   if (tail.x !== tailOf(after).x || tail.y !== tailOf(after).y) return null
-  const [onPaper] = pointsOnPaper(from.rect, from.rotation, [tail])
-  if (!onPaper) return null
-  const tip = fractionIn(to.rect, to.rotation, onPaper)
+  const tip = tailInFrame(tail, from, to)
   return { tail: { x: keepTail(tip.x, TAIL_RANGE), y: keepTail(tip.y, TAIL_RANGE) } }
+}
+
+// 枠を字に合わせるときも、尾の先は紙の同じ点に残す
+export function tailInFrame(tail: FractionPoint, from: PaperFrame, to: PaperFrame): FractionPoint {
+  const [onPaper] = pointsOnPaper(from.rect, from.rotation, [tail])
+  if (!onPaper) return tail
+  const tip = fractionIn(to.rect, to.rotation, onPaper)
+  // 長い文で枠が広がると、割合の丸めが紙の上では大きなずれになる
+  return { x: clamp(tip.x, TAIL_RANGE.min, TAIL_RANGE.max), y: clamp(tip.y, TAIL_RANGE.min, TAIL_RANGE.max) }
 }
 
 // 模様のつまみ: グラデーションは始まりと終わりの 2 点、間隔を持つ模様は間隔の点（知らない模様・どちらも効かない模様は無し）

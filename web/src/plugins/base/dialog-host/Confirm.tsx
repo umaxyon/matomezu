@@ -1,7 +1,7 @@
 // 確かめるモーダルと知らせるモーダル: ダイアログかスクリーンの上に重ねて出し、文（message。detail が在れば、その下に訳などの行）を見せる
 // （store のダイアログは 1 つだけなので、使う側のビューの中に置く）。Confirm は、する・やめるのボタンで答えを受ける（行の下に、するときの選び方などの中身も置ける）。Notice は、閉じるのボタンだけ。Blocking は閉じず、ボタン 1 つだけ。
 // Waiting は、回る輪を出して閉じさせずに待たせる（長引いたら閉じるボタンを出す）。
-// ModalForm は、文の代わりに題名と入力Formなどの中身を持ち、決める・やめるのボタンで答えを受ける。
+// ModalForm は、文の代わりに題名と入力Formなどの中身を持ち、決める・やめるのボタンで答えを受ける。LargeModal は、大きな絵などをダイアログの上に重ねて見せる。
 // 開くと「やめる」（Notice は「閉じる」）に焦点を当てる。Escape と外側を押すとやめる（閉じる）、Enter は焦点のあるボタン。出している間、どのキーも下のダイアログとスクリーンのキーバインドには渡さない
 import {
   type CSSProperties,
@@ -15,6 +15,7 @@ import {
 } from "react"
 import { EmojiText } from "../text/EmojiText"
 import { FLOATING_WINDOW } from "../utils/floating"
+import { LARGE_SIZE } from "./Dialog"
 import styles from "./Dialog.module.css"
 
 // 確かめに並べる所（ブック・フォルダ・ページなど）の行の数の上限。超えた分は、more（数を受けて「ほか N か所」の文を返す）の 1 行にまとめる
@@ -210,6 +211,62 @@ export function ModalForm({
         </button>
       )}
     </ModalFrame>
+  )
+}
+
+// 大きなモーダル: large の Dialog と同じ大きさと見た目で、ダイアログの上に重ねる（題名 title の行の右にボタン actions、下に中身 children）。Escape と外側を押すと閉じ、下のダイアログは開いたまま残る
+export function LargeModal({
+  title,
+  actions,
+  onClose,
+  children,
+}: {
+  title: string
+  actions?: ReactNode
+  onClose: () => void
+  children: ReactNode
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const pressedOutside = useRef(false)
+  useLayoutEffect(() => {
+    const d = ref.current
+    if (!d) return
+    if (!d.open) d.showModal()
+    d.focus()
+    return () => d.close()
+  }, [])
+  // 押したボタンが押せなくなったら（最後の画像まで送ったなど）、焦点を枠に戻す（焦点が外れると、Escape が下のダイアログに渡る）
+  useLayoutEffect(() => {
+    const at = document.activeElement
+    if (at?.matches(":disabled") && ref.current?.contains(at)) ref.current.focus()
+  })
+  return (
+    <dialog
+      ref={ref}
+      className={styles.dialog}
+      {...FLOATING_WINDOW}
+      tabIndex={-1}
+      aria-label={title}
+      onKeyDown={keysStopped(onClose)}
+      onCancel={e => e.preventDefault()}
+      onPointerDown={e => {
+        pressedOutside.current = e.target === e.currentTarget
+      }}
+      onClick={e => {
+        e.stopPropagation()
+        if (e.target === e.currentTarget && pressedOutside.current) onClose()
+      }}
+    >
+      <div className={styles.body} data-fixed style={LARGE_SIZE}>
+        <div className={styles.head}>
+          <h2 className={styles.title}>
+            <EmojiText text={title} />
+          </h2>
+          {actions && <div className={styles.headActions}>{actions}</div>}
+        </div>
+        <div className={styles.content}>{children}</div>
+      </div>
+    </dialog>
   )
 }
 

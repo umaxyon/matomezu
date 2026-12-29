@@ -209,7 +209,7 @@ export const SLIDE_COPY = kit.defineCommand({
   when: ctx => hasEditedPage(ctx) && selectedOnSlide(ctx).length > 0,
 })
 
-// 写してから消す（画面の履歴は 1 段）
+// 選んでいる物をまとめて消し、消せたら写しにする（画面の履歴は 1 段）。1 つでも断られたら、何も消さず、写しも変えない
 export const SLIDE_CUT = kit.defineCommand({
   id: "slide-cut",
   performs: [REMOVE],
@@ -219,7 +219,8 @@ export const SLIDE_CUT = kit.defineCommand({
   run: (ctx, a) => {
     const clip = selectedClip(ctx)
     if (!hasEditedPage(ctx) || !clip) return
-    for (const s of clip.shapes) if (!a.perform(REMOVE, { item: s.id }, { page: ctx.editedPage.id }).ok) return
+    const on = { page: ctx.editedPage.id }
+    if (!a.runBulk(clip.shapes.map(s => ({ action: REMOVE, args: { item: s.id }, on, fill: [] }))).ok) return
     a.clipboard.write(CLIP_KIND, clip, shapesText(ctx.catalog, clip.shapes))
     a.select([])
   },

@@ -1,7 +1,7 @@
 // 追加プラグインの有効にするとき・インストール・アンインストール・無効にするときの確かめ（Confirm）と、画面が読み直されるまで待たせるモーダル（Waiting）。値は props で受けて描くだけ
 // 無効にするとき・アンインストールするときは、移る物の件数と在る所（ブック・フォルダごと。多ければ先頭の 5 か所と、ほかの数）と、止まる物も出す。待ちは、長引いたら閉じて戻れる
 import { useEffect, useState } from "react"
-import type { InstallOrigin, UnmetDependency } from "../../../store/host-state"
+import type { InstallOrigin, UnmetCause, UnmetDependency } from "../../../store/host-state"
 import { useMessages, useT } from "../../../ui/i18n"
 import { useMatomezuState } from "../../../ui/store-context"
 import { useCoreCatalog } from "../../../ui/view-hooks"
@@ -88,21 +88,49 @@ const uninstallLines = (u: Uninstalling, nameOf: (place: MovedPlace) => string, 
 // 確かめられるインストール元か（ホストが自分で名指して取った物。URL と窓から送った zip は、同じ所から来たと確かめられない）
 const checkable = (o: InstallOrigin) => o.kind === "path" || o.kind === "npm"
 
-// 入れる物の足りない依存先 u 1 つの行（依存先は入っていないことがあるので id で出す）
-const unmetInstallLine = (u: UnmetDependency, t: Say): string => {
+// 入っている依存先 c.plugin が動かない元の行（入れる確かめは無効の物も動くとみなすので、元が無効のことは無い）
+const causeLines = (c: UnmetCause, t: Say): string[] => {
+  const { plugin, dependency: needed = "", version = "", range = "" } = c
+  switch (c.kind) {
+    case "missing":
+      return [
+        t("⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is not. Install it too", {
+          plugin,
+          needed,
+        }),
+      ]
+    case "off":
+      return []
+    case "version":
+      return [
+        t(
+          "⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is v{version}, which does not fit {range}",
+          { plugin, needed, version, range },
+        ),
+      ]
+    case "cycle":
+      return [t("⚠ Its dependency {plugin} is added, but the dependencies of {plugin} form a loop", { plugin })]
+  }
+}
+
+// 入れる物の足りない依存先 u の行（依存先は入っていないことがあるので id で出す）
+const unmetInstallLines = (u: UnmetDependency, t: Say): string[] => {
   const plugin = u.dependency ?? ""
   switch (u.kind) {
     case "missing":
+      return [t("⚠ Its dependency {plugin} is not added. Install it too", { plugin })]
     case "off":
-      return t("⚠ Its dependency {plugin} is not added. Install it too", { plugin })
+      return (u.causes ?? []).flatMap(c => causeLines(c, t))
     case "version":
-      return t("⚠ Its dependency {plugin} is v{version}, which does not fit {range}", {
-        plugin,
-        version: u.version ?? "",
-        range: u.range ?? "",
-      })
+      return [
+        t("⚠ Its dependency {plugin} is v{version}, which does not fit {range}", {
+          plugin,
+          version: u.version ?? "",
+          range: u.range ?? "",
+        }),
+      ]
     case "cycle":
-      return t("⚠ Its dependencies form a loop")
+      return [t("⚠ Its dependencies form a loop")]
   }
 }
 
@@ -145,7 +173,7 @@ const replaceLines = (i: Installing, installed: string, t: Say): string[] => {
 const installLines = (i: Installing, nameOf: (place: MovedPlace) => string, t: Say): string[] => [
   ...(i.description ? [i.description] : []),
   ...(i.installed !== undefined ? replaceLines(i, i.installed, t) : [t("It does not run until you enable it")]),
-  ...i.unmet.map(u => unmetInstallLine(u, t)),
+  ...new Set(i.unmet.flatMap(u => unmetInstallLines(u, t))), // 違う依存先の、同じ元は 1 行
   t(TRUST),
   i.installed !== undefined && i.sameOrigin
     ? t("Installation source: {origin} (the same as the installed one)", { origin: originText(i.origin, t) })

@@ -5,7 +5,7 @@
 // 名前の入力Formを離れたとき、空か、ほかのレーンと重なっていれば片付ける（rows.ts）
 import { useId, useState } from "react"
 import { useMessages } from "../../../plugin-api/ui"
-import { Confirm, Grip, Switch, useGripDrag, useRowSlide } from "../../base/ui"
+import { Confirm, EmojiText, Grip, Switch, useGripDrag, useRowSlide } from "../../base/ui"
 import { kit } from "../kit"
 import { LANE_NAME_MAX, NO_LANE } from "../project"
 import { LaneCardSizeChoices } from "./CardSizeChoices"
@@ -59,7 +59,7 @@ export function LaneSettings({
     visible.map(r => r.key),
     key => {
       const row = visible.find(r => r.key === key)
-      return row?.kind === "lane" ? row.name : t("Unsorted")
+      return row?.kind === "lane" ? <EmojiText text={row.name} /> : t("Unsorted")
     },
   )
   const chosen = rows.find(r => r.key === selected)

@@ -1,7 +1,6 @@
 // 問うた 1 回の問いと答えの並び: クエスチョンのページ（控えなら写し）を 1 枚ずつ、番号と、そのタイプのプレゼンテーションのビューの定義の answerView で縮めて描く
 // （書いていないタイプのページは名前だけ）。チケットスクリーンの右の枠と、控えのダイアログが使う
 import type { ComponentType } from "react"
-import { pageType } from "../../../core/core-catalog"
 import { versionsDiffer } from "../../../core/page-versions"
 import type { ItemPage } from "../../../core/placed"
 import { NO_RECORD } from "../../../core/records"
@@ -59,18 +58,19 @@ export function ReceiptAnswers({ receipt }: { receipt: string }) {
 }
 
 // クエスチョンのページ 1 枚と答え（そのタイプの answerView が無ければページの名前だけ）。
-// 今の定義と版の違う写し（アンサー控えの、移し替えられなかった写し）は、ビューに渡さず、名前と読めない旨だけ
+// 今の定義と版の違う写し（アンサー控えの、移し替えられなかった写し）と、機能台帳に無いタイプのページ（プラグインを外したなど）は、ビューに渡さず、名前と読めない旨だけ
 function PageAnswer({ page, answer }: { page: ItemPage; answer: unknown }) {
   const catalog = useCoreCatalog()
   const ui = useUiCatalog()
   const t = useMessages(kit)
-  if (versionsDiffer(catalog, page as unknown as Readonly<Record<string, unknown>>))
+  const type = catalog.pageTypes.get(page.type)
+  if (!type || versionsDiffer(catalog, page as unknown as Readonly<Record<string, unknown>>))
     return (
       <span className={styles.answerTitle}>
         <EmojiText text={page.title} /> <span className={styles.unreadable}>{t("This page cannot be read")}</span>
       </span>
     )
-  const presentation = pageType(catalog, page.type).presentation
+  const presentation = type.presentation
   const View = ui.presentationViews.get(presentation)?.answerView
   if (!View)
     return (

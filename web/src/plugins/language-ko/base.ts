@@ -1038,6 +1038,7 @@ export const KO_BASE = {
   "@matomezu/base:⚠ It is not found": "⚠ 찾을 수 없습니다",
   "@matomezu/base:⚠ The zip is too large": "⚠ zip이 너무 큽니다",
   "@matomezu/base:⚠ Drop the plugin's folder or a zip": "⚠ 플러그인 폴더나 zip을 놓으세요",
+  "@matomezu/base:⚠ The folder could not be read": "⚠ 폴더를 읽지 못했습니다",
   "@matomezu/base:⚠ It could not be read. Ask the AI for the reason": "⚠ 읽지 못했습니다. 이유는 AI에게 문의",
   '@matomezu/base:Install "{plugin}"?': '"{plugin}"을(를) 설치하시겠습니까?',
   "@matomezu/base:It replaces the installed {version} and is disabled again":
@@ -1069,6 +1070,12 @@ export const KO_BASE = {
     "⚠ 의존하는 {plugin}이(가) 추가되지 않았습니다. 함께 설치하세요",
   "@matomezu/base:⚠ Its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ 의존하는 {plugin}의 v{version}이(가) {range}에 맞지 않습니다",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is not. Install it too":
+    "⚠ 의존하는 {plugin}은(는) 추가되어 있지만, {plugin}에 필요한 {needed}이(가) 추가되지 않았습니다. 함께 설치하세요",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is v{version}, which does not fit {range}":
+    "⚠ 의존하는 {plugin}은(는) 추가되어 있지만, {plugin}에 필요한 {needed}의 v{version}이(가) {range}에 맞지 않습니다",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but the dependencies of {plugin} form a loop":
+    "⚠ 의존하는 {plugin}은(는) 추가되어 있지만, {plugin}의 의존 관계가 순환합니다",
   "@matomezu/base:⚠ Its dependencies form a loop": "⚠ 의존 관계가 순환합니다",
   "@matomezu/base:Install the older version": "이전 버전 설치",
   "@matomezu/base:Replace the plugin": "교체",

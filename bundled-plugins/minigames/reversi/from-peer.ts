@@ -37,6 +37,9 @@ export const GAME_RELAY_MOVE = kit.defineAction({
   },
 })
 
+// Why the game ended, seen from this host, by the reason the paired host sends (for any other reason, the paired host ended it)
+const PEER_END: Readonly<Record<string, string>> = { declined: "declined", cancelled: "peer-cancelled" }
+
 // The paired host ended, refused or cancelled the game (only the reversi of the paired host sends this)
 export const GAME_RELAY_END = kit.defineAction({
   id: "reversi-relay-end",
@@ -50,6 +53,6 @@ export const GAME_RELAY_END = kit.defineAction({
     if (ctx.received?.from.kind === "matomezu" || ctx.received?.from.hostId !== now.peer?.hostId)
       return { declined: "Only the paired host of this game ends it." }
     if (!isActive(now.status)) return { next: now, result: {} }
-    return { next: endedFor(now, args.reason === "declined" ? "declined" : "peer-ended"), result: {} }
+    return { next: endedFor(now, PEER_END[args.reason] ?? "peer-ended"), result: {} }
   },
 })
