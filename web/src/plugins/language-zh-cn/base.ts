@@ -1000,6 +1000,12 @@ export const ZH_CN_BASE = {
   "@matomezu/base:⚠ Its dependency {plugin} is not added. Install it too": "⚠ 其依赖项 {plugin} 未添加。请一并安装",
   "@matomezu/base:⚠ Its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ 其依赖项 {plugin} 的版本 v{version} 不符合 {range}",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is not. Install it too":
+    "⚠ 其依赖项 {plugin} 已添加，但 {plugin} 所需的 {needed} 未添加。请一并安装",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is v{version}, which does not fit {range}":
+    "⚠ 其依赖项 {plugin} 已添加，但 {plugin} 所需的 {needed} 的版本 v{version} 不符合 {range}",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but the dependencies of {plugin} form a loop":
+    "⚠ 其依赖项 {plugin} 已添加，但 {plugin} 的依赖项形成了循环",
   "@matomezu/base:⚠ Its dependencies form a loop": "⚠ 其依赖项形成了循环",
   "@matomezu/base:Install the older version": "安装较旧的版本",
   "@matomezu/base:Replace the plugin": "替换",

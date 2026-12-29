@@ -1,8 +1,8 @@
 // The footer frame of the game pack screen
 
-import { ActionButton, EmojiText, Panel, useActions, useMessages } from "matomezu/ui"
+import { ActionButton, EmojiText, Panel, Tip, useActions, useMessages } from "matomezu/ui"
 import { kit } from "../kit"
-import { ACCEPT_DIALOG, GAME_END, GAME_RESUME, type Game, playerOn, START_DIALOG } from "."
+import { ACCEPT_DIALOG, GAME_END, GAME_RESUME, type Game, goesOnWithPeer, playerOn, START_DIALOG } from "."
 import { peerPlayer } from "./game/choices"
 import { counts, type Side } from "./game/rules"
 import { useLooks } from "./look"
@@ -34,11 +34,20 @@ export function ReversiFooterView() {
   const { perform, openDialog } = useActions()
   const game = useCurrentGame()
   const lookOf = useLooks()
+  const start = (disabled: boolean) => (
+    <ActionButton primary disabled={disabled} onClick={() => openDialog(START_DIALOG.id, { players: game?.players })}>
+      {t("Start")}
+    </ActionButton>
+  )
   const buttons = (
     <div className={styles.buttons}>
-      <ActionButton primary onClick={() => openDialog(START_DIALOG.id, { players: game?.players })}>
-        {t("Start")}
-      </ActionButton>
+      {game && goesOnWithPeer(game) ? (
+        <Tip text={t("Available when this game ends")} side="above">
+          {start(true)}
+        </Tip>
+      ) : (
+        start(false)
+      )}
       <ActionButton disabled={!game} onClick={() => game && perform(GAME_END.id, {}, { record: game.id })}>
         {t("End")}
       </ActionButton>
