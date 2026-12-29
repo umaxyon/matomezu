@@ -1,5 +1,5 @@
 // クエスチョンの問いの画面: 問いの文はマークダウンで描き、題と文はなぞって選べる。説明のページは、問いの文の下の札から開く
-import { expect, test } from "./fixtures"
+import { expect, type Locator, test } from "./fixtures"
 import { aiPerform, fullIds, userPerform } from "./helpers/ai"
 import { dragSelect } from "./helpers/text-drag"
 import { openFirstBook, stagesUrl } from "./helpers/url"
@@ -132,7 +132,7 @@ test("ステージが狭く列が左に寄っても、［答えずに閉じる�
   expect(c.x).toBeGreaterThanOrEqual(s.x + s.width)
 })
 
-test("画面が狭いとクエスチョンのボタンは次の行へ折り返し、文言の長い言語でも、どの段でも全部が見えて道具の切り替えと重ならない", async ({
+test("画面が狭いとクエスチョンのボタンは次の行へ折り返して両端がそろい、文言の長い言語でも、どの段でも全部が見えて道具の切り替えと重ならない", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -151,12 +151,24 @@ test("画面が狭いとクエスチョンのボタンは次の行へ折り返�
   expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
   const { book, pages } = (await fullIds(page, asked.result)) as { book: string; pages: string[] }
   const footer = page.locator("footer")
-  // ボタンの行の数。枠のある物と無い物で高さが違うので、縦の真ん中で数える
-  const rows = () =>
-    footer.getByRole("button").evaluateAll(all => {
-      const middles = all.map(b => b.getBoundingClientRect()).map(r => Math.round((r.top + r.bottom) / 2))
-      return new Set(middles).size
+  // ボタンの行ごとの左端と右端。枠のある物と無い物で高さが違うので、行は縦の真ん中で見分ける
+  const rowsOf = (buttons: Locator) =>
+    buttons.evaluateAll(all => {
+      const rows = new Map<number, { left: number; right: number }>()
+      for (const r of all.map(b => b.getBoundingClientRect())) {
+        const middle = Math.round((r.top + r.bottom) / 2)
+        const row = rows.get(middle) ?? { left: r.left, right: r.right }
+        rows.set(middle, { left: Math.min(row.left, r.left), right: Math.max(row.right, r.right) })
+      }
+      return [...rows.values()]
     })
+  const rows = async () => (await rowsOf(footer.getByRole("button"))).length
+  // 行どうしの、左端と右端のずれの大きい方
+  const uneven = async (buttons: Locator) => {
+    const all = await rowsOf(buttons)
+    const spread = (values: number[]) => Math.max(...values) - Math.min(...values)
+    return Math.max(spread(all.map(r => r.left)), spread(all.map(r => r.right)))
+  }
   const allShown = async (names: string[], tool: string) => {
     for (const width of [300, 400, 480, 1280]) {
       await page.setViewportSize({ width, height: 700 })
@@ -168,6 +180,7 @@ test("画面が狭いとクエスチョンのボタンは次の行へ折り返�
         const s = (await switcher.boundingBox())!
         await expect.poll(async () => (await button.boundingBox())!.x).toBeGreaterThanOrEqual(s.x + s.width)
       }
+      await expect.poll(() => uneven(footer.getByRole("button"))).toBeLessThan(1)
       if (width === 300 && names.length === 3) await expect.poll(rows).toBeGreaterThan(1)
       if (width === 1280) await expect.poll(rows).toBe(1)
     }
@@ -209,6 +222,7 @@ test("画面が狭いとクエスチョンのボタンは次の行へ折り返�
   const toAnswers = page.getByRole("button", { name: "Zurück zu den Antworten" })
   await expect(again).toBeInViewport({ ratio: 1 })
   await expect(toAnswers).toBeInViewport({ ratio: 1 })
+  await expect.poll(() => uneven(again.or(toAnswers))).toBeLessThan(1)
   await page.unroute("**/api/perform")
   await again.click()
   await expect(page.getByText("Beantwortet", { exact: true })).toBeVisible()

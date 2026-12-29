@@ -47,15 +47,14 @@
   margin: 0;
   font-size: 14px;
 }
-/* 狭ければボタンを次の行へ送る。1 つでも収まらない長い文言は、ボタンの中で折り返す */
+/* 狭ければボタンを次の行へ送り、どれも幅いっぱいに広げて両端をそろえる。1 つでも収まらない長い文言は、ボタンの中で折り返す */
 .buttons {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: 10px;
 }
 .buttons button {
-  flex-shrink: 1;
+  flex: 1 1 auto;
   min-width: 0;
   white-space: normal;
   overflow-wrap: anywhere;
