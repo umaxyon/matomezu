@@ -12,7 +12,8 @@ import {
   stateRead,
   storedOf,
 } from "../core/def/plugin-state"
-import { editingOf, NO_STAGE } from "../core/stage"
+import { holdsContents } from "../core/folders-books"
+import { editingOf, NO_STAGE, openedEntry } from "../core/stage"
 import { stageIn, stageToolOf } from "../core/window"
 import { type StageView, stageView } from "../core/workspace"
 import type { PluginKit } from "../store/kit"
@@ -127,4 +128,12 @@ export function useUpdatePluginStateAt<D extends PluginStateDef<unknown>>(
     },
     [setPluginState, read, own, def],
   )
+}
+
+// ステージ stage が開いている物の中身を、窓が全部持っているか（何も開いていない・無いステージなら持っているとする）。持つまで、ステージは中身を描かない
+export function useHoldsContents(stage: string): boolean {
+  return useMatomezuState(s => {
+    const entry = openedEntry(stageIn(s.window, stage)?.opened)
+    return !entry || holdsContents(s, entry.id)
+  })
 }
