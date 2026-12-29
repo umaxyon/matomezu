@@ -1,12 +1,24 @@
 // MCP Apps で読む静的な画面。会話の情報や画面の鍵は埋め込まない。
+import { globSync, readFileSync } from "node:fs"
 import { basename, join } from "node:path"
 
 export async function buildPanel(out: string) {
+  // 郵便などの送り手の顔は、別のファイルを読みに行けない画面にも持たせる。
+  const faces: Record<string, string> = {}
+  const root = "web/src/plugins/base/files"
+  for (const file of globSync("birds/*/face{,-mask}.png", { cwd: root })) {
+    faces[`files/base/${file.replaceAll("\\", "/")}`] =
+      `data:image/png;base64,${readFileSync(join(root, file)).toString("base64")}`
+  }
   const result = await Bun.build({
     entrypoints: ["web/src/main.tsx"],
     target: "browser",
     minify: true,
-    define: { MATOMEZU_PANEL: "true", "process.env.NODE_ENV": '"production"' },
+    define: {
+      MATOMEZU_PANEL: "true",
+      MATOMEZU_PANEL_FILES: JSON.stringify(faces),
+      "process.env.NODE_ENV": '"production"',
+    },
     splitting: false,
   })
   if (!result.success) throw new AggregateError(result.logs, "panel build failed")
@@ -24,7 +36,7 @@ export async function buildPanel(out: string) {
       (file.path.endsWith(".svg") ? "image/svg+xml" : "image/png") +
       ";base64," +
       Buffer.from(await file.arrayBuffer()).toString("base64")
-    const src = "./" + basename(file.path)
+    const src = `./${basename(file.path)}`
     js = js.replaceAll(src, data)
     css = css.replaceAll(src, data)
   }
