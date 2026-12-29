@@ -252,6 +252,9 @@ func (s *sqlStorage) Apply(b Batch) error {
 				return err
 			}
 		}
+		if b.Performed != nil {
+			return txPutPerformed(tx, *b.Performed)
+		}
 		return nil
 	})
 	if err != nil || s.search == s.db || len(b.SearchTexts) == 0 {
@@ -609,6 +612,37 @@ func (s *sqlStorage) PutResidentRecord(user, name string, body json.RawMessage) 
 			ON CONFLICT("user", name) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at`, user, name, string(body), now())
 		return err
 	})
+}
+
+// txPutPerformed は、行い終えたアクションバルク p の番号と結果を最後に足し、新しい方から p.Keep 件より古い物を消す
+func txPutPerformed(tx *txn, p PerformedBulk) error {
+	var seq int64
+	if err := tx.QueryRow(`SELECT COALESCE(MAX(seq), 0) + 1 FROM performed_bulks WHERE "user" = ?`, p.User).Scan(&seq); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`INSERT INTO performed_bulks ("user", key, seq, results) VALUES (?, ?, ?, ?)
+		ON CONFLICT("user", key) DO UPDATE SET seq = excluded.seq, results = excluded.results`, p.User, p.Key, seq, string(p.Results)); err != nil {
+		return err
+	}
+	_, err := tx.Exec(`DELETE FROM performed_bulks WHERE "user" = ? AND seq <= ?`, p.User, seq-int64(p.Keep))
+	return err
+}
+
+func (s *sqlStorage) PerformedBulks(user string) ([]PerformedBulk, error) {
+	rows, err := s.db.Query(`SELECT key, results FROM performed_bulks WHERE "user" = ? ORDER BY seq`, user)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []PerformedBulk
+	for rows.Next() {
+		var key, results string
+		if err := rows.Scan(&key, &results); err != nil {
+			return nil, err
+		}
+		out = append(out, PerformedBulk{User: user, Key: key, Results: json.RawMessage(results)})
+	}
+	return out, rows.Err()
 }
 
 func (s *sqlStorage) Close() error {

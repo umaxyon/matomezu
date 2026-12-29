@@ -409,6 +409,41 @@ func TestApplyRollsBackWhenALaterWriteFails(t *testing.T) {
 	}
 }
 
+// 行い終えたバルクの番号は、ほかの物と同じまとまりで書き（書けなければ残らない）、書いた順に Keep 件だけ、利用者ごとに残す
+func TestPerformedBulksAreWrittenWithTheirChanges(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "data.db")
+	s := open(t, path)
+	mark := func(user, key string) *PerformedBulk {
+		return &PerformedBulk{User: user, Key: key, Results: json.RawMessage(`["` + key + `"]`), Keep: 2}
+	}
+	left := func(user string) string {
+		t.Helper()
+		kept, err := s.PerformedBulks(user)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := ""
+		for _, k := range kept {
+			out += k.Key + string(k.Results)
+		}
+		return out
+	}
+	if err := s.Apply(Batch{Pages: []RowWrite{row("p1", 7, `{"id":"p1"}`)}, Performed: mark("me", "k0")}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("a stale page = %v; want ErrConflict", err)
+	}
+	if got := left("me"); got != "" {
+		t.Fatalf("left after a refused write: %s", got)
+	}
+	for _, p := range []*PerformedBulk{mark("me", "z"), mark("you", "y"), mark("me", "b"), mark("me", "a")} {
+		if err := s.Apply(Batch{Performed: p}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if me, you := left("me"), left("you"); me != `b["b"]a["a"]` || you != `y["y"]` {
+		t.Fatalf("left = %s, %s", me, you)
+	}
+}
+
 // 20 字より長いワークルームの名前は 20 字に切り詰め、短い名前と、名前の無い参加者・郵便、参加の頼み以外の郵便は変えない
 func TestLongWorkroomNamesAreShortened(t *testing.T) {
 	sqliteOnly(t)
@@ -994,6 +1029,7 @@ func TestLostBundledByBookIsDropped(t *testing.T) {
 		`DROP TABLE departures`,
 		`DROP TABLE record_annotations`,
 		`DROP TABLE resident_records`,
+		`DROP TABLE performed_bulks`,
 		fmt.Sprintf(`PRAGMA user_version = %d`, 31),
 	} {
 		if _, err := first.(*sqlStorage).db.Exec(q); err != nil {

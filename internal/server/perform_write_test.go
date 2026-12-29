@@ -196,7 +196,7 @@ func TestABulkKeyIsPerformedOnceAcrossARestart(t *testing.T) {
 	version := again.PageVersion("p1")
 	store.applied = 0
 	second, err := again.Perform(bulk)
-	if err != nil || !second.OK || string(second.Result) != string(first.Result) || len(second.Results) != 1 {
+	if err != nil || !second.OK || len(second.Results) != 1 || string(second.Results[0]) != string(first.Results[0]) {
 		t.Fatalf("sent again = %+v, %v; first = %+v", second, err, first)
 	}
 	if store.applied != 0 || again.PageVersion("p1") != version {
