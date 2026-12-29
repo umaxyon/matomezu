@@ -92,22 +92,23 @@ export function Review({
         >
           {t("Close without answering")}
         </ActionButton>
-        <span className={styles.gap} />
-        <ActionButton onClick={back}>{t("Back")}</ActionButton>
-        <ActionButton
-          ref={toSubmit}
-          primary
-          disabled={!canSubmit || !canSend}
-          onClick={() =>
-            submit(
-              sheet.id,
-              book,
-              binder.pages.map(p => p.id),
-            )
-          }
-        >
-          {t("Submit")}
-        </ActionButton>
+        <div className={styles.onward}>
+          <ActionButton onClick={back}>{t("Back")}</ActionButton>
+          <ActionButton
+            ref={toSubmit}
+            primary
+            disabled={!canSubmit || !canSend}
+            onClick={() =>
+              submit(
+                sheet.id,
+                book,
+                binder.pages.map(p => p.id),
+              )
+            }
+          >
+            {t("Submit")}
+          </ActionButton>
+        </div>
       </footer>
     </>
   )
