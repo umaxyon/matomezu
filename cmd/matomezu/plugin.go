@@ -150,6 +150,7 @@ type pluginFiles struct {
 	status  func() (string, bool, error)
 	place   func(dir string) error
 	enable  func(enabled bool) error
+	remove  func() (removed bool, err error)
 	// then は、置いたあとに利用者に伝える文
 	then string
 	// known は、置いてあるプラグインを、AI のプログラムのコマンドが入れたか（偽なら、コマンドが在れば入れ直す）
