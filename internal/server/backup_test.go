@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
@@ -151,5 +152,37 @@ func TestNoteRestoredDeparturesTellsTheAIsTheDataDoesNotHave(t *testing.T) {
 	}
 	if again := h.tellDepartureHeld(h.departureOfParticipantHeld(id)); again != "" {
 		t.Fatalf("told twice: %q", again)
+	}
+}
+
+// 前の毎日の分のあとに何も書いていなければ、常駐の起動は書き込みを始めない（書くと、何も変わらない日にも毎日の分を取り、残す数の枠を同じ中身で使う）
+func TestStartingWritesNothingWhenNothingChanged(t *testing.T) {
+	t.Parallel()
+	store := joinStore(t)
+	putBook(t, store, boxed)
+	_, first := joinWorld(t, store)
+	c := first.Join("")
+	// 索引キーと探す文字を持つレコード（起動のたびに入れ直す物）
+	if done, err := first.Perform(Perform{Actions: []engine.BulkAction{
+		step("@matomezu/taskboard:project-add", `{"name":"P","prefix":"P-"}`, nil, "p1"),
+		step("@matomezu/taskboard:ticket-add", `{"project":"p1","name":"widget","lane":"unsorted"}`, nil, "t1"),
+	}, Client: c.id, Seq: 1}); err != nil || !done.OK {
+		t.Fatalf("project and ticket = %+v, %v", done, err)
+	}
+	first.CloseAll()
+	dir := t.TempDir()
+	if _, err := storage.TakeBackup(store, dir, storage.BackupDaily, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	before, err := store.Changes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	joinWorld(t, store)
+	if after, err := store.Changes(); err != nil || after != before {
+		t.Errorf("rows written = %d -> %d, %v", before, after, err)
+	}
+	if written, err := storage.WrittenSinceBackup(store, dir); err != nil || written {
+		t.Errorf("written since the backup = %v, %v", written, err)
 	}
 }

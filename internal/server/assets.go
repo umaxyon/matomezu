@@ -208,9 +208,9 @@ func (o Options) serveAsset(w http.ResponseWriter, r *http.Request) {
 }
 
 // dropUnusedAssets は、どのページ（ゴミ箱・読めない物のフォルダ・バックヤードの中も）からも、どの利用者の設定の値・レコード・アノテーションからも指されないアセットと、どのレコードからも指されない運搬ファイルを消す（指される運搬ファイルの中の物が指すアセットは残す。起動したときに 1 度。h.mu を持って呼ぶ）。
-// 数えきれないとき（読めない物のフォルダに物が在る・書庫を整えられていない・答えられないページか値かレコードかアノテーションが在る・エンジンが答えない）は消さない
+// 数えきれないとき（読めない物のフォルダに物が在る・今の定義と違う版で書いて使わないレコードが在る・書庫を整えられていない・答えられないページか値かレコードかアノテーションが在る・エンジンが答えない）は消さない
 func (h *Hub) dropUnusedAssets() {
-	if h.unreadableWarning != (engine.Warning{}) || h.settleWarning != (engine.Warning{}) {
+	if h.unreadableWarning != (engine.Warning{}) || h.settleWarning != (engine.Warning{}) || len(h.hiddenRecords) > 0 {
 		return
 	}
 	all := func(string) bool { return true }

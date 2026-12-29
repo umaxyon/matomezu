@@ -28,6 +28,13 @@ func (s hubSource) HasRecord(subject, id string) bool {
 	return ok
 }
 
+// settleSource は、書庫を整える間にエンジンが引く口。今の定義と違う版で書いて使わないレコードも、在ると答える（そのレコードのブックを完全に消させない）
+type settleSource struct{ hubSource }
+
+func (s settleSource) HasRecord(subject, id string) bool {
+	return s.hubSource.HasRecord(subject, id) || s.h.hiddenRecords[recordKey{subject, id}]
+}
+
 // HasAsset は、アセット id がこのホストに在るか（引けなかったときは在るとする。確かめられない書き込みを止めない）
 func (s hubSource) HasAsset(id string) bool {
 	has, err := s.h.store.HasAsset(id)
