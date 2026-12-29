@@ -1,6 +1,6 @@
 package desktop
 
-// アプリの裏の daemon（会話を動かすプロセス）の口。会話の名前の変更・クリア・コンパクトを頼むのに使う。
+// アプリの裏の daemon（会話を動かすプロセス）の口。会話を起こす・名前の変更・クリア・コンパクトを頼むのに使う。
 // アプリが公式に約束した口ではないので、頼る所はこのファイルと、つなぎ方の daemon_dial_*.go と、文に添える設定の autoreview.go に閉じ、知らない形なら使えないとする。
 // 鍵は要らず、利用者本人だけが開ける。形の出どころは、アプリ 3.36.4 の extensions/cursor-agent-host の 9544.js（名前の決め方）と
 // daemon.cjs（agent.v1.AgentHostService）と、実物の答え
@@ -167,6 +167,10 @@ type daemonSession struct {
 	Status      string          `json:"status"`
 	LastEventID string          `json:"lastEventId"`
 	Model       json.RawMessage `json:"requestedModel"` // 読まずに、頼みにそのまま添える
+	Queued      []string        `json:"queuedTurnIds"`  // まだ始まらずに並んでいるターン
+	Workspace   struct {
+		Folders []string `json:"workspacePaths"`
+	} `json:"workspace"`
 }
 
 // session は、会話 id の様子（しまった会話も。要る項目の無い答えは、知らない形として失敗にする）
@@ -192,21 +196,52 @@ func (d Daemon) SetSessionTitle(ctx context.Context, id, title string) error {
 
 // lookupSession は一覧のうち指定した会話だけを返す。新しい会話にはまだモデルや出来事がないことがある。
 func (d Daemon) lookupSession(ctx context.Context, id string) (daemonSession, error) {
-	const method = "ListSessions"
-	var list struct {
-		Sessions []daemonSession `json:"sessions"`
-	}
-	err := d.call(ctx, method, map[string]any{"sessionId": id, "allWorkspaces": true, "includeArchived": true}, &list)
+	list, err := d.sessions(ctx, map[string]any{"sessionId": id})
 	if err != nil {
 		return daemonSession{}, err
 	}
-	for _, s := range list.Sessions {
+	for _, s := range list {
 		if s.ID != id {
 			continue
 		}
 		return s, nil
 	}
-	return daemonSession{}, &DaemonError{Method: method, Status: http.StatusOK, Code: "not_found"}
+	return daemonSession{}, &DaemonError{Method: "ListSessions", Status: http.StatusOK, Code: "not_found"}
+}
+
+// sessions は、どの作業フォルダの会話も（しまった会話も）、絞り込み filter を添えて一覧で読む
+func (d Daemon) sessions(ctx context.Context, filter map[string]any) ([]daemonSession, error) {
+	filter["allWorkspaces"], filter["includeArchived"] = true, true
+	var list struct {
+		Sessions []daemonSession `json:"sessions"`
+	}
+	err := d.call(ctx, "ListSessions", filter, &list)
+	return list.Sessions, err
+}
+
+// userMessage は、利用者の発言の形で text を送る頼み
+func userMessage(text string) map[string]any {
+	return map[string]any{"userMessageAction": map[string]any{
+		"userMessage": map[string]any{"text": text, "messageId": newMessageID()},
+	}}
+}
+
+// send は、会話 s に action を送り、そのターンの id を返す
+func (d Daemon) send(ctx context.Context, s daemonSession, action map[string]any) (string, error) {
+	action["sessionId"] = s.ID
+	action["requestedModel"] = s.Model // 添えないと、会話の今のモデルを継がない
+	// アプリの送り方と同じ形。turnOptions を添えないと、会話が覚えている設定が消える。hostFiresTurnHooks が無いと、話しかけや stop などのフックが起きない
+	action["turnOptions"] = map[string]any{"hostFiresTurnHooks": true}
+	var reply struct {
+		TurnID string `json:"turnId"`
+	}
+	if err := d.call(ctx, "SendAction", action, &reply); err != nil {
+		return "", err
+	}
+	if reply.TurnID == "" {
+		return "", errors.New("SendAction: no turn id")
+	}
+	return reply.TurnID, nil
 }
 
 // daemonEvent は、会話の出来事のうち、頼みを見届けるのに要る物

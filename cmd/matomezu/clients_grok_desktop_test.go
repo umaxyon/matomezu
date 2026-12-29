@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -82,9 +84,12 @@ func TestDesktopRefresher(t *testing.T) {
 	} {
 		for i, mode := range []string{aiwire.RefreshClear, aiwire.RefreshCompact} {
 			asked := ""
-			other := func(context.Context, string) error { t.Errorf("%s, %s: asked the other way", c.name, mode); return nil }
+			other := func(context.Context, string, string) error {
+				t.Errorf("%s, %s: asked the other way", c.name, mode)
+				return nil
+			}
 			ask := map[grokdesktop.Refresh]desktopRefresh{both[0]: other, both[1]: other}
-			ask[both[i]] = func(_ context.Context, text string) error {
+			ask[both[i]] = func(_ context.Context, _, text string) error {
 				asked = text
 				return c.err
 			}
@@ -100,7 +105,7 @@ func TestDesktopRefresher(t *testing.T) {
 			}
 		}
 	}
-	compactOnly := map[grokdesktop.Refresh]desktopRefresh{grokdesktop.RefreshCompact: func(context.Context, string) error { return nil }}
+	compactOnly := map[grokdesktop.Refresh]desktopRefresh{grokdesktop.RefreshCompact: func(context.Context, string, string) error { return nil }}
 	if got := newDesktopRefresher(func(context.Context) ([]grokdesktop.Refresh, error) { return both, nil }, compactOnly).modes(); !slices.Equal(got, []string{aiwire.RefreshCompact}) {
 		t.Errorf("modes with only one way to ask = %v", got)
 	}
@@ -202,7 +207,31 @@ func TestDesktopUnknownHookLine(t *testing.T) {
 
 // アプリの会話の AI には、アプリの端末で動かす watch のコマンドを伝える
 func TestDesktopWatchText(t *testing.T) {
-	if got := desktopWatchText(); !strings.Contains(got, grokdesktop.WatchCommand) {
-		t.Fatal(got)
+	t.Setenv("MATOMEZU_HOME", t.TempDir())
+	asks := func(when string, want bool) {
+		t.Helper()
+		if got := desktopWatchText(); strings.Contains(got, grokdesktop.WatchCommand) != want {
+			t.Fatalf("%s: %q", when, got)
+		}
+	}
+	asks("with no process that wakes the app", true)
+	route, err := desktopWakeRoute()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := route.Open(strconv.Itoa(os.Getpid())); err != nil {
+		t.Fatal(err)
+	}
+	asks("while the app is asked to wake", false)
+	if err := route.Close(false); err != nil {
+		t.Fatal(err)
+	}
+	asks("after it stopped", true)
+}
+
+func TestDesktopWakesWithoutTheApp(t *testing.T) {
+	d := desktopWakes{&grokdesktop.Wakes{Closed: func(bool, error) {}, Daemon: grokdesktop.UserDaemon(t.TempDir())}}
+	if got := d.deliver(aiwire.WakeOut{Session: "C"}); got != aiwire.WakeFailed {
+		t.Errorf("without the app: %q", got)
 	}
 }

@@ -32,12 +32,21 @@ var ErrNoRefresh = errors.New("this app is not known to take a request to clear 
 
 // CanRefresh は、会話 session に外から頼めるやり方を返す（確かめた OS と版のアプリで、daemon が会話を答えるときだけ。無ければその理由）
 func (d Daemon) CanRefresh(ctx context.Context, home, session string) ([]Refresh, error) {
-	can := refreshesOf(runtime.GOOS, daemonVersion(home))
-	if len(can) == 0 {
-		return nil, ErrNoRefresh
+	can, err := KnownRefreshes(home)
+	if err != nil {
+		return nil, err
 	}
 	if _, err := d.session(ctx, session); err != nil {
 		return nil, err
+	}
+	return can, nil
+}
+
+// KnownRefreshes は、確かめた OS と版のアプリで、どの会話にも外から頼めるやり方（無ければ ErrNoRefresh）
+func KnownRefreshes(home string) ([]Refresh, error) {
+	can := refreshesOf(runtime.GOOS, daemonVersion(home))
+	if len(can) == 0 {
+		return nil, ErrNoRefresh
 	}
 	return can, nil
 }
@@ -180,9 +189,7 @@ func (d Daemon) Clear(ctx context.Context, session, text string, decoration Turn
 		return ErrOthersMessage
 	}
 	action := map[string]any{
-		"action": map[string]any{"userMessageAction": map[string]any{
-			"userMessage": map[string]any{"text": text, "messageId": newMessageID()},
-		}},
+		"action": userMessage(text),
 		// 空の履歴に置き換える。ほかの項目（baseHistoryKnownTurns など）を添えると、置き換えを黙って飛ばすことや、作業のファイルを戻すことがある
 		"baseHistory": struct{}{},
 	}
@@ -215,24 +222,15 @@ func newMessageID() string {
 func (d Daemon) ask(ctx context.Context, session string, before daemonSession, action map[string]any, waits RefreshWaits, turn func(id string) askedTurn) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	action["sessionId"] = session
-	action["requestedModel"] = before.Model // 添えないと、会話の今のモデルを継がない
-	// アプリの送り方と同じ形。turnOptions を添えないと、会話が覚えている設定が消える。hostFiresTurnHooks が無いと、話しかけや stop などのフックが起きない
-	action["turnOptions"] = map[string]any{"hostFiresTurnHooks": true}
 	send, sent := context.WithTimeout(ctx, waits.Grace)
 	defer sent()
-	var reply struct {
-		TurnID string `json:"turnId"`
-	}
-	if err := d.call(send, "SendAction", action, &reply); err != nil {
+	id, err := d.send(send, before, action)
+	if err != nil {
 		return err
-	}
-	if reply.TurnID == "" {
-		return errors.New("SendAction: no turn id")
 	}
 	events, cuts := make(chan daemonEvent), make(chan error)
 	go d.followAgain(ctx, session, before.LastEventID, waits.Interval, events, cuts)
-	return d.waitAsked(ctx, session, turn(reply.TurnID), events, cuts, waits)
+	return d.waitAsked(ctx, session, turn(id), events, cuts, waits)
 }
 
 // followAgain は、会話の出来事を events に送り続ける。切れたら、その理由を cuts に送り、最後に受けた出来事のあとからつなぎ直す

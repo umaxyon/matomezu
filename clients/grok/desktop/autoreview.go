@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 )
 
 // アプリの自動の判定（画面の Auto-Review）。アプリは、画面から送る文に、自動の判定を選んでいる印を添える。印の無いターンでは、
@@ -15,16 +16,16 @@ import (
 // daemon は、前のターンの設定に足さず丸ごと置き換え、自分で起こすターンにも使う。だから印だけでなく、アプリが送る利用者の設定も入れる
 type TurnDecoration map[string]any
 
-// AutoReviewDecoration は、利用者が自動の判定を選んでいるときの、文に添える設定を返す。home は利用者のホームのフォルダ、appData は %APPDATA%。
+// AutoReviewDecoration は、利用者が自動の判定を選んでいるときの、文に添える設定を返す。home は利用者のホームのフォルダ、appData は %APPDATA%（Windows でなければ空）。
 // 設定を読めないか知らない形のとき、置き換えると消える物（チームの禁止コマンドと、許可のファイルの指示）があるかもしれないときは、nil を返す
 func AutoReviewDecoration(home, appData string) TurnDecoration {
-	if home == "" || appData == "" {
+	settings := moltenDir(runtime.GOOS, home, appData)
+	if settings == "" {
 		return nil
 	}
 	if _, err := os.Stat(filepath.Join(home, ".cursor", "permissions.json")); !errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
-	settings := filepath.Join(appData, "Cursor", "molten")
 	var account struct {
 		TeamIDs []json.RawMessage `json:"teamIds"`
 	}
@@ -58,6 +59,19 @@ func AutoReviewDecoration(home, appData string) TurnDecoration {
 		add["webFetchEnabled"] = false
 	}
 	return add
+}
+
+// moltenDir は、OS system の、アプリの設定のフォルダ（分からなければ空）
+func moltenDir(system, home, appData string) string {
+	switch {
+	case home == "":
+		return ""
+	case appData != "":
+		return filepath.Join(appData, "Cursor", "molten")
+	case system == "darwin":
+		return filepath.Join(home, "Library", "Application Support", "Cursor", "molten")
+	}
+	return ""
 }
 
 func readSettings(path string, out any) bool {

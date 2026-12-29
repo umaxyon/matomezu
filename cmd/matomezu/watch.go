@@ -25,6 +25,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -320,6 +321,8 @@ type openedLook struct {
 	sessions func() []string
 	// waits は、通り道がつながってから調べるまでの間（続けて待つ）
 	waits []time.Duration
+	// every は、waits のあとも、この間をおいて調べ続け、変わったら伝える（0 なら調べない）
+	every time.Duration
 	// endWithHost は、会話が AI のプログラムのプロセスと一緒に終わるか
 	endWithHost bool
 }
@@ -331,19 +334,25 @@ func (c *watchCmd) tellOpened(ctx context.Context, s *home.Server) {
 	if look == nil || c.Host == "" {
 		return
 	}
-	for _, wait := range look.waits {
+	var told []string
+	for i := 0; i < len(look.waits) || look.every > 0; i++ {
+		wait := look.every
+		if i < len(look.waits) {
+			wait = look.waits[i]
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(wait):
 		}
 		sessions := look.sessions()
-		if len(sessions) == 0 {
+		if len(sessions) == 0 || i >= len(look.waits) && slices.Equal(sessions, told) {
 			continue
 		}
 		body, _ := json.Marshal(aiwire.Opened{Host: c.Host, HostSpace: process.Space(), Sessions: sessions, EndWithHost: look.endWithHost})
 		if r, err := request(s, http.MethodPost, aiwire.OpenedPath, body, 10*time.Second, nil); err == nil {
 			r.Body.Close()
+			told = sessions
 		}
 	}
 }
