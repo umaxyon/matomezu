@@ -29,7 +29,7 @@ const ASSIGNED = z.strictObject({
   id: z.string().min(1),
   ticket: z.string().min(1),
   git: z.enum(GIT).optional(),
-  review: reviewFields.optional(), // 前の版が書いた確認（新しい確認は DELIVERY_REVIEW に書く）。切り替えるときにチケットに移す
+  review: reviewFields.optional(), // 前の版が書いた確認（確認を書く先は DELIVERY_REVIEW）。切り替えるときにチケットに移す
 })
 export const ASSIGNMENT = kit.defineSubject({
   id: "assignment",
