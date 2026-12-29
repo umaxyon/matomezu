@@ -279,8 +279,8 @@ test.skipIf(process.platform === "win32")("go が落ちたら e2e を止め、e2
 })
 
 // 1 回目だけ落ち、流し直すと通る段
-const flakyOnce = (name: string, before = ""): Step => {
-  const script = `echo ${name} >> ran; ${before}[ -e ${name}.again ] || { touch ${name}.again; exit 1; }`
+const flakyOnce = (name: string): Step => {
+  const script = `echo ${name} >> ran; [ -e ${name}.again ] || { touch ${name}.again; exit 1; }`
   return {
     step: name,
     cmd: ["sh", "-c", script],
