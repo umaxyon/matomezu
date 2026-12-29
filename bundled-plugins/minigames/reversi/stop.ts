@@ -1,4 +1,4 @@
-// Stop, continue and end a game, wait longer, and mark its settings restored
+// Stop, resume and end a game, wait longer, and mark its settings restored
 
 import { UNDELIVERED_ARGS, z } from "matomezu"
 import { kit } from "../kit"
@@ -39,7 +39,7 @@ export const GAME_UNDELIVERED = kit.defineAction({
   },
 })
 
-// Continue a stopped game: if the last move is this host's, send it to the paired host again (a copy that has it already takes it as done), and if the turn is an AI of this host, send that AI the letter again with the current board.
+// Resume a stopped game: if the last move is this host's, send it to the paired host again (a copy that has it already takes it as done), and if the turn is an AI of this host, send that AI the letter again with the current board.
 // Both can be needed: after a pass, the move and the letter of the next turn go out together
 // (the user becomes the sender, and the AI rally count starts over)
 export const GAME_RESUME = kit.defineAction({

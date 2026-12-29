@@ -28,7 +28,7 @@ function PlayerSideView({ game, side }: { game: Game; side: Side }) {
   )
 }
 
-// The contents of the footer frame: before a game, "Start" and "End". During a game, the turn at the top center (when stopped, a card and "Continue"), and under it the center split vertically into 1P VS 2P
+// The contents of the footer frame: before a game, "Start" and "End". During a game, the turn at the top center (when stopped, a card and "Resume"), and under it the center split vertically into 1P VS 2P
 export function ReversiFooterView() {
   const t = useMessages(kit)
   const { perform, openDialog } = useActions()
@@ -91,7 +91,7 @@ export function ReversiFooterView() {
     ) : (
       <EmojiText text={t("{name}'s turn", { name: onTurn.name })} />
     )
-  // While waiting to accept, only [Quit] (the cancellation reaches the other side too)
+  // While waiting to accept, only [Cancel] (the cancellation reaches the other side too)
   const end =
     game.status === "awaiting-peer" ? (
       <ActionButton onClick={() => perform(GAME_END.id, {}, { record: game.id })}>{t("Cancel")}</ActionButton>

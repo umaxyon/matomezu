@@ -29,7 +29,7 @@ const ASSIGNED = z.strictObject({
   id: z.string().min(1),
   ticket: z.string().min(1),
   git: z.enum(GIT).optional(),
-  review: reviewFields.optional(), // ワークルームごとに保存した確認。切り替えるときにチケットに移す
+  review: reviewFields.optional(), // 前の版が書いた確認（新しい確認は DELIVERY_REVIEW に書く）。切り替えるときにチケットに移す
 })
 export const ASSIGNMENT = kit.defineSubject({
   id: "assignment",
@@ -120,7 +120,7 @@ export const INITIAL_REVIEW: FollowStepDef<typeof PROJECT> = {
       : {},
 }
 
-// ワークルームごとに保存した確認も、担当のまま別の作業に移るときに残す。新しい確認を上書きしない
+// 前の版がワークルームの記録に書いた確認も、担当のまま別の作業に移るときに残す。新しい確認を上書きしない
 export const KEEP_REVIEW: FollowStepDef<typeof ASSIGNMENT.id> = {
   watches: ASSIGNMENT.id,
   writes: [DELIVERY_REVIEW.id],
@@ -172,7 +172,7 @@ export const REVIEW_OPENED: FollowStepDef<typeof ANSWER_SHEET.id> = {
     if (!current) return {}
     const id = current.ticket
     const record = { id, workroom, git: current.git, ...after.delivery, sheet: after.id, approved: false }
-    // ほかの担当の記録に残る同じチケットの承認も消す。今回の担当が外れても前の OK は戻らない
+    // 前の版がワークルームの記録に書いた、同じチケットの承認も消す。今回の担当が外れても前の OK は戻らない
     const cleared = Object.values(ctx.records[ASSIGNMENT.id] ?? {}).flatMap(value => {
       const assignment = ASSIGNED.safeParse(value).data
       if (assignment?.ticket !== id || !assignment.review) return []
@@ -204,7 +204,7 @@ export const REVIEW_ANSWERED: FollowStepDef<typeof ANSWER_RECEIPT.id> = {
     const answer = z.object({ chosen: z.tuple([z.literal(review.choice)]) })
     if (!answer.safeParse(after.answers[review.page]).success) return {}
     if (saved) return { records: [{ subject: DELIVERY_REVIEW.id, id: saved.id, record: { ...saved, approved: true } }] }
-    // ワークルームの記録に残る問い。新しい確認が別にあれば、そちらを優先する
+    // 前の版がワークルームの記録に書いた問い。新しい確認が別にあれば、そちらを優先する
     if (!current?.review) return {}
     return {
       records: [

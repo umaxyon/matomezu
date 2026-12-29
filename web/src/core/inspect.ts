@@ -110,13 +110,13 @@ export interface AskedPage {
   where?: PageWhere
 }
 
-// ctx は行う文脈（コントロールセンターと、在れば core が持たせたレコードの読み口と書庫のフォルダ。認可ステップの読み口とバックヤードに使う）
 // id のバインダが入れるページのタイプ（バインダが無ければ undefined）
 function typeOfBinder(book: BookMeta, id: string): string | undefined {
   const binder = findBinder(book, id)
   return binder === NO_BINDER ? undefined : binder.pageType
 }
 
+// ctx は行う文脈（コントロールセンターと、在れば core が持たせたレコードの読み口と書庫のフォルダ。認可ステップの読み口とバックヤードに使う）
 export function inspect(
   catalog: CoreCatalog,
   query: Query,

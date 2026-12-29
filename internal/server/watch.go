@@ -50,7 +50,7 @@ import (
 type wakeItem struct {
 	seq         int64        // キューの中で見分ける番号
 	participant string       // 送り先の参加者の id
-	kind        string       // wakeAccepted・wakeDeclined・wakeCancelled・wakeMessage・wakeStall・wakeMerge・wakeHost・wakeRally・wakeMessageCancelled・wakeAwaiting・wakeHandoff
+	kind        string       // wakeAccepted・wakeDeclined・wakeCancelled・wakeMessage・wakeStall・wakeMerge・wakeHost・wakeRally・wakeMessageCancelled・wakeAwaiting・wakeDropped・wakeHandoff・wakeRefreshFailed
 	line        string       // 流す 1 行
 	head        string       // AI 間メッセージの、送り手を名乗る頭（messageHead・remoteMessageHead）
 	peer        string       // ほかのホストから届いた AI 間メッセージの、送り手のホスト id
