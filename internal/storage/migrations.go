@@ -343,6 +343,14 @@ var migrations = []string{
 	`SELECT 1;`,
 	// ブックを開いた時刻の表を捨てる
 	`DROP TABLE IF EXISTS opened;`,
+	// 窓から届いて行い終えたアクションバルクの番号と結果（利用者ごと。seq は書いた順。常駐を起動し直しても、送り直されたバルクを二度行わない）
+	`CREATE TABLE IF NOT EXISTS performed_bulks (
+		user TEXT NOT NULL,
+		key TEXT NOT NULL,
+		seq INTEGER NOT NULL,
+		results TEXT NOT NULL,
+		PRIMARY KEY (user, key)
+	);`,
 }
 
 // goMigrations は、SQL だけでは書けない移し替え（JSON の中をたどる物）。鍵は migrations の番号（0 から）で、その SQL を行ったあと、同じトランザクションの中で行う

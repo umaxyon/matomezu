@@ -33,7 +33,8 @@ func fill(t *testing.T, s Storage) Storage {
 			{Subject: "x:ticket", ID: "t1", Body: json.RawMessage(`{"id":"t1"}`), Keys: map[string]any{"lane": "l1", "n": 3}},
 			{Subject: "x:loose", ID: "r1", Body: json.RawMessage(`{"id":"r1"}`)},
 		},
-		Counters: []Counter{{Subject: "x:ticket", Scope: "p", Next: 4}},
+		Counters:  []Counter{{Subject: "x:ticket", Scope: "p", Next: 4}},
+		Performed: &PerformedBulk{User: "u1", Key: "k1", Results: json.RawMessage(`[1]`), Keep: 9},
 	}
 	if err := s.Apply(b); err != nil {
 		t.Fatal(err)

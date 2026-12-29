@@ -24,13 +24,14 @@ const WAIT_MS = 250
 const PAGE = 20
 
 interface Shown {
+  words: string // この結果を頼んだ言葉（今打ってある言葉と違えば、その答えはまだ来ていない）
   hits: readonly WideSearchHit[]
   more: number
   next: number
   failed: boolean
   loading: boolean
 }
-const NONE: Shown = { hits: [], more: 0, next: 0, failed: false, loading: false }
+const NONE: Shown = { words: "", hits: [], more: 0, next: 0, failed: false, loading: false }
 
 export function FullTextMode({ term }: WideSearchModeProps) {
   const t = useMessages(kit)
@@ -43,6 +44,7 @@ export function FullTextMode({ term }: WideSearchModeProps) {
       answer => {
         if (n !== latest.current) return
         setShown({
+          words,
           hits: [...before, ...answer.hits],
           more: answer.more ?? 0,
           next: answer.next ?? 0,
@@ -51,7 +53,7 @@ export function FullTextMode({ term }: WideSearchModeProps) {
         })
       },
       () => {
-        if (n === latest.current) setShown({ ...NONE, failed: true })
+        if (n === latest.current) setShown({ ...NONE, words, failed: true })
       },
     )
   // biome-ignore lint/correctness/useExhaustiveDependencies: 言葉が変わったときだけ頼む
@@ -72,10 +74,11 @@ export function FullTextMode({ term }: WideSearchModeProps) {
     setShown(was => ({ ...was, loading: true }))
     void take(n, search({ terms: [words], limit: PAGE, offset: shown.next, unlisted: "include" }), shown.hits)
   }
+  const waiting = shown.loading || shown.words !== words // 今打ってある言葉の答えを待っているか（頼む前も）
   return (
     <div className={styles.results}>
       {shown.failed && <p className={styles.note}>{t("Could not search")}</p>}
-      {!shown.failed && words !== "" && !shown.loading && shown.hits.length === 0 && (
+      {!shown.failed && words !== "" && !waiting && shown.hits.length === 0 && (
         <p className={styles.note}>{t("No hits")}</p>
       )}
       <ul className={styles.list}>
@@ -84,7 +87,7 @@ export function FullTextMode({ term }: WideSearchModeProps) {
         ))}
       </ul>
       {shown.more > 0 && (
-        <button type="button" className={styles.more} disabled={shown.loading} onClick={rest}>
+        <button type="button" className={styles.more} disabled={waiting} onClick={rest}>
           {t("Other {count} hits", { count: shown.more })}
         </button>
       )}

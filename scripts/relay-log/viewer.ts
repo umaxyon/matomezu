@@ -1,7 +1,7 @@
 // relay-log の記録を、時間順の一覧と詳細で見るページ（?open=<id> でその行を開く）と、セッションとサブエージェントの帯と矢印（/timeline）と、
 // matomezu の MCP の結果の大きさのランキング（/mcp）を配る（中継と同じプロセスから startViewer で立てる）。/timeline と /mcp は、
 // 記録するときに取り出した事実の表を読む
-// 127.0.0.1 だけで待ち受け、CORS は付けない。ページは定期的に読み直す。中身と返答は、その行の AI の部品が読む
+// 127.0.0.1 だけで待ち受け、Host が自分でないリクエストは断り（DNS リバインディングで会話を読ませない）、CORS は付けない。ページは定期的に読み直す。中身と返答は、その行の AI の部品が読む
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { clientOf, clients } from "./clients"
@@ -33,7 +33,11 @@ export function startViewer({ store, port }: { store: Store; port: number }) {
   return Bun.serve({
     port,
     hostname: "127.0.0.1",
-    fetch(req) {
+    fetch(req, server) {
+      const host = req.headers.get("host")
+      if (host !== `127.0.0.1:${server.port}` && host !== `localhost:${server.port}`) {
+        return new Response("forbidden", { status: 403 })
+      }
       const url = new URL(req.url)
       const path = url.pathname
       if (path === "/") return page(html)

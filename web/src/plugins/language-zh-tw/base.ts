@@ -973,6 +973,7 @@ export const ZH_TW_BASE = {
   "@matomezu/base:⚠ It is not found": "⚠ 找不到",
   "@matomezu/base:⚠ The zip is too large": "⚠ zip 太大",
   "@matomezu/base:⚠ Drop the plugin's folder or a zip": "⚠ 請拖放外掛的資料夾或 zip",
+  "@matomezu/base:⚠ The folder could not be read": "⚠ 無法讀取資料夾",
   "@matomezu/base:⚠ It could not be read. Ask the AI for the reason": "⚠ 無法讀取。請詢問 AI 原因",
   '@matomezu/base:Install "{plugin}"?': "要安裝「{plugin}」嗎？",
   "@matomezu/base:It replaces the installed {version} and is disabled again": "將取代已安裝的 {version}，並再次停用",

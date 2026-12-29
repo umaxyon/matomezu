@@ -77,7 +77,8 @@ export function createHistorySteps(deps: {
   // 閉じたアクションバルクを observe に渡し、答えを待っている所に返す（断られたら画面の履歴の段を捨てる）
   const sendBulk = (was: OpenStep) => {
     if (was.done.length === 0) return
-    const answer = observe?.(was.done, was.answered === true || was.sentFrom !== undefined)
+    // 先に行わずに送った物だけのバルクは、断られても画面が変わらないので、呼び手の答えに任せる。先に行った物が混じれば、画面の変更が戻るので、performConfirmed の呼び手がいなければ列が知らせる（perform の答えの confirmed を受けて自分でも知らせる呼び手がいるかは、分からない）
+    const answer = observe?.(was.done, was.answered === true || was.sentFrom === 0)
     if (!answer) {
       was.settle?.({ ok: true })
       return

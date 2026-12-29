@@ -1007,6 +1007,7 @@ export const ES_BASE = {
   "@matomezu/base:⚠ It is not found": "⚠ No se encuentra",
   "@matomezu/base:⚠ The zip is too large": "⚠ El zip es demasiado grande",
   "@matomezu/base:⚠ Drop the plugin's folder or a zip": "⚠ Suelte la carpeta del plugin o un zip",
+  "@matomezu/base:⚠ The folder could not be read": "⚠ No se pudo leer la carpeta",
   "@matomezu/base:⚠ It could not be read. Ask the AI for the reason": "⚠ No se pudo leer. Pida el motivo a la IA",
   '@matomezu/base:Install "{plugin}"?': '¿Instalar "{plugin}"?',
   "@matomezu/base:It replaces the installed {version} and is disabled again":

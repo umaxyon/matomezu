@@ -67,7 +67,7 @@ import {
 import { devPort, rebuild } from "./main-rebuild"
 import { adoptEvery, inSlice, inTestsSlice, sliceReady, uncapped } from "./mem-cap"
 import { appendHistory, ensureQueue, type Options, queueDir, queueLock, stepNames, testAll } from "./merge-queue"
-import { queued } from "./request-store"
+import { MANAGER, queued } from "./request-store"
 import { describe, type Failure, type StepResult } from "./step-failures"
 import { bisect, type Probe, probeIn } from "./tester-bisect"
 import {
@@ -111,8 +111,6 @@ export function testerScripts(read: (file: string) => string | undefined, entry 
   walk(entry)
   return [...seen].sort()
 }
-// 宛先の無い落ち（チケットの無い頼み・頼みでないコミット）を送る先
-export const MANAGER = "main_manager"
 
 // 送る先の付いた頼み。to は送るワークルーム（チケットの無い頼みは main_manager）
 export type Sent = { merge: string; to: string; addressee?: Addressee }
@@ -705,7 +703,7 @@ if (import.meta.main) {
     writeReport(commonDir(repo), unplacedReport(repo, placed.why, new Date()))
     process.exit(1)
   }
-  // codex にはセッションを枠へ移すフックが無いので、流している間 30 秒ごとに拾う（scripts/mem-cap.ts）
+  // セッションを枠へ移すフックがあるのは Claude Code だけなので、ほかの AI は、流している間 30 秒ごとに拾う（scripts/mem-cap.ts）
   adoptEvery(30_000)
   const beat = () => beatAlive(commonDir(placed.main))
   beat()

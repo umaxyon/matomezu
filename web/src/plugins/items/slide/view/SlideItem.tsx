@@ -18,15 +18,15 @@ import {
   NOT_TEXT_ITEM,
   type OneLineTextRule,
   oneLineTextRuleOf,
-  propsOnFrameChange,
   type TextItemRule,
   textItemRuleOf,
 } from "../item-rules"
 import { kit } from "../kit"
-import { alignOf, vAlignOf } from "../props"
-import { alignedFittedRect, rotationOf } from "../rect"
+import { alignOf, type FractionPoint, vAlignOf } from "../props"
+import { alignedFittedRect, rotationOf, roundRect } from "../rect"
 import { TextBoxShape } from "../SlideItemViews"
 import { SLIDE_TEXT_KEY_SCOPE } from "../scope"
+import { tailInFrame } from "../slide"
 import face from "../TextFace.module.css"
 import {
   DEFAULT_FONT_SIZE,
@@ -47,7 +47,7 @@ export interface SlideItemEdit {
   editing: boolean
   found: SearchLit // 検索の当たりの光り方
   // 書き換えを決める。text は書いた文字、grown は文字に合わせた枠（枠が変わらなければ null）。やめるのはコマンド（Escape）
-  onCommit: (text: string, grown: Rect | null) => void
+  onCommit: (text: string, grown: Rect | null, tail?: FractionPoint) => void
 }
 
 export function SlideItem({ shape, zoom, edit }: { shape: PlacedShape; zoom: number; edit?: SlideItemEdit }) {
@@ -97,7 +97,12 @@ export function SlideItem({ shape, zoom, edit }: { shape: PlacedShape; zoom: num
 
 // 字を書くアイテム（文字枠・吹き出し）。項目は字の所だけを読み、字の置き方などは定義の text（textItemRuleOf）から引く
 type TextShape = PlacedShape & {
-  props: { text: string; align?: "left" | "center" | "right"; vAlign?: "top" | "middle" | "bottom" }
+  props: {
+    text: string
+    tailFixed?: boolean
+    align?: "left" | "center" | "right"
+    vAlign?: "top" | "middle" | "bottom"
+  }
 }
 
 // 文字枠・吹き出しの文字を書き換える入力Form（文字の装飾を見たまま書く。上に装飾のボックス。文字枠と同じ文字の大きさ・そろえ）。外へ出ると決める。やめるのは、入力Form が名乗る範囲 SLIDE_TEXT_KEY_SCOPE の
@@ -115,7 +120,6 @@ function TextEditor({
   onGrow: (rect: Rect) => void
   onCommit: SlideItemEdit["onCommit"]
 }) {
-  const catalog = useCoreCatalog()
   const props = shape.props
   const look = rule.look(props)
   const [text, setText] = useState(props.text)
@@ -164,10 +168,14 @@ function TextEditor({
     whiteSpace: wraps === true ? ("pre-wrap" as const) : ("pre" as const),
   }
   const pin = (need: { w: number; h: number }) => alignedFittedRect(base.current, rotation, need, align, vAlign)
+  const tip = rule.tail?.(props)
+  const tailAt = (rect: Rect) => tip && tailInFrame(tip, { rect: base.current, rotation }, { rect, rotation })
   const commit = () => {
     const size = fitOf(latest.current)
     const same = size.w === base.current.w && size.h === base.current.h
-    onCommit(latest.current, same ? null : pin(size))
+    const rect = same ? null : roundRect(pin(size))
+    // 留めた尾は枠を変えるアクションが直す
+    onCommit(latest.current, rect, rect && shape.props.tailFixed !== true ? tailAt(rect) : undefined)
   }
   // biome-ignore lint/correctness/useExhaustiveDependencies: 寄せた大きさが変わったときと、折り返す枠かが決まったときに寄せる
   useLayoutEffect(() => {
@@ -179,14 +187,7 @@ function TextEditor({
     last.current = fit
     onGrow(pin(fit))
   }, [fit.w, fit.h, wraps])
-  // 尾の先（尾を固定していれば、字で枠が変わっても紙の上の点を残す。アクションと同じ直し）
-  const from = { rect: base.current, rotation }
-  const tail = rule.tail?.(
-    propsOnFrameChange(catalog, shape.item, props, props, from, {
-      rect: pin(fit),
-      rotation,
-    }),
-  )
+  const tail = tailAt(pin(fit))
   return (
     <>
       {look.box && <TextBoxShape look={{ ...look, box: look.box }} size={fit} {...(tail ? { tail } : {})} />}

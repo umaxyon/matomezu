@@ -157,7 +157,12 @@ export type Entry = {
 
 // from（含まない）から to までの first-parent の並び（古い順）
 export function entriesBetween(repo: string, from: string, to: string): Entry[] {
-  const out = git(repo, "log", "--first-parent", "--reverse", "--format=%H%x1f%P%x1f%B%x1e", `${from}..${to}`)
+  return entriesOf(repo, [`${from}..${to}`])
+}
+
+// git log の引数 range で選んだ first-parent の並び（古い順）
+function entriesOf(repo: string, range: string[]): Entry[] {
+  const out = git(repo, "log", "--first-parent", "--reverse", "--format=%H%x1f%P%x1f%B%x1e", ...range)
   return out
     .split("\x1e")
     .map(s => s.trim())
@@ -251,11 +256,30 @@ export function revertOnto(
   return { kind: "made", sha: commitTree(repo, m.tree, [tip], revertMessage(merge.sha, merge.addressee)) }
 }
 
-// head がまだ取り込んでいない integration の revert のうち、branch（同じ名前のブランチ）の頼みを戻した物（古い順）。
+// integration の revert のうち、branch（同じ名前のブランチ）の頼みを戻した物で、まだ戻し直していない物（古い順）。
 // --sync が integration を取り込んだあとに git revert で戻し直す（取り込むと、自分の直しが黙って消えるため）。
-// 戻されたマージを持つほかのブランチ（そのあと integration から切った物）は、名前が違うので戻し直さない
-export const revertsToRestore = (repo: string, head: string, integration: string, branch: string): Entry[] =>
-  entriesBetween(repo, head, integration).filter(e => e.reverts !== undefined && e.addressee?.branch === branch)
+// - もう取り込んだ revert も見る（取り込みや戻し直しの衝突を解いたあとの --sync では、revert はもう head の中にある）。
+//   そのときは、head の第 1 の親の並びに、頼んだ sha がある物か、戻された頼みのマージがあって revert は無い物（頼みが入ったあとに
+//   integration へ早送りした）だけ。integration から作り直した同じ名前のブランチに、前の頼みを戻さない
+// - 戻し直したかは、git revert がメッセージに書く文で見分ける。ほかのブランチが戻し直して integration に入れた物も数える
+// - 戻されたマージを持つほかのブランチ（そのあと integration から切った物）は、名前が違うので戻し直さない
+export function revertsToRestore(repo: string, head: string, integration: string, branch: string): Entry[] {
+  const reverts = entriesOf(repo, [`--grep=^${REVERTS}: `, integration]).filter(
+    e => e.reverts !== undefined && e.addressee?.branch === branch,
+  )
+  if (reverts.length === 0) return []
+  const restored = new Set(
+    [
+      ...git(repo, "log", "--format=%B", "--grep=^This reverts commit ", head, integration).matchAll(
+        /^This reverts commit ([0-9a-f]{40})/gm,
+      ),
+    ].map(m => m[1]),
+  )
+  const own = new Set(git(repo, "rev-list", "--first-parent", head).split("\n"))
+  const requestedHere = (e: Entry) =>
+    own.has(refOf(repo, `${e.reverts}^2`) ?? "") || (own.has(e.reverts ?? "") && !own.has(e.sha))
+  return reverts.filter(e => !restored.has(e.sha) && (!isAncestor(repo, e.sha, head) || requestedHere(e)))
+}
 
 // integration を origin へ push する（force はしない）。失敗は次に merge-request.ts か revert か用語集の書き出しが push するときに追いつく
 export const pushIntegration = (repo: string): Pushed => pushRef(repo, INTEGRATION_REF)

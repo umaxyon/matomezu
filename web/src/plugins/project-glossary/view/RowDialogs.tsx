@@ -64,7 +64,10 @@ function TermForm({
   const form = useId()
   const perform = usePerform()
   const terms = termsOf(page)
-  const editing = args.term === undefined ? undefined : terms.find(r => r.id === args.term)
+  // 直す用語の行。直している間に別の窓が消したら、開いたときの行を見せ続ける（保存と消すは、アクションがもう無いと断る）
+  const found = args.term === undefined ? undefined : terms.find(r => r.id === args.term)
+  const [opened] = useState(found)
+  const editing = found ?? opened
   const on = { page: args.page }
   const row = args.term ?? "new"
   const [term, setTerm, settleTerm] = useUnfinishedText(kit, { on, form: `term-name:${row}` }, editing?.term ?? "")
@@ -87,7 +90,11 @@ function TermForm({
   const ready = term.trim() !== ""
   const save = () =>
     write(
-      perform(TERM_SET.id, { ...(editing ? { id: editing.id } : {}), term, meaning, category }, { page: args.page }),
+      perform(
+        TERM_SET.id,
+        { ...(args.term === undefined ? {} : { id: args.term }), term, meaning, category },
+        { page: args.page },
+      ),
       settle,
     )
   return (

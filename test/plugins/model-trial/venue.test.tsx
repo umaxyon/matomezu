@@ -7,7 +7,7 @@ import { RESULT, type TrialResult, WORKFLOW_RESULT } from "../../../web/src/plug
 import { RUNNING } from "../../../web/src/plugins/model-trial/running"
 import { TRIAL, type Trial, type TrialRun } from "../../../web/src/plugins/model-trial/trial"
 import { type Candidate, candidatesOf, NOBODY, resultRowsOf } from "../../../web/src/plugins/model-trial/venue"
-import { TRIAL_VENUE_DIALOG } from "../../../web/src/plugins/model-trial/venue-dialog"
+import { TRIAL_ALLOW_DIALOG, TRIAL_VENUE_DIALOG } from "../../../web/src/plugins/model-trial/venue-dialog"
 import { WINDOW_PLACE } from "../../../web/src/store/plugin-state"
 import { renderScreen } from "../../screen"
 
@@ -193,24 +193,36 @@ test("ヘルプセンターの一覧の先頭に、試験会場の行を出す�
   expect(venue().getByText("試験を開始してよいですか？")).toBeTruthy()
 })
 
+// ペアリングしたホストのレコード
+const pairedHost = (id: string, name: string, key: string) => ({
+  id,
+  hostId: key.repeat(64),
+  name,
+  userName: "taro",
+  addr: "",
+  pairedAt: AT,
+  lastConnectedAt: AT,
+  requests: "ask-user",
+  listed: "listed",
+  rallyLimit: 5,
+  receiverPayloads: "accepted",
+})
+
+test("許すかの確かめを開いている間にホストがペアリングから消えたら、ホストの並びへ戻る", () => {
+  const x = joined()
+  x.put("@matomezu/network:paired-host", [pairedHost("h1", "desk", "a"), pairedHost("h2", "note", "b")])
+  act(() => x.store.actions.openDialog("s1", TRIAL_ALLOW_DIALOG.id, { pairedHost: "h2" }))
+  expect(screen.getByRole("dialog").textContent).toContain("note")
+  x.put("@matomezu/network:paired-host", [pairedHost("h1", "desk", "a")])
+  const rows = within(screen.getByRole("dialog", { name: "試験の許し" })).getAllByRole("listitem")
+  expect(rows.map(r => r.textContent?.includes("desk"))).toEqual([true])
+})
+
 test("試験会場にはペアリングしたホストの名前を出さず、許している数だけ出す。名前と、頼まれた試験の印は、試験の許しのダイアログに出す", () => {
   const x = joined()
   x.open()
   expect(venue().queryByText("ペアリングしたホストからの試験")).toBeNull()
-  const host = (id: string, name: string, key: string) => ({
-    id,
-    hostId: key.repeat(64),
-    name,
-    userName: "taro",
-    addr: "",
-    pairedAt: AT,
-    lastConnectedAt: AT,
-    requests: "ask-user",
-    listed: "listed",
-    rallyLimit: 5,
-    receiverPayloads: "accepted",
-  })
-  x.put("@matomezu/network:paired-host", [host("h1", "desk", "a"), host("h2", "note", "b")])
+  x.put("@matomezu/network:paired-host", [pairedHost("h1", "desk", "a"), pairedHost("h2", "note", "b")])
   const named = () => screen.getByRole("dialog").textContent?.match(/desk|note|taro/g) ?? []
   expect(venue().getByText("許していません")).toBeTruthy()
   // ペアリングを解いたホストの許しが残っていても、数えない

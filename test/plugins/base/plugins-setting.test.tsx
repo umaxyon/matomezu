@@ -556,3 +556,35 @@ test("同梱プラグインから入れた物の行には、同梱の版が新�
   expect(screen.getByRole("tabpanel", { name: "プラグイン" })).toBeTruthy()
   expect(screen.getByText(/だけを出しています/)).toBeTruthy()
 })
+
+test("落としたフォルダを読めなければ知らせ、読んでいる間に落とした物は受けない", async () => {
+  const read: unknown[] = []
+  openPlugins([], [], undefined, {
+    stage: async source => {
+      read.push(source)
+      return { state: "not-found" }
+    },
+    install: () => Promise.reject(new Error("not used")),
+    unstage: async () => {},
+  })
+  fireEvent.click(screen.getByRole("button", { name: "追加プラグインをインストール…", hidden: true }))
+  const dialog = screen.getByText("追加プラグインをインストール").closest("dialog") as HTMLElement
+  const zone = within(dialog).getByText("プラグインのフォルダか zip をここに落とす").parentElement as HTMLElement
+  let fail = () => {}
+  const folder = {
+    name: "tetris",
+    isDirectory: true,
+    createReader: () => ({ readEntries: (_: unknown, failed: () => void) => (fail = failed) }),
+  }
+  const zip = new File(["x"], "a.zip")
+  const drop = (item: object) =>
+    fireEvent.drop(zone, { dataTransfer: { types: ["Files"], items: [{ kind: "file", ...item }] } })
+  drop({ webkitGetAsEntry: () => folder })
+  drop({ webkitGetAsEntry: () => null, getAsFile: () => zip }) // 読んでいる間
+  fail()
+  expect(await within(dialog).findByText("⚠ フォルダを読めませんでした")).toBeTruthy()
+  expect(read).toEqual([])
+  drop({ webkitGetAsEntry: () => null, getAsFile: () => zip })
+  expect(await within(dialog).findByText("⚠ 見つかりません")).toBeTruthy()
+  expect(read).toHaveLength(1)
+})

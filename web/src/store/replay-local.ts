@@ -29,7 +29,8 @@ export const dataOf = (s: DataTables): DataTables => ({
 })
 
 // 値 data の上で、アクションバルクの並び bulks を前から行い直した値と、断られた（投げた）アクションバルク。
-// 断られた物は飛ばしてあとを続ける。画面が中身を持っていない行を読むアクション（先に行わずに送った物）で止まったら、その手前までを行い直す（手前は画面で先に行った物）。
+// 断られた物は飛ばしてあとを続ける。先に行わずに送ったアクション（notAhead）は、待つ間に行が揃っても行わず、その手前までを行い直す（id は常駐が振るので、ここで行うと違う id の物ができる）。
+// 先に行ったアクションでも、今は中身を持っていない行を読んで止まったら、その手前までを行い直す。
 // 表は今の状態 now に寄せる（中身の同じページ・フォルダは今の値のまま）。行い直すアクションは、行ったときに振った id と時点を使う
 export function replayedOn(
   data: DataTables,
@@ -47,6 +48,9 @@ export function replayedOn(
   let next = data
   const refused = new Set<DoneBulk>()
   for (const bulk of bulks) {
+    const sentFrom = bulk.findIndex(done => done.notAhead)
+    const ahead = sentFrom < 0 ? bulk : bulk.slice(0, sentFrom)
+    if (ahead.length === 0) continue
     const again = (steps: readonly DoneBulk[number][]) => {
       try {
         return performBulk(
@@ -64,9 +68,9 @@ export function replayedOn(
         return null
       }
     }
-    const whole = again(bulk)
+    const whole = again(ahead)
     const done =
-      whole && !whole.ok && whole.reason === "needs-rows" && whole.at > 0 ? again(bulk.slice(0, whole.at)) : whole
+      whole && !whole.ok && whole.reason === "needs-rows" && whole.at > 0 ? again(ahead.slice(0, whole.at)) : whole
     if (!done?.ok) {
       refused.add(bulk)
       continue
