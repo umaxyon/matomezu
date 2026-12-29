@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { commonDir, git } from "../../scripts/git-main"
+import { commonDir, git, short } from "../../scripts/git-main"
 import {
   addresseeFor,
   goPackages,
@@ -124,6 +124,7 @@ test("integration の先頭の確かめが止められたら覚えず、流し�
   const error = "a.ts(1,1): error TS2322: no\n"
   expect(await tipErrors(common, dir, base, base, typecheck(137, error))).toEqual({
     unrun: "integration の先頭の typecheck: シグナル 9 で止められた",
+    log: expect.stringContaining(join("tip", short(base), "typecheck.log")),
   })
   const found = [{ step: "typecheck", where: "a.ts", title: "TS2322: no" }]
   expect(await tipErrors(common, dir, base, base, typecheck(1, error))).toEqual(found)

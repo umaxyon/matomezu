@@ -167,7 +167,7 @@ export function addresseeFor(a: Args, branch: string, derived: string | undefine
 
 // ---- 確かめ ----
 
-// unrun は流しきれなかった理由（止められた。merge-queue.ts の stoppedOf）。そのとき failures は空
+// unrun は流しきれなかった理由（段か、integration の先頭の同じ確かめが止められた。merge-queue.ts の stoppedOf）。log は止められた方のログ。そのとき failures は空
 export type Check = {
   ok: boolean
   failures: Failure[]
@@ -197,14 +197,14 @@ export function goPackages(root: string, changed: string[]): string[] {
 const inTests = (cmd: string[]) => inSlice(cmd, "tests")
 
 // integration の先頭（base）の lint と typecheck の誤り。先頭の sha ごとに覚えて使い回す（覚えるのは今の先頭の分だけ）。
-// 確かめの worktree を base に切り替えて流し、head に戻す。止められて流しきれなければ、覚えずに理由（unrun）を返す
+// 確かめの worktree を base に切り替えて流し、head に戻す。止められて流しきれなければ、覚えずに理由（unrun）とログを返す
 export async function tipErrors(
   common: string,
   tree: string,
   base: string,
   head: string,
   runStep: typeof runFull = runFull,
-): Promise<Failure[] | { unrun: string }> {
+): Promise<Failure[] | { unrun: string; log: string }> {
   const dir = join(queueDir(common), "precheck", "tip")
   const file = join(dir, `${base}.json`)
   if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8")) as Failure[]
@@ -222,7 +222,7 @@ export async function tipErrors(
       if (ran.code === 0) continue
       const text = readFileSync(log, "utf8")
       const why = stoppedOf(ran, text)
-      if (why !== undefined) return { unrun: `integration の先頭の ${name}: ${why}` }
+      if (why !== undefined) return { unrun: `integration の先頭の ${name}: ${why}`, log }
       found.push(...parse(text))
     }
   } finally {
@@ -233,13 +233,13 @@ export async function tipErrors(
   return found
 }
 
-// known はテスターが落としたと決めた物。atTip は integration の先頭の lint と typecheck の誤り（落ちたときだけ読む）
+// known はテスターが落としたと決めた物。atTip は integration の先頭の lint と typecheck の誤りか、止められた理由（落ちたときだけ読む）
 async function checks(
   tree: string,
   changed: string[],
   logs: string,
   known: Failure[],
-  atTip: () => Promise<Failure[] | { unrun: string }>,
+  atTip: () => Promise<Failure[] | { unrun: string; log: string }>,
 ): Promise<Check[]> {
   const out: Check[] = []
   const step = async (name: string, cmd: string[], parse?: (log: string) => Failure[]): Promise<boolean> => {
@@ -263,7 +263,7 @@ async function checks(
     const tip = light && first.counted.length > 0 ? await atTip() : []
     // 先頭の誤りが分からなければ、頼みの落ちかを決められない
     if ("unrun" in tip) {
-      out.push({ ok: false, failures: [], skipped: [], log, unrun: { step: name, why: tip.unrun } })
+      out.push({ ok: false, failures: [], skipped: [], log: tip.log, unrun: { step: name, why: tip.unrun } })
       return false
     }
     const { counted, skipped } = withoutKnown(found, [...known, ...tip])

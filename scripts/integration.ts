@@ -259,7 +259,8 @@ export function revertOnto(
 // integration の revert のうち、branch（同じ名前のブランチ）の頼みを戻した物で、まだ戻し直していない物（古い順）。
 // --sync が integration を取り込んだあとに git revert で戻し直す（取り込むと、自分の直しが黙って消えるため）。
 // - もう取り込んだ revert も見る（取り込みや戻し直しの衝突を解いたあとの --sync では、revert はもう head の中にある）。
-//   そのときは、戻された頼みの sha が head の第 1 の親の並びにある物だけ（integration から作り直した同じ名前のブランチに、前の頼みを戻さない）
+//   そのときは、head の第 1 の親の並びに、頼んだ sha がある物か、戻された頼みのマージがあって revert は無い物（頼みが入ったあとに
+//   integration へ早送りした）だけ。integration から作り直した同じ名前のブランチに、前の頼みを戻さない
 // - 戻し直したかは、git revert がメッセージに書く文で見分ける。ほかのブランチが戻し直して integration に入れた物も数える
 // - 戻されたマージを持つほかのブランチ（そのあと integration から切った物）は、名前が違うので戻し直さない
 export function revertsToRestore(repo: string, head: string, integration: string, branch: string): Entry[] {
@@ -275,7 +276,8 @@ export function revertsToRestore(repo: string, head: string, integration: string
     ].map(m => m[1]),
   )
   const own = new Set(git(repo, "rev-list", "--first-parent", head).split("\n"))
-  const requestedHere = (e: Entry) => own.has(refOf(repo, `${e.reverts}^2`) ?? "")
+  const requestedHere = (e: Entry) =>
+    own.has(refOf(repo, `${e.reverts}^2`) ?? "") || (own.has(e.reverts ?? "") && !own.has(e.sha))
   return reverts.filter(e => !restored.has(e.sha) && (!isAncestor(repo, e.sha, head) || requestedHere(e)))
 }
 
