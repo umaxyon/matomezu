@@ -5,7 +5,7 @@
 // sh と cmd の両方で動く、matomezu が PATH に無いことを確かめる書き方が無いので、フックは matomezu を見つけられないときの文を出さない
 // （Antigravity は、動かせなかったフックを記録して先へ進む）。
 // Antigravity は、プラグインを入れるときにフォルダを写す。入れた元のフォルダを読める所は見つかっておらず、MCP のプロセスには PLUGIN_ROOT も渡らない。
-// そのため、プラグインを matomezu のリポジトリから入れたかを見分けず、開発の常駐へつなぎ替えない
+// そのため、開発の常駐へつなぐかは、入れた元でなく、開いているフォルダと matomezu の実行ファイルで決める（cmd/matomezu の agyDevRoot）
 package program
 
 import (

@@ -118,8 +118,12 @@ func TestPostAgyPermission(t *testing.T) {
 	}))
 	defer srv.Close()
 	s := &home.Server{URL: srv.URL + "/"}
-	postAgyPermission(s, "42", "conv-1", aiwire.EventPermissionAsked, "call_1")
-	postAgyPermission(s, "42", "conv-1", aiwire.EventPermissionAnswered, "")
+	if err := postAgyPermission(s, "42", "conv-1", aiwire.EventPermissionAsked, "call_1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := postAgyPermission(s, "42", "conv-1", aiwire.EventPermissionAnswered, ""); err != nil {
+		t.Fatal(err)
+	}
 	if len(bodies) != 2 {
 		t.Fatalf("bodies = %v", bodies)
 	}
@@ -128,6 +132,25 @@ func TestPostAgyPermission(t *testing.T) {
 	}
 	if _, hasTool := bodies[1]["tool"]; hasTool || bodies[1]["event"] != aiwire.EventPermissionAnswered {
 		t.Fatalf("answered = %v", bodies[1])
+	}
+}
+
+// 常駐が受けなかった許可待ちの知らせは、失敗を返す（つながっていない・断られた・答えない）
+func TestPostAgyPermissionTellsFailure(t *testing.T) {
+	refusing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "no", http.StatusInternalServerError)
+	}))
+	defer refusing.Close()
+	closed := httptest.NewServer(http.NotFoundHandler())
+	closed.Close()
+	for name, s := range map[string]*home.Server{
+		"not connected": nil,
+		"refused":       {URL: refusing.URL + "/"},
+		"no answer":     {URL: closed.URL + "/"},
+	} {
+		if err := postAgyPermission(s, "42", "conv-1", aiwire.EventPermissionAsked, "call_1"); err == nil {
+			t.Errorf("%s: no error", name)
+		}
 	}
 }
 

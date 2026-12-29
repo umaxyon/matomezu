@@ -21,11 +21,9 @@ import {
   wrapRich,
 } from "./rich"
 import { SLACK } from "./text"
-import { type Align, AlignSchema, bodyText, PLACE_CAPTION, TEXT_LOOK } from "./text-fields"
+import { type Align, AlignSchema, BLOCK_RULE, bodyText, PLACE_CAPTION, TEXT_LOOK } from "./text-fields"
 
 const L = TEXT_LOOK
-// 区切り線とその上下の間の高さ
-export const BLOCK_RULE = 2 * L.ruleGap + 1
 
 // ブロックの lines: 折り返す（wrap）・1 行（single）
 export const BlockLinesSchema = z.enum(["wrap", "single"])

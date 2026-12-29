@@ -248,9 +248,10 @@ function settingsField(parts: CoreCatalogParts, ids: readonly string[]): Record<
   }
 }
 
-// ステージエントリが持つ設定の項目（holder が "outermost" の項目）の全部の settings のフィールド（ブック・ブックの外のバインダが持つ。ブックの外のページ 1 枚は、タイプが選んだページの項目と合わせて持つ）
+// ステージエントリが持つ設定の項目（holder が "outermost" の項目）の id
 export const outermostIds = (parts: CoreCatalogParts): string[] =>
   parts.settings.filter(d => d.holder === "outermost").map(d => d.id)
+// ステージエントリが持つ設定の項目（holder が "outermost" の項目）の全部の settings のフィールド（ブック・ブックの外のバインダが持つ。ブックの外のページ 1 枚は、タイプが選んだページの項目と合わせて持つ）
 const outermostSettingsField = (parts: CoreCatalogParts): Record<string, z.ZodType> =>
   settingsField(parts, outermostIds(parts))
 

@@ -134,7 +134,7 @@ func join(c *conn, args map[string]any) (string, bool) {
 	if c.joining.StoppedFix != nil {
 		if fix := c.joining.StoppedFix(c.sessionID); fix != "" {
 			c.toldStopped[c.sessionID] = true
-			return string(reply) + "\n" + aiwire.PartsStopped(fix), false
+			return string(reply) + "\n" + partsStopped(fix), false
 		}
 	}
 	return string(reply), false

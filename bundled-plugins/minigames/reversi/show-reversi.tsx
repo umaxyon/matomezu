@@ -1,12 +1,7 @@
 // Whether a reversi board is visible in this window, and bringing it to the front
-import {
-  useContentAreaShown,
-  usePluginState,
-  useSetPluginStateById,
-  useShowControlCenter,
-  useUpdatePluginState,
-} from "matomezu/ui"
+import { useContentAreaShown, usePluginState, useUpdatePluginState } from "matomezu/ui"
 import { useEffect, useId } from "react"
+import { useShowArea } from "../common/show-area"
 import { kit } from "../kit"
 import { BOARDS_SHOWN } from "."
 
@@ -27,12 +22,6 @@ export function useTellShown(): void {
 
 // Bring the control center to the front and make the content area the game pack screen (showing the reversi board) (the browser history gets one entry)
 export function useShowReversi(): () => void {
-  const setById = useSetPluginStateById()
-  const showCenter = useShowControlCenter()
-  return () => {
-    setById("@matomezu/control-center:content-area", kit.name("minigames-area"), {
-      screenDef: "@matomezu/control-center:screen",
-    })
-    showCenter()
-  }
+  const showArea = useShowArea()
+  return () => showArea(kit.name("minigames-area"))
 }

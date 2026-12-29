@@ -9,6 +9,7 @@ import { Slot } from "../../../ui/Slot"
 import { useCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { BarPlate } from "../utils/BarPlate"
+import { KEEP_FOCUS } from "../utils/keep-focus"
 import { bindAssistArea } from "../utils/text-assist-area"
 import { TextAssistButtons } from "./assist"
 import { RICH_BAR } from "./assist-slots"
@@ -49,11 +50,6 @@ export function RichBar({
     const el = bar.current
     return el && fieldKey !== null ? bindAssistArea(el, fieldKey) : undefined
   }, [fieldKey])
-  // 押しても焦点を移さない
-  const keep = (e: { preventDefault(): void; stopPropagation(): void }) => {
-    e.preventDefault()
-    e.stopPropagation()
-  }
   return (
     <BarPlate
       ref={bar}
@@ -62,8 +58,7 @@ export function RichBar({
       style={style}
       role="toolbar"
       aria-label={t("Text decoration")}
-      onPointerDown={keep}
-      onMouseDown={keep}
+      {...KEEP_FOCUS}
     >
       <fieldset disabled={disabled} className={styles.buttons}>
         <Slot name={RICH_BAR} props={{ decorate: d => target.current?.decorate(d) }} />

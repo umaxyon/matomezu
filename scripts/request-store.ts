@@ -28,20 +28,27 @@ export type Queued = {
 // refused: 頼めない（用語集を変えた）。moving: integration が動き続けた。interrupted: 入れる途中で片付け役が止まった。error: 片付け役の中の例外
 export type ResultKind = "integrated" | "conflict" | "failed" | "refused" | "moving" | "interrupted" | "error"
 
-export type Result = {
+// 見張り（scripts/merge-results.ts）が書き出し、テスターが to へ text をそのまま送る文
+export type Message = {
   id: string
   at: string
-  branch: string
-  sha: string
-  // 送る先のワークルームとホスト（ほかのホストの頼みだけ）
+  // 送る先のワークルームとホスト（ほかのホストへ送るときだけ）
   to: string
   host?: string
+  text: string
+}
+
+// 取り込みの頼みの結果
+export type Result = Message & {
+  branch: string
+  sha: string
   ticket: string
   done?: true
   kind: ResultKind
-  // 頼んだワークルームへそのまま送る文
-  text: string
 }
+
+// 宛先の無い落ち（チケットの無い頼み・頼みでないコミット）と、上限で止まった知らせを送る先
+export const MANAGER = "main_manager"
 
 export const requestsDir = (common: string) => join(queueDir(common), "requests")
 export const resultsDir = (common: string) => join(queueDir(common), "results")
@@ -122,19 +129,19 @@ export function removeQueued(common: string, id: string): void {
   rmSync(fileOf(common, id), { force: true })
 }
 
-export function writeResult(common: string, r: Result): void {
+export function writeResult<T extends Message>(common: string, r: T): void {
   writeAtomic(join(resultsDir(common), `${r.id}.json`), r)
 }
 
-// 送っていない結果（古い順）
-export function results(common: string): Result[] {
+// 送っていない文（古い順）
+export function results(common: string): Message[] {
   const dir = resultsDir(common)
   if (!existsSync(dir)) return []
   return readdirSync(dir)
     .filter(f => f.endsWith(".json"))
     .flatMap(f => {
       try {
-        return [JSON.parse(readFileSync(join(dir, f), "utf8")) as Result]
+        return [JSON.parse(readFileSync(join(dir, f), "utf8")) as Message]
       } catch {
         return []
       }
@@ -142,7 +149,7 @@ export function results(common: string): Result[] {
     .sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id))
 }
 
-// 送り終えた結果を消す
+// 送り終えた文を消す
 export function ackResults(common: string, ids: string[]): void {
   for (const id of ids) rmSync(join(resultsDir(common), `${id}.json`), { force: true })
 }

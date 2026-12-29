@@ -169,7 +169,8 @@ export function stagedPages(
   return { misfits, missingPlugins: [...missing] }
 }
 
-// ブック books ごとの、中のページとフォルダ（ブックそれ自身も）の id。前のブックに在った物を持つブックは合わない（ページもフォルダも、入る所は 1 つ）
+// ブック books ごとの、中のページとフォルダ（ブックそれ自身も）の id。前のブックに在った物を持つブックは合わない（ページもフォルダも、入る所は 1 つ）。
+// 合わないブックの rows は空にする（読み方の確かめ stagedPages に渡ると、同じブックをもう 1 度数える）
 export function stagedBooks(staged: Pick<StagedArchive, "books" | "folders">): {
   rows: { pages: string[]; folders: string[] }[]
   found: StagedFound
@@ -180,9 +181,11 @@ export function stagedBooks(staged: Pick<StagedArchive, "books" | "folders">): {
   const rows = staged.books.map(b => {
     const within = rowsWithin(folders, b.book)
     const all = [...within.pages, ...within.folders]
-    if (all.some(id => seen.has(id))) repeated += 1
+    const again = all.some(id => seen.has(id))
     for (const id of all) seen.add(id)
-    return within
+    if (!again) return within
+    repeated += 1
+    return { pages: [], folders: [] }
   })
   return { rows, found: { misfits: repeated > 0 ? { book: repeated } : {}, missingPlugins: [] } }
 }
