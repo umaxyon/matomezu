@@ -6,8 +6,6 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 
 ## Rules that no error tells you
 
-For actions that send a user's answer or mail, honor the host's `useCanSend()` state. A registered pane browser can lose its permission while the page is open. Keep permission prompts for running tools in the regular browser.
-
 - Keep instructions attached to a notification separate from the sender’s message. Never mark them as the user’s request. Write headings and defaults in English. Quote user-written prompts in their original language and escape line breaks.
 - An installed plugin starts disabled, each time it is installed again too. It does not run until the user enables it in the settings. Only when the user installs it again on the screen, and it comes from the same place as the running one (the same npm registry and name, or the same place on the machine), it stays enabled; if the new one cannot be assembled, the old one stays.
 - Disable a button that sends an answer or mail while `useCanSend()` (from the plugin API) is false. In a window opened in the browser inside an AI's conversation, matomezu refuses what is sent then.
