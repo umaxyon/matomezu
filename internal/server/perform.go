@@ -44,6 +44,8 @@ type Perform struct {
 	pairedHost string
 	// talkedWorkroom は、利用者トリガートークのときに行う頼みの、話した AI のワークルームの id（入っていなければ noWorkroom。ほかの頼みでは空）
 	talkedWorkroom string
+	// taken は、この書き込みのためにペアリングしたホストから取った物（書くと決まってから置き場に入れる。無ければ nil。peer_taken.go）
+	taken *takenFiles
 }
 
 // readVersions は、AI が添えた読んだ版 read に、常駐が持つそのページの今の版を添えた物（無いページの今の版は 0。h.mu を持って呼ぶ）
@@ -140,7 +142,11 @@ func (h *Hub) performHeld(p Perform) (Performed, []pendingReceive, error) {
 	in.WatchedRecordAnnotations = h.watchedRecordAnnotations()
 	in.WatchedBookAnnotations = h.watchedBookAnnotations()
 	in.Versions = h.readVersions(p.Versions)
-	out, err := h.engine.PerformWith(in, hubSource{h})
+	var source engine.Source = hubSource{h}
+	if p.taken != nil {
+		source = takenSource{hubSource{h}, p.taken}
+	}
+	out, err := h.engine.PerformWith(in, source)
 	// フォローステップがバックヤードの中に行う事の先のブックか、ブックが新しく置いた参照エントリの指す先を渡していなければ、その行を足して行い直す
 	// （どちらもアクションのあとに決まるので、先には渡せない。1 回ごとに足りない物が減るので、ブックの数で止まる）。足せる行が無ければ断る
 	for tries := 0; err == nil && !out.OK && out.Reason == "needs-rows" && tries < len(h.order)+1; tries++ {
@@ -148,7 +154,7 @@ func (h *Hub) performHeld(p Perform) (Performed, []pendingReceive, error) {
 			out = engine.Output{OK: false, Reason: reasonRefused, At: out.At}
 			break
 		}
-		out, err = h.engine.PerformWith(in, hubSource{h})
+		out, err = h.engine.PerformWith(in, source)
 	}
 	if err != nil {
 		return Performed{}, nil, err
@@ -234,6 +240,10 @@ func (h *Hub) performHeld(p Perform) (Performed, []pendingReceive, error) {
 		h.remember(p.Key, done)
 		h.ack(p, done)
 		return done, nil, nil
+	}
+	// 断りが全部済んだので、書き込みが指す、ほかのホストから取った物を先に置き場に入れる
+	if err := p.taken.keep(h.store); err != nil {
+		return Performed{}, nil, err
 	}
 	// 変わった物の全部を 1 つのまとまりで書く。書けなければ、置き場所もメモリも窓も何も変わらず、行い直せる
 	if err := h.store.Apply(plan.batch); err != nil {

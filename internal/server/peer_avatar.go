@@ -13,6 +13,7 @@ import (
 	"os"
 
 	"github.com/umaxyon/matomezu/internal/peer"
+	"github.com/umaxyon/matomezu/internal/storage"
 )
 
 // peerAvatar は、こちらの今のアバターの中身を配る口（無ければ 404）
@@ -35,11 +36,14 @@ func (h *Hub) peerHelloChanged(w http.ResponseWriter, r *http.Request) {
 	if e == nil {
 		return
 	}
-	for _, rec := range h.pairedHostRecords() {
-		if rec.HostID == from {
-			go h.checkPeer(e, rec, "")
+	// 知らせが続いても、確かめは 1 つずつにまとまる。レコードは、前の確かめが書いた物を見るよう、そのたびに読み直す
+	go e.peers.fetchOnce("hello "+from, func() {
+		for _, rec := range h.pairedHostRecords() {
+			if rec.HostID == from {
+				h.checkPeer(e, rec, "")
+			}
 		}
-	}
+	})
 }
 
 // tellHelloChanged は、入口 e でつながっているペアリングしたホストみなに、こちらの名前かアバターが変わったと知らせる（待たない。h.mu を持っていてもよい）
@@ -53,43 +57,38 @@ func (h *Hub) tellHelloChanged(e *hostEntrance) {
 	}()
 }
 
-// keepPeerAvatar は、相手が hello で答えたアバター told（アセットの id か空）を、レコードに書く値にする。
-// 前の値 was と同じか空ならそのまま。違えば c で base の avatar の口から取り、置き場に入れて id が合えば told、取れなければ was（次の確かめでまた取る）
-func (h *Hub) keepPeerAvatar(c *http.Client, base, was, told string) string {
+// keepPeerAvatar は、相手が hello で答えたアバター told（アセットの id か空）を、レコードに書く値と、置き場にまだ無いので取った画像（無ければ nil。
+// レコードに書くときに置き場に入れる）にする。前の値 was と同じか空ならそのまま。違えば c で base の avatar の口から取り、id が合えば told、取れなければ was（次の確かめでまた取る）
+func (h *Hub) keepPeerAvatar(c *http.Client, base, was, told string) (string, *storage.Asset) {
 	if told == was || told == "" {
-		return told
+		return told, nil
 	}
 	if !assetIDPattern.MatchString(told) {
-		return was
+		return was, nil
 	}
 	if a, err := h.Asset(told); err == nil && a != nil {
-		return told
+		return told, nil
 	}
-	if err := h.fetchPeerAsset(c, base+peer.AvatarPath, told); err != nil {
+	a, _, err := fetchPeerAsset(c, base+peer.AvatarPath, told, maxAsset)
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "hosts: could not take the avatar of a paired host:", err)
-		return was
+		return was, nil
 	}
-	return told
+	return told, &a
 }
 
-// fetchPeerAsset は、c で url（ペアリングしたホストのアセットを配る口）から画像を取り、置き場に入れる。置いた物の id が want でなければ断る（置いた物は、指す物が無いので次の起動で消える）
-func (h *Hub) fetchPeerAsset(c *http.Client, url, want string) error {
-	_, err := h.fetchPeerAssetWithin(c, url, want, maxAsset)
-	return err
-}
-
-// fetchPeerAssetWithin は、fetchPeerAsset と同じに、most バイトまでの画像を取って置き場に入れ、その大きさを返す
-func (h *Hub) fetchPeerAssetWithin(c *http.Client, url, want string, most int) (int, error) {
+// fetchPeerAsset は、c で url（ペアリングしたホストのアセットを配る口）から most バイトまでの画像を取り、その画像と届いた大きさを返す（置き場には入れない）。画像の id が want でなければ断る
+func fetchPeerAsset(c *http.Client, url, want string, most int) (storage.Asset, int, error) {
 	b, err := fetchPeerBytes(c, url, most)
 	if err != nil {
-		return 0, err
+		return storage.Asset{}, 0, err
 	}
-	info, err := h.ImportAsset(b)
+	a, err := readAsset(b)
 	if err != nil {
-		return 0, err
+		return storage.Asset{}, 0, err
 	}
-	if info.Asset != want {
-		return 0, errors.New("the image is not the one it told")
+	if a.ID != want {
+		return storage.Asset{}, 0, errors.New("the image is not the one it told")
 	}
-	return len(b), nil
+	return a, len(b), nil
 }

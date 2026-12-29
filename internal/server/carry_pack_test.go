@@ -301,7 +301,7 @@ func TestACarryFileFromAnotherHostIsChecked(t *testing.T) {
 	}
 	env := Envelope{ID: "e1", CarryFile: id}
 	defer a.lendAssets(delivery{toHost: b.selfHostID(), envelope: env})()
-	if err := b.fetchEnvelopeCarryFile(b.entrance.Load(), a.selfHostID(), env); !errors.Is(err, errCarryOther) {
+	if err := b.fetchEnvelopeCarryFile(b.entrance.Load(), a.selfHostID(), env, &takenFiles{}); !errors.Is(err, errCarryOther) {
 		t.Fatalf("a carry file that is not the one it told = %v", err)
 	}
 	if has, err := b.store.HasCarryFile(id); err != nil || has {

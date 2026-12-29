@@ -5,6 +5,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/umaxyon/matomezu/internal/peer"
 )
 
 // B がアバターと利用者名を変えると、知らせを受けた A が hello を頼み直して画像を取り、ペアリングしたホストのレコードに書く。B がアバターを外すと、A のレコードからも外れる
@@ -42,10 +44,53 @@ func TestKeepPeerAvatarKeepsTheOldOneWhenThePictureDiffers(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(png) }))
 	defer srv.Close()
 	was, told := strings.Repeat("a", 64), strings.Repeat("b", 64)
-	if got := h.keepPeerAvatar(srv.Client(), srv.URL, was, told); got != was {
+	if got, _ := h.keepPeerAvatar(srv.Client(), srv.URL, was, told); got != was {
 		t.Fatalf("keepPeerAvatar = %s, want the old one", got)
 	}
-	if got := h.keepPeerAvatar(srv.Client(), srv.URL, was, ""); got != "" {
+	if ids, err := h.store.AssetIDs(); err != nil || len(ids) != 0 {
+		t.Fatalf("kept the picture that is not the one it told: %v, %v", ids, err)
+	}
+	if got, _ := h.keepPeerAvatar(srv.Client(), srv.URL, was, ""); got != "" {
 		t.Fatalf("keepPeerAvatar = %s, want none", got)
+	}
+}
+
+// 相手が hello の変わった知らせを続けて送っても、確かめ直しは積み上がらない（している間に届いた分は、終わってからの 1 度にまとまる）
+func TestHelloNoticesDoNotPileUpChecks(t *testing.T) {
+	t.Parallel()
+	a, b, as, _ := pair(t)
+	waitFor(t, "both connected", func() bool {
+		pa, pb := a.HostPeers().Paired, b.HostPeers().Paired
+		return len(pa) == 1 && pa[0].State == PeerConnected && len(pb) == 1 && pb[0].State == PeerConnected
+	})
+	ps, bID := a.entrance.Load().peers, b.selfHostID()
+	asked := func() int {
+		ps.mu.Lock()
+		defer ps.mu.Unlock()
+		return int(ps.helloAsked[bID])
+	}
+	const notices = 20
+	before := asked()
+	c := peerClient(b.entrance.Load(), a.selfHostID())
+	// 確かめを、レコードに書く手前で止めておく
+	a.connectedMu.Lock()
+	for range notices {
+		resp, err := c.Post("https://"+addrOf(as)+peer.HelloPath, "", nil)
+		if err != nil {
+			a.connectedMu.Unlock()
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+	}
+	a.connectedMu.Unlock()
+	waitFor(t, "a check for the notices", func() bool { return asked() > before })
+	waitFor(t, "the checks end", func() bool {
+		ps.mu.Lock()
+		defer ps.mu.Unlock()
+		return ps.fetching["hello "+bID] == fetchIdle
+	})
+	// つなぎ直しなど、知らせのほかの確かめが混ざることがあるので、知らせの数よりずっと少ない事だけを見る
+	if n := asked() - before; n >= notices/2 {
+		t.Fatalf("%d checks for %d notices", n, notices)
 	}
 }
