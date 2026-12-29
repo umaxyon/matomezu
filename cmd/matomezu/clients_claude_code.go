@@ -218,11 +218,13 @@ func (c claudeWatchCmd) Run() error {
 	claudeDev()
 	w := watchCmd{Host: hostProcess(), Session: os.Getenv(claudeprogram.SessionEnv), MaxLine: claudeprogram.MaxLine, MaxNotice: claudeprogram.MaxNotice, Gap: claudeprogram.Gap}
 	if c.Via == "mod" {
-		if !claudeprogram.ModWakes(os.Getenv(claudeprogram.EntrypointEnv)) || w.Host == "" && w.Session == "" {
+		if !claudeprogram.ModWakes(os.Getenv(claudeprogram.EntrypointEnv)) {
 			os.Exit(claudeprogram.ModUnneededExit)
 		}
 		w.MaxLine, w.MaxNotice, w.Gap, w.Escaped = claudeprogram.ModMaxLine, claudeprogram.ModMaxNotice, claudeprogram.ModGap, claudeprogram.ModEscaped
 		w.ReaderAcks = c.Ack == "mod"
+		// どの会話か分からなければ、訳を出して終わる（mod が立て直し、続かなければ AI に伝える）
+		return w.Run()
 	}
 	if w.Host == "" && w.Session == "" {
 		return nil
