@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// フックが matomezu を見つけられないときの文は、hooks.json の 14 か所（sh と PowerShell）とも NotFoundMessage と同じ
+// フックが matomezu を見つけられないときの文は、hooks.json の 16 か所（sh と PowerShell）とも NotFoundMessage と同じ
 func TestHooksShowTheNotFoundMessage(t *testing.T) {
 	b, err := os.ReadFile("../hooks/hooks.json")
 	if err != nil {
@@ -43,8 +43,8 @@ func TestHooksShowTheNotFoundMessage(t *testing.T) {
 			}
 		}
 	}
-	if n != 14 {
-		t.Errorf("checked %d commands, want 14", n)
+	if n != 16 {
+		t.Errorf("checked %d commands, want 16", n)
 	}
 }
 
@@ -113,7 +113,7 @@ func TestCodexRunHookExecutable(t *testing.T) {
 	}
 	for event, arg := range map[string]string{
 		"UserPromptSubmit": "prompt", "SessionStart": "model",
-		"PostToolUse": "context-use", "PermissionRequest": "context-use", "PostCompact": "context-use",
+		"PreToolUse": "pane", "PostToolUse": "context-use", "PermissionRequest": "context-use", "PostCompact": "context-use",
 		"Stop": "stop", "Interrupt": "stop",
 	} {
 		command := f.Hooks[event][0].Hooks[0].Command

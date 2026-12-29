@@ -1,4 +1,4 @@
-// 鳥の絵に色を塗って、普通の画像（blob の URL）にする所。(鳥の種類, 配色) ごとに 1 回だけ塗り、結果を持ち続けて使い回す。
+// 鳥の絵に色を塗って、普通の画像（blob または data の URL）にする所。(鳥の種類, 配色) ごとに 1 回だけ塗り、結果を持ち続けて使い回す。
 // 鳥の種類の絵は、その種類を足したプラグインが配るファイル（kinds.ts の絵の組）で、URL は描く所のフック（use-bird-sheet.tsx）が作って渡す。
 // 絵が読めない（配れない・無い）か大きさが決まりと違えば、代わりにつなぎどりの絵（画面に入れておく物）を塗り、つなぎどりを描いたと答える。
 // 鳥は塗り終わるまで出さない（use-bird-sheet.tsx の useBirdSheet が null の間）。塗る計算は recolor.ts。canvas が使えない環境（テスト）では、陰影の絵をそのまま返す
@@ -64,6 +64,8 @@ async function paint(
   const ctx = canvas.getContext("2d")
   if (!body || !mask || !ctx) return images.body
   ctx.putImageData(new ImageData(mix(body, mask), size, size), 0, 0)
+  // 埋め込み画像だけを許す画面では、塗った絵も同じ形式で表示する。
+  if (images.body.startsWith("data:")) return canvas.toDataURL("image/png")
   const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/png"))
   return blob ? URL.createObjectURL(blob) : images.body
 }

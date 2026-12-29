@@ -2,8 +2,10 @@
 // Worker の出力は入口の名前のまま（markdown-parse-worker.js。base の use-markdown-document.tsx が名前で引く）。
 // package.json の build・scripts/dev.ts・e2e（scripts/e2e-build.ts と速さを測る playwright の設定）が使う。bun scripts/web-build.ts <out> [--production] でも組める
 // （組んだあと、ビルトインプラグインが配るファイルも写す: copyPluginFiles）
+
 import { cpSync, globSync } from "node:fs"
 import { basename, dirname, join } from "node:path"
+import { buildPanel } from "./panel-build"
 
 export const WEB_ENTRIES = ["web/index.html", "web/src/plugins/base/markdown/markdown-parse-worker.ts"]
 
@@ -36,6 +38,9 @@ if (import.meta.main) {
     stdout: "inherit",
     stderr: "inherit",
   }).exited
-  if (built === 0) copyPluginFiles(out)
+  if (built === 0) {
+    copyPluginFiles(out)
+    await buildPanel(out)
+  }
   process.exit(built)
 }

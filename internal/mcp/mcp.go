@@ -49,6 +49,7 @@ type caller interface {
 // conn は 1 つの接続の状態。join で受けた参加の id を、その呼び出しのセッション id に結んで持ち、以後の呼び出しに添える。呼び出しの結果のヘッダの知らせは 1 回の呼び出しの間だけ持つ。
 // 1 つの MCP のプロセスを、いくつものセッションが使い回す AI のプログラムがあるので、参加の id はセッション id ごとに持つ
 type conn struct {
+	panel        *PanelOptions
 	api          API
 	version      string
 	experimental map[string]any // capabilities.experimental に載せる物（Options.Experimental）
@@ -220,6 +221,7 @@ type Joining struct {
 
 // Options は、Serve が MCP のサーバーとして名乗る事柄と、常駐に添える事柄
 type Options struct {
+	Panel *PanelOptions // 会話の横に MCP Apps の画面を開ける部品
 	// Experimental は、initialize の答えの capabilities.experimental に載せる物（AI のプログラムごとの口の名前 → 値。空なら載せない）
 	Experimental map[string]any
 	Version      string        // matomezu の版
@@ -257,7 +259,7 @@ type Options struct {
 
 // Serve は in から頼みを読み、out に答えを書く。in が終わると戻る
 func Serve(in io.Reader, out io.Writer, api API, o Options) error {
-	c := &conn{api: api, version: o.Version, callArg: o.CallArg, readOnly: o.ReadOnly, readOnlyFor: o.ReadOnlyFor, aiTitle: o.AI, experimental: o.Experimental, ai: aiName(o.AI, ""), joining: o.Joining, stoppedInTurn: o.StoppedInTurn, toldStopped: map[string]bool{}, branch: o.Branch, host: o.Host, hostSpace: o.HostSpace, hostSession: o.HostSession, callSession: o.CallSession, sessions: o.Sessions, rootSession: o.RootSession, sessionPid: o.SessionPid, pidSpace: o.PidSpace, meta: o.Meta, note: o.Note, joinedMax: o.JoinedMax, replaced: o.Replaced, participants: map[string]string{}}
+	c := &conn{api: api, panel: o.Panel, version: o.Version, callArg: o.CallArg, readOnly: o.ReadOnly, readOnlyFor: o.ReadOnlyFor, aiTitle: o.AI, experimental: o.Experimental, ai: aiName(o.AI, ""), joining: o.Joining, stoppedInTurn: o.StoppedInTurn, toldStopped: map[string]bool{}, branch: o.Branch, host: o.Host, hostSpace: o.HostSpace, hostSession: o.HostSession, callSession: o.CallSession, sessions: o.Sessions, rootSession: o.RootSession, sessionPid: o.SessionPid, pidSpace: o.PidSpace, meta: o.Meta, note: o.Note, joinedMax: o.JoinedMax, replaced: o.Replaced, participants: map[string]string{}}
 	var mu sync.Mutex
 	enc := json.NewEncoder(out)
 	write := func(r response) {
@@ -308,6 +310,9 @@ func handle(req request, c *conn) (any, *rpcError) {
 			v = protocolVersion
 		}
 		capabilities := map[string]any{"tools": map[string]any{}}
+		if c.panel != nil {
+			capabilities["resources"] = map[string]any{}
+		}
 		if len(c.experimental) > 0 {
 			capabilities["experimental"] = c.experimental
 		}
@@ -320,7 +325,16 @@ func handle(req request, c *conn) (any, *rpcError) {
 	case "ping":
 		return map[string]any{}, nil
 	case "tools/list":
-		return map[string]any{"tools": listTools(c.callArg)}, nil
+		list := listTools(c.callArg)
+		if c.panel != nil && c.readOnly == "" {
+			list = append(list, panelTools()...)
+		}
+		return map[string]any{"tools": list}, nil
+	case "resources/list", "resources/read", "resources/templates/list":
+		if c.panel != nil && c.readOnly == "" {
+			return c.panelResource(req)
+		}
+		return nil, &rpcError{-32601, "method not found"}
 	case "tools/call":
 		var p struct {
 			Name      string          `json:"name"`
@@ -344,6 +358,9 @@ func handle(req request, c *conn) (any, *rpcError) {
 				message = fmt.Sprintf("Retry this tool call with `%s` set to `{}` at the top level of the tool arguments (for `perform`, alongside `action` and `args`).", c.callArg.Name)
 			}
 			return map[string]any{"content": []map[string]any{{"type": "text", "text": message}}}, nil
+		}
+		if c.panel != nil && (p.Name == panelShow || p.Name == panelSend) {
+			return c.panelTool(p.Name, p.Meta, p.Arguments, own)
 		}
 		if c.rootSession != nil {
 			c.sessionID = c.rootSession(c.sessionID)

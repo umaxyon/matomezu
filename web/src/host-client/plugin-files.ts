@@ -3,6 +3,9 @@
 import { NO_PLUGIN_FILE_URL } from "../core/assets"
 import { matomezuError, problem } from "../core/errors"
 
+declare const MATOMEZU_PANEL_FILES: Record<string, string>
+const panelFiles = typeof MATOMEZU_PANEL_FILES === "undefined" ? undefined : MATOMEZU_PANEL_FILES
+
 const BUILTIN = /^@matomezu\/([a-z0-9-]+)$/
 // 追加プラグインの id（npm のパッケージ名の形。常駐の plugin.CheckID と同じ）
 const ADDED = /^(?:@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/
@@ -36,7 +39,10 @@ export function pluginFileUrl(plugin: string, path: string): string {
   if (parts.some(p => p === "" || p === "." || p === "..")) return NO_PLUGIN_FILE_URL
   const at = parts.map(encodeURIComponent).join("/")
   const name = BUILTIN.exec(plugin)?.[1]
-  if (name) return `files/${name}/${at}`
+  if (name) {
+    const file = `files/${name}/${at}`
+    return panelFiles?.[file] ?? file
+  }
   if (plugin.startsWith("@matomezu/") || !ADDED.test(plugin)) return NO_PLUGIN_FILE_URL
   return `api/plugins/${encodeURIComponent(plugin)}/files/${at}`
 }
