@@ -2,10 +2,10 @@ import { NO_MARQUEE, useActions, useArrivalMarquee } from "matomezu/ui"
 import { useEffect, useRef } from "react"
 import { kit } from "../kit"
 import { GAME_RESTORED, isActive } from "."
-import { type RestorePlan, restorePlan } from "./game/choices"
+import { peerPlayer, type RestorePlan, restorePlan } from "./game/choices"
 import { useLooks } from "./look"
 import { settingSteps, usePairedHostSettings } from "./paired-host"
-import { peerPlayer, useGames } from "./use-game"
+import { useGames } from "./use-game"
 
 // The invisible part at the root of the window: when a game arrives, run the marquee; and restore, as the user's operation, the settings changed for an ended game (only the items whose current value is still the changed value).
 // If a game that uses the same host's settings continues, do not restore but hand over the role of restoring (keep only restored). If the settings record has not arrived yet, wait.

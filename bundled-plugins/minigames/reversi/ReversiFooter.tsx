@@ -3,11 +3,12 @@
 import { ActionButton, EmojiText, Panel, useActions, useMessages } from "matomezu/ui"
 import { kit } from "../kit"
 import { ACCEPT_DIALOG, GAME_END, GAME_RESUME, type Game, playerOn, START_DIALOG } from "."
+import { peerPlayer } from "./game/choices"
 import { counts, type Side } from "./game/rules"
 import { useLooks } from "./look"
 import { StoneView } from "./StoneView"
 import styles from "./ui.module.css"
-import { peerPlayer, useCurrentGame } from "./use-game"
+import { useCurrentGame } from "./use-game"
 
 // One side of the footer: disc, name, first or second, current disc count (while playing, the side not on turn is faded)
 function PlayerSideView({ game, side }: { game: Game; side: Side }) {

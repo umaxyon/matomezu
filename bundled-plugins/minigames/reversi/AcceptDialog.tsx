@@ -1,13 +1,13 @@
 import { ActionButton, Dialog, type DialogProps, EmojiText, useActions, useMessages } from "matomezu/ui"
 import { kit } from "../kit"
 import { GAME_ACCEPT, GAME_DECLINE } from "."
-import { neededSettings } from "./game/choices"
+import { neededSettings, peerPlayer } from "./game/choices"
 import { useLooks } from "./look"
 import { settingSteps, useSettingsBase } from "./paired-host"
 import { SettingsRowsView } from "./SettingsRows"
 import { useShowReversi } from "./show-reversi"
 import styles from "./ui.module.css"
-import { peerPlayer, useGames } from "./use-game"
+import { useGames } from "./use-game"
 
 // Dialog to accept or refuse a game that arrived from the paired host: the players and the rows of missing settings. When accepted, go to the board (the reversi screen of the control center)
 export function AcceptDialogView({ args, onClose }: DialogProps<{ game: string }>) {

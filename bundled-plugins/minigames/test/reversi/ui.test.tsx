@@ -1,4 +1,4 @@
-// The settings of a paired host changed for a game: when the host refuses the start or the acceptance of the game, the host keeps the settings as they were
+// The reversi views: the card on the board, the footer, putting a disc, the bookmark, and the settings of a paired host changed for a game. When the host refuses the start or the acceptance of the game, the host keeps the settings as they were
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import {
@@ -277,8 +277,16 @@ async function openBoard(w: Opened) {
 
 const PASSED = "2026-12-26T00:00:01.000Z"
 test.each([
-  { game: { status: "over", board: "1".repeat(64) }, texts: ["You win", "Game over"], buttons: ["Again", "Quit"] },
-  { game: { status: "ended", endReason: "declined" }, texts: ["Ended", "Declined"], buttons: ["Choose players"] },
+  {
+    game: { status: "over", board: "1".repeat(64) },
+    texts: ["You win", "Game over"],
+    buttons: ["Again", "Choose players", "Quit"],
+  },
+  {
+    game: { status: "ended", endReason: "declined" },
+    texts: ["Ended", "Declined", "Game over"],
+    buttons: ["Choose players"],
+  },
   {
     game: { status: "awaiting-peer", waitUntil: PASSED },
     texts: ["No response. Wait?", "Waiting for taro to answer"],
