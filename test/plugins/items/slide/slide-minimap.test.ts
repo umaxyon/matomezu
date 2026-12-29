@@ -13,12 +13,6 @@ const PROPS: Record<string, object> = {
   "@matomezu/slide:slide-text": { text: "a", box: { fill: "#ffffff" } },
   "@matomezu/slide:slide-callout": { text: "a" },
   "@matomezu/slide:slide-line": { to: { x: 1, y: 0.5 } },
-  "@matomezu/slide:slide-free-line": {
-    points: [
-      { x: 0, y: 0 },
-      { x: 1, y: 1 },
-    ],
-  },
   "@matomezu/slide:slide-curve": {
     points: [
       { x: 0, y: 0 },

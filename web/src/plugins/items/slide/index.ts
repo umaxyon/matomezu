@@ -63,7 +63,6 @@ import {
   type CALLOUT,
   type CURVE,
   type ELLIPSE,
-  type FREE_LINE,
   type PATTERN_SHAPE,
   type RECTANGLE,
   SLIDE_INK,
@@ -124,7 +123,6 @@ declare module "../../../core/catalog" {
   interface ItemTable {
     "@matomezu/slide:slide-text": typeof TEXT_FRAME
     "@matomezu/slide:slide-callout": typeof CALLOUT
-    "@matomezu/slide:slide-free-line": typeof FREE_LINE
     "@matomezu/slide:slide-curve": typeof CURVE
     "@matomezu/slide:slide-line": typeof STRAIGHT_LINE
     "@matomezu/slide:slide-ellipse": typeof ELLIPSE

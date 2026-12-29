@@ -5,7 +5,6 @@ export const PT_BR_SLIDE = {
   "@matomezu/slide:Slide": "Slide",
   "@matomezu/slide:Text frame": "Caixa de texto",
   "@matomezu/slide:Callout": "Balão",
-  "@matomezu/slide:Free line": "Linha livre",
   "@matomezu/slide:Curve": "Curva",
   "@matomezu/slide:Curve grip": "Alça da curva",
   "@matomezu/slide:Open": "Abrir",

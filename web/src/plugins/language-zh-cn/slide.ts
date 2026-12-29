@@ -5,7 +5,6 @@ export const ZH_CN_SLIDE = {
   "@matomezu/slide:Slide": "幻灯片",
   "@matomezu/slide:Text frame": "文本框",
   "@matomezu/slide:Callout": "气泡",
-  "@matomezu/slide:Free line": "自由线",
   "@matomezu/slide:Curve": "曲线",
   "@matomezu/slide:Curve grip": "曲线控制柄",
   "@matomezu/slide:Open": "打开",

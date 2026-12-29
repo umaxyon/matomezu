@@ -9,7 +9,7 @@ import { fractionIn, movedPoint, pointsOnPaper } from "./rect"
 import type { TextLook } from "./text-fit"
 
 // 定義オブジェクトの拡張ポイントに、slide の id を頭に付けて書き足す項目（どれも書かなくてよい。書かなければ既定のふるまい）:
-// - line: 点で形を決める線の、点と項目の変換。drawn は引いて置くときの点（free: 引いた跡のすべて・ends: 両端）
+// - line: 点で形を決める線の、点と項目の変換（引いて置くときは、始めと終わりの 2 点を渡す）
 // - text: 枠を字に寄せて書く（置いてすぐ字を打ち、ダブルクリックで書き換え、角のつまみで字の大きさも変わる）
 // - one-line-text: 胴の中に 1 行の字を書く（ダブルクリックで書き換える。枠は字で変わらない）
 // - placed-along: 根元から先へ引いて置く形の、押しただけで置く大きさと引いた長さに応じた高さ
@@ -55,11 +55,10 @@ function rulesOf(catalog: CoreCatalog, item: string): SlideRules {
   return def === NO_SHAPE_DEF ? NO_RULES : def
 }
 
-// 線の点と項目の変換: 直線は両端（from・to）、自由な線はすべての点（points）
+// 線の点と項目の変換: 直線は両端（from・to）
 export interface LinePointRule {
   of(props: Props): readonly FractionPoint[]
   props(points: readonly FractionPoint[]): Record<string, unknown>
-  drawn: "free" | "ends"
 }
 export const NOT_LINE = "not-line"
 export const lineRuleOf = (catalog: CoreCatalog, item: string): LinePointRule | typeof NOT_LINE =>
@@ -183,8 +182,7 @@ export function placedAlong(
 
 // 始めと終わりの 2 点で向きが決まる形（直線・矢印）。引いて置くとき、Shift で向きを丸める
 export function drawnByEnds(catalog: CoreCatalog, item: string): boolean {
-  const line = lineRuleOf(catalog, item)
-  return line === NOT_LINE ? rulesOf(catalog, item)[kit.name("placed-along")] !== undefined : line.drawn === "ends"
+  return lineRuleOf(catalog, item) !== NOT_LINE || rulesOf(catalog, item)[kit.name("placed-along")] !== undefined
 }
 
 // 点のつまみ: of は枠の中の割合の点、moved は点を動かしたときの項目、reframe は動かしたときの枠の直し方
