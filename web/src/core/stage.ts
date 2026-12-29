@@ -175,6 +175,8 @@ export interface Stage {
   mode: StageMode
   zoom: number
   pan: Point // ずらす量（viewport.ts）
+  // 範囲に収める前のずらす量（表示領域の大きさが変わったら、ここから収め直す。広がって元の大きさに戻れば、元の位置に戻る）
+  panBeforeClamp: Point
   view: Size | null // 表示領域の大きさ（測るまでは null）
   // 直している並び: ページの items か、背景（ページの slide。背景を持つタイプの、背景編集モードの間）。開くページやブックが替わると items に戻る
   edits: EditList
@@ -226,6 +228,7 @@ export function newStage(id: string, opened: Opened | typeof NOTHING_OPENED = NO
     mode: EDIT_MODE,
     zoom: 1,
     pan: ORIGIN,
+    panBeforeClamp: ORIGIN,
     view: null,
     edits: "items",
     placing: NO_PLACING,

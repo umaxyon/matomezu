@@ -20,7 +20,15 @@ import {
   shownPageId,
   toPaper,
 } from "../../web/src/core/stage"
-import { closePrintPreview, openPrintPreview, previewEditing, select, setEditing } from "../../web/src/core/stage-mode"
+import {
+  closePrintPreview,
+  endBackground,
+  openPrintPreview,
+  previewEditing,
+  select,
+  setEditing,
+  startBackground,
+} from "../../web/src/core/stage-mode"
 import { followBook, openBinder, openBook, openPage } from "../../web/src/core/stage-open"
 import { panBy, resetView, resize, setArea, setStart, zoomTo } from "../../web/src/core/stage-viewport"
 import { contentSize, MARGIN } from "../../web/src/core/viewport"
@@ -70,6 +78,34 @@ describe("stage", () => {
     const panned = panBy(resize(stage, small), -200, -100)
     const wide = { w: content.w + 100, h: content.h + 40 }
     expect(resize(panned, wide).pan).toEqual({ x: 50, y: 20 })
+  })
+
+  test("表示領域が広がって元の大きさに戻ったら、広がる前のずらす量に戻る。広い間に動かした向きは、動かした量が残る", () => {
+    const panned = panBy(resize(stage, small), -200, -100)
+    const wide = { w: content.w + 100, h: content.h - 40 } // 横だけ中身が収まる
+    const opened = resize(panned, wide)
+    expect(opened.pan).toEqual({ x: 50, y: -40 })
+    expect(resize(opened, small).pan).toEqual({ x: -200, y: -100 })
+    expect(resize(panBy(opened, 0, 30), small).pan).toEqual({ x: -200, y: -10 })
+    // 広い間に倍率を変えたら、広がる前の位置には戻さない
+    const zoomed = zoomTo(opened, 1.5)
+    expect(resize(zoomed, small).pan).toEqual(zoomed.pan)
+    // 広い間に別のページを開いたら、そのページの最初の位置
+    expect(resize(openPage(CORE_CATALOG, opened, paged, "p2"), small).pan).toEqual({ x: 0, y: 0 })
+  })
+
+  test("背景編集モードの間に表示領域が広がり、出て元の大きさに戻ったら、入る前のずらす量に戻る", () => {
+    const panned = panBy(resize(stage, small), -200, -100)
+    const wide = { w: content.w + 100, h: small.h }
+    const editing = resize(startBackground(CORE_CATALOG, panned), wide)
+    expect(resize(endBackground(editing), small).pan).toEqual(panned.pan)
+  })
+
+  test("印刷プレビューの間に表示領域が広がり、閉じて元の大きさに戻ったら、開く前のずらす量に戻る", () => {
+    const panned = panBy(resize(stage, small), -200, -100)
+    const wide = { w: content.w + 100, h: small.h }
+    const closed = closePrintPreview(resize(openPrintPreview(panned), wide))
+    expect(resize(closed, small).pan).toEqual(panned.pan)
   })
 
   test("同じ大きさ・動かない操作は、同じ値を返す", () => {
