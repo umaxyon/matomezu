@@ -164,21 +164,29 @@ func (f Files) changePlugins(change func(plugins map[string]any) bool) error {
 	return agentio.WriteJSONObject(f.config(), settings, "config.json.matomezu-*")
 }
 
-// Remove は、置いてあるプラグインと、設定と agy の書き留めの matomezu の項目を消し、プラグインが在ったかを返す（agy plugin uninstall と同じ所を消す）
+// Remove は、置いてあるプラグインと、設定と agy の書き留めの matomezu の項目を消し、プラグインが在ったかを返す（agy plugin uninstall と同じ所を消す）。
+// 置いてあると見分ける plugin.json を最後に消し、途中で失敗しても、打ち直せば続きから消せるようにする
 func (f Files) Remove() (bool, error) {
 	if !f.Placed() {
 		return false, nil
 	}
-	if err := f.removeFiles(func(string) bool { return true }); err != nil {
+	if err := errors.Join(
+		f.removeFiles(func(rel string) bool { return rel != manifestFile }),
+		f.changePlugins(func(plugins map[string]any) bool {
+			_, had := plugins[PluginName]
+			delete(plugins, PluginName)
+			return had
+		}),
+		f.forgetImport(),
+	); err != nil {
+		return true, err
+	}
+	if err := os.Remove(filepath.Join(f.plugin(), manifestFile)); err != nil {
 		return true, err
 	}
 	// Windows では、サイドカーが止まるまで作業フォルダを消せず、空のフォルダが残ることがある（プラグインとしては読まれない）
 	_ = os.RemoveAll(f.plugin())
-	return true, errors.Join(f.changePlugins(func(plugins map[string]any) bool {
-		_, had := plugins[PluginName]
-		delete(plugins, PluginName)
-		return had
-	}), f.forgetImport())
+	return true, nil
 }
 
 func (f Files) forgetImport() error {

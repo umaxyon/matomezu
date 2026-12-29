@@ -117,3 +117,18 @@ func TestFilesRemoveForgetsOnlyMatomezuInTheImportsOfAgy(t *testing.T) {
 		t.Errorf("imports: %v", list)
 	}
 }
+
+func TestFilesRemoveCanBeRunAgainAfterAFailure(t *testing.T) {
+	f := Files{Home: t.TempDir()}
+	if err := f.Place(bundle(t, "1.0.0", "hooks.json")); err != nil {
+		t.Fatal(err)
+	}
+	write(t, f.config(), "not JSON")
+	if _, err := f.Remove(); err == nil || !f.Placed() {
+		t.Fatal("not left for another try", err)
+	}
+	write(t, f.config(), "{}")
+	if removed, err := f.Remove(); !removed || err != nil || f.Placed() {
+		t.Fatal(removed, err)
+	}
+}
