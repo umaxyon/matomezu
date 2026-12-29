@@ -55,6 +55,24 @@ AI のプログラムや OS・LAN での動きを変える課題は、同じコ�
 - Muse Code の Windows の端末版（M-1013、2026-12-29、Windows 11 Pro 10.0.26300、1.5.5-R11585.1）。Windows の Muse は会話間の送信（`muse session-message`）を断るので、`matomezu run muse` で開いた会話だけに、起こす知らせを CLIプロンプトへ打って渡す。`muse` で直に開いた会話の join は断り、`matomezu run muse resume <会話の id>` で開き直すよう伝える。Windows の Muse はフックと MCP に USERPROFILE を渡さないので、matomezu が OS から補う。偽のモデルと、分けた設定・保管庫・ポートで確かめた: 直に開いた会話の断り、参加の受け入れ、待機中の知らせへの返信（2〜5 秒）、下書き・質問・許可の問い・/help の間は打たずに待ちそのあと届く、Esc での割り込みのあと、/status・/new・/compact のあと、リフレッシュリクエストのクリアとコンパクト、`resume` で開き直して何も打たないうちの知らせ、退室のあとの not-joined。本物のモデル（muse-wonder-1.0、effort high）でも、頼みの 1 文での参加、待機中の知らせで起きて `send_message` で合言葉を返す事（2 回、約 6 秒）、退室を確かめた。モデル試験（製品の試験会場から 1 回、約 5 分半）は 85/100 点。「matomezu の問いに返信する」は催促のあとも不合格で、「チケットに記録する」は `ticket-update` に `on.subject` を付けて 1 回断られたあとに成功して 5 点、ほかの 5 項目は満点。返信は、答えは正しかったが、`send_message` の `args` をオブジェクトでなく JSON の文字列で渡し、14 回とも bad-args で断られた。`send_message` の `args` の形には type が無く、type が object の `perform` の `args` では起きていない。試験の終わりの会話のクリアもできた。未確認: Muse のサンドボックスとシェルを使う会話、ARM の Windows、Vim mode、途中で更新された Muse
 - clients/ade は AI のプログラムの部品ではない。ADE（AI のプログラムを起動して並べる開発環境）の Orca の事情で、作業名を Orca の worktree の表示名に書く（ORCA_CLI_COMMAND がある端末の中だけ）。どの AI のプログラムでも、ターンの終わりのフックから使う
 
+**WSL の端末の AI での参加と 1 往復（M-1027、2026-12-29）**
+
+B-0064 でフックの中身を `clients/` へ移したあとの確かめ。matomezu は 2113fbfd7 の試験用ビルド。試験用の保管庫の常駐に、AI ごとに新しい会話を 1 つだけ参加させ、別のワークルームから、決めた文字列を返すよう頼む文を送った。返事には、フックが渡す参加の文から読んだワークルーム名と今の作業も書かせた。
+
+| AI のプログラム | 起動の形 | 参加の知らせで起きる | 参加の文が届く | 頼んだ文字列の返事 |
+|---|---|---|---|---|
+| Claude Code 2.1.358（claude-sonnet-5-6） | `claude --plugin-dir`（試験用ビルドの部品） | 合格 | 合格 | 合格（6 秒以内） |
+| Codex 0.180.0（gpt-6.3-astra） | `matomezu run codex`（部品 0.2.1） | 合格 | 合格 | 合格（10 秒以内） |
+| Antigravity CLI 1.6.5（gemini-4-neon） | `matomezu run agy`（部品 0.2.2） | 合格 | 合格 | 合格（16 秒以内） |
+| OpenCode 2.6.7（LM Studio の gemma-4-12b-qat） | `opencode`（部品は 2113fbfd7 の作業ツリー） | 合格 | 合格 | 合格（24 秒以内） |
+| Grok Build 端末 2.0.31（grok-4.7） | `matomezu run grok`（部品 0.2.2） | 合格 | 合格 | 合格（1 通目は send_message の許可の問いで止まり、「Yes」のあと届いた。2 通目は 6 秒以内） |
+
+- `opencode --standalone` で開いた会話は、知らせで起きない。裏のサーバーの `service.json` が無いので、知らせは次の matomezu の呼び出しで渡る
+- Grok のターンの間に送った知らせは、「AI のプログラム」の表の「起こす知らせで起きる」のとおり CLIプロンプトに打たず（答えは `failed`）、同じターンのうちに AI に渡って返事が来た
+- Antigravity と Grok では、部品（0.2.2）が試験用ビルド（0.1.1-m1027.1）より新しいという知らせが AI に渡り、AI が返事で利用者に伝えた
+- 本物の Grok は、HOME を分けても、アカウントの User Rules が会話に入る。User Rules が利用者のファイルを読むように書いていれば、試験でも読み、中身がモデルの提供元に送られる
+- `matomezu run codex` に `MATOMEZU_HOME` を付けて試すと、Codex が MCP に環境変数を渡さず、MCP がふだんの保管庫（`~/.matomezu`）の常駐を起動する。PATH の先頭に、`MATOMEZU_HOME` を付けて本体を呼ぶ `matomezu` のスクリプトを置いて避ける
+
 **WSL の Muse Code での参加と返信（M-1011、2026-12-29）**
 
 WSL 2（Linux 6.6.87.2、x86_64）の端末で Muse Code 1.5.5-R11585.1、muse-wonder-1.0（high）、matomezu 0c6a98588（試験用ビルド）、プラグイン 0.2.2 を使用。M-1008 と同じ手順でプラグインを導入し、試験用の中継を外して `muse --disable-shell --disable-write --model muse-wonder-1.0 --effort high` で起動。サンドボックスと Auto-review は有効。
@@ -418,6 +436,8 @@ AI が利用者の代わりに押すのを常駐が止める所。Claude Desktop
 - 書き出した物を、明るいスキンと暗いスキン、PC とスマホの幅で開いて、ページタブ・拡大縮小の帯・紙が読めるか
 - 書き出したファイルの大きさ（HTML のページは、枠ごとに字と CSS を 1 組持つので、枚数で増える）
 - 画面の言語を韓国語・簡体字・繁体字にして書き出し、ハングル・簡体字・繁体字の入った紙が画面と同じ字の形で出るか（入れる字のファイルは、字ごとにその言語の字体の物だけ）
+
+2026-12-29（M-1027、2113fbfd7、WSL の Chromium）: 追加プラグインの絵を置いたスライドを書き出すと、絵がファイルの中に入り、開いても外への通信が無かった。ほかの項目は、この回では見ていない
 
 ## ページの字の字体（M-0682）
 
