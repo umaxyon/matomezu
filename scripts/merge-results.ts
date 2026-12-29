@@ -41,7 +41,8 @@ async function watch(main: string, ack: string[]): Promise<void> {
   const watchLimits = limitWatch(common)
   for (;;) {
     beatWatch(common)
-    await watchLimits()
+    // 上限の見張りが落ちても、取り込みの結果は届ける
+    await watchLimits().catch(e => console.error(`メモリの上限の見張りが落ちた: ${e instanceof Error ? e.message : e}`))
     const found = results(common)
     if (found.length > 0) {
       console.log(JSON.stringify({ results: found }, null, 2))

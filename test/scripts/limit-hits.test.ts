@@ -21,7 +21,7 @@ const SLICE = `${ROOT}/matomezu.slice/matomezu-sessions.slice`
 const START = { at: 0, seq: 0, log: "log" }
 const none: Open = { hits: {} }
 
-// 本物のログの行の形（2026-12-29 の件から、読む所だけ残した）
+// カーネルのログの行の形（読む所だけ）
 const oom = (limit: string, scope: string, name: string, pid: number) =>
   `oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=user.slice,mems_allowed=0,oom_memcg=${limit},task_memcg=${scope},task=${name},pid=${pid},uid=1000`
 const killed = (name: string, pid: number) =>
@@ -66,7 +66,11 @@ test("コマンドだけが止まったときは知らせない", () => {
   const known = session("a.scope", [10])
   const open = collect(none, read(oom(SLICE, `${SLICE}/a.scope`, "bun", 11), killed("bun", 11)), known)
   expect(Object.keys(open.hits)).toEqual([SLICE])
-  expect(settle(open, known, LATER, live)).toEqual({ open: { hits: {}, last: SLICE }, done: [] })
+  expect(settle(open, known, LATER, live)).toEqual({
+    open: { hits: {}, last: { limit: SLICE, at: 1000 } },
+    known,
+    done: [],
+  })
 })
 
 test("oom-kill: の行が間引かれても、AI が止まった事を落とさない", () => {
@@ -101,6 +105,24 @@ test("2 つのセッションがそれぞれ自分の上限に当たったとき
   expect(done(collect(none, lines, known), known, live)).toMatchObject([
     { limit: a, stopped: ["a.scope"], commands: {} },
   ])
+})
+
+test("AI が止まったあとコマンドが止められ続けても、知らせるのは 1 度だけ", () => {
+  const known = session("a.scope", [10])
+  const lines = read(oom(SLICE, `${SLICE}/a.scope`, "bash", 11))
+  const first = settle(collect(none, lines, known), known, LATER, dead)
+  expect(first.done).toMatchObject([{ stopped: ["a.scope"] }])
+  expect(settle(collect(first.open, lines, first.known), first.known, LATER, dead).done).toEqual([])
+})
+
+test("止められ始めるより前に普通に終えた AI は、止まったに入れない", () => {
+  const known = session("a.scope", [10])
+  const line = parseLines(row(600, oom(SLICE, `${SLICE}/a.scope`, "cat", 11)), START)
+  expect(settle(collect(none, line, known), known, 700_000, dead).done).toEqual([])
+})
+
+test("途中で切れた行は飛ばす", () => {
+  expect(parseLines(`${row(1, killed("a", 1))}\n{"__SEQNUM":"2","MES`, START)).toHaveLength(1)
 })
 
 test("テストの枠とほかの枠で止められた物は拾わない", () => {
@@ -143,9 +165,9 @@ test("読んだ行は捨てる。ログが替わったら時刻で比べる", ()
   expect(parseLines(out, { at: 500, seq: 1, log: "log" }).map(l => l.seq)).toEqual([2, 1])
 })
 
-test("1 日より前へはさかのぼらない", () => {
+test("6 時間より前へはさかのぼらない", () => {
   const day = 24 * 60 * 60
-  expect(journalArgs(START, 2 * day * 1000)).toContain(`--since=@${day - 60}`)
+  expect(journalArgs(START, 2 * day * 1000)).toContain(`--since=@${2 * day - 6 * 60 * 60 - 60}`)
 })
 
 test("知らせは main_manager へ、止まった AI とコマンドだけ止まったセッションを分けて書く。読み直しても同じ id", () => {
@@ -192,9 +214,11 @@ test("AI は、頭と、matomezu run の子。AI が中から流した AI は入
 })
 
 test("控えは止まったあとも 1 日残し、常駐には作業フォルダを付けない", () => {
-  const known = remember({}, [proc(1, 0, ["claude"])], [proc(7, 0, ["matomezu", "serve"], "r.scope")], 1000, () => "/t")
+  const cgroup = `${ROOT}/app.slice/r.scope`
+  const resident = { ...proc(7, 0, ["matomezu", "serve"]), cgroup }
+  const known = remember({}, [proc(1, 0, ["claude"])], [resident], 1000, () => "/t")
   expect(known["a.scope"]).toMatchObject({ pids: [1], cwd: "/w", transcript: "/t" })
-  expect(known["r.scope"]).toEqual({ cgroup: `${SLICE}/r.scope`, pids: [7], at: 1000 })
+  expect(known["r.scope"]).toEqual({ cgroup, pids: [7], at: 1000 })
   expect(remember(known, [], [], 60_000, () => undefined)["a.scope"]?.pids).toEqual([1])
   expect(remember(known, [], [], 1000 + 25 * 60 * 60_000, () => undefined)).toEqual({})
 })

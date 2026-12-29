@@ -30,7 +30,11 @@ const UNIT_OOM = "fe6faa94e7774663a0da52717891d8ef"
 const PATTERN = "oom-kill:|Killed process|OOM killer"
 // 読んだ所より少し前から読み、読んだ行は通し番号で捨てる（WSL の時計は数秒戻る）
 const OVERLAP_SEC = 60
-const LOOKBACK_MS = 24 * 60 * 60_000
+const LOOKBACK_MS = 6 * 60 * 60_000
+// 見張りの印（scripts/merge-results.ts の WATCH_STALE_MS）が古くならない間に諦める
+const READ_LIMIT_MS = 90_000
+// 間引かれて上限の分からない行を、前に見た上限に足してよい間
+const SAME_LIMIT_MS = 60_000
 
 // 続きを読む所。seq は journal の通し番号で、log（通し番号の組）が替わったら時刻で比べる
 export type Mark = { at: number; seq: number; log: string }
@@ -74,11 +78,20 @@ function seenOf(message: string, unit: string | undefined): Seen | undefined {
   return undefined
 }
 
+// journalctl も枠の中で動くので、途中で止められて切れた行が来うる
+function rowOf(text: string): Record<string, unknown> | undefined {
+  try {
+    return JSON.parse(text) as Record<string, unknown>
+  } catch {
+    return undefined
+  }
+}
+
 // journalctl の json の行のうち、mark のあとの、上限に当たった物
 export function parseLines(out: string, mark: Mark): Line[] {
   return out.split("\n").flatMap(text => {
-    if (!text) return []
-    const r = JSON.parse(text) as Record<string, unknown>
+    const r = rowOf(text)
+    if (!r) return []
     const at = Number(r.__REALTIME_TIMESTAMP) / 1000
     const seq = Number(r.__SEQNUM)
     const log = String(r.__SEQNUM_ID)
@@ -146,6 +159,8 @@ export function remember(
     next[name] = { cgroup, pids: pidsOf(name, ps), cwd: ai.cwd, ...(file ? { transcript: file } : {}), at: now }
   }
   for (const p of residents) {
+    // セッションの scope にいる常駐は、外へ移される（scripts/mem-cap.ts の --adopt）まで、その scope の AI の控えを残す
+    if (sessionScope(p.cgroup)) continue
     const name = baseName(p.cgroup)
     next[name] = { cgroup: p.cgroup, pids: pidsOf(name, [p]), at: now }
   }
@@ -165,11 +180,12 @@ export type Hit = {
   more?: true
 }
 // hits は上限ごと。last は最後に見た上限（oom-kill: の行が間引かれて上限の分からない行を、これに足す）
-export type Open = { hits: Record<string, Hit>; last?: string }
+export type Open = { hits: Record<string, Hit>; last?: { limit: string; at: number } }
 
 export function collect(open: Open, lines: Line[], known: Known): Open {
   const hits = structuredClone(open.hits)
   let last = open.last
+  const lastAt = (at: number) => (last && at - last.at < SAME_LIMIT_MS ? last.limit : undefined)
   const byPid = new Map(Object.entries(known).flatMap(([name, s]) => s.pids.map(pid => [pid, name] as const)))
   // 上限 limit が、cgroup にいる物に掛かるか
   const covers = (limit: string, cgroup: string) => limit === MACHINE || `${cgroup}/`.startsWith(`${limit}/`)
@@ -187,7 +203,7 @@ export function collect(open: Open, lines: Line[], known: Known): Open {
   for (const { at, seen } of lines) {
     if (seen.kind === "limit") {
       counted.add(seen.pid)
-      last = seen.limit
+      last = { limit: seen.limit, at }
       const name = byPid.get(seen.pid)
       const scope = sessionScope(seen.scope)
       if (name) stop(hitOf(seen.limit, at), name)
@@ -200,17 +216,18 @@ export function collect(open: Open, lines: Line[], known: Known): Open {
       continue
     }
     if (seen.kind === "killed" && counted.delete(seen.pid)) continue
+    const recent = lastAt(at)
     const name = seen.kind === "killed" ? byPid.get(seen.pid) : seen.scope
     const session = name ? known[name] : undefined
     if (!name || !session) {
-      const hit = last && seen.kind === "killed" ? hits[last] : undefined
+      const hit = recent && seen.kind === "killed" ? hits[recent] : undefined
       if (hit) {
         hit.more = true
         hit.to = Math.max(hit.to, at)
       }
       continue
     }
-    const hit = hitOf(last && covers(last, session.cgroup) ? last : session.cgroup, at)
+    const hit = hitOf(recent && covers(recent, session.cgroup) ? recent : session.cgroup, at)
     if (seen.kind === "killed") stop(hit, name)
     else hit.commands[name] ??= {}
   }
@@ -221,28 +238,37 @@ export function collect(open: Open, lines: Line[], known: Known): Open {
 const SETTLE_MS = 15_000
 const SETTLE_MAX_MS = 60_000
 
-// 区切れた分を取り出す。止められた物のいた scope の AI が居なくなっていれば、止まったに足す。AI も常駐も止まっていない分は捨てる
+// 止められた物のいた scope の AI が居ないとき、止められたと見るのは、止められ始める前のこの間に動いているのを見た AI だけ（前に普通に終えた物を入れない）
+const SEEN_BEFORE_MS = 2 * 60_000
+
+// 区切れた分を取り出す。止められた物のいた scope の AI が居なくなっていれば、止まったに足す。AI も常駐も止まっていない分は捨てる。
+// 知らせた scope は控えの pids を空にし、そこでコマンドが止められ続けても 2 度知らせない（AI を起動し直すと、控えの更新で戻る）
 export function settle(
   open: Open,
   known: Known,
   now: number,
   alive: (s: Session) => boolean,
-): { open: Open; done: Hit[] } {
+): { open: Open; known: Known; done: Hit[] } {
   const hits: Record<string, Hit> = {}
   const done: Hit[] = []
+  const next = { ...known }
   for (const [key, hit] of Object.entries(open.hits)) {
     if (now - hit.to < SETTLE_MS && now - hit.from < SETTLE_MAX_MS) {
       hits[key] = hit
       continue
     }
     const gone = Object.keys(hit.commands).filter(name => {
-      const session = known[name]
-      return !hit.stopped.includes(name) && session !== undefined && !alive(session)
+      const s = next[name]
+      return s !== undefined && s.pids.length > 0 && s.at >= hit.from - SEEN_BEFORE_MS && !alive(s)
     })
-    const stopped = [...hit.stopped, ...gone]
+    const stopped = [...new Set([...hit.stopped, ...gone])].filter(name => next[name]?.pids.length)
+    for (const name of stopped) {
+      const s = next[name]
+      if (s) next[name] = { ...s, pids: [] }
+    }
     if (stopped.length > 0) done.push({ ...hit, stopped })
   }
-  return { open: { ...open, hits }, done }
+  return { open: { ...open, hits }, known: next, done }
 }
 
 // ---- 知らせの文 ----
@@ -311,7 +337,8 @@ const stateFile = (common: string) => join(queueDir(common), "limit-hits.json")
 
 function readState(common: string): State | undefined {
   try {
-    return JSON.parse(readFileSync(stateFile(common), "utf8")) as State
+    const s = JSON.parse(readFileSync(stateFile(common), "utf8")) as Partial<State>
+    return s.mark && s.known && s.open?.hits ? { mark: s.mark, known: s.known, open: s.open } : undefined
   } catch {
     return undefined
   }
@@ -330,15 +357,23 @@ function tailMark(now: number): Mark {
   }
 }
 
-function journal(mark: Mark, now: number): Promise<string> {
+// ログの続き。読めなかったら undefined（当たる行が無いときも終わりのコードは 1 なので、標準エラーで見分ける）
+function journal(mark: Mark, now: number): Promise<string | undefined> {
   return new Promise(done => {
-    const child = spawn("journalctl", journalArgs(mark, now), { stdio: ["ignore", "pipe", "ignore"] })
+    const child = spawn("journalctl", journalArgs(mark, now), {
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout: READ_LIMIT_MS,
+    })
     let out = ""
+    let err = ""
     child.stdout.setEncoding("utf8").on("data", s => {
       out += s
     })
-    child.on("error", () => done(""))
-    child.on("close", () => done(out))
+    child.stderr.setEncoding("utf8").on("data", s => {
+      err += s
+    })
+    child.on("error", () => done(undefined))
+    child.on("close", (_, signal) => done(signal || err.trim() ? undefined : out))
   })
 }
 
@@ -356,13 +391,16 @@ export function limitWatch(common: string): () => Promise<void> {
   let state = readState(common) ?? { mark: tailMark(Date.now()), known: {}, open: { hits: {} } }
   return async () => {
     const now = Date.now()
-    const lines = parseLines(await journal(state.mark, now), state.mark)
+    const out = await journal(state.mark, now)
+    const lines = parseLines(out ?? "", state.mark)
     const end = lines.at(-1)
-    const mark = { ...state.mark, at: Math.max(state.mark.at, now), ...(end ? { seq: end.seq, log: end.log } : {}) }
+    // 読めなかった回は進めず、次に同じ所から読む
+    const at = out === undefined ? state.mark.at : Math.max(state.mark.at, now)
+    const mark = { ...state.mark, at, ...(end ? { seq: end.seq, log: end.log } : {}) }
     // 控えを更新する前に、前の控えで読む
-    const { open, done } = settle(collect(state.open, lines, state.known), state.known, now, aliveIn)
+    const { open, known: told, done } = settle(collect(state.open, lines, state.known), state.known, now, aliveIn)
     for (const hit of done) writeResult(common, messageOf(hit, nameIn(state.known)))
-    let known = state.known
+    let known = told
     if (now - scanned >= SCAN_EVERY_MS) {
       const procs = readProcs()
       known = remember(known, procs, devResidents(procs), now, transcriptIn)
