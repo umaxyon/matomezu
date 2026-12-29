@@ -1,6 +1,6 @@
 // How the players look on the board, the footer and the dialogs
 
-import { NO_NAME } from "matomezu"
+import { NO_AVATAR, NO_NAME } from "matomezu"
 import {
   type AvatarView,
   type BirdFaceView,
@@ -33,7 +33,8 @@ export function useLooks(): (p: Player) => Look {
   return p => {
     if (p.hostId !== undefined) {
       const label = peers.find(x => x.hostId === p.hostId)?.userLabel ?? p.hostId.slice(0, 8)
-      if (p.kind === "user") return { name: label, avatar: paired.find(h => h.hostId === p.hostId)?.avatar ?? avatar }
+      if (p.kind === "user")
+        return { name: label, avatar: paired.find(h => h.hostId === p.hostId)?.avatar ?? NO_AVATAR }
       return { name: `${p.workroom}（${label}）` }
     }
     if (p.kind === "user") return user === NO_NAME ? { name: t("you"), nameless: true, avatar } : { name: user, avatar }

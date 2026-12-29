@@ -1,23 +1,23 @@
 // Read the game the views draw, and whether its waiting time has passed
 
 import { useRecords } from "matomezu/ui"
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { GAME, type Game } from "."
-import { endedByOther } from "./game/choices"
+import { endedByOther, gameOnBoard } from "./game/choices"
 import { isPast } from "./game/peer"
 
 // Every game this host keeps
 export const useGames = () => useRecords(GAME.id, { where: [] }) as readonly Game[]
 
-// The most recently started game (Start plays this again; other games are not kept)
-export function useLatestGame(): Game | undefined {
-  const games = useRecords(GAME.id, { where: [], order: { key: "startedAt", dir: "desc" }, limit: 1 })
-  return games[0] as Game | undefined
+// The game of the board, also when it ended (Start plays it again if it is a game of this host)
+export function useBoardGame(): Game | undefined {
+  const games = useGames()
+  return useMemo(() => gameOnBoard(games), [games])
 }
 
-// The game shown on the screen: the newest game (not shown if it quit; a game with the paired host is shown because the reason it ended is shown on a card)
+// The game shown on the screen: the game of the board (not shown if it quit; a game with the paired host is shown because the reason it ended is shown on a card)
 export function useCurrentGame(): Game | undefined {
-  const g = useLatestGame()
+  const g = useBoardGame()
   return g && (g.status !== "ended" || (g.peer !== undefined && endedByOther(g.endReason))) ? g : undefined
 }
 

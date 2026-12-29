@@ -39,7 +39,7 @@ function turnLetter(game: Game, id: string): Payload | null {
 }
 
 // The deadline when it is not the turn of a user of this host. None if not playing
-export const withDeadline = (g: Game, now: string): Game => {
+const withDeadline = (g: Game, now: string): Game => {
   const p = onTurn(g)
   const mine = p.kind === "user" && isHere(p)
   return { ...g, waitUntil: g.status === "playing" && !mine ? after(now, FIRST_WAIT_MS) : undefined }

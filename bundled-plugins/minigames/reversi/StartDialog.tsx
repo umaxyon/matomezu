@@ -10,7 +10,7 @@ import { settingSteps, usePeers, useSettingsBase } from "./paired-host"
 import { SettingsRowsView } from "./SettingsRows"
 import { useShowReversi } from "./show-reversi"
 import styles from "./ui.module.css"
-import { useLatestGame } from "./use-game"
+import { useBoardGame } from "./use-game"
 
 // Start dialog: for 1P and 2P, choose oneself, an AI in a workroom of this host, or a user or AI of the paired host (the previous players are carried over).
 // If one side chooses a player of the paired host, the other side is only a player of this host. If a setting is missing, a row is shown below and the button becomes "Change and start"
@@ -23,7 +23,7 @@ export function StartDialogView({ args, onClose }: DialogProps<{ players?: reado
   const t = useMessages(kit)
   const { runBulk } = useActions()
   const rows = useWorkroomRows()
-  const latest = useLatestGame()
+  const latest = useBoardGame()
   const lookOf = useLooks()
   const showReversi = useShowReversi()
   const hosts = hostRows(usePeers())

@@ -27,6 +27,7 @@ const STATUS = z.enum(["awaiting-peer", "awaiting-user", "playing", "stopped", "
 export type Status = z.infer<typeof STATUS>
 export const isActive = (s: Status) =>
   s === "awaiting-peer" || s === "awaiting-user" || s === "playing" || s === "stopped"
+export const ACTIVE_STATUSES = STATUS.options.filter(isActive)
 
 // Why it quit or finished (a game with the paired host): the other side refused, the other side cancelled (quit while waiting to accept), ended for no response, the other side ended, undelivered (the reason)
 export const END_REASON = z.string().min(1)
@@ -94,6 +95,9 @@ export const NO_GAME = { declined: "Name the game with on.record." }
 export const playerOn = (g: Game, side: Side): Player => (side === 1 ? g.players[0] : g.players[1])
 
 export const onTurn = (g: Game): Player => playerOn(g, g.turn)
+
+// Whether a game with the paired host still goes on (waiting to be accepted, played or stopped): the paired host has a copy that waits, so no other game starts until it ends
+export const goesOnWithPeer = (g: Game) => g.peer !== undefined && isActive(g.status)
 
 // Whether it is a turn the user can put (in a game being played, the turn is a user of this host)
 export const usersTurn = (g: Game) => g.status === "playing" && onTurn(g).kind === "user" && isHere(onTurn(g))

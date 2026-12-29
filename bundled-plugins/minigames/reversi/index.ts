@@ -14,7 +14,7 @@ import { GAME_END, GAME_RESTORED, GAME_RESUME, GAME_UNDELIVERED, GAME_WAIT } fro
 export { GAME_RELAY_END, GAME_RELAY_MOVE } from "./from-peer"
 export { GAME_ACCEPT, GAME_DECLINE, GAME_INVITE_RECEIVE, GAME_RELAY_ACCEPT } from "./invite"
 export { GAME_MOVE_RECEIVE, GAME_PLACE } from "./play"
-export { type Changed, GAME, type Game, isActive, type Player, playerOn, usersTurn } from "./record"
+export { type Changed, GAME, type Game, goesOnWithPeer, isActive, type Player, playerOn, usersTurn } from "./record"
 export { GAME_START } from "./start"
 export { GAME_END, GAME_RESTORED, GAME_RESUME, GAME_UNDELIVERED, GAME_WAIT } from "./stop"
 
