@@ -67,22 +67,24 @@ export function screenRect(box: Element | Range): ScreenRect {
   return r
 }
 
-// 知らせた iframe と、知らせを待つ物
+// 知らせた iframe と、知らせを待つ物（iframe を知らせたときと、その文書が外れたとき）
 const iframes = new Set<HTMLIFrameElement>()
-const watchers = new Set<(frame: HTMLIFrameElement) => void>()
+const watchers = new Set<{ added: (frame: HTMLIFrameElement) => void; removed: (doc: Document) => void }>()
 
 // iframe frame の文書を組んだと知らせ、その文書で押したキーと右クリックをステージへ渡す。返した関数で外す
 export function addStageIframe(frame: HTMLIFrameElement): () => void {
+  const doc = frame.contentDocument // 外すときには、もう読めないことがある
   iframes.add(frame)
-  for (const w of watchers) w(frame)
+  for (const w of watchers) w.added(frame)
   const stopForward = forwardEvents(frame)
   return () => {
     iframes.delete(frame)
+    if (doc) for (const w of watchers) w.removed(doc)
     stopForward()
   }
 }
 
-// ステージのビュー view の中の、知らせた iframe の文書ごとに attach を行う（あとから知らせた iframe にも。同じ文書には 1 回）。attach が返した関数は、外すときに呼ぶ
+// ステージのビュー view の中の、知らせた iframe の文書ごとに attach を行う（あとから知らせた iframe にも。同じ文書には 1 回）。attach が返した関数は、その文書が外れたときか、返した関数で外すときに呼ぶ
 export function onStageIframes(view: Element, attach: (doc: Document) => () => void): () => void {
   return eachIframeDoc(frame => view.contains(frame), attach)
 }
@@ -102,18 +104,23 @@ export function onPressAnywhere(listener: (e: PointerEvent) => void): () => void
   }
 }
 
-// 知らせた iframe のうち take が選んだ物の文書ごとに attach を行う（あとから知らせた iframe にも。同じ文書には 1 回）。attach が返した関数は、外すときに呼ぶ
+// 知らせた iframe のうち take が選んだ物の文書ごとに attach を行う（あとから知らせた iframe にも。同じ文書には 1 回）。attach が返した関数は、その文書が外れたときか、返した関数で外すときに呼ぶ
 function eachIframeDoc(take: (frame: HTMLIFrameElement) => boolean, attach: (doc: Document) => () => void): () => void {
   const attached = new Map<Document, () => void>()
-  const add = (frame: HTMLIFrameElement) => {
+  const added = (frame: HTMLIFrameElement) => {
     const doc = frame.contentDocument
     if (!doc || attached.has(doc) || !take(frame)) return
     attached.set(doc, attach(doc))
   }
-  for (const f of iframes) add(f)
-  watchers.add(add)
+  const removed = (doc: Document) => {
+    attached.get(doc)?.()
+    attached.delete(doc)
+  }
+  for (const f of iframes) added(f)
+  const watcher = { added, removed }
+  watchers.add(watcher)
   return () => {
-    watchers.delete(add)
+    watchers.delete(watcher)
     for (const detach of attached.values()) detach()
   }
 }

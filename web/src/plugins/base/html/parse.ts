@@ -83,15 +83,18 @@ const DROPPED_ATTRIBUTES = new Set([
   "codebase",
 ])
 
-// 行き先に書くとスクリプトになる URL（javascript: など。先頭の空白と制御文字は無視して見る）
+const URL_BREAKS = /[\t\n\r]/g // ブラウザは URL のどこにあっても読み飛ばす
 // biome-ignore lint/suspicious/noControlCharactersInRegex: ブラウザは URL の頭の制御文字を読み飛ばすので、それも見る
-const SCRIPT_URL = /^[\s\u0000-\u001f]*(?:javascript|vbscript|data:text\/html)/i
+const SCRIPT_URL_HEAD = /^[\s\u0000-\u001f]*(?:javascript|vbscript|data:text\/html)/i
+
+// 行き先に書くとスクリプトになる URL（javascript: など。先頭の空白と制御文字と、途中のタブと改行は無視して見る）
+const isScriptUrl = (url: string): boolean => SCRIPT_URL_HEAD.test(url.replace(URL_BREAKS, ""))
 
 function attributesOf(attrs: readonly P.Element["attrs"][number][]): HtmlAttribute[] {
   return attrs.flatMap(a => {
     const name = a.name.toLowerCase()
     if (name.startsWith("on") || DROPPED_ATTRIBUTES.has(name)) return []
-    if ((name === "href" || name === "src" || name === "xlink:href") && SCRIPT_URL.test(a.value)) return []
+    if ((name === "href" || name === "src" || name === "xlink:href") && isScriptUrl(a.value)) return []
     return [
       {
         name: a.prefix ? `${a.prefix}:${a.name}` : a.name,

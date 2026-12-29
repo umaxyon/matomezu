@@ -231,6 +231,42 @@ test("確認の図に実画像が映るときだけ画面の確認を開く", ()
   expect(ask(0)).toMatchObject({ ok: true })
 })
 
+test("箱の中に置いた実画像も、画面の確認の図として見つける（位置は紙の上で見る）", () => {
+  const x = setup()
+  x.ticket()
+  const actor = ai(x.b)
+  const drawing = x.act(actor, B("worker-page-add"), { type: "@matomezu/drawing:drawing", title: "実物" }).result
+    ?.page as string
+  const image = testPage(IMAGE, "screen", { asset: "a".repeat(64), width: 160, height: 90 })
+  const w = x.now()
+  w.pages = { ...w.pages, screen: image }
+  w.folders = { ...w.folders, ...libraryWith([], [image]).folders }
+  const place = (args: object) => x.act(actor, "@matomezu/paper:item-place", args, { page: drawing })
+  const box = place({ item: "@matomezu/box:shape-nest-box", at: { x: 400, y: 300 } })
+  const parent = (box.result as { item: string }).item
+  const scrap = place({
+    item: "@matomezu/scrap:shape-scrap-box",
+    parent,
+    at: { x: 20, y: 20 },
+    props: { page: "screen", area: { x: 0, y: 0, w: 160, h: 90 }, scale: 1 },
+  })
+  expect(scrap).toMatchObject({ ok: true })
+  const ask = (at: { x: number; y: number }) =>
+    x.act(actor, "@matomezu/question:question-ask", {
+      title: "実物の確認",
+      review: { kind: "screen" },
+      questions: [
+        {
+          title: "変更",
+          question: "取り込んでよいですか？",
+          scrap: { page: drawing, area: { ...at, w: 200, h: 110 } },
+        },
+      ],
+    })
+  expect(ask({ x: 0, y: 0 }).ok).toBe(false)
+  expect(ask({ x: 420, y: 320 })).toMatchObject({ ok: true })
+})
+
 test("送付済みのクローズリクエストでは、OK のあとに予定していた動きを保つ", () => {
   for (const afterOk of ["ask-again", "ai-closes"]) {
     const x = setup()

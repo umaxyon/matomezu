@@ -62,7 +62,7 @@ function open(refuses: (bulk: Bulk) => boolean) {
   )
   const perform = m.actions.perform as (id: string, args: object, on?: object) => { ok: boolean }
   const settle = () => act(() => new Promise<void>(done => setTimeout(done, 20)))
-  const pair = async () => {
+  const pair = async (names: readonly string[] = []) => {
     act(() => {
       perform("@matomezu/network:paired-host-add", { hostId: PEER, name: "win", userName: "taro", addr: "" })
       m.setHostPeers({
@@ -72,7 +72,7 @@ function open(refuses: (bulk: Bulk) => boolean) {
             label: "taro@win BBBB",
             userLabel: "taro",
             state: "connected",
-            workrooms: [],
+            workrooms: names.map(name => ({ name, activity: "idle" as const, alive: "alive" as const })),
             acceptsPluginMessages: true,
             enabledPlugins: [{ id: "@umaxyon/minigames", version: "0.1.0" }],
           },
@@ -165,6 +165,19 @@ test("starting a game with a paired host changes its settings and starts the gam
   expect(w.games()).toMatchObject([
     { status: "awaiting-peer", changed: { from: { receiverPayloads: "not-accepted" } } },
   ])
+})
+
+test("an AI of a paired host is named with half-width brackets in English", async () => {
+  const w = open(() => false)
+  await w.pair(["wren"])
+  openDialog(w, START, {})
+  expect(screen.getAllByText("wren (AI)").length).toBeGreaterThan(0)
+  cleanup()
+  const g = open(() => false)
+  await g.pair()
+  await g.put({ status: "awaiting-user", players: [{ kind: "user" }, { kind: "ai", workroom: "wren", hostId: PEER }] })
+  openDialog(g, ACCEPT, { game: "g1" })
+  expect(screen.getByRole("dialog").textContent).toContain("wren (taro)")
 })
 
 test("when the host refuses the start of the game, it keeps the settings as they were", async () => {

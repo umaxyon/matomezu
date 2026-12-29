@@ -123,7 +123,7 @@ export function move(t: Table, from: Pile, to: Pile, count = 1): { table: Table;
   }
   if (to.startsWith("f")) {
     n.foundations[Number(to[1])]?.push(...cards)
-    points += POINTS.toFoundation
+    if (!from.startsWith("f")) points += POINTS.toFoundation // no points between foundations: a card could go back and forth for them
   } else {
     n.tableau[Number(to[1])]?.up.push(...cards)
     if (from === "waste") points += POINTS.wasteToTableau

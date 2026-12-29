@@ -35,7 +35,7 @@ export function useLooks(): (p: Player) => Look {
       const label = peers.find(x => x.hostId === p.hostId)?.userLabel ?? p.hostId.slice(0, 8)
       if (p.kind === "user")
         return { name: label, avatar: paired.find(h => h.hostId === p.hostId)?.avatar ?? NO_AVATAR }
-      return { name: `${p.workroom}（${label}）` }
+      return { name: t("{workroom} ({host})", { workroom: p.workroom, host: label }) }
     }
     if (p.kind === "user") return user === NO_NAME ? { name: t("you"), nameless: true, avatar } : { name: user, avatar }
     const room = rows.find(r => r.room.name === p.workroom)?.room

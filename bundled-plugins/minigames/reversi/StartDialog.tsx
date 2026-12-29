@@ -52,7 +52,8 @@ export function StartDialogView({ args, onClose }: DialogProps<{ players?: reado
           : undefined,
     options: h.players.map(p => ({
       value: choiceOf(p.player),
-      look: p.player.kind === "user" ? { ...lookOf(p.player), name: p.name } : { name: `${p.name}（AI）` },
+      look:
+        p.player.kind === "user" ? { ...lookOf(p.player), name: p.name } : { name: t("{name} (AI)", { name: p.name }) },
       mark: p.lapsed ? "zz" : undefined,
       disabled: p.lapsed || h.can === "not-allowed",
     })),
