@@ -194,6 +194,46 @@ test("常駐が 5xx を返したアクションは、しばらくして送り直
   expect(s.store.state.getState().toasts).toMatchObject([{ kind: "warn", message: "An edit could not be saved" }])
 })
 
+test("常駐が 5xx を返したアクションの送り直しを待つ間に編集を続けても、待ち終わるまで送らず、常駐が直れば全部を順に送る", async () => {
+  const s = await connected()
+  s.answer.perform = () => 500
+  for (let i = 0; i < 4; i++) {
+    place(s.store)
+    await flush()
+  }
+  expect(s.performs().map(p => p.seq)).toEqual([1])
+  expect(itemsOf(s.store)).toEqual(["n1", "n2", "n3", "n4"])
+  expect(s.store.state.getState().toasts).toEqual([])
+  s.answer.perform = () => 200
+  s.tick()
+  await flush()
+  expect(s.performs().map(p => p.seq)).toEqual([1, 1, 2, 3, 4])
+})
+
+test("送り直しを待つ間につなぎ直したら、待たずに送り、前の待ちが過ぎても重ねて送らない", async () => {
+  const s = await connected()
+  s.answer.perform = () => 500
+  place(s.store)
+  await flush()
+  s.answer.perform = () => 200
+  expect(await resentOnReconnect(s, "c2")).toHaveLength(1)
+  s.tick()
+  await flush()
+  expect(s.performs()).toHaveLength(2)
+})
+
+test("送り直しを待っているアクションが確かめ終わったら、次の編集は待たずに送る", async () => {
+  const s = await connected()
+  s.answer.perform = () => null
+  place(s.store)
+  await flush()
+  s.emit("ack", { seq: 1, ok: true, reason: "" })
+  s.answer.perform = () => 200
+  place(s.store)
+  await flush()
+  expect(s.performs().map(p => p.seq)).toEqual([1, 2])
+})
+
 test("常駐が断りの文言を添えて断ったら、画面から消し、トーストはその文言で出す", async () => {
   const s = await connected()
   place(s.store)

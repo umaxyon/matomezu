@@ -45,7 +45,8 @@ export function createSendQueue(deps: SendQueueDeps) {
   const { net, client, online, onlineWithin, link, instance, show, visitor, formStale } = deps
   let pending: Pending[] = []
   let sending = false // 送っている途中か（1 つずつ順に送る）
-  let retry: (() => void) | null = null // 送り直しの待ち（取り消す関数）
+  // 送り直しの待ち: 待っているアクションバルク・それを送ったつながりの番号・取り消す関数
+  let retry: { of: Pending; via: number; cancel: () => void } | null = null
   let seq = 0
   let told = false // 保存できなかった物をトーストで知らせ、まだ確かめられていない物が残っている（残りが断られても、もう知らせない）
   let aiEditTickets: AIEditTicketOutcome[] = [] // 常駐にまだ送っていない、AI の変更を見た・見られる前に消えたこと
@@ -130,12 +131,18 @@ export function createSendQueue(deps: SendQueueDeps) {
     if (p.input !== "") tell()
     if (pending.length === 0) told = false
   }
-  const later = (ms: number) => {
-    retry?.()
-    retry = net.later(() => {
+  // つながり via で送れなかったアクションバルク of を、しばらくして送り直す
+  const later = (of: Pending, via: number) => {
+    stopRetry()
+    const cancel = net.later(() => {
       retry = null
       void pump()
-    }, ms)
+    }, RETRY_MS)
+    retry = { of, via, cancel }
+  }
+  const stopRetry = () => {
+    retry?.cancel()
+    retry = null
   }
   // 押した時の番号 input のヘッダ（内蔵ブラウザの窓でなければ無し）
   const inputHeader = (input: string | undefined): Record<string, string> =>
@@ -176,13 +183,16 @@ export function createSendQueue(deps: SendQueueDeps) {
       for (;;) {
         const next = pending.find(p => p.sentTo !== link())
         if (!online() || !next) return
+        // 送り直しを待っている間は送らない（続けて編集すると、待たずに MAX_TRIES を使い切る）。つなぎ直したか、待っていた物を確かめ終わったなら、待たずに送る
+        if (retry?.of === next && retry.via === link()) return
+        stopRetry()
         const to = client()
         const via = link()
         const res = await perform(next, to).catch(() => null)
         if (!pending.includes(next)) continue // 送っている間に確かめ終わった
         // 送れなかった: つなぎ直したら送り直す（つながったままなら、しばらくして送り直す）
         if (!res) {
-          later(RETRY_MS)
+          later(next, via)
           return
         }
         if (res.ok) {
@@ -194,7 +204,7 @@ export function createSendQueue(deps: SendQueueDeps) {
           drop(next, `${res.status}`)
           continue
         }
-        later(RETRY_MS)
+        later(next, via)
         return
       }
     } finally {
@@ -256,8 +266,7 @@ export function createSendQueue(deps: SendQueueDeps) {
       const dropped = pending
       pending = []
       told = false
-      retry?.()
-      retry = null
+      stopRetry()
       for (const p of dropped) p.answer({ ok: false, reason: "not-saved" })
       return dropped.length
     },
