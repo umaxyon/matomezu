@@ -69,6 +69,9 @@ test("自分に戻る線: 内包ボックスの中の形でも、離した所に
   expect(areas.get("n2")!.ancestors).toEqual(["n1"])
   const inner = areas.get("n2")!
   const left = drawnLineProps(page(store), areas, true, "n2", "t", "n2", { x: inner.x + 5, y: inner.y + 5 })!
-  expect(left.exitAt).toBeDefined()
-  expect(left.enterAt).toBeDefined()
+  // 2 つの端は、左上の角をはさむ上の辺と左の辺の、角に近い方の半分（ふち一周の割合は、左上から時計回り）
+  const around = 2 * (inner.w + inner.h)
+  const [top, side] = [left.exitAt!, left.enterAt!].sort((p, q) => p - q) as [number, number]
+  expect(top).toBeLessThan(inner.w / 2 / around)
+  expect(side).toBeGreaterThan(1 - inner.h / 2 / around)
 })
