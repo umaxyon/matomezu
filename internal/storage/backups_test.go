@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -106,7 +107,8 @@ func TestRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Close()
-	top, err := MaxVersion(data)
+	used, err := usedVersionsOf(data)
+	top := used.top
 	if err != nil || top < 2 {
 		t.Fatalf("max version before restore = %d, %v", top, err)
 	}
@@ -114,8 +116,8 @@ func TestRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	// 戻した物の版は、前のデータのどの版よりも大きい（前に答えた版の番号が、戻した中身に付かない）
-	if after, err := MaxVersion(data); err != nil || after <= top {
-		t.Fatalf("max version after restore = %d, %v (before %d)", after, err, top)
+	if after, err := usedVersionsOf(data); err != nil || after.top <= top {
+		t.Fatalf("max version after restore = %d, %v (before %d)", after.top, err, top)
 	}
 	if v := versionOfMark(t, data); v <= top {
 		t.Fatalf("restored mark has version %d, not past %d", v, top)
@@ -189,6 +191,154 @@ func TestDailyTakesOnlyOnDaysWithWrites(t *testing.T) {
 	want = []string{BackupName(BackupManual, day(4), DataVersion()), want[0]}
 	if got := names(t, dst); !slices.Equal(got, want) {
 		t.Fatalf("after taking now: got %v, want %v", got, want)
+	}
+}
+
+// writesWhileTaken は、バックアップを取り終えたところで write を行う（取っている間の書き込みは、取った物に入らない）
+type writesWhileTaken struct {
+	Storage
+	write func()
+}
+
+func (s writesWhileTaken) BackupTo(path string) error {
+	err := s.Storage.BackupTo(path)
+	s.write()
+	return err
+}
+
+// 今すぐの分を取っている間の書き込みは、取った物に入らないので、次の日の分を取る
+func TestWritesWhileTakingNowAreTakenTheNextDay(t *testing.T) {
+	sqliteOnly(t)
+	dir := t.TempDir()
+	s := withMark(t, filepath.Join(dir, "data.db"), "a")
+	defer s.Close()
+	dst := filepath.Join(dir, "backups")
+	base := int64(1)
+	busy := writesWhileTaken{s, func() {
+		if err := s.Apply(Batch{Records: []RecordWrite{{Subject: "x:mark", ID: "m", Body: []byte(`{"id":"m","v":"b"}`), Base: base}}}); err != nil {
+			t.Fatal(err)
+		}
+		base++
+	}}
+	d, err := NewDailyBackups(busy, func() BackupPolicy { return BackupPolicy{Dir: dst, Keep: 5} }, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.TakeNow(t0); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Tick(t0.Add(24 * time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if got := names(t, dst); len(got) != 2 {
+		t.Fatalf("the write during the backup is in no backup: %v", got)
+	}
+}
+
+// 閉じずに止まった保管庫のファイルを戻すと、-wal にだけ在る書き込みも戻る
+func TestRestoreKeepsWritesLeftInTheWAL(t *testing.T) {
+	sqliteOnly(t)
+	dir := t.TempDir()
+	live, src, data := filepath.Join(dir, "live.db"), filepath.Join(dir, "src.db"), filepath.Join(dir, "data.db")
+	withMark(t, data, "now").Close()
+	withMark(t, live, "old").Close()
+	s, err := OpenSQLite(live)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err := s.Apply(Batch{Records: []RecordWrite{{Subject: "x:mark", ID: "m", Body: []byte(`{"id":"m","v":"last"}`), Base: 1}}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, side := range []string{"", "-wal"} { // 開いたまま写す（止まり方の悪かった保管庫と同じ形）
+		b, err := os.ReadFile(live + side)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(src+side, b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 前のリストアが途中で止まって残した物があっても、戻せる
+	if err := os.WriteFile(data+".restoring", []byte("half"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := RestoreData(data, filepath.Join(dir, "backups"), src, t0); err != nil {
+		t.Fatal(err)
+	}
+	if got := markOf(t, data); got != `{"id":"m","v":"last"}` {
+		t.Fatalf("restored: %s", got)
+	}
+}
+
+// バックアップのあとに作ったページを、リストアしたあとに同じ id で作り直すと（アーカイブの取り込みなど）、版は前のデータの続きから
+func TestAPageMadeAgainAfterRestoringContinuesItsVersions(t *testing.T) {
+	sqliteOnly(t)
+	// 今の形・消した物の版の表ができる前の形・一番古い形のデータを戻す（開くときに移し替わる）
+	for _, form := range []int{DataVersion(), slices.Index(migrations, createGoneVersions), 1} {
+		dir := t.TempDir()
+		data, dst := filepath.Join(dir, "data.db"), filepath.Join(dir, "backups")
+		src := filepath.Join(dir, "src.db")
+		old, err := sql.Open("sqlite", src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := migrateTo(old, "", form); err != nil {
+			t.Fatal(err)
+		}
+		old.Close()
+		s := withMark(t, data, "now")
+		for base := range int64(5) {
+			if err := s.Apply(Batch{Pages: []RowWrite{row("p", base, `{"id":"p"}`)}}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := s.Apply(Batch{Pages: []RowWrite{row("q", 0, `{"id":"q"}`)}}); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Apply(Batch{Pages: []RowWrite{{ID: "q", Base: 1, Removed: true}}}); err != nil {
+			t.Fatal(err)
+		}
+		s.Close()
+		if _, err := RestoreData(data, dst, src, t0.Add(time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		s, err = OpenSQLite(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Apply(Batch{Pages: []RowWrite{row("p", 0, `{"id":"p"}`), row("q", 0, `{"id":"q"}`)}}); err != nil {
+			t.Fatal(err)
+		}
+		ps, err := s.Pages()
+		s.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := map[string]int64{}
+		for _, p := range ps {
+			got[p.ID] = p.Version
+		}
+		if got["p"] != 6 || got["q"] != 2 {
+			t.Fatalf("form %d: versions made again = %v; want p 6 and q 2", form, got)
+		}
+	}
+}
+
+// 今のデータが壊れて開けなくても、リストアできる
+func TestRestoreOverBrokenData(t *testing.T) {
+	sqliteOnly(t)
+	dir := t.TempDir()
+	data, src, dst := filepath.Join(dir, "data.db"), filepath.Join(dir, "src.db"), filepath.Join(dir, "backups")
+	withMark(t, src, "old").Close()
+	if err := os.WriteFile(data, []byte(strings.Repeat("broken", 100)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := RestoreData(data, dst, src, t0); err != nil {
+		t.Fatal(err)
+	}
+	if got := markOf(t, data); got != `{"id":"m","v":"old"}` {
+		t.Fatalf("restored: %s", got)
 	}
 }
 

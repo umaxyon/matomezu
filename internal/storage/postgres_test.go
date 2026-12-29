@@ -454,6 +454,9 @@ func TestRestorePostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if err := s.Apply(Batch{Pages: []RowWrite{row("p2", 0, `{"id":"p2"}`)}}); err != nil {
+		t.Fatal(err)
+	}
 	s.Close()
 	before, err := RestorePostgres(url, opts, backups, filepath.Join(backups, e.Name), t0.Add(time.Hour))
 	if err != nil {
@@ -473,8 +476,12 @@ func TestRestorePostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer b.Close()
-	if ps, _ := b.Pages(); len(ps) != 1 || string(ps[0].Body) != `{"id":"p1","v":"new"}` {
+	if ps, _ := b.Pages(); len(ps) != 2 || string(ps[0].Body) != `{"id":"p1","v":"new"}` {
 		t.Fatalf("before restore: %+v", ps)
+	}
+	// 前のデータにだけ在ったページを同じ id で作り直すと、版はその続きから
+	if gone, err := s.GoneVersions([]string{"p2"}); err != nil || gone["p2"] != 1 {
+		t.Fatalf("last version of the page made after the backup: %v, %v", gone, err)
 	}
 	if left, err := os.ReadDir(tmp); err != nil || len(left) != 0 {
 		t.Fatalf("temp after restore: %v, %v", left, err)

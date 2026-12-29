@@ -90,8 +90,11 @@ func (c *restoreCmd) Run() error {
 	return failed
 }
 
+// pruneBackups は、古いバックアップを消す（テストが失敗に替える）
+var pruneBackups = storage.PruneBackups
+
 // swapData は、止めた常駐のデータを src に入れ替え、入れ替えた印を残す（立った常駐が、窓に読み込み直させ、AI に知らせる）。
-// 入れ替えられなければ、データも印もそのまま
+// 入れ替えられなければ、データも印もそのまま。入れ替えたあとに古いバックアップを消せなくても、失敗にしない
 func swapData(h *home.Home, src string, now time.Time) error {
 	if err := h.EnsureTemp(); err != nil {
 		return fmt.Errorf("could not restore %s (the data is as it was): %w", filepath.Base(src), err)
@@ -102,6 +105,9 @@ func swapData(h *home.Home, src string, now time.Time) error {
 	}
 	if err := h.MarkRestored(storage.BackupTakenAt(src), before); err != nil {
 		return fmt.Errorf("restored the data, but the open screens and the AIs are not told of it: %w", err)
+	}
+	if err := pruneBackups(h.BackupsDir(), storage.KeepBeforeChange, storage.BackupBeforeRestore); err != nil {
+		fmt.Fprintln(os.Stderr, "backup:", err)
 	}
 	return nil
 }

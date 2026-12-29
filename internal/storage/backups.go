@@ -199,8 +199,8 @@ var ErrNewerForm = errors.New("the backup was taken by a newer matomezu")
 
 // RestoreData は、止まっている常駐のデータ dataPath を、データのファイル src（dir のバックアップか、書き出したファイル）に差し替える。
 // 差し替える前に、今のデータを dir に「戻す前」のバックアップとして取る（今のデータが壊れて開けなければ、ファイルをそのまま写す）。
-// 差し替える物の版は、今のデータの一番大きな版だけ進める（AI が前に読んだ版と同じ番号で、別の中身を通さない）。
-// 返すのは「戻す前」のバックアップのパス（今のデータが無ければ空）
+// 差し替える物の版は、今のデータが使った版の続きにする（AI が前に読んだ版と同じ番号で、別の中身を通さない。今のデータが壊れて開けなければ、進めない）。
+// 失敗を返すのは、差し替えていないときだけ。古い「戻す前」のバックアップは消さない（呼ぶ側が PruneBackups で消す）。返すのは「戻す前」のバックアップのパス（今のデータが無ければ空）
 func RestoreData(dataPath, dir, src string, now time.Time) (string, error) {
 	form, err := FormOf(src)
 	if err != nil {
@@ -209,29 +209,47 @@ func RestoreData(dataPath, dir, src string, now time.Time) (string, error) {
 	if form > DataVersion() {
 		return "", ErrNewerForm
 	}
-	var top int64
+	next := dataPath + ".restoring"
+	os.Remove(next) // 前のリストアが途中で止まって残した物
+	if err := copyRestored(src, next); err != nil {
+		os.Remove(next)
+		return "", err
+	}
+	// 形の番号が -wal にだけ在ることがあるので、写した物でも見る
+	if form, err := FormOf(next); err != nil || form > DataVersion() {
+		os.Remove(next)
+		if err != nil {
+			return "", err
+		}
+		return "", ErrNewerForm
+	}
+	var used usedVersions
 	before := ""
 	if _, err := os.Stat(dataPath); err == nil {
-		top, _ = MaxVersion(dataPath)
+		opens := false
 		before, err = writeBackup(dir, BackupName(BackupBeforeRestore, now, formOrZero(dataPath)), func(path string) error {
 			if CopyData(dataPath, path) == nil {
+				opens = true
 				return nil
 			}
 			os.Remove(path)
 			return copyBackupPrivately(dataPath, path)
 		})
 		if err != nil {
+			os.Remove(next)
 			return "", fmt.Errorf("back up the data before restoring: %w", err)
 		}
+		if opens {
+			if used, err = usedVersionsOf(dataPath); err != nil {
+				os.Remove(next)
+				return "", fmt.Errorf("read the versions of the data before restoring: %w", err)
+			}
+		}
 	} else if !errors.Is(err, os.ErrNotExist) {
-		return "", err
-	}
-	next := dataPath + ".restoring"
-	if err := copyBackupFile(src, next); err != nil {
 		os.Remove(next)
 		return "", err
 	}
-	if err := RaiseVersions(next, top); err != nil {
+	if err := continueFileFrom(next, used); err != nil {
 		os.Remove(next)
 		return "", err
 	}
@@ -245,7 +263,16 @@ func RestoreData(dataPath, dir, src string, now time.Time) (string, error) {
 		os.Remove(next)
 		return "", err
 	}
-	return before, PruneBackups(dir, KeepBeforeChange, BackupBeforeRestore)
+	return before, nil
+}
+
+// copyRestored は、戻す元 src を next へ写す。-wal が残っていれば（閉じずに止まった保管庫のファイル）、その中の書き込みも写す。
+// 無ければファイルをそのまま写す（SQLite で開くと、書けないフォルダに在る物を戻せない）
+func copyRestored(src, next string) error {
+	if wal, err := os.Stat(src + "-wal"); err == nil && wal.Size() > 0 {
+		return CopyData(src, next)
+	}
+	return copyBackupFile(src, next)
 }
 
 // formOrZero は、ファイル path のデータの形の番号（読めなければ 0）
@@ -335,14 +362,17 @@ func (d *DailyBackups) Tick(now time.Time) error {
 func (d *DailyBackups) TakeNow(now time.Time) (BackupEntry, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	// 取る前に読む: 取っている間の書き込みは、取った物に入らない
+	n, err := d.Store.Changes()
+	if err != nil {
+		return BackupEntry{}, err
+	}
 	p := d.Policy()
 	e, err := TakeBackup(d.Store, p.Dir, BackupManual, now)
 	if err != nil {
 		return BackupEntry{}, err
 	}
-	if n, err := d.Store.Changes(); err == nil {
-		d.seen, d.dirty = n, false
-	}
+	d.seen, d.dirty = n, false
 	return e, PruneBackups(p.Dir, p.Keep, BackupDaily, BackupManual)
 }
 
