@@ -28,7 +28,7 @@ export function useBoardVisit(workroom: string, ticket: string, project: string)
   const updateShownBoards = useUpdatePluginState(kit, SHOWN_BOARD)
   const record = useRecord(TICKET.id, ticket)
   const story = record === NO_RECORD ? undefined : record.story
-  const ordered = orderedProjects(projects, settings.order) // 閉じたプロジェクトは入らない
+  const ordered = orderedProjects(projects, settings.order) // ボードに出ない、閉じたプロジェクトと試験用プロジェクトは入らない
   const owner = ordered.find(p => p.id === project)
   const shown = shownProjects(ordered, settings.shown).map(p => p.id)
   return {

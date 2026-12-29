@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { WRITTEN } from "../../../../web/src/plugin-api"
 import { CHART, CHART_EDIT_DIALOG } from "../../../../web/src/plugins/page-types/data/chart/chart"
 import { freezePlugin } from "../../../freeze"
+import { writeRich } from "../../../rich-input"
 import { renderScreen } from "../../../screen"
 
 afterEach(cleanup)
@@ -24,4 +25,6 @@ test("認可ステップが止めたら、紙に収まらないとは言わず�
   fireEvent.click(within(dialog).getByRole("button", { name: "確定" }))
   expect(within(dialog).getByText("凍結")).toBeTruthy()
   expect(within(dialog).queryByText("紙に収まりません")).toBeNull()
+  act(() => writeRich(within(dialog).getByRole("textbox", { name: "キャプション" }), "売上"))
+  expect(within(dialog).queryByText("凍結")).toBeNull()
 })
