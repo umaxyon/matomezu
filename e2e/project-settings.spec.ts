@@ -11,7 +11,7 @@ const PROJECT = "@matomezu/taskboard:project"
 test("ボードの歯車でプロジェクト設定を開き、レーンを直して保存するとボードに出る", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0) await addProject(page)
+  await addProject(page)
   const first = (await storedRecords<{ id: string }>(page.request, PROJECT))[0]!
   const board = page.locator(`[data-board="${first.id}"]`)
   await board.getByRole("button", { name: "プロジェクト設定" }).click()
@@ -107,7 +107,7 @@ test("プロジェクト設定でチケットサイズを変えると、ボー�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0) await addProject(page)
+  await addProject(page)
   const first = (await storedRecords<{ id: string }>(page.request, PROJECT))[0] as unknown as {
     id: string
     lanes: { kind: string; id?: string; name?: string }[]
@@ -142,7 +142,7 @@ test("プロジェクト設定の全般で、プレフィクスの入力とチ�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0) await addProject(page)
+  await addProject(page)
   const first = (await storedRecords<{ id: string }>(page.request, PROJECT))[0]!
   await page.locator(`[data-board="${first.id}"]`).getByRole("button", { name: "プロジェクト設定" }).click()
   const dialog = page.getByRole("dialog", { name: "プロジェクト設定" })
@@ -157,7 +157,7 @@ test("プロジェクト設定のタグ・レーンは、中身が少ないと�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0) await addProject(page)
+  await addProject(page)
   const first = (await storedRecords<{ id: string }>(page.request, PROJECT))[0]!
   await page.locator(`[data-board="${first.id}"]`).getByRole("button", { name: "プロジェクト設定" }).click()
   const dialog = page.getByRole("dialog", { name: "プロジェクト設定" })
@@ -188,7 +188,7 @@ test("プロジェクト設定で追加した行の名前は、1 文字ずつ打
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0) await addProject(page)
+  await addProject(page)
   const first = (await storedRecords<{ id: string }>(page.request, PROJECT))[0]!
   await page.locator(`[data-board="${first.id}"]`).getByRole("button", { name: "プロジェクト設定" }).click()
   const dialog = page.getByRole("dialog", { name: "プロジェクト設定" })
@@ -211,7 +211,7 @@ test("プロジェクト設定のタグ・レーンの名前は、幅の上限�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0) await addProject(page)
+  await addProject(page)
   const first = (await storedRecords<{ id: string }>(page.request, PROJECT))[0]!
   await page.locator(`[data-board="${first.id}"]`).getByRole("button", { name: "プロジェクト設定" }).click()
   const dialog = page.getByRole("dialog", { name: "プロジェクト設定" })
@@ -237,7 +237,7 @@ test("全般の「優先度を出す」「規模を出す」を切って保存�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0) await addProject(page)
+  await addProject(page)
   const first = (await storedRecords<{ id: string }>(page.request, PROJECT))[0] as unknown as {
     id: string
     doneLane?: string
@@ -273,7 +273,7 @@ test("全般の「優先度を出す」「規模を出す」を切って保存�
 test("全般のタブの［エクスポート］で、プロジェクトアーカイブの zip が落ちる", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0) await addProject(page)
+  await addProject(page)
   const first = (await storedRecords<{ id: string; name: string }>(page.request, PROJECT))[0]!
   await page.locator(`[data-board="${first.id}"]`).getByRole("button", { name: "プロジェクト設定" }).click()
   const dialog = page.getByRole("dialog", { name: "プロジェクト設定" })
@@ -293,7 +293,7 @@ test("全般のタブの［エクスポート］で、プロジェクトアー�
 test("プロジェクトのエクスポートは、進み具合の棒を出し、失敗したら何も落とさずに訳を出す", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0) await addProject(page)
+  await addProject(page)
   const first = (await storedRecords<{ id: string }>(page.request, PROJECT))[0]!
   await page.locator(`[data-board="${first.id}"]`).getByRole("button", { name: "プロジェクト設定" }).click()
   const dialog = page.getByRole("dialog", { name: "プロジェクト設定" })
@@ -325,7 +325,7 @@ test("プロジェクト設定の中をスクロールしてプロジェクト�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0) await addProject(page)
+  await addProject(page)
   const first = (await storedRecords<{ id: string }>(page.request, PROJECT))[0]!
   await page.locator(`[data-board="${first.id}"]`).getByRole("button", { name: "プロジェクト設定" }).click()
   const dialog = page.getByRole("dialog", { name: "プロジェクト設定" })

@@ -5,7 +5,7 @@ import { rawBooksOf } from "../../web/src/core/folders-unreadable"
 import { serverClient } from "../../web/src/host-client/server"
 import { WORKROOM } from "../../web/src/plugins/base/participant/workroom"
 import { newStore } from "../support"
-import { b1With, connected, dataOf, pageChangedOf } from "./fake-server"
+import { b1With, connected, dataOf, pageChangedOf, quietNet } from "./fake-server"
 
 // ページもフォルダも変えない changed（設定・アノテーション・レコードだけを載せる）
 const quiet = (more: object) => ({
@@ -81,23 +81,12 @@ test("changed に載ったレコードと進めた番号を当て、レコード
 test("読んでいる間に届いた新しい版の知らせは、読んだ古い版で消さない", async () => {
   let answer = (_: Response) => {}
   const listeners = new Map<string, (data: string) => void>()
-  const host = serverClient({
-    fetch: () => new Promise<Response>(r => (answer = r)),
-    events: () => ({ on: (name, l) => listeners.set(name, l), onError: () => {}, close: () => {} }),
-    focused: () => false,
-    onFocus: () => () => {},
-    visible: () => true,
-    onVisible: () => () => {},
-    importModule: async () => ({}),
-    addStyle: () => {},
-    reload: () => {},
-    later: () => () => {},
-    newKey: () => "k",
-    carried: () => undefined,
-    onLeave: () => {},
-    onBeforeLeave: () => {},
-    now: () => 0,
-  })
+  const host = serverClient(
+    quietNet({
+      fetch: () => new Promise<Response>(r => (answer = r)),
+      events: () => ({ on: (name, l) => listeners.set(name, l), onError: () => {}, close: () => {} }),
+    }),
+  )
   const loading = host.load()
   listeners.get("hello")?.(JSON.stringify({ client: "c1" }))
   await Bun.sleep(0)
@@ -112,26 +101,15 @@ test("読んでいる間に届いた新しい版の知らせは、読んだ古�
 async function reading(others: Readonly<Record<string, unknown>> = {}) {
   let answer = (_: Response) => {}
   const listeners = new Map<string, (data: string) => void>()
-  const host = serverClient({
-    fetch: url =>
-      url in others
-        ? Promise.resolve(new Response(JSON.stringify(others[url])))
-        : new Promise<Response>(r => (answer = r)),
-    events: () => ({ on: (name, l) => listeners.set(name, l), onError: () => {}, close: () => {} }),
-    focused: () => false,
-    onFocus: () => () => {},
-    visible: () => true,
-    onVisible: () => () => {},
-    importModule: async () => ({}),
-    addStyle: () => {},
-    reload: () => {},
-    later: () => () => {},
-    newKey: () => "k",
-    carried: () => undefined,
-    onLeave: () => {},
-    onBeforeLeave: () => {},
-    now: () => 0,
-  })
+  const host = serverClient(
+    quietNet({
+      fetch: url =>
+        url in others
+          ? Promise.resolve(new Response(JSON.stringify(others[url])))
+          : new Promise<Response>(r => (answer = r)),
+      events: () => ({ on: (name, l) => listeners.set(name, l), onError: () => {}, close: () => {} }),
+    }),
+  )
   const loading = host.load()
   listeners.get("hello")?.(JSON.stringify({ client: "c1" }))
   await Bun.sleep(0)

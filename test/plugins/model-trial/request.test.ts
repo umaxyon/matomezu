@@ -4,7 +4,7 @@ import { type Actor, USER } from "../../../web/src/core/actor"
 import { performBulk } from "../../../web/src/core/bulk"
 import type { Received } from "../../../web/src/core/def/payload"
 import type { World } from "../../../web/src/core/perform-world"
-import { withCounters, withRecords } from "../../../web/src/core/records"
+import { withRecords } from "../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { scoreOf } from "../../../web/src/plugins/model-trial/grade"
 import { TRIAL_ITEMS } from "../../../web/src/plugins/model-trial/items"
@@ -35,6 +35,7 @@ import { empty } from "../../../web/src/plugins/workflow/settings"
 import { exported } from "../../../web/src/plugins/workflow/transfer"
 import { worldOf } from "../../../web/src/store/world"
 import { CORE_CATALOG, newStore } from "../../support"
+import { afterAction } from "../../world"
 
 const T = (id: string) => `@matomezu/model-trial:${id}`
 const B = (id: string) => `@matomezu/base:${id}`
@@ -77,12 +78,7 @@ function host(room: string, hostId: string) {
         ...(received ? { received } : {}),
       } as never,
     )
-    if (done.ok)
-      w = {
-        ...w,
-        ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
-        counters: withCounters(w.counters, done.counters),
-      }
+    if (done.ok) w = afterAction(w, done)
     return done as typeof done & { payloads?: Sent[]; hostMessages?: Told[]; results?: Record<string, string>[] }
   }
   const act = (action: string, args: unknown, on?: string, how?: Parameters<typeof bulk>[1]) =>

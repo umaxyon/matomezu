@@ -17,7 +17,7 @@ test("参加者リストの行の封筒の吹き出しで［閉じてOK］を押
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<Project>(page.request, "@matomezu/taskboard:project")).length === 0) await addProject(page)
+  await addProject(page)
   const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
   const doing = project.lanes.find(l => l.id === project.workingLane)!.id
   // Git を使わないプロジェクトでは、確認のボタンが［閉じてOK］になる
@@ -79,7 +79,7 @@ test("クローズリクエスト郵便の行き先はそのチケットで、�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<Project>(page.request, "@matomezu/taskboard:project")).length === 0) await addProject(page)
+  await addProject(page)
   const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
   const doing = project.lanes.find(l => l.id === project.workingLane)!.id
   await userPerform(page, "@matomezu/workflow:workflow-save", {
@@ -133,7 +133,7 @@ async function askedWithReport(
 ) {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<Project>(page.request, "@matomezu/taskboard:project")).length === 0) await addProject(page)
+  await addProject(page)
   const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
   const saved = await userPerform(page, "@matomezu/workflow:workflow-save", {
     project: project.id,

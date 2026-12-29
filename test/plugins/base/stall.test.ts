@@ -6,8 +6,7 @@ import { type Actor, USER } from "../../../web/src/core/actor"
 import type { CoreCatalog } from "../../../web/src/core/core-catalog"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
 import { sourceOf } from "../../../web/src/core/record-source"
-import { type Records, withCounters, withRecords } from "../../../web/src/core/records"
-import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import type { Records } from "../../../web/src/core/records"
 import { ANSWER_SHEET, type AnswerSheet } from "../../../web/src/plugins/base/answer-sheet"
 import { QUESTION_MAIL } from "../../../web/src/plugins/base/answer-sheet/question-mail"
 import { INBOX_AI, inboxSectionOf } from "../../../web/src/plugins/base/mail/inbox-section"
@@ -24,7 +23,8 @@ import {
 import { WAIT_NUDGE_MAIL } from "../../../web/src/plugins/base/wait-nudge/mail"
 import { waitNudgesAnsweredFrom, workroomWaitNudgeFrom } from "../../../web/src/plugins/base/wait-nudge/nudge"
 import type { Project } from "../../../web/src/plugins/taskboard/project"
-import { CORE_CATALOG, libraryWith } from "../../support"
+import { actionCtx, CORE_CATALOG, libraryWith, sequence } from "../../support"
+import { afterAction } from "../../world"
 
 const A = (id: string) => `@matomezu/taskboard:${id}`
 type Done = { ok: boolean; reason?: string; result?: Record<string, unknown> }
@@ -34,23 +34,16 @@ const at = (minutes: number) => new Date(Date.parse(NOW) + minutes * 60_000).toI
 
 function board() {
   let w: World = { ...libraryWith([]), settings: {}, annotations: {}, records: {}, counters: {} } as World
-  let n = 0
+  const newId = sequence()
   const act = (actor: Actor, action: string, args: unknown, on?: { record: string }, now = NOW) => {
-    const done = performIn(w, action.includes(":") ? action : A(action), args, on, {
-      catalog: CORE_CATALOG,
-      controlCenter: BUILTIN_CONTROL_CENTER as never,
-      lang: "ja",
-      newId: () => `n${++n}`,
-      now,
-      today: now.slice(0, 10),
-      actor,
-    }) as PerformedIn
-    if (done.ok)
-      w = {
-        ...w,
-        ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
-        counters: withCounters(w.counters, done.counters),
-      }
+    const done = performIn(
+      w,
+      action.includes(":") ? action : A(action),
+      args,
+      on,
+      actionCtx({ lang: "ja", newId, now, actor }),
+    ) as PerformedIn
+    if (done.ok) w = afterAction(w, done)
     return done as unknown as Done
   }
   const user = (action: string, args: unknown) => act(USER, action, args)

@@ -8,11 +8,10 @@ import { bookOf } from "../../../../web/src/core/folders-books"
 import { idInText } from "../../../../web/src/core/id-in-text"
 import { type PerformedIn, performIn, type World } from "../../../../web/src/core/perform-world"
 import { sourceOf } from "../../../../web/src/core/record-source"
-import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
 import { joinedBriefingIn, myWorkdeskIn } from "../../../../web/src/plugins/base"
 import { NOTE_LINE, type NoteLine } from "../../../../web/src/plugins/page-types/workroom-note/line"
 import { WORKROOM_NOTE } from "../../../../web/src/plugins/page-types/workroom-note/note"
-import { CORE_CATALOG, libraryWith } from "../../../support"
+import { actionCtx, CORE_CATALOG, libraryWith, sequence } from "../../../support"
 import { afterAction } from "../../../world"
 
 const ADMIN_BOOK = "@matomezu/base:admin-book"
@@ -37,17 +36,15 @@ function world() {
     records: {},
     counters: {},
   }
-  let n = 0
+  const newId = sequence()
   const act = (actor: Actor, action: string, args: unknown, on?: { record?: string; book?: string }) => {
-    const done = performIn(w, action, args, on as never, {
-      catalog: CORE_CATALOG,
-      controlCenter: BUILTIN_CONTROL_CENTER as never,
-      lang: "ja",
-      newId: () => `n${++n}`,
-      now: "2026-12-06T00:00:00.000Z",
-      today: "2026-12-06",
-      actor,
-    }) as Done
+    const done = performIn(
+      w,
+      action,
+      args,
+      on as never,
+      actionCtx({ lang: "ja", newId, now: "2026-12-06T00:00:00.000Z", actor }),
+    ) as Done
     if (done.ok) w = afterAction(w, done)
     return done
   }

@@ -17,8 +17,6 @@ async function press(page: Page, text: string, target: Locator) {
 }
 
 const go = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click()
-const shot = (page: Page, name: string) =>
-  process.env.TUTORIAL_SHOTS ? page.screenshot({ path: `${process.env.TUTORIAL_SHOTS}/${name}.png` }) : undefined
 
 // 練習の物（プロジェクト・チケット・郵便・練習用の AI）が常駐に無い
 async function nothingStored(page: Page) {
@@ -48,28 +46,23 @@ async function start(page: Page) {
 // ツアーの場面 1: ［＋ チケット］で頼む
 async function askAI(page: Page) {
   await expect(page.getByRole("heading", { name: "AI にやりたい事を頼む" })).toBeVisible()
-  await shot(page, "1-explain")
   await go(page, "やってみる")
   // 右下のパネルは窓の中に収まる
   await expect(page.getByRole("button", { name: "代わりに進める" })).toBeInViewport({ ratio: 1 })
   await expect(page.getByRole("button", { name: "やめる", exact: true })).toBeInViewport({ ratio: 1 })
   await press(page, "［＋ チケット］を押します", page.getByRole("button", { name: "チケット追加" }))
   await expect(page.getByText("［伝言］を押します")).toBeVisible()
-  await shot(page, "1-send")
   await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
   await expect(page.getByText("チケットが出来ました")).toBeVisible()
-  await shot(page, "1-result")
   await go(page, "次の場面へ")
 }
 
 // ツアーの場面 2 の、チケットの伝言のスタンドを開く所まで
 async function openTicketStand(page: Page) {
-  await shot(page, "2-explain")
   await go(page, "やってみる")
   await press(page, "鳥ツールを押します", page.getByRole("button", { name: "選択ツール" }))
   await press(page, "チケットを押します", page.locator("[data-card]"))
   await expect(page.getByText("どちらかを押します")).toBeVisible()
-  await shot(page, "2-stand")
 }
 
 test("チュートリアルを、明るくした所だけを押して最後まで通す。練習の物は常駐に届かず、終えると消える", async ({
@@ -79,45 +72,34 @@ test("チュートリアルを、明るくした所だけを押して最後ま�
   await askAI(page)
   await openTicketStand(page)
   await directTab(page)
-  await shot(page, "2-hand")
   await press(page, "［担当にする］を押します", tellStand(page).getByRole("button", { name: "担当にする" }))
   await expect(page.getByText("AI が作業を始めました")).toBeVisible()
-  await shot(page, "2-result")
   await go(page, "次の場面へ")
 
-  await shot(page, "3-explain")
   await go(page, "やってみる")
   await press(page, "郵便箱を押します", page.getByRole("button", { name: /^郵便箱/ }))
   await press(page, "「質問」のタブを押します", page.getByRole("tab", { name: /質問/ }))
-  await shot(page, "3-mail")
   await press(page, "届いた郵便を押します", page.getByRole("button", { name: /集まり方/ }).first())
   await press(page, "問いを開きます", page.getByRole("button", { name: "開く", exact: true }))
   await expect(page.getByText("好きな答えを選びます")).toBeVisible()
-  await shot(page, "3-choice")
   await page.getByRole("button", { name: /オンライン/ }).click()
   await press(page, "［次へ］を押します", page.getByRole("button", { name: "次へ", exact: true }))
   // 右下のパネルは、押す所に重なるなら別の隅へ移る
   await expect(page.locator("[data-corner]")).toHaveAttribute("data-corner", "bottom-left")
-  await shot(page, "3-submit")
   await press(page, "［サブミット］を押します", page.getByRole("button", { name: "サブミット", exact: true }))
   await expect(page.getByText("答えが AI に届きました")).toBeVisible()
-  await shot(page, "3-result")
   await go(page, "次の場面へ")
 
-  await shot(page, "4-explain")
   await go(page, "やってみる")
   await press(page, "郵便箱を押します", page.getByRole("button", { name: /^郵便箱/ }))
   await press(page, "「AI」のタブを押します", page.getByRole("tab", { name: /^AI/ }))
   await press(page, "届いた郵便を押します", page.getByRole("button", { name: /準備ができました/ }).first())
-  await shot(page, "4-close")
   await press(page, "［閉じてOK］を押します", page.getByRole("button", { name: "閉じてOK" }))
   await expect(page.getByText("チケットが完了しました")).toBeVisible()
   // 画面が替わり終わると、完了のレーンに移ったチケットを明るくする
   await expect(page.locator("[data-card]")).toBeInViewport({ ratio: 1 })
   await expect(page.locator("section", { hasText: "チケットが完了しました" }).locator("[data-centered]")).toHaveCount(0)
-  await shot(page, "4-result")
   await go(page, "次へ")
-  await shot(page, "5-end")
   await go(page, "終わる")
 
   await expect(page.getByText("練習用のプロジェクト")).toHaveCount(0)

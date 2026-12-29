@@ -1,5 +1,6 @@
 import { expect, joinedAiAuth, test } from "./fixtures"
 import { userPerform } from "./helpers/ai"
+import { pickBird } from "./helpers/bird-tool"
 import { stillBox } from "./helpers/motion"
 import { noteText, tellStand } from "./helpers/note"
 import { onPaper } from "./helpers/paper"
@@ -71,12 +72,7 @@ test("ダイアログの中のスクロールする並びを囲んで付けた�
   await row.scrollIntoViewIfNeeded()
   await stillBox(dialog)
   const head = (await dialog.getByRole("heading").first().boundingBox())!
-  await page.mouse.move(head.x + head.width + 40, head.y + head.height / 2)
-  await page.mouse.down({ button: "right" })
-  await expect(picker(page)).toBeVisible()
-  await page.mouse.up({ button: "right" })
-  await pickTool(page, "鳥ツール")
-  await expect(picker(page)).toHaveCount(0)
+  await pickBird(page, { x: head.x + head.width + 40, y: head.y + head.height / 2 })
   const at = (await row.boundingBox())!
   await page.mouse.move(at.x + 4, at.y + at.height / 2)
   await page.mouse.down()

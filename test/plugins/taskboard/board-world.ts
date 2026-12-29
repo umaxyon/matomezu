@@ -9,11 +9,10 @@ import {
   recordAnnotationsIn,
   withRecordAnnotations,
 } from "../../../web/src/core/record-annotation"
-import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { WORKER_BOOKS } from "../../../web/src/plugins/base/library/backyards"
 import { PROJECT, type Project } from "../../../web/src/plugins/taskboard/project"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket/ticket"
-import { CORE_CATALOG, libraryWith } from "../../support"
+import { actionCtx, libraryWith, sequence } from "../../support"
 import { afterAction, worldOf } from "../../world"
 
 export const A = (id: string) => `@matomezu/taskboard:${id}`
@@ -25,17 +24,15 @@ type Done = PerformedIn & {
 // 書庫が空の状態から、指定した日と言語で操作を順に試す
 export function boardActions(today: string, lang: "ja" | "en") {
   let w = worldOf({ pages: {}, folders: {} })
-  let n = 0
+  const newId = sequence()
   const run = (actor: Actor, action: string, args: unknown, on?: { record: string }) => {
-    const done = performIn(w, action.includes(":") ? action : A(action), args, on, {
-      catalog: CORE_CATALOG,
-      controlCenter: BUILTIN_CONTROL_CENTER as never,
-      lang,
-      newId: () => `n${++n}`,
-      now: `${today}T00:00:00.000Z`,
-      today,
-      actor,
-    })
+    const done = performIn(
+      w,
+      action.includes(":") ? action : A(action),
+      args,
+      on,
+      actionCtx({ lang, newId, now: `${today}T00:00:00.000Z`, actor }),
+    )
     if (done.ok) w = afterAction(w, done)
     return done
   }
@@ -65,18 +62,16 @@ export function board({ history = false } = {}) {
   }
   // レコードのアノテーション（種類 → id → 並び）
   let notes: RecordAnnotationTable = {}
-  let n = 0
+  const newId = sequence()
   const act = (actor: Actor, action: string, args: unknown, on?: { record: string; subject?: string }) => {
     w = { ...w, recordAnnotations: recordAnnotationsIn(notes) }
-    const done = performIn(w, action.includes(":") ? action : A(action), args, on, {
-      catalog: CORE_CATALOG,
-      controlCenter: BUILTIN_CONTROL_CENTER as never,
-      lang: "ja",
-      newId: () => `n${++n}`,
-      now: "2026-12-03T00:00:00.000Z",
-      today: "2026-12-03",
-      actor,
-    }) as Done
+    const done = performIn(
+      w,
+      action.includes(":") ? action : A(action),
+      args,
+      on,
+      actionCtx({ lang: "ja", newId, now: "2026-12-03T00:00:00.000Z", actor }),
+    ) as Done
     if (done.ok) {
       w = afterAction(w, done)
       notes = withRecordAnnotations(notes, done.recordAnnotations)

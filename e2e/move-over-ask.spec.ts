@@ -6,7 +6,6 @@ import { aiPerform, aiWrite, fullIds } from "./helpers/ai"
 import { pagesIn } from "./helpers/books"
 import { openLibraryScreen } from "./helpers/library"
 import { letter } from "./helpers/mail"
-import { animationsDone } from "./helpers/motion"
 import { items } from "./helpers/paper"
 import { storedBook } from "./helpers/stored"
 import { bookScreenUrl, CONTROL_CENTER_URL } from "./helpers/url"
@@ -73,10 +72,6 @@ test("AI の上書きの頼みに、動かす物の場所と消える物が出�
     "ゴミ箱には入りません（書庫の「元に戻す」で戻せます）",
     "消える物に付いた付箋や印は、元に戻しても戻りません",
   ])
-  if (process.env.SHOT) {
-    await animationsDone(page)
-    await page.screenshot({ path: `${process.env.SHOT}/move-over.png` })
-  }
 
   const allow = mail.getByRole("button", { name: "この 1 回を許す" })
   const other = await context.newPage()
@@ -149,7 +144,6 @@ test("利用者が自分で上書きするときも、消える物をほかの�
   await expect(told).toContainText("直している最中です")
   await expect(page.getByRole("alert").filter({ hasText: "保存できませんでした" })).toHaveCount(0)
   await expect(home.getByRole("button", { name: "企画書", exact: true })).toBeVisible()
-  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/refused.png` })
 
   await other.keyboard.press("Escape")
   await expect(other.getByLabel("ブロックを書く")).toHaveCount(0)
@@ -186,10 +180,6 @@ test("ブックの外のページの上書きの頼みに、印刷の設定が�
   await expect(mail.getByRole("listitem").filter({ hasText: "空になる元のバインダ「元の束」も消えます" })).toHaveCount(
     1,
   )
-  if (process.env.SHOT) {
-    await animationsDone(page)
-    await page.screenshot({ path: `${process.env.SHOT}/emptied.png` })
-  }
   await allow.click()
   await expect(mail).toContainText("許した")
 })

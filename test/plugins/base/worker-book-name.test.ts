@@ -3,16 +3,14 @@
 // ページの名前には、そのブックの今の番号を写させない（認可ステップ worker-page-title）
 
 import { expect, test } from "bun:test"
-import { USER } from "../../../web/src/core/actor"
 import { HOME_ID } from "../../../web/src/core/folders"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
-import { withCounters, withRecords } from "../../../web/src/core/records"
-import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { WORKER_BOOKS } from "../../../web/src/plugins/base/library/backyards"
 import { WORKROOM } from "../../../web/src/plugins/base/participant/workroom"
 import { YARD } from "../../backyard"
 import { drawingPage, testBook } from "../../lineup"
-import { CORE_CATALOG, libraryWith } from "../../support"
+import { actionCtx, libraryWith, sequence } from "../../support"
+import { afterAction } from "../../world"
 
 const A = (id: string) => `@matomezu/taskboard:${id}`
 type Done = PerformedIn & { result?: Record<string, string> }
@@ -20,23 +18,16 @@ type Done = PerformedIn & { result?: Record<string, string> }
 // プロジェクト 2 つ（T- と U-）に 1 枚ずつのチケット、ワークルーム 1 つと、その 3 つのワーカーブック（名前は今の写し）
 function setup() {
   let w: World = { pages: {}, folders: {}, settings: {}, annotations: {}, records: {}, counters: {} }
-  let n = 0
+  const newId = sequence()
   const act = (action: string, args: unknown, on?: { record: string }) => {
-    const done = performIn(w, action, args, on, {
-      catalog: CORE_CATALOG,
-      controlCenter: BUILTIN_CONTROL_CENTER as never,
-      lang: "ja",
-      newId: () => `n${++n}`,
-      now: "2026-11-26T00:00:00.000Z",
-      today: "2026-11-26",
-      actor: USER,
-    }) as Done
-    if (done.ok)
-      w = {
-        ...w,
-        ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
-        counters: withCounters(w.counters, done.counters),
-      }
+    const done = performIn(
+      w,
+      action,
+      args,
+      on,
+      actionCtx({ lang: "ja", newId, now: "2026-11-26T00:00:00.000Z" }),
+    ) as Done
+    if (done.ok) w = afterAction(w, done)
     return done
   }
   const project = (prefix: string) => act(A("project-add"), { name: "P", prefix }).result?.project as string
