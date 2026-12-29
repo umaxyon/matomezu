@@ -42,12 +42,16 @@ type Config struct {
 	Client     *http.Client  // nil なら DefaultHTTPTimeout のクライアントを使う
 	Now        func() time.Time
 
-	// OnAsked は、会話 session でツール鍵 tool の許可待ちを新しく見つけたときに呼ばれる
-	OnAsked func(session, tool string)
-	// OnAnswered は、会話 session で許可待ちが解けたときに呼ばれる（tool が空なら全部を解く）
-	OnAnswered func(session, tool string)
-	// OnHubError は、ハブ全体の失敗が始まった・原因が変わったときに 1 度だけ呼ばれる（1 会話の 404 では呼ばない）
+	// OnAsked は、会話 session でツール鍵 tool の許可待ちを新しく見つけたときに呼ばれ、常駐に伝える。失敗を返すと、次の見回りでまた呼ばれる
+	OnAsked func(session, tool string) error
+	// OnAnswered は、会話 session で許可待ちが解けたときに呼ばれ、常駐に伝える（tool が空なら全部を解く）。失敗を返すと、次の見回りでまた呼ばれる
+	OnAnswered func(session, tool string) error
+	// OnTellError は、会話 session の OnAsked か OnAnswered が失敗し始めたときに 1 度と、そのあとまた伝えられたとき（err が nil）に 1 度呼ばれる
+	OnTellError func(session string, err error)
+	// OnHubError は、ハブ全体の失敗（同じ読み口を、最後に呼んだとき読めた会話が 1 つも無い）が始まった・原因が変わったときに 1 度だけ呼ばれる（1 会話の 404 では呼ばない）
 	OnHubError func(HubError)
+	// OnSessionError は、ほかの会話では読める口を、会話 session だけ読めなくなった・原因が変わったときに 1 度だけ呼ばれる（404 では呼ばない）
+	OnSessionError func(session string, err HubError)
 	// OnHubRecovered は、ハブ全体の失敗から回復したときに 1 度だけ呼ばれる
 	OnHubRecovered func()
 }
@@ -63,14 +67,19 @@ type Watcher struct {
 	hubErr   *HubError                // 直近のハブ全体の失敗（正常なら nil）
 	hubDelay time.Duration            // 次のハブ全体の再試行までの待ち
 	hubNext  time.Time                // ハブ全体のバックオフ期限
+	resets   int                      // ResetReported を呼ばれた回数
 	wake     chan struct{}            // 対象更新・再送要求の合図
 }
 
 type sessionState struct {
 	offset    int             // 次に GetCascadeTrajectorySteps に渡す stepOffset
-	asking    map[string]bool // 常駐に許可待ちと伝えたツール鍵
+	asking    map[string]bool // 常駐に許可待ちの印があるかもしれないツール鍵 → 今の常駐に伝わったと分かっているか
+	clearing  bool            // 許可待ちの印を全部下ろすと、まだ常駐に伝わっていないか
+	tellFails bool            // 常駐に伝えるのが失敗し続けているか（OnTellError で知らせた）
+	reads     map[string]bool // 読み口（RPC のパス）→ この会話で最後に呼んだとき、正しい答えが返ったか
 	failDelay time.Duration   // 1 会話だけの失敗（404 等）のバックオフ
 	nextTry   time.Time       // その会話の次の試行時刻
+	told      *HubError       // OnSessionError で知らせた失敗（読めているなら nil）
 }
 
 // New は、設定 cfg で Watcher を作る
@@ -124,7 +133,7 @@ func (w *Watcher) SetSessions(ids []string) {
 	}
 	for id := range keep {
 		if _, ok := w.sessions[id]; !ok {
-			w.sessions[id] = &sessionState{asking: map[string]bool{}}
+			w.sessions[id] = &sessionState{asking: map[string]bool{}, reads: map[string]bool{}}
 			changed = true
 		}
 	}
@@ -134,12 +143,15 @@ func (w *Watcher) SetSessions(ids []string) {
 	}
 }
 
-// ResetReported は、常駐に送信済みの許可待ち状態をリセットする（stepOffset は保つ）。
-// 常駐が再起動して watch がつなぎ直したときに呼び、今も許可待ちの印を送り直す
+// ResetReported は、常駐に伝えた許可待ちを、伝わったか分からない物に戻す（stepOffset は保つ）。
+// watch がつなぎ直したときに呼び、今も待つ許可待ちと、つなぎが切れている間に解けた許可待ちを送り直す（常駐は再起動していないこともある）
 func (w *Watcher) ResetReported() {
 	w.mu.Lock()
+	w.resets++
 	for _, st := range w.sessions {
-		st.asking = map[string]bool{}
+		for k := range st.asking {
+			st.asking[k] = false
+		}
 	}
 	w.mu.Unlock()
 	w.signal()
@@ -171,6 +183,16 @@ func (w *Watcher) Run(ctx context.Context) {
 func (w *Watcher) PollOnce(ctx context.Context) {
 	now := w.now()
 	w.mu.Lock()
+	var unsent []string
+	for id, st := range w.sessions {
+		if st.clearing {
+			unsent = append(unsent, id)
+		}
+	}
+	w.mu.Unlock()
+	// 常駐へ送り直すだけなので、ハブを読む間を空けていても待たない
+	w.tellClears(unsent)
+	w.mu.Lock()
 	if len(w.sessions) == 0 {
 		w.mu.Unlock()
 		return
@@ -196,68 +218,125 @@ func (w *Watcher) PollOnce(ctx context.Context) {
 		return
 	}
 
-	anySuccess := false
+	var failed []sessionFailure
 	for _, id := range ids {
 		if ctx.Err() != nil {
 			return
 		}
 		w.mu.Lock()
 		st, ok := w.sessions[id]
-		if !ok {
-			w.mu.Unlock()
-			continue
-		}
-		if !st.nextTry.IsZero() && now.Before(st.nextTry) {
+		if !ok || (!st.nextTry.IsZero() && now.Before(st.nextTry)) {
 			w.mu.Unlock()
 			continue
 		}
 		offset := st.offset
 		w.mu.Unlock()
 
-		conv, notFound, hubErr := w.rpc.GetConversation(ctx, id)
-		if hubErr != nil {
-			w.handleHubError(*hubErr)
-			return
+		if err := w.pollSession(ctx, id, offset, now); err != nil {
+			if ctx.Err() != nil {
+				return
+			}
+			w.noteRead(id, err.Endpoint, false)
+			w.pauseSession(id, now)
+			failed = append(failed, sessionFailure{id, *err})
 		}
-		if notFound {
-			w.handleSessionNotFound(id, now)
-			continue
-		}
-		anySuccess = true
+	}
+	w.settleFailures(failed)
+}
+
+// sessionFailure は、1 回の見回りで会話 id を読めなかった失敗
+type sessionFailure struct {
+	id  string
+	err HubError
+}
+
+// pollSession は、会話 id の許可待ちを offset 番目のステップから確認する。読めなければその失敗を返す（会話が無ければ間を空けて nil）
+func (w *Watcher) pollSession(ctx context.Context, id string, offset int, now time.Time) *HubError {
+	conv, notFound, hubErr := w.rpc.GetConversation(ctx, id)
+	if hubErr != nil {
+		return hubErr
+	}
+	w.noteRead(id, getConversationPath, true)
+	if notFound {
+		w.pauseSession(id, now)
+		return nil
+	}
+	if conv.RunState == runStateIdle {
 		w.clearSessionBackoff(id)
-
-		if conv.RunState == runStateIdle {
-			w.syncAsking(id, nil)
-			continue
-		}
-
-		steps, notFound, hubErr := w.rpc.getSteps(ctx, DefaultHTTPTimeout, id, offset)
-		if hubErr != nil {
-			w.handleHubError(*hubErr)
-			return
-		}
-		if notFound {
-			w.handleSessionNotFound(id, now)
-			continue
-		}
-
-		newOffset, waitingKeys, invalid := inspectSteps(offset, steps)
-		if invalid {
-			w.handleHubError(HubError{
-				HubVersion: w.cfg.HubVersion,
-				Endpoint:   getStepsPath,
-				Kind:       "unexpected-step",
-				Detail:     "step missing status field",
-			})
-			return
-		}
-		w.updateOffset(id, newOffset)
-		w.syncAsking(id, waitingKeys)
+		w.syncAsking(id, nil)
+		return nil
 	}
 
-	if anySuccess {
-		w.handleHubRecovered()
+	steps, notFound, hubErr := w.rpc.getSteps(ctx, DefaultHTTPTimeout, id, offset)
+	if hubErr != nil {
+		return hubErr
 	}
+	if notFound {
+		w.noteRead(id, getStepsPath, true)
+		w.pauseSession(id, now)
+		return nil
+	}
+	newOffset, waitingKeys, invalid := inspectSteps(offset, steps)
+	if invalid {
+		return &HubError{
+			HubVersion: w.cfg.HubVersion,
+			Endpoint:   getStepsPath,
+			Kind:       "unexpected-step",
+			Detail:     "step missing status field",
+		}
+	}
+	w.noteRead(id, getStepsPath, true)
+	w.clearSessionBackoff(id)
+	w.updateOffset(id, newOffset)
+	w.syncAsking(id, waitingKeys)
+	return nil
+}
+
+// noteRead は、会話 id で読み口 endpoint を呼び、正しい答えが返ったか ok を覚える
+func (w *Watcher) noteRead(id, endpoint string, ok bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if st, found := w.sessions[id]; found {
+		st.reads[endpoint] = ok
+	}
+}
+
+// readable は、読み口 endpoint を最後に呼んだとき読めた会話が 1 つでもあるか（今は入力を待っていて、もう呼んでいない会話も数える。w.mu を持って呼ぶ）
+func (w *Watcher) readable(endpoint string) bool {
+	for _, st := range w.sessions {
+		if st.reads[endpoint] {
+			return true
+		}
+	}
+	return false
+}
+
+// settleFailures は、1 回の見回りの失敗 failed を、ハブ全体の失敗（その読み口をどの会話でも読めていない）と、その会話だけの失敗に分けて知らせる
+func (w *Watcher) settleFailures(failed []sessionFailure) {
+	var hubErr *HubError
+	var tell []sessionFailure
+	w.mu.Lock()
+	for _, f := range failed {
+		if !w.readable(f.err.Endpoint) {
+			hubErr = &f.err
+			break
+		}
+		if st, ok := w.sessions[f.id]; ok && (st.told == nil || !st.told.same(f.err)) {
+			st.told = &f.err
+			tell = append(tell, f)
+		}
+	}
+	w.mu.Unlock()
+	if w.cfg.OnSessionError != nil {
+		for _, f := range tell {
+			w.cfg.OnSessionError(f.id, f.err)
+		}
+	}
+	if hubErr != nil {
+		w.handleHubError(*hubErr)
+		return
+	}
+	w.handleHubReadable()
 }
 
 func (w *Watcher) updateOffset(id string, newOffset int) {
@@ -274,24 +353,32 @@ func (w *Watcher) clearSessionBackoff(id string) {
 	if st, ok := w.sessions[id]; ok {
 		st.failDelay = 0
 		st.nextTry = time.Time{}
+		st.told = nil
 	}
 }
 
-func (w *Watcher) handleSessionNotFound(id string, now time.Time) {
-	clearAll := false
+// pauseSession は、読めなかった会話 id の許可待ちの印を下ろし、次に読むまでの間を空ける
+func (w *Watcher) pauseSession(id string, now time.Time) {
+	var toClear []string
 	w.mu.Lock()
 	if st, ok := w.sessions[id]; ok {
-		if len(st.asking) > 0 {
-			st.asking = map[string]bool{}
-			clearAll = true
+		if st.startClearing() {
+			toClear = append(toClear, id)
 		}
 		st.failDelay = nextBackoff(st.failDelay, w.cfg.Interval, w.cfg.MaxBackoff)
 		st.nextTry = now.Add(st.failDelay)
 	}
 	w.mu.Unlock()
-	if clearAll && w.cfg.OnAnswered != nil {
-		w.cfg.OnAnswered(id, "")
+	w.tellClears(toClear)
+}
+
+// startClearing は、許可待ちの印があれば、全部下ろすと常駐に伝えることにする。新しくそうしたかを返す（w.mu を持って呼ぶ）
+func (st *sessionState) startClearing() bool {
+	if st.clearing || len(st.asking) == 0 {
+		return false
 	}
+	st.clearing = true
+	return true
 }
 
 func (w *Watcher) handleHubError(err HubError) {
@@ -300,35 +387,30 @@ func (w *Watcher) handleHubError(err HubError) {
 	var notify *HubError
 	w.mu.Lock()
 	for id, st := range w.sessions {
-		if len(st.asking) > 0 {
-			st.asking = map[string]bool{}
+		if st.startClearing() {
 			toClear = append(toClear, id)
 		}
 	}
-	slices.Sort(toClear)
 	w.hubDelay = nextBackoff(w.hubDelay, w.cfg.Interval, w.cfg.MaxBackoff)
 	w.hubNext = now.Add(w.hubDelay)
-	if w.hubErr == nil || w.hubErr.Endpoint != err.Endpoint || w.hubErr.Kind != err.Kind {
+	if w.hubErr == nil || !w.hubErr.same(err) {
 		cp := err
 		w.hubErr = &cp
 		notify = &cp
 	}
 	w.mu.Unlock()
 
-	if w.cfg.OnAnswered != nil {
-		for _, id := range toClear {
-			w.cfg.OnAnswered(id, "")
-		}
-	}
+	w.tellClears(toClear)
 	if notify != nil && w.cfg.OnHubError != nil {
 		w.cfg.OnHubError(*notify)
 	}
 }
 
-func (w *Watcher) handleHubRecovered() {
+// handleHubReadable は、ハブ全体の失敗が無かった見回りのあと、ハブ全体の間を空けるのをやめる。失敗を知らせていて、その読み口をまた読めていれば、直ったと知らせる
+func (w *Watcher) handleHubReadable() {
 	recovered := false
 	w.mu.Lock()
-	if w.hubErr != nil {
+	if w.hubErr != nil && w.readable(w.hubErr.Endpoint) {
 		w.hubErr = nil
 		recovered = true
 	}
@@ -340,7 +422,19 @@ func (w *Watcher) handleHubRecovered() {
 	}
 }
 
-// syncAsking は、会話 id で今見えている許可待ち鍵 waitingKeys と前回伝えた集合の差分だけ OnAsked / OnAnswered を呼ぶ
+// tellClears は、会話 ids の許可待ちの印を全部下ろすと常駐に伝える。伝わらなければ次の見回りでまた伝える
+func (w *Watcher) tellClears(ids []string) {
+	slices.Sort(ids)
+	for _, id := range ids {
+		w.tell(id, "", w.cfg.OnAnswered, func(st *sessionState, _ bool) {
+			st.asking = map[string]bool{}
+			st.clearing = false
+		})
+	}
+}
+
+// syncAsking は、会話 id で今見えている許可待ち鍵 waitingKeys と、常駐に伝わった許可待ちの差分だけ OnAsked / OnAnswered を呼ぶ。
+// 印を全部下ろすとまだ伝わっていない会話では呼ばない（あとから届くその知らせが、新しい印も下ろすため）
 func (w *Watcher) syncAsking(id string, waitingKeys []string) {
 	current := make(map[string]bool, len(waitingKeys))
 	for _, k := range waitingKeys {
@@ -349,19 +443,19 @@ func (w *Watcher) syncAsking(id string, waitingKeys []string) {
 	var added, removed []string
 	w.mu.Lock()
 	st, ok := w.sessions[id]
-	if !ok {
+	if !ok || st.clearing {
 		w.mu.Unlock()
 		return
 	}
 	for k := range current {
 		if !st.asking[k] {
-			st.asking[k] = true
+			// 失敗と分かっても届いていることがある（答えだけが落ちたとき）ので、解けたら下ろす知らせを送るよう、送る前に載せる
+			st.asking[k] = false
 			added = append(added, k)
 		}
 	}
 	for k := range st.asking {
 		if !current[k] {
-			delete(st.asking, k)
 			removed = append(removed, k)
 		}
 	}
@@ -369,15 +463,37 @@ func (w *Watcher) syncAsking(id string, waitingKeys []string) {
 
 	slices.Sort(added)
 	slices.Sort(removed)
-	if w.cfg.OnAsked != nil {
-		for _, k := range added {
-			w.cfg.OnAsked(id, k)
-		}
+	for _, k := range added {
+		w.tell(id, k, w.cfg.OnAsked, func(st *sessionState, sameResident bool) { st.asking[k] = sameResident })
 	}
-	if w.cfg.OnAnswered != nil {
-		for _, k := range removed {
-			w.cfg.OnAnswered(id, k)
-		}
+	for _, k := range removed {
+		w.tell(id, k, w.cfg.OnAnswered, func(st *sessionState, _ bool) { delete(st.asking, k) })
+	}
+}
+
+// tell は、会話 id のツール鍵 tool の知らせを send（nil なら何もしない）で常駐に伝え、伝わったら took で覚える。失敗し始めと、また伝わったことを OnTellError で知らせる。
+// took の sameResident は、伝えている間に ResetReported を呼ばれていないか（呼ばれていたら、前の常駐に伝わったのかもしれない）
+func (w *Watcher) tell(id, tool string, send func(session, tool string) error, took func(st *sessionState, sameResident bool)) {
+	w.mu.Lock()
+	st, ok := w.sessions[id]
+	resets := w.resets
+	w.mu.Unlock()
+	if !ok {
+		return
+	}
+	var err error
+	if send != nil {
+		err = send(id, tool)
+	}
+	w.mu.Lock()
+	if err == nil {
+		took(st, w.resets == resets)
+	}
+	changed := st.tellFails != (err != nil)
+	st.tellFails = err != nil
+	w.mu.Unlock()
+	if changed && w.cfg.OnTellError != nil {
+		w.cfg.OnTellError(id, err)
 	}
 }
 
