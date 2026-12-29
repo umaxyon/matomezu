@@ -49,6 +49,7 @@ type paneGrant struct {
 
 // paneRun は、動いているツールが窓の中身を扱えるかと、窓に字を入れうるかと、終わりの知らせが来なくても、もう終わっているはずの時刻
 type paneRun struct {
+ panel bool
 	touches bool
 	types   bool
 	ends    time.Time
@@ -57,6 +58,7 @@ type paneRun struct {
 // paneSession は 1 つの会話の、AI のプログラムのプロセス id と、動いているツール（呼び出しの id で引く）と、終わりの知らせが来ないままターンが終わったツールと、
 // 最後のターンの終わりよりあとに AI がツールを使ったかと、利用者が部品のボタンで開いている途中の様子（途中でなければ nil）と、今の番号と、番号が替わったら閉じる物
 type paneSession struct {
+	panel   *appPanel
 	host    string
 	running map[string]paneRun
 	left    map[string]paneRun
@@ -106,6 +108,9 @@ func (s *paneSession) stepLocked() {
 
 // voidLocked は会話 session の鍵・印・渡し状を全部無効にする
 func (p *PaneTabs) voidLocked(session string) {
+	if s := p.sessions[session]; s != nil {
+		s.cancelPanelLocked()
+	}
 	of := func(_ string, g paneGrant) bool { return g.session == session }
 	maps.DeleteFunc(p.marks, of)
 	maps.DeleteFunc(p.grants, of)
@@ -120,6 +125,7 @@ func (p *PaneTabs) VoidAll() {
 	clear(p.grants)
 	clear(p.keys)
 	for _, s := range p.sessions {
+		s.cancelPanelLocked()
 		s.stepLocked()
 	}
 }
@@ -134,7 +140,7 @@ func (p *PaneTabs) Start(call aiwire.PaneCall) []string {
 	maps.DeleteFunc(p.grants, past)
 	s := p.sessionLocked(call.Session)
 	lasts := time.Duration(min(max(call.Seconds, 0), int(paneRunMax/time.Second))) * time.Second
-	s.running[call.Call] = paneRun{call.Touches, call.Types || call.Touches, now.Add(lasts)}
+	s.running[call.Call] = paneRun{call.Panel,call.Touches, call.Types || call.Touches, now.Add(lasts)}
 	s.used = true
 	if s.button != nil {
 		s.button.starts++

@@ -58,6 +58,10 @@ export async function enterPane(win: PaneWindow = browserPaneWindow): Promise<Pa
   return grant === undefined ? "usual" : "no-key"
 }
 
+export function appPaneTab(key: string): PaneTab {
+  return paneTab(browserPaneWindow, key)
+}
+
 function paneTab(win: PaneWindow, key: string): PaneTab {
   let now: PaneState | undefined
   let pressed = ""

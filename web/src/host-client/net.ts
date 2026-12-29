@@ -26,6 +26,7 @@ export interface Net {
   later(run: () => void, ms: number): () => void // ms 後に run を呼ぶ。取り消す関数を返す
   newKey(): string // アクションの一意の番号
   now(): number // 壁時計の時刻（ミリ秒。スリープの間も進む）
+  onDataReady?(): void // 再表示のための最新の状態を読み終えた
   pane?: PaneTab // 内蔵ブラウザの窓の、タブの鍵（ふつうの窓には無い）。fetch は、頼みに鍵と、利用者が押した時の番号を添える
 }
 export interface Events {

@@ -418,6 +418,7 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /"+aiwire.ModelPath, o.ai(o.aiModel))
 	mux.Handle("POST /"+aiwire.SubagentCallPath, o.auth(o.aiSubagentCall))
 	mux.Handle("POST /"+aiwire.PanePath, o.auth(o.aiPane))
+	mux.Handle("POST /"+aiwire.PanelPath, o.auth(o.fromSameOSUser(o.aiPanel).ServeHTTP))
 	mux.Handle("POST /"+aiwire.OffscreenPath, o.ai(o.aiOffscreen))
 	mux.Handle("POST /"+aiwire.ClearablePath, o.ai(o.aiClearable))
 	mux.Handle("POST /"+aiwire.RefusedPath, o.ai(o.aiRefused))

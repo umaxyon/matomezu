@@ -17,6 +17,7 @@ import (
 )
 
 type mcpCmd struct {
+	panel bool
 	serverFlags
 	Resident bool `help:"With a deliver command: start it once and keep it running (as watch --resident)."`
 	// sessions は、呼び出しが会話の id を運ぶ（AI のプログラムのプロセスがいくつもの会話を持つことがある。AI ごとの MCP のコマンドが決める。mcp.Options.Sessions）
@@ -98,6 +99,7 @@ func (c *mcpCmd) Run() error {
 		}
 	}
 	return mcp.Serve(os.Stdin, os.Stdout, api, mcp.Options{
+		Panel:         c.panel,
 		Version:       version,
 		Experimental:  c.Experimental,
 		Joining:       mcp.Joining{Env: envName(), AdeWorkspace: c.AdeWorkspace, AiUi: c.AiUi, StoppedFix: c.StoppedFix, Refuse: c.RefuseJoin},
