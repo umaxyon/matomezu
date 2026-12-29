@@ -18,7 +18,7 @@ import {
 export const LIBRARY_SCOPE = kit.name("library")
 export const LIBRARY_KEY_SCOPE = kit.defineKeyScope({ id: "library", title: "Library", commandsFrom: "screen" })
 
-// ツリーの中・中身の一覧の中に焦点がある間のキーの範囲（矢印キー。ツリーは LibraryTree、中身の一覧は RowTable の usePickRows が名乗る）
+// ツリーの中・中身の一覧の中に焦点がある間のキーの範囲（矢印キー。ツリーは LibraryTreeRow の行、中身の一覧は RowTable の usePickRows が名乗る）
 export const LIBRARY_TREE_SCOPE = kit.name("library-tree")
 export const LIBRARY_TREE_KEY_SCOPE = kit.defineKeyScope({
   id: "library-tree",

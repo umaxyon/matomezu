@@ -210,10 +210,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
                 picked={picked}
                 onPick={arrival.setPicked}
                 onOpen={handlers.open}
-                onMenu={(e, row) => {
-                  arrival.setPicked(row.id)
-                  handlers.menu(e, row)
-                }}
+                onMenu={handlers.menu}
                 listHandlers={rowHandlers}
                 drag={drag}
                 files={fileDrop.on}
