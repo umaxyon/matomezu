@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"slices"
+	"strings"
 
 	"github.com/umaxyon/matomezu/clients/agenthook"
 	"github.com/umaxyon/matomezu/clients/agentio"
@@ -159,4 +161,47 @@ func (museDeliverCmd) Run() error {
 		}
 		return museprogram.Deliver(ctx, session, text)
 	})
+}
+
+func museAfterInstall(executable string) string {
+	return museInstallNote(userTerminal(), func(args ...string) ([]byte, error) { return pluginOutput(executable, args...) })
+}
+
+func museInstallNote(t terminalIO, output func(...string) ([]byte, error)) string {
+	note := museprogram.InstallNote
+	if museprogram.WakesInRun {
+		note = museprogram.InstallNoteInRun
+	}
+	path := museprogram.ApprovalPath()
+	if path == "" || !t.on() {
+		return note + " " + museprogram.AllowManually
+	}
+	version, err := output("--version")
+	if err != nil {
+		return note + " " + museprogram.AllowManually
+	}
+	inspect, err := output("plugins", "inspect", "matomezu", "--json")
+	if err != nil || !museprogram.CanAllow(version, inspect) {
+		return note + " " + museprogram.AllowManually
+	}
+	text, err := museprogram.AllowSend(path, func(q string) bool { return t.ask(q, false) })
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "matomezu could not set Muse Code message permissions:", err)
+	}
+	return strings.TrimSpace(note + " " + text)
+}
+
+func museAfterRemove() []string {
+	path := museprogram.ApprovalPath()
+	if path == "" {
+		return nil
+	}
+	changed, err := museprogram.RemoveSend(path)
+	if err != nil {
+		return []string{fmt.Sprintf("Could not check or remove matomezu's send_message permission in %s (%v). Check your Muse Code settings.", path, err)}
+	}
+	if changed {
+		return []string{"Removed matomezu's send_message permission from " + path + ". Restart any open Muse Code sessions."}
+	}
+	return nil
 }
