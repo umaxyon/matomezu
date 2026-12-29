@@ -178,7 +178,8 @@ export async function replaceResident(
     const now = up === undefined ? undefined : residentOf(up)
     // 止めた隙にほかのプロセスが起動した、別の引数か、置いた本体でない（古い版の）常駐なら、止めて立て直す
     if (!now || !sameArgs(now.argv, old.argv) || now.home !== old.home || !runs(now.pid, bin)) continue
-    const added = readFileSync(log, "utf8").slice(from)
+    // from はバイト数なので、文字にする前に切る
+    const added = readFileSync(log).subarray(from).toString("utf8")
     if (/is not added/.test(added))
       return { said: `常駐 ${now.pid} を起動した。server.log に「is not added」がある`, placed: true }
     return { said: `常駐を入れ替えた（pid ${now.pid}）`, placed: true }

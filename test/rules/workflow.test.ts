@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync } from "no
 import { tmpdir } from "node:os"
 import { dirname, join, posix } from "node:path"
 import { e2eImports } from "../../scripts/e2e-imports"
-import { importsIn } from "../../scripts/import-graph"
+import { importsIn, repoPathsIn } from "../../scripts/import-graph"
 import { ERRORS } from "../../web/src/core/errors"
 import { pageFonts } from "../../web/src/plugins/base/text/page-font"
 import { STOPPED_VIEW_LOG } from "../../web/src/ui/plugin-view-boundary"
@@ -38,7 +38,10 @@ test("単体のテストは、確かめる物の置き場（クレート・test/
         ? []
         : [`${rel}: 規約の md の名前でない`]
     if (parts[0] === "scripts")
-      return reads.some(t => t.startsWith("../scripts/")) ? [] : [`${rel}: scripts のスクリプトを読まない`]
+      // シェルのスクリプトは import できないので、リポジトリからのパスの文字列で見る
+      return reads.some(t => t.startsWith("../scripts/")) || repoPathsIn(text).some(p => /^scripts\/.+\.sh$/.test(p))
+        ? []
+        : [`${rel}: scripts のスクリプトを読まない`]
     if (parts[0] === "eval") return reads.some(t => t.startsWith("../eval/")) ? [] : [`${rel}: eval の道具を読まない`]
     if (parts[0] === "clients") {
       const ai = parts.slice(1, -1).join("/")
