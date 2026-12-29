@@ -54,13 +54,13 @@ export function useHoldUnfinished(
   text: string,
   restore: (text: string) => void,
 ): () => void {
-  return useHoldUnfinishedWhile(kit, at, saved, text, restore, NEVER)
+  return useHoldUnfinishedWhileWritten(kit, at, saved, text, restore, NEVER)
 }
 const NEVER = () => false
 
 // 描かなくなっても値を持ち続けるテキストForm の版（base の中だけで使う）: 描かなくなったとき、written（預けた文を、まだ書いている物として持っているか）が真なら外さず、
-// 偽になったら無い物とする。written は描かなくなったあとも呼ぶので、今の値を読む関数にする
-export function useHoldUnfinishedWhile(
+// 偽になったら無い物とする。その間は、同じ鍵のテキストForm をほかの所に描いても戻さない。written は描かなくなったあとも呼ぶので、今の値を読む関数にする
+export function useHoldUnfinishedWhileWritten(
   kit: Owner,
   at: At,
   saved: string,
@@ -84,7 +84,7 @@ export function useHoldUnfinishedWhile(
   }
   // biome-ignore lint/correctness/useExhaustiveDependencies: 鍵ごとに 1 回だけ戻す（値は now で読む。written は、その鍵を描き始めたときの物）
   useEffect(() => {
-    const held = instance.unfinished(key)
+    const held = instance.unfinishedToRestore(key)
     const back = held !== NO_UNFINISHED && now.current.text === now.current.saved ? held.text : null
     if (back !== null) {
       now.current.restore(back)

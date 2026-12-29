@@ -2,7 +2,7 @@
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { unfinishedKey } from "../../../core/unfinished"
 import { useReadPluginState } from "../../../ui/plugin-state-hooks"
-import { useHoldUnfinishedWhile } from "../../../ui/unfinished-hooks"
+import { useHoldUnfinishedWhileWritten } from "../../../ui/unfinished-hooks"
 import { kit } from "../kit"
 import { unfinishedOnOf } from "./note-on"
 import { isNewNote, NOTE_STAND, type NoteStandState } from "./note-stand"
@@ -17,7 +17,7 @@ export function useHoldNote(stand: NoteStandState, saved: string, text: string, 
   const read = useReadPluginState(kit, NOTE_STAND)
   const at = atOf(stand)
   const key = unfinishedKey({ plugin: kit.id, ...at })
-  useHoldUnfinishedWhile(kit, at, saved, text, restore, held => {
+  useHoldUnfinishedWhileWritten(kit, at, saved, text, restore, held => {
     const now = read()
     return now !== NO_STATE && now.text === held && unfinishedKey({ plugin: kit.id, ...atOf(now) }) === key
   })

@@ -3,6 +3,7 @@
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen } from "@testing-library/react"
 import type { Unfinished } from "../../../web/src/core/unfinished"
+import { currentStageOf, stagesDefOf } from "../../../web/src/core/window"
 import { kit } from "../../../web/src/plugins/base/kit"
 import { renderScreen } from "../../screen"
 import { joinedWorkroom, showCenter } from "../../support"
@@ -109,4 +110,22 @@ test("移った先でほかの物に書き始めたら、置き換わった書�
   go("b1")
   tell(here)
   expect(area().value).toBe("")
+})
+
+test("別のページへ移って隠れた書きかけは、別のスクリーンで同じページに書き始めても入らない。元のスクリーンで戻ると続きが書ける", () => {
+  const { store, tell, here, go, texts } = opened()
+  tell(here)
+  write("書きかけ")
+  go("b2")
+  act(() => void store.actions.openScreen(stagesDefOf(store.catalog.core), {}))
+  const { screens, order } = store.state.getState().window
+  const stage = currentStageOf(screens.find(s => s.id === order.at(-1))!)
+  expect(stage).not.toBe("s1")
+  act(() => store.actions.openBook(stage, "b1"))
+  act(() => void store.actions.command(stage, "@matomezu/base:tell-ai", here))
+  expect(area().value).toBe("")
+  expect(texts()).toEqual(["書きかけ"])
+  act(() => void store.actions.openBook(stage, "b2"))
+  go("b1")
+  expect(area().value).toBe("書きかけ")
 })

@@ -142,6 +142,8 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   // 書きかけ置き場（core/unfinished.ts）の、鍵 key（unfinishedKey）の書きかけ（無ければ NO_UNFINISHED）。描き直しを起こさない（打つたびに描き直さないため）。
   // 書きかけを預けるフック（ui/unfinished-hooks.ts）だけが使う（プラグインに渡す actions には入れない）
   unfinished(key: string): Unfinished | typeof NO_UNFINISHED
+  // 鍵 key の書きかけのうち、描き始めたテキストForm に戻す物。written を渡して預けた物は、預けた所がまだ値を持っているので戻さない（ほかのスクリーンの書きかけを写さない）
+  unfinishedToRestore(key: string): Unfinished | typeof NO_UNFINISHED
   // 書きかけを預ける（同じ鍵の物と入れ替える）・外す。書きかけを預けるフックだけが使う。
   // written を渡すと、それが偽を返すようになったら、その書きかけは無い物とする（描いていないテキストForm の書きかけは、外すフックがいないため）
   holdUnfinished(unfinished: Unfinished, written?: () => boolean): void

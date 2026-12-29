@@ -67,6 +67,12 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   // 書きかけ置き場（鍵 → 書きかけと、まだ書いているか）。打つたびに描き直さないよう、store の値の外に持つ
   const ALWAYS = () => true
   const unfinished = new Map((options.unfinished ?? []).map(u => [unfinishedKey(u), { held: u, written: ALWAYS }]))
+  // 鍵 key の書きかけ。もう書いていない物は、見たときに外す
+  const unfinishedAt = (key: string) => {
+    const there = unfinished.get(key)
+    if (there && !there.written()) unfinished.delete(key)
+    return unfinished.get(key)
+  }
   // 最後に読んだ書庫の行（library-rows.ts。機能台帳は組み直しで差し替わるので、getter で渡す）
   const rows = createLibraryRows({ catalog: () => catalog, options })
   const savedSettings = restoreSettings(options.settings)
@@ -465,9 +471,10 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     setPendingMessages: pendingMessages => setState({ pendingMessages }),
     setPermissionAsks: permissionAsks => setState({ permissionAsks }),
     setToolDenials: toolDenials => setState({ toolDenials }),
-    unfinished: key => {
-      const there = unfinished.get(key)
-      return there?.written() ? there.held : NO_UNFINISHED
+    unfinished: key => unfinishedAt(key)?.held ?? NO_UNFINISHED,
+    unfinishedToRestore: key => {
+      const there = unfinishedAt(key)
+      return there?.written === ALWAYS ? there.held : NO_UNFINISHED
     },
     holdUnfinished: (held, written = ALWAYS) => {
       unfinished.set(unfinishedKey(held), { held, written })
@@ -483,9 +490,10 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         ("book" in on && (books[on.book] !== undefined || trash[on.book] !== undefined)) ||
         ("record" in on && records[on.record.kind]?.[on.record.id] !== undefined)
       const owners = new Set(instance.plugins.map(p => p.id))
-      return [...unfinished.values()].flatMap(({ held, written }) =>
-        owners.has(held.plugin) && there(held.on) && written() ? [held] : [],
-      )
+      return [...unfinished.keys()].flatMap(key => {
+        const held = unfinishedAt(key)?.held
+        return held && owners.has(held.plugin) && there(held.on) ? [held] : []
+      })
     },
     setOffline: offline => {
       if (getState().offline !== offline) setState({ offline })
