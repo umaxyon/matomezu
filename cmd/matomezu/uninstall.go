@@ -80,7 +80,7 @@ func (u uninstaller) uninstall(force bool) error {
 func leftPlugins() []string {
 	var left []string
 	for _, c := range aiClients {
-		if app := appOf(c); app != nil && app.installed() {
+		if installedWithoutProgram(c) {
 			left = append(left, c.name)
 			continue
 		}
@@ -95,7 +95,7 @@ func leftPlugins() []string {
 			continue
 		}
 		p := c.plugin()
-		v, _, err := p.installed(executable)
+		v, _, err := p.installed(pluginAccess{executable: executable})
 		if err == nil && v == "" && p.listMarketplaces == nil {
 			continue
 		}
