@@ -39,7 +39,6 @@ import {
   cornerOf,
   FigureProps,
   type FractionPoint,
-  FreeLineProps,
   GRADIENT_FROM,
   GRADIENT_TO,
   gradientEndsOf,
@@ -92,19 +91,13 @@ const LINE_FROM: FractionPoint = { x: 0, y: 0 }
 const LINE_TO: FractionPoint = { x: 1, y: 1 }
 
 // 描画シェイプのふるまい（item-rules.ts。各定義に書く）
-// 自由な線はすべての点（points）、直線は両端（from・to）
-const FREE_LINE_POINTS: LinePointRule = {
-  of: props => (props.points as FractionPoint[] | undefined) ?? [],
-  props: points => ({ points }),
-  drawn: "free",
-}
+// 直線の点は両端（from・to）
 export const STRAIGHT_LINE_POINTS: LinePointRule = {
   of: props => [
     (props.from as FractionPoint | undefined) ?? LINE_FROM,
     (props.to as FractionPoint | undefined) ?? LINE_TO,
   ],
   props: points => ({ from: points[0], to: points[1] }),
-  drawn: "ends",
 }
 
 // 吹き出しの尾の先（書いていなければ既定）
@@ -263,25 +256,6 @@ const inRect = (p: { x: number; y: number }, r: { x: number; y: number; w: numbe
   y: r.y + p.y * r.h,
 })
 
-export const FREE_LINE = kit.defineShape({
-  id: "slide-free-line",
-  kind: "shape",
-  version: 1,
-  title: "Free line",
-  capabilities: DRAWING_CAPABILITIES,
-  toolbox: false,
-  props: FreeLineProps,
-  tokens: [],
-  size: { w: 160, h: 80 },
-  min: MIN,
-  [kit.name("line")]: FREE_LINE_POINTS,
-  [kit.name("handles")]: lineHandles(FREE_LINE_POINTS),
-  [kit.name("selection")]: LINE_SELECTION,
-  [kit.name("style-fields")]: ["color", "width", "dashed"],
-  minimap: (item, r): MinimapMark[] =>
-    turnedMarks(item, r, [{ kind: "polyline", points: item.props.points.map(p => inRect(p, r)) }]),
-})
-
 const CURVE_SELECTION: SelectionRule = { grips: "frame", angle: "number", turnGrip: true, squarable: false }
 
 export const CURVE = kit.defineShape({
@@ -431,5 +405,4 @@ export const SLIDE_ITEMS = [
   CALLOUT,
   PATTERN_SHAPE,
   CURVE,
-  FREE_LINE,
 ] as const

@@ -142,15 +142,15 @@ func (grokDesktopWatchCmd) Run() error {
 		fmt.Println(watchRunningText)
 		return nil
 	}
-	d := &wakingDeliverer{out: os.Stdout, most: grokdesktop.WatchMost}
-	d.waitForConnection()
+	d := newDesktopDeliverer(os.Stdout)
+	d.WaitForConnection()
 	home, _ := os.UserHomeDir()
 	daemon := grokdesktop.UserDaemon(home)
 	refresher := newDesktopRefresher(
 		func(ctx context.Context) ([]grokdesktop.Refresh, error) { return daemon.CanRefresh(ctx, home, session) },
 		map[grokdesktop.Refresh]desktopRefresh{
 			grokdesktop.RefreshClear: func(ctx context.Context, text string) error {
-				return daemon.Clear(ctx, session, text, grokdesktop.DefaultRefreshWaits)
+				return daemon.Clear(ctx, session, text, grokdesktop.AutoReviewDecoration(home, os.Getenv("APPDATA")), grokdesktop.DefaultRefreshWaits)
 			},
 			grokdesktop.RefreshCompact: func(ctx context.Context, _ string) error {
 				return daemon.Compact(ctx, session, grokdesktop.DefaultRefreshWaits)
@@ -159,7 +159,7 @@ func (grokDesktopWatchCmd) Run() error {
 	)
 	return (&watchCmd{
 		OnConnected: d.connected,
-		Session:     session, Hand: d, Enough: d.enough,
+		Session:     session, Hand: d, Enough: d.Enough,
 		RefreshModes: refresher.modes, ClearIn: aiwire.ClearInSame, OnRefresh: refresher.handle, Relink: refresher.relink, Busy: refresher.runner.busy,
 	}).Run()
 }
@@ -268,70 +268,15 @@ func logDesktopRefresh(line string) {
 	appendLog(h.Dir, desktopRefreshLogFile, line)
 }
 
-// 見張りの出力を読むのは Grok。通常の知らせとは違い、利用者に対処を伝えてもらう。
-const desktopWatchWaiting = "matomezu: Tell the user in their language that the matomezu watch cannot connect to the daemon, so notices cannot arrive. " +
-	"Ask them to check that the daemon is running. If they use Auto-Review in WSL, ask them to add `" + grokdesktop.WatchCommand +
-	"` to Settings > Agents > Command Allowlist, stop this watch and join again in a new conversation. " +
-	"This watch is still retrying. Do not change settings or start another watch."
+// desktopDeliverer は、アプリの会話を起こす物を、watch の渡し方にする
+type desktopDeliverer struct{ *grokdesktop.WakingDeliverer }
 
-// wakingDeliverer は、決まり文を 1 行書いて会話を起こす。most 回目には、動かし直すよう書き添える（そのあと watch を終える）
-type wakingDeliverer struct {
-	mu      sync.Mutex
-	waiting *time.Timer
-	out     io.Writer
-	most    int
-	woken   int
+func newDesktopDeliverer(out io.Writer) desktopDeliverer {
+	return desktopDeliverer{grokdesktop.NewWakingDeliverer(out, watchEndsText)}
 }
 
-// 初回の接続だけを待つ。案内も Grok が出力で起きる回数に含める。
-func (d *wakingDeliverer) waitForConnection() {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	d.waiting = time.AfterFunc(30*time.Second, func() {
-		d.mu.Lock()
-		defer d.mu.Unlock()
-		if d.waiting != nil {
-			d.waiting = nil
-			d.wake(desktopWatchWaiting)
-		}
-	})
-}
+func (d desktopDeliverer) deliver(aiwire.WakeOut) string { return string(d.Deliver()) }
 
-func (d *wakingDeliverer) connected(context.Context, *home.Server) { d.stopWaiting() }
+func (d desktopDeliverer) connected(context.Context, *home.Server) { d.StopWaiting() }
 
-func (d *wakingDeliverer) stopWaiting() {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	if d.waiting != nil {
-		d.waiting.Stop()
-		d.waiting = nil
-	}
-}
-
-func (d *wakingDeliverer) deliver(aiwire.WakeOut) string {
-	// 接続時の処理は別の goroutine で、最初の知らせが先に来ることもある。
-	d.stopWaiting()
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	return d.wake(aiwire.WakeCallText)
-}
-
-// wake は mu を持って呼ぶ。
-func (d *wakingDeliverer) wake(line string) string {
-	if d.woken+1 >= d.most {
-		line += " " + watchEndsText
-	}
-	if _, err := fmt.Fprintln(d.out, line); err != nil {
-		return aiwire.WakeFailed
-	}
-	d.woken++
-	return aiwire.WakeWoken
-}
-
-func (d *wakingDeliverer) enough() bool {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	return d.woken >= d.most
-}
-
-func (d *wakingDeliverer) close() { d.stopWaiting() }
+func (d desktopDeliverer) close() { d.StopWaiting() }

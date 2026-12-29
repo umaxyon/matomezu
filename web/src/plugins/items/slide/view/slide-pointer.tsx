@@ -42,16 +42,7 @@ import {
   withSmoothGrips,
 } from "../curve"
 import { CURVE_DRAW, CURVE_POINT_PICK, type CurveDraw } from "../curve-draw"
-import {
-  drawnByEnds,
-  KEEP_FRAME,
-  lineRuleOf,
-  movedHandleProps,
-  NOT_LINE,
-  NOT_TEXT_ITEM,
-  squarable,
-  textItemRuleOf,
-} from "../item-rules"
+import { drawnByEnds, KEEP_FRAME, movedHandleProps, NOT_TEXT_ITEM, squarable, textItemRuleOf } from "../item-rules"
 import { kit } from "../kit"
 import {
   CLICK,
@@ -367,14 +358,13 @@ export function useSlidePointer({
       const rotation = rotatedTo(d.rotation, d.center, d.start, at, e.shiftKey ? 15 : undefined)
       setLive({ item: d.item, rect: d.rect, rotation })
     } else {
-      // なぞる点は、自由な線ならすべて、それ以外は始めと今の 2 つ
+      // なぞる点は、始めと今の 2 つ
       // 楕円・長方形は、Ctrl か Command を押していれば正円・正方形になるよう、縦横の長い方に揃える
       // 直線・矢印は、Shift を押していれば始めの点から 15 度ずつの向きに丸める
       const squared = squarable(catalog, d.item) && (e.ctrlKey || e.metaKey)
       const turned = drawnByEnds(catalog, d.item) && e.shiftKey
       const end = squared ? squaredEnd(d.start, at) : turned ? snappedTo15(d.start, at) : at
-      const line = lineRuleOf(catalog, d.item)
-      setDrawn(now => (line !== NOT_LINE && line.drawn === "free" ? [...(now ?? [d.start]), at] : [d.start, end]))
+      setDrawn([d.start, end])
     }
   }
   // 離したときに置く間（スクラップルックから掴んで運んでいる間など）は、離した所に置く（紙と同じく、ポインタから PLACE_OFFSET だけ左上を左上にする。置けたかを見て終えるのは運ぶ側）

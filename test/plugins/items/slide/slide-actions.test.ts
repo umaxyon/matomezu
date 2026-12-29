@@ -29,7 +29,6 @@ const CALLOUT = "@matomezu/slide:slide-callout"
 const ELLIPSE = "@matomezu/slide:slide-ellipse"
 const RECTANGLE = "@matomezu/slide:slide-rectangle"
 const LINE = "@matomezu/slide:slide-line"
-const FREE = "@matomezu/slide:slide-free-line"
 const CURVE = "@matomezu/slide:slide-curve"
 
 // 何も置いていないスライドのページ p1 を、バインダ 1 つに入れたブック b1
@@ -141,13 +140,8 @@ test("項目: 角度を書き、null で消せる。形に合わない項目は�
   s.perform(
     SLIDE_PLACE.id,
     {
-      item: FREE,
-      props: {
-        points: [
-          { x: 0, y: 0 },
-          { x: 1, y: 1 },
-        ],
-      },
+      item: LINE,
+      props: { from: { x: 0, y: 0 }, to: { x: 1, y: 1 } },
     },
     { page: s.page },
   )
@@ -157,7 +151,7 @@ test("項目: 角度を書き、null で消せる。形に合わない項目は�
   expect((s.slide()[0] as { props: { rotation?: number } }).props.rotation).toBe(45)
   expect(s.perform(SLIDE_UPDATE.id, { item: a, props: { rotation: null } }, { page: s.page }).ok).toBe(true)
   expect((s.slide()[0] as { props: { rotation?: number } }).props.rotation).toBeUndefined()
-  expect(s.perform(SLIDE_UPDATE.id, { item: a, props: { points: [{ x: 2, y: 0 }] } }, { page: s.page }).ok).toBe(false)
+  expect(s.perform(SLIDE_UPDATE.id, { item: a, props: { to: { x: 2, y: 0 } } }, { page: s.page }).ok).toBe(false)
   expect(s.perform(SLIDE_MOVE.id, { item: a, at: { x: -5, y: 7 } }, { page: s.page }).ok).toBe(true)
   expect(s.perform(SLIDE_REORDER.id, { item: a, to: "front" }, { page: s.page }).ok).toBe(true)
   expect(s.slide().map(i => i.id)).toEqual([b, a])

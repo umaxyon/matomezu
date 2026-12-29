@@ -5,7 +5,6 @@ export const SLIDE_MESSAGES = defineMessages({
   Slide: { en: "Slide", ja: "スライド" },
   "Text frame": { en: "Text frame", ja: "文字枠" },
   Callout: { en: "Callout", ja: "吹き出し" },
-  "Free line": { en: "Free line", ja: "自由な線" },
   Curve: { en: "Curve", ja: "曲線" },
   "Curve grip": { en: "Curve grip", ja: "曲がりのつまみ" },
   Open: { en: "Open", ja: "開く" },

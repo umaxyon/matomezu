@@ -1,5 +1,5 @@
 // Rules the screen uses for a game with another host (functions that do not read React): the hosts and players listed in the start dialog, the settings changed during the game, and the settings restored
-import { type Changed, type Game, isActive, type Player } from ".."
+import { type Changed, type Game, isActive, type Player } from "../record"
 
 export const PLUGIN_ID = "@umaxyon/minigames"
 export const UNKNOWN = "unknown"

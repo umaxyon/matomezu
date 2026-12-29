@@ -1113,7 +1113,6 @@ Removing or renaming an id listed here counts as a breaking change of the plugin
 - `@matomezu/slide:slide-callout`
 - `@matomezu/slide:slide-curve`
 - `@matomezu/slide:slide-ellipse`
-- `@matomezu/slide:slide-free-line`
 - `@matomezu/slide:slide-line`
 - `@matomezu/slide:slide-pattern`
 - `@matomezu/slide:slide-rectangle`

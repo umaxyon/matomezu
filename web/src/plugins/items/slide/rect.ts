@@ -185,18 +185,6 @@ export function drawnRect(points: readonly Point[], min: number | Size): { rect:
   }
 }
 
-// 点の並びを間引く（隣の点との間が dist 未満の点を捨てる。最後の点は残す）。ドラッグで描いた線の点を増やしすぎない
-export function thinned(points: readonly Point[], dist: number): Point[] {
-  const out: Point[] = []
-  for (const p of points) {
-    const last = out.at(-1)
-    if (!last || Math.hypot(p.x - last.x, p.y - last.y) >= dist) out.push(p)
-  }
-  const end = points.at(-1)
-  if (end && out.at(-1) !== end) out.push(end)
-  return out
-}
-
 // 枠の幅を oldW から w にする倍率で拡大したときの、文字の大きさ fontSize の新しい値（幅の倍率で変え、小数 2 桁に丸める）
 export const scaledFontSize = (fontSize: number, w: number, oldW: number): number =>
   Math.round(((fontSize * w) / oldW) * 100) / 100

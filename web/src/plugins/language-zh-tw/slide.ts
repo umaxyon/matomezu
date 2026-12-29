@@ -5,7 +5,6 @@ export const ZH_TW_SLIDE = {
   "@matomezu/slide:Slide": "投影片",
   "@matomezu/slide:Text frame": "文字框",
   "@matomezu/slide:Callout": "氣泡",
-  "@matomezu/slide:Free line": "自由線條",
   "@matomezu/slide:Curve": "曲線",
   "@matomezu/slide:Curve grip": "曲線控制點",
   "@matomezu/slide:Open": "開啟",

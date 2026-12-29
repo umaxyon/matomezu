@@ -14,7 +14,7 @@ import {
 } from "../../../../web/src/plugins/items/slide/item-rules"
 import { CALLOUT_TAIL } from "../../../../web/src/plugins/items/slide/props"
 import { fractionIn, pointsOnPaper } from "../../../../web/src/plugins/items/slide/rect"
-import { CALLOUT, FREE_LINE, STRAIGHT_LINE } from "../../../../web/src/plugins/items/slide/slide"
+import { CALLOUT, STRAIGHT_LINE } from "../../../../web/src/plugins/items/slide/slide"
 import { CORE_CATALOG } from "../../../support"
 
 // 種類 item の、定義に書いた線の点の変換
@@ -36,13 +36,11 @@ test("直線: 項目が無ければ枠の左上から右下、あれば from・t
   expect(lineOf(STRAIGHT_LINE.id).props(linePointsOf(CORE_CATALOG, STRAIGHT_LINE.id, props))).toEqual(props)
 })
 
-test("自由な線: 点の並びをそのまま出し、そのまま項目に戻せる。線でない種類は点が無い", () => {
+test("線でない種類は点が無い", () => {
   const points = [
     { x: 0, y: 0 },
-    { x: 0.5, y: 1 },
-    { x: 1, y: 0 },
+    { x: 1, y: 1 },
   ]
-  expect(lineOf(FREE_LINE.id).props(linePointsOf(CORE_CATALOG, FREE_LINE.id, { points }))).toEqual({ points })
   expect(linePointsOf(CORE_CATALOG, "other:item", { points })).toEqual([])
 })
 

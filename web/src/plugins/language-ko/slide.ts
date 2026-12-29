@@ -5,7 +5,6 @@ export const KO_SLIDE = {
   "@matomezu/slide:Slide": "슬라이드",
   "@matomezu/slide:Text frame": "텍스트 프레임",
   "@matomezu/slide:Callout": "말풍선",
-  "@matomezu/slide:Free line": "자유선",
   "@matomezu/slide:Curve": "곡선",
   "@matomezu/slide:Curve grip": "곡선 손잡이",
   "@matomezu/slide:Open": "열기",
