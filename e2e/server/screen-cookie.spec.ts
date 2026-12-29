@@ -1,4 +1,7 @@
 import { cookieCode, expect, test } from "../fixtures"
+import { openLibraryScreen } from "../helpers/library"
+import { openNewBookDialog } from "../helpers/new-book"
+import { storedBooks } from "../helpers/stored"
 import { CONTROL_CENTER_URL } from "../helpers/url"
 
 // 画面 cookie を持たないブラウザは、画面の入口（データも perform も）を断られ、画面に開き方の案内が出る。コードで画面 cookie を渡すと使える
@@ -34,4 +37,23 @@ test("開き方の案内のコピーを押すと、コマンドがクリップ�
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("matomezu open")
   await expect(page.getByRole("button", { name: "コピー", exact: true })).toBeVisible()
   await context.close()
+})
+
+// 同じブラウザの別のタブで open の URL を開き、両方から書庫にブックを作る
+test("もう一度 open しても先に開いた窓と新しい窓の両方で編集できる", async ({ page, context, host }) => {
+  await page.goto("/")
+  await openLibraryScreen(page)
+  const next = await context.newPage()
+  await next.goto(`${host.url}/cookie?code=${await cookieCode(host)}`)
+  await openLibraryScreen(next)
+  for (const [tab, title] of [
+    [page, "First"],
+    [next, "Second"],
+  ] as const) {
+    await tab.bringToFront()
+    const dialog = await openNewBookDialog(tab)
+    await tab.keyboard.type(title)
+    await dialog.getByRole("button", { name: "作成" }).click()
+    await expect.poll(async () => (await storedBooks(tab.request)).map(book => book.title)).toContain(title)
+  }
 })

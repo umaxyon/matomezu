@@ -230,8 +230,8 @@ type Visit struct {
 	From    string
 }
 
-// Redeem は常駐がブラウザを開く URL のコードを 1 度だけ受け付け、新しい鍵（利用者の役）を作って返す。コードが無い・使った・期限切れなら false
-func (p *ScreenCookies) Redeem(code string, v Visit) (secret string, ok bool) {
+// Redeem は常駐がブラウザを開く URL のコードを 1 度だけ受け付け、利用者の役の鍵を返す。今の鍵がその役で使えるときは、開いている窓が使い続けられるようにそのまま返す。コードが無い・使った・期限切れなら false
+func (p *ScreenCookies) Redeem(code, current string, v Visit) (secret string, ok bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	now := p.now()
@@ -239,6 +239,9 @@ func (p *ScreenCookies) Redeem(code string, v Visit) (secret string, ok bool) {
 	delete(p.codes, code)
 	if !found || !exp.After(now) {
 		return "", false
+	}
+	if key, ok := p.findLocked(current, v, now); ok && key.Role == CookieRoleUser {
+		return current, true
 	}
 	return p.addKeyLocked(CookieRoleUser, v, now), true
 }
@@ -321,13 +324,17 @@ func (p *ScreenCookies) persist() {
 // find は鍵の CookieKey（合えば最後に使った時刻を更新し、しばらく経っていれば保存し直す）。
 // 名前を覚えていない鍵（名前を覚える前に作った物）は、使ったブラウザ v の名前を覚えて保存し直す（開いた所は作ったときの物のまま）
 func (p *ScreenCookies) find(secret string, v Visit) (CookieKey, bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.findLocked(secret, v, p.now())
+}
+
+// findLocked はロックを持ったまま鍵を確かめ、使った時刻を更新する
+func (p *ScreenCookies) findLocked(secret string, v Visit, now time.Time) (CookieKey, bool) {
 	if secret == "" {
 		return CookieKey{}, false
 	}
 	h := hashOf(secret)
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	now := p.now()
 	if d, ok := p.draws[h]; ok {
 		return CookieKey{Hash: h, Role: CookieRoleDraw}, d.expires.After(now)
 	}
@@ -576,12 +583,15 @@ const octetStream = "application/octet-stream"
 func (o Options) giveCookie(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
-	secret, ok := o.Cookies.Redeem(r.URL.Query().Get("code"), visitOf(r))
+	current := cookieSecret(r)
+	secret, ok := o.Cookies.Redeem(r.URL.Query().Get("code"), current, visitOf(r))
 	if !ok {
 		http.Error(w, "the cookie code is not valid", http.StatusForbidden)
 		return
 	}
-	setScreenCookie(w, r, secret)
+	if secret != current {
+		setScreenCookie(w, r, secret)
+	}
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
