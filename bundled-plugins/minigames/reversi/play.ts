@@ -4,14 +4,14 @@ import type { Payload } from "matomezu"
 import { kit } from "../kit"
 import { counts, winnerOf } from "./game/rules"
 import { GAME, type Game, isHere, MOVE, NO_GAME, onTurn, usersTurn } from "./record"
-import { relayFrom, relayOf } from "./to-peer"
+import { relayOf } from "./to-peer"
 import { moved, withTurnLetter } from "./turn"
 
 // After a player of this host puts: send the move to the paired host, and if the next is an AI of this host, send to that AI
 function afterLocalMove(after: Game, ctx: { newId(): string; now: string }): { next: Game; payloads: Payload[] } {
   const relayed = relayOf(after, () => ctx.newId())
   const { next, payloads } = withTurnLetter(relayed.next, () => ctx.newId(), ctx.now)
-  return { next, payloads: [...relayed.payloads.map(p => relayFrom(next, p)), ...payloads] }
+  return { next, payloads: [...relayed.payloads, ...payloads] }
 }
 
 // The user puts the disc of the current turn (only when the turn is a user of this host). In a game with the paired host, send the move; if the next is an AI of this host, send that AI a letter

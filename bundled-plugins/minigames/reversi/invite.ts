@@ -1,12 +1,11 @@
 // A game with the paired host until it starts: it arrives, the user accepts or refuses it, and the paired host accepts
 
-import { type Payload, z } from "matomezu"
+import { z } from "matomezu"
 import { kit } from "../kit"
 import { playersSeenFrom, RULES_VERSION } from "./game/peer"
 import { initialBoard } from "./game/rules"
-import { GAME_RELAY_ACCEPT_ID, GAME_UNDELIVERED_ID } from "./receivers"
 import { CHANGED, GAME, type Game, isActive, NO_GAME, PLAYER, type Status } from "./record"
-import { endToPeer } from "./to-peer"
+import { acceptOf, endToPeer } from "./to-peer"
 import { withTurnLetter } from "./turn"
 
 // Make a game that arrived from the paired host (this host's user accepts it on the screen). Refuse if a game is being played on this host
@@ -53,16 +52,12 @@ export const GAME_ACCEPT = kit.defineAction({
     if (now === "none") return NO_GAME
     if (now.status !== "awaiting-user" || !now.peer?.game)
       return { declined: "The game is not waiting to be accepted." }
-    const accept: Payload = {
-      id: ctx.newId(),
-      to: { receiver: GAME_RELAY_ACCEPT_ID, on: now.peer.game, hostId: now.peer.hostId },
-      args: { game: now.id },
-      undelivered: { receiver: GAME_UNDELIVERED_ID, on: now.id },
-    }
+    const envelope = ctx.newId()
+    const accept = acceptOf(now, now.peer.hostId, now.peer.game, envelope)
     const playing: Game = {
       ...now,
       status: "playing",
-      acceptSent: { envelope: accept.id as string },
+      acceptSent: { envelope },
       ...(args.changed ? { changed: args.changed } : {}),
     }
     const { next, payloads } = withTurnLetter(playing, () => ctx.newId(), ctx.now)

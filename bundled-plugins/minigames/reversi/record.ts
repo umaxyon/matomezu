@@ -97,3 +97,12 @@ export const onTurn = (g: Game): Player => playerOn(g, g.turn)
 
 // Whether it is a turn the user can put (in a game being played, the turn is a user of this host)
 export const usersTurn = (g: Game) => g.status === "playing" && onTurn(g).kind === "user" && isHere(onTurn(g))
+
+// The game ended for a reason of the other side or of a letter: it waits for nothing
+export const endedFor = (g: Game, endReason: string): Game => ({
+  ...g,
+  status: "ended",
+  endReason,
+  waiting: undefined,
+  waitUntil: undefined,
+})

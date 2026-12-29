@@ -3,7 +3,7 @@
 import { z } from "matomezu"
 import { kit } from "../kit"
 import { RULES_VERSION, relayDecision } from "./game/peer"
-import { END_REASON, GAME, isActive, isHere, NO_GAME, onTurn } from "./record"
+import { END_REASON, endedFor, GAME, isActive, isHere, NO_GAME, onTurn } from "./record"
 import { moved, withTurnLetter } from "./turn"
 
 // A move played on the paired host (only the reversi of the paired host sends this). n is the move number (from 1): if it is the next move, put it; if it is the same move already in, it is already accepted; otherwise refuse.
@@ -50,15 +50,6 @@ export const GAME_RELAY_END = kit.defineAction({
     if (ctx.received?.from.kind === "matomezu" || ctx.received?.from.hostId !== now.peer?.hostId)
       return { declined: "Only the paired host of this game ends it." }
     if (!isActive(now.status)) return { next: now, result: {} }
-    return {
-      next: {
-        ...now,
-        status: "ended",
-        endReason: args.reason === "declined" ? "declined" : "peer-ended",
-        waiting: undefined,
-        waitUntil: undefined,
-      },
-      result: {},
-    }
+    return { next: endedFor(now, args.reason === "declined" ? "declined" : "peer-ended"), result: {} }
   },
 })

@@ -1,9 +1,42 @@
-// What a game sends to the reversi of the paired host
-
+// What a game sends to the reversi of the paired host: the invitation, the acceptance, a move and the end.
+// The other host can have another version of this pack: its receivers refuse args of another shape
 import type { Payload } from "matomezu"
 import { type Move, RULES_VERSION } from "./game/peer"
-import { GAME_RELAY_END_ID, GAME_RELAY_MOVE_ID, GAME_UNDELIVERED_ID } from "./receivers"
+import {
+  GAME_INVITE_RECEIVE_ID,
+  GAME_RELAY_ACCEPT_ID,
+  GAME_RELAY_END_ID,
+  GAME_RELAY_MOVE_ID,
+  GAME_UNDELIVERED_ID,
+} from "./receivers"
 import type { Game } from "./record"
+
+// Where the undelivered result of a letter of the game goes
+const undelivered = (game: Game) => ({ receiver: GAME_UNDELIVERED_ID, on: game.id })
+
+// Ask the paired host to play the game
+export const inviteOf = (game: Game, hostId: string, id: string): Payload => ({
+  id,
+  to: { receiver: GAME_INVITE_RECEIVE_ID, hostId },
+  args: { game: game.id, players: game.players, rules: RULES_VERSION },
+  undelivered: undelivered(game),
+})
+
+// Tell the paired host that the user accepted its game (on is the id of the game there)
+export const acceptOf = (game: Game, hostId: string, on: string, id: string): Payload => ({
+  id,
+  to: { receiver: GAME_RELAY_ACCEPT_ID, on, hostId },
+  args: { game: game.id },
+  undelivered: undelivered(game),
+})
+
+// Move number n of the game (on is the id of the game on the paired host)
+export const moveOf = (game: Game, hostId: string, on: string, id: string, n: number, m: Move): Payload => ({
+  id,
+  to: { receiver: GAME_RELAY_MOVE_ID, on, hostId },
+  args: { n, x: m.x, y: m.y, rules: RULES_VERSION },
+  undelivered: undelivered(game),
+})
 
 // Send a move played by a player of this host to the copy on the paired host (only a game with the paired host). If undelivered, to reversi-undelivered
 export function relayOf(game: Game, newId: () => string): { next: Game; payloads: Payload[] } {
@@ -12,20 +45,9 @@ export function relayOf(game: Game, newId: () => string): { next: Game; payloads
   const n = game.moves.length
   return {
     next: { ...game, relay: { envelope, n, x: game.last.x, y: game.last.y } },
-    payloads: [relayMove(game.peer.hostId, game.peer.game, envelope, n, game.last)],
+    payloads: [moveOf(game, game.peer.hostId, game.peer.game, envelope, n, game.last)],
   }
 }
-
-export const relayMove = (hostId: string, on: string, id: string, n: number, m: Move): Payload => ({
-  id,
-  to: { receiver: GAME_RELAY_MOVE_ID, on, hostId },
-  args: { n, x: m.x, y: m.y, rules: RULES_VERSION },
-  undelivered: { receiver: GAME_UNDELIVERED_ID, on: "" },
-})
-
-// The destination of the undelivered result is the game that was sent (on is decided when sending)
-export const relayFrom = (game: Game, p: Payload): Payload =>
-  "undelivered" in p && p.undelivered ? { ...p, undelivered: { ...p.undelivered, on: game.id } } : p
 
 // Send the end to the paired host (in a game with the paired host, when the copy on the other side is known)
 export const endToPeer = (game: Game, reason: string): Payload[] =>

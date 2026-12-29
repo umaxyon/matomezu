@@ -1,11 +1,11 @@
 // Start a game
 
-import { type Payload, z } from "matomezu"
+import { z } from "matomezu"
 import { kit } from "../kit"
-import { after, FIRST_WAIT_MS, RULES_VERSION } from "./game/peer"
+import { after, FIRST_WAIT_MS } from "./game/peer"
 import { initialBoard } from "./game/rules"
-import { GAME_INVITE_RECEIVE_ID, GAME_UNDELIVERED_ID } from "./receivers"
 import { CHANGED, GAME, type Game, isActive, PLAYER, type Player } from "./record"
+import { inviteOf } from "./to-peer"
 import { withTurnLetter } from "./turn"
 
 // The host of the player who is on the paired host (undefined if none; players of two hosts cannot be chosen)
@@ -49,16 +49,10 @@ export const GAME_START = kit.defineAction({
     }
     if (host) {
       const id = ctx.newId()
-      const invite: Payload = {
-        id,
-        to: { receiver: GAME_INVITE_RECEIVE_ID, hostId: host },
-        args: { game: game.id, players: args.players, rules: RULES_VERSION },
-        undelivered: { receiver: GAME_UNDELIVERED_ID, on: game.id },
-      }
       return {
         next: { ...game, waiting: id, waitUntil: after(ctx.now, FIRST_WAIT_MS) },
         result: { game: game.id },
-        payloads: [invite],
+        payloads: [inviteOf(game, host, id)],
       }
     }
     const { next, payloads } = withTurnLetter(game, () => ctx.newId(), ctx.now)

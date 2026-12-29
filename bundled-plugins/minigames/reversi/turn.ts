@@ -8,11 +8,16 @@ import { type Game, isHere, onTurn, playerName, playerOn } from "./record"
 
 const sideName = (side: Side) => (side === 1 ? "1P (X, first)" : "2P (O, second)")
 
+// The places the side on turn can put, as the AI reads them
+const squares = (game: Game) =>
+  legalMoves(game.board, game.turn)
+    .map(m => `${squareName(m.x, m.y)} (x=${m.x}, y=${m.y})`)
+    .join(", ")
+
 // The letter to the AI whose turn it is (in English; the board picture, the places it can put, how to reply). The reply goes to reversi-move-receive, and if it does not arrive, to reversi-undelivered
 function turnLetter(game: Game, id: string): Payload | null {
   const p = onTurn(game)
   if (p.kind !== "ai" || !isHere(p)) return null
-  const moves = legalMoves(game.board, game.turn)
   const c = counts(game.board)
   const other = playerOn(game, otherSide(game.turn))
   const text = [
@@ -21,7 +26,7 @@ function turnLetter(game: Game, id: string): Payload | null {
     "",
     boardText(game.board),
     "",
-    `Your legal moves: ${moves.map(m => `${squareName(m.x, m.y)} (x=${m.x}, y=${m.y})`).join(", ")}.`,
+    `Your legal moves: ${squares(game)}.`,
     "Choose one and reply with send_message replyTo and args {x, y} (x is the column a-h as 0-7, y is the row 1-8 as 0-7). A move that is not legal is refused with the reason; reply again.",
   ].join("\n")
   return {
@@ -55,8 +60,7 @@ export function withTurnLetter(game: Game, newId: () => string, now: string): { 
 export function moved(game: Game, x: number, y: number): Game | string {
   const board = place(game.board, game.turn, x, y)
   if (board === null) {
-    const moves = legalMoves(game.board, game.turn).map(m => `${squareName(m.x, m.y)} (x=${m.x}, y=${m.y})`)
-    return `${squareName(x, y)} is not a legal move. Legal moves: ${moves.join(", ")}.`
+    return `${squareName(x, y)} is not a legal move. Legal moves: ${squares(game)}.`
   }
   const turn = nextTurn(board, game.turn)
   const base = {

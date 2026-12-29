@@ -3,8 +3,8 @@
 import { UNDELIVERED_ARGS, z } from "matomezu"
 import { kit } from "../kit"
 import { after, EXTEND_WAIT_MS } from "./game/peer"
-import { GAME, type Game, isActive, NO_GAME } from "./record"
-import { endToPeer, relayFrom, relayMove } from "./to-peer"
+import { endedFor, GAME, type Game, isActive, NO_GAME } from "./record"
+import { endToPeer, moveOf } from "./to-peer"
 import { withDeadline, withTurnLetter } from "./turn"
 
 // A letter was undelivered: if it was the letter to the AI whose turn it is, the move to the paired host, or the acceptance, stop the game (keep the reason),
@@ -19,23 +19,14 @@ export const GAME_UNDELIVERED = kit.defineAction({
   run: (now, args) => {
     if (now === "none") return NO_GAME
     if (now.status === "awaiting-peer" && args.envelope === now.waiting)
-      return {
-        next: {
-          ...now,
-          status: "ended",
-          endReason: args.detail ?? args.reason,
-          waiting: undefined,
-          waitUntil: undefined,
-        },
-        result: {},
-      }
+      return { next: endedFor(now, args.detail ?? args.reason), result: {} }
     if (now.status !== "playing")
       return { declined: "The game is not being played, and the letter is not the one it waits for." }
     // The acceptance did not arrive (the sender is no longer waiting, or cannot be reached): the game does not start
     // If the other side refused, the other side had stopped waiting to accept (peer-cancelled)
     if (args.envelope === now.acceptSent?.envelope) {
       const endReason = args.reason === "declined" ? "peer-cancelled" : (args.detail ?? args.reason)
-      return { next: { ...now, status: "ended", endReason, waiting: undefined, waitUntil: undefined }, result: {} }
+      return { next: endedFor(now, endReason), result: {} }
     }
     if (args.envelope === now.waiting || args.envelope === now.relay?.envelope)
       return {
@@ -62,7 +53,7 @@ export const GAME_RESUME = kit.defineAction({
     const r = now.relay
     if (r && now.peer?.game && r.n === now.moves.length) {
       const envelope = ctx.newId()
-      const again = relayFrom(playing, relayMove(now.peer.hostId, now.peer.game, envelope, r.n, r))
+      const again = moveOf(playing, now.peer.hostId, now.peer.game, envelope, r.n, r)
       return {
         next: { ...withDeadline(playing, ctx.now), relay: { ...r, envelope } },
         result: { game: now.id },
