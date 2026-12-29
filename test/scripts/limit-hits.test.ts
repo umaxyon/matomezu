@@ -220,6 +220,12 @@ test("opencode の裏のサーバーが止まったら、画面が生きてい�
   expect(done(collect(none, lines, known), known, live)).toMatchObject([{ stopped: ["a.scope"], commands: {} }])
 })
 
+test("ほかの AI が中から起こした opencode のサーバーは、親を失っても、その AI に数えない", () => {
+  const serve = ["opencode", "serve", "--service"]
+  const procs = [proc(1, 0, ["claude"]), proc(2, 1, ["bash"]), proc(3, 2, serve), proc(4, 0, serve)]
+  expect([...sessionsIn(procs).values()].map(ps => ps.map(p => p.pid))).toEqual([[1]])
+})
+
 test("画面を閉じて opencode のサーバーだけが残っても、控えの作業フォルダは画面の物のまま", () => {
   const server = proc(21, 20, ["opencode", "serve", "--service"])
   const opened = remember({}, [{ ...proc(20, 1, ["opencode"]), cwd: "/w/wt" }, server], [], 0, () => undefined)

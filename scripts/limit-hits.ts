@@ -120,7 +120,8 @@ export function sessionScope(cgroup: string): string | undefined {
 const isRun = (p: Proc) => baseName(p.argv[0] ?? "") === "matomezu"
 
 // opencode の、画面の会話を動かす裏のサーバー
-const isServer = (p: Proc) => baseName(p.argv[0] ?? "") === "opencode" && p.argv[1] === "serve"
+const isOpencode = (p: Proc) => baseName(p.argv[0] ?? "") === "opencode"
+const isServer = (p: Proc) => isOpencode(p) && p.argv[1] === "serve"
 
 // scope ごとの、セッションの頭と、頭が matomezu run ならその子の AI、頭が opencode の画面ならその子のサーバー。
 // AI が中から流した別の AI（claude -p など）は入れない
@@ -139,9 +140,16 @@ export function sessionsIn(procs: Proc[]): Map<string, Proc[]> {
     const scope = sessionScope(p.cgroup)
     if (!scope || !isSession(p)) continue
     const up = above(p)
-    if (up && !((isRun(up) || isServer(p)) && !above(up))) continue
+    if (up && !((isRun(up) || (isServer(p) && isOpencode(up))) && !above(up))) continue
     found.set(scope, [...(found.get(scope) ?? []), p])
   }
+  // ほかの AI が中から起こした opencode は、画面が閉じるとサーバーだけが親を失って残る。その AI の控えに入れない
+  for (const [scope, ps] of found)
+    if (ps.some(p => !isRun(p) && !isOpencode(p)))
+      found.set(
+        scope,
+        ps.filter(p => !isServer(p)),
+      )
   return found
 }
 

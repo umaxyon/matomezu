@@ -229,7 +229,8 @@ const inMatomezu = (cgroup: string) => cgroup.split("/").includes(ALL.slice)
 // 頭は、ours の cwd を持ち、matomezu.slice の外にいて、親がセッションでない物。移すのは頭と、頭と同じ cgroup にいる子孫
 // （子孫のうち、テストの枠などすでに別の所に入った物は動かさない）
 // opencode の会話を動かすのは、どの画面もつなぐ 1 つの裏のサーバーで、最初の画面の子として起きる。会話ごとには分けられないので、その画面の scope に一緒に入れる
-// （サーバーの cwd はホームなので、worktree の外の画面が起こしたサーバーは拾わない。そのサーバーで動く worktree の会話も、枠の外のまま）
+// （サーバーの cwd はホームなので、worktree の外の画面が起こしたサーバーは拾わない。そのサーバーで動く worktree の会話も、枠の外のまま。
+// worktree の画面が起こした物も、拾う前に画面が閉じると拾えない）
 export function adoptPlan(procs: Proc[], ours: (cwd: string) => boolean): Move[] {
   const byPid = new Map(procs.map(p => [p.pid, p]))
   const moves: Move[] = []
