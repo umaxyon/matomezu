@@ -3,8 +3,9 @@
 import type { BulkStep } from "matomezu"
 import { NO_HOST_PEERS, useHostPeers, useRecords } from "matomezu/ui"
 import { useMemo } from "react"
-import { type Changed, GAME, type Game, isActive } from "."
+import { type Changed, isActive } from "."
 import { type PairedHostSettings, type PeerLook, settingsAfterRestore } from "./game/choices"
+import { useGames } from "./use-game"
 
 // The state of the paired host (empty if the resident has not told it yet)
 export function usePeers(): readonly PeerLook[] {
@@ -35,7 +36,7 @@ export function settingSteps(pairedHost: string, values: Changed["from"]): BulkS
 // The base for deciding the settings a game needs: the current settings with the restore of an ended but not yet restored game applied (the next game takes over the role of restoring)
 export function useSettingsBase(): readonly PairedHostSettings[] {
   const settings = usePairedHostSettings()
-  const games = useRecords(GAME.id, { where: [] }) as readonly Game[]
+  const games = useGames()
   const pending = games.flatMap(g => (g.changed && !g.restored && !isActive(g.status) ? [g.changed] : []))
   return settingsAfterRestore(settings, pending)
 }

@@ -1,24 +1,17 @@
-import {
-  type Bookmark,
-  LETTER_ICON,
-  useMessages,
-  useOpenDialogInRecentStage,
-  useRecords,
-  useShowBookmarks,
-} from "matomezu/ui"
+import { type Bookmark, LETTER_ICON, useMessages, useOpenDialogInRecentStage, useShowBookmarks } from "matomezu/ui"
 import { useEffect, useMemo, useState } from "react"
 import { kit } from "../kit"
-import { ACCEPT_DIALOG, GAME, type Game } from "."
+import { ACCEPT_DIALOG } from "."
 import { needsCard } from "./game/choices"
 import { useBoardShown, useShowReversi } from "./show-reversi"
-import { useLatestGame, usePassed } from "./use-game"
+import { useGames, useLatestGame, usePassed } from "./use-game"
 
 // Bookmark: a game that arrived from the paired host (pressing it opens the accept dialog), and a game that needs a card on the board (no response or stopped; pressing it opens the reversi screen)
 export function ReversiBookmarks() {
   const t = useMessages(kit)
   const open = useOpenDialogInRecentStage()
   const showReversi = useShowReversi()
-  const games = useRecords(GAME.id, { where: [] }) as readonly Game[]
+  const games = useGames()
   const latest = useLatestGame()
   const passed = usePassed(latest?.waitUntil)
   const shown = useBoardShown()

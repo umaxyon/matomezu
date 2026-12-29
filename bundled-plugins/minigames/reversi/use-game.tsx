@@ -6,6 +6,12 @@ import { GAME, type Game } from "."
 import { endedByOther } from "./game/choices"
 import { isPast } from "./game/peer"
 
+// Every game this host keeps
+export const useGames = () => useRecords(GAME.id, { where: [] }) as readonly Game[]
+
+// The player of the paired host (1P if both are players of this host)
+export const peerPlayer = (game: Game) => game.players.find(p => p.hostId !== undefined) ?? game.players[0]
+
 // The most recently started game (Start plays this again; other games are not kept)
 export function useLatestGame(): Game | undefined {
   const games = useRecords(GAME.id, { where: [], order: { key: "startedAt", dir: "desc" }, limit: 1 })

@@ -1,12 +1,13 @@
-import { ActionButton, Dialog, type DialogProps, EmojiText, useActions, useMessages, useRecords } from "matomezu/ui"
+import { ActionButton, Dialog, type DialogProps, EmojiText, useActions, useMessages } from "matomezu/ui"
 import { kit } from "../kit"
-import { GAME, GAME_ACCEPT, GAME_DECLINE, type Game } from "."
+import { GAME_ACCEPT, GAME_DECLINE } from "."
 import { neededSettings } from "./game/choices"
 import { useLooks } from "./look"
 import { settingSteps, useSettingsBase } from "./paired-host"
 import { SettingsRowsView } from "./SettingsRows"
 import { useShowReversi } from "./show-reversi"
 import styles from "./ui.module.css"
+import { peerPlayer, useGames } from "./use-game"
 
 // Dialog to accept or refuse a game that arrived from the paired host: the players and the rows of missing settings. When accepted, go to the board (the reversi screen of the control center)
 export function AcceptDialogView({ args, onClose }: DialogProps<{ game: string }>) {
@@ -15,7 +16,7 @@ export function AcceptDialogView({ args, onClose }: DialogProps<{ game: string }
   const lookOf = useLooks()
   const settings = useSettingsBase()
   const showReversi = useShowReversi()
-  const game = (useRecords(GAME.id, { where: [] }) as readonly Game[]).find(g => g.id === args.game)
+  const game = useGames().find(g => g.id === args.game)
   if (game?.status !== "awaiting-user") {
     return (
       <Dialog title={t("A game from another host")} width={420} onClose={onClose}>
@@ -27,7 +28,7 @@ export function AcceptDialogView({ args, onClose }: DialogProps<{ game: string }
     )
   }
   const changed = neededSettings(game.players, settings)
-  const from = lookOf(game.players.find(p => p.hostId !== undefined) ?? game.players[0]).name
+  const from = lookOf(peerPlayer(game)).name
   // Switch to the board inside the pressed handler (so the browser history gets one entry)
   const accept = () => {
     onClose()

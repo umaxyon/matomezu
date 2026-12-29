@@ -7,7 +7,7 @@ import { counts, type Side } from "./game/rules"
 import { useLooks } from "./look"
 import { StoneView } from "./StoneView"
 import styles from "./ui.module.css"
-import { useCurrentGame } from "./use-game"
+import { peerPlayer, useCurrentGame } from "./use-game"
 
 // One side of the footer: disc, name, first or second, current disc count (while playing, the side not on turn is faded)
 function PlayerSideView({ game, side }: { game: Game; side: Side }) {
@@ -50,7 +50,7 @@ export function ReversiFooterView() {
       </Panel>
     )
   const onTurn = lookOf(playerOn(game, game.turn))
-  const peerName = lookOf(game.players.find(p => p.hostId !== undefined) ?? game.players[0]).name
+  const peerName = lookOf(peerPlayer(game)).name
   const head =
     game.status === "awaiting-peer" ? (
       <EmojiText text={t("Waiting for {name} to answer", { name: peerName })} />

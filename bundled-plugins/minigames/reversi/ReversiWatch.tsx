@@ -1,10 +1,11 @@
-import { NO_MARQUEE, useActions, useArrivalMarquee, useRecords } from "matomezu/ui"
+import { NO_MARQUEE, useActions, useArrivalMarquee } from "matomezu/ui"
 import { useEffect, useRef } from "react"
 import { kit } from "../kit"
-import { GAME, GAME_RESTORED, type Game, isActive } from "."
+import { GAME_RESTORED, isActive } from "."
 import { type RestorePlan, restorePlan } from "./game/choices"
 import { useLooks } from "./look"
 import { settingSteps, usePairedHostSettings } from "./paired-host"
+import { peerPlayer, useGames } from "./use-game"
 
 // The invisible part at the root of the window: when a game arrives, run the marquee; and restore, as the user's operation, the settings changed for an ended game (only the items whose current value is still the changed value).
 // If a game that uses the same host's settings continues, do not restore but hand over the role of restoring (keep only restored). If the settings record has not arrived yet, wait.
@@ -12,14 +13,14 @@ import { settingSteps, usePairedHostSettings } from "./paired-host"
 export function ReversiWatch() {
   const { runBulk } = useActions()
   const lookOf = useLooks()
-  const games = useRecords(GAME.id, { where: [] }) as readonly Game[]
+  const games = useGames()
   const settings = usePairedHostSettings()
   const tried = useRef(new Map<string, RestorePlan["kind"]>()) // the game's id → what was tried since it ended
   const invites = games.filter(g => g.status === "awaiting-user")
   useArrivalMarquee(invites, came => {
     const g = came[0]
     if (!g) return NO_MARQUEE
-    const from = lookOf(g.players.find(p => p.hostId !== undefined) ?? g.players[0]).name
+    const from = lookOf(peerPlayer(g)).name
     return { message: kit.message("A game came from {name}"), params: { name: from } }
   })
   useEffect(() => {
