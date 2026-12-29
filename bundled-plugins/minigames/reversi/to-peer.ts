@@ -49,12 +49,13 @@ export function relayOf(game: Game, newId: () => string): { next: Game; payloads
   }
 }
 
-// Send the end to the paired host (in a game with the paired host, when the copy on the other side is known)
-export const endToPeer = (game: Game, reason: string): Payload[] =>
+// Send the end to the paired host (in a game with the paired host, when the copy on the other side is known).
+// id is new for each end: the paired host does a letter of the same id only once, and a game can start again on the same record
+export const endToPeer = (game: Game, id: string, reason: string): Payload[] =>
   game.peer?.game
     ? [
         {
-          id: `${game.id}-end`,
+          id,
           to: { receiver: GAME_RELAY_END_ID, on: game.peer.game, hostId: game.peer.hostId },
           args: { reason },
         },

@@ -164,6 +164,36 @@ test("on two hosts, accept and play in turn; sending the same move again is alre
   })
 })
 
+// A game can start again on the same record, and the other host does a letter of the same id only once
+test("each end of the same record is a letter of its own, whether the game was quit or declined", () => {
+  const players: [Player, Player] = [{ kind: "user" }, { kind: "user", hostId: "B" }]
+  const rematchEnd = (ended: Game, copy: string) => {
+    const again = game(run(GAME_START, ended, { players }))
+    expect(again.id).toBe(ended.id)
+    const playing = game(run(GAME_RELAY_ACCEPT, again, { game: copy }, ctxOf(fromHost("B"))))
+    return run(GAME_END, playing, {})?.payloads?.[0] as Sent
+  }
+
+  const a = game(run(GAME_START, "none", { players }))
+  const quit = run(GAME_END, game(run(GAME_RELAY_ACCEPT, a, { game: "b1" }, ctxOf(fromHost("B")))), {})
+  const first = quit?.payloads?.[0] as Sent
+  const second = rematchEnd(game(quit), "b2")
+  expect(second.to.on).toBe("b2")
+  expect(second.id).not.toBe(first.id)
+
+  const arrived = game(
+    run(
+      GAME_INVITE_RECEIVE,
+      "none",
+      { game: "b3", players: [players[1], players[0]], rules: 1 },
+      ctxOf(fromHost("B"), {}),
+    ),
+  )
+  const declined = run(GAME_DECLINE, arrived, {})
+  const refusal = declined?.payloads?.[0] as Sent
+  expect(rematchEnd(game(declined), "b4").id).not.toBe(refusal.id)
+})
+
 test("a game or a move of other rules is refused with the reason the screen tells", () => {
   const players: [Player, Player] = [{ kind: "user" }, { kind: "user", hostId: "B" }]
   expect(run(GAME_INVITE_RECEIVE, "none", { game: "g", players, rules: 2 }, ctxOf(fromHost("A"), {}))?.declined).toBe(
