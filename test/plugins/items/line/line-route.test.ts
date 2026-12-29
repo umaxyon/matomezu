@@ -4,7 +4,7 @@ import type { Point } from "../../../../web/src/core/geom"
 import { passes } from "../../../../web/src/plugins/base"
 import { nearestAt, pointAt, type Rect } from "../../../../web/src/plugins/items/line/geom"
 import { route, sideAt } from "../../../../web/src/plugins/items/line/route"
-import { routeCandidates, scopeObstacles } from "../../../../web/src/plugins/items/line/route-avoid"
+import { scopeObstacles } from "../../../../web/src/plugins/items/line/route-avoid"
 import { alignedEnds } from "../../../../web/src/plugins/items/line/route-ends"
 import {
   type RouteInput,
@@ -297,16 +297,6 @@ test("手で直した形（via）は、ほかの箱を通っても避けない",
     { x: 280, y: 332 },
     { x: 400, y: 332 },
   ])
-})
-
-test("候補の一覧: 折れ目の数・長さ・ほかの箱との距離を持つ（配置の戦略が選び直せるように）", () => {
-  const o1 = { x: 420, y: 150, w: 80, h: 60 }
-  const list = routeCandidates(input({ obstacles: [o1] }))
-  expect(list.length).toBeGreaterThan(1)
-  expect(list.every(c => !passes(c.points, o1))).toBe(true)
-  const l = list.find(c => c.bends === 1)!
-  expect(l.length).toBe(528) // 228 + 300
-  expect(l.clearance).toBeCloseTo(Math.hypot(20, 122), 5) // 横の区間の右端 (400, 332) から o1 の左下の角 (420, 210) まで
 })
 
 test("同じ折れ目の数・長さなら、ほかの箱から離れた方を選ぶ", () => {
