@@ -130,6 +130,10 @@ export function createConfirmedState({ during, lighten, logLine }: ConfirmedStat
       recordedCalls,
       tendedRecords,
     }),
+    // 読んだ物 data に、常駐が起動したときに版を移し替えたページの数があれば残す（常駐は 1 度しか渡さないので、状態を入れずに捨てる読みからも残す）
+    keepStartMigrated: (data: z.output<typeof DataSchema>) => {
+      if (data.migrated) startMigrated = data.migrated
+    },
     // 常駐が起動したときに版を移し替えたページの数を取り出す（1 度だけ知らせる）
     takeStartMigrated: () => {
       const migrated = startMigrated
@@ -186,7 +190,6 @@ export function createConfirmedState({ during, lighten, logLine }: ConfirmedStat
       )
       settings = data.settings ?? undefined
       if (data.unreadableBooks) unreadableBooks = data.unreadableBooks
-      if (data.migrated) startMigrated = data.migrated
       annotations = data.annotations ?? {}
       recordAnnotations = withRecordAnnotations({}, restoreRecordAnnotationsChanges(data.recordAnnotations))
       bookAnnotations = data.bookAnnotations ?? {}
