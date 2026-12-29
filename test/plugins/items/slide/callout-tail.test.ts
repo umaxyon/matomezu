@@ -2,6 +2,9 @@
 import { expect, test } from "bun:test"
 import { calloutTail, tailMaskRegion } from "../../../../web/src/plugins/items/slide/callout-tail"
 
+import { alignedFittedRect, pointsOnPaper } from "../../../../web/src/plugins/items/slide/rect"
+import { tailInFrame } from "../../../../web/src/plugins/items/slide/slide"
+
 const SIZE = { w: 200, h: 80 }
 
 test("先が本体の中なら尾は無い", () => {
@@ -33,4 +36,25 @@ test("線を分ける範囲は、本体の何倍も遠くへ伸ばした尾の�
   const points = calloutTail(SIZE, { x: -1000, y: 300 }, 20, 10, 12)
   expect(tailMaskRegion(SIZE, points, 2)).toEqual({ x: -1005, y: -5, width: 1210, height: 310 })
   expect(tailMaskRegion(SIZE, [], 1)).toEqual({ x: -3, y: -3, width: 206, height: 86 })
+})
+
+test("回した吹き出しを中央に寄せたまま縮めても、遠くの尾の先は紙の同じ所に残る", () => {
+  const rotation = 37
+  const rect = { x: 120, y: 90, w: 1280, h: 720 }
+  const tail = { x: -2, y: 3 }
+  const small = alignedFittedRect(rect, rotation, { w: 8, h: 8 }, "center", "middle")
+  const tip = tailInFrame(tail, { rect, rotation }, { rect: small, rotation })
+  expect(tip.x).toBeCloseTo(-399.5)
+  expect(tip.y).toBeCloseTo(225.5)
+  const [start] = pointsOnPaper(rect, rotation, [tail])
+  const [end] = pointsOnPaper(small, rotation, [tip])
+  expect(end?.x).toBeCloseTo(start!.x, 8)
+  expect(end?.y).toBeCloseTo(start!.y, 8)
+})
+
+test("字で幅が広がっても尾の割合を丸めず、書ける範囲を超えた所だけで止める", () => {
+  const frame = (w: number) => ({ rect: { x: 0, y: 0, w, h: 50 }, rotation: 0 })
+  const tail = { x: -1, y: 0.5 }
+  expect(tailInFrame(tail, frame(99), frame(4000)).x * 4000).toBeCloseTo(-99, 8)
+  expect(tailInFrame(tail, frame(12000), frame(8)).x).toBe(-1000)
 })
