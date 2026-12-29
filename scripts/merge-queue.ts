@@ -1,6 +1,6 @@
 // 全部のテストを流す部品。テスター（tester.ts）と merge-request.ts が使う。
 // テストは、テストを流す worktree（main の worktree の隣の matomezu-merge-queue）で、lint → typecheck → bun test を流し、
-// どれも通れば go test と e2e を同時に流す（go が落ちたら e2e は止める）。落ちたテストは 1 回だけ流し直し、その結果（通れば揺れの疑い）を添えて返す。
+// どれも通れば（流し直して通った物も）go test と e2e を同時に流す（go が流し直しても落ちたら e2e は止める）。落ちたテストは 1 回だけ流し直し、その結果（通れば揺れの疑い）を添えて返す。
 // はじめの回の e2e の跡（e2e/.results の error-context などと json の報告）は、ログの置き場の e2e.results と e2e.first.json に残す。
 // 直に流されたら、merge-request.ts で頼むよう促して終わる
 import { execFileSync, spawn, spawnSync } from "node:child_process"
@@ -145,8 +145,8 @@ export type Step = {
   complete?: (out: string, logs: string, failures: Failure[]) => boolean
   // 終わりまで流れずに落ちた所（落ちの where）。そこには、流れていないテストがあるかもしれない
   cut?: (out: string) => string[]
-  // 落ちたテストだけを流し直すコマンド。無ければ流し直さない
-  rerun?: (failures: Failure[]) => string[][] | undefined
+  // 落ちたテストを流し直すコマンド。cut（終わりまで流れずに落ちた所）は、落ちたテストだけでなく全部を流す。無ければ流し直さない
+  rerun?: (failures: Failure[], cut?: string[]) => string[][] | undefined
   // 別の地点（root に checkout してある）で、落ちたテストを確かめるコマンド（tester-bisect.ts の probeIn）。その地点に無いファイルは外し、残らなければ空を返す（何も流さない）。この口の無い段は全部流す
   rerunAt?: (failures: Failure[], root: string) => string[][]
   // 落ちたら、流し直す前に、はじめの回の跡（次に流すと上書きされる物）を logs に写す。外されたブランチが原因を調べるのに使う
@@ -173,7 +173,7 @@ const pwJson = (logs: string, step: string) => join(logs, `${step}.json`)
 const stoppedJson = (logs: string, step: string) => join(logs, `${step}.stopped-at.json`)
 const readPwJson = (logs: string) => (existsSync(pwJson(logs, "e2e")) ? readFileSync(pwJson(logs, "e2e"), "utf8") : "")
 
-// 軽い順。どれも通ったときだけ go と同時に E2E を流す
+// 軽い順。どれも通ったとき（流し直して通った物も）だけ go と同時に E2E を流す
 // lint と typecheck のコマンド。merge-request.ts の確かめも同じ物を流す
 export const LINT = ["bun", "run", "lint", "--reporter=github"]
 export const TYPECHECK = ["bun", "run", "typecheck"]
@@ -183,12 +183,14 @@ export const TYPECHECK = ["bun", "run", "typecheck"]
 const GO_TEST_TIMEOUT = "20m"
 export const goTestCmd = (pkgs: string[]) => ["go", "test", "-json", `-timeout=${GO_TEST_TIMEOUT}`, ...pkgs]
 
-// 落ちた Go のテストを、パッケージごとに流し直すコマンド（テストの外の落ちがあれば流し直さない）
-const goRerun = (fs: Failure[]): string[][] | undefined => {
+// 落ちた Go のテストを、パッケージごとに流し直すコマンド（テストの外の落ちがあれば流し直さない）。cut のパッケージは、流れていないテストもあるので全部流す
+const goRerun = (fs: Failure[], cut: string[] = []): string[][] | undefined => {
   if (fs.some(f => f.title === "")) return undefined
   const byPkg = new Map<string, Failure[]>()
   for (const f of fs) byPkg.set(f.where, [...(byPkg.get(f.where) ?? []), f])
-  return [...byPkg].map(([pkg, list]) => [...goTestCmd([pkg]), "-run", `^(${list.map(f => f.title).join("|")})$`])
+  return [...byPkg].map(([pkg, list]) =>
+    cut.includes(pkg) ? goTestCmd([pkg]) : [...goTestCmd([pkg]), "-run", `^(${list.map(f => f.title).join("|")})$`],
+  )
 }
 
 // root に、Go のパッケージ pkg（import の path）があるか
@@ -336,7 +338,7 @@ export async function runStep(s: Step, queue: string, logs: string, stop?: Abort
   const failures = s.failures(out, logs, queue)
   if (failures.length === 0) return result({ ok: false, failures: [unreadFailure(s.step)], log, rerun: "none" })
   const whole = failures.length > 0 && (s.complete?.(out, logs, failures) ?? true)
-  const reruns = whole ? s.rerun?.(failures) : undefined
+  const reruns = whole ? s.rerun?.(failures, s.cut?.(out)) : undefined
   s.keep?.(queue, logs)
   if (!reruns) return result({ ok: false, failures, log, rerun: "none" })
   for (const [i, cmd] of reruns.entries()) {
@@ -364,8 +366,14 @@ export const STEPS: Steps = {
   e2e: e2eStep,
 }
 
-// インストールが通れば、軽い物を全部流して落ちた所をまとめて返す。go も流し、軽い物がどれも通れば、go と同時に e2e を流す。
-// go が落ちたら e2e を止めて、e2e の結果は返さない
+// 全部のテストの段の名前。どれかの結果が無ければ、全部のテストを通したことにしない
+export const stepNames = (steps: Steps = STEPS): string[] => [...steps.light, steps.go, steps.e2e].map(s => s.step)
+
+// 通ったか、流し直して通った（揺れ）
+const passedInTheEnd = (r: StepResult): boolean => r.ok || r.rerun === "passed"
+
+// インストールが通れば、軽い物を全部流して落ちた所をまとめて返す。go も流し、軽い物がどれも通れば（流し直して通った物も）、go と同時に e2e を流す。
+// go が流し直しても落ちたら e2e を止めて、e2e の結果は返さない
 export async function testAll(queue: string, logs: string, steps: Steps = STEPS): Promise<StepResult[]> {
   keepEarlier(logs)
   mkdirSync(logs, { recursive: true })
@@ -384,11 +392,11 @@ export async function testAll(queue: string, logs: string, steps: Steps = STEPS)
   for (const s of steps.light) results.push(await runStep(s, queue, logs))
   const stopRecord = startLoadRecord(join(logs, LOAD_LOG), worktreesOf(queue))
   try {
-    if (!results.every(r => r.ok)) return [...results, await runStep(steps.go, queue, logs)]
+    if (!results.every(passedInTheEnd)) return [...results, await runStep(steps.go, queue, logs)]
     const stop = new AbortController()
     const e2e = runStep(steps.e2e, queue, logs, stop.signal)
     const go = await runStep(steps.go, queue, logs)
-    if (!go.ok) {
+    if (!passedInTheEnd(go)) {
       stop.abort()
       await e2e
       return [...results, go]

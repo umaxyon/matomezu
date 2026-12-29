@@ -282,6 +282,7 @@ function testerRepo() {
   const history = () => readFileSync(join(o.logs, HISTORY), "utf8").trim().split("\n")
   const deps = (at?: Date) => ({
     test: fakeTest,
+    steps: ["unit"],
     probeOf: fakeProbeOf,
     uncapped: (): string | undefined => undefined,
     ...(at ? { now: () => at } : {}),
@@ -429,6 +430,30 @@ test.skipIf(noFlock)("main を fast-forward できなければ、次の回に同
   expect(git(r.main, "rev-parse", "main")).toBe(m1)
 })
 
+test.skipIf(noFlock)("結果の無い段があれば、流れた段が揺れただけでも main を進めず、そろえば進める", async () => {
+  const r = testerRepo()
+  const m1 = r.request("b1", "b1.txt")
+  const t0 = new Date("2026-12-06T00:00:00Z")
+  await r.integrated(t0)
+  const before = git(r.main, "rev-parse", "main")
+  const flaky: Failure = { step: "unit", where: "t.test.ts", title: "x" }
+  const unit: StepResult = { step: "unit", ok: false, failures: [flaky], log: "", rerun: "passed" }
+  const e2e: StepResult = { step: "e2e", ok: true, failures: [], log: "", rerun: "none" }
+  const deps = (results: StepResult[], at: Date) => ({
+    ...r.deps(at),
+    steps: ["unit", "e2e"],
+    test: async () => results,
+  })
+  const short = await once(r.o, deps([unit], t0))
+  expect(short.kind).toBe("unrun")
+  expect(short.unrun?.map(u => u.step)).toEqual(["e2e"])
+  expect(short.flaky).toEqual([flaky])
+  expect(git(r.main, "rev-parse", "main")).toBe(before)
+  const whole = await once(r.o, deps([unit, e2e], new Date(t0.getTime() + (RETRY_MINUTES + 1) * 60_000)))
+  expect(whole.kind).toBe("passed")
+  expect(git(r.main, "rev-parse", "main")).toBe(m1)
+})
+
 test.skipIf(noFlock)(
   "前から落ちている e2e のテストの行がずれても、新しい落ちにせず、red の行を今の物に替え、通れば消す",
   async () => {
@@ -440,6 +465,7 @@ test.skipIf(noFlock)(
     const probed: string[] = []
     const deps = (fails: Failure[]) => ({
       ...r.deps(t0),
+      steps: ["e2e"],
       test: async (): Promise<StepResult[]> => [
         {
           step: "e2e",

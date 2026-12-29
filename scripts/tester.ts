@@ -15,7 +15,7 @@
 //      red の直し（同じチケットの頼み）が列にある間も待つ
 //   4. 先頭が動いて新しい頼みが入っていれば、テストの前に integrated だけを書き出して終わる（チケットをテスト中へ）。テストは次の回
 //   5. テストのロック（queueLock）を持って、先頭で全部のテストを流す（merge-queue.ts の testAll。落ちたテストは 1 回流し直す）
-//   6. 流し直しても落ちた物（本物）が無ければ、mainLock を持って main を先頭まで ff し、push と作り直しをして passed を書き出す。
+//   6. 流し直しても落ちた物（本物）が無く、全部の段の結果がそろえば、mainLock を持って main を先頭まで ff し、push と作り直しをして passed を書き出す。
 //      テストの間に md だけの頼みで main が進んでいれば、先頭と合わせたコミットを integration につなぎ、そこまで進める（joinMain）。
 //      ff できなければ main-side を書き出し、次の回に同じ先頭をまた流す。
 //      流し直して通った物（揺れ）は数え、同じテストが FLAKY_AGAIN 回揺れたら flakyAgain に出す（main_manager に回す）
@@ -23,7 +23,7 @@
 //      テストごとに、はじめて落ちたマージを決める（bisect）。決めたマージの宛先とテストを failed に書き出し、red に足す。
 //      決められない物（main でも落ちる・決めた所で流し直すと通る）は undecided に書き出し、
 //      main の側の落ちとして持つ。red と main の側の落ちは、その段が流れて通ったら消す
-//   8. 流しきれなかった段（止められた・落ちたのに落ちたテストを読めない・テストの外の誤りで終わった・bun install が落ちた。先頭でも bisect の途中でも）は、落ちとして覚えず、
+//   8. 流しきれなかった段（止められた・結果が無い・落ちたのに落ちたテストを読めない・テストの外の誤りで終わった・bun install が落ちた。先頭でも bisect の途中でも）は、落ちとして覚えず、
 //      unrun に書き出す。main を進めず、RETRY_MINUTES 分おいて同じ先頭を流し直す
 //   9. 持ち主の居ない落ち（main の側の落ちと、流しきれなかった段）は、続いた時間と main の先に積まれた頼みの数で、red と同じ期限を持つ。
 //      期限を過ぎたら、待っている間でも overdue を 1 度だけ書き出す（main_manager に回す）
@@ -66,7 +66,7 @@ import {
 } from "./integration"
 import { devPort, rebuild } from "./main-rebuild"
 import { adoptEvery, inSlice, inTestsSlice, sliceReady, uncapped } from "./mem-cap"
-import { appendHistory, ensureQueue, type Options, queueDir, queueLock, testAll } from "./merge-queue"
+import { appendHistory, ensureQueue, type Options, queueDir, queueLock, stepNames, testAll } from "./merge-queue"
 import { queued } from "./request-store"
 import { describe, type Failure, type StepResult } from "./step-failures"
 import { bisect, type Probe, probeIn } from "./tester-bisect"
@@ -224,6 +224,8 @@ export type TesterDeps = {
   now: () => Date
   sleep: (ms: number) => Promise<void>
   test: (queue: string, logs: string) => Promise<StepResult[]>
+  // test が結果を返すはずの段の名前
+  steps: string[]
   probeOf: (queue: string, logs: string, failures: Map<string, Failure>) => Probe
   // テストの枠の上限を掛けられないとき、その理由と直すコマンド
   uncapped: () => string | undefined
@@ -234,6 +236,7 @@ const DEPS: TesterDeps = {
     await sleep(ms)
   },
   test: testAll,
+  steps: stepNames(),
   probeOf: probeIn,
   uncapped: () => uncapped("tests"),
 }
@@ -381,7 +384,15 @@ async function decide(o: TesterOptions, d: TesterDeps, state: TesterState, w: Wa
   const tested = await withLock(queueLock(common), async () => {
     git(o.queue, "checkout", "-q", "-f", "--detach", tip)
     const results = await d.test(o.queue, logs)
-    const { real, flaky, unrun } = sortFailures(results)
+    const sorted = sortFailures(results)
+    const { real, flaky } = sorted
+    // 本物の落ちも流しきれなかった段も無いのに結果の無い段があれば、流しきれなかったとする（通ったとして main を進めない）
+    const unrun =
+      real.size === 0 && sorted.unrun.length === 0
+        ? d.steps
+            .filter(s => !results.some(r => r.step === s))
+            .map(step => ({ step, why: "段の結果が無い", log: logs }))
+        : sorted.unrun
     const known = new Set([...state.red.flatMap(r => r.failures), ...state.mainSide].map(knownKey))
     const fresh = new Map([...real].filter(([k]) => !known.has(k)))
     const bisected =
