@@ -16,7 +16,7 @@ import (
 // daemon は、前のターンの設定に足さず丸ごと置き換え、自分で起こすターンにも使う。だから印だけでなく、アプリが送る利用者の設定も入れる
 type TurnDecoration map[string]any
 
-// AutoReviewDecoration は、利用者が自動の判定を選んでいるときの、文に添える設定を返す。home は利用者のホームのフォルダ、appData は %APPDATA%（Windows でなければ空）。
+// AutoReviewDecoration は、利用者が自動の判定を選んでいるときの、文に添える設定を返す。home は利用者のホームのフォルダ、appData は %APPDATA%（分からなければ空）。
 // 設定を読めないか知らない形のとき、置き換えると消える物（チームの禁止コマンドと、許可のファイルの指示）があるかもしれないときは、nil を返す
 func AutoReviewDecoration(home, appData string) TurnDecoration {
 	settings := moltenDir(runtime.GOOS, home, appData)
@@ -68,6 +68,8 @@ func moltenDir(system, home, appData string) string {
 		return ""
 	case appData != "":
 		return filepath.Join(appData, "Cursor", "molten")
+	case system == "windows":
+		return filepath.Join(home, "AppData", "Roaming", "Cursor", "molten")
 	case system == "darwin":
 		return filepath.Join(home, "Library", "Application Support", "Cursor", "molten")
 	}

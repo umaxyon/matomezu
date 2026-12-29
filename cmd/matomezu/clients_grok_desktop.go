@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -48,7 +47,7 @@ func (grokDesktopMCPCmd) Run() error {
 		ai:       grokprogram.Title,
 		callArg:  mcp.CallArg{Name: grokdesktop.CallArg, Missing: grokdesktop.CallArgMissing, Shown: true},
 		sessions: true, CallSession: true, AiUi: "desktop",
-		WatchArgs: strings.Fields(strings.TrimPrefix(grokdesktop.WatchCommand, "matomezu ")),
+		WatchArgs: grokdesktop.WatchArgs,
 	}
 	c.metaOwn = grokdesktop.CallOwn
 	if root := grokDesktopDev(selfExecutable()); root != "" {
@@ -85,17 +84,23 @@ func liveDesktopHooks() grokdesktop.Hooks {
 	ports.RenameSession = grokdesktop.RenameSession
 	return grokdesktop.Hooks{
 		Ports: ports, Held: grokprogram.Held{Dir: grokHeldFolder()},
-		Tools: mcp.ToolNames(), WatchText: desktopWatchText,
+		Tools: mcp.ToolNames(), WatchText: desktopWatchText, AppWakes: desktopAppWakes,
 	}
+}
+
+// desktopAppWakes は、アプリの MCP の側に、アプリに頼んで会話を起こすプロセスが今いるかと、いればそれが待ち始めた時
+func desktopAppWakes() (since time.Time, wakes bool) {
+	note, err := desktopWakeNote()
+	if err != nil {
+		return since, false
+	}
+	return note.Waking(process.Alive)
 }
 
 func stdinDesktopInput() grokdesktop.Input { return grokdesktop.ReadInput(stdinHookBytes()) }
 
-// desktopWatchText は、アプリの会話の AI に、起こす知らせの watch を動かすよう伝える文（アプリの MCP の側から起こせている間は空）
+// desktopWatchText は、アプリの会話の AI に、起こす知らせの watch を動かすよう伝える文
 func desktopWatchText() string {
-	if route, err := desktopWakeRoute(); err == nil && route.Running(process.Alive) {
-		return ""
-	}
 	home, _ := os.UserHomeDir()
 	return startWatchText(grokdesktop.WatchCommand, grokdesktop.WatchHow(home))
 }
@@ -172,53 +177,56 @@ func (c grokDesktopWatchCmd) Run() error {
 // wakeFromDesktopMCP は、アプリ（プロセス id host）の会話を起こす知らせを待ち、アプリに頼んで起こす。会話のクリアとコンパクトの頼みも受ける。
 // 確かめていない版の間は待つ（アプリを開いた直後は、前の版が書かれていることがある）。使えないと分かったら終え、フックが AI に watch を勧める
 func wakeFromDesktopMCP(host string) error {
-	route, err := desktopWakeRoute()
+	note, err := desktopWakeNote()
 	if err != nil || !grokdesktop.WakeProven() {
 		return err
 	}
 	parents := ancestorsAlive()
-	for !route.Ready() {
+	for !note.Ready() {
 		time.Sleep(watchRetry)
 		if !parents() {
 			return nil
 		}
 	}
-	if err := route.Open(strconv.Itoa(os.Getpid())); err != nil {
+	pid := strconv.Itoa(os.Getpid())
+	if err := note.Open(pid); err != nil {
 		return err
 	}
-	daemon := grokdesktop.UserDaemon(route.Home)
+	defer func() { _ = note.Close(pid, false) }()
+	daemon := grokdesktop.UserDaemon(note.Home)
+	refresher := newDesktopRefresher(
+		func(context.Context) ([]grokdesktop.Refresh, error) { return grokdesktop.KnownRefreshes(note.Home) },
+		askDesktop(daemon, note.Home),
+	)
 	wakes := &grokdesktop.Wakes{
 		Daemon: daemon,
 		Decorate: func(folders []string) grokdesktop.TurnDecoration {
-			return grokdesktop.WakeDecoration(route.Home, os.Getenv("APPDATA"), folders)
+			return grokdesktop.WakeDecoration(note.Home, os.Getenv("APPDATA"), folders)
 		},
-		Again: func(w aiwire.WakeOut) {
-			_ = watchAck(w.Line, w.ID, aiwire.WakeFailed, runningAPI(aiwire.WatchAckPath))
+		Again: func(w aiwire.WakeOut) error {
+			return watchAck(w.Line, w.ID, aiwire.WakeFailed, runningAPI(aiwire.WatchAckPath))
 		},
+		Failing: func(why error) { logDesktop("wake: " + why.Error()) },
 		Closed: func(unsupported bool, why error) {
-			logDesktopRefresh("wake: stopped: " + why.Error())
-			_ = route.Close(unsupported)
+			logDesktop("wake: stopped: " + why.Error())
+			_ = note.Close(pid, unsupported)
+			refresher.cut() // 常駐から切れて、watch が終わる
 		},
 	}
-	refresher := newDesktopRefresher(
-		func(context.Context) ([]grokdesktop.Refresh, error) { return grokdesktop.KnownRefreshes(route.Home) },
-		askDesktop(daemon, route.Home),
-	)
 	w := refresher.watch()
 	w.Host, w.Hand, w.Enough = host, desktopWakes{wakes}, wakes.Done
 	w.Opened = &openedLook{sessions: wakes.Opened, waits: grokdesktop.WakeOpenedWaits, every: grokdesktop.WakeLookEvery}
-	w.OnConnected = func(context.Context, *home.Server) { wakes.Connected() }
 	return w.Run()
 }
 
-// desktopWakeRoute は、アプリの MCP の側から起こす道の書き置き
-func desktopWakeRoute() (grokdesktop.WakeRoute, error) {
+// desktopWakeNote は、アプリに頼んで起こすプロセスの書き留め
+func desktopWakeNote() (grokdesktop.WakeNote, error) {
 	h, err := openHome()
 	if err != nil {
-		return grokdesktop.WakeRoute{}, err
+		return grokdesktop.WakeNote{}, err
 	}
 	user, err := os.UserHomeDir()
-	return grokdesktop.WakeRoute{File: filepath.Join(h.Dir, "grok-desktop-wake.json"), Home: user}, err
+	return grokdesktop.WakeNote{File: filepath.Join(h.Dir, "grok-desktop-wake.json"), Home: user}, err
 }
 
 // desktopWakes は、アプリに頼んで会話を起こす物を、watch の渡し方にする
@@ -263,7 +271,7 @@ type desktopRefresher struct {
 
 func newDesktopRefresher(can func(context.Context) ([]grokdesktop.Refresh, error), ask map[grokdesktop.Refresh]desktopRefresh) *desktopRefresher {
 	r := &desktopRefresher{can: can, ask: ask, relink: make(chan struct{}, 1)}
-	r.runner = newRefreshRunner(r.do, logDesktopRefresh)
+	r.runner = newRefreshRunner(r.do, logDesktop)
 	// 待つ間に常駐が入れ替わることがあるので、結果は、そのとき立っている常駐に知らせる
 	r.runner.ack = func(_ *home.Server, session, mode, result string) {
 		tellRunning(func() bool { return postRefreshAck(runningServer(), session, mode, result) }, watchRetry)
@@ -279,6 +287,14 @@ func (r *desktopRefresher) watch() *watchCmd {
 	return &watchCmd{RefreshModes: r.modes, ClearIn: aiwire.ClearInSame, OnRefresh: r.handle, Relink: r.relink, Busy: r.runner.busy}
 }
 
+// cut は、常駐とのつなぎを切ってつなぎ直させる
+func (r *desktopRefresher) cut() {
+	select {
+	case r.relink <- struct{}{}:
+	default:
+	}
+}
+
 // modes は、今できるリフレッシュリクエストのやり方（アプリに頼めて、頼み方 ask もある物）
 func (r *desktopRefresher) modes() []string {
 	ctx, cancel := context.WithTimeout(context.Background(), desktopCanMost)
@@ -286,7 +302,7 @@ func (r *desktopRefresher) modes() []string {
 	can, err := r.can(ctx)
 	if err != nil {
 		if !errors.Is(err, grokdesktop.ErrNoRefresh) {
-			logDesktopRefresh("cannot ask to refresh: " + err.Error())
+			logDesktop("cannot ask to refresh: " + err.Error())
 		}
 		return nil
 	}
@@ -314,7 +330,7 @@ func (r *desktopRefresher) do(ctx context.Context, req aiwire.WatchRefresh) refr
 	if err == nil {
 		return refreshDone
 	}
-	logDesktopRefresh(req.Mode + ": " + err.Error())
+	logDesktop(req.Mode + ": " + err.Error())
 	if errors.Is(err, grokdesktop.ErrShortened) {
 		return refreshShortened
 	}
@@ -323,10 +339,7 @@ func (r *desktopRefresher) do(ctx context.Context, req aiwire.WatchRefresh) refr
 	}
 	if grokdesktop.Unsupported(err) || errors.Is(err, grokdesktop.ErrNotCleared) {
 		r.refused.Store(how, true)
-		select {
-		case r.relink <- struct{}{}:
-		default:
-		}
+		r.cut()
 	}
 	return refreshFailed
 }
@@ -344,15 +357,15 @@ func tellRunning(tell func() bool, again time.Duration) {
 	}
 }
 
-const desktopRefreshLogFile = "grok-desktop-refresh.log"
+const desktopLogFile = "grok-desktop.log"
 
-// logDesktopRefresh は、アプリの会話のクリアとコンパクトの失敗を、保管庫フォルダのログに残す（標準出力と標準エラーは AI が読むので、書かない）
-func logDesktopRefresh(line string) {
+// logDesktop は、アプリの会話のクリアとコンパクトの失敗と、アプリに頼んで起こせなかった訳を、保管庫フォルダのログに残す（標準出力と標準エラーは AI が読むので、書かない）
+func logDesktop(line string) {
 	h, err := openHome()
 	if err != nil {
 		return
 	}
-	appendLog(h.Dir, desktopRefreshLogFile, line)
+	appendLog(h.Dir, desktopLogFile, line)
 }
 
 // desktopDeliverer は、アプリの会話を起こす物を、watch の渡し方にする

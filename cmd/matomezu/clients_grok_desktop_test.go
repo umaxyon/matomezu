@@ -207,30 +207,38 @@ func TestDesktopUnknownHookLine(t *testing.T) {
 
 // アプリの会話の AI には、アプリの端末で動かす watch のコマンドを伝える
 func TestDesktopWatchText(t *testing.T) {
-	t.Setenv("MATOMEZU_HOME", t.TempDir())
-	asks := func(when string, want bool) {
-		t.Helper()
-		if got := desktopWatchText(); strings.Contains(got, grokdesktop.WatchCommand) != want {
-			t.Fatalf("%s: %q", when, got)
-		}
+	if got := desktopWatchText(); !strings.Contains(got, grokdesktop.WatchCommand) {
+		t.Fatal(got)
 	}
-	asks("with no process that wakes the app", true)
-	route, err := desktopWakeRoute()
+}
+
+// アプリに頼んで起こすプロセスがいるかは、保管庫フォルダの書き留めで分かる
+func TestDesktopAppWakes(t *testing.T) {
+	t.Setenv("MATOMEZU_HOME", t.TempDir())
+	note, err := desktopWakeNote()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := route.Open(strconv.Itoa(os.Getpid())); err != nil {
+	wakes := func(want bool, when string) {
+		t.Helper()
+		if _, got := desktopAppWakes(); got != want {
+			t.Errorf("%s: wakes = %v", when, got)
+		}
+	}
+	wakes(false, "with no note")
+	pid := strconv.Itoa(os.Getpid())
+	if err := note.Open(pid); err != nil {
 		t.Fatal(err)
 	}
-	asks("while the app is asked to wake", false)
-	if err := route.Close(false); err != nil {
+	wakes(true, "while the process is there")
+	if err := note.Close(pid, false); err != nil {
 		t.Fatal(err)
 	}
-	asks("after it stopped", true)
+	wakes(false, "after it stopped")
 }
 
 func TestDesktopWakesWithoutTheApp(t *testing.T) {
-	d := desktopWakes{&grokdesktop.Wakes{Closed: func(bool, error) {}, Daemon: grokdesktop.UserDaemon(t.TempDir())}}
+	d := desktopWakes{&grokdesktop.Wakes{Failing: func(error) {}, Daemon: grokdesktop.UserDaemon(t.TempDir())}}
 	if got := d.deliver(aiwire.WakeOut{Session: "C"}); got != aiwire.WakeFailed {
 		t.Errorf("without the app: %q", got)
 	}

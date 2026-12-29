@@ -2,11 +2,13 @@ package desktop
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/umaxyon/matomezu/clients/agentio"
 	"github.com/umaxyon/matomezu/internal/aiwire"
@@ -59,6 +61,8 @@ func TestWakesDeliver(t *testing.T) {
 		{"the list is an unknown call", unknown, nil, agentio.Failed, false, 0, []bool{true}},
 		{"sending fails for now", listing(open), busy, agentio.Failed, false, 0, nil},
 		{"sending is an unknown call", listing(open), unknown, agentio.Failed, false, 0, []bool{true}},
+		{"in a turn", listing(map[string]map[string]any{"C": {"lastEventId": "7", "status": sessionRunning}}), nil, agentio.Failed, false, 0, nil},
+		{"a turn waits to start", listing(map[string]map[string]any{"C": {"lastEventId": "7", "queuedTurnIds": []string{"T"}}}), nil, agentio.Failed, false, 0, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -68,6 +72,7 @@ func TestWakesDeliver(t *testing.T) {
 			k := &Wakes{
 				Daemon:   f.serve(t),
 				Decorate: func(in []string) TurnDecoration { folders = in; return TurnDecoration{"mark": true} },
+				Failing:  func(error) {},
 				Closed:   func(unsupported bool, _ error) { closed = append(closed, unsupported) },
 			}
 			for range 2 { // 使えないと分かっても、伝えるのは 1 度だけ
@@ -93,85 +98,83 @@ func TestWakesDeliver(t *testing.T) {
 	}
 }
 
-// 起こしたターンがまだ並んでいる間は、同じ会話を重ねて起こさない
-func TestWakesDoNotPileUp(t *testing.T) {
-	t.Parallel()
-	session := map[string]any{"lastEventId": "7"}
-	f := &fakeDaemon{list: listing(map[string]map[string]any{"C": session})}
-	k := &Wakes{Daemon: f.serve(t), Decorate: func([]string) TurnDecoration { return nil }}
-	for i, queued := range [][]string{nil, {"T"}, {"O"}} {
-		session["queuedTurnIds"] = queued
-		if got, _ := k.Deliver(aiwire.WakeOut{Session: "C"}); got != agentio.Woken {
-			t.Fatalf("%d: %q", i, got)
-		}
-	}
-	if len(f.sent) != 2 {
-		t.Fatalf("sent %d times, want 2", len(f.sent))
-	}
-	if _, has := f.sent[0]["requestContextDecoration"]; has {
-		t.Error("an empty decoration was sent")
-	}
-}
-
-// 開かれていない会話の知らせは預け、開かれたら 1 度だけ流し直させる
+// 開かれていない会話の知らせは預け、開かれたら、届くまで流し直しを頼む
 func TestWakesHoldUntilOpened(t *testing.T) {
 	t.Parallel()
 	c := map[string]any{}
 	f := &fakeDaemon{list: listing(map[string]map[string]any{"C": c, "D": {"lastEventId": "3"}, "E": {"lastEventId": "0"}})}
 	var again []string
-	k := &Wakes{Daemon: f.serve(t), Again: func(w aiwire.WakeOut) { again = append(again, w.ID) }}
-	hold := func(id string) {
-		t.Helper()
-		if _, held := k.Deliver(aiwire.WakeOut{Line: 1, ID: id, Session: "C"}); !held {
-			t.Fatal("not held")
+	lost := true
+	k := &Wakes{Daemon: f.serve(t), Again: func(w aiwire.WakeOut) error {
+		again = append(again, w.ID)
+		if lost {
+			return errors.New("matomezu is not running")
 		}
+		return nil
+	}}
+	if _, held := k.Deliver(aiwire.WakeOut{Line: 1, ID: "5", Session: "C"}); !held {
+		t.Fatal("not held")
 	}
-	hold("5")
 	if got := k.Opened(); !slices.Equal(got, []string{"D"}) || again != nil {
 		t.Fatalf("before: open %v, again %v", got, again)
 	}
 	c["lastEventId"] = "1"
-	for range 2 {
-		if got := k.Opened(); !slices.Equal(got, []string{"C", "D"}) || !slices.Equal(again, []string{"5"}) {
-			t.Fatalf("after: open %v, again %v", got, again)
+	for i, want := range [][]string{{"5"}, {"5", "5"}, {"5", "5"}} {
+		if got := k.Opened(); !slices.Equal(got, []string{"C", "D"}) || !slices.Equal(again, want) {
+			t.Fatalf("after %d: open %v, again %v", i, got, again)
 		}
-	}
-	delete(c, "lastEventId")
-	hold("6")
-	k.Connected() // つなぎ直したら、常駐が流し直す
-	c["lastEventId"] = "1"
-	if k.Opened(); !slices.Equal(again, []string{"5"}) {
-		t.Errorf("after reconnecting: again %v", again)
+		lost = false
 	}
 }
 
-func TestWakesCloseWhenTheAppIsLost(t *testing.T) {
+// 失敗が続いたら、アプリに頼むのをやめる（1 度うまくいけば数え直す）
+func TestWakesCloseWhenFailuresGoOn(t *testing.T) {
 	t.Parallel()
-	down := true
-	f := &fakeDaemon{list: func(w http.ResponseWriter, r *http.Request) {
-		if down {
-			refuseWith(http.StatusServiceUnavailable, "")(w, r)
-			return
-		}
-		listing(nil)(w, r)
-	}}
-	var closed []bool
-	k := &Wakes{Daemon: f.serve(t), Closed: func(unsupported bool, _ error) { closed = append(closed, unsupported) }}
-	look := func(times int) {
-		for range times {
-			k.Opened()
-		}
-	}
-	look(wakeLost - 1)
-	down = false
-	look(1) // 1 度届けば、数え直す
-	down = true
-	look(wakeLost - 1)
-	if k.Done() {
-		t.Fatal("closed too early")
-	}
-	if look(1); !k.Done() || !slices.Equal(closed, []bool{false}) {
-		t.Fatalf("done %v, closed %v", k.Done(), closed)
+	open := listing(map[string]map[string]any{"C": {"lastEventId": "7"}})
+	busy := refuseWith(http.StatusServiceUnavailable, "")
+	for _, c := range []struct {
+		name string
+		most int
+		set  func(f *fakeDaemon, fails bool)
+		try  func(k *Wakes)
+	}{
+		{"looking", lookFailMost, func(f *fakeDaemon, fails bool) {
+			if f.list = open; fails {
+				f.list = busy
+			}
+		}, func(k *Wakes) { k.Opened() }},
+		{"waking", wakeFailMost, func(f *fakeDaemon, fails bool) {
+			if f.refuse = nil; fails {
+				f.refuse = busy
+			}
+		}, func(k *Wakes) { k.Opened(); k.Deliver(aiwire.WakeOut{Session: "C"}) }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			f := &fakeDaemon{list: open}
+			var closed []bool
+			failing := 0
+			k := &Wakes{
+				Daemon: f.serve(t), Decorate: func([]string) TurnDecoration { return nil },
+				Failing: func(error) { failing++ },
+				Closed:  func(unsupported bool, _ error) { closed = append(closed, unsupported) },
+			}
+			run := func(fails bool, times int) {
+				c.set(f, fails)
+				for range times {
+					c.try(k)
+				}
+			}
+			run(true, c.most-1)
+			run(false, 1)
+			run(true, c.most-1)
+			if k.Done() || failing != 2 {
+				t.Fatalf("before the limit: done %v, told %d times", k.Done(), failing)
+			}
+			if run(true, 2); !k.Done() || !slices.Equal(closed, []bool{false}) {
+				t.Fatalf("at the limit: done %v, closed %v", k.Done(), closed)
+			}
+		})
 	}
 }
 
@@ -190,7 +193,7 @@ func TestWakesOn(t *testing.T) {
 	}
 }
 
-func TestWakeRoute(t *testing.T) {
+func TestWakeNote(t *testing.T) {
 	t.Parallel()
 	home := t.TempDir()
 	version := func(v string) {
@@ -201,37 +204,36 @@ func TestWakeRoute(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	r := WakeRoute{File: filepath.Join(t.TempDir(), "wake.json"), Home: home}
+	r := WakeNote{File: filepath.Join(t.TempDir(), "wake.json"), Home: home}
 	alive := func(pid string) bool { return pid == "42" }
-	running := func(want bool, when string) {
+	waking := func(want bool, when string) {
 		t.Helper()
-		if r.Running(alive) != want {
-			t.Errorf("%s: running = %v", when, !want)
+		if since, got := r.Waking(alive); got != want || got && time.Since(since) > time.Minute {
+			t.Errorf("%s: waking = %v since %v", when, got, since)
+		}
+	}
+	ready := func(want bool, when string) {
+		t.Helper()
+		if r.readyOn("windows") != want {
+			t.Errorf("%s: ready = %v", when, !want)
 		}
 	}
 	version("99.0.0")
-	running(false, "with no note")
-	if r.Ready() != WakeProven() {
-		t.Error("a new version is not ready")
-	}
-	_ = r.Open("42")
-	running(true, "open")
+	waking(false, "with no note")
+	ready(true, "a new version")
 	_ = r.Open("7")
-	running(false, "after the process is gone")
+	waking(false, "after the process is gone")
 	_ = r.Open("42")
-	_ = r.Close(false)
-	running(false, "closed")
-	if r.Ready() != WakeProven() {
-		t.Error("not ready again after the app was lost")
-	}
-	_ = r.Close(true)
-	if r.Ready() {
-		t.Error("ready for a version that does not know the call")
-	}
+	waking(true, "open")
+	_ = r.Close("7", false)
+	waking(true, "after an older process closed")
+	_ = r.Close("42", false)
+	waking(false, "closed")
+	ready(true, "after the app was lost")
+	_ = r.Close("42", true)
+	ready(false, "a version that does not know the call")
 	version("99.0.1")
-	if r.Ready() != WakeProven() {
-		t.Error("not ready for the next version")
-	}
+	ready(true, "the next version")
 }
 
 func TestWakeDecoration(t *testing.T) {
@@ -267,7 +269,7 @@ func TestMoltenDir(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ system, home, appData, want string }{
 		{"windows", "h", "a", filepath.Join("a", "Cursor", "molten")},
-		{"windows", "h", "", ""},
+		{"windows", "h", "", filepath.Join("h", "AppData", "Roaming", "Cursor", "molten")},
 		{"darwin", "h", "", filepath.Join("h", "Library", "Application Support", "Cursor", "molten")},
 		{"linux", "h", "", ""},
 		{"darwin", "", "", ""},

@@ -158,7 +158,10 @@ func (d Daemon) call(ctx context.Context, method string, body, out any) error {
 	return nil
 }
 
-const sessionIdle = "AGENT_HOST_SESSION_STATUS_IDLE"
+const (
+	sessionIdle    = "AGENT_HOST_SESSION_STATUS_IDLE"
+	sessionRunning = "AGENT_HOST_SESSION_STATUS_RUNNING"
+)
 
 // daemonSession は、daemon が答える会話の様子
 type daemonSession struct {
@@ -176,7 +179,7 @@ type daemonSession struct {
 // session は、会話 id の様子（しまった会話も。要る項目の無い答えは、知らない形として失敗にする）
 func (d Daemon) session(ctx context.Context, id string) (daemonSession, error) {
 	s, err := d.lookupSession(ctx, id)
-	if err == nil && (s.Status == "" || s.LastEventID == "" || len(s.Model) == 0 || string(s.Model) == "null") {
+	if err == nil && (s.Status == "" || !s.opened() || len(s.Model) == 0 || string(s.Model) == "null") {
 		return daemonSession{}, &DaemonError{Method: "ListSessions", Status: http.StatusOK, Code: "unknown-shape"}
 	}
 	return s, err
@@ -218,6 +221,10 @@ func (d Daemon) sessions(ctx context.Context, filter map[string]any) ([]daemonSe
 	err := d.call(ctx, "ListSessions", filter, &list)
 	return list.Sessions, err
 }
+
+// opened は、会話をアプリが開いているか。開いていない会話は、起きてもツールが全部断られるのに、頼みもターンも成功と答える。
+// 一度起こすと、断られた会話にも出来事が付いて見分けられなくなる
+func (s daemonSession) opened() bool { return s.LastEventID != "" && s.LastEventID != "0" }
 
 // userMessage は、利用者の発言の形で text を送る頼み
 func userMessage(text string) map[string]any {
@@ -311,4 +318,17 @@ func (d Daemon) follow(ctx context.Context, session, after string, on func(daemo
 			return nil
 		}
 	}
+}
+
+// wake は、会話 s に利用者の発言の形で text を送る
+func (d Daemon) wake(ctx context.Context, s daemonSession, text string, decoration TurnDecoration) error {
+	if len(s.Model) == 0 || string(s.Model) == "null" {
+		return &DaemonError{Method: "ListSessions", Code: "unknown-shape"}
+	}
+	action := map[string]any{"action": userMessage(text)}
+	if decoration != nil {
+		action["requestContextDecoration"] = decoration
+	}
+	_, err := d.send(ctx, s, action)
+	return err
 }

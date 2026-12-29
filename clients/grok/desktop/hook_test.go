@@ -27,7 +27,7 @@ const watchText = "start the watch"
 func testHooks(t *testing.T, answers map[string]string) Hooks {
 	return Hooks{
 		Held:  grokprogram.Held{Dir: t.TempDir()},
-		Tools: []string{"join", "view"}, WatchText: func() string { return watchText },
+		Tools: []string{"join", "view"}, WatchText: func() string { return watchText }, AppWakes: func() (time.Time, bool) { return time.Time{}, false },
 		Ports: agenthook.Ports{
 			Git:         noGit,
 			Annotations: func(string) string { return "" },
@@ -53,6 +53,19 @@ func TestPromptAsksForTheWatch(t *testing.T) {
 	}
 	if got := h.PostTool(Input{ConversationID: "C"}); !strings.Contains(string(got), watchText) {
 		t.Errorf("after a tool: %s", got)
+	}
+	// アプリに頼んで起こすプロセスがいれば、待ち始めてしばらくたっても会話を受けないときに、ツールのあとにだけ伝える
+	for _, c := range []struct {
+		waits        time.Duration
+		talked, tool bool
+	}{{0, false, false}, {2 * appWakesSoon, false, true}} {
+		h.AppWakes = func() (time.Time, bool) { return time.Now().Add(-c.waits), true }
+		if got := string(h.Prompt(Input{ConversationID: "C"}, nil)); strings.Contains(got, watchText) != c.talked || !strings.Contains(got, "hello from matomezu") {
+			t.Errorf("waits %v, talked: %s", c.waits, got)
+		}
+		if got := string(h.PostTool(Input{ConversationID: "C"})); strings.Contains(got, watchText) != c.tool {
+			t.Errorf("waits %v, after a tool: %s", c.waits, got)
+		}
 	}
 }
 

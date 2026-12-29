@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -33,51 +34,62 @@ func wakesOn(system, version string) bool {
 	return ok && versionSince(version, since)
 }
 
-// WakeRoute は、MCP の側から起こす道が今動いているかの書き置き File（フックは、動いていない間だけ、AI に watch を勧める）
-type WakeRoute struct {
+// WakeNote は、アプリに頼んで起こすプロセスが今いるかの書き留め File（フックは、いない間だけ、AI に watch を勧める）
+type WakeNote struct {
 	File string
 	Home string // 利用者のホームのフォルダ
 }
 
-type wakeRouteNote struct {
-	Pid       string `json:"pid,omitempty"`       // 起こす知らせを待っているプロセス
-	ClosedFor string `json:"closedFor,omitempty"` // daemon が頼みを知らなかったアプリの版
+type wakeNoted struct {
+	Pid       string    `json:"pid,omitempty"`       // 起こす知らせを待っているプロセス
+	Since     time.Time `json:"since,omitzero"`      // Pid が待ち始めた時
+	ClosedFor string    `json:"closedFor,omitempty"` // daemon が頼みを知らなかったアプリの版
 }
 
-func (r WakeRoute) read() (note wakeRouteNote) {
+func (r WakeNote) read() (note wakeNoted) {
 	if raw, err := os.ReadFile(r.File); err == nil {
 		_ = json.Unmarshal(raw, &note)
 	}
 	return note
 }
 
-func (r WakeRoute) write(note wakeRouteNote) error {
+func (r WakeNote) write(note wakeNoted) error {
 	raw, _ := json.Marshal(note)
-	return os.WriteFile(r.File, raw, 0o600)
+	// フックが書きかけを読まないよう、置き換える
+	part := r.File + ".part"
+	if err := os.WriteFile(part, raw, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(part, r.File)
 }
 
-// Ready は、動いているアプリが、この道で起こせる版か
-func (r WakeRoute) Ready() bool {
+// Ready は、動いているアプリが、頼んで起こせる版か
+func (r WakeNote) Ready() bool { return r.readyOn(runtime.GOOS) }
+
+func (r WakeNote) readyOn(system string) bool {
 	version := daemonVersion(r.Home)
-	return wakesOn(runtime.GOOS, version) && r.read().ClosedFor != version
+	return wakesOn(system, version) && r.read().ClosedFor != version
 }
 
-// Open は、プロセス pid が起こす知らせを待ち始めると書き置く
-func (r WakeRoute) Open(pid string) error { return r.write(wakeRouteNote{Pid: pid}) }
+// Open は、プロセス pid が起こす知らせを待ち始めると書き留める
+func (r WakeNote) Open(pid string) error { return r.write(wakeNoted{Pid: pid, Since: time.Now()}) }
 
-// Close は、待つのをやめたと書き置く。unsupported なら、アプリの版が変わるまで開き直さない
-func (r WakeRoute) Close(unsupported bool) error {
-	var note wakeRouteNote
+// Close は、プロセス pid が待つのをやめたと書き留める（ほかのプロセスが待っていれば、それは残す）。unsupported なら、アプリの版が変わるまで開き直さない
+func (r WakeNote) Close(pid string, unsupported bool) error {
+	note := r.read()
+	if note.Pid == pid {
+		note.Pid, note.Since = "", time.Time{}
+	}
 	if unsupported {
 		note.ClosedFor = daemonVersion(r.Home)
 	}
 	return r.write(note)
 }
 
-// Running は、起こす知らせを待つプロセスが今いるか（alive は、プロセス id が生きているか）
-func (r WakeRoute) Running(alive func(pid string) bool) bool {
-	pid := r.read().Pid
-	return pid != "" && alive(pid)
+// Waking は、起こす知らせを待つプロセスが今いるか（alive は、プロセス id が生きているか）と、いれば待ち始めた時
+func (r WakeNote) Waking(alive func(pid string) bool) (since time.Time, waking bool) {
+	note := r.read()
+	return note.Since, note.Pid != "" && alive(note.Pid)
 }
 
 const (
@@ -85,8 +97,10 @@ const (
 	openListed = 200
 	// wakeCallMost は、daemon への 1 回の頼みを待つ上限
 	wakeCallMost = 10 * time.Second
-	// wakeLost は、続けてこの回数だけ daemon に届かなければ、この道をやめる
-	wakeLost = 40
+	// lookFailMost は、続けてこの回数だけ会話の一覧を読めなければ、アプリに頼むのをやめる
+	lookFailMost = 40
+	// wakeFailMost は、続けてこの回数だけ起こせなければ、アプリに頼むのをやめる（常駐は、失敗した知らせを 10 秒ごとに流し直す）
+	wakeFailMost = 12
 )
 
 // WakeLookEvery は、開いている会話を調べる間隔
@@ -95,54 +109,50 @@ const WakeLookEvery = 3 * time.Second
 // WakeOpenedWaits は、常駐につながってから、開いている会話を伝え直すまでの間（前のアプリの通り道が切れるまで、常駐は会話を移さない）
 var WakeOpenedWaits = []time.Duration{0, WakeLookEvery, WakeLookEvery, WakeLookEvery, WakeLookEvery, WakeLookEvery}
 
-// opened は、会話をアプリが開いているか。開いていない会話は、起きてもツールが全部断られるのに、頼みもターンも成功と答える。
-// 一度起こすと、断られた会話にも出来事が付いて見分けられなくなる
-func (s daemonSession) opened() bool { return s.LastEventID != "" && s.LastEventID != "0" }
-
 // Wakes は、1 つのアプリの会話を起こす物
 type Wakes struct {
 	Daemon Daemon
 	// Decorate は、文に添える設定（会話の作業フォルダ folders。nil を返したら添えない）
 	Decorate func(folders []string) TurnDecoration
-	// Again は、起こさずに預けた知らせ w を、流し直すよう常駐に頼む
-	Again func(w aiwire.WakeOut)
-	// Closed は、この道が使えないと分かったときに 1 度だけ呼ぶ（unsupported は、daemon が頼みを知らなかったか）
+	// Again は、起こさずに預けた知らせ w を、流し直すよう常駐に頼む（届かなければ誤り）
+	Again func(w aiwire.WakeOut) error
+	// Failing は、続けて失敗し始めたときに、その訳を渡して呼ぶ
+	Failing func(why error)
+	// Closed は、アプリに頼めないと分かったときに 1 度だけ呼ぶ（unsupported は、daemon が頼みを知らなかったか）
 	Closed func(unsupported bool, why error)
 
 	mu     sync.Mutex
-	held   map[string]*heldWake // 開かれるまで起こさずに預けた知らせ（会話ごとに 1 つ。常駐は、預けた物の後ろを流さない）
-	sent   map[string]string    // 会話ごとの、最後に起こしたターン
-	lost   int
+	held   map[string]aiwire.WakeOut // 開かれるまで起こさずに預けた知らせ（会話ごとに 1 つ。常駐は、預けた物の後ろを流さない）
+	looks  int                       // 続けて一覧を読めなかった回数
+	wakes  int                       // 続けて起こせなかった回数
 	closed bool
 }
 
-// heldWake は、預けた知らせ
-type heldWake struct {
-	aiwire.WakeOut
-	looked bool // 預けたあとに 1 度調べた。それまでは流し直しを頼まない（預けたという答えより先に、常駐に着くことがある）
-}
-
-// Connected は、常駐につなぎ直したときに呼ぶ（預けた知らせは、常駐が流し直す）
-func (k *Wakes) Connected() {
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	k.held = nil
-}
-
-// Done は、この道が使えないと分かったか
+// Done は、アプリに頼めないと分かったか
 func (k *Wakes) Done() bool {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	return k.closed
 }
 
-func (k *Wakes) close(unsupported bool, why error) {
+// count は、頼みの結果 err を、続けて失敗した回数 fails に数え、知らない頼みか、most 回続いたら、アプリに頼むのをやめる
+func (k *Wakes) count(fails *int, most int, err error) {
 	k.mu.Lock()
-	was := k.closed
-	k.closed = true
+	if err == nil {
+		*fails = 0
+		k.mu.Unlock()
+		return
+	}
+	*fails++
+	first := *fails == 1
+	closes := !k.closed && (Unsupported(err) || *fails >= most)
+	k.closed = k.closed || closes
 	k.mu.Unlock()
-	if !was {
-		k.Closed(unsupported, why)
+	if first {
+		k.Failing(err)
+	}
+	if closes {
+		k.Closed(Unsupported(err), err)
 	}
 }
 
@@ -155,39 +165,25 @@ func (k *Wakes) Deliver(w aiwire.WakeOut) (result agentio.Result, held bool) {
 	switch {
 	case errors.As(err, &fail) && fail.Code == "not_found":
 		return agentio.Absent, false
-	case Unsupported(err):
-		k.close(true, err)
-		return agentio.Failed, false
 	case err != nil:
+		k.count(&k.wakes, wakeFailMost, err)
 		return agentio.Failed, false
 	case !s.opened():
 		k.mu.Lock()
 		defer k.mu.Unlock()
 		if k.held == nil {
-			k.held = map[string]*heldWake{}
+			k.held = map[string]aiwire.WakeOut{}
 		}
-		k.held[w.Session] = &heldWake{WakeOut: w}
+		k.held[w.Session] = w
 		return "", true
+	case s.Status == sessionRunning || len(s.Queued) > 0:
+		return agentio.Failed, false // 知らせは今のターンの呼び出しで渡る。渡らなければ、常駐がターンの終わりに流し直す
 	}
-	k.mu.Lock()
-	waiting := slices.Contains(s.Queued, k.sent[w.Session])
-	k.mu.Unlock()
-	if waiting {
-		return agentio.Woken, false // 前に起こしたターンがまだ始まっていない。そのターンが一緒に読む
-	}
-	turn, err := k.Daemon.wake(ctx, s, aiwire.WakeCallText, k.Decorate(s.Workspace.Folders))
+	err = k.Daemon.wake(ctx, s, aiwire.WakeCallText, k.Decorate(s.Workspace.Folders))
+	k.count(&k.wakes, wakeFailMost, err)
 	if err != nil {
-		if Unsupported(err) {
-			k.close(true, err)
-		}
 		return agentio.Failed, false
 	}
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	if k.sent == nil {
-		k.sent = map[string]string{}
-	}
-	k.sent[w.Session] = turn
 	return agentio.Woken, false
 }
 
@@ -196,18 +192,8 @@ func (k *Wakes) Opened() []string {
 	ctx, cancel := context.WithTimeout(context.Background(), wakeCallMost)
 	defer cancel()
 	list, err := k.Daemon.sessions(ctx, map[string]any{"limit": openListed})
-	k.mu.Lock()
-	if err == nil {
-		k.lost = 0
-	} else {
-		k.lost++
-	}
-	lost := k.lost >= wakeLost
-	k.mu.Unlock()
+	k.count(&k.looks, lookFailMost, err)
 	if err != nil {
-		if Unsupported(err) || lost {
-			k.close(Unsupported(err), err)
-		}
 		return nil
 	}
 	var open []string
@@ -223,13 +209,7 @@ func (k *Wakes) Opened() []string {
 
 func (k *Wakes) release(ctx context.Context, open []string) {
 	k.mu.Lock()
-	var waiting []*heldWake
-	for _, w := range k.held {
-		if w.looked {
-			waiting = append(waiting, w)
-		}
-		w.looked = true
-	}
+	waiting := slices.Collect(maps.Values(k.held))
 	k.mu.Unlock()
 	for _, w := range waiting {
 		if !slices.Contains(open, w.Session) {
@@ -238,28 +218,15 @@ func (k *Wakes) release(ctx context.Context, open []string) {
 				continue
 			}
 		}
+		if k.Again(w) != nil {
+			continue // 次に調べたときに頼み直す
+		}
 		k.mu.Lock()
-		same := k.held[w.Session] == w
-		if same {
+		if now := k.held[w.Session]; now.Line == w.Line && now.ID == w.ID {
 			delete(k.held, w.Session)
 		}
 		k.mu.Unlock()
-		if same {
-			k.Again(w.WakeOut)
-		}
 	}
-}
-
-// wake は、会話 s に利用者の発言の形で text を送り、そのターンの id を返す。会話が動いていれば、daemon がそのターンのあとで始める
-func (d Daemon) wake(ctx context.Context, s daemonSession, text string, decoration TurnDecoration) (string, error) {
-	if len(s.Model) == 0 || string(s.Model) == "null" {
-		return "", &DaemonError{Method: "ListSessions", Code: "unknown-shape"}
-	}
-	action := map[string]any{"action": userMessage(text)}
-	if decoration != nil {
-		action["requestContextDecoration"] = decoration
-	}
-	return d.send(ctx, s, action)
 }
 
 // WakeDecoration は、起こす文に添える設定。会話の作業フォルダ folders に許可のファイルがあれば、置き換えるとその指示が消えるので添えない

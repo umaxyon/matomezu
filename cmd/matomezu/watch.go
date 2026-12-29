@@ -327,7 +327,7 @@ type openedLook struct {
 	endWithHost bool
 }
 
-// tellOpened は、通り道がつながった常駐 s に、AI のプログラムが今開いている会話を Opened の waits の間をおいて伝える（aiwire.OpenedPath）。ctx が終わったら終える。
+// tellOpened は、通り道がつながった常駐 s に、AI のプログラムが今開いている会話を Opened の waits の間をおいて伝え、every があれば、そのあとも調べ続けて、変わったら伝える（aiwire.OpenedPath）。ctx が終わったら終える。
 // 同じ会話も伝え直す: 閉じたばかりの前のプロセスの通り道がまだつながっている間は、常駐は参加者を移さない
 func (c *watchCmd) tellOpened(ctx context.Context, s *home.Server) {
 	look := c.Opened
@@ -352,7 +352,9 @@ func (c *watchCmd) tellOpened(ctx context.Context, s *home.Server) {
 		body, _ := json.Marshal(aiwire.Opened{Host: c.Host, HostSpace: process.Space(), Sessions: sessions, EndWithHost: look.endWithHost})
 		if r, err := request(s, http.MethodPost, aiwire.OpenedPath, body, 10*time.Second, nil); err == nil {
 			r.Body.Close()
-			told = sessions
+			if r.StatusCode == http.StatusOK {
+				told = sessions
+			}
 		}
 	}
 }
