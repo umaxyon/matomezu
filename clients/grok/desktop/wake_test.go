@@ -127,52 +127,38 @@ func TestWakesHoldUntilOpened(t *testing.T) {
 	}
 }
 
-// 失敗が続いたら、アプリに頼むのをやめる（1 度うまくいけば数え直す）
+// 失敗が続いたら、アプリに頼むのをやめる（1 度うまくいけば数え直す。短い間に重なった失敗ではやめない）
 func TestWakesCloseWhenFailuresGoOn(t *testing.T) {
 	t.Parallel()
-	open := listing(map[string]map[string]any{"C": {"lastEventId": "7"}})
-	busy := refuseWith(http.StatusServiceUnavailable, "")
+	bad, start := errors.New("no answer"), time.Now()
+	type step struct {
+		after time.Duration
+		err   error
+	}
 	for _, c := range []struct {
-		name string
-		most int
-		set  func(f *fakeDaemon, fails bool)
-		try  func(k *Wakes)
+		name  string
+		steps []step
+		told  int
+		done  bool
 	}{
-		{"looking", lookFailMost, func(f *fakeDaemon, fails bool) {
-			if f.list = open; fails {
-				f.list = busy
-			}
-		}, func(k *Wakes) { k.Opened() }},
-		{"waking", wakeFailMost, func(f *fakeDaemon, fails bool) {
-			if f.refuse = nil; fails {
-				f.refuse = busy
-			}
-		}, func(k *Wakes) { k.Opened(); k.Deliver(aiwire.WakeOut{Session: "C"}) }},
+		{"many at once", []step{{0, bad}, {1, bad}, {2, bad}, {failMost - 1, bad}}, 1, false},
+		{"long but few", []step{{0, bad}, {failMost, bad}}, 1, false},
+		{"going on", []step{{0, bad}, {1, bad}, {failMost, bad}, {failMost + 1, bad}}, 1, true},
+		{"one success between", []step{{0, bad}, {1, bad}, {2, nil}, {failMost, bad}, {failMost + 1, bad}, {failMost + 2, bad}}, 2, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			f := &fakeDaemon{list: open}
-			var closed []bool
-			failing := 0
-			k := &Wakes{
-				Daemon: f.serve(t), Decorate: func([]string) TurnDecoration { return nil },
-				Failing: func(error) { failing++ },
-				Closed:  func(unsupported bool, _ error) { closed = append(closed, unsupported) },
-			}
-			run := func(fails bool, times int) {
-				c.set(f, fails)
-				for range times {
-					c.try(k)
+			told, closed := 0, 0
+			k := &Wakes{Failing: func(error) { told++ }, Closed: func(unsupported bool, _ error) {
+				if closed++; unsupported {
+					t.Error("closed as unsupported")
 				}
+			}}
+			for _, s := range c.steps {
+				k.count(&k.wakes, s.err, start.Add(s.after))
 			}
-			run(true, c.most-1)
-			run(false, 1)
-			run(true, c.most-1)
-			if k.Done() || failing != 2 {
-				t.Fatalf("before the limit: done %v, told %d times", k.Done(), failing)
-			}
-			if run(true, 2); !k.Done() || !slices.Equal(closed, []bool{false}) {
-				t.Fatalf("at the limit: done %v, closed %v", k.Done(), closed)
+			if told != c.told || k.Done() != c.done || (closed == 1) != c.done {
+				t.Errorf("told %d times, done %v, closed %d times", told, k.Done(), closed)
 			}
 		})
 	}

@@ -97,10 +97,9 @@ const (
 	openListed = 200
 	// wakeCallMost は、daemon への 1 回の頼みを待つ上限
 	wakeCallMost = 10 * time.Second
-	// lookFailMost は、続けてこの回数だけ会話の一覧を読めなければ、アプリに頼むのをやめる
-	lookFailMost = 40
-	// wakeFailMost は、続けてこの回数だけ起こせなければ、アプリに頼むのをやめる（常駐は、失敗した知らせを 10 秒ごとに流し直す）
-	wakeFailMost = 12
+	// failMost と failTries は、失敗が続いてアプリに頼むのをやめるまでの時間と、一番少ない回数（アプリの設定を変えると、daemon が替わる間は届かない）
+	failMost  = 2 * time.Minute
+	failTries = 3
 )
 
 // WakeLookEvery は、開いている会話を調べる間隔
@@ -123,9 +122,15 @@ type Wakes struct {
 
 	mu     sync.Mutex
 	held   map[string]aiwire.WakeOut // 開かれるまで起こさずに預けた知らせ（会話ごとに 1 つ。常駐は、預けた物の後ろを流さない）
-	looks  int                       // 続けて一覧を読めなかった回数
-	wakes  int                       // 続けて起こせなかった回数
+	looks  failing                   // 一覧の読み取り
+	wakes  failing                   // 起こす頼み
 	closed bool
+}
+
+// failing は、続いている失敗
+type failing struct {
+	since time.Time
+	times int
 }
 
 // Done は、アプリに頼めないと分かったか
@@ -135,17 +140,20 @@ func (k *Wakes) Done() bool {
 	return k.closed
 }
 
-// count は、頼みの結果 err を、続けて失敗した回数 fails に数え、知らない頼みか、most 回続いたら、アプリに頼むのをやめる
-func (k *Wakes) count(fails *int, most int, err error) {
+// count は、時刻 now に終えた頼みの結果 err を fails に数え、知らない頼みか、失敗が続いたら、アプリに頼むのをやめる
+func (k *Wakes) count(fails *failing, err error, now time.Time) {
 	k.mu.Lock()
 	if err == nil {
-		*fails = 0
+		*fails = failing{}
 		k.mu.Unlock()
 		return
 	}
-	*fails++
-	first := *fails == 1
-	closes := !k.closed && (Unsupported(err) || *fails >= most)
+	fails.times++
+	first := fails.times == 1
+	if first {
+		fails.since = now
+	}
+	closes := !k.closed && (Unsupported(err) || fails.times >= failTries && now.Sub(fails.since) >= failMost)
 	k.closed = k.closed || closes
 	k.mu.Unlock()
 	if first {
@@ -166,7 +174,7 @@ func (k *Wakes) Deliver(w aiwire.WakeOut) (result agentio.Result, held bool) {
 	case errors.As(err, &fail) && fail.Code == "not_found":
 		return agentio.Absent, false
 	case err != nil:
-		k.count(&k.wakes, wakeFailMost, err)
+		k.count(&k.wakes, err, time.Now())
 		return agentio.Failed, false
 	case !s.opened():
 		k.mu.Lock()
@@ -180,7 +188,7 @@ func (k *Wakes) Deliver(w aiwire.WakeOut) (result agentio.Result, held bool) {
 		return agentio.Failed, false // 知らせは今のターンの呼び出しで渡る。渡らなければ、常駐がターンの終わりに流し直す
 	}
 	err = k.Daemon.wake(ctx, s, aiwire.WakeCallText, k.Decorate(s.Workspace.Folders))
-	k.count(&k.wakes, wakeFailMost, err)
+	k.count(&k.wakes, err, time.Now())
 	if err != nil {
 		return agentio.Failed, false
 	}
@@ -192,7 +200,7 @@ func (k *Wakes) Opened() []string {
 	ctx, cancel := context.WithTimeout(context.Background(), wakeCallMost)
 	defer cancel()
 	list, err := k.Daemon.sessions(ctx, map[string]any{"limit": openListed})
-	k.count(&k.looks, lookFailMost, err)
+	k.count(&k.looks, err, time.Now())
 	if err != nil {
 		return nil
 	}
