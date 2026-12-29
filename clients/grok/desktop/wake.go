@@ -4,10 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io/fs"
 	"maps"
 	"os"
-	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -237,13 +235,11 @@ func (k *Wakes) release(ctx context.Context, open []string) {
 	}
 }
 
-// WakeDecoration は、起こす文に添える設定。会話の作業フォルダ folders に許可のファイルがあれば、置き換えるとその指示が消えるので添えない
+// WakeDecoration は、起こす文に添える設定。会話の作業フォルダ folders が別の機械にあれば、そこの許可のファイルを調べられないので添えない。
+// 作業フォルダの許可のファイルの、止める指示は、添えても効く（アプリ 3.36.19 の Windows で確かめた）
 func WakeDecoration(home, appData string, folders []string) TurnDecoration {
 	for _, folder := range folders {
 		if strings.Contains(folder, "://") {
-			return nil
-		}
-		if _, err := os.Stat(filepath.Join(folder, ".cursor", "permissions.json")); !errors.Is(err, fs.ErrNotExist) {
 			return nil
 		}
 	}

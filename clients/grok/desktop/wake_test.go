@@ -243,7 +243,7 @@ func TestWakeDecoration(t *testing.T) {
 		want    bool
 	}{
 		{"no folder", nil, true}, {"a plain folder", []string{plain}, true},
-		{"a permissions file in one of them", []string{plain, ruled}, false}, {"a folder that cannot be read here", []string{"vscode-remote://ssh/x"}, false},
+		{"a permissions file in one of them", []string{plain, ruled}, true}, {"a folder that cannot be read here", []string{"vscode-remote://ssh/x"}, false},
 	} {
 		if got := WakeDecoration(home, appData, c.folders); (got != nil) != c.want {
 			t.Errorf("%s: %v", c.name, got)
