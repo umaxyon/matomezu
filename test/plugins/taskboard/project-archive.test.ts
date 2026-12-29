@@ -180,6 +180,20 @@ test("インポートの下見は、入れ替え・プレフィクスのぶつ�
     folders: [...file.folders, { id: "twin", body: { ...(row.body as object), id: "twin" } }],
   }
   expect(preview(after, twins).misfits).toContainEqual({ kind: "book", count: 1 })
+  // 2 冊目だけが持つページも、ページの形を確かめる
+  const own = { id: "own", body: { id: "own", type: "no-such-type" } }
+  const twinRow = row.body as { lineup: object[] }
+  const twinsWithOwn = {
+    ...twins,
+    pages: [...file.pages, own],
+    folders: [
+      ...file.folders,
+      { id: "twin", body: { ...twinRow, id: "twin", lineup: [...twinRow.lineup, { kind: "page", id: "own" }] } },
+    ],
+  }
+  const { misfits } = preview(after, twinsWithOwn)
+  expect(misfits).toContainEqual({ kind: "book", count: 1 })
+  expect(misfits).toContainEqual({ kind: "page", count: 1 })
   // どのブックにも入っていないページも、ページの形を確かめる
   const loose = { ...file, pages: [...file.pages, { id: "loose", body: { id: "loose", type: "no-such-type" } }] }
   expect(preview(after, loose).misfits).toContainEqual({ kind: "page", count: 1 })
