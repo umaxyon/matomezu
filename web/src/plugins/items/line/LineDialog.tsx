@@ -4,17 +4,9 @@
 // 確定でアクション line-update（変えた項目だけ）。整列は、ほかの項目を変えたあとの形で両端の位置を決める（line/drawn.ts の alignedEndsOf）。
 // キャプションで間隔が広がって押した形が紙に収まらなければ、閉じずに理由を出す
 
-import { useCallback, useEffect, useId, useState } from "react"
-import { findShape, type MessageKey, NO_DIALOG_PREVIEW, NO_ITEM, NO_OUTERMOST, NO_PAGE } from "../../../plugin-api"
-import {
-  type DialogProps,
-  useActions,
-  useCoreCatalog,
-  useItem,
-  useMessages,
-  usePageById,
-  usePerform,
-} from "../../../plugin-api/ui"
+import { useEffect, useId, useState } from "react"
+import { findShape, type MessageKey, NO_ITEM, NO_OUTERMOST, NO_PAGE } from "../../../plugin-api"
+import { type DialogProps, useCoreCatalog, useItem, useMessages, usePageById, usePerform } from "../../../plugin-api/ui"
 import { portAreasOf, refusalMessage } from "../../base"
 import {
   ActionButton,
@@ -29,6 +21,7 @@ import {
   RichLineInput,
   rowClass,
   Section,
+  useDialogPreview,
   useOutermostOf,
 } from "../../base/ui"
 import { LINE_UPDATE } from "./actions"
@@ -72,7 +65,6 @@ export function EditLineDialog({ args, onClose }: DialogProps<{ page: string; it
   const page = found === NO_PAGE ? undefined : found
   const item = useItem(args.page, args.item, LINE.id)
   const line = item === NO_ITEM ? undefined : item
-  const { previewDialog } = useActions()
   const perform = usePerform()
   const elbow = page ? elbowAt(catalog, page) : true
   const startRoute: LineRoute = line?.props.route ?? (elbow ? "elbow" : "straight")
@@ -88,13 +80,7 @@ export function EditLineDialog({ args, onClose }: DialogProps<{ page: string; it
     dash !== (line?.props.dash ?? "solid") ||
     startHead !== (line?.props.startHead ?? "") ||
     endHead !== (line?.props.endHead ?? "")
-  const preview = useCallback(
-    (look: Look | null) =>
-      previewDialog(
-        look && outermost !== NO_OUTERMOST ? { outermost, item: args.item, props: look } : NO_DIALOG_PREVIEW,
-      ),
-    [outermost, args.item, previewDialog],
-  )
+  const preview = useDialogPreview<Look>(args.item)
   useEffect(() => {
     preview(
       changed

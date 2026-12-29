@@ -738,24 +738,6 @@ func CopyDataTemp(src, tempDir, prefix string) (copied string, drop func(), err 
 	return copied, drop, nil
 }
 
-// versionTables は、db の、版（version の列）を持つ表の名前
-func versionTables(db *sql.DB) ([]string, error) {
-	rows, err := db.Query(`SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table' AND c.name = 'version'`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []string
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			return nil, err
-		}
-		out = append(out, name)
-	}
-	return out, rows.Err()
-}
-
 // MaxVersion は、閉じている SQLite のファイル path の、ページ・バインダ・レコードなどの版の一番大きな番号
 func MaxVersion(path string) (int64, error) {
 	db, err := sql.Open("sqlite", path)
@@ -763,19 +745,7 @@ func MaxVersion(path string) (int64, error) {
 		return 0, err
 	}
 	defer db.Close()
-	tables, err := versionTables(db)
-	if err != nil {
-		return 0, err
-	}
-	var top int64
-	for _, t := range tables {
-		var v sql.NullInt64
-		if err := db.QueryRow(`SELECT MAX(version) FROM "` + t + `"`).Scan(&v); err != nil {
-			return 0, err
-		}
-		top = max(top, v.Int64)
-	}
-	return top, nil
+	return maxVersionIn(db)
 }
 
 // RaiseVersions は、閉じている SQLite のファイル path の、ページ・バインダ・レコードなどの版を、どれも by だけ進める。
@@ -789,19 +759,13 @@ func RaiseVersions(path string, by int64) error {
 		return err
 	}
 	defer db.Close()
-	tables, err := versionTables(db)
-	if err != nil {
-		return err
-	}
 	tx, err := db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	for _, t := range tables {
-		if _, err := tx.Exec(`UPDATE "`+t+`" SET version = version + ?`, by); err != nil {
-			return err
-		}
+	if err := raiseVersionsIn(tx, by); err != nil {
+		return err
 	}
 	return tx.Commit()
 }

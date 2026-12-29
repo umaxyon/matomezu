@@ -373,7 +373,7 @@ func handle(req request, c *conn) (any, *rpcError) {
 		if c.stoppedInTurn != nil && !c.toldStopped[c.sessionID] {
 			if fix := c.stoppedInTurn(c.sessionID, p.Meta); fix != "" {
 				c.toldStopped[c.sessionID] = true
-				text += "\n" + aiwire.PartsStopped(fix)
+				text += "\n" + partsStopped(fix)
 			}
 		}
 		content := []map[string]any{{"type": "text", "text": text}}

@@ -152,10 +152,10 @@ export interface ActionContext {
   numberOf?(subject: string, scope: string): number
   // レシーバー（receives を書いたアクション）だけが、届いた 1 通から行うときに受ける（ほかのアクションと、届いた 1 通でない時には無い）
   received?: Received
-  // 利用者トリガートークのときに行うアクション（runsWhenUserTalks）だけが受ける、利用者が話した AI の入っているワークルームの id
-  // （話した AI がワークルームに入っていなければ NO_WORKROOM。ほかのアクションには無い）
   // 常駐が台帳の値ごとに行うときの値の id（呼び手の引数にはしない）
   catalogValue?: string
+  // 利用者トリガートークのときに行うアクション（runsWhenUserTalks）だけが受ける、利用者が話した AI の入っているワークルームの id
+  // （話した AI がワークルームに入っていなければ NO_WORKROOM。ほかのアクションには無い）
   talkedWorkroom?: string
   // 隠しページ抜きの書庫を受ける、書庫が対象のアクションだけが受ける: id のブックの隠しページ（run に渡す書庫には無い）に、タイプが wanted.type で、
   // wanted.fields のどのフィールドも同じ値の物が在るか（いつも置くページの欠けを数えるときに使う）。答えは在るかだけで、隠しページの行は渡さない

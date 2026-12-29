@@ -169,7 +169,7 @@ test("インポートの下見は、入れ替え・プレフィクスのぶつ�
   // アーカイブに無いレコードを区切りに持つ番号
   expect(preview(after, { ...file, counters: [id] }).misfits).toEqual([])
   expect(preview(after, { ...file, counters: [id, "elsewhere"] }).misfits).toEqual([{ kind: "counter", count: 1 }])
-  // 同じページを 2 冊が持つアーカイブは、2 冊目を合わない物にする（ブックの並びと、ブックの読み方の確かめの両方が数える）
+  // 同じページを 2 冊が持つアーカイブは、2 冊目だけを、合わないブック 1 冊と数える
   const [first] = file.books
   const row = file.folders.find(f => f.id === first?.book)
   if (!first || !row) throw new Error("no book")
@@ -179,7 +179,21 @@ test("インポートの下見は、入れ替え・プレフィクスのぶつ�
     books: [...file.books, twin],
     folders: [...file.folders, { id: "twin", body: { ...(row.body as object), id: "twin" } }],
   }
-  expect(preview(after, twins).misfits).toContainEqual({ kind: "book", count: 2 })
+  expect(preview(after, twins).misfits).toContainEqual({ kind: "book", count: 1 })
+  // 2 冊目だけが持つページも、ページの形を確かめる
+  const own = { id: "own", body: { id: "own", type: "no-such-type" } }
+  const twinRow = row.body as { lineup: object[] }
+  const twinsWithOwn = {
+    ...twins,
+    pages: [...file.pages, own],
+    folders: [
+      ...file.folders,
+      { id: "twin", body: { ...twinRow, id: "twin", lineup: [...twinRow.lineup, { kind: "page", id: "own" }] } },
+    ],
+  }
+  const { misfits } = preview(after, twinsWithOwn)
+  expect(misfits).toContainEqual({ kind: "book", count: 1 })
+  expect(misfits).toContainEqual({ kind: "page", count: 1 })
   // どのブックにも入っていないページも、ページの形を確かめる
   const loose = { ...file, pages: [...file.pages, { id: "loose", body: { id: "loose", type: "no-such-type" } }] }
   expect(preview(after, loose).misfits).toContainEqual({ kind: "page", count: 1 })

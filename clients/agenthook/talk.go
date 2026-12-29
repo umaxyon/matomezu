@@ -9,21 +9,17 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"os"
 	"regexp"
 	"slices"
 	"strings"
 
+	"github.com/umaxyon/matomezu/clients/agentio"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/process"
 )
 
-const (
-	// chunkBytes は、会話の記録を後ろから読む 1 度の大きさ
-	chunkBytes = 256 << 10
-	// scanBytes は、会話の記録を後ろから読む合計の上限
-	scanBytes = 8 << 20
-)
+// scanBytes は、会話の記録を後ろから読む合計の上限
+const scanBytes = 8 << 20
 
 var uuidShape = regexp.MustCompile(`[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}`)
 
@@ -216,26 +212,10 @@ func askTalked(hook Input, t Talk, api API) aiwire.SessionTalk {
 	if !reply.Unbound || hook.SessionID == "" || hook.TranscriptPath == "" {
 		return reply
 	}
-	f, err := os.Open(hook.TranscriptPath)
-	if err != nil {
-		return reply
-	}
-	defer f.Close()
-	end, err := f.Seek(0, io.SeekEnd)
-	if err != nil {
-		return reply
-	}
 	seen := map[string]bool{}
 	var tail []byte // 1 つ後ろの塊の頭（塊の境目で切れた uuid を拾い直す）
-	for read := int64(0); end > 0 && read < scanBytes && reply.Unbound; {
-		size := min(int64(chunkBytes), end)
-		buf := make([]byte, size)
-		if _, err := f.ReadAt(buf, end-size); err != nil && err != io.EOF {
-			break
-		}
-		end -= size
-		read += size
-		text := append(buf, tail...)
+	agentio.ReadBackward(hook.TranscriptPath, scanBytes, func(chunk []byte, _ bool) bool {
+		text := append(chunk, tail...)
 		var found []string
 		for _, u := range uuidShape.FindAllString(string(text), -1) {
 			if !seen[u] {
@@ -243,11 +223,11 @@ func askTalked(hook Input, t Talk, api API) aiwire.SessionTalk {
 				found = append(found, u)
 			}
 		}
-		if len(buf) >= 36 {
-			tail = append([]byte(nil), buf[:35]...)
+		if len(chunk) >= 36 {
+			tail = append([]byte(nil), chunk[:35]...)
 		}
 		if len(found) == 0 {
-			continue
+			return false
 		}
 		ask := session
 		ask.Candidates = found
@@ -255,7 +235,7 @@ func askTalked(hook Input, t Talk, api API) aiwire.SessionTalk {
 		out, err := api(body)
 		var next aiwire.SessionTalk
 		if err != nil || json.Unmarshal(out, &next) != nil {
-			break
+			return true
 		}
 		reply.Unbound = next.Unbound
 		reply.Welcomes = append(reply.Welcomes, next.Welcomes...)
@@ -264,6 +244,7 @@ func askTalked(hook Input, t Talk, api API) aiwire.SessionTalk {
 			reply.SessionTitle = next.SessionTitle
 			reply.LeftTitle = next.LeftTitle
 		}
-	}
+		return !reply.Unbound
+	})
 	return reply
 }

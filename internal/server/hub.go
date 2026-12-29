@@ -36,6 +36,9 @@ package server
 //	host-peers {"paired", "found", "requests", "pairing"?} ほかのホストの様子（ペアリングしたホスト・見つけたホスト・届いたペアリングの頼み・頼んでいるペアリング）が変わった（peer_state.go の HostPeers）
 //	pending-messages [PendingMessage...] 承認待ちの並びが変わった（届いた・承認・キャンセル・消えた。pending_message.go）。窓がつながったときに、あれば 1 度送る（窓は hello で空にする）
 //	permission-asks [PermissionAsk...] 窓で答えられる許可の問いの並びが変わった（中身は載せない。permission_ask.go）。窓がつながったときに、あれば 1 度送る（窓は hello で空にする）
+//	tool-denials [ToolDenialNote...] AI のプログラムの自動の判定に断られて止まった、その断りの並びが変わった（中身は載せない。tool_denial.go）。窓がつながったときに、あれば 1 度送る（窓は hello で空にする）
+//	pane      {"live", "input"?, "running"?, "types"?} 内蔵ブラウザの窓にだけ。タブの鍵の様子が変わった（POST /api/pane/listen で受け始める。pane.go）
+//	too-many-windows {} ビジターの窓が多すぎて受けられない（hello の代わりに 1 度送って閉じる。server_sse.go）
 //	keep      {} keepAlive ごとに送る。窓は、これも含めて知らせが QUIET_MS（host-client/link-watch.ts）届かなければ、黙って切れたとみてつなぎ直す
 
 import (
@@ -223,13 +226,13 @@ type Hub struct {
 	staged                 map[string]stagedSource   // 画面が読んだ、インストールする前の入れる元（印から。plugin_stage.go。installMu を持って触る）
 	npmConfig              func() npmreg.Config      // npm から取るときのレジストリと認証（取るたびに npm の設定を読む。テストは別のレジストリに）
 	enabled                []EnabledPlugin           // 有効のプラグインの id と追加プラグインの版（ペアリングしたホストに知らせた物。変わったら知らせる。ビルトインプラグインの版は入れない）
+	catalogWarned          []string                  // 機能台帳の値ごとの操作（catalog_runs.go）を行えなかったプラグインの id（同じプラグインが重なりうる）
+	catalogLang            string                    // 機能台帳の値ごとの操作を最後に行った言語（設定が変わっても、言語が同じなら行い直さない）
+	catalogHidden          map[string]bool           // 結び付く値が機能台帳に無い間、書庫に出さないブックの id
+	catalogProviders       map[string]string         // 機能台帳の値に結び付くブックの id → その値のプラグインの id
 	// warning のあるブックの id → そのブックの warning（ブックごと読めない W005・W006・読めないページを持つ W027〜W029・一部に無い物がある W007）。読めるかは今のプラグインで決まる値なので DB には残さず、
 	// 起動したときとプラグインが変わったときに全部、ブックを書いたときにその 1 冊を確かめ直す
-	catalogWarned    []string
-	catalogLang      string
-	catalogHidden    map[string]bool
-	catalogProviders map[string]string
-	bookWarnings     map[string]engine.BookWarning
+	bookWarnings map[string]engine.BookWarning
 	// warning のあるブックの外のページの id → その warning の 1 行（読めるが機能台帳に無い物を持つ W007）。起動したときとプラグインが変わったときに全部、
 	// ページを書いたとき・ブックの外のページになったときにそのページを確かめ直し、ブックの外のページでなくなったら外す
 	pageWarnings map[string]engine.Warning

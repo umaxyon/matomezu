@@ -72,7 +72,6 @@ function nearObstacles(r: RouteInput): Rect[] {
   return obstacles.filter(o => o.x < hi.x && o.x + o.w > lo.x && o.y < hi.y && o.y + o.h > lo.y)
 }
 
-// fewest が true なら、候補が見つかった折れ目の数で探すのをやめる（route が使う。折れ目の多い形まで全部試すと重いため）
 // 道筋に関わりうるほかの箱だけを残す。候補の道はどれも、両端の箱の外 LOOP_DEPTH と、行く手の箱の脇 margin までの範囲に収まるので、
 // その範囲に掛からない箱は結果を変えない。描画は、これで絞った入力を覚えておく鍵にする（ドラッグ中に遠くの箱が動いても探し直さない）
 export function scopeObstacles(r: RouteInput): Rect[] {
@@ -129,6 +128,7 @@ export function viaCombos(r: RouteInput, bends: number): number {
   return n
 }
 
+// fewest が true なら、候補が見つかった折れ目の数で探すのをやめる（route が使う。折れ目の多い形まで全部試すと重いため）
 // accept を満たさない形は挙げない（fewest で探すのをやめるのも、accept を満たす候補が見つかった折れ目の数で）
 export function candidatesWith(
   r: RouteInput,
