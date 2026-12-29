@@ -107,8 +107,9 @@ func readContextUse(hook agenthook.Input) aiwire.ContextUse {
 	return ReadContextUse(hook.TranscriptPath, project, ConfigDir(), os.Getenv)
 }
 
-// Prompt は、ターンの始まりのフック（refresh はプラグインができるリフレッシュリクエストのやり方、update は会話が読み込んだプラグインが古い事、mismatch は、部品がこの matomezu より新しい事。新しくなければ nil）
-func (h Hooks) Prompt(out io.Writer, hook agenthook.Input, refresh []string, update agenthook.UpdateReport, mismatch *aiwire.PartMismatch) {
+// Prompt は、ターンの始まりのフック（refresh はプラグインができるリフレッシュリクエストのやり方、update は会話が読み込んだプラグインが古い事、mismatch は、部品がこの matomezu より新しい事。新しくなければ nil。
+// wakesStopped は、起こす知らせが会話に届かないままだと AI に伝える文。無ければ空）
+func (h Hooks) Prompt(out io.Writer, hook agenthook.Input, refresh []string, update agenthook.UpdateReport, mismatch *aiwire.PartMismatch, wakesStopped string) {
 	hook.Woken = hook.Woken || Woken(hook.Prompt)
 	h.AnswerPrompt(out, hook, agenthook.Talk{
 		PartMismatch: mismatch,
@@ -116,6 +117,7 @@ func (h Hooks) Prompt(out io.Writer, hook agenthook.Input, refresh []string, upd
 		Thread:       ChatThread,
 		RefreshModes: refresh,
 		Update:       update,
+		WakesStopped: wakesStopped,
 		JoinedMax:    JoinedMax,
 	})
 }

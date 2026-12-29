@@ -45,7 +45,13 @@ async function conversation(isInteractive: boolean) {
         asked.push(argv.at(-1) ?? "")
         return { exitCode: 0, stdout: JSON.stringify({ running: true, show: true, words: SAID }) }
       },
-      spawn: async function* () {},
+      // 起こす知らせを受けるプログラムは、動いたまま何も書かない
+      spawn: () => ({
+        async *[Symbol.asyncIterator]() {
+          await new Promise(() => {})
+        },
+        result: new Promise(() => {}),
+      }),
     },
   }
   const fire = async (event: string, e: object) => {
