@@ -28,7 +28,7 @@ export const MEM_CAP_MARK = "mem-cap:"
 export const ALL = { slice: "matomezu.slice", gb: 34 }
 export const SLICES = {
   tests: { slice: "matomezu-tests.slice", gb: 22 },
-  // scope は、セッション 1 つの上限。タスク（プロセスとスレッド）は小さい物でも 1 つ約 2MB なので、増え続ける暴走はメモリより先にタスク数で止まる
+  // scope は、セッション 1 つの上限。小さいプロセスが増え続ける暴走は、メモリより先にタスク（プロセスとスレッド）の数で止まる
   sessions: { slice: "matomezu-sessions.slice", gb: 12, scope: { gb: 6, tasks: 2000 } },
 } as const
 type SliceName = keyof typeof SLICES
@@ -58,8 +58,8 @@ export function sliceLimits(name: SliceName, cores: number): string[] {
   return [...mem, `CPUQuota=${Math.max(1, Math.floor(cores * TESTS_CPU_SHARE)) * 100}%`]
 }
 
-const setLimit = (slice: string, limits: string[]) =>
-  faultOf("systemctl", ["--user", "set-property", "--runtime", slice, ...limits])
+const setLimit = (unit: string, limits: string[]) =>
+  faultOf("systemctl", ["--user", "set-property", "--runtime", unit, ...limits])
 
 // 枠と、その上の matomezu.slice に上限を置く。置けなければその理由
 const prepareFault = (name: SliceName): string | undefined =>

@@ -7,7 +7,7 @@
 // 画面のビルドのスクリプトか絵文字の画像が変われば画面の watch を立て直す（scripts/dev-follow.ts）。作り直せなければ今の常駐のまま続ける。コミットする前の Go の直しは、起動し直して試す
 // 常駐の起動を確かめた HEAD と常駐の印 を .dev-home/dev-head に書く（integration の常駐の --has が読む。scripts/integration-dev.ts）
 // メモリの枠（scripts/mem-cap.ts）: 常駐は、セッションの枠の外の自分の scope で起こす。起動した時と 30 秒ごとに、このリポジトリの worktree で枠の外に動く
-// AI のセッションを枠へ移す（claude は SessionStart のフックで移るが、codex にはフックが無い。テスターも同じく拾う）。
+// AI のセッションを枠へ移す（claude は SessionStart のフックで移るが、codex にはフックが無い。テスターも同じく拾う）。ほかに --adopt がする事は scripts/mem-cap.ts の頭。
 // 自分がすでに matomezu.slice の下にいる時（integration の常駐）は、どちらもしない
 
 import { rmSync } from "node:fs"
