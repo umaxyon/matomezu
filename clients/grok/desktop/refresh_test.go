@@ -223,7 +223,7 @@ func TestClear(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			f := &fakeDaemon{status: sessionIdle, streams: c.streams, waiting: c.waiting, gone: c.gone, stuck: c.stuck}
-			err := f.serve(t).Clear(t.Context(), "C", "go on", quickWaits)
+			err := f.serve(t).Clear(t.Context(), "C", "go on", nil, quickWaits)
 			if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
 				t.Fatalf("err = %v, want %q", err, c.want)
 			}
@@ -248,6 +248,19 @@ func TestClear(t *testing.T) {
 				t.Errorf("sent = %s", raw)
 			}
 		})
+	}
+}
+
+func TestClearSendsTheDecoration(t *testing.T) {
+	t.Parallel()
+	f := &fakeDaemon{status: sessionIdle, streams: [][]string{{clearedMine, startedMine}}}
+	if err := f.serve(t).Clear(t.Context(), "C", "go on", TurnDecoration{"webFetchEnabled": false}, quickWaits); err != nil {
+		t.Fatal(err)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if raw, _ := json.Marshal(f.sent[0]["requestContextDecoration"]); string(raw) != `{"webFetchEnabled":false}` {
+		t.Errorf("decoration = %s", raw)
 	}
 }
 
