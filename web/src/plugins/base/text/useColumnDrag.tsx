@@ -1,5 +1,5 @@
 // 列の端のつまみのドラッグ（BlocksView と CaptionBodyView が共に使う）: つまみを横にドラッグしている間、その列の幅を dragged で渡し、離したら onWidth に
-// 列の id と幅を渡す（中いっぱいになれば FULL_WIDTH。変わっていなければ呼ばない）。つまみを押す・離す・ダブルクリックするのは、つまみを置いた形には届けない
+// 列の id と幅を渡す（中いっぱいになれば FULL_WIDTH。押したときに見えていた幅のままなら呼ばない）。つまみを押す・離す・ダブルクリックするのは、つまみを置いた形には届けない
 import { type PointerEvent, useRef, useState } from "react"
 import { NO_STAGE } from "../../../core/stage"
 import { useReadStage } from "../../../ui/view-hooks"
@@ -44,7 +44,8 @@ export function useColumnDrag(onWidth: (id: string, width: ColumnWidth) => void)
       grab.current = null
       setDragged(null)
       const next = widthAt(column, g.side, e.clientX, g.start)
-      if (next !== (column.width ?? FULL_WIDTH)) onWidth(column.id, next)
+      // 書いてある幅は、中に収めた見えている幅と違うことがあるので、動かさないときの幅と比べる
+      if (next !== column.widthAfter(g.side, 0)) onWidth(column.id, next)
     },
     onPointerCancel: () => {
       grab.current = null

@@ -62,3 +62,32 @@ test("enterLeaves なら Enter で外へ出る。変換中の Enter と、enterL
   fireEvent.keyDown(other, { key: "Enter" })
   expect(document.activeElement).toBe(other)
 })
+
+test("打っていなければ、外で変わった value を出し、外へ出ても onLeave で知らせない", () => {
+  const left: (number | typeof NOT_A_NUMBER)[] = []
+  const field = (value: number) => <NumberInput value={value} onLeave={n => left.push(n)} />
+  const view = render(field(2))
+  const el = input(view.container)
+  view.rerender(field(5))
+  expect(el.value).toBe("5")
+  fireEvent.focus(el)
+  fireEvent.blur(el)
+  expect(left).toEqual([])
+})
+
+test("打っている間は、外で value が変わっても打った字のまま。外へ出たあとに変われば、その value を出す", () => {
+  const left: (number | typeof NOT_A_NUMBER)[] = []
+  const field = (value: number) => <NumberInput value={value} onLeave={n => left.push(n)} />
+  const view = render(field(2))
+  const el = input(view.container)
+  fireEvent.change(el, { target: { value: "8" } })
+  view.rerender(field(3))
+  expect(el.value).toBe("8")
+  fireEvent.blur(el)
+  expect([el.value, left]).toEqual(["8", [8]])
+  view.rerender(field(8))
+  view.rerender(field(3))
+  expect(el.value).toBe("3")
+  fireEvent.blur(el)
+  expect(left).toEqual([8])
+})

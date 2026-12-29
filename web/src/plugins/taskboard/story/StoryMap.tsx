@@ -72,6 +72,7 @@ export function StoryMap({
   const [chosen, setSelected] = useState<Selection>(NOTHING)
   const [picked, setPicked] = useState<readonly Arrow[]>(NO_ARROWS) // 選んだ矢印（押した所を通る物を全部）
   const [addedFromUnregistered, setAddedFromUnregistered] = useState<string>(NO_SELECTION) // 未登録のストーリーカードから足したストーリー（枠を作り直さず、入力を続けさせる）
+  const [unregisteredNo, setUnregisteredNo] = useState(0) // 何枚目の未登録のストーリーカードか（置くたびに、枠を空の入力Form で出し直す）
   const [sideWidth, setSideWidth] = useState(SIDE_W)
   const main = useRef<HTMLDivElement>(null)
   // 空いた所を押すだけなら、選びを外す
@@ -128,6 +129,10 @@ export function StoryMap({
   }, edge)
 
   const add = () => {
+    if (selected.kind !== "unregistered-card") {
+      setUnregisteredNo(n => n + 1)
+      setAddedFromUnregistered(NO_SELECTION)
+    }
     setSelected(UNREGISTERED_CARD)
     setPicked(NO_ARROWS)
   }
@@ -298,7 +303,7 @@ export function StoryMap({
             width={sideWidth}
             key={
               side.kind === "unregistered-card" || side.story.id === addedFromUnregistered
-                ? "unregistered-card"
+                ? `unregistered-card:${unregisteredNo}`
                 : side.story.id
             }
             project={project}

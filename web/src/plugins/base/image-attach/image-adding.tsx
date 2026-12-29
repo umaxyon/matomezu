@@ -6,6 +6,7 @@ import { useImportAsset } from "../assets/hooks"
 import { ASSET_MIME_TYPES } from "../assets/kinds"
 import { kit } from "../kit"
 import { draggingFiles } from "../utils/dragging-files"
+import type { ImageBatch } from "./image-batch"
 
 const isImage = (f: File) => (ASSET_MIME_TYPES as readonly string[]).includes(f.type)
 
@@ -17,11 +18,13 @@ export interface ImageAdding {
   problem: string | null // 足せなかった訳
 }
 
-// 並び images（今の数）に、max 枚まで足す。置けた物の id は、1 回に足した分をまとめて added に渡す
+// 並び images（今の数）に、max 枚まで足す。置けた物の id は、1 回に足した分をまとめて added に渡す。
+// onBatch には、まとまりを置き始めたとき（running が真）と、置き終えて added に渡したあと（偽。1 枚も置けなくても）に知らせる（描かなくなったあとでも）
 export function useImageAdding(
   images: readonly string[],
   max: number,
-  added: (assets: readonly string[]) => void,
+  added: (assets: readonly string[], batch: ImageBatch) => void,
+  onBatch?: (batch: ImageBatch, running: boolean) => void,
 ): ImageAdding {
   const t = useMessages(kit)
   const put = useImportAsset()
@@ -35,7 +38,9 @@ export function useImageAdding(
     if (taken.length > room) setProblem(t("Up to {count} images", { count: max }))
     const adding = taken.slice(0, Math.max(0, room))
     if (adding.length === 0) return
+    const batch: ImageBatch = Symbol("image batch")
     setPutting(n => n + adding.length)
+    onBatch?.(batch, true)
     const done: string[] = []
     for (const file of adding) {
       const got = await put(file).catch(() => null)
@@ -50,7 +55,8 @@ export function useImageAdding(
       }
       if (!done.includes(got.asset)) done.push(got.asset)
     }
-    if (done.length > 0) added(done)
+    if (done.length > 0) added(done, batch)
+    onBatch?.(batch, false)
   }
   return {
     add: files => void add(files),
