@@ -188,6 +188,23 @@ function linesBack(h: TextHunk, now: readonly string[], gap: { lo: number; hi: n
   return found === h.lines.length
 }
 
+// 行を足すだけの違いの行 lines を、足す所の今の行 gap に足した行: もう在る行は足さず、無い行を、在る行との順を守って足す
+// （前に在る行が無ければ、足す所の頭）
+function filledGap(lines: readonly string[], gap: readonly string[]): string[] {
+  const { pairs } = matchLines(lines, gap)
+  const out: string[] = []
+  let at = 0
+  lines.forEach((line, i) => {
+    const n = pairs.get(i)
+    if (n === undefined) out.push(line)
+    else {
+      out.push(...gap.slice(at, n + 1))
+      at = n + 1
+    }
+  })
+  return [...out, ...gap.slice(at)]
+}
+
 // 並びの Patch p が動かした物のうち、今の並び now で反対側の順のままの物（置き直す物）。どれかが今の並びに無いか、どちらの順でもなければ CLASH
 function movedBack(now: readonly Keyed[], p: ListOrder): string[] | typeof CLASH {
   const at = new Map(now.map((x, i) => [x.id, i]))
@@ -251,7 +268,7 @@ function reorder<T extends { id: string }>(
 
 // 今の行の並び now に、from から to への行の違いを当てる。違いの所の from の行が now でもそのまま並んでいればそこを替え、ほかで変わっていれば、
 // 前後の変わっていない行（from と now で対応の取れる行）に挟まれた所を丸ごと替える（重なった所は to で上書き）。
-// 行を足すだけの違いで、その行がもう在れば、足さない（linesBack）
+// 行を足すだけの違いは、もう在る行を除いて足す（filledGap）
 function mergeText(from: readonly string[], to: readonly string[], now: readonly string[]): string[] {
   const hunks = hunksOf(from, to)
   const { pairs } = matchLines(from, now)
@@ -259,8 +276,14 @@ function mergeText(from: readonly string[], to: readonly string[], now: readonly
   let at = 0 // now の、まだ出していない最初の行
   for (const h of hunks) {
     const gap = gapOf(h, from.length, now.length, pairs)
-    if (linesBack(h, now, gap)) continue
-    // 違いの from の行が now でも続けて並んでいれば、その行だけを替える（行を足すだけの違いは、前の行のすぐ後ろに足す）
+    if (h.start === h.end) {
+      const lo = Math.max(at, gap.lo)
+      const hi = Math.max(lo, gap.hi)
+      out.push(...now.slice(at, lo), ...filledGap(h.lines, now.slice(lo, hi)))
+      at = hi
+      continue
+    }
+    // 違いの from の行が now でも続けて並んでいれば、その行だけを替える
     const lines = Array.from({ length: h.end - h.start }, (_, k) => pairs.get(h.start + k))
     const kept = lines.every((n, k) => n !== undefined && n === (lines[0] as number) + k)
     const lo = Math.max(at, kept && lines.length > 0 ? (lines[0] as number) : gap.lo)

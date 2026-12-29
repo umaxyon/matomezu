@@ -199,6 +199,16 @@ test("行ごと: 消した行を、ほかがもう書き戻していれば、二
   }
 })
 
+test("行ごと: 消した行の一部だけがもう書き戻されていれば、無い行だけを、在る行との順を守って足す", () => {
+  const cases: [before: string, after: string, now: string, restored: string][] = [
+    ["a\nb1\nb2\nc", "a\nc", "a\nb1\nc", "a\nb1\nb2\nc"],
+    ["a\nb1\nb2\nc", "a\nc", "a\nb2\nc", "a\nb1\nb2\nc"],
+    ["a\nb1\nb2\nb3\nc", "a\nc", "a\nb2\nAI\nc", "a\nb1\nb2\nb3\nAI\nc"],
+    ["a\nb1\nb2\nc", "a\nc", "a\nAI\nb2\nc", "a\nb1\nAI\nb2\nc"],
+  ]
+  for (const [before, after, now, restored] of cases) expect([now, back(after, before, now)]).toEqual([now, restored])
+})
+
 test("行ごと: 2 か所のうち、片方の行だけがもう在れば、残りの所だけに足す", () => {
   const before = "a\nb\nc\nd\ne"
   const after = "a\nc\ne"
