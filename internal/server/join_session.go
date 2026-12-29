@@ -500,7 +500,9 @@ func (h *Hub) ConversationParticipant(session string, p aiProgram) string {
 	return h.callerIn(session, p, false)
 }
 
-// callerIn は、SessionParticipant と ConversationParticipant の中身。byProgram なら、session に結ばれた参加者が無いとき、プロセス id で引く
+// callerIn は、SessionParticipant と ConversationParticipant の中身。byProgram なら、session に結ばれた参加者が無いとき、プロセス id で引く。
+// プロセス id で引いた参加者が session の会話をもう離れていて（LeftSessions）、送り先エッジが同じプログラムなら、送り先エッジのセッション id は書き直さない:
+// session は MCP を立てたときの古い会話の物で、通り道を立てた会話の物とは限らない（常駐を起動し直して通り道が開き直される前の呼び出しで書き直すと、開き直した通り道が届かなくなる）
 func (h *Hub) callerIn(session string, p aiProgram, byProgram bool) string {
 	if session == "" {
 		return ""
@@ -512,13 +514,17 @@ func (h *Hub) callerIn(session string, p aiProgram, byProgram bool) string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	found := h.sessionParticipantHeld(records, session)
-	if found == "" && byProgram {
+	byHost := found == "" && byProgram
+	if byHost {
 		found = h.hostParticipantHeld(records, p)
 	}
 	if found == "" {
 		return ""
 	}
 	n := h.participantNotes[found]
+	if byHost && n.WakeSession != "" && p.is(n.wakeTarget()) && slices.Contains(n.LeftSessions, session) {
+		session = n.WakeSession
+	}
 	if target := p.over(n.wakeTarget()); (target != n.wakeTarget() || n.WakeSession != session) && !h.wakeReachKept(found) {
 		n.WakeHost, n.WakeHostSpace, n.WakeSession = target.Host, target.Space, session
 		logWake("participant %s is reached at host %q, space %q, session %q (call)", found, p.Host, p.Space, session)

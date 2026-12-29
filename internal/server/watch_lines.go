@@ -112,6 +112,7 @@ func (h *Hub) OpenWakesWith(host, hostSpace, session string, limits WakeLimits) 
 
 // followLineLocked は、これから開く通り道 w の会話（立てたときのセッション id）に結ばれた、参加（要求）中で準備中でない参加者のうち、今届く通り道の無い者の送り先エッジを、
 // w の AI のプログラムとセッション id に移す。会話を移したあと、別のプロセスが通り道を開き直しても、次のターンを待たずに知らせが届く。
+// 送り先エッジが w と同じプログラムなら、w の後の会話（laterSessions）に結ばれた参加者も、セッション id だけを移す（送り先エッジが、通り道の届かない古い会話のまま残っていても届く）。
 // w のプロセス id かセッション id が空なら何もしない。移したか（置き場所には書かない。h.mu を持って呼ぶ）
 func (h *Hub) followLineLocked(records []participantRecord, w *wakeLine) bool {
 	if w.program.Host == "" || w.session == "" {
@@ -120,10 +121,15 @@ func (h *Hub) followLineLocked(records []participantRecord, w *wakeLine) bool {
 	changed := false
 	for _, s := range records {
 		n := h.participantNotes[s.ID]
-		if !s.sitting() || !n.ready() || n.SessionID != w.session || w.reaches(n) || h.wakeReachKept(s.ID) {
+		later := w.laterSessions[n.SessionID] && w.program.is(n.wakeTarget())
+		if !s.sitting() || !n.ready() || (n.SessionID != w.session && !later) || w.reaches(n) || h.wakeReachKept(s.ID) {
 			continue
 		}
-		n.moveWakeTarget(w.program, w.session)
+		if n.SessionID == w.session {
+			n.moveWakeTarget(w.program, w.session)
+		} else {
+			n.WakeSession = w.session // プログラムは同じなので、退室の見張りの印は残す
+		}
 		h.participantNotes[s.ID] = n
 		logWake("participant %s is reached at host %q, space %q, session %q (line %d)", s.ID, w.program.Host, w.program.Space, w.session, w.id)
 		changed = true
