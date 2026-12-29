@@ -3,6 +3,7 @@ import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render } from "@testing-library/react"
 import { pagesOf } from "../../../web/src/core/book"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { columnSides } from "../../../web/src/plugins/base/text/column"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
@@ -65,6 +66,10 @@ function setup(kind: (typeof KINDS)[number]) {
     items: () => pagesOf(store.state.getState().books.n1!)[0]!.items,
   }
 }
+
+test("左揃えの列でつまめるのは右の端だけ", () => {
+  expect(columnSides("left")).toEqual(["right"])
+})
 
 for (const kind of KINDS) {
   test(`${kind.name}: 取り消すと列の幅は元に戻り、動かさずに離しても何も書かない`, () => {
