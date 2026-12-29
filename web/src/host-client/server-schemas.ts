@@ -475,7 +475,10 @@ export const ChangedSchema = z.object({
   annotations: z.record(z.string(), z.unknown()).optional(),
   recordAnnotations: z.unknown().optional(), // アノテーションが変わったレコードの新しい並び（[{subject, id, annotations}]）
   bookAnnotations: z.record(z.string(), z.unknown()).optional(), // アノテーションが変わったブック・ブックの外のバインダの id → 新しい並び（空なら全部無くなった）
-  records: z.array(z.object({ subject: z.string(), id: z.string(), record: z.unknown() })).optional(),
+  // version は、消えたレコードなら 0
+  records: z
+    .array(z.object({ subject: z.string(), id: z.string(), record: z.unknown(), version: z.number().int() }))
+    .optional(),
   counters: z.record(z.string(), z.record(z.string(), z.number())).nullish(),
   window: z.string().optional(),
   unreadableBooks: z.array(WarningSchema).optional(),
