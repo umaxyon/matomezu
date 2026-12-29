@@ -77,7 +77,7 @@ func (h *Hub) allRows() (pages, folders []json.RawMessage) {
 // （h.mu を持って呼ぶか、起動の途中で呼ぶ）
 func (h *Hub) settleLibrary(quiet bool) (moved []MovedCount, returned int, migrated []engine.Migrated) {
 	pages, folders := h.allRows()
-	done, err := h.engine.SettleLibrary(pages, folders, h.settings, stamp(), hubSource{h})
+	done, err := h.engine.SettleLibrary(pages, folders, h.settings, stamp(), settleSource{hubSource{h}})
 	if err != nil {
 		h.holdSettleFailure("engine", err)
 		return nil, 0, nil

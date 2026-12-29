@@ -104,3 +104,64 @@ func TestRestoreRemovesTheMark(t *testing.T) {
 		t.Fatalf("the mark is left after restoring: %v", err)
 	}
 }
+
+// 種類の宣言・索引キー・探す文字の入れ直しは、置いてある物と同じなら書き始めず、違えば違う物だけを書く
+func TestRefillingTheSameThingsDoesNotWrite(t *testing.T) {
+	s := open(t, filepath.Join(t.TempDir(), "data.db"))
+	dir := t.TempDir()
+	specs := []KindSpec{{Subject: memo, Keys: memoKeys}, {Subject: "@ex/plain:x"}}
+	texts := []SearchText{{Kind: memo, Ref: "m1", Title: "題"}, {Kind: memo, Ref: "m2"}}
+	refill := func(keys map[string]map[string]any) {
+		t.Helper()
+		if err := s.SetKinds(specs); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.FillKeys(memo, keys); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.SyncSearch([]string{memo}, texts); err != nil {
+			t.Fatal(err)
+		}
+	}
+	written := func() bool {
+		t.Helper()
+		w, err := WrittenSinceBackup(s, dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return w
+	}
+	if err := s.SetKinds(specs); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"m1", "m2", "m3"} {
+		put(t, s, memo, id, 0, nil)
+	}
+	keys := map[string]map[string]any{"m1": {"board": "a", "order": 1.5}, "m2": {"board": "", "order": int64(2)}}
+	refill(keys)
+	if _, err := TakeBackup(s, dir, BackupDaily, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	before, err := s.Changes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	refill(keys)
+	if after, err := s.Changes(); err != nil || after != before || written() {
+		t.Fatalf("the same things: changes %d -> %d %v, written %v", before, after, err, written())
+	}
+	// 書く物の無いまとまりも、書き始めない
+	if err := s.Apply(Batch{Pages: []RowWrite{}, Progress: func(float64) {}}); err != nil || written() {
+		t.Fatalf("an empty batch: %v, written %v", err, written())
+	}
+	// 値が変わったレコードは書き、渡されなかったレコードの値は消す
+	refill(map[string]map[string]any{"m1": {"board": "a", "order": 3.0}})
+	if !written() {
+		t.Fatal("changed keys are written")
+	}
+	for q, want := range map[Cond][]string{{"order", "eq", 3.0}: {"m1"}, {"board", "present", nil}: {"m1"}, {"order", "eq", 2.0}: {}} {
+		if found, err := s.Find(memo, Query{Where: []Cond{q}}); err != nil || !same(ids(found), want) {
+			t.Fatalf("%+v: %v %v, want %v", q, found, err, want)
+		}
+	}
+}
