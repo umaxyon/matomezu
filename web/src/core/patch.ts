@@ -4,7 +4,7 @@
 // どちらの値でもない所か、行の違いを求めきれなかった所に掛かる物が 1 つでも在れば、ぶつかりとして断る）。applyPatch は確かめずに行う（Patch が変えた所のほかで変わった所は残し、重なれば to で上書きする）。
 // applyPatch を使うのは、toPutBack で確かめた所だけを当てる置き直し（base の restoredTables）と、バルクの中で同じ物をもう一度変えた分を
 // 前の分の後の値に重ねる所（core/bulk.ts の joined）。重なる所を上書きするのは、バルクの重ね方だけ
-import { hunksOf, matchLines, onlyIn } from "./line-match"
+import { hunksOf, matchLines, onlyIn, type TextHunk } from "./line-match"
 import { sameData } from "./same"
 
 type Fields = Readonly<Record<string, unknown>>
@@ -119,6 +119,7 @@ export const CLASH = "clash"
 // 今の値 now に Patch p を置き直すときの、置き直す所だけの Patch。所ごとに今の値を確かめ、反対側の値のままの所だけを入れ、もう置き直す側の値の所は飛ばす
 // （全部飛ばせば undefined）。どちらの値でもない所が 1 つでも在れば CLASH。並びの順は、動かした物（moved）ごとに、反対側の順で前後にある、
 // 今の並びに在る動かしていない物との順が、今も同じかで確かめる（置き直す側の順と同じなら飛ばす）。行の違いは、違いの所の反対側の行が、今も続けて並んでいるか
+// （行を足すだけの違いは、足す所にその行がもう在れば飛ばす: linesBack）
 export function toPutBack(now: unknown, p: Patch): Patch | undefined | typeof CLASH {
   if ("set" in p) {
     if (sameData(now, p.set)) return undefined
@@ -158,13 +159,33 @@ export function toPutBack(now: unknown, p: Patch): Patch | undefined | typeof CL
   if (now === p.text.to) return undefined
   if (now === p.text.from) return p
   const from = p.text.from.split("\n")
-  const { pairs, unknown } = matchLines(from, now.split("\n"))
-  const kept = hunksOf(from, p.text.to.split("\n")).every(h => {
+  const nowLines = now.split("\n")
+  const { pairs, unknown } = matchLines(from, nowLines)
+  const hunks = hunksOf(from, p.text.to.split("\n"))
+  const kept = hunks.every(h => {
     if (unknown.some(r => h.start <= r.aTo && r.aFrom <= h.end)) return false
     const lines = Array.from({ length: h.end - h.start }, (_, k) => pairs.get(h.start + k))
     return lines.every((n, k) => n !== undefined && n === (lines[0] as number) + k)
   })
-  return kept ? p : CLASH
+  if (!kept) return CLASH
+  return hunks.every(h => linesBack(h, nowLines, gapOf(h, from.length, nowLines.length, pairs))) ? undefined : p
+}
+
+// 違い h の前後の、対応の取れた一番近い行に挟まれた、今の行の所（lo 行目から hi 行目の前まで。対応の取れた行が無い側は、文の端まで）
+function gapOf(h: TextHunk, fromLength: number, nowLength: number, pairs: ReadonlyMap<number, number>) {
+  let before = h.start - 1
+  while (before >= 0 && !pairs.has(before)) before--
+  let after = h.end
+  while (after < fromLength && !pairs.has(after)) after++
+  return { lo: (pairs.get(before) ?? -1) + 1, hi: pairs.get(after) ?? nowLength }
+}
+
+// 行を足すだけの違い h の行が、足す所 gap の今の行に、同じ順でもう全部在るか（間にほかの行が在ってもよい）
+function linesBack(h: TextHunk, now: readonly string[], gap: { lo: number; hi: number }): boolean {
+  if (h.start !== h.end) return false
+  let found = 0
+  for (let i = gap.lo; i < gap.hi && found < h.lines.length; i++) if (now[i] === h.lines[found]) found++
+  return found === h.lines.length
 }
 
 // 並びの Patch p が動かした物のうち、今の並び now で反対側の順のままの物（置き直す物）。どれかが今の並びに無いか、どちらの順でもなければ CLASH
@@ -229,30 +250,21 @@ function reorder<T extends { id: string }>(
 }
 
 // 今の行の並び now に、from から to への行の違いを当てる。違いの所の from の行が now でもそのまま並んでいればそこを替え、ほかで変わっていれば、
-// 前後の変わっていない行（from と now で対応の取れる行）に挟まれた所を丸ごと替える（重なった所は to で上書き）
+// 前後の変わっていない行（from と now で対応の取れる行）に挟まれた所を丸ごと替える（重なった所は to で上書き）。
+// 行を足すだけの違いで、その行がもう在れば、足さない（linesBack）
 function mergeText(from: readonly string[], to: readonly string[], now: readonly string[]): string[] {
   const hunks = hunksOf(from, to)
   const { pairs } = matchLines(from, now)
   const out: string[] = []
   let at = 0 // now の、まだ出していない最初の行
   for (const h of hunks) {
-    let before = -1 // 違いの前の、対応の取れた最後の行（now の側）
-    for (let k = h.start - 1; k >= 0; k--)
-      if (pairs.has(k)) {
-        before = pairs.get(k) as number
-        break
-      }
-    let after = now.length // 違いの後の、対応の取れた最初の行（now の側）
-    for (let k = h.end; k < from.length; k++)
-      if (pairs.has(k)) {
-        after = pairs.get(k) as number
-        break
-      }
+    const gap = gapOf(h, from.length, now.length, pairs)
+    if (linesBack(h, now, gap)) continue
     // 違いの from の行が now でも続けて並んでいれば、その行だけを替える（行を足すだけの違いは、前の行のすぐ後ろに足す）
     const lines = Array.from({ length: h.end - h.start }, (_, k) => pairs.get(h.start + k))
     const kept = lines.every((n, k) => n !== undefined && n === (lines[0] as number) + k)
-    const lo = Math.max(at, kept && lines.length > 0 ? (lines[0] as number) : before + 1)
-    const hi = kept ? lo + lines.length : after
+    const lo = Math.max(at, kept && lines.length > 0 ? (lines[0] as number) : gap.lo)
+    const hi = kept ? lo + lines.length : gap.hi
     out.push(...now.slice(at, lo), ...h.lines)
     at = Math.max(lo, hi)
   }
