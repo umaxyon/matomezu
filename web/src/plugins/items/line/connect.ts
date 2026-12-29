@@ -4,7 +4,7 @@
 
 import { type CoreCatalog, findShape, type ItemPage, NO_ITEM, type Point, walkShapes } from "../../../plugin-api"
 import { isConnectable } from "../../../plugin-api/builtin"
-import { NO_SHAPE_DEF, type PortArea, type Side, shapeDefOf, sideVertex } from "../../base"
+import { endOwners, NO_SHAPE_DEF, type PortArea, type Side, shapeDefOf, sideVertex } from "../../base"
 import { drawLines } from "./drawn"
 import { nearestAt, pointAt, type Rect } from "./geom"
 import type { Head } from "./heads"
@@ -39,7 +39,7 @@ export function nearestEnd(r: Rect, p: Point): number {
 
 // 形 id に自分に戻る線を描くときの項目: 両端のつながる所（落とした点 drop で決める。ピクトを持つ形だけ）と、drop に一番近い角の端の位置（ふち一周の割合）。
 // その角が自動で選ぶ角と同じか、ふさがっていれば位置は書かない（端は自由のまま）。
-// 角は、線を描くとき（drawLines）と同じ入力で選ぶ: ほかの形と、同じ形の自分に戻る線を除いたほかの線。skip の線は数えない（つなぎ替えている線）
+// 角は、線を描くとき（drawLines）と同じ入力で選ぶ: ほかの形（自分を囲む形は除く）と、同じ形の自分に戻る線を除いたほかの線。skip の線は数えない（つなぎ替えている線）
 export function loopEndsNear(
   page: ItemPage,
   rects: ReadonlyMap<string, PortArea>,
@@ -54,7 +54,8 @@ export function loopEndsNear(
   const onProps = endOnProps(on, on)
   const lines = linesOf(page).filter(l => l.id !== skip)
   const index = lines.filter(l => l.from === id && l.to === id).length
-  const others = [...rects].filter(([k]) => k !== id).map(([, o]) => o)
+  const own = endOwners([id], rects)
+  const others = [...rects].filter(([k]) => !own.has(k)).map(([, o]) => o)
   const avoid = new Set(lines.filter(l => !(l.from === id && l.to === id)).map(l => l.id))
   const points = drawLines(lines, rects, elbow)
     .filter(l => avoid.has(l.id))

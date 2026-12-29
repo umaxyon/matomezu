@@ -5,7 +5,8 @@ import type { Point } from "../../../../web/src/plugin-api"
 import { type PortArea, passes, runsAlongEdge, segmentsCross } from "../../../../web/src/plugins/base"
 import { drawLines, newLineCache, routeInputOf } from "../../../../web/src/plugins/items/line/drawn"
 import type { PlacedLine } from "../../../../web/src/plugins/items/line/placed"
-import { cheaperRoute, route } from "../../../../web/src/plugins/items/line/route"
+import { CHEAPER_COMBOS_MAX, cheaperRoute, route } from "../../../../web/src/plugins/items/line/route"
+import { viaCombos } from "../../../../web/src/plugins/items/line/route-avoid"
 import { line } from "./line"
 
 const box = (x: number, y: number, w = 80, h = 40): PortArea => ({ x, y, w, h })
@@ -150,4 +151,34 @@ test("覚えを持って描く線から外した線も、形を動かして戻�
   drawLines(lines.slice(0, 1), at(60), true, { cache })
   const kept = drawLines(lines, at(60), true, { cache }).map(d => d.points)
   expect(kept).toEqual(drawLines(lines, at(60), true).map(d => d.points))
+})
+
+test("行く手の箱が多く、試す組み合わせが上限を超える折れ目の数の形は、探さない", () => {
+  // a から b への間に、箱を rows 行 cols 列に置く。探した形の折れ目の数の一番多い物を答える
+  const deepest = (cols: number, rows: number) => {
+    const obstacles = Array.from({ length: cols * rows }, (_, i) =>
+      box(120 + (i % cols) * 110, 70 + Math.floor(i / cols) * 90 + (i % cols) * 3),
+    )
+    const r = { a: box(0, 0), b: box(120 + cols * 110, 70 + rows * 90), elbow: true, margin: 8, via: null, obstacles }
+    let bends = 0
+    // どの形も今より良くない事にして、探すのを途中で止めさせない
+    const better = cheaperRoute(
+      r,
+      { ...route(r), bends: 2 },
+      () => 1,
+      pts => {
+        bends = Math.max(bends, pts.length - 2)
+        return true
+      },
+      2,
+    )
+    expect(better).toBeNull()
+    return { bends, combos: viaCombos(r, 4) }
+  }
+  const few = deepest(1, 1)
+  expect(few.combos).toBeLessThanOrEqual(CHEAPER_COMBOS_MAX)
+  expect(few.bends).toBe(4)
+  const many = deepest(6, 4)
+  expect(many.combos).toBeGreaterThan(CHEAPER_COMBOS_MAX)
+  expect(many.bends).toBeLessThan(4)
 })

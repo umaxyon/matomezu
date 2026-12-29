@@ -15,6 +15,7 @@ import {
   pickCandidate,
   routeCandidates,
   straightJoint,
+  viaCombos,
 } from "./route-avoid"
 import { axisOfSide, endSide, fixedPlaces, fixedPoint, placeOf, vertexOf } from "./route-ends"
 import {
@@ -246,9 +247,14 @@ function fewestRouteOf(r: RouteInput): Route {
   return out
 }
 
+// cheaperRoute が 1 つの折れ目の数で試す、途中の区間の位置の組み合わせの上限。行く手にほかの箱が多いと、折れ目の多い形の組み合わせが急に増え、
+// AI のアクションが時間切れになるため。時間で切ると、画面と常駐で違う形になるので、数で切る
+export const CHEAPER_COMBOS_MAX = 10_000
+
 // 点を数える cost（ほかの線と交わる数など）を下げる形。候補（ほかの箱を通らない形。固定の端はその位置）のうち、ok を満たし、
 // base より cost の小さい形を、折れ目の少ない方から探し（base より extra 本まで）、見つかった折れ目の数の中で、cost の小さい方、同じなら短い方。
-// 無ければ null（折れ線でない・手で直した区間がある・重なっている箱どうしも null）
+// 無ければ null（折れ線でない・手で直した区間がある・重なっている箱どうしも null）。
+// 組み合わせが CHEAPER_COMBOS_MAX を超える折れ目の数からは探さない
 export function cheaperRoute(
   r: RouteInput,
   base: Route,
@@ -260,6 +266,7 @@ export function cheaperRoute(
   const now = cost(base.points)
   let best: { c: Candidate; cost: number } | null = null
   for (let k = 1; k <= Math.min(MAX_BENDS, base.bends + extra) && !best; k++) {
+    if (viaCombos(r, k) > CHEAPER_COMBOS_MAX) break
     for (const c of routeCandidates(r, k, k)) {
       if (!ok(c.points)) continue
       const n = cost(c.points)

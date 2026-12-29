@@ -13,6 +13,7 @@ import { NumberInput } from "../dialog-host/NumberInput"
 import { SettingLine } from "../dialog-host/SettingLine"
 import { useOnUnmount } from "../dialog-host/useOnUnmount"
 import { kit } from "../kit"
+import settings from "../settings/UserSettings.module.css"
 import { TextField } from "../text/TextField"
 import { dateTimeText, numberText } from "../utils/shown-time"
 import { useCopied, useMatomezuCommand } from "../window-io/hooks"
@@ -173,7 +174,7 @@ function Backups({
             <TextField
               assists={false}
               aria-label={t("Folder")}
-              className={styles.path}
+              className={settings.control}
               value={dir}
               onChange={e => {
                 typed.current = true
@@ -206,6 +207,7 @@ function Backups({
         <span className={styles.line}>
           <NumberInput
             label={t("Backups to keep")}
+            className={settings.control}
             value={list.keep}
             min={1}
             step={1}

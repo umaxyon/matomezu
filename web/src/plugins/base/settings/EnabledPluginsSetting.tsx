@@ -193,15 +193,11 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
   // 行の［パーツポジションで見る］（有効で、パーツポジションに出る物を持つ物だけ）
   const arrangeButton = (id: string) =>
     enabled.includes(id) && sectionsOwnedBy(sections, id).length > 0 ? (
-      <button type="button" className={styles.open} onClick={() => focus.open(ARRANGEMENT_CATEGORY.id, id)}>
-        {t("Show in Arrangement")}
-      </button>
+      <ActionButton onClick={() => focus.open(ARRANGEMENT_CATEGORY.id, id)}>{t("Show in Arrangement")}</ActionButton>
     ) : null
   // 行の［アンインストール］
   const uninstallButton = (id: string, plugin: string) => (
-    <button type="button" className={styles.open} onClick={() => void askUninstall(id, plugin)}>
-      {t("Uninstall from a plugin row")}
-    </button>
+    <ActionButton onClick={() => void askUninstall(id, plugin)}>{t("Uninstall from a plugin row")}</ActionButton>
   )
   // 行のボタンの 1 行（［パーツポジションで見る］［アンインストール］。どちらも無ければ出さない）
   const rowButtons = (id: string) => {
@@ -226,9 +222,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
       {focused && focus.value !== null ? (
         <p className={styles.focus}>
           <span>{t('Showing only "{plugin}"', { plugin: labelOf(focus.value) })}</span>
-          <button type="button" className={styles.open} onClick={focus.clear}>
-            {t("Show all")}
-          </button>
+          <ActionButton onClick={focus.clear}>{t("Show all")}</ActionButton>
         </p>
       ) : null}
       {added.length === 0 && dropped.length === 0 ? <p>{t("No added plugins")}</p> : null}
