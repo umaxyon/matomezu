@@ -3,13 +3,15 @@
 
 import { expect, test } from "bun:test"
 import { z } from "zod"
+import { AI } from "../../../web/src/core/actor"
 import { type CoreCatalog, pageType } from "../../../web/src/core/core-catalog"
 import { HOME_ID, TRASH_ID } from "../../../web/src/core/folders"
+import { performIn } from "../../../web/src/core/perform-world"
 import type { Page, StageLineup } from "../../../web/src/core/schema/book"
 import { type NewPageArgs, pageAddedTo, withNewPage } from "../../../web/src/plugins/base/pages/page-add"
 import { pageFieldsWay, writeFields } from "../../../web/src/plugins/base/pages/page-fields"
 import { delegatedDeclined } from "../../../web/src/plugins/base/utils/refusal"
-import { CORE_CATALOG, newStore, unmarked } from "../../support"
+import { actionCtx, CORE_CATALOG, newStore, unmarked } from "../../support"
 
 const DRAWING = "@matomezu/drawing:drawing"
 const SLIDE = "@matomezu/slide-page:slide"
@@ -74,6 +76,19 @@ test("page-add・page-create・book-create は、断るわけを detail で返�
   expect(perform("@matomezu/base:page-create", { ...wrong, folder: "b1" })).toMatchObject({ detail: text })
   expect(perform("@matomezu/base:page-create", { ...wrong, folder: HOME_ID })).toMatchObject({ detail: text })
   expect(perform("@matomezu/base:book-create", { title: "x", page: wrong })).toMatchObject({ detail: text })
+})
+
+test("AI が知らないタイプに名前を付けて足しても、名前が無いときと同じ文で断る", () => {
+  const s = newStore().state.getState()
+  const { pages, folders, settings, annotations, records, counters } = s
+  const as = (action: string, args: object, on?: { book: string }) =>
+    performIn({ pages, folders, settings, annotations, records, counters }, action, args, on, actionCtx({ actor: AI }))
+  const detail = "type: there is no page type nothing (pageTypes in actions)"
+  for (const page of [{ type: "nothing" }, { type: "nothing", title: "題" }]) {
+    expect(as("@matomezu/base:page-add", page, { book: "b1" })).toMatchObject({ ok: false, detail })
+    expect(as("@matomezu/base:page-create", { ...page, folder: "b1" })).toMatchObject({ ok: false, detail })
+    expect(as("@matomezu/base:book-create", { title: "x", page })).toMatchObject({ ok: false, detail })
+  }
 })
 
 test("アクションデリゲートの断りは、run が添えた理由か、断りのわけの文になる（理由を言わない run は、core が文を入れる）", () => {

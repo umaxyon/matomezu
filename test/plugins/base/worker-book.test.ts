@@ -204,6 +204,13 @@ describe("ワーカーブックにページを足す（worker-page-add）", () =
   const foldersOf = (done: ReturnType<typeof add>): Rows =>
     done.ok ? ((done.changes?.folders ?? {}) as unknown as Rows) : {}
 
+  test("知らないタイプは、名前を付けても page-add と同じ文で断る", () => {
+    expect(add(ai("r1"), { type: "nothing" })).toMatchObject({
+      ok: false,
+      detail: "type: there is no page type nothing (pageTypes in actions)",
+    })
+  })
+
   test("ブックが在れば、その最後に足す", () => {
     const done = add(ai("r1"))
     expect(done).toMatchObject({ ok: true, result: { book: "b1" } })
