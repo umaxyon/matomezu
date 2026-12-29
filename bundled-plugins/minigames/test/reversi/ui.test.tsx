@@ -264,3 +264,50 @@ test("the bookmark stays away while one of two screens still shows the board, an
   await w.settle()
   expect(bookmark()).not.toBeNull()
 })
+
+// Show the reversi board in the control center of the window
+async function openBoard(w: Opened) {
+  act(() =>
+    w.m.setPluginStateById("@matomezu/control-center:content-area", "@umaxyon/minigames:minigames-area", {
+      screenDef: CENTER,
+    }),
+  )
+  await w.settle()
+}
+
+const PASSED = "2026-12-26T00:00:01.000Z"
+test.each([
+  { game: { status: "over", board: "1".repeat(64) }, texts: ["You win", "Game over"], buttons: ["Again", "Quit"] },
+  { game: { status: "ended", endReason: "declined" }, texts: ["Ended", "Declined"], buttons: ["Choose players"] },
+  {
+    game: { status: "awaiting-peer", waitUntil: PASSED },
+    texts: ["No response. Wait?", "Waiting for taro to answer"],
+    buttons: ["Yes", "No", "Cancel"],
+  },
+  { game: { status: "awaiting-user" }, texts: ["A game came from taro"], buttons: ["Look", "Start", "End"] },
+  {
+    game: { status: "stopped", turn: 2 },
+    texts: ["Stopped: the letter to taro did not arrive"],
+    buttons: ["Resume", "Start", "End"],
+  },
+])(
+  "the card on the board and the footer tell the state of the game: $game.status",
+  async ({ game, texts, buttons }) => {
+    const w = open(() => false)
+    await w.pair()
+    await w.put(game)
+    await openBoard(w)
+    for (const text of texts) expect(screen.queryAllByText(text)).not.toEqual([])
+    for (const name of buttons) expect(screen.queryAllByRole("button", { name })).not.toEqual([])
+  },
+)
+
+test("pressing a cell of the board on the user's turn puts a disc there", async () => {
+  const w = open(() => false)
+  await w.put({ status: "playing", players: [{ kind: "user" }, { kind: "user" }], peer: undefined })
+  await openBoard(w)
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "d3" }))
+  })
+  expect(w.games()).toMatchObject([{ turn: 2, last: { x: 3, y: 2 } }])
+})
