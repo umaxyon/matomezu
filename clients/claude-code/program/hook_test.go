@@ -116,7 +116,7 @@ func TestStartAfterCompact(t *testing.T) {
 func TestPromptTellsWhetherTheTurnWasWoken(t *testing.T) {
 	for prompt, want := range map[string]bool{"<task-notification>\n<summary>Monitor event: \"matomezu\"</summary>\n</task-notification>": true, "hi": false} {
 		h, s := fakeHooks(t, nil)
-		h.Prompt(io.Discard, agenthook.Input{SessionID: "S", Prompt: prompt}, nil, agenthook.UpdateReport{}, nil)
+		h.Prompt(io.Discard, agenthook.Input{SessionID: "S", Prompt: prompt}, nil, agenthook.UpdateReport{}, nil, "")
 		if got := s.bodies["talked"]["woken"]; got != want {
 			t.Errorf("%q: woken = %v", prompt, got)
 		}
@@ -127,7 +127,7 @@ func TestPromptTellsWhetherTheTurnWasWoken(t *testing.T) {
 func TestPromptOfASubagentTellsNobody(t *testing.T) {
 	const in = `{"session_id":"S","agent_id":"C","hook_event_name":"UserPromptSubmit","prompt":"hi"}`
 	claude, s := fakeHooks(t, nil)
-	claude.Prompt(&bytes.Buffer{}, aHook(in), nil, agenthook.UpdateReport{}, nil)
+	claude.Prompt(&bytes.Buffer{}, aHook(in), nil, agenthook.UpdateReport{}, nil, "")
 	s.check(t)
 }
 
@@ -251,7 +251,7 @@ func TestHooksWithoutServer(t *testing.T) {
 	h.API = func(string) agenthook.API { return nil }
 	h.Permission = func() agenthook.PermissionWaiter { return nil }
 	var out bytes.Buffer
-	if h.Prompt(&out, aHook(`{"session_id":"S","hook_event_name":"UserPromptSubmit","prompt":"hi"}`), nil, agenthook.UpdateReport{}, nil); !strings.Contains(out.String(), "a note waits") {
+	if h.Prompt(&out, aHook(`{"session_id":"S","hook_event_name":"UserPromptSubmit","prompt":"hi"}`), nil, agenthook.UpdateReport{}, nil, ""); !strings.Contains(out.String(), "a note waits") {
 		t.Errorf("talk: %q", out.String())
 	}
 	out.Reset()
