@@ -1,6 +1,6 @@
 // 画像を大きく見る: 並びの at 枚目を窓いっぱいに出し、前後の画像へ送る（1 枚なら送るボタンは無い）。
-// ダイアログ（ImageViewDialog）と、開いているダイアログの上に重ねるモーダル（ImageViewModal）がある
-import { type ReactNode, useState } from "react"
+// ダイアログ（ImageViewDialog）と、開いているダイアログやスタンドの上に重ねるモーダル（ImageViewModal）がある
+import { type ReactNode, useEffect, useState } from "react"
 import { useMessages } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
 import { useAssetUrl } from "../assets/hooks"
@@ -26,6 +26,10 @@ export function ImageViewDialog({ args, onClose }: DialogProps<ViewedImages>) {
 
 export function ImageViewModal({ onClose, ...viewed }: ViewedImages & { onClose: () => void }) {
   const { title, actions, image } = useImageView(viewed)
+  const none = viewed.images.length === 0 // 見ている間に、ほかの窓や AI がすべて外した
+  useEffect(() => {
+    if (none) onClose()
+  }, [none, onClose])
   return (
     <LargeModal title={title} onClose={onClose} actions={actions}>
       {image}
@@ -37,7 +41,8 @@ export function ImageViewModal({ onClose, ...viewed }: ViewedImages & { onClose:
 function useImageView({ images, at: first }: ViewedImages): { title: string; actions: ReactNode; image: ReactNode } {
   const t = useMessages(kit)
   const url = useAssetUrl()
-  const [at, setAt] = useState(Math.min(Math.max(0, first), images.length - 1))
+  const [chosen, setAt] = useState(first)
+  const at = Math.max(0, Math.min(chosen, images.length - 1)) // 見ている間に画像が減っても、並びの中を見せる
   const id = images[at]
   return {
     title: t("Image {n} of {count}", { n: at + 1, count: images.length }),
