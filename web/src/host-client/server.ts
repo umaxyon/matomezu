@@ -126,6 +126,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       if (!res || res.status === 404) throw new NoServer()
       if (!res.ok) fail("E401", { status: `${res.status}` })
       take(DataSchema.parse(await res.json()), now)
+      net.onDataReady?.()
     } finally {
       during.end(now)
     }
