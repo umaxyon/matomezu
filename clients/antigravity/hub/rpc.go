@@ -69,6 +69,11 @@ func (e HubError) String() string {
 // Error は、error インタフェースを満たす（鍵は含まない）
 func (e HubError) Error() string { return e.String() }
 
+// same は、e と other が同じ読み口の同じ種類の失敗か
+func (e HubError) same(other HubError) bool {
+	return e.Endpoint == other.Endpoint && e.Kind == other.Kind
+}
+
 // Client は、デスクトップ版のハブへのローカル Connect-RPC クライアント
 type Client struct {
 	Address    string       // ANTIGRAVITY_LS_ADDRESS（host:port。loopback のみ許可）

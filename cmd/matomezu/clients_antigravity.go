@@ -116,6 +116,9 @@ func (antigravitySidecarCmd) Run() error {
 				logAgyPerm(homeDir, "broken: "+err.String())
 				noteAgyPermBroken(homeDir, err)
 			},
+			OnSessionError: func(session string, err agyhub.HubError) {
+				logAgyPerm(homeDir, "conversation "+session+" unreadable: "+err.String())
+			},
 			OnHubRecovered: func() {
 				logAgyPerm(homeDir, "recovered")
 				clearAgyPermBroken(homeDir)

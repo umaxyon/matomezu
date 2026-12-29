@@ -342,6 +342,98 @@ func TestSessionNotFoundIsolatedFromOtherSessions(t *testing.T) {
 	}
 }
 
+// 1 つの会話を読めなくても（読む順が先でも後でも）、ほかの会話の許可待ちは見つけ、印を下ろさず、次の見回りでも見る。読めない会話だけ間を空ける
+func TestOneBrokenConversationDoesNotStopTheOthers(t *testing.T) {
+	const waiting = `{"status":"CORTEX_STEP_STATUS_WAITING","metadata":{"toolCall":{"id":"call_ok"}},"requestedInteraction":{"permission":{}}}`
+	for _, c := range []struct {
+		name, broken string
+		breaks       func(hub *fakeHub, id string)
+		kind         string
+	}{
+		{"status first", "a", func(hub *fakeHub, id string) { hub.convStatus[id] = http.StatusInternalServerError }, "status-500"},
+		{"status last", "z", func(hub *fakeHub, id string) { hub.convStatus[id] = http.StatusInternalServerError }, "status-500"},
+		{"state first", "a", func(hub *fakeHub, id string) { hub.convBody[id] = `{"state":{"runState":"NEW"}}` }, "unexpected-state"},
+		{"step first", "a", func(hub *fakeHub, id string) { hub.stepsByConv[id] = []string{`{}`} }, "unexpected-step"},
+		{"step last", "z", func(hub *fakeHub, id string) { hub.stepsByConv[id] = []string{`{}`} }, "unexpected-step"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			hub := newFakeHub("tok")
+			srv := httptest.NewServer(hub.handler())
+			defer srv.Close()
+			now := time.Date(2026, 12, 23, 6, 0, 0, 0, time.UTC)
+			var events, sessionErrs []string
+			w := New(Config{
+				Address:        strings.TrimPrefix(srv.URL, "http://"),
+				Token:          "tok",
+				Interval:       2 * time.Second,
+				Client:         srv.Client(),
+				Now:            func() time.Time { return now },
+				OnAsked:        func(session, tool string) { events = append(events, "asked:"+session+":"+tool) },
+				OnAnswered:     func(session, tool string) { events = append(events, "answered:"+session+":"+tool) },
+				OnHubError:     func(e HubError) { events = append(events, "broken:"+e.Kind) },
+				OnHubRecovered: func() { events = append(events, "recovered") },
+				OnSessionError: func(session string, e HubError) { sessionErrs = append(sessionErrs, session+":"+e.Kind) },
+			})
+			w.SetSessions([]string{"ok", c.broken})
+			for _, id := range []string{"ok", c.broken} {
+				hub.convBody[id] = `{"state":{"runState":"RUN_STATE_RUNNING"}}`
+			}
+			hub.stepsByConv["ok"] = []string{waiting}
+			c.breaks(hub, c.broken)
+
+			w.PollOnce(context.Background())
+			first := hub.convCalls
+			w.PollOnce(context.Background())
+			if got := hub.convCalls - first; got != 1 {
+				t.Errorf("conversations read before the pause ends = %d, want only the healthy one", got)
+			}
+			now = now.Add(3 * time.Second)
+			w.PollOnce(context.Background())
+			if got := hub.convCalls - first; got != 3 {
+				t.Errorf("conversations read after the pause = %d, want both again", got-1)
+			}
+			if !slices.Equal(events, []string{"asked:ok:call_ok"}) {
+				t.Errorf("events = %v", events)
+			}
+			if !slices.Equal(sessionErrs, []string{c.broken + ":" + c.kind}) {
+				t.Errorf("session errors = %v", sessionErrs)
+			}
+		})
+	}
+}
+
+// ステップの読み口がどの会話でも読めていなければ、入力を待つ会話を読めていてもハブ全体の失敗と知らせ、ステップを読めるまで直ったと知らせない
+func TestBrokenStepsAreToldWhileAnotherConversationIsIdle(t *testing.T) {
+	hub := newFakeHub("tok")
+	srv := httptest.NewServer(hub.handler())
+	defer srv.Close()
+	now := time.Date(2026, 12, 23, 6, 0, 0, 0, time.UTC)
+	var events []string
+	w := New(Config{
+		Address:        strings.TrimPrefix(srv.URL, "http://"),
+		Token:          "tok",
+		Client:         srv.Client(),
+		Now:            func() time.Time { return now },
+		OnHubError:     func(e HubError) { events = append(events, "broken:"+e.Kind) },
+		OnHubRecovered: func() { events = append(events, "recovered") },
+	})
+	w.SetSessions([]string{"idle", "running"})
+	hub.convBody["running"] = `{"state":{"runState":"RUN_STATE_RUNNING"}}`
+	hub.stepsByConv["running"] = []string{`{}`}
+	for range 3 {
+		w.PollOnce(context.Background())
+		now = now.Add(time.Minute)
+	}
+	if !slices.Equal(events, []string{"broken:unexpected-step"}) {
+		t.Fatalf("events while broken = %v", events)
+	}
+	hub.stepsByConv["running"] = []string{`{"status":"CORTEX_STEP_STATUS_DONE"}`}
+	w.PollOnce(context.Background())
+	if !slices.Equal(events, []string{"broken:unexpected-step", "recovered"}) {
+		t.Fatalf("events after recovery = %v", events)
+	}
+}
+
 func TestUnexpectedRunStateTreatedAsHubError(t *testing.T) {
 	hub := newFakeHub("tok")
 	srv := httptest.NewServer(hub.handler())

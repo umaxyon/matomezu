@@ -46,8 +46,10 @@ type Config struct {
 	OnAsked func(session, tool string)
 	// OnAnswered は、会話 session で許可待ちが解けたときに呼ばれる（tool が空なら全部を解く）
 	OnAnswered func(session, tool string)
-	// OnHubError は、ハブ全体の失敗が始まった・原因が変わったときに 1 度だけ呼ばれる（1 会話の 404 では呼ばない）
+	// OnHubError は、ハブ全体の失敗（同じ読み口を、どの会話でも読めていない）が始まった・原因が変わったときに 1 度だけ呼ばれる（1 会話の 404 では呼ばない）
 	OnHubError func(HubError)
+	// OnSessionError は、ほかの会話では読める口を、会話 session だけ読めなくなった・原因が変わったときに 1 度だけ呼ばれる（404 では呼ばない）
+	OnSessionError func(session string, err HubError)
 	// OnHubRecovered は、ハブ全体の失敗から回復したときに 1 度だけ呼ばれる
 	OnHubRecovered func()
 }
@@ -69,8 +71,10 @@ type Watcher struct {
 type sessionState struct {
 	offset    int             // 次に GetCascadeTrajectorySteps に渡す stepOffset
 	asking    map[string]bool // 常駐に許可待ちと伝えたツール鍵
+	reads     map[string]bool // 読み口（RPC のパス）→ この会話で最後に呼んだとき、正しい答えが返ったか
 	failDelay time.Duration   // 1 会話だけの失敗（404 等）のバックオフ
 	nextTry   time.Time       // その会話の次の試行時刻
+	told      *HubError       // OnSessionError で知らせた失敗（読めているなら nil）
 }
 
 // New は、設定 cfg で Watcher を作る
@@ -124,7 +128,7 @@ func (w *Watcher) SetSessions(ids []string) {
 	}
 	for id := range keep {
 		if _, ok := w.sessions[id]; !ok {
-			w.sessions[id] = &sessionState{asking: map[string]bool{}}
+			w.sessions[id] = &sessionState{asking: map[string]bool{}, reads: map[string]bool{}}
 			changed = true
 		}
 	}
@@ -196,68 +200,125 @@ func (w *Watcher) PollOnce(ctx context.Context) {
 		return
 	}
 
-	anySuccess := false
+	var failed []sessionFailure
 	for _, id := range ids {
 		if ctx.Err() != nil {
 			return
 		}
 		w.mu.Lock()
 		st, ok := w.sessions[id]
-		if !ok {
-			w.mu.Unlock()
-			continue
-		}
-		if !st.nextTry.IsZero() && now.Before(st.nextTry) {
+		if !ok || (!st.nextTry.IsZero() && now.Before(st.nextTry)) {
 			w.mu.Unlock()
 			continue
 		}
 		offset := st.offset
 		w.mu.Unlock()
 
-		conv, notFound, hubErr := w.rpc.GetConversation(ctx, id)
-		if hubErr != nil {
-			w.handleHubError(*hubErr)
-			return
+		if err := w.pollSession(ctx, id, offset, now); err != nil {
+			if ctx.Err() != nil {
+				return
+			}
+			w.noteRead(id, err.Endpoint, false)
+			w.pauseSession(id, now)
+			failed = append(failed, sessionFailure{id, *err})
 		}
-		if notFound {
-			w.handleSessionNotFound(id, now)
-			continue
-		}
-		anySuccess = true
+	}
+	w.settleFailures(failed)
+}
+
+// sessionFailure は、1 回の見回りで会話 id を読めなかった失敗
+type sessionFailure struct {
+	id  string
+	err HubError
+}
+
+// pollSession は、会話 id の許可待ちを offset 番目のステップから確認する。読めなければその失敗を返す（会話が無ければ間を空けて nil）
+func (w *Watcher) pollSession(ctx context.Context, id string, offset int, now time.Time) *HubError {
+	conv, notFound, hubErr := w.rpc.GetConversation(ctx, id)
+	if hubErr != nil {
+		return hubErr
+	}
+	w.noteRead(id, getConversationPath, true)
+	if notFound {
+		w.pauseSession(id, now)
+		return nil
+	}
+	if conv.RunState == runStateIdle {
 		w.clearSessionBackoff(id)
-
-		if conv.RunState == runStateIdle {
-			w.syncAsking(id, nil)
-			continue
-		}
-
-		steps, notFound, hubErr := w.rpc.getSteps(ctx, DefaultHTTPTimeout, id, offset)
-		if hubErr != nil {
-			w.handleHubError(*hubErr)
-			return
-		}
-		if notFound {
-			w.handleSessionNotFound(id, now)
-			continue
-		}
-
-		newOffset, waitingKeys, invalid := inspectSteps(offset, steps)
-		if invalid {
-			w.handleHubError(HubError{
-				HubVersion: w.cfg.HubVersion,
-				Endpoint:   getStepsPath,
-				Kind:       "unexpected-step",
-				Detail:     "step missing status field",
-			})
-			return
-		}
-		w.updateOffset(id, newOffset)
-		w.syncAsking(id, waitingKeys)
+		w.syncAsking(id, nil)
+		return nil
 	}
 
-	if anySuccess {
-		w.handleHubRecovered()
+	steps, notFound, hubErr := w.rpc.getSteps(ctx, DefaultHTTPTimeout, id, offset)
+	if hubErr != nil {
+		return hubErr
 	}
+	if notFound {
+		w.noteRead(id, getStepsPath, true)
+		w.pauseSession(id, now)
+		return nil
+	}
+	newOffset, waitingKeys, invalid := inspectSteps(offset, steps)
+	if invalid {
+		return &HubError{
+			HubVersion: w.cfg.HubVersion,
+			Endpoint:   getStepsPath,
+			Kind:       "unexpected-step",
+			Detail:     "step missing status field",
+		}
+	}
+	w.noteRead(id, getStepsPath, true)
+	w.clearSessionBackoff(id)
+	w.updateOffset(id, newOffset)
+	w.syncAsking(id, waitingKeys)
+	return nil
+}
+
+// noteRead は、会話 id で読み口 endpoint を呼び、正しい答えが返ったか ok を覚える
+func (w *Watcher) noteRead(id, endpoint string, ok bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if st, found := w.sessions[id]; found {
+		st.reads[endpoint] = ok
+	}
+}
+
+// readable は、読み口 endpoint を読めている会話が 1 つでもあるか（w.mu を持って呼ぶ）
+func (w *Watcher) readable(endpoint string) bool {
+	for _, st := range w.sessions {
+		if st.reads[endpoint] {
+			return true
+		}
+	}
+	return false
+}
+
+// settleFailures は、1 回の見回りの失敗 failed を、ハブ全体の失敗（その読み口をどの会話でも読めていない）と、その会話だけの失敗に分けて知らせる
+func (w *Watcher) settleFailures(failed []sessionFailure) {
+	var hubErr *HubError
+	var tell []sessionFailure
+	w.mu.Lock()
+	for _, f := range failed {
+		if !w.readable(f.err.Endpoint) {
+			hubErr = &f.err
+			break
+		}
+		if st, ok := w.sessions[f.id]; ok && (st.told == nil || !st.told.same(f.err)) {
+			st.told = &f.err
+			tell = append(tell, f)
+		}
+	}
+	w.mu.Unlock()
+	if w.cfg.OnSessionError != nil {
+		for _, f := range tell {
+			w.cfg.OnSessionError(f.id, f.err)
+		}
+	}
+	if hubErr != nil {
+		w.handleHubError(*hubErr)
+		return
+	}
+	w.handleHubReadable()
 }
 
 func (w *Watcher) updateOffset(id string, newOffset int) {
@@ -274,10 +335,12 @@ func (w *Watcher) clearSessionBackoff(id string) {
 	if st, ok := w.sessions[id]; ok {
 		st.failDelay = 0
 		st.nextTry = time.Time{}
+		st.told = nil
 	}
 }
 
-func (w *Watcher) handleSessionNotFound(id string, now time.Time) {
+// pauseSession は、読めなかった会話 id の許可待ちの印を下ろし、次に読むまでの間を空ける
+func (w *Watcher) pauseSession(id string, now time.Time) {
 	clearAll := false
 	w.mu.Lock()
 	if st, ok := w.sessions[id]; ok {
@@ -308,7 +371,7 @@ func (w *Watcher) handleHubError(err HubError) {
 	slices.Sort(toClear)
 	w.hubDelay = nextBackoff(w.hubDelay, w.cfg.Interval, w.cfg.MaxBackoff)
 	w.hubNext = now.Add(w.hubDelay)
-	if w.hubErr == nil || w.hubErr.Endpoint != err.Endpoint || w.hubErr.Kind != err.Kind {
+	if w.hubErr == nil || !w.hubErr.same(err) {
 		cp := err
 		w.hubErr = &cp
 		notify = &cp
@@ -325,10 +388,11 @@ func (w *Watcher) handleHubError(err HubError) {
 	}
 }
 
-func (w *Watcher) handleHubRecovered() {
+// handleHubReadable は、ハブ全体の失敗が無かった見回りのあと、ハブ全体の間を空けるのをやめる。失敗を知らせていて、その読み口をまた読めていれば、直ったと知らせる
+func (w *Watcher) handleHubReadable() {
 	recovered := false
 	w.mu.Lock()
-	if w.hubErr != nil {
+	if w.hubErr != nil && w.readable(w.hubErr.Endpoint) {
 		w.hubErr = nil
 		recovered = true
 	}
