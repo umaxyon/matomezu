@@ -54,6 +54,20 @@ export function useHoldUnfinished(
   text: string,
   restore: (text: string) => void,
 ): () => void {
+  return useHoldUnfinishedWhile(kit, at, saved, text, restore, NEVER)
+}
+const NEVER = () => false
+
+// 描かなくなっても値を持ち続けるテキストForm の版（base の中だけで使う）: 描かなくなったとき、written（預けた文を、まだ書いている物として持っているか）が真なら外さず、
+// 偽になったら無い物とする。written は描かなくなったあとも呼ぶので、今の値を読む関数にする
+export function useHoldUnfinishedWhile(
+  kit: Owner,
+  at: At,
+  saved: string,
+  text: string,
+  restore: (text: string) => void,
+  written: (text: string) => boolean,
+): () => void {
   const instance = useInstance()
   const { on, form } = at
   const key = unfinishedKey({ plugin: kit.id, ...(on ? { on } : {}), form })
@@ -68,7 +82,7 @@ export function useHoldUnfinished(
     if (mine.current && instance.unfinished(key) === mine.current) instance.dropUnfinished(key)
     mine.current = null
   }
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 鍵ごとに 1 回だけ戻す（値は now で読む）
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 鍵ごとに 1 回だけ戻す（値は now で読む。written は、その鍵を描き始めたときの物）
   useEffect(() => {
     const held = instance.unfinished(key)
     const back = held !== NO_UNFINISHED && now.current.text === now.current.saved ? held.text : null
@@ -76,7 +90,13 @@ export function useHoldUnfinished(
       now.current.restore(back)
       if (before.current) before.current = { value: back }
     }
-    return drop
+    return () => {
+      const held = mine.current
+      if (held && written(held.text) && instance.unfinished(key) === held) {
+        instance.holdUnfinished(held, () => written(held.text))
+        mine.current = null
+      } else drop()
+    }
   }, [key, instance])
   // biome-ignore lint/correctness/useExhaustiveDependencies: 鍵・値・保存した値が変わったときだけ写す
   useEffect(() => {

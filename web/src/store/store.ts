@@ -64,8 +64,9 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   // 設定 settings のときの言語
   const langNow = (settings: Settings) => langOf(catalog, settings, fallback)
   const booksAndTrashOf = booksAndTrashMaker()
-  // 書きかけ置き場（鍵 → 書きかけ）。打つたびに描き直さないよう、store の値の外に持つ
-  const unfinished = new Map((options.unfinished ?? []).map(u => [unfinishedKey(u), u]))
+  // 書きかけ置き場（鍵 → 書きかけと、まだ書いているか）。打つたびに描き直さないよう、store の値の外に持つ
+  const ALWAYS = () => true
+  const unfinished = new Map((options.unfinished ?? []).map(u => [unfinishedKey(u), { held: u, written: ALWAYS }]))
   // 最後に読んだ書庫の行（library-rows.ts。機能台帳は組み直しで差し替わるので、getter で渡す）
   const rows = createLibraryRows({ catalog: () => catalog, options })
   const savedSettings = restoreSettings(options.settings)
@@ -464,9 +465,12 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     setPendingMessages: pendingMessages => setState({ pendingMessages }),
     setPermissionAsks: permissionAsks => setState({ permissionAsks }),
     setToolDenials: toolDenials => setState({ toolDenials }),
-    unfinished: key => unfinished.get(key) ?? NO_UNFINISHED,
-    holdUnfinished: u => {
-      unfinished.set(unfinishedKey(u), u)
+    unfinished: key => {
+      const there = unfinished.get(key)
+      return there?.written() ? there.held : NO_UNFINISHED
+    },
+    holdUnfinished: (held, written = ALWAYS) => {
+      unfinished.set(unfinishedKey(held), { held, written })
     },
     dropUnfinished: key => {
       unfinished.delete(key)
@@ -479,7 +483,9 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         ("book" in on && (books[on.book] !== undefined || trash[on.book] !== undefined)) ||
         ("record" in on && records[on.record.kind]?.[on.record.id] !== undefined)
       const owners = new Set(instance.plugins.map(p => p.id))
-      return [...unfinished.values()].filter(u => owners.has(u.plugin) && there(u.on))
+      return [...unfinished.values()].flatMap(({ held, written }) =>
+        owners.has(held.plugin) && there(held.on) && written() ? [held] : [],
+      )
     },
     setOffline: offline => {
       if (getState().offline !== offline) setState({ offline })
