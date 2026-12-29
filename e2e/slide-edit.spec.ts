@@ -150,17 +150,6 @@ test.describe("線の端点", () => {
           SLIDE,
           withSlide(testPage(SLIDE, "p1", { title: "1", paper: "@matomezu/base:ratio-16x9" }), [
             line("l1", "@matomezu/slide:slide-line", { width: 4, color: "#286983" }),
-            {
-              ...line("f1", "@matomezu/slide:slide-free-line", {
-                points: [
-                  { x: 0, y: 1 },
-                  { x: 0.5, y: 0 },
-                  { x: 1, y: 1 },
-                ],
-                width: 4,
-              }),
-              x: 700,
-            },
           ]),
         ),
       ]),
@@ -178,9 +167,7 @@ test.describe("線の端点", () => {
     if (shift) await page.keyboard.up("Shift")
   }
 
-  test("直線は両端、自由な線は全部の点に丸いつまみが出て、ドラッグで点を動かせる。元に戻すは 1 回", async ({
-    page,
-  }) => {
+  test("直線は両端に丸いつまみが出て、ドラッグで点を動かせる。元に戻すは 1 回", async ({ page }) => {
     await openFirstBook(page)
     const p = await at(page, 300, 275)
     await page.mouse.click(p.x, p.y)
@@ -195,15 +182,6 @@ test.describe("線の端点", () => {
     await expect
       .poll(async () => Math.round((await page.locator('[data-item="l1"]').boundingBox())!.width))
       .toBe(Math.round(before.width))
-    const f = await at(page, 850, 275)
-    await page.mouse.click(f.x, f.y)
-    await expect(page.locator("[data-point]")).toHaveCount(3)
-    await expect(page.locator("[data-grip]")).toHaveCount(0)
-    const free = (await page.locator('[data-item="f1"]').boundingBox())!
-    await drag(page, '[data-point="1"]', [0, -90]) // 真ん中の点を上へ
-    const grown = (await page.locator('[data-item="f1"]').boundingBox())!
-    expect(grown.height).toBeGreaterThan(free.height + 40)
-    expect(Math.abs(grown.y + grown.height - (free.y + free.height))).toBeLessThan(2) // 下の端の点は動かない
   })
 
   test("Shift を押して動かすと、となりの点から 15 度ずつの向きに丸まる（水平にもなる）", async ({ page }) => {

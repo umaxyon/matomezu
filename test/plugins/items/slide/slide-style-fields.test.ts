@@ -6,7 +6,6 @@ import {
   CALLOUT,
   CURVE,
   ELLIPSE,
-  FREE_LINE,
   RECTANGLE,
   STRAIGHT_LINE,
   TEXT_FRAME,
@@ -36,7 +35,6 @@ test("文字枠は文字色・横の寄せ・縦の位置と箱（塗り・枠�
     "form",
     "tail-fixed",
   ])
-  expect(fieldsOf(FREE_LINE.id)).toEqual(["color", "width", "dashed"])
   expect(fieldsOf(CURVE.id)).toEqual(["color", "width", "dashed", "arrow", "fill", "join"])
   expect(fieldsOf(STRAIGHT_LINE.id)).toEqual(["color", "width", "dashed", "arrow"])
   expect(fieldsOf(ELLIPSE.id)).toEqual(["fill", "outline", "outline-width"])
@@ -45,8 +43,8 @@ test("文字枠は文字色・横の寄せ・縦の位置と箱（塗り・枠�
 })
 
 test("複数を選んだときは、どの種類にもある入力Formだけが並ぶ", () => {
-  expect(commonFields(CORE_CATALOG, [FREE_LINE.id, STRAIGHT_LINE.id])).toEqual(["color", "width", "dashed"])
-  expect(commonFields(CORE_CATALOG, [ELLIPSE.id, FREE_LINE.id])).toEqual([])
+  expect(commonFields(CORE_CATALOG, [CURVE.id, STRAIGHT_LINE.id])).toEqual(["color", "width", "dashed", "arrow"])
+  expect(commonFields(CORE_CATALOG, [ELLIPSE.id, STRAIGHT_LINE.id])).toEqual([])
   expect(commonFields(CORE_CATALOG, [ELLIPSE.id, RECTANGLE.id])).toEqual(["fill", "outline", "outline-width"])
   expect(commonFields(CORE_CATALOG, [TEXT_FRAME.id, TEXT_FRAME.id])).toEqual(fieldsOf(TEXT_FRAME.id))
   expect(commonFields(CORE_CATALOG, [])).toEqual([])
@@ -54,7 +52,7 @@ test("複数を選んだときは、どの種類にもある入力Formだけが�
 
 test("複数を選んだとき、共通の入力Formが無い組み合わせ（文字枠と楕円）ではバーを出さない", () => {
   expect(showsGroupBar(CORE_CATALOG, [TEXT_FRAME.id, ELLIPSE.id])).toBe(false)
-  expect(showsGroupBar(CORE_CATALOG, [STRAIGHT_LINE.id, FREE_LINE.id])).toBe(true)
+  expect(showsGroupBar(CORE_CATALOG, [STRAIGHT_LINE.id, CURVE.id])).toBe(true)
 })
 
 test("文字枠の箱: 無い箱に塗りを付けると枠なしの箱になり、塗りも枠も無く長方形に戻れば箱を外す", () => {

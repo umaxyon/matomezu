@@ -15,11 +15,6 @@ export const TAIL_PIN_ICON = (
     <path d="M9 4h6M10 4v6l-3 4h10l-3-4V4M12 14v6" fill="none" />
   </svg>
 )
-export const FREE_LINE_ICON = (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M4 16c3-8 5 4 8-3s5 2 8-4" fill="none" />
-  </svg>
-)
 export const CURVE_ICON = (
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <path d="M4 18c4-12 12-12 16 0" fill="none" />

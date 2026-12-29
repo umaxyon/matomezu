@@ -14,7 +14,6 @@ import {
   rotatedTo,
   snappedTo15,
   spanOf,
-  thinned,
   touches,
   unionOf,
 } from "../../../../web/src/plugins/items/slide/rect"
@@ -127,11 +126,6 @@ test("ドラッグで描いた線: 点を枠の中の割合にし、水平・垂
   )
   expect(flat.rect.h).toBe(8)
   expect(flat.fractions.map(p => p.y)).toEqual([0, 0])
-})
-
-test("点の間引き: 近い点を捨て、最後の点は残す", () => {
-  const pts = [0, 1, 2, 3, 10, 11].map(x => ({ x, y: 0 }))
-  expect(thinned(pts, 5).map(p => p.x)).toEqual([0, 10, 11])
 })
 
 test("傾けた四角を囲む四角・四角の全体・ドラッグ枠の四角・重なり", () => {

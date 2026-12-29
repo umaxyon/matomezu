@@ -259,9 +259,6 @@ export function GroupSelection({ rect, subjects }: { rect: Rect; subjects: reado
   )
 }
 
-// 点が多い自由な線は、このくらいの数に間引いてつまみを出す（始めと終わりは必ず出す）
-const MAX_HANDLES = 40
-
 // 選んだ曲線の点と曲がりのつまみ。点を動かす操作は SlideLayer が受け、消す印はここで消す
 function CurveHandles({ item, zoom }: { item: SelectedItem; zoom: number }) {
   const t = useMessages(kit)
@@ -333,15 +330,12 @@ function PointHandles({ item }: { item: SelectedItem }) {
   const { points } = handlePointsOf(item.kind, { props: item.props, size: item.rect, catalog })
   if (points.length === 0) return null
   const on = pointsOnPaper(item.rect, item.rotation, points)
-  const every = Math.ceil(on.length / MAX_HANDLES)
   return (
     <>
-      {on.map((p, index) =>
-        index % every === 0 || index === on.length - 1 ? (
-          // biome-ignore lint/suspicious/noArrayIndexKey: 線の点には id が無く、並びの番号が点の名前
-          <div key={index} className={styles.point} data-point={index} style={{ left: p.x, top: p.y }} />
-        ) : null,
-      )}
+      {on.map((p, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: 線の点には id が無く、並びの番号が点の名前
+        <div key={index} className={styles.point} data-point={index} style={{ left: p.x, top: p.y }} />
+      ))}
     </>
   )
 }

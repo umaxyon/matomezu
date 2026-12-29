@@ -1,4 +1,4 @@
-// スライドのページ（@matomezu/slide-page）: ページの slide に置いたアイテム（文字枠・自由な線・直線・楕円）を、書いた位置と大きさ・角度で重ねの順に描く。紙の外にはみ出た部分は切る
+// スライドのページ（@matomezu/slide-page）: ページの slide に置いたアイテム（文字枠・曲線・直線・楕円）を、書いた位置と大きさ・角度で重ねの順に描く。紙の外にはみ出た部分は切る
 import { SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
 import { expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
@@ -8,7 +8,7 @@ import { selectText } from "./helpers/rich"
 import { pickFromMenu } from "./helpers/stage-menu"
 import { openFirstBook } from "./helpers/url"
 
-// 文字枠・楕円・直線・自由な線を重ねたスライド 1 枚
+// 文字枠・楕円・直線・曲線を重ねたスライド 1 枚
 const SLIDE_BOOK = testBook("b1", "スライド", [
   testBinder(
     "b1-slides",
@@ -46,15 +46,15 @@ const SLIDE_BOOK = testBook("b1", "スライド", [
         id: "f1",
         x: 460,
         y: 420,
-        item: "@matomezu/slide:slide-free-line",
+        item: "@matomezu/slide:slide-curve",
         w: 300,
         h: 120,
         props: {
           points: [
-            { x: 0, y: 1 },
-            { x: 0.3, y: 0 },
-            { x: 0.6, y: 0.9 },
-            { x: 1, y: 0.1 },
+            { x: 0, y: 1, kind: "corner" },
+            { x: 0.3, y: 0, kind: "corner" },
+            { x: 0.6, y: 0.9, kind: "corner" },
+            { x: 1, y: 0.1, kind: "corner" },
           ],
           width: 5,
           color: "#907aa9",

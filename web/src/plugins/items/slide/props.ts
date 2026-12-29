@@ -185,12 +185,6 @@ export const BlockArrowProps = z.strictObject({
   ),
 })
 
-export const FreeLineProps = z.strictObject({
-  points: z.array(PointSchema).min(2).max(500).describe("The line's points in order, as fractions of the frame"),
-  ...STROKE,
-  ...FRAME,
-})
-
 // Curve grips may lie outside the frame
 const CurveCoord = z.number().min(-100).max(100)
 const CurveGripSchema = z.strictObject({ x: CurveCoord, y: CurveCoord })
