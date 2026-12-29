@@ -397,13 +397,32 @@ func agyAllowTools(f agyprogram.AllowFile, ask func(question string) bool) strin
 	return agyprogram.AllowedText
 }
 
-// antigravityAfterRemove は、プラグインを外したあと: matomezu が Antigravity の設定に書いた許可を消し、利用者に伝える文を返す（無ければ空）
+// antigravityAfterRemove は、プラグインを外したあと: agy が無くて残ったプラグインのファイルと、matomezu が Antigravity の設定に書いた許可を消し、利用者に伝える文を返す（無ければ空）
 func antigravityAfterRemove() []string {
 	dir, err := os.UserHomeDir()
 	if err != nil {
 		return nil
 	}
-	return agyForgetTools(agyprogram.SharedAllows(dir), agyprogram.CLIAllows(dir))
+	var told []string
+	if removed, err := (agyprogram.Files{Home: dir}).Remove(); err != nil {
+		told = append(told, fmt.Sprintf("the matomezu plugin could not be removed: %v", err))
+	} else if removed {
+		told = append(told, "the matomezu plugin is removed")
+	}
+	return append(told, agyForgetTools(agyprogram.SharedAllows(dir), agyprogram.CLIAllows(dir))...)
+}
+
+// antigravityFiles は、端末のコマンド agy が無いとき（デスクトップ版だけを使うとき）に、プラグインを Antigravity の置き場に出し入れする物（ホームフォルダが分からなければ nil）
+func antigravityFiles() *pluginFiles {
+	dir, err := os.UserHomeDir()
+	if err != nil {
+		return nil
+	}
+	f := agyprogram.Files{Home: dir}
+	return &pluginFiles{
+		title: "Antigravity", usable: func() bool { return f.AppUsed() || f.Placed() }, missing: agyprogram.NotFoundText,
+		placed: f.Placed, status: f.Status, place: f.Place, enable: f.SetEnabled, known: f.KnownToAgy, then: agyprogram.PlacedText,
+	}
 }
 
 // agyForgetTools は、Antigravity の設定 files から matomezu の MCP 公開ツールを呼ぶ許可を消し、利用者に伝える文を返す（消す物が無ければ空）

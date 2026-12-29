@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -54,9 +55,9 @@ func fakeUpdater(found map[string]bool, plugins map[string]bool, opencode bool) 
 			ran = append(ran, strings.Join(append([]string{name}, args...), " "))
 			return "2.0.0", nil
 		},
-		pluginInstalled: func(ai, _ string) bool { return plugins[ai] },
-		appInstalled:    func(aiClient) bool { return false },
-		partsInstalled:  func(aiClient) bool { return opencode },
+		pluginInstalled:         func(ai, _ string) bool { return plugins[ai] },
+		installedWithoutProgram: func(aiClient) bool { return false },
+		partsInstalled:          func(aiClient) bool { return opencode },
 		restartServer: func() error {
 			ran = append(ran, "restart the server")
 			return nil
@@ -89,6 +90,17 @@ func TestUpdateRunsTheInstallerThenThePluginsThenTheServer(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "from 1.0.0 to 2.0.0") {
 		t.Fatalf("out = %s", out)
+	}
+}
+
+func TestUpdateInstallsAPluginLeftWithoutItsProgram(t *testing.T) {
+	u, ran, _ := fakeUpdater(map[string]bool{"matomezu": true}, nil, false)
+	u.installedWithoutProgram = func(c aiClient) bool { return c.name == "antigravity" }
+	if err := u.update(installer{name: "npm", cmd: []string{"npm"}}, true, "1.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(*ran, "/bin/matomezu plugin install agy") {
+		t.Errorf("ran %q", *ran)
 	}
 }
 
