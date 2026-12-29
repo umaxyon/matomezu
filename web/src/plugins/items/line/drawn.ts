@@ -154,13 +154,14 @@ function inputOf(
 }
 
 // 整列: 線 l の今の形のまま、両端をその辺の一番よい位置（向き合う辺どうしでまっすぐ結べるならその位置、そうでなければ辺の真ん中）に置いた端の位置。
-// 今の形は、ページの線 lines（l は今の項目に置き換える）を描いた形。もう整列していて手で直した区間も無ければ null（自分に戻る線・描けない線も null）
+// 今の形は、ページの線 lines（l は今の項目に置き換える）を描いた形。もう整列していて手で直した区間も無ければ null（自分に戻る線・描けない線も null）。
+// 接点パートにつないだ端は接点パートで決まるので、位置もつながる所も返さない
 export function alignedEndsOf(
   l: PlacedLine,
   rects: ReadonlyMap<string, PortArea>,
   elbow: boolean,
   lines: readonly PlacedLine[] = [l],
-): { exitAt: number; enterAt: number; exitOn?: EndOn; enterOn?: EndOn } | null {
+): { exitAt?: number; enterAt?: number; exitOn?: EndOn; enterOn?: EndOn } | null {
   const drawn = drawLines(
     lines.map(x => (x.id === l.id ? l : x)),
     rects,
@@ -171,7 +172,13 @@ export function alignedEndsOf(
   const on = endOnProps(drawn.on.exit, drawn.on.enter)
   const ends = resolvedEnds({ ...l, props: { ...l.props, ...on } }, rects, elbow)
   if (!ends) return null
-  return isAligned(ends.input, drawn.points) ? null : { ...alignedEnds(ends.input, drawn.points), ...on }
+  const held = { exit: l.props.exitPart !== undefined, enter: l.props.enterPart !== undefined }
+  if (isAligned(ends.input, drawn.points, held)) return null
+  const { exitAt, enterAt } = alignedEnds(ends.input, drawn.points)
+  return {
+    ...(held.exit ? {} : { exitAt, ...endOnProps(drawn.on.exit, undefined) }),
+    ...(held.enter ? {} : { enterAt, ...endOnProps(undefined, drawn.on.enter) }),
+  }
 }
 
 // ページの線を描く形にする。rects は形のつながる範囲（紙の座標。portAreasOf）、elbow はページの既定が折れ線か。両端の形の四角が無い線は描かない

@@ -2,6 +2,7 @@
 import type { Point } from "../../../plugin-api"
 import type { PortArea } from "../../base"
 import { pointAt } from "./geom"
+import { endAtOf } from "./part-ends"
 import { type LineLike, lineEndAreaOf } from "./placed"
 import { sideOf } from "./route-ends"
 import { perimeter } from "./selfloop"
@@ -14,10 +15,14 @@ export function shiftLines<L extends LineLike>(
   d: Point,
 ): L[] {
   return lines.map(l => {
-    const { via, exitAt } = l.props
+    const { via, exitAt, exitPart } = l.props
     const from = lineEndAreaOf(areas, l, "from")
-    if (!via || exitAt === undefined || !from) return l
-    const side = sideOf(from, pointAt(perimeter(from), exitAt))
+    const to = lineEndAreaOf(areas, l, "to")
+    if (!via || !from || !to) return l
+    // 出る端の位置は、描くときと同じに決める（接点パートにつないだ端・決まった点を持つ形の端）
+    const at = endAtOf(from, exitPart, exitAt ?? null, to)
+    if (at === null) return l
+    const side = sideOf(from, pointAt(perimeter(from), at))
     const startsWithX = side === "l" || side === "r"
     return { ...l, props: { ...l.props, via: via.map((v, i) => v + ((i % 2 === 0) === startsWithX ? d.x : d.y)) } }
   })

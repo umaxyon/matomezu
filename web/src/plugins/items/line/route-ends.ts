@@ -104,10 +104,11 @@ function alignTargets(r: RouteInput, pts: Point[]): [Point, Point] {
   return [p, q]
 }
 
-// 整列しても変わらないか（両端がもう整列した位置にあり、手で直した区間も無い）。整列ボタンを押せなくするのに使う
-export function isAligned(r: RouteInput, pts: Point[]): boolean {
+// 整列しても変わらないか（両端がもう整列した位置にあり、手で直した区間も無い）。整列ボタンを押せなくするのに使う。
+// held は整列が動かさない端（接点パートにつないだ端）で、比べない
+export function isAligned(r: RouteInput, pts: Point[], held: { exit: boolean; enter: boolean }): boolean {
   if (r.via || pts.length < 2) return false
   const [p, q] = alignTargets(r, pts)
   const near = (u: Point, v: Point) => Math.abs(u.x - v.x) < 0.5 && Math.abs(u.y - v.y) < 0.5
-  return near(pts[0] as Point, p) && near(pts[pts.length - 1] as Point, q)
+  return (held.exit || near(pts[0] as Point, p)) && (held.enter || near(pts[pts.length - 1] as Point, q))
 }

@@ -170,7 +170,8 @@ export function linePatch(
   if (choice.once.has("caption")) Object.assign(patch, { captionAt: null, captionOffset: null })
   if (choice.once.has("align")) {
     const ends = alignedEndsOf({ ...line, props: { ...mergedProps(p, patch), via: undefined } }, rects, elbow, lines)
-    if (ends) Object.assign(patch, ends, { via: null })
+    // 端がもう整列した位置にあっても、手で直した区間は消す
+    if (ends || p.via) Object.assign(patch, ends, { via: null })
   }
   return patch
 }
