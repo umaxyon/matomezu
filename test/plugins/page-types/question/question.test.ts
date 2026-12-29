@@ -211,6 +211,20 @@ test("図の大きさ（範囲 × 倍率）が 1360×1020 を超えれば、聞�
   expect(ask({ area: { x: 0, y: 0, w: 1000, h: 500 } }).ok).toBe(true)
 })
 
+test("図の元のページが、そのワーカーブックに無ければ断る（在るブックのページでも）", () => {
+  const { act, ai } = world()
+  const other: Actor = { kind: "ai", workroom: { id: "r1" } }
+  const elsewhere = act(other, "@matomezu/base:worker-page-add", { type: "@matomezu/drawing:drawing", title: "別" })
+  expect(elsewhere.ok).toBe(true)
+  for (const page of [(elsewhere.result as { page: string }).page, "nowhere"])
+    expect(
+      act(ai, ASK, {
+        title: "相談",
+        questions: [{ ...NAME, scrap: { page, area: { x: 0, y: 0, w: 200, h: 100 } } }],
+      }),
+    ).toMatchObject({ ok: false, detail: expect.stringContaining("is not a page of that worker book") })
+})
+
 test("ワーカーブックが在れば、その最後にクエスチョンを足す。問いは 5 つまで", () => {
   const { act } = world()
   const r1: Actor = { kind: "ai", workroom: { id: "r1" } }

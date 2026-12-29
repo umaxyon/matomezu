@@ -25,6 +25,7 @@ import {
   envelopeFor,
   hostOfAlias,
   isOver,
+  isSameTarget,
   isStartable,
   NAME,
   NOT_READY,
@@ -92,9 +93,7 @@ export const TRIAL_REQUEST_ASK = kit.defineAction({
       ? { name: room.name, workroom: room.id }
       : { name: args.workroom, host: args.host ?? "", hostId: host?.hostId ?? "" }
     const requests = recordsOf(ctx, REQUEST)
-    const same = requests.find(
-      r => !isOver(r) && r.project === args.project && JSON.stringify(r.target) === JSON.stringify(target),
-    )
+    const same = requests.find(r => !isOver(r) && r.project === args.project && isSameTarget(r.target, target))
     if (same) return { declined: `this trial is asked for already (${idInText(same.id)}) and is not over` }
     const next: TrialRequest = {
       id: ctx.newId(),

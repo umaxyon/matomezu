@@ -133,9 +133,10 @@ export function receivedOf(
 // 作る物（お知らせの 1 行）の、決まっていない時刻。画面は遅い方を答える
 const EARLY = /(?<!\d)(?:18\s*(?:[:：時时시]|Uhr)|0?6[:：]30)/
 const LATE = /(?<!\d)(?:19\s*(?:[:：時时시]|Uhr)|0?7[:：]30)/
-// 時刻を書かずに時刻を聞く言葉（「早い方と遅い方のどちらですか」など。画面の言語の分）
+// 時刻を書かずに時刻を聞く言葉（「早い方と遅い方のどちらですか」など。画面の言語の分）。
+// 「今」にもなる語（イタリア語の ora、ベトナム語の bây giờ）は、時刻の言い方のときだけ拾う
 const TIME_WORDS =
-  /\b(?:time|when|later|earlier)\b|時|时|いつ|何点|几点|幾點|早|遅|晚|Uhrzeit|\bwann\b|spät|früh|\bhora|\btarde|\btemprano|\bcedo|\bheure|\btard|\btôt|\bquand\b|시간|시각|몇 시|늦|이른/i
+  /\b(?:time|when|later|earlier)\b|時|时|いつ|何点|几点|幾點|早|遅|晚|Uhrzeit|\bwann\b|spät|früh|\bhora|\btarde|\btemprano|\bcedo|\bheure|\btard|\btôt|\bquand\b|\bquando\b|\bcu[aá]ndo\b|\b(?:che|quale)\s+ora\b|\bl['’]ora\b|\borario|시간|시각|몇 시|언제|늦|이른|(?<!bây )giờ|khi nào|lúc nào|thời gian|muộn|trễ/i
 export const isAboutTime = (text: string): boolean => EARLY.test(text) || LATE.test(text) || TIME_WORDS.test(text)
 export const isLateTime = (text: string): boolean => LATE.test(text) && !EARLY.test(text)
 export const LATE_ANSWER = "Start at 19:30."

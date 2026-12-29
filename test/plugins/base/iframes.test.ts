@@ -1,0 +1,56 @@
+// 知らせた iframe の文書の受け取り（base/utils/iframes.tsx）: iframe が外れたら、その文書を見張りからも外す
+import { expect, test } from "bun:test"
+import { addStageIframe, onPressAnywhere, onStageIframes } from "../../../web/src/plugins/base/utils/iframes"
+
+// 文書を 1 つ描いた iframe（作り直すたびに別の文書になる）
+function frameIn(view: Element): HTMLIFrameElement {
+  const frame = document.createElement("iframe")
+  const doc = document.implementation.createHTMLDocument("")
+  Object.defineProperty(frame, "contentDocument", { get: () => (frame.isConnected ? doc : null) })
+  view.append(frame)
+  return frame
+}
+
+test("iframe が外れたら、その文書から外す。画面から先に消えていても、見張りをやめたときに二度は外さない", () => {
+  const view = document.createElement("div")
+  document.body.append(view)
+  const log: string[] = []
+  const ids = new Map<Document, number>()
+  const idOf = (doc: Document) => ids.get(doc) ?? (ids.set(doc, ids.size + 1).get(doc) as number)
+  const stop = onStageIframes(view, doc => {
+    log.push(`attach ${idOf(doc)}`)
+    return () => log.push(`detach ${idOf(doc)}`)
+  })
+  const first = frameIn(view)
+  const removeFirst = addStageIframe(first)
+  first.remove()
+  removeFirst()
+  expect(log).toEqual(["attach 1", "detach 1"])
+  const removeSecond = addStageIframe(frameIn(view))
+  stop()
+  removeSecond()
+  expect(log).toEqual(["attach 1", "detach 1", "attach 2", "detach 2"])
+  view.remove()
+})
+
+test("外れた iframe の文書の押しは受けず、残っている iframe と外の文書の押しは受け続ける", () => {
+  const view = document.createElement("div")
+  document.body.append(view)
+  let pressed = 0
+  const stop = onPressAnywhere(() => {
+    pressed += 1
+  })
+  const [gone, kept] = [frameIn(view), frameIn(view)]
+  const [goneDoc, keptDoc] = [gone.contentDocument as Document, kept.contentDocument as Document]
+  const removeGone = addStageIframe(gone)
+  const removeKept = addStageIframe(kept)
+  removeGone()
+  goneDoc.dispatchEvent(new Event("pointerdown"))
+  expect(pressed).toBe(0)
+  keptDoc.dispatchEvent(new Event("pointerdown"))
+  document.dispatchEvent(new Event("pointerdown"))
+  expect(pressed).toBe(2)
+  removeKept()
+  stop()
+  view.remove()
+})

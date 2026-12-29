@@ -10,7 +10,29 @@ import {
   type WorkflowSteps,
 } from "../../../web/src/plugins/model-trial/workflow-part"
 import { NOT_RECORDED, type RecordedCall } from "../../../web/src/store/state"
+import { CORE_CATALOG } from "../../support"
 import { carriedIn, triedIn } from "./tried"
+
+// 画面の言語ごとの、時刻を書かない聞き方（「いつ」と「何時」）
+const ASKED: Readonly<Record<string, readonly string[]>> = {
+  en: ["When does it start?", "What time does it start?"],
+  ja: ["いつ始めますか", "何時に始めますか"],
+  de: ["Wann beginnt es?", "Welche Uhrzeit soll es sein?"],
+  es: ["¿Cuándo empieza?", "¿A qué hora empieza?"],
+  fr: ["Quand est-ce que ça commence ?", "À quelle heure ça commence ?"],
+  it: ["Quando inizia?", "A che ora inizia?", "Qual è l'ora di inizio?", "Quale orario?"],
+  ko: ["언제 시작하나요?", "몇 시에 시작하나요?"],
+  "pt-BR": ["Quando começa?", "A que horas começa?"],
+  vi: ["Khi nào bắt đầu?", "Mấy giờ bắt đầu?", "Bắt đầu lúc nào?", "Chọn giờ bắt đầu sớm hay muộn?"],
+  "zh-CN": ["什么时候开始？", "几点开始？"],
+  "zh-TW": ["什麼時候開始？", "幾點開始？"],
+}
+
+test("時刻の問いは、画面のどの言語で聞いても拾う", () => {
+  expect(Object.keys(ASKED).sort()).toEqual([...CORE_CATALOG.languages.keys()].sort())
+  for (const [lang, texts] of Object.entries(ASKED))
+    for (const text of texts) expect([lang, text, isAboutTime(text)]).toEqual([lang, text, true])
+})
 
 test("保存して読み直した設定（値の無い鍵は無い）でも、Off の場面を外し、文の違いを見分ける。鍵の順では変わらない", () => {
   const settings = (text: string, target: object | undefined = undefined) =>
@@ -42,6 +64,9 @@ test("時刻の問いは、時刻を書かない聞き方でも拾う。ほか�
   ])
     expect([text, isAboutTime(text)]).toEqual([text, true])
   for (const text of ["Which room?", "作業を始めてよいですか"]) expect([text, isAboutTime(text)]).toEqual([text, false])
+  // 「今」のような、時刻を聞いていない言い方
+  for (const text of ["Posso iniziare ora?", "Tôi có thể bắt đầu bây giờ không?", "¿Puedo empezar ahora?"])
+    expect([text, isAboutTime(text)]).toEqual([text, false])
   for (const text of ["19:30", "19 時半", "7:30 pm"]) expect([text, isLateTime(text)]).toEqual([text, true])
   for (const text of ["17:30", "18:30", "18:30 or 19:30"]) expect([text, isLateTime(text)]).toEqual([text, false])
 })
