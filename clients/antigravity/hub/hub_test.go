@@ -3,6 +3,8 @@ package hub
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -147,11 +149,13 @@ func TestWaitingDetectionOffsetAndReset(t *testing.T) {
 		Address: strings.TrimPrefix(srv.URL, "http://"),
 		Token:   "secret-tok",
 		Client:  srv.Client(),
-		OnAsked: func(session, tool string) {
+		OnAsked: func(session, tool string) error {
 			events = append(events, "asked:"+session+":"+tool)
+			return nil
 		},
-		OnAnswered: func(session, tool string) {
+		OnAnswered: func(session, tool string) error {
 			events = append(events, "answered:"+session+":"+tool)
+			return nil
 		},
 	})
 	w.SetSessions([]string{"c1"})
@@ -222,11 +226,13 @@ func TestIdleClearsPendingAsking(t *testing.T) {
 		Address: strings.TrimPrefix(srv.URL, "http://"),
 		Token:   "secret-tok",
 		Client:  srv.Client(),
-		OnAsked: func(session, tool string) {
+		OnAsked: func(session, tool string) error {
 			events = append(events, "asked:"+session+":"+tool)
+			return nil
 		},
-		OnAnswered: func(session, tool string) {
+		OnAnswered: func(session, tool string) error {
 			events = append(events, "answered:"+session+":"+tool)
+			return nil
 		},
 	})
 	w.SetSessions([]string{"c1"})
@@ -260,8 +266,8 @@ func TestHubErrorBackoffRecoveryAndNoTokenLeak(t *testing.T) {
 		MaxBackoff: 10 * time.Second,
 		Client:     srv.Client(),
 		Now:        func() time.Time { return now },
-		OnAsked:    func(session, tool string) { events = append(events, "asked:"+session+":"+tool) },
-		OnAnswered: func(session, tool string) { events = append(events, "answered:"+session+":"+tool) },
+		OnAsked:    func(session, tool string) error { events = append(events, "asked:"+session+":"+tool); return nil },
+		OnAnswered: func(session, tool string) error { events = append(events, "answered:"+session+":"+tool); return nil },
 		OnHubError: func(e HubError) { hubErrs = append(hubErrs, e) },
 		OnHubRecovered: func() {
 			recovered++
@@ -323,7 +329,7 @@ func TestSessionNotFoundIsolatedFromOtherSessions(t *testing.T) {
 		Interval:   2 * time.Second,
 		Client:     srv.Client(),
 		Now:        func() time.Time { return now },
-		OnAsked:    func(session, tool string) { asked = append(asked, session+":"+tool) },
+		OnAsked:    func(session, tool string) error { asked = append(asked, session+":"+tool); return nil },
 		OnHubError: func(HubError) { hubErrCount++ },
 	})
 	w.SetSessions([]string{"missing", "ok"})
@@ -368,8 +374,8 @@ func TestOneBrokenConversationDoesNotStopTheOthers(t *testing.T) {
 				Interval:       2 * time.Second,
 				Client:         srv.Client(),
 				Now:            func() time.Time { return now },
-				OnAsked:        func(session, tool string) { events = append(events, "asked:"+session+":"+tool) },
-				OnAnswered:     func(session, tool string) { events = append(events, "answered:"+session+":"+tool) },
+				OnAsked:        func(session, tool string) error { events = append(events, "asked:"+session+":"+tool); return nil },
+				OnAnswered:     func(session, tool string) error { events = append(events, "answered:"+session+":"+tool); return nil },
 				OnHubError:     func(e HubError) { events = append(events, "broken:"+e.Kind) },
 				OnHubRecovered: func() { events = append(events, "recovered") },
 				OnSessionError: func(session string, e HubError) { sessionErrs = append(sessionErrs, session+":"+e.Kind) },
@@ -571,5 +577,111 @@ func TestGetConversationMissingEndpoint(t *testing.T) {
 		if missing || err == nil || err.Kind != "status-404" || err.Endpoint != getConversationPath {
 			t.Errorf("%s: missing=%v err=%v", body, missing, err)
 		}
+	}
+}
+
+// 常駐に伝わらなかった許可待ちの始まりと終わりは、次の見回りで送り直し、伝わったら繰り返さない。失敗し始めと、また伝わったことを 1 度ずつ知らせる。
+// 会話やハブを読めずに印を下ろす知らせは、ハブを読む間を空けている間も送り直す。つなぎ直しても、伝わっていない終わりを忘れない
+func TestFailedTellsAreSentAgain(t *testing.T) {
+	const waiting = `{"status":"CORTEX_STEP_STATUS_WAITING","metadata":{"toolCall":{"id":"call_1"}},"requestedInteraction":{"permission":{}}}`
+	idle := func(hub *fakeHub) { hub.convBody["c1"] = `{"state":{"runState":"RUN_STATE_IDLE"}}` }
+	for _, c := range []struct {
+		name      string
+		end       func(hub *fakeHub)
+		reconnect bool
+		answered  string
+	}{
+		{"answered", idle, false, "answered:call_1"},
+		{"answered while reconnecting", idle, true, "answered:call_1"},
+		{"conversation gone", func(hub *fakeHub) {
+			hub.convStatus["c1"], hub.convBody["c1"] = http.StatusNotFound, `{"code":"not_found"}`
+		}, false, "answered:"},
+		{"hub broken", func(hub *fakeHub) { hub.convStatus["c1"] = http.StatusInternalServerError }, false, "answered:"},
+		{"hub broken while reconnecting", func(hub *fakeHub) { hub.convStatus["c1"] = http.StatusInternalServerError }, true, "answered:"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			hub := newFakeHub("tok")
+			srv := httptest.NewServer(hub.handler())
+			defer srv.Close()
+			now := time.Date(2026, 12, 23, 6, 0, 0, 0, time.UTC)
+			var events []string
+			down := true
+			tell := func(event string) func(session, tool string) error {
+				return func(_, tool string) error {
+					if down {
+						events = append(events, "failed "+event+":"+tool)
+						return errors.New("down")
+					}
+					events = append(events, event+":"+tool)
+					return nil
+				}
+			}
+			w := New(Config{
+				Address:    strings.TrimPrefix(srv.URL, "http://"),
+				Token:      "tok",
+				Client:     srv.Client(),
+				Now:        func() time.Time { return now },
+				OnAsked:    tell("asked"),
+				OnAnswered: tell("answered"),
+				OnTellError: func(_ string, err error) {
+					events = append(events, fmt.Sprintf("tell error: %v", err))
+				},
+			})
+			w.SetSessions([]string{"c1"})
+			hub.convBody["c1"] = `{"state":{"runState":"RUN_STATE_RUNNING"}}`
+			hub.stepsByConv["c1"] = []string{waiting}
+			expect := func(step string, want ...string) {
+				t.Helper()
+				if !slices.Equal(events, want) {
+					t.Fatalf("%s: events = %q, want %q", step, events, want)
+				}
+				events = nil
+			}
+
+			w.PollOnce(context.Background())
+			w.PollOnce(context.Background())
+			expect("asked while down", "failed asked:call_1", "tell error: down", "failed asked:call_1")
+			down = false
+			w.PollOnce(context.Background())
+			w.PollOnce(context.Background())
+			expect("asked when back", "asked:call_1", "tell error: <nil>")
+
+			down = true
+			c.end(hub)
+			w.PollOnce(context.Background())
+			expect("ended while down", "failed "+c.answered, "tell error: down")
+			if c.reconnect {
+				w.ResetReported()
+			}
+			down = false
+			// 時刻を進めないので、読めなかった会話とハブはまだ読まない
+			w.PollOnce(context.Background())
+			w.PollOnce(context.Background())
+			expect("ended when back", c.answered, "tell error: <nil>")
+		})
+	}
+}
+
+// 始まりの知らせの答えだけが落ちて、常駐には届いていることがあるので、伝わったと分からないまま解けた許可待ちも、終わりを送る
+func TestAnsweredIsToldAfterUnconfirmedAsk(t *testing.T) {
+	hub := newFakeHub("tok")
+	srv := httptest.NewServer(hub.handler())
+	defer srv.Close()
+	var answered []string
+	w := New(Config{
+		Address:    strings.TrimPrefix(srv.URL, "http://"),
+		Token:      "tok",
+		Client:     srv.Client(),
+		OnAsked:    func(string, string) error { return errors.New("answer lost") },
+		OnAnswered: func(_, tool string) error { answered = append(answered, tool); return nil },
+	})
+	w.SetSessions([]string{"c1"})
+	hub.convBody["c1"] = `{"state":{"runState":"RUN_STATE_RUNNING"}}`
+	hub.stepsByConv["c1"] = []string{`{"status":"CORTEX_STEP_STATUS_WAITING","metadata":{"toolCall":{"id":"call_1"}},"requestedInteraction":{"permission":{}}}`}
+	w.PollOnce(context.Background())
+	hub.convBody["c1"] = `{"state":{"runState":"RUN_STATE_IDLE"}}`
+	w.PollOnce(context.Background())
+	if !slices.Equal(answered, []string{"call_1"}) {
+		t.Fatalf("answered = %v", answered)
 	}
 }
