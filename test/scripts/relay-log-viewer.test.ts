@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
+import { spanOf } from "../../scripts/relay-log/viewer"
 
 const at = (file: string) => JSON.stringify(join(import.meta.dir, "../../scripts/relay-log", file))
 
@@ -30,4 +31,16 @@ test("ビューワーは、Host が自分のアドレスとポートのリクエ
     ...others.map(host => [path, host, 403]),
   ])
   expect(got).toEqual(expected)
+})
+
+test("/api/timeline の期間は、指定が無いか読めなければ、終わりは今、始まりは終わりの 3 時間前", () => {
+  const now = Date.UTC(2026, 10, 16, 12)
+  expect(spanOf(new URLSearchParams(), now)).toEqual({
+    from: "2026-11-16T09:00:00.000Z",
+    to: "2026-11-16T12:00:00.000Z",
+  })
+  expect(spanOf(new URLSearchParams({ from: "2026-11-16T00:00:00Z", to: "bad" }), now)).toEqual({
+    from: "2026-11-16T00:00:00.000Z",
+    to: "2026-11-16T12:00:00.000Z",
+  })
 })

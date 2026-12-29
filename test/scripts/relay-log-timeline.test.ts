@@ -8,7 +8,6 @@ import { mcpCalls, rank } from "../../scripts/relay-log/mcp-rank"
 import { openStore } from "../../scripts/relay-log/store"
 import { type Arrow, timeline } from "../../scripts/relay-log/timeline"
 import { MAIN_THREAD } from "../../scripts/relay-log/types"
-import { spanOf } from "../../scripts/relay-log/viewer"
 
 const dir = mkdtempSync(join(tmpdir(), "relay-timeline-"))
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
@@ -332,18 +331,6 @@ test("事実は開くときに骨組みから付け直し、版が変われば�
   expect(before.mcp.byTool).toEqual([
     { key: "read_page", calls: 1, chars: JSON.stringify("x".repeat(40)).length, max: 42 },
   ])
-})
-
-test("/api/timeline の期間は、指定が無いか読めなければ、終わりは今、始まりは終わりの 3 時間前", () => {
-  const now = Date.UTC(2026, 10, 16, 12)
-  expect(spanOf(new URLSearchParams(), now)).toEqual({
-    from: "2026-11-16T09:00:00.000Z",
-    to: "2026-11-16T12:00:00.000Z",
-  })
-  expect(spanOf(new URLSearchParams({ from: "2026-11-16T00:00:00Z", to: "bad" }), now)).toEqual({
-    from: "2026-11-16T00:00:00.000Z",
-    to: "2026-11-16T12:00:00.000Z",
-  })
 })
 
 // 中継は Bun の fetch と Response で動く。このプロセスでは happy-dom がそれを差し替えているので、子のプロセスで動かす
