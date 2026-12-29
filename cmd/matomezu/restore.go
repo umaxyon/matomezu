@@ -139,10 +139,13 @@ func restoreSource(which, dir string, all []storage.BackupEntry) (string, error)
 	return abs, nil
 }
 
-// restoreQuestion は、src を戻す前に訊く文: 置き場 dir のバックアップの一覧 all に在れば、一覧と同じ日時ときっかけ、ほかはパスとファイルの日時。
+// restoreQuestion は、src を戻す前に訊く文: 置き場 dir のバックアップの一覧 all に在れば、一覧と同じ日時ときっかけ、ほかはパスとファイルを書いた日時。
 // 番号は、一覧を見てから打つまでにバックアップが増えるとずれるので、日時で確かめてもらう
 func restoreQuestion(src, dir string, all []storage.BackupEntry) string {
-	what := fmt.Sprintf("%s (%s)", src, storage.BackupTakenAt(src).Local().Format(backupTimeLayout))
+	what := src
+	if info, err := os.Stat(src); err == nil {
+		what += " (file saved " + info.ModTime().Local().Format(backupTimeLayout) + ")"
+	}
 	for _, e := range all {
 		if e.Path(dir) == src {
 			what = fmt.Sprintf("the backup of %s (%s)", e.At.Local().Format(backupTimeLayout), restoreKinds[e.Kind])

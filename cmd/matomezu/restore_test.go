@@ -165,7 +165,7 @@ func TestRestoreAsksWithTheTimeOfTheBackup(t *testing.T) {
 		{"1", "n\n", ofBackup},
 		{"1", "\n", ofBackup},
 		{path, "\n", ofBackup},
-		{other, "\n", "Restore " + other + " (" + shown + ")? The current data is kept as a backup first. [y/N] "},
+		{other, "\n", "Restore " + other + " (file saved " + shown + ")? The current data is kept as a backup first. [y/N] "},
 	} {
 		var out strings.Builder
 		err := (&restoreCmd{Which: c.which}).run(h, terminalIO{on: func() bool { return true }, in: strings.NewReader(c.answer), out: &out})

@@ -440,7 +440,8 @@ func (h *Hub) AckWatchRefresh(session, mode, result string) error {
 		n.RefreshLent = refreshLent{}
 		h.participantNotes[id] = n
 		if err := h.putParticipantNotes(); err != nil {
-			return err
+			// 部品はもう一度は報告しないので、知らせは送る（記録は次に書くときに追いつく）
+			fmt.Fprintf(os.Stderr, "%s the failed refresh of %s is not kept: %v\n", stamp(), id, err)
 		}
 		h.tellRefreshFailedLocked(id, text)
 		return nil
@@ -495,9 +496,11 @@ func (h *Hub) TurnEndDue(session string) (string, error) {
 		if n.RefreshLent.Mode == aiwire.RefreshCompact {
 			failed = compactFailedText
 		}
+		was := n
 		n.RefreshLent = refreshLent{}
 		h.participantNotes[id] = n
 		if err := h.putParticipantNotes(); err != nil {
+			h.participantNotes[id] = was // 伝えていないので、次のターンの終わりに伝える
 			return "", err
 		}
 		h.signalWakes(id)
