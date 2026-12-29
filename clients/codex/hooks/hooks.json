@@ -26,6 +26,18 @@
         ]
       }
     ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "statusMessage": "matomezu: Protect the matomezu panel during tool calls",
+            "command": "if [ -z \"${MATOMEZU_CODEX_EXE+x}\" ]; then if command -v matomezu >/dev/null 2>&1; then exec matomezu codex hook pane; else echo '{\"systemMessage\":\"matomezu was not found. Install it again (npm i -g matomezu) or remove this plugin (codex plugin remove matomezu@matomezu).\"}'; fi; else m=$MATOMEZU_CODEX_EXE; case \"$m\" in /*) if [ -f \"$m\" ] && [ -x \"$m\" ]; then exec \"$m\" codex hook pane; fi;; esac; echo '{\"systemMessage\":\"Cannot run the matomezu that started Codex. Exit Codex and use the absolute path to your chosen matomezu to run: /path/to/matomezu run codex resume\"}'; fi",
+            "commandWindows": "$m = Get-Command matomezu -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; if ($m) { & $m.Source codex hook pane } else { '{\"systemMessage\":\"matomezu was not found. Install it again (npm i -g matomezu) or remove this plugin (codex plugin remove matomezu@matomezu).\"}' }"
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "hooks": [

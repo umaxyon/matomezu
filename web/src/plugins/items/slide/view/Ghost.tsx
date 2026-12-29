@@ -1,4 +1,4 @@
-// The ghost while placing a slide item: a text frame is a dashed rectangle, a straight line is a line, a free line is the traced path, a curve is the path so far, an arrow follows the drag, and other items look as they will when placed
+// The ghost while placing a slide item: a text frame is a dashed rectangle, a straight line is a line, a curve is the path so far, an arrow follows the drag, and other items look as they will when placed
 import type { ItemId, Point } from "../../../../plugin-api"
 import { useCoreCatalog } from "../../../../plugin-api/ui"
 import { curveJoinOf, type PenPoint, paperPath } from "../curve"
@@ -51,12 +51,10 @@ export function Ghost({
     )
   }
   if (!a || !b || points.length < 2) return null
-  const line = lineRuleOf(catalog, item)
-  if (line !== NOT_LINE) {
-    const at = line.drawn === "free" ? points : [a, b]
+  if (lineRuleOf(catalog, item) !== NOT_LINE) {
     return (
       <svg aria-hidden="true" data-ghost style={PAPER_GHOST}>
-        <polyline points={at.map(p => `${p.x},${p.y}`).join(" ")} {...stroke} />
+        <polyline points={[a, b].map(p => `${p.x},${p.y}`).join(" ")} {...stroke} />
       </svg>
     )
   }

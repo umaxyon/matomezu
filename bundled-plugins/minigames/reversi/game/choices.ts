@@ -1,5 +1,5 @@
 // Rules the screen uses for a game with another host (functions that do not read React): the hosts and players listed in the start dialog, the settings changed during the game, and the settings restored
-import { type Changed, type Game, isActive, type Player } from ".."
+import { type Changed, type Game, isActive, type Player } from "../record"
 
 export const PLUGIN_ID = "@umaxyon/minigames"
 export const UNKNOWN = "unknown"
@@ -54,6 +54,9 @@ export function hostRows(peers: readonly PeerLook[]): HostRow[] {
     ]
   })
 }
+
+// The player of the paired host (1P if both are players of this host)
+export const peerPlayer = (game: Game): Player => game.players.find(p => p.hostId !== undefined) ?? game.players[0]
 
 // The hosts that can be chosen on one side when the other player other is chosen: if other is a player of the paired host, only this host (there is one paired host per game, and one side is always this host)
 export const hostsFor = (rows: readonly HostRow[], other: Player): readonly HostRow[] =>

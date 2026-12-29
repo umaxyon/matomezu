@@ -21,7 +21,8 @@ type PaneCall struct {
 	Session string   `json:"session"`
 	Host    string   `json:"host,omitempty"` // AI のプログラムのプロセス id（会話をクリアすると、同じプロセスのまま Session が替わる）
 	Call    string   `json:"call,omitempty"`
-	Touches bool     `json:"touches,omitempty"` // 窓の中身を扱えるツールか（部品が知らないツールも）
+	Panel bool `json:"panel,omitempty"` // 横の画面を呼び出すツールか
+ Touches bool     `json:"touches,omitempty"` // 窓の中身を扱えるツールか（部品が知らないツールも）
 	Opens   int      `json:"opens,omitempty"`   // そのツールが開く matomezu の番地の数
 	Types   bool     `json:"types,omitempty"`   // 窓に字を入れうるツールか（押す物・部品が知らないツールも。見るだけの物は false）
 	Seconds int      `json:"seconds,omitempty"` // そのツールに掛かる長さの見積もり（秒）

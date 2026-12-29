@@ -7,6 +7,7 @@ import { StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { USER, VISITOR } from "./core/actor"
 import { fail } from "./core/errors"
+import { enterAppPanel } from "./host-client/app-panel"
 import type { HostClient, Loaded } from "./host-client/client"
 import { followClipboard } from "./host-client/clipboard"
 import { drawRequestOf, drawShot } from "./host-client/draw"
@@ -43,15 +44,17 @@ import { MatomezuProvider } from "./ui/store-context"
 import { WindowRoot } from "./ui/WindowRoot"
 import "./ui/skin.css"
 
-const fonts = loadFonts()
+declare const MATOMEZU_PANEL: boolean
+const panel = typeof MATOMEZU_PANEL !== "undefined" && MATOMEZU_PANEL
+const fonts = panel ? { preloadFont: () => {} } : loadFonts()
 ;(globalThis as { __matomezuModules?: unknown }).__matomezuModules = UI_MODULES
 const root = document.getElementById("root")
 if (!root) fail("E202")
 // 裏窓（AI に頼まれてページを描くために常駐が見えない形で起こしたブラウザの窓）は、知らせにつながらずにページ 1 枚を描いて止める
-const shot = drawShot()
+const shot = panel ? null : drawShot()
 if (shot) await drawWith(root, shot)
 // 内蔵ブラウザの窓は、つなぐ前にタブの鍵を持つ。持てないタブ（AI が開いたと分からない）には、案内だけを出す
-const pane = await enterPane()
+const pane = panel ? await enterAppPanel() : await enterPane()
 if (pane === "no-key") await stopWith(root, PANE_GUIDE_LAYOUT)
 else if (pane !== "usual") browserNet.pane = pane
 // 窓が多すぎる案内は、つながったら片付けてから画面を組む
@@ -171,7 +174,7 @@ client.connect(store, to => !openedIn.includes(to) && SPLIT_LANGS.includes(to))
 // 窓を開いたときのアクション（窓の言語を、まだ選ばれていなければ設定に書くなど）を行う
 store.startWindow()
 // 画面の場所を URL と行き来させる（読み直しても同じ所が開き、ブラウザの戻る・進むで移動を戻る）
-followLocation(store)
+if (!panel) followLocation(store)
 // 画面が頼んだら、ブラウザの印刷ダイアログで刷る
 followPrint(store)
 // キーやメニューのコピー・貼り付けを、ブラウザのクリップボードのイベントで行う

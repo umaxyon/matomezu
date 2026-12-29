@@ -18,8 +18,9 @@ import {
   GAME_WAIT,
   type Game,
   type Player,
+  REVERSI_PARTS,
 } from "../../reversi"
-import { playersSeenFrom, RULES_VERSION, relayDecision } from "../../reversi/game/peer"
+import { playersSeenFrom, relayDecision } from "../../reversi/game/peer"
 
 let n = 0
 const NOW = "2026-11-30T00:00:00.000Z"
@@ -35,6 +36,7 @@ type Sent = {
   id: string
   to: { receiver?: string; on?: string; hostId?: string; workroom?: string }
   args?: Record<string, unknown>
+  undelivered?: { receiver: string; on: string }
 }
 type Ran = { next?: Game | "removed"; payloads?: Sent[]; declined?: string; result?: unknown } | null
 // As the resident does, pass the values to write through the record's type
@@ -45,6 +47,11 @@ const run = (def: { run: unknown }, now: Game | "none", args: object, ctx = ctxO
   return r
 }
 const game = (r: Ran) => r?.next as Game
+
+// What goes to the other host is written out in full: a host with another version of the pack reads the same receivers and args
+const UNDELIVERED = "@umaxyon/minigames:reversi-undelivered"
+const receives = (id: string | undefined) =>
+  (REVERSI_PARTS.actions as readonly { id: string; receives?: string }[]).find(a => a.id === id)?.receives
 
 test.each([
   [[], 1, { x: 3, y: 2 }, "advance"],
@@ -71,8 +78,12 @@ test("on two hosts, accept and play in turn; sending the same move again is alre
   let a = game(started)
   expect(a.status).toBe("awaiting-peer")
   const invite = started?.payloads?.[0] as Sent
-  expect(invite.to).toMatchObject({ hostId: "B" })
-  expect(invite.args?.rules).toBe(RULES_VERSION)
+  expect(invite).toEqual({
+    id: a.waiting as string,
+    to: { receiver: "@umaxyon/minigames:reversi-invite-receive", hostId: "B" },
+    args: { game: a.id, players, rules: 1 },
+    undelivered: { receiver: UNDELIVERED, on: a.id },
+  })
 
   let b = game(run(GAME_INVITE_RECEIVE, "none", invite.args ?? {}, ctxOf(fromHost("A"), {})))
   expect(b.status).toBe("awaiting-user")
@@ -84,7 +95,12 @@ test("on two hosts, accept and play in turn; sending the same move again is alre
   b = game(accepted)
   expect(b.status).toBe("playing")
   const acceptLetter = accepted?.payloads?.[0] as Sent
-  expect(acceptLetter.to).toMatchObject({ on: a.id, hostId: "A" })
+  expect(acceptLetter).toEqual({
+    id: b.acceptSent?.envelope as string,
+    to: { receiver: "@umaxyon/minigames:reversi-relay-accept", on: a.id, hostId: "A" },
+    args: { game: b.id },
+    undelivered: { receiver: UNDELIVERED, on: b.id },
+  })
   expect(accepted?.payloads).toHaveLength(1) // 1P is A's user, so nothing is sent to B's AI yet
 
   a = game(run(GAME_RELAY_ACCEPT, a, acceptLetter.args ?? {}, ctxOf(fromHost("B"))))
@@ -94,7 +110,12 @@ test("on two hosts, accept and play in turn; sending the same move again is alre
   const placed = run(GAME_PLACE, a, { x: 3, y: 2 })
   a = game(placed)
   const relay = placed?.payloads?.[0] as Sent
-  expect(relay.to).toMatchObject({ on: b.id, hostId: "B" })
+  expect(relay).toEqual({
+    id: a.relay?.envelope as string,
+    to: { receiver: "@umaxyon/minigames:reversi-relay-move", on: b.id, hostId: "B" },
+    args: { n: 1, x: 3, y: 2, rules: 1 },
+    undelivered: { receiver: UNDELIVERED, on: a.id },
+  })
   expect(a.waitUntil).toBeDefined() // it is the other side's turn, so it has a deadline
 
   const onB = run(GAME_RELAY_MOVE, b, relay.args ?? {}, ctxOf(fromHost("A")))
@@ -125,6 +146,62 @@ test("on two hosts, accept and play in turn; sending the same move again is alre
   a = game(run(GAME_RELAY_MOVE, a, back.args ?? {}, ctxOf(fromHost("B", "ai"))))
   expect(a.board).toBe(b.board)
   expect(a.waitUntil).toBeUndefined() // it is A's user's turn
+
+  for (const sent of [invite, acceptLetter, relay]) {
+    expect(receives(sent.to.receiver)).toBe("messages")
+    expect(receives(sent.undelivered?.receiver)).toBe("undelivered")
+  }
+
+  // Quitting while playing ends the copy on the other host too
+  const quit = run(GAME_END, a, {})?.payloads?.[0] as Sent
+  expect(quit.to).toEqual({ receiver: "@umaxyon/minigames:reversi-relay-end", on: b.id, hostId: "B" })
+  expect(quit.args).toEqual({ reason: "ended" })
+  expect(quit.undelivered).toBeUndefined()
+  expect(receives(quit.to.receiver)).toBe("messages")
+  expect(game(run(GAME_RELAY_END, b, quit.args ?? {}, ctxOf(fromHost("A"))))).toMatchObject({
+    status: "ended",
+    endReason: "peer-ended",
+  })
+})
+
+// A game can start again on the same record, and the other host does a letter of the same id only once
+test("each end of the same record is a letter of its own, whether the game was quit or declined", () => {
+  const players: [Player, Player] = [{ kind: "user" }, { kind: "user", hostId: "B" }]
+  const rematchEnd = (ended: Game, copy: string) => {
+    const again = game(run(GAME_START, ended, { players }))
+    expect(again.id).toBe(ended.id)
+    const playing = game(run(GAME_RELAY_ACCEPT, again, { game: copy }, ctxOf(fromHost("B"))))
+    return run(GAME_END, playing, {})?.payloads?.[0] as Sent
+  }
+
+  const a = game(run(GAME_START, "none", { players }))
+  const quit = run(GAME_END, game(run(GAME_RELAY_ACCEPT, a, { game: "b1" }, ctxOf(fromHost("B")))), {})
+  const first = quit?.payloads?.[0] as Sent
+  const second = rematchEnd(game(quit), "b2")
+  expect(second.to.on).toBe("b2")
+  expect(second.id).not.toBe(first.id)
+
+  const arrived = game(
+    run(
+      GAME_INVITE_RECEIVE,
+      "none",
+      { game: "b3", players: [players[1], players[0]], rules: 1 },
+      ctxOf(fromHost("B"), {}),
+    ),
+  )
+  const declined = run(GAME_DECLINE, arrived, {})
+  const refusal = declined?.payloads?.[0] as Sent
+  expect(rematchEnd(game(declined), "b4").id).not.toBe(refusal.id)
+})
+
+test("a game or a move of other rules is refused with the reason the screen tells", () => {
+  const players: [Player, Player] = [{ kind: "user" }, { kind: "user", hostId: "B" }]
+  expect(run(GAME_INVITE_RECEIVE, "none", { game: "g", players, rules: 2 }, ctxOf(fromHost("A"), {}))?.declined).toBe(
+    "rules",
+  )
+  const a = game(run(GAME_START, "none", { players }))
+  const playing = game(run(GAME_RELAY_ACCEPT, a, { game: "bg" }, ctxOf(fromHost("B"))))
+  expect(run(GAME_RELAY_MOVE, playing, { n: 1, x: 3, y: 2, rules: 2 }, ctxOf(fromHost("B")))?.declined).toBe("rules")
 })
 
 test("a host playing a game refuses an arrived game, and a game with 2 players of another host does not start", () => {
@@ -148,7 +225,8 @@ test("refusing or quitting while waiting to accept tells the other side, and if 
   const declined = run(GAME_DECLINE, b, {})
   expect(game(declined).status).toBe("ended")
   const end = declined?.payloads?.[0] as Sent
-  expect(end.to).toMatchObject({ on: a.id, hostId: "A" })
+  expect(end.to).toEqual({ receiver: "@umaxyon/minigames:reversi-relay-end", on: a.id, hostId: "A" })
+  expect(end.args).toEqual({ reason: "declined" })
   expect(game(run(GAME_RELAY_END, a, end.args ?? {}, ctxOf(fromHost("B")))).endReason).toBe("declined")
 
   const cancelled = run(GAME_END, a, {})
@@ -160,6 +238,9 @@ test("refusing or quitting while waiting to accept tells the other side, and if 
   const accLetter = acc?.payloads?.[0] as Sent
   expect(run(GAME_RELAY_ACCEPT, game(cancelled), accLetter.args ?? {}, ctxOf(fromHost("B")))?.declined).toBeTruthy()
   expect(game(run(GAME_UNDELIVERED, game(acc), { envelope: accLetter.id, reason: "refused" })).status).toBe("ended")
+  expect(game(run(GAME_UNDELIVERED, game(acc), { envelope: accLetter.id, reason: "declined" })).endReason).toBe(
+    "peer-cancelled",
+  )
 
   const lost = game(run(GAME_UNDELIVERED, a, { envelope: a.waiting, reason: "not-accepted" }))
   expect(lost.status).toBe("ended")
@@ -176,7 +257,7 @@ test("if the move to the paired host is undelivered, it stops, and Continue send
   a = game(run(GAME_UNDELIVERED, a, { envelope: sent.id, reason: "no-answer" }))
   expect(a.status).toBe("stopped")
   const resumed = run(GAME_RESUME, a, {})
-  expect(resumed?.payloads?.[0]?.args).toEqual(sent.args)
+  expect(resumed?.payloads).toEqual([{ ...sent, id: game(resumed).relay?.envelope as string }])
   expect(game(resumed).status).toBe("playing")
   const waited = game(run(GAME_WAIT, game(resumed), {}))
   expect(waited.waitUntil).toBe("2026-11-30T00:01:00.000Z")

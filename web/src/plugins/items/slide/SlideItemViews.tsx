@@ -1,4 +1,4 @@
-// 描画シェイプのビュー: 文字枠・吹き出し・自由な線・直線・楕円・長方形。枠いっぱい（size）に描く。角度は見せ方が枠にかけるので、ここでは傾けない。
+// 描画シェイプのビュー: 文字枠・吹き出し・直線・楕円・長方形。枠いっぱい（size）に描く。角度は見せ方が枠にかけるので、ここでは傾けない。
 // 線の点は枠の中の割合なので、枠の大きさを掛けて描く。色は代表色の名前か #rrggbb（base の colorPaint）で、無ければ SLIDE_INK（テーマの文字の色。描く要素のテーマキーの範囲 useTokenScope が要る）
 
 import { type ReactNode, useId } from "react"
@@ -18,7 +18,6 @@ import {
   calloutLook,
   type FigurePaint,
   type FigureProps,
-  type FreeLineProps,
   type StraightLineProps,
   type TextBox,
   type TextFrameProps,
@@ -216,10 +215,6 @@ function arrowHead(x1: number, y1: number, x2: number, y2: number, len: number):
   if (Number.isNaN(angle)) return null
   const side = (turn: number) => `${x2 - len * Math.cos(angle + turn)},${y2 - len * Math.sin(angle + turn)}`
   return `${x2},${y2} ${side(Math.PI / 7)} ${side(-Math.PI / 7)}`
-}
-
-export function FreeLineView({ props, size }: ItemViewProps<z.output<typeof FreeLineProps>>) {
-  return <Strokes size={size} points={props.points} color={props.color} width={props.width} dash={props.dash} />
 }
 
 export function CurveView({ props, size }: ItemViewProps<z.output<typeof CurveProps>>) {

@@ -9,12 +9,14 @@
 // メモリの枠（scripts/mem-cap.ts）: 常駐はセッションの枠の中で起こす。起動した時と 30 秒ごとに、このリポジトリの worktree で枠の外に動く
 // AI のセッションを枠へ移す（claude は SessionStart のフックで移るが、codex にはフックが無い。テスターも同じく拾う）。
 // 自分がすでに matomezu.slice の下にいる時（integration の常駐）は、どちらもしない
+
 import { rmSync } from "node:fs"
 import { envPerFolder } from "./bun-env"
 import { followFor, printsOf, sameBytes } from "./dev-follow"
 import { placeDev, runningExe, startDev, writeHead } from "./dev-resident"
 import { goBuild as goBuildWith } from "./go-build"
 import { adoptEvery, residentInSlice, selfInMatomezu } from "./mem-cap"
+import { buildPanel } from "./panel-build"
 import { copyPluginFiles, webBuild } from "./web-build"
 
 const args = process.argv.slice(2)
@@ -29,6 +31,7 @@ const goBuild = (out: string) => goBuildWith({ out, vcs: false })
 // 画面の隣に置くファイル（base が配るファイル・フォント・絵文字）を web/dist に写す
 const copyShippedFiles = async () => {
   copyPluginFiles("web/dist")
+  await buildPanel("web/dist")
   const fonts = await Bun.spawn(["bun", "scripts/fonts.ts", "copy", "web/dist/fonts"], inherit).exited
   return fonts !== 0 ? fonts : Bun.spawn(["bun", "scripts/emoji.ts", "copy", "web/dist"], inherit).exited
 }

@@ -52,16 +52,14 @@ import {
   roundRect,
   scaledFontSize,
   shapeProps,
-  thinned,
   touches,
   unionOf,
 } from "./rect"
 import { CURVE, MIN_SIZE, ROTATES } from "./slide"
 import { DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE, textBoxPad, textFitSize, textScaledSize } from "./text-fit"
 
-// 押しただけとみなす動き（紙の上の px）と、自由な線の点の間引きの間
+// 押しただけとみなす動き（紙の上の px）
 export const CLICK = 4
-const THIN = 3
 
 // ドラッグの途中の様子（離すまで、アクションは呼ばない）
 export interface Live {
@@ -127,7 +125,7 @@ export function drawnAlong(catalog: CoreCatalog, item: ItemId, from: Point, to: 
 }
 
 // なぞった点 points に、置こうとしているアイテム item を置く四角と項目（なぞれていなければ、置くときの大きさで始めの点に。置かないなら null）。
-// zoom はステージの倍率（押しただけとみなす動きと、自由な線の点の間引きの間を、紙の上の px にする）。
+// zoom はステージの倍率（押しただけとみなす動きを、紙の上の px にする）。
 // given は置こうとしている物が持つ項目（スクラップトレイから置くスクラップなど）。大きさが項目で決まる形は、なぞらず、始めの点にその項目のまま置く。
 // scale は、中身ごと拡大して描く形の、置いたときの拡大率（置くときの大きさと一番小さい大きさに、これをかける。ほかの形は 1）
 export function drawnPlacement(
@@ -156,8 +154,7 @@ export function drawnPlacement(
   const line = lineRuleOf(catalog, item)
   if (line !== NOT_LINE) {
     if (!moved) return null
-    const dense = line.drawn === "free" ? thinned(points, THIN / zoom) : [from, to]
-    const { rect, fractions } = drawnRect(dense.slice(0, 500), minSizeOf(catalog, item))
+    const { rect, fractions } = drawnRect([from, to], minSizeOf(catalog, item))
     const props = line.props(fractions)
     return { rect: roundRect(rect), props }
   }

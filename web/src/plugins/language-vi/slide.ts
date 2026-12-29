@@ -5,7 +5,6 @@ export const VI_SLIDE = {
   "@matomezu/slide:Slide": "Trang chiếu",
   "@matomezu/slide:Text frame": "Khung chữ",
   "@matomezu/slide:Callout": "Bong bóng thoại",
-  "@matomezu/slide:Free line": "Đường tự do",
   "@matomezu/slide:Curve": "Đường cong",
   "@matomezu/slide:Curve grip": "Nút chỉnh độ cong",
   "@matomezu/slide:Open": "Mở",

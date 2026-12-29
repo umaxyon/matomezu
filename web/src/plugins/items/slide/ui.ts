@@ -9,7 +9,6 @@ import {
   CALLOUT_ICON,
   CURVE_ICON,
   ELLIPSE_ICON,
-  FREE_LINE_ICON,
   PATTERN_ICON,
   RECTANGLE_ICON,
   STRAIGHT_LINE_ICON,
@@ -22,23 +21,12 @@ import {
   CalloutView,
   CurveView,
   EllipseView,
-  FreeLineView,
   RectangleView,
   StraightLineView,
   TextFrameView,
 } from "./SlideItemViews"
 import { SLIDE_CONTEXT, SLIDE_ITEM_CONTEXT } from "./scope"
-import {
-  BLOCK_ARROW,
-  CALLOUT,
-  CURVE,
-  ELLIPSE,
-  FREE_LINE,
-  PATTERN_SHAPE,
-  RECTANGLE,
-  STRAIGHT_LINE,
-  TEXT_FRAME,
-} from "./slide"
+import { BLOCK_ARROW, CALLOUT, CURVE, ELLIPSE, PATTERN_SHAPE, RECTANGLE, STRAIGHT_LINE, TEXT_FRAME } from "./slide"
 import { SlideLayer, SlideSheet } from "./view/ui"
 
 // slide のレイヤー: ページのタイプが slide を選んでいるブックで、描画シェイプを描いて操作を受ける
@@ -65,7 +53,6 @@ export const SLIDE_UI = definePluginUi(SLIDE_PLUGIN, {
   items: {
     [TEXT_FRAME.id]: { view: TextFrameView, icon: TEXT_FRAME_ICON },
     [CALLOUT.id]: { view: CalloutView, icon: CALLOUT_ICON },
-    [FREE_LINE.id]: { view: FreeLineView, icon: FREE_LINE_ICON },
     [CURVE.id]: { view: CurveView, icon: CURVE_ICON },
     [STRAIGHT_LINE.id]: { view: StraightLineView, icon: STRAIGHT_LINE_ICON },
     [ELLIPSE.id]: { view: EllipseView, icon: ELLIPSE_ICON },
