@@ -14,7 +14,7 @@ test("行を書いたプロジェクトのブックを、ストーリーの地�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<Project>(page.request, "@matomezu/taskboard:project")).length === 0) await addProject(page)
+  await addProject(page)
   const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
   const lane = project.lanes.find(l => l.kind === "lane")!.id
   const board = page.locator(`[data-board="${project.id}"]`)

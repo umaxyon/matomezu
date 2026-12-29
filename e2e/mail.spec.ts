@@ -3,6 +3,7 @@
 // 行き先の物には鳥が来て枠が光る。開いても郵便箱は閉じない。行き先が無ければ「行き先がありません」と出て、行き先のボタンは出ない
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform, aiView, fullIds, joinInNewWorkroom, userPerform } from "./helpers/ai"
+import { afterFrames } from "./helpers/frames"
 import { letter, mailboxPane, visibleMailboxPane } from "./helpers/mail"
 import { openMailboxByBookmark, openMailboxRow } from "./helpers/mail-row"
 import { stillBox } from "./helpers/motion"
@@ -733,6 +734,9 @@ test("問いをサブミットすると、そのステージを覆って ✓「�
   expect(receipts).toHaveLength(1)
   expect(receipts[0]).toMatchObject({ title: "配置の相談", "@unheld": true })
   expect(receipts[0]).not.toHaveProperty("answers")
+  // 読み直した画面が描かれてから、覆いが無いことを見る
+  await expect(page.getByRole("region", { name: "ステージ" })).toBeVisible()
+  await afterFrames(page)
   await expect(page.getByRole("button", { name: "閉じる", exact: true })).toHaveCount(0)
   await expect(page.getByText("回答済み", { exact: true })).toHaveCount(0)
 

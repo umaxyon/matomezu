@@ -3,10 +3,10 @@
 // 書きかけは操作と一緒に選んだ送り先へ伝え、空室なら残す。覚えた送り先が空室なら、開いたときは空室でない先頭を選ぶ
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform, userPerform } from "./helpers/ai"
+import { pickBird } from "./helpers/bird-tool"
 import { chooseRecipient, directTab, noteStand, noteText, pasteNoteImage, tellStand } from "./helpers/note"
 import { storedRecords } from "./helpers/stored"
 import { addProject, boardEntered } from "./helpers/taskboard"
-import { picker, pickTool } from "./helpers/tool-picker"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
 type Room = { id: string; name: string }
@@ -46,11 +46,7 @@ async function openOnTicket(page: Page) {
   const card = board.locator("[data-card]", { hasText: NAME })
   await expect(card).toBeVisible()
   const box = await boardEntered(board)
-  await page.mouse.move(box.x + box.width - 20, box.y + box.height - 20)
-  await page.mouse.down({ button: "right" })
-  await expect(picker(page)).toBeVisible()
-  await page.mouse.up({ button: "right" })
-  await pickTool(page, "鳥ツール")
+  await pickBird(page, { x: box.x + box.width - 20, y: box.y + box.height - 20 })
   await card.click()
   await expect(tellStand(page)).toBeVisible()
   const reopen = async () => {

@@ -2,13 +2,12 @@
 
 import { expect, test } from "bun:test"
 import { bookOf, libraryOf } from "../../../web/src/core/folders-books"
-import { withChanges } from "../../../web/src/core/folders-changes"
 import { performIn, type World } from "../../../web/src/core/perform-world"
 import type { AnyPage } from "../../../web/src/core/schema/book"
 import { referredLineup } from "../../../web/src/plugins/base/print-preview/referred"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
 import { actionCtx, libraryWith } from "../../support"
-import { worldOf } from "../../world"
+import { afterAction, worldOf } from "../../world"
 
 const base = (id: string) => `@matomezu/base:${id}`
 
@@ -33,7 +32,7 @@ const start = () =>
 function after(world: World, action: string, args: unknown, on?: Parameters<typeof performIn>[3]) {
   const done = performIn(world, base(action), args, on, ctxOf())
   if (!done.ok) return done
-  return { ...world, ...withChanges(world, done.changes ?? { pages: {}, folders: {} }), result: done.result }
+  return { ...afterAction(world, done), result: done.result }
 }
 
 const added = (world: World, of: { kind: "page" | "binder"; id: string }) => {

@@ -17,7 +17,7 @@ test("待ち催促の郵便は AI のタブに matomezu の印で入り、AI待�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<Project>(page.request, "@matomezu/taskboard:project")).length === 0) await addProject(page)
+  await addProject(page)
   const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
   await userPerform(page, "@matomezu/workflow:workflow-save", {
     project: project.id,

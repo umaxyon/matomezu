@@ -6,11 +6,9 @@ import { findBinder, findPage, NO_BINDER, NO_PAGE } from "../../../../web/src/co
 import { type BulkAction, performBulk } from "../../../../web/src/core/bulk"
 import { HOME_ID } from "../../../../web/src/core/folders"
 import { bookOf } from "../../../../web/src/core/folders-books"
-import { withChanges } from "../../../../web/src/core/folders-changes"
 import { type PerformedIn, performIn, type World } from "../../../../web/src/core/perform-world"
 import type { ItemPage } from "../../../../web/src/core/placed"
 import { sourceOf } from "../../../../web/src/core/record-source"
-import { withCounters, withRecords } from "../../../../web/src/core/records"
 import { aiCatalog } from "../../../../web/src/engine/ai-catalog"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
 import { ANSWER_SHEET, type AnswerSheet } from "../../../../web/src/plugins/base/answer-sheet"
@@ -39,6 +37,7 @@ import {
 import { assemble } from "../../../../web/src/store/plugin"
 import { yardWorld } from "../../../backyard"
 import { CORE_CATALOG, sequence, unmarked } from "../../../support"
+import { afterAction } from "../../../world"
 
 const QUESTION = "@matomezu/question:question"
 const ASK = "@matomezu/question:question-ask"
@@ -49,16 +48,9 @@ type Done = PerformedIn & { result?: Record<string, unknown>; payloads?: unknown
 // worker-books にワークルーム r1 のワーカーブック b1 が在る状態に、利用者がワークルームを足し（ワーカーブックはまだ無い）、行う口を添えた物
 function world() {
   let w: World = yardWorld()
-  const ids = sequence("n")
+  const ids = sequence()
   const apply = (done: PerformedIn) => {
-    if (done.ok)
-      w = {
-        ...w,
-        ...(done.changes ? withChanges(w, done.changes) : {}),
-        ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
-        ...(done.annotations ? { annotations: { ...w.annotations, ...done.annotations } } : {}),
-        counters: withCounters(w.counters, done.counters),
-      }
+    if (done.ok) w = afterAction(w, done)
     return done
   }
   const ctx = (actor: Actor) => ({

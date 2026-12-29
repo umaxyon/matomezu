@@ -174,11 +174,19 @@ func TestTheLANScreenPassesOnlyTheScreen(t *testing.T) {
 	if code, body, _ := lanDo(t, c, "POST", url+"/api/screen/code", "", `{}`, headers); code != 403 || !strings.Contains(body, "visitor-refused") {
 		t.Errorf("a user key on the LAN screen = %d %s; want visitor-refused", code, body)
 	}
-	// 裏窓の役の鍵は、LAN の画面の入口では通さない
-	if drawKey, _, ok := l.cookies.RedeemDraw(l.cookies.NewDrawCode("x")); !ok {
+	// 裏窓の役と内蔵ブラウザの役の鍵は、LAN の画面の入口では通さない
+	drawKey, _, ok := l.cookies.RedeemDraw(l.cookies.NewDrawCode("x"))
+	if !ok {
 		t.Fatal("the draw code")
-	} else if code, _, _ := lanDo(t, c, "GET", url+"/api/data", "", "", map[string]string{"Cookie": "matomezu-" + strconv.Itoa(s.Screen.Port) + "=" + drawKey}); code == 200 {
-		t.Errorf("a draw key on the LAN screen = %d", code)
+	}
+	for name, key := range map[string]string{"draw": drawKey, "pane": l.cookies.NewPane()} {
+		if !l.cookies.checkForTest(key) {
+			t.Fatalf("the %s key is not a key of this host", name)
+		}
+		headers := map[string]string{"Cookie": "matomezu-" + strconv.Itoa(s.Screen.Port) + "=" + key}
+		if code, body, _ := lanDo(t, c, "GET", url+"/api/data", "", "", headers); code != 403 || !strings.Contains(body, "cookie-required") {
+			t.Errorf("a %s key on the LAN screen = %d %s; want cookie-required", name, code, body)
+		}
 	}
 	for name, h := range map[string]struct{ host, origin string }{
 		"another name": {"evil.example:" + strconv.Itoa(s.Screen.Port), ""},

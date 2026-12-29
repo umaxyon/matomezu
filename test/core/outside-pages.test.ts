@@ -28,6 +28,7 @@ import { pluginKit } from "../../web/src/store/kit"
 import { NEST_BOX } from "../boxes"
 import { DRAWING, drawingPage, MARKDOWN, SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { actionCtx, CORE_CATALOG, libraryWith, NAMING } from "../support"
+import { afterAction } from "../world"
 
 const LOCK = "@matomezu/base:lock"
 const MOVE = "@matomezu/base:entry-move"
@@ -286,7 +287,7 @@ test("ブックの外の可変ページにも、ページ 1 枚ずつのノー�
   const step = (id: string, args: unknown) => {
     const done = performIn(w, id, args, { page: "x1" }, libraryCtx())
     if (!done.ok) throw new Error(done.reason)
-    w = { ...w, ...withChanges(w, done.changes ?? NO_CHANGES) }
+    w = afterAction(w, done)
   }
   step(PLACE, { item: NEST_BOX, at: { x: 100, y: 100 } })
   step(UPDATE, { grows: "all" })

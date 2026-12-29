@@ -5,7 +5,6 @@ import type { CommandId } from "../../../../web/src/core/catalog"
 import type { CoreCatalog } from "../../../../web/src/core/core-catalog"
 import { ANY_PAGE_TYPE, NO_CONTROL_CENTER } from "../../../../web/src/core/def/action"
 import { HOME_ID } from "../../../../web/src/core/folders"
-import { withChanges } from "../../../../web/src/core/folders-changes"
 import { type PerformedIn, performIn, permittedIn, type World } from "../../../../web/src/core/perform-world"
 import type { ItemPage } from "../../../../web/src/core/placed"
 import { NO_PAGE } from "../../../../web/src/core/stage"
@@ -17,6 +16,7 @@ import { isShown, screenCommandContext } from "../../../../web/src/store/command
 import { worldOf } from "../../../../web/src/store/world"
 import { DRAWING } from "../../../lineup"
 import { actionCtx, CORE_CATALOG, newStore, settleIn } from "../../../support"
+import { afterAction } from "../../../world"
 
 const NOW = "2026-11-27T01:00:00.000Z"
 const ASSET = "a".repeat(64)
@@ -26,7 +26,7 @@ const run = (world: World, id: string, args: unknown, on?: { book: string }): Pe
   performIn(world, `@matomezu/base:${id}`, args, on, ctxOf())
 const after = (world: World, done: PerformedIn): World => {
   if (!done.ok) throw new Error(`refused: ${JSON.stringify(done)}`)
-  return { ...world, ...(done.changes ? withChanges(world, done.changes) : {}) }
+  return afterAction(world, done)
 }
 const created = (done: PerformedIn): string => {
   if (!done.ok) throw new Error(`refused: ${JSON.stringify(done)}`)

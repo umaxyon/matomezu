@@ -5,7 +5,6 @@ import { performBulk } from "../../../web/src/core/bulk"
 import { backyardIdOf } from "../../../web/src/core/folders"
 import type { World } from "../../../web/src/core/perform-world"
 import { recordAnnotationsIn } from "../../../web/src/core/record-annotation"
-import { REMOVED, withCounters, withRecords } from "../../../web/src/core/records"
 import { type BulkStep, NO_ON, NOT_RECORDED, type RecordedCall } from "../../../web/src/plugin-api"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { markOf, refusalsOf, scoreOf, verdictOf } from "../../../web/src/plugins/model-trial/grade"
@@ -39,17 +38,13 @@ import {
 } from "../../../web/src/plugins/model-trial/workflow-part"
 import { ai } from "../../project-world"
 import { CORE_CATALOG, libraryWith } from "../../support"
+import { afterAction } from "../../world"
 import { triedIn } from "./tried"
 
 type Payload = { to: { workroom?: string; participant?: string }; text: string; replyReceiver?: unknown }
 type Step = Omit<BulkStep, "fill" | "on"> & Partial<Pick<BulkStep, "fill" | "on">>
 const B = (id: string) => `@matomezu/base:${id}`
 const REPLY = "@matomezu/model-trial:trial-reply"
-
-function withRows<T>(rows: Record<string, T>, changes: Record<string, unknown> | undefined) {
-  const next = { ...rows, ...(changes as Record<string, T> | undefined) }
-  return Object.fromEntries(Object.entries(next).filter(([, row]) => (row as unknown) !== REMOVED)) as Record<string, T>
-}
 
 const WORKFLOW = "@matomezu/workflow:workflow"
 
@@ -104,13 +99,7 @@ function trialWorld(tried?: { changes?: readonly object[]; conditions?: Conditio
     )
     if (!done.ok)
       return { ok: false as const, detail: JSON.stringify(done), results: [] as unknown[], reason: done.reason }
-    w = {
-      ...w,
-      pages: withRows(w.pages, done.changes?.pages),
-      folders: withRows(w.folders, done.changes?.folders),
-      ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
-      counters: withCounters(w.counters, done.counters),
-    }
+    w = afterAction(w, done)
     for (const r of done.recordAnnotations ?? [])
       notes = { ...notes, [r.subject]: { ...notes[r.subject], [r.id]: r.annotations } }
     sent.push(...((done.payloads ?? []) as readonly Payload[]))

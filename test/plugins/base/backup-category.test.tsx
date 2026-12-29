@@ -1,5 +1,5 @@
 // 設定カテゴリ「データベース」: 使っている DB の接続文字列（見せるだけ）と、 毎日取るかのスイッチ・置き場（書けないフォルダは断られて出す）・残す数・［今すぐ取る］・一覧と［リストア］（確かめを経て名前で頼む）
-import { afterEach, expect, test } from "bun:test"
+import { afterEach, expect, jest, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { DATABASE_CATEGORY } from "../../../web/src/plugins/base/backup/ui"
@@ -125,15 +125,20 @@ test("［リストア］は確かめのダイアログを経て、一覧の中�
 
 test("リストアを頼んだあと、常駐が入れ替えられずに立ち直れば、一覧を聞き直してできなかったと出す", async () => {
   const { panel } = await renderBackups({ failing: true })
-  fireEvent.click(within(within(panel()).getAllByRole("row")[1]!).getByRole("button", { name: "リストア" }))
-  await act(async () => {
-    fireEvent.click(screen.getAllByRole("button", { name: "リストア" }).at(-1)!)
-  })
-  expect(panel().textContent).toContain("リストアしています")
-  await act(async () => {
-    await new Promise(r => setTimeout(r, 2100))
-  })
-  expect(within(panel()).getByRole("alert").textContent).toBe("リストアできませんでした")
+  jest.useFakeTimers()
+  try {
+    fireEvent.click(within(within(panel()).getAllByRole("row")[1]!).getByRole("button", { name: "リストア" }))
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole("button", { name: "リストア" }).at(-1)!)
+    })
+    expect(panel().textContent).toContain("リストアしています")
+    await act(async () => {
+      jest.advanceTimersByTime(2100)
+    })
+    expect(within(panel()).getByRole("alert").textContent).toBe("リストアできませんでした")
+  } finally {
+    jest.useRealTimers()
+  }
 })
 
 test("スイッチと残す数は、置き場を既定（空）のまま設定を変えて頼む", async () => {

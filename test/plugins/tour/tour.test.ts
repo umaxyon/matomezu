@@ -5,38 +5,31 @@ import { expect, test } from "bun:test"
 import { type Actor, USER } from "../../../web/src/core/actor"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
 import { readerOf, sourceOf } from "../../../web/src/core/record-source"
-import { withCounters, withRecords } from "../../../web/src/core/records"
-import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { withRecords } from "../../../web/src/core/records"
 import { awaitingMailsFrom, awaitsUserReadsOf } from "../../../web/src/plugins/base/mail/awaits"
 import type { Mail } from "../../../web/src/plugins/base/mail/mail"
 import { MAIL } from "../../../web/src/plugins/base/mail/subject"
 import { PARTICIPANT } from "../../../web/src/plugins/base/participant"
 import { TOUR_OFFER, TOUR_REPORT, TOUR_WITHDRAW } from "../../../web/src/plugins/tour/actions"
 import { TOUR_MAIL, type TourMailProps } from "../../../web/src/plugins/tour/mail"
-import { CORE_CATALOG } from "../../support"
+import { actionCtx, CORE_CATALOG, sequence } from "../../support"
+import { afterAction } from "../../world"
 
 type Done = PerformedIn & { result?: Record<string, unknown>; payloads?: readonly { text: string; to: unknown }[] }
 const SPOTS = [{ text: "ここが郵便箱です", landmark: "@matomezu/control-center:mailbox-button" }, { text: "おわり" }]
 
 function world() {
   let w: World = { pages: {}, folders: {}, settings: {}, annotations: {}, records: {}, counters: {} }
-  let n = 0
+  const newId = sequence()
   const act = (actor: Actor, action: string, args: unknown, on?: { record: string }) => {
-    const done = performIn(w, action, args, on, {
-      catalog: CORE_CATALOG,
-      controlCenter: BUILTIN_CONTROL_CENTER as never,
-      lang: "ja",
-      newId: () => `n${++n}`,
-      now: "2026-12-07T00:00:00.000Z",
-      today: "2026-12-07",
-      actor,
-    }) as Done
-    if (done.ok)
-      w = {
-        ...w,
-        ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
-        counters: withCounters(w.counters, done.counters),
-      }
+    const done = performIn(
+      w,
+      action,
+      args,
+      on,
+      actionCtx({ lang: "ja", newId, now: "2026-12-07T00:00:00.000Z", actor }),
+    ) as Done
+    if (done.ok) w = afterAction(w, done)
     return done
   }
   const room = (

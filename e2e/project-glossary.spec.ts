@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs"
 import { expect, type Page, test } from "./fixtures"
 import { aiPerform, joinedAiIn, userPerform } from "./helpers/ai"
+import { afterFrames } from "./helpers/frames"
 import { openLibraryScreen } from "./helpers/library"
 import { mailboxPane } from "./helpers/mail"
 import { openMailboxRow } from "./helpers/mail-row"
@@ -184,6 +185,7 @@ test("設定で On にすると書庫に出て、行と使わない言葉を足�
   await page.getByText("まだ用語がありません").click()
   await page.keyboard.press("ControlOrMeta+z")
   await page.keyboard.press("ControlOrMeta+z")
+  await afterFrames(page)
   await expect(page.getByText("まだ用語がありません")).toBeVisible()
   await expect(page.getByRole("cell", { name: "用語提案" })).toHaveCount(0)
   await page.goto(CONTROL_CENTER_URL)

@@ -1,11 +1,11 @@
 // タスクボード: コントロールセンターの左の一覧でプロジェクトのタスクボードを出す・隠す、レーンにチケットのチケットカードが並ぶ、レーンの最大化と並べ方の一覧
 import { expect, joinedAiAuth, test } from "./fixtures"
 import { aiPerform, fullIds, userPerform } from "./helpers/ai"
+import { pickBird } from "./helpers/bird-tool"
 import { openLibraryScreen } from "./helpers/library"
 import { noteText, tellStand } from "./helpers/note"
 import { storedRecords } from "./helpers/stored"
 import { addProject, boardEntered } from "./helpers/taskboard"
-import { picker, pickTool } from "./helpers/tool-picker"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
 type Row = {
@@ -418,11 +418,7 @@ test("カードの多いレーンを途中までスクロールしてボード�
   })
   await expect(slots.nth(1)).toBeInViewport()
   // 上から 2 枚目のカードに伝言を付けてから、そのカードが見えない所までスクロールする
-  await page.mouse.move(box.x + box.width - 20, box.y + box.height - 20)
-  await page.mouse.down({ button: "right" })
-  await expect(picker(page)).toBeVisible()
-  await page.mouse.up({ button: "right" })
-  await pickTool(page, "鳥ツール")
+  await pickBird(page, { x: box.x + box.width - 20, y: box.y + box.height - 20 })
   await cards.locator("[data-card]").nth(1).click()
   await noteText(tellStand(page)).fill("遠いカードの伝言")
   await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()

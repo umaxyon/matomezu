@@ -5,6 +5,7 @@ import { aiAuth, expect, joinedAiAuth, type Page, test } from "../fixtures"
 import { aiPerform, fullIds, userPerform } from "../helpers/ai"
 import { pagesIn } from "../helpers/books"
 import { pickFooterMenuTool } from "../helpers/footer-menu"
+import { afterFrames } from "../helpers/frames"
 import { openLibraryScreen } from "../helpers/library"
 import { openNewBookDialog } from "../helpers/new-book"
 import { items } from "../helpers/paper"
@@ -301,7 +302,9 @@ test("取り込んだプラグインが置いてほしいと書いたウィジ�
     })
     expect(await answer.json()).toEqual({ ok: true, id: "ex1" })
   })
-  // 足したときは無効なので、有効にするまで置かない
+  // 足したときは無効なので、読み直した画面が描かれても、有効にするまで置かない
+  await expect(page.getByRole("region", { name: "ステージ" })).toBeVisible()
+  await afterFrames(page)
   await expect(page.getByRole("button", { name: "あいさつする" })).toHaveCount(0)
   await enablePlugins(page, "ex1")
   await expect(page.getByRole("button", { name: "あいさつする" })).toBeVisible()

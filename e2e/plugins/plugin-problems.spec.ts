@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { expect, test } from "../fixtures"
@@ -10,7 +10,10 @@ import { openFirstBook } from "../helpers/url"
 // そのプラグインのタイプのページが読めない物のフォルダにあれば、数と［開く］を出す
 
 // 立つときに読めない追加プラグイン ex17 のフォルダ（matomezu.json の版が形に合わない。一時のフォルダに作る）
-const broken = join(mkdtempSync(join(tmpdir(), "matomezu-e2e-")), "ex17")
+const temp = mkdtempSync(join(tmpdir(), "matomezu-e2e-"))
+const broken = join(temp, "ex17")
+// このファイルは、テストを集めるプロセスとワーカーのどれもが読むので、作ったプロセスが終わるときに消す
+process.on("exit", () => rmSync(temp, { recursive: true, force: true }))
 mkdirSync(broken)
 writeFileSync(
   join(broken, "matomezu.json"),

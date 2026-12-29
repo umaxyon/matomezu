@@ -5,9 +5,8 @@ import { type Actor, AI, PAIRED_HOST, USER } from "../../../web/src/core/actor"
 import { pagesOf } from "../../../web/src/core/book"
 import type { MessageKey } from "../../../web/src/core/catalog"
 import { changesOf } from "../../../web/src/core/changes"
-import { withChanges } from "../../../web/src/core/folders-changes"
 import { foldersOverIn } from "../../../web/src/core/folders-tree"
-import { type PerformedIn, performIn } from "../../../web/src/core/perform-world"
+import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
 import type { Book } from "../../../web/src/core/schema/book"
 import { NO_PLACING } from "../../../web/src/core/stage"
 import { screenOf } from "../../../web/src/core/window"
@@ -22,6 +21,7 @@ import { isEnabled } from "../../../web/src/store/commands"
 import { roomKey, yardCtx, yardWorld } from "../../backyard"
 import { DRAWING, drawingPage, SLIDE, testBinder, testBook } from "../../lineup"
 import { CORE_CATALOG, newStore } from "../../support"
+import { afterAction } from "../../world"
 
 type Drawing = Book
 
@@ -69,12 +69,11 @@ test("AI とペアリングしたホストはロックを掛けられるが外�
     today: "2026-10-29",
     actor,
   })
-  let world = {
+  let world: World = {
     pages: state.getState().pages,
     folders: state.getState().folders,
     settings: state.getState().settings,
     annotations: {},
-    participants: [],
     records: {},
     counters: {},
   }
@@ -85,7 +84,7 @@ test("AI とペアリングしたホストはロックを掛けられるが外�
   ] as const) {
     const run = (id: string, actor?: Actor): PerformedIn => {
       const done = performIn(world, `@matomezu/base:${id}`, args, on, ctx(actor))
-      if (done.ok && done.changes) world = { ...world, ...withChanges(world, done.changes) }
+      if (done.ok) world = afterAction(world, done)
       return done
     }
     expect(run(lock, AI).ok).toBe(true)

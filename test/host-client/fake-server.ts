@@ -3,7 +3,7 @@ import { pagesOf } from "../../web/src/core/book"
 import { recordsOf } from "../../web/src/core/folders-books"
 import type { Book } from "../../web/src/core/schema/book"
 import { QUIET_MS } from "../../web/src/host-client/link-watch"
-import type { Events } from "../../web/src/host-client/net"
+import type { Events, Net } from "../../web/src/host-client/net"
 import { serverClient } from "../../web/src/host-client/server"
 import { drawingPage } from "../lineup"
 import { SAMPLE_BOOKS } from "../sample-books"
@@ -39,6 +39,25 @@ export const removedOf = (book: Book) => ({
   pages: recordsOf(book).pages.map(page => ({ id: page.id, removed: true })),
   folders: recordsOf(book).folders.map(folder => ({ id: folder.id, removed: true })),
   books: [book.id],
+})
+
+// 何も起きない作り物の Net（窓は見えていて焦点は無く、時計は進まない）。試す所だけ over に書く（fetch は必ず書く）
+export const quietNet = (over: Partial<Net> & Pick<Net, "fetch">): Net => ({
+  events: () => ({ on: () => {}, onError: () => {}, close: () => {} }),
+  focused: () => false,
+  onFocus: () => () => {},
+  visible: () => true,
+  onVisible: () => () => {},
+  importModule: async () => ({}),
+  addStyle: () => {},
+  reload: () => {},
+  later: () => () => {},
+  newKey: () => "k",
+  carried: () => undefined,
+  onLeave: () => {},
+  onBeforeLeave: () => {},
+  now: () => 0,
+  ...over,
 })
 
 // 常駐の代わり: 送られたアクションを覚え、知らせ（emit）を手で送る。perform はアクションを送られたときの答え（null は送れない）、

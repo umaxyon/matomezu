@@ -3,9 +3,9 @@
 
 import { expect, joinedAiAuth, test } from "./fixtures"
 import { aiPerform, fullIds } from "./helpers/ai"
+import { pickBird } from "./helpers/bird-tool"
 import { openLibraryScreen } from "./helpers/library"
 import { noteText, removeOnRead, tellStand } from "./helpers/note"
-import { picker, pickTool } from "./helpers/tool-picker"
 
 test("書庫の画面で鳥ツールにして本の行を押すと、その本に伝言が付き、吹き出しは中身の並びの行のそばに、ツリーの行には角の印が出る。AI が on.book で既読にすると角のチェックに替わる", async ({
   page,
@@ -30,12 +30,7 @@ test("書庫の画面で鳥ツールにして本の行を押すと、その本�
   await expect(row).toBeVisible()
   // 中身の並びの、物の無い所で右ボタンを長押しし、鳥ツールにする
   const box = (await home.boundingBox())!
-  await page.mouse.move(box.x + box.width - 20, box.y + box.height - 20)
-  await page.mouse.down({ button: "right" })
-  await expect(picker(page)).toBeVisible()
-  await page.mouse.up({ button: "right" })
-  await pickTool(page, "鳥ツール")
-  await expect(picker(page)).toHaveCount(0)
+  await pickBird(page, { x: box.x + box.width - 20, y: box.y + box.height - 20 })
 
   await row.click()
   await expect(tellStand(page)).toBeVisible()
@@ -100,12 +95,7 @@ test("書庫の本の行に「示す」で付けたマークの鳥は、中身�
   const row = home.getByRole("button", { name: "マークを付ける本" })
   await expect(row).toBeVisible()
   const box = (await home.boundingBox())!
-  await page.mouse.move(box.x + box.width - 20, box.y + box.height - 20)
-  await page.mouse.down({ button: "right" })
-  await expect(picker(page)).toBeVisible()
-  await page.mouse.up({ button: "right" })
-  await pickTool(page, "鳥ツール")
-  await expect(picker(page)).toHaveCount(0)
+  await pickBird(page, { x: box.x + box.width - 20, y: box.y + box.height - 20 })
   await row.click()
   await tellStand(page).getByRole("button", { name: "示す", exact: true }).click()
   await expect(tellStand(page)).toHaveCount(0)
@@ -137,12 +127,7 @@ test("書庫の検索の結果の本の行も、鳥ツールで押すとその�
   await expect(head).toHaveText("「検索で付ける」を含む名前: 1 件")
   // 結果の見出しの上で右ボタンを長押しし、鳥ツールにする
   const box = (await head.boundingBox())!
-  await page.mouse.move(box.x + box.width - 10, box.y + box.height / 2)
-  await page.mouse.down({ button: "right" })
-  await expect(picker(page)).toBeVisible()
-  await page.mouse.up({ button: "right" })
-  await pickTool(page, "鳥ツール")
-  await expect(picker(page)).toHaveCount(0)
+  await pickBird(page, { x: box.x + box.width - 10, y: box.y + box.height / 2 })
 
   await page
     .getByRole("list", { name: "見つかった物" })

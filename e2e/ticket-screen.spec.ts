@@ -4,10 +4,10 @@
 import type { Locator } from "@playwright/test"
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform, fullIds, joinParticipant, userPerform } from "./helpers/ai"
+import { pickBird } from "./helpers/bird-tool"
 import { stillBox } from "./helpers/motion"
 import { noteText, tellStand } from "./helpers/note"
 import { storedRecords } from "./helpers/stored"
-import { picker, pickTool } from "./helpers/tool-picker"
 import { bookScreen, CONTROL_CENTER_URL, controlCenterScreen, placeUrl, ticketScreen } from "./helpers/url"
 
 // 窓が低い（800px 未満）ときの、チケットスクリーンを全画面で開く動きを確かめる（上下に分ける動きは ticket-split.spec.ts）
@@ -628,12 +628,7 @@ test("本文の上に重なったクエスチョンの枠を囲むと、隠れ�
   await stillBox(side)
   const pane = (await side.boundingBox())!
   const at = { x: pane.x + 80, y: pane.y + pane.height - 160 }
-  await page.mouse.move(at.x, at.y)
-  await page.mouse.down({ button: "right" })
-  await expect(picker(page)).toBeVisible()
-  await page.mouse.up({ button: "right" })
-  await pickTool(page, "鳥ツール")
-  await expect(picker(page)).toHaveCount(0)
+  await pickBird(page, at)
   await page.mouse.move(at.x, at.y)
   await page.mouse.down()
   await page.mouse.move(at.x + 200, at.y + 100, { steps: 4 })
@@ -679,12 +674,7 @@ test("本文の字を囲んで付けた伝言は、本文のスクロールに�
   const preview = page.locator("[data-revealable]", { hasText: "段落 79" }).last()
   const pane = await stillBox(preview)
   const at = { x: pane.x + 60, y: pane.y + 200 }
-  await page.mouse.move(at.x, at.y)
-  await page.mouse.down({ button: "right" })
-  await expect(picker(page)).toBeVisible()
-  await page.mouse.up({ button: "right" })
-  await pickTool(page, "鳥ツール")
-  await expect(picker(page)).toHaveCount(0)
+  await pickBird(page, at)
   await page.mouse.move(at.x, at.y)
   await page.mouse.down()
   await page.mouse.move(at.x + 200, at.y + 60, { steps: 4 })

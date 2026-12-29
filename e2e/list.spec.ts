@@ -1,9 +1,8 @@
 import { expect, test } from "./fixtures"
 import { aiView, aiWrite } from "./helpers/ai"
-import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { afterFrames } from "./helpers/frames"
 import { addList, addRow } from "./helpers/list"
-import { addBox, items, zoomOf } from "./helpers/paper"
+import { addBox, items, onPaper, zoomOf } from "./helpers/paper"
 import { picker, pickTool } from "./helpers/tool-picker"
 import { openFirstBook } from "./helpers/url"
 
@@ -258,13 +257,7 @@ test("行を押して動かすと行のドラッグになり、行の間に光�
   await openFirstBook(page)
   const first = await addList(page, "左")
   for (const c of ["一", "二", "三"]) await addRow(page, first, c)
-  await pickFooterMenuTool(page, "リスト")
-  const paper = (await page.getByRole("img", { name: "紙" }).boundingBox())!
-  await page.mouse.click(paper.x + 520, paper.y + 120)
-  const add = page.getByRole("dialog", { name: "リストの追加" })
-  await add.getByLabel("キャプション", { exact: true }).fill("右")
-  await add.getByRole("button", { name: "追加" }).click()
-  const second = items(page).filter({ hasText: "右" })
+  const second = await addList(page, "右", { x: 520, y: 120 })
   const rows = (list: typeof first) => list.getByRole("listitem")
   const drag = async (from: { x: number; y: number }, to: { x: number; y: number }, during?: () => Promise<void>) => {
     await page.mouse.move(from.x, from.y)
@@ -294,7 +287,8 @@ test("行を押して動かすと行のドラッグになり、行の間に光�
   await edit.getByRole("button", { name: "キャンセル" }).click()
   await expect(edit).toBeHidden()
   // ハンドツールの間は行を運ばず、紙がずれる
-  await page.mouse.move(paper.x + 400, paper.y + 600)
+  const empty = await onPaper(page, 400, 600)
+  await page.mouse.move(empty.x, empty.y)
   await page.mouse.down({ button: "right" })
   await expect(picker(page)).toBeVisible()
   await page.mouse.up({ button: "right" })
@@ -510,13 +504,7 @@ test("チェック済みを最後に寄せたリストで、チェックの無�
   await drag({ x: two.x + 40, y: two.y + 10 }, { x: done.x + 40, y: done.y + 4 })
   await expect(rows).toHaveText(["三", "二", "一"])
   // 右のリストのチェック済みの行を、左の先頭へ運ぶと、チェック済みの行の並びの中の、ポインタの下の位置（「一」の前）に入る
-  await pickFooterMenuTool(page, "リスト")
-  const paper = (await page.getByRole("img", { name: "紙" }).boundingBox())!
-  await page.mouse.click(paper.x + 520, paper.y + 120)
-  const add = page.getByRole("dialog", { name: "リストの追加" })
-  await add.getByLabel("キャプション", { exact: true }).fill("右")
-  await add.getByRole("button", { name: "追加" }).click()
-  const second = items(page).filter({ hasText: "右" })
+  const second = await addList(page, "右", { x: 520, y: 120 })
   await second.getByText("右").dblclick()
   await dialog.getByRole("switch", { name: "チェックリスト" }).click()
   await dialog.getByRole("button", { name: "確定" }).click()

@@ -20,6 +20,7 @@ try {
 } catch {
   process.exit(1)
 }
+process.stderr.write(readFileSync(join(home, "warning"), "utf8"))
 const server = require("node:net").createServer()
 server.on("error", () => process.exit(1))
 // 入れ替えのあとの常駐は、late の中身の時間だけ遅れて待ち受ける（never なら待ち受けずに終わる）
@@ -59,11 +60,13 @@ afterEach(() => {
 })
 
 // 前の版の常駐を立てる。intruder は、止まるときに起動させる本体（none は起動しない・placed は置き場の本体・old は前の版の写し）。
-// late は、入れ替えのあとの常駐が待ち受けるまでの時間（never は起動に失敗する）
+// late は、入れ替えのあとの常駐が待ち受けるまでの時間（never は起動に失敗する）。
+// logged は、入れ替えの前から server.log に在る中身。warning は、常駐が起動のときに標準エラーへ出す文
 async function resident(
   intruder: "none" | "placed" | "old",
   late: number | "never" = 0,
   waits = { goneMs: 20_000, startMs: 30_000 },
+  { logged = "", warning = "" } = {},
 ) {
   const home = mkdtempSync(join(tmpdir(), "matomezu-replace-"))
   homes.push(home)
@@ -75,6 +78,8 @@ async function resident(
   writeFileSync(script, RESIDENT)
   writeFileSync(join(home, "intruder"), { none: "", placed: bin, old: join(home, "old") }[intruder])
   writeFileSync(join(home, "late"), String(late))
+  writeFileSync(join(home, "server.log"), logged)
+  writeFileSync(join(home, "warning"), warning)
   const first = spawn(bin, [script, String(port)], {
     cwd: home,
     env: { ...process.env, MATOMEZU_HOME: home },
@@ -169,6 +174,26 @@ test.skipIf(!linux)(
   async () => {
     const r = await resident("old", 4_000, { goneMs: 2_500, startMs: 30_000 })
     expect(r.said).toContain("新しい版で起動しなかった")
+  },
+  60_000,
+)
+
+const NOT_ADDED = "plugin /p is not added: broken\n"
+
+test.skipIf(!linux)(
+  "前からのログに日本語があっても、起動で出た「is not added」を知らせる",
+  async () => {
+    const r = await resident("none", 0, undefined, { logged: "常駐を起動した\n".repeat(50), warning: NOT_ADDED })
+    expect(r.said).toContain("「is not added」がある")
+  },
+  60_000,
+)
+
+test.skipIf(!linux)(
+  "入れ替えの前に出た「is not added」は知らせない",
+  async () => {
+    const r = await resident("none", 0, undefined, { logged: `常駐を起動した\n${NOT_ADDED}` })
+    expect(r.said).toStartWith("常駐を入れ替えた")
   },
   60_000,
 )

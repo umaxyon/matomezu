@@ -26,8 +26,7 @@ test("子を置いて親が下へ育つと、親の兄弟の下の形を押す�
   const next = placeChild(CORE_CATALOG, page, "p", x, { x: 8, y: 96 })
   const p = next !== CANNOT_PLACE ? findShape(next, "p") : NO_ITEM
   const d = where(next, "d")
-  expect(p).not.toBe(NO_ITEM)
-  if (p === NO_ITEM || !d) return
+  if (p === NO_ITEM || !d) throw new Error("p か d が無い")
   const pBottom = p.at.y + (p.shape.h ?? 0)
   expect(d.y).toBeGreaterThanOrEqual(8 + 96 + 40 + 8 + GAP) // 子の下に余白、親の下に間隔
   expect(d.y).toBeGreaterThanOrEqual(pBottom)

@@ -98,16 +98,20 @@ test("行う前の問いは、行った答えと同じで、ロックしたペ�
 
 test("ロックしたページは、まとめて変えるときに飛ばす（ブックの中と同じ）", () => {
   const pages = [slide("s1", "1"), slide("s2", "2", { locked: true })]
-  const type = CORE_CATALOG.pageTypes.get(SLIDE)
-  const setting = [...CORE_CATALOG.settings.values()].find(
-    s => s.holder === "page" && type?.settings?.includes(s.id as never) && s.id.endsWith(":theme"),
-  )
-  if (!setting) return
+  const COLOR = base("page-paper-color")
+  const args = { pages: "all", settings: { [COLOR]: "#ff0000" } }
   const { inside, outside } = both(pages)
-  const args = { pages: "all", settings: { [setting.id]: null } }
-  const within = performIn(inside, base("pages-update"), args, { book: "b1" }, ctxOf())
-  const out = performIn(outside, base("pages-update"), args, { book: "n1" }, ctxOf())
-  expect(out.ok ? out.result : out).toEqual(within.ok ? within.result : within)
+  for (const [world, on] of [
+    [inside, "b1"],
+    [outside, "n1"],
+  ] as const) {
+    const done = performIn(world, base("pages-update"), args, { book: on }, ctxOf())
+    if (!done.ok) throw new Error(`${on}: ${JSON.stringify(done)}`)
+    expect([on, done.result]).toEqual([on, { updated: ["s1"], skipped: ["s2"] }])
+    const after = withChanges(world, done.changes ?? { pages: {}, folders: {} })
+    const colorOf = (id: string) => (after.pages[id] as { settings?: Record<string, unknown> }).settings?.[COLOR]
+    expect([on, colorOf("s1"), colorOf("s2")]).toEqual([on, "#ff0000", undefined])
+  }
 })
 
 test("並びに同じバインダ 1 つだけを返さない物と、バインダの名前を変える物は断る", () => {
