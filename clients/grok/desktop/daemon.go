@@ -63,6 +63,14 @@ func daemonVersion(home string) string {
 	return info.Version
 }
 
+// provenOn は、実物で確かめた OS と、OS ごとの一番古いアプリの版（メジャー・マイナー・パッチ）
+type provenOn map[string][3]int
+
+func (p provenOn) has(system, version string) bool {
+	since, ok := p[system]
+	return ok && versionSince(version, since)
+}
+
 // versionSince は、版 version が since 以上か（読めない形なら偽）
 func versionSince(version string, since [3]int) bool {
 	parts := strings.Split(version, ".")
@@ -182,7 +190,7 @@ type daemonSession struct {
 // session は、会話 id の様子（しまった会話も。要る項目の無い答えは、知らない形として失敗にする）
 func (d Daemon) session(ctx context.Context, id string) (daemonSession, error) {
 	s, err := d.lookupSession(ctx, id)
-	if err == nil && (s.Status == "" || !s.opened() || len(s.Model) == 0 || string(s.Model) == "null") {
+	if err == nil && (s.Status == "" || !s.opened() || !s.modelKnown()) {
 		return daemonSession{}, &DaemonError{Method: "ListSessions", Status: http.StatusOK, Code: "unknown-shape"}
 	}
 	return s, err
@@ -229,11 +237,17 @@ func (d Daemon) sessions(ctx context.Context, filter map[string]any) ([]daemonSe
 // 一度起こすと、断られた会話にも出来事が付いて見分けられなくなる
 func (s daemonSession) opened() bool { return s.LastEventID != "" && s.LastEventID != "0" }
 
-// userMessage は、利用者の発言の形で text を送る頼み
-func userMessage(text string) map[string]any {
-	return map[string]any{"userMessageAction": map[string]any{
+func (s daemonSession) modelKnown() bool { return len(s.Model) > 0 && string(s.Model) != "null" }
+
+// userMessage は、利用者の発言の形で text を送り、設定 decoration を添える（nil なら添えない）頼み
+func userMessage(text string, decoration TurnDecoration) map[string]any {
+	ask := map[string]any{"action": map[string]any{"userMessageAction": map[string]any{
 		"userMessage": map[string]any{"text": text, "messageId": newMessageID()},
-	}}
+	}}}
+	if decoration != nil {
+		ask["requestContextDecoration"] = decoration
+	}
+	return ask
 }
 
 // send は、会話 s に action を送り、そのターンの id を返す
@@ -325,13 +339,9 @@ func (d Daemon) follow(ctx context.Context, session, after string, on func(daemo
 
 // wake は、会話 s に利用者の発言の形で text を送る
 func (d Daemon) wake(ctx context.Context, s daemonSession, text string, decoration TurnDecoration) error {
-	if len(s.Model) == 0 || string(s.Model) == "null" {
+	if !s.modelKnown() {
 		return &DaemonError{Method: "ListSessions", Code: "unknown-shape"}
 	}
-	action := map[string]any{"action": userMessage(text)}
-	if decoration != nil {
-		action["requestContextDecoration"] = decoration
-	}
-	_, err := d.send(ctx, s, action)
+	_, err := d.send(ctx, s, userMessage(text, decoration))
 	return err
 }

@@ -215,7 +215,7 @@ func wakeFromDesktopMCP(host string) error {
 	}
 	w := refresher.watch()
 	w.Host, w.Hand, w.Enough = host, desktopWakes{wakes}, wakes.Done
-	w.Opened = &openedLook{sessions: wakes.Opened, waits: grokdesktop.WakeOpenedWaits, every: grokdesktop.WakeLookEvery}
+	w.Opened = &openedLook{sessions: wakes.LookOpened, waits: grokdesktop.WakeOpenedWaits, every: grokdesktop.WakeLookEvery}
 	return w.Run()
 }
 
@@ -229,7 +229,7 @@ func desktopWakeNote() (grokdesktop.WakeNote, error) {
 	return grokdesktop.WakeNote{File: filepath.Join(h.Dir, "grok-desktop-wake.json"), Home: user}, err
 }
 
-// desktopWakes は、アプリに頼んで会話を起こす物を、watch の渡し方にする
+// desktopWakes は、アプリに頼んで起こす渡し方（アプリの MCP の子が使う）
 type desktopWakes struct{ *grokdesktop.Wakes }
 
 func (d desktopWakes) deliver(w aiwire.WakeOut) string {
@@ -368,7 +368,7 @@ func logDesktop(line string) {
 	appendLog(h.Dir, desktopLogFile, line)
 }
 
-// desktopDeliverer は、アプリの会話を起こす物を、watch の渡し方にする
+// desktopDeliverer は、1 行書いて起こす渡し方（AI が動かす watch が使う）
 type desktopDeliverer struct{ *grokdesktop.WakingDeliverer }
 
 func newDesktopDeliverer(out io.Writer) desktopDeliverer {

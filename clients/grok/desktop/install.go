@@ -27,10 +27,10 @@ func AllowText() string { return allowText(WakeProven()) }
 // allowText は、アプリに頼んで会話を起こせる OS（wakes）なら、WatchCommand の許可を、AI が頼んだときだけの手順にする
 func allowText(wakes bool) string {
 	steps := "1. To receive notices, add this to Command Allowlist, then start a new conversation and join:\n   " + WatchCommand + "\n" +
-		"2. " + allowToolsText
+		"2. " + allowToolsText + allowPersistText
 	last := "Then send a message in each joined conversation: matomezu notices do not arrive there until you do."
 	if wakes {
-		steps = "1. " + allowToolsText +
+		steps = "1. " + allowToolsText + "   " + allowPersistText +
 			"2. Only if the AI asks to run the command below to receive notices, add it to Command Allowlist:\n   " + WatchCommand + "\n"
 		last = "Then open each joined conversation: matomezu notices arrive once it is open. If they do not, send a message in it."
 	}
@@ -43,8 +43,9 @@ const allowToolsText = "Optional: to reduce Run prompts, add one entry to MCP Al
 	"   For all matomezu tools, including changes to records:\n" +
 	"   " + AllowTools + "\n"
 
-const allowNotesText = "If prompts persist, try the same entry without the plugin-matomezu- prefix.\n" +
-	"If permissions.json already defines terminalAllowlist or mcpAllowlist, add the entry to that list there. " +
+const allowPersistText = "If prompts persist, try the same entry without the plugin-matomezu- prefix.\n"
+
+const allowNotesText = "If permissions.json already defines terminalAllowlist or mcpAllowlist, add the entry to that list there. " +
 	"Creating a list in the file disables the corresponding list in Settings.\n" +
 	"If a changed setting or a Grok Build update does not take effect, quit Grok Build and open it again (if it asks about running terminals, choose to quit). "
 

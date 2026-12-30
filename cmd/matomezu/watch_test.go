@@ -217,13 +217,16 @@ func TestTellOpened(t *testing.T) {
 // every があれば、伝え終えたあとも調べ続け、開いている会話が変わったときだけ伝える
 func TestTellOpenedKeepsLooking(t *testing.T) {
 	var got [][]string
-	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var o aiwire.Opened
 		_ = json.NewDecoder(r.Body).Decode(&o)
 		got = append(got, o.Sessions)
+		if len(got) == 3 { // 受け取られなければ、変わらなくても伝え直す
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}
 	}))
 	defer srv.Close()
-	looks := [][]string{{"S1"}, {"S1"}, {"S1"}, nil, {"S1"}, {"S1", "S2"}, {"S1", "S2"}}
+	looks := [][]string{{"S1"}, {"S1"}, {"S1"}, nil, {"S1"}, {"S1", "S2"}, {"S1", "S2"}, {"S1", "S2"}}
 	ctx, stop := context.WithCancel(t.Context())
 	look := 0
 	c := &watchCmd{Host: "42", Opened: &openedLook{waits: []time.Duration{0, 0}, every: time.Millisecond, sessions: func() []string {
@@ -234,7 +237,7 @@ func TestTellOpenedKeepsLooking(t *testing.T) {
 		return looks[look-1]
 	}}}
 	c.tellOpened(ctx, &home.Server{URL: srv.URL + "/"})
-	if want := [][]string{{"S1"}, {"S1"}, {"S1", "S2"}}; !reflect.DeepEqual(got, want) {
+	if want := [][]string{{"S1"}, {"S1"}, {"S1", "S2"}, {"S1", "S2"}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("told %v, want %v", got, want)
 	}
 }

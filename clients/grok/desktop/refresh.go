@@ -17,14 +17,12 @@ const (
 	RefreshCompact Refresh = "compact"
 )
 
-// provenRefreshes は、やり方ごとの、実物で確かめた OS と、一番古いアプリの版（メジャー・マイナー・パッチ）
 var provenRefreshes = []struct {
-	how   Refresh
-	since [3]int
-	os    map[string]bool
+	how Refresh
+	on  provenOn
 }{
-	{RefreshClear, [3]int{3, 36, 4}, map[string]bool{"windows": true}},
-	{RefreshCompact, [3]int{3, 36, 4}, map[string]bool{"windows": true, "darwin": true}},
+	{RefreshClear, provenOn{"windows": {3, 36, 4}}},
+	{RefreshCompact, provenOn{"windows": {3, 36, 4}, "darwin": {3, 36, 4}}},
 }
 
 // ErrNoRefresh は、外から頼めるやり方を 1 つも確かめていない OS か版のアプリである事
@@ -54,7 +52,7 @@ func KnownRefreshes(home string) ([]Refresh, error) {
 func refreshesOf(system, version string) []Refresh {
 	var can []Refresh
 	for _, r := range provenRefreshes {
-		if r.os[system] && versionSince(version, r.since) {
+		if r.on.has(system, version) {
 			can = append(can, r.how)
 		}
 	}
@@ -188,14 +186,9 @@ func (d Daemon) Clear(ctx context.Context, session, text string, decoration Turn
 	if waiting > 0 {
 		return ErrOthersMessage
 	}
-	action := map[string]any{
-		"action": userMessage(text),
-		// 空の履歴に置き換える。ほかの項目（baseHistoryKnownTurns など）を添えると、置き換えを黙って飛ばすことや、作業のファイルを戻すことがある
-		"baseHistory": struct{}{},
-	}
-	if decoration != nil {
-		action["requestContextDecoration"] = decoration
-	}
+	action := userMessage(text, decoration)
+	// 空の履歴に置き換える。ほかの項目（baseHistoryKnownTurns など）を添えると、置き換えを黙って飛ばすことや、作業のファイルを戻すことがある
+	action["baseHistory"] = struct{}{}
 	var turn *clearTurn
 	err = d.ask(ctx, session, before, action, waits, func(id string) askedTurn {
 		turn = &clearTurn{id: id, withdraw: func() (bool, error) { return d.cancelQueued(ctx, session, id, waits) }}

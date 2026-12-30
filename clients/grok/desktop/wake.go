@@ -18,18 +18,13 @@ import (
 
 // アプリが立てる MCP の側から、daemon に頼んで会話を起こす。AI が動かす watch（WatchCommand）と違い、裏のシェルが残らないので、アプリの設定の変更を妨げない
 
-// provenWakes は、daemon に頼んで会話を起こせる事を実物で確かめた OS と、一番古いアプリの版
-var provenWakes = map[string][3]int{"windows": {3, 36, 16}, "darwin": {3, 36, 4}}
+// provenWakes は、daemon に頼んで会話を起こせる OS と版
+var provenWakes = provenOn{"windows": {3, 36, 16}, "darwin": {3, 36, 4}}
 
 // WakeProven は、この OS で、daemon に頼んで会話を起こせる事を確かめているか
 func WakeProven() bool {
 	_, ok := provenWakes[runtime.GOOS]
 	return ok
-}
-
-func wakesOn(system, version string) bool {
-	since, ok := provenWakes[system]
-	return ok && versionSince(version, since)
 }
 
 // WakeNote は、アプリに頼んで起こすプロセスが今いるかの書き留め File（フックは、いない間だけ、AI に watch を勧める）
@@ -66,7 +61,7 @@ func (r WakeNote) Ready() bool { return r.readyOn(runtime.GOOS) }
 
 func (r WakeNote) readyOn(system string) bool {
 	version := daemonVersion(r.Home)
-	return wakesOn(system, version) && r.read().ClosedFor != version
+	return provenWakes.has(system, version) && r.read().ClosedFor != version
 }
 
 // Open は、プロセス pid が起こす知らせを待ち始めると書き留める
@@ -118,11 +113,11 @@ type Wakes struct {
 	// Closed は、アプリに頼めないと分かったときに 1 度だけ呼ぶ（unsupported は、daemon が頼みを知らなかったか）
 	Closed func(unsupported bool, why error)
 
-	mu     sync.Mutex
-	held   map[string]aiwire.WakeOut // 開かれるまで起こさずに預けた知らせ（会話ごとに 1 つ。常駐は、預けた物の後ろを流さない）
-	looks  failing                   // 一覧の読み取り
-	wakes  failing                   // 起こす頼み
-	closed bool
+	mu        sync.Mutex
+	held      map[string]aiwire.WakeOut // 開かれるまで起こさずに預けた知らせ（会話ごとに 1 つ。常駐は、預けた物の後ろを流さない）
+	listFails failing                   // 一覧の読み取り
+	sendFails failing                   // 起こす頼み
+	closed    bool
 }
 
 // failing は、続いている失敗
@@ -172,7 +167,7 @@ func (k *Wakes) Deliver(w aiwire.WakeOut) (result agentio.Result, held bool) {
 	case errors.As(err, &fail) && fail.Code == "not_found":
 		return agentio.Absent, false
 	case err != nil:
-		k.count(&k.wakes, err, time.Now())
+		k.count(&k.sendFails, err, time.Now())
 		return agentio.Failed, false
 	case !s.opened():
 		k.mu.Lock()
@@ -186,19 +181,19 @@ func (k *Wakes) Deliver(w aiwire.WakeOut) (result agentio.Result, held bool) {
 		return agentio.Failed, false // 知らせは今のターンの呼び出しで渡る。渡らなければ、常駐がターンの終わりに流し直す
 	}
 	err = k.Daemon.wake(ctx, s, aiwire.WakeCallText, k.Decorate(s.Workspace.Folders))
-	k.count(&k.wakes, err, time.Now())
+	k.count(&k.sendFails, err, time.Now())
 	if err != nil {
 		return agentio.Failed, false
 	}
 	return agentio.Woken, false
 }
 
-// Opened は、アプリが今開いている会話を答える（確かめられなければ空。しまった会話は、開いているか確かめていないので入れない）。預けた知らせの会話が開かれていたら、流し直すよう頼む
-func (k *Wakes) Opened() []string {
+// LookOpened は、アプリが今開いている会話を答える（確かめられなければ空。しまった会話は、開いているか確かめていないので入れない）。預けた知らせの会話が開かれていたら、流し直すよう頼む
+func (k *Wakes) LookOpened() []string {
 	ctx, cancel := context.WithTimeout(context.Background(), wakeCallMost)
 	defer cancel()
 	list, err := k.Daemon.sessions(ctx, map[string]any{"limit": openListed})
-	k.count(&k.looks, err, time.Now())
+	k.count(&k.listFails, err, time.Now())
 	if err != nil {
 		return nil
 	}
@@ -235,8 +230,8 @@ func (k *Wakes) release(ctx context.Context, open []string) {
 	}
 }
 
-// WakeDecoration は、起こす文に添える設定。会話の作業フォルダ folders が別の機械にあれば、そこの許可のファイルを調べられないので添えない。
-// 作業フォルダの許可のファイルの、止める指示は、添えても効く（アプリ 3.36.19 の Windows で確かめた）
+// WakeDecoration は、起こす文に添える設定。会話の作業フォルダ folders が別の機械（://）にあれば、添えてどう効くかを確かめていないので添えない。
+// この機械の作業フォルダの許可のファイルの、止める指示は、添えても効く（アプリ 3.36.19 の Windows で確かめた）
 func WakeDecoration(home, appData string, folders []string) TurnDecoration {
 	for _, folder := range folders {
 		if strings.Contains(folder, "://") {

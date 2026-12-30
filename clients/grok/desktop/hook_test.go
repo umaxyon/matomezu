@@ -56,11 +56,11 @@ func TestPromptAsksForTheWatch(t *testing.T) {
 	}
 	// アプリに頼んで起こすプロセスがいれば、待ち始めてしばらくたっても会話を受けないときに、ツールのあとにだけ伝える
 	for _, c := range []struct {
-		waits        time.Duration
-		talked, tool bool
-	}{{0, false, false}, {2 * appWakesSoon, false, true}} {
+		waits time.Duration
+		tool  bool
+	}{{0, false}, {2 * appWakesSoon, true}} {
 		h.AppWakes = func() (time.Time, bool) { return time.Now().Add(-c.waits), true }
-		if got := string(h.Prompt(Input{ConversationID: "C"}, nil)); strings.Contains(got, watchText) != c.talked || !strings.Contains(got, "hello from matomezu") {
+		if got := string(h.Prompt(Input{ConversationID: "C"}, nil)); strings.Contains(got, watchText) || !strings.Contains(got, "hello from matomezu") {
 			t.Errorf("waits %v, talked: %s", c.waits, got)
 		}
 		if got := string(h.PostTool(Input{ConversationID: "C"})); strings.Contains(got, watchText) != c.tool {

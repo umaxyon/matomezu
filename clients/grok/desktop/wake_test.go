@@ -116,12 +116,12 @@ func TestWakesHoldUntilOpened(t *testing.T) {
 	if _, held := k.Deliver(aiwire.WakeOut{Line: 1, ID: "5", Session: "C"}); !held {
 		t.Fatal("not held")
 	}
-	if got := k.Opened(); !slices.Equal(got, []string{"D"}) || again != nil {
+	if got := k.LookOpened(); !slices.Equal(got, []string{"D"}) || again != nil {
 		t.Fatalf("before: open %v, again %v", got, again)
 	}
 	c["lastEventId"] = "1"
 	for i, want := range [][]string{{"5"}, {"5", "5"}, {"5", "5"}} {
-		if got := k.Opened(); !slices.Equal(got, []string{"C", "D"}) || !slices.Equal(again, want) {
+		if got := k.LookOpened(); !slices.Equal(got, []string{"C", "D"}) || !slices.Equal(again, want) {
 			t.Fatalf("after %d: open %v, again %v", i, got, again)
 		}
 		lost = false
@@ -156,7 +156,7 @@ func TestWakesCloseWhenFailuresGoOn(t *testing.T) {
 				}
 			}}
 			for _, s := range c.steps {
-				k.count(&k.wakes, s.err, start.Add(s.after))
+				k.count(&k.sendFails, s.err, start.Add(s.after))
 			}
 			if told != c.told || k.Done() != c.done || (closed == 1) != c.done {
 				t.Errorf("told %d times, done %v, closed %d times", told, k.Done(), closed)
@@ -174,7 +174,7 @@ func TestWakesOn(t *testing.T) {
 		{"windows", "3.36.16", true}, {"windows", "3.36.4", false}, {"darwin", "3.36.4", true}, {"darwin", "3.35.9", false},
 		{"linux", "3.36.19", false}, {"windows", "", false},
 	} {
-		if got := wakesOn(c.system, c.version); got != c.want {
+		if got := provenWakes.has(c.system, c.version); got != c.want {
 			t.Errorf("%s %s: %v", c.system, c.version, got)
 		}
 	}
@@ -243,26 +243,11 @@ func TestWakeDecoration(t *testing.T) {
 		folders []string
 		want    bool
 	}{
-		{"no folder", nil, true}, {"a plain folder", []string{plain}, true},
+		{"a plain folder", []string{plain}, true},
 		{"a permissions file in one of them", []string{plain, ruled}, true}, {"a folder that cannot be read here", []string{"vscode-remote://ssh/x"}, false},
 	} {
 		if got := WakeDecoration(home, appData, c.folders); (got != nil) != c.want {
 			t.Errorf("%s: %v", c.name, got)
-		}
-	}
-}
-
-func TestMoltenDir(t *testing.T) {
-	t.Parallel()
-	for _, c := range []struct{ system, home, appData, want string }{
-		{"windows", "h", "a", filepath.Join("a", "Cursor", "molten")},
-		{"windows", "h", "", filepath.Join("h", "AppData", "Roaming", "Cursor", "molten")},
-		{"darwin", "h", "", filepath.Join("h", "Library", "Application Support", "Cursor", "molten")},
-		{"linux", "h", "", ""},
-		{"darwin", "", "", ""},
-	} {
-		if got := moltenDir(c.system, c.home, c.appData); got != c.want {
-			t.Errorf("%+v: %q", c, got)
 		}
 	}
 }

@@ -23,7 +23,7 @@ func TestAllowText(t *testing.T) {
 	}
 	for wakes, own := range map[bool][]string{
 		false: {"\n1. To receive notices, add this to Command Allowlist", "\n2. Optional: ", "send a message in each joined conversation"},
-		true:  {"\n1. Optional: ", "\n2. Only if the AI asks to run the command below", "notices arrive once it is open"},
+		true:  {"\n1. Optional: ", "\n   If prompts persist, try the same entry", "\n2. Only if the AI asks to run the command below", "notices arrive once it is open"},
 	} {
 		text := allowText(wakes)
 		for _, want := range append(own,
