@@ -143,8 +143,11 @@ test("貼った画像を置き場に置き終えるまでサブミットを押�
   await page.getByRole("button", { name: "次へ" }).click()
   const submit = page.getByRole("button", { name: "サブミット" })
   await expect(submit).toBeDisabled()
+  const adding = page.getByText("画像を足しています…")
+  await expect(adding).toBeVisible()
   release()
   await expect(submit).toBeEnabled()
+  await expect(adding).toHaveCount(0)
   await expect(page.getByText("画像 1 枚")).toBeVisible()
 })
 

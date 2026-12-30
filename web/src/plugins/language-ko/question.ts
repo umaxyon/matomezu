@@ -40,6 +40,7 @@ export const KO_QUESTION = {
   "@matomezu/question:“{text}”": "“{text}”",
   "@matomezu/question:{chosen} “{text}”": "{chosen} “{text}”",
   "@matomezu/question:Images: {count}": "이미지: {count}",
+  "@matomezu/question:Adding images…": "이미지 추가 중…",
   "@matomezu/question:, ": ", ",
   "@matomezu/question:Questions": "질문",
   "@matomezu/question:Check": "확인",
