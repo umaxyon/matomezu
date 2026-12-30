@@ -33,7 +33,7 @@
   gap: 12px;
   width: 688px;
   max-width: 100%;
-  min-height: min(372px, calc(100vh - 360px));
+  min-height: min(394px, calc(100vh - 338px));
   padding: 20px 22px;
   border: 1px solid var(--skin-border);
   border-radius: 6px;

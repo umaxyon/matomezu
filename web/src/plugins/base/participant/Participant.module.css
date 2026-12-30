@@ -167,6 +167,7 @@ dialog:has(.welcome) {
 /* 置いた物がダイアログを受け持つ間の形: 題を一番上に大きく、モデルは小さく */
 .welcome[data-taken="true"] {
   padding-top: 22px;
+  margin-bottom: 0;
 }
 .welcomeTitle {
   margin: 0 0 22px;
@@ -189,6 +190,7 @@ dialog:has(.welcome) {
   margin: 0;
 }
 .welcome[data-taken="true"] .welcomeFacts {
+  margin-bottom: 10px;
   color: var(--skin-text-muted);
   font-size: 12px;
 }

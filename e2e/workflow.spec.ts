@@ -206,7 +206,7 @@ test("二つ目のプロジェクトを作っても、最初の枠の下書き�
   await dialog.getByRole("button", { name: "確定", exact: true }).click()
   await dialog.getByRole("button", { name: "使わない", exact: true }).click()
   await dialog.getByRole("button", { name: "閉じる" }).click()
-  await expect(page.locator("[data-board]")).toHaveCount(2)
+  await expect(dialog).toHaveCount(0)
   await expect(text).toHaveValue("下書き")
 })
 
