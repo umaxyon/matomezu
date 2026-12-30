@@ -755,7 +755,7 @@ const goFuncs = (text: string) =>
 const goStrings = (text: string) =>
   Object.fromEntries([...text.matchAll(/^(?:const )?\t?(\w+)\s+(?:\w+ )?= "([^"]*)"/gm)].map(m => [m[1]!, m[2]!]))
 
-// コマンド name（構造体 type）と、その下のコマンドの行（名前・引数・値の型。! は必ず要る引数、| は選べる値）
+// コマンド name（構造体 type）と、その下のコマンドの行（名前・引数・値の型。! は必ず要る引数、| は選べる値、= は既定の値）
 function commandLines(structs: Map<string, string>, name: string, type: string): string[] {
   const tagOf = (tag: string, key: string) => new RegExp(`(?:^| )${key}:"((?:[^"\\\\]|\\\\.)*)"`).exec(tag)?.[1]
   const kebab = (field: string) =>
@@ -777,7 +777,10 @@ function commandLines(structs: Map<string, string>, name: string, type: string):
       else {
         const choices = tagOf(tag, "enum")?.replaceAll(",", "|")
         const required = tagOf(tag, "required") !== undefined ? "!" : ""
-        args.push(`${tagOf(tag, "arg") === undefined ? "--" : ""}${called}${required} ${choices ?? value}`)
+        const usual = tagOf(tag, "default")
+        args.push(
+          `${tagOf(tag, "arg") === undefined ? "--" : ""}${called}${required} ${choices ?? value}${usual ? ` = ${usual}` : ""}`,
+        )
       }
     }
   }
@@ -819,8 +822,11 @@ function oldVersionPromises() {
     )
   return {
     files: {
-      ...pick(goStrings(home), n =>
-        ["EnvHome", "lockName", "serverName", "counterpartFile", "InstalledName"].includes(n),
+      ...pick(
+        goStrings(home),
+        n =>
+          ["EnvHome", "lockName", "serverName", "counterpartFile", "InstalledName"].includes(n) ||
+          /^Counterpart/.test(n),
       ),
       ...pick(goStrings(ptyrun), n => n === "socketExt"),
       folders: [...home.matchAll(/filepath\.Join\(h, ("\.matomezu"(?:, "\w+")?)\)/g)]
@@ -843,6 +849,20 @@ function oldVersionPromises() {
       ...pick(strings, n => n === "watchChildEnv"),
       // 知らせごとに起動する渡すコマンドが受ける環境変数
       deliverEnvs: [...cmd.matchAll(/"(MATOMEZU_\w+)="\+w\./g)].map(m => m[1]!).sort(),
+      // 立てたままの渡すコマンドとやり取りする行
+      residentAsk: [.../map\[string\]string\{(.*w\.Text)\}/.exec(cmd)![1]!.matchAll(/"(\w+)": w\./g)].map(m => m[1]!),
+      residentAnswer: /var got struct\{ (.*) \}/.exec(
+        goFuncs(cmd.slice(cmd.indexOf("type residentDeliverer"))).get("deliver")!,
+      )![1]!,
+      // opencode のプラグインが標準入力に書く行と、その result の値
+      opencodeRow: jsonFields(
+        /var row struct \{\n([\s\S]*?)^\t\t\}/m.exec(goFuncs(cmd).get("readOpencodeRefresh")!)![1]!,
+      ),
+      opencodeResults: [
+        ...goFuncs(cmd)
+          .get("readOpencodeRefresh")!
+          .matchAll(/case (.*):$/gm),
+      ].map(m => m[1]!),
       exits: [...`${cmd}\n${goText("clients/claude-code/program")}`.matchAll(/^const (\w+Exit) = (\d+)/gm)]
         .map(m => `${m[1]} ${m[2]}`)
         .sort(),
@@ -865,6 +885,8 @@ function oldVersionPromises() {
         ),
       ),
     ].sort(),
+    // 合言葉の渡し方
+    token: /CutPrefix\(r\.Header\.Get\("(\w+)"\), "(\w+ )"\)/.exec(server)?.slice(1),
     headers: Object.values(pick(wire, n => n.endsWith("Header"))).sort(),
     // AI に読ませる文と、その印は、変えてよい
     values: pick(wire, n => !/(Header|Path|Text)$/.test(n) && !["AsUserMark", "NoHeadMark", "NoticeHead"].includes(n)),
@@ -882,6 +904,8 @@ const OLD_VERSION_PROMISES: Record<keyof ReturnType<typeof oldVersionPromises>, 
   files: {
     InstalledName: "installed.json",
     counterpartFile: "counterpart.json",
+    CounterpartWSL: "wsl",
+    CounterpartWindows: "windows",
     EnvHome: "MATOMEZU_HOME",
     lockName: "server.lock",
     serverName: "server.json",
@@ -935,7 +959,7 @@ const OLD_VERSION_PROMISES: Record<keyof ReturnType<typeof oldVersionPromises>, 
     "claude-code refresh-due: --session! string, --json bool",
     "claude-code reload-due: --session! string",
     "claude-code watch-ack: --line! int64, --id! string, --result! delivered|failed|held",
-    "claude-code watch: --via monitor|mod, --ack watch|mod",
+    "claude-code watch: --via monitor|mod = monitor, --ack watch|mod = watch",
     "codex deliver: --host string",
     "codex hook context-use",
     "codex hook model",
@@ -990,6 +1014,10 @@ const OLD_VERSION_PROMISES: Record<keyof ReturnType<typeof oldVersionPromises>, 
     readerWake: "line int64, id string, text string, with? []string",
     openChoiceLine: "running bool, url? string, *aiwire.OpenChoice",
     watchChildEnv: "MATOMEZU_WATCH_CHILD",
+    residentAsk: ["id", "session", "text"],
+    residentAnswer: "ID, Result string",
+    opencodeRow: "session string, result string, clearable *[]string",
+    opencodeResults: ['"ready"', "aiwire.WakeFailed"],
     deliverEnvs: ["MATOMEZU_SESSION", "MATOMEZU_WAKE_ID"],
     exits: ["ModUnneededExit 4", "deliverAbsentExit 3", "deliverWokenExit 4", "watchReplacedExit 75"],
   },
@@ -1106,6 +1134,7 @@ const OLD_VERSION_PROMISES: Record<keyof ReturnType<typeof oldVersionPromises>, 
     "versions",
     "width",
   ],
+  token: ["Authorization", "Bearer "],
   headers: [
     "X-Matomezu-Branch",
     "X-Matomezu-Call-Session",

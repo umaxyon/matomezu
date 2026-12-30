@@ -183,8 +183,16 @@ func TestWaitWhileLocked(t *testing.T) {
 	if err := h.WriteServer(home.Server{URL: ts.URL + "/", Token: "t"}); err != nil {
 		t.Fatal(err)
 	}
-	if s, err := waitWhileLocked(h, time.Now()); s != nil || err == nil || !strings.Contains(err.Error(), "401") || strings.Contains(err.Error(), "still starting") {
+	if s, err := waitWhileLocked(h, time.Now()); s != nil || err == nil || !strings.Contains(err.Error(), "401") || strings.Contains(err.Error(), "still starting") || strings.Contains(err.Error(), "sandbox") {
 		t.Fatalf("while refused = %+v, %v", s, err)
+	}
+	// つながらないままなら、つながらない訳と、制限の外で流す案内を添える
+	closed := closedServer(t)
+	if err := h.WriteServer(*closed); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := waitWhileLocked(h, time.Now()); s != nil || err == nil || !strings.Contains(err.Error(), strings.TrimSuffix(closed.URL, "/")) || !strings.Contains(err.Error(), "outside the sandbox") {
+		t.Fatalf("while unreachable = %+v, %v", s, err)
 	}
 	time.AfterFunc(300*time.Millisecond, func() { lock.Unlock() })
 	if s, err := waitWhileLocked(h, time.Now().Add(10*time.Second)); s != nil || err != nil {
