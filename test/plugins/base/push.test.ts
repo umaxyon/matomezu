@@ -198,6 +198,40 @@ test("前から紙の外にある箱を押すときは、さらに外へは出�
   expect(up!.get("out")).toEqual(r(-20, 160 - GAP - 60))
 })
 
+test("前から紙の外にある箱の大きさは、はみ出しの量が増えなければ変えられる。紙の中の箱は、はみ出す大きさにできない", () => {
+  const before = rects({ out: r(1100, 600), a: r(1000, 700, 80, 40), in: r(1000, 100) }) // out は右へ 77 はみ出している
+  for (const floors of [undefined, new Map()]) {
+    expect(pushFrom(before, "out", r(1100, 600, 80), PAPER, floors)!.get("out")).toEqual(r(1100, 600, 80))
+    // 縦に育つのは、紙の下の端まで
+    expect(pushFrom(before, "out", r(1100, 600, 100, 194), PAPER, floors)!.get("out")).toEqual(r(1100, 600, 100, 194))
+    expect(pushFrom(before, "out", r(1100, 600, 100, 195), PAPER, floors)).toBeNull()
+    expect(pushFrom(before, "out", r(1100, 600, 101), PAPER, floors)).toBeNull()
+    expect(pushFrom(before, "in", r(1000, 100, 124), PAPER, floors)).toBeNull()
+  }
+})
+
+test("紙の外にはみ出した形も、はみ出しの量が増えない大きさと中身の変更はでき、増える変更は断る", () => {
+  const first = ready()
+  place(first, 100, 100, 200)
+  const book = structuredClone(first.state.getState().books.b1) as Book
+  shapesOf(pagesOf(book)[0]!).find(i => i.id === "n1")!.x = PAPER.w - 100
+  const store = sizedStore({ books: [book] })
+  const resize = (size: object) =>
+    store.actions.perform("@matomezu/paper:item-resize", { item: "n1", ...size }, { page: "p1" }).ok
+  expect(resize({ h: 100 })).toBe(true)
+  expect(resize({ w: 180 })).toBe(true)
+  expect(at(store, "n1")).toMatchObject({ x: PAPER.w - 100, w: 180, h: 100 })
+  expect(resize({ w: 190 })).toBe(false)
+  expect(resize({ h: PAPER.h })).toBe(false)
+  const update = store.actions.perform(
+    "@matomezu/paper:item-update",
+    { item: "n1", props: { icon: "@matomezu/aws-icons:vpc" } },
+    { page: "p1" },
+  )
+  expect(update).toMatchObject({ ok: true })
+  expect(at(store, "n1")).toMatchObject({ x: PAPER.w - 100, w: 180, h: 100 })
+})
+
 test("紙の外に形があるページでも、離れた所に置け、紙の中の形を広げられる", () => {
   const first = ready()
   place(first, 100, 100, 100)
