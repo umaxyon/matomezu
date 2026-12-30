@@ -169,30 +169,32 @@ export function ProposalDetail({
             {below}
             {mode === "decline" ? (
               <DeclineForm at={at} ready={allowed.decline} onDecline={decline} onStop={() => to("read")} />
-            ) : (
-              <div className={styles.buttons}>
-                <ActionButton primary disabled={!canSend || !ready} onClick={() => adopt()}>
-                  {t("Adopt")}
-                </ActionButton>
-                {item.change === "remove" ? null : (
-                  <ActionButton disabled={!ready} onClick={() => to("change")}>
-                    {t("Change")}
-                  </ActionButton>
-                )}
-                <ActionButton
-                  disabled={asking || writing || sending || !tell.enabled}
-                  onClick={() => tell.run({ anchors: [anchorId], record })}
-                >
-                  {t("Consult")}
-                </ActionButton>
-                <ActionButton danger disabled={!allowed.decline || sending || asking} onClick={() => to("decline")}>
-                  {t("Decline")}
-                </ActionButton>
-              </div>
-            )}
+            ) : null}
           </>
         )}
       </div>
+      {/* 狭いときに下端に貼り付くよう、カードの直下に置く */}
+      {mode === "decline" || (mode === "change" && value) ? null : (
+        <div className={styles.buttons}>
+          <ActionButton primary disabled={!canSend || !ready} onClick={() => adopt()}>
+            {t("Adopt")}
+          </ActionButton>
+          {item.change === "remove" ? null : (
+            <ActionButton disabled={!ready} onClick={() => to("change")}>
+              {t("Change")}
+            </ActionButton>
+          )}
+          <ActionButton
+            disabled={asking || writing || sending || !tell.enabled}
+            onClick={() => tell.run({ anchors: [anchorId], record })}
+          >
+            {t("Consult")}
+          </ActionButton>
+          <ActionButton danger disabled={!allowed.decline || sending || asking} onClick={() => to("decline")}>
+            {t("Decline")}
+          </ActionButton>
+        </div>
+      )}
     </section>
   )
 }

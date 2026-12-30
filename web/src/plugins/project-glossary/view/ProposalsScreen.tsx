@@ -2,7 +2,7 @@
 // 選んだ語が決まって一覧から消えると、その場所に来た次の語を選ぶ（末尾だったら 1 つ前）。
 // そうして語が入れ替わった直後と、AI が相談に答えた直後は、右を押せなくする（二度押しの 2 回目で、次の語まで決めないため）。
 // そのプロジェクトの未開封の用語提案郵便が在れば、見せている間に回答中にする（届いた郵便も）
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useActions, useAllowedOn, useMessages, useRecords, useScreen, useScreens } from "../../../plugin-api/ui"
 import { MAIL } from "../../base"
 import {
@@ -90,6 +90,18 @@ export function ProposalsScreen() {
       paused: found >= 0 ? picked.paused || answered : picked.key !== "",
     })
   const { key, paused } = picked
+  const details = useRef<HTMLDivElement | null>(null)
+  const detailsRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      details.current = el
+      return scroll(el)
+    },
+    [scroll],
+  )
+  // biome-ignore lint/correctness/useExhaustiveDependencies(key): 語が替わったら、下まで送ってあっても頭から見せる
+  useLayoutEffect(() => {
+    details.current?.scrollTo({ top: 0 })
+  }, [key])
   // biome-ignore lint/correctness/useExhaustiveDependencies(key): 続けて入れ替わったら、測り直す
   useEffect(() => {
     if (!paused) return
@@ -152,7 +164,7 @@ export function ProposalsScreen() {
               </section>
             ))}
           </nav>
-          <div ref={scroll} className={styles.details}>
+          <div ref={detailsRef} className={styles.details}>
             <ScreenRegion name={kit.name(`term-proposal-${selected.proposal.id}-${selected.item.id}`)}>
               {consulting(selected.proposal) ? <ConsultingBand proposal={selected.proposal} /> : null}
               <fieldset className={styles.cards} disabled={paused}>
