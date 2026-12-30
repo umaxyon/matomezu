@@ -1,4 +1,4 @@
-// Claude Code の mod（register.ts）が、matomezu を開く鳥を出すかを、どの合図で訊き直すか
+// Claude Code の mod（register.ts）が、matomezu を開く鳥を出すかを、どの合図で訊き直すか。起こす知らせを受けるプログラムが続かない訳を、話しかけのフックに渡すか
 import { expect, mock, test } from "bun:test"
 import { join } from "node:path"
 import { WORDS } from "../../../clients/claude-code/hooks/open-flow"
@@ -45,7 +45,13 @@ async function conversation(isInteractive: boolean) {
         asked.push(argv.at(-1) ?? "")
         return { exitCode: 0, stdout: JSON.stringify({ running: true, show: true, words: SAID }) }
       },
-      spawn: async function* () {},
+      // 起こす知らせを受けるプログラムは、動いたまま何も書かない
+      spawn: () => ({
+        async *[Symbol.asyncIterator]() {
+          await new Promise(() => {})
+        },
+        result: new Promise(() => {}),
+      }),
     },
   }
   const fire = async (event: string, e: object) => {
@@ -88,4 +94,39 @@ test("端末の会話では、クリアのあとも訊かない", async () => {
   await chat.clear()
   expect(chat.asked).toEqual([])
   expect(chat.shown()).toBe(false)
+})
+
+test("起こす知らせを受けるプログラムが続かない訳を、AI に伝わるまで話しかけのフックの入力に足す", async () => {
+  const hooks = new Map<string, Heard>()
+  register((event, ...rest) => {
+    hooks.set(event, rest.at(-1) as Heard)
+  })
+  // 起動できず、間が上限まで延びたら、待ったままになる
+  const $ = {
+    values: new Map(),
+    session: { id: async () => "S" },
+    store: { get: async () => undefined, set: async () => undefined },
+    clock: { sleep: (ms: number) => (ms < 60_000 ? Promise.resolve() : new Promise(() => {})) },
+    process: {
+      hookEnv: async () => ({}),
+      run: async () => ({ exitCode: 1, stdout: "" }),
+      spawn: () => {
+        throw new Error("ENOENT")
+      },
+    },
+  }
+  await hooks.get("session.start")?.($, { isInteractive: false }, async () => ({}))
+  await new Promise(done => setTimeout(done, 0))
+  const talk = async (answer: object) => {
+    let given: object = {}
+    await hooks.get("classic.UserPromptSubmit")?.($, { session_id: "S" }, async e => {
+      given = e
+      return answer
+    })
+    return given
+  }
+  const failed = { session_id: "S", matomezu_watch_failed: "ENOENT" }
+  expect(await talk({})).toEqual(failed)
+  expect(await talk({ additionalContext: ["it keeps stopping (ENOENT)."] })).toEqual(failed)
+  expect(await talk({})).toEqual({ session_id: "S" })
 })

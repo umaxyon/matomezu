@@ -12,7 +12,7 @@ import { WORKROOM } from "../participant"
 const STATES = ["answering", "cancelled", "withdrawn"] as const
 
 // 相談 1 つ: 利用者が、答えている途中のクエスチョンのページ page に付けた、問うたワークルーム宛ての伝言かマークの id（note）と、送った時の文と画像の写し（マークの文は空）。
-// asking は AI がまだ読んでいない、seen は読んで答えを待つ、answered は答えた、talking は答えたがコンソールで話している（利用者が答えに戻るか AI がまた答えるまで）、
+// asking は AI がまだ読んでいない、seen は読んで答えを待つ、answered は答えた、talking は答えたがコンソールで話している（利用者が答えに戻るか、AI が同じ伝言・マークにまた答えるまで。送り直した新しい相談に答えたときも）、
 // stopped は利用者が答えを待たずに頼むのをやめた。replies は AI の答え（古い順。continueIn は、続きをそこで話すと添えたこと）
 const ReplySchema = z.strictObject({ text: z.string().min(1), continueIn: z.literal("aiUi").optional() })
 const ConsultSchema = z.strictObject({

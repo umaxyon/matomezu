@@ -1,8 +1,8 @@
 // クエスチョンの相談: 答えている途中で、鳥ツールで問いの選択肢に問うた AI 宛ての伝言かマークを付けると、帯が出て答えられなくなる（押せる・押せないの細かい所は question-view.test.tsx）。
-// 問うた AI が相談を読むと帯の文が「読みました」に変わり（まだ答えられない）、問いを直して答えると答えが問いの上に並ぶ。続きはコンソールでと添えれば帯が残り、［答えに戻る］か［頼むのをやめる］を押すと、答えられる形に戻る。選んでいた選択肢が直しで無くなれば、選び直すよう出す
+// 問うた AI が相談を読むと帯の文が「読みました」に変わり（まだ答えられない）、問いを直して答えると答えが問いの上に並ぶ。続きはコンソールでと添えれば帯が残り、［答えに戻る］か［頼むのをやめる］を押すと、答えられる形に戻る。選んでいた選択肢が直しで無くなれば、選び直すよう出す。話している伝言を再送すると、また答えを待つ
 import { expect, joinedAiAuth, test } from "./fixtures"
 import { aiPerform, fullIds, pageVersion } from "./helpers/ai"
-import { noteText, pointOut, tellStand, writeNote } from "./helpers/note"
+import { noteStand, noteText, pointOut, tellStand, writeNote } from "./helpers/note"
 import { switchTool } from "./helpers/tool-picker"
 import { openFirstBook, stagesUrl } from "./helpers/url"
 
@@ -96,6 +96,55 @@ test("選択肢に伝言を付けると答えられなくなり、AI が読む�
   await page.getByRole("button", { name: "頼むのをやめる" }).click()
   await expect(page.getByText(BANNER)).toHaveCount(0)
   await expect(page.getByRole("button", { name: /左/ })).toBeEnabled()
+})
+
+test("コンソールで話している伝言を開いて文を直し、再送すると、また AI の答えを待ち、AI が答えると答えられる形に戻る", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  const asked = await aiPerform(page, {
+    action: "@matomezu/question:question-ask",
+    args: { title: "相談", questions: [{ title: "配置", question: "列はどちらに？", choices: CHOICES }] },
+  })
+  expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
+  const { book, pages, sheet } = (await fullIds(page, asked.result)) as { book: string; pages: string[]; sheet: string }
+  await page.goto(stagesUrl([{ book, page: pages[0]! }]))
+  const left = page.getByRole("button", { name: /左/ })
+  await writeNote(page, left, "箇条書きにして", undefined, true)
+  await expect(page.getByText(BANNER)).toBeVisible()
+  const res = await page.request.get(`/api/ai/books/${book}`, { headers: await joinedAiAuth() })
+  const [note] = (await fullIds(page, await res.json())).annotations as { id: string }[]
+  const read = async () => {
+    const done = await aiPerform(page, {
+      action: "@matomezu/base:note-read",
+      args: { note: note!.id },
+      on: { page: pages[0] },
+    })
+    expect(done, JSON.stringify(done)).toMatchObject({ ok: true })
+    await expect(page.getByText(SEEN)).toBeVisible()
+  }
+  const answer = async (reply: { text: string; continueIn?: "aiUi" }) => {
+    const done = await aiPerform(page, {
+      action: "@matomezu/base:answer-sheet-consult-answer",
+      args: { answers: [{ note: note!.id, ...reply }] },
+      on: { record: sheet },
+    })
+    expect(done, JSON.stringify(done)).toMatchObject({ ok: true })
+  }
+  await read()
+  await answer({ text: "話しましょう", continueIn: "aiUi" })
+  await expect(page.getByText(TALKING)).toBeVisible()
+
+  await page.getByRole("button", { name: "伝言を開く" }).click()
+  await noteText(noteStand(page)).fill("表にして")
+  await noteStand(page).getByRole("button", { name: "再送" }).click()
+  await expect(page.getByText(BANNER)).toBeVisible()
+  await read()
+  await answer({ text: "表にしました" })
+  await expect(page.getByText(SEEN)).toHaveCount(0)
+  await expect(page.getByText(TALKING)).toHaveCount(0)
+  await expect(page.getByText("表にしました")).toBeVisible()
+  await expect(left).toBeEnabled()
 })
 
 test("問いの文の字を鳥ツールで選ぶと伝言を付けられ、原文のその字の所に付いて、相談したことになる", async ({ page }) => {

@@ -24,6 +24,12 @@ import { storedRecordTable } from "./helpers/stored"
 import { switchTool } from "./helpers/tool-picker"
 import { bookScreenUrl, openFirstBook } from "./helpers/url"
 
+// ページタブを押し、マウスを紙へ戻す（タブの上に残すと、フッタメニューが上がったままで道具の輪を隠す）
+const toPage = async (page: Page, name: string) => {
+  await page.getByRole("tab", { name }).click()
+  await page.mouse.move(640, 300)
+}
+
 // 伝言の吹き出し・付けた伝言のスタンド・たたんだ伝言の絵
 const notesShown = (page: Page) =>
   page.getByRole("group", { name: "伝言", exact: true }).or(page.locator("button[data-note]"))
@@ -385,18 +391,32 @@ test("書きかけのまま窓を読み直し、同じ箱でスタンドを開�
   await expect(page.getByRole("button", { name: "伝言を開く" })).toHaveText("書きかけ")
 })
 
+test("書きかけのまま別のページへ移って窓を読み直しても、元のページの同じ箱でスタンドを開き直すと文が戻る", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  await addBox(page, 200, 150, "一")
+  const box = items(page).filter({ hasText: "一" })
+  await addPage(page)
+  await toPage(page, "ページ 1")
+  await openTell(page, box)
+  await noteText(tellStand(page)).fill("書きかけ")
+  await toPage(page, "ページ 2")
+  await expect(tellStand(page)).toHaveCount(0)
+  await page.reload()
+  await expect(box).toHaveCount(0)
+  await toPage(page, "ページ 1")
+  await openTell(page, box)
+  await expect(noteText(tellStand(page))).toHaveValue("書きかけ")
+})
+
 test("書きかけのまま窓を読み直し、覚えた送り先が空室のまま開き直すと、文は戻り、空室でない送り先が選ばれる。選び直した空室はそのまま", async ({
   page,
 }) => {
   await openFirstBook(page)
-  // ページタブを押し、マウスを紙へ戻す（タブの上に残すと、フッタメニューが上がったままで道具の輪を隠す）
-  const toPage = async (name: string) => {
-    await page.getByRole("tab", { name }).click()
-    await page.mouse.move(640, 300)
-  }
   await addPage(page)
   await addBox(page, 200, 150, "二")
-  await toPage("ページ 1")
+  await toPage(page, "ページ 1")
   await addBox(page, 200, 150, "一")
   const box = items(page).filter({ hasText: "一" })
   await openTell(page, box)
@@ -409,12 +429,12 @@ test("書きかけのまま窓を読み直し、覚えた送り先が空室の�
   ).toMatchObject({ ok: true })
   await page.reload()
   // 書きかけの無いページで空室を選んで閉じると、空室を送り先に覚える（書きかけはページごとに預かる）
-  await toPage("ページ 2")
+  await toPage(page, "ページ 2")
   await openTell(page, items(page).filter({ hasText: "二" }))
   await chooseRecipient(page, "空き部屋")
   await page.keyboard.press("Escape")
   await expect(tellStand(page)).toHaveCount(0)
-  await toPage("ページ 1")
+  await toPage(page, "ページ 1")
   await openTell(page, box)
   await expect(noteText(tellStand(page))).toHaveValue("書きかけ")
   const recipients = tellStand(page).getByRole("group", { name: "送り先", exact: true })

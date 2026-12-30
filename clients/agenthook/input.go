@@ -42,6 +42,8 @@ type Input struct {
 	ContextUseApart bool `json:"-"`
 	// Effort は、AI ごとの部品が読んだ、モデルの effort（nil は分からない。空は effort の無いモデル）
 	Effort *string `json:"-"`
+	// WatchFailed は、AI ごとの部品が話しかけのフックの入力に足す、起こす知らせを受けるプログラムが立て直しても終わり続ける訳（続いていれば無い）
+	WatchFailed string `json:"matomezu_watch_failed"`
 }
 
 // EventName は、フックの出力に書くイベント名（入力のイベント名。無ければ UserPromptSubmit）
