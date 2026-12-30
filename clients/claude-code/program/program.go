@@ -38,13 +38,20 @@ const PartWatchesExe = true
 // matomezu claude-code watch --via mod を立て、出た 1 行ごとに $.prompt.submit でターンを始める。EntrypointEnv は Claude Code の起動のされ方の環境変数
 const (
 	EntrypointEnv     = "CLAUDE_CODE_ENTRYPOINT"
-	desktopEntrypoint = "claude-desktop"
 	cliEntrypoint     = "cli"
+	desktopEntrypoint = "claude-desktop"
+	// 会社の推論の口など、claude.ai でない所につなぐ設定で動く Desktop
+	desktopThirdPartyEntrypoint = "claude-desktop-3p"
 )
+
+// onDesktop は、起動のされ方 entrypoint が Claude Desktop の Code タブか
+func onDesktop(entrypoint string) bool {
+	return entrypoint == desktopEntrypoint || entrypoint == desktopThirdPartyEntrypoint
+}
 
 // ModWakes は、起動のされ方 entrypoint の会話を mod の watch で起こすか（Desktop の会話だけ。-p・SDK は起こさず、知らせは呼び出しの結果で渡る）
 func ModWakes(entrypoint string) bool {
-	return entrypoint == desktopEntrypoint
+	return onDesktop(entrypoint)
 }
 
 // ModUnneededExit は、mod の watch（matomezu claude-code watch --via mod）が、この会話は mod では起こさないと答える終わりの値。mod は、ほかの終わり方なら立て直す
@@ -56,10 +63,10 @@ const WatchFailedFix = "quit Claude Desktop completely (on Windows, from the sys
 // AiUi は、起動のされ方 entrypoint から、利用者がその会話と話している AI の UI（join で常駐に添える値）を返す。
 // 端末の会話は terminal、Claude Desktop の Code タブは desktop。ほか（-p・SDK など）は分からないので空（添えない）
 func AiUi(entrypoint string) string {
-	switch entrypoint {
-	case cliEntrypoint:
+	switch {
+	case entrypoint == cliEntrypoint:
 		return "terminal"
-	case desktopEntrypoint:
+	case onDesktop(entrypoint):
 		return "desktop"
 	}
 	return ""
@@ -81,7 +88,7 @@ const (
 // 見分けられないので名乗らない（空）。起動のされ方 entrypoint が Desktop なら名乗らない: Desktop は手の空いた会話の本体を止め、話しかけられると同じ会話を立て直す（--resume）ので、
 // 本体の終わりは会話の終わりでない
 func SessionEndsWith(name, entrypoint string) string {
-	if name == "claude" && entrypoint != desktopEntrypoint {
+	if name == "claude" && !onDesktop(entrypoint) {
 		return "program"
 	}
 	return ""
