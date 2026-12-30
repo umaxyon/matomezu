@@ -19,7 +19,7 @@ const (
 	SessionEnv    = "MUSE_SESSION_ID"
 	// 端末は会話を一つずつ持ち、/new・/clear で MCP だけを立て直す。
 	SessionEndsWith = "program"
-	// Muse の上限は 8192 バイト。watch の長さは文字数なので、UTF-8 の最大幅で割る。
+	// Muse の上限は 8192 バイト。watch の長さは UTF-16 の長さなので、UTF-8 の最大幅で割る。
 	MaxNotice   = 8192 / 4
 	installNote = "In a terminal, review the hooks and MCP server with muse plugins inspect matomezu, then run muse plugins approve matomezu if you trust them. "
 	InstallNote = installNote + "Open a new Muse Code terminal session."
