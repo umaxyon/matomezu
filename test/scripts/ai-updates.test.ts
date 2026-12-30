@@ -97,6 +97,17 @@ test("1 時間に 1 度だけ読みに行き、知らせを main_manager 宛て�
   ).toEqual([MANAGER, "qa1_haiku"])
 })
 
+test("表を作れなくても、知らせた印を残し、同じ知らせを繰り返さない", async () => {
+  const broken = {
+    at: ago(1),
+    commit: "c",
+    found: [found({ state: "missing", missing: ["a"], ai: null as unknown as string })],
+  }
+  await expect(updatesWatch(common, "/main", async () => ({ run: 1, report: broken }), NOW)).rejects.toThrow()
+  await updatesWatch(common, "/main", async () => undefined, NOW + 1)
+  expect(results(common).map(r => r.to)).toEqual([MANAGER])
+})
+
 test("表の書き直しは、中身が変わったときだけ、いちばん新しい 1 つを頼む", async () => {
   const asks = () => results(common).filter(r => r.to === "qa1_haiku")
   let run = 0

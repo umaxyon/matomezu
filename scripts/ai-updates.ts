@@ -8,9 +8,8 @@ import { join } from "node:path"
 import type { Found, Report } from "../eval/environments/updates/check"
 import { readChecked, tableOf } from "../eval/environments/updates/page"
 import { queueDir } from "./merge-queue"
-import { MANAGER, type Message, resultsDir, writeAtomic, writeResult } from "./request-store"
+import { MANAGER, type Message, resultsDir, TESTER, writeAtomic, writeResult } from "./request-store"
 
-const TESTER = "qa1_haiku"
 // 書庫のブック「AI の新しい版の見回り」のページ。テスターが書き直す
 const PAGE = "9e421369"
 const WORKFLOW = "ai-updates.yml"
@@ -150,7 +149,13 @@ export async function updatesWatch(common: string, main: string, read = latest, 
   const { text, told } = untold(state, now)
   const message: Message | undefined = text ? { id: `${now}-ai-updates`, at, to: MANAGER, text } : undefined
   if (message) writeResult(common, message)
-  const shown = state.report ? askPage(common, state.report, state.shown, now) : state.shown
-  writeAtomic(stateFile(common), { ...state, told, ...(shown ? { shown } : {}) })
+  state = { ...state, told }
+  // 表を作れなくても、読んだ時刻と知らせた印は残す（残らないと、見張りが回るたびに同じ知らせを置く）
+  try {
+    if (state.report) state.shown = askPage(common, state.report, state.shown, now)
+  } catch (e) {
+    failed ??= e
+  }
+  writeAtomic(stateFile(common), state)
   if (failed) throw failed
 }
