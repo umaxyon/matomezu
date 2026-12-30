@@ -36,6 +36,7 @@ import {
   useLandmarkRefs,
   useReadAnswerSheet,
   useStartTour,
+  useToastRefused,
   useWindowOnlyWrites,
 } from "../../../base/ui"
 import { imageRemoved, imagesAdded, pressed, withoutGone, written } from "../answering"
@@ -57,7 +58,7 @@ import {
 } from "../question"
 import { questionMarkdown } from "../question-text"
 import { answered } from "./answered"
-import { ConsultingBand, PageConsults } from "./Consulting"
+import { ConsultingBand, PageConsults, STAGE_TEXT } from "./Consulting"
 import { FittedScrap } from "./FittedScrap"
 import { ANSWER, PAGE_OPEN, SETTLE } from "./ids"
 import { PreviousAnswer } from "./PreviousAnswer"
@@ -138,13 +139,30 @@ export function Asked({
   }
   const images = answer.images ?? []
   // 画像は、置き場に置き終えた時のシートの答えに足す（置く間にほかの問いへ移っていても、その間に書いた答えを消さない）。
-  // 書きかけの文は入れず、書きかけ置き場に残す。シートが答えを受けなくなっていれば足さない
+  // 書きかけの文は入れず、書きかけ置き場に残す。シートが答えを受けなくなっていれば足さず、訳をトーストで知らせる
   const readSheet = useReadAnswerSheet()
+  const toastRefused = useToastRefused()
+  const tellNotAdded = (now: AnswerSheet | typeof NO_ANSWER_SHEET) => {
+    // 答えずに閉じたのは利用者なので、知らせない
+    if (now !== NO_ANSWER_SHEET && now.state === "cancelled") return
+    const stage = now === NO_ANSWER_SHEET ? NO_CONSULT : consultStage(now)
+    const why =
+      now === NO_ANSWER_SHEET
+        ? "@matomezu/base:This question no longer takes answers"
+        : now.state === "withdrawn" || stage === NO_CONSULT
+          ? kit.message("Withdrawn by the AI")
+          : STAGE_TEXT[stage]
+    actions.showToast({
+      kind: "warn",
+      message: kit.message("The image was not added to the answer"),
+      detail: { message: why },
+    })
+  }
   const addImages = (sheet: string, added: readonly string[]) => {
     const now = readSheet(sheet)
-    if (now === NO_ANSWER_SHEET || !sheetTakesAnswers(now)) return
+    if (now === NO_ANSWER_SHEET || !sheetTakesAnswers(now)) return tellNotAdded(now)
     const answer = imagesAdded(withoutGone(answerIn(now.answers[page.id]), choices?.options), added)
-    actions.perform(ANSWER, { book, page: page.id, answer }, { record: sheet })
+    toastRefused(actions.perform(ANSWER, { book, page: page.id, answer }, { record: sheet }))
   }
   const putting = usePluginState(kit, IMAGES_PUTTING)
   const updatePutting = useUpdatePluginState(kit, IMAGES_PUTTING)
@@ -228,6 +246,7 @@ export function Asked({
           onAdded={added => sheet !== NO_ANSWER_SHEET && addImages(sheet.id, added)}
           onBatch={(batch, running) => updatePutting(now => puttingAfter(now, imagesKey, batch, running))}
           batches={putting[imagesKey] ?? []}
+          onFailedAway={why => actions.showToast({ kind: "warn", ...why })}
           onRemove={id => put(imageRemoved(withText, id))}
         />
         {open !== NO_ANSWER_SHEET && <p className={styles.hint}>{t("Answers are kept as you go")}</p>}

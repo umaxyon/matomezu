@@ -44,6 +44,7 @@ export const VI_QUESTION = {
   "@matomezu/question:Questions": "Câu hỏi",
   "@matomezu/question:Check": "Kiểm tra",
   "@matomezu/question:Previous answers": "Câu trả lời trước",
+  "@matomezu/question:The image was not added to the answer": "Không thể thêm hình ảnh vào câu trả lời",
   "@matomezu/question:Answers are kept as you go": "Câu trả lời được lưu dần. Bạn có thể quay lại làm tiếp sau",
   "@matomezu/question:Press a row to go back to its question": "Nhấn vào một hàng để quay lại câu hỏi đó",
   "@matomezu/question:Answer": "Trả lời",

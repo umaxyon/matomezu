@@ -14,6 +14,10 @@ export const IMAGES_PUTTING = kit.definePluginStateOf<ImagesPutting>()({
 // シート sheet のページ page の答えの組の名前（問い直すと別のシートになり、前のシートの分を数えない）
 export const puttingKey = (sheet: string, page: string): string => `${sheet}/${page}`
 
+// シート sheet のページ pages の答えのどれかに、置いている最中の画像があるか
+export const puttingIn = (now: ImagesPutting, sheet: string, pages: readonly { id: string }[]): boolean =>
+  pages.some(p => now[puttingKey(sheet, p.id)] !== undefined)
+
 // 組 key で、まとまり batch を置き始めた（running が真）か、置き終えたあとの値
 export function puttingAfter(now: ImagesPutting, key: string, batch: ImageBatch, running: boolean): ImagesPutting {
   const { [key]: batches = [], ...rest } = now
