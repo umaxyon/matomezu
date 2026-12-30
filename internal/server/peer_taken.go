@@ -1,14 +1,18 @@
 package server
 
 // ペアリングしたホストから取った、まだ置き場に入れていないアセットと運搬ファイル（takenFiles）。書き込みが断られたら置き場には何も残らず、
-// 断りが全部済んで書く直前に、performHeld が置き場に入れる（keep）。動いている間に置き場から消す事はしない
+// 断りが全部済んで書く直前に、performHeld が、書き込みの指す物だけを置き場に入れる（keep）。動いている間に置き場から消す事はしない
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 
+	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
@@ -81,12 +85,62 @@ func (t *takenFiles) carryBytes() ([]byte, error) {
 	return os.ReadFile(t.carryPath())
 }
 
-// keep は、取った物を置き場に入れる（1 つずつ読む。運搬ファイルは、中の物が指すアセットがそろってから）
-func (t *takenFiles) keep(s storage.Storage) error {
+// takenUse は、取った物 t のうち、書き込み plan が置く物か、その書き込みが返した matomezu ペイロード payloads が指す物を答える関数（運搬ファイルの id も答える）。
+// 指す物を答えきれなければ、起動のときの掃除（dropUnusedAssets）と同じく、どれも指されるとする（h.mu を持って呼ぶ）
+func (h *Hub) takenUse(t *takenFiles, plan *writePlan, payloads []engine.Payload) (func(id string) bool, error) {
+	if t == nil {
+		return nil, nil
+	}
+	p := pointing{records: map[string]map[string]json.RawMessage{}}
+	for _, r := range plan.batch.Pages {
+		if !r.Removed {
+			p.pages = append(p.pages, r.Body)
+		}
+	}
+	for _, r := range plan.batch.Records {
+		if r.Removed {
+			continue
+		}
+		if p.records[r.Subject] == nil {
+			p.records[r.Subject] = map[string]json.RawMessage{}
+		}
+		p.records[r.Subject][r.ID] = r.Body
+	}
+	for _, lists := range [][]storage.PageBody{plan.batch.Annotations, plan.batch.BookAnnotations} {
+		for _, l := range lists {
+			p.notes = append(p.notes, l.Body)
+		}
+	}
+	for _, l := range plan.batch.RecordAnnotations {
+		p.notes = append(p.notes, l.Body)
+	}
+	var settings json.RawMessage
+	if plan.batch.Settings != nil {
+		settings = plan.batch.Settings.Body
+	}
+	used, err := h.assetsInUse(p, settings)
+	if err != nil {
+		return nil, err
+	}
+	return func(id string) bool {
+		return !used.Sure || slices.Contains(used.IDs, id) || slices.Contains(used.CarryFiles, id) ||
+			slices.ContainsFunc(payloads, func(m engine.Payload) bool {
+				// 同じホストの中の 1 通は、引数で名指すだけで Assets に書かないことがある
+				return slices.Contains(m.Assets, id) || m.CarryFile == id || bytes.Contains(m.Args, []byte(id))
+			})
+	}, nil
+}
+
+// keep は、取った物のうち used が指すと答えた物を置き場に入れる（1 つずつ読む。運搬ファイルは、中の物が指すアセットと一緒に、それがそろってから）
+func (t *takenFiles) keep(s storage.Storage, used func(id string) bool) error {
 	if t == nil {
 		return nil
 	}
+	carries := t.carry != nil && used(t.carry.ID)
 	for _, id := range t.order {
+		if !used(id) && !(carries && slices.Contains(t.carry.Assets, id)) {
+			continue
+		}
 		a := t.assets[id]
 		if t.dir != "" {
 			b, err := os.ReadFile(filepath.Join(t.dir, id))
@@ -99,7 +153,7 @@ func (t *takenFiles) keep(s storage.Storage) error {
 			return err
 		}
 	}
-	if t.carry == nil {
+	if !carries {
 		return nil
 	}
 	f := *t.carry

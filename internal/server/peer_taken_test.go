@@ -9,13 +9,15 @@ import (
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
-// ペアリングした相手の封筒が断られたら、添えていた画像も運搬ファイルも、置き場にも一時ファイルにも残らない。断りの元を直して同じ封筒を送り直せば、受けて置く
+// ペアリングした相手の封筒が断られたら、添えていた画像も運搬ファイルも、置き場にも一時ファイルにも残らない。受けた郵便が指さない物も置かない。
+// 断りの元を直して同じ封筒を送り直せば、受けて、郵便が指す物を置く
 func TestARefusedEnvelopeLeavesNothingItCarried(t *testing.T) {
 	t.Parallel()
 	_, _, a, b := pairedWorlds(t)
 	page, inside := imagePage(t, a)
-	file := textOf(t, packedCard(t, a, page)["file"])
-	info, err := a.ImportAsset(rasterBytes(t, "png", 7, 5))
+	card := packedCard(t, a, page)
+	file := textOf(t, card["file"])
+	info, err := a.ImportAsset(rasterBytes(t, "png", 8, 6))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +65,19 @@ func TestARefusedEnvelopeLeavesNothingItCarried(t *testing.T) {
 		}
 		noTemp()
 	}
-	if got := send(envelope("e1", `{"title":"直した","body":""}`, info.Asset)); !got.OK {
+	// 受けた郵便が指さない物は、受けても置かない
+	if got := send(envelope("e3", `{"title":"指さない","body":""}`, info.Asset)); !got.OK {
+		t.Fatalf("an envelope whose letter points at nothing it carried = %+v", got)
+	}
+	if n, m := held(); n != assets || m != files {
+		t.Fatalf("kept what the letter does not point at: assets %d → %d, carry files %d → %d", assets, n, files, m)
+	}
+	noTemp()
+	args, err := json.Marshal(map[string]any{"title": "直した", "body": "", "images": []string{info.Asset}, "attachment": card})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := send(envelope("e1", string(args), info.Asset)); !got.OK {
 		t.Fatalf("sent again after the fix = %+v", got)
 	}
 	noTemp()
