@@ -272,8 +272,10 @@ export interface StagedPlugin extends IfOff {
   unmet: readonly UnmetDependency[]
 }
 
-// 入れる元を読んでもらった答え: staged は読めた、not-found は場所が無い、too-large は送った zip が大きすぎる、refused はほかの理由で読めない（理由は常駐のログに）
-export type Staged = { state: "staged"; plugin: StagedPlugin } | { state: "not-found" | "too-large" | "refused" }
+// 入れる元を読んでもらった答え: staged は読めた、not-found は場所が無い、too-large は送った zip が大きすぎる、api-version はプラグイン API の版が合わない、refused はほかの理由で読めない（理由は常駐のログに）
+export type Staged =
+  | { state: "staged"; plugin: StagedPlugin }
+  | { state: "not-found" | "too-large" | "api-version" | "refused" }
 
 // インストールを頼んだ答え: installed は入れた（窓はホストの知らせで読み直す）、refused は断られた理由の文
 export type InstalledStaged = { state: "installed" } | { state: "refused"; reason: string }
