@@ -3,6 +3,7 @@ import type { MessageKey } from "../../plugin-api"
 
 export const KO_CORE = {
   "An edit could not be saved": "편집을 저장하지 못했습니다",
+  "Timed out": "시간 초과",
   "This was not sent. Click the screen once, then try again":
     "보내지 않았습니다. 화면을 한 번 클릭한 다음 다시 시도하세요",
   "Text that changed while the AI was using this browser was not kept. Check what you wrote":

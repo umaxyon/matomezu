@@ -3,6 +3,7 @@ import type { MessageKey } from "../../plugin-api"
 
 export const ZH_CN_CORE = {
   "An edit could not be saved": "无法保存编辑",
+  "Timed out": "超时",
   "This was not sent. Click the screen once, then try again": "未发送。请先点击一次屏幕，然后重试",
   "Text that changed while the AI was using this browser was not kept. Check what you wrote":
     "AI 操作此浏览器期间更改的文字未保留。请检查您写的内容",

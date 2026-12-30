@@ -3,6 +3,7 @@ import type { MessageKey } from "../../plugin-api"
 
 export const VI_CORE = {
   "An edit could not be saved": "Một chỉnh sửa không lưu được",
+  "Timed out": "Hết thời gian chờ",
   "This was not sent. Click the screen once, then try again":
     "Nội dung chưa được gửi. Hãy nhấp vào màn hình một lần rồi thử lại",
   "Text that changed while the AI was using this browser was not kept. Check what you wrote":
