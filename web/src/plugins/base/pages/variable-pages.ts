@@ -7,5 +7,5 @@ import { normalizedPage } from "./pages"
 export const VARIABLE_PAGES: NormalizeStepDef = {
   pageFields: ["shift"],
   restoring: [HISTORY_REVERT.id],
-  normalize: (before, after, catalog) => normalizedPage(catalog, before, after),
+  normalize: (before, after, catalog, by) => normalizedPage(catalog, before, after, by),
 }

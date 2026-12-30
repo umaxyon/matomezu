@@ -17,8 +17,9 @@ import (
 type Hooks struct {
 	agenthook.Ports
 	grokprogram.Held
-	Tools     []string      // MCP 公開ツールの名前
-	WatchText func() string // 起こす知らせの watch を動かすよう AI に伝える文
+	Tools     []string                             // MCP 公開ツールの名前
+	WatchText func() string                        // 起こす知らせの watch を動かすよう AI に伝える文
+	AppWakes  func() (since time.Time, wakes bool) // アプリの MCP の側に、アプリに頼んで会話を起こすプロセスが今いるかと、いればそれが待ち始めた時
 }
 
 // RenameSession は会話に作業名を付ける。アプリが応じなくても参加や知らせを止めない。
@@ -118,7 +119,9 @@ func (h Hooks) carryNamed(in Input) {
 	h.Hold(session, said.ForAI)
 	// 前の会話の watch は、会話と一緒に必ず閉じる。常駐は切れて間もない間は伝えないので（watchDue）、短いターンでも伝わるよう、訊かずに伝える
 	if said.JoinedState == aiwire.JoinedHeld && said.Joined != "" {
-		h.Hold(session, h.WatchText())
+		if _, wakes := h.AppWakes(); !wakes {
+			h.Hold(session, h.WatchText())
+		}
 	}
 }
 
@@ -171,8 +174,15 @@ func (h Hooks) carryByLinks(in Input) {
 	}
 }
 
-// watchDue は、会話 session の AI に、起こす知らせの watch を動かすよう伝える文（要らなければ空）。talked は、利用者が話しかけたターンの始まりか
+// appWakesSoon は、アプリに頼んで起こすプロセスが待ち始めてから、開いている会話を常駐に伝え終えるまでの間
+const appWakesSoon = time.Minute
+
+// watchDue は、会話 session の AI に、起こす知らせの watch を動かすよう伝える文（要らなければ空）。talked は、利用者が話しかけたターンの始まりか。
+// アプリに頼んで起こすプロセスがいれば、それが会話を受けるまで待ち、受けないままなら（daemon の一覧に無い会話など）、ツールのあとに伝える。常駐は訊かれると伝えたと数えるので、待つ間は訊かない
 func (h Hooks) watchDue(session string, talked bool) string {
+	if since, wakes := h.AppWakes(); wakes && (talked || time.Since(since) < appWakesSoon) {
+		return ""
+	}
 	if !AskWatchDue(session, talked, h.API(aiwire.WatchDuePath)).Due {
 		return ""
 	}

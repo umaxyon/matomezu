@@ -10,6 +10,7 @@ import { foldersOver, inTrash } from "../../../core/folders-tree"
 import type { HistoryStep } from "../../../core/history"
 import type { MessageKey } from "../../../core/i18n/i18n"
 import type { Books } from "../../../core/library"
+import { TIMED_OUT_TEXT } from "../../../core/perform-refusals"
 import { NOTHING_OPENED, shownPageId } from "../../../core/stage"
 import {
   booksOf,
@@ -19,7 +20,7 @@ import {
   tryPerformOf,
 } from "../../../store/commands/def"
 import { kit } from "../kit"
-import { deniedStep } from "../utils/refusal"
+import { deniedStep, timedOut } from "../utils/refusal"
 import {
   DECLINED_UNCHANGED,
   isRevertUnchanged,
@@ -95,15 +96,19 @@ function pageToOpen(
   return Object.entries(step.pages).find(([id, row]) => row[to] !== "none" && inBook.has(id))?.[0]
 }
 
+// 断り refused が、土台かアクションが断った物（その間のほかの変更とぶつかった）か。時間切れは、押し直せば通ることがあるので入れない
+const clashed = (refused: { reason: string; kind?: string | symbol }): boolean =>
+  refused.reason === "refused" && !timedOut(refused)
+
 // 画面の履歴 history（ステージエントリの id か LIBRARY_HISTORY）の戻す・やり直すが断られたら: トーストで知らせ（認可ステップが止めたなら、2 行目にその名前。
 // 止めたブックかブックの外のページの名前 name が分かれば添える。土台かアクションが断ったなら、2 行目に clash を出す）、土台かアクションが断った（その間のほかの変更とぶつかった）なら、
-// その画面の履歴の段を捨てる（次はその前の画面の履歴の段を置き直す）。認可ステップが止めた（ロック中など、待てば通る）なら、画面の履歴の段は動かさない
+// その画面の履歴の段を捨てる（次はその前の画面の履歴の段を置き直す）。認可ステップが止めた（ロック中など、待てば通る）か、時間切れ（2 行目にその原因を出す）なら、画面の履歴の段は動かさない
 function notRestored(
   ctx: ScreenCommandContext,
   a: Pick<CommandActions, "showToast" | "dropHistory">,
   history: string,
   from: "undo" | "redo",
-  refused: { reason: string; permission?: string | symbol },
+  refused: { reason: string; kind?: string | symbol; permission?: string | symbol },
   { name, clash }: { name?: string; clash?: MessageKey } = {},
 ): void {
   const denied = deniedStep(ctx.catalog, refused)
@@ -114,11 +119,13 @@ function notRestored(
       ? name === undefined
         ? { message: denied.title }
         : { message: kit.message('{reason}: "{name}"'), params: { name, reason: { message: denied.title } } }
-      : refused.reason === "refused"
-        ? clash && { message: clash }
-        : undefined,
+      : timedOut(refused)
+        ? { message: TIMED_OUT_TEXT }
+        : refused.reason === "refused"
+          ? clash && { message: clash }
+          : undefined,
   })
-  if (refused.reason === "refused") a.dropHistory(history, from)
+  if (clashed(refused)) a.dropHistory(history, from)
 }
 
 // 置き直しの答え（行わなかった・置き直す値が無いなら undefined）。認可ステップが止めたなら、止めたブックかページ（book・page）も
@@ -188,7 +195,7 @@ export function restoreSteps(
           name: result.reason === "denied" ? nameOf?.(result) : undefined,
           clash: kit.message("Clashes with other changes"),
         })
-        if (result.reason === "refused") dropClashing(a, history, from, steps.slice(i + 1), tries)
+        if (clashed(result)) dropClashing(a, history, from, steps.slice(i + 1), tries)
         return
       }
       a.moveHistory(history, from)

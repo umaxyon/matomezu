@@ -2,14 +2,20 @@
 
 import { findPage, lineupOf, NO_BINDER, NO_PAGE, ownTitlesOf, pagesIn } from "../../../core/book"
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
+import type { Declined } from "../../../core/def/action"
+import type { ConnectorData } from "../../../core/def/item"
+import type { NormalizedBy } from "../../../core/def/normalize-step"
 import { ORIENTATIONS, type Orientation } from "../../../core/def/paper"
+import type { Rect, Size } from "../../../core/geom"
 import type { MessageKey, Params } from "../../../core/i18n/i18n"
+import { idInText } from "../../../core/id-in-text"
 import type { PaperChoice, PaperRule } from "../../../core/paper"
-import type { ItemPage } from "../../../core/placed"
+import { byConnector, type ItemPage, walkShapes } from "../../../core/placed"
 import type { BookMeta, Page, StageLineup } from "../../../core/schema/book"
-import { settingsAt } from "../book-settings"
+import { type SettingReader, settingsAt } from "../book-settings"
 import { kit } from "../kit"
-import { extentOf, growOf, NO_EXTENT, NO_GROW, paddedFor, pageArea } from "../place/grow"
+import { extentOf, growOf, NO_EXTENT, NO_GROW, paddedFor, pageArea, roomOf } from "../place/grow"
+import { allRectsOf, portAreasOf } from "../place/placed"
 
 // タイプ type のページの、紙の規定
 const paperRule = (catalog: CoreCatalog, type: string): PaperRule => pageType(catalog, type).paper
@@ -65,21 +71,27 @@ export function paperChoicesFor(catalog: CoreCatalog, book: StageLineup, page: P
   )
 }
 
+// 紙に収まる（断る事が無い）
+const FITS = "fits"
+
 // アクションのあとのページ page を、増やす向きに合わせて整えたもの: 左・上へ増やすなら空きの印刷区画を持たせ、アクションの前のページ before では
 // 増やしていたが増やさなくなった向きは空きを詰める（中身を印刷区画の単位でずらし、ページの shift に足す。作ったページなら before は NO_PAGE）。
-// 紙・向き・可変ページかを変えたか、中身をずらしたページの形が、増やさない向きで紙からはみ出すなら null（ノーマライズステップ variable-pages.ts が使う）
+// 紙・向き・可変ページかを変えたか、中身をずらしたページの形が、増やさない向きで紙からはみ出すなら、入らない物を挙げた断り（ノーマライズステップ variable-pages.ts が使う）。
+// 線のはみ出しも数えるが、前の状態に戻す（by が restore）ときは数えない（線は紙の外へ出てもよく、出たページを広い紙にしたあとも戻せるように）
 export function normalizedPage<P extends ItemPage>(
   catalog: CoreCatalog,
   before: ItemPage | typeof NO_PAGE,
   page: P,
-): P | null {
+  by: NormalizedBy = "edit",
+): P | Declined {
   const was = before !== NO_PAGE ? growOf(catalog, before) : NO_GROW
   const padded = paddedFor(catalog, page, growOf(catalog, page), was)
   const papered =
     before !== NO_PAGE &&
     (before.paper !== page.paper || before.orientation !== page.orientation || before.grows !== page.grows)
   if (padded === page && !papered) return page
-  return shapesFit(catalog, padded) ? padded : null
+  const refused = by === "restore" ? shapesDeclined(catalog, padded) : drawnDeclined(catalog, padded)
+  return refused === FITS ? padded : refused
 }
 
 // 選べるものに入るか
@@ -121,12 +133,60 @@ export const nextPageTitle = (
   taken: readonly string[] = ownTitlesOf(lineupOf(book)),
 ): string => freePageTitle(t, taken, taken.length + 1)
 
-// ページ page の形が、ページの広さに収まるか（可変ページは伸びる向きには印刷区画を増やして広がるので、伸びない向きだけ紙 1 枚に収める）
-function shapesFit(catalog: CoreCatalog, page: ItemPage): boolean {
-  const area = pageArea(catalog, page).size
-  const extent = extentOf(catalog, page, settingsAt(catalog, page))
-  return (
-    extent === NO_EXTENT ||
-    (extent.x >= 0 && extent.y >= 0 && extent.x + extent.w <= area.w && extent.y + extent.h <= area.h)
+// 断りの文に挙げる id の数の上限（残りは数で言う）
+const NAMED_MAX = 10
+const named = (ids: readonly string[]): string =>
+  ids.slice(0, NAMED_MAX).join(", ") + (ids.length > NAMED_MAX ? ` and ${ids.length - NAMED_MAX} more` : "")
+
+// 四角 r が、広さ size の中に収まるか
+const inside = (r: Rect, size: Size): boolean => r.x >= 0 && r.y >= 0 && r.x + r.w <= size.w && r.y + r.h <= size.h
+
+// ページ page の形が（線は見ない）、ページの広さに収まらない断り（収まれば FITS）。中の形は、親が収まるときだけ挙げる
+function shapesDeclined(catalog: CoreCatalog, page: ItemPage): Declined | typeof FITS {
+  const room = roomOf(catalog, page)
+  const rects = allRectsOf(catalog, page)
+  const out = new Set([...rects].filter(([, r]) => !inside(r, room)).map(([id]) => id))
+  if (out.size === 0) return FITS
+  const outer = walkShapes(page).filter(
+    s => out.has(s.shape.id) && !(typeof s.parent === "string" && out.has(s.parent)),
   )
+  return {
+    declined: `these shapes do not fit on the paper of page ${idInText(page.id)}: ${named(outer.map(s => s.shape.id))}; move them inside the paper, or leave the page as it is`,
+    message: kit.message("The shapes do not fit on the paper"),
+  }
+}
+
+// 広さ area の外へ出ている、ページ page のつなぐものの id: 描いた通り道か文字の所が出ている物。それが無ければ（断るかを決める外枠 extentOf は、
+// キャプションの見えない枠も数えるので）、1 つだけで測った外枠が出ている物
+function linesOutside(catalog: CoreCatalog, page: ItemPage, area: Size, setting: SettingReader): string[] {
+  const areas = portAreasOf(catalog, page)
+  const kinds = byConnector(catalog, page)
+  const drawn = kinds.flatMap(([def, list]) =>
+    (def.drawnPathsOf?.(list as ConnectorData[], areas, setting) ?? [])
+      .filter(d => d.points.some(p => !inside({ ...p, w: 0, h: 0 }, area)) || d.parts.some(p => !inside(p.rect, area)))
+      .map(d => d.id),
+  )
+  if (drawn.length > 0) return drawn
+  return kinds.flatMap(([def, list]) =>
+    list
+      .filter(
+        line => !inside(def.bounds?.([line as ConnectorData], areas, setting) ?? { x: 0, y: 0, w: 0, h: 0 }, area),
+      )
+      .map(line => line.id),
+  )
+}
+
+// ページ page の形と線が、ページの広さに収まらない断り（収まれば FITS。可変ページは伸びる向きには印刷区画を増やして広がるので、伸びない向きだけ紙 1 枚に収める）
+function drawnDeclined(catalog: CoreCatalog, page: ItemPage): Declined | typeof FITS {
+  const area = pageArea(catalog, page).size
+  const setting = settingsAt(catalog, page)
+  const extent = extentOf(catalog, page, setting)
+  if (extent === NO_EXTENT || inside(extent, area)) return FITS
+  const shapes = shapesDeclined(catalog, page)
+  if (shapes !== FITS) return shapes
+  const lines = linesOutside(catalog, page, area, setting)
+  return {
+    declined: `lines go outside the paper of page ${idInText(page.id)}${lines.length > 0 ? `: ${named(lines)}` : ""} (its shapes fit); move the shapes they join away from the edge of the paper or change the way the lines go, or leave the page as it is`,
+    message: kit.message("The lines do not fit on the paper"),
+  }
 }

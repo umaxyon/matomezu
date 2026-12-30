@@ -10,6 +10,7 @@ import {
   useRecord,
   useT,
 } from "../../plugin-api/ui"
+import { refusalMessage } from "../base"
 import { ActionButton, Dialog, Problem, useAddressees, useCanSend, useDownloadText } from "../base/ui"
 import { comparisonRows } from "./comparison"
 import { kit } from "./kit"
@@ -307,7 +308,8 @@ function Comparison({
   const t = useMessages(kit)
   const actions = useActions()
   const [saving, setSaving] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const catalog = useCoreCatalog()
+  const [failed, setFailed] = useState<string | null>(null) // 断られた理由（訳した文）
   const args = {
     project,
     ...(choice.mail ? { mail: choice.mail } : { file }),
@@ -322,7 +324,7 @@ function Comparison({
     const result = await actions.performConfirmed(IMPORT.id, args)
     if (result.ok) close()
     else {
-      setFailed(true)
+      setFailed(t(refusalMessage(catalog, result, kit.message("Failed"))))
       setSaving(false)
     }
   }
@@ -337,7 +339,7 @@ function Comparison({
           <Rows before={before} after={after} />
         </details>
       </div>
-      {failed && <Problem>{t("Failed")}</Problem>}
+      {failed && <Problem>{failed}</Problem>}
       <footer>
         <ActionButton disabled={saving} onClick={close}>
           {t("Cancel")}
@@ -381,7 +383,8 @@ function SendSettings({ current, close }: { current: Settings; close: () => void
   const actions = useActions()
   const [selected, setSelected] = useState<string[]>([])
   const [sending, setSending] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const catalog = useCoreCatalog()
+  const [failed, setFailed] = useState<string | null>(null) // 断られた理由（訳した文）
   const hosts = peers.filter(p => p.sendable && selected.includes(p.hostId)).map(p => p.hostId)
   const args = { id: current.id, expected: snapshot(current), hosts }
   const allowed = useAllowedOn(SEND.id, args).ok
@@ -391,7 +394,7 @@ function SendSettings({ current, close }: { current: Settings; close: () => void
     const result = await actions.performConfirmed(SEND.id, args)
     if (result.ok) close()
     else {
-      setFailed(true)
+      setFailed(t(refusalMessage(catalog, result, kit.message("Delivery failed"))))
       setSending(false)
     }
   }
@@ -412,7 +415,7 @@ function SendSettings({ current, close }: { current: Settings; close: () => void
           </label>
         ))}
       </div>
-      {failed && <Problem>{t("Delivery failed")}</Problem>}
+      {failed && <Problem>{failed}</Problem>}
       <footer>
         <ActionButton disabled={sending} onClick={close}>
           {t("Cancel")}

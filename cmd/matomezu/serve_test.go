@@ -177,6 +177,23 @@ func TestWaitWhileLocked(t *testing.T) {
 	if s, err := waitWhileLocked(h, time.Now()); s != nil || err == nil || !strings.Contains(err.Error(), "still starting") {
 		t.Fatalf("while locked = %+v, %v", s, err)
 	}
+	// つなぎ方があるのに断られたままなら、起動の途中とは言わず、最後の答えを添える
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusUnauthorized) }))
+	defer ts.Close()
+	if err := h.WriteServer(home.Server{URL: ts.URL + "/", Token: "t"}); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := waitWhileLocked(h, time.Now()); s != nil || err == nil || !strings.Contains(err.Error(), "401") || strings.Contains(err.Error(), "still starting") || strings.Contains(err.Error(), "sandbox") {
+		t.Fatalf("while refused = %+v, %v", s, err)
+	}
+	// つながらないままなら、つながらない訳と、制限の外で流す案内を添える
+	closed := closedServer(t)
+	if err := h.WriteServer(*closed); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := waitWhileLocked(h, time.Now()); s != nil || err == nil || !strings.Contains(err.Error(), strings.TrimSuffix(closed.URL, "/")) || !strings.Contains(err.Error(), "outside the sandbox") {
+		t.Fatalf("while unreachable = %+v, %v", s, err)
+	}
 	time.AfterFunc(300*time.Millisecond, func() { lock.Unlock() })
 	if s, err := waitWhileLocked(h, time.Now().Add(10*time.Second)); s != nil || err != nil {
 		t.Fatalf("after unlocking = %+v, %v", s, err)
@@ -267,5 +284,24 @@ func TestLoopbackOnly(t *testing.T) {
 		if got := loopbackOnly(); got != want {
 			t.Errorf("%s=%q: loopbackOnly() = %v, want %v", loopbackOnlyEnv, v, got, want)
 		}
+	}
+}
+
+// 立っている常駐につながらず、起動も断られたら、立っているとだけ言わずに、つながらない訳を添える
+func TestUnreachableTellsWhy(t *testing.T) {
+	h := openTestHome(t, t.TempDir())
+	running := home.ErrRunning.Error()
+	if err := unreachable(h, running); err != nil {
+		t.Errorf("no server.json: %v", err)
+	}
+	s := closedServer(t)
+	if err := h.WriteServer(*s); err != nil {
+		t.Fatal(err)
+	}
+	if err := unreachable(h, running); err == nil || !strings.Contains(err.Error(), "could not reach it") || !strings.Contains(err.Error(), strings.TrimSuffix(s.URL, "/")) {
+		t.Errorf("closed server: %v", err)
+	}
+	if err := unreachable(h, "another reason"); err != nil {
+		t.Errorf("another reason: %v", err)
 	}
 }

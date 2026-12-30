@@ -55,7 +55,19 @@ func TestAutoReviewDecoration(t *testing.T) {
 			}
 		})
 	}
-	if got := AutoReviewDecoration(t.TempDir(), ""); got != nil {
-		t.Errorf("without %%APPDATA%%: %v", got)
+}
+
+func TestMoltenDir(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ system, home, appData, want string }{
+		{"windows", "h", "a", filepath.Join("a", "Cursor", "molten")},
+		{"windows", "h", "", filepath.Join("h", "AppData", "Roaming", "Cursor", "molten")},
+		{"darwin", "h", "", filepath.Join("h", "Library", "Application Support", "Cursor", "molten")},
+		{"linux", "h", "", ""},
+		{"darwin", "", "", ""},
+	} {
+		if got := moltenDir(c.system, c.home, c.appData); got != c.want {
+			t.Errorf("%+v: %q", c, got)
+		}
 	}
 }

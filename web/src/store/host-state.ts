@@ -341,6 +341,8 @@ export interface AiProgram {
   title: string
   command: string
   asksHookTrust: boolean
+  // 部品を入れる利用者に知らせておく事の名前（常駐の AIProgram の Tips）。無ければ無い
+  tips?: readonly string[]
   // 参加する会話を開く、端末で打つコマンド。決まった開き方が無ければ無い
   open?: string
 }

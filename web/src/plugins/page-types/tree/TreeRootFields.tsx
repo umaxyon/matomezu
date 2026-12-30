@@ -79,6 +79,7 @@ export function TreeRootFields({ page, disabled, refused }: PageSettingsPaneProp
           label={t("Draw on paper row")}
           checked={root.showBody === true}
           disabled={showBodyRefused !== NO_REFUSAL}
+          keepsValue
           onChange={showBody => toastRefused(write({ showBody }))}
         />
       </Line>

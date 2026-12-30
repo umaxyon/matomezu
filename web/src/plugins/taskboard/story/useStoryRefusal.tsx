@@ -9,14 +9,18 @@ export function useStoryRefusal() {
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
   const [refused, setRefused] = useState<string | null>(null)
-  const check = (d: { ok: boolean; reason?: string; permission?: string | symbol }) =>
+  const check = (d: { ok: boolean; reason?: string; kind?: string | symbol; permission?: string | symbol }) =>
     setRefused(
       d.ok
         ? null
         : t(
             refusalMessage(
               catalog,
-              { reason: d.reason ?? "", ...(d.permission === undefined ? {} : { permission: d.permission }) },
+              {
+                ...(d.kind === undefined ? {} : { kind: d.kind }),
+                reason: d.reason ?? "",
+                ...(d.permission === undefined ? {} : { permission: d.permission }),
+              },
               kit.message("The story could not be changed"),
             ),
           ),
