@@ -182,6 +182,7 @@
 - `isPairedHost`
 - `isPaletteName`
 - `isReceiverPayload`
+- `isUntangled`
 - `isUser`
 - `isWorkroomPage`
 - `isZoomWheel`
@@ -415,6 +416,7 @@
 - `richText`
 - `richWidth`
 - `roomOf`
+- `runsAlongAnyEdge`
 - `runsAlongEdge`
 - `SCRAP_AREA_AI`
 - `SCRAP_SCALE_MAX`

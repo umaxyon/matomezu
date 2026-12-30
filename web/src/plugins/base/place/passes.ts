@@ -64,7 +64,7 @@ const EDGE_RUN = 24
 const overlapLength = (a: number, b: number, lo: number, hi: number) =>
   Math.max(0, Math.min(hi, Math.max(a, b)) - Math.max(lo, Math.min(a, b)))
 
-// 点の並び pts が、矩形 r の縁から EDGE_NEAR より遠くにしか無いか（線を引くたびにページの全部の形と比べるので、縁ごとに測る前に外枠で外す）
+// 点の並び pts が、矩形 r の縁から EDGE_NEAR より遠くにしか無いか（線と形の組ごとに呼ぶので、縁ごとに測る前に外枠で外す）
 function farFrom(pts: readonly Point[], r: Rect): boolean {
   let x0 = Infinity,
     y0 = Infinity,
@@ -84,7 +84,7 @@ function edgeRunOf(pts: readonly Point[], r: Rect): number {
   if (farFrom(pts, r)) return 0
   const right = r.x + r.w,
     bottom = r.y + r.h
-  // 上・下・左・右の縁ごとに、並んで走る長さを足す（候補の形ごとに全部の形と比べるので、点や配列を作らない）
+  // 上・下・左・右の縁ごとに、並んで走る長さを足す（線と形の組ごとに呼ぶので、点や配列を作らない）
   let topRun = 0,
     bottomRun = 0,
     leftRun = 0,
@@ -104,6 +104,55 @@ function edgeRunOf(pts: readonly Point[], r: Rect): number {
     }
   }
   return Math.max(topRun, bottomRun, leftRun, rightRun)
+}
+
+// 座標（列なら x、行なら y）→ その近くを通る縁の、[縁の番号, 始まり, 終わり] を続けて並べた物
+interface EdgesNear {
+  x: Map<number, number[]>
+  y: Map<number, number[]>
+}
+
+// 矩形の並びごとの、近くを通る縁の覚え（同じ並びでたくさんの点の並びを確かめるので、区間の乗る列や行ごとに 1 度だけ探す）
+const edgesKept = new WeakMap<readonly Rect[], EdgesNear>()
+
+// 矩形 rects の縁のうち、向き on の座標 v から EDGE_NEAR 以内を通る物
+function edgesNear(rects: readonly Rect[], on: "x" | "y", v: number): number[] {
+  const kept = edgesKept.get(rects) ?? { x: new Map<number, number[]>(), y: new Map<number, number[]>() }
+  edgesKept.set(rects, kept)
+  const hit = kept[on].get(v)
+  if (hit) return hit
+  const out: number[] = []
+  rects.forEach((r, i) => {
+    const [near, far, lo, hi] = on === "y" ? [r.y, r.y + r.h, r.x, r.x + r.w] : [r.x, r.x + r.w, r.y, r.y + r.h]
+    const first = i * 4 + (on === "y" ? 0 : 2)
+    if (Math.abs(v - near) <= EDGE_NEAR) out.push(first, lo, hi)
+    if (Math.abs(v - far) <= EDGE_NEAR) out.push(first + 1, lo, hi)
+  })
+  kept[on].set(v, out)
+  return out
+}
+
+// 点の並び pts が、矩形の並び rects のどれかの縁を走るか（どれか 1 つでも runsAlongEdge に当たるのと同じ答え）。
+// 並びごとに縁を覚えるので、rects には書き換えない並びを渡す
+export function runsAlongAnyEdge(pts: readonly Point[], rects: readonly Rect[]): boolean {
+  let runs: Map<number, number> | null = null // 縁の番号 → 並んで走る長さの和
+  for (let i = 1; i < pts.length; i++) {
+    const p = pts[i - 1] as Point,
+      q = pts[i] as Point
+    const on = p.y === q.y ? "y" : p.x === q.x ? "x" : null
+    if (!on) continue
+    const [from, to] = on === "y" ? [p.x, q.x] : [p.y, q.y]
+    const edges = edgesNear(rects, on, p[on])
+    for (let k = 0; k < edges.length; k += 3) {
+      const run = overlapLength(from, to, edges[k + 1] as number, edges[k + 2] as number)
+      if (run === 0) continue
+      runs ??= new Map()
+      const sum = (runs.get(edges[k] as number) ?? 0) + run
+      if (sum >= EDGE_RUN) return true
+      runs.set(edges[k] as number, sum)
+    }
+  }
+  return false
 }
 
 // 点の並び pts が、矩形 r の縁を走るか（r の中を通るときは横切りなので、呼ぶ側で先に passes を見る）
