@@ -204,6 +204,18 @@ const responses: Wire = {
 // namespace の中のツールの名前を 1 つの文字列で持つときの境
 const NAMESPACE = "\u0000_"
 
+// 口（path の終わり）に合う形で要求を読み、返事を決める。会話の口でなければ undefined
+// biome-ignore lint/suspicious/noExplicitAny: 製品の要求の形
+export function answer(script: Script, path: string, headers: Headers, body: any) {
+  const wire = Object.entries({ "/messages": messages, "/responses": responses, "/chat/completions": completions }).find(([end]) =>
+    path.endsWith(end),
+  )?.[1]
+  if (!wire) return undefined
+  const ask = wire.read(body, headers)
+  const reply = script.decide(ask)
+  return { ask, reply, sse: wire.write(body.model ?? "fake", reply) }
+}
+
 export interface Fake {
   url: string
   quietFor(): number // 最後の要求からたった ms
@@ -219,14 +231,10 @@ export function startFake(script: Script, log: (line: object) => void): Fake {
     async fetch(req) {
       if (req.method !== "POST") return Response.json({ object: "list", data: [] })
       last = performance.now()
-      const path = new URL(req.url).pathname
-      const wire = path.endsWith("/messages") ? messages : path.endsWith("/responses") ? responses : completions
-      if (wire === completions && !path.endsWith("/chat/completions")) return Response.json({ input_tokens: 1000 })
-      const body = await req.json()
-      const ask = wire.read(body, req.headers)
-      const reply = script.decide(ask)
-      log({ at: new Date().toISOString(), ...ask, reply })
-      return new Response(wire.write(body.model ?? "fake", reply), { headers: { "Content-Type": "text/event-stream" } })
+      const got = answer(script, new URL(req.url).pathname, req.headers, await req.json())
+      if (!got) return Response.json({ input_tokens: 1000 }) // 文の数を数える口など
+      log({ at: new Date().toISOString(), ...got.ask, reply: got.reply })
+      return new Response(got.sse, { headers: { "Content-Type": "text/event-stream" } })
     },
   })
   return { url: `http://127.0.0.1:${server.port}/v1`, quietFor: () => performance.now() - last, stop: () => server.stop(true) }

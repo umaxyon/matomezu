@@ -1,5 +1,5 @@
 // 端末の画面に、人の代わりに打って読む道具
-import { afterEach, expect, test } from "bun:test"
+import { afterEach, beforeEach, expect, test } from "bun:test"
 import { spawn, spawnSync } from "node:child_process"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -7,8 +7,12 @@ import { join } from "node:path"
 import { inTmux, screenOf, shows, typeIn } from "../../eval/environments/tool/tmux"
 
 const hasTmux = spawnSync("tmux", ["-V"]).status === 0
-const dir = mkdtempSync(join(tmpdir(), "tmux-test-"))
-const socket = join(dir, "t")
+let dir = ""
+let socket = ""
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "tmux-test-"))
+  socket = join(dir, "t")
+})
 afterEach(() => {
   spawnSync("tmux", ["-S", socket, "kill-server"])
   rmSync(dir, { recursive: true, force: true })
@@ -26,6 +30,19 @@ test.skipIf(!hasTmux)(
     expect(screenOf(socket).indexOf("ready")).toBeLessThan(screenOf(socket).indexOf("got<"))
     await typeIn(socket, "x", s => s.includes("got<"))
     expect(await closed).toBe(0)
+  },
+  30_000,
+)
+
+test.skipIf(!hasTmux)(
+  "名前を知っている問いは、その選択肢まで動かして選んでから打つ",
+  async () => {
+    // 下の矢印（3 字）が来るまで 1 行目を選んでいる問い
+    const program = `stty -icanon -echo; printf "Trust?\\n› No\\n  Yes\\n"; head -c 3 >/dev/null; clear; printf "Trust?\\n  No\\n› Yes\\n"; head -c 1 >/dev/null; clear; stty icanon echo; echo ready; read a; echo "got<$a>"; read b`
+    const [cmd = "", ...args] = inTmux(socket, dir, `sh -c '${program}'`)
+    spawn(cmd, args, { stdio: "ignore" })
+    await typeIn(socket, "参加して", s => s.includes("ready"), [{ asks: "Trust?", label: "Yes" }])
+    await shows(socket, "got<参加して>")
   },
   30_000,
 )
