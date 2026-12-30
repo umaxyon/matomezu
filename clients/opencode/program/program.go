@@ -11,6 +11,10 @@ import (
 // Package は、opencode のプラグインの npm のパッケージの名前（opencode plugin add で入れる）
 const Package = "matomezu-opencode"
 
+// TipPersonalInstructions は、opencode が、自分用の AGENTS.md が無いと Claude Code 用の個人の指示（~/.claude/CLAUDE.md）も、使っているモデルに送る事を、
+// 部品を入れる利用者に知らせる Tips の名前（文は画面の「AI を参加させる」が持つ）
+const TipPersonalInstructions = "opencode-personal-instructions"
+
 // PluginRootEnv は、プラグインが matomezu を動かすときに入れる、プラグインのフォルダの環境変数（その package.json の版が、プラグインの版）
 const PluginRootEnv = "MATOMEZU_OPENCODE_PLUGIN_ROOT"
 

@@ -772,6 +772,9 @@ export const ZH_CN_BASE = {
     "在安装了 matomezu 的终端中运行此命令",
   "@matomezu/base:If {name} asks you to trust hooks in the first conversation, allow it":
     "如果 {name} 在首次对话中询问是否信任钩子，请允许",
+  "@matomezu/base:Tips": "提示",
+  "@matomezu/base:Without ~/.config/opencode/AGENTS.md, opencode also sends ~/.claude/CLAUDE.md (your personal instructions for Claude Code) to the model you use.\nIf you do not want that, make an AGENTS.md there (it can be empty).":
+    "如果没有 ~/.config/opencode/AGENTS.md，opencode 也会把 ~/.claude/CLAUDE.md（您为 Claude Code 写的个人指令）发送给所用的模型。\n如果不想发送，请在该处创建 AGENTS.md（可以为空）。",
   "@matomezu/base:Open a new session in the AI program and ask it this": "在 AI 程序中打开新会话，并这样请求",
   "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":
     "在工作文件夹的终端中，用此命令打开 {name}",

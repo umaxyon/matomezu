@@ -797,6 +797,9 @@ export const ES_BASE = {
     "En el terminal donde instaló matomezu, ejecute este comando",
   "@matomezu/base:If {name} asks you to trust hooks in the first conversation, allow it":
     "Si {name} le pide confiar en los hooks en la primera conversación, permítalo",
+  "@matomezu/base:Tips": "Consejos",
+  "@matomezu/base:Without ~/.config/opencode/AGENTS.md, opencode also sends ~/.claude/CLAUDE.md (your personal instructions for Claude Code) to the model you use.\nIf you do not want that, make an AGENTS.md there (it can be empty).":
+    "Sin ~/.config/opencode/AGENTS.md, opencode también envía ~/.claude/CLAUDE.md (sus instrucciones personales para Claude Code) al modelo que usa.\nSi no lo desea, cree ahí un AGENTS.md (puede estar vacío).",
   "@matomezu/base:Open a new session in the AI program and ask it this":
     "Abra una sesión nueva en el programa de IA y pídale esto",
   "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":
