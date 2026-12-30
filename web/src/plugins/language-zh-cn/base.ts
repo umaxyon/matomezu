@@ -355,6 +355,7 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Down only": "仅向下",
   "@matomezu/base:All ways": "所有方向",
   "@matomezu/base:The shapes do not fit on the paper": "图形无法放入纸张",
+  "@matomezu/base:The lines do not fit on the paper": "线条无法放入纸张",
   "@matomezu/base:Page list": "页面列表",
   "@matomezu/base:Lock book": "锁定册",
   "@matomezu/base:Unlock book": "解锁册",

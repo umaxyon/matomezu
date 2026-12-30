@@ -361,6 +361,7 @@ export const KO_BASE = {
   "@matomezu/base:Down only": "아래",
   "@matomezu/base:All ways": "모두",
   "@matomezu/base:The shapes do not fit on the paper": "도형이 용지에 맞지 않음",
+  "@matomezu/base:The lines do not fit on the paper": "선이 용지에 맞지 않음",
   "@matomezu/base:Page list": "페이지 목록",
   "@matomezu/base:Lock book": "북 잠금",
   "@matomezu/base:Unlock book": "북 잠금 해제",
