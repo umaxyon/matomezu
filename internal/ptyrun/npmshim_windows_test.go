@@ -33,6 +33,9 @@ func shimFolder(t *testing.T, name, text string, files ...string) string {
 		t.Fatal(err)
 	}
 	for _, file := range files {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, file)), 0o700); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.WriteFile(filepath.Join(dir, file), nil, 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -104,6 +107,8 @@ func TestCommandLineWithLineBreaks(t *testing.T) {
 		{name: "no program", text: shimNode, path: path},
 		{name: "not an exe", text: strings.ReplaceAll(shimExe, "ai.exe", "ai.cmd"), files: []string{`pkg\ai.cmd`}, path: path},
 		{name: "variable in the place", text: strings.ReplaceAll(shimExe, "ai.exe", "%X%.exe"), files: []string{`pkg\%X%.exe`}, path: path},
+		{name: "place not in ASCII", text: strings.ReplaceAll(shimExe, "ai.exe", "あ.exe"), files: []string{`pkg\あ.exe`}, path: path},
+		{name: "node.exe beside is a folder", text: strings.ReplaceAll(shimNode, `pkg\ai.js`, `node.exe\ai.js`), files: []string{`node.exe\ai.js`}, path: path},
 		{name: "added line", text: shimNode + "echo done\r\n", files: []string{`pkg\ai.js`}, path: path},
 		{name: "option for node", text: strings.Replace(shimNode, `"%_prog%"  `, `"%_prog%" --no-warnings `, 1), files: []string{`pkg\ai.js`}, path: path},
 		{name: "pnpm", text: "@SETLOCAL\r\n@IF EXIST \"%~dp0\\node.exe\" (\r\n  \"%~dp0\\node.exe\"  \"%~dp0\\pkg\\ai.js\" %*\r\n) ELSE (\r\n  @SET PATHEXT=%PATHEXT:;.JS;=;%\r\n  node  \"%~dp0\\pkg\\ai.js\" %*\r\n)\r\n", files: []string{`pkg\ai.js`}, path: path},
