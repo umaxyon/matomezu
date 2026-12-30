@@ -1,7 +1,7 @@
 // AI に伝えるスタンドの状態: 書いている伝言・タブ・送り先
 
 import type { Anchors } from "../../../core/annotation"
-import type { ImageBatch } from "../image-attach/image-batch"
+import { batchesAfter, type ImageBatch } from "../image-attach/image-batch"
 import { kit } from "../kit"
 import { NEW_NOTE } from "./ids"
 import type { NoteOn } from "./note-on"
@@ -51,9 +51,8 @@ export type NewNoteState = Extract<NoteStandState, { note: typeof NEW_NOTE }>
 // スタンド stand で、画像のまとまり batch を置き始めた（running が真）か、置き終えたあとの状態。置き終えたのが、このスタンドで置き始めた物でなければ変えない
 export function withImageBatch(stand: NoteStandState, batch: ImageBatch, running: boolean): NoteStandState {
   const { putting = [], ...rest } = stand
-  if (running) return { ...stand, putting: [...putting, batch] }
-  if (!putting.includes(batch)) return stand
-  const left = putting.filter(b => b !== batch)
+  const left = batchesAfter(putting, batch, running)
+  if (left === putting) return stand
   return (left.length > 0 ? { ...rest, putting: left } : rest) as NoteStandState
 }
 

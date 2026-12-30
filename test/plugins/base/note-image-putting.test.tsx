@@ -6,6 +6,8 @@ import { screenOfStage } from "../../../web/src/core/window"
 import { NOTE_STAND } from "../../../web/src/plugins/base/note"
 import type { NoteStandState } from "../../../web/src/plugins/base/note/note-stand"
 import { pluginValueOf } from "../../../web/src/store/plugin-state"
+import { pasteImages, slowAssets } from "../../image-putting"
+import { drawingPage, testBook } from "../../lineup"
 import { renderScreen } from "../../screen"
 import { joinedWorkroom } from "../../support"
 
@@ -130,4 +132,62 @@ test("付けた伝言を直しているときも、画像を置き終えるま�
   const closed = stand()
   await finish()
   expect(stand()).toEqual(closed)
+})
+
+// 箱のあるページ p1 と、ほかのページ p2 のブックで、箱に伝言を書き始める。画像は finishAll を呼ぶまで置き終えない
+function slowNote() {
+  const { assetsHost, finishAll } = slowAssets()
+  const store = renderScreen({
+    books: [testBook("b1", "図", [drawingPage("p1", { title: "一" }), drawingPage("p2", { title: "二" })])],
+    assetsHost,
+  })
+  let box = ""
+  act(() => {
+    const done = store.actions.perform(
+      "@matomezu/paper:item-place",
+      { item: "@matomezu/box:shape-nest-box", at: { x: 40, y: 40 } },
+      { page: "p1" },
+    )
+    box = done.ok ? (done.result as { item: string }).item : ""
+    joinedWorkroom(store)
+  })
+  act(() => void store.actions.command("s1", "@matomezu/base:tell-ai", box))
+  const area = () => screen.getByRole("textbox", { name: "伝言", hidden: true })
+  const images = () => {
+    const state = store.state.getState()
+    const stand = pluginValueOf(state.pluginValues, screenOfStage(state.window, "s1")!.id, NOTE_STAND)
+    return (stand as NoteStandState).images ?? []
+  }
+  // ページ p2 へ移って p1 に戻る
+  const leaveAndReturn = () => {
+    act(() => store.actions.openPage("s1", "p2"))
+    expect(screen.queryByRole("textbox", { name: "伝言", hidden: true })).toBeNull()
+    act(() => store.actions.openPage("s1", "p1"))
+  }
+  return { store, area, finishAll, images, leaveAndReturn }
+}
+
+test("置いている途中でほかのページへ移って戻っても、3 枚を超えて足せない", async () => {
+  const { area, finishAll, images, leaveAndReturn } = slowNote()
+  pasteImages(area(), 3)
+  leaveAndReturn()
+  expect(screen.queryByRole("button", { name: "添付＋", hidden: true })).toBeNull()
+  pasteImages(area(), 3)
+  expect(screen.queryByText("画像は 3 枚までです")).not.toBeNull()
+  await finishAll()
+  expect(images()).toHaveLength(3)
+})
+
+test("付けた伝言を直しているときも、移って戻って 3 枚を超えて足せない", async () => {
+  const { store, area, finishAll, images, leaveAndReturn } = slowNote()
+  fireEvent.change(area(), { target: { value: "見て" } })
+  act(() => void store.actions.command("s1", SEND))
+  const note = store.state.getState().annotations.p1![0]!.id
+  act(() => void store.actions.command("s1", "@matomezu/base:note-open", { note, page: "p1" }))
+  pasteImages(area(), 3)
+  leaveAndReturn()
+  pasteImages(area(), 3)
+  expect(screen.queryByText("画像は 3 枚までです")).not.toBeNull()
+  await finishAll()
+  expect(images()).toHaveLength(3)
 })

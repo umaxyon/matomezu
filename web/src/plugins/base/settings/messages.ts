@@ -159,6 +159,10 @@ export const SETTINGS_MESSAGES = defineMessages({
     ja: "⚠ プラグインのフォルダか zip を落としてください",
   },
   "⚠ The folder could not be read": { en: "⚠ The folder could not be read", ja: "⚠ フォルダを読めませんでした" },
+  "⚠ It does not fit this version of matomezu. Update the one that is older": {
+    en: "⚠ It does not fit this version of matomezu. Update the one that is older",
+    ja: "⚠ この matomezu の版に合いません。古い方を更新してください",
+  },
   "⚠ It could not be read. Ask the AI for the reason": {
     en: "⚠ It could not be read. Ask the AI for the reason",
     ja: "⚠ 読めませんでした。理由は AI に聞いてください",

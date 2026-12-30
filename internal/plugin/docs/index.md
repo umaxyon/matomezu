@@ -46,6 +46,7 @@
 - `backyardBookIn`
 - `backyardEntryIn`
 - `backyardPageMetasIn`
+- `batchesAfter`
 - `BELOW_CALLER`
 - `BINDER_BACKGROUND_LAID`
 - `binderBackgroundLaidOf`
@@ -181,6 +182,7 @@
 - `isPairedHost`
 - `isPaletteName`
 - `isReceiverPayload`
+- `isUntangled`
 - `isUser`
 - `isWorkroomPage`
 - `isZoomWheel`
@@ -414,6 +416,7 @@
 - `richText`
 - `richWidth`
 - `roomOf`
+- `runsAlongAnyEdge`
 - `runsAlongEdge`
 - `SCRAP_AREA_AI`
 - `SCRAP_SCALE_MAX`
@@ -671,6 +674,7 @@
 - `HtmlElement`
 - `HtmlNode`
 - `HtmlText`
+- `ImageBatch`
 - `InPlaceDraft`
 - `InPlaceDraftState`
 - `ItemDef`
@@ -1323,6 +1327,7 @@
 - `usePointerDrag`
 - `usePreviewArchive`
 - `usePrintHold`
+- `useReadAnswerSheet`
 - `useReadPluginFile`
 - `useReadPluginImage`
 - `useReadPluginState`

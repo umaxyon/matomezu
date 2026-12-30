@@ -1,5 +1,6 @@
-/* スクリーン「用語提案」: 上に帯、その下に左の一覧と右の選んだ語のカード */
+/* スクリーン「用語提案」: 上に帯、その下に左の一覧と右の選んだ語のカード（狭ければ上下に積む） */
 .screen {
+  container-type: inline-size;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -285,6 +286,10 @@
   border-top: 1px solid var(--skin-border);
   background: var(--skin-surface-muted);
 }
+/* 読んでいるカードのボタンの帯（.content の外に置く） */
+.detail > .buttons {
+  margin-inline: 0;
+}
 .buttons > button {
   flex-shrink: 1;
   min-width: 0;
@@ -312,4 +317,28 @@
 }
 .link:hover {
   text-decoration: underline;
+}
+/* 狭ければ一覧を上、カードを下に積む。読んでいるカードのボタンは、語の数や意味の長さによらず見えるように、スクロールする所の下端に貼り付ける */
+@container (width < 640px) {
+  .body {
+    flex-direction: column;
+  }
+  .list {
+    width: 100%;
+    max-height: 35%;
+    border-inline-end: none;
+    border-bottom: 1px solid var(--skin-border);
+  }
+  .details {
+    --details-padding: 12px;
+    padding: var(--details-padding);
+  }
+  /* hidden だと、中の帯が下端に貼り付かない */
+  .detail {
+    overflow: clip;
+  }
+  .detail > .buttons {
+    position: sticky;
+    bottom: calc(-1 * var(--details-padding));
+  }
 }

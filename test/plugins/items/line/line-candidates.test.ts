@@ -1,11 +1,17 @@
 // 線の候補の探し方（route-avoid.ts）を、位置の組み合わせを全部試す素直な探し方と照らす
 import { expect, test } from "bun:test"
 import type { Point } from "../../../../web/src/plugin-api"
-import { passes, runsAlongEdge } from "../../../../web/src/plugins/base"
+import { passes, runsAlongAnyEdge, runsAlongEdge } from "../../../../web/src/plugins/base"
 import type { Rect } from "../../../../web/src/plugins/items/line/geom"
 import { fewestCandidate, MAX_BENDS, routeCandidates } from "../../../../web/src/plugins/items/line/route-avoid"
 import { endSide, fixedAts, fixedPlaces } from "../../../../web/src/plugins/items/line/route-ends"
-import { type Axis, LOOP_DEPTH, type RouteInput, shapePoints } from "../../../../web/src/plugins/items/line/route-shape"
+import {
+  type Axis,
+  blockedByAny,
+  LOOP_DEPTH,
+  type RouteInput,
+  shapePoints,
+} from "../../../../web/src/plugins/items/line/route-shape"
 
 const MARGIN = 12
 
@@ -131,4 +137,31 @@ test("選ぶ形は、全部の候補から、折れ目の少ない・短い・�
     expect(fewestCandidate(r, best.bends - 1)).toBeNull()
   }
   expect(picked).toBeGreaterThan(40)
+})
+
+test("箱の並びをまとめて確かめる答えは、箱を 1 つずつ確かめた答えと同じ（斜めの線・長さ 0 の区間も）", () => {
+  const r = randomOf(5)
+  const count = { runs: 0, blocked: 0, clear: 0 }
+  for (let i = 0; i < 60; i++) {
+    const boxes: Rect[] = Array.from({ length: 6 }, () => ({ x: r(30) * 8, y: r(30) * 8, w: 40 + r(5), h: 30 + r(5) }))
+    for (let k = 0; k < 30; k++) {
+      const pts: Point[] = [{ x: r(60) * 5, y: r(60) * 5 }]
+      for (let n = 0; n < 4; n++) {
+        const p = pts[pts.length - 1]!
+        const turn = r(8)
+        if (turn === 0) pts.push({ x: r(60) * 5, y: r(60) * 5 })
+        else pts.push(turn % 2 ? { x: r(60) * 5, y: p.y } : { x: p.x, y: r(60) * 5 })
+      }
+      const runs = boxes.some(o => runsAlongEdge(pts, o))
+      const blocked = runs || boxes.some(o => passes(pts, o))
+      expect(runsAlongAnyEdge(pts, boxes)).toBe(runs)
+      expect(blockedByAny(pts, boxes)).toBe(blocked)
+      if (runs) count.runs++
+      if (blocked) count.blocked++
+      else count.clear++
+    }
+  }
+  expect(count.runs).toBeGreaterThan(100)
+  expect(count.blocked - count.runs).toBeGreaterThan(100)
+  expect(count.clear).toBeGreaterThan(100)
 })
