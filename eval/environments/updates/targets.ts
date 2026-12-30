@@ -301,10 +301,12 @@ const MUSE: Depends[] = [
     file: "clients/muse/program/approval.go",
     names: ["approval-policy.json", "local_persistent", "tool_action", "Always allow this MCP tool"],
   },
-  { file: "clients/muse/program/program.go", names: ["session-message", "target_gone", "MUSE_SESSION_ID"] },
+  { file: "clients/muse/program/program.go", names: ["MUSE_SESSION_ID"] },
   { file: "clients/muse/program/hook.go", names: ["session_message", "submit_reminder_decision", "PreLLMCall"] },
   { file: "clients/muse/program/run.go", names: ["can't run while a turn is active"] },
 ]
+// Windows の Muse は会話間の送信を断るので、matomezu は使わない（docs/manual-checks.md の M-1013）
+const MUSE_SEND: Depends = { file: "clients/muse/program/program.go", names: ["session-message", "target_gone"] }
 const museKnown = (repo: string) =>
   need(
     readFileSync(join(repo, "clients/muse/program/approval.go"), "utf8").match(
@@ -462,7 +464,7 @@ export const TARGETS: Target[] = [
       os,
       release: muse(artifact),
       open: plain,
-      depends: MUSE,
+      depends: os === "windows" ? MUSE : [...MUSE, MUSE_SEND],
       ...(known ? { known } : {}),
     }),
   ),
