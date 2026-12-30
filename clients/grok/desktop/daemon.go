@@ -1,7 +1,7 @@
 package desktop
 
 // アプリの裏の daemon（会話を動かすプロセス）の口。会話を起こす・名前の変更・クリア・コンパクトを頼むのに使う。
-// アプリが公式に約束した口ではないので、頼る所はこのファイルと、つなぎ方の daemon_dial_*.go と、文に添える設定の autoreview.go に閉じ、知らない形なら使えないとする。
+// アプリが公式に約束した口ではないので、頼る所はこのファイルと、つなぎ方の daemon_dial_*.go と、文に添える設定の autoreview.go と、起こす手順の wake.go と、クリアとコンパクトの refresh.go に閉じ、知らない形なら使えないとする。
 // 鍵は要らず、利用者本人だけが開ける。形の出どころは、アプリ 3.36.4 の extensions/cursor-agent-host の 9544.js（名前の決め方）と
 // daemon.cjs（agent.v1.AgentHostService）と、実物の答え
 
@@ -174,6 +174,9 @@ type daemonSession struct {
 	Workspace   struct {
 		Folders []string `json:"workspacePaths"`
 	} `json:"workspace"`
+	Marks struct {
+		Archived bool `json:"isArchived"`
+	} `json:"marks"`
 }
 
 // session は、会話 id の様子（しまった会話も。要る項目の無い答えは、知らない形として失敗にする）

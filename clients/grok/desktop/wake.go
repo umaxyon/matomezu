@@ -193,7 +193,7 @@ func (k *Wakes) Deliver(w aiwire.WakeOut) (result agentio.Result, held bool) {
 	return agentio.Woken, false
 }
 
-// Opened は、アプリが今開いている会話を答える（確かめられなければ空）。預けた知らせの会話が開かれていたら、流し直すよう頼む
+// Opened は、アプリが今開いている会話を答える（確かめられなければ空。しまった会話は、開いているか確かめていないので入れない）。預けた知らせの会話が開かれていたら、流し直すよう頼む
 func (k *Wakes) Opened() []string {
 	ctx, cancel := context.WithTimeout(context.Background(), wakeCallMost)
 	defer cancel()
@@ -204,7 +204,7 @@ func (k *Wakes) Opened() []string {
 	}
 	var open []string
 	for _, s := range list {
-		if s.opened() {
+		if s.opened() && !s.Marks.Archived {
 			open = append(open, s.ID)
 		}
 	}

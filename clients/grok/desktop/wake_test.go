@@ -98,11 +98,12 @@ func TestWakesDeliver(t *testing.T) {
 	}
 }
 
-// 開かれていない会話の知らせは預け、開かれたら、届くまで流し直しを頼む
+// 開かれていない会話の知らせは預け、開かれたら、届くまで流し直しを頼む。しまった会話は、開いている会話に入れない
 func TestWakesHoldUntilOpened(t *testing.T) {
 	t.Parallel()
 	c := map[string]any{}
-	f := &fakeDaemon{list: listing(map[string]map[string]any{"C": c, "D": {"lastEventId": "3"}, "E": {"lastEventId": "0"}})}
+	f := &fakeDaemon{list: listing(map[string]map[string]any{"C": c, "D": {"lastEventId": "3"}, "E": {"lastEventId": "0"},
+		"F": {"lastEventId": "3", "marks": map[string]any{"isArchived": true}}})}
 	var again []string
 	lost := true
 	k := &Wakes{Daemon: f.serve(t), Again: func(w aiwire.WakeOut) error {
