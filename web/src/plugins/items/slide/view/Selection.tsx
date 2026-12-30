@@ -1,7 +1,7 @@
-// 選んだ描画シェイプの上に出す物: 枠線・四隅と四辺のつまみ・回すつまみ（右上の角の斜め外）と、そばに立つバー（スタンド。上に右の端をそろえて立て、上が足りなければ下。角度（線でない物は「水平に戻す」）・見た目の入力Form。どれも絵で、名前はポインタを置くと出る）。
+// 選んだ描画シェイプの上に出す物: 枠線・四隅と四辺のつまみ・回すつまみ（右上の角の斜め外）と、そばに立つバー（スタンド。右の端をそろえて上に立て、上が足りないか吹き出しの尾が上に出ていれば下。つまみは隠さない。角度（線でない物は「水平に戻す」）・見た目の入力Form。どれも絵で、名前はポインタを置くと出る）。
 // 字を書き換えている間は、どれも出さない（文字のバーだけにする）。
 // 枠とつまみは、アイテムと同じ位置・大きさ・角度でかける。大きさは画面の上で一定にする（紙の倍率 --paper-zoom で割る）。バーは傾けず、倍率でも変えない（スタンドが付いて動く）
-import { type CSSProperties, type RefObject, useLayoutEffect, useRef, useState } from "react"
+import { type CSSProperties, type RefObject, useCallback, useLayoutEffect, useRef, useState } from "react"
 import { NO_STATE, type Rect } from "../../../../plugin-api"
 import { useCommand, useCoreCatalog, useMessages, usePluginState, useResetPluginState } from "../../../../plugin-api/ui"
 import { NO_FIGURE, type STRETCH_BOTH, type Stretch } from "../../../base"
@@ -13,8 +13,8 @@ import { ANGLE_ICON, LEVEL_ICON } from "../icons"
 import { handlePointsOf, selectionRuleOf } from "../item-rules"
 import { kit } from "../kit"
 import { normalizeAngle, pointsOnPaper } from "../rect"
+import { barRoom, standsBelow, TURN_GRIP } from "../selection-bar"
 import { CURVE } from "../slide"
-import { TURN_GRIP, turnGripRoom } from "../turn-grip"
 import { AlignMenu } from "./AlignMenu"
 import styles from "./Selection.module.css"
 import { StyleFields, type StyleSubject, showsGroupBar } from "./StyleFields"
@@ -114,13 +114,7 @@ export function Selection({ item, zoom }: { item: SelectedItem; zoom: number }) 
         )}
       </div>
       {item.kind === CURVE.id ? <CurveHandles item={item} zoom={zoom} /> : <PointHandles item={item} />}
-      {(item.rotates || showsGroupBar(catalog, [item.kind])) && (
-        <Bar
-          item={item}
-          gripRoom={item.rotates && rule.turnGrip ? turnGripRoom(item.rect, item.rotation, zoom) : 0}
-          frame={frame}
-        />
-      )}
+      {(item.rotates || showsGroupBar(catalog, [item.kind])) && <Bar item={item} frame={frame} />}
     </>
   )
 }
@@ -132,61 +126,61 @@ const TURN_GRIP_VARS = {
   "--turn-grip-size": `${TURN_GRIP.size}px`,
 } as CSSProperties
 
-// バー: 右の端を枠の右の端にそろえて上に立てる。gripRoom は、回すつまみがバーの下に入るときに、バーを上げる画面の px。
-// 枠よりバーが広く、置ける範囲の端で右へ寄ると、回していなくてもつまみに重なる。そのときも、つまみの上まで上げる
-function Bar({
-  item,
-  gripRoom,
-  frame,
-}: {
-  item: SelectedItem
-  gripRoom: number
-  frame: RefObject<HTMLDivElement | null>
-}) {
+// バーが隠してはいけないつまみ（回すつまみ・点・曲線の点と曲がり・点を消す印）
+const KEPT_IN_SIGHT = "[data-rotate], [data-point], [data-curve-point], [data-curve-remove]"
+
+// 画面の上の四角
+const seenRect = (el: Element): Rect => {
+  const { x, y, width, height } = el.getBoundingClientRect()
+  return { x, y, w: width, h: height }
+}
+
+// バー: 右の端を枠の右の端にそろえて立てる。枠よりバーが広いと、置ける範囲の端で横へ寄るので、立った所を測って、隠すつまみの分だけ枠から離す
+function Bar({ item, frame }: { item: SelectedItem; frame: RefObject<HTMLDivElement | null> }) {
   const t = useMessages(kit)
+  const catalog = useCoreCatalog()
   const set = useCommand(SLIDE_SET.id)
-  const rule = selectionRuleOf(useCoreCatalog(), item.kind)
-  const [room, setRoom] = useState(gripRoom)
-  const bar = useRef<HTMLDivElement>(null)
-  // 選んだ物・枠の大きさ・傾き・回すつまみの分が替わったら、上げた分を捨てて測り直す
-  const place = `${item.id}:${item.rect.w}:${item.rect.h}:${item.rotation}:${gripRoom}`
-  const seen = useRef(place)
+  const rule = selectionRuleOf(catalog, item.kind)
+  const { points } = handlePointsOf(item.kind, { props: item.props, size: item.rect, catalog })
+  const below = standsBelow(item.rect, item.rotation, pointsOnPaper(item.rect, item.rotation, points))
+  const [room, setRoom] = useState({ above: 0, below: 0 })
+  const [bar, setBar] = useState<HTMLElement | null>(null)
+  const clear = useCallback(() => {
+    const box = frame.current
+    if (!bar || !box) return
+    const plate = seenRect(bar)
+    if (plate.w === 0 || plate.h === 0) return
+    const grips = [...(box.parentElement?.querySelectorAll(KEPT_IN_SIGHT) ?? [])].map(seenRect)
+    const next = barRoom(seenRect(box), grips, plate)
+    setRoom(now => (now.above === next.above && now.below === next.below ? now : next))
+  }, [bar, frame])
+  useLayoutEffect(clear) // つまみは描くたびに動きうる
+  // バーは、描いたあとにスタンドが置き直す
   useLayoutEffect(() => {
-    if (seen.current !== place && room !== gripRoom) {
-      seen.current = place
-      setRoom(gripRoom)
-      return
-    }
-    seen.current = place
-    const grip = frame.current?.querySelector("[data-rotate]")
-    if (!(grip instanceof HTMLElement)) return
-    const lift = () => {
-      const plate = bar.current
-      if (!plate) return
-      const g = grip.getBoundingClientRect()
-      const b = plate.getBoundingClientRect()
-      if (b.width === 0 || b.height === 0) return
-      const overlaps = b.left < g.right && g.left < b.right && b.top < g.bottom && g.top < b.bottom
-      if (!overlaps) return
-      const need = Math.ceil(b.bottom - g.top + 2)
-      if (need > 0) setRoom(now => now + need)
-    }
-    lift()
-    const moved = new MutationObserver(lift)
-    const plate = bar.current
-    for (let el: Element | null = plate; el; el = el.parentElement) {
+    if (!bar) return
+    const moved = new MutationObserver(clear)
+    for (let el: Element | null = bar; el; el = el.parentElement)
       moved.observe(el, { attributes: true, attributeFilter: ["style"] })
-    }
-    const sized = new ResizeObserver(lift)
-    sized.observe(grip)
-    if (plate) sized.observe(plate)
+    // 点を消す印は、バーを描き直さずに出入りする
+    if (frame.current?.parentElement) moved.observe(frame.current.parentElement, { childList: true })
+    const sized = new ResizeObserver(clear)
+    sized.observe(bar)
     return () => {
       moved.disconnect()
       sized.disconnect()
     }
-  }, [place, gripRoom, room, frame])
+  }, [bar, clear, frame])
   return (
-    <StandBar ref={bar} anchor={item.id} align="end" room={room} label={t("Change on slide")} data-bar>
+    <StandBar
+      ref={setBar}
+      anchor={item.id}
+      side={below ? "below" : "above"}
+      align="end"
+      room={room.above}
+      belowRoom={room.below}
+      label={t("Change on slide")}
+      data-bar
+    >
       {!item.rotates ? null : rule.angle === "level" ? (
         <StandBarButton
           aria-label={t("Level")}

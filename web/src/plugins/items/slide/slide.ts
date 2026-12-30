@@ -385,7 +385,7 @@ export const BLOCK_ARROW = kit.defineShape({
     heightAt: length => Math.max(ARROW_MIN.h, Math.min(240, (length * BLOCK_ARROW_SIZE.h) / BLOCK_ARROW_SIZE.w)),
   },
   [kit.name("handles")]: { of: () => AXIS_ENDS, moved: () => ({}), reframe: ALONG_AXIS },
-  [kit.name("selection")]: { grips: "height", angle: "number", turnGrip: false, squarable: false },
+  [kit.name("selection")]: { grips: "height", angle: "number", turnGrip: true, squarable: false },
   [kit.name("style-fields")]: ["text-color", "fill", "outline", "outline-width", "arrow-heads"], // 色は吹き出しの本体と同じ
   sizeOf: item => {
     const h = item.h ?? BLOCK_ARROW_SIZE.h
