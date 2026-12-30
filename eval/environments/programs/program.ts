@@ -23,7 +23,7 @@ export interface Hands {
   type(place: Place, text: string): Promise<void> // 窓に打って送る
   shows(place: Place, text: string): Promise<void> // 窓に出るまで待つ
   quit(place: Place, session: string): Promise<void> // 窓を閉じる。session は、次に開き直す会話
-  compact?: string // 窓に打つ、要約のコマンド（program.compact があれば使わない）
+  compact?: string[] // 要約のために窓に順に打つ文（program.compact があれば使わない）
   screen(place: Place): string // 今の窓の字（落ちたときに残す）
 }
 
@@ -54,6 +54,8 @@ export interface EnvProgram {
   // 窓に出ていない前の会話 session を別の窓で開き直し、文を送る（say が無いときだけ使う）
   // 返すのは、その窓を閉じる関数
   resume?(place: Place, session: string, text: string): Promise<() => Promise<void>>
+  // 窓に打つ、新しい会話にするコマンド。matomezu からクリアを頼めない製品だけに書く
+  clear?: string
   // 窓が、クリアのあとも前の会話を開いたままにする（その間、別の窓では開けない）。前の会話は、窓を閉じてから確かめる
   holdsCleared?: true
   // 会話 session を、製品の要約の機能で要約する（無ければ人が窓で要約のコマンドを打つ）

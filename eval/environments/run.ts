@@ -1,12 +1,14 @@
 // 環境（製品 × OS × デスクトップ版・端末版）を、同じ段と同じ合格の条件で確かめる。使い方は README.md
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs"
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { release } from "node:os"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import { ensureBinary, startResident } from "../drawing/tool/resident"
 import { buildOnLoopback } from "../follow/tool/far"
 import { opencodeDesktop, opencodeTerminal } from "./programs/opencode"
 import { claudeTerminal } from "./programs/claude"
 import { codexTerminal } from "./programs/codex"
+import { grokTerminal } from "./programs/grok"
+import { museTerminal } from "./programs/muse"
 import type { EnvProgram, Model } from "./programs/program"
 import { BACK, type Fake, order, Script, startFake } from "./tool/fake"
 import { outside } from "./tool/guard"
@@ -17,6 +19,8 @@ import { EnvUser } from "./tool/user"
 const PROGRAMS: Record<string, EnvProgram> = {
   "claude-terminal": claudeTerminal,
   "codex-terminal": codexTerminal,
+  "grok-terminal": grokTerminal,
+  "muse-terminal": museTerminal,
   "opencode-desktop": opencodeDesktop,
   "opencode-terminal": opencodeTerminal,
 }
@@ -38,8 +42,11 @@ const WORDS = ["あさがお", "ゆきだるま", "はなび", "みかづき", "
 const newWord = () => `${WORDS[Math.floor(Math.random() * WORDS.length)]}${Math.floor(1000 + Math.random() * 9000)}`
 
 async function run(name: string, program: EnvProgram, real: string | undefined, rebuild: boolean, auto: boolean): Promise<boolean> {
-  const cache = join(STATE, ".cache")
-  buildOnLoopback(join(import.meta.dir, "../.."), cache)
+  // ほかの worktree が同時に流しても、実行ファイルを取り合わないように分ける
+  const repo = join(import.meta.dir, "../..")
+  const cache = join(STATE, ".cache", basename(repo))
+  mkdirSync(cache, { recursive: true })
+  buildOnLoopback(repo, cache)
   // 実行ファイルは作り置きを使い回す。作ったときのコミットを横に書いておき、今と違えば作り直す
   const builtAt = join(cache, "matomezu.commit")
   const git = Bun.spawnSync(["git", "rev-parse", "--short=9", "HEAD"], { cwd: join(import.meta.dir, "../..") })
@@ -174,6 +181,14 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
     flow.clear = async () => {
       await idle()
       const before = script.now
+      if (program.clear) {
+        if (hands) await hands.type(place, program.clear)
+        else human(`窓で ${program.clear} を打つ`)
+        await Bun.sleep(hands ? 3_000 : 20_000) // 製品が新しい会話の id を matomezu に伝えるまで
+        const wake = await ping()
+        if (script.now === before) throw new Error("新しい会話に移っていない")
+        return `窓でクリアしたあと、新しい会話で ${wake}。前の会話: ${await refused(before, false)}`
+      }
       const code = newCode()
       await user.testerSays(`会話のクリアを頼む ${order("clear", code)}`)
       await until("クリアの頼みの答え", QUICK, () => script.callOf(code)?.result !== undefined)
@@ -192,7 +207,7 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
       await idle()
       const before = script.summaries
       if (program.compact) await program.compact(place, script.now)
-      else if (hands?.compact) await hands.type(place, hands.compact)
+      else if (hands?.compact) for (const text of hands.compact) await hands.type(place, text)
       else personOnly("窓で、製品の要約のコマンドを打つ")
       await until("要約", program.compact ? QUICK : wait, () => script.summaries > before)
       return ping()

@@ -23,7 +23,7 @@ AI のプログラムの環境（製品 × OS × デスクトップ版・端末�
 
 ## 道具で流す
 
-今あるのは、WSL の、Claude Code の端末版（`claude-terminal`）・Codex の端末版（`codex-terminal`）・OpenCode のデスクトップ版（`opencode-desktop`）と端末版（`opencode-terminal`）。
+今あるのは、WSL の、Claude Code の端末版（`claude-terminal`）・Codex の端末版（`codex-terminal`）・Grok Build の端末版（`grok-terminal`）・Muse Code の端末版（`muse-terminal`）・OpenCode のデスクトップ版（`opencode-desktop`）と端末版（`opencode-terminal`）。
 
 ```sh
 bun eval/environments/run.ts opencode-terminal                    # 1〜6 を偽のモデルで
@@ -32,9 +32,9 @@ bun eval/environments/run.ts opencode-terminal --auto             # 人の代わ
 bun eval/environments/run.ts opencode-terminal --rebuild          # コミットする前の Go・アクションの直しを試すとき（アクションを変えたら、先に bun run build:engine）
 ```
 
-- 要る物: Linux（WSL）、Go と bun、Claude Code か Codex の端末版と tmux、OpenCode の端末版（既定の置き場は `~/.opencode/bin/opencode`）と tmux、またはデスクトップ版の AppImage（公式の配布元から取り、空のフォルダで `--appimage-extract` で広げる）
+- 要る物: Linux（WSL）、Go と bun、Claude Code・Codex・Grok Build・Muse Code の端末版と tmux、OpenCode の端末版（既定の置き場は `~/.opencode/bin/opencode`）と tmux、またはデスクトップ版の AppImage（公式の配布元から取り、空のフォルダで `--appimage-extract` で広げる）
 - 試しの常駐の実行ファイルは、コミットが変わると自動で作り直す
-- デスクトップ版は、広げた AppImage のフォルダ（`AppRun` のある所）を `EVAL_OPENCODE_DESKTOP` で渡す。端末版の実行ファイルは `EVAL_CLAUDE`・`EVAL_CODEX`・`EVAL_OPENCODE` で変えられる
+- デスクトップ版は、広げた AppImage のフォルダ（`AppRun` のある所）を `EVAL_OPENCODE_DESKTOP` で渡す。端末版の実行ファイルは `EVAL_CLAUDE`・`EVAL_CODEX`・`EVAL_GROK`・`EVAL_MUSE`・`EVAL_OPENCODE` で変えられる
 - 道具が「▶ 人がする事」を出したら、その操作をする。受け入れ・退室・送信・判定は道具がする。人の操作は 20 分まで待つ
 - 2 では、返事に出る合言葉を窓に打ち返す。字が崩れずに出ているかは人が見る
 - 終わると結果の表が出る。`docs/manual-checks.md` に日付を付けて写す。記録は `~/.local/state/matomezu-env/runs/<回>/` に残る（`model.jsonl` が偽のモデルに届いた要求）
@@ -47,8 +47,9 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 - 端末の画面を tmux の中で開き、入力欄に打って送り、画面の字を読む。API では送らないので、窓が動くかも確かめになる
 - 新しい版を、ふだんの物を更新せずに試すときは、配布物を一時フォルダに広げて、上の環境変数で渡す
 - 落ちた段の画面は、その回のフォルダの `screen-<段>.txt` に残る。起動の画面の言葉が変わって落ちることもあるので、連携が壊れたと決める前に見る
-- Codex は、クリアのあとも窓が前の会話を開いたままにする。前の会話が参加から外れたかは、窓を閉じてから「開き直しのあと」の段で見る
-- 起動のときの問いは、名前を知っている物（Codex のフックの承認）だけに答える。知らない問いが出たら、そこで落ちる
+- Codex と Grok Build は、クリアのあとも窓が前の会話を開いたままにする。前の会話が参加から外れたかは、窓を閉じてから「開き直しのあと」の段で見る
+- 起動のときの問いは、名前を知っている物（Codex のフックの承認・Grok Build のフォルダの信頼・Muse Code の配色）だけに答える。知らない問いが出たら、そこで落ちる
+- Muse Code は、matomezu からクリアを頼めないので、窓に /clear と打つ。人の打った文が無い会話は要約を断るので、先に一言打つ
 - 色や並びなどの見た目は見ていない。初めて足す環境は、`--auto` なしで人が 1 回流す
 
 ### AI が窓に打つとき
@@ -60,7 +61,7 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 ### 気を付ける事
 
 - 設定・会話・保管庫フォルダが試しの場所を指していないと、道具は起動しない。ふだんのアプリ・会話・常駐には触らない
-- ふだんのサインインは使わない（設定のフォルダを分けるため）。`--model` には、サインインの要らないモデルを渡す。Claude Code と Codex は偽のモデルだけで流す（本物のモデルはサインインが要る）
+- ふだんのサインインは使わない（設定のフォルダを分けるため）。`--model` には、サインインの要らないモデルを渡す。OpenCode のほかは偽のモデルだけで流す（本物のモデルはサインインが要る）
 - 本物のモデルでは会話が外のサービスに送られる。会話のフォルダは空で、シェルとファイルのツールは禁止してある
 - WSL のデスクトップ版では、フォルダを選ぶ画面を開かない。WSLg が固まり、WSL の再起動が要ったことがある（M-0936）
 
@@ -68,7 +69,7 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 
 同じ段を、同じ条件で、手で流す。
 
-- 偽のモデルに差し替えられない製品（Antigravity・Grok Build）は、本物のモデルで 2〜6 を 1 回流し、7 は省く（3 を 1 文だけで頼むので、3 と 4 が 7 を兼ねる）。4 と 5 の返信は 5 分まで待つ
+- 偽のモデルに差し替えられない製品（Antigravity）は、本物のモデルで 2〜6 を 1 回流し、7 は省く（3 を 1 文だけで頼むので、3 と 4 が 7 を兼ねる）。4 と 5 の返信は 5 分まで待つ
 - 流す AI は、開発の常駐に参加している自分のワークルームから確かめる。受け入れと退室は、matomezu の画面で利用者がする
 
 | 段 | 手での流し方 |
@@ -90,7 +91,7 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 今の道具のままでは通らない所:
 
 - 道具は Linux だけで動く（`tool/place.ts` が `/proc` を読む。`run.ts` は OS の名前を Linux と書く）
-- 偽のモデル（`tool/fake.ts`）は、OpenCode（chat/completions）・Claude Code（messages）・Codex（responses）の要求の形に頼る: 会話の id のヘッダ・ツールの名前・要約と題名の依頼の見分け。ほかの製品では、ここも合わせる
+- 偽のモデル（`tool/fake.ts`）は、OpenCode（chat/completions）・Claude Code（messages）・Codex（responses）・Grok Build（chat/completions）・Muse Code（responses）の要求の形に頼る: 会話の id のヘッダ・ツールの名前・要約と題名の依頼の見分け。ほかの製品では、ここも合わせる
 
 ## 新しい版の見回り
 

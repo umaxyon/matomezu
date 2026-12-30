@@ -30,7 +30,7 @@ export const BACK = "もどりました"
 
 // 製品が会話の要約を頼む文の始まり
 const SUMMARIZE =
-  /^\s*(You MUST summarize|Create a (detailed )?summary|CRITICAL: Respond with TEXT ONLY|Your task is to create a detailed summary|You are performing a CONTEXT CHECKPOINT)/i
+  /^\s*(You MUST summarize|Summarize the preceding session|Create a (detailed )?summary|CRITICAL: Respond with TEXT ONLY|Your task is to create a detailed summary|You are performing a CONTEXT CHECKPOINT)/i
 
 export class Script {
   readonly calls = new Map<string, { kind: Order | "join"; code: string; session: string; result?: string }>()
@@ -58,12 +58,20 @@ export class Script {
 
   decide(ask: Ask): Reply {
     const last = ask.messages.at(-1)
-    // 要約の頼みは、後ろに文脈の文が付く（Claude Code）ことも、ツールなしで来る（Codex）こともある
-    if (SUMMARIZE.test(textOf(ask.messages.filter(m => m.role === "user").at(-1) ?? { role: "user" }))) {
+    // 要約の頼みは、後ろに文脈の文が付く（Claude Code）ことも、ツールなしで来る（Codex）ことも、system に書いてある（Grok Build）こともある
+    const system = ask.messages.find(m => m.role === "system")
+    if (
+      (system && textOf(system).includes("tasked with summarizing the following conversation")) ||
+      SUMMARIZE.test(textOf(ask.messages.filter(m => m.role === "user").at(-1) ?? { role: "user" }))
+    ) {
       this.summaries++
-      return { say: "## Objective\n- matomezu の環境を確かめている\n\n## Work State\n- Active: 知らせを待っている" }
+      // 見出しを決めて頼む製品（Muse Code）は、どれか 1 つでも無いと受け取らずに頼み直す
+      const asked = textOf(ask.messages.filter(m => m.role === "user").at(-1) ?? { role: "user" }).match(/^## .+$/gm)
+      return { say: (asked ?? ["## Objective", "## Work State"]).map(h => `${h}\n- matomezu の環境を確かめ、知らせを待っている`).join("\n\n") }
     }
-    if (ask.tools.length === 0) return { say: "matomezu の環境の確かめ" } // 会話の題名など
+    // 会話の題名・次の文の予測など、会話とは別の頼み（ツールが無いか、答えるためのツール 1 つだけ）。予測を返すと入力欄に出て、打った文と混ざる
+    if (ask.tools.length <= 1)
+      return { say: /Predict the user's next message/.test(ask.messages.map(textOf).join("\n")) ? "NONE" : "matomezu の環境の確かめ" }
     this.sessions.add(ask.session)
     for (const m of ask.messages) {
       const call = m.role === "tool" && m.tool_call_id ? this.calls.get(m.tool_call_id) : undefined
@@ -106,7 +114,10 @@ export class Script {
       return {
         call: { id, name: "execute", args: JSON.stringify({ code: `return await tools.matomezu.${tool}(${JSON.stringify(args)})` }) },
       }
-    const name = ask.tools.find(t => t.includes("matomezu") && t.endsWith(`_${tool}`)) ?? `matomezu_${tool}`
+    // MCP のツールを、サーバーと名前を渡して呼ぶ（Grok Build）
+    if (ask.tools.includes("CallMcpTool"))
+      return { call: { id, name: "CallMcpTool", args: JSON.stringify({ server: "matomezu", toolName: tool, arguments: args }) } }
+    const name = ask.tools.find(t => t.includes("matomezu") && (t.endsWith(`_${tool}`) || t.endsWith(`.${tool}`))) ?? `matomezu_${tool}`
     return { call: { id, name, args: JSON.stringify(args) } }
   }
 }
@@ -120,7 +131,7 @@ interface Wire {
 
 const completions: Wire = {
   read: (body, headers) => ({
-    session: headers.get("x-session-id") ?? "",
+    session: headers.get("x-session-id") ?? headers.get("x-grok-session-id") ?? "",
     messages: body.messages ?? [],
     tools: (body.tools ?? []).map((t: { function: { name: string } }) => t.function.name),
   }),
@@ -168,37 +179,67 @@ interface ResponsesTool {
   tools?: { name: string }[]
 }
 const responses: Wire = {
-  read: (body, headers) => ({
-    session: headers.get("thread-id") ?? headers.get("session-id") ?? "",
-    messages: (body.input ?? []).flatMap((i: { type?: string; role?: string; content?: { text?: string }[]; call_id?: string; output?: Message["content"] }) =>
+  read: (body, headers) => {
+    const muse = headers.get("x-tbh-session-id") // Muse Code は、namespace と名前を . でつないだ名前で呼ぶ
+    return {
+    session: headers.get("thread-id") ?? headers.get("session-id") ?? muse ?? "",
+    messages: (body.input ?? []).flatMap((i: { type?: string; role?: string; content?: string | { text?: string }[]; call_id?: string; output?: Message["content"] }) =>
       i.type === "function_call_output" || i.type === "custom_tool_call_output"
         ? [{ role: "tool", tool_call_id: i.call_id, content: i.output }]
         : i.role
-          ? (Array.isArray(i.content) ? i.content : []).map(c => ({ role: i.role as string, content: c.text ?? "" }))
+          ? (typeof i.content === "string" ? [{ text: i.content }] : (i.content ?? [])).map(c => ({ role: i.role as string, content: c.text ?? "" }))
           : i.type === "function_call"
             ? [{ role: "assistant", content: "" }]
             : [],
     ),
     tools: (body.tools ?? []).flatMap((t: ResponsesTool) =>
-      t.tools ? t.tools.map(x => `${t.name}${NAMESPACE}${x.name}`) : [t.name ?? t.type],
+      t.tools ? t.tools.map(x => `${t.name}${muse ? "." : NAMESPACE}${x.name}`) : [t.name ?? t.type],
     ),
-  }),
-  write(_, reply) {
-    const id = crypto.randomUUID()
-    let item: object
-    if ("say" in reply)
-      item = { type: "message", id: `msg_${id}`, role: "assistant", status: "completed", content: [{ type: "output_text", text: reply.say, annotations: [] }] }
-    else {
+    }
+  },
+  write(model, reply) {
+    const id = `resp_${crypto.randomUUID()}`
+    const at = { output_index: 0, item_id: `item_${id}` }
+    const response = { id, object: "response", created_at: 1, status: "in_progress", model, output: [] as object[] }
+    let item: { id: string; type: string; status: string }
+    let steps: { type: string }[]
+    if ("say" in reply) {
+      const part = { type: "output_text", text: reply.say, annotations: [] }
+      const empty = { ...part, text: "" }
+      item = { id: at.item_id, type: "message", status: "completed", ...{ role: "assistant", content: [part] } }
+      steps = [
+        { type: "response.content_part.added", ...at, ...{ content_index: 0, part: empty } },
+        { type: "response.output_text.delta", ...at, ...{ content_index: 0, delta: reply.say } },
+        { type: "response.output_text.done", ...at, ...{ content_index: 0, text: reply.say } },
+        { type: "response.content_part.done", ...at, ...{ content_index: 0, part } },
+      ]
+    } else {
       const [space, name] = reply.call.name.split(NAMESPACE)
       const tool = name ? { namespace: space, name } : { name: space }
-      item = { type: "function_call", id: `fc_${id}`, call_id: reply.call.id, ...tool, arguments: reply.call.args, status: "completed" }
+      const call = { call_id: reply.call.id, ...tool, arguments: reply.call.args }
+      item = { id: at.item_id, type: "function_call", status: "completed", ...call }
+      steps = [
+        { type: "response.function_call_arguments.delta", ...at, ...{ delta: reply.call.args } },
+        { type: "response.function_call_arguments.done", ...at, ...{ arguments: reply.call.args } },
+      ]
     }
-    const usage = { input_tokens: 1000, input_tokens_details: null, output_tokens: 10, output_tokens_details: null, total_tokens: 1010 }
-    return events([
-      { type: "response.created", response: { id } },
-      { type: "response.output_item.done", output_index: 0, item },
-      { type: "response.completed", response: { id, usage } },
-    ])
+    const start = { ...item, status: "in_progress", ..."say" in reply ? { content: [] } : { arguments: "" } }
+    const usage = {
+      input_tokens: 1000,
+      input_tokens_details: { cached_tokens: 0 },
+      output_tokens: 10,
+      output_tokens_details: { reasoning_tokens: 0 },
+      total_tokens: 1010,
+    }
+    return events(
+      [
+        { type: "response.created", response },
+        { type: "response.output_item.added", output_index: 0, item: start },
+        ...steps,
+        { type: "response.output_item.done", output_index: 0, item },
+        { type: "response.completed", response: { ...response, status: "completed", output: [item], usage } },
+      ].map((e, n) => ({ ...e, sequence_number: n })),
+    )
   },
 }
 // namespace の中のツールの名前を 1 つの文字列で持つときの境
@@ -213,7 +254,10 @@ export function answer(script: Script, path: string, headers: Headers, body: any
   if (!wire) return undefined
   const ask = wire.read(body, headers)
   const reply = script.decide(ask)
-  return { ask, reply, sse: wire.write(body.model ?? "fake", reply) }
+  const sse = wire.write(body.model ?? "fake", reply)
+  // Muse Code の要約は、少しずつでなく 1 つの JSON で受け取る
+  const whole = body.stream !== true && wire === responses ? JSON.parse(sse.trimEnd().split("\ndata: ").at(-1)!).response : undefined
+  return { ask, reply, sse, whole }
 }
 
 export interface Fake {
@@ -234,6 +278,7 @@ export function startFake(script: Script, log: (line: object) => void): Fake {
       const got = answer(script, new URL(req.url).pathname, req.headers, await req.json())
       if (!got) return Response.json({ input_tokens: 1000 }) // 文の数を数える口など
       log({ at: new Date().toISOString(), ...got.ask, reply: got.reply })
+      if (got.whole) return Response.json(got.whole)
       return new Response(got.sse, { headers: { "Content-Type": "text/event-stream" } })
     },
   })
