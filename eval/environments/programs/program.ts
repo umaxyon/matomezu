@@ -16,6 +16,14 @@ export interface Launch {
   own: string[] // 試しのフォルダの中を指さないと起動しない環境変数
 }
 
+// 人の代わりに窓を使う手（--auto）
+export interface Hands {
+  type(place: Place, text: string): Promise<void> // 窓に打って送る
+  shows(place: Place, text: string): Promise<void> // 窓に出るまで待つ
+  quit(place: Place): Promise<void> // 窓を閉じる
+  screen(place: Place): string // 今の窓の字（落ちたときに残す）
+}
+
 export interface EnvProgram {
   title: string
   plugin: string // プラグインの入れ方（結果に残す）
@@ -26,6 +34,7 @@ export interface EnvProgram {
   prepare(place: Place, model: Model): Promise<Launch>
   // 起動したか。試しの場所で動いていなければ投げる
   started(place: Place): Promise<boolean>
+  hands?: Hands // 無ければ人が窓に打つ
   // 会話 session に、窓を通さずに文を送る。退室とクリアのあとの断りを見るときだけ使う（無ければ人が窓に打つ）
   say?(place: Place, session: string, text: string): Promise<void>
   // 会話 session を、製品の要約の機能で要約する（無ければ人が窓で要約のコマンドを打つ）

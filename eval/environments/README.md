@@ -28,6 +28,7 @@ AI のプログラムの環境（製品 × OS × デスクトップ版・端末�
 ```sh
 bun eval/environments/run.ts opencode-terminal                    # 1〜6 を偽のモデルで
 bun eval/environments/run.ts opencode-terminal --model <モデル>   # 1 と 7 を本物のモデルで（今のモデルは opencode/deepseek-v4.1-flash-free。無料のままかを先に公式の頁で見る）
+bun eval/environments/run.ts opencode-terminal --auto             # 人の代わりに、道具が窓に打つ（端末版だけ。40 秒ほど）
 bun eval/environments/run.ts opencode-terminal --rebuild          # コミットする前の Go・アクションの直しを試すとき（アクションを変えたら、先に bun run build:engine）
 ```
 
@@ -40,6 +41,13 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 - 日本語の入力のソフトが無い WSL では、窓に文を貼り付けてよい（窓の入力欄から送っていれば、条件を満たす）
 - OpenCode のデスクトップ版で「変更は保存されません」と出た回は、開き直した窓のタブが空になる。プラグインを有効にし直し、左上の会話の一覧から前の会話を開けば続けられる（M-1003）
 - 途中でやめるときは、アプリを閉じてから道具を止める。残った物は、`MATOMEZU_HOME` がその回のフォルダを指すプロセスだけを止める
+
+### 道具が窓に打つとき（--auto）
+
+- 端末の画面を tmux の中で開き、入力欄に打って送り、画面の字を読む。API では送らないので、窓が動くかも確かめになる
+- 新しい版を、ふだんの物を更新せずに試すときは、配布物を一時フォルダに広げて `EVAL_OPENCODE` で渡す
+- 落ちた段の画面は、その回のフォルダの `screen-<段>.txt` に残る。起動の画面の言葉が変わって落ちることもあるので、連携が壊れたと決める前に見る
+- 色や並びなどの見た目は見ていない。初めて足す環境は、`--auto` なしで人が 1 回流す
 
 ### AI が窓に打つとき
 
