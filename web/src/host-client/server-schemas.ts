@@ -315,6 +315,7 @@ export const ParticipantLiveFieldsSchema = z.object({
   model: z.string().optional(),
   effort: z.string().optional(),
   branch: z.string().optional(),
+  repository: z.enum(["found", "none"]).optional(),
   wake: LIVE_WAKE.optional(),
   contextUse: CONTEXT_USE.optional(),
   refreshModes: z.array(z.string()).optional(),

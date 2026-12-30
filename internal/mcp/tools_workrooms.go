@@ -106,6 +106,11 @@ func join(c *conn, args map[string]any) (string, bool) {
 	if c.joining.AiUi != "" {
 		body["aiUi"] = c.joining.AiUi
 	}
+	if c.joining.Repository != nil {
+		if repository := c.joining.Repository(c.sessionID); repository != "" {
+			body["repository"] = repository
+		}
+	}
 	if workroom, _ := args["workroom"].(string); workroom != "" {
 		body["workroom"] = workroom
 	}

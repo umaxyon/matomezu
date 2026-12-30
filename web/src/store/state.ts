@@ -134,6 +134,7 @@ export interface ParticipantLive {
   readonly model?: string
   readonly effort?: string // AI のフックが知らせた、モデルの effort（high など。分からないか、effort の無いモデルなら持たない）
   readonly branch?: string
+  readonly repository?: "found" | "none" // 参加の頼みに MCP が添えた、作業フォルダに Git のリポジトリがあるか（分からなければ持たない）
   readonly wake?: LiveWake
   readonly contextUse?: ContextUse
   readonly refreshModes?: readonly string[] // 名乗ったリフレッシュリクエストのやり方（知らない値もそのまま持つ。読む側が知っている物だけ使う）
