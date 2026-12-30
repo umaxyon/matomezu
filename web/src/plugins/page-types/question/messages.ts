@@ -58,6 +58,7 @@ export const QUESTION_MESSAGES = defineMessages({
   "“{text}”": { en: "“{text}”", ja: "「{text}」" },
   "{chosen} “{text}”": { en: "{chosen} “{text}”", ja: "{chosen}　「{text}」" },
   "Images: {count}": { en: "Images: {count}", ja: "画像 {count} 枚" },
+  "Adding images…": { en: "Adding images…", ja: "画像を足しています…" },
   ", ": { en: ", ", ja: "、" },
   Questions: { en: "Questions", ja: "問い" },
   Check: { en: "Check", ja: "確かめる" },

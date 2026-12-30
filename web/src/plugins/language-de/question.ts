@@ -40,6 +40,7 @@ export const DE_QUESTION = {
   "@matomezu/question:“{text}”": "“{text}”",
   "@matomezu/question:{chosen} “{text}”": "{chosen} “{text}”",
   "@matomezu/question:Images: {count}": "Bilder: {count}",
+  "@matomezu/question:Adding images…": "Bilder werden hinzugefügt…",
   "@matomezu/question:, ": ", ",
   "@matomezu/question:Questions": "Fragen",
   "@matomezu/question:Check": "Prüfen",

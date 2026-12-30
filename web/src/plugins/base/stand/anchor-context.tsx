@@ -40,6 +40,7 @@ import {
 } from "./anchor-find"
 import {
   ANCHOR_ATTR,
+  type Anchored,
   type AnchorHow,
   type AnchorOwner,
   type AnchorRef,
@@ -49,6 +50,7 @@ import {
   noSubscribe,
   type RegionRef,
   TEXT_ANCHOR_ATTR,
+  type Trial,
   zero,
 } from "./anchor-table"
 import { type AnchorText, heldText, NO_SPAN } from "./anchor-text"
@@ -58,6 +60,9 @@ import { glidePan } from "./glide-pan"
 import { useClearRevealRequest, useRevealRequest } from "./reveal-request"
 import { revealAround, useRevealable } from "./revealable"
 import { revealShift } from "./stand-place"
+
+// 要素が描かれているか（display: none の中では、四角が無い）
+const isDrawn = (el: Element) => el.getClientRects().length > 0
 
 const NO_REGION_REF: RegionRef = () => undefined
 
@@ -77,7 +82,7 @@ export function AnchorsProvider({
   frame?: RefObject<HTMLElement | null>
   children: ReactNode
 }) {
-  const anchors = useMemo(newAnchors, [])
+  const anchors = useMemo(() => newAnchors(isDrawn), [])
   const gathered = useMemo(newGathered, [])
   const [layer, setLayer] = useState<HTMLDivElement | null>(null)
   const { stage, screen } = place
@@ -114,10 +119,12 @@ export function useAnchorsScroll(region?: string): (el: Element | null) => (() =
   const anchors = useDrawnAnchors()
   const regionRef = region !== undefined ? anchors?.regionRef(region) : undefined
   const revealable = useRevealable({
-    reveal: id =>
-      box.current
-        ?.querySelector(`[${ANCHOR_ATTR}="${CSS.escape(id)}"]`)
-        ?.scrollIntoView({ block: "nearest", inline: "nearest" }),
+    reveal: id => {
+      const held = anchors?.element(id)
+      const at =
+        held && box.current?.contains(held) ? held : box.current?.querySelector(`[${ANCHOR_ATTR}="${CSS.escape(id)}"]`)
+      at?.scrollIntoView({ block: "nearest", inline: "nearest" })
+    },
   })
   return useCallback(
     (el: Element | null) => {
@@ -146,6 +153,57 @@ export function useAnchorRef(): (id: string, owner?: AnchorOwner, how?: AnchorHo
     (id: string, owner?: AnchorOwner, how?: AnchorHow) => (anchors ? anchors.ref(id, owner, how) : NO_REF),
     [anchors],
   )
+}
+
+// 付けるときに押した（囲んだ）要素を覚える関数（アンカーの表の外では何もしない）
+export function useChooseAnchors(): (pressed: readonly Anchored[]) => void {
+  const anchors = useContext(Context)?.anchors
+  return useCallback((pressed: readonly Anchored[]) => anchors?.choose(pressed), [anchors])
+}
+
+// 新しく付ける物を書く所が呼ぶ: 書いている物 writing が替わるか閉じたら、付けた物が増えていれば押した要素の覚えをそのままにし、増えていなければ押す前に戻す。
+// told は、付いている物の id を読む関数
+export function useSettleAnchors(writing: unknown, told: () => readonly string[]): void {
+  const anchors = useContext(Context)?.anchors
+  const readTold = useRef(told)
+  readTold.current = told
+  const open = useRef<Trial | undefined>(undefined)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 書いている物（writing）が替わるたびに、決まる前の覚えを取り直す
+  useEffect(() => {
+    const trial = anchors?.trial()
+    if (!anchors || !trial) return
+    const read = readTold.current
+    const had = new Set(read())
+    open.current = trial
+    return () => {
+      open.current = undefined
+      // StrictMode の付け直しでは閉じていないので、付け直しが済んでから見る
+      queueMicrotask(() => {
+        if (open.current !== trial)
+          anchors.settle(
+            trial,
+            read().some(id => !had.has(id)),
+          )
+      })
+    }
+  }, [anchors, writing])
+}
+
+// id の物の伝言などが、代わりでない要素も在るのに、代わりのアンカーのそばに出ているか（アンカーと窓の大きさが変わると見直す）
+export function useOnFallback(id: string): boolean {
+  const anchors = useContext(Context)?.anchors
+  const subscribe = useCallback(
+    (again: () => void) => {
+      const leave = anchors?.subscribe(again)
+      window.addEventListener("resize", again)
+      return () => {
+        leave?.()
+        window.removeEventListener("resize", again)
+      }
+    },
+    [anchors],
+  )
+  return useSyncExternalStore(subscribe, () => anchors?.onFallback(id) === true)
 }
 
 // 描いている所のアンカーを付けたときに名指したレコードを引く関数（アンカーが無いか、レコードを名指していなければ undefined）

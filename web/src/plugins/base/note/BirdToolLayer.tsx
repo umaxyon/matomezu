@@ -24,11 +24,19 @@ import {
   inAnchorText,
   useAnchorBookOf,
   useAnchorRecordOf,
+  useChooseAnchors,
   useHeldRegions,
   useSpanOfRange,
 } from "../stand/anchor-context"
-import { anchorAroundBox, anchorOf, anchorsInBox, isAnchored, screenRangeIn } from "../stand/anchor-find"
-import { ANCHOR_ATTR } from "../stand/anchor-table"
+import {
+  anchoredAroundBox,
+  anchoredAt,
+  anchoredInBox,
+  anchorsInBox,
+  isAnchored,
+  screenRangeIn,
+} from "../stand/anchor-find"
+import { ANCHOR_ATTR, type Anchored } from "../stand/anchor-table"
 import { AnchorFrame } from "../stand/anchors"
 import { inStandLayer } from "../stand/layer"
 import { TOOL_SET } from "../tool-picker"
@@ -108,11 +116,11 @@ function TellPrepare() {
   return <span ref={marker} hidden />
 }
 
-// 押した要素 target が、鳥ツールの受ける所なら、その物のアンカーの id（アンカーの無い所なら null）。受けない所なら undefined
-function pressedAnchor(target: EventTarget | null): string | null | undefined {
+// 押した要素 target が、鳥ツールの受ける所なら、そのアンカーの付いた物（アンカーの無い所なら null）。受けない所なら undefined
+function pressedAnchor(target: EventTarget | null): Anchored | null | undefined {
   const el = elementOf(target)
   if (!el || inStandLayer(el)) return undefined
-  const anchor = anchorOf(el)
+  const anchor = anchoredAt(el)
   // アンカーの外の操作（ペインの切り替えのツールバーなど）は、鳥ツールは受けず、いつもどおり押せる
   if (anchor === undefined && pressesControl(el)) return undefined
   return anchor ?? null
@@ -132,10 +140,10 @@ const boxOf = (a: { x: number; y: number }, b: { x: number; y: number }): Screen
 })
 
 // 四角 box で付ける物: 全部入った物か、無ければ四角を丸ごと含む一番内側の物
-function boxedAnchors(view: Element, box: ScreenBox): readonly string[] {
-  const inside = anchorsInBox(view, box)
+function boxedAnchors(view: Element, box: ScreenBox): readonly Anchored[] {
+  const inside = anchoredInBox(view, box)
   if (inside.length > 0) return inside
-  const around = anchorAroundBox(view, box)
+  const around = anchoredAroundBox(view, box)
   return around === undefined ? [] : [around]
 }
 
@@ -158,8 +166,11 @@ function Catcher() {
   const anchorBookOf = useAnchorBookOf()
   const bookOf = useRef(anchorBookOf)
   bookOf.current = anchorBookOf
-  const [hovered, setHovered] = useState<string | undefined>(undefined)
-  const [boxed, setBoxed] = useState<{ box: ScreenBox; ids: readonly string[] } | undefined>(undefined)
+  const chooseAnchors = useChooseAnchors()
+  const choose = useRef(chooseAnchors)
+  choose.current = chooseAnchors
+  const [hovered, setHovered] = useState<Anchored | undefined>(undefined)
+  const [boxed, setBoxed] = useState<{ box: ScreenBox; things: readonly Anchored[] } | undefined>(undefined)
   const marker = useRef<HTMLSpanElement>(null)
   const press = useRef(tell)
   press.current = tell
@@ -177,13 +188,15 @@ function Catcher() {
     const held = styles.held
     if (!view || !held) return
     // 字のアンカーの中で押し始めた物（離すまで。字のアンカーの外で離しても、選んだ字を読む）
-    let selecting: { anchor: string | null; doc: Document } | null = null
+    let selecting: { anchor: Anchored | null; doc: Document } | null = null
     // 字のアンカーの外で押し始めた所と物（離すまで）と、四角で囲んでいるか
-    let pressing: { x: number; y: number; anchor: string | null; box: ScreenBox | null } | null = null
-    // 物 ids のそばに出す（1 つなら、レコードを名指した物でなければ id のまま渡す）。quote は書き始めの本文
-    const tellAt = (ids: readonly string[], quote = "") => {
+    let pressing: { x: number; y: number; anchor: Anchored | null; box: ScreenBox | null } | null = null
+    // 押した（囲んだ）物 things のそばに出す（1 つなら、レコードを名指した物でなければ id のまま渡す）。quote は書き始めの本文
+    const tellAt = (things: readonly Anchored[], quote = "") => {
+      const ids = [...new Set(things.map(a => a.id))]
       const arg = tellArgOf(ids, recordOf.current, bookOf.current, quote)
       if (arg === null || !press.current.enabled) return
+      choose.current(things)
       press.current.run(Array.isArray(arg) && arg.length === 1 ? (arg[0] as string) : arg)
     }
     const onDrag = (e: PointerEvent) => {
@@ -191,7 +204,7 @@ function Catcher() {
       const far = Math.hypot(e.clientX - pressing.x, e.clientY - pressing.y) > DRAG_FROM
       if (!pressing.box && !far) return
       pressing.box = boxOf(pressing, { x: e.clientX, y: e.clientY })
-      setBoxed({ box: pressing.box, ids: boxedAnchors(view, pressing.box) })
+      setBoxed({ box: pressing.box, things: boxedAnchors(view, pressing.box) })
     }
     const onRelease = () => {
       const was = pressing
@@ -202,9 +215,9 @@ function Catcher() {
         if (was.anchor !== null) tellAt([was.anchor])
         return
       }
-      const ids = boxedAnchors(view, was.box)
+      const things = boxedAnchors(view, was.box)
       const quote = quoteOf(textInBox(view, was.box))
-      if (ids.length > 0) return tellAt(ids, quote)
+      if (things.length > 0) return tellAt(things, quote)
       // 物の無い所を囲めば、囲んだ所を含む画面に付ける
       const at = screenRangeIn(view, regions.current, was.box)
       if (at)
@@ -258,7 +271,7 @@ function Catcher() {
       }
     }
     // 字のアンカーの中（文書 doc）で押して離したとき: 選んだ字のスパンか、無ければ押した物 anchor のそばに出す
-    const pickText = (anchor: string | null, doc: Document) => {
+    const pickText = (anchor: Anchored | null, doc: Document) => {
       const selection = doc.getSelection()
       const range = selection && !selection.isCollapsed ? selection.getRangeAt(0) : null
       const span = range ? spanOf.current(range) : null
@@ -271,7 +284,10 @@ function Catcher() {
       e.stopPropagation()
       e.preventDefault()
     }
-    const onMove = (e: Event) => setHovered(pressedAnchor(e.target) ?? undefined)
+    const onMove = (e: Event) => {
+      const at = pressedAnchor(e.target) ?? undefined
+      setHovered(was => (was?.el === at?.el && was?.id === at?.id ? was : at))
+    }
     const onLeave = () => setHovered(undefined)
     const listen = (at: EventTarget) => {
       for (const type of PRESSES) at.addEventListener(type, onPress, true)
@@ -300,9 +316,12 @@ function Catcher() {
   return (
     <>
       <span ref={marker} hidden />
-      {hovered !== undefined && !boxed && <AnchorFrame anchor={hovered} className={styles.hovered} />}
-      {boxed?.ids.map(id => (
-        <AnchorFrame key={id} anchor={id} className={styles.hovered} />
+      {hovered !== undefined && !boxed && (
+        <AnchorFrame anchor={hovered.id} el={hovered.el} className={styles.hovered} />
+      )}
+      {boxed?.things.map((a, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: 同じ物を 2 か所に描いていれば id が重なる
+        <AnchorFrame key={`${a.id} ${i}`} anchor={a.id} el={a.el} className={styles.hovered} />
       ))}
       {boxed && (
         <GhostArea>
