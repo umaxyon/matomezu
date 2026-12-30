@@ -54,8 +54,10 @@ const npmrc = arg("--publish")
 const only = args("--target")
 const targets = only.length === 0 ? TARGETS : TARGETS.filter(t => only.includes(`${t.os}-${t.cpu}`))
 
+// stdin も渡す: npm は、stdin が端末でないと二段階認証を聞かずに失敗する
 const run = async (cmd: string[], env: Record<string, string> = {}) => {
-  const code = await Bun.spawn(cmd, { stdout: "inherit", stderr: "inherit", env: { ...process.env, ...env } }).exited
+  const code = await Bun.spawn(cmd, { stdio: ["inherit", "inherit", "inherit"], env: { ...process.env, ...env } })
+    .exited
   if (code !== 0) process.exit(code)
 }
 const writeJson = (path: string, value: unknown) => writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`)

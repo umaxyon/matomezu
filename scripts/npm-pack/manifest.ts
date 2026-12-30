@@ -18,6 +18,9 @@ export const platformPackageName = (t: Target) => `@matomezu/cli-${t.os}-${t.cpu
 
 export const exeName = (t: Target) => (t.os === "win32" ? "matomezu.exe" : "matomezu")
 
+/** どのパッケージの package.json にも書く、ソースの在り処。npm の Trusted Publishing は、出す元の GitHub のリポジトリとちょうど合う事を求める（大文字と小文字も見る） */
+export const REPOSITORY = { type: "git", url: "git+https://github.com/umaxyon/matomezu.git" }
+
 const labStamp = (now: Date) => now.toISOString().replace(/\D/g, "").slice(2, 14)
 
 /** 利用者向けの版（0.1.0 など）と区別できる、内部の npm レジストリで試す版。時刻から決めるので、publish のたびに新しくなる */
@@ -48,6 +51,7 @@ export const platformPackageJson = (t: Target, version: string) => ({
   name: platformPackageName(t),
   version,
   license: "Apache-2.0",
+  repository: REPOSITORY,
   description: `matomezu executable (${t.os} ${t.cpu})`,
   os: [t.os],
   cpu: [t.cpu],
@@ -59,6 +63,7 @@ export const mainPackageJson = (version: string, targets: Target[] = TARGETS) =>
   name: "matomezu",
   version,
   license: "Apache-2.0",
+  repository: REPOSITORY,
   description: "A diagram editor where AI and people look at the same book and fix it together",
   bin: { matomezu: "bin/matomezu.js" },
   files: ["bin", ...PLUGIN_DIRS, ...LICENSE_FILES],
@@ -91,6 +96,7 @@ export const opencodePackageJson = (version: string) => ({
   name: "matomezu-opencode",
   version,
   license: "Apache-2.0",
+  repository: REPOSITORY,
   description:
     "matomezu for opencode: the MCP tools, the hooks that tell matomezu the user talked to AI, and the wake notices",
   type: "module",
@@ -132,6 +138,7 @@ export const pluginSdkPackageJson = (version: string, installed: Record<string, 
     name: PLUGIN_SDK_NAME,
     version,
     license: "Apache-2.0",
+    repository: REPOSITORY,
     description: "Types and matomezu/testing for a developer project of a matomezu plugin (install it as matomezu)",
     type: "module",
     files: ["types", "js", "GUIDE.md", "docs", "message-keys.txt", "examples", ...LICENSE_FILES, "THIRD-PARTY.txt"],

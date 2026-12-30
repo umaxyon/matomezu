@@ -16,6 +16,7 @@ import {
   platformPackageName,
   pluginSdkPackageJson,
   publishTags,
+  REPOSITORY,
   TARGETS,
   withPluginVersion,
 } from "../../scripts/npm-pack/manifest"
@@ -121,6 +122,18 @@ test("開発者プロジェクトに配るパッケージは、入口ごとに�
   expect(sdk.peerDependencies).toEqual(Object.fromEntries(PLUGIN_SDK_PEERS.map(n => [n, "^1.2.3"])))
   const { zod: _, ...withoutZod } = installed
   expect(() => pluginSdkPackageJson("0.1.0", withoutZod)).toThrow("zod")
+})
+
+test("npm に出すどのパッケージも、ソースの在り処に GitHub のリポジトリを書く（Trusted Publishing が求める）", () => {
+  const installed = Object.fromEntries([...PLUGIN_SDK_DEPENDENCIES, ...PLUGIN_SDK_PEERS].map(n => [n, "1.2.3"]))
+  expect(REPOSITORY).toEqual({ type: "git", url: "git+https://github.com/umaxyon/matomezu.git" })
+  for (const pkg of [
+    mainPackageJson("1.2.3"),
+    opencodePackageJson("1.2.3"),
+    pluginSdkPackageJson("0.1.0", installed),
+    ...TARGETS.map(t => platformPackageJson(t, "1.2.3")),
+  ])
+    expect(pkg.repository, pkg.name).toEqual(REPOSITORY)
 })
 
 test("試しの回の開発者プロジェクトに配るパッケージの版は、API の版の小さな桁を本体と同じ時刻にし、雛形の範囲に入る", () => {
