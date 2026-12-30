@@ -136,7 +136,7 @@ func TestWindowsPathOfMatchesWSLAndWindows(t *testing.T) {
 	}
 }
 
-// gitRepository は、上のフォルダまで .git（worktree ではファイル）を探し、フォルダが読めなければ分からないと答える
+// gitRepository は、上のフォルダまで .git（worktree ではファイル）を探し、HEAD の無い .git フォルダは数えず、フォルダが読めなければ分からないと答える
 func TestGitRepositoryLooksUpForDotGit(t *testing.T) {
 	root := t.TempDir()
 	mk := func(parts ...string) string {
@@ -146,10 +146,17 @@ func TestGitRepositoryLooksUpForDotGit(t *testing.T) {
 		}
 		return dir
 	}
-	mk("repo", ".git")
-	if err := os.WriteFile(filepath.Join(mk("tree"), ".git"), []byte("gitdir: x"), 0o600); err != nil {
-		t.Fatal(err)
+	write := func(text string, parts ...string) {
+		if err := os.WriteFile(filepath.Join(append([]string{root}, parts...)...), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
+	mk("repo", ".git")
+	write("ref: refs/heads/main\n", "repo", ".git", "HEAD")
+	mk("tree")
+	write("gitdir: x", "tree", ".git")
+	mk("empty", ".git")
+	mk("repo", "empty", ".git")
 	link := filepath.Join(root, "link")
 	if err := os.Symlink(mk("repo", "a"), link); err != nil {
 		link = mk("repo", "a") // Windows の、リンクを作る権限の無い利用者
@@ -160,7 +167,9 @@ func TestGitRepositoryLooksUpForDotGit(t *testing.T) {
 		mk("repo", "a", "b"):        aiwire.RepositoryFound,
 		mk("tree", "a"):             aiwire.RepositoryFound,
 		mk("plain", "a"):            aiwire.RepositoryNone,
-		root:                        aiwire.RepositoryNone, // 下にリポジトリがあるだけ
+		mk("empty", "a"):            aiwire.RepositoryNone,
+		mk("repo", "empty", "a"):    aiwire.RepositoryFound, // 空の .git の上に、本物のリポジトリがある
+		root:                        aiwire.RepositoryNone,  // 下にリポジトリがあるだけ
 		filepath.Join(root, "gone"): "",
 		"":                          "",
 		"repo":                      "",
