@@ -11,8 +11,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"golang.org/x/sys/windows"
 )
 
 // npm の cmd-shim が書く .cmd（中のプログラムは pkg\ai.js か pkg\ai.exe）
@@ -92,6 +90,7 @@ func TestCommandLineWithLineBreaks(t *testing.T) {
 	if err := os.WriteFile(node, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
+	real := filepath.Join(path, "real", "node.exe") // 中継の node が動かす node
 	cases := []struct {
 		name, text string
 		files      []string
@@ -117,25 +116,31 @@ func TestCommandLineWithLineBreaks(t *testing.T) {
 	for _, c := range cases {
 		wrapper := shimFolder(t, "with space", c.text, c.files...)
 		t.Setenv("PATH", c.path)
-		for _, arg := range []string{"one\ntwo", "one\rtwo"} {
-			got, err := commandLine([]string{wrapper, arg, "end"})
-			if c.want == nil {
-				if err == nil {
+		if c.want == nil {
+			for _, arg := range []string{"one\ntwo", "one\rtwo"} {
+				if got, err := commandLine([]string{wrapper, arg, "end"}); err == nil {
 					t.Errorf("%s: started %q, want an error", c.name, got)
 				} else if strings.Contains(err.Error(), "two") {
 					t.Errorf("%s: the error tells the argument: %v", c.name, err)
 				}
-				continue
 			}
-			want := make([]string, 0, 4)
-			for _, word := range c.want {
+		} else {
+			want := slices.Clone(c.want)
+			for i, word := range want {
 				if !filepath.IsAbs(word) {
-					word = filepath.Join(filepath.Dir(wrapper), word)
+					want[i] = filepath.Join(filepath.Dir(wrapper), word)
 				}
-				want = append(want, word)
 			}
-			if told, splitErr := windows.DecomposeCommandLine(got); err != nil || splitErr != nil || !slices.Equal(told, append(want, arg, "end")) {
-				t.Errorf("%s: commandLine = %q, %v, want %q", c.name, told, err, want)
+			asked := ""
+			got, err := npmShimCommand(wrapper, func(node string) (string, error) { asked = node; return real, nil })
+			if len(want) == 2 {
+				if asked != want[0] {
+					t.Errorf("%s: asked %q where node is, want %q", c.name, asked, want[0])
+				}
+				want[0] = real
+			}
+			if err != nil || !slices.Equal(got, want) {
+				t.Errorf("%s: starts %q, %v, want %q", c.name, got, err, want)
 			}
 		}
 		if got, err := commandLine([]string{wrapper, "one", "two"}); err != nil || !strings.HasPrefix(got, "cmd.exe ") {

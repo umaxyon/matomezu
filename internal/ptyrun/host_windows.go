@@ -101,7 +101,7 @@ func commandLine(args []string) (string, error) {
 	switch strings.ToLower(filepath.Ext(exe)) {
 	case ".cmd", ".bat":
 		if strings.ContainsAny(strings.Join(args[1:], ""), "\r\n") {
-			program, err := npmShimCommand(exe)
+			program, err := npmShimCommand(exe, nodeItself)
 			if err != nil {
 				return "", err
 			}

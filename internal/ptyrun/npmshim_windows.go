@@ -21,6 +21,7 @@
 package ptyrun
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -29,6 +30,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // shimHead は、npm の包み（cmd-shim が書く .cmd）の初めの行
@@ -55,7 +57,8 @@ var plainPlace = regexp.MustCompile(`^[ !#$&-~]+$`)
 // ほかの包みと、中のプログラムが決まらない包みは error。
 // 包みは node を探すとき PATHEXT から .JS を外す（node.js という名のファイルを選ばないため）。ここでは .exe だけを選ぶので、PATHEXT は変えない。
 // そのため、包みが外した PATHEXT を中のプログラムにも渡す形（9.0.2）でも、利用者の PATHEXT がそのまま渡る
-func npmShimCommand(wrapper string) ([]string, error) {
+// itself は、node が中継（Volta など）でも、それが動かす node の実行ファイル（nodeItself）
+func npmShimCommand(wrapper string, itself func(node string) (string, error)) ([]string, error) {
 	wrapper, err := filepath.Abs(wrapper)
 	if err != nil {
 		return nil, err
@@ -93,10 +96,32 @@ func npmShimCommand(wrapper string) ([]string, error) {
 				return nil, fmt.Errorf("%s needs node.exe, which was not found on PATH, so the AI was not started", wrapper)
 			}
 		}
+		if node, err = itself(node); err != nil {
+			return nil, fmt.Errorf("%s needs node.exe, which did not tell where it is, so the AI was not started: %w", wrapper, err)
+		}
 		return []string{node, program}, nil
 	}
 	return nil, errors.New(wrapper + " is a batch file, and Windows cuts its arguments at the first line break, so the AI was not started. " +
 		"Start it without line breaks and paste the text after it opens, or install a version of this AI that is an .exe.")
+}
+
+// nodeItselfWait は、node に実行ファイルの場所を訊いて待つ上限
+const nodeItselfWait = 20 * time.Second
+
+// nodeItself は、node を起動したときに動く node の実行ファイル。
+// node を選ぶ中継（Volta の node.exe など）は、引数を cmd.exe に通して改行から後ろを落とすので、中継を通さずに起動するために訊く
+func nodeItself(node string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), nodeItselfWait)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, node, "-p", "process.execPath").Output()
+	if err != nil {
+		return "", err
+	}
+	itself := strings.TrimSpace(string(out))
+	if info, err := os.Stat(itself); err != nil || !info.Mode().IsRegular() || !filepath.IsAbs(itself) || !isExe(itself) {
+		return "", errors.New("it answered something other than the place of an .exe")
+	}
+	return itself, nil
 }
 
 // shimProgram は、包みの全文 text が形 shim なら、中のプログラムの場所（包みのフォルダから）
