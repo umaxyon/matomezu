@@ -295,7 +295,7 @@ matomezu だけでは解けず、利用者の対応が要る事。利用者向�
 | 26 | PowerShell が matomezu や npm のコマンドを断る | 実行ポリシーを変えるか、matomezu.cmd と打つ | ○ | ○ | 無し（案内は .cmd の名前で出る） |
 | 27 | Node.js を入れた直後の Claude Desktop（Windows）が、matomezu につながらない | トレイからも終えて、起動し直す | ○ | ○ | 無し（案内は出る） |
 | 28 | Windows の Codex は、終えてもプロセスが残る | codex app-server daemon stop | ○ | ○ | 無し |
-| 29 | opencode は（リリースノートでは v2.3.1 から）、共通の AGENTS.md が無いと、Claude Code 用の個人の指示（~/.claude/CLAUDE.md）をモデルに送る（@ で読み込む先の中身は送らない） | opencode の設定フォルダ（~/.config/opencode）に AGENTS.md を置く（空でもよい）。フォルダの CLAUDE.md も読ませないなら、環境変数 OPENCODE_DISABLE_CLAUDE_CODE_PROMPT を 1 にする | △ WSL の v2.6.7 だけ | △ WSL の v2.6.7 だけ。macOS は、置いた形で送られないのを端末版とデスクトップ版で見た（置かない形は未確認。M-0940） | 無し |
+| 29 | opencode は（リリースノートでは v2.3.1 から）、共通の AGENTS.md が無いと、Claude Code 用の個人の指示（~/.claude/CLAUDE.md）をモデルに送る（@ で読み込む先の中身は送らない） | opencode の設定フォルダ（~/.config/opencode）に AGENTS.md を置く（空でもよい）。フォルダの CLAUDE.md も読ませないなら、環境変数 OPENCODE_DISABLE_CLAUDE_CODE_PROMPT を 1 にする | △ WSL の v2.6.7 と v2.7.0 だけ | △ WSL の v2.6.7 と v2.7.0 だけ。macOS は、置いた形で送られないのを端末版とデスクトップ版で見た（置かない形は未確認。M-0940） | 無し |
 | 30 | デスクトップ版の opencode は、新しい会話に参加が引き継がれない | 前のタブの会話で続けるか、新しい会話で参加し直す | △ macOS の v2.6.7 だけ | △ 前のタブで続ける方だけ | 未調査 |
 
 表に無い限界: シェルでの編集は、worktree 重複通知が見ない（M-0747 でユーザーが受け入れると決めた）。
