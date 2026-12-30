@@ -93,7 +93,7 @@ interface OnPaper {
   scored: ItemPage
 }
 
-// 四角 boxes を dx・dy だけずらしても、小数の丸めが変わらないか（丸めが変わると、長さの並ぶ道のどちらを選ぶかが変わることがある）
+// 四角 boxes を dx・dy だけずらしても、四角の位置と大きさの小数の丸めが変わらないか（変わると、長さの並ぶ道のどちらを選ぶかが変わることがある）
 const shiftsExactly = (boxes: readonly Rect[], dx: number, dy: number): boolean =>
   Number.isInteger(dx) &&
   Number.isInteger(dy) &&
@@ -106,25 +106,9 @@ function onPaper(catalog: CoreCatalog, page: ItemPage, grows: boolean): OnPaper 
   const fits = (len: number, room: number) => grows || len <= room - ALIGN_MARGIN * 2
   // 形だけで紙に入らなければ、線を引いて測るまでもない
   const boxes = [...allRectsOf(catalog, page).values()]
-  const spread = (from: (r: Rect) => number, to: (r: Rect) => number) =>
-    Math.max(...boxes.map(to)) - Math.min(...boxes.map(from))
-  if (
-    !fits(
-      spread(
-        r => r.x,
-        r => r.x + r.w,
-      ),
-      paper.w,
-    ) ||
-    !fits(
-      spread(
-        r => r.y,
-        r => r.y + r.h,
-      ),
-      paper.h,
-    )
-  )
-    return null
+  const wide = Math.max(...boxes.map(r => r.x + r.w)) - Math.min(...boxes.map(r => r.x))
+  const tall = Math.max(...boxes.map(r => r.y + r.h)) - Math.min(...boxes.map(r => r.y))
+  if (!fits(wide, paper.w) || !fits(tall, paper.h)) return null
   const ext = extentOf(catalog, page, pageContext(catalog, page).setting)
   if (ext === NO_EXTENT) return { placed: page, scored: page }
   if (!fits(ext.w, paper.w) || !fits(ext.h, paper.h)) return null
