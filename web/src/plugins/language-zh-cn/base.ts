@@ -762,7 +762,7 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Welcome": "欢迎",
   "@matomezu/base:How to use matomezu": "使用方法请看这里",
   "@matomezu/base:Help Center": "帮助中心",
-  "@matomezu/base:{name} joined": "{name} 已加入",
+  "@matomezu/base:Joined {name}": "已加入“{name}”",
   "@matomezu/base:The participant is not here any more": "该参与者已不在",
   "@matomezu/base:Accept by taking over": "接管并接受",
   "@matomezu/base:Accept a participant": "接受参与者",

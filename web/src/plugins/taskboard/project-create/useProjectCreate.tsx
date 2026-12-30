@@ -1,4 +1,4 @@
-// プロジェクトを作る入力の組（参加を受け入れたときのダイアログの所と、プロジェクトを作るダイアログが使う）: プロジェクト名とチケットプレフィクス（打つまでは、ほかのプロジェクトと重ならない A-・B-… の最初の物を出す。freePrefix）。
+// プロジェクトを作る入力の組（プロジェクト作成ステッパーが使う）: プロジェクト名とチケットプレフィクス（打つまでは、ほかのプロジェクトと重ならない A-・B-… の最初の物を出す。freePrefix）。
 // 打ちかけの名前は預ける（ようこその所とダイアログで同じ）。ストーリープレフィクスは S のまま出さない（S がほかのプロジェクトのチケットプレフィクスで使えなければ、その入力も出す）。
 // 作るのはプロジェクトを作るアクション 1 回で、常駐の答えを待つ（断られたら入力の下に出す）。作ったプロジェクトは、出しているタスクボードを選んであれば、そこに足す
 import { type ReactNode, useId, useState } from "react"
@@ -15,6 +15,7 @@ import { ticketLabel } from "../ticket/label"
 
 export interface ProjectCreate {
   form: string // 入力を包む form の id（作るボタンの form に渡す）
+  refused: boolean // 作ろうとして断られたか
   ready: boolean // 作れるか（名前があり、プレフィクスが打ち方に合い、重ならない）
   view: ReactNode // 入力と断りの文
 }
@@ -26,8 +27,11 @@ export interface MadeProject {
   onBoard: boolean
 }
 
-// onMade は、作れたときに、作ったプロジェクトで呼ぶ
-export function useProjectCreate(onMade: (made: MadeProject) => void): ProjectCreate {
+// onMade は、作れたときに、作ったプロジェクトで呼ぶ。onMaking は、作る前に true、断られたら false で呼ぶ（作れたプロジェクトは onMade より先に表に入るので、表を見て出し入れする所が使う）
+export function useProjectCreate(
+  onMade: (made: MadeProject) => void,
+  onMaking?: (making: boolean) => void,
+): ProjectCreate {
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
   const actions = useActions()
@@ -48,12 +52,14 @@ export function useProjectCreate(onMade: (made: MadeProject) => void): ProjectCr
 
   const make = async () => {
     const made = name.trim()
+    onMaking?.(true)
     const done = await actions.performConfirmed(PROJECT_ADD.id, {
       name: made,
       prefix: prefix.trim(),
       storyPrefix: storyPrefix.trim(),
     })
     if (!done.ok) {
+      onMaking?.(false)
       setRefused(t(refusalMessage(catalog, done, kit.message("Could not make the project"))))
       return
     }
@@ -91,5 +97,5 @@ export function useProjectCreate(onMade: (made: MadeProject) => void): ProjectCr
       {refused && <Problem>{refused}</Problem>}
     </Form>
   )
-  return { form, ready, view }
+  return { form, refused: refused !== null, ready, view }
 }

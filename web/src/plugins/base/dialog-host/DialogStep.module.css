@@ -1,0 +1,25 @@
+.step {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+}
+.step > p {
+  margin: 0;
+}
+.title {
+  margin: 8px 0;
+  font-size: 18px;
+  font-weight: bold;
+}
+.title[data-center="true"] {
+  text-align: center;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 12px;
+}

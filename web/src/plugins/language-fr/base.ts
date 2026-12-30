@@ -794,7 +794,7 @@ export const FR_BASE = {
   "@matomezu/base:Welcome": "Bienvenue",
   "@matomezu/base:How to use matomezu": "Pour savoir comment l’utiliser",
   "@matomezu/base:Help Center": "Centre d’aide",
-  "@matomezu/base:{name} joined": "{name} a rejoint",
+  "@matomezu/base:Joined {name}": "A rejoint « {name} »",
   "@matomezu/base:The participant is not here any more": "Le participant n'est plus là",
   "@matomezu/base:Accept by taking over": "Accepter en reprenant",
   "@matomezu/base:Accept a participant": "Accepter un participant",

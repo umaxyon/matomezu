@@ -1,4 +1,4 @@
-// プロジェクトを作る見た目: 作るダイアログのビューと、参加を受け入れたときのダイアログ（base のスロット participant-welcome-extras。id で名指す）に置くウェルカムステッパーと、ウェルカムステッパーの段「管理者」
+// プロジェクトを作る見た目: 作るダイアログのビューと、参加を受け入れたときのダイアログ（base のスロット participant-welcome-extras。id で名指す）に置くプロジェクト作成ステッパーと、その段「管理者」
 import { defineWidget } from "../../../plugin-api/ui"
 import { kit } from "../kit"
 import { FIRST_PROJECT_STEPS } from "."

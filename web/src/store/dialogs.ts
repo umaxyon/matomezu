@@ -52,6 +52,7 @@ export interface OpenedDialog {
   screen: string // 開いたスクリーンの id（ステージから開いたなら、そのステージを並べているスクリーン）
   args: unknown // 開くときに渡した値（id で型が決まる）
   submitted: number // 決めるように頼まれた回数（ダイアログの枠が見て、中身の form を送る）
+  held: readonly object[] // 閉じさせない間の受け持ち（holdDialog が足し、手放すと外す）。1 つでもあれば closeDialog は閉じない
   preview: DialogPreview | typeof NO_DIALOG_PREVIEW // 選んだ値を、決める前に重ねて見せる下書き（このダイアログを閉じれば消える。置いていなければ NO_DIALOG_PREVIEW）
 }
 
