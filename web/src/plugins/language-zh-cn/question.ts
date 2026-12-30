@@ -38,6 +38,7 @@ export const ZH_CN_QUESTION = {
   "@matomezu/question:“{text}”": "“{text}”",
   "@matomezu/question:{chosen} “{text}”": "{chosen}“{text}”",
   "@matomezu/question:Images: {count}": "图片：{count}",
+  "@matomezu/question:Adding images…": "正在添加图片…",
   "@matomezu/question:, ": "、",
   "@matomezu/question:Questions": "问题",
   "@matomezu/question:Check": "勾选",

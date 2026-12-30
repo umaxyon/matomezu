@@ -210,14 +210,20 @@ func TestPacksAFolderToPublishToNpm(t *testing.T) {
 		t.Fatal(err)
 	}
 	var pkg struct {
-		Name    string   `json:"name"`
-		Version string   `json:"version"`
-		Files   []string `json:"files"`
+		Name     string            `json:"name"`
+		Version  string            `json:"version"`
+		Keywords []string          `json:"keywords"`
+		Engines  map[string]string `json:"engines"`
+		Files    []string          `json:"files"`
 	}
 	if err := json.Unmarshal(b, &pkg); err != nil {
 		t.Fatal(err)
 	}
 	if pkg.Name != "@you/hello" || pkg.Version != "1.2.0" || !reflect.DeepEqual(pkg.Files, []string{"engine.js", "files", ManifestFile, "ui.css", "ui.js"}) {
+		t.Fatalf("package.json is %s", b)
+	}
+	// 版の範囲は、ホストの版でなく、プラグインが matomezu.json に書いた版から
+	if !reflect.DeepEqual(pkg.Keywords, []string{"matomezu-plugin"}) || !reflect.DeepEqual(pkg.Engines, map[string]string{"matomezu-plugin-api": "^0.1.0"}) {
 		t.Fatalf("package.json is %s", b)
 	}
 	if _, err := Build(out, modules); err != nil {

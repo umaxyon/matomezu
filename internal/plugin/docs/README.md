@@ -48,7 +48,7 @@ matomezu pack-plugin .
 matomezu install-plugin ./you-hello-0.1.0.zip
 ```
 
-The second command lets you test the exact archive you will share. Enable it again in Settings. Give others the ZIP to install and enable in Settings. For npm, run `matomezu pack-plugin . --dir ../hello-npm` and inspect the generated name, version and files before publishing from that folder.
+The second command lets you test the exact archive you will share. Enable it again in Settings. Give others the ZIP to install and enable in Settings. For npm, run `matomezu pack-plugin . --dir ../hello-npm` to write a folder to publish. Its `package.json` has a mark that tells it is a matomezu plugin (`matomezu-plugin` in `keywords`) and the range of plugin API versions it works with (`matomezu-plugin-api` in `engines`, made from `pluginApi` in `matomezu.json`). Keep both, and check the name, version and files before you publish from that folder.
 
 | Symptom | What to check |
 | --- | --- |

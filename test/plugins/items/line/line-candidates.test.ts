@@ -1,9 +1,15 @@
 // 線の候補の探し方（route-avoid.ts）を、位置の組み合わせを全部試す素直な探し方と照らす
 import { expect, test } from "bun:test"
 import type { Point } from "../../../../web/src/plugin-api"
-import { passes, runsAlongAnyEdge, runsAlongEdge } from "../../../../web/src/plugins/base"
+import { passes, pathTangle, runsAlongAnyEdge, runsAlongEdge } from "../../../../web/src/plugins/base"
 import type { Rect } from "../../../../web/src/plugins/items/line/geom"
-import { fewestCandidate, MAX_BENDS, routeCandidates } from "../../../../web/src/plugins/items/line/route-avoid"
+import { cheaperRoute, route } from "../../../../web/src/plugins/items/line/route"
+import {
+  type Candidate,
+  fewestCandidate,
+  MAX_BENDS,
+  routeCandidates,
+} from "../../../../web/src/plugins/items/line/route-avoid"
 import { endSide, fixedAts, fixedPlaces } from "../../../../web/src/plugins/items/line/route-ends"
 import {
   type Axis,
@@ -12,6 +18,7 @@ import {
   type RouteInput,
   shapePoints,
 } from "../../../../web/src/plugins/items/line/route-shape"
+import { crossedBy } from "../../../../web/src/plugins/items/line/spread"
 
 const MARGIN = 12
 
@@ -108,7 +115,8 @@ test("候補は、位置の組み合わせを全部試して残る形と同じ",
   for (let seed = 1; seed <= 40; seed++) {
     const r = inputOf(seed)
     for (let bends = 1; bends <= MAX_BENDS; bends++) {
-      const got = routeCandidates(r, bends)
+      const got: Candidate[] = []
+      routeCandidates(r, bends, c => got.push(c))
       expect(got.map(c => c.points)).toEqual(everyShape(r, bends))
       for (const c of got) expect(c).toMatchObject({ bends, length: lengthOf(c.points) })
       found += got.length
@@ -164,4 +172,119 @@ test("箱の並びをまとめて確かめる答えは、箱を 1 つずつ確�
   expect(count.runs).toBeGreaterThan(100)
   expect(count.blocked - count.runs).toBeGreaterThan(100)
   expect(count.clear).toBeGreaterThan(100)
+})
+
+// 折れ線を count 本（10 本に 1 本は斜めの線）
+const linesOf = (r: (n: number) => number, count: number): Point[][] =>
+  Array.from({ length: count }, (_, i) => {
+    const pts: Point[] = [{ x: r(90) * 5, y: r(50) * 5 }]
+    if (i % 10 === 9) return [...pts, { x: r(90) * 5, y: r(50) * 5 }]
+    for (let n = 0; n < 3; n++) {
+      const p = pts[pts.length - 1]!
+      pts.push(n % 2 ? { x: r(90) * 5, y: p.y } : { x: p.x, y: r(50) * 5 })
+    }
+    return pts
+  })
+
+test("区間ごとの交わりの数は、点の並びで数えた交わりの数と同じ（端で触れるだけの所は数えない）", () => {
+  const r = randomOf(11)
+  let crossings = 0
+  for (let i = 0; i < 40; i++) {
+    const lines = linesOf(r, 12)
+    const crossed = crossedBy(lines)
+    for (let k = 0; k < 40; k++) {
+      const [at, from, to] = [r(50) * 5, r(90) * 5, r(90) * 5]
+      const level: Point[] = [
+        { x: from, y: at },
+        { x: to, y: at },
+      ]
+      const upright = level.map(p => ({ x: p.y, y: p.x }))
+      const count = (pts: Point[]) => lines.reduce((n, l) => n + pathTangle(pts, l).crossings, 0)
+      expect(crossed("horizontal", at, from, to)).toBe(count(level))
+      expect(crossed("vertical", at, from, to)).toBe(count(upright))
+      crossings += count(level)
+    }
+  }
+  expect(crossings).toBeGreaterThan(500)
+})
+
+test("もつれの少ない形は、途中で候補を外しても、全部の候補から選んだ物と同じ", () => {
+  let changed = 0
+  let held = 0
+  // もつれを数えた回数（外したとき・全部のとき）。外す仕組みが働かなくなると、結果は同じまま遅くなる
+  const counted = { pruned: 0, whole: 0 }
+  for (let seed = 1; seed <= 150; seed++) {
+    const input = inputOf(seed)
+    const base = route(input)
+    const r = randomOf(seed + 1000)
+    const others = linesOf(r, 8)
+    // 端を置けない所: 今の形の端（3 回に 1 回ずつ）
+    const taken = [r(3) === 0 ? base.points[0]! : null, r(3) === 0 ? base.points[base.points.length - 1]! : null]
+    const free = (i: 0 | 1) => (p: Point) => !taken[i] || Math.hypot(p.x - taken[i].x, p.y - taken[i].y) >= 6
+    const costIn = (by: keyof typeof counted) => (pts: Point[]) => {
+      counted[by]++
+      return others.reduce((n, l) => {
+        const t = pathTangle(pts, l)
+        return n + t.crossings + t.sameRuns
+      }, 0)
+    }
+    const ends = { freeStart: free(0), freeEnd: free(1) }
+    const pruned = cheaperRoute(
+      input,
+      base,
+      { cost: costIn("pruned"), crossed: crossedBy(others), ...ends, ok: () => true },
+      2,
+    )
+    const anywhere = { freeStart: () => true, freeEnd: () => true }
+    const okEnds = (pts: Point[]) => free(0)(pts[0]!) && free(1)(pts[pts.length - 1]!)
+    const whole = cheaperRoute(input, base, { cost: costIn("whole"), crossed: () => 0, ...anywhere, ok: okEnds }, 2)
+    expect(pruned?.points).toEqual(whole?.points)
+    if (whole) changed++
+    if (whole && (taken[0] || taken[1])) held++
+  }
+  expect(changed).toBeGreaterThan(30)
+  expect(held).toBeGreaterThan(10)
+  expect(counted.pruned).toBeLessThan(counted.whole / 2)
+})
+
+test("Z 字の中棒は、真ん中から 4 ずつずらした、箱を通らない一番近い位置に置く", () => {
+  const r = randomOf(21)
+  const flipped = (o: Rect): Rect => ({ x: o.y, y: o.x, w: o.h, h: o.w })
+  let moved = 0
+  for (let i = 0; i < 600; i++) {
+    const upright = i % 2 === 1
+    // 横に出入りする形で作り、縦は x と y を入れ替える。箱は 2 つとも斜めに離れている
+    const level = {
+      a: { x: 0, y: 200, w: 60, h: 40 },
+      b: { x: 200 + r(120), y: r(2) ? 60 : 340, w: 60, h: 40 },
+      others: Array.from({ length: 1 + r(4) }, () => ({
+        x: 50 + r(220),
+        y: 40 + r(320),
+        w: 10 + r(40),
+        h: 10 + r(60),
+      })),
+    }
+    const [a, b] = upright ? [flipped(level.a), flipped(level.b)] : [level.a, level.b]
+    const obstacles = upright ? level.others.map(flipped) : level.others
+    const at = { exitAt: (1 + r(9)) / 10, enterAt: (1 + r(9)) / 10 }
+    const axis: Axis = upright ? "vertical" : "horizontal"
+    const [from, to] = [60, level.b.x]
+    const mid = (from + to) / 2
+    const clear = (m: number) => {
+      const pts = shapePoints(a, b, { exit: axis, enter: axis, via: [m] }, at)
+      return !!pts && !blockedByAny(pts, obstacles)
+    }
+    const places: number[] = []
+    for (let d = 0; mid + d <= to - MARGIN; d += 4) places.push(mid + d, mid - d)
+    const best = places.find(clear)
+    if (best === undefined) continue
+    // 端の位置を、箱のふちを左上から時計回りに一周した割合に直す（出る辺は右か下、入る辺は左か上）
+    const around = (o: Rect, length: number) => length / (2 * (o.w + o.h))
+    const exitAt = upright ? around(a, a.w + a.h + a.w * (1 - at.exitAt)) : around(a, a.w + a.h * at.exitAt)
+    const enterAt = upright ? around(b, b.w * at.enterAt) : around(b, 2 * b.w + b.h + b.h * (1 - at.enterAt))
+    const got = route({ a, b, elbow: true, via: null, obstacles, margin: MARGIN, exitAt, enterAt })
+    expect(got.shape?.via[0]).toBeCloseTo(best, 6)
+    if (best !== mid) moved++
+  }
+  expect(moved).toBeGreaterThan(100)
 })

@@ -40,6 +40,7 @@ export const VI_QUESTION = {
   "@matomezu/question:“{text}”": '"{text}"',
   "@matomezu/question:{chosen} “{text}”": '{chosen} "{text}"',
   "@matomezu/question:Images: {count}": "Hình ảnh: {count}",
+  "@matomezu/question:Adding images…": "Đang thêm hình ảnh…",
   "@matomezu/question:, ": ", ",
   "@matomezu/question:Questions": "Câu hỏi",
   "@matomezu/question:Check": "Kiểm tra",

@@ -186,8 +186,15 @@ export function pathTangle(a: readonly Point[], b: readonly Point[]): { crossing
       s = t
       if ((from.x < x0 && t.x < x0) || (from.x > x1 && t.x > x1)) continue
       if ((from.y < y0 && t.y < y0) || (from.y > y1 && t.y > y1)) continue
-      if (segmentsCross(p, q, from, t)) crossings++
-      if (sameRuns === 0 && sameRun(p, q, from, t)) sameRuns = 1
+      // 縦どうし・横どうしの区間は交わらず、縦と横の区間は同じ所を走らない
+      const level = p.y === q.y,
+        upright = p.x === q.x,
+        otherLevel = from.y === t.y,
+        otherUpright = from.x === t.x
+      const parallel = (level && otherLevel) || (upright && otherUpright)
+      const square = (level && otherUpright) || (upright && otherLevel)
+      if (!parallel && segmentsCross(p, q, from, t)) crossings++
+      if (sameRuns === 0 && !square && sameRun(p, q, from, t)) sameRuns = 1
     }
   }
   return { crossings, sameRuns }

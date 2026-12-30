@@ -135,6 +135,9 @@ test("書いている途中の文は、画像を置き終えても入力にも�
   expect(store.unfinishedToCarry().map(u => u.text)).toEqual(["書きかけ"])
 })
 
+// 確かめの画面の、題が title の問いの行（問いの一覧の行にも同じ題があるので、行の右の語でも見分ける）
+const row = (title: string) => screen.getByRole("button", { name: new RegExp(`${title}.*(答える|直す)`) })
+
 const NOT_ADDED = "@matomezu/question:The image was not added to the answer"
 const CONSULTS = [{ page: "p1", note: "n1", text: "どういう意味？", state: "asking" }]
 
@@ -147,6 +150,30 @@ test("置き終えるまでサブミットできず、置き終えると押せ�
   expect(submittable()).toBe(true)
   expect(answers().p1?.images).toHaveLength(1)
   expect(toasts()).toEqual([])
+})
+
+test("置いている間、その問いの行にだけ「画像を足しています…」と出し、置き終えると枚数に替わる", async () => {
+  const { paste, finishAll, review } = setup()
+  paste(1)
+  review()
+  expect(row("配置").textContent).toContain("画像を足しています…")
+  expect(row("配置").textContent).not.toContain("答えていない")
+  expect(row("名前").textContent).toContain("答えていない")
+  expect(row("名前").textContent).not.toContain("画像を足しています…")
+  await finishAll()
+  expect(row("配置").textContent).toContain("画像 1 枚")
+  expect(row("配置").textContent).not.toContain("画像を足しています…")
+})
+
+test("答えのある行では、「画像を足しています…」を答えのあとに出し、置けなければ消す", async () => {
+  const { paste, failAll, review, receiveSheet } = setup()
+  receiveSheet({ answers: { p1: { text: "左の列" } } })
+  paste(1)
+  review()
+  expect(row("配置").textContent).toContain("「左の列」、画像を足しています…")
+  await failAll()
+  expect(row("配置").textContent).toContain("「左の列」")
+  expect(row("配置").textContent).not.toContain("画像を足しています…")
 })
 
 test("確かめの画面にいる間に画像を置けなければ、訳をトーストで知らせ、サブミットできる", async () => {
