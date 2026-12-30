@@ -53,7 +53,7 @@
 //	POST /api/tool-denials/dismiss      {"id"} 断りの印を消す
 //	GET  /api/backup         バックアップの置き場と一覧（BackupList）  … 画面から
 //	POST /api/backup/take    今すぐの分を取り、古い物を消して、一覧（BackupList）を返す  … 画面から
-//	POST /api/backup/settings {"daily", "keep", "dir"} バックアップの設定を変える。{"ok": true, "backups": 一覧（BackupList）} か、置き場に書けなければ {"ok": false, "reason": "not-writable"}  … 画面から
+//	POST /api/backup/settings {"daily"?, "keep"?, "dir"?} バックアップの設定の、送られた項目だけを変える（dir の空は既定の置き場）。{"ok": true, "backups": 一覧（BackupList）} か、置き場に書けなければ {"ok": false, "reason": "not-writable"}  … 画面から
 //	POST /api/backup/restore {name} 一覧の中のその名前のバックアップにリストアし始める（常駐は止まって立て直る）。{"ok": true} か {"ok": false, "reason": "unknown" | "newer"}  … 画面から
 //	POST /api/backup/restore-failed  matomezu restore が入れ替えられずに常駐を立て直した（一覧の restoreFailed が立つ）  … 要合言葉
 //	GET  /api/update/log     最後に版を上げたときの出力 {"log"}  … 画面から
