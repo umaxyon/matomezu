@@ -95,7 +95,7 @@ func (e *Engine) AIAnnotations(pairs []Annotated) (out []json.RawMessage, err er
 	if err != nil {
 		return nil, err
 	}
-	defer e.lock(&err)()
+	defer e.lockTimed(&err)()
 	if err := json.Unmarshal([]byte(e.forAI(string(b))), &out); err != nil {
 		return nil, err
 	}
@@ -109,7 +109,7 @@ func (e *Engine) AIBriefs(pairs []Annotated) (out []map[string]map[string]string
 	if err != nil {
 		return nil, err
 	}
-	defer e.lock(&err)()
+	defer e.lockTimed(&err)()
 	if err := json.Unmarshal([]byte(e.briefs(string(b))), &out); err != nil {
 		return nil, err
 	}
@@ -180,7 +180,7 @@ func (e *Engine) AIBookAnnotations(items []BookAnnotated) (out []AIHeldAnnotatio
 	if err != nil {
 		return nil, err
 	}
-	defer e.lock(&err)()
+	defer e.lockTimed(&err)()
 	if err := json.Unmarshal([]byte(e.forAIBooks(string(b))), &out); err != nil {
 		return nil, err
 	}
