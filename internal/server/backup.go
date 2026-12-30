@@ -35,11 +35,11 @@ const (
 	BackupDailyOff BackupDaily = "off"
 )
 
-// BackupSettings は、画面とやり取りするバックアップの設定。Dir は置き場（空なら既定）
+// BackupSettings は、常駐の口（Backups の Settings・Configure）で渡す、バックアップの設定の全部。Dir は置き場（空なら既定）
 type BackupSettings struct {
-	Daily BackupDaily `json:"daily"`
-	Keep  int         `json:"keep"`
-	Dir   string      `json:"dir"`
+	Daily BackupDaily
+	Keep  int
+	Dir   string
 }
 
 // backupChange は、画面が変えるバックアップの設定。送られなかった項目は nil（そのまま）。Dir の空は既定の置き場に戻す

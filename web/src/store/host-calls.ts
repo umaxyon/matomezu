@@ -1,4 +1,4 @@
-// ホストとブラウザに頼む口（HostCalls）: 作るときに渡した口（StoreOptions）へ渡すだけ。口が無ければ、それぞれの error を投げるか既定を返す。
+// ホストとブラウザに頼む口（HostCalls）: 作るときに渡した口（StoreOptions）へ渡すだけ（バックアップの設定の保存を並べて待つのは backup-wait.ts）。口が無ければ、それぞれの error を投げるか既定を返す。
 // 状態は変えない。assetPages だけは、ホストに引けなければ窓が持つページから探すので、今の台帳とページを getter で受ける（use で台帳が替わるため）
 
 import { NO_ASSET_URL, NO_PLUGIN_FILE_URL, pagesUsingAsset } from "../core/assets"

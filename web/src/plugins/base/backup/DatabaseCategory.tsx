@@ -93,7 +93,10 @@ function Backups({
         setRefusals({})
         if (!typed.current) setDir(answer.backups.dir)
       })
-      .catch(() => refuse(of, "failed"))
+      .catch(() => {
+        refuse(of, "failed")
+        reload() // 保存は済んで、答えだけが届かなかったかもしれない
+      })
       .finally(() => setAskedKeep(was => (was === next.keep ? null : was)))
   }
   const onDir = () => {

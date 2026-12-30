@@ -37,8 +37,8 @@ const LIST: BackupList = {
 }
 
 // 設定画面の「バックアップ」を開く。頼んだ物を覚える。reach が偽なら常駐が答えない（利用者の窓でない）
-// saved は、設定の保存（configure）が常駐に届く前に待つ物
-async function renderBackups({ reach = true, failing = false, saved = async () => {} } = {}) {
+// answers が偽なら、設定を保存しても答えが届かない。saved は、設定の保存（configure）が常駐に届く前に待つ物
+async function renderBackups({ reach = true, failing = false, saved = async () => {}, answers = true } = {}) {
   const asked: { configured: BackupSettings[]; restored: string[]; taken: number } = {
     configured: [],
     restored: [],
@@ -67,6 +67,7 @@ async function renderBackups({ reach = true, failing = false, saved = async () =
         if (settings.dir === "/nope" || settings.keep === 13) return { ok: false, reason: "not-writable" }
         const { dir = list.dir, ...others } = settings
         list = { ...list, ...others, dir: dir || list.defaultDir }
+        if (!answers) throw new Error("no answer")
         return { ok: true, backups: list }
       },
       restore: async name => {
@@ -312,6 +313,13 @@ test("残す数を変えられなければ、わけを出し、保存されて�
   await act(async () => putKeep(panel(), "13"))
   expect(within(panel()).getByRole("alert")).toBeTruthy()
   expect((within(panel()).getByRole("spinbutton", { name: "残す数" }) as HTMLInputElement).value).toBe("7")
+})
+
+test("保存は済んで答えだけが届かなければ、聞き直して、保存されている数を出す", async () => {
+  const { panel } = await renderBackups({ answers: false })
+  await act(async () => putKeep(panel(), "3"))
+  expect(within(panel()).getByRole("alert")).toBeTruthy()
+  expect((within(panel()).getByRole("spinbutton", { name: "残す数" }) as HTMLInputElement).value).toBe("3")
 })
 
 test("残す数で出た断りは、次に残す数が通れば消える", async () => {
