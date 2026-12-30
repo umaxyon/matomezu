@@ -1,8 +1,9 @@
 // クエスチョンのビューの、送る前の確かめ（Review）: 問いごとの答えを 1 行ずつ並べ、押すとその問いに戻る。［サブミット］で答えを送る
 
-import { useActions, useAllowedOn, useCommand, useMessages } from "../../../../plugin-api/ui"
+import { useActions, useAllowedOn, useCommand, useMessages, usePluginState } from "../../../../plugin-api/ui"
 import { type AnswerSheet, consultStage, NO_CONSULT, sheetTakesAnswers } from "../../../base"
 import { ActionButton, useCanSend, useLandmarkRef, useSubmitAnswers, useWindowOnlyWrites } from "../../../base/ui"
+import { IMAGES_PUTTING, puttingIn } from "../images-putting"
 import { kit } from "../kit"
 import { QUESTION_SUBMIT_LANDMARK } from "../press-landmarks"
 import { answerIn, choicesOf } from "../question"
@@ -28,12 +29,13 @@ export function Review({
   const actions = useActions()
   const openPage = useCommand(PAGE_OPEN)
   const submit = useSubmitAnswers()
-  // 問うた AI に相談している間と、選び直す問いがある間は、サブミットできない（答えずに閉じるはできる）
+  // 問うた AI に相談している間と、選び直す問いがある間と、答えの画像を置き場に置き終えるまでは、サブミットできない（答えずに閉じるはできる）
   const again = binder.pages.some(p => pickAgain(p, sheet.answers[p.id]))
+  const putting = puttingIn(usePluginState(kit, IMAGES_PUTTING), sheet.id, binder.pages)
   const windowOnly = useWindowOnlyWrites()
   const settles = useAllowedOn(SETTLE, { sheet: sheet.id, book, outcome: "submitted" }).ok
   const submitsInWindow = useAllowedOn(TOUR_SUBMIT, { sheet: sheet.id, book }).ok
-  const canSubmit = (windowOnly ? submitsInWindow : settles) && sheetTakesAnswers(sheet) && !again
+  const canSubmit = (windowOnly ? submitsInWindow : settles) && sheetTakesAnswers(sheet) && !again && !putting
   const canSend = useCanSend()
   const toSubmit = useLandmarkRef<HTMLButtonElement>(QUESTION_SUBMIT_LANDMARK.id)
   // 使い方のツアーの間は、答えずに閉じられない（ツアーを終えれば、シートごと消える）

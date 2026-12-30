@@ -774,15 +774,15 @@ test("控えのダイアログの画像を押すと、控えの上に重ねて�
   expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
   const { book, pages } = await fullIds(page, asked.result as { book: string; binder: string; pages: string[] })
   await page.goto(stagesUrl([{ book, page: pages[0] }]))
-  const svg = (color: string) =>
+  const svg = (color: string, w: number, h: number) =>
     Buffer.from(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="${color}"/></svg>`,
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="${color}"/></svg>`,
     )
   const chooser = page.waitForEvent("filechooser")
   await page.getByRole("button", { name: "添付＋" }).click()
   await (await chooser).setFiles([
-    { name: "a.svg", mimeType: "image/svg+xml", buffer: svg("#c00") },
-    { name: "b.svg", mimeType: "image/svg+xml", buffer: svg("#0c0") },
+    { name: "a.svg", mimeType: "image/svg+xml", buffer: svg("#c00", 1800, 1200) }, // 初めの窓には入らない大きさ
+    { name: "b.svg", mimeType: "image/svg+xml", buffer: svg("#0c0", 400, 300) },
   ])
   await expect(page.getByRole("list", { name: "画像" }).getByRole("listitem")).toHaveCount(2)
   await page.getByRole("button", { name: "次へ" }).click()
@@ -805,6 +805,19 @@ test("控えのダイアログの画像を押すと、控えの上に重ねて�
   await page.keyboard.press("Escape")
   await expect(last).toHaveCount(0)
   await expect(dialog.getByText("どこが崩れていますか")).toBeVisible()
+  // 窓を広げて、焦点のある［元の大きさ］が消えたあとの Escape も、重ねた画像だけを閉じる
+  await dialog.getByRole("button", { name: "画像 1 を大きく見る" }).click()
+  const first = page.getByRole("dialog", { name: "画像 1 / 2" })
+  const original = first.getByRole("button", { name: "元の大きさ" })
+  await original.focus()
+  await expect(original).toBeFocused()
+  const narrow = page.viewportSize()
+  await page.setViewportSize({ width: 2600, height: 1800 })
+  await expect(original).toHaveCount(0)
+  await page.keyboard.press("Escape")
+  await expect(first).toHaveCount(0)
+  await expect(dialog.getByText("どこが崩れていますか")).toBeVisible()
+  if (narrow) await page.setViewportSize(narrow)
   await dialog.getByRole("button", { name: "画像 2 を大きく見る" }).click()
   await expect(last).toBeVisible()
   await page.mouse.click(5, 5)

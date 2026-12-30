@@ -1,15 +1,16 @@
 // クエスチョンのビューの 1 つの問い（Asked）: 問い・図・吹き出し・抜き書き・選択肢・文と画像の答え、図の元のページと説明のページを開くリンク、問いのツアーを始めるボタン
 
-import { useRef } from "react"
 import { findPage, type ItemPage, NO_BOOK, NO_PAGE } from "../../../../plugin-api"
 import {
   useActions,
   useAllowedOn,
   useCommand,
   useMessages,
+  usePluginState,
   useShownBook,
   useUiCatalog,
   useUnfinishedText,
+  useUpdatePluginState,
 } from "../../../../plugin-api/ui"
 import {
   ANSWER_SHEET,
@@ -33,10 +34,13 @@ import {
   useCanSend,
   useLandmarkRef,
   useLandmarkRefs,
+  useReadAnswerSheet,
   useStartTour,
+  useToastRefused,
   useWindowOnlyWrites,
 } from "../../../base/ui"
 import { imageRemoved, imagesAdded, pressed, withoutGone, written } from "../answering"
+import { IMAGES_PUTTING, puttingAfter, puttingKey } from "../images-putting"
 import { kit } from "../kit"
 import { QUESTION_CHOICE_LANDMARK, QUESTION_NEXT_LANDMARK } from "../press-landmarks"
 import {
@@ -53,6 +57,7 @@ import {
   tourOf,
 } from "../question"
 import { questionMarkdown } from "../question-text"
+import { NOT_TOLD, whyNotAdded } from "../sheet-text"
 import { answered } from "./answered"
 import { ConsultingBand, PageConsults } from "./Consulting"
 import { FittedScrap } from "./FittedScrap"
@@ -133,10 +138,29 @@ export function Asked({
   const keepText = () => {
     if (unsaved) put(written(answer, text))
   }
-  // 画像は足した・外した時にすぐ書く（書きかけの文も一緒に入れる）。足すのは置き場に置き終えてからなので、その時の答えを読む
-  const latest = useRef(withText)
-  latest.current = withText
   const images = answer.images ?? []
+  // 画像は、置き場に置き終えた時のシートの答えに足す（置く間にほかの問いへ移っていても、その間に書いた答えを消さない）。
+  // 書きかけの文は入れず、書きかけ置き場に残す。シートが答えを受けなくなっていれば足さず、訳をトーストで知らせる
+  const readSheet = useReadAnswerSheet()
+  const toastRefused = useToastRefused()
+  const tellNotAdded = (now: AnswerSheet | typeof NO_ANSWER_SHEET) => {
+    const why = whyNotAdded(now)
+    if (why === NOT_TOLD) return
+    actions.showToast({
+      kind: "warn",
+      message: kit.message("The image was not added to the answer"),
+      detail: { message: why },
+    })
+  }
+  const addImages = (sheet: string, added: readonly string[]) => {
+    const now = readSheet(sheet)
+    if (now === NO_ANSWER_SHEET || !sheetTakesAnswers(now)) return tellNotAdded(now)
+    const answer = imagesAdded(withoutGone(answerIn(now.answers[page.id]), choices?.options), added)
+    toastRefused(actions.perform(ANSWER, { book, page: page.id, answer }, { record: sheet }))
+  }
+  const putting = usePluginState(kit, IMAGES_PUTTING)
+  const updatePutting = useUpdatePluginState(kit, IMAGES_PUTTING)
+  const imagesKey = sheet === NO_ANSWER_SHEET ? "" : puttingKey(sheet.id, page.id)
   const go = (to: number) => {
     keepText()
     const next = binder.pages[to]
@@ -213,7 +237,10 @@ export function Asked({
           onBlur={keepText}
           images={images}
           max={ANSWER_IMAGES_MAX}
-          onAdded={added => put(imagesAdded(latest.current, added))}
+          onAdded={added => sheet !== NO_ANSWER_SHEET && addImages(sheet.id, added)}
+          onBatch={(batch, running) => updatePutting(now => puttingAfter(now, imagesKey, batch, running))}
+          batches={putting[imagesKey] ?? []}
+          onFailedAway={why => actions.showToast({ kind: "warn", ...why })}
           onRemove={id => put(imageRemoved(withText, id))}
         />
         {open !== NO_ANSWER_SHEET && <p className={styles.hint}>{t("Answers are kept as you go")}</p>}

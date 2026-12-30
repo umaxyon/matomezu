@@ -1,11 +1,37 @@
 .title {
+  position: relative; /* 題の字の幅を測る箱を置く */
   display: flex;
+  flex: 1;
   align-items: center;
-  gap: 6px;
-  white-space: nowrap;
+  gap: 4px;
+  min-width: 0;
   margin: 0;
   font-size: 14px;
   font-weight: 600;
+}
+/* 題の左の巣箱は縮めない（押せるときは吹き出しの箱に入る） */
+.title > :first-child {
+  flex: none;
+}
+/* 題の字。大きさと、折り返すか（data-wrap）は FittedTitle が決める */
+.titleText {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+}
+/* 縮めない題の字の幅を測る、見えない箱 */
+.titleNatural {
+  position: absolute;
+  visibility: hidden;
+  white-space: nowrap;
+}
+.titleNatural::before {
+  content: attr(data-text);
+}
+.titleText[data-wrap] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
 }
 /* 巣箱の絵は線だけで描く絵（塗らず、線は文字の色）。押せない見た目だけの飾り */
 .birdhouse {
@@ -128,10 +154,12 @@
   background: var(--skin-accent-subtle);
   color: var(--skin-accent);
 }
-/* 題の行の右: 全体設定の歯車と、ヘルプセンターを開く ? */
+/* 題の行の右: 全体設定の歯車と、ヘルプセンターを開く ?。縮めず、帯の右の余白に入れる（ボタンの絵の周りに空きがあるので、枠には付かない） */
 .titleTools {
   display: flex;
+  flex: none;
   align-items: center;
+  margin-right: -6px;
 }
 .tiles[data-top="true"] {
   flex-wrap: nowrap;
