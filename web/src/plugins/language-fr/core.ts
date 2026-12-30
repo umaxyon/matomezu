@@ -3,6 +3,7 @@ import type { MessageKey } from "../../plugin-api"
 
 export const FR_CORE = {
   "An edit could not be saved": "Une modification n'a pas pu être enregistrée",
+  "Timed out": "Délai d'attente dépassé",
   "This was not sent. Click the screen once, then try again":
     "Rien n’a été envoyé. Cliquez une fois sur l’écran, puis réessayez",
   "Text that changed while the AI was using this browser was not kept. Check what you wrote":

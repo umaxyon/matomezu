@@ -15,6 +15,13 @@ afterEach(cleanup)
 const PROGRAMS = [
   { id: "claude-code", title: "Claude Code", command: "matomezu.cmd plugin install claude", asksHookTrust: false },
   { id: "codex", title: "Codex", command: "matomezu.cmd plugin install codex", asksHookTrust: true },
+  {
+    id: "opencode",
+    title: "opencode",
+    command: "opencode plugin add matomezu-opencode",
+    asksHookTrust: false,
+    tips: ["opencode-personal-instructions", "from-a-newer-resident"],
+  },
 ]
 const NAME = "AI を参加させる"
 const HOOKS = "初めの会話で Codex がフックの承認を聞いたら、許可します"
@@ -45,6 +52,19 @@ test("タブで選んだ AI のコマンドを見せ、フックの注意は承�
   fireEvent.click(d.getByRole("tab", { name: "Codex" }))
   expect(d.getByText("matomezu.cmd plugin install codex")).toBeTruthy()
   expect(d.getByText(HOOKS)).toBeTruthy()
+})
+
+test("Tips は常駐が名前を渡した AI にだけ出し、(?) を押すと文を見せる。知らない名前は出さない", () => {
+  const got = open([...PROGRAMS, { ...PROGRAMS[0]!, id: "new", title: "New", tips: ["from-a-newer-resident"] }])
+  got.press()
+  const guide = within(got.guide()!)
+  expect(guide.queryByRole("button", { name: "Tips" })).toBeNull()
+  fireEvent.click(guide.getByRole("tab", { name: "New" }))
+  expect(guide.queryByRole("button", { name: "Tips" })).toBeNull()
+  fireEvent.click(guide.getByRole("tab", { name: "opencode" }))
+  expect(guide.queryByRole("note")).toBeNull()
+  fireEvent.click(guide.getByRole("button", { name: "Tips" }))
+  expect(guide.getByRole("note").textContent).toContain("~/.claude/CLAUDE.md")
 })
 
 test("決まった開き方のある AI は、開くコマンドの手順を出す", () => {

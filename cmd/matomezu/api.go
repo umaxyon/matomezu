@@ -280,11 +280,17 @@ func request(s *home.Server, method, path string, body []byte, timeout time.Dura
 	for k, v := range header {
 		req.Header[k] = v
 	}
-	req.Header.Set("Authorization", "Bearer "+s.Token)
+	identify(req, s)
 	if body != nil && req.Header.Get("Content-Type") == "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	return (&http.Client{Timeout: timeout}).Do(req)
+}
+
+// identify は、常駐 s への頼み req に、合言葉と、この matomezu の版を添える
+func identify(req *http.Request, s *home.Server) {
+	req.Header.Set("Authorization", "Bearer "+s.Token)
+	req.Header.Set(aiwire.VersionHeader, version)
 }
 
 // waitFor は合言葉を付けて常駐の API を 1 度呼び、ctx が終わるまで答えを待つ（長く待つ口に使う。終わったら接続を切るので、常駐も待つのをやめる）
@@ -293,7 +299,7 @@ func waitFor(ctx context.Context, s *home.Server, method, path string, body []by
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Authorization", "Bearer "+s.Token)
+	identify(req, s)
 	req.Header.Set("Content-Type", "application/json")
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {

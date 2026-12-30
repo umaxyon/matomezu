@@ -253,10 +253,12 @@ test("書庫が対象のアクションが新しく置いた参照エントリ�
       ...world,
       folders: { ...world.folders, B: { ...b, lineup: [...b.lineup, { kind: "reference", id: "r1", of }] } },
     }) as World
-  expect(normalizedLibrary(CORE_CATALOG, action, world, withRef({ kind: "page", id: "s1" }))).toBeNull()
-  expect(normalizedLibrary(CORE_CATALOG, action, world, withRef({ kind: "page", id: "a1" }))).not.toBeNull()
+  expect(normalizedLibrary(CORE_CATALOG, action, world, withRef({ kind: "page", id: "s1" }))).toHaveProperty("declined")
+  expect(normalizedLibrary(CORE_CATALOG, action, world, withRef({ kind: "page", id: "a1" }))).not.toHaveProperty(
+    "declined",
+  )
   const odd = withRef({ kind: "page", id: "s1" })
-  expect(normalizedLibrary(CORE_CATALOG, action, odd, odd)).not.toBeNull()
+  expect(normalizedLibrary(CORE_CATALOG, action, odd, odd)).not.toHaveProperty("declined")
 })
 
 test("新しく置いた参照エントリの指す先の行が状態に無ければ、needs-rows でその id を名指す（常駐が行を足して行い直す）", () => {

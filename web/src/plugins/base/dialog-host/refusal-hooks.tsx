@@ -5,12 +5,18 @@ import { NO_REFUSAL } from "../../../ui/plugin"
 import { useCatalog } from "../../../ui/store-context"
 import { useActions } from "../../../ui/view-hooks"
 import { kit } from "../kit"
-import { refusalMessage } from "../utils/refusal"
+import { refusalMessage, refusalToast } from "../utils/refusal"
 
 // 書いた答え・書かずに確かめた答え（書けなければ reason を持つ）
-export type Done = { ok: boolean; reason?: string; permission?: string | symbol; message?: MessageKey }
+export type Done = {
+  ok: boolean
+  reason?: string
+  kind?: string | symbol
+  permission?: string | symbol
+  message?: MessageKey
+}
 
-// 断り done の文言（トーストにはそのまま渡す）
+// 断り done の文言
 function useRefusalMessage(): (done: Done) => MessageKey {
   const catalog = useCatalog().core
   return done => refusalMessage(catalog, { ...done, reason: done.reason ?? "" }, kit.message("Could not be changed"))
@@ -18,10 +24,11 @@ function useRefusalMessage(): (done: Done) => MessageKey {
 
 // 書いた答え done が断りなら、その文言をトーストで知らせる（書けたかを返す）
 export function useToastRefused(): (done: Done) => boolean {
-  const message = useRefusalMessage()
+  const catalog = useCatalog().core
   const { showToast } = useActions()
   return done => {
-    if (!done.ok) showToast({ kind: "warn", message: message(done) })
+    if (!done.ok)
+      showToast(refusalToast(catalog, { ...done, reason: done.reason ?? "" }, kit.message("Could not be changed")))
     return done.ok
   }
 }

@@ -148,13 +148,18 @@ func TestUpdateOfAnAppGoesOnWithThePlacedExecutable(t *testing.T) {
 		*ran = append(*ran, "update the app from "+from)
 		return nil
 	}
-	if err := u.update(installer{name: "install.ps1", app: "/app/matomezu.exe"}, true, "1.0.0"); err != nil {
+	in := installer{name: "install.ps1", app: "/app/matomezu.exe"}
+	if err := u.update(in, true, "1.0.0", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := u.finish(in, "1.0.0", "2.0.0"); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{
 		"forget the pane keys",
 		"update the app from 1.0.0",
-		"/app/matomezu.exe version",
+		"/app/matomezu.exe update --placed --from=1.0.0",
+		"forget the pane keys",
 		"/bin/matomezu version",
 		"/app/matomezu.exe version",
 		"/app/matomezu.exe plugin install claude",

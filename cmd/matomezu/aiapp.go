@@ -30,7 +30,7 @@ func grokApp() *aiApp {
 	a := grokdesktop.App{Home: home}
 	return &aiApp{
 		title: "the " + grokprogram.Title + " app", exists: a.Exists, installed: a.Installed, install: a.Install, remove: a.Remove,
-		ask: a.AskInstall(), then: grokdesktop.AllowText,
+		ask: a.AskInstall(), then: grokdesktop.AllowText(),
 	}
 }
 

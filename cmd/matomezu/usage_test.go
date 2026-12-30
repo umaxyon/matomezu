@@ -5,10 +5,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/alecthomas/kong"
+
+	opencodeprogram "github.com/umaxyon/matomezu/clients/opencode/program"
 )
 
 func helpOf(t *testing.T, args ...string) string {
@@ -163,6 +166,15 @@ func TestHelpNamesTheAIProgramsEachCommandTakes(t *testing.T) {
 	for _, help := range []string{list, strings.Join(strings.Fields(helpOf(t, "run")), " ")} {
 		if !strings.Contains(help, runnableAIs()) || !strings.Contains(help, "muse (on Windows)") {
 			t.Errorf("run does not name every AI program:\n%s", help)
+		}
+	}
+}
+
+// 画面の「AI を参加させる」の Tips は、個人の指示を送る opencode だけが名乗る
+func TestOnlyOpencodeTellsAboutPersonalInstructions(t *testing.T) {
+	for _, p := range aiInstalls(func(name string) string { return name }) {
+		if got, want := slices.Contains(p.tips, opencodeprogram.TipPersonalInstructions), p.name == "opencode"; got != want {
+			t.Errorf("%s tells about personal instructions = %v, want %v", p.name, got, want)
 		}
 	}
 }

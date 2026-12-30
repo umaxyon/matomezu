@@ -25,6 +25,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -320,30 +321,40 @@ type openedLook struct {
 	sessions func() []string
 	// waits は、通り道がつながってから調べるまでの間（続けて待つ）
 	waits []time.Duration
+	// every は、waits のあとも、この間をおいて調べ続け、変わったら伝える（0 なら調べない）
+	every time.Duration
 	// endWithHost は、会話が AI のプログラムのプロセスと一緒に終わるか
 	endWithHost bool
 }
 
-// tellOpened は、通り道がつながった常駐 s に、AI のプログラムが今開いている会話を Opened の waits の間をおいて伝える（aiwire.OpenedPath）。ctx が終わったら終える。
+// tellOpened は、通り道がつながった常駐 s に、AI のプログラムが今開いている会話を Opened の waits の間をおいて伝え、every があれば、そのあとも調べ続けて、変わったら伝える（aiwire.OpenedPath）。ctx が終わったら終える。
 // 同じ会話も伝え直す: 閉じたばかりの前のプロセスの通り道がまだつながっている間は、常駐は参加者を移さない
 func (c *watchCmd) tellOpened(ctx context.Context, s *home.Server) {
 	look := c.Opened
 	if look == nil || c.Host == "" {
 		return
 	}
-	for _, wait := range look.waits {
+	var told []string
+	for i := 0; i < len(look.waits) || look.every > 0; i++ {
+		wait := look.every
+		if i < len(look.waits) {
+			wait = look.waits[i]
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(wait):
 		}
 		sessions := look.sessions()
-		if len(sessions) == 0 {
+		if len(sessions) == 0 || i >= len(look.waits) && slices.Equal(sessions, told) {
 			continue
 		}
 		body, _ := json.Marshal(aiwire.Opened{Host: c.Host, HostSpace: process.Space(), Sessions: sessions, EndWithHost: look.endWithHost})
 		if r, err := request(s, http.MethodPost, aiwire.OpenedPath, body, 10*time.Second, nil); err == nil {
 			r.Body.Close()
+			if r.StatusCode == http.StatusOK {
+				told = sessions
+			}
 		}
 	}
 }

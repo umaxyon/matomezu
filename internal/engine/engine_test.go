@@ -837,7 +837,7 @@ func TestRunStepSkipsAStall(t *testing.T) {
 	}
 }
 
-// 止まらない追加プラグインのアクションは、待つ秒数（TimeoutSec）で打ち切って断り、そのあともエンジンは使える。秒数が範囲の外なら bad-args
+// 止まらない追加プラグインのアクションは、待つ秒数（TimeoutSec）で打ち切って、種類 timed-out で断り、そのあともエンジンは使える。秒数が範囲の外なら bad-args
 func TestStopsAnActionThatDoesNotEnd(t *testing.T) {
 	t.Parallel()
 	e := newEngine(t)
@@ -857,7 +857,7 @@ module.exports.default = {
 	}
 	spin := onBook(Input{Actions: []BulkAction{{Action: "stuck:spin", Args: json.RawMessage(`{}`), On: &On{Book: "b1"}, Lang: "en"}}, TimeoutSec: 1}, book)
 	out, err := e.Perform(spin)
-	if err != nil || out.OK || out.Reason != "refused" || !strings.Contains(out.Detail, "timed out after 1 seconds") {
+	if err != nil || out.OK || out.Reason != "refused" || out.Kind != KindTimedOut || !strings.Contains(out.Detail, "timed out after 1 seconds") {
 		t.Fatalf("Perform = %+v, %v", out, err)
 	}
 	// 打ち切ったあとの答えは、新しいエンジンと同じ（行の本文は鍵で引くので、途中で止まっても覚えが食い違わない）

@@ -87,7 +87,8 @@ func gitWorktree(dir string) (aiwire.Worktree, bool) {
 }
 
 // gitRepository は、フォルダ dir が Git のリポジトリの中か（aiwire.RepositoryFound・RepositoryNone）。分からなければ空。
-// git のコマンドは、入っていない・待ちきれないときと、リポジトリでないときを分けられないので、上へ .git（worktree ではファイル）を探す
+// git のコマンドは、入っていない・待ちきれないときと、リポジトリでないときを分けられないので、上へ .git（worktree ではファイル）を探す。
+// HEAD の無い .git フォルダは、git と同じく数えずに上へ進む（Codex のサンドボックスなどが、空の .git フォルダを置くことがある）
 func gitRepository(dir string) string {
 	if !filepath.IsAbs(dir) {
 		return ""
@@ -97,7 +98,11 @@ func gitRepository(dir string) string {
 		return ""
 	}
 	for {
-		_, err := os.Stat(filepath.Join(dir, ".git"))
+		dotGit := filepath.Join(dir, ".git")
+		info, err := os.Stat(dotGit)
+		if err == nil && info.IsDir() {
+			_, err = os.Lstat(filepath.Join(dotGit, "HEAD")) // HEAD は、まだ無いブランチを指すリンクのこともある
+		}
 		if err == nil {
 			return aiwire.RepositoryFound
 		}

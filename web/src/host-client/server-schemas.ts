@@ -421,6 +421,7 @@ export const DataSchema = z.object({
         title: z.string(),
         command: z.string(),
         asksHookTrust: z.boolean(),
+        tips: z.array(z.string()).optional(), // 知らない名前は、画面が出さない
         open: z.string().optional(),
       }),
     )

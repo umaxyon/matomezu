@@ -362,6 +362,7 @@ export const VI_BASE = {
   "@matomezu/base:Down only": "Xuống",
   "@matomezu/base:All ways": "Mọi phía",
   "@matomezu/base:The shapes do not fit on the paper": "Các hình không vừa trên giấy",
+  "@matomezu/base:The lines do not fit on the paper": "Các đường không vừa trên giấy",
   "@matomezu/base:Page list": "Danh sách trang",
   "@matomezu/base:Lock book": "Khóa sách",
   "@matomezu/base:Unlock book": "Mở khóa sách",
@@ -781,6 +782,9 @@ export const VI_BASE = {
     "Trong terminal nơi bạn đã cài matomezu, chạy lệnh này",
   "@matomezu/base:If {name} asks you to trust hooks in the first conversation, allow it":
     "Nếu {name} hỏi có tin cậy hook trong cuộc trò chuyện đầu tiên, hãy cho phép",
+  "@matomezu/base:Tips": "Mẹo",
+  "@matomezu/base:Without ~/.config/opencode/AGENTS.md, opencode also sends ~/.claude/CLAUDE.md (your personal instructions for Claude Code) to the model you use.\nIf you do not want that, make an AGENTS.md there (it can be empty).":
+    "Nếu không có ~/.config/opencode/AGENTS.md, opencode cũng gửi ~/.claude/CLAUDE.md (chỉ dẫn cá nhân của bạn cho Claude Code) đến mô hình bạn dùng.\nNếu không muốn vậy, hãy tạo AGENTS.md ở đó (để trống cũng được).",
   "@matomezu/base:Open a new session in the AI program and ask it this":
     "Mở phiên mới trong chương trình AI và nhờ như sau",
   "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":

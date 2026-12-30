@@ -374,6 +374,7 @@ export const FR_BASE = {
   "@matomezu/base:Down only": "Bas",
   "@matomezu/base:All ways": "Tout",
   "@matomezu/base:The shapes do not fit on the paper": "Les formes ne tiennent pas sur le papier",
+  "@matomezu/base:The lines do not fit on the paper": "Les lignes ne tiennent pas sur le papier",
   "@matomezu/base:Page list": "Liste des pages",
   "@matomezu/base:Lock book": "Verrouiller le livre",
   "@matomezu/base:Unlock book": "Déverrouiller le livre",
@@ -804,6 +805,9 @@ export const FR_BASE = {
     "Dans le terminal où vous avez installé matomezu, exécutez cette commande",
   "@matomezu/base:If {name} asks you to trust hooks in the first conversation, allow it":
     "Si {name} demande d'approuver les hooks lors de la première conversation, acceptez",
+  "@matomezu/base:Tips": "Conseils",
+  "@matomezu/base:Without ~/.config/opencode/AGENTS.md, opencode also sends ~/.claude/CLAUDE.md (your personal instructions for Claude Code) to the model you use.\nIf you do not want that, make an AGENTS.md there (it can be empty).":
+    "Sans ~/.config/opencode/AGENTS.md, opencode envoie aussi ~/.claude/CLAUDE.md (vos instructions personnelles pour Claude Code) au modèle utilisé.\nSi vous ne le souhaitez pas, créez-y un fichier AGENTS.md (il peut être vide).",
   "@matomezu/base:Open a new session in the AI program and ask it this":
     "Ouvrez une nouvelle session dans le programme d'IA et demandez-lui ceci",
   "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":
