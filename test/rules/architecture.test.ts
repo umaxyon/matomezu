@@ -865,7 +865,7 @@ function oldVersionPromises() {
   }
 }
 
-const OLD_VERSION_PROMISES: ReturnType<typeof oldVersionPromises> = {
+const OLD_VERSION_PROMISES: Record<keyof ReturnType<typeof oldVersionPromises>, unknown> = {
   files: {
     InstalledName: "installed.json",
     counterpartFile: "counterpart.json",
@@ -1157,6 +1157,8 @@ const OLD_VERSION_PROMISES: ReturnType<typeof oldVersionPromises> = {
     PermissionTool: "tool",
     PermissionAllow: "allow",
     PermissionDeny: "deny",
+    RepositoryFound: "found",
+    RepositoryNone: "none",
   },
   bodies: {
     SubagentCall: "toolUse string, subagent string",
@@ -1204,7 +1206,7 @@ const OLD_VERSION_PROMISES: ReturnType<typeof oldVersionPromises> = {
     HookText: "text string",
     WorktreeNotice: "notice? string",
     PaneCall:
-      "step PaneStep, session string, host? string, call? string, panel? bool, touches? bool, opens? int, types? bool, seconds? int",
+      "step PaneStep, session string, host? string, hostSpace? string, call? string, panel? bool, touches? bool, opens? int, types? bool, seconds? int",
     PaneMarks: "marks []string, wait? int",
     PanelCall:
       "session string, step string, ticket? string, key? string, serial? uint64, mode? string, method? string, path? string, input? string, body? string",
@@ -1217,7 +1219,7 @@ const OLD_VERSION_PROMISES: ReturnType<typeof oldVersionPromises> = {
     PermissionAnswer: "decision? string, message? string",
     WatchDue: "due bool, reaches bool",
     JoinRequest:
-      "ai string, model string, env string, sessionName string, link string, sessionId string, workroom string, adeWorkspace string, aiUi string",
+      "ai string, model string, env string, sessionName string, link string, sessionId string, workroom string, adeWorkspace string, aiUi string, repository string",
     Joined: "ok bool, participant? string, reason? string, detail? string",
     MessageRequest: "to string, host string, text string, replyTo? string, args? json.RawMessage",
     MessageSent:
@@ -1233,5 +1235,5 @@ const OLD_VERSION_PROMISES: ReturnType<typeof oldVersionPromises> = {
 }
 
 test("古い版の matomezu が頼る名前と形は、消さず・変えず、足したら一覧に書く", () => {
-  expect(oldVersionPromises()).toEqual(OLD_VERSION_PROMISES)
+  expect<Record<string, unknown>>(oldVersionPromises()).toEqual(OLD_VERSION_PROMISES)
 })
