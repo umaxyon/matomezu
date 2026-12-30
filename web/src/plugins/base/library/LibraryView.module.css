@@ -69,6 +69,7 @@
   list-style: none;
 }
 .foundRow {
+  position: relative;
   display: grid;
   grid-template-columns: 20px minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px;
@@ -341,6 +342,7 @@
   outline: none;
 }
 .entry {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;

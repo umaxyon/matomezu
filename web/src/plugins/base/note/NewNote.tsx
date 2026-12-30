@@ -21,6 +21,7 @@ import { MARK_ADD } from "../mark"
 import { BirdFaceView } from "../participant/BirdFaceView"
 import { NO_OCCUPANT } from "../participant/rows"
 import { TourAISchema } from "../participant/tour-ai"
+import { useSettleAnchors } from "../stand/anchor-context"
 import { AnchorFocus, AnchorFrame } from "../stand/anchors"
 import { EmojiText } from "../text/EmojiText"
 import { useLastMade } from "../usage-tour/last-made"
@@ -32,7 +33,7 @@ import {
 } from "../usage-tour/press-landmarks"
 import { NOT_MADE } from "../usage-tour/usage-tour"
 import { lastAnchor } from "../utils/anchors"
-import { useAnnotationAllowed } from "../utils/annotation-hooks"
+import { useAnnotationAllowed, useReadToldIds } from "../utils/annotation-hooks"
 import { refusalToast } from "../utils/refusal"
 import { TextAround } from "../utils/TextAround"
 import { useAnnotationEditLock } from "../utils/useEditLock"
@@ -80,6 +81,7 @@ export function NewNote({
   const [leaving, setLeaving] = useState(false)
   // 画面レコードがまだ無い画面では、利用者がいつも付けられる（作るのと 1 つのアクションバルクで行う）
   const to = noteToOf(stand.on, screenRecord)
+  useSettleAnchors(stand.anchors, useReadToldIds(to))
   const allowed = useAnnotationAllowed(MARK_ADD.id, { workroom: recipient, anchors: [...anchors] }, to).ok
   const markable = to === undefined || allowed
   // スパンに書いている間は、そのページに掛ける（字が消えて付ける所が無くならない）。レコードとブックの伝言は、付ける物がページの物でないので掛けない
