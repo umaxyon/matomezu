@@ -21,11 +21,29 @@
   overflow-wrap: anywhere;
   text-align: right;
 }
-/* 入れ替えると消える物の注意（危ない色） */
+/* 入れ替えると消える物と、抜いて入れる画像の注意（危ない色） */
 .danger {
   margin: 0;
   color: var(--skin-danger);
   font-size: 12px;
+}
+/* 抜いて入れる画像のある所（1 行に 1 つ。4 行ほどを超えたらスクロール） */
+.placesHeading {
+  margin: 6px 0 4px;
+  color: var(--skin-text-muted);
+  font-size: 12px;
+}
+.places {
+  max-height: 88px;
+  margin: 0;
+  padding: 6px 10px;
+  overflow-y: auto;
+  border: 1px solid var(--skin-border);
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.7;
+  list-style: none;
+  overflow-wrap: anywhere;
 }
 .backup {
   display: flex;

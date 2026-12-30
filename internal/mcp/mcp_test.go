@@ -205,7 +205,8 @@ func TestListWorkroomsActivityDescription(t *testing.T) {
 func TestJoinRulesAndRequest(t *testing.T) {
 	api := &fakeAPI{answer: `{"ok":true,"participant":"p7"}`}
 	// ADE のワークスペースの名前と AI の UI は AI が渡さず、MCP が添える
-	joining := Joining{Env: "wsl-linux", AdeWorkspace: func() string { return "5.M-0167 作業" }, AiUi: "desktop"}
+	joining := Joining{Env: "wsl-linux", AdeWorkspace: func() string { return "5.M-0167 作業" }, AiUi: "desktop",
+		Repository: func(session string) string { return map[string]string{"S1": "none"}[session] }}
 	got := talkAt(t, api, func() string { return "" }, joining,
 		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"join_rules","arguments":{}}}`,
 		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"join","arguments":{"model":"unknown","link":"L1"},"_meta":{"sessionId":"S1","x-turn":{"model":"gpt-6"}}}}`,
@@ -216,7 +217,7 @@ func TestJoinRulesAndRequest(t *testing.T) {
 	if !slices.Equal(api.gets, []string{"api/ai/join-rules"}) || api.sent[0] != "" {
 		t.Fatalf("join_rules calls = %v, participants = %v", api.gets, api.sent)
 	}
-	want := `api/ai/join {"adeWorkspace":"5.M-0167 作業","ai":"unknown","aiUi":"desktop","env":"wsl-linux","link":"L1","model":"gpt-6","sessionId":"S1","sessionName":""}`
+	want := `api/ai/join {"adeWorkspace":"5.M-0167 作業","ai":"unknown","aiUi":"desktop","env":"wsl-linux","link":"L1","model":"gpt-6","repository":"none","sessionId":"S1","sessionName":""}`
 	if !slices.Equal(api.posts, []string{want}) || textOf(got[1]) != `{"participant":"p7"}` {
 		t.Fatalf("join = %v, posts = %v", got[1], api.posts)
 	}

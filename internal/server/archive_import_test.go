@@ -316,3 +316,68 @@ func TestALargeArchiveComesBackTheSame(t *testing.T) {
 		}
 	}
 }
+
+// この常駐が受けない画像は、下見が枚数と、それを指すレコードのあるブックの題名を答え（入れてよいかは変えない）、抜いて入れる。
+// 同じ画像がもう置いてあれば数えない
+func TestAnImportLeavesOutTheImagesItDoesNotTake(t *testing.T) {
+	t.Parallel()
+	hub, _, z := importWorld(t)
+	a, err := readZip(z)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svg := []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><style>a{fill:u\72l(http://x/a)}</style></svg>`)
+	id, book := sha256Hex(svg), a.body.Books[0].Book
+	var title struct{ Title string }
+	_ = json.Unmarshal(a.body.Folders[slices.IndexFunc(a.body.Folders, func(r ArchiveRow) bool { return r.ID == book })].Body, &title)
+	receipt, _ := json.Marshal(map[string]any{
+		"id": "receipt", "book": book, "workroom": "w", "title": "Q",
+		"openedAt": "2026-12-26T00:00:00.000Z", "submittedAt": "2026-12-26T00:00:00.000Z",
+		"pages":   []any{map[string]any{"kind": "page", "id": "p", "type": "@matomezu/question:question", "title": "Q", "paper": "@matomezu/base:a4", "orientation": "portrait", "question": "Q?", "items": []any{}}},
+		"sent":    []any{map[string]any{"page": "p", "title": "Q", "images": []string{id}}},
+		"answers": map[string]any{"p": map[string]any{"images": []string{id}}},
+	})
+	a.body.Records = append(a.body.Records, ArchiveRecord{Subject: "@matomezu/base:answer-receipt", ID: "receipt", Body: receipt})
+	a.body.Assets = append(a.body.Assets, ArchiveAsset{ID: id})
+	a.image = func(string) (storage.Asset, error) { return storage.Asset{ID: id, Bytes: svg}, nil }
+	var out bytes.Buffer
+	if err := a.zip(&out, quietSteps()); err != nil {
+		t.Fatal(err)
+	}
+	preview := func() (got struct {
+		Importable    bool
+		Misfits       json.RawMessage
+		LeftOutImages *leftOutImages
+	}) {
+		t.Helper()
+		b, err := hub.PreviewArchive(bytes.NewReader(out.Bytes()), int64(out.Len()), nil, quietSteps())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(b, &got); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	got := preview()
+	want := &leftOutImages{Count: 1, Places: []string{title.Title}}
+	if title.Title == "" || !got.Importable || !reflect.DeepEqual(got.LeftOutImages, want) {
+		t.Fatalf("preview = %+v (misfits %s), left out %+v, want %+v", got, got.Misfits, got.LeftOutImages, want)
+	}
+	if err := hub.ImportArchive(bytes.NewReader(out.Bytes()), int64(out.Len()), nil, true, quietSteps()); err != nil {
+		t.Fatal(err)
+	}
+	if asset, err := hub.store.Asset(id); err != nil || asset != nil {
+		t.Errorf("the image left out = %+v, %v", asset, err)
+	}
+	records, err := hub.store.Records()
+	if err != nil || !slices.ContainsFunc(records, func(r storage.Record) bool { return r.ID == "receipt" }) {
+		t.Errorf("the receipt is not imported (%v)", err)
+	}
+	if err := hub.store.PutAsset(storage.Asset{ID: id, Mime: "image/svg+xml", Width: 1, Height: 1, Bytes: svg, CreatedAt: "2026-12-26T00:00:00.000Z"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := preview(); got.LeftOutImages != nil {
+		t.Errorf("with the image here already: %+v", got.LeftOutImages)
+	}
+}
