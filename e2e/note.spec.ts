@@ -116,11 +116,43 @@ test("スタンドの文のテキストFormに画像を貼ると縮めた絵で�
   const thumbs = noteStand(page).getByRole("list", { name: "画像" }).getByRole("listitem")
   await expect(thumbs).toHaveCount(1)
   await page.screenshot({ path: "e2e/.results/note-images.png" })
+  // 画像を大きく見て、その上を押しても Escape で閉じても、直していない伝言のスタンドは開いたまま
+  await noteStand(page).getByRole("button", { name: "画像 1 を大きく見る" }).click()
+  const large = page.getByRole("dialog", { name: "画像 1 / 1" })
+  await large.locator("img").click()
+  await expect(large).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(large).toHaveCount(0)
+  await expect(thumbs).toHaveCount(1)
   await noteStand(page).getByRole("button", { name: "画像 1 を外す" }).click()
   await expect(thumbs).toHaveCount(0)
   await noteStand(page).getByRole("button", { name: "再送" }).click()
   await expect(noteStand(page)).toHaveCount(0)
   await expect(bubble).toHaveText("この画面を見て")
+})
+
+test("スタンドに添えた窓より大きい画像を、押して元の大きさにし、もう一度押して全体に戻したあとも、Escape は画像だけを閉じ、書きかけが残る", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  await addBox(page, 200, 150, "一")
+  await openTell(page, items(page).filter({ hasText: "一" }))
+  const stand = tellStand(page)
+  await noteText(stand).fill("この画面を見て")
+  const chooser = page.waitForEvent("filechooser")
+  await stand.getByRole("button", { name: "添付＋" }).click()
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="3000" height="2000"><rect width="3000" height="2000" fill="#9cf"/></svg>`
+  await (await chooser).setFiles([{ name: "big.svg", mimeType: "image/svg+xml", buffer: Buffer.from(svg) }])
+  await stand.getByRole("button", { name: "画像 1 を大きく見る" }).click()
+  const large = page.getByRole("dialog", { name: "画像 1 / 1" })
+  await large.locator("img").click()
+  await expect(large.getByRole("button", { name: "全体を見る" })).toBeVisible()
+  await large.locator("img").click()
+  await expect(large.getByRole("button", { name: "元の大きさ" })).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(large).toHaveCount(0)
+  await expect(noteText(stand)).toHaveValue("この画面を見て")
+  await expect(stand.getByRole("list", { name: "画像" }).getByRole("listitem")).toHaveCount(1)
 })
 
 test("「読んだら消す」は開くとオンで、文が空の間は押せない。付けた伝言のスタンドで外し・付け直せ、オンの伝言は AI が読むと消える", async ({

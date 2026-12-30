@@ -110,6 +110,7 @@ type Hub struct {
 	updateMu               sync.Mutex                   // 新しい版の確かめ（update・latest・updateRun）の鍵。聞いている間は持たない
 	tellPeersMu            sync.Mutex                   // ほかのホストの様子を窓に知らせる鍵（写しを取ってから送り終えるまで持つ。tellPeers）
 	connectedMu            sync.Mutex                   // ペアリングしたホストとつながったと書き直すかを確かめてから書き終えるまで持つ鍵（同時に古いと見て二度書かない。noteConnected）
+	peerAvatarBytes        map[string]int               // ペアリングしたホスト id → 起動のあとに置いた、そのホストのアバターの画像の合計の大きさ（connectedMu が守る。peer_avatar.go）
 	update                 UpdateStatus                 // 新しい版の確かめの結果（update.go）
 	latest                 LatestFunc                   // 新しい版を聞く口（無ければ確かめない）
 	updateRun              *UpdateRun                   // 版を上げる口（無ければ画面から上げられない）

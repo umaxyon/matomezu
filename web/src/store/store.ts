@@ -64,9 +64,11 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   // 設定 settings のときの言語
   const langNow = (settings: Settings) => langOf(catalog, settings, fallback)
   const booksAndTrashOf = booksAndTrashMaker()
-  // 書きかけ置き場（鍵 → 書きかけと、まだ書いているか）。打つたびに描き直さないよう、store の値の外に持つ
+  // 書きかけ置き場（鍵 → 書きかけと、まだ書いているかと、読み直す前の窓から運ばれた物か）。打つたびに描き直さないよう、store の値の外に持つ
   const ALWAYS = () => true
-  const unfinished = new Map((options.unfinished ?? []).map(u => [unfinishedKey(u), { held: u, written: ALWAYS }]))
+  const unfinished = new Map(
+    (options.unfinished ?? []).map(u => [unfinishedKey(u), { held: u, written: ALWAYS, carried: true }]),
+  )
   // 鍵 key の書きかけ。もう書いていない物は、見たときに外す
   const unfinishedAt = (key: string) => {
     const there = unfinished.get(key)
@@ -335,10 +337,21 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     openDialog: (at, id, ...args) => {
       if (!defs.catalog.store.dialogs.has(id)) fail("E108", { id })
       const place = placeOpenedFrom(at)
-      if (place) setState({ dialog: { id, ...place, args: args[0], submitted: 0, preview: NO_DIALOG_PREVIEW } })
+      if (place)
+        setState({ dialog: { id, ...place, args: args[0], submitted: 0, held: [], preview: NO_DIALOG_PREVIEW } })
     },
     closeDialog: () => {
-      if (getState().dialog) setState({ dialog: null })
+      if (getState().dialog?.held.length === 0) setState({ dialog: null })
+    },
+    holdDialog: () => {
+      const { dialog } = getState()
+      if (!dialog) return () => {}
+      const mine = {}
+      setState({ dialog: { ...dialog, held: [...dialog.held, mine] } })
+      return () => {
+        const now = getState().dialog
+        if (now?.held.includes(mine)) setState({ dialog: { ...now, held: now.held.filter(h => h !== mine) } })
+      }
     },
     previewDialog: preview => {
       const { dialog } = getState()
@@ -474,10 +487,10 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     unfinished: key => unfinishedAt(key)?.held ?? NO_UNFINISHED,
     unfinishedToRestore: key => {
       const there = unfinishedAt(key)
-      return there?.written === ALWAYS ? there.held : NO_UNFINISHED
+      return there?.carried ? there.held : NO_UNFINISHED
     },
     holdUnfinished: (held, written = ALWAYS) => {
-      unfinished.set(unfinishedKey(held), { held, written })
+      unfinished.set(unfinishedKey(held), { held, written, carried: false })
     },
     dropUnfinished: key => {
       unfinished.delete(key)

@@ -260,6 +260,9 @@ export const DE_TASKBOARD = {
   "@matomezu/taskboard:Lanes": "Bahnen",
   "@matomezu/taskboard:Project name": "Projektname",
   "@matomezu/taskboard:Ticket prefix": "Aufgabenpräfix",
+  "@matomezu/taskboard:Ticket prefix help":
+    "Jedes Aufgabenticket im Projekt bekommt automatisch eine 4-stellige Nummer. Davor können bis zu 3 Buchstaben stehen, danach auch ein Bindestrich (z. B. ABC-0001).",
+  "@matomezu/taskboard:About the ticket prefix": "Zum Präfix",
   "@matomezu/taskboard:Required": "Erforderlich",
   "@matomezu/taskboard:Used by another project": "Von einem anderen Projekt verwendet",
   "@matomezu/taskboard:Up to 3 letters and a hyphen": "Bis zu 3 Buchstaben und ein Bindestrich",

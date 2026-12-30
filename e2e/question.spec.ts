@@ -102,9 +102,67 @@ test("補足のテキストエリアに画像を貼ると添わり、［添付�
   await page.reload()
   await expect(thumbs).toHaveCount(3)
   await expect(area).toHaveValue("表の右端")
+  // 枠に入る画像は元の大きさで出て、切り替えのボタンは無い
+  await page.getByRole("button", { name: "画像 2 を大きく見る" }).click()
+  const large = page.getByRole("dialog", { name: "画像 2 / 3" })
+  await expect(large.locator("img")).toHaveJSProperty("offsetWidth", 8)
+  await expect(large.getByRole("button", { name: "元の大きさ" })).toHaveCount(0)
+  await page.keyboard.press("Escape")
+  await expect(large).toHaveCount(0)
+  await expect(thumbs).toHaveCount(3)
+  await expect(area).toHaveValue("表の右端")
   await page.getByRole("button", { name: "画像 2 を外す" }).click()
   await expect(thumbs).toHaveCount(2)
   await expect(page.getByRole("button", { name: "添付＋" })).toBeVisible()
+})
+
+test("窓より大きい添付画像は、開くと全体が収まり、押した所が元の大きさで見える。端までスクロールでき、もう一度押すと全体に戻る", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  const asked = await aiPerform(page, {
+    action: "@matomezu/question:question-ask",
+    args: { title: "大きい画像の相談", questions: [{ title: "問い", question: "どこが崩れていますか" }] },
+  })
+  expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
+  const { book, pages } = (await fullIds(page, asked.result)) as { book: string; pages: string[] }
+  await page.goto(stagesUrl([{ book, page: pages[0] }]))
+  const chooser = page.waitForEvent("filechooser")
+  await page.getByRole("button", { name: "添付＋" }).click()
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="3000" height="2000"><rect width="3000" height="2000" fill="#9cf"/><rect x="2700" y="1700" width="300" height="300" fill="#c00"/><rect width="300" height="300" fill="#080"/></svg>`
+  await (await chooser).setFiles([{ name: "big.svg", mimeType: "image/svg+xml", buffer: Buffer.from(svg) }])
+  await page.getByRole("button", { name: "画像 1 を大きく見る" }).click()
+  const large = page.getByRole("dialog", { name: "画像 1 / 1" })
+  const image = large.locator("img")
+  const frame = image.locator("..")
+  const place = async () => {
+    const [i, f] = [(await image.boundingBox())!, (await frame.boundingBox())!]
+    return {
+      left: i.x - f.x,
+      top: i.y - f.y,
+      right: f.x + f.width - i.x - i.width,
+      bottom: f.y + f.height - i.y - i.height,
+      w: i.width,
+    }
+  }
+  await expect(large.getByRole("button", { name: "元の大きさ" })).toBeVisible()
+  const whole = await place()
+  expect(Math.min(whole.left, whole.top, whole.right, whole.bottom)).toBeGreaterThanOrEqual(-1)
+  await page.screenshot({ path: "e2e/.results/image-whole.png" })
+  // 右下の隅を押すと、右下の端が見える
+  const at = (await image.boundingBox())!
+  await image.click({ position: { x: at.width - 5, y: at.height - 5 } })
+  await expect(large.getByRole("button", { name: "全体を見る" })).toBeVisible()
+  await page.screenshot({ path: "e2e/.results/image-original.png" })
+  const end = await place()
+  expect(end.w).toBe(3000)
+  expect(Math.min(end.right, end.bottom)).toBeGreaterThanOrEqual(-1)
+  await frame.hover()
+  await page.mouse.wheel(-5000, -5000)
+  await expect.poll(async () => (await place()).left).toBe(0)
+  await expect.poll(async () => (await place()).top).toBe(0)
+  await large.getByRole("button", { name: "全体を見る" }).click()
+  await expect.poll(place).toEqual(whole)
 })
 
 test("ステージが狭く列が左に寄っても、［答えずに閉じる］は左下に浮かぶ道具の切り替えと重ならない", async ({ page }) => {

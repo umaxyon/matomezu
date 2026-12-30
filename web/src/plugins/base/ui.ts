@@ -221,6 +221,7 @@ export {
   compactControlClass,
   controlClass,
   Dialog,
+  DialogStep,
   dividerClass,
   Field,
   Fields,
@@ -751,8 +752,13 @@ declare module "../../core/catalog" {
     "@matomezu/base:rich-bar": RichBarProps // 装飾の帯に並べるボタン（窓の根が開ける）
     "@matomezu/base:trash-tools": Record<string, never> // 書庫の画面のゴミ箱の上の帯の、［ゴミ箱を空にする］の右に並べるボタン（library/trash-tools.ts）
     // ようこそのダイアログの、参加者の下に足す物（participant/WelcomeDialog.tsx）。受け入れた参加者の id と、ダイアログの主ボタンを受け持つ間に呼ぶ takePrimary
-    // （返す関数で手放す。受け持つ物がある間は［閉じる］を主ボタンにしない）
-    "@matomezu/base:participant-welcome-extras": { participant: string; takePrimary: () => () => void }
+    // （返す関数で手放す。受け持つ物がある間は［閉じる］を主ボタンにしない）と、題と［閉じる］を受け持つ間に題を渡して呼ぶ takeDialog
+    // （返す関数で手放す。受け持つ物がある間は、渡した題を一番上に大きく出し、［閉じる］を出さない）
+    "@matomezu/base:participant-welcome-extras": {
+      participant: string
+      takePrimary: () => () => void
+      takeDialog: (title: string) => () => void
+    }
     "@matomezu/base:usage-tour-rows": Record<string, never> // ヘルプセンターの一覧の先頭に足す行（UsageTourRow で描く。usage-tour/UsageToursDialog.tsx）
     "@matomezu/base:stage-top": Record<string, never>
     "@matomezu/base:stage-side": Record<string, never>

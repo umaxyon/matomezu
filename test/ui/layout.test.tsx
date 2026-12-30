@@ -251,6 +251,7 @@ describe("UI マッピング", () => {
       "E211 layout default: slot @matomezu/base:usage-tour-rows is not opened by any placed widget",
       // ダイアログのスロットに置いたウィジェットが開くスロットも、開かれない
       "E211 layout default: slot @matomezu/taskboard:first-project-steps is not opened by any placed widget",
+      "E211 layout default: slot @matomezu/taskboard:new-project-steps is not opened by any placed widget",
       "E211 layout default: slot @matomezu/base:settings-categories is not opened by any placed widget",
     ])
   })

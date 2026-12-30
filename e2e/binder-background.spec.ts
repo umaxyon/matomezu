@@ -39,6 +39,18 @@ const bg = (page: Page) => page.locator('[data-item="bg1"]')
 // ページ一覧の i 番目のスライドを開くボタン
 const slide = (page: Page, i: number) => page.locator("[data-page-list] [data-page]").nth(i).locator("button")
 
+// 帯の中の字のうち、途中で折り返している物（字の行の頭の位置を数える）
+const wrappedTexts = (page: Page) =>
+  band(page).evaluate(el =>
+    [...el.querySelectorAll("span, button")]
+      .filter(part => {
+        const range = document.createRange()
+        range.selectNodeContents(part)
+        return new Set([...range.getClientRects()].map(r => Math.round(r.top))).size !== 1
+      })
+      .map(part => part.textContent),
+  )
+
 test("バインダ背景は、どのスライドにも敷かれてふだんは触れず、背景編集モードで選べる。敷かないにしたスライドには描かない", async ({
   page,
 }) => {
@@ -84,22 +96,45 @@ test("バインダ背景を編集中の帯は、場所があるうちは、ボ�
   await openFirstBook(page)
   await pickFromMenu(page, "背景を編集")
   await expect(band(page)).toContainText("バインダ背景を編集中")
-  // 帯の中の字が、それぞれ何行に分かれているか（字の行の頭の位置を数える）
-  const lines = await band(page).evaluate(el =>
-    [...el.querySelectorAll("span, button")].map(part => {
-      const range = document.createRange()
-      range.selectNodeContents(part)
-      return `${part.textContent} ${new Set([...range.getClientRects()].map(r => Math.round(r.top))).size}`
-    }),
-  )
-  expect(lines.length).toBeGreaterThan(4)
-  expect(lines.filter(line => !line.endsWith(" 1"))).toEqual([])
+  expect(await wrappedTexts(page)).toEqual([])
   const off = await band(page).evaluate(el => {
     const stage = (el as HTMLElement).offsetParent!.getBoundingClientRect()
     const box = el.getBoundingClientRect()
     return box.left + box.width / 2 - (stage.left + stage.width / 2)
   })
   expect(Math.abs(off)).toBeLessThan(1)
+})
+
+test("バインダ背景を編集中の帯は、ステージが狭いと、字を折り返さずに入らないボタンを丸ごと次の行へ送り、どの行も真ん中に寄せる", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 460, height: 800 })
+  await openFirstBook(page)
+  await pickFromMenu(page, "背景を編集")
+  await expect(band(page)).toContainText("バインダ背景を編集中")
+  expect(await wrappedTexts(page)).toEqual([])
+  // 行ごとの、真ん中の帯の真ん中からのずれ（帯の直の子を、縦の真ん中の位置で行に分ける）
+  const rows = await band(page).evaluate(el => {
+    const box = el.getBoundingClientRect()
+    const byRow = new Map<number, DOMRect[]>()
+    for (const child of el.children) {
+      const r = child.getBoundingClientRect()
+      const middle = Math.round(r.top + r.height / 2)
+      byRow.set(middle, [...(byRow.get(middle) ?? []), r])
+    }
+    return [...byRow.values()].map(
+      row => (Math.min(...row.map(r => r.left)) + Math.max(...row.map(r => r.right))) / 2 - (box.left + box.width / 2),
+    )
+  })
+  expect(rows).toHaveLength(2)
+  for (const off of rows) expect(Math.abs(off)).toBeLessThan(1)
+  // 帯は、ステージからはみ出さない
+  const over = await band(page).evaluate(el => {
+    const stage = (el as HTMLElement).offsetParent!.getBoundingClientRect()
+    const box = el.getBoundingClientRect()
+    return Math.max(stage.left - box.left, box.right - stage.right)
+  })
+  expect(over).toBeLessThanOrEqual(0)
 })
 
 test("背景編集モードの間はページ一覧が消えて表示領域が広がるが、終了すると、紙は入る前の位置に戻る", async ({

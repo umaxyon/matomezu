@@ -43,7 +43,8 @@ export function useUndoPaneTyping<T>(
 type At = { on?: UnfinishedOn | undefined; form: string }
 
 // 値をほかの所（プラグイン状態など）に持つテキストForm の書きかけを預ける。text は今の値、saved は今の保存した値（新しく書く物なら空）。
-// 描いたとき（鍵ごとに 1 回）、値が saved のままで書きかけがあれば、restore でそれを入れる。値が saved と違う間だけ預け、同じになったら外す。
+// 描いたとき（鍵ごとに 1 回）、値が saved のままで、読み直す前の窓から運ばれた書きかけがあれば、restore でそれを入れる（同じ窓のほかの所で書いている物は入れない）。
+// 値が saved と違う間だけ預け、同じになったら外す。
 // 閉じたら（描かなくなったら）外す（取り消した物は戻さない）。外すのは、置き場の物が自分の預けた物のときだけ（同じテキストForm をほかの所にも描いていれば、そちらの物は残す）。
 // 内蔵ブラウザの窓で、AI が字を入れうるツールを動かしている間に変わった値は預けない（戻し方は useUndoPaneTyping）。そのときも restore を呼ぶ（書いていなかったなら saved で）。
 // 返すのは、確定したときに呼ぶ関数（書きかけを外す）
@@ -59,7 +60,7 @@ export function useHoldUnfinished(
 const NEVER = () => false
 
 // 描かなくなっても値を持ち続けるテキストForm の版（base の中だけで使う）: 描かなくなったとき、written（預けた文を、まだ書いている物として持っているか）が真なら外さず、
-// 偽になったら無い物とする。その間は、同じ鍵のテキストForm をほかの所に描いても戻さない。written は描かなくなったあとも呼ぶので、今の値を読む関数にする
+// 偽になったら無い物とする。written は描かなくなったあとも呼ぶので、今の値を読む関数にする
 export function useHoldUnfinishedWhileWritten(
   kit: Owner,
   at: At,

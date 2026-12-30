@@ -978,6 +978,7 @@
 - `defineWorkspace`
 - `DeveloperLogView`
 - `Dialog`
+- `DialogStep`
 - `dividerClass`
 - `DividerField`
 - `DragGhost`
