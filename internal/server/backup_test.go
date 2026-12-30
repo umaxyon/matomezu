@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -104,6 +105,78 @@ func TestBackupSettingsRefuseAFolderThatCannotBeWritten(t *testing.T) {
 		t.Fatalf("settings = %s", got)
 	}
 	if set != (BackupSettings{Daily: BackupDailyOff, Keep: 3}) {
+		t.Fatalf("settings = %+v", set)
+	}
+}
+
+// 送られた項目だけを変える。無い置き場はそのままで、空の置き場は既定に戻す
+func TestBackupSettingsChangeOnlyWhatIsSent(t *testing.T) {
+	t.Parallel()
+	s, h := serveStore(t, filepath.Join(t.TempDir(), "data.db"))
+	set := BackupSettings{Daily: BackupDailyOn, Keep: 7, Dir: "/elsewhere"}
+	h.SetBackups(Backups{
+		Dir:        func() string { return "/default" },
+		DefaultDir: "/default",
+		Settings:   func() (BackupSettings, error) { return set, nil },
+		Configure:  func(next BackupSettings) error { set = next; return nil },
+	})
+	for _, c := range []struct {
+		body string
+		want BackupSettings
+	}{
+		{`{"keep":30}`, BackupSettings{Daily: BackupDailyOn, Keep: 30, Dir: "/elsewhere"}},
+		{`{"daily":"off"}`, BackupSettings{Daily: BackupDailyOff, Keep: 30, Dir: "/elsewhere"}},
+		{`{"dir":""}`, BackupSettings{Daily: BackupDailyOff, Keep: 30}},
+	} {
+		if _, got := send(t, "POST", s.URL+"/api/backup/settings", c.body, nil); !strings.Contains(got, `"ok":true`) || set != c.want {
+			t.Fatalf("%s = %s, %+v", c.body, got, set)
+		}
+	}
+	if code, _ := send(t, "POST", s.URL+"/api/backup/settings", `{"keep":0}`, nil); code != 400 {
+		t.Fatalf("bad keep = %d", code)
+	}
+}
+
+// 前の変更を書いている間に別の項目の変更が届いても、両方が残る
+func TestBackupSettingsKeepChangesMadeAtOnce(t *testing.T) {
+	t.Parallel()
+	s, h := serveStore(t, filepath.Join(t.TempDir(), "data.db"))
+	var mu sync.Mutex
+	set := BackupSettings{Daily: BackupDailyOn, Keep: 7}
+	entered, let := make(chan struct{}, 2), make(chan struct{})
+	read := make(chan struct{}, 8)
+	h.SetBackups(Backups{
+		Dir:        func() string { return "/default" },
+		DefaultDir: "/default",
+		Settings: func() (BackupSettings, error) {
+			mu.Lock()
+			defer mu.Unlock()
+			read <- struct{}{}
+			return set, nil
+		},
+		Configure: func(next BackupSettings) error {
+			entered <- struct{}{}
+			<-let
+			mu.Lock()
+			defer mu.Unlock()
+			set = next
+			return nil
+		},
+	})
+	var wg sync.WaitGroup
+	post := func(body string) { wg.Go(func() { send(t, "POST", s.URL+"/api/backup/settings", body, nil) }) }
+	post(`{"keep":30}`)
+	<-entered
+	<-read
+	post(`{"daily":"off"}`)
+	// 鍵が無ければ、2 つ目は 1 つ目を書き終える前の設定を読む。鍵があれば読まないので、少しだけ待って進める
+	select {
+	case <-read:
+	case <-time.After(300 * time.Millisecond):
+	}
+	close(let)
+	wg.Wait()
+	if set != (BackupSettings{Daily: BackupDailyOff, Keep: 30}) {
 		t.Fatalf("settings = %+v", set)
 	}
 }

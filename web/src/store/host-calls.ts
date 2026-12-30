@@ -6,6 +6,7 @@ import type { CoreCatalog } from "../core/core-catalog"
 import { type ErrorCode, fail, matomezuError, problem } from "../core/errors"
 import { isHeld, type Pages } from "../core/folders"
 import { NO_WIDE_SEARCH_HITS } from "../core/wide-search"
+import { createBackupWait } from "./backup-wait"
 import type { HostCalls } from "./instance"
 import type { StoreOptions } from "./options"
 
@@ -17,6 +18,7 @@ export function hostCallsOf(
   options: StoreOptions,
   read: { catalog: () => CoreCatalog; pages: () => Pages },
 ): HostCalls {
+  const backups = createBackupWait(() => need(options.backupHost, "E443"))
   return {
     search: query => options.search?.(query) ?? Promise.resolve(NO_WIDE_SEARCH_HITS),
     copyText: async text => await need(options.copyText, "E404")(text),
@@ -69,9 +71,9 @@ export function hostCallsOf(
     checkUpdate: async () => await need(options.updateHost, "E409").check(),
     runUpdate: async () => await need(options.updateHost, "E409").run(),
     updateLog: async () => await need(options.updateHost, "E409").log(),
-    backups: async () => await need(options.backupHost, "E443").list(),
-    takeBackup: async () => await need(options.backupHost, "E443").take(),
-    configureBackups: async settings => await need(options.backupHost, "E443").configure(settings),
+    backups: async () => await backups.list(),
+    takeBackup: async () => await backups.take(),
+    configureBackups: async settings => await backups.configure(settings),
     restoreBackup: async name => await need(options.backupHost, "E443").restore(name),
     developerLog: async (epoch, after) => await need(options.developerLogHost, "E464").read(epoch, after),
     clearDeveloperLog: async () => await need(options.developerLogHost, "E464").clear(),

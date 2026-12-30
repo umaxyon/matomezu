@@ -52,11 +52,11 @@ export interface BackupEntry {
   size: number
   newer: boolean
 }
-// バックアップの設定（置き場 dir は空なら既定の置き場）
+// 変えるバックアップの設定（無い項目はそのまま。置き場 dir は空なら既定の置き場）
 export interface BackupSettings {
-  daily: "on" | "off"
-  keep: number
-  dir: string
+  daily?: "on" | "off"
+  keep?: number
+  dir?: string
 }
 // 設定を変えた答え: 変えた（今の一覧）か、置き場に書けなかった
 export type BackupConfigured = { ok: true; backups: BackupList } | { ok: false; reason: "not-writable" }

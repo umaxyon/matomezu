@@ -42,6 +42,44 @@ type BackupSettings struct {
 	Dir   string      `json:"dir"`
 }
 
+// backupChange は、画面が変えるバックアップの設定。送られなかった項目は nil（そのまま）。Dir の空は既定の置き場に戻す
+type backupChange struct {
+	Daily *BackupDaily `json:"daily"`
+	Keep  *int         `json:"keep"`
+	Dir   *string      `json:"dir"`
+}
+
+func (c backupChange) valid() bool {
+	return (c.Daily == nil || *c.Daily == BackupDailyOn || *c.Daily == BackupDailyOff) && (c.Keep == nil || *c.Keep >= 1)
+}
+
+// changeBackups は、今の設定に c を重ねて書く（変わらなければ書かない）。続けて届いた物が互いを元に戻さないよう、読んでから書くまでを 1 つずつ行う
+func (h *Hub) changeBackups(b *Backups, c backupChange) error {
+	h.backupsChanging.Lock()
+	defer h.backupsChanging.Unlock()
+	now, err := b.Settings()
+	if err != nil {
+		return err
+	}
+	set := now
+	if c.Daily != nil {
+		set.Daily = *c.Daily
+	}
+	if c.Keep != nil {
+		set.Keep = *c.Keep
+	}
+	if c.Dir != nil {
+		set.Dir = *c.Dir
+	}
+	if set.Dir == b.DefaultDir {
+		set.Dir = ""
+	}
+	if set == now {
+		return nil
+	}
+	return b.Configure(set)
+}
+
 // SetBackups は、バックアップの口を渡す
 func (h *Hub) SetBackups(b Backups) {
 	h.backups.Store(&b)
@@ -122,7 +160,7 @@ func (o Options) backupRoutes(mux *lanRoutes) {
 		writeJSON(w, list)
 	}))
 	mux.Handle("POST /api/backup/settings", o.screen(func(w http.ResponseWriter, r *http.Request) {
-		var body BackupSettings
+		var body backupChange
 		if !readJSON(w, r, &body) {
 			return
 		}
@@ -130,14 +168,11 @@ func (o Options) backupRoutes(mux *lanRoutes) {
 		if b == nil {
 			return
 		}
-		if body.Daily != BackupDailyOn && body.Daily != BackupDailyOff || body.Keep < 1 {
+		if !body.valid() {
 			http.Error(w, "bad backup settings", http.StatusBadRequest)
 			return
 		}
-		if body.Dir == b.DefaultDir {
-			body.Dir = ""
-		}
-		if err := b.Configure(body); errors.Is(err, storage.ErrBackupsDirNotWritable) {
+		if err := o.Hub.changeBackups(b, body); errors.Is(err, storage.ErrBackupsDirNotWritable) {
 			writeJSON(w, map[string]any{"ok": false, "reason": "not-writable"})
 			return
 		} else if err != nil {

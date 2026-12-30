@@ -37,7 +37,8 @@ const LIST: BackupList = {
 }
 
 // 設定画面の「バックアップ」を開く。頼んだ物を覚える。reach が偽なら常駐が答えない（利用者の窓でない）
-async function renderBackups({ reach = true, failing = false } = {}) {
+// saved は、設定の保存（configure）が常駐に届く前に待つ物
+async function renderBackups({ reach = true, failing = false, saved = async () => {} } = {}) {
   const asked: { configured: BackupSettings[]; restored: string[]; taken: number } = {
     configured: [],
     restored: [],
@@ -61,9 +62,11 @@ async function renderBackups({ reach = true, failing = false } = {}) {
       },
       configure: async settings => {
         asked.configured.push(settings)
+        await saved()
         if (settings.dir === "/broken") throw new Error("no answer")
         if (settings.dir === "/nope" || settings.keep === 13) return { ok: false, reason: "not-writable" }
-        list = { ...list, daily: settings.daily, keep: settings.keep, dir: settings.dir || list.defaultDir }
+        const { dir = list.dir, ...others } = settings
+        list = { ...list, ...others, dir: dir || list.defaultDir }
         return { ok: true, backups: list }
       },
       restore: async name => {
@@ -141,7 +144,7 @@ test("リストアを頼んだあと、常駐が入れ替えられずに立ち�
   }
 })
 
-test("スイッチと残す数は、置き場を既定（空）のまま設定を変えて頼む", async () => {
+test("スイッチと残す数は、変えた項目だけを頼む", async () => {
   const { panel, asked } = await renderBackups()
   await act(async () => {
     fireEvent.click(within(panel()).getByRole("switch", { name: "バックアップを取る" }))
@@ -151,10 +154,7 @@ test("スイッチと残す数は、置き場を既定（空）のまま設定�
   await act(async () => {
     fireEvent.blur(keep)
   })
-  expect(asked.configured).toEqual([
-    { daily: "off", keep: 7, dir: "" },
-    { daily: "off", keep: 3, dir: "" },
-  ])
+  expect(asked.configured).toEqual([{ daily: "off" }, { keep: 3 }])
 })
 
 test("書けない置き場は断られて、その訳を出す。［既定の置き場に］は空で頼む", async () => {
@@ -185,8 +185,8 @@ const closeByEscape = () =>
 
 test("置き場と残す数は、打って離れずに設定画面を閉じても頼む。空と 0 は頼まない", async () => {
   for (const [role, name, value, want] of [
-    ["textbox", "置き場", "/elsewhere", [{ daily: "on", keep: 7, dir: "/elsewhere" }]],
-    ["spinbutton", "残す数", "9", [{ daily: "on", keep: 9, dir: "" }]],
+    ["textbox", "置き場", "/elsewhere", [{ dir: "/elsewhere" }]],
+    ["spinbutton", "残す数", "9", [{ keep: 9 }]],
     ["textbox", "置き場", "", []],
     ["spinbutton", "残す数", "0", []],
   ] as const) {
@@ -203,17 +203,13 @@ test("離れてすぐ閉じても 1 回だけ頼む。答えを待つ間に頼�
   const { panel, asked } = await renderBackups()
   const folder = within(panel()).getByRole("textbox", { name: "置き場" })
   const keep = within(panel()).getByRole("spinbutton", { name: "残す数" })
-  await act(async () => {
-    fireEvent.change(folder, { target: { value: "/elsewhere" } })
-    fireEvent.blur(folder)
-    fireEvent.change(keep, { target: { value: "9" } })
-    fireEvent.blur(keep)
-    fireEvent.keyDown(screen.getByRole("dialog", { name: "設定" }), { key: "Escape" })
-  })
-  expect(asked.configured).toEqual([
-    { daily: "on", keep: 7, dir: "/elsewhere" },
-    { daily: "on", keep: 9, dir: "/elsewhere" },
-  ])
+  fireEvent.change(folder, { target: { value: "/elsewhere" } })
+  fireEvent.blur(folder)
+  fireEvent.change(keep, { target: { value: "9" } })
+  fireEvent.blur(keep)
+  fireEvent.keyDown(screen.getByRole("dialog", { name: "設定" }), { key: "Escape" })
+  await act(async () => {})
+  expect(asked.configured).toEqual([{ dir: "/elsewhere" }, { keep: 9 }])
 })
 
 test("答えを待つ間に元の値へ戻しても、戻した値になる", async () => {
@@ -230,12 +226,7 @@ test("答えを待つ間に元の値へ戻しても、戻した値になる", as
     leaveWith(folder, "/elsewhere")
     fireEvent.click(within(panel()).getByRole("button", { name: "既定の置き場に" }))
   })
-  expect(asked.configured).toEqual([
-    { daily: "on", keep: 9, dir: "" },
-    { daily: "on", keep: 7, dir: "" },
-    { daily: "on", keep: 7, dir: "/elsewhere" },
-    { daily: "on", keep: 7, dir: "" },
-  ])
+  expect(asked.configured).toEqual([{ keep: 9 }, { keep: 7 }, { dir: "/elsewhere" }, { dir: "" }])
   expect(folder.value).toBe("/home/me/.matomezu/backups")
 })
 
@@ -274,6 +265,53 @@ test("常駐が答えなかった置き場のわけは、続けて変えた残�
   })
   expect(within(panel()).queryByRole("alert")).toBeNull()
   expect(folder.value).toBe("/home/me/.matomezu/backups")
+})
+
+// 保存が遅れている間に、設定画面を Esc で閉じて開き直す
+async function reopenWhileSaving(change: (panel: HTMLElement) => void) {
+  const { promise, resolve } = Promise.withResolvers<void>()
+  const rendered = await renderBackups({ saved: () => promise })
+  await act(async () => change(rendered.panel()))
+  await closeByEscape()
+  fireEvent.click(screen.getByRole("button", { name: "全体設定", hidden: true }))
+  fireEvent.click(screen.getByRole("tab", { name: "データベース" }))
+  await act(async () => {})
+  return { ...rendered, letSave: () => act(async () => resolve()) }
+}
+const putKeep = (panel: HTMLElement, value: string) => {
+  const keep = within(panel).getByRole("spinbutton", { name: "残す数" })
+  fireEvent.change(keep, { target: { value } })
+  fireEvent.blur(keep)
+}
+
+test("保存が遅れている間に開き直しても、保存した値を出し、別の項目を変えても前の変更は戻らない", async () => {
+  const { panel, letSave, asked } = await reopenWhileSaving(p => putKeep(p, "3"))
+  await letSave()
+  const keep = () => within(panel()).getByRole("spinbutton", { name: "残す数" }) as HTMLInputElement
+  expect(keep().value).toBe("3")
+  await act(async () => {
+    fireEvent.click(within(panel()).getByRole("switch", { name: "バックアップを取る" }))
+  })
+  expect(keep().value).toBe("3")
+  expect(within(panel()).getByRole("switch", { name: "バックアップを取る" }).getAttribute("aria-checked")).toBe("false")
+  expect(asked.configured).toEqual([{ keep: 3 }, { daily: "off" }])
+})
+
+test("続けて変えてすぐ閉じ、開き直しても、どちらも保存した値を出す", async () => {
+  const { panel, letSave } = await reopenWhileSaving(p => {
+    putKeep(p, "3")
+    fireEvent.click(within(p).getByRole("switch", { name: "バックアップを取る" }))
+  })
+  await letSave()
+  expect((within(panel()).getByRole("spinbutton", { name: "残す数" }) as HTMLInputElement).value).toBe("3")
+  expect(within(panel()).getByRole("switch", { name: "バックアップを取る" }).getAttribute("aria-checked")).toBe("false")
+})
+
+test("残す数を変えられなければ、わけを出し、保存されている数に戻す", async () => {
+  const { panel } = await renderBackups()
+  await act(async () => putKeep(panel(), "13"))
+  expect(within(panel()).getByRole("alert")).toBeTruthy()
+  expect((within(panel()).getByRole("spinbutton", { name: "残す数" }) as HTMLInputElement).value).toBe("7")
 })
 
 test("残す数で出た断りは、次に残す数が通れば消える", async () => {
