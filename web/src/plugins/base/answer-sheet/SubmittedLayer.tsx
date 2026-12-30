@@ -17,13 +17,14 @@ import {
 } from "../../../ui/plugin-state-hooks"
 import { useRecord } from "../../../ui/record-hooks"
 import { useMatomezuState } from "../../../ui/store-context"
-import { useActions, useAllowedOn, useStage } from "../../../ui/view-hooks"
+import { useActions, useAllowedOn, useCoreCatalog, useStage } from "../../../ui/view-hooks"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { PAGE_OPEN } from "../pages"
 import { WORKROOM } from "../participant"
 import { WorkRecordLink } from "../record-open/WorkRecordLink"
 import { STAGE_CLOSE } from "../stage"
+import { refusalToast } from "../utils/refusal"
 import { BOOK_SCREEN_CLOSE } from "../window"
 import { useCanSend } from "../window-io/hooks"
 import { ANSWER_RECEIPT } from "./receipt"
@@ -150,6 +151,7 @@ export function useSubmitAnswers(): (sheet: string, book: string, pages: readonl
   const set = useSetPluginState(kit, SUBMITTED_SHOWN)
   const read = useReadPluginState(kit, SUBMITTED_SHOWN)
   const inTour = useMatomezuState(s => s.windowOnly)
+  const catalog = useCoreCatalog()
   return useCallback(
     async (sheet, book, pages) => {
       const shown = { receipt: sheet, gone: pages, seen: NOT_SEEN }
@@ -164,9 +166,9 @@ export function useSubmitAnswers(): (sheet: string, book: string, pages: readonl
       if (now !== NO_STATE && now.receipt === sheet) {
         if (done.ok) set({ ...now, stage: "submitted" })
         else set({ ...shown, stage: "by" in done ? "refused" : "recheck" })
-      } else if (!done.ok) actions.showToast({ kind: "warn", message: kit.message("The answers were not sent") })
+      } else if (!done.ok) actions.showToast(refusalToast(catalog, done, kit.message("The answers were not sent")))
       return done.ok
     },
-    [actions, set, read, inTour],
+    [actions, set, read, inTour, catalog],
   )
 }

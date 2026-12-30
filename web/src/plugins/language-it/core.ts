@@ -3,6 +3,7 @@ import type { MessageKey } from "../../plugin-api"
 
 export const IT_CORE = {
   "An edit could not be saved": "Impossibile salvare una modifica",
+  "Timed out": "Tempo scaduto",
   "This was not sent. Click the screen once, then try again":
     "Non è stato inviato. Fai clic una volta sullo schermo e riprova",
   "Text that changed while the AI was using this browser was not kept. Check what you wrote":
