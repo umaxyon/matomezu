@@ -16,7 +16,7 @@ const (
 )
 
 // unsentConns は、つないだだけで、まだ頼みが届いていない接続。
-// http.Server の Shutdown はこれを 5 秒の間使用中と見なして待つので、止まるときにこちらで閉じる
+// http.Server の Shutdown は、これを http.Server の中で決まった長さ（5 秒）の間使用中と見なして待つので、止まるときにこちらで閉じる
 // （止まり始めた http.Server は、あとから届いた頼みを動かさないので、閉じて失う頼みは無い）
 type unsentConns struct {
 	mu     sync.Mutex
