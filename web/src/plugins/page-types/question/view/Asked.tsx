@@ -57,8 +57,9 @@ import {
   tourOf,
 } from "../question"
 import { questionMarkdown } from "../question-text"
+import { NOT_TOLD, whyNotAdded } from "../sheet-text"
 import { answered } from "./answered"
-import { ConsultingBand, PageConsults, STAGE_TEXT } from "./Consulting"
+import { ConsultingBand, PageConsults } from "./Consulting"
 import { FittedScrap } from "./FittedScrap"
 import { ANSWER, PAGE_OPEN, SETTLE } from "./ids"
 import { PreviousAnswer } from "./PreviousAnswer"
@@ -143,15 +144,8 @@ export function Asked({
   const readSheet = useReadAnswerSheet()
   const toastRefused = useToastRefused()
   const tellNotAdded = (now: AnswerSheet | typeof NO_ANSWER_SHEET) => {
-    // 答えずに閉じたのは利用者なので、知らせない
-    if (now !== NO_ANSWER_SHEET && now.state === "cancelled") return
-    const withdrawn = now !== NO_ANSWER_SHEET && now.state === "withdrawn"
-    const stage = now === NO_ANSWER_SHEET || withdrawn ? NO_CONSULT : consultStage(now)
-    const why = withdrawn
-      ? kit.message("Withdrawn by the AI")
-      : stage === NO_CONSULT
-        ? kit.message("This question no longer takes answers")
-        : STAGE_TEXT[stage]
+    const why = whyNotAdded(now)
+    if (why === NOT_TOLD) return
     actions.showToast({
       kind: "warn",
       message: kit.message("The image was not added to the answer"),

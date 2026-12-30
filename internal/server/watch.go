@@ -25,7 +25,7 @@ package server
 // 流す前に、もう役目の終わった知らせは捨てる: 受け入れは参加を伝え済み（Told）なら、断り・キャンセルは伝え済み（記録が無いか、伝えた印がある。departure.go）なら。参加者が受け入れ済みでなくなった AI 間メッセージも捨てる。
 // 参加の知らせの行は英語の短い文で、中身（「参加しました」）は、話しかけのフックか、その参加者の次の呼び出しの結果が添える
 //
-//	GET  /api/ai/watch?host=<プロセス id>&session=<立てたときのセッション id>（どちらか一方は要る）[&hostSpace=<host が通じる範囲の印>][&maxLine=<字>][&maxNotice=<字>][&gap=<ミリ秒>][&breaks=1][&ahead=1][&sessions=1][&refresh=<方式の並び>][&clearIn=same][&clearListed=1]
+//	GET  /api/ai/watch?host=<プロセス id>&session=<立てたときのセッション id>（どちらか一方は要る）[&hostSpace=<host が通じる範囲の印>][&maxLine=<UTF-16 の長さ>][&maxNotice=<UTF-16 の長さ>][&gap=<ミリ秒>][&breaks=1][&ahead=1][&sessions=1][&refresh=<方式の並び>][&clearIn=same][&clearListed=1]
 //	     SSE。event: wake、data: {"line", "id", "session", "text"}（text は改行を含みうる。session は送り先の参加者に結んだセッション id、分からなければ空）。一緒に貸した知らせがあれば、その番号の並び with も付く。
 //	     sessions=1 を添えると、この通り道に届く参加中の会話のセッション id 一覧も、つながった直後と変わったときに event: sessions、data: {"sessions": [...]} で流す
 //	     refresh に受け取れる方式（clear・compact）をコンマで区切って渡すと、リフレッシュの頼みを event: refresh、data: {"session", "mode"} で流す（会話に送る文 text、作業名 title はあるときだけ）。
