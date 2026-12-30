@@ -100,25 +100,33 @@ async function createProjectWithGitDialog(page: Page) {
   const dialog = page.getByRole("dialog")
   await dialog.getByRole("textbox", { name: "プロジェクト名" }).fill("Test")
   await dialog.getByRole("button", { name: "作る", exact: true }).click()
-  await expect(page.getByRole("dialog", { name: "Git の使い方" })).toBeVisible()
+  await expect(dialog.getByRole("heading", { name: "Git の使い方を選んでください" })).toBeVisible()
   return dialog
 }
 
-test("プロジェクト作成時は Git の選択を一度の確定で保存する", async ({ page }) => {
+test("［＋］からプロジェクトを作ると、Git の選択を一度の確定で保存し、用語集を決めて完了するまで閉じない", async ({
+  page,
+}) => {
   const dialog = await createProjectWithGitDialog(page)
+  const stays = async () => {
+    for (let i = 0; i < 3; i++) await page.keyboard.press("Escape")
+    await page.mouse.click(5, 5)
+    await expect(dialog).toBeVisible()
+  }
+  await stays()
+  // 決めるまでは候補を保存しない
+  expect((await storedRecords<{ git?: string }>(page.request, "@matomezu/workflow:workflow")).map(w => w.git)).toEqual([
+    undefined,
+  ])
   await dialog.getByRole("radio", { name: "Git を使わない" }).check()
   await dialog.getByRole("button", { name: "確定", exact: true }).click()
+  await stays()
+  await dialog.getByRole("button", { name: "使わない", exact: true }).click()
+  await expect(dialog).toContainText("準備ができました！")
+  await expect(dialog.getByRole("button", { name: "チュートリアルを始める" })).toHaveCount(0)
+  await dialog.getByRole("button", { name: "閉じる" }).click()
   await expect(dialog).toHaveCount(0)
   expect(await storedRecords(page.request, "@matomezu/workflow:workflow")).toMatchObject([{ git: "none" }])
-})
-
-test("利用者がプロジェクトを作ると Git の選択が開き、キャンセルなら未設定", async ({ page }) => {
-  const dialog = await createProjectWithGitDialog(page)
-  await dialog.getByRole("button", { name: "キャンセル", exact: true }).click()
-  await expect(dialog).toHaveCount(0)
-  expect(await storedRecords(page.request, "@matomezu/workflow:workflow")).toMatchObject([
-    { review: "both", prompts: [], off: [] },
-  ])
 })
 
 // 左列のある通常幅と、左列を畳んだ状態で中身が 900px 以上・未満になる幅。
@@ -164,15 +172,6 @@ for (const width of [1600, 940, 820]) {
   })
 }
 
-test("作成時の Git の候補は保存せずそのプロジェクトの枠で開く", async ({ page }) => {
-  const dialog = await createProjectWithGitDialog(page)
-  await dialog.getByRole("button", { name: "ワークフローを見る" }).click()
-  await expect(page.locator("[data-board]").getByText("未設定", { exact: true })).toBeVisible()
-  expect(await storedRecords(page.request, "@matomezu/workflow:workflow")).toMatchObject([
-    { review: "both", prompts: [], off: [] },
-  ])
-})
-
 test("取り込み前後で確認する場合も、押した側のカードを選んだまま文を編集できる", async ({ page }) => {
   await page.setViewportSize({ width: 960, height: 640 })
   const { button, board } = await openWorkflow(page)
@@ -195,7 +194,7 @@ test("取り込み前後で確認する場合も、押した側のカードを�
   await expect(cards).toBeInViewport({ ratio: 1 })
 })
 
-test("二つ目のプロジェクトを Git の選択から開いても、最初の枠の下書きは残る", async ({ page }) => {
+test("二つ目のプロジェクトを作っても、最初の枠の下書きは残る", async ({ page }) => {
   const { button, board } = await openWorkflow(page)
   await button("チケットを受けた").click()
   const text = board.getByRole("textbox", { name: "チケットを受けた" })
@@ -204,8 +203,10 @@ test("二つ目のプロジェクトを Git の選択から開いても、最初
   const dialog = page.getByRole("dialog")
   await dialog.getByRole("textbox", { name: "プロジェクト名" }).fill("Z")
   await dialog.getByRole("button", { name: "作る", exact: true }).click()
-  await dialog.getByRole("button", { name: "ワークフローを見る" }).click()
-  await expect(page.locator("[data-board]").getByText("未設定", { exact: true })).toHaveCount(2)
+  await dialog.getByRole("button", { name: "確定", exact: true }).click()
+  await dialog.getByRole("button", { name: "使わない", exact: true }).click()
+  await dialog.getByRole("button", { name: "閉じる" }).click()
+  await expect(dialog).toHaveCount(0)
   await expect(text).toHaveValue("下書き")
 })
 
@@ -234,7 +235,6 @@ test("取り込むと途中で止まったの場面で、matomezu が守る事�
   await expect
     .poll(() => storedRecords(page.request, "@matomezu/workflow:workflow"))
     .toMatchObject([{ id: project, guards: { mergeNudge: false, goOnNudge: false } }])
-  if (process.env.M0736_SHOT) await page.screenshot({ path: process.env.M0736_SHOT })
   await button("参加した").click()
   const show = page.getByRole("switch", { name: "AI に画面を開かせず、郵便で場所を知らせる" })
   await expect(show).toHaveAttribute("aria-checked", "true")

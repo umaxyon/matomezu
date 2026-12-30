@@ -168,9 +168,11 @@ func readOpencodeRefresh(in io.Reader, api func(string) agenthook.API, list *ope
 type opencodeHookCmd struct {
 	ContextUse opencodeContextUseCmd `cmd:"" name:"context-use" help:"Report the latest model response's context usage ({session_id, used, limit} on stdin)."`
 	Prompt     opencodePromptCmd     `cmd:"" help:"The start of a turn ({session_id, prompt} on stdin): tell matomezu the user talked, and print what to show the user, what to add for AI (with the notes that wait for AI) and the conversation's title as one JSON (talked --format split)."`
-	Model      opencodeModelCmd      `cmd:"" help:"The conversation's model changed ({session_id, model} on stdin): tell matomezu (prints nothing)."`
+	Model      opencodeModelCmd      `cmd:"" help:"Tell matomezu the conversation's model ({session_id, model, effort} on stdin; prints {sent: true} when matomezu took it)."`
 	Compacted  opencodeCompactedCmd  `cmd:"" help:"The conversation was compacted ({session_id} on stdin): tell matomezu, and print the text that tells the AI it joined, given again, as one JSON {joined} (the same field as hook prompt --joined=split), or nothing."`
 	Edit       opencodeEditCmd       `cmd:"" help:"A tool edited files ({session_id, cwd, paths} on stdin): tell matomezu the Git worktree of the files, and print, as one JSON {notice}, what to add to the tool's result when another AI is in that worktree (or nothing)."`
+	ToolUsed   opencodeToolUsedCmd   `cmd:"" name:"tool-used" help:"A tool finished ({session_id} on stdin, with agent_id when a subagent used it): tell matomezu (prints nothing)."`
+	TurnEnded  opencodeTurnEndedCmd  `cmd:"" name:"turn-ended" help:"The conversation's turn ended, also when it failed or the user interrupted it ({session_id, cwd} on stdin): tell matomezu (prints nothing)."`
 	Offscreen  opencodeOffscreenCmd  `cmd:"" help:"The conversations of the opencode server that are shown in no TUI and no desktop tab now ({sessions} on stdin, all of them each time): tell matomezu, which wakes none of them until they are shown again (prints nothing)."`
 }
 
@@ -227,11 +229,27 @@ func (opencodeContextUseCmd) Run() error {
 	return nil
 }
 
+type opencodeToolUsedCmd struct{}
+
+// Run は、ツールを使い終えた事を知らせる（--host は渡さない。opencode hook prompt と同じ理由）
+func (opencodeToolUsedCmd) Run() error {
+	liveOpencodeHooks().ToolUsed(stdinHook())
+	return nil
+}
+
+type opencodeTurnEndedCmd struct{}
+
+// Run は、ターンが終わった事を知らせる（--host は渡さない。opencode hook prompt と同じ理由）
+func (opencodeTurnEndedCmd) Run() error {
+	liveOpencodeHooks().TurnEnded(stdinHook())
+	return nil
+}
+
 type opencodeModelCmd struct{}
 
 // Run は、会話のモデルと effort を知らせる（AI のプログラムのプロセス id は、opencodePromptCmd と同じ理由で添えない）
 func (opencodeModelCmd) Run() error {
-	liveOpencodeHooks().Model(stdinHook())
+	liveOpencodeHooks().Model(os.Stdout, stdinHook())
 	return nil
 }
 

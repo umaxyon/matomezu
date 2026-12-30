@@ -26,6 +26,13 @@ type Unmet struct {
 	Dependency string    `json:"dependency,omitempty"` // 依存先の id（輪のときは空）
 	Range      string    `json:"range,omitempty"`      // 書いた版の範囲（版が合わないときだけ）
 	Version    string    `json:"version,omitempty"`    // 依存先の版（版が合わないときだけ）
+	Causes     []Cause   `json:"causes,omitempty"`     // 依存先が動かない元（依存先も依存先が足りないときだけ）
+}
+
+// Cause は、依存先が動かない元 1 つ: 入っている Plugin の足りない依存先。依存先をたどった先の、それより先に元が無い物（だから Causes は空）
+type Cause struct {
+	Plugin string `json:"plugin"`
+	Unmet
 }
 
 // checkDependencies は、matomezu.json の dependencies の形を確かめる: 依存先の id が示すのに使える形で自分でなく、版の範囲が読める
@@ -93,6 +100,7 @@ func Unsatisfied(manifests []Manifest, off func(id string) bool) map[string][]Un
 			out[id] = unmetOf(byID[id], byID, stopped)
 		}
 	}
+	withCauses(out)
 	return out
 }
 
@@ -111,6 +119,41 @@ func unmetOf(m Manifest, byID map[string]Manifest, stopped map[string]bool) []Un
 		}
 	}
 	return out
+}
+
+// withCauses は、足りない依存先 unmet に、依存先が動かない元を入れる（依存先の id の順。同じ元は 1 つ）。
+// 輪の物の訳は輪だけなので、たどっても回り続けない
+func withCauses(unmet map[string][]Unmet) {
+	done := map[string]bool{}
+	var fill func(id string)
+	fill = func(id string) {
+		if done[id] {
+			return
+		}
+		done[id] = true
+		for i, u := range unmet[id] {
+			if u.Kind != UnmetOff {
+				continue
+			}
+			fill(u.Dependency)
+			var causes []Cause
+			for _, d := range unmet[u.Dependency] {
+				from := d.Causes
+				if from == nil {
+					from = []Cause{{Plugin: u.Dependency, Unmet: d}}
+				}
+				for _, c := range from {
+					if !slices.ContainsFunc(causes, func(x Cause) bool { return x.Plugin == c.Plugin && x.Dependency == c.Dependency }) {
+						causes = append(causes, c)
+					}
+				}
+			}
+			unmet[id][i].Causes = causes
+		}
+	}
+	for id := range unmet {
+		fill(id)
+	}
 }
 
 // fits は、版 version が範囲 r に合うか（どちらかが読めなければ合わない）

@@ -3,7 +3,7 @@
 import type { MouseEvent } from "react"
 import { useMessages } from "../../../ui/i18n"
 import { kit } from "../kit"
-import { useAnchorRef } from "../stand/anchor-context"
+import { BookNoteDotAway, useBookRowAnchor } from "./book-notes"
 import type { LibraryFileDrop } from "./file-drop"
 import { useNameOf, useNotedBookOf } from "./hooks"
 import { RowIcon } from "./icons"
@@ -35,8 +35,7 @@ export function ContentEntry({
   const t = useMessages(kit)
   const nameOf = useNameOf()
   const { onClick, ...marks } = pressProps
-  // 伝言などを付けられる本の行は、その実の本を名指すアンカー（鳥ツールで押すと、伝言はその本に付く）
-  const anchor = useAnchorRef()
+  const anchor = useBookRowAnchor()
   const noted = useNotedBookOf()(row.id)
   // システムフォルダの下に映す行は、選ぶ・開く・消す（Delete）だけ（動かす・ファイルを落とす・右クリックのメニューは無い）
   const shownRow = row.kind === "shownRow"
@@ -46,7 +45,7 @@ export function ContentEntry({
         <li>
           {press.bubble}
           <button
-            ref={noted === undefined ? undefined : anchor(noted, { book: noted })}
+            ref={anchor(noted)}
             type="button"
             className={styles.entry}
             {...marks}
@@ -65,6 +64,7 @@ export function ContentEntry({
               {nameOf(row)}
             </span>
             {!row.readable && <span className={styles.note}>{t("Cannot be read")}</span>}
+            {noted !== undefined && <BookNoteDotAway book={noted} />}
           </button>
         </li>
       )}

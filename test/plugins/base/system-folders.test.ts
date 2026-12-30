@@ -4,7 +4,6 @@ import { expect, test } from "bun:test"
 import { withSystemFolders } from "../../../web/src/core/entries"
 import { namingOf, withFreeTitles } from "../../../web/src/core/entry-titles"
 import { type Folder, HOME_ID, type Library, TRASH_ID } from "../../../web/src/core/folders"
-import { withChanges } from "../../../web/src/core/folders-changes"
 import { systemFolderOf } from "../../../web/src/core/folders-tree"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
 import { draggable, droppable, moveClashOf } from "../../../web/src/plugins/base/library/drop"
@@ -13,6 +12,7 @@ import { DOCUMENTS as DOCUMENTS_DEF } from "../../../web/src/plugins/base/librar
 import { worldOf } from "../../../web/src/store/world"
 import { DRAWING } from "../../lineup"
 import { actionCtx, CORE_CATALOG, newStore, sequence, settleIn } from "../../support"
+import { afterAction } from "../../world"
 
 const NOW = "2026-11-19T01:00:00.000Z"
 const DOCUMENTS = DOCUMENTS_DEF.id
@@ -31,8 +31,7 @@ const run = (world: World, id: string, args: unknown = {}): PerformedIn =>
 // 行えた結果の状態
 const after = (world: World, done: PerformedIn): World => {
   if (!done.ok) throw new Error(`refused: ${JSON.stringify(done)}`)
-  const tables = done.changes ? withChanges(world, done.changes) : world
-  return { ...world, ...tables, ...(done.settings ? { settings: done.settings } : {}) }
+  return afterAction(world, done)
 }
 const withRows = (world: World, ...rows: Folder[]): World => ({
   ...world,

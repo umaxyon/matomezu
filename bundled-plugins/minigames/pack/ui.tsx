@@ -5,7 +5,7 @@
 // Otherwise, if a game is left on the game pack screen (one being played, or a finished one not ended yet), it does not open the dialog but shows that screen: end the game there to choose another.
 // On start, finished boards of the same place are ended quietly
 import { NO_OCCUPANT } from "matomezu"
-import type { PluginStateId, ScreenId, WidgetId } from "matomezu/catalog"
+import type { WidgetId } from "matomezu/catalog"
 import {
   ActionButton,
   Dialog,
@@ -16,11 +16,10 @@ import {
   useActions,
   useContentAreaShown,
   useMessages,
-  useSetPluginStateById,
-  useShowControlCenter,
   useWorkroomRows,
 } from "matomezu/ui"
 import { useEffect, useState } from "react"
+import { useShowArea } from "../common/show-area"
 import { kit } from "../kit"
 import { KLONDIKE_START } from "../klondike"
 import { KlondikeAreaView, KlondikePictureView, useKlondike } from "../klondike/ui"
@@ -34,18 +33,6 @@ import styles from "./ui.module.css"
 
 const AREA_ID = kit.name("minigames-area")
 const PROJECTS_AREA = "@matomezu/control-center:projects-area" satisfies WidgetId
-const CONTENT_AREA = "@matomezu/control-center:content-area" satisfies PluginStateId
-const CONTROL_CENTER_SCREEN = "@matomezu/control-center:screen" satisfies ScreenId
-
-// Bring the control center to the front and set the content area to area
-function useShowArea(): (area: string) => void {
-  const setById = useSetPluginStateById()
-  const showCenter = useShowControlCenter()
-  return area => {
-    setById(CONTENT_AREA, area, { screenDef: CONTROL_CENTER_SCREEN })
-    showCenter()
-  }
-}
 
 // The game to show on the game pack screen: the most recently started of the games played in the content area
 function useAreaGame(): "reversi" | "mines" | "klondike" | undefined {

@@ -7,12 +7,9 @@ import { type Actor, PAIRED_HOST, USER, VISITOR } from "../../../web/src/core/ac
 import { assetsInUse } from "../../../web/src/core/assets"
 import type { CoreCatalog } from "../../../web/src/core/core-catalog"
 import { TRASH_ID } from "../../../web/src/core/folders"
-import { withChanges } from "../../../web/src/core/folders-changes"
 import { idInText } from "../../../web/src/core/id-in-text"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
 import { readerOf, sourceOf } from "../../../web/src/core/record-source"
-import { withCounters, withRecords } from "../../../web/src/core/records"
-import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import {
   ANSWER_RECEIPT,
   ANSWER_SHEET,
@@ -39,8 +36,9 @@ import { WORKROOM } from "../../../web/src/plugins/base/participant"
 import { PROJECT } from "../../../web/src/plugins/taskboard/project"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket"
 import { DRAWING, drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
-import { CORE_CATALOG, libraryWith, unmarked } from "../../support"
+import { actionCtx, CORE_CATALOG, libraryWith, sequence, unmarked } from "../../support"
 import { fullProject, fullTicket } from "../../taskboard-fixtures"
+import { afterAction } from "../../world"
 
 // スライドのページのタイプに、答えの形（文字。"gone" は消えた選択肢、答えが無ければ答えていない。AI には頭にページの id を付けて送る）を書いた機能台帳
 const slide = CORE_CATALOG.pageTypes.get(SLIDE)
@@ -76,29 +74,21 @@ function world() {
     records: {},
     counters: {},
   }
-  let n = 0
+  const newId = sequence()
   const act = (
     actor: Actor,
     action: string,
     args: unknown,
     on?: { record: string } | { book: string } | { page: string },
   ) => {
-    const done = performIn(w, action.startsWith("@") ? action : `@matomezu/base:${action}`, args, on, {
-      catalog: CATALOG,
-      controlCenter: BUILTIN_CONTROL_CENTER as never,
-      lang: "ja",
-      newId: () => `n${++n}`,
-      now: "2026-11-29T00:00:00.000Z",
-      today: "2026-11-29",
-      actor,
-    }) as Done
-    if (done.ok)
-      w = {
-        ...w,
-        ...(done.changes ? withChanges(w, done.changes) : {}),
-        ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
-        counters: withCounters(w.counters, done.counters),
-      }
+    const done = performIn(
+      w,
+      action.startsWith("@") ? action : `@matomezu/base:${action}`,
+      args,
+      on,
+      actionCtx({ catalog: CATALOG, lang: "ja", newId, now: "2026-11-29T00:00:00.000Z", actor }),
+    ) as Done
+    if (done.ok) w = afterAction(w, done)
     return done
   }
   const room = act(USER, "workroom-add", { name: "桜", bird: "@matomezu/base:bird-kind-inko" }).result
@@ -669,6 +659,25 @@ test("答える: 問うた AI だけが、答えを待つ相談に答えられ�
   })
   expect(consultStage(t.sheet(id))).toBe("none")
   expect(t.answer(id, "q1", "a").ok).toBe(true)
+})
+
+test("答える: 話している伝言を送り直した後は、一番新しい相談に答えが足され、同じ伝言の古い相談は答えたことになる。もう一度コンソールでと添えると、新しい方だけが話している段になる", () => {
+  const old = { ...consult("n1", "talking"), replies: [{ text: "a", continueIn: "aiUi" as const }] }
+  for (const state of ["asking", "seen"] as const)
+    for (const continueIn of [undefined, "aiUi"] as const) {
+      const t = world()
+      const id = t.open().result?.sheet as string
+      consulted(t, id, old, old, consult("n2", "talking"), consult("n1", state))
+      const reply = { text: "b", ...(continueIn ? { continueIn } : {}) }
+      const answers = [{ note: "n1", ...reply }]
+      expect(t.act(t.ai, "answer-sheet-consult-answer", { answers }, { record: id }).ok).toBe(true)
+      expect(t.sheet(id).consults).toEqual([
+        { ...old, state: "answered" },
+        { ...old, state: "answered" },
+        consult("n2", "talking"),
+        { ...consult("n1", continueIn ? "talking" : "answered"), replies: [reply] },
+      ])
+    }
 })
 
 test("やめる: 利用者だけが、答えを待つ相談をやめ（stopped）、話している相談を終える（answered）。相談が無ければ断る", () => {

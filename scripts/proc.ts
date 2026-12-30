@@ -1,6 +1,7 @@
 // Linux（WSL）の /proc からプロセスを読む部品。読めない（終えた・権限が無い・/proc の無い macOS）ときは undefined か空を返す。
 // 負荷の測り（queue-load.ts）は、測る物が違うので自分で読む
 import { readdirSync, readFileSync, readlinkSync, statSync } from "node:fs"
+import { resolve } from "node:path"
 
 // /proc/<pid>/<file> の中身
 export function procFile(pid: number, file: string): string | undefined {
@@ -49,6 +50,15 @@ export function cwdOf(pid: number): string | undefined {
   }
 }
 
+// プロセスが動かしている実行ファイルの道（起動のあとに消されていれば、末尾に " (deleted)" が付く）
+export function exeOf(pid: number): string | undefined {
+  try {
+    return readlinkSync(`/proc/${pid}/exe`)
+  } catch {
+    return undefined
+  }
+}
+
 // /proc/<pid>/environ の中身 environ から、環境変数 name の値（無ければ undefined）
 export function envIn(environ: string, name: string): string | undefined {
   return environ
@@ -72,4 +82,15 @@ export function runs(pid: number, file: string): boolean {
   } catch {
     return false
   }
+}
+
+// 動いている常駐。home は保管庫（MATOMEZU_HOME を、常駐の作業フォルダから絶対パスにした物）
+type Resident = { pid: number; argv: string[]; cwd: string; home: string }
+
+// pid が常駐として持つ物（MATOMEZU_HOME の分からない物は undefined）
+export function residentOf(pid: number): Resident | undefined {
+  const argv = argvOf(pid)
+  const cwd = cwdOf(pid)
+  const home = envOf(pid, "MATOMEZU_HOME")
+  return argv && cwd && home ? { pid, argv, cwd, home: resolve(cwd, home) } : undefined
 }

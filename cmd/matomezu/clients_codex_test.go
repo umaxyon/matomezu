@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -96,6 +97,69 @@ func TestCodexAllowTools(t *testing.T) {
 		}, func(string) bool { asked = true; return c.yes })
 		if got != c.want || asked != c.asked || wrote != c.wrote {
 			t.Errorf("%s: %q asked=%v wrote=%v", c.name, got, asked, wrote)
+		}
+	}
+}
+
+// 変わったフックは、訊いてはいと答えたときだけ、変わった物だけを承認する。断られたとき・Codex の読む中身が包みと違うとき・読めないときは、承認を書かずに直し方を返す
+func TestCodexTrustUpdatedHooks(t *testing.T) {
+	bundle := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bundle, "hooks.json"), []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	content, err := codexprogram.BundleHash(bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hooks := func(status, content string) string {
+		return `{"data":[{"hooks":[` +
+			`{"key":"changed","pluginId":"` + codexprogram.PluginID + `","trustStatus":"` + status + `","currentHash":"sha256:01/` + content + `"},` +
+			`{"key":"never-trusted","pluginId":"` + codexprogram.PluginID + `","trustStatus":"untrusted","currentHash":"sha256:02/` + content + `"},` +
+			`{"key":"other","pluginId":"other@other","trustStatus":"modified","currentHash":"sha256:03/` + content + `"}]}]}`
+	}
+	modified := hooks("modified", content)
+	reapprove := codexprogram.ReapproveText()
+	foreign := fmt.Sprintf(codexprogram.ForeignText, bundle) + " " + reapprove
+	trust := codexprogram.TrustParams(map[string]any{"changed": map[string]string{"trusted_hash": "sha256:01/" + content}})
+	for _, c := range []struct {
+		name, bundle, list string
+		yes                bool
+		fails              string
+		want               string
+		calls              []string
+	}{
+		{"trusted", bundle, modified, true, "", codexprogram.TrustedText(), []string{"hooks/list", "ask", "config/batchWrite"}},
+		{"refused", bundle, modified, false, "", reapprove, []string{"hooks/list", "ask"}},
+		{"nothing changed", bundle, hooks("trusted", content), true, "", "", []string{"hooks/list"}},
+		{"other contents", bundle, hooks("modified", "sha256:00"), true, "", foreign, []string{"hooks/list"}},
+		{"cannot read the bundle", filepath.Join(bundle, "none"), modified, true, "", reapprove, nil},
+		{"cannot list", bundle, modified, true, "hooks/list", reapprove, []string{"hooks/list"}},
+		{"broken list", bundle, "{", true, "", reapprove, []string{"hooks/list"}},
+		{"cannot write", bundle, modified, true, "config/batchWrite", reapprove, []string{"hooks/list", "ask", "config/batchWrite"}},
+	} {
+		var calls []string
+		var wrote any
+		got := codexTrustUpdatedHooks(func(method string, params any) ([]byte, error) {
+			calls = append(calls, method)
+			if method == c.fails {
+				return nil, errors.New("no")
+			}
+			if method != "hooks/list" {
+				wrote = params
+			}
+			return []byte(c.list), nil
+		}, func(question string) bool {
+			calls = append(calls, "ask")
+			if question != codexprogram.AskText {
+				t.Errorf("%s: asked %q", c.name, question)
+			}
+			return c.yes
+		}, c.bundle)
+		if got != c.want || !slices.Equal(calls, c.calls) {
+			t.Errorf("%s: %q calls=%v, want %q calls=%v", c.name, got, calls, c.want, c.calls)
+		}
+		if c.name == "trusted" && !reflect.DeepEqual(wrote, any(trust)) {
+			t.Errorf("trusted: wrote %v, want %v", wrote, trust)
 		}
 	}
 }

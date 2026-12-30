@@ -1,5 +1,5 @@
 // タスクボードのプラグインの見た目: コントロールセンターの左の列のプロジェクトの一覧、プロジェクトの画面のタスクボード、ワークルームの枠の列、参加者の行の 1 行、プロジェクト設定とストーリーとプロジェクトを作るダイアログ、
-// 参加を受け入れたときのダイアログのウェルカムステッパーと、ウェルカムステッパーの段「管理者」
+// 参加を受け入れたときのダイアログのプロジェクト作成ステッパーと、その段「管理者」
 
 import { definePluginUi } from "../../plugin-api/ui"
 import { TASKBOARD_PLUGIN } from "."
@@ -9,7 +9,12 @@ import { CLOSED_PROJECTS_BUTTON, ClosedProjectsDialog } from "./closed-projects/
 import { WORKROOM_CURRENT_LINE, WORKROOM_TASK_COLUMNS } from "./current-ticket/ui"
 import { kit } from "./kit"
 import { MENU_ROW_ICONS } from "./menu-icons"
-import { type FirstProjectStepProps, PROJECT_CREATE_DIALOG } from "./project-create"
+import {
+  type FirstProjectStepProps,
+  NEW_PROJECT_STEPS,
+  PROJECT_CREATE_DIALOG,
+  type ProjectStepProps,
+} from "./project-create"
 import { FIRST_PROJECT_ADMIN_STEP, FIRST_PROJECT_WELCOME, ProjectCreateDialog } from "./project-create/ui"
 import { PROJECT_LIST } from "./project-list/ui"
 import { PROJECT_SETTINGS_DIALOG, PROJECT_SETTINGS_GENERAL } from "./project-settings"
@@ -47,7 +52,10 @@ export const TASKBOARD_UI = definePluginUi(TASKBOARD_PLUGIN, {
     [PROJECT_CREATE_DIALOG.id]: ProjectCreateDialog,
   },
   enumValueIcons: { ...TUTORIAL_PICTURES, ...TICKET_NUMBER_PICTURES },
-  dialogSlots: { [PROJECT_SETTINGS_DIALOG.id]: [PROJECT_SETTINGS_GENERAL] },
+  dialogSlots: {
+    [PROJECT_SETTINGS_DIALOG.id]: [PROJECT_SETTINGS_GENERAL],
+    [PROJECT_CREATE_DIALOG.id]: [NEW_PROJECT_STEPS],
+  },
   commandIcons: {
     [kit.name("project-board-show")]: MENU_ROW_ICONS.board,
     [kit.name("story-board-show")]: MENU_ROW_ICONS.board,
@@ -69,7 +77,8 @@ declare module "../../core/catalog" {
     }
     "@matomezu/taskboard:story-map-footer": { project: string } // ストーリーの地図の帯の、［＋ ストーリー］の右に並べるボタン（そのストーリーの地図のプロジェクトの id を受け取る）
     "@matomezu/taskboard:project-settings-general": { project: string } // プロジェクトの設定の全般のタブの末尾の行（直すプロジェクトの id を受け取る）
-    "@matomezu/taskboard:first-project-steps": FirstProjectStepProps // ウェルカムステッパーの、作成のあとに続ける段（作ったプロジェクト・受け入れた参加者の id と、次の段へ進む next を受け取る）
+    "@matomezu/taskboard:first-project-steps": FirstProjectStepProps // 参加を受け入れたときのダイアログの、プロジェクト作成ステッパーの段（作ったプロジェクト・受け入れた参加者の id と、次の段へ進む next を受け取る）
+    "@matomezu/taskboard:new-project-steps": ProjectStepProps // プロジェクトを作るダイアログの、プロジェクト作成ステッパーの段（作ったプロジェクトの id と、次の段へ進む next を受け取る）
   }
   interface WidgetTable {
     "@matomezu/taskboard:project-list": typeof PROJECT_LIST

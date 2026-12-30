@@ -106,15 +106,25 @@ func (antigravitySidecarCmd) Run() error {
 			Address:    hubEnv.Address,
 			Token:      hubEnv.Token,
 			HubVersion: hubEnv.Version,
-			OnAsked: func(session, tool string) {
-				postAgyPermission(getSrv(), host, session, aiwire.EventPermissionAsked, tool)
+			OnAsked: func(session, tool string) error {
+				return postAgyPermission(getSrv(), host, session, aiwire.EventPermissionAsked, tool)
 			},
-			OnAnswered: func(session, tool string) {
-				postAgyPermission(getSrv(), host, session, aiwire.EventPermissionAnswered, tool)
+			OnAnswered: func(session, tool string) error {
+				return postAgyPermission(getSrv(), host, session, aiwire.EventPermissionAnswered, tool)
+			},
+			OnTellError: func(session string, err error) {
+				if err != nil {
+					logAgyPerm(homeDir, "conversation "+session+" not told to matomezu, trying again: "+err.Error())
+					return
+				}
+				logAgyPerm(homeDir, "conversation "+session+" told to matomezu again")
 			},
 			OnHubError: func(err agyhub.HubError) {
 				logAgyPerm(homeDir, "broken: "+err.String())
 				noteAgyPermBroken(homeDir, err)
+			},
+			OnSessionError: func(session string, err agyhub.HubError) {
+				logAgyPerm(homeDir, "conversation "+session+" unreadable: "+err.String())
 			},
 			OnHubRecovered: func() {
 				logAgyPerm(homeDir, "recovered")
@@ -208,17 +218,25 @@ func logAgy(homeDir, prefix, file, line string) {
 	}
 }
 
-// postAgyPermission は、サイドカーが検出した許可待ちの始まり・終わりを常駐の POST /api/ai/context-use に伝える
-func postAgyPermission(s *home.Server, host, session, event, tool string) {
-	if s == nil || session == "" || event == "" {
-		return
+// postAgyPermission は、サイドカーが検出した許可待ちの始まり・終わりを常駐の POST /api/ai/context-use に伝える。常駐が受けなければその失敗を返す
+func postAgyPermission(s *home.Server, host, session, event, tool string) error {
+	if s == nil {
+		return errors.New("not connected to the matomezu server")
 	}
 	body := aiwire.ContextReport{SessionID: session, Host: host, HostSpace: agenthook.HostSpace(host), Event: event, Tool: tool}
 	b, err := json.Marshal(body)
 	if err != nil {
-		return
+		return err
 	}
-	_, _, _, _ = send(s, http.MethodPost, aiwire.ContextUsePath, b, nil)
+	res, err := request(s, http.MethodPost, aiwire.ContextUsePath, b, 10*time.Second, nil)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return fmt.Errorf("the matomezu server answered %s", res.Status)
+	}
+	return nil
 }
 
 const agyPermLogFile = "antigravity-permission.log"
@@ -404,6 +422,19 @@ func antigravityAfterRemove() []string {
 		return nil
 	}
 	return agyForgetTools(agyprogram.SharedAllows(dir), agyprogram.CLIAllows(dir))
+}
+
+// antigravityFiles は、端末のコマンド agy が無いとき（デスクトップ版だけを使うとき）に、プラグインを Antigravity の置き場に出し入れする物（ホームフォルダが分からなければ nil）
+func antigravityFiles() *pluginFiles {
+	dir, err := os.UserHomeDir()
+	if err != nil {
+		return nil
+	}
+	f := agyprogram.Files{Home: dir}
+	return &pluginFiles{
+		title: "Antigravity", usable: func() bool { return f.AppUsed() || f.Placed() }, missing: agyprogram.NotFoundText,
+		placed: f.Placed, status: f.Status, place: f.Place, enable: f.SetEnabled, remove: f.Remove, known: f.KnownToAgy, then: agyprogram.PlacedText,
+	}
 }
 
 // agyForgetTools は、Antigravity の設定 files から matomezu の MCP 公開ツールを呼ぶ許可を消し、利用者に伝える文を返す（消す物が無ければ空）

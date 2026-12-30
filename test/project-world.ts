@@ -12,7 +12,7 @@ import {
 } from "../web/src/core/record-annotation"
 import { BUILTIN_CONTROL_CENTER } from "../web/src/plugins"
 import { PROJECT_GLOSSARY } from "../web/src/plugins/project-glossary/glossary"
-import { CORE_CATALOG, libraryWith } from "./support"
+import { actionCtx, CORE_CATALOG, libraryWith, sequence } from "./support"
 import { afterAction } from "./world"
 
 export const PROJECT_INFO = "@matomezu/taskboard:project-info"
@@ -41,7 +41,7 @@ export function world() {
     records: {},
     counters: {},
   }
-  let n = 0
+  const newId = sequence()
   // レコードのアノテーション（種類 → id → 並び）
   let notes: RecordAnnotationTable = {}
   const act = (
@@ -51,15 +51,13 @@ export function world() {
     on?: { record?: string; book?: string; page?: string; subject?: string },
   ) => {
     w = { ...w, recordAnnotations: recordAnnotationsIn(notes) }
-    const done = performIn(w, action, args, on as never, {
-      catalog: CORE_CATALOG,
-      controlCenter: BUILTIN_CONTROL_CENTER as never,
-      lang: "ja",
-      newId: () => `n${++n}`,
-      now: "2026-12-07T00:00:00.000Z",
-      today: "2026-12-07",
-      actor,
-    }) as Done
+    const done = performIn(
+      w,
+      action,
+      args,
+      on as never,
+      actionCtx({ lang: "ja", newId, now: "2026-12-07T00:00:00.000Z", actor }),
+    ) as Done
     if (done.ok) {
       w = afterAction(w, done)
       notes = withRecordAnnotations(notes, done.recordAnnotations)
@@ -92,7 +90,7 @@ export function world() {
   }
   // actions を 1 つのアクションバルクで行う（全部通るか、全部断られる）
   const bulk = (actor: Actor, actions: readonly { action: string; args: unknown; on?: { record?: string } }[]) => {
-    const at = { newId: () => `n${++n}`, now: "2026-12-07T00:00:00.000Z", today: "2026-12-07" }
+    const at = { newId, now: "2026-12-07T00:00:00.000Z", today: "2026-12-07" }
     const done = performBulk(w, actions.map(a => ({ ...a, ...at })) as never, {
       catalog: CORE_CATALOG,
       controlCenter: BUILTIN_CONTROL_CENTER as never,

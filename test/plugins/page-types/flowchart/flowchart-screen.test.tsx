@@ -83,7 +83,11 @@ test("自動で整列: 本筋を紙の左右の真ん中の縦の線にそろえ
   expect(Math.abs(main[0]! - paper / 2)).toBeLessThan(paper / 4)
   expect(cx(ids.work2)).toBeGreaterThan(main[0]!)
   expect(rects.get(ids.start)!.y).toBe(ALIGN_MARGIN)
-  for (const l of linesOf(page())) expect(l.props).not.toHaveProperty("exitAt")
+  expect(linesOf(page())).toHaveLength(4)
+  for (const l of linesOf(page())) {
+    expect(l.props).not.toHaveProperty("exitAt")
+    expect(l.props).not.toHaveProperty("enterAt")
+  }
 })
 
 test("流れの向きが右へのブックの自動で整列は、本筋を横にそろえ、分岐の枝は下に置く", () => {

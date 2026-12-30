@@ -16,11 +16,6 @@
   flex: none;
 }
 
-.path {
-  flex: 1;
-  min-width: 0;
-}
-
 .grow {
   flex: 1;
 }

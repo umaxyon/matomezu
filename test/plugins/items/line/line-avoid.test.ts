@@ -5,7 +5,8 @@ import type { Point } from "../../../../web/src/plugin-api"
 import { type PortArea, passes, runsAlongEdge, segmentsCross } from "../../../../web/src/plugins/base"
 import { drawLines, newLineCache, routeInputOf } from "../../../../web/src/plugins/items/line/drawn"
 import type { PlacedLine } from "../../../../web/src/plugins/items/line/placed"
-import { cheaperRoute, route } from "../../../../web/src/plugins/items/line/route"
+import { CHEAPER_COMBOS_MAX, type CheaperBy, cheaperRoute, route } from "../../../../web/src/plugins/items/line/route"
+import { viaCombos } from "../../../../web/src/plugins/items/line/route-avoid"
 import { line } from "./line"
 
 const box = (x: number, y: number, w = 80, h = 40): PortArea => ({ x, y, w, h })
@@ -13,6 +14,15 @@ const pathOf = (lines: PlacedLine[], rects: Map<string, PortArea>, id: string): 
   drawLines(lines, rects, true).find(d => d.id === id)?.points ?? []
 const crosses = (a: Point[], b: Point[]) =>
   a.slice(1).some((p, i) => b.slice(1).some((q, j) => segmentsCross(a[i] as Point, p, b[j] as Point, q)))
+
+// 点数 cost と条件 ok だけで選ぶ（区間ごとの点数と、端を置く所では外さない）
+const by = (cost: CheaperBy["cost"], ok: CheaperBy["ok"] = () => true): CheaperBy => ({
+  cost,
+  crossed: () => 0,
+  freeStart: () => true,
+  freeEnd: () => true,
+  ok,
+})
 
 test("ほかの形の縁から 6 以内を沿って走る形は選ばず、縁から離れた形にする", () => {
   // a から b へのまっすぐな線（y=20）は、m の上の縁（y=24）に沿って走る
@@ -81,7 +91,7 @@ test("点数を下げる形があれば選び、下げる形が無いか ok を�
   const input = inputOf()
   const base = route(input)
   const corner = base.points[1] as Point
-  const better = cheaperRoute(input, base, through(corner), () => true, 2)
+  const better = cheaperRoute(input, base, by(through(corner)), 2)
   expect(better).not.toBeNull()
   expect(through(corner)(better?.points ?? [])).toBe(0)
   // 点数が下がらない
@@ -89,13 +99,19 @@ test("点数を下げる形があれば選び、下げる形が無いか ok を�
     cheaperRoute(
       input,
       base,
-      () => 0,
-      () => true,
+      by(() => 0),
       2,
     ),
   ).toBeNull()
   // どの形も ok でない
-  expect(cheaperRoute(input, base, through(corner), () => false, 2)).toBeNull()
+  expect(
+    cheaperRoute(
+      input,
+      base,
+      by(through(corner), () => false),
+      2,
+    ),
+  ).toBeNull()
 })
 
 test("固定した端はその位置のまま選び、手で直した区間のある線は選び直さない", () => {
@@ -104,7 +120,7 @@ test("固定した端はその位置のまま選び、手で直した区間の�
   const start = base.points[0]
   // 今の形のほかは、どれも点数が下がる
   const other = (pts: Point[]) => (JSON.stringify(pts) === JSON.stringify(base.points) ? 1 : 0)
-  const better = cheaperRoute(input, base, other, () => true, 2)
+  const better = cheaperRoute(input, base, by(other), 2)
   expect(better).not.toBeNull()
   expect(better?.points[0]).toEqual(start)
   const held = inputOf({ exitAt: 0.3, enterAt: 0.1, via: [150] })
@@ -112,8 +128,7 @@ test("固定した端はその位置のまま選び、手で直した区間の�
     cheaperRoute(
       held,
       route(held),
-      () => 1,
-      () => true,
+      by(() => 1),
       2,
     ),
   ).toBeNull()
@@ -150,4 +165,36 @@ test("覚えを持って描く線から外した線も、形を動かして戻�
   drawLines(lines.slice(0, 1), at(60), true, { cache })
   const kept = drawLines(lines, at(60), true, { cache }).map(d => d.points)
   expect(kept).toEqual(drawLines(lines, at(60), true).map(d => d.points))
+})
+
+test("行く手の箱が多く、試す組み合わせが上限を超える折れ目の数の形は、探さない", () => {
+  // a から b への間に、箱を rows 行 cols 列に置く。探した形の折れ目の数の一番多い物を答える
+  const deepest = (cols: number, rows: number) => {
+    const obstacles = Array.from({ length: cols * rows }, (_, i) =>
+      box(120 + (i % cols) * 110, 70 + Math.floor(i / cols) * 90 + (i % cols) * 3),
+    )
+    const r = { a: box(0, 0), b: box(120 + cols * 110, 70 + rows * 90), elbow: true, margin: 8, via: null, obstacles }
+    let bends = 0
+    // どの形も今より良くない事にして、探すのを途中で止めさせない
+    const better = cheaperRoute(
+      r,
+      { ...route(r), bends: 2 },
+      by(
+        () => 1,
+        pts => {
+          bends = Math.max(bends, pts.length - 2)
+          return true
+        },
+      ),
+      2,
+    )
+    expect(better).toBeNull()
+    return { bends, combos: viaCombos(r, 4) }
+  }
+  const few = deepest(1, 1)
+  expect(few.combos).toBeLessThanOrEqual(CHEAPER_COMBOS_MAX)
+  expect(few.bends).toBe(4)
+  const many = deepest(6, 4)
+  expect(many.combos).toBeGreaterThan(CHEAPER_COMBOS_MAX)
+  expect(many.bends).toBeLessThan(4)
 })

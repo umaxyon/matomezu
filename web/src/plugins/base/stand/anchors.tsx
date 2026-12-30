@@ -61,18 +61,21 @@ export function StandLayer() {
 }
 
 // 立てる先 anchor（アンカーの物か紙）に重ねる枠（スタンドのレイヤーに描き、ポインタは通す）。物が動けば付いて動き、囲む Revealable の見える所で切れる。見た目は className が決める。描かれていなければ出さない
+// el は、同じ物を 2 か所に描いているときに、枠を重ねる方の要素（無ければ、伝言などをそばに出す要素）
 export function AnchorFrame({
   anchor,
+  el,
   className,
   children,
 }: {
   anchor: StandOn
+  el?: Element
   className: string | undefined
   children?: ReactNode // 枠の中に描く物（あれば、枠は中の物の置き場で、付ける先の枠の目印 data-anchor-frame を付けない）
 }) {
   const ctx = useStandContext()
   const anchors = useAnchorList(anchor)
-  const measured = useAnchorRect(ctx, anchors, true)
+  const measured = useAnchorRect(ctx, anchors, true, undefined, el)
   if (!ctx?.layer || !measured) return null
   const { rect, clip } = measured
   if (clip && (clip.lost || noArea(clip.seen))) return null
@@ -142,6 +145,10 @@ export interface StandFacing {
 }
 const FacingContext = createContext<StandFacing | null>(null)
 export const useStandFacing = (): StandFacing | null => useContext(FacingContext)
+
+// スタンドの中か（別のダイアログを開くとスタンドの外を押したことになる物が、中に重ねて出すために読む）
+const InStandContext = createContext(false)
+export const useInStand = (): boolean => useContext(InStandContext)
 
 // スタンドが指すアンカーが 1 つで、形の要素を知らせてあれば、その形の点（スタンドの左上から。線の両端と折れ目の並び）。無ければ null
 const ShapeContext = createContext<readonly Point[] | null>(null)
@@ -269,7 +276,9 @@ export function StandAt({
       <AwayContext.Provider value={away}>
         <EdgeContext.Provider value={gather}>
           <ShapeContext.Provider value={shape}>
-            <FacingContext.Provider value={facing}>{children}</FacingContext.Provider>
+            <FacingContext.Provider value={facing}>
+              <InStandContext.Provider value={true}>{children}</InStandContext.Provider>
+            </FacingContext.Provider>
           </ShapeContext.Provider>
         </EdgeContext.Provider>
       </AwayContext.Provider>

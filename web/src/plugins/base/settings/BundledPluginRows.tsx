@@ -5,7 +5,7 @@ import { useState } from "react"
 import type { BundledPlugin, StagedPlugin } from "../../../store/host-state"
 import { useMessages } from "../../../ui/i18n"
 import { useActions } from "../../../ui/view-hooks"
-import { rowClass } from "../dialog-host/FormParts"
+import { ActionButton, rowClass } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { HelpButton } from "../utils/HelpButton"
 import styles from "./EnabledPluginsSetting.module.css"
@@ -68,9 +68,9 @@ export function BundledPluginRows({
               ) : null}
             </span>
           </div>
-          <button type="button" className={styles.open} disabled={busy !== null} onClick={() => void stage(b.id)}>
+          <ActionButton disabled={busy !== null} onClick={() => void stage(b.id)}>
             {t("Install a bundled plugin…")}
-          </button>
+          </ActionButton>
         </div>
       ))}
     </div>
@@ -91,9 +91,9 @@ export function BundledNewerLine({
   return (
     <span className={styles.bundledNewer}>
       <span>{t("A new version v{version} is bundled with matomezu", { version: bundled.version })}</span>
-      <button type="button" className={styles.open} disabled={busy !== null} onClick={() => void stage(bundled.id)}>
+      <ActionButton disabled={busy !== null} onClick={() => void stage(bundled.id)}>
         {t("Update a bundled plugin…")}
-      </button>
+      </ActionButton>
     </span>
   )
 }

@@ -176,6 +176,34 @@ func TestABulkKeyIsPerformedOnce(t *testing.T) {
 	}
 }
 
+// 書いたあと答えが届く前に常駐が落ちても、起動し直した常駐は、同じ番号（Key）で送り直されたバルクを二度行わず、前と同じ結果を答える
+func TestABulkKeyIsPerformedOnceAcrossARestart(t *testing.T) {
+	t.Parallel()
+	hub, store, c := bulkHub(t)
+	// id を窓で振っていない（先に行わずに送った）ので、もう一度行うと 2 つ目ができる
+	bulk := Perform{Actions: []engine.BulkAction{
+		step("@matomezu/paper:item-place", `{"item":"@matomezu/box:shape-nest-box","at":{"x":1,"y":2}}`, &engine.On{Page: "p1"}),
+	}, Client: c.id, Seq: 1, Key: "x1"}
+	first, err := hub.Perform(bulk)
+	if err != nil || !first.OK {
+		t.Fatalf("perform = %+v, %v", first, err)
+	}
+	again, err := NewHub(store, testEngine(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cleanup(t, again.CloseAll)
+	version := again.PageVersion("p1")
+	store.applied = 0
+	second, err := again.Perform(bulk)
+	if err != nil || !second.OK || len(second.Results) != 1 || string(second.Results[0]) != string(first.Results[0]) {
+		t.Fatalf("sent again = %+v, %v; first = %+v", second, err, first)
+	}
+	if store.applied != 0 || again.PageVersion("p1") != version {
+		t.Fatalf("writes = %d, the page's version = %d (was %d)", store.applied, again.PageVersion("p1"), version)
+	}
+}
+
 // 窓が離れるときにまとめて送ったバルクは、並びの順に行う。断られた物があっても続け、行い終えた番号の物は二度行わない。
 // 書けなければそこで止め、窓が同じ番号で送り直すと、順のとおりに残る
 func TestBulksSentOnLeaveArePerformedInOrder(t *testing.T) {

@@ -7,14 +7,16 @@ import (
 	"fmt"
 	"runtime"
 	"time"
+
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 // Refresh は、外から頼めるリフレッシュのやり方
 type Refresh string
 
 const (
-	RefreshClear   Refresh = "clear"
-	RefreshCompact Refresh = "compact"
+	RefreshClear   Refresh = aiwire.RefreshClear
+	RefreshCompact Refresh = aiwire.RefreshCompact
 )
 
 // provenRefreshes は、外から頼めるリフレッシュのやり方と、それを頼める OS と版

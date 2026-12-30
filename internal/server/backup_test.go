@@ -6,10 +6,12 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
@@ -107,6 +109,78 @@ func TestBackupSettingsRefuseAFolderThatCannotBeWritten(t *testing.T) {
 	}
 }
 
+// 送られた項目だけを変える。無い置き場はそのままで、空の置き場は既定に戻す
+func TestBackupSettingsChangeOnlyWhatIsSent(t *testing.T) {
+	t.Parallel()
+	s, h := serveStore(t, filepath.Join(t.TempDir(), "data.db"))
+	set := BackupSettings{Daily: BackupDailyOn, Keep: 7, Dir: "/elsewhere"}
+	h.SetBackups(Backups{
+		Dir:        func() string { return "/default" },
+		DefaultDir: "/default",
+		Settings:   func() (BackupSettings, error) { return set, nil },
+		Configure:  func(next BackupSettings) error { set = next; return nil },
+	})
+	for _, c := range []struct {
+		body string
+		want BackupSettings
+	}{
+		{`{"keep":30}`, BackupSettings{Daily: BackupDailyOn, Keep: 30, Dir: "/elsewhere"}},
+		{`{"daily":"off"}`, BackupSettings{Daily: BackupDailyOff, Keep: 30, Dir: "/elsewhere"}},
+		{`{"dir":""}`, BackupSettings{Daily: BackupDailyOff, Keep: 30}},
+	} {
+		if _, got := send(t, "POST", s.URL+"/api/backup/settings", c.body, nil); !strings.Contains(got, `"ok":true`) || set != c.want {
+			t.Fatalf("%s = %s, %+v", c.body, got, set)
+		}
+	}
+	if code, _ := send(t, "POST", s.URL+"/api/backup/settings", `{"keep":0}`, nil); code != 400 {
+		t.Fatalf("bad keep = %d", code)
+	}
+}
+
+// 前の変更を書いている間に別の項目の変更が届いても、両方が残る
+func TestBackupSettingsKeepChangesMadeAtOnce(t *testing.T) {
+	t.Parallel()
+	s, h := serveStore(t, filepath.Join(t.TempDir(), "data.db"))
+	var mu sync.Mutex
+	set := BackupSettings{Daily: BackupDailyOn, Keep: 7}
+	entered, let := make(chan struct{}, 2), make(chan struct{})
+	read := make(chan struct{}, 8)
+	h.SetBackups(Backups{
+		Dir:        func() string { return "/default" },
+		DefaultDir: "/default",
+		Settings: func() (BackupSettings, error) {
+			mu.Lock()
+			defer mu.Unlock()
+			read <- struct{}{}
+			return set, nil
+		},
+		Configure: func(next BackupSettings) error {
+			entered <- struct{}{}
+			<-let
+			mu.Lock()
+			defer mu.Unlock()
+			set = next
+			return nil
+		},
+	})
+	var wg sync.WaitGroup
+	post := func(body string) { wg.Go(func() { send(t, "POST", s.URL+"/api/backup/settings", body, nil) }) }
+	post(`{"keep":30}`)
+	<-entered
+	<-read
+	post(`{"daily":"off"}`)
+	// 鍵が無ければ、2 つ目は 1 つ目を書き終える前の設定を読む。鍵があれば読まないので、少しだけ待って進める
+	select {
+	case <-read:
+	case <-time.After(300 * time.Millisecond):
+	}
+	close(let)
+	wg.Wait()
+	if set != (BackupSettings{Daily: BackupDailyOff, Keep: 30}) {
+		t.Fatalf("settings = %+v", set)
+	}
+}
+
 // リストアして立て直した常駐は、参加中の AI に、その時点より後の作業はデータに無いと知らせる
 func TestTellRestoredTellsTheJoinedAIs(t *testing.T) {
 	t.Parallel()
@@ -151,5 +225,37 @@ func TestNoteRestoredDeparturesTellsTheAIsTheDataDoesNotHave(t *testing.T) {
 	}
 	if again := h.tellDepartureHeld(h.departureOfParticipantHeld(id)); again != "" {
 		t.Fatalf("told twice: %q", again)
+	}
+}
+
+// 前の毎日の分のあとに何も書いていなければ、常駐の起動は書き込みを始めない（書くと、何も変わらない日にも毎日の分を取り、残す数の枠を同じ中身で使う）
+func TestStartingWritesNothingWhenNothingChanged(t *testing.T) {
+	t.Parallel()
+	store := joinStore(t)
+	putBook(t, store, boxed)
+	_, first := joinWorld(t, store)
+	c := first.Join("")
+	// 索引キーと探す文字を持つレコード（起動のたびに入れ直す物）
+	if done, err := first.Perform(Perform{Actions: []engine.BulkAction{
+		step("@matomezu/taskboard:project-add", `{"name":"P","prefix":"P-"}`, nil, "p1"),
+		step("@matomezu/taskboard:ticket-add", `{"project":"p1","name":"widget","lane":"unsorted"}`, nil, "t1"),
+	}, Client: c.id, Seq: 1}); err != nil || !done.OK {
+		t.Fatalf("project and ticket = %+v, %v", done, err)
+	}
+	first.CloseAll()
+	dir := t.TempDir()
+	if _, err := storage.TakeBackup(store, dir, storage.BackupDaily, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	before, err := store.Changes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	joinWorld(t, store)
+	if after, err := store.Changes(); err != nil || after != before {
+		t.Errorf("rows written = %d -> %d, %v", before, after, err)
+	}
+	if written, err := storage.WrittenSinceBackup(store, dir); err != nil || written {
+		t.Errorf("written since the backup = %v, %v", written, err)
 	}
 }

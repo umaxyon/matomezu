@@ -3,6 +3,7 @@
 // 開いたときの上辺の位置を保ち、中身が増えたり減ったりしても下へ伸び縮みする（画面の下に入らなければ、入るだけ上へずらす）。
 // height を渡すと、ダイアログの高さをその高さ（画面に収まらなければ画面の高さ）に決め、中身が増えても大きさを変えない（入らない分は中身だけスクロール。見出しの行は動かない）。
 // large なら、幅も高さも窓の 90% に決める（大きな絵の上で操作するダイアログ。width・height より先）。
+// store の holdDialog で受け持つ物がある間は、Esc でも外側でも閉じない。
 // 決める・閉じるキー（既定は Enter・Escape）はキーバインドが受け、決めるように頼まれたら（store の dialog.submitted）中身の form を送る。
 // docked なら、窓の右の端に寄せて後ろを暗くせず、ほかの操作を止めない（ダイアログを見ながら図を動かせるように）。
 // ダイアログに結んだビュー（dialogViews）の中だけで描く（外で描くと E137。スクリーンやコンテンツエリアの中に重ねるのは AreaModal）
@@ -32,6 +33,9 @@ function widthStyle(width = 360, max?: number): CSSProperties {
     maxWidth: fit(max),
   } as CSSProperties
 }
+
+// large の大きさ（LargeModal も使う）
+export const LARGE_SIZE: CSSProperties = { width: "90vw", height: "90vh" }
 
 // 上辺をずらすときに残す、画面の上下の端との間
 const EDGE = 16
@@ -65,6 +69,7 @@ export function Dialog({
   const ref = useRef<HTMLDialogElement>(null)
   const unmounting = useRef(false) // 描くのをやめるときに自分で閉じている間
   const submitted = useMatomezuState(s => s.dialog?.submitted ?? 0)
+  const held = useMatomezuState(s => (s.dialog?.held.length ?? 0) > 0)
   // ダイアログの中で道具を問う所（開いた所か、代わりのスクリーン。中のアンカーの表とレイヤーは、その所の道具で動く。無ければ null）
   const catalog = useCatalog().core
   const toolAt = useMatomezuState(s => (s.dialog ? dialogToolAt(catalog, s, s.dialog) : null))
@@ -125,7 +130,10 @@ export function Dialog({
       // 自分で閉じたときの知らせは、閉じたことにしない。知らせはすぐ届くことも後から届くこともあり、
       // 後から届いたときにもう開き直していれば（StrictMode が描き直したときなど）それも閉じたことにしない
       onClose={e => {
-        if (!unmounting.current && !e.currentTarget.open) onClose()
+        if (unmounting.current || e.currentTarget.open) return
+        // ブラウザは、Esc を続けて押すと止めても閉じる。閉じさせない間は開き直す
+        if (held) e.currentTarget.showModal()
+        else onClose()
       }}
       onPointerDown={e => {
         pressedOutside.current = e.target === e.currentTarget
@@ -143,7 +151,7 @@ export function Dialog({
         data-fixed={large || height !== undefined}
         style={
           large
-            ? { width: "90vw", height: "90vh" }
+            ? LARGE_SIZE
             : {
                 ...(height === undefined ? {} : { height: `min(${height}px, calc(100vh - 32px))` }),
                 ...(width === undefined && maxWidth === undefined ? {} : widthStyle(width, maxWidth)),

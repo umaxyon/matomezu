@@ -86,13 +86,15 @@ export function Note({ children }: { children: ReactNode }) {
   return <p className={styles.note}>{children}</p>
 }
 
-// children は入力Formの id を受け取って、入力のコンポーネントを返す。aside は名前の行の右に置くコンポーネント
+// children は入力Formの id を受け取って、入力のコンポーネントを返す。aside は名前の行の右に置くコンポーネント。help があれば名前のすぐ右に「？」を置く（label は「？」の読み上げの名前）
 export function Field({
   label,
+  help,
   aside,
   children,
 }: {
   label: string
+  help?: { text: string; label: string }
   aside?: ReactNode
   children: (id: string) => ReactNode
 }) {
@@ -100,7 +102,14 @@ export function Field({
   return (
     <div className={styles.field}>
       <div className={styles.labelRow}>
-        <label htmlFor={id}>{label}</label>
+        {help ? (
+          <span className={styles.labelHelp}>
+            <label htmlFor={id}>{label}</label>
+            <HelpButton {...help} />
+          </span>
+        ) : (
+          <label htmlFor={id}>{label}</label>
+        )}
         {aside}
       </div>
       {children(id)}

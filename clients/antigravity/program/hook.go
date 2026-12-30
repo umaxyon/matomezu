@@ -100,7 +100,7 @@ func (h Hooks) Model(in Input) []byte {
 	return Empty
 }
 
-// sendModel は、会話のモデルと effort を常駐に知らせ、知らせたモデルを会話の成果物のフォルダに書き留める（常駐が立っていなければ書き留めない。立ったあとの呼び出しで知らせる）
+// sendModel は、会話のモデルと effort を常駐に知らせ、知らせたモデルを会話の成果物のフォルダに書き留める（常駐が受け取らなければ書き留めない。次の呼び出しで知らせる）
 func (h Hooks) sendModel(hook agenthook.Input, in Input) {
 	if in.ModelName == "" {
 		return
@@ -124,7 +124,8 @@ func (h Hooks) ContextUse(in Input) []byte {
 }
 
 // Stop は、ターンの終わりのフック: 作業名を ADE のワークスペースの表示名に書き、ターンの終わりを知らせる。
-// /compact 完了の Stop なら常駐と matomezu run にコンパクト完了を知らせる（参加文の渡し直しは次の PreInvocation で行う）。
+// /compact 完了の Stop なら常駐と matomezu run にコンパクト完了を知らせ、matomezu run には手が空いた事も知らせる
+// （ほかに Stop は来ない。参加文の渡し直しは次の PreInvocation で行う）。
 // 利用者が中断したのでないターンの終わりに、AI がする事が残っていれば、1 度だけ続けさせ、続けさせないときにリフレッシュリクエストを実行（または watch へ合図）する
 func (h Hooks) Stop(in Input) []byte {
 	hook := h.input(in)
@@ -133,6 +134,7 @@ func (h Hooks) Stop(in Input) []byte {
 			h.SendContextUse(hook, readContextUse)
 			h.Compacted(hook.SessionID, 0)
 			h.Run.Notify(RunEventCompacted, hook.SessionID, "")
+			h.Run.Notify(RunEventIdle, hook.SessionID, "")
 			return Empty
 		}
 	}

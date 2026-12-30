@@ -1,8 +1,8 @@
 // Advance the board, and send the letter to the AI whose turn it is
 
 import type { Payload } from "matomezu"
-import { after, FIRST_WAIT_MS, otherSide } from "./game/peer"
-import { boardText, counts, legalMoves, nextTurn, place, type Side, squareName } from "./game/rules"
+import { after, FIRST_WAIT_MS } from "./game/peer"
+import { boardText, counts, legalMoves, nextTurn, opponent, place, type Side, squareName } from "./game/rules"
 import { GAME_MOVE_RECEIVE_ID, GAME_UNDELIVERED_ID } from "./receivers"
 import { type Game, isHere, onTurn, playerName, playerOn } from "./record"
 
@@ -19,7 +19,7 @@ function turnLetter(game: Game, id: string): Payload | null {
   const p = onTurn(game)
   if (p.kind !== "ai" || !isHere(p)) return null
   const c = counts(game.board)
-  const other = playerOn(game, otherSide(game.turn))
+  const other = playerOn(game, opponent(game.turn))
   const text = [
     `Reversi: it is your turn. You play ${sideName(game.turn)} against ${playerName(other)}.`,
     `Stones: X ${c[1]}, O ${c[2]}.${game.last ? ` Last move: ${squareName(game.last.x, game.last.y)}.` : ""}`,
@@ -39,7 +39,7 @@ function turnLetter(game: Game, id: string): Payload | null {
 }
 
 // The deadline when it is not the turn of a user of this host. None if not playing
-export const withDeadline = (g: Game, now: string): Game => {
+const withDeadline = (g: Game, now: string): Game => {
   const p = onTurn(g)
   const mine = p.kind === "user" && isHere(p)
   return { ...g, waitUntil: g.status === "playing" && !mine ? after(now, FIRST_WAIT_MS) : undefined }

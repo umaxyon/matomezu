@@ -194,6 +194,9 @@ export const KO_TASKBOARD = {
     "{count}개 항목은 이미 이 matomezu의 프로젝트 밖에 있습니다",
   "@matomezu/taskboard:Someone is changing this project in another window. Try again when it is done.":
     "다른 창에서 이 프로젝트를 변경하고 있습니다. 끝난 뒤에 다시 시도하십시오.",
+  "@matomezu/taskboard:This matomezu does not take {count} of its images. They are left out of the import.":
+    "이 matomezu가 받지 않는 이미지 {count}개는 빼고 가져옵니다",
+  "@matomezu/taskboard:Where the images are": "이미지가 있는 곳",
   "@matomezu/taskboard:This is not a project archive": "프로젝트 아카이브가 아닙니다",
   "@matomezu/taskboard:A newer matomezu exported this file. Update matomezu.":
     "더 새로운 matomezu가 내보낸 파일입니다. matomezu를 업데이트하십시오.",
@@ -254,6 +257,9 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:Lanes": "레인",
   "@matomezu/taskboard:Project name": "프로젝트 이름",
   "@matomezu/taskboard:Ticket prefix": "작업 접두사",
+  "@matomezu/taskboard:Ticket prefix help":
+    "프로젝트에 작업 티켓을 만들면 4자리 번호가 자동으로 매겨집니다. 그 앞에 영문자를 3자까지 붙일 수 있고, 영문자 뒤에 하이픈도 붙일 수 있습니다(예: ABC-0001).",
+  "@matomezu/taskboard:About the ticket prefix": "접두사 설명",
   "@matomezu/taskboard:Required": "필수",
   "@matomezu/taskboard:Used by another project": "다른 프로젝트에서 사용 중",
   "@matomezu/taskboard:Up to 3 letters and a hyphen": "문자 3자 이내와 하이픈",

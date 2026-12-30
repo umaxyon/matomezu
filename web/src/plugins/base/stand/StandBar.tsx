@@ -1,21 +1,32 @@
 // スタンドに立つバー: アンカーのそばに立つ（倍率では大きさを変えない）、絵のボタンを並べたバーの板（BarPlate）。
-// room は、バーの下に空ける画面の px（下に別のつまみが入るときなど。空けた所はポインタを通す）。板に付ける属性（data-* など）は残りの props で渡す。
+// room はアンカーの上に立ったとき、belowRoom は下に立ったときに、アンカーとの間に余分に空ける画面の px（間に別のつまみが入るときなど。空けた所はポインタを通す）。板に付ける属性（data-* など）は残りの props で渡す。
 // 並べるボタンは StandBarButton（押した印は aria-pressed か aria-checked）、区切りは StandBarDivider。
 // StandBarChoice は今の値の絵を出し、押すと選べる物が下に開く（見えている所に入らなければ、左右にずらすか上に開く。選ぶか外を押すと閉じる。今の値を選んでも何もしない）
 import { type ComponentProps, type ReactNode, useRef } from "react"
+import type { MessageKey } from "../../../core/i18n/i18n"
 import { BarPlate } from "../utils/BarPlate"
 import { useOpenUntilPressOutside } from "../utils/open-until-press-outside"
-import { Stand } from "./anchors"
+import { Stand, useStandFacing } from "./anchors"
 import styles from "./StandBar.module.css"
 import { useOpenedInSight } from "./use-opened-in-sight"
 
 type StandBarProps = Pick<ComponentProps<typeof Stand>, "anchor" | "side" | "align"> & {
   label: string
   room?: number
+  belowRoom?: number
   children: ReactNode
 } & Omit<ComponentProps<"div">, "children" | "role">
 
-export function StandBar({ anchor, side = "above", align, label, room = 0, className, ...rest }: StandBarProps) {
+export function StandBar({
+  anchor,
+  side = "above",
+  align,
+  label,
+  room = 0,
+  belowRoom = 0,
+  className,
+  ...rest
+}: StandBarProps) {
   const plate = (
     <BarPlate
       className={className ? `${styles.bar} ${className}` : styles.bar}
@@ -26,14 +37,24 @@ export function StandBar({ anchor, side = "above", align, label, room = 0, class
   )
   return (
     <Stand anchor={anchor} side={side} align={align} through label={label}>
-      {room > 0 ? (
-        <div className={styles.room} style={{ paddingBottom: room }}>
-          {plate}
-        </div>
-      ) : (
-        plate
-      )}
+      <Roomed above={room} below={belowRoom}>
+        {plate}
+      </Roomed>
     </Stand>
+  )
+}
+
+// 立った側のアンカーとの間を空ける。どちらの側でも高さは同じにする（側で高さが変わると、入る側の見立てが変わって上下を行き来する）
+function Roomed({ above, below, children }: { above: number; below: number; children: ReactNode }) {
+  const facing = useStandFacing()
+  const room = Math.max(above, below)
+  const isBelow = facing !== null && facing.anchor.y + facing.anchor.h / 2 < facing.size.h / 2
+  const near = isBelow ? below : above
+  const [paddingTop, paddingBottom] = isBelow ? [near, room - near] : [room - near, near]
+  return (
+    <div className={styles.room} style={{ paddingTop, paddingBottom }}>
+      {children}
+    </div>
   )
 }
 
@@ -50,6 +71,15 @@ export interface StandBarChoiceLook {
   label: string
   icon: ReactNode
 }
+
+// 名前が文言の鍵の見え方 look の、名前を t で訳した見え方（StandBarChoice に渡す）
+export const choiceLooks = <V extends string>(
+  t: (key: MessageKey) => string,
+  look: Readonly<Record<V, { label: MessageKey; icon: ReactNode }>>,
+): Record<V, StandBarChoiceLook> =>
+  Object.fromEntries(
+    Object.entries<{ label: MessageKey; icon: ReactNode }>(look).map(([v, l]) => [v, { ...l, label: t(l.label) }]),
+  ) as Record<V, StandBarChoiceLook>
 
 // 今の値 value の絵を出し、押すと選べる物 options（絵と名前の行）を下に開く。選んだ物が今の値と違えば onChoose（allowReselect なら同じ値でも呼ぶ）
 export function StandBarChoice<V extends string>({

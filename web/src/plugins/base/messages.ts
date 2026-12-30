@@ -9,6 +9,7 @@ import { BOOK_LOOK_MESSAGES } from "./book-look/messages"
 import { BOOK_NEW_MESSAGES } from "./book-new/messages"
 import { BOOK_SETTINGS_MESSAGES } from "./book-settings/messages"
 import { BOOKMARK_MESSAGES } from "./bookmarks/messages"
+import { BUSY_MESSAGES } from "./busy-host/messages"
 import { CLIP_PASTE_MESSAGES } from "./clip-paste/messages"
 import { CLOSE_REQUEST_MESSAGES } from "./close-request/messages"
 import { CONSULT_THREAD_MESSAGES } from "./consult-thread/messages"
@@ -95,6 +96,7 @@ export const BASE_MESSAGES = joinMessages(
   CONSULT_THREAD_MESSAGES,
   MAIL_MESSAGES,
   ANSWER_SHEET_MESSAGES,
+  BUSY_MESSAGES,
   CLIP_PASTE_MESSAGES,
   CLOSE_REQUEST_MESSAGES,
   SCREEN_RECORD_MESSAGES,

@@ -233,3 +233,73 @@ func TestKeptEnvelopesAreSeenAfterARestart(t *testing.T) {
 		t.Fatalf("pending = %d", n)
 	}
 }
+
+// clearedTwice は、MCP を会話 SA で立て、/clear のあとの会話 SB で通り道を開き、もう一度 /clear して会話 SC に居る AI「すずめ」（プロセス id 200）と、
+// それに知らせを送る AI「ひよこ」を置き、通り道を閉じる。ひよこの参加の id を返す
+func clearedTwice(t *testing.T, url string, hub *Hub) string {
+	t.Helper()
+	a := joinedIn(t, url, "LA", "100", "S1", "ひよこ")
+	b := claudeIn(t, url, "LB", "200", "SA", "すずめ")
+	noticeOf(t, url, a)
+	noticeOf(t, url, b)
+	talkedAs(t, url, `{"sessionId":"SB","host":"200"}`)
+	line := hub.OpenWakesWith("200", "", "SB", WakeLimits{})
+	talkedAs(t, url, `{"sessionId":"SC","host":"200"}`)
+	wakes(hub, line)
+	sendMessage(t, url, a, "すずめ", "前")
+	if got := wakes(hub, line); len(got) != 1 || !strings.Contains(got[0], "前") {
+		t.Fatalf("wakes before the restart = %q", got)
+	}
+	hub.CloseWakes(line)
+	return a
+}
+
+// 常駐を起動し直したあと、通り道が開き直される前に、立てたときの会話を名乗る MCP の呼び出しが来ても、開き直した通り道に知らせが届く
+// （AI のプログラムのプロセス id をたどれず、セッション id だけを名乗る通り道にも）
+func TestACallBeforeTheLineReopensKeepsTheWakeTarget(t *testing.T) {
+	t.Parallel()
+	for name, host := range map[string]string{"the line knows its program": "200", "the line knows only its session": ""} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			store := joinStore(t)
+			s, hub := joinWorld(t, store)
+			a := clearedTwice(t, s.URL, hub)
+			s2, again := joinWorld(t, store)
+			call(t, "GET", s2.URL+"/api/ai/settings", "", map[string]string{aiwire.HostSessionHeader: "SA", aiwire.HostHeader: "200"})
+			line := again.OpenWakesWith(host, "", "SB", WakeLimits{})
+			sendMessage(t, s2.URL, a, "すずめ", "答え")
+			if got := wakes(again, line); len(got) != 1 || !strings.Contains(got[0], "答え") {
+				t.Fatalf("wakes = %q", got)
+			}
+		})
+	}
+}
+
+// 送り先エッジが、通り道の届かない古い会話のまま残っていても、同じプログラムの通り道が開けば、後の会話に居る参加者に届く。
+// プロセス id が使い回された、その会話を知らない通り道には届かない
+func TestAReopenedLineTakesTheParticipantOfALaterSession(t *testing.T) {
+	t.Parallel()
+	store := joinStore(t)
+	s, hub := joinWorld(t, store)
+	a := clearedTwice(t, s.URL, hub)
+	hub.mu.Lock()
+	for id, n := range hub.participantNotes {
+		if n.SessionID == "SC" {
+			n.WakeSession = "SA"
+			hub.participantNotes[id] = n
+		}
+	}
+	err := hub.putParticipantNotes()
+	hub.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s2, again := joinWorld(t, store)
+	sendMessage(t, s2.URL, a, "すずめ", "答え")
+	if got := wakes(again, again.OpenWakesWith("200", "", "S9", WakeLimits{})); len(got) != 0 {
+		t.Fatalf("a line of another program got %q", got)
+	}
+	if got := wakes(again, again.OpenWakesWith("200", "", "SB", WakeLimits{})); len(got) != 1 || !strings.Contains(got[0], "答え") {
+		t.Fatalf("wakes = %q", got)
+	}
+}

@@ -5,7 +5,6 @@ import { USER } from "../../../web/src/core/actor"
 import { performBulk } from "../../../web/src/core/bulk"
 import { HOME_ID } from "../../../web/src/core/folders"
 import { performIn, type World } from "../../../web/src/core/perform-world"
-import { withRecords } from "../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { ENTRY_MOVE_OVER } from "../../../web/src/plugins/base/library/entry-move"
 import type { AskProps } from "../../../web/src/plugins/base/mail/proposal-props"
@@ -13,6 +12,7 @@ import { PRINT_PREVIEW_FLOW } from "../../../web/src/plugins/base/print-preview/
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
 import { ai, world } from "../../project-world"
 import { CORE_CATALOG, libraryWith } from "../../support"
+import { afterAction } from "../../world"
 
 const B = (id: string) => `@matomezu/base:${id}`
 const plain = (id: string, title: string, ...books: string[]) => ({
@@ -66,7 +66,7 @@ function setup(extra: (w: World) => World = w => w) {
       undefined,
       { ...ctx, ...at(), actor: ai(x.b) },
     )
-    if (done.ok && done.records) w = { ...w, records: withRecords(w.records, done.records) }
+    if (done.ok) w = afterAction(w, done)
     return done
   }
   const mail = () => Object.values(w.records[B("mail")] ?? {}).at(-1) as { id: string; props: AskProps }

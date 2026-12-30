@@ -294,6 +294,7 @@ test.describe("書庫で選んで参照を置く", () => {
   test("ページタブの＋の「参照…」で置く参照を選ぶ帯が出て、選べるページの［参照を置く］で書庫を閉じて置いた参照エントリを開く。［取消］は書庫を閉じる", async ({
     page,
   }) => {
+    await page.clock.install()
     await page.emulateMedia({ reducedMotion: "reduce" })
     await page.goto(bookScreenUrl("ref-cb", "ref-cb1"))
     const choose = async () => {
@@ -331,7 +332,9 @@ test.describe("書庫で選んで参照を置く", () => {
     await expect(band(page)).toBeVisible()
     // 選べないブックは、押すと中へ入る
     await tree(page).getByRole("button", { name: "元のブック", exact: true }).click()
-    await expect(page.getByRole("menuitem", { name: "分割で開く" })).toHaveCount(0)
+    // 吹き出しはクリックから遅れて出るので、出るならもう出ている時間まで進める
+    await page.clock.runFor(1000)
+    await expect(page.getByRole("menuitem")).toHaveCount(0)
     await page.getByRole("list", { name: "元のブック の中身" }).getByRole("button", { name: "全体図" }).click()
     await page.getByRole("menuitem", { name: "参照を置く" }).click()
     await expect(tree(page)).toHaveCount(0)

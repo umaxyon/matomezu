@@ -8,6 +8,7 @@ import { pageMetaRowOf } from "../../web/src/core/folders"
 import { LIBRARY_HISTORY } from "../../web/src/core/history"
 import { defineMessages } from "../../web/src/core/i18n/messages"
 import type { AnyPage } from "../../web/src/core/schema/book"
+import { carriedOf } from "../../web/src/host-client/carried"
 import { BUILTIN } from "../../web/src/plugins"
 import { REVERT_UNCHANGED } from "../../web/src/plugins/base/history/restore"
 import { NO_DENIED_BY, NO_REFUSAL_KIND, SENT_TO_HOST } from "../../web/src/store/actions"
@@ -121,6 +122,18 @@ test("confirmed は、常駐が返したそのアクションの結果で答え�
   })
 })
 
+test("先に行わずに送ったアクションの答えを待つ間は処理中（busy）で、断られても、答えが来れば終わる。画面で先に行えた物では処理中にならない", async () => {
+  const { store } = observed(() => ({ ok: false, reason: "refused" }))
+  const busy = () => store.state.getState().busy
+  place(store, 40, "一")
+  expect(busy()).toBe(false)
+  const done = rename(store)
+  expect(busy()).toBe(true)
+  if (done.ok && "confirmed" in done) await done.confirmed
+  await settled()
+  expect(busy()).toBe(false)
+})
+
 test("ホストが無ければ、中身を持っていない行を読むアクションは断る", () => {
   const store = sizedStore()
   store.receive(worldWithMeta(store), [])
@@ -135,6 +148,29 @@ test("行い直しは、送ったアクションで止まったバルクの手�
   await settled()
   store.receive(world, [sent[0]!])
   expect(captionsOf(store)).toEqual(["一"])
+})
+
+test("行い直しは、待つ間に行が揃っても、先に行わずに送ったアクションを窓の中で行わない（手前は残す）", async () => {
+  const { store, sent } = observed()
+  const b2 = testBook("b2", "B", [drawingPage("q1", { title: "設計" })])
+  const full = { ...worldRows([store.state.getState().books.b1, b2]), settings: {} }
+  place(store, 40, "一")
+  rename(store)
+  place(store, 300, "二")
+  await settled()
+  // 先に行わずに送った物だけのバルク
+  rename(store)
+  place(store, 560, "三")
+  await settled()
+  // 窓を読み直すと、JSON にして運んだ物から行い直す
+  const carried = JSON.stringify({
+    unconfirmed: { dataVersion: 1, bulks: sent.map((done, i) => ({ key: `k${i}`, done })) },
+  })
+  const bulks = carriedOf(carried).unconfirmed?.bulks.map(b => b.done)
+  expect(bulks).toEqual(sent)
+  store.receive(full, bulks!)
+  expect(captionsOf(store)).toEqual(["一"])
+  expect(pagesOf(store.state.getState().books.b2!)[0]?.title).toBe("設計")
 })
 
 test("自分だけのアクションバルクのアクションも送り、開いているアクションバルクの後ろに回し、confirmed はその 1 つ目の結果で答える", async () => {

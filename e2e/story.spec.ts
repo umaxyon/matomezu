@@ -48,7 +48,7 @@ async function dragTo(page: Page, from: Locator, to: Locator) {
 async function ready(page: Page) {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<Project>(page.request, "@matomezu/taskboard:project")).length === 0) await addProject(page)
+  await addProject(page)
   const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
   const board = page.locator(`[data-board="${project.id}"]`)
   await showStoryMap(board)
@@ -449,12 +449,13 @@ test("ストーリーカードを空いた目へドラッグすると 1 回だ�
   // 使っている目（A の目）へは動かない
   await dragTo(page, cardB, cardA)
   await expect(cardB).toBeVisible()
-  expect((await storyNamed(page, "地図B"))!.updatedAt).toBe(moved)
 
   // A を選び、右の点から B へ引くと矢印
   await cardA.click()
   await dragTo(page, cardA.getByRole("button", { name: "矢印を引く" }), cardB)
   await expect.poll(async () => (await storyNamed(page, "地図A"))?.links).toEqual([b.id])
+  // 画面の書き込みは順に届くので、矢印が届いた後なら、使っている目へのドラッグが書いていないと分かる
+  expect((await storyNamed(page, "地図B"))!.updatedAt).toBe(moved)
 
   // 矢印を選んで Delete で外す
   const arrow = board.locator(`[data-story-arrow="${a.id}>${b.id}"]`)

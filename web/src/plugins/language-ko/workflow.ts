@@ -101,6 +101,8 @@ export const KO_WORKFLOW = {
   "@matomezu/workflow:Save workflow": "워크플로 저장",
   "@matomezu/workflow:Delivery review": "납품 검토",
   "@matomezu/workflow:Git": "Git 사용 방식",
+  "@matomezu/workflow:Choose Git": "Git 사용 방식을 선택하세요",
+  "@matomezu/workflow:Go on": "다음",
   "@matomezu/workflow:direct": "기본 브랜치에서 직접 편집",
   "@matomezu/workflow:merge": "티켓마다 브랜치를 만들고 완료 후 기본 브랜치에 병합",
   "@matomezu/workflow:pr": "티켓마다 브랜치를 만들고 완료 후 GitHub에 푸시하고 PR 생성",

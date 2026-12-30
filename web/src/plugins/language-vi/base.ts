@@ -486,6 +486,8 @@ export const VI_BASE = {
   "@matomezu/base:Image {n} of {count}": "Hình ảnh {n}/{count}",
   "@matomezu/base:Images": "Hình ảnh",
   "@matomezu/base:Next image": "Tiếp",
+  "@matomezu/base:Original size": "Kích thước gốc",
+  "@matomezu/base:Whole image": "Toàn bộ hình ảnh",
   "@matomezu/base:Previous image": "Trước",
   "@matomezu/base:Remove image {n}": "Gỡ hình ảnh {n}",
   "@matomezu/base:Show image {n} large": "Xem lớn hình ảnh {n}",
@@ -625,6 +627,7 @@ export const VI_BASE = {
   "@matomezu/base:Answer sheet": "Phiếu trả lời",
   "@matomezu/base:Answer receipt": "Bản lưu câu trả lời",
   "@matomezu/base:Loading": "Đang tải…",
+  "@matomezu/base:Processing": "Đang xử lý",
   "@matomezu/base:The questions and answers cannot be read": "Không đọc được câu hỏi và câu trả lời",
   "@matomezu/base:This page cannot be read": "Không đọc được trang này",
   "@matomezu/base:Questions": "Câu hỏi",
@@ -769,7 +772,7 @@ export const VI_BASE = {
   "@matomezu/base:Welcome": "Chào mừng",
   "@matomezu/base:How to use matomezu": "Cách dùng matomezu",
   "@matomezu/base:Help Center": "Trung tâm trợ giúp",
-  "@matomezu/base:{name} joined": "{name} đã tham gia",
+  "@matomezu/base:Joined {name}": "Đã tham gia “{name}”",
   "@matomezu/base:The participant is not here any more": "Người tham gia không còn ở đây",
   "@matomezu/base:Accept by taking over": "Chấp nhận và tiếp quản",
   "@matomezu/base:Accept a participant": "Chấp nhận người tham gia",
@@ -778,6 +781,9 @@ export const VI_BASE = {
     "Trong terminal nơi bạn đã cài matomezu, chạy lệnh này",
   "@matomezu/base:If {name} asks you to trust hooks in the first conversation, allow it":
     "Nếu {name} hỏi có tin cậy hook trong cuộc trò chuyện đầu tiên, hãy cho phép",
+  "@matomezu/base:Tips": "Mẹo",
+  "@matomezu/base:Without ~/.config/opencode/AGENTS.md, opencode also sends ~/.claude/CLAUDE.md (your personal instructions for Claude Code) to the model you use.\nIf you do not want that, make an AGENTS.md there (it can be empty).":
+    "Nếu không có ~/.config/opencode/AGENTS.md, opencode cũng gửi ~/.claude/CLAUDE.md (chỉ dẫn cá nhân của bạn cho Claude Code) đến mô hình bạn dùng.\nNếu không muốn vậy, hãy tạo AGENTS.md ở đó (để trống cũng được).",
   "@matomezu/base:Open a new session in the AI program and ask it this":
     "Mở phiên mới trong chương trình AI và nhờ như sau",
   "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":
@@ -989,6 +995,9 @@ export const VI_BASE = {
   "@matomezu/base:⚠ It is not found": "⚠ Không tìm thấy",
   "@matomezu/base:⚠ The zip is too large": "⚠ Tệp zip quá lớn",
   "@matomezu/base:⚠ Drop the plugin's folder or a zip": "⚠ Hãy thả thư mục plugin hoặc tệp zip",
+  "@matomezu/base:⚠ The folder could not be read": "⚠ Không đọc được thư mục",
+  "@matomezu/base:⚠ It does not fit this version of matomezu. Update the one that is older":
+    "⚠ Không hợp với phiên bản matomezu này. Hãy cập nhật bên cũ hơn",
   "@matomezu/base:⚠ It could not be read. Ask the AI for the reason": "⚠ Không đọc được. Hỏi AI để biết lý do",
   '@matomezu/base:Install "{plugin}"?': 'Cài "{plugin}"?',
   "@matomezu/base:It replaces the installed {version} and is disabled again":
@@ -1017,6 +1026,12 @@ export const VI_BASE = {
     "⚠ Phụ thuộc {plugin} chưa được thêm. Hãy cài cả plugin đó",
   "@matomezu/base:⚠ Its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ Phụ thuộc {plugin} là v{version}, không khớp {range}",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is not. Install it too":
+    "⚠ Phụ thuộc {plugin} đã được thêm, nhưng {needed} mà {plugin} cần thì chưa. Hãy cài cả plugin đó",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is v{version}, which does not fit {range}":
+    "⚠ Phụ thuộc {plugin} đã được thêm, nhưng {needed} mà {plugin} cần là v{version}, không khớp {range}",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but the dependencies of {plugin} form a loop":
+    "⚠ Phụ thuộc {plugin} đã được thêm, nhưng các phụ thuộc của {plugin} tạo thành vòng lặp",
   "@matomezu/base:⚠ Its dependencies form a loop": "⚠ Các phụ thuộc tạo thành vòng lặp",
   "@matomezu/base:Install the older version": "Cài phiên bản cũ hơn",
   "@matomezu/base:Replace the plugin": "Thay thế",

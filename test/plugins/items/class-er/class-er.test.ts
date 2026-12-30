@@ -3,9 +3,13 @@ import { expect, test } from "bun:test"
 import { pagesOf } from "../../../../web/src/core/book"
 import { pageItemsOf, shapesOf } from "../../../../web/src/core/placed"
 import type { Book } from "../../../../web/src/core/schema/book"
+import { portAreasOf } from "../../../../web/src/plugins/base"
 import type { OpRow } from "../../../../web/src/plugins/items/class-er/model"
 import { classLayout, classParts, headHeight } from "../../../../web/src/plugins/items/class-er/size"
-import { type newStore, sizedStore } from "../../../support"
+import { alignedEndsOf, drawLines } from "../../../../web/src/plugins/items/line/drawn"
+import { type LineOnce, linePatch } from "../../../../web/src/plugins/items/line/edit"
+import { linesOf } from "../../../../web/src/plugins/items/line/placed"
+import { CORE_CATALOG, type newStore, sizedStore } from "../../../support"
 
 type Store = ReturnType<typeof newStore>
 interface Row {
@@ -136,4 +140,106 @@ test("箱を写すと、写した線の接点パートも写した行を指す",
   expect(line.props.exitPart).toBe(copied.attrs[0]!.id)
   expect(line.props.enterPart).toBe(copied.ops[0]!.id)
   expect(copied.attrs[0]!.id).not.toBe(a)
+})
+
+// 左右に並べた形（テーブルは行を 1 つ持つ）を線でつなぎ、線の編集のダイアログで一回きりの操作 once を選び、文字も入れて確定する。
+// rows は左右のテーブルの行の id（箱には無い）
+function editedLine(
+  kinds: readonly ["table" | "box", "table" | "box"],
+  props: (rows: readonly [string, string]) => Record<string, unknown>,
+) {
+  const store = sizedStore()
+  const put = (kind: "table" | "box", x: number): [string, string] => {
+    const before = new Set(shapesOf(page(store)).map(s => s.id))
+    const placed =
+      kind === "table"
+        ? place(store, "table", x, { name: "orders" })
+        : store.actions.perform(
+            "@matomezu/paper:item-place",
+            { item: "@matomezu/box:shape-nest-box", at: { x, y: 100 }, w: 100, h: 64 },
+            { page: "p1" },
+          )
+    expect(placed.ok).toBe(true)
+    const box = shapesOf(page(store)).find(s => !before.has(s.id))!.id
+    if (kind === "box") return [box, ""]
+    return [box, rowOf(act(store, "@matomezu/class-er:row-add", { box, section: "columns", props: { name: "id" } }))]
+  }
+  const [from, exitRow] = put(kinds[0], 100)
+  const [to, enterRow] = put(kinds[1], 600)
+  const rows = [exitRow, enterRow] as const
+  const connected = store.actions.perform(
+    "@matomezu/line:line-connect",
+    { from, to, props: props(rows) },
+    { page: "p1" },
+  )
+  expect(connected.ok).toBe(true)
+  const now = () => linesOf(page(store))[0]!
+  const rects = () => portAreasOf(CORE_CATALOG, page(store))
+  const choose = (once: LineOnce) => {
+    const choice = { caption: "owns", route: "elbow", dash: "solid", startHead: "", endHead: "" } as const
+    const patch = linePatch(now(), { ...choice, once: new Set([once]) }, rects(), true, linesOf(page(store)))
+    return store.actions.perform("@matomezu/line:line-update", { line: now().id, props: patch }, { page: "p1" })
+  }
+  const points = () => drawLines([now()], rects(), true)[0]!.points
+  return {
+    rows,
+    now,
+    choose,
+    points,
+    aligned: () => alignedEndsOf(now(), rects(), true, linesOf(page(store))) === null,
+  }
+}
+
+test("行につないだ線の整列は、行につないだ端をそのままに、もう一方の端だけを置き直す。同時に直した文字も入る", () => {
+  const exit = editedLine(["table", "box"], ([exitPart]) => ({ exitPart, enterAt: 0.99 }))
+  expect(exit.aligned()).toBe(false)
+  expect(exit.choose("align").ok).toBe(true)
+  expect(exit.now().props).toMatchObject({ exitPart: exit.rows[0], caption: "owns" })
+  expect(exit.now().props.exitAt).toBeUndefined()
+  expect(exit.now().props.enterAt).not.toBe(0.99)
+  expect(exit.aligned()).toBe(true)
+
+  const enter = editedLine(["box", "table"], ([, enterPart]) => ({ enterPart, exitAt: 0.32 }))
+  expect(enter.aligned()).toBe(false)
+  expect(enter.choose("align").ok).toBe(true)
+  expect(enter.now().props).toMatchObject({ enterPart: enter.rows[1], caption: "owns" })
+  expect(enter.now().props.enterAt).toBeUndefined()
+  expect(enter.now().props.exitAt).not.toBe(0.32)
+  expect(enter.aligned()).toBe(true)
+})
+
+const bothRows = ([exitPart, enterPart]: readonly [string, string]) => ({ exitPart, enterPart })
+
+test("行につないだ線の整列は、もう一方の箱で行の高さを受けられれば、まっすぐな線になる", () => {
+  const exit = editedLine(["table", "box"], ([exitPart]) => ({ exitPart, enterAt: 0.99 }))
+  expect(exit.choose("align").ok).toBe(true)
+  const ys = exit.points().map(p => p.y)
+  expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(0.5)
+})
+
+test("決まった点を持つ形どうしの線は、整列したら整列済みになる", () => {
+  const plain = editedLine(["table", "table"], () => ({}))
+  expect(plain.aligned()).toBe(true)
+  const mixed = editedLine(["table", "box"], () => ({ enterAt: 0.99 }))
+  expect(mixed.aligned()).toBe(false)
+  expect(mixed.choose("align").ok).toBe(true)
+  expect(mixed.aligned()).toBe(true)
+})
+
+test("両端とも行につないだ線の整列は、手で直した区間だけを消す。区間が無ければ整列済み", () => {
+  expect(editedLine(["table", "table"], bothRows).aligned()).toBe(true)
+  const bent = editedLine(["table", "table"], r => ({ ...bothRows(r), via: [420] }))
+  expect(bent.now().props.via).toEqual([420])
+  expect(bent.aligned()).toBe(false)
+  expect(bent.choose("align").ok).toBe(true)
+  expect(bent.now().props).toMatchObject({ ...bothRows(bent.rows), caption: "owns" })
+  expect(bent.now().props.via).toBeUndefined()
+  expect(bent.aligned()).toBe(true)
+})
+
+test("行につないだ線の接辺の自動選択は断られず、行につないだまま", () => {
+  const bent = editedLine(["table", "table"], r => ({ ...bothRows(r), via: [420] }))
+  expect(bent.choose("free").ok).toBe(true)
+  expect(bent.now().props).toMatchObject(bothRows(bent.rows))
+  expect(bent.now().props.via).toBeUndefined()
 })

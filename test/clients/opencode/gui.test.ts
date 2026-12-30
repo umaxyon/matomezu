@@ -1,6 +1,8 @@
-import { expect, test } from "bun:test"
+import { expect, spyOn, test } from "bun:test"
+import { CLEARABLE_KEEP } from "../../../clients/opencode/clearable"
 import { NAMES, type Services, startClears } from "../../../clients/opencode/gui/clear"
 import * as names from "../../../clients/opencode/names"
+import { SHOWN_EVERY } from "../../../clients/opencode/offscreen"
 
 const data = { sessionID: "old", request: "r1" }
 const settle = () => new Promise(resolve => setTimeout(resolve, 5))
@@ -102,4 +104,15 @@ test("ほかの画面が引き受けた頼みでは、何も開かず閉じな�
   await t.emit("moved")
   expect(t.shown()).toBe("other [old]")
   expect(t.methods()).toEqual(["clearable", "claimClear"])
+})
+
+test("会話を知らせ直す間隔は TUI と同じで、クリアできるとする長さはその 2 回分より長い", () => {
+  const every = spyOn(globalThis, "setInterval")
+  try {
+    trial(true)
+    expect(every.mock.calls.map(c => c[1])).toEqual([SHOWN_EVERY])
+  } finally {
+    every.mockRestore()
+  }
+  expect(CLEARABLE_KEEP).toBeGreaterThan(2 * SHOWN_EVERY)
 })

@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef } from "react"
 import { useMessages } from "../../../ui/i18n"
 import { useSettings } from "../../../ui/view-hooks"
 import { ImageTextArea } from "../image-attach/ImageTextArea"
+import type { ImageBatch } from "../image-attach/image-batch"
 import { kit } from "../kit"
 import { numberText } from "../utils/shown-time"
 import { NOTE_TEXT_MAX, noteTextOver } from "./length"
@@ -19,6 +20,8 @@ export function GrowingText({
   onChange,
   images,
   onImagesAdded,
+  onImageBatch,
+  batches,
   onImageRemove,
   placeholder,
   label,
@@ -28,7 +31,9 @@ export function GrowingText({
   value: string
   onChange: (v: string) => void
   images: readonly string[]
-  onImagesAdded: (assets: readonly string[]) => void // 置き終えた画像（置く間に変わった状態に足せるよう、足した分だけ渡す）
+  onImagesAdded: (assets: readonly string[], batch: ImageBatch) => void // 置き終えた画像（置く間に変わった状態に足せるよう、足した分だけ渡す）
+  onImageBatch: (batch: ImageBatch, running: boolean) => void // 画像を置き始めた・置き終えた
+  batches: readonly ImageBatch[] | undefined // 置いている最中のまとまり（スタンドの状態の物。無ければ無し）
   onImageRemove: (asset: string) => void
   placeholder: string
   label: string
@@ -70,6 +75,8 @@ export function GrowingText({
       images={images}
       max={NOTE_IMAGES_MAX}
       onAdded={onImagesAdded}
+      onBatch={onImageBatch}
+      batches={batches ?? []}
       onRemove={onImageRemove}
     />
   )

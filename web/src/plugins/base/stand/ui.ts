@@ -12,6 +12,13 @@ export { type AnchorText, NO_CARET, NO_SPAN } from "./anchor-text"
 export { NOT_AWAY, Stand, type StandAway, useStandAway } from "./anchors"
 export { type Revealable, useRevealable } from "./revealable"
 export { ScreenRegion } from "./ScreenRegion"
-export { StandBar, StandBarButton, StandBarChoice, type StandBarChoiceLook, StandBarDivider } from "./StandBar"
+export {
+  choiceLooks,
+  StandBar,
+  StandBarButton,
+  StandBarChoice,
+  type StandBarChoiceLook,
+  StandBarDivider,
+} from "./StandBar"
 export type { StandSide } from "./stand-place"
 export { useOpenedInSight } from "./use-opened-in-sight"

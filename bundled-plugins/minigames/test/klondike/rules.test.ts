@@ -75,6 +75,13 @@ test("move: when a pile has no face-up card, flip a face-down card and add point
   expect(typeof move(t, "stock", "t1")).toBe("string")
 })
 
+test("move between foundations: an ace can go to an empty one, but it gives no points", () => {
+  const r = move({ ...empty(), foundations: [[c(1, 0)], [], [], []] }, "f0", "f1")
+  if (typeof r === "string") throw new Error(r)
+  expect(r.table.foundations).toEqual([[], [c(1, 0)], [], []])
+  expect(r.points).toBe(0)
+})
+
 test("destination: the foundation first, then a non-empty pile", () => {
   const t = empty()
   t.waste = [c(1, 2)]

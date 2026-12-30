@@ -36,7 +36,7 @@ import { PaperFrame, useContentHidden, useSearchLit, useSearchOpen } from "../..
 import { SLIDE_DELETE, SLIDE_EDIT, SLIDE_RESHAPE, SLIDE_SET } from "../commands"
 import { writesText } from "../item-rules"
 import { groupOf, isBareText, selectedItemOf, shownShapes, stampSize } from "../layer"
-import { roundRect, shapeProps, sizedShapes } from "../rect"
+import { shapeProps, sizedShapes } from "../rect"
 import {
   ADDED_EDIT,
   SLIDE_CONTEXT,
@@ -223,7 +223,7 @@ function SlidePageView({
                 edit={{
                   editing: editing === shape.id,
                   found: litOf(shape.id),
-                  onCommit: (text, grown) => {
+                  onCommit: (text, grown, tail) => {
                     if (stage.editing === ADDED_EDIT && stage.opened !== NOTHING_OPENED)
                       continueStep(stage.opened.outermost.id)
                     setEditing("none")
@@ -234,7 +234,13 @@ function SlidePageView({
                     }
                     // 書いた文字と、文字に合わせて広げた枠は、1 つのコマンドで変える（画面の履歴は 1 段）
                     const props = text !== (shapeProps(shape).text ?? "") ? { text } : undefined
-                    if (grown) reshape.run({ item: shape.id, rect: roundRect(grown), withContent: false, props })
+                    if (grown)
+                      reshape.run({
+                        item: shape.id,
+                        rect: grown,
+                        withContent: false,
+                        props: tail ? { ...props, tail } : props,
+                      })
                     else if (props) set.run({ items: [shape.id], props })
                   },
                 }}

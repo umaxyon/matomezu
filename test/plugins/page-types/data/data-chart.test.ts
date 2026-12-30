@@ -60,6 +60,21 @@ test("目盛りは 1・2・5 の刻みで値を含み、棒なら 0 も含める
   expect(formatNumber(-1200)).toBe("-1,200")
 })
 
+test("値の幅が値の精度より狭くても、目盛りは終わりまで求まり、値を含んで下から順に大きくなる", () => {
+  for (const [lo, hi] of [
+    [0.3, 0.1 + 0.2],
+    [-(0.1 + 0.2), -0.3],
+    [1e16, 1e16 + 2],
+  ] as const) {
+    const { min, max, values } = niceTicks(lo, hi, false)
+    expect(values.length).toBeGreaterThan(1)
+    expect(values.length).toBeLessThan(12)
+    expect(values.every((v, i) => i === 0 || v > values[i - 1]!)).toBe(true)
+    expect(min).toBeLessThanOrEqual(lo)
+    expect(max).toBeGreaterThanOrEqual(hi)
+  }
+})
+
 test("軸は、表に無い列・数でない値の列を外し、グラフで軸が無ければ既定の列を選ぶ（散布図は数の列 2 つ）", () => {
   expect(drawnAxes(props({ view: "bar" }), TABLE)).toMatchObject({ x: "m", series: [{ column: "s" }] })
   expect(drawnAxes(props({ view: "scatter" }), TABLE)).toMatchObject({ x: "s", series: [{ column: "g" }] })
@@ -240,7 +255,9 @@ test("項目の文字の出し方: 等間隔は最初と最後、多い順は大
     props({ view: "bar", x: "m", series: [{ column: "s" }], skip: "picked", picked: ["w3", "w8"] }),
     SIZE,
   )!
-  for (const k of close.categories.filter(x => x.shown)) expect(k.text).toMatch(/…$/)
+  const cut = close.categories.filter(x => x.shown)
+  expect(cut.map(k => k.row)).toEqual(["w3", "w8"])
+  for (const k of cut) expect(k.text).toMatch(/…$/)
 })
 
 test("傾けると、文字の領域が文字の斜めの高さ（高さの 4 割まで）になり、飛ばす間隔が狭まる。横の棒は傾けない", () => {

@@ -41,6 +41,7 @@ function open(refuses: (bulk: Bulk) => boolean) {
     added: [MINIGAMES_UI],
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "en",
+    assetsHost: { url: (id: string) => `data:image/png;base64,${id}` } as never,
     observe: async (bulk: Bulk) => {
       sent.push(bulk.map(d => d.action))
       const { pages, folders, settings, records } = m.state.getState()
@@ -61,7 +62,7 @@ function open(refuses: (bulk: Bulk) => boolean) {
   )
   const perform = m.actions.perform as (id: string, args: object, on?: object) => { ok: boolean }
   const settle = () => act(() => new Promise<void>(done => setTimeout(done, 20)))
-  const pair = async () => {
+  const pair = async (names: readonly string[] = []) => {
     act(() => {
       perform("@matomezu/network:paired-host-add", { hostId: PEER, name: "win", userName: "taro", addr: "" })
       m.setHostPeers({
@@ -71,7 +72,7 @@ function open(refuses: (bulk: Bulk) => boolean) {
             label: "taro@win BBBB",
             userLabel: "taro",
             state: "connected",
-            workrooms: [],
+            workrooms: names.map(name => ({ name, activity: "idle" as const, alive: "alive" as const })),
             acceptsPluginMessages: true,
             enabledPlugins: [{ id: "@umaxyon/minigames", version: "0.1.0" }],
           },
@@ -121,6 +122,41 @@ async function startWithPeer(w: Opened) {
   await w.settle()
 }
 
+test("a game that goes on with a paired host stays on the board when a newer game is there, and Start cannot be pressed until it ends", async () => {
+  const w = open(() => false)
+  await w.pair()
+  await w.put({ status: "playing", turn: 2 })
+  await w.put({
+    id: "g3",
+    status: "playing",
+    players: [{ kind: "user" }, { kind: "user" }],
+    peer: undefined,
+    startedAt: "2026-12-26T01:00:00.000Z",
+  })
+  await openBoard(w)
+  expect(screen.queryAllByText("taro's turn")).not.toEqual([])
+  const start = () => screen.getByRole("button", { name: "Start" }) as HTMLButtonElement
+  expect(start().disabled).toBe(true)
+  fireEvent.click(screen.getByRole("button", { name: "End" }))
+  await w.settle()
+  expect(w.games().find(g => g.id === "g1")).toMatchObject({ status: "ended" })
+  expect(screen.queryAllByText("taro's turn")).toEqual([])
+  expect(start().disabled).toBe(false)
+})
+
+test("the user of a host that is no longer paired does not get the avatar of the user here", async () => {
+  const w = open(() => false)
+  await w.pair()
+  act(() => {
+    w.perform("@matomezu/base:settings-set", { values: { "@matomezu/base:avatar": "a".repeat(64) } })
+  })
+  await w.put({ status: "playing", turn: 2, players: [{ kind: "user" }, { kind: "user", hostId: "c".repeat(64) }] })
+  await openBoard(w)
+  const drawn = (side: number) => document.querySelector(`[data-side="${side}"] img`)
+  expect(drawn(1)).not.toBeNull()
+  expect(drawn(2)).toBeNull()
+})
+
 test("starting a game with a paired host changes its settings and starts the game", async () => {
   const w = open(() => false)
   await w.pair()
@@ -129,6 +165,19 @@ test("starting a game with a paired host changes its settings and starts the gam
   expect(w.games()).toMatchObject([
     { status: "awaiting-peer", changed: { from: { receiverPayloads: "not-accepted" } } },
   ])
+})
+
+test("an AI of a paired host is named with half-width brackets in English", async () => {
+  const w = open(() => false)
+  await w.pair(["wren"])
+  openDialog(w, START, {})
+  expect(screen.getAllByText("wren (AI)").length).toBeGreaterThan(0)
+  cleanup()
+  const g = open(() => false)
+  await g.pair()
+  await g.put({ status: "awaiting-user", players: [{ kind: "user" }, { kind: "ai", workroom: "wren", hostId: PEER }] })
+  openDialog(g, ACCEPT, { game: "g1" })
+  expect(screen.getByRole("dialog").textContent).toContain("wren (taro)")
 })
 
 test("when the host refuses the start of the game, it keeps the settings as they were", async () => {

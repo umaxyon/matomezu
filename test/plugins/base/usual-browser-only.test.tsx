@@ -1,5 +1,5 @@
 // 内蔵ブラウザの窓に出さない物（許可の問い・自動判定の断り・実行ログ）: 中身の代わりに、知らせと［通常のブラウザで開く］を出す。ほかの操作は、ふつうの窓と同じに行える
-import { afterEach, expect, test } from "bun:test"
+import { afterEach, expect, jest, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
@@ -103,18 +103,36 @@ for (const [what, view, name, reach] of CHANGES)
   })
 
 test("許可の問いは、内蔵ブラウザの窓では中身を出さず、読む間が過ぎても断るも許すも押せない", async () => {
-  show(
-    true,
+  const dialog = (
     <DialogViewScope>
       <PermissionAskDialog args={{ ask: "a" }} onClose={none} />
-    </DialogViewScope>,
+    </DialogViewScope>
   )
-  await act(() => new Promise(done => setTimeout(done, 1500)))
-  expect(screen.queryByText("bun install")).toBeNull()
-  expect(button("許す").disabled).toBe(true)
-  expect(button("断る").disabled).toBe(true)
-  expect(screen.queryByRole("textbox", { hidden: true })).toBeNull()
-  expect(screen.getByText(NOTE)).toBeTruthy()
+  // 中身が届いてから、読む間が過ぎるまで進める
+  const pastReading = async () => {
+    await act(async () => {})
+    await act(async () => {
+      jest.advanceTimersByTime(1500)
+    })
+  }
+  jest.useFakeTimers()
+  try {
+    show(true, dialog)
+    await pastReading()
+    expect(screen.queryByText("bun install")).toBeNull()
+    expect(button("許す").disabled).toBe(true)
+    expect(button("断る").disabled).toBe(true)
+    expect(screen.queryByRole("textbox", { hidden: true })).toBeNull()
+    expect(screen.getByText(NOTE)).toBeTruthy()
+    cleanup()
+    // ふつうの窓では、同じだけ待てば押せる
+    show(false, dialog)
+    await pastReading()
+    expect(screen.getByText("bun install")).toBeTruthy()
+    expect(button("許す").disabled).toBe(false)
+  } finally {
+    jest.useRealTimers()
+  }
 })
 
 test("自動判定の断りは、内蔵ブラウザの窓では断られた物を出さず、通常のブラウザで見ると知らせる", async () => {

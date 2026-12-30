@@ -13,14 +13,6 @@
   color: var(--skin-palette-warn); /* 外観枠の代表色の warn */
 }
 
-/* 問題の行の、読めない物のフォルダを開くボタン（文の続きに置く小さなボタン） */
-.open {
-  flex: none;
-  font: inherit;
-  padding: 0 0.5em;
-  white-space: nowrap;
-}
-
 /* プラグインの行の、［パーツポジションで見る］［アンインストール］を並べる 1 行 */
 .buttons {
   display: flex;

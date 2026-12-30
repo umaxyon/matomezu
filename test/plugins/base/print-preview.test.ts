@@ -211,13 +211,15 @@ test("印刷のときの改ページ: ツリーとディレクトリ構成図の
   const children = Array.from({ length: 40 }, (_, i) => ({ id: `c${i}`, caption: `子 ${i}` }))
   const treePage = testPage(TREE, "p1", { title: "1", ...paper, root: { id: "r", caption: "根", children } })
   const laidTree = printTree(store.catalog.core, treePage, on(treePage))!
-  expect(laidTree.nodes.every(inOne)).toBe(true)
+  expect(laidTree.nodes).toHaveLength(41) // 根と子 40
+  expect(laidTree.nodes.filter(n => !inOne(n))).toEqual([])
   const node = new Map(laidTree.nodes.map(n => [n.id, n]))
   const onEdge = (p: { x: number; y: number }, id: string) => {
     const n = node.get(id)!
     return p.x >= n.x - 1e-6 && p.x <= n.x + n.w + 1e-6 && p.y >= n.y - 1e-6 && p.y <= n.y + n.h + 1e-6
   }
-  expect(laidTree.lines.every(l => onEdge(l.to, l.child))).toBe(true)
+  expect(laidTree.lines).toHaveLength(40)
+  expect(laidTree.lines.filter(l => !onEdge(l.to, l.child))).toEqual([])
   const files = Array.from({ length: 80 }, (_, i) => ({ id: `f${i}`, kind: "file" as const, name: `file${i}.ts` }))
   const dirPage = testPage(DIR, "p1", {
     title: "1",
@@ -226,7 +228,8 @@ test("印刷のときの改ページ: ツリーとディレクトリ構成図の
     root: { id: "r", kind: "folder" as const, name: "proj", children: files.map(f => ({ ...f, description: "説明" })) },
   })
   const laidDir = printDir(store.catalog.core, dirPage, on(dirPage))!
-  expect(laidDir.rows.every(inOne)).toBe(true)
+  expect(laidDir.rows).toHaveLength(81) // 根とファイル 80
+  expect(laidDir.rows.filter(r => !inOne(r))).toEqual([])
   const last = Math.max(...laidDir.rows.map(r => r.y + r.h))
   expect(laidDir.divider?.to.y).toBeGreaterThanOrEqual(last)
   // ステージの暗くする印刷区画は、改ページの前の並べ方で数える（印刷の並べ方より印刷区画が増えない）

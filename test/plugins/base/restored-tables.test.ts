@@ -27,6 +27,13 @@ const withFolders = (t: Library, ...folders: Folder[]): Library => ({
 })
 
 describe("置き直し（元に戻す）", () => {
+  test("消した行を元に戻すとき、ほかがもう書き戻していれば、何も変えない", () => {
+    const t = tables()
+    const titled = { ...t, pages: { ...t.pages, p2: { ...t.pages.p2!, title: "a\nb\nc\nd" } } }
+    const undo = { fields: { title: { text: { from: "a\nc", to: "a\nb\nc" } } } }
+    expect(restoredTables(titled, { pages: { p2: undo }, folders: {} })).toBe(titled)
+  })
+
   test("無かった行を丸ごと置く値は、違う中身の行が今在れば断る（その間の変更を、行ごと消さない）。同じ中身の行が在れば済んでいるとして飛ばす。行が無ければ置く", () => {
     const t = tables()
     const row = t.folders.b2 as Folder

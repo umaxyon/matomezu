@@ -4,7 +4,7 @@ import { type Actor, USER } from "../../../web/src/core/actor"
 import { performBulk } from "../../../web/src/core/bulk"
 import type { Received } from "../../../web/src/core/def/payload"
 import type { World } from "../../../web/src/core/perform-world"
-import { withCounters, withRecords } from "../../../web/src/core/records"
+import { withRecords } from "../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { scoreOf } from "../../../web/src/plugins/model-trial/grade"
 import { TRIAL_ITEMS } from "../../../web/src/plugins/model-trial/items"
@@ -14,6 +14,7 @@ import {
   type ArrivedTrial,
   CARRIED_VERSION,
   envelopeFor,
+  hostOfAlias,
   packed,
   REQUEST,
   type Returned,
@@ -35,6 +36,8 @@ import { empty } from "../../../web/src/plugins/workflow/settings"
 import { exported } from "../../../web/src/plugins/workflow/transfer"
 import { worldOf } from "../../../web/src/store/world"
 import { CORE_CATALOG, newStore } from "../../support"
+import { afterAction } from "../../world"
+import HOSTS from "./host-aliases.json"
 
 const T = (id: string) => `@matomezu/model-trial:${id}`
 const B = (id: string) => `@matomezu/base:${id}`
@@ -77,12 +80,7 @@ function host(room: string, hostId: string) {
         ...(received ? { received } : {}),
       } as never,
     )
-    if (done.ok)
-      w = {
-        ...w,
-        ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
-        counters: withCounters(w.counters, done.counters),
-      }
+    if (done.ok) w = afterAction(w, done)
     return done as typeof done & { payloads?: Sent[]; hostMessages?: Told[]; results?: Record<string, string>[] }
   }
   const act = (action: string, args: unknown, on?: string, how?: Parameters<typeof bulk>[1]) =>
@@ -216,6 +214,11 @@ test("点を付けずに終わった試験は、訳を AI に知らせる", () =
   expect(ended.hostMessages?.some(m => m.text.includes("Why: stopped"))).toBe(true)
 })
 
+// 例は、常駐が組む物と同じ（internal/server/screen_limits_test.go が照らす）
+test("常駐の組むホストエイリアスから、指すホストが 1 つに決まる", () => {
+  expect(HOSTS.map(h => hostOfAlias(h.alias, HOSTS)?.hostId)).toEqual(HOSTS.map(h => h.hostId))
+})
+
 // 手元 a と相手 b。b の利用者が、a からの試験を許している
 function twoHosts() {
   const a = host("sub6", "a".repeat(64))
@@ -273,6 +276,9 @@ test("手元のプラグインメッセージを許可していなくても送�
   for (const host of ["masa@win BBBB", "mac BBBB", "masa@mac CCCC", "masa@mac BBB", "masa@mac"])
     expect(ask({ host }).ok).toBe(false)
   expect(ask().ok).toBe(true)
+  // 同じホストを指していれば、ホストエイリアスの書き方が違っても同じ頼み
+  for (const host of ["masa@mac bbbb", "masa@mac  BBBB", "masa@mac BBBBBB"]) expect(ask({ host }).ok).toBe(false)
+  expect(ask({ workroom: "ほか" }).ok).toBe(true)
   expect(a.act(T("trial-request-send"), {}, a.request().id).ok).toBe(true)
 })
 

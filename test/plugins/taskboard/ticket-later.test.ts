@@ -1,16 +1,14 @@
 // チケットの後読みフィールド（完了したチケットの本文）: 窓が本文を持っていない行でも、定義の関数の答えと、本文に関わらないアクションの結果が、
 // 全部のレコードのときと同じ。本文を書き戻すアクションは、needs-rows でそのチケットを名指す
 import { expect, test } from "bun:test"
-import { USER } from "../../../web/src/core/actor"
 import { isUnheldRecord, unheldRecordOf } from "../../../web/src/core/held-records"
 import { performIn, type World } from "../../../web/src/core/perform-world"
 import { readerOf, sourceOf, windowRow } from "../../../web/src/core/record-source"
 import { NO_RECORD } from "../../../web/src/core/records"
-import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { PROJECT } from "../../../web/src/plugins/taskboard/project"
 import { STORY } from "../../../web/src/plugins/taskboard/story"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket"
-import { CORE_CATALOG } from "../../support"
+import { actionCtx, CORE_CATALOG, sequence } from "../../support"
 import { A, completed } from "./board-world"
 
 const BODY = "閉じたあとは、開くまで窓に来ない文"
@@ -32,16 +30,8 @@ function boards() {
 }
 
 const run = (world: World, action: string, args: unknown, on?: { record: string }) => {
-  let n = 0
-  return performIn(world, A(action), args, on, {
-    catalog: CORE_CATALOG,
-    controlCenter: BUILTIN_CONTROL_CENTER as never,
-    lang: "ja",
-    newId: () => `new${++n}`,
-    now: "2026-12-04T00:00:00.000Z",
-    today: "2026-12-04",
-    actor: USER,
-  })
+  const newId = sequence("new")
+  return performIn(world, A(action), args, on, actionCtx({ lang: "ja", newId, now: "2026-12-04T00:00:00.000Z" }))
 }
 
 test("後読みになるのは、完了したチケットの本文だけ", () => {

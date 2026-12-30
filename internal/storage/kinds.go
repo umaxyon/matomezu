@@ -102,6 +102,24 @@ func insertKind(tx *txn, subject, spec string) (int64, error) {
 }
 
 func (s *sqlStorage) SetKinds(specs []KindSpec) error {
+	// 宣言が置いてある物と同じなら、書き始めない（書き始めると、毎日の分のあとに書いていない印が消える）
+	if slices.ContainsFunc(specs, func(spec KindSpec) bool {
+		have, known := s.kinds[spec.Subject]
+		return !known || !slices.Equal(have.keys, spec.Keys)
+	}) {
+		if err := s.writeKinds(specs); err != nil {
+			return err
+		}
+	}
+	s.defVersions = map[string]int{}
+	for _, spec := range specs {
+		s.defVersions[spec.Subject] = max(1, spec.Version)
+	}
+	return s.loadKinds()
+}
+
+// writeKinds は、初めて伝えられた種類の表を作り、索引キーの宣言が変わった種類の表を作り直す
+func (s *sqlStorage) writeKinds(specs []KindSpec) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
@@ -159,14 +177,7 @@ func (s *sqlStorage) SetKinds(specs []KindSpec) error {
 			}
 		}
 	}
-	if err := tx.Commit(); err != nil {
-		return err
-	}
-	s.defVersions = map[string]int{}
-	for _, spec := range specs {
-		s.defVersions[spec.Subject] = max(1, spec.Version)
-	}
-	return s.loadKinds()
+	return tx.Commit()
 }
 
 // keyArgs は、種類 k の索引キーの列に入れる値（宣言の順。値が無い・型が合わないキーは NULL）
@@ -200,6 +211,10 @@ func (s *sqlStorage) FillKeys(subject string, keys map[string]map[string]any) er
 	if !ok || len(k.keys) == 0 {
 		return nil
 	}
+	changed, err := s.changedKeys(k, keys)
+	if err != nil || len(changed) == 0 {
+		return err
+	}
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
@@ -209,21 +224,61 @@ func (s *sqlStorage) FillKeys(subject string, keys map[string]map[string]any) er
 	for i := range k.keys {
 		sets[i] = fmt.Sprintf("k%d = ?", i)
 	}
-	// 渡されなかったレコードの値は消す（今の宣言で値を返さないレコード）
-	if _, err := tx.Exec(`UPDATE `+k.table+` SET `+strings.Join(sets, ", "), make([]any, len(k.keys))...); err != nil {
-		return err
-	}
 	stmt, err := tx.Prepare(`UPDATE ` + k.table + ` SET ` + strings.Join(sets, ", ") + ` WHERE id = ?`)
 	if err != nil {
 		return err
 	}
 	defer stmt.Close()
-	for id, values := range keys {
-		if _, err := stmt.Exec(append(keyArgs(k, values), id)...); err != nil {
+	for id, args := range changed {
+		if _, err := stmt.Exec(append(args, id)...); err != nil {
 			return err
 		}
 	}
 	return tx.Commit()
+}
+
+// changedKeys は、種類 k の、索引キーの列に置いてある値が keys（レコードの id → 名前 → 値）と違うレコードの、入れる値（keyArgs）。
+// keys に無いレコードは、値を全部消す（今の宣言で値を返さないレコード）
+func (s *sqlStorage) changedKeys(k kind, keys map[string]map[string]any) (map[string][]any, error) {
+	cols := make([]string, len(k.keys))
+	for i := range k.keys {
+		cols[i] = fmt.Sprintf("k%d", i)
+	}
+	rows, err := s.db.Query(`SELECT id, ` + strings.Join(cols, ", ") + ` FROM ` + k.table)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	changed := map[string][]any{}
+	var id string
+	texts, numbers := make([]sql.NullString, len(k.keys)), make([]sql.NullFloat64, len(k.keys))
+	dest := []any{&id}
+	for i, key := range k.keys {
+		if key.Type == "number" {
+			dest = append(dest, &numbers[i])
+		} else {
+			dest = append(dest, &texts[i])
+		}
+	}
+	for rows.Next() {
+		if err := rows.Scan(dest...); err != nil {
+			return nil, err
+		}
+		args := keyArgs(k, keys[id])
+		for i := range args {
+			var have any
+			if numbers[i].Valid {
+				have = numbers[i].Float64
+			} else if texts[i].Valid {
+				have = texts[i].String
+			}
+			if have != args[i] {
+				changed[id] = args
+				break
+			}
+		}
+	}
+	return changed, rows.Err()
 }
 
 func (s *sqlStorage) Record(subject, id string) (*Record, error) {

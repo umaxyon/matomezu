@@ -57,6 +57,8 @@ type aiClient struct {
 	reloadsItself bool
 	// asksHookTrust は、部品を入れたあとの初めの会話で、フックの承認を利用者に聞くか（画面の「AI を参加させる」が書き添える）
 	asksHookTrust bool
+	// tips は、部品を入れる利用者に知らせておく事の名前（画面の「AI を参加させる」が、名前ごとの文を Tips に出す。server.AIProgram の Tips）
+	tips []string
 	// opensInRun は、参加する会話を利用者に matomezu run で開いてもらうか（画面の「AI を参加させる」と短い使い方が、開くコマンドを書く）
 	opensInRun bool
 }
@@ -115,13 +117,15 @@ var aiClients = []aiClient{
 				setEnabled: func(executable string, enabled bool) error {
 					return codexprogram.SetPluginEnabled(executable, enabled, os.Stderr)
 				},
-				afterUpdate: func(executable, bundle string) string { return codexTrustUpdatedHooks(executable, bundle, false) },
+				afterUpdate: func(executable, bundle string) string {
+					return codexTrustUpdatedHooks(codexSettingsRequest(executable), askYes, bundle)
+				},
 				installNote: func(executable string) string { return codexAllowTools(codexSettingsRequest(executable), askYes) },
 			}
 		},
 	},
 	{name: "opencode", title: "opencode", remove: opencodeprogram.Remove, splitAnswer: true,
-		pluginRootEnvs: []string{opencodeprogram.PluginRootEnv}, partManifest: "package.json",
+		pluginRootEnvs: []string{opencodeprogram.PluginRootEnv}, partManifest: "package.json", tips: []string{opencodeprogram.TipPersonalInstructions},
 		parts: &configParts{installed: opencodeprogram.Installed, add: opencodeprogram.Add}},
 	{
 		name: "antigravity", aliases: []string{"agy"}, typed: "antigravity", title: "Antigravity", remove: agyprogram.Remove, afterRemove: antigravityAfterRemove, hookFailed: antigravityPartFailed, run: antigravityRun,
@@ -130,7 +134,7 @@ var aiClients = []aiClient{
 			return aiPlugin{
 				name: "antigravity", program: "agy", manifest: agyprogram.ManifestDir,
 				list: agyprogram.ListPlugins, installFolder: agyprogram.InstallPlugin, installNote: func(string) string { return antigravityAfterInstall() },
-				status: agyprogram.PluginStatus,
+				status: agyprogram.PluginStatus, files: antigravityFiles(),
 				setEnabled: func(executable string, enabled bool) error {
 					return runPluginCommand(executable, agyprogram.SetEnabledArgs(enabled)...)
 				},
@@ -202,17 +206,45 @@ func aiClientNames(keep func(aiClient) bool) string {
 	return joinWords(names, "or")
 }
 
-// aiClientArguments は、コマンドの引数で受ける AI のプログラムの名前の全部を、別名を添えて「a (or b), c or d」の形で並べた物（plugin remove の help に書く）
-func aiClientArguments() string {
+// aiClientArguments は、条件 keep に合う AI のプログラムの、コマンドの引数で受ける名前の全部を、別名を添えて「a (or b), c or d」の形で並べた物（help に書く）
+func aiClientArguments(keep func(aiClient) bool) string {
+	return joinArguments(keep, func(aiClient) string { return "" })
+}
+
+// runnableAIs は、matomezu run が起動する AI のプログラムの名前を、別名と、OS が限られるならその名前を添えて並べた物（help に書く）
+func runnableAIs() string {
+	return joinArguments(withRun, func(c aiClient) string {
+		if c.run.onlyOn == "" {
+			return ""
+		}
+		return " (on " + c.run.onlyOn + ")"
+	})
+}
+
+func joinArguments(keep func(aiClient) bool, note func(aiClient) string) string {
 	var names []string
 	for _, c := range aiClients {
+		if !keep(c) {
+			continue
+		}
 		name := c.name
 		if len(c.aliases) > 0 {
 			name += " (or " + strings.Join(c.aliases, " or ") + ")"
 		}
-		names = append(names, name)
+		names = append(names, name+note(c))
 	}
 	return joinWords(names, "or")
+}
+
+// aiClientEnum は、条件 keep に合う AI のプログラムの、コマンドの引数で受ける名前の全部（別名も）を、kong の enum の形で並べた物
+func aiClientEnum(keep func(aiClient) bool) string {
+	var names []string
+	for _, c := range aiClients {
+		if keep(c) {
+			names = append(append(names, c.name), c.aliases...)
+		}
+	}
+	return strings.Join(names, ",")
 }
 
 // aiAppTitles は、部品が入っていることのある、利用者が閉じるか起動し直すプログラムの名前（デスクトップアプリも。「a, b and c」の形）
@@ -237,6 +269,12 @@ func joinWords(words []string, last string) string {
 
 // withPlugin は、同梱のプラグインがある AI のプログラムか
 func withPlugin(c aiClient) bool { return c.plugin != nil }
+
+// withPackageFolder は、npm の matomezu のパッケージの中にプラグインのフォルダがある AI のプログラムか
+func withPackageFolder(c aiClient) bool { return c.packageFolder != "" }
+
+// withRun は、matomezu run で起動する AI のプログラムか
+func withRun(c aiClient) bool { return c.run != nil }
 
 // aiPluginFor は、名前 name の AI のプログラムの同梱のプラグイン（知らない名前か、同梱のプラグインが無ければ断る）
 func aiPluginFor(name string) (aiPlugin, error) {

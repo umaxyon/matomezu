@@ -18,7 +18,6 @@
 - `adminWorkroomIn`
 - `AFTER_SWITCH`
 - `AI_WRITTEN`
-- `aiDrawnOfPage`
 - `aiPlacedOf`
 - `aiPlacedOfPage`
 - `aiProgramOf`
@@ -46,6 +45,7 @@
 - `backyardBookIn`
 - `backyardEntryIn`
 - `backyardPageMetasIn`
+- `batchesAfter`
 - `BELOW_CALLER`
 - `BINDER_BACKGROUND_LAID`
 - `binderBackgroundLaidOf`
@@ -59,7 +59,6 @@
 - `blockColumn`
 - `BlockLinesSchema`
 - `BlockSchema`
-- `blocksHeight`
 - `blockSides`
 - `blocksLabel`
 - `blocksLayout`
@@ -181,6 +180,7 @@
 - `isPairedHost`
 - `isPaletteName`
 - `isReceiverPayload`
+- `isUntangled`
 - `isUser`
 - `isWorkroomPage`
 - `isZoomWheel`
@@ -237,7 +237,6 @@
 - `nextItemId`
 - `nextZoomStep`
 - `NO_ADMIN_BOOK`
-- `NO_AI_DRAWN`
 - `NO_AI_PLACED`
 - `NO_AI_UI`
 - `NO_ANCHORS`
@@ -414,6 +413,7 @@
 - `richText`
 - `richWidth`
 - `roomOf`
+- `runsAlongAnyEdge`
 - `runsAlongEdge`
 - `SCRAP_AREA_AI`
 - `SCRAP_SCALE_MAX`
@@ -671,6 +671,7 @@
 - `HtmlElement`
 - `HtmlNode`
 - `HtmlText`
+- `ImageBatch`
 - `InPlaceDraft`
 - `InPlaceDraftState`
 - `ItemDef`
@@ -940,6 +941,7 @@
 - `CaptionField`
 - `ChevronIcon`
 - `ChoiceBubble`
+- `choiceLooks`
 - `Choices`
 - `ChoiceSetting`
 - `ChoiceText`
@@ -977,6 +979,7 @@
 - `defineWorkspace`
 - `DeveloperLogView`
 - `Dialog`
+- `DialogStep`
 - `dividerClass`
 - `DividerField`
 - `DragGhost`
@@ -1015,6 +1018,7 @@
 - `joinRefs`
 - `KEEP_ALL`
 - `KEEP_DRAWN`
+- `KEEP_FOCUS`
 - `KindSlot`
 - `layerOf`
 - `LEFT_SIDE_PANEL`
@@ -1271,6 +1275,7 @@
 - `useHostStatus`
 - `useImportArchive`
 - `useImportAsset`
+- `useInPlaceFocus`
 - `useInPlaceInput`
 - `useItem`
 - `useKindView`
@@ -1319,6 +1324,7 @@
 - `usePointerDrag`
 - `usePreviewArchive`
 - `usePrintHold`
+- `useReadAnswerSheet`
 - `useReadPluginFile`
 - `useReadPluginImage`
 - `useReadPluginState`

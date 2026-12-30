@@ -8,7 +8,7 @@ import type { MessageKey } from "../../../core/i18n/i18n"
 import type { ArgsOf } from "../../../core/perform"
 import type { RecordOn } from "../../../core/record-annotation"
 import { NO_PAGE } from "../../../core/stage"
-import { useMatomezuState } from "../../../ui/store-context"
+import { useMatomezuState, useReadState } from "../../../ui/store-context"
 import {
   type Allowed,
   type AnnotationActionId,
@@ -81,6 +81,22 @@ export function useAnnotationsOf(annotation: string): readonly Annotation[] {
 // アノテーションの宛先: ページの id か、レコードか、ブック（ブックの外のバインダも）
 export type AnnotationsTo = string | RecordOn | BookOn
 const isBookTo = (to: AnnotationsTo): to is BookOn => typeof to === "object" && "book" in to
+
+// 宛先 to に付いているアノテーションの id を、呼んだときに読む関数（宛先がまだ無ければ空）
+export function useReadToldIds(to: AnnotationsTo | undefined): () => readonly string[] {
+  const read = useReadState()
+  return () => {
+    if (to === undefined) return []
+    const s = read()
+    const all =
+      typeof to === "string"
+        ? s.annotations[to]
+        : isBookTo(to)
+          ? s.bookAnnotations[to.book]
+          : s.recordAnnotations[to.subject]?.[to.record]
+    return (all ?? []).map(a => a.id)
+  }
+}
 // 宛先 to を、アクションの宛先（perform の on）にした物
 const actionOnOfTo = (to: AnnotationsTo): { page: string } | RecordOn | BookOn =>
   typeof to === "string" ? { page: to } : isBookTo(to) ? { book: to.book } : { subject: to.subject, record: to.record }

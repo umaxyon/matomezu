@@ -1,5 +1,5 @@
 // 追加プラグインをインストールするダイアログの 1 段目: インストール元（入力Formに打った、このマシンの場所・npm の名前・URL。落としたフォルダか zip・選んだ zip）を常駐に読んでもらう。
-// 読めたら onStaged に渡し（確かめは EnabledPluginDialogs）、読めなければ理由の行を出す（場所が無い・大きすぎる・ほかは「理由は AI に聞いてください」）
+// 読めたら onStaged に渡し（確かめは EnabledPluginDialogs）、読めなければ理由の行を出す
 import { useId, useRef, useState } from "react"
 import type { PluginSource, StagedPlugin } from "../../../store/host-state"
 import { useMessages } from "../../../ui/i18n"
@@ -72,8 +72,8 @@ async function droppedPluginZip(items: DataTransferItemList): Promise<Blob | und
 // 鍵を含みうる URL か（クエリ・# のあと・利用者名）。書きかけ置き場には預けない
 const mayHoldKey = (path: string): boolean => /^\s*https?:\/\/.*[?#@]/i.test(path)
 
-// 読めなかった理由（not-dropped は、落とした物がフォルダでも zip でもない）
-type Refused = "not-found" | "too-large" | "refused" | "not-dropped"
+// 読めなかった理由（not-dropped は、落とした物がフォルダでも zip でもない。unreadable は、落としたフォルダをブラウザが読めない）
+type Refused = "not-found" | "too-large" | "api-version" | "refused" | "not-dropped" | "unreadable"
 
 export function InstallSourceDialog({
   onStaged,
@@ -98,6 +98,21 @@ export function InstallSourceDialog({
       else setRefused(answer.state)
     } catch {
       setRefused("refused")
+    } finally {
+      setBusy(false)
+    }
+  }
+  // 落とした物を zip にして読む（フォルダの中を読む間も、ほかの物を受けない）
+  const readDropped = async (items: DataTransferItemList) => {
+    if (busy) return
+    setBusy(true)
+    setRefused(null)
+    try {
+      const zip = await droppedPluginZip(items)
+      if (zip) await read({ zip })
+      else setRefused("not-dropped")
+    } catch {
+      setRefused("unreadable")
     } finally {
       setBusy(false)
     }
@@ -131,7 +146,12 @@ export function InstallSourceDialog({
         </ActionButton>
       </div>
       <span className={styles.label}>{t("Or send it from the browser")}</span>
-      <DropZone busy={busy} onZip={zip => void read({ zip })} onNotDropped={() => setRefused("not-dropped")} />
+      <DropZone
+        busy={busy}
+        onDropped={items => void readDropped(items)}
+        onZip={zip => void read({ zip })}
+        onNotDropped={() => setRefused("not-dropped")}
+      />
       <Note>{t("Files starting with . and node_modules are not sent")}</Note>
       {refused && (
         <Problem>
@@ -139,9 +159,13 @@ export function InstallSourceDialog({
             ? t("⚠ It is not found")
             : refused === "too-large"
               ? t("⚠ The zip is too large")
-              : refused === "not-dropped"
-                ? t("⚠ Drop the plugin's folder or a zip")
-                : t("⚠ It could not be read. Ask the AI for the reason")}
+              : refused === "api-version"
+                ? t("⚠ It does not fit this version of matomezu. Update the one that is older")
+                : refused === "not-dropped"
+                  ? t("⚠ Drop the plugin's folder or a zip")
+                  : refused === "unreadable"
+                    ? t("⚠ The folder could not be read")
+                    : t("⚠ It could not be read. Ask the AI for the reason")}
         </Problem>
       )}
     </ModalForm>
@@ -151,18 +175,18 @@ export function InstallSourceDialog({
 // フォルダか zip を落とす枠と、［zip を選ぶ…］
 function DropZone({
   busy,
+  onDropped,
   onZip,
   onNotDropped,
 }: {
   busy: boolean
+  onDropped: (items: DataTransferItemList) => void
   onZip: (zip: Blob) => void
   onNotDropped: () => void
 }) {
   const t = useMessages(kit)
   const input = useRef<HTMLInputElement>(null)
-  const drop = useDropZone(dropped => {
-    if (!busy) void droppedPluginZip(dropped.items).then(zip => (zip ? onZip(zip) : onNotDropped()))
-  })
+  const drop = useDropZone(dropped => onDropped(dropped.items))
   return (
     // 落とす枠。キーで選ぶ道は中の［zip を選ぶ…］
     <div className={styles.drop} data-over={drop.over || undefined} {...drop.on}>

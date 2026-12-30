@@ -57,15 +57,21 @@ test("行はワークルームの作った順で、管理者のワークルー�
 test("モデルは AI のフックが知らせた今のモデルを先に、effort とブランチと最後に呼ばれた時刻は知らされた参加者だけが持つ。空室は持たない", () => {
   const rows = workroomRows(
     input({
-      live: { pa: { model: "opus-5.5", effort: "high", branch: "feat/x" } },
+      live: { pa: { model: "opus-5.5", effort: "high", branch: "feat/x", repository: "none" } },
       calls: { pa: "2026-11-12T01:00:00.000Z" },
     }),
   )
   const a = rows.find(r => r.room.id === "a")
-  expect(a).toMatchObject({ model: "opus-5.5", effort: "high", branch: "feat/x", calledAt: "2026-11-12T01:00:00.000Z" })
+  expect(a).toMatchObject({
+    model: "opus-5.5",
+    effort: "high",
+    branch: "feat/x",
+    repository: "none",
+    calledAt: "2026-11-12T01:00:00.000Z",
+  })
   const b = rows.find(r => r.room.id === "b")
   expect(b?.model).toBe("opus-5")
-  expect(b).toMatchObject({ effort: NO_EFFORT, branch: NO_BRANCH, calledAt: NOT_CALLED })
+  expect(b).toMatchObject({ effort: NO_EFFORT, branch: NO_BRANCH, repository: "unknown", calledAt: NOT_CALLED })
   const c = rows.find(r => r.room.id === "c")
   expect(c).toMatchObject({
     model: NO_MODEL,

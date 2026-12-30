@@ -13,7 +13,7 @@ import {
 } from "./answer-sheet/ui"
 import type { QuestionOpener } from "./question-open/ui"
 
-export { AskedAnswers, ReceiptAnswers, useSubmitAnswers } from "./answer-sheet/ui"
+export { AskedAnswers, ReceiptAnswers, useReadAnswerSheet, useSubmitAnswers } from "./answer-sheet/ui"
 export {
   AskedOpener,
   type AskedPlace,
@@ -33,6 +33,7 @@ import { BOOK_LOOK_SETTING_VIEWS } from "./book-look/ui"
 import { BOOK_NAME } from "./book-name/ui"
 import { BOOK_NEW_DIALOG_VIEWS } from "./book-new/ui"
 import { BOOKMARK_HOST, type BookmarksProps } from "./bookmarks/ui"
+import { BUSY_HOST } from "./busy-host/ui"
 import { CLOSE_REQUEST_ACTIONS, CLOSE_REQUEST_MARK } from "./close-request/ui"
 import { MENU_HOST } from "./context-menu/ui"
 import type { CornerStatusProps } from "./corner-status/ui"
@@ -221,6 +222,7 @@ export {
   compactControlClass,
   controlClass,
   Dialog,
+  DialogStep,
   dividerClass,
   Field,
   Fields,
@@ -402,6 +404,7 @@ export { SnippetsView } from "./snippets/ui"
 export { useContentHidden } from "./stage/ui"
 export {
   type AnchorText,
+  choiceLooks,
   NO_CARET,
   NO_SPAN,
   NOT_AWAY,
@@ -544,6 +547,7 @@ export {
   useBodyGrips,
   useEditorElement,
   useEndWhenBlocked,
+  useInPlaceFocus,
   useInPlaceInput,
   usePageFont,
   useTextColorHex,
@@ -623,6 +627,7 @@ export const BASE_UI = definePluginUi(BASE, {
     WORKSPACE,
     DIALOG_HOST,
     MENU_HOST,
+    BUSY_HOST,
     TOAST_HOST,
     TOUR_HOST,
     STALE_BUILD,
@@ -749,8 +754,13 @@ declare module "../../core/catalog" {
     "@matomezu/base:rich-bar": RichBarProps // 装飾の帯に並べるボタン（窓の根が開ける）
     "@matomezu/base:trash-tools": Record<string, never> // 書庫の画面のゴミ箱の上の帯の、［ゴミ箱を空にする］の右に並べるボタン（library/trash-tools.ts）
     // ようこそのダイアログの、参加者の下に足す物（participant/WelcomeDialog.tsx）。受け入れた参加者の id と、ダイアログの主ボタンを受け持つ間に呼ぶ takePrimary
-    // （返す関数で手放す。受け持つ物がある間は［閉じる］を主ボタンにしない）
-    "@matomezu/base:participant-welcome-extras": { participant: string; takePrimary: () => () => void }
+    // （返す関数で手放す。受け持つ物がある間は［閉じる］を主ボタンにしない）と、題と［閉じる］を受け持つ間に題を渡して呼ぶ takeDialog
+    // （返す関数で手放す。受け持つ物がある間は、渡した題を一番上に大きく出し、［閉じる］を出さない）
+    "@matomezu/base:participant-welcome-extras": {
+      participant: string
+      takePrimary: () => () => void
+      takeDialog: (title: string) => () => void
+    }
     "@matomezu/base:usage-tour-rows": Record<string, never> // ヘルプセンターの一覧の先頭に足す行（UsageTourRow で描く。usage-tour/UsageToursDialog.tsx）
     "@matomezu/base:stage-top": Record<string, never>
     "@matomezu/base:stage-side": Record<string, never>
@@ -804,6 +814,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:mailbox-screen-view": typeof MAILBOX_SCREEN_VIEW
     "@matomezu/base:dialog-host": typeof DIALOG_HOST
     "@matomezu/base:menu-host": typeof MENU_HOST
+    "@matomezu/base:busy-host": typeof BUSY_HOST
     "@matomezu/base:toast-host": typeof TOAST_HOST
     "@matomezu/base:tour-host": typeof TOUR_HOST
     "@matomezu/base:stale-build": typeof STALE_BUILD

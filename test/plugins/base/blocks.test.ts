@@ -1,11 +1,9 @@
 // ブロックの並び（base の text/blocks.ts）: ブロックを上から並べ、間に区切り線を引き、中の幅と高さに収める
 import { expect, test } from "bun:test"
 import {
-  BLOCK_RULE,
   BlockSchema,
   blockColumn,
   blockSides,
-  blocksHeight,
   blocksLabel,
   blocksLayout,
   blocksPlaceWidth,
@@ -14,7 +12,7 @@ import {
 import { FULL_WIDTH } from "../../../web/src/plugins/base/text/column"
 import { EMPTY_LINE, PLAIN_HEAD, plainOf, richWidth, wrapRich } from "../../../web/src/plugins/base/text/rich"
 import { textWidth } from "../../../web/src/plugins/base/text/text"
-import { TEXT_LOOK as L, PLACE_CAPTION } from "../../../web/src/plugins/base/text/text-fields"
+import { BLOCK_RULE, TEXT_LOOK as L, PLACE_CAPTION } from "../../../web/src/plugins/base/text/text-fields"
 
 const INNER = 144 // 中の幅
 const LEAST = 50 // 列の一番狭い幅
@@ -36,7 +34,6 @@ test("ブロックはどれも列の幅で折り返し、間に区切り線を�
   expect(laid.rules).toEqual([a * L.line])
   expect(laid.blocks[1]?.y).toBe(a * L.line + BLOCK_RULE)
   expect(laid.height).toBe((a + body) * L.line + BLOCK_RULE)
-  expect(blocksHeight(blocks, INNER, LEAST)).toBe(laid.height)
   expect(laid.blocks.map(x => x.lines.map(plainOf).join("")).join("")).toBe(blocks[0]?.text + LONG)
 })
 

@@ -759,6 +759,24 @@ func TestAICatalogEntriesAcceptsANameWithoutThePlugin(t *testing.T) {
 	}
 }
 
+// 正しい id と、それに合う短い id・プラグインの部分を間違えた id を一緒に渡しても、正した id を返し、アクションは 1 度だけ
+func TestAICatalogEntriesTellsTheCorrectedNameBesideTheRightOne(t *testing.T) {
+	t.Parallel()
+	e := newEngine(t)
+	e.aiCatalog = json.RawMessage(`{"index":{},"actions":[{"id":"@a/one:solo","args":3}]}`)
+	var got struct {
+		Actions   []map[string]json.RawMessage `json:"actions"`
+		Corrected map[string]string            `json:"corrected"`
+		Unknown   []string                     `json:"unknown"`
+	}
+	if err := json.Unmarshal(e.AICatalogEntries([]string{"@a/one:solo", "solo", "@c/three:solo"}), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Actions) != 1 || got.Corrected["solo"] != "@a/one:solo" || got.Corrected["@c/three:solo"] != "@a/one:solo" || len(got.Corrected) != 2 || len(got.Unknown) != 0 {
+		t.Fatalf("entries = %+v", got)
+	}
+}
+
 // perform が無いと断った id に近いアクション: id で終わる物。無ければ名前の部分（プラグインの部分を間違えた id）で終わる物。AI に見せないアクションは表に無いので出ない
 func TestActionsLike(t *testing.T) {
 	t.Parallel()

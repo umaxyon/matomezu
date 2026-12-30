@@ -2,6 +2,7 @@
 import { expect, test } from "bun:test"
 import { type ArchiveScope, archiveScope } from "../../../web/src/core/archive"
 import {
+  booksUsingAssets,
   type ImportHere,
   importable,
   importPreview,
@@ -73,14 +74,9 @@ function stage(
   }
   const { rows, found: books } = stagedBooks(file)
   add(books)
-  for (const b of rows)
-    add(
-      stagedPages(
-        catalog,
-        file.pages.filter(p => b.pages.includes(p.id)),
-        file.folders.filter(f => b.folders.includes(f.id)).map(f => f.body),
-      ),
-    )
+  // 小さなアーカイブのページは、ブックに入っている物も、どのブックにも入っていない物も、1 度にまとめて渡る
+  const rowsOf = rows.flatMap(b => file.folders.filter(f => b.folders.includes(f.id)).map(f => f.body))
+  add(stagedPages(catalog, file.pages, rowsOf))
   const staged: StagedArchive = {
     root,
     rootBefore,
@@ -174,7 +170,7 @@ test("インポートの下見は、入れ替え・プレフィクスのぶつ�
   // アーカイブに無いレコードを区切りに持つ番号
   expect(preview(after, { ...file, counters: [id] }).misfits).toEqual([])
   expect(preview(after, { ...file, counters: [id, "elsewhere"] }).misfits).toEqual([{ kind: "counter", count: 1 }])
-  // 同じページを 2 冊が持つアーカイブは、2 冊目を合わない物にする
+  // 同じページを 2 冊が持つアーカイブは、2 冊目だけを、合わないブック 1 冊と数える
   const [first] = file.books
   const row = file.folders.find(f => f.id === first?.book)
   if (!first || !row) throw new Error("no book")
@@ -185,6 +181,23 @@ test("インポートの下見は、入れ替え・プレフィクスのぶつ�
     folders: [...file.folders, { id: "twin", body: { ...(row.body as object), id: "twin" } }],
   }
   expect(preview(after, twins).misfits).toContainEqual({ kind: "book", count: 1 })
+  // 2 冊目だけが持つページも、ページの形を確かめる
+  const own = { id: "own", body: { id: "own", type: "no-such-type" } }
+  const twinRow = row.body as { lineup: object[] }
+  const twinsWithOwn = {
+    ...twins,
+    pages: [...file.pages, own],
+    folders: [
+      ...file.folders,
+      { id: "twin", body: { ...twinRow, id: "twin", lineup: [...twinRow.lineup, { kind: "page", id: "own" }] } },
+    ],
+  }
+  const { misfits } = preview(after, twinsWithOwn)
+  expect(misfits).toContainEqual({ kind: "book", count: 1 })
+  expect(misfits).toContainEqual({ kind: "page", count: 1 })
+  // どのブックにも入っていないページも、ページの形を確かめる
+  const loose = { ...file, pages: [...file.pages, { id: "loose", body: { id: "loose", type: "no-such-type" } }] }
+  expect(preview(after, loose).misfits).toContainEqual({ kind: "page", count: 1 })
   // 今の物と重なるページの id
   const page = file.pages[0]?.id as string
   const clash = preview({
@@ -335,4 +348,44 @@ test("インポートでプレフィクスを直すと、入れるチケット�
   const out = importWrites(CORE_CATALOG, here, staged, found, true)
   if (out === "not-importable") throw new Error("not importable")
   expect((out.writes.folders.find(f => f.id === book)?.row as { title?: string } | undefined)?.title).toBe("QQ-0001")
+})
+
+test("画像を指すレコードのあるブックは、結び付くエントリ（バインダも）を中に持つブックで答える", () => {
+  const image = "a".repeat(64)
+  const catalog = {
+    pageTypes: new Map([["x:page", { assetsOf: (p: { image?: string }) => (p.image ? [p.image] : []) }]]),
+    subjects: new Map([
+      [
+        "x:bound",
+        {
+          boundEntry: "at",
+          keys: { at: { of: (r: { at: string }) => r.at }, other: { of: () => "b3" } },
+          assetsOf: () => [image],
+        },
+      ],
+      ["x:free", { keys: { at: { of: () => "b3" } }, assetsOf: () => [image] }],
+    ]),
+  } as unknown as CoreCatalog
+  const folder = (id: string, title: string, lineup: { kind: string; id: string }[]) => ({
+    id,
+    body: { id, title, lineup },
+  })
+  const staged = {
+    books: ["b1", "b2", "b3"].map(book => ({ backyard: "x", workKey: { subject: "x", id: book }, book })),
+    folders: [
+      folder("b1", "One", [{ kind: "folder", id: "binder" }]),
+      folder("binder", "Binder", []),
+      folder("b2", "Two", [{ kind: "page", id: "p" }]),
+      folder("b3", "Three", []),
+    ],
+  } as unknown as StagedArchive
+  const pointing = {
+    records: [
+      { subject: "x:bound", body: { at: "binder" } },
+      { subject: "x:free", body: {} },
+    ],
+    pages: [{ id: "p", body: { type: "x:page", image } }],
+  }
+  expect(booksUsingAssets(catalog, staged, pointing, [image])).toEqual(["One", "Two"])
+  expect(booksUsingAssets(catalog, staged, pointing, ["b".repeat(64)])).toEqual([])
 })

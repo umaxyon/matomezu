@@ -54,20 +54,29 @@ func (r refusedAsset) Error() string { return r.reason }
 
 // ImportAsset は、画像のバイト列 b を見分けて置き場に入れる（在れば同じ物を返す）。受けなければ refusedAsset
 func (h *Hub) ImportAsset(b []byte) (assetInfo, error) {
-	if len(b) > maxAsset {
-		return assetInfo{}, refusedAsset{assetTooLarge}
+	a, err := readAsset(b)
+	if err != nil {
+		return assetInfo{}, err
 	}
-	a, ok := readImage(b)
-	if !ok {
-		return assetInfo{}, refusedAsset{assetNotImage}
-	}
-	sum := sha256.Sum256(a.Bytes)
-	a.ID = hex.EncodeToString(sum[:])
-	a.CreatedAt = stamp()
 	if err := h.store.PutAsset(a); err != nil {
 		return assetInfo{}, err
 	}
 	return assetInfo{a.ID, a.Mime, a.Width, a.Height}, nil
+}
+
+// readAsset は、画像のバイト列 b を見分けて、置き場に入れる形にする（まだ入れない）。受けなければ refusedAsset
+func readAsset(b []byte) (storage.Asset, error) {
+	if len(b) > maxAsset {
+		return storage.Asset{}, refusedAsset{assetTooLarge}
+	}
+	a, ok := readImage(b)
+	if !ok {
+		return storage.Asset{}, refusedAsset{assetNotImage}
+	}
+	sum := sha256.Sum256(a.Bytes)
+	a.ID = hex.EncodeToString(sum[:])
+	a.CreatedAt = stamp()
+	return a, nil
 }
 
 // Asset は id のアセット（無ければ nil）
@@ -208,9 +217,9 @@ func (o Options) serveAsset(w http.ResponseWriter, r *http.Request) {
 }
 
 // dropUnusedAssets は、どのページ（ゴミ箱・読めない物のフォルダ・バックヤードの中も）からも、どの利用者の設定の値・レコード・アノテーションからも指されないアセットと、どのレコードからも指されない運搬ファイルを消す（指される運搬ファイルの中の物が指すアセットは残す。起動したときに 1 度。h.mu を持って呼ぶ）。
-// 数えきれないとき（読めない物のフォルダに物が在る・書庫を整えられていない・答えられないページか値かレコードかアノテーションが在る・エンジンが答えない）は消さない
+// 数えきれないとき（読めない物のフォルダに物が在る・今の定義と違う版で書いて使わないレコードが在る・書庫を整えられていない・答えられないページか値かレコードかアノテーションが在る・エンジンが答えない）は消さない
 func (h *Hub) dropUnusedAssets() {
-	if h.unreadableWarning != (engine.Warning{}) || h.settleWarning != (engine.Warning{}) {
+	if h.unreadableWarning != (engine.Warning{}) || h.settleWarning != (engine.Warning{}) || len(h.hiddenRecords) > 0 {
 		return
 	}
 	all := func(string) bool { return true }

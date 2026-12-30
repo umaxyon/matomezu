@@ -4,13 +4,14 @@
 // （範囲の外の物を入れさせない）。インポートの書き込みも、書く前にこれで確かめ直す
 
 import { type ArchiveScope, archiveScope } from "./archive"
+import { pageAssets, recordAssets } from "./assets"
 import { checkBooks, unreadableCodeOf } from "./book-read"
 import type { CoreCatalog } from "./core-catalog"
 import type { FollowedChange } from "./def/follow-step"
 import { rowsWithin } from "./entries"
 import { backyardIdOf, type Folders, type Library, type WorkKey } from "./folders"
 import { rawBooksOf, rowsById } from "./folders-unreadable"
-import { boundRecordChanges, boundRemovals, importRetitles, withoutMissing } from "./mediator"
+import { boundEntryOf, boundRecordChanges, boundRemovals, importRetitles, withoutMissing } from "./mediator"
 import { splitId } from "./names"
 import { overlaid, type RecordSource, sourceOf } from "./record-source"
 import { matchPageCopies, matchRecordVersions, REMOVED, type RecordChange, recordKeyOf, recordOfKey } from "./records"
@@ -169,7 +170,8 @@ export function stagedPages(
   return { misfits, missingPlugins: [...missing] }
 }
 
-// ブック books ごとの、中のページとフォルダ（ブックそれ自身も）の id。前のブックに在った物を持つブックは合わない（ページもフォルダも、入る所は 1 つ）
+// ブック books ごとの、中のページとフォルダ（ブックそれ自身も）の id。前のブックに在った物を持つブックは合わない（ページもフォルダも、入る所は 1 つ）。
+// 合わないブックの rows は空にする（読み方の確かめ stagedPages に渡ると、同じブックをもう 1 度数える）
 export function stagedBooks(staged: Pick<StagedArchive, "books" | "folders">): {
   rows: { pages: string[]; folders: string[] }[]
   found: StagedFound
@@ -180,11 +182,37 @@ export function stagedBooks(staged: Pick<StagedArchive, "books" | "folders">): {
   const rows = staged.books.map(b => {
     const within = rowsWithin(folders, b.book)
     const all = [...within.pages, ...within.folders]
-    if (all.some(id => seen.has(id))) repeated += 1
+    const again = all.some(id => seen.has(id))
     for (const id of all) seen.add(id)
-    return within
+    if (!again) return within
+    repeated += 1
+    return { pages: [], folders: [] }
   })
   return { rows, found: { misfits: repeated > 0 ? { book: repeated } : {}, missingPlugins: [] } }
+}
+
+// アセット assets のどれかを指す物のあるブックの題名（books の順。重ねない）: レコード records は結び付くエントリ（種類の boundEntry）を、
+// ページ pages はそれ自身を、中に持つブック。どのブックにも無い物の分は無い。フォルダは、今の版の形にした本文
+export function booksUsingAssets(
+  catalog: CoreCatalog,
+  staged: Pick<StagedArchive, "books" | "folders">,
+  pointing: { records: readonly { subject: string; body: unknown }[]; pages: readonly { id: string; body: unknown }[] },
+  assets: readonly string[],
+): string[] {
+  const wanted = new Set(assets)
+  const uses = (got: { ids: readonly string[] }) => got.ids.some(id => wanted.has(id))
+  const entries = new Set<unknown>()
+  for (const { id, body } of pointing.pages) if (uses(pageAssets(catalog, body))) entries.add(id)
+  for (const { subject, body } of pointing.records)
+    if (uses(recordAssets(catalog, subject, body))) entries.add(boundEntryOf(catalog, subject, body))
+  const folders = Object.fromEntries(rowsById(staged.folders.map(f => f.body))) as unknown as Folders
+  const titles = staged.books.flatMap(({ book }) => {
+    const within = rowsWithin(folders, book)
+    const row = folders[book]
+    const title = row && "title" in row ? row.title : undefined
+    return title && [...within.pages, ...within.folders].some(id => entries.has(id)) ? [title] : []
+  })
+  return [...new Set(titles)]
 }
 
 // 下見 importPreview と、入れ替えるときの今の元のレコードのアーカイブの範囲 now（入れ替えでなければ無い）。found は、アーカイブの中身だけで決まる確かめの結果

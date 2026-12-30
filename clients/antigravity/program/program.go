@@ -5,7 +5,7 @@
 // sh と cmd の両方で動く、matomezu が PATH に無いことを確かめる書き方が無いので、フックは matomezu を見つけられないときの文を出さない
 // （Antigravity は、動かせなかったフックを記録して先へ進む）。
 // Antigravity は、プラグインを入れるときにフォルダを写す。入れた元のフォルダを読める所は見つかっておらず、MCP のプロセスには PLUGIN_ROOT も渡らない。
-// そのため、プラグインを matomezu のリポジトリから入れたかを見分けず、開発の常駐へつなぎ替えない
+// そのため、開発の常駐へつなぐかは、入れた元でなく、開いているフォルダと matomezu の実行ファイルで決める（cmd/matomezu の agyDevRoot）
 package program
 
 import (
@@ -90,13 +90,18 @@ func PluginStatus(data []byte) (version string, enabled bool, err error) {
 	return version, enabled, nil
 }
 
-// installedVersion は、agy plugin install が写したプラグインのフォルダ（~/.gemini/config/plugins/matomezu）の plugin.json の版（無ければ空）
+// installedVersion は、置いてあるプラグインのフォルダの plugin.json の版（無ければ空）
 func installedVersion() string {
 	h, err := os.UserHomeDir()
 	if err != nil {
 		return ""
 	}
-	b, err := os.ReadFile(filepath.Join(h, ".gemini", "config", "plugins", PluginName, "plugin.json"))
+	return pluginVersion(filepath.Join(Files{Home: h}.plugin(), manifestFile))
+}
+
+// pluginVersion は、plugin.json のファイル path の版（読めなければ空）
+func pluginVersion(path string) string {
+	b, err := os.ReadFile(path)
 	if err != nil {
 		return ""
 	}
@@ -316,7 +321,7 @@ func HandWrittenNote() string {
 	if err != nil {
 		return ""
 	}
-	path := filepath.Join(h, ".gemini", "config", "mcp_config.json")
+	path := filepath.Join(configDir(h), "mcp_config.json")
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return ""

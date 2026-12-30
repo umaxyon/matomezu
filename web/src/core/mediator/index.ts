@@ -16,7 +16,7 @@
 // - 台帳アセンブルで確かめる: assemble.ts
 export { makesBookIn } from "./backyard"
 export { backyardRemovals } from "./bound-backyard"
-export { boundRemovals } from "./bound-entry"
+export { boundEntryOf, boundRemovals } from "./bound-entry"
 export { boundRecordChanges, entryGoneChanges, withoutMissing } from "./bound-records"
 export {
   type Awaited,

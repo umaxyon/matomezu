@@ -2,7 +2,7 @@
 // 要素の左下を点にするのは belowOf（下に入らないときに上へ返す高さ above も付ける）。
 // 点の下に入らないときは、above（無ければ点）の上に出す。右にはみ出すときは左へ寄せる
 // 見た目はほかの吹き出しと同じ（スキンの bubble・枠・角丸・影）。窓の上に重ねて出し（開いたときに焦点がモーダルのダイアログの中にあれば、ダイアログの中に出す。ダイアログはいちばん上の層にあり、窓に出すと隠れるため）、選ぶか、外を押すか、Esc で閉じる（onClose）。開くと最初の物に焦点を移し、閉じると焦点を開く前の所へ戻す
-import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react"
+import { type KeyboardEvent, type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import styles from "./ChoiceBubble.module.css"
 import type { BubbleAt } from "./fit"
@@ -74,12 +74,14 @@ export function Bubble({
     document.elementFromPoint(at.x + 1, at.above === undefined ? at.y : (at.above + at.y) / 2),
   )
   useCloseWhenScrolledOut(pointed, onClose)
+  // 焦点を移すのは開いたときだけにする（置いた側が描き直して onClose が別の関数になっても、移し直さない）
+  const close = useEffectEvent(onClose)
   useEffect(() => {
     const before = document.activeElement
     const here = box.current
     here?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus()
     const outside = (e: PointerEvent) => {
-      if (!box.current?.contains(e.target as Node)) onClose()
+      if (!box.current?.contains(e.target as Node)) close()
     }
     const stopPress = onPressAnywhere(outside)
     return () => {
@@ -89,7 +91,7 @@ export function Bubble({
       if (before instanceof HTMLElement && (now === null || now === document.body || here?.contains(now)))
         before.focus()
     }
-  }, [onClose])
+  }, [])
   const props = {
     ref: box,
     className: styles.bubble,

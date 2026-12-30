@@ -14,7 +14,7 @@ export const withFolders = (library: Library, puts: Readonly<Record<string, Fold
 })
 
 // どのフォルダにも入っていないエントリ ref（行は書庫にもう在る）を、フォルダ into の index 番目（言わなければ末尾）に置いた書庫。
-// もうどこかに入っている（no-entry）・先のフォルダが無い（no-folder）・先がゴミ箱かその中（in-trash）・先のフォルダが持てない種類（kind）・index が末尾より先（past-end）なら、その訳
+// もうどこかに入っている（no-entry）・先のフォルダが無い（no-folder）・先がゴミ箱かその中（in-trash）・先がバックヤードの中（in-backyard）・先のフォルダが持てない種類（kind）・index が末尾より先（past-end）なら、その訳
 export function placedEntry(library: Library, ref: AnyEntryRef, into: string, index?: number): Library | MoveRefusal {
   const { folders } = library
   if (placeOf(folders, ref.id)) return "no-entry"

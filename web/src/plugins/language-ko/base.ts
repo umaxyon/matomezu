@@ -486,6 +486,8 @@ export const KO_BASE = {
   "@matomezu/base:Image {n} of {count}": "이미지 {n}/{count}",
   "@matomezu/base:Images": "이미지",
   "@matomezu/base:Next image": "다음 이미지",
+  "@matomezu/base:Original size": "원본 크기",
+  "@matomezu/base:Whole image": "전체 보기",
   "@matomezu/base:Previous image": "이전 이미지",
   "@matomezu/base:Remove image {n}": "이미지 {n} 제거",
   "@matomezu/base:Show image {n} large": "이미지 {n} 크게 보기",
@@ -673,6 +675,7 @@ export const KO_BASE = {
   "@matomezu/base:Answer sheet": "답안지",
   "@matomezu/base:Answer receipt": "답변 접수증",
   "@matomezu/base:Loading": "불러오는 중…",
+  "@matomezu/base:Processing": "처리 중",
   "@matomezu/base:The questions and answers cannot be read": "질문과 답변을 읽을 수 없습니다",
   "@matomezu/base:This page cannot be read": "이 페이지를 읽을 수 없습니다",
   "@matomezu/base:Questions": "질문",
@@ -818,7 +821,7 @@ export const KO_BASE = {
   "@matomezu/base:Welcome": "환영합니다",
   "@matomezu/base:How to use matomezu": "사용법은 여기에서",
   "@matomezu/base:Help Center": "도움말 센터",
-  "@matomezu/base:{name} joined": "{name} 참가",
+  "@matomezu/base:Joined {name}": "‘{name}’에 참가했습니다",
   "@matomezu/base:The participant is not here any more": "참가자가 더 이상 없습니다",
   "@matomezu/base:Accept by taking over": "이어받아 수락",
   "@matomezu/base:Accept a participant": "참가자 수락",
@@ -827,6 +830,9 @@ export const KO_BASE = {
     "matomezu를 설치한 터미널에서 이 명령을 실행합니다",
   "@matomezu/base:If {name} asks you to trust hooks in the first conversation, allow it":
     "첫 대화에서 {name}가 훅 승인을 물으면 허용합니다",
+  "@matomezu/base:Tips": "팁",
+  "@matomezu/base:Without ~/.config/opencode/AGENTS.md, opencode also sends ~/.claude/CLAUDE.md (your personal instructions for Claude Code) to the model you use.\nIf you do not want that, make an AGENTS.md there (it can be empty).":
+    "~/.config/opencode/AGENTS.md가 없으면 opencode는 ~/.claude/CLAUDE.md(Claude Code용 개인 지침)도 사용 중인 모델에 보냅니다.\n보내고 싶지 않으면 그 위치에 AGENTS.md를 만듭니다(비어 있어도 됩니다).",
   "@matomezu/base:Open a new session in the AI program and ask it this":
     "AI 프로그램에서 새 세션을 열고 이렇게 부탁합니다",
   "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":
@@ -1038,6 +1044,9 @@ export const KO_BASE = {
   "@matomezu/base:⚠ It is not found": "⚠ 찾을 수 없습니다",
   "@matomezu/base:⚠ The zip is too large": "⚠ zip이 너무 큽니다",
   "@matomezu/base:⚠ Drop the plugin's folder or a zip": "⚠ 플러그인 폴더나 zip을 놓으세요",
+  "@matomezu/base:⚠ The folder could not be read": "⚠ 폴더를 읽지 못했습니다",
+  "@matomezu/base:⚠ It does not fit this version of matomezu. Update the one that is older":
+    "⚠ 이 matomezu 버전과 맞지 않습니다. 더 오래된 쪽을 업데이트하세요",
   "@matomezu/base:⚠ It could not be read. Ask the AI for the reason": "⚠ 읽지 못했습니다. 이유는 AI에게 문의",
   '@matomezu/base:Install "{plugin}"?': '"{plugin}"을(를) 설치하시겠습니까?',
   "@matomezu/base:It replaces the installed {version} and is disabled again":
@@ -1069,6 +1078,12 @@ export const KO_BASE = {
     "⚠ 의존하는 {plugin}이(가) 추가되지 않았습니다. 함께 설치하세요",
   "@matomezu/base:⚠ Its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ 의존하는 {plugin}의 v{version}이(가) {range}에 맞지 않습니다",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is not. Install it too":
+    "⚠ 의존하는 {plugin}은(는) 추가되어 있지만, {plugin}에 필요한 {needed}이(가) 추가되지 않았습니다. 함께 설치하세요",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is v{version}, which does not fit {range}":
+    "⚠ 의존하는 {plugin}은(는) 추가되어 있지만, {plugin}에 필요한 {needed}의 v{version}이(가) {range}에 맞지 않습니다",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but the dependencies of {plugin} form a loop":
+    "⚠ 의존하는 {plugin}은(는) 추가되어 있지만, {plugin}의 의존 관계가 순환합니다",
   "@matomezu/base:⚠ Its dependencies form a loop": "⚠ 의존 관계가 순환합니다",
   "@matomezu/base:Install the older version": "이전 버전 설치",
   "@matomezu/base:Replace the plugin": "교체",

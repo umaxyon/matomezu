@@ -95,7 +95,6 @@ const shadeWarnings = (parts: CoreCatalogParts): Warning[] => {
   )
 }
 
-// 定義の組の食い違いを返す（無ければ空）。文は problemText で、直す所が分かる形になる
 // タイプの actions の、効かない行: without に付いていないアクション（W001）、add にすでに付いているアクション（W002）。warning はタイプのプラグインのもの。
 // 道具の performs の、表に無いアクション（W012。その行だけ効かない）。warning は道具のプラグインのもの。
 // コントロールセンターの fixedUserSettings の、利用者の設定の項目でない id（W013。その行だけ効かない）。
@@ -154,6 +153,7 @@ function langTagWarnings(parts: CoreCatalogParts): Warning[] {
   return [...shadowed.map(s => at("W044", s)), ...shared.map(s => at("W045", s))]
 }
 
+// 定義の組の食い違いを返す（無ければ空）。文は problemText で、直す所が分かる形になる
 // merged は、同じ parts から作った文言の表（もう作ってあるなら渡す）
 export function checkCoreCatalog(parts: CoreCatalogParts, merged: Messages = mergeMessages(parts)): Problem[] {
   const problems: Problem[] = []

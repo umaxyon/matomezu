@@ -52,21 +52,23 @@ export interface BackupEntry {
   size: number
   newer: boolean
 }
-// バックアップの設定（置き場 dir は空なら既定の置き場）
+// 変えるバックアップの設定（無い項目はそのまま。置き場 dir は空なら既定の置き場）
 export interface BackupSettings {
-  daily: "on" | "off"
-  keep: number
-  dir: string
+  daily?: "on" | "off"
+  keep?: number
+  dir?: string
 }
 // 設定を変えた答え: 変えた（今の一覧）か、置き場に書けなかった
 export type BackupConfigured = { ok: true; backups: BackupList } | { ok: false; reason: "not-writable" }
 // プロジェクトアーカイブの、インポートの下見の答え（常駐の archive_import.go）: 下見（core/archive-import.ts の ImportPreview と、入れてよいか importable と、
-// 入れる物か入れ替える物をどこかの窓で利用者が直しているか beingEdited）か、
+// 入れる物か入れ替える物をどこかの窓で利用者が直しているか beingEdited と、抜いて入れる画像 leftOutImages）か、
 // 受けなかった訳（プロジェクトアーカイブでない・この版より新しい版が書き出した）
 export type ArchivePreviewAnswer =
   | { ok: true; preview: ArchivePreview }
   | { ok: false; reason: "not-archive" | "newer" }
-export type ArchivePreview = ImportPreview & { importable: boolean; beingEdited?: true }
+export type ArchivePreview = ImportPreview & { importable: boolean; beingEdited?: true; leftOutImages?: LeftOut }
+// この常駐が受けないので抜いて入れる画像: 枚数と、それを指すレコードかページのあるブックの題名（分からない画像の分は無い。同じ画像がもう置いてあれば数えない）
+type LeftOut = { count: number; places: readonly string[] }
 // プロジェクトアーカイブのインポートの答え: 入れた（ok）か、受けなかった訳（下見と同じ訳と、書く前に確かめ直して入れられなかった not-importable と、
 // 入れる物か入れ替える物をどこかの窓で利用者が直している being-edited と、書き込みを始める前にやめた cancelled。どれも何も変わっていない）
 export type ImportArchiveAnswer =
@@ -270,8 +272,10 @@ export interface StagedPlugin extends IfOff {
   unmet: readonly UnmetDependency[]
 }
 
-// 入れる元を読んでもらった答え: staged は読めた、not-found は場所が無い、too-large は送った zip が大きすぎる、refused はほかの理由で読めない（理由は常駐のログに）
-export type Staged = { state: "staged"; plugin: StagedPlugin } | { state: "not-found" | "too-large" | "refused" }
+// 入れる元を読んでもらった答え: staged は読めた、not-found は場所が無い、too-large は送った zip が大きすぎる、api-version はプラグイン API の版が合わない、refused はほかの理由で読めない（理由は常駐のログに）
+export type Staged =
+  | { state: "staged"; plugin: StagedPlugin }
+  | { state: "not-found" | "too-large" | "api-version" | "refused" }
 
 // インストールを頼んだ答え: installed は入れた（窓はホストの知らせで読み直す）、refused は断られた理由の文
 export type InstalledStaged = { state: "installed" } | { state: "refused"; reason: string }
@@ -289,11 +293,18 @@ export interface PluginProblems {
 
 // 足りない依存先 1 つ: kind は訳（missing 足されていない・off 無効・version 版が範囲に合わない・cycle 依存が輪になっている）。
 // dependency は依存先の id（輪のときは無い）、range と version は版が合わないときの、書いた範囲と依存先の版
+// causes は、依存先が動かない元（off で、依存先も依存先が足りないときだけ）
 export interface UnmetDependency {
   kind: "missing" | "off" | "version" | "cycle"
   dependency?: string
   range?: string
   version?: string
+  causes?: readonly UnmetCause[]
+}
+
+// 依存先が動かない元 1 つ: 入っている plugin の足りない依存先
+export interface UnmetCause extends Omit<UnmetDependency, "causes"> {
+  plugin: string
 }
 
 // mDNS で見つけた、ペアリングしていないホスト（相手が名乗ったまま）。label は出す名前（常駐が組む。ホスト名を名乗っていなければ空）、addr は待ち受けアドレス（番地:ポート）
@@ -330,6 +341,8 @@ export interface AiProgram {
   title: string
   command: string
   asksHookTrust: boolean
+  // 部品を入れる利用者に知らせておく事の名前（常駐の AIProgram の Tips）。無ければ無い
+  tips?: readonly string[]
   // 参加する会話を開く、端末で打つコマンド。決まった開き方が無ければ無い
   open?: string
 }

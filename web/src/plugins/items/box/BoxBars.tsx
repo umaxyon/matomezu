@@ -6,12 +6,13 @@ import type { MessageKey } from "../../../plugin-api"
 import { useCommand, useMessages } from "../../../plugin-api/ui"
 import type { Block, Decoration } from "../../base"
 import {
+  choiceLooks,
+  KEEP_FOCUS,
   RichBar,
   type RichInputHandle,
   StandBar,
   StandBarButton,
   StandBarChoice,
-  type StandBarChoiceLook,
 } from "../../base/ui"
 import { BOX_DECORATE_BLOCK, BOX_OPEN_SETTINGS, BOX_SET_BLOCK, BOX_SET_VALIGN } from "./commands"
 import { type BlockBarLook, BOX_ADD_WRITE } from "./in-place"
@@ -37,22 +38,6 @@ const ALIGN_LOOK: Record<Align, { label: MessageKey; icon: ReactNode }> = {
   right: { label: kit.message("Right"), icon: alignIcon(w => 20 - w) },
 }
 
-// 名前を訳した見え方（StandBarChoice に渡す）
-const lookIn = <V extends string>(
-  t: (key: MessageKey) => string,
-  look: Readonly<Record<V, { label: MessageKey; icon: ReactNode }>>,
-): Record<V, StandBarChoiceLook> =>
-  Object.fromEntries(
-    Object.entries<{ label: MessageKey; icon: ReactNode }>(look).map(([v, l]) => [v, { ...l, label: t(l.label) }]),
-  ) as Record<V, StandBarChoiceLook>
-
-// バーを押しても焦点を移さない（ブロックを書いている入力Formから焦点が外れて書き終えないように）。紙へも渡さない
-const keep = (e: { preventDefault(): void; stopPropagation(): void }) => {
-  e.preventDefault()
-  e.stopPropagation()
-}
-const keepFocus = { onPointerDown: keep, onMouseDown: keep }
-
 // 箱 box のバー（vAlign は今の縦の位置）
 export function BoxBar({ box, vAlign, individual }: { box: string; vAlign: VAlign; individual: boolean }) {
   const t = useMessages(kit)
@@ -62,14 +47,14 @@ export function BoxBar({ box, vAlign, individual }: { box: string; vAlign: VAlig
   // 出さないコマンドのボタンは描かない（どれも出さなければ、バーごと出さない）
   if (!setVAlign.shown && !settings.shown && !add.shown) return null
   return (
-    <StandBar anchor={box} label={t("Change box")} {...{ [BOX_BAR_ATTR]: "" }} {...keepFocus}>
+    <StandBar anchor={box} label={t("Change box")} {...{ [BOX_BAR_ATTR]: "" }} {...KEEP_FOCUS}>
       {setVAlign.shown && (
         <StandBarChoice
           label={t("Vertical position")}
           value={vAlign}
           allowReselect={individual}
           options={VALIGNS}
-          look={lookIn(t, VALIGN_LOOK)}
+          look={choiceLooks(t, VALIGN_LOOK)}
           disabled={!setVAlign.enabled}
           onChoose={v => setVAlign.run({ box, vAlign: v })}
         />
@@ -139,13 +124,13 @@ export function BlockBar({
   target.current.decorate = decoration => (editor?.current ? editor.current.decorate(decoration) : whole(decoration))
   if (!set.shown && !decorate.shown) return null
   return (
-    <StandBar anchor={block.id} label={t("Change block")} {...{ [BOX_BAR_ATTR]: "" }} {...keepFocus}>
+    <StandBar anchor={block.id} label={t("Change block")} {...{ [BOX_BAR_ATTR]: "" }} {...KEEP_FOCUS}>
       {decorate.enabled && <RichBar target={target} plate={false} />}
       <StandBarChoice
         label={t("Horizontal align")}
         value={block.align}
         options={ALIGNS}
-        look={lookIn(t, ALIGN_LOOK)}
+        look={choiceLooks(t, ALIGN_LOOK)}
         disabled={!onLook && !set.enabled}
         onChoose={v => change({ align: v })}
       />
@@ -155,7 +140,7 @@ export function BlockBar({
           value={position}
           allowReselect
           options={BLOCK_POSITIONS}
-          look={lookIn(t, VALIGN_LOOK)}
+          look={choiceLooks(t, VALIGN_LOOK)}
           disabled={!onLook && !set.enabled}
           onChoose={v => change({ vAlign: v })}
         />

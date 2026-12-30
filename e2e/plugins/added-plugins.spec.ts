@@ -1,10 +1,12 @@
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
+import { crc32 } from "node:zlib"
 import { aiAuth, expect, joinedAiAuth, type Page, test } from "../fixtures"
 import { aiPerform, fullIds, userPerform } from "../helpers/ai"
 import { pagesIn } from "../helpers/books"
 import { pickFooterMenuTool } from "../helpers/footer-menu"
+import { afterFrames } from "../helpers/frames"
 import { openLibraryScreen } from "../helpers/library"
 import { openNewBookDialog } from "../helpers/new-book"
 import { items } from "../helpers/paper"
@@ -16,6 +18,29 @@ import { addProject, boardEntered, showStoryMap } from "../helpers/taskboard"
 import { bookScreenUrl, CONTROL_CENTER_URL, openFirstBook, urlPlace } from "../helpers/url"
 
 // 追加プラグインの見本 ex2 のフォルダを結んで立てた常駐（playwright.config.ts の plugins）を使う。ex1・ex3 などは、使うテストが自分で足し、テストが終われば外す
+
+// name のファイル 1 つだけを、圧縮せずに入れた zip
+function zipOf(name: string, text: string): Buffer {
+  const body = Buffer.from(text)
+  const sizes = Buffer.alloc(16)
+  sizes.writeUInt32LE(crc32(body), 0)
+  sizes.writeUInt32LE(body.length, 4)
+  sizes.writeUInt32LE(body.length, 8)
+  sizes.writeUInt16LE(name.length, 12)
+  const u16 = (...values: number[]) => Buffer.from(new Uint16Array(values).buffer)
+  const u32 = (...values: number[]) => Buffer.from(new Uint32Array(values).buffer)
+  const local = Buffer.concat([u32(0x04034b50), u16(20, 0, 0, 0, 0x21), sizes, Buffer.from(name), body])
+  const central = Buffer.concat([
+    u32(0x02014b50),
+    u16(20, 20, 0, 0, 0, 0x21),
+    sizes,
+    u16(0, 0, 0),
+    u32(0, 0),
+    Buffer.from(name),
+  ])
+  const end = Buffer.concat([u32(0x06054b50), u16(0, 0, 1, 1), u32(central.length, local.length), u16(0)])
+  return Buffer.concat([local, central, end])
+}
 
 const data = async (page: Page) => (await page.request.get("/api/data")).json()
 // 保存したフローのブックの、最初のページのテーマ
@@ -301,7 +326,9 @@ test("取り込んだプラグインが置いてほしいと書いたウィジ�
     })
     expect(await answer.json()).toEqual({ ok: true, id: "ex1" })
   })
-  // 足したときは無効なので、有効にするまで置かない
+  // 足したときは無効なので、読み直した画面が描かれても、有効にするまで置かない
+  await expect(page.getByRole("region", { name: "ステージ" })).toBeVisible()
+  await afterFrames(page)
   await expect(page.getByRole("button", { name: "あいさつする" })).toHaveCount(0)
   await enablePlugins(page, "ex1")
   await expect(page.getByRole("button", { name: "あいさつする" })).toBeVisible()
@@ -614,6 +641,33 @@ test("ex12 のスクリーンアレンジメントに替えると、スクリー
   await page.reload()
   await expect(page.locator("[data-ex12-row]")).toHaveCount(3)
   await expect(page.getByRole("region", { name: "ステージ" })).toHaveCount(2)
+})
+
+test("版の合わない追加プラグインの zip を選ぶと、版が合わない事と直し方が出る。ほかの理由で読めない物には、理由は AI に聞くよう出る", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  await openSettings(page)
+  await settingsDialog(page).getByRole("tab", { name: "プラグイン" }).click()
+  await page.getByRole("button", { name: "追加プラグインをインストール…" }).click()
+  const dialog = page.getByRole("dialog", { name: "追加プラグインをインストール" })
+  const manifest = JSON.parse(readFileSync("test/added-plugins/ex3/matomezu.json", "utf8"))
+  const choose = async (over: object) => {
+    const [chooser] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      dialog.getByRole("button", { name: "zip を選ぶ…" }).click(),
+    ])
+    const buffer = zipOf("matomezu.json", JSON.stringify({ ...manifest, ...over }))
+    await chooser.setFiles({ name: "p.zip", mimeType: "application/zip", buffer })
+  }
+  const unfit = dialog.getByText("⚠ この matomezu の版に合いません。古い方を更新してください")
+  const unread = dialog.getByText("⚠ 読めませんでした。理由は AI に聞いてください")
+  await choose({ pluginApi: "99.0.0", later: true })
+  await expect(unfit).toBeVisible()
+  await expect(unread).toHaveCount(0)
+  await choose({ later: true })
+  await expect(unread).toBeVisible()
+  await expect(unfit).toHaveCount(0)
 })
 
 test("Plugins の行: 有効でパーツポジションに出る物を持つ物は［パーツポジションで見る］でその区画だけに絞ったパーツポジションへ移り（× で全部に戻る）、入れた物は［アンインストール］で確かめてから外せる", async ({

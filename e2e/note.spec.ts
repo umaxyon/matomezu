@@ -2,6 +2,7 @@ import { drawingPage, testBook } from "../test/lineup"
 import { expect, joinedAiAuth, type Locator, type Page, test } from "./fixtures"
 import { aiPerform, aiView, fullIds, joinedAiIn, userPerform } from "./helpers/ai"
 import { browserMenuStopped } from "./helpers/browser-menu"
+import { afterFrames } from "./helpers/frames"
 import { addList, addRow } from "./helpers/list"
 import { addPage } from "./helpers/new-book"
 import {
@@ -22,6 +23,12 @@ import { splitWith } from "./helpers/split"
 import { storedRecordTable } from "./helpers/stored"
 import { switchTool } from "./helpers/tool-picker"
 import { bookScreenUrl, openFirstBook } from "./helpers/url"
+
+// ページタブを押し、マウスを紙へ戻す（タブの上に残すと、フッタメニューが上がったままで道具の輪を隠す）
+const toPage = async (page: Page, name: string) => {
+  await page.getByRole("tab", { name }).click()
+  await page.mouse.move(640, 300)
+}
 
 // 伝言の吹き出し・付けた伝言のスタンド・たたんだ伝言の絵
 const notesShown = (page: Page) =>
@@ -109,11 +116,43 @@ test("スタンドの文のテキストFormに画像を貼ると縮めた絵で�
   const thumbs = noteStand(page).getByRole("list", { name: "画像" }).getByRole("listitem")
   await expect(thumbs).toHaveCount(1)
   await page.screenshot({ path: "e2e/.results/note-images.png" })
+  // 画像を大きく見て、その上を押しても Escape で閉じても、直していない伝言のスタンドは開いたまま
+  await noteStand(page).getByRole("button", { name: "画像 1 を大きく見る" }).click()
+  const large = page.getByRole("dialog", { name: "画像 1 / 1" })
+  await large.locator("img").click()
+  await expect(large).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(large).toHaveCount(0)
+  await expect(thumbs).toHaveCount(1)
   await noteStand(page).getByRole("button", { name: "画像 1 を外す" }).click()
   await expect(thumbs).toHaveCount(0)
   await noteStand(page).getByRole("button", { name: "再送" }).click()
   await expect(noteStand(page)).toHaveCount(0)
   await expect(bubble).toHaveText("この画面を見て")
+})
+
+test("スタンドに添えた窓より大きい画像を、押して元の大きさにし、もう一度押して全体に戻したあとも、Escape は画像だけを閉じ、書きかけが残る", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  await addBox(page, 200, 150, "一")
+  await openTell(page, items(page).filter({ hasText: "一" }))
+  const stand = tellStand(page)
+  await noteText(stand).fill("この画面を見て")
+  const chooser = page.waitForEvent("filechooser")
+  await stand.getByRole("button", { name: "添付＋" }).click()
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="3000" height="2000"><rect width="3000" height="2000" fill="#9cf"/></svg>`
+  await (await chooser).setFiles([{ name: "big.svg", mimeType: "image/svg+xml", buffer: Buffer.from(svg) }])
+  await stand.getByRole("button", { name: "画像 1 を大きく見る" }).click()
+  const large = page.getByRole("dialog", { name: "画像 1 / 1" })
+  await large.locator("img").click()
+  await expect(large.getByRole("button", { name: "全体を見る" })).toBeVisible()
+  await large.locator("img").click()
+  await expect(large.getByRole("button", { name: "元の大きさ" })).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(large).toHaveCount(0)
+  await expect(noteText(stand)).toHaveValue("この画面を見て")
+  await expect(stand.getByRole("list", { name: "画像" }).getByRole("listitem")).toHaveCount(1)
 })
 
 test("「読んだら消す」は開くとオンで、文が空の間は押せない。付けた伝言のスタンドで外し・付け直せ、オンの伝言は AI が読むと消える", async ({
@@ -352,18 +391,32 @@ test("書きかけのまま窓を読み直し、同じ箱でスタンドを開�
   await expect(page.getByRole("button", { name: "伝言を開く" })).toHaveText("書きかけ")
 })
 
+test("書きかけのまま別のページへ移って窓を読み直しても、元のページの同じ箱でスタンドを開き直すと文が戻る", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  await addBox(page, 200, 150, "一")
+  const box = items(page).filter({ hasText: "一" })
+  await addPage(page)
+  await toPage(page, "ページ 1")
+  await openTell(page, box)
+  await noteText(tellStand(page)).fill("書きかけ")
+  await toPage(page, "ページ 2")
+  await expect(tellStand(page)).toHaveCount(0)
+  await page.reload()
+  await expect(box).toHaveCount(0)
+  await toPage(page, "ページ 1")
+  await openTell(page, box)
+  await expect(noteText(tellStand(page))).toHaveValue("書きかけ")
+})
+
 test("書きかけのまま窓を読み直し、覚えた送り先が空室のまま開き直すと、文は戻り、空室でない送り先が選ばれる。選び直した空室はそのまま", async ({
   page,
 }) => {
   await openFirstBook(page)
-  // ページタブを押し、マウスを紙へ戻す（タブの上に残すと、フッタメニューが上がったままで道具の輪を隠す）
-  const toPage = async (name: string) => {
-    await page.getByRole("tab", { name }).click()
-    await page.mouse.move(640, 300)
-  }
   await addPage(page)
   await addBox(page, 200, 150, "二")
-  await toPage("ページ 1")
+  await toPage(page, "ページ 1")
   await addBox(page, 200, 150, "一")
   const box = items(page).filter({ hasText: "一" })
   await openTell(page, box)
@@ -376,12 +429,12 @@ test("書きかけのまま窓を読み直し、覚えた送り先が空室の�
   ).toMatchObject({ ok: true })
   await page.reload()
   // 書きかけの無いページで空室を選んで閉じると、空室を送り先に覚える（書きかけはページごとに預かる）
-  await toPage("ページ 2")
+  await toPage(page, "ページ 2")
   await openTell(page, items(page).filter({ hasText: "二" }))
   await chooseRecipient(page, "空き部屋")
   await page.keyboard.press("Escape")
   await expect(tellStand(page)).toHaveCount(0)
-  await toPage("ページ 1")
+  await toPage(page, "ページ 1")
   await openTell(page, box)
   await expect(noteText(tellStand(page))).toHaveValue("書きかけ")
   const recipients = tellStand(page).getByRole("group", { name: "送り先", exact: true })
@@ -437,6 +490,7 @@ test("伝言の吹き出しと、たたんだ伝言の角の絵の右クリッ�
   const bubble = page.getByRole("button", { name: "伝言を開く" })
   expect(await browserMenuStopped(bubble)).toBe(true)
   await bubble.click({ button: "right" })
+  await afterFrames(page)
   await expect(page.getByRole("menu")).toHaveCount(0)
   await bubble.click()
   await noteStand(page).getByRole("button", { name: "隠す" }).click()
@@ -445,6 +499,7 @@ test("伝言の吹き出しと、たたんだ伝言の角の絵の右クリッ�
   await expect(folded).toHaveCount(1)
   expect(await browserMenuStopped(folded)).toBe(true)
   await folded.click({ button: "right" })
+  await afterFrames(page)
   await expect(page.getByRole("menu")).toHaveCount(0)
 })
 

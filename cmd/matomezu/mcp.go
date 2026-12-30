@@ -50,6 +50,9 @@ type mcpCmd struct {
 	// AiUi は、join のときに添える AI の UI（端末・Desktop など。clients の部品で決めた値を、AI のプログラムごとのコマンドが入れる。空なら添えない）。
 	// Session と同じく、その AI のプログラムのコマンドだけが入れる（ほかの AI の MCP が環境変数を読むと、受け継いだ値を取り違える）
 	AiUi string `kong:"-"`
+	// WorkDir は、join のときに、セッション session の会話の作業フォルダを読む（分からなければ空）。AI のプログラムが作業フォルダを確かに教えるときだけ、
+	// その AI のプログラムのコマンドが入れる（MCP をプラグインのフォルダなどで立てる物もあり、今いるフォルダで代えると、リポジトリが無いと取り違える）
+	WorkDir func(session string) string `kong:"-"`
 	// StoppedFix は、join のときに、AI のプログラムがその会話の matomezu の部品を止めているかを見る（clients の部品の事情を、AI のプログラムごとのコマンドが入れる。nil なら見ない）
 	StoppedFix func(session string) string `kong:"-"`
 	// StoppedInTurn は、呼び出しのたびに、AI のプログラムがそのターンで matomezu の部品を止めているかを見る（mcp.Options.StoppedInTurn。nil なら見ない）
@@ -102,7 +105,7 @@ func (c *mcpCmd) Run() error {
 		Panel:         c.panel,
 		Version:       version,
 		Experimental:  c.Experimental,
-		Joining:       mcp.Joining{Env: envName(), AdeWorkspace: c.AdeWorkspace, AiUi: c.AiUi, StoppedFix: c.StoppedFix, Refuse: c.RefuseJoin},
+		Joining:       mcp.Joining{Env: envName(), AdeWorkspace: c.AdeWorkspace, AiUi: c.AiUi, Repository: c.repository(), StoppedFix: c.StoppedFix, Refuse: c.RefuseJoin},
 		StoppedInTurn: c.StoppedInTurn,
 		Branch:        gitBranch,
 		Host:          host,
@@ -156,6 +159,14 @@ func (c *mcpCmd) watchArgs(host, session string) []string {
 		args = append(args, "--resident")
 	}
 	return append(append(args, "--"), deliver...)
+}
+
+// repository は、join のときに、作業フォルダに Git のリポジトリがあるかを見る関数（作業フォルダを教えない AI のプログラムなら nil）
+func (c *mcpCmd) repository() func(session string) string {
+	if c.WorkDir == nil {
+		return nil
+	}
+	return func(session string) string { return gitRepository(c.WorkDir(session)) }
 }
 
 // devDir は、配る版が開発のリポジトリの中で呼ばれたかを見るフォルダ

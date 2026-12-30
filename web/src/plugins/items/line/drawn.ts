@@ -5,12 +5,12 @@ import type { ConnectorData, Point } from "../../../plugin-api"
 import { type DrawnPath, endOwners, type PortArea, vertexAt } from "../../base"
 import { captionBox, captionLabel, captionLines } from "./caption"
 import { type Head, headDraw } from "./heads"
-import { endAtOf, partLoop } from "./part-ends"
+import { endAtOf, type LineRouteInput, partLoop } from "./part-ends"
 import { areaOn, BEND_MARGIN, type EndOn, endOnProps, holdsFigure, lineEndAreaOf, type PlacedLine } from "./placed"
 import { fewestRoute, type Route, route, sideAt } from "./route"
 import { scopeObstacles } from "./route-avoid"
-import { alignedEnds, isAligned, perimeterAt } from "./route-ends"
-import type { EndMemory, RouteInput, RouteShape, Segment } from "./route-shape"
+import { alignedEnds, endSide, isAligned, perimeterAt, sideOf } from "./route-ends"
+import type { EndMemory, RouteShape, Segment } from "./route-shape"
 import { selfLoop } from "./selfloop"
 import { keepApart, type Routed, separateEnds, splitVertices, type UntangleMemo, untangleLines } from "./spread"
 
@@ -52,7 +52,7 @@ export interface DrawOptions {
 // 線ごとの道筋の覚え（描く側が持つ）。rects は前に描いた形のつながる範囲（JSON）。それが同じなら、線の項目が同じ線は道筋の入力も作り直さない
 export interface LineCache {
   rects: string
-  lines: Map<string, { line: string; key: string; input: RouteInput; route: Route; on: EndOns }>
+  lines: Map<string, { line: string; key: string; input: LineRouteInput; route: Route; on: EndOns }>
   untangled?: UntangleMemo // もつれを減らす直し（spread.ts の untangleLines）の、線ごとの覚え
 }
 export const newLineCache = (): LineCache => ({ rects: "", lines: new Map() })
@@ -80,7 +80,11 @@ function painted(points: Point[], start: Head | undefined, end: Head | undefined
 
 // 2 つの形を結ぶ線の道筋を決める入力（ほかの形は、道筋に関わりうるものだけ）。rects は形のつながる範囲（辺の真ん中だけにつなぐ形は、端を頂点に限る）。
 // 両端の形の四角が無い線と、自分に戻る線は null
-export function routeInputOf(l: PlacedLine, rects: ReadonlyMap<string, PortArea>, elbow: boolean): RouteInput | null {
+export function routeInputOf(
+  l: PlacedLine,
+  rects: ReadonlyMap<string, PortArea>,
+  elbow: boolean,
+): LineRouteInput | null {
   return resolvedEnds(l, rects, elbow)?.input ?? null
 }
 
@@ -91,8 +95,8 @@ function resolvedEnds(
   l: PlacedLine,
   rects: ReadonlyMap<string, PortArea>,
   elbow: boolean,
-  routeOf: (input: RouteInput) => Route = fewestRoute,
-): { input: RouteInput; route: Route | null; on: EndOns } | null {
+  routeOf: (input: LineRouteInput) => Route = fewestRoute,
+): { input: LineRouteInput; route: Route | null; on: EndOns } | null {
   const a = lineEndAreaOf(rects, l, "from")
   const b = lineEndAreaOf(rects, l, "to")
   if (!a || !b || l.from === l.to) return null
@@ -127,7 +131,7 @@ function inputOf(
   elbow: boolean,
   a: PortArea,
   b: PortArea,
-): RouteInput {
+): LineRouteInput {
   const own = endOwners([l.from, l.to], rects)
   const input = {
     a,
@@ -150,13 +154,14 @@ function inputOf(
 }
 
 // 整列: 線 l の今の形のまま、両端をその辺の一番よい位置（向き合う辺どうしでまっすぐ結べるならその位置、そうでなければ辺の真ん中）に置いた端の位置。
-// 今の形は、ページの線 lines（l は今の項目に置き換える）を描いた形。もう整列していて手で直した区間も無ければ null（自分に戻る線・描けない線も null）
+// 今の形は、ページの線 lines（l は今の項目に置き換える）を描いた形。もう整列していて手で直した区間も無ければ null（自分に戻る線・描けない線も null）。
+// 接点パートにつないだ端は接点パートで決まるので、位置もつながる所も返さない
 export function alignedEndsOf(
   l: PlacedLine,
   rects: ReadonlyMap<string, PortArea>,
   elbow: boolean,
   lines: readonly PlacedLine[] = [l],
-): { exitAt: number; enterAt: number; exitOn?: EndOn; enterOn?: EndOn } | null {
+): { exitAt?: number; enterAt?: number; exitOn?: EndOn; enterOn?: EndOn } | null {
   const drawn = drawLines(
     lines.map(x => (x.id === l.id ? l : x)),
     rects,
@@ -167,7 +172,27 @@ export function alignedEndsOf(
   const on = endOnProps(drawn.on.exit, drawn.on.enter)
   const ends = resolvedEnds({ ...l, props: { ...l.props, ...on } }, rects, elbow)
   if (!ends) return null
-  return isAligned(ends.input, drawn.points) ? null : { ...alignedEnds(ends.input, drawn.points), ...on }
+  const held = { exit: l.props.exitPart !== undefined, enter: l.props.enterPart !== undefined }
+  const pts = drawn.points
+  const stuck = {
+    exit: stuckPoint(ends.input.a, held.exit, pts, false),
+    enter: stuckPoint(ends.input.b, held.enter, pts, true),
+  }
+  if (isAligned(ends.input, pts, stuck)) return null
+  const { exitAt, enterAt } = alignedEnds(ends.input, pts, stuck)
+  return {
+    ...(held.exit ? {} : { exitAt, ...endOnProps(drawn.on.exit, undefined) }),
+    ...(held.enter ? {} : { enterAt, ...endOnProps(undefined, drawn.on.enter) }),
+  }
+}
+
+// 整列しても辺の上を動かせない端の点: 接点パートにつないだ端（held）は今の点、決まった点を持つ形の端は今の辺の決まった点。動かせる端は undefined
+function stuckPoint(area: PortArea, held: boolean, pts: Point[], last: boolean): Point | undefined {
+  const now = pts[last ? pts.length - 1 : 0]
+  if (held) return now
+  if (!area.points || area.points.length === 0) return undefined
+  const side = endSide(area, pts, last)
+  return area.points.find(p => sideOf(area, p) === side) ?? now
 }
 
 // ページの線を描く形にする。rects は形のつながる範囲（紙の座標。portAreasOf）、elbow はページの既定が折れ線か。両端の形の四角が無い線は描かない
@@ -190,7 +215,8 @@ export function drawLines(
   const rectsKey = cache ? JSON.stringify([...rects]) : ""
   const sameRects = cache?.rects === rectsKey
   if (cache) {
-    cache.rects = rectsKey
+    // 途中で止められたら（アクションの時間切れ）、覚えには前の範囲の線と今の範囲の線が混ざる。どの範囲とも合わない値にしておき、線を全部見てから書く
+    cache.rects = ""
     // 覚えは前に描いたときの形の範囲で作ったので、この呼び出しで描かない線の覚えは捨てる（消して戻した線や、別のページの同じ id の線に使わない）
     const drawing = new Set(lines.map(l => l.id))
     for (const id of cache.lines.keys()) if (!drawing.has(id)) cache.lines.delete(id)
@@ -209,10 +235,10 @@ export function drawLines(
       continue
     }
     // 辺の真ん中だけにつなぐ形から出る線は、始点を分けた頂点に置く
-    const withVertex = (input: RouteInput): RouteInput =>
+    const withVertex = (input: LineRouteInput): LineRouteInput =>
       v && input.exitAt == null ? { ...input, exitAt: perimeterAt(input.a, vertexAt(input.a, v)) } : input
     // 留まる辺が無ければ、折れ目の一番少ない形
-    const drawRoute = (base: RouteInput): Route => {
+    const drawRoute = (base: LineRouteInput): Route => {
       const r = memory ? route({ ...base, memory }) : fewestRoute(base)
       if (!memory || !loose) return r
       const best = fewestRoute(base)
@@ -236,6 +262,7 @@ export function drawLines(
     cache?.lines.set(l.id, { line, key, input: base, route: r, on: found.on })
     routed.push({ line: l, input: base, route: r })
   }
+  if (cache) cache.rects = rectsKey
   // 同じ形の同じ所に入る線を散らす（spread.ts）
   separateEnds(routed)
   // 先の線の端と同じ所にある端を、空いている辺へ回す（spread.ts）
@@ -311,6 +338,31 @@ export function drawLines(
   })
 }
 
+// AI のアクションのたびに、外枠と、重なりと切れた文字の知らせとが、ページの線を全部描き直すので、画面の線（LineView）と同じ覚えを持ち回す。
+// 覚えは入力が同じ線にだけ使い、描かない線の覚えは捨てるので、描く形は覚えなしと同じ
+const pathsCache = newLineCache()
+
+// ページごとの描いた線の覚え（入力の JSON → 描いた線）。1 つのアクションの中で、同じ並べ方のページの外枠と通り道を続けて求めるので、
+// 端を散らす・もつれを減らす計算を繰り返さない。返した線は書き換えない。古い物から捨てる
+const DRAWN_KEPT = 8
+const drawnKept = new Map<string, readonly DrawnLine[]>()
+
+// 描くときにだけある状態を使わずに描いた、ページの線
+function drawnLinesOf(
+  lines: readonly PlacedLine[],
+  rects: ReadonlyMap<string, PortArea>,
+  elbow: boolean,
+): readonly DrawnLine[] {
+  if (lines.length === 0) return []
+  const key = JSON.stringify([elbow, lines, [...rects]])
+  const kept = drawnKept.get(key)
+  if (kept) return kept
+  const made = drawLines(lines, rects, elbow, { cache: pathsCache })
+  drawnKept.set(key, made)
+  if (drawnKept.size > DRAWN_KEPT) drawnKept.delete(drawnKept.keys().next().value as string)
+  return made
+}
+
 // ページの線を描いたときの外枠（線の点の並びとキャプションの札。紙の座標）。描く線が無ければ null。
 // 描くときにだけある状態（前に描いた辺など）は使わない。rects は形のつながる範囲、elbow はページの既定が折れ線か。
 // 受け取る線は置いた線のデータ（線の定義の bounds から呼ぶので、型は線の定義に頼らない形で受ける）
@@ -319,7 +371,7 @@ export function linesBounds(
   rects: ReadonlyMap<string, PortArea>,
   elbow: boolean,
 ): { x: number; y: number; w: number; h: number } | null {
-  const pts = drawLines(lines as readonly PlacedLine[], rects, elbow).flatMap(d => {
+  const pts = drawnLinesOf(lines as readonly PlacedLine[], rects, elbow).flatMap(d => {
     const c = d.caption?.box
     return c ? [...d.points, { x: c.x, y: c.y }, { x: c.x + c.w, y: c.y + c.h }] : d.points
   })
@@ -339,17 +391,13 @@ export function linesBelongingPoints(
   return drawLines(handled, rects, elbow).flatMap(d => d.points.slice(1, -1))
 }
 
-// AI のアクションのたびに、重なりと切れた文字の知らせがページの線を全部描き直して通り道を求めるので、画面の線（LineView）と同じ覚えを持ち回す。
-// 覚えは入力が同じ線にだけ使い、描かない線の覚えは捨てるので、描く形は覚えなしと同じ
-const pathsCache = newLineCache()
-
 // ページの線を描いた通り道（base の drawnPathsOf）: 線ごとの点の並びと、キャプションの札そのものの四角（caption.ts の captionLabel）と、その行。引数は linesBounds と同じ
 export function linesDrawnPaths(
   lines: readonly ConnectorData[],
   rects: ReadonlyMap<string, PortArea>,
   elbow: boolean,
 ): DrawnPath[] {
-  return drawLines(lines as readonly PlacedLine[], rects, elbow, { cache: pathsCache }).map(d => ({
+  return drawnLinesOf(lines as readonly PlacedLine[], rects, elbow).map(d => ({
     id: d.id,
     points: d.points,
     parts: d.caption ? [{ part: "caption", rect: captionLabel(d.caption.text, d.caption.box) }] : [],

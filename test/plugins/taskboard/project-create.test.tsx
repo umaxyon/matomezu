@@ -1,6 +1,6 @@
 // プロジェクトを作る所: プロジェクトの一覧の帯の［＋］と、プロジェクトが無いときの［＋ プロジェクトを作る］（一覧とタスクボード）で、プロジェクトを作るダイアログを開く。
 // ダイアログは名前とチケットプレフィクス（初めはほかのプロジェクトと重ならない A-・B-… の最初の物）で project-add を行い、作ったプロジェクトをタスクボードに出す。
-// 参加を受け入れたときのダイアログの所は、作成・用語集・管理者・完了のウェルカムステッパー
+// 参加を受け入れたときのダイアログの所は、作成・用語集・管理者・完了のプロジェクト作成ステッパー
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
@@ -12,6 +12,7 @@ import { FirstProjectWelcome } from "../../../web/src/plugins/taskboard/project-
 import { FIRST_PROJECT_WELCOME } from "../../../web/src/plugins/taskboard/project-create/ui"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
+import type { ParticipantLive } from "../../../web/src/store/state"
 import type { LayoutDef } from "../../../web/src/ui/layout"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
 import { renderScreen } from "../../screen"
@@ -26,18 +27,48 @@ test("最初のプロジェクトを作る所は、既定の UI マッピング�
   expect(DEFAULT_LAYOUT.slots["@matomezu/base:participant-welcome-extras"]).toEqual([FIRST_PROJECT_WELCOME.id])
 })
 
-test("ダイアログは名前が空の間は作れず、名前とプレフィクス A- で作って閉じる", async () => {
+test("ダイアログは名前が空の間は作れず、名前とプレフィクス A- で作ると、Git・用語集・完了の段へ進む。作る前は閉じられ、作ったあとは完了まで閉じられない", async () => {
   const store = renderScreen()
   act(() => store.actions.openDialog("s1", PROJECT_CREATE_DIALOG.id))
+  const shown = () => screen.queryByRole("dialog", { name: "プロジェクトを作る" })
   const dialog = screen.getByRole("dialog", { name: "プロジェクトを作る" })
   const make = within(dialog).getByRole("button", { name: "作る" }) as HTMLButtonElement
   expect(make.disabled).toBe(true)
   expect(within(dialog).getByText("番号は A-0001 から")).toBeTruthy()
   fireEvent.change(within(dialog).getByLabelText("プロジェクト名"), { target: { value: "はじめ" } })
   expect(make.disabled).toBe(false)
-  fireEvent.click(make)
+  expect(stepStates()).toEqual(["1作成:current", "2Git の使い方:ahead", "3用語集:ahead", "★完了:ahead"])
+  act(() => store.actions.closeDialog())
+  expect(shown()).toBeNull()
+  act(() => store.actions.openDialog("s1", PROJECT_CREATE_DIALOG.id))
+  fireEvent.change(screen.getByLabelText("プロジェクト名"), { target: { value: "はじめ" } })
+  fireEvent.click(screen.getByRole("button", { name: "作る" }))
   await act(async () => {})
   expect(projects(store).map(p => [p.name, p.prefix])).toEqual([["はじめ", "A-"]])
+  act(() => store.actions.closeDialog())
+  expect(shown()).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: "確定" }))
+  await act(async () => {})
+  act(() => store.actions.closeDialog())
+  expect(shown()).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: "使わない" }))
+  expect(screen.getByText("準備ができました！")).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: "閉じる" }))
+  expect(shown()).toBeNull()
+})
+
+test("［作る］を押し重ねても 1 つだけ作る。常駐とつながらない間は、決める前の段でも［閉じる］で閉じられる", async () => {
+  const store = renderScreen()
+  act(() => store.actions.openDialog("s1", PROJECT_CREATE_DIALOG.id))
+  fireEvent.change(screen.getByLabelText("プロジェクト名"), { target: { value: "はじめ" } })
+  const make = screen.getByRole("button", { name: "作る" })
+  fireEvent.click(make)
+  fireEvent.click(make)
+  await act(async () => {})
+  expect(projects(store)).toHaveLength(1)
+  expect(screen.queryByRole("button", { name: "閉じる" })).toBeNull()
+  act(() => store.setOffline(true))
+  fireEvent.click(screen.getByRole("button", { name: "閉じる" }))
   expect(screen.queryByRole("dialog", { name: "プロジェクトを作る" })).toBeNull()
 })
 
@@ -89,19 +120,25 @@ function renderWelcome(
     workroom: string
   }[]
   const participant = participants.find(p => p.workroom === room)?.id ?? ""
-  const primary = { taken: 0 }
+  const primary = { taken: 0, titles: [] as string[] }
   const takePrimary = () => {
     primary.taken++
     return () => {
       primary.taken--
     }
   }
+  const takeDialog = (title: string) => {
+    primary.titles.push(title)
+    return () => {
+      primary.titles.pop()
+    }
+  }
   render(
     <MatomezuProvider instance={store} layout={layout}>
-      <FirstProjectWelcome participant={participant} takePrimary={takePrimary} />
+      <FirstProjectWelcome participant={participant} takePrimary={takePrimary} takeDialog={takeDialog} />
     </MatomezuProvider>,
   )
-  return { store, primary, room }
+  return { store, primary, room, participant }
 }
 
 const stepStates = () =>
@@ -116,16 +153,36 @@ const makeFirst = async () => {
   await act(async () => {})
 }
 
-const makeFirstAndSkipGit = async () => {
+const makeFirstAndSetGit = async () => {
   await makeFirst()
-  expect(screen.getByText("プロジェクト「はじめ」を作りました。タスクボードに出ています。")).toBeTruthy()
+  expect(screen.queryByText("プロジェクト「はじめ」を作りました。タスクボードに出ています。")).toBeNull()
   expect(stepStates()).toEqual(["✓作成:done", "2Git の使い方:current", "3用語集:ahead", "4管理者:ahead", "★完了:ahead"])
-  fireEvent.click(screen.getByRole("button", { name: "キャンセル" }))
+  expect(screen.queryByRole("button", { name: "ワークフローを見る" })).toBeNull()
+  expect(screen.queryByRole("button", { name: "キャンセル" })).toBeNull()
+  fireEvent.click(screen.getByRole("button", { name: "確定" }))
+  await act(async () => {})
 }
 
-test("ウェルカムステッパーは、プロジェクトが無い間だけ作成・Git・用語集・管理者・完了の段で出て、完了の段の前まで主ボタンを受け持つ", async () => {
+test("Git の段の初めの選択は、受け入れた参加者の作業フォルダにリポジトリが無いと分かっているときだけ「Git を使わない」", async () => {
+  for (const [repository, choice] of [
+    ["none", "Git を使わない"],
+    ["found", "チケット毎に作業ブランチを作り、完成したら本線に取り込む"],
+    [undefined, "チケット毎に作業ブランチを作り、完成したら本線に取り込む"],
+  ] as const) {
+    const { store, participant } = renderWelcome()
+    const live = store.state as unknown as {
+      setState(change: { participantLive: Record<string, ParticipantLive> }): void
+    }
+    act(() => live.setState({ participantLive: repository ? { [participant]: { repository } } : {} }))
+    await makeFirst()
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: choice }).checked).toBe(true)
+    cleanup()
+  }
+})
+
+test("プロジェクト作成ステッパーは、プロジェクトが無い間だけ作成・Git・用語集・管理者・完了の段で出て、完了の段の前まで主ボタンを受け持つ", async () => {
   const { store, primary } = renderWelcome()
-  expect(screen.getByText("matomezu へようこそ")).toBeTruthy()
+  expect(primary.titles).toEqual(["matomezu へようこそ"])
   expect(stepStates()).toEqual([
     "1作成:current",
     "2Git の使い方:ahead",
@@ -134,13 +191,11 @@ test("ウェルカムステッパーは、プロジェクトが無い間だけ�
     "★完了:ahead",
   ])
   expect(primary.taken).toBe(1)
-  await makeFirstAndSkipGit()
+  await makeFirstAndSetGit()
   expect(projects(store).map(p => p.name)).toEqual(["はじめ"])
-  expect(screen.getByText("Git の使い方 · 未設定")).toBeTruthy()
   expect(stepStates()).toEqual(["✓作成:done", "✓Git の使い方:done", "3用語集:current", "4管理者:ahead", "★完了:ahead"])
   expect(screen.queryByRole("button", { name: "作る" })).toBeNull()
   fireEvent.click(screen.getByRole("button", { name: "使わない" }))
-  expect(screen.getByText("プロジェクト用語集を使いません。")).toBeTruthy()
   // 参加で管理者が居なかったので、受け入れた AI が管理者になっている
   expect(screen.getByText("W が管理者になりました。")).toBeTruthy()
   expect(screen.queryByRole("button", { name: "W を管理者にする" })).toBeNull()
@@ -155,14 +210,14 @@ test("ウェルカムステッパーは、プロジェクトが無い間だけ�
       .slice(5),
   ).toEqual([
     "プロジェクト「はじめ」を作りました。タスクボードに出ています。",
-    "Git の使い方 · 未設定",
+    "Git の使い方 · チケット毎に作業ブランチを作り、完成したら本線に取り込む",
     "プロジェクト用語集を使いません。",
     "W が管理者になりました。",
   ])
   expect(primary.taken).toBe(0)
 })
 
-test("ようこそのダイアログの［ヘルプセンター］は、ウェルカムステッパーの途中は出さず、完了の段で出す。押すとヘルプセンターの一覧に替わる", async () => {
+test("ようこそのダイアログの［ヘルプセンター］は、プロジェクト作成ステッパーの途中は出さず、完了の段で出す。押すとヘルプセンターの一覧に替わる", async () => {
   const store = renderScreen({ books: [] })
   const room = joinedWorkroom(store)
   const participant =
@@ -176,7 +231,12 @@ test("ようこそのダイアログの［ヘルプセンター］は、ウェ�
   const welcome = screen.getByRole("dialog", { name: "ようこそ" })
   const help = () => within(welcome).queryByRole("button", { name: "ヘルプセンター" })
   expect(help()).toBeNull()
-  await makeFirstAndSkipGit()
+  // 完了の段まで、閉じるボタンも無く、閉じる操作も効かない
+  expect(within(welcome).getByRole("heading", { name: "matomezu へようこそ" })).toBeTruthy()
+  expect(within(welcome).queryByRole("button", { name: "閉じる" })).toBeNull()
+  act(() => store.actions.closeDialog())
+  expect(screen.queryByRole("dialog", { name: "ようこそ" })).toBeTruthy()
+  await makeFirstAndSetGit()
   fireEvent.click(screen.getByRole("button", { name: "使わない" }))
   expect(help()).toBeNull()
   fireEvent.click(screen.getByRole("button", { name: "次へ" }))
@@ -197,7 +257,7 @@ test("完了の段の［チュートリアルを始める］で、ようこそ�
       }[]
     ).find(p => p.workroom === room)?.id ?? ""
   act(() => store.actions.openDialog("c1", PARTICIPANT_WELCOME_DIALOG.id, { participant }))
-  await makeFirstAndSkipGit()
+  await makeFirstAndSetGit()
   fireEvent.click(screen.getByRole("button", { name: "使わない" }))
   fireEvent.click(screen.getByRole("button", { name: "次へ" }))
   fireEvent.click(screen.getByRole("button", { name: "チュートリアルを始める" }))
@@ -208,7 +268,7 @@ test("完了の段の［チュートリアルを始める］で、ようこそ�
 
 test("用語集の段の［使う］が断られたら、断りを出して段にとどまる（ここの状態にはプロジェクト情報のバックヤードが無い。On にできるのは e2e で）", async () => {
   renderWelcome()
-  await makeFirstAndSkipGit()
+  await makeFirstAndSetGit()
   fireEvent.click(screen.getByRole("button", { name: "使う" }))
   await act(async () => {})
   expect(screen.getByRole("alert").textContent).toContain("プロジェクト用語集を使えるようにできませんでした")
@@ -219,7 +279,7 @@ test("管理者の段は、別の AI が管理者なら、その名前と［〇�
   const store = createMatomezu({ controlCenter: BUILTIN_CONTROL_CENTER, books: [], lang: "ja", plugins: BUILTIN_UI })
   joinedWorkroom(store, "先")
   const { room } = renderWelcome(store)
-  await makeFirstAndSkipGit()
+  await makeFirstAndSetGit()
   fireEvent.click(screen.getByRole("button", { name: "使わない" }))
   expect(screen.getByText("先 が管理者です。")).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: "W を管理者にする" }))
@@ -242,7 +302,7 @@ test("段のスロットに何も置かなければ、作成のあとすぐ完�
   expect(primary.taken).toBe(0)
 })
 
-test("ウェルカムステッパーは、閉じたプロジェクトだけがある間も出さない", () => {
+test("プロジェクト作成ステッパーは、閉じたプロジェクトだけがある間も出さない", () => {
   const store = createMatomezu({ controlCenter: BUILTIN_CONTROL_CENTER, books: [], lang: "ja", plugins: BUILTIN_UI })
   const done = store.actions.perform("@matomezu/taskboard:project-add", { name: "P" })
   const id = done.ok ? (done.result as { project: string }).project : ""

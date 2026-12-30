@@ -7,7 +7,7 @@ import { OFFLINE_MS } from "../../web/src/host-client/link-watch"
 import { serverClient } from "../../web/src/host-client/server"
 import { SAMPLE_BOOKS } from "../sample-books"
 import { newStore, showCenter } from "../support"
-import { connected, dataOf, fakeServer, flush, place } from "./fake-server"
+import { connected, dataOf, fakeServer, flush, place, quietNet } from "./fake-server"
 
 test("コントロールセンターがカレントスクリーンの間は、見ているものを current と hidden に分けて知らせる", async () => {
   const s = await connected()
@@ -75,34 +75,30 @@ test("準備中でない参加者の知らせは、同じ id を重ねて持た�
 function askingScreen(answer: { status: number; body: unknown } | null, path = "api/screen-plugins/disable") {
   const sent: unknown[] = []
   let reloads = 0
-  const host = serverClient({
-    fetch: async (url, init) => {
-      if (url !== path) throw new Error(`unexpected ${url}`)
-      if (new Headers(init?.headers).get("Content-Type") !== "application/json")
-        return new Response("", { status: 415 })
-      sent.push(JSON.parse(String(init?.body)))
-      if (!answer) throw new TypeError("Failed to fetch")
-      return new Response(JSON.stringify(answer.body), { status: answer.status })
-    },
-    events: () => ({ on: () => {}, onError: () => {}, close: () => {} }),
-    focused: () => false,
-    onFocus: () => () => {},
-    visible: () => true,
-    onVisible: () => () => {},
-    importModule: async () => ({}),
-    addStyle: () => {},
-    reload: () => {
-      reloads++
-    },
-    later: () => () => {},
-    newKey: () => "k",
-    carried: () => undefined,
-    onLeave: () => {},
-    onBeforeLeave: () => {},
-    now: () => 0,
-  })
+  const host = serverClient(
+    quietNet({
+      fetch: async (url, init) => {
+        if (url !== path) throw new Error(`unexpected ${url}`)
+        if (new Headers(init?.headers).get("Content-Type") !== "application/json")
+          return new Response("", { status: 415 })
+        sent.push(JSON.parse(String(init?.body)))
+        if (!answer) throw new TypeError("Failed to fetch")
+        return new Response(JSON.stringify(answer.body), { status: answer.status })
+      },
+      reload: () => {
+        reloads++
+      },
+    }),
+  )
   return { host, sent, reloads: () => reloads }
 }
+
+test("版の合わない入れる元を読むと、ほかの理由で読めない物と見分けて api-version と答える", async () => {
+  for (const reason of ["api-version", "refused"] as const) {
+    const { host } = askingScreen({ status: 200, body: { ok: false, reason } }, "api/screen-plugins/stage-source")
+    expect(await host.stagePlugin({ text: "/x" })).toEqual({ state: reason })
+  }
+})
 
 test("組み込めなかった追加プラグインを、理由と一緒に無効にすると頼み、全部できたら窓を読み直して disabled", async () => {
   const { host, sent, reloads } = askingScreen({ status: 200, body: { ok: true } })

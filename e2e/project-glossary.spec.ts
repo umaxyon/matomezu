@@ -4,8 +4,9 @@
 // 用語集を空にして隠す（帯のボタンも消え、On に戻すと空。元に戻すでも戻らない）。ビジターの窓にも見える。
 // AI の用語提案は、題の隣の「確認待ち N →」か、用語提案郵便の［開く］から開くスクリーンで 1 語ずつ採用・修正・断る。ビジターの窓には出ない
 import { readFileSync } from "node:fs"
-import { expect, type Page, test } from "./fixtures"
+import { expect, type Locator, type Page, test } from "./fixtures"
 import { aiPerform, joinedAiIn, userPerform } from "./helpers/ai"
+import { afterFrames } from "./helpers/frames"
 import { openLibraryScreen } from "./helpers/library"
 import { mailboxPane } from "./helpers/mail"
 import { openMailboxRow } from "./helpers/mail-row"
@@ -184,6 +185,7 @@ test("設定で On にすると書庫に出て、行と使わない言葉を足�
   await page.getByText("まだ用語がありません").click()
   await page.keyboard.press("ControlOrMeta+z")
   await page.keyboard.press("ControlOrMeta+z")
+  await afterFrames(page)
   await expect(page.getByText("まだ用語がありません")).toBeVisible()
   await expect(page.getByRole("cell", { name: "用語提案" })).toHaveCount(0)
   await page.goto(CONTROL_CENTER_URL)
@@ -372,14 +374,49 @@ test("窓が狭いと用語提案のカードのボタンは次の行へ折り�
   await page.setViewportSize({ width: 1280, height: 800 })
   await expect(buttons).toHaveCount(4)
   await expect.poll(tops).toBe(1)
-  // 560 では、いちばん長い文言のボタンが 1 つでもカードの幅に収まらない
-  for (const width of [900, 560]) {
+  // 660 は左右に並ぶいちばん狭いあたり、300 は上下に積む幅
+  for (const width of [900, 660, 300]) {
     await page.setViewportSize({ width, height: 800 })
     await expect.poll(tops).toBeGreaterThan(1)
     for (const button of await buttons.all()) await expect(button).toBeInViewport({ ratio: 1 })
   }
   await buttons.first().click()
   await expect(buttons).toHaveCount(0)
+})
+
+test("窓が狭いと用語提案は一覧を上、カードを下に積み、語が多く意味が長くてもボタンがスクロールなしで見える。決めると次の語を頭から見せる", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const project = await newProject(page)
+  const words = ["甲語", "乙語", "丙語", "丁語", "戊語", "己語", "庚語", "辛語"]
+  await proposeTerms(
+    page,
+    project,
+    words.map(w => ({ ...added(w), meaning: `${w}の意味を長く書く。`.repeat(20) })),
+  )
+  const screen = { i: "c9", d: "@matomezu/project-glossary:term-proposals", p: { project: project.id } }
+  await page.goto(placeUrl([controlCenterScreen, screen], ["c1", "c9"]))
+  const list = page.getByRole("navigation", { name: "確認待ち" })
+  const card = (word: string) => page.getByRole("region", { name: word, exact: true })
+  const adopt = page.getByRole("button", { name: "採用する", exact: true })
+  const top = async (of: Locator) => (await of.boundingBox())!.y
+  await expect(adopt).toBeVisible()
+  for (const width of [480, 400, 300]) {
+    await page.setViewportSize({ width, height: 700 })
+    await expect.poll(async () => (await top(card("甲語"))) > (await top(list))).toBe(true)
+    for (const button of await card("甲語").getByRole("button").all()) await expect(button).toBeInViewport({ ratio: 1 })
+  }
+  // 一覧の末尾の語も、一覧の中を送って選べる
+  await list.getByRole("button", { name: "辛語" }).click()
+  await expect(card("辛語")).toBeVisible()
+  await list.getByRole("button", { name: "甲語" }).click()
+
+  const heading = (word: string) => card(word).getByRole("heading", { name: word })
+  await card("甲語").getByText("中身", { exact: true }).scrollIntoViewIfNeeded()
+  await expect(heading("甲語")).not.toBeInViewport()
+  await adopt.click()
+  await expect(heading("乙語")).toBeInViewport({ ratio: 1 })
 })
 
 test("「N 語を全部採用」は確認ダイアログを出し、書いている途中の語が在る間は押せず、採用できない語が在れば知らせて止め、断ったら残りを全部採用する。意味のバッククォートは等幅で見せる。確認待ちが無くなったら「閉じる」で閉じる", async ({

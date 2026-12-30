@@ -168,8 +168,12 @@ func (c *serveCmd) Run() error {
 	// 追加プラグインは、書庫を開く前に変換して渡す（立つときの確かめから、追加プラグインの物を機能台帳に入れて行う）。
 	// 変換できないか台帳アセンブルで食い違う追加プラグインは外して立て、理由をログに残す（ほかのブックまで開けなくしない）
 	// 外した物は常駐が覚え、設定画面の追加プラグインの行と AI の actions の warning に出す
+	// 前に動いた常駐が、入れ替えか取り外しの途中で落ちていれば、先に片付ける
+	if err := plugin.RestoreUnfinished(h.PluginsDir()); err != nil {
+		fmt.Fprintln(os.Stderr, "plugin: could not put back what an unfinished install or uninstall left:", err)
+	}
 	// --plugin の物は、保管庫フォルダに写してから（入れる。中身が写した物と同じなら何もしない）、入れた物を読む
-	reinstalled, dropped := installFlagged(h.PluginsDir(), c.Plugin, eng.Modules(), eng.Builtin)
+	reinstalled, dropped, settle := installFlagged(h.PluginsDir(), c.Plugin, eng.Modules(), eng.Builtin)
 	installed, err := plugin.InstalledDirs(h.PluginsDir())
 	if err != nil {
 		return err
@@ -188,6 +192,7 @@ func (c *serveCmd) Run() error {
 	if err != nil {
 		return err
 	}
+	settle()
 	for _, d := range dropped {
 		hub.NoteDropped(d.dir, d.err)
 	}
@@ -214,7 +219,7 @@ func (c *serveCmd) Run() error {
 	hub.SetCommand(typedName("matomezu"))
 	var programs []server.AIProgram
 	for _, p := range aiInstalls(typedName) {
-		programs = append(programs, server.AIProgram{ID: p.name, Title: p.title, Command: p.command, AsksHookTrust: p.asksHookTrust, Open: p.open})
+		programs = append(programs, server.AIProgram{ID: p.name, Title: p.title, Command: p.command, AsksHookTrust: p.asksHookTrust, Tips: p.tips, Open: p.open})
 	}
 	hub.SetAIPrograms(programs)
 	hub.SetBackups(server.Backups{
@@ -668,7 +673,7 @@ func backupPolicy(h *home.Home) storage.BackupPolicy {
 	return storage.BackupPolicy{Dir: h.BackupsDir(), Keep: s.Keep}
 }
 
-// backupSettings は、保管庫 h のバックアップの設定を、画面とやり取りする形で
+// backupSettings は、保管庫 h のバックアップの設定を、server の口に渡す形で
 func backupSettings(h *home.Home) (server.BackupSettings, error) {
 	s, err := h.ReadBackupSettings()
 	daily := server.BackupDailyOn
@@ -678,7 +683,7 @@ func backupSettings(h *home.Home) (server.BackupSettings, error) {
 	return server.BackupSettings{Daily: daily, Keep: s.Keep, Dir: s.Dir}, err
 }
 
-// configureBackups は、画面から受けた設定 s を保管庫 h に書く。置き場（空なら既定）に書けなければ断り、何も変えない
+// configureBackups は、設定 s（変えない項目も入った全部）を保管庫 h に書く。置き場（空なら既定）に書けなければ断り、何も変えない
 func configureBackups(h *home.Home, s server.BackupSettings) error {
 	dir := s.Dir
 	if dir == "" {
@@ -720,9 +725,11 @@ type notBuilt struct {
 }
 
 // installFlagged は、--plugin の開発者プロジェクト dirs を、保管庫フォルダ root に順に写す（インストールと同じく確かめ、だめなら前の写しを残す）。
-// 中身が写した物と同じなら何もしない。同じ id を名乗る 2 つ目からは写さない。返すのは写し直した物の id と、写せなかった物
-func installFlagged(root string, dirs []string, modules plugin.Modules, builtin func(id string) bool) (reinstalled []string, dropped []notBuilt) {
+// 中身が写した物と同じなら何もしない。同じ id を名乗る 2 つ目からは写さない。返すのは写し直した物の id と、写せなかった物と、
+// 写し直した物を無効に戻したあとに呼ぶ、入れ替えの終わり（その前に落ちたら、次に立つときに前の写しに戻る。新しいコードを有効のまま動かさない）
+func installFlagged(root string, dirs []string, modules plugin.Modules, builtin func(id string) bool) (reinstalled []string, dropped []notBuilt, settle func()) {
 	seen := map[string]bool{}
+	var finish []func()
 	for _, dir := range dirs {
 		id := plugin.ManifestID(dir)
 		if id != "" && seen[id] {
@@ -744,8 +751,12 @@ func installFlagged(root string, dirs []string, modules plugin.Modules, builtin 
 			dropped = append(dropped, notBuilt{dir, err})
 			continue
 		}
-		done()
+		finish = append(finish, done)
 		reinstalled = append(reinstalled, b.Manifest.ID)
 	}
-	return reinstalled, dropped
+	return reinstalled, dropped, func() {
+		for _, done := range finish {
+			done()
+		}
+	}
 }

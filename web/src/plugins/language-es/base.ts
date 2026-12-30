@@ -497,6 +497,8 @@ export const ES_BASE = {
   "@matomezu/base:Image {n} of {count}": "Imagen {n} de {count}",
   "@matomezu/base:Images": "Imágenes",
   "@matomezu/base:Next image": "Siguiente",
+  "@matomezu/base:Original size": "Tamaño original",
+  "@matomezu/base:Whole image": "Imagen completa",
   "@matomezu/base:Previous image": "Anterior",
   "@matomezu/base:Remove image {n}": "Quitar la imagen {n}",
   "@matomezu/base:Show image {n} large": "Mostrar la imagen {n} en grande",
@@ -636,6 +638,7 @@ export const ES_BASE = {
   "@matomezu/base:Answer sheet": "Hoja de respuestas",
   "@matomezu/base:Answer receipt": "Acuse de respuesta",
   "@matomezu/base:Loading": "Cargando…",
+  "@matomezu/base:Processing": "Procesando",
   "@matomezu/base:The questions and answers cannot be read": "Las preguntas y respuestas no se pueden leer",
   "@matomezu/base:This page cannot be read": "Esta página no se puede leer",
   "@matomezu/base:Questions": "Preguntas",
@@ -785,7 +788,7 @@ export const ES_BASE = {
   "@matomezu/base:Welcome": "Bienvenido",
   "@matomezu/base:How to use matomezu": "Cómo usar matomezu",
   "@matomezu/base:Help Center": "Centro de ayuda",
-  "@matomezu/base:{name} joined": "{name} se unió",
+  "@matomezu/base:Joined {name}": "Se unió a «{name}»",
   "@matomezu/base:The participant is not here any more": "El participante ya no está aquí",
   "@matomezu/base:Accept by taking over": "Aceptar retomando",
   "@matomezu/base:Accept a participant": "Aceptar a un participante",
@@ -794,6 +797,9 @@ export const ES_BASE = {
     "En el terminal donde instaló matomezu, ejecute este comando",
   "@matomezu/base:If {name} asks you to trust hooks in the first conversation, allow it":
     "Si {name} le pide confiar en los hooks en la primera conversación, permítalo",
+  "@matomezu/base:Tips": "Consejos",
+  "@matomezu/base:Without ~/.config/opencode/AGENTS.md, opencode also sends ~/.claude/CLAUDE.md (your personal instructions for Claude Code) to the model you use.\nIf you do not want that, make an AGENTS.md there (it can be empty).":
+    "Sin ~/.config/opencode/AGENTS.md, opencode también envía ~/.claude/CLAUDE.md (sus instrucciones personales para Claude Code) al modelo que usa.\nSi no lo desea, cree ahí un AGENTS.md (puede estar vacío).",
   "@matomezu/base:Open a new session in the AI program and ask it this":
     "Abra una sesión nueva en el programa de IA y pídale esto",
   "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":
@@ -1007,6 +1013,9 @@ export const ES_BASE = {
   "@matomezu/base:⚠ It is not found": "⚠ No se encuentra",
   "@matomezu/base:⚠ The zip is too large": "⚠ El zip es demasiado grande",
   "@matomezu/base:⚠ Drop the plugin's folder or a zip": "⚠ Suelte la carpeta del plugin o un zip",
+  "@matomezu/base:⚠ The folder could not be read": "⚠ No se pudo leer la carpeta",
+  "@matomezu/base:⚠ It does not fit this version of matomezu. Update the one that is older":
+    "⚠ No es compatible con esta versión de matomezu. Actualice el más antiguo de los dos",
   "@matomezu/base:⚠ It could not be read. Ask the AI for the reason": "⚠ No se pudo leer. Pida el motivo a la IA",
   '@matomezu/base:Install "{plugin}"?': '¿Instalar "{plugin}"?',
   "@matomezu/base:It replaces the installed {version} and is disabled again":
@@ -1038,6 +1047,12 @@ export const ES_BASE = {
     "⚠ Su dependencia {plugin} no está agregada. Instálela también",
   "@matomezu/base:⚠ Its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ Su dependencia {plugin} es v{version}, que no cumple {range}",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is not. Install it too":
+    "⚠ Su dependencia {plugin} está agregada, pero {needed}, que {plugin} necesita, no lo está. Instálela también",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is v{version}, which does not fit {range}":
+    "⚠ Su dependencia {plugin} está agregada, pero {needed}, que {plugin} necesita, es v{version}, que no cumple {range}",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but the dependencies of {plugin} form a loop":
+    "⚠ Su dependencia {plugin} está agregada, pero las dependencias de {plugin} forman un ciclo",
   "@matomezu/base:⚠ Its dependencies form a loop": "⚠ Sus dependencias forman un ciclo",
   "@matomezu/base:Install the older version": "Instalar la versión más antigua",
   "@matomezu/base:Replace the plugin": "Reemplazar",

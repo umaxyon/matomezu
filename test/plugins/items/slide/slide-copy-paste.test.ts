@@ -3,10 +3,12 @@
 import { expect, test } from "bun:test"
 import { pagesOf } from "../../../../web/src/core/book"
 import { NO_WINDOW_CLIP } from "../../../../web/src/core/clipboard"
+import { defineMessages } from "../../../../web/src/core/i18n/messages"
 import { screenOf } from "../../../../web/src/core/window"
 import { CLIPBOARD_KEYS } from "../../../../web/src/host-client/window-io"
 import { plainText } from "../../../../web/src/plugins/base"
 import { clipAt, type SlideClip, slideClipOfData } from "../../../../web/src/plugins/items/slide/clip"
+import { pluginKit } from "../../../../web/src/store/kit"
 import { SLIDE, testBinder, testBook, testPage, withSlide } from "../../../lineup"
 import { CORE_CATALOG, newStore } from "../../../support"
 
@@ -108,6 +110,29 @@ test("切り取りは消して写し、貼ると同じ位置に同じ項目で�
     { x: 200, y: 100 },
   ])
   expect(slide(store).map(s => s.props)).toEqual([{}, { text: "字" }])
+})
+
+test("切り取りの途中の 1 つが断られたら、1 つも消さず、写しも変えない", () => {
+  const kit = pluginKit("@ex/keep", defineMessages({ Kept: { en: "Kept", ja: "残す" } }))
+  const keep = kit.plugin({
+    permissions: [
+      kit.definePermission({
+        id: "keep",
+        title: "Kept",
+        aiDescription: "b is kept",
+        denies: () => false,
+        keeps: c =>
+          (c.kind === "page" ? [c.change] : c.kind === "folder" ? c.changes.pages : []).every(
+            p => !p.items.includes("b"),
+          ),
+      }),
+    ],
+  })
+  const store = newStore({ books: [slideBook()], added: [keep] })
+  store.actions.select("s1", ["a", "b"])
+  expect(command(store, "slide-cut")).toBe(true)
+  expect(slide(store).map(s => s.id)).toEqual(["a", "b"])
+  expect(windowClip(store)).toBeUndefined()
 })
 
 test("ページのタイプが slide に置けない形が混じれば、何も置かずにトーストで知らせる", () => {

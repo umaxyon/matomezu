@@ -3,6 +3,7 @@
 // 受け入れのダイアログの［キャンセル］は要求を終え、AI はキャンセルされたと分かる
 import { aiAuth, expect, type Page, test } from "./fixtures"
 import { joinParticipant, userPerform } from "./helpers/ai"
+import { afterFrames } from "./helpers/frames"
 import { openMailboxRow } from "./helpers/mail-row"
 import { pickFromMenu } from "./helpers/stage-menu"
 import { storedParticipantCalls, storedRecords, storedRecordTable } from "./helpers/stored"
@@ -67,9 +68,12 @@ const call = (page: Page, participant: string) =>
 const talk = (page: Page, sessionId: string, link: string) =>
   page.request.post("/api/ai/talked", { headers: aiAuth(), data: { sessionId, candidates: [link] } })
 
-// 受け入れたあとに出る、ようこそのダイアログを閉じる
+// 受け入れたあとに出る、ようこそのダイアログを閉じる。最初のプロジェクトを作る所が出ていれば、完了まで閉じられないので、プロジェクトを足して引っ込める
 async function closeWelcome(page: Page) {
   const welcome = page.getByRole("dialog", { name: "ようこそ" })
+  await expect(welcome).toBeVisible()
+  if (await welcome.getByRole("button", { name: "作る", exact: true }).isVisible())
+    await userPerform(page, "@matomezu/taskboard:project-add", { name: "P" })
   await welcome.getByRole("button", { name: "閉じる" }).click()
   await expect(welcome).toHaveCount(0)
 }
@@ -127,7 +131,7 @@ test("参加要求のしおりで受け入れるを押すと、名前・鳥・�
   await dialog.getByRole("button", { name: "受け入れる" }).click()
   await expect(dialog).toHaveCount(0)
   // ようこそのダイアログに、入れたワークルームの名前が出る
-  await expect(page.getByRole("dialog", { name: "ようこそ" })).toContainText("ひよこ が参加しました")
+  await expect(page.getByRole("dialog", { name: "ようこそ" })).toContainText("「ひよこ」に参加しました")
   await closeWelcome(page)
 
   // 受け入れた参加者の表に、決めた名前・鳥・配色が入る
@@ -162,8 +166,8 @@ test("参加要求のしおりで受け入れるを押すと、名前・鳥・�
 })
 
 // 参加要求を受け入れ、ようこそのダイアログを返す
-async function accept(page: Page, link: string, sessionName: string) {
-  await join(page, link, sessionName)
+async function accept(page: Page, link: string, sessionName: string, extra: Record<string, string> = {}) {
+  await join(page, link, sessionName, "", "", extra)
   const mail = await openRequest(page)
   await mail.getByRole("button", { name: "受け入れる" }).click()
   const dialog = page.getByRole("dialog", { name: JOINED })
@@ -172,7 +176,7 @@ async function accept(page: Page, link: string, sessionName: string) {
   return page.getByRole("dialog", { name: "ようこそ" })
 }
 
-test("プロジェクトが 1 つも無い間は、ようこそのダイアログにウェルカムステッパーを出して段の決めるボタンを主ボタンにし、作るとタスクボードに出て、用語集を使う・管理者を知らせる段を経て、完了で［閉じる］が主ボタンになり、次の受け入れでは出さない", async ({
+test("プロジェクトが 1 つも無い間は、ようこそのダイアログにプロジェクト作成ステッパーを出して段の決めるボタンを主ボタンにし、作るとタスクボードに出て、用語集を使う・管理者を知らせる段を経て、完了で［閉じる］が主ボタンになり、次の受け入れでは出さない", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -183,30 +187,46 @@ test("プロジェクトが 1 つも無い間は、ようこそのダイアロ�
   const firstWidth = await width()
   const make = welcome.getByRole("button", { name: "作る" })
   await expect(make).toBeDisabled()
-  // 主ボタンは［作る］で、［閉じる］はふつうのボタン
+  // 主ボタンは［作る］で、完了の段まで閉じられない（Esc を続けて押しても、外を押しても）
   await expect(make).toHaveClass(/submit/)
-  await expect(welcome.getByRole("button", { name: "閉じる" })).not.toHaveClass(/submit/)
+  await expect(welcome.getByRole("button", { name: "閉じる" })).toHaveCount(0)
+  const stays = async () => {
+    for (let i = 0; i < 3; i++) await page.keyboard.press("Escape")
+    await page.mouse.click(5, 5)
+    await expect(welcome).toBeVisible()
+  }
+  await stays()
+  // 段の並びとボタンの行の所は、段を進めても動かない
+  const places = () =>
+    welcome.evaluate(el => {
+      const y = (q: string) => Math.round(el.querySelector(q)?.getBoundingClientRect().top ?? -1)
+      return [y("ol"), y("h3"), y("section [class*=buttons]")]
+    })
+  const firstPlaces = await places()
   await expect(welcome).toContainText("番号は A-0001 から")
   await welcome.getByRole("textbox", { name: "プロジェクト名" }).fill("はじめての")
   await make.click()
-  await expect(welcome).toContainText("プロジェクト「はじめての」を作りました。")
   await expect(welcome.getByRole("radio", { name: /完成したら本線/ })).toBeChecked()
   expect(await width()).toBe(firstWidth)
-  // 段名・作成の知らせ・選択肢の文はそれぞれ 1 行で、操作ボタンも同じ高さに並ぶ
-  const lines = welcome.getByText(/^(Git の使い方|プロジェクト「はじめての」|チケット毎に)/)
+  await stays()
+  expect(await places()).toEqual(firstPlaces)
+  // 段名・見出し・選択肢の文はそれぞれ 1 行
+  const lines = welcome.getByText(/^(Git の使い方|チケット毎に)/)
   await expect(lines).toHaveCount(4)
   for (const line of await lines.all()) {
     expect(await line.evaluate(el => el.clientHeight / parseFloat(getComputedStyle(el).fontSize))).toBeLessThan(2)
   }
-  const buttons = welcome.getByRole("button", { name: /^(ワークフローを見る|キャンセル|確定)$/ })
-  await expect(buttons).toHaveCount(3)
-  const bounds = await buttons.evaluateAll(els => els.map(el => el.getBoundingClientRect()))
-  expect(Math.max(...bounds.map(b => b.top))).toBeLessThan(Math.min(...bounds.map(b => b.bottom)))
+  await expect(welcome.getByRole("button", { name: /^(ワークフローを見る|キャンセル)$/ })).toHaveCount(0)
   const viewport = page.viewportSize()
   if (viewport) {
     await page.setViewportSize({ width: 320, height: viewport.height })
     expect(await width()).toBeLessThanOrEqual(320)
     expect(await welcome.evaluate(el => el.scrollWidth)).toBe(await welcome.evaluate(el => el.clientWidth))
+    // 低い窓でも、決めるボタンまで届く
+    await page.setViewportSize({ width: viewport.width, height: 360 })
+    const apply = welcome.getByRole("button", { name: "確定", exact: true })
+    await apply.scrollIntoViewIfNeeded()
+    await expect(apply).toBeInViewport({ ratio: 1 })
     await page.setViewportSize(viewport)
   }
   await welcome.getByRole("button", { name: "確定", exact: true }).click()
@@ -214,13 +234,15 @@ test("プロジェクトが 1 つも無い間は、ようこそのダイアロ�
   const use = welcome.getByRole("button", { name: "使う", exact: true })
   await expect(use).toHaveClass(/submit/)
   expect(await width()).toBe(firstWidth)
+  expect(await places()).toEqual(firstPlaces)
   await use.click()
-  await expect(welcome).toContainText("プロジェクト用語集を使います。")
   // 管理者の段: 参加で管理者になった事を知らせ、［次へ］で完了の段へ
   await expect(welcome).toContainText("sub4_work が管理者になりました。")
   expect(await width()).toBe(firstWidth)
   await welcome.getByRole("button", { name: "次へ" }).click()
   await expect(welcome).toContainText("準備ができました！")
+  await expect(welcome).toContainText("プロジェクト「はじめての」を作りました。")
+  await expect(welcome).toContainText("プロジェクト用語集を使います。")
   expect(await width()).toBe(firstWidth)
   await expect(welcome.getByRole("button", { name: "閉じる" })).toHaveClass(/submit/)
   await expect
@@ -236,10 +258,26 @@ test("プロジェクトが 1 つも無い間は、ようこそのダイアロ�
   await expect(page.locator(`[data-board="${project?.id}"]`)).toContainText("はじめての")
 
   const next = await accept(page, "e2e-link-first-project-2", "sub5_work")
-  await expect(next).toContainText("が参加しました")
+  await expect(next).toContainText("「sub5_work」に参加しました")
   await expect(next).not.toContainText("matomezu へようこそ")
   expect(await next.evaluate(el => el.getBoundingClientRect().width)).toBeLessThan(firstWidth)
   await expect(next.getByRole("button", { name: "閉じる" })).toHaveClass(/submit/)
+})
+
+test("Git のリポジトリが無いフォルダの AI を受け入れて最初のプロジェクトを作ると、Git の段の初めの選択は「Git を使わない」", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  const welcome = await accept(page, "e2e-link-no-repository", "sub4_work", { repository: "none" })
+  await welcome.getByRole("textbox", { name: "プロジェクト名" }).fill("はじめての")
+  await welcome.getByRole("button", { name: "作る" }).click()
+  await expect(welcome.getByRole("radio", { name: "Git を使わない" })).toBeChecked()
+  await welcome.getByRole("button", { name: "確定", exact: true }).click()
+  await expect
+    .poll(async () =>
+      (await storedRecords<{ git?: string }>(page.request, "@matomezu/workflow:workflow")).map(w => w.git),
+    )
+    .toEqual(["none"])
 })
 
 test("セッション id を join で運ぶ AI（フックの無い AI）は、受け入れた直後から準備中でなく、呼ばれると最終アクセスが出る", async ({
@@ -499,8 +537,9 @@ test("頼まれた名前の参加要求を断ると、元の参加者はその�
   await join(page, "e2e-link-11", "新", "ひよこ")
   await page.getByRole("button", { name: REQUEST }).last().click()
   await page.getByRole("dialog", { name: REQUEST }).getByRole("button", { name: "断る" }).click()
-  const table = await participants(page)
-  expect(table).toMatchObject([{ id: old.participant, state: "joined", workroom: "ひよこ" }])
+  await expect
+    .poll(() => participants(page))
+    .toMatchObject([{ id: old.participant, state: "joined", workroom: "ひよこ" }])
 })
 
 test("生きている参加者のワークルームは引き継げない。断られ、要求も残らない", async ({ page }) => {
@@ -563,6 +602,13 @@ test("列は、呼ばれた時刻と参加の新しい順に並び、列に触�
   await page.locator("[data-workroom]").first().hover()
   await call(page, second.participant)
   await expect.poll(() => calledOf(second)).toBeTruthy()
+  // 呼ばれた知らせの後に送った名前の変更が画面に出れば、呼ばれた知らせも画面に届いている
+  const rooms = await storedRecordTable<{ name: string }>(page.request, "@matomezu/base:workroom")
+  const renamed = Object.entries(rooms).find(([, r]) => r.name === "かきく")![0]
+  const rename = await userPerform(page, "@matomezu/base:workroom-update", { name: "かきくけ" }, { record: renamed })
+  expect(rename).toMatchObject({ ok: true })
+  await expect(page.locator("[data-workroom]").filter({ hasText: "かきくけ" })).toHaveCount(1)
+  await afterFrames(page)
   await expect(page.locator("[data-workroom]").first()).toContainText(top)
   await page.mouse.move(0, 0)
   await expect.poll(followsTimes).toBe("follows")
@@ -661,16 +707,4 @@ test("起こす通り道の無い AI に知らせが溜まると、鳥の右下�
   }
   await page.request.get("/api/ai/books", { headers: receiver.headers })
   await expect(badge).toHaveCount(0)
-})
-
-test("初めのプロジェクトでワークフローを見ると案内を閉じ、Git は未設定のまま", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" })
-  await openFirstBook(page)
-  const welcome = await accept(page, "e2e-link-first-workflow", "workflow_room")
-  await welcome.getByRole("textbox", { name: "プロジェクト名" }).fill("試作")
-  await welcome.getByRole("button", { name: "作る", exact: true }).click()
-  await welcome.getByRole("button", { name: "ワークフローを見る" }).click()
-  await expect(welcome).toBeHidden()
-  await expect(page.getByRole("button", { name: "チケットを受けた", exact: true })).toBeVisible()
-  await expect(page.getByText("未設定", { exact: true })).toBeVisible()
 })

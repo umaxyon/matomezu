@@ -13,15 +13,17 @@ import (
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
-// noteJoinHost は参加者 id の常駐だけが持つ参加者の記録に、join の頼みに MCP が添えた AI のプログラムのプロセス id と、それが MCP を立てたときのセッション id を、
-// 送り先エッジとして書く（どれも空なら書かない。プロセスが替わるとフックが移す。followHost）。要求中の間も残す（受け入れ・断りの知らせの送り先エッジ。watch.go）。セッション id の結び直し（Host）には使わない。
+// noteJoinHost は参加者 id の常駐だけが持つ参加者の記録に、作業フォルダに Git のリポジトリがあるかを書き（noteRepositoryLocked）、
+// join の頼みに MCP が添えた AI のプログラムのプロセス id と、それが MCP を立てたときのセッション id を、
+// 送り先エッジとして書く（どれも空なら、送り先エッジは書かない。プロセスが替わるとフックが移す。followHost）。要求中の間も残す（受け入れ・断りの知らせの送り先エッジ。watch.go）。セッション id の結び直し（Host）には使わない。
 // MCP がセッションのプロセスを名乗っていれば、退室の見張りの宛てとしてその id と範囲の印も書く
 func (h *Hub) noteJoinHost(id string, req JoinRequest) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.noteRepositoryLocked(id, req.Repository)
 	if req.Host == "" && req.HostSession == "" && req.SessionPid == "" {
 		return
 	}
-	h.mu.Lock()
-	defer h.mu.Unlock()
 	n := h.participantNotes[id]
 	if req.Host != "" || req.HostSession != "" {
 		p := aiProgram{req.Host, req.HostSpace}.over(n.wakeTarget())
@@ -34,6 +36,21 @@ func (h *Hub) noteJoinHost(id string, req JoinRequest) {
 	}
 	h.participantNotes[id] = n
 	h.noteWakesLocked()
+}
+
+// noteRepositoryLocked は、参加者 id の記録に、join の頼みに MCP が添えた、作業フォルダに Git のリポジトリがあるかを書き、変われば窓に知らせる。
+// 頼みに無い・知らない値なら、分からないに戻す（前の頼みの値を残さない。h.mu を持って呼ぶ）
+func (h *Hub) noteRepositoryLocked(id, repository string) {
+	if repository != aiwire.RepositoryFound && repository != aiwire.RepositoryNone {
+		repository = ""
+	}
+	n := h.participantNotes[id]
+	if n.Repository == repository {
+		return
+	}
+	n.Repository = repository
+	h.participantNotes[id] = n
+	h.announceLive(id)
 }
 
 // noteSession は参加者 id の常駐だけが持つ参加者の記録に、join で MCP が運んだセッション id を結ぶ（空なら何もしない）。
@@ -500,7 +517,9 @@ func (h *Hub) ConversationParticipant(session string, p aiProgram) string {
 	return h.callerIn(session, p, false)
 }
 
-// callerIn は、SessionParticipant と ConversationParticipant の中身。byProgram なら、session に結ばれた参加者が無いとき、プロセス id で引く
+// callerIn は、SessionParticipant と ConversationParticipant の中身。byProgram なら、session に結ばれた参加者が無いとき、プロセス id で引く。
+// プロセス id で引いた参加者が session の会話をもう離れていて（LeftSessions）、送り先エッジが同じプログラムなら、送り先エッジのセッション id は書き直さない:
+// session は MCP を立てたときの古い会話の物で、通り道を立てた会話の物とは限らない（常駐を起動し直して通り道が開き直される前の呼び出しで書き直すと、開き直した通り道が届かなくなる）
 func (h *Hub) callerIn(session string, p aiProgram, byProgram bool) string {
 	if session == "" {
 		return ""
@@ -512,13 +531,17 @@ func (h *Hub) callerIn(session string, p aiProgram, byProgram bool) string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	found := h.sessionParticipantHeld(records, session)
-	if found == "" && byProgram {
+	byHost := found == "" && byProgram
+	if byHost {
 		found = h.hostParticipantHeld(records, p)
 	}
 	if found == "" {
 		return ""
 	}
 	n := h.participantNotes[found]
+	if byHost && n.WakeSession != "" && p.is(n.wakeTarget()) && slices.Contains(n.LeftSessions, session) {
+		session = n.WakeSession
+	}
 	if target := p.over(n.wakeTarget()); (target != n.wakeTarget() || n.WakeSession != session) && !h.wakeReachKept(found) {
 		n.WakeHost, n.WakeHostSpace, n.WakeSession = target.Host, target.Space, session
 		logWake("participant %s is reached at host %q, space %q, session %q (call)", found, p.Host, p.Space, session)

@@ -24,10 +24,10 @@ import { playersSeenFrom, relayDecision } from "../../reversi/game/peer"
 
 let n = 0
 const NOW = "2026-11-30T00:00:00.000Z"
-const ctxOf = (received?: object, keys?: object) =>
-  ({ newId: () => `id${++n}`, now: NOW, received, keys, actor: { kind: "user" } }) as never
-const fromHost = (hostId: string, kind: "user" | "ai" = "user", inReplyTo?: string) => ({
-  envelope: "e",
+const ctxOf = (received?: object, keys?: object, records?: object) =>
+  ({ newId: () => `id${++n}`, now: NOW, received, keys, records, actor: { kind: "user" } }) as never
+const fromHost = (hostId: string, kind: "user" | "ai" = "user", inReplyTo?: string, envelope = "e") => ({
+  envelope,
   from: kind === "user" ? { kind, hostId } : { kind, workroom: "b_ai", hostId },
   inReplyTo,
   plugin: "@umaxyon/minigames",
@@ -156,7 +156,10 @@ test("on two hosts, accept and play in turn; sending the same move again is alre
   const quit = run(GAME_END, a, {})?.payloads?.[0] as Sent
   expect(quit.to).toEqual({ receiver: "@umaxyon/minigames:reversi-relay-end", on: b.id, hostId: "B" })
   expect(quit.args).toEqual({ reason: "ended" })
-  expect(quit.undelivered).toBeUndefined()
+  // Without an undelivered result, a host that cannot be reached (such as one no longer paired) would refuse the whole end
+  expect(quit.undelivered).toEqual({ receiver: UNDELIVERED, on: a.id })
+  const over = game(run(GAME_END, a, {}))
+  expect(game(run(GAME_UNDELIVERED, over, { envelope: quit.id, reason: "refused" }))).toEqual(over)
   expect(receives(quit.to.receiver)).toBe("messages")
   expect(game(run(GAME_RELAY_END, b, quit.args ?? {}, ctxOf(fromHost("A"))))).toMatchObject({
     status: "ended",
@@ -221,7 +224,9 @@ test("refusing or quitting while waiting to accept tells the other side, and if 
   const started = run(GAME_START, "none", { players })
   const a = game(started)
   const invite = started?.payloads?.[0] as Sent
-  const b = game(run(GAME_INVITE_RECEIVE, "none", invite.args ?? {}, ctxOf(fromHost("A"), {})))
+  const b = game(
+    run(GAME_INVITE_RECEIVE, "none", invite.args ?? {}, ctxOf(fromHost("A", "user", undefined, invite.id), {})),
+  )
   const declined = run(GAME_DECLINE, b, {})
   expect(game(declined).status).toBe("ended")
   const end = declined?.payloads?.[0] as Sent
@@ -232,8 +237,16 @@ test("refusing or quitting while waiting to accept tells the other side, and if 
   const cancelled = run(GAME_END, a, {})
   expect(game(cancelled).endReason).toBe("cancelled")
 
-  // Quitting while waiting to accept sends nothing because the id of the other side's copy is not known, and refuses the acceptance from the other side. The other side ends with that undelivered result
-  expect(cancelled?.payloads).toEqual([])
+  // Quitting while waiting to accept reaches the copy on the other side, which has the id of the invitation
+  const cancel = cancelled?.payloads?.[0] as Sent
+  expect(cancel.to).toEqual({ receiver: "@umaxyon/minigames:reversi-relay-end", on: b.id, hostId: "B" })
+  expect(cancel.args).toEqual({ reason: "cancelled" })
+  expect(game(run(GAME_RELAY_END, b, cancel.args ?? {}, ctxOf(fromHost("A"))))).toMatchObject({
+    status: "ended",
+    endReason: "peer-cancelled",
+  })
+
+  // If the cancellation did not reach the other side, its acceptance is refused here, and the other side ends with that undelivered result
   const acc = run(GAME_ACCEPT, b, {})
   const accLetter = acc?.payloads?.[0] as Sent
   expect(run(GAME_RELAY_ACCEPT, game(cancelled), accLetter.args ?? {}, ctxOf(fromHost("B")))?.declined).toBeTruthy()
@@ -247,7 +260,62 @@ test("refusing or quitting while waiting to accept tells the other side, and if 
   expect(lost.endReason).toBe("not-accepted")
 })
 
-test("if the move to the paired host is undelivered, it stops, and Continue sends the same move again. Wait extends by 1 minute", () => {
+test("an invitation whose id a game here has already is refused, so it does not replace that game", () => {
+  const players: [Player, Player] = [{ kind: "user" }, { kind: "user", hostId: "B" }]
+  const invite = run(GAME_START, "none", { players })?.payloads?.[0] as Sent
+  const had = { "@umaxyon/minigames:reversi-game": { [invite.id]: { status: "ended" } } }
+  const from = fromHost("A", "user", undefined, invite.id)
+  expect(run(GAME_INVITE_RECEIVE, "none", invite.args ?? {}, ctxOf(from, had))?.declined).toBeTruthy()
+})
+
+test.each(["awaiting-peer", "awaiting-user", "playing", "stopped"] as const)(
+  "while a game with a paired host is %s, no other game starts, with a paired host or here; once it ends, one does",
+  status => {
+    const withHost: [Player, Player] = [{ kind: "user" }, { kind: "user", hostId: "B" }]
+    const here: [Player, Player] = [{ kind: "user" }, { kind: "user" }]
+    const g: Game = { ...game(run(GAME_START, "none", { players: withHost })), status }
+    const having = (one: Game) => ctxOf(undefined, undefined, { "@umaxyon/minigames:reversi-game": { [one.id]: one } })
+    for (const players of [withHost, here]) {
+      expect(run(GAME_START, "none", { players }, having(g))?.declined).toContain("End the game with the paired host")
+      expect(run(GAME_START, "none", { players }, having({ ...g, status: "ended" }))?.next).toBeTruthy()
+    }
+  },
+)
+
+// A's AI (1P) puts, B's user has no place to put, and it is A's AI's turn again
+test("after a pass, Resume sends the AI on turn its letter again, together with the move to the paired host", () => {
+  const g: Game = {
+    id: "g",
+    players: [
+      { kind: "ai", workroom: "a_ai" },
+      { kind: "user", hostId: "B" },
+    ],
+    board: `122.....2${".".repeat(55)}`,
+    turn: 1,
+    status: "playing",
+    waiting: "w",
+    moves: [],
+    startedAt: NOW,
+    peer: { hostId: "B", game: "bg" },
+  }
+  const reply = { envelope: "r", from: { kind: "ai", workroom: "a_ai" }, inReplyTo: "w", plugin: "@umaxyon/minigames" }
+  const moved = run(GAME_MOVE_RECEIVE, g, { x: 3, y: 0 }, ctxOf(reply))
+  const [move, letter] = (moved?.payloads ?? []) as [Sent, Sent]
+  expect(game(moved).turn).toBe(1)
+  for (const lost of [move, letter]) {
+    const stopped = game(run(GAME_UNDELIVERED, game(moved), { envelope: lost.id, reason: "no-answer" }))
+    expect(stopped.status).toBe("stopped")
+    const resumed = run(GAME_RESUME, stopped, {})
+    expect(resumed?.payloads?.map(p => p.to.workroom ?? p.to.hostId)).toEqual(["B", "a_ai"])
+    expect(game(resumed)).toMatchObject({
+      status: "playing",
+      relay: { envelope: resumed?.payloads?.[0]?.id },
+      waiting: resumed?.payloads?.[1]?.id,
+    })
+  }
+})
+
+test("if the move to the paired host is undelivered, it stops, and Resume sends the same move again. Wait extends by 1 minute", () => {
   const players: [Player, Player] = [{ kind: "user" }, { kind: "user", hostId: "B" }]
   let a = game(run(GAME_START, "none", { players }))
   a = game(run(GAME_RELAY_ACCEPT, a, { game: "bg" }, ctxOf(fromHost("B"))))

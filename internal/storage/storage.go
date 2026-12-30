@@ -10,6 +10,7 @@ package storage
 import (
 	"encoding/json"
 	"errors"
+	"reflect"
 )
 
 // Page は、置いたページ 1 枚。Version は書くたびに 1 つ上がる（最初に書いたときが 1）
@@ -166,8 +167,29 @@ type Batch struct {
 	Records           []RecordWrite   // 変えるレコード（1 回の Perform が変えた全部）
 	SearchTexts       []SearchText    // 変える探す文字（レコードと同じ 1 回の書き込みで）
 	Counters          []Counter       // 番号を進めた区切り（レコードを書くのと同じ 1 回の書き込みで）
+	Performed         *PerformedBulk  // このまとまりを書かせた、窓のアクションバルクの番号と結果（同じ 1 回の書き込みで。無ければ nil）
 	// Progress は、書いている間に、済んだ割合（0〜1）で何度か呼ぶ（要らなければ nil）
 	Progress func(part float64)
+}
+
+// PerformedBulk は、利用者 User の、行い終えたアクションバルクの番号 Key とアクションごとの結果 Results（JSON の並び）。書くと、新しい方から Keep 件を残して古い物を消す
+type PerformedBulk struct {
+	User    string
+	Key     string
+	Results json.RawMessage
+	Keep    int
+}
+
+// empty は、書く物が 1 つも無いか（項目を足しても見落とさないよう、Progress のほかの全部の項目を見る）
+func (b Batch) empty() bool {
+	b.Progress = nil
+	v := reflect.ValueOf(b)
+	for i := range v.NumField() {
+		if f := v.Field(i); f.Kind() == reflect.Slice && f.Len() > 0 || f.Kind() != reflect.Slice && !f.IsZero() {
+			return false
+		}
+	}
+	return true
 }
 
 // steps は、ページ・フォルダ・レコード・探す文字を 1 つ書くたびに呼んで、Progress に割合を知らせる関数
@@ -184,7 +206,7 @@ func (b Batch) steps() func() {
 
 // Storage は置き場所（何を持つかは package の説明）。設定と、常駐だけが持つ参加者の記録・外れた参加者の記録は利用者ごとに、アノテーションはページごとに持つ
 type Storage interface {
-	// Apply は b の全部を 1 つのまとまりとして書く。途中で 1 つでも失敗（版の違いも）したら、何も書かない。版が違うときは ErrConflict
+	// Apply は b の全部を 1 つのまとまりとして書く（書く物が無ければ、書き始めない）。途中で 1 つでも失敗（版の違いも）したら、何も書かない。版が違うときは ErrConflict
 	Apply(b Batch) error
 	// Pages は置いてある全部のページ、Folders は全部のフォルダ（どちらも id の順。ゴミ箱のブックの分も）
 	Pages() ([]Page, error)
@@ -222,6 +244,8 @@ type Storage interface {
 	// ResidentRecord は利用者の常駐だけが持つ記録のうち、起動し直しても残す物の 1 つ（記録の名前 name ごと。JSON のまま。無ければ nil）。アクションを通さない記録
 	ResidentRecord(user, name string) (json.RawMessage, error)
 	PutResidentRecord(user, name string, body json.RawMessage) error
+	// PerformedBulks は、利用者の行い終えたアクションバルクの番号と結果（Batch の Performed で書いた物。書いた順。Keep は 0）
+	PerformedBulks(user string) ([]PerformedBulk, error)
 	// Annotations はページの id ごとのアノテーションの並び（JSON のまま。1 つも無いページは無い）
 	Annotations() (map[string]json.RawMessage, error)
 	// RecordAnnotations はレコードごとのアノテーションの並び（JSON のまま。1 つも無いレコードは無い）

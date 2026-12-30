@@ -1,6 +1,7 @@
 // AI に伝えるスタンドの状態: 書いている伝言・タブ・送り先
 
 import type { Anchors } from "../../../core/annotation"
+import { batchesAfter, type ImageBatch } from "../image-attach/image-batch"
 import { kit } from "../kit"
 import { NEW_NOTE } from "./ids"
 import type { NoteOn } from "./note-on"
@@ -11,8 +12,9 @@ import type { NoteRequest } from "./request"
 // 添えた画像 images（無ければ無し）・読んだら消すか removeOnRead（開いたときはいつもオン）と、
 // スパンを選んだときのそのフィールドの字 texts（フィールド → 字。書いている間に字が変われば、スパンをその字から今の字へ写す。newNoteAnchors）を持ち、
 // 付けた伝言は、書き直している文 text と画像の並び images（直していなければ無い）だけを持つ。開いたページを離れても持ち続け、戻ると同じスタンドを出す
-// （同じページを 2 つのステージで開いていれば、カレントのステージに出す）
-export type NoteStandState = { on: NoteOn } & (
+// （同じページを 2 つのステージで開いていれば、カレントのステージに出す）。
+// putting は、このスタンドで置いている最中の画像のまとまり（無ければ無し）。ある間は送れない
+export type NoteStandState = { on: NoteOn; putting?: readonly ImageBatch[] } & (
   | {
       note: typeof NEW_NOTE
       anchors: Anchors
@@ -45,6 +47,14 @@ export const NO_RECIPIENT = ""
 export const NOTE_LAST_RECIPIENT = kit.definePluginStateOf<string>()({ id: "note-last-recipient", scope: "window" })
 
 export type NewNoteState = Extract<NoteStandState, { note: typeof NEW_NOTE }>
+
+// スタンド stand で、画像のまとまり batch を置き始めた（running が真）か、置き終えたあとの状態。置き終えたのが、このスタンドで置き始めた物でなければ変えない
+export function withImageBatch(stand: NoteStandState, batch: ImageBatch, running: boolean): NoteStandState {
+  const { putting = [], ...rest } = stand
+  const left = batchesAfter(putting, batch, running)
+  if (left === putting) return stand
+  return (left.length > 0 ? { ...rest, putting: left } : rest) as NoteStandState
+}
 
 // 新しく書く伝言か
 export const isNewNote = (stand: NoteStandState): stand is NewNoteState => stand.note === NEW_NOTE

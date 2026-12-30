@@ -1,15 +1,14 @@
 // ホストのエンジンでのフォローステップ: 応じた変わりが利用者の直している物（編集ロック）に当たれば、利用者のアクションでも断る。
 // 通れば、応じて変えたレコードを AI への知らせ（notice）に書く。行った AI のワークルームに宛てた常駐メッセージも notice に書く
 import { expect, test } from "bun:test"
-import { USER } from "../../web/src/core/actor"
 import { performIn, type World } from "../../web/src/core/perform-world"
-import { withCounters, withRecords } from "../../web/src/core/records"
+import { withRecords } from "../../web/src/core/records"
 import "../../web/src/engine/engine"
-import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { WORKROOM } from "../../web/src/plugins/base/participant/workroom"
 import { CURRENT_WORK } from "../../web/src/plugins/taskboard/current-work"
 import type { Project } from "../../web/src/plugins/taskboard/project"
-import { CORE_CATALOG, unmarked } from "../support"
+import { actionCtx, sequence, unmarked } from "../support"
+import { afterAction } from "../world"
 
 const engine = globalThis as unknown as { matomezuPerform(input: string): string }
 const T = (id: string) => `@matomezu/taskboard:${id}`
@@ -17,19 +16,11 @@ const T = (id: string) => `@matomezu/taskboard:${id}`
 // ワークルーム 1 つと、それを担当に持つ作業中でないレーンのチケット 1 枚
 function board() {
   let w: World = { pages: {}, folders: {}, settings: {}, annotations: {}, records: {}, counters: {} }
-  let n = 0
+  const newId = sequence()
   const user = (action: string, args: unknown) => {
-    const done = performIn(w, action, args, undefined, {
-      catalog: CORE_CATALOG,
-      controlCenter: BUILTIN_CONTROL_CENTER as never,
-      lang: "en",
-      newId: () => `n${++n}`,
-      now: "2026-11-22T00:00:00.000Z",
-      today: "2026-11-22",
-      actor: USER,
-    })
+    const done = performIn(w, action, args, undefined, actionCtx({ newId, now: "2026-11-22T00:00:00.000Z" }))
     if (!done.ok) throw new Error(JSON.stringify(done))
-    w = { ...w, records: withRecords(w.records, done.records ?? []), counters: withCounters(w.counters, done.counters) }
+    w = afterAction(w, done)
     return done.result as Record<string, string>
   }
   const room = user("@matomezu/base:workroom-add", { name: "a", bird: "@matomezu/base:bird-kind-inko" })
@@ -111,22 +102,14 @@ test("今の作業が替わった常駐メッセージは、行ったのが AI �
 // ストーリーを消す（チケットに付けたストーリーを、消えた先の片付けが外す）。watched なら、利用者がそのチケットを直している
 const removeStory = (watched: boolean, byAi: boolean) => {
   const { room, ticket, records } = board()
-  let n = 0
+  const newId = sequence()
   const at = (action: string, args: unknown, on?: { record: string }, rs = records) => {
     const done = performIn(
       { pages: {}, folders: {}, settings: {}, annotations: {}, records: rs, counters: {} },
       action,
       args,
       on,
-      {
-        catalog: CORE_CATALOG,
-        controlCenter: BUILTIN_CONTROL_CENTER as never,
-        lang: "en",
-        newId: () => `s${++n}`,
-        now: "2026-11-22T00:00:00.000Z",
-        today: "2026-11-22",
-        actor: USER,
-      },
+      actionCtx({ newId, now: "2026-11-22T00:00:00.000Z" }),
     )
     if (!done.ok) throw new Error(JSON.stringify(done))
     return withRecords(rs, done.records ?? [])

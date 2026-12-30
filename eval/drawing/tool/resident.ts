@@ -6,7 +6,7 @@ import { chmodSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync
 import { join, resolve } from "node:path"
 import type { Resident } from "./programs"
 import { goBuild } from "../../../scripts/go-build"
-import { copyPluginFiles, webBuild } from "../../../scripts/web-build"
+import { buildWeb } from "../../../scripts/web-build"
 
 
 // 実行ファイルを作る（rebuild で作り直す）
@@ -24,22 +24,21 @@ export async function ensureBinary(cache: string, rebuild: boolean): Promise<str
 export async function ensureScreen(cache: string, rebuild: boolean): Promise<string> {
   const out = resolve(cache, "screen")
   if (rebuild || !existsSync(join(out, "index.html"))) {
-    const run = async (cmd: string[]) => {
-      const code = await Bun.spawn(cmd, { stdout: "inherit", stderr: "inherit" }).exited
-      if (code !== 0) throw new Error(`画面を作れなかった（${cmd.join(" ")}: ${code}）`)
-    }
-    await run(webBuild(out, "production"))
-    copyPluginFiles(out)
-    await run(["bun", "scripts/fonts.ts", "copy", join(out, "fonts")])
-    await run(["bun", "scripts/emoji.ts", "copy", out])
+    const code = await buildWeb(out, "production")
+    if (code !== 0) throw new Error(`画面を作れなかった（${code}）`)
   }
   return out
 }
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
-// 試しの常駐を立て、利用者として動く画面 cookie を取る。screen を渡せば画面つきで（無ければ空の画面のフォルダで）。log を渡せば、常駐の標準エラーをそのファイルに足す
-export async function startResident(root: string, binary: string, screen?: string, log?: string): Promise<Resident> {
+// 試しの常駐を立て、利用者として動く画面 cookie を取る。screen を渡せば画面つきで（無ければ空の画面のフォルダで）。常駐の標準エラーは log のファイルに足す（パイプで受けると、読む者がいないので、溜まったところで常駐が止まる）
+export async function startResident(
+  root: string,
+  binary: string,
+  screen?: string,
+  log = resolve(root, ".cache", "resident.log"),
+): Promise<Resident> {
   const home = resolve(root, ".home")
   const cache = resolve(root, ".cache")
   const web = screen ?? join(cache, "web")
@@ -61,7 +60,7 @@ export async function startResident(root: string, binary: string, screen?: strin
       MATOMEZU_HOME: home,
       MATOMEZU_DEV_GUIDES: guidesFile,
     },
-    stdio: ["ignore", "ignore", log ? openSync(log, "a") : "pipe"],
+    stdio: ["ignore", "ignore", openSync(log, "a")],
   })
   const deadline = Date.now() + 60_000
   for (;;) {

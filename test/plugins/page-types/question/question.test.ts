@@ -6,11 +6,9 @@ import { findBinder, findPage, NO_BINDER, NO_PAGE } from "../../../../web/src/co
 import { type BulkAction, performBulk } from "../../../../web/src/core/bulk"
 import { HOME_ID } from "../../../../web/src/core/folders"
 import { bookOf } from "../../../../web/src/core/folders-books"
-import { withChanges } from "../../../../web/src/core/folders-changes"
 import { type PerformedIn, performIn, type World } from "../../../../web/src/core/perform-world"
 import type { ItemPage } from "../../../../web/src/core/placed"
 import { sourceOf } from "../../../../web/src/core/record-source"
-import { withCounters, withRecords } from "../../../../web/src/core/records"
 import { aiCatalog } from "../../../../web/src/engine/ai-catalog"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
 import { ANSWER_SHEET, type AnswerSheet } from "../../../../web/src/plugins/base/answer-sheet"
@@ -39,6 +37,7 @@ import {
 import { assemble } from "../../../../web/src/store/plugin"
 import { yardWorld } from "../../../backyard"
 import { CORE_CATALOG, sequence, unmarked } from "../../../support"
+import { afterAction } from "../../../world"
 
 const QUESTION = "@matomezu/question:question"
 const ASK = "@matomezu/question:question-ask"
@@ -49,16 +48,9 @@ type Done = PerformedIn & { result?: Record<string, unknown>; payloads?: unknown
 // worker-books にワークルーム r1 のワーカーブック b1 が在る状態に、利用者がワークルームを足し（ワーカーブックはまだ無い）、行う口を添えた物
 function world() {
   let w: World = yardWorld()
-  const ids = sequence("n")
+  const ids = sequence()
   const apply = (done: PerformedIn) => {
-    if (done.ok)
-      w = {
-        ...w,
-        ...(done.changes ? withChanges(w, done.changes) : {}),
-        ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
-        ...(done.annotations ? { annotations: { ...w.annotations, ...done.annotations } } : {}),
-        counters: withCounters(w.counters, done.counters),
-      }
+    if (done.ok) w = afterAction(w, done)
     return done
   }
   const ctx = (actor: Actor) => ({
@@ -209,6 +201,20 @@ test("図の大きさ（範囲 × 倍率）が 1360×1020 を超えれば、聞�
     detail: expect.stringContaining("must be at most 1360x1020"),
   })
   expect(ask({ area: { x: 0, y: 0, w: 1000, h: 500 } }).ok).toBe(true)
+})
+
+test("図の元のページが、そのワーカーブックに無ければ断る（在るブックのページでも）", () => {
+  const { act, ai } = world()
+  const other: Actor = { kind: "ai", workroom: { id: "r1" } }
+  const elsewhere = act(other, "@matomezu/base:worker-page-add", { type: "@matomezu/drawing:drawing", title: "別" })
+  expect(elsewhere.ok).toBe(true)
+  for (const page of [(elsewhere.result as { page: string }).page, "nowhere"])
+    expect(
+      act(ai, ASK, {
+        title: "相談",
+        questions: [{ ...NAME, scrap: { page, area: { x: 0, y: 0, w: 200, h: 100 } } }],
+      }),
+    ).toMatchObject({ ok: false, detail: expect.stringContaining("is not a page of that worker book") })
 })
 
 test("ワーカーブックが在れば、その最後にクエスチョンを足す。問いは 5 つまで", () => {

@@ -183,10 +183,30 @@ func TestToolsDoNotDependOnTheCatalog(t *testing.T) {
 	}
 }
 
+// 作業の有無を AI が応答中かどうかと取り違えないように、公開する説明で区別する。
+func TestListWorkroomsActivityDescription(t *testing.T) {
+	got := talk(t, &fakeAPI{}, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
+	for _, one := range got[0]["result"].(map[string]any)["tools"].([]any) {
+		tool := one.(map[string]any)
+		if tool["name"] != "list_workrooms" {
+			continue
+		}
+		desc := tool["description"].(string)
+		for _, want := range []string{"working means the workroom has current work", "idle means it has none", "does not tell you whether the AI is responding"} {
+			if !strings.Contains(desc, want) {
+				t.Errorf("list_workrooms description missing %q", want)
+			}
+		}
+		return
+	}
+	t.Fatal("list_workrooms missing from tools/list")
+}
+
 func TestJoinRulesAndRequest(t *testing.T) {
 	api := &fakeAPI{answer: `{"ok":true,"participant":"p7"}`}
 	// ADE のワークスペースの名前と AI の UI は AI が渡さず、MCP が添える
-	joining := Joining{Env: "wsl-linux", AdeWorkspace: func() string { return "5.M-0167 作業" }, AiUi: "desktop"}
+	joining := Joining{Env: "wsl-linux", AdeWorkspace: func() string { return "5.M-0167 作業" }, AiUi: "desktop",
+		Repository: func(session string) string { return map[string]string{"S1": "none"}[session] }}
 	got := talkAt(t, api, func() string { return "" }, joining,
 		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"join_rules","arguments":{}}}`,
 		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"join","arguments":{"model":"unknown","link":"L1"},"_meta":{"sessionId":"S1","x-turn":{"model":"gpt-6"}}}}`,
@@ -197,7 +217,7 @@ func TestJoinRulesAndRequest(t *testing.T) {
 	if !slices.Equal(api.gets, []string{"api/ai/join-rules"}) || api.sent[0] != "" {
 		t.Fatalf("join_rules calls = %v, participants = %v", api.gets, api.sent)
 	}
-	want := `api/ai/join {"adeWorkspace":"5.M-0167 作業","ai":"unknown","aiUi":"desktop","env":"wsl-linux","link":"L1","model":"gpt-6","sessionId":"S1","sessionName":""}`
+	want := `api/ai/join {"adeWorkspace":"5.M-0167 作業","ai":"unknown","aiUi":"desktop","env":"wsl-linux","link":"L1","model":"gpt-6","repository":"none","sessionId":"S1","sessionName":""}`
 	if !slices.Equal(api.posts, []string{want}) || textOf(got[1]) != `{"participant":"p7"}` {
 		t.Fatalf("join = %v, posts = %v", got[1], api.posts)
 	}
@@ -213,7 +233,7 @@ func TestJoinRulesAndRequest(t *testing.T) {
 	join := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"join","arguments":{"model":"unknown","link":"L1"},"_meta":{"sessionId":"%s"}}}`
 	stopped := talkAt(t, api, func() string { return "" }, joining, fmt.Sprintf(join, "S2"))
 	running := talkAt(t, api, func() string { return "" }, joining, fmt.Sprintf(join, "S3"))
-	if textOf(stopped[0]) != `{"participant":"p7"}`+"\n"+aiwire.PartsStopped("type /fix.") || textOf(running[0]) != `{"participant":"p7"}` || !slices.Equal(asked, []string{"S2", "S3"}) {
+	if textOf(stopped[0]) != `{"participant":"p7"}`+"\n"+partsStopped("type /fix.") || textOf(running[0]) != `{"participant":"p7"}` || !slices.Equal(asked, []string{"S2", "S3"}) {
 		t.Fatalf("join = %v / %v, asked = %v", stopped[0], running[0], asked)
 	}
 	// 開き方のために断る会話の join は、常駐に送らずに、符号と文を返す
@@ -1181,7 +1201,7 @@ func TestStoppedInTurnIsToldOnce(t *testing.T) {
 		}
 		n := strings.Count(textOf(a), "is not running matomezu's hooks")
 		told = append(told, n)
-		if i == 1 && !strings.HasSuffix(textOf(a), "\n"+aiwire.PartsStopped("reopen S1.")) {
+		if i == 1 && !strings.HasSuffix(textOf(a), "\n"+partsStopped("reopen S1.")) {
 			t.Errorf("answer = %q", textOf(a))
 		}
 	}

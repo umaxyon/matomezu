@@ -132,7 +132,7 @@ func TestCookieCodeIsOnlyInTheBrowserURL(t *testing.T) {
 			if strings.Contains(body, code) {
 				t.Errorf("%s (fail %v): the reply has the code: %s", c.name, fail, body)
 			}
-			if _, valid := p.Redeem(code, Visit{}); valid == fail {
+			if _, valid := p.Redeem(code, "", Visit{}); valid == fail {
 				t.Errorf("%s (fail %v): the code is valid = %v", c.name, fail, valid)
 			}
 		}
@@ -151,7 +151,7 @@ func TestCookieKeysSurviveARestartAndAreLimited(t *testing.T) {
 	p := NewScreenCookies(nil, func(ks []CookieKey) error { saved = ks; return nil })
 	now := time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC)
 	p.now = func() time.Time { return now }
-	first, _ := p.Redeem(p.NewCode(), Visit{})
+	first, _ := p.Redeem(p.NewCode(), "", Visit{})
 	if len(saved) != 1 || strings.Contains(saved[0].Hash, first) {
 		t.Fatalf("saved = %+v", saved)
 	}
@@ -161,7 +161,7 @@ func TestCookieKeysSurviveARestartAndAreLimited(t *testing.T) {
 	}
 	for range maxCookieKeys[CookieRoleUser] {
 		now = now.Add(time.Minute)
-		p.Redeem(p.NewCode(), Visit{})
+		p.Redeem(p.NewCode(), "", Visit{})
 	}
 	if len(saved) != maxCookieKeys[CookieRoleUser] {
 		t.Fatalf("keys = %d; want %d", len(saved), maxCookieKeys[CookieRoleUser])
@@ -170,11 +170,11 @@ func TestCookieKeysSurviveARestartAndAreLimited(t *testing.T) {
 		t.Error("the oldest key is kept")
 	}
 	// 使うと最後に使った時刻が新しくなり、残る
-	kept, _ := p.Redeem(p.NewCode(), Visit{})
+	kept, _ := p.Redeem(p.NewCode(), "", Visit{})
 	for range maxCookieKeys[CookieRoleUser] - 1 {
 		now = now.Add(time.Minute)
 		p.checkForTest(kept)
-		p.Redeem(p.NewCode(), Visit{})
+		p.Redeem(p.NewCode(), "", Visit{})
 	}
 	if !p.checkForTest(kept) {
 		t.Error("a key in use was dropped")
@@ -291,7 +291,7 @@ func TestBrowsersAreListedAndRevoked(t *testing.T) {
 	t.Parallel()
 	p := NewScreenCookies(nil, nil)
 	s := newServerWith(t, Options{Cookies: p, Keep: 20 * time.Millisecond})
-	other, _ := p.Redeem(p.NewCode(), Visit{Browser: "Safari", OS: "Mac", From: "192.168.11.30"})
+	other, _ := p.Redeem(p.NewCode(), "", Visit{Browser: "Safari", OS: "Mac", From: "192.168.11.30"})
 	name := strings.Split(testCookie(s.URL), "=")[0]
 	code, body := send(t, "GET", s.URL+"/api/screen/browsers", "", nil)
 	var list struct {
@@ -419,7 +419,7 @@ func TestAWindowIsNamedOnlyByTheBrowserThatOpenedIt(t *testing.T) {
 	}
 	cleanup(t, func() { store.Close() })
 	s, hub := newServerOn(t, Options{Cookies: p}, store)
-	other, _ := p.Redeem(p.NewCode(), Visit{})
+	other, _ := p.Redeem(p.NewCode(), "", Visit{})
 	name := strings.Split(testCookie(s.URL), "=")[0]
 	mine := hub.Join(hashOf(strings.SplitN(testCookie(s.URL), "=", 2)[1]))
 	cleanup(t, func() { hub.Leave(mine.conn) })
@@ -438,5 +438,68 @@ func TestAWindowIsNamedOnlyByTheBrowserThatOpenedIt(t *testing.T) {
 	}
 	if code, body := send(t, "POST", s.URL+"/api/hold", `{"client":"`+mine.id+`","entries":[]}`, nil); code != 200 {
 		t.Errorf("hold from its own browser = %d %s", code, body)
+	}
+}
+
+// 同じブラウザでもう一度 open しても、先に開いた窓から編集と読み込みができる
+func TestCookieOpenKeepsWindow(t *testing.T) {
+	t.Parallel()
+	p := NewScreenCookies(nil, nil)
+	store, err := storage.OpenSQLite(filepath.Join(t.TempDir(), "data.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cleanup(t, func() { store.Close() })
+	s, hub := newServerOn(t, Options{Cookies: p}, store)
+	cookie := testCookie(s.URL)
+	mine := hub.Join(hashOf(strings.SplitN(cookie, "=", 2)[1]))
+	cleanup(t, func() { hub.Leave(mine.conn) })
+	code := p.NewCode()
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	for _, want := range []int{http.StatusSeeOther, http.StatusForbidden} {
+		req, err := http.NewRequest("GET", s.URL+"/cookie?code="+code, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Cookie", cookie)
+		res, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != want {
+			t.Errorf("open = %d, want %d", res.StatusCode, want)
+		}
+		for _, c := range res.Cookies() {
+			cookie = c.Name + "=" + c.Value
+		}
+	}
+	if n := len(p.Browsers("")); n != 1 {
+		t.Errorf("browsers = %d", n)
+	}
+	headers := map[string]string{"Cookie": cookie}
+	if status, body := send(t, "POST", s.URL+"/api/perform", `{"client":"`+mine.id+`","seq":1,"actions":[{"action":"@matomezu/base:book-create","args":{"title":"F"}}]}`, headers); status != 200 || !strings.Contains(body, `"ok":true`) {
+		t.Errorf("perform = %d %s", status, body)
+	}
+	if status, body := send(t, "POST", s.URL+"/api/hold", `{"client":"`+mine.id+`","entries":[]}`, headers); status != 200 {
+		t.Errorf("hold = %d %s", status, body)
+	}
+}
+
+// open は別の役の鍵や取り消した鍵を使い回さず、新しい利用者の鍵を渡す
+func TestCookieOpenReplacesOtherKeys(t *testing.T) {
+	t.Parallel()
+	p := NewScreenCookies(nil, nil)
+	code, _ := p.NewBrowserCode()
+	visitor, _ := p.RedeemBrowserCode(code, Visit{})
+	draw, _, _ := p.RedeemDraw(p.NewDrawCode("page"))
+	revoked, _ := p.Redeem(p.NewCode(), "", Visit{})
+	p.Revoke(hashOf(revoked)[:browserIDLen])
+	for name, current := range map[string]string{"visitor": visitor, "draw": draw, "pane": p.NewPane(), "revoked": revoked} {
+		secret, ok := p.Redeem(p.NewCode(), current, Visit{})
+		key, found := p.find(secret, Visit{})
+		if !ok || secret == current || !found || key.Role != CookieRoleUser {
+			t.Errorf("open with %s did not issue a new user key", name)
+		}
 	}
 }

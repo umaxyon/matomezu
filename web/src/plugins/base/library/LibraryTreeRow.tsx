@@ -4,11 +4,10 @@ import type { MouseEvent } from "react"
 import { TRASH_ID, UNREADABLE_ID } from "../../../core/folders"
 import { useMessages } from "../../../ui/i18n"
 import { kit } from "../kit"
-import { NOTE } from "../note"
 import { useAnchorRef } from "../stand/anchor-context"
 import { AS_FALLBACK } from "../stand/anchor-table"
 import { OneLineText } from "../text/OneLineText"
-import { useBookAnnotationsOf } from "../utils/annotation-hooks"
+import { BookNoteDot } from "./book-notes"
 import type { LibraryFileDrop } from "./file-drop"
 import { useNameOf, useNotedBookOf, useRowsIn } from "./hooks"
 import { CHEVRON, RowIcon, TRASH } from "./icons"
@@ -39,14 +38,6 @@ export const dragMarks = (drag: LibraryDrag | null, zone: string, row: string) =
   "data-drop": drag?.aim?.zone === zone && drag.aim.row === row ? drag.aim.where : undefined,
 })
 
-// ツリーの本の行の角の印: その本に伝言が在れば出す
-function BookNoteDot({ book }: { book: string }) {
-  const t = useMessages(kit)
-  const notes = useBookAnnotationsOf(book, NOTE.id)
-  if (notes.length === 0) return null
-  return <span className={styles.noteDot} role="img" aria-label={t("Has notes")} />
-}
-
 // ツリーの 1 行と、中を出していればその下の行
 export function TreeNode({
   row,
@@ -68,7 +59,7 @@ export function TreeNode({
   const open = unfolds && handlers.shown.has(row.id)
   // システムフォルダの下に映す行は、選ぶ・開く・消す（Delete）だけ（動かす・ファイルを落とす・右クリックのメニューは無い）
   const shownRow = row.kind === "shownRow"
-  // 伝言などを付けられる本の行は、その実の本を名指す代わりのアンカー（押せば付く。中身の並びに同じ本が在れば、伝言はそちらのそばに出す）
+  // 伝言などを付けられる本の行は、その実の本を名指す代わりのアンカー（この行を押して付けた伝言と、右の並びに同じ本が無いときの伝言は、この行のそばに出る）
   const anchor = useAnchorRef()
   const noted = useNotedBookOf()(row.id)
   return (

@@ -43,6 +43,15 @@ test("スクリプト・読み込む要素・イベントと javascript: の行�
   expect(svg?.namespace).toBe("svg")
 })
 
+test("途中や頭にタブ・改行を挟んだスクリプトの行き先も落とし、ふつうの行き先は書いたまま残す", () => {
+  const hrefs = (value: string) =>
+    (parseHtml(`<a href="${value}">a</a>`).body as HtmlElement[]).flatMap(a => a.attributes.map(at => at.value))
+  for (const value of ["java&#9;script:x()", "java&#10;script:x()", "j&#13;avascript:x()", " &#1;java\tscript:x()"])
+    expect([value, hrefs(value)]).toEqual([value, []])
+  expect(hrefs("data:text/&#10;html,x")).toEqual([])
+  expect(hrefs("https://e.example/a&#9;b")).toEqual(["https://e.example/a\tb"])
+})
+
 test("見える字に head と style の中は入らない", () => {
   expect(visibleTextOf(parseHtml("<title>T</title><style>p{}</style><p>本文</p>")).text).toBe("本文")
 })

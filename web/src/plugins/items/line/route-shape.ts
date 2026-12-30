@@ -5,7 +5,7 @@
 //   exit と enter が同じ向きなら via は奇数個、違えば偶数個（0 個が L 字）。出る辺（左か右か）は via の位置から決まる。
 
 import type { Point } from "../../../plugin-api"
-import { passes, runsAlongEdge, type Side } from "../../base"
+import { passes, runsAlongAnyEdge, type Side } from "../../base"
 import { centerOf, type Rect } from "./geom"
 
 // 線の向き（横か縦）
@@ -53,41 +53,46 @@ export interface RouteInput {
   memory?: EndMemory | null // 自由な端が前に描いたときの辺と位置（あれば保つ）
 }
 
-// 区間 p→q がほかの箱 obstacles のどれかの中を通るか。同じ箱の並びで、折れ目の数・出る向き・何度も引き直す線ごとに同じ区間を確かめるので、箱の並びごとに答えを覚える
-const segmentKept = new WeakMap<readonly Rect[], Map<string, boolean>>()
+// 箱の並びごとの、列（x）か行（y）に掛かる箱の覚え: 座標 → 掛かる箱の、もう一方の向きの始まりと終わりを交互に並べた物（base の segmentPasses と同じく、縁から 1 の内側）。
+// 1 つの線を引くあいだ、折る位置をずらした形をいくつも同じ箱の並びで確かめるので、通る列や行ごとに 1 度だけ箱を探す
+const barsKept = new WeakMap<readonly Rect[], { x: Map<number, number[]>; y: Map<number, number[]> }>()
 
-export function segmentBlocked(p: Point, q: Point, obstacles: readonly Rect[]): boolean {
-  const kept = segmentKept.get(obstacles) ?? new Map<string, boolean>()
-  segmentKept.set(obstacles, kept)
-  const key = `${p.x},${p.y},${q.x},${q.y}`
-  const hit = kept.get(key)
-  if (hit !== undefined) return hit
-  const out = obstacles.some(o => passes([p, q], o))
-  kept.set(key, out)
+export function barsAcross(boxes: readonly Rect[], on: "x" | "y", v: number): number[] {
+  const kept = barsKept.get(boxes) ?? { x: new Map<number, number[]>(), y: new Map<number, number[]>() }
+  barsKept.set(boxes, kept)
+  const hit = kept[on].get(v)
+  if (hit) return hit
+  const out: number[] = []
+  for (const o of boxes) {
+    if (on === "y") {
+      if (v > o.y + 1 && v < o.y + o.h - 1) out.push(o.x + 1, o.x + o.w - 1)
+    } else if (v > o.x + 1 && v < o.x + o.w - 1) out.push(o.y + 1, o.y + o.h - 1)
+  }
+  kept[on].set(v, out)
   return out
+}
+
+// 区間 p→q がほかの箱 obstacles のどれかの中を通るか（base の passes と同じ答え）
+function segmentBlocked(p: Point, q: Point, obstacles: readonly Rect[]): boolean {
+  const on = p.y === q.y ? "y" : p.x === q.x ? "x" : null
+  if (!on) return obstacles.some(o => passes([p, q], o))
+  const from = on === "y" ? Math.min(p.x, q.x) : Math.min(p.y, q.y),
+    to = on === "y" ? Math.max(p.x, q.x) : Math.max(p.y, q.y)
+  const bars = barsAcross(obstacles, on, p[on])
+  for (let i = 0; i < bars.length; i += 2) if (to > (bars[i] as number) && from < (bars[i + 1] as number)) return true
+  return false
+}
+
+// 線がほかの箱 obstacles のどれかの中を通るか
+export function passesAny(pts: readonly Point[], obstacles: readonly Rect[]): boolean {
+  for (let i = 1; i < pts.length; i++) if (segmentBlocked(pts[i - 1] as Point, pts[i] as Point, obstacles)) return true
+  return false
 }
 
 // 線がほかの箱 obstacles のどれかを避けていないか: 中を通るか、縁に沿って走る（base の runsAlongEdge。AI に見せる重なりの edge-run と同じ判定）。
-// 候補の形ごとにページの全部の箱と比べるので、中を通るかは区間ごとの覚え（segmentBlocked）で測り、縁を走るかは、どの箱の中も通らないと分かってから測る
-// 1 つの線を引くあいだ、同じ箱の並びで同じ形を何度も確かめる（ほかの箱を避ける形が無い線では、いくつもの段が同じ候補を全部試す）ので、答えを箱の並びごとに覚える
-const blockedKept = new WeakMap<readonly Rect[], Map<string, boolean>>()
-
-export function blockedByAny(pts: Point[], obstacles: readonly Rect[]): boolean {
-  const kept = blockedKept.get(obstacles) ?? new Map<string, boolean>()
-  blockedKept.set(obstacles, kept)
-  let key = ""
-  for (const p of pts) key += `${p.x},${p.y};`
-  const hit = kept.get(key)
-  if (hit !== undefined) return hit
-  const out = blockedNow(pts, obstacles)
-  kept.set(key, out)
-  return out
-}
-
-function blockedNow(pts: Point[], obstacles: readonly Rect[]): boolean {
-  for (let i = 1; i < pts.length; i++) if (segmentBlocked(pts[i - 1] as Point, pts[i] as Point, obstacles)) return true
-  return obstacles.some(o => runsAlongEdge(pts, o))
-}
+// 縁を走るかは、どの箱の中も通らないと分かってから測る。途中の区間の位置を選ぶ候補は、中を通るかを route-avoid.ts の clearStretch で見る
+export const blockedByAny = (pts: readonly Point[], obstacles: readonly Rect[]): boolean =>
+  passesAny(pts, obstacles) || runsAlongAnyEdge(pts, obstacles)
 
 // コの字の外を回る区間を、外側の辺からこれだけ離す（自動のとき）
 export const LOOP_DEPTH = 24
@@ -123,36 +128,45 @@ export function shapeStart(a: Rect, exit: Axis, first: number, exitAt: number | 
   return null
 }
 
-export function shapePoints(a: Rect, b: Rect, s: RouteShape, at: EndsAt = NO_AT): Point[] | null {
+// 形 s の点の並び（両端の箱の中を通るかは見ない）。形にならなければ null
+export function shapeTrace(a: Rect, b: Rect, s: RouteShape, at: EndsAt = NO_AT): Point[] | null {
   const { exit, enter, via } = s
   if ((exit === enter) !== (via.length % 2 === 1)) return null
   const bs = endCoord(b, enter, at.enterAt) // 入る辺の上の位置
   let c = shapeStart(a, exit, via.length ? (via[0] as number) : bs, at.exitAt)
   if (!c) return null
   const pts: Point[] = [c]
+  // 次の点へ進む（同じ点は続けて置かない）
+  const go = (x: number, y: number) => {
+    if (c?.x === x && c.y === y) return
+    c = { x, y }
+    pts.push(c)
+  }
   let axis = exit // 次に引く区間の向き
   for (const v of via) {
-    c = axis === "horizontal" ? { x: v, y: c.y } : { x: c.x, y: v }
-    pts.push(c)
+    if (axis === "horizontal") go(v, c.y)
+    else go(c.x, v)
     axis = flip(axis)
   }
   // 入る辺: 終点の箱の手前まで来て、enter の向きで入る
   if (enter === "horizontal") {
-    c = { x: c.x, y: bs }
-    pts.push(c)
-    if (c.x <= b.x) pts.push({ x: b.x, y: bs })
-    else if (c.x >= b.x + b.w) pts.push({ x: b.x + b.w, y: bs })
+    go(c.x, bs)
+    if (c.x <= b.x) go(b.x, bs)
+    else if (c.x >= b.x + b.w) go(b.x + b.w, bs)
     else return null
   } else {
-    c = { x: bs, y: c.y }
-    pts.push(c)
-    if (c.y <= b.y) pts.push({ x: bs, y: b.y })
-    else if (c.y >= b.y + b.h) pts.push({ x: bs, y: b.y + b.h })
+    go(bs, c.y)
+    if (c.y <= b.y) go(bs, b.y)
+    else if (c.y >= b.y + b.h) go(bs, b.y + b.h)
     else return null
   }
-  const out = pts.filter((p, i) => i === 0 || p.x !== (pts[i - 1] as Point).x || p.y !== (pts[i - 1] as Point).y)
-  if (out.length < 2 || passes(out, a) || passes(out, b)) return null
-  return out
+  return pts.length < 2 ? null : pts
+}
+
+// 形 s の点の並び。形にならないか、両端の箱の中を通るなら null
+export function shapePoints(a: Rect, b: Rect, s: RouteShape, at: EndsAt = NO_AT): Point[] | null {
+  const pts = shapeTrace(a, b, s, at)
+  return pts && !passes(pts, a) && !passes(pts, b) ? pts : null
 }
 
 // 形の途中の区間のうち、ドラッグで動かせるものと、その範囲。最初の区間は始点の箱の今いる側から、最後の区間は終点の箱の今いる側から

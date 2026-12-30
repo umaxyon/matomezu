@@ -354,7 +354,23 @@ test("［追加プラグインをインストール…］は、入れる元を�
       origin: { kind: "npm", registry: "https://registry.npmjs.org/", name: "@ex/new" },
       sameOrigin: false,
       keepsOn: false,
-      unmet: [{ kind: "missing", dependency: "@ex/base" }],
+      unmet: [
+        { kind: "missing", dependency: "@ex/base" },
+        {
+          kind: "off",
+          dependency: "@ex/lane",
+          causes: [
+            { plugin: "@ex/lane", kind: "missing", dependency: "@ex/glue" },
+            { plugin: "@ex/lane", kind: "version", dependency: "@ex/parts", range: "^2.0.0", version: "1.2.0" },
+          ],
+        },
+        {
+          kind: "off",
+          dependency: "@ex/board",
+          causes: [{ plugin: "@ex/lane", kind: "missing", dependency: "@ex/glue" }],
+        },
+        { kind: "off", dependency: "@ex/ring", causes: [{ plugin: "@ex/ring", kind: "cycle" }] },
+      ],
       moved: [],
       stops: [],
     },
@@ -365,6 +381,14 @@ test("［追加プラグインをインストール…］は、入れる元を�
   fireEvent.click(within(dialog).getByRole("button", { name: "読む", hidden: true }))
   expect(await screen.findByText("インストールしても、有効にするまで動きません")).toBeTruthy()
   expect(screen.getByText("⚠ 依存先の @ex/base が入っていません。それもインストールしてください")).toBeTruthy()
+  // 依存先は入っていて、その依存先が足りないとき: 足りない元を出す（同じ元は 1 度だけ）
+  for (const line of [
+    "⚠ 依存先の @ex/lane は入っていますが、@ex/lane に必要な @ex/glue が入っていません。それもインストールしてください",
+    "⚠ 依存先の @ex/lane は入っていますが、@ex/lane に必要な @ex/parts は v1.2.0 で、^2.0.0 に合いません",
+    "⚠ 依存先の @ex/ring は入っていますが、@ex/ring の依存先が輪になっています",
+  ])
+    expect(screen.getByText(line)).toBeTruthy()
+  expect(screen.queryByText(/@ex\/(lane|board|ring) が入っていません/)).toBeNull()
   expect(screen.getByText("インストール元: npm の @ex/new")).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: "インストール", hidden: true }))
   await waitFor(() => expect(installed).toEqual([["s2", "@ex/new"]]))
@@ -531,4 +555,36 @@ test("同梱プラグインから入れた物の行には、同梱の版が新�
   fireEvent.click(within(updates).getByRole("button", { name: "プラグインの行で見る", hidden: true }))
   expect(screen.getByRole("tabpanel", { name: "プラグイン" })).toBeTruthy()
   expect(screen.getByText(/だけを出しています/)).toBeTruthy()
+})
+
+test("落としたフォルダを読めなければ知らせ、読んでいる間に落とした物は受けない", async () => {
+  const read: unknown[] = []
+  openPlugins([], [], undefined, {
+    stage: async source => {
+      read.push(source)
+      return { state: "not-found" }
+    },
+    install: () => Promise.reject(new Error("not used")),
+    unstage: async () => {},
+  })
+  fireEvent.click(screen.getByRole("button", { name: "追加プラグインをインストール…", hidden: true }))
+  const dialog = screen.getByText("追加プラグインをインストール").closest("dialog") as HTMLElement
+  const zone = within(dialog).getByText("プラグインのフォルダか zip をここに落とす").parentElement as HTMLElement
+  let fail = () => {}
+  const folder = {
+    name: "tetris",
+    isDirectory: true,
+    createReader: () => ({ readEntries: (_: unknown, failed: () => void) => (fail = failed) }),
+  }
+  const zip = new File(["x"], "a.zip")
+  const drop = (item: object) =>
+    fireEvent.drop(zone, { dataTransfer: { types: ["Files"], items: [{ kind: "file", ...item }] } })
+  drop({ webkitGetAsEntry: () => folder })
+  drop({ webkitGetAsEntry: () => null, getAsFile: () => zip }) // 読んでいる間
+  fail()
+  expect(await within(dialog).findByText("⚠ フォルダを読めませんでした")).toBeTruthy()
+  expect(read).toEqual([])
+  drop({ webkitGetAsEntry: () => null, getAsFile: () => zip })
+  expect(await within(dialog).findByText("⚠ 見つかりません")).toBeTruthy()
+  expect(read).toHaveLength(1)
 })

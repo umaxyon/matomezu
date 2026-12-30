@@ -84,7 +84,7 @@ Name heavy fields that only an opened record needs in `heldLater: { fields: ["bo
 
 Disable a button that sends an answer or mail while `useCanSend()` is false. In a window opened in the browser inside an AI's conversation (a pane browser), it is false while the AI operates that browser, and once that window can no longer send.
 
-In a pane browser, a value that changes while the AI may be typing in the browser is not necessarily what the user wrote, so it is put back afterwards. For this, `restore` of `useHoldUnfinished` is called not only with a held draft, but also with the value from before the AI's operation (`saved` when nothing was being written). If you use `useOnUnmount` to write a half-typed value, pass `{ value, restore }` as its second argument `undo`: the current value, and a function that puts a value back. Without it, text typed by the AI is also written when the input closes.
+In a pane browser, a value that changes while the AI may be typing in the browser is not necessarily what the user wrote, so it is put back afterwards. For this, `restore` of `useHoldUnfinished` is called not only with a draft held before the window was reloaded (a draft being written elsewhere in the same window is not put in), but also with the value from before the AI's operation (`saved` when nothing was being written). If you use `useOnUnmount` to write a half-typed value, pass `{ value, restore }` as its second argument `undo`: the current value, and a function that puts a value back. Without it, text typed by the AI is also written when the input closes.
 
 ```tsx
 const view = defineWidget({
@@ -96,6 +96,8 @@ export default definePluginUi(EX13, { widgets: [view] })
 ```
 
 Use `defineWidget` to specify the slot and component. Bind the widget to the plugin with `definePluginUi`. See the end of `ex13/ui.tsx` for the corresponding `WidgetTable` entry.
+
+For the slots that put a frame on the task board, the values they give and how to show it only for chosen projects, see [step 5 of the tutorial](README.md).
 
 ## matomezu/testing
 

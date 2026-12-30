@@ -18,6 +18,7 @@ import { createClipboardWait } from "./clipboard-wait"
 import { type Defs, pickerButtonShown } from "./commands"
 import { createCommandRuns } from "./commands/run"
 import { NO_DIALOG_PREVIEW, NO_STAGE, type OpenedPlace } from "./dialogs"
+import { createHeavyWait } from "./heavy-wait"
 import { createHeldContents } from "./held-contents"
 import { createHistorySteps } from "./history-steps"
 import { hostCallsOf } from "./host-calls"
@@ -64,8 +65,17 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   // 設定 settings のときの言語
   const langNow = (settings: Settings) => langOf(catalog, settings, fallback)
   const booksAndTrashOf = booksAndTrashMaker()
-  // 書きかけ置き場（鍵 → 書きかけ）。打つたびに描き直さないよう、store の値の外に持つ
-  const unfinished = new Map((options.unfinished ?? []).map(u => [unfinishedKey(u), u]))
+  // 書きかけ置き場（鍵 → 書きかけと、まだ書いているかと、読み直す前の窓から運ばれた物か）。打つたびに描き直さないよう、store の値の外に持つ
+  const ALWAYS = () => true
+  const unfinished = new Map(
+    (options.unfinished ?? []).map(u => [unfinishedKey(u), { held: u, written: ALWAYS, carried: true }]),
+  )
+  // 鍵 key の書きかけ。もう書いていない物は、見たときに外す
+  const unfinishedAt = (key: string) => {
+    const there = unfinished.get(key)
+    if (there && !there.written()) unfinished.delete(key)
+    return unfinished.get(key)
+  }
   // 最後に読んだ書庫の行（library-rows.ts。機能台帳は組み直しで差し替わるので、getter で渡す）
   const rows = createLibraryRows({ catalog: () => catalog, options })
   const savedSettings = restoreSettings(options.settings)
@@ -130,7 +140,16 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   const local = createLocalWrites({ getState, setState, defs: () => defs, visitorWindow, newId, options })
   const { localOnly } = local
   // 先に行わずに送ったアクションの答えを待つ所（sent-wait.ts）
-  const sent = createSentWait({ runCommand: (stage, id, ...args) => runCommand(stage, id, ...args) })
+  const sent = createSentWait({
+    runCommand: (stage, id, ...args) => runCommand(stage, id, ...args),
+    changed: () => showBusy(),
+  })
+  // 時間のかかる計算を、処理中の表示を描いてから行う所（heavy-wait.ts）
+  const heavy = createHeavyWait({ changed: () => showBusy(), options })
+  const showBusy = () => {
+    const busy = heavy.busy() || sent.waiting()
+    if (busy !== getState().busy) setState({ busy })
+  }
   // 画面の履歴の段とアクションバルク（history-steps.ts。機能台帳は組み直しで差し替わるので、getter で渡す）
   const {
     openStep,
@@ -240,6 +259,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     storeCatalog: () => defs.catalog.store,
     coreCatalog: () => defs.catalog.core,
     runCommand: (stage, id, ...args) => runCommand(stage, id, ...args),
+    runHeld: heavy.runHeld,
     setWindowClip: windowClip => setState({ windowClip }),
     options,
   })
@@ -281,6 +301,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     actions: () => actions,
     history: { openStep, closeStep },
     sent,
+    holdHeavy: heavy.hold,
     clipboard: { wait, runWaiting, clipboardUseOf, clipboardFor, copyInEvent },
     withPluginValue,
     writePluginValues,
@@ -328,10 +349,21 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     openDialog: (at, id, ...args) => {
       if (!defs.catalog.store.dialogs.has(id)) fail("E108", { id })
       const place = placeOpenedFrom(at)
-      if (place) setState({ dialog: { id, ...place, args: args[0], submitted: 0, preview: NO_DIALOG_PREVIEW } })
+      if (place)
+        setState({ dialog: { id, ...place, args: args[0], submitted: 0, held: [], preview: NO_DIALOG_PREVIEW } })
     },
     closeDialog: () => {
-      if (getState().dialog) setState({ dialog: null })
+      if (getState().dialog?.held.length === 0) setState({ dialog: null })
+    },
+    holdDialog: () => {
+      const { dialog } = getState()
+      if (!dialog) return () => {}
+      const mine = {}
+      setState({ dialog: { ...dialog, held: [...dialog.held, mine] } })
+      return () => {
+        const now = getState().dialog
+        if (now?.held.includes(mine)) setState({ dialog: { ...now, held: now.held.filter(h => h !== mine) } })
+      }
     },
     previewDialog: preview => {
       const { dialog } = getState()
@@ -464,9 +496,13 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     setPendingMessages: pendingMessages => setState({ pendingMessages }),
     setPermissionAsks: permissionAsks => setState({ permissionAsks }),
     setToolDenials: toolDenials => setState({ toolDenials }),
-    unfinished: key => unfinished.get(key) ?? NO_UNFINISHED,
-    holdUnfinished: u => {
-      unfinished.set(unfinishedKey(u), u)
+    unfinished: key => unfinishedAt(key)?.held ?? NO_UNFINISHED,
+    unfinishedToRestore: key => {
+      const there = unfinishedAt(key)
+      return there?.carried ? there.held : NO_UNFINISHED
+    },
+    holdUnfinished: (held, written = ALWAYS) => {
+      unfinished.set(unfinishedKey(held), { held, written, carried: false })
     },
     dropUnfinished: key => {
       unfinished.delete(key)
@@ -479,7 +515,10 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         ("book" in on && (books[on.book] !== undefined || trash[on.book] !== undefined)) ||
         ("record" in on && records[on.record.kind]?.[on.record.id] !== undefined)
       const owners = new Set(instance.plugins.map(p => p.id))
-      return [...unfinished.values()].filter(u => owners.has(u.plugin) && there(u.on))
+      return [...unfinished.keys()].flatMap(key => {
+        const held = unfinishedAt(key)?.held
+        return held && owners.has(held.plugin) && there(held.on) ? [held] : []
+      })
     },
     setOffline: offline => {
       if (getState().offline !== offline) setState({ offline })

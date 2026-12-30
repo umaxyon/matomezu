@@ -3,7 +3,6 @@
 export { TEXT_ASSIST_OPEN, textAssistCommand } from "./assist-command"
 export { TEXT_ASSIST_STATE } from "./assist-state"
 export {
-  BLOCK_RULE,
   type Block,
   type BlockLines,
   BlockLinesSchema,
@@ -12,7 +11,6 @@ export {
   type BlocksLayout,
   blockColumn,
   blockSides,
-  blocksHeight,
   blocksLabel,
   blocksLayout,
   blocksPlaceWidth,
@@ -72,6 +70,7 @@ export {
 } from "./text-colors"
 export {
   AlignSchema,
+  BLOCK_RULE,
   BODY_MAX,
   bodyText,
   captionFullWidth,

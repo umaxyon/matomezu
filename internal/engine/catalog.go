@@ -81,6 +81,8 @@ func (e *Engine) AICatalogEntries(ids []string) json.RawMessage {
 		var already []json.RawMessage
 		_ = json.Unmarshal(out[aiActionsTable], &already)
 		out[aiActionsTable], _ = json.Marshal(append(already, fixed...))
+	}
+	if len(corrected) > 0 {
 		out["corrected"], _ = json.Marshal(corrected)
 	}
 	if len(ambiguous) > 0 {

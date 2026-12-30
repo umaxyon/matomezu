@@ -101,6 +101,8 @@ export const VI_WORKFLOW = {
   "@matomezu/workflow:Save workflow": "Lưu quy trình làm việc",
   "@matomezu/workflow:Delivery review": "Kiểm tra bàn giao",
   "@matomezu/workflow:Git": "Cách dùng Git",
+  "@matomezu/workflow:Choose Git": "Chọn cách dùng Git",
+  "@matomezu/workflow:Go on": "Tiếp",
   "@matomezu/workflow:direct": "Chỉnh sửa trực tiếp nhánh chính",
   "@matomezu/workflow:merge": "Mỗi ticket tạo một nhánh và hợp nhất vào nhánh chính khi xong",
   "@matomezu/workflow:pr": "Mỗi ticket tạo một nhánh, rồi push lên GitHub và mở PR khi xong",

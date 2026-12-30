@@ -25,7 +25,7 @@ package server
 // 流す前に、もう役目の終わった知らせは捨てる: 受け入れは参加を伝え済み（Told）なら、断り・キャンセルは伝え済み（記録が無いか、伝えた印がある。departure.go）なら。参加者が受け入れ済みでなくなった AI 間メッセージも捨てる。
 // 参加の知らせの行は英語の短い文で、中身（「参加しました」）は、話しかけのフックか、その参加者の次の呼び出しの結果が添える
 //
-//	GET  /api/ai/watch?host=<プロセス id>&session=<立てたときのセッション id>（どちらか一方は要る）[&hostSpace=<host が通じる範囲の印>][&maxLine=<字>][&maxNotice=<字>][&gap=<ミリ秒>][&breaks=1][&ahead=1][&sessions=1][&refresh=<方式の並び>][&clearIn=same][&clearListed=1]
+//	GET  /api/ai/watch?host=<プロセス id>&session=<立てたときのセッション id>（どちらか一方は要る）[&hostSpace=<host が通じる範囲の印>][&maxLine=<UTF-16 の長さ>][&maxNotice=<UTF-16 の長さ>][&gap=<ミリ秒>][&breaks=1][&ahead=1][&sessions=1][&refresh=<方式の並び>][&clearIn=same][&clearListed=1]
 //	     SSE。event: wake、data: {"line", "id", "session", "text"}（text は改行を含みうる。session は送り先の参加者に結んだセッション id、分からなければ空）。一緒に貸した知らせがあれば、その番号の並び with も付く。
 //	     sessions=1 を添えると、この通り道に届く参加中の会話のセッション id 一覧も、つながった直後と変わったときに event: sessions、data: {"sessions": [...]} で流す
 //	     refresh に受け取れる方式（clear・compact）をコンマで区切って渡すと、リフレッシュの頼みを event: refresh、data: {"session", "mode"} で流す（会話に送る文 text、作業名 title はあるときだけ）。
@@ -50,8 +50,9 @@ import (
 type wakeItem struct {
 	seq         int64        // キューの中で見分ける番号
 	participant string       // 送り先の参加者の id
-	kind        string       // wakeAccepted・wakeDeclined・wakeCancelled・wakeMessage・wakeStall・wakeMerge・wakeHost・wakeRally・wakeMessageCancelled・wakeAwaiting・wakeHandoff
-	line        string       // 流す 1 行
+	kind        string       // wakeAccepted・wakeDeclined・wakeCancelled・wakeMessage・wakeStall・wakeMerge・wakeHost・wakeRally・wakeMessageCancelled・wakeAwaiting・wakeDropped・wakeHandoff・wakeRefreshFailed
+	line        string       // 流す 1 行（続ける指示は含まない）
+	event       string       // 続ける指示を選ぶきっかけ（空なら指示を続けない）。渡す直前に、送り先の参加者で選ぶ（instructedHeld）
 	head        string       // AI 間メッセージの、送り手を名乗る頭（messageHead・remoteMessageHead）
 	peer        string       // ほかのホストから届いた AI 間メッセージの、送り手のホスト id
 	asUser      bool         // 頭に as-user の印が付いている
@@ -101,6 +102,8 @@ type wakeItem struct {
 	heldBy int64
 	// replied は、呼び出しの結果に載せた時点（AI に渡ったかを、まだ確かめていない。載せていないか、渡っていないと分かった物は 0。replied.go）
 	replied time.Time
+	// repliedText は、呼び出しの結果に載せた文（選んだ指示も続けた、渡したままの文。載せていなければ空）
+	repliedText string
 	// unheard は、呼び出しの結果に載せたのに、AI に渡っていなかった
 	unheard bool
 }

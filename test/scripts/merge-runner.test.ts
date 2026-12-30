@@ -14,6 +14,7 @@ import {
   place,
   type Queued,
   queued,
+  type Result,
   requestsDir,
   results,
   writeResult,
@@ -136,7 +137,7 @@ test.skipIf(noFlock)(
       [main, b.sha],
     ])
     expect(queued(common)).toEqual([])
-    const got = results(common)
+    const got = results(common) as Result[]
     expect(got.map(r => [r.id, r.kind, r.to, r.host, r.done])).toEqual([
       [a.id, "integrated", "sub1_work", "mac", true],
       [b.id, "failed", "sub1_work", undefined, undefined],

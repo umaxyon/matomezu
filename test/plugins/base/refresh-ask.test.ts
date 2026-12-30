@@ -3,33 +3,25 @@
 import { expect, test } from "bun:test"
 import { type Actor, USER } from "../../../web/src/core/actor"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
-import { withCounters, withRecords } from "../../../web/src/core/records"
-import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { REFRESH_ASK } from "../../../web/src/plugins/base/participant/refresh-ask"
 import { REFRESH_REQUEST } from "../../../web/src/plugins/base/participant/refresh-request"
-import { CORE_CATALOG } from "../../support"
+import { actionCtx, sequence } from "../../support"
+import { afterAction } from "../../world"
 
 type Done = PerformedIn & { result?: { workroom?: string }; payloads?: unknown }
 
 function world() {
   let w: World = { pages: {}, folders: {}, settings: {}, annotations: {}, records: {}, counters: {} }
-  let n = 0
+  const newId = sequence()
   const act = (actor: Actor, action: string, args: unknown, on?: { record: string }) => {
-    const done = performIn(w, action.includes(":") ? action : `@matomezu/base:${action}`, args, on, {
-      catalog: CORE_CATALOG,
-      controlCenter: BUILTIN_CONTROL_CENTER as never,
-      lang: "ja",
-      newId: () => `n${++n}`,
-      now: "2026-11-28T00:00:00.000Z",
-      today: "2026-11-28",
-      actor,
-    }) as Done
-    if (done.ok)
-      w = {
-        ...w,
-        ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
-        counters: withCounters(w.counters, done.counters),
-      }
+    const done = performIn(
+      w,
+      action.includes(":") ? action : `@matomezu/base:${action}`,
+      args,
+      on,
+      actionCtx({ lang: "ja", newId, now: "2026-11-28T00:00:00.000Z", actor }),
+    ) as Done
+    if (done.ok) w = afterAction(w, done)
     return done
   }
   return { act }

@@ -479,6 +479,8 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Image {n} of {count}": "第 {n} 张，共 {count} 张图片",
   "@matomezu/base:Images": "图片",
   "@matomezu/base:Next image": "下一张",
+  "@matomezu/base:Original size": "原始大小",
+  "@matomezu/base:Whole image": "查看整张图片",
   "@matomezu/base:Previous image": "上一张",
   "@matomezu/base:Remove image {n}": "移除图片 {n}",
   "@matomezu/base:Show image {n} large": "放大显示图片 {n}",
@@ -616,6 +618,7 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Answer sheet": "答题卡",
   "@matomezu/base:Answer receipt": "回答回执",
   "@matomezu/base:Loading": "正在加载…",
+  "@matomezu/base:Processing": "正在处理",
   "@matomezu/base:The questions and answers cannot be read": "无法读取问题和回答",
   "@matomezu/base:This page cannot be read": "无法读取此页面",
   "@matomezu/base:Questions": "问题",
@@ -760,7 +763,7 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Welcome": "欢迎",
   "@matomezu/base:How to use matomezu": "使用方法请看这里",
   "@matomezu/base:Help Center": "帮助中心",
-  "@matomezu/base:{name} joined": "{name} 已加入",
+  "@matomezu/base:Joined {name}": "已加入“{name}”",
   "@matomezu/base:The participant is not here any more": "该参与者已不在",
   "@matomezu/base:Accept by taking over": "接管并接受",
   "@matomezu/base:Accept a participant": "接受参与者",
@@ -769,6 +772,9 @@ export const ZH_CN_BASE = {
     "在安装了 matomezu 的终端中运行此命令",
   "@matomezu/base:If {name} asks you to trust hooks in the first conversation, allow it":
     "如果 {name} 在首次对话中询问是否信任钩子，请允许",
+  "@matomezu/base:Tips": "提示",
+  "@matomezu/base:Without ~/.config/opencode/AGENTS.md, opencode also sends ~/.claude/CLAUDE.md (your personal instructions for Claude Code) to the model you use.\nIf you do not want that, make an AGENTS.md there (it can be empty).":
+    "如果没有 ~/.config/opencode/AGENTS.md，opencode 也会把 ~/.claude/CLAUDE.md（您为 Claude Code 写的个人指令）发送给所用的模型。\n如果不想发送，请在该处创建 AGENTS.md（可以为空）。",
   "@matomezu/base:Open a new session in the AI program and ask it this": "在 AI 程序中打开新会话，并这样请求",
   "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":
     "在工作文件夹的终端中，用此命令打开 {name}",
@@ -974,6 +980,9 @@ export const ZH_CN_BASE = {
   "@matomezu/base:⚠ It is not found": "⚠ 未找到",
   "@matomezu/base:⚠ The zip is too large": "⚠ zip 过大",
   "@matomezu/base:⚠ Drop the plugin's folder or a zip": "⚠ 请拖放插件的文件夹或 zip",
+  "@matomezu/base:⚠ The folder could not be read": "⚠ 无法读取文件夹",
+  "@matomezu/base:⚠ It does not fit this version of matomezu. Update the one that is older":
+    "⚠ 与此 matomezu 版本不兼容。请更新较旧的一方",
   "@matomezu/base:⚠ It could not be read. Ask the AI for the reason": "⚠ 无法读取。请向 AI 询问原因",
   '@matomezu/base:Install "{plugin}"?': "安装“{plugin}”？",
   "@matomezu/base:It replaces the installed {version} and is disabled again":
@@ -1000,6 +1009,12 @@ export const ZH_CN_BASE = {
   "@matomezu/base:⚠ Its dependency {plugin} is not added. Install it too": "⚠ 其依赖项 {plugin} 未添加。请一并安装",
   "@matomezu/base:⚠ Its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ 其依赖项 {plugin} 的版本 v{version} 不符合 {range}",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is not. Install it too":
+    "⚠ 其依赖项 {plugin} 已添加，但 {plugin} 所需的 {needed} 未添加。请一并安装",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but {needed}, which {plugin} needs, is v{version}, which does not fit {range}":
+    "⚠ 其依赖项 {plugin} 已添加，但 {plugin} 所需的 {needed} 的版本 v{version} 不符合 {range}",
+  "@matomezu/base:⚠ Its dependency {plugin} is added, but the dependencies of {plugin} form a loop":
+    "⚠ 其依赖项 {plugin} 已添加，但 {plugin} 的依赖项形成了循环",
   "@matomezu/base:⚠ Its dependencies form a loop": "⚠ 其依赖项形成了循环",
   "@matomezu/base:Install the older version": "安装较旧的版本",
   "@matomezu/base:Replace the plugin": "替换",
