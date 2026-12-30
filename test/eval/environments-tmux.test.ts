@@ -24,7 +24,7 @@ test.skipIf(!hasTmux)(
     await typeIn(socket, "参加して", s => s.includes("ready"))
     await shows(socket, "got<参加して>")
     expect(screenOf(socket).indexOf("ready")).toBeLessThan(screenOf(socket).indexOf("got<"))
-    await typeIn(socket, "x")
+    await typeIn(socket, "x", s => s.includes("got<"))
     expect(await closed).toBe(0)
   },
   30_000,

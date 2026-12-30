@@ -157,7 +157,7 @@ export const opencodeDesktop: EnvProgram = {
 
 const socketOf = (place: Place) => join(place.dir, "t")
 // 起動した直後は、モデルを読むまで「No provider selected」と出て、送ると AI の会社を選ぶ画面になる
-const ready = (screen: string) => /Build · (?!No provider)/.test(screen)
+const ready = (screen: string) => /┃ +Build · (?!No provider)\S/.test(screen)
 
 export const opencodeTerminal: EnvProgram = {
   ...shared,

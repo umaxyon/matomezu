@@ -40,16 +40,16 @@ async function waitFor(what: string, socket: string, ok: (screen: string) => boo
 
 export const shows = (socket: string, text: string) => waitFor(`「${text}」が出る`, socket, s => s.includes(text))
 
-// 画面が落ち着いて ready になってから打ち、打った文が入力欄に出たのを見てから送る
-export async function typeIn(socket: string, text: string, ready: (screen: string) => boolean = () => true): Promise<void> {
+// ready（製品の、文を待っている画面か）が落ち着いてから打ち、打った文が出たのを見てから送る。知らない画面には打たない
+export async function typeIn(socket: string, text: string, ready: (screen: string) => boolean): Promise<void> {
   let last = ""
   let since = performance.now()
-  await waitFor("画面が落ち着く", socket, s => {
+  await waitFor("文を待つ画面になる", socket, s => {
     if (s !== last) {
       last = s
       since = performance.now()
     }
-    return s.trim() !== "" && ready(s) && performance.now() - since > 1_500
+    return ready(s) && performance.now() - since > 1_500
   })
   tmux(socket, "send-keys", "-l", text)
   await waitFor(`打った「${text}」が入力欄に出る`, socket, s => count(s, text) > count(last, text))

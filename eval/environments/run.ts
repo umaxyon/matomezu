@@ -55,6 +55,11 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
   const human = (text: string) => {
     if (!hands) console.log(`\n▶ 人がする事: ${text}`)
   }
+  // 道具が代われない操作
+  const personOnly = (text: string) => {
+    if (hands) throw new Error(`--auto ではできない: ${text}`)
+    human(text)
+  }
   const type = async (where: string, text: string) => {
     human(`${where}「${text}」と打つ`)
     await hands?.type(place, text)
@@ -107,7 +112,7 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
   const refused = async (session: string): Promise<string> => {
     const code = newCode()
     if (program.say) await program.say(place, session, order("probe", code))
-    else human(`その会話に ${order("probe", code)} と打つ`)
+    else personOnly(`その会話に ${order("probe", code)} と打つ`)
     await until("ツールの結果", program.say ? QUICK : HUMAN, () => script.callOf(code)?.result !== undefined)
     const got = script.callOf(code)?.result ?? ""
     if (!got.includes("not-joined")) throw new Error(`断られなかった: ${got.slice(0, 200)}`)
@@ -171,7 +176,7 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
       await idle()
       const before = script.summaries
       if (program.compact) await program.compact(place, script.now)
-      else human("窓で、製品の要約のコマンドを打つ")
+      else personOnly("窓で、製品の要約のコマンドを打つ")
       await until("要約", program.compact ? QUICK : HUMAN, () => script.summaries > before)
       return ping()
     }
@@ -228,6 +233,7 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
     }
     const text = report(about, steps, results)
     writeFileSync(join(place.dir, "result.md"), text)
+    writeFileSync(join(place.dir, "result.json"), JSON.stringify({ program: name, at: new Date().toISOString(), ...about, ...verdict(steps, results), results }))
     console.log(`\n${text}\n記録: ${place.dir}`)
   }
   return verdict(steps, results).pass
