@@ -16,7 +16,7 @@ import { ticketLabel } from "../ticket/label"
 export interface ProjectCreate {
   form: string // 入力を包む form の id（作るボタンの form に渡す）
   refused: boolean // 作ろうとして断られたか
-  ready: boolean // 作れるか（名前があり、プレフィクスが打ち方に合い、重ならない）
+  ready: boolean // 作れるか（答えを待つ間でなく、名前があり、プレフィクスが打ち方に合い、重ならない）
   view: ReactNode // 入力と断りの文
 }
 
@@ -41,6 +41,7 @@ export function useProjectCreate(
   const [typed, setPrefix] = useState<string | null>(null)
   const [storyPrefix, setStoryPrefix] = useState(STORY_PREFIX_DEFAULT)
   const [refused, setRefused] = useState<string | null>(null)
+  const [waiting, setWaiting] = useState(false) // 常駐の答えを待つ間（作った物は答えの前に表へ入り、次の空いたプレフィクスで作れてしまうので、押し重ねを止める）
   const others = useRecords(PROJECT.id, { where: [] })
   const prefix = typed ?? freePrefix(others)
   const prefixes = prefixState(prefix, storyPrefix, others)
@@ -48,16 +49,18 @@ export function useProjectCreate(
   const storyNeeded =
     storyPrefix !== STORY_PREFIX_DEFAULT || prefixState(prefix, STORY_PREFIX_DEFAULT, others).storyPrefixTaken
   const nameMissing = name.trim() === ""
-  const ready = !nameMissing && prefixes.ready
+  const ready = !waiting && !nameMissing && prefixes.ready
 
   const make = async () => {
     const made = name.trim()
     onMaking?.(true)
+    setWaiting(true)
     const done = await actions.performConfirmed(PROJECT_ADD.id, {
       name: made,
       prefix: prefix.trim(),
       storyPrefix: storyPrefix.trim(),
     })
+    setWaiting(false)
     if (!done.ok) {
       onMaking?.(false)
       setRefused(t(refusalMessage(catalog, done, kit.message("Could not make the project"))))

@@ -56,6 +56,21 @@ test("ダイアログは名前が空の間は作れず、名前とプレフィ�
   expect(shown()).toBeNull()
 })
 
+test("［作る］を押し重ねても 1 つだけ作る。常駐とつながらない間は、決める前の段でも［閉じる］で閉じられる", async () => {
+  const store = renderScreen()
+  act(() => store.actions.openDialog("s1", PROJECT_CREATE_DIALOG.id))
+  fireEvent.change(screen.getByLabelText("プロジェクト名"), { target: { value: "はじめ" } })
+  const make = screen.getByRole("button", { name: "作る" })
+  fireEvent.click(make)
+  fireEvent.click(make)
+  await act(async () => {})
+  expect(projects(store)).toHaveLength(1)
+  expect(screen.queryByRole("button", { name: "閉じる" })).toBeNull()
+  act(() => store.setOffline(true))
+  fireEvent.click(screen.getByRole("button", { name: "閉じる" }))
+  expect(screen.queryByRole("dialog", { name: "プロジェクトを作る" })).toBeNull()
+})
+
 test("プレフィクスの初めの値は、A-・B-… のうち、ほかのプロジェクトのチケットプレフィクスにもストーリープレフィクスにも無い最初の物（大文字小文字を分けない）。Z- まで埋まれば AA-", () => {
   const p = (prefix: string, storyPrefix = "S") => ({ prefix, storyPrefix })
   expect(freePrefix([])).toBe("A-")

@@ -1,7 +1,7 @@
 // プロジェクト作成ステッパー: 作成（useProjectCreate の入力と［作る］）・スロット steps に置いた段（並びの順）・完了を、1 つずつ順に出す枠。上に段の並びを出す。
 // 段を決めたら次の段へ進み、戻らない（作ったプロジェクトは戻せない）。完了の段では、済んだ事を全部並べる。
 // 参加を受け入れたときのダイアログ（FirstProjectWelcome）と、プロジェクトを作るダイアログ（ProjectCreateDialog）が使い、ボタンと閉じ方の違いは使う側が渡す
-import { type ReactNode, useState } from "react"
+import { type ReactNode, useRef, useState } from "react"
 import type { MessageKey } from "../../../plugin-api"
 import { useMessages, useSlotWidgetIds, useUiCatalog } from "../../../plugin-api/ui"
 import { ActionButton, DialogStep, EmojiText } from "../../base/ui"
@@ -38,9 +38,12 @@ export function ProjectStepper<P extends object>({
   const [project, setProject] = useState<string | null>(null)
   // 済んだ段の 1 文（作成の段から順に）。数が今の段の番号（0 は作成、steps の数より大きければ完了）
   const [done, setDone] = useState<readonly string[]>([])
-  // 段 index で、済んだ事 text を足して次へ進む。押し重ねても 1 度だけ進む
+  const current = useRef(0) // 今の段の番号（描き直しを待たずに見る）
+  // 段 index で、済んだ事 text を足して次へ進む。もう先へ進んだ段から遅れて呼ばれても、何もしない
   const goOn = (index: number, text: string) => {
-    setDone(d => (d.length === index ? [...d, text] : d))
+    if (current.current !== index) return
+    current.current = index + 1
+    setDone(d => [...d, text])
     onAt?.(index + 1 > steps.length ? "done" : "steps")
   }
   const create = useProjectCreate(
