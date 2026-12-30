@@ -30,7 +30,9 @@ func TestInstallFlagged(t *testing.T) {
 	src, twin := copyOf(), copyOf()
 	root := filepath.Join(t.TempDir(), "plugins")
 	install := func(dirs ...string) ([]string, []notBuilt) {
-		return installFlagged(root, dirs, eng.Modules(), eng.Builtin)
+		again, dropped, settle := installFlagged(root, dirs, eng.Modules(), eng.Builtin)
+		settle()
+		return again, dropped
 	}
 	if again, dropped := install(src, twin); !slices.Equal(again, []string{"ex2"}) || len(dropped) != 0 {
 		t.Fatalf("first = %v %v", again, dropped)
@@ -63,5 +65,40 @@ func TestInstallFlagged(t *testing.T) {
 	}
 	if kept, err := os.ReadFile(filepath.Join(root, "ex2", "matomezu.json")); err != nil || string(kept) != changed {
 		t.Fatalf("the copy was changed: %s %v", kept, err)
+	}
+}
+
+// 写し直した物を無効に戻す前に落ちたら、次に立つときに前の写しに戻す（新しいコードを、有効のまま同じ中身と見て動かさない）
+func TestInstallFlaggedIsUndoneWhenTheStartDoesNotFinish(t *testing.T) {
+	t.Parallel()
+	eng, err := engine.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join(t.TempDir(), "ex2")
+	if err := plugin.CopyProject("../../test/added-plugins/ex2", src); err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(t.TempDir(), "plugins")
+	_, _, settle := installFlagged(root, []string{src}, eng.Modules(), eng.Builtin)
+	settle()
+	manifest := filepath.Join(src, "matomezu.json")
+	body, err := os.ReadFile(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(manifest, []byte(strings.Replace(string(body), `"1.0.0"`, `"1.0.1"`, 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if again, _, _ := installFlagged(root, []string{src}, eng.Modules(), eng.Builtin); !slices.Equal(again, []string{"ex2"}) {
+			t.Fatalf("reinstalled = %v", again)
+		}
+		if err := plugin.RestoreUnfinished(root); err != nil {
+			t.Fatal(err)
+		}
+		if kept, err := os.ReadFile(filepath.Join(root, "ex2", "matomezu.json")); err != nil || string(kept) != string(body) {
+			t.Fatalf("not put back: %s %v", kept, err)
+		}
 	}
 }

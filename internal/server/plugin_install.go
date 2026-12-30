@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"maps"
 	"os"
-	"path/filepath"
 	"slices"
 
 	"github.com/umaxyon/matomezu/internal/plugin"
@@ -133,7 +132,7 @@ func (h *Hub) disablePlugin(id, reason string) (bool, error) {
 
 // UninstallPlugin は、入れた追加プラグイン id を外す（立つときに読めずに外した物も外せる）。
 // 順は、写した物を保管庫の中の . で始まる作業用のフォルダへ移す → 組んで確かめる → 有効の設定からと、そのプラグインが足した種類のアノテーション（ページ・レコード・ブックの物）を 1 つの書き込みで消す
-// → 差し替えて窓に知らせる → 作業用のフォルダを消す。書き込みまでに断られたら、エンジンとフォルダを戻し、何も変えない
+// → 作業用のフォルダを消す → 差し替えて窓に知らせる。書き込みまでに断られたら、エンジンとフォルダを戻し、何も変えない
 func (h *Hub) UninstallPlugin(id string) error {
 	h.installMu.Lock()
 	defer h.installMu.Unlock()
@@ -148,24 +147,10 @@ func (h *Hub) UninstallPlugin(id string) error {
 	if _, err := os.Stat(dir); err != nil {
 		return fmt.Errorf("%w %q installed", errNoPlugin, id)
 	}
-	// 作業用のフォルダ（立つときに読まない）へ移しておく。消すのは書き込みが済んでから
-	tmp, err := os.MkdirTemp(filepath.Dir(dir), ".uninstall-")
+	// 作業用のフォルダへ移しておく。消すのは書き込みが済んでから
+	putBack, done, err := plugin.TakeOut(root, id)
 	if err != nil {
 		return err
-	}
-	defer func() {
-		if err := os.RemoveAll(tmp); err != nil {
-			fmt.Fprintln(os.Stderr, "plugin: could not remove the uninstalled plugin", id, err)
-		}
-	}()
-	aside := filepath.Join(tmp, "old")
-	if err := os.Rename(dir, aside); err != nil {
-		return err
-	}
-	putBack := func() {
-		if err := os.Rename(aside, dir); err != nil {
-			fmt.Fprintln(os.Stderr, "plugin: could not put back the installed plugin", id, err)
-		}
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -224,6 +209,7 @@ func (h *Hub) UninstallPlugin(id string) error {
 			return err
 		}
 	}
+	done() // 書いたらすぐ終わりにする（このあと落ちても、外した物を戻さない）
 	if batch.Settings != nil {
 		h.settings = batch.Settings.Body
 	}

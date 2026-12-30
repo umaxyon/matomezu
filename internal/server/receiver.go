@@ -70,8 +70,9 @@ type pendingReceive struct {
 	fromWindow  bool
 	spent       *int
 	undelivered *engine.ReceiverDestination
-	plugin      string     // その 1 通を返したアクションのプラグイン
-	failed      *Performed // 行う前に届けられないと決まった 1 通の、その理由（行わずに、届かなかった結果の先だけを行う）
+	plugin      string      // その 1 通を返したアクションのプラグイン
+	failed      *Performed  // 行う前に届けられないと決まった 1 通の、その理由（行わずに、届かなかった結果の先だけを行う）
+	taken       *takenFiles // ほかのホストから届いた 1 通が添えていて、取った物（無ければ nil）
 }
 
 // replyWait は、リプライを待つ AI 宛ての 1 通の、リプライを受けるレシーバーと、受けた参加者の id。
@@ -102,7 +103,9 @@ func (h *Hub) receiveOne(r pendingReceive) (Performed, []pendingReceive) {
 	} else {
 		c := chain{received: &engine.Received{Envelope: r.envelope, From: r.from, InReplyTo: r.inReplyTo, Plugin: r.plugin}, hops: r.hops, fromWindow: r.fromWindow, spent: r.spent}
 		var err error
-		done, more, err = h.performOnce(receivePerform(r.to, r.args, r.participant, r.pairedHost, c, receiveKey("envelope", r)))
+		p := receivePerform(r.to, r.args, r.participant, r.pairedHost, c, receiveKey("envelope", r))
+		p.taken = r.taken
+		done, more, err = h.performOnce(p)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "%s the envelope %s was not received by %s: %v\n", stamp(), r.envelope, r.to.Receiver, err)
 			done = Performed{OK: false, Reason: reasonRefused, Detail: err.Error()}

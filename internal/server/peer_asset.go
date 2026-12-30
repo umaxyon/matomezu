@@ -97,9 +97,8 @@ func (h *Hub) peerAsset(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(a.Bytes)
 }
 
-// fetchEnvelopeAssets は、ペアリングしたホスト host から届いた封筒 env が添えるアセットのうち、まだ置き場に無い物を、そのホストから取る。
-// 取った物は、レシーバーが作ったレコードが指さなければ、次の起動で消える
-func (h *Hub) fetchEnvelopeAssets(e *hostEntrance, host string, env Envelope) error {
+// fetchEnvelopeAssets は、ペアリングしたホスト host から届いた封筒 env が添えるアセットのうち、まだ置き場に無い物を、そのホストから taken に取る（置き場には、レシーバーが受けると決まってから入る）
+func (h *Hub) fetchEnvelopeAssets(e *hostEntrance, host string, env Envelope, taken *takenFiles) error {
 	var missing []string
 	for _, id := range env.Assets {
 		if a, err := h.Asset(id); err != nil || a == nil {
@@ -115,7 +114,11 @@ func (h *Hub) fetchEnvelopeAssets(e *hostEntrance, host string, env Envelope) er
 	}
 	c = carrying(c)
 	for _, id := range missing {
-		if err := h.fetchPeerAsset(c, base+strings.Replace(peer.AssetPath, "{id}", id, 1)+"?envelope="+url.QueryEscape(env.ID), id); err != nil {
+		a, _, err := fetchPeerAsset(c, base+strings.Replace(peer.AssetPath, "{id}", id, 1)+"?envelope="+url.QueryEscape(env.ID), id, maxAsset)
+		if err != nil {
+			return err
+		}
+		if err := taken.addAsset(a); err != nil {
 			return err
 		}
 	}

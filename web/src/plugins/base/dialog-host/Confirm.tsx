@@ -214,7 +214,7 @@ export function ModalForm({
   )
 }
 
-// 大きなモーダル: large の Dialog と同じ大きさと見た目で、ダイアログの上に重ねる（題名 title の行の右にボタン actions、下に中身 children）。Escape と外側を押すと閉じ、下のダイアログは開いたまま残る
+// 大きなモーダル: large の Dialog と同じ大きさと見た目で、ダイアログやスタンドの上に重ねる（題名 title の行の右にボタン actions、下に中身 children）。Escape と外側を押すと閉じ、下の物は開いたまま残る
 export function LargeModal({
   title,
   actions,

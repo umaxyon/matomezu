@@ -103,7 +103,7 @@ func (h *Hub) peerReverse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ps.mu.Lock()
-	rec, known := ps.known[from]
+	_, known := ps.known[from]
 	known = known && ps.reverseGen == gen
 	old := ps.reverseIn[from]
 	if known {
@@ -126,7 +126,7 @@ func (h *Hub) peerReverse(w http.ResponseWriter, r *http.Request) {
 		ps.mu.Unlock()
 		h.reverseDown(e, from)
 	}()
-	go h.checkPeer(e, rec, "")
+	go h.checkPeerOnce(e, "reverse", from) // hello の知らせとは鍵を分ける（つながった様子を、知らせの確かめの後ろで待たせない）
 }
 
 // followReverse は、こちらが張り続ける物を、ペアリングしたホストと入口に合わせる: 入口が開いていれば、ペアリングしたホストみなへ張り始め、
