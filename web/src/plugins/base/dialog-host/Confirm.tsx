@@ -15,6 +15,7 @@ import {
 } from "react"
 import { EmojiText } from "../text/EmojiText"
 import { FLOATING_WINDOW } from "../utils/floating"
+import { Spinner } from "../utils/Spinner"
 import { LARGE_SIZE } from "./Dialog"
 import styles from "./Dialog.module.css"
 
@@ -235,10 +236,11 @@ export function LargeModal({
     d.focus()
     return () => d.close()
   }, [])
-  // 押したボタンが押せなくなったら（最後の画像まで送ったなど）、焦点を枠に戻す（焦点が外れると、Escape が下のダイアログに渡る）
+  // 焦点のあるボタンが押せなくなったか（最後の画像まで送ったなど）、消えたら（窓を広げて画像が収まったなど。焦点は body に落ちる）、焦点を枠に戻す（焦点が外れると、Escape が下のダイアログに渡る）
   useLayoutEffect(() => {
     const at = document.activeElement
-    if (at?.matches(":disabled") && ref.current?.contains(at)) ref.current.focus()
+    const lost = !at || at === document.body || (at.matches(":disabled") && ref.current?.contains(at))
+    if (lost) ref.current?.focus()
   })
   return (
     <dialog
@@ -308,7 +310,11 @@ export function Waiting({
     <ModalFrame
       message={message}
       detail={late ? [...(detail ?? []), ...late.lines] : detail}
-      content={<span className={styles.spinner} role="status" aria-label={message} />}
+      content={
+        <div className={styles.waiting}>
+          <Spinner label={message} />
+        </div>
+      }
       focus={keep}
     >
       {late ? (

@@ -14,7 +14,6 @@ import (
 	"io"
 	"net/http"
 	"slices"
-	"unicode/utf16"
 
 	"github.com/umaxyon/matomezu/internal/peer"
 )
@@ -62,11 +61,7 @@ func readPluginsAnswer(status int, body []byte) (got *pluginCopy, ok bool) {
 
 // fitsPluginID は、id が受けるプラグインの id か（空でなく、JS の文字列の長さで pluginIDMax まで）
 func fitsPluginID(id string) bool {
-	n := 0
-	for _, r := range id { // 壊れた UTF-8 は U+FFFD（1 単位）に読む
-		n += utf16.RuneLen(r)
-	}
-	return id != "" && n <= pluginIDMax
+	return id != "" && utf16Len(id) <= pluginIDMax
 }
 
 // peerPluginsGet は、頼んだペアリングしたホストに、このホストの有効のプラグインと、そのホストからのプラグインメッセージを許可しているかを答える

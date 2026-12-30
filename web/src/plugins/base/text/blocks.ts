@@ -141,10 +141,6 @@ export function singleBlockWidth(b: BlockLook): number {
   return Math.ceil(richWidth(joinedRich(b.text, "rich-heads"), L.body) - SLACK)
 }
 
-// ブロックを全部出したときの並びの高さ（中の幅 inner で折り返す。ブロックが無ければ 0）
-export const blocksHeight = (blocks: readonly BlockLook[], inner: number, least: number): number =>
-  blocksLayout(blocks, inner, least).height
-
 // 置いたときの文字の幅: 最初のブロックの最初の行（1 行のブロックは改行を空白でつないだ行）が PLACE_CAPTION 字まで切れずに見える幅（余白は含まない。ブロックが無ければ 0）
 export function blocksPlaceWidth(blocks: readonly BlockLook[]): number {
   const first = blocks[0]

@@ -43,6 +43,11 @@ export const PROJECT_IMPORT_MESSAGES = defineMessages({
     en: "Someone is changing this project in another window. Try again when it is done.",
     ja: "ほかの窓で、このプロジェクトを直しています。直し終えてからやり直してください",
   },
+  "This matomezu does not take {count} of its images. They are left out of the import.": {
+    en: "This matomezu does not take {count} of its images. They are left out of the import.",
+    ja: "この matomezu が受け付けない画像 {count} 枚は、抜いてインポートします",
+  },
+  "Where the images are": { en: "Where the images are", ja: "画像のある所" },
   "This is not a project archive": {
     en: "This is not a project archive",
     ja: "プロジェクトアーカイブのファイルではありません",

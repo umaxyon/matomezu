@@ -1,5 +1,5 @@
 // 追加プラグインをインストールするダイアログの 1 段目: インストール元（入力Formに打った、このマシンの場所・npm の名前・URL。落としたフォルダか zip・選んだ zip）を常駐に読んでもらう。
-// 読めたら onStaged に渡し（確かめは EnabledPluginDialogs）、読めなければ理由の行を出す（場所が無い・大きすぎる・ほかは「理由は AI に聞いてください」）
+// 読めたら onStaged に渡し（確かめは EnabledPluginDialogs）、読めなければ理由の行を出す
 import { useId, useRef, useState } from "react"
 import type { PluginSource, StagedPlugin } from "../../../store/host-state"
 import { useMessages } from "../../../ui/i18n"
@@ -73,7 +73,7 @@ async function droppedPluginZip(items: DataTransferItemList): Promise<Blob | und
 const mayHoldKey = (path: string): boolean => /^\s*https?:\/\/.*[?#@]/i.test(path)
 
 // 読めなかった理由（not-dropped は、落とした物がフォルダでも zip でもない。unreadable は、落としたフォルダをブラウザが読めない）
-type Refused = "not-found" | "too-large" | "refused" | "not-dropped" | "unreadable"
+type Refused = "not-found" | "too-large" | "api-version" | "refused" | "not-dropped" | "unreadable"
 
 export function InstallSourceDialog({
   onStaged,
@@ -159,11 +159,13 @@ export function InstallSourceDialog({
             ? t("⚠ It is not found")
             : refused === "too-large"
               ? t("⚠ The zip is too large")
-              : refused === "not-dropped"
-                ? t("⚠ Drop the plugin's folder or a zip")
-                : refused === "unreadable"
-                  ? t("⚠ The folder could not be read")
-                  : t("⚠ It could not be read. Ask the AI for the reason")}
+              : refused === "api-version"
+                ? t("⚠ It does not fit this version of matomezu. Update the one that is older")
+                : refused === "not-dropped"
+                  ? t("⚠ Drop the plugin's folder or a zip")
+                  : refused === "unreadable"
+                    ? t("⚠ The folder could not be read")
+                    : t("⚠ It could not be read. Ask the AI for the reason")}
         </Problem>
       )}
     </ModalForm>

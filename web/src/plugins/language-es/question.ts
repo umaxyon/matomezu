@@ -41,10 +41,13 @@ export const ES_QUESTION = {
   "@matomezu/question:“{text}”": '"{text}"',
   "@matomezu/question:{chosen} “{text}”": '{chosen} "{text}"',
   "@matomezu/question:Images: {count}": "Imágenes: {count}",
+  "@matomezu/question:Adding images…": "Agregando imágenes…",
   "@matomezu/question:, ": ", ",
   "@matomezu/question:Questions": "Preguntas",
   "@matomezu/question:Check": "Revisar",
   "@matomezu/question:Previous answers": "Respuestas anteriores",
+  "@matomezu/question:The image was not added to the answer": "La imagen no se agregó a la respuesta",
+  "@matomezu/question:This question no longer takes answers": "Esta pregunta ya no admite respuestas",
   "@matomezu/question:Answers are kept as you go":
     "Sus respuestas se guardan sobre la marcha. Puede volver y continuar más tarde",
   "@matomezu/question:Press a row to go back to its question": "Pulse una fila para volver a su pregunta",

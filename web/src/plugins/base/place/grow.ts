@@ -276,7 +276,7 @@ export function shiftedConnectors(
 }
 
 // 可変ページの中身を、増やす向き sides に合わせてずらしたページ: 左（上）へ増やすなら左（上）に空きの印刷区画を 1 つ持たせ、
-// 前は増やしていた（was）が増やさなくなった向きは空きを詰める（入らないかは shapesFit で確かめる）
+// 前は増やしていた（was）が増やさなくなった向きは空きを詰める（入らないかは pages.ts の normalizedPage が確かめる）
 export function paddedFor<P extends ItemPage>(
   catalog: CoreCatalog,
   page: P,

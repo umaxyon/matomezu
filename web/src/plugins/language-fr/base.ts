@@ -644,6 +644,7 @@ export const FR_BASE = {
   "@matomezu/base:Answer sheet": "Feuille de réponses",
   "@matomezu/base:Answer receipt": "Accusé de réponse",
   "@matomezu/base:Loading": "Chargement…",
+  "@matomezu/base:Processing": "Traitement en cours",
   "@matomezu/base:The questions and answers cannot be read": "Les questions et réponses sont illisibles",
   "@matomezu/base:This page cannot be read": "Cette page est illisible",
   "@matomezu/base:Questions": "Questions",
@@ -803,6 +804,9 @@ export const FR_BASE = {
     "Dans le terminal où vous avez installé matomezu, exécutez cette commande",
   "@matomezu/base:If {name} asks you to trust hooks in the first conversation, allow it":
     "Si {name} demande d'approuver les hooks lors de la première conversation, acceptez",
+  "@matomezu/base:Tips": "Conseils",
+  "@matomezu/base:Without ~/.config/opencode/AGENTS.md, opencode also sends ~/.claude/CLAUDE.md (your personal instructions for Claude Code) to the model you use.\nIf you do not want that, make an AGENTS.md there (it can be empty).":
+    "Sans ~/.config/opencode/AGENTS.md, opencode envoie aussi ~/.claude/CLAUDE.md (vos instructions personnelles pour Claude Code) au modèle utilisé.\nSi vous ne le souhaitez pas, créez-y un fichier AGENTS.md (il peut être vide).",
   "@matomezu/base:Open a new session in the AI program and ask it this":
     "Ouvrez une nouvelle session dans le programme d'IA et demandez-lui ceci",
   "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":
@@ -1020,6 +1024,8 @@ export const FR_BASE = {
   "@matomezu/base:⚠ The zip is too large": "⚠ Le zip est trop volumineux",
   "@matomezu/base:⚠ Drop the plugin's folder or a zip": "⚠ Déposez le dossier du plugin ou un zip",
   "@matomezu/base:⚠ The folder could not be read": "⚠ Le dossier n'a pas pu être lu",
+  "@matomezu/base:⚠ It does not fit this version of matomezu. Update the one that is older":
+    "⚠ Il n'est pas compatible avec cette version de matomezu. Mettez à jour le plus ancien des deux",
   "@matomezu/base:⚠ It could not be read. Ask the AI for the reason":
     "⚠ Il n'a pas pu être lu. Demandez la raison à l'IA",
   '@matomezu/base:Install "{plugin}"?': "Installer « {plugin} » ?",

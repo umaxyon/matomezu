@@ -675,6 +675,7 @@ export const KO_BASE = {
   "@matomezu/base:Answer sheet": "답안지",
   "@matomezu/base:Answer receipt": "답변 접수증",
   "@matomezu/base:Loading": "불러오는 중…",
+  "@matomezu/base:Processing": "처리 중",
   "@matomezu/base:The questions and answers cannot be read": "질문과 답변을 읽을 수 없습니다",
   "@matomezu/base:This page cannot be read": "이 페이지를 읽을 수 없습니다",
   "@matomezu/base:Questions": "질문",
@@ -829,6 +830,9 @@ export const KO_BASE = {
     "matomezu를 설치한 터미널에서 이 명령을 실행합니다",
   "@matomezu/base:If {name} asks you to trust hooks in the first conversation, allow it":
     "첫 대화에서 {name}가 훅 승인을 물으면 허용합니다",
+  "@matomezu/base:Tips": "팁",
+  "@matomezu/base:Without ~/.config/opencode/AGENTS.md, opencode also sends ~/.claude/CLAUDE.md (your personal instructions for Claude Code) to the model you use.\nIf you do not want that, make an AGENTS.md there (it can be empty).":
+    "~/.config/opencode/AGENTS.md가 없으면 opencode는 ~/.claude/CLAUDE.md(Claude Code용 개인 지침)도 사용 중인 모델에 보냅니다.\n보내고 싶지 않으면 그 위치에 AGENTS.md를 만듭니다(비어 있어도 됩니다).",
   "@matomezu/base:Open a new session in the AI program and ask it this":
     "AI 프로그램에서 새 세션을 열고 이렇게 부탁합니다",
   "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":
@@ -1041,6 +1045,8 @@ export const KO_BASE = {
   "@matomezu/base:⚠ The zip is too large": "⚠ zip이 너무 큽니다",
   "@matomezu/base:⚠ Drop the plugin's folder or a zip": "⚠ 플러그인 폴더나 zip을 놓으세요",
   "@matomezu/base:⚠ The folder could not be read": "⚠ 폴더를 읽지 못했습니다",
+  "@matomezu/base:⚠ It does not fit this version of matomezu. Update the one that is older":
+    "⚠ 이 matomezu 버전과 맞지 않습니다. 더 오래된 쪽을 업데이트하세요",
   "@matomezu/base:⚠ It could not be read. Ask the AI for the reason": "⚠ 읽지 못했습니다. 이유는 AI에게 문의",
   '@matomezu/base:Install "{plugin}"?': '"{plugin}"을(를) 설치하시겠습니까?',
   "@matomezu/base:It replaces the installed {version} and is disabled again":

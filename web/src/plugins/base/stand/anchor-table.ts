@@ -17,7 +17,11 @@ export interface Anchors {
   texts(field: string): readonly HeldText[]
   ref(id: string, owner?: AnchorOwner, how?: AnchorHow): AnchorRef // id のアンカーを付ける ref（id・持ち主・付け方ごとに同じ関数なので、付け直しで描き直さない）
   shapeRef(id: string): (el: Element | null) => void // id のアンカーの形の要素を付ける ref
-  element(id: string): Element | undefined
+  element(id: string): Element | undefined // 伝言などをそばに出す要素: 付けるときに押した要素、代わりでない要素、代わりの要素の順（描かれていない物は飛ばす）
+  onFallback(id: string): boolean // 代わりでない要素も在るのに、伝言などをそばに出す要素が代わりの要素か
+  choose(pressed: readonly Anchored[]): void // 付けるときに押した（囲んだ）要素を覚える（同じ物を 2 つ以上囲んだら、どれとも決めない）。前の決まる前の覚えは戻す
+  trial(): Trial | undefined // 決まる前の覚え（choose してから settle するまで）
+  settle(trial: Trial, told: boolean): void // 決まる前の覚え trial を、付けたなら（told）そのままにし、付けずに閉じたなら choose の前に戻す（ほかの choose に替わっていれば何もしない）
   record(id: string): AnnotatedRecord | undefined // id のアンカーを付けたときに名指したレコード（無いか、ブックを名指したなら undefined）
   book(id: string): string | undefined // id のアンカーを付けたときに名指したブックかブックの外のバインダ（無いか、レコードを名指したなら undefined）
   records(): readonly AnnotatedRecord[] // アンカーが名指しているレコード（同じ物は 1 つ）
@@ -31,6 +35,15 @@ export interface Anchors {
   subscribe(listener: () => void): () => void
   snapshot(): number // 変わるたびに増える数
 }
+
+// アンカーの付いた物の、id と要素（同じ物を 2 か所に描いていれば、要素で見分ける）
+export interface Anchored {
+  id: string
+  el: Element
+}
+
+// 決まる前の覚え: 物の id → choose の前に覚えていた要素
+export type Trial = ReadonlyMap<string, Element | undefined>
 
 // アンカーを付ける ref: 付けた要素ごとに、外す関数を返す（同じ鍵の要素がいくつ在っても、外した物だけを外す）
 export type AnchorRef = (el: Element | null) => (() => void) | undefined
@@ -51,13 +64,16 @@ export interface HeldRegion {
   screen?: ScreenNamed
 }
 
-export function newAnchors(): Anchors {
+// drawn は、要素が描かれているかを答える関数（画面の要素を読むので、呼ぶ側が渡す）
+export function newAnchors(drawn: (el: Element) => boolean = () => true): Anchors {
   const regions = new Map<Element, { name: string; el: Element; about?: ScreenAbout; key: string }>()
   const contents = new Map<string, BirdContent>()
   const regionRefs = new Map<string, RegionRef>()
   const elements = new Map<string, Element[]>()
   const owners = new Map<string, AnchorOwner>()
   const fallbacks = new Map<string, Element[]>() // 代わりのアンカー（AnchorHow の rank が FALLBACK）の要素
+  const chosen = new Map<string, Element>() // 付けるときに押した要素
+  let trial: Trial | undefined // 決まる前の覚え
   const shapes = new Map<string, Element>()
   const refs = new Map<string, AnchorRef>()
   const shapeRefs = new Map<string, (el: Element | null) => void>()
@@ -68,6 +84,23 @@ export function newAnchors(): Anchors {
   const changed = () => {
     version++
     for (const l of listeners) l()
+  }
+  // id の物の要素を、伝言などをそばに出す順に並べた物
+  const inOrder = (id: string): readonly Element[] => {
+    const picked = chosen.get(id)
+    return [...(picked ? [picked] : []), ...(elements.get(id) ?? []), ...(fallbacks.get(id) ?? [])]
+  }
+  const elementOf = (id: string): Element | undefined => {
+    const all = inOrder(id)
+    return all.length > 1 ? (all.find(drawn) ?? all[0]) : all[0]
+  }
+  const takeBack = () => {
+    if (!trial) return
+    for (const [id, el] of trial)
+      if (el && inOrder(id).includes(el)) chosen.set(id, el)
+      else chosen.delete(id)
+    trial = undefined
+    changed()
   }
   return {
     addText: (field, held) => {
@@ -99,6 +132,7 @@ export function newAnchors(): Anchors {
           const rest = (table.get(id) ?? []).filter(e => e !== el)
           if (rest.length > 0) table.set(id, rest)
           else table.delete(id)
+          if (chosen.get(id) === el) chosen.delete(id)
           if (!elements.has(id) && !fallbacks.has(id)) owners.delete(id)
           changed()
         }
@@ -131,7 +165,28 @@ export function newAnchors(): Anchors {
       }
       return r
     },
-    element: id => elements.get(id)?.[0] ?? fallbacks.get(id)?.[0],
+    element: elementOf,
+    onFallback: id => {
+      const el = elementOf(id)
+      return el !== undefined && elements.has(id) && (fallbacks.get(id) ?? []).includes(el)
+    },
+    choose: pressed => {
+      takeBack()
+      const before = new Map(pressed.map(p => [p.id, chosen.get(p.id)]))
+      for (const id of before.keys()) {
+        const els = pressed.filter(p => p.id === id)
+        if (els.length === 1 && els[0]) chosen.set(id, els[0].el)
+        else chosen.delete(id)
+      }
+      trial = before
+      changed()
+    },
+    trial: () => trial,
+    settle: (of, told) => {
+      if (of !== trial) return
+      if (told) trial = undefined
+      else takeBack()
+    },
     record: id => {
       const owner = owners.get(id)
       return owner && !isBookOwner(owner) ? owner : undefined
@@ -207,7 +262,7 @@ export const REGION_ATTR = "data-screen-region"
 export const NOT_IN_BOX_ATTR = "data-anchor-not-in-box"
 
 // アンカーの付け方: inBox が NOT_IN_BOX なら、鳥ツールで四角で囲んでも拾わない（押して 1 つずつ付ける）。
-// rank が FALLBACK なら代わりのアンカー: 押せば付くが、伝言などをそばに出すのは、同じ id のほかのアンカーが無いときだけ（書庫のツリーの行など）
+// rank が FALLBACK なら代わりのアンカー: 伝言などは、それを押して付けたときと、同じ id のほかのアンカーが無いときに、そばに出す（書庫のツリーの行など）
 export const NOT_IN_BOX = "not-in-box"
 export const FALLBACK = "fallback"
 export interface AnchorHow {

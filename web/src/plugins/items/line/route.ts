@@ -5,7 +5,7 @@
 // 折れ線の形と、形から作る点の並びは route-shape.ts、ほかの箱を避ける候補は route-avoid.ts
 
 import type { Point } from "../../../plugin-api"
-import { passes, type Side } from "../../base"
+import type { Side } from "../../base"
 import { centerOf, overlapSpan, type Rect } from "./geom"
 import {
   type Candidate,
@@ -14,6 +14,7 @@ import {
   lengthOf,
   MAX_BENDS,
   routeCandidates,
+  type SegmentCost,
   straightJoint,
   viaCombos,
 } from "./route-avoid"
@@ -28,6 +29,7 @@ import {
   endCoord,
   flip,
   LOOP_DEPTH,
+  passesAny,
   type RouteInput,
   type RouteShape,
   type Segment,
@@ -105,7 +107,7 @@ export function route(r: RouteInput): Route {
   } else {
     out = elbowRoute(r, arrangement, fix)
   }
-  out.through = r.obstacles.some(o => passes(out.points, o))
+  out.through = passesAny(out.points, r.obstacles)
   return out
 }
 
@@ -251,28 +253,43 @@ function fewestRouteOf(r: RouteInput): Route {
 // AI のアクションが時間切れになるため。時間で切ると、画面と常駐で違う形になるので、数で切る
 export const CHEAPER_COMBOS_MAX = 10_000
 
-// 点を数える cost（ほかの線と交わる数など。most を超えると分かったら、数え終えずに most より大きい数を返してよい）を下げる形。候補（ほかの箱を通らない形。固定の端はその位置）のうち、ok を満たし、
-// base より cost の小さい形を、折れ目の少ない方から探し（base より extra 本まで）、見つかった折れ目の数の中で、cost の小さい方、同じなら短い方。
+// cheaperRoute の選び方
+export interface CheaperBy {
+  // 下げる点数（ほかの線と交わる数など）。most を超えると分かったら、数え終えずに most より大きい数を返してよい
+  cost: (pts: Point[], most: number) => number
+  // 縦か横の区間 1 つの点数。cost は、形の区間ごとのこの数の和より小さくならない
+  crossed: SegmentCost
+  // 始点・終点をそこに置いてよいか
+  freeStart: (p: Point) => boolean
+  freeEnd: (p: Point) => boolean
+  // 選んでよい形か（端のほかの条件）
+  ok: (pts: Point[]) => boolean
+}
+
+// 点数 by.cost を下げる形。候補（ほかの箱を通らない形。固定の端はその位置）のうち、by の条件を満たし、base より点数の小さい形を、
+// 折れ目の少ない方から探し（base より extra 本まで）、見つかった折れ目の数の中で、点数の小さい方、同じなら短い方。
 // 無ければ null（折れ線でない・手で直した区間がある・重なっている箱どうしも null）。
 // 組み合わせが CHEAPER_COMBOS_MAX を超える折れ目の数からは探さない
-export function cheaperRoute(
-  r: RouteInput,
-  base: Route,
-  cost: (pts: Point[], most: number) => number,
-  ok: (pts: Point[]) => boolean,
-  extra: number,
-): Route | null {
+export function cheaperRoute(r: RouteInput, base: Route, by: CheaperBy, extra: number): Route | null {
   if (!r.elbow || r.via || base.arrangement === "overlap") return null
-  const now = cost(base.points, Infinity)
-  let best: { c: Candidate; cost: number } | null = null
+  const now = by.cost(base.points, Infinity)
+  let best = null as { c: Candidate; cost: number } | null
+  // 点数 n と長さ length の形を採るか（今より点数が小さく、見つけた形と比べて点数が小さいか、同じで短い）
+  const fits = (n: number, length: number) =>
+    n < now && (!best || n < best.cost || (n === best.cost && length < best.c.length - 0.5))
   for (let k = 1; k <= Math.min(MAX_BENDS, base.bends + extra) && !best; k++) {
     if (viaCombos(r, k) > CHEAPER_COMBOS_MAX) break
-    for (const c of routeCandidates(r, k)) {
-      if (!ok(c.points)) continue
-      const n = cost(c.points, best ? best.cost : now)
-      if (n >= now) continue
-      if (!best || n < best.cost || (n === best.cost && c.length < best.c.length - 0.5)) best = { c, cost: n }
-    }
+    routeCandidates(
+      r,
+      k,
+      c => {
+        const [start, end] = [c.points[0] as Point, c.points[c.points.length - 1] as Point]
+        if (!by.freeStart(start) || !by.freeEnd(end) || !by.ok(c.points)) return
+        const n = by.cost(c.points, best ? best.cost : now)
+        if (fits(n, c.length)) best = { c, cost: n }
+      },
+      { of: by.crossed, fits, freeStart: by.freeStart, freeEnd: by.freeEnd },
+    )
   }
   if (!best) return null
   const out = drawn(r, base.arrangement, best.c.shape, best.c.points)
@@ -529,7 +546,9 @@ function elbowShape(
   const z = (axis: Axis): RouteShape => {
     const [from, to] = axis === "horizontal" ? [ax, bx] : [ay, by]
     const make = (m: number): RouteShape => ({ exit: axis, enter: axis, via: [m] })
-    return make(bendAt(from, to, m => shapePoints(a, b, make(m), at), obstacles, margin))
+    const [out, into] = [endCoord(a, axis, at.exitAt), endCoord(b, axis, at.enterAt)]
+    const bars = blockedBars(obstacles, axis, out, into, from, to)
+    return make(bendAt(from, to, m => shapePoints(a, b, make(m), at), bars, obstacles, margin))
   }
   const l = (first: Axis): RouteShape => ({ exit: first, enter: flip(first), via: [] })
   const nearlySide = gy < gx * ELBOW_Z_RATIO,
@@ -544,12 +563,46 @@ function elbowShape(
   return l(gx >= gy ? "horizontal" : "vertical")
 }
 
+// Z 字の中棒を置くと、ほかの箱 obstacles の中を通る位置の範囲（始まりと終わりを交互に。両端は含まない）。線は axis の向きに、辺 from の位置 out から出て、
+// 中棒で折れて、辺 to の位置 into へ入る。中を通るかは base の segmentPasses と同じく、縁から 1 の内側で見る。
+// 2 辺が向き合わない（箱が重なり合う）ときの中棒の位置は、どれも a か b の中なので、bendAt が形にならないとして外す
+function blockedBars(
+  obstacles: readonly Rect[],
+  axis: Axis,
+  out: number,
+  into: number,
+  from: number,
+  to: number,
+): number[] {
+  const lo = Math.min(out, into),
+    hi = Math.max(out, into)
+  const bars: number[] = []
+  for (const o of obstacles) {
+    const [start, end, near, far] =
+      axis === "horizontal"
+        ? [o.x + 1, o.x + o.w - 1, o.y + 1, o.y + o.h - 1]
+        : [o.y + 1, o.y + o.h - 1, o.x + 1, o.x + o.w - 1]
+    if (lo !== hi && hi > near && lo < far) bars.push(start, end)
+    // 出る区間（from〜中棒）と、入る区間（中棒〜to）
+    if (out > near && out < far) {
+      if (from < to && from < end) bars.push(start, Infinity)
+      if (from > to && from > start) bars.push(-Infinity, end)
+    }
+    if (into > near && into < far) {
+      if (from < to && to > start) bars.push(-Infinity, end)
+      if (from > to && to < end) bars.push(start, Infinity)
+    }
+  }
+  return bars
+}
+
 // Z 字の中棒を置く位置（向き合う 2 辺 from〜to の間）。
 // 無ければ真ん中。真ん中だと線がほかの箱を通るなら、真ん中から外へ BEND_STEP ずつ試し、通らない一番近い位置。どこも通るなら真ん中
 function bendAt(
   from: number,
   to: number,
   points: (m: number) => Point[] | null,
+  bars: readonly number[], // 箱の中を通る中棒の位置（blockedBars）。線の点を作らずに外す
   obstacles: Rect[],
   margin: number,
 ): number {
@@ -558,6 +611,7 @@ function bendAt(
   const mid = (from + to) / 2
   if (hi < lo) return mid
   const clear = (m: number) => {
+    for (let i = 0; i < bars.length; i += 2) if (m > (bars[i] as number) && m < (bars[i + 1] as number)) return false
     const pts = points(m)
     return !!pts && !blockedByAny(pts, obstacles)
   }

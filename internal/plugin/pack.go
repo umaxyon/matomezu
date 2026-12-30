@@ -99,6 +99,12 @@ func packChecked(dir string, modules Modules) (Manifest, string, error) {
 	return m, tmp, nil
 }
 
+// npm に出した追加プラグインを、レジストリで探して、合う版を中身を取らずに選ぶための印。公開した物に残るので、変えると前の物が見つからなくなる
+const (
+	npmKeyword   = "matomezu-plugin"     // keywords に入れる語
+	npmAPIEngine = "matomezu-plugin-api" // engines の、使えるプラグイン API の版の範囲の名前
+)
+
 // writePackageJSON は、dir（まとめた中身）に npm の package.json を書く。files は dir の中の物（README・LICENSE は npm が足すので書かない）
 func writePackageJSON(dir string, m Manifest) error {
 	entries, err := os.ReadDir(dir)
@@ -113,11 +119,13 @@ func writePackageJSON(dir string, m Manifest) error {
 		}
 	}
 	pkg := struct {
-		Name        string   `json:"name"`
-		Version     string   `json:"version"`
-		Description string   `json:"description,omitempty"`
-		Files       []string `json:"files"`
-	}{m.ID, m.Version, m.Description, files}
+		Name        string            `json:"name"`
+		Version     string            `json:"version"`
+		Description string            `json:"description,omitempty"`
+		Keywords    []string          `json:"keywords"`
+		Engines     map[string]string `json:"engines"`
+		Files       []string          `json:"files"`
+	}{m.ID, m.Version, m.Description, []string{npmKeyword}, map[string]string{npmAPIEngine: apiRange(m.PluginAPI)}, files}
 	b, err := json.MarshalIndent(pkg, "", "  ")
 	if err != nil {
 		return err

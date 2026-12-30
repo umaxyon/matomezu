@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
@@ -171,6 +172,33 @@ func TestShapeMarksTheContinuedLines(t *testing.T) {
 	two := head + "\nmatomezu (from plugin p): \"b\""
 	if got := (WakeLimits{MaxLine: 480}).shape(two); got != two {
 		t.Errorf("lines within the limit changed: %q", got)
+	}
+}
+
+// 上限は UTF-16 の長さで数え、絵文字などのサロゲートペアの字の途中では分けない（受け取る側は、超えた先を黙って捨てる）
+func TestShapeCountsUTF16(t *testing.T) {
+	t.Parallel()
+	for _, max := range []int{480, 41, 40, 4, 3, 2, 1} {
+		for shift := range 3 {
+			line := strings.Repeat("a", shift) + strings.Repeat("🐦字", 700)
+			var joined strings.Builder
+			for i, part := range strings.Split((WakeLimits{MaxLine: max}).shape(line), "\n") {
+				if n := len(utf16.Encode([]rune(part))); max > 3 && n > max {
+					t.Fatalf("max %d: a line of UTF-16 length %d", max, n)
+				}
+				if i > 0 {
+					part = strings.TrimPrefix(part, "| ")
+				}
+				joined.WriteString(part)
+			}
+			if joined.String() != line {
+				t.Fatalf("max %d, shift %d: the parts do not make the line", max, shift)
+			}
+		}
+	}
+	lim := WakeLimits{MaxNotice: 20}
+	if !lim.fits(strings.Repeat("🐦", 10)) || lim.fits(strings.Repeat("🐦", 11)) {
+		t.Error("a notice is not counted by its UTF-16 length")
 	}
 }
 

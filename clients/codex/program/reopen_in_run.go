@@ -52,6 +52,26 @@ func InTerminal(home, session string) bool {
 	return meta.Payload.Originator == terminalOriginator || meta.Payload.Originator == firstOriginator
 }
 
+// WorkDir は、Codex の家 home の会話 session の今のターンの作業フォルダ（記録が読めないか、まだターンが無ければ空）。
+// 会話を作ったときのフォルダは記録の 1 行目にもあるが、ほかのフォルダで開き直しても変わらないので使わない
+func WorkDir(home, session string) string {
+	dir := ""
+	agentio.ScanBackward(rolloutOf(home, session), func(line []byte) bool {
+		var l struct {
+			Type    string `json:"type"`
+			Payload struct {
+				Cwd string `json:"cwd"`
+			} `json:"payload"`
+		}
+		if json.Unmarshal(line, &l) != nil || l.Type != "turn_context" {
+			return false
+		}
+		dir = l.Payload.Cwd
+		return true
+	})
+	return dir
+}
+
 // rolloutOf は、Codex の家 home の会話 session の記録のファイル（1 つに決まらなければ空）
 func rolloutOf(home, session string) string {
 	if home == "" || !conversationID.MatchString(session) {

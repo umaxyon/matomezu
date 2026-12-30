@@ -18,6 +18,7 @@ interface HeldCommand {
 
 export function createSentWait(deps: {
   runCommand: (stage: string, id: CommandId, ...args: unknown[]) => boolean
+  changed: () => void // 答えを待つアクションの有り無しが変わった
 }): SentWait {
   // 常駐へ送って、まだ答えの来ないアクションの数と、その間に呼ばれた whileSent: "waits" のコマンド（1 つだけ。答えが来るまでに続けて呼ばれた物は捨てる。
   // 連打した元に戻すが、答えが来たとたんにまとめて戻さないように）
@@ -37,10 +38,13 @@ export function createSentWait(deps: {
   return {
     count: answer => {
       sentAwaiting++
+      if (sentAwaiting === 1) deps.changed()
       const answered = () => {
         sentAwaiting--
         // 答えを待っていた所（プラグインの whenRestored・whenPerformed など。この後ろに付いている）が済んでから、並べたコマンドを行う
-        if (sentAwaiting === 0) queueMicrotask(runHeld)
+        if (sentAwaiting > 0) return
+        deps.changed()
+        queueMicrotask(runHeld)
       }
       void answer.then(answered, answered)
     },

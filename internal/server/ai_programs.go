@@ -4,13 +4,14 @@ package server
 // 常駐は渡された並びを画面に渡すだけ。ビジターの窓には渡さない（visitorData に無い）
 
 // AIProgram は、部品を配る AI のプログラム 1 つ: 名前（部品の組の名前）・利用者に見せる名前・部品を入れる、端末で打つコマンド・初めの会話でフックの承認を利用者に聞くか・
-// 参加する会話を開く、端末で打つコマンド（決まった開き方が無ければ空）
+// 部品を入れる利用者に知らせておく事の名前（文は画面が持つ。無ければ空）・参加する会話を開く、端末で打つコマンド（決まった開き方が無ければ空）
 type AIProgram struct {
-	ID            string `json:"id"`
-	Title         string `json:"title"`
-	Command       string `json:"command"`
-	AsksHookTrust bool   `json:"asksHookTrust"`
-	Open          string `json:"open,omitempty"`
+	ID            string   `json:"id"`
+	Title         string   `json:"title"`
+	Command       string   `json:"command"`
+	AsksHookTrust bool     `json:"asksHookTrust"`
+	Tips          []string `json:"tips,omitempty"`
+	Open          string   `json:"open,omitempty"`
 }
 
 // SetAIPrograms は、部品を配る AI のプログラムの並びを入れる

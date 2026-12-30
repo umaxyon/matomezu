@@ -11,7 +11,6 @@ export {
   type BlocksLayout,
   blockColumn,
   blockSides,
-  blocksHeight,
   blocksLabel,
   blocksLayout,
   blocksPlaceWidth,

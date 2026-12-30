@@ -33,7 +33,17 @@ type refusedArchive struct{ reason string }
 
 func (r refusedArchive) Error() string { return r.reason }
 
-// readArchive は、z の zip（大きさ size）を読んで、組んだアーカイブにする（画像の種類・幅・高さは中身から決め直す）。受けなければ refusedArchive。
+// errImageNotTaken は、zip の中の画像が、書き出したときのまま（中身が名前と合う）なのに、この常駐が受けない物であること
+// （前の版が受けて置いた SVG を、今の確かめが受けないなど）。その画像だけを抜いて、ほかは入れる
+var errImageNotTaken = errors.New("this matomezu does not take the image")
+
+// sha256Hex は、b の sha256 の 16 進（アセットの id の形）
+func sha256Hex(b []byte) string {
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
+}
+
+// readArchive は、z の zip（大きさ size）を読んで、組んだアーカイブにする（画像の種類・幅・高さは中身から決め直し、この常駐が受けない画像は並びから抜いて notTaken に入れる）。受けなければ refusedArchive。
 // archive.json は 1 件ずつ読み、画像は 1 枚ずつ確かめて手放し、入れるときに z から読み直す（z は、返したアーカイブを使い終えるまで開いておく）
 func readArchive(z io.ReaderAt, size int64, steps *archiveSteps) (*archived, error) {
 	notArchive := refusedArchive{archiveNotArchive}
@@ -88,28 +98,37 @@ func readArchive(z io.ReaderAt, size int64, steps *archiveSteps) (*archived, err
 			return storage.Asset{}, err
 		}
 		img, ok := readImage(b)
-		if sum := sha256.Sum256(img.Bytes); !ok || hex.EncodeToString(sum[:]) != id {
-			return storage.Asset{}, notArchive
+		if ok && sha256Hex(img.Bytes) == id {
+			img.ID = id
+			return img, nil
 		}
-		img.ID = id
-		return img, nil
+		if sha256Hex(b) == id {
+			return storage.Asset{}, errImageNotTaken
+		}
+		return storage.Asset{}, notArchive
 	}
 	// 画像の並びと、zip の中の画像は同じ物（並びの種類・幅・高さは中身から決め直す）
 	listed := map[string]bool{}
-	for i, asset := range a.body.Assets {
+	taken := make([]ArchiveAsset, 0, len(a.body.Assets))
+	for _, asset := range a.body.Assets {
 		if listed[asset.ID] {
 			return nil, notArchive
 		}
 		listed[asset.ID] = true
 		img, err := a.image(asset.ID)
-		if err != nil {
+		switch {
+		case errors.Is(err, errImageNotTaken):
+			a.notTaken = append(a.notTaken, asset.ID)
+		case err != nil:
 			return nil, err
+		default:
+			taken = append(taken, ArchiveAsset{ID: img.ID, Mime: img.Mime, Width: img.Width, Height: img.Height})
 		}
-		a.body.Assets[i] = ArchiveAsset{ID: img.ID, Mime: img.Mime, Width: img.Width, Height: img.Height}
-		if err := done(len(img.Bytes)); err != nil {
+		if err := done(int(files["assets/"+asset.ID].UncompressedSize64)); err != nil {
 			return nil, err
 		}
 	}
+	a.body.Assets = taken
 	for name := range files {
 		if id, ok := strings.CutPrefix(name, "assets/"); ok && !listed[id] {
 			return nil, notArchive

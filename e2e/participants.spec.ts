@@ -166,8 +166,8 @@ test("参加要求のしおりで受け入れるを押すと、名前・鳥・�
 })
 
 // 参加要求を受け入れ、ようこそのダイアログを返す
-async function accept(page: Page, link: string, sessionName: string) {
-  await join(page, link, sessionName)
+async function accept(page: Page, link: string, sessionName: string, extra: Record<string, string> = {}) {
+  await join(page, link, sessionName, "", "", extra)
   const mail = await openRequest(page)
   await mail.getByRole("button", { name: "受け入れる" }).click()
   const dialog = page.getByRole("dialog", { name: JOINED })
@@ -262,6 +262,22 @@ test("プロジェクトが 1 つも無い間は、ようこそのダイアロ�
   await expect(next).not.toContainText("matomezu へようこそ")
   expect(await next.evaluate(el => el.getBoundingClientRect().width)).toBeLessThan(firstWidth)
   await expect(next.getByRole("button", { name: "閉じる" })).toHaveClass(/submit/)
+})
+
+test("Git のリポジトリが無いフォルダの AI を受け入れて最初のプロジェクトを作ると、Git の段の初めの選択は「Git を使わない」", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  const welcome = await accept(page, "e2e-link-no-repository", "sub4_work", { repository: "none" })
+  await welcome.getByRole("textbox", { name: "プロジェクト名" }).fill("はじめての")
+  await welcome.getByRole("button", { name: "作る" }).click()
+  await expect(welcome.getByRole("radio", { name: "Git を使わない" })).toBeChecked()
+  await welcome.getByRole("button", { name: "確定", exact: true }).click()
+  await expect
+    .poll(async () =>
+      (await storedRecords<{ git?: string }>(page.request, "@matomezu/workflow:workflow")).map(w => w.git),
+    )
+    .toEqual(["none"])
 })
 
 test("セッション id を join で運ぶ AI（フックの無い AI）は、受け入れた直後から準備中でなく、呼ばれると最終アクセスが出る", async ({

@@ -121,6 +121,38 @@ func TestReadArchiveChecksTheFilesInIt(t *testing.T) {
 	}
 }
 
+// 書き出したときのまま（中身が名前と合う）なのに、この常駐が受けない画像は、並びから抜いて notTaken に入れ、ほかは読む。
+// 読めない所がほかにもあれば、not-archive で断る
+func TestReadArchiveLeavesOutTheImagesItDoesNotTake(t *testing.T) {
+	t.Parallel()
+	var img bytes.Buffer
+	_ = png.Encode(&img, image.NewRGBA(image.Rect(0, 0, 3, 2)))
+	good := sha256Hex(img.Bytes())
+	outside := []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><style>a{fill:u\72l(http://x/a)}</style></svg>`)
+	script := []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><script>1</script></svg>`)
+	manifest, _ := json.Marshal(ArchiveManifest{Format: ArchiveFormat, Root: engine.WorkKey{Subject: "s", ID: "r"}})
+	body, _ := json.Marshal(ArchiveBody{Assets: []ArchiveAsset{{ID: sha256Hex(outside)}, {ID: good}, {ID: sha256Hex(script)}}})
+	files := map[string][]byte{
+		"manifest.json": manifest, "archive.json": body, "assets/" + good: img.Bytes(),
+		"assets/" + sha256Hex(outside): outside, "assets/" + sha256Hex(script): script,
+	}
+	a, err := readZip(archiveZip(t, files))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(a.body.Assets) != 1 || a.body.Assets[0].ID != good {
+		t.Errorf("assets = %+v", a.body.Assets)
+	}
+	if want := []string{sha256Hex(outside), sha256Hex(script)}; !reflect.DeepEqual(a.notTaken, want) {
+		t.Errorf("notTaken = %v, want %v", a.notTaken, want)
+	}
+	files["assets/"+good] = []byte("broken")
+	var refused refusedArchive
+	if _, err := readZip(archiveZip(t, files)); !errors.As(err, &refused) || refused.reason != archiveNotArchive {
+		t.Errorf("with a broken image too: %v", err)
+	}
+}
+
 // zip の中のファイルは、開いた中身が上限ちょうどまで読め、超えれば not-archive（zip の大きさでは断らない）
 func TestReadZipFileStopsAtTheLimit(t *testing.T) {
 	t.Parallel()

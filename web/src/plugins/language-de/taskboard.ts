@@ -198,6 +198,9 @@ export const DE_TASKBOARD = {
     "{count} Elemente darin sind in diesem matomezu bereits außerhalb des Projekts vorhanden",
   "@matomezu/taskboard:Someone is changing this project in another window. Try again when it is done.":
     "Jemand ändert dieses Projekt in einem anderen Fenster. Versuchen Sie es erneut, wenn die Änderung abgeschlossen ist.",
+  "@matomezu/taskboard:This matomezu does not take {count} of its images. They are left out of the import.":
+    "Dieses matomezu nimmt {count} der Bilder nicht an. Sie werden beim Import ausgelassen.",
+  "@matomezu/taskboard:Where the images are": "Wo die Bilder sind",
   "@matomezu/taskboard:This is not a project archive": "Das ist kein Projektarchiv",
   "@matomezu/taskboard:A newer matomezu exported this file. Update matomezu.":
     "Ein neueres matomezu hat diese Datei exportiert. Aktualisieren Sie matomezu.",

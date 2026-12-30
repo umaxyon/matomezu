@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -177,6 +178,35 @@ func TestRefusesAManifestThatDoesNotSayEnough(t *testing.T) {
 		if _, err := Build(write(t, files), modules); err == nil || !strings.Contains(err.Error(), want) {
 			t.Fatalf("%s: err = %v, want %q", text, err, want)
 		}
+	}
+}
+
+// 版の合わない物は、知らないフィールドや型の変わったフィールドがあっても、版が合わないと断る（どちらを更新するかを伝えるため）
+func TestComparesTheAPIVersionBeforeTheOtherFields(t *testing.T) {
+	const head = `{ "id": "x", "version": "1.0.0", "title": "X", "engine": "index.ts", "ui": "ui.tsx", `
+	for _, text := range []string{
+		head + `"pluginApi": "99.0.0", "later": true }`,
+		head + `"later": { "a": [1] }, "pluginApi": "99.0.0" }`,
+		head + `"pluginApi": "99.0.0", "dependencies": ["y"] }`,
+		`{ "id": "x", "version": 1, "title": { "en": "X" }, "pluginApi": "99.0.0" }`,
+	} {
+		_, err := decodeManifest(strings.NewReader(text), "x")
+		if err == nil || !strings.Contains(err.Error(), "pluginApi 99.0.0 does not fit the plugin API") {
+			t.Errorf("%s: err = %v", text, err)
+		}
+		if !errors.Is(err, ErrAPIVersion) {
+			t.Errorf("%s: %v is not ErrAPIVersion", text, err)
+		}
+	}
+	// 版の書き方の誤りと、合う版の知らないフィールドは、版が合わないとは言わない
+	for _, text := range []string{head + `"pluginApi": "1.0" }`, head + `"pluginApi": "` + APIVersion + `", "later": true }`} {
+		if _, err := decodeManifest(strings.NewReader(text), "x"); err == nil || errors.Is(err, ErrAPIVersion) {
+			t.Errorf("%s: err = %v", text, err)
+		}
+	}
+	// pluginApi そのものの型が違えば、版を比べずに断る
+	if _, err := decodeManifest(strings.NewReader(head+`"pluginApi": 1 }`), "x"); err == nil || !strings.Contains(err.Error(), "cannot unmarshal") {
+		t.Errorf("err = %v", err)
 	}
 }
 

@@ -21,6 +21,7 @@ export function GrowingText({
   images,
   onImagesAdded,
   onImageBatch,
+  batches,
   onImageRemove,
   placeholder,
   label,
@@ -32,6 +33,7 @@ export function GrowingText({
   images: readonly string[]
   onImagesAdded: (assets: readonly string[], batch: ImageBatch) => void // 置き終えた画像（置く間に変わった状態に足せるよう、足した分だけ渡す）
   onImageBatch: (batch: ImageBatch, running: boolean) => void // 画像を置き始めた・置き終えた
+  batches: readonly ImageBatch[] | undefined // 置いている最中のまとまり（スタンドの状態の物。無ければ無し）
   onImageRemove: (asset: string) => void
   placeholder: string
   label: string
@@ -74,6 +76,7 @@ export function GrowingText({
       max={NOTE_IMAGES_MAX}
       onAdded={onImagesAdded}
       onBatch={onImageBatch}
+      batches={batches ?? []}
       onRemove={onImageRemove}
     />
   )

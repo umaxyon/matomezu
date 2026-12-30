@@ -20,3 +20,9 @@ export function boundRemovals(
   }
   return [...removed.values()]
 }
+
+// 種類 subject のレコード record が結び付くエントリの id（種類が機能台帳に無い・結び付かないなら undefined）
+export function boundEntryOf(catalog: CoreCatalog, subject: string, record: unknown): unknown {
+  const def = catalog.subjects.get(subject)
+  return def?.boundEntry === undefined ? undefined : def.keys?.[def.boundEntry]?.of(record as never)
+}

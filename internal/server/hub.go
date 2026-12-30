@@ -115,6 +115,7 @@ type Hub struct {
 	latest                 LatestFunc                   // 新しい版を聞く口（無ければ確かめない）
 	updateRun              *UpdateRun                   // 版を上げる口（無ければ画面から上げられない）
 	backups                atomic.Pointer[Backups]      // バックアップの口（backup.go。無ければ画面から扱えない）
+	backupsChanging        sync.Mutex                   // バックアップの設定を、読んでから書くまで（backup.go の changeBackups）
 	restoreFailed          atomic.Bool                  // 画面から頼んだリストアが入れ替えられずに終わった（backup.go）
 	aiPrograms             atomic.Pointer[[]AIProgram]  // 部品を配る AI のプログラム（ai_programs.go。SetAIPrograms の前は nil）
 	entrance               atomic.Pointer[hostEntrance] // ホストどうしの入口（hosts.go。SetHostEntrance の前は nil）

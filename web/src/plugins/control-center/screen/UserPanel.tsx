@@ -57,6 +57,7 @@ import {
 } from "../usage-tour"
 import { type PanelTile, type ScreenTile, useContentAreas } from "./areas"
 import { Compact } from "./compact"
+import { FittedTitle } from "./FittedTitle"
 import styles from "./UserPanel.module.css"
 
 // base のランドマーク: 開いている左サイドパネル（左サイドパネルを開け閉めするボタンが出す物）
@@ -121,7 +122,7 @@ export function UserPanel() {
           ) : (
             <span className={styles.birdhouse}>{birdhouse}</span>
           )}
-          {t("Control center")}
+          <FittedTitle text={t("Control center")} />
         </h1>
         <span className={styles.titleTools} ref={titleToolsLandmark}>
           {settings.shown && (

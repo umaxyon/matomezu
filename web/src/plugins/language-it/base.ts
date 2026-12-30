@@ -636,6 +636,7 @@ export const IT_BASE = {
   "@matomezu/base:Answer sheet": "Foglio delle risposte",
   "@matomezu/base:Answer receipt": "Copia delle risposte",
   "@matomezu/base:Loading": "Caricamento…",
+  "@matomezu/base:Processing": "Elaborazione in corso",
   "@matomezu/base:The questions and answers cannot be read": "Le domande e le risposte sono illeggibili",
   "@matomezu/base:This page cannot be read": "Questa pagina è illeggibile",
   "@matomezu/base:Questions": "Domande",
@@ -795,6 +796,9 @@ export const IT_BASE = {
     "Nel terminale in cui hai installato matomezu, esegui questo comando",
   "@matomezu/base:If {name} asks you to trust hooks in the first conversation, allow it":
     "Se alla prima conversazione {name} chiede di fidarti degli hook, consenti",
+  "@matomezu/base:Tips": "Suggerimenti",
+  "@matomezu/base:Without ~/.config/opencode/AGENTS.md, opencode also sends ~/.claude/CLAUDE.md (your personal instructions for Claude Code) to the model you use.\nIf you do not want that, make an AGENTS.md there (it can be empty).":
+    "Senza ~/.config/opencode/AGENTS.md, opencode invia anche ~/.claude/CLAUDE.md (le tue istruzioni personali per Claude Code) al modello che usi.\nSe non vuoi, crea lì un file AGENTS.md (può essere vuoto).",
   "@matomezu/base:Open a new session in the AI program and ask it this":
     "Apri una nuova sessione nel programma di IA e chiedi questo",
   "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":
@@ -1012,6 +1016,8 @@ export const IT_BASE = {
   "@matomezu/base:⚠ The zip is too large": "⚠ Lo zip è troppo grande",
   "@matomezu/base:⚠ Drop the plugin's folder or a zip": "⚠ Rilascia la cartella del plugin o uno zip",
   "@matomezu/base:⚠ The folder could not be read": "⚠ Impossibile leggere la cartella",
+  "@matomezu/base:⚠ It does not fit this version of matomezu. Update the one that is older":
+    "⚠ Non è compatibile con questa versione di matomezu. Aggiorna il più vecchio dei due",
   "@matomezu/base:⚠ It could not be read. Ask the AI for the reason": "⚠ Impossibile leggerlo. Chiedi il motivo all'IA",
   '@matomezu/base:Install "{plugin}"?': 'Installare "{plugin}"?',
   "@matomezu/base:It replaces the installed {version} and is disabled again":

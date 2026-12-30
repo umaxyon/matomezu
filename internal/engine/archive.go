@@ -152,6 +152,17 @@ func (e *Engine) ArchiveStagedBooks(books []ArchiveBook, folders []StagedRow) (o
 	return out, got.StagedFound, err
 }
 
+// ArchiveBooksUsing は、読んで確かめたアーカイブのレコード records とページ pages のうち、アセット assets のどれかを指す物のあるブックの題名
+// （books の順。core/archive-import.ts の booksUsingAssets）。呼ぶ側が、指しうる物だけを渡す
+func (e *Engine) ArchiveBooksUsing(assets []string, books []ArchiveBook, folders, records, pages []StagedRow) (titles []string, err error) {
+	in := map[string]any{
+		"assets": assets, "books": append([]ArchiveBook{}, books...), "folders": append([]StagedRow{}, folders...),
+		"records": append([]StagedRow{}, records...), "pages": append([]StagedRow{}, pages...),
+	}
+	err = e.archiveCall(in, nil, nil, &e.booksUsing, &titles)
+	return titles, err
+}
+
 // StagedArchive は、読んで確かめたアーカイブ（core/archive-import.ts の StagedArchive。レコードの本文は Staged から引く）
 type StagedArchive struct {
 	Root       WorkKey         `json:"root"`
