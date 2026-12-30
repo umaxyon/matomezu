@@ -4,6 +4,7 @@ package server
 // 今の物とのぶつかりと、書く物の組み立ては archive_import.go が、この結果から h.mu の中で行う
 
 import (
+	"bytes"
 	"encoding/json"
 	"slices"
 
@@ -20,7 +21,15 @@ type stagedArchive struct {
 	byKey     map[string]int        // 種類と id（ArchiveRecord.key）→ body.Records の何番目か
 	byValue   map[stagedValue][]int // 索引キーの値 → body.Records の何番目か
 	found     engine.StagedFound
-	assembled int64 // 確かめた機能台帳（engine.Assemblies）
+	assembled int64          // 確かめた機能台帳（engine.Assemblies）
+	leftOut   *leftOutImages // 抜く画像（無ければ nil）
+}
+
+// leftOutImages は、この常駐が受けないので抜いて入れる画像: 枚数と、それを指すレコードのあるブックの題名（アーカイブのブックの順。重ねない）。
+// 同じ画像がもう置いてあれば、抜いても見えるので数えない
+type leftOutImages struct {
+	Count  int      `json:"count"`
+	Places []string `json:"places"`
 }
 
 // stagedValue は、種類 subject の索引キー key の値 value（文字か数）
@@ -90,7 +99,76 @@ func (h *Hub) stageArchive(a *archived, edits map[string]string, steps *archiveS
 		return nil, err
 	}
 	s.found.Add(found)
+	if s.leftOut, err = h.leftOutOf(s); err != nil {
+		return nil, err
+	}
 	return s, steps.at(workScope, 1)
+}
+
+// leftOutOf は、確かめたアーカイブ s の抜く画像（無ければ nil）
+func (h *Hub) leftOutOf(s *stagedArchive) (*leftOutImages, error) {
+	gone := map[string]bool{}
+	for _, id := range s.notTaken {
+		here, err := h.store.Asset(id)
+		if err != nil {
+			return nil, err
+		}
+		if here == nil {
+			gone[id] = true
+		}
+	}
+	if len(gone) == 0 {
+		return nil, nil
+	}
+	pointing := map[string]bool{} // 抜く画像を指すレコードの、索引キーの値（結び付くブックの id が入る）
+	for i, r := range s.body.Records {
+		uses, err := h.pointsAt(r, gone)
+		if err != nil {
+			return nil, err
+		}
+		if !uses {
+			continue
+		}
+		for _, value := range s.checked[i].Keys {
+			if id, ok := value.(string); ok {
+				pointing[id] = true
+			}
+		}
+	}
+	titles := map[string]string{}
+	for _, f := range s.body.Folders {
+		var row struct {
+			Title string `json:"title"`
+		}
+		if pointing[f.ID] && json.Unmarshal(f.Body, &row) == nil {
+			titles[f.ID] = row.Title
+		}
+	}
+	out := &leftOutImages{Count: len(gone), Places: []string{}}
+	for _, b := range s.body.Books {
+		if title := titles[b.Book]; title != "" && !slices.Contains(out.Places, title) {
+			out.Places = append(out.Places, title)
+		}
+	}
+	return out, nil
+}
+
+// pointsAt は、レコード r が画像 ids のどれかを指すか（指すかは種類が答える。本文に id の文字が無ければ聞かない）
+func (h *Hub) pointsAt(r ArchiveRecord, ids map[string]bool) (bool, error) {
+	written := false
+	for id := range ids {
+		if written = bytes.Contains(r.Body, []byte(id)); written {
+			break
+		}
+	}
+	if !written {
+		return false, nil
+	}
+	used, err := h.engine.AssetsInUse(nil, nil, map[string]map[string]json.RawMessage{r.Subject: {r.ID: r.Body}}, nil)
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(used.IDs, func(id string) bool { return ids[id] }), nil
 }
 
 // checkRecords は、レコードを少しずつ確かめて、本文を今の版の物にする

@@ -1,10 +1,11 @@
 // プロジェクトのインポートのダイアログ: 選んだプロジェクトアーカイブ file を常駐に下見してもらい、入っている物を出す。
 // 無いプロジェクトなら［インポート］。プレフィクスがほかのプロジェクトとぶつかれば、その場で書き換えるまで押せない（重なりは画面の今のプロジェクトで見る）。
 // 同じプロジェクトが在れば、入れ替えると何が消えるかと、［バックアップを取る］・バックアップの設定を開く口を出し、［入れ替える］（危ない色）。
+// この matomezu が受け付けない画像があれば、抜いて入れる枚数と、画像のある所を並べる。
 // 入っていないプラグインの物・この matomezu の形に合わない物・プロジェクトの外の同じ物があるか、ファイルが読めなければ、訳を出して押せない。
 // 確かめている間と入れている間は、している事と進み具合の棒を出す。［やめる］は、確かめている間なら何も変えずに終わり、書き込んでいる間だけ押せない。
 // 入れたら閉じる（入れる前に常駐がもう一度確かめ、断られたら訳を出す）
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useId, useRef, useState } from "react"
 import { NO_RECORD, parsedRecord } from "../../../plugin-api"
 import { useMessages, useRecords } from "../../../plugin-api/ui"
 import {
@@ -156,6 +157,7 @@ export function ImportProjectDialog({ file, onClose }: { file: File; onClose: ()
               />
             )}
             <Row label={t("In it")}>{contents(t, read)}</Row>
+            {read.leftOutImages && <LeftOutImages {...read.leftOutImages} />}
             {read.replaces ? (
               <Replacing name={project.name} />
             ) : (
@@ -188,6 +190,34 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
     <div className={styles.row}>
       <span className={styles.label}>{label}</span>
       <span className={styles.value}>{children}</span>
+    </div>
+  )
+}
+
+// 抜いて入れる画像の、枚数の文と、画像のある所（分かる物が無ければ文だけ）
+function LeftOutImages({ count, places }: { count: number; places: readonly string[] }) {
+  const t = useMessages(kit)
+  const heading = useId()
+  return (
+    <div>
+      <Problem>
+        {t("This matomezu does not take {count} of its images. They are left out of the import.", {
+          count: `${count}`,
+        })}
+      </Problem>
+      {places.length > 0 && (
+        <>
+          <p id={heading} className={styles.placesHeading}>
+            {t("Where the images are")}
+          </p>
+          {/* biome-ignore lint/a11y/noNoninteractiveTabindex: キーでスクロールする */}
+          <ul aria-labelledby={heading} className={styles.places} tabIndex={0}>
+            {places.map(place => (
+              <li key={place}>{place}</li>
+            ))}
+          </ul>
+        </>
+      )}
     </div>
   )
 }

@@ -189,6 +189,9 @@ export const ZH_CN_TASKBOARD = {
     "其中有 {count} 项在项目之外已存在于此 matomezu 上",
   "@matomezu/taskboard:Someone is changing this project in another window. Try again when it is done.":
     "有人正在另一个窗口中更改此项目。请在完成后重试。",
+  "@matomezu/taskboard:This matomezu does not take {count} of its images. They are left out of the import.":
+    "此 matomezu 不接受其中 {count} 张图片，导入时会将其去除。",
+  "@matomezu/taskboard:Where the images are": "图片所在位置",
   "@matomezu/taskboard:This is not a project archive": "这不是项目归档",
   "@matomezu/taskboard:A newer matomezu exported this file. Update matomezu.":
     "此文件由更新版本的 matomezu 导出。请更新 matomezu。",

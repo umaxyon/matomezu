@@ -195,6 +195,9 @@ export const PT_BR_TASKBOARD = {
     "{count} itens dele já estão neste matomezu fora do projeto",
   "@matomezu/taskboard:Someone is changing this project in another window. Try again when it is done.":
     "Alguém está alterando este projeto em outra janela. Tente de novo quando terminar.",
+  "@matomezu/taskboard:This matomezu does not take {count} of its images. They are left out of the import.":
+    "Este matomezu não aceita {count} das imagens. Elas ficam fora da importação.",
+  "@matomezu/taskboard:Where the images are": "Onde estão as imagens",
   "@matomezu/taskboard:This is not a project archive": "Este não é um arquivo de projeto",
   "@matomezu/taskboard:A newer matomezu exported this file. Update matomezu.":
     "Um matomezu mais novo exportou este arquivo. Atualize o matomezu.",

@@ -27,14 +27,22 @@ func (h *Hub) PreviewArchive(z io.ReaderAt, size int64, edits map[string]string,
 		}
 		preview = got
 		hidden, locked := h.hiddenIn(s), h.lockedIn(s.touched(now))
-		if hidden == 0 && !locked {
+		if hidden == 0 && !locked && s.leftOut == nil {
 			return nil
 		}
 		var fields map[string]json.RawMessage
 		if err := json.Unmarshal(got, &fields); err != nil {
 			return err
 		}
-		fields["importable"] = json.RawMessage("false")
+		if hidden > 0 || locked {
+			fields["importable"] = json.RawMessage("false")
+		}
+		// 抜いて入れる画像があれば、leftOutImages を添える（入れてよいかは変えない）
+		if s.leftOut != nil {
+			if fields["leftOutImages"], err = json.Marshal(s.leftOut); err != nil {
+				return err
+			}
+		}
 		// 使わないレコードと同じ id の物は、今の物と id が重なる物に数える
 		if hidden > 0 {
 			var collisions int

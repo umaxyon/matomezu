@@ -193,6 +193,9 @@ export const VI_TASKBOARD = {
     "{count} thứ trong tệp đã có trên matomezu này, ngoài dự án",
   "@matomezu/taskboard:Someone is changing this project in another window. Try again when it is done.":
     "Có người đang thay đổi dự án này ở cửa sổ khác. Hãy thử lại khi họ làm xong.",
+  "@matomezu/taskboard:This matomezu does not take {count} of its images. They are left out of the import.":
+    "matomezu này không nhận {count} hình ảnh. Chúng sẽ bị bỏ ra khi nhập.",
+  "@matomezu/taskboard:Where the images are": "Nơi có hình ảnh",
   "@matomezu/taskboard:This is not a project archive": "Đây không phải tệp lưu trữ dự án",
   "@matomezu/taskboard:A newer matomezu exported this file. Update matomezu.":
     "Tệp này do matomezu mới hơn xuất ra. Hãy cập nhật matomezu.",

@@ -61,12 +61,17 @@ export interface BackupSettings {
 // 設定を変えた答え: 変えた（今の一覧）か、置き場に書けなかった
 export type BackupConfigured = { ok: true; backups: BackupList } | { ok: false; reason: "not-writable" }
 // プロジェクトアーカイブの、インポートの下見の答え（常駐の archive_import.go）: 下見（core/archive-import.ts の ImportPreview と、入れてよいか importable と、
-// 入れる物か入れ替える物をどこかの窓で利用者が直しているか beingEdited）か、
+// 入れる物か入れ替える物をどこかの窓で利用者が直しているか beingEdited と、抜いて入れる画像 leftOutImages）か、
 // 受けなかった訳（プロジェクトアーカイブでない・この版より新しい版が書き出した）
 export type ArchivePreviewAnswer =
   | { ok: true; preview: ArchivePreview }
   | { ok: false; reason: "not-archive" | "newer" }
-export type ArchivePreview = ImportPreview & { importable: boolean; beingEdited?: true }
+export type ArchivePreview = ImportPreview & { importable: boolean; beingEdited?: true; leftOutImages?: LeftOutImages }
+// この常駐が受けないので抜いて入れる画像: 枚数と、それを指すレコードのあるブックの題名（分からない画像の分は無い。同じ画像がもう置いてあれば数えない）
+export interface LeftOutImages {
+  count: number
+  places: readonly string[]
+}
 // プロジェクトアーカイブのインポートの答え: 入れた（ok）か、受けなかった訳（下見と同じ訳と、書く前に確かめ直して入れられなかった not-importable と、
 // 入れる物か入れ替える物をどこかの窓で利用者が直している being-edited と、書き込みを始める前にやめた cancelled。どれも何も変わっていない）
 export type ImportArchiveAnswer =
