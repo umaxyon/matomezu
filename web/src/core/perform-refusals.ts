@@ -133,3 +133,8 @@ export const othersRefused = (id: string, target: string): RefusedWith =>
 
 // ページとバインダのタイプは作ったあと変えない
 export const PAGE_TYPE_KEPT = "the type of a page or a binder does not change once it is made; make a new one instead"
+
+// 断りの種類: 常駐が、待つ秒数を超えたアクションを打ち切った（internal/engine/perform.go の KindTimedOut と同じ値。土台の種類なので、名前空間は付かない）
+export const TIMED_OUT = "timed-out"
+// その原因として画面に出す文言
+export const TIMED_OUT_TEXT: MessageKey = "Timed out"
