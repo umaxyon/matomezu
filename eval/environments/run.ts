@@ -10,11 +10,13 @@ import { codexTerminal } from "./programs/codex"
 import { grokTerminal } from "./programs/grok"
 import { museTerminal } from "./programs/muse"
 import type { EnvProgram, Model } from "./programs/program"
+import { handsIn } from "./programs/window"
 import { BACK, type Fake, order, Script, startFake } from "./tool/fake"
 import { outside } from "./tool/guard"
 import { makePlace, STATE, stopAll } from "./tool/place"
 import { FAKE_STEPS, REAL_STEPS, type Result, report, type Step, STEPS, stopsAt, verdict } from "./tool/steps"
 import { EnvUser } from "./tool/user"
+import { openScreen } from "./tool/xvfb"
 
 const PROGRAMS: Record<string, EnvProgram> = {
   "claude-terminal": claudeTerminal,
@@ -65,7 +67,9 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
   const results: Result[] = []
 
   // 窓に文を打つ・窓を閉じる。--auto なら道具が、そうでなければ人がする
-  const hands = auto ? program.hands : undefined
+  const screen =
+    auto && program.window ? await openScreen({ PATH: "/usr/bin:/bin", HOME: place.dir, MATOMEZU_HOME: place.home }, join(place.dir, "run")) : undefined
+  const hands = !auto ? undefined : screen && program.window ? handsIn(screen, program.window) : program.hands
   const human = (text: string) => {
     if (!hands) console.log(`\n▶ 人がする事: ${text}`)
   }
@@ -152,12 +156,17 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
     if (!real) fake = startFake(script, line => appendFileSync(requests, `${JSON.stringify(line)}\n`))
     const model: Model = fake ? { fake: fake.url } : { real: real as string }
     const launch = await program.prepare(place, model)
+    // 利用者の画面につなぐ物を外し、道具だけの画面に替える
+    if (screen) {
+      delete launch.env.WAYLAND_DISPLAY
+      Object.assign(launch.env, screen.env, process.env.EVAL_LIBS ? { LD_LIBRARY_PATH: process.env.EVAL_LIBS } : {})
+    }
 
     flow.prepare = async () => {
       const out = outside(place.dir, launch.env, launch.own)
       if (out.length > 0) throw new Error(`起動しない: ${out.join("、")}`)
       app = open(launch)
-      await until("試しの場所での起動", hands ? QUICK : 180_000, () => program.started(place))
+      await until("試しの場所での起動", hands && !screen ? QUICK : 180_000, () => program.started(place))
       return "設定・会話・ポート・常駐は、試しの場所の物だけ"
     }
     flow.window = async () => {
@@ -280,7 +289,7 @@ if (!program || (at >= 0 && !args[at + 1])) {
   console.error(`使い方: bun eval/environments/run.ts <${Object.keys(PROGRAMS).join(" | ")}> [--model <本物のモデル>] [--auto] [--rebuild]`)
   process.exit(2)
 }
-if (auto && !program.hands) {
+if (auto && !program.hands && !program.window) {
   console.error(`${args[0]} は、窓に打つのを道具に任せられない（--auto を外す）`)
   process.exit(2)
 }

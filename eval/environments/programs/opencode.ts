@@ -2,7 +2,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
 import { createServer } from "node:net"
 import { homedir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { STATE } from "../tool/place"
 import { inTmux, screenOf, shows, typeIn } from "../tool/tmux"
 import { baseEnv, type EnvProgram, type Launch, type Model, type Place } from "./program"
@@ -12,11 +12,12 @@ const OWN = ["HOME", "MATOMEZU_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_
 
 // 端末版の実行ファイルと、広げたデスクトップ版のフォルダ（AppRun のある所）
 const terminal = () => process.env.EVAL_OPENCODE ?? join(homedir(), ".opencode/bin/opencode")
+// 広げた配布物の中の、起動する物。AppImage なら AppRun、deb なら opt/OpenCode の実行ファイル
 const desktop = () => {
-  const dir = process.env.EVAL_OPENCODE_DESKTOP
-  if (!dir || !existsSync(join(dir, "AppRun")))
-    throw new Error("EVAL_OPENCODE_DESKTOP に、広げた AppImage のフォルダ（AppRun のある所）を渡す")
-  return dir
+  const dir = process.env.EVAL_OPENCODE_DESKTOP ?? ""
+  const found = ["AppRun", "opt/OpenCode/ai.opencode"].map(f => join(dir, f)).find(f => dir && existsSync(f))
+  if (!found) throw new Error("EVAL_OPENCODE_DESKTOP に、AppImage か deb を広げたフォルダを渡す")
+  return found
 }
 
 function config(model: Model, plugin: string): object {
@@ -129,6 +130,22 @@ export const opencodeDesktop: EnvProgram = {
     "「プラグイン「matomezu」を有効にしますか？」と出たら、「有効にする」を押す",
     "プロジェクトのフォルダを選ぶ画面は開かない（WSLg が固まることがある）",
   ],
+  window: {
+    opened: async (s, _, again) => {
+      if (!again) {
+        // 「プラグイン「matomezu」を有効にしますか？」の「有効にする」
+        await s.until(778, 588, "dark", 120_000)
+        await s.click(815, 588)
+        await s.settled()
+        await s.click(560, 421)
+      } else await s.settled()
+    },
+    // 「バックグラウンドで実行され続けます」の「終了」
+    closing: async s => {
+      await s.until(822, 475, "dark")
+      await s.click(839, 475)
+    },
+  },
   humanReopen: "アプリの窓を閉じる（「終了」を聞かれたら押す）。道具がもう一度開く",
   // アプリが広げた、裏のサーバーのフォルダの名前（2.6.7-x64-… の形）
   version: place => {
@@ -145,7 +162,8 @@ export const opencodeDesktop: EnvProgram = {
     // 画面につなぐための、ふだんと同じ物
     for (const name of ["DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"])
       if (process.env[name]) env[name] = process.env[name]
-    return { cmd: [join(desktop(), "AppRun")], env: { ...env, APPDIR: desktop() }, own: OWN }
+    const app = desktop()
+    return { cmd: [app], env: { ...env, ...(app.endsWith("AppRun") ? { APPDIR: dirname(app) } : {}) }, own: OWN }
   },
 }
 

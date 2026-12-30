@@ -1,5 +1,6 @@
 // 環境ごとに違う所: 起動の仕方と、有れば会話への文の送り方。ほかは run.ts が同じ順で流す
 import { join } from "node:path"
+import type { Window } from "./window"
 
 export interface Place {
   dir: string // この回の試しのフォルダ
@@ -48,7 +49,8 @@ export interface EnvProgram {
   prepare(place: Place, model: Model): Promise<Launch>
   // 起動したか。試しの場所で動いていなければ投げる
   started(place: Place): Promise<boolean>
-  hands?: Hands // 無ければ人が窓に打つ
+  hands?: Hands // 端末版の --auto の打ち方
+  window?: Window // デスクトップ版の --auto の打ち方。どちらも無ければ人が窓に打つ
   // 会話 session に、窓を通さずに文を送る。退室とクリアのあとの断りを見るときだけ使う（無ければ人が窓に打つ）
   say?(place: Place, session: string, text: string): Promise<void>
   // 窓に出ていない前の会話 session を別の窓で開き直し、文を送る（say が無いときだけ使う）
