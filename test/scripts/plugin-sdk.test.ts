@@ -308,6 +308,15 @@ test("SDK の日英の入門と API から同梱した文書を辿れ、公開�
   }
 })
 
+// 開発者プロジェクト dir の型が通り、bun test が通る
+const passes = (dir: string) => {
+  const r = tsc(dir)
+  expect(r.out).toBe("")
+  expect(r.code).toBe(0)
+  const t = Bun.spawnSync([process.execPath, "test"], { cwd: dir })
+  expect(t.exitCode, t.stderr.toString()).toBe(0)
+}
+
 test("日英の入門のコードを雛形に足して保存した本文を読み返せる", () => {
   const dir = join(work, "tutorial")
   writeScaffold(dir, { ID: "@you/hello", APIVersion: "0.1.0" })
@@ -322,9 +331,72 @@ test("日英の入門のコードを雛形に足して保存した本文を読�
   const path = join(dir, "test/plugin.test.ts")
   writeFileSync(path, readFileSync(path, "utf8").replace(/\n}\)\s*$/, `\n${check}})\n`))
   expect(readFileSync(path, "utf8")).toContain(check as string)
-  const r = tsc(dir)
-  expect(r.out).toBe("")
-  expect(r.code).toBe(0)
-  const t = Bun.spawnSync([process.execPath, "test"], { cwd: dir })
-  expect(t.exitCode, t.stderr.toString()).toBe(0)
+  passes(dir)
+}, 120_000)
+
+// 入門の手順 5 の例の動き: 2 つのボードのうち、プロジェクト設定でオンにした方にだけメモが並ぶ
+const FRAME_TEST = `
+import { expect, test } from "bun:test"
+import { fireEvent, render, screen, within } from "@testing-library/react"
+import {
+  BUILTIN_CONTROL_CENTER, BUILTIN_UI, createMatomezu, DEFAULT_LAYOUT, MatomezuProvider, placeAdded, WindowRoot,
+} from "matomezu/testing"
+import UI from "../ui"
+
+test("only the board of the chosen project shows the notes", () => {
+  const instance = createMatomezu({ plugins: BUILTIN_UI, added: [UI], controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja" })
+  const { perform } = instance.actions
+  const add = (args: { name: string; prefix?: string; storyPrefix?: string }) => {
+    const r = perform("@matomezu/taskboard:project-add", args)
+    return r.ok ? (r.result as { project: string }).project : ""
+  }
+  const ids = [add({ name: "P" }), add({ name: "Q", prefix: "B-", storyPrefix: "C" })]
+  perform("@you/hello:note-add", { text: "a note" })
+  perform("@matomezu/base:settings-set", { values: { "@matomezu/taskboard:shown-projects": ids } })
+  render(
+    <MatomezuProvider instance={instance} layout={placeAdded(DEFAULT_LAYOUT, instance.plugins)}>
+      <WindowRoot />
+    </MatomezuProvider>,
+  )
+  const board = (id = "") => document.querySelector(\`[data-board="\${id}"]\`) as HTMLElement
+  const shown = () => ids.map(id => within(board(id)).queryAllByText("a note").length)
+  expect(shown()).toEqual([0, 0])
+  fireEvent.click(within(board(ids[1])).getByRole("button", { name: "プロジェクト設定" }))
+  const row = () => screen.getByRole("switch", { name: "ボードにメモを出す" })
+  fireEvent.click(row())
+  expect(shown()).toEqual([0, 1])
+  fireEvent.click(row())
+  expect(shown()).toEqual([0, 0])
+})
+`
+
+test("日英の入門の手順 5 は同じコードで、雛形に足すと、プロジェクト設定で選んだプロジェクトのボードにだけ出る", () => {
+  const codes = guides.map(g => {
+    const step = readFileSync(join(work, "sdk/docs", g.intro), "utf8").split("\n## 5. ")[1] ?? ""
+    return [...step.matchAll(/```tsx?\n([\s\S]*?)```/g)].map(m => m[1] as string)
+  })
+  expect(codes[0]).toHaveLength(5)
+  expect(codes[1]).toEqual(codes[0] as string[])
+  const [setting, catalog, messages, ui, state] = codes[0] as [string, string, string, string, string]
+  const dir = join(work, "tutorial-projects")
+  writeScaffold(dir, { ID: "@you/hello", APIVersion: "0.1.0" })
+  // 入門に書いたとおりに直す（直す所が雛形に無ければ落ちる）
+  const edit = (file: string, from: string | RegExp, to: string) => {
+    const text = readFileSync(join(dir, file), "utf8")
+    expect(text).toMatch(from)
+    writeFileSync(
+      join(dir, file),
+      text.replace(from, () => to),
+    )
+  }
+  edit("index.ts", /^const PLUGIN = .*\n/m, `${state}\n${setting}`)
+  edit("index.ts", 'declare module "matomezu/catalog" {\n', `declare module "matomezu/catalog" {\n${catalog}`)
+  edit("index.ts", "interface SubjectTable {\n", 'interface SubjectTable {\n"@you/hello:counter": typeof COUNTER\n')
+  edit("index.ts", "subjects: [NOTE]", "subjects: [NOTE, COUNTER]")
+  edit("messages.ts", "defineMessages({\n", `defineMessages({\n  counter: { en: "Counter" },\n${messages}`)
+  edit("matomezu.json", '"ui.ts"', '"ui.tsx"')
+  rmSync(join(dir, "ui.ts"))
+  writeFileSync(join(dir, "ui.tsx"), ui)
+  writeFileSync(join(dir, "test", "frame.test.tsx"), FRAME_TEST)
+  passes(dir)
 }, 120_000)
