@@ -1,8 +1,12 @@
 // 見回りの結果を、AI と OS の表にした HTML にする。並びは「全体の表」と同じ
+//   bun eval/environments/updates/page.ts <見張りが残した ai-updates.json>   HTML を標準出力に出す
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import type { Found, Report } from "./check"
 
-// 人が最後に動きを確かめた版（id ごと）
+// 人が最後に動きを確かめた版（id ごと。checked.json）
 export type Checked = Record<string, string>
+export const readChecked = (): Checked => JSON.parse(readFileSync(join(import.meta.dir, "checked.json"), "utf8")) as Checked
 
 const OSES = [
   ["windows", "Windows"],
@@ -45,7 +49,8 @@ function cell(f: Found | undefined, checked: string | undefined): string {
   return `<td class="${color}">${lines.map(esc).join("<br>")}</td>`
 }
 
-export function pageOf(report: Report, checked: Checked): string {
+// 表だけ。日付を含まないので、中身が変わったかを比べるのにも使う
+export function tableOf(report: Report, checked: Checked): string {
   const now = report.found.filter(f => !f.ahead)
   const rows = [...new Set(now.map(f => f.ai))].flatMap(ai =>
     UIS.map(([ui, name], i) => {
@@ -56,11 +61,21 @@ export function pageOf(report: Report, checked: Checked): string {
       return `<tr>${i === 0 ? `<th rowspan="${UIS.length}">${esc(ai)}</th>` : ""}<th>${name}</th>${cells.join("")}</tr>`
     }),
   )
+  return `<table><tr><th class="n">AI</th><th class="n"></th>${OSES.map(([, n]) => `<th>${n}</th>`).join("")}</tr>
+${rows.join("\n")}</table>`
+}
+
+export function pageOf(report: Report, checked: Checked): string {
   const day = new Date(report.at).toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" })
   return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><style>${STYLE}</style></head><body>
-<h1>AI の新しい版の見回り</h1><p>${day} の結果。版は、配布されている一番新しい物。</p>
+<h1>AI の新しい版の見回り</h1><p>${day} の結果。中身が変わった日にだけ書き直す。版は、配布されている一番新しい物。</p>
 <p class="l"><span class="g">人が動きを確かめた</span><span class="b">頼る名前は在る</span><span class="y">中を見ていない</span><span class="r">壊れたかもしれない</span><span class="s">対象外</span></p>
-<table><tr><th class="n">AI</th><th class="n"></th>${OSES.map(([, n]) => `<th>${n}</th>`).join("")}</tr>
-${rows.join("\n")}</table>
+${tableOf(report, checked)}
 <p>「人」は、人が最後に動きを確かめた版。</p></body></html>`
+}
+
+if (import.meta.main) {
+  const { report } = JSON.parse(readFileSync(process.argv[2] ?? "", "utf8")) as { report?: Report }
+  if (!report) throw new Error("見回りの結果がまだ無い")
+  console.log(pageOf(report, readChecked()))
 }

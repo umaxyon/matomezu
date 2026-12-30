@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { untold, updatesWatch, type WatchState } from "../../scripts/ai-updates"
-import { MANAGER, results } from "../../scripts/request-store"
+import { ackResults, MANAGER, results } from "../../scripts/request-store"
 
 type Found = NonNullable<WatchState["report"]>["found"][number]
 
@@ -90,7 +90,36 @@ test("1 時間に 1 度だけ読みに行き、知らせを main_manager 宛て�
   await updatesWatch(common, "/main", read, NOW + HOUR / 2)
   await updatesWatch(common, "/main", read, NOW + HOUR)
   expect(asked).toEqual([undefined, 7])
-  expect(results(common).map(r => r.to)).toEqual([MANAGER])
+  expect(
+    results(common)
+      .map(r => r.to)
+      .sort(),
+  ).toEqual([MANAGER, "qa1_haiku"])
+})
+
+test("表の書き直しは、中身が変わったときだけ、いちばん新しい 1 つを頼む", async () => {
+  const asks = () => results(common).filter(r => r.to === "qa1_haiku")
+  let run = 0
+  const patrol = (version: string, now: number) =>
+    updatesWatch(
+      common,
+      "/main",
+      async () => ({ run: ++run, report: { at: ago(-run), commit: `c${run}`, found: [found({ version })] } }),
+      now,
+    )
+  await patrol("1.0", NOW)
+  const [first] = asks()
+  await patrol("1.0", NOW + HOUR)
+  expect(asks()).toEqual(first ? [first] : [])
+  await patrol("2.0", NOW + 2 * HOUR)
+  expect(asks()).toHaveLength(1)
+  expect(asks()[0]?.id).not.toBe(first?.id)
+  ackResults(
+    common,
+    asks().map(r => r.id),
+  )
+  await patrol("2.0", NOW + 3 * HOUR)
+  expect(asks()).toEqual([])
 })
 
 test("読めなかった回も時刻を進め、続けて読みに行かない", async () => {

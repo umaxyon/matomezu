@@ -2,13 +2,17 @@
 // 知らせるのは、名前が消えた・確かめた版だけで働く所に新しい版が出た・取れないのが続く・見回りそのものが止まった、のとき。同じ事は 1 回だけ。
 // 最後に読んだ結果は <共通 dir>/merge-queue/ai-updates.json に残る
 import { spawn } from "node:child_process"
-import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { Found, Report } from "../eval/environments/updates/check"
+import { readChecked, tableOf } from "../eval/environments/updates/page"
 import { queueDir } from "./merge-queue"
-import { MANAGER, type Message, writeAtomic, writeResult } from "./request-store"
+import { MANAGER, type Message, resultsDir, writeAtomic, writeResult } from "./request-store"
 
+const TESTER = "qa1_haiku"
+// 書庫のブック「AI の新しい版の見回り」のページ。テスターが書き直す
+const PAGE = "9e421369"
 const WORKFLOW = "ai-updates.yml"
 const ARTIFACT = "ai-updates"
 const READ_EVERY_MS = 60 * 60_000
@@ -26,6 +30,7 @@ export interface WatchState {
   run?: number // 最後に読んだ回
   report?: Report
   told: string[] // 知らせた事の印
+  shown?: string // 最後に書き直しを頼んだ表の印
 }
 
 const nameOf = (f: Found) =>
@@ -106,6 +111,20 @@ async function latest(cwd: string, had: number | undefined): Promise<{ run: numb
   }
 }
 
+const PAGE_ASK = "-ai-updates-page"
+
+// 表の中身が変わっていれば、書き直しの頼みをテスター宛てに 1 つ置く（送っていない古い頼みは消す）。返すのは今の表の印
+function askPage(common: string, report: Report, shown: string | undefined, now: number): string {
+  const mark = Bun.hash(tableOf(report, readChecked())).toString(16)
+  if (mark === shown) return mark
+  const dir = resultsDir(common)
+  for (const f of existsSync(dir) ? readdirSync(dir) : [])
+    if (f.endsWith(`${PAGE_ASK}.json`)) rmSync(join(dir, f), { force: true })
+  const text = `見回りの表を書き直す（.claude/tester.md の「見回りの表」）: ページ ${PAGE}、結果 ${stateFile(common)}`
+  writeResult(common, { id: `${now}${PAGE_ASK}`, at: new Date(now).toISOString(), to: TESTER, text })
+  return mark
+}
+
 const stateFile = (common: string) => join(queueDir(common), "ai-updates.json")
 
 function readState(common: string): WatchState | undefined {
@@ -131,6 +150,7 @@ export async function updatesWatch(common: string, main: string, read = latest, 
   const { text, told } = untold(state, now)
   const message: Message | undefined = text ? { id: `${now}-ai-updates`, at, to: MANAGER, text } : undefined
   if (message) writeResult(common, message)
-  writeAtomic(stateFile(common), { ...state, told })
+  const shown = state.report ? askPage(common, state.report, state.shown, now) : state.shown
+  writeAtomic(stateFile(common), { ...state, told, ...(shown ? { shown } : {}) })
   if (failed) throw failed
 }
