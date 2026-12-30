@@ -1,6 +1,6 @@
 // 並べ方の点数と、候補から選ぶ口（base/place/tangle.ts の tangleScore・pickLeastTangled）
 import { expect, test } from "bun:test"
-import { pickLeastTangled, type TangleScore, tangleScore } from "../../../web/src/plugins/base"
+import { isUntangled, pickLeastTangled, type TangleScore, tangleScore } from "../../../web/src/plugins/base"
 import { pathTangle } from "../../../web/src/plugins/base/place/clashes"
 import { crossPointsOf } from "../../../web/src/plugins/base/place/passes"
 import { DRAWING, testPage } from "../../lineup"
@@ -83,6 +83,13 @@ test("重なり・交わり・同じ所を走るが今より減る候補だけ�
   // 交わりは重なりより軽い: 重なりが増えるなら交わりが減っても替えない
   const worse = { name: "worse", s: score({ clashes: 1 }) }
   expect(pickLeastTangled([now, worse], c => c.s).name).toBe("now")
+})
+
+test("今が重なり・交わり・同じ所を走るのどれも 0 なら、ほかがどんなに良くても替えない（自動整列は、このときほかの候補を比べずに決める）", () => {
+  const now = { name: "now", s: score({ bends: 9, length: 900, area: 900 }) }
+  expect(isUntangled(now.s)).toBe(true)
+  for (const k of ["clashes", "crossings", "sameRuns"] as const) expect(isUntangled(score({ [k]: 1 }))).toBe(false)
+  expect(pickLeastTangled([now, { name: "best", s: score({}) }], c => c.s).name).toBe("now")
 })
 
 test("替えるときは、替える項目が一番少ない候補のうち、折れ目 → 長さ → 広さが少ない物。同じなら先の候補", () => {
