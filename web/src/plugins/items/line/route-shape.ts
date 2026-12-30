@@ -53,10 +53,10 @@ export interface RouteInput {
   memory?: EndMemory | null // 自由な端が前に描いたときの辺と位置（あれば保つ）
 }
 
-// 区間 p→q がほかの箱 obstacles のどれかの中を通るか。同じ箱の並びで、折れ目の数・出る向き・何度も引き直す線ごとに同じ区間を確かめるので、箱の並びごとに答えを覚える
+// 区間 p→q がほかの箱 obstacles のどれかの中を通るか。折る位置をずらしながら試す形（route.ts の bendAt）は同じ区間を持つので、箱の並びごとに答えを覚える
 const segmentKept = new WeakMap<readonly Rect[], Map<string, boolean>>()
 
-export function segmentBlocked(p: Point, q: Point, obstacles: readonly Rect[]): boolean {
+function segmentBlocked(p: Point, q: Point, obstacles: readonly Rect[]): boolean {
   const kept = segmentKept.get(obstacles) ?? new Map<string, boolean>()
   segmentKept.set(obstacles, kept)
   const key = `${p.x},${p.y},${q.x},${q.y}`
@@ -68,8 +68,8 @@ export function segmentBlocked(p: Point, q: Point, obstacles: readonly Rect[]): 
 }
 
 // 線がほかの箱 obstacles のどれかを避けていないか: 中を通るか、縁に沿って走る（base の runsAlongEdge。AI に見せる重なりの edge-run と同じ判定）。
-// 候補の形ごとにページの全部の箱と比べるので、中を通るかは区間ごとの覚え（segmentBlocked）で測り、縁を走るかは、どの箱の中も通らないと分かってから測る
-// 1 つの線を引くあいだ、同じ箱の並びで同じ形を何度も確かめる（ほかの箱を避ける形が無い線では、いくつもの段が同じ候補を全部試す）ので、答えを箱の並びごとに覚える
+// 縁を走るかは、どの箱の中も通らないと分かってから測る。1 つの線を引くあいだ、自動の形を端の条件を変えて何度も作り、同じ形を同じ箱の並びで確かめるので、
+// 答えを箱の並びごとに覚える。途中の区間の位置を選ぶ候補は、中を通るかを route-avoid.ts の clearStretch で見る
 const blockedKept = new WeakMap<readonly Rect[], Map<string, boolean>>()
 
 export function blockedByAny(pts: Point[], obstacles: readonly Rect[]): boolean {
@@ -86,8 +86,12 @@ export function blockedByAny(pts: Point[], obstacles: readonly Rect[]): boolean 
 
 function blockedNow(pts: Point[], obstacles: readonly Rect[]): boolean {
   for (let i = 1; i < pts.length; i++) if (segmentBlocked(pts[i - 1] as Point, pts[i] as Point, obstacles)) return true
-  return obstacles.some(o => runsAlongEdge(pts, o))
+  return runsAlongAny(pts, obstacles)
 }
+
+// 線がほかの箱 obstacles のどれかの縁に沿って走るか
+export const runsAlongAny = (pts: readonly Point[], obstacles: readonly Rect[]): boolean =>
+  obstacles.some(o => runsAlongEdge(pts, o))
 
 // コの字の外を回る区間を、外側の辺からこれだけ離す（自動のとき）
 export const LOOP_DEPTH = 24
