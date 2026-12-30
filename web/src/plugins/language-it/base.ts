@@ -1013,6 +1013,8 @@ export const IT_BASE = {
   "@matomezu/base:⚠ The zip is too large": "⚠ Lo zip è troppo grande",
   "@matomezu/base:⚠ Drop the plugin's folder or a zip": "⚠ Rilascia la cartella del plugin o uno zip",
   "@matomezu/base:⚠ The folder could not be read": "⚠ Impossibile leggere la cartella",
+  "@matomezu/base:⚠ It does not fit this version of matomezu. Update the one that is older":
+    "⚠ Non è compatibile con questa versione di matomezu. Aggiorna il più vecchio dei due",
   "@matomezu/base:⚠ It could not be read. Ask the AI for the reason": "⚠ Impossibile leggerlo. Chiedi il motivo all'IA",
   '@matomezu/base:Install "{plugin}"?': 'Installare "{plugin}"?',
   "@matomezu/base:It replaces the installed {version} and is disabled again":

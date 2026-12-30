@@ -978,6 +978,8 @@ export const ZH_CN_BASE = {
   "@matomezu/base:⚠ The zip is too large": "⚠ zip 过大",
   "@matomezu/base:⚠ Drop the plugin's folder or a zip": "⚠ 请拖放插件的文件夹或 zip",
   "@matomezu/base:⚠ The folder could not be read": "⚠ 无法读取文件夹",
+  "@matomezu/base:⚠ It does not fit this version of matomezu. Update the one that is older":
+    "⚠ 与此 matomezu 版本不兼容。请更新较旧的一方",
   "@matomezu/base:⚠ It could not be read. Ask the AI for the reason": "⚠ 无法读取。请向 AI 询问原因",
   '@matomezu/base:Install "{plugin}"?': "安装“{plugin}”？",
   "@matomezu/base:It replaces the installed {version} and is disabled again":

@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -191,6 +192,15 @@ func TestComparesTheAPIVersionBeforeTheOtherFields(t *testing.T) {
 	} {
 		_, err := decodeManifest(strings.NewReader(text), "x")
 		if err == nil || !strings.Contains(err.Error(), "pluginApi 99.0.0 does not fit the plugin API") {
+			t.Errorf("%s: err = %v", text, err)
+		}
+		if !errors.Is(err, ErrAPIVersion) {
+			t.Errorf("%s: %v is not ErrAPIVersion", text, err)
+		}
+	}
+	// 版の書き方の誤りと、合う版の知らないフィールドは、版が合わないとは言わない
+	for _, text := range []string{head + `"pluginApi": "1.0" }`, head + `"pluginApi": "` + APIVersion + `", "later": true }`} {
+		if _, err := decodeManifest(strings.NewReader(text), "x"); err == nil || errors.Is(err, ErrAPIVersion) {
 			t.Errorf("%s: err = %v", text, err)
 		}
 	}
