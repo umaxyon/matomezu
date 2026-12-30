@@ -72,11 +72,15 @@ func TestInExec(t *testing.T) {
 	}
 }
 
-// 会話の作業フォルダは、会話の記録の 1 行目から読む（読めなければ分からない）
+// 会話の作業フォルダは、一番新しいターンの物（作ったときのフォルダではない。ターンが無ければ分からない）
 func TestWorkDir(t *testing.T) {
-	home := codexHome(t, `{"type":"session_meta","payload":{"originator":"Codex Desktop","cwd":"/w"}}`+"\n")
-	if got := WorkDir(home, rolloutSession); got != "/w" {
+	made := `{"type":"session_meta","payload":{"cwd":"/made"}}` + "\n"
+	home := codexHome(t, made+`{"type":"turn_context","payload":{"cwd":"/first"}}`+"\n"+`{"type":"turn_context","payload":{"cwd":"/now"}}`+"\n"+`{"type":"event_msg","payload":{}}`+"\n")
+	if got := WorkDir(home, rolloutSession); got != "/now" {
 		t.Errorf("WorkDir = %q", got)
+	}
+	if got := WorkDir(codexHome(t, made), rolloutSession); got != "" {
+		t.Errorf("WorkDir before the first turn = %q", got)
 	}
 	if got := WorkDir(home, ""); got != "" {
 		t.Errorf("WorkDir of no conversation = %q", got)

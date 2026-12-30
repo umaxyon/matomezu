@@ -13,8 +13,9 @@ import (
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
-// noteJoinHost は参加者 id の常駐だけが持つ参加者の記録に、join の頼みに MCP が添えた AI のプログラムのプロセス id と、それが MCP を立てたときのセッション id を、
-// 送り先エッジとして書く（どれも空なら書かない。プロセスが替わるとフックが移す。followHost）。要求中の間も残す（受け入れ・断りの知らせの送り先エッジ。watch.go）。セッション id の結び直し（Host）には使わない。
+// noteJoinHost は参加者 id の常駐だけが持つ参加者の記録に、作業フォルダに Git のリポジトリがあるかを書き（noteRepositoryLocked）、
+// join の頼みに MCP が添えた AI のプログラムのプロセス id と、それが MCP を立てたときのセッション id を、
+// 送り先エッジとして書く（どれも空なら、送り先エッジは書かない。プロセスが替わるとフックが移す。followHost）。要求中の間も残す（受け入れ・断りの知らせの送り先エッジ。watch.go）。セッション id の結び直し（Host）には使わない。
 // MCP がセッションのプロセスを名乗っていれば、退室の見張りの宛てとしてその id と範囲の印も書く
 func (h *Hub) noteJoinHost(id string, req JoinRequest) {
 	h.mu.Lock()

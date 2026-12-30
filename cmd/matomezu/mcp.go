@@ -161,12 +161,6 @@ func (c *mcpCmd) watchArgs(host, session string) []string {
 	return append(append(args, "--"), deliver...)
 }
 
-// startedIn は、MCP を作業フォルダで立てる AI のプログラムの WorkDir: MCP が起動したフォルダ
-func startedIn(string) string {
-	dir, _ := os.Getwd()
-	return dir
-}
-
 // repository は、join のときに、作業フォルダに Git のリポジトリがあるかを見る関数（作業フォルダを教えない AI のプログラムなら nil）
 func (c *mcpCmd) repository() func(session string) string {
 	if c.WorkDir == nil {

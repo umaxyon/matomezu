@@ -92,7 +92,8 @@ func gitRepository(dir string) string {
 	if !filepath.IsAbs(dir) {
 		return ""
 	}
-	if s, err := os.Stat(dir); err != nil || !s.IsDir() {
+	dir, err := filepath.EvalSymlinks(dir) // リポジトリの中を指すリンクで開いていても、指す先の親をたどる
+	if err != nil {
 		return ""
 	}
 	for {

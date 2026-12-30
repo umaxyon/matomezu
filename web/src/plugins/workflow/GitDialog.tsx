@@ -69,21 +69,17 @@ export function GitDialog({ args: { project, creating }, onClose }: DialogProps<
   )
 }
 
+type StepProps = { project: string; next: (done: string) => void }
+
 // taskboard のプロジェクト作成ステッパーの段「Git の使い方」: どれかに決めて次の段へ。保存できないときだけ、未設定のまま進む［次へ］を出す。
 // 参加を受け入れたときのダイアログでは、受け入れた参加者 participant の作業フォルダに Git のリポジトリが無いと分かっていれば、初めの選択を「Git を使わない」にする
-export function GitStep({
-  project,
-  participant,
-  next,
-}: {
-  project: string
-  participant?: string
-  next: (done: string) => void
-}) {
+export function GitStep(props: StepProps | (StepProps & { participant: string })) {
+  const { project, next } = props
   const t = useMessages(kit)
-  const noRepository = useWorkroomRows().some(
-    r => r.repository === "none" && r.participant !== NO_OCCUPANT && r.participant.id === participant,
-  )
+  const rows = useWorkroomRows()
+  const noRepository =
+    "participant" in props &&
+    rows.some(r => r.repository === "none" && r.participant !== NO_OCCUPANT && r.participant.id === props.participant)
   const done = (git: Git | "Not set") => next(`${t("Git")} · ${t(git)}`)
   const { allowed, problem, saving, save, view } = useGitChoice(project, done, noRepository ? "none" : "merge")
   return (

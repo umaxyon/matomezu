@@ -150,7 +150,12 @@ func TestGitRepositoryLooksUpForDotGit(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(mk("tree"), ".git"), []byte("gitdir: x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	link := filepath.Join(root, "link")
+	if err := os.Symlink(mk("repo", "a"), link); err != nil {
+		link = mk("repo", "a") // Windows の、リンクを作る権限の無い利用者
+	}
 	for dir, want := range map[string]string{
+		link:                        aiwire.RepositoryFound,
 		mk("repo"):                  aiwire.RepositoryFound,
 		mk("repo", "a", "b"):        aiwire.RepositoryFound,
 		mk("tree", "a"):             aiwire.RepositoryFound,

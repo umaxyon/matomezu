@@ -27,42 +27,49 @@ const sessionMetaMost = 4 << 20
 // InTerminal は、Codex の家 home の会話 session を端末の Codex が作ったか（記録が読めなければ偽）。
 // 会話の記録の originator は、ほかで開き直しても作った物のまま。端末で作った会話をデスクトップ版か VS Code で開いているのは、記録からは見分けられない（会話を持つプロセスで見る。ServesApp）
 func InTerminal(home, session string) bool {
-	by := sessionMetaOf(home, session).Originator
-	return by == terminalOriginator || by == firstOriginator
-}
-
-// WorkDir は、Codex の家 home の会話 session を作ったときの作業フォルダ（記録が読めなければ空）
-func WorkDir(home, session string) string { return sessionMetaOf(home, session).Cwd }
-
-// sessionMeta は、会話の記録の 1 行目（session_meta）のうち、matomezu が読む所
-type sessionMeta struct {
-	Originator string `json:"originator"`
-	Cwd        string `json:"cwd"`
-}
-
-// sessionMetaOf は、Codex の家 home の会話 session の記録の 1 行目（読めなければ空の物）
-func sessionMetaOf(home, session string) sessionMeta {
 	rollout := rolloutOf(home, session)
 	if rollout == "" {
-		return sessionMeta{}
+		return false
 	}
 	f, err := os.Open(rollout)
 	if err != nil {
-		return sessionMeta{}
+		return false
 	}
 	defer func() { _ = f.Close() }()
 	line, err := bufio.NewReader(io.LimitReader(f, sessionMetaMost)).ReadBytes('\n')
 	if err != nil {
-		return sessionMeta{}
+		return false
 	}
 	var meta struct {
-		Type    string      `json:"type"`
-		Payload sessionMeta `json:"payload"`
+		Type    string `json:"type"`
+		Payload struct {
+			Originator string `json:"originator"`
+		} `json:"payload"`
 	}
 	if json.Unmarshal(line, &meta) != nil || meta.Type != "session_meta" {
-		return sessionMeta{}
+		return false
 	}
-	return meta.Payload
+	return meta.Payload.Originator == terminalOriginator || meta.Payload.Originator == firstOriginator
+}
+
+// WorkDir は、Codex の家 home の会話 session の今のターンの作業フォルダ（記録が読めないか、まだターンが無ければ空）。
+// 会話を作ったときのフォルダは記録の 1 行目にもあるが、ほかのフォルダで開き直しても変わらないので使わない
+func WorkDir(home, session string) string {
+	dir := ""
+	agentio.ScanBackward(rolloutOf(home, session), func(line []byte) bool {
+		var l struct {
+			Type    string `json:"type"`
+			Payload struct {
+				Cwd string `json:"cwd"`
+			} `json:"payload"`
+		}
+		if json.Unmarshal(line, &l) != nil || l.Type != "turn_context" {
+			return false
+		}
+		dir = l.Payload.Cwd
+		return true
+	})
+	return dir
 }
 
 // rolloutOf は、Codex の家 home の会話 session の記録のファイル（1 つに決まらなければ空）
