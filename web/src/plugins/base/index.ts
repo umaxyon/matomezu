@@ -1030,7 +1030,6 @@ export {
   type BodyColumn,
   blockColumn,
   blockSides,
-  blocksHeight,
   blocksLabel,
   blocksLayout,
   blocksPlaceWidth,
