@@ -129,7 +129,7 @@ func (o Options) aiPane(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	case call.Step == aiwire.PaneToolStart && tool:
-		o.Panes.Replace(call.Session, call.Host)
+		o.Panes.Replace(call.Session, aiProgram{call.Host, call.HostSpace})
 		if wait := o.Panes.Lingers(call.Session); call.Opens > 0 && wait > 0 {
 			answer.Wait = int(wait/time.Second) + 1
 			break

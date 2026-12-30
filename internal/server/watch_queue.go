@@ -100,7 +100,7 @@ func (h *Hub) nextWake(l *wakeLine, now time.Time) (aiwire.WakeOut, bool) {
 		}
 		for i := range kept {
 			it := &kept[i]
-			if it.replyOnly || !it.replied.IsZero() || (it.pointed && !l.limits.fits(it.line)) {
+			if it.replyOnly || !it.replied.IsZero() || (it.pointed && (!l.limits.fits(it.line) || !l.limits.fits(h.instructedHeld(*it).line))) {
 				continue
 			}
 			// watch 側のリフレッシュの準備中・新会話立ち上げ待ち・会話のコンパクトの間は、通常 wake を抑止する（失敗通知 wakeRefreshFailed は除く）
@@ -120,8 +120,9 @@ func (h *Hub) nextWake(l *wakeLine, now time.Time) (aiwire.WakeOut, bool) {
 		return aiwire.WakeOut{}, false
 	}
 	pick.lentTo = l.id
-	pick.lentPointer = !l.limits.fits(pick.line)
-	text := wakeText(*pick, l.limits)
+	given := h.instructedHeld(*pick)
+	pick.lentPointer = !l.limits.fits(given.line)
+	text := wakeText(given, l.limits)
 	var with []string
 	if !pick.lentPointer && pick.act != "" && l.limits.Breaks {
 		// 同じアクションバルクから出た続きの知らせを、1 回の知らせに入るだけ一緒に貸す
@@ -132,7 +133,7 @@ func (h *Hub) nextWake(l *wakeLine, now time.Time) (aiwire.WakeOut, bool) {
 			if it.act != pick.act || h.handoffWaits(*it) || it.lentTo != 0 || it.heldBy != 0 || it.replyOnly || !it.replied.IsZero() || it.pointed || now.Before(it.notBefore) {
 				break
 			}
-			joined := text + "\n" + wakeText(*it, l.limits)
+			joined := text + "\n" + wakeText(h.instructedHeld(*it), l.limits)
 			if !l.limits.fits(joined) {
 				break
 			}
@@ -308,8 +309,9 @@ func (h *Hub) takeCallLines(id string) []string {
 			kept = append(kept, it)
 		case it.kind == wakeAwaiting && h.awaitedGone(it.awaited):
 		case !answer:
-			lines = append(lines, it.line)
-			if h.holdRepliedHeld(id, &it, now) {
+			line := h.instructedHeld(it).line
+			lines = append(lines, line)
+			if h.holdRepliedHeld(id, &it, line, now) {
 				kept = append(kept, it)
 			}
 		}

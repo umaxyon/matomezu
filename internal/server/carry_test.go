@@ -211,7 +211,7 @@ func TestALineOfTheBoundConversationTakesTheWakeTarget(t *testing.T) {
 }
 
 // 同じセッション名の受け入れ済みの参加者がいても、その会話が終わっていれば新しい要求を受ける（already-participating のまま止めない）。
-// 前の参加者は退室させず、新しい要求はそのワークルームの続きを頼む（利用者が画面で引き継ぐか新しく始めるかを選ぶ）
+// 前の参加者は退室させず、名前を書いていなければ、新しい要求はそのワークルームの続きを頼む（利用者が画面で引き継ぐか新しく始めるかを選ぶ）
 func TestJoinBySessionNameOfAnEndedSessionAsksAgain(t *testing.T) {
 	t.Parallel()
 	s, _ := joinWorld(t, joinStore(t))
@@ -235,6 +235,34 @@ func TestJoinBySessionNameOfAnEndedSessionAsksAgain(t *testing.T) {
 		}
 	}
 	if !stayed || wants != "ひよこ" {
+		t.Fatalf("stayed %v, the request wants %q", stayed, wants)
+	}
+}
+
+// 名前を書いた参加の要求は、同じセッション名の会話の終わった参加者がいても、書いた名前のワークルームの要求になる
+func TestJoinKeepsTheWrittenWorkroomOverAnEndedSessionName(t *testing.T) {
+	t.Parallel()
+	s, _ := joinWorld(t, joinStore(t))
+	ended := map[string]string{aiwire.SessionPidHeader: "999999999", aiwire.SessionPidSpaceHeader: process.Space()}
+	got, _ := call(t, "POST", s.URL+"/api/ai/join", joinBody("L1", "work"), ended)
+	var first Joined
+	_ = json.Unmarshal([]byte(got), &first)
+	acceptRoom(t, s.URL, first.Participant, "ひよこ")
+	got, _ = call(t, "POST", s.URL+"/api/ai/join", `{"ai":"claude","model":"opus","env":"wsl-linux","sessionName":"work","workroom":"すずめ","link":"L2"}`, nil)
+	var again Joined
+	if json.Unmarshal([]byte(got), &again) != nil || !again.OK || again.Participant == first.Participant {
+		t.Fatalf("join again = %s", got)
+	}
+	stayed, wants := false, ""
+	for _, row := range table(t, s.URL) {
+		if row.ID == first.Participant && row.State == "joined" {
+			stayed = true
+		}
+		if row.ID == again.Participant {
+			wants = row.WantedName
+		}
+	}
+	if !stayed || wants != "すずめ" {
 		t.Fatalf("stayed %v, the request wants %q", stayed, wants)
 	}
 }

@@ -166,7 +166,7 @@ func (h *Hub) checkPeer(e *hostEntrance, r pairedHostRecord, addr string) {
 	ps.mu.Unlock()
 	h.tellPeers()
 	if err == nil {
-		avatar, picture := h.keepPeerAvatar(c, base, r.Avatar, hello.Avatar)
+		avatar, picture := h.keepPeerAvatar(c, r.HostID, base, r.Avatar, hello.Avatar)
 		heard := &peerHeard{hello.Name, hello.UserName, avatar, picture}
 		ps.noteMu.Lock()
 		ps.mu.Lock()

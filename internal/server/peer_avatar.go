@@ -63,8 +63,9 @@ func (h *Hub) tellHelloChanged(e *hostEntrance) {
 }
 
 // keepPeerAvatar は、相手が hello で答えたアバター told（アセットの id か空）を、レコードに書く値と、置き場にまだ無いので取った画像（無ければ nil。
-// レコードに書くときに置き場に入れる）にする。前の値 was と同じか空ならそのまま。違えば c で base の avatar の口から取り、id が合えば told、取れなければ was（次の確かめでまた取る）
-func (h *Hub) keepPeerAvatar(c *http.Client, base, was, told string) (string, *storage.Asset) {
+// レコードに書くときに置き場に入れる）にする。前の値 was と同じか空ならそのまま。違えば c で base の avatar の口から取り、id が合えば told、取れなければ was（次の確かめでまた取る）。
+// 替える前の画像は次の起動まで置き場に残るので、ホスト host から起動のあとに置いた分が peerAvatarBytesMax を超えうるなら取らない
+func (h *Hub) keepPeerAvatar(c *http.Client, host, base, was, told string) (string, *storage.Asset) {
 	if told == was || told == "" {
 		return told, nil
 	}
@@ -74,12 +75,40 @@ func (h *Hub) keepPeerAvatar(c *http.Client, base, was, told string) (string, *s
 	if a, err := h.Asset(told); err == nil && a != nil {
 		return told, nil
 	}
+	if !h.peerAvatarFits(host) {
+		return was, nil
+	}
 	a, _, err := fetchPeerAsset(c, base+peer.AvatarPath, told, maxAsset)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "hosts: could not take the avatar of a paired host:", err)
 		return was, nil
 	}
 	return told, &a
+}
+
+// peerAvatarBytesMax は、ペアリングしたホスト 1 つから、起動のあとに置いてよいアバターの画像の合計の大きさ
+const peerAvatarBytesMax = 50 << 20
+
+// fitsPeerAvatar は、アバターの画像を合計 size バイト置いたホストから、一番大きい画像（maxAsset）をもう 1 つ置いても peerAvatarBytesMax に収まるか
+func fitsPeerAvatar(size int) bool { return size+maxAsset <= peerAvatarBytesMax }
+
+// peerAvatarFits は、ホスト host から、アバターの画像をもう 1 つ置いてよいか
+func (h *Hub) peerAvatarFits(host string) bool {
+	h.connectedMu.Lock()
+	defer h.connectedMu.Unlock()
+	return fitsPeerAvatar(h.peerAvatarBytes[host])
+}
+
+// countPeerAvatarLocked は、ホスト host から取ったアバターの画像 size バイトを置いたと数える。もう置けなくなったら、そのときだけログに書く（h.connectedMu を持って呼ぶ）
+func (h *Hub) countPeerAvatarLocked(host string, size int) {
+	if h.peerAvatarBytes == nil {
+		h.peerAvatarBytes = map[string]int{}
+	}
+	was := h.peerAvatarBytes[host]
+	h.peerAvatarBytes[host] = was + size
+	if fitsPeerAvatar(was) && !fitsPeerAvatar(was+size) {
+		fmt.Fprintf(os.Stderr, "hosts: the paired host %s changed its avatar too many times, so no more avatars are taken from it until matomezu restarts\n", host)
+	}
 }
 
 // fetchPeerAsset は、c で url（ペアリングしたホストのアセットを配る口）から most バイトまでの画像を取り、その画像と届いた大きさを返す（置き場には入れない）。画像の id が want でなければ断る
