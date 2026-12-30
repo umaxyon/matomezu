@@ -100,6 +100,17 @@ test("値をほかの所に持つテキストForm には、描いたときに戻
   expect(texts(kept.store)).toEqual(["書いていた"])
 })
 
+test("同じ窓のほかの所で書いている物は、あとから描いた同じテキストForm に入れない。書いている所の書きかけは残る", () => {
+  const { store, wrapper } = setup()
+  const one = renderHook(() => useUnfinishedText(kit, AT, ""), { wrapper })
+  act(() => one.result.current[1]("一"))
+  const other = renderHook(() => useUnfinishedText(kit, AT, ""), { wrapper })
+  expect(other.result.current[0]).toBe("")
+  other.unmount()
+  expect(one.result.current[0]).toBe("一")
+  expect(texts(store)).toEqual(["一"])
+})
+
 test("同じテキストForm を 2 か所に描いて片方を閉じても、もう片方の書きかけは残る", () => {
   const { store, wrapper } = setup()
   const one = renderHook(() => useUnfinishedText(kit, AT, ""), { wrapper })
