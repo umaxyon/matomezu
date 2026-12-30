@@ -66,6 +66,7 @@ export interface MatomezuState {
   // どこかの窓（この窓も）が進めているレコードの id（常駐が全部の窓の名乗りを合わせて知らせる。ビジターの窓には来ない）
   tendedRecords: readonly string[]
   trash: Readonly<Record<string, Book>> // ゴミ箱かその中のブックの id ごと
+  busy: boolean // 利用者の操作の結果が、まだ画面に出ていないか（時間のかかる計算を行う前と間・先に行わずに送ったアクションの答えを待つ間）
   offline: boolean // 常駐とのつながりが、しばらく切れたままか（ホストクライアントが知らせる）
   // つなぎ直した常駐が、窓を開いたときと別の版か（ホストクライアントが知らせる。無ければ null）。データの形が違えば、アクションもキーも断る
   staleBuild: StaleBuild | null
@@ -133,6 +134,7 @@ export interface ParticipantLive {
   readonly model?: string
   readonly effort?: string // AI のフックが知らせた、モデルの effort（high など。分からないか、effort の無いモデルなら持たない）
   readonly branch?: string
+  readonly repository?: "found" | "none" // 参加の頼みに MCP が添えた、作業フォルダに Git のリポジトリがあるか（分からなければ持たない）
   readonly wake?: LiveWake
   readonly contextUse?: ContextUse
   readonly refreshModes?: readonly string[] // 名乗ったリフレッシュリクエストのやり方（知らない値もそのまま持つ。読む側が知っている物だけ使う）
@@ -293,6 +295,7 @@ export function initialState(
     recordedCalls: {},
     tendedRecords: [],
     trash,
+    busy: false,
     offline: false,
     staleBuild: null,
     updateStatus: null,

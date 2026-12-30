@@ -24,6 +24,10 @@ const DECIDING = ["clashes", "crossings", "sameRuns"] as const
 const TIE_BREAKING = ["bends", "length", "area"] as const
 
 type Key = keyof TangleScore
+
+// 替えるかを決める項目がどれも 0 か（このとき、ほかの候補がどんなに良くても pickLeastTangled は替えない）
+export const isUntangled = (s: TangleScore): boolean => DECIDING.every(k => s[k] === 0)
+
 const compare = (a: TangleScore, b: TangleScore, keys: readonly Key[]): number => {
   for (const k of keys) if (a[k] !== b[k]) return a[k] - b[k]
   return 0

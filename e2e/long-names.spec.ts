@@ -1,6 +1,6 @@
 // 長い名前と狭い所: 枠の幅を決めるのは固定の文言だけで、長い題名やワークルームの名前では広がらない。押す物の字は折り返さない
 import { expect, type Locator, type Page, test } from "./fixtures"
-import { aiPerform, fullIds, joinParticipant } from "./helpers/ai"
+import { aiPerform, fullIds, joinParticipant, userPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { linesOf } from "./helpers/lines"
 import { directTab, tellStand } from "./helpers/note"
@@ -155,4 +155,70 @@ test("確かめるモーダルは、ボタンの行に合わせて枠が広が�
   await page.setViewportSize({ width: 400, height: 700 })
   expect(await rows()).toBeGreaterThan(1)
   expect(await widthOf(modal)).toBeLessThanOrEqual(400)
+})
+
+// 使える言語（設定の値と、html の lang）
+const LANGS = [
+  ["matomezu:en", "en"],
+  ["@matomezu/language-de:de", "de"],
+  ["@matomezu/language-es:es", "es"],
+  ["@matomezu/language-fr:fr", "fr"],
+  ["@matomezu/language-it:it", "it"],
+  ["@matomezu/language-ko:ko", "ko"],
+  ["@matomezu/language-pt-br:pt-br", "pt-BR"],
+  ["@matomezu/language-zh-cn:zh-cn", "zh-CN"],
+  ["@matomezu/language-zh-tw:zh-tw", "zh-TW"],
+  ["matomezu:ja", "ja"],
+  ["@matomezu/language-vi:vi", "vi"],
+] as const
+
+test("コントロールセンターの題は、どの言語でも字を小さくして 1 行で収まり、右のボタンが枠の中に見える", async ({
+  page,
+}) => {
+  await page.goto(CONTROL_CENTER_URL)
+  const title = page.getByRole("heading", { level: 1 })
+  const panel = page.locator("section", { has: title }).last()
+  const help = panel.locator("h1 + span").getByRole("button").last()
+  const text = title.locator("span").last()
+  const fontSize = () => text.evaluate(el => Number.parseFloat(getComputedStyle(el).fontSize))
+  const rightOf = async (l: Locator) => {
+    const box = (await l.boundingBox())!
+    return box.x + box.width
+  }
+  const sizes = new Map<string, number>()
+  for (const [value, lang] of LANGS) {
+    const set = await userPerform(page, "@matomezu/base:settings-set", { values: { "@matomezu/base:lang": value } })
+    expect(set, lang).toMatchObject({ ok: true })
+    await expect(page.locator("html")).toHaveAttribute("lang", lang)
+    await page.evaluate(() => document.fonts.ready)
+    await expect.poll(() => rightOf(help), lang).toBeLessThan(await rightOf(panel))
+    await expect.poll(() => text.evaluate(el => el.scrollWidth - el.clientWidth), lang).toBeLessThanOrEqual(0)
+    expect(await linesOf(text), lang).toBe(1)
+    sizes.set(lang, await fontSize())
+  }
+  expect(sizes.get("ja")).toBe(14)
+  expect(sizes.get("vi")).toBeLessThan(14)
+
+  // 長い言語（最後の vi）のまま開き直しても、初めから収まる
+  await page.reload()
+  await expect(page.locator("html")).toHaveAttribute("lang", "vi")
+  await expect.poll(fontSize).toBe(sizes.get("vi"))
+  expect(await linesOf(text)).toBe(1)
+  expect(await rightOf(help)).toBeLessThan(await rightOf(panel))
+
+  // 置いた所の幅が同じでも、字の幅が変われば測り直す（言語の字体は、題を描いたあとに当たる）。OS の字体に頼らないよう、字の間で変える
+  const setSpacing = (spacing: string) => panel.evaluate((el, s) => el.style.setProperty("letter-spacing", s), spacing)
+  await setSpacing("3px")
+  await expect.poll(() => linesOf(text)).toBeGreaterThan(1)
+  await setSpacing("")
+  await expect.poll(() => linesOf(text)).toBe(1)
+
+  // いちばん小さくしても収まらない幅では、その大きさのまま折り返す。幅が戻れば 1 行に戻る
+  const setWidth = (width: string) => panel.evaluate((el, w) => el.style.setProperty("width", w), width)
+  await setWidth("170px")
+  await expect.poll(() => linesOf(text)).toBeGreaterThan(1)
+  expect(await fontSize()).toBe(11)
+  expect(await rightOf(help)).toBeLessThan(await rightOf(panel))
+  await setWidth("")
+  await expect.poll(() => linesOf(text)).toBe(1)
 })

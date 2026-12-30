@@ -121,7 +121,6 @@ test("matomezu が出す名前", () => {
     "NOT_TITLED",
     "NOT_TRUNCATED",
     "NO_ADMIN_BOOK",
-    "NO_AI_DRAWN",
     "NO_AI_PLACED",
     "NO_AI_UI",
     "NO_ANCHORS",
@@ -254,7 +253,6 @@ test("matomezu が出す名前", () => {
     "addPageIn",
     "adminWorkroom",
     "adminWorkroomIn",
-    "aiDrawnOfPage",
     "aiPlacedOf",
     "aiPlacedOfPage",
     "aiProgramOf",
@@ -273,6 +271,7 @@ test("matomezu が出す名前", () => {
     "backyardBookIn",
     "backyardEntryIn",
     "backyardPageMetasIn",
+    "batchesAfter",
     "binderBackgroundLaidOf",
     "binderBackgroundOf",
     "binderOf",
@@ -281,7 +280,6 @@ test("matomezu が出す名前", () => {
     "blockColumn",
     "blockSides",
     "blockWidthAfter",
-    "blocksHeight",
     "blocksLabel",
     "blocksLayout",
     "blocksPlaceWidth",
@@ -381,6 +379,7 @@ test("matomezu が出す名前", () => {
     "isPairedHost",
     "isPaletteName",
     "isReceiverPayload",
+    "isUntangled",
     "isUser",
     "isWorkroomPage",
     "isZoomWheel",
@@ -492,6 +491,7 @@ test("matomezu が出す名前", () => {
     "richText",
     "richWidth",
     "roomOf",
+    "runsAlongAnyEdge",
     "runsAlongEdge",
     "scrapAreaRange",
     "scrapScaleFits",
@@ -1057,6 +1057,7 @@ test("matomezu/ui が出す名前", () => {
     "usePointerDrag",
     "usePreviewArchive",
     "usePrintHold",
+    "useReadAnswerSheet",
     "useReadPluginFile",
     "useReadPluginImage",
     "useReadPluginState",
@@ -1513,7 +1514,7 @@ test("コマンドが受け取る文脈（CommandContext）のフィールド（
   ])
 })
 
-test("コマンドの run が受け取る操作（CommandActions）は、useActions の操作と、自分のプラグイン状態を変える updatePluginState・resetPluginState（インスタンスだけが持つ receive・locate・setOffline・setLastWindow・setCanGoBack・setPluginState・setPluginStates は渡さない）", () => {
+test("コマンドの run が受け取る操作（CommandActions）は、useActions の操作と、自分のプラグイン状態を変える updatePluginState・resetPluginState・時間のかかる計算を行う runHeavy（インスタンスだけが持つ receive・locate・setOffline・setLastWindow・setCanGoBack・setPluginState・setPluginStates は渡さない）", () => {
   const store = newStore()
   const def = commandDef(store, "@matomezu/base:note-open")
   const run = def.run
@@ -1570,6 +1571,7 @@ test("コマンドの run が受け取る操作（CommandActions）は、useActi
     "resetStageView",
     "resizeStage",
     "runBulk",
+    "runHeavy",
     "select",
     "setEditing",
     "setPreviewArea",
@@ -1594,11 +1596,11 @@ test("コマンドの run が受け取る操作（CommandActions）は、useActi
     "withRecordsOf",
     "zoomStage",
   ])
-  // useActions の操作は、そこから updatePluginState と resetPluginState を除いた物（store の素の操作のうち、ほかのスクリーン・ステージを名指す FrameActions と、
+  // useActions の操作は、そこから updatePluginState・resetPluginState・clipboard・runHeavy を除いた物（store の素の操作のうち、ほかのスクリーン・ステージを名指す FrameActions と、
   // 行わずに確かめる ProbeActions は渡さない）
   const given = { ...windowActionsOf(store.actions), ...boundActions(store.actions, "s1") }
   expect(names(given)).toEqual(
-    names(got).filter(n => n !== "updatePluginState" && n !== "resetPluginState" && n !== "clipboard"),
+    names(got).filter(n => !["updatePluginState", "resetPluginState", "clipboard", "runHeavy"].includes(n)),
   )
   expect(names(store.actions).filter(n => !names(given).includes(n))).toEqual([
     "closeTransientScreen",
@@ -1663,9 +1665,11 @@ test("base の入口が出す名前は、どれもプラグイン API からも�
     "aiTruncatedOfPage",
     "aiOverlapsOfPage",
     "aiBrokenWordsOfPage",
+    "aiDrawnOfPage",
     "aiDrawnPropsOfPage",
     "NO_AI_BROKEN_WORDS",
     "NO_AI_COLORS",
+    "NO_AI_DRAWN",
     "NO_AI_OVERLAPS",
     "NO_AI_TRUNCATED",
     "pageTextOf",

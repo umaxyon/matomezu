@@ -74,6 +74,8 @@ type archived struct {
 	body     ArchiveBody
 	// image は、body.Assets に並ぶ画像 1 つの中身を読む（全部を一度にメモリに置かない）
 	image func(id string) (storage.Asset, error)
+	// notTaken は、zip に在るが、この常駐が受けないので body.Assets から抜いた画像の id（読んだアーカイブだけ）
+	notTaken []string
 }
 
 // ExportArchive は、種類 subject の id のレコードのアーカイブの zip を w に書く。元のレコードが無ければ ErrNoArchiveRoot、途中でやめられれば refusedArchive

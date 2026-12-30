@@ -618,6 +618,7 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Answer sheet": "答题卡",
   "@matomezu/base:Answer receipt": "回答回执",
   "@matomezu/base:Loading": "正在加载…",
+  "@matomezu/base:Processing": "正在处理",
   "@matomezu/base:The questions and answers cannot be read": "无法读取问题和回答",
   "@matomezu/base:This page cannot be read": "无法读取此页面",
   "@matomezu/base:Questions": "问题",
@@ -771,6 +772,9 @@ export const ZH_CN_BASE = {
     "在安装了 matomezu 的终端中运行此命令",
   "@matomezu/base:If {name} asks you to trust hooks in the first conversation, allow it":
     "如果 {name} 在首次对话中询问是否信任钩子，请允许",
+  "@matomezu/base:Tips": "提示",
+  "@matomezu/base:Without ~/.config/opencode/AGENTS.md, opencode also sends ~/.claude/CLAUDE.md (your personal instructions for Claude Code) to the model you use.\nIf you do not want that, make an AGENTS.md there (it can be empty).":
+    "如果没有 ~/.config/opencode/AGENTS.md，opencode 也会把 ~/.claude/CLAUDE.md（您为 Claude Code 写的个人指令）发送给所用的模型。\n如果不想发送，请在该处创建 AGENTS.md（可以为空）。",
   "@matomezu/base:Open a new session in the AI program and ask it this": "在 AI 程序中打开新会话，并这样请求",
   "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":
     "在工作文件夹的终端中，用此命令打开 {name}",
@@ -977,6 +981,8 @@ export const ZH_CN_BASE = {
   "@matomezu/base:⚠ The zip is too large": "⚠ zip 过大",
   "@matomezu/base:⚠ Drop the plugin's folder or a zip": "⚠ 请拖放插件的文件夹或 zip",
   "@matomezu/base:⚠ The folder could not be read": "⚠ 无法读取文件夹",
+  "@matomezu/base:⚠ It does not fit this version of matomezu. Update the one that is older":
+    "⚠ 与此 matomezu 版本不兼容。请更新较旧的一方",
   "@matomezu/base:⚠ It could not be read. Ask the AI for the reason": "⚠ 无法读取。请向 AI 询问原因",
   '@matomezu/base:Install "{plugin}"?': "安装“{plugin}”？",
   "@matomezu/base:It replaces the installed {version} and is disabled again":

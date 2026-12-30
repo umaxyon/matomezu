@@ -111,11 +111,11 @@ function outlineOf(pts: readonly Point[]): Rect {
     y0 = Infinity,
     x1 = -Infinity,
     y1 = -Infinity
-  for (const p of pts) {
-    x0 = Math.min(x0, p.x)
-    y0 = Math.min(y0, p.y)
-    x1 = Math.max(x1, p.x)
-    y1 = Math.max(y1, p.y)
+  for (const { x, y } of pts) {
+    if (x < x0) x0 = x
+    if (x > x1) x1 = x
+    if (y < y0) y0 = y
+    if (y > y1) y1 = y
   }
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
 }
@@ -168,15 +168,33 @@ function runTogether(a: readonly Point[], b: readonly Point[]): Rect | null {
 export function pathTangle(a: readonly Point[], b: readonly Point[]): { crossings: number; sameRuns: number } {
   let crossings = 0
   let sameRuns = 0
+  const near = SAME_LINE + 1
+  const o = outlineOf(b)
   for (let i = 1; i < a.length; i++) {
     const p = a[i - 1] as Point
     const q = a[i] as Point
+    // 区間 p→q を囲む四角を near 広げた物（離れているかは segmentsApart と同じ比べ方。組ごとに測り直さないよう、ここで 1 度だけ求める）
+    const x0 = (p.x < q.x ? p.x : q.x) - near,
+      x1 = (p.x < q.x ? q.x : p.x) + near,
+      y0 = (p.y < q.y ? p.y : q.y) - near,
+      y1 = (p.y < q.y ? q.y : p.y) + near
+    if (x0 > o.x + o.w || o.x > x1 || y0 > o.y + o.h || o.y > y1) continue
+    let s = b[0] as Point
     for (let j = 1; j < b.length; j++) {
-      const s = b[j - 1] as Point
       const t = b[j] as Point
-      if (segmentsApart(p, q, s, t, SAME_LINE + 1)) continue
-      if (segmentsCross(p, q, s, t)) crossings++
-      if (sameRuns === 0 && sameRun(p, q, s, t)) sameRuns = 1
+      const from = s
+      s = t
+      if ((from.x < x0 && t.x < x0) || (from.x > x1 && t.x > x1)) continue
+      if ((from.y < y0 && t.y < y0) || (from.y > y1 && t.y > y1)) continue
+      // 縦どうし・横どうしの区間は交わらず、縦と横の区間は同じ所を走らない
+      const level = p.y === q.y,
+        upright = p.x === q.x,
+        otherLevel = from.y === t.y,
+        otherUpright = from.x === t.x
+      const parallel = (level && otherLevel) || (upright && otherUpright)
+      const square = (level && otherUpright) || (upright && otherLevel)
+      if (!parallel && segmentsCross(p, q, from, t)) crossings++
+      if (sameRuns === 0 && !square && sameRun(p, q, from, t)) sameRuns = 1
     }
   }
   return { crossings, sameRuns }
@@ -347,8 +365,12 @@ export function clashesIn({ bodies, paths }: Drawn): Clash[] {
   return found
 }
 
-// ページ page のつなぐものごとの、文字の在る所（キャプションなど）の一番大きい幅と高さ（文字の無いつなぐものは 0）
+// ページ page のつなぐものごとの、文字の在る所（キャプションなど）の一番大きい幅と高さ（文字の無いつなぐものは 0）。
+// 文字の在る所の名前は検索単位の名前なので、どのつなぐものも検索単位（定義の search）が空なら文字は無く、道筋を測らない
 export function pathTextSizes(catalog: CoreCatalog, page: ItemPage): Map<string, { w: number; h: number }> {
+  const kinds = byConnector(catalog, page)
+  if (kinds.every(([def, list]) => def.search && list.every(c => def.search?.piecesOf(c as never).length === 0)))
+    return new Map(kinds.flatMap(([, list]) => list.map(c => [c.id, { w: 0, h: 0 }] as const)))
   return new Map(
     drawnOf(catalog, page).paths.map(p => [
       p.id,

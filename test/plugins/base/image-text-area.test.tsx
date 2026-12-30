@@ -6,6 +6,7 @@ import { ImageTextArea } from "../../../web/src/plugins/base/ui"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
+import { pasteImages, slowAssets } from "../../image-putting"
 
 afterEach(cleanup)
 
@@ -75,4 +76,22 @@ test("readOnly なら貼り付けを受けず、［添付＋］と × を出さ�
   expect(screen.queryByRole("button", { name: "添付＋" })).toBeNull()
   expect(screen.queryByRole("button", { name: /を外す/ })).toBeNull()
   expect(screen.getByRole("list", { name: "画像" }).querySelectorAll("li")).toHaveLength(1)
+})
+
+test("何枚かをまとめて置く途中で 1 枚を置き終えても、空きは増えない", async () => {
+  const { assetsHost, finishOne, finishAll } = slowAssets()
+  const store = createMatomezu({ controlCenter: BUILTIN_CONTROL_CENTER, plugins: BUILTIN_UI, lang: "ja", assetsHost })
+  const added: string[] = []
+  render(
+    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+      <ImageTextArea aria-label="補足" images={[]} max={3} onAdded={a => added.push(...a)} onRemove={() => {}} />
+    </MatomezuProvider>,
+  )
+  const area = screen.getByRole("textbox", { name: "補足" })
+  pasteImages(area, 3)
+  await act(finishOne)
+  pasteImages(area, 1)
+  expect(screen.queryByText("画像は 3 枚までです")).not.toBeNull()
+  await act(finishAll)
+  expect(added).toHaveLength(3)
 })

@@ -1671,6 +1671,7 @@ Removing or renaming an id listed here counts as a breaking change of the plugin
 - `@matomezu/base:book-place`
 - `@matomezu/base:book-view`
 - `@matomezu/base:bookmark-host`
+- `@matomezu/base:busy-host`
 - `@matomezu/base:close-request-actions`
 - `@matomezu/base:close-request-mark`
 - `@matomezu/base:control-center-button`

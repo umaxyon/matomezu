@@ -6,25 +6,31 @@ import { NO_STAGE } from "../../../core/stage"
 import { useStage, useStagePan } from "../../../ui/view-hooks"
 import { useOpenedPages } from "../utils/useOpenedPages"
 import { ZOOM_MS } from "../utils/useZoomMotion"
-import { type Measured, measureIn, placeOf, type StandContext, type StandOn, viewOf } from "./anchor-find"
+import { type Measured, measureIn, type Place, placeOf, type StandContext, type StandOn, viewOf } from "./anchor-find"
 import { noSubscribe, zero } from "./anchor-table"
 
 // 立てる先（アンカーの物か紙）の要素の四角と、clipped なら囲む Revealable の見える所（どちらもスタンドのレイヤーの左上から）と、レイヤー（置ける範囲）の大きさ。
-// パン・倍率・大きさ・スクロールと、レイヤーの大きさ（ステージの幅が動くなど）が変われば測り直す
+// パン・倍率・大きさ・スクロールと、レイヤーの大きさ（ステージの幅が動くなど）が変われば測り直す。el を渡せば、アンカーの表から引かずにその要素を測る（同じ物を 2 か所に描いているとき）
 export function useAnchorRect(
   ctx: StandContext | null,
   ids: readonly StandOn[],
   clipped: boolean,
   atElement?: RefObject<Element | null>,
+  el?: Element,
 ): Measured | null {
   const stage = useStage()
   const zoom = stage === NO_STAGE ? undefined : stage.zoom
   const pan = useStagePan()
   const version = useSyncExternalStore(ctx?.anchors.subscribe ?? noSubscribe, ctx?.anchors.snapshot ?? zero)
   const [tick, setTick] = useState(0)
+  const placesIn = useCallback(
+    (from: StandContext): readonly (Place | undefined)[] =>
+      el ? [{ el, boxes: [el], hover: false }] : ids.map(id => placeOf(from.anchors, id)),
+    [ids, el],
+  )
   const measure = useCallback((): Measured | null => {
     if (!ctx?.layer) return null
-    const places = ids.map(id => placeOf(ctx.anchors, id))
+    const places = placesIn(ctx)
     const atEl = atElement?.current
     return measureIn(
       ctx.layer,
@@ -32,7 +38,7 @@ export function useAnchorRect(
       clipped ? (viewOf(ctx) ?? undefined) : undefined,
       ids.length === 1 && typeof ids[0] === "string" ? ctx.anchors.shape(ids[0]) : undefined,
     )
-  }, [ctx, ids, clipped, atElement])
+  }, [ctx, ids, clipped, atElement, placesIn])
   const [measured, setMeasured] = useState<Measured | null>(null)
   // 開いている物（ブックか、ブックの外のページ）のデータ（物の位置や大きさが変わる）
   const pages = useOpenedPages()
@@ -64,20 +70,17 @@ export function useAnchorRect(
     if (!ctx || typeof ResizeObserver === "undefined") return
     const watch = new ResizeObserver(() => setTick(n => n + 1))
     if (ctx.layer) watch.observe(ctx.layer)
-    for (const id of ids) {
-      const place = placeOf(ctx.anchors, id)
-      if (place) watch.observe(place.el)
-    }
+    for (const place of placesIn(ctx)) if (place) watch.observe(place.el)
     if (atElement?.current) watch.observe(atElement.current)
     return () => watch.disconnect()
-  }, [ctx, ids, version])
+  }, [ctx, placesIn, version])
   // アンカーの物か、それを囲む要素の動き（CSS のアニメーションとトランジション。コントロールセンターで出す方に替わった画面が上から滑り込むなど）:
   // 動いている間はコマごとに、止まったらもう一度測る（動きの途中で描かれたスタンドが、途中の位置に残らない）。
   // 描いたときにもう動いていた物も追う（隠れていた画面が見えて物がアンカーを知らせるのは、滑り込み始めたあと）
   // biome-ignore lint/correctness/useExhaustiveDependencies: アンカーの表が変わるたびに見張り直す
   useEffect(() => {
     if (!ctx || typeof document.getAnimations !== "function") return
-    const els = ids.flatMap(id => placeOf(ctx.anchors, id)?.el ?? [])
+    const els = placesIn(ctx).flatMap(p => p?.el ?? [])
     if (els.length === 0) return
     const moves = (a: Animation) => {
       const target = a.effect instanceof KeyframeEffect ? a.effect.target : null
@@ -107,7 +110,7 @@ export function useAnchorRect(
       window.removeEventListener("animationend", ended, true)
       window.removeEventListener("transitionend", ended, true)
     }
-  }, [ctx, ids, version])
+  }, [ctx, placesIn, version])
   return measured
 }
 

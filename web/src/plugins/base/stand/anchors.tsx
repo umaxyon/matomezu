@@ -61,18 +61,21 @@ export function StandLayer() {
 }
 
 // 立てる先 anchor（アンカーの物か紙）に重ねる枠（スタンドのレイヤーに描き、ポインタは通す）。物が動けば付いて動き、囲む Revealable の見える所で切れる。見た目は className が決める。描かれていなければ出さない
+// el は、同じ物を 2 か所に描いているときに、枠を重ねる方の要素（無ければ、伝言などをそばに出す要素）
 export function AnchorFrame({
   anchor,
+  el,
   className,
   children,
 }: {
   anchor: StandOn
+  el?: Element
   className: string | undefined
   children?: ReactNode // 枠の中に描く物（あれば、枠は中の物の置き場で、付ける先の枠の目印 data-anchor-frame を付けない）
 }) {
   const ctx = useStandContext()
   const anchors = useAnchorList(anchor)
-  const measured = useAnchorRect(ctx, anchors, true)
+  const measured = useAnchorRect(ctx, anchors, true, undefined, el)
   if (!ctx?.layer || !measured) return null
   const { rect, clip } = measured
   if (clip && (clip.lost || noArea(clip.seen))) return null

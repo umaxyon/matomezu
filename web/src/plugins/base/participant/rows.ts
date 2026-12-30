@@ -35,6 +35,7 @@ export interface WorkroomRow {
   model: string | typeof NO_MODEL // 画面に出すモデル（AI のフックが知らせた今のモデルを、参加を頼んだときのモデルより先に。空室なら NO_MODEL）
   effort: string | typeof NO_EFFORT // モデルの effort（AI のフックが知らせた物。空室か、分からなければ NO_EFFORT）
   branch: string | typeof NO_BRANCH // git のブランチ（知らされた参加者だけ。ほかは NO_BRANCH）
+  repository: "found" | "none" | "unknown" // 参加を頼んだときの作業フォルダに Git のリポジトリがあるか（空室か、添えなければ unknown）
   aiUi: string | typeof NO_AI_UI // AI の UI（参加を頼んだ AI が添えた物。頼み直しで書き換わる。空室か、添えなければ NO_AI_UI）
   calledAt: string | typeof NOT_CALLED // 参加者が最後に呼ばれた時刻（呼ばれていなければ NOT_CALLED）
   wake: WakeReach // 参加者に、起こす知らせを渡せる matomezu watch がつながっているか（空室なら none）
@@ -105,6 +106,7 @@ export function workroomRows(input: {
       model: participant ? shownModel(participant, live) : NO_MODEL,
       effort: live?.effort ? live.effort : NO_EFFORT,
       branch: live?.branch ? live.branch : NO_BRANCH,
+      repository: live?.repository ?? "unknown",
       aiUi: participant?.aiUi ?? NO_AI_UI,
       calledAt: calledAt ? calledAt : NOT_CALLED,
       wake: live?.wake ?? "none",

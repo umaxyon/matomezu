@@ -92,6 +92,12 @@ export const PARTICIPANT_MESSAGES = defineMessages({
     en: "If {name} asks you to trust hooks in the first conversation, allow it",
     ja: "初めの会話で {name} がフックの承認を聞いたら、許可します",
   },
+  Tips: { en: "Tips", ja: "Tips" },
+  "Without ~/.config/opencode/AGENTS.md, opencode also sends ~/.claude/CLAUDE.md (your personal instructions for Claude Code) to the model you use.\nIf you do not want that, make an AGENTS.md there (it can be empty).":
+    {
+      en: "Without ~/.config/opencode/AGENTS.md, opencode also sends ~/.claude/CLAUDE.md (your personal instructions for Claude Code) to the model you use.\nIf you do not want that, make an AGENTS.md there (it can be empty).",
+      ja: "~/.config/opencode/AGENTS.md が無いと、opencode は ~/.claude/CLAUDE.md（Claude Code 用の個人の指示）も、使っているモデルに送ります。\n送りたくないときは、AGENTS.md をそこに作ります（空でもよい）。",
+    },
   "Open a new session in the AI program and ask it this": {
     en: "Open a new session in the AI program and ask it this",
     ja: "AI のプログラムで新しいセッションを開き、こう頼みます",

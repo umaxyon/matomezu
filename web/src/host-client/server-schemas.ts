@@ -134,7 +134,7 @@ export const STAGE_ANSWER = z.union([
       broken: z.boolean(),
     }),
   }),
-  z.object({ ok: z.literal(false), reason: z.enum(["not-found", "too-large", "refused"]) }),
+  z.object({ ok: z.literal(false), reason: z.enum(["not-found", "too-large", "api-version", "refused"]) }),
 ])
 
 // POST api/screen-plugins/if-uninstalled の答え（if-off の答えと、消えるアノテーションの数）
@@ -315,6 +315,7 @@ export const ParticipantLiveFieldsSchema = z.object({
   model: z.string().optional(),
   effort: z.string().optional(),
   branch: z.string().optional(),
+  repository: z.enum(["found", "none"]).optional(),
   wake: LIVE_WAKE.optional(),
   contextUse: CONTEXT_USE.optional(),
   refreshModes: z.array(z.string()).optional(),
@@ -420,6 +421,7 @@ export const DataSchema = z.object({
         title: z.string(),
         command: z.string(),
         asksHookTrust: z.boolean(),
+        tips: z.array(z.string()).optional(), // 知らない名前は、画面が出さない
         open: z.string().optional(),
       }),
     )
@@ -566,6 +568,7 @@ export const ARCHIVE_PREVIEW_ANSWER = z.union([
       conflicts: z.array(z.string()),
       importable: z.boolean(),
       beingEdited: z.literal(true).optional(),
+      leftOutImages: z.object({ count: z.number(), places: z.array(z.string()) }).optional(),
     }),
   }),
   z.object({ ok: z.literal(false), reason: z.enum(["not-archive", "newer"]) }),

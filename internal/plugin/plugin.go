@@ -7,6 +7,7 @@
 package plugin
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -128,12 +129,20 @@ func CheckID(id string) error {
 	return nil
 }
 
-// APIFits は、プラグインが作ったときのプラグイン API の版 made で、ホストのプラグイン API の版 host を使えるか（host が ^made を満たすか。npm の caret と同じく、0.x の間は小さな版も同じでなければ合わない）
+// ErrAPIVersion は、プラグインが作ったときのプラグイン API の版と、ホストの版が合わない
+var ErrAPIVersion = errors.New("does not fit the plugin API")
+
+// apiRange は、プラグイン API の版 made で作ったプラグインを使えるホストの、プラグイン API の版の範囲（npm の書き方）
+func apiRange(made string) string {
+	return "^" + made
+}
+
+// APIFits は、プラグインが作ったときのプラグイン API の版 made で、ホストのプラグイン API の版 host を使えるか（host が apiRange を満たすか。npm の caret と同じく、0.x の間は小さな版も同じでなければ合わない）。合わなければ ErrAPIVersion
 func APIFits(made, host string) error {
 	if _, err := semver.StrictNewVersion(made); err != nil {
 		return fmt.Errorf("pluginApi %q is not a semver version (such as 0.1.2)", made)
 	}
-	c, err := semver.NewConstraint("^" + made)
+	c, err := semver.NewConstraint(apiRange(made))
 	if err != nil {
 		return err
 	}
@@ -142,7 +151,7 @@ func APIFits(made, host string) error {
 		return err
 	}
 	if !c.Check(v) {
-		return fmt.Errorf("pluginApi %s does not fit the plugin API %s of this matomezu (update the one that is older)", made, host)
+		return fmt.Errorf("pluginApi %s %w %s of this matomezu (update the one that is older)", made, ErrAPIVersion, host)
 	}
 	return nil
 }
@@ -169,10 +178,24 @@ func readManifest(dir, shown string) (Manifest, error) {
 	return decodeManifest(f, shown)
 }
 
-// decodeManifest は、dir（error の文に出す在りか）の matomezu.json の中身 r を読んで確かめる（readManifest）
+// decodeManifest は、dir（error の文に出す在りか）の matomezu.json の中身 r を読んで確かめる（readManifest）。
+// プラグイン API の版を先に比べる: 後の版で足したフィールドや型の変わったフィールドを持つ物を、知らないフィールドでなく、版が合わないと断るため
 func decodeManifest(r io.Reader, dir string) (Manifest, error) {
 	var m Manifest
-	dec := json.NewDecoder(r)
+	body, err := io.ReadAll(r)
+	if err != nil {
+		return m, fmt.Errorf("plugin %s: %s: %w", dir, ManifestFile, err)
+	}
+	var made struct {
+		PluginAPI string `json:"pluginApi"`
+	}
+	// pluginApi が読めない・無いときは、下の厳しい読み方が断る
+	if json.NewDecoder(bytes.NewReader(body)).Decode(&made) == nil && made.PluginAPI != "" {
+		if err := APIFits(made.PluginAPI, APIVersion); err != nil {
+			return m, fmt.Errorf("plugin %s: %s: %w", dir, ManifestFile, err)
+		}
+	}
+	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&m); err != nil {
 		return m, fmt.Errorf("plugin %s: %s: %w", dir, ManifestFile, err)
@@ -187,9 +210,6 @@ func decodeManifest(r io.Reader, dir string) (Manifest, error) {
 	}
 	if _, err := semver.StrictNewVersion(m.Version); err != nil {
 		return m, fmt.Errorf("plugin %s: %s: version %q is not a semver version (such as 1.2.0)", dir, ManifestFile, m.Version)
-	}
-	if err := APIFits(m.PluginAPI, APIVersion); err != nil {
-		return m, fmt.Errorf("plugin %s: %s: %w", dir, ManifestFile, err)
 	}
 	if err := checkDependencies(m); err != nil {
 		return m, fmt.Errorf("plugin %s: %s: %w", dir, ManifestFile, err)

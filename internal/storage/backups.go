@@ -383,7 +383,7 @@ func (d *DailyBackups) Tick(now time.Time) error {
 		return err
 	}
 	d.dirty = false
-	return PruneBackups(p.Dir, p.Keep, BackupDaily, BackupManual)
+	return d.prune(p.Dir)
 }
 
 // TakeNow は、利用者が頼んだ今すぐの分を取り、毎日の分と合わせて古い物を消す。取れていれば、古い物を消せなくても失敗にしない
@@ -401,10 +401,15 @@ func (d *DailyBackups) TakeNow(now time.Time) (BackupEntry, error) {
 		return BackupEntry{}, err
 	}
 	d.seen, d.dirty = n, false
-	if err := PruneBackups(p.Dir, p.Keep, BackupDaily, BackupManual); err != nil {
+	if err := d.prune(p.Dir); err != nil {
 		fmt.Fprintln(os.Stderr, "backup:", err)
 	}
 	return e, nil
+}
+
+// prune は、置き場 dir の古い毎日の分と今すぐの分を消す。残す数は、取っている間に変わっているかもしれないので、消す直前に読む
+func (d *DailyBackups) prune(dir string) error {
+	return PruneBackups(dir, d.Policy().Keep, BackupDaily, BackupManual)
 }
 
 // lastDailyBackup は、dir の最後の毎日の分（今すぐ取った物も）（無ければゼロの値）

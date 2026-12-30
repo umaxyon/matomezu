@@ -53,7 +53,7 @@
 //	POST /api/tool-denials/dismiss      {"id"} 断りの印を消す
 //	GET  /api/backup         バックアップの置き場と一覧（BackupList）  … 画面から
 //	POST /api/backup/take    今すぐの分を取り、古い物を消して、一覧（BackupList）を返す  … 画面から
-//	POST /api/backup/settings {"daily", "keep", "dir"} バックアップの設定を変える。{"ok": true, "backups": 一覧（BackupList）} か、置き場に書けなければ {"ok": false, "reason": "not-writable"}  … 画面から
+//	POST /api/backup/settings {"daily"?, "keep"?, "dir"?} バックアップの設定の、送られた項目だけを変える（dir の空は既定の置き場）。{"ok": true, "backups": 一覧（BackupList）} か、置き場に書けなければ {"ok": false, "reason": "not-writable"}  … 画面から
 //	POST /api/backup/restore {name} 一覧の中のその名前のバックアップにリストアし始める（常駐は止まって立て直る）。{"ok": true} か {"ok": false, "reason": "unknown" | "newer"}  … 画面から
 //	POST /api/backup/restore-failed  matomezu restore が入れ替えられずに常駐を立て直した（一覧の restoreFailed が立つ）  … 要合言葉
 //	GET  /api/update/log     最後に版を上げたときの出力 {"log"}  … 画面から
@@ -141,7 +141,7 @@
 //	POST /api/ai/perform     {"action", "args", "on"} か {"actions": [{"action", "args", "on", "fill"}]}（順に行い、全部通るか全部断る。aiwire.BulkMax まで）と、待つ秒数 "timeoutSec"。
 //	                         アクションを利用者の言語で行い、{"ok", "reason", "permission", "detail", "result", "notice"}（ok 以外は無ければ省く）を返す。actions のときは、アクションごとの結果 "results" と断られたアクションの番号 "at" も添える
 //	GET  /api/ai/join-rules  参加を頼む AI が読む手順。
-//	POST /api/ai/join        {"ai", "model", "env", "sessionName", "link", "sessionId", "workroom", "adeWorkspace", "aiUi"} 参加を頼む（参加者を作り、利用者に知らせる郵便を送る）。{"ok", "participant"} か弾いた理由（join.go）
+//	POST /api/ai/join        {"ai", "model", "env", "sessionName", "link", "sessionId", "workroom", "adeWorkspace", "aiUi", "repository"} 参加を頼む（参加者を作り、利用者に知らせる郵便を送る）。{"ok", "participant"} か弾いた理由（join.go）
 //	POST /api/ai/message     {"to", "host", "text"} AI 間メッセージを、ワークルーム to の参加者に送る（host はペアリングしたホストのホストエイリアス。受け取られるまで送り先の常駐が持つ）。{"ok", "queued"} か断った理由（message.go）
 //	GET  /api/ai/workrooms?host=  送れるワークルームの一覧。host が無ければ、このホストの一覧とペアリングしたホストのホストエイリアス、あればそのホストの写し（ai_workrooms.go の aiWorkrooms）
 //	POST /api/ai/show        {"book", "page", "binder", "stage", "split", "mode"} 最後にフォーカスされた窓にブックを出す（Hub.Show）。
