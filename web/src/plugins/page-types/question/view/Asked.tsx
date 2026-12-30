@@ -145,13 +145,13 @@ export function Asked({
   const tellNotAdded = (now: AnswerSheet | typeof NO_ANSWER_SHEET) => {
     // 答えずに閉じたのは利用者なので、知らせない
     if (now !== NO_ANSWER_SHEET && now.state === "cancelled") return
-    const stage = now === NO_ANSWER_SHEET ? NO_CONSULT : consultStage(now)
-    const why =
-      now === NO_ANSWER_SHEET
-        ? "@matomezu/base:This question no longer takes answers"
-        : now.state === "withdrawn" || stage === NO_CONSULT
-          ? kit.message("Withdrawn by the AI")
-          : STAGE_TEXT[stage]
+    const withdrawn = now !== NO_ANSWER_SHEET && now.state === "withdrawn"
+    const stage = now === NO_ANSWER_SHEET || withdrawn ? NO_CONSULT : consultStage(now)
+    const why = withdrawn
+      ? kit.message("Withdrawn by the AI")
+      : stage === NO_CONSULT
+        ? kit.message("This question no longer takes answers")
+        : STAGE_TEXT[stage]
     actions.showToast({
       kind: "warn",
       message: kit.message("The image was not added to the answer"),

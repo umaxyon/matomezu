@@ -66,6 +66,14 @@ function setup() {
         [],
       ),
     )
+  // シートとクエスチョンが無くなった物が届く（ほかの窓でサブミットした）
+  const receiveGone = () =>
+    act(() =>
+      store.receive(
+        { ...worldRows([testBook("b1", "相談", [])]), settings: {}, records: { [ANSWER_SHEET.id]: {} } },
+        [],
+      ),
+    )
   const toasts = () => store.state.getState().toasts.map(({ id: _id, ...toast }) => toast)
   return {
     store,
@@ -78,6 +86,7 @@ function setup() {
     review,
     submittable,
     receiveSheet,
+    receiveGone,
     toasts,
   }
 }
@@ -188,4 +197,14 @@ test("AI が取り下げたあとに置き終えた画像は知らせ、答え�
   cancelled.receiveSheet({ state: "cancelled" })
   await cancelled.finishAll()
   expect(cancelled.toasts()).toEqual([])
+})
+
+test("シートが無くなったあとに置き終えた画像は、もう答えられないことをトーストで知らせる", async () => {
+  const { paste, finishAll, receiveGone, toasts } = setup()
+  paste(1)
+  receiveGone()
+  await finishAll()
+  expect(toasts()).toMatchObject([
+    { message: NOT_ADDED, detail: { message: "@matomezu/question:This question no longer takes answers" } },
+  ])
 })
