@@ -1,7 +1,7 @@
 // 線の候補の探し方（route-avoid.ts）を、位置の組み合わせを全部試す素直な探し方と照らす
 import { expect, test } from "bun:test"
 import type { Point } from "../../../../web/src/plugin-api"
-import { passes, runsAlongEdge } from "../../../../web/src/plugins/base"
+import { passes, runsAlongAnyEdge, runsAlongEdge } from "../../../../web/src/plugins/base"
 import type { Rect } from "../../../../web/src/plugins/items/line/geom"
 import { fewestCandidate, MAX_BENDS, routeCandidates } from "../../../../web/src/plugins/items/line/route-avoid"
 import { endSide, fixedAts, fixedPlaces } from "../../../../web/src/plugins/items/line/route-ends"
@@ -154,7 +154,7 @@ test("箱の並びをまとめて確かめる答えは、箱を 1 つずつ確�
       }
       const runs = boxes.some(o => runsAlongEdge(pts, o))
       const blocked = runs || boxes.some(o => passes(pts, o))
-      expect(runsAlongEdge(pts, boxes)).toBe(runs)
+      expect(runsAlongAnyEdge(pts, boxes)).toBe(runs)
       expect(blockedByAny(pts, boxes)).toBe(blocked)
       if (runs) count.runs++
       if (blocked) count.blocked++

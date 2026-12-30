@@ -359,7 +359,7 @@ export function clashesIn({ bodies, paths }: Drawn): Clash[] {
 }
 
 // ページ page のつなぐものごとの、文字の在る所（キャプションなど）の一番大きい幅と高さ（文字の無いつなぐものは 0）。
-// どのつなぐものにも文字が無ければ（定義の search の検索単位が空）、道筋を測らない
+// 文字の在る所の名前は検索単位の名前なので、どのつなぐものも検索単位（定義の search）が空なら文字は無く、道筋を測らない
 export function pathTextSizes(catalog: CoreCatalog, page: ItemPage): Map<string, { w: number; h: number }> {
   const kinds = byConnector(catalog, page)
   if (kinds.every(([def, list]) => def.search && list.every(c => def.search?.piecesOf(c as never).length === 0)))

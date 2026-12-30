@@ -64,7 +64,7 @@ const EDGE_RUN = 24
 const overlapLength = (a: number, b: number, lo: number, hi: number) =>
   Math.max(0, Math.min(hi, Math.max(a, b)) - Math.max(lo, Math.min(a, b)))
 
-// 点の並び pts が、矩形 r の縁から EDGE_NEAR より遠くにしか無いか（線を引くたびにページの全部の形と比べるので、縁ごとに測る前に外枠で外す）
+// 点の並び pts が、矩形 r の縁から EDGE_NEAR より遠くにしか無いか（線と形の組ごとに呼ぶので、縁ごとに測る前に外枠で外す）
 function farFrom(pts: readonly Point[], r: Rect): boolean {
   let x0 = Infinity,
     y0 = Infinity,
@@ -84,7 +84,7 @@ function edgeRunOf(pts: readonly Point[], r: Rect): number {
   if (farFrom(pts, r)) return 0
   const right = r.x + r.w,
     bottom = r.y + r.h
-  // 上・下・左・右の縁ごとに、並んで走る長さを足す（候補の形ごとに全部の形と比べるので、点や配列を作らない）
+  // 上・下・左・右の縁ごとに、並んで走る長さを足す（線と形の組ごとに呼ぶので、点や配列を作らない）
   let topRun = 0,
     bottomRun = 0,
     leftRun = 0,
@@ -132,8 +132,9 @@ function edgesNear(rects: readonly Rect[], on: "x" | "y", v: number): number[] {
   return out
 }
 
-// 点の並び pts が、矩形の並び rects のどれかの 1 つの縁に沿って走るか（縦と横の区間だけ見る。斜めの区間は縁に沿って長くは走らない）
-function runsAlongAnyOf(pts: readonly Point[], rects: readonly Rect[]): boolean {
+// 点の並び pts が、矩形の並び rects のどれかの縁を走るか（どれか 1 つでも runsAlongEdge に当たるのと同じ答え）。
+// 並びごとに縁を覚えるので、rects には書き換えない並びを渡す
+export function runsAlongAnyEdge(pts: readonly Point[], rects: readonly Rect[]): boolean {
   let runs: Map<number, number> | null = null // 縁の番号 → 並んで走る長さの和
   for (let i = 1; i < pts.length; i++) {
     const p = pts[i - 1] as Point,
@@ -154,10 +155,8 @@ function runsAlongAnyOf(pts: readonly Point[], rects: readonly Rect[]): boolean 
   return false
 }
 
-// 点の並び pts が、矩形 r の縁を走るか（r の中を通るときは横切りなので、呼ぶ側で先に passes を見る）。
-// r が矩形の並びなら、どれかの縁を走るか（並びは書き換えない物を渡す。並びごとに縁を覚える）
-export const runsAlongEdge = (pts: readonly Point[], r: Rect | readonly Rect[]): boolean =>
-  "length" in r ? runsAlongAnyOf(pts, r) : edgeRunOf(pts, r) >= EDGE_RUN
+// 点の並び pts が、矩形 r の縁を走るか（r の中を通るときは横切りなので、呼ぶ側で先に passes を見る）
+export const runsAlongEdge = (pts: readonly Point[], r: Rect): boolean => edgeRunOf(pts, r) >= EDGE_RUN
 
 // 向き p→q→r の回り（左回りなら正、右回りなら負、一直線なら 0）
 const turn = (p: Point, q: Point, r: Point) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x))

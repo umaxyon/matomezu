@@ -22,6 +22,7 @@ import {
   extentOf,
   growOf,
   hasOpenedPage,
+  isUntangled,
   NO_EXTENT,
   NO_GROW,
   NO_SIZE,
@@ -87,17 +88,20 @@ function arranged(
 }
 
 // 紙の中に入れたページ placed と、並べ方の点数を付けるページ scored。
-// 線の通り道もそのままずれて点数が変わらないと言えるとき（shiftsExactly）は、scored はずらす前のページ（外枠を測ったときに引いた線を使う）
+// 線の通り道もそのままずれて点数が変わらないと言えるとき（scoresSameShifted）は、scored はずらす前のページ（外枠を測ったときに引いた線を使う）
 interface OnPaper {
   placed: ItemPage
   scored: ItemPage
 }
 
-// 四角 boxes を dx・dy だけずらしても、四角の位置と大きさの小数の丸めが変わらないか（変わると、長さの並ぶ道のどちらを選ぶかが変わることがある）
-const shiftsExactly = (boxes: readonly Rect[], dx: number, dy: number): boolean =>
+// ページ page（形の四角は boxes）を dx・dy だけずらしても、並べ方の点数が変わらないと言えるか。言えないのは次の 2 つ
+// - 縁に付けた形がある: 掛かる見出しやアイコンを避けて置き直すとき、紙に入るかを見るので、置き直す所が変わることがある
+// - 四角の位置と大きさの小数の丸めが変わる: 長さの並ぶ道のどちらを選ぶかが変わることがある
+const scoresSameShifted = (page: ItemPage, boxes: readonly Rect[], dx: number, dy: number): boolean =>
   Number.isInteger(dx) &&
   Number.isInteger(dy) &&
-  boxes.every(r => [r.x, r.y, r.w, r.h].every(v => Number.isInteger(v * 4)))
+  boxes.every(r => [r.x, r.y, r.w, r.h].every(v => Number.isInteger(v * 4))) &&
+  !walkShapes(page).some(w => w.shape.edgeAttachment)
 
 // ページ page の形を、全体ずらして紙の中に入れる。入らなければ null（grows なら、紙の右と下へはみ出してよい）
 function onPaper(catalog: CoreCatalog, page: ItemPage, grows: boolean): OnPaper | null {
@@ -120,7 +124,7 @@ function onPaper(catalog: CoreCatalog, page: ItemPage, grows: boolean): OnPaper 
   if (dx === 0 && dy === 0) return { placed: page, scored: page }
   const moved = new Map(shapesOf(page).map(s => [s.id, { ...s, x: s.x + dx, y: s.y + dy }]))
   const placed = { ...page, items: pageItemsOf(page).map(i => moved.get(i.id) ?? i) }
-  return { placed, scored: shiftsExactly(boxes, dx, dy) ? page : placed }
+  return { placed, scored: scoresSameShifted(page, boxes, dx, dy) ? page : placed }
 }
 
 // ページ page を並べ直したページ（線の手で直した途中の区間は外し、端の固定も外すかは unpinEnds）。紙に収まらなければ null
@@ -140,8 +144,8 @@ function alignedPage(catalog: CoreCatalog, page: ItemPage, unpinEnds: boolean): 
         if (!placed || !key || !edgesFit(catalog, placed) || seen.has(key)) continue
         seen.add(key)
         const score = tangleScore(catalog, laid.scored === laid.placed ? placed : tidyPage(catalog, laid.scored))
-        // 先頭の候補にかぶりも交わりも無ければ、pickLeastTangled はほかの候補に替えない
-        if (fit.length === 0 && score.clashes + score.crossings + score.sameRuns === 0) return placed
+        // 先頭の候補がもつれていなければ、pickLeastTangled はほかの候補に替えない
+        if (fit.length === 0 && isUntangled(score)) return placed
         fit.push({ placed, score })
       }
     const [first, ...rest] = fit

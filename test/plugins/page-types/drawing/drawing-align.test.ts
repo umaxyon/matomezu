@@ -194,3 +194,37 @@ test("線の道筋を求めるのは、答えを変えうるときだけ（線�
   expect(alignWith(named.catalog, [...row, line("a", "b", { caption: "はい" }), line("b", "c")]).next).toBeDefined()
   expect(named.count).toEqual({ bounds: 1, paths: 2 })
 })
+
+test("縁に付けた形のあるページは、紙の中へずらしたあとの並びで比べる（縁の形は紙の端を見て置き直すので、ずらす前とは線の通り方が違う）", () => {
+  const nest = (n: number, x: number, y: number, w: number, h: number, side: string, ratio: number) => ({
+    id: `n${n}`,
+    item: NEST,
+    x,
+    y,
+    w,
+    h,
+    props: { icon: "aws-vpc" },
+    blocks: [{ id: `b${n}`, text: "heading text" }],
+    shapes: [{ ...shape(`e${n}`, 0, 0, 60, 30), props: { caption: "e" }, edgeAttachment: { side, ratio } }],
+  })
+  const items = [
+    shape("s0", 783, -12, 111, 75),
+    shape("s1", 473, -18, 108, 70),
+    shape("s2", 302, 255, 125, 54),
+    nest(0, 1090, 30, 162, 119, "top", 0.75),
+    nest(1, 900, 10, 185, 116, "left", 0.25),
+    line("e0", "s0"),
+    line("e1", "s2"),
+    line("s2", "s0"),
+    line("s1", "s2"),
+  ]
+  const { next } = align(testPage(DRAWING, "p", { title: "p", items } as never) as never)
+  const placed = (next as unknown as { items: { id: string; x?: number; y?: number }[] }).items
+  expect(placed.filter(i => i.x !== undefined).map(i => [i.id, i.x, i.y])).toEqual([
+    ["s0", 569, 28],
+    ["s1", 259, 28],
+    ["s2", 88, 290],
+    ["n0", 945, 65],
+    ["n1", 720, 28],
+  ])
+})

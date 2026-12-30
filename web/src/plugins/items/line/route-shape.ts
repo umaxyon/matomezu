@@ -5,7 +5,7 @@
 //   exit と enter が同じ向きなら via は奇数個、違えば偶数個（0 個が L 字）。出る辺（左か右か）は via の位置から決まる。
 
 import type { Point } from "../../../plugin-api"
-import { passes, runsAlongEdge, type Side } from "../../base"
+import { passes, runsAlongAnyEdge, type Side } from "../../base"
 import { centerOf, type Rect } from "./geom"
 
 // 線の向き（横か縦）
@@ -92,7 +92,7 @@ export function passesAny(pts: readonly Point[], obstacles: readonly Rect[]): bo
 // 線がほかの箱 obstacles のどれかを避けていないか: 中を通るか、縁に沿って走る（base の runsAlongEdge。AI に見せる重なりの edge-run と同じ判定）。
 // 縁を走るかは、どの箱の中も通らないと分かってから測る。途中の区間の位置を選ぶ候補は、中を通るかを route-avoid.ts の clearStretch で見る
 export const blockedByAny = (pts: readonly Point[], obstacles: readonly Rect[]): boolean =>
-  passesAny(pts, obstacles) || runsAlongEdge(pts, obstacles)
+  passesAny(pts, obstacles) || runsAlongAnyEdge(pts, obstacles)
 
 // コの字の外を回る区間を、外側の辺からこれだけ離す（自動のとき）
 export const LOOP_DEPTH = 24
@@ -128,8 +128,8 @@ export function shapeStart(a: Rect, exit: Axis, first: number, exitAt: number | 
   return null
 }
 
-// clear は、線が両端の箱の中を通らないと、呼ぶ側が確かめてあるとき（確かめ直さない）
-export function shapePoints(a: Rect, b: Rect, s: RouteShape, at: EndsAt = NO_AT, clear = false): Point[] | null {
+// 形 s の点の並び（両端の箱の中を通るかは見ない）。形にならなければ null
+export function shapeTrace(a: Rect, b: Rect, s: RouteShape, at: EndsAt = NO_AT): Point[] | null {
   const { exit, enter, via } = s
   if ((exit === enter) !== (via.length % 2 === 1)) return null
   const bs = endCoord(b, enter, at.enterAt) // 入る辺の上の位置
@@ -157,8 +157,13 @@ export function shapePoints(a: Rect, b: Rect, s: RouteShape, at: EndsAt = NO_AT,
     else return null
   }
   const out = pts.filter((p, i) => i === 0 || p.x !== (pts[i - 1] as Point).x || p.y !== (pts[i - 1] as Point).y)
-  if (out.length < 2 || (!clear && (passes(out, a) || passes(out, b)))) return null
-  return out
+  return out.length < 2 ? null : out
+}
+
+// 形 s の点の並び。形にならないか、両端の箱の中を通るなら null
+export function shapePoints(a: Rect, b: Rect, s: RouteShape, at: EndsAt = NO_AT): Point[] | null {
+  const pts = shapeTrace(a, b, s, at)
+  return pts && !passes(pts, a) && !passes(pts, b) ? pts : null
 }
 
 // 形の途中の区間のうち、ドラッグで動かせるものと、その範囲。最初の区間は始点の箱の今いる側から、最後の区間は終点の箱の今いる側から

@@ -1,7 +1,7 @@
 // 線がほかの箱を避ける: ほかの箱を通らない折れ線の候補を挙げ（routeCandidates）、折れ目・長さ・余白で選ぶ（fewestCandidate）。箱の矩形だけで動く純粋な関数
 
 import type { Point } from "../../../plugin-api"
-import { runsAlongEdge } from "../../base"
+import { runsAlongAnyEdge } from "../../base"
 import type { Rect } from "./geom"
 import { axisOfSide, endSide, fixedAts, fixedPlaces } from "./route-ends"
 import {
@@ -16,6 +16,7 @@ import {
   type RouteShape,
   shapePoints,
   shapeStart,
+  shapeTrace,
 } from "./route-shape"
 
 // 線の側の決まり: 自動の形（route）がほかの箱を通るときだけ、通らない形を探して使う（fewestCandidate）。
@@ -168,14 +169,14 @@ function eachCandidate(
   const k = bends - 1
   // 箱の中を通らないと分かった形を、残りの条件で確かめて渡す
   const offer = (shape: RouteShape) => {
-    const pts = shapePoints(a, b, shape, at, true)
+    const pts = shapeTrace(a, b, shape, at)
     // 折れ目が重なるか、折れずにまっすぐ続く所がある
     if (!pts || pts.length - 2 !== bends) return
     for (let i = 2; i < pts.length; i++)
       if (straightJoint(pts[i - 2] as Point, pts[i - 1] as Point, pts[i] as Point)) return
     const length = lengthOf(pts)
     if (longest && length > longest()) return
-    if ((ends.accept && !ends.accept(pts)) || !roomy(pts, margin) || runsAlongEdge(pts, obstacles)) return
+    if ((ends.accept && !ends.accept(pts)) || !roomy(pts, margin) || runsAlongAnyEdge(pts, obstacles)) return
     visit({ shape, points: pts, bends, length })
   }
   for (const exit of AXES) {
@@ -253,7 +254,7 @@ const tailsOf = (b: Rect, enter: Axis, at: number, vs: number[], margin: number,
 // 点が箱の中なら、どこへも進めない範囲（lo > hi）
 type ClearStretch = (axis: Axis, across: number, from: number) => { lo: number; hi: number }
 
-// 入力 r の両端の箱とほかの箱について、進める範囲を答える関数（中を通るかは base の segmentPasses と同じく、縁から 1 の内側で見る）。
+// 入力 r の両端の箱とほかの箱について、進める範囲を答える関数（中を通るかは base の segmentPasses と同じく、縁から 1 の内側で見る）
 function clearStretch({ a, b, obstacles }: RouteInput): ClearStretch {
   const boxes = [a, b, ...obstacles]
   return (axis, across, from) => {
