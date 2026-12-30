@@ -134,7 +134,7 @@ export const STAGE_ANSWER = z.union([
       broken: z.boolean(),
     }),
   }),
-  z.object({ ok: z.literal(false), reason: z.enum(["not-found", "too-large", "refused"]) }),
+  z.object({ ok: z.literal(false), reason: z.enum(["not-found", "too-large", "api-version", "refused"]) }),
 ])
 
 // POST api/screen-plugins/if-uninstalled の答え（if-off の答えと、消えるアノテーションの数）
