@@ -17,6 +17,7 @@ const (
 	RefreshCompact Refresh = "compact"
 )
 
+// provenRefreshes は、外から頼めるリフレッシュのやり方と、それを頼める OS と版
 var provenRefreshes = []struct {
 	how Refresh
 	on  provenOn
