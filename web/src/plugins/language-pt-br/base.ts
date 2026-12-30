@@ -368,6 +368,7 @@ export const PT_BR_BASE = {
   "@matomezu/base:Down only": "Abaixo",
   "@matomezu/base:All ways": "Todos",
   "@matomezu/base:The shapes do not fit on the paper": "As formas não cabem no papel",
+  "@matomezu/base:The lines do not fit on the paper": "As linhas não cabem no papel",
   "@matomezu/base:Page list": "Lista de páginas",
   "@matomezu/base:Lock book": "Bloquear livro",
   "@matomezu/base:Unlock book": "Desbloquear livro",

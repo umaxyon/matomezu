@@ -86,4 +86,5 @@ export const PAGE_MESSAGES = defineMessages({
   // 基本設定のダイアログのブックのタブ
   Book: { en: "Book", ja: "ブック" },
   "The shapes do not fit on the paper": { en: "The shapes do not fit on the paper", ja: "形が紙に入りません" },
+  "The lines do not fit on the paper": { en: "The lines do not fit on the paper", ja: "線が紙に入りません" },
 })

@@ -231,7 +231,11 @@ test("ページの shift は可変ページを整えるステップだけが書�
   const book = Object.keys(instance.state.getState().books)[0] as string
   expect(perform("@matomezu/base:page-add", { type: "@matomezu/drawing:drawing", title: "p" }, { book }).ok).toBe(true)
   const page = pagesOf(instance.state.getState().books[book] as Drawing)[0]?.id
-  expect(perform("notes:shift", { page }, { book })).toMatchObject({ ok: false, reason: "refused" })
+  expect(perform("notes:shift", { page }, { book })).toMatchObject({
+    ok: false,
+    reason: "refused",
+    detail: expect.stringContaining("fault of the action"),
+  })
 })
 
 test("フローチャートの可変ページは、流れの始まりの側を固定する。下へなら左に空きの印刷区画を持ち（上は持たない）、右へに変えると左を詰めて上に持つ", () => {

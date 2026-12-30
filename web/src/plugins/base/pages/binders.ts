@@ -29,7 +29,7 @@ export const BINDER_UPDATE = kit.defineAction({
   id: "binder-update",
   attach: { books: true },
   aiDescription:
-    "Change a binder of a book (a binder holds the pages of one page type whose grouping is binder, and shows as one page tab named after it): its title, and paper and orientation, which are set on every page in it at once (the pages in a binder share one paper and orientation). Only what is given changes. Returns nothing. Refused for a binder not in the book, a title another entry of the book's lineup (a page outside binders, or a binder) has (title-taken), a paper or orientation the page type does not take (the refusal lists the ones it takes; a page type that does not use paper takes none), or when nothing is given. Not allowed (not-allowed) for a binder whose page type leaves this action out.",
+    "Change a binder of a book (a binder holds the pages of one page type whose grouping is binder, and shows as one page tab named after it): its title, and paper and orientation, which are set on every page in it at once (the pages in a binder share one paper and orientation). Only what is given changes. Returns nothing. Refused for a binder not in the book, a title another entry of the book's lineup (a page outside binders, or a binder) has (title-taken), a paper or orientation the page type does not take (the refusal lists the ones it takes; a page type that does not use paper takes none), a paper or orientation the shapes or lines of a page in it would not fit on, or when nothing is given. Not allowed (not-allowed) for a binder whose page type leaves this action out.",
   title: "Change binder",
   target: "book",
   args: z.strictObject({
