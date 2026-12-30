@@ -6,10 +6,12 @@ import { pagesOf, putPage } from "../../../web/src/core/book"
 import { defineAction } from "../../../web/src/core/def/action"
 import { definePageType } from "../../../web/src/core/def/page-type"
 import { HOME_ID } from "../../../web/src/core/folders"
+import { idInText } from "../../../web/src/core/id-in-text"
 import type { ItemPage } from "../../../web/src/core/placed"
 import type { Book } from "../../../web/src/core/schema/book"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { createBookIn } from "../../../web/src/plugins/base"
+import { A3, A4 } from "../../../web/src/plugins/base/looks/papers"
 import { normalizedPage, paperWorks } from "../../../web/src/plugins/base/pages/pages"
 import { withGrows } from "../../../web/src/plugins/base/place/grow"
 import { DRAWING } from "../../../web/src/plugins/page-types/drawing/drawing"
@@ -333,4 +335,41 @@ test("紙の効かないタイプのページは紙と向きを省けば作れ�
   expect(updateBinder({ paper: "@matomezu/base:a3" })).toBe(false)
   expect(updateBinder({ orientation: "landscape" })).toBe(false)
   expect(updateBinder({ title: "束 2" })).toBe(true)
+})
+
+test("binder-update は、中のページのどれか 1 枚の形が紙に入らなければ、そのページの id を添えて断り、どのページも変えない", () => {
+  const paper = { allowed: [A4.id, A3.id], default: A4.id, orientation: "landscape" } as const
+  const items = { allowed: ["@matomezu/shape:shape-rounded"] } as const
+  const presentation = "@matomezu/paper:paper"
+  const sheets = definePageType({ ...UNDRAWN, id: "notes:sheets", grouping: "binder", paper, items, presentation })
+  const instance = createMatomezu({
+    plugins: BUILTIN,
+    added: [definePlugin({ id: "notes", pageTypes: [sheets] })],
+    partial: true,
+    controlCenter: BUILTIN_CONTROL_CENTER,
+    newId: sequence(),
+  })
+  const perform = instance.actions.perform as (id: string, args: unknown, on: unknown) => { ok: boolean }
+  expect(createBookIn(instance, "s1", { into: HOME_ID, title: "束の本" })).toBe(true)
+  const book = Object.keys(instance.state.getState().books)[0] as string
+  const add = (title: string, into: object) =>
+    expect(perform("@matomezu/base:page-add", { type: "notes:sheets", title, into }, { book })).toMatchObject({
+      ok: true,
+    })
+  add("1", { newBinder: "束" })
+  const binder = instance.state.getState().books[book]!.lineup[0]!.id
+  add("2", { binder })
+  const pages = () => pagesOf(instance.state.getState().books[book] as Drawing)
+  const [first, second] = pages().map(p => p.id) as [string, string]
+  const place = (page: string, x: number) =>
+    perform("@matomezu/paper:item-place", { item: "@matomezu/shape:shape-rounded", at: { x, y: 100 } }, { page })
+  expect(place(first, 100).ok).toBe(true)
+  expect(place(second, 900).ok).toBe(true)
+  const before = pages()
+  expect(perform("@matomezu/base:binder-update", { binder, orientation: "portrait" }, { book })).toMatchObject({
+    ok: false,
+    message: "@matomezu/base:The shapes do not fit on the paper",
+    detail: expect.stringContaining(`page ${idInText(second)}:`),
+  })
+  expect(pages()).toEqual(before)
 })

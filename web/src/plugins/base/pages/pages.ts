@@ -12,7 +12,7 @@ import { idInText } from "../../../core/id-in-text"
 import type { PaperChoice, PaperRule } from "../../../core/paper"
 import { byConnector, type ItemPage, walkShapes } from "../../../core/placed"
 import type { BookMeta, Page, StageLineup } from "../../../core/schema/book"
-import { settingsAt } from "../book-settings"
+import { type SettingReader, settingsAt } from "../book-settings"
 import { kit } from "../kit"
 import { extentOf, growOf, NO_EXTENT, NO_GROW, paddedFor, pageArea, roomOf } from "../place/grow"
 import { allRectsOf, portAreasOf } from "../place/placed"
@@ -151,9 +151,29 @@ function shapesDeclined(catalog: CoreCatalog, page: ItemPage): Declined | typeof
     s => out.has(s.shape.id) && !(typeof s.parent === "string" && out.has(s.parent)),
   )
   return {
-    declined: `these shapes do not fit on the paper of page ${idInText(page.id)}: ${named(outer.map(s => s.shape.id))}; move them inside the paper, or keep a paper they fit on`,
+    declined: `these shapes do not fit on the paper of page ${idInText(page.id)}: ${named(outer.map(s => s.shape.id))}; move them inside the paper, or leave the page as it is`,
     message: kit.message("The shapes do not fit on the paper"),
   }
+}
+
+// 広さ area の外へ出ている、ページ page のつなぐものの id: 描いた通り道か文字の所が出ている物。それが無ければ（断るかを決める外枠 extentOf は、
+// キャプションの見えない枠も数えるので）、1 つだけで測った外枠が出ている物
+function linesOutside(catalog: CoreCatalog, page: ItemPage, area: Size, setting: SettingReader): string[] {
+  const areas = portAreasOf(catalog, page)
+  const kinds = byConnector(catalog, page)
+  const drawn = kinds.flatMap(([def, list]) =>
+    (def.drawnPathsOf?.(list as ConnectorData[], areas, setting) ?? [])
+      .filter(d => d.points.some(p => !inside({ ...p, w: 0, h: 0 }, area)) || d.parts.some(p => !inside(p.rect, area)))
+      .map(d => d.id),
+  )
+  if (drawn.length > 0) return drawn
+  return kinds.flatMap(([def, list]) =>
+    list
+      .filter(
+        line => !inside(def.bounds?.([line as ConnectorData], areas, setting) ?? { x: 0, y: 0, w: 0, h: 0 }, area),
+      )
+      .map(line => line.id),
+  )
 }
 
 // ページ page の形と線が、ページの広さに収まらない断り（収まれば FITS。可変ページは伸びる向きには印刷区画を増やして広がるので、伸びない向きだけ紙 1 枚に収める）
@@ -164,15 +184,9 @@ function drawnDeclined(catalog: CoreCatalog, page: ItemPage): Declined | typeof 
   if (extent === NO_EXTENT || inside(extent, area)) return FITS
   const shapes = shapesDeclined(catalog, page)
   if (shapes !== FITS) return shapes
-  // どの線が出ているかは、描いた通り道と文字の所で見る（通り道を言わない種類のつなぐものは、id を挙げられない）
-  const areas = portAreasOf(catalog, page)
-  const lines = byConnector(catalog, page).flatMap(([def, list]) =>
-    (def.drawnPathsOf?.(list as ConnectorData[], areas, setting) ?? [])
-      .filter(d => d.points.some(p => !inside({ ...p, w: 0, h: 0 }, area)) || d.parts.some(p => !inside(p.rect, area)))
-      .map(d => d.id),
-  )
+  const lines = linesOutside(catalog, page, area, setting)
   return {
-    declined: `lines go outside the paper of page ${idInText(page.id)}${lines.length > 0 ? `: ${named(lines)}` : ""} (its shapes fit); move the shapes they join away from the edge of the paper or change the way the lines go, or keep a paper they fit on`,
+    declined: `lines go outside the paper of page ${idInText(page.id)}${lines.length > 0 ? `: ${named(lines)}` : ""} (its shapes fit); move the shapes they join away from the edge of the paper or change the way the lines go, or leave the page as it is`,
     message: kit.message("The lines do not fit on the paper"),
   }
 }
