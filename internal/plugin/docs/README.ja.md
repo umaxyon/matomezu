@@ -48,7 +48,7 @@ matomezu pack-plugin .
 matomezu install-plugin ./you-hello-0.1.0.zip
 ```
 
-2 行目で配布物そのものを試せます。設定で再び有効にしてください。相手には ZIP を渡し、設定から入れて有効にしてもらいます。npm 用には `matomezu pack-plugin . --dir ../hello-npm` で公開用フォルダを作れます。公開前に生成された名前、版、同梱ファイルを確認します。
+2 行目で配布物そのものを試せます。設定で再び有効にしてください。相手には ZIP を渡し、設定から入れて有効にしてもらいます。npm 用には `matomezu pack-plugin . --dir ../hello-npm` で公開用フォルダを作れます。生成された `package.json` には、matomezu のプラグインだと分かる印（`keywords` の `matomezu-plugin`）と、使えるプラグイン API の版の範囲（`engines` の `matomezu-plugin-api`。`matomezu.json` の `pluginApi` から作ります）が入ります。この 2 つは消さずに、名前、版、同梱ファイルを確認してから公開します。
 
 | 困ったとき | 確かめること |
 | --- | --- |
