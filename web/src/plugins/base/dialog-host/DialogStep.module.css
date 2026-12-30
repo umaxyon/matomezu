@@ -20,6 +20,9 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
+  /* 縁取りのボタンの高さ（文字 1 行・余白 6px・枠 1px）。縁の無い主ボタンだけの段でも、並びの上端をそろえる */
+  box-sizing: content-box;
+  min-height: calc(1lh + 14px);
   margin-top: auto;
   padding-top: 12px;
 }
