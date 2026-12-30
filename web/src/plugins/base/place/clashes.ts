@@ -11,7 +11,7 @@ import { byConnector, type ItemPage, walkShapes } from "../../../core/placed"
 import { settingsAt } from "../book-settings"
 import type { ShownLines } from "../text/word-break"
 import type { PartRect } from "./items"
-import { crossPointsOf, endOwners, runsAlongEdge, segmentPasses } from "./passes"
+import { crossPointsOf, endOwners, runsAlongEdge, segmentPasses, segmentsApart, segmentsCross } from "./passes"
 import { allRectsOf, NO_SHAPE_DEF, type PortArea, portAreasOf, shapeDefOf } from "./placed"
 
 // かぶりの種類: 形どうし・線が形を横切る・線が形の縁を走る・線が両端の形の文字の在る所を通る・線どうしが同じ所を走る・線どうしが交わる・
@@ -133,7 +133,9 @@ function crossing(pts: readonly Point[], r: Rect): Rect | null {
 }
 
 // 2 つの区間が同じ所を走る所（向きがそろい、隔たりが SAME_LINE 以内で、RUN_MIN 以上かさなる。無ければ null）
-function sameRun([p, q]: [Point, Point], [s, t]: [Point, Point]): Rect | null {
+function sameRun(p: Point, q: Point, s: Point, t: Point): Rect | null {
+  // 隔たりは SAME_LINE まで（丸めの差で外さないよう、1 広く見る）
+  if (segmentsApart(p, q, s, t, SAME_LINE + 1)) return null
   const dx = q.x - p.x
   const dy = q.y - p.y
   const len = Math.hypot(dx, dy)
@@ -152,16 +154,33 @@ function sameRun([p, q]: [Point, Point], [s, t]: [Point, Point]): Rect | null {
 
 // 2 本の通り道が同じ所を走る所を囲む四角（無ければ null）
 function runTogether(a: readonly Point[], b: readonly Point[]): Rect | null {
-  const sb = segments(b)
-  const runs = segments(a).flatMap(sa => sb.flatMap(s => sameRun(sa, s) ?? []))
+  const runs: Rect[] = []
+  for (let i = 1; i < a.length; i++)
+    for (let j = 1; j < b.length; j++) {
+      const at = sameRun(a[i - 1] as Point, a[i] as Point, b[j - 1] as Point, b[j] as Point)
+      if (at) runs.push(at)
+    }
   return runs.length > 0 ? around(runs) : null
 }
 
-// 2 本の通り道のもつれ: 交わる所の数と、同じ所を走るか（1 か 0）。並べ方の点数（tangle.ts）と、線が交わりを減らす直し（line の spread.ts）が同じ数え方を使う
-export const pathTangle = (a: readonly Point[], b: readonly Point[]): { crossings: number; sameRuns: number } => ({
-  crossings: crossPointsOf(a, b).length,
-  sameRuns: runTogether(a, b) === null ? 0 : 1,
-})
+// 2 本の通り道のもつれ: 交わる所の数（crossPointsOf と同じ数え方）と、同じ所を走るか（1 か 0）。並べ方の点数（tangle.ts）と、線が交わりを減らす直し（line の spread.ts）が同じ数え方を使う。
+// 線の形の候補ごとに呼ぶので、離れた区間の組は 1 度で両方から外す
+export function pathTangle(a: readonly Point[], b: readonly Point[]): { crossings: number; sameRuns: number } {
+  let crossings = 0
+  let sameRuns = 0
+  for (let i = 1; i < a.length; i++) {
+    const p = a[i - 1] as Point
+    const q = a[i] as Point
+    for (let j = 1; j < b.length; j++) {
+      const s = b[j - 1] as Point
+      const t = b[j] as Point
+      if (segmentsApart(p, q, s, t, SAME_LINE + 1)) continue
+      if (segmentsCross(p, q, s, t)) crossings++
+      if (sameRuns === 0 && sameRun(p, q, s, t)) sameRuns = 1
+    }
+  }
+  return { crossings, sameRuns }
+}
 
 // 物の中の、四角 at にかぶる文字の在る所の名前（無ければ undefined: 物そのもの）
 const partOver = (parts: readonly PartRect[], at: Rect): string | undefined =>

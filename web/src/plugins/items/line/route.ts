@@ -9,10 +9,10 @@ import { passes, type Side } from "../../base"
 import { centerOf, overlapSpan, type Rect } from "./geom"
 import {
   type Candidate,
-  candidatesWith,
+  type CandidateEnds,
+  fewestCandidate,
   lengthOf,
   MAX_BENDS,
-  pickCandidate,
   routeCandidates,
   straightJoint,
   viaCombos,
@@ -239,7 +239,7 @@ function fewestRouteOf(r: RouteInput): Route {
   const base = route(r)
   if (!r.elbow || r.via || base.arrangement === "overlap") return base
   // 採るのは折れ目が一番よい形より少ない候補だけなので、それより折れ目の多い候補は探さない
-  const best = pickCandidate(routeCandidates(r, Math.min(MAX_BENDS, base.bends - 1), 1, true))
+  const best = fewestCandidate(r, Math.min(MAX_BENDS, base.bends - 1))
   if (!best || best.bends >= base.bends) return base
   const out = drawn(r, base.arrangement, best.shape, best.points)
   out.fix = base.fix
@@ -251,25 +251,25 @@ function fewestRouteOf(r: RouteInput): Route {
 // AI のアクションが時間切れになるため。時間で切ると、画面と常駐で違う形になるので、数で切る
 export const CHEAPER_COMBOS_MAX = 10_000
 
-// 点を数える cost（ほかの線と交わる数など）を下げる形。候補（ほかの箱を通らない形。固定の端はその位置）のうち、ok を満たし、
+// 点を数える cost（ほかの線と交わる数など。most を超えると分かったら、数え終えずに most より大きい数を返してよい）を下げる形。候補（ほかの箱を通らない形。固定の端はその位置）のうち、ok を満たし、
 // base より cost の小さい形を、折れ目の少ない方から探し（base より extra 本まで）、見つかった折れ目の数の中で、cost の小さい方、同じなら短い方。
 // 無ければ null（折れ線でない・手で直した区間がある・重なっている箱どうしも null）。
 // 組み合わせが CHEAPER_COMBOS_MAX を超える折れ目の数からは探さない
 export function cheaperRoute(
   r: RouteInput,
   base: Route,
-  cost: (pts: Point[]) => number,
+  cost: (pts: Point[], most: number) => number,
   ok: (pts: Point[]) => boolean,
   extra: number,
 ): Route | null {
   if (!r.elbow || r.via || base.arrangement === "overlap") return null
-  const now = cost(base.points)
+  const now = cost(base.points, Infinity)
   let best: { c: Candidate; cost: number } | null = null
   for (let k = 1; k <= Math.min(MAX_BENDS, base.bends + extra) && !best; k++) {
     if (viaCombos(r, k) > CHEAPER_COMBOS_MAX) break
-    for (const c of routeCandidates(r, k, k)) {
+    for (const c of routeCandidates(r, k)) {
       if (!ok(c.points)) continue
-      const n = cost(c.points)
+      const n = cost(c.points, best ? best.cost : now)
       if (n >= now) continue
       if (!best || n < best.cost || (n === best.cost && c.length < best.c.length - 0.5)) best = { c, cost: n }
     }
@@ -296,21 +296,11 @@ export function routeOnSides(r: RouteInput, end: "exit" | "enter", sides: readon
     const spec: EndSpec = { side, at: (end === "exit" ? r.aVertex : r.bVertex) ? 0.5 : null }
     const sa = end === "exit" ? spec : ha,
       sb = end === "enter" ? spec : hb
-    // 自動の形が条件を満たしても、折れ目のもっと少ない候補があればそちらにする（fit は自動の形を先に使うため）
-    const ok = (pts: Point[]) =>
-      (!sa.side || endSide(r.a, pts, false) === sa.side) && (!sb.side || endSide(r.b, pts, true) === sb.side)
-    const fewest = pickCandidate(
-      candidatesWith(
-        r,
-        { exitAt: sa.at, enterAt: sb.at },
-        sa.side ? axisOfSide(sa.side) : null,
-        sb.side ? axisOfSide(sb.side) : null,
-      ).filter(c => ok(c.points)),
-    )
-    for (const out of [
-      fit(r, arrangement, sa, sb, MAX_BENDS, r.obstacles),
-      fewest && drawn(r, arrangement, fewest.shape, fewest.points),
-    ]) {
+    // 自動の形が条件を満たしても、折れ目のもっと少ない候補があればそちらにする。前の辺の形より折れ目の多い形は採らないので探さない
+    const auto = fitAuto(r, arrangement, sa, sb, MAX_BENDS, r.obstacles)
+    const most = Math.min(auto?.bends ?? MAX_BENDS, best?.bends ?? MAX_BENDS)
+    const fewest = fewestCandidate(r, most, candidateEnds(r, sa, sb))
+    for (const out of [auto, fewest && drawn(r, arrangement, fewest.shape, fewest.points)]) {
       if (!out) continue
       if (
         !best ||
@@ -324,6 +314,28 @@ export function routeOnSides(r: RouteInput, end: "exit" | "enter", sides: readon
   return best
 }
 
+// 端の条件 sa / sb を、候補の両端の条件にした物
+const candidateEnds = ({ a, b }: RouteInput, sa: EndSpec, sb: EndSpec): CandidateEnds => ({
+  at: { exitAt: sa.at, enterAt: sb.at },
+  exit: sa.side ? axisOfSide(sa.side) : null,
+  enter: sb.side ? axisOfSide(sb.side) : null,
+  accept: pts => (!sa.side || endSide(a, pts, false) === sa.side) && (!sb.side || endSide(b, pts, true) === sb.side),
+})
+
+// 自動の形が、端の条件 sa / sb を満たし、折れ目が maxBends までで、obstacles を通らなければ、その形。だめなら null
+function fitAuto(
+  r: RouteInput,
+  arrangement: Arrangement,
+  sa: EndSpec,
+  sb: EndSpec,
+  maxBends: number,
+  obstacles: Rect[],
+): Route | null {
+  const base = autoRoute({ ...r, obstacles }, arrangement, sa, sb)
+  const fits = candidateEnds(r, sa, sb).accept?.(base.points) ?? true
+  return fits && base.bends <= maxBends && !blockedByAny(base.points, obstacles) ? base : null
+}
+
 // 端の条件 sa / sb を満たす形。自動の形が満たせばそれ、だめなら候補から（折れ目 maxBends まで、obstacles を通らない）。無ければ null
 function fit(
   r: RouteInput,
@@ -333,15 +345,9 @@ function fit(
   maxBends: number,
   obstacles: Rect[],
 ): Route | null {
-  const { a, b } = r
-  const ok = (pts: Point[]) =>
-    (!sa.side || endSide(a, pts, false) === sa.side) && (!sb.side || endSide(b, pts, true) === sb.side)
-  const base = autoRoute({ ...r, obstacles }, arrangement, sa, sb)
-  if (ok(base.points) && base.bends <= maxBends && !blockedByAny(base.points, obstacles)) return base
-  const at = { exitAt: sa.at, enterAt: sb.at }
-  const ax = sa.side ? axisOfSide(sa.side) : null,
-    bx = sb.side ? axisOfSide(sb.side) : null
-  const best = pickCandidate(candidatesWith({ ...r, obstacles }, at, ax, bx, maxBends, true, 1, ok))
+  const auto = fitAuto(r, arrangement, sa, sb, maxBends, obstacles)
+  if (auto) return auto
+  const best = fewestCandidate({ ...r, obstacles }, maxBends, candidateEnds(r, sa, sb))
   return best ? drawn(r, arrangement, best.shape, best.points) : null
 }
 
@@ -383,7 +389,7 @@ function autoRoute(r: RouteInput, arrangement: Arrangement, sa: EndSpec, sb: End
   // 自動の形がほかの箱を通るなら、通らない形を折れ目の少ない方から探す。見つからなければ自動の形のまま
   const avoided = (pts: Point[]): Route | null => {
     if (!blockedByAny(pts, r.obstacles)) return null
-    const best = pickCandidate(candidatesWith(r, at, exit, enter, MAX_BENDS, true))
+    const best = fewestCandidate(r, MAX_BENDS, { at, exit, enter })
     return best ? drawn(r, arrangement, best.shape, best.points) : null
   }
 
@@ -394,7 +400,7 @@ function autoRoute(r: RouteInput, arrangement: Arrangement, sa: EndSpec, sb: End
       // 片方の端が並びと交わる向きで、もう片方が違う向きか自由なら、折れ目の少ない形（L 字）を先に探す（ひし形の左右の頂点から、
       // 下の箱の上へ入るなど）。両端とも交わる向きなら、外を回るコの字
       if (exit !== enter) {
-        const best = pickCandidate(candidatesWith(r, at, exit, enter, MAX_BENDS, true))
+        const best = fewestCandidate(r, MAX_BENDS, { at, exit, enter })
         if (best) return drawn(r, arrangement, best.shape, best.points)
       }
       const shape = loopShape(a, b, arrangement)

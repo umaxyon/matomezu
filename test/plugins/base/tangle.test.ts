@@ -1,9 +1,12 @@
 // 並べ方の点数と、候補から選ぶ口（base/place/tangle.ts の tangleScore・pickLeastTangled）
 import { expect, test } from "bun:test"
 import { pickLeastTangled, type TangleScore, tangleScore } from "../../../web/src/plugins/base"
+import { pathTangle } from "../../../web/src/plugins/base/place/clashes"
+import { crossPointsOf } from "../../../web/src/plugins/base/place/passes"
 import { DRAWING, testPage } from "../../lineup"
 import { CORE_CATALOG } from "../../support"
 
+const SAME = 2 // clashes.ts の SAME_LINE
 const SHAPE = "@matomezu/shape:shape-rounded"
 const LINE = "@matomezu/line:connector-line"
 const shape = (id: string, x: number, y: number, w = 80, h = 40) => ({ id, item: SHAPE, x, y, w, h, props: {} })
@@ -89,4 +92,34 @@ test("替えるときは、替える項目が一番少ない候補のうち、�
   const same = { name: "same", s: score({ length: 100 }) }
   const one = { name: "one", s: score({ crossings: 1 }) }
   expect(pickLeastTangled([now, one, long, short, same], c => c.s).name).toBe("short")
+})
+
+test("pathTangle の交わりの数は、交わる点の数と同じ（斜め・端で触れる・重なる線も）", () => {
+  // 目の粗い升目の点を結ぶと、交わる・端で触れる・重なる・斜めの線がどれも出る
+  let s = 7
+  const next = (n: number) => {
+    s = (Math.imul(s ^ (s >>> 15), 2246822519) + 1013) >>> 0
+    return (s >>> 8) % n
+  }
+  const path = () => Array.from({ length: 4 }, () => ({ x: next(6) * 20, y: next(6) * 20 }))
+  let crossed = 0
+  for (let i = 0; i < 500; i++) {
+    const [a, b] = [path(), path()]
+    expect(pathTangle(a, b).crossings).toBe(crossPointsOf(a, b).length)
+    crossed += pathTangle(a, b).crossings
+  }
+  expect(crossed).toBeGreaterThan(200)
+})
+
+test("pathTangle は、隔たりが SAME_LINE までで並んで走る線を、同じ所を走ると数える", () => {
+  const at = (y: number) => [
+    { x: 0, y },
+    { x: 200, y },
+  ]
+  const slanted = (dy: number) => [
+    { x: 0, y: dy },
+    { x: 200, y: 200 + dy },
+  ]
+  expect([0, SAME, SAME + 0.5].map(y => pathTangle(at(0), at(y)).sameRuns)).toEqual([1, 1, 0])
+  expect([0, SAME, SAME * 2].map(d => pathTangle(slanted(0), slanted(d)).sameRuns)).toEqual([1, 1, 0])
 })

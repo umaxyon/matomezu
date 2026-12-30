@@ -1,0 +1,134 @@
+// 線の候補の探し方（route-avoid.ts）を、位置の組み合わせを全部試す素直な探し方と照らす
+import { expect, test } from "bun:test"
+import type { Point } from "../../../../web/src/plugin-api"
+import { passes, runsAlongEdge } from "../../../../web/src/plugins/base"
+import type { Rect } from "../../../../web/src/plugins/items/line/geom"
+import { fewestCandidate, MAX_BENDS, routeCandidates } from "../../../../web/src/plugins/items/line/route-avoid"
+import { endSide, fixedAts, fixedPlaces } from "../../../../web/src/plugins/items/line/route-ends"
+import { type Axis, LOOP_DEPTH, type RouteInput, shapePoints } from "../../../../web/src/plugins/items/line/route-shape"
+
+const MARGIN = 12
+
+// 決まった並びの乱数（0〜n-1）
+const randomOf = (seed: number) => {
+  let s = (seed * 2654435761) >>> 0
+  return (n: number) => {
+    s = (Math.imul(s ^ (s >>> 15), 2246822519) + 1013) >>> 0
+    return (s >>> 8) % n
+  }
+}
+
+// 升目に少しずらして置いた箱の、最初の 2 つを結ぶ線の入力
+function inputOf(seed: number): RouteInput {
+  const r = randomOf(seed)
+  const cells = Array.from({ length: 12 }, (_, i) => i).sort(() => r(3) - 1)
+  const boxes: Rect[] = cells
+    .slice(0, 5)
+    .map(c => ({ x: (c % 4) * 110 + r(20), y: Math.floor(c / 4) * 80 + r(20), w: 60 + r(20), h: 40 }))
+  const [a, b, ...obstacles] = boxes as [Rect, Rect, ...Rect[]]
+  return {
+    a,
+    b,
+    elbow: true,
+    via: null,
+    obstacles,
+    margin: MARGIN,
+    exitAt: r(3) === 0 ? r(100) / 100 : null,
+    enterAt: r(3) === 0 ? r(100) / 100 : null,
+  }
+}
+
+const lengthOf = (pts: Point[]) =>
+  pts.slice(1).reduce((n, q, i) => n + Math.abs(q.x - pts[i]!.x) + Math.abs(q.y - pts[i]!.y), 0)
+
+// 途中の区間の位置を全部組み合わせて形にし、箱を通る物・縁を走る物・端の詰まった物を除いた、折れ目が bends 本の形の点の並び
+function everyShape(r: RouteInput, bends: number): Point[][] {
+  const { a, b, obstacles } = r
+  const at = fixedAts(r)
+  const fixed = fixedPlaces(r)
+  const coords = (k: "x" | "y", s: "w" | "h") => {
+    const lo = { x: Math.min(a.x, b.x) - MARGIN, y: Math.min(a.y, b.y) - MARGIN }
+    const hi = { x: Math.max(a.x + a.w, b.x + b.w) + MARGIN, y: Math.max(a.y + a.h, b.y + b.h) + MARGIN }
+    const near = obstacles.filter(o => o.x < hi.x && o.x + o.w > lo.x && o.y < hi.y && o.y + o.h > lo.y)
+    const [p, q] = a[k] < b[k] ? [a, b] : [b, a]
+    return [
+      ...new Set(
+        [
+          ...[a, b].flatMap(o => [o[k] - LOOP_DEPTH, o[k] + o[s] + LOOP_DEPTH]),
+          ...near.flatMap(o => [o[k] - MARGIN, o[k] + o[s] + MARGIN]),
+          ...(q[k] > p[k] + p[s] ? [(p[k] + p[s] + q[k]) / 2] : []),
+        ].map(Math.round),
+      ),
+    ]
+  }
+  const sets = { horizontal: coords("x", "w"), vertical: coords("y", "h") }
+  const out: Point[][] = []
+  for (const exit of ["horizontal", "vertical"] as Axis[])
+    for (const enter of ["horizontal", "vertical"] as Axis[]) {
+      if ((exit === enter) !== (bends % 2 === 0)) continue
+      let vias: number[][] = [[]]
+      for (let i = 0; i < bends - 1; i++) {
+        const set = sets[(i % 2 === 0) === (exit === "horizontal") ? "horizontal" : "vertical"]
+        vias = vias.flatMap(v => set.map(x => [...v, x]))
+      }
+      for (const via of vias) {
+        const pts = shapePoints(a, b, { exit, enter, via }, at)
+        if (!pts || pts.length !== bends + 2) continue
+        if (lengthOf(pts.slice(0, 2)) < MARGIN || lengthOf(pts.slice(-2)) < MARGIN) continue
+        if (obstacles.some(o => passes(pts, o) || runsAlongEdge(pts, o))) continue
+        if (fixed.a && endSide(a, pts, false) !== fixed.a.side) continue
+        if (fixed.b && endSide(b, pts, true) !== fixed.b.side) continue
+        out.push(pts)
+      }
+    }
+  return out
+}
+
+// 点の並びと、ほかの箱の一番近い距離
+const clearanceOf = (pts: Point[], obstacles: Rect[]) =>
+  Math.min(
+    ...obstacles.flatMap(o =>
+      pts.slice(1).map((q, i) => {
+        const p = pts[i]!
+        const dx = Math.max(o.x - Math.max(p.x, q.x), 0, Math.min(p.x, q.x) - (o.x + o.w))
+        const dy = Math.max(o.y - Math.max(p.y, q.y), 0, Math.min(p.y, q.y) - (o.y + o.h))
+        return Math.hypot(dx, dy)
+      }),
+    ),
+  )
+
+test("候補は、位置の組み合わせを全部試して残る形と同じ", () => {
+  let found = 0
+  for (let seed = 1; seed <= 40; seed++) {
+    const r = inputOf(seed)
+    for (let bends = 1; bends <= MAX_BENDS; bends++) {
+      const got = routeCandidates(r, bends)
+      expect(got.map(c => c.points)).toEqual(everyShape(r, bends))
+      for (const c of got) expect(c).toMatchObject({ bends, length: lengthOf(c.points) })
+      found += got.length
+    }
+  }
+  expect(found).toBeGreaterThan(500)
+})
+
+test("選ぶ形は、全部の候補から、折れ目の少ない・短い・ほかの箱から離れた・先に挙げた順に選んだ形と同じ", () => {
+  let picked = 0
+  for (let seed = 1; seed <= 80; seed++) {
+    const r = inputOf(seed)
+    const lists = Array.from({ length: MAX_BENDS }, (_, i) => everyShape(r, i + 1))
+    // 0.5 までの差は同じ長さとみなす
+    const want = (lists.find(l => l.length > 0) ?? []).reduce<Point[] | null>((best, pts) => {
+      if (!best) return pts
+      const d = lengthOf(pts) - lengthOf(best)
+      if (d < -0.5) return pts
+      return Math.abs(d) <= 0.5 && clearanceOf(pts, r.obstacles) > clearanceOf(best, r.obstacles) ? pts : best
+    }, null)
+    const best = fewestCandidate(r, MAX_BENDS)
+    expect(best?.points ?? null).toEqual(want)
+    if (!best) continue
+    picked++
+    // 折れ目の上限が足りなければ見つからない
+    expect(fewestCandidate(r, best.bends - 1)).toBeNull()
+  }
+  expect(picked).toBeGreaterThan(40)
+})
