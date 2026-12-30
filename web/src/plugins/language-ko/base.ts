@@ -821,7 +821,7 @@ export const KO_BASE = {
   "@matomezu/base:Welcome": "환영합니다",
   "@matomezu/base:How to use matomezu": "사용법은 여기에서",
   "@matomezu/base:Help Center": "도움말 센터",
-  "@matomezu/base:{name} joined": "{name} 참가",
+  "@matomezu/base:Joined {name}": "‘{name}’에 참가했습니다",
   "@matomezu/base:The participant is not here any more": "참가자가 더 이상 없습니다",
   "@matomezu/base:Accept by taking over": "이어받아 수락",
   "@matomezu/base:Accept a participant": "참가자 수락",

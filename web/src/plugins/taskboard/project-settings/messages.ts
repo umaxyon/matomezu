@@ -42,6 +42,11 @@ export const PROJECT_SETTINGS_MESSAGES = defineMessages({
   Lanes: { en: "Lanes", ja: "レーン" },
   "Project name": { en: "Project name", ja: "プロジェクト名" },
   "Ticket prefix": { en: "Task prefix", ja: "タスクプレフィクス" },
+  "Ticket prefix help": {
+    en: "Each task ticket you make in the project gets a 4-digit number automatically. You can put up to 3 letters before it, and a hyphen after the letters (such as ABC-0001).",
+    ja: "プロジェクトにタスクチケットを作ると、数値4桁のチケット番号が自動採番されます。その頭に、英字を3文字まで付けることができます。英字のあとにハイフンも付けられます（例: ABC-0001）",
+  },
+  "About the ticket prefix": { en: "About the prefix", ja: "プレフィクスの説明" },
   Required: { en: "Required", ja: "必須" },
   "Used by another project": { en: "Used by another project", ja: "ほかのプロジェクトで使っています" },
   "Up to 3 letters and a hyphen": { en: "Up to 3 letters and a hyphen", ja: "英字3文字まで＋ハイフン" },

@@ -257,6 +257,9 @@ export const ES_TASKBOARD = {
   "@matomezu/taskboard:Lanes": "Carriles",
   "@matomezu/taskboard:Project name": "Nombre del proyecto",
   "@matomezu/taskboard:Ticket prefix": "Prefijo de tareas",
+  "@matomezu/taskboard:Ticket prefix help":
+    "Cada ticket que se crea en el proyecto recibe automáticamente un número de 4 cifras. Puedes ponerle delante hasta 3 letras y, tras ellas, un guion (p. ej., ABC-0001).",
+  "@matomezu/taskboard:About the ticket prefix": "Acerca del prefijo",
   "@matomezu/taskboard:Required": "Obligatorio",
   "@matomezu/taskboard:Used by another project": "Usado por otro proyecto",
   "@matomezu/taskboard:Up to 3 letters and a hyphen": "Hasta 3 letras y un guion",

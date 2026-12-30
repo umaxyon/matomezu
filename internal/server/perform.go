@@ -250,7 +250,7 @@ func (h *Hub) performHeld(p Perform) (Performed, []pendingReceive, error) {
 		plan.batch.Performed = &storage.PerformedBulk{User: user, Key: p.Key, Results: results, Keep: performedKeys}
 	}
 	// 断りが全部済んだので、書き込みが指す、ほかのホストから取った物を先に置き場に入れる
-	if err := p.taken.keep(h.store); err != nil {
+	if err := p.taken.keep(h.store, h.takenUse(p.taken, plan, out.Payloads)); err != nil {
 		return Performed{}, nil, err
 	}
 	// 変わった物の全部を 1 つのまとまりで書く。書けなければ、置き場所もメモリも窓も何も変わらず、行い直せる

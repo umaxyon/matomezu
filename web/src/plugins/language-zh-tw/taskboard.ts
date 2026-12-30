@@ -248,6 +248,9 @@ export const ZH_TW_TASKBOARD = {
   "@matomezu/taskboard:Lanes": "泳道",
   "@matomezu/taskboard:Project name": "專案名稱",
   "@matomezu/taskboard:Ticket prefix": "任務前綴",
+  "@matomezu/taskboard:Ticket prefix help":
+    "在專案中建立任務工單時，會自動指派 4 位數字編號。編號前最多可加 3 個英文字母，字母後還可加連字號（例如 ABC-0001）。",
+  "@matomezu/taskboard:About the ticket prefix": "前綴說明",
   "@matomezu/taskboard:Required": "必填",
   "@matomezu/taskboard:Used by another project": "已被其他專案使用",
   "@matomezu/taskboard:Up to 3 letters and a hyphen": "最多 3 個字母加連字號",

@@ -51,7 +51,8 @@ type wakeItem struct {
 	seq         int64        // キューの中で見分ける番号
 	participant string       // 送り先の参加者の id
 	kind        string       // wakeAccepted・wakeDeclined・wakeCancelled・wakeMessage・wakeStall・wakeMerge・wakeHost・wakeRally・wakeMessageCancelled・wakeAwaiting・wakeDropped・wakeHandoff・wakeRefreshFailed
-	line        string       // 流す 1 行
+	line        string       // 流す 1 行（続ける指示は含まない）
+	event       string       // 続ける指示を選ぶきっかけ（空なら指示を続けない）。渡す直前に、送り先の参加者で選ぶ（instructedHeld）
 	head        string       // AI 間メッセージの、送り手を名乗る頭（messageHead・remoteMessageHead）
 	peer        string       // ほかのホストから届いた AI 間メッセージの、送り手のホスト id
 	asUser      bool         // 頭に as-user の印が付いている
@@ -101,6 +102,8 @@ type wakeItem struct {
 	heldBy int64
 	// replied は、呼び出しの結果に載せた時点（AI に渡ったかを、まだ確かめていない。載せていないか、渡っていないと分かった物は 0。replied.go）
 	replied time.Time
+	// repliedText は、呼び出しの結果に載せた文（選んだ指示も続けた、渡したままの文。載せていなければ空）
+	repliedText string
 	// unheard は、呼び出しの結果に載せたのに、AI に渡っていなかった
 	unheard bool
 }

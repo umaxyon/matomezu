@@ -296,6 +296,11 @@ textarea.control {
   justify-content: space-between;
   gap: 8px;
 }
+.labelHelp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 /* 選択肢から 1 つを選ぶボタンの並び */
 .choices {
   display: inline-flex;

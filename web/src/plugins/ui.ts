@@ -232,6 +232,10 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/project-glossary:welcome-step",
       "@matomezu/taskboard:first-project-admin-step",
     ],
+    "@matomezu/taskboard:new-project-steps": [
+      "@matomezu/workflow:welcome-step",
+      "@matomezu/project-glossary:welcome-step",
+    ],
     "@matomezu/taskboard:workflow-view": ["@matomezu/workflow:workflow"],
     "@matomezu/workflow:workflow-tools": ["@matomezu/model-trial:workflow-trial-button"],
     "@matomezu/taskboard:story-map-footer": [

@@ -772,7 +772,7 @@ export const VI_BASE = {
   "@matomezu/base:Welcome": "Chào mừng",
   "@matomezu/base:How to use matomezu": "Cách dùng matomezu",
   "@matomezu/base:Help Center": "Trung tâm trợ giúp",
-  "@matomezu/base:{name} joined": "{name} đã tham gia",
+  "@matomezu/base:Joined {name}": "Đã tham gia “{name}”",
   "@matomezu/base:The participant is not here any more": "Người tham gia không còn ở đây",
   "@matomezu/base:Accept by taking over": "Chấp nhận và tiếp quản",
   "@matomezu/base:Accept a participant": "Chấp nhận người tham gia",
