@@ -252,3 +252,35 @@ func TestTheServerForgetsThePaneKeys(t *testing.T) {
 	}
 	wantRefusal(t, o.Panes, paneSecret, "", PaneNoKey)
 }
+
+// 1 つの常駐に WSL と Windows の会話がつながり、AI のプログラムのプロセス id が同じでも、もう片方の会話の鍵は残る。同じ範囲か、範囲が分からなければ、会話をクリアしたと見て無効にする
+func TestAPaneKeyStaysWhenAnotherSpaceHasTheSameHost(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		first, second string
+		stays         bool
+	}{
+		{"WSL", "Windows", true},
+		{"WSL", "WSL", false},
+		{"WSL", "", false},
+		{"", "WSL", false},
+	} {
+		panes := NewPaneTabs()
+		o := Options{Panes: panes}
+		tell := func(session, space string) {
+			t.Helper()
+			w := httptest.NewRecorder()
+			o.aiPane(w, httptest.NewRequest("POST", "/"+aiwire.PanePath, strings.NewReader(`{"step":"start","session":"`+session+`","host":"100","hostSpace":"`+space+`","call":"look"}`)))
+			if w.Code != 200 {
+				t.Fatalf("telling = %d %s", w.Code, w.Body)
+			}
+			panes.End(session, "look")
+		}
+		tell("a", c.first)
+		openPaneTab(t, panes, "a", paneSecret)
+		tell("b", c.second)
+		if state, _ := panes.Now(paneSecret); state.Live != c.stays {
+			t.Errorf("spaces %q then %q: the key lives = %v, want %v", c.first, c.second, state.Live, c.stays)
+		}
+	}
+}

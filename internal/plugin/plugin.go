@@ -7,6 +7,7 @@
 package plugin
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -169,10 +170,24 @@ func readManifest(dir, shown string) (Manifest, error) {
 	return decodeManifest(f, shown)
 }
 
-// decodeManifest は、dir（error の文に出す在りか）の matomezu.json の中身 r を読んで確かめる（readManifest）
+// decodeManifest は、dir（error の文に出す在りか）の matomezu.json の中身 r を読んで確かめる（readManifest）。
+// プラグイン API の版を先に比べる: 後の版で足したフィールドや型の変わったフィールドを持つ物を、知らないフィールドでなく、版が合わないと断るため
 func decodeManifest(r io.Reader, dir string) (Manifest, error) {
 	var m Manifest
-	dec := json.NewDecoder(r)
+	body, err := io.ReadAll(r)
+	if err != nil {
+		return m, fmt.Errorf("plugin %s: %s: %w", dir, ManifestFile, err)
+	}
+	var made struct {
+		PluginAPI string `json:"pluginApi"`
+	}
+	// pluginApi が読めない・無いときは、下の厳しい読み方が断る
+	if json.NewDecoder(bytes.NewReader(body)).Decode(&made) == nil && made.PluginAPI != "" {
+		if err := APIFits(made.PluginAPI, APIVersion); err != nil {
+			return m, fmt.Errorf("plugin %s: %s: %w", dir, ManifestFile, err)
+		}
+	}
+	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&m); err != nil {
 		return m, fmt.Errorf("plugin %s: %s: %w", dir, ManifestFile, err)
@@ -187,9 +202,6 @@ func decodeManifest(r io.Reader, dir string) (Manifest, error) {
 	}
 	if _, err := semver.StrictNewVersion(m.Version); err != nil {
 		return m, fmt.Errorf("plugin %s: %s: version %q is not a semver version (such as 1.2.0)", dir, ManifestFile, m.Version)
-	}
-	if err := APIFits(m.PluginAPI, APIVersion); err != nil {
-		return m, fmt.Errorf("plugin %s: %s: %w", dir, ManifestFile, err)
 	}
 	if err := checkDependencies(m); err != nil {
 		return m, fmt.Errorf("plugin %s: %s: %w", dir, ManifestFile, err)

@@ -44,13 +44,13 @@ func TestKeepPeerAvatarKeepsTheOldOneWhenThePictureDiffers(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(png) }))
 	defer srv.Close()
 	was, told := strings.Repeat("a", 64), strings.Repeat("b", 64)
-	if got, _ := h.keepPeerAvatar(srv.Client(), srv.URL, was, told); got != was {
+	if got, _ := h.keepPeerAvatar(srv.Client(), "h2", srv.URL, was, told); got != was {
 		t.Fatalf("keepPeerAvatar = %s, want the old one", got)
 	}
 	if ids, err := h.store.AssetIDs(); err != nil || len(ids) != 0 {
 		t.Fatalf("kept the picture that is not the one it told: %v, %v", ids, err)
 	}
-	if got, _ := h.keepPeerAvatar(srv.Client(), srv.URL, was, ""); got != "" {
+	if got, _ := h.keepPeerAvatar(srv.Client(), "h2", srv.URL, was, ""); got != "" {
 		t.Fatalf("keepPeerAvatar = %s, want none", got)
 	}
 }
@@ -92,5 +92,37 @@ func TestHelloNoticesDoNotPileUpChecks(t *testing.T) {
 	// つなぎ直しなど、知らせのほかの確かめが混ざることがあるので、知らせの数よりずっと少ない事だけを見る
 	if n := asked() - before; n >= notices/2 {
 		t.Fatalf("%d checks for %d notices", n, notices)
+	}
+}
+
+// 替えたアバターの画像を起動のあとに上限の近くまで置いたら、もう取らず、前のアバターのままにする。名前の変更は届く
+func TestAvatarsOfAPairedHostStopAtTheLimit(t *testing.T) {
+	t.Parallel()
+	a, b, _, _ := pair(t)
+	change := func(size int, name string) string {
+		t.Helper()
+		info, err := b.ImportAsset(rasterBytes(t, "png", size, size))
+		if err != nil {
+			t.Fatal(err)
+		}
+		setHostSettings(t, b, `{"@matomezu/base:avatar":"`+info.Asset+`","@matomezu/base:user-name":"`+name+`"}`)
+		waitFor(t, "A hears the name "+name, func() bool { return a.pairedHostRecords()[0].UserName == name })
+		return info.Asset
+	}
+	first := change(4, "first")
+	waitFor(t, "A keeps the first avatar", func() bool { return a.pairedHostRecords()[0].Avatar == first })
+	a.connectedMu.Lock()
+	put := a.peerAvatarBytes[b.selfHostID()]
+	a.countPeerAvatarLocked(b.selfHostID(), peerAvatarBytesMax-maxAsset-put+1) // 一番大きい画像がちょうど入らなくなるまで
+	a.connectedMu.Unlock()
+	if put == 0 {
+		t.Fatal("the avatar A put is not counted")
+	}
+	second := change(5, "second")
+	if got := a.pairedHostRecords()[0].Avatar; got != first {
+		t.Fatalf("avatar = %s, want the first one", got)
+	}
+	if has, err := a.store.HasAsset(second); err != nil || has {
+		t.Fatalf("A put an avatar over the limit: %v", err)
 	}
 }

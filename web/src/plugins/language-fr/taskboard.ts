@@ -261,6 +261,9 @@ export const FR_TASKBOARD = {
   "@matomezu/taskboard:Lanes": "Couloirs",
   "@matomezu/taskboard:Project name": "Nom du projet",
   "@matomezu/taskboard:Ticket prefix": "Préfixe des tâches",
+  "@matomezu/taskboard:Ticket prefix help":
+    "Chaque ticket créé dans le projet reçoit automatiquement un numéro à 4 chiffres. Vous pouvez le faire précéder de 3 lettres au maximum, suivies ou non d’un trait d’union (ex. : ABC-0001).",
+  "@matomezu/taskboard:About the ticket prefix": "À propos du préfixe",
   "@matomezu/taskboard:Required": "Obligatoire",
   "@matomezu/taskboard:Used by another project": "Utilisé par un autre projet",
   "@matomezu/taskboard:Up to 3 letters and a hyphen": "Jusqu'à 3 lettres et un trait d'union",

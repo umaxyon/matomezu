@@ -17,6 +17,7 @@ export { ColorPicker, NO_COLOR, type Swatch } from "./ColorPicker"
 export { CommitTextField } from "./CommitTextField"
 export { Confirm, ModalForm, Notice } from "./Confirm"
 export { Dialog } from "./Dialog"
+export { DialogStep } from "./DialogStep"
 export {
   ActionButton,
   Choices,

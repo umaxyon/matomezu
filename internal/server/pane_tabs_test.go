@@ -64,7 +64,7 @@ func TestAnotherConversationDoesNotTouchATabKey(t *testing.T) {
 	p.Start(aiwire.PaneCall{Session: "b", Call: "js", Touches: true})
 	wantRefusal(t, p, paneSecret, seq, "")
 	p.Stop("b", true)
-	p.Replace("b", "2")
+	p.Replace("b", aiProgram{Host: "2"})
 	wantRefusal(t, p, paneSecret, seq, "")
 }
 
@@ -153,11 +153,11 @@ func TestAToolLeftBehindKeepsNewKeysAway(t *testing.T) {
 	p := NewPaneTabs()
 	now := time.Now()
 	p.now = func() time.Time { return now }
-	p.Replace("a", "1")
+	p.Replace("a", aiProgram{Host: "1"})
 	openPaneTab(t, p, "a", paneSecret)
 	p.Start(aiwire.PaneCall{Session: "a", Call: "batch", Seconds: 60})
 	p.Stop("a", false)
-	p.Replace("b", "1") // 会話をクリアしても残る
+	p.Replace("b", aiProgram{Host: "1"}) // 会話をクリアしても残る
 	if _, ok := p.Enter(p.Start(aiwire.PaneCall{Session: "b", Call: "open", Opens: 1})[0]); ok {
 		t.Error("a document takes a grant while a tool may still run")
 	}
@@ -175,7 +175,7 @@ func TestAToolLeftBehindKeepsNewKeysAway(t *testing.T) {
 
 	// クリアしたあとに、前の会話の id で終わりが来る
 	p.Start(aiwire.PaneCall{Session: "b", Call: "late", Seconds: 60})
-	p.Replace("c", "1")
+	p.Replace("c", aiProgram{Host: "1"})
 	p.End("b", "late")
 	openPaneTab(t, p, "c", strings.Repeat("d", 32))
 }
@@ -216,12 +216,12 @@ func TestWindowsHearWhetherAToolMayType(t *testing.T) {
 func TestWindowsHearEachStep(t *testing.T) {
 	t.Parallel()
 	p := NewPaneTabs()
-	p.Replace("a", "1")
+	p.Replace("a", aiProgram{Host: "1"})
 	openPaneTab(t, p, "a", paneSecret)
 	for _, step := range []func(){
 		func() { p.Start(aiwire.PaneCall{Session: "a", Call: "click"}) },
 		func() { p.End("a", "click") },
-		func() { p.Replace("b", "1") },
+		func() { p.Replace("b", aiProgram{Host: "1"}) },
 	} {
 		_, changed := p.Now(paneSecret)
 		step()

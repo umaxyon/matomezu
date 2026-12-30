@@ -299,6 +299,9 @@ export interface CommandActions extends WindowActions, BoundPlaceActions {
   resetPluginState(def: PluginStateDef<unknown>): void
   // クリップボード（clipboard を名乗るコマンドは、 matomezuクリップ置き場に書き（write・keep）、クリップボードのイベントの中で呼ばれたときは OS のクリップボードも読み書きできる。 matomezuクリップ置き場は文脈の windowClip で読む。名乗らないコマンドは NO_CLIPBOARD）
   clipboard: Clipboard
+  // 時間のかかる計算 run を、処理中の表示を画面が描けるようにしてから行う（計算の間は画面が固まるため）。文脈は、呼んだときの物 ctx でなく、
+  // 行うときに同じ場所で作り直した物を run に渡す。その場所が無くなったか、コマンドを押せなくなっていれば行わない。クリップボードは、呼ぶ前に読む
+  runHeavy<C extends ScreenCommandContext>(ctx: C, run: (ctx: C, actions: CommandActions) => void): void
 }
 
 // コマンドに渡した操作ごとの、store の素の操作（ほかのスクリーン・ステージを名指す操作も持つ。プラグイン API には出さない。base のコマンドが storeActionsOf で読む）

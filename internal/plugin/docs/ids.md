@@ -1348,6 +1348,7 @@ Removing or renaming an id listed here counts as a breaking change of the plugin
 - `@matomezu/control-center:workroom-row-line`
 - `@matomezu/taskboard:first-project-steps`
 - `@matomezu/taskboard:lane-frames`
+- `@matomezu/taskboard:new-project-steps`
 - `@matomezu/taskboard:plugin-frames`
 - `@matomezu/taskboard:project-settings-general`
 - `@matomezu/taskboard:story-map-footer`
@@ -1670,6 +1671,7 @@ Removing or renaming an id listed here counts as a breaking change of the plugin
 - `@matomezu/base:book-place`
 - `@matomezu/base:book-view`
 - `@matomezu/base:bookmark-host`
+- `@matomezu/base:busy-host`
 - `@matomezu/base:close-request-actions`
 - `@matomezu/base:close-request-mark`
 - `@matomezu/base:control-center-button`

@@ -100,6 +100,8 @@ export const ZH_CN_WORKFLOW = {
   "@matomezu/workflow:Save workflow": "保存工作流",
   "@matomezu/workflow:Delivery review": "交付审核",
   "@matomezu/workflow:Git": "Git 使用方式",
+  "@matomezu/workflow:Choose Git": "选择 Git 使用方式",
+  "@matomezu/workflow:Go on": "下一步",
   "@matomezu/workflow:direct": "直接编辑主分支",
   "@matomezu/workflow:merge": "为每个工单创建分支，完成后合并到主分支",
   "@matomezu/workflow:pr": "为每个工单创建分支，完成后推送到 GitHub 并创建 PR",

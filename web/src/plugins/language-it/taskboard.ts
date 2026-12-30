@@ -261,6 +261,9 @@ export const IT_TASKBOARD = {
   "@matomezu/taskboard:Lanes": "Colonne",
   "@matomezu/taskboard:Project name": "Nome del progetto",
   "@matomezu/taskboard:Ticket prefix": "Prefisso attività",
+  "@matomezu/taskboard:Ticket prefix help":
+    "Ogni ticket creato nel progetto riceve automaticamente un numero di 4 cifre. Puoi anteporre fino a 3 lettere, seguite anche da un trattino (es. ABC-0001).",
+  "@matomezu/taskboard:About the ticket prefix": "Informazioni sul prefisso",
   "@matomezu/taskboard:Required": "Obbligatorio",
   "@matomezu/taskboard:Used by another project": "Usato da un altro progetto",
   "@matomezu/taskboard:Up to 3 letters and a hyphen": "Fino a 3 lettere e un trattino",

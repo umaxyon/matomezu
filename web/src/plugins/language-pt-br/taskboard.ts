@@ -260,6 +260,9 @@ export const PT_BR_TASKBOARD = {
   "@matomezu/taskboard:Lanes": "Raias",
   "@matomezu/taskboard:Project name": "Nome do projeto",
   "@matomezu/taskboard:Ticket prefix": "Prefixo da tarefa",
+  "@matomezu/taskboard:Ticket prefix help":
+    "Cada ticket criado no projeto recebe automaticamente um número de 4 dígitos. Você pode colocar até 3 letras antes dele e um hífen depois das letras (ex.: ABC-0001).",
+  "@matomezu/taskboard:About the ticket prefix": "Sobre o prefixo",
   "@matomezu/taskboard:Required": "Obrigatório",
   "@matomezu/taskboard:Used by another project": "Usado por outro projeto",
   "@matomezu/taskboard:Up to 3 letters and a hyphen": "Até 3 letras e um hífen",

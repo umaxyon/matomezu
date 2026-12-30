@@ -180,6 +180,26 @@ func TestRefusesAManifestThatDoesNotSayEnough(t *testing.T) {
 	}
 }
 
+// 版の合わない物は、知らないフィールドや型の変わったフィールドがあっても、版が合わないと断る（どちらを更新するかを伝えるため）
+func TestComparesTheAPIVersionBeforeTheOtherFields(t *testing.T) {
+	const head = `{ "id": "x", "version": "1.0.0", "title": "X", "engine": "index.ts", "ui": "ui.tsx", `
+	for _, text := range []string{
+		head + `"pluginApi": "99.0.0", "later": true }`,
+		head + `"later": { "a": [1] }, "pluginApi": "99.0.0" }`,
+		head + `"pluginApi": "99.0.0", "dependencies": ["y"] }`,
+		`{ "id": "x", "version": 1, "title": { "en": "X" }, "pluginApi": "99.0.0" }`,
+	} {
+		_, err := decodeManifest(strings.NewReader(text), "x")
+		if err == nil || !strings.Contains(err.Error(), "pluginApi 99.0.0 does not fit the plugin API") {
+			t.Errorf("%s: err = %v", text, err)
+		}
+	}
+	// pluginApi そのものの型が違えば、版を比べずに断る
+	if _, err := decodeManifest(strings.NewReader(head+`"pluginApi": 1 }`), "x"); err == nil || !strings.Contains(err.Error(), "cannot unmarshal") {
+		t.Errorf("err = %v", err)
+	}
+}
+
 // プラグイン API の版は、ホストの版が ^pluginApi を満たすときだけ合う（0.x の間は小さな版も同じでなければ合わない）
 func TestAPIFits(t *testing.T) {
 	cases := []struct {

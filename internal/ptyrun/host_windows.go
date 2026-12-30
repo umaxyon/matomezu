@@ -91,7 +91,8 @@ func startIn(pc windows.Handle, line string) (windows.Handle, error) {
 	return pi.Process, nil
 }
 
-// commandLine は、args を起動するコマンド行。npm の包み（.cmd・.bat）は、cmd.exe に渡す
+// commandLine は、args を起動するコマンド行。npm の包み（.cmd・.bat）は、cmd.exe に渡す。
+// cmd.exe は行を改行で終えるので、改行を含む引数があれば、包みの中のプログラムを起動する（npmShimCommand）
 func commandLine(args []string) (string, error) {
 	exe, err := exec.LookPath(args[0])
 	if err != nil {
@@ -99,6 +100,13 @@ func commandLine(args []string) (string, error) {
 	}
 	switch strings.ToLower(filepath.Ext(exe)) {
 	case ".cmd", ".bat":
+		if strings.ContainsAny(strings.Join(args[1:], ""), "\r\n") {
+			program, err := npmShimCommand(exe, nodeItself)
+			if err != nil {
+				return "", err
+			}
+			return windows.ComposeCommandLine(append(program, args[1:]...)), nil
+		}
 		quote := `\"`
 		if strings.ContainsAny(strings.Join(append([]string{exe}, args[1:]...), ""), "&|<>^()") {
 			quote = `""`
@@ -119,7 +127,7 @@ func commandLine(args []string) (string, error) {
 // plainForCmd は、cmd.exe にそのまま渡せる引数
 var plainForCmd = regexp.MustCompile(`^[A-Za-z0-9_./:\\@+-]*[A-Za-z0-9_./:@+-]$`)
 
-// quoteForCmd は、cmd.exe が中の記号を解かず、起動されるプログラムに s のまま届く書き方（改行だけは届かず、cmd.exe はそこで行を終える）。
+// quoteForCmd は、cmd.exe が中の記号を解かず、起動されるプログラムに s のまま届く書き方（s は改行を含まない）。
 // s の中の " は quote と書く。cmd.exe が解く記号が行にあるときの quote は ""（cmd.exe は自分の行と、包みの中の %* とで 2 度読み、どちらでも引用の中に居続ける。node などはこれを " と読む）。
 // 記号が無ければ \"（cmd.exe の引用は終わるが、"" を " と読まないプログラムにも届く）。
 // % は、続く %cd:~,% が空に変わって % だけが残る書き方にして、環境変数の名前を作らせない

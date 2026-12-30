@@ -257,6 +257,9 @@ export const VI_TASKBOARD = {
   "@matomezu/taskboard:Lanes": "Cột",
   "@matomezu/taskboard:Project name": "Tên dự án",
   "@matomezu/taskboard:Ticket prefix": "Tiền tố ticket",
+  "@matomezu/taskboard:Ticket prefix help":
+    "Mỗi ticket tạo trong dự án được tự động đánh số 4 chữ số. Bạn có thể đặt tối đa 3 chữ cái phía trước, và thêm dấu gạch nối sau các chữ cái (ví dụ: ABC-0001).",
+  "@matomezu/taskboard:About the ticket prefix": "Giải thích tiền tố",
   "@matomezu/taskboard:Required": "Bắt buộc",
   "@matomezu/taskboard:Used by another project": "Dự án khác đang dùng",
   "@matomezu/taskboard:Up to 3 letters and a hyphen": "Tối đa 3 chữ cái và một dấu gạch nối",

@@ -70,6 +70,7 @@ export {
   controlClass,
   DeveloperLogView,
   Dialog,
+  DialogStep,
   DividerField,
   defineBookmarks,
   defineCornerStatus,
