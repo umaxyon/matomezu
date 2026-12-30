@@ -330,7 +330,9 @@ const museKnown = (repo: string) =>
 // ---- 見に行く所 ----
 
 const CLAUDE_FILES = ["app.asar", "ion-dist.asar"]
-const claudeDesktop = [CLAUDE_BROWSER, CLAUDE_THREAD]
+// Code タブの起動のされ方。これで Desktop と見分けて、知らせの届け方を選ぶ
+const CLAUDE_ENTRYPOINT: Depends = { file: "clients/claude-code/program/program.go", names: ["claude-desktop-3p"] }
+const claudeDesktop = [CLAUDE_BROWSER, CLAUDE_THREAD, CLAUDE_ENTRYPOINT]
 const GROK_FILES = ["daemon.cjs", "workbench.*.main.js"]
 const inTar = (files: string[]) => files.map(f => `*/${f}`)
 

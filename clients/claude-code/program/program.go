@@ -40,7 +40,7 @@ const (
 	EntrypointEnv     = "CLAUDE_CODE_ENTRYPOINT"
 	cliEntrypoint     = "cli"
 	desktopEntrypoint = "claude-desktop"
-	// 会社の推論の口など、claude.ai でない所につなぐ設定で動く Desktop
+	// claude.ai でない推論サーバーにつなぐ設定（3P）で動く Desktop
 	desktopThirdPartyEntrypoint = "claude-desktop-3p"
 )
 

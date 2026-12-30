@@ -23,7 +23,7 @@ AI のプログラムの環境（製品 × OS × デスクトップ版・端末�
 
 ## 道具で流す
 
-今あるのは、WSL の、Claude Code の端末版（`claude-terminal`）・Codex の端末版（`codex-terminal`）・Grok Build の端末版（`grok-terminal`）・Muse Code の端末版（`muse-terminal`）・OpenCode のデスクトップ版（`opencode-desktop`）と端末版（`opencode-terminal`）。
+今あるのは、WSL の、Claude Code の端末版（`claude-terminal`）・Codex の端末版（`codex-terminal`）・Grok Build の端末版（`grok-terminal`）・Muse Code の端末版（`muse-terminal`）・OpenCode の端末版（`opencode-terminal`）と、デスクトップ版の OpenCode（`opencode-desktop`）・Claude（`claude-desktop`）・Codex（`codex-desktop`）。
 
 ```sh
 bun eval/environments/run.ts opencode-terminal                    # 1〜6 を偽のモデルで
@@ -58,7 +58,7 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 - 道具だけの画面（Xvfb）にアプリを開き、キーとマウスの操作を送る。利用者の画面には出ない。1 つずつ流す（並べるとメモリが足りなくなる）
 - 窓の字は読めない。合言葉が崩れずに出ているかは、その回のフォルダの `window.png` を人か AI が見る。落ちた段の写しは `window-<番号>.png`
 - 押す場所は、決まった大きさの窓の中の位置で書いてある（`programs/` の `window`）。アプリの画面の並びが変わると落ちるので、連携が壊れたと決める前に写しを見る
-- Claude は、公式の「自分の推論の口につなぐ」設定（3P）で偽のモデルにつなぐ。claude.ai のサインインで使う形は確かめていない
+- Claude は、公式のclaude.ai でない推論サーバーにつなぐ設定（3P）で偽のモデルにつなぐ。claude.ai のサインインで使う形は確かめていない
 - Codex は、フックの承認を画面でなくアプリの Codex の app-server に頼む。画面からの承認は確かめていない。matomezu がクリアに対応していないので、「クリアのあと」は断られて不合格になる
 
 ### AI が窓に打つとき

@@ -10,7 +10,7 @@ import { baseEnv, type EnvProgram, type Launch, type Model, type Place } from ".
 const DENIED = ["shell", "read", "grep", "glob", "edit", "write", "patch", "webfetch", "websearch", "subagent"]
 const OWN = ["HOME", "MATOMEZU_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"]
 
-// 端末版の実行ファイルと、広げたデスクトップ版のフォルダ（AppRun のある所）
+// 端末版の実行ファイル
 const terminal = () => process.env.EVAL_OPENCODE ?? join(homedir(), ".opencode/bin/opencode")
 // 広げた配布物の中の、起動する物。AppImage なら AppRun、deb なら opt/OpenCode の実行ファイル
 const desktop = () => {

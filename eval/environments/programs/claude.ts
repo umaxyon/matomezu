@@ -1,4 +1,4 @@
-// Claude Code の端末版。WSL・Linux だけ。サインインの代わりに ANTHROPIC_BASE_URL で偽のモデルにつなぐ
+// Claude Code の端末版と、Claude デスクトップ版の Code タブ。WSL・Linux だけ。サインインの代わりに、端末版は ANTHROPIC_BASE_URL、デスクトップ版は 3P の設定で偽のモデルにつなぐ
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
@@ -47,7 +47,7 @@ const desktop = () => {
 let gateway = "" // 今の通しの、偽のモデルの所
 const data = (place: Place) => join(place.dir, "user/.config/Claude-3p")
 
-// Claude のデスクトップ版の Code。サインインの代わりに、公式の「自分の推論の口につなぐ」設定（Claude-3p の configLibrary）で偽のモデルにつなぐ
+// Claude のデスクトップ版の Code。サインインの代わりに、公式の、claude.ai でない推論サーバーにつなぐ設定（Claude-3p の configLibrary）で偽のモデルにつなぐ
 export const claudeDesktop: EnvProgram = {
   title: "WSL の Claude デスクトップ版（Code）",
   plugin: "リポジトリの clients/claude-code の写しを、claude plugin で入れた（公開のマーケットプレイスからの導入は確かめていない）",

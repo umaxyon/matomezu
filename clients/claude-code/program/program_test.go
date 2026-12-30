@@ -11,7 +11,7 @@ func TestModWakesOnlyDesktop(t *testing.T) {
 	}
 }
 
-// AI の UI は、端末（cli）と Desktop の Code タブ（claude-desktop）だけを名乗り、ほかは空
+// AI の UI は、端末（cli）と Desktop の Code タブ（claude-desktop・claude-desktop-3p）だけを名乗り、ほかは空
 func TestAiUi(t *testing.T) {
 	for entrypoint, want := range map[string]string{"cli": "terminal", "claude-desktop": "desktop", "claude-desktop-3p": "desktop", "sdk-ts": "", "": ""} {
 		if got := AiUi(entrypoint); got != want {
