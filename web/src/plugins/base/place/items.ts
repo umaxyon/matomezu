@@ -108,7 +108,7 @@ declare module "../../../core/catalog" {
     // （print-preview/filled.ts）。引数は bounds と同じ。無ければ、つなぐものはどの印刷区画にも載らない（形の印刷区画だけで決まる）
     printBelongingPoints?(lines: readonly D[], areas: ReadonlyMap<string, PortArea>, setting: SettingReader): Point[]
     // 描いたつなぐもの 1 つずつの、通り道の点の並びと、文字の在る所の四角（紙の座標。名前は検索単位の名前）と、字を折り返して描く所ごとの描いた行。引数は bounds と同じ。
-    // 描くときにだけある状態（前に描いた辺など）は使わない。ミニマップの絵と、AI に見せる重なりと語の途中の折り返しが使う。描かないつなぐものは入れない
+    // 描くときにだけある状態（前に描いた辺など）は使わない。描かないつなぐものは入れない
     drawnPathsOf?(
       lines: readonly D[],
       areas: ReadonlyMap<string, PortArea>,

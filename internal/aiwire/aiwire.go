@@ -39,6 +39,9 @@ const (
 	// WorkTitleHeader は、ホストが、呼び出しの参加者のセッション名に書く作業名を返すヘッダ（値は URL エンコード。書かないなら無い。
 	// 呼び出しを終えたあとの作業名。MCP は、変わったら ADE のワークスペースの表示名に書く）
 	WorkTitleHeader = "X-Matomezu-Work-Title"
+	// VersionHeader は、常駐を呼ぶ matomezu（MCP・フック・watch・matomezu run など）が、自分の版を添えるヘッダ（いつも。開発の版も。
+	// 更新の前から動いている古い版の呼び手を、常駐が見分けるため）
+	VersionHeader = "X-Matomezu-Version"
 )
 
 // RefreshClear・RefreshCompact は、リフレッシュリクエストのやり方（会話のクリア・会話のコンパクト）。

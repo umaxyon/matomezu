@@ -211,12 +211,13 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
   const { ran } = out
   // 書庫が対象なら、行う前と後の書庫から組んだブック（確かめは、ブックの値で行う）
   const wasBooks = action.target === "library" ? libraryOf(subject as Library) : undefined
-  const next = before
+  const tidied = before
     ? normalized(ctx.catalog, action, before, ran.next as Book)
     : wasBooks
       ? normalizedLibrary(ctx.catalog, action, subject as Library, ran.next as Library)
-      : ran.next
-  if (!next) return brokenResult(id, `the shape of the ${action.target === "library" ? "library" : "book"}`)
+      : undefined
+  if (tidied && "declined" in tidied) return ranRefused(id, tidied)
+  const next = tidied ?? ran.next
   const done = { ...ran, next }
   // アノテーションのアクションはページを変えない（変えたら runAction が断る）。認可ステップの keeps は、変わらないブックで見る
   const pair = subject as unknown as AnnotationsAt & PageInBook
@@ -375,7 +376,7 @@ function outsideBinderDone(
     )
   const written = withBinderEntry(at.library, was, now)
   const next = normalizedLibrary(ctx.catalog, action, at.library, written)
-  if (!next) return brokenResult(action.id, "the shape of the library")
+  if ("declined" in next) return ranRefused(action.id, next)
   const refusal = libraryRefusal(ctx, action, at.library, next)
   if (refusal) return refusal
   return { ok: true, next: next as never, result: ran.result as never }
@@ -438,7 +439,7 @@ function outsidePageDone(
     return { ok: true, next: ran.next as never, result: ran.result as never }
   }
   const next = normalizedPage(ctx.catalog, action, held, ran.next as ItemPage)
-  if (!next) return brokenResult(action.id, "the shape of the page")
+  if ("declined" in next) return ranRefused(action.id, next)
   const permission = broke(next)
   if (permission) return { ok: false, reason: "denied", permission }
   // ページのタイプは作ったあと変えない。ステージエントリが持つ設定の項目の値を受けるのは、バインダに入っていないページだけで、

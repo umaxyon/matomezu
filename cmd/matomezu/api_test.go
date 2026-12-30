@@ -279,3 +279,22 @@ func TestRefusedCallKeepsTheNotice(t *testing.T) {
 		t.Errorf("notice = %q", got)
 	}
 }
+
+// 常駐への頼みは、どちらの呼び方でも matomezu の版を名乗る
+func TestRequestsTellTheVersion(t *testing.T) {
+	var got []string
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.Header.Get(aiwire.VersionHeader))
+	}))
+	defer ts.Close()
+	s := &home.Server{URL: ts.URL + "/", Token: "t"}
+	if _, err := call(s, http.MethodGet, "api/ping"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := waitFor(t.Context(), s, http.MethodPost, aiwire.PermissionWaitPath, []byte("{}")); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0] != version || got[1] != version {
+		t.Fatalf("versions = %q", got)
+	}
+}
