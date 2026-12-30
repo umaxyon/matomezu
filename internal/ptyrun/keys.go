@@ -184,6 +184,11 @@ func (d *Draft) send() {
 func (d *Draft) submit() {
 	d.keyed = true
 	d.answered = true
+	d.Emptied()
+}
+
+// Emptied は、CLIプロンプトが空だと分かったと覚える（途中で切れたエスケープの列と、最後の Feed で読んだキーの覚えは残す）
+func (d *Draft) Emptied() {
 	d.n = 0
 	d.unknown = false
 	d.typed = d.typed[:0]

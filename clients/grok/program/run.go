@@ -1,8 +1,11 @@
 package program
 
 import (
+	"regexp"
+	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/umaxyon/matomezu/clients/agentio"
 )
@@ -52,6 +55,14 @@ const ClearCommand = "/new"
 // ClearCommands は、利用者が送ると新しい会話が前に出るコマンド（/clear は /new の別名）
 var ClearCommands = []string{ClearCommand, "/clear"}
 
+// KeepCommands は、利用者が送っても、前に出ている会話が替わらないコマンド（すぐ CLIプロンプトに戻る物と、開いた画面で選んでも害の小さい物。
+// 送ったあとも、matomezu run は同じ会話あての起こす知らせを打つ。要約の間と、開いた画面が出ている間は、PromptShown で打たない）。
+// 会話を替える・権限を変えるコマンドと、打った名前と違う物を Grok が選ぶことのあるコマンド（/status は /statusline になる）は入れない（送ったあとは、話しかけのフックまでどの会話か分からないと見る）
+var KeepCommands = []string{
+	CompactCommand, "/context", "/session-info", "/info", "/copy", "/usage", "/cost",
+	"/mcps", "/hooks", "/theme", "/model", "/compact-mode", "/release-notes",
+}
+
 // ClearWait は、ClearCommand を打ってから新しい会話への文を打つまでに置く間
 const ClearWait = 2 * time.Second
 
@@ -70,14 +81,29 @@ var promptMarks = []string{"❯", ">"}
 // busyHints は、一番下の行の案内のうち、文を打てない間に出る物（CLIプロンプトに字がある・ターンの間・許可や選ぶ画面）
 var busyHints = []string{"Enter:", "Ctrl+c:cancel", ":select", "Esc:"}
 
-// PromptShown は、利用者の端末に出ている画面の行 rows（上から）から、Grok の CLIプロンプトが空で、ターンの間でもほかの画面でもないかを読む
-// （一番下の行に busyHints が無く、その上の枠の中の一番下の promptMarks の後ろに字が無い）
+// compacting は、会話のコンパクトの間に CLIプロンプトの上に出る行（回る印の後ろ。一番下の行の案内は、入力を待っているときと変わらない）
+const compacting = "Compacting…"
+
+// overlayFoot は、CLIプロンプトの上に重なる画面（/context・/hooks・/release-notes など）の一番下の案内（枠の右の線まで。空の CLIプロンプトが下に見えたままのことがある）
+var overlayFoot = regexp.MustCompile(`Esc (close|back) *` + promptFrame)
+
+// covered は、画面の行 row が、会話のコンパクトの間か、重なる画面が開いている印か
+func covered(row string) bool {
+	mark, rest, _ := strings.Cut(strings.TrimSpace(row), " ")
+	return utf8.RuneCountInString(mark) == 1 && strings.HasPrefix(rest, compacting) || overlayFoot.MatchString(row)
+}
+
+// PromptShown は、利用者の端末に出ている画面の行 rows（上から）から、Grok の CLIプロンプトが空で、ターンの間でもコンパクトの間でもほかの画面でもないかを読む
+// （covered の行も、一番下の行の busyHints も無く、その上の枠の中の一番下の promptMarks の後ろに字が無い）
 func PromptShown(rows []string) bool {
 	last := len(rows) - 1
 	for last >= 0 && strings.TrimSpace(rows[last]) == "" {
 		last--
 	}
 	if last < 0 {
+		return false
+	}
+	if slices.ContainsFunc(rows, covered) {
 		return false
 	}
 	for _, hint := range busyHints {

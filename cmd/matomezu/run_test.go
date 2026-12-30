@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
 	"github.com/umaxyon/matomezu/internal/ptyrun"
@@ -116,6 +117,36 @@ func TestCodexRunEvents(t *testing.T) {
 	// Esc で割り込んだ直後は、会話を空にしない
 	if !codexprogram.ClearableTurnEnd("Stop") || codexprogram.ClearableTurnEnd("Interrupt") {
 		t.Error("only Stop may clear the conversation")
+	}
+}
+
+// Grok の会話が 2 つ以上あっても、利用者が会話を替えないコマンドを打ったあとは、前に出ている会話に打てる（権限と会話を替えるコマンドのあとは、話しかけのフックまで打たない）
+func TestGrokRunKeepsTheFront(t *testing.T) {
+	now := time.Now()
+	for _, c := range []struct {
+		line string
+		want ptyrun.Verdict
+	}{
+		{"/compact", ptyrun.VerdictType}, {"/context", ptyrun.VerdictType}, {"/model", ptyrun.VerdictType},
+		{"/resume", ptyrun.VerdictWait}, {"/fork", ptyrun.VerdictWait}, {"/always-approve", ptyrun.VerdictWait},
+	} {
+		g := &ptyrun.Gate{Clears: grokRun.clears, Keeps: grokRun.keeps, ManyConversations: grokRun.many}
+		g.Note(ptyrun.EventSession, "before")
+		g.Note(ptyrun.EventSession, "front")
+		g.Shown(ptyrun.ScreenPrompt)
+		g.Keys([]byte(c.line+"\r"), now.Add(-2*ptyrun.Quiet))
+		if got := g.Check("front", now); got == ptyrun.VerdictType {
+			t.Errorf("%s: types before the screen is drawn again", c.line)
+		}
+		g.Shown(ptyrun.ScreenOther) // コンパクトの間・開いた画面
+		if got := g.Check("front", now); got == ptyrun.VerdictType {
+			t.Errorf("%s: types while the prompt is not shown", c.line)
+		}
+		g.Note(ptyrun.EventCompacted, "front")
+		g.Shown(ptyrun.ScreenPrompt)
+		if got := g.Check("front", now); got != c.want {
+			t.Errorf("%s: %s, want %s", c.line, got, c.want)
+		}
 	}
 }
 
