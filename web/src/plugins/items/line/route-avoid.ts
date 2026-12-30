@@ -53,10 +53,24 @@ function fixedEnds(r: RouteInput): CandidateEnds {
 }
 
 // ほかの箱を通らない、折れ目が bends 本の折れ線の候補を、全部挙げる（順番は決まっているが、選ぶのは呼ぶ側）
-export function routeCandidates(r: RouteInput, bends: number): Candidate[] {
-  const out: Candidate[] = []
-  eachCandidate(r, fixedEnds(r), bends, clearStretch(r), null, c => out.push(c))
-  return out
+export function routeCandidates(
+  r: RouteInput,
+  bends: number,
+  visit: (c: Candidate) => void,
+  limit: CandidateLimit | null = null,
+): void {
+  eachCandidate(r, fixedEnds(r), bends, clearStretch(r), null, limit, visit)
+}
+
+// 縦か横の区間 1 つの点数（axis の向きに from から to まで。across はもう一方の向きの座標）
+export type SegmentCost = (axis: Axis, across: number, from: number, to: number) => number
+// 挙げなくてよい候補: 途中まで引いた形の、区間ごとの点数 of の和と長さが fits でない物と、端を置く点が freeStart / freeEnd でない物。
+// 組み合わせの途中で外すためのもので、折れ目 1 本の候補は確かめずに挙げる
+interface CandidateLimit {
+  of: SegmentCost
+  fits: (cost: number, length: number) => boolean
+  freeStart: (p: Point) => boolean
+  freeEnd: (p: Point) => boolean
 }
 
 // 線の側の選び方: 両端の条件 ends（無ければ固定の端の条件）を満たす候補のうち、折れ目の少ない方（maxBends 本まで）、同じなら短い方、
@@ -67,15 +81,15 @@ export function fewestCandidate(r: RouteInput, maxBends: number, ends = fixedEnd
     let best: Candidate | null = null
     let clearance: number | null = null // best の、ほかの箱との余白（長さが並ぶまで測らない）
     const longest = () => (best ? best.length + SAME_LENGTH : Infinity)
-    eachCandidate(r, ends, bends, stretch, longest, c => {
+    eachCandidate(r, ends, bends, stretch, longest, null, c => {
       if (!best || c.length < best.length - SAME_LENGTH) {
         best = c
         clearance = null
         return
       }
       if (Math.abs(c.length - best.length) > SAME_LENGTH) return
-      const wide = clearanceOf(c.points, r.obstacles)
       clearance ??= clearanceOf(best.points, r.obstacles)
+      const wide = clearanceOf(c.points, r.obstacles, clearance)
       if (wide <= clearance) return
       best = c
       clearance = wide
@@ -161,6 +175,7 @@ function eachCandidate(
   bends: number,
   stretch: ClearStretch,
   longest: (() => number) | null,
+  limit: CandidateLimit | null,
   visit: (c: Candidate) => void,
 ): void {
   const { a, b, margin, obstacles } = r
@@ -190,10 +205,16 @@ function eachCandidate(
         continue
       }
       const sets = viaSets(exit, k, xs, ys)
-      const tails = tailsOf(b, enter, endCoord(b, enter, at.enterAt), sets[k - 1] as number[], margin, stretch)
+      const tails = tailsOf(b, enter, endCoord(b, enter, at.enterAt), sets[k - 1] as number[], margin, stretch).map(
+        t =>
+          t && limit && !limit.freeEnd(enter === "horizontal" ? { x: t.edge, y: t.at } : { x: t.at, y: t.edge })
+            ? null
+            : t,
+      )
+      if (tails.every(t => t === null)) continue
       const via: number[] = []
-      // i 番目の区間の位置を決める。いまの点は、axis の向きに along、もう一方の向きに across。length はここまでの長さ
-      const walk = (i: number, axis: Axis, along: number, across: number, length: number) => {
+      // i 番目の区間の位置を決める。いまの点は、axis の向きに along、もう一方の向きに across。length はここまでの長さ、cost はここまでの点数（limit）
+      const walk = (i: number, axis: Axis, along: number, across: number, length: number, cost: number) => {
         const free = i === 0 ? null : stretch(axis, across, along)
         const set = sets[i] as number[]
         for (let n = 0; n < set.length; n++) {
@@ -202,30 +223,47 @@ function eachCandidate(
           let reach = free
           if (!reach) {
             const start = shapeStart(a, exit, v, at.exitAt)
-            if (!start) continue
+            if (!start || (limit && !limit.freeStart(start))) continue
             from = exit === "horizontal" ? start.x : start.y
             if (Math.abs(v - from) < margin) continue
             reach = stretch(axis, across, from)
           }
           if (v === from || v < reach.lo || v > reach.hi) continue
           const l = length + Math.abs(v - from)
+          // 終点の箱に着くまでに、少なくとも要る長さ
+          const rest =
+            axis === "horizontal"
+              ? gap(v, b.x, b.x + b.w) + gap(across, b.y, b.y + b.h)
+              : gap(across, b.x, b.x + b.w) + gap(v, b.y, b.y + b.h)
+          if (longest && l + rest > longest() + ROUNDING) continue
+          const spent = limit ? cost + limit.of(axis, across, from, v) : 0
+          if (limit && !limit.fits(spent, l + rest - ROUNDING)) continue
           if (i < k - 1) {
-            if (longest && l > longest() + ROUNDING) continue
             via.push(v)
-            walk(i + 1, flip(axis), across, v, l)
+            walk(i + 1, flip(axis), across, v, l, spent)
             via.pop()
             continue
           }
           const tail = tails[n]
           if (!tail || across === tail.at || across < tail.lo || across > tail.hi) continue
           if (longest && l + Math.abs(across - tail.at) + tail.length > longest() + ROUNDING) continue
+          // 終点の側の 2 区間: 曲がる所 tail.at まで進み、終点の箱の縁 tail.edge まで入る
+          if (limit) {
+            const whole = l + Math.abs(across - tail.at) + tail.length - ROUNDING
+            const turned = spent + limit.of(flip(axis), v, across, tail.at)
+            if (!limit.fits(turned, whole) || !limit.fits(turned + limit.of(enter, tail.at, v, tail.edge), whole))
+              continue
+          }
           offer({ exit, enter, via: [...via, v] })
         }
       }
-      walk(0, exit, 0, endCoord(a, exit, at.exitAt), 0)
+      walk(0, exit, 0, endCoord(a, exit, at.exitAt), 0, 0)
     }
   }
 }
+
+// 座標 v と区間 lo〜hi の隔たり（中なら 0）
+const gap = (v: number, lo: number, hi: number): number => (v < lo ? lo - v : v > hi ? v - hi : 0)
 
 // 足す順番の違いで出る、長さの丸めの差
 const ROUNDING = 1e-6
@@ -234,6 +272,7 @@ const ROUNDING = 1e-6
 // lo〜hi は、曲がる所までぶつからずに来られる位置
 interface Tail {
   at: number
+  edge: number // 入る箱の縁
   length: number
   lo: number
   hi: number
@@ -247,7 +286,7 @@ const tailsOf = (b: Rect, enter: Axis, at: number, vs: number[], margin: number,
     if (edge === null || edge === v || Math.abs(v - edge) < margin) return null
     const into = stretch(enter, at, edge)
     if (v < into.lo || v > into.hi) return null
-    return { at, length: Math.abs(v - edge), ...stretch(flip(enter), v, at) }
+    return { at, edge, length: Math.abs(v - edge), ...stretch(flip(enter), v, at) }
   })
 
 // 点から axis の向きに、箱にぶつからずに進める範囲 lo〜hi（axis の向きの座標）。across はもう一方の向きの座標、from は点の位置。
@@ -286,21 +325,44 @@ function roomy(pts: Point[], margin: number): boolean {
 }
 
 export function lengthOf(pts: Point[]): number {
-  return pts
-    .slice(1)
-    .reduce((s, q, i) => s + Math.abs(q.x - (pts[i] as Point).x) + Math.abs(q.y - (pts[i] as Point).y), 0)
+  let sum = 0
+  for (let i = 1; i < pts.length; i++) {
+    const p = pts[i - 1] as Point,
+      q = pts[i] as Point
+    sum = sum + Math.abs(q.x - p.x) + Math.abs(q.y - p.y)
+  }
+  return sum
 }
 
-// 線とほかの箱の一番近い距離
-function clearanceOf(pts: Point[], obstacles: Rect[]): number {
+// 線とほかの箱の一番近い距離。enough 以下だと分かったら、そこで測るのをやめてその距離を返す
+function clearanceOf(pts: Point[], obstacles: Rect[], enough = 0): number {
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity
+  for (const p of pts) {
+    if (p.x < x0) x0 = p.x
+    if (p.x > x1) x1 = p.x
+    if (p.y < y0) y0 = p.y
+    if (p.y > y1) y1 = p.y
+  }
   let best = Infinity
   for (const o of obstacles) {
+    const right = o.x + o.w,
+      bottom = o.y + o.h
+    // 線の外枠からでも best 以上離れた箱は、どの区間からも best 以上離れている
+    if (o.x - x1 >= best || x0 - right >= best || o.y - y1 >= best || y0 - bottom >= best) continue
     for (let i = 1; i < pts.length; i++) {
-      const [p, q] = [pts[i - 1] as Point, pts[i] as Point]
-      const dx = Math.max(o.x - Math.max(p.x, q.x), 0, Math.min(p.x, q.x) - (o.x + o.w))
-      const dy = Math.max(o.y - Math.max(p.y, q.y), 0, Math.min(p.y, q.y) - (o.y + o.h))
-      best = Math.min(best, Math.hypot(dx, dy))
+      const p = pts[i - 1] as Point,
+        q = pts[i] as Point
+      const dx = Math.max(o.x - Math.max(p.x, q.x), 0, Math.min(p.x, q.x) - right)
+      if (dx >= best) continue
+      const dy = Math.max(o.y - Math.max(p.y, q.y), 0, Math.min(p.y, q.y) - bottom)
+      if (dy >= best) continue
+      const d = dx === 0 ? dy : dy === 0 ? dx : Math.hypot(dx, dy)
+      if (d < best) best = d
     }
+    if (best <= enough) return best
   }
   return best
 }

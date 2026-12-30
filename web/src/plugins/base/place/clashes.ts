@@ -120,6 +120,16 @@ function outlineOf(pts: readonly Point[]): Rect {
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
 }
 
+// 点の並びごとの外枠の覚え。同じ線を、たくさんの線や形の候補と比べるので（渡す並びは書き換えない）
+const outlinesKept = new WeakMap<readonly Point[], Rect>()
+function outlineKeptOf(pts: readonly Point[]): Rect {
+  const hit = outlinesKept.get(pts)
+  if (hit) return hit
+  const out = outlineOf(pts)
+  outlinesKept.set(pts, out)
+  return out
+}
+
 // 四角 a と b が、隔たり gap より離れているか
 const outlinesApart = (a: Rect, b: Rect, gap: number): boolean =>
   a.x + a.w + gap < b.x || b.x + b.w + gap < a.x || a.y + a.h + gap < b.y || b.y + b.h + gap < a.y
@@ -169,7 +179,7 @@ export function pathTangle(a: readonly Point[], b: readonly Point[]): { crossing
   let crossings = 0
   let sameRuns = 0
   const near = SAME_LINE + 1
-  const o = outlineOf(b)
+  const o = outlineKeptOf(b)
   for (let i = 1; i < a.length; i++) {
     const p = a[i - 1] as Point
     const q = a[i] as Point
@@ -186,8 +196,15 @@ export function pathTangle(a: readonly Point[], b: readonly Point[]): { crossing
       s = t
       if ((from.x < x0 && t.x < x0) || (from.x > x1 && t.x > x1)) continue
       if ((from.y < y0 && t.y < y0) || (from.y > y1 && t.y > y1)) continue
-      if (segmentsCross(p, q, from, t)) crossings++
-      if (sameRuns === 0 && sameRun(p, q, from, t)) sameRuns = 1
+      // 縦どうし・横どうしの区間は交わらず、縦と横の区間は同じ所を走らない
+      const level = p.y === q.y,
+        upright = p.x === q.x,
+        otherLevel = from.y === t.y,
+        otherUpright = from.x === t.x
+      const parallel = (level && otherLevel) || (upright && otherUpright)
+      const square = (level && otherUpright) || (upright && otherLevel)
+      if (!parallel && segmentsCross(p, q, from, t)) crossings++
+      if (sameRuns === 0 && !square && sameRun(p, q, from, t)) sameRuns = 1
     }
   }
   return { crossings, sameRuns }

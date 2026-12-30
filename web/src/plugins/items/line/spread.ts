@@ -11,8 +11,9 @@ import { type PortArea, passes, pathTangle, type Side } from "../../base"
 import { centerOf, type Rect } from "./geom"
 import { holdsPart, type LineRouteInput, spotOn } from "./part-ends"
 import { areaOn, type PlacedLine } from "./placed"
-import { cheaperRoute, fewestRoute, type Route, routeOnSides, sideAt } from "./route"
-import { LOOP_DEPTH } from "./route-shape"
+import { type CheaperBy, cheaperRoute, fewestRoute, type Route, routeOnSides, sideAt } from "./route"
+import type { SegmentCost } from "./route-avoid"
+import { type Axis, LOOP_DEPTH } from "./route-shape"
 
 const VERTEX_DIR: Record<Side, Point> = { t: { x: 0, y: -1 }, r: { x: 1, y: 0 }, b: { x: 0, y: 1 }, l: { x: -1, y: 0 } }
 // 頂点を割り当てる線の数の上限（頂点は 4 つ）
@@ -290,6 +291,60 @@ function boundsOf(pts: readonly Point[]): Bounds {
 // 外枠 b と o が重ならないか（触れるだけなら重なる）
 const boundsApart = (b: Bounds, o: Bounds): boolean => o.x0 > b.x1 || o.x1 < b.x0 || o.y0 > b.y1 || o.y1 < b.y0
 
+// 並べた数 sorted のうち、v より小さい物（orSame なら v 以下の物）の数
+function countBelow(sorted: readonly number[], v: number, orSame: boolean): number {
+  let lo = 0,
+    hi = sorted.length
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    const m = sorted[mid] as number
+    if (m < v || (orSame && m === v)) lo = mid + 1
+    else hi = mid
+  }
+  return lo
+}
+
+// 縦か横の区間 1 つが、線の点の並び lines と交わる数（base の pathTangle の crossings と同じ数え方）。
+// 候補の形は同じ行や列をくり返し通るので、行や列ごとに、そこを横切る線の位置を並べて覚える
+export function crossedBy(lines: readonly (readonly Point[])[]): SegmentCost {
+  // 向きごとの、横切りうる区間（乗る座標と、始まりと終わり）。斜めの区間はそのまま
+  const bars: Record<Axis, number[]> = { horizontal: [], vertical: [] }
+  const slants: [Point, Point][] = []
+  for (const pts of lines)
+    for (let i = 1; i < pts.length; i++) {
+      const p = pts[i - 1] as Point,
+        q = pts[i] as Point
+      if (p.x === q.x) bars.horizontal.push(p.x, Math.min(p.y, q.y), Math.max(p.y, q.y))
+      else if (p.y === q.y) bars.vertical.push(p.y, Math.min(p.x, q.x), Math.max(p.x, q.x))
+      else slants.push([p, q])
+    }
+  const kept: Record<Axis, Map<number, number[]>> = { horizontal: new Map(), vertical: new Map() }
+  const crossedAt = (axis: Axis, at: number): number[] => {
+    const hit = kept[axis].get(at)
+    if (hit) return hit
+    const on = bars[axis]
+    const out: number[] = []
+    for (let i = 0; i < on.length; i += 3)
+      if (at > (on[i + 1] as number) && at < (on[i + 2] as number)) out.push(on[i] as number)
+    out.sort((p, q) => p - q)
+    kept[axis].set(at, out)
+    return out
+  }
+  const point = (axis: Axis, at: number, v: number): Point =>
+    axis === "horizontal" ? { x: v, y: at } : { x: at, y: v }
+  return (axis, at, from, to) => {
+    const row = crossedAt(axis, at)
+    // 端で触れるだけの所は数えない
+    const n =
+      row.length === 0
+        ? 0
+        : Math.max(0, countBelow(row, Math.max(from, to), false) - countBelow(row, Math.min(from, to), true))
+    if (slants.length === 0) return n
+    const own = [point(axis, at, from), point(axis, at, to)]
+    return slants.reduce((sum, s) => sum + pathTangle(own, s).crossings, n)
+  }
+}
+
 // 線ごとの、もつれを減らす直しの覚え（線の id → 入力の鍵と選んだ形。null は選び直さなかった）
 export type UntangleMemo = Map<string, { key: string; route: Route | null }>
 
@@ -363,12 +418,14 @@ export function untangleLines(
     const atA = takenAt(x.line.from),
       atB = takenAt(x.line.to)
     const texts = [...textRectsOf(x.line.from), ...textRectsOf(x.line.to)]
-    const ok = (pts: Point[]) =>
-      !atA.some(p => near(p, pts[0] as Point)) &&
-      !atB.some(p => near(p, pts[pts.length - 1] as Point)) &&
-      !texts.some(t => passes(pts, t))
-    const cost = (pts: Point[], most: number) => tangleOf(x, pts, reached, most)
-    const better = cheaperRoute(x.input, x.route, cost, ok, UNTANGLE_EXTRA_BENDS)
+    const by: CheaperBy = {
+      cost: (pts, most) => tangleOf(x, pts, reached, most),
+      crossed: crossedBy(reached.map(y => y.route.points)),
+      freeStart: q => !atA.some(p => near(p, q)),
+      freeEnd: q => !atB.some(p => near(p, q)),
+      ok: pts => !texts.some(t => passes(pts, t)),
+    }
+    const better = cheaperRoute(x.input, x.route, by, UNTANGLE_EXTRA_BENDS)
     memo?.set(x.line.id, { key, route: better })
     if (better) x.route = better
   }
