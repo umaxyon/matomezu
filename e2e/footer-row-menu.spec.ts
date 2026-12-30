@@ -1,4 +1,4 @@
-// フッタ行の空きの右クリックで、ブックの並びを選ぶメニュー（footer-row-context）: 押した所から上へ開き、10 行ほどを超えればスクロールする。
+// フッタ行の空きの右クリックで、ブックの並びを選ぶメニュー（footer-row-context）: 押した所から上へ開き、窓に入りきらないときだけスクロールする。
 // 上下に分けた上の段のフッタ行から開いても窓に収まり、今のタブの行に印が付いて見える所まで送られる。選ぶとそのタブを開き、タブの並びを見える所まで送る
 import { drawingPage, testBook } from "../test/lineup"
 import { expect, type Page, test } from "./fixtures"
@@ -27,12 +27,10 @@ async function openSplit(page: Page, title: string) {
 }
 
 // タブの並びの、タブの下の空き（タブがあふれて送られていても空いている所）を右クリックする
-// 押した所の窓の中の高さを返す
-async function rightClickGap(page: Page): Promise<number> {
+async function rightClickGap(page: Page) {
   const box = await tabs(page).boundingBox()
   if (!box) throw new Error("タブの並びが見えない")
   await tabs(page).click({ button: "right", position: { x: box.width / 2, y: box.height - 2 } })
-  return box.y + box.height - 2
 }
 
 test("上下に分けた上の段で、タブがあふれていても空きの右クリックでメニューが上へ開き、窓に収まってスクロールし、選んだタブを開いて見える所へ送る", async ({
@@ -51,19 +49,18 @@ test("上下に分けた上の段で、タブがあふれていても空きの�
   // タブはあふれている
   expect(await tabs(page).evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true)
 
-  const pressedAt = await rightClickGap(page)
+  await rightClickGap(page)
   await expect(menu(page)).toBeVisible()
   const rows = menu(page).getByRole("menuitemradio")
   await expect(rows).toHaveCount(30)
   // 先頭の道具の行は付けない
   await expect(menu(page).getByRole("menuitem")).toHaveCount(0)
   await expect(rows.first()).toHaveAttribute("aria-checked", "true")
-  // 押した所から上へ開き、窓に収まり、10 行ほどでスクロールする
+  // 30 行は窓に入りきらないので、窓の高さいっぱいに出てスクロールする
   const box = await menu(page).boundingBox()
   if (!box) throw new Error("メニューが見えない")
-  expect(box.y).toBeGreaterThanOrEqual(0)
-  expect(Math.abs(box.y + box.height - pressedAt)).toBeLessThanOrEqual(1)
-  expect(box.height).toBeLessThanOrEqual(300)
+  expect(box.y).toBe(0)
+  expect(box.height).toBe(800)
   expect(await menu(page).evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true)
   await page.screenshot({ path: "test-results/footer-row-menu.png" })
 

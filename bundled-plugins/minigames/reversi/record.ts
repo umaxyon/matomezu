@@ -68,7 +68,7 @@ export const GAME = kit.defineSubject({
         x: z.number().int(),
         y: z.number().int(),
       })
-      .optional(), // the last move sent to the paired host (sent again by Continue)
+      .optional(), // the last move sent to the paired host (sent again by Resume)
     acceptSent: z.strictObject({ envelope: z.string().min(1) }).optional(), // the envelope that told the paired host it was accepted (if undelivered, the game does not start)
     waitUntil: z.string().optional(), // the deadline when it is not one's own turn (when passed, "Wait?")
     endReason: END_REASON.optional(),

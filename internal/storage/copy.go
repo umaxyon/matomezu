@@ -67,14 +67,8 @@ func copyRaising(dst, src Storage, by int64) error {
 		return err
 	}
 	if by > 0 {
-		vt, err := versionTablesIn(tx)
-		if err != nil {
+		if err := raiseVersionsIn(tx, by); err != nil {
 			return err
-		}
-		for _, t := range vt {
-			if _, err := tx.Exec(`UPDATE `+quoteIdent(t)+` SET version = version + ?`, by); err != nil {
-				return err
-			}
 		}
 	}
 	if err := tx.Commit(); err != nil {
@@ -361,8 +355,28 @@ func versionTablesIn(db querier) ([]string, error) {
 	return out, rows.Err()
 }
 
+// raiseVersionsIn は、版を、どれも by だけ進める
+func raiseVersionsIn(tx interface {
+	querier
+	Exec(query string, args ...any) (sql.Result, error)
+}, by int64) error {
+	tables, err := versionTablesIn(tx)
+	if err != nil {
+		return err
+	}
+	for _, t := range tables {
+		if _, err := tx.Exec(`UPDATE `+quoteIdent(t)+` SET version = version + ?`, by); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // maxVersionIn は、版の一番大きな番号
-func maxVersionIn(db *conn) (int64, error) {
+func maxVersionIn(db interface {
+	querier
+	QueryRow(query string, args ...any) *sql.Row
+}) (int64, error) {
 	tables, err := versionTablesIn(db)
 	if err != nil {
 		return 0, err

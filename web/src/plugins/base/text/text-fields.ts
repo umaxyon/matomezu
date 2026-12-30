@@ -22,6 +22,8 @@ export const TEXT_LOOK = {
   caption: { size: 13, weight: 700 } satisfies Font,
   body: { size: 13, weight: 400 } satisfies Font,
 } as const
+// 区切り線とその上下の間の高さ
+export const BLOCK_RULE = 2 * TEXT_LOOK.ruleGap + 1
 
 // 文字の装飾を読む文字の形（何の文字かを lead に書き、読む装飾 marks の書き方を AI に見せる。文字の装飾を読む所が共に使う）。
 // marks が rich-heads なら、行頭の点・番号も読む（何行も書ける本文）

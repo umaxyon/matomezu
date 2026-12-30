@@ -15,17 +15,7 @@ import {
   useStagePick,
 } from "../../../plugin-api/ui"
 import { ART_LOOK, DRAG_START, NO_DRAFT, starGap } from "../../base"
-import {
-  FigureCaption,
-  inTextAssist,
-  NO_WRITING,
-  onPressAnywhere,
-  RichInput,
-  type RichInputHandle,
-  Stand,
-  StarRow,
-  useInPlaceInput,
-} from "../../base/ui"
+import { FigureCaption, NO_WRITING, RichInput, Stand, StarRow, useInPlaceFocus, useInPlaceInput } from "../../base/ui"
 import {
   CAPTION_WRITE,
   RATING_DRAFT,
@@ -154,25 +144,7 @@ export function RatingView({ id, props, size, zoom }: ItemViewProps<Props>) {
     onPointerCancel: () => setDrag(null),
     onDoubleClick: (e: { stopPropagation(): void }) => e.stopPropagation(),
   }
-  // 1 つだけ選ばれたとき、どこにも焦点が無ければ自分に焦点を入れる（Enter で字を書き始められるように）。書き終えたときも戻す
-  const root = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!stage.only || writing) return
-    const now = document.activeElement
-    if (!now || now === document.body) root.current?.focus({ preventScroll: true })
-  }, [stage.only, writing])
-  // 入力Formと入力Form の補助の外を押したら、選びが替わるより先に書き終える
-  const editor = useRef<RichInputHandle>(null)
-  const settle = useRef(input.settle)
-  settle.current = input.settle
-  useEffect(() => {
-    if (!writing) return
-    return onPressAnywhere((e: globalThis.PointerEvent) => {
-      const at = e.target instanceof Element ? e.target : null
-      if (at && (editor.current?.element?.contains(at) || inTextAssist(at))) return
-      settle.current()
-    })
-  }, [writing])
+  const { root, editor } = useInPlaceFocus({ only: stage.only, writing, settle: input.settle })
   const draft = input.text === NO_DRAFT ? props.caption : input.text
   const room = Math.max(size.w - 2 * ART_LOOK.padX, 1)
   // つまみの中心の高さ（スタンドの上の端、つまり項目の上の辺から。画面の px）

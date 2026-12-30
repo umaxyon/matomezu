@@ -39,9 +39,9 @@ export const TRASH_ID = "library-trash"
 // ゴミ箱の並びのエントリ 1 つ: 入れた物の id と、入れた時刻 trashed と、元いたフォルダから上への id の列 from（近い順。戻す先を決めるのに使う）
 export type TrashRef = AnyEntryRef & { trashed: string; from: readonly string[] }
 
-// ブックのフォルダ: ブックのフィールド（名前・ロック・ブックが持つ設定の項目）と、エントリの id の並び
 // ブックのフォルダの並びのエントリ 1 つ: ページかバインダの id か、参照エントリ（中身を持たないので、表に分けずに並びの中に持つ）
 export type BookLineupRef = EntryRef | ReferenceEntry
+// ブックのフォルダ: ブックのフィールド（名前・ロック・ブックが持つ設定の項目）と、エントリの id の並び
 export type BookFolder = Omit<Book, "lineup"> & { folderRole: "book"; lineup: readonly BookLineupRef[] }
 
 // フォルダ folder の並びのうち、書庫のエントリ（ページ・バインダ・ブック・フォルダ）だけ（参照エントリは書庫の物でないので除く）
@@ -137,8 +137,7 @@ export interface BackyardEntry {
 }
 // バックヤードの並びのエントリ 1 つ: ブックの id と、そのブックの workKey
 export type BackyardRef = BookRef & { workKey: WorkKey }
-// 2 つの workKey が同じか
-// 作業のレコードの印 a と b が同じか（どちらも無いのも同じ）
+// 2 つの workKey が同じか（どちらも無いのも同じ）
 export const sameWorkKey = (a: WorkKey | undefined, b: WorkKey | undefined): boolean =>
   a === undefined || b === undefined ? a === b : a.subject === b.subject && a.id === b.id
 // 印 mark（バックヤードの定義の id）のバックヤードの行の id

@@ -306,15 +306,16 @@ export function untangleLines(
 ): void {
   const near = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y) < SAME_END
   const live = routed.filter(x => x.route.arrangement !== "overlap")
-  // 線 x の形 pts の、ほかの線とのもつれ（外枠の重ならない線は数えない）
-  const tangleOf = (x: Routed, pts: Point[]) => {
+  // 線 x の形 pts の、ほかの線 among とのもつれ（外枠の重ならない線は数えない）。most を超えたら、そこで数えるのをやめる
+  const tangleOf = (x: Routed, pts: Point[], among: readonly Routed[] = live, most = Infinity) => {
     const b = boundsOf(pts)
     let n = 0
-    for (const y of live) {
+    for (const y of among) {
       if (y === x) continue
       if (boundsApart(b, boundsOf(y.route.points))) continue
       const t = pathTangle(pts, y.route.points)
       n += t.crossings + t.sameRuns
+      if (n > most) break
     }
     return n
   }
@@ -324,10 +325,10 @@ export function untangleLines(
     .sort((p, q) => q.n - p.n)
     .slice(0, UNTANGLE_MAX)
   for (const { x } of order) {
-    const cost = (pts: Point[]) => tangleOf(x, pts)
-    if (cost(x.route.points) === 0) continue
-    // 候補は、両端の箱と行く手の箱の範囲（scopeObstacles）の中を通るので、その範囲に掛かるほかの線だけが選ぶ形を変える
+    if (tangleOf(x, x.route.points) === 0) continue
+    // 候補は、両端の箱と行く手の箱の範囲（scopeObstacles）の中を通るので、その範囲と今の形に掛かるほかの線だけが、もつれの数と選ぶ形を変える
     const reach = boundsOf([
+      ...x.route.points,
       { x: x.input.a.x - 2 * LOOP_DEPTH, y: x.input.a.y - 2 * LOOP_DEPTH },
       { x: x.input.a.x + x.input.a.w + 2 * LOOP_DEPTH, y: x.input.a.y + x.input.a.h + 2 * LOOP_DEPTH },
       { x: x.input.b.x - 2 * LOOP_DEPTH, y: x.input.b.y - 2 * LOOP_DEPTH },
@@ -337,13 +338,12 @@ export function untangleLines(
         { x: o.x + o.w + x.input.margin, y: o.y + o.h + x.input.margin },
       ]),
     ])
+    const reached = live.filter(y => y !== x && !boundsApart(reach, boundsOf(y.route.points)))
     const key = memo
       ? JSON.stringify([
           x.input,
           x.route.points,
-          live
-            .filter(y => y !== x && !boundsApart(reach, boundsOf(y.route.points)))
-            .map(y => [y.line.from, y.line.to, y.route.points]),
+          reached.map(y => [y.line.from, y.line.to, y.route.points]),
           textRectsOf(x.line.from),
           textRectsOf(x.line.to),
         ])
@@ -367,6 +367,7 @@ export function untangleLines(
       !atA.some(p => near(p, pts[0] as Point)) &&
       !atB.some(p => near(p, pts[pts.length - 1] as Point)) &&
       !texts.some(t => passes(pts, t))
+    const cost = (pts: Point[], most: number) => tangleOf(x, pts, reached, most)
     const better = cheaperRoute(x.input, x.route, cost, ok, UNTANGLE_EXTRA_BENDS)
     memo?.set(x.line.id, { key, route: better })
     if (better) x.route = better

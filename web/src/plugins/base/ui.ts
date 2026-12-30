@@ -402,6 +402,7 @@ export { SnippetsView } from "./snippets/ui"
 export { useContentHidden } from "./stage/ui"
 export {
   type AnchorText,
+  choiceLooks,
   NO_CARET,
   NO_SPAN,
   NOT_AWAY,
@@ -544,6 +545,7 @@ export {
   useBodyGrips,
   useEditorElement,
   useEndWhenBlocked,
+  useInPlaceFocus,
   useInPlaceInput,
   usePageFont,
   useTextColorHex,

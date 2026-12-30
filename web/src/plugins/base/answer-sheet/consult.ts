@@ -1,5 +1,5 @@
 // 問いの相談: 利用者が、答えている途中のクエスチョンのページに、問うたワークルーム宛ての伝言かマークを付けたら、同じ書き込みでそのシートに相談を足す
-// （AI が付けた物は相談にしない。同じ伝言を送り直したら、まだ答えていない相談なら写しを替えて「読んでいない」に戻し、答えた後なら新しい相談を足す）（送ったアノテーションを見るフォローステップ）。
+// （AI が付けた物は相談にしない。同じ伝言を送り直したら、まだ答えていない相談なら写しを替えて「読んでいない」に戻し、答えた後（コンソールで話している間も）なら新しい相談を足す）（送ったアノテーションを見るフォローステップ）。
 // 相談の伝言・マークが待たなくなったら（待たなくなったアノテーションを見るフォローステップ）: 読まれたなら「読んだ」にし、問うた AI が読んだのなら答え方を知らせる。
 // 利用者が、AI が読む前に消した（送り先を変えたのも）なら、その相談を外す（読んだ後に消えても変えない。問うた AI が読まずに消したなら「読んだ」にする。答えていない相談のマークを問うた AI が消すのは、認可ステップ consult-mark が断る）。答えるのは answer-sheet-consult-answer、利用者がやめるのは answer-sheet-consult-stop
 
@@ -157,9 +157,13 @@ export const ANSWER_SHEET_CONSULT_ANSWER = kit.defineAction({
     if (!sheet) return { declined: `the sheet is ${now.state}, not answering` }
     let consults: readonly SheetConsult[] = sheet.consults ?? []
     for (const { note, text, continueIn } of args.answers) {
-      const at = consults.findIndex(c => c.note === note && OPEN_CONSULT.includes(c.state))
-      if (at < 0) return { declined: `the user does not wait for your answer to note ${note}` }
-      consults = consults.map((c, i) => (i === at ? replied(c, text, continueIn) : c))
+      const open = consults.filter(c => c.note === note && OPEN_CONSULT.includes(c.state))
+      const last = open.at(-1)
+      if (!last) return { declined: `the user does not wait for your answer to note ${note}` }
+      // 話している伝言を送り直すと、同じ伝言の相談が並ぶ。答えは一番新しい相談に足し、古い相談は答えた物にする
+      consults = consults.map(c =>
+        c === last ? replied(c, text, continueIn) : open.includes(c) ? { ...c, state: "answered" as const } : c,
+      )
     }
     const left = consults.find(c => c.state === "asking" || c.state === "seen")
     if (left) return { declined: `the user also asked with note ${left.note}: answer it too in the same call` }

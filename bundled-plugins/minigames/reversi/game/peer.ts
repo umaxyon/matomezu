@@ -1,5 +1,4 @@
 // Rules for a game with another host (functions that read neither React nor matomezu): handling an arrived move, switching how players are seen, the waiting deadline
-import type { Side } from "./rules"
 
 // The version that checks both hosts play by the same rules (raise it when the rules change)
 export const RULES_VERSION = 1
@@ -38,5 +37,3 @@ export const after = (at: string, ms: number): string => new Date(Date.parse(at)
 
 // Whether the deadline until has passed (now is also ISO, or milliseconds)
 export const isPast = (until: string, now: number): boolean => Date.parse(until) <= now
-
-export const otherSide = (side: Side): Side => (side === 1 ? 2 : 1)

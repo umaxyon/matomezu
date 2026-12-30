@@ -283,7 +283,7 @@ test.each(["awaiting-peer", "awaiting-user", "playing", "stopped"] as const)(
 )
 
 // A's AI (1P) puts, B's user has no place to put, and it is A's AI's turn again
-test("after a pass, Continue sends the AI on turn its letter again, together with the move to the paired host", () => {
+test("after a pass, Resume sends the AI on turn its letter again, together with the move to the paired host", () => {
   const g: Game = {
     id: "g",
     players: [
@@ -315,7 +315,7 @@ test("after a pass, Continue sends the AI on turn its letter again, together wit
   }
 })
 
-test("if the move to the paired host is undelivered, it stops, and Continue sends the same move again. Wait extends by 1 minute", () => {
+test("if the move to the paired host is undelivered, it stops, and Resume sends the same move again. Wait extends by 1 minute", () => {
   const players: [Player, Player] = [{ kind: "user" }, { kind: "user", hostId: "B" }]
   let a = game(run(GAME_START, "none", { players }))
   a = game(run(GAME_RELAY_ACCEPT, a, { game: "bg" }, ctxOf(fromHost("B"))))

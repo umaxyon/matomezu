@@ -6,11 +6,12 @@ import { useCommand, useMessages } from "../../../plugin-api/ui"
 import { STAR_STEPS, type StarStep } from "../../base"
 import {
   ColorPicker,
+  choiceLooks,
+  KEEP_FOCUS,
   NO_COLOR,
   NO_SWATCHES,
   StandBar,
   StandBarChoice,
-  type StandBarChoiceLook,
   StandBarDivider,
   usePageTheme,
   useSwatches,
@@ -41,21 +42,6 @@ const NUMBER_LOOK: Record<ValueShown, { label: MessageKey; icon: ReactNode }> = 
   shown: { label: kit.message("Number shown"), icon: <span className={styles.glyph}>#</span> },
 }
 
-// 名前を訳した見え方（StandBarChoice に渡す）
-const lookIn = <V extends string>(
-  t: (key: MessageKey) => string,
-  look: Readonly<Record<V, { label: MessageKey; icon: ReactNode }>>,
-): Record<V, StandBarChoiceLook> =>
-  Object.fromEntries(
-    Object.entries<{ label: MessageKey; icon: ReactNode }>(look).map(([v, l]) => [v, { ...l, label: t(l.label) }]),
-  ) as Record<V, StandBarChoiceLook>
-
-// バーを押しても焦点を移さず、紙へも渡さない
-const keep = (e: { preventDefault(): void; stopPropagation(): void }) => {
-  e.preventDefault()
-  e.stopPropagation()
-}
-
 export function RatingBar({ item, props }: { item: string; props: RatingProps }) {
   const t = useMessages(kit)
   const set = useCommand(RATING_SET.id)
@@ -63,7 +49,7 @@ export function RatingBar({ item, props }: { item: string; props: RatingProps })
   if (!set.shown) return null
   const change = (next: RatingChange) => set.run({ item, props: next })
   return (
-    <StandBar anchor={item} label={t("Star rating")} onPointerDown={keep} onMouseDown={keep}>
+    <StandBar anchor={item} label={t("Star rating")} {...KEEP_FOCUS}>
       {swatches !== NO_SWATCHES && (
         <ColorPicker
           label={t("Color")}
@@ -80,7 +66,7 @@ export function RatingBar({ item, props }: { item: string; props: RatingProps })
         label={t("Step")}
         value={props.step}
         options={STAR_STEPS}
-        look={lookIn(t, STEP_LOOK)}
+        look={choiceLooks(t, STEP_LOOK)}
         disabled={!set.enabled}
         onChoose={step => change(withStep(props, step))}
       />
@@ -88,7 +74,7 @@ export function RatingBar({ item, props }: { item: string; props: RatingProps })
         label={t("Number")}
         value={props.valueShown}
         options={VALUE_SHOWNS}
-        look={lookIn(t, NUMBER_LOOK)}
+        look={choiceLooks(t, NUMBER_LOOK)}
         disabled={!set.enabled}
         onChoose={valueShown => change({ valueShown })}
       />
