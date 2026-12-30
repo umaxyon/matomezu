@@ -297,6 +297,9 @@ type AIEditTicketChange struct {
 // MaxTimeoutSec は、アクションを待つ秒数の上限。待つ間は Engine（と、その上の Hub）の鍵を持ったままなので、止まらない処理に全員が巻き込まれないよう上限を持つ
 const MaxTimeoutSec = 60
 
+// KindTimedOut は、待つ秒数を超えて打ち切った断りの種類（土台の種類。web/src/core/perform-refusals.ts の TIMED_OUT と同じ値）
+const KindTimedOut = "timed-out"
+
 // DefaultTimeoutSec は、アクションを待つ秒数の標準（in.TimeoutSec が 0 のとき）
 const DefaultTimeoutSec = 5
 
@@ -412,7 +415,7 @@ func (e *Engine) PerformWith(in Input, src Source) (out Output, err error) {
 		if r := recover(); r != nil {
 			var stopped *goja.InterruptedError
 			if re, ok := r.(error); ok && errors.As(re, &stopped) {
-				out, err = Output{OK: false, Reason: "refused", Detail: fmt.Sprintf("timed out after %d seconds; nothing was changed", seconds)}, nil
+				out, err = Output{OK: false, Reason: "refused", Kind: KindTimedOut, Detail: fmt.Sprintf("timed out after %d seconds; nothing was changed", seconds)}, nil
 				return
 			}
 			err = fmt.Errorf("engine: %v", r)

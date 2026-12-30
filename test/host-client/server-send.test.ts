@@ -1,6 +1,7 @@
 // 常駐とつなぐホストクライアント（server.ts）: 常駐に送るアクション: 断り・確かめ、つなぎ直しての送り直し、送れないときの待ちと 5xx（send-queue.ts）
 import { expect, test } from "bun:test"
 import { pageMetaRowOf } from "../../web/src/core/folders"
+import { TIMED_OUT } from "../../web/src/core/perform-refusals"
 import type { AnyPage } from "../../web/src/core/schema/book"
 import { keepCarried } from "../../web/src/host-client/carried"
 import { OFFLINE_MS } from "../../web/src/host-client/link-watch"
@@ -329,6 +330,22 @@ test("常駐が断りの文言を添えて断ったら、画面から消し、�
   await flush()
   expect(itemsOf(s.store)).toEqual([])
   expect(s.store.state.getState().toasts.map(t => t.message)).toEqual([message])
+})
+
+test("常駐が時間切れで断ったら、画面から消し、トーストの 2 行目に原因を出す。ほかの断りには出さない", async () => {
+  const toastOf = async (kind?: string) => {
+    const s = await connected()
+    place(s.store)
+    await flush()
+    s.emit("ack", { seq: 1, ok: false, reason: "refused", ...(kind ? { kind } : {}) })
+    await flush()
+    expect(itemsOf(s.store)).toEqual([])
+    return s.store.state.getState().toasts.map(({ id: _, ...toast }) => toast)
+  }
+  const plain = { kind: "warn" as const, message: "An edit could not be saved" as const }
+  expect(await toastOf(TIMED_OUT)).toEqual([{ ...plain, detail: { message: "Timed out" } }])
+  expect(await toastOf("title-taken")).toEqual([plain])
+  expect(await toastOf()).toEqual([plain])
 })
 
 test("切れている間の編集を、つなぎ直して常駐が続けて断ったら、画面から消し、トーストを 1 つだけ出す", async () => {

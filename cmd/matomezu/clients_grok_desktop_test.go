@@ -6,7 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -82,9 +89,12 @@ func TestDesktopRefresher(t *testing.T) {
 	} {
 		for i, mode := range []string{aiwire.RefreshClear, aiwire.RefreshCompact} {
 			asked := ""
-			other := func(context.Context, string) error { t.Errorf("%s, %s: asked the other way", c.name, mode); return nil }
+			other := func(context.Context, string, string) error {
+				t.Errorf("%s, %s: asked the other way", c.name, mode)
+				return nil
+			}
 			ask := map[grokdesktop.Refresh]desktopRefresh{both[0]: other, both[1]: other}
-			ask[both[i]] = func(_ context.Context, text string) error {
+			ask[both[i]] = func(_ context.Context, _, text string) error {
 				asked = text
 				return c.err
 			}
@@ -100,7 +110,7 @@ func TestDesktopRefresher(t *testing.T) {
 			}
 		}
 	}
-	compactOnly := map[grokdesktop.Refresh]desktopRefresh{grokdesktop.RefreshCompact: func(context.Context, string) error { return nil }}
+	compactOnly := map[grokdesktop.Refresh]desktopRefresh{grokdesktop.RefreshCompact: func(context.Context, string, string) error { return nil }}
 	if got := newDesktopRefresher(func(context.Context) ([]grokdesktop.Refresh, error) { return both, nil }, compactOnly).modes(); !slices.Equal(got, []string{aiwire.RefreshCompact}) {
 		t.Errorf("modes with only one way to ask = %v", got)
 	}
@@ -204,5 +214,53 @@ func TestDesktopUnknownHookLine(t *testing.T) {
 func TestDesktopWatchText(t *testing.T) {
 	if got := desktopWatchText(); !strings.Contains(got, grokdesktop.WatchCommand) {
 		t.Fatal(got)
+	}
+}
+
+// アプリに頼んで起こすプロセスがいるかは、保管庫フォルダの書き留めで分かる
+func TestDesktopAppWakes(t *testing.T) {
+	t.Setenv("MATOMEZU_HOME", t.TempDir())
+	note, err := desktopWakeNote()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := note.Open(strconv.Itoa(os.Getpid())); err != nil {
+		t.Fatal(err)
+	}
+	if _, wakes := desktopAppWakes(); !wakes {
+		t.Error("the process that waits is not seen")
+	}
+}
+
+// 開かれていない会話の知らせは、預けたと常駐に答える
+func TestDesktopWakesHold(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the daemon listens on a named pipe there")
+	}
+	user, err := os.MkdirTemp("", "m") // t.TempDir は、Mac のソケットのパスの上限を超える
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(user) })
+	root := filepath.Join(user, ".grok", "agent-host-daemon")
+	if err := os.MkdirAll(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	listener, err := net.Listen("unix", filepath.Join(root, "daemon.sock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var protocols http.Protocols
+	protocols.SetUnencryptedHTTP2(true)
+	app := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"sessions":[{"sessionId":"C"}]}`)
+	}))
+	_ = app.Listener.Close()
+	app.Listener, app.Config.Protocols = listener, &protocols
+	app.Start()
+	defer app.Close()
+	d := desktopWakes{&grokdesktop.Wakes{Failing: func(why error) { t.Error(why) }, Daemon: grokdesktop.UserDaemon(user)}}
+	if got := d.deliver(aiwire.WakeOut{Session: "C"}); got != aiwire.WakeHeld {
+		t.Errorf("a conversation that is not open: %q", got)
 	}
 }

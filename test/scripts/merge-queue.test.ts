@@ -175,6 +175,9 @@ test("表のファイルを、テストが流すコードが読まない", () =>
     [
       // Grok Build のアプリに入れるプラグインのスキル
       "clients/grok/desktop/install_test.go SKILL.md",
+      // OpenCode のスキルの仮想パスと、clients の各プラグインのスキルを比べるテスト
+      "clients/opencode/matomezu.ts SKILL.md",
+      "test/clients/opencode/matomezu.test.ts SKILL.md",
       // README.md はディレクトリ図のテストの中の名前
       "e2e/dir.spec.ts README.md",
       "test/plugins/page-types/dir/dir-edit.test.ts README.md",

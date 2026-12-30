@@ -41,6 +41,7 @@ type fakeDaemon struct {
 	streams [][]string
 	refuse  http.HandlerFunc // SendAction の代わりの答え
 	noFlow  http.HandlerFunc // AttachSession の代わりの答え
+	list    http.HandlerFunc // ListSessions の代わりの答え
 	waiting int              // ListQueuedTurns が答える、並んでいるターンの数
 	gone    bool             // 取り下げを頼まれても、もう始まっている
 	stuck   int              // 取り下げの頼みに、はじめに失敗を答える回数
@@ -65,7 +66,11 @@ func (f *fakeDaemon) serveOn(t *testing.T, listener net.Listener) {
 	t.Helper()
 	reply := func(w http.ResponseWriter, v any) { _ = json.NewEncoder(w).Encode(v) }
 	mux := http.NewServeMux()
-	mux.HandleFunc(daemonService+"ListSessions", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc(daemonService+"ListSessions", func(w http.ResponseWriter, r *http.Request) {
+		if f.list != nil {
+			f.list(w, r)
+			return
+		}
 		reply(w, map[string]any{"sessions": []any{map[string]any{
 			"sessionId": "C", "title": "previous", "status": f.status, "lastEventId": "7", "requestedModel": map[string]any{"modelId": "grok-4.7", "parameters": []any{"kept as it is"}},
 		}}})
