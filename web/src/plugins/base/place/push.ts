@@ -6,7 +6,7 @@
 //   押す向きは、元と相手の組なら呼ぶ側が決め（大きさを変えた・置いたで違う）、押された箱と相手の組なら、変わる前の位置で離れていた方の向き
 // - 押した先が紙からはみ出す・元を押し返すなら、収まらない（null）
 // - 変わる前から近づきすぎていた組（よそから来たデータ）は押さない
-// - 変わる前から紙の外にあった箱は、はみ出しの量が増えなければ問わない（元は問う）
+// - 変わる前から紙の外にあった箱は、はみ出しの量が増えなければ問わない（元も同じ）
 // - 押した列が紙からはみ出すときは、その列の押された箱を、縮めてよい下限まで余裕に比例して縮めて収める（pushShrinking。呼ぶ側が使うか決める）
 // 置いたとき（planPlace）は、動きの向きが無いので、重なった相手を右へ押し、駄目なら下へ押す。動かしたとき（ドラッグ）の決まりは紙のプラグインの placing/drag.ts
 import type { Rect, Size } from "../../../core/geom"
@@ -106,10 +106,9 @@ function push(
   way?: (source: Rect, other: Rect) => Way,
   gap: Gap = evenGap,
 ): Map<string, Rect> | null {
-  for (const r of sources.values()) if (!inPaper(r, paper)) return null
+  if (anyFurther(before, sources, paper)) return null
   const done = spread(before, sources, way, gap)
-  const further = ([id, r]: [string, Rect]) => AXES.some(axis => overflowMore(before.get(id), r, paper, axis) > 0)
-  return done && ![...done.now].some(further) ? done.now : null
+  return done && !anyFurther(before, done.now, paper) ? done.now : null
 }
 
 // 縮めてよい下限（縮められない箱は今の大きさ）
@@ -125,6 +124,10 @@ function overflow(r: Rect, paper: Size, axis: Axis): number {
 const overflowMore = (was: Rect | undefined, now: Rect, paper: Size, axis: Axis): number =>
   Math.max(0, overflow(now, paper, axis) - (was ? overflow(was, paper, axis) : 0))
 
+// before から now になって、紙からはみ出した量が増えた箱があるか
+const anyFurther = (before: Rects, now: Rects, paper: Size): boolean =>
+  [...now].some(([id, r]) => AXES.some(axis => overflowMore(before.get(id), r, paper, axis) > 0))
+
 // push と同じに押し、押した列が紙からはみ出すなら、その列の押された箱を縮めて収める。
 // 縮めるのは、はみ出した箱から元へさかのぼる列の、押された箱だけ（元は縮めない）。足りない量を、箱ごとの余裕（今の大きさ − 下限 floors）に比例して分ける
 // （HTML の表・flexbox と同じ。余裕に比例するので、全員が同時に下限に着く）。余裕が足りなければ収まらない（null）
@@ -136,7 +139,7 @@ export function pushShrinking(
   way?: (source: Rect, other: Rect) => Way,
   gap: Gap = evenGap,
 ): Map<string, Rect> | null {
-  for (const r of sources.values()) if (!inPaper(r, paper)) return null
+  if (anyFurther(before, sources, paper)) return null
   let sized = new Map(before)
   for (let round = 0; round < 8; round++) {
     const done = spread(sized, sources, way, gap)
