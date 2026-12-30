@@ -23,7 +23,7 @@ import {
   platformPackageJson,
   platformPackageName,
   publishTags,
-  TARGETS,
+  selectTargets,
   withPluginVersion,
 } from "./npm-pack/manifest"
 import { isPublished, npmAt, publishedSdk } from "./npm-pack/registry"
@@ -35,7 +35,7 @@ const arg = (name: string) => {
   const at = process.argv.indexOf(name)
   return at < 0 ? undefined : process.argv[at + 1]
 }
-const args = (name: string) => process.argv.flatMap((a, i) => (a === name ? [process.argv[i + 1]] : []))
+const args = (name: string) => process.argv.flatMap((a, i) => (a === name ? [process.argv[i + 1] ?? ""] : []))
 
 const out = arg("--out")
 if (!out) {
@@ -51,8 +51,7 @@ const version = arg("--version") ?? labVersion(now)
 // 開発者プロジェクトに配るパッケージの版: 版を決めて出す回は API の版、試しの回は時刻入り
 const sdkVersion = arg("--version") ? pluginApiVersion() : labPluginSdkVersion(pluginApiVersion(), now)
 const npmrc = arg("--publish")
-const only = args("--target")
-const targets = only.length === 0 ? TARGETS : TARGETS.filter(t => only.includes(`${t.os}-${t.cpu}`))
+const targets = selectTargets(args("--target"))
 
 // stdin も渡す: npm は、stdin が端末でないと二段階認証を聞かずに失敗する
 const run = async (cmd: string[], env: Record<string, string> = {}) => {

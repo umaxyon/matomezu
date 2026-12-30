@@ -16,6 +16,15 @@ export const TARGETS: Target[] = [
 
 export const platformPackageName = (t: Target) => `@matomezu/cli-${t.os}-${t.cpu}`
 
+/** --target に書いた名前（linux-x64 など）の作る先。何も書かなければ全部。知らない名前は止める（黙って外すと、実行ファイルの無い版が出て、同じ版は出し直せない） */
+export function selectTargets(names: string[]): Target[] {
+  const nameOf = (t: Target) => `${t.os}-${t.cpu}`
+  const unknown = names.filter(n => !TARGETS.some(t => nameOf(t) === n))
+  if (unknown.length > 0)
+    throw new Error(`unknown --target ${unknown.join(", ")} (one of ${TARGETS.map(nameOf).join(", ")})`)
+  return names.length === 0 ? TARGETS : TARGETS.filter(t => names.includes(nameOf(t)))
+}
+
 export const exeName = (t: Target) => (t.os === "win32" ? "matomezu.exe" : "matomezu")
 
 /** どのパッケージの package.json にも書く、ソースの在り処。npm の Trusted Publishing は、出す元の GitHub のリポジトリとちょうど合う事を求める（大文字と小文字も見る） */

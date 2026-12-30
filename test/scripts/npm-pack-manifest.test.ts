@@ -17,6 +17,7 @@ import {
   pluginSdkPackageJson,
   publishTags,
   REPOSITORY,
+  selectTargets,
   TARGETS,
   withPluginVersion,
 } from "../../scripts/npm-pack/manifest"
@@ -94,6 +95,16 @@ test("opencode のプラグインは、本体と同じ版の別のパッケー�
     for (const m of readFileSync(join(dir, f), "utf8").matchAll(/from "\.\/([^"]+)"/g))
       expect(OPENCODE_FILES).toContain(posix.join(posix.dirname(f), `${m[1]}.ts`))
   }
+})
+
+test("作る先の名前を打ち間違えたら、外して進まずに止める", () => {
+  expect(selectTargets([])).toEqual(TARGETS)
+  expect(selectTargets(["linux-x64", "win32-x64"]).map(platformPackageName)).toEqual([
+    "@matomezu/cli-linux-x64",
+    "@matomezu/cli-win32-x64",
+  ])
+  expect(() => selectTargets(["linux-x64", "windows-x64"])).toThrow("windows-x64")
+  expect(() => selectTargets([""])).toThrow("unknown --target")
 })
 
 test("全部の OS を出すときだけ latest を動かし、一部の OS だけのときは partial で出して latest を動かさない", () => {

@@ -132,6 +132,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      # --notes-from-tag は、手元の git のタグの文を読む。checkout のタグは注釈の無い物になることがあり、そのままではコミットの文が本文になるので、タグを取り直す
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: git fetch --force --depth 1 origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
       - name: GitHub Releases を作る
         env:
           GH_TOKEN: ${{ github.token }}
