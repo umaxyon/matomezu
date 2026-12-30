@@ -1,7 +1,6 @@
 package program
 
 import (
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -84,13 +83,19 @@ var busyHints = []string{"Enter:", "Ctrl+c:cancel", ":select", "Esc:"}
 // compacting は、会話のコンパクトの間に CLIプロンプトの上に出る行（回る印の後ろ。一番下の行の案内は、入力を待っているときと変わらない）
 const compacting = "Compacting…"
 
-// overlayFoot は、CLIプロンプトの上に重なる画面（/context・/hooks・/release-notes など）の一番下の案内（枠の右の線まで。空の CLIプロンプトが下に見えたままのことがある）
-var overlayFoot = regexp.MustCompile(`Esc (close|back) *` + promptFrame)
+// overlayHints は、CLIプロンプトの上に重なる画面（/context・/hooks・/release-notes など）の一番下の行の終わりの案内（空の CLIプロンプトが下に見えたままのことがある）
+var overlayHints = []string{"Esc close", "Esc back"}
 
-// covered は、画面の行 row が、会話のコンパクトの間か、重なる画面が開いている印か
+// covered は、画面の行 row が、会話のコンパクトの間か、重なる画面が開いている印か（重なる画面の案内のすぐ後ろは、その画面の枠）
 func covered(row string) bool {
 	mark, rest, _ := strings.Cut(strings.TrimSpace(row), " ")
-	return utf8.RuneCountInString(mark) == 1 && strings.HasPrefix(rest, compacting) || overlayFoot.MatchString(row)
+	if utf8.RuneCountInString(mark) == 1 && strings.HasPrefix(rest, compacting) {
+		return true
+	}
+	return slices.ContainsFunc(overlayHints, func(hint string) bool {
+		_, after, found := strings.Cut(row, hint)
+		return found && strings.HasPrefix(strings.TrimLeft(after, " "), promptFrame)
+	})
 }
 
 // PromptShown は、利用者の端末に出ている画面の行 rows（上から）から、Grok の CLIプロンプトが空で、ターンの間でもコンパクトの間でもほかの画面でもないかを読む
