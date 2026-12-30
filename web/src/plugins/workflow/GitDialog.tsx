@@ -19,7 +19,7 @@ import type { GitArgs } from "./screen"
 import { GIT, type Git, WORKFLOW } from "./settings"
 import styles from "./Workflow.module.css"
 
-export function GitDialog({ args: { project, creating }, onClose }: DialogProps<GitArgs>) {
+export function GitDialog({ args: { project }, onClose }: DialogProps<GitArgs>) {
   const t = useMessages(kit)
   const open = useCommand("@matomezu/taskboard:workflow-show")
   const projects = useCommand("@matomezu/control-center:projects-area-go")
@@ -57,11 +57,7 @@ export function GitDialog({ args: { project, creating }, onClose }: DialogProps<
         <ActionButton disabled={saving} onClick={onClose}>
           {t("Cancel")}
         </ActionButton>
-        <ActionButton
-          disabled={!allowed || saving}
-          primary
-          onClick={() => (creating ? void save() : setConfirming(true))}
-        >
+        <ActionButton disabled={!allowed || saving} primary onClick={() => setConfirming(true)}>
           {t("Apply")}
         </ActionButton>
       </div>

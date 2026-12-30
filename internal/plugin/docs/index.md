@@ -18,7 +18,6 @@
 - `adminWorkroomIn`
 - `AFTER_SWITCH`
 - `AI_WRITTEN`
-- `aiDrawnOfPage`
 - `aiPlacedOf`
 - `aiPlacedOfPage`
 - `aiProgramOf`
@@ -60,7 +59,6 @@
 - `blockColumn`
 - `BlockLinesSchema`
 - `BlockSchema`
-- `blocksHeight`
 - `blockSides`
 - `blocksLabel`
 - `blocksLayout`
@@ -239,7 +237,6 @@
 - `nextItemId`
 - `nextZoomStep`
 - `NO_ADMIN_BOOK`
-- `NO_AI_DRAWN`
 - `NO_AI_PLACED`
 - `NO_AI_UI`
 - `NO_ANCHORS`

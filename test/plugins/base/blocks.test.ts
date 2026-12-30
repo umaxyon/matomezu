@@ -4,7 +4,6 @@ import {
   BlockSchema,
   blockColumn,
   blockSides,
-  blocksHeight,
   blocksLabel,
   blocksLayout,
   blocksPlaceWidth,
@@ -35,7 +34,6 @@ test("ブロックはどれも列の幅で折り返し、間に区切り線を�
   expect(laid.rules).toEqual([a * L.line])
   expect(laid.blocks[1]?.y).toBe(a * L.line + BLOCK_RULE)
   expect(laid.height).toBe((a + body) * L.line + BLOCK_RULE)
-  expect(blocksHeight(blocks, INNER, LEAST)).toBe(laid.height)
   expect(laid.blocks.map(x => x.lines.map(plainOf).join("")).join("")).toBe(blocks[0]?.text + LONG)
 })
 

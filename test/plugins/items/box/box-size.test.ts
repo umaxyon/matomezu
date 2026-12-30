@@ -5,7 +5,7 @@ import { shapesOf } from "../../../../web/src/core/placed"
 import type { Book } from "../../../../web/src/core/schema/book"
 import { screenOf } from "../../../../web/src/core/window"
 import { resolveTokens } from "../../../../web/src/plugins/base/book-look/tokens"
-import { blocksHeight, blocksPlaceWidth } from "../../../../web/src/plugins/base/text/blocks"
+import { blocksLayout, blocksPlaceWidth } from "../../../../web/src/plugins/base/text/blocks"
 import { BOX_TOKENS } from "../../../../web/src/plugins/items/box/box"
 import {
   BOX_LOOK,
@@ -46,7 +46,7 @@ test("置いたときの高さは、ブロックが全部見える高さ（一�
   expect(placedHeight([], 160)).toBe(64)
   expect(placedHeight(blocksOf("a", "短い"), 160)).toBe(64)
   const blocks = blocksOf("a", "見出し", LONG)
-  expect(placedHeight(blocks, 160)).toBe(PAD_Y + blocksHeight(blocks, 160 - PAD_X, BOX_MIN.w - PAD_X))
+  expect(placedHeight(blocks, 160)).toBe(PAD_Y + blocksLayout(blocks, 160 - PAD_X, BOX_MIN.w - PAD_X).height)
 })
 
 test("置いたときの幅は、最初のブロックの最初の行が 20 字まで見える幅で、一番狭くて 64", () => {
