@@ -21,15 +21,19 @@ func TestAllowText(t *testing.T) {
 	if _, ok := servers.McpServers["matomezu-app"]; !ok || len(servers.McpServers) != 1 {
 		t.Fatalf("unexpected MCP servers: %v", servers.McpServers)
 	}
-	for _, want := range []string{
-		"Command Allowlist", "\n   " + WatchCommand + "\n",
-		"MCP Allowlist", "\n   plugin-matomezu-matomezu-app:send_message\n",
-		"\n   plugin-matomezu-matomezu-app:*\n", "without the plugin-matomezu- prefix",
-		"terminalAllowlist", "mcpAllowlist",
-		"\nIf a changed setting or a Grok Build update does not take effect, quit Grok Build and open it again", "send a message in each joined conversation",
+	for wakes, own := range map[bool][]string{
+		false: {"\n1. To receive notices, add this to Command Allowlist", "\n2. Optional: ", "send a message in each joined conversation"},
+		true:  {"\n1. Optional: ", "\n   If prompts persist, try the same entry", "\n2. Only if the AI asks to run the command below", "notices arrive once it is open"},
 	} {
-		if !strings.Contains(AllowText, want) {
-			t.Errorf("missing %q in %s", want, AllowText)
+		text := allowText(wakes)
+		for _, want := range append(own,
+			"\n   "+WatchCommand+"\n", "MCP Allowlist", "\n   plugin-matomezu-matomezu-app:send_message\n",
+			"\n   plugin-matomezu-matomezu-app:*\n", "without the plugin-matomezu- prefix", "terminalAllowlist", "mcpAllowlist",
+			"\nIf a changed setting or a Grok Build update does not take effect, quit Grok Build and open it again",
+		) {
+			if !strings.Contains(text, want) {
+				t.Errorf("wakes %v: missing %q in %s", wakes, want, text)
+			}
 		}
 	}
 }
