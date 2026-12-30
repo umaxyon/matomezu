@@ -49,6 +49,8 @@ export type Result = Message & {
 
 // 宛先の無い落ち（チケットの無い頼み・頼みでないコミット）と、上限で止まった知らせを送る先
 export const MANAGER = "main_manager"
+// 見張りと tester.ts を回すワークルーム
+export const TESTER = "qa1_haiku"
 
 export const requestsDir = (common: string) => join(queueDir(common), "requests")
 export const resultsDir = (common: string) => join(queueDir(common), "results")

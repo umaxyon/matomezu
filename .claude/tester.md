@@ -15,11 +15,19 @@ integration（main から生やした、取り込み用のブランチ）に入�
 2. 終わったら、標準出力の json の `kind` を見て、下の表のとおりにする。終わりのコードは passed のときだけ 0 で、ほかの kind では 1 になる。どちらも異常ではないので、kind を見る（引数の誤りの 2 だけは main_manager に送る）
 3. すぐ 1 に戻る。止めるのは main_manager かユーザーに言われたときだけ。担当に聞いた答えを待つ間も回し続ける
 
-取り込みの頼みの結果と、メモリの上限で AI か開発の常駐が止まった知らせの見張り（tester.ts と並べて、いつも流しておく）:
+取り込みの頼みの結果と、メモリの上限で AI か開発の常駐が止まった知らせと、AI の新しい版の見回りの知らせ（`scripts/ai-updates.ts`）の見張り（tester.ts と並べて、いつも流しておく）:
 
 1. main の worktree で `bun scripts/merge-results.ts` を Claude Code のバックグラウンドで流す（`cd <main の worktree> && bun scripts/merge-results.ts`）。結果が出るまで待ち、出たら json を書き出して終わる
-2. 書き出しの `results` の各物の `text` を、そのまま `to` へ send_message で送る（`host` があれば host も渡す）。文は読み替えず、足さない。`to` が自分（qa1_haiku）なら送らずに読み、自分の直しの結果として扱う
+2. 書き出しの `results` の各物の `text` を、そのまま `to` へ send_message で送る（`host` があれば host も渡す）。文は読み替えず、足さない。`to` が自分（qa1_haiku）なら送らずに読み、自分の直しの結果として扱う（「見回りの表を書き直す」なら、下の「見回りの表」のとおりにする）
 3. 送り終えた物の `id` を付けて流し直す（`bun scripts/merge-results.ts --ack <id> <id> ...`）。送れなかった物は付けない（次の書き出しにまた出る）
+
+見回りの表（AI の新しい版の見回りの結果を、書庫のページに出した物）を書き直す頼みが来たら:
+
+1. main の worktree で `bun eval/environments/updates/page.ts <頼みにある結果のファイル>` を流す
+2. 頼みにあるページを read_page で読み、`version` を控える
+3. `@matomezu/base:page-update` を、そのページに `fields.html` で流す。1 の書き出しをそのまま渡し、`versions` に 2 の版を添える
+
+取り込みの結果を送るのと、落ちたテストの直しを先にし、表はそのあとにする。1 が失敗したら 1 から、2 か 3 が失敗したら 2 から、1 回だけやり直す。それでもだめなら、出た誤りと頼みの文を main_manager に送り、見張りに戻る（頼みの `id` は送り終えた物として付ける）。頼みは表の中身が次に変わるまでもう出ないので、main_manager は、直ったら同じ頼みの文を qa1_haiku に送る。
 
 見張りが止まると結果が届かない。merge-request.ts は、見張りの印が古いと頼んだ側に出す。
 
