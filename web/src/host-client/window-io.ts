@@ -18,6 +18,7 @@ export interface WindowIo {
   requestCopyEvent?: () => boolean
   clipboardEventOf?: (key: string) => ClipboardUse | undefined
   clipboardEventWaitMs?: number
+  afterPaint?: (run: () => void) => void
   setWindowTitle: (title: string) => void
   windowTitle: () => string
   openInNewTab: (url: string) => void
@@ -41,6 +42,7 @@ export function browserWindowIo(fonts?: FontLoader): WindowIo {
     requestCopyEvent: () => document.execCommand("copy"),
     clipboardEventOf: key => CLIPBOARD_KEYS[key],
     clipboardEventWaitMs: CLIPBOARD_EVENT_WAIT_MS,
+    afterPaint,
     setWindowTitle: title => {
       document.title = title
     },
@@ -51,6 +53,19 @@ export function browserWindowIo(fonts?: FontLoader): WindowIo {
     ...(fonts ? { preloadFont: fonts.preloadFont } : {}),
     lang: navigator.languages,
   }
+}
+
+// 画面が次の 1 コマを描いてから run を 1 度だけ呼ぶ。見えていない窓はコマを描かないので、PAINT_WAIT_MS で待つのをやめる
+const PAINT_WAIT_MS = 100
+function afterPaint(run: () => void): void {
+  let done = false
+  const once = () => {
+    if (done) return
+    done = true
+    run()
+  }
+  requestAnimationFrame(() => setTimeout(once, 0))
+  setTimeout(once, PAINT_WAIT_MS)
 }
 
 // 画面の文書と同じ所の、画像か字のファイル url の中身を読む。ほかの所の url と、常駐の API の答えは読まない

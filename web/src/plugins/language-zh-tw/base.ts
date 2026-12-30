@@ -618,6 +618,7 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Answer sheet": "答題卡",
   "@matomezu/base:Answer receipt": "回答回執",
   "@matomezu/base:Loading": "載入中…",
+  "@matomezu/base:Processing": "處理中",
   "@matomezu/base:The questions and answers cannot be read": "無法讀取問題和回答",
   "@matomezu/base:This page cannot be read": "無法讀取此頁面",
   "@matomezu/base:Questions": "問題",

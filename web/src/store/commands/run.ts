@@ -27,6 +27,8 @@ import {
 } from "./def"
 import { called, commandOwner, type Defs, isEnabled } from "./index"
 
+type CommandRun = (ctx: unknown, actions: CommandActions, args: never) => void
+
 export function createCommandRuns(deps: {
   getState: () => MatomezuState
   together: (fn: () => boolean) => boolean // 中で何度書いても、購読には 1 回で知らせる
@@ -34,6 +36,7 @@ export function createCommandRuns(deps: {
   actions: () => Actions // インスタンスの操作の全部（コマンドに、呼ばれた場所に向けて渡す）
   history: Pick<ReturnType<typeof createHistorySteps>, "openStep" | "closeStep">
   sent: Pick<SentWait, "waiting" | "hold" | "dropHeld">
+  holdHeavy: (run: () => void) => void // 時間のかかる計算を、画面が描いてから行う（heavy-wait.ts）
   clipboard: Pick<
     ReturnType<typeof createClipboardWait>,
     "wait" | "runWaiting" | "clipboardUseOf" | "clipboardFor" | "copyInEvent"
@@ -62,7 +65,9 @@ export function createCommandRuns(deps: {
   // 呼ぶ前に外の分を書き、内が外の書いた値を読めて、外が後から内の値を古い値で上書きしないようにする。知らせは together で 1 回）
   const runs: (() => void)[] = []
   // コマンドを行う（command の中身。クリップボードのイベントの中でも呼ぶ）
-  const runCommand = (stage: string, id: CommandId, ...args: unknown[]): boolean =>
+  const runCommand = (stage: string, id: CommandId, ...args: unknown[]): boolean => runAs(null, stage, id, args)
+  // heavy は、コマンドの run の代わりに行う、待たせていた計算（runHeavy。無ければ null）
+  const runAs = (heavy: CommandRun | null, stage: string, id: CommandId, args: unknown[]): boolean =>
     together(() => {
       // continueStep で続けている画面の履歴の段は、このコマンドが行うアクションを足すまで閉じない。run の中から呼んだコマンドは、外のコマンドの画面の履歴の段に入れる
       if (runs.length === 0 && !openStep()?.continued) closeStep()
@@ -117,7 +122,7 @@ export function createCommandRuns(deps: {
         withPluginValue(working(), own.id, at, undefined)
         pending.push([own.id, at, undefined])
       }
-      const run = call.def.run as (ctx: unknown, actions: CommandActions, args: never) => void
+      const run = heavy ?? (call.def.run as CommandRun)
       // 呼ばれた場所（ステージか、スクリーン）に向けた操作
       const given: CommandActions = {
         ...windowActionsOf(actions()),
@@ -125,6 +130,7 @@ export function createCommandRuns(deps: {
         updatePluginState,
         resetPluginState,
         clipboard: clipboardFor(stage, id, owner),
+        runHeavy: (_, later) => deps.holdHeavy(() => void runAs(later as CommandRun, stage, id, args)),
       }
       givenActions.set(given, actions())
       givenScreenWrites.set(given, updatePluginStateAt)

@@ -605,27 +605,6 @@ textarea.control {
   background: var(--skin-border);
 }
 
-/* 待つモーダル（Waiting）の回る輪 */
-.spinner {
-  display: block;
-  width: 24px;
-  height: 24px;
-  margin: 0.5em auto;
-  border: 3px solid var(--skin-border);
-  border-top-color: var(--skin-accent);
-  border-radius: 50%;
-  animation: waiting-spin 0.8s linear infinite;
-}
-@keyframes waiting-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .spinner {
-    animation-duration: 2.4s;
-  }
-}
 /* 指す物を抜いて重ねるモーダル（CutoutModal）: 窓の全体を覆う透明な枠。幕は抜いた所の影か、抜かないときの幕が描く */
 .cutout {
   position: fixed;
@@ -812,4 +791,11 @@ svg.cutoutCurtain {
 .lineBody > .fill {
   flex: 1 1 0;
   min-width: 0;
+}
+
+/* 待つモーダル（Waiting）の回る輪の置き場 */
+.waiting {
+  display: flex;
+  justify-content: center;
+  margin: 0.5em 0;
 }

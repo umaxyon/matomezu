@@ -138,7 +138,7 @@ const pasteWindowClip = (
   a: Parameters<(typeof PAPER_PASTE)["run"]>[1],
 ) => {
   const clip = clipIn(ctx)
-  if (clip !== NO_CLIP_DATA) pasteNearSelection(ctx, a, clip)
+  if (clip !== NO_CLIP_DATA) a.runHeavy(ctx, (now, b) => pasteNearSelection(now, b, clip))
 }
 
 // matomezuクリップ置き場の物を貼る（アイテムの右クリックのメニュー）。入れる先は選んでいる物で決める
@@ -160,7 +160,7 @@ export const PAPER_PASTE = kit.defineCommand({
 function pasteByKey(ctx: CommandContext, a: Parameters<(typeof PAPER_PASTE)["run"]>[1], clip: Clip): void {
   const where = targetOf(ctx, clip)
   if (where.parent === PAGE_ITSELF && where.at === undefined && a.clipboard.passClip(clip)) return
-  pasteNearSelection(ctx, a, clip)
+  a.runHeavy(ctx, (now, b) => pasteNearSelection(now, b, clip))
 }
 
 // OS のクリップボードから貼る（キー）。matomezu の写しなら、確かめて matomezuクリップ置き場にも置き、pasteByKey で貼る（ほかの常駐の写しは、トーストで断る）。
@@ -197,8 +197,9 @@ export const PAPER_PASTE_AT = kit.defineCommand({
   run: (ctx, a, args: { pointer?: Point }) => {
     const clip = clipIn(ctx)
     const at = args.pointer && ctx.toPaper(args.pointer)
-    if (clip !== NO_CLIP_DATA)
-      pasteAt(ctx, a, clip, at && at !== NO_PAPER ? { parent: PAGE_ITSELF, at } : { parent: PAGE_ITSELF })
+    if (clip === NO_CLIP_DATA) return
+    const where: { parent: ShapeParent; at?: Point } = { parent: PAGE_ITSELF, ...(at && at !== NO_PAPER ? { at } : {}) }
+    a.runHeavy(ctx, (now, b) => pasteAt(now, b, clip, where))
   },
   when: hasOpenedPage,
   enabled: ctx => clipIn(ctx) !== NO_CLIP_DATA,
@@ -220,7 +221,8 @@ export const PAPER_DUPLICATE = kit.defineCommand({
       x: Math.min(...roots.map(r => (parent === PAGE_ITSELF ? r.at.x : r.shape.x))),
       y: Math.min(...roots.map(r => (parent === PAGE_ITSELF ? r.at.y : r.shape.y))),
     }
-    pasteAt(ctx, a, clip, { parent, at: { x: origin.x + 16, y: origin.y + 16 } })
+    const at = { x: origin.x + 16, y: origin.y + 16 }
+    a.runHeavy(ctx, (now, b) => pasteAt(now, b, clip, { parent, at }))
   },
   when: ctx => hasOpenedPage(ctx) && itemsSelected(ctx),
 })

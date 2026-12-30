@@ -122,6 +122,18 @@ test("confirmed は、常駐が返したそのアクションの結果で答え�
   })
 })
 
+test("先に行わずに送ったアクションの答えを待つ間は処理中（busy）で、断られても、答えが来れば終わる。画面で先に行えた物では処理中にならない", async () => {
+  const { store } = observed(() => ({ ok: false, reason: "refused" }))
+  const busy = () => store.state.getState().busy
+  place(store, 40, "一")
+  expect(busy()).toBe(false)
+  const done = rename(store)
+  expect(busy()).toBe(true)
+  if (done.ok && "confirmed" in done) await done.confirmed
+  await settled()
+  expect(busy()).toBe(false)
+})
+
 test("ホストが無ければ、中身を持っていない行を読むアクションは断る", () => {
   const store = sizedStore()
   store.receive(worldWithMeta(store), [])
