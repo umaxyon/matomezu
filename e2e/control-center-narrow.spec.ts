@@ -196,6 +196,9 @@ test("参加者リストを隠し、ほかのホストも出ていなければ�
   })
   await expect(page.getByRole("button", { name: "参加者", exact: true })).toBeHidden()
   await expect(button(page, "メニュー")).toBeVisible()
+  // 隠すのをやめれば、読み直さなくてもボタンが戻る
+  await userPerform(page, "@matomezu/base:settings-set", { values: { "@matomezu/base:ui-mapping-changes": {} } })
+  await expect(button(page, "参加者")).toBeVisible()
 })
 
 test("しおりが5本と残数でも、参加者と郵便箱を押せる", async ({ page }) => {

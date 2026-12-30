@@ -218,7 +218,8 @@
   }
 }
 
-/* 非表示設定や接続機能の切り替えで一覧が空なら、入口も出さない。 */
-.layout:not(:has([data-side="people"] > *)) .bar > .people {
+/* 非表示設定や接続機能の切り替えで一覧が空なら、入口も出さない。
+   中身の有無は :empty で見る（子を > * で見ると、包みごと消えたときに Firefox が計算し直さない）。 */
+.layout:not(:has([data-side="people"]:not(:empty))) .bar > .people {
   display: none;
 }

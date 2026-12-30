@@ -42,6 +42,8 @@ export const ZH_CN_QUESTION = {
   "@matomezu/question:Questions": "问题",
   "@matomezu/question:Check": "勾选",
   "@matomezu/question:Previous answers": "上次的回答",
+  "@matomezu/question:The image was not added to the answer": "图片未能添加到回答中",
+  "@matomezu/question:This question no longer takes answers": "此问题已不再接受回答",
   "@matomezu/question:Answers are kept as you go": "回答会随时保存。之后可以回来继续",
   "@matomezu/question:Press a row to go back to its question": "点按某一行可返回其问题",
   "@matomezu/question:Answer": "回答",

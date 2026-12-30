@@ -116,6 +116,38 @@ test("補足のテキストエリアに画像を貼ると添わり、［添付�
   await expect(page.getByRole("button", { name: "添付＋" })).toBeVisible()
 })
 
+test("貼った画像を置き場に置き終えるまでサブミットを押せず、置き終えると画像が答えに入って押せる", {
+  tag: "@chromium",
+}, async ({ page }) => {
+  await openFirstBook(page)
+  const asked = await aiPerform(page, {
+    action: "@matomezu/question:question-ask",
+    args: { title: "画像の相談", questions: [{ title: "配置の問い", question: "どこが崩れていますか" }] },
+  })
+  expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
+  const { book, pages } = (await fullIds(page, asked.result)) as { book: string; pages: string[] }
+  await page.goto(stagesUrl([{ book, page: pages[0] }]))
+  let release = () => {}
+  const held = new Promise<void>(done => {
+    release = done
+  })
+  await page.route("**/api/assets", async route => {
+    await held
+    await route.continue()
+  })
+  await page.getByRole("textbox", { name: "ほかの答え・補足" }).evaluate((el, png) => {
+    const data = new DataTransfer()
+    data.items.add(new File([Uint8Array.from(atob(png), c => c.charCodeAt(0))], "shot.png", { type: "image/png" }))
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }))
+  }, PNG)
+  await page.getByRole("button", { name: "次へ" }).click()
+  const submit = page.getByRole("button", { name: "サブミット" })
+  await expect(submit).toBeDisabled()
+  release()
+  await expect(submit).toBeEnabled()
+  await expect(page.getByText("画像 1 枚")).toBeVisible()
+})
+
 test("窓より大きい添付画像は、開くと全体が収まり、押した所が元の大きさで見える。端までスクロールでき、もう一度押すと全体に戻る", async ({
   page,
 }) => {
