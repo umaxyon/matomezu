@@ -208,7 +208,7 @@ test("回すつまみを引くと、長さと太さは変わらずに向きだ�
   const size = () =>
     items(page)
       .first()
-      .evaluate(el => ({ w: el.offsetWidth, h: el.offsetHeight }))
+      .evaluate(el => ({ w: el.clientWidth, h: el.clientHeight }))
   const middle = async (selector: string) => {
     const b = (await page.locator(selector).boundingBox())!
     return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
