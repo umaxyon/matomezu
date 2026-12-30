@@ -54,7 +54,7 @@ The second command lets you test the exact archive you will share. Enable it aga
 
 Add a frame (a plugin frame) to the task board that lists the notes from step 1. The user chooses in the project settings which projects' boards show it. You change `index.ts`, `messages.ts`, `ui.ts` and `matomezu.json`.
 
-A plugin frame is drawn on every board on the screen. Look at the values it is given, and return `null` on a board that should not show it.
+A plugin frame is drawn on every board that shows its lanes (not on one that shows something else, such as the story map). Look at the values it is given, and return `null` on a board that should not show it.
 
 | Slot | Where it shows | Values given |
 | --- | --- | --- |
@@ -95,7 +95,7 @@ Add this inside `defineMessages` in `messages.ts`.
 Rename `ui.ts` to `ui.tsx`, and change `ui` in `matomezu.json` to `ui.tsx` too. Replace the contents of `ui.tsx` with this.
 
 ```tsx
-import { definePluginUi, defineWidget, Field, Switch, useActions, useMessages, useRecords, useUserSetting } from "matomezu/ui"
+import { definePluginUi, defineWidget, Field, Switch, useActions, useAllowed, useMessages, useRecords, useUserSetting } from "matomezu/ui"
 import PLUGIN, { kit, NOTE, NOTE_BOARDS } from "."
 
 // The frame on each board: project is the project of that board
@@ -117,6 +117,7 @@ function NotesRow({ project }: { project: string }) {
   const t = useMessages(kit)
   const { perform } = useActions()
   const boards = useUserSetting(NOTE_BOARDS.id) as string[]
+  const allowed = useAllowed("@matomezu/base:settings-set", { settings: [NOTE_BOARDS.id] }).ok
   const shown = boards.includes(project)
   const change = () =>
     perform("@matomezu/base:settings-set", {
@@ -124,7 +125,15 @@ function NotesRow({ project }: { project: string }) {
     })
   return (
     <Field label={t("show notes on the board")}>
-      {id => <Switch id={id} label={t("show notes on the board")} checked={shown} onChange={change} />}
+      {id => (
+        <Switch
+          id={id}
+          label={t("show notes on the board")}
+          checked={shown}
+          disabled={!allowed}
+          onChange={change}
+        />
+      )}
     </Field>
   )
 }
@@ -155,7 +164,7 @@ Install it again and turn it on as in step 3, and add a note. Turn on “Show no
 
 ### Keep something different for each project
 
-To keep something for each project, such as a count or the state of a game, put it in a record whose ID is the project's ID, and read it in the frame with `useRecord(COUNTER.id, project)`. A variable outside the component gives every board the same state. With `boundRecords`, the record is deleted when the project is deleted. Add it to `subjects`, `SubjectTable` and `messages.ts` too, as `NOTE` is.
+To keep something for each project, such as a count or the state of a game, put it in a record whose ID is the project's ID, and read it in the frame with `useRecord(COUNTER.id, project)`. It returns `NO_RECORD` until the record is there. The action that makes the record uses the project's ID as `id`, not `ctx.newId()`. A variable outside the component gives every board the same state. With `boundRecords`, the record is deleted when the project is deleted. Add it to `subjects`, `SubjectTable` and `messages.ts` too, as `NOTE` is.
 
 ```ts
 import { REMOVED } from "matomezu"

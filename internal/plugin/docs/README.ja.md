@@ -54,7 +54,7 @@ matomezu install-plugin ./you-hello-0.1.0.zip
 
 タスクボードに枠（プラグインフレーム）を足し、手順 1 のメモを並べます。どのプロジェクトのボードに出すかは、利用者がプロジェクト設定で選びます。直すのは `index.ts`、`messages.ts`、`ui.ts`、`matomezu.json` です。
 
-プラグインフレームは、画面に出ているボードの全部に描かれます。渡される値を見て、出さないボードでは `null` を返します。
+プラグインフレームは、レーンを並べているボードの全部に描かれます（ストーリーマップなど、レーンの無い見せ方のボードには出ません）。渡される値を見て、出さないボードでは `null` を返します。
 
 | スロット | 出る所 | 渡される値 |
 | --- | --- | --- |
@@ -95,7 +95,7 @@ interface UserSettingTable {
 `ui.ts` を `ui.tsx` に改名し、`matomezu.json` の `ui` も `ui.tsx` に変えます。`ui.tsx` の中身は次にします。
 
 ```tsx
-import { definePluginUi, defineWidget, Field, Switch, useActions, useMessages, useRecords, useUserSetting } from "matomezu/ui"
+import { definePluginUi, defineWidget, Field, Switch, useActions, useAllowed, useMessages, useRecords, useUserSetting } from "matomezu/ui"
 import PLUGIN, { kit, NOTE, NOTE_BOARDS } from "."
 
 // The frame on each board: project is the project of that board
@@ -117,6 +117,7 @@ function NotesRow({ project }: { project: string }) {
   const t = useMessages(kit)
   const { perform } = useActions()
   const boards = useUserSetting(NOTE_BOARDS.id) as string[]
+  const allowed = useAllowed("@matomezu/base:settings-set", { settings: [NOTE_BOARDS.id] }).ok
   const shown = boards.includes(project)
   const change = () =>
     perform("@matomezu/base:settings-set", {
@@ -124,7 +125,15 @@ function NotesRow({ project }: { project: string }) {
     })
   return (
     <Field label={t("show notes on the board")}>
-      {id => <Switch id={id} label={t("show notes on the board")} checked={shown} onChange={change} />}
+      {id => (
+        <Switch
+          id={id}
+          label={t("show notes on the board")}
+          checked={shown}
+          disabled={!allowed}
+          onChange={change}
+        />
+      )}
     </Field>
   )
 }
@@ -155,7 +164,7 @@ declare module "matomezu/catalog" {
 
 ### プロジェクトごとに違う状態を持つ
 
-数やゲームの盤面などをプロジェクトごとに持つときは、プロジェクトの ID を自分の ID にしたレコードに入れ、枠の中で `useRecord(COUNTER.id, project)` で読みます。コンポーネントの外の変数に置くと、全部のボードが同じ状態になります。`boundRecords` を書くと、プロジェクトを消したときにレコードも消えます。`NOTE` と同じように、`subjects` と `SubjectTable` と `messages.ts` にも足します。
+数やゲームの盤面などをプロジェクトごとに持つときは、プロジェクトの ID を自分の ID にしたレコードに入れ、枠の中で `useRecord(COUNTER.id, project)` で読みます。レコードがまだ無い間は `NO_RECORD` が返ります。作るアクションでは、`ctx.newId()` でなくプロジェクトの ID を `id` にします。コンポーネントの外の変数に置くと、全部のボードが同じ状態になります。`boundRecords` を書くと、プロジェクトを消したときにレコードも消えます。`NOTE` と同じように、`subjects` と `SubjectTable` と `messages.ts` にも足します。
 
 ```ts
 import { REMOVED } from "matomezu"
