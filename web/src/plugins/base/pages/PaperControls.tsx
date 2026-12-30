@@ -120,6 +120,7 @@ function PaperGrowFields({
       label={t("Variable page")}
       checked={growing}
       disabled={switchWhy !== NO_REFUSAL}
+      keepsValue
       onChange={on => onChange({ grows: on ? (choices[0] ?? true) : undefined })}
     />
   )

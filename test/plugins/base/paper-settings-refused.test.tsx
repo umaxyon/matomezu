@@ -34,13 +34,13 @@ test("入らない紙は、形が入らないか線だけが入らないかの�
   expect(option(A5.id).textContent).toContain("形が紙に入りません")
 })
 
-test("可変ページの切り替えは、形が入らなくなるか線だけが入らなければ押せず、その理由を下に添える", () => {
+test("可変ページの切り替えは、形が入らなくなるか線だけが入らなければ今の値のまま押せず、その理由を下に添える", () => {
   const over = { id: "over", item: "@matomezu/line:connector-line", from: "a", to: "c", props: {} }
   const wide = drawingPage("p1", { grows: "right-down", items: [box("a", 100, 100), box("b", 1300, 100)] })
   const top = drawingPage("p1", { items: [box("a", 100, 0), box("b", 300, 0), box("c", 500, 0), over] })
-  for (const [page, why] of [
-    [wide, "形が紙に入りません"],
-    [top, "線が紙に入りません"],
+  for (const [page, checked, why] of [
+    [wide, "true", "形が紙に入りません"],
+    [top, "false", "線が紙に入りません"],
   ] as const) {
     const store = renderScreen({ books: [testBook("b1", "ブック", [page])] })
     act(() => store.actions.openBook("s1", "b1"))
@@ -48,7 +48,7 @@ test("可変ページの切り替えは、形が入らなくなるか線だけ�
     fireEvent.click(screen.getByRole("menuitem", { name: "基本設定…" }))
     const dialog = screen.getByRole("dialog", { name: "基本設定" })
     const grow = within(dialog).getByRole("switch", { name: "可変ページにする" }) as HTMLButtonElement
-    expect(grow.disabled).toBe(true)
+    expect([grow.disabled, grow.getAttribute("aria-checked")]).toEqual([true, checked])
     expect(within(dialog).getByText(why)).toBeTruthy()
     cleanup()
   }

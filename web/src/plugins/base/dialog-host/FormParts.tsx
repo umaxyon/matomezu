@@ -389,18 +389,21 @@ export function Fields({
   )
 }
 
-// 入り切りのスイッチ（名前は label。切れていて押せない間は、入っていても切れて見せる）
+// 入り切りのスイッチ（名前は label）。押せない間（disabled）は、入っていても切れて見せる（親の設定が切れていて効かない項目など）。
+// keepsValue なら、押せない間も今の値のまま薄く見せる（値は効いているが、切り替えたら断られる項目）
 export function Switch({
   id,
   label,
   checked,
   disabled = false,
+  keepsValue = false,
   onChange,
 }: {
   id?: string
   label: string
   checked: boolean
   disabled?: boolean
+  keepsValue?: boolean
   onChange: (checked: boolean) => void
 }) {
   return (
@@ -410,7 +413,7 @@ export function Switch({
       role="switch"
       className={styles.switch}
       aria-label={label}
-      aria-checked={checked && !disabled}
+      aria-checked={checked && (keepsValue || !disabled)}
       disabled={disabled}
       onClick={() => onChange(!checked)}
     />

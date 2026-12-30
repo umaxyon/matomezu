@@ -924,6 +924,19 @@ test("本文を描くかは、切り替えたら書けない（refused が理由
   expect(asked).toContainEqual({ root: { showBody: true } })
 })
 
+test("本文を描いている根で、描くのをやめたら書けないなら、スイッチは入のまま押せない", () => {
+  const { store, id, book } = setup()
+  addTree(store, id, { caption: "根", body: "本文", showBody: true })
+  cleanup()
+  render(
+    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+      <TreeRootFields page={pagesOf(book())[0]!} disabled={false} refused={() => "紙に入りません"} />
+    </MatomezuProvider>,
+  )
+  const draw = screen.getByRole("switch", { name: "紙に描く" }) as HTMLButtonElement
+  expect([draw.disabled, draw.getAttribute("aria-checked")]).toEqual([true, "true"])
+})
+
 test("書く前の根の本文は書きかけ置き場に預け、書いたら外す", () => {
   const { store, id } = setup()
   addTree(store, id, { caption: "根" })
