@@ -4,7 +4,10 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
+	"os"
 	"slices"
 
 	"github.com/umaxyon/matomezu/internal/engine"
@@ -38,12 +41,25 @@ func (h *Hub) AIPageSizes(book string) func(page json.RawMessage) int {
 	if !ok || f.role != storage.RoleBackyard {
 		return plain
 	}
+	return sizesUntilTimeout(func(page json.RawMessage) (json.RawMessage, error) { return h.AIPage(page, book, engine.PartPage) }, plain)
+}
+
+// sizesUntilTimeout は、shown で AI に見せる形にしたページを plain で数える関数。shown が答えられないページは、渡したまま数える。
+// shown が 1 度打ち切られたら、残りのページは shown を呼ばずに数える（終わらないページの数だけ待たない）
+func sizesUntilTimeout(shown func(page json.RawMessage) (json.RawMessage, error), plain func(page json.RawMessage) int) func(page json.RawMessage) int {
+	stopped := false
 	return func(page json.RawMessage) int {
-		shown, err := h.AIPage(page, book, engine.PartPage)
-		if err != nil {
+		if stopped {
 			return plain(page)
 		}
-		return plain(shown)
+		made, err := shown(page)
+		if err != nil {
+			if stopped = errors.Is(err, engine.ErrTimedOut); stopped {
+				noteTimedOut("the size of a page", err)
+			}
+			return plain(page)
+		}
+		return plain(made)
 	}
 }
 
@@ -59,12 +75,18 @@ func (h *Hub) AIBinderBackground(page json.RawMessage) (json.RawMessage, error) 
 	return h.engine.AIBinderBackground(page)
 }
 
-// AIPageLook は、ページ 1 枚の部分 part の AI に見せる描いた結果（engine.AIPageLook。利用者の設定で文字の色の上書きを読む。ids が nil でなければその id の物だけ）を、read_page の答え answer に足した物
+// AIPageLook は、ページ 1 枚の部分 part の AI に見せる描いた結果（engine.AIPageLook。利用者の設定で文字の色の上書きを読む。ids が nil でなければその id の物だけ）を、read_page の答え answer に足した物。
+// 計算を打ち切ったら、描いた結果は 1 つも足さず、打ち切った事（timedOut）だけを足す
 func (h *Hub) AIPageLook(page json.RawMessage, ids []string, answer map[string]any, part engine.PagePart) (map[string]any, error) {
 	settings, _ := h.Data()
 	h.mu.Lock()
 	raw, err := h.engine.AIPageLook(page, settings, ids, engine.PageWhere{Src: hubSource{h}}, part)
 	h.mu.Unlock()
+	if errors.Is(err, engine.ErrTimedOut) {
+		noteTimedOut("the drawn results of a page", err)
+		answer["timedOut"] = timedOutAnswer()
+		return answer, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -76,6 +98,24 @@ func (h *Hub) AIPageLook(page json.RawMessage, ids []string, answer map[string]a
 		answer[key] = value
 	}
 	return answer, nil
+}
+
+// timedOutAnswer は、描いた結果の計算を打ち切った事を伝える、AI の答えの timedOut の値（seconds は待った秒数）
+func timedOutAnswer() map[string]int { return map[string]int{"seconds": engine.ReadTimeoutSec} }
+
+// noteTimedOut は、what の計算を打ち切った事を常駐のログに書く
+func noteTimedOut(what string, err error) {
+	fmt.Fprintf(os.Stderr, "engine: %s took over %d seconds and was stopped: %v\n", what, engine.ReadTimeoutSec, err)
+}
+
+// readFailed は、AI がページとブックを読む口の error err を答える。計算を打ち切ったのなら、matomezu の失敗でなく断り（timed-out）にする
+func readFailed(w http.ResponseWriter, err error) {
+	if errors.Is(err, engine.ErrTimedOut) {
+		noteTimedOut("a read for an AI", err)
+		http.Error(w, fmt.Sprintf("timed-out: a calculation this read needs did not end in %d seconds, so it was stopped and nothing is returned; a plugin may be the cause, and reading again may end the same way: tell the user", engine.ReadTimeoutSec), http.StatusGatewayTimeout)
+		return
+	}
+	http.Error(w, err.Error(), http.StatusInternalServerError)
 }
 
 // bookIDOf は、ステージエントリ entry がブックならその id（ブックの外のページ・バインダなら空）
@@ -112,7 +152,7 @@ func (o Options) aiPageOf(w http.ResponseWriter, want string) (entry stageEntry,
 	}
 	list, err := o.annotationsOf(entry.ID)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		readFailed(w, err)
 		return entry, nil, nil, false
 	}
 	return entry, page, list, true
@@ -128,7 +168,7 @@ func (o Options) aiPageBackground(w http.ResponseWriter, r *http.Request) {
 	}
 	shapes, has, err := o.Hub.AIBackgroundIDs(page)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		readFailed(w, err)
 		return
 	}
 	if !has {
@@ -172,7 +212,7 @@ func (o Options) answerAIPage(w http.ResponseWriter, r *http.Request, p aiPageRe
 	if r.URL.Query().Get("outline") != "" {
 		outlined, err := o.Hub.AIPageOutline(page, bookIDOf(entry), p.part)
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			readFailed(w, err)
 			return
 		}
 		writeJSON(w, map[string]any{"entry": entry, "folder": folder, "page": outlined, "version": o.Hub.PageVersion(want), "annotations": onPage})
@@ -184,7 +224,7 @@ func (o Options) answerAIPage(w http.ResponseWriter, r *http.Request, p aiPageRe
 			err = withoutFixes(out)
 		}
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			readFailed(w, err)
 			return
 		}
 		writeJSON(w, out)
@@ -192,7 +232,7 @@ func (o Options) answerAIPage(w http.ResponseWriter, r *http.Request, p aiPageRe
 	if item := r.URL.Query().Get("item"); item != "" {
 		found, ids, ok, err := o.Hub.AIItem(page, item, bookIDOf(entry), p.part)
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			readFailed(w, err)
 			return
 		}
 		if !ok {
@@ -208,7 +248,7 @@ func (o Options) answerAIPage(w http.ResponseWriter, r *http.Request, p aiPageRe
 	}
 	shown, err := o.Hub.AIPage(page, bookIDOf(entry), p.part)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		readFailed(w, err)
 		return
 	}
 	look(nil, map[string]any{"entry": entry, "folder": folder, "page": shown, "version": o.Hub.PageVersion(want), "annotations": onPage})

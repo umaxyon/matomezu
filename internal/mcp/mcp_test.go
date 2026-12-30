@@ -1019,7 +1019,7 @@ func (e *errAPI) Post(path string, _ any, h http.Header) (json.RawMessage, http.
 	return e.Get(path, h)
 }
 
-// 断り（常駐の 400・404 も）は isError にせず、常駐の文だけを返す（方法・パス・状態の行を出さない）。isError は matomezu の側の失敗（常駐のほかの状態・つながらない・答えが読めない）だけ
+// 断り（常駐の 400・404・504 も）は isError にせず、常駐の文だけを返す（方法・パス・状態の行を出さない）。isError は matomezu の側の失敗（常駐のほかの状態・つながらない・答えが読めない）だけ
 func TestARefusalIsNotAnErrorAndOnlyAFaultOfMatomezuIs(t *testing.T) {
 	host := func(code int, status string) error {
 		return &HostError{Method: "GET", Path: "api/ai/records?kind=x", Status: status, Code: code, Text: "there is no such kind or record: x"}
@@ -1032,6 +1032,7 @@ func TestARefusalIsNotAnErrorAndOnlyAFaultOfMatomezuIs(t *testing.T) {
 		isErr bool
 	}{
 		{"host 404", &errAPI{err: host(404, "404 Not Found")}, `"read_records","arguments":{"kind":"x"}`, "there is no such kind or record: x", false},
+		{"host 504", &errAPI{err: host(504, "504 Gateway Timeout")}, `"read_page","arguments":{"page":"x"}`, "there is no such kind or record: x", false},
 		{"host 400", &errAPI{err: host(400, "400 Bad Request")}, `"perform","arguments":{"action":"x.y","args":{}}`, "there is no such kind or record: x", false},
 		{"host 403", &errAPI{err: host(403, "403 Forbidden")}, `"read_records","arguments":{"kind":"x"}`, "GET api/ai/records?kind=x: 403 Forbidden there is no such kind or record: x", true},
 		{"host 500", &errAPI{err: host(500, "500 Internal Server Error")}, `"show","arguments":{"book":"b1"}`, "GET api/ai/records?kind=x: 500 Internal Server Error there is no such kind or record: x", true},
