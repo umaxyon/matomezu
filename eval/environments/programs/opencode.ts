@@ -4,7 +4,8 @@ import { createServer } from "node:net"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { STATE } from "../tool/place"
-import type { EnvProgram, Launch, Model, Place } from "./program"
+import { inTmux, screenOf, shows, typeIn } from "../tool/tmux"
+import { baseEnv, type EnvProgram, type Launch, type Model, type Place } from "./program"
 
 const DENIED = ["shell", "read", "grep", "glob", "edit", "write", "patch", "webfetch", "websearch", "subagent"]
 const OWN = ["HOME", "MATOMEZU_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"]
@@ -62,13 +63,7 @@ async function prepare(place: Place, model: Model): Promise<Record<string, strin
   writeFileSync(join(conf, "AGENTS.md"), "<!-- 環境の確かめ -->\n")
   writeFileSync(join(conf, "service.json"), JSON.stringify({ port: await freePort() }))
   return {
-    HOME: join(place.dir, "user"),
-    USER: process.env.USER ?? "user",
-    SHELL: "/bin/bash",
-    LANG: "ja_JP.UTF-8",
-    TERM: "xterm-256color",
-    PATH: `${place.bin}:/usr/local/bin:/usr/bin:/bin`,
-    MATOMEZU_HOME: place.home,
+    ...baseEnv(place),
     XDG_CONFIG_HOME: xdg("config"),
     XDG_STATE_HOME: xdg("state"),
     XDG_DATA_HOME: xdg("data"),
@@ -154,18 +149,27 @@ export const opencodeDesktop: EnvProgram = {
   },
 }
 
+const socketOf = (place: Place) => join(place.dir, "t")
+// 起動した直後は、モデルを読むまで「No provider selected」と出て、送ると AI の会社を選ぶ画面になる
+const ready = (screen: string) => /┃ +Build · (?!No provider)\S/.test(screen)
+
 export const opencodeTerminal: EnvProgram = {
   ...shared,
+  hands: {
+    type: (place, text) => typeIn(socketOf(place), text, ready),
+    shows: (place, text) => shows(socketOf(place), text),
+    quit: place => typeIn(socketOf(place), "/exit", ready),
+    screen: place => screenOf(socketOf(place)),
+  },
   title: "WSL の OpenCode 端末版",
   humanOpen: ["道具が出した tmux のコマンドを別の端末で打って、画面を開く"],
   humanReopen: "/exit で閉じる。道具がもう一度開いたら、同じ tmux のコマンドを打つ",
   prepare: async (place, model): Promise<Launch> => {
     const env = await prepare(place, model)
-    const socket = join(place.dir, "t")
+    const socket = socketOf(place)
     console.log(`画面を開くコマンド: tmux -S ${socket} attach`)
     // -D で前に居続けさせ、画面を閉じたら終わるようにする。2 度目からは、前の会話を開く
     const open = `if [ -e ${place.dir}/opened ]; then exec ${terminal()} -c; else touch ${place.dir}/opened; exec ${terminal()}; fi`
-    const wait = `tmux -S ${socket} new-session -d -x 140 -y 40 -c ${place.work} '${open}' && while tmux -S ${socket} has-session 2>/dev/null; do sleep 0.5; done`
-    return { cmd: ["/bin/sh", "-c", wait], env, own: OWN }
+    return { cmd: inTmux(socket, place.work, open), env, own: OWN }
   },
 }

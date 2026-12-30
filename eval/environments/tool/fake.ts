@@ -1,4 +1,4 @@
-// 偽のモデル: OpenAI 互換の口（SSE）で、決まった返事とツールの呼び出しだけを返す。何を返すかは Script が決め、道具（run.ts）が見た事を読む。
+// 偽のモデル: OpenAI の chat/completions と responses・Anthropic の messages の口（SSE）で、決まった返事とツールの呼び出しだけを返す。何を返すかは Script が決め、道具（run.ts）が見た事を読む。
 // 確かめるのは配線（MCP・フック・知らせ）だけ。モデルが自分で参加の仕方を見つけられるかは、本物のモデルで見る
 
 export interface Message {
@@ -28,6 +28,10 @@ const JOINED = "Workroom name: dev_work"
 // 開き直した窓に、人に打ってもらう文（窓が前の会話を出したかを見る）
 export const BACK = "もどりました"
 
+// 製品が会話の要約を頼む文の始まり
+const SUMMARIZE =
+  /^\s*(You MUST summarize|Create a (detailed )?summary|CRITICAL: Respond with TEXT ONLY|Your task is to create a detailed summary|You are performing a CONTEXT CHECKPOINT)/i
+
 export class Script {
   readonly calls = new Map<string, { kind: Order | "join"; code: string; session: string; result?: string }>()
   readonly sessions = new Set<string>()
@@ -53,12 +57,13 @@ export class Script {
   }
 
   decide(ask: Ask): Reply {
-    if (ask.tools.length === 0) return { say: "matomezu の環境の確かめ" } // 会話の題名など
     const last = ask.messages.at(-1)
-    if (last?.role === "user" && /^\s*(You MUST summarize|Create a (detailed )?summary)/i.test(textOf(last))) {
+    // 要約の頼みは、後ろに文脈の文が付く（Claude Code）ことも、ツールなしで来る（Codex）こともある
+    if (SUMMARIZE.test(textOf(ask.messages.filter(m => m.role === "user").at(-1) ?? { role: "user" }))) {
       this.summaries++
       return { say: "## Objective\n- matomezu の環境を確かめている\n\n## Work State\n- Active: 知らせを待っている" }
     }
+    if (ask.tools.length === 0) return { say: "matomezu の環境の確かめ" } // 会話の題名など
     this.sessions.add(ask.session)
     for (const m of ask.messages) {
       const call = m.role === "tool" && m.tool_call_id ? this.calls.get(m.tool_call_id) : undefined
@@ -101,9 +106,114 @@ export class Script {
       return {
         call: { id, name: "execute", args: JSON.stringify({ code: `return await tools.matomezu.${tool}(${JSON.stringify(args)})` }) },
       }
-    const name = ask.tools.find(t => t.startsWith("matomezu") && t.endsWith(`_${tool}`)) ?? `matomezu_${tool}`
+    const name = ask.tools.find(t => t.includes("matomezu") && t.endsWith(`_${tool}`)) ?? `matomezu_${tool}`
     return { call: { id, name, args: JSON.stringify(args) } }
   }
+}
+
+// 製品の通信の形ごとに、要求を Ask に読み、返事を SSE で書く
+interface Wire {
+  // biome-ignore lint/suspicious/noExplicitAny: 製品の要求の形
+  read(body: any, headers: Headers): Ask
+  write(model: string, reply: Reply): string
+}
+
+const completions: Wire = {
+  read: (body, headers) => ({
+    session: headers.get("x-session-id") ?? "",
+    messages: body.messages ?? [],
+    tools: (body.tools ?? []).map((t: { function: { name: string } }) => t.function.name),
+  }),
+  write: sse,
+}
+
+const events = (list: { type: string; [key: string]: unknown }[]) => list.map(e => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join("")
+
+// Anthropic の messages（Claude Code）。1 つの文の塊を 1 つの Message にし、ツールの結果は役 tool に直す
+const messages: Wire = {
+  read: (body, headers) => ({
+    session: headers.get("x-claude-code-session-id") ?? "",
+    messages: (body.messages ?? []).flatMap((m: { role: string; content: string | { type: string; text?: string; tool_use_id?: string; content?: Message["content"] }[] }) =>
+      typeof m.content === "string"
+        ? [{ role: m.role, content: m.content }]
+        : m.content.map(b =>
+            b.type === "tool_result"
+              ? { role: "tool", tool_call_id: b.tool_use_id, content: b.content }
+              : { role: m.role, content: b.text ?? "" },
+          ),
+    ),
+    tools: (body.tools ?? []).map((t: { name: string }) => t.name),
+  }),
+  write(model, reply) {
+    const say = "say" in reply
+    const block = say ? { type: "text", text: "" } : { type: "tool_use", id: reply.call.id, name: reply.call.name, input: {} }
+    const delta = say ? { type: "text_delta", text: reply.say } : { type: "input_json_delta", partial_json: reply.call.args }
+    const usage = { input_tokens: 1000, output_tokens: 10 }
+    const message = { id: `msg_${crypto.randomUUID()}`, type: "message", role: "assistant", model, content: [], stop_reason: null, stop_sequence: null, usage }
+    return events([
+      { type: "message_start", message },
+      { type: "content_block_start", index: 0, content_block: block },
+      { type: "content_block_delta", index: 0, delta },
+      { type: "content_block_stop", index: 0 },
+      { type: "message_delta", delta: { stop_reason: say ? "end_turn" : "tool_use", stop_sequence: null }, usage },
+      { type: "message_stop" },
+    ])
+  },
+}
+
+// OpenAI の responses（Codex）。MCP のツールは、サーバーごとの namespace の中に並ぶことがある
+interface ResponsesTool {
+  type: string
+  name?: string
+  tools?: { name: string }[]
+}
+const responses: Wire = {
+  read: (body, headers) => ({
+    session: headers.get("thread-id") ?? headers.get("session-id") ?? "",
+    messages: (body.input ?? []).flatMap((i: { type?: string; role?: string; content?: { text?: string }[]; call_id?: string; output?: Message["content"] }) =>
+      i.type === "function_call_output" || i.type === "custom_tool_call_output"
+        ? [{ role: "tool", tool_call_id: i.call_id, content: i.output }]
+        : i.role
+          ? (Array.isArray(i.content) ? i.content : []).map(c => ({ role: i.role as string, content: c.text ?? "" }))
+          : i.type === "function_call"
+            ? [{ role: "assistant", content: "" }]
+            : [],
+    ),
+    tools: (body.tools ?? []).flatMap((t: ResponsesTool) =>
+      t.tools ? t.tools.map(x => `${t.name}${NAMESPACE}${x.name}`) : [t.name ?? t.type],
+    ),
+  }),
+  write(_, reply) {
+    const id = crypto.randomUUID()
+    let item: object
+    if ("say" in reply)
+      item = { type: "message", id: `msg_${id}`, role: "assistant", status: "completed", content: [{ type: "output_text", text: reply.say, annotations: [] }] }
+    else {
+      const [space, name] = reply.call.name.split(NAMESPACE)
+      const tool = name ? { namespace: space, name } : { name: space }
+      item = { type: "function_call", id: `fc_${id}`, call_id: reply.call.id, ...tool, arguments: reply.call.args, status: "completed" }
+    }
+    const usage = { input_tokens: 1000, input_tokens_details: null, output_tokens: 10, output_tokens_details: null, total_tokens: 1010 }
+    return events([
+      { type: "response.created", response: { id } },
+      { type: "response.output_item.done", output_index: 0, item },
+      { type: "response.completed", response: { id, usage } },
+    ])
+  },
+}
+// namespace の中のツールの名前を 1 つの文字列で持つときの境
+const NAMESPACE = "\u0000_"
+
+// 口（path の終わり）に合う形で要求を読み、返事を決める。会話の口でなければ undefined
+// biome-ignore lint/suspicious/noExplicitAny: 製品の要求の形
+export function answer(script: Script, path: string, headers: Headers, body: any) {
+  const wire = Object.entries({ "/messages": messages, "/responses": responses, "/chat/completions": completions }).find(([end]) =>
+    path.endsWith(end),
+  )?.[1]
+  if (!wire) return undefined
+  const ask = wire.read(body, headers)
+  const reply = script.decide(ask)
+  return { ask, reply, sse: wire.write(body.model ?? "fake", reply) }
 }
 
 export interface Fake {
@@ -121,15 +231,10 @@ export function startFake(script: Script, log: (line: object) => void): Fake {
     async fetch(req) {
       if (req.method !== "POST") return Response.json({ object: "list", data: [] })
       last = performance.now()
-      const body = (await req.json()) as { model?: string; messages?: Message[]; tools?: { function: { name: string } }[] }
-      const ask: Ask = {
-        session: req.headers.get("x-session-id") ?? "",
-        messages: body.messages ?? [],
-        tools: (body.tools ?? []).map(t => t.function.name),
-      }
-      const reply = script.decide(ask)
-      log({ at: new Date().toISOString(), ...ask, reply })
-      return new Response(sse(body.model ?? "fake", reply), { headers: { "Content-Type": "text/event-stream" } })
+      const got = answer(script, new URL(req.url).pathname, req.headers, await req.json())
+      if (!got) return Response.json({ input_tokens: 1000 }) // 文の数を数える口など
+      log({ at: new Date().toISOString(), ...got.ask, reply: got.reply })
+      return new Response(got.sse, { headers: { "Content-Type": "text/event-stream" } })
     },
   })
   return { url: `http://127.0.0.1:${server.port}/v1`, quietFor: () => performance.now() - last, stop: () => server.stop(true) }

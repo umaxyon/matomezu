@@ -1,10 +1,11 @@
-// 取り込みの頼みの結果と、メモリの上限で AI か常駐が止まった知らせ（scripts/limit-hits.ts）の見張り。テスターが tester.ts と別に Claude Code のバックグラウンドで流し、書き出しの to（と host）へ text をそのまま send_message で送る（テスターの手順）。
+// 取り込みの頼みの結果と、メモリの上限で AI か常駐が止まった知らせ（scripts/limit-hits.ts）と、AI の新しい版の見回りの知らせ（scripts/ai-updates.ts）の見張り。テスターが tester.ts と別に Claude Code のバックグラウンドで流し、書き出しの to（と host）へ text をそのまま send_message で送る（テスターの手順）。
 //   bun scripts/merge-results.ts [--ack <id>...]   （main の worktree で）
 //   --ack: 前の書き出しの結果のうち、送り終えた物の id。消してから見張る（送る前に止まった物は次の書き出しにまた出る）
 // 送っていない結果があれば、その json（{ results: Message[] }）を標準出力に書いて終わる。無ければ出るまで待つ。
 // 並んだ頼みがあるのに片付け役が動いていなければ、起こし直す。待つ間は WATCH_EVERY_MS ごとに見張りの印を書く（merge-request.ts が古いと知らせる）
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { updatesWatch } from "./ai-updates"
 import { commonDir, git, mainWorktree } from "./git-main"
 import { limitWatch } from "./limit-hits"
 import { queueDir } from "./merge-queue"
@@ -43,6 +44,11 @@ async function watch(main: string, ack: string[]): Promise<void> {
     beatWatch(common)
     // 上限の見張りが落ちても、取り込みの結果は届ける
     await watchLimits().catch(e => console.error(`メモリの上限の見張りが落ちた: ${e instanceof Error ? e.message : e}`))
+    // 上限の見張りと GitHub の両方を待つと、印が古くなりうる
+    beatWatch(common)
+    await updatesWatch(common, main).catch(e =>
+      console.error(`AI の更新の見張りが落ちた: ${e instanceof Error ? e.message : e}`),
+    )
     const found = results(common)
     if (found.length > 0) {
       console.log(JSON.stringify({ results: found }, null, 2))

@@ -23,23 +23,33 @@ AI のプログラムの環境（製品 × OS × デスクトップ版・端末�
 
 ## 道具で流す
 
-今あるのは、WSL の OpenCode のデスクトップ版（`opencode-desktop`）と端末版（`opencode-terminal`）だけ。
+今あるのは、WSL の、Claude Code の端末版（`claude-terminal`）・Codex の端末版（`codex-terminal`）・OpenCode のデスクトップ版（`opencode-desktop`）と端末版（`opencode-terminal`）。
 
 ```sh
 bun eval/environments/run.ts opencode-terminal                    # 1〜6 を偽のモデルで
 bun eval/environments/run.ts opencode-terminal --model <モデル>   # 1 と 7 を本物のモデルで（今のモデルは opencode/deepseek-v4.1-flash-free。無料のままかを先に公式の頁で見る）
+bun eval/environments/run.ts opencode-terminal --auto             # 人の代わりに、道具が窓に打つ（端末版だけ。1 分ほど）
 bun eval/environments/run.ts opencode-terminal --rebuild          # コミットする前の Go・アクションの直しを試すとき（アクションを変えたら、先に bun run build:engine）
 ```
 
-- 要る物: Linux（WSL）、Go と bun、OpenCode の端末版（既定の置き場は `~/.opencode/bin/opencode`）と tmux、またはデスクトップ版の AppImage（公式の配布元から取り、空のフォルダで `--appimage-extract` で広げる）
+- 要る物: Linux（WSL）、Go と bun、Claude Code か Codex の端末版と tmux、OpenCode の端末版（既定の置き場は `~/.opencode/bin/opencode`）と tmux、またはデスクトップ版の AppImage（公式の配布元から取り、空のフォルダで `--appimage-extract` で広げる）
 - 試しの常駐の実行ファイルは、コミットが変わると自動で作り直す
-- デスクトップ版は、広げた AppImage のフォルダ（`AppRun` のある所）を `EVAL_OPENCODE_DESKTOP` で渡す。端末版の実行ファイルは `EVAL_OPENCODE` で変えられる
+- デスクトップ版は、広げた AppImage のフォルダ（`AppRun` のある所）を `EVAL_OPENCODE_DESKTOP` で渡す。端末版の実行ファイルは `EVAL_CLAUDE`・`EVAL_CODEX`・`EVAL_OPENCODE` で変えられる
 - 道具が「▶ 人がする事」を出したら、その操作をする。受け入れ・退室・送信・判定は道具がする。人の操作は 20 分まで待つ
 - 2 では、返事に出る合言葉を窓に打ち返す。字が崩れずに出ているかは人が見る
 - 終わると結果の表が出る。`docs/manual-checks.md` に日付を付けて写す。記録は `~/.local/state/matomezu-env/runs/<回>/` に残る（`model.jsonl` が偽のモデルに届いた要求）
 - 日本語の入力のソフトが無い WSL では、窓に文を貼り付けてよい（窓の入力欄から送っていれば、条件を満たす）
 - OpenCode のデスクトップ版で「変更は保存されません」と出た回は、開き直した窓のタブが空になる。プラグインを有効にし直し、左上の会話の一覧から前の会話を開けば続けられる（M-1003）
 - 途中でやめるときは、アプリを閉じてから道具を止める。残った物は、`MATOMEZU_HOME` がその回のフォルダを指すプロセスだけを止める
+
+### 道具が窓に打つとき（--auto）
+
+- 端末の画面を tmux の中で開き、入力欄に打って送り、画面の字を読む。API では送らないので、窓が動くかも確かめになる
+- 新しい版を、ふだんの物を更新せずに試すときは、配布物を一時フォルダに広げて、上の環境変数で渡す
+- 落ちた段の画面は、その回のフォルダの `screen-<段>.txt` に残る。起動の画面の言葉が変わって落ちることもあるので、連携が壊れたと決める前に見る
+- Codex は、クリアのあとも窓が前の会話を開いたままにする。前の会話が参加から外れたかは、窓を閉じてから「開き直しのあと」の段で見る
+- 起動のときの問いは、名前を知っている物（Codex のフックの承認）だけに答える。知らない問いが出たら、そこで落ちる
+- 色や並びなどの見た目は見ていない。初めて足す環境は、`--auto` なしで人が 1 回流す
 
 ### AI が窓に打つとき
 
@@ -50,7 +60,7 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 ### 気を付ける事
 
 - 設定・会話・保管庫フォルダが試しの場所を指していないと、道具は起動しない。ふだんのアプリ・会話・常駐には触らない
-- ふだんのサインインは使わない（設定のフォルダを分けるため）。`--model` には、サインインの要らないモデルを渡す
+- ふだんのサインインは使わない（設定のフォルダを分けるため）。`--model` には、サインインの要らないモデルを渡す。Claude Code と Codex は偽のモデルだけで流す（本物のモデルはサインインが要る）
 - 本物のモデルでは会話が外のサービスに送られる。会話のフォルダは空で、シェルとファイルのツールは禁止してある
 - WSL のデスクトップ版では、フォルダを選ぶ画面を開かない。WSLg が固まり、WSL の再起動が要ったことがある（M-0936）
 
@@ -58,7 +68,7 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 
 同じ段を、同じ条件で、手で流す。
 
-- 偽のモデルに差し替えられない製品（Claude Code・Codex・Antigravity・Grok Build）は、本物のモデルで 2〜6 を 1 回流し、7 は省く（3 を 1 文だけで頼むので、3 と 4 が 7 を兼ねる）。4 と 5 の返信は 5 分まで待つ
+- 偽のモデルに差し替えられない製品（Antigravity・Grok Build）は、本物のモデルで 2〜6 を 1 回流し、7 は省く（3 を 1 文だけで頼むので、3 と 4 が 7 を兼ねる）。4 と 5 の返信は 5 分まで待つ
 - 流す AI は、開発の常駐に参加している自分のワークルームから確かめる。受け入れと退室は、matomezu の画面で利用者がする
 
 | 段 | 手での流し方 |
@@ -80,4 +90,32 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 今の道具のままでは通らない所:
 
 - 道具は Linux だけで動く（`tool/place.ts` が `/proc` を読む。`run.ts` は OS の名前を Linux と書く）
-- 偽のモデル（`tool/fake.ts`）は OpenCode の要求の形に頼る: 会話の id のヘッダ `x-session-id`・ツール `execute`・要約と題名の依頼の見分け。ほかの製品では、ここも合わせる
+- 偽のモデル（`tool/fake.ts`）は、OpenCode（chat/completions）・Claude Code（messages）・Codex（responses）の要求の形に頼る: 会話の id のヘッダ・ツールの名前・要約と題名の依頼の見分け。ほかの製品では、ここも合わせる
+
+## 新しい版の見回り
+
+`updates/` は、AI のプログラムの新しい版を見に行き、配布物の中に、matomezu が頼っている名前（口・項目・画面の字）が残っているかを探す。起動はしない。M-1038 で作った。
+
+- 毎日、GitHub Actions（`.github/workflows/ai-updates.yml`）が流し、結果を artifact に残す。手元の見張り（`scripts/ai-updates.ts`。テスターの `merge-results.ts` の中）が 1 時間ごとに読み、main_manager に知らせる
+- 気づけるのは、名前が消えた事だけ。名前が同じで動きだけが変わった事には気づけない
+- 前の回と版も名前の一覧も同じ物は、取り直さない
+- 結果の表は、書庫のブック「AI の新しい版の見回り」にある。中身が変わると、見張りがテスターに書き直しを頼む（`.claude/tester.md` の「見回りの表」）
+- 人が新しい版で動きを確かめたら、`updates/checked.json` のその id の版を書き直す（確かめた中身は `docs/manual-checks.md` に書く）。main に入ると、表の「人」と色が変わる
+
+手元で流す（配布物は 1 つ 100〜750 MB。終わったら消す）:
+
+```sh
+EVAL_7ZZ=<7zz> bun eval/environments/updates/check.ts --only codex-   # id の頭で絞る。--out <結果.json>・--before <前の結果.json>・--jobs <数>
+```
+
+`7zz` は 7-Zip の公式の配布物（25.01 で確かめた）。Ubuntu の 7zip は Grok の dmg を開けない。
+
+| 結果 | 意味 | する事 |
+|---|---|---|
+| ok | 名前が全部在る | なし |
+| missing | 名前が消えた | matomezu のその所（`targets.ts` の `file`）を、新しい版で実際に動かして確かめる。動くなら `targets.ts` からその名前を外す。動かなければ起票する |
+| unreadable | 版か配布物を取れない・目当てのファイルが無い | 配布の形が変わったなら、`targets.ts` の `release` か `open` を直す |
+| version | 版だけを見る（配布物を開けない） | 人が動かして確かめる |
+
+- 知らせに「確かめた版だけで働く所がある」と出たら、新しい版でそこを確かめ、コードの版を直す
+- 頼る名前を足すときの決まりは `conventions/workflow.md` の「テスト」。`targets.ts` に足す前に、今の版の配布物で見つかるかを見る（見つからない名前は書かない）。コードから名前が無くなれば `test/eval/updates.test.ts` が落ちる
