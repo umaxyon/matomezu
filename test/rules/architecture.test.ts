@@ -718,7 +718,7 @@ test("アクターを利用者と決め打つ USER を読むのは、アクタ�
   expect(readers).toEqual([])
 })
 
-// 古い版の matomezu のプロセスは、更新のあとも動き続けて新しい常駐を使い、新しい matomezu を起こす（「常駐の入口とホストどうし」）。
+// 古い版の matomezu のプロセスは、更新のあとも動き続けて新しい常駐を使い、新しい matomezu を起こす（「常駐の入口とホストどうしのやり取り」）。
 // 頼る名前と形をコードから拾い、下の一覧 OLD_VERSION_PROMISES と照らす。消す・名前や型を変えると、リリースした matomezu が壊れる。
 // 足すときも、古い側が知らなくても今のまま動くかを確かめてから一覧に足す
 const goText = (dir: string, only = /./) =>
@@ -734,7 +734,7 @@ const goStructs = (text: string) =>
 
 // JSON の項目を「名前 型」で並べる（? は、値が無ければ書かない物。型だけの行は、その型の項目を全部持つ）
 const jsonFields = (body: string) =>
-  [...body.matchAll(/^[ \t]+(?:(\w+)|\w+[ \t]+(\S.*?)[ \t]+`json:"([^",]+)(,[^"]*)?"`.*)$/gm)]
+  [...body.matchAll(/^[ \t]+(?:(\*?(?:\w+\.)?\w+)|\w+[ \t]+(\S.*?)[ \t]+`json:"([^",]+)(,[^"]*)?"`.*)$/gm)]
     .filter(m => m[3] !== "-")
     .map(m => m[1] ?? `${m[3]}${/omit/.test(m[4] ?? "") ? "?" : ""} ${m[2]}`)
     .join(", ")
@@ -746,6 +746,10 @@ const jsonStructs = (text: string, names?: readonly string[]) =>
       .map(([name, body]) => [name, jsonFields(body)] as const)
       .filter(([, fields]) => fields !== ""),
   )
+
+// 関数とメソッドの名前 → 中の行
+const goFuncs = (text: string) =>
+  new Map([...text.matchAll(/^func (?:\([^)]*\) )?(\w+)\(.*\{\n([\s\S]*?)^\}/gm)].map(m => [m[1]!, m[2]!]))
 
 // 文字列の定数と変数（名前 → 値）
 const goStrings = (text: string) =>
@@ -801,16 +805,18 @@ function oldVersionPromises() {
     .filter(c => c.part || ["serve", "start", "use", "watch", "wsl-proxy"].includes(c.name))
   const pick = (all: Record<string, string>, test: (name: string) => boolean) =>
     Object.fromEntries(Object.entries(all).filter(([name]) => test(name)))
-  const queries = (files: RegExp) =>
-    [
-      ...new Set(
-        [
-          ...goText("internal/server", files).matchAll(
-            /(?:Query\(\)|\bq)(?:\.Get\("(\w+)"\)|\["(\w+)"\])|\bnumber\("(\w+)"\)/g,
-          ),
-        ].map(m => m[1] ?? m[2] ?? m[3]!),
-      ),
-    ].sort()
+  // エンドポイント(MCP)の口を受ける関数ごとの、読むクエリの名前（終わりが . の物は、後ろに名前が続く）
+  const queries = (text: string) =>
+    Object.fromEntries(
+      [...goFuncs(text)]
+        .map(([name, body]) => {
+          const read = body.matchAll(
+            /(?:Query\(\)|\bq)(?:\.Get\("(\w+)"\)|\["(\w+)"\])|\bnumber\("(\w+)"\)|"(\w+)": +&query\.|CutPrefix\(k, "(\w+\.)"\)/g,
+          )
+          return [name, [...new Set([...read].map(m => m.slice(1).find(Boolean)!))].sort()] as const
+        })
+        .filter(([, names]) => names.length > 0),
+    )
   return {
     files: {
       ...pick(goStrings(home), n =>
@@ -833,8 +839,10 @@ function oldVersionPromises() {
       .filter(c => !/^use (?!here)/.test(c))
       .sort(),
     commandAnswers: {
-      ...jsonStructs(cmd, ["hereInfo", "readerWake"]),
+      ...jsonStructs(cmd, ["hereInfo", "readerWake", "openChoiceLine"]),
       ...pick(strings, n => n === "watchChildEnv"),
+      // 知らせごとに起動する渡すコマンドが受ける環境変数
+      deliverEnvs: [...cmd.matchAll(/"(MATOMEZU_\w+)="\+w\./g)].map(m => m[1]!).sort(),
       exits: [...`${cmd}\n${goText("clients/claude-code/program")}`.matchAll(/^const (\w+Exit) = (\d+)/gm)]
         .map(m => `${m[1]} ${m[2]}`)
         .sort(),
@@ -843,7 +851,10 @@ function oldVersionPromises() {
       .map(m => `${m[1]} ${m[2]}${m[3] ? wire[m[3]] : ""}`)
       .filter(r => /^\w+ \/api\/(ai\/|ping$|stop$)/.test(r))
       .sort(),
-    queries: queries(/^(ai_.*|watch|search)\.go$/),
+    queries: {
+      ...queries(goText("internal/server", /^(ai_.*|watch|search)\.go$/)),
+      AICatalog: [...server.matchAll(/AICatalog\(r\.URL\.Query\(\)\["(\w+)"\]\)/g)].map(m => m[1]!),
+    },
     // 起こす知らせの流れ（SSE）の event の名前
     events: [...goText("internal/server", /^watch\.go$/).matchAll(/out\.send\("(\w+)"/g)].map(m => m[1]!).sort(),
     // MCP が答えから読む項目
@@ -861,6 +872,8 @@ function oldVersionPromises() {
       ...jsonStructs(aiwire),
       ...jsonStructs(server, ["Performed", "Show", "JoinRequest", "Joined", "MessageRequest", "MessageSent"]),
       ...jsonStructs(goText("internal/engine"), ["On", "BulkAction", "Fill"]),
+      // perform の頼みは、口の中の名前の無い構造体で受ける
+      aiPerform: jsonFields(/var p struct \{\n([\s\S]*?)^\t\}/m.exec(goFuncs(server).get("aiPerform")!)![1]!),
     },
   }
 }
@@ -975,7 +988,9 @@ const OLD_VERSION_PROMISES: Record<keyof ReturnType<typeof oldVersionPromises>, 
   commandAnswers: {
     hereInfo: "vault string, version string, distro? string, uses? bool",
     readerWake: "line int64, id string, text string, with? []string",
+    openChoiceLine: "running bool, url? string, *aiwire.OpenChoice",
     watchChildEnv: "MATOMEZU_WATCH_CHILD",
+    deliverEnvs: ["MATOMEZU_SESSION", "MATOMEZU_WAKE_ID"],
     exits: ["ModUnneededExit 4", "deliverAbsentExit 3", "deliverWokenExit 4", "watchReplacedExit 75"],
   },
   routes: [
@@ -1029,35 +1044,31 @@ const OLD_VERSION_PROMISES: Record<keyof ReturnType<typeof oldVersionPromises>, 
     "POST /api/ai/worktree-edit",
     "POST /api/stop",
   ],
-  queries: [
-    "ahead",
-    "area",
-    "before",
-    "breaks",
-    "clearIn",
-    "clearListed",
-    "folder",
-    "gap",
-    "host",
-    "hostSpace",
-    "id",
-    "ids",
-    "item",
-    "kind",
-    "kinds",
-    "limit",
-    "maxLine",
-    "maxNotice",
-    "name",
-    "offset",
-    "outline",
-    "refresh",
-    "scale",
-    "session",
-    "sessions",
-    "term",
-    "unlisted",
-  ],
+  queries: {
+    AICatalog: ["ids"],
+    aiAwaiting: ["session"],
+    aiBook: ["outline"],
+    aiFolder: ["folder"],
+    aiRecords: ["before", "id", "ids", "is.", "kind", "limit", "unlisted", "where."],
+    aiWatch: [
+      "ahead",
+      "breaks",
+      "clearIn",
+      "clearListed",
+      "gap",
+      "host",
+      "hostSpace",
+      "maxLine",
+      "maxNotice",
+      "refresh",
+      "session",
+      "sessions",
+    ],
+    aiWorkrooms: ["host", "name", "offset"],
+    answerAIPage: ["item", "outline"],
+    drawArgsOf: ["area", "scale"],
+    searchWith: ["kinds", "limit", "offset", "term", "unlisted"],
+  },
   events: ["refresh", "sessions", "wake"],
   answers: [
     "alive",
@@ -1231,6 +1242,8 @@ const OLD_VERSION_PROMISES: Record<keyof ReturnType<typeof oldVersionPromises>, 
       "action string, args json.RawMessage, on? *On, fill? []Fill, lang? string, ids? []string, now? string, today? string",
     Fill: "into string, result int, path? string",
     On: "book? string, page? string, record? string, subject? string",
+    aiPerform:
+      "action string, args json.RawMessage, on? *engine.On, actions? []engine.BulkAction, timeoutSec? int, versions? map[string]int64",
   },
 }
 
