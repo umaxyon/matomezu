@@ -87,8 +87,9 @@ function useImageView({ images, at: first }: ViewedImages): { title: string; act
         )}
       </>
     ),
+    // 全体に戻しても枠は焦点を持てるままにする（焦点が外れると、Escape が下の物に渡る）
     image: (
-      <div ref={frame} className={styles.frame} data-original={look !== undefined} tabIndex={look ? 0 : undefined}>
+      <div ref={frame} className={styles.frame} data-original={look !== undefined} tabIndex={look ? 0 : -1}>
         {id && (
           // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: キーでは題名の行のボタンで切り替える
           <img
@@ -97,6 +98,7 @@ function useImageView({ images, at: first }: ViewedImages): { title: string; act
             data-over={over}
             src={url(id)}
             alt=""
+            draggable={false}
             onLoad={e => {
               const { naturalWidth: w, naturalHeight: h } = e.currentTarget
               setNatural({ id, size: { w, h } })

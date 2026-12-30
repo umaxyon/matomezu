@@ -116,9 +116,9 @@ test("補足のテキストエリアに画像を貼ると添わり、［添付�
   await expect(page.getByRole("button", { name: "添付＋" })).toBeVisible()
 })
 
-test("窓より大きい添付画像は、開くと全体が収まり、押した所が元の大きさで見える。端までスクロールでき、もう一度押すと全体に戻る", {
-  tag: "@chromium",
-}, async ({ page }) => {
+test("窓より大きい添付画像は、開くと全体が収まり、押した所が元の大きさで見える。端までスクロールでき、もう一度押すと全体に戻る", async ({
+  page,
+}) => {
   await openFirstBook(page)
   const asked = await aiPerform(page, {
     action: "@matomezu/question:question-ask",
