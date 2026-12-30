@@ -4,7 +4,8 @@ package server
 // 参加を頼むと、参加者を作るアクションを行う（どのアクションかは、アクションの定義が runsWhenAIJoins で名乗る）。受け入れ済みの参加者が頼み直したら、頼み直しを書くアクション（役 rejoin-participant）を、利用者としてその参加者のレコードに行う（何を書き換えるかはアクションが決める）。利用者は、要求中の参加者を画面のしおりで見る。
 // 同じ AI（参加の id・link・ai と env と sessionName が同じ）の要求が答えを待っている間は、頼み直しを断る（already-requested）。ただし、その要求のセッションが終わっていれば、
 // 知らせずに要求を消して（セッションが終わったときに行うアクション。runsWhenAIEnds）、新しい要求を受ける。
-// 同じ ai・env・sessionName の受け入れ済みの参加者がいれば、その参加者を使う（already-participating）。ただし、その参加者のセッションが終わっていれば、退室させて新しい要求を受ける。
+// 同じ ai・env・sessionName の受け入れ済みの参加者がいれば、その参加者を使う（already-participating）。ただし、その参加者のセッションが終わっていれば、退室させずに新しい要求を受ける
+// （ワークルームの名前を書いていなければ、その参加者のワークルームの続きの要求にする）。
 // 参加者・ワークルームはアクションの結果（レコード）が持つ。ここが持つ常駐だけが持つ参加者の記録はアクションを通さない記録で、参加者の id ごとに
 //   - 最後に呼ばれた時刻（参加者が決まった /api/ai の呼び出しのたびに更新。前に窓に知らせてから callsAnnounceGap 以上たっていたときだけ、置き場所に書いて窓に知らせる）
 //   - セッション id（join のときに MCP が添えるか、ターンの始まりの AI のフックが結ぶ。置き場所に残す）と、それを結んだ所（join の MCP か、ターンの始まりの AI のフックか）
@@ -30,7 +31,7 @@ package server
 // 参加の id かセッション id を添えるときは、ブランチ（X-Matomezu-Branch。値は URL エンコードで、git が無い・リポジトリでない・ブランチに居ないなら空）も添える。
 // 呼び出しがモデルを運ぶ AI なら、モデル（X-Matomezu-Model。値は URL エンコード）も添える。AI のプログラムのプロセス id（X-Matomezu-Host）とその範囲の印（X-Matomezu-Host-Space）は join も含めていつも添える。
 //
-//	POST /api/ai/join  {"ai", "model", "env", "sessionName", "link", "sessionId", "workroom", "adeWorkspace", "aiUi"} 参加を頼む。{"ok", "participant"}、または弾いた理由 {"ok": false, "reason", "detail"}
+//	POST /api/ai/join  {"ai", "model", "env", "sessionName", "link", "sessionId", "workroom", "adeWorkspace", "aiUi", "repository"} 参加を頼む。{"ok", "participant"}、または弾いた理由 {"ok": false, "reason", "detail"}
 //
 // workroom は、AI が続けたい（またはその名前で始めたい）ワークルームの名前。その名前の受け入れ済みの参加者がいて、生きていれば断る（workroom-in-use）。
 // そうでなければ、名前を添えた参加の要求を出す。引き継ぐか新しく始めるかは、利用者が受け入れのダイアログで選ぶ。
@@ -64,6 +65,7 @@ type participantNote struct {
 	Effort          string            `json:"effort,omitempty"`          // AI のフックが知らせた、モデルの effort（high など。分からないか、effort の無いモデルなら空）
 	ContextUse      aiwire.ContextUse `json:"contextUse,omitzero"`       // 結んだセッションの今のコンテキストの量（AI のフックが知らせた。分からなければ noContextUse で省く。context_use.go）
 	Branch          string            `json:"branch,omitempty"`          // MCP が添えた git のブランチ
+	Repository      string            `json:"repository,omitempty"`      // 参加の頼みに MCP が添えた、作業フォルダに Git のリポジトリがあるか（aiwire.RepositoryFound・RepositoryNone。分からなければ空）
 	Host            string            `json:"host,omitempty"`            // AI のプログラムのプロセス id（MCP とフックが添える）
 	HostSpace       string            `json:"hostSpace,omitempty"`       // Host が通じる範囲の印（Host と一緒に書く。分からなければ空）
 	WakeHost        string            `json:"wakeHost,omitempty"`        // 送り先エッジの AI のプログラムのプロセス id（join の頼みに MCP が添え、プロセスが替わるとフックが移す。followHost。結び直しには使わない。watch.go）
@@ -85,7 +87,7 @@ type participantNote struct {
 
 // live は、窓に知らせる参加者の様子（モデルとブランチと、結んだセッションのコンテキストの量と、名乗ったリフレッシュリクエストのやり方と、起動し直さないと部品か MCP の本体の更新が入らないか。空は省く）
 func (n participantNote) live() participantLive {
-	l := participantLive{Model: n.Model, Effort: n.Effort, Branch: n.Branch, ContextUse: n.ContextUse, RefreshModes: n.RefreshModes}
+	l := participantLive{Model: n.Model, Effort: n.Effort, Branch: n.Branch, Repository: n.Repository, ContextUse: n.ContextUse, RefreshModes: n.RefreshModes}
 	if n.ClientUpdate.pendingRestart() || n.MCPExeReplaced {
 		l.PendingUpdate = updateByRestart
 	}
@@ -100,6 +102,7 @@ type participantLive struct {
 	Model         string            `json:"model,omitempty"`
 	Effort        string            `json:"effort,omitempty"`
 	Branch        string            `json:"branch,omitempty"`
+	Repository    string            `json:"repository,omitempty"`
 	Wake          string            `json:"wake,omitempty"`
 	ContextUse    aiwire.ContextUse `json:"contextUse,omitzero"`
 	RefreshModes  []string          `json:"refreshModes,omitempty"`
@@ -114,7 +117,7 @@ type participantLive struct {
 
 // equal は、様子 l と o が同じか（RefreshModes は並びで比べる。項目を足したら、ここにも足す）
 func (l participantLive) equal(o participantLive) bool {
-	return l.Model == o.Model && l.Effort == o.Effort && l.Branch == o.Branch && l.Wake == o.Wake && l.ContextUse == o.ContextUse &&
+	return l.Model == o.Model && l.Effort == o.Effort && l.Branch == o.Branch && l.Repository == o.Repository && l.Wake == o.Wake && l.ContextUse == o.ContextUse &&
 		slices.Equal(l.RefreshModes, o.RefreshModes) && l.PendingUpdate == o.PendingUpdate && l.Stalled == o.Stalled &&
 		l.WaitingWakes == o.WaitingWakes && l.AskingPermission == o.AskingPermission &&
 		l.WorkingUnreached == o.WorkingUnreached
@@ -211,6 +214,7 @@ type JoinRequest struct {
 	Workroom        string `json:"workroom"`
 	AdeWorkspace    string `json:"adeWorkspace"` // AI が動いている ADE のワークスペースの名前（MCP が clients/ade の部品に訊いて添える。分からなければ空）
 	AiUi            string `json:"aiUi"`         // 利用者がその会話と話している AI の UI（MCP が clients の部品で決めて添える。分からなければ空。値は参加の要求のアクションが確かめる）
+	Repository      string `json:"repository"`   // AI の作業フォルダに Git のリポジトリがあるか（MCP が添える。aiwire.RepositoryFound・RepositoryNone。空と知らない値は、分からない）
 	Participant     string `json:"-"`
 	Host            string `json:"-"` // AI のプログラムのプロセス id（MCP が X-Matomezu-Host で添える。送り先エッジに書く物。watch.go）
 	HostSpace       string `json:"-"` // Host が通じる範囲の印（X-Matomezu-Host-Space）
@@ -427,7 +431,7 @@ func (h *Hub) AIJoin(req JoinRequest) (Joined, error) {
 	if done, ok, err := h.joinByPass(req, ids, roomID, occupant); ok || err != nil {
 		return done, err
 	}
-	wanted := req.Workroom // 続きを頼むワークルームの名前（同じセッション名の、会話の終わった参加者のワークルームのときもある）
+	wanted := req.Workroom // 続きを頼むワークルームの名前（書いていなければ、同じセッション名の、会話の終わった参加者のワークルームのときもある）
 	if !continuing && req.Participant == "" && req.SessionName != "" {
 		for _, s := range records {
 			if !s.sitting() || s.AI != req.AI || s.Env != req.Env || s.SessionName != req.SessionName {
@@ -435,10 +439,13 @@ func (h *Hub) AIJoin(req JoinRequest) (Joined, error) {
 			}
 			if s.State != stateRequested {
 				// 同じセッション名の参加者の会話が終わっていれば（チャットスレッドが分からない AI のプログラムで、会話を切り替えて join し直したときなど）、
-				// 退室させずに、その参加者のワークルームの続きの要求にする（利用者が画面で引き継ぐか新しく始めるかを選ぶ）。
+				// 退室させずに、名前を書いていない頼みを、その参加者のワークルームの続きの要求にする（利用者が画面で引き継ぐか新しく始めるかを選ぶ）。
 				// 「参加済み」と答えると、頼んだ会話は参加の id を受け取れず、前の参加者も使えないまま止まる
 				if h.wakeState(s.ID) == engine.WakeEnded {
 					h.recheckWakes()
+					if req.Workroom != "" {
+						continue // 名前を書いた頼みは、書いた名前のまま
+					}
 					rooms, err := h.workrooms()
 					if err != nil {
 						return Joined{}, err

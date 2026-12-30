@@ -195,6 +195,9 @@ export const ES_TASKBOARD = {
     "{count} elementos ya están en este matomezu fuera del proyecto",
   "@matomezu/taskboard:Someone is changing this project in another window. Try again when it is done.":
     "Alguien está cambiando este proyecto en otra ventana. Vuelva a intentarlo cuando termine.",
+  "@matomezu/taskboard:This matomezu does not take {count} of its images. They are left out of the import.":
+    "Este matomezu no acepta {count} de las imágenes. Se omiten en la importación.",
+  "@matomezu/taskboard:Where the images are": "Dónde están las imágenes",
   "@matomezu/taskboard:This is not a project archive": "Este no es un archivo de proyecto",
   "@matomezu/taskboard:A newer matomezu exported this file. Update matomezu.":
     "Una versión más reciente de matomezu exportó este archivo. Actualice matomezu.",
@@ -257,6 +260,9 @@ export const ES_TASKBOARD = {
   "@matomezu/taskboard:Lanes": "Carriles",
   "@matomezu/taskboard:Project name": "Nombre del proyecto",
   "@matomezu/taskboard:Ticket prefix": "Prefijo de tareas",
+  "@matomezu/taskboard:Ticket prefix help":
+    "Cada ticket que se crea en el proyecto recibe automáticamente un número de 4 cifras. Puedes ponerle delante hasta 3 letras y, tras ellas, un guion (p. ej., ABC-0001).",
+  "@matomezu/taskboard:About the ticket prefix": "Acerca del prefijo",
   "@matomezu/taskboard:Required": "Obligatorio",
   "@matomezu/taskboard:Used by another project": "Usado por otro proyecto",
   "@matomezu/taskboard:Up to 3 letters and a hyphen": "Hasta 3 letras y un guion",

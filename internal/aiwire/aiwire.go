@@ -59,6 +59,12 @@ const BulkMax = 10
 // MCP はこの数に切って添え、常駐は超えた頼みを断る
 const AdeWorkspaceMax = 120
 
+// 参加の頼みが添える、AI の作業フォルダに Git のリポジトリがあるか（分からなければ添えない）
+const (
+	RepositoryFound = "found" // ある
+	RepositoryNone  = "none"  // 無い
+)
+
 // AI 間メッセージを受けたときの、いつ渡るか（send_message の答えの delivers）
 const (
 	DeliversNow      = "now"       // 起こす知らせを渡せる matomezu watch がつながっていて、すぐ渡す

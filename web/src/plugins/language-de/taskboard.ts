@@ -198,6 +198,9 @@ export const DE_TASKBOARD = {
     "{count} Elemente darin sind in diesem matomezu bereits außerhalb des Projekts vorhanden",
   "@matomezu/taskboard:Someone is changing this project in another window. Try again when it is done.":
     "Jemand ändert dieses Projekt in einem anderen Fenster. Versuchen Sie es erneut, wenn die Änderung abgeschlossen ist.",
+  "@matomezu/taskboard:This matomezu does not take {count} of its images. They are left out of the import.":
+    "Dieses matomezu nimmt {count} der Bilder nicht an. Sie werden beim Import ausgelassen.",
+  "@matomezu/taskboard:Where the images are": "Wo die Bilder sind",
   "@matomezu/taskboard:This is not a project archive": "Das ist kein Projektarchiv",
   "@matomezu/taskboard:A newer matomezu exported this file. Update matomezu.":
     "Ein neueres matomezu hat diese Datei exportiert. Aktualisieren Sie matomezu.",
@@ -260,6 +263,9 @@ export const DE_TASKBOARD = {
   "@matomezu/taskboard:Lanes": "Bahnen",
   "@matomezu/taskboard:Project name": "Projektname",
   "@matomezu/taskboard:Ticket prefix": "Aufgabenpräfix",
+  "@matomezu/taskboard:Ticket prefix help":
+    "Jedes Aufgabenticket im Projekt bekommt automatisch eine 4-stellige Nummer. Davor können bis zu 3 Buchstaben stehen, danach auch ein Bindestrich (z. B. ABC-0001).",
+  "@matomezu/taskboard:About the ticket prefix": "Zum Präfix",
   "@matomezu/taskboard:Required": "Erforderlich",
   "@matomezu/taskboard:Used by another project": "Von einem anderen Projekt verwendet",
   "@matomezu/taskboard:Up to 3 letters and a hyphen": "Bis zu 3 Buchstaben und ein Bindestrich",

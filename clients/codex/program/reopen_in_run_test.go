@@ -71,3 +71,18 @@ func TestInExec(t *testing.T) {
 		t.Error("InExec is true for a conversation without a record")
 	}
 }
+
+// 会話の作業フォルダは、一番新しいターンの物（作ったときのフォルダではない。ターンが無ければ分からない）
+func TestWorkDir(t *testing.T) {
+	made := `{"type":"session_meta","payload":{"cwd":"/made"}}` + "\n"
+	home := codexHome(t, made+`{"type":"turn_context","payload":{"cwd":"/first"}}`+"\n"+`{"type":"turn_context","payload":{"cwd":"/now"}}`+"\n"+`{"type":"event_msg","payload":{}}`+"\n")
+	if got := WorkDir(home, rolloutSession); got != "/now" {
+		t.Errorf("WorkDir = %q", got)
+	}
+	if got := WorkDir(codexHome(t, made), rolloutSession); got != "" {
+		t.Errorf("WorkDir before the first turn = %q", got)
+	}
+	if got := WorkDir(home, ""); got != "" {
+		t.Errorf("WorkDir of no conversation = %q", got)
+	}
+}

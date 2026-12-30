@@ -15,6 +15,7 @@ import {
 } from "react"
 import { EmojiText } from "../text/EmojiText"
 import { FLOATING_WINDOW } from "../utils/floating"
+import { Spinner } from "../utils/Spinner"
 import { LARGE_SIZE } from "./Dialog"
 import styles from "./Dialog.module.css"
 
@@ -309,7 +310,11 @@ export function Waiting({
     <ModalFrame
       message={message}
       detail={late ? [...(detail ?? []), ...late.lines] : detail}
-      content={<span className={styles.spinner} role="status" aria-label={message} />}
+      content={
+        <div className={styles.waiting}>
+          <Spinner label={message} />
+        </div>
+      }
       focus={keep}
     >
       {late ? (

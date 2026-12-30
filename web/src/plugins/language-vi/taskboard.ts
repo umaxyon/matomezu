@@ -193,6 +193,9 @@ export const VI_TASKBOARD = {
     "{count} thứ trong tệp đã có trên matomezu này, ngoài dự án",
   "@matomezu/taskboard:Someone is changing this project in another window. Try again when it is done.":
     "Có người đang thay đổi dự án này ở cửa sổ khác. Hãy thử lại khi họ làm xong.",
+  "@matomezu/taskboard:This matomezu does not take {count} of its images. They are left out of the import.":
+    "matomezu này không nhận {count} hình ảnh. Chúng sẽ bị bỏ ra khi nhập.",
+  "@matomezu/taskboard:Where the images are": "Nơi có hình ảnh",
   "@matomezu/taskboard:This is not a project archive": "Đây không phải tệp lưu trữ dự án",
   "@matomezu/taskboard:A newer matomezu exported this file. Update matomezu.":
     "Tệp này do matomezu mới hơn xuất ra. Hãy cập nhật matomezu.",
@@ -254,6 +257,9 @@ export const VI_TASKBOARD = {
   "@matomezu/taskboard:Lanes": "Cột",
   "@matomezu/taskboard:Project name": "Tên dự án",
   "@matomezu/taskboard:Ticket prefix": "Tiền tố ticket",
+  "@matomezu/taskboard:Ticket prefix help":
+    "Mỗi ticket tạo trong dự án được tự động đánh số 4 chữ số. Bạn có thể đặt tối đa 3 chữ cái phía trước, và thêm dấu gạch nối sau các chữ cái (ví dụ: ABC-0001).",
+  "@matomezu/taskboard:About the ticket prefix": "Giải thích tiền tố",
   "@matomezu/taskboard:Required": "Bắt buộc",
   "@matomezu/taskboard:Used by another project": "Dự án khác đang dùng",
   "@matomezu/taskboard:Up to 3 letters and a hyphen": "Tối đa 3 chữ cái và một dấu gạch nối",

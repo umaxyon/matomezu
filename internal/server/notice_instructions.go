@@ -67,9 +67,16 @@ func (h *Hub) noticeSuffixHeld(event, room, id string) string {
 	return ""
 }
 
+// instructedHeld は、知らせ it に、続ける指示を、今の送り先の参加者で選んで足した写し（待つ間に送り先やその指示が変わることがあるので、キューの it には足さず、渡す直前に呼ぶ。h.mu を持って呼ぶ）。
 // 改行を受ける通り道は head と body、ほかは line を送る。どちらも送り手の本文を閉じたあと、印のない別の行に置く
-func (h *Hub) withMessageInstructions(it *wakeItem) {
-	extra := h.noticeSuffixHeld("message", "", it.participant)
+func (h *Hub) instructedHeld(it wakeItem) wakeItem {
+	if it.event == "" {
+		return it
+	}
+	extra := h.shortMarkedHeld(h.noticeSuffixHeld(it.event, "", it.participant))
 	it.line += extra
-	it.body += extra
+	if it.kind == wakeMessage {
+		it.body += extra
+	}
+	return it
 }

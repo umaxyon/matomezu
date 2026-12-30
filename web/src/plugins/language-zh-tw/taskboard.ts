@@ -189,6 +189,9 @@ export const ZH_TW_TASKBOARD = {
     "其中 {count} 項已存在於此 matomezu 的專案之外",
   "@matomezu/taskboard:Someone is changing this project in another window. Try again when it is done.":
     "有人正在其他視窗變更此專案。請待對方完成後再試。",
+  "@matomezu/taskboard:This matomezu does not take {count} of its images. They are left out of the import.":
+    "此 matomezu 不接受其中 {count} 張圖片，匯入時會將其略過。",
+  "@matomezu/taskboard:Where the images are": "圖片所在位置",
   "@matomezu/taskboard:This is not a project archive": "這不是專案封存檔",
   "@matomezu/taskboard:A newer matomezu exported this file. Update matomezu.":
     "此檔案由較新的 matomezu 匯出。請更新 matomezu。",
@@ -248,6 +251,9 @@ export const ZH_TW_TASKBOARD = {
   "@matomezu/taskboard:Lanes": "泳道",
   "@matomezu/taskboard:Project name": "專案名稱",
   "@matomezu/taskboard:Ticket prefix": "任務前綴",
+  "@matomezu/taskboard:Ticket prefix help":
+    "在專案中建立任務工單時，會自動指派 4 位數字編號。編號前最多可加 3 個英文字母，字母後還可加連字號（例如 ABC-0001）。",
+  "@matomezu/taskboard:About the ticket prefix": "前綴說明",
   "@matomezu/taskboard:Required": "必填",
   "@matomezu/taskboard:Used by another project": "已被其他專案使用",
   "@matomezu/taskboard:Up to 3 letters and a hyphen": "最多 3 個字母加連字號",

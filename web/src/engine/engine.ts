@@ -66,6 +66,7 @@ import {
   unexpiredOf,
 } from "./annotations"
 import {
+  archiveBooksUsingOf,
   archiveImportOf,
   archivePreviewOf,
   archiveScopeOf,
@@ -749,6 +750,8 @@ const settingsForAI = (catalog: CoreCatalog, settings: Settings): Settings => ({
   archiveStagedPagesOf(assembled, input)
 ;(globalThis as { matomezuArchiveStagedBooks?: (input: string) => string }).matomezuArchiveStagedBooks = input =>
   archiveStagedBooksOf(input)
+;(globalThis as { matomezuArchiveBooksUsing?: (input: string) => string }).matomezuArchiveBooksUsing = input =>
+  archiveBooksUsingOf(assembled, input)
 ;(globalThis as { matomezuArchiveStagedScope?: (input: string) => string }).matomezuArchiveStagedScope = input =>
   archiveStagedScopeOf(assembled, input)
 // 読んだプロジェクトアーカイブの、インポートの下見（core/archive-import.ts。入力は archive.ts の archivePreviewOf）

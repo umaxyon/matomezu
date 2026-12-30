@@ -2,6 +2,7 @@
 
 import { archiveScope } from "../core/archive"
 import {
+  booksUsingAssets,
   type ImportHere,
   importable,
   importPreview,
@@ -78,6 +79,16 @@ export function archiveStagedBooksOf(input: string): string {
   const given = JSON.parse(input) as Pick<StagedArchive, "books" | "folders">
   const { rows, found } = stagedBooks(given)
   return JSON.stringify({ rows, folders: given.folders.map(f => f.body), ...found })
+}
+
+// engine.ts の matomezuArchiveBooksUsing の中身: アセット assets を指すレコード records とページ pages のあるブックの題名
+export function archiveBooksUsingOf(of: Assembled, input: string): string {
+  const { assets, books, folders, records, pages } = JSON.parse(input) as Pick<StagedArchive, "books" | "folders"> & {
+    assets: string[]
+    records: StagedRow[]
+    pages: { id: string; body: unknown }[]
+  }
+  return JSON.stringify(booksUsingAssets(of.catalog.core, { books, folders }, { records, pages }, assets))
 }
 
 // engine.ts の matomezuArchiveStagedScope の中身: アーカイブの中身が、中身だけで組んだ範囲と同じか

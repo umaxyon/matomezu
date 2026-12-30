@@ -187,6 +187,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:window",
       "@matomezu/base:dialog-host",
       "@matomezu/base:menu-host",
+      "@matomezu/base:busy-host",
       "@matomezu/base:toast-host",
       "@matomezu/base:tour-host",
       "@matomezu/base:stale-build",
@@ -230,6 +231,10 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/workflow:welcome-step",
       "@matomezu/project-glossary:welcome-step",
       "@matomezu/taskboard:first-project-admin-step",
+    ],
+    "@matomezu/taskboard:new-project-steps": [
+      "@matomezu/workflow:welcome-step",
+      "@matomezu/project-glossary:welcome-step",
     ],
     "@matomezu/taskboard:workflow-view": ["@matomezu/workflow:workflow"],
     "@matomezu/workflow:workflow-tools": ["@matomezu/model-trial:workflow-trial-button"],

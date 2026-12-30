@@ -196,6 +196,35 @@ export interface Pasted {
 // 写しをページに貼ったページ。貼れなければ、わけを名指す断り: 写しが使えない（ブックで使えないアイテム・テーマ・写せない形・壊れた線。どの形・線か）・
 // 入れる先が無いか子を持てない・紙に収まらない・ほかの形を動かすことになる（crowd が push でない）・空きが無い
 export function pasted(catalog: CoreCatalog, page: ItemPage, newId: () => string, args: PasteArgs): Pasted | Declined {
+  const ready = readyToPaste(catalog, page, newId, args)
+  if (isDeclined(ready)) return ready
+  const { parent, size, tryAt } = ready
+  const tried = triedAt(catalog, page, {
+    parent,
+    size,
+    at: args.at,
+    push: args.crowd === "push",
+    what: "they do",
+    tryAt,
+  })
+  if (isDeclined(tried)) return tried
+  return { next: tried.next, items: ready.items, at: tried.at }
+}
+
+interface ReadyToPaste {
+  parent: ShapeParent // 入れる先
+  size: Size // 写しの範囲の大きさ
+  items: string[] // 貼る根の形の id
+  tryAt: (at: Point) => { next: ItemPage; moved: readonly string[] } | null // 範囲の左上を at にして貼ったページと、動いたほかの形。貼れなければ null
+}
+
+// 写しを確かめて id を振り直し、場所を決めれば貼れるようにする（場所をいくつも試すときに、確かめを 1 回で済ませる）
+function readyToPaste(
+  catalog: CoreCatalog,
+  page: ItemPage,
+  newId: () => string,
+  args: Pick<PasteArgs, "parent" | "shapes" | "connectors">,
+): ReadyToPaste | Declined {
   if (args.shapes.length === 0) return declined("there are no shapes to paste")
   const labels = args.shapes.map((raw, i) => labelOf(raw, "shape", `shapes[${i}]`))
   const parsed: PlacedShape[] = []
@@ -226,7 +255,6 @@ export function pasted(catalog: CoreCatalog, page: ItemPage, newId: () => string
   const holds = holdsChildren(catalog, page, parent)
   if (holds !== HOLDS_CHILDREN) return holds
   const grows = new Set(parent === PAGE_ITSELF ? [] : [parent, ...ancestorsOf(page, parent)])
-  // 範囲の左上を at にして貼ったページと、動いたほかの形
   const tryAt = (at: Point) => {
     let placed: ItemPage | typeof CANNOT_PLACE = page
     for (const s of copy.shapes) {
@@ -243,16 +271,7 @@ export function pasted(catalog: CoreCatalog, page: ItemPage, newId: () => string
     const withLines = { ...placed, items: [...pageItemsOf(placed), ...copy.connectors] }
     return { next: withLines, moved: movedShapes(catalog, page, placed, new Set(), grows) }
   }
-  const tried = triedAt(catalog, page, {
-    parent,
-    size: box.size,
-    at: args.at,
-    push: args.crowd === "push",
-    what: "they do",
-    tryAt,
-  })
-  if (isDeclined(tried)) return tried
-  return { next: tried.next, items: copy.shapes.map(s => s.id), at: tried.at }
+  return { parent, size: box.size, items: copy.shapes.map(s => s.id), tryAt }
 }
 
 // 貼る場所 asked（写しの範囲の左上）に収まらないときの、収まる一番近い場所。asked に貼れるならそこ。
@@ -267,16 +286,13 @@ export function nearestPaste(
   const size = clipSize(catalog, clip)
   if (!size) return null
   let n = 0
-  const fits = (at: Point) => {
-    const done = pasted(catalog, page, () => `fit${n++}`, {
-      ...(parent === PAGE_ITSELF ? {} : { parent }),
-      at,
-      crowd: "push",
-      shapes: clip.shapes,
-      connectors: clip.connectors,
-    })
-    return "next" in done
-  }
+  const ready = readyToPaste(catalog, page, () => `fit${n++}`, {
+    ...(parent === PAGE_ITSELF ? {} : { parent }),
+    shapes: clip.shapes,
+    connectors: clip.connectors,
+  })
+  if (isDeclined(ready)) return null
+  const fits = (at: Point) => ready.tryAt(at) !== null
   if (fits(asked)) return asked
   const spot = freeAt(catalog, page, parent, size, fits)
   return spot && stepToward(asked, spot, fits)

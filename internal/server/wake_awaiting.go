@@ -65,7 +65,7 @@ func (h *Hub) wakeOnAwaited(awaited []engine.Awaited) {
 		line := userPayloadHead() + " " + count + ". Answer each as its kind says (see actions). " + awaitedWhere(refs)
 		// 読み先の id はキューに入れるときに短くする。参加の知らせの字数で途中を切らず、改行だけつぶす
 		line = strings.Join(strings.Fields(line), " ")
-		h.enqueueWake(wakeItem{participant: id, kind: wakeAwaiting, line: line + h.noticeSuffixHeld("note", "", id), asUser: true, awaited: refs})
+		h.enqueueWake(wakeItem{participant: id, kind: wakeAwaiting, line: line, event: "note", asUser: true, awaited: refs})
 	}
 }
 

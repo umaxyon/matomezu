@@ -33,6 +33,7 @@ const row = (over: Partial<WorkroomRow>): WorkroomRow => ({
   model: NO_MODEL,
   effort: NO_EFFORT,
   branch: NO_BRANCH,
+  repository: "unknown",
   aiUi: NO_AI_UI,
   calledAt: NOT_CALLED,
   wake: "none",
