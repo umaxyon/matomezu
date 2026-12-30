@@ -544,6 +544,8 @@ func (h *Hub) noteConnected(id string, heard *peerHeard) {
 		}
 		if done, err := h.performHostRoleWith(markPairedHostConnected, args, r.ID, taken); err != nil || !done.OK {
 			fmt.Fprintln(os.Stderr, "hosts: could not write that the paired host is connected:", err, done.Detail)
+		} else if taken != nil {
+			h.countPeerAvatarLocked(id, len(heard.picture.Bytes))
 		}
 	}
 }
