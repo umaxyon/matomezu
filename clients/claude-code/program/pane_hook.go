@@ -84,7 +84,7 @@ func startPaneTool(out io.Writer, hook agenthook.Input, s PaneServer) {
 		return
 	}
 	use := ReadPaneUse(hook.ToolName, hook.ToolInput, s.Screen)
-	b, _ := json.Marshal(aiwire.PaneCall{Step: aiwire.PaneToolStart, Session: hook.SessionID, Host: hook.Host, Call: hook.ToolUseID, Touches: use.Touches, Types: use.Types, Opens: use.Opens, Seconds: use.Seconds})
+	b, _ := json.Marshal(aiwire.PaneCall{Step: aiwire.PaneToolStart, Session: hook.SessionID, Host: hook.Host, HostSpace: agenthook.HostSpace(hook.Host), Call: hook.ToolUseID, Touches: use.Touches, Types: use.Types, Opens: use.Opens, Seconds: use.Seconds})
 	answer, err := s.Send(b)
 	var marks aiwire.PaneMarks
 	if err == nil {
