@@ -101,7 +101,10 @@ export interface WindowActions {
   withRecordsOf(refs: readonly RecordAt[], run: () => void): void
   // レコード refs を、返した関数を呼ぶまで全部持つ（ビューが描いている間だけ持つ。ui/record-hooks.ts の useWholeRecord）
   holdRecords(refs: readonly RecordAt[]): () => void
-  closeDialog(): void
+  closeDialog(): void // 開いているダイアログを閉じる（holdDialog で受け持つ物がある間は閉じない）
+  // 開いているダイアログを、返した関数を呼ぶまで閉じさせない（利用者が決めるまで先へ進めない所だけ。利用者が先へ進めない間は手放す）。
+  // ほかのダイアログに替わるときと、開いた場所が無くなるときは、受け持っていても無くなる
+  holdDialog(): () => void
   // 開いているダイアログの下書きを置く（NO_DIALOG_PREVIEW で消す）。ダイアログを閉じると下書きも消える
   previewDialog(preview: DialogPreview | typeof NO_DIALOG_PREVIEW): void
   submitDialog(): void // 開いているダイアログに、決めるように頼む（枠が中身の form を送る）
@@ -324,6 +327,7 @@ export const REFUSED_WINDOW_ACTIONS: WindowActions = {
   withRecordsOf: NOTHING,
   holdRecords: () => NOTHING,
   closeDialog: NOTHING,
+  holdDialog: () => NOTHING,
   previewDialog: NOTHING,
   submitDialog: NOTHING,
   pressKey: () => false,
@@ -366,6 +370,7 @@ const WINDOW_ACTIONS: { readonly [K in keyof WindowActions]: true } = {
   withRecordsOf: true,
   holdRecords: true,
   closeDialog: true,
+  holdDialog: true,
   previewDialog: true,
   submitDialog: true,
   pressKey: true,

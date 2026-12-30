@@ -18,66 +18,43 @@
   color: var(--skin-text);
 }
 
-/* 参加を受け入れたときのダイアログに足す所 */
-.welcome {
+/* プロジェクトを作るダイアログの題 */
+.dialogTitle {
+  margin: 12px 0 4px;
+  font-size: 18px;
+  font-weight: bold;
+}
+
+/* プロジェクト作成ステッパーの枠。段を進めても高さが変わらないよう下限を持つ（低い窓では縮める） */
+.frame {
   box-sizing: border-box;
-  width: 688px;
-  max-width: 100%;
-  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-top: 12px;
-  padding: 12px 14px;
+  gap: 12px;
+  width: 688px;
+  max-width: 100%;
+  min-height: min(398px, calc(100vh - 334px));
+  padding: 20px 22px;
   border: 1px solid var(--skin-border);
   border-radius: 6px;
   background: var(--skin-surface-muted);
+  overflow-wrap: anywhere;
   text-align: left;
 }
-.welcomeTitle {
-  margin: 0;
-  font-weight: bold;
-}
-.welcomeText {
-  margin: 0;
-}
-.welcomeButtons {
-  flex-wrap: wrap;
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
-}
-.welcomeDoneLine {
-  position: relative;
-  padding-left: 1.2em;
-  margin: 0;
-  color: var(--skin-success);
-}
-.welcomeDoneLine::before {
-  position: absolute;
-  left: 0;
-  content: "✓ ";
-}
-.welcomeDone {
-  margin: 4px 0 0;
-  font-size: 1.1em;
-  font-weight: bold;
-  color: var(--skin-accent);
-  text-align: center;
-}
-.welcomeSummary {
+/* 完了の段に並べる、済んだ事 */
+.summary {
   margin: 0;
   padding-left: 1.2em;
 }
-.welcomeSummary li::marker {
+.summary li::marker {
   content: "✓ ";
   color: var(--skin-success);
 }
 
-/* ウェルカムステッパーの段の並び: 丸どうしを線でつなぐ（線は丸の後ろの段の左半分と前の段の右半分に引く） */
+/* プロジェクト作成ステッパーの段の並び: 丸どうしを線でつなぐ（線は丸の後ろの段の左半分と前の段の右半分に引く） */
 .stepper {
   display: flex;
-  margin: 4px 0;
+  margin: 0 0 8px;
   padding: 0;
   list-style: none;
 }
@@ -130,13 +107,4 @@
 .step[data-state="current"] .stepTitle {
   color: var(--skin-accent);
   font-weight: bold;
-}
-.welcomeStepTitle {
-  margin: 4px 0 0;
-  font-weight: bold;
-}
-.welcomeNote {
-  margin: 0;
-  color: var(--skin-text-muted);
-  font-size: 0.9em;
 }

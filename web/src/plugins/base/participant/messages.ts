@@ -109,7 +109,7 @@ export const PARTICIPANT_MESSAGES = defineMessages({
   Welcome: { en: "Welcome", ja: "ようこそ" },
   "How to use matomezu": { en: "How to use matomezu", ja: "使い方はこちら" },
   "Help Center": { en: "Help Center", ja: "ヘルプセンター" },
-  "{name} joined": { en: "{name} joined", ja: "{name} が参加しました" },
+  "Joined {name}": { en: "Joined “{name}”", ja: "「{name}」に参加しました" },
   "The participant is not here any more": { en: "The participant is not here any more", ja: "参加者はもういません" },
   "Accept by taking over": { en: "Accept by taking over", ja: "引き継いで受け入れる" },
   "Accept a participant": { en: "Accept a participant", ja: "参加者を受け入れる" },

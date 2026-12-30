@@ -23,7 +23,7 @@ const BUTTON = defineWidget({
 })
 const STEP = defineWidget({
   id: kit.name("welcome-step"),
-  slots: ["@matomezu/taskboard:first-project-steps"],
+  slots: ["@matomezu/taskboard:first-project-steps", "@matomezu/taskboard:new-project-steps"],
   title: kit.message("Git"),
   view: GitStep,
 })

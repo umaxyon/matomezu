@@ -59,6 +59,7 @@ export function PrefixFields({
     <>
       <Field
         label={t("Ticket prefix")}
+        help={{ text: t("Ticket prefix help"), label: t("About the ticket prefix") }}
         aside={
           s.prefixMissing ? (
             <Required text={t("Required")} />

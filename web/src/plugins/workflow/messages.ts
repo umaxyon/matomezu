@@ -116,6 +116,8 @@ export const WORKFLOW_MESSAGES = defineMessages({
   "Save workflow": { en: "Save workflow", ja: "ワークフローを保存" },
   "Delivery review": { en: "Delivery review", ja: "納品の確認" },
   Git: { en: "Git usage", ja: "Git の使い方" },
+  "Choose Git": { en: "Choose how to use Git", ja: "Git の使い方を選んでください" },
+  "Go on": { en: "Next", ja: "次へ" },
   direct: { en: "Edit the main branch directly", ja: "本線のブランチを直接編集" },
   merge: {
     en: "Create a branch per ticket and merge it into the main branch when done",

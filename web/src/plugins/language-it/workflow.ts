@@ -102,6 +102,8 @@ export const IT_WORKFLOW = {
   "@matomezu/workflow:Save workflow": "Salva flusso di lavoro",
   "@matomezu/workflow:Delivery review": "Verifica della consegna",
   "@matomezu/workflow:Git": "Uso di Git",
+  "@matomezu/workflow:Choose Git": "Scegli come usare Git",
+  "@matomezu/workflow:Go on": "Avanti",
   "@matomezu/workflow:direct": "Modifica direttamente il branch principale",
   "@matomezu/workflow:merge": "Crea un branch per ticket e a lavoro finito uniscilo al principale",
   "@matomezu/workflow:pr": "Crea un branch per ticket, poi a lavoro finito fai il push su GitHub e apri una PR",

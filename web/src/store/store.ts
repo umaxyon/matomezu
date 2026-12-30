@@ -337,10 +337,21 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     openDialog: (at, id, ...args) => {
       if (!defs.catalog.store.dialogs.has(id)) fail("E108", { id })
       const place = placeOpenedFrom(at)
-      if (place) setState({ dialog: { id, ...place, args: args[0], submitted: 0, preview: NO_DIALOG_PREVIEW } })
+      if (place)
+        setState({ dialog: { id, ...place, args: args[0], submitted: 0, held: [], preview: NO_DIALOG_PREVIEW } })
     },
     closeDialog: () => {
-      if (getState().dialog) setState({ dialog: null })
+      if (getState().dialog?.held.length === 0) setState({ dialog: null })
+    },
+    holdDialog: () => {
+      const { dialog } = getState()
+      if (!dialog) return () => {}
+      const mine = {}
+      setState({ dialog: { ...dialog, held: [...dialog.held, mine] } })
+      return () => {
+        const now = getState().dialog
+        if (now?.held.includes(mine)) setState({ dialog: { ...now, held: now.held.filter(h => h !== mine) } })
+      }
     },
     previewDialog: preview => {
       const { dialog } = getState()
