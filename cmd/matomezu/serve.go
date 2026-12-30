@@ -328,8 +328,10 @@ func (c *serveCmd) Run() error {
 			return err
 		}
 	}
-	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
+	unsent := &unsentConns{}
+	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second, ConnState: unsent.follow}
 	srv.RegisterOnShutdown(hub.CloseAll)
+	srv.RegisterOnShutdown(unsent.close)
 	if err := h.WriteServer(home.Server{URL: url, Token: token, PID: os.Getpid(), Version: version, Engine: engine.Print()}); err != nil {
 		return err
 	}
@@ -349,7 +351,7 @@ func (c *serveCmd) Run() error {
 		lostErr = fmt.Errorf("lost the connection to the database %s: the server stopped", db)
 		fmt.Fprintln(os.Stderr, lostErr)
 	}
-	shut, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	shut, cancel := context.WithTimeout(context.Background(), shutdownWait)
 	defer cancel()
 	if err := srv.Shutdown(shut); err != nil {
 		return err
@@ -669,13 +671,10 @@ func stopServer(h *home.Home, s *home.Server) error {
 	if _, err := call(s, http.MethodPost, "api/stop"); err != nil {
 		return err
 	}
-	for range 50 {
-		if up, err := counterpartRunning(u); err != nil || up == nil {
-			return err
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-	return errors.New("the server did not stop")
+	return waitStopped(stopWait, func() (bool, error) {
+		up, err := counterpartRunning(u)
+		return up != nil, err
+	})
 }
 
 // stopLocal は、この保管庫の立っている常駐 s を止め、鍵が空くまで待つ
@@ -683,13 +682,7 @@ func stopLocal(h *home.Home, s *home.Server) error {
 	if _, err := call(s, http.MethodPost, "api/stop"); err != nil {
 		return err
 	}
-	for range 50 {
-		if up, err := h.Running(); err != nil || !up {
-			return err
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-	return errors.New("the server did not stop")
+	return waitStopped(stopWait, h.Running)
 }
 
 // shootPage は、見えない形で起こしたブラウザに url を描かせて撮る（AI に頼まれてページを描く。見つからなければ server.ErrNoBrowser を包む）
