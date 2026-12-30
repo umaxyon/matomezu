@@ -3,6 +3,7 @@ import { expect, test } from "bun:test"
 import { answer, BACK, type Message, order, Script, sse } from "../../eval/environments/tool/fake"
 import { outside } from "../../eval/environments/tool/guard"
 import { FAKE_STEPS, type Result, report, type Step, stopsAt, verdict } from "../../eval/environments/tool/steps"
+import { FREE, KEYS, keysym } from "../../eval/environments/tool/xvfb"
 
 const all = (failed: Step[] = []): Result[] =>
   FAKE_STEPS.map(step => ({ step, ok: !failed.includes(step), seconds: 1, note: "a|b\nc" }))
@@ -187,6 +188,52 @@ test("Codex の要約の頼みは、ツールが無くても題名の頼みと�
     },
   )
   expect(script.summaries).toBe(1)
+})
+
+test("Codex のデスクトップ版の形: 入力の中のツールを読み、exec の JavaScript から呼ぶ", () => {
+  const input = [
+    {
+      type: "additional_tools",
+      role: "developer",
+      tools: [{ type: "namespace", name: "functions", tools: [{ name: "exec" }, { name: "wait" }] }],
+    },
+    { type: "custom_tool_call", call_id: "c0" },
+    { type: "custom_tool_call_output", call_id: "c0", output: [{ type: "input_text", text: "済み" }] },
+    { type: "message", role: "user", content: [{ type: "input_text", text: order("ping", "zz") }] },
+  ]
+  const { ask, data } = asked("/responses", { "thread-id": "t1" }, { stream: true, input })
+  expect(ask?.messages.map(m => m.role)).toEqual(["assistant", "tool", "user"])
+  const { item } = data.find(e => e.type === "response.output_item.done")
+  expect(item).toMatchObject({ type: "custom_tool_call", namespace: "functions", name: "exec" })
+  expect(item.input).toContain('await tools.mcp__matomezu__send_message({"to":"tester"')
+  // 題名の頼みにも同じツールが付くが、会話とは数えない
+  const title = asked(
+    "/responses",
+    { "thread-id": "t2" },
+    { stream: true, input, text: { format: { type: "json_schema" } } },
+  )
+  expect(title.script.sessions.size).toBe(0)
+})
+
+test("決まり文だけで起こされたら、matomezu のツールを呼んで中身を読む", () => {
+  const { script } = asked(
+    "/responses",
+    { "thread-id": "t1" },
+    {
+      tools: [
+        { type: "namespace", name: "mcp__matomezu", tools: [{ name: "list_workrooms" }, { name: "send_message" }] },
+      ],
+      input: [{ role: "user", content: "matomezu: You have a notice. Call any matomezu tool to read it.\n" }],
+    },
+  )
+  expect([...script.calls.values()].map(c => c.kind)).toEqual(["read"])
+})
+
+test("窓に打つ字は、Unicode の番号のキーにする。割り当てるキーは、修飾キーと Enter などに重ならない", () => {
+  expect(keysym("a")).toBe(0x61)
+  expect(keysym("あ")).toBe(0x01003042)
+  const taken = [...Object.values(KEYS), 22, 37, 50, 62, 64, 66, 77, 108] // Backspace・Ctrl・Shift・Alt・CapsLock・NumLock
+  expect(FREE.filter(k => taken.includes(k))).toEqual([])
 })
 
 test("Grok Build の形: MCP のツールを、サーバーと名前を渡して呼ぶ", () => {

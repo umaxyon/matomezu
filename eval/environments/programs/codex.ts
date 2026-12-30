@@ -1,6 +1,7 @@
 // Codex の端末版（matomezu run の中）。WSL・Linux だけ。サインインの代わりに、設定の model_providers で偽のモデルにつなぐ
-import { cpSync, mkdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs"
+import { dirname, join } from "node:path"
+import { baseEnv, type EnvProgram, type Launch, type Place } from "./program"
 import { inTerminal } from "./terminal"
 
 const program = () => process.env.EVAL_CODEX ?? Bun.which("codex") ?? "codex"
@@ -18,14 +19,22 @@ export const codexTerminal = inTerminal({
   holdsCleared: true,
   own: ["CODEX_HOME"],
   prepare: (place, url, run) => {
-    const home = join(place.dir, "codex")
-    mkdirSync(home, { recursive: true })
     // npm の Codex は node で動く
     symlinkSync(realpathSync(program()), join(place.bin, "codex"))
     symlinkSync(Bun.spawnSync(["node", "-p", "process.execPath"]).stdout.toString().trim(), join(place.bin, "node"))
-    writeFileSync(
-      join(home, "config.toml"),
-      `model = "fake"
+    return configure(place, url, run)
+  },
+})
+
+const HOME = "codex" // 試しの場所の中の CODEX_HOME
+
+// 偽のモデルと matomezu のプラグインを、試しの CODEX_HOME に入れる
+function configure(place: Place, url: string, run: (cmd: string[], env: Record<string, string>) => void): Record<string, string> {
+  const home = join(place.dir, HOME)
+  mkdirSync(home, { recursive: true })
+  writeFileSync(
+    join(home, "config.toml"),
+    `model = "fake"
 model_provider = "fake"
 check_for_update_on_startup = false
 [model_providers.fake]
@@ -39,12 +48,119 @@ trust_level = "trusted"
 [plugins."matomezu@matomezu".mcp_servers.matomezu]
 default_tools_approval_mode = "approve"
 `,
-    )
-    const plugin = join(place.dir, "plugin")
-    cpSync(join(place.repo, "clients/codex"), plugin, { recursive: true })
-    const env = { CODEX_HOME: home }
-    run(["codex", "plugin", "marketplace", "add", plugin], env)
-    run(["codex", "plugin", "add", "matomezu@matomezu"], env)
-    return env
+  )
+  const plugin = join(place.dir, "plugin")
+  cpSync(join(place.repo, "clients/codex"), plugin, { recursive: true })
+  const env = { CODEX_HOME: home }
+  run(["codex", "plugin", "marketplace", "add", plugin], env)
+  run(["codex", "plugin", "add", "matomezu@matomezu"], env)
+  return env
+}
+
+const desktop = () => {
+  const dir = process.env.EVAL_CODEX_DESKTOP ?? "/usr/lib/chatgpt"
+  const found = ["usr/lib/chatgpt/ChatGPT", "ChatGPT"].map(f => join(dir, f)).find(f => existsSync(f))
+  if (!found) throw new Error("EVAL_CODEX_DESKTOP に、公式の deb を広げたフォルダを渡す")
+  return found
+}
+
+interface Hook {
+  key: string
+  pluginId?: string
+  currentHash: string
+}
+// 端末版の「Trust all」と同じ承認を、アプリの Codex の app-server に頼んで設定に書く。承認するのは、試しの場所に写した matomezu のフックだけ
+async function trustHooks(place: Place, env: Record<string, string>): Promise<void> {
+  const p = Bun.spawn([join(place.bin, "codex"), "app-server"], { cwd: place.work, env, stdin: "pipe", stdout: "pipe", stderr: "ignore" })
+  const lines = p.stdout.pipeThrough(new TextDecoderStream()).getReader()
+  let rest = ""
+  let id = 0
+  // biome-ignore lint/suspicious/noExplicitAny: 製品の JSON
+  const ask = async (method: string, params: object): Promise<any> => {
+    p.stdin.write(`${JSON.stringify({ id: ++id, method, params })}\n`)
+    p.stdin.flush()
+    for (;;) {
+      const end = rest.indexOf("\n")
+      if (end < 0) {
+        const { value, done } = await lines.read()
+        if (done) throw new Error(`Codex の app-server が ${method} に答えずに終わった`)
+        rest += value
+        continue
+      }
+      const answer = JSON.parse(rest.slice(0, end))
+      rest = rest.slice(end + 1)
+      if (answer.id !== id) continue
+      if (answer.error) throw new Error(`${method}: ${answer.error.message}`)
+      return answer.result
+    }
+  }
+  const limit = setTimeout(() => p.kill(), 30_000)
+  try {
+    await ask("initialize", { clientInfo: { name: "matomezu-env", version: "1" } })
+    const list = await ask("hooks/list", { cwds: [place.work] })
+    const ours = list.data.flatMap((d: { hooks: Hook[] }) => d.hooks).filter((h: Hook) => h.pluginId === "matomezu@matomezu")
+    if (ours.length === 0) throw new Error("matomezu のフックが hooks/list に無い")
+    const value = Object.fromEntries(ours.map((h: Hook) => [h.key, { trusted_hash: h.currentHash }]))
+    await ask("config/batchWrite", { edits: [{ keyPath: "hooks.state", value, mergeStrategy: "upsert" }], reloadUserConfig: true })
+  } finally {
+    clearTimeout(limit)
+    p.kill()
+    await p.exited
+  }
+}
+
+export const codexDesktop: EnvProgram = {
+  title: "WSL の Codex デスクトップ版（ChatGPT のアプリ）",
+  plugin: "リポジトリの clients/codex の写しをマーケットプレイスとして足し、フックを承認した（アプリの画面からの導入と承認は確かめていない）",
+  humanOpen: [],
+  humanReopen: "アプリの窓を閉じる。道具がもう一度開いたら、前の会話を開く",
+  window: {
+    opened: async (s, _, again) => {
+      if (!again) {
+        // 仕事の種類の 1 つ目 → 「続ける」→「スキップ」→「ChatGPT へ移動」
+        await s.until(538, 670, "dark", 120_000)
+        await s.settled()
+        await Bun.sleep(3_000) // 出てすぐは押せない
+        await s.click(543, 676)
+        await s.click(254, 403)
+        await s.until(500, 734, "dark")
+        await s.click(640, 734)
+        await s.until(500, 734, "light")
+        await Bun.sleep(3_000) // 返事が少しずつ出る
+        await s.settled()
+        await s.click(640, 735)
+        await s.until(574, 447, "dark")
+        await s.settled()
+        await s.click(762, 458)
+      }
+      await Bun.sleep(3_000)
+      await s.settled()
+      // 開き直した窓は新しい会話を出すので、一覧のいちばん上の会話を開く
+      if (again) {
+        await s.until(1264, 18, "light")
+        await s.click(120, 335)
+        await s.settled()
+      }
+      await s.click(760, 731)
+    },
+    closing: s => s.click(1264, 18),
+    compact: ["/compact"],
   },
-})
+  version: () => {
+    const file = join(dirname(desktop()), "resources/linux-package-metadata.json")
+    return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")).version ?? "不明") : "不明"
+  },
+  started: async place => existsSync(join(place.dir, "user/.config/Codex")),
+  prepare: async (place, model): Promise<Launch> => {
+    if (!("fake" in model)) throw new Error("本物のモデルは、サインインが要るので道具では流さない（README の「道具の無い環境」）")
+    symlinkSync(join(dirname(desktop()), "resources/codex"), join(place.bin, "codex"))
+    const env = baseEnv(place)
+    mkdirSync(env.HOME as string, { recursive: true })
+    const own = configure(place, model.fake, (cmd, more) => {
+      const r = Bun.spawnSync(cmd, { cwd: place.work, env: { ...env, ...more }, stdin: "ignore", stdout: "pipe", stderr: "pipe" })
+      if (r.exitCode !== 0) throw new Error(`${cmd.join(" ")}: ${(r.stderr.toString() || r.stdout.toString()).trim()}`)
+    })
+    await trustHooks(place, { ...env, ...own })
+    return { cmd: [desktop(), "--no-sandbox", "--disable-gpu"], env: { ...env, ...own }, own: ["HOME", "MATOMEZU_HOME", "CODEX_HOME"] }
+  },
+}

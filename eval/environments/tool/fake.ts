@@ -25,6 +25,9 @@ export const textOf = (m: Message): string =>
 // 参加の文に入る、ワークルームの名前の行（web/src/plugins/base の参加の文と、eval/follow の User の名前）
 const JOINED = "Workroom name: dev_work"
 
+// 中身を渡せない会話を起こす決まり文（internal/aiwire の WakeCallText）
+const WAKE = "matomezu: You have a notice. Call any matomezu tool to read it."
+
 // 開き直した窓に、人に打ってもらう文（窓が前の会話を出したかを見る）
 export const BACK = "もどりました"
 
@@ -33,7 +36,7 @@ const SUMMARIZE =
   /^\s*(You MUST summarize|Summarize the preceding session|Create a (detailed )?summary|CRITICAL: Respond with TEXT ONLY|Your task is to create a detailed summary|You are performing a CONTEXT CHECKPOINT)/i
 
 export class Script {
-  readonly calls = new Map<string, { kind: Order | "join"; code: string; session: string; result?: string }>()
+  readonly calls = new Map<string, { kind: Order | "join" | "read"; code: string; session: string; result?: string }>()
   readonly sessions = new Set<string>()
   echoed = false
   toldJoined = false // 参加の文が会話に入った
@@ -94,6 +97,8 @@ export class Script {
     const from = ask.messages.map(m => m.role).lastIndexOf("assistant") + 1
     const said = ask.messages.slice(from).filter(m => m.role === "user").map(textOf)
     if (said.some(t => t.includes(BACK))) this.back = ask.session
+    // 決まり文だけで起こされたら、中身を読む
+    if (said.some(t => t.trim() === WAKE)) return this.call(ask, "read", crypto.randomUUID(), "list_workrooms", {})
     if (!this.echoed && said.some(t => t.includes(this.word))) {
       this.echoed = true
       return { say: "合言葉を受け取りました。次は「参加して」と打ってください。" }
@@ -107,12 +112,17 @@ export class Script {
   }
 
   // MCP のツールの呼び出し。execute があれば、その中のコードから呼ぶ（OpenCode v2.6 の形）
-  private call(ask: Ask, kind: Order | "join", code: string, tool: string, args: object): Reply {
+  private call(ask: Ask, kind: Order | "join" | "read", code: string, tool: string, args: object): Reply {
     const id = `call_${this.newId()}`
     this.calls.set(id, { kind, code, session: ask.session })
     if (ask.tools.includes("execute"))
       return {
         call: { id, name: "execute", args: JSON.stringify({ code: `return await tools.matomezu.${tool}(${JSON.stringify(args)})` }) },
+      }
+    // JavaScript を引数にする exec から呼ぶ（Codex の、モデルに決まった形）
+    if (ask.tools.includes(EXEC))
+      return {
+        call: { id, name: EXEC, args: `const r = await tools.mcp__matomezu__${tool}(${JSON.stringify(args)})\ntext(r.content.map(c => c.text ?? "").join("\\n"))` },
       }
     // MCP のツールを、サーバーと名前を渡して呼ぶ（Grok Build）
     if (ask.tools.includes("CallMcpTool"))
@@ -180,6 +190,7 @@ interface ResponsesTool {
   name?: string
   tools?: { name: string }[]
 }
+const added = (i: { type?: string; tools?: ResponsesTool[] }) => (i.type === "additional_tools" ? (i.tools ?? []) : [])
 const responses: Wire = {
   read: (body, headers) => {
     const muse = headers.get("x-tbh-session-id") // Muse Code は、namespace と名前を . でつないだ名前で呼ぶ
@@ -190,11 +201,12 @@ const responses: Wire = {
         ? [{ role: "tool", tool_call_id: i.call_id, content: i.output }]
         : i.role
           ? (typeof i.content === "string" ? [{ text: i.content }] : (i.content ?? [])).map(c => ({ role: i.role as string, content: c.text ?? "" }))
-          : i.type === "function_call"
+          : i.type === "function_call" || i.type === "custom_tool_call"
             ? [{ role: "assistant", content: "" }]
             : [],
     ),
-    tools: (body.tools ?? []).flatMap((t: ResponsesTool) =>
+    // Codex のデスクトップ版は、ツールを入力の additional_tools に入れる。題名の頼みにも同じツールを付けるが、答えの形（text.format）を決めている
+    tools: (body.text?.format ? [] : [...(body.tools ?? []), ...(body.input ?? []).flatMap(added)]).flatMap((t: ResponsesTool) =>
       t.tools ? t.tools.map(x => `${t.name}${muse ? "." : NAMESPACE}${x.name}`) : [t.name ?? t.type],
     ),
     }
@@ -217,15 +229,18 @@ const responses: Wire = {
       ]
     } else {
       const [space, name] = reply.call.name.split(NAMESPACE)
+      const custom = reply.call.name === EXEC
       const tool = name ? { namespace: space, name } : { name: space }
-      const call = { call_id: reply.call.id, ...tool, arguments: reply.call.args }
-      item = { id: at.item_id, type: "function_call", status: "completed", ...call }
+      const args = custom ? "input" : "arguments"
+      const call = { call_id: reply.call.id, ...tool, [args]: reply.call.args }
+      const event = custom ? "response.custom_tool_call_input" : "response.function_call_arguments"
+      item = { id: at.item_id, type: custom ? "custom_tool_call" : "function_call", status: "completed", ...call }
       steps = [
-        { type: "response.function_call_arguments.delta", ...at, ...{ delta: reply.call.args } },
-        { type: "response.function_call_arguments.done", ...at, ...{ arguments: reply.call.args } },
+        { type: `${event}.delta`, ...at, ...{ delta: reply.call.args } },
+        { type: `${event}.done`, ...at, ...{ [args]: reply.call.args } },
       ]
     }
-    const start = { ...item, status: "in_progress", ..."say" in reply ? { content: [] } : { arguments: "" } }
+    const start = { ...item, status: "in_progress", ..."say" in reply ? { content: [] } : item.type === "custom_tool_call" ? { input: "" } : { arguments: "" } }
     const usage = {
       input_tokens: 1000,
       input_tokens_details: { cached_tokens: 0 },
@@ -246,6 +261,7 @@ const responses: Wire = {
 }
 // namespace の中のツールの名前を 1 つの文字列で持つときの境
 const NAMESPACE = "\u0000_"
+const EXEC = `functions${NAMESPACE}exec`
 
 // 口（path の終わり）に合う形で要求を読み、返事を決める。会話の口でなければ undefined
 // biome-ignore lint/suspicious/noExplicitAny: 製品の要求の形
@@ -280,6 +296,8 @@ export function startFake(script: Script, log: (line: object) => void): Fake {
       const got = answer(script, new URL(req.url).pathname, req.headers, await req.json())
       if (!got) return Response.json({ input_tokens: 1000 }) // 文の数を数える口など
       log({ at: new Date().toISOString(), ...got.ask, reply: got.reply })
+      // 起こした結果が常駐に伝わる前に呼ぶと、中身が付かない。本物のモデルが返事を始めるまでほど待つ
+      if ("call" in got.reply && script.calls.get(got.reply.call.id)?.kind === "read") await Bun.sleep(2_000)
       if (got.whole) return Response.json(got.whole)
       return new Response(got.sse, { headers: { "Content-Type": "text/event-stream" } })
     },

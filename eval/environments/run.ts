@@ -6,7 +6,7 @@ import { ensureBinary, startResident } from "../drawing/tool/resident"
 import { buildOnLoopback } from "../follow/tool/far"
 import { opencodeDesktop, opencodeTerminal } from "./programs/opencode"
 import { claudeDesktop, claudeTerminal } from "./programs/claude"
-import { codexTerminal } from "./programs/codex"
+import { codexDesktop, codexTerminal } from "./programs/codex"
 import { grokTerminal } from "./programs/grok"
 import { museTerminal } from "./programs/muse"
 import type { EnvProgram, Model } from "./programs/program"
@@ -21,6 +21,7 @@ import { openScreen } from "./tool/xvfb"
 const PROGRAMS: Record<string, EnvProgram> = {
   "claude-terminal": claudeTerminal,
   "claude-desktop": claudeDesktop,
+  "codex-desktop": codexDesktop,
   "codex-terminal": codexTerminal,
   "grok-terminal": grokTerminal,
   "muse-terminal": museTerminal,

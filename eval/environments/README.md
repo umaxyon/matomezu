@@ -28,13 +28,13 @@ AI のプログラムの環境（製品 × OS × デスクトップ版・端末�
 ```sh
 bun eval/environments/run.ts opencode-terminal                    # 1〜6 を偽のモデルで
 bun eval/environments/run.ts opencode-terminal --model <モデル>   # 1 と 7 を本物のモデルで（今のモデルは opencode/deepseek-v4.1-flash-free。無料のままかを先に公式の頁で見る）
-bun eval/environments/run.ts opencode-terminal --auto             # 人の代わりに、道具が窓に打つ（端末版だけ。1 分ほど）
+bun eval/environments/run.ts opencode-terminal --auto             # 人の代わりに、道具が窓に打つ（1〜3 分）
 bun eval/environments/run.ts opencode-terminal --rebuild          # コミットする前の Go・アクションの直しを試すとき（アクションを変えたら、先に bun run build:engine）
 ```
 
-- 要る物: Linux（WSL）、Go と bun、Claude Code・Codex・Grok Build・Muse Code の端末版と tmux、OpenCode の端末版（既定の置き場は `~/.opencode/bin/opencode`）と tmux、またはデスクトップ版の AppImage（公式の配布元から取り、空のフォルダで `--appimage-extract` で広げる）
+- 要る物: Linux（WSL）、Go と bun、Claude Code・Codex・Grok Build・Muse Code の端末版と tmux、OpenCode の端末版（既定の置き場は `~/.opencode/bin/opencode`）と tmux、またはデスクトップ版の配布物（公式の配布元から取り、空のフォルダに広げる。AppImage は `--appimage-extract`、deb は `dpkg-deb -x`）
 - 試しの常駐の実行ファイルは、コミットが変わると自動で作り直す
-- デスクトップ版は、広げた AppImage のフォルダ（`AppRun` のある所）を `EVAL_OPENCODE_DESKTOP` で渡す。端末版の実行ファイルは `EVAL_CLAUDE`・`EVAL_CODEX`・`EVAL_GROK`・`EVAL_MUSE`・`EVAL_OPENCODE` で変えられる
+- デスクトップ版は、広げたフォルダを `EVAL_OPENCODE_DESKTOP`・`EVAL_CLAUDE_DESKTOP`・`EVAL_CODEX_DESKTOP` で渡す（Codex だけは、渡さなければ `/usr/lib/chatgpt` の物を使う）。端末版の実行ファイルは `EVAL_CLAUDE`・`EVAL_CODEX`・`EVAL_GROK`・`EVAL_MUSE`・`EVAL_OPENCODE` で変えられる
 - 道具が「▶ 人がする事」を出したら、その操作をする。受け入れ・退室・送信・判定は道具がする。人の操作は 20 分まで待つ
 - 2 では、返事に出る合言葉を窓に打ち返す。字が崩れずに出ているかは人が見る
 - 終わると結果の表が出る。`docs/manual-checks.md` に日付を付けて写す。記録は `~/.local/state/matomezu-env/runs/<回>/` に残る（`model.jsonl` が偽のモデルに届いた要求）
@@ -51,6 +51,15 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 - 起動のときの問いは、名前を知っている物（Codex のフックの承認・Grok Build のフォルダの信頼・Muse Code の配色）だけに答える。知らない問いが出たら、そこで落ちる
 - Muse Code は、matomezu からクリアを頼めないので、窓に /clear と打つ。人の打った文が無い会話は要約を断るので、先に一言打つ
 - 色や並びなどの見た目は見ていない。初めて足す環境は、`--auto` なしで人が 1 回流す
+
+#### デスクトップ版
+
+- 要る物: Xvfb・ffmpeg・libX11・libXtst。アプリが要る部品で WSL に無い物は、入れずに広げて、そのフォルダを `EVAL_LIBS` で渡せる
+- 道具だけの画面（Xvfb）にアプリを開き、キーとマウスの操作を送る。利用者の画面には出ない。1 つずつ流す（並べるとメモリが足りなくなる）
+- 窓の字は読めない。合言葉が崩れずに出ているかは、その回のフォルダの `window.png` を人か AI が見る。落ちた段の写しは `window-<番号>.png`
+- 押す場所は、決まった大きさの窓の中の位置で書いてある（`programs/` の `window`）。アプリの画面の並びが変わると落ちるので、連携が壊れたと決める前に写しを見る
+- Claude は、公式の「自分の推論の口につなぐ」設定（3P）で偽のモデルにつなぐ。claude.ai のサインインで使う形は確かめていない
+- Codex は、フックの承認を画面でなくアプリの Codex の app-server に頼む。画面からの承認は確かめていない。matomezu がクリアに対応していないので、「クリアのあと」は断られて不合格になる
 
 ### AI が窓に打つとき
 

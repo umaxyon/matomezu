@@ -24,7 +24,7 @@ export const KEYS = { enter: 36, escape: 9, tab: 23, down: 116, end: 115 }
 const CTRL = 37
 const BACKSPACE = 22
 // 文字を割り当てるキー。修飾キーと上の KEYS は使わない
-const FREE = [...range(10, 21), ...range(24, 35), ...range(38, 49), ...range(51, 61), ...range(67, 76), ...range(79, 91)]
+export const FREE = [...range(10, 21), ...range(24, 35), ...range(38, 49), ...range(51, 61), ...range(67, 76), ...range(79, 91)]
 
 function range(from: number, to: number): number[] {
   return Array.from({ length: to - from + 1 }, (_, i) => from + i)
