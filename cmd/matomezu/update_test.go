@@ -115,7 +115,7 @@ func TestUpdateDoesNotCallTheRestWhenTheInstallerFails(t *testing.T) {
 	}
 }
 
-// リリースした matomezu と install.ps1 が呼ぶ形。直せない版が呼ぶので、ここの文字を変えて通さない（conventions/architecture.md）
+// リリースした matomezu と install.ps1 が呼ぶ形。直せない版が呼ぶので、ここの文字を変えて通さない
 func TestTheCallsOfReleasedVersionsAreStillTaken(t *testing.T) {
 	for _, c := range []struct {
 		line string
