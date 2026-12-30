@@ -486,6 +486,8 @@ export const KO_BASE = {
   "@matomezu/base:Image {n} of {count}": "이미지 {n}/{count}",
   "@matomezu/base:Images": "이미지",
   "@matomezu/base:Next image": "다음 이미지",
+  "@matomezu/base:Original size": "원본 크기",
+  "@matomezu/base:Whole image": "전체 보기",
   "@matomezu/base:Previous image": "이전 이미지",
   "@matomezu/base:Remove image {n}": "이미지 {n} 제거",
   "@matomezu/base:Show image {n} large": "이미지 {n} 크게 보기",

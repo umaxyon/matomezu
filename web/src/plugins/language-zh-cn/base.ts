@@ -479,6 +479,8 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Image {n} of {count}": "第 {n} 张，共 {count} 张图片",
   "@matomezu/base:Images": "图片",
   "@matomezu/base:Next image": "下一张",
+  "@matomezu/base:Original size": "原始大小",
+  "@matomezu/base:Whole image": "查看整张图片",
   "@matomezu/base:Previous image": "上一张",
   "@matomezu/base:Remove image {n}": "移除图片 {n}",
   "@matomezu/base:Show image {n} large": "放大显示图片 {n}",

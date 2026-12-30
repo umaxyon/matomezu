@@ -501,6 +501,8 @@ export const FR_BASE = {
   "@matomezu/base:Image {n} of {count}": "Image {n} sur {count}",
   "@matomezu/base:Images": "Images",
   "@matomezu/base:Next image": "Suivant",
+  "@matomezu/base:Original size": "Taille réelle",
+  "@matomezu/base:Whole image": "Image entière",
   "@matomezu/base:Previous image": "Précédent",
   "@matomezu/base:Remove image {n}": "Retirer l'image {n}",
   "@matomezu/base:Show image {n} large": "Afficher l'image {n} en grand",

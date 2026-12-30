@@ -486,6 +486,8 @@ export const VI_BASE = {
   "@matomezu/base:Image {n} of {count}": "Hình ảnh {n}/{count}",
   "@matomezu/base:Images": "Hình ảnh",
   "@matomezu/base:Next image": "Tiếp",
+  "@matomezu/base:Original size": "Kích thước gốc",
+  "@matomezu/base:Whole image": "Toàn bộ hình ảnh",
   "@matomezu/base:Previous image": "Trước",
   "@matomezu/base:Remove image {n}": "Gỡ hình ảnh {n}",
   "@matomezu/base:Show image {n} large": "Xem lớn hình ảnh {n}",

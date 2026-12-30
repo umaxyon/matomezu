@@ -495,6 +495,8 @@ export const IT_BASE = {
   "@matomezu/base:Image {n} of {count}": "Immagine {n} di {count}",
   "@matomezu/base:Images": "Immagini",
   "@matomezu/base:Next image": "Successiva",
+  "@matomezu/base:Original size": "Dimensione originale",
+  "@matomezu/base:Whole image": "Immagine intera",
   "@matomezu/base:Previous image": "Precedente",
   "@matomezu/base:Remove image {n}": "Rimuovi immagine {n}",
   "@matomezu/base:Show image {n} large": "Ingrandisci immagine {n}",
