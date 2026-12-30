@@ -1,4 +1,4 @@
-// スライドの選んだ物のバーは、つまみを隠さない: 吹き出しの尾が上に出ていれば箱の下に立ち、反対の側へ回ったときも尾の先を避ける
+// スライドの選んだ物のバーは、つまみを隠さない: 吹き出しの尾が上に出ていれば本体の下に立ち、反対の側へ回ったときも尾の先を避ける
 import { SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
 import { expect, type Page, test } from "./fixtures"
 import { items, onPaper, paper } from "./helpers/paper"
@@ -31,7 +31,7 @@ const callout = (y: number, tail: { x: number; y: number }) => ({
 
 const zoomOf = async (page: Page) => (await paper(page).boundingBox())!.width / WIDE_WIDTH
 
-// 箱の下寄りを押して選ぶ（箱の上が紙の外でも押せる所）
+// 本体の下寄りを押して選ぶ（本体の上が紙の外でも押せる所）
 async function select(page: Page) {
   await openFirstBook(page)
   const box = (await items(page).first().boundingBox())!
@@ -71,7 +71,7 @@ const barIsBelow = async (page: Page) => {
 
 test.describe("尾が上", () => {
   test.use(callout(300, { x: 0.8, y: -0.25 }))
-  test("バーは箱の下に立ち、尾の先のつまみを引ける。尾を下へ向けると、バーは箱の上へ戻る", async ({ page }) => {
+  test("バーは本体の下に立ち、尾の先のつまみを引ける。尾を下へ向けると、バーは本体の上へ戻る", async ({ page }) => {
     await select(page)
     await expect.poll(() => barIsBelow(page)).toBe(true)
     const to = await dragTip(page, -60, -30)
@@ -89,9 +89,9 @@ test.describe("尾が上", () => {
   })
 })
 
-test.describe("箱が画面の上の端にあり、尾が下", () => {
+test.describe("本体が画面の上の端にあり、尾が下", () => {
   test.use(callout(-65, { x: 0.6, y: 1.2 }))
-  test("バーは箱の下へ回り、尾の先のつまみの下まで下がる", async ({ page }) => {
+  test("バーは本体の下へ回り、尾の先のつまみの下まで下がる", async ({ page }) => {
     await select(page)
     expect((await onPaper(page, 0, 0)).y).toBeGreaterThan(0)
     await expect.poll(() => barIsBelow(page)).toBe(true)
