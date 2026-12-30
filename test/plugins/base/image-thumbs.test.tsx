@@ -68,6 +68,24 @@ test("ダイアログの中の画像を押すと、ダイアログの上に重�
   expect(store.state.getState().dialog?.id).toBe("probe:answers" as never)
 })
 
+test("書く所の画像も、押すと大きく見せ、× は開かずに外す", () => {
+  const store = setup()
+  showFirstBook(store)
+  const removed: string[] = []
+  render(
+    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+      <StageScope stage="s1">
+        <ImageThumbs images={IMAGES} onRemove={id => removed.push(id)} />
+      </StageScope>
+    </MatomezuProvider>,
+  )
+  press("画像 2 を外す")
+  expect(removed).toEqual([IMAGES[1]!])
+  expect(store.state.getState().dialog).toBeNull()
+  press("画像 1 を大きく見る")
+  expect(store.state.getState().dialog).toMatchObject({ id: "@matomezu/base:image-view" })
+})
+
 test("ダイアログの外の画像を押すと、画像のダイアログを開く", () => {
   const store = setup()
   showFirstBook(store)

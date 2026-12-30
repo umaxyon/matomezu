@@ -143,6 +143,10 @@ export interface StandFacing {
 const FacingContext = createContext<StandFacing | null>(null)
 export const useStandFacing = (): StandFacing | null => useContext(FacingContext)
 
+// スタンドの中か（別のダイアログを開くとスタンドの外を押したことになる物が、中に重ねて出すために読む）
+const InStandContext = createContext(false)
+export const useInStand = (): boolean => useContext(InStandContext)
+
 // スタンドが指すアンカーが 1 つで、形の要素を知らせてあれば、その形の点（スタンドの左上から。線の両端と折れ目の並び）。無ければ null
 const ShapeContext = createContext<readonly Point[] | null>(null)
 export const useStandShape = (): readonly Point[] | null => useContext(ShapeContext)
@@ -269,7 +273,9 @@ export function StandAt({
       <AwayContext.Provider value={away}>
         <EdgeContext.Provider value={gather}>
           <ShapeContext.Provider value={shape}>
-            <FacingContext.Provider value={facing}>{children}</FacingContext.Provider>
+            <FacingContext.Provider value={facing}>
+              <InStandContext.Provider value={true}>{children}</InStandContext.Provider>
+            </FacingContext.Provider>
           </ShapeContext.Provider>
         </EdgeContext.Provider>
       </AwayContext.Provider>
