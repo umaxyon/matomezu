@@ -127,7 +127,8 @@ export function shapeStart(a: Rect, exit: Axis, first: number, exitAt: number | 
   return null
 }
 
-export function shapePoints(a: Rect, b: Rect, s: RouteShape, at: EndsAt = NO_AT): Point[] | null {
+// clear は、線が両端の箱の中を通らないと、呼ぶ側が確かめてあるとき（確かめ直さない）
+export function shapePoints(a: Rect, b: Rect, s: RouteShape, at: EndsAt = NO_AT, clear = false): Point[] | null {
   const { exit, enter, via } = s
   if ((exit === enter) !== (via.length % 2 === 1)) return null
   const bs = endCoord(b, enter, at.enterAt) // 入る辺の上の位置
@@ -155,7 +156,7 @@ export function shapePoints(a: Rect, b: Rect, s: RouteShape, at: EndsAt = NO_AT)
     else return null
   }
   const out = pts.filter((p, i) => i === 0 || p.x !== (pts[i - 1] as Point).x || p.y !== (pts[i - 1] as Point).y)
-  if (out.length < 2 || passes(out, a) || passes(out, b)) return null
+  if (out.length < 2 || (!clear && (passes(out, a) || passes(out, b)))) return null
   return out
 }
 

@@ -10,7 +10,7 @@
 //
 //   alignShapes([{ id: "a", x: 0, y: 0, w: 80, h: 40 }, …], [{ from: "a", to: "b", w: 30, h: 16 }], { gap: 40, capPad: 12, edge: "near", pack: false })
 //     → Map { "a" => { x, y }, … }（左上の位置）
-import type { Point, Rect } from "../../../plugin-api"
+import type { Point, Rect, Size } from "../../../plugin-api"
 import { type Axis, apart, LEN } from "../../base"
 
 export interface AlignShape extends Rect {
@@ -187,13 +187,21 @@ export function alignShapes(
   const orders = ordersOf(shapes)
   const edges = o.edge === "center" ? [0.5] : EDGES
   // 組の間の幅: gap と、2 つを結ぶ線のキャプションの幅（高さ）と余白
-  const need = (r: Order): number =>
-    Math.max(
-      o.gap,
-      ...links
-        .filter(l => (l.from === r.first && l.to === r.next) || (l.from === r.next && l.to === r.first))
-        .map(l => (r.axis === "x" ? l.w : l.h) + o.capPad * 2),
-    )
+  const captions = new Map<string, Map<string, Size>>() // 形 → つながる相手 → 2 つを結ぶ線のキャプションの、一番大きい幅と高さ（余白を含む）
+  const widen = (from: string, to: string, l: AlignLink) => {
+    const by = captions.get(from) ?? new Map<string, Size>()
+    captions.set(from, by)
+    const had = by.get(to) ?? { w: 0, h: 0 }
+    by.set(to, { w: Math.max(had.w, l.w + o.capPad * 2), h: Math.max(had.h, l.h + o.capPad * 2) })
+  }
+  for (const l of links) {
+    widen(l.from, l.to, l)
+    widen(l.to, l.from, l)
+  }
+  const need = (r: Order): number => {
+    const c = captions.get(r.first)?.get(r.next)
+    return c ? Math.max(o.gap, r.axis === "x" ? c.w : c.h) : o.gap
+  }
   const byId = new Map(shapes.map(s => [s.id, s]))
   const room = (r: Order) =>
     o.noWider
@@ -206,14 +214,13 @@ export function alignShapes(
     // そろえた列が前後を変えるなら、その列を外して試し直す
     for (;;) {
       const snap = snapped(placed, lines, axis)
-      const broken = lines.findIndex(l =>
-        orders.some(
-          r =>
-            r.axis === axis &&
-            (l.ids.includes(r.first) || l.ids.includes(r.next)) &&
-            at(snap.get(r.first) as Rect, axis, 0) > at(snap.get(r.next) as Rect, axis, 0),
-        ),
-      )
+      const swapped = new Set<string>() // 前後が変わった組の形
+      for (const r of orders) {
+        if (r.axis !== axis || (snap.get(r.first) as Rect)[axis] <= (snap.get(r.next) as Rect)[axis]) continue
+        swapped.add(r.first)
+        swapped.add(r.next)
+      }
+      const broken = lines.findIndex(l => l.ids.some(id => swapped.has(id)))
       const next = broken < 0 ? spaced(snap, orders, lines, axis, room, o.pack, start[axis]) : null
       if (next) {
         placed = next

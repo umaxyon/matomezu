@@ -109,6 +109,46 @@ function edgeRunOf(pts: readonly Point[], r: Rect): number {
 // 点の並び pts が、矩形 r の縁を走るか（r の中を通るときは横切りなので、呼ぶ側で先に passes を見る）
 export const runsAlongEdge = (pts: readonly Point[], r: Rect): boolean => edgeRunOf(pts, r) >= EDGE_RUN
 
+// 矩形 rects のどれかの縁を走るか（runsAlongEdge）を、点の並びごとに答える関数。同じ矩形の並びでたくさんの点の並びを確かめるときに使う:
+// 区間の乗る列や行ごとに、近くを通る縁を覚え、ほかの矩形とは比べない
+export function edgeRunnerOf(rects: readonly Rect[]): (pts: readonly Point[]) => boolean {
+  // 列（x）か行（y）の座標 → 近くの縁の、[縁の番号, 始まり, 終わり] を続けて並べた物
+  const kept = { x: new Map<number, number[]>(), y: new Map<number, number[]>() }
+  const edgesAt = (on: "x" | "y", v: number): number[] => {
+    const hit = kept[on].get(v)
+    if (hit) return hit
+    const out: number[] = []
+    rects.forEach((r, i) => {
+      const [near, far, lo, hi] = on === "y" ? [r.y, r.y + r.h, r.x, r.x + r.w] : [r.x, r.x + r.w, r.y, r.y + r.h]
+      const first = i * 4 + (on === "y" ? 0 : 2)
+      if (Math.abs(v - near) <= EDGE_NEAR) out.push(first, lo, hi)
+      if (Math.abs(v - far) <= EDGE_NEAR) out.push(first + 1, lo, hi)
+    })
+    kept[on].set(v, out)
+    return out
+  }
+  return pts => {
+    let runs: Map<number, number> | null = null // 縁の番号 → 並んで走る長さの和
+    for (let i = 1; i < pts.length; i++) {
+      const p = pts[i - 1] as Point,
+        q = pts[i] as Point
+      const on = p.y === q.y ? "y" : p.x === q.x ? "x" : null
+      if (!on) continue
+      const [from, to] = on === "y" ? [p.x, q.x] : [p.y, q.y]
+      const edges = edgesAt(on, p[on])
+      for (let k = 0; k < edges.length; k += 3) {
+        const run = overlapLength(from, to, edges[k + 1] as number, edges[k + 2] as number)
+        if (run === 0) continue
+        runs ??= new Map()
+        const sum = (runs.get(edges[k] as number) ?? 0) + run
+        if (sum >= EDGE_RUN) return true
+        runs.set(edges[k] as number, sum)
+      }
+    }
+    return false
+  }
+}
+
 // 向き p→q→r の回り（左回りなら正、右回りなら負、一直線なら 0）
 const turn = (p: Point, q: Point, r: Point) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x))
 

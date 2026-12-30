@@ -168,9 +168,12 @@ function runTogether(a: readonly Point[], b: readonly Point[]): Rect | null {
 export function pathTangle(a: readonly Point[], b: readonly Point[]): { crossings: number; sameRuns: number } {
   let crossings = 0
   let sameRuns = 0
+  const o = outlineOf(b)
+  const corner = { x: o.x + o.w, y: o.y + o.h }
   for (let i = 1; i < a.length; i++) {
     const p = a[i - 1] as Point
     const q = a[i] as Point
+    if (segmentsApart(p, q, o, corner, SAME_LINE + 1)) continue
     for (let j = 1; j < b.length; j++) {
       const s = b[j - 1] as Point
       const t = b[j] as Point
@@ -347,8 +350,12 @@ export function clashesIn({ bodies, paths }: Drawn): Clash[] {
   return found
 }
 
-// ページ page のつなぐものごとの、文字の在る所（キャプションなど）の一番大きい幅と高さ（文字の無いつなぐものは 0）
+// ページ page のつなぐものごとの、文字の在る所（キャプションなど）の一番大きい幅と高さ（文字の無いつなぐものは 0）。
+// どのつなぐものにも文字が無ければ（定義の search の検索単位が空）、道筋を測らない
 export function pathTextSizes(catalog: CoreCatalog, page: ItemPage): Map<string, { w: number; h: number }> {
+  const kinds = byConnector(catalog, page)
+  if (kinds.every(([def, list]) => def.search && list.every(c => def.search?.piecesOf(c as never).length === 0)))
+    return new Map(kinds.flatMap(([, list]) => list.map(c => [c.id, { w: 0, h: 0 }] as const)))
   return new Map(
     drawnOf(catalog, page).paths.map(p => [
       p.id,

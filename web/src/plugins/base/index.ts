@@ -867,6 +867,7 @@ export {
   childOrigin,
   commitChildren,
   edgePoint,
+  edgeRunnerOf,
   edgesFit,
   endOwners,
   evenGap,
@@ -962,6 +963,7 @@ export {
   toData,
   tooClose,
   unpinPage,
+  untangled,
   widenForCaption,
   writesSize,
 } from "./place"

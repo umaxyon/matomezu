@@ -1,6 +1,7 @@
 // 線がほかの箱を避ける: ほかの箱を通らない折れ線の候補を挙げ（routeCandidates）、折れ目・長さ・余白で選ぶ（fewestCandidate）。箱の矩形だけで動く純粋な関数
 
 import type { Point } from "../../../plugin-api"
+import { edgeRunnerOf } from "../../base"
 import type { Rect } from "./geom"
 import { axisOfSide, endSide, fixedAts, fixedPlaces } from "./route-ends"
 import {
@@ -12,7 +13,6 @@ import {
   LOOP_DEPTH,
   type RouteInput,
   type RouteShape,
-  runsAlongAny,
   shapePoints,
   shapeStart,
 } from "./route-shape"
@@ -53,19 +53,21 @@ function fixedEnds(r: RouteInput): CandidateEnds {
 // ほかの箱を通らない、折れ目が bends 本の折れ線の候補を、全部挙げる（順番は決まっているが、選ぶのは呼ぶ側）
 export function routeCandidates(r: RouteInput, bends: number): Candidate[] {
   const out: Candidate[] = []
-  eachCandidate(r, fixedEnds(r), bends, clearStretch(r), null, c => out.push(c))
+  eachCandidate(r, fixedEnds(r), bends, { stretch: clearStretch(r), runsEdge: edgeRunnerOf(r.obstacles) }, null, c =>
+    out.push(c),
+  )
   return out
 }
 
 // 線の側の選び方: 両端の条件 ends（無ければ固定の端の条件）を満たす候補のうち、折れ目の少ない方（maxBends 本まで）、同じなら短い方、
 // それも同じならほかの箱から離れた方（同じなら先に挙げた方）。無ければ null
 export function fewestCandidate(r: RouteInput, maxBends: number, ends = fixedEnds(r)): Candidate | null {
-  const stretch = clearStretch(r)
+  const room: Room = { stretch: clearStretch(r), runsEdge: edgeRunnerOf(r.obstacles) }
   for (let bends = 1; bends <= maxBends; bends++) {
     let best: Candidate | null = null
     let clearance: number | null = null // best の、ほかの箱との余白（長さが並ぶまで測らない）
     const longest = () => (best ? best.length + SAME_LENGTH : Infinity)
-    eachCandidate(r, ends, bends, stretch, longest, c => {
+    eachCandidate(r, ends, bends, room, longest, c => {
       if (!best || c.length < best.length - SAME_LENGTH) {
         best = c
         clearance = null
@@ -157,7 +159,7 @@ function eachCandidate(
   r: RouteInput,
   ends: CandidateEnds,
   bends: number,
-  stretch: ClearStretch,
+  { stretch, runsEdge }: Room,
   longest: (() => number) | null,
   visit: (c: Candidate) => void,
 ): void {
@@ -167,17 +169,14 @@ function eachCandidate(
   const k = bends - 1
   // 箱の中を通らないと分かった形を、残りの条件で確かめて渡す
   const offer = (shape: RouteShape) => {
-    const pts = shapePoints(a, b, shape, at)
+    const pts = shapePoints(a, b, shape, at, true)
     // 折れ目が重なるか、折れずにまっすぐ続く所がある
-    if (
-      !pts ||
-      pts.length - 2 !== bends ||
-      pts.some((p, i) => i >= 2 && straightJoint(pts[i - 2] as Point, pts[i - 1] as Point, p))
-    )
-      return
+    if (!pts || pts.length - 2 !== bends) return
+    for (let i = 2; i < pts.length; i++)
+      if (straightJoint(pts[i - 2] as Point, pts[i - 1] as Point, pts[i] as Point)) return
     const length = lengthOf(pts)
     if (longest && length > longest()) return
-    if ((ends.accept && !ends.accept(pts)) || !roomy(pts, margin) || runsAlongAny(pts, obstacles)) return
+    if ((ends.accept && !ends.accept(pts)) || !roomy(pts, margin) || runsEdge(pts)) return
     visit({ shape, points: pts, bends, length })
   }
   for (const exit of AXES) {
@@ -250,6 +249,12 @@ const tailsOf = (b: Rect, enter: Axis, at: number, vs: number[], margin: number,
     if (v < into.lo || v > into.hi) return null
     return { at, length: Math.abs(v - edge), ...stretch(flip(enter), v, at) }
   })
+
+// 候補を箱と比べる物: ぶつからずに進める範囲と、ほかの箱の縁を走るか（base の edgeRunnerOf）。1 つの入力の、どの折れ目の数の候補にも使う
+interface Room {
+  stretch: ClearStretch
+  runsEdge: (pts: readonly Point[]) => boolean
+}
 
 // 点から axis の向きに、箱にぶつからずに進める範囲 lo〜hi（axis の向きの座標）。across はもう一方の向きの座標、from は点の位置。
 // 点が箱の中なら、どこへも進めない範囲（lo > hi）

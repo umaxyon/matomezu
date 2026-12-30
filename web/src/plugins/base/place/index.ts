@@ -60,7 +60,7 @@ export {
 } from "./items"
 export { findShapeOnPage, replaceShapeOnPage } from "./on-page"
 export { ON_SLIDE_CHECK } from "./on-slide-check"
-export { endOwners, passes, runsAlongEdge, segmentsCross, segmentThroughRect } from "./passes"
+export { edgeRunnerOf, endOwners, passes, runsAlongEdge, segmentsCross, segmentThroughRect } from "./passes"
 export type { PortArea, PortPart, Ports, Stretch } from "./placed"
 export {
   allRectsOf,
@@ -109,4 +109,4 @@ export {
   slideSettled,
   slideTooSmall,
 } from "./slide-scale"
-export { pickLeastTangled, type TangleScore, tangleScore } from "./tangle"
+export { pickLeastTangled, type TangleScore, tangleScore, untangled } from "./tangle"
