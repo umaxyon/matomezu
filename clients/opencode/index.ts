@@ -17,7 +17,7 @@
 //   matomezu に送り、画面の無い会話のクリアの頼みを初めから断らせる（clearable.ts）
 // - MCP: matomezu の MCP を、フォルダごとに "matomezu" の名で足す（開くフォルダが matomezu のリポジトリなら、開発の常駐を選ぶ）
 // 親を持つ会話（サブエージェントの会話）では、ターンの始まりとモデルを行わない（Claude Code はサブエージェントのターンでフックを呼ばない）
-// どの matomezu を呼ぶかは findMatomezu が決める。見つからなければ何もしない。PATH に入口はあるが本体が分からなければ、ターンの始まりにその訳を AI に伝えるだけ（tellMissing）
+// どの matomezu を呼ぶかは findMatomezu が決める。見つからなければ、端末で実行する open のスキルだけを登録する。PATH に入口はあるが本体が分からなければ、ターンの始まりにその訳を AI に伝えるだけ（tellMissing）
 import { Rpc } from "@opencode/plugin/rpc"
 import { Schema } from "effect"
 import {
@@ -30,6 +30,7 @@ import {
   mcpServer,
   noteClearable,
   onCompaction,
+  openSkill,
   quietly,
   replaced,
   type Say,
@@ -94,6 +95,7 @@ const notices = Rpc.define({
 
 type Context = UsageApi & {
   tool?: { hook(name: "execute.after", fn: (e: ToolAfterEvent) => Promise<void>): Promise<unknown> }
+  skill?: { transform(fn: (draft: { add(skill: typeof openSkill): void }) => void): Promise<unknown> }
   mcp: { transform(fn: (draft: { set(name: string, server: McpServer): void }) => void): Promise<unknown> }
   rpc: {
     register(
@@ -116,6 +118,7 @@ type Context = UsageApi & {
 export default {
   id: "matomezu",
   async setup(ctx: Context) {
+    await quietly(() => ctx.skill?.transform(draft => draft.add(openSkill)))
     const m = await findMatomezu(ctx.location?.directory ?? process.cwd())
     if (m === undefined) return ignore
     if ("missing" in m) {
