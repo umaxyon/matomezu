@@ -117,7 +117,9 @@ export class Script {
     // MCP のツールを、サーバーと名前を渡して呼ぶ（Grok Build）
     if (ask.tools.includes("CallMcpTool"))
       return { call: { id, name: "CallMcpTool", args: JSON.stringify({ server: "matomezu", toolName: tool, arguments: args }) } }
-    const name = ask.tools.find(t => t.includes("matomezu") && (t.endsWith(`_${tool}`) || t.endsWith(`.${tool}`))) ?? `matomezu_${tool}`
+    const name = ask.tools.find(t => t.includes("matomezu") && (t.endsWith(`_${tool}`) || t.endsWith(`.${tool}`))) ??
+      // Claude のデスクトップ版は、ツールを後から探す形にして、始めは見せない。名前が正しければ、探さずに呼べる
+      (ask.tools.includes("ToolSearch") ? `mcp__plugin_matomezu_matomezu__${tool}` : `matomezu_${tool}`)
     return { call: { id, name, args: JSON.stringify(args) } }
   }
 }

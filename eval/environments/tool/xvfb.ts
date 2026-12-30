@@ -22,6 +22,7 @@ export interface Screen {
 
 export const KEYS = { enter: 36, escape: 9, tab: 23, down: 116, end: 115 }
 const CTRL = 37
+const BACKSPACE = 22
 // 文字を割り当てるキー。修飾キーと上の KEYS は使わない
 const FREE = [...range(10, 21), ...range(24, 35), ...range(38, 49), ...range(51, 61), ...range(67, 76), ...range(79, 91)]
 
@@ -126,6 +127,13 @@ export async function openScreen(env: Record<string, string>, run: string): Prom
       const codeOf = new Map(chars.map((c, i) => [c, FREE[i] as number]))
       for (const [c, code] of codeOf) x.XChangeKeyboardMapping(d, code, 1, ptr(new BigUint64Array([BigInt(keysym(c))])), 1)
       await sync(400) // アプリがキーの割り当てを読み直すまで
+      // 開き直したアプリは、初めの 1 字を古い割り当てで読む。1 字打って消してから打つ
+      if (text !== "") {
+        await press(FREE[0] as number)
+        await sync(200)
+        await press(BACKSPACE)
+        await sync(200)
+      }
       for (const c of text) await press(codeOf.get(c) as number)
       await sync(300)
     },
