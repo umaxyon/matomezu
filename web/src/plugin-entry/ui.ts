@@ -361,6 +361,7 @@ export {
   usePlacesOnRelease,
   usePluginFileUrl,
   usePreviewArchive,
+  useReadAnswerSheet,
   useReadPluginFile,
   useReadPluginImage,
   useRefusalText,
