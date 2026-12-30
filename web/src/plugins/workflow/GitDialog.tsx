@@ -11,7 +11,7 @@ import {
   useRecord,
   useRecords,
 } from "../../plugin-api/ui"
-import { NO_BRANCH, refusalMessage } from "../base"
+import { NO_BRANCH, NO_OCCUPANT, refusalMessage } from "../base"
 import { ActionButton, Confirm, Dialog, DialogStep, HelpButton, Problem, useWorkroomRows } from "../base/ui"
 import { kit } from "./kit"
 import { SAVE } from "./save"
@@ -69,11 +69,23 @@ export function GitDialog({ args: { project, creating }, onClose }: DialogProps<
   )
 }
 
-// taskboard のプロジェクト作成ステッパーの段「Git の使い方」: どれかに決めて次の段へ。保存できないときだけ、未設定のまま進む［次へ］を出す
-export function GitStep({ project, next }: { project: string; next: (done: string) => void }) {
+// taskboard のプロジェクト作成ステッパーの段「Git の使い方」: どれかに決めて次の段へ。保存できないときだけ、未設定のまま進む［次へ］を出す。
+// 参加を受け入れたときのダイアログでは、受け入れた参加者 participant の作業フォルダに Git のリポジトリが無いと分かっていれば、初めの選択を「Git を使わない」にする
+export function GitStep({
+  project,
+  participant,
+  next,
+}: {
+  project: string
+  participant?: string
+  next: (done: string) => void
+}) {
   const t = useMessages(kit)
+  const noRepository = useWorkroomRows().some(
+    r => r.repository === "none" && r.participant !== NO_OCCUPANT && r.participant.id === participant,
+  )
   const done = (git: Git | "Not set") => next(`${t("Git")} · ${t(git)}`)
-  const { allowed, problem, saving, save, view } = useGitChoice(project, done)
+  const { allowed, problem, saving, save, view } = useGitChoice(project, done, noRepository ? "none" : "merge")
   return (
     <DialogStep
       title={t("Choose Git")}
@@ -96,14 +108,15 @@ export function GitStep({ project, next }: { project: string; next: (done: strin
   )
 }
 
-// Git の選択肢 view と、選んでいる値 git・保存してよいか allowed・保存 save（できたら onSaved）・保存を断られたか problem
-function useGitChoice(project: string, onSaved: (git: Git) => void) {
+// Git の選択肢 view と、選んでいる値 git・保存してよいか allowed・保存 save（できたら onSaved）・保存を断られたか problem。
+// まだ決めていないプロジェクトの初めの選択は first
+function useGitChoice(project: string, onSaved: (git: Git) => void, first: Git = "merge") {
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
   const actions = useActions()
   const name = useId()
   const current = useRecord(WORKFLOW.id, project)
-  const [git, setGit] = useState<Git>((current === NO_RECORD ? undefined : current.git) ?? "merge")
+  const [git, setGit] = useState<Git>((current === NO_RECORD ? undefined : current.git) ?? first)
   const allowed = useAllowedOn(SAVE.id, { project, change: { kind: "git", git } }).ok
   const [problem, setProblem] = useState("")
   const [saving, setSaving] = useState(false)

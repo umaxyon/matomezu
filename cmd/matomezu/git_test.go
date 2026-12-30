@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
@@ -132,5 +133,52 @@ func TestWindowsPathOfMatchesWSLAndWindows(t *testing.T) {
 	win, _ := windowsPathOf(`C:\Users\Masa\wk\.git`, "windows", nil)
 	if worktreeDigest("cross", strings.ToLower(wsl)) != worktreeDigest("cross", strings.ToLower(win)) {
 		t.Fatal("WSL and Windows got different values for the same folder")
+	}
+}
+
+// gitRepository は、上のフォルダまで .git（worktree ではファイル）を探し、フォルダが読めなければ分からないと答える
+func TestGitRepositoryLooksUpForDotGit(t *testing.T) {
+	root := t.TempDir()
+	mk := func(parts ...string) string {
+		dir := filepath.Join(append([]string{root}, parts...)...)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		return dir
+	}
+	mk("repo", ".git")
+	if err := os.WriteFile(filepath.Join(mk("tree"), ".git"), []byte("gitdir: x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for dir, want := range map[string]string{
+		mk("repo"):                  aiwire.RepositoryFound,
+		mk("repo", "a", "b"):        aiwire.RepositoryFound,
+		mk("tree", "a"):             aiwire.RepositoryFound,
+		mk("plain", "a"):            aiwire.RepositoryNone,
+		root:                        aiwire.RepositoryNone, // 下にリポジトリがあるだけ
+		filepath.Join(root, "gone"): "",
+		"":                          "",
+		"repo":                      "",
+	} {
+		if got := gitRepository(dir); got != want {
+			t.Errorf("gitRepository(%q) = %q, want %q", dir, got, want)
+		}
+	}
+}
+
+// 作業フォルダを確かに教える AI のプログラムだけが、リポジトリがあるかを添える（ほかは分からないのまま）
+func TestOnlyProgramsWithAKnownWorkFolderTellTheRepository(t *testing.T) {
+	t.Setenv(claudeprogram.ProjectDirEnv, "")
+	claude := claudeMCP("")
+	if got := claude.repository()("S"); got != "" {
+		t.Errorf("Claude Code without its project folder = %q", got)
+	}
+	t.Setenv(claudeprogram.ProjectDirEnv, t.TempDir())
+	if got := claude.repository()("S"); got != aiwire.RepositoryNone {
+		t.Errorf("Claude Code in a plain folder = %q", got)
+	}
+	antigravity, opencode := antigravityMCP("", "/work"), opencodeMCP(serverFlags{})
+	if antigravity.repository() != nil || opencode.repository() != nil {
+		t.Error("a program whose MCP may start elsewhere tells the repository")
 	}
 }

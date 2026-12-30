@@ -12,6 +12,7 @@ import { FirstProjectWelcome } from "../../../web/src/plugins/taskboard/project-
 import { FIRST_PROJECT_WELCOME } from "../../../web/src/plugins/taskboard/project-create/ui"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
+import type { ParticipantLive } from "../../../web/src/store/state"
 import type { LayoutDef } from "../../../web/src/ui/layout"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
 import { renderScreen } from "../../screen"
@@ -137,7 +138,7 @@ function renderWelcome(
       <FirstProjectWelcome participant={participant} takePrimary={takePrimary} takeDialog={takeDialog} />
     </MatomezuProvider>,
   )
-  return { store, primary, room }
+  return { store, primary, room, participant }
 }
 
 const stepStates = () =>
@@ -161,6 +162,23 @@ const makeFirstAndSetGit = async () => {
   fireEvent.click(screen.getByRole("button", { name: "確定" }))
   await act(async () => {})
 }
+
+test("Git の段の初めの選択は、受け入れた参加者の作業フォルダにリポジトリが無いと分かっているときだけ「Git を使わない」", async () => {
+  for (const [repository, choice] of [
+    ["none", "Git を使わない"],
+    ["found", "チケット毎に作業ブランチを作り、完成したら本線に取り込む"],
+    [undefined, "チケット毎に作業ブランチを作り、完成したら本線に取り込む"],
+  ] as const) {
+    const { store, participant } = renderWelcome()
+    const live = store.state as unknown as {
+      setState(change: { participantLive: Record<string, ParticipantLive> }): void
+    }
+    act(() => live.setState({ participantLive: repository ? { [participant]: { repository } } : {} }))
+    await makeFirst()
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: choice }).checked).toBe(true)
+    cleanup()
+  }
+})
 
 test("プロジェクト作成ステッパーは、プロジェクトが無い間だけ作成・Git・用語集・管理者・完了の段で出て、完了の段の前まで主ボタンを受け持つ", async () => {
   const { store, primary } = renderWelcome()

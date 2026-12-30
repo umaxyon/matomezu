@@ -30,6 +30,7 @@ const row = (state: WorkroomRow["state"], admin = false, id = "a"): WorkroomRow 
   model: NO_MODEL,
   effort: NO_EFFORT,
   branch: NO_BRANCH,
+  repository: "unknown",
   aiUi: NO_AI_UI,
   calledAt: NOT_CALLED,
   wake: "none",

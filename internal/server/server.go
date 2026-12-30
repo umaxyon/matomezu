@@ -141,7 +141,7 @@
 //	POST /api/ai/perform     {"action", "args", "on"} か {"actions": [{"action", "args", "on", "fill"}]}（順に行い、全部通るか全部断る。aiwire.BulkMax まで）と、待つ秒数 "timeoutSec"。
 //	                         アクションを利用者の言語で行い、{"ok", "reason", "permission", "detail", "result", "notice"}（ok 以外は無ければ省く）を返す。actions のときは、アクションごとの結果 "results" と断られたアクションの番号 "at" も添える
 //	GET  /api/ai/join-rules  参加を頼む AI が読む手順。
-//	POST /api/ai/join        {"ai", "model", "env", "sessionName", "link", "sessionId", "workroom", "adeWorkspace", "aiUi"} 参加を頼む（参加者を作り、利用者に知らせる郵便を送る）。{"ok", "participant"} か弾いた理由（join.go）
+//	POST /api/ai/join        {"ai", "model", "env", "sessionName", "link", "sessionId", "workroom", "adeWorkspace", "aiUi", "repository"} 参加を頼む（参加者を作り、利用者に知らせる郵便を送る）。{"ok", "participant"} か弾いた理由（join.go）
 //	POST /api/ai/message     {"to", "host", "text"} AI 間メッセージを、ワークルーム to の参加者に送る（host はペアリングしたホストのホストエイリアス。受け取られるまで送り先の常駐が持つ）。{"ok", "queued"} か断った理由（message.go）
 //	GET  /api/ai/workrooms?host=  送れるワークルームの一覧。host が無ければ、このホストの一覧とペアリングしたホストのホストエイリアス、あればそのホストの写し（ai_workrooms.go の aiWorkrooms）
 //	POST /api/ai/show        {"book", "page", "binder", "stage", "split", "mode"} 最後にフォーカスされた窓にブックを出す（Hub.Show）。

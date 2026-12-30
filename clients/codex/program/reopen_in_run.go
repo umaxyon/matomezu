@@ -27,29 +27,42 @@ const sessionMetaMost = 4 << 20
 // InTerminal は、Codex の家 home の会話 session を端末の Codex が作ったか（記録が読めなければ偽）。
 // 会話の記録の originator は、ほかで開き直しても作った物のまま。端末で作った会話をデスクトップ版か VS Code で開いているのは、記録からは見分けられない（会話を持つプロセスで見る。ServesApp）
 func InTerminal(home, session string) bool {
+	by := sessionMetaOf(home, session).Originator
+	return by == terminalOriginator || by == firstOriginator
+}
+
+// WorkDir は、Codex の家 home の会話 session を作ったときの作業フォルダ（記録が読めなければ空）
+func WorkDir(home, session string) string { return sessionMetaOf(home, session).Cwd }
+
+// sessionMeta は、会話の記録の 1 行目（session_meta）のうち、matomezu が読む所
+type sessionMeta struct {
+	Originator string `json:"originator"`
+	Cwd        string `json:"cwd"`
+}
+
+// sessionMetaOf は、Codex の家 home の会話 session の記録の 1 行目（読めなければ空の物）
+func sessionMetaOf(home, session string) sessionMeta {
 	rollout := rolloutOf(home, session)
 	if rollout == "" {
-		return false
+		return sessionMeta{}
 	}
 	f, err := os.Open(rollout)
 	if err != nil {
-		return false
+		return sessionMeta{}
 	}
 	defer func() { _ = f.Close() }()
 	line, err := bufio.NewReader(io.LimitReader(f, sessionMetaMost)).ReadBytes('\n')
 	if err != nil {
-		return false
+		return sessionMeta{}
 	}
 	var meta struct {
-		Type    string `json:"type"`
-		Payload struct {
-			Originator string `json:"originator"`
-		} `json:"payload"`
+		Type    string      `json:"type"`
+		Payload sessionMeta `json:"payload"`
 	}
 	if json.Unmarshal(line, &meta) != nil || meta.Type != "session_meta" {
-		return false
+		return sessionMeta{}
 	}
-	return meta.Payload.Originator == terminalOriginator || meta.Payload.Originator == firstOriginator
+	return meta.Payload
 }
 
 // rolloutOf は、Codex の家 home の会話 session の記録のファイル（1 つに決まらなければ空）

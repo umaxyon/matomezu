@@ -71,3 +71,14 @@ func TestInExec(t *testing.T) {
 		t.Error("InExec is true for a conversation without a record")
 	}
 }
+
+// 会話の作業フォルダは、会話の記録の 1 行目から読む（読めなければ分からない）
+func TestWorkDir(t *testing.T) {
+	home := codexHome(t, `{"type":"session_meta","payload":{"originator":"Codex Desktop","cwd":"/w"}}`+"\n")
+	if got := WorkDir(home, rolloutSession); got != "/w" {
+		t.Errorf("WorkDir = %q", got)
+	}
+	if got := WorkDir(home, ""); got != "" {
+		t.Errorf("WorkDir of no conversation = %q", got)
+	}
+}

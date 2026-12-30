@@ -17,11 +17,12 @@ import (
 // 送り先エッジとして書く（どれも空なら書かない。プロセスが替わるとフックが移す。followHost）。要求中の間も残す（受け入れ・断りの知らせの送り先エッジ。watch.go）。セッション id の結び直し（Host）には使わない。
 // MCP がセッションのプロセスを名乗っていれば、退室の見張りの宛てとしてその id と範囲の印も書く
 func (h *Hub) noteJoinHost(id string, req JoinRequest) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.noteRepositoryLocked(id, req.Repository)
 	if req.Host == "" && req.HostSession == "" && req.SessionPid == "" {
 		return
 	}
-	h.mu.Lock()
-	defer h.mu.Unlock()
 	n := h.participantNotes[id]
 	if req.Host != "" || req.HostSession != "" {
 		p := aiProgram{req.Host, req.HostSpace}.over(n.wakeTarget())
@@ -34,6 +35,21 @@ func (h *Hub) noteJoinHost(id string, req JoinRequest) {
 	}
 	h.participantNotes[id] = n
 	h.noteWakesLocked()
+}
+
+// noteRepositoryLocked は、参加者 id の記録に、join の頼みに MCP が添えた、作業フォルダに Git のリポジトリがあるかを書き、変われば窓に知らせる。
+// 頼みに無い・知らない値なら、分からないに戻す（前の頼みの値を残さない。h.mu を持って呼ぶ）
+func (h *Hub) noteRepositoryLocked(id, repository string) {
+	if repository != aiwire.RepositoryFound && repository != aiwire.RepositoryNone {
+		repository = ""
+	}
+	n := h.participantNotes[id]
+	if n.Repository == repository {
+		return
+	}
+	n.Repository = repository
+	h.participantNotes[id] = n
+	h.announceLive(id)
 }
 
 // noteSession は参加者 id の常駐だけが持つ参加者の記録に、join で MCP が運んだセッション id を結ぶ（空なら何もしない）。
