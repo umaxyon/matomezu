@@ -97,6 +97,8 @@ export default definePluginUi(EX13, { widgets: [view] })
 
 `defineWidget` で表示先とコンポーネントを指定し、`definePluginUi` で定義に結び付けます。`WidgetTable` の書き足しは `ex13/ui.tsx` の末尾にあります。
 
+タスクボードに枠を出すスロットと、そこに渡される値、決めたプロジェクトにだけ出す書き方は[開発入門の 5](README.ja.md) にあります。
+
 ## matomezu/testing
 
 `createMatomezu` はテスト用の書庫を作り、渡したプラグインを有効にして組み立てます。追加先のレコードを指定しないので、新規作成の `run` に `"none"` が届きます。

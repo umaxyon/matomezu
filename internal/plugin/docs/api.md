@@ -97,6 +97,8 @@ export default definePluginUi(EX13, { widgets: [view] })
 
 Use `defineWidget` to specify the slot and component. Bind the widget to the plugin with `definePluginUi`. See the end of `ex13/ui.tsx` for the corresponding `WidgetTable` entry.
 
+For the slots that put a frame on the task board, the values they give and how to show it only for chosen projects, see [step 5 of the tutorial](README.md).
+
 ## matomezu/testing
 
 `createMatomezu` builds a test library with the supplied plugins enabled. Since this call targets no existing record, `run` receives `"none"` for the current record.
