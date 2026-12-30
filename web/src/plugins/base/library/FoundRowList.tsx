@@ -1,10 +1,9 @@
 // 書庫の物の行の一覧（書庫の検索の結果と、映す行の一覧 ShownRowsList が使う）: 種類のアイコン・名前・置き場所の行。
 // 行を押すと onPick、2 回押すと onOpen。Enter で開くのはツリーで今いる行（キーの範囲 LIBRARY_FOUND_SCOPE）。
-// 伝言を付けられるブックの行は、そのブックの代わりのアンカー。end は行の右に置く物（行のボタンの外に置く）
+// 伝言を付けられるブックの行は、そのブックのアンカー。end は行の右に置く物（行のボタンの外に置く）
 import type { MouseEvent, ReactNode } from "react"
-import { useAnchorRef } from "../stand/anchor-context"
-import { AS_FALLBACK } from "../stand/anchor-table"
 import { OneLineText } from "../text/OneLineText"
+import { BookNoteDotAway, useBookRowAnchor } from "./book-notes"
 import { useNameOf, useNotedBookOf } from "./hooks"
 import { RowIcon } from "./icons"
 import { LIBRARY_FOUND_SCOPE } from "./keys"
@@ -37,7 +36,7 @@ export function FoundRowList<R extends FoundRow>({
   end?(row: R): ReactNode
 }) {
   const nameOf = useNameOf()
-  const anchor = useAnchorRef()
+  const anchor = useBookRowAnchor()
   const notedOf = useNotedBookOf()
   return (
     <ul className={styles.foundRows} aria-label={label}>
@@ -47,7 +46,7 @@ export function FoundRowList<R extends FoundRow>({
             <li className={end ? styles.foundEnded : undefined}>
               {press.bubble}
               <button
-                ref={bookAnchorOf(anchor, notedOf(row.id))}
+                ref={anchor(notedOf(row.id))}
                 type="button"
                 className={styles.foundRow}
                 data-library-row={row.id}
@@ -70,6 +69,7 @@ export function FoundRowList<R extends FoundRow>({
                   className={row.away ? `${styles.place} ${styles.unreadable}` : styles.place}
                   text={placeOf ? placeOf(row) : row.place.join(" › ")}
                 />
+                <NoteDotOf row={row.id} />
               </button>
               {end && <span data-library-row-actions>{end(row)}</span>}
             </li>
@@ -80,7 +80,8 @@ export function FoundRowList<R extends FoundRow>({
   )
 }
 
-// 結果の行のアンカー: 伝言を付けられるブックの行なら、そのブックを名指す代わりのアンカー（ツリーと同じ）
-export function bookAnchorOf(anchor: ReturnType<typeof useAnchorRef>, noted: string | undefined) {
-  return noted === undefined ? undefined : anchor(noted, { book: noted }, AS_FALLBACK)
+// 行の角の印（伝言を付けられるブックの行だけ）
+export function NoteDotOf({ row }: { row: string }) {
+  const noted = useNotedBookOf()(row)
+  return noted === undefined ? null : <BookNoteDotAway book={noted} />
 }

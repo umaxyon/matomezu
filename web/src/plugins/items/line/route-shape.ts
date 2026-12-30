@@ -136,28 +136,31 @@ export function shapeTrace(a: Rect, b: Rect, s: RouteShape, at: EndsAt = NO_AT):
   let c = shapeStart(a, exit, via.length ? (via[0] as number) : bs, at.exitAt)
   if (!c) return null
   const pts: Point[] = [c]
+  // 次の点へ進む（同じ点は続けて置かない）
+  const go = (x: number, y: number) => {
+    if (c?.x === x && c.y === y) return
+    c = { x, y }
+    pts.push(c)
+  }
   let axis = exit // 次に引く区間の向き
   for (const v of via) {
-    c = axis === "horizontal" ? { x: v, y: c.y } : { x: c.x, y: v }
-    pts.push(c)
+    if (axis === "horizontal") go(v, c.y)
+    else go(c.x, v)
     axis = flip(axis)
   }
   // 入る辺: 終点の箱の手前まで来て、enter の向きで入る
   if (enter === "horizontal") {
-    c = { x: c.x, y: bs }
-    pts.push(c)
-    if (c.x <= b.x) pts.push({ x: b.x, y: bs })
-    else if (c.x >= b.x + b.w) pts.push({ x: b.x + b.w, y: bs })
+    go(c.x, bs)
+    if (c.x <= b.x) go(b.x, bs)
+    else if (c.x >= b.x + b.w) go(b.x + b.w, bs)
     else return null
   } else {
-    c = { x: bs, y: c.y }
-    pts.push(c)
-    if (c.y <= b.y) pts.push({ x: bs, y: b.y })
-    else if (c.y >= b.y + b.h) pts.push({ x: bs, y: b.y + b.h })
+    go(bs, c.y)
+    if (c.y <= b.y) go(bs, b.y)
+    else if (c.y >= b.y + b.h) go(bs, b.y + b.h)
     else return null
   }
-  const out = pts.filter((p, i) => i === 0 || p.x !== (pts[i - 1] as Point).x || p.y !== (pts[i - 1] as Point).y)
-  return out.length < 2 ? null : out
+  return pts.length < 2 ? null : pts
 }
 
 // 形 s の点の並び。形にならないか、両端の箱の中を通るなら null

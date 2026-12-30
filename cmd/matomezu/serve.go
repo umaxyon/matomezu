@@ -673,7 +673,7 @@ func backupPolicy(h *home.Home) storage.BackupPolicy {
 	return storage.BackupPolicy{Dir: h.BackupsDir(), Keep: s.Keep}
 }
 
-// backupSettings は、保管庫 h のバックアップの設定を、画面とやり取りする形で
+// backupSettings は、保管庫 h のバックアップの設定を、server の口に渡す形で
 func backupSettings(h *home.Home) (server.BackupSettings, error) {
 	s, err := h.ReadBackupSettings()
 	daily := server.BackupDailyOn
@@ -683,7 +683,7 @@ func backupSettings(h *home.Home) (server.BackupSettings, error) {
 	return server.BackupSettings{Daily: daily, Keep: s.Keep, Dir: s.Dir}, err
 }
 
-// configureBackups は、画面から受けた設定 s を保管庫 h に書く。置き場（空なら既定）に書けなければ断り、何も変えない
+// configureBackups は、設定 s（変えない項目も入った全部）を保管庫 h に書く。置き場（空なら既定）に書けなければ断り、何も変えない
 func configureBackups(h *home.Home, s server.BackupSettings) error {
 	dir := s.Dir
 	if dir == "" {

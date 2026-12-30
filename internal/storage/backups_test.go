@@ -235,6 +235,31 @@ func TestWritesWhileTakingNowAreTakenTheNextDay(t *testing.T) {
 	}
 }
 
+// 取っている間に残す数を増やすと、増やした数で残す
+func TestKeepRaisedWhileTakingIsUsed(t *testing.T) {
+	sqliteOnly(t)
+	dir := t.TempDir()
+	s := withMark(t, filepath.Join(dir, "data.db"), "a")
+	defer s.Close()
+	dst := filepath.Join(dir, "backups")
+	keep, raise := 2, func() {}
+	d, err := NewDailyBackups(writesWhileTaken{s, func() { raise() }}, func() BackupPolicy { return BackupPolicy{Dir: dst, Keep: keep} }, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 3 {
+		if i == 2 {
+			raise = func() { keep = 5 }
+		}
+		if _, err := d.TakeNow(t0.Add(time.Duration(i) * time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := names(t, dst); len(got) != 3 {
+		t.Fatalf("a backup was removed by the number before it was raised: %v", got)
+	}
+}
+
 // 閉じずに止まった保管庫のファイルを戻すと、-wal にだけ在る書き込みも戻る
 func TestRestoreKeepsWritesLeftInTheWAL(t *testing.T) {
 	sqliteOnly(t)

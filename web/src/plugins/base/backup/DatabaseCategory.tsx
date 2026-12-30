@@ -4,7 +4,7 @@
 // 頼んだあとは、立ち直った常駐に一覧を聞き直し、入れ替えられずに立ち直ったなら（restoreFailed）できなかったと出す。
 // 一番下に、画面が開けないときに端末で打つ matomezu restore。利用者の窓でなければ（常駐が答えなければ）何も出さない
 import { useEffect, useRef, useState } from "react"
-import type { BackupEntry, BackupList } from "../../../store/host-state"
+import type { BackupEntry, BackupList, BackupSettings } from "../../../store/host-state"
 import { useMessages } from "../../../ui/i18n"
 import { useActions, useSettings } from "../../../ui/view-hooks"
 import { Confirm } from "../dialog-host/Confirm"
@@ -66,10 +66,10 @@ function Backups({
   const [restoring, setRestoring] = useState<BackupEntry | null>(null)
   const [restored, setRestored] = useState<"idle" | "started" | "failed" | "unknown" | "newer">("idle")
   const [askedWith, setAskedWith] = useState<BackupList | null>(null) // リストアを頼んだときの一覧
+  const [askedKeep, setAskedKeep] = useState<number | null>(null) // 頼んで、まだ答えの来ない残す数（変えられなければ、保存されている数に戻す）
   const typed = useRef(false) // 置き場を、最後に頼んだあとに打ったか
   const latest = useRef(list) // 常駐が最後に答えた設定
   latest.current = list
-  const asking = useRef<Promise<void>>(Promise.resolve())
   const shown = useRef(false)
   useEffect(() => {
     shown.current = true
@@ -82,26 +82,22 @@ function Backups({
     if (shown.current) setRefusals(was => ({ ...was, [of]: why }))
     else showToast({ kind: "warn", message: REFUSED[why] })
   }
-  // 設定はまとめて頼むので、前の答えを待ってから、その設定に next を重ねて頼む（待つ間に頼んだ物どうしが、互いを元に戻さない）。
-  // 変わる物が無ければ頼まない。比べるのも前の答えを待ってから（待つ間に元の値へ戻したのを、変わらないと取り違えない）。
-  // 置き場は、空なら既定の置き場。既定の置き場は空で頼む（既定の置き場が変わっても付いていく）
-  const change = (next: { daily?: BackupList["daily"]; keep?: number; dir?: string }) => {
+  // 変えた項目 next だけを頼む（頼んだ順に 1 つずつ行うのは store/backup-wait.ts。変わらなければ書かないのは常駐）。dir は空なら既定の置き場
+  const change = (next: BackupSettings) => {
     const of = next.dir === undefined ? "others" : "dir"
-    const ask = async () => {
-      const { daily, keep, dir: now, defaultDir } = latest.current
-      const want = { daily, keep, dir: now, ...next }
-      if (want.dir === "") want.dir = defaultDir
-      if (want.daily !== daily || want.keep !== keep || want.dir !== now) {
-        const answer = await configure({ ...want, dir: want.dir === defaultDir ? "" : want.dir })
+    configure(next)
+      .then(answer => {
         if (!answer.ok) return refuse(of, "not-writable")
-        latest.current = answer.backups
-      }
-      // 置き場の断りと打ったパスは、置き場を頼み直すか、空にして離れるまで残す。置き場が通れば、ほかの設定のわけも消す
-      if (of === "others") return setRefusals(was => ({ dir: was.dir }))
-      setRefusals({})
-      if (!typed.current) setDir(latest.current.dir)
-    }
-    asking.current = asking.current.then(ask).catch(() => refuse(of, "failed"))
+        // 置き場の断りと打ったパスは、置き場を頼み直すか、空にして離れるまで残す。置き場が通れば、ほかの設定のわけも消す
+        if (of === "others") return setRefusals(was => ({ dir: was.dir }))
+        setRefusals({})
+        if (!typed.current) setDir(answer.backups.dir)
+      })
+      .catch(() => {
+        refuse(of, "failed")
+        reload() // 保存は済んで、答えだけが届かなかったかもしれない
+      })
+      .finally(() => setAskedKeep(was => (was === next.keep ? null : was)))
   }
   const onDir = () => {
     typed.current = false
@@ -208,14 +204,16 @@ function Backups({
           <NumberInput
             label={t("Backups to keep")}
             className={settings.control}
-            value={list.keep}
+            value={askedKeep ?? list.keep}
             min={1}
             step={1}
             enterLeaves
             leavesOnClose
             accepts={n => Number.isInteger(n) && n >= 1}
             onLeave={n => {
-              if (typeof n === "number") change({ keep: n })
+              if (typeof n !== "number") return
+              setAskedKeep(n)
+              change({ keep: n })
             }}
           />
           <span className={styles.grow} />

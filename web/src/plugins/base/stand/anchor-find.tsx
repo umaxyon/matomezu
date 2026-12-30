@@ -12,7 +12,7 @@ import { FLOATING_ATTR } from "../utils/floating"
 import { type ScreenRect, screenRect } from "../utils/iframes"
 import type { ScreenBox } from "../utils/screen-box"
 import { stageElement } from "../utils/stage-element"
-import { ANCHOR_ATTR, type Anchors, type HeldRegion, NOT_IN_BOX_ATTR, REGION_ATTR } from "./anchor-table"
+import { ANCHOR_ATTR, type Anchored, type Anchors, type HeldRegion, NOT_IN_BOX_ATTR, REGION_ATTR } from "./anchor-table"
 import type { HeldText } from "./anchor-text"
 import {
   boxOfRange,
@@ -41,9 +41,16 @@ export const onKey = (on: StandOn): string => (isPaper(on) ? "paper" : anchorKey
 // 要素 el そのものにアンカーが付いているか
 export const isAnchored = (el: Element | null | undefined): boolean => el?.hasAttribute(ANCHOR_ATTR) === true
 
-// 要素 el か、その外側で一番近い、アンカーの付いた物の id（無ければ undefined）
+// 要素 el か、その外側で一番近い、アンカーの付いた物（無ければ undefined）
+export function anchoredAt(el: Element | null): Anchored | undefined {
+  const at = el?.closest(`[${ANCHOR_ATTR}]`)
+  return at ? anchored(at) : undefined
+}
+const anchored = (el: Element): Anchored => ({ id: el.getAttribute(ANCHOR_ATTR) ?? "", el })
+
+// anchoredAt の物の id
 export function anchorOf(el: Element | null): string | undefined {
-  return el?.closest(`[${ANCHOR_ATTR}]`)?.getAttribute(ANCHOR_ATTR) ?? undefined
+  return anchoredAt(el)?.id
 }
 
 // 見えている所 b を 1px 広げた物（見えている所と物の縁が同じ所で、丸めの差で外れないため）
@@ -54,10 +61,10 @@ const grown = (b: ScreenBox): ScreenBox => ({
   bottom: b.bottom + 1,
 })
 
-// ステージのビュー view の中で、四角 box に全部入った、アンカーの付いた物の id（入れ子なら一番外の物だけ）。
+// ステージのビュー view の中で、四角 box に全部入った、アンカーの付いた物（入れ子なら一番外の物だけ）。
 // 隠れた物（物を囲むはみ出しを切る要素・Revealable（中のスクロールなど）の外にかかる物と、inert の中の物）は入らない。
 // スタンドのレイヤーの中と、四角で拾わない物（NOT_IN_BOX）は除く
-export function anchorsInBox(view: Element, box: ScreenBox): string[] {
+export function anchoredInBox(view: Element, box: ScreenBox): Anchored[] {
   const within = (r: ScreenBox, b: ScreenBox) =>
     r.left >= b.left && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom
   const inside = [...view.querySelectorAll(`[${ANCHOR_ATTR}]`)].filter(el => {
@@ -72,13 +79,17 @@ export function anchorsInBox(view: Element, box: ScreenBox): string[] {
       if (inside.includes(up)) return false
     return true
   })
-  return [...new Set(outer.map(el => el.getAttribute(ANCHOR_ATTR) ?? "").filter(id => id !== ""))]
+  return outer.map(anchored).filter(a => a.id !== "")
 }
+// anchoredInBox の物の id（同じ物は 1 つ）
+export const anchorsInBox = (view: Element, box: ScreenBox): string[] => [
+  ...new Set(anchoredInBox(view, box).map(a => a.id)),
+]
 
-// ステージのビュー view の中で、四角 box を丸ごと含む、アンカーの付いた物のうち一番内側の物の id（無ければ undefined。押したときの anchorOf の四角版）。
+// ステージのビュー view の中で、四角 box を丸ごと含む、アンカーの付いた物のうち一番内側の物（無ければ undefined。押したときの anchoredAt の四角版）。
 // スタンドのレイヤーの中と、四角がその物の隠れた所（はみ出しを切る要素・Revealable の外）にかかる物と、inert の中の物は除く。
 // 四角で拾わない物（NOT_IN_BOX）も、含む物としては拾う（その物の中だけを囲んだのだから）
-export function anchorAroundBox(view: Element, box: ScreenBox): string | undefined {
+export function anchoredAroundBox(view: Element, box: ScreenBox): Anchored | undefined {
   const covers = (r: ScreenBox) =>
     r.left <= box.left && r.right >= box.right && r.top <= box.top && r.bottom >= box.bottom
   const around = [...view.querySelectorAll(`[${ANCHOR_ATTR}]`)].filter(el => {
@@ -87,7 +98,7 @@ export function anchorAroundBox(view: Element, box: ScreenBox): string | undefin
     return seen !== null && covers(grown(seen))
   })
   const inner = around.find(el => !around.some(other => other !== el && el.contains(other)))
-  return inner?.getAttribute(ANCHOR_ATTR) ?? undefined
+  return inner && anchored(inner)
 }
 
 // ステージ stage の表示領域（ステージのビューの要素）と、その中で id のアンカーが付いた要素（どちらか無ければ null。

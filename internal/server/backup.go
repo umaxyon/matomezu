@@ -35,11 +35,49 @@ const (
 	BackupDailyOff BackupDaily = "off"
 )
 
-// BackupSettings は、画面とやり取りするバックアップの設定。Dir は置き場（空なら既定）
+// BackupSettings は、常駐の口（Backups の Settings・Configure）で渡す、バックアップの設定の全部。Dir は置き場（空なら既定）
 type BackupSettings struct {
-	Daily BackupDaily `json:"daily"`
-	Keep  int         `json:"keep"`
-	Dir   string      `json:"dir"`
+	Daily BackupDaily
+	Keep  int
+	Dir   string
+}
+
+// backupChange は、画面が変えるバックアップの設定。送られなかった項目は nil（そのまま）。Dir の空は既定の置き場に戻す
+type backupChange struct {
+	Daily *BackupDaily `json:"daily"`
+	Keep  *int         `json:"keep"`
+	Dir   *string      `json:"dir"`
+}
+
+func (c backupChange) valid() bool {
+	return (c.Daily == nil || *c.Daily == BackupDailyOn || *c.Daily == BackupDailyOff) && (c.Keep == nil || *c.Keep >= 1)
+}
+
+// changeBackups は、今の設定に c を重ねて書く（変わらなければ書かない）。続けて届いた物が互いを元に戻さないよう、読んでから書くまでを 1 つずつ行う
+func (h *Hub) changeBackups(b *Backups, c backupChange) error {
+	h.backupsChanging.Lock()
+	defer h.backupsChanging.Unlock()
+	now, err := b.Settings()
+	if err != nil {
+		return err
+	}
+	set := now
+	if c.Daily != nil {
+		set.Daily = *c.Daily
+	}
+	if c.Keep != nil {
+		set.Keep = *c.Keep
+	}
+	if c.Dir != nil {
+		set.Dir = *c.Dir
+	}
+	if set.Dir == b.DefaultDir {
+		set.Dir = ""
+	}
+	if set == now {
+		return nil
+	}
+	return b.Configure(set)
 }
 
 // SetBackups は、バックアップの口を渡す
@@ -122,7 +160,7 @@ func (o Options) backupRoutes(mux *lanRoutes) {
 		writeJSON(w, list)
 	}))
 	mux.Handle("POST /api/backup/settings", o.screen(func(w http.ResponseWriter, r *http.Request) {
-		var body BackupSettings
+		var body backupChange
 		if !readJSON(w, r, &body) {
 			return
 		}
@@ -130,14 +168,11 @@ func (o Options) backupRoutes(mux *lanRoutes) {
 		if b == nil {
 			return
 		}
-		if body.Daily != BackupDailyOn && body.Daily != BackupDailyOff || body.Keep < 1 {
+		if !body.valid() {
 			http.Error(w, "bad backup settings", http.StatusBadRequest)
 			return
 		}
-		if body.Dir == b.DefaultDir {
-			body.Dir = ""
-		}
-		if err := b.Configure(body); errors.Is(err, storage.ErrBackupsDirNotWritable) {
+		if err := o.Hub.changeBackups(b, body); errors.Is(err, storage.ErrBackupsDirNotWritable) {
 			writeJSON(w, map[string]any{"ok": false, "reason": "not-writable"})
 			return
 		} else if err != nil {
