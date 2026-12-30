@@ -63,8 +63,8 @@ export const nested =
   (inner: string, ...patterns: string[]): Opener =>
   async (file, search) => {
     const out = `${file}.inner`
-    const made = Bun.spawnSync([SEVEN, "e", "-so", "-bd", "-y", file, `-ir!${inner}`], { stdout: Bun.file(out) })
-    if (!made.success || statSync(out).size === 0) throw new Unreadable(`インストーラの中に ${inner} が見つからない`)
+    const made = Bun.spawn([SEVEN, "e", "-so", "-bd", "-y", file, `-ir!${inner}`], { stdout: Bun.file(out), stderr: "ignore" })
+    if ((await made.exited) !== 0 || statSync(out).size === 0) throw new Unreadable(`インストーラの中に ${inner} が見つからない`)
     await seven(...patterns)(out, search)
   }
 
@@ -82,7 +82,7 @@ export const embedded =
       at = bytes.indexOf(ZSTD, at + 1)
       if (at < 0) break
       // 続きにほかの物が付いているので、終わりの誤りは見ない
-      Bun.spawnSync(["zstd", "-dcq", "--long=31"], { stdin: bytes.subarray(at), stdout: Bun.file(out) })
+      await Bun.spawn(["zstd", "-dcq", "--long=31"], { stdin: bytes.subarray(at), stdout: Bun.file(out), stderr: "ignore" }).exited
       if (!isTar(out)) continue
       return each(patterns, p => pipe(["tar", "-xOf", out, "--wildcards", p], search))
     }
