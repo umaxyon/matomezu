@@ -15,6 +15,14 @@
 
     $app = Join-Path $env:USERPROFILE '.matomezu\app'
     $had = Test-Path (Join-Path $app 'matomezu.exe')
+    # The version before, to tell the user what to restart (left out when the old matomezu does not run)
+    $from = ''
+    if ($had) {
+        try {
+            $was = & (Join-Path $app 'matomezu.exe') version
+            if ($LASTEXITCODE -eq 0) { $from = "$was" }
+        } catch { }
+    }
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ('matomezu-install-' + [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory $tmp | Out-Null
     try {
@@ -34,7 +42,9 @@
     if (($env:Path -split ';') -notcontains $app) { $env:Path = $env:Path.TrimEnd(';') + ';' + $app }
     # Run again on a PC that has matomezu: the AI plugins and the server follow the new version
     if ($had) {
-        & (Join-Path $app 'matomezu.exe') update --placed
+        $rest = @('update', '--placed')
+        if ($from) { $rest += "--from=$from" }
+        & (Join-Path $app 'matomezu.exe') $rest
         if ($LASTEXITCODE -ne 0) { throw 'matomezu is in place, but not everything was updated.' }
     }
 }
