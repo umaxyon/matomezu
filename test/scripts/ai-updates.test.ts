@@ -3,10 +3,10 @@ import { afterEach, beforeEach, expect, test } from "bun:test"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { type State, untold, updatesWatch } from "../../scripts/ai-updates"
+import { untold, updatesWatch, type WatchState } from "../../scripts/ai-updates"
 import { MANAGER, results } from "../../scripts/request-store"
 
-type Found = NonNullable<State["report"]>["found"][number]
+type Found = NonNullable<WatchState["report"]>["found"][number]
 
 const NOW = Date.parse("2027-01-10T00:00:00Z")
 const HOUR = 60 * 60_000
@@ -19,11 +19,11 @@ const found = (over: Partial<Found> = {}): Found => ({
   os: "linux",
   version: "0.181.0",
   state: "ok",
-  names: "a",
+  namesMark: "a",
   since: ago(1),
   ...over,
 })
-const state = (list: Found[], over: Partial<State> = {}): State => ({
+const state = (list: Found[], over: Partial<WatchState> = {}): WatchState => ({
   tried: ago(2),
   since: ago(500),
   told: [],
@@ -50,6 +50,16 @@ test("取れないのは、2 日続いたら 1 回だけ知らせる", () => {
   const told = untold(state([lost(49)]), NOW)
   expect(told.text).toContain("503")
   expect(untold(state([lost(49)], { told: told.told }), NOW).text).toBeUndefined()
+})
+
+test("消えた名前を知らせたあと、1 日だけ取れなくても、戻ったときにまた知らせない", () => {
+  const gone = found({ state: "missing", missing: ["turn_trigger"] })
+  const first = untold(state([gone]), NOW)
+  const lost = untold(state([found({ state: "unreadable" })], { told: first.told }), NOW)
+  expect(lost.text).toBeUndefined()
+  expect(untold(state([gone], { told: lost.told }), NOW).text).toBeUndefined()
+  // 直れば印を忘れ、また消えたら知らせる
+  expect(untold(state([found()], { told: first.told }), NOW).told).toEqual([])
 })
 
 test("確かめた版だけで働く所に、新しい版が出たら知らせる", () => {

@@ -81,6 +81,31 @@ test("目当てのファイルが無い・開けない・版を読めないの�
   expect(silent.version).toBeUndefined()
 })
 
+test("途中で切れた配布物は、名前が消えたと見ない", async () => {
+  // 縮まない中身にして、切れても前の方は読める大きさにする
+  const from1 = mkdtempSync(join(dir, "big-"))
+  mkdirSync(join(from1, "bin"))
+  writeFileSync(
+    join(from1, "bin/tool"),
+    Buffer.concat([crypto.getRandomValues(Buffer.alloc(60_000)), Buffer.from("turn_trigger")]),
+  )
+  const whole = `${from1}.tgz`
+  expect(Bun.spawnSync(["tar", "-czf", whole, "-C", from1, "bin"]).success).toBe(true)
+  const cut = join(dir, "cut.tgz")
+  writeFileSync(cut, readFileSync(whole).subarray(0, 40_000))
+  const f = await look(target(), undefined, "t1", REPO, from(cut))
+  expect(f).toMatchObject({ state: "unreadable", why: expect.stringContaining("終わりまで読めない") })
+})
+
+test("版が替わりながら取れない日が続けば、取れなくなった時刻を引き継ぐ", async () => {
+  const get = async () => {
+    throw new Error("404")
+  }
+  const at = (version: string) => target({ release: async () => ({ version, url: "x" }) })
+  const first = await look(at("1"), undefined, "t1", REPO, get)
+  expect(await look(at("2"), first, "t2", REPO, get)).toMatchObject({ state: "unreadable", version: "2", since: "t1" })
+})
+
 test("版も名前の一覧も同じなら取り直さず、取れなかった物・変わった物は取り直す", async () => {
   const good = pack(["thread/queue/add", "turn_trigger"])
   let got = 0

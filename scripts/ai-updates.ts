@@ -20,7 +20,7 @@ const UNREADABLE_MS = 2 * DAY_MS
 // 見回りは毎日流れる
 const STOPPED_MS = 3 * DAY_MS
 
-export interface State {
+export interface WatchState {
   tried: string // 最後に GitHub を読みに行った時刻
   since: string // 見張り始めた時刻。結果がまだ無い間、見回りが止まったかをここから数える
   run?: number // 最後に読んだ回
@@ -53,8 +53,9 @@ function problemsOf(f: Found, now: number): Problem[] {
   return out
 }
 
-// まだ知らせていない事の文と、新しい印。印は、今も続いている事の分だけを残す
-export function untold(state: State, now: number): { text?: string; told: string[] } {
+// まだ知らせていない事の文と、新しい印。印は、今も続いている事の分だけを残す。
+// 今確かめられない物は、前の印も残す（確かめられるように戻ったとき、同じ事をまた知らせない）
+export function untold(state: WatchState, now: number): { text?: string; told: string[] } {
   const problems = (state.report?.found ?? []).flatMap(f => problemsOf(f, now))
   const last = state.report?.at ?? state.since
   if (now - Date.parse(last) >= STOPPED_MS)
@@ -63,12 +64,14 @@ export function untold(state: State, now: number): { text?: string; told: string
       line: `見回りの新しい結果が ${last} から無い。GitHub Actions の ${WORKFLOW} が止まっていないか、手元の gh が読めるかを見る`,
     })
   const fresh = problems.filter(p => !state.told.includes(p.key))
-  const told = problems.map(p => p.key)
+  const lost = (state.report?.found ?? []).filter(f => f.state === "unreadable").map(f => `${f.id}|`)
+  const kept = state.told.filter(k => lost.some(id => k.startsWith(id)))
+  const told = [...new Set([...problems.map(p => p.key), ...kept])]
   if (fresh.length === 0) return { told }
   const text = [
     "AI の新しい版の見回りで、matomezu との連携が壊れたかもしれない事が見つかった（起動はしていない。名前が消えても、動くことはある）:",
     ...fresh.map(p => `- ${p.line}`),
-    "見方と直し方は eval/environments/updates/README.md。起票するかをユーザーに聞く",
+    "見方と直し方は eval/environments/README.md の「新しい版の見回り」。起票するかをユーザーに聞く",
   ].join("\n")
   return { text, told }
 }
@@ -105,9 +108,9 @@ async function latest(cwd: string, had: number | undefined): Promise<{ run: numb
 
 const stateFile = (common: string) => join(queueDir(common), "ai-updates.json")
 
-function readState(common: string): State | undefined {
+function readState(common: string): WatchState | undefined {
   try {
-    return JSON.parse(readFileSync(stateFile(common), "utf8")) as State
+    return JSON.parse(readFileSync(stateFile(common), "utf8")) as WatchState
   } catch {
     return undefined
   }
@@ -118,7 +121,7 @@ export async function updatesWatch(common: string, main: string, read = latest, 
   const at = new Date(now).toISOString()
   const had = readState(common)
   if (had && now - Date.parse(had.tried) < READ_EVERY_MS) return
-  let state: State = { since: at, told: [], ...had, tried: at }
+  let state: WatchState = { since: at, told: [], ...had, tried: at }
   let failed: unknown
   try {
     state = { ...state, ...(await read(main, had?.run)) }

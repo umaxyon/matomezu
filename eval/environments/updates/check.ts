@@ -23,8 +23,8 @@ export interface Found {
   missing?: string[]
   why?: string
   known?: string // 確かめた版だけで働く所があり、今の版がそれと違うとき、その版
-  names: string // 探した名前の一覧の印
-  since: string // 今の state・版になった時刻
+  namesMark: string // 探した名前の一覧の印
+  since: string // 今の state・版になった時刻（unreadable は、取れなくなった時刻）
 }
 export interface Report {
   at: string
@@ -54,10 +54,11 @@ export async function look(t: Target, before: Found | undefined, now: string, re
     ui: t.ui,
     os: t.os,
     ...(t.ahead ? { ahead: t.ahead } : {}),
-    names: markOf(t),
+    namesMark: markOf(t),
   }
   const settle = (f: Pick<Found, "state"> & Partial<Found>): Found => {
-    const same = before?.state === f.state && before.version === f.version
+    // 取れないのは、版が替わりながら続くことがある
+    const same = before?.state === f.state && (f.state === "unreadable" || before.version === f.version)
     return { ...base, ...f, since: same ? before.since : now }
   }
   let release: Release
@@ -70,7 +71,7 @@ export async function look(t: Target, before: Found | undefined, now: string, re
   const known = t.known?.(repo)
   const about = { version, ...(known && known !== version ? { known } : {}) }
   if (!t.open || !url) return settle({ ...about, state: "version", why: t.why ?? "配布物を取る口が無い" })
-  if (before && before.version === version && before.names === base.names && before.state !== "unreadable") {
+  if (before && before.version === version && before.namesMark === base.namesMark && before.state !== "unreadable") {
     return settle({ ...about, state: before.state, ...(before.missing ? { missing: before.missing } : {}) })
   }
   const dir = mkdtempSync(join(tmpdir(), "ai-updates-"))

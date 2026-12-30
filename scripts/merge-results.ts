@@ -44,6 +44,8 @@ async function watch(main: string, ack: string[]): Promise<void> {
     beatWatch(common)
     // 上限の見張りが落ちても、取り込みの結果は届ける
     await watchLimits().catch(e => console.error(`メモリの上限の見張りが落ちた: ${e instanceof Error ? e.message : e}`))
+    // 上限の見張りと GitHub の両方を待つと、印が古くなりうる
+    beatWatch(common)
     await updatesWatch(common, main).catch(e =>
       console.error(`AI の更新の見張りが落ちた: ${e instanceof Error ? e.message : e}`),
     )
