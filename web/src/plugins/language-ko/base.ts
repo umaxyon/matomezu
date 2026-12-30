@@ -831,6 +831,9 @@ export const KO_BASE = {
     "matomezu를 설치한 터미널에서 이 명령을 실행합니다",
   "@matomezu/base:If {name} asks you to trust hooks in the first conversation, allow it":
     "첫 대화에서 {name}가 훅 승인을 물으면 허용합니다",
+  "@matomezu/base:Tips": "팁",
+  "@matomezu/base:Without ~/.config/opencode/AGENTS.md, opencode also sends ~/.claude/CLAUDE.md (your personal instructions for Claude Code) to the model you use.\nIf you do not want that, make an AGENTS.md there (it can be empty).":
+    "~/.config/opencode/AGENTS.md가 없으면 opencode는 ~/.claude/CLAUDE.md(Claude Code용 개인 지침)도 사용 중인 모델에 보냅니다.\n보내고 싶지 않으면 그 위치에 AGENTS.md를 만듭니다(비어 있어도 됩니다).",
   "@matomezu/base:Open a new session in the AI program and ask it this":
     "AI 프로그램에서 새 세션을 열고 이렇게 부탁합니다",
   "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":

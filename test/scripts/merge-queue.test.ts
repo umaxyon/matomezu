@@ -175,6 +175,9 @@ test("表のファイルを、テストが流すコードが読まない", () =>
     [
       // Grok Build のアプリに入れるプラグインのスキル
       "clients/grok/desktop/install_test.go SKILL.md",
+      // OpenCode のスキルの仮想パスと、clients の各プラグインのスキルを比べるテスト
+      "clients/opencode/matomezu.ts SKILL.md",
+      "test/clients/opencode/matomezu.test.ts SKILL.md",
       // README.md はディレクトリ図のテストの中の名前
       "e2e/dir.spec.ts README.md",
       "test/plugins/page-types/dir/dir-edit.test.ts README.md",
@@ -189,6 +192,20 @@ test("表のファイルを、テストが流すコードが読まない", () =>
       "test/scripts/relay-log-claude.test.ts CLAUDE.md",
       // 開発者プロジェクトの雛形が書くファイルの名前
       "internal/plugin/scaffold_test.go CLAUDE.md",
+      // OpenCode が個人の指示をモデルに送る事の案内の文に出る、ファイルの名前
+      "clients/opencode/program/program.go CLAUDE.md",
+      "web/src/plugins/base/participant/AiJoinGuideDialog.tsx CLAUDE.md",
+      "web/src/plugins/base/participant/messages.ts CLAUDE.md",
+      "test/plugins/base/ai-join-guide.test.tsx CLAUDE.md",
+      "web/src/plugins/language-de/base.ts CLAUDE.md",
+      "web/src/plugins/language-es/base.ts CLAUDE.md",
+      "web/src/plugins/language-fr/base.ts CLAUDE.md",
+      "web/src/plugins/language-it/base.ts CLAUDE.md",
+      "web/src/plugins/language-ko/base.ts CLAUDE.md",
+      "web/src/plugins/language-pt-br/base.ts CLAUDE.md",
+      "web/src/plugins/language-vi/base.ts CLAUDE.md",
+      "web/src/plugins/language-zh-cn/base.ts CLAUDE.md",
+      "web/src/plugins/language-zh-tw/base.ts CLAUDE.md",
       // 開発者プロジェクトをまとめた zip に入れるファイルの名前
       "internal/plugin/pack_test.go README.md",
       // 追従を比べる道具が、試し場のリポジトリに書くファイルの名前

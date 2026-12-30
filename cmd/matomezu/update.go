@@ -1,7 +1,7 @@
 package main
 
 // 版を上げる（matomezu update）: 入れ方（npm・Volta・pnpm・bun）を本体のパッケージのフォルダから見分けて、その道具で新しい版を入れ（install.ps1 で入れた物は、自分で取って置き直す。app.go）、
-// AI に入れたプラグインを同じ版にし、古い常駐を新しい版で立て直す。見分けられない入れ方では、打つコマンドを見せて止まる
+// 残り（AI に入れたプラグインを同じ版にし、古い常駐を立て直し、結果を伝える）は、入れた新しい版の matomezu update --placed に任せる。見分けられない入れ方では、打つコマンドを見せて止まる
 
 import (
 	"errors"
@@ -17,9 +17,20 @@ import (
 	"github.com/umaxyon/matomezu/internal/home"
 )
 
+// updateCmd の隠しの引数は、リリース済みの古い版（placedArgs）と install.ps1 が呼ぶ。消さず、意味も変えず、必ず要る引数を足さない
 type updateCmd struct {
-	Placed     bool `hidden:"" help:"The new matomezu is already in its folder (install.ps1): only update the plugins and the server."`
-	FromScreen bool `hidden:"" help:"The server started this for the screen: tell the server that runs at the end when something failed."`
+	Placed     bool   `hidden:"" help:"The new matomezu is already installed (by the matomezu update of the version before, or install.ps1): only update the plugins and the server."`
+	From       string `hidden:"" help:"With --placed: the version before the update, to tell the user."`
+	FromScreen bool   `hidden:"" help:"The server started this for the screen: tell the server that runs at the end when something failed."`
+}
+
+// placedArgs は、版 from の matomezu が、入れた新しい版に残りを任せる呼び方
+func placedArgs(from string, fromScreen bool) []string {
+	args := []string{"update", "--placed", "--from=" + from}
+	if fromScreen {
+		args = append(args, "--from-screen")
+	}
+	return args
 }
 
 // installer は、本体を入れた道具と、新しい版を入れるコマンド。install.ps1 で入れた物は、コマンドの代わりに、置き場の実行ファイル app
@@ -85,7 +96,8 @@ type updater struct {
 }
 
 func (c *updateCmd) Run() error {
-	if version == devVersion {
+	// 残りを任されたときは、開発の版でも進む（PATH の先頭が開発の版なら、違う版がほかにもある事を finish が見せる）
+	if version == devVersion && !c.Placed {
 		return errors.New("this matomezu is a development build: update it from its repository")
 	}
 	in, ok := currentInstaller()
@@ -121,37 +133,49 @@ func (c *updateCmd) Run() error {
 		restartServer:           restartOlderServer,
 		forgetPaneKeys:          forgetPaneKeys,
 	}
-	u.updateApp = func(from string) error {
-		if c.Placed {
-			return nil
+	u.updateApp = func(from string) error { return updateApp(filepath.Dir(in.app), from, u.run) }
+	var err error
+	if c.Placed {
+		if err = u.finish(in, c.From, version); err == nil {
+			tellUpdateEnded("done")
 		}
-		return updateApp(filepath.Dir(in.app), from, u.run)
+	} else {
+		err = u.update(in, ok, version, c.FromScreen)
 	}
-	err := u.update(in, ok, version)
-	if err == nil {
-		tellUpdateEnded("done")
-	} else if c.FromScreen {
+	// 新しい版が伝える前に落ちたときのため、任せた側も伝える（2 度届いてもよい）
+	if err != nil && c.FromScreen {
 		tellUpdateEnded("failed")
 	}
 	return err
 }
 
-// update は、版 from の本体を、入れた道具 in（known が偽なら、見分けられなかった）で上げる
-func (u updater) update(in installer, known bool, from string) error {
+// update は、版 from の本体を、入れた道具 in（known が偽なら、見分けられなかった）で上げ、残りを新しい版に任せる
+func (u updater) update(in installer, known bool, from string, fromScreen bool) error {
 	if !known {
 		fmt.Fprintln(u.out, "matomezu could not tell how it was installed. Update it with the tool you installed it with, for example:")
 		fmt.Fprintf(u.out, "  %s install -g matomezu@latest\n", typedName("npm"))
 		return errors.New("not updated")
 	}
 	u.forgetPaneKeys()
-	self, err := u.install(in, from)
+	if err := u.install(in, from); err != nil {
+		return err
+	}
+	self, err := u.placed(in)
 	if err != nil {
 		return err
 	}
-	// 新しい版を 1 度動かす（版を聞く。npm の入口は、写した物と今入っている版の印を書く）
-	to, err := u.output(self, "version")
+	if err := u.run(self, placedArgs(from, fromScreen)...); err != nil {
+		return fmt.Errorf("matomezu is in place, but not everything was updated: %w", err)
+	}
+	return nil
+}
+
+// finish は、入れ終えた版 to（動いているこの本体）が行う、更新の残り。from は前の版（空なら分からない）。入れた道具を見分けられなくても進む
+func (u updater) finish(in installer, from, to string) error {
+	u.forgetPaneKeys()
+	self, err := u.placed(in)
 	if err != nil {
-		return fmt.Errorf("matomezu version: %w", err)
+		return err
 	}
 	// AI ごとの部品の行は PATH の matomezu を呼ぶ。版の違う matomezu がほかにもあれば、部品は入れない（新しい部品を古い本体が動かす組を作らない）。
 	// 全部を上げれば、最後に上げた物が、そろった版の部品を入れる
@@ -198,7 +222,7 @@ func (u updater) update(in installer, known bool, from string) error {
 	if err := u.restartServer(); err != nil {
 		failures = append(failures, fmt.Errorf("the server: %w", err))
 	}
-	if from == to {
+	if from == "" || from == to {
 		fmt.Fprintf(u.out, "matomezu %s is the newest.\n", to)
 	} else {
 		fmt.Fprintf(u.out, "matomezu is updated from %s to %s. Open %s conversations load the update themselves after their next turn (the matomezu screen shows the ones that need a restart). Restart the other open AI conversations.\n", from, to, selfReloadingTitles())
@@ -206,20 +230,28 @@ func (u updater) update(in installer, known bool, from string) error {
 	return errors.Join(failures...)
 }
 
-// install は、入れた道具 in で新しい版を入れ、続きに使う matomezu を返す。
-// install.ps1 で入れた物は、PATH で探さない（画面から流す update は、PATH に足す前からの環境のことがある）
-func (u updater) install(in installer, from string) (string, error) {
+// install は、入れた道具 in で新しい版を入れる
+func (u updater) install(in installer, from string) error {
 	if in.app != "" {
 		fmt.Fprintln(u.out, "Updating matomezu in", filepath.Dir(in.app))
 		if err := u.updateApp(from); err != nil {
-			return "", fmt.Errorf("%w\nIf this goes on, run this in PowerShell: %s", err, installAgain)
+			return fmt.Errorf("%w\nIf this goes on, run this in PowerShell: %s", err, installAgain)
 		}
-		return in.app, nil
+		return nil
 	}
 	cmd := strings.Join(in.cmd, " ")
 	fmt.Fprintf(u.out, "Updating matomezu with %s: %s\n", in.name, cmd)
 	if err := u.run(in.cmd[0], in.cmd[1:]...); err != nil {
-		return "", fmt.Errorf("%s: %w", cmd, err)
+		return fmt.Errorf("%s: %w", cmd, err)
+	}
+	return nil
+}
+
+// placed は、入れ終えた matomezu の実行ファイル。
+// install.ps1 で入れた物は、PATH で探さない（画面から流す update は、PATH に足す前からの環境のことがある）
+func (u updater) placed(in installer) (string, error) {
+	if in.app != "" {
+		return in.app, nil
 	}
 	self, err := u.findProgram("matomezu")
 	if err != nil {

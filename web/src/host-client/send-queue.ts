@@ -2,6 +2,7 @@
 // 送れるまで溜めておく AI 編集チケットの出来事とログの行。
 
 import type { MessageKey } from "../core/catalog"
+import { TIMED_OUT, TIMED_OUT_TEXT } from "../core/perform-refusals"
 import type { MatomezuInstance } from "../store/instance"
 import type { AIEditTicketOutcome, DoneBulk, HostAnswer } from "../store/state"
 import type { UnconfirmedBulk } from "./carried"
@@ -99,27 +100,27 @@ export function createSendQueue(deps: SendQueueDeps) {
   const settle = (mark: { client?: string; seq?: number }, said?: HostAnswer) => {
     if (mark.client !== client() || mark.seq === undefined) return
     const upTo = mark.seq
-    let refused = false
-    let message: string | undefined
+    let refused: (HostAnswer & { ok: false }) | undefined
     for (const p of pending) {
       if (p.seq > upTo) continue
       const a = p.seq === upTo && said ? said : { ok: true as const }
-      if (!a.ok && !p.answered) {
-        refused = true
-        message = a.message
-      }
+      if (!a.ok && !p.answered) refused = a
       p.answer(a)
     }
     pending = pending.filter(p => p.seq > upTo)
-    if (refused) tell(message)
+    if (refused) tell(refused)
     if (pending.length === 0) told = false
   }
-  // 保存できなかった物があったことをトーストで知らせる（常駐が断りの文言 message を添えたなら、その文言で）。まだ確かめられていない物を確かめ終えるまでに続けて起きた分は、1 つにまとめる
-  const tell = (message?: string) => {
+  // 保存できなかった物があったことをトーストで知らせる（常駐が断りの文言 message を添えたなら、その文言で。時間切れの断りなら、2 行目に原因を出す）。まだ確かめられていない物を確かめ終えるまでに続けて起きた分は、1 つにまとめる
+  const tell = ({ message, kind }: { message?: string; kind?: string } = {}) => {
     if (told) return
     told = true
     // message は常駐の engine が、この窓と同じカタログで添えた鍵
-    instance()?.actions.showToast({ kind: "warn", message: (message ?? "An edit could not be saved") as MessageKey })
+    instance()?.actions.showToast({
+      kind: "warn",
+      message: (message ?? "An edit could not be saved") as MessageKey,
+      ...(kind === TIMED_OUT ? { detail: { message: TIMED_OUT_TEXT } } : {}),
+    })
   }
   // 送り直しても届かなかったアクションバルクを外し、トーストで知らせる
   const drop = (p: Pending, why: string) => {
