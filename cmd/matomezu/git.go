@@ -1,11 +1,14 @@
 package main
 
-// 作業フォルダの git を読む所: MCP が添えるブランチ（gitBranch）と、ターンの終わりのフックが添える、ブランチにだけあるコミット（gitBranchOnly）と、フックが添える worktree を見分ける値（gitWorktree）
+// 作業フォルダの git を読む所: MCP が添えるブランチ（gitBranch）と、ターンの終わりのフックが添える、ブランチにだけあるコミット（gitBranchOnly）と、フックが添える worktree を見分ける値（gitWorktree）と、
+// 参加の頼みに添える、リポジトリがあるか（gitRepository）
 
 import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -81,6 +84,32 @@ func gitWorktree(dir string) (aiwire.Worktree, bool) {
 		w.Cross = worktreeDigest("cross", strings.ToLower(p))
 	}
 	return w, true
+}
+
+// gitRepository は、フォルダ dir が Git のリポジトリの中か（aiwire.RepositoryFound・RepositoryNone）。分からなければ空。
+// git のコマンドは、入っていない・待ちきれないときと、リポジトリでないときを分けられないので、上へ .git（worktree ではファイル）を探す
+func gitRepository(dir string) string {
+	if !filepath.IsAbs(dir) {
+		return ""
+	}
+	dir, err := filepath.EvalSymlinks(dir) // リポジトリの中を指すリンクで開いていても、指す先の親をたどる
+	if err != nil {
+		return ""
+	}
+	for {
+		_, err := os.Stat(filepath.Join(dir, ".git"))
+		if err == nil {
+			return aiwire.RepositoryFound
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			return ""
+		}
+		up := filepath.Dir(dir)
+		if up == dir {
+			return aiwire.RepositoryNone
+		}
+		dir = up
+	}
 }
 
 // worktreeDigest は、種類 kind の値をパス path から短くした物

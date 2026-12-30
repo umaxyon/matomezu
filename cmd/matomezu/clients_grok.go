@@ -62,9 +62,15 @@ func (grokMCPCmd) Run() error {
 	return c.Run()
 }
 
+// grokWorkDir は、端末の Grok の会話の作業フォルダ（MCP はそこで立つ）
+func grokWorkDir(string) string {
+	dir, _ := os.Getwd()
+	return dir
+}
+
 // grokMCP は、Grok の MCP のコマンド。1 つの Grok がいくつもの会話を持つので、呼び出しごとに会話を運び（sessions）、セッションと同じだけ生きるプロセスは名乗らない
 func grokMCP() mcpCmd {
-	return mcpCmd{ai: grokprogram.Title, callArg: mcp.CallArg{Name: grokprogram.CallArg, Missing: grokprogram.CallArgMissing}, AdeWorkspace: adeWorkspaceName, sessions: true}
+	return mcpCmd{ai: grokprogram.Title, callArg: mcp.CallArg{Name: grokprogram.CallArg, Missing: grokprogram.CallArgMissing}, WorkDir: grokWorkDir, AdeWorkspace: adeWorkspaceName, sessions: true}
 }
 
 // grokRefuseJoin は、引数 args で起動した Grok の会話の join を断るかを見る関数（outside は、matomezu run の外だと言い切れるか）

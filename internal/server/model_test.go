@@ -300,3 +300,30 @@ func TestEffortStaysWithItsModel(t *testing.T) {
 		t.Errorf("after another session: %+v", n)
 	}
 }
+
+// 参加の頼みに添えられた、リポジトリがあるかは、ほかに何も添えられていなくても、要求中から窓に届く。頼み直しに無い・知らない値なら、分からないに戻す
+func TestJoinNotesTheRepository(t *testing.T) {
+	t.Parallel()
+	store := joinStore(t)
+	s, hub := joinWorld(t, store)
+	live := watchEvents(hub, "participant-live")
+	body := func(repository string) string {
+		return strings.TrimSuffix(strings.TrimSpace(joinBody("L1", "")), "}") + `,"repository":"` + repository + `"}`
+	}
+	id := joinedID(t, s.URL, body("none"))
+	if got := live(); len(got) != 1 || got[0] != `{"participant":"`+id+`","repository":"none"}` {
+		t.Fatalf("participant-live = %v", got)
+	}
+	if got := hub.ParticipantLive()[id].Repository; got != "none" {
+		t.Fatalf("live = %q", got)
+	}
+	acceptRoom(t, s.URL, id, "ひよこ")
+	for _, c := range []struct{ body, want string }{
+		{body("none"), "none"}, {body("found"), "found"}, {body("other"), ""}, {body("none"), "none"}, {joinBody("L1", ""), ""},
+	} {
+		joinedID(t, s.URL, c.body)
+		if got := noteOf(hub, id).Repository; got != c.want {
+			t.Errorf("after %s: repository = %q, want %q", c.body, got, c.want)
+		}
+	}
+}
