@@ -76,7 +76,7 @@ export function untold(state: WatchState, now: number): { text?: string; told: s
   const text = [
     "AI の新しい版の見回りで、matomezu との連携が壊れたかもしれない事が見つかった（起動はしていない。名前が消えても、動くことはある）:",
     ...fresh.map(p => `- ${p.line}`),
-    "見方と直し方は eval/environments/README.md の「新しい版の見回り」。起票するかをユーザーに聞く",
+    "見方と直し方は eval/environments の README の「新しい版の見回り」。起票するかをユーザーに聞く",
   ].join("\n")
   return { text, told }
 }
@@ -120,7 +120,7 @@ function askPage(common: string, report: Report, shown: string | undefined, now:
   const dir = resultsDir(common)
   for (const f of existsSync(dir) ? readdirSync(dir) : [])
     if (f.endsWith(`${PAGE_ASK}.json`)) rmSync(join(dir, f), { force: true })
-  const text = `見回りの表を書き直す（.claude/tester.md の「見回りの表」）: ページ ${PAGE}、結果 ${stateFile(common)}`
+  const text = `見回りの表を書き直す（テスターの手順の「見回りの表」）: ページ ${PAGE}、結果 ${stateFile(common)}`
   writeResult(common, { id: `${now}${PAGE_ASK}`, at: new Date(now).toISOString(), to: TESTER, text })
   return mark
 }
