@@ -177,6 +177,15 @@ func TestWaitWhileLocked(t *testing.T) {
 	if s, err := waitWhileLocked(h, time.Now()); s != nil || err == nil || !strings.Contains(err.Error(), "still starting") {
 		t.Fatalf("while locked = %+v, %v", s, err)
 	}
+	// つなぎ方があるのに断られたままなら、起動の途中とは言わず、最後の答えを添える
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusUnauthorized) }))
+	defer ts.Close()
+	if err := h.WriteServer(home.Server{URL: ts.URL + "/", Token: "t"}); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := waitWhileLocked(h, time.Now()); s != nil || err == nil || !strings.Contains(err.Error(), "401") || strings.Contains(err.Error(), "still starting") {
+		t.Fatalf("while refused = %+v, %v", s, err)
+	}
 	time.AfterFunc(300*time.Millisecond, func() { lock.Unlock() })
 	if s, err := waitWhileLocked(h, time.Now().Add(10*time.Second)); s != nil || err != nil {
 		t.Fatalf("after unlocking = %+v, %v", s, err)

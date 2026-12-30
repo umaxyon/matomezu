@@ -501,8 +501,14 @@ func startServer(h *home.Home, f serverFlags, deadline time.Time) (*home.Server,
 	return nil, stillStarting(h)
 }
 
-// stillStarting は、待っても常駐がまだ起動の途中のときの error
+// stillStarting は、待っても常駐が答えなかったときの error。つなぎ方が書かれていれば、もう 1 度確かめて、断られたか、つながらない訳を添える
+// （待つ間は、断られても諦めない: 落ちた常駐の server.json が残っていると、起動の途中でも 401 などが返る）
 func stillStarting(h *home.Home) error {
+	if s, err := h.ReadServer(); err == nil && s != nil {
+		if _, err := call(s, http.MethodGet, "api/ping"); err != nil {
+			return fmt.Errorf("the server was not ready after %s (%w): try again in a moment (log: %s)", startWait, err, h.LogPath())
+		}
+	}
 	return fmt.Errorf("the server is still starting after %s: try again in a moment (log: %s)", startWait, h.LogPath())
 }
 
