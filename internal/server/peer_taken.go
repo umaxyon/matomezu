@@ -87,9 +87,9 @@ func (t *takenFiles) carryBytes() ([]byte, error) {
 
 // takenUse は、取った物 t のうち、書き込み plan が置く物か、その書き込みが返した matomezu ペイロード payloads が指す物を答える関数（運搬ファイルの id も答える）。
 // 指す物を答えきれなければ、起動のときの掃除（dropUnusedAssets）と同じく、どれも指されるとする（h.mu を持って呼ぶ）
-func (h *Hub) takenUse(t *takenFiles, plan *writePlan, payloads []engine.Payload) (func(id string) bool, error) {
+func (h *Hub) takenUse(t *takenFiles, plan *writePlan, payloads []engine.Payload) func(id string) bool {
 	if t == nil {
-		return nil, nil
+		return nil
 	}
 	p := pointing{records: map[string]map[string]json.RawMessage{}}
 	for _, r := range plan.batch.Pages {
@@ -120,15 +120,15 @@ func (h *Hub) takenUse(t *takenFiles, plan *writePlan, payloads []engine.Payload
 	}
 	used, err := h.assetsInUse(p, settings)
 	if err != nil {
-		return nil, err
+		fmt.Fprintln(os.Stderr, "hosts: could not tell which of the taken files are used, so all are kept:", err)
 	}
 	return func(id string) bool {
-		return !used.Sure || slices.Contains(used.IDs, id) || slices.Contains(used.CarryFiles, id) ||
+		return err != nil || !used.Sure || slices.Contains(used.IDs, id) || slices.Contains(used.CarryFiles, id) ||
 			slices.ContainsFunc(payloads, func(m engine.Payload) bool {
-				// 同じホストの中の 1 通は、引数で名指すだけで Assets に書かないことがある
+				// 同じホストの中の 1 通は、引数で名指すだけで Assets に書かないことがある（受けた先が指さなければ、次の起動まで残る）
 				return slices.Contains(m.Assets, id) || m.CarryFile == id || bytes.Contains(m.Args, []byte(id))
 			})
-	}, nil
+	}
 }
 
 // keep は、取った物のうち used が指すと答えた物を置き場に入れる（1 つずつ読む。運搬ファイルは、中の物が指すアセットと一緒に、それがそろってから）
