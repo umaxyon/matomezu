@@ -23,16 +23,16 @@ export const screenOf = (socket: string): string => tmux(socket, "capture-pane",
 const LIMIT = 60_000
 const count = (screen: string, text: string) => screen.split(text).length - 1
 
-async function waitFor(what: string, socket: string, ok: (screen: string) => boolean): Promise<void> {
+async function waitFor(what: string, socket: string, ok: (screen: string) => boolean | Promise<boolean>): Promise<void> {
   const from = performance.now()
   let screen = ""
   while (performance.now() - from < LIMIT) {
     try {
       screen = screenOf(socket)
-      if (ok(screen)) return
     } catch {
-      // 画面がまだ開いていない
+      screen = "" // 画面がまだ開いていない
     }
+    if (screen !== "" && (await ok(screen))) return
     await Bun.sleep(200)
   }
   throw new Error(`画面で ${LIMIT / 1000} 秒のうちに起きなかった: ${what}。画面:\n${screen.trimEnd()}`)
@@ -40,11 +40,36 @@ async function waitFor(what: string, socket: string, ok: (screen: string) => boo
 
 export const shows = (socket: string, text: string) => waitFor(`「${text}」が出る`, socket, s => s.includes(text))
 
+// 名前を知っている問い: 画面に出たら、label の選択肢を選ぶ
+export interface Known {
+  asks: string
+  label: string
+}
+
+// 選んでいる行（› か ❯ が付く）が label になるまで下へ動かして、決める
+async function choose(socket: string, label: string): Promise<void> {
+  const chosen = () => screenOf(socket).split("\n").some(l => /^\s*[›❯]/.test(l) && l.includes(label))
+  for (let i = 0; i < 6; i++) {
+    if (chosen()) {
+      tmux(socket, "send-keys", "Enter")
+      return
+    }
+    tmux(socket, "send-keys", "Down")
+    await Bun.sleep(300)
+  }
+  throw new Error(`「${label}」を選べない。画面:\n${screenOf(socket).trimEnd()}`)
+}
+
 // ready（製品の、文を待っている画面か）が落ち着いてから打ち、打った文が出たのを見てから送る。知らない画面には打たない
-export async function typeIn(socket: string, text: string, ready: (screen: string) => boolean): Promise<void> {
+export async function typeIn(socket: string, text: string, ready: (screen: string) => boolean, known: Known[] = []): Promise<void> {
   let last = ""
   let since = performance.now()
-  await waitFor("文を待つ画面になる", socket, s => {
+  await waitFor("文を待つ画面になる", socket, async s => {
+    const asked = known.find(k => s.includes(k.asks))
+    if (asked) {
+      await choose(socket, asked.label)
+      return false
+    }
     if (s !== last) {
       last = s
       since = performance.now()

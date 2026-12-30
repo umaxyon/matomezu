@@ -1,4 +1,6 @@
 // 環境ごとに違う所: 起動の仕方と、有れば会話への文の送り方。ほかは run.ts が同じ順で流す
+import { join } from "node:path"
+
 export interface Place {
   dir: string // この回の試しのフォルダ
   work: string // 会話のフォルダ（matomezu のリポジトリの外）
@@ -20,9 +22,21 @@ export interface Launch {
 export interface Hands {
   type(place: Place, text: string): Promise<void> // 窓に打って送る
   shows(place: Place, text: string): Promise<void> // 窓に出るまで待つ
-  quit(place: Place): Promise<void> // 窓を閉じる
+  quit(place: Place, session: string): Promise<void> // 窓を閉じる。session は、次に開き直す会話
+  compact?: string // 窓に打つ、要約のコマンド（program.compact があれば使わない）
   screen(place: Place): string // 今の窓の字（落ちたときに残す）
 }
+
+// どの製品にも渡す環境変数。ふだんのサインインや設定の環境変数は渡さない
+export const baseEnv = (place: Place): Record<string, string> => ({
+  HOME: join(place.dir, "user"),
+  USER: process.env.USER ?? "user",
+  SHELL: "/bin/bash",
+  LANG: "ja_JP.UTF-8",
+  TERM: "xterm-256color",
+  PATH: `${place.bin}:/usr/local/bin:/usr/bin:/bin`,
+  MATOMEZU_HOME: place.home,
+})
 
 export interface EnvProgram {
   title: string
@@ -37,6 +51,11 @@ export interface EnvProgram {
   hands?: Hands // 無ければ人が窓に打つ
   // 会話 session に、窓を通さずに文を送る。退室とクリアのあとの断りを見るときだけ使う（無ければ人が窓に打つ）
   say?(place: Place, session: string, text: string): Promise<void>
+  // 窓に出ていない前の会話 session を別の窓で開き直し、文を送る（say が無いときだけ使う）
+  // 返すのは、その窓を閉じる関数
+  resume?(place: Place, session: string, text: string): Promise<() => Promise<void>>
+  // 窓が、クリアのあとも前の会話を開いたままにする（その間、別の窓では開けない）。前の会話は、窓を閉じてから確かめる
+  holdsCleared?: true
   // 会話 session を、製品の要約の機能で要約する（無ければ人が窓で要約のコマンドを打つ）
   compact?(place: Place, session: string): Promise<void>
 }

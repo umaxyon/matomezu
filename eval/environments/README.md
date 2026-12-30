@@ -116,4 +116,4 @@ EVAL_7ZZ=<7zz> bun eval/environments/updates/check.ts --only codex-   # id の�
 | version | 版だけを見る（配布物を開けない） | 人が動かして確かめる |
 
 - 知らせに「確かめた版だけで働く所がある」と出たら、新しい版でそこを確かめ、コードの版を直す
-- matomezu が頼る名前を足したら、`targets.ts` にも足す。足す前に、今の版の配布物で見つかるかを見る（見つからない名前は書かない）。コードから名前が無くなれば `test/eval/updates.test.ts` が落ちる
+- 頼る名前を足すときの決まりは `conventions/workflow.md` の「テスト」。`targets.ts` に足す前に、今の版の配布物で見つかるかを見る（見つからない名前は書かない）。コードから名前が無くなれば `test/eval/updates.test.ts` が落ちる

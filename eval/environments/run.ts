@@ -5,6 +5,8 @@ import { join } from "node:path"
 import { ensureBinary, startResident } from "../drawing/tool/resident"
 import { buildOnLoopback } from "../follow/tool/far"
 import { opencodeDesktop, opencodeTerminal } from "./programs/opencode"
+import { claudeTerminal } from "./programs/claude"
+import { codexTerminal } from "./programs/codex"
 import type { EnvProgram, Model } from "./programs/program"
 import { BACK, type Fake, order, Script, startFake } from "./tool/fake"
 import { outside } from "./tool/guard"
@@ -12,7 +14,12 @@ import { makePlace, STATE, stopAll } from "./tool/place"
 import { FAKE_STEPS, REAL_STEPS, type Result, report, type Step, STEPS, stopsAt, verdict } from "./tool/steps"
 import { EnvUser } from "./tool/user"
 
-const PROGRAMS: Record<string, EnvProgram> = { "opencode-desktop": opencodeDesktop, "opencode-terminal": opencodeTerminal }
+const PROGRAMS: Record<string, EnvProgram> = {
+  "claude-terminal": claudeTerminal,
+  "codex-terminal": codexTerminal,
+  "opencode-desktop": opencodeDesktop,
+  "opencode-terminal": opencodeTerminal,
+}
 
 // 人の操作を待つ長さ・偽のモデルの返事を待つ長さ・本物のモデルの返事を待つ長さ
 const HUMAN = 20 * 60_000
@@ -109,15 +116,20 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
     return `${((performance.now() - from) / 1000).toFixed(1)} 秒で返信`
   }
   // 会話 session から送らせて、参加していないと断られるのを見る
-  const refused = async (session: string): Promise<string> => {
+  const refused = async (session: string, shown: boolean): Promise<string> => {
     const code = newCode()
+    let close: (() => Promise<void>) | undefined
     if (program.say) await program.say(place, session, order("probe", code))
+    else if (hands && shown) await hands.type(place, order("probe", code))
+    else if (hands && program.resume) close = await program.resume(place, session, order("probe", code))
     else personOnly(`その会話に ${order("probe", code)} と打つ`)
-    await until("ツールの結果", program.say ? QUICK : HUMAN, () => script.callOf(code)?.result !== undefined)
+    await until("ツールの結果", program.say ? QUICK : wait, () => script.callOf(code)?.result !== undefined)
+    await close?.()
     const got = script.callOf(code)?.result ?? ""
     if (!got.includes("not-joined")) throw new Error(`断られなかった: ${got.slice(0, 200)}`)
     return "そのあとの操作は not-joined で断られた"
   }
+  let cleared = "" // クリアの前の会話で、窓を閉じたあとに確かめる物
   const accept = async (limit: number) => {
     await until("参加の頼み", limit, async () => {
       participant = (await user.requested()) ?? ""
@@ -138,7 +150,7 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
       const out = outside(place.dir, launch.env, launch.own)
       if (out.length > 0) throw new Error(`起動しない: ${out.join("、")}`)
       app = open(launch)
-      await until("試しの場所での起動", 180_000, () => program.started(place))
+      await until("試しの場所での起動", hands ? QUICK : 180_000, () => program.started(place))
       return "設定・会話・ポート・常駐は、試しの場所の物だけ"
     }
     flow.window = async () => {
@@ -170,20 +182,26 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
       await until("新しい会話", QUICK, () => script.refreshed !== "")
       const wake = await ping()
       if (script.refreshed === before) throw new Error("新しい会話に移っていない")
-      return `新しい会話で ${wake}。前の会話: ${await refused(before)}`
+      if (hands && program.holdsCleared) {
+        cleared = before
+        return `新しい会話で ${wake}。前の会話は、窓を閉じたあとに確かめる`
+      }
+      return `新しい会話で ${wake}。前の会話: ${await refused(before, false)}`
     }
     flow.compact = async () => {
       await idle()
       const before = script.summaries
       if (program.compact) await program.compact(place, script.now)
+      else if (hands?.compact) await hands.type(place, hands.compact)
       else personOnly("窓で、製品の要約のコマンドを打つ")
-      await until("要約", program.compact ? QUICK : HUMAN, () => script.summaries > before)
+      await until("要約", program.compact ? QUICK : wait, () => script.summaries > before)
       return ping()
     }
     flow.reopen = async () => {
       human(program.humanReopen)
-      await hands?.quit(place)
+      await hands?.quit(place, script.now)
       await until("窓が閉じる", wait, () => app?.exitCode !== null || app?.signalCode !== null)
+      const old = cleared ? `前の会話: ${await refused(cleared, false)}。` : ""
       app = open(launch)
       await type("開き直した窓でさっきの会話を開き、", BACK)
       // 開き直した窓が新しい会話の画面を出すことがある。別の会話に打たれたら、前の会話を開いてもらう
@@ -196,14 +214,14 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
         return script.back !== "" && script.back === script.now
       })
       const wake = await ping()
-      return other ? `${wake}（初めは別の会話に打たれた）` : wake
+      return old + (other ? `${wake}（初めは別の会話に打たれた）` : wake)
     }
     flow.leave = async () => {
       await idle()
       const session = script.now
       await user.remove(participant)
       if (await user.joined(participant)) throw new Error("参加者の一覧に残っている")
-      return `一覧から消えた。${await refused(session)}`
+      return `一覧から消えた。${await refused(session, true)}`
     }
     flow.model = async () => {
       for (const t of program.humanOpen) human(t)

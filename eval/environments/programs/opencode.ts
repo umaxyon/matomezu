@@ -5,7 +5,7 @@ import { homedir } from "node:os"
 import { join } from "node:path"
 import { STATE } from "../tool/place"
 import { inTmux, screenOf, shows, typeIn } from "../tool/tmux"
-import type { EnvProgram, Launch, Model, Place } from "./program"
+import { baseEnv, type EnvProgram, type Launch, type Model, type Place } from "./program"
 
 const DENIED = ["shell", "read", "grep", "glob", "edit", "write", "patch", "webfetch", "websearch", "subagent"]
 const OWN = ["HOME", "MATOMEZU_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"]
@@ -63,13 +63,7 @@ async function prepare(place: Place, model: Model): Promise<Record<string, strin
   writeFileSync(join(conf, "AGENTS.md"), "<!-- 環境の確かめ -->\n")
   writeFileSync(join(conf, "service.json"), JSON.stringify({ port: await freePort() }))
   return {
-    HOME: join(place.dir, "user"),
-    USER: process.env.USER ?? "user",
-    SHELL: "/bin/bash",
-    LANG: "ja_JP.UTF-8",
-    TERM: "xterm-256color",
-    PATH: `${place.bin}:/usr/local/bin:/usr/bin:/bin`,
-    MATOMEZU_HOME: place.home,
+    ...baseEnv(place),
     XDG_CONFIG_HOME: xdg("config"),
     XDG_STATE_HOME: xdg("state"),
     XDG_DATA_HOME: xdg("data"),
