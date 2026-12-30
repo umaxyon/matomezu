@@ -132,12 +132,17 @@ func CheckID(id string) error {
 // ErrAPIVersion は、プラグインが作ったときのプラグイン API の版と、ホストの版が合わない
 var ErrAPIVersion = errors.New("does not fit the plugin API")
 
-// APIFits は、プラグインが作ったときのプラグイン API の版 made で、ホストのプラグイン API の版 host を使えるか（host が ^made を満たすか。npm の caret と同じく、0.x の間は小さな版も同じでなければ合わない）。合わなければ ErrAPIVersion
+// apiRange は、プラグイン API の版 made で作ったプラグインを使えるホストの、プラグイン API の版の範囲（npm の書き方）
+func apiRange(made string) string {
+	return "^" + made
+}
+
+// APIFits は、プラグインが作ったときのプラグイン API の版 made で、ホストのプラグイン API の版 host を使えるか（host が apiRange を満たすか。npm の caret と同じく、0.x の間は小さな版も同じでなければ合わない）。合わなければ ErrAPIVersion
 func APIFits(made, host string) error {
 	if _, err := semver.StrictNewVersion(made); err != nil {
 		return fmt.Errorf("pluginApi %q is not a semver version (such as 0.1.2)", made)
 	}
-	c, err := semver.NewConstraint("^" + made)
+	c, err := semver.NewConstraint(apiRange(made))
 	if err != nil {
 		return err
 	}
