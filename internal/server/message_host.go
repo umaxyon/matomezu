@@ -58,7 +58,7 @@ func (h *Hub) actorSpeaksForUserHeld(actor *engine.Actor, byWindow bool) bool {
 }
 
 // hostMessageLineHeld は、常駐メッセージ m の届く 1 行（h.mu を持って呼ぶ。書き込みのあとに呼び、Briefing があれば、その時点の参加の文のその部分を本文に続ける。
-// asUser なら利用者の頼みの印を付ける）
+// asUser なら利用者の頼みの印を付ける。Briefing に続ける指示は含まない）
 func (h *Hub) hostMessageLineHeld(m engine.HostMessage, asUser bool) string {
 	text := m.Text
 	if m.Briefing != "" {
@@ -70,9 +70,6 @@ func (h *Hub) hostMessageLineHeld(m engine.HostMessage, asUser bool) string {
 	if asUser {
 		line = pluginRequestLine(m.Plugin, text)
 	}
-	if m.Briefing != "" {
-		line += h.noticeSuffixHeld(string(m.Briefing), m.Workroom, "")
-	}
 	return line
 }
 
@@ -83,7 +80,7 @@ func (h *Hub) deliverHost(e hostEnvelope) {
 	if past != "" {
 		line = pluginHostLine(m.Plugin, past) + "\n" + line
 	}
-	h.enqueueWake(wakeItem{participant: e.participant, kind: wakeHost, line: line, ifReplaced: ifReplaced{Plugin: m.Plugin, IfReplaced: m.IfReplaced}})
+	h.enqueueWake(wakeItem{participant: e.participant, kind: wakeHost, line: line, event: string(m.Briefing), ifReplaced: ifReplaced{Plugin: m.Plugin, IfReplaced: m.IfReplaced}})
 }
 
 // ifReplaced は、常駐メッセージの後の 1 通が代わったときに残す物と、書いたプラグイン Plugin
@@ -138,7 +135,11 @@ func (h *Hub) ownHostNoticeHeld(messages []engine.HostMessage, actor *engine.Act
 		if m.Workroom != actor.Workroom {
 			continue
 		}
-		notice = addNoticeLine(notice, h.hostMessageLineHeld(m, false))
+		line := h.hostMessageLineHeld(m, false)
+		if m.Briefing != "" {
+			line += h.noticeSuffixHeld(string(m.Briefing), m.Workroom, "")
+		}
+		notice = addNoticeLine(notice, line)
 		if slices.ContainsFunc(h.wakeQueue[self], func(it wakeItem) bool { return it.replacedBy(m) }) {
 			h.deliverHost(hostEnvelope{participant: self, message: m})
 		}

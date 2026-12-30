@@ -108,7 +108,7 @@ func (h *Hub) checkStallsLocked(now time.Time) ([]engine.HostPerform, error) {
 		// 知らせないとき（told が false）は、停滞の印だけを出し、AI には知らせない（続行催促が止められている）
 		if stalled && !st.noticed && told {
 			st.noticed = true
-			h.replaceNudgeLocked(wakeItem{participant: p, kind: wakeStall, line: pluginHostLine(plugin, notice) + h.noticeSuffixHeld("stall", "", p)})
+			h.replaceNudgeLocked(wakeItem{participant: p, kind: wakeStall, line: pluginHostLine(plugin, notice), event: "stall"})
 		}
 		h.setStallLocked(p, st)
 		if changed {
