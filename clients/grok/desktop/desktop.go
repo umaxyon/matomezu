@@ -22,6 +22,9 @@ const ConversationEnv = "CURSOR_CONVERSATION_ID"
 // WatchCommand は、AI が裏で動かしたままにする、起こす知らせを受けるコマンド
 const WatchCommand = "matomezu grok desktop watch"
 
+// WatchArgs は、MCP が立てる、起こす知らせを待つ watch のコマンドの、matomezu の実行ファイルに続く引数（立てる側が --host を足す）
+var WatchArgs = []string{"grok", "desktop", "watch"}
+
 // WatchHow は、WatchCommand の動かし方（アプリのシェルのツールの引数の名前で書く）。
 // 会話のフォルダが WSL の中だと、アプリは作業フォルダを読み違えてコマンドを動かさないので、利用者のホームのフォルダ home（分からなければ空）で動かさせる
 func WatchHow(home string) string {

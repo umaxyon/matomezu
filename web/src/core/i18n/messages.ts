@@ -45,6 +45,8 @@ export const LANGUAGES: readonly LanguagePackDef[] = [
 // 土台（core・store・ui）が使う文言
 export const MESSAGES = defineMessages({
   "An edit could not be saved": { ja: "編集を反映できませんでした" },
+  // 常駐が、時間のかかりすぎたアクションを打ち切った断りの原因（core/perform-refusals.ts の TIMED_OUT_TEXT）
+  "Timed out": { ja: "タイムアウト" },
   // 内蔵ブラウザの窓で、利用者が押したあとに AI がブラウザを操作していたとき（store/perform.ts の pressRefused）
   "This was not sent. Click the screen once, then try again": {
     ja: "送りませんでした。画面を 1 回クリックしてから、もう一度行ってください",
