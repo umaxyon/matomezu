@@ -52,7 +52,8 @@ function fixedEnds(r: RouteInput): CandidateEnds {
   }
 }
 
-// ほかの箱を通らない、折れ目が bends 本の折れ線の候補を、全部挙げる（順番は決まっているが、選ぶのは呼ぶ側）
+// 折れ目が bends 本の候補（ほかの箱を通らず縁を走らない形。固定の端はその位置）を、順に visit に渡す。
+// limit があれば、それに合わないと途中で分かった候補は渡さない（CandidateLimit）
 export function routeCandidates(
   r: RouteInput,
   bends: number,
@@ -169,6 +170,7 @@ export function viaCombos(r: RouteInput, bends: number): number {
 // 折れ目が bends 本の候補を、順に visit に渡す。longest があれば、その長さより長い形は渡さない（呼ぶたびに聞く。長い形を点の並びにする手間を省く）。
 // 途中の区間の位置の組み合わせを前から順に決め、箱にぶつかる区間ができたら、その先の組み合わせは試さない。
 // 終点の側の 2 区間は最後の位置だけで決まるので、先に確かめておく。長さ 0 の区間ができる形（もっと折れ目の少ない形と同じ）も挙げない
+// limit があれば、点数と長さと端の置き場所で合わないと分かった組み合わせの先も試さない
 function eachCandidate(
   r: RouteInput,
   ends: CandidateEnds,
