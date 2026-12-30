@@ -484,7 +484,7 @@ func (e *Engine) lock(err *error) func() {
 	}
 }
 
-// ReadTimeoutSec は、AI がページとブックを読む 1 回の計算を待つ秒数。待つ間は Engine（と、その上の Hub）の鍵を持ったままなので、終わらない計算に全員が巻き込まれないよう打ち切る
+// ReadTimeoutSec は、時間切れのある口（lockTimed。AI がページとブックを読む計算など）の 1 回の計算を待つ秒数。待つ間は Engine（と、その上の Hub）の鍵を持ったままなので、終わらない計算に全員が巻き込まれないよう打ち切る
 const ReadTimeoutSec = 30
 
 // ErrTimedOut は、計算が決まった時間で終わらず打ち切った事を表す
