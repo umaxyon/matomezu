@@ -25,7 +25,7 @@ var helpGroups = []kong.Group{
 // cliOptions は CLI の名前・説明・--help の形と、--version が出す版
 func cliOptions() []kong.Option {
 	return []kong.Option{
-		kong.Name("matomezu"), kong.Description(description), kong.Vars{"version": version, "removableAIs": aiClientArguments()},
+		kong.Name("matomezu"), kong.Description(description), helpVars(),
 		kong.ExplicitGroups(helpGroups),
 		kong.ConfigureHelp(kong.HelpOptions{Compact: true, NoExpandSubcommands: true}),
 		kong.Help(printHelp),
@@ -36,6 +36,17 @@ func cliOptions() []kong.Option {
 			}
 			return nil
 		}),
+	}
+}
+
+// helpVars は、コマンドの表の help と enum に入れる値。AI のプログラムの名前は aiClients から並べる
+func helpVars() kong.Vars {
+	return kong.Vars{
+		"version":      version,
+		"removableAIs": aiClientArguments(func(aiClient) bool { return true }),
+		"pluginAIs":    aiClientArguments(withPlugin), "pluginNames": aiClientEnum(withPlugin),
+		"folderAIs": aiClientArguments(withPackageFolder), "folderNames": aiClientEnum(withPackageFolder),
+		"runnableAIs": runnableAIs(), "runnableNames": aiClientEnum(withRun),
 	}
 }
 

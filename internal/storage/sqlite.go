@@ -737,35 +737,3 @@ func CopyDataTemp(src, tempDir, prefix string) (copied string, drop func(), err 
 	}
 	return copied, drop, nil
 }
-
-// MaxVersion は、閉じている SQLite のファイル path の、ページ・バインダ・レコードなどの版の一番大きな番号
-func MaxVersion(path string) (int64, error) {
-	db, err := sql.Open("sqlite", path)
-	if err != nil {
-		return 0, err
-	}
-	defer db.Close()
-	return maxVersionIn(db)
-}
-
-// RaiseVersions は、閉じている SQLite のファイル path の、ページ・バインダ・レコードなどの版を、どれも by だけ進める。
-// データを入れ替えたときに、前のデータで答えた版と同じ番号が、別の中身に付かないように（by に前のデータの MaxVersion を渡す）
-func RaiseVersions(path string, by int64) error {
-	if by <= 0 {
-		return nil
-	}
-	db, err := sql.Open("sqlite", path)
-	if err != nil {
-		return err
-	}
-	defer db.Close()
-	tx, err := db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err := raiseVersionsIn(tx, by); err != nil {
-		return err
-	}
-	return tx.Commit()
-}

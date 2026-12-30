@@ -7,7 +7,7 @@ import (
 
 // RestorePostgres は、止まっている常駐の PostgreSQL のデータベース url の中身を、データのファイル src（dir のバックアップか、書き出したファイル）に置き換える（RestoreData の PostgreSQL の物）。
 // 置き換える前に、今のデータを dir に「戻す前」のバックアップ（SQLite の 1 ファイル）として取る。
-// 置き換えた物の版は、今のデータの一番大きな版だけ進める。返すのは「戻す前」のバックアップのパス
+// 置き換えた物の版は、今のデータが使った版の続きにする。失敗を返すのは、置き換えていないときだけ。返すのは「戻す前」のバックアップのパス
 func RestorePostgres(url string, o PostgresOptions, dir, src string, now time.Time) (string, error) {
 	form, err := FormOf(src)
 	if err != nil {
@@ -32,7 +32,8 @@ func RestorePostgres(url string, o PostgresOptions, dir, src string, now time.Ti
 		return "", err
 	}
 	defer s.Close()
-	top, err := maxVersionIn(s.(*sqlStorage).db)
+	to := s.(*sqlStorage)
+	used, err := usedVersionsIn(to.db)
 	if err != nil {
 		return "", err
 	}
@@ -40,8 +41,8 @@ func RestorePostgres(url string, o PostgresOptions, dir, src string, now time.Ti
 	if err != nil {
 		return "", fmt.Errorf("back up the data before restoring: %w", err)
 	}
-	if err := copyRaising(s, from, top); err != nil {
+	if err := copyContinuing(to, from, &used); err != nil {
 		return "", err
 	}
-	return before, PruneBackups(dir, KeepBeforeChange, BackupBeforeRestore)
+	return before, nil
 }

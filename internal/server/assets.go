@@ -54,20 +54,29 @@ func (r refusedAsset) Error() string { return r.reason }
 
 // ImportAsset は、画像のバイト列 b を見分けて置き場に入れる（在れば同じ物を返す）。受けなければ refusedAsset
 func (h *Hub) ImportAsset(b []byte) (assetInfo, error) {
-	if len(b) > maxAsset {
-		return assetInfo{}, refusedAsset{assetTooLarge}
+	a, err := readAsset(b)
+	if err != nil {
+		return assetInfo{}, err
 	}
-	a, ok := readImage(b)
-	if !ok {
-		return assetInfo{}, refusedAsset{assetNotImage}
-	}
-	sum := sha256.Sum256(a.Bytes)
-	a.ID = hex.EncodeToString(sum[:])
-	a.CreatedAt = stamp()
 	if err := h.store.PutAsset(a); err != nil {
 		return assetInfo{}, err
 	}
 	return assetInfo{a.ID, a.Mime, a.Width, a.Height}, nil
+}
+
+// readAsset は、画像のバイト列 b を見分けて、置き場に入れる形にする（まだ入れない）。受けなければ refusedAsset
+func readAsset(b []byte) (storage.Asset, error) {
+	if len(b) > maxAsset {
+		return storage.Asset{}, refusedAsset{assetTooLarge}
+	}
+	a, ok := readImage(b)
+	if !ok {
+		return storage.Asset{}, refusedAsset{assetNotImage}
+	}
+	sum := sha256.Sum256(a.Bytes)
+	a.ID = hex.EncodeToString(sum[:])
+	a.CreatedAt = stamp()
+	return a, nil
 }
 
 // Asset は id のアセット（無ければ nil）
