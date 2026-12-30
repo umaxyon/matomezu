@@ -46,6 +46,7 @@
 - `backyardBookIn`
 - `backyardEntryIn`
 - `backyardPageMetasIn`
+- `batchesAfter`
 - `BELOW_CALLER`
 - `BINDER_BACKGROUND_LAID`
 - `binderBackgroundLaidOf`
@@ -671,6 +672,7 @@
 - `HtmlElement`
 - `HtmlNode`
 - `HtmlText`
+- `ImageBatch`
 - `InPlaceDraft`
 - `InPlaceDraftState`
 - `ItemDef`
@@ -1322,6 +1324,7 @@
 - `usePointerDrag`
 - `usePreviewArchive`
 - `usePrintHold`
+- `useReadAnswerSheet`
 - `useReadPluginFile`
 - `useReadPluginImage`
 - `useReadPluginState`

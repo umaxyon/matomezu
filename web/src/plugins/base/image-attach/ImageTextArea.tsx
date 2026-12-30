@@ -23,6 +23,7 @@ export function ImageTextArea({
   onRemove,
   onPutting,
   onBatch,
+  batches,
   onLibrary,
   attachBusy = false,
   className,
@@ -36,9 +37,10 @@ export function ImageTextArea({
   attachBusy?: boolean // 添えている最中か（終わるまで［添付＋］を押せない）
   onPutting?: (count: number) => void // 置き場に置いている最中の画像の数が変わったら（置き終えるまで送らないダイアログなどが受ける）
   onBatch?: (batch: ImageBatch, running: boolean) => void // 1 回に足した画像を置き始めたら・置き終えたら（描かなくなったあとも知らせる。値をほかの所に持つ伝言が受ける）
+  batches?: readonly ImageBatch[] // 置いている最中のまとまり（onBatch で受けて、描き直しても残る所に持つなら渡す。渡さなければ中で覚える）
 }) {
   const t = useMessages(kit)
-  const adding = useImageAdding(images, max, onAdded, onBatch)
+  const adding = useImageAdding(images, max, onAdded, onBatch, batches)
   useEffect(() => onPutting?.(adding.putting), [adding.putting, onPutting])
   const [over, setOver] = useState(false)
   const choose = useRef<HTMLInputElement>(null)
