@@ -16,7 +16,7 @@ export const MAX_SLICES = 8
 export interface Slice {
   color: number // 色の番号（0 から）
   rows: string[] // 扇の行（「その他」ならまとめた行）
-  label: string // ラベル（「その他」なら空）
+  label: string // ラベル（「その他」なら、その文言）
   value: number
   share: number // 割合（0〜1）
   path: string

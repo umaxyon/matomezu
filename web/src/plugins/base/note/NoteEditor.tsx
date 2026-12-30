@@ -8,7 +8,6 @@ import type { NO_PAGE } from "../../../core/stage"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import { useResetPluginState, useSetPluginState, useUpdatePluginState } from "../../../ui/plugin-state-hooks"
-import { useHoldUnfinished } from "../../../ui/unfinished-hooks"
 import { useUserSetting } from "../../../ui/view-hooks"
 import { ImageThumbs } from "../image-attach/ImageThumbs"
 import { kit } from "../kit"
@@ -28,8 +27,9 @@ import { NoteRequestChosen, NoteRequestTitle } from "./NoteRequestView"
 import styles from "./NoteStand.module.css"
 import { NoteStandBox } from "./NoteStandBox"
 import { imageRemoved, imagesAdded, type NoteProps } from "./note"
-import { noteToOf, unfinishedOnOf } from "./note-on"
+import { noteToOf } from "./note-on"
 import { NOTE_STAND, type NoteStandState, withImageBatch } from "./note-stand"
+import { useHoldNote } from "./note-unfinished"
 import { RecipientLine } from "./Recipient"
 import { NOTE_SEND, noteEdit, noteSendOf } from "./send"
 
@@ -60,7 +60,7 @@ export function NoteEditor({
   const { text, images, changed: edits } = noteEdit(stand, props)
   const written = edits || stand.putting !== undefined
   const setText = (v: string) => set({ ...stand, text: v })
-  useHoldUnfinished(kit, { on: unfinishedOnOf(stand.on), form: `note:${id}` }, props.text, text, setText)
+  useHoldNote(stand, props.text, text, setText)
   const change = useUpdatePluginState(kit, NOTE_STAND)
   const latest = useRef(stand)
   latest.current = stand
@@ -109,6 +109,7 @@ export function NoteEditor({
               onImageBatch={(batch, running) =>
                 change(now => (now === NO_STATE ? now : withImageBatch(now, batch, running)))
               }
+              batches={stand.putting}
               onImageRemove={asset => set({ ...latest.current, images: imageRemoved(imagesNow(), asset) })}
               placeholder={t(updatable ? "Note… (screenshots can be pasted)" : "Note…")}
               label={t("Note")}

@@ -34,6 +34,7 @@ type hostQueues struct {
 	heldKept  json.RawMessage
 	lent      map[string]lentAssets        // 封筒の id → 運んで答えを待つ間、受けるホストに配るアセット（peer_asset.go）
 	receiving map[receivedID]*receivedOnce // ほかのホストから届き、行っている最中のレシーバー宛ての封筒（receiveOnce）
+	taking    map[string]*sync.Mutex       // ホスト id → そのホストからの、添えた物のある封筒を 1 通ずつにする鍵（takingFrom）
 	// 未配達のメッセージ（ホスト接続待ち）を送り直してみる最初の間と上限（0 なら heldRetryFirst・heldRetryMax）
 	retryFirst, retryMax time.Duration
 	log                  io.Writer // 未配達のメッセージの出来事を書く所（nil なら常駐のログ。テストが替える。held_message.go の heldLog）
@@ -208,15 +209,25 @@ func (h *Hub) receiveFromHost(e *hostEntrance, env Envelope) MessageSent {
 		return MessageSent{Reason: reasonNotAccepted, Detail: "the user of the receiving host does not take payloads to plugins from host " + label}
 	}
 	return h.receiveOnce(host, env.ID, func() MessageSent {
-		if err := h.fetchEnvelopeAssets(e, host, env); err != nil {
+		var taken *takenFiles
+		if len(env.Assets) > 0 || env.CarryFile != "" {
+			defer h.hostQueues.takingFrom(host)()
+			t, drop, err := h.newTakenFiles()
+			if err != nil {
+				return MessageSent{Reason: reasonRefused, Detail: "the receiving host could not take what the payload names from host " + label + ": " + err.Error()}
+			}
+			defer drop()
+			taken = t
+		}
+		if err := h.fetchEnvelopeAssets(e, host, env, taken); err != nil {
 			return MessageSent{Reason: reasonRefused, Detail: "the receiving host could not take the images the payload names from host " + label + ": " + err.Error()}
 		}
-		if err := h.fetchEnvelopeCarryFile(e, host, env); err != nil {
+		if err := h.fetchEnvelopeCarryFile(e, host, env, taken); err != nil {
 			return MessageSent{Reason: reasonRefused, Detail: "the receiving host could not take the carry file the payload names from host " + label + ": " + err.Error()}
 		}
 		spent := env.Spent
 		from := engine.PayloadSender{Kind: env.Sender, Workroom: env.From.Workroom, HostID: host}
-		r := pendingReceive{envelope: env.ID, to: *env.Receiver, args: env.Args, pairedHost: host, from: from, hops: env.Hops, spent: &spent, plugin: env.Plugin}
+		r := pendingReceive{envelope: env.ID, to: *env.Receiver, args: env.Args, pairedHost: host, from: from, hops: env.Hops, spent: &spent, plugin: env.Plugin, taken: taken}
 		done, more := h.receiveOne(r)
 		go h.receiveAll(more)
 		if !done.OK {

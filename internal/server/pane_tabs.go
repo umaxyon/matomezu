@@ -55,11 +55,11 @@ type paneRun struct {
 	ends    time.Time
 }
 
-// paneSession は 1 つの会話の、AI のプログラムのプロセス id と、動いているツール（呼び出しの id で引く）と、終わりの知らせが来ないままターンが終わったツールと、
+// paneSession は 1 つの会話の、AI のプログラムと、動いているツール（呼び出しの id で引く）と、終わりの知らせが来ないままターンが終わったツールと、
 // 最後のターンの終わりよりあとに AI がツールを使ったかと、利用者が部品のボタンで開いている途中の様子（途中でなければ nil）と、今の番号と、番号が替わったら閉じる物
 type paneSession struct {
 	panel   *appPanel
-	host    string
+	program aiProgram
 	running map[string]paneRun
 	left    map[string]paneRun
 	used    bool
@@ -267,17 +267,17 @@ func (p *PaneTabs) Stop(session string, interrupted bool) {
 	s.stepLocked()
 }
 
-// Replace は、会話 session が、同じプロセス host の前の会話に置き換わっていれば、前の会話の物を全部消し、終わっていないツールだけを引き継ぐ
+// Replace は、会話 session が、同じ AI のプログラム by の前の会話に置き換わっていれば、前の会話の物を全部消し、終わっていないツールだけを引き継ぐ
 // （会話をクリアしても、同じブラウザを、会話の id の替わった AI が動かせるため）
-func (p *PaneTabs) Replace(session, host string) {
-	if host == "" {
+func (p *PaneTabs) Replace(session string, by aiProgram) {
+	if by.Host == "" {
 		return
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	now := p.sessionLocked(session)
 	for id, s := range p.sessions {
-		if id != session && s.host == host {
+		if id != session && s.program.is(by) {
 			p.voidLocked(id)
 			s.stepLocked()
 			maps.Copy(now.left, s.left)
@@ -285,7 +285,7 @@ func (p *PaneTabs) Replace(session, host string) {
 			delete(p.sessions, id)
 		}
 	}
-	now.host = host
+	now.program = by.over(now.program)
 }
 
 // Enter は、印 mark で文書を開いた頼みに、渡し状を返す。印は 1 度で消える。

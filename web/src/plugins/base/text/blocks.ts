@@ -21,11 +21,9 @@ import {
   wrapRich,
 } from "./rich"
 import { SLACK } from "./text"
-import { type Align, AlignSchema, bodyText, PLACE_CAPTION, TEXT_LOOK } from "./text-fields"
+import { type Align, AlignSchema, BLOCK_RULE, bodyText, PLACE_CAPTION, TEXT_LOOK } from "./text-fields"
 
 const L = TEXT_LOOK
-// 区切り線とその上下の間の高さ
-export const BLOCK_RULE = 2 * L.ruleGap + 1
 
 // ブロックの lines: 折り返す（wrap）・1 行（single）
 export const BlockLinesSchema = z.enum(["wrap", "single"])
@@ -142,10 +140,6 @@ export function singleBlockWidth(b: BlockLook): number {
   if (b.lines !== "single" || b.width !== undefined) return 0
   return Math.ceil(richWidth(joinedRich(b.text, "rich-heads"), L.body) - SLACK)
 }
-
-// ブロックを全部出したときの並びの高さ（中の幅 inner で折り返す。ブロックが無ければ 0）
-export const blocksHeight = (blocks: readonly BlockLook[], inner: number, least: number): number =>
-  blocksLayout(blocks, inner, least).height
 
 // 置いたときの文字の幅: 最初のブロックの最初の行（1 行のブロックは改行を空白でつないだ行）が PLACE_CAPTION 字まで切れずに見える幅（余白は含まない。ブロックが無ければ 0）
 export function blocksPlaceWidth(blocks: readonly BlockLook[]): number {

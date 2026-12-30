@@ -44,6 +44,8 @@ type Perform struct {
 	pairedHost string
 	// talkedWorkroom は、利用者トリガートークのときに行う頼みの、話した AI のワークルームの id（入っていなければ noWorkroom。ほかの頼みでは空）
 	talkedWorkroom string
+	// taken は、この書き込みのためにペアリングしたホストから取った物（書くと決まってから置き場に入れる。無ければ nil。peer_taken.go）
+	taken *takenFiles
 }
 
 // readVersions は、AI が添えた読んだ版 read に、常駐が持つそのページの今の版を添えた物（無いページの今の版は 0。h.mu を持って呼ぶ）
@@ -140,7 +142,11 @@ func (h *Hub) performHeld(p Perform) (Performed, []pendingReceive, error) {
 	in.WatchedRecordAnnotations = h.watchedRecordAnnotations()
 	in.WatchedBookAnnotations = h.watchedBookAnnotations()
 	in.Versions = h.readVersions(p.Versions)
-	out, err := h.engine.PerformWith(in, hubSource{h})
+	var source engine.Source = hubSource{h}
+	if p.taken != nil {
+		source = takenSource{hubSource{h}, p.taken}
+	}
+	out, err := h.engine.PerformWith(in, source)
 	// フォローステップがバックヤードの中に行う事の先のブックか、ブックが新しく置いた参照エントリの指す先を渡していなければ、その行を足して行い直す
 	// （どちらもアクションのあとに決まるので、先には渡せない。1 回ごとに足りない物が減るので、ブックの数で止まる）。足せる行が無ければ断る
 	for tries := 0; err == nil && !out.OK && out.Reason == "needs-rows" && tries < len(h.order)+1; tries++ {
@@ -148,7 +154,7 @@ func (h *Hub) performHeld(p Perform) (Performed, []pendingReceive, error) {
 			out = engine.Output{OK: false, Reason: reasonRefused, At: out.At}
 			break
 		}
-		out, err = h.engine.PerformWith(in, hubSource{h})
+		out, err = h.engine.PerformWith(in, source)
 	}
 	if err != nil {
 		return Performed{}, nil, err
@@ -234,6 +240,18 @@ func (h *Hub) performHeld(p Perform) (Performed, []pendingReceive, error) {
 		h.remember(p.Key, done)
 		h.ack(p, done)
 		return done, nil, nil
+	}
+	if by == "window" && p.Key != "" {
+		// 番号と結果も同じまとまりで書く（書いたあと答えが窓に届く前に常駐が落ちても、送り直されたバルクを二度行わない）
+		results, err := json.Marshal(resultsOf(done.Results))
+		if err != nil {
+			return Performed{}, nil, err
+		}
+		plan.batch.Performed = &storage.PerformedBulk{User: user, Key: p.Key, Results: results, Keep: performedKeys}
+	}
+	// 断りが全部済んだので、書き込みが指す、ほかのホストから取った物を先に置き場に入れる
+	if err := p.taken.keep(h.store, h.takenUse(p.taken, plan, out.Payloads)); err != nil {
+		return Performed{}, nil, err
 	}
 	// 変わった物の全部を 1 つのまとまりで書く。書けなければ、置き場所もメモリも窓も何も変わらず、行い直せる
 	if err := h.store.Apply(plan.batch); err != nil {
@@ -478,6 +496,24 @@ func (h *Hub) remember(key string, done Performed) {
 		return
 	}
 	h.performed.keep(key, done, performedKeys)
+}
+
+// loadPerformed は、置き場所に残した、窓の行い終えたアクションバルクの番号と結果を、行った順に読み込む（h を作るときに呼ぶ）。
+// 読めない物は捨ててログに残す。書庫の前と後（Library）は残さない（消した物の中身が残り続けるため。起動し直したあとに送り直されたバルクは、書庫の履歴の段を作らない）
+func (h *Hub) loadPerformed() error {
+	kept, err := h.store.PerformedBulks(user)
+	if err != nil {
+		return err
+	}
+	for _, k := range kept {
+		done := Performed{OK: true}
+		if err := json.Unmarshal(k.Results, &done.Results); err != nil {
+			fmt.Fprintf(os.Stderr, "could not read the kept results of the actions %s (dropped them): %v\n", k.Key, err)
+			continue
+		}
+		h.performed.keep(k.Key, done, performedKeys)
+	}
+	return nil
 }
 
 // openerWorkroom は、アクター actor が開く AI 編集チケットに持たせるワークルーム（AIEditTicket.Workroom）: AI なら入っているワークルームの id（入っていなければ noWorkroom）、AI でなければ空

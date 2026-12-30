@@ -5,12 +5,11 @@
 
 import { type BodyColumn, type ColumnLook, columnOf, columnSides, columnWidthAfter, type FULL_WIDTH } from "./column"
 import { clampRich, plainText, type RichLine, wrapRich } from "./rich"
-import { type Align, captionTextWidth, captionTruncated, TEXT_LOOK } from "./text-fields"
+import { type Align, BLOCK_RULE, captionTextWidth, captionTruncated, TEXT_LOOK } from "./text-fields"
 
 const L = TEXT_LOOK
-// キャプション 1 行の高さと、区切り線とその上下の間の高さ
+// キャプション 1 行の高さ
 const BLOCK_CAPTION = L.line
-const BLOCK_RULE = 2 * L.ruleGap + 1
 
 // キャプションの下の、区切り線（rule なら）と本文 lines 行の高さ（本文が 0 行なら区切り線も出さないので 0）。
 // キャプションと本文を持つ形が、本文の行数から高さを決めるときに使う

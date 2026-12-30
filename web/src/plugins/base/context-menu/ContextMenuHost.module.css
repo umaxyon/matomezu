@@ -1,6 +1,6 @@
 /* 右クリックのメニュー。押した位置に、ほかのコンポーネントより手前に出す。
    幅は中身の幅（画面の右端の近くで開いても行を折り返さない。はみ出す分は、開いたあとに画面の中へずらす）。
-   高さは 10 行ほどまでで、超えた行は縦にスクロールする（開く向きの空きが足りなければ、開いたあとに空きの高さまで縮める） */
+   高さも中身の高さ（空きが足りなければ、同じように中へずらす）。窓の高さに入りきらないときだけ、窓の高さで止めて縦にスクロールする */
 .menu {
   position: fixed;
   width: max-content;
@@ -14,7 +14,7 @@
   background: var(--skin-surface-raised);
   box-shadow: var(--skin-shadow-3);
   box-sizing: border-box;
-  max-height: 300px;
+  max-height: 100vh;
   overflow-y: auto;
   overscroll-behavior: contain;
   user-select: none;

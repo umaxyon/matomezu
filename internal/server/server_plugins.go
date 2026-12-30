@@ -199,13 +199,15 @@ func (o Options) ifUninstalled(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"ok": true, "moved": moved, "stops": stops, "annotations": annotations})
 }
 
-// stagedAnswer は、入れる元を読んだ答え。断られたら、フォルダが無いときは reason "not-found"、ほかはログに理由を残して reason "refused"
+// stagedAnswer は、入れる元を読んだ答え。断られたら、フォルダが無いときは reason "not-found"、プラグイン API の版が合わないときは "api-version"、ほかはログに理由を残して reason "refused"
 func stagedAnswer(w http.ResponseWriter, what string, s *StagedPlugin, err error) {
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "install-plugin from the screen (%s): refused: %v\n", what, err)
 		reason := "refused"
 		if errors.Is(err, errSourceNotFound) {
 			reason = "not-found"
+		} else if errors.Is(err, plugin.ErrAPIVersion) {
+			reason = "api-version"
 		}
 		writeJSON(w, map[string]any{"ok": false, "reason": reason})
 		return

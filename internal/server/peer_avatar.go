@@ -13,6 +13,7 @@ import (
 	"os"
 
 	"github.com/umaxyon/matomezu/internal/peer"
+	"github.com/umaxyon/matomezu/internal/storage"
 )
 
 // peerAvatar は、こちらの今のアバターの中身を配る口（無ければ 404）
@@ -35,11 +36,19 @@ func (h *Hub) peerHelloChanged(w http.ResponseWriter, r *http.Request) {
 	if e == nil {
 		return
 	}
-	for _, rec := range h.pairedHostRecords() {
-		if rec.HostID == from {
-			go h.checkPeer(e, rec, "")
+	go h.checkPeerOnce(e, "hello", from)
+}
+
+// checkPeerOnce は、ペアリングしたホスト from を確かめる。きっかけ why が続いても、確かめは 1 つずつにまとまる（fetchOnce）。
+// レコードは、前の確かめが書いた物を見るよう、そのたびに読み直す
+func (h *Hub) checkPeerOnce(e *hostEntrance, why, from string) {
+	e.peers.fetchOnce(why+" "+from, func() {
+		for _, rec := range h.pairedHostRecords() {
+			if rec.HostID == from {
+				h.checkPeer(e, rec, "")
+			}
 		}
-	}
+	})
 }
 
 // tellHelloChanged は、入口 e でつながっているペアリングしたホストみなに、こちらの名前かアバターが変わったと知らせる（待たない。h.mu を持っていてもよい）
@@ -53,43 +62,67 @@ func (h *Hub) tellHelloChanged(e *hostEntrance) {
 	}()
 }
 
-// keepPeerAvatar は、相手が hello で答えたアバター told（アセットの id か空）を、レコードに書く値にする。
-// 前の値 was と同じか空ならそのまま。違えば c で base の avatar の口から取り、置き場に入れて id が合えば told、取れなければ was（次の確かめでまた取る）
-func (h *Hub) keepPeerAvatar(c *http.Client, base, was, told string) string {
+// keepPeerAvatar は、相手が hello で答えたアバター told（アセットの id か空）を、レコードに書く値と、置き場にまだ無いので取った画像（無ければ nil。
+// レコードに書くときに置き場に入れる）にする。前の値 was と同じか空ならそのまま。違えば c で base の avatar の口から取り、id が合えば told、取れなければ was（次の確かめでまた取る）。
+// 替える前の画像は次の起動まで置き場に残るので、ホスト host から起動のあとに置いた分が peerAvatarBytesMax を超えうるなら取らない
+func (h *Hub) keepPeerAvatar(c *http.Client, host, base, was, told string) (string, *storage.Asset) {
 	if told == was || told == "" {
-		return told
+		return told, nil
 	}
 	if !assetIDPattern.MatchString(told) {
-		return was
+		return was, nil
 	}
 	if a, err := h.Asset(told); err == nil && a != nil {
-		return told
+		return told, nil
 	}
-	if err := h.fetchPeerAsset(c, base+peer.AvatarPath, told); err != nil {
+	if !h.peerAvatarFits(host) {
+		return was, nil
+	}
+	a, _, err := fetchPeerAsset(c, base+peer.AvatarPath, told, maxAsset)
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "hosts: could not take the avatar of a paired host:", err)
-		return was
+		return was, nil
 	}
-	return told
+	return told, &a
 }
 
-// fetchPeerAsset は、c で url（ペアリングしたホストのアセットを配る口）から画像を取り、置き場に入れる。置いた物の id が want でなければ断る（置いた物は、指す物が無いので次の起動で消える）
-func (h *Hub) fetchPeerAsset(c *http.Client, url, want string) error {
-	_, err := h.fetchPeerAssetWithin(c, url, want, maxAsset)
-	return err
+// peerAvatarBytesMax は、ペアリングしたホスト 1 つから、起動のあとに置いてよいアバターの画像の合計の大きさ
+const peerAvatarBytesMax = 50 << 20
+
+// fitsPeerAvatar は、アバターの画像を合計 size バイト置いたホストから、一番大きい画像（maxAsset）をもう 1 つ置いても peerAvatarBytesMax に収まるか
+func fitsPeerAvatar(size int) bool { return size+maxAsset <= peerAvatarBytesMax }
+
+// peerAvatarFits は、ホスト host から、アバターの画像をもう 1 つ置いてよいか
+func (h *Hub) peerAvatarFits(host string) bool {
+	h.connectedMu.Lock()
+	defer h.connectedMu.Unlock()
+	return fitsPeerAvatar(h.peerAvatarBytes[host])
 }
 
-// fetchPeerAssetWithin は、fetchPeerAsset と同じに、most バイトまでの画像を取って置き場に入れ、その大きさを返す
-func (h *Hub) fetchPeerAssetWithin(c *http.Client, url, want string, most int) (int, error) {
+// countPeerAvatarLocked は、ホスト host から取ったアバターの画像 size バイトを置いたと数える。もう置けなくなったら、そのときだけログに書く（h.connectedMu を持って呼ぶ）
+func (h *Hub) countPeerAvatarLocked(host string, size int) {
+	if h.peerAvatarBytes == nil {
+		h.peerAvatarBytes = map[string]int{}
+	}
+	was := h.peerAvatarBytes[host]
+	h.peerAvatarBytes[host] = was + size
+	if fitsPeerAvatar(was) && !fitsPeerAvatar(was+size) {
+		fmt.Fprintf(os.Stderr, "hosts: the paired host %s changed its avatar too many times, so no more avatars are taken from it until matomezu restarts\n", host)
+	}
+}
+
+// fetchPeerAsset は、c で url（ペアリングしたホストのアセットを配る口）から most バイトまでの画像を取り、その画像と届いた大きさを返す（置き場には入れない）。画像の id が want でなければ断る
+func fetchPeerAsset(c *http.Client, url, want string, most int) (storage.Asset, int, error) {
 	b, err := fetchPeerBytes(c, url, most)
 	if err != nil {
-		return 0, err
+		return storage.Asset{}, 0, err
 	}
-	info, err := h.ImportAsset(b)
+	a, err := readAsset(b)
 	if err != nil {
-		return 0, err
+		return storage.Asset{}, 0, err
 	}
-	if info.Asset != want {
-		return 0, errors.New("the image is not the one it told")
+	if a.ID != want {
+		return storage.Asset{}, 0, errors.New("the image is not the one it told")
 	}
-	return len(b), nil
+	return a, len(b), nil
 }

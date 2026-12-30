@@ -1,7 +1,7 @@
 // 試験の許し: 試験会場の 1 行（ホストの名前を出さず、許している数だけ）と、そこから開くペアリングしたホストの並び（許す・許すのをやめる）のダイアログと、許す前の確かめのダイアログ。
 // 試験会場は写しに撮って人に見せるので、ホストの名前は並びのダイアログを開いたときだけ出す。
 // 許すときは、プラグインメッセージの許可もまだなら、同じ 1 回の確かめで一緒に入れる
-import { useState } from "react"
+import { useEffect, useEffectEvent, useState } from "react"
 import { NO_RECORD } from "../../plugin-api"
 import { type DialogProps, useActions, useAllowedOn, useMessages, useRecord, useRecords } from "../../plugin-api/ui"
 import { ActionButton, Dialog, EmojiText, Problem, usePairedHosts } from "../base/ui"
@@ -97,7 +97,12 @@ export function TrialAllowDialog({ args: { pairedHost } }: DialogProps<TrialAllo
   const aliases = usePairedHosts()
   const host = useRecord(PAIRED_HOST, pairedHost)
   const [failed, setFailed] = useState(false)
-  if (host === NO_RECORD) return null
+  const gone = host === NO_RECORD
+  const leave = useEffectEvent(back)
+  useEffect(() => {
+    if (gone) leave()
+  }, [gone])
+  if (gone) return null
   const accepted = host.receiverPayloads === "accepted"
   const allow = () => {
     if (runBulk(allowSteps(pairedHost, accepted)).ok) back()

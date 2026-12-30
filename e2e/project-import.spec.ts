@@ -121,3 +121,32 @@ test("書き込んでいる間は、［やめる］も Escape も効かない", 
   await page.evaluate(() => (window as unknown as { finishImport: () => void }).finishImport())
   await expect(dialog).toHaveCount(0)
 })
+
+test("受け付けない画像があれば、抜いて入れる枚数と画像のある所を 1 行に 1 つずつ出し、そのまま入れられる", async ({
+  page,
+}) => {
+  const { zip } = await exported(page)
+  const places = ["M-0012 一", "M-0034 二", "M-0051 三", "M-0052 四", "M-0060 五", "M-0061 六"]
+  await page.route("**/api/archive/preview*", async route => {
+    const response = await route.fetch()
+    const lines = (await response.text()).trimEnd().split("\n")
+    const answer = JSON.parse(lines.pop()!) as { preview: object }
+    Object.assign(answer.preview, { leftOutImages: { count: 7, places } })
+    await route.fulfill({ response, body: `${[...lines, JSON.stringify(answer)].join("\n")}\n` })
+  })
+  const dialog = await choose(page, zip)
+  await expect(
+    dialog.getByText("この matomezu が受け付けない画像 7 枚は、抜いてインポートします", { exact: true }),
+  ).toBeVisible()
+  const list = dialog.getByRole("list", { name: "画像のある所" })
+  await expect(list.getByRole("listitem")).toHaveText(places)
+  expect(await list.evaluate(e => e.scrollHeight > e.clientHeight)).toBe(true)
+  await dialog.getByRole("button", { name: "入れ替える" }).click()
+  await expect(dialog).toHaveCount(0)
+})
+
+test("プロジェクトアーカイブでないファイルは、そのファイルではないと出して断る", async ({ page }) => {
+  await page.goto(CONTROL_CENTER_URL)
+  const dialog = await choose(page, Buffer.from("not a zip"))
+  await expect(dialog.getByText("プロジェクトアーカイブのファイルではありません", { exact: true })).toBeVisible()
+})

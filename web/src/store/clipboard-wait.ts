@@ -30,16 +30,18 @@ export function createClipboardWait(deps: {
   storeCatalog: () => StoreCatalog
   coreCatalog: () => CoreCatalog // 写しに包む定義の版を読む
   runCommand: (stage: string, id: CommandId, ...args: unknown[]) => boolean // コマンドを行う（イベントの中でも呼ぶ）
+  runHeld: () => void // 時間のかかる計算として待たせている物（heavy-wait.ts）を、先に行う
   setWindowClip: (clip: WindowClip) => void // matomezuクリップ置き場に置く
   options: Pick<StoreOptions, "requestCopyEvent" | "clipboardEventWaitMs">
 }) {
-  const { storeCatalog, coreCatalog, runCommand, setWindowClip, options } = deps
+  const { storeCatalog, coreCatalog, runCommand, runHeld, setWindowClip, options } = deps
   // クリップボードを使うコマンドの、続くブラウザのクリップボードのイベントを待っている物（キーを押した時か、メニューから copy を起こしてもらう時に置く）。
   // イベントを待つのは、ホストクライアントが言う長さ（clipboardEventWaitMs。無ければ次のタイマーまで）。来なければ、そこでイベントの外で行う（matomezuクリップ置き場を使う）。
   // 行う時に待ちを空にするので、イベントが遅れて来ても 2 度は行わない。
   // 待つ間にほかのコマンドやアクションを行うときは、先に待っている物をイベントの外で行う（押した順に行うため。Ctrl+C のすぐ後の Ctrl+V が、写す前に貼らないように）
   let waiting: Waiting | null = null
   const runWaiting = () => {
+    runHeld()
     const w = waiting
     if (w === null) return
     waiting = null

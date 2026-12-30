@@ -58,10 +58,19 @@ export const QUESTION_MESSAGES = defineMessages({
   "“{text}”": { en: "“{text}”", ja: "「{text}」" },
   "{chosen} “{text}”": { en: "{chosen} “{text}”", ja: "{chosen}　「{text}」" },
   "Images: {count}": { en: "Images: {count}", ja: "画像 {count} 枚" },
+  "Adding images…": { en: "Adding images…", ja: "画像を足しています…" },
   ", ": { en: ", ", ja: "、" },
   Questions: { en: "Questions", ja: "問い" },
   Check: { en: "Check", ja: "確かめる" },
   "Previous answers": { en: "Previous answers", ja: "前回の回答" },
+  "The image was not added to the answer": {
+    en: "The image was not added to the answer",
+    ja: "画像を答えに足せませんでした",
+  },
+  "This question no longer takes answers": {
+    en: "This question no longer takes answers",
+    ja: "この問いは、もう答えを受け付けていません",
+  },
   "Answers are kept as you go": {
     en: "Your answers are kept as you go. You can come back and continue later",
     ja: "答えはその都度残ります。あとで続きから答えられます",

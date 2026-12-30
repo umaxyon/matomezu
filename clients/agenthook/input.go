@@ -38,8 +38,12 @@ type Input struct {
 	StopHookActive bool            `json:"stop_hook_active"` // ターンの終わりのフックが止めて続けさせた続きのターンの終わり（Claude Code）
 	// ChecksReplies は、AI ごとの部品が、呼び出しの結果に載せた知らせが AI に渡ったかをターンの終わりに確かめる（コンテキストの量に添えて名乗る。CheckReplies）
 	ChecksReplies bool `json:"-"`
+	// ContextUseApart は、AI ごとの部品が、コンテキストの量をほかのフックで知らせる（このフックの知らせには、量も、読めない事も添えない）
+	ContextUseApart bool `json:"-"`
 	// Effort は、AI ごとの部品が読んだ、モデルの effort（nil は分からない。空は effort の無いモデル）
 	Effort *string `json:"-"`
+	// WatchFailed は、AI ごとの部品が話しかけのフックの入力に足す、起こす知らせを受けるプログラムが立て直しても終わり続ける訳（続いていれば無い）
+	WatchFailed string `json:"matomezu_watch_failed"`
 }
 
 // EventName は、フックの出力に書くイベント名（入力のイベント名。無ければ UserPromptSubmit）

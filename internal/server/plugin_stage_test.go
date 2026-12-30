@@ -130,6 +130,33 @@ func TestAZipIsUnpackedIntoTheVaultAndDropped(t *testing.T) {
 	}
 }
 
+// プラグイン API の版が合わない物は、知らないフィールドがあっても api-version で答える。合う版で知らないフィールドを持つ物は refused のまま
+func TestStagingTellsThatTheAPIVersionDoesNotFit(t *testing.T) {
+	t.Parallel()
+	s, h := serveStore(t, filepath.Join(t.TempDir(), "data.db"))
+	h.SetPluginsDir(filepath.Join(t.TempDir(), "plugins"))
+	const files = `"id": "x", "version": "1.0.0", "title": "X", "engine": "index.ts", "ui": "ui.tsx"`
+	for manifest, reason := range map[string]string{
+		`{ ` + files + `, "pluginApi": "99.0.0" }`:                                   "api-version",
+		`{ ` + files + `, "pluginApi": "99.0.0", "later": true }`:                    "api-version",
+		`{ ` + files + `, "pluginApi": "` + plugin.APIVersion + `", "later": true }`: "refused",
+	} {
+		want := `{"ok":false,"reason":"` + reason + `"}`
+		body := zipOf(t, map[string]string{"matomezu.json": manifest, "index.ts": "", "ui.tsx": ""})
+		if _, got := send(t, "POST", s.URL+"/api/screen-plugins/stage-zip", string(body), map[string]string{"Content-Type": octetStream}); got != want {
+			t.Errorf("stage-zip %s = %s, want %s", manifest, got, want)
+		}
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "matomezu.json"), []byte(manifest), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		text, _ := json.Marshal(map[string]string{"text": dir})
+		if _, got := send(t, "POST", s.URL+"/api/screen-plugins/stage-source", string(text), nil); got != want {
+			t.Errorf("stage-source %s = %s, want %s", manifest, got, want)
+		}
+	}
+}
+
 func zipOf(t *testing.T, files map[string]string) []byte {
 	t.Helper()
 	var buf bytes.Buffer

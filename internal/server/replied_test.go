@@ -116,16 +116,31 @@ func TestUnheardNoticeWithoutALineComesWithReplies(t *testing.T) {
 	}
 }
 
+// 確かめる文は、続けた指示も含めて、呼び出しの結果に載せた文のまま（指示だけが渡らなかったときも、渡っていないと分かるように）
+func TestRepliedNoticeAsksForTheTextWithItsInstructions(t *testing.T) {
+	t.Parallel()
+	s, _ := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	noticeOf(t, s.URL, b)
+	checksRepliesOf(t, s.URL, "200", "SB")
+	sendMessage(t, s.URL, a, "すずめ", "one")
+	given := noticeOf(t, s.URL, b)
+	if got := repliedOf(t, s.URL, "SB"); len(got.Notices) != 1 || got.Notices[0].Text != given || !strings.HasSuffix(given, messageWorkflow) {
+		t.Fatalf("given %q, asked %+v", given, got)
+	}
+}
+
 // 呼び出しの結果に載せた印は、置き場所に残す形にも残る
 func TestRepliedNoticeIsKeptAsReplied(t *testing.T) {
 	t.Parallel()
 	at := time.Now().UTC().Round(0)
-	body, _ := json.Marshal(keepWake(wakeItem{seq: 1, participant: "p", line: "x", replied: at, unheard: true}))
+	body, _ := json.Marshal(keepWake(wakeItem{seq: 1, participant: "p", line: "x", replied: at, repliedText: "x y", event: "note", unheard: true}))
 	var k keptWake
 	if err := json.Unmarshal(body, &k); err != nil {
 		t.Fatal(err)
 	}
-	if it := k.item(); !it.replied.Equal(at) || !it.unheard {
+	if it := k.item(); !it.replied.Equal(at) || it.repliedText != "x y" || it.event != "note" || !it.unheard {
 		t.Fatalf("item = %+v", it)
 	}
 }

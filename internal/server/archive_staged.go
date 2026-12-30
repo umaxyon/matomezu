@@ -4,6 +4,7 @@ package server
 // 今の物とのぶつかりと、書く物の組み立ては archive_import.go が、この結果から h.mu の中で行う
 
 import (
+	"bytes"
 	"encoding/json"
 	"slices"
 
@@ -20,7 +21,15 @@ type stagedArchive struct {
 	byKey     map[string]int        // 種類と id（ArchiveRecord.key）→ body.Records の何番目か
 	byValue   map[stagedValue][]int // 索引キーの値 → body.Records の何番目か
 	found     engine.StagedFound
-	assembled int64 // 確かめた機能台帳（engine.Assemblies）
+	assembled int64          // 確かめた機能台帳（engine.Assemblies）
+	leftOut   *leftOutImages // 抜く画像（無ければ nil）
+}
+
+// leftOutImages は、この常駐が受けないので抜いて入れる画像: 枚数と、それを指すレコードかページのあるブックの題名（重ねない）。
+// 同じ画像がもう置いてあれば、抜いても見えるので数えない
+type leftOutImages struct {
+	Count  int      `json:"count"`
+	Places []string `json:"places"`
 }
 
 // stagedValue は、種類 subject の索引キー key の値 value（文字か数）
@@ -90,7 +99,70 @@ func (h *Hub) stageArchive(a *archived, edits map[string]string, steps *archiveS
 		return nil, err
 	}
 	s.found.Add(found)
+	if s.leftOut, err = h.leftOutOf(s); err != nil {
+		return nil, err
+	}
 	return s, steps.at(workScope, 1)
+}
+
+// leftOutOf は、確かめたアーカイブ s の抜く画像（無ければ nil）
+func (h *Hub) leftOutOf(s *stagedArchive) (*leftOutImages, error) {
+	var gone []string
+	for _, id := range s.notTaken {
+		here, err := h.store.Asset(id)
+		if err != nil {
+			return nil, err
+		}
+		if here == nil {
+			gone = append(gone, id)
+		}
+	}
+	if len(gone) == 0 {
+		return nil, nil
+	}
+	// 指すかは種類とタイプが答える。本文に id の文字が無い物は聞かない
+	written := func(body json.RawMessage) bool {
+		return slices.ContainsFunc(gone, func(id string) bool { return bytes.Contains(body, []byte(id)) })
+	}
+	var records, pages, folders []engine.StagedRow
+	for _, r := range s.body.Records {
+		if written(r.Body) {
+			records = append(records, engine.StagedRow(r))
+		}
+	}
+	for _, p := range s.body.Pages {
+		if written(p.Body) {
+			pages = append(pages, engine.StagedRow{ID: p.ID, Body: p.Body})
+		}
+	}
+	for _, f := range s.body.Folders {
+		folders = append(folders, engine.StagedRow{ID: f.ID, Body: f.Body})
+	}
+	out := &leftOutImages{Count: len(gone), Places: []string{}}
+	for _, part := range engine.PartsBySize(len(records), func(i int) int { return len(records[i].Body) }) {
+		titles, err := h.engine.ArchiveBooksUsing(gone, s.body.Books, folders, records[part[0]:part[1]], nil)
+		if err != nil {
+			return nil, err
+		}
+		out.add(titles)
+	}
+	for _, part := range engine.PartsBySize(len(pages), func(i int) int { return len(pages[i].Body) }) {
+		titles, err := h.engine.ArchiveBooksUsing(gone, s.body.Books, folders, nil, pages[part[0]:part[1]])
+		if err != nil {
+			return nil, err
+		}
+		out.add(titles)
+	}
+	return out, nil
+}
+
+// add は、まだ無い題名を足す
+func (l *leftOutImages) add(titles []string) {
+	for _, title := range titles {
+		if !slices.Contains(l.Places, title) {
+			l.Places = append(l.Places, title)
+		}
+	}
 }
 
 // checkRecords は、レコードを少しずつ確かめて、本文を今の版の物にする
@@ -145,7 +217,7 @@ func (s *stagedArchive) checkPages(e *engine.Engine, done func(n int) error) err
 		s.body.Folders[i].Body = body
 	}
 	s.found.Add(found)
-	// ブック 1 冊か、どのブックにも入っていないページ 1 枚の、ページとフォルダ（何番目か）
+	// ブック 1 冊か、books.Rows のどのブックにも入っていないページ 1 枚の、ページとフォルダ（何番目か）
 	type group struct{ pages, folders []int }
 	pageAt := map[string]int{}
 	for i, p := range s.body.Pages {

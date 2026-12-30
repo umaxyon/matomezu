@@ -99,7 +99,7 @@ func (claudeHookCmd) AfterApply() error {
 
 // claudeMCP は、Claude Code の MCP の mcp コマンド（endsWith は --session-ends-with の値）。Claude Code が渡すセッション id と、起動のされ方から決めた AI の UI を添える
 func claudeMCP(endsWith string) mcpCmd {
-	return mcpCmd{SessionEndsWith: endsWith, metaToolUse: claudeprogram.MetaToolUse, Session: os.Getenv(claudeprogram.SessionEnv), DevDir: claudeProjectDir(), AdeWorkspace: adeWorkspaceName, AiUi: claudeprogram.AiUi(os.Getenv(claudeprogram.EntrypointEnv)), JoinedMax: claudeprogram.JoinedMax, PartWatchesExe: claudeprogram.PartWatchesExe}
+	return mcpCmd{SessionEndsWith: endsWith, metaToolUse: claudeprogram.MetaToolUse, Session: os.Getenv(claudeprogram.SessionEnv), DevDir: claudeProjectDir(), WorkDir: func(string) string { return os.Getenv(claudeprogram.ProjectDirEnv) }, AdeWorkspace: adeWorkspaceName, AiUi: claudeprogram.AiUi(os.Getenv(claudeprogram.EntrypointEnv)), JoinedMax: claudeprogram.JoinedMax, PartWatchesExe: claudeprogram.PartWatchesExe}
 }
 
 type claudeHookCmd struct {
@@ -166,8 +166,17 @@ func (c claudePromptCmd) Run(call partCall) error {
 	claudeDev()
 	refresh := claudeprogram.RefreshModes(c.Refresh, c.Refreshable, claudeProjectDir())
 	update := claudeprogram.ReportUpdate(claudeprogram.Stamps{Reload: c.ReloadStamp, Restart: c.RestartStamp}, c.Reloadable)
-	liveClaudeHooks().Prompt(os.Stdout, stdinHook(), refresh, update, call.newerPart())
+	hook := stdinHook()
+	liveClaudeHooks().Prompt(os.Stdout, hook, refresh, update, call.newerPart(), claudeWakesStopped(hook))
 	return nil
+}
+
+// claudeWakesStopped は、mod がフックの入力 hook に足した、mod の watch が続かない訳を、AI に伝える文にする（無ければ空）
+func claudeWakesStopped(hook agenthook.Input) string {
+	if hook.WatchFailed == "" {
+		return ""
+	}
+	return wakesStoppedText(hook.WatchFailed, claudeprogram.WatchFailedFix)
 }
 
 type claudeModelCmd struct{}
@@ -210,10 +219,12 @@ func (c claudeWatchCmd) Run() error {
 	w := watchCmd{Host: hostProcess(), Session: os.Getenv(claudeprogram.SessionEnv), MaxLine: claudeprogram.MaxLine, MaxNotice: claudeprogram.MaxNotice, Gap: claudeprogram.Gap}
 	if c.Via == "mod" {
 		if !claudeprogram.ModWakes(os.Getenv(claudeprogram.EntrypointEnv)) {
-			return nil
+			os.Exit(claudeprogram.ModUnneededExit)
 		}
 		w.MaxLine, w.MaxNotice, w.Gap, w.Escaped = claudeprogram.ModMaxLine, claudeprogram.ModMaxNotice, claudeprogram.ModGap, claudeprogram.ModEscaped
 		w.ReaderAcks = c.Ack == "mod"
+		// どの会話か分からなければ、訳を出して終わる（mod が立て直し、続かなければ AI に伝える）
+		return w.Run()
 	}
 	if w.Host == "" && w.Session == "" {
 		return nil

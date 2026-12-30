@@ -158,12 +158,14 @@ function Rows({
 // 行（ダブルクリックで編集、右クリックでメニュー）
 function useRowHandlers(box: string) {
   const edit = useCommand(BOX_EDIT_ROW.id)
+  const pans = useStagePick(at => at !== NO_STAGE && at.pans)
   const openMenu = useContextMenu(ROW_CONTEXT)
   const anchor = useAnchorRef()
   return (row: string) => ({
     ref: anchor(row),
     "data-row": row,
     onDoubleClick: (e: React.MouseEvent) => {
+      if (pans) return
       e.stopPropagation()
       edit.run({ box, row })
     },

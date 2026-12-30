@@ -59,6 +59,7 @@ const (
 // lanScreen は、開いている LAN の画面の入口（e.mu を持って読み書きする。names は待ち受けの中から読む）
 type lanScreen struct {
 	srv   *http.Server
+	ln    net.Listener
 	cert  atomic.Pointer[tls.Certificate]
 	names atomic.Pointer[lanNames]
 	conns *connLimit
@@ -126,7 +127,7 @@ func (h *Hub) applyLANScreen(e *hostEntrance, on, allowed bool) {
 	want := on && allowed && e.screenConfig != nil
 	switch {
 	case want && e.screen == nil:
-		e.openLANScreen()
+		e.openLANScreen(h)
 	case !want && e.screen != nil:
 		e.closeLANScreen()
 		e.status.Screen = LANScreenStatus{}
@@ -271,7 +272,7 @@ func (e *hostEntrance) lanScreenNames() *lanNames {
 }
 
 // openLANScreen は、覚えたポートで LAN の画面の入口を開く。覚えていなければ空いている番号を取って覚える（e.mu を持って呼ぶ）
-func (e *hostEntrance) openLANScreen() {
+func (e *hostEntrance) openLANScreen(h *Hub) {
 	c := e.screenConfig
 	l := &lanScreen{conns: newConnLimit("the screen entrance", lanScreenConnsAll, lanScreenConnsEach)}
 	names := e.lanScreenNames()
@@ -288,6 +289,7 @@ func (e *hostEntrance) openLANScreen() {
 		e.status.Screen = LANScreenStatus{Port: port, Failed: failed}
 		return
 	}
+	l.ln = ln
 	l.srv = &http.Server{
 		Handler:           c.Handler,
 		ConnState:         l.conns.follow,
@@ -309,9 +311,27 @@ func (e *hostEntrance) openLANScreen() {
 			return
 		}
 		fmt.Fprintln(os.Stderr, "hosts: the screen entrance stopped:", err)
+		h.stoppedLANScreen(e, l)
 	}()
 	e.status.Screen = LANScreenStatus{Open: true, Port: port, Addrs: names.lan()}
 	e.screenProxyStatus(nil)
+}
+
+// stoppedLANScreen は、LAN の画面の入口 l が自分で止まったとき（閉じたのでなく）、開いていない様子にして窓に知らせ、WSLプロキシにも待つのをやめるよう頼む。
+// 設定を入れ直せば開き直す（stoppedHostEntrance と同じ）
+func (h *Hub) stoppedLANScreen(e *hostEntrance, l *lanScreen) {
+	e.mu.Lock()
+	if e.screen != l {
+		e.mu.Unlock()
+		return
+	}
+	was := e.status
+	e.closeLANScreen()
+	e.status.Screen.Open, e.status.Screen.Addrs, e.status.Screen.Failed, e.status.Screen.WSLProxy = false, nil, HostListen, ""
+	h.listenWSLProxyScreen(e)
+	now := e.status
+	e.mu.Unlock()
+	h.tellHostStatus(was, now)
 }
 
 // renameLANScreen は、LAN の番地とホスト名が変わったら、受ける名前と証明書を作り直す（e.mu を持って呼ぶ。開き直さない）

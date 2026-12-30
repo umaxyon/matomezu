@@ -128,7 +128,7 @@ func (e *Engine) ArchiveStagedPages(pages []StagedRow, folders []json.RawMessage
 	return got.Bodies, got.StagedFound, err
 }
 
-// StagedBooks は、読んだアーカイブのブックごとの、中のページとフォルダ（ブックそれ自身も）の id（Rows）と、フォルダの本文を engine.js の書き方にした物（同じ順）
+// StagedBooks は、読んだアーカイブのブックごとの、中のページとフォルダ（ブックそれ自身も）の id（Rows。前のブックに在った物を持つブックの分は空）と、フォルダの本文を engine.js の書き方にした物（同じ順）
 type StagedBooks struct {
 	Rows []struct {
 		Pages   []string `json:"pages"`
@@ -150,6 +150,17 @@ func (e *Engine) ArchiveStagedBooks(books []ArchiveBook, folders []StagedRow) (o
 		err = fmt.Errorf("engine: checked %d folders of %d and %d books of %d", len(out.Folders), len(folders), len(out.Rows), len(books))
 	}
 	return out, got.StagedFound, err
+}
+
+// ArchiveBooksUsing は、読んで確かめたアーカイブのレコード records とページ pages のうち、アセット assets のどれかを指す物のあるブックの題名
+// （books の順。core/archive-import.ts の booksUsingAssets）。呼ぶ側が、指しうる物だけを渡す
+func (e *Engine) ArchiveBooksUsing(assets []string, books []ArchiveBook, folders, records, pages []StagedRow) (titles []string, err error) {
+	in := map[string]any{
+		"assets": assets, "books": append([]ArchiveBook{}, books...), "folders": append([]StagedRow{}, folders...),
+		"records": append([]StagedRow{}, records...), "pages": append([]StagedRow{}, pages...),
+	}
+	err = e.archiveCall(in, nil, nil, &e.booksUsing, &titles)
+	return titles, err
 }
 
 // StagedArchive は、読んで確かめたアーカイブ（core/archive-import.ts の StagedArchive。レコードの本文は Staged から引く）

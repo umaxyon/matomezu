@@ -1,5 +1,5 @@
 // matomezu の Claude Code プラグインの mod: プラグインの monitor が起動されない会話（Claude Desktop の Code タブ）で、起こす知らせを渡す。
-// matomezu claude-code watch --via mod --ack=mod を会話の間だけ立て、出た 1 行（知らせ 1 つの JSON）ごとに、読み戻した知らせを $.prompt.submit してターンを始める。
+// matomezu claude-code watch --via mod --ack=mod を会話の間だけ立て（終わったら立て直し、続かなければ話しかけのフックで AI に伝える。watch.ts）、出た 1 行（知らせ 1 つの JSON）ごとに、読み戻した知らせを $.prompt.submit してターンを始める。
 // 知らせが会話に入ったかは、matomezu claude-code watch-ack で返す（利用者が中断した会話では入らない。wakes.ts）。
 // asUser で送り主を名乗る包みの文を付けない。利用者の言葉でないことは、そのターンの UserPromptSubmit のフックが添える（matomezu claude-code hook prompt）。
 // フックは常駐が貸した文と照らすので、submit からフックが着くまでに常駐が起動し直したときと、常駐に届かないときは、包みも添え書きも無い入力になる
@@ -18,6 +18,7 @@ import type { Hook, Register } from "claude-code"
 import { Answers, type Asked, answeredInput } from "./answers"
 import { drawOpenChoice, learnOpenChoice, settleOpenRow } from "./open-choice"
 import { type Ports, readWake, Wakes } from "./wakes"
+import { Watch } from "./watch"
 
 const WATCH = ["matomezu", "claude-code", "watch", "--via", "mod", "--ack=mod"]
 const WATCH_ACK = ["matomezu", "claude-code", "watch-ack"]
@@ -32,6 +33,7 @@ const RUN_HEARD = /^(?!(WebFetch|WebSearch)$)/
 export const register: Register = on => {
   const wakes = new Wakes()
   const answers = new Answers()
+  const watch = new Watch()
   let onTerminal = false
   drawOpenChoice(on)
   on("session.start", async ($, e, next) => {
@@ -49,21 +51,25 @@ export const register: Register = on => {
       },
       wait: ms => $.clock.sleep(ms),
     }
-    void (async () => {
-      let rest = ""
-      for await (const piece of $.process.spawn({ argv: WATCH, env })) {
-        if (!("stream" in piece) || piece.stream !== "stdout") continue
-        rest += piece.text
-        for (let i = rest.indexOf("\n"); i >= 0; i = rest.indexOf("\n")) {
-          const line = rest.slice(0, i).trim()
-          rest = rest.slice(i + 1)
-          const wake = readWake(line)
-          if (typeof wake === "string") void ports.submit(wake)
-          else if (wake) wakes.take(wake, ports)
-        }
-      }
-    })()
+    void watch.run({
+      spawn: () => $.process.spawn({ argv: WATCH, env }),
+      line: line => {
+        const wake = readWake(line)
+        if (typeof wake === "string") void ports.submit(wake)
+        else if (wake) wakes.take(wake, ports)
+      },
+      wait: ports.wait,
+      now: Date.now,
+    })
     return started
+  })
+  // 立て直しても watch が続かない訳を、話しかけのフック（matomezu claude-code hook prompt）の入力に足す。AI に伝える文は matomezu が決める
+  on("classic.UserPromptSubmit", async (_, e, next) => {
+    const failed = watch.failed(e.session_id, Date.now())
+    if (failed === undefined) return next(e)
+    const answer = await next({ ...e, matomezu_watch_failed: failed })
+    watch.answered(e.session_id, failed, answer.additionalContext ?? [])
+    return answer
   })
   // 会話のクリアは覚えた値（鳥を出すか）を消すのに、session.start は来ない（出どころ: Claude Code 2.1.358 の mod の API の型）。訊き直さないと、次のターンの終わりまで鳥が出ない
   on("classic.SessionStart", async ($, e, next) => {

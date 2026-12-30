@@ -1,6 +1,6 @@
 // キー: 押したキーの書き方と、キーバインド（キー → コマンド）の形・利用者の変更。
 // 書き方は「修飾キー+キー」（例: Mod+Shift+K・Delete・Escape）。Mod は Mac では Cmd（Meta）、ほかでは Ctrl。
-// 修飾キーの順は Mod・Ctrl・Meta・Alt・Shift にそろえ、1 文字のキーは大文字、空白は Space で書く（比べるのは、そろえた書き方どうし）。
+// 修飾キーの順は Mod・Ctrl・Meta・Alt・Shift にそろえ、1 文字のキーは大文字、空白は Space、「+」は Plus で書く（比べるのは、そろえた書き方どうし）。
 // 名前の付いたキー（Delete・Escape・ArrowLeft など）は、ブラウザのキーの名前（KeyboardEvent.key）の書き方のまま書く
 import { z } from "zod"
 import { sameData } from "./same"
@@ -8,8 +8,11 @@ import { sameData } from "./same"
 const MODIFIERS = ["Mod", "Ctrl", "Meta", "Alt", "Shift"] as const
 type Modifier = (typeof MODIFIERS)[number]
 
-// キーの名前をそろえる（1 文字は大文字、空白は Space）
-const keyName = (key: string) => (key === " " ? "Space" : key.length === 1 ? key.toUpperCase() : key)
+// 名前で書く 1 文字のキー（「+」は、書き方の区切りと紛れるため）
+const NAMED: Readonly<Record<string, string>> = { " ": "Space", "+": "Plus" }
+
+// キーの名前をそろえる（1 文字は大文字、空白は Space、「+」は Plus）
+const keyName = (key: string) => NAMED[key] ?? (key.length === 1 ? key.toUpperCase() : key)
 
 // 書いたキーをそろえた書き方にする。読めなければ null（修飾キーだけ・知らない修飾キー・同じ修飾キーを 2 度）
 export function normalizeKey(text: string): string | null {
@@ -54,10 +57,10 @@ export function pressedKey(e: Pressed, mac: boolean): string | null {
   return [...mods, keyName(key)].join("+")
 }
 
-// 画面に出すキーの名前（Mac は記号）
+// 画面に出すキーの名前（Mac は記号。Plus は「+」）
 export function keyLabel(key: string, mac: boolean): string {
   const MAC: Record<string, string> = { Mod: "⌘", Ctrl: "⌃", Meta: "⌘", Alt: "⌥", Shift: "⇧", Backspace: "⌫" }
-  const parts = key.split("+")
+  const parts = key.split("+").map(p => (p === "Plus" ? "+" : p))
   return mac ? parts.map(p => MAC[p] ?? p).join("") : parts.map(p => (p === "Mod" ? "Ctrl" : p)).join("+")
 }
 

@@ -1,7 +1,7 @@
 // ラインビュー（線のつなぐもののビュー。ui/connector.ts）: 形の並びを包み、形より手前に線を描く。
 // 線は描いている形の四角（下書き・ドラッグでずらした所も）から道筋を決めて描く（drawn.ts の drawLines）。自由な端は前に描いた辺に留まる（sticky.ts）。
 // 選択の道具で線を押すと線を選び（Mod か Shift を押していれば選択に足す・外す）、ダブルクリックで線の編集のダイアログ（line-edit）、右クリックで線を選んで線のメニュー（line-context）を開く。
-// 1 本だけ選んだ線は、端・途中の区間・キャプションの札をドラッグしてじかに直せる（useLineEdit.ts）。
+// 1 本だけ選んだ線は、端・途中の区間・キャプションの札をドラッグしてじかに直せる（useLineEdit.tsx）。
 // 形から線を引く接点ハンドルは base が出す（base/connect）
 import { type ReactNode, useLayoutEffect, useRef } from "react"
 import { NO_PLACING, NO_STAGE } from "../../../plugin-api"

@@ -6,6 +6,7 @@
 //   押す向きは、元と相手の組なら呼ぶ側が決め（大きさを変えた・置いたで違う）、押された箱と相手の組なら、変わる前の位置で離れていた方の向き
 // - 押した先が紙からはみ出す・元を押し返すなら、収まらない（null）
 // - 変わる前から近づきすぎていた組（よそから来たデータ）は押さない
+// - 変わる前から紙の外にあった箱は、はみ出しの量が増えなければ問わない（元も同じ）
 // - 押した列が紙からはみ出すときは、その列の押された箱を、縮めてよい下限まで余裕に比例して縮めて収める（pushShrinking。呼ぶ側が使うか決める）
 // 置いたとき（planPlace）は、動きの向きが無いので、重なった相手を右へ押し、駄目なら下へ押す。動かしたとき（ドラッグ）の決まりは紙のプラグインの placing/drag.ts
 import type { Rect, Size } from "../../../core/geom"
@@ -20,6 +21,7 @@ export const evenGap: Gap = () => GAP
 
 export type Axis = "x" | "y"
 export const LEN = { x: "w", y: "h" } as const
+const AXES = ["x", "y"] as const
 
 // 元と相手の組を押す向き（ahead は、相手を axis の向きの先へ押すか）
 export interface Way {
@@ -39,6 +41,10 @@ export const tooClose = (a: Rect, b: Rect, gap: number): boolean => apart(a, b, 
 
 export const inPaper = (r: Rect, paper: Size): boolean =>
   r.x >= 0 && r.y >= 0 && r.x + r.w <= paper.w && r.y + r.h <= paper.h
+
+// 箱が、was から now になって紙からはみ出したか（前から紙の外にあった箱は問わない。新しく置いた箱は was が無い）
+export const leavesPaper = (was: Rect | undefined, now: Rect, paper: Size): boolean =>
+  (!was || inPaper(was, paper)) && !inPaper(now, paper)
 
 const centerAhead = (from: Rect, to: Rect, axis: Axis): boolean =>
   to[axis] + to[LEN[axis]] / 2 >= from[axis] + from[LEN[axis]] / 2
@@ -100,8 +106,9 @@ function push(
   way?: (source: Rect, other: Rect) => Way,
   gap: Gap = evenGap,
 ): Map<string, Rect> | null {
+  if (anyFurther(before, sources, paper)) return null
   const done = spread(before, sources, way, gap)
-  return done && [...done.now.values()].every(r => inPaper(r, paper)) ? done.now : null
+  return done && !anyFurther(before, done.now, paper) ? done.now : null
 }
 
 // 縮めてよい下限（縮められない箱は今の大きさ）
@@ -112,6 +119,14 @@ function overflow(r: Rect, paper: Size, axis: Axis): number {
   const len = LEN[axis]
   return Math.max(r[axis] + r[len] - paper[len], -r[axis], 0)
 }
+
+// 箱が was から now になって、紙からはみ出した量が増えた分（新しく置いた箱は was が無い）
+const overflowMore = (was: Rect | undefined, now: Rect, paper: Size, axis: Axis): number =>
+  Math.max(0, overflow(now, paper, axis) - (was ? overflow(was, paper, axis) : 0))
+
+// before から now になって、紙からはみ出した量が増えた箱があるか
+const anyFurther = (before: Rects, now: Rects, paper: Size): boolean =>
+  [...now].some(([id, r]) => AXES.some(axis => overflowMore(before.get(id), r, paper, axis) > 0))
 
 // push と同じに押し、押した列が紙からはみ出すなら、その列の押された箱を縮めて収める。
 // 縮めるのは、はみ出した箱から元へさかのぼる列の、押された箱だけ（元は縮めない）。足りない量を、箱ごとの余裕（今の大きさ − 下限 floors）に比例して分ける
@@ -124,7 +139,7 @@ export function pushShrinking(
   way?: (source: Rect, other: Rect) => Way,
   gap: Gap = evenGap,
 ): Map<string, Rect> | null {
-  for (const r of sources.values()) if (!inPaper(r, paper)) return null
+  if (anyFurther(before, sources, paper)) return null
   let sized = new Map(before)
   for (let round = 0; round < 8; round++) {
     const done = spread(sized, sources, way, gap)
@@ -132,11 +147,12 @@ export function pushShrinking(
     let fits = true
     let cut = false
     const next = new Map(sized)
-    for (const axis of ["x", "y"] as const) {
-      const out = [...done.now].filter(([, r]) => overflow(r, paper, axis) > 0)
+    for (const axis of AXES) {
+      const more = ([id, r]: [string, Rect]) => overflowMore(before.get(id), r, paper, axis)
+      const out = [...done.now].filter(e => more(e) > 0)
       if (out.length === 0) continue
       fits = false
-      const short = Math.max(...out.map(([, r]) => overflow(r, paper, axis)))
+      const short = Math.max(...out.map(more))
       // はみ出した箱から元へさかのぼる列（押された箱だけ）
       const chain = new Set<string>()
       for (const [id] of out)

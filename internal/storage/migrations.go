@@ -322,10 +322,7 @@ var migrations = []string{
 	// 郵便の送り手から、送ったときの鳥と配色を外す（Go の移し替え。migrate_mail_sender_bird.go）
 	`SELECT 1;`,
 	// 消したページ・フォルダの最後の版（同じ id で入れ直したら、その続きから版を振る。版の番号を、前と違う中身に使い直さない）
-	`CREATE TABLE IF NOT EXISTS gone_versions (
-		id TEXT PRIMARY KEY,
-		version INTEGER NOT NULL
-	);`,
+	createGoneVersions,
 	// レコードの行に、書いた対象の定義の版を持つ（種類の表 rec_<番号> にも。Go の移し替え。migrate_record_def_versions.go）
 	`SELECT 1;`,
 	// ran_once の表を捨てる
@@ -343,6 +340,14 @@ var migrations = []string{
 	`SELECT 1;`,
 	// ブックを開いた時刻の表を捨てる
 	`DROP TABLE IF EXISTS opened;`,
+	// 窓から届いて行い終えたアクションバルクの番号と結果（利用者ごと。seq は書いた順。常駐を起動し直しても、送り直されたバルクを二度行わない）
+	`CREATE TABLE IF NOT EXISTS performed_bulks (
+		user TEXT NOT NULL,
+		key TEXT NOT NULL,
+		seq INTEGER NOT NULL,
+		results TEXT NOT NULL,
+		PRIMARY KEY (user, key)
+	);`,
 }
 
 // goMigrations は、SQL だけでは書けない移し替え（JSON の中をたどる物）。鍵は migrations の番号（0 から）で、その SQL を行ったあと、同じトランザクションの中で行う
@@ -464,3 +469,9 @@ const (
 func BackupName(kind string, at time.Time, form int) string {
 	return fmt.Sprintf("%s-%s-v%d.db", kind, at.UTC().Format("20060102-150405"), form)
 }
+
+// createGoneVersions は、消したページ・フォルダの最後の版の表を作る（リストアも、この表の無い形のデータに作る）
+const createGoneVersions = `CREATE TABLE IF NOT EXISTS gone_versions (
+		id TEXT PRIMARY KEY,
+		version INTEGER NOT NULL
+	);`

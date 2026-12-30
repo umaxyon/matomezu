@@ -5,7 +5,7 @@
 //   AI に足す文を、その会話の文脈の項目（instructions の entry）に入れ、題名があれば会話の題名にする
 // - 起こす知らせで始まったターン（synthetic の入力。prompt のフックは走らない）: 最初のモデルの呼び出しの context のフックで、--woken を付けて同じことをする
 // - コンテキストの量（session.step.started と session.step.ended）: 直近の量とモデルの上限を matomezu opencode hook context-use で知らせる
-// - モデル（context のフック）: 会話のモデルが変わったら matomezu opencode hook model で知らせる
+// - モデル（context のフック）: 会話のモデルを、ターンの頭と、変わったときに matomezu opencode hook model で知らせる（届かなければ次の呼び出しで送り直す）
 // - 参加を伝える文: ターンごとの文とは別の文脈の項目に持ち続ける（ターンごとの項目は足す文が無いターンに消すので、opencode が「無視せよ」と会話に足す）。
 //   会話のコンパクト（compaction のフックで印を付ける）のあとの最初のモデルの呼び出しで、matomezu opencode hook compacted で取り直して置き換える
 // - 利用者に見せる文（hook prompt の答えの message）: プラグインの RPC の知らせで、その会話を開いている TUI に渡す（TUI のプラグイン tui.ts がトーストで出す）
@@ -43,6 +43,7 @@ import {
   tellMissing,
   textsOf,
   toolEdited,
+  toolUsed,
   type UsageApi,
   watchUsage,
   wokenTurn,
@@ -154,27 +155,34 @@ export default {
       .catch(() => undefined)
     const say: Say = async (sessionID, message) => rpc?.events.emit(MESSAGE_EVENT, { sessionID, message })
     const usage = new AbortController()
-    void quietly(() =>
-      watchUsage(ctx, m, usage.signal, undefined, rpc ? (event, data) => rpc.events.emit(event, data) : undefined),
-    )
+    const turns = new Set<string>()
+    const offer = rpc ? (event: string, data: ClearData) => rpc.events.emit(event, data) : undefined
+    void quietly(() => watchUsage(ctx, m, usage.signal, undefined, offer, turns))
     const stopWatch = startWatch(m)
     const stopOffscreen = startOffscreen(m)
     await ctx.session.hook("prompt", e => {
       onActive(seen(), e.sessionID)
+      turns.add(e.sessionID)
       return quietly(() => talked(ctx.session, m, say, e))
     })
     await ctx.session.hook("context", async e => {
       onActive(seen(), e.sessionID)
-      // モデルを呼ぶたびに走るので、モデルの知らせは待たせない
-      void quietly(() => sendModel(ctx.session, m, e))
+      // 起こす知らせで始まったターンでは、prompt のフックが走らない
+      turns.add(e.sessionID)
       const compacted = await textsOf(() => compactedTurn(ctx.session, m, e))
       const woken = await textsOf(() => wokenTurn(ctx.session, m, say, e))
+      // モデルを呼ぶたびに走るので、モデルの知らせは待たせない。起こす知らせのターンの頭でも送るよう、wokenTurn のあとに呼ぶ
+      void quietly(() => sendModel(ctx.session, m, e))
       // 足すのは、会話の最後の物を見る wokenTurn のあと
       addUpdates(e, [...compacted, ...woken, ...worktreeTurn(e)])
     })
     const directory = ctx.location?.directory ?? process.cwd()
-    // ツールのフックの無い opencode では、編集の知らせを出さない
-    await ctx.tool?.hook("execute.after", e => quietly(() => toolEdited(ctx.session, m, e, directory)))
+    // ツールのフックの無い opencode では、使い終わりも編集も知らせない
+    await ctx.tool?.hook("execute.after", e => {
+      // ツールを使うたびに走るので、使い終わりの知らせは待たせない
+      void toolUsed(ctx.session, m, e.sessionID)
+      return quietly(() => toolEdited(ctx.session, m, e, directory))
+    })
     await ctx.session.hook("compaction", async e => onCompaction(e.sessionID))
     return () => {
       usage.abort()

@@ -15,7 +15,7 @@ const ProjectDirEnv = "CLAUDE_PROJECT_DIR"
 // PluginRootEnv は、Claude Code がフックのプロセスに渡す、会話が読み込んだプラグインの場所の環境変数（monitor には渡さない）
 const PluginRootEnv = "CLAUDE_PLUGIN_ROOT"
 
-// Claude Code の monitor は、1 行を約 500 字で、続けて出した行を 1 回の知らせにまとめて約 3,000 字で切る。間を 1 秒空ければ別の知らせになる
+// Claude Code の monitor は、1 行を UTF-16 の長さ 500 で、続けて出した行を 1 回の知らせにまとめて約 3,000 で切り、切れた先を捨てる。間を 1 秒空ければ別の知らせになる
 const (
 	MaxLine   = 480
 	MaxNotice = 2800
@@ -46,6 +46,12 @@ const (
 func ModWakes(entrypoint string) bool {
 	return entrypoint == desktopEntrypoint
 }
+
+// ModUnneededExit は、mod の watch（matomezu claude-code watch --via mod）が、この会話は mod では起こさないと答える終わりの値。mod は、ほかの終わり方なら立て直す
+const ModUnneededExit = 4
+
+// WatchFailedFix は、立て直しても mod の watch が続かないときに、利用者がする操作
+const WatchFailedFix = "quit Claude Desktop completely (on Windows, from the system tray too; on macOS, with Cmd+Q), start it again, and open this conversation again."
 
 // AiUi は、起動のされ方 entrypoint から、利用者がその会話と話している AI の UI（join で常駐に添える値）を返す。
 // 端末の会話は terminal、Claude Desktop の Code タブは desktop。ほか（-p・SDK など）は分からないので空（添えない）

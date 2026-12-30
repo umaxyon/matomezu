@@ -401,6 +401,7 @@ import { SERVICE_ICON } from "./service-icon"
 
 export { CLOSE_REQUEST, okayedReaderIn, okayedToClose, READS_OKAYED_CLOSE_REQUESTS } from "./close-request"
 export { type ConnectArgs, type Side, sideVertex, vertexAt } from "./connect"
+export { batchesAfter, type ImageBatch } from "./image-attach"
 export { workEnded } from "./participant"
 
 import { DEVELOPER_LOG } from "./developer-log"
@@ -886,6 +887,7 @@ export {
   grownArea,
   growOf,
   inPaper,
+  isUntangled,
   itemAiPlaced,
   itemPropsArgsShape,
   itemSize,
@@ -927,6 +929,7 @@ export {
   replaceShapePushing,
   resizedBy,
   roomOf,
+  runsAlongAnyEdge,
   runsAlongEdge,
   SLIDE_SCALED_ITEMS,
   STRETCH_BOTH,
@@ -1027,7 +1030,6 @@ export {
   type BodyColumn,
   blockColumn,
   blockSides,
-  blocksHeight,
   blocksLabel,
   blocksLayout,
   blocksPlaceWidth,

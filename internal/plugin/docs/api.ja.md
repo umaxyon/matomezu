@@ -84,7 +84,7 @@ const memos = useRecords(MEMO.id, {
 
 答えや郵便を送るボタンは、`useCanSend()` が false の間は押せなくします。AI の会話の中のブラウザ（内蔵ブラウザ）で開いた窓では、AI がそのブラウザを操作している間と、その窓から送れなくなったあとに false になります。
 
-内蔵ブラウザの窓では、AI がそのブラウザに字を打てる間に変わった値は、利用者の書いた物とは限らないので、あとで元に戻します。そのため `useHoldUnfinished` の `restore` は、預けた書きかけのほか、AI の操作の前の値（書いていなかったときは `saved`）でも呼ばれます。`useOnUnmount` で打ちかけの値を書くなら、2 つ目の引数 `undo` に、今の値 `value` と、値を戻す関数 `restore` を渡します。渡さないと、AI が打った字も、入力欄が閉じるときに書かれます。
+内蔵ブラウザの窓では、AI がそのブラウザに字を打てる間に変わった値は、利用者の書いた物とは限らないので、あとで元に戻します。そのため `useHoldUnfinished` の `restore` は、読み直す前の窓で預けた書きかけ（同じ窓のほかの所で書いている物は入りません）のほか、AI の操作の前の値（書いていなかったときは `saved`）でも呼ばれます。`useOnUnmount` で打ちかけの値を書くなら、2 つ目の引数 `undo` に、今の値 `value` と、値を戻す関数 `restore` を渡します。渡さないと、AI が打った字も、入力欄が閉じるときに書かれます。
 
 ```tsx
 const view = defineWidget({
@@ -96,6 +96,8 @@ export default definePluginUi(EX13, { widgets: [view] })
 ```
 
 `defineWidget` で表示先とコンポーネントを指定し、`definePluginUi` で定義に結び付けます。`WidgetTable` の書き足しは `ex13/ui.tsx` の末尾にあります。
+
+タスクボードに枠を出すスロットと、そこに渡される値、決めたプロジェクトにだけ出す書き方は[開発入門の 5](README.ja.md) にあります。
 
 ## matomezu/testing
 

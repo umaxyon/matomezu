@@ -5,6 +5,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/json"
 	"io"
 	"net"
 	"net/http"
@@ -139,7 +140,7 @@ func TestTheLANScreenPassesOnlyTheScreen(t *testing.T) {
 	url := "https://" + host
 	c := lanClient(nil)
 
-	secret, _ := l.cookies.Redeem(l.cookies.NewCode(), Visit{})
+	secret, _ := l.cookies.Redeem(l.cookies.NewCode(), "", Visit{})
 	cookie := "matomezu-" + strconv.Itoa(s.Screen.Port) + "=" + secret
 	for _, pattern := range l.routes.all {
 		if l.routes.lan[pattern] {
@@ -329,6 +330,88 @@ func TestTheWSLProxyListensForTheLANScreen(t *testing.T) {
 	case a := <-f.screenAsked:
 		if !a.UnlistenScreen {
 			t.Fatalf("ask after turning off = %+v", a)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("WSL did not ask the WSL proxy to stop listening for the screen")
+	}
+}
+
+// stopLANScreen は、LAN の画面の入口を、閉じるのでなくひとりでに止まらせる
+func stopLANScreen(h *Hub) {
+	e := h.entrance.Load()
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.screen.ln.Close()
+}
+
+// waitLANScreenStopped は、窓 w に LAN の画面の入口が開いていない様子が届くのを待つ。
+// 止まる前に頼んだ開け閉めは止まったあとで開き直すので、今の様子でなく窓への知らせを見る
+func waitLANScreenStopped(t *testing.T, w *client) HostStatus {
+	t.Helper()
+	for deadline := time.After(5 * time.Second); ; {
+		select {
+		case ev := <-w.ch:
+			var s HostStatus
+			if ev.name == "host-status" && json.Unmarshal(ev.data, &s) == nil && !s.Screen.Open {
+				return s
+			}
+		case <-deadline:
+			t.Fatal("the window was not told the screen entrance stopped")
+		}
+	}
+}
+
+// LAN の画面の入口がひとりでに止まれば（閉じたのでなく）、開いていない様子（listen）にして窓に知らせる。設定を入れ直せば、同じポートで開き直す
+func TestTheLANScreenTellsWhenItStops(t *testing.T) {
+	t.Parallel()
+	l := newLANScreenHost(t, nil, 0)
+	setHostSettings(t, l.hub, `{"@matomezu/network:lan-screen":true}`)
+	port := waitHost(t, l.hub, func(s HostStatus) bool { return s.Screen.Open }).Screen.Port
+	w := l.hub.Join("")
+	cleanup(t, func() { l.hub.Leave(w.conn) })
+	stopLANScreen(l.hub)
+	if s := waitLANScreenStopped(t, w); s.Screen.Failed != HostListen || s.Screen.Port != port || s.Screen.Addrs != nil {
+		t.Fatalf("stopped = %+v", s.Screen)
+	}
+	setHostSettings(t, l.hub, `{"@matomezu/network:lan-screen":false}`)
+	waitHost(t, l.hub, func(s HostStatus) bool { return !s.Screen.Open && s.Screen.Failed == "" })
+	setHostSettings(t, l.hub, `{"@matomezu/network:lan-screen":true}`)
+	if s := waitHost(t, l.hub, func(s HostStatus) bool { return s.Screen.Open }); s.Screen.Port != port || s.Screen.Failed != "" {
+		t.Fatalf("opened again = %+v", s.Screen)
+	}
+}
+
+// NAT の WSL で LAN の画面の入口がひとりでに止まれば、WSLプロキシにもそのポートで待つのをやめるよう頼む。規則の様子は残す
+func TestTheWSLProxyStopsListeningWhenTheLANScreenStops(t *testing.T) {
+	t.Parallel()
+	f := newFakeWSLProxy()
+	h := emptyHub(t)
+	id, err := peer.LoadOrCreate(filepath.Join(t.TempDir(), "host.key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.SetBuild(Build{Version: "dev"})
+	h.SetHostEntrance(HostConfig{Identity: id, OSHostName: "wsl", Loopback: true, WSL: true, WSLProxy: f.launch})
+	cleanup(t, h.CloseHostEntrance)
+	h.SetLANScreen(LANScreenConfig{Handler: screenOnly, SavePort: func(int) error { return nil }})
+	setHostSettings(t, h, `{"@matomezu/network:lan-screen":true}`)
+	f.started(t)
+	waitHost(t, h, func(s HostStatus) bool { return s.Screen.Firewall == firewall.Absent })
+	if err := h.SetFirewall(true); err != nil {
+		t.Fatal(err)
+	}
+	waitHost(t, h, func(s HostStatus) bool { return s.Screen.WSLProxy == peer.WSLProxyRunning })
+	<-f.screenAsked // 待つ頼み
+	w := h.Join("")
+	cleanup(t, func() { h.Leave(w.conn) })
+	stopLANScreen(h)
+	if s := waitLANScreenStopped(t, w); s.Screen.Failed != HostListen || s.Screen.WSLProxy != "" || s.Screen.Addrs != nil || s.Screen.Firewall != firewall.Allowed {
+		t.Fatalf("stopped = %+v", s.Screen)
+	}
+	select {
+	case a := <-f.screenAsked:
+		if !a.UnlistenScreen {
+			t.Fatalf("ask after the screen entrance stopped = %+v", a)
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("WSL did not ask the WSL proxy to stop listening for the screen")

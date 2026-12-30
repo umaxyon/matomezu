@@ -16,7 +16,7 @@ import (
 const packageDirEnv = "MATOMEZU_PACKAGE_DIR"
 
 type pluginPathCmd struct {
-	AI string `arg:"" enum:"claude-code,claude,codex,antigravity,agy,grok,muse" help:"The AI program to add the plugin to: claude-code (or claude), codex, antigravity (or agy), grok or muse."`
+	AI string `arg:"" enum:"${folderNames}" help:"The AI program to add the plugin to: ${folderAIs}."`
 }
 
 // Run は、プラグインのフォルダを 1 行で出す
@@ -33,7 +33,7 @@ func (c *pluginPathCmd) Run() error {
 func pluginPath(ai, pkg, exe string) (string, error) {
 	c, ok := aiClientNamed(ai)
 	if !ok || c.packageFolder == "" {
-		return "", fmt.Errorf("unknown AI program %q (%s)", ai, aiClientNames(func(c aiClient) bool { return c.packageFolder != "" }))
+		return "", fmt.Errorf("unknown AI program %q (%s)", ai, aiClientNames(withPackageFolder))
 	}
 	ai = c.name
 	// install.ps1 で入れた物は、自分の隣（入口の環境変数は、npm の matomezu から継いだ物のことがある）

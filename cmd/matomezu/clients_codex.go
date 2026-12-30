@@ -45,7 +45,7 @@ type codexMCPCmd struct{}
 // codexMCP は、Codex の MCP のコマンド: matomezu run の中で、matomezu run が watch を持つか（inRun）、プラグインを入れた元のフォルダ devDir。
 // どちらでも呼び出しの会話の id を添える（CallSession）: 会話を resume で開き直すと MCP が立て直され、join で受けた参加の id を失うため
 func codexMCP(inRun bool, devDir string) mcpCmd {
-	c := mcpCmd{panel: &mcp.PanelOptions{ResourceMeta:codexprogram.PanelResourceMeta(),FromModel:codexprogram.PanelFromModel,Unguarded:codexprogram.PanelUnguarded}, SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), CallSession: true, Experimental: codexprogram.Experimental, MetaModel: codexprogram.MetaModel, metaOwn: codexprogram.MetaOwnSession, DevDir: devDir, WatchArgs: codexprogram.WatchArgs, AdeWorkspace: adeWorkspaceName, JoinedMax: codexprogram.JoinedMax, StoppedFix: codexHooksStoppedFix}
+	c := mcpCmd{panel: &mcp.PanelOptions{ResourceMeta:codexprogram.PanelResourceMeta(),FromModel:codexprogram.PanelFromModel,Unguarded:codexprogram.PanelUnguarded}, SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), CallSession: true, Experimental: codexprogram.Experimental, MetaModel: codexprogram.MetaModel, metaOwn: codexprogram.MetaOwnSession, DevDir: devDir, WorkDir: func(session string) string { return codexprogram.WorkDir(codexprogram.Home(), session) }, WatchArgs: codexprogram.WatchArgs, AdeWorkspace: adeWorkspaceName, JoinedMax: codexprogram.JoinedMax, StoppedFix: codexHooksStoppedFix}
 	if inRun {
 		c.SessionEndsWith, c.WatchArgs = codexSessionEndsWith(codexsessionend.WatchInRun()), nil
 	}
@@ -95,15 +95,15 @@ func codexSessionEndsWith(watch codexsessionend.Process) string {
 	return ""
 }
 
-// codexTrustUpdatedHooks は、matomezu のプラグインを包みのフォルダ bundle から入れ直して変わったフックを、利用者に訊いてから（yes なら訊かずに）承認し、利用者に伝える文を返す（変わった物が無ければ空）。
-// 承認するのは、Codex が読む中身が包みと同じときだけ。会話を持つ app-server（制御ソケット）があればそこに書き、開いている会話にも読み直させる
-func codexTrustUpdatedHooks(executable, bundle string, yes bool) string {
+// codexTrustUpdatedHooks は、matomezu のプラグインを包みのフォルダ bundle から入れ直して変わったフックを、ask で訊いてから承認し、利用者に伝える文を返す（変わった物が無ければ空）。
+// 承認するのは、Codex が読む中身が包みと同じときだけ。会話を持つ app-server（制御ソケット）があればそこに書き、開いている会話にも読み直させる。
+// request は Codex の app-server に頼みを 1 つ送る物
+func codexTrustUpdatedHooks(request func(method string, params any) ([]byte, error), ask func(question string) bool, bundle string) string {
 	content, err := codexprogram.BundleHash(bundle)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "matomezu could not read its plugin for Codex:", err)
 		return codexprogram.ReapproveText()
 	}
-	request := codexSettingsRequest(executable)
 	params, err := codexprogram.HooksListParams()
 	if err != nil {
 		return codexprogram.ReapproveText()
@@ -123,7 +123,7 @@ func codexTrustUpdatedHooks(executable, bundle string, yes bool) string {
 	case len(edits) == 0:
 		return ""
 	}
-	if !yes && !askYes(codexprogram.AskText) {
+	if !ask(codexprogram.AskText) {
 		return codexprogram.ReapproveText()
 	}
 	if _, err := request("config/batchWrite", codexprogram.TrustParams(edits)); err != nil {

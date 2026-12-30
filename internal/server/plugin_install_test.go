@@ -616,3 +616,65 @@ func TestTheScreenKeepsAPluginOnWhenItComesFromTheSamePlace(t *testing.T) {
 		t.Fatalf("after installing it again with the command: %v", on)
 	}
 }
+
+// atWrite は、書き込みの直前に at を呼ぶ保管庫
+type atWrite struct {
+	storage.Storage
+	at func()
+}
+
+func (s *atWrite) Apply(b storage.Batch) error {
+	if s.at != nil {
+		s.at()
+	}
+	return s.Storage.Apply(b)
+}
+
+// 入れ替えと取り外しの書き込みの前に常駐が落ちても、次に立つときに前の物が戻る
+func TestAPluginComesBackWhenTheServerStopsBeforeTheWrite(t *testing.T) {
+	t.Parallel()
+	store := &atWrite{Storage: joinStore(t)}
+	h, err := NewHub(store, testEngine(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(t.TempDir(), "plugins")
+	h.SetPluginsDir(root)
+	if _, err := h.InstallPlugin(pathSource(ex2Dir), false); err != nil {
+		t.Fatal(err)
+	}
+	before, err := plugin.ProjectMark(filepath.Join(root, "ex2"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	newer := copyDir(t, ex2Dir, func(name, text string) string {
+		if name == plugin.ManifestFile {
+			return strings.Replace(text, `"1.0.0"`, `"1.0.1"`, 1)
+		}
+		return text
+	})
+	for name, act := range map[string]func() error{
+		"uninstall": func() error { return h.UninstallPlugin("ex2") },
+		"replace":   func() error { _, err := h.InstallPlugin(pathSource(newer), false); return err },
+	} {
+		if _, err := h.InstallPlugin(pathSource(ex2Dir), true); err != nil {
+			t.Fatal(err)
+		}
+		enablePlugins(t, h, `["ex2"]`)
+		stopped := filepath.Join(t.TempDir(), "plugins") // 書き込みの直前に落ちた plugins フォルダの写し
+		var copied error
+		store.at = func() {
+			store.at = nil
+			copied = os.CopyFS(stopped, os.DirFS(root))
+		}
+		if err := act(); err != nil || copied != nil || store.at != nil {
+			t.Fatalf("%s: %v, %v", name, err, copied)
+		}
+		if err := plugin.RestoreUnfinished(stopped); err != nil {
+			t.Fatal(err)
+		}
+		if after, err := plugin.ProjectMark(filepath.Join(stopped, "ex2")); err != nil || after != before {
+			t.Fatalf("%s: not put back: %v", name, err)
+		}
+	}
+}

@@ -81,7 +81,7 @@ func TestThePaneHookMarksTheAddressesOfMatomezu(t *testing.T) {
 		if strings.TrimSpace(out) != want {
 			t.Errorf("%s %s answers %s; want %s", c.tool, c.input, out, want)
 		}
-		if told.Step != aiwire.PaneToolStart || told.Session != "s" || told.Call != "c" || told.Host != "9" || told.Touches != c.touches {
+		if told.Step != aiwire.PaneToolStart || told.Session != "s" || told.Call != "c" || told.Host != "9" || told.HostSpace != agenthook.HostSpace("9") || told.Touches != c.touches {
 			t.Errorf("%s %s tells %+v", c.tool, c.input, told)
 		}
 	}

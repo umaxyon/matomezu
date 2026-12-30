@@ -4,7 +4,12 @@
 export const INSTALL_FILES = ["package.json", "bun.lock"]
 
 // WEB_SCRIPT_FILES は、変われば画面を作り直し、フォントと絵文字を写し直すファイル
-export const WEB_SCRIPT_FILES = ["scripts/web-build.ts", "scripts/fonts.ts", "scripts/emoji.ts"]
+export const WEB_SCRIPT_FILES = [
+  "scripts/web-build.ts",
+  "scripts/panel-build.ts",
+  "scripts/fonts.ts",
+  "scripts/emoji.ts",
+]
 
 // WEB_ASSET_DIRS は、変われば画面のビルドが写し直すフォルダ（手で直さない、外から持ってきた物か、スクリプトが書き出す物。/ で終わる）
 export const WEB_ASSET_DIRS = ["third_party/gemoji/", "third_party/noto-emoji/", "web/src/plugins/base/files/"]

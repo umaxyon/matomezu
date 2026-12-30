@@ -196,6 +196,9 @@ export const IT_TASKBOARD = {
     "Cose del file già su questo matomezu fuori dal progetto: {count}",
   "@matomezu/taskboard:Someone is changing this project in another window. Try again when it is done.":
     "Qualcuno sta cambiando questo progetto in un'altra finestra. Riprova quando ha finito.",
+  "@matomezu/taskboard:This matomezu does not take {count} of its images. They are left out of the import.":
+    "Questo matomezu non accetta {count} delle immagini. Vengono escluse dall'importazione.",
+  "@matomezu/taskboard:Where the images are": "Dove si trovano le immagini",
   "@matomezu/taskboard:This is not a project archive": "Questo non è un archivio di progetto",
   "@matomezu/taskboard:A newer matomezu exported this file. Update matomezu.":
     "Questo file è stato esportato da un matomezu più recente. Aggiorna matomezu.",
@@ -258,6 +261,9 @@ export const IT_TASKBOARD = {
   "@matomezu/taskboard:Lanes": "Colonne",
   "@matomezu/taskboard:Project name": "Nome del progetto",
   "@matomezu/taskboard:Ticket prefix": "Prefisso attività",
+  "@matomezu/taskboard:Ticket prefix help":
+    "Ogni ticket creato nel progetto riceve automaticamente un numero di 4 cifre. Puoi anteporre fino a 3 lettere, seguite anche da un trattino (es. ABC-0001).",
+  "@matomezu/taskboard:About the ticket prefix": "Informazioni sul prefisso",
   "@matomezu/taskboard:Required": "Obbligatorio",
   "@matomezu/taskboard:Used by another project": "Usato da un altro progetto",
   "@matomezu/taskboard:Up to 3 letters and a hyphen": "Fino a 3 lettere e un trattino",

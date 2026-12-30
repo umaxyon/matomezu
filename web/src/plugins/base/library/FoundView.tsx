@@ -2,7 +2,7 @@
 // 書庫の物の行を押すと、その行を選び、ツリーのその行へ移る。2 回押す・Enter で開く（ツリーで今いる行を開く）。
 // 作業履歴の行はツリーへ移らず、クリックで選んで「開く／分割で開く」、ダブルクリック・Enter で全画面で開く。Enter・Mod+Enter が開くのは、焦点のある
 // 作業履歴の行の開く物（LIBRARY_FOUND_PICKED。書庫の物の行に焦点が移ると外す）。右クリックのメニューは出さない。
-// 伝言を付けられるブックの行は、そのブックの代わりのアンカー（鳥ツールで押せば付き、伝言はツリーにも同じブックの行が無いときだけそばに出る）。
+// 伝言を付けられるブックの行は、そのブックのアンカー（鳥ツールで押せば付く。useBookRowAnchor）
 // 選んでいる行は結果の枠だけの物で、ツリーで移っても変わらない。結果の枠の何も無い所を押すと外れる。言葉を変えると、置く側が作り直して外す
 import { type MouseEvent, useEffect, useState } from "react"
 import { isVisitor } from "../../../core/actor"
@@ -12,9 +12,10 @@ import { useResetPluginState, useSetPluginState } from "../../../ui/plugin-state
 import { useActor, useCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { workRecordNameReadsOf, workRecordTitleOf } from "../participant/activity"
-import { useAnchorRef, useAnchorsScroll } from "../stand/anchor-context"
+import { useAnchorsScroll } from "../stand/anchor-context"
 import { OneLineText } from "../text/OneLineText"
-import { bookAnchorOf, FoundRowList } from "./FoundRowList"
+import { useBookRowAnchor } from "./book-notes"
+import { FoundRowList, NoteDotOf } from "./FoundRowList"
 import { outsideRow, useLibraryRows, useNameOf, useNotedBookOf } from "./hooks"
 import { RowIcon } from "./icons"
 import { LIBRARY_FOUND_SCOPE } from "./keys"
@@ -145,7 +146,7 @@ function WorkHistoryEntry({
   onOpen(row: Pick<LibraryRow, "id">): void
 }) {
   const nameOf = useNameOf()
-  const anchor = useAnchorRef()
+  const anchor = useBookRowAnchor()
   const notedOf = useNotedBookOf()
   const { row, work, opens } = found
   const isBook = row.kind === "book"
@@ -155,7 +156,7 @@ function WorkHistoryEntry({
         <li>
           {press.bubble}
           <button
-            ref={bookAnchorOf(anchor, notedOf(row.id))}
+            ref={anchor(notedOf(row.id))}
             type="button"
             className={styles.foundRow}
             data-library-row={row.id}
@@ -170,6 +171,7 @@ function WorkHistoryEntry({
             <RowIcon row={row} className={styles.icon} />
             <OneLineText className={styles.label} text={isBook ? work.label : nameOf(row)} />
             <OneLineText className={styles.place} text={isBook ? work.name : workRecordTitleOf(work)} />
+            <NoteDotOf row={row.id} />
           </button>
         </li>
       )}

@@ -1,5 +1,5 @@
 // 検索の当たりを、ビューが光らせて見せる部品（見た目）: 開いているページの当たりと今の当たりを読むフック、閉じたときに今の当たりを受け取るフック
-// （光らせるのは utils/highlight-ranges.ts の useHighlightRanges）。
+// （光らせるのは utils/highlight-ranges.tsx の useHighlightRanges）。
 // どこを光らせるか（原文の位置から描いた要素の Range を作る）は、描いたビューが決める（ほかのプラグインのビューの中には手を入れない）
 
 import { useCallback, useEffect, useMemo, useRef } from "react"

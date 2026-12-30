@@ -93,6 +93,13 @@ function askingScreen(answer: { status: number; body: unknown } | null, path = "
   return { host, sent, reloads: () => reloads }
 }
 
+test("版の合わない入れる元を読むと、ほかの理由で読めない物と見分けて api-version と答える", async () => {
+  for (const reason of ["api-version", "refused"] as const) {
+    const { host } = askingScreen({ status: 200, body: { ok: false, reason } }, "api/screen-plugins/stage-source")
+    expect(await host.stagePlugin({ text: "/x" })).toEqual({ state: reason })
+  }
+})
+
 test("組み込めなかった追加プラグインを、理由と一緒に無効にすると頼み、全部できたら窓を読み直して disabled", async () => {
   const { host, sent, reloads } = askingScreen({ status: 200, body: { ok: true } })
   expect(

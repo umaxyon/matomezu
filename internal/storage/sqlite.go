@@ -252,6 +252,9 @@ func (s *sqlStorage) Apply(b Batch) error {
 				return err
 			}
 		}
+		if b.Performed != nil {
+			return txPutPerformed(tx, *b.Performed)
+		}
 		return nil
 	})
 	if err != nil || s.search == s.db || len(b.SearchTexts) == 0 {
@@ -611,6 +614,37 @@ func (s *sqlStorage) PutResidentRecord(user, name string, body json.RawMessage) 
 	})
 }
 
+// txPutPerformed は、行い終えたアクションバルク p の番号と結果を最後に足し、新しい方から p.Keep 件より古い物を消す
+func txPutPerformed(tx *txn, p PerformedBulk) error {
+	var seq int64
+	if err := tx.QueryRow(`SELECT COALESCE(MAX(seq), 0) + 1 FROM performed_bulks WHERE "user" = ?`, p.User).Scan(&seq); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`INSERT INTO performed_bulks ("user", key, seq, results) VALUES (?, ?, ?, ?)
+		ON CONFLICT("user", key) DO UPDATE SET seq = excluded.seq, results = excluded.results`, p.User, p.Key, seq, string(p.Results)); err != nil {
+		return err
+	}
+	_, err := tx.Exec(`DELETE FROM performed_bulks WHERE "user" = ? AND seq <= ?`, p.User, seq-int64(p.Keep))
+	return err
+}
+
+func (s *sqlStorage) PerformedBulks(user string) ([]PerformedBulk, error) {
+	rows, err := s.db.Query(`SELECT key, results FROM performed_bulks WHERE "user" = ? ORDER BY seq`, user)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []PerformedBulk
+	for rows.Next() {
+		var key, results string
+		if err := rows.Scan(&key, &results); err != nil {
+			return nil, err
+		}
+		out = append(out, PerformedBulk{User: user, Key: key, Results: json.RawMessage(results)})
+	}
+	return out, rows.Err()
+}
+
 func (s *sqlStorage) Close() error {
 	if s.pg != nil {
 		s.closePG()
@@ -702,72 +736,4 @@ func CopyDataTemp(src, tempDir, prefix string) (copied string, drop func(), err 
 		return "", nil, err
 	}
 	return copied, drop, nil
-}
-
-// versionTables は、db の、版（version の列）を持つ表の名前
-func versionTables(db *sql.DB) ([]string, error) {
-	rows, err := db.Query(`SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table' AND c.name = 'version'`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []string
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			return nil, err
-		}
-		out = append(out, name)
-	}
-	return out, rows.Err()
-}
-
-// MaxVersion は、閉じている SQLite のファイル path の、ページ・バインダ・レコードなどの版の一番大きな番号
-func MaxVersion(path string) (int64, error) {
-	db, err := sql.Open("sqlite", path)
-	if err != nil {
-		return 0, err
-	}
-	defer db.Close()
-	tables, err := versionTables(db)
-	if err != nil {
-		return 0, err
-	}
-	var top int64
-	for _, t := range tables {
-		var v sql.NullInt64
-		if err := db.QueryRow(`SELECT MAX(version) FROM "` + t + `"`).Scan(&v); err != nil {
-			return 0, err
-		}
-		top = max(top, v.Int64)
-	}
-	return top, nil
-}
-
-// RaiseVersions は、閉じている SQLite のファイル path の、ページ・バインダ・レコードなどの版を、どれも by だけ進める。
-// データを入れ替えたときに、前のデータで答えた版と同じ番号が、別の中身に付かないように（by に前のデータの MaxVersion を渡す）
-func RaiseVersions(path string, by int64) error {
-	if by <= 0 {
-		return nil
-	}
-	db, err := sql.Open("sqlite", path)
-	if err != nil {
-		return err
-	}
-	defer db.Close()
-	tables, err := versionTables(db)
-	if err != nil {
-		return err
-	}
-	tx, err := db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	for _, t := range tables {
-		if _, err := tx.Exec(`UPDATE "`+t+`" SET version = version + ?`, by); err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
 }

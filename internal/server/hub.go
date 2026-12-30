@@ -36,6 +36,9 @@ package server
 //	host-peers {"paired", "found", "requests", "pairing"?} ほかのホストの様子（ペアリングしたホスト・見つけたホスト・届いたペアリングの頼み・頼んでいるペアリング）が変わった（peer_state.go の HostPeers）
 //	pending-messages [PendingMessage...] 承認待ちの並びが変わった（届いた・承認・キャンセル・消えた。pending_message.go）。窓がつながったときに、あれば 1 度送る（窓は hello で空にする）
 //	permission-asks [PermissionAsk...] 窓で答えられる許可の問いの並びが変わった（中身は載せない。permission_ask.go）。窓がつながったときに、あれば 1 度送る（窓は hello で空にする）
+//	tool-denials [ToolDenialNote...] AI のプログラムの自動の判定に断られて止まった、その断りの並びが変わった（中身は載せない。tool_denial.go）。窓がつながったときに、あれば 1 度送る（窓は hello で空にする）
+//	pane      {"live", "input"?, "running"?, "types"?} 内蔵ブラウザの窓にだけ。タブの鍵の様子が変わった（POST /api/pane/listen で受け始める。pane.go）
+//	too-many-windows {} ビジターの窓が多すぎて受けられない（hello の代わりに 1 度送って閉じる。server_sse.go）
 //	keep      {} keepAlive ごとに送る。窓は、これも含めて知らせが QUIET_MS（host-client/link-watch.ts）届かなければ、黙って切れたとみてつなぎ直す
 
 import (
@@ -107,10 +110,12 @@ type Hub struct {
 	updateMu               sync.Mutex                   // 新しい版の確かめ（update・latest・updateRun）の鍵。聞いている間は持たない
 	tellPeersMu            sync.Mutex                   // ほかのホストの様子を窓に知らせる鍵（写しを取ってから送り終えるまで持つ。tellPeers）
 	connectedMu            sync.Mutex                   // ペアリングしたホストとつながったと書き直すかを確かめてから書き終えるまで持つ鍵（同時に古いと見て二度書かない。noteConnected）
+	peerAvatarBytes        map[string]int               // ペアリングしたホスト id → 起動のあとに置いた、そのホストのアバターの画像の合計の大きさ（connectedMu が守る。peer_avatar.go）
 	update                 UpdateStatus                 // 新しい版の確かめの結果（update.go）
 	latest                 LatestFunc                   // 新しい版を聞く口（無ければ確かめない）
 	updateRun              *UpdateRun                   // 版を上げる口（無ければ画面から上げられない）
 	backups                atomic.Pointer[Backups]      // バックアップの口（backup.go。無ければ画面から扱えない）
+	backupsChanging        sync.Mutex                   // バックアップの設定を、読んでから書くまで（backup.go の changeBackups）
 	restoreFailed          atomic.Bool                  // 画面から頼んだリストアが入れ替えられずに終わった（backup.go）
 	aiPrograms             atomic.Pointer[[]AIProgram]  // 部品を配る AI のプログラム（ai_programs.go。SetAIPrograms の前は nil）
 	entrance               atomic.Pointer[hostEntrance] // ホストどうしの入口（hosts.go。SetHostEntrance の前は nil）
@@ -223,13 +228,13 @@ type Hub struct {
 	staged                 map[string]stagedSource   // 画面が読んだ、インストールする前の入れる元（印から。plugin_stage.go。installMu を持って触る）
 	npmConfig              func() npmreg.Config      // npm から取るときのレジストリと認証（取るたびに npm の設定を読む。テストは別のレジストリに）
 	enabled                []EnabledPlugin           // 有効のプラグインの id と追加プラグインの版（ペアリングしたホストに知らせた物。変わったら知らせる。ビルトインプラグインの版は入れない）
+	catalogWarned          []string                  // 機能台帳の値ごとの操作（catalog_runs.go）を行えなかったプラグインの id（同じプラグインが重なりうる）
+	catalogLang            string                    // 機能台帳の値ごとの操作を最後に行った言語（設定が変わっても、言語が同じなら行い直さない）
+	catalogHidden          map[string]bool           // 結び付く値が機能台帳に無い間、書庫に出さないブックの id
+	catalogProviders       map[string]string         // 機能台帳の値に結び付くブックの id → その値のプラグインの id
 	// warning のあるブックの id → そのブックの warning（ブックごと読めない W005・W006・読めないページを持つ W027〜W029・一部に無い物がある W007）。読めるかは今のプラグインで決まる値なので DB には残さず、
 	// 起動したときとプラグインが変わったときに全部、ブックを書いたときにその 1 冊を確かめ直す
-	catalogWarned    []string
-	catalogLang      string
-	catalogHidden    map[string]bool
-	catalogProviders map[string]string
-	bookWarnings     map[string]engine.BookWarning
+	bookWarnings map[string]engine.BookWarning
 	// warning のあるブックの外のページの id → その warning の 1 行（読めるが機能台帳に無い物を持つ W007）。起動したときとプラグインが変わったときに全部、
 	// ページを書いたとき・ブックの外のページになったときにそのページを確かめ直し、ブックの外のページでなくなったら外す
 	pageWarnings map[string]engine.Warning
@@ -247,7 +252,7 @@ type Hub struct {
 	recordLines map[recordKey][]engine.Warning
 	// 窓が見つけて知らせた warning（窓のつながりの id → warning の 1 行ずつ。warnings.go）。窓が離れたら消す
 	windowWarnings map[string][]engine.Warning
-	performed      recent[Performed] // 最近行ったアクションバルクの番号（Perform の Key）→ その結果（performedKeys 件まで）
+	performed      recent[Performed] // 最近行ったアクションバルクの番号（Perform の Key）→ その結果（performedKeys 件まで。窓の物は起動し直しても残す。loadPerformed）
 	acts           int64             // 行ったアクションの数（changed の知らせの act の後ろ。1 回の Perform に 1 つの印）
 	actPrefix      string            // changed の知らせの act の前（起動ごとに違う値。起動し直しても、前の act と重ならない）
 	aiEditTickets  []AIEditTicket    // AI 編集チケットの全部（古い順。ai_edit_tickets.go）
@@ -362,6 +367,9 @@ func NewHubReinstalled(store storage.Storage, eng *engine.Engine, reinstalled []
 	}
 	h.settleKeptMessages()
 	if err := h.loadUndeliveredWaits(); err != nil {
+		return nil, err
+	}
+	if err := h.loadPerformed(); err != nil {
 		return nil, err
 	}
 	if err := h.loadSentAway(); err != nil {

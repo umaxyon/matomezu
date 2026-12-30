@@ -196,6 +196,9 @@ export const FR_TASKBOARD = {
     "{count} éléments qu'il contient sont déjà dans ce matomezu en dehors du projet",
   "@matomezu/taskboard:Someone is changing this project in another window. Try again when it is done.":
     "Quelqu'un modifie ce projet dans une autre fenêtre. Réessayez quand ce sera fini.",
+  "@matomezu/taskboard:This matomezu does not take {count} of its images. They are left out of the import.":
+    "Ce matomezu n'accepte pas {count} des images. Elles sont exclues de l'importation.",
+  "@matomezu/taskboard:Where the images are": "Où se trouvent les images",
   "@matomezu/taskboard:This is not a project archive": "Ce n'est pas une archive de projet",
   "@matomezu/taskboard:A newer matomezu exported this file. Update matomezu.":
     "Un matomezu plus récent a exporté ce fichier. Mettez matomezu à jour.",
@@ -258,6 +261,9 @@ export const FR_TASKBOARD = {
   "@matomezu/taskboard:Lanes": "Couloirs",
   "@matomezu/taskboard:Project name": "Nom du projet",
   "@matomezu/taskboard:Ticket prefix": "Préfixe des tâches",
+  "@matomezu/taskboard:Ticket prefix help":
+    "Chaque ticket créé dans le projet reçoit automatiquement un numéro à 4 chiffres. Vous pouvez le faire précéder de 3 lettres au maximum, suivies ou non d’un trait d’union (ex. : ABC-0001).",
+  "@matomezu/taskboard:About the ticket prefix": "À propos du préfixe",
   "@matomezu/taskboard:Required": "Obligatoire",
   "@matomezu/taskboard:Used by another project": "Utilisé par un autre projet",
   "@matomezu/taskboard:Up to 3 letters and a hyphen": "Jusqu'à 3 lettres et un trait d'union",

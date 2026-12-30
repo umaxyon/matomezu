@@ -18,7 +18,11 @@ func (c *codexTrustHooksCmd) Run() error {
 	if err != nil {
 		return err
 	}
-	if text := codexTrustUpdatedHooks(executable, c.Bundle, c.Yes); text != "" {
+	ask := askYes
+	if c.Yes {
+		ask = func(string) bool { return true }
+	}
+	if text := codexTrustUpdatedHooks(codexSettingsRequest(executable), ask, c.Bundle); text != "" {
 		fmt.Println(text)
 	}
 	return nil

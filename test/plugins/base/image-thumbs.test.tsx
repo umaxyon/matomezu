@@ -1,6 +1,7 @@
 // 画像の並び（ImageThumbs）: ダイアログの中で押すと、開いているダイアログを閉じずに大きな画像を重ね、Escape で閉じると元のダイアログに戻る。ダイアログの外では、画像のダイアログを開く
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { useState } from "react"
 import { defineMessages } from "../../../web/src/core/i18n/messages"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { Dialog } from "../../../web/src/plugins/base/dialog-host/Dialog"
@@ -22,13 +23,19 @@ afterEach(cleanup)
 const IMAGES = ["a".repeat(64), "b".repeat(64)]
 const kit = pluginKit("probe", defineMessages({}))
 const PROBE = dialogDef({ id: "probe:answers", title: "@matomezu/base:Settings" })
+let showImages: (images: readonly string[]) => void = () => {} // 控えの画像を替える（ほかの窓や AI が外したときの代わり）
+function Answers({ onClose }: { onClose: () => void }) {
+  const [images, setImages] = useState<readonly string[]>(IMAGES)
+  showImages = setImages
+  return (
+    <Dialog title="控え" onClose={onClose}>
+      <ImageThumbs images={images} />
+    </Dialog>
+  )
+}
 const probe = definePluginUi(definePlugin(kit.plugin({ dialogs: [PROBE] })), {
   dialogViews: {
-    "probe:answers": ({ onClose }: { onClose: () => void }) => (
-      <Dialog title="控え" onClose={onClose}>
-        <ImageThumbs images={IMAGES} />
-      </Dialog>
-    ),
+    "probe:answers": Answers,
   },
 })
 
@@ -66,6 +73,44 @@ test("ダイアログの中の画像を押すと、ダイアログの上に重�
   expect(dialog("画像 2 / 2")).toBeNull()
   expect(dialog("控え")).toBeTruthy()
   expect(store.state.getState().dialog?.id).toBe("probe:answers" as never)
+})
+
+test("見ている間に画像が 1 枚に減り、焦点のあった［次の画像］が消えても、Escape で重ねた画像だけが閉じる", () => {
+  const store = setup()
+  render(
+    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+      <KeyListener />
+      <DialogHost />
+    </MatomezuProvider>,
+  )
+  const opener = store.state.getState().window.screens[0]!.id
+  act(() => store.actions.openDialog(opener, "probe:answers" as never, undefined as never))
+  press("画像 1 を大きく見る")
+  screen.getByRole("button", { name: "次の画像", hidden: true }).focus()
+  act(() => showImages(IMAGES.slice(0, 1)))
+  expect(screen.queryByRole("button", { name: "次の画像", hidden: true })).toBeNull()
+  fireEvent.keyDown(document.activeElement!, { key: "Escape", code: "Escape" })
+  expect(dialog("画像 1 / 1")).toBeNull()
+  expect(dialog("控え")).toBeTruthy()
+  expect(store.state.getState().dialog?.id).toBe("probe:answers" as never)
+})
+
+test("書く所の画像も、押すと大きく見せ、× は開かずに外す", () => {
+  const store = setup()
+  showFirstBook(store)
+  const removed: string[] = []
+  render(
+    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+      <StageScope stage="s1">
+        <ImageThumbs images={IMAGES} onRemove={id => removed.push(id)} />
+      </StageScope>
+    </MatomezuProvider>,
+  )
+  press("画像 2 を外す")
+  expect(removed).toEqual([IMAGES[1]!])
+  expect(store.state.getState().dialog).toBeNull()
+  press("画像 1 を大きく見る")
+  expect(store.state.getState().dialog).toMatchObject({ id: "@matomezu/base:image-view" })
 })
 
 test("ダイアログの外の画像を押すと、画像のダイアログを開く", () => {
