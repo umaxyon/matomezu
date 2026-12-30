@@ -278,3 +278,22 @@ func TestLoopbackOnly(t *testing.T) {
 		}
 	}
 }
+
+// 立っている常駐につながらず、起動も断られたら、立っているとだけ言わずに、つながらない訳を添える
+func TestUnreachableTellsWhy(t *testing.T) {
+	h := openTestHome(t, t.TempDir())
+	running := home.ErrRunning.Error()
+	if err := unreachable(h, running); err != nil {
+		t.Errorf("no server.json: %v", err)
+	}
+	s := closedServer(t)
+	if err := h.WriteServer(*s); err != nil {
+		t.Fatal(err)
+	}
+	if err := unreachable(h, running); err == nil || !strings.Contains(err.Error(), "could not reach it") || !strings.Contains(err.Error(), strings.TrimSuffix(s.URL, "/")) {
+		t.Errorf("closed server: %v", err)
+	}
+	if err := unreachable(h, "another reason"); err != nil {
+		t.Errorf("another reason: %v", err)
+	}
+}
