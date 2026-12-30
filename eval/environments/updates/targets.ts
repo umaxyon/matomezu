@@ -100,6 +100,18 @@ const antigravityApp = (tail: string) => async (): Promise<Release> => {
   return { version: need(at?.[1], "Antigravity のアプリの版"), url: need(at?.[0], tail) }
 }
 
+// apt の置き場。版が並ぶときは一番新しい物
+const apt = (root: string, name: string) => async (): Promise<Release> => {
+  const list = (await text(`${root}/dists/stable/main/binary-amd64/Packages`)).split(/\n\n+/)
+  const field = (entry: string, key: string) => entry.match(new RegExp(`^${key}: (.+)$`, "m"))?.[1]
+  const found = list
+    .filter(e => field(e, "Package") === name)
+    .map(e => ({ version: need(field(e, "Version"), `${name} の版`), file: need(field(e, "Filename"), `${name} の配布物`) }))
+    .sort((a, b) => a.version.localeCompare(b.version, "en", { numeric: true }))
+    .at(-1)
+  return { version: need(found?.version, `${name} の版`), url: `${root}/${found?.file}` }
+}
+
 const CLAUDE_APP = "https://downloads.claude.ai/releases"
 const claudeMac = async (): Promise<Release> => {
   const r = await json(`${CLAUDE_APP}/darwin/universal/RELEASES.json`)
@@ -340,6 +352,7 @@ export const TARGETS: Target[] = [
       depends: CLAUDE_TERMINAL,
     }),
   ),
+  { id: "claude-desktop-linux", ai: "Claude", ui: "desktop", os: "linux", release: apt("https://downloads.claude.ai/claude-desktop/apt/stable", "claude-desktop"), open: deb(...inTar(CLAUDE_FILES)), depends: claudeDesktop },
   { id: "claude-desktop-windows", ai: "Claude", ui: "desktop", os: "windows", release: claudeWindows, open: seven(...CLAUDE_FILES), depends: claudeDesktop },
   { id: "claude-desktop-mac", ai: "Claude", ui: "desktop", os: "mac", release: claudeMac, open: seven(...CLAUDE_FILES), depends: claudeDesktop },
   ...(
@@ -360,6 +373,7 @@ export const TARGETS: Target[] = [
     }),
   ),
   { id: "codex-terminal-linux-alpha", ai: "Codex", ui: "terminal", os: "linux", ahead: true, release: codex("linux-x64", "alpha"), open: tgz("*/bin/codex"), depends: CODEX_TERMINAL },
+  { id: "codex-desktop-linux", ai: "Codex", ui: "desktop", os: "linux", release: apt(`${CODEX_APP}/linux/deb`, "chatgpt"), open: deb("*/app.asar", "*/codex"), depends: CODEX },
   { id: "codex-desktop-mac", ai: "Codex", ui: "desktop", os: "mac", release: codexMac, open: seven("app.asar", "codex"), depends: CODEX },
   { id: "codex-desktop-windows", ai: "Codex", ui: "desktop", os: "windows", release: codexWindows, why: "配布が Microsoft Store だけ", depends: [] },
   ...(
