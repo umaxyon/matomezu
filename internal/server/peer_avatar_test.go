@@ -95,7 +95,7 @@ func TestHelloNoticesDoNotPileUpChecks(t *testing.T) {
 	}
 }
 
-// 替えたアバターの画像を起動のあとに上限まで置いたら、もう取らず、前のアバターのままにする。名前の変更は届く
+// 替えたアバターの画像を起動のあとに上限の近くまで置いたら、もう取らず、前のアバターのままにする。名前の変更は届く
 func TestAvatarsOfAPairedHostStopAtTheLimit(t *testing.T) {
 	t.Parallel()
 	a, b, _, _ := pair(t)
@@ -111,13 +111,13 @@ func TestAvatarsOfAPairedHostStopAtTheLimit(t *testing.T) {
 	}
 	first := change(4, "first")
 	waitFor(t, "A keeps the first avatar", func() bool { return a.pairedHostRecords()[0].Avatar == first })
-	left := a.peerAvatarLeft(b.selfHostID())
-	if left >= peerAvatarBytesMax {
+	a.connectedMu.Lock()
+	put := a.peerAvatarBytes[b.selfHostID()]
+	a.countPeerAvatarLocked(b.selfHostID(), peerAvatarBytesMax-maxAsset-put+1) // 一番大きい画像がちょうど入らなくなるまで
+	a.connectedMu.Unlock()
+	if put == 0 {
 		t.Fatal("the avatar A put is not counted")
 	}
-	a.connectedMu.Lock()
-	a.countPeerAvatarLocked(b.selfHostID(), left)
-	a.connectedMu.Unlock()
 	second := change(5, "second")
 	if got := a.pairedHostRecords()[0].Avatar; got != first {
 		t.Fatalf("avatar = %s, want the first one", got)

@@ -64,7 +64,7 @@ func (h *Hub) tellHelloChanged(e *hostEntrance) {
 
 // keepPeerAvatar は、相手が hello で答えたアバター told（アセットの id か空）を、レコードに書く値と、置き場にまだ無いので取った画像（無ければ nil。
 // レコードに書くときに置き場に入れる）にする。前の値 was と同じか空ならそのまま。違えば c で base の avatar の口から取り、id が合えば told、取れなければ was（次の確かめでまた取る）。
-// 替える前の画像は次の起動まで置き場に残るので、ホスト host から起動のあとに置いた分が peerAvatarBytesMax に届くなら取らない
+// 替える前の画像は次の起動まで置き場に残るので、ホスト host から起動のあとに置いた分が peerAvatarBytesMax を超えうるなら取らない
 func (h *Hub) keepPeerAvatar(c *http.Client, host, base, was, told string) (string, *storage.Asset) {
 	if told == was || told == "" {
 		return told, nil
@@ -75,11 +75,10 @@ func (h *Hub) keepPeerAvatar(c *http.Client, host, base, was, told string) (stri
 	if a, err := h.Asset(told); err == nil && a != nil {
 		return told, nil
 	}
-	left := h.peerAvatarLeft(host)
-	if left <= 0 {
+	if !h.peerAvatarFits(host) {
 		return was, nil
 	}
-	a, _, err := fetchPeerAsset(c, base+peer.AvatarPath, told, min(left, maxAsset))
+	a, _, err := fetchPeerAsset(c, base+peer.AvatarPath, told, maxAsset)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "hosts: could not take the avatar of a paired host:", err)
 		return was, nil
@@ -90,21 +89,24 @@ func (h *Hub) keepPeerAvatar(c *http.Client, host, base, was, told string) (stri
 // peerAvatarBytesMax は、ペアリングしたホスト 1 つから、起動のあとに置いてよいアバターの画像の合計の大きさ
 const peerAvatarBytesMax = 50 << 20
 
-// peerAvatarLeft は、ホスト host から、あと何バイトのアバターの画像を置いてよいか
-func (h *Hub) peerAvatarLeft(host string) int {
+// fitsPeerAvatar は、アバターの画像を合計 size バイト置いたホストから、一番大きい画像（maxAsset）をもう 1 つ置いても peerAvatarBytesMax に収まるか
+func fitsPeerAvatar(size int) bool { return size+maxAsset <= peerAvatarBytesMax }
+
+// peerAvatarFits は、ホスト host から、アバターの画像をもう 1 つ置いてよいか
+func (h *Hub) peerAvatarFits(host string) bool {
 	h.connectedMu.Lock()
 	defer h.connectedMu.Unlock()
-	return peerAvatarBytesMax - h.peerAvatarBytes[host]
+	return fitsPeerAvatar(h.peerAvatarBytes[host])
 }
 
-// countPeerAvatarLocked は、ホスト host から取ったアバターの画像 size バイトを置いたと数える。上限に届いたら、そのときだけログに書く（h.connectedMu を持って呼ぶ）
+// countPeerAvatarLocked は、ホスト host から取ったアバターの画像 size バイトを置いたと数える。もう置けなくなったら、そのときだけログに書く（h.connectedMu を持って呼ぶ）
 func (h *Hub) countPeerAvatarLocked(host string, size int) {
 	if h.peerAvatarBytes == nil {
 		h.peerAvatarBytes = map[string]int{}
 	}
 	was := h.peerAvatarBytes[host]
 	h.peerAvatarBytes[host] = was + size
-	if was < peerAvatarBytesMax && was+size >= peerAvatarBytesMax {
+	if fitsPeerAvatar(was) && !fitsPeerAvatar(was+size) {
 		fmt.Fprintf(os.Stderr, "hosts: the paired host %s changed its avatar too many times, so no more avatars are taken from it until matomezu restarts\n", host)
 	}
 }
