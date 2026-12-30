@@ -81,3 +81,29 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 
 - 道具は Linux だけで動く（`tool/place.ts` が `/proc` を読む。`run.ts` は OS の名前を Linux と書く）
 - 偽のモデル（`tool/fake.ts`）は OpenCode の要求の形に頼る: 会話の id のヘッダ `x-session-id`・ツール `execute`・要約と題名の依頼の見分け。ほかの製品では、ここも合わせる
+
+## 新しい版の見回り
+
+`updates/` は、AI のプログラムの新しい版を見に行き、配布物の中に、matomezu が頼っている名前（口・項目・画面の字）が残っているかを探す。起動はしない。M-1038 で作った。
+
+- 毎日、GitHub Actions（`.github/workflows/ai-updates.yml`）が流し、結果を artifact に残す。手元の見張り（`scripts/ai-updates.ts`。テスターの `merge-results.ts` の中）が 1 時間ごとに読み、main_manager に知らせる
+- 気づけるのは、名前が消えた事だけ。名前が同じで動きだけが変わった事には気づけない
+- 前の回と版も名前の一覧も同じ物は、取り直さない
+
+手元で流す（配布物は 1 つ 100〜750 MB。終わったら消す）:
+
+```sh
+EVAL_7ZZ=<7zz> bun eval/environments/updates/check.ts --only codex-   # id の頭で絞る。--out <結果.json>・--before <前の結果.json>・--jobs <数>
+```
+
+`7zz` は 7-Zip の公式の配布物（25.01 で確かめた）。Ubuntu の 7zip は Grok の dmg を開けない。
+
+| 結果 | 意味 | する事 |
+|---|---|---|
+| ok | 名前が全部在る | なし |
+| missing | 名前が消えた | matomezu のその所（`targets.ts` の `file`）を、新しい版で実際に動かして確かめる。動くなら `targets.ts` からその名前を外す。動かなければ起票する |
+| unreadable | 版か配布物を取れない・目当てのファイルが無い | 配布の形が変わったなら、`targets.ts` の `release` か `open` を直す |
+| version | 版だけを見る（配布物を開けない） | 人が動かして確かめる |
+
+- 知らせに「確かめた版だけで働く所がある」と出たら、新しい版でそこを確かめ、コードの版を直す
+- matomezu が頼る名前を足したら、`targets.ts` にも足す。足す前に、今の版の配布物で見つかるかを見る（見つからない名前は書かない）。コードから名前が無くなれば `test/eval/updates.test.ts` が落ちる
