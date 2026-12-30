@@ -57,6 +57,8 @@ type aiClient struct {
 	reloadsItself bool
 	// asksHookTrust は、部品を入れたあとの初めの会話で、フックの承認を利用者に聞くか（画面の「AI を参加させる」が書き添える）
 	asksHookTrust bool
+	// tips は、部品を入れる利用者に知らせておく事の名前（画面の「AI を参加させる」が、名前ごとの文を Tips に出す。server.AIProgram の Tips）
+	tips []string
 	// opensInRun は、参加する会話を利用者に matomezu run で開いてもらうか（画面の「AI を参加させる」と短い使い方が、開くコマンドを書く）
 	opensInRun bool
 }
@@ -123,7 +125,7 @@ var aiClients = []aiClient{
 		},
 	},
 	{name: "opencode", title: "opencode", remove: opencodeprogram.Remove, splitAnswer: true,
-		pluginRootEnvs: []string{opencodeprogram.PluginRootEnv}, partManifest: "package.json",
+		pluginRootEnvs: []string{opencodeprogram.PluginRootEnv}, partManifest: "package.json", tips: []string{opencodeprogram.TipPersonalInstructions},
 		parts: &configParts{installed: opencodeprogram.Installed, add: opencodeprogram.Add}},
 	{
 		name: "antigravity", aliases: []string{"agy"}, typed: "antigravity", title: "Antigravity", remove: agyprogram.Remove, afterRemove: antigravityAfterRemove, hookFailed: antigravityPartFailed, run: antigravityRun,
