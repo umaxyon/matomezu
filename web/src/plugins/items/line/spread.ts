@@ -269,7 +269,6 @@ interface Bounds {
   y0: number
   x1: number
   y1: number
-  rect: Rect // 同じ範囲を四角で（pathTangle に渡す）
 }
 
 // 点の並び pts を囲む四角。線の形の点の並びは書き換えないので、線どうしを組ごとに比べるたびに測り直さないよう、並びごとに覚える
@@ -278,14 +277,13 @@ const boundsKept = new WeakMap<readonly Point[], Bounds>()
 function boundsOf(pts: readonly Point[]): Bounds {
   const hit = boundsKept.get(pts)
   if (hit) return hit
-  const out = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity, rect: { x: 0, y: 0, w: 0, h: 0 } }
+  const out = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }
   for (const p of pts) {
     out.x0 = Math.min(out.x0, p.x)
     out.y0 = Math.min(out.y0, p.y)
     out.x1 = Math.max(out.x1, p.x)
     out.y1 = Math.max(out.y1, p.y)
   }
-  out.rect = { x: out.x0, y: out.y0, w: out.x1 - out.x0, h: out.y1 - out.y0 }
   boundsKept.set(pts, out)
   return out
 }
@@ -371,7 +369,7 @@ export function untangleLines(
       if (y === x) continue
       const o = boundsOf(y.route.points)
       if (boundsApart(b, o)) continue
-      const t = pathTangle(pts, y.route.points, o.rect)
+      const t = pathTangle(pts, y.route.points)
       n += t.crossings + t.sameRuns
       if (n > most) break
     }

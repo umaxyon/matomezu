@@ -546,9 +546,8 @@ function elbowShape(
   const z = (axis: Axis): RouteShape => {
     const [from, to] = axis === "horizontal" ? [ax, bx] : [ay, by]
     const make = (m: number): RouteShape => ({ exit: axis, enter: axis, via: [m] })
-    const facing = axis === "horizontal" ? bcx > acx === bx > ax : bcy > acy === by > ay
     const [out, into] = [endCoord(a, axis, at.exitAt), endCoord(b, axis, at.enterAt)]
-    const bars = blockedBars(obstacles, axis, out, into, from, to, facing)
+    const bars = blockedBars(obstacles, axis, out, into, from, to)
     return make(bendAt(from, to, m => shapePoints(a, b, make(m), at), bars, obstacles, margin))
   }
   const l = (first: Axis): RouteShape => ({ exit: first, enter: flip(first), via: [] })
@@ -566,7 +565,7 @@ function elbowShape(
 
 // Z 字の中棒を置くと、ほかの箱 obstacles の中を通る位置の範囲（始まりと終わりを交互に。両端は含まない）。線は axis の向きに、辺 from の位置 out から出て、
 // 中棒で折れて、辺 to の位置 into へ入る。中を通るかは base の segmentPasses と同じく、縁から 1 の内側で見る。
-// facing は、中棒が向き合う 2 辺の間に入るか（入らなければ、出入りの区間は見ずに中棒だけで決める）
+// 2 辺が向き合わない（箱が重なり合う）ときの中棒の位置は、どれも a か b の中なので、bendAt が形にならないとして外す
 function blockedBars(
   obstacles: readonly Rect[],
   axis: Axis,
@@ -574,7 +573,6 @@ function blockedBars(
   into: number,
   from: number,
   to: number,
-  facing: boolean,
 ): number[] {
   const lo = Math.min(out, into),
     hi = Math.max(out, into)
@@ -585,7 +583,6 @@ function blockedBars(
         ? [o.x + 1, o.x + o.w - 1, o.y + 1, o.y + o.h - 1]
         : [o.y + 1, o.y + o.h - 1, o.x + 1, o.x + o.w - 1]
     if (lo !== hi && hi > near && lo < far) bars.push(start, end)
-    if (!facing) continue
     // 出る区間（from〜中棒）と、入る区間（中棒〜to）
     if (out > near && out < far) {
       if (from < to && from < end) bars.push(start, Infinity)

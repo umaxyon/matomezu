@@ -164,15 +164,12 @@ function runTogether(a: readonly Point[], b: readonly Point[]): Rect | null {
 }
 
 // 2 本の通り道のもつれ: 交わる所の数（crossPointsOf と同じ数え方）と、同じ所を走るか（1 か 0）。並べ方の点数（tangle.ts）と、線が交わりを減らす直し（line の spread.ts）が同じ数え方を使う。
-// 線の形の候補ごとに呼ぶので、離れた区間の組は 1 度で両方から外す。o は b の外枠（同じ b を何度も比べる呼ぶ側は、測った物を渡せる）
-export function pathTangle(
-  a: readonly Point[],
-  b: readonly Point[],
-  o: Rect = outlineOf(b),
-): { crossings: number; sameRuns: number } {
+// 線の形の候補ごとに呼ぶので、離れた区間の組は 1 度で両方から外す
+export function pathTangle(a: readonly Point[], b: readonly Point[]): { crossings: number; sameRuns: number } {
   let crossings = 0
   let sameRuns = 0
   const near = SAME_LINE + 1
+  const o = outlineOf(b)
   for (let i = 1; i < a.length; i++) {
     const p = a[i - 1] as Point
     const q = a[i] as Point
