@@ -43,7 +43,7 @@ type Gate struct {
 	Screen  Screen   // 利用者の端末に出ている画面から見た、CLIプロンプトの様子
 	// KeepOpen は、会話を替えないコマンドを送ったあと、画面が CLIプロンプトに戻るまで（選ぶキーはそのコマンドが開いた画面に効くと見る）
 	KeepOpen bool
-	// closing は、KeepOpen の間に閉じるキー（Esc・Ctrl+C）を押してから、画面が CLIプロンプトに戻るまで
+	// closing は、KeepOpen の間に閉じるキー（Esc・Ctrl+C）を押してから、画面が CLIプロンプトに戻るか、次のキーを押すまで
 	closing bool
 	Draft   Draft     // 利用者のキー入力から見た下書き
 	LastKey time.Time // 利用者が最後にキーを押した時
@@ -61,9 +61,9 @@ type Gate struct {
 	ManyConversations bool
 	// sessions は、ManyConversations のとき、フックが知らせた会話のセッション id（2 つ以上なら、前に出ていない会話のフックも来る）
 	sessions map[string]bool
-	// Compacting は、頼まれて打った会話のコンパクトのコマンドが済むのを待っている（利用者が会話を替えたあとに済むことがある）
+	// Compacting は、頼まれて会話のコンパクトのコマンドを打ってから、済むのを待ち終えるまで（利用者が会話を替えたあとに済むことがある）
 	Compacting bool
-	// left は、ManyConversations のとき、会話を替えるか分からない文を送る前に、前に出て入力を待っていた会話のセッション id（ほかのキーで会話が分からなくなれば空）
+	// left は、ManyConversations のとき、会話を替えるか分からない文を送る前に、前に出て入力を待っていた会話のセッション id（Session が空の間だけ入る。ほかのキーで会話が分からなくなれば空）
 	left string
 	// interrupted は、InterruptIdles のとき、ターンが動いている間に割り込むキー（Esc・Ctrl+C）を押した（そのときの会話のセッション id。押していなければ nil）
 	interrupted *string
@@ -220,12 +220,14 @@ func (g *Gate) Keys(b []byte, now time.Time) (answered bool) {
 	}
 	opened := g.KeepOpen
 	if g.Draft.Closed() {
-		g.closing = g.closing || opened
+		g.closing = (g.closing || opened) && (b[len(b)-1] == 0x1b || b[len(b)-1] == 0x03)
 		g.KeepOpen = false
 		if g.InterruptIdles && g.Phase == PhaseBusy {
 			session := g.Session
 			g.interrupted = &session
 		}
+	} else if g.Draft.Keyed() {
+		g.closing = false // 画面が書き直される前に、次の文を打ち始めた
 	}
 	if g.Draft.Switched() || (g.Draft.Picked() && !opened) {
 		// 会話を替える・画面を開くかもしれないキー。次のフックが知らせるまで、どの会話かを分からないと見る

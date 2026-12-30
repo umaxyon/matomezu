@@ -419,6 +419,27 @@ func TestGateManyConversations(t *testing.T) {
 	}
 }
 
+// 開いた画面を閉じるキーのあと、画面が書き直される前に打った字は忘れない（会話を替えるコマンドを見落とすと、前の会話あての文を、別の会話に打つ）
+func TestGateTypedBeforeTheClosedScreenIsDrawn(t *testing.T) {
+	now := time.Unix(1000, 0)
+	for _, keys := range [][]string{{"\x1b", "/resume"}, {"\x1b", "/res", "ume"}, {"\x1b\x1b[B/resume"}} {
+		g := &Gate{Keeps: []string{"/model"}, Screen: ScreenPrompt}
+		g.Note(EventSession, "s1")
+		g.Note(EventIdle, "s1")
+		g.Keys([]byte("/model\r"), now.Add(-time.Minute))
+		g.Shown(ScreenOther)
+		for _, k := range keys {
+			g.Keys([]byte(k), now.Add(-time.Minute))
+		}
+		g.Shown(ScreenPrompt)
+		g.Keys([]byte("\r"), now.Add(-time.Minute))
+		g.Shown(ScreenPrompt)
+		if got := g.Check("s1", now); got != VerdictWait {
+			t.Errorf("%q: %s, want wait", keys, got)
+		}
+	}
+}
+
 // 頼まれて打ったコンパクトの間に利用者が会話を替えたら、済んでも前の会話には打たない
 func TestGateLeftWhileCompacting(t *testing.T) {
 	now := time.Now()

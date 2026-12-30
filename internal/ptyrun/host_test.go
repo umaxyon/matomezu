@@ -476,15 +476,17 @@ func TestTypeCompact(t *testing.T) {
 	if out.String() != want {
 		t.Fatalf("typed %q, want %q", out.String(), want)
 	}
-	time.Sleep(100 * time.Millisecond)
+	for _, when := range []string{"just typed", "after the wait"} {
+		h.mu.Lock()
+		compacting := h.gate.Compacting
+		h.mu.Unlock()
+		if !compacting {
+			t.Errorf("%s: the gate does not know it is compacting", when)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 	if got, err := Hello(ctx, socket); err != nil || !got.Pending {
 		t.Errorf("while compacting: %+v %v, want clearing", got, err)
-	}
-	h.mu.Lock()
-	compacting := h.gate.Compacting
-	h.mu.Unlock()
-	if !compacting {
-		t.Error("the gate does not know it is compacting")
 	}
 	if got, err := Type(ctx, socket, "s1", "x"); err != nil || got != Held {
 		t.Errorf("while compacting: %s %v, want held", got, err)
