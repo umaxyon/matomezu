@@ -488,7 +488,11 @@ func startServer(h *home.Home, f serverFlags, deadline time.Time) (*home.Server,
 			if s, err := waitWhileLocked(h, deadline); err != nil || s != nil {
 				return s, err
 			}
-			if why := lastLogLine(h.LogPath(), from); why != "" {
+			why := lastLogLine(h.LogPath(), from)
+			if err := unreachable(h, why); err != nil {
+				return nil, err
+			}
+			if why != "" {
 				return nil, fmt.Errorf("the server stopped while starting: %s (log: %s)", why, h.LogPath())
 			}
 			return nil, fmt.Errorf("the server stopped while starting: see %s", h.LogPath())
@@ -501,8 +505,44 @@ func startServer(h *home.Home, f serverFlags, deadline time.Time) (*home.Server,
 	return nil, stillStarting(h)
 }
 
-// stillStarting は、待っても常駐がまだ起動の途中のときの error
+// unreachable は、起動した常駐が、ほかの常駐がすでに立っているという訳 why で止まったのに、その常駐につながらないときの error（ほかは nil）。
+// その常駐は、確かめる間に止まったのかもしれない（server.json が残っていれば、止まっていてもつながらない）
+func unreachable(h *home.Home, why string) error {
+	if why != home.ErrRunning.Error() {
+		return nil
+	}
+	if err := pingWritten(h); err != nil {
+		return fmt.Errorf("another matomezu server was running, but this program could not reach it (%w): try again in a moment%s (log: %s)", err, sandboxHint(err), h.LogPath())
+	}
+	return nil
+}
+
+// sandboxHint は、常駐を呼んだ誤り err が、答えを受ける前の物（つながらないなど）なら添える案内（常駐が答えて断ったなら空）。
+// AI のプログラムの制限の中では、立っている常駐に届かないことがある
+func sandboxHint(err error) string {
+	var unanswered *url.Error
+	if !errors.As(err, &unanswered) {
+		return ""
+	}
+	return ", or, if an AI program runs this in a sandbox, run it outside the sandbox"
+}
+
+// pingWritten は、server.json に書かれた常駐が答えない訳（答えたか、書かれていなければ nil）
+func pingWritten(h *home.Home) error {
+	s, err := h.ReadServer()
+	if err != nil || s == nil {
+		return nil
+	}
+	_, err = call(s, http.MethodGet, "api/ping")
+	return err
+}
+
+// stillStarting は、待っても常駐が答えなかったときの error。つなぎ方が書かれていれば、もう 1 度確かめて、断られたか、つながらない訳を添える
+// （待つ間は、断られても諦めない: 落ちた常駐の server.json が残っていると、起動の途中でも 401 などが返る）
 func stillStarting(h *home.Home) error {
+	if err := pingWritten(h); err != nil {
+		return fmt.Errorf("the server was not ready after %s (%w): try again in a moment%s (log: %s)", startWait, err, sandboxHint(err), h.LogPath())
+	}
 	return fmt.Errorf("the server is still starting after %s: try again in a moment (log: %s)", startWait, h.LogPath())
 }
 
