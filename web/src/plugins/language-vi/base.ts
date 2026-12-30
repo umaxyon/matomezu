@@ -362,6 +362,7 @@ export const VI_BASE = {
   "@matomezu/base:Down only": "Xuống",
   "@matomezu/base:All ways": "Mọi phía",
   "@matomezu/base:The shapes do not fit on the paper": "Các hình không vừa trên giấy",
+  "@matomezu/base:The lines do not fit on the paper": "Các đường không vừa trên giấy",
   "@matomezu/base:Page list": "Danh sách trang",
   "@matomezu/base:Lock book": "Khóa sách",
   "@matomezu/base:Unlock book": "Mở khóa sách",

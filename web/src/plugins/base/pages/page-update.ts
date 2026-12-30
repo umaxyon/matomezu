@@ -56,7 +56,7 @@ export const PAGE_UPDATE = kit.defineAction({
   id: "page-update",
   attach: { pages: true },
   aiDescription:
-    "Change a page: title (not empty; its page type may limit the title an AI gives, refused with how; refused (title-taken) when another entry in the same place has that title), paper and orientation (among the page type's, which a refusal lists; refused if the page's shapes would not fit, and for a page type that does not use paper), grows (the ways to grow by whole papers or true, as in page-add; false keeps it to one paper; refused if the shapes would not fit), fields (the page's own fields its page type adds, each replaced whole unless its page type says otherwise; what the page type returns comes back in fields) and settings, the ones its page type has (keyed by the setting's id): their shapes are in the page type, so read it with actions ids [the page type's id] first. Only what is given changes; null removes a setting (it then takes its default). The type of a page cannot be changed.",
+    "Change a page: title (not empty; its page type may limit the title an AI gives, refused with how; refused (title-taken) when another entry in the same place has that title), paper and orientation (among the page type's, which a refusal lists; refused if the page's shapes or lines would not fit, and for a page type that does not use paper), grows (the ways to grow by whole papers or true, as in page-add; false keeps it to one paper; refused if the shapes or lines would not fit), fields (the page's own fields its page type adds, each replaced whole unless its page type says otherwise; what the page type returns comes back in fields) and settings, the ones its page type has (keyed by the setting's id): their shapes are in the page type, so read it with actions ids [the page type's id] first. Only what is given changes; null removes a setting (it then takes its default). The type of a page cannot be changed.",
   title: "Update page",
   target: "page",
   args: ARGS,
@@ -91,6 +91,6 @@ function withPaper(catalog: CoreCatalog, page: ItemPage, args: z.infer<typeof AR
   if (!canChoose(choices, choice)) return paperDeclined(choice, choices)
   const grows = args.grows === undefined ? page.grows : growsValue(catalog, page.type, args.grows)
   if (grows === null) return growsDeclined(page.type, args.grows ?? false)
-  // 中身のずらしと、形が紙に入るかの確かめは、ノーマライズステップ（variable-pages.ts）がする
+  // 中身のずらしと、形と線が紙に入るかの確かめは、ノーマライズステップ（variable-pages.ts）がする
   return withGrows({ ...page, ...choice }, grows)
 }
