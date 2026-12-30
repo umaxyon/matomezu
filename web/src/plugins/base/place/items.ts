@@ -249,7 +249,7 @@ export function shownRects(
 }
 
 // ページのアイテムを next に置き換え、近づきすぎた相手を押してどける（push.ts）。shrink なら、押した列が紙からはみ出すとき縮めて収める。
-// 無いアイテム・id の違うもの・はみ出す・押した相手が紙に収まらないなら CANNOT_PLACE
+// 無いアイテム・id の違うもの・はみ出す（前から紙の外にあった形は、はみ出しの量が増える）・押した相手が紙に収まらないなら CANNOT_PLACE
 export function replacePushing(
   catalog: CoreCatalog,
   page: ItemPage,

@@ -129,3 +129,18 @@ test("別のページへ移って隠れた書きかけは、別のスクリー�
   go("b1")
   expect(area().value).toBe("書きかけ")
 })
+
+test("書きかけのスタンドを出したまま別のスクリーンで同じページに書き始めても入らない。元のスクリーンには書きかけが残り、読み直しでも運ぶ", () => {
+  const { store, tell, here, texts } = opened()
+  tell(here)
+  write("書きかけ")
+  act(() => void store.actions.openScreen(stagesDefOf(store.catalog.core), {}))
+  const { screens, order } = store.state.getState().window
+  const stage = currentStageOf(screens.find(s => s.id === order.at(-1))!)
+  act(() => store.actions.openBook(stage, "b1"))
+  act(() => void store.actions.command(stage, "@matomezu/base:tell-ai", here))
+  // スクリーンは開いた順に描かれる
+  const areas = screen.getAllByRole<HTMLTextAreaElement>("textbox", { name: "伝言", hidden: true })
+  expect(areas.map(a => a.value)).toEqual(["書きかけ", ""])
+  expect(texts()).toEqual(["書きかけ"])
+})

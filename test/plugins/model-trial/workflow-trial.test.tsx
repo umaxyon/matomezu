@@ -62,8 +62,10 @@ test("結果は、選んでいる AI・参加している AI・ほかの順で�
 
 type Done = { ok: boolean; result?: Record<string, string> }
 
-function opened() {
-  const store = renderScreen()
+// unfinished は読み直す前の窓から運んだ書きかけ。id は振る順で決まるので、開き直しても同じプロジェクトになる
+function opened(unfinished: readonly Unfinished[] = []) {
+  let issued = 0
+  const store = renderScreen({ unfinished, newId: () => `id-${++issued}` })
   const send = store.actions.perform as unknown as (id: string, args: unknown, on?: { record: string }) => Done
   const perform = (id: string, args: unknown, on?: { record: string }): Record<string, string> => {
     let done: Done = { ok: false }
@@ -89,7 +91,6 @@ function opened() {
     perform,
     project,
     carried: () => store.unfinishedToCarry(),
-    hold: (u: Unfinished) => store.holdUnfinished(u),
     trials: () => Object.values(rows<Trial>(TRIAL.id)),
     text: () => triedIn(rows(WORKFLOW)[project]).text,
     write: (records: WorkflowResult[]) =>
@@ -148,15 +149,7 @@ test("書きかけの条件は、窓を読み直しても戻る。言葉が空�
   const carried = before.carried()
   expect(carried).toHaveLength(1)
   cleanup()
-  // 読み直した窓のプロジェクトは作り直した物なので、向け先だけを合わせる
-  const reload = (text?: string) => {
-    const after = opened()
-    const on = { record: { kind: "@matomezu/taskboard:project", id: after.project } }
-    act(() => {
-      for (const u of carried) after.hold({ ...u, on, ...(text === undefined ? {} : { text }) })
-    })
-    after.open()
-  }
+  const reload = (text?: string) => opened(carried.map(u => ({ ...u, ...(text === undefined ? {} : { text }) }))).open()
   reload()
   expect((dialog().getByRole("textbox", { name: "報告に … を含む" }) as HTMLInputElement).value).toBe("変えた所")
   expect((dialog().getByRole("textbox", { name: "報告に … を含まない" }) as HTMLInputElement).value).toBe("")
