@@ -101,7 +101,7 @@ func (h *Hub) enqueuePeerMessage(p pendingMessage, unapproved bool) {
 	it := wakeItem{participant: p.Receiver, kind: wakeMessage, line: head + " " + body, head: head, body: body, peer: p.SenderHost, asUser: true,
 		envelope: p.ID, fromRoom: p.SenderRoom, toRoom: p.toRoom, gist: gistOf(p.Body), pinned: p.pinned, failed: p.failed, undelivered: p.undelivered}
 	if p.SenderRoom != "" {
-		h.withMessageInstructions(&it)
+		it.event = "message"
 	}
 	if unapproved {
 		it.unapproved = &p
