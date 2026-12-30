@@ -69,7 +69,7 @@ func TestContinuingSelectsTheInstructionsForTheNewParticipant(t *testing.T) {
 			if _, out := postPerform(t, s.URL, `{"action":"@matomezu/base:participant-accept","args":{"workroom":"`+room+`","occupant":"`+old+`"},"on":{"record":"`+next.Participant+`"},"lang":"ja","now":"2026-11-08T01:00:00.000Z"}`); !strings.Contains(out, `"ok":true`) {
 				t.Fatalf("accept = %s", out)
 			}
-			// 参加の答えには参加の場面の指示が続くので、待っていた知らせだけを見る
+			// 参加の答えにはワークフローの場面 join の指示が続くので、待っていた知らせだけを見る
 			text := got(t, s.URL, hub, next.Participant)
 			for _, scene := range []string{"message", "note"} {
 				if n := strings.Count(text, scene+" for Codex"); n != 1 || strings.Contains(text, scene+" for Claude") {
