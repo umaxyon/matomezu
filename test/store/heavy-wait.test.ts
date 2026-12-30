@@ -5,7 +5,7 @@ import { pagesOf } from "../../web/src/core/book"
 import { type ItemPage, shapesOf } from "../../web/src/core/placed"
 import { createHeavyWait } from "../../web/src/store/heavy-wait"
 import { NEST_BOX } from "../boxes"
-import { sizedStore } from "../support"
+import { sizedStore, worldRows } from "../support"
 
 // 画面が描くのを、テストが paint で進める窓。箱を 1 つ置いて選んでおく
 function ready() {
@@ -51,7 +51,8 @@ test("描く前に次の操作が来たら、待っている計算を先に行�
 test("待つ間にページが消えたら行わず、処理中のままにしない", () => {
   const w = ready()
   w.store.actions.command("s1", "@matomezu/paper:paper-duplicate")
-  w.store.state.setState({ books: {}, pages: {} })
+  w.store.receive({ ...worldRows([]), settings: {} }, [])
+  expect(w.busy()).toBe(true)
   w.paint()
   expect(w.busy()).toBe(false)
 })
