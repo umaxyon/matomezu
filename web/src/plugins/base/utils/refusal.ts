@@ -30,7 +30,7 @@ export const refusalToast = (
   catalog: CoreCatalog,
   done: RefusedAnswer,
   fallback: MessageKey,
-): { kind: "warn"; message: MessageKey; detail?: { message: MessageKey } } => {
+): { kind: "warn"; message: MessageKey } | { kind: "warn"; message: MessageKey; detail: { message: MessageKey } } => {
   const message = refusalMessage(catalog, done, fallback)
   return message === TIMED_OUT_TEXT
     ? { kind: "warn", message: fallback, detail: { message } }
