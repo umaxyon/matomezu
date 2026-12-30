@@ -114,6 +114,7 @@ type Engine struct {
 	stagedRecords  func(string) string
 	stagedPages    func(string) string
 	stagedBooks    func(string) string
+	booksUsing     func(string) string
 	stagedScope    func(string) string
 	archivePreview func(string) string
 	archiveImport  func(string) string
@@ -402,6 +403,7 @@ func New() (*Engine, error) {
 		{"matomezuArchiveStagedRecords", &e.stagedRecords},
 		{"matomezuArchiveStagedPages", &e.stagedPages},
 		{"matomezuArchiveStagedBooks", &e.stagedBooks},
+		{"matomezuArchiveBooksUsing", &e.booksUsing},
 		{"matomezuArchiveStagedScope", &e.stagedScope},
 		{"matomezuArchivePreview", &e.archivePreview},
 		{"matomezuArchiveImport", &e.archiveImport},

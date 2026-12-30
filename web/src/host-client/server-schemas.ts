@@ -567,6 +567,7 @@ export const ARCHIVE_PREVIEW_ANSWER = z.union([
       conflicts: z.array(z.string()),
       importable: z.boolean(),
       beingEdited: z.literal(true).optional(),
+      leftOutImages: z.object({ count: z.number(), places: z.array(z.string()) }).optional(),
     }),
   }),
   z.object({ ok: z.literal(false), reason: z.enum(["not-archive", "newer"]) }),

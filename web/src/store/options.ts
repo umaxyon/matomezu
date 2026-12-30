@@ -98,6 +98,8 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   clipboardEventOf?: (key: string) => ClipboardUse | undefined
   // キーで待たせたクリップボードを使うコマンドが、ブラウザのクリップボードのイベントを待つ長さ（ミリ秒）。無ければ次のタイマーまで
   clipboardEventWaitMs?: number
+  // 今の状態を画面が描いてから run を呼ぶ。無ければ、時間のかかる計算（runHeavy）も待たずに行う
+  afterPaint?: (run: () => void) => void
   // アセット（画像のバイト列）をホストに置く口と、中身を読む URL。無ければ、置くと投げ（E416）、URL は NO_ASSET_URL
   // pages は、アセットを指すページの id を書庫の全部からホストに引いてもらう口（窓の表は変えない。無ければ、窓の表の中身を持つページから探す）。
   // type は、アセットの種類（MIME の type）をホストに聞く口（無いか分からなければ undefined）
