@@ -256,6 +256,7 @@ export function NewNote({
             onImageBatch={(batch, running) =>
               update(now => (now === NO_STATE ? now : withImageBatch(now, batch, running)))
             }
+            batches={stand.putting}
             onImageRemove={asset => set({ ...latest.current, images: imageRemoved(latest.current.images, asset) })}
             placeholder={t("Note… (screenshots can be pasted)")}
             label={t("Note")}

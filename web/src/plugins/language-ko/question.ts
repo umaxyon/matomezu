@@ -44,6 +44,8 @@ export const KO_QUESTION = {
   "@matomezu/question:Questions": "질문",
   "@matomezu/question:Check": "확인",
   "@matomezu/question:Previous answers": "이전 답변",
+  "@matomezu/question:The image was not added to the answer": "이미지를 답변에 추가하지 못했습니다",
+  "@matomezu/question:This question no longer takes answers": "이 질문은 더 이상 답변을 받지 않습니다",
   "@matomezu/question:Answers are kept as you go": "답변은 그때그때 저장되며, 나중에 돌아와 이어서 할 수 있습니다",
   "@matomezu/question:Press a row to go back to its question": "행을 누르면 해당 질문으로 돌아감",
   "@matomezu/question:Answer": "답변",

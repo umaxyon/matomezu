@@ -1042,6 +1042,8 @@ export const KO_BASE = {
   "@matomezu/base:⚠ The zip is too large": "⚠ zip이 너무 큽니다",
   "@matomezu/base:⚠ Drop the plugin's folder or a zip": "⚠ 플러그인 폴더나 zip을 놓으세요",
   "@matomezu/base:⚠ The folder could not be read": "⚠ 폴더를 읽지 못했습니다",
+  "@matomezu/base:⚠ It does not fit this version of matomezu. Update the one that is older":
+    "⚠ 이 matomezu 버전과 맞지 않습니다. 더 오래된 쪽을 업데이트하세요",
   "@matomezu/base:⚠ It could not be read. Ask the AI for the reason": "⚠ 읽지 못했습니다. 이유는 AI에게 문의",
   '@matomezu/base:Install "{plugin}"?': '"{plugin}"을(를) 설치하시겠습니까?',
   "@matomezu/base:It replaces the installed {version} and is disabled again":

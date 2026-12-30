@@ -45,6 +45,8 @@ export const IT_QUESTION = {
   "@matomezu/question:Questions": "Domande",
   "@matomezu/question:Check": "Controlla",
   "@matomezu/question:Previous answers": "Risposte precedenti",
+  "@matomezu/question:The image was not added to the answer": "L'immagine non è stata aggiunta alla risposta",
+  "@matomezu/question:This question no longer takes answers": "Questa domanda non accetta più risposte",
   "@matomezu/question:Answers are kept as you go":
     "Le risposte vengono salvate man mano. Puoi tornare e continuare più tardi",
   "@matomezu/question:Press a row to go back to its question": "Premi una riga per tornare alla sua domanda",

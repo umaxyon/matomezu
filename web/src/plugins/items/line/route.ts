@@ -5,7 +5,7 @@
 // 折れ線の形と、形から作る点の並びは route-shape.ts、ほかの箱を避ける候補は route-avoid.ts
 
 import type { Point } from "../../../plugin-api"
-import { passes, type Side } from "../../base"
+import type { Side } from "../../base"
 import { centerOf, overlapSpan, type Rect } from "./geom"
 import {
   type Candidate,
@@ -28,6 +28,7 @@ import {
   endCoord,
   flip,
   LOOP_DEPTH,
+  passesAny,
   type RouteInput,
   type RouteShape,
   type Segment,
@@ -105,7 +106,7 @@ export function route(r: RouteInput): Route {
   } else {
     out = elbowRoute(r, arrangement, fix)
   }
-  out.through = r.obstacles.some(o => passes(out.points, o))
+  out.through = passesAny(out.points, r.obstacles)
   return out
 }
 

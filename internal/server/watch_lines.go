@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf16"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
@@ -45,8 +46,8 @@ const programSessionsMax = 256
 
 // WakeLimits は、受け取る側が名乗る流し方（0 は上限なし・間なし）
 type WakeLimits struct {
-	MaxLine     int           // 1 行の上限（字）。超える行は改行で分ける
-	MaxNotice   int           // 1 回の知らせの上限（字。分けた改行も数える）
+	MaxLine     int           // 1 行の上限（UTF-16 の長さ）。超える行は改行で分ける
+	MaxNotice   int           // 1 回の知らせの上限（UTF-16 の長さ。分けた改行も数える）
 	Gap         time.Duration // 知らせと知らせの間
 	Breaks      bool          // 改行を含む知らせを 1 つの知らせで受ける（AI 間メッセージは、送り手の行と本文の行に分けて流す）
 	Ahead       bool          // 貸した知らせの結果を待たずに、続きの知らせも流す（受け取る側は、会話に入ったかが分かるまで結果を返さない。AI のターンの間は入らない）
@@ -56,28 +57,42 @@ type WakeLimits struct {
 	Refresh     []string      // この通り道が受けられるリフレッシュリクエストのやり方（aiwire.RefreshClear・RefreshCompact。refresh=...）
 }
 
-// shape は、知らせ text のうち 1 行の上限を超える行を、改行で分けた文。続きの行の頭には、知らせの頭にならない印を付ける（印も上限に数える。上限が印より短ければ 1 字ずつ）
+// shape は、知らせ text のうち 1 行の上限を超える行を、改行で分けた文。字の途中では分けない（上限より長い字は 1 字で 1 行）。
+// 続きの行の頭には、知らせの頭にならない印を付ける（印も上限に数える。上限が印より短ければ 1 字ずつ）
 func (lim WakeLimits) shape(text string) string {
 	if lim.MaxLine <= 0 {
 		return text
 	}
 	var parts []string
 	for line := range strings.SplitSeq(text, "\n") {
-		r := []rune(line)
 		head, width := "", lim.MaxLine
-		for len(r) > width {
-			parts = append(parts, head+string(r[:width]))
-			r = r[width:]
-			head, width = aiwire.NoHeadMark, max(lim.MaxLine-len(aiwire.NoHeadMark), 1)
+		start, used := 0, 0
+		for at, r := range line {
+			n := utf16.RuneLen(r)
+			if at > start && used+n > width {
+				parts = append(parts, head+line[start:at])
+				head, width = aiwire.NoHeadMark, max(lim.MaxLine-utf16Len(aiwire.NoHeadMark), 1)
+				start, used = at, 0
+			}
+			used += n
 		}
-		parts = append(parts, head+string(r))
+		parts = append(parts, head+line[start:])
 	}
 	return strings.Join(parts, "\n")
 }
 
 // fits は、行 line が 1 回の知らせに入るか
 func (lim WakeLimits) fits(line string) bool {
-	return lim.MaxNotice <= 0 || len([]rune(lim.shape(line))) <= lim.MaxNotice
+	return lim.MaxNotice <= 0 || utf16Len(lim.shape(line)) <= lim.MaxNotice
+}
+
+// utf16Len は、s の UTF-16 の長さ（JS の文字列の長さ。絵文字などは 1 字で 2）
+func utf16Len(s string) int {
+	n := 0
+	for _, r := range s { // 壊れた UTF-8 は U+FFFD（1 単位）に読む
+		n += utf16.RuneLen(r)
+	}
+	return n
 }
 
 // OpenWakesWith は、プロセス id host（その範囲の印 hostSpace、立てたときのセッション id session）の AI の、起こす知らせの通り道を、受け取る側が名乗った流し方 limits でつなぐ。
