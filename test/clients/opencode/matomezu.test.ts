@@ -704,7 +704,7 @@ test("参加前に使う open のスキルは、各プラグインで同じ依�
     const expected = openSkill.content.replace("@matomezu-open", invocation)
     if (client === "codex" || client === "antigravity") {
       if (client === "antigravity") {
-        expect(body).toContain("On Windows when sandboxed")
+        expect(body).toContain("On Windows and macOS when sandboxed")
         expect(body).toContain("one-time run")
         expect(body).toContain("Never change permission settings")
       }
