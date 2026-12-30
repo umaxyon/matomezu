@@ -66,12 +66,9 @@ export type BackupConfigured = { ok: true; backups: BackupList } | { ok: false; 
 export type ArchivePreviewAnswer =
   | { ok: true; preview: ArchivePreview }
   | { ok: false; reason: "not-archive" | "newer" }
-export type ArchivePreview = ImportPreview & { importable: boolean; beingEdited?: true; leftOutImages?: LeftOutImages }
-// この常駐が受けないので抜いて入れる画像: 枚数と、それを指すレコードのあるブックの題名（分からない画像の分は無い。同じ画像がもう置いてあれば数えない）
-export interface LeftOutImages {
-  count: number
-  places: readonly string[]
-}
+export type ArchivePreview = ImportPreview & { importable: boolean; beingEdited?: true; leftOutImages?: LeftOut }
+// この常駐が受けないので抜いて入れる画像: 枚数と、それを指すレコードかページのあるブックの題名（分からない画像の分は無い。同じ画像がもう置いてあれば数えない）
+type LeftOut = { count: number; places: readonly string[] }
 // プロジェクトアーカイブのインポートの答え: 入れた（ok）か、受けなかった訳（下見と同じ訳と、書く前に確かめ直して入れられなかった not-importable と、
 // 入れる物か入れ替える物をどこかの窓で利用者が直している being-edited と、書き込みを始める前にやめた cancelled。どれも何も変わっていない）
 export type ImportArchiveAnswer =

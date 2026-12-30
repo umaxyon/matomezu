@@ -157,7 +157,7 @@ export function ImportProjectDialog({ file, onClose }: { file: File; onClose: ()
               />
             )}
             <Row label={t("In it")}>{contents(t, read)}</Row>
-            {read.leftOutImages && <LeftOutImages {...read.leftOutImages} />}
+            {read.leftOutImages && <LeftOutImagesView {...read.leftOutImages} />}
             {read.replaces ? (
               <Replacing name={project.name} />
             ) : (
@@ -195,16 +195,16 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 // 抜いて入れる画像の、枚数の文と、画像のある所（分かる物が無ければ文だけ）
-function LeftOutImages({ count, places }: { count: number; places: readonly string[] }) {
+function LeftOutImagesView({ count, places }: { count: number; places: readonly string[] }) {
   const t = useMessages(kit)
   const heading = useId()
   return (
     <div>
-      <Problem>
+      <p role="alert" className={styles.danger}>
         {t("This matomezu does not take {count} of its images. They are left out of the import.", {
           count: `${count}`,
         })}
-      </Problem>
+      </p>
       {places.length > 0 && (
         <>
           <p id={heading} className={styles.placesHeading}>

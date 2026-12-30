@@ -2,6 +2,7 @@
 import { expect, test } from "bun:test"
 import { type ArchiveScope, archiveScope } from "../../../web/src/core/archive"
 import {
+  booksUsingAssets,
   type ImportHere,
   importable,
   importPreview,
@@ -347,4 +348,44 @@ test("インポートでプレフィクスを直すと、入れるチケット�
   const out = importWrites(CORE_CATALOG, here, staged, found, true)
   if (out === "not-importable") throw new Error("not importable")
   expect((out.writes.folders.find(f => f.id === book)?.row as { title?: string } | undefined)?.title).toBe("QQ-0001")
+})
+
+test("画像を指すレコードのあるブックは、結び付くエントリ（バインダも）を中に持つブックで答える", () => {
+  const image = "a".repeat(64)
+  const catalog = {
+    pageTypes: new Map([["x:page", { assetsOf: (p: { image?: string }) => (p.image ? [p.image] : []) }]]),
+    subjects: new Map([
+      [
+        "x:bound",
+        {
+          boundEntry: "at",
+          keys: { at: { of: (r: { at: string }) => r.at }, other: { of: () => "b3" } },
+          assetsOf: () => [image],
+        },
+      ],
+      ["x:free", { keys: { at: { of: () => "b3" } }, assetsOf: () => [image] }],
+    ]),
+  } as unknown as CoreCatalog
+  const folder = (id: string, title: string, lineup: { kind: string; id: string }[]) => ({
+    id,
+    body: { id, title, lineup },
+  })
+  const staged = {
+    books: ["b1", "b2", "b3"].map(book => ({ backyard: "x", workKey: { subject: "x", id: book }, book })),
+    folders: [
+      folder("b1", "One", [{ kind: "folder", id: "binder" }]),
+      folder("binder", "Binder", []),
+      folder("b2", "Two", [{ kind: "page", id: "p" }]),
+      folder("b3", "Three", []),
+    ],
+  } as unknown as StagedArchive
+  const pointing = {
+    records: [
+      { subject: "x:bound", body: { at: "binder" } },
+      { subject: "x:free", body: {} },
+    ],
+    pages: [{ id: "p", body: { type: "x:page", image } }],
+  }
+  expect(booksUsingAssets(catalog, staged, pointing, [image])).toEqual(["One", "Two"])
+  expect(booksUsingAssets(catalog, staged, pointing, ["b".repeat(64)])).toEqual([])
 })
