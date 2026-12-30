@@ -4,7 +4,8 @@ package server
 // 参加を頼むと、参加者を作るアクションを行う（どのアクションかは、アクションの定義が runsWhenAIJoins で名乗る）。受け入れ済みの参加者が頼み直したら、頼み直しを書くアクション（役 rejoin-participant）を、利用者としてその参加者のレコードに行う（何を書き換えるかはアクションが決める）。利用者は、要求中の参加者を画面のしおりで見る。
 // 同じ AI（参加の id・link・ai と env と sessionName が同じ）の要求が答えを待っている間は、頼み直しを断る（already-requested）。ただし、その要求のセッションが終わっていれば、
 // 知らせずに要求を消して（セッションが終わったときに行うアクション。runsWhenAIEnds）、新しい要求を受ける。
-// 同じ ai・env・sessionName の受け入れ済みの参加者がいれば、その参加者を使う（already-participating）。ただし、その参加者のセッションが終わっていれば、退室させて新しい要求を受ける。
+// 同じ ai・env・sessionName の受け入れ済みの参加者がいれば、その参加者を使う（already-participating）。ただし、その参加者のセッションが終わっていれば、退室させずに新しい要求を受ける
+// （ワークルームの名前を書いていなければ、その参加者のワークルームの続きの要求にする）。
 // 参加者・ワークルームはアクションの結果（レコード）が持つ。ここが持つ常駐だけが持つ参加者の記録はアクションを通さない記録で、参加者の id ごとに
 //   - 最後に呼ばれた時刻（参加者が決まった /api/ai の呼び出しのたびに更新。前に窓に知らせてから callsAnnounceGap 以上たっていたときだけ、置き場所に書いて窓に知らせる）
 //   - セッション id（join のときに MCP が添えるか、ターンの始まりの AI のフックが結ぶ。置き場所に残す）と、それを結んだ所（join の MCP か、ターンの始まりの AI のフックか）
@@ -430,7 +431,7 @@ func (h *Hub) AIJoin(req JoinRequest) (Joined, error) {
 	if done, ok, err := h.joinByPass(req, ids, roomID, occupant); ok || err != nil {
 		return done, err
 	}
-	wanted := req.Workroom // 続きを頼むワークルームの名前（同じセッション名の、会話の終わった参加者のワークルームのときもある）
+	wanted := req.Workroom // 続きを頼むワークルームの名前（書いていなければ、同じセッション名の、会話の終わった参加者のワークルームのときもある）
 	if !continuing && req.Participant == "" && req.SessionName != "" {
 		for _, s := range records {
 			if !s.sitting() || s.AI != req.AI || s.Env != req.Env || s.SessionName != req.SessionName {
@@ -438,10 +439,13 @@ func (h *Hub) AIJoin(req JoinRequest) (Joined, error) {
 			}
 			if s.State != stateRequested {
 				// 同じセッション名の参加者の会話が終わっていれば（チャットスレッドが分からない AI のプログラムで、会話を切り替えて join し直したときなど）、
-				// 退室させずに、その参加者のワークルームの続きの要求にする（利用者が画面で引き継ぐか新しく始めるかを選ぶ）。
+				// 退室させずに、名前を書いていない頼みを、その参加者のワークルームの続きの要求にする（利用者が画面で引き継ぐか新しく始めるかを選ぶ）。
 				// 「参加済み」と答えると、頼んだ会話は参加の id を受け取れず、前の参加者も使えないまま止まる
 				if h.wakeState(s.ID) == engine.WakeEnded {
 					h.recheckWakes()
+					if req.Workroom != "" {
+						continue // 名前を書いた頼みは、書いた名前のまま
+					}
 					rooms, err := h.workrooms()
 					if err != nil {
 						return Joined{}, err

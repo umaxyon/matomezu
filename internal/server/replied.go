@@ -10,6 +10,7 @@ package server
 //	POST /api/ai/replied-notices/heard  {"sessionId", "heard": [id], "unheard": [id]} 確かめた答え。{} を返す
 
 import (
+	"cmp"
 	"net/http"
 	"slices"
 	"strconv"
@@ -25,12 +26,12 @@ type heldReply struct {
 	At   time.Time `json:"at"` // 呼び出しの結果に載せた時点
 }
 
-// holdRepliedHeld は、参加者 id のキューの知らせ it を、呼び出しの結果に載せたあとも、渡ったと確かめるまでキューに残すか（残すなら、載せた印を付ける。h.mu を持って呼ぶ）
-func (h *Hub) holdRepliedHeld(id string, it *wakeItem, now time.Time) bool {
+// holdRepliedHeld は、参加者 id のキューの知らせ it を、文 text で呼び出しの結果に載せたあとも、渡ったと確かめるまでキューに残すか（残すなら、載せた印と載せた文を付ける。h.mu を持って呼ぶ）
+func (h *Hub) holdRepliedHeld(id string, it *wakeItem, text string, now time.Time) bool {
 	if !h.checksReplies[id] || it.kind == wakeHandoff {
 		return false
 	}
-	it.replied, it.heldBy, it.lentWith = now, 0, 0
+	it.replied, it.repliedText, it.heldBy, it.lentWith = now, text, 0, 0
 	return true
 }
 
@@ -81,7 +82,7 @@ func (h *Hub) RepliedNotices(sessionID string) aiwire.RepliedNotices {
 		}
 		for _, it := range h.wakeQueue[id] {
 			if !it.replied.IsZero() {
-				add(it.seq, it.line, it.replied)
+				add(it.seq, cmp.Or(it.repliedText, it.line), it.replied) // 載せた文を持たずに残した物は、行に指示も入っている
 			}
 		}
 	}
@@ -119,7 +120,7 @@ func (h *Hub) HeardReplies(sessionID string, heard, unheard []string) error {
 			}
 			logWake("%d (%s) on a reply did not enter the conversation of participant %s", it.seq, it.kind, id)
 			// 「届いた」だけを渡し済みの物（pointed）は、そのままにして次の呼び出しの結果に載せる（「届いた」で何度も起こさない）
-			it.replied, it.unheard = time.Time{}, true
+			it.replied, it.repliedText, it.unheard = time.Time{}, "", true
 			kept = append(kept, it)
 		}
 		if changed {

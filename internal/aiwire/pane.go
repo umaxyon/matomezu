@@ -17,15 +17,16 @@ const (
 
 // PaneCall は、会話 Session での知らせ。Call はツールの呼び出しの id（ツールの知らせのときだけ）
 type PaneCall struct {
-	Step    PaneStep `json:"step"`
-	Session string   `json:"session"`
-	Host    string   `json:"host,omitempty"` // AI のプログラムのプロセス id（会話をクリアすると、同じプロセスのまま Session が替わる）
-	Call    string   `json:"call,omitempty"`
-	Panel bool `json:"panel,omitempty"` // 横の画面を呼び出すツールか
- Touches bool     `json:"touches,omitempty"` // 窓の中身を扱えるツールか（部品が知らないツールも）
-	Opens   int      `json:"opens,omitempty"`   // そのツールが開く matomezu の番地の数
-	Types   bool     `json:"types,omitempty"`   // 窓に字を入れうるツールか（押す物・部品が知らないツールも。見るだけの物は false）
-	Seconds int      `json:"seconds,omitempty"` // そのツールに掛かる長さの見積もり（秒）
+	Step      PaneStep `json:"step"`
+	Session   string   `json:"session"`
+	Host      string   `json:"host,omitempty"`      // AI のプログラムのプロセス id（会話をクリアすると、同じプロセスのまま Session が替わる）
+	HostSpace string   `json:"hostSpace,omitempty"` // Host が通じる範囲の印（Host と一緒に書く。分からなければ空）
+	Call      string   `json:"call,omitempty"`
+	Panel     bool     `json:"panel,omitempty"`   // 横の画面を呼び出すツールか
+	Touches   bool     `json:"touches,omitempty"` // 窓の中身を扱えるツールか（部品が知らないツールも）
+	Opens     int      `json:"opens,omitempty"`   // そのツールが開く matomezu の番地の数
+	Types     bool     `json:"types,omitempty"`   // 窓に字を入れうるツールか（押す物・部品が知らないツールも。見るだけの物は false）
+	Seconds   int      `json:"seconds,omitempty"` // そのツールに掛かる長さの見積もり（秒）
 }
 
 // PaneMarks は、開く番地に 1 つずつ足す印（PaneCall の Opens の数）。
