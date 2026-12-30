@@ -56,7 +56,7 @@ const ClearCommand = "/new"
 var ClearCommands = []string{ClearCommand, "/clear"}
 
 // KeepCommands は、利用者が送っても、前に出ている会話が替わらないコマンド（すぐ CLIプロンプトに戻る物と、開いた画面で選んでも害の小さい物。
-// 送ったあとも、matomezu run は同じ会話あての起こす知らせを打つ。要約の間と、開いた画面が出ている間は、PromptShown で打たない）。
+// 送ったあとも、matomezu run は同じ会話あての起こす知らせを打つ。コンパクトの間と、開いた画面が出ている間は、PromptShown で打たない）。
 // 会話を替える・権限を変えるコマンドと、打った名前と違う物を Grok が選ぶことのあるコマンド（/status は /statusline になる）は入れない（送ったあとは、話しかけのフックまでどの会話か分からないと見る）
 var KeepCommands = []string{
 	CompactCommand, "/context", "/session-info", "/info", "/copy", "/usage", "/cost",

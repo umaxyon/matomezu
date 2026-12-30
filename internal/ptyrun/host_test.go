@@ -480,6 +480,12 @@ func TestTypeCompact(t *testing.T) {
 	if got, err := Hello(ctx, socket); err != nil || !got.Pending {
 		t.Errorf("while compacting: %+v %v, want clearing", got, err)
 	}
+	h.mu.Lock()
+	compacting := h.gate.Compacting
+	h.mu.Unlock()
+	if !compacting {
+		t.Error("the gate does not know it is compacting")
+	}
 	if got, err := Type(ctx, socket, "s1", "x"); err != nil || got != Held {
 		t.Errorf("while compacting: %s %v, want held", got, err)
 	}
@@ -494,10 +500,10 @@ func TestTypeCompact(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	h.mu.Lock()
-	session := h.gate.Session
+	session, compacting := h.gate.Session, h.gate.Compacting
 	h.mu.Unlock()
-	if session != "s1" {
-		t.Errorf("after: session %q, want s1 (compacting keeps the conversation)", session)
+	if session != "s1" || compacting {
+		t.Errorf("after: session %q compacting %v, want s1 (compacting keeps the conversation) and no", session, compacting)
 	}
 	if got, err := Type(ctx, socket, "s1", "x"); err != nil || got == Held {
 		t.Errorf("after compacted: %s %v, want typed", got, err)

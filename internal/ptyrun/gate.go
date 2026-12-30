@@ -61,6 +61,8 @@ type Gate struct {
 	ManyConversations bool
 	// sessions は、ManyConversations のとき、フックが知らせた会話のセッション id（2 つ以上なら、前に出ていない会話のフックも来る）
 	sessions map[string]bool
+	// Compacting は、頼まれて打った会話のコンパクトのコマンドが済むのを待っている（利用者が会話を替えたあとに済むことがある）
+	Compacting bool
 	// left は、ManyConversations のとき、会話を替えるか分からない文を送る前に、前に出て入力を待っていた会話のセッション id（ほかのキーで会話が分からなくなれば空）
 	left string
 	// interrupted は、InterruptIdles のとき、ターンが動いている間に割り込むキー（Esc・Ctrl+C）を押した（そのときの会話のセッション id。押していなければ nil）
@@ -247,7 +249,7 @@ func (g *Gate) Keys(b []byte, now time.Time) (answered bool) {
 		// 送った物が会話を新しくするコマンドだと、フックは次の発言まで来ない。次のフックが知らせるまで、どの会話かを分からないと見る
 		// （ふつうの発言なら、すぐ話しかけのフックが戻す）。会話を空にするコマンドと分かれば、新しい会話に打ってよい
 		g.left = ""
-		if g.Phase == PhaseIdle && !g.KeepOpen { // KeepOpen なら、送ってあったコンパクトがまだ続いているかもしれない
+		if g.Phase == PhaseIdle && !g.KeepOpen && !g.Compacting { // KeepOpen なら、送ってあったコンパクトがまだ続いているかもしれない
 			g.left = g.Session
 		}
 		g.Session = ""

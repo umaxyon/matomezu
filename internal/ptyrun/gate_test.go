@@ -419,6 +419,19 @@ func TestGateManyConversations(t *testing.T) {
 	}
 }
 
+// 頼まれて打ったコンパクトの間に利用者が会話を替えたら、済んでも前の会話には打たない
+func TestGateLeftWhileCompacting(t *testing.T) {
+	now := time.Now()
+	g := &Gate{ManyConversations: true, Compacting: true}
+	g.Note(EventSession, "A")
+	g.Note(EventSession, "B")
+	g.Keys([]byte("/resume\r"), now.Add(-2*Quiet))
+	g.Note(EventCompacted, "B")
+	if got := g.Check("B", now); got != VerdictWait {
+		t.Errorf("%s, want wait", got)
+	}
+}
+
 // ターンのフックを聞いたかは、ターンの id で見る（サブエージェントのターンが間に入っても、前のターンを忘れない）。言えないときは、聞いていないとしない
 func TestMissed(t *testing.T) {
 	named := func() *Gate {

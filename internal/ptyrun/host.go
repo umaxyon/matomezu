@@ -442,6 +442,8 @@ func (h *runner) typeCompact(mine, after int, session string, compact Compact) {
 	if !h.typeRefusable(mine, after, session, compact.Command) {
 		return
 	}
+	h.compacting(true)
+	defer h.compacting(false)
 	end := time.Now().Add(compact.Most)
 	for time.Now().Before(end) {
 		h.mu.Lock()
@@ -452,6 +454,13 @@ func (h *runner) typeCompact(mine, after int, session string, compact Compact) {
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
+}
+
+// compacting は、頼まれて打った会話のコンパクトが済むのを待っているか on を、gate に覚えさせる
+func (h *runner) compacting(on bool) {
+	h.mu.Lock()
+	h.gate.Compacting = on
+	h.mu.Unlock()
 }
 
 // settle は、頼み mine を済んだ（打ち終えたか降りた）と覚える

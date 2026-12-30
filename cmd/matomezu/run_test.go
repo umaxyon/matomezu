@@ -9,6 +9,7 @@ import (
 	"time"
 
 	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
+	grokprogram "github.com/umaxyon/matomezu/clients/grok/program"
 	"github.com/umaxyon/matomezu/internal/ptyrun"
 )
 
@@ -142,7 +143,9 @@ func TestGrokRunKeepsTheFront(t *testing.T) {
 		if got := g.Check("front", now); got == ptyrun.VerdictType {
 			t.Errorf("%s: types while the prompt is not shown", c.line)
 		}
-		g.Note(ptyrun.EventCompacted, "front")
+		if c.line == grokprogram.CompactCommand {
+			g.Note(ptyrun.EventCompacted, "front")
+		}
 		g.Shown(ptyrun.ScreenPrompt)
 		if got := g.Check("front", now); got != c.want {
 			t.Errorf("%s: %s, want %s", c.line, got, c.want)
