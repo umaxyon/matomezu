@@ -106,48 +106,58 @@ function edgeRunOf(pts: readonly Point[], r: Rect): number {
   return Math.max(topRun, bottomRun, leftRun, rightRun)
 }
 
-// 点の並び pts が、矩形 r の縁を走るか（r の中を通るときは横切りなので、呼ぶ側で先に passes を見る）
-export const runsAlongEdge = (pts: readonly Point[], r: Rect): boolean => edgeRunOf(pts, r) >= EDGE_RUN
-
-// 矩形 rects のどれかの縁を走るか（runsAlongEdge）を、点の並びごとに答える関数。同じ矩形の並びでたくさんの点の並びを確かめるときに使う:
-// 区間の乗る列や行ごとに、近くを通る縁を覚え、ほかの矩形とは比べない
-export function edgeRunnerOf(rects: readonly Rect[]): (pts: readonly Point[]) => boolean {
-  // 列（x）か行（y）の座標 → 近くの縁の、[縁の番号, 始まり, 終わり] を続けて並べた物
-  const kept = { x: new Map<number, number[]>(), y: new Map<number, number[]>() }
-  const edgesAt = (on: "x" | "y", v: number): number[] => {
-    const hit = kept[on].get(v)
-    if (hit) return hit
-    const out: number[] = []
-    rects.forEach((r, i) => {
-      const [near, far, lo, hi] = on === "y" ? [r.y, r.y + r.h, r.x, r.x + r.w] : [r.x, r.x + r.w, r.y, r.y + r.h]
-      const first = i * 4 + (on === "y" ? 0 : 2)
-      if (Math.abs(v - near) <= EDGE_NEAR) out.push(first, lo, hi)
-      if (Math.abs(v - far) <= EDGE_NEAR) out.push(first + 1, lo, hi)
-    })
-    kept[on].set(v, out)
-    return out
-  }
-  return pts => {
-    let runs: Map<number, number> | null = null // 縁の番号 → 並んで走る長さの和
-    for (let i = 1; i < pts.length; i++) {
-      const p = pts[i - 1] as Point,
-        q = pts[i] as Point
-      const on = p.y === q.y ? "y" : p.x === q.x ? "x" : null
-      if (!on) continue
-      const [from, to] = on === "y" ? [p.x, q.x] : [p.y, q.y]
-      const edges = edgesAt(on, p[on])
-      for (let k = 0; k < edges.length; k += 3) {
-        const run = overlapLength(from, to, edges[k + 1] as number, edges[k + 2] as number)
-        if (run === 0) continue
-        runs ??= new Map()
-        const sum = (runs.get(edges[k] as number) ?? 0) + run
-        if (sum >= EDGE_RUN) return true
-        runs.set(edges[k] as number, sum)
-      }
-    }
-    return false
-  }
+// 座標（列なら x、行なら y）→ その近くを通る縁の、[縁の番号, 始まり, 終わり] を続けて並べた物
+interface EdgesNear {
+  x: Map<number, number[]>
+  y: Map<number, number[]>
 }
+
+// 矩形の並びごとの、近くを通る縁の覚え（同じ並びでたくさんの点の並びを確かめるので、区間の乗る列や行ごとに 1 度だけ探す）
+const edgesKept = new WeakMap<readonly Rect[], EdgesNear>()
+
+// 矩形 rects の縁のうち、向き on の座標 v から EDGE_NEAR 以内を通る物
+function edgesNear(rects: readonly Rect[], on: "x" | "y", v: number): number[] {
+  const kept = edgesKept.get(rects) ?? { x: new Map<number, number[]>(), y: new Map<number, number[]>() }
+  edgesKept.set(rects, kept)
+  const hit = kept[on].get(v)
+  if (hit) return hit
+  const out: number[] = []
+  rects.forEach((r, i) => {
+    const [near, far, lo, hi] = on === "y" ? [r.y, r.y + r.h, r.x, r.x + r.w] : [r.x, r.x + r.w, r.y, r.y + r.h]
+    const first = i * 4 + (on === "y" ? 0 : 2)
+    if (Math.abs(v - near) <= EDGE_NEAR) out.push(first, lo, hi)
+    if (Math.abs(v - far) <= EDGE_NEAR) out.push(first + 1, lo, hi)
+  })
+  kept[on].set(v, out)
+  return out
+}
+
+// 点の並び pts が、矩形の並び rects のどれかの 1 つの縁に沿って走るか（縦と横の区間だけ見る。斜めの区間は縁に沿って長くは走らない）
+function runsAlongAnyOf(pts: readonly Point[], rects: readonly Rect[]): boolean {
+  let runs: Map<number, number> | null = null // 縁の番号 → 並んで走る長さの和
+  for (let i = 1; i < pts.length; i++) {
+    const p = pts[i - 1] as Point,
+      q = pts[i] as Point
+    const on = p.y === q.y ? "y" : p.x === q.x ? "x" : null
+    if (!on) continue
+    const [from, to] = on === "y" ? [p.x, q.x] : [p.y, q.y]
+    const edges = edgesNear(rects, on, p[on])
+    for (let k = 0; k < edges.length; k += 3) {
+      const run = overlapLength(from, to, edges[k + 1] as number, edges[k + 2] as number)
+      if (run === 0) continue
+      runs ??= new Map()
+      const sum = (runs.get(edges[k] as number) ?? 0) + run
+      if (sum >= EDGE_RUN) return true
+      runs.set(edges[k] as number, sum)
+    }
+  }
+  return false
+}
+
+// 点の並び pts が、矩形 r の縁を走るか（r の中を通るときは横切りなので、呼ぶ側で先に passes を見る）。
+// r が矩形の並びなら、どれかの縁を走るか（並びは書き換えない物を渡す。並びごとに縁を覚える）
+export const runsAlongEdge = (pts: readonly Point[], r: Rect | readonly Rect[]): boolean =>
+  "length" in r ? runsAlongAnyOf(pts, r) : edgeRunOf(pts, r) >= EDGE_RUN
 
 // 向き p→q→r の回り（左回りなら正、右回りなら負、一直線なら 0）
 const turn = (p: Point, q: Point, r: Point) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x))

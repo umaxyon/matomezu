@@ -53,14 +53,18 @@ function linesOf(shapes: readonly AlignShape[], axis: Axis, edges: readonly numb
     let best: { members: AlignShape[]; edge: number; spread: number } | null = null
     for (const edge of edges) {
       const members = [s]
+      // そろえた形の、端の位置の範囲と、一番小さい大きさ
+      let lo = at(s, axis, edge),
+        hi = lo,
+        least = s[LEN[axis]]
       for (const t of sorted) {
         if (t === s || used.has(t.id)) continue
-        const all = [...members, t]
-        const vals = all.map(m => at(m, axis, edge))
-        const limit = Math.min(...all.map(m => m[LEN[axis]])) / 2
-        if (Math.max(...vals) - Math.min(...vals) > limit) continue
+        const v = at(t, axis, edge)
+        const next = { lo: Math.min(lo, v), hi: Math.max(hi, v), least: Math.min(least, t[LEN[axis]]) }
+        if (next.hi - next.lo > next.least / 2) continue
         if (members.some(m => apart(m, t, cross) <= 0)) continue
         members.push(t)
+        ;({ lo, hi, least } = next)
       }
       if (members.length < 2) continue
       const vals = members.map(m => at(m, axis, edge))

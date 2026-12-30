@@ -53,45 +53,46 @@ export interface RouteInput {
   memory?: EndMemory | null // 自由な端が前に描いたときの辺と位置（あれば保つ）
 }
 
-// 区間 p→q がほかの箱 obstacles のどれかの中を通るか。折る位置をずらしながら試す形（route.ts の bendAt）は同じ区間を持つので、箱の並びごとに答えを覚える
-const segmentKept = new WeakMap<readonly Rect[], Map<string, boolean>>()
+// 箱の並びごとの、列（x）か行（y）に掛かる箱の覚え: 座標 → 掛かる箱の、もう一方の向きの始まりと終わりを交互に並べた物（base の segmentPasses と同じく、縁から 1 の内側）。
+// 1 つの線を引くあいだ、折る位置をずらした形をいくつも同じ箱の並びで確かめるので、通る列や行ごとに 1 度だけ箱を探す
+const barsKept = new WeakMap<readonly Rect[], { x: Map<number, number[]>; y: Map<number, number[]> }>()
 
-function segmentBlocked(p: Point, q: Point, obstacles: readonly Rect[]): boolean {
-  const kept = segmentKept.get(obstacles) ?? new Map<string, boolean>()
-  segmentKept.set(obstacles, kept)
-  const key = `${p.x},${p.y},${q.x},${q.y}`
-  const hit = kept.get(key)
-  if (hit !== undefined) return hit
-  const out = obstacles.some(o => passes([p, q], o))
-  kept.set(key, out)
+export function barsAcross(boxes: readonly Rect[], on: "x" | "y", v: number): number[] {
+  const kept = barsKept.get(boxes) ?? { x: new Map<number, number[]>(), y: new Map<number, number[]>() }
+  barsKept.set(boxes, kept)
+  const hit = kept[on].get(v)
+  if (hit) return hit
+  const out: number[] = []
+  for (const o of boxes) {
+    if (on === "y") {
+      if (v > o.y + 1 && v < o.y + o.h - 1) out.push(o.x + 1, o.x + o.w - 1)
+    } else if (v > o.x + 1 && v < o.x + o.w - 1) out.push(o.y + 1, o.y + o.h - 1)
+  }
+  kept[on].set(v, out)
   return out
+}
+
+// 区間 p→q がほかの箱 obstacles のどれかの中を通るか（base の passes と同じ答え）
+function segmentBlocked(p: Point, q: Point, obstacles: readonly Rect[]): boolean {
+  const on = p.y === q.y ? "y" : p.x === q.x ? "x" : null
+  if (!on) return obstacles.some(o => passes([p, q], o))
+  const from = on === "y" ? Math.min(p.x, q.x) : Math.min(p.y, q.y),
+    to = on === "y" ? Math.max(p.x, q.x) : Math.max(p.y, q.y)
+  const bars = barsAcross(obstacles, on, p[on])
+  for (let i = 0; i < bars.length; i += 2) if (to > (bars[i] as number) && from < (bars[i + 1] as number)) return true
+  return false
+}
+
+// 線がほかの箱 obstacles のどれかの中を通るか
+export function passesAny(pts: readonly Point[], obstacles: readonly Rect[]): boolean {
+  for (let i = 1; i < pts.length; i++) if (segmentBlocked(pts[i - 1] as Point, pts[i] as Point, obstacles)) return true
+  return false
 }
 
 // 線がほかの箱 obstacles のどれかを避けていないか: 中を通るか、縁に沿って走る（base の runsAlongEdge。AI に見せる重なりの edge-run と同じ判定）。
-// 縁を走るかは、どの箱の中も通らないと分かってから測る。1 つの線を引くあいだ、自動の形を端の条件を変えて何度も作り、同じ形を同じ箱の並びで確かめるので、
-// 答えを箱の並びごとに覚える。途中の区間の位置を選ぶ候補は、中を通るかを route-avoid.ts の clearStretch で見る
-const blockedKept = new WeakMap<readonly Rect[], Map<string, boolean>>()
-
-export function blockedByAny(pts: Point[], obstacles: readonly Rect[]): boolean {
-  const kept = blockedKept.get(obstacles) ?? new Map<string, boolean>()
-  blockedKept.set(obstacles, kept)
-  let key = ""
-  for (const p of pts) key += `${p.x},${p.y};`
-  const hit = kept.get(key)
-  if (hit !== undefined) return hit
-  const out = blockedNow(pts, obstacles)
-  kept.set(key, out)
-  return out
-}
-
-function blockedNow(pts: Point[], obstacles: readonly Rect[]): boolean {
-  for (let i = 1; i < pts.length; i++) if (segmentBlocked(pts[i - 1] as Point, pts[i] as Point, obstacles)) return true
-  return runsAlongAny(pts, obstacles)
-}
-
-// 線がほかの箱 obstacles のどれかの縁に沿って走るか
-export const runsAlongAny = (pts: readonly Point[], obstacles: readonly Rect[]): boolean =>
-  obstacles.some(o => runsAlongEdge(pts, o))
+// 縁を走るかは、どの箱の中も通らないと分かってから測る。途中の区間の位置を選ぶ候補は、中を通るかを route-avoid.ts の clearStretch で見る
+export const blockedByAny = (pts: readonly Point[], obstacles: readonly Rect[]): boolean =>
+  passesAny(pts, obstacles) || runsAlongEdge(pts, obstacles)
 
 // コの字の外を回る区間を、外側の辺からこれだけ離す（自動のとき）
 export const LOOP_DEPTH = 24

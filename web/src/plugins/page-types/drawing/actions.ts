@@ -35,7 +35,6 @@ import {
   tangleScore,
   tidyPage,
   unpinPage,
-  untangled,
 } from "../../base"
 import { type AlignLink, type AlignOptions, alignShapes } from "./align"
 import { kit } from "./kit"
@@ -157,8 +156,8 @@ function alignedPage(catalog: CoreCatalog, page: ItemPage, unpinEnds: boolean): 
         if (!placed || !key || !edgesFit(catalog, placed) || seen.has(key)) continue
         seen.add(key)
         const score = tangleScore(catalog, laid.scored === laid.placed ? placed : tidyPage(catalog, laid.scored))
-        // 先頭の候補にもつれが無ければ、ほかの候補には替わらない
-        if (fit.length === 0 && untangled(score)) return placed
+        // 先頭の候補にかぶりも交わりも無ければ、pickLeastTangled はほかの候補に替えない
+        if (fit.length === 0 && score.clashes + score.crossings + score.sameRuns === 0) return placed
         fit.push({ placed, score })
       }
     const [first, ...rest] = fit

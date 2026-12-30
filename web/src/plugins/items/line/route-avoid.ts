@@ -1,11 +1,12 @@
 // 線がほかの箱を避ける: ほかの箱を通らない折れ線の候補を挙げ（routeCandidates）、折れ目・長さ・余白で選ぶ（fewestCandidate）。箱の矩形だけで動く純粋な関数
 
 import type { Point } from "../../../plugin-api"
-import { edgeRunnerOf } from "../../base"
+import { runsAlongEdge } from "../../base"
 import type { Rect } from "./geom"
 import { axisOfSide, endSide, fixedAts, fixedPlaces } from "./route-ends"
 import {
   type Axis,
+  barsAcross,
   blockedByAny,
   type EndsAt,
   endCoord,
@@ -53,21 +54,19 @@ function fixedEnds(r: RouteInput): CandidateEnds {
 // ほかの箱を通らない、折れ目が bends 本の折れ線の候補を、全部挙げる（順番は決まっているが、選ぶのは呼ぶ側）
 export function routeCandidates(r: RouteInput, bends: number): Candidate[] {
   const out: Candidate[] = []
-  eachCandidate(r, fixedEnds(r), bends, { stretch: clearStretch(r), runsEdge: edgeRunnerOf(r.obstacles) }, null, c =>
-    out.push(c),
-  )
+  eachCandidate(r, fixedEnds(r), bends, clearStretch(r), null, c => out.push(c))
   return out
 }
 
 // 線の側の選び方: 両端の条件 ends（無ければ固定の端の条件）を満たす候補のうち、折れ目の少ない方（maxBends 本まで）、同じなら短い方、
 // それも同じならほかの箱から離れた方（同じなら先に挙げた方）。無ければ null
 export function fewestCandidate(r: RouteInput, maxBends: number, ends = fixedEnds(r)): Candidate | null {
-  const room: Room = { stretch: clearStretch(r), runsEdge: edgeRunnerOf(r.obstacles) }
+  const stretch = clearStretch(r)
   for (let bends = 1; bends <= maxBends; bends++) {
     let best: Candidate | null = null
     let clearance: number | null = null // best の、ほかの箱との余白（長さが並ぶまで測らない）
     const longest = () => (best ? best.length + SAME_LENGTH : Infinity)
-    eachCandidate(r, ends, bends, room, longest, c => {
+    eachCandidate(r, ends, bends, stretch, longest, c => {
       if (!best || c.length < best.length - SAME_LENGTH) {
         best = c
         clearance = null
@@ -159,7 +158,7 @@ function eachCandidate(
   r: RouteInput,
   ends: CandidateEnds,
   bends: number,
-  { stretch, runsEdge }: Room,
+  stretch: ClearStretch,
   longest: (() => number) | null,
   visit: (c: Candidate) => void,
 ): void {
@@ -176,7 +175,7 @@ function eachCandidate(
       if (straightJoint(pts[i - 2] as Point, pts[i - 1] as Point, pts[i] as Point)) return
     const length = lengthOf(pts)
     if (longest && length > longest()) return
-    if ((ends.accept && !ends.accept(pts)) || !roomy(pts, margin) || runsEdge(pts)) return
+    if ((ends.accept && !ends.accept(pts)) || !roomy(pts, margin) || runsAlongEdge(pts, obstacles)) return
     visit({ shape, points: pts, bends, length })
   }
   for (const exit of AXES) {
@@ -250,36 +249,15 @@ const tailsOf = (b: Rect, enter: Axis, at: number, vs: number[], margin: number,
     return { at, length: Math.abs(v - edge), ...stretch(flip(enter), v, at) }
   })
 
-// 候補を箱と比べる物: ぶつからずに進める範囲と、ほかの箱の縁を走るか（base の edgeRunnerOf）。1 つの入力の、どの折れ目の数の候補にも使う
-interface Room {
-  stretch: ClearStretch
-  runsEdge: (pts: readonly Point[]) => boolean
-}
-
 // 点から axis の向きに、箱にぶつからずに進める範囲 lo〜hi（axis の向きの座標）。across はもう一方の向きの座標、from は点の位置。
 // 点が箱の中なら、どこへも進めない範囲（lo > hi）
 type ClearStretch = (axis: Axis, across: number, from: number) => { lo: number; hi: number }
 
 // 入力 r の両端の箱とほかの箱について、進める範囲を答える関数（中を通るかは base の segmentPasses と同じく、縁から 1 の内側で見る）。
-// 同じ列や行を何度も聞くので、そこに掛かる箱を覚える
 function clearStretch({ a, b, obstacles }: RouteInput): ClearStretch {
   const boxes = [a, b, ...obstacles]
-  const kept = { horizontal: new Map<number, number[]>(), vertical: new Map<number, number[]>() }
-  // across に掛かる箱の、axis の向きの始まりと終わりを交互に並べた物
-  const barsAt = (axis: Axis, across: number): number[] => {
-    const hit = kept[axis].get(across)
-    if (hit) return hit
-    const out: number[] = []
-    for (const o of boxes) {
-      if (axis === "horizontal") {
-        if (across > o.y + 1 && across < o.y + o.h - 1) out.push(o.x + 1, o.x + o.w - 1)
-      } else if (across > o.x + 1 && across < o.x + o.w - 1) out.push(o.y + 1, o.y + o.h - 1)
-    }
-    kept[axis].set(across, out)
-    return out
-  }
   return (axis, across, from) => {
-    const bars = barsAt(axis, across)
+    const bars = barsAcross(boxes, axis === "horizontal" ? "y" : "x", across)
     let lo = -Infinity,
       hi = Infinity
     for (let i = 0; i < bars.length; i += 2) {

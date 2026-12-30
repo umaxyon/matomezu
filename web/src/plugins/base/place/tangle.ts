@@ -65,9 +65,6 @@ export function tangleScore(catalog: CoreCatalog, page: ItemPage): TangleScore {
   }
 }
 
-// 点数 s の並べ方に、かぶりも交わりも同じ所を走る線も無いか（pickLeastTangled は、これより良い候補を選べない）
-export const untangled = (s: TangleScore): boolean => DECIDING.every(k => s[k] === 0)
-
 // 並べ方の候補 candidates（先頭は今の並べ方）から選んだ物。scoreOf は候補の点数（1 つにつき 1 回呼ぶ）
 export function pickLeastTangled<T>(candidates: readonly [T, ...T[]], scoreOf: (c: T) => TangleScore): T {
   const scored = candidates.map(c => ({ c, s: scoreOf(c) }))
