@@ -17,8 +17,9 @@ export function normalizedPage(
   const changed = new Set(pageChangeOf(after.id, before, after).fields)
   let next: ItemPage | null = after
   for (const step of catalog.normalizeSteps) {
-    if (!step.restoring?.includes(action.id) && step.pageFields.some(f => changed.has(f))) return null
-    next = next && step.normalize(before ?? NO_PAGE, next, catalog)
+    const by = step.restoring?.includes(action.id) ? "restore" : "edit"
+    if (by === "edit" && step.pageFields.some(f => changed.has(f))) return null
+    next = next && step.normalize(before ?? NO_PAGE, next, catalog, by)
   }
   return next
 }
