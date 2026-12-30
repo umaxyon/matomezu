@@ -78,9 +78,9 @@ func (h *Hub) peerCarryFile(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(f.Bytes)
 }
 
-// fetchEnvelopeCarryFile は、ペアリングしたホスト host から届いた封筒 env が添える運搬ファイルと、その中の物が指すアセットのうち、まだ置き場に無い物を、そのホストから取る。
-// 運搬ファイルは、アセットが全部そろってから置く。レシーバーが作ったレコードが指さなければ、どれも次の起動で消える
-func (h *Hub) fetchEnvelopeCarryFile(e *hostEntrance, host string, env Envelope) error {
+// fetchEnvelopeCarryFile は、ペアリングしたホスト host から届いた封筒 env が添える運搬ファイルと、その中の物が指すアセットのうち、まだ置き場に無い物を、そのホストから taken に取る
+// （置き場には、レシーバーが受けると決まってから入る）
+func (h *Hub) fetchEnvelopeCarryFile(e *hostEntrance, host string, env Envelope, taken *takenFiles) error {
 	if env.CarryFile == "" {
 		return nil
 	}
@@ -111,17 +111,19 @@ func (h *Hub) fetchEnvelopeCarryFile(e *hostEntrance, host string, env Envelope)
 		if err != nil {
 			return err
 		}
-		if has {
+		if has || taken.hasAsset(id) {
 			continue
 		}
-		size, err := h.fetchPeerAssetWithin(c, base+strings.Replace(peer.AssetPath, "{id}", id, 1)+envelope, id, min(left, maxAsset))
+		a, size, err := fetchPeerAsset(c, base+strings.Replace(peer.AssetPath, "{id}", id, 1)+envelope, id, min(left, maxAsset))
 		if err != nil {
+			return err
+		}
+		if err := taken.addAsset(a); err != nil {
 			return err
 		}
 		left -= size
 	}
-	_, err = h.putCarryFile(b, slices.Clone(assets))
-	return err
+	return taken.setCarryFile(storage.CarryFile{ID: env.CarryFile, Assets: slices.Clone(assets), Bytes: b, CreatedAt: stamp()})
 }
 
 // fetchPeerBytes は、c で url（ペアリングしたホストの配る口）から中身を取る（most バイトを超えたら errCarryTooLarge）

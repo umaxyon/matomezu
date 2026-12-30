@@ -204,17 +204,45 @@ func aiClientNames(keep func(aiClient) bool) string {
 	return joinWords(names, "or")
 }
 
-// aiClientArguments は、コマンドの引数で受ける AI のプログラムの名前の全部を、別名を添えて「a (or b), c or d」の形で並べた物（plugin remove の help に書く）
-func aiClientArguments() string {
+// aiClientArguments は、条件 keep に合う AI のプログラムの、コマンドの引数で受ける名前の全部を、別名を添えて「a (or b), c or d」の形で並べた物（help に書く）
+func aiClientArguments(keep func(aiClient) bool) string {
+	return joinArguments(keep, func(aiClient) string { return "" })
+}
+
+// runnableAIs は、matomezu run が起動する AI のプログラムの名前を、別名と、OS が限られるならその名前を添えて並べた物（help に書く）
+func runnableAIs() string {
+	return joinArguments(withRun, func(c aiClient) string {
+		if c.run.onlyOn == "" {
+			return ""
+		}
+		return " (on " + c.run.onlyOn + ")"
+	})
+}
+
+func joinArguments(keep func(aiClient) bool, note func(aiClient) string) string {
 	var names []string
 	for _, c := range aiClients {
+		if !keep(c) {
+			continue
+		}
 		name := c.name
 		if len(c.aliases) > 0 {
 			name += " (or " + strings.Join(c.aliases, " or ") + ")"
 		}
-		names = append(names, name)
+		names = append(names, name+note(c))
 	}
 	return joinWords(names, "or")
+}
+
+// aiClientEnum は、条件 keep に合う AI のプログラムの、コマンドの引数で受ける名前の全部（別名も）を、kong の enum の形で並べた物
+func aiClientEnum(keep func(aiClient) bool) string {
+	var names []string
+	for _, c := range aiClients {
+		if keep(c) {
+			names = append(append(names, c.name), c.aliases...)
+		}
+	}
+	return strings.Join(names, ",")
 }
 
 // aiAppTitles は、部品が入っていることのある、利用者が閉じるか起動し直すプログラムの名前（デスクトップアプリも。「a, b and c」の形）
@@ -239,6 +267,12 @@ func joinWords(words []string, last string) string {
 
 // withPlugin は、同梱のプラグインがある AI のプログラムか
 func withPlugin(c aiClient) bool { return c.plugin != nil }
+
+// withPackageFolder は、npm の matomezu のパッケージの中にプラグインのフォルダがある AI のプログラムか
+func withPackageFolder(c aiClient) bool { return c.packageFolder != "" }
+
+// withRun は、matomezu run で起動する AI のプログラムか
+func withRun(c aiClient) bool { return c.run != nil }
 
 // aiPluginFor は、名前 name の AI のプログラムの同梱のプラグイン（知らない名前か、同梱のプラグインが無ければ断る）
 func aiPluginFor(name string) (aiPlugin, error) {

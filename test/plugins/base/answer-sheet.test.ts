@@ -661,6 +661,25 @@ test("答える: 問うた AI だけが、答えを待つ相談に答えられ�
   expect(t.answer(id, "q1", "a").ok).toBe(true)
 })
 
+test("答える: 話している伝言を送り直した後は、一番新しい相談に答えが足され、同じ伝言の古い相談は答えたことになる。もう一度コンソールでと添えると、新しい方だけが話している段になる", () => {
+  const old = { ...consult("n1", "talking"), replies: [{ text: "a", continueIn: "aiUi" as const }] }
+  for (const state of ["asking", "seen"] as const)
+    for (const continueIn of [undefined, "aiUi"] as const) {
+      const t = world()
+      const id = t.open().result?.sheet as string
+      consulted(t, id, old, old, consult("n2", "talking"), consult("n1", state))
+      const reply = { text: "b", ...(continueIn ? { continueIn } : {}) }
+      const answers = [{ note: "n1", ...reply }]
+      expect(t.act(t.ai, "answer-sheet-consult-answer", { answers }, { record: id }).ok).toBe(true)
+      expect(t.sheet(id).consults).toEqual([
+        { ...old, state: "answered" },
+        { ...old, state: "answered" },
+        consult("n2", "talking"),
+        { ...consult("n1", continueIn ? "talking" : "answered"), replies: [reply] },
+      ])
+    }
+})
+
 test("やめる: 利用者だけが、答えを待つ相談をやめ（stopped）、話している相談を終える（answered）。相談が無ければ断る", () => {
   const t = world()
   const id = t.open().result?.sheet as string

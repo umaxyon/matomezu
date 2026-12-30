@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -132,14 +133,24 @@ func noPrivilege(err error) bool {
 	return errors.As(err, &pe) && pe.Code == "42501"
 }
 
-// createDatabase は、接続文字列 dsn の database を作る（同じサーバーの保守用の database〈postgres、だめなら template1〉につないで）
+// createDatabase は、接続文字列 dsn でつなぐ database を作る（同じサーバーの保守用の database〈postgres、だめなら template1〉につないで）。
+// dsn に database の名前が無ければ、サーバーがつなごうとする、利用者と同じ名前の物
 func createDatabase(dsn string) error {
 	u, err := url.Parse(dsn)
 	if err != nil {
 		return err
 	}
-	name := strings.TrimPrefix(u.Path, "/")
-	owner := u.User.Username()
+	to, err := pgconn.ParseConfig(dsn)
+	if err != nil {
+		return err
+	}
+	name, owner := cmp.Or(to.Database, to.User), u.User.Username()
+	// 引数の名前はパスより強いので、残すと保守用の database につなげない。ほかの引数は書き直さない（pgx は + を空白と読まない）
+	u.RawQuery = strings.Join(slices.DeleteFunc(strings.Split(u.RawQuery, "&"), func(pair string) bool {
+		key, _, _ := strings.Cut(pair, "=")
+		name, err := url.PathUnescape(strings.TrimSpace(key))
+		return err == nil && (name == "dbname" || name == "database")
+	}), "&")
 	var last error
 	for _, maint := range []string{"postgres", "template1"} {
 		m := *u

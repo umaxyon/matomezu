@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"sort"
 	"strings"
@@ -17,14 +18,20 @@ var ErrFormMismatch = errors.New("the storages keep different data formats")
 // Copy は、データベース dst のデータ全体を、src のデータ全体で、版も時刻もそのまま置き換える（1 回の書き込みで。途中で失敗すれば dst は変わらない）。
 // 探す文字の索引は写さず、dst の索引を空にする（常駐の起動のときに SyncSearch で入れ直す）。種類の表は、種類の一覧と一緒に作り直して写す。
 // 版を上げるのはリストアの側（Copy は版を変えない）
-func Copy(dst, src Storage) error { return copyRaising(dst, src, 0) }
-
-// copyRaising は Copy に、写した物の版をどれも by だけ進めることを、同じ書き込みの中で足した物（リストアが使う）
-func copyRaising(dst, src Storage, by int64) error {
+func Copy(dst, src Storage) error {
 	d, ok := dst.(*sqlStorage)
 	if !ok {
 		return fmt.Errorf("copy into %T is not supported", dst)
 	}
+	if err := copyContinuing(d, src, nil); err != nil {
+		return err
+	}
+	return d.loadKinds()
+}
+
+// copyContinuing は、データ全体を置き換え、used があれば、同じ書き込みの中で版をその続きにする（リストアが使う）。
+// 失敗を返すのは、置き換えていないときだけ。d の種類の一覧は読み直さない
+func copyContinuing(d *sqlStorage, src Storage, used *usedVersions) error {
 	s, ok := src.(*sqlStorage)
 	if !ok {
 		return fmt.Errorf("copy from %T is not supported", src)
@@ -66,8 +73,8 @@ func copyRaising(dst, src Storage, by int64) error {
 	if err := copyKinds(tx, from); err != nil {
 		return err
 	}
-	if by > 0 {
-		if err := raiseVersionsIn(tx, by); err != nil {
+	if used != nil {
+		if err := continueFrom(tx, *used); err != nil {
 			return err
 		}
 	}
@@ -75,19 +82,25 @@ func copyRaising(dst, src Storage, by int64) error {
 		return err
 	}
 	if d.search != d.db {
-		stx, err := d.search.Begin()
-		if err != nil {
-			return err
-		}
-		defer stx.Rollback()
-		if err := clearSearch(stx); err != nil {
-			return err
-		}
-		if err := stx.Commit(); err != nil {
-			return err
+		// 本体はもう入れ替わっているので、索引を空にできなくても失敗にしない。残った文字は、常駐の起動のときの SyncSearch が直す
+		if err := d.emptySearch(); err != nil {
+			fmt.Fprintln(os.Stderr, "storage: could not empty the search index, which the next start puts right:", err)
 		}
 	}
-	return d.loadKinds()
+	return nil
+}
+
+// emptySearch は、本体と別のデータベースにある索引を空にする
+func (s *sqlStorage) emptySearch() error {
+	tx, err := s.search.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := clearSearch(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // snapshot は、データベースを一つの時点で読む口と、読み終えたら呼ぶ物。PostgreSQL では、常駐の書き込みのつなぎを塞がないよう、
@@ -353,41 +366,4 @@ func versionTablesIn(db querier) ([]string, error) {
 		out = append(out, n)
 	}
 	return out, rows.Err()
-}
-
-// raiseVersionsIn は、版を、どれも by だけ進める
-func raiseVersionsIn(tx interface {
-	querier
-	Exec(query string, args ...any) (sql.Result, error)
-}, by int64) error {
-	tables, err := versionTablesIn(tx)
-	if err != nil {
-		return err
-	}
-	for _, t := range tables {
-		if _, err := tx.Exec(`UPDATE `+quoteIdent(t)+` SET version = version + ?`, by); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// maxVersionIn は、版の一番大きな番号
-func maxVersionIn(db interface {
-	querier
-	QueryRow(query string, args ...any) *sql.Row
-}) (int64, error) {
-	tables, err := versionTablesIn(db)
-	if err != nil {
-		return 0, err
-	}
-	var top int64
-	for _, t := range tables {
-		var v sql.NullInt64
-		if err := db.QueryRow(`SELECT MAX(version) FROM ` + quoteIdent(t)).Scan(&v); err != nil {
-			return 0, err
-		}
-		top = max(top, v.Int64)
-	}
-	return top, nil
 }

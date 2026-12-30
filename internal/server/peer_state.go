@@ -19,6 +19,7 @@ import (
 
 	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/peer"
+	"github.com/umaxyon/matomezu/internal/storage"
 )
 
 // PeerLive は、ペアリングしたホストの、常駐だけが持つ様子
@@ -204,6 +205,11 @@ func (ps *peerState) movedLocked() {
 
 // performHostRole は、役 pick のアクションを利用者として行う（名乗るアクションが無ければ断り）
 func (h *Hub) performHostRole(pick func(engine.HostActions) string, args any, on string) (Performed, error) {
+	return h.performHostRoleWith(pick, args, on, nil)
+}
+
+// performHostRoleWith は、performHostRole を、ペアリングしたホストから取った物 taken（無ければ nil）を添えて行う
+func (h *Hub) performHostRoleWith(pick func(engine.HostActions) string, args any, on string, taken *takenFiles) (Performed, error) {
 	ids, err := h.engine.HostActions()
 	if err != nil {
 		return Performed{}, err
@@ -220,7 +226,9 @@ func (h *Hub) performHostRole(pick func(engine.HostActions) string, args any, on
 	if on != "" {
 		target = &engine.On{Record: on}
 	}
-	return h.Perform(performOne(action, b, target))
+	p := performOne(action, b, target)
+	p.taken = taken
+	return h.Perform(p)
 }
 
 func addPairingRequest(a engine.HostActions) string { return a.AddPairingRequest }
@@ -503,9 +511,10 @@ func connectedStampDue(last string, now time.Time) bool {
 	return err != nil || now.Sub(at) >= connectedStampEvery
 }
 
-// peerHeard は、ペアリングしたホストから hello で聞いた名前とアバター（アセットの id。無いか、まだ置き場に取れていなければ空）
+// peerHeard は、ペアリングしたホストから hello で聞いた名前とアバター（アセットの id。無いか、まだ取れていなければ空）。picture は、置き場にまだ無いので取ったアバターの画像（無ければ nil）
 type peerHeard struct {
 	Name, UserName, Avatar string
+	picture                *storage.Asset
 }
 
 // noteConnected は、ペアリングしたホスト id とつながったと確かめたとき: そのホストへの未配達のメッセージ（ホスト接続待ち）を送り直し、聞いた物 heard（nil なら聞いていない）がレコードと違うか、
@@ -519,16 +528,21 @@ func (h *Hub) noteConnected(id string, heard *peerHeard) {
 			continue
 		}
 		args := map[string]any{}
+		var taken *takenFiles
 		if heard != nil {
 			name, userName := heard.Name, heard.UserName
 			if name != r.Name || userName != r.UserName || heard.Avatar != r.Avatar {
 				args = map[string]any{"name": name, "userName": userName, "avatar": heard.Avatar}
+				if heard.picture != nil {
+					taken = &takenFiles{}
+					_ = taken.addAsset(*heard.picture) // メモリに持つので失敗しない
+				}
 			}
 		}
 		if len(args) == 0 && !connectedStampDue(r.LastConnectedAt, time.Now()) {
 			return
 		}
-		if done, err := h.performHostRole(markPairedHostConnected, args, r.ID); err != nil || !done.OK {
+		if done, err := h.performHostRoleWith(markPairedHostConnected, args, r.ID, taken); err != nil || !done.OK {
 			fmt.Fprintln(os.Stderr, "hosts: could not write that the paired host is connected:", err, done.Detail)
 		}
 	}

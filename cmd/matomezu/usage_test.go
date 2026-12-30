@@ -133,3 +133,36 @@ func TestPluginRemoveHelpNamesEveryAI(t *testing.T) {
 		}
 	}
 }
+
+// AI のプログラムの名前を引数で受けるコマンドの --help は、受ける AI のプログラムの全部を、別名と、使える OS が限られるならその名前も添えて並べ、その名前だけを受ける
+func TestHelpNamesTheAIProgramsEachCommandTakes(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		args  []string
+		takes func(aiClient) bool
+	}{
+		{[]string{"run"}, withRun},
+		{[]string{"plugin", "install"}, withPlugin},
+		{[]string{"plugin-path"}, withPackageFolder},
+	} {
+		help := strings.Join(strings.Fields(helpOf(t, c.args...)), " ")
+		for _, ai := range aiClients {
+			for _, name := range append([]string{ai.name}, ai.aliases...) {
+				parser, err := kong.New(&cli{}, cliOptions()...)
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, err = parser.Parse(append(c.args, name))
+				if takes := c.takes(ai); (err == nil) != takes || takes && !strings.Contains(help, name) {
+					t.Errorf("%v %s: %v\n%s", c.args, name, err, help)
+				}
+			}
+		}
+	}
+	list := strings.Join(strings.Fields(helpOf(t)), " ")
+	for _, help := range []string{list, strings.Join(strings.Fields(helpOf(t, "run")), " ")} {
+		if !strings.Contains(help, runnableAIs()) || !strings.Contains(help, "muse (on Windows)") {
+			t.Errorf("run does not name every AI program:\n%s", help)
+		}
+	}
+}

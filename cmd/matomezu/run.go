@@ -20,7 +20,7 @@ import (
 )
 
 type runCmd struct {
-	Program string   `arg:"" enum:"codex,antigravity,agy,grok,muse" help:"The AI program to start: codex, antigravity (agy), grok or muse (on Windows)."`
+	Program string   `arg:"" enum:"${runnableNames}" help:"The AI program to start: ${runnableAIs}."`
 	Args    []string `arg:"" optional:"" passthrough:"" help:"The AI program's own options and arguments, passed to it as they are."`
 }
 
@@ -78,6 +78,8 @@ func (c runCmd) Run() error {
 // ptyProgram は、matomezu run が疑似端末の中で起動する AI のプログラムの事情: 起動する実行ファイルと引数（command。args は利用者が続けて書いた引数）、
 // 起こす知らせの watch の、matomezu の実行ファイルに続く引数（watch。--host を足す）、会話を空にするコマンド（clears）、会話を替えないコマンド（keeps）、画面から CLIプロンプトが空かの読み方（promptShown）、中のフックの知らせの読み方（notice）、割り込みにフックが来ないか（interruptIdles）
 type ptyProgram struct {
+	// onlyOn は、matomezu run で起動できる OS の名前（どの OS でも起動できるなら空。help に書く）
+	onlyOn string
 	// check は、疑似端末を開く前に、この OS で使えるかと部品を確かめる（nil なら調べない）
 	check       func() error
 	command     func(args []string) []string

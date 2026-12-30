@@ -125,11 +125,11 @@ func takeIn(root, src string) (tmp string, err error) {
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		return "", err
 	}
-	tmp, err = os.MkdirTemp(root, ".install-")
+	tmp, err = os.MkdirTemp(root, installPrefix)
 	if err != nil {
 		return "", err
 	}
-	if err := CopyCheckedProject(src, filepath.Join(tmp, "new")); err != nil {
+	if err := CopyCheckedProject(src, filepath.Join(tmp, swapNew)); err != nil {
 		os.RemoveAll(tmp)
 		return "", err
 	}
@@ -137,43 +137,27 @@ func takeIn(root, src string) (tmp string, err error) {
 }
 
 // swapIn は、takeIn の作業用のフォルダ tmp に写した物を、root の下の id のフォルダに置く（入れてあれば入れ替える）。
-// 写した物には、インストール元 origin の記録を足す。putBack は、入れ替えたあとに取りやめるとき、前の物に戻す（無ければ消す）。done は、取りやめないときに前の物を消す。error なら tmp を消す
+// 写した物には、インストール元 origin の記録を足す。putBack は、入れ替えたあとに取りやめるとき、前の物に戻す（無ければ消す）。done は、取りやめないときに前の物を消す。
+// どちらも呼ばずに落ちた入れ替えは、次に立つときに取りやめる（RestoreUnfinished）。error なら tmp を消す
 func swapIn(root, tmp, id string, origin Origin) (putBack, done func(), err error) {
-	copied := filepath.Join(tmp, "new")
-	dir, err := InstallDir(root, id)
-	if err == nil {
-		err = os.MkdirAll(filepath.Dir(dir), 0o755)
-	}
-	if err == nil {
-		err = writeOrigin(copied, origin)
-	}
-	if err != nil {
+	copied := filepath.Join(tmp, swapNew)
+	if err := writeOrigin(copied, origin); err != nil {
 		os.RemoveAll(tmp)
 		return nil, nil, err
 	}
-	old := filepath.Join(tmp, "old")
-	hadOld := false
-	if _, err := os.Stat(dir); err == nil {
-		if err := os.Rename(dir, old); err != nil {
-			os.RemoveAll(tmp)
-			return nil, nil, err
-		}
-		hadOld = true
+	putBack, done, err = setAside(root, tmp, id)
+	if err != nil {
+		return nil, nil, err
 	}
-	putBack = func() {
-		_ = os.RemoveAll(dir)
-		if hadOld {
-			if err := os.Rename(old, dir); err != nil {
-				fmt.Fprintln(os.Stderr, "plugin: could not put back the installed plugin", id, err)
-			}
-		}
-		os.RemoveAll(tmp)
+	dir, err := InstallDir(root, id)
+	if err == nil {
+		err = moveInto(copied, dir)
 	}
-	if err := os.Rename(copied, dir); err != nil {
+	if err != nil {
 		putBack()
 		return nil, nil, err
 	}
-	return putBack, func() { os.RemoveAll(tmp) }, nil
+	return putBack, done, nil
 }
 
 // ErrOtherID は、InstallProject に渡した want と、入れる元の名乗る id が違う
@@ -187,7 +171,7 @@ func InstallProject(root, src, want string, origin Origin, modules Modules, buil
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	b, err = BuildFrom(filepath.Join(tmp, "new"), origin, modules)
+	b, err = BuildFrom(filepath.Join(tmp, swapNew), origin, modules)
 	if err == nil {
 		err = BuiltinDependency(b.Manifest, builtin)
 	}
