@@ -636,6 +636,7 @@ export const IT_BASE = {
   "@matomezu/base:Answer sheet": "Foglio delle risposte",
   "@matomezu/base:Answer receipt": "Copia delle risposte",
   "@matomezu/base:Loading": "Caricamento…",
+  "@matomezu/base:Processing": "Elaborazione in corso",
   "@matomezu/base:The questions and answers cannot be read": "Le domande e le risposte sono illeggibili",
   "@matomezu/base:This page cannot be read": "Questa pagina è illeggibile",
   "@matomezu/base:Questions": "Domande",

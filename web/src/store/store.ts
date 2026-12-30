@@ -18,6 +18,7 @@ import { createClipboardWait } from "./clipboard-wait"
 import { type Defs, pickerButtonShown } from "./commands"
 import { createCommandRuns } from "./commands/run"
 import { NO_DIALOG_PREVIEW, NO_STAGE, type OpenedPlace } from "./dialogs"
+import { createHeavyWait } from "./heavy-wait"
 import { createHeldContents } from "./held-contents"
 import { createHistorySteps } from "./history-steps"
 import { hostCallsOf } from "./host-calls"
@@ -139,7 +140,16 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   const local = createLocalWrites({ getState, setState, defs: () => defs, visitorWindow, newId, options })
   const { localOnly } = local
   // 先に行わずに送ったアクションの答えを待つ所（sent-wait.ts）
-  const sent = createSentWait({ runCommand: (stage, id, ...args) => runCommand(stage, id, ...args) })
+  const sent = createSentWait({
+    runCommand: (stage, id, ...args) => runCommand(stage, id, ...args),
+    changed: () => showBusy(),
+  })
+  // 時間のかかる計算を、処理中の表示を描いてから行う所（heavy-wait.ts）
+  const heavy = createHeavyWait({ changed: () => showBusy(), options })
+  const showBusy = () => {
+    const busy = heavy.busy() || sent.waiting()
+    if (busy !== getState().busy) setState({ busy })
+  }
   // 画面の履歴の段とアクションバルク（history-steps.ts。機能台帳は組み直しで差し替わるので、getter で渡す）
   const {
     openStep,
@@ -249,6 +259,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     storeCatalog: () => defs.catalog.store,
     coreCatalog: () => defs.catalog.core,
     runCommand: (stage, id, ...args) => runCommand(stage, id, ...args),
+    runHeld: heavy.runHeld,
     setWindowClip: windowClip => setState({ windowClip }),
     options,
   })
@@ -290,6 +301,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     actions: () => actions,
     history: { openStep, closeStep },
     sent,
+    holdHeavy: heavy.hold,
     clipboard: { wait, runWaiting, clipboardUseOf, clipboardFor, copyInEvent },
     withPluginValue,
     writePluginValues,

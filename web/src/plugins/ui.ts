@@ -187,6 +187,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:window",
       "@matomezu/base:dialog-host",
       "@matomezu/base:menu-host",
+      "@matomezu/base:busy-host",
       "@matomezu/base:toast-host",
       "@matomezu/base:tour-host",
       "@matomezu/base:stale-build",

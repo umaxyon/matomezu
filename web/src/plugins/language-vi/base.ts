@@ -627,6 +627,7 @@ export const VI_BASE = {
   "@matomezu/base:Answer sheet": "Phiếu trả lời",
   "@matomezu/base:Answer receipt": "Bản lưu câu trả lời",
   "@matomezu/base:Loading": "Đang tải…",
+  "@matomezu/base:Processing": "Đang xử lý",
   "@matomezu/base:The questions and answers cannot be read": "Không đọc được câu hỏi và câu trả lời",
   "@matomezu/base:This page cannot be read": "Không đọc được trang này",
   "@matomezu/base:Questions": "Câu hỏi",
