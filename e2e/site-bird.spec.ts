@@ -24,7 +24,7 @@ test("対応環境の鳥はお腹の右下まで体の色の縁が続く", async
       const column = ctx.getImageData(x * scale, 55 * scale, 1, 25 * scale).data
       let count = 0
       for (let i = 0; i < column.length; i += 4) {
-        if (column[i + 1] < 128 && column[i + 3] >= 128) count++
+        if (column[i + 1]! < 128 && column[i + 3]! >= 128) count++
       }
       return count / scale
     })
