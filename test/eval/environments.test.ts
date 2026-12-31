@@ -265,7 +265,7 @@ test("Grok Build の要約の頼みは、system の文で見分ける", () => {
   expect(script.summaries).toBe(1)
 })
 
-test("次の文の予測には、入力欄に出ない返事をする", () => {
+test("次の文の予測には、打つ所に文を出さない返事をする", () => {
   const reply = new Script("w").decide({
     session: "a",
     tools: [],
