@@ -26,6 +26,7 @@ func TestWinKeys(t *testing.T) {
 		{"only a modifier", shift, ""},
 		{"Enter", enter, "\r"},
 		{"Shift+Enter", shiftEnter, "\x1b[13;2u"},
+		{"Shift+Tab", "\x1b[9;15;9;1;16;1_", "\x1b[Z"},
 		{"Ctrl+C", ctrlC, "\x03"},
 		{"a character of two units", emoji, "😀"},
 		{"an arrow", up, "\x1b[A"},

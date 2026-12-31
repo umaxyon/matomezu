@@ -201,3 +201,24 @@ test("利用者が窓を離れるときも書きかけを運び、matomezu が�
   host.reload()
   expect(leave()).toBeUndefined()
 })
+
+test("会話の横の画面は、追加プラグインの JS と CSS を読まずに名乗りだけで開く", async () => {
+  const styles: string[] = []
+  const listeners = new Map<string, (data: string) => void>()
+  const net = quietNet({
+    fetch: async () =>
+      Response.json({
+        pages: [],
+        folders: [],
+        settings: null,
+        plugins: [{ id: "a", version: "1.0.0", title: "a", ui: "a.js", css: "a.css" }],
+      }),
+    events: () => ({ on: (name, l) => listeners.set(name, l), onError: () => {}, close: () => {} }),
+    addStyle: url => styles.push(url),
+  })
+  delete net.importModule
+  const loading = serverClient(net).load()
+  listeners.get("hello")?.(JSON.stringify({ client: "c1" }))
+  expect(await loading).toMatchObject({ plugins: [{ id: "a", ui: {} }], failed: [], disabled: ["a"] })
+  expect(styles).toEqual([])
+})

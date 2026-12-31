@@ -240,6 +240,9 @@ func TestGateScreen(t *testing.T) {
 		want Verdict
 	}{
 		{"idle", idle, VerdictType},
+		{"shift+tab", pressed(press{"\x1b[Z", ScreenPrompt}), VerdictType},
+		{"kitty shift+tab", pressed(press{"\x1b[9;2u", ScreenPrompt}), VerdictType},
+		{"shift+tab while a screen is open", pressed(press{"\x1b[Z", ScreenOther}), VerdictWait},
 		{"a screen is open", func() *Gate { g := idle(); g.Shown(ScreenOther); return g }, VerdictWait},
 		// 会話を替えないコマンドの画面で選び、閉じたあと
 		{"picked a model", pressed(press{"/model\r", ScreenOther}, press{"\x1b[B", ScreenOther}, press{"\r", ScreenOther}, press{"\r", ScreenPrompt}), VerdictType},
