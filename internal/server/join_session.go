@@ -373,6 +373,11 @@ func (h *Hub) wakeReachKept(id string) bool {
 	return h.wakeReachLocked(id) == engine.WakeReaches
 }
 
+// keepsProgram は、会話と同じだけ生きる元の本体がまだ終わっておらず、別の本体 p に会話を譲れないか
+func (n participantNote) keepsProgram(p aiProgram) bool {
+	return n.sessionProgram().is(n.program()) && !p.is(n.program()) && !n.Ended && !sessionEndedNote(n)
+}
+
 // followHosts は、セッション sessionID に結ばれた参加（要求）中の参加者の送り先エッジを、AI のプログラム p に移す（followHost）。移したか（置き場所には書かない。h.mu を持って呼ぶ）
 func (h *Hub) followHosts(records []participantRecord, sessionID string, p aiProgram) bool {
 	if sessionID == "" || p.Host == "" {
@@ -381,6 +386,9 @@ func (h *Hub) followHosts(records []participantRecord, sessionID string, p aiPro
 	changed := false
 	for _, s := range records {
 		if !s.sitting() || h.participantNotes[s.ID].SessionID != sessionID {
+			continue
+		}
+		if h.participantNotes[s.ID].keepsProgram(p) {
 			continue
 		}
 		before := h.participantNotes[s.ID].wakeTarget()

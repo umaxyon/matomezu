@@ -16,7 +16,8 @@ import (
 // Hooks は、Claude Code のフックの中身と、それが使う口（入口が組み立てる。テストで差し替える）
 type Hooks struct {
 	agenthook.Ports
-	ReadsOnly func(tool string) bool // MCP 公開ツール tool が読むだけの物か
+	SessionEndsWithProgram func() bool            // 本体が会話と同じだけ生きるか（SessionEndsWith）
+	ReadsOnly              func(tool string) bool // MCP 公開ツール tool が読むだけの物か
 	// PaneServer は、内蔵ブラウザの知らせを受ける、立っている常駐を引く（無ければ nil）。here は、このマシンで立っているはずか
 	PaneServer func() (s *PaneServer, here bool, err error)
 }
@@ -125,6 +126,13 @@ func (h Hooks) Prompt(out io.Writer, hook agenthook.Input, refresh []string, upd
 // Model は、セッションのモデルとコンテキストの量を知らせる。会話のコンパクトのあとの始まりなら、参加を伝える文を会話に渡し直す（AnswerCompacted）
 func (h Hooks) Model(out io.Writer, hook agenthook.Input) {
 	hook.Host = h.Host()
+	// 開き直してすぐ /clear したときにも、ツールの呼び出しを待たずに元の会話のプロセスが分かるようにする。
+	if hook.HookEventName == "SessionStart" && hook.Source == "resume" && hook.AgentID == "" && hook.SessionID != "" && hook.Host != "" && h.SessionEndsWithProgram() {
+		if api := h.API(aiwire.OpenedPath); api != nil {
+			body, _ := json.Marshal(aiwire.Opened{Host: hook.Host, HostSpace: agenthook.HostSpace(hook.Host), Sessions: []string{hook.SessionID}, EndWithHost: true})
+			_, _ = api(body)
+		}
+	}
 	h.SendModel(hook)
 	h.SendContextUse(hook, readContextUse)
 	h.AnswerCompacted(out, hook, JoinedMax)
