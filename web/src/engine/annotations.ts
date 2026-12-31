@@ -101,7 +101,14 @@ export function sentToRooms(of: Assembled, list: string, rooms: string): string 
 }
 
 // engine.ts の matomezuUnexpired の中身
-export function unexpiredOf(of: Assembled, list: string, settings: string, now: string, kept: string): string {
+export function unexpiredOf(
+  of: Assembled,
+  list: string,
+  settings: string,
+  now: string,
+  kept: string,
+  resting: string,
+): string {
   const all = restoreAnnotations(JSON.parse(list))
   const live = unexpired(
     of.catalog.core,
@@ -109,6 +116,7 @@ export function unexpiredOf(of: Assembled, list: string, settings: string, now: 
     restoreSettings(JSON.parse(settings)),
     now,
     new Set(JSON.parse(kept) as string[]),
+    new Set(JSON.parse(resting) as string[]),
   )
   return JSON.stringify({ annotations: live, changed: live !== all })
 }

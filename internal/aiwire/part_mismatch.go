@@ -14,7 +14,7 @@ type PartMismatch struct {
 	Exe         string `json:"exe"`                   // 部品の行を動かした matomezu の実行ファイル
 	Version     string `json:"version"`               // その matomezu の版
 	Dev         bool   `json:"dev,omitempty"`         // その matomezu が開発用の物（matomezu update で上げられない）
-	Remove      string `json:"remove"`                // 部品を外すコマンド
+	Remove      string `json:"remove"`                // 部品を外すコマンド（いくつもあれば「` and `」でつなぐ。両端は Text が囲む）
 	Failed      string `json:"failed,omitempty"`      // その matomezu が動かせなかった部品の行（読み飛ばして動いたなら空）
 }
 

@@ -301,16 +301,18 @@ export const restoreAllAnnotations = (saved: unknown): Annotations =>
 
 // 期限の過ぎていないアノテーション: 種類の期限（expiresAt）が時点 now より前の物を除く（kept の id の物は除かない。利用者が直している物など）。
 // 除く物が無ければ同じ並び。時点は ISO の時刻の文字列で比べる
+// resting のプラグインの種類の物も除かない（期限の計算が終わらず、常駐がしばらく計算しない物）
 export function unexpired(
   catalog: CoreCatalog,
   annotations: readonly Annotation[],
   settings: Settings,
   now: string,
   kept: ReadonlySet<string> = new Set(),
+  resting: ReadonlySet<string> = new Set(),
 ): readonly Annotation[] {
   const setting = (id: string) => userSetting(catalog, settings, id)
   const live = annotations.filter(a => {
-    if (kept.has(a.id)) return true
+    if (kept.has(a.id) || resting.has(splitId(a.annotation).owner ?? "")) return true
     const def = catalog.annotations.get(a.annotation)
     const parsed = def?.expiresAt ? def.props.safeParse(a.props) : undefined
     const at = parsed?.success ? def?.expiresAt?.(parsed.data, setting) : null

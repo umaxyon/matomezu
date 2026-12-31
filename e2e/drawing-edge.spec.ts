@@ -1,5 +1,6 @@
 import { drawingPage, testBook } from "../test/lineup"
 import { expect, test } from "./fixtures"
+import { aiWrite } from "./helpers/ai"
 import { openFirstBook } from "./helpers/url"
 
 test.use({
@@ -211,8 +212,14 @@ test.describe("囲み用のサービスアイコン", () => {
     await expect(match).toHaveCount(0)
   })
   test("暗い紙の AWS Cloud は白に合わせ、明るい紙に変えても白を保つ", async ({ page }) => {
-    await page.emulateMedia({ colorScheme: "dark" })
     await openFirstBook(page)
+    const sheet = page.locator("[data-paper-surface]").first()
+    await aiWrite(page, {
+      action: "@matomezu/base:page-update",
+      on: { page: "p1" },
+      args: { settings: { "@matomezu/base:page-paper-color": "#101e2b" } },
+    })
+    await expect(sheet).toHaveCSS("background-color", "rgb(16, 30, 43)")
     const box = page.locator('[data-shape][data-item="aws-cloud"]')
     await box.click({ button: "right" })
     await page.getByRole("menuitem", { name: "設定" }).click()
@@ -220,7 +227,12 @@ test.describe("囲み用のサービスアイコン", () => {
     await page.getByRole("button", { name: "確定", exact: true }).click()
     const line = () => box.locator("[data-valign]").evaluate(el => getComputedStyle(el, "::after").borderTopColor)
     await expect.poll(line).toBe("rgb(255, 255, 255)")
-    await page.emulateMedia({ colorScheme: "light" })
+    await aiWrite(page, {
+      action: "@matomezu/base:page-update",
+      on: { page: "p1" },
+      args: { settings: { "@matomezu/base:page-paper-color": null } },
+    })
+    await expect(sheet).toHaveCSS("background-color", "rgb(255, 255, 255)")
     await expect.poll(line).toBe("rgb(255, 255, 255)")
   })
 })

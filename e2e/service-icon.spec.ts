@@ -2,6 +2,7 @@
 // 黒い線の絵は、暗い紙では暗い紙用の絵になる
 import { DRAWING, testBook, testPage } from "../test/lineup"
 import { expect, test } from "./fixtures"
+import { aiWrite } from "./helpers/ai"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { items, paper } from "./helpers/paper"
 import { openFirstBook } from "./helpers/url"
@@ -69,10 +70,13 @@ test.describe("暗い紙", () => {
           g.drawImage(img, 0, 0)
           return g.getImageData(0, 0, c.width, c.height).data.join()
         })
-    await page.emulateMedia({ colorScheme: "light" })
     await openFirstBook(page)
     const light = [await pixels(0), await pixels(1)]
-    await page.emulateMedia({ colorScheme: "dark" })
+    await aiWrite(page, {
+      action: "@matomezu/base:page-update",
+      on: { page: "p1" },
+      args: { settings: { "@matomezu/base:page-paper-color": "#101e2b" } },
+    })
     await expect.poll(() => pixels(0)).not.toBe(light[0])
     expect(await pixels(1)).toBe(light[1])
   })

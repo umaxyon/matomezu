@@ -589,6 +589,7 @@ func (h *Hub) useAssembled(a assembled, by string) libraryChange {
 		h.enabled = enabled
 		h.tellPluginsChanged(nil)
 	}
+	h.clockStops = nil // 組が変わったので、終わらなかった計算も、また計算する
 	h.runCatalog(catalogRebuilt)
 	h.pluginsVersion++
 	told := map[string]any{"version": h.pluginsVersion}

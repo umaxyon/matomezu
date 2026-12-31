@@ -147,6 +147,10 @@ test("伝言は、会話の時点から伝言期限（利用者の設定。既�
     list,
   )
   expect(unexpired(CORE_CATALOG, list, {}, "2026-11-05T01:01:00.000Z", new Set(["c6"]))).toBe(list)
+  // 休ませるプラグインの種類の物は、期限が過ぎていても残す
+  expect(unexpired(CORE_CATALOG, list, {}, "2026-11-05T01:01:00.000Z", new Set(), new Set(["@matomezu/base"]))).toBe(
+    list,
+  )
   expect(
     unexpired(CORE_CATALOG, list, { "@matomezu/base:note-expiry": "0" }, "2026-11-05T00:00:01.000Z").map(a => a.id),
   ).toEqual(["c7"])
