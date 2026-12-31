@@ -150,8 +150,8 @@ func TestStartWrapperIgnoresAPlantedCmd(t *testing.T) {
 		t.Fatal(err)
 	}
 	// 在ると、Windows が今のフォルダを探さない（ふだんは無い）
-	t.Setenv("NoDefaultCurrentDirectoryInExePath", "")
-	os.Unsetenv("NoDefaultCurrentDirectoryInExePath")
+	t.Setenv(noCurrentDir, "")
+	os.Unsetenv(noCurrentDir)
 	t.Chdir(planted)
 	c, err := startChild([]string{wrapper, "x"}, 80, 24)
 	if err != nil {
@@ -171,6 +171,50 @@ func TestStartWrapperIgnoresAPlantedCmd(t *testing.T) {
 	case got := <-out:
 		if !strings.Contains(got, "the-wrapper-ran") {
 			t.Errorf("another cmd.exe ran: %q", got)
+		}
+	case <-time.After(10 * time.Second):
+		t.Error("the output did not end")
+	}
+}
+
+// npm の包みが名前だけで起動する node は、今のフォルダ（利用者のプロジェクト）に node.exe が置いてあっても、PATH の物が動く
+func TestStartWrapperIgnoresAPlantedNode(t *testing.T) {
+	planted, onPath, wrapper := t.TempDir(), t.TempDir(), filepath.Join(t.TempDir(), "ai.cmd")
+	other, err := os.ReadFile(filepath.Join(os.Getenv("SystemRoot"), "System32", "whoami.exe"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for place, body := range map[string][]byte{
+		filepath.Join(planted, "node.exe"): other,
+		filepath.Join(onPath, "node.cmd"):  []byte("@echo the-node-on-path-ran\r\n"),
+		wrapper:                            []byte("@echo off\r\nnode x\r\n"),
+	} {
+		if err := os.WriteFile(place, body, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", onPath+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv(noCurrentDir, "")
+	os.Unsetenv(noCurrentDir)
+	t.Chdir(planted)
+	c, err := startChild([]string{wrapper, "x"}, 80, 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.close()
+	out := make(chan string, 1)
+	go func() {
+		b, _ := io.ReadAll(c)
+		out <- string(b)
+	}()
+	if _, err := c.wait(); err != nil {
+		t.Fatal(err)
+	}
+	c.ended()
+	select {
+	case got := <-out:
+		if !strings.Contains(got, "the-node-on-path-ran") {
+			t.Errorf("another node ran: %q", got)
 		}
 	case <-time.After(10 * time.Second):
 		t.Error("the output did not end")

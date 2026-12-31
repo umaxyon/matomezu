@@ -37,7 +37,17 @@ type conChild struct {
 	once    sync.Once
 }
 
+// noCurrentDir は、在ると、名前だけで起動するプログラムを Windows が今のフォルダから探さない環境変数。
+// 今のフォルダは利用者のプロジェクトなので、npm の包みが起動する node や、AI のプログラムが起動する matomezu の代わりに、そこに置かれた物が動かないようにする。
+// 中の AI が動かすコマンドにも継がれる（Claude Code は、起動したときに自分で同じ物を入れる）
+const noCurrentDir = "NoDefaultCurrentDirectoryInExePath"
+
 func startChild(args []string, cols, rows int) (child, error) {
+	if _, set := os.LookupEnv(noCurrentDir); !set {
+		if err := os.Setenv(noCurrentDir, "1"); err != nil {
+			return nil, err
+		}
+	}
 	line, err := commandLine(args)
 	if err != nil {
 		return nil, err
