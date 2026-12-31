@@ -191,6 +191,7 @@ const CODEX: Depends[] = [
   },
   { file: "clients/codex/hooks/hooks.json", names: ["PostCompact", "PermissionRequest", "UserPromptSubmit"] },
   { file: "clients/codex/program/run.go", names: ["request_permissions"] },
+  { file: "clients/codex/program/turn_settings.go", names: ["approval_policy", "granular"] },
 ]
 const CODEX_TERMINAL: Depends[] = [
   ...CODEX,

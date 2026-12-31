@@ -161,7 +161,7 @@ func (h *Hub) NoteUpdateEnded(failed bool) {
 }
 
 // NoteHooks は、AI のプログラムが更新した matomezu のフックを止めているか（s）を覚えて、変わっていれば全部の窓に知らせる。
-// 止まったと知らせるのは matomezu のコマンド、動いたと知らせるのはそれとフック自身（Codex などの画面で承認したとき）
+// 止まったと知らせるのは matomezu のコマンド、動いたと知らせるのはそれとフック自身（AI のプログラムの画面で承認したとき）
 func (h *Hub) NoteHooks(s aiwire.HooksState) {
 	h.updateMu.Lock()
 	if _, was := h.stoppedHooks[s.HooksOf]; was == s.Stopped {

@@ -108,11 +108,11 @@ var aiClients = []aiClient{
 		},
 	},
 	{
-		name: "codex", typed: "codex", title: "Codex", remove: codexprogram.Remove, run: codexRun, asksHookTrust: true, trustTip: codexprogram.TrustTip, opensInRun: true,
+		name: codexprogram.Name, typed: "codex", title: "Codex", remove: codexprogram.Remove, run: codexRun, asksHookTrust: true, trustTip: codexprogram.TrustTip, opensInRun: true,
 		packageFolder: codexprogram.PackageFolder, pluginRootEnvs: codexprogram.PluginRootEnvs, partManifest: filepath.Join(codexprogram.ManifestDir, "plugin.json"), partVersionByContents: true,
 		plugin: func() aiPlugin {
 			return aiPlugin{
-				name: "codex", program: "codex", manifest: codexprogram.ManifestDir,
+				name: codexprogram.Name, program: "codex", manifest: codexprogram.ManifestDir,
 				list: codexprogram.ListPlugins, listMarketplaces: codexprogram.ListMarketplaces,
 				install: codexprogram.InstallPlugin, update: codexprogram.InstallPlugin,
 				status: codexprogram.PluginStatus, marketplacePath: codexprogram.MarketplacePath,
