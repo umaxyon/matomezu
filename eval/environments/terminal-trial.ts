@@ -1,7 +1,7 @@
 // 小さな試し: Windows・Mac・Linux の機械で、Claude Code と Codex の端末の画面が開き、道具が打った文が届き、返事が画面に出るか。
 // matomezu は動かさない。偽のモデルにつなぎ、設定は一時フォルダに置く（ふだんの設定・サインインには触らない）
 // 使い方: bun eval/environments/terminal-trial.ts <claude か codex> <実行ファイル> <画面の生の出力を残すフォルダ>
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Script, startFake } from "./tool/fake"
@@ -66,7 +66,8 @@ const shown = () =>
     // biome-ignore lint/suspicious/noControlCharactersInRegex: 端末の印を消す
     .replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b\[[0-9;?<>=]*[ -/]*[@-~]|\x1b[()][A-Z0-9]|\x1b[=>78]/g, "")
 
-const p = Bun.spawn([exe], {
+// Codex は、何も付けないと裏で動き続ける物を残す
+const p = Bun.spawn([exe, ...(name === "codex" ? ["--no-daemon"] : [])], {
   cwd: work,
   env,
   terminal: {
@@ -117,7 +118,13 @@ try {
 writeFileSync(join(outDir, `${name}-${process.platform}.raw`), raw)
 writeFileSync(join(outDir, `${name}-${process.platform}.txt`), shown())
 p.kill()
+await p.exited
 fake.stop()
+try {
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 })
+} catch (e) {
+  console.log(`一時フォルダを消せなかった: ${e}`)
+}
 console.log([`${name} ${process.platform} ${process.arch}`, ...steps, failed ? `不合格: ${failed}` : "合格"].join("\n"))
 if (failed) console.log(shown().slice(-1500))
 process.exit(failed ? 1 : 0)
