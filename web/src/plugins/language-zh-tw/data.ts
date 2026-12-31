@@ -112,6 +112,7 @@ export const ZH_TW_DATA = {
   "@matomezu/data:Dataset cells": "資料集儲存格",
   "@matomezu/data:No columns yet": "尚無欄",
   "@matomezu/data:Could not write the cells": "無法寫入儲存格",
+  "@matomezu/data:This row is no longer there": "此列已不存在",
   "@matomezu/data:Some pasted cells are not numbers": "不是數字的文字無法貼到數字欄",
   "@matomezu/data:Fill the added row first": "請先填寫新增列中不可為空的儲存格",
   "@matomezu/data:Type in cell": "在儲存格中輸入",

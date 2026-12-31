@@ -99,6 +99,9 @@ func (h *Hub) useChecked(next []*plugin.Bundle) (map[string][]plugin.Unmet, map[
 	if err != nil {
 		return nil, nil, err
 	}
+	if err := h.judgeBooksInParts(); err != nil {
+		return nil, nil, err
+	}
 	if _, err := h.engine.CheckBooks(h.rowsOf(h.order)); err != nil {
 		return nil, nil, err
 	}
