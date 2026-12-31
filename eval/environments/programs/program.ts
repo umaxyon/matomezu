@@ -45,6 +45,7 @@ export interface EnvProgram {
   humanOpen: string[] // 起動してから文を打つまでに、人がする事
   humanReopen: string // 閉じて開き直すときに、人がする事
   version(place: Place): string // 起動したあとに読む
+  needs?: string[] // 偽のモデルの回でも、つなぐのを許す所（起動のときに製品が自分の部品を取る配布元）
   // 設定を試しのフォルダに書き、起動のコマンドを答える
   prepare(place: Place, model: Model): Promise<Launch>
   // 起動したか。試しの場所で動いていなければ投げる
