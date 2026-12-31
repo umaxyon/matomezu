@@ -1,6 +1,6 @@
 // 図面の見出し: 道具箱から置くとすぐ字を書き、改行で行を分け（幅では折り返さない）、角のつまみで字ごと大きさを変える
 import { expect, type Page, test } from "./fixtures"
-import { pickFooterMenuTool } from "./helpers/footer-menu"
+import { footerMenu, pickFooterMenuTool } from "./helpers/footer-menu"
 import { imeCompose } from "./helpers/ime"
 import { TO_TEXT_END } from "./helpers/keys"
 import { items, onPaper } from "./helpers/paper"
@@ -129,6 +129,7 @@ test("書いている間の枠は 1 つだけで、置いた直後も、字と�
   await page.keyboard.press("Escape")
   await expect(writer(page)).toBeHidden()
   const before = (await items(page).boundingBox())!
+  await footerMenu(page)
   await page.getByRole("button", { name: "拡大" }).first().click()
   await expect.poll(async () => (await items(page).boundingBox())!.width).toBeGreaterThan(before.width)
   await items(page).dblclick()
