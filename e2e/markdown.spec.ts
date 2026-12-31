@@ -331,6 +331,29 @@ test("ソースのペインで Mod+Z で戻すと、自分が書いた所だけ�
   await expect(field()).toHaveValue("AI の行\n# 見出し")
 })
 
+test("ソースのペインで Mod+Z のすぐ後に書いた文は、消えずに残る（戻した字は戻ったまま）", async ({ page }) => {
+  await newMarkdownBook(page)
+  const field = () => pane(page, "ソース").getByRole("textbox")
+  await field().click()
+  await page.keyboard.type("first")
+  await expect(field()).toHaveValue("first")
+  // 続けて書いた物の区切り（1 秒）を空けて、別の画面の履歴の段にする
+  await page.waitForTimeout(1200)
+  await page.keyboard.type("1234567890")
+  await expect(field()).toHaveValue("first1234567890")
+  // 前に書いた物が全部届いてから戻し、答えを待たずに続けて書く
+  await page.waitForTimeout(1500)
+  await page.keyboard.press("ControlOrMeta+z")
+  await page.keyboard.press("ControlOrMeta+End")
+  await page.keyboard.type("fin")
+  await expect(field()).toHaveValue("firstfin")
+  // 常駐が断れば、少し後に消える
+  await page.waitForTimeout(1500)
+  await expect(field()).toHaveValue("firstfin")
+  await page.reload()
+  await expect(pane(page, "プレビュー")).toContainText("firstfin")
+})
+
 test("ページの設定のテーマは、マークダウンのページが選べるテーマ（標準と GitHub 風）だけを並べ、GitHub 風にすると描いた文書の字が大きくなる", async ({
   page,
 }) => {
