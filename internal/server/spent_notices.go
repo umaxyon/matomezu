@@ -5,7 +5,11 @@ package server
 // 渡さずに捨てたら、催促した覚えも消す（AI はまだ聞いていないので、また同じ様子になれば催促する）。
 // 後の 1 通が代わった常駐メッセージ（message_host.go の replaceHostHeld）の、渡せずに戻った物もここで捨てる
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/umaxyon/matomezu/internal/engine"
+)
 
 // untouched は、知らせ it を、まだ AI に何も渡していないか。通り道に貸している物・「届いた」だけを渡した物・決まり文で会話を起こした物は、
 // AI が中身を取りに来るので違う。呼び出しの結果に載せて、渡ったかを確かめている物も違う。
@@ -75,8 +79,12 @@ func (h *Hub) mergeNudgeSpentLocked(it wakeItem) bool {
 	if it.mergeOf == nil || room == "" {
 		return true
 	}
-	nudge, _, _, work, err := h.engine.WorkroomMergeNudge(room, h.stallFactsLocked(it.participant, true), it.mergeOf.Branch, hubSource{h})
-	if err != nil {
+	var nudge bool
+	var work *engine.WorkKey
+	if h.unlessResting(restWork, func() (err error) {
+		nudge, _, _, work, err = h.engine.WorkroomMergeNudge(room, h.stallFactsLocked(it.participant, true), it.mergeOf.Branch, hubSource{h})
+		return err
+	}) != nil {
 		return false
 	}
 	return !nudge || work == nil || *work != it.mergeOf.Work

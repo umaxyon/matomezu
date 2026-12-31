@@ -22,10 +22,8 @@ package server
 
 import (
 	"encoding/json"
-	"fmt"
 	"math"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -55,16 +53,19 @@ func joinedText(workroom string) string {
 // limit は、AI のプログラムが名乗った、この文の全体の字数の上限（0 は上限なし）。続ける中身を、収まるよう一覧から、足りなければ長いページの中身から落とす。h.mu を持って呼ぶ
 func (h *Hub) joinedTextHeld(s participantRecord, rooms []workroomRecord, limit int) string {
 	text := joinedText(roomName(rooms, s.Workroom))
-	if d, ok := h.myWorkdeskHeld(s.Workroom); ok && d.ForAI != "" {
-		text += "\n" + aiwire.MarkLines(d.ForAI)
-	}
+	desk, missing := h.deskLinesHeld(s.Workroom)
+	text += desk
 	budget := math.MaxInt32
 	if limit > 0 {
 		// 前の会話から移したときは頭に carriedText が付くので、それも数えて収める
 		budget = limit - utf8.RuneCountInString(carriedText+"\n"+text+"\n")
 	}
 	// ノートや作業の行に必要な字数を先に見て、長い指示だけ全文を引く案内にする。
-	parts := h.instructionsHeld("all", s)
+	parts, ok := h.instructionsHeld("all", s)
+	if line := "\n" + instructionsMissing; !ok && utf8.RuneCountInString(line) <= budget {
+		text += line
+		budget -= utf8.RuneCountInString(line)
+	}
 	b := h.joinedBriefingOrMissing(s.Workroom, budget)
 	extra := instructionLines(parts, "\n", budget-utf8.RuneCountInString(b))
 	if len(parts) > 0 && extra == "" {
@@ -75,11 +76,33 @@ func (h *Hub) joinedTextHeld(s participantRecord, rooms []workroomRecord, limit 
 		}
 	}
 	text += extra
+	if line := briefingMissing + "\n"; missing && b != briefingMissing && utf8.RuneCountInString(line+b+extra) <= budget {
+		b = strings.TrimSpace(line + b)
+	}
 	if b != "" {
 		text += "\n" + b
 	}
 	return text
 }
+
+// deskLinesHeld は、参加を伝える文に続ける、ワークルーム room の作業机の文（無ければ空）と、読めなかったか（h.mu を持って呼ぶ）
+func (h *Hub) deskLinesHeld(room string) (lines string, missing bool) {
+	if room == "" {
+		return "", false
+	}
+	var d engine.MyWorkdesk
+	err := h.unlessResting(restWork, func() (err error) {
+		d, err = h.engine.MyWorkdesk(room, h.folderRowsHeld(), hubSource{h})
+		return err
+	})
+	if err != nil || d.ForAI == "" {
+		return "", err != nil
+	}
+	return "\n" + aiwire.MarkLines(d.ForAI), false
+}
+
+// instructionsMissing は、プラグインの指示を作れなかったときに、参加を伝える文で代わりに渡す文（黙って抜くと、AI は無い物と読むため）
+const instructionsMissing = "matomezu could not make the instructions that plugins give you here; there may be instructions you do not see. Tell the user that this failed."
 
 // joinedBriefingHeld は、ワークルーム room の AI に、参加を伝える文に続けて渡す文（engine.JoinedBriefing。ワークルーム自身のワーカーブックのノートなど）。
 // budget はこの文に使える字数、part は組む所。ワークルームに入っていなければ空、エンジンが答えなければ ok が false（h.mu を持って呼ぶ）
@@ -93,12 +116,14 @@ func (h *Hub) joinedBriefingHeld(room string, budget int, part engine.BriefingPa
 		}
 		return h.assemble(id), true
 	}
-	text, err := h.engine.JoinedBriefing(h.settings, room, h.folderRowsHeld(), max(budget, 0), part, hubSource{h}, bookOf)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "could not tell the workroom", room, "what its own book holds:", err)
-		return "", false
+	if _, rests := h.resting(restWork, time.Now()); rests {
+		return "", false // この文も作業を読むので、終わらない
 	}
-	return text, true
+	err := h.unlessResting(restBriefing, func() (err error) {
+		text, err = h.engine.JoinedBriefing(h.settings, room, h.folderRowsHeld(), max(budget, 0), part, hubSource{h}, bookOf)
+		return err
+	})
+	return text, err == nil
 }
 
 // joinedBriefingOrMissing は、参加を伝える文に続ける joinedBriefingHeld の全部。エンジンが答えなければ briefingMissing（字数 budget に収まらなければ空）
@@ -330,7 +355,12 @@ func (h *Hub) participantTitlesHeld(id string) engine.WorkTitles {
 
 func (h *Hub) titlesHeld(room, name string) engine.WorkTitles {
 	if name != "" {
-		if titles, ok, err := h.engine.TitlesForWork(h.settings, h.userLangHeld(), room, name, hubSource{h}); err == nil && ok {
+		var titles engine.WorkTitles
+		var ok bool
+		if err := h.unlessResting(restWork, func() (err error) {
+			titles, ok, err = h.engine.TitlesForWork(h.settings, h.userLangHeld(), room, name, hubSource{h})
+			return err
+		}); err == nil && ok {
 			return titles
 		}
 	}

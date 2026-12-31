@@ -92,7 +92,7 @@ func (h *Hub) checkStallsLocked(now time.Time) ([]engine.HostPerform, error) {
 	occupant := h.occupants(records)
 	seen := map[string]bool{}
 	// 時間切れになったら、残りの参加者の印は変えない（ワークルームにいない参加者の覚えは、下で捨てる）
-	resting, stopped := h.clockResting(clockStalls, now)
+	resting, stopped := h.resting(restStalls, now)
 	failed := false
 	for room, p := range occupant {
 		seen[p] = true
@@ -110,7 +110,7 @@ func (h *Hub) checkStallsLocked(now time.Time) ([]engine.HostPerform, error) {
 		if err != nil {
 			// この参加者の印は変えず、時間切れでなければ、ほかの参加者を続ける
 			fmt.Fprintf(os.Stderr, "%s could not tell whether %s is stalled: %v\n", stamp(), p, err)
-			failed, stopped = true, h.clockStopped(clockStalls, err, now)
+			failed, stopped = true, h.restStopped(restStalls, err, now)
 			continue
 		}
 		rooms = append(rooms, engine.WaitNudgeRoom{Workroom: room, Facts: facts})
@@ -146,16 +146,16 @@ func (h *Hub) checkStallsLocked(now time.Time) ([]engine.HostPerform, error) {
 		return nil, nil
 	}
 	if !failed {
-		h.clockEnded(clockStalls, now)
+		h.restEnded(restStalls, now)
 	}
-	if _, resting := h.clockResting(clockWaitNudges, now); resting {
+	if _, resting := h.resting(restWaitNudges, now); resting {
 		return nil, nil
 	}
 	performs, err := h.engine.WaitNudges(rooms, now, hubSource{h})
 	if err == nil {
-		h.clockEnded(clockWaitNudges, now)
+		h.restEnded(restWaitNudges, now)
 	} else {
-		h.clockStopped(clockWaitNudges, err, now)
+		h.restStopped(restWaitNudges, err, now)
 	}
 	return performs, err
 }
@@ -165,9 +165,7 @@ func (h *Hub) HeardTurnBranch(sessionID string, p aiProgram, b aiwire.TurnBranch
 	var err error
 	herr := h.heardHook(sessionID, p, func(_ []participantRecord, ids []string) bool {
 		for _, id := range ids {
-			if e := h.mergeNudgeLocked(id, b); e != nil {
-				err = e
-			}
+			h.mergeNudgeLocked(id, b)
 		}
 		return false
 	})
@@ -179,56 +177,61 @@ func (h *Hub) HeardTurnBranch(sessionID string, p aiProgram, b aiwire.TurnBranch
 
 // mergeNudgeLocked は、ターンを終えた参加者 p のワークルームが作業中で、p が利用者を待っておらず、ブランチ b にほかのブランチにもリモートにも無いコミットがあれば、
 // マージを催促する（同じ作業と先頭のコミットの組には続けて催促しない。h.mu を持って呼ぶ）。催促したら停滞の知らせを重ねない（停滞を知らせた覚えを立て、AI がツールを使えば消える）
-func (h *Hub) mergeNudgeLocked(p string, b aiwire.TurnBranch) error {
+func (h *Hub) mergeNudgeLocked(p string, b aiwire.TurnBranch) {
 	room := h.actorOfParticipantHeld(p).Workroom
 	if room == "" {
-		return nil
+		return
 	}
 	if b.Only <= 0 || b.Head != h.stalls[p].mergeNudged.head {
 		h.dropMergeNudgeLocked(p) // 取り込まれたか先頭が進んだので、前の先頭への催促は合わない
 	}
 	if b.Only <= 0 || b.Head == "" {
-		return nil
+		return
 	}
 	st := h.stalls[p]
 	facts := h.stallFactsLocked(p, true)
 	// その作業にまだ今の作業を続けるよう促していないなら、マージを催促しない（ターンの終わりの問いで促す文が取り込みの事も言う。そのターンに促せなければ、催促は促したあとのターンに遅れる）
-	goOn, _, _, started, err := h.engine.WorkroomGoOnNudge(room, facts, hubSource{h})
+	goOn, _, _, started, err := h.readGoOnNudgeLocked(room, facts)
 	if err != nil {
-		return err
+		return // 次のターンの終わりに
 	}
 	if goOn && started != nil && !st.goOnNudged[*started] {
-		return nil
+		return
 	}
-	nudge, notice, plugin, work, err := h.engine.WorkroomMergeNudge(room, facts, engine.BranchFacts{Branch: b.Branch, Only: b.Only}, hubSource{h})
-	if err != nil || !nudge || work == nil {
+	var nudge bool
+	var notice, plugin string
+	var work *engine.WorkKey
+	if h.unlessResting(restWork, func() (err error) {
+		nudge, notice, plugin, work, err = h.engine.WorkroomMergeNudge(room, facts, engine.BranchFacts{Branch: b.Branch, Only: b.Only}, hubSource{h})
 		return err
+	}) != nil || !nudge || work == nil {
+		return
 	}
 	to := mergeNudge{work: *work, head: b.Head}
 	if st.mergeNudged == to {
-		return nil
+		return
 	}
 	st.mergeNudged = to
 	st.noticed = true
 	h.setStallLocked(p, st)
 	h.replaceNudgeLocked(wakeItem{participant: p, kind: wakeMerge, line: pluginHostLine(plugin, notice), mergeOf: &mergeOf{Work: *work, Branch: engine.BranchFacts{Branch: b.Branch, Only: b.Only}}})
-	return nil
+	return
 }
 
 // goOnNudgeLocked は、ターンを終えようとする参加者 p のワークルームが作業中で、p が利用者を待っていなければ、今の作業を続けるよう促す文（AI に渡す 1 行。無ければ空）。
 // 作業ごとに 1 度だけ促し（促すまでは、その作業にマージを催促しない。mergeNudgeLocked）、促したら停滞の知らせを重ねない（停滞を知らせた覚えを立て、AI がツールを使えば消える）。h.mu を持って呼ぶ
-func (h *Hub) goOnNudgeLocked(p string) (string, error) {
+func (h *Hub) goOnNudgeLocked(p string) string {
 	room := h.actorOfParticipantHeld(p).Workroom
 	if room == "" {
-		return "", nil
+		return ""
 	}
-	nudge, notice, plugin, work, err := h.engine.WorkroomGoOnNudge(room, h.stallFactsLocked(p, true), hubSource{h})
+	nudge, notice, plugin, work, err := h.readGoOnNudgeLocked(room, h.stallFactsLocked(p, true))
 	if err != nil || !nudge || work == nil {
-		return "", err
+		return ""
 	}
 	st := h.stalls[p]
 	if st.goOnNudged[*work] {
-		return "", nil
+		return ""
 	}
 	nudged := map[engine.WorkKey]bool{*work: true}
 	for k := range st.goOnNudged {
@@ -237,7 +240,16 @@ func (h *Hub) goOnNudgeLocked(p string) (string, error) {
 	st.goOnNudged = nudged
 	st.noticed = true
 	h.setStallLocked(p, st)
-	return pluginHostLine(plugin, notice) + h.noticeSuffixHeld("stall", "", p), nil
+	return pluginHostLine(plugin, notice) + h.noticeSuffixHeld("stall", "", p)
+}
+
+// readGoOnNudgeLocked は、ワークルーム room の続行催促を読む（休みの間は読まずに err。h.mu を持って呼ぶ）
+func (h *Hub) readGoOnNudgeLocked(room string, facts engine.StallFacts) (nudge bool, notice, plugin string, work *engine.WorkKey, err error) {
+	err = h.unlessResting(restWork, func() (err error) {
+		nudge, notice, plugin, work, err = h.engine.WorkroomGoOnNudge(room, facts, hubSource{h})
+		return err
+	})
+	return nudge, notice, plugin, work, err
 }
 
 // stallFactsLocked は、参加者 p の、常駐だけが知る様子（alive は生きているか。h.mu を持って呼ぶ）
@@ -324,9 +336,11 @@ func (h *Hub) askingMovedLocked(p string, stalled, asking bool) {
 // userTalkedOnLocked は、ワークルーム room の参加者 p に利用者トリガートークがあったので、そのときの作業のレコードを覚え、自動判定の断りを忘れる（h.mu を持って呼ぶ）
 func (h *Hub) userTalkedOnLocked(p, room string) {
 	h.forgetDenialsLocked(p)
-	key, err := h.engine.WorkroomWorkKey(room, hubSource{h})
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "%s could not read the work of %s: %v\n", stamp(), p, err)
+	var key *engine.WorkKey
+	if h.unlessResting(restWork, func() (err error) {
+		key, err = h.engine.WorkroomWorkKey(room, hubSource{h})
+		return err
+	}) != nil {
 		return
 	}
 	st := h.stalls[p]

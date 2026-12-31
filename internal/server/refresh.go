@@ -523,19 +523,15 @@ func (h *Hub) TurnEndDue(session string) (string, error) {
 		}
 		h.signalWakes(id)
 	} else if room := h.actorOfParticipantHeld(id).Workroom; room != "" && slices.Contains(modes, aiwire.RefreshClear) && h.deniedLocked(id) == nil {
-		due, _, err := h.engine.HandoffDue(room, hubSource{h})
+		due, _, err := h.readHandoffHeld(room)
 		if err != nil {
-			return "", err
+			return "", nil // 会話を空にするはずの AI に続けるよう言うかもしれないので、続行催促もしない（どれも次のターンの終わりに）
 		}
 		if due.Text != "" {
 			return pluginHostLine(due.Plugin, due.Text), nil
 		}
 	}
-	start, err := h.goOnNudgeLocked(id)
-	if err != nil {
-		return failed, err
-	}
-	return strings.TrimSpace(failed + "\n" + start), nil
+	return strings.TrimSpace(failed + "\n" + h.goOnNudgeLocked(id)), nil
 }
 
 // handoffAheadHeld は、参加者 id に、前の作業の事とノートを書いて会話のクリアを頼む文を今渡すなら、その頼み（h.mu を持って呼ぶ）。
@@ -559,17 +555,25 @@ func (h *Hub) handoffDueHeld(id string) (engine.Handoff, bool, error) {
 	if room == "" {
 		return engine.Handoff{}, false, nil
 	}
-	due, ok, err := h.engine.HandoffDue(room, hubSource{h})
+	due, ok, err := h.readHandoffHeld(room)
 	if err != nil {
 		if h.handoffUnread == nil {
 			h.handoffUnread = map[string]bool{}
 		}
 		h.handoffUnread[id] = true
-		fmt.Fprintf(os.Stderr, "%s could not read the handoff of %s: %v\n", stamp(), id, err)
 		return engine.Handoff{}, false, err
 	}
 	delete(h.handoffUnread, id)
 	return due, ok, nil
+}
+
+// readHandoffHeld は、ワークルーム room の会話を空にする頼みを読む（休みの間は読まずに err。h.mu を持って呼ぶ）
+func (h *Hub) readHandoffHeld(room string) (due engine.Handoff, ok bool, err error) {
+	err = h.unlessResting(restWork, func() (err error) {
+		due, ok, err = h.engine.HandoffDue(room, hubSource{h})
+		return err
+	})
+	return due, ok, err
 }
 
 // handoffGone は、キューの会話を空にする頼み it が、もう要らないか（空にする頼みを受けた・前の作業が替わった・無くなった・自動判定の断りで止まった。h.mu を持って呼ぶ）。

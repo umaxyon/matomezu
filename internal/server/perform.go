@@ -135,6 +135,12 @@ func (h *Hub) performHeld(p Perform) (Performed, []pendingReceive, error) {
 	h.actionNow = laterThan(h.actionNow, time.Now())
 	in := engine.Input{CatalogValue: p.catalogValue, Actions: stamped(p.Actions, h.actionNow), Settings: h.settings, UserLang: h.userLangHeld(), Actor: h.actorOfHeld(p), TimeoutSec: p.TimeoutSec, Received: p.chain.received, TalkedWorkroom: p.talkedWorkroom}
 	if err := h.performInputs(&in); err != nil {
+		if _, detail := timedOutRefusal("finding what the action needs", p.Actions[0].Action, err); detail != "" {
+			done := Performed{OK: false, Reason: reasonRefused, Kind: engine.KindTimedOut, Detail: detail}
+			h.remember(p.Key, done)
+			h.ack(p, done)
+			return done, nil, nil
+		}
 		return Performed{}, nil, err
 	}
 	in.Watched = h.watched()
