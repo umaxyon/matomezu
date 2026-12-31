@@ -97,7 +97,8 @@ func TestAStallCheckThatDoesNotEndRests(t *testing.T) {
 		return hub.clockStops[clockKey{clockStalls, "ex9"}]
 	}
 	hub.mu.Lock()
-	hub.stalls["gone"] = stallNote{}
+	hub.setStallLocked("gone", stallNote{})
+	hub.setStallLocked(a, hub.stalls[a])
 	hub.mu.Unlock()
 	if got := check(0); got.times != 1 || hub.ParticipantLive()[a].Stalled {
 		t.Fatalf("after the first stop = %+v", got)
