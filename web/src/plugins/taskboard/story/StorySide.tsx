@@ -115,7 +115,7 @@ export function StorySide({
     const id = added.ok ? (added.result as { story?: string } | undefined)?.story : undefined
     if (id) onAdded(id)
   }
-  // 本文は書きかけ置き場にも預ける（読み直したあと、同じストーリーを開くと戻る）。戻した本文は、ストーリーなら書いている途中の形で出す
+  // 本文は書きかけ置き場にも預ける（読み直したあと、同じストーリーを開くと戻る）。戻した本文は、直せるストーリーなら書いている途中の形で出す
   // （入力Form を閉じたままだと、レコードにそろえるときに消える）。未登録のストーリーカードは、名前を書けるように閉じたまま持ち、足すときに付ける
   useHoldUnfinished(
     kit,
@@ -129,7 +129,7 @@ export function StorySide({
     draft.body,
     body => {
       setDraft(d => ({ ...d, body }))
-      if (story && body !== values.body) begin("body")
+      if (story && canEdit && body !== values.body) begin("body")
     },
   )
   // 詳細にアンカーを付ける（鳥ツールで押すか囲むと、伝言はストーリーに付き、スタンドは詳細のそばに出る）

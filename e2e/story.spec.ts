@@ -336,7 +336,7 @@ test("右の枠: 本文を書いている間は、AI がそのストーリーを
   await area.fill("書きかけ")
   await page.reload()
   await boardEntered(board)
-  if (!(await side.isVisible())) await card.click()
+  await card.click()
   await expect(area).toHaveValue("書きかけ")
   await area.blur()
   await expect(side.getByText("書きかけ", { exact: true })).toBeVisible()
