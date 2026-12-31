@@ -85,3 +85,25 @@ func TestServesApp(t *testing.T) {
 		}
 	}
 }
+
+func TestAppConversations(t *testing.T) {
+	const a = "01a29c14-a0b2-7aa3-814f-4702574982ec"
+	const b = "01a29c17-28de-7a61-9264-126ef06da4bd"
+	home := t.TempDir()
+	locks := filepath.Join(home, "thread-writer-locks")
+	files := []string{
+		filepath.Join(home, a+".lock"),
+		filepath.Join(locks, "bad.lock"),
+		filepath.Join(locks, b+".lock.tmp"),
+		filepath.Join(locks, b),
+		filepath.Join(home, "sessions", "rollout-time-"+a+".jsonl"),
+	}
+	if got := AppConversations(files); len(got) != 0 {
+		t.Fatalf("unrelated files: %v", got)
+	}
+	first := filepath.Join(locks, a+".lock")
+	files = append(files, first, filepath.Join(locks, b+".lock"), first)
+	if got := AppConversations(files); len(got) != 2 || got[0] != a || got[1] != b {
+		t.Fatalf("two conversations: %v", got)
+	}
+}
