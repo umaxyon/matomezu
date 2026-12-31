@@ -6,7 +6,7 @@ import { REPOSITORY } from "../npm-pack/manifest"
 export const RELEASE_ENVIRONMENT = "release"
 
 /** GitHub の API（environments の一覧）の答えのうち、使う所 */
-export type Environments = {
+type Environments = {
   environments?: { name: string; protection_rules?: { type: string; reviewers?: unknown[] }[] }[]
 }
 
