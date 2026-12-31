@@ -8,10 +8,39 @@
     if (-not [Environment]::Is64BitOperatingSystem) { throw 'matomezu needs 64-bit Windows.' }
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
+    # Gets $url (into $file, or as the answer in JSON), only over https or from this PC, and so for every redirect:
+    # the registry also says which sha512 is right, so whoever changes a plain answer on the way chooses the program
+    function Get-Safely([string]$url, [string]$file) {
+        $at = $null
+        for ($i = 0; $i -lt 10; $i++) {
+            if (-not [Uri]::TryCreate($at, $url, [ref]$at) -or -not $at.IsAbsoluteUri) { throw 'The address to download from is not a URL (see npm_config_registry).' }
+            if ($at.Scheme -ne 'https' -and -not ($at.Scheme -eq 'http' -and $at.IsLoopback)) {
+                throw "$($at.Scheme)://$($at.Authority) is not used: matomezu is downloaded only over https (or from this PC)."
+            }
+            $request = [Net.WebRequest]::Create($at)
+            $request.AllowAutoRedirect = $false
+            $request.UserAgent = 'matomezu-install'
+            $response = $request.GetResponse()
+            try {
+                if ([int]$response.StatusCode -ge 300) {
+                    $url = $response.Headers['Location']
+                    if (-not $url) { throw "$($at.Scheme)://$($at.Authority) gave no file." }
+                    continue
+                }
+                $body = $response.GetResponseStream()
+                if (-not $file) { return (New-Object IO.StreamReader($body, [Text.Encoding]::UTF8)).ReadToEnd() | ConvertFrom-Json }
+                $out = [IO.File]::Create($file)
+                try { $body.CopyTo($out) } finally { $out.Dispose() }
+                return
+            } finally { $response.Dispose() }
+        }
+        throw 'Too many redirects.'
+    }
+
     $registry = 'https://registry.npmjs.org/'
     if ($env:npm_config_registry) { $registry = $env:npm_config_registry.TrimEnd('/') + '/' }
-    $version = (Invoke-RestMethod -UseBasicParsing "${registry}matomezu/latest").version
-    $dist = (Invoke-RestMethod -UseBasicParsing "${registry}@matomezu%2fcli-win32-x64/$version").dist
+    $version = (Get-Safely "${registry}matomezu/latest").version
+    $dist = (Get-Safely "${registry}@matomezu%2fcli-win32-x64/$version").dist
 
     $app = Join-Path $env:USERPROFILE '.matomezu\app'
     $had = Test-Path (Join-Path $app 'matomezu.exe')
@@ -28,7 +57,7 @@
     try {
         Write-Host "Downloading matomezu $version..."
         $tgz = Join-Path $tmp 'matomezu.tgz'
-        Invoke-WebRequest -UseBasicParsing $dist.tarball -OutFile $tgz
+        Get-Safely $dist.tarball $tgz
         $hex = (Get-FileHash -Algorithm SHA512 $tgz).Hash
         $bytes = [byte[]]@(for ($i = 0; $i -lt $hex.Length; $i += 2) { [Convert]::ToByte($hex.Substring($i, 2), 16) })
         if ($dist.integrity -cne ('sha512-' + [Convert]::ToBase64String($bytes))) { throw 'The download is not what the registry says it is (sha512 differs).' }
