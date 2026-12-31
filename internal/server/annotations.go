@@ -166,7 +166,7 @@ func (h *Hub) holdBookAnnotations(id string, body json.RawMessage) {
 }
 
 // broadcastRecordAnnotations は、アノテーションが変わったレコードの新しい並び changed を、全部のつながりに知らせる
-// （ビジターの窓には、見せる種類のレコードの、見せる種類の物だけ。h.mu を持って呼ぶ）
+// （ビジターの窓には、見せるレコードの、見せる種類の物だけ。h.mu を持って呼ぶ）
 func (h *Hub) broadcastRecordAnnotations(changed []engine.RecordAnnotations) {
 	shown, _ := h.visitorRecordAnnotations(changed).([]engine.RecordAnnotations)
 	for cid, c := range h.conns {

@@ -156,3 +156,68 @@ func appTarball(t *testing.T, exe []byte, v string) []byte {
 	}
 	return b.Bytes()
 }
+
+// install.ps1 は、https でもこのマシンでもない取り先（レジストリ・パッケージの URL・リダイレクトの先）からは、取りに行かずに終わる。このマシンの中のリダイレクトはたどる
+func TestInstallScriptRefusesAPlainSource(t *testing.T) {
+	t.Parallel()
+	exe, err := os.ReadFile(selfExecutable())
+	if err != nil {
+		t.Fatal(err)
+	}
+	pack := appTarball(t, exe, "2.0.0")
+	sum := sha512.Sum512(pack)
+	const plain = "http://user:secret@matomezu.invalid"
+	mux := http.NewServeMux()
+	registry := httptest.NewServer(mux)
+	t.Cleanup(registry.Close)
+	meta := func(root, tarball string) {
+		mux.HandleFunc(root, func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprintf(w, `{"version":"2.0.0","dist":{"tarball":"%s","integrity":"sha512-%s"}}`, tarball, base64.StdEncoding.EncodeToString(sum[:]))
+		})
+	}
+	mux.HandleFunc("/app.tgz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(pack) })
+	meta("/good/", registry.URL+"/app.tgz")
+	meta("/plain-tarball/", plain+"/app.tgz")
+	meta("/moved-tarball/", registry.URL+"/away/app.tgz")
+	mux.Handle("/away/", http.RedirectHandler(plain+"/app.tgz", http.StatusFound))
+	mux.HandleFunc("/moved/", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/good/x", http.StatusFound)
+	})
+	script, err := filepath.Abs(filepath.Join("..", "..", "install.ps1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const refused = "http://matomezu.invalid is not used"
+	for _, c := range []struct{ name, registry, want string }{
+		{"a plain registry", plain, refused},
+		{"a plain tarball", registry.URL + "/plain-tarball", refused},
+		{"a registry that moves to a plain one", registry.URL + "/away", refused},
+		{"a tarball that moves to a plain one", registry.URL + "/moved-tarball", refused},
+		{"not a URL", "matomezu.invalid/npm", "not a URL"},
+		{"moved inside this PC", registry.URL + "/moved", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			home, tmp := t.TempDir(), t.TempDir()
+			cmd := exec.Command("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script)
+			cmd.Env = append(os.Environ(), "USERPROFILE="+home, "TEMP="+tmp, "TMP="+tmp, "npm_config_registry="+c.registry, fakeAppEnv+"="+filepath.Join(tmp, "update.txt"))
+			out, err := cmd.CombinedOutput()
+			// 端末の幅で折り返された文をつなぐ
+			said := strings.Join(strings.Fields(string(out)), " ")
+			_, missing := os.Stat(filepath.Join(home, ".matomezu", "app", appExe))
+			if c.want == "" {
+				if err != nil || missing != nil {
+					t.Fatalf("not installed: %v, %v\n%s", err, missing, out)
+				}
+				return
+			}
+			if err == nil || missing == nil || !strings.Contains(said, c.want) {
+				t.Errorf("err %v, installed %v, want an error with %q:\n%s", err, missing == nil, c.want, out)
+			}
+			if strings.Contains(said, "secret") {
+				t.Errorf("the password in the URL was shown:\n%s", out)
+			}
+		})
+	}
+}
