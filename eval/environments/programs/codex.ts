@@ -117,21 +117,13 @@ export const codexDesktop: EnvProgram = {
   window: {
     opened: async (s, _, again) => {
       if (!again) {
-        // 仕事の種類の 1 つ目 → 「続ける」→「スキップ」→「ChatGPT へ移動」
+        // 仕事の種類の 1 つ → 「続ける」。外につながらない回の画面で、つながる回とは配置も言葉も違う
         await s.until(538, 670, "dark", 120_000)
         await s.settled()
         await Bun.sleep(3_000) // 出てすぐは押せない
         await s.click(543, 676)
-        await s.click(254, 403)
-        await s.until(500, 734, "dark")
-        await s.click(640, 734)
-        await s.until(500, 734, "light")
-        await Bun.sleep(3_000) // 返事が少しずつ出る
-        await s.settled()
-        await s.click(640, 735)
-        await s.until(574, 447, "dark")
-        await s.settled()
-        await s.click(762, 458)
+        await s.clickUntil([[477, 360]], 500, 584, "dark")
+        await s.clickUntil([[640, 584]], 500, 584, "light")
       }
       await Bun.sleep(3_000)
       await s.settled()
@@ -141,7 +133,7 @@ export const codexDesktop: EnvProgram = {
         await s.click(120, 335)
         await s.settled()
       }
-      await s.click(760, 731)
+      await (again ? s.click(760, 731) : s.click(700, 366))
     },
     closing: s => s.click(1264, 18),
     compact: ["/compact"],

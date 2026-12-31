@@ -165,6 +165,51 @@ func TestWakesCloseWhenFailuresGoOn(t *testing.T) {
 	}
 }
 
+// 会話の読み取りの失敗は、会話を読めれば数え直す。起こす頼みの失敗は、間に起こさずに終わった回があっても、起こせるまで数え続ける
+func TestWakesDeliverCountsAgain(t *testing.T) {
+	t.Parallel()
+	busy := refuseWith(http.StatusServiceUnavailable, `{"code":"unavailable"}`)
+	open := listing(map[string]map[string]any{"C": {"lastEventId": "7"}})
+	running := listing(map[string]map[string]any{"C": {"lastEventId": "7", "status": sessionRunning}})
+	for _, c := range []struct {
+		name         string
+		look, send   int // 前から続いている失敗の数
+		refuse       http.HandlerFunc
+		between, now http.HandlerFunc
+		done         bool
+	}{
+		{"read between", failTries - 1, 0, nil, running, busy, false},
+		{"no such conversation between", failTries - 1, 0, nil, listing(nil), busy, false},
+		{"reading goes on failing", failTries - 2, 0, nil, busy, busy, true},
+		{"waking goes on failing around a turn", 0, failTries - 1, busy, running, open, true},
+		{"woken between", 0, failTries - 1, nil, open, busy, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			f := &fakeDaemon{list: c.between, refuse: c.refuse}
+			since := time.Now().Add(-failMost)
+			k := &Wakes{
+				Daemon:    f.serve(t),
+				Decorate:  func([]string) TurnDecoration { return nil },
+				Failing:   func(error) {},
+				Closed:    func(bool, error) {},
+				lookFails: failing{since: since, times: c.look},
+				sendFails: failing{since: since, times: c.send},
+			}
+			w := aiwire.WakeOut{Line: 1, ID: "2", Session: "C"}
+			k.Deliver(w)
+			if k.Done() {
+				t.Fatal("done too early")
+			}
+			f.list = c.now
+			k.Deliver(w)
+			if k.Done() != c.done {
+				t.Errorf("done %v", k.Done())
+			}
+		})
+	}
+}
+
 func TestWakesOn(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

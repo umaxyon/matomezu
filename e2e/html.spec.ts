@@ -2,10 +2,11 @@
 // リンクは親が扱う（外のリンクは新しいタブ、#… は文書の中へスクロール）。鳥ツールで字を選ぶと、そのそばにスタンドが出て、伝言は原文の字の所に付く。
 // 検索の当たりは枠の中で光る。右クリックで HTML のページのメニューが出て、枠の中を押すと閉じる。右ボタンの長押しで右プレスメニューが出る。
 // 紙は置かないが、スクロールする所（base/scroll-surface）で、ミニマップと拡大縮小が使える
-import { testBook, testPage } from "../test/lineup"
+import { drawingPage, testBook, testPage } from "../test/lineup"
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { afterFrames } from "./helpers/frames"
 import { noteText, tellStand } from "./helpers/note"
+import { addBox, items } from "./helpers/paper"
 import { countDrags, dragSelect } from "./helpers/text-drag"
 import { picker, switchTool } from "./helpers/tool-picker"
 import { openFirstBook } from "./helpers/url"
@@ -406,4 +407,41 @@ test("倍率を変えても、#… のリンクと検索の当たりは、その
   const dialog = page.getByRole("dialog", { name: "検索ダイアログ" })
   await dialog.getByRole("textbox").first().fill("明日")
   await expect.poll(() => shown("b")).toBe(true)
+})
+
+test.describe("テキストFormのあるページ", () => {
+  test.use({
+    books: [
+      testBook("b1", "メモ", [
+        testPage("@matomezu/html:html", "h1", {
+          title: "説明",
+          orientation: "portrait",
+          html: '<p>名前</p><input value="">',
+        }),
+        drawingPage("d1", { title: "図" }),
+      ]),
+    ],
+  })
+
+  test("枠の中のテキストFormで打ったキーは字になり、ステージのキー（右プレスメニュー・元に戻す）として働かない", {
+    tag: "@chromium",
+  }, async ({ page }) => {
+    await openFirstBook(page)
+    const tab = (name: string) => page.locator("[data-page-tabs]").getByText(name, { exact: true })
+    await tab("図").click()
+    await addBox(page, 200, 150, "残す箱")
+    await tab("説明").click()
+    const field = frameOf(page).locator("input")
+    await field.click()
+    await page.keyboard.type("ab cd")
+    await expect(field).toHaveValue("ab cd")
+    await expect(picker(page)).toHaveCount(0)
+    await page.keyboard.press("ControlOrMeta+a")
+    await page.keyboard.type("x")
+    await expect(field).toHaveValue("x")
+    await page.keyboard.press("ControlOrMeta+z")
+    await expect(field).not.toHaveValue("x")
+    await tab("図").click()
+    await expect(items(page)).toHaveText("残す箱")
+  })
 })

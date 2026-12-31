@@ -331,6 +331,37 @@ test("ソースのペインで Mod+Z で戻すと、自分が書いた所だけ�
   await expect(field()).toHaveValue("AI の行\n# 見出し")
 })
 
+test("ソースのペインで Mod+Z のすぐ後に書いた文は、消えずに残る（戻した字は戻ったまま）", async ({ page }) => {
+  const ai = await joinedAiAuth()
+  await page.clock.install()
+  await newMarkdownBook(page)
+  const field = () => pane(page, "ソース").getByRole("textbox")
+  const view = (await (await page.request.get("/api/ai/view", { headers: ai })).json()) as {
+    entry: { id: string }
+    page: string
+  }
+  const stored = async () => {
+    const got = (await (await page.request.get(`/api/ai/books/${view.entry.id}`, { headers: ai })).json()) as {
+      book: { lineup: unknown[] }
+    }
+    return pageIn<{ text?: string }>(got.book, view.page)?.text
+  }
+  await field().click()
+  // 画面の履歴の段は書く間の長さで切れるので、時計を止めて書き、段を分けたい所で進める
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+  await page.keyboard.type("first")
+  await expect.poll(stored).toBe("first")
+  await page.clock.fastForward(2000)
+  await page.keyboard.type("1234567890")
+  await expect.poll(stored).toBe("first1234567890")
+  // 元に戻すの答えを待たずに、続けて書く
+  await page.keyboard.press("ControlOrMeta+z")
+  await page.keyboard.press("ControlOrMeta+End")
+  await page.keyboard.type("fin")
+  await expect.poll(stored).toBe("firstfin")
+  await expect(field()).toHaveValue("firstfin")
+})
+
 test("ページの設定のテーマは、マークダウンのページが選べるテーマ（標準と GitHub 風）だけを並べ、GitHub 風にすると描いた文書の字が大きくなる", async ({
   page,
 }) => {
