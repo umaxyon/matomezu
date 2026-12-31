@@ -193,13 +193,18 @@ type PathLook = {
 }
 
 // askCmd は、npm の Windows の入口 cmd に、本体の実行ファイルの場所を聞く（Node は .cmd をシェル無しで動かせないので、cmd.exe を通す）。
-// 名前だけで起動すると、Windows では今のフォルダ（利用者のプロジェクト）の物が先に動くので、場所で起動する（gitProgram も）
+// 名前だけで起動すると、Windows では今のフォルダ（利用者のプロジェクト）の物が先に動くので、場所で起動する（gitProgram も）。
+// 入口が名前で起動する node も、cmd.exe が今のフォルダから探さないようにする
 const askCmd = (cmd: string) =>
   new Promise<string>(resolve => {
     execFile(
       join(process.env.SystemRoot ?? "C:\\Windows", "System32", "cmd.exe"),
       ["/d", "/s", "/c", `""${cmd}" opencode executable"`],
-      { ...COMMAND, windowsVerbatimArguments: true },
+      {
+        ...COMMAND,
+        env: { ...process.env, NoDefaultCurrentDirectoryInExePath: "1" },
+        windowsVerbatimArguments: true,
+      },
       (err, stdout) => resolve(err ? "" : String(stdout).trim()),
     )
   })
