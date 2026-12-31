@@ -21,7 +21,8 @@ import { Watched } from "./tool/processes"
 import { FAKE_STEPS, REAL_STEPS, type Result, report, type Step, STEPS, stopsAt, verdict } from "./tool/steps"
 import { EnvUser } from "./tool/user"
 import { openScreen } from "./tool/xvfb"
-import { readRuns, RUNS, versionIn } from "./updates/page"
+import { versionIn } from "./updates/page"
+import { localRuns, RUNS } from "./updates/runs"
 
 const PROGRAMS: Record<string, EnvProgram> = {
   "claude-terminal": claudeTerminal,
@@ -302,7 +303,7 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
       const { failed, missing } = verdict(steps, results)
       const dir = queueDir(commonDir(repo))
       const now = { version: versionIn(about.version), failed: failed.length > 0 ? failed : missing, at: new Date().toISOString(), commit: head }
-      writeAtomic(join(dir, RUNS), { ...readRuns(dir), [`${name}-${OS}`]: now })
+      writeAtomic(join(dir, RUNS), { ...localRuns(dir), [`${name}-${OS}`]: now })
     }
     console.log(`\n${text}\n記録: ${place.dir}`)
     if (kept) throw kept
