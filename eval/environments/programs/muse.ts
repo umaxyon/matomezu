@@ -7,11 +7,11 @@ const program = () => process.env.EVAL_MUSE ?? Bun.which("muse") ?? "muse"
 let base = ""
 
 export const museTerminal = inTerminal({
-  title: "WSL の Muse Code 端末版",
+  title: "Muse Code 端末版",
   plugin: "リポジトリの clients/muse の写しを muse plugins install で入れて承認した（npm からの導入は確かめていない）",
   program,
   command: (_, session) =>
-    `${program()}${session ? ` resume ${session}` : ""} --provider meta --base-url ${base} --model fake --trust-workspace --disable-approval`,
+    [program(), ...(session ? ["resume", session] : []), "--provider", "meta", "--base-url", base, "--model", "fake", "--trust-workspace", "--disable-approval"],
   ready: screen => /^\s*[❯›⟩>]/m.test(screen) && !/esc to interrupt/i.test(screen),
   quit: "/exit",
   known: [{ asks: "Colors for your terminal's background", label: "Match my terminal" }],

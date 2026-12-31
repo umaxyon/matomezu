@@ -1,6 +1,6 @@
 // 版の更新のフック
 import { useMemo } from "react"
-import type { BundledPlugin, UpdateStatus } from "../../../store/host-state"
+import type { AiProgram, BundledPlugin, UpdateStatus } from "../../../store/host-state"
 import type { StaleBuild } from "../../../store/state"
 import { useInstance, useMatomezuState } from "../../../ui/store-context"
 
@@ -42,6 +42,13 @@ const checkOf = (s: UpdateStatus): UpdateCheck => ({
 export const useUpdateStatus = (): UpdateCheck | typeof NO_UPDATE_STATUS => {
   const status = useMatomezuState(s => s.updateStatus)
   return useMemo(() => (status ? checkOf(status) : NO_UPDATE_STATUS), [status])
+}
+
+// 更新した matomezu のフックを、利用者が承認し直すまで止めている AI のプログラム（無ければ空）
+export const useHooksStopped = (): readonly AiProgram[] => {
+  const stopped = useMatomezuState(s => s.updateStatus?.hooksStopped)
+  const programs = useMatomezuState(s => s.aiPrograms)
+  return useMemo(() => programs.filter(p => stopped?.includes(p.id)), [stopped, programs])
 }
 
 // 新しい版を今確かめるのをホストに頼む（結果は useUpdateStatus に入る）。頼めなければ投げる

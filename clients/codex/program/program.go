@@ -16,6 +16,9 @@ import (
 // HooksSendHost は、フックが AI のプログラムのプロセス id を添えるか
 const HooksSendHost = false
 
+// Name は、部品の組の名前（clients/codex）
+const Name = "codex"
+
 // JoinedMax は、参加を伝える文の字数の上限（常駐に名乗り、常駐が収める）。
 // hooks.json の UserPromptSubmit と SessionStart は、ほかの知らせも合わせて約 10,000 トークンまで受け取る。
 const JoinedMax = 9000
@@ -40,6 +43,19 @@ func UserTurn(meta []byte) string {
 
 // MetaOwnSession は、Codex が MCP のツールの呼び出しの _meta に添える、呼び出した会話自身の id の置き場所（JSON Pointer。サブエージェントの呼び出しなら、一番上の会話の id（/sessionId）と違う）
 const MetaOwnSession = "/threadId"
+
+// CallingSession は、Codex が MCP のツールの呼び出しに添えた _meta から、呼び出した会話の id を読む（サブエージェントの呼び出しか、読めなければ空）。
+// Codex は、フックを動かしていれば、その会話のツールの前のフックを終えてから呼び出す（0.180.0 で確かめた）
+func CallingSession(meta []byte) string {
+	var m struct {
+		Session string `json:"sessionId"`
+		Thread  string `json:"threadId"`
+	}
+	if json.Unmarshal(meta, &m) != nil || m.Session != m.Thread {
+		return ""
+	}
+	return m.Thread
+}
 
 // DeliverArgs は、起こす知らせを Codex の会話に渡すコマンドの、matomezu の実行ファイルに続く引数（Codex には裏で動かし続ける仕組みが無いので、MCP か matomezu run が立てる watch が渡す）
 var DeliverArgs = []string{"codex", "deliver"}

@@ -923,6 +923,10 @@ export const ZH_TW_BASE = {
   "@matomezu/base:⚠ Not working: its dependency {plugin} is off": "⚠ 無法運作：相依的 {plugin} 已關閉",
   "@matomezu/base:⚠ Not working: its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ 無法運作：相依的 {plugin} 為 v{version}，不符合 {range}",
+  "@matomezu/base:⚠ Turned off because it did not finish loading. Tell its maker":
+    "⚠ 因載入未能完成，已關閉。請告知其作者",
+  "@matomezu/base:⚠ Turned off because checking your data with it did not finish. Tell its maker":
+    "⚠ 因資料檢查未能完成，已關閉。請告知其作者",
   "@matomezu/base:⚠ It could not be turned on. Tell its maker. Ask the AI for the reason":
     "⚠ 無法開啟。請告知其作者。請詢問 AI 原因",
   "@matomezu/base:⚠ Not working: its dependencies form a loop": "⚠ 無法運作：相依關係形成循環",
@@ -1251,6 +1255,12 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Show the log": "顯示記錄",
   "@matomezu/base:Could not read the log": "無法讀取記錄",
   "@matomezu/base:The log is empty": "記錄是空的",
+  "@matomezu/base:{name} is not running matomezu's hooks": "{name} 沒有執行 matomezu 的掛鉤",
+  "@matomezu/base:See how to fix it in Updates in the settings": "解決方法請見設定中的「更新」",
+  "@matomezu/base:Type this in a terminal to trust them, then reopen the open {name} conversations":
+    "在終端機輸入以下內容以信任它們，然後重新開啟已開啟的 {name} 對話",
+  "@matomezu/base:In the desktop app, trust them in Plugins → matomezu → Hooks of Codex":
+    "在桌面版中，請在 Codex 的 Plugins → matomezu → Hooks 中信任它們",
   "@matomezu/base:Type this in a terminal to update": "在終端機輸入以下內容即可更新",
   "@matomezu/base:Database": "資料庫",
   "@matomezu/base:See database.json. SQLite and PostgreSQL can be used":

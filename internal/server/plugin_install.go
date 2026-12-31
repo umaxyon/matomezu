@@ -120,9 +120,9 @@ func (h *Hub) disablePlugin(id, reason string) (bool, error) {
 	}
 	if reason != "" {
 		if h.failed == nil {
-			h.failed = map[string]string{}
+			h.failed = map[string]pluginFailure{}
 		}
-		h.failed[id] = reason
+		h.failed[id] = pluginFailure{reason: reason}
 	}
 	if !off {
 		return false, nil

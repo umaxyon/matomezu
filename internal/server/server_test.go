@@ -528,7 +528,7 @@ func TestAddsReplacesAndRemovesPluginsWhileRunning(t *testing.T) {
 		t.Fatalf("catalog after removing = %s", c)
 	}
 	// 設定画面の追加プラグインの行に出す物: 外したプラグインのせいで読めない物の数
-	if _, got := send(t, "GET", s.URL+"/api/data", "", nil); !regexp.MustCompile(`"pluginProblems":\{"dropped":\[\],"owners":\{"[^"]+":\["ex2"\]\},"warned":\[\],"unmet":\{\},"failed":\{\}\}`).MatchString(got) {
+	if _, got := send(t, "GET", s.URL+"/api/data", "", nil); !regexp.MustCompile(`"pluginProblems":\{"dropped":\[\],"owners":\{"[^"]+":\["ex2"\]\},"warned":\[\],"unmet":\{\},"failed":\{\},"timedOut":\{\}\}`).MatchString(got) {
 		t.Fatalf("problems after removing = %s", got)
 	}
 	if got := perform(place); strings.Contains(got, `"ok":true`) {
@@ -547,7 +547,7 @@ func TestBooksAreKeptWithVersions(t *testing.T) {
 	s := newServer(t, nil)
 	// 起動したときに足したドキュメントは除いて比べる
 	if code, body := send(t, "GET", s.URL+"/api/data", "", nil); code != 200 ||
-		!strings.HasPrefix(withoutDocuments(body), `{"annotations":{},"bookAnnotations":{},"counters":{},"folders":[{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[]},"version":2},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":1},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":1}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginClosures":{},"pluginProblems":{"dropped":[],"owners":{},"warned":[],"unmet":{},"failed":{}},"plugins":[],"recordAnnotations":[],"recordedCalls":{},"records":{}`) ||
+		!strings.HasPrefix(withoutDocuments(body), `{"annotations":{},"bookAnnotations":{},"counters":{},"folders":[{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[]},"version":2},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":1},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":1}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginClosures":{},"pluginProblems":{"dropped":[],"owners":{},"warned":[],"unmet":{},"failed":{},"timedOut":{}},"plugins":[],"recordAnnotations":[],"recordedCalls":{},"records":{}`) ||
 		!strings.HasSuffix(withoutYardBooksJSON(body), `},"settings":null,"tendedRecords":[],"unreadableBooks":[]}`) {
 		t.Fatalf("empty data = %d %s", code, body)
 	}
@@ -563,7 +563,7 @@ func TestBooksAreKeptWithVersions(t *testing.T) {
 	if code, body := put("B", 1); code != 200 || body != `{"version":2}` {
 		t.Fatalf("update = %d %s", code, body)
 	}
-	want := `{"annotations":{},"bookAnnotations":{},"counters":{},"folders":[{"id":"b1","folder":{"folderRole":"book","id":"b1","lineup":[],"title":"B"},"version":2},{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[{"id":"b1","kind":"book"}]},"version":3},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":1},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":1}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginClosures":{},"pluginProblems":{"dropped":[],"owners":{},"warned":[],"unmet":{},"failed":{}},"plugins":[],"recordAnnotations":[],"recordedCalls":{},"records":{}`
+	want := `{"annotations":{},"bookAnnotations":{},"counters":{},"folders":[{"id":"b1","folder":{"folderRole":"book","id":"b1","lineup":[],"title":"B"},"version":2},{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[{"id":"b1","kind":"book"}]},"version":3},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":1},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":1}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginClosures":{},"pluginProblems":{"dropped":[],"owners":{},"warned":[],"unmet":{},"failed":{},"timedOut":{}},"plugins":[],"recordAnnotations":[],"recordedCalls":{},"records":{}`
 	if code, body := send(t, "GET", s.URL+"/api/data", "", nil); code != 200 || !strings.HasPrefix(withoutDocuments(body), want) {
 		t.Fatalf("data = %d %s", code, withoutDocuments(body))
 	}
@@ -584,7 +584,7 @@ func TestResetForTestLeavesOnlyTheGivenBooks(t *testing.T) {
 	folder := func(id string) string {
 		return `{"id":"` + id + `","folder":{"folderRole":"book","id":"` + id + `","lineup":[],"title":"` + id + `"},"version":1}`
 	}
-	want := `{"annotations":{},"bookAnnotations":{},"counters":{},"folders":[` + folder("b2") + `,` + folder("b3") + `,{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[{"id":"b3","kind":"book"},{"id":"b2","kind":"book"}]},"version":7},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":2},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":2}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginClosures":{},"pluginProblems":{"dropped":[],"owners":{},"warned":[],"unmet":{},"failed":{}},"plugins":[],"recordAnnotations":[],"recordedCalls":{},"records":{},"settings":null,"tendedRecords":[],"unreadableBooks":[]}`
+	want := `{"annotations":{},"bookAnnotations":{},"counters":{},"folders":[` + folder("b2") + `,` + folder("b3") + `,{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[{"id":"b3","kind":"book"},{"id":"b2","kind":"book"}]},"version":7},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":2},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":2}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginClosures":{},"pluginProblems":{"dropped":[],"owners":{},"warned":[],"unmet":{},"failed":{},"timedOut":{}},"plugins":[],"recordAnnotations":[],"recordedCalls":{},"records":{},"settings":null,"tendedRecords":[],"unreadableBooks":[]}`
 	if code, body := send(t, "GET", s.URL+"/api/data", "", nil); code != 200 || withoutDocuments(body) != want {
 		t.Fatalf("data = %d %s", code, body)
 	}

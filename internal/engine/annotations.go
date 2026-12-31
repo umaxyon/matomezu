@@ -11,7 +11,7 @@ func (e *Engine) CheckAnnotations(pairs []Annotated) (out map[string][]Warning, 
 	if err != nil {
 		return nil, err
 	}
-	defer e.lock(&err)()
+	defer e.lockTimed(&err)()
 	if err := json.Unmarshal([]byte(e.notes(string(b))), &out); err != nil {
 		return nil, err
 	}
@@ -40,7 +40,7 @@ func (e *Engine) AnnotationsSentTo(list json.RawMessage, rooms []string) (out js
 	if err != nil {
 		return nil, false, err
 	}
-	defer e.lock(&err)()
+	defer e.lockTimed(&err)()
 	var got struct {
 		Annotations json.RawMessage `json:"annotations"`
 		Changed     bool            `json:"changed"`

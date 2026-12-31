@@ -117,7 +117,7 @@ type VisitorShown struct {
 
 // VisitorShown は、一番上のフォルダの行 rows（バックヤード・ゴミ箱・読めない物のフォルダ）と今の機能台帳から決めた、ビジターの窓に渡す前に削るのに使う物
 func (e *Engine) VisitorShown(rows []json.RawMessage) (shown VisitorShown, err error) {
-	defer e.lock(&err)()
+	defer e.lockTimed(&err)()
 	in, err := json.Marshal(rows)
 	if err != nil {
 		return shown, err

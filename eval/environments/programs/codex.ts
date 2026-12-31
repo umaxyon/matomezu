@@ -1,16 +1,18 @@
 // Codex の端末版（matomezu run の中）とデスクトップ版（ChatGPT のアプリ）。WSL・Linux だけ。サインインの代わりに、設定の model_providers で偽のモデルにつなぐ
 import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
+import { entrance } from "../tool/place"
+import { closed } from "../tool/guard"
 import { baseEnv, type EnvProgram, type Launch, type Place } from "./program"
 import { inTerminal } from "./terminal"
 
 const program = () => process.env.EVAL_CODEX ?? Bun.which("codex") ?? "codex"
 
 export const codexTerminal = inTerminal({
-  title: "WSL の Codex 端末版",
+  title: "Codex 端末版",
   plugin: "リポジトリの clients/codex の写しをマーケットプレイスとして足した（npm からの導入は確かめていない）",
   program,
-  command: (_, session) => `matomezu run codex${session ? ` resume ${session}` : ""}`,
+  command: (_, session) => ["matomezu", "run", "codex", ...(session ? ["resume", session] : [])],
   ready: screen => /^› /m.test(screen) && screen.includes("? for shortcuts") && !screen.includes("esc to interrupt"),
   quit: "/quit",
   // 初めて動かすフックの承認。中身は、試しのフォルダに写した matomezu のフックだけ
@@ -19,9 +21,9 @@ export const codexTerminal = inTerminal({
   holdsCleared: true,
   own: ["CODEX_HOME"],
   prepare: (place, url, run) => {
-    // npm の Codex は node で動く
-    symlinkSync(realpathSync(program()), join(place.bin, "codex"))
-    symlinkSync(Bun.spawnSync(["node", "-p", "process.execPath"]).stdout.toString().trim(), join(place.bin, "node"))
+    entrance(place.bin, "codex", realpathSync(program()))
+    // npm の Codex は node で動く。Windows と Mac は、node の要らない実行ファイルを渡す
+    if (process.platform === "linux") symlinkSync(Bun.spawnSync(["node", "-p", "process.execPath"]).stdout.toString().trim(), join(place.bin, "node"))
     return configure(place, url, run)
   },
 })
@@ -43,7 +45,7 @@ base_url = "${url}"
 wire_api = "responses"
 [tui]
 screen_reader_detection_done = true
-[projects."${place.work}"]
+[projects.${JSON.stringify(place.work)}]
 trust_level = "trusted"
 [plugins."matomezu@matomezu".mcp_servers.matomezu]
 default_tools_approval_mode = "approve"
@@ -52,8 +54,9 @@ default_tools_approval_mode = "approve"
   const plugin = join(place.dir, "plugin")
   cpSync(join(place.repo, "clients/codex"), plugin, { recursive: true })
   const env = { CODEX_HOME: home }
-  run(["codex", "plugin", "marketplace", "add", plugin], env)
-  run(["codex", "plugin", "add", "matomezu@matomezu"], env)
+  const exe = process.platform === "win32" ? program() : join(place.bin, "codex")
+  run([exe, "plugin", "marketplace", "add", plugin], env)
+  run([exe, "plugin", "add", "matomezu@matomezu"], env)
   return env
 }
 
@@ -149,10 +152,10 @@ export const codexDesktop: EnvProgram = {
     const env = baseEnv(place)
     mkdirSync(env.HOME as string, { recursive: true })
     const own = configure(place, model.fake, (cmd, more) => {
-      const r = Bun.spawnSync(cmd, { cwd: place.work, env: { ...env, ...more }, stdin: "ignore", stdout: "pipe", stderr: "pipe" })
+      const r = Bun.spawnSync(cmd, { cwd: place.work, env: { ...env, ...closed(), ...more }, stdin: "ignore", stdout: "pipe", stderr: "pipe" })
       if (r.exitCode !== 0) throw new Error(`${cmd.join(" ")}: ${(r.stderr.toString() || r.stdout.toString()).trim()}`)
     })
     await trustHooks(place, { ...env, ...own })
-    return { cmd: [desktop(), "--no-sandbox", "--disable-gpu"], env: { ...env, ...own }, own: ["HOME", "MATOMEZU_HOME", "CODEX_HOME"] }
+    return { cmd: () => [desktop(), "--no-sandbox", "--disable-gpu"], env: { ...env, ...own }, own: ["HOME", "MATOMEZU_HOME", "CODEX_HOME"] }
   },
 }

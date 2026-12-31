@@ -97,6 +97,8 @@ export interface UpdateStatus {
   latest?: string
   checkedAt?: string
   run?: "ready" | "running" | "failed"
+  // 更新した matomezu のフックを、利用者が承認し直すまで止めている AI のプログラム（AiProgram の id）。無ければ無い
+  hooksStopped?: readonly string[]
 }
 
 // ホストどうしの入口の様子: hostId はこのホストの id（鍵の指紋）、name はホスト名（設定か、無ければ OS のホスト名 osHostName）、
@@ -289,6 +291,8 @@ export interface PluginProblems {
   unmet?: Readonly<Record<string, readonly UnmetDependency[]>>
   // 利用者が有効にしたのに組めず、無効のままのプラグインごとの訳（訳は AI の warning W037 に出す）
   failed?: Readonly<Record<string, string>>
+  // failed のうち、計算が決まった時間で終わらなかった物と、その計算（assembly 組む計算・data 組んだあとにデータを確かめる計算）
+  timedOut?: Readonly<Record<string, "assembly" | "data">>
 }
 
 // 足りない依存先 1 つ: kind は訳（missing 足されていない・off 無効・version 版が範囲に合わない・cycle 依存が輪になっている）。
@@ -345,6 +349,8 @@ export interface AiProgram {
   tips?: readonly string[]
   // 参加する会話を開く、端末で打つコマンド。決まった開き方が無ければ無い
   open?: string
+  // 止まったフックを承認する、端末のほかの所の名前（文は画面が持つ）。無ければ無い
+  trustTip?: string
 }
 
 // ほかのホストの様子（常駐だけが持つ）: ペアリングしたホストの様子・mDNS で見つけたホスト・受け付け中のペアリングの頼みに出す名前・頼んでいるペアリング
