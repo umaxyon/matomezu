@@ -82,13 +82,13 @@ afterEach(() => rmSync(common, { recursive: true, force: true }))
 test("1 時間に 1 度だけ読みに行き、知らせを main_manager 宛てに置く", async () => {
   const asked: (number | undefined)[] = []
   const report = { at: ago(1), commit: "c", found: [found({ state: "missing", missing: ["turn_trigger"] })] }
-  const read = async (_: string, had: number | undefined) => {
-    asked.push(had)
-    return had === 7 ? undefined : { run: 7, report }
+  const read = async (_: string, had?: WatchState) => {
+    asked.push(had?.run)
+    return had?.run === 7 ? {} : { run: 7, report }
   }
-  await updatesWatch(common, "/main", read, NOW)
-  await updatesWatch(common, "/main", read, NOW + HOUR / 2)
-  await updatesWatch(common, "/main", read, NOW + HOUR)
+  await updatesWatch(common, "/main", [read], NOW)
+  await updatesWatch(common, "/main", [read], NOW + HOUR / 2)
+  await updatesWatch(common, "/main", [read], NOW + HOUR)
   expect(asked).toEqual([undefined, 7])
   expect(
     results(common)
@@ -103,8 +103,8 @@ test("表を作れなくても、知らせた印を残し、同じ知らせを�
     commit: "c",
     found: [found({ state: "missing", missing: ["a"], ai: null as unknown as string })],
   }
-  await expect(updatesWatch(common, "/main", async () => ({ run: 1, report: broken }), NOW)).rejects.toThrow()
-  await updatesWatch(common, "/main", async () => undefined, NOW + 1)
+  await expect(updatesWatch(common, "/main", [async () => ({ run: 1, report: broken })], NOW)).rejects.toThrow()
+  await updatesWatch(common, "/main", [async () => ({})], NOW + 1)
   expect(results(common).map(r => r.to)).toEqual([MANAGER])
 })
 
@@ -115,7 +115,7 @@ test("表の書き直しは、中身が変わったときだけ、いちばん�
     updatesWatch(
       common,
       "/main",
-      async () => ({ run: ++run, report: { at: ago(-run), commit: `c${run}`, found: [found({ version })] } }),
+      [async () => ({ run: ++run, report: { at: ago(-run), commit: `c${run}`, found: [found({ version })] } })],
       now,
     )
   await patrol("1.0", NOW)
@@ -139,10 +139,49 @@ test("読めなかった回も時刻を進め、続けて読みに行かない",
     asked++
     throw new Error("gh が無い")
   }
-  await expect(updatesWatch(common, "/main", read, NOW)).rejects.toThrow("gh が無い")
-  await updatesWatch(common, "/main", read, NOW + 1)
+  await expect(updatesWatch(common, "/main", [read], NOW)).rejects.toThrow("gh が無い")
+  await updatesWatch(common, "/main", [read], NOW + 1)
   expect(asked).toBe(1)
   // 読めないままなら、止まったのと同じに知らせる
-  await expect(updatesWatch(common, "/main", read, NOW + 73 * HOUR)).rejects.toThrow()
+  await expect(updatesWatch(common, "/main", [read], NOW + 73 * HOUR)).rejects.toThrow()
   expect(results(common)).toHaveLength(1)
+})
+
+const windows = (over: Partial<Found> = {}) => found({ id: "codex-terminal-windows", os: "windows", ...over })
+const ran = (failed: ("reopen" | "clear")[], version = "0.181.0") => ({
+  "codex-terminal-windows": { version, failed, at: ago(1), commit: "abcdef0", mark: "a" },
+})
+
+test("GitHub での通しの不合格は、版か落ちた段が変わるまで 1 回だけ知らせる", () => {
+  const first = untold(state([windows()], { runs: ran(["reopen"]) }), NOW)
+  expect(first.text).toContain("「開き直しのあと」が不合格")
+  const again = (runs: WatchState["runs"]) => untold(state([windows()], { runs, told: first.told }), NOW).text
+  expect(again(ran(["reopen"]))).toBeUndefined()
+  expect(again(ran(["clear"]))).toContain("クリアのあと")
+  expect(again(ran([]))).toBeUndefined()
+})
+
+test("新しい版が出て 3 日たっても通しの結果が無ければ知らせる。待ち始めたばかりのときと、GitHub で流さない環境は知らせない", () => {
+  const told = (since: number, waiting: number, over: Partial<WatchState> = {}) =>
+    untold(state([windows({ since: ago(since) })], { runsSince: ago(waiting), ...over }), NOW).text
+  expect(told(73, 500, { runs: ran([], "0.180.0") })).toContain("通しの結果が無い")
+  expect(told(71, 500)).toBeUndefined()
+  expect(told(500, 1)).toBeUndefined()
+  expect(told(73, 500, { runs: ran([]) })).toBeUndefined()
+  expect(untold(state([found({ since: ago(500) })], { runsSince: ago(500) }), NOW).text).toBeUndefined()
+})
+
+test("見回りの結果が読めなくても、通しの結果は残す", async () => {
+  const broken = async () => {
+    throw new Error("gh")
+  }
+  const good = async (_: string, had?: WatchState) => (had ? {} : { runsRun: 3, runs: ran([]) })
+  await expect(updatesWatch(common, "/main", [broken, good], NOW)).rejects.toThrow("gh")
+  const seen: (number | undefined)[] = []
+  const look = async (_: string, had?: WatchState) => {
+    seen.push(had?.runsRun)
+    return {}
+  }
+  await updatesWatch(common, "/main", [look], NOW + HOUR)
+  expect(seen).toEqual([3])
 })
