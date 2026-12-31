@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -42,6 +43,19 @@ func OpenedConversation(files []string) string {
 		found = m[1]
 	}
 	return found
+}
+
+// AppConversations は、アプリの app-server が書き手になっている会話の id。
+// 記録は読むだけでも開くので、プロセスが開いているファイルのうち書き手のロックだけを見る。
+func AppConversations(files []string) []string {
+	var ids []string
+	for _, file := range files {
+		id, ok := strings.CutSuffix(filepath.Base(file), ".lock")
+		if ok && filepath.Base(filepath.Dir(file)) == "thread-writer-locks" && conversationID.MatchString(id) && !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }
 
 // DaemonPID は、Codex の家 home の共有の app-server のプロセス id（分からなければ空）

@@ -305,11 +305,14 @@ func codexReopened(host string) string {
 	return codexprogram.OpenedConversation(openFiles(host))
 }
 
-// codexLoaded は、Codex のプロセス host が共有の app-server（制御ソケットの物）なら、今持っている会話の id（違うか、確かめられなければ空:
-// 別の app-server の会話を host の物と取り違えないように）
+// codexLoaded は、app-server のプロセス host が今持っている会話の id。
+// 制御ソケットで分かるのは共有の app-server の会話だけ。アプリ専用の物は、そのプロセスの開いているファイルから調べる。
 func codexLoaded(host string) []string {
 	home := codexprogram.Home()
 	if codexprogram.DaemonPID(home) != host {
+		if codexprogram.ServesApp(processArgs(host)) {
+			return codexprogram.AppConversations(openFiles(host))
+		}
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
