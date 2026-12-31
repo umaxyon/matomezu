@@ -1,8 +1,9 @@
 // 場合 1 つを流す（scripts/settings-watch.ts が、外に出られないネットワークと、作業フォルダのほかは読むだけのファイルの中で起こす）
 //   bun scripts/settings-watch/inside.ts <作業フォルダ> <場合の番号>
+// 初めの行に使った道具の版を出す。前後が違えば 1、調べられなければ 2 で終わる
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { CASES } from "./cases"
+import { CASES, NEW, OLD } from "./cases"
 import { changesOf, readFiles, shownChange, withoutMatomezu } from "./files"
 import { type Published, serveRegistry } from "./registry"
 
@@ -40,7 +41,7 @@ for (const [path, text] of Object.entries(c.settings)) {
 }
 
 const run = async (cmd: string[]) => {
-  const p = Bun.spawn(cmd, { cwd, env, stdin: "ignore", stdout: "pipe", stderr: "pipe" })
+  const p = Bun.spawn(cmd, { cwd, env, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 60_000 })
   const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited])
   return { code, out: out.trim(), all: `$ ${cmd.join(" ")}\n${out}${err}(exit ${code})` }
 }
@@ -55,7 +56,9 @@ const waiting = published.filter(p => p.ageMinutes < 24 * 60)
 const released = published.filter(p => !waiting.includes(p))
 const registry = serveRegistry(join(work, "packages"), released)
 const problems: string[] = []
+let checked = false
 try {
+  console.log(`${tool.name} is ${(await must([tool.name.split(" ")[0] as string, "--version"])).out}`)
   // ほかの物がもう入っている人の環境から始める
   await must(tool.add("other"))
   const skip = (path: string) => tool.own.some(own => own.test(path)) || /matomezu/.test(path)
@@ -69,18 +72,25 @@ try {
     const changes = changesOf(start, files())
     if (changes.length > 0) problems.push(`${when}:\n${changes.map(shownChange).join("\n")}\n${ran}`)
   }
-  const version = async () => (await run(["matomezu", "version"])).out
+  const version = async (want: string, ran: string) => {
+    const { out, all } = await must(["matomezu", "version"])
+    if (out !== want) problems.push(`matomezu is ${out}, not ${want}\n${ran}\n${all}`)
+  }
 
-  compare("after installing", (await must(tool.add("matomezu"))).all)
-  const from = await version()
+  const added = await must(tool.add("matomezu"))
+  compare("after installing", added.all)
+  await version(OLD, added.all)
   released.push(...waiting)
   const updated = await run(["matomezu", "update"])
-  const to = await version()
   compare("after matomezu update", updated.all)
-  if ((from !== to) !== c.updates)
-    problems.push(`matomezu update went from ${from} to ${to}, which is not what this case expects\n${updated.all}`)
-  const parts = await run(["matomezu", "plugin", "remove"])
+  await version(c.updates ? NEW : OLD, updated.all)
+  // 更新しない場合は、道具が待ち時間のために入れなかったのでなければ、試した事にならない
+  const waited = updated.code !== 0 && /minimumReleaseAge|is out, but/.test(updated.all)
+  if (c.updates ? updated.code !== 0 : !waited)
+    problems.push(`matomezu update did not end as this case expects\n${updated.all}`)
+  const parts = await must(["matomezu", "plugin", "remove"])
   compare("after removing matomezu", `${parts.all}\n${(await must(tool.remove("matomezu"))).all}`)
+  checked = true
 } catch (e) {
   problems.push(e instanceof Error ? e.message : String(e))
 } finally {
@@ -88,5 +98,5 @@ try {
 }
 if (problems.length > 0) {
   console.log(problems.join("\n\n"))
-  process.exit(1)
+  process.exit(checked ? 1 : 2)
 }

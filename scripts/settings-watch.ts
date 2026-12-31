@@ -1,13 +1,13 @@
-// 本物の pnpm・npm・bun で matomezu を入れる・更新する・取り外すを流し、利用者のホームのファイルが前後で変わらないかを比べる。変わっていれば中身の差を出して 1 で終わる。
+// 本物の pnpm・npm・bun で matomezu を入れる・更新する・取り外すを流し、利用者のホームのファイルが前後で変わらないかを比べる。変わっていれば中身の差を出して 1、調べられなければ 2 で終わる。
 //   bun scripts/settings-watch.ts
 // 場合（道具と、利用者が先に書いておく設定）は settings-watch/cases.ts。更新する先は、出て 1 日経たない版（pnpm の待ち時間に掛かる）。
-// 道具は公開の npm から作業フォルダに取る。場合は 1 つずつ、外に出られないネットワークと、作業フォルダのほかは読むだけのファイルの中で流す（unshare。Linux だけ）ので、この機械の道具とグローバルに入れた物には触れない。
+// 道具は公開の npm から作業フォルダに取る（道具の導入スクリプトは、下の閉じた中で流す）。場合は 1 つずつ、外に出られないネットワークと、作業フォルダのほかは読むだけのファイルの中で流す（unshare。Linux だけ）ので、この機械の道具とグローバルに入れた物には触れない。
 import { execFileSync } from "node:child_process"
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs"
-import { join, resolve } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { goBuild } from "./go-build"
 import { binEntry, mainPackageJson, platformPackageJson, TARGETS } from "./npm-pack/manifest"
-import { CASES } from "./settings-watch/cases"
+import { CASES, NEW, OLD } from "./settings-watch/cases"
 import type { Published } from "./settings-watch/registry"
 
 if (process.platform !== "linux") {
@@ -17,6 +17,7 @@ if (process.platform !== "linux") {
 
 // 場合の中では /tmp を差し替える（pnpm 12 は、TMPDIR と関わりなく /tmp に鍵のファイルを置く）ので、作業フォルダは /tmp の外に作る
 const work = mkdtempSync("/var/tmp/settings-watch-")
+const LIMIT_MS = 120_000
 const packages = join(work, "packages")
 mkdirSync(packages)
 
@@ -39,8 +40,8 @@ async function buildPackages() {
   const other = { name: "other", version: "1.0.0" }
   publish(other, folder("other"), 3 * 24 * 60)
   for (const [version, age] of [
-    ["0.9.0", 3 * 24 * 60],
-    ["0.9.1", 60],
+    [OLD, 3 * 24 * 60],
+    [NEW, 60],
   ] as const) {
     const cli = folder(`cli-${version}`)
     const exe = join(cli, "bin", "matomezu")
@@ -56,16 +57,17 @@ async function buildPackages() {
 }
 
 const spawn = async (cmd: string[], env: Record<string, string> = {}) => {
-  const p = Bun.spawn(cmd, { env: { ...process.env, ...env }, stdin: "ignore", stdout: "pipe", stderr: "pipe" })
+  const p = Bun.spawn(cmd, {
+    env: { ...process.env, ...env },
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "pipe",
+    timeout: LIMIT_MS,
+    killSignal: "SIGKILL",
+  })
   const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited])
-  return { code, out: `${out}${err}`.trim() }
-}
-
-async function getTool(spec: string) {
-  const dir = join(work, "tools", spec)
-  mkdirSync(dir, { recursive: true })
-  const r = await spawn(["npm", "install", "--prefix", dir, "--no-audit", "--no-fund", spec])
-  if (r.code !== 0) throw new Error(`could not get ${spec}:\n${r.out}`)
+  const stopped = p.signalCode === null ? "" : `\n(stopped after ${LIMIT_MS / 1000} seconds)`
+  return { code, out: `${out}${err}${stopped}`.trim() }
 }
 
 // 作業フォルダだけを書けるようにしてから流す。書けないようにできなければ流さない
@@ -75,24 +77,41 @@ mount --bind "$1" "$1"
 mount -o remount,bind,ro /
 for m in $(findmnt -rno TARGET -t ext4,xfs,btrfs,tmpfs,9p,drvfs | grep -vxF -e / -e "$1"); do mount -o remount,bind,ro "$m" 2>/dev/null || true; done
 mount --bind "$3" /tmp
-if touch "$2" 2>/dev/null; then rm -f "$2"; echo "the home folder can still be written"; exit 1; fi
+if touch "$2" 2>/dev/null; then rm -f "$2"; echo "the home folder can still be written"; exit 2; fi
 shift 3
 exec "$@"`
+const probe = join(process.env.HOME as string, `.settings-watch-${process.pid}`)
+
+/** cmd を閉じた中で流す。tmp は中の /tmp。時間切れで止めると、中で動いている物も全部止まる */
+const spawnClosed = (tmp: string, cmd: string[], env: Record<string, string>) => {
+  mkdirSync(tmp, { recursive: true })
+  const unshare = ["unshare", "-rnmpf", "--mount-proc", "--kill-child"]
+  return spawn([...unshare, "sh", "-c", CLOSED, "sh", work, probe, tmp, ...cmd], env)
+}
+
+async function getTool(spec: string) {
+  const dir = join(work, "tools", spec)
+  const home = join(work, "tool-homes", spec)
+  mkdirSync(dir, { recursive: true })
+  mkdirSync(home, { recursive: true })
+  const env = { HOME: home, npm_config_cache: join(home, ".npm") }
+  const npm = join(dirname(node), "npm")
+  const got = await spawn([npm, "install", "--ignore-scripts", "--prefix", dir, "--no-audit", "--no-fund", spec], env)
+  if (got.code !== 0) throw new Error(`could not get ${spec}:\n${got.out}`)
+  const built = await spawnClosed(join(home, "tmp"), [npm, "rebuild", "--prefix", dir], env)
+  if (built.code !== 0) throw new Error(`could not set up ${spec}:\n${built.out}`)
+}
 
 const node = execFileSync("node", ["-p", "process.execPath"], { encoding: "utf8" }).trim()
 const inside = resolve("scripts/settings-watch/inside.ts")
-const probe = join(process.env.HOME as string, `.settings-watch-${process.pid}`)
-const runCase = (i: number) => {
-  const tmp = join(work, "cases", String(i), "tmp")
-  mkdirSync(tmp, { recursive: true })
-  return spawn(
-    ["unshare", "-rnm", "sh", "-c", CLOSED, "sh", work, probe, tmp, process.execPath, inside, work, String(i)],
-    { SETTINGS_WATCH_NODE: node },
-  )
-}
+const runCase = (i: number) =>
+  spawnClosed(join(work, "cases", String(i), "tmp"), [process.execPath, inside, work, String(i)], {
+    SETTINGS_WATCH_NODE: node,
+  })
 
 const AT_ONCE = 7
-let failed = 0
+let changed = 0
+let unchecked = 0
 try {
   await Promise.all([buildPackages(), ...[...new Set(CASES.map(c => c.tool.spec))].map(getTool)])
   const waiting = CASES.map((c, i) => ({ c, i }))
@@ -101,20 +120,23 @@ try {
       for (let next = waiting.shift(); next; next = waiting.shift()) {
         const r = await runCase(next.i)
         const title = `${next.c.tool.name}, ${next.c.name}`
-        if (r.code === 0) console.log(`ok: ${title}`)
+        if (r.code === 0) console.log(`ok: ${title} (${r.out})`)
         else {
-          failed++
-          console.log(`FAILED: ${title}\n${r.out.replace(/^/gm, "  ")}`)
+          if (r.code === 1) changed++
+          else unchecked++
+          console.log(`${r.code === 1 ? "FAILED" : "COULD NOT CHECK"}: ${title}\n${r.out.replace(/^/gm, "  ")}`)
         }
       }
     }),
   )
+} catch (e) {
+  unchecked = CASES.length
+  console.log(e instanceof Error ? e.message : String(e))
 } finally {
   if (process.argv.includes("--keep")) console.log(`kept: ${work}`)
   else rmSync(work, { recursive: true, force: true })
 }
-if (failed > 0) {
-  console.log(`${failed} of ${CASES.length} cases failed`)
-  process.exit(1)
-}
+if (changed > 0) console.log(`${changed} of ${CASES.length} cases failed`)
+if (unchecked > 0) console.log(`${unchecked} of ${CASES.length} cases could not be checked`)
+if (changed + unchecked > 0) process.exit(changed > 0 ? 1 : 2)
 console.log(`the settings stay the same in all ${CASES.length} cases`)

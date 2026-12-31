@@ -3,6 +3,10 @@
 export const REGISTRY_PORT = 4899
 export const REGISTRY = `http://127.0.0.1:${REGISTRY_PORT}/`
 
+/** 初めに入れる版と、更新する先の版 */
+export const OLD = "0.9.0"
+export const NEW = "0.9.1"
+
 type Tool = {
   name: string
   /** 道具を入れる npm のパッケージ */
@@ -73,6 +77,13 @@ export const CASES: Case[] = [
   ...[11, 12].flatMap(major => {
     const settings = (more?: string) => ({ ".npmrc": NPMRC, ".config/pnpm/config.yaml": yaml(more) })
     return [
+      { tool: pnpm(major), name: "with no settings file of pnpm", settings: { ".npmrc": NPMRC }, updates: true },
+      {
+        tool: pnpm(major),
+        name: "with only the strict wait",
+        settings: settings("minimumReleaseAgeStrict: true\n"),
+        updates: false,
+      },
       { tool: pnpm(major), name: "with a list", settings: settings(), updates: true },
       { tool: pnpm(major), name: "with a wait", settings: settings("minimumReleaseAge: 2880\n"), updates: false },
       {
