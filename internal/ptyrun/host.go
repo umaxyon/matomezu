@@ -349,7 +349,7 @@ func (h *runner) handle(conn net.Conn) {
 // 会話のクリアかコンパクトの頼みが残っている間は待つ（空にした新しい会話が、その頼みの文で始まるように。会話のコンパクトの要約に、文が割り込まないように）。
 // 送ったあと h.startWait のうちに話しかけのフックが来なければ、Unstarted と答える（送った Enter が文でなく、フックの来ない画面の選択を押した見込み）
 func (h *runner) typeText(session, text string) Result {
-	turns := 0
+	turns, works := 0, 0
 	var busySince time.Time // ターンが動いていると続けて見ている初めの時点（動いていなければ 0）
 	sent := time.Time{}
 	got := h.typeWhen(h.waitFor(text), func(now time.Time) Verdict {
@@ -369,8 +369,8 @@ func (h *runner) typeText(session, text string) Result {
 			return VerdictGiveUp
 		}
 		return v
-	}, func() { turns, sent = h.gate.Turns, time.Now() }, text, true)
-	if got != Delivered || h.started(turns, sent) {
+	}, func() { turns, works, sent = h.gate.Turns, h.gate.Works, time.Now() }, text, true)
+	if got != Delivered || h.started(turns, works, sent) {
 		return got
 	}
 	return Unstarted
@@ -378,8 +378,9 @@ func (h *runner) typeText(session, text string) Result {
 
 // started は、話しかけのフックの数が turns より増えるのを、h.startWait まで待つ。
 // slow なら、半分待っても増えなければ Enter を 1 度だけ送り直す（初めの Enter が改行になった見込み）。
-// 文を打ち始めた時 since のあとに利用者がキーを押していれば、書きかけを送らないよう送り直さない
-func (h *runner) started(turns int, since time.Time) bool {
+// 文を打ち始めた時 since のあとに利用者がキーを押していれば、書きかけを送らないよう送り直さない。
+// ターンが動いていると分かるフックの数が works より増えていれば、文は届いていて、許可の問いの選択を決めてしまうので送り直さない
+func (h *runner) started(turns, works int, since time.Time) bool {
 	end := time.Now().Add(h.startWait)
 	again := time.Now().Add(h.startWait / 2)
 	for {
@@ -387,7 +388,7 @@ func (h *runner) started(turns int, since time.Time) bool {
 		now := h.gate.Turns
 		if h.slow && now == turns && time.Now().After(again) {
 			again = end.Add(time.Hour)
-			if !h.typing && h.gate.LastKey.Before(since) {
+			if !h.typing && h.gate.Works == works && h.gate.LastKey.Before(since) {
 				_, _ = h.ptmx.Write([]byte("\r"))
 			}
 		}
@@ -423,11 +424,11 @@ func (h *runner) typeAfterClear(mine, after int, session string, clear Clear, te
 	// 会話を空にするコマンドではフックが来ないので、入力を待ったままと見る
 	h.gate.Cleared()
 	h.mu.Unlock()
-	turns, sent := 0, time.Time{}
+	turns, works, sent := 0, 0, time.Time{}
 	got := h.typeWhen(0, h.unlessReplaced(mine, func(now time.Time) Verdict { return h.gate.Check("", now) }),
-		func() { turns, sent = h.gate.Turns, time.Now() }, text, true)
+		func() { turns, works, sent = h.gate.Turns, h.gate.Works, time.Now() }, text, true)
 	if got == Delivered && h.slow {
-		h.started(turns, sent)
+		h.started(turns, works, sent)
 	}
 }
 

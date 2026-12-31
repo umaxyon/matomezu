@@ -141,6 +141,32 @@ func TestTypeKeyByKeySendsEnterAgain(t *testing.T) {
 	}
 }
 
+// slow で、送ったあとに話しかけのほかのフックが来ていれば、文は届いてターンが動いているので、Enter を送り直さない（許可の問いが出ていれば、その選択を決めてしまう）
+func TestTypeKeyByKeyLeavesTheQuestionAlone(t *testing.T) {
+	for _, event := range []Event{EventAsk, EventTool, EventOther} {
+		h, out, socket := serveHostWith(t, 5*time.Second, Options{})
+		h.slow = true
+		h.screen = newScreen(80, 24)
+		defer h.screen.close()
+		h.gate.Note(EventIdle, "S")
+		done := make(chan Result)
+		go func() {
+			got, _ := Type(t.Context(), socket, "S", "hi")
+			done <- got
+		}()
+		waitFor(t, func() bool { return strings.Contains(out.String(), "\r") })
+		h.mu.Lock()
+		h.gate.Note(event, "S")
+		h.mu.Unlock()
+		if got := <-done; got != Unstarted {
+			t.Errorf("%s: Type = %q", event, got)
+		}
+		if got := strings.Count(out.String(), "\r"); got != 1 {
+			t.Errorf("%s: %d Enters, want 1", event, got)
+		}
+	}
+}
+
 // typeKeys は、利用者がキー s を打つ
 func (h *runner) typeKeys(s string) { h.keys(strings.NewReader(s)) }
 

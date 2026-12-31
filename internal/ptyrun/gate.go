@@ -47,6 +47,9 @@ type Gate struct {
 	LastKey  time.Time // 利用者が最後にキーを押した時
 	Away     bool      // 利用者の端末からフォーカスが外れている（端末がフォーカスの知らせを送ったときだけ分かる）
 	Turns    int       // 話しかけのフック（EventTurn）が知らせた数（打った文でターンが始まったかを、増えたかで見る）
+	// Works は、ターンが動いていると分かるフック（許可の問い・ツール・会話の id を添えた、ほかの出来事）が知らせた数（打った文が届いていたかを、増えたかで見る。
+	// 会話の id の無い EventOther は、Codex・Muse の MCP の起動でも来るので数えない）
+	Works int
 	// heard は、フックが知らせたターンの id（新しい物が後ろ。heardMost まで。サブエージェントのターンも混ざるので、最後の 1 つでは足りない）
 	heard []string
 	// unnamed は、ターンの id を添えない話しかけのフックがあった（ターンの id を知らない古い本体のフックなど。どのターンを聞いたかを言えない）
@@ -96,6 +99,12 @@ func (g *Gate) Note(event Event, session string) {
 	switch event {
 	case EventTurn:
 		g.Turns++
+	case EventAsk, EventTool:
+		g.Works++
+	case EventOther:
+		if session != "" {
+			g.Works++
+		}
 	case EventCompacted:
 		g.Compactions++
 	}
