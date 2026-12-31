@@ -1,75 +1,129 @@
-// Claude Code の端末版。WSL・Linux だけ。サインインの代わりに ANTHROPIC_BASE_URL で偽のモデルにつなぐ
-import { cpSync, mkdirSync, writeFileSync } from "node:fs"
+// Claude Code の端末版と、Claude デスクトップ版の Code タブ。WSL・Linux だけ。サインインの代わりに、端末版は ANTHROPIC_BASE_URL、デスクトップ版は 3P の設定で偽のモデルにつなぐ
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
-import { inTmux, screenOf, shows, typeIn } from "../tool/tmux"
-import { baseEnv, type EnvProgram, type Launch, type Model, type Place } from "./program"
+import { baseEnv, type EnvProgram, type Launch, type Place } from "./program"
+import { inTerminal } from "./terminal"
 
 const program = () => process.env.EVAL_CLAUDE ?? Bun.which("claude") ?? "claude"
-const socketOf = (place: Place) => join(place.dir, "t")
-// 文を待っている画面
-const ready = (screen: string) => /^❯/m.test(screen) && /\? for shortcuts| mode on/.test(screen) && !screen.includes("esc to interrupt")
 
-const envOf = (place: Place, model: Model): Record<string, string> => {
-  if (!("fake" in model)) throw new Error("本物のモデルは、サインインが要るので道具では流さない（README の「道具の無い環境」）")
-  return {
-    ...baseEnv(place),
-    CLAUDE_CONFIG_DIR: join(place.dir, "claude"),
-    ANTHROPIC_BASE_URL: model.fake.replace(/\/v1$/, ""),
-    ANTHROPIC_AUTH_TOKEN: "fake",
-    // 偽のモデルは、ツールを探してから呼ぶ事をしない
-    ENABLE_TOOL_SEARCH: "false",
-    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
-    DISABLE_AUTOUPDATER: "1",
-  }
-}
-const command = (place: Place) =>
-  `${program()} --permission-mode default --plugin-dir ${join(place.dir, "plugin")} --allowedTools mcp__plugin_matomezu_matomezu`
-
-let env: Record<string, string> = {}
-
-export const claudeTerminal: EnvProgram = {
+export const claudeTerminal = inTerminal({
   title: "WSL の Claude Code 端末版",
   plugin: "リポジトリの clients/claude-code の写しを --plugin-dir で渡した（マーケットプレイスからの導入は確かめていない）",
-  humanOpen: ["道具が出した tmux のコマンドを別の端末で打って、画面を開く"],
-  humanReopen: "/exit で閉じる。道具がもう一度開いたら、同じ tmux のコマンドを打つ",
-  version: () => Bun.spawnSync([program(), "--version"]).stdout.toString().trim(),
-  hands: {
-    type: (place, text) => typeIn(socketOf(place), text, ready),
-    shows: (place, text) => shows(socketOf(place), text),
-    quit: place => typeIn(socketOf(place), "/exit", ready),
-    compact: "/compact",
-    screen: place => screenOf(socketOf(place)),
-  },
-  started: async place => {
-    try {
-      return ready(screenOf(socketOf(place)))
-    } catch {
-      return false
-    }
-  },
-  resume: async (place, session, text) => {
-    const other = Bun.spawn(inTmux(join(place.dir, "t2"), place.work, `${command(place)} --resume ${session}`), { cwd: place.work, env, stdio: ["ignore", "ignore", "ignore"] })
-    other.unref()
-    await typeIn(join(place.dir, "t2"), text, ready)
-    return async () => {
-      await typeIn(join(place.dir, "t2"), "/exit", ready)
-      await other.exited
-    }
-  },
-  prepare: async (place, model): Promise<Launch> => {
-    env = envOf(place, model)
-    mkdirSync(join(place.dir, "claude"), { recursive: true })
-    mkdirSync(env.HOME as string, { recursive: true })
+  program,
+  command: (place, session) =>
+    `${program()} --permission-mode default --plugin-dir ${join(place.dir, "plugin")} --allowedTools mcp__plugin_matomezu_matomezu${session ? ` --resume ${session}` : ""}`,
+  ready: screen => /^❯/m.test(screen) && /\? for shortcuts| mode on/.test(screen) && !screen.includes("esc to interrupt"),
+  quit: "/exit",
+  own: ["CLAUDE_CONFIG_DIR"],
+  prepare: (place, url) => {
+    const config = join(place.dir, "claude")
+    mkdirSync(config, { recursive: true })
     // Claude Code はプラグインのフォルダに型のファイルを書くので、写しを渡す
     cpSync(join(place.repo, "clients/claude-code"), join(place.dir, "plugin"), { recursive: true })
     const known = { hasCompletedOnboarding: true, projects: { [place.work]: { hasTrustDialogAccepted: true } } }
-    writeFileSync(join(place.dir, "claude/.claude.json"), JSON.stringify(known))
+    writeFileSync(join(config, ".claude.json"), JSON.stringify(known))
     // 会話のフォルダの上にある、ふだんの指示の文を読まない
     const excludes = [`${homedir()}/.claude/**`, `${homedir()}/CLAUDE.md`, `${homedir()}/CLAUDE.local.md`]
-    writeFileSync(join(place.dir, "claude/settings.json"), JSON.stringify({ claudeMdExcludes: excludes }))
-    console.log(`画面を開くコマンド: tmux -S ${socketOf(place)} attach`)
-    const open = `if [ -e ${place.dir}/opened ]; then exec ${command(place)} --continue; else touch ${place.dir}/opened; exec ${command(place)}; fi`
-    return { cmd: inTmux(socketOf(place), place.work, open), env, own: ["HOME", "MATOMEZU_HOME", "CLAUDE_CONFIG_DIR"] }
+    writeFileSync(join(config, "settings.json"), JSON.stringify({ claudeMdExcludes: excludes }))
+    return {
+      CLAUDE_CONFIG_DIR: config,
+      ANTHROPIC_BASE_URL: url.replace(/\/v1$/, ""),
+      ANTHROPIC_AUTH_TOKEN: "fake",
+      // 偽のモデルは、ツールを探してから呼ぶ事をしない
+      ENABLE_TOOL_SEARCH: "false",
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+      DISABLE_AUTOUPDATER: "1",
+    }
+  },
+})
+
+const desktop = () => {
+  const dir = process.env.EVAL_CLAUDE_DESKTOP ?? ""
+  const found = ["usr/lib/claude-desktop/claude-desktop", "claude-desktop"].map(f => join(dir, f)).find(f => dir && existsSync(f))
+  if (!found) throw new Error("EVAL_CLAUDE_DESKTOP に、公式の deb を広げたフォルダを渡す")
+  return found
+}
+let gateway = "" // 今の通しの、偽のモデルの所
+const data = (place: Place) => join(place.dir, "user/.config/Claude-3p")
+
+// Claude のデスクトップ版の Code。サインインの代わりに、公式の、claude.ai でない推論サーバーにつなぐ設定（Claude-3p の configLibrary）で偽のモデルにつなぐ
+export const claudeDesktop: EnvProgram = {
+  title: "WSL の Claude デスクトップ版（Code）",
+  plugin: "リポジトリの clients/claude-code の写しを、claude plugin で入れた（公開のマーケットプレイスからの導入は確かめていない）",
+  humanOpen: ["Continue を押し、仕事の種類を選び、左上の </> を押す"],
+  humanReopen: "アプリの窓を閉じる。道具がもう一度開いたら、左上の </> を押して、前の会話を開く",
+  window: {
+    opened: async (s, _, again) => {
+      if (!again) {
+        // 「続ける」（文の行数で位置が少し動く）→ 仕事の種類の 1 つ目 → 「続ける」
+        await s.until(500, 502, "dark", 120_000)
+        await s.click(640, 502)
+        await s.until(500, 502, "light")
+        await s.settled()
+        await s.click(640, 437)
+        await s.settled()
+        await s.click(510, 482)
+        await s.settled()
+        await s.until(500, 507, "dark")
+        await s.click(640, 507)
+        await s.until(500, 507, "light")
+      }
+      await s.settled()
+      // 左上の </>
+      await s.click(302, 47)
+      await s.settled()
+      if (!again) await s.click(700, 441)
+    },
+    // 閉じる知らせでは閉じないので、右上の × を押す
+    closing: s => s.click(1218, 47),
+    compact: ["/compact", ""], // 1 回目の Enter は候補を選ぶだけ
+  },
+  version: place => {
+    const file = join(data(place), "config.json")
+    return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")).updaterLastSeenVersion ?? "不明") : "不明"
+  },
+  started: async place => existsSync(join(data(place), "config.json")),
+  prepare: async (place, model): Promise<Launch> => {
+    if (!("fake" in model)) throw new Error("本物のモデルは、サインインが要るので道具では流さない（README の「道具の無い環境」）")
+    const env = baseEnv(place)
+    const home = env.HOME as string
+    const library = join(data(place), "configLibrary")
+    for (const d of [library, join(home, ".claude")]) mkdirSync(d, { recursive: true })
+    const id = crypto.randomUUID()
+    writeFileSync(join(library, "_meta.json"), JSON.stringify({ appliedId: id, entries: [{ id, name: "fake" }] }))
+    const provider = {
+      inferenceProvider: "gateway",
+      inferenceGatewayBaseUrl: model.fake.replace(/\/v1$/, ""),
+      inferenceGatewayApiKey: "fake",
+      inferenceModels: ["claude-sonnet-5"],
+      disableAutoUpdates: true,
+    }
+    writeFileSync(join(library, `${id}.json`), JSON.stringify(provider))
+    // 既定では窓を閉じてもトレイに残る
+    writeFileSync(join(data(place), "claude_desktop_config.json"), JSON.stringify({ preferences: { menuBarEnabled: false } }))
+    const plugin = join(place.dir, "plugin")
+    cpSync(join(place.repo, "clients/claude-code"), plugin, { recursive: true })
+    const settings = { permissions: { allow: ["mcp__plugin_matomezu_matomezu"] } }
+    writeFileSync(join(home, ".claude/settings.json"), JSON.stringify(settings))
+    for (const args of [["marketplace", "add", plugin], ["install", "matomezu@matomezu"]]) {
+      const r = Bun.spawnSync([program(), "plugin", ...args], { cwd: place.work, env, stdin: "ignore", stdout: "pipe", stderr: "pipe" })
+      if (r.exitCode !== 0) throw new Error(`claude plugin ${args.join(" ")}: ${(r.stderr.toString() || r.stdout.toString()).trim()}`)
+    }
+    gateway = provider.inferenceGatewayBaseUrl
+    return { cmd: [desktop(), "--no-sandbox", "--disable-gpu"], env, own: ["HOME", "MATOMEZU_HOME"] }
+  },
+  // 窓の一覧に前の会話は出ないので、同じ会話を CLI で開き直して送る
+  resume: async (place, session, text) => {
+    const projects = join(place.dir, "user/.claude/projects")
+    const file = [...new Bun.Glob(`*/${session}.jsonl`).scanSync(projects)][0]
+    const cwd = file && /"cwd":("[^"]*")/.exec(readFileSync(join(projects, file), "utf8"))?.[1]
+    if (!cwd) throw new Error(`会話の記録が無い: ${session}`)
+    const env = { ...baseEnv(place), ANTHROPIC_BASE_URL: gateway, ANTHROPIC_AUTH_TOKEN: "fake", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" }
+    const p = Bun.spawn([program(), "-p", "--resume", session, text], { cwd: JSON.parse(cwd), env, stdin: "ignore", stdout: "ignore", stderr: "ignore" })
+    return async () => {
+      p.kill()
+      await p.exited
+    }
   },
 }

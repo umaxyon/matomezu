@@ -417,7 +417,7 @@ func (h *runner) can() []Can {
 // その会話が無くなったら、または次の頼み（mine より後の番号）が来たら降りる（頼んだ側は、会話が替わって text で始まったかを常駐で確かめる）
 func (h *runner) typeAfterClear(mine, after int, session string, clear Clear, text string) {
 	defer h.settle(mine)
-	if !h.typeRefusable(mine, after, session, clear.Command) {
+	if !h.typeRefusable(mine, after, session, clear.Command, func() {}) {
 		return
 	}
 	h.mu.Lock()
@@ -440,7 +440,12 @@ func (h *runner) typeCompact(mine, after int, session string, compact Compact) {
 	h.mu.Lock()
 	before, turns := h.gate.Compactions, h.gate.Turns
 	h.mu.Unlock()
-	if !h.typeRefusable(mine, after, session, compact.Command) {
+	defer func() {
+		h.mu.Lock()
+		h.gate.Compacting = false
+		h.mu.Unlock()
+	}()
+	if !h.typeRefusable(mine, after, session, compact.Command, func() { h.gate.Compacting = true }) {
 		return
 	}
 	end := time.Now().Add(compact.Most)
@@ -473,9 +478,9 @@ func (h *runner) unlessReplaced(mine int, verdict func(now time.Time) Verdict) f
 }
 
 // typeRefusable は、セッション session の会話が入力を待ち、プロセス id after のプロセスが終わったら（0 なら待たない）、cmd.Line を打ち、間 cmd.Wait を置く。
-// 間のうちに出力に cmd.Refused が出たら、まだターンの中だったと見て打ち直す。打てて断られなければ true。
+// begin は、打つ直前に呼ぶ（h.mu を持って）。間のうちに出力に cmd.Refused が出たら、まだターンの中だったと見て打ち直す。打てて断られなければ true。
 // refusedTries 回断られた・その会話が無くなった・次の頼み（mine より後の番号）が来たなら false
-func (h *runner) typeRefusable(mine, after int, session string, cmd Command) bool {
+func (h *runner) typeRefusable(mine, after int, session string, cmd Command, begin func()) bool {
 	for try := 1; ; try++ {
 		typed := h.typeWhen(0, h.unlessReplaced(mine, func(now time.Time) Verdict {
 			if after > 0 && running(after) {
@@ -483,6 +488,7 @@ func (h *runner) typeRefusable(mine, after int, session string, cmd Command) boo
 			}
 			return h.gate.Check(session, now)
 		}), func() {
+			begin()
 			if cmd.Refused != "" {
 				h.refusal.Watch(cmd.Refused)
 			}
