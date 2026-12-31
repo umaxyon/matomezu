@@ -6,7 +6,9 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
+	"os"
 	"slices"
 	"time"
 
@@ -25,9 +27,9 @@ func (h *Hub) Expire(now time.Time) error {
 	at := storage.Stamp(now)
 	live := map[string]json.RawMessage{}
 	for page, body := range h.annotations {
-		kept, changed, err := h.engine.AnnotationsUnexpired(body, h.settings, at, watched[page])
+		kept, changed, err := h.unexpired(body, at, watched[page])
 		if err != nil {
-			return err
+			continue
 		}
 		if changed {
 			live[page] = kept
@@ -41,10 +43,22 @@ func (h *Hub) Expire(now time.Time) error {
 	watchedBooks := h.watchedBookAnnotations()
 	return h.sweepHeldAnnotations(func(on heldOn, body json.RawMessage) (json.RawMessage, bool, error) {
 		if on.Book != "" {
-			return h.engine.AnnotationsUnexpired(body, h.settings, at, watchedBooks[on.Book])
+			kept, changed, err := h.unexpired(body, at, watchedBooks[on.Book])
+			return kept, changed && err == nil, nil
 		}
-		return h.engine.AnnotationsUnexpired(body, h.settings, at, watchedNotes[on.Record.Subject][on.Record.Record])
+		kept, changed, err := h.unexpired(body, at, watchedNotes[on.Record.Subject][on.Record.Record])
+		return kept, changed && err == nil, nil
 	})
+}
+
+// unexpired は、アノテーションの並び body から期限の過ぎた物を除いた物（engine.AnnotationsUnexpired）。
+// 失敗したらログに書く（その並びだけを次の回に回し、ほかの並びは続ける）
+func (h *Hub) unexpired(body json.RawMessage, at string, kept []string) (json.RawMessage, bool, error) {
+	out, changed, err := h.engine.AnnotationsUnexpired(body, h.settings, at, kept)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "%s could not tell which annotations expired: %v\n", stamp(), err)
+	}
+	return out, changed, err
 }
 
 // noWorkroom は、ワークルームに入っていない者のワークルーム（core/actor.ts の NO_WORKROOM と同じ値）

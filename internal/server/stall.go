@@ -10,6 +10,7 @@ package server
 import (
 	"errors"
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
@@ -94,13 +95,16 @@ func (h *Hub) checkStallsLocked(now time.Time) ([]engine.HostPerform, error) {
 		seen[p] = true
 		alive, err := h.aliveLocked(p, now)
 		if err != nil {
-			return nil, err
+			fmt.Fprintf(os.Stderr, "%s could not tell whether %s is alive: %v\n", stamp(), p, err)
+			continue
 		}
 		st := h.stalls[p]
 		facts := h.stallFactsLocked(p, alive)
 		stalled, told, notice, plugin, err := h.engine.WorkroomStall(room, facts, now, hubSource{h})
 		if err != nil {
-			return nil, err
+			// この参加者の印は変えず、ほかの参加者を続ける
+			fmt.Fprintf(os.Stderr, "%s could not tell whether %s is stalled: %v\n", stamp(), p, err)
+			continue
 		}
 		rooms = append(rooms, engine.WaitNudgeRoom{Workroom: room, Facts: facts})
 		changed := stalled != st.stalled
@@ -300,6 +304,7 @@ func (h *Hub) userTalkedOnLocked(p, room string) {
 	h.forgetDenialsLocked(p)
 	key, err := h.engine.WorkroomWorkKey(room, hubSource{h})
 	if err != nil {
+		fmt.Fprintf(os.Stderr, "%s could not read the work of %s: %v\n", stamp(), p, err)
 		return
 	}
 	st := h.stalls[p]

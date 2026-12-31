@@ -65,11 +65,11 @@ func (h *Hub) joinedTextHeld(s participantRecord, rooms []workroomRecord, limit 
 	}
 	// ノートや作業の行に必要な字数を先に見て、長い指示だけ全文を引く案内にする。
 	parts := h.instructionsHeld("all", s)
-	b := h.joinedBriefingHeld(s.Workroom, budget, engine.BriefingAll)
+	b := h.joinedBriefingOrMissing(s.Workroom, budget)
 	extra := instructionLines(parts, "\n", budget-utf8.RuneCountInString(b))
 	if len(parts) > 0 && extra == "" {
 		extra = shortInstructions(parts, "\n", budget)
-		b = h.joinedBriefingHeld(s.Workroom, budget-utf8.RuneCountInString(extra), engine.BriefingAll)
+		b = h.joinedBriefingOrMissing(s.Workroom, budget-utf8.RuneCountInString(extra))
 		if utf8.RuneCountInString(b+extra) > budget {
 			extra = ""
 		}
@@ -82,10 +82,10 @@ func (h *Hub) joinedTextHeld(s participantRecord, rooms []workroomRecord, limit 
 }
 
 // joinedBriefingHeld は、ワークルーム room の AI に、参加を伝える文に続けて渡す文（engine.JoinedBriefing。ワークルーム自身のワーカーブックのノートなど）。
-// budget はこの文に使える字数、part は組む所。ワークルームに入っていない・エンジンが答えなければ空（h.mu を持って呼ぶ）
-func (h *Hub) joinedBriefingHeld(room string, budget int, part engine.BriefingPart) string {
+// budget はこの文に使える字数、part は組む所。ワークルームに入っていなければ空、エンジンが答えなければ ok が false（h.mu を持って呼ぶ）
+func (h *Hub) joinedBriefingHeld(room string, budget int, part engine.BriefingPart) (text string, ok bool) {
 	if room == "" {
-		return ""
+		return "", true
 	}
 	bookOf := func(id string) (json.RawMessage, bool) {
 		if !h.hasBook(id) || h.outOfSight(id) {
@@ -96,10 +96,22 @@ func (h *Hub) joinedBriefingHeld(room string, budget int, part engine.BriefingPa
 	text, err := h.engine.JoinedBriefing(h.settings, room, h.folderRowsHeld(), max(budget, 0), part, hubSource{h}, bookOf)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "could not tell the workroom", room, "what its own book holds:", err)
-		return ""
+		return "", false
+	}
+	return text, true
+}
+
+// joinedBriefingOrMissing は、参加を伝える文に続ける joinedBriefingHeld の全部。エンジンが答えなければ briefingMissing（字数 budget に収まらなければ空）
+func (h *Hub) joinedBriefingOrMissing(room string, budget int) string {
+	text, ok := h.joinedBriefingHeld(room, budget, engine.BriefingAll)
+	if !ok && utf8.RuneCountInString(briefingMissing) <= budget {
+		return briefingMissing
 	}
 	return text
 }
+
+// briefingMissing は、ワークルームの物を伝える文を作れなかったときに、代わりに渡す文（黙って抜くと、AI は無い物と読むため）
+const briefingMissing = "matomezu could not make all of what it tells you here about your workroom and its work; what is missing may exist. Read it with read_folder (folder \"my-workdesk\"), and tell the user that this failed."
 
 // joinedAllowText は、参加した AI に、ほかの AI のメッセージへの答え方を伝える文。ほかの AI（ほかのホストの AI も）の質問と頼みには、しないときも答えるよう求める（黙ると、頼んだ AI が待ち続ける）。
 // ほかのホストの AI の物は、いつも利用者の頼みの印が付いて届くので、印があっても、利用者だけでなく頼んだ AI に答えるよう書く
