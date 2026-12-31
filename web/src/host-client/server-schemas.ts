@@ -407,6 +407,7 @@ export const DataSchema = z.object({
       // 依存先が足りないプラグインごとの、足りない依存先（常駐の plugin.Unmet）。古い常駐は送らない
       unmet: z.record(z.string(), z.array(UNMET)).optional(),
       failed: z.record(z.string(), z.string()).optional(),
+      timedOut: z.record(z.string(), z.enum(["assembly", "data"])).optional(),
     })
     .optional() satisfies z.ZodType<PluginProblems | undefined>,
   participantCalls: z.record(z.string(), z.string()).optional(),

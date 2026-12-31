@@ -923,6 +923,10 @@ export const ZH_TW_BASE = {
   "@matomezu/base:⚠ Not working: its dependency {plugin} is off": "⚠ 無法運作：相依的 {plugin} 已關閉",
   "@matomezu/base:⚠ Not working: its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ 無法運作：相依的 {plugin} 為 v{version}，不符合 {range}",
+  "@matomezu/base:⚠ Turned off because it did not finish loading. Tell its maker":
+    "⚠ 因載入未能完成，已關閉。請告知其作者",
+  "@matomezu/base:⚠ Turned off because checking your data with it did not finish. Tell its maker":
+    "⚠ 因資料檢查未能完成，已關閉。請告知其作者",
   "@matomezu/base:⚠ It could not be turned on. Tell its maker. Ask the AI for the reason":
     "⚠ 無法開啟。請告知其作者。請詢問 AI 原因",
   "@matomezu/base:⚠ Not working: its dependencies form a loop": "⚠ 無法運作：相依關係形成循環",

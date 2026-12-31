@@ -153,7 +153,7 @@ func (e *Engine) keysOfPart(subject string, records map[string]json.RawMessage) 
 	if err != nil {
 		return nil, err
 	}
-	defer e.lock(&err)()
+	defer e.lockTimed(&err)()
 	err = json.Unmarshal([]byte(e.keysOf(subject, string(b))), &keys)
 	return keys, err
 }
@@ -176,7 +176,7 @@ func (e *Engine) searchTextsOfPart(subject string, records map[string]json.RawMe
 	if err != nil {
 		return nil, err
 	}
-	defer e.lock(&err)()
+	defer e.lockTimed(&err)()
 	err = json.Unmarshal([]byte(e.searchOf(subject, string(b))), &texts)
 	return texts, err
 }
@@ -204,7 +204,7 @@ func (e *Engine) CheckRecords(records map[string]map[string]json.RawMessage) (ou
 	if err != nil {
 		return nil, err
 	}
-	defer e.lock(&err)()
+	defer e.lockTimed(&err)()
 	err = json.Unmarshal([]byte(e.records(string(body))), &out)
 	return out, err
 }
@@ -312,7 +312,7 @@ func (e *Engine) matchRecordVersionsPart(rows []OtherVersionRow) (out RecordsMat
 	if err != nil {
 		return out, err
 	}
-	defer e.lock(&err)()
+	defer e.lockTimed(&err)()
 	err = json.Unmarshal([]byte(e.matchRecords(string(b))), &out)
 	return out, err
 }
@@ -348,7 +348,7 @@ func (e *Engine) matchPageCopiesPart(subject string, records map[string]json.Raw
 	if err != nil {
 		return out, err
 	}
-	defer e.lock(&err)()
+	defer e.lockTimed(&err)()
 	err = json.Unmarshal([]byte(e.matchCopies(subject, string(b))), &out)
 	return out, err
 }

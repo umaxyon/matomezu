@@ -1009,6 +1009,10 @@ export const DE_BASE = {
     "⚠ Funktioniert nicht: Die Abhängigkeit {plugin} ist ausgeschaltet",
   "@matomezu/base:⚠ Not working: its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ Funktioniert nicht: Die Abhängigkeit {plugin} ist v{version}, was nicht zu {range} passt",
+  "@matomezu/base:⚠ Turned off because it did not finish loading. Tell its maker":
+    "⚠ Ausgeschaltet, weil das Laden nicht fertig wurde. Informieren Sie den Entwickler",
+  "@matomezu/base:⚠ Turned off because checking your data with it did not finish. Tell its maker":
+    "⚠ Ausgeschaltet, weil die Prüfung Ihrer Daten damit nicht fertig wurde. Informieren Sie den Entwickler",
   "@matomezu/base:⚠ It could not be turned on. Tell its maker. Ask the AI for the reason":
     "⚠ Es konnte nicht eingeschaltet werden. Informieren Sie den Entwickler. Fragen Sie die KI nach dem Grund",
   "@matomezu/base:⚠ Not working: its dependencies form a loop":

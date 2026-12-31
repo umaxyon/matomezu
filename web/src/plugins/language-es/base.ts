@@ -954,6 +954,10 @@ export const ES_BASE = {
     "⚠ No funciona: su dependencia {plugin} está desactivada",
   "@matomezu/base:⚠ Not working: its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ No funciona: su dependencia {plugin} es v{version}, que no cumple {range}",
+  "@matomezu/base:⚠ Turned off because it did not finish loading. Tell its maker":
+    "⚠ Se desactivó porque no terminó de cargarse. Avise a su autor",
+  "@matomezu/base:⚠ Turned off because checking your data with it did not finish. Tell its maker":
+    "⚠ Se desactivó porque la comprobación de sus datos con él no terminó. Avise a su autor",
   "@matomezu/base:⚠ It could not be turned on. Tell its maker. Ask the AI for the reason":
     "⚠ No se pudo activar. Avise a su autor. Pida el motivo a la IA",
   "@matomezu/base:⚠ Not working: its dependencies form a loop": "⚠ No funciona: sus dependencias forman un ciclo",

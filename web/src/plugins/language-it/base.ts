@@ -954,6 +954,10 @@ export const IT_BASE = {
     "⚠ Non funziona: la dipendenza {plugin} è disattivata",
   "@matomezu/base:⚠ Not working: its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ Non funziona: la dipendenza {plugin} è v{version}, non compatibile con {range}",
+  "@matomezu/base:⚠ Turned off because it did not finish loading. Tell its maker":
+    "⚠ Disattivato perché il caricamento non terminava. Avvisa l'autore",
+  "@matomezu/base:⚠ Turned off because checking your data with it did not finish. Tell its maker":
+    "⚠ Disattivato perché il controllo dei tuoi dati non terminava. Avvisa l'autore",
   "@matomezu/base:⚠ It could not be turned on. Tell its maker. Ask the AI for the reason":
     "⚠ Impossibile attivarlo. Avvisa l'autore. Chiedi il motivo all'IA",
   "@matomezu/base:⚠ Not working: its dependencies form a loop": "⚠ Non funziona: le dipendenze formano un ciclo",

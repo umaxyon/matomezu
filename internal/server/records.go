@@ -6,6 +6,7 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -311,9 +312,9 @@ func (h *Hub) syncKinds() error {
 
 // matchRecordVersions は、今の対象の定義と違う版で書いたレコードの行（置き場所が読む口から外した物）を今の版に合わせる（syncKinds から。h.mu を持って呼ぶ）。
 // 移し替えて形に合った物は 1 回で今の版で書き直し、移し替えた数を h.recordsMigrated に足す（窓への知らせに添える）。合わせられない物は残して使わず、warning を持つ。
-// 種類の版が前と変わったか書き直したら、読む口に出る物が変わるので、レコードを読み直す
+// 種類の版が前と変わったか書き直したら（途中で止めた回のあとも）、読む口に出る物が変わるので、レコードを読み直す
 func (h *Hub) matchRecordVersions(before map[string]engine.Kind) error {
-	changed := false
+	changed := h.recordsStale
 	for subject, k := range h.kinds {
 		if b, ok := before[subject]; !ok || b.Version != k.Version {
 			changed = changed || ok || k.Version != 1
@@ -339,13 +340,14 @@ func (h *Hub) matchRecordVersions(before map[string]engine.Kind) error {
 		h.hiddenRecords = hidden
 		matched, err := h.engine.MatchRecordVersions(rows)
 		if err != nil {
-			return err
+			// 合わせられなくても、今の版で書いた行は読む（種類を伝える前に読んだ表には、版 1 の行しか無い）
+			return errors.Join(err, h.loadRecords())
 		}
 		var writes []storage.RecordWrite
 		for _, m := range matched.Migrated {
 			keys, err := h.engine.KeysOf(m.Subject, map[string]json.RawMessage{m.ID: m.Record})
 			if err != nil {
-				return err
+				return errors.Join(err, h.loadRecords())
 			}
 			writes = append(writes, storage.RecordWrite{Subject: m.Subject, ID: m.ID, Body: m.Record, Base: versions[recordKey{m.Subject, m.ID}], Keys: keys[m.ID]})
 		}
@@ -376,7 +378,11 @@ func (h *Hub) matchRecordVersions(before map[string]engine.Kind) error {
 	if !changed {
 		return nil
 	}
-	return h.loadRecords()
+	if err := h.loadRecords(); err != nil {
+		return err
+	}
+	h.recordsStale = false
+	return nil
 }
 
 // matchPageCopies は、ページの写しを持つ種類（kinds の PageCopies）のレコードの写しを、ページと同じに今の定義の版に合わせる（syncKinds から。h.mu を持って呼ぶ）。

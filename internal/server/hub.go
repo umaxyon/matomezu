@@ -212,6 +212,7 @@ type Hub struct {
 	dropped                []droppedPlugin           // 立つときに読めずに外した追加プラグイン（plugin_problems.go）
 	unreadableOwners       map[string][]string       // 読めない物のフォルダの直下の物ごとの、読めない原因の定義のプラグイン（書庫を整えるたびに組む。plugin_problems.go）
 	startMigrated          []engine.Migrated         // 起動したときに版を移し替えたページとレコードの数（最初にデータを読んだ利用者の窓に 1 回だけ知らせる。TakeStartMigrated）
+	recordsStale           bool                      // 途中で止めた回の種類で読んだレコードが残っている（次に種類を伝えたら、版が変わらなくても読み直す）
 	recordsMigrated        []engine.Migrated         // 種類を伝えたときに版を移し替えたレコードの数（まだ窓への知らせに添えていない物。records.go の matchRecordVersions）
 	versionLines           []engine.Warning          // 今の定義と違う版で書いて使わないレコードの warning の 1 行ずつ（W042・W025。records.go の matchRecordVersions）
 	copyLines              []engine.Warning          // 移し替えられないページの写しを持つレコードの warning の 1 行ずつ（W043。records.go の matchPageCopies）
@@ -221,7 +222,7 @@ type Hub struct {
 	pluginsVersion         int64                     // 追加プラグインが変わるたびに進む
 	disabled               []string                  // 無効で組んだ追加プラグインの id: 利用者が有効にしていない物と、依存先が足りない物（エンジンが無効で組んだ物）
 	unmet                  map[string][]plugin.Unmet // 依存先が足りない追加プラグインごとの、足りない依存先（利用者が無効にした物は入れない。plugins.go）
-	failed                 map[string]string         // 利用者が有効にしたのに組めず、無効で組んだ追加プラグインごとの訳（plugins.go）
+	failed                 map[string]pluginFailure  // 利用者が有効にしたのに組めず、無効で組んだ追加プラグインごとの訳（plugins.go）
 	pluginsDir             string                    // 入れた追加プラグインを置く、保管庫フォルダの plugins（空なら入れられない。plugin_install.go）
 	tempDir                string                    // アーカイブの zip など、作業のあいだだけ使う一時ファイルを置くフォルダ（空なら置けない）
 	bundled                bundledPlugins            // 同梱プラグイン（plugin_bundled.go）
@@ -383,35 +384,7 @@ func NewHubReinstalled(store storage.Storage, eng *engine.Engine, reinstalled []
 		return nil, err
 	}
 	h.startPlugins(added, reinstalled)
-	if err := h.loadRoles(); err != nil {
-		return nil, err
-	}
-	if err := h.syncKinds(); err != nil {
-		return nil, err
-	}
-	if err := h.loadVisitorShown(); err != nil {
-		return nil, err
-	}
-	h.loadSystemFolders()
-	if err := h.judgeBooksInParts(); err != nil {
-		// 下準備なので、失敗しても続ける。起動を止めるかは、このあとの確かめ（読めない物のフォルダの中のブックを除く）が決める
-		fmt.Fprintln(os.Stderr, "engine: could not check the books in parts:", err)
-	}
-	// 書庫を整える（読めない物を移す・戻す、足りないシステムフォルダを足す、名前の重なりに番号を付ける）
-	_, _, pages := h.settleLibrary(true)
-	h.startMigrated = h.takeRecordsMigrated(pages)
-	if err := h.checkBooksAndOutsidePages(); err != nil {
-		return nil, err
-	}
-	h.checkLibrary()
-	h.dropUnusedAssets()
-	if err := h.checkAnnotations(); err != nil {
-		return nil, err
-	}
-	if err := h.checkRecords(); err != nil {
-		return nil, err
-	}
-	if err := h.dropStrayRecipients(); err != nil {
+	if err := h.readDataAtStart(); err != nil {
 		return nil, err
 	}
 	h.runCatalog(catalogStartup)

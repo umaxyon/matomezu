@@ -63,6 +63,7 @@ type Engine struct {
 	vm             *goja.Runtime
 	rows           map[string]json.RawMessage              // 行っている間だけある、その回に鍵で渡した行（行の鍵 → 本文。keyedRows）
 	limit          time.Duration                           // 時間切れのある口（lockTimed）の 1 回の計算を待つ時間（New が ReadTimeoutSec にする。テストが短くする）
+	addedCode      map[string]string                       // 動かした追加プラグインのコードの名前（フォルダ） → プラグインの id（打ち切った計算がどのプラグインの物かを見る）
 	source         Source                                  // 行っている間だけある、レコードを引く口（PerformWith）
 	staged         Staged                                  // 読んだアーカイブを確かめる間だけある、その中のレコードを引く口（archive.go）
 	assemblies     atomic.Int64                            // 機能台帳を組み直した回数（Assemblies）
@@ -484,15 +485,28 @@ func (e *Engine) lock(err *error) func() {
 	}
 }
 
-// ReadTimeoutSec は、時間切れのある口（lockTimed。AI がページとブックを読む計算など）の 1 回の計算を待つ秒数。待つ間は Engine（と、その上の Hub）の鍵を持ったままなので、終わらない計算に全員が巻き込まれないよう打ち切る
+// ReadTimeoutSec は、時間切れのある口（lockTimed。AI がページとブックを読む計算・追加プラグインを組む計算・組んだあとにデータを確かめる計算など）の 1 回の計算を待つ秒数。待つ間は Engine（と、その上の Hub）の鍵を持ったままなので、終わらない計算に全員が巻き込まれないよう打ち切る
 const ReadTimeoutSec = 30
 
 // ErrTimedOut は、計算が決まった時間で終わらず打ち切った事を表す
 var ErrTimedOut = errors.New("the calculation did not end in time")
 
-// lockTimed は、lock と同じく鍵を取り、計算が走った時間が e.limit を超えたら打ち切って err を ErrTimedOut にする（使い方も lock と同じ）。
+// TimedOutError は、打ち切った計算（errors.Is で ErrTimedOut）。Plugin は、打ち切ったときに動いていたコードの追加プラグイン
+// （追加プラグインのコードが動いていなければ空）
+type TimedOutError struct {
+	Plugin string
+	err    error
+}
+
+func (t *TimedOutError) Error() string { return t.err.Error() }
+func (t *TimedOutError) Unwrap() error { return t.err }
+
+// lockTimed は、lock と同じく鍵を取り、計算が走った時間が e.limit を超えたら打ち切って err を TimedOutError にする（使い方も lock と同じ）。
 // 数え始めは鍵を取ったあと（ほかの呼び出しを待った時間は数えない）。goja の組み込みの 1 つの処理（長い正規表現など）の途中では打ち切れない
 func (e *Engine) lockTimed(err *error) func() {
+	if e.vm == nil { // 動かす物の無いエンジン（計算は、どれも lock が error にする）
+		return e.lock(err)
+	}
 	e.mu.Lock()
 	stop := interruptAfterRun(e.vm, e.limit)
 	return func() {
@@ -500,15 +514,36 @@ func (e *Engine) lockTimed(err *error) func() {
 		stop()
 		e.vm.ClearInterrupt()
 		if r != nil {
-			var stopped *goja.InterruptedError
-			if re, ok := r.(error); ok && errors.As(re, &stopped) {
-				*err = fmt.Errorf("engine: %w: %v", ErrTimedOut, r)
-			} else {
-				*err = fmt.Errorf("engine: %v", r)
+			*err = fmt.Errorf("engine: %v", r)
+			if thrown, ok := r.(error); ok && interrupted(thrown) != nil {
+				*err = thrown
 			}
+		}
+		// 打ち切りは、投げられて届く口と、error で返る口（goja.Callable・RunScript）がある
+		if stopped := interrupted(*err); stopped != nil {
+			*err = &TimedOutError{Plugin: e.runningPlugin(stopped), err: fmt.Errorf("engine: %w (stopped after %v): %v", ErrTimedOut, e.limit, *err)}
 		}
 		e.mu.Unlock()
 	}
+}
+
+// interrupted は、err が打ち切りなら、その goja の error（違えば nil）
+func interrupted(err error) *goja.InterruptedError {
+	var stopped *goja.InterruptedError
+	if errors.As(err, &stopped) {
+		return stopped
+	}
+	return nil
+}
+
+// runningPlugin は、打ち切ったときに動いていたコードの追加プラグイン（呼び出しの内側から見て、最初に見つかる物。無ければ空。e.mu を持って呼ぶ）
+func (e *Engine) runningPlugin(stopped *goja.InterruptedError) string {
+	for _, f := range stopped.Stack() {
+		if id := e.addedCode[f.SrcName()]; id != "" {
+			return id
+		}
+	}
+	return ""
 }
 
 // Assemblies は、機能台帳を組み直した回数。h.mu を持たずに何回かに分けて確かめる物（プロジェクトのインポート）が、間に機能台帳が変わったかを見るのに使う
@@ -530,7 +565,7 @@ func (e *Engine) Modules() plugin.Modules {
 // 無効で組む物は名乗りだけなので確かめない。確かめが通った物は覚えておき、同じコードの組なら次から確かめない。
 // 動かせない・default でプラグインを出していない・manifest と id が違う・台帳アセンブルで食い違うなら error で、前の組のまま
 func (e *Engine) UseFor(bundles []*plugin.Bundle, settings json.RawMessage, alsoOff []string, closures map[string][]string) (ids []string, err error) {
-	defer e.lock(&err)()
+	defer e.lockTimed(&err)()
 	// 今の組がビルトインプラグインだけなら、足す物の無い組み直しは同じ組になる（設定が効くのは追加プラグインの有効・無効だけ）
 	if len(bundles) == 0 && !e.withAdded {
 		return nil, nil
@@ -554,6 +589,10 @@ func (e *Engine) UseFor(bundles []*plugin.Bundle, settings json.RawMessage, also
 		}
 		// CommonJS の JS を module の中で動かし、default で出したものを受け取る
 		e.ranAdded = true
+		if e.addedCode == nil {
+			e.addedCode = map[string]string{}
+		}
+		e.addedCode[b.Dir] = b.Manifest.ID
 		v, err := e.vm.RunScript(b.Dir, "(function(){var module={exports:{}};var exports=module.exports;\n"+b.Engine+"\n;return module.exports.default})()")
 		if err != nil {
 			return nil, fmt.Errorf("plugin %s: %w", b.Dir, err)
@@ -599,7 +638,9 @@ func (e *Engine) UseFor(bundles []*plugin.Bundle, settings json.RawMessage, also
 		if id := undeclaredPlugin(err); id != "" {
 			return nil, &UndeclaredError{Plugin: id, err: err}
 		}
-		e.noteChecked(bundles, toCheck) // E326 でなければ、確かめはどれも通っている
+		if interrupted(err) == nil {
+			e.noteChecked(bundles, toCheck) // E326 でも打ち切りでもなければ、確かめはどれも通っている
+		}
 		return nil, err
 	}
 	e.noteChecked(bundles, toCheck)
@@ -804,6 +845,13 @@ func closureKey(bundles []*plugin.Bundle, id string, deps []string) string {
 		h.Write(sum[:])
 	}
 	return hex.EncodeToString(h.Sum(nil))
+}
+
+// SetLimitForTest は、時間切れのある口の 1 回の計算を待つ時間を limit にする（終わらない計算を、短い時間で試す）
+func (e *Engine) SetLimitForTest(limit time.Duration) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.limit = limit
 }
 
 // RanAddedForTest は、追加プラグインの入口のコードを一度でも動かしたか（テストがエンジンを使い回してよいかを見分ける）

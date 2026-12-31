@@ -937,6 +937,10 @@ export const VI_BASE = {
   "@matomezu/base:⚠ Not working: its dependency {plugin} is off": "⚠ Không hoạt động: phụ thuộc {plugin} đang tắt",
   "@matomezu/base:⚠ Not working: its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ Không hoạt động: phụ thuộc {plugin} là v{version}, không khớp {range}",
+  "@matomezu/base:⚠ Turned off because it did not finish loading. Tell its maker":
+    "⚠ Đã tắt vì tải mãi không xong. Hãy báo cho tác giả",
+  "@matomezu/base:⚠ Turned off because checking your data with it did not finish. Tell its maker":
+    "⚠ Đã tắt vì kiểm tra dữ liệu của bạn mãi không xong. Hãy báo cho tác giả",
   "@matomezu/base:⚠ It could not be turned on. Tell its maker. Ask the AI for the reason":
     "⚠ Không thể bật. Hãy báo cho tác giả. Hỏi AI để biết lý do",
   "@matomezu/base:⚠ Not working: its dependencies form a loop": "⚠ Không hoạt động: các phụ thuộc tạo thành vòng lặp",
