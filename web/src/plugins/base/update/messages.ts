@@ -43,5 +43,21 @@ export const UPDATE_MESSAGES = defineMessages({
   "Show the log": { en: "Show the log", ja: "ログを見る" },
   "Could not read the log": { en: "Could not read the log", ja: "ログを読めませんでした" },
   "The log is empty": { en: "The log is empty", ja: "ログは空です" },
+  "{name} is not running matomezu's hooks": {
+    en: "{name} is not running matomezu's hooks",
+    ja: "{name} が matomezu のフックを止めています",
+  },
+  "See how to fix it in Updates in the settings": {
+    en: "See how to fix it in Updates in the settings",
+    ja: "直し方は、設定の「更新」にあります",
+  },
+  "Type this in a terminal to trust them, then reopen the open {name} conversations": {
+    en: "Type this in a terminal to trust them, then reopen the open {name} conversations",
+    ja: "端末で次を打って承認し、開いている {name} の会話を開き直します",
+  },
+  "In the desktop app, trust them in Plugins → matomezu → Hooks of Codex": {
+    en: "In the desktop app, trust them in Plugins → matomezu → Hooks of Codex",
+    ja: "デスクトップ版では、Codex の Plugins → matomezu → Hooks で承認します",
+  },
   "Type this in a terminal to update": { en: "Type this in a terminal to update", ja: "端末で次を打つと更新します" },
 })

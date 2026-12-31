@@ -53,6 +53,18 @@ function renderUpdates({
       checkedAt: "2026-11-22T02:00:00Z",
       ...(run ? { run } : {}),
     })
+  const stop = (programs: readonly string[]) =>
+    store.setUpdateStatus({ state: "current", version: "0.3.1", run: "ready", hooksStopped: programs })
+  store.setAiPrograms([
+    {
+      id: "codex",
+      title: "Codex",
+      command: "matomezu plugin install codex",
+      asksHookTrust: true,
+      trustTip: "codex-desktop-hooks",
+    },
+    { id: "muse", title: "Muse", command: "matomezu plugin install muse", asksHookTrust: true, trustTip: "unknown" },
+  ])
   tell(run)
   render(
     <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
@@ -61,7 +73,14 @@ function renderUpdates({
   )
   fireEvent.click(screen.getByRole("button", { name: "全体設定", hidden: true }))
   fireEvent.click(screen.getByRole("tab", { name: "更新" }))
-  return { panel: () => screen.getByRole("tabpanel", { name: "更新" }), checks: () => checks, runs: () => runs, tell }
+  return {
+    panel: () => screen.getByRole("tabpanel", { name: "更新" }),
+    checks: () => checks,
+    runs: () => runs,
+    tell,
+    stop,
+    store,
+  }
 }
 
 test("「更新」は既定の UI マッピングの設定カテゴリの、最後から 2 つ目に並ぶ（最後は「バックアップ」）", () => {
@@ -141,4 +160,29 @@ test("常駐に頼めなければ、更新できなかったとコマンドを�
 test("Windows で npm から入れた常駐なら、端末で打つコマンドを matomezu.cmd update にする（matomezu.ps1 は PowerShell の既定で止まる）", () => {
   const { panel } = renderUpdates({ command: "matomezu.cmd" })
   expect(within(panel()).getByText("matomezu.cmd update")).toBeTruthy()
+})
+
+test("更新した AI のプログラムがフックを止めていれば、最新でも、その事と直し方を出す。動けば消える", () => {
+  const { panel, stop } = renderUpdates({ run: "ready" })
+  act(() => stop(["codex"]))
+  expect(panel().textContent).toContain("Codex が matomezu のフックを止めています")
+  expect(within(panel()).getByText("matomezu plugin install codex")).toBeTruthy()
+  expect(panel().textContent).toContain("デスクトップ版では、Codex の Plugins → matomezu → Hooks で承認します")
+  expect(within(panel()).queryByRole("button", { name: "更新する" })).toBeNull()
+  act(() => stop(["muse"]))
+  expect(panel().textContent).toContain("Muse が matomezu のフックを止めています")
+  expect(panel().textContent).not.toContain("デスクトップ版")
+  act(() => stop([]))
+  expect(panel().textContent).not.toContain("フックを止めています")
+})
+
+test("読み込み直すダイアログにも、止まったフックと、直し方の在る所を出す", () => {
+  const { stop, store } = renderUpdates({ run: "ready" })
+  const build = (version: string) => ({ version, dataVersion: 1 })
+  act(() => store.setStaleBuild({ from: build("0.3.0"), to: build("0.3.1"), reason: "version", dropped: 0 }))
+  const dialog = () => screen.getByRole("alertdialog", { name: "matomezu が更新されました" })
+  expect(dialog().textContent).not.toContain("フック")
+  act(() => stop(["codex"]))
+  expect(dialog().textContent).toContain("Codex が matomezu のフックを止めています")
+  expect(dialog().textContent).toContain("直し方は、設定の「更新」にあります")
 })

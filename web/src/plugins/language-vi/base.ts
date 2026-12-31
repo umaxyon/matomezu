@@ -1276,6 +1276,13 @@ export const VI_BASE = {
   "@matomezu/base:Show the log": "Xem nhật ký",
   "@matomezu/base:Could not read the log": "Không thể đọc nhật ký",
   "@matomezu/base:The log is empty": "Nhật ký trống",
+  "@matomezu/base:{name} is not running matomezu's hooks": "{name} không chạy các hook của matomezu",
+  "@matomezu/base:See how to fix it in Updates in the settings":
+    'Xem cách khắc phục trong mục "Cập nhật" của phần cài đặt',
+  "@matomezu/base:Type this in a terminal to trust them, then reopen the open {name} conversations":
+    "Nhập lệnh này vào terminal để tin cậy chúng, rồi mở lại các cuộc trò chuyện {name} đang mở",
+  "@matomezu/base:In the desktop app, trust them in Plugins → matomezu → Hooks of Codex":
+    "Trong ứng dụng máy tính, hãy tin cậy chúng trong Plugins → matomezu → Hooks của Codex",
   "@matomezu/base:Type this in a terminal to update": "Gõ lệnh này trong terminal để cập nhật",
   "@matomezu/base:Database": "Cơ sở dữ liệu",
   "@matomezu/base:See database.json. SQLite and PostgreSQL can be used":

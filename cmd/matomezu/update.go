@@ -92,6 +92,8 @@ type updater struct {
 	partsInstalled func(c aiClient) bool
 	// restartServer は、古い常駐を新しい版で立て直す（立っていなければ何もしない）
 	restartServer func() error
+	// tellHooks は、部品を入れ直した AI のプログラムが、変わったフックを止めているかを、立て直した常駐に知らせる
+	tellHooks func(ai aiClient, executable string)
 	// forgetPaneKeys は、内蔵ブラウザのタブの鍵を無効にする（入れ替える間は、matomezu のコマンドが無いことがある）
 	forgetPaneKeys func()
 	// updateApp は、install.ps1 で入れた本体を、版 from より新しい版があれば置き直す
@@ -138,6 +140,7 @@ func (c *updateCmd) Run() error {
 		installedWithoutProgram: installedWithoutProgram,
 		partsInstalled:          func(c aiClient) bool { return c.parts.installed() },
 		restartServer:           restartOlderServer,
+		tellHooks:               func(ai aiClient, executable string) { ai.plugin().tellHooks(executable) },
 		forgetPaneKeys:          forgetPaneKeys,
 		modules:                 filepath.Dir(os.Getenv(packageDirEnv)),
 		newest: func() (string, error) {
@@ -201,6 +204,7 @@ func (u updater) finish(in installer, from, to string) error {
 		return errors.New("other matomezu of other versions are found")
 	}
 	var failures []error
+	placed := map[string]string{} // 部品を入れ直した AI のプログラムの名前 → 実行ファイル
 	for _, ai := range aiClients {
 		if !withPlugin(ai) {
 			continue
@@ -217,6 +221,9 @@ func (u updater) finish(in installer, from, to string) error {
 		if err := u.run(self, install...); err != nil {
 			failures = append(failures, fmt.Errorf("the plugin for %s: %w", program, err))
 		}
+		if executable != "" {
+			placed[ai.name] = executable
+		}
 	}
 	for _, ai := range aiClients {
 		if ai.parts == nil {
@@ -232,6 +239,11 @@ func (u updater) finish(in installer, from, to string) error {
 	}
 	if err := u.restartServer(); err != nil {
 		failures = append(failures, fmt.Errorf("the server: %w", err))
+	}
+	for _, ai := range aiClients {
+		if executable := placed[ai.name]; executable != "" {
+			u.tellHooks(ai, executable)
+		}
 	}
 	left := u.leftOlder(in, to)
 	if left != nil {

@@ -65,6 +65,7 @@ func fakeUpdater(found map[string]bool, plugins map[string]bool, opencode bool) 
 			ran = append(ran, "restart the server")
 			return nil
 		},
+		tellHooks:      func(aiClient, string) {},
 		forgetPaneKeys: func() { ran = append(ran, "forget the pane keys") },
 		newest:         func() (string, error) { return "2.0.0", nil },
 	}
@@ -233,6 +234,18 @@ func TestUpdateDoesNotInstallThePluginsWhileMatomezuOfOtherVersionsAreOnPath(t *
 	want := "matomezu of different versions are found on this machine. Update all of them:\n  /old/bin/matomezu update   (1.0.0)\n  /bin/matomezu update   (2.0.0)\n"
 	if !strings.Contains(out.String(), want) {
 		t.Fatalf("out = %s", out)
+	}
+}
+
+// フックを止めているかは、部品を入れ直した AI のプログラムだけ、立て直したあとの常駐に知らせる
+func TestUpdateTellsTheHooksAfterTheRestart(t *testing.T) {
+	u, ran, _ := fakeUpdater(map[string]bool{"matomezu": true, "claude": true, "codex": true}, map[string]bool{"codex": true}, false)
+	u.tellHooks = func(ai aiClient, executable string) { *ran = append(*ran, "tell "+ai.name+" "+executable) }
+	if err := u.finish(npmInstaller, "1.0.0", "2.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	if got := (*ran)[len(*ran)-2:]; !slices.Equal(got, []string{"restart the server", "tell codex /bin/codex"}) {
+		t.Fatalf("ran %q", *ran)
 	}
 }
 

@@ -1299,6 +1299,13 @@ export const ES_BASE = {
   "@matomezu/base:Show the log": "Mostrar el registro",
   "@matomezu/base:Could not read the log": "No se pudo leer el registro",
   "@matomezu/base:The log is empty": "El registro está vacío",
+  "@matomezu/base:{name} is not running matomezu's hooks": "{name} no está ejecutando los hooks de matomezu",
+  "@matomezu/base:See how to fix it in Updates in the settings":
+    "Consulte cómo solucionarlo en «Actualizaciones», en los ajustes",
+  "@matomezu/base:Type this in a terminal to trust them, then reopen the open {name} conversations":
+    "Escriba esto en un terminal para confiar en ellos y vuelva a abrir las conversaciones abiertas de {name}",
+  "@matomezu/base:In the desktop app, trust them in Plugins → matomezu → Hooks of Codex":
+    "En la aplicación de escritorio, confíe en ellos en Plugins → matomezu → Hooks de Codex",
   "@matomezu/base:Type this in a terminal to update": "Escriba esto en un terminal para actualizar",
   "@matomezu/base:Database": "Base de datos",
   "@matomezu/base:See database.json. SQLite and PostgreSQL can be used":

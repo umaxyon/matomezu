@@ -365,6 +365,9 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 	if r.ContentLength != 0 && !readJSON(w, r, &req) {
 		return
 	}
+	if req.Hooks != nil {
+		o.Hub.NoteHooks(aiwire.HooksState{HooksOf: *req.Hooks})
+	}
 	p := aiProgram{req.Host, req.HostSpace}
 	o.Hub.NoteLaterSession(req.SessionID, p)
 	lent := false

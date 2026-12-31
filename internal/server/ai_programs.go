@@ -12,6 +12,7 @@ type AIProgram struct {
 	AsksHookTrust bool     `json:"asksHookTrust"`
 	Tips          []string `json:"tips,omitempty"`
 	Open          string   `json:"open,omitempty"`
+	TrustTip      string   `json:"trustTip,omitempty"` // 止めたフックを承認する、端末のほかの所の名前（文は画面が持つ。無ければ空）
 }
 
 // SetAIPrograms は、部品を配る AI のプログラムの並びを入れる
