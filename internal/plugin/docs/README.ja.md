@@ -183,5 +183,6 @@ export const COUNTER = kit.defineSubject({
 | 困ったとき | 確かめること |
 | --- | --- |
 | テストは通るのにフォルダから入らない | 独自の npm ライブラリや tsconfig の設定が必要なら、開発中も ZIP で試します。Zod は `matomezu` から読みます。 |
+| 有効にしても、無効に戻ってしまう | 組めないプラグインと、読み込みやデータの確認が決まった時間で終わらないプラグインは、matomezu が無効に戻します。どちらかは、設定の行と warning W037 で分かります。入口のファイル・`holds`・`check` に、終わらない繰り返しや長い処理がないか確かめます。 |
 | 版が合わない | `matomezu.json` の `version` は自作プラグインの版です。ホストの API の版が `^pluginApi` の範囲にあるかを確認します。 |
 | 画面を操作できなくなった | 利用者が端末で `matomezu list-plugins` で ID を確認し、`matomezu disable-plugin @you/hello` で無効にできます。 |

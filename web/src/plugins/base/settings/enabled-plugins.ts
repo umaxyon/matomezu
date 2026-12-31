@@ -31,13 +31,19 @@ export function withPluginEnabled(enabled: readonly string[], id: string, on: bo
 export const pluginLabel = (p: Pick<Plugin, "id" | "title">, t: (key: MessageKey) => string): string =>
   p.title ? t(p.title) : p.id
 
+// 有効にしたのに組めなかった訳: 計算が決まった時間で終わらなかった（組む計算 assembly・組んだあとにデータを確かめる計算 data）か、ほか other
+type Failure = "assembly" | "data" | "other"
+
+const failureOf = (id: string, problems: PluginProblems | undefined): Failure | null =>
+  problems?.failed?.[id] === undefined ? null : (problems.timedOut?.[id] ?? "other")
+
 // 追加プラグインの行 1 つに出す問題: unreadable は、そのプラグインの定義のせいで読めない、読めない物のフォルダの直下の物の数（pages は全部がページか。無ければ出さない）、
-// warned は、定義の一部が効いていないか、unmet は足りない依存先（依存先の id の順）、failed は、利用者が有効にしたのに組めず、常駐が無効に戻したか（常駐が立て直すまで）
+// warned は、定義の一部が効いていないか、unmet は足りない依存先（依存先の id の順）、failed は、利用者が有効にしたのに組めず、常駐が無効に戻した訳（常駐が立て直すまで）
 export interface RowProblems {
   unreadable: { count: number; pages: boolean } | null
   warned: boolean
   unmet: readonly UnmetDependency[]
-  failed: boolean
+  failed: Failure | null
 }
 
 // プラグイン id の行の問題: 常駐が組んだ problems と、手元の読めない物のフォルダの直下の物 unreadable（完全に消した物は数えない）と、
@@ -59,7 +65,7 @@ export function rowProblemsOf(
     unreadable: count > 0 ? { count, pages } : null,
     warned: (problems?.warned.includes(id) ?? false) || own.includes(id),
     unmet: problems?.unmet?.[id] ?? [],
-    failed: problems?.failed?.[id] !== undefined,
+    failed: failureOf(id, problems),
   }
 }
 
@@ -190,9 +196,16 @@ const unmetLine = (u: UnmetDependency, labelOf: (id: string) => string, t: Say):
 }
 
 // 有効にしたのに組めず、無効に戻された物の行
-const FAILED_LINE = (t: Say): Problem => ({
-  text: t("⚠ It could not be turned on. Tell its maker. Ask the AI for the reason"),
-})
+const failedLine = (why: Failure, t: Say): Problem => {
+  switch (why) {
+    case "assembly":
+      return { text: t("⚠ Turned off because it did not finish loading. Tell its maker") }
+    case "data":
+      return { text: t("⚠ Turned off because checking your data with it did not finish. Tell its maker") }
+    case "other":
+      return { text: t("⚠ It could not be turned on. Tell its maker. Ask the AI for the reason") }
+  }
+}
 
 // 常駐が数えた問題の行（足りない依存先・読めない物のフォルダにある物・定義の一部が効いていない）
 export const hostLines = (
@@ -200,7 +213,7 @@ export const hostLines = (
   labelOf: (id: string) => string,
   t: Say,
 ): Problem[] => [
-  ...(failed ? [FAILED_LINE(t)] : []),
+  ...(failed ? [failedLine(failed, t)] : []),
   ...unmet.map(u => unmetLine(u, labelOf, t)),
   ...(count
     ? [
@@ -231,13 +244,16 @@ export const problemsOf = (
   },
   labelOf: (id: string) => string,
   t: Say,
-): readonly Problem[] => [
-  ...(from.stopped.has(id)
-    ? [{ text: t("⚠ An error occurred while drawing on this screen (it goes away when you reload)") }]
-    : []),
-  ...(from.enabled.includes(id)
-    ? hostLines(rowProblemsOf(id, from.problems, from.unreadable, from.own), labelOf, t)
-    : from.problems?.failed?.[id] !== undefined
-      ? [FAILED_LINE(t)]
+): readonly Problem[] => {
+  const failure = failureOf(id, from.problems)
+  return [
+    ...(from.stopped.has(id)
+      ? [{ text: t("⚠ An error occurred while drawing on this screen (it goes away when you reload)") }]
       : []),
-]
+    ...(from.enabled.includes(id)
+      ? hostLines(rowProblemsOf(id, from.problems, from.unreadable, from.own), labelOf, t)
+      : failure
+        ? [failedLine(failure, t)]
+        : []),
+  ]
+}

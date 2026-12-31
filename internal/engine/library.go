@@ -30,7 +30,7 @@ func (e *Engine) CheckBooks(pages, folders []json.RawMessage) (out []BookWarning
 	if err != nil {
 		return nil, err
 	}
-	defer e.lock(&err)()
+	defer e.lockTimed(&err)()
 	e.rows = keyedRows(rows.PageKeys, pages, rows.FolderKeys, folders)
 	defer func() { e.rows = nil }()
 	err = json.Unmarshal([]byte(e.check(string(b))), &out)
@@ -56,7 +56,7 @@ func (e *Engine) checked(bodies []json.RawMessage, check func(string) string, ou
 	if err != nil {
 		return err
 	}
-	defer e.lock(&err)()
+	defer e.lockTimed(&err)()
 	return json.Unmarshal([]byte(check(string(b))), out)
 }
 
@@ -73,7 +73,7 @@ func (e *Engine) CheckLibrary(folders []json.RawMessage, pages []string) (line W
 	if err != nil {
 		return line, err
 	}
-	defer e.lock(&err)()
+	defer e.lockTimed(&err)()
 	e.rows = keyedRows(nil, nil, keys, folders)
 	defer func() { e.rows = nil }()
 	return warningOf(e.checkTree(string(b), string(ids)))
@@ -87,7 +87,7 @@ type SystemFolder struct {
 
 // SystemFolders は、今の機能台帳のシステムフォルダの定義の id → その名前と映すバックヤード
 func (e *Engine) SystemFolders() (folders map[string]SystemFolder, err error) {
-	defer e.lock(&err)()
+	defer e.lockTimed(&err)()
 	err = json.Unmarshal([]byte(e.sysFolders()), &folders)
 	return folders, err
 }
@@ -155,7 +155,7 @@ func (e *Engine) SettleLibrary(pages, folders []json.RawMessage, settings json.R
 	if len(settings) == 0 {
 		settings = json.RawMessage("{}")
 	}
-	defer e.lock(&err)()
+	defer e.lockTimed(&err)()
 	e.source = src
 	e.rows = keyedRows(pageKeys, pages, folderKeys, folders)
 	defer func() { e.source, e.rows = nil, nil }()

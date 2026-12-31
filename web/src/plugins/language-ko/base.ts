@@ -986,6 +986,10 @@ export const KO_BASE = {
     "⚠ 작동하지 않음: 의존하는 {plugin}이(가) 꺼져 있습니다",
   "@matomezu/base:⚠ Not working: its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ 작동하지 않음: 의존하는 {plugin}의 v{version}이(가) {range}에 맞지 않습니다",
+  "@matomezu/base:⚠ Turned off because it did not finish loading. Tell its maker":
+    "⚠ 불러오기가 끝나지 않아 껐습니다. 만든 사람에게 알리세요",
+  "@matomezu/base:⚠ Turned off because checking your data with it did not finish. Tell its maker":
+    "⚠ 데이터 확인이 끝나지 않아 껐습니다. 만든 사람에게 알리세요",
   "@matomezu/base:⚠ It could not be turned on. Tell its maker. Ask the AI for the reason":
     "⚠ 켜지 못했습니다. 만든 사람에게 알리세요. 이유는 AI에게 문의",
   "@matomezu/base:⚠ Not working: its dependencies form a loop": "⚠ 작동하지 않음: 의존 관계가 순환합니다",

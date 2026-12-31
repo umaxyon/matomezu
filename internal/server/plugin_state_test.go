@@ -38,7 +38,7 @@ func TestPluginStates(t *testing.T) {
 		t.Fatalf("set = %v %v", ok, err)
 	}
 	h.mu.Lock()
-	h.failed = map[string]string{"ex3": "boom"}
+	h.failed = map[string]pluginFailure{"ex3": {reason: "boom"}}
 	h.mu.Unlock()
 	dropped, err := filepath.Abs("../../test/added-plugins/ex13")
 	if err != nil {
