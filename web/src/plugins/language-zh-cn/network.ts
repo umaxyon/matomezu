@@ -134,6 +134,7 @@ export const ZH_CN_NETWORK = {
     "您主机上的 AI 将按 {name} 的 AI 的指示行事，而不会先询问您",
   "@matomezu/network:Treat as the user's button": "视为用户的指示",
   "@matomezu/network:Idle": "空闲",
+  "@matomezu/network:Unknown": "未知",
   "@matomezu/network:Not responding": "无响应",
   "@matomezu/network:Check the hosts again": "重新检查主机",
   "@matomezu/network:Change how requests from a host are taken": "更改接收主机请求的方式",

@@ -258,6 +258,7 @@ export const NETWORK_MESSAGES = defineMessages({
   },
   "Treat as the user's button": { en: "Treat as the user's", ja: "ユーザーの指示として扱う" },
   Idle: { en: "Idle", ja: "空き" },
+  Unknown: { en: "Unknown", ja: "不明" },
   "Not responding": { en: "Not responding", ja: "応答なし" },
   "Check the hosts again": { en: "Check the hosts again", ja: "つながりを確かめ直す" },
   "Change how requests from a host are taken": {

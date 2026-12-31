@@ -95,7 +95,8 @@ func TestAdminGuideGoesToTheAutomaticAndTheChosenAdmin(t *testing.T) {
 		hub.mu.Lock()
 		defer hub.mu.Unlock()
 		text, _ := hub.joinedBriefingHeld(rooms[room], 20000, engine.BriefingAll)
-		for _, p := range hub.instructionsHeld("all", participantRecord{Workroom: rooms[room], AI: "codex", Model: "gpt"}) {
+		parts, _ := hub.instructionsHeld("all", participantRecord{Workroom: rooms[room], AI: "codex", Model: "gpt"})
+		for _, p := range parts {
 			text += "\n" + p.Text
 		}
 		return text

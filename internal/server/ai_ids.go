@@ -255,11 +255,16 @@ func (h *Hub) fullStrings(values ...*string) string {
 
 // idPathsRefusal は、アクション action の id の入る所を探す計算の error err が時間切れなら、断りの理由と説明（確かめないまま進めば、id の先頭 8 文字が黙って残るため）
 func idPathsRefusal(action string, err error) (reason, detail string) {
+	return timedOutRefusal("finding the ids in the args", action, err)
+}
+
+// timedOutRefusal は、アクション action を行う前の計算 what の error err が時間切れなら、断りの理由と説明（ほかの error なら空）
+func timedOutRefusal(what, action string, err error) (reason, detail string) {
 	if !errors.Is(err, engine.ErrTimedOut) {
 		return "", ""
 	}
-	noteTimedOut("finding the ids in the args of "+action, err)
-	return engine.KindTimedOut, fmt.Sprintf("finding the ids in the args did not end in %d seconds; nothing was changed. A plugin may be the cause: tell the user", engine.ReadTimeoutSec)
+	noteTimedOut(what+" of "+action, err)
+	return engine.KindTimedOut, fmt.Sprintf("%s did not end in %d seconds; nothing was changed. A plugin may be the cause: tell the user", what, engine.ReadTimeoutSec)
 }
 
 // fullArgs は、アクション action の引数 args の中の id の先頭 8 文字を直した引数。id の入る所（engine.ActionIDPaths）の先頭 8 文字は完全な id に直し、

@@ -11,7 +11,7 @@ func (e *Engine) CheckAnnotations(pairs []Annotated) (out map[string][]Warning, 
 	if err != nil {
 		return nil, err
 	}
-	defer e.lockTimed(&err)()
+	defer e.lock(&err)()
 	if err := json.Unmarshal([]byte(e.notes(string(b))), &out); err != nil {
 		return nil, err
 	}
@@ -40,7 +40,7 @@ func (e *Engine) AnnotationsSentTo(list json.RawMessage, rooms []string) (out js
 	if err != nil {
 		return nil, false, err
 	}
-	defer e.lockTimed(&err)()
+	defer e.lock(&err)()
 	var got struct {
 		Annotations json.RawMessage `json:"annotations"`
 		Changed     bool            `json:"changed"`
@@ -90,7 +90,7 @@ func (e *Engine) AnnotationsUnexpired(list, settings json.RawMessage, now string
 	if len(settings) == 0 {
 		settings = json.RawMessage("{}")
 	}
-	defer e.lockTimed(&err)()
+	defer e.lock(&err)()
 	var got struct {
 		Annotations json.RawMessage `json:"annotations"`
 		Changed     bool            `json:"changed"`
@@ -108,7 +108,7 @@ func (e *Engine) AIAnnotations(pairs []Annotated) (out []json.RawMessage, err er
 	if err != nil {
 		return nil, err
 	}
-	defer e.lockTimed(&err)()
+	defer e.lock(&err)()
 	if err := json.Unmarshal([]byte(e.forAI(string(b))), &out); err != nil {
 		return nil, err
 	}
@@ -122,7 +122,7 @@ func (e *Engine) AIBriefs(pairs []Annotated) (out []map[string]map[string]string
 	if err != nil {
 		return nil, err
 	}
-	defer e.lockTimed(&err)()
+	defer e.lock(&err)()
 	if err := json.Unmarshal([]byte(e.briefs(string(b))), &out); err != nil {
 		return nil, err
 	}
@@ -193,7 +193,7 @@ func (e *Engine) AIBookAnnotations(items []BookAnnotated) (out []AIHeldAnnotatio
 	if err != nil {
 		return nil, err
 	}
-	defer e.lockTimed(&err)()
+	defer e.lock(&err)()
 	if err := json.Unmarshal([]byte(e.forAIBooks(string(b))), &out); err != nil {
 		return nil, err
 	}

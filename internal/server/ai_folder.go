@@ -20,6 +20,7 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -164,7 +165,7 @@ func (h *Hub) AIFolder(id, participant string) *AIFolder {
 		out.Lineup = append(out.Lineup, h.shownBackyardBooksHeld(backyard)...)
 	}
 	if room != "" && out.SystemFolder != "" {
-		if d, ok := h.myWorkdeskHeld(room); ok && d.Workrooms == id {
+		if d, err := h.myWorkdeskHeld(room); err == nil && d.Workrooms == id {
 			out.Lineup = append(out.Lineup, folderEntry{Kind: kindWorkdesk, ID: myWorkdeskFolder, Title: h.roomNameHeld(room)})
 		}
 	}
@@ -215,17 +216,15 @@ func (h *Hub) AIWorkdesk(participant string) (out *AIFolder, refused string, err
 	if actor.Workroom == "" {
 		return nil, notJoinedWorkdeskText, nil
 	}
-	if out = h.myWorkdeskFolderHeld(actor.Workroom); out == nil {
-		return nil, "", fmt.Errorf("could not read the workdesk of workroom %s", actor.Workroom)
-	}
-	return out, "", nil
+	out, err = h.myWorkdeskFolderHeld(actor.Workroom)
+	return out, "", err
 }
 
-// myWorkdeskFolderHeld は、ワークルーム room の作業机を AI に見せる形（エンジンが答えなければ nil。h.mu を持って呼ぶ）
-func (h *Hub) myWorkdeskFolderHeld(room string) *AIFolder {
-	d, ok := h.myWorkdeskHeld(room)
-	if !ok {
-		return nil
+// myWorkdeskFolderHeld は、ワークルーム room の作業机を AI に見せる形（エンジンが答えなければ error。h.mu を持って呼ぶ）
+func (h *Hub) myWorkdeskFolderHeld(room string) (*AIFolder, error) {
+	d, err := h.myWorkdeskHeld(room)
+	if err != nil {
+		return nil, err
 	}
 	name := h.roomNameHeld(room)
 	out := &AIFolder{ID: myWorkdeskFolder, Kind: kindWorkdesk, Title: name, Path: []folderStep{{ID: storage.HomeID}}, Lineup: []folderEntry{}, Work: d.Work}
@@ -236,7 +235,7 @@ func (h *Hub) myWorkdeskFolderHeld(room string) *AIFolder {
 	}
 	out.Path = append(out.Path, folderStep{ID: myWorkdeskFolder, Title: name})
 	out.Lineup = append(out.Lineup, h.deskBooksHeld(d)...)
-	return out
+	return out, nil
 }
 
 // deskBooksHeld は、作業机 d に出すブックの行: ワーカーブックが上、作業中ならワークルーム自身のブックがその下、管理者なら管理者のブックがその下（無い・AI に見せない物は除く。h.mu を持って呼ぶ）
@@ -269,24 +268,24 @@ func (h *Hub) MyWorkdeskBooks(participant string) []folderEntry {
 	if room == "" {
 		return nil
 	}
-	d, ok := h.myWorkdeskHeld(room)
-	if !ok {
+	d, err := h.myWorkdeskHeld(room)
+	if err != nil {
 		return nil
 	}
 	return h.deskBooksHeld(d)
 }
 
-// myWorkdeskHeld は、ワークルーム room の作業机（engine.MyWorkdesk。base が決める）。エンジンが答えなければ ok が false（h.mu を持って呼ぶ）
-func (h *Hub) myWorkdeskHeld(room string) (engine.MyWorkdesk, bool) {
+// myWorkdeskHeld は、ワークルーム room の作業机（engine.MyWorkdesk。base が決める）。エンジンが答えなければ error（h.mu を持って呼ぶ）
+func (h *Hub) myWorkdeskHeld(room string) (engine.MyWorkdesk, error) {
 	if room == "" {
-		return engine.MyWorkdesk{}, false
+		return engine.MyWorkdesk{}, errors.New("no workroom has no workdesk")
 	}
 	d, err := h.engine.MyWorkdesk(room, h.folderRowsHeld(), hubSource{h})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "could not read the workdesk of workroom", room, ":", err)
-		return engine.MyWorkdesk{}, false
+		return engine.MyWorkdesk{}, fmt.Errorf("could not read the workdesk of workroom %s: %w", room, err)
 	}
-	return d, true
+	return d, nil
 }
 
 // roomNameHeld は、ワークルーム room の名前（読めなければ空。h.mu を持って呼ぶ）
@@ -311,7 +310,7 @@ func (o Options) aiFolder(w http.ResponseWriter, r *http.Request) {
 	if id == myWorkdeskFolder {
 		desk, refused, err := o.Hub.AIWorkdesk(participantOf(r))
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			readFailed(w, err)
 			return
 		}
 		if refused != "" {

@@ -226,7 +226,7 @@ type Hub struct {
 	disabled               []string                  // 無効で組んだ追加プラグインの id: 利用者が有効にしていない物と、依存先が足りない物（エンジンが無効で組んだ物）
 	unmet                  map[string][]plugin.Unmet // 依存先が足りない追加プラグインごとの、足りない依存先（利用者が無効にした物は入れない。plugins.go）
 	failed                 map[string]pluginFailure  // 利用者が有効にしたのに組めず、無効で組んだ追加プラグインごとの訳（plugins.go）
-	clockStops             map[clockKey]clockStop    // 時間ごとの計算のうち、時間切れで休ませている物（clock_stops.go）
+	rests                  map[restKey]restNote      // 時間切れで休ませている計算（rests.go）
 	pluginsDir             string                    // 入れた追加プラグインを置く、保管庫フォルダの plugins（空なら入れられない。plugin_install.go）
 	tempDir                string                    // アーカイブの zip など、作業のあいだだけ使う一時ファイルを置くフォルダ（空なら置けない）
 	bundled                bundledPlugins            // 同梱プラグイン（plugin_bundled.go）

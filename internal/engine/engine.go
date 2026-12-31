@@ -62,7 +62,7 @@ type Engine struct {
 	mu             sync.Mutex
 	vm             *goja.Runtime
 	rows           map[string]json.RawMessage              // 行っている間だけある、その回に鍵で渡した行（行の鍵 → 本文。keyedRows）
-	limit          time.Duration                           // 時間切れのある口（lockTimed）の 1 回の計算を待つ時間（New が ReadTimeoutSec にする。テストが短くする）
+	limit          time.Duration                           // 口（lock）の 1 回の計算を待つ時間（New が ReadTimeoutSec にする。テストが短くする）
 	addedCode      map[string]string                       // 動かした追加プラグインのコードの名前（フォルダ） → プラグインの id（打ち切った計算がどのプラグインの物かを見る）
 	source         Source                                  // 行っている間だけある、レコードを引く口（PerformWith）
 	staged         Staged                                  // 読んだアーカイブを確かめる間だけある、その中のレコードを引く口（archive.go）
@@ -473,9 +473,9 @@ func New() (*Engine, error) {
 	return e, nil
 }
 
-// lock は、エンジンをほかの呼び出しと重ならないように取り、返す関数で放す。放す前に、engine.js が投げた物（panic）を受け止めて err にする。
-// 使い方: 名前付きの戻り値 err を持つ関数の頭で defer e.lock(&err)()（返す関数を defer に直に渡すので、その中の recover が効く）
-func (e *Engine) lock(err *error) func() {
+// lockUntimed は、lock と同じく鍵を取るが、打ち切らない。追加プラグインの関数を呼ばず、失敗すると常駐が立たない口（定義の宣言を読むだけの
+// Kinds・SubjectRoles）だけが使う
+func (e *Engine) lockUntimed(err *error) func() {
 	e.mu.Lock()
 	return func() {
 		if r := recover(); r != nil {
@@ -485,7 +485,8 @@ func (e *Engine) lock(err *error) func() {
 	}
 }
 
-// ReadTimeoutSec は、時間切れのある口（lockTimed。AI がページとブックを読む計算・追加プラグインを組む計算・組んだあとにデータを確かめる計算など）の 1 回の計算を待つ秒数。待つ間は Engine（と、その上の Hub）の鍵を持ったままなので、終わらない計算に全員が巻き込まれないよう打ち切る
+// ReadTimeoutSec は、エンジンの 1 回の計算を待つ秒数（アクションを行う PerformWith は、頼みの秒数で待つ）。待つ間は Engine（と、その上の Hub）の鍵を持ったままなので、
+// 終わらない計算に全員が巻き込まれないよう打ち切る
 const ReadTimeoutSec = 30
 
 // ErrTimedOut は、計算が決まった時間で終わらず打ち切った事を表す
@@ -501,11 +502,13 @@ type TimedOutError struct {
 func (t *TimedOutError) Error() string { return t.err.Error() }
 func (t *TimedOutError) Unwrap() error { return t.err }
 
-// lockTimed は、lock と同じく鍵を取り、計算が走った時間が e.limit を超えたら打ち切って err を TimedOutError にする（使い方も lock と同じ）。
+// lock は、エンジンをほかの呼び出しと重ならないように取り、返す関数で放す。放す前に、engine.js が投げた物（panic）を受け止めて err にする。
+// 計算が走った時間が e.limit を超えたら打ち切って、err を TimedOutError にする。
+// 使い方: 名前付きの戻り値 err を持つ関数の頭で defer e.lock(&err)()（返す関数を defer に直に渡すので、その中の recover が効く）。
 // 数え始めは鍵を取ったあと（ほかの呼び出しを待った時間は数えない）。goja の組み込みの 1 つの処理（長い正規表現など）の途中では打ち切れない
-func (e *Engine) lockTimed(err *error) func() {
+func (e *Engine) lock(err *error) func() {
 	if e.vm == nil { // 動かす物の無いエンジン（計算は、どれも lock が error にする）
-		return e.lock(err)
+		return e.lockUntimed(err)
 	}
 	e.mu.Lock()
 	stop := interruptAfterRun(e.vm, e.limit)
@@ -565,7 +568,7 @@ func (e *Engine) Modules() plugin.Modules {
 // 無効で組む物は名乗りだけなので確かめない。確かめが通った物は覚えておき、同じコードの組なら次から確かめない。
 // 動かせない・default でプラグインを出していない・manifest と id が違う・台帳アセンブルで食い違うなら error で、前の組のまま
 func (e *Engine) UseFor(bundles []*plugin.Bundle, settings json.RawMessage, alsoOff []string, closures map[string][]string) (ids []string, err error) {
-	defer e.lockTimed(&err)()
+	defer e.lock(&err)()
 	// 今の組がビルトインプラグインだけなら、足す物の無い組み直しは同じ組になる（設定が効くのは追加プラグインの有効・無効だけ）
 	if len(bundles) == 0 && !e.withAdded {
 		return nil, nil
@@ -847,7 +850,7 @@ func closureKey(bundles []*plugin.Bundle, id string, deps []string) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// SetLimitForTest は、時間切れのある口の 1 回の計算を待つ時間を limit にする（終わらない計算を、短い時間で試す）
+// SetLimitForTest は、1 回の計算を待つ時間を limit にする（終わらない計算を、短い時間で試す）
 func (e *Engine) SetLimitForTest(limit time.Duration) {
 	e.mu.Lock()
 	defer e.mu.Unlock()

@@ -320,7 +320,7 @@ var tools = []tool{
 	{
 		"list_workrooms",
 		"List the workrooms you can send messages to (with send_message), each with its name, activity and alive. " +
-			"For activity, working means the workroom has current work, idle means it has none, and unknown means no plugin reports it. Activity does not tell you whether the AI is responding. " +
+			"For activity, working means the workroom has current work, idle means it has none, and unknown means no plugin reports it or it could not be told in time. Activity does not tell you whether the AI is responding. " +
 			"For alive: alive when its AI is alive (its program can be woken by a message, or it called matomezu within the user's participation time), lapsed when it is not (a message waits until that AI calls matomezu again), unknown when that host does not tell; and for a workroom of this host, aiUi when its AI's program told it at joining (where the user talks with that AI, such as terminal or desktop). " +
 			"Workroom names do not repeat within a host, but the same name can be on another host; send_message without host goes to this host. " +
 			"Without arguments, it answers the host list for AIs: workrooms, the workrooms of this host that have an AI in them now (your own too; all of them, or only the 5 whose activity changed last when the user chose so), " +

@@ -139,6 +139,7 @@ export const VI_NETWORK = {
     "AI trên host của bạn sẽ làm theo chỉ thị của AI bên {name} mà không hỏi bạn trước",
   "@matomezu/network:Treat as the user's button": "Coi là chỉ thị của người dùng",
   "@matomezu/network:Idle": "Đang rảnh",
+  "@matomezu/network:Unknown": "Không rõ",
   "@matomezu/network:Not responding": "Không phản hồi",
   "@matomezu/network:Check the hosts again": "Kiểm tra lại các host",
   "@matomezu/network:Change how requests from a host are taken": "Thay đổi cách nhận yêu cầu từ host",

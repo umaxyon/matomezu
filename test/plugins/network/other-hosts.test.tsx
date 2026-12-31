@@ -235,7 +235,7 @@ test("ホストの行の ▸ で開くと、相手のワークルームの写し
     "win_claude_cli空き",
     "win_haiku作業中",
     "win_sleepy空き · 応答なし",
-    "win_old",
+    "win_old不明",
   ])
   expect(items.map(li => li.getAttribute("data-lapsed"))).toEqual(["false", "false", "true", "false"])
   fireEvent.click(caret())

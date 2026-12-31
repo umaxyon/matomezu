@@ -171,10 +171,10 @@ type farAnswer struct {
 
 // worktreeFarLinesLocked は、参加者 editor が worktree を編集したとき、同機ホストの答え far の、まだ知らせていないワークルームとの組ごとに、
 // editor に渡す行を答える（相手のホストの AI には送らない。h.mu を持って呼ぶ）
-func (h *Hub) worktreeFarLinesLocked(editor string, far map[string]farAnswer, subagent bool) (string, error) {
+func (h *Hub) worktreeFarLinesLocked(editor string, far map[string]farAnswer, subagent bool) string {
 	editorRoom := h.actorOfParticipantHeld(editor).Workroom
 	if editorRoom == "" {
-		return "", nil
+		return ""
 	}
 	hosts := make([]string, 0, len(far))
 	for id := range far {
@@ -189,13 +189,12 @@ func (h *Hub) worktreeFarLinesLocked(editor string, far map[string]farAnswer, su
 			if h.worktreeFarTold[key] {
 				continue
 			}
-			notices, err := h.engine.WorktreeNudge(
+			notices, err := h.readWorktreeNudgeLocked(
 				engine.WorktreeSide{Workroom: editorRoom, Name: h.roomNameHeld(editorRoom), Branch: h.participantNotes[editor].Branch},
 				engine.WorktreeSide{Name: room.Name, Host: a.label},
-				hubSource{h},
 			)
 			if err != nil {
-				return lines, err
+				return lines // 知らせ済みにした組の文は渡す。ほかの組は、次の編集で
 			}
 			if notices.Editor == "" {
 				continue // 守りで止めた組は知らせ済みにしない
@@ -210,7 +209,7 @@ func (h *Hub) worktreeFarLinesLocked(editor string, far map[string]farAnswer, su
 			lines += h.editorLineLocked(editor, notices, subagent)
 		}
 	}
-	return lines, nil
+	return lines
 }
 
 // heardFarWorktreeEdit は、セッション sessionID の参加者が、環境をまたぐ値のある worktree edit を編集したとき、同機ホストに問い、編集した AI に渡す行を答える
@@ -223,14 +222,9 @@ func (h *Hub) heardFarWorktreeEdit(sessionID string, p aiProgram, edit aiwire.Wo
 		return "", nil
 	}
 	var notice string
-	var err error
 	herr := h.heardHook(sessionID, p, func(_ []participantRecord, ids []string) bool {
 		for _, id := range ids {
-			line, e := h.worktreeFarLinesLocked(id, far, subagent)
-			if e != nil {
-				err = e
-			}
-			if line != "" {
+			if line := h.worktreeFarLinesLocked(id, far, subagent); line != "" {
 				if notice != "" {
 					notice += "\n"
 				}
@@ -242,5 +236,5 @@ func (h *Hub) heardFarWorktreeEdit(sessionID string, p aiProgram, edit aiwire.Wo
 	if herr != nil {
 		return "", herr
 	}
-	return notice, err
+	return notice, nil
 }

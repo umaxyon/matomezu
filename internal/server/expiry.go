@@ -23,7 +23,7 @@ const ExpireEvery = time.Minute
 func (h *Hub) Expire(now time.Time) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	resting, all := h.clockResting(clockExpiry, now)
+	resting, all := h.resting(restExpiry, now)
 	if all {
 		return nil
 	}
@@ -39,7 +39,7 @@ func (h *Hub) Expire(now time.Time) error {
 		if err != nil {
 			// その並びだけを次の回に回し、時間切れでなければ、ほかの並びは続ける
 			fmt.Fprintf(os.Stderr, "%s could not tell which annotations expired: %v\n", stamp(), err)
-			failed, stopped = true, h.clockStopped(clockExpiry, err, now)
+			failed, stopped = true, h.restStopped(restExpiry, err, now)
 		}
 		return out, changed && err == nil
 	}
@@ -64,7 +64,7 @@ func (h *Hub) Expire(now time.Time) error {
 		return kept, changed, nil
 	})
 	if !failed && err == nil {
-		h.clockEnded(clockExpiry, now)
+		h.restEnded(restExpiry, now)
 	}
 	return err
 }
