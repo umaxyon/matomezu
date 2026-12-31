@@ -40,7 +40,7 @@ export function shownShape(
   const st = stretching
   if (!st || st.item !== item.id || !paper) return item
   if (st.edges.figure) return figureStretched(catalog, item, st.edges, st.by, st.ratio)
-  const to = stretchedBy(catalog, item, st.edges, st.by, paper)
+  const to = stretchedBy(catalog, item, st.edges, st.by, paper, st.ratio)
   // 大きさを項目に写す形は、写した項目で描く（w・h を書いても、大きさは項目から決まるため）
   return to !== CANNOT_RESIZE ? { ...sizedTo(catalog, item, to), x: to.x, y: to.y } : item
 }

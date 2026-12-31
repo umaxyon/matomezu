@@ -28,10 +28,10 @@ test("傾いていない枠: 右の辺は幅だけ、左上の角は向かいの
   expect(corner).toMatchObject({ x: 80, y: 40, w: 220, h: 110 })
 })
 
-test("square なら、角を引くと縦横の長い方に揃い、向かいの角は動かない。辺は揃えない", () => {
-  const corner = resizedRect(F, 0, { left: true, top: true }, { x: -20, y: -10 }, 8, "square")
-  expect(corner).toMatchObject({ x: 80, y: -70, w: 220, h: 220 })
-  const side = resizedRect(F, 0, { right: true }, { x: 30, y: 0 }, 8, "square")
+test("ratio なら、角を引くと元の比のまま大きい方の倍率になり、向かいの角は動かない。辺は揃えない", () => {
+  const corner = resizedRect(F, 0, { left: true, top: true }, { x: -20, y: -20 }, 8, "ratio")
+  expect(corner).toMatchObject({ x: 60, y: 30, w: 240, h: 120 })
+  const side = resizedRect(F, 0, { right: true }, { x: 30, y: 0 }, 8, "ratio")
   expect(side).toMatchObject({ w: 230, h: 100 })
 })
 

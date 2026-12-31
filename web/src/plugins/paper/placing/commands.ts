@@ -300,7 +300,7 @@ export const PAPER_REPARENT = kit.defineCommand({
   when: hasOpenedPage,
 })
 
-// アイテムの辺（角なら 2 つの辺）をつかんで、画面の上で動いた量だけ大きさを変える（base の place/size.ts の resizedBy）
+// アイテムの辺（角なら 2 つの辺）をつかんで、画面の上で動いた量だけ大きさを変える（ratio なら、角で幅と高さの比を保つ。base の place/size.ts の resizedBy）
 export const PAPER_RESIZE = kit.defineCommand({
   id: "paper-resize",
   performs: [ITEM_RESIZE.id],
@@ -313,7 +313,7 @@ export const PAPER_RESIZE = kit.defineCommand({
     const found = findShape(page, args.item)
     if (found === NO_ITEM) return
     const placed = found.shape
-    // ピクトの角は、ピクトの大きさを変える（ratio なら幅と高さの比を保つ。枠の真ん中と、上かピクトの下の辺を保つ）
+    // ピクトの角は、ピクトの大きさを変える（枠の真ん中と、上かピクトの下の辺を保つ）
     if (args.edges.figure) {
       const next = figureStretched(ctx.catalog, placed, args.edges, toPaperDelta(ctx.stage, args.by), args.ratio)
       const fig = shapeFigureOf(ctx.catalog, next)
@@ -325,7 +325,7 @@ export const PAPER_RESIZE = kit.defineCommand({
         )
       return
     }
-    const to = stretchedBy(ctx.catalog, placed, args.edges, toPaperDelta(ctx.stage, args.by), paper)
+    const to = stretchedBy(ctx.catalog, placed, args.edges, toPaperDelta(ctx.stage, args.by), paper, args.ratio)
     if (to !== CANNOT_RESIZE) a.perform(ITEM_RESIZE.id, { item: placed.id, ...to }, { page: page.id })
   },
   when: hasOpenedPage,

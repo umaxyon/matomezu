@@ -32,7 +32,6 @@ import {
   type Reframe,
   scalesText,
   selectionRuleOf,
-  squarable,
   textItemRuleOf,
   writesText,
 } from "./item-rules"
@@ -285,7 +284,7 @@ export type Drag =
       min: number | Size
       withContent: boolean // 角を引くと中身も拡大する（拡大率を持つ形の拡大率）
       text?: PlacedShape // 角を引くと字の大きさが変わる形（文字枠・吹き出し）。引く前の形
-      keep: Keep // 角を引くとき: ratio は比を保つ形（スクラップ・拡大率を持つ形）、sum は文字枠と吹き出し（幅と高さの和の倍率で字を拡大し、枠は textGripped が字に合わせて決める）、square は楕円・長方形（Ctrl か Command で縦横をそろえられる）。across は上下の辺で真ん中の線を留める（矢印）
+      keep: Keep // 角を引くとき: ratio は比を保つ形（スクラップ・拡大率を持つ形）、sum は文字枠と吹き出し（幅と高さの和の倍率で字を拡大し、枠は textGripped が字に合わせて決める）、free は縦横を自由に変えられる形（Shift で元の比を保つ。pulledKeep）。across は上下の辺で真ん中の線を留める（矢印）
     }
   | { kind: "rotate"; pointer: number; item: string; start: Point; center: Point; rotation: number; rect: Rect }
   | { kind: "draw"; pointer: number; item: ItemId; start: Point }
@@ -304,6 +303,9 @@ export type Drag =
     }
   // ピクトを持つ形の、ピクトの角のつまみ（ピクトの大きさを変える。figureDragged）
   | { kind: "figure"; pointer: number; start: Point; shape: PlacedShape; grip: Grip }
+
+// つまみを引いている間の揃え方: 縦横を自由に変えられる形（free）の角は、ratio の間は元の比を保つ
+export const pulledKeep = (keep: Keep, ratio: boolean): Keep => (keep === "free" && ratio ? "ratio" : keep)
 
 // 文字枠・吹き出しの角のつまみを by だけ引いたときの、枠と項目: 字は枠の幅と高さの和の倍率で拡大し、枠は字が占める分だけ広げる（字の右と下の空きと、箱の余白は、引く前の大きさのまま）
 export function textGripped(
@@ -424,9 +426,7 @@ export function dragOnPress(
             ? "ratio"
             : selectionRuleOf(catalog, selected.item).grips === "height"
               ? "across"
-              : squarable(catalog, selected.item)
-                ? "square"
-                : "free",
+              : "free",
       },
     }
   if (press.curvePoint !== null && selected && can.reshape && can.set)

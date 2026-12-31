@@ -1,7 +1,7 @@
-// 絵のシェイプの、ピクトの角のつまみ: Shift を押しながら引くと、元の縦横の比を保つ（スライドと、紙のビュー）
+// 角のつまみを Shift を押しながら引くと、元の縦横の比を保つ（絵のシェイプのピクトの角と、縦横を自由に変えられる形の角。スライドと、紙のビュー）
 import { SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
-import { expect, type Page, test } from "./fixtures"
-import { aiWrite } from "./helpers/ai"
+import { expect, type Locator, type Page, test } from "./fixtures"
+import { aiView, aiWrite } from "./helpers/ai"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { items, paper } from "./helpers/paper"
 import { bookScreenUrl, openFirstBook } from "./helpers/url"
@@ -51,6 +51,21 @@ async function checkPulls(page: Page) {
   expect(Math.abs(seen.w / seen.h - was.w / was.h)).toBeGreaterThan(0.05)
 }
 
+// 形 shape の右下の角を、Shift を押しながら縦に大きく引く
+async function checkCorner(page: Page, shape: Locator) {
+  const was = (await shape.boundingBox())!
+  const g = (await page.locator('[data-grip="bottom-right"]').boundingBox())!
+  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2)
+  await page.mouse.down()
+  await page.keyboard.down("Shift")
+  await page.mouse.move(g.x + g.width / 2 + 5, g.y + g.height / 2 + 60, { steps: 4 })
+  await page.mouse.up()
+  await page.keyboard.up("Shift")
+  await expect.poll(async () => (await shape.boundingBox())!.height).toBeGreaterThan(was.height + 40)
+  const now = (await shape.boundingBox())!
+  expect(Math.abs(now.width / now.height - was.width / was.height)).toBeLessThan(0.05)
+}
+
 test.describe("スライド", () => {
   test.use({
     books: [
@@ -75,6 +90,24 @@ test.describe("スライド", () => {
     await items(page).first().click()
     await checkPulls(page)
   })
+
+  for (const [name, item, props] of [
+    ["だ円", "slide-ellipse", { fill: "#f6c177" }],
+    ["長方形", "slide-rectangle", { fill: "#f6c177" }],
+    ["模様", "slide-pattern", {}],
+  ] as const)
+    test(`スライドの${name}の角を Shift を押しながら引くと、元の縦横の比のまま変わる`, async ({ page }) => {
+      await page.goto(bookScreenUrl("b1", "p1"))
+      const placed = await aiWrite(page, {
+        action: "@matomezu/slide:slide-place",
+        args: { item: `@matomezu/slide:${item}`, at: { x: 300, y: 100 }, w: 200, h: 100, props },
+        on: { page: "p1" },
+      })
+      expect(placed, JSON.stringify(placed)).toMatchObject({ ok: true })
+      const shape = items(page).first()
+      await shape.click()
+      await checkCorner(page, shape)
+    })
 })
 
 test("図面の絵の角を Shift を押しながら引くと、元の縦横の比のまま変わる", async ({ page }) => {
@@ -89,4 +122,18 @@ test("図面の絵の角を Shift を押しながら引くと、元の縦横の�
   await add.getByRole("button", { name: "追加" }).click()
   await expect(items(page).first()).toBeVisible()
   await checkPulls(page)
+})
+
+test("図面のリストの角を Shift を押しながら引くと、元の縦横の比のまま変わる", async ({ page }) => {
+  await openFirstBook(page)
+  const { page: shown } = (await aiView(page)) as { page: string }
+  const placed = await aiWrite(page, {
+    action: "@matomezu/paper:item-place",
+    args: { item: "@matomezu/list:shape-list", at: { x: 100, y: 100 }, w: 300, h: 150 },
+    on: { page: shown },
+  })
+  expect(placed, JSON.stringify(placed)).toMatchObject({ ok: true })
+  const list = page.locator(`[data-item="${(placed.result as { item: string }).item}"]`)
+  await list.click()
+  await checkCorner(page, list)
 })

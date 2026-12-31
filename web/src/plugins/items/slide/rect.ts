@@ -45,10 +45,10 @@ export function cornersOf(f: Rect, rotation: number): readonly Point[] {
   })
 }
 
-// 角をつかんだときに揃える形: square は正方形（長い方に揃える）、ratio は元の枠の縦横の比（大きく変わった方に揃える）。
+// 角をつかんだときに揃える形: ratio は元の枠の縦横の比（大きく変わった方に揃える）。
 // sum も元の枠の縦横の比だが、幅と高さの和の倍率に揃える（横長の文字枠を縦に少し引いただけで、何倍にもならない。片方の辺を縮めるだけでも縮む）。
 // across は、上下の辺をつかんだとき、反対の辺も同じだけ動かして真ん中の線を留める（矢印の太さ）
-export type Keep = "free" | "square" | "ratio" | "sum" | "across"
+export type Keep = "free" | "ratio" | "sum" | "across"
 
 // grip をつかんで、紙の上で by だけ引いたあとの枠。min は幅・高さの下限（数なら幅も高さも同じ下限）。keep は、角をつかんだときに揃える形
 export function resizedRect(
@@ -86,16 +86,15 @@ export function resizedRect(
     } else if (grip.top) t = b - minH
     else b = t + minH
   }
-  // 角をつかんで揃えるなら、正方形は縦横の長い方に、比は大きく変わった方か和の倍率に揃える（つかんだ角の反対側の角を動かさない）
-  if ((keep === "square" || keep === "ratio" || keep === "sum") && horizontal && vertical) {
+  // 角をつかんで比を保つなら、大きい方の倍率か和の倍率に揃える（つかんだ角の反対側の角を動かさない）
+  if ((keep === "ratio" || keep === "sum") && horizontal && vertical) {
     // 和の倍率は、幅も高さも下限を割らない所で止める（初めから下限より小さい枠は、今の大きさで止める）
     const scale =
       keep === "sum"
         ? Math.max(summed, Math.min(1, Math.max(minW / f.w, minH / f.h)))
         : Math.max((r - l) / f.w, (b - t) / f.h)
-    const side = Math.max(r - l, b - t)
-    const w = keep === "square" ? side : f.w * scale
-    const h = keep === "square" ? side : f.h * scale
+    const w = f.w * scale
+    const h = f.h * scale
     if (grip.left) l = r - w
     else r = l + w
     if (grip.top) t = b - h

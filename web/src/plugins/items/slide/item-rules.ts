@@ -246,7 +246,7 @@ const sameFrame = (a: PaperFrame, b: PaperFrame) =>
 
 // 選んだときの出し方: grips は枠のつまみ（frame: 8 つ・height: 上下の辺だけで、真ん中の線を留めて両側に広げる・none: 出さずに点で形を変える）、
 // angle はバーの角度（number: 数字で入れる・level: 水平に戻す）、turnGrip は回すつまみを出すか（回せる物だけ）、
-// squarable は Ctrl（Mac は Command）で、置くときと角のつまみを引くときに縦横をそろえる（正円・正方形）。書かない形は、枠のつまみ 8 つ・「水平に戻す」・回すつまみ
+// squarable は、置くときに Shift で縦横をそろえる（正円・正方形）。書かない形は、枠のつまみ 8 つ・「水平に戻す」・回すつまみ
 export interface SelectionRule {
   grips: "frame" | "height" | "none"
   angle: "number" | "level"

@@ -52,6 +52,7 @@ import {
   figureDragged,
   type Live,
   movesBy,
+  pulledKeep,
   sweptSelection,
   textGripped,
 } from "../layer"
@@ -349,7 +350,7 @@ export function useSlidePointer({
     } else if (d.kind === "grip" && d.text) {
       setLive({ item: d.item, ...textGripped(catalog, { ...d, text: d.text }, by) })
     } else if (d.kind === "grip") {
-      const keep = d.keep === "square" && !(e.ctrlKey || e.metaKey) ? "free" : d.keep
+      const keep = pulledKeep(d.keep, e.shiftKey)
       const to = resizedRect(d.rect, d.rotation, d.grip, by, d.min, keep)
       setLive({ item: d.item, rect: to, withContent: isCorner(d.grip) && d.withContent })
     } else if (d.kind === "figure") {
@@ -360,9 +361,9 @@ export function useSlidePointer({
       setLive({ item: d.item, rect: d.rect, rotation })
     } else {
       // なぞる点は、始めと今の 2 つ
-      // 楕円・長方形は、Ctrl か Command を押していれば正円・正方形になるよう、縦横の長い方に揃える
+      // 楕円・長方形は、Shift を押していれば正円・正方形になるよう、縦横の長い方に揃える
       // 直線・矢印は、Shift を押していれば始めの点から 15 度ずつの向きに丸める
-      const squared = squarable(catalog, d.item) && (e.ctrlKey || e.metaKey)
+      const squared = squarable(catalog, d.item) && e.shiftKey
       const turned = drawnByEnds(catalog, d.item) && e.shiftKey
       const end = squared ? squaredEnd(d.start, at) : turned ? snappedTo15(d.start, at) : at
       setDrawn([d.start, end])
