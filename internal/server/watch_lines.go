@@ -128,9 +128,10 @@ func (h *Hub) OpenWakesWith(host, hostSpace, session string, limits WakeLimits) 
 // followLineLocked は、これから開く通り道 w の会話（立てたときのセッション id）に結ばれた、参加（要求）中で準備中でない参加者のうち、今届く通り道の無い者の送り先エッジを、
 // w の AI のプログラムとセッション id に移す。会話を移したあと、別のプロセスが通り道を開き直しても、次のターンを待たずに知らせが届く。
 // 送り先エッジが w と同じプログラムなら、w の後の会話（laterSessions）に結ばれた参加者も、セッション id だけを移す（送り先エッジが、通り道の届かない古い会話のまま残っていても届く）。
-// w のプロセス id かセッション id が空なら何もしない。移したか（置き場所には書かない。h.mu を持って呼ぶ）
+// Windows などでプロセス id が分からなくても、今の会話のセッション id が合えば移し、古いプロセスの印を消す。
+// セッション id が空なら何もしない。移したか（置き場所には書かない。h.mu を持って呼ぶ）
 func (h *Hub) followLineLocked(records []participantRecord, w *wakeLine) bool {
-	if w.program.Host == "" || w.session == "" {
+	if w.session == "" {
 		return false
 	}
 	changed := false
