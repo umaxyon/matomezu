@@ -127,3 +127,16 @@ test("内包ボックスに絵を付けると、角の形が空いた縁へ動�
   expect(rect(c)?.y).toBeCloseTo(124, 8)
   expect(tidyPage(CORE_CATALOG, page())).toEqual(page())
 })
+
+test("縁に付いた形と中の箱を一緒に別の箱へ移そうとしても両方とも残る", () => {
+  const { page, run, put, attach } = setup()
+  const parent = put(100, 100, true)
+  const edge = put(400, 300)
+  const child = put(500, 100, true)
+  const target = put(100, 450, true)
+  expect(attach(edge, parent, "top", 0.5).ok).toBe(true)
+  expect(run("reparent", { item: child, parent, at: { x: 120, y: 160 }, crowd: "push" }).ok).toBe(true)
+  const before = page()
+  expect(run("move", { items: [child, edge], parent: target, by: { x: 0, y: 350 }, crowd: "push" }).ok).toBe(false)
+  expect(page()).toEqual(before)
+})

@@ -59,7 +59,7 @@ export function useItemDrag(stage: StageView, page: ItemPage, opened: boolean, l
   const catalog = useCoreCatalog()
   const move = useCommand(PAPER_MOVE.id)
   const reparent = useCommand(PAPER_REPARENT.id)
-  // 形 1 つのドラッグで、離すと入れる先（形の id。ページなら PAGE_ITSELF。入れないなら STAY）
+  // ドラッグで、離すと入れる先（形の id。ページなら PAGE_ITSELF。入れないなら STAY）
   const [target, setTarget] = useState<ShapeParent | typeof STAY>(STAY)
   const { select } = useActions()
   const toPaperAt = useToPaper()
@@ -104,12 +104,11 @@ export function useItemDrag(stage: StageView, page: ItemPage, opened: boolean, l
     if (screen.x !== 0 || screen.y !== 0) d.travelled = true
     if (!d.movable) return
     const by = toPaperDelta(stage, screen)
-    if (d.items.length === 1 && opened) {
-      const id = d.items[0] as string
+    if (opened) {
       // ポインタの下で一番内側の子を持てる形（無ければページ）が今の親と違えば、離すとそこへ入れる（その間は入れ替えない）
       const at = localOf(e)
       const point = at === NO_POINT ? NO_PAPER : toPaperAt(at)
-      d.dropInto = reparent.enabled && point !== NO_PAPER ? reparentTarget(catalog, page, id, point) : STAY
+      d.dropInto = reparent.enabled && point !== NO_PAPER ? reparentTarget(catalog, page, d.items, point) : STAY
       setTarget(d.dropInto)
     }
     if (d.items.length === 1 && opened && d.dropInto === STAY) {
@@ -135,7 +134,7 @@ export function useItemDrag(stage: StageView, page: ItemPage, opened: boolean, l
     settled.current = new Set(d.items)
     if (drop && !d.travelled && d.release) select(d.release)
     if (!drop || !d.movable || !moved || (moved.x === 0 && moved.y === 0)) return
-    if (d.dropInto !== STAY) reparent.run({ item: d.items[0] as string, parent: d.dropInto, by: moved })
+    if (d.dropInto !== STAY) reparent.run({ items: d.items, parent: d.dropInto, by: moved })
     else move.run({ items: d.items, by: moved, came: d.came })
   }
   const shift = moved && toPaperDelta(stage, moved)

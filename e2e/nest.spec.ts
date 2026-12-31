@@ -2,7 +2,7 @@
 import { expect, type Page, test } from "./fixtures"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { addList } from "./helpers/list"
-import { addBox, confirmBox, items } from "./helpers/paper"
+import { addBox, confirmBox, drawLine, items } from "./helpers/paper"
 import { openFirstBook } from "./helpers/url"
 
 // キャプションの文字を含む形のうち、一番内側の形（親は子の文字も含むので、並びの最後）
@@ -138,4 +138,35 @@ test("箱の道具でリストの上で押すと、リストは動かさずに�
   expect(Math.round(box.y)).toBe(Math.round(ghost.y))
   const apart = box.x >= after.x + after.width || box.y >= after.y + after.height || box.x + box.width <= after.x
   expect(apart).toBe(true)
+})
+
+test("線で結んだ箱をまとめて入れ、紙に出し、1回ずつ元に戻せる", async ({ page }) => {
+  await openFirstBook(page)
+  await addBox(page, 100, 100, "作業")
+  await addBox(page, 100, 400, "Codex")
+  await addBox(page, 400, 400, "matomezu")
+  await drawLine(page, "Codex", "matomezu")
+  const parent = item(page, "作業")
+  const a = item(page, "Codex")
+  const b = item(page, "matomezu")
+  const pos = { x: 10, y: 10 }
+  await a.click({ position: pos })
+  await b.click({ position: pos, modifiers: ["Shift"] })
+  await expect(a).toHaveAttribute("data-selected", "true")
+  const before = (await a.boundingBox())!
+  const gap = (await b.boundingBox())!.x - before.x
+  const target = (await parent.boundingBox())!
+  expect(await drag(page, "Codex", target.x + 25 - before.x, target.y + 45 - before.y)).toBe(1)
+  await expect(items(parent)).toHaveCount(2)
+  expect((await b.boundingBox())!.x - (await a.boundingBox())!.x).toBeCloseTo(gap, 0)
+  const line = page.locator("[data-item]:not([data-shape])")
+  await expect(line).toHaveCount(1)
+  await drag(page, "Codex", 0, before.y - (await a.boundingBox())!.y)
+  await expect(items(parent)).toHaveCount(0)
+  await expect(line).toHaveCount(1)
+  await page.keyboard.press("ControlOrMeta+z")
+  await expect(items(parent)).toHaveCount(2)
+  await page.keyboard.press("ControlOrMeta+z")
+  await expect(items(parent)).toHaveCount(0)
+  expect((await a.boundingBox())!.y).toBeCloseTo(before.y, 0)
 })

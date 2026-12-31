@@ -63,7 +63,7 @@ import {
   placedOrDeclined,
   triedAt,
 } from "./place-target"
-import { nests, subtreeOf } from "./reparent"
+import { nests, prepareReparent, subtreeOf } from "./reparent"
 
 // 定義オブジェクトの拡張ポイントに、紙のプラグインの id を頭に付けて書き足す項目:
 // - in-place: 形をその場で書く（中身を形の上で書く）なら、その書き方。added は、置いた形を選んで始めるその場の編集の名前。
@@ -209,18 +209,25 @@ export const ITEM_MOVE = kit.defineAction({
   id: "item-move",
   attach: ON_PAPER,
   aiDescription:
-    "Move items of a page by (x, y) paper pixels. It is refused if any would leave the paper. An edge-attached shape moves alone along its parent's perimeter. Other children move inside their parent's child area (below its texts; it has no right or bottom edge, the parent grows to hold them and pushes the page's shapes). Items of the page and children, or children of different parents, are not moved together. Without crowd, it is refused unless the items end exactly where asked and no other shape moves (the refusal names the shapes in the way). With crowd \"push\" it moves as the screen's drag does: moving one shape at least half into the shape ahead of it swaps them; coming within 8 pixels of a shape otherwise stops it just before that shape.",
+    "Move items of a page by (x, y) paper pixels. To move siblings together into another container or out to the page, also give parent (container id or null for page). This keeps their spacing and refuses edge attachments. It is refused if any would leave the paper. An edge-attached shape moves alone along its parent's perimeter. Other children move inside their parent's child area (below its texts; it has no right or bottom edge, the parent grows to hold them and pushes the page's shapes). Items of the page and children, or children of different parents, are not moved together. Without crowd, it is refused unless the items end exactly where asked and no other shape moves (the refusal names the shapes in the way). With crowd \"push\" it moves as the screen's drag does: moving one shape at least half into the shape ahead of it swaps them; coming within 8 pixels of a shape otherwise stops it just before that shape.",
   title: "Move items",
   target: "page",
   args: z.strictObject({
     items: z.array(z.string().min(1)).min(1),
     by: PointSchema,
+    parent: z.string().min(1).nullable().optional(),
     came: z.record(z.string(), z.enum(DIRS)).optional(), // ドラッグの通り道で覚えた、相手ごとの先端が来た向き（drag.ts）
     crowd: CrowdSchema, // push ならドラッグと同じ（入れ替え・手前で止める）。refuse なら、言われた所に着かない・ほかの形が動くとき断る
   }),
   permissionScope: { items: "items" },
   run: (page, args, ctx) => {
-    const next = moveItems(ctx.catalog, page, args.items, args.by, args.came)
+    const parent = args.parent ?? PAGE_ITSELF
+    const group = args.parent === undefined ? null : prepareReparent(ctx.catalog, page, args.items, parent)
+    if (args.parent !== undefined && !group)
+      return declined("move siblings without edge attachments into a different container or out to the page")
+    const next = group
+      ? group.at({ x: group.origin.x + args.by.x, y: group.origin.y + args.by.y })
+      : moveItems(ctx.catalog, page, args.items, args.by, args.came)
     if (next === CANNOT_PLACE) {
       const together = movableOrDeclined(ctx.catalog, page, args.items)
       return together === MOVABLE_TOGETHER ? declined("they do not fit on the paper there") : together
@@ -228,12 +235,13 @@ export const ITEM_MOVE = kit.defineAction({
     if (args.crowd === "push") return { next, result: {} }
     const before = allRectsOf(ctx.catalog, page)
     const after = allRectsOf(ctx.catalog, next)
-    const free = new Set(args.items.flatMap(id => [...subtreeOf(page, id)]))
+    const free = subtreeOf(page, args.items)
     const short = args.items.filter(id => {
       const [was, now] = [before.get(id), after.get(id)]
       return !was || !now || now.x !== was.x + args.by.x || now.y !== was.y + args.by.y
     })
     const grows = new Set(args.items.flatMap(id => ancestorsOf(page, id)))
+    if (parent !== PAGE_ITSELF) for (const id of [parent, ...ancestorsOf(page, parent)]) grows.add(id)
     const others = movedShapes(ctx.catalog, page, next, free, grows)
     if (others.length > 0) return { declined: `it would move ${others.join(", ")}` }
     if (short.length > 0)
