@@ -5,6 +5,7 @@ import type { Book } from "../../../../web/src/core/schema/book"
 import { portAreasOf } from "../../../../web/src/plugins/base"
 import { loopEndsNear } from "../../../../web/src/plugins/items/line/connect"
 import { drawLines } from "../../../../web/src/plugins/items/line/drawn"
+import { type Dragged, draggedPatch, endDragged, viaDragged } from "../../../../web/src/plugins/items/line/edit"
 import { areaOn, dropOn, linesOf } from "../../../../web/src/plugins/items/line/placed"
 import { sideAt } from "../../../../web/src/plugins/items/line/route"
 import type { EndMemory } from "../../../../web/src/plugins/items/line/route-shape"
@@ -129,4 +130,68 @@ test("前に描いた辺に留まって描き直しても、自動の端の描�
   ).toBe(true)
   check(new Map(first.memory ? [["n3", first.memory]] : []))
   check()
+})
+
+// ドラッグの間に描いていた線（下書き props を重ねた線）と、離して書いたあとの線が、同じ点を通る
+function sameAfterDrop(store: Store, id: string, what: Dragged, props: ReturnType<typeof lineOf>["props"]) {
+  const areas = portAreasOf(CORE_CATALOG, page(store))
+  const held = linesOf(page(store)).map(l => (l.id === id ? { ...l, props } : l))
+  const shown = drawLines(held, areas, true).find(d => d.id === id)!
+  const done = store.actions.perform(
+    "@matomezu/line:line-update",
+    { line: id, props: draggedPatch(lineOf(store, id), what, props) as never },
+    { page: "p1" },
+  )
+  expect(done.ok).toBe(true)
+  expect(drawnOf(store, id).points).toEqual(shown.points)
+  expect(drawnOf(store, id).on).toEqual(shown.on)
+}
+
+test("ドラッグ: 全体につながった自動の端も、途中の区間も、離したあとの線は、離す前に描いていた所にある", () => {
+  const store = ready()
+  place(store, outside, 100, 100)
+  place(store, outside, 100, 500)
+  place(store, outside, 420, 420)
+  connect(store, "n1", "n2") // 始点は n1 の下の辺から出るので、書いていなくても全体
+  connect(store, "n2", "n1") // 終点が全体
+  const drag = (id: string, end: "exit" | "enter", dx: number) => {
+    const areas = portAreasOf(CORE_CATALOG, page(store))
+    const lines = linesOf(page(store))
+    const drawn = drawLines(lines, areas, true)
+    const pts = drawn.find(d => d.id === id)!.points
+    const at = end === "exit" ? pts[0]! : pts[pts.length - 1]!
+    return endDragged(lineOf(store, id), end, lines, drawn, areas, { x: at.x + dx, y: at.y })!.props
+  }
+  expect(drawnOf(store, "n4").on.exit).toBe("whole")
+  sameAfterDrop(store, "n4", "from", drag("n4", "exit", 15))
+  expect(drawnOf(store, "n5").on.enter).toBe("whole")
+  sameAfterDrop(store, "n5", "to", drag("n5", "enter", -15))
+})
+
+test("ドラッグ: 全体につながった自動の端のある線の、途中の区間を動かしても、離したあとの線は、離す前に描いていた所にある", () => {
+  const store = ready()
+  place(store, outside, 100, 100)
+  place(store, outside, 300, 500)
+  // L 字の道をほかの形でふさぐと、線は n1 の下の辺から出て、間に横の区間ができる
+  place(store, outside, 100, 500)
+  place(store, outside, 300, 280)
+  connect(store, "n1", "n2")
+  const now = drawnOf(store, "n5")
+  expect(now.on.exit).toBe("whole")
+  const at = now.segments[0]!
+  const areas = portAreasOf(CORE_CATALOG, page(store))
+  const props = viaDragged(lineOf(store, "n5"), now, areas, at.index, (at.lo + at.hi) / 2 + 6)!
+  sameAfterDrop(store, "n5", "via", props)
+})
+
+test("ドラッグ: 自分に戻る線の片方の端を動かしても、両端のつながる所はそろったまま書ける", () => {
+  const store = ready()
+  place(store, outside, 100, 100)
+  connect(store, "n1", "n1")
+  const areas = portAreasOf(CORE_CATALOG, page(store))
+  const lines = linesOf(page(store))
+  const drawn = drawLines(lines, areas, true)
+  const at = drawn[0]!.points[0]!
+  const props = endDragged(lines[0]!, "exit", lines, drawn, areas, { x: at.x, y: at.y + 6 })!.props
+  sameAfterDrop(store, "n2", "from", props)
 })
