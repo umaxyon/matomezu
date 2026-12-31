@@ -54,6 +54,7 @@ func (h *Hub) Warnings() []engine.Warning {
 		}
 	}
 	out = append(out, h.failedLines()...)
+	out = append(out, h.clockStopLines()...)
 	if h.libraryWarning != (engine.Warning{}) {
 		out = append(out, h.libraryWarning)
 	}

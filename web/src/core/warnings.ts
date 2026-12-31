@@ -47,6 +47,7 @@ export const WARNINGS = {
   W046: "widget {widget}: it can be put in the arrangeable slot {slot} but has no title (the arrangement screen names it with the plugin's name)",
   W047: "command {id}: drawsConnector {connector} is not used ({why}), so this command does not draw from the connect handles",
   W048: "action {id}: no control center allows it (the user changes the settings on the settings screen), so it is always refused",
+  W049: "added plugin: {what} keeps taking too long, so matomezu stops it each time and tries again later",
 } as const
 
 export type WarningCode = keyof typeof WARNINGS

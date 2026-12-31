@@ -578,8 +578,8 @@ const settingsForAI = (catalog: CoreCatalog, settings: Settings): Settings => ({
 
 // ワークルームの参加者が停滞しているか（facts は常駐だけが知る様子の JSON、now はミリ秒。常駐が、停滞の知らせと参加者の様子に使う）。作業はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
 ;(
-  globalThis as { matomezuWorkroomStall?: (workroom: string, facts: string, now: number) => string }
-).matomezuWorkroomStall = (workroom, facts, now) => workroomStall(assembled, workroom, facts, now)
+  globalThis as { matomezuWorkroomStall?: (workroom: string, facts: string, now: number, resting: string) => string }
+).matomezuWorkroomStall = (workroom, facts, now, resting) => workroomStall(assembled, workroom, facts, now, resting)
 
 // 常駐で利用者の言語が変わったときと機能台帳を組んだときに、登録された値ごとに行う書庫操作。
 ;(globalThis as { matomezuCatalogRuns?: (settings: string, fallback: string) => string }).matomezuCatalogRuns = (
@@ -668,8 +668,10 @@ const settingsForAI = (catalog: CoreCatalog, settings: Settings): Settings => ({
 
 // アノテーションの並びから、期限（種類の expiresAt）が時点 now より前の物を除く（kept の id の物は除かない。利用者が直している物）。常駐が時間で消す
 ;(
-  globalThis as { matomezuUnexpired?: (list: string, settings: string, now: string, kept: string) => string }
-).matomezuUnexpired = (list, settings, now, kept) => unexpiredOf(assembled, list, settings, now, kept)
+  globalThis as {
+    matomezuUnexpired?: (list: string, settings: string, now: string, kept: string, resting: string) => string
+  }
+).matomezuUnexpired = (list, settings, now, kept, resting) => unexpiredOf(assembled, list, settings, now, kept, resting)
 
 // アノテーションの並びから、送り先のワークルーム（種類の recipient）が rooms（ワークルームの id の並び）に無い物を除く。
 // 種類を足したプラグインを無効にしていた間にワークルームが消えた物を、その種類が機能台帳に戻ったときに常駐が消す
