@@ -5,6 +5,7 @@ import {
   dragOnPress,
   type Press,
   type PressScene,
+  pulledKeep,
   selectedItemOf,
   shownShapes,
   textGripped,
@@ -60,12 +61,18 @@ test("置こうとしている間は、置き始める点からなぞる。置�
   })
 })
 
-test("選んだ 1 つのつまみは大きさを変え、楕円は角で縦横をそろえられ、文字枠は文字の大きさも変える", () => {
+test("選んだ 1 つのつまみは大きさを変え、楕円は縦横を自由に変えられ、文字枠は文字の大きさも変える", () => {
   const grip = { right: true, bottom: true }
   const onEllipse = dragOnPress(CORE_CATALOG, press({ grip }), scene(["a"])).drag
-  expect(onEllipse).toMatchObject({ kind: "grip", item: "a", grip, keep: "square", withContent: false })
+  expect(onEllipse).toMatchObject({ kind: "grip", item: "a", grip, keep: "free", withContent: false })
   const onText = dragOnPress(CORE_CATALOG, press({ grip }), scene(["b"])).drag
   expect(onText).toMatchObject({ kind: "grip", item: "b", text: { id: "b" }, withContent: false })
+})
+
+test("縦横を自由に変えられる形の角は、Shift の間だけ元の比を保つ。文字枠と矢印の揃え方は変えない", () => {
+  expect(pulledKeep("free", true)).toBe("ratio")
+  expect(pulledKeep("free", false)).toBe("free")
+  for (const keep of ["ratio", "sum", "across"] as const) expect(pulledKeep(keep, true)).toBe(keep)
 })
 
 test("箱の無い文字枠は角のつまみだけを出し、箱のある文字枠・吹き出し・楕円は辺のつまみも出す", () => {
