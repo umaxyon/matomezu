@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -52,6 +53,10 @@ func fakeUpdater(found map[string]bool, plugins map[string]bool, opencode bool) 
 		findAll: func(string) []string { return []string{"/bin/matomezu"} },
 		run: func(name string, args ...string) error {
 			ran = append(ran, strings.Join(append([]string{name}, args...), " "))
+			return nil
+		},
+		runNoInput: func(name string, args ...string) error {
+			ran = append(ran, "no input: "+strings.Join(append([]string{name}, args...), " "))
 			return nil
 		},
 		output: func(name string, args ...string) (string, error) {
@@ -289,24 +294,55 @@ func TestUpdateTellsTheFolderAStoppedNpmLeft(t *testing.T) {
 	}
 }
 
-// pnpm は、latest と頼むと、出て 1 日以内の版を黙って飛ばす（前の版に戻すこともある）。版を名指しすれば入る
-func TestUpdateNamesTheVersionForPnpm(t *testing.T) {
+// pnpm での更新は、利用者の pnpm の設定に書かせず、利用者が決めた待ち時間も破らない: 待ちを外すのは、利用者が決めていないと分かったときだけ。
+// ほかは待ちの中の版を断らせ、端末で「設定に書き足して入れるか」も聞かせない
+func TestUpdateWithPnpmKeepsTheUsersSettings(t *testing.T) {
 	pnpm, _ := installerFor("/home/me/.local/share/pnpm/global/5/node_modules/matomezu")
+	const noWait = "no input: pnpm add -g --config.minimum-release-age=0 matomezu@"
+	const refuse = "no input: pnpm add -g --config.minimum-release-age-strict=true matomezu@"
+	const rootAsked, ageAsked, strictAsked = "root -g", "-C /pnpm/global config get minimumReleaseAge", "-C /pnpm/global config get minimumReleaseAgeStrict"
 	for _, c := range []struct {
-		name string
-		err  error
-		want string
+		name   string
+		answer map[string]string // 既定の答えから変える物。空の答えもある
+		fail   string            // 失敗する問い
+		newest error
+		want   string
 	}{
-		{"named", nil, "pnpm add -g matomezu@2.0.0"},
-		{"the registry does not answer", errors.New("no network"), "pnpm add -g matomezu@latest"},
+		{"the user set no wait", nil, "", nil, noWait + "2.0.0"},
+		{"pnpm 10 answers node_modules", map[string]string{rootAsked: "/pnpm/global/node_modules"}, "", nil, noWait + "2.0.0"},
+		{"the user set a wait", map[string]string{ageAsked: "2880"}, "", nil, refuse + "2.0.0"},
+		{"the user set a wait that is not strict", map[string]string{ageAsked: "2880", strictAsked: "false"}, "", nil, refuse + "2.0.0"},
+		{"the user set only the strict wait", map[string]string{strictAsked: "true"}, "", nil, refuse + "2.0.0"},
+		{"the user set no wait and only that it is not strict", map[string]string{strictAsked: "false"}, "", nil, noWait + "2.0.0"},
+		{"pnpm answers nothing", map[string]string{ageAsked: ""}, "", nil, refuse + "2.0.0"},
+		{"pnpm answers no global folder", map[string]string{rootAsked: ""}, "", nil, refuse + "2.0.0"},
+		{"pnpm cannot tell the global folder", nil, rootAsked, nil, refuse + "2.0.0"},
+		{"pnpm cannot tell the wait", nil, ageAsked, nil, refuse + "2.0.0"},
+		{"pnpm cannot tell the strict wait", nil, strictAsked, nil, refuse + "2.0.0"},
+		{"the registry does not answer", nil, "", errors.New("no network"), noWait + "latest"},
+		{"the registry does not answer and the user set a wait", map[string]string{ageAsked: "2880"}, "", errors.New("no network"), refuse + "latest"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			u, ran, out := fakeUpdater(map[string]bool{"matomezu": true}, nil, false)
-			u.newest = func() (string, error) { return "2.0.0", c.err }
+			u.newest = func() (string, error) { return "2.0.0", c.newest }
+			answers := map[string]string{rootAsked: "/pnpm/global", ageAsked: "undefined", strictAsked: "undefined"}
+			maps.Copy(answers, c.answer)
+			u.output = func(name string, args ...string) (string, error) {
+				asked := filepath.ToSlash(strings.Join(args, " "))
+				answer, known := answers[asked]
+				if name != "pnpm" || !known {
+					t.Errorf("asked %s %s", name, asked)
+				}
+				if asked == c.fail {
+					// 失敗しても出した字は読まない
+					return answer, errors.New("exit status 1")
+				}
+				return answer, nil
+			}
 			if err := u.update(pnpm, true, "1.0.0", false); err != nil {
 				t.Fatal(err)
 			}
-			if (*ran)[1] != c.want || !strings.Contains(out.String(), c.want) {
+			if (*ran)[1] != c.want || !strings.Contains(out.String(), strings.TrimPrefix(c.want, "no input: ")) {
 				t.Fatalf("ran %q, out %s; want %q", *ran, out, c.want)
 			}
 		})
