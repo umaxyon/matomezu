@@ -13,7 +13,7 @@ import (
 
 // ビジターの窓に渡す物: ビジターの窓（JoinVisitor でつないだつながり）には、見せると決めた物だけを渡す（並びに無い物は渡さない）。
 // 書庫（ページ・フォルダ）とアノテーションは、ゴミ箱と、中を見せると名乗らないバックヤード（定義の shownToVisitors。定義の無い物も）の行と中の物を除いた物、追加プラグインは、有効の物の、画面を組むのに要る物だけ、
-// レコードは見せる種類（定義が shownToVisitors を書いた種類）だけ、
+// レコードは見せる種類（定義が shownToVisitors を書いた種類）の、結び付く書庫のエントリ（定義の boundEntry）が在ればそれも見せる物だけ、
 // 利用者の設定は値を渡す項目（同じく定義が名乗る）だけ。参加者の様子・ホスト・更新・承認待ちの AI 間メッセージなどは渡さない。
 // 読み物（GET /api/data）と変わりの知らせ（changed）は、ここで削る。ほかの知らせは、broadcastVisitorsで、ビジターの窓に見せる物を分けて送る物だけが届く
 
@@ -60,9 +60,9 @@ func (h *Hub) VisitorData(data map[string]any) map[string]any {
 
 // changedForVisitor は、changed の知らせ event の、ビジターの窓に送る物（h.mu を持って呼ぶ）。
 // 隠しページになった・隠しページでなくなったページを入れているフォルダ（ブック・バインダを含む）の行も、並びを直すために添える。
-// 見せる所と見せない所の間を移った物の、中の物も添え（withMovedInside）、新しく見せる物にはアノテーションも添える（withAnnotationsOfShown）
+// 見せる所と見せない所の間を移った物の、中の物（withMovedInside）と結び付くレコード（withBoundRecords）も添え、新しく見せる物にはアノテーションも添える（withAnnotationsOfShown）
 func (h *Hub) changedForVisitor(event map[string]any) map[string]any {
-	return h.forVisitor(h.withAnnotationsOfShown(h.withMovedInside(h.withHoldersOfFlipped(event))), visitorChanged)
+	return h.forVisitor(h.withAnnotationsOfShown(h.withBoundRecords(h.withMovedInside(h.withHoldersOfFlipped(event)))), visitorChanged)
 }
 
 // withMovedInside は、知らせ event がビジターの窓に見せない物を決める行（hidesFromVisitors）を書いた物なら、見せるかが変わった（前に渡したかと、今見せるかが違う）
@@ -105,6 +105,62 @@ func (h *Hub) withMovedInside(event map[string]any) map[string]any {
 		folders = add(folders, "folder", id, h.folders[id].row)
 	}
 	out["pages"], out["folders"] = pages, folders
+	return out
+}
+
+// withBoundRecords は、知らせ event に、載っているページとフォルダの行のうち見せるかが変わった物に結び付くレコードの行（見せなくなったなら、消した行）と、
+// 新しく見せるレコードのアノテーションの並び（withAnnotationsOfShown と同じく、無くても空の並び）を足した物（足す物が無ければ event のまま。h.mu を持って呼ぶ）
+func (h *Hub) withBoundRecords(event map[string]any) map[string]any {
+	pages, _ := event["pages"].([]map[string]any)
+	folders, _ := event["folders"].([]map[string]any)
+	flipped := map[string]bool{}
+	for _, r := range slices.Concat(pages, folders) {
+		if id, _ := r["id"].(string); h.visitorSees(id) != h.visitorHanded[id] {
+			flipped[id] = true
+		}
+	}
+	if len(flipped) == 0 {
+		return event
+	}
+	records, _ := event["records"].([]map[string]any)
+	notes, _ := event["recordAnnotations"].([]engine.RecordAnnotations)
+	named, noted := map[recordKey]bool{}, map[recordKey]bool{}
+	for _, r := range records {
+		subject, _ := r["subject"].(string)
+		id, _ := r["id"].(string)
+		named[recordKey{subject, id}] = true
+	}
+	for _, n := range notes {
+		noted[recordKey{n.Subject, n.ID}] = true
+	}
+	records, notes = slices.Clone(records), slices.Clone(notes)
+	added := false
+	for k, entry := range h.recordBounds {
+		sees := h.visitorSeesRecord(k.subject, k.id)
+		if !flipped[entry] || sees == h.visitorHandedRecords[k] {
+			continue
+		}
+		added = true
+		if !named[k] {
+			r := h.recordTables[k.subject][k.id]
+			records = append(records, map[string]any{"subject": k.subject, "id": k.id, "record": r.body, "version": r.version})
+		}
+		if sees && !noted[k] {
+			list, ok := h.recordAnnotations[storage.RecordKey{Subject: k.subject, Record: k.id}]
+			if !ok {
+				list = json.RawMessage("[]")
+			}
+			notes = append(notes, engine.RecordAnnotations{Subject: k.subject, ID: k.id, Annotations: list})
+		}
+	}
+	if !added {
+		return event
+	}
+	out := maps.Clone(event)
+	out["records"] = records
+	if len(notes) > 0 {
+		out["recordAnnotations"] = notes
+	}
 	return out
 }
 
@@ -289,6 +345,17 @@ func (h *Hub) visitorSees(id string) bool {
 	return true
 }
 
+// visitorSeesRecord は、種類 subject のレコード id を、ビジターの窓に見せるか: 見せる種類で、書庫のエントリに結び付く種類なら、そのエントリも見せるか
+// （どのエントリに結び付くか分からないレコードは見せない。h.mu を持って呼ぶ）
+func (h *Hub) visitorSeesRecord(subject, id string) bool {
+	k := h.kinds[subject]
+	if !k.Visitor || k.BoundEntry == "" {
+		return k.Visitor
+	}
+	entry, ok := h.recordBounds[recordKey{subject, id}]
+	return ok && h.visitorSees(entry)
+}
+
 // visitorRows は、ページかフォルダの行（読み物の storage.Page・storage.Folder の並びか、知らせの {id, page か folder, version} の並び）の、ビジターの窓に渡す物。
 // 見せない行は除く。ただし、前にビジターの窓に渡した行（visitorHanded）が見せない所へ移ったか消えたなら、消した知らせにする（窓から消える）。
 // 読めない物のフォルダの行は、並びから見せない物を除く（ほかの形なら nil。h.mu を持って呼ぶ）
@@ -421,8 +488,8 @@ func (h *Hub) visitorAnnotationsOf(list json.RawMessage) (json.RawMessage, bool)
 	return out, err == nil
 }
 
-// visitorRecordAnnotations は、レコードのアノテーションの並び（[]engine.RecordAnnotations）のうち、ビジターの窓に見せる種類のレコードの、見せる種類の物
-// （ほかの形か読めなければ nil。知らせでは、見せる物が無くなったレコードも空の並びで残す。h.mu を持って呼ぶ）
+// visitorRecordAnnotations は、レコードのアノテーションの並び（[]engine.RecordAnnotations）のうち、ビジターの窓に見せるレコードの、見せる種類の物
+// （ほかの形か読めなければ nil。知らせでは、見せる物が無くなったレコードも空の並びで残す。渡したレコードを見せなくなったときも空の並び。h.mu を持って呼ぶ）
 func (h *Hub) visitorRecordAnnotations(v any) any {
 	list, ok := v.([]engine.RecordAnnotations)
 	if !ok {
@@ -430,7 +497,10 @@ func (h *Hub) visitorRecordAnnotations(v any) any {
 	}
 	out := make([]engine.RecordAnnotations, 0, len(list))
 	for _, r := range list {
-		if !h.kinds[r.Subject].Visitor {
+		if !h.visitorSeesRecord(r.Subject, r.ID) {
+			if h.visitorHandedRecords[recordKey{r.Subject, r.ID}] {
+				out = append(out, engine.RecordAnnotations{Subject: r.Subject, ID: r.ID, Annotations: json.RawMessage("[]")})
+			}
 			continue
 		}
 		shown, ok := h.visitorAnnotationsOf(r.Annotations)
@@ -471,22 +541,44 @@ func (h *Hub) visitorSettings(v any) any {
 	return shown
 }
 
-// visitorRecords は、レコード（読み物の種類 → id → レコード、か、知らせの {subject, id, record} の並び）のうち、ビジターの窓に見せる種類の物（ほかの形なら nil。h.mu を持って呼ぶ）
+// visitorRecords は、レコード（読み物の種類 → id → レコード、か、知らせの {subject, id, record} の並び）のうち、ビジターの窓に見せる物。
+// 前にビジターの窓に渡したレコード（visitorHandedRecords）が、結び付くエントリと一緒に見せない所へ移ったか消えたなら、消した知らせにする（ほかの形なら nil。h.mu を持って呼ぶ）
 func (h *Hub) visitorRecords(v any) any {
 	switch records := v.(type) {
 	case map[string]map[string]json.RawMessage:
 		out := map[string]map[string]json.RawMessage{}
 		for subject, table := range records {
-			if h.kinds[subject].Visitor {
+			if !h.kinds[subject].Visitor {
+				continue
+			}
+			if h.kinds[subject].BoundEntry == "" {
 				out[subject] = table
+				continue
+			}
+			out[subject] = map[string]json.RawMessage{}
+			for id, body := range table {
+				if h.visitorSeesRecord(subject, id) {
+					h.visitorHandedRecords[recordKey{subject, id}] = true
+					out[subject][id] = body
+				}
 			}
 		}
 		return out
 	case []map[string]any:
 		out := []map[string]any{}
 		for _, r := range records {
-			if subject, _ := r["subject"].(string); h.kinds[subject].Visitor {
+			subject, _ := r["subject"].(string)
+			id, _ := r["id"].(string)
+			k := recordKey{subject, id}
+			switch {
+			case h.visitorSeesRecord(subject, id):
+				if h.kinds[subject].BoundEntry != "" {
+					h.visitorHandedRecords[k] = true
+				}
 				out = append(out, r)
+			case h.visitorHandedRecords[k]:
+				delete(h.visitorHandedRecords, k)
+				out = append(out, map[string]any{"subject": subject, "id": id, "record": json.RawMessage(removedRecord), "version": int64(0)})
 			}
 		}
 		return out
@@ -509,7 +601,7 @@ func (h *Hub) visitorCounters(v any) any {
 	return out
 }
 
-// VisitorSeesAsset は、アセット id を、ビジターに返してよいか: ビジターの窓に見せるどれかのページか、値を渡す設定の項目か、見せる種類のレコードが指すか。
+// VisitorSeesAsset は、アセット id を、ビジターに返してよいか: ビジターの窓に見せるどれかのページか、値を渡す設定の項目か、見せるレコードが指すか。
 // 置き場に無い id は数えずに断り、覚えていない id でも、前に数えてから書き込みが無ければ数え直さない。
 // 一度返してよいと分かった id は覚える（指す物を完全に消しても返す。見せない物を決め直すか〈loadVisitorShown〉、隠しページかが変わる〈applyWrites〉と忘れる）
 func (h *Hub) VisitorSeesAsset(id string) (bool, error) {
@@ -535,7 +627,7 @@ func (h *Hub) VisitorSeesAsset(id string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	used, err := h.assetsInUse(h.pointingBodies(h.visitorSees, h.visitorSees, func(subject string) bool { return h.kinds[subject].Visitor }, h.visitorAnnotationsOf), settings)
+	used, err := h.assetsInUse(h.pointingBodies(h.visitorSees, h.visitorSees, h.visitorSeesRecord, h.visitorAnnotationsOf), settings)
 	if err != nil {
 		return false, err
 	}

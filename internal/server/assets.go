@@ -223,7 +223,7 @@ func (h *Hub) dropUnusedAssets() {
 		return
 	}
 	all := func(string) bool { return true }
-	used, err := h.assetsInUse(h.pointingBodies(all, all, all, allAnnotations), h.settings)
+	used, err := h.assetsInUse(h.pointingBodies(all, all, func(string, string) bool { return true }, allAnnotations), h.settings)
 	if err != nil || !used.Sure {
 		return
 	}
@@ -274,9 +274,9 @@ type pointing struct {
 // allAnnotations は、アノテーションの並びをそのまま通す（pointingBodies の notesOf）
 func allAnnotations(list json.RawMessage) (json.RawMessage, bool) { return list, true }
 
-// pointingBodies は、pageIn が通すページの本文と、kindIn が通す種類のレコードと、それらのページ・レコードと bookIn が通すブック・ブックの外のバインダのアノテーションの並びを notesOf で絞った物
+// pointingBodies は、pageIn が通すページの本文と、recordIn が通すレコードと、それらのページ・レコードと bookIn が通すブック・ブックの外のバインダのアノテーションの並びを notesOf で絞った物
 // （notesOf が ok を false で返した並びは入れない）。アセットを指す物を数えるのに渡す（engine.AssetsInUse。h.mu を持って呼ぶ）
-func (h *Hub) pointingBodies(pageIn, bookIn func(id string) bool, kindIn func(subject string) bool, notesOf func(list json.RawMessage) (json.RawMessage, bool)) pointing {
+func (h *Hub) pointingBodies(pageIn, bookIn func(id string) bool, recordIn func(subject, id string) bool, notesOf func(list json.RawMessage) (json.RawMessage, bool)) pointing {
 	out := pointing{pages: make([]json.RawMessage, 0, len(h.pages)), records: map[string]map[string]json.RawMessage{}}
 	for id, p := range h.pages {
 		if pageIn(id) {
@@ -284,11 +284,13 @@ func (h *Hub) pointingBodies(pageIn, bookIn func(id string) bool, kindIn func(su
 		}
 	}
 	for subject, table := range h.recordTables {
-		if !kindIn(subject) {
-			continue
-		}
-		out.records[subject] = make(map[string]json.RawMessage, len(table))
 		for id, r := range table {
+			if !recordIn(subject, id) {
+				continue
+			}
+			if out.records[subject] == nil {
+				out.records[subject] = make(map[string]json.RawMessage, len(table))
+			}
 			out.records[subject][id] = r.body
 		}
 	}
@@ -301,7 +303,7 @@ func (h *Hub) pointingBodies(pageIn, bookIn func(id string) bool, kindIn func(su
 		}
 	}
 	for key, list := range h.recordAnnotations {
-		if !kindIn(key.Subject) {
+		if !recordIn(key.Subject, key.Record) {
 			continue
 		}
 		if shown, ok := notesOf(list); ok {
