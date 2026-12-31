@@ -93,6 +93,7 @@ type aiInstall struct {
 	title         string   // 利用者に見せる名前
 	command       string   // 端末で打つコマンド
 	asksHookTrust bool     // 初めの会話でフックの承認を利用者に聞くか
+	trustTip      string   // 止まったフックを承認する、端末のほかの所の名前（aiClient の trustTip）
 	tips          []string // 部品を入れる利用者に知らせておく事の名前（aiClient の tips）
 	open          string   // 参加する会話を開く、端末で打つコマンド（決まった開き方が無ければ空）
 }
@@ -107,10 +108,10 @@ func aiInstalls(typed func(string) string) []aiInstall {
 		}
 		switch {
 		case c.plugin != nil:
-			own = append(own, aiInstall{name: c.name, title: c.title, command: typed("matomezu") + " plugin install " + c.typed, asksHookTrust: c.asksHookTrust, tips: c.tips, open: open})
+			own = append(own, aiInstall{name: c.name, title: c.title, command: typed("matomezu") + " plugin install " + c.typed, asksHookTrust: c.asksHookTrust, trustTip: c.trustTip, tips: c.tips, open: open})
 		case c.parts != nil:
 			add := c.parts.add("")
-			others = append(others, aiInstall{name: c.name, title: c.title, command: strings.Join(append([]string{typed(add[0])}, add[1:]...), " "), asksHookTrust: c.asksHookTrust, tips: c.tips, open: open})
+			others = append(others, aiInstall{name: c.name, title: c.title, command: strings.Join(append([]string{typed(add[0])}, add[1:]...), " "), asksHookTrust: c.asksHookTrust, trustTip: c.trustTip, tips: c.tips, open: open})
 		}
 	}
 	return append(own, others...)

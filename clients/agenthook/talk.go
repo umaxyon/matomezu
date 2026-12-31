@@ -49,6 +49,7 @@ type Talk struct {
 	WakesStopped string                            // 起こす知らせが会話に届かないままだと AI に伝える文（会話に参加者が結ばれているときだけ足す。空なら伝えない）
 	JoinedMax    int                               // フックが AI に渡せる、参加を伝える文の字数の上限（常駐が収める。0 は上限なし）
 	JoinedApart  bool                              // 参加を伝える文をターンごとの文と分けて答える（TalkedSplit の Joined。参加を伝える文を別に持ち続ける部品だけ）
+	Program      string                            // AI のプログラムの名前（部品の組の名前）。更新のあとフックを止める AI のプログラムだけが書く（動いた事を常駐に知らせる。空なら送らない）
 	Replaces     string                            // この会話に置き換えられた前の会話のセッション id（部品が名指したときだけ。空なら送らない）
 }
 
@@ -192,6 +193,9 @@ func askTalked(hook Input, t Talk, api API) aiwire.SessionTalk {
 	first := aiwire.TalkedRequest{
 		TalkedSession: session, Woken: hook.Woken, Prompt: hook.Prompt, Replaces: t.Replaces,
 		RefreshModes: t.RefreshModes, PartMismatch: t.PartMismatch,
+	}
+	if t.Program != "" {
+		first.Hooks = &aiwire.HooksOf{Program: t.Program, Space: process.Space()}
 	}
 	if len(t.RefreshModes) > 0 {
 		clearable := slices.Contains(t.RefreshModes, aiwire.RefreshClear)
