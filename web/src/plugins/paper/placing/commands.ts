@@ -306,16 +306,16 @@ export const PAPER_RESIZE = kit.defineCommand({
   performs: [ITEM_RESIZE.id],
   permissionScope: "opened-page",
   title: "Resize item",
-  run: (ctx, a, args: { item: string; edges: Edges; by: Point }) => {
+  run: (ctx, a, args: { item: string; edges: Edges; by: Point; ratio?: boolean }) => {
     const paper = areaOf(ctx.stage)
     if (!hasOpenedPage(ctx) || paper === NO_PAPER) return
     const page = ctx.page
     const found = findShape(page, args.item)
     if (found === NO_ITEM) return
     const placed = found.shape
-    // ピクトの角は、ピクトの大きさを変える（枠の真ん中と、上かピクトの下の辺を保つ）
+    // ピクトの角は、ピクトの大きさを変える（ratio なら幅と高さの比を保つ。枠の真ん中と、上かピクトの下の辺を保つ）
     if (args.edges.figure) {
-      const next = figureStretched(ctx.catalog, placed, args.edges, toPaperDelta(ctx.stage, args.by))
+      const next = figureStretched(ctx.catalog, placed, args.edges, toPaperDelta(ctx.stage, args.by), args.ratio)
       const fig = shapeFigureOf(ctx.catalog, next)
       if (next !== placed && fig !== NO_FIGURE)
         a.perform(

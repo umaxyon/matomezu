@@ -330,8 +330,13 @@ export function textGripped(
 }
 
 // ピクトの角のつまみを start から at へ動かしたときの形（ピクトは真ん中にあるので幅は両側へ変わり、上の角ならピクトの下の辺を保つ）。
-// 動かした量は、形の角度を戻して拡大率で割る（ピクトの大きさは拡大率をかける前の大きさ）
-export function figureDragged(catalog: CoreCatalog, drag: Extract<Drag, { kind: "figure" }>, at: Point): PlacedShape {
+// 動かした量は、形の角度を戻して拡大率で割る（ピクトの大きさは拡大率をかける前の大きさ）。ratio なら幅と高さの比を保つ
+export function figureDragged(
+  catalog: CoreCatalog,
+  drag: Extract<Drag, { kind: "figure" }>,
+  at: Point,
+  ratio = false,
+): PlacedShape {
   const { shape, grip } = drag
   const scale = shape.scale ?? 1
   const turn = (-rotationOf(shape) * Math.PI) / 180
@@ -342,7 +347,7 @@ export function figureDragged(catalog: CoreCatalog, drag: Extract<Drag, { kind: 
     y: (dx * Math.sin(turn) + dy * Math.cos(turn)) / scale,
   }
   const corner = { x: grip.left ? "left" : "right", y: grip.top ? "top" : "bottom" } as const
-  const size = slideFigureStretchedBy(catalog, shape, corner, by)
+  const size = slideFigureStretchedBy(catalog, shape, corner, by, ratio)
   if (size === CANNOT_RESIZE) return shape
   const next = slideFigureResized(
     catalog,
