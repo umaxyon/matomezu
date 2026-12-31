@@ -46,3 +46,15 @@ test.skipIf(!hasTmux)(
   },
   30_000,
 )
+
+test.skipIf(!hasTmux)(
+  "キーで答える問いは、そのキーを打ってから進む",
+  async () => {
+    const program = `stty -icanon -echo; echo "Trust this? y/n"; k=$(head -c 1); clear; stty icanon echo; echo "ready $k"; read a; echo "got<$a>"; read b`
+    const [cmd = "", ...args] = inTmux(socket, dir, `sh -c '${program}'`)
+    spawn(cmd, args, { stdio: "ignore" })
+    await typeIn(socket, "参加して", s => s.includes("ready y"), [{ asks: "Trust this?", key: "y" }])
+    await shows(socket, "got<参加して>")
+  },
+  30_000,
+)
