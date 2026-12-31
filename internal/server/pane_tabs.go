@@ -158,6 +158,24 @@ func (p *PaneTabs) Start(call aiwire.PaneCall) []string {
 	return marks
 }
 
+// Heard は、会話 session が今動かしているツールの始まりの知らせを聞いているか。
+// 呼び出しの id では照らさない（AI のプログラムが、ツールの中からほかのツールを呼ぶと、フックと呼び出しで id が違うことがある）
+func (p *PaneTabs) Heard(session string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	s := p.sessions[session]
+	if s == nil {
+		return false
+	}
+	now := p.now()
+	for _, r := range s.running {
+		if r.ends.After(now) {
+			return true
+		}
+	}
+	return false
+}
+
 // End は、ツール call が終わった（失敗した物も）知らせ。使われなかった印を消す。会話がクリアされていれば、引き継いだ会話の物を消す
 func (p *PaneTabs) End(session, call string) {
 	p.mu.Lock()

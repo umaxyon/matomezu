@@ -290,3 +290,59 @@ func TestCodexJoinOutsideConversation(t *testing.T) {
 		}
 	}
 }
+
+// 会話のツールの前のフックを常駐が聞いていなければ、聞こえなくなるたびに 1 度だけ、Codex がフックを止めているかを訊く。
+// 常駐が答えないときと、サブエージェントの呼び出しでは訊かない
+func TestCodexStoppedInCall(t *testing.T) {
+	var asked int
+	var is, known bool
+	stopped := ""
+	look := codexStoppedInCall(func(session string) (bool, bool) {
+		if session != "S" {
+			t.Errorf("session = %q", session)
+		}
+		return is, known
+	}, func(string) string { asked++; return stopped })
+	const own, subagent = `{"sessionId":"S","threadId":"S"}`, `{"sessionId":"S","threadId":"T"}`
+	for _, c := range []struct {
+		name, meta, stopped string
+		is, known           bool
+		want                string
+		asked               int
+	}{
+		{"an older server", own, "fix", false, false, "", 0},
+		{"a subagent", subagent, "fix", false, true, "", 0},
+		{"the hooks run", own, "fix", true, true, "", 0},
+		{"not heard, but not stopped", own, "", false, true, "", 1},
+		{"asked already", own, "fix", false, true, "", 1},
+		{"heard again", own, "fix", true, true, "", 1},
+		{"stopped", own, "fix", false, true, "fix", 2},
+	} {
+		is, known, stopped = c.is, c.known, c.stopped
+		if got := look("S", json.RawMessage(c.meta)); got != c.want || asked != c.asked {
+			t.Errorf("%s: %q, asked %d times", c.name, got, asked)
+		}
+	}
+}
+
+func TestCodexHooksChanged(t *testing.T) {
+	list := func(status string) string {
+		return `{"data":[{"hooks":[{"key":"k","pluginId":"` + codexprogram.PluginID + `","trustStatus":"` + status + `"},{"key":"o","pluginId":"other@other","trustStatus":"modified"}]}]}`
+	}
+	for _, c := range []struct {
+		list           string
+		err            error
+		stopped, known bool
+	}{
+		{list("modified"), nil, true, true},
+		{list("trusted"), nil, false, true},
+		{list("untrusted"), nil, false, true}, // 入れたばかり: Codex が起動のときに訊く
+		{"{", nil, false, false},
+		{list("modified"), errors.New("no"), false, false},
+	} {
+		stopped, known := codexHooksChanged(func(string, any) ([]byte, error) { return []byte(c.list), c.err })
+		if stopped != c.stopped || known != c.known {
+			t.Errorf("%s %v: %v %v", c.list, c.err, stopped, known)
+		}
+	}
+}
