@@ -63,6 +63,7 @@ func TestClaudeSessionEndsWith(t *testing.T) {
 		{"claude", "cli", "program"},
 		{"claude", "", "program"},
 		{"claude", "claude-desktop", ""},
+		{"claude", "claude-desktop-3p", ""},
 		{"node", "cli", ""},
 	}
 	for _, c := range cases {
