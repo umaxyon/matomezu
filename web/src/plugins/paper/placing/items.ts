@@ -41,15 +41,24 @@ import { stepsToward } from "./spots"
 // 位置の引き算に出る浮動小数点の誤差（99.99999999999999 など）を落とした量（線の手直しの点に足すので、整数の点が整数のままになる）
 const noiseless = (v: number): number => Math.round(v * 1e6) / 1e6
 
-// アイテム item の辺 edges を、紙の上で by だけ動かした位置と大きさ（比を保つ形は比を保つ。変えられなければ CANNOT_RESIZE。base の resizedBy）
+// アイテム item の辺 edges を、紙の上で by だけ動かした位置と大きさ（比を保つ形は比を保つ。ratio なら、ほかの形も角で比を保つ。変えられなければ CANNOT_RESIZE。base の resizedBy）
 export function stretchedBy(
   catalog: CoreCatalog,
   item: PlacedShape,
   edges: Edges,
   by: Point,
   paper: Size,
+  ratio = false,
 ): { x: number; y: number; w: number; h: number } | typeof CANNOT_RESIZE {
-  return resizedBy(catalog, item, edges, by, paper, stretchOf(catalog, item.item, "items") === "ratio")
+  const corner = edges.x !== undefined && edges.y !== undefined
+  return resizedBy(
+    catalog,
+    item,
+    edges,
+    by,
+    paper,
+    stretchOf(catalog, item.item, "items") === "ratio" || (ratio && corner),
+  )
 }
 
 // ドラッグ中のアイテム id の通り道を覚え直す（drag.ts の track）

@@ -23,6 +23,7 @@ codex hook context-use
 codex hook stop
 claude-code hook prompt --refreshable --refresh=clear,compact --reloadable
 claude-code refresh-due --json --session <id>
+claude-code refresh-failed --session=<id>
 opencode mcp
 opencode mcp --web .
 opencode watch --host <pid>

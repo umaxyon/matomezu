@@ -56,6 +56,14 @@ func (o Options) panelHandler(method, path string) (http.HandlerFunc, bool) {
 		return o.data, false
 	case "GET api/search":
 		return o.search(true), false
+	case "POST api/ai-edit-tickets":
+		return o.aiEditTicket, false
+	case "POST api/log":
+		return o.windowLog, false
+	case "POST api/warnings":
+		return o.warnings, false
+	case "POST api/pane/open":
+		return o.openAPI, true
 	case "POST api/view":
 		return o.view, false
 	case "POST api/hold":

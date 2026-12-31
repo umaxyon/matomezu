@@ -117,6 +117,28 @@ test("寄せた外の形のピクトの大きさを変えると、つかんだ�
   expect(figureAt(store, "n1").x).toBe(was.x)
 })
 
+test("比を保ってピクトの大きさを変えると、大きく変わった方の割合に合わせ、縮めても一番小さいピクトで止まって比が崩れない", () => {
+  const store = ready()
+  place(store, ROUNDED.item.id, { caption: "受ける", captionPlace: "outside" })
+  const item = at(store, "n1")
+  const was = figureAt(store, "n1")
+  const pulled = (by: { x: number; y: number }) => {
+    const size = figureStretchedBy(CORE_CATALOG, item, { x: "right", y: "bottom" }, by, true)
+    if (size === CANNOT_RESIZE) throw new Error("cannot resize")
+    return size
+  }
+  // 寄せが真ん中なら、幅は両側へ変わる
+  const wide = pulled({ x: was.w / 2, y: 0 })
+  expect(wide.w).toBeCloseTo(was.w * 2)
+  expect(wide.h).toBeCloseTo(was.h * 2)
+  const tall = pulled({ x: 1, y: was.h })
+  expect(tall.w).toBeCloseTo(was.w * 2)
+  expect(tall.h).toBeCloseTo(was.h * 2)
+  const least = pulled({ x: -1000, y: -1000 })
+  expect(least.w / least.h).toBeCloseTo(was.w / was.h)
+  expect(Math.min(least.w, least.h)).toBeCloseTo(ART_LOOK.minFigure)
+})
+
 test("外のまま寄せを変えても、キャプションを直しても、ピクトの紙の上の所を保ち、枠がずれる", () => {
   const store = ready()
   place(store, ROUNDED.item.id, { caption: "受ける", captionPlace: "outside" }, 200)

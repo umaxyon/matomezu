@@ -4,9 +4,11 @@ package main
 // 残り（AI に入れたプラグインを同じ版にし、古い常駐を立て直し、結果を伝える）は、入れた新しい版の matomezu update --placed に任せる。見分けられない入れ方では、打つコマンドを見せて止まる
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,6 +17,7 @@ import (
 
 	"github.com/umaxyon/matomezu/internal/browser"
 	"github.com/umaxyon/matomezu/internal/home"
+	"github.com/umaxyon/matomezu/internal/npmreg"
 )
 
 // updateCmd の隠しの引数は、リリース済みの古い版（placedArgs）と install.ps1 が呼ぶ。消さず、意味も変えず、必ず要る引数を足さない
@@ -93,6 +96,10 @@ type updater struct {
 	forgetPaneKeys func()
 	// updateApp は、install.ps1 で入れた本体を、版 from より新しい版があれば置き直す
 	updateApp func(from string) error
+	// newest は、レジストリの一番新しい版
+	newest func() (string, error)
+	// modules は、本体のパッケージがある node_modules のフォルダ（npm で入れた物でなければ使わない）
+	modules string
 }
 
 func (c *updateCmd) Run() error {
@@ -132,6 +139,10 @@ func (c *updateCmd) Run() error {
 		partsInstalled:          func(c aiClient) bool { return c.parts.installed() },
 		restartServer:           restartOlderServer,
 		forgetPaneKeys:          forgetPaneKeys,
+		modules:                 filepath.Dir(os.Getenv(packageDirEnv)),
+		newest: func() (string, error) {
+			return latestVersion(context.Background(), http.DefaultClient, npmreg.FromEnv())
+		},
 	}
 	u.updateApp = func(from string) error { return updateApp(filepath.Dir(in.app), from, u.run) }
 	var err error
@@ -222,12 +233,42 @@ func (u updater) finish(in installer, from, to string) error {
 	if err := u.restartServer(); err != nil {
 		failures = append(failures, fmt.Errorf("the server: %w", err))
 	}
+	left := u.leftOlder(in, to)
+	if left != nil {
+		failures = append(failures, left)
+	}
 	if from == "" || from == to {
-		fmt.Fprintf(u.out, "matomezu %s is the newest.\n", to)
+		if left == nil {
+			fmt.Fprintf(u.out, "matomezu %s is the newest.\n", to)
+		}
 	} else {
 		fmt.Fprintf(u.out, "matomezu is updated from %s to %s. Open %s conversations load the update themselves after their next turn (the matomezu screen shows the ones that need a restart). Restart the other open AI conversations.\n", from, to, selfReloadingTitles())
 	}
 	return errors.Join(failures...)
+}
+
+// leftOlder は、道具 in が入れた版 to より新しい版が出ているという誤り（レジストリに聞けない・道具のコマンドで入れた物でないなら nil）
+func (u updater) leftOlder(in installer, to string) error {
+	if in.cmd == nil {
+		return nil
+	}
+	newest, err := u.newest()
+	if err != nil || !versionLess(to, newest) {
+		return nil
+	}
+	return fmt.Errorf("matomezu %s is out, but %s installed %s.", newest, in.name, to)
+}
+
+// installCmd は、新しい版を入れるコマンド。pnpm は latest と頼むと、出て間もない版を黙って飛ばし、前の版に戻すこともあるので、版を名指しする（レジストリに聞けなければ latest のまま）
+func (u updater) installCmd(in installer) []string {
+	if in.name != "pnpm" {
+		return in.cmd
+	}
+	newest, err := u.newest()
+	if err != nil {
+		return in.cmd
+	}
+	return []string{"pnpm", "add", "-g", "matomezu@" + newest}
 }
 
 // install は、入れた道具 in で新しい版を入れる
@@ -239,12 +280,35 @@ func (u updater) install(in installer, from string) error {
 		}
 		return nil
 	}
-	cmd := strings.Join(in.cmd, " ")
+	args := u.installCmd(in)
+	cmd := strings.Join(args, " ")
 	fmt.Fprintf(u.out, "Updating matomezu with %s: %s\n", in.name, cmd)
-	if err := u.run(in.cmd[0], in.cmd[1:]...); err != nil {
-		return fmt.Errorf("%s: %w", cmd, err)
+	if err := u.run(args[0], args[1:]...); err != nil {
+		return fmt.Errorf("%s: %w%s", cmd, err, u.stoppedNpm(in))
 	}
 	return nil
+}
+
+// stoppedNpm は、道具 in が npm で、止まった npm の残りがあるときの直し方（無ければ空）。
+// npm は入れ替える間、前の物を .matomezu-<英数字> に改名しておき、残っていると次に入れるのを断る版がある。別の npm が動いている最中のこともあるので、自分では消さない
+func (u updater) stoppedNpm(in installer) string {
+	if in.name != "npm" {
+		return ""
+	}
+	entries, err := os.ReadDir(u.modules)
+	if err != nil {
+		return ""
+	}
+	var left strings.Builder
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), ".matomezu-") {
+			fmt.Fprintf(&left, "\n  1. Delete this folder: %s", filepath.Join(u.modules, e.Name()))
+		}
+	}
+	if left.Len() == 0 {
+		return ""
+	}
+	return "\na stopped npm install left a folder that blocks the next one. To repair it:" + left.String() + "\n  2. Run: " + strings.Join(in.cmd, " ")
 }
 
 // placed は、入れ終えた matomezu の実行ファイル。

@@ -237,7 +237,7 @@ test.describe("スライドの操作", () => {
     ["楕円", "ellipse", "正円"],
     ["長方形", "rect", "正方形"],
   ] as const) {
-    test(`${tool}は、ドラッグしている間も${tool}が見え、Ctrl を押していれば${same}で置ける。角のつまみも Ctrl で${same}になる`, async ({
+    test(`${tool}は、ドラッグしている間も${tool}が見え、Shift を押していれば${same}で置ける。${same}の角のつまみは Shift で${same}のまま変わる`, async ({
       page,
     }) => {
       await openFirstBook(page)
@@ -252,50 +252,52 @@ test.describe("スライドの操作", () => {
       await expect(page.locator(`[data-ghost] ${shape}`)).toHaveCount(1)
       // 要素があるだけでなく、線が描かれている（色がテーマキーの var で、決まらないと none になり見えない）
       expect(await strokeOf(page, `[data-ghost] ${shape}`)).not.toBe("none")
-      // Ctrl を押しながら動かすと縦横がそろう（長い方の 300 に揃う）
-      await page.keyboard.down("ControlOrMeta")
+      // Shift を押しながら動かすと縦横がそろう（長い方の 300 に揃う）
+      await page.keyboard.down("Shift")
       await page.mouse.move(at.x + 401 * z, at.y + 250 * z, { steps: 2 })
       await page.mouse.up()
-      await page.keyboard.up("ControlOrMeta")
+      await page.keyboard.up("Shift")
       const e = items(page).first()
       const box = (await e.boundingBox())!
       expect(Math.abs(box.width - box.height)).toBeLessThan(3)
       expect(Math.abs(box.width / z - 300)).toBeLessThan(4)
-      // 角のつまみを Ctrl で引くと縦横がそろったまま
+      // 角のつまみを Shift で引くと、元の比（縦横がそろったまま）で変わる
       const grip = (await page.locator('[data-grip="bottom-right"]').boundingBox())!
       await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
       await page.mouse.down()
-      await page.keyboard.down("ControlOrMeta")
+      await page.keyboard.down("Shift")
       await page.mouse.move(grip.x + grip.width / 2 + 100 * z, grip.y + grip.height / 2 + 20 * z, { steps: 5 })
       await page.mouse.up()
-      await page.keyboard.up("ControlOrMeta")
+      await page.keyboard.up("Shift")
       const after = (await e.boundingBox())!
       expect(Math.abs(after.width - after.height)).toBeLessThan(3)
       expect(after.width / z).toBeGreaterThan(380)
     })
 
-    test(`Ctrl を先に押したままドラッグしても、${tool}は${same}で置け、角のつまみも${same}になる`, async ({ page }) => {
+    test(`Shift を先に押したままドラッグしても、${tool}は${same}で置け、角のつまみを引いても${same}のまま変わる`, async ({
+      page,
+    }) => {
       await openFirstBook(page)
       await pickFooterMenuTool(page, tool)
       const at = await onPaper(page, 0, 0)
       const z = (await paper(page).boundingBox())!.width / WIDE_WIDTH
-      await page.keyboard.down("ControlOrMeta")
+      await page.keyboard.down("Shift")
       await page.mouse.move(at.x + 100 * z, at.y + 100 * z)
       await page.mouse.down()
       await page.mouse.move(at.x + 400 * z, at.y + 250 * z, { steps: 6 })
       await page.mouse.up()
-      await page.keyboard.up("ControlOrMeta")
+      await page.keyboard.up("Shift")
       const e = items(page).first()
       const box = (await e.boundingBox())!
       expect(Math.abs(box.width - box.height)).toBeLessThan(3)
       expect(Math.abs(box.width / z - 300)).toBeLessThan(4)
       const grip = (await page.locator('[data-grip="bottom-right"]').boundingBox())!
-      await page.keyboard.down("ControlOrMeta")
+      await page.keyboard.down("Shift")
       await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
       await page.mouse.down()
       await page.mouse.move(grip.x + grip.width / 2 + 100 * z, grip.y + grip.height / 2 + 20 * z, { steps: 5 })
       await page.mouse.up()
-      await page.keyboard.up("ControlOrMeta")
+      await page.keyboard.up("Shift")
       const after = (await e.boundingBox())!
       expect(Math.abs(after.width - after.height)).toBeLessThan(3)
       expect(after.width / z).toBeGreaterThan(380)

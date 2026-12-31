@@ -17,13 +17,14 @@ import (
 
 // claudeCodeCmd は、Claude Code のプラグインが呼ぶコマンドの組
 type claudeCodeCmd struct {
-	MCP        claudeMCPCmd        `cmd:"" name:"mcp" help:"Serve the MCP tools for Claude Code (with the development server when the project is the matomezu repository)."`
-	Hook       claudeHookCmd       `cmd:"" hook:"" help:"Claude Code's hooks."`
-	Watch      claudeWatchCmd      `cmd:"" help:"Claude Code's monitor: print one line for each thing that should wake this session (with --via mod, for the plugin's mod in Claude Desktop, which submits each line as a prompt)."`
-	WatchAck   claudeWatchAckCmd   `cmd:"" name:"watch-ack" help:"For the plugin's mod that reads watch --via mod --ack=mod: tell matomezu whether a notice entered the conversation (exits with an error when matomezu could not be told)."`
-	RefreshDue claudeRefreshDueCmd `cmd:"" name:"refresh-due" help:"For the plugin's mod at the end of a turn: when the session's AI asked to have its conversation refreshed (refresh-request), print the text to submit after clearing the conversation (with --json, one JSON line {mode, text}: mode clear or compact, text only for clear), or nothing."`
-	ReloadDue  claudeReloadDueCmd  `cmd:"" name:"reload-due" help:"For the plugin's mod at the end of a turn: print reload when the session's plugin is older than the installed one and /reload-plugins brings the update, or nothing."`
-	OpenChoice claudeOpenChoiceCmd `cmd:"" name:"open-choice" help:"For the plugin's mod that draws the button that opens matomezu: print one JSON line telling whether matomezu runs, whether to show the button, its texts, and the address to open."`
+	MCP           claudeMCPCmd           `cmd:"" name:"mcp" help:"Serve the MCP tools for Claude Code (with the development server when the project is the matomezu repository)."`
+	Hook          claudeHookCmd          `cmd:"" hook:"" help:"Claude Code's hooks."`
+	Watch         claudeWatchCmd         `cmd:"" help:"Claude Code's monitor: print one line for each thing that should wake this session (with --via mod, for the plugin's mod in Claude Desktop, which submits each line as a prompt)."`
+	WatchAck      claudeWatchAckCmd      `cmd:"" name:"watch-ack" help:"For the plugin's mod that reads watch --via mod --ack=mod: tell matomezu whether a notice entered the conversation (exits with an error when matomezu could not be told)."`
+	RefreshDue    claudeRefreshDueCmd    `cmd:"" name:"refresh-due" help:"For the plugin's mod at the end of a turn: when the session's AI asked to have its conversation refreshed (refresh-request), print the text to submit after clearing the conversation (with --json, one JSON line {mode, text}: mode clear or compact, text only for clear), or nothing."`
+	RefreshFailed claudeRefreshFailedCmd `cmd:"" name:"refresh-failed" help:"For the plugin mod: report a failed conversation clear or prompt submission."`
+	ReloadDue     claudeReloadDueCmd     `cmd:"" name:"reload-due" help:"For the plugin's mod at the end of a turn: print reload when the session's plugin is older than the installed one and /reload-plugins brings the update, or nothing."`
+	OpenChoice    claudeOpenChoiceCmd    `cmd:"" name:"open-choice" help:"For the plugin's mod that draws the button that opens matomezu: print one JSON line telling whether matomezu runs, whether to show the button, its texts, and the address to open."`
 }
 
 type claudeReloadDueCmd struct {
@@ -34,6 +35,19 @@ type claudeReloadDueCmd struct {
 func (c claudeReloadDueCmd) Run() error {
 	claudeDev()
 	serverPorts().ReloadDue(os.Stdout, c.Session)
+	return nil
+}
+
+type claudeRefreshFailedCmd struct {
+	Session string `required:"" help:"The session id before clearing."`
+}
+
+// Run は、会話のクリアか、そのあとの文の打ち込みに失敗したことを常駐に返す
+func (c claudeRefreshFailedCmd) Run() error {
+	claudeDev()
+	if !postRefreshAck(runningServer(), c.Session, aiwire.RefreshClear, aiwire.WakeFailed) {
+		return errors.New("could not report the failed conversation clear")
+	}
 	return nil
 }
 

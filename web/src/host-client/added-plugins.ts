@@ -24,7 +24,7 @@ export function createAddedPlugins(net: Net) {
       const settled = await Promise.allSettled(
         plugins.map(async p => {
           // 無効の物はコードを読まず、id だけで組む（画面と同じ権限で動くので、無効の間に動けば自分を有効にできる）
-          if (p.ui === undefined) return { id: p.id, ui: {} }
+          if (!net.importModule || p.ui === undefined) return { id: p.id, ui: {} }
           const ui: unknown = (await net.importModule(p.ui)).default
           // default で、manifest と同じ id のプラグインを出していなければ、読み込めなかった物にする（ホストのエンジンと同じ確かめ）
           if (typeof ui !== "object" || ui === null || (ui as { id?: unknown }).id !== p.id)
@@ -40,7 +40,12 @@ export function createAddedPlugins(net: Net) {
         if (r?.status === "fulfilled") added.push(r.value)
         else failed.push({ id: p.id, error: r?.reason })
       })
-      return { plugins: added, failed, disabled: plugins.filter(p => p.disabled).map(p => p.id), closures }
+      return {
+        plugins: added,
+        failed,
+        disabled: plugins.filter(p => !net.importModule || p.disabled).map(p => p.id),
+        closures,
+      }
     },
   }
 }
