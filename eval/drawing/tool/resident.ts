@@ -3,7 +3,7 @@
 
 import { type ChildProcess, spawn } from "node:child_process"
 import { chmodSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs"
-import { join, resolve } from "node:path"
+import { delimiter, join, resolve } from "node:path"
 import type { Resident } from "./programs"
 import { goBuild } from "../../../scripts/go-build"
 import { buildWeb } from "../../../scripts/web-build"
@@ -11,7 +11,7 @@ import { buildWeb } from "../../../scripts/web-build"
 
 // 実行ファイルを作る（rebuild で作り直す）
 export async function ensureBinary(cache: string, rebuild: boolean): Promise<string> {
-  const out = resolve(cache, "matomezu")
+  const out = resolve(cache, process.platform === "win32" ? "matomezu.exe" : "matomezu")
   if (rebuild || !existsSync(out)) {
     mkdirSync(cache, { recursive: true })
     const code = await goBuild({ out, tags: ["e2e"] })
@@ -53,10 +53,11 @@ export async function startResident(
     writeFileSync(join(noBrowser, name), "#!/bin/sh\nexit 1\n")
     chmodSync(join(noBrowser, name), 0o755)
   }
+  if (process.platform === "win32") writeFileSync(join(noBrowser, "rundll32.cmd"), "@exit /b 1\r\n")
   const serve: ChildProcess = spawn(binary, ["serve", "--port", "0", "--web", web], {
     env: {
       ...process.env,
-      PATH: `${noBrowser}:${process.env.PATH ?? ""}`,
+      PATH: `${noBrowser}${delimiter}${process.env.PATH ?? ""}`,
       MATOMEZU_HOME: home,
       MATOMEZU_DEV_GUIDES: guidesFile,
     },

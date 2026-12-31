@@ -142,6 +142,9 @@ func (h *Hub) followLineLocked(records []participantRecord, w *wakeLine) bool {
 			continue
 		}
 		if n.SessionID == w.session {
+			if n.keepsProgram(w.program) {
+				continue
+			}
 			n.moveWakeTarget(w.program, w.session)
 		} else {
 			n.WakeSession = w.session // プログラムは同じなので、退室の見張りの印は残す

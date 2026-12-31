@@ -38,8 +38,9 @@ jobs:
           echo "EVAL_7ZZ=$RUNNER_TEMP/7zz" >> "$GITHUB_ENV"
       # 無ければ（初めての回・期限切れ）、全部を取り直す
       - name: 前の結果を読む
+        # フォークのプルリクエストの回も --branch に当たるので、始まり方（event）で絞る
         run: |
-          run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ai-updates.yml --branch "$GITHUB_REF_NAME" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ai-updates.yml --branch "$GITHUB_REF_NAME" --status success --limit 20 --json databaseId,event --jq '[.[] | select(.event == "schedule" or .event == "workflow_dispatch")][0].databaseId // empty')
           if [ -n "$run" ]; then
             gh run download "$run" --repo "$GITHUB_REPOSITORY" --name ai-updates --dir "$RUNNER_TEMP/before" || echo "前の結果が無い"
           fi

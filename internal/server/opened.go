@@ -34,10 +34,18 @@ func (h *Hub) NoteOpened(p aiProgram, sessions []string, endWithHost bool) error
 			continue
 		}
 		h.wakeStateLocked(s.ID, time.Now()) // 会話が終わっていれば、終わった印を付ける
+		current := h.participantNotes[s.ID]
+		if endWithHost && current.keepsProgram(p) {
+			continue
+		}
 		h.followHost(s.ID, before.SessionID, p, true)
 		n := h.participantNotes[s.ID]
 		if !p.is(n.wakeTarget()) {
-			continue
+			// Windows で会話だけを名乗る通り道が先に届いたときは、送り先を残してクリアを見分ける本体だけを補う。
+			if !endWithHost || n.WakeSession != n.SessionID || (!n.Ended && n.WakeHost != "") || !h.sessionOnlyReach(s.ID, n) {
+				continue
+			}
+			n.Host, n.HostSpace = p.Host, p.Space
 		}
 		if n.Ended {
 			n.SessionPid, n.SessionPidSpace, n.Ended = "", "", false
@@ -56,6 +64,21 @@ func (h *Hub) NoteOpened(p aiProgram, sessions []string, endWithHost bool) error
 	}
 	h.noteWakesLocked()
 	return h.putParticipantNotes()
+}
+
+// sessionOnlyReach は、参加者に届く通り道があり、どれもプロセス id を持たず今の会話を名乗るか（h.mu を持って呼ぶ）
+func (h *Hub) sessionOnlyReach(id string, n participantNote) bool {
+	found := false
+	for l := range h.wakeLines {
+		if !h.lendsTo(l, n) || h.wakeAbsent[id][l.id] {
+			continue
+		}
+		if l.program.Host != "" || l.session != n.SessionID {
+			return false
+		}
+		found = true
+	}
+	return found
 }
 
 // aiOpened は、AI の側の部品が伝える、AI のプログラムが今開いている会話を受ける

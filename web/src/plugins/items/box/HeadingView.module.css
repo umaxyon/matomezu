@@ -15,7 +15,7 @@
   text-spacing-trim: space-all;
   text-autospace: no-autospace;
 }
-/* 字をその場で書く入力Form（改行で行を分け、折り返さない） */
+/* 字をその場で書く入力Form（改行で行を分け、折り返さない。枠は紙の選択の枠に任せる） */
 .editor {
   position: absolute;
   left: 0;
@@ -27,8 +27,7 @@
   padding: 0;
   font: inherit;
   line-height: inherit;
-  outline: 2px solid var(--theme-accent);
-  outline-offset: 1px;
+  outline: none;
   background: transparent;
   color: inherit;
 }

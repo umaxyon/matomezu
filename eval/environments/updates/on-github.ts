@@ -1,0 +1,68 @@
+// GitHub Actions（.github/workflows/ai-runs.yml）が、通しを流すのに使う。
+//   plan <見回りの結果.json> <前の結果.json> [--all]   流す環境と、つながりに関わる所の印を GITHUB_OUTPUT に書く
+//   run <環境の id> <run.ts に渡す名前> <置く所>        1 つ流し、結果と、落ちたときの画面を置く
+//   gather <集めた所> <書く所>                          集めた所の中の結果（前の回と、この回）を、環境ごとに新しい方を採って 1 つにする
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { basename, join, resolve } from "node:path"
+import type { Step } from "../tool/steps"
+import type { Report } from "./check"
+import { cleanRuns, LINKED, mergeRuns, plan, RUNS, type Run, type Runs } from "./runs"
+
+const REPO = resolve(import.meta.dir, "../../..")
+const MINE = "run.json"
+
+const git = (...args: string[]): string => {
+  const r = Bun.spawnSync(["git", ...args], { cwd: REPO })
+  if (r.exitCode !== 0) throw new Error(`git ${args[0]}: ${r.stderr}`)
+  return r.stdout.toString()
+}
+const markNow = () =>
+  Bun.hash(
+    git("ls-tree", "-r", "HEAD", "--", ...LINKED)
+      .split("\n")
+      .filter(l => !/_test\.go$|\.test\.ts$|\.md$/.test(l))
+      .join("\n"),
+  ).toString(16)
+const readBefore = (file: string): Runs => (existsSync(file) ? cleanRuns(JSON.parse(readFileSync(file, "utf8"))) : {})
+
+function planned(updates: string, before: string, all: boolean): void {
+  const mark = markNow()
+  const list = plan(JSON.parse(readFileSync(updates, "utf8")) as Report, readBefore(before), mark, all)
+  console.log(list.length > 0 ? list.map(p => `${p.id} ${p.version}`).join("\n") : "流す物は無い")
+  appendFileSync(process.env.GITHUB_OUTPUT as string, `list=${JSON.stringify(list)}\nmark=${mark}\n`)
+}
+
+// 合否は結果に書き、終わりのコードは 0。結果を出せなかったときと、合格したのに起動した物を止めきれなかったときは投げる
+async function runOne(id: string, name: string, out: string): Promise<void> {
+  mkdirSync(out, { recursive: true })
+  const runs = join(process.env.EVAL_ENVIRONMENTS_STATE as string, "runs")
+  let run: Run | undefined
+  // 機械の一時の不調と分けるため、不合格なら 1 度だけ流し直す
+  for (let i = 1; i <= 2 && run?.failed.length !== 0; i++) {
+    const had = existsSync(runs) ? readdirSync(runs) : []
+    const code = await Bun.spawn([process.execPath, "eval/environments/run.ts", name, "--auto"], { cwd: REPO, stdout: "inherit", stderr: "inherit" }).exited
+    const made = readdirSync(runs).find(d => !had.includes(d))
+    const from = made && join(runs, made)
+    if (!from || !existsSync(join(from, "result.json"))) throw new Error("結果が無い")
+    const got = JSON.parse(readFileSync(join(from, "result.json"), "utf8")) as { pass: boolean; failed: Step[]; missing: Step[]; at: string; commit: string }
+    // 合否と画面の字だけを残す
+    for (const f of readdirSync(from)) if (/^(result\.md|screen-\w+\.txt|app-\d+\.log)$/.test(f)) copyFileSync(join(from, f), join(out, `${i}-${f}`))
+    if (got.pass && code !== 0) throw new Error("合格したが、通しが途中で終わった")
+    const version = process.env.EVAL_VERSION as string
+    run = { version, failed: got.failed.length > 0 ? got.failed : got.missing, at: got.at, commit: got.commit, mark: process.env.EVAL_MARK }
+  }
+  writeFileSync(join(out, MINE), JSON.stringify({ [id]: run }))
+}
+
+function gather(from: string, to: string): void {
+  const files = existsSync(from) ? readdirSync(from, { recursive: true, encoding: "utf8" }) : []
+  const runs = files.filter(f => [MINE, RUNS].includes(basename(f))).reduce<Runs>((all, f) => mergeRuns(all, readBefore(join(from, f))), {})
+  writeFileSync(to, `${JSON.stringify(runs, null, 2)}\n`)
+  console.log(JSON.stringify(runs, null, 2))
+}
+
+const [what, a = "", b = "", c = ""] = process.argv.slice(2)
+if (what === "plan") planned(a, b, c === "--all")
+else if (what === "run") await runOne(a, b, c)
+else if (what === "gather") gather(a, b)
+else throw new Error("使い方はこのファイルの頭")

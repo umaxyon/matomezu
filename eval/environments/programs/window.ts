@@ -36,7 +36,7 @@ export function handsIn(screen: Screen, w: Window): Hands {
       again = true
     },
     ...(w.compact ? { compact: w.compact } : {}),
-    screen: place => {
+    screen: async place => {
       const file = join(place.dir, `window-${++shots}.png`)
       screen.save(file)
       return `画面の写し: ${file}\n`
