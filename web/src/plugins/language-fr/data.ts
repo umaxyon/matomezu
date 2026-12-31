@@ -113,6 +113,7 @@ export const FR_DATA = {
   "@matomezu/data:Dataset cells": "Cellules du jeu de données",
   "@matomezu/data:No columns yet": "Pas encore de colonnes",
   "@matomezu/data:Could not write the cells": "Impossible d'écrire les cellules",
+  "@matomezu/data:This row is no longer there": "Cette ligne n'existe plus",
   "@matomezu/data:Some pasted cells are not numbers":
     "Un texte qui n'est pas un nombre ne peut pas être collé dans une colonne de nombres",
   "@matomezu/data:Fill the added row first":

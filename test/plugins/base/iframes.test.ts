@@ -77,3 +77,18 @@ test("枠の中で押したキーはステージへ渡すが、入力Formで打�
   remove()
   frame.remove()
 })
+
+test("枠の中のチェックボックス・ボタン・summary では、Space と Enter だけを押す動きに任せ、ほかのキーはステージへ渡す", () => {
+  const frame = frameIn(document.body)
+  const doc = frame.contentDocument as Document
+  doc.body.innerHTML = '<input type="checkbox"><button>押す</button><details><summary>開く</summary></details>'
+  const passed: string[] = []
+  frame.addEventListener("keydown", e => passed.push(e.key))
+  const remove = addStageIframe(frame)
+  for (const selector of ["input", "button", "summary"])
+    for (const key of [" ", "Enter", "z"])
+      doc.querySelector(selector)?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }))
+  expect(passed).toEqual(["z", "z", "z"])
+  remove()
+  frame.remove()
+})

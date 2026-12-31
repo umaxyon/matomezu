@@ -2,10 +2,12 @@
 // iframe の中の要素・Range の画面の位置は、iframe の要素の位置と倍率で、いちばん外の窓の位置にする（screenRect）。要素を囲む物は、iframe の文書の外（iframe の要素の側）まで探す（closestOut）。
 // iframe の中の物は別の窓の物なので、instanceof では見分けない（nodeType で見る）。
 // iframe を描くビューは、文書を組んだら知らせる（addStageIframe）。知らせた iframe の中で押したキー・右クリック・右ボタンの押し続け
-// （押す・押している間の動き・離す）・Ctrl+ホイールは、iframe の要素で起きたことにしてステージへ渡す（キーバインド・右クリックのメニュー・長押しの右プレスメニュー・拡大縮小が効く。入力Formで打ったキーは渡さない）。ステージの中で押したのを受ける物（鳥ツールなど）は、知らせた iframe の文書でも受ける（onStageIframes）。
+// （押す・押している間の動き・離す）・Ctrl+ホイールは、iframe の要素で起きたことにしてステージへ渡す（キーバインド・右クリックのメニュー・長押しの右プレスメニュー・拡大縮小が効く。枠の中で使うキーは渡さない: keptInFrame）。ステージの中で押したのを受ける物（鳥ツールなど）は、知らせた iframe の文書でも受ける（onStageIframes）。
 // 外を押したら閉じる物が、知らせた iframe の中の押しでも閉じるには onPressAnywhere で受ける（iframe の中の押しは外の文書へ届かないため）
 
-import { editableOf } from "../../../ui/editable"
+import { pressedKey } from "../../../core/keys"
+import { takesPress, textFieldOf } from "../../../ui/editable"
+import { isMac } from "../../../ui/keys"
 
 // node が要素か（どの窓の物でも）
 const isElementNode = (node: unknown): node is Element =>
@@ -127,14 +129,22 @@ function eachIframeDoc(take: (frame: HTMLIFrameElement) => boolean, attach: (doc
   }
 }
 
+// 枠の中で押したキー e を、ステージへ渡さず枠の中に任せるか: 日本語の変換中のキー、テキストFormで打ったキー（Escape は渡す）、ボタン・リンク・チェックボックスなどを押す Space と Enter
+function keptInFrame(e: KeyboardEvent): boolean {
+  if (e.isComposing || e.keyCode === 229) return true
+  const target = elementOf(e.target)
+  if (textFieldOf(target)) return e.key !== "Escape"
+  const key = pressedKey(e, isMac())
+  return (key === "Space" || key === "Enter") && takesPress(target)
+}
+
 // iframe frame の文書で押したキーと右クリックを、iframe の要素で起きたことにしてステージへ渡す（右クリックの位置は、いちばん外の窓の位置にする）。返した関数で外す
 function forwardEvents(frame: HTMLIFrameElement): () => void {
   const doc = frame.contentDocument
   if (!doc) return () => {}
   const onKey = (e: KeyboardEvent) => {
-    // 入力Formで押したキーと日本語の変換中のキーは、枠の中に任せる（Escape だけは渡す）。離したキーは、外で押したキーの続きを終えられるよう、いつも渡す
-    const typing = e.isComposing || e.keyCode === 229
-    if (e.type === "keydown" && (typing || (e.key !== "Escape" && editableOf(elementOf(e.target))))) return
+    // 離したキーは、外で押したキーの続きを終えられるよう、いつも渡す
+    if (e.type === "keydown" && keptInFrame(e)) return
     const again = new KeyboardEvent(e.type, {
       key: e.key,
       code: e.code,

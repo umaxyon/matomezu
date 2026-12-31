@@ -113,6 +113,7 @@ export const KO_DATA = {
   "@matomezu/data:Dataset cells": "데이터셋 셀",
   "@matomezu/data:No columns yet": "열이 아직 없습니다",
   "@matomezu/data:Could not write the cells": "셀을 쓰지 못했습니다",
+  "@matomezu/data:This row is no longer there": "이 행은 이제 없습니다",
   "@matomezu/data:Some pasted cells are not numbers": "숫자가 아닌 텍스트는 숫자 열에 붙여넣을 수 없습니다",
   "@matomezu/data:Fill the added row first": "추가한 행에서 비워 둘 수 없는 셀을 먼저 채워 주십시오",
   "@matomezu/data:Type in cell": "셀에 입력",

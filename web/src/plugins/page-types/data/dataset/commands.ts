@@ -228,7 +228,7 @@ const rowCommand = <const Id extends string>(
       const at = sheetOf(ctx)
       if (!at || !enabled(at.s, at.table)) return
       const position = positionOf(at.s, at.table, row)
-      if (position === ROW_GONE) a.showToast({ kind: "warn", message: kit.message("Could not write the cells") })
+      if (position === ROW_GONE) a.showToast({ kind: "warn", message: kit.message("This row is no longer there") })
       else apply(ctx, a, at.page, run(at.s, at.table, position))
     },
     when: ctx => sheetOf(ctx) !== null,
