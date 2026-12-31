@@ -199,3 +199,16 @@ export function nearestMove(
 export function stepToward(from: Point, to: Point, fits: (p: Point) => boolean): Point | null {
   return stepsToward(from, to).find(fits) ?? null
 }
+
+// 形の集まりが占める範囲（紙の上の左上と大きさ）
+export function boxOf(catalog: CoreCatalog, shapes: readonly PlacedShape[]): { origin: Point; size: Size } | null {
+  const sizes = shapes.map(s => placedSize(catalog, s))
+  if (sizes.length === 0 || sizes.some(s => s === NO_SIZE)) return null
+  const known = sizes as Size[]
+  const origin = { x: Math.min(...shapes.map(s => s.x)), y: Math.min(...shapes.map(s => s.y)) }
+  const far = {
+    x: Math.max(...shapes.map((s, i) => s.x + (known[i]?.w ?? 0))),
+    y: Math.max(...shapes.map((s, i) => s.y + (known[i]?.h ?? 0))),
+  }
+  return { origin, size: { w: far.x - origin.x, h: far.y - origin.y } }
+}
