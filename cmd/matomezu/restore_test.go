@@ -3,12 +3,16 @@ package main
 import (
 	"errors"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/gofrs/flock"
 	"github.com/umaxyon/matomezu/internal/home"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
@@ -195,3 +199,50 @@ func TestRestoreAsksWithTheTimeOfTheBackup(t *testing.T) {
 type readerFunc func(p []byte) (int, error)
 
 func (f readerFunc) Read(p []byte) (int, error) { return f(p) }
+
+// 止めた常駐の鍵を取れずに失敗しても、動いていた常駐を立て直し、できなかった事を伝える
+func TestRestoreStartsTheServerAgainWhenItCannotTakeTheLock(t *testing.T) {
+	h, err := home.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := storage.OpenSQLite(h.DataPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.Close()
+	src := filepath.Join(t.TempDir(), "daily-20261211-000000-v1.db")
+	if err := storage.CopyData(h.DataPath(), src); err != nil {
+		t.Fatal(err)
+	}
+	var calls []string
+	resident := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls = append(calls, r.URL.Path)
+		_, _ = io.WriteString(w, "{}")
+	}))
+	defer resident.Close()
+	lock, err := h.Lock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Unlock()
+	if err := h.WriteServer(home.Server{URL: resident.URL + "/", Token: "t"}); err != nil {
+		t.Fatal(err)
+	}
+	stop, start := stopForRestore, startAfterRestore
+	defer func() { stopForRestore, startAfterRestore = stop, start }()
+	stuck := errors.New("the server did not stop")
+	stopForRestore = func(*home.Home) (*flock.Flock, error) { return nil, stuck }
+	started := 0
+	startAfterRestore = func(h *home.Home) (*home.Server, error) { started++; return h.ReadServer() }
+	err = (&restoreCmd{Which: src}).run(h, terminalIO{on: func() bool { return true }, in: strings.NewReader("y\n"), out: io.Discard})
+	if !errors.Is(err, stuck) {
+		t.Errorf("err = %v, want %v", err, stuck)
+	}
+	if started != 1 {
+		t.Errorf("the server was started %d times, want 1", started)
+	}
+	if !slices.Contains(calls, "/api/backup/restore-failed") {
+		t.Errorf("the server was not told of the failure: %v", calls)
+	}
+}

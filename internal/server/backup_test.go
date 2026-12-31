@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -20,7 +21,7 @@ func TestRestoreTakesOnlyANameInTheList(t *testing.T) {
 	t.Parallel()
 	s, h := serveStore(t, filepath.Join(t.TempDir(), "data.db"))
 	dir := t.TempDir()
-	var restored []string
+	restored := make(chan string, 2)
 	h.SetBackups(Backups{
 		Database: "sqlite:///vault/data.db",
 		Dir:      func() string { return dir },
@@ -29,7 +30,7 @@ func TestRestoreTakesOnlyANameInTheList(t *testing.T) {
 			return storage.BackupEntry{Name: name}, os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o600)
 		},
 		Restore: func(path string) error {
-			restored = append(restored, path)
+			restored <- path
 			return nil
 		},
 		Settings:  func() (BackupSettings, error) { return BackupSettings{Daily: BackupDailyOn, Keep: 7}, nil },
@@ -58,8 +59,8 @@ func TestRestoreTakesOnlyANameInTheList(t *testing.T) {
 	if _, got := send(t, "POST", s.URL+"/api/backup/restore", `{"name":"`+list[0].Name+`"}`, nil); got != `{"ok":true}` {
 		t.Fatalf("restore = %s", got)
 	}
-	if want := filepath.Join(dir, list[0].Name); len(restored) != 1 || restored[0] != want {
-		t.Fatalf("restored = %v, want %s", restored, want)
+	if want, got := filepath.Join(dir, list[0].Name), <-restored; got != want {
+		t.Fatalf("restored = %s, want %s", got, want)
 	}
 	// 入れ替えられずに立て直したと matomezu restore が伝えたら一覧に出し、次にリストアを頼めば消す
 	if _, got := send(t, "GET", s.URL+"/api/backup", "", nil); !strings.Contains(got, `"restoreFailed":false`) || !strings.Contains(got, `"database":"sqlite:///vault/data.db"`) {
@@ -73,6 +74,33 @@ func TestRestoreTakesOnlyANameInTheList(t *testing.T) {
 	if _, got := send(t, "GET", s.URL+"/api/backup", "", nil); !strings.Contains(got, `"restoreFailed":false`) {
 		t.Fatalf("list after asking again = %s", got)
 	}
+}
+
+// 常駐を止める前にリストアできずに終わったら（壊れたバックアップなど）、立て直しが無くても一覧に出す
+func TestRestoreThatFailsBeforeStoppingTheServerIsTold(t *testing.T) {
+	t.Parallel()
+	s, h := serveStore(t, filepath.Join(t.TempDir(), "data.db"))
+	dir := t.TempDir()
+	name := storage.BackupName(storage.BackupManual, time.Now(), storage.DataVersion())
+	if err := os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h.SetBackups(Backups{
+		Dir:      func() string { return dir },
+		Restore:  func(string) error { return errors.New("file is not a database") },
+		Settings: func() (BackupSettings, error) { return BackupSettings{Daily: BackupDailyOn, Keep: 7}, nil },
+	})
+	if _, got := send(t, "POST", s.URL+"/api/backup/restore", `{"name":"`+name+`"}`, nil); got != `{"ok":true}` {
+		t.Fatalf("restore = %s", got)
+	}
+	var got string
+	for range 100 {
+		if _, got = send(t, "GET", s.URL+"/api/backup", "", nil); strings.Contains(got, `"restoreFailed":true`) {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatalf("list = %s", got)
 }
 
 // 置き場に書けなければ、設定を変えずに断る。既定の置き場は空（既定）として書く

@@ -1,6 +1,11 @@
 package main
 
-import "testing"
+import (
+	"bytes"
+	"testing"
+
+	"github.com/umaxyon/matomezu/internal/home"
+)
 
 func TestVersionLess(t *testing.T) {
 	for _, c := range []struct {
@@ -47,5 +52,43 @@ func TestOlderServerOnlyForReleasedBuilds(t *testing.T) {
 	version = devVersion
 	if olderServer("1.0.0") {
 		t.Error("a development build replaced a server")
+	}
+}
+
+// 前の版を入れ直しても、新しい版の常駐は動いたまま。start と open は、そろえるコマンドを知らせる
+func TestStartTellsWhenTheRunningServerIsNewer(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", t.TempDir())
+	was := version
+	t.Cleanup(func() { version = was })
+	const newer = "The running server is matomezu 1.2.0, newer than this one (1.1.0). Run: matomezu update\n"
+	for _, c := range []struct {
+		name, here, running string
+		counterpart         bool
+		want                string
+	}{
+		{"newer", "1.1.0", "1.2.0", false, newer},
+		{"same", "1.1.0", "1.1.0", false, ""},
+		{"development server", "1.1.0", devVersion, false, ""},
+		{"development build", devVersion, "1.2.0", false, ""},
+		{"no version", "1.1.0", "", false, ""},
+		{"server of the other OS", "1.1.0", "1.2.0", true, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			version = c.here
+			h := &home.Home{Dir: t.TempDir()}
+			vault := h.Dir
+			if c.counterpart {
+				vault = t.TempDir()
+				if err := h.WriteCounterpart(home.Counterpart{OS: home.CounterpartWSL, Distro: "Ubuntu", Vault: vault}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var out bytes.Buffer
+			tellResident(&out, h, &home.Server{Version: c.running})
+			if want := "vault: " + vault + "\n" + c.want; out.String() != want {
+				t.Errorf("told %q; want %q", out.String(), want)
+			}
+		})
 	}
 }
