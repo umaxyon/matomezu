@@ -25,6 +25,18 @@ func writeSettings(t *testing.T, files map[string]string) string {
 	return dir
 }
 
+// 開けない設定は、行が無いとしない（ここではフォルダを置いて、読むのを失敗させる）
+func TestUnreadableSettingsMayHaveThePlugin(t *testing.T) {
+	dir := writeSettings(t, nil)
+	file := filepath.Join(dir, "opencode.json")
+	if err := os.Mkdir(file, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := Files(); !slices.Equal(got, []string{file}) {
+		t.Errorf("files %q, want %q", got, file)
+	}
+}
+
 // 外すコマンドは、設定にある書き方のとおりに名指す。似た名前の部品・コメント・ほかの所にある名前は、matomezu のプラグインとしない
 func TestRemoveListedNamesTheRowsAsWritten(t *testing.T) {
 	bare := []string{Package}
@@ -39,7 +51,7 @@ func TestRemoveListedNamesTheRowsAsWritten(t *testing.T) {
 		{name: "with a version, comments and trailing commas", files: map[string]string{"opencode.jsonc": "{\n // mine: \"x\", ]\n \"url\": \"https://example.invalid/*a\", /* , */\n \"plugins\": [\n  \"a\\\"//b\",\n  \"matomezu-opencode@0.4.0\", // last\n ],\n}\n"}, specs: []string{"matomezu-opencode@0.4.0"}, in: []string{"opencode.jsonc"}},
 		{name: "with settings of its own", files: map[string]string{"opencode.json": `{"plugins":[{"package":"matomezu-opencode@latest","options":{"a":1}},{"other":1},7]}`}, specs: []string{"matomezu-opencode@latest"}, in: []string{"opencode.json"}},
 		{name: "in both files", files: map[string]string{"opencode.json": `{"plugins":["matomezu-opencode@1.0.0"]}`, "opencode.jsonc": `{"plugins":["matomezu-opencode@1.0.0","matomezu-opencode"]}`}, specs: []string{"matomezu-opencode@1.0.0", Package}, in: []string{"opencode.json", "opencode.jsonc"}},
-		{name: "in the older list", files: map[string]string{"opencode.json": `{"plugin":[["matomezu-opencode@1.0.0",{}]]}`}, specs: []string{"matomezu-opencode@1.0.0"}, in: []string{"opencode.json"}},
+		{name: "under the plugin key", files: map[string]string{"opencode.json": `{"plugin":[["matomezu-opencode@1.0.0",{}]]}`}, specs: []string{"matomezu-opencode@1.0.0"}, in: []string{"opencode.json"}},
 		{name: "only similar names", files: map[string]string{"opencode.jsonc": "{\n // matomezu-opencode\n \"plugins\": [\"matomezu-opencode-extra@1.0.0\", \"@me/matomezu-opencode\", \"./matomezu-opencode\"],\n \"model\": \"matomezu-opencode\"\n}"}, specs: bare},
 		{name: "broken, with the name in it", files: map[string]string{"opencode.json": `{"plugins":["matomezu-opencode@1.0.0"`}, specs: bare, in: []string{"opencode.json"}},
 	}

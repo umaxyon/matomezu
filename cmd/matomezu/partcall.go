@@ -109,7 +109,11 @@ func collectFlags(node *kong.Node, known map[string]*kong.Flag) {
 func (c partCall) mismatch(failed string) aiwire.PartMismatch {
 	m := aiwire.PartMismatch{Program: c.program, Exe: selfExecutable(), Version: version, Dev: version == devVersion, Failed: failed}
 	if p, ok := aiClientNamed(c.program); ok {
-		m.Program, m.PartVersion, m.Remove = p.title, partVersion(p), strings.Join(p.removeCommands()[0], " ")
+		var remove []string
+		for _, r := range p.removeCommands() {
+			remove = append(remove, strings.Join(r, " "))
+		}
+		m.Program, m.PartVersion, m.Remove = p.title, partVersion(p), strings.Join(remove, "` and `")
 		if c.app {
 			m.Remove = "matomezu plugin remove " + p.typed
 		}

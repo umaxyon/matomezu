@@ -285,7 +285,7 @@ func TestNewerOpencodePart(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(root, "opencode"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "opencode", "opencode.json"), []byte(`{"plugins":["matomezu-opencode@1.2.0"]}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "opencode", "opencode.json"), []byte(`{"plugins":["matomezu-opencode@1.2.0","matomezu-opencode"]}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	call := partCall{program: "opencode", hook: true}
@@ -295,7 +295,7 @@ func TestNewerOpencodePart(t *testing.T) {
 	}{{"1.1.0", true}, {"1.2.0", false}, {devVersion, false}} {
 		version = c.self
 		m := call.newerPart()
-		if (m != nil) != c.newer || m != nil && (m.PartVersion != "1.2.0" || !strings.Contains(m.Text(), "opencode plugin remove matomezu-opencode@1.2.0")) {
+		if (m != nil) != c.newer || m != nil && (m.PartVersion != "1.2.0" || !strings.Contains(m.Text(), "(`opencode plugin remove matomezu-opencode@1.2.0` and `opencode plugin remove matomezu-opencode`)")) {
 			t.Errorf("matomezu %s: %+v", c.self, m)
 		}
 	}

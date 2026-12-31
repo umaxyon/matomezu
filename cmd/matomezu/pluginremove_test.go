@@ -102,9 +102,10 @@ func TestPluginRemove(t *testing.T) {
 	}
 }
 
-// matomezu update のあとの opencode の行（版付き）も外す。opencode は、設定の行と違う書き方で名指すと、何もせずに成功で終わる。外れずに残れば、残ったファイルを挙げて失敗にする
+// matomezu update のあとの opencode の行（版付き）も外す。opencode は、設定の行と違う書き方で名指すと、何もせずに成功で終わる。外れずに残れば（opencode が見つからないときも）、残ったファイルを挙げて失敗にする
 func TestPluginRemoveTakesOffTheUpdatedOpencodePart(t *testing.T) {
-	for _, stays := range []bool{false, true} {
+	for _, c := range []struct{ stays, missing bool }{{}, {stays: true}, {stays: true, missing: true}} {
+		stays := c.stays
 		config := t.TempDir()
 		t.Setenv("XDG_CONFIG_HOME", config)
 		file := filepath.Join(config, "opencode", "opencode.json")
@@ -117,7 +118,12 @@ func TestPluginRemoveTakesOffTheUpdatedOpencodePart(t *testing.T) {
 		}
 		var out bytes.Buffer
 		err := remover{
-			out: &out, findProgram: func(p string) (string, error) { return p, nil }, afterRemove: func(aiClient) []string { return nil },
+			out: &out, findProgram: func(p string) (string, error) {
+				if c.missing {
+					return "", errors.New("not found")
+				}
+				return p, nil
+			}, removeFiles: func(aiClient) (bool, error) { return false, nil }, afterRemove: func(aiClient) []string { return nil },
 			run: func(_ string, args ...string) error {
 				if stays || args[len(args)-1] != row {
 					return nil
@@ -126,7 +132,7 @@ func TestPluginRemoveTakesOffTheUpdatedOpencodePart(t *testing.T) {
 			},
 		}.remove([]string{"opencode"})
 		if stays && (err == nil || !strings.Contains(err.Error(), file)) || !stays && err != nil {
-			t.Errorf("stays %v: err = %v, out = %q", stays, err, out.String())
+			t.Errorf("%+v: err = %v, out = %q", c, err, out.String())
 		}
 	}
 }

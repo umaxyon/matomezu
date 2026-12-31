@@ -5,6 +5,7 @@ package program
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,7 +13,7 @@ import (
 )
 
 // listing は、matomezu のプラグインの行がある設定のファイルと、その行のパッケージの書き方（matomezu-opencode か、版の付いた matomezu-opencode@<版>）。
-// 中を読めないファイルは、パッケージの名前が出てくれば行があるとし、specs は空
+// 開けないファイルと、パッケージの名前が出てくるのに JSON として読めないファイルは、行があるかもしれないので入れ、specs は空
 type listing struct {
 	file  string
 	specs []string
@@ -31,7 +32,11 @@ func listings() []listing {
 	for _, name := range []string{"opencode.json", "opencode.jsonc"} {
 		file := filepath.Join(dir, "opencode", name)
 		b, err := os.ReadFile(file)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
 		if err != nil {
+			found = append(found, listing{file: file})
 			continue
 		}
 		specs, err := pluginSpecs(b)
@@ -75,7 +80,7 @@ func RemoveListed() [][]string {
 	return commands
 }
 
-// pluginSpecs は、設定 b のプラグインの一覧（plugins と、前の書き方の plugin）から、matomezu のパッケージを名指す行の書き方を取り出す
+// pluginSpecs は、設定 b のプラグインの一覧（plugins と plugin のどちらの鍵も）から、matomezu のパッケージを名指す行の書き方を取り出す
 func pluginSpecs(b []byte) ([]string, error) {
 	var config struct {
 		Plugins []json.RawMessage `json:"plugins"`

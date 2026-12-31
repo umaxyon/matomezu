@@ -170,11 +170,11 @@ func (r remover) remove(names []string) error {
 					failed = append(failed, strings.Join(c, " "))
 				}
 			}
-			// 外せなくても成功で終わる AI のプログラムがあるので、設定を読み直して確かめる
-			if rm.parts != nil {
-				if left := rm.parts.files(); len(left) > 0 {
-					failures = append(failures, fmt.Errorf("%s: the matomezu plugin is still in %s. Delete its line from the plugins there", rm.name, strings.Join(left, " and ")))
-				}
+		}
+		// 外せなくても成功で終わる AI のプログラムがあり、見つからない AI のプログラムの設定にも行は残るので、設定を読み直して確かめる
+		if rm.parts != nil {
+			if left := rm.parts.files(); len(left) > 0 {
+				failures = append(failures, fmt.Errorf("%s: the matomezu plugin may still be in %s. If its line is in the plugins there, delete it", rm.name, strings.Join(left, " and ")))
 			}
 		}
 		// 利用者の設定に書いた物は、AI のプログラムが見つからなくても消せる
