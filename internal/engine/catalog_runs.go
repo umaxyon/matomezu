@@ -9,7 +9,7 @@ type CatalogPlan struct {
 
 // CatalogRuns は起動・台帳・言語設定の変更で常駐が行う操作。引数と本文を外から受け取らない。
 func (e *Engine) CatalogRuns(settings json.RawMessage, fallback string) (out CatalogPlan, err error) {
-	defer e.lockTimed(&err)()
+	defer e.lock(&err)()
 	err = json.Unmarshal([]byte(e.catalogRuns(string(settings), fallback)), &out)
 	return out, err
 }
