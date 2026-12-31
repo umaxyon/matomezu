@@ -187,14 +187,12 @@ function Workrooms({ live }: { live: PeerLive | undefined }) {
       {live.workrooms.map(w => (
         <li key={w.name} className={styles.room} data-lapsed={w.alive === "lapsed"}>
           <OneLineText className={styles.roomName} text={w.name} />
-          {w.activity === "unknown" && w.alive !== "lapsed" ? null : (
-            <span className={styles.activity}>
-              {[
-                ...(w.activity === "unknown" ? [] : [w.activity === "working" ? t("Working") : t("Idle")]),
-                ...(w.alive === "lapsed" ? [t("Not responding")] : []),
-              ].join(" · ")}
-            </span>
-          )}
+          <span className={styles.activity}>
+            {[
+              w.activity === "unknown" ? t("Unknown") : w.activity === "working" ? t("Working") : t("Idle"),
+              ...(w.alive === "lapsed" ? [t("Not responding")] : []),
+            ].join(" · ")}
+          </span>
         </li>
       ))}
     </ul>

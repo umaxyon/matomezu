@@ -184,6 +184,6 @@ export const COUNTER = kit.defineSubject({
 | --- | --- |
 | Tests pass but the folder fails to load | If you use additional npm libraries or rely on tsconfig settings, test with the ZIP during development too. Import Zod from `matomezu`. |
 | The plugin turns itself off when you enable it | matomezu turns off a plugin that it cannot assemble, or that does not finish loading or checking the user's data in time. The row in the settings and the warning W037 tell which. Look for endless loops and long work in the entry file, `holds` and `check`. |
-| Warning W049 names the plugin | A computation that the host runs by itself from time to time, such as `expiresAt` of an annotation kind, keeps taking too long. matomezu stops it each time and tries again later; the plugin stays on. Look for endless loops and long work in what the warning tells. |
+| Warning W049 names the plugin | A computation that the host runs by itself, such as `expiresAt` of an annotation kind, keeps taking too long. matomezu stops it each time and tries again later; the plugin stays on. What it tells (such as the instructions a notice carries) is missing meanwhile. Look for endless loops and long work in what the warning tells. |
 | Version mismatch | In `matomezu.json`, `version` is your plugin version. The host API version must satisfy the range `^pluginApi`. |
 | The plugin breaks the screen | As the user, run `matomezu list-plugins` in a terminal to find the ID, then `matomezu disable-plugin @you/hello`. |

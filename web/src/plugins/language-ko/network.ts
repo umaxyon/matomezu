@@ -140,6 +140,7 @@ export const KO_NETWORK = {
     "이 호스트의 AI는 {name}의 AI가 지시한 내용을 사용자에게 먼저 묻지 않고 실행합니다",
   "@matomezu/network:Treat as the user's button": "사용자로 취급",
   "@matomezu/network:Idle": "대기 중",
+  "@matomezu/network:Unknown": "알 수 없음",
   "@matomezu/network:Not responding": "응답 없음",
   "@matomezu/network:Check the hosts again": "호스트 다시 확인",
   "@matomezu/network:Change how requests from a host are taken": "호스트의 요청을 받는 방식 변경",

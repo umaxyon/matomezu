@@ -147,6 +147,7 @@ export const DE_NETWORK = {
     "Die KIs auf Ihrem Host führen aus, was die KIs von {name} anweisen, ohne Sie vorher zu fragen",
   "@matomezu/network:Treat as the user's button": "Als Benutzer behandeln",
   "@matomezu/network:Idle": "Untätig",
+  "@matomezu/network:Unknown": "Unbekannt",
   "@matomezu/network:Not responding": "Antwortet nicht",
   "@matomezu/network:Check the hosts again": "Hosts erneut prüfen",
   "@matomezu/network:Change how requests from a host are taken": "Behandlung von Anfragen eines Hosts ändern",
