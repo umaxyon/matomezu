@@ -229,14 +229,7 @@ func (c *serveCmd) Run() error {
 		Take:       daily.TakeNow,
 		Settings:   func() (server.BackupSettings, error) { return backupSettings(h) },
 		Configure:  func(s server.BackupSettings) error { return configureBackups(h, s) },
-		Restore: func(path string) error {
-			go func() {
-				if err := runRestore(h, path); err != nil {
-					fmt.Fprintln(os.Stderr, "restore:", err)
-				}
-			}()
-			return nil
-		},
+		Restore:    func(path string) error { return runRestore(h, path) },
 	})
 	// 新しい版を、立ったときと 1 日ごとに確かめる（利用者の設定が許せば。開発の版は確かめない）
 	if version == devVersion {
