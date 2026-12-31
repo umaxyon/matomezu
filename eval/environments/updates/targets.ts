@@ -213,6 +213,7 @@ const OPENCODE: Depends[] = [
   },
   { file: "clients/opencode/matomezu.ts", names: ["session.step.started", "session.step.ended"] },
   { file: "clients/opencode/index.ts", names: ["execute.after"] },
+  { file: "clients/opencode/tui.ts", names: ["server.connected"] },
   { file: "clients/opencode/server/server.go", names: ["SessionNotFoundError", "/api/session", "service.json"] },
 ]
 const OPENCODE_DESKTOP: Depends[] = [

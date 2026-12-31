@@ -2,6 +2,9 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { release } from "node:os"
 import { basename, join } from "node:path"
+import { commonDir } from "../../scripts/git-main"
+import { queueDir } from "../../scripts/merge-queue"
+import { writeAtomic } from "../../scripts/request-store"
 import { ensureBinary, startResident } from "../drawing/tool/resident"
 import { buildOnLoopback } from "../follow/tool/far"
 import { opencodeDesktop, opencodeTerminal } from "./programs/opencode"
@@ -12,11 +15,12 @@ import { museTerminal } from "./programs/muse"
 import type { EnvProgram, Model } from "./programs/program"
 import { handsIn } from "./programs/window"
 import { BACK, type Fake, order, Script, startFake } from "./tool/fake"
-import { outside } from "./tool/guard"
+import { closed, outside } from "./tool/guard"
 import { makePlace, STATE, stopAll } from "./tool/place"
 import { FAKE_STEPS, REAL_STEPS, type Result, report, type Step, STEPS, stopsAt, verdict } from "./tool/steps"
 import { EnvUser } from "./tool/user"
 import { openScreen } from "./tool/xvfb"
+import { readRuns, RUNS, versionIn } from "./updates/page"
 
 const PROGRAMS: Record<string, EnvProgram> = {
   "claude-terminal": claudeTerminal,
@@ -45,7 +49,7 @@ const newCode = () => crypto.randomUUID().slice(0, 8)
 const WORDS = ["あさがお", "ゆきだるま", "はなび", "みかづき", "かざぐるま", "たんぽぽ"]
 const newWord = () => `${WORDS[Math.floor(Math.random() * WORDS.length)]}${Math.floor(1000 + Math.random() * 9000)}`
 
-async function run(name: string, program: EnvProgram, real: string | undefined, rebuild: boolean, auto: boolean): Promise<boolean> {
+async function run(name: string, program: EnvProgram, real: string | undefined, rebuild: boolean, auto: boolean, record: boolean): Promise<boolean> {
   // ほかの worktree が同時に流しても、実行ファイルを取り合わないように分ける
   const repo = join(import.meta.dir, "../..")
   const cache = join(STATE, ".cache", basename(repo))
@@ -158,6 +162,7 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
     if (!real) fake = startFake(script, line => appendFileSync(requests, `${JSON.stringify(line)}\n`))
     const model: Model = fake ? { fake: fake.url } : { real: real as string }
     const launch = await program.prepare(place, model)
+    if (!real) Object.assign(launch.env, closed(program.needs))
     // 利用者の画面につなぐ物を外し、道具だけの画面に替える
     if (screen) {
       delete launch.env.WAYLAND_DISPLAY
@@ -278,6 +283,12 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
     const text = report(about, steps, results)
     writeFileSync(join(place.dir, "result.md"), text)
     writeFileSync(join(place.dir, "result.json"), JSON.stringify({ program: name, at: new Date().toISOString(), ...about, ...verdict(steps, results), results }))
+    if (record) {
+      const { failed, missing } = verdict(steps, results)
+      const dir = queueDir(commonDir(repo))
+      const now = { version: versionIn(about.version), failed: failed.length > 0 ? failed : missing, at: new Date().toISOString(), commit: head }
+      writeAtomic(join(dir, RUNS), { ...readRuns(dir), [`${name}-linux`]: now })
+    }
     console.log(`\n${text}\n記録: ${place.dir}`)
   }
   return verdict(steps, results).pass
@@ -287,12 +298,13 @@ const args = process.argv.slice(2)
 const program = PROGRAMS[args[0] ?? ""]
 const at = args.indexOf("--model")
 const auto = args.includes("--auto")
-if (!program || (at >= 0 && !args[at + 1])) {
-  console.error(`使い方: bun eval/environments/run.ts <${Object.keys(PROGRAMS).join(" | ")}> [--model <本物のモデル>] [--auto] [--rebuild]`)
+const record = args.includes("--record")
+if (!program || (at >= 0 && !args[at + 1]) || (record && (!auto || at >= 0))) {
+  console.error(`使い方: bun eval/environments/run.ts <${Object.keys(PROGRAMS).join(" | ")}> [--model <本物のモデル>] [--auto [--record]] [--rebuild]`)
   process.exit(2)
 }
 if (auto && !program.hands && !program.window) {
   console.error(`${args[0]} は、窓に打つのを道具に任せられない（--auto を外す）`)
   process.exit(2)
 }
-process.exit((await run(args[0] as string, program, at >= 0 ? args[at + 1] : undefined, args.includes("--rebuild"), auto)) ? 0 : 1)
+process.exit((await run(args[0] as string, program, at >= 0 ? args[at + 1] : undefined, args.includes("--rebuild"), auto, record)) ? 0 : 1)

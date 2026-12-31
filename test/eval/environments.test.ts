@@ -1,7 +1,7 @@
 // 環境を確かめる道具の、合否の判定・起動前の守り・偽のモデルの応答
 import { expect, test } from "bun:test"
 import { answer, BACK, type Message, order, Script, sse } from "../../eval/environments/tool/fake"
-import { outside } from "../../eval/environments/tool/guard"
+import { closed, outside } from "../../eval/environments/tool/guard"
 import { FAKE_STEPS, type Result, report, type Step, stopsAt, verdict } from "../../eval/environments/tool/steps"
 import { FREE, KEYS, keysym } from "../../eval/environments/tool/xvfb"
 
@@ -37,6 +37,14 @@ test("試しのフォルダの外を指す環境変数と、無い環境変数�
   expect(outside("/t/run", env, ["HOME"])).toEqual([])
   expect(outside("/t/run", env, ["HOME", "XDG_STATE_HOME", "MATOMEZU_HOME", "XDG_DATA_HOME"])).toHaveLength(3)
   expect(outside("/t/run", { HOME: "/t/run/../me" }, ["HOME"])).toHaveLength(1)
+})
+
+test("偽のモデルの回は、この機械の中と、要る配布元のほかにつながせない", () => {
+  const env = closed(["downloads.example.com"])
+  for (const k of ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"])
+    expect(env[k]).toBe("http://127.0.0.1:9")
+  for (const k of ["NO_PROXY", "no_proxy"]) expect(env[k]).toBe("127.0.0.1,localhost,::1,downloads.example.com")
+  expect(closed().NO_PROXY).toBe("127.0.0.1,localhost,::1")
 })
 
 const tools = ["question", "execute"]
