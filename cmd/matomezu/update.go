@@ -85,7 +85,7 @@ type updater struct {
 	run     func(name string, args ...string) error
 	// runNoInput は、端末の入力を渡さずに流す（pnpm は、入力があると、待ちの中の版を利用者の設定に書き足して入れるかを聞く）
 	runNoInput func(name string, args ...string) error
-	output  func(name string, args ...string) (string, error)
+	output     func(name string, args ...string) (string, error)
 	// pluginInstalled は、AI のプログラム ai（claude・codex）に matomezu のプラグインが入っているか
 	pluginInstalled func(ai, executable string) bool
 	// installedWithoutProgram は、AI のプログラムのコマンドが無くても、部品が入っていると分かるか（デスクトップアプリに別に入れる部品か、ファイルで置いた部品）
@@ -307,12 +307,13 @@ func (u updater) pnpmWaitUnset() bool {
 	if filepath.Base(dir) == "node_modules" {
 		dir = filepath.Dir(dir)
 	}
-	for _, key := range []string{"minimumReleaseAge", "minimumReleaseAgeStrict"} {
-		if v, err := u.output("pnpm", "-C", dir, "config", "get", key); err != nil || v != "undefined" {
-			return false
-		}
+	age, err := u.output("pnpm", "-C", dir, "config", "get", "minimumReleaseAge")
+	if err != nil || age != "undefined" {
+		return false
 	}
-	return true
+	// 時間を決めずに true とだけ書いた人は、pnpm の既定の時間を守らせたい人
+	strict, err := u.output("pnpm", "-C", dir, "config", "get", "minimumReleaseAgeStrict")
+	return err == nil && (strict == "undefined" || strict == "false")
 }
 
 // install は、入れた道具 in で新しい版を入れる

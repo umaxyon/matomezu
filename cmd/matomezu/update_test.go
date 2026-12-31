@@ -313,6 +313,7 @@ func TestUpdateWithPnpmKeepsTheUsersSettings(t *testing.T) {
 		{"the user set a wait", map[string]string{ageAsked: "2880"}, "", nil, refuse + "2.0.0"},
 		{"the user set a wait that is not strict", map[string]string{ageAsked: "2880", strictAsked: "false"}, "", nil, refuse + "2.0.0"},
 		{"the user set only the strict wait", map[string]string{strictAsked: "true"}, "", nil, refuse + "2.0.0"},
+		{"the user set no wait and only that it is not strict", map[string]string{strictAsked: "false"}, "", nil, noWait + "2.0.0"},
 		{"pnpm answers nothing", map[string]string{ageAsked: ""}, "", nil, refuse + "2.0.0"},
 		{"pnpm answers no global folder", map[string]string{rootAsked: ""}, "", nil, refuse + "2.0.0"},
 		{"pnpm cannot tell the global folder", nil, rootAsked, nil, refuse + "2.0.0"},
