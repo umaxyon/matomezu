@@ -130,3 +130,42 @@ test("起こす知らせを受けるプログラムが続かない訳を、AI �
   expect(await talk({ additionalContext: ["it keeps stopping (ENOENT)."] })).toEqual(failed)
   expect(await talk({})).toEqual({ session_id: "S" })
 })
+
+for (const failure of ["clear", "submit", "none"]) {
+  test(`clear and submit report failure for the original session: ${failure}`, async () => {
+    const hooks = new Map<string, Heard>()
+    register((event, ...rest) => {
+      hooks.set(event, rest.at(-1) as Heard)
+    })
+    let session = "S1"
+    const calls: string[][] = []
+    const $ = {
+      values: new Map(),
+      session: { id: async () => session },
+      process: {
+        hookEnv: async () => ({}),
+        run: async (argv: string[]) => {
+          if (argv[2] === "refresh-failed") calls.push(argv)
+          return {
+            exitCode: 0,
+            stdout: argv[2] === "refresh-due" ? JSON.stringify({ mode: "clear", text: "new" }) : "",
+          }
+        },
+      },
+      command: {
+        run: async () => {
+          if (failure === "clear") throw new Error("clear")
+          session = "S2"
+        },
+      },
+      prompt: {
+        submit: async () => {
+          if (failure === "submit") throw new Error("submit")
+        },
+      },
+    }
+    await hooks.get("turn.complete")?.($, {}, async () => ({}))
+    await new Promise(done => setTimeout(done, 0))
+    expect(calls).toEqual(failure === "none" ? [] : [["matomezu", "claude-code", "refresh-failed", "--session=S1"]])
+  })
+}

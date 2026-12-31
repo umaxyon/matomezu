@@ -186,7 +186,7 @@ export async function enterAppPanel() {
   }
   browserNet.onLeave = () => {}
   browserNet.carried = () => undefined
-  browserNet.importModule = () => Promise.reject()
+  delete browserNet.importModule
   browserNet.addStyle = () => {}
   browserNet.reload = stop
   post({
