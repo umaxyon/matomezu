@@ -16,7 +16,19 @@ export const TARGETS: Target[] = [
 
 export const platformPackageName = (t: Target) => `@matomezu/cli-${t.os}-${t.cpu}`
 
+/** --target に書いた名前（linux-x64 など）の作る先。何も書かなければ全部。知らない名前は止める（黙って外すと、実行ファイルの無い版が出て、同じ版は出し直せない） */
+export function selectTargets(names: string[]): Target[] {
+  const nameOf = (t: Target) => `${t.os}-${t.cpu}`
+  const unknown = names.filter(n => !TARGETS.some(t => nameOf(t) === n))
+  if (unknown.length > 0)
+    throw new Error(`unknown --target ${unknown.join(", ")} (one of ${TARGETS.map(nameOf).join(", ")})`)
+  return names.length === 0 ? TARGETS : TARGETS.filter(t => names.includes(nameOf(t)))
+}
+
 export const exeName = (t: Target) => (t.os === "win32" ? "matomezu.exe" : "matomezu")
+
+/** どのパッケージの package.json にも書く、ソースの在り処。npm の Trusted Publishing は、出す元の GitHub のリポジトリとちょうど合う事を求める（大文字と小文字も見る） */
+export const REPOSITORY = { type: "git", url: "git+https://github.com/umaxyon/matomezu.git" }
 
 const labStamp = (now: Date) => now.toISOString().replace(/\D/g, "").slice(2, 14)
 
@@ -48,6 +60,7 @@ export const platformPackageJson = (t: Target, version: string) => ({
   name: platformPackageName(t),
   version,
   license: "Apache-2.0",
+  repository: REPOSITORY,
   description: `matomezu executable (${t.os} ${t.cpu})`,
   os: [t.os],
   cpu: [t.cpu],
@@ -59,6 +72,7 @@ export const mainPackageJson = (version: string, targets: Target[] = TARGETS) =>
   name: "matomezu",
   version,
   license: "Apache-2.0",
+  repository: REPOSITORY,
   description: "A diagram editor where AI and people look at the same book and fix it together",
   bin: { matomezu: "bin/matomezu.js" },
   files: ["bin", ...PLUGIN_DIRS, ...LICENSE_FILES],
@@ -91,6 +105,7 @@ export const opencodePackageJson = (version: string) => ({
   name: "matomezu-opencode",
   version,
   license: "Apache-2.0",
+  repository: REPOSITORY,
   description:
     "matomezu for opencode: the MCP tools, the hooks that tell matomezu the user talked to AI, and the wake notices",
   type: "module",
@@ -132,6 +147,7 @@ export const pluginSdkPackageJson = (version: string, installed: Record<string, 
     name: PLUGIN_SDK_NAME,
     version,
     license: "Apache-2.0",
+    repository: REPOSITORY,
     description: "Types and matomezu/testing for a developer project of a matomezu plugin (install it as matomezu)",
     type: "module",
     files: ["types", "js", "GUIDE.md", "docs", "message-keys.txt", "examples", ...LICENSE_FILES, "THIRD-PARTY.txt"],
