@@ -1,0 +1,119 @@
+// 前後を比べる場合: 道具と、利用者が先に書いておく設定と、変わってよいファイル（scripts/settings-watch.ts が使う）
+
+export const REGISTRY_PORT = 4899
+export const REGISTRY = `http://127.0.0.1:${REGISTRY_PORT}/`
+
+/** 初めに入れる版と、更新する先の版 */
+export const OLD = "0.9.0"
+export const NEW = "0.9.1"
+
+type Tool = {
+  name: string
+  /** 道具を入れる npm のパッケージ */
+  spec: string
+  add: (spec: string) => string[]
+  remove: (name: string) => string[]
+  /** 道具が自分の都合で書く所（控え・記録・入れた物の置き場）。利用者の設定をここに足さない */
+  own: RegExp[]
+  /** 道具がグローバルに入れた物を書く package.json。matomezu の行だけを除いて比べる */
+  list?: string
+}
+
+// pnpm-workspace.yaml は、pnpm が置く matomezu だけのフォルダの中でも設定なので、ここに入れない
+const PNPM_OWN = [
+  /^\.local\/share\/pnpm\/store$/,
+  /^\.(cache|local\/state)\/pnpm$/,
+  /^\.local\/share\/pnpm\/global\/5\/(node_modules|\.pnpm|pnpm-lock\.yaml)$/,
+  /^\.local\/share\/pnpm\/global\/v11\/([0-9a-f]{64}|[^/]+\/(node_modules|package\.json|pnpm-lock\.yaml))$/,
+]
+
+const pnpm = (major: number): Tool => ({
+  name: `pnpm ${major}`,
+  spec: `pnpm@latest-${major}`,
+  add: spec => ["pnpm", "add", "-g", spec],
+  remove: name => ["pnpm", "remove", "-g", name],
+  own: PNPM_OWN,
+  ...(major < 11 ? { list: ".local/share/pnpm/global/5/package.json" } : {}),
+})
+
+const npm = (major: number): Tool => ({
+  name: `npm ${major}`,
+  spec: `npm@${major}`,
+  add: spec => ["npm", "install", "-g", spec],
+  remove: name => ["npm", "uninstall", "-g", name],
+  own: [/^\.npm\/(_cacache|_logs|_update-notifier-last-checked)$/],
+})
+
+const bun: Tool = {
+  name: "bun",
+  spec: "bun@latest",
+  add: spec => ["bun", "add", "-g", spec],
+  remove: name => ["bun", "remove", "-g", name],
+  own: [/^\.bun\/install\/(cache|global\/bun\.lock)$/],
+  list: ".bun/install/global/package.json",
+}
+
+export type Case = { tool: Tool; name: string; settings: Record<string, string>; updates: boolean }
+
+const NPMRC = `# my note\nregistry=${REGISTRY}\n`
+const yaml = (more = "") => `# my note\nminimumReleaseAgeExclude:\n  - other\n${more}`
+const bunfig = (more = "") => `# my note\n[install]\nregistry = "${REGISTRY}"\n${more}`
+
+export const CASES: Case[] = [
+  ...[9, 10].flatMap(major => [
+    {
+      tool: pnpm(major),
+      name: "with a list",
+      settings: { ".npmrc": `${NPMRC}minimum-release-age-exclude[]=other\n` },
+      updates: true,
+    },
+    {
+      tool: pnpm(major),
+      name: "with a wait",
+      settings: { ".npmrc": `${NPMRC}minimum-release-age=2880\n` },
+      updates: major === 9,
+    },
+  ]),
+  ...[11, 12].flatMap(major => {
+    const settings = (more?: string) => ({ ".npmrc": NPMRC, ".config/pnpm/config.yaml": yaml(more) })
+    return [
+      { tool: pnpm(major), name: "with no settings file of pnpm", settings: { ".npmrc": NPMRC }, updates: true },
+      {
+        tool: pnpm(major),
+        name: "with only the strict wait",
+        settings: settings("minimumReleaseAgeStrict: true\n"),
+        updates: false,
+      },
+      { tool: pnpm(major), name: "with a list", settings: settings(), updates: true },
+      { tool: pnpm(major), name: "with a wait", settings: settings("minimumReleaseAge: 2880\n"), updates: false },
+      {
+        tool: pnpm(major),
+        name: "with a wait that is not strict",
+        settings: settings("minimumReleaseAge: 2880\nminimumReleaseAgeStrict: false\n"),
+        updates: false,
+      },
+      {
+        tool: pnpm(major),
+        name: "with a wait only for global packages",
+        settings: { ...settings(), ".local/share/pnpm/global/v11/pnpm-workspace.yaml": "minimumReleaseAge: 2880\n" },
+        updates: false,
+      },
+    ]
+  }),
+  ...[10, 11].map(major => ({
+    tool: npm(major),
+    name: "with a registry",
+    settings: { ".npmrc": NPMRC },
+    updates: true,
+  })),
+  { tool: bun, name: "with a registry", settings: { ".npmrc": NPMRC, ".bunfig.toml": bunfig() }, updates: true },
+  {
+    tool: bun,
+    name: "with a wait",
+    settings: {
+      ".npmrc": NPMRC,
+      ".bunfig.toml": bunfig('minimumReleaseAge = 172800\nminimumReleaseAgeExcludes = ["other"]\n'),
+    },
+    updates: false,
+  },
+]

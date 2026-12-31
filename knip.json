@@ -11,6 +11,7 @@
     "e2e/**/*.spec.ts",
     "e2e/global-setup.ts",
     "scripts/*.ts",
+    "scripts/settings-watch/inside.ts",
     "clients/claude-code/hooks/*.{ts,tsx}",
     "clients/opencode/gui/init.ts",
     "clients/opencode/index.ts",
