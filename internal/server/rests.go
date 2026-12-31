@@ -2,7 +2,7 @@ package server
 
 // 常駐が自分で行う計算（アノテーションの期限・停滞・催促・指示・参加の文など）が時間切れになったときの休み: 終わらない物を restTime の間は
 // 計算せず、そのあとまた計算する（くり返すと、そのたびに h.mu を持って待たせる）。続けて時間切れになった追加プラグインは warning W049 にする
-// （1 度だけならログだけ）。終わるようになったら忘れる
+// （1 度だけならログだけ）。休みが明けて、しばらく時間切れにならなければ忘れる
 
 import (
 	"encoding/json"
@@ -96,9 +96,12 @@ func (h *Hub) unlessResting(task restTask, f func() error) error {
 	return err
 }
 
-// restUntil は、計算 task の全部の休みが明ける時点（休んでいなければ零の時刻。h.mu を持って呼ぶ）
-func (h *Hub) restUntil(task restTask) time.Time {
-	return h.rests[restKey{task, ""}].until
+// restUntil は、時点 now に失敗した計算 task を、次に試す時点（休んでいるなら明ける時点。時間切れでない失敗なら restTime のあと。h.mu を持って呼ぶ）
+func (h *Hub) restUntil(task restTask, now time.Time) time.Time {
+	if until := h.rests[restKey{task, ""}].until; now.Before(until) {
+		return until
+	}
+	return now.Add(restTime)
 }
 
 // rest は、k の時間切れを 1 回足して、時点 now から休ませる（続いて warning になったら、ログに書く。h.mu を持って呼ぶ）

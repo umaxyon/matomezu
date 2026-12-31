@@ -24,6 +24,7 @@ const StallCheckEvery = 30 * time.Second
 type stallNote struct {
 	stalled       bool            // 停滞している（窓に知らせた様子）
 	noticed       bool            // 停滞を AI に知らせ、そのあと AI がまだツールを使っていない
+	talkUnread    bool            // 最後の利用者トリガートークのときの作業を、まだ読めていないか
 	talkedOn      *engine.WorkKey // 最後の利用者トリガートークのときの作業のレコード（作業中でなければ nil）
 	turnStartedAt string          // 最後にターンが始まった時刻（RFC 3339。無ければ空）
 	inTurn        bool            // ターンの途中か（ターンが始まるかツールを使い終えてから、ターンが終わった知らせが来ていない。inTurnLocked）
@@ -104,8 +105,11 @@ func (h *Hub) checkStallsLocked(now time.Time) ([]engine.HostPerform, error) {
 			fmt.Fprintf(os.Stderr, "%s could not tell whether %s is alive: %v\n", stamp(), p, err)
 			continue
 		}
-		st := h.stalls[p]
+		if h.handoffUnread[p] {
+			h.signalWakes(p) // 読めずに待たせた、会話を空にする頼みを、読めるようになったら流す
+		}
 		facts := h.stallFactsLocked(p, alive)
+		st := h.stalls[p]
 		stalled, told, notice, plugin, err := h.engine.WorkroomStall(room, facts, now, resting, hubSource{h})
 		if err != nil {
 			// この参加者の印は変えず、時間切れでなければ、ほかの参加者を続ける
@@ -188,8 +192,8 @@ func (h *Hub) mergeNudgeLocked(p string, b aiwire.TurnBranch) {
 	if b.Only <= 0 || b.Head == "" {
 		return
 	}
-	st := h.stalls[p]
 	facts := h.stallFactsLocked(p, true)
+	st := h.stalls[p]
 	// その作業にまだ今の作業を続けるよう促していないなら、マージを催促しない（ターンの終わりの問いで促す文が取り込みの事も言う。そのターンに促せなければ、催促は促したあとのターンに遅れる）
 	goOn, _, _, started, err := h.readGoOnNudgeLocked(room, facts)
 	if err != nil {
@@ -215,7 +219,6 @@ func (h *Hub) mergeNudgeLocked(p string, b aiwire.TurnBranch) {
 	st.noticed = true
 	h.setStallLocked(p, st)
 	h.replaceNudgeLocked(wakeItem{participant: p, kind: wakeMerge, line: pluginHostLine(plugin, notice), mergeOf: &mergeOf{Work: *work, Branch: engine.BranchFacts{Branch: b.Branch, Only: b.Only}}})
-	return
 }
 
 // goOnNudgeLocked は、ターンを終えようとする参加者 p のワークルームが作業中で、p が利用者を待っていなければ、今の作業を続けるよう促す文（AI に渡す 1 行。無ければ空）。
@@ -254,6 +257,9 @@ func (h *Hub) readGoOnNudgeLocked(room string, facts engine.StallFacts) (nudge b
 
 // stallFactsLocked は、参加者 p の、常駐だけが知る様子（alive は生きているか。h.mu を持って呼ぶ）
 func (h *Hub) stallFactsLocked(p string, alive bool) engine.StallFacts {
+	if h.stalls[p].talkUnread {
+		h.readTalkedOnLocked(p, h.actorOfParticipantHeld(p).Workroom)
+	}
 	st := h.stalls[p]
 	denied := ""
 	if d := h.deniedLocked(p); d != nil {
@@ -336,15 +342,21 @@ func (h *Hub) askingMovedLocked(p string, stalled, asking bool) {
 // userTalkedOnLocked は、ワークルーム room の参加者 p に利用者トリガートークがあったので、そのときの作業のレコードを覚え、自動判定の断りを忘れる（h.mu を持って呼ぶ）
 func (h *Hub) userTalkedOnLocked(p, room string) {
 	h.forgetDenialsLocked(p)
+	h.readTalkedOnLocked(p, room)
+}
+
+// readTalkedOnLocked は、利用者トリガートークのあったワークルーム room の作業を読んで覚える。読めなければ、読んでいない事を覚え、
+// 様子を使うとき（stallFactsLocked）に読み直す（忘れると、利用者が話した作業なのに続行を催促する。h.mu を持って呼ぶ）
+func (h *Hub) readTalkedOnLocked(p, room string) {
 	var key *engine.WorkKey
-	if h.unlessResting(restWork, func() (err error) {
+	err := h.unlessResting(restWork, func() (err error) {
 		key, err = h.engine.WorkroomWorkKey(room, hubSource{h})
 		return err
-	}) != nil {
-		return
-	}
+	})
 	st := h.stalls[p]
-	st.talkedOn = key
+	if st.talkUnread = err != nil; err == nil {
+		st.talkedOn = key
+	}
 	h.setStallLocked(p, st)
 }
 

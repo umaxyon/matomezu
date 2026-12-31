@@ -238,9 +238,27 @@ func TestWhatIsNotReadWhileItRestsIsKeptOrTold(t *testing.T) {
 	if short := hub.joinedTextHeld(participantRecord{ID: a, Workroom: room, AI: "claude"}, nil, 100); strings.Contains(short, instructionsMissing) {
 		t.Errorf("the short text = %q", short)
 	}
+	// 休みの間の利用者トリガートークは、読めるようになってから、そのときの作業を覚える
+	hub.userTalkedOnLocked(a, room)
+	if hub.stallFactsLocked(a, true); !hub.stalls[a].talkUnread {
+		t.Error("a talk whose work cannot be read is forgotten")
+	}
 	hub.mu.Unlock()
+	if got, err := hub.TurnEndDue("SA"); err != nil || got != "" {
+		t.Errorf("turn end = %q, %v", got, err)
+	}
 	list, err := hub.roomsNow(time.Now())
 	if err != nil || list.states["ひよこ"] != (roomState{"unknown", roomAlive}) || list.nextLapse.IsZero() || list.nextLapse.After(until) {
 		t.Errorf("rooms = %+v, %v", list, err)
+	}
+	hub.mu.Lock()
+	defer hub.mu.Unlock()
+	now := until.Add(time.Second)
+	if got := hub.restUntil(restWork, now); !got.Equal(now.Add(restTime)) {
+		t.Errorf("a failure after the rest is tried again at %v, now %v", got, now)
+	}
+	hub.rests = nil
+	if hub.stallFactsLocked(a, true); hub.stalls[a].talkUnread {
+		t.Error("the work of a talk is not read after the rest")
 	}
 }
