@@ -3,6 +3,9 @@ import { createHash } from "node:crypto"
 import { lstatSync, readdirSync, readFileSync, readlinkSync } from "node:fs"
 import { join } from "node:path"
 
+/** 利用者のファイルが変わったときの終了コード。捕まえない例外（1）や、時間切れで止めた物と重ならない番号にする */
+export const CHANGED_EXIT = 10
+
 /** ホームからのパス（/ 区切り）→ 中身。リンクは指す先。大きい物は要約だけ */
 export type Files = Map<string, string>
 

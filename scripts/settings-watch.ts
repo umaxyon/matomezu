@@ -1,4 +1,4 @@
-// 本物の pnpm・npm・bun で matomezu を入れる・更新する・取り外すを流し、利用者のホームのファイルが前後で変わらないかを比べる。変わっていれば中身の差を出して 1、調べられなければ（場合のとおりに進まないときも）2 で終わる。Volta と install.ps1 で入れる形、macOS と Windows は調べない。
+// 本物の pnpm・npm・bun で matomezu を入れる・更新する・取り外すを流し、利用者のホームのファイルが前後で変わらないかを比べる。変わっていれば中身の差を出して 10、調べられなければ（場合のとおりに進まないときも）ほかの 0 でない番号で終わる。Volta と install.ps1 で入れる形、macOS と Windows は調べない。
 //   bun scripts/settings-watch.ts
 // 場合（道具と、利用者が先に書いておく設定）は settings-watch/cases.ts。更新する先は、出て 1 日経たない版（pnpm の待ち時間に掛かる）。
 // 道具は公開の npm から作業フォルダに取る（道具の導入スクリプトは、下の閉じた中で流す）。場合は 1 つずつ、外に出られないネットワークと、作業フォルダのほかは読むだけのファイルの中で流す（unshare。Linux だけ）ので、この機械の道具とグローバルに入れた物には触れない。
@@ -8,6 +8,7 @@ import { dirname, join, resolve } from "node:path"
 import { goBuild } from "./go-build"
 import { binEntry, mainPackageJson, platformPackageJson, TARGETS } from "./npm-pack/manifest"
 import { CASES, NEW, OLD } from "./settings-watch/cases"
+import { CHANGED_EXIT } from "./settings-watch/files"
 import type { Published } from "./settings-watch/registry"
 
 if (process.platform !== "linux") {
@@ -127,9 +128,11 @@ try {
         const title = `${next.c.tool.name}, ${next.c.name}`
         if (r.code === 0) console.log(`ok: ${title} (${r.out})`)
         else {
-          if (r.code === 1) changed++
+          if (r.code === CHANGED_EXIT) changed++
           else unchecked++
-          console.log(`${r.code === 1 ? "FAILED" : "COULD NOT CHECK"}: ${title}\n${r.out.replace(/^/gm, "  ")}`)
+          console.log(
+            `${r.code === CHANGED_EXIT ? "FAILED" : "COULD NOT CHECK"}: ${title}\n${r.out.replace(/^/gm, "  ")}`,
+          )
         }
       }
     }),
@@ -143,5 +146,5 @@ try {
 }
 if (changed > 0) console.log(`${changed} of ${CASES.length} cases failed`)
 if (unchecked > 0) console.log(`${unchecked} of ${CASES.length} cases could not be checked`)
-if (changed + unchecked > 0) process.exit(changed > 0 ? 1 : 2)
+if (changed + unchecked > 0) process.exit(changed > 0 ? CHANGED_EXIT : 2)
 console.log(`the settings stay the same in all ${CASES.length} cases`)
