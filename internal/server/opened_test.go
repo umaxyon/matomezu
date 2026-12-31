@@ -67,6 +67,7 @@ func TestOpenedClearsEnded(t *testing.T) {
 // 開き直した窓の通り道は、プロセス id を持たず、開いた会話だけを名乗る。
 // ツールを呼ぶ前に手でクリアしても、最初の入力で参加が伝わる。
 func TestOpenedBeforeManualClear(t *testing.T) {
+	t.Parallel()
 	for _, session := range []string{"S1", "S2"} {
 		for _, first := range []bool{false, true} {
 			t.Run(session+"/openedFirst="+strconv.FormatBool(first), func(t *testing.T) {
@@ -109,6 +110,7 @@ func TestOpenedBeforeManualClear(t *testing.T) {
 
 // 同じ会話を別の窓でも開いたとき、元のプロセスが生きていれば、知らせの通り道の有無によらず移さない。
 func TestOpenedKeepsLiveProgramOnManualClear(t *testing.T) {
+	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
 	host := strconv.Itoa(os.Getpid())
 	id := claudeIn(t, s.URL, "LA", host, "S1", "すずめ")
@@ -130,6 +132,7 @@ func TestOpenedKeepsLiveProgramOnManualClear(t *testing.T) {
 
 // 元の本体が終了しても、プロセス id の付いた通り道がまだ届く間は別の窓に移さない。
 func TestOpenedKeepsReachableTarget(t *testing.T) {
+	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
 	old := deadPid(t)
 	id := claudeIn(t, s.URL, "LA", old, "S1", "すずめ")
