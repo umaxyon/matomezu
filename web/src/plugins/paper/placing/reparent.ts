@@ -2,6 +2,7 @@
 // （action の item-reparent と同じ決まり。ページの形は紙の中で、子の形は親の子の領域の中に入れる）
 import {
   type CoreCatalog,
+  connectorsOf,
   findShape,
   type ItemPage,
   NO_ITEM,
@@ -11,12 +12,15 @@ import {
   type ShapeOnPage,
   type ShapeParent,
   type Size,
+  shapesOf,
   walkShapes,
 } from "../../../plugin-api"
 import {
   allRectsOf,
   CANNOT_PLACE,
   childOrigin,
+  edgesFit,
+  followConnectors,
   frameOf,
   gapOf,
   NO_FRAME,
@@ -26,7 +30,7 @@ import {
   placeItem,
 } from "../../base"
 import { ancestorsOf, movedShapes } from "./crowd"
-import { stepToward } from "./items"
+import { boxOf, stepToward } from "./items"
 import { edgeLines, MAX_STEPS, nearestOf, stepsToward } from "./spots"
 
 // 付け替えで形 item を、紙の上の where へ移して形 parent の中へ入れた（null はページへ出した）ページ。入れられなければ CANNOT_PLACE
@@ -50,23 +54,87 @@ export function reparentedAt(
   })
 }
 
+// 同じ親の形を先に全部抜き、全体の左上を基準に置き直す。線の両端に必要な間隔も保つ。
+export function prepareReparent(catalog: CoreCatalog, page: ItemPage, ids: readonly string[], parent: ShapeParent) {
+  const chosen = new Set(ids)
+  const roots = walkShapes(page).filter(s => chosen.has(s.shape.id))
+  const first = roots[0]
+  if (
+    !first ||
+    roots.length !== ids.length ||
+    first.parent === parent ||
+    roots.some(s => s.parent !== first.parent || s.shape.edgeAttachment)
+  )
+    return null
+  const shapes = roots.map(s => ({ ...s.shape, ...s.at }))
+  const box = boxOf(catalog, shapes)
+  if (!box) return null
+  let out: ItemPage = { ...page, items: shapesOf(page) }
+  for (const id of ids) {
+    const removed = replaceShape(out, id, () => NO_ITEM)
+    if (removed === NO_ITEM) return null
+    out = removed
+  }
+  const into = parent === PAGE_ITSELF ? NO_ITEM : findShape(out, parent)
+  if (parent !== PAGE_ITSELF && (into === NO_ITEM || !nests(catalog, into.shape.item))) return null
+  const base = into === NO_ITEM ? { x: 0, y: 0 } : into.at
+  const origin = into === NO_ITEM ? base : childOrigin(catalog, into.shape)
+  const at = (point: Point): ItemPage | typeof CANNOT_PLACE => {
+    const by = {
+      x: Math.max(point.x, base.x + origin.x) - box.origin.x,
+      y: Math.max(point.y, base.y + origin.y) - box.origin.y,
+    }
+    const lines = connectorsOf(followConnectors(catalog, page, new Map(ids.map(id => [id, by]))))
+    let next = out
+    for (const shape of shapes) {
+      const to = { x: shape.x + by.x - base.x, y: shape.y + by.y - base.y }
+      // 途中の整えで片端の無い線が外れても、次の配置の間隔を決める前に戻す
+      const withLines: ItemPage = { ...next, items: [...shapesOf(next), ...lines] }
+      const placed =
+        parent === PAGE_ITSELF
+          ? placeItem(catalog, withLines, { ...shape, ...to })
+          : placeChild(catalog, withLines, parent, shape, to)
+      if (placed === CANNOT_PLACE) return CANNOT_PLACE
+      next = placed
+    }
+    // 後から置いた形が先に置いた形を押してしまった候補は使わない
+    for (const shape of shapes) {
+      const now = findShape(next, shape.id)
+      if (now === NO_ITEM || Math.abs(now.at.x - shape.x - by.x) > 1e-6 || Math.abs(now.at.y - shape.y - by.y) > 1e-6)
+        return CANNOT_PLACE
+    }
+    return edgesFit(catalog, next) ? next : CANNOT_PLACE
+  }
+  return { ...box, ids, first: first.shape.id, at }
+}
+
+type Group = NonNullable<ReturnType<typeof prepareReparent>>
+
 // 入れる先の上でドラッグを離したとき、入れる所 at（紙の上）に入れられなければ、入れる先の子の領域の左上（ページなら今の位置）へ 1px ずつ寄せて、
 // 最初に入れられる at。無ければ null
 export function nearestReparent(
   catalog: CoreCatalog,
   page: ItemPage,
-  item: string,
+  selection: string | Group,
   parent: ShapeParent,
   at: Point,
 ): Point | null {
+  const item = typeof selection === "string" ? selection : selection.first
   const found = findShape(page, item)
   const into = parent !== PAGE_ITSELF ? findShape(page, parent) : NO_ITEM
   if (found === NO_ITEM) return null
   const target =
     into !== NO_ITEM
       ? { x: into.at.x + childOrigin(catalog, into.shape).x, y: into.at.y + childOrigin(catalog, into.shape).y }
-      : found.at
-  return stepToward(at, target, p => reparentedAt(catalog, page, item, parent, p) !== CANNOT_PLACE)
+      : typeof selection === "string"
+        ? found.at
+        : selection.origin
+  return stepToward(
+    at,
+    target,
+    p =>
+      (typeof selection === "string" ? reparentedAt(catalog, page, item, parent, p) : selection.at(p)) !== CANNOT_PLACE,
+  )
 }
 
 // 入れる先の上でドラッグを離したとき、入れる at（紙の上）。離した所 at で押す形が無ければ、そこ。あれば、押す形より離した形の真ん中が右なら右、
@@ -76,13 +144,15 @@ export function nearestReparent(
 export function leastPushReparent(
   catalog: CoreCatalog,
   page: ItemPage,
-  item: string,
+  selection: string | Group,
   parent: ShapeParent,
   at: Point,
 ): Point | null {
+  const item = typeof selection === "string" ? selection : selection.first
   const found = findShape(page, item)
   const into = parent !== PAGE_ITSELF ? findShape(page, parent) : NO_ITEM
-  const size = found !== NO_ITEM ? placedSize(catalog, found.shape) : NO_SIZE
+  const size =
+    typeof selection !== "string" ? selection.size : found !== NO_ITEM ? placedSize(catalog, found.shape) : NO_SIZE
   if (found === NO_ITEM || size === NO_SIZE || (parent !== PAGE_ITSELF && into === NO_ITEM)) return null
   const outer = into !== NO_ITEM ? placedSize(catalog, into.shape) : NO_SIZE
   const paper = frameOf(catalog, page, PAGE_ITSELF)
@@ -90,7 +160,7 @@ export function leastPushReparent(
   const edge =
     into !== NO_ITEM ? into.at.x + (outer !== NO_SIZE ? outer.w : 0) : paper !== NO_FRAME ? paper.paper.w : at.x
   const right = Math.max(at.x, Math.min(edge - size.w, at.x + MAX_STEPS))
-  const free = subtreeOf(page, item)
+  const free = subtreeOf(page, typeof selection === "string" ? selection : selection.ids)
   const grows = new Set([
     ...ancestorsOf(page, item),
     ...(into !== NO_ITEM ? [into.shape.id, ...ancestorsOf(page, into.shape.id)] : []),
@@ -100,7 +170,7 @@ export function leastPushReparent(
   const tryAt = (p: Point) => {
     const key = `${p.x},${p.y}`
     if (!tried.has(key)) {
-      const next = reparentedAt(catalog, page, item, parent, p)
+      const next = typeof selection === "string" ? reparentedAt(catalog, page, item, parent, p) : selection.at(p)
       tried.set(key, next === CANNOT_PLACE ? null : { next, moved: movedShapes(catalog, page, next, free, grows) })
     }
     return tried.get(key) ?? null
@@ -179,8 +249,8 @@ function calmAround(
 }
 
 // 形 id と、その子孫の id
-export function subtreeOf(page: ItemPage, id: string): Set<string> {
-  const own = new Set([id])
+export function subtreeOf(page: ItemPage, ids: string | readonly string[]): Set<string> {
+  const own = new Set(typeof ids === "string" ? [ids] : ids)
   for (const { shape, parent } of walkShapes(page)) if (parent !== PAGE_ITSELF && own.has(parent)) own.add(shape.id)
   return own
 }
@@ -205,8 +275,13 @@ export const nests = (catalog: CoreCatalog, item: string) =>
   catalog.items.get(item)?.capabilities.includes("nests") === true
 
 // ドラッグで形 id を落とす先: 紙の上の点 at の下で一番内側の、子を持てる形の id（id と、その子孫は除く）。無ければ null（ページ）
-export function dropTarget(catalog: CoreCatalog, page: ItemPage, id: string, at: Point): string | null {
-  const own = subtreeOf(page, id)
+export function dropTarget(
+  catalog: CoreCatalog,
+  page: ItemPage,
+  ids: string | readonly string[],
+  at: Point,
+): string | null {
+  const own = subtreeOf(page, ids)
   return innermostAt(catalog, page, at, s => !own.has(s.shape.id) && nests(catalog, s.shape.item))?.shape.id ?? null
 }
 
@@ -214,10 +289,17 @@ export function dropTarget(catalog: CoreCatalog, page: ItemPage, id: string, at:
 export const STAY: unique symbol = Symbol("stay")
 
 // ドラッグで形 id を、紙の上の点 at で離したときに入れる先（dropTarget。ページなら PAGE_ITSELF）。今の親と同じ・無い形なら STAY
-export function reparentTarget(catalog: CoreCatalog, page: ItemPage, id: string, at: Point): ShapeParent | typeof STAY {
+export function reparentTarget(
+  catalog: CoreCatalog,
+  page: ItemPage,
+  ids: string | readonly string[],
+  at: Point,
+): ShapeParent | typeof STAY {
+  const id = typeof ids === "string" ? ids : ids[0]
+  if (!id) return STAY
   const found = findShape(page, id)
   if (found !== NO_ITEM && found.shape.edgeAttachment) return STAY
-  const under = dropTarget(catalog, page, id, at) ?? PAGE_ITSELF
+  const under = dropTarget(catalog, page, ids, at) ?? PAGE_ITSELF
   return found !== NO_ITEM && under !== found.parent ? under : STAY
 }
 

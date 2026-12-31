@@ -36,7 +36,7 @@ import {
   survivesRenewedIds,
 } from "../../base"
 import { ancestorsOf, movedShapes } from "./crowd"
-import { stepToward } from "./items"
+import { boxOf, stepToward } from "./items"
 import {
   freeAt,
   HOLDS_CHILDREN,
@@ -161,19 +161,6 @@ function parsedConnector(
   const issue = result.error.issues[0]
   const where = issue && issue.path.length > 0 ? issue.path.map(String).join(".") : "the data"
   return declined(`${label}: ${where} does not fit ${item}: ${issue?.message ?? "not its shape"}`)
-}
-
-// 写しの根の形が占める範囲（紙の上の左上と大きさ）
-function boxOf(catalog: CoreCatalog, shapes: readonly PlacedShape[]): { origin: Point; size: Size } | null {
-  const sizes = shapes.map(s => placedSize(catalog, s))
-  if (sizes.length === 0 || sizes.some(s => s === NO_SIZE)) return null
-  const known = sizes as Size[]
-  const origin = { x: Math.min(...shapes.map(s => s.x)), y: Math.min(...shapes.map(s => s.y)) }
-  const far = {
-    x: Math.max(...shapes.map((s, i) => s.x + (known[i]?.w ?? 0))),
-    y: Math.max(...shapes.map((s, i) => s.y + (known[i]?.h ?? 0))),
-  }
-  return { origin, size: { w: far.x - origin.x, h: far.y - origin.y } }
 }
 
 // 貼ったときの、写しの大きさ（根の形が占める範囲）。大きさが決まらなければ null

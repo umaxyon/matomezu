@@ -526,3 +526,52 @@ test("置く先の置けるか: 内包ボックスの中でも、置くと箱が
   expect(target({ x: 40, y: 660 })).toMatchObject({ parent: a, fits: true })
   expect(target({ x: 40, y: 740 })).toMatchObject({ parent: a, fits: false })
 })
+
+test("子のある箱ともう一つの箱を別の親へまとめて移す。選択の順によらず間隔と線の両端を保つ", () => {
+  const store = newStore()
+  const a = place(store, { at: { x: 0, y: 0 }, w: 350, h: 200 })!
+  const b = place(store, { at: { x: 400, y: 0 }, w: 350, h: 200 })!
+  const x = place(store, { parent: a, at: { x: 20, y: 20 }, w: 120, h: 90 })!
+  const child = place(store, { parent: x, at: { x: 10, y: 10 }, w: 64, h: 40 })!
+  const y = place(store, { parent: a, at: { x: 200, y: 60 }, w: 80, h: 40 })!
+  expect(run(store, "@matomezu/line:line-connect", { from: x, to: y }).ok).toBe(true)
+  const move = (items: string[], parent: string, dx: number) =>
+    run(store, "@matomezu/paper:item-move", { items, parent, by: { x: dx, y: 0 } })
+  const before = page(store)
+  expect(move([x, y], child, 0).ok).toBe(false)
+  expect(move([x, y], b, 5000).ok).toBe(false)
+  expect(move([x, x], b, 400).ok).toBe(false)
+  expect(page(store)).toEqual(before)
+  expect(move([y, x], b, 400).ok).toBe(true)
+  expect(at(store, x)).toMatchObject({ parent: b, at: { x: 420, y: 20 } })
+  expect(at(store, y)).toMatchObject({ parent: b, at: { x: 600, y: 60 } })
+  expect(at(store, child)?.parent).toBe(x)
+  expect(page(store).items).toContainEqual(expect.objectContaining({ from: x, to: y }))
+  expect(move([x, y], a, -400).ok).toBe(true)
+  expect(at(store, x)).toMatchObject({ parent: a, at: { x: 20, y: 20 } })
+  expect(at(store, y)).toMatchObject({ parent: a, at: { x: 200, y: 60 } })
+})
+
+test("紙の右端で離すと全体を寄せ、どう寄せても入らないときはどちらも移さない", () => {
+  const store = sizedStore()
+  const { w } = roomOf(CORE_CATALOG, page(store))
+  const parent = place(store, { at: { x: w - 240, y: 0 }, w: 240, h: 200 })!
+  const x = place(store, { at: { x: 0, y: 300 }, w: 80, h: 40 })!
+  const y = place(store, { at: { x: 120, y: 300 }, w: 80, h: 40 })!
+  const z = place(store, { at: { x: 350, y: 300 }, w: 80, h: 40 })!
+  const zoom = screenOf(store.state.getState().window).stages[0]!.zoom
+  const drop = (items: string[]) =>
+    store.actions.command("s1", "@matomezu/paper:paper-reparent", {
+      items,
+      parent,
+      by: { x: (w - 90) * zoom, y: -220 * zoom },
+    })
+  const before = page(store)
+  drop([x, z])
+  expect(page(store)).toEqual(before)
+  drop([x, y])
+  expect(at(store, x)?.parent).toBe(parent)
+  expect(at(store, y)?.parent).toBe(parent)
+  expect(at(store, y)!.at.x - at(store, x)!.at.x).toBe(120)
+  expect(at(store, y)!.at.x + 80).toBeLessThanOrEqual(w)
+})
