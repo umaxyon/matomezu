@@ -351,7 +351,7 @@ test("線のキャプションを押すと線が選ばれ、ドラッグする�
   await expect.poll(first).not.toBe(was)
 })
 
-test("図面の線の色は既定の凪では端末の明暗で切り替わり、標準では白い紙に灰色を4割混ぜた色に固定される", async ({
+test("図面の線の色は、既定の凪では端末の明暗によらず白い紙の色で、標準では白い紙に灰色を4割混ぜた色に固定される", async ({
   page,
 }) => {
   await openFirstBook(page)
@@ -374,7 +374,7 @@ test("図面の線の色は既定の凪では端末の明暗で切り替わり�
     })
   expect(await rgb()).toEqual([82, 120, 133])
   await page.emulateMedia({ colorScheme: "dark" })
-  await expect.poll(rgb).toEqual([130, 172, 188])
+  await expect.poll(rgb).toEqual([82, 120, 133])
 
   await page.mouse.click(empty.x, empty.y, { button: "right" })
   await page.getByRole("menu").getByRole("menuitem", { name: "基本設定…" }).click()
