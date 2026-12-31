@@ -183,7 +183,7 @@ func (e *Engine) WorkroomStall(workroom string, facts StallFacts, now time.Time,
 	if err != nil {
 		return false, false, "", "", err
 	}
-	defer e.lock(&err)()
+	defer e.lockTimed(&err)()
 	e.source = src
 	defer func() { e.source = nil }()
 	var got struct {
@@ -221,7 +221,7 @@ func (e *Engine) WaitNudges(rooms []WaitNudgeRoom, now time.Time, src Source) (o
 	if err != nil {
 		return nil, err
 	}
-	defer e.lock(&err)()
+	defer e.lockTimed(&err)()
 	e.source = src
 	defer func() { e.source = nil }()
 	err = json.Unmarshal([]byte(e.waitNudges(string(r), float64(now.UnixMilli()))), &out)

@@ -668,8 +668,10 @@ const settingsForAI = (catalog: CoreCatalog, settings: Settings): Settings => ({
 
 // アノテーションの並びから、期限（種類の expiresAt）が時点 now より前の物を除く（kept の id の物は除かない。利用者が直している物）。常駐が時間で消す
 ;(
-  globalThis as { matomezuUnexpired?: (list: string, settings: string, now: string, kept: string) => string }
-).matomezuUnexpired = (list, settings, now, kept) => unexpiredOf(assembled, list, settings, now, kept)
+  globalThis as {
+    matomezuUnexpired?: (list: string, settings: string, now: string, kept: string, resting: string) => string
+  }
+).matomezuUnexpired = (list, settings, now, kept, resting) => unexpiredOf(assembled, list, settings, now, kept, resting)
 
 // アノテーションの並びから、送り先のワークルーム（種類の recipient）が rooms（ワークルームの id の並び）に無い物を除く。
 // 種類を足したプラグインを無効にしていた間にワークルームが消えた物を、その種類が機能台帳に戻ったときに常駐が消す

@@ -91,8 +91,14 @@ func (h *Hub) checkStallsLocked(now time.Time) ([]engine.HostPerform, error) {
 	rooms := []engine.WaitNudgeRoom{}
 	occupant := h.occupants(records)
 	seen := map[string]bool{}
+	// 時間切れになったら、残りの参加者の印は変えない（ワークルームにいない参加者の覚えは、下で捨てる）
+	_, resting := h.clockResting(clockStalls, now)
+	stopped := resting
 	for room, p := range occupant {
 		seen[p] = true
+		if stopped {
+			continue
+		}
 		alive, err := h.aliveLocked(p, now)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "%s could not tell whether %s is alive: %v\n", stamp(), p, err)
@@ -104,6 +110,7 @@ func (h *Hub) checkStallsLocked(now time.Time) ([]engine.HostPerform, error) {
 		if err != nil {
 			// この参加者の印は変えず、ほかの参加者を続ける
 			fmt.Fprintf(os.Stderr, "%s could not tell whether %s is stalled: %v\n", stamp(), p, err)
+			stopped = h.clockStopped(clockStalls, err, now)
 			continue
 		}
 		rooms = append(rooms, engine.WaitNudgeRoom{Workroom: room, Facts: facts})
@@ -135,7 +142,20 @@ func (h *Hub) checkStallsLocked(now time.Time) ([]engine.HostPerform, error) {
 			}
 		}
 	}
-	return h.engine.WaitNudges(rooms, now, hubSource{h})
+	if stopped {
+		return nil, nil
+	}
+	h.clockEnded(clockStalls, now)
+	if _, resting := h.clockResting(clockWaitNudges, now); resting {
+		return nil, nil
+	}
+	performs, err := h.engine.WaitNudges(rooms, now, hubSource{h})
+	if err == nil {
+		h.clockEnded(clockWaitNudges, now)
+	} else {
+		h.clockStopped(clockWaitNudges, err, now)
+	}
+	return performs, err
 }
 
 // HeardTurnBranch は、セッション sessionID のフックがターンの終わりに読んだブランチ b を受け、結ばれた参加者にマージを催促する（mergeNudgeLocked）

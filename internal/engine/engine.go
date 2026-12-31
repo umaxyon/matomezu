@@ -143,7 +143,7 @@ type Engine struct {
 	catalogRuns    func(string, string) string
 	waitNudges     func(string, float64) string
 	workKey        func(string) string
-	live           func(string, string, string, string) string
+	live           func(string, string, string, string, string) string
 	sentTo         func(string, string) string
 	forAI          func(string) string
 	forAIRecords   func(string) string
