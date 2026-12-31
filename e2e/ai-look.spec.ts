@@ -2,7 +2,7 @@
 import { NEST_BOX } from "../test/boxes"
 import { testBook, testPage } from "../test/lineup"
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
-import { aiPerform } from "./helpers/ai"
+import { aiPerform, aiWrite } from "./helpers/ai"
 import { bookScreenUrl, openFirstBook } from "./helpers/url"
 
 const LONG = "とても長いキャプションがここに続いていて、この形の幅には収まりきらない"
@@ -135,13 +135,18 @@ test("箱の色は、既定の色・色を当てた箱・テーマを持つ箱�
   }
   expect(Object.keys(colors.overrides).sort()).toEqual(["pale", "primary", "red", "themed"])
   // 暗い紙で代表色が淡い色に切り替わった箱も、じかに淡い色を塗った箱も濃い文字になる。
-  await page.emulateMedia({ colorScheme: "dark" })
+  await aiWrite(page, {
+    action: "@matomezu/base:page-update",
+    on: { page: "p1" },
+    args: { settings: { "@matomezu/base:page-paper-color": "#101e2b" } },
+  })
+  const onDark = (await readPage(page, "p1")).colors
   for (const [id, fill] of [
     ["primary", "#9cdcec"],
     ["pale", "#fde68a"],
   ] as const) {
     await expect.poll(() => drawnBox(page, id)).toMatchObject({ fill, text: "#163246" })
-    expect(colors.overrides[id]?.text).toEqual(id === "primary" ? { light: "#ffffff", dark: "#163246" } : "#163246")
+    expect(onDark.overrides[id]?.text, id).toEqual("#163246")
   }
 })
 
