@@ -64,7 +64,7 @@ export const CALM = kit.defineTheme({
   themeTypes: [DIAGRAM_THEME_TYPE],
   base: {
     surface: { light: "#eaf2f5", dark: "#0b151f" },
-    paper: "#ffffff",
+    paper: { light: "#f8fbfc", dark: "#101e2b" },
     "paper-line": { light: "#c7d8df", dark: "#354e61" },
     "paper-shadow": "rgba(0, 0, 0, 0.16)",
     text: { light: "#163246", dark: "#ecf9ff" },

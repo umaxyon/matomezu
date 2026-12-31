@@ -151,18 +151,3 @@ test("データセットの作例は、サムネイルでは表の全体が枠�
   expect((await look.locator("tbody tr").first().boundingBox())!.height).toBeCloseTo(28, 0)
   await page.screenshot({ path: "test-results/examples-dataset-look.png" })
 })
-
-test("暗い OS でも図面のサンプルはプレビューでも書庫に写した後も白い紙で開く", async ({ page }) => {
-  await page.emulateMedia({ colorScheme: "dark" })
-  await page.goto("/")
-  await page.bringToFront()
-  await openLibraryScreen(page)
-  await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "サンプル" }).dblclick()
-  await page.locator("[data-example]").filter({ hasText: "AWS のサーバーレス API" }).click()
-  const look = page.locator("[data-example-look]")
-  await expect(look.locator("[data-example-drawn]")).toBeVisible()
-  await expect(look.locator("[data-example-drawn] > span > div")).toHaveCSS("background-color", "rgb(255, 255, 255)")
-  await look.getByRole("button", { name: "書庫に写す" }).click()
-  await expect(page.locator("[data-paper-surface]")).toBeVisible()
-  await expect(page.locator("[data-paper-surface]")).toHaveCSS("background-color", "rgb(255, 255, 255)")
-})
