@@ -130,7 +130,12 @@ type claudeHookCmd struct {
 // liveClaudeHooks は、立っている常駐を使う口
 func liveClaudeHooks() claudeprogram.Hooks {
 	return claudeprogram.Hooks{
-		Ports:      liveHookPorts(func() string { return hookHost(claudeprogram.HooksSendHost) }),
+		Ports: liveHookPorts(func() string { return hookHost(claudeprogram.HooksSendHost) }),
+		SessionEndsWithProgram: func() bool {
+			return sessionEndsWith(func(name string) string {
+				return claudeprogram.SessionEndsWith(name, os.Getenv(claudeprogram.EntrypointEnv))
+			}) == "program"
+		},
 		ReadsOnly:  mcp.ReadOnly,
 		PaneServer: livePaneServer,
 	}
