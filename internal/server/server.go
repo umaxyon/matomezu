@@ -59,6 +59,7 @@
 //	GET  /api/update/log     最後に版を上げたときの出力 {"log"}  … 画面から
 //	POST /api/update/failed  画面から始めた matomezu update が、できなかった事を残して終わった  … 要合言葉
 //	POST /api/update/done    matomezu update が全部できて終わった  … 要合言葉
+//	POST /api/update/hooks   {"program", "space", "stopped"} AI のプログラムが、更新した matomezu のフックを承認されるまで止めているか（aiwire.HooksState。update-status で知らせる）  … 要合言葉
 //	POST /api/unreadable/purge {"id"} 読めない物のフォルダの直下の物 id を、中の物の行ごと完全に消す（アクションでなく、窓の履歴に入らない）。
 //	                      {"ok"} か、直下に無ければ {"ok": false, "reason": "not-inside"}（何も書かない）  … 画面から
 //	POST /api/unreadable/if-off {"ids"} 追加プラグイン ids を無効にしたら読めない物のフォルダへ移る物と、依存先が足りなくなって止まる、今動いている追加プラグイン（書かない）。
@@ -388,6 +389,14 @@ func Handler(o Options) http.Handler {
 	}))
 	mux.Handle("POST /api/update/done", o.auth(func(w http.ResponseWriter, _ *http.Request) {
 		o.Hub.NoteUpdateEnded(false)
+		writeJSON(w, map[string]any{})
+	}))
+	mux.Handle("POST /"+aiwire.UpdateHooksPath, o.auth(func(w http.ResponseWriter, r *http.Request) {
+		var state aiwire.HooksState
+		if !readJSON(w, r, &state) {
+			return
+		}
+		o.Hub.NoteHooks(state)
 		writeJSON(w, map[string]any{})
 	}))
 	mux.Handle("POST /api/message/approve", o.screen(o.approveMessage))

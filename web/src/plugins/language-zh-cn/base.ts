@@ -1252,6 +1252,12 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Show the log": "显示日志",
   "@matomezu/base:Could not read the log": "无法读取日志",
   "@matomezu/base:The log is empty": "日志为空",
+  "@matomezu/base:{name} is not running matomezu's hooks": "{name} 没有运行 matomezu 的钩子",
+  "@matomezu/base:See how to fix it in Updates in the settings": "解决方法见设置中的“更新”",
+  "@matomezu/base:Type this in a terminal to trust them, then reopen the open {name} conversations":
+    "在终端中输入以下内容以信任它们，然后重新打开已打开的 {name} 对话",
+  "@matomezu/base:In the desktop app, trust them in Plugins → matomezu → Hooks of Codex":
+    "在桌面版中，请在 Codex 的 Plugins → matomezu → Hooks 中信任它们",
   "@matomezu/base:Type this in a terminal to update": "在终端中输入以下内容进行更新",
   "@matomezu/base:Database": "数据库",
   "@matomezu/base:See database.json. SQLite and PostgreSQL can be used":

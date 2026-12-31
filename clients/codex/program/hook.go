@@ -153,6 +153,7 @@ func (h Hooks) Prompt(out io.Writer, hook agenthook.Input, mismatch *aiwire.Part
 	}
 	h.AnswerPrompt(out, hook, agenthook.Talk{
 		Titled:       HookSetsTitle,
+		Program:      Name,
 		PartMismatch: mismatch,
 		RefreshModes: modes,
 		JoinedMax:    JoinedMax,

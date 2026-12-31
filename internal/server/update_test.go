@@ -4,8 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"path/filepath"
+	"reflect"
+	"slices"
 	"testing"
 	"time"
+
+	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/storage"
 )
 
 // fakeLatest は、答え latest・newer・err を返し、呼ばれた数を数える口
@@ -33,7 +40,7 @@ func TestCheckUpdateTellsTheWindows(t *testing.T) {
 	}
 	e := <-w.ch
 	var told UpdateStatus
-	if err := json.Unmarshal(e.data, &told); e.name != "update-status" || err != nil || told != s {
+	if err := json.Unmarshal(e.data, &told); e.name != "update-status" || err != nil || !reflect.DeepEqual(told, s) {
 		t.Fatalf("told %s %s", e.name, e.data)
 	}
 }
@@ -187,4 +194,43 @@ func TestRunUpdateNeedsANewerVersion(t *testing.T) {
 	if h.RunUpdate() {
 		t.Fatal("ran without a newer version")
 	}
+}
+
+// 止まったフックは、同じ所の同じ AI のプログラムのフックが動くか、コマンドが動いたと知らせるまで、更新の様子に出る（もう一方の OS のフックでは消えない）
+func TestStoppedHooksAreShownUntilTheyRun(t *testing.T) {
+	t.Parallel()
+	store, err := storage.OpenSQLite(filepath.Join(t.TempDir(), "data.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cleanup(t, func() { store.Close() })
+	s, hub := newServerOn(t, Options{Panes: NewPaneTabs()}, store)
+	of := aiwire.HooksOf{Program: "codex", Space: "here"}
+	tell := func(path string, body any) {
+		t.Helper()
+		b, _ := json.Marshal(body)
+		if code, out := send(t, http.MethodPost, s.URL+"/"+path, string(b), map[string]string{"Authorization": "Bearer secret"}); code != http.StatusOK {
+			t.Fatalf("%s = %d %s", path, code, out)
+		}
+	}
+	talked := func(hooks *aiwire.HooksOf) {
+		t.Helper()
+		tell(aiwire.TalkedPath, aiwire.TalkedRequest{TalkedSession: aiwire.TalkedSession{TalkedCandidates: aiwire.TalkedCandidates{SessionID: "S"}}, Hooks: hooks})
+	}
+	want := func(step string, programs ...string) {
+		t.Helper()
+		if got := hub.UpdateStatus().HooksStopped; !slices.Equal(got, programs) {
+			t.Fatalf("%s: stopped = %v, want %v", step, got, programs)
+		}
+	}
+	tell(aiwire.UpdateHooksPath, aiwire.HooksState{HooksOf: of, Stopped: true})
+	want("told", "codex")
+	talked(nil)
+	talked(&aiwire.HooksOf{Program: "codex", Space: "there"})
+	want("other hooks ran", "codex")
+	talked(&of)
+	want("the hooks ran")
+	tell(aiwire.UpdateHooksPath, aiwire.HooksState{HooksOf: of, Stopped: true})
+	tell(aiwire.UpdateHooksPath, aiwire.HooksState{HooksOf: of})
+	want("the command trusted them")
 }

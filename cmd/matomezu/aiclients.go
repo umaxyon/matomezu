@@ -57,6 +57,8 @@ type aiClient struct {
 	reloadsItself bool
 	// asksHookTrust は、部品を入れたあとの初めの会話で、フックの承認を利用者に聞くか（画面の「AI を参加させる」が書き添える）
 	asksHookTrust bool
+	// trustTip は、更新で止まったフックを承認する、端末のほかの所の名前（画面が、名前ごとの文を出す。無ければ空）
+	trustTip string
 	// tips は、部品を入れる利用者に知らせておく事の名前（画面の「AI を参加させる」が、名前ごとの文を Tips に出す。server.AIProgram の Tips）
 	tips []string
 	// opensInRun は、参加する会話を利用者に matomezu run で開いてもらうか（画面の「AI を参加させる」と短い使い方が、開くコマンドを書く）
@@ -106,7 +108,7 @@ var aiClients = []aiClient{
 		},
 	},
 	{
-		name: "codex", typed: "codex", title: "Codex", remove: codexprogram.Remove, run: codexRun, asksHookTrust: true, opensInRun: true,
+		name: "codex", typed: "codex", title: "Codex", remove: codexprogram.Remove, run: codexRun, asksHookTrust: true, trustTip: codexprogram.TrustTip, opensInRun: true,
 		packageFolder: codexprogram.PackageFolder, pluginRootEnvs: codexprogram.PluginRootEnvs, partManifest: filepath.Join(codexprogram.ManifestDir, "plugin.json"), partVersionByContents: true,
 		plugin: func() aiPlugin {
 			return aiPlugin{
@@ -119,6 +121,9 @@ var aiClients = []aiClient{
 				},
 				afterUpdate: func(executable, bundle string) string {
 					return codexTrustUpdatedHooks(codexSettingsRequest(executable), askYes, bundle)
+				},
+				hooksStopped: func(executable string) (stopped, known bool) {
+					return codexHooksChanged(codexSettingsRequest(executable))
 				},
 				installNote: func(executable string) string { return codexAllowTools(codexSettingsRequest(executable), askYes) },
 			}

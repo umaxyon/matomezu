@@ -114,6 +114,7 @@ type Hub struct {
 	update                 UpdateStatus                 // 新しい版の確かめの結果（update.go）
 	latest                 LatestFunc                   // 新しい版を聞く口（無ければ確かめない）
 	updateRun              *UpdateRun                   // 版を上げる口（無ければ画面から上げられない）
+	stoppedHooks           map[aiwire.HooksOf]struct{}  // 更新したフックを止めている AI のプログラム（updateMu で守る。常駐を立て直すと忘れる）
 	backups                atomic.Pointer[Backups]      // バックアップの口（backup.go。無ければ画面から扱えない）
 	backupsChanging        sync.Mutex                   // バックアップの設定を、読んでから書くまで（backup.go の changeBackups）
 	restoreFailed          atomic.Bool                  // 画面から頼んだリストアが入れ替えられずに終わった（backup.go）

@@ -221,6 +221,61 @@ func codexStoppedInTurn(run runPlace) func(session string, meta json.RawMessage)
 	}
 }
 
+// codexStoppedInCall は、matomezu run の外の Codex（デスクトップ版など）が matomezu のフックを止めていると分かったときの、利用者が直す操作を返す関数（分からなければ空）。
+// 呼び出した会話のツールの前のフックを常駐が聞いていれば（heard）、動いている。聞いていなければ、フックの様子を fix で Codex に訊く。
+// 訊くのには app-server を立てるので、聞こえなくなるたびに 1 度だけにする（フックを使わないと決めた利用者の呼び出しを、毎回待たせない）
+func codexStoppedInCall(heard func(session string) (is, known bool), fix func(session string) string) func(session string, meta json.RawMessage) string {
+	asked := map[string]bool{}
+	return func(_ string, meta json.RawMessage) string {
+		session := codexprogram.CallingSession(meta)
+		if session == "" {
+			return ""
+		}
+		is, known := heard(session)
+		if !known {
+			return ""
+		}
+		if is {
+			delete(asked, session)
+			return ""
+		}
+		if asked[session] {
+			return ""
+		}
+		asked[session] = true
+		return fix(session)
+	}
+}
+
+// paneToolHeard は、会話 session が今動かしているツールの始まりのフックを、常駐が聞いているか（known は、常駐が答えたか。口を知らない古い常駐なら偽）
+func paneToolHeard(session string) (is, known bool) {
+	s, _, err := livePaneServer()
+	if err != nil || s == nil {
+		return false, false
+	}
+	body, _ := json.Marshal(aiwire.PaneCall{Step: aiwire.PaneToolHeard, Session: session})
+	out, err := s.Send(body)
+	var answer aiwire.PaneHeard
+	if err != nil || json.Unmarshal(out, &answer) != nil {
+		return false, false
+	}
+	return answer.Heard, true
+}
+
+// codexHooksChanged は、Codex が、更新で変わった matomezu のフックを、利用者が承認し直すまで止めているか（known は、読めたか）
+func codexHooksChanged(request func(method string, params any) ([]byte, error)) (stopped, known bool) {
+	params, err := codexprogram.HooksListParams()
+	if err != nil {
+		return false, false
+	}
+	list, err := request("hooks/list", params)
+	if err != nil {
+		return false, false
+	}
+	stopped, err = codexprogram.HooksChanged(list)
+	return stopped, err == nil
+}
+
 // codexHooksLimit は、join の答えに添えるフックの様子を、立てた app-server に訊くのを待つ上限（join の答えを長く待たせない）
 const codexHooksLimit = 5 * time.Second
 
@@ -256,6 +311,9 @@ func (codexMCPCmd) Run() error {
 		c.serverFlags = devServerFlags(root)
 	}
 	c.StoppedInTurn = codexStoppedInTurn(run)
+	if c.StoppedInTurn == nil {
+		c.StoppedInTurn = codexStoppedInCall(paneToolHeard, codexHooksStoppedFix)
+	}
 	_, launcher := hostProgram()
 	c.RefuseJoin = codexRefuseJoin(codexprogram.Home(), procName(launcher), outsideRun(), codexAtTerminal)
 	if run.host != "" {

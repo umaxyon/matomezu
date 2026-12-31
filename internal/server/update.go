@@ -8,8 +8,10 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"time"
 
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
@@ -35,6 +37,8 @@ type UpdateStatus struct {
 	Latest    string `json:"latest,omitempty"`
 	CheckedAt string `json:"checkedAt,omitempty"`
 	Run       string `json:"run,omitempty"`
+	// HooksStopped は、更新した matomezu のフックを、利用者が承認し直すまで止めている AI のプログラム（AIProgram の ID）
+	HooksStopped []string `json:"hooksStopped,omitempty"`
 }
 
 // LatestFunc は、一番新しい版を聞き、今の版より新しいかを答える
@@ -45,7 +49,7 @@ func (h *Hub) SetUpdateCheck(version string, latest LatestFunc) {
 	h.updateMu.Lock()
 	defer h.updateMu.Unlock()
 	h.latest = latest
-	h.update = UpdateStatus{State: UpdateUnchecked, Version: version, Run: h.update.Run}
+	h.update = UpdateStatus{State: UpdateUnchecked, Version: version, Run: h.update.Run, HooksStopped: h.update.HooksStopped}
 	if latest == nil {
 		h.update.State = UpdateDev
 	}
@@ -152,6 +156,32 @@ func (h *Hub) NoteUpdateEnded(failed bool) {
 		return
 	}
 	h.update.Run = run
+	h.updateMu.Unlock()
+	h.tellUpdateStatus()
+}
+
+// NoteHooks は、AI のプログラムが更新した matomezu のフックを止めているか（s）を覚えて、変わっていれば全部の窓に知らせる。
+// 止まったと知らせるのは matomezu のコマンド、動いたと知らせるのはそれとフック自身（Codex などの画面で承認したとき）
+func (h *Hub) NoteHooks(s aiwire.HooksState) {
+	h.updateMu.Lock()
+	if _, was := h.stoppedHooks[s.HooksOf]; was == s.Stopped {
+		h.updateMu.Unlock()
+		return
+	}
+	if s.Stopped {
+		if h.stoppedHooks == nil {
+			h.stoppedHooks = map[aiwire.HooksOf]struct{}{}
+		}
+		h.stoppedHooks[s.HooksOf] = struct{}{}
+	} else {
+		delete(h.stoppedHooks, s.HooksOf)
+	}
+	var programs []string
+	for of := range h.stoppedHooks {
+		programs = append(programs, of.Program)
+	}
+	slices.Sort(programs)
+	h.update.HooksStopped = slices.Compact(programs)
 	h.updateMu.Unlock()
 	h.tellUpdateStatus()
 }

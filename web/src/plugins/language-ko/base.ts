@@ -1325,6 +1325,12 @@ export const KO_BASE = {
   "@matomezu/base:Show the log": "로그 보기",
   "@matomezu/base:Could not read the log": "로그를 읽지 못했습니다",
   "@matomezu/base:The log is empty": "로그가 비어 있습니다",
+  "@matomezu/base:{name} is not running matomezu's hooks": "{name}이(가) matomezu의 훅을 실행하지 않고 있습니다",
+  "@matomezu/base:See how to fix it in Updates in the settings": "해결 방법은 설정의 '업데이트'에 있습니다",
+  "@matomezu/base:Type this in a terminal to trust them, then reopen the open {name} conversations":
+    "터미널에 다음을 입력해 승인한 뒤, 열려 있는 {name} 대화를 다시 여세요",
+  "@matomezu/base:In the desktop app, trust them in Plugins → matomezu → Hooks of Codex":
+    "데스크톱 앱에서는 Codex의 Plugins → matomezu → Hooks에서 승인하세요",
   "@matomezu/base:Type this in a terminal to update": "업데이트하려면 터미널에 입력",
   "@matomezu/base:Database": "데이터베이스",
   "@matomezu/base:See database.json. SQLite and PostgreSQL can be used":
