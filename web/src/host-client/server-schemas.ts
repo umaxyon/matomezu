@@ -191,6 +191,7 @@ export const UpdateStatusSchema = z.object({
   latest: z.string().optional(),
   checkedAt: z.string().optional(),
   run: z.enum(["ready", "running", "failed"]).optional(),
+  hooksStopped: z.array(z.string()).optional(), // 古い常駐は送らない
 }) satisfies z.ZodType<UpdateStatus>
 const WSL_PROXY_STATES = z.enum([
   "starting",
@@ -407,6 +408,7 @@ export const DataSchema = z.object({
       // 依存先が足りないプラグインごとの、足りない依存先（常駐の plugin.Unmet）。古い常駐は送らない
       unmet: z.record(z.string(), z.array(UNMET)).optional(),
       failed: z.record(z.string(), z.string()).optional(),
+      timedOut: z.record(z.string(), z.enum(["assembly", "data"])).optional(),
     })
     .optional() satisfies z.ZodType<PluginProblems | undefined>,
   participantCalls: z.record(z.string(), z.string()).optional(),
@@ -423,6 +425,7 @@ export const DataSchema = z.object({
         asksHookTrust: z.boolean(),
         tips: z.array(z.string()).optional(), // 知らない名前は、画面が出さない
         open: z.string().optional(),
+        trustTip: z.string().optional(), // 知らない名前は、画面が出さない
       }),
     )
     .optional(),

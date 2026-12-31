@@ -65,11 +65,12 @@ func (h *Hub) forgetDroppedOf(used []*plugin.Bundle) {
 // PluginProblems は、プラグインごとの問題（GET /api/data の pluginProblems）。利用者が無効にしたプラグインの物は除く（依存先が足りずに無効で組んだ物は除かない）
 // （無効のプラグインは、その定義が台帳に無いので読めない物の持ち主になるが、行に問題は出さない。定義の warning は、定義を外して組むので出ない）
 type PluginProblems struct {
-	Dropped []DroppedPlugin           `json:"dropped"`
-	Owners  map[string][]string       `json:"owners"` // 読めない物のフォルダの直下の物の id → 読めない原因の定義のプラグイン（窓は手元の読めない物のフォルダの物を数える）
-	Warned  []string                  `json:"warned"` // 定義の warning（台帳アセンブルと窓が見つけた物）のあるプラグイン
-	Unmet   map[string][]plugin.Unmet `json:"unmet"`  // 依存先が足りないプラグインごとの、足りない依存先（依存先の id の順。輪は 1 つ）
-	Failed  map[string]string         `json:"failed"` // 利用者が有効にしたのに組めず、常駐が無効に戻したプラグインごとの訳（常駐が立て直すまで）
+	Dropped  []DroppedPlugin           `json:"dropped"`
+	Owners   map[string][]string       `json:"owners"`   // 読めない物のフォルダの直下の物の id → 読めない原因の定義のプラグイン（窓は手元の読めない物のフォルダの物を数える）
+	Warned   []string                  `json:"warned"`   // 定義の warning（台帳アセンブルと窓が見つけた物）のあるプラグイン
+	Unmet    map[string][]plugin.Unmet `json:"unmet"`    // 依存先が足りないプラグインごとの、足りない依存先（依存先の id の順。輪は 1 つ）
+	Failed   map[string]string         `json:"failed"`   // 利用者が有効にしたのに組めず、常駐が無効に戻したプラグインごとの訳（常駐が立て直すまで）
+	TimedOut map[string]timedOutIn     `json:"timedOut"` // failed のうち、計算が決まった時間で終わらなかった物と、その計算
 }
 
 // DroppedPlugin は、画面に見せる外した追加プラグイン 1 つ: 名乗った id（無ければ省く）とフォルダの名前（フォルダの場所は見せない）と、
@@ -90,7 +91,7 @@ func (h *Hub) failedLines() []engine.Warning {
 	}
 	var list []map[string]any
 	for _, id := range slices.Sorted(maps.Keys(h.failed)) {
-		list = append(list, map[string]any{"code": "W037", "plugin": id, "params": map[string]string{"reason": h.failed[id]}})
+		list = append(list, map[string]any{"code": "W037", "plugin": id, "params": map[string]string{"reason": h.failed[id].reason}})
 	}
 	n, err := json.Marshal(list)
 	if err == nil {
@@ -123,9 +124,14 @@ func windowWarnedOf(warnings json.RawMessage) []string {
 
 // pluginProblems は、今のプラグインごとの問題（h.mu を持って呼ぶ）
 func (h *Hub) pluginProblems() PluginProblems {
-	out := PluginProblems{Dropped: make([]DroppedPlugin, len(h.dropped)), Owners: map[string][]string{}, Warned: []string{}, Unmet: map[string][]plugin.Unmet{}, Failed: map[string]string{}}
+	out := PluginProblems{Dropped: make([]DroppedPlugin, len(h.dropped)), Owners: map[string][]string{}, Warned: []string{}, Unmet: map[string][]plugin.Unmet{}, Failed: map[string]string{}, TimedOut: map[string]timedOutIn{}}
 	maps.Copy(out.Unmet, h.unmet)
-	maps.Copy(out.Failed, h.failed)
+	for id, why := range h.failed {
+		out.Failed[id] = why.reason
+		if why.timedOut != "" {
+			out.TimedOut[id] = why.timedOut
+		}
+	}
 	// 利用者が無効にした物（無効で組んだ物のうち、依存先が足りない物でない物）
 	userOff := func(id string) bool {
 		_, unmet := h.unmet[id]

@@ -8,9 +8,10 @@
 import { type PointerEvent, useEffect, useRef, useState } from "react"
 import type { CommandId } from "../../../core/catalog"
 import { NO_STATE } from "../../../core/def/plugin-state"
+import { NO_STAGE } from "../../../core/stage"
 import { useCommand } from "../../../ui/commands"
 import { usePluginState, useResetPluginState, useSetPluginState } from "../../../ui/plugin-state-hooks"
-import { useActions } from "../../../ui/view-hooks"
+import { useActions, useStagePick } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import { type InPlaceDraftState, NO_DRAFT } from "../utils/in-place"
 import { NOT_COMPOSING } from "./RichInput"
@@ -50,10 +51,15 @@ export function useInPlaceInput(
   const resetDraft = useResetPluginState(owner, state)
   const [composing, setComposing] = useState<string | typeof NOT_COMPOSING>(NOT_COMPOSING)
   const finish = useEndWhenBlocked(active, commit, resetDraft)
-  const left = !active && draft !== NO_STATE
+  // 下書きはステージに 1 つで、同じ紙のほかの物の入力Formと分け合う。書いていない物が捨てるのは、自分が書くのをやめたときと、
+  // ステージで何もその場で編集していないときだけ（ほかの物を書いている間の下書きは、その物の字）
+  const idle = useStagePick(at => at === NO_STAGE || at.editing === "none")
+  const wrote = useRef(active)
   useEffect(() => {
-    if (left) resetDraft()
-  }, [left, resetDraft])
+    const ended = wrote.current && !active
+    wrote.current = active
+    if (!active && draft !== NO_STATE && (ended || idle)) resetDraft()
+  }, [active, draft, idle, resetDraft])
   // 変換中に入力Formが外れると変換の終わりは届かないので、書く物が替わったら変換中の字を捨てる（次に書く物へ入れない）
   // biome-ignore lint/correctness/useExhaustiveDependencies: 書く物が替わったときに捨てる
   useEffect(() => setComposing(NOT_COMPOSING), [active, target])

@@ -1,0 +1,161 @@
+# AI のプログラムの端末版を、Windows と Mac で通しで流す（eval/environments の README の「GitHub での通し」）。
+# 毎朝の見回り（ai-updates.yml）のあとに、新しい版が出たか、つながりに関わる所が変わった環境だけを流す。手で始めたときは全部。
+# 偽のモデルにつなぐので、サインインも秘密も要らない。配布物は残さない
+name: ai-runs
+
+on:
+  workflow_run:
+    workflows: [ai-updates]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read # 見回りと前の回の結果を読む
+
+concurrency:
+  group: ai-runs
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    # 見回りを書き換えたプルリクエストの回では始めない
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'workflow_dispatch') &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      list: ${{ steps.plan.outputs.list }}
+      mark: ${{ steps.plan.outputs.mark }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .tool-versions
+      - name: 見回りと、前の回の結果を読む
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          # フォークのプルリクエストの回も --branch main に当たるので、始まり方（event）で絞る
+          runs() {
+            gh run list --repo "$GITHUB_REPOSITORY" --workflow "$1" --branch main --status "$2" --limit 20 --json databaseId,event \
+              --jq '.[] | select(.event == "schedule" or .event == "workflow_run" or .event == "workflow_dispatch") | .databaseId'
+          }
+          gh run download "$(runs ai-updates.yml success | head -n 1)" --repo "$GITHUB_REPOSITORY" --name ai-updates --dir "$RUNNER_TEMP/updates"
+          mkdir -p "$RUNNER_TEMP/before"
+          # 始めずに終わった回には、結果が無い
+          for run in $(runs ai-runs.yml completed); do
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" --name ai-runs --dir "$RUNNER_TEMP/before" && break || true
+          done
+      - id: plan
+        run: bun eval/environments/updates/on-github.ts plan "$RUNNER_TEMP/updates/ai-updates.json" "$RUNNER_TEMP/before/ai-runs.json" ${{ github.event_name == 'workflow_dispatch' && '--all' || '' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: before
+          path: ${{ runner.temp }}/before
+          if-no-files-found: ignore
+          retention-days: 1
+      # Windows と Mac の分も、ここでまとめて作る
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.plan.outputs.list != '[]'
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: matomezu を作る
+        if: steps.plan.outputs.list != '[]'
+        run: |
+          bun install --frozen-lockfile
+          bun eval/environments/updates/build.ts "$RUNNER_TEMP/built"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.plan.outputs.list != '[]'
+        with:
+          name: matomezu
+          path: ${{ runner.temp }}/built
+          retention-days: 1
+
+  run:
+    needs: plan
+    if: needs.plan.outputs.list != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        on: ${{ fromJSON(needs.plan.outputs.list) }}
+    name: ${{ matrix.on.id }}
+    runs-on: ${{ matrix.on.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      SPEC: ${{ matrix.on.spec }}
+      EXE: ${{ matrix.on.exe }}
+      ID: ${{ matrix.on.id }}
+      NAME: ${{ matrix.on.name }}
+      EVAL_VERSION: ${{ matrix.on.version }}
+      EVAL_MARK: ${{ needs.plan.outputs.mark }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .tool-versions
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: matomezu
+          path: built
+      # 広げるだけで、配布物の入れるときのスクリプトは動かさない
+      - name: 配布物を取る
+        run: |
+          mkdir -p ai/files
+          cd ai
+          tar -xzf "$(npm pack --silent "$SPEC")" -C files
+      - name: 通し
+        run: |
+          here=$PWD
+          tool=matomezu
+          if [ "$RUNNER_OS" = Windows ]; then here=$(cygpath -m "$PWD"); tool=matomezu.exe; fi
+          chmod +x "built/$tool"
+          export EVAL_MATOMEZU="$here/built/$tool"
+          export EVAL_MATOMEZU_COMMIT=$(git rev-parse --short=9 HEAD)
+          export EVAL_ENVIRONMENTS_STATE="$here/../s"
+          export EVAL_CLAUDE="$here/ai/files/package/$EXE" EVAL_CODEX="$here/ai/files/package/$EXE"
+          bun eval/environments/updates/on-github.ts run "$ID" "$NAME" out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: run-${{ matrix.on.id }}
+          path: out
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # 流す物が無い回も、前の結果を残し直す（期限で消えない）
+  gather:
+    needs: [plan, run]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .tool-versions
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{before,run-*}"
+          path: got
+      - run: bun eval/environments/updates/on-github.ts gather got ai-runs.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ai-runs
+          path: ai-runs.json
+          retention-days: 90

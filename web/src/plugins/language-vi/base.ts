@@ -937,6 +937,10 @@ export const VI_BASE = {
   "@matomezu/base:⚠ Not working: its dependency {plugin} is off": "⚠ Không hoạt động: phụ thuộc {plugin} đang tắt",
   "@matomezu/base:⚠ Not working: its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ Không hoạt động: phụ thuộc {plugin} là v{version}, không khớp {range}",
+  "@matomezu/base:⚠ Turned off because it did not finish loading. Tell its maker":
+    "⚠ Đã tắt vì tải mãi không xong. Hãy báo cho tác giả",
+  "@matomezu/base:⚠ Turned off because checking your data with it did not finish. Tell its maker":
+    "⚠ Đã tắt vì kiểm tra dữ liệu của bạn mãi không xong. Hãy báo cho tác giả",
   "@matomezu/base:⚠ It could not be turned on. Tell its maker. Ask the AI for the reason":
     "⚠ Không thể bật. Hãy báo cho tác giả. Hỏi AI để biết lý do",
   "@matomezu/base:⚠ Not working: its dependencies form a loop": "⚠ Không hoạt động: các phụ thuộc tạo thành vòng lặp",
@@ -1272,6 +1276,13 @@ export const VI_BASE = {
   "@matomezu/base:Show the log": "Xem nhật ký",
   "@matomezu/base:Could not read the log": "Không thể đọc nhật ký",
   "@matomezu/base:The log is empty": "Nhật ký trống",
+  "@matomezu/base:{name} is not running matomezu's hooks": "{name} không chạy các hook của matomezu",
+  "@matomezu/base:See how to fix it in Updates in the settings":
+    'Xem cách khắc phục trong mục "Cập nhật" của phần cài đặt',
+  "@matomezu/base:Type this in a terminal to trust them, then reopen the open {name} conversations":
+    "Nhập lệnh này vào terminal để tin cậy chúng, rồi mở lại các cuộc trò chuyện {name} đang mở",
+  "@matomezu/base:In the desktop app, trust them in Plugins → matomezu → Hooks of Codex":
+    "Trong ứng dụng máy tính, hãy tin cậy chúng trong Plugins → matomezu → Hooks của Codex",
   "@matomezu/base:Type this in a terminal to update": "Gõ lệnh này trong terminal để cập nhật",
   "@matomezu/base:Database": "Cơ sở dữ liệu",
   "@matomezu/base:See database.json. SQLite and PostgreSQL can be used":

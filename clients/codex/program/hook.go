@@ -20,8 +20,12 @@ type Hooks struct {
 // 無ければ、matomezu run の中でリフレッシュリクエストのやり方があるとき、AI のリフレッシュリクエスト（会話のクリアをして文を打つ、または会話のコンパクト）を matomezu run に頼む
 func (h Hooks) Stop(out io.Writer, hook agenthook.Input) {
 	event := hook.HookEventName
+	if !ClearableTurnEnd(event) {
+		h.interrupted(hook)
+		return
+	}
 	// matomezu run が会話のクリアかコンパクトの頼みをまだ待っているなら（下書きが消えるのを待つ間に、利用者が話しかけた）、そのまま任せる（続けさせもしない）
-	keepable := !h.Run.Pending() && ClearableTurnEnd(event)
+	keepable := !h.Run.Pending()
 	refreshable := len(h.Run.RefreshModes()) > 0 && keepable
 	hook.HookEventName = TurnEndName(event)
 	hook.Host = h.Host()
@@ -33,8 +37,22 @@ func (h Hooks) Stop(out io.Writer, hook agenthook.Input) {
 	h.endTurn(out, hook, RunEvent(event), keepable, refreshable)
 }
 
+// interrupted は、割り込まれたターンの終わりを知らせる。Codex はこのフックを 1 秒で打ち切る（0.180.0）ので、ターンが終わった事を先に、
+// 間に合わなくても次のターンの終わりに済む物（知らせが AI に渡ったかの確かめと、作業名）をあとにする
+func (h Hooks) interrupted(hook agenthook.Input) {
+	event := RunEvent(hook.HookEventName)
+	hook.HookEventName = TurnEndName(hook.HookEventName)
+	hook.Host = h.Host()
+	hook.ChecksReplies = true
+	hook.Effort = Effort(hook.TranscriptPath)
+	h.SendContextUse(hook, readContextUse)
+	h.Run.Notify(event, hook.SessionID, hook.TurnID)
+	h.CheckReplies(hook, Heard)
+	h.WorkTitle(hook)
+}
+
 // endTurn は、ターンの終わり hook で、続けさせるか、matomezu run に入力待ち（event）を知らせる。
-// 続けさせてよい（keepable: 割り込まれたのでなく、matomezu run が会話のクリアかコンパクトの頼みを待っていない）なら、AI がする事が残っていれば、続けさせる答えを out に出す。
+// 続けさせてよい（keepable: matomezu run が会話のクリアかコンパクトの頼みを待っていない）なら、AI がする事が残っていれば、続けさせる答えを out に出す。
 // 続けさせるときは入力待ちを知らせない（matomezu run が、続くターンに文を打たないように）。
 // リフレッシュリクエストのやり方がある（refreshable）なら、続けさせないときに、AI のリフレッシュリクエストをそのやり方で頼む
 func (h Hooks) endTurn(out io.Writer, hook agenthook.Input, event string, keepable, refreshable bool) {
@@ -81,6 +99,19 @@ func (h Hooks) ContextUse(out io.Writer, hook agenthook.Input) {
 	}
 }
 
+// BeforeTool は、許可をまとめて求めるツール（RequestPermissionsName）の前に、利用者に問いが出る事を、matomezu run と常駐に知らせる。
+// このツールの問いには PermissionRequest のフックが来ない。待たずに戻り、何も答えないので、問いはいつもどおり Codex に出る。
+// 許しても断っても PostToolUse が同じ呼び出しで来て、中断すれば Interrupt が来るので、許可待ちの印はそこで下りる
+func (h Hooks) BeforeTool(hook agenthook.Input) {
+	if hook.HookEventName != "PreToolUse" || hook.ToolName != RequestPermissionsName || !asksPermissions(hook.TranscriptPath) {
+		return
+	}
+	hook.HookEventName = PermissionRequestName
+	h.Run.Notify(RunEvent(hook.HookEventName), hook.SessionID, hook.TurnID)
+	hook.Host = h.Host()
+	h.SendContextUse(hook, readContextUse)
+}
+
 // permissionWait は、許可を求めたフックが、利用者が画面で答えるのを待つ上限（Codex がフックを待つ、初めの 600 秒より短く。延ばすとフックの定義が変わり、利用者が承認し直すことになる）
 const permissionWait = 570 * time.Second
 
@@ -122,6 +153,7 @@ func (h Hooks) Prompt(out io.Writer, hook agenthook.Input, mismatch *aiwire.Part
 	}
 	h.AnswerPrompt(out, hook, agenthook.Talk{
 		Titled:       HookSetsTitle,
+		Program:      Name,
 		PartMismatch: mismatch,
 		RefreshModes: modes,
 		JoinedMax:    JoinedMax,

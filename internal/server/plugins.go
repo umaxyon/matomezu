@@ -52,15 +52,106 @@ func (h *Hub) startPlugins(added []*plugin.Bundle, reinstalled []string) {
 	}
 }
 
+// readDataAtStart は、立つときに、組んだプラグインで置き場所のデータを読んで確かめる。終わらない追加プラグインは無効に戻し、組み直してやり直す。
+// どの追加プラグインの計算か分からない時間切れでは止めずに立つ（ほかの error なら立たない）
+func (h *Hub) readDataAtStart() error {
+	stuck := map[string]pluginFailure{}
+	for {
+		kinds := h.kinds
+		err := h.readData(stuck)
+		id := timedOutPlugin(err)
+		if id == "" {
+			return err
+		}
+		h.kinds, h.recordsStale = kinds, true // 種類の版を、途中で止めた回でなく、読む前の物と比べ直す
+		stuck[id] = failureOf(err, timedOutData)
+		unmet, failed, err := h.useFor(h.plugins, stuck)
+		if err != nil {
+			// 終わらない物を無効に戻し、組めるだけの追加プラグインで立つ
+			fmt.Fprintln(os.Stderr, "engine: could not reassemble the plugins:", err)
+			h.noteFailed(h.plugins, stuck)
+			h.plugins, unmet, failed = h.addableAtStart(h.plugins)
+		}
+		h.unmet = unmet
+		h.noteFailed(h.plugins, failed)
+		h.disabled = h.engine.Disabled()
+	}
+}
+
+// readData は、readDataAtStart の 1 回分（stuck は、時間切れでもう無効に戻した追加プラグイン）
+func (h *Hub) readData(stuck map[string]pluginFailure) error {
+	skipped := false // 時間切れで飛ばした計算が在る（データを読みきれていないので、使われていない物を消さない）
+	for _, step := range []func() error{
+		h.loadRoles,
+		h.syncKinds,
+		h.loadVisitorShown,
+		func() error {
+			h.loadSystemFolders()
+			if err := h.judgeBooksInParts(); err != nil {
+				if timedOutPlugin(err) != "" {
+					return err
+				}
+				// 下準備なので、失敗しても続ける。起動を止めるかは、このあとの確かめ（読めない物のフォルダの中のブックを除く）が決める
+				fmt.Fprintln(os.Stderr, "engine: could not check the books in parts:", err)
+			}
+			return nil
+		},
+		func() error {
+			// 書庫を整える（読めない物を移す・戻す、足りないシステムフォルダを足す、名前の重なりに番号を付ける）
+			_, _, pages, err := h.settleLibrary(true)
+			h.startMigrated = engine.AddMigrated(h.startMigrated, h.takeRecordsMigrated(pages))
+			return err
+		},
+		h.checkBooksAndOutsidePages,
+		func() error {
+			h.checkLibrary()
+			if skipped {
+				return nil
+			}
+			return h.dropUnusedAssets()
+		},
+		h.checkAnnotations,
+		h.checkRecords,
+		func() error {
+			if skipped {
+				return nil
+			}
+			return h.dropStrayRecipients()
+		},
+	} {
+		err := step()
+		skipped = skipped || err != nil
+		if err := goOnPastTimeout(err, stuck); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// goOnPastTimeout は、データを読む計算の err が、無効に戻す物の無い時間切れ（どの追加プラグインの計算か分からないか、もう無効に戻した stuck の物）なら、
+// ログに書いて nil にする（続ける）。ほかはそのまま返す
+func goOnPastTimeout(err error, stuck map[string]pluginFailure) error {
+	if !errors.Is(err, engine.ErrTimedOut) {
+		return err
+	}
+	if id := timedOutPlugin(err); id != "" {
+		if _, off := stuck[id]; !off {
+			return err
+		}
+	}
+	fmt.Fprintln(os.Stderr, "engine: a check of the data was stopped:", err)
+	return nil
+}
+
 // addableAtStart は、立つときに足す追加プラグイン added のうち足せた物と、そのうち依存先が足りない物・組めない物とその訳。まず全部をまとめて足し、足せなければ、足せない物を見つけるために 1 つずつ足す
 // （足すたびに全部のブックを確かめるので、1 つずつは追加プラグインの数だけ時間がかかる）
-func (h *Hub) addableAtStart(added []*plugin.Bundle) ([]*plugin.Bundle, map[string][]plugin.Unmet, map[string]string) {
+func (h *Hub) addableAtStart(added []*plugin.Bundle) ([]*plugin.Bundle, map[string][]plugin.Unmet, map[string]pluginFailure) {
 	if unmet, failed, err := h.addAtStart(nil, added...); err == nil {
 		return added, unmet, failed
 	}
 	var used []*plugin.Bundle
 	var unmet map[string][]plugin.Unmet
-	var failed map[string]string
+	var failed map[string]pluginFailure
 	for _, b := range added {
 		nextUnmet, nextFailed, err := h.addAtStart(used, b)
 		if err == nil {
@@ -75,7 +166,7 @@ func (h *Hub) addableAtStart(added []*plugin.Bundle) ([]*plugin.Bundle, map[stri
 }
 
 // addAtStart は、足してある used に more を足した組でホストのエンジンを組み直し、全部のブックを確かめる
-func (h *Hub) addAtStart(used []*plugin.Bundle, more ...*plugin.Bundle) (map[string][]plugin.Unmet, map[string]string, error) {
+func (h *Hub) addAtStart(used []*plugin.Bundle, more ...*plugin.Bundle) (map[string][]plugin.Unmet, map[string]pluginFailure, error) {
 	next := slices.Clone(used)
 	for _, b := range more {
 		if err := plugin.BuiltinDependency(b.Manifest, h.engine.Builtin); err != nil {
@@ -93,24 +184,67 @@ func (h *Hub) addAtStart(used []*plugin.Bundle, more ...*plugin.Bundle) (map[str
 	return h.useChecked(next)
 }
 
-// useChecked は、ホストのエンジンを next で組み直し（useFor）、全部のブックを確かめられるかを見る。確かめられなければ error で、エンジンは next のまま（呼ぶ側が engineBackTo で戻す）
-func (h *Hub) useChecked(next []*plugin.Bundle) (map[string][]plugin.Unmet, map[string]string, error) {
-	unmet, failed, err := h.useFor(next)
-	if err != nil {
-		return nil, nil, err
+// pluginFailure は、有効にした追加プラグインを組めなかった訳: reason は warning W037 に書く文、timedOut は時間切れなら終わらなかった計算（ほかの訳なら空）
+type pluginFailure struct {
+	reason   string
+	timedOut timedOutIn
+}
+
+// timedOutIn は、決まった時間で終わらなかった計算の種類（窓が、設定の行に出す文を選ぶ）
+type timedOutIn string
+
+const (
+	timedOutAssembly timedOutIn = "assembly" // 追加プラグインを組む計算
+	timedOutData     timedOutIn = "data"     // 組んだあとに、ブックやレコードなどのデータを確かめる計算
+)
+
+// failureOf は、計算 in の error を、組めなかった訳にした物
+func failureOf(err error, in timedOutIn) pluginFailure {
+	if !errors.Is(err, engine.ErrTimedOut) {
+		in = ""
 	}
-	if err := h.judgeBooksInParts(); err != nil {
-		return nil, nil, err
+	return pluginFailure{reason: err.Error(), timedOut: in}
+}
+
+// timedOutPlugin は、err が時間切れなら、終わらなかった計算の追加プラグインの id（時間切れでないか、どのプラグインの計算か分からなければ空）
+func timedOutPlugin(err error) string {
+	var stopped *engine.TimedOutError
+	if errors.As(err, &stopped) {
+		return stopped.Plugin
 	}
-	if _, err := h.engine.CheckBooks(h.rowsOf(h.order)); err != nil {
-		return nil, nil, err
+	return ""
+}
+
+// useChecked は、ホストのエンジンを next で組み直し（useFor）、全部のブックを確かめられるかを見る。確かめられなければ error で、エンジンは next のまま（呼ぶ側が engineBackTo で戻す）。
+// 確かめが時間切れなら、終わらなかった追加プラグインを組めない物にして組み直す。どの追加プラグインの計算か分からなければ、どれも無効にせずに、確かめられないまま進む
+func (h *Hub) useChecked(next []*plugin.Bundle) (map[string][]plugin.Unmet, map[string]pluginFailure, error) {
+	stuck := map[string]pluginFailure{}
+	for {
+		unmet, failed, err := h.useFor(next, stuck)
+		if err != nil {
+			return nil, nil, err
+		}
+		if err = h.judgeBooksInParts(); err == nil {
+			_, err = h.engine.CheckBooks(h.rowsOf(h.order))
+		}
+		if err == nil {
+			return unmet, failed, nil
+		}
+		if !errors.Is(err, engine.ErrTimedOut) {
+			return nil, nil, err
+		}
+		id := timedOutPlugin(err)
+		if _, again := stuck[id]; id == "" || again {
+			fmt.Fprintln(os.Stderr, "engine: could not check the books:", err)
+			return unmet, failed, nil
+		}
+		stuck[id] = failureOf(err, timedOutData)
 	}
-	return unmet, failed, nil
 }
 
 // engineBackTo は、ホストのエンジンを追加プラグイン used の組に戻す
 func (h *Hub) engineBackTo(used []*plugin.Bundle) {
-	if _, _, back := h.useFor(used); back != nil {
+	if _, _, back := h.useFor(used, nil); back != nil {
 		fmt.Fprintln(os.Stderr, "engine: could not go back to the previous plugins:", back)
 	}
 }
@@ -133,8 +267,10 @@ func (h *Hub) unmetIfOff(bundles []*plugin.Bundle, ids []string) (map[string][]p
 // useFor は、ホストのエンジンを追加プラグイン bundles で組み直す（依存先が足りない物も無効で組む。有効で組む物は、ビルトインプラグインと依存先だけで組めるかを先に確かめる）。
 // 利用者が有効にしたのに組めない物は、無効のまま組む（ほかの物は組む）。依存先だけで組めない物（E326）はエンジンが名指すのでそのまま、ほかの訳のときは、
 // 依存先が先の順に 1 つずつ有効にして見つける。依存先が組めなければ、依存元は依存先が足りない物になる。
+// 組む計算が時間切れで、終わらない追加プラグインが分かれば、それを組めない物にする。分からなければ、どれも組めない物にせずに error を返す。
+// stuck は、組んだあとの確かめでもう組めない物と分かっている物（無効で組み、組めない物に入れて返す）。
 // 返すのは依存先が足りない物とその訳と、組めない物とその訳
-func (h *Hub) useFor(bundles []*plugin.Bundle) (map[string][]plugin.Unmet, map[string]string, error) {
+func (h *Hub) useFor(bundles []*plugin.Bundle, stuck map[string]pluginFailure) (map[string][]plugin.Unmet, map[string]pluginFailure, error) {
 	manifests := make([]plugin.Manifest, len(bundles))
 	all := make([]string, len(bundles))
 	for i, b := range bundles {
@@ -151,15 +287,21 @@ func (h *Hub) useFor(bundles []*plugin.Bundle) (map[string][]plugin.Unmet, map[s
 		_, err = h.engine.UseFor(bundles, h.settingsForPlugins(), slices.Compact(alsoOff), closures)
 		return unmet, err
 	}
-	failed := map[string]string{}
-	unmet, err := try(nil)
-	// 依存先だけで組めない物は、ほかの物を有効にしても組めないので、1 つずつ探さずに組めない物にして組み直す（同じ物がまた名指されたら、探す方に移る）
-	for {
+	failed := map[string]pluginFailure{}
+	maps.Copy(failed, stuck)
+	unmet, err := try(slices.Collect(maps.Keys(failed)))
+	// 依存先だけで組めない物と、組む計算が終わらない物は、ほかの物を有効にしても組めないので、1 つずつ探さずに組めない物にして組み直す
+	// （同じ物がまた名指されたら、探す方に移る）
+	for err != nil {
+		id := timedOutPlugin(err)
 		var undeclared *engine.UndeclaredError
-		if err == nil || !errors.As(err, &undeclared) || failed[undeclared.Plugin] != "" {
+		if errors.As(err, &undeclared) {
+			id = undeclared.Plugin
+		}
+		if _, again := failed[id]; id == "" || again {
 			break
 		}
-		failed[undeclared.Plugin] = err.Error()
+		failed[id] = failureOf(err, timedOutAssembly)
 		unmet, err = try(slices.Collect(maps.Keys(failed)))
 	}
 	if err == nil {
@@ -182,12 +324,28 @@ func (h *Hub) useFor(bundles []*plugin.Bundle) (map[string][]plugin.Unmet, map[s
 		return nil, nil, err
 	}
 	for i, id := range on {
-		if failed[id] != "" {
+		if _, known := failed[id]; known {
 			continue
 		}
-		off := append(slices.Collect(maps.Keys(failed)), on[i+1:]...)
-		if _, err := try(off); err != nil {
-			failed[id] = err.Error()
+		for {
+			_, err := try(append(slices.Collect(maps.Keys(failed)), on[i+1:]...))
+			if err == nil {
+				break
+			}
+			if errors.Is(err, engine.ErrTimedOut) {
+				// 名指された物だけを組めない物にする。どの追加プラグインの計算か分からなければ、どれも組めない物にしない
+				named := timedOutPlugin(err)
+				if _, again := failed[named]; named == "" || again {
+					return nil, nil, err
+				}
+				failed[named] = failureOf(err, timedOutAssembly)
+				if named != id {
+					continue
+				}
+				break
+			}
+			failed[id] = failureOf(err, timedOutAssembly)
+			break
 		}
 	}
 	if unmet, err = try(slices.Collect(maps.Keys(failed))); err != nil {
@@ -239,14 +397,28 @@ func (h *Hub) replacePluginOn(b *plugin.Bundle) error {
 	}
 	if why, bad := a.failed[id]; bad {
 		h.unassemble()
-		return fmt.Errorf("the new version of %s cannot be assembled, so the installed one stays: %s", id, why)
+		return fmt.Errorf("the new version of %s cannot be assembled, so the installed one stays: %s", id, why.reason)
 	}
 	if unmet := a.unmet[id]; len(unmet) > 0 {
 		h.unassemble()
 		return fmt.Errorf("the new version of %s lacks what it depends on, so the installed one stays: %v", id, unmet)
 	}
+	before, settings := h.plugins, h.settings
 	delete(h.failed, id)
-	h.useAssembled(a, "")
+	out := h.useAssembled(a, "")
+	moved := slices.ContainsFunc(out.migrated, func(m engine.Migrated) bool { return m.Plugin == id })
+	// もう新しい版に移し替えて書いた物が在れば、前の版では読めないので、戻さずに新しい版を無効のまま残す
+	if why, bad := h.failed[id]; bad && !moved {
+		// 組んだあとにデータを確かめる計算が終わらなかった。無効に戻した設定も戻して、前の組に戻す
+		delete(h.failed, id)
+		if err := h.writeSettings(settings); err != nil {
+			return err
+		}
+		if err := h.usePlugins(before, ""); err != nil {
+			return err
+		}
+		return fmt.Errorf("the new version of %s cannot be used, so the installed one stays: %s", id, why.reason)
+	}
 	return nil
 }
 
@@ -291,9 +463,14 @@ func (h *Hub) ResetUiMapping() (bool, error) {
 
 // noteFailed は、追加プラグイン bundles で組んだときに、利用者が有効にしたのに組めなかった物 failed を、利用者の設定で無効に戻して覚える。
 // 前に組めなかった物は、利用者が無効のままにしている間は訳を覚えておく（行に出す。常駐が立て直すと消える。h.mu を持って呼ぶか、立つときに呼ぶ）
-func (h *Hub) noteFailed(bundles []*plugin.Bundle, failed map[string]string) {
+func (h *Hub) noteFailed(bundles []*plugin.Bundle, failed map[string]pluginFailure) {
 	if failed == nil {
-		failed = map[string]string{}
+		failed = map[string]pluginFailure{}
+	}
+	for _, id := range slices.Sorted(maps.Keys(failed)) {
+		if _, known := h.failed[id]; !known {
+			fmt.Fprintf(os.Stderr, "warning: plugin %s could not be assembled, so it is turned off: %s\n", id, failed[id].reason)
+		}
 	}
 	if _, err := h.turnPluginsOff(slices.Sorted(maps.Keys(failed))); err != nil {
 		fmt.Fprintln(os.Stderr, "engine: could not turn the plugins that could not be assembled off:", err)
@@ -357,7 +534,7 @@ func (h *Hub) usePlugins(next []*plugin.Bundle, by string) error {
 type assembled struct {
 	next   []*plugin.Bundle
 	unmet  map[string][]plugin.Unmet
-	failed map[string]string
+	failed map[string]pluginFailure
 	before []engine.Warning // 組む前の定義の warning
 }
 
@@ -378,67 +555,123 @@ func (h *Hub) assemblePlugins(next []*plugin.Bundle) (assembled, error) {
 // unassemble は、assemblePlugins で組んだエンジンを、h.plugins の組に戻す（h.mu を持って呼ぶ）
 func (h *Hub) unassemble() { h.engineBackTo(h.plugins) }
 
-// useAssembled は、assemblePlugins で組んだ物に h.plugins を差し替え、読めない物を移して、窓に知らせる（h.mu を持って呼ぶ）
-func (h *Hub) useAssembled(a assembled, by string) {
-	next, unmet, failed, before := a.next, a.unmet, a.failed, a.before
-	if err := h.checkAnnotations(); err != nil {
-		fmt.Fprintln(os.Stderr, "engine: could not check the annotations:", err)
-	}
-	if err := h.loadRoles(); err != nil {
-		fmt.Fprintln(os.Stderr, "engine: could not read the roles of the subjects:", err)
-	}
-	if err := h.syncKinds(); err != nil {
-		fmt.Fprintln(os.Stderr, "engine: could not tell the storage the kinds of records:", err)
-	}
-	if err := h.loadVisitorShown(); err != nil {
-		fmt.Fprintln(os.Stderr, "engine: could not read what visitor windows are shown:", err)
-	}
-	if err := h.checkRecords(); err != nil {
-		fmt.Fprintln(os.Stderr, "engine: could not check the records:", err)
-	}
-	if err := h.dropStrayRecipients(); err != nil {
-		fmt.Fprintln(os.Stderr, "engine: could not drop the annotations sent to no workroom:", err)
-	}
-	// 定義の warning は止めずに、新しく出たものだけ常駐のログ（標準エラー）に書く
-	for _, n := range h.engine.Warnings() {
-		if !slices.Contains(before, n) {
-			fmt.Fprintln(os.Stderr, "warning:", n)
+// useAssembled は、assemblePlugins で組んだ物に h.plugins を差し替え、読めない物を移して、窓に知らせる（h.mu を持って呼ぶ）。
+// 途中でデータを読む計算が終わらない追加プラグインは、無効に戻して組み直し、読み直す
+func (h *Hub) useAssembled(a assembled, by string) libraryChange {
+	stuck := map[string]pluginFailure{}
+	var out libraryChange
+	for {
+		kinds := h.kinds
+		err := h.readDataAssembled(a, stuck, &out)
+		if err == nil {
+			break
 		}
+		h.kinds, h.recordsStale = kinds, true // 種類の版を、途中で止めた回でなく、読む前の物と比べ直す
+		stuck[timedOutPlugin(err)] = failureOf(err, timedOutData)
+		off := maps.Clone(stuck)
+		maps.Copy(off, a.failed)
+		unmet, failed, err := h.useFor(a.next, off)
+		if err != nil {
+			// 終わらない物を無効に戻して、今の組に戻す（エンジンと設定と h.plugins を食い違わせない）
+			fmt.Fprintln(os.Stderr, "engine: could not reassemble the plugins:", err)
+			h.noteFailed(h.plugins, stuck)
+			h.unassemble()
+			back := assembled{next: h.plugins, unmet: h.unmet, failed: maps.Clone(stuck), before: a.before}
+			if err := h.readDataAssembled(back, stuck, &out); err != nil {
+				fmt.Fprintln(os.Stderr, "engine: could not check the data with the previous plugins:", err)
+			}
+			break
+		}
+		a.unmet, a.failed = unmet, failed
 	}
-	h.plugins = next
-	h.unmet = unmet
-	h.noteFailed(next, failed)
-	h.disabled = h.engine.Disabled()
-	h.forgetDroppedOf(next)
 	// ビルトインプラグインの版（常駐の版）は動いている間は変わらないので、比べる物には入れない（同じ id で版だけ違う追加プラグインへの入れ替えも知らせる）
 	if enabled := h.enabledLocked(h.engine.Enabled(), ""); !slices.Equal(enabled, h.enabled) {
 		h.enabled = enabled
 		h.tellPluginsChanged(nil)
 	}
-	h.loadSystemFolders()
-	// 読めない物を移し、読めるようになった物を戻す（窓は plugins の知らせで読み直すので、窓には知らせない）。そのあとのブックを確かめ直す
-	moved, returned, pages := h.settleLibrary(true)
-	migrated := h.takeRecordsMigrated(pages)
-	if err := h.checkBooksAndOutsidePages(); err != nil {
-		fmt.Fprintln(os.Stderr, "engine: could not check the books:", err)
-	}
 	h.runCatalog(catalogRebuilt)
 	h.pluginsVersion++
 	told := map[string]any{"version": h.pluginsVersion}
-	if len(moved) > 0 {
-		told["moved"] = moved
+	if len(out.moved) > 0 {
+		told["moved"] = out.moved
 	}
-	if returned > 0 {
-		told["returned"] = returned
+	if out.returned > 0 {
+		told["returned"] = out.returned
 	}
-	if len(migrated) > 0 {
-		told["migrated"] = migrated
+	if len(out.migrated) > 0 {
+		told["migrated"] = out.migrated
 	}
-	if by != "" && (len(moved) > 0 || returned > 0 || len(migrated) > 0) {
+	if by != "" && len(told) > 1 {
 		told["by"] = by
 	}
 	h.broadcast("plugins", told)
 	h.broadcastVisitors("plugins", map[string]any{"version": h.pluginsVersion}) // 読み直すだけ（移した物などは渡さない）
+	return out
+}
+
+// libraryChange は、組み直して書庫を整えたときに変わった物: 読めない物のフォルダへ移した物（訳ごとの数）と、戻した物の数と、版を移し替えた数
+type libraryChange struct {
+	moved    []MovedCount
+	returned int
+	migrated []engine.Migrated
+}
+
+// readDataAssembled は、useAssembled のうち、組んだ a で置き場所のデータを読んで確かめる 1 回分（変わった物を out に足す）。
+// 返す error は、まだ無効に戻していない（stuck に無い）追加プラグインの時間切れだけで、ほかの失敗はログに書いて進む
+func (h *Hub) readDataAssembled(a assembled, stuck map[string]pluginFailure, out *libraryChange) error {
+	var stopped error
+	// 計算 read を行い、続けるかを返す
+	skipped := false // 時間切れで飛ばした計算が在る（データを読みきれていないので、宛先の無いアノテーションを消さない）
+	step := func(failed string, read func() error) bool {
+		err := read()
+		skipped = skipped || errors.Is(err, engine.ErrTimedOut)
+		err = goOnPastTimeout(err, stuck)
+		if timedOutPlugin(err) != "" {
+			stopped = err
+			return false
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "engine: "+failed+":", err)
+		}
+		return true
+	}
+	if !step("could not check the annotations", h.checkAnnotations) ||
+		!step("could not read the roles of the subjects", h.loadRoles) ||
+		!step("could not tell the storage the kinds of records", h.syncKinds) ||
+		!step("could not read what visitor windows are shown", h.loadVisitorShown) ||
+		!step("could not check the records", h.checkRecords) ||
+		!step("could not drop the annotations sent to no workroom", func() error {
+			if skipped {
+				return nil
+			}
+			return h.dropStrayRecipients()
+		}) {
+		return stopped
+	}
+	// 定義の warning は止めずに、新しく出たものだけ常駐のログ（標準エラー）に書く
+	for _, n := range h.engine.Warnings() {
+		if !slices.Contains(a.before, n) {
+			fmt.Fprintln(os.Stderr, "warning:", n)
+		}
+	}
+	h.plugins = a.next
+	h.unmet = a.unmet
+	h.noteFailed(a.next, a.failed)
+	h.disabled = h.engine.Disabled()
+	h.forgetDroppedOf(a.next)
+	h.loadSystemFolders()
+	// 読めない物を移し、読めるようになった物を戻す（窓は plugins の知らせで読み直すので、窓には知らせない）。そのあとのブックを確かめ直す
+	settle := func() error {
+		moved, returned, pages, err := h.settleLibrary(true)
+		out.moved = append(out.moved, moved...)
+		out.returned += returned
+		out.migrated = engine.AddMigrated(out.migrated, h.takeRecordsMigrated(pages))
+		return err
+	}
+	if !step("could not settle the library", settle) || !step("could not check the books", h.checkBooksAndOutsidePages) {
+		return stopped
+	}
+	return nil
 }
 
 // enabledLocked は、有効のプラグイン ids の id と版: 追加プラグインは matomezu.json の version、ビルトインプラグインは builtin（h.mu を持って呼ぶ）

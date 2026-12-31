@@ -3,10 +3,12 @@
 // 押すと設定カテゴリ「プラグイン」へ移り、その行だけに絞る（入れ替えは、その行の［更新…］からいつものインストールの確かめを通る）。
 // 新しい版があれば［更新する］（確かめのダイアログを経て、常駐が版を上げる。できれば古い版の画面のダイアログが出る）。
 // 新しい版で立ったあとも、上げる途中でできなかった事があれば、その事とログを出す。
+// 更新で AI のプログラムが matomezu のフックを止めていれば、その事と直し方も出す（フックがまた動けば消える）。
 // 上げられなかったときと、画面から上げられないとき（入れた道具を見分けられない）は、
 // 端末で打つと更新するコマンド matomezu update（Windows で npm から入れたなら matomezu.cmd update）を［コピー］付きで出す
 
 import { useMemo, useState } from "react"
+import type { AiProgram } from "../../../store/host-state"
 import { useMessages } from "../../../ui/i18n"
 import { useMatomezuState } from "../../../ui/store-context"
 import { useSettings } from "../../../ui/view-hooks"
@@ -20,6 +22,7 @@ import { UserSettings } from "../settings/UserSettings"
 import { useScreenRegionRef } from "../stand/anchor-context"
 import { joinRefs } from "../utils/join-refs"
 import { shownTime } from "../utils/shown-time"
+import { CopyButton } from "../window-io/CopyButton"
 import { useCopied, useMatomezuCommand } from "../window-io/hooks"
 import {
   NO_LATEST,
@@ -29,6 +32,7 @@ import {
   type UpdateCheck,
   useBundledNewer,
   useCheckUpdate,
+  useHooksStopped,
   useRunUpdate,
   useUpdateLog,
   useUpdateStatus,
@@ -44,7 +48,9 @@ export function UpdateCategory() {
   const status = useUpdateStatus()
   const check = useCheckUpdate()
   const [checking, setChecking] = useState<Checking>("idle")
+  const hooksStopped = useHooksStopped()
   if (status === NO_UPDATE_STATUS) return <BundledNewerRow />
+  const updates = status.state === "newer" || status.run === "failed" || status.run === "running"
   const dev = status.state === "dev"
   const latest =
     status.state === "newer"
@@ -83,8 +89,15 @@ export function UpdateCategory() {
         {checking === "failed" && <span>{t("Could not check")}</span>}
       </SettingLine>
       <UserSettings settings={[UPDATE_CHECK.id]} />
-      {(status.state === "newer" || status.run === "failed" || status.run === "running") && (
-        <UpdateRow run={status.run} newer={status.state === "newer"} />
+      {(updates || hooksStopped.length > 0) && (
+        <SettingLine label={t("Updates")}>
+          <div className={styles.update}>
+            {updates && <UpdateRun run={status.run} newer={status.state === "newer"} />}
+            {hooksStopped.map(p => (
+              <HooksStopped key={p.id} program={p} />
+            ))}
+          </div>
+        </SettingLine>
       )}
       <BundledNewerRow />
     </>
@@ -117,6 +130,30 @@ function BundledNewerRow() {
   )
 }
 
+// 常駐が渡す、止まったフックを承認する所の名前（AiProgram の trustTip）ごとの文。知らない名前は出さない
+const TRUST_TIPS = new Map([
+  ["codex-desktop-hooks", "In the desktop app, trust them in Plugins → matomezu → Hooks of Codex"],
+] as const)
+
+// 「更新」の行の、AI のプログラム program が matomezu のフックを止めている事と、その直し方
+function HooksStopped({ program }: { program: AiProgram }) {
+  const t = useMessages(kit)
+  const tip = [...TRUST_TIPS].find(([name]) => name === program.trustTip)?.[1]
+  return (
+    <>
+      <strong className={styles.failed}>{t("{name} is not running matomezu's hooks", { name: program.title })}</strong>
+      <span>
+        {t("Type this in a terminal to trust them, then reopen the open {name} conversations", { name: program.title })}
+      </span>
+      <span className={styles.command}>
+        <code>{program.command}</code>
+        <CopyButton text={program.command} />
+      </span>
+      {tip && <span>{t(tip)}</span>}
+    </>
+  )
+}
+
 // 上げたときの出力: 見せていない・読めなかった・読んだ物
 type Log = { state: "hidden" } | { state: "failed" } | { state: "shown"; text: string }
 
@@ -125,8 +162,8 @@ const toEnd = (log: HTMLPreElement | null) => {
   if (log) log.scrollTop = log.scrollHeight
 }
 
-// 「更新」の行。run は画面から版を上げる様子、newer は新しい版があるか（無ければ、版は上がったが、できなかった事がある）
-function UpdateRow({ run, newer }: { run: UpdateCheck["run"]; newer: boolean }) {
+// 「更新」の行の、版を上げる所。run は画面から版を上げる様子、newer は新しい版があるか（無ければ、版は上がったが、できなかった事がある）
+function UpdateRun({ run, newer }: { run: UpdateCheck["run"]; newer: boolean }) {
   const t = useMessages(kit)
   const { label: copyLabel, copy } = useCopied()
   const command = `${useMatomezuCommand()} update`
@@ -152,37 +189,35 @@ function UpdateRow({ run, newer }: { run: UpdateCheck["run"]; newer: boolean }) 
     )
   }
   return (
-    <SettingLine label={t("Updates")}>
-      <div className={styles.update}>
-        {run !== NO_UPDATE_RUN && (
-          <span className={styles.command}>
-            <ActionButton primary disabled={run === "running"} onClick={() => setConfirming(true)}>
-              {run === "running" ? t("Updating…") : t("Update")}
-            </ActionButton>
-            {failed && (
-              <span className={styles.failed}>
-                {newer ? t("Could not update") : t("Some steps of the update failed")}
-              </span>
-            )}
-            {run === "failed" && <ActionButton onClick={onLog}>{t("Show the log")}</ActionButton>}
-          </span>
-        )}
-        {run === "failed" && log.state === "failed" && <span>{t("Could not read the log")}</span>}
-        {run === "failed" && log.state === "shown" && (
-          <pre ref={logRef} className={styles.log}>
-            {log.text.trim() || t("The log is empty")}
-          </pre>
-        )}
-        {(failed || run === NO_UPDATE_RUN) && (
-          <>
-            <span>{t("Type this in a terminal to update")}</span>
-            <span className={styles.command}>
-              <code>{command}</code>
-              <ActionButton onClick={() => copy(command)}>{copyLabel}</ActionButton>
+    <>
+      {run !== NO_UPDATE_RUN && (
+        <span className={styles.command}>
+          <ActionButton primary disabled={run === "running"} onClick={() => setConfirming(true)}>
+            {run === "running" ? t("Updating…") : t("Update")}
+          </ActionButton>
+          {failed && (
+            <span className={styles.failed}>
+              {newer ? t("Could not update") : t("Some steps of the update failed")}
             </span>
-          </>
-        )}
-      </div>
+          )}
+          {run === "failed" && <ActionButton onClick={onLog}>{t("Show the log")}</ActionButton>}
+        </span>
+      )}
+      {run === "failed" && log.state === "failed" && <span>{t("Could not read the log")}</span>}
+      {run === "failed" && log.state === "shown" && (
+        <pre ref={logRef} className={styles.log}>
+          {log.text.trim() || t("The log is empty")}
+        </pre>
+      )}
+      {(failed || run === NO_UPDATE_RUN) && (
+        <>
+          <span>{t("Type this in a terminal to update")}</span>
+          <span className={styles.command}>
+            <code>{command}</code>
+            <ActionButton onClick={() => copy(command)}>{copyLabel}</ActionButton>
+          </span>
+        </>
+      )}
       {confirming && (
         <Confirm
           message={t("Update matomezu?")}
@@ -193,6 +228,6 @@ function UpdateRow({ run, newer }: { run: UpdateCheck["run"]; newer: boolean }) 
           onCancel={() => setConfirming(false)}
         />
       )}
-    </SettingLine>
+    </>
   )
 }

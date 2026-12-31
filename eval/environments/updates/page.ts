@@ -1,21 +1,14 @@
 // 見回りの結果を、AI と OS の表にした HTML にする。並びは「全体の表」と同じ
 //   bun eval/environments/updates/page.ts <見張りが残した ai-updates.json>   HTML を標準出力に出す
-import { existsSync, readFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { type Step, STEPS } from "../tool/steps"
+import { STEPS } from "../tool/steps"
 import type { Found, Report } from "./check"
+import { localRuns, mergeRuns, type Runs } from "./runs"
 
 // 人が最後に動きを確かめた版（id ごと。checked.json）
 export type Checked = Record<string, string>
 export const readChecked = (): Checked => JSON.parse(readFileSync(join(import.meta.dir, "checked.json"), "utf8")) as Checked
-
-// 道具だけの通し（run.ts --auto --record）の、最後の結果（id ごと）。見張りの ai-updates.json と同じフォルダに置く
-export type Runs = Record<string, { version: string; failed: Step[]; at: string; commit: string }>
-export const RUNS = "ai-runs.json"
-export const readRuns = (dir: string): Runs => {
-  const file = join(dir, RUNS)
-  return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Runs) : {}
-}
 
 // 製品の --version の 1 行から、見回りの版と同じ形の版。Grok Build は配布の版を public に、Muse Code は（）に書く
 export const versionIn = (line: string): string =>
@@ -94,7 +87,7 @@ ${tableOf(report, checked, runs)}
 
 if (import.meta.main) {
   const file = process.argv[2] ?? ""
-  const { report } = JSON.parse(readFileSync(file, "utf8")) as { report?: Report }
+  const { report, runs } = JSON.parse(readFileSync(file, "utf8")) as { report?: Report; runs?: Runs }
   if (!report) throw new Error("見回りの結果がまだ無い")
-  console.log(pageOf(report, readChecked(), readRuns(dirname(file))))
+  console.log(pageOf(report, readChecked(), mergeRuns(localRuns(dirname(file)), runs ?? {})))
 }

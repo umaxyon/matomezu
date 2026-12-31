@@ -8,6 +8,7 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -74,21 +75,25 @@ func (h *Hub) allRows() (pages, folders []json.RawMessage) {
 // quiet なら窓に知らせない（起動の途中・窓が読み直す所）。そうでなければ、変えた行を changed で知らせる。
 // 移した・戻した物、足したシステムフォルダ、名前に番号を付けた物と、読めない物の warning（W032）が変わったときは、常駐のログに書く。失敗は止めず、失敗している間は warning（W033）を持つ
 // 返すのは、移した物を訳（番号と無いタイプと原因の定義のプラグイン）ごとに数えた物と、戻した物の数と、版を移し替えたページの数（窓が読み直したあとに知らせるため。失敗したときは何も移っていない）
+// timedOut は、整える計算が時間切れのときだけの error（W033 は、ほかの失敗と同じく持つ）
 // （h.mu を持って呼ぶか、起動の途中で呼ぶ）
-func (h *Hub) settleLibrary(quiet bool) (moved []MovedCount, returned int, migrated []engine.Migrated) {
+func (h *Hub) settleLibrary(quiet bool) (moved []MovedCount, returned int, migrated []engine.Migrated, timedOut error) {
 	pages, folders := h.allRows()
 	done, err := h.engine.SettleLibrary(pages, folders, h.settings, stamp(), settleSource{hubSource{h}})
 	if err != nil {
 		h.holdSettleFailure("engine", err)
-		return nil, 0, nil
+		if !errors.Is(err, engine.ErrTimedOut) {
+			err = nil
+		}
+		return nil, 0, nil, err
 	}
 	if done.Broken {
 		h.holdSettleFailure("broken", nil)
-		return nil, 0, nil
+		return nil, 0, nil, nil
 	}
 	if err := h.writeUnreadable(done.Pages, done.Folders, done.Records, quiet); err != nil {
 		h.holdSettleFailure("write", err)
-		return nil, 0, nil
+		return nil, 0, nil, nil
 	}
 	h.settleWarning = engine.Warning{}
 	h.unreadableOwners = done.Owners
@@ -111,7 +116,7 @@ func (h *Hub) settleLibrary(quiet bool) (moved []MovedCount, returned int, migra
 		fmt.Fprintf(os.Stderr, "moved %d page(s) to the version of the definitions of %s\n", m.Pages, m.Plugin)
 	}
 	holdLine(&h.unreadableWarning, done.Warning)
-	return movedCounts(done.Moved, done.Owners), len(done.Returned), done.Migrated
+	return movedCounts(done.Moved, done.Owners), len(done.Returned), done.Migrated, nil
 }
 
 // TakeStartMigrated は、起動したときに版を移し替えたページの数を返し、忘れる（最初にデータを読んだ、利用者の窓だけが知らせる）。

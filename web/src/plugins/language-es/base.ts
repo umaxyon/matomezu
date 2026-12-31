@@ -954,6 +954,10 @@ export const ES_BASE = {
     "⚠ No funciona: su dependencia {plugin} está desactivada",
   "@matomezu/base:⚠ Not working: its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ No funciona: su dependencia {plugin} es v{version}, que no cumple {range}",
+  "@matomezu/base:⚠ Turned off because it did not finish loading. Tell its maker":
+    "⚠ Se desactivó porque no terminó de cargarse. Avise a su autor",
+  "@matomezu/base:⚠ Turned off because checking your data with it did not finish. Tell its maker":
+    "⚠ Se desactivó porque la comprobación de sus datos con él no terminó. Avise a su autor",
   "@matomezu/base:⚠ It could not be turned on. Tell its maker. Ask the AI for the reason":
     "⚠ No se pudo activar. Avise a su autor. Pida el motivo a la IA",
   "@matomezu/base:⚠ Not working: its dependencies form a loop": "⚠ No funciona: sus dependencias forman un ciclo",
@@ -1295,6 +1299,13 @@ export const ES_BASE = {
   "@matomezu/base:Show the log": "Mostrar el registro",
   "@matomezu/base:Could not read the log": "No se pudo leer el registro",
   "@matomezu/base:The log is empty": "El registro está vacío",
+  "@matomezu/base:{name} is not running matomezu's hooks": "{name} no está ejecutando los hooks de matomezu",
+  "@matomezu/base:See how to fix it in Updates in the settings":
+    "Consulte cómo solucionarlo en «Actualizaciones», en los ajustes",
+  "@matomezu/base:Type this in a terminal to trust them, then reopen the open {name} conversations":
+    "Escriba esto en un terminal para confiar en ellos y vuelva a abrir las conversaciones abiertas de {name}",
+  "@matomezu/base:In the desktop app, trust them in Plugins → matomezu → Hooks of Codex":
+    "En la aplicación de escritorio, confíe en ellos en Plugins → matomezu → Hooks de Codex",
   "@matomezu/base:Type this in a terminal to update": "Escriba esto en un terminal para actualizar",
   "@matomezu/base:Database": "Base de datos",
   "@matomezu/base:See database.json. SQLite and PostgreSQL can be used":

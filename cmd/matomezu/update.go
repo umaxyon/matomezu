@@ -83,7 +83,9 @@ type updater struct {
 	// findAll は、PATH にある名前 name の実行ファイルの全部（PATH の順。同じ実体は 1 つに）
 	findAll func(string) []string
 	run     func(name string, args ...string) error
-	output  func(name string, args ...string) (string, error)
+	// runNoInput は、端末の入力を渡さずに流す（pnpm は、入力があると、待ちの中の版を利用者の設定に書き足して入れるかを聞く）
+	runNoInput func(name string, args ...string) error
+	output     func(name string, args ...string) (string, error)
 	// pluginInstalled は、AI のプログラム ai（claude・codex）に matomezu のプラグインが入っているか
 	pluginInstalled func(ai, executable string) bool
 	// installedWithoutProgram は、AI のプログラムのコマンドが無くても、部品が入っていると分かるか（デスクトップアプリに別に入れる部品か、ファイルで置いた部品）
@@ -92,6 +94,8 @@ type updater struct {
 	partsInstalled func(c aiClient) bool
 	// restartServer は、古い常駐を新しい版で立て直す（立っていなければ何もしない）
 	restartServer func() error
+	// tellHooks は、部品を入れ直した AI のプログラムが、変わったフックを止めているかを、立て直した常駐に知らせる
+	tellHooks func(ai aiClient, executable string)
 	// forgetPaneKeys は、内蔵ブラウザのタブの鍵を無効にする（入れ替える間は、matomezu のコマンドが無いことがある）
 	forgetPaneKeys func()
 	// updateApp は、install.ps1 で入れた本体を、版 from より新しい版があれば置き直す
@@ -121,6 +125,11 @@ func (c *updateCmd) Run() error {
 			cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 			return cmd.Run()
 		},
+		runNoInput: func(name string, args ...string) error {
+			cmd := exec.Command(name, args...)
+			cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+			return cmd.Run()
+		},
 		output: func(name string, args ...string) (string, error) {
 			cmd := exec.Command(name, args...)
 			cmd.Stderr = os.Stderr
@@ -138,6 +147,7 @@ func (c *updateCmd) Run() error {
 		installedWithoutProgram: installedWithoutProgram,
 		partsInstalled:          func(c aiClient) bool { return c.parts.installed() },
 		restartServer:           restartOlderServer,
+		tellHooks:               func(ai aiClient, executable string) { ai.plugin().tellHooks(executable) },
 		forgetPaneKeys:          forgetPaneKeys,
 		modules:                 filepath.Dir(os.Getenv(packageDirEnv)),
 		newest: func() (string, error) {
@@ -201,6 +211,7 @@ func (u updater) finish(in installer, from, to string) error {
 		return errors.New("other matomezu of other versions are found")
 	}
 	var failures []error
+	placed := map[string]string{} // 部品を入れ直した AI のプログラムの名前 → 実行ファイル
 	for _, ai := range aiClients {
 		if !withPlugin(ai) {
 			continue
@@ -217,6 +228,9 @@ func (u updater) finish(in installer, from, to string) error {
 		if err := u.run(self, install...); err != nil {
 			failures = append(failures, fmt.Errorf("the plugin for %s: %w", program, err))
 		}
+		if executable != "" {
+			placed[ai.name] = executable
+		}
 	}
 	for _, ai := range aiClients {
 		if ai.parts == nil {
@@ -232,6 +246,11 @@ func (u updater) finish(in installer, from, to string) error {
 	}
 	if err := u.restartServer(); err != nil {
 		failures = append(failures, fmt.Errorf("the server: %w", err))
+	}
+	for _, ai := range aiClients {
+		if executable := placed[ai.name]; executable != "" {
+			u.tellHooks(ai, executable)
+		}
 	}
 	left := u.leftOlder(in, to)
 	if left != nil {
@@ -259,16 +278,42 @@ func (u updater) leftOlder(in installer, to string) error {
 	return fmt.Errorf("matomezu %s is out, but %s installed %s.", newest, in.name, to)
 }
 
-// installCmd は、新しい版を入れるコマンド。pnpm は latest と頼むと、出て間もない版を黙って飛ばし、前の版に戻すこともあるので、版を名指しする（レジストリに聞けなければ latest のまま）
+// installCmd は、新しい版を入れるコマンド。pnpm は latest と頼むと、出て間もない版を黙って飛ばし、前の版に戻すこともあるので、版を名指しする（レジストリに聞けなければ latest のまま）。
+// pnpm は、待つはずの版を名指しで入れると、その版を利用者の設定の minimumReleaseAgeExclude に書き足す（pnpm 11 では、利用者が書いた一覧が効かなくなる）。
+// 利用者が待ち時間を決めていなければ、この 1 回だけ待たない（書き足さない）。決めていれば、待ちの中の版は書き足さずに断らせる
 func (u updater) installCmd(in installer) []string {
 	if in.name != "pnpm" {
 		return in.cmd
 	}
-	newest, err := u.newest()
-	if err != nil {
-		return in.cmd
+	wait := "--config.minimum-release-age-strict=true"
+	if u.pnpmWaitUnset() {
+		wait = "--config.minimum-release-age=0"
 	}
-	return []string{"pnpm", "add", "-g", "matomezu@" + newest}
+	want := "latest"
+	if newest, err := u.newest(); err == nil {
+		want = newest
+	}
+	return []string{"pnpm", "add", "-g", wait, "matomezu@" + want}
+}
+
+// pnpmWaitUnset は、出て間もない版を待つ決まりを、利用者が pnpm の設定で決めていないか（聞けない・読めない答えなら偽）。
+// グローバルに入れる物だけに効く設定（グローバルのフォルダの pnpm-workspace.yaml）は、そのフォルダで聞かないと答えに出ない
+func (u updater) pnpmWaitUnset() bool {
+	dir, err := u.output("pnpm", "root", "-g")
+	if err != nil || dir == "" {
+		return false
+	}
+	// pnpm 10 までは、その中の node_modules を答える
+	if filepath.Base(dir) == "node_modules" {
+		dir = filepath.Dir(dir)
+	}
+	age, err := u.output("pnpm", "-C", dir, "config", "get", "minimumReleaseAge")
+	if err != nil || age != "undefined" {
+		return false
+	}
+	// 時間を決めずに true とだけ書いた人は、pnpm の既定の時間を守らせたい人
+	strict, err := u.output("pnpm", "-C", dir, "config", "get", "minimumReleaseAgeStrict")
+	return err == nil && (strict == "undefined" || strict == "false")
 }
 
 // install は、入れた道具 in で新しい版を入れる
@@ -283,7 +328,11 @@ func (u updater) install(in installer, from string) error {
 	args := u.installCmd(in)
 	cmd := strings.Join(args, " ")
 	fmt.Fprintf(u.out, "Updating matomezu with %s: %s\n", in.name, cmd)
-	if err := u.run(args[0], args[1:]...); err != nil {
+	run := u.run
+	if in.name == "pnpm" {
+		run = u.runNoInput
+	}
+	if err := run(args[0], args[1:]...); err != nil {
 		return fmt.Errorf("%s: %w%s", cmd, err, u.stoppedNpm(in))
 	}
 	return nil

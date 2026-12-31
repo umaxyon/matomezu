@@ -73,11 +73,10 @@ test("凪・活版・果実の紙と塗りには明暗どちらでも逆の明�
   const store = newStore()
   for (const theme of ["calm", "letterpress", "fruit"]) {
     expect(updatePage(store, { [THEME]: `@matomezu/base:${theme}` }).ok).toBe(true)
-    const values = pageTokens(store.catalog.core, page(store))
-    const tokens = shadesIn(values, pageSchemeOf(values.paper))
+    const tokens = pageTokens(store.catalog.core, page(store))
     for (const shade of ["light", "dark"] as const) {
       const light = (key: string) => isLight(tokens[key]![shade])
-      expect(light("paper")).toBe(theme === "calm" || shade === "light")
+      expect(light("paper")).toBe(shade === "light")
       expect(light("text")).not.toBe(light("paper"))
       expect(light("text")).not.toBe(light("fill"))
       for (const role of PALETTE) expect(light(`palette.${role}.ink`)).not.toBe(light(`palette.${role}`))
@@ -103,18 +102,4 @@ test("@matomezu/base:book-update でブックの名前を変える。前後の�
   expect(update(store, { title: "   " }).ok).toBe(false)
   expect(update(store, { title: "" }).ok).toBe(false)
   expect(book(store).title).toBe("新しい名前")
-})
-
-test("凪は白い紙に濃い字と線を使い、暗い紙を指定すると明るい字と線を使う", () => {
-  const store = newStore()
-  for (const paper of ["#ffffff", "#0f172a"]) {
-    if (paper !== "#ffffff") expect(updatePage(store, { [PAPER]: paper }).ok).toBe(true)
-    const tokens = pageTokens(store.catalog.core, page(store))
-    expect(tokens.paper).toEqual({ light: paper, dark: paper })
-    const resolved = shadesIn(tokens, pageSchemeOf(tokens.paper))
-    for (const color of [resolved.text!, resolved.line!]) {
-      expect(color.light).toBe(color.dark)
-      expect(isLight(color.light)).not.toBe(isLight(paper))
-    }
-  }
 })
