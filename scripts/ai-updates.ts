@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { Found, Report } from "../eval/environments/updates/check"
-import { readChecked, tableOf } from "../eval/environments/updates/page"
+import { readChecked, readRuns, tableOf } from "../eval/environments/updates/page"
 import { queueDir } from "./merge-queue"
 import { MANAGER, type Message, resultsDir, TESTER, writeAtomic, writeResult } from "./request-store"
 
@@ -114,7 +114,7 @@ const PAGE_ASK = "-ai-updates-page"
 
 // 表の中身が変わっていれば、書き直しの頼みをテスター宛てに 1 つ置く（送っていない古い頼みは消す）。返すのは今の表の印
 function askPage(common: string, report: Report, shown: string | undefined, now: number): string {
-  const mark = Bun.hash(tableOf(report, readChecked())).toString(16)
+  const mark = Bun.hash(tableOf(report, readChecked(), readRuns(queueDir(common)))).toString(16)
   if (mark === shown) return mark
   const dir = resultsDir(common)
   for (const f of existsSync(dir) ? readdirSync(dir) : [])

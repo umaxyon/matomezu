@@ -110,6 +110,7 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 - 気づけるのは、名前が消えた事だけ。名前が同じで動きだけが変わった事には気づけない
 - 前の回と版も名前の一覧も同じ物は、取り直さない
 - 結果の表は、書庫のブック「AI の新しい版の見回り」にある。中身が変わると、見張りがテスターに書き直しを頼む（`.claude/tester.md` の「見回りの表」）
+- 新しい版で通しを流すときは、`run.ts <名前> --auto --record` とする。結果が表の「通し」に出る（git の共通 dir の `merge-queue/ai-runs.json` に残り、次に見張りが読んだときに表の書き直しが頼まれる）。試しの回では `--record` を付けない
 - 人が新しい版で動きを確かめたら、`updates/checked.json` のその id の版を書き直す（確かめた中身は `docs/manual-checks.md` に書く）。main に入ると、表の「人」と色が変わる
 
 手元で流す（配布物は 1 つ 100〜750 MB。終わったら消す）:
