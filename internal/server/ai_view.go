@@ -31,7 +31,7 @@ func (o Options) aiView(w http.ResponseWriter, r *http.Request) {
 	// 見えているブックスクリーンが無く、後ろに隠れているブックスクリーンを hidden に分けている間は、一番上に awaiting を置かない（hidden の中だけ）
 	if _, covered := view["hidden"]; !covered {
 		if err := withAwaiting(view); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			readFailed(w, err)
 			return
 		}
 	}
@@ -40,7 +40,7 @@ func (o Options) aiView(w http.ResponseWriter, r *http.Request) {
 		var hidden map[string]json.RawMessage
 		if json.Unmarshal(raw, &hidden) == nil && hidden != nil {
 			if err := withAwaiting(hidden); err != nil {
-				http.Error(w, err.Error(), http.StatusInternalServerError)
+				readFailed(w, err)
 				return
 			}
 			view["hidden"], _ = json.Marshal(hidden)
@@ -51,7 +51,7 @@ func (o Options) aiView(w http.ResponseWriter, r *http.Request) {
 		if json.Unmarshal(raw, &also) == nil {
 			for _, s := range also {
 				if err := withAwaiting(s); err != nil {
-					http.Error(w, err.Error(), http.StatusInternalServerError)
+					readFailed(w, err)
 					return
 				}
 			}

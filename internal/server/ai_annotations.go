@@ -273,12 +273,12 @@ func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
 	awaitAs := awaitingFor(workroom)
 	all, briefs, err := o.Hub.AIAnnotationsWithBriefs()
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		readFailed(w, err)
 		return
 	}
 	bookAnnotations, err := o.Hub.AIBookAnnotations(nil)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		readFailed(w, err)
 		return
 	}
 	// 待つ物の付いた所: ステージエントリ（entry）か、レコード（record。view の records と同じく、kind はレコードの種類）のどちらか
