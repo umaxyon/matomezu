@@ -6,6 +6,7 @@
 //     ユーザーが確かめたリリースの本文のページ（main の worktree の開発の常駐のマークダウンのページ）の文で、origin/main の先頭に注釈付きのタグを付けて push する。
 //     プラグイン API の版の上げ方が公開の npm の一番新しい SDK から 1 つだけでなければ止める。その SDK から名指してよい id が消えたのに壊す変更の上げ方でないときと、消えた文言の鍵が本文に載っていないときも止める。型が同じなのに上げた回（意味だけを変えた）は --raise-reason で訳を言うと通る。
 //     配る物の既知の脆弱性（release/scan-vulns.ts）があるか、調べられなければ止める。開発だけに使う外のライブラリの物は知らせるだけ。ユーザーがその回のリリースで名指しで認めた物だけを --accept-vuln で通す（--draft でも調べて知らせる）
+//     GitHub の environment release に承認者が無ければ止める（release/environment.ts）
 //     push で .github/workflows/release.yml が動く（npm に出す前に environment release でユーザーの承認を待つ）
 //   bun scripts/release.ts --check <タグ> --main <ref> / --check-form <タグ>
 //     release.yml の初めの段が流す（形・前の版より大きいか・main に入っているか / 形だけ）
@@ -16,6 +17,7 @@ import { PLUGIN_SDK_NAME } from "./npm-pack/manifest"
 import { npmAt, publishedSdk, publishedSdkVersions } from "./npm-pack/registry"
 import { buildPluginSdk, pluginApiVersion, sdkDifferences } from "./plugin-sdk"
 import { goneIds, messageKeysOfSdk, publicIdsOfSdk } from "./public-ids"
+import { approvalProblem, readEnvironments } from "./release/environment"
 import { readNotesPage } from "./release/notes-page"
 import { scanVulns } from "./release/scan-vulns"
 import { goneKeyLines, goneKeysProblem, latestVersion, sdkVersionProblem } from "./release/sdk-version"
@@ -157,6 +159,14 @@ const problem = versionProblem(tag as string, previous)
 if (problem) fail(problem)
 if (untested) fail(untested)
 if (git(repo, "ls-remote", "--tags", "origin", `refs/tags/${tag}`) !== "") fail(`${tag} is already on origin`)
+const approval = (() => {
+  try {
+    return approvalProblem(readEnvironments())
+  } catch (e) {
+    return errorText(e)
+  }
+})()
+if (approval) fail(approval)
 
 const main = mainWorktree(repo) ?? fail("main の worktree が無い（リリースの本文のページは main の開発の常駐から読む）")
 const text = readNotesPage(join(main as string, ".dev-home"), page as string)
