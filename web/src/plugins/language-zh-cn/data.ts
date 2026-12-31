@@ -112,6 +112,7 @@ export const ZH_CN_DATA = {
   "@matomezu/data:Dataset cells": "数据集单元格",
   "@matomezu/data:No columns yet": "尚无列",
   "@matomezu/data:Could not write the cells": "无法写入单元格",
+  "@matomezu/data:This row is no longer there": "此行已不存在",
   "@matomezu/data:Some pasted cells are not numbers": "不是数字的文本无法粘贴到数字列",
   "@matomezu/data:Fill the added row first": "请先填写新增行中不可为空的单元格",
   "@matomezu/data:Type in cell": "在单元格中输入",

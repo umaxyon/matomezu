@@ -383,6 +383,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       // 中身を持つステージエントリを名乗る（hold.ts。つなぐたびに作る。答えは確かめた状態に当てる）
       const holding = createHolding(net, {
         client: () => client,
+        link: () => watch.link(),
         entries: () => next.heldEntries(),
         records: () => confirmed.recordsToHold(next.state.getState().askedRecords, queue.count() > 0),
         paused: () => next.windowOnly(),
