@@ -94,7 +94,6 @@ func (h *Hub) TakeRefresh(session string) (refreshDue, error) {
 		for l := range h.wakeLines {
 			if h.lendsTo(l, h.participantNotes[id]) && !h.wakeAbsent[id][l.id] {
 				h.waitForClearLocked(id, l)
-				break
 			}
 		}
 	}
@@ -229,9 +228,9 @@ const watchCompactFailedText = noticeHead + compactFailedText
 // watchCompactShortenedText は、頼んだ会話のコンパクトで、AI のプログラムが会話を要約できずに短く切り詰めたとき、会話へ 1 度だけ送る知らせの文
 const watchCompactShortenedText = noticeHead + "You asked for your conversation to be compacted, but your AI program could not summarize it and cut it short instead. Tell the user, in the user's language: the conversation could not be summarized, so the AI program cut it short, and some details may be missing. Read again what you need for your work before you go on."
 
-// pendingClear は、クリアを頼んだときの通り道 line と、その結果を待つ間のターンの様子
+// pendingClear は、クリアを頼んだときの通り道と、その結果を待つ間のターンの様子
 type pendingClear struct {
-	line   *wakeLine
+	lines  []*wakeLine
 	ended  bool // 結果が来る前に、ほかの文のターンが終わった（次のターンが始まるまで）
 	waited bool // ターンの終わりに、結果が来るのを 1 度待った
 }
@@ -241,7 +240,11 @@ func (h *Hub) waitForClearLocked(id string, l *wakeLine) {
 	if h.clearing == nil {
 		h.clearing = map[string]*pendingClear{}
 	}
-	h.clearing[id] = &pendingClear{line: l}
+	if h.clearing[id] == nil {
+		h.clearing[id] = &pendingClear{}
+	}
+	c := h.clearing[id]
+	c.lines = append(c.lines, l)
 }
 
 // clearingInPlaceLocked は、参加者 id の会話を同じ会話のまま空にする頼みを、つながっている watch 側に流して結果を待っているなら、その様子（なければ nil。h.mu を持って呼ぶ）
@@ -251,7 +254,7 @@ func (h *Hub) clearingInPlaceLocked(id string) *pendingClear {
 		return nil
 	}
 	lent := h.participantNotes[id].RefreshLent
-	if _, live := h.wakeLines[c.line]; !live || lent.Mode != aiwire.RefreshClear || lent.ClearIn != aiwire.ClearInSame {
+	if lent.Mode != aiwire.RefreshClear || lent.ClearIn != aiwire.ClearInSame {
 		return nil
 	}
 	return c

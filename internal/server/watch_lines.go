@@ -165,7 +165,8 @@ func (h *Hub) closeWakesLocked(w *wakeLine) {
 	}
 	delete(h.wakeLines, w)
 	for id, c := range h.clearing {
-		if c.line == w {
+		c.lines = slices.DeleteFunc(c.lines, func(l *wakeLine) bool { return l == w })
+		if len(c.lines) == 0 {
 			delete(h.clearing, id)
 			h.signalWakes(id)
 		}

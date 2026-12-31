@@ -1297,3 +1297,36 @@ func joinedWithSession(t *testing.T, base, link, host, session, workroom string)
 	}
 	return got.Participant
 }
+
+// フックがクリアを受け取ったときの通り道が複数あれば、最後の 1 本が切れるまで旧会話へ流さない
+func TestRefreshFromHookWaitsForAllOriginalLines(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	noticeOf(t, s.URL, a)
+	call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"SA","refreshable":true}`, nil)
+	open := func() *wakeLine { return hub.OpenWakesWith("100", "", "SA", WakeLimits{}) }
+	first, second := open(), open()
+	as := map[string]string{aiwire.ParticipantHeader: a}
+	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:refresh-request","args":{}}`, as); !strings.HasPrefix(got, `{"ok":true`) {
+		t.Fatal(got)
+	}
+	if due, err := hub.TakeRefresh("SA"); err != nil || due.Mode != aiwire.RefreshClear {
+		t.Fatalf("take = %+v, %v", due, err)
+	}
+	later := open()
+	defer hub.CloseWakes(later)
+	hub.mu.Lock()
+	defer hub.mu.Unlock()
+	if !hub.refreshingOnWatchLocked(a) {
+		t.Fatal("not waiting during clear")
+	}
+	hub.closeWakesLocked(first)
+	if !hub.refreshingOnWatchLocked(a) {
+		t.Fatal("one original line is still connected")
+	}
+	hub.closeWakesLocked(second)
+	if hub.refreshingOnWatchLocked(a) {
+		t.Fatal("a later connection cannot keep the clear pending")
+	}
+}
