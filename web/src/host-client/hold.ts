@@ -20,7 +20,8 @@ type Held = { entries?: readonly string[]; records: readonly RecordAt[] }
 export function createHolding(
   net: Net,
   deps: {
-    client: () => string // 今のつながりの番号（つながっていなければ空）
+    client: () => string // 常駐が振った、今のつながりの窓の id（つながっていなければ空）
+    link: () => number // 今のつながりの番号（つなぎ直すたびに増える。窓の id は、常駐を起動し直すと前と同じ物になることがある）
     entries: () => readonly string[] // 窓が中身を持つステージエントリ
     records: () => readonly RecordAt[] // 窓が中身を持つレコード（常駐に在る物だけ）
     paused: () => boolean // ステージエントリを名乗り直さない間か（窓の中だけの書き込みの間。窓の中だけで作った物の id を常駐に渡さない）
@@ -32,14 +33,15 @@ export function createHolding(
     applied: (asked: Held, answer: HoldAnswer, current: boolean) => void
   },
 ): { tell: () => void; stop: () => void } {
-  // 答えを受けた名乗り（entries と records は、比べるための字。entries は、つながり client で名乗り終えていなければ null）
-  let heldAs: { client: string; entries: string | null; records: string } | null = null
+  // 答えを受けた名乗り（entries と records は、比べるための字。entries は、つながり link で名乗り終えていなければ null）
+  let heldAs: { link: number; entries: string | null; records: string } | null = null
   let holding = false
   let stopRetry = () => {} // 名乗り直すまでの待ちを止める
   const tell = () => {
     const client = deps.client()
     if (holding || !client) return
-    const before = heldAs?.client === client ? heldAs : { entries: null, records: "[]" }
+    const link = deps.link()
+    const before = heldAs?.link === link ? heldAs : { entries: null, records: "[]" }
     const records = deps.records()
     const entries = deps.paused() ? undefined : deps.entries()
     const now = { entries: entries && JSON.stringify(entries), records: JSON.stringify(records) }
@@ -81,14 +83,14 @@ export function createHolding(
         if (!res.ok) return refused(`status ${res.status}`)
         const answer = HOLD_ANSWER.parse(await res.json())
         // 答えの前につなぎ直した: 新しいつながりで名乗り直す
-        if (as !== deps.client()) return settled()
+        if (link !== deps.link()) return settled()
         const current =
           JSON.stringify(deps.records()) === now.records &&
           (asked.entries === undefined || JSON.stringify(deps.entries()) === now.entries)
         deps.applied(asked, answer, current)
         // 待つ間に持つ物を変えたら、ステージエントリも次に名乗り直す（手放した中身を、その答えで戻す）
         const told = asked.entries === undefined ? before.entries : (now.entries ?? null)
-        heldAs = { client: as, entries: current ? told : null, records: now.records }
+        heldAs = { link, entries: current ? told : null, records: now.records }
         settled()
       })
       .catch(e => refused(e instanceof Error ? e.message : String(e)))

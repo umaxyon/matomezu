@@ -51,6 +51,18 @@ export function shownRows(table: DatasetTable, added: SheetState["added"]): Show
   return rows
 }
 
+// 行のメニューを開いた行: 表の行（id）か、画面だけの足した行か、行の無い表の先頭。
+// 開いている間にほかの窓や AI が行を足すか消すと位置はずれるので、位置では覚えない
+export type RowRef = { id: string } | "added" | "start"
+export const rowRefOf = (row: ShownRow): RowRef => (row.added ? "added" : { id: row.id })
+
+// 行 ref の、見せる行の中の今の位置（もう無ければ ROW_GONE）
+export const ROW_GONE = -1
+export const positionOf = (s: SheetState, table: DatasetTable, ref: RowRef): number =>
+  ref === "start"
+    ? 0
+    : shownRows(table, s.added).findIndex(r => (r.added ? ref === "added" : ref !== "added" && r.id === ref.id))
+
 // 決めた字 text の、列 c のセル（数の列の空は 0）
 const cellValue = (c: DraftColumn | undefined, text: string): Cell =>
   c?.type === "number" ? (parseNumber(text) ?? 0) : text

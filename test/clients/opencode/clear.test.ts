@@ -34,6 +34,7 @@ function trial() {
   const client = {
     session: {
       get: async () => here,
+      active: async () => ({}),
       create: async (input: unknown) => {
         expect(input).toEqual(here)
         return { id: "new" }

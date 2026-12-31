@@ -45,7 +45,7 @@ import {
 import { DATASET, tableOf } from "../dataset"
 import { cellOk, type DraftColumn, pasteInCell, toDraft } from "../draft"
 import { ImportModal } from "../ImportModal"
-import { DATASET_SHEET, NO_ADDED, type SheetState, type ShownRow, shownRows, startSheet } from "../sheet"
+import { DATASET_SHEET, NO_ADDED, rowRefOf, type SheetState, type ShownRow, shownRows, startSheet } from "../sheet"
 import { MAX_CELL_CHARS } from "../table"
 import styles from "./DatasetView.module.css"
 import { SheetTable } from "./SheetTable"
@@ -110,7 +110,7 @@ function DatasetBody({ page }: { page: ItemPage }) {
       )}
       {writable && table.columns.length > 0 && table.rows.length === 0 && sheet.added === NO_ADDED && (
         <div className={styles.firstRow}>
-          <ActionButton raised onClick={() => firstRow.run({ row: 0 })}>
+          <ActionButton raised onClick={() => firstRow.run({ row: "start" })}>
             ＋ {t("Add row")}
           </ActionButton>
         </div>
@@ -152,9 +152,12 @@ function SheetView({
   const type = useCommand(DATASET_SHEET_TYPE.id)
   const settleCell = useCommand(DATASET_SHEET_SETTLE.id)
   const enter = useCommand(DATASET_SHEET_EDIT.id)
-  const menu = useRef(openMenu)
-  menu.current = openMenu
-  const openRowMenu = useCallback((e: MouseEvent, i: number) => menu.current(e, { row: i }), [])
+  const menu = useRef({ openMenu, rows })
+  menu.current = { openMenu, rows }
+  const openRowMenu = useCallback((e: MouseEvent, i: number) => {
+    const row = menu.current.rows[i]
+    if (row) menu.current.openMenu(e, { row: rowRefOf(row) })
+  }, [])
   const { cell, entered } = sheet
   const text = entered === "none" ? (rows[cell.row]?.cells[cell.col] ?? "") : sheet.text
   const bad = rows[cell.row] !== undefined && !cellOk(columns[cell.col], text)

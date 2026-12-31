@@ -445,3 +445,30 @@ test("送った物の答えを待つ間に押したステージの元に戻す�
   expect(restores()).toHaveLength(1)
   expect(store.state.getState().history.b1).toMatchObject({ undo: [], redo: [{}] })
 })
+
+test("ほかのブックの中身を持たない窓でも、持っているブックの元に戻す・やり直すは画面で先に行う（すぐ後の編集は、戻したあとの状態の上で行う）", async () => {
+  const { store, sent } = observed()
+  place(store, 40, "一")
+  await settled()
+  expect(store.actions.command("s1", "@matomezu/base:undo")).toBe(true)
+  expect(captionsOf(store)).toEqual([])
+  expect(store.state.getState().busy).toBe(false)
+  place(store, 300, "二")
+  expect(captionsOf(store)).toEqual(["二"])
+  await settled()
+  expect(sent.map(b => b[0]?.action)).toEqual([PLACE, "@matomezu/base:history-revert", PLACE])
+  expect(sent[1]![0]?.notAhead).toBeUndefined()
+})
+
+test("画面で先に行った元に戻すを常駐が断ったら、画面の履歴の段は戻せる側に戻る", async () => {
+  const { store } = observed(bulk =>
+    bulk[0]?.action === "@matomezu/base:history-revert" ? { ok: false, reason: "refused" } : { ok: true },
+  )
+  place(store, 40, "一")
+  await settled()
+  const [step] = store.state.getState().history.b1!.undo
+  store.actions.command("s1", "@matomezu/base:undo")
+  expect(store.state.getState().history.b1).toMatchObject({ undo: [], redo: [step] })
+  await answered()
+  expect(store.state.getState().history.b1).toMatchObject({ undo: [step], redo: [] })
+})

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { execFileSync } from "node:child_process"
-import { mkdtempSync, rmSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { tagRelease, tagText } from "../../scripts/release/tag"
@@ -21,4 +21,11 @@ test("タグの文は、# で始まる見出しも空の行も一字も変えず
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test("release.yml の Releases を作る段は、タグの文を読む前に、注釈付きのタグを手元に取る", () => {
+  const job = readFileSync(".github/workflows/release.yml", "utf8").split("\n  release:\n")[1] ?? ""
+  const at = ["uses: actions/checkout@", "git fetch --force", "--notes-from-tag --title"].map(s => job.indexOf(s))
+  expect(at.every(i => i >= 0)).toBe(true)
+  expect(at).toEqual([...at].sort((a, b) => a - b))
 })

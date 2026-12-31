@@ -113,6 +113,7 @@ export const IT_DATA = {
   "@matomezu/data:Dataset cells": "Celle del set di dati",
   "@matomezu/data:No columns yet": "Ancora nessuna colonna",
   "@matomezu/data:Could not write the cells": "Impossibile scrivere le celle",
+  "@matomezu/data:This row is no longer there": "Questa riga non c'è più",
   "@matomezu/data:Some pasted cells are not numbers": "Non si può incollare testo non numerico in una colonna numerica",
   "@matomezu/data:Fill the added row first": "Prima compila le celle obbligatorie della riga aggiunta",
   "@matomezu/data:Type in cell": "Scrivi nella cella",
