@@ -129,15 +129,16 @@ function gh(cwd: string, args: string[]): Promise<string> {
   })
 }
 
-// main の回のうち、プルリクエストが起こした物を除いた id（新しい順）。
-// フォークのプルリクエストは、ワークフローを書き換えて、同じ名前の結果を残せる
+// フォークのプルリクエストは、main という名前の枝でワークフローを書き換え、同じ名前の結果を残せる。main でだけ始まる event に絞る
+const OURS = ["schedule", "workflow_run", "workflow_dispatch"]
+// main の回の id（新しい順）
 async function runsOf(cwd: string, workflow: string, status: string): Promise<number[]> {
   const list = ["run", "list", "--workflow", workflow, "--branch", "main", "--status", status, "--limit", "20"]
   const got = JSON.parse(await gh(cwd, [...list, "--json", "databaseId,event"])) as {
     databaseId: number
     event: string
   }[]
-  return got.filter(r => r.event !== "pull_request").map(r => r.databaseId)
+  return got.filter(r => OURS.includes(r.event)).map(r => r.databaseId)
 }
 
 async function download(cwd: string, run: number, artifact: string, file: string): Promise<unknown> {

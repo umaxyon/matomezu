@@ -1,4 +1,4 @@
-// 端末版の製品に共通の形: matomezu の試しの場所で 端末の画面に開き、道具が窓に打つ。違う所は Terminal に書く
+// 端末版の製品に共通の形: matomezu の試しの場所で端末の画面に開き、道具が窓に打つ。違う所は Terminal に書く
 import { mkdirSync } from "node:fs"
 import { join } from "node:path"
 import { howToOpen, inWindow, type Known, screenOf, shows, typeIn } from "../tool/terminal-window"

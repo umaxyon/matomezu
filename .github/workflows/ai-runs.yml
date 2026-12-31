@@ -23,7 +23,7 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event != 'pull_request' &&
+      (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'workflow_dispatch') &&
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
@@ -42,9 +42,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
+          # フォークのプルリクエストの回も --branch main に当たるので、始まり方（event）で絞る
           runs() {
             gh run list --repo "$GITHUB_REPOSITORY" --workflow "$1" --branch main --status "$2" --limit 20 --json databaseId,event \
-              --jq '.[] | select(.event != "pull_request") | .databaseId'
+              --jq '.[] | select(.event == "schedule" or .event == "workflow_run" or .event == "workflow_dispatch") | .databaseId'
           }
           gh run download "$(runs ai-updates.yml success | head -n 1)" --repo "$GITHUB_REPOSITORY" --name ai-updates --dir "$RUNNER_TEMP/updates"
           mkdir -p "$RUNNER_TEMP/before"

@@ -101,7 +101,7 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 
 今の道具のままでは通らない所:
 
-- Windows と Mac では、Claude Code と Codex の端末版だけを確かめた。ほかの製品とデスクトップ版の道具は Linux だけで動く
+- ほかの製品とデスクトップ版の道具は、Linux だけで動く（Windows と Mac で動くのは、Claude Code と Codex の端末版だけ）
 - 偽のモデル（`tool/fake.ts`）は、OpenCode（chat/completions）・Claude Code（messages）・Codex（responses）・Grok Build（chat/completions）・Muse Code（responses）の要求の形に頼る: 会話の id のヘッダ・ツールの名前・要約と題名の依頼の見分け。ほかの製品では、ここも合わせる
 
 ## 新しい版の見回り
@@ -119,7 +119,7 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 
 `.github/workflows/ai-runs.yml` が、Claude Code と Codex の端末版を、GitHub の標準の Windows と Mac の機械で `--auto` で流す。見回りが終わるたびに `updates/runs.ts` の `plan` が、新しい版が出た・つながりに関わる所（`LINKED`）が変わった・結果が無い、のどれかの環境だけを選ぶ。GitHub の画面から手で始めたら、全部を流す。
 
-- 秘密もサインインも使わない。偽のモデルにつなぎ、配布物は残さない。リポジトリは公開なので、残した物は誰でも見られる: 残すのは、合否（90 日）と、画面の字（14 日）だけ
+- 秘密もサインインも使わない。偽のモデルにつなぎ、配布物は残さない。リポジトリは公開なので、残した物は誰でも見られる: 残すのは、合否（90 日）、段の表と画面の字（14 日）、作った `matomezu` と前の合否の写し（次のジョブに渡すための 1 日）だけ
 - 不合格なら同じ回で 1 度だけ流し直し、2 度目の結果を残す。不合格でもワークフローは成功で終わる。失敗で終わるのは、道具が動かず結果が無いときと、起動した物を止めきれなかったときで、その環境は次の日にまた流れる
 - 手元の見張り（`scripts/ai-updates.ts`）が読み、表の「通し」に出す。手元の `--record` の結果とは、環境ごとに新しい方を採る。不合格と、新しい版が出て 3 日たっても結果が無い事は、main_manager に 1 回だけ知らせる
 - 道具の合格だけでは、公式サイトの表の ✓ を付けない（窓の文字の見た目を人が見ていない）

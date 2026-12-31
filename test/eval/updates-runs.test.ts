@@ -21,6 +21,7 @@ const run = (over: Partial<Run> = {}): Run => ({
   mark: "a",
   ...over,
 })
+const clean = (got: unknown) => cleanRuns(got, Date.parse(AT))
 const report = (version?: string) => ({
   at: AT,
   commit: "c",
@@ -61,7 +62,7 @@ test("版の形でない字は、流す物にも結果にも入れない", () =>
 
 test("GitHub から読んだ結果は、形の合う物だけを残す", () => {
   const id = "codex-terminal-mac"
-  expect(cleanRuns({ [id]: { ...run({ failed: ["reopen"] }), more: "x" }, other: run() })).toEqual({
+  expect(clean({ [id]: { ...run({ failed: ["reopen"] }), more: "x" }, other: run() })).toEqual({
     [id]: run({ failed: ["reopen"] }),
   })
   const bad = [
@@ -69,11 +70,12 @@ test("GitHub から読んだ結果は、形の合う物だけを残す", () => {
     { failed: ["ほかの字"] },
     { failed: ["toString"] },
     { at: "きのう" },
+    { at: "2027-01-10T02:00:00.000Z" },
     { commit: "main" },
     { mark: undefined },
   ]
-  for (const over of bad) expect(cleanRuns({ [id]: { ...run(), ...over } })).toEqual({})
-  expect([null, [], "x", {}].map(cleanRuns)).toEqual([{}, {}, {}, {}])
+  for (const over of bad) expect(clean({ [id]: { ...run(), ...over } })).toEqual({})
+  expect([null, [], "x", {}].map(got => clean(got))).toEqual([{}, {}, {}, {}])
 })
 
 test("手元と GitHub の結果は、環境ごとに新しい方を採る", () => {
