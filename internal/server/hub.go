@@ -395,6 +395,10 @@ func NewHubReinstalled(store storage.Storage, eng *engine.Engine, reinstalled []
 		return nil, err
 	}
 	h.loadSystemFolders()
+	if err := h.judgeBooksInParts(); err != nil {
+		// 下準備なので、失敗しても続ける。起動を止めるかは、このあとの確かめ（読めない物のフォルダの中のブックを除く）が決める
+		fmt.Fprintln(os.Stderr, "engine: could not check the books in parts:", err)
+	}
 	// 書庫を整える（読めない物を移す・戻す、足りないシステムフォルダを足す、名前の重なりに番号を付ける）
 	_, _, pages := h.settleLibrary(true)
 	h.startMigrated = h.takeRecordsMigrated(pages)
@@ -468,6 +472,30 @@ func (h *Hub) checkBooks(ids []string) error {
 		return err
 	}
 	h.holdBookWarnings(ids, found)
+	return nil
+}
+
+// judgeBooksInParts は、全部のブックを本文の大きさで分けて確かめ、エンジンに 1 冊ごとの判定を覚えさせる（答えは使わない）。
+// このあと全部を一度に渡す計算（書庫を整える・全部のブックの確かめ）は、覚えた判定を使い回すので、ブックを判定し直さない。
+// 冊をまたぐ確かめ（同じ id のページを持つブック）は分けると見つからないので、全部の確かめは別に行う
+// （h.mu を持って呼ぶか、起動の途中で呼ぶ）
+func (h *Hub) judgeBooksInParts() error {
+	sizes := make([]int, len(h.order))
+	for i := range h.order {
+		pages, folders := h.rowsOf(h.order[i : i+1])
+		for _, body := range slices.Concat(pages, folders) {
+			sizes[i] += len(body)
+		}
+	}
+	parts := engine.PartsBySize(len(sizes), func(i int) int { return sizes[i] })
+	if len(parts) < 2 {
+		return nil
+	}
+	for _, p := range parts {
+		if _, err := h.engine.CheckBooks(h.rowsOf(h.order[p[0]:p[1]])); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
