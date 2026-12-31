@@ -87,7 +87,11 @@ func TestOpenedBeforeManualClear(t *testing.T) {
 					t.Fatalf("unrelated session: %+v", out)
 				}
 				if !first {
+					before := noteOf(hub, id)
 					opened(t, s.URL, "400", true, session)
+					if after := noteOf(hub, id); after.wakeTarget() != before.wakeTarget() || after.WakeSession != before.WakeSession {
+						t.Fatalf("changed reachable target: %+v", after)
+					}
 				}
 				body := `{"sessionId":"S3","host":"400"}`
 				out := talkedAs(t, s.URL, body)
@@ -121,5 +125,17 @@ func TestOpenedKeepsLiveProgramOnManualClear(t *testing.T) {
 		if n := noteOf(hub, id); out.ForAI != "" || n.SessionID != session || n.Host != host {
 			t.Fatalf("taken: %+v", n)
 		}
+	}
+}
+
+// 元の本体が終了しても、プロセス id の付いた通り道がまだ届く間は別の窓に移さない。
+func TestOpenedKeepsReachableTarget(t *testing.T) {
+	s, hub := joinWorld(t, joinStore(t))
+	old := deadPid(t)
+	id := claudeIn(t, s.URL, "LA", old, "S1", "すずめ")
+	line := hub.OpenWakesWith(old, "", "S1", WakeLimits{})
+	opened(t, s.URL, "400", true, "S1")
+	if n := noteOf(hub, id); !line.reaches(n) || n.Host != old || n.WakeHost != old {
+		t.Fatalf("lost original line: %+v", n)
 	}
 }
