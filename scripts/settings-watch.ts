@@ -1,4 +1,4 @@
-// 本物の pnpm・npm・bun で matomezu を入れる・更新する・取り外すを流し、利用者のホームのファイルが前後で変わらないかを比べる。変わっていれば中身の差を出して 1、調べられなければ 2 で終わる。
+// 本物の pnpm・npm・bun で matomezu を入れる・更新する・取り外すを流し、利用者のホームのファイルが前後で変わらないかを比べる。変わっていれば中身の差を出して 1、調べられなければ（場合のとおりに進まないときも）2 で終わる。Volta と install.ps1 で入れる形、macOS と Windows は調べない。
 //   bun scripts/settings-watch.ts
 // 場合（道具と、利用者が先に書いておく設定）は settings-watch/cases.ts。更新する先は、出て 1 日経たない版（pnpm の待ち時間に掛かる）。
 // 道具は公開の npm から作業フォルダに取る（道具の導入スクリプトは、下の閉じた中で流す）。場合は 1 つずつ、外に出られないネットワークと、作業フォルダのほかは読むだけのファイルの中で流す（unshare。Linux だけ）ので、この機械の道具とグローバルに入れた物には触れない。
@@ -11,13 +11,16 @@ import { CASES, NEW, OLD } from "./settings-watch/cases"
 import type { Published } from "./settings-watch/registry"
 
 if (process.platform !== "linux") {
-  console.error("settings-watch.ts runs only on Linux (it needs unshare)")
+  console.error("settings-watch.ts runs only on Linux (it needs unshare). On Windows, run it in WSL")
   process.exit(2)
 }
 
 // 場合の中では /tmp を差し替える（pnpm 12 は、TMPDIR と関わりなく /tmp に鍵のファイルを置く）ので、作業フォルダは /tmp の外に作る
 const work = mkdtempSync("/var/tmp/settings-watch-")
 const LIMIT_MS = 120_000
+// 公開の npm からの取り寄せは、返事が来ないまま固まることがあるので、短く切ってやり直す
+const GET_LIMIT_MS = 40_000
+const GET_TRIES = 3
 const packages = join(work, "packages")
 mkdirSync(packages)
 
@@ -56,17 +59,17 @@ async function buildPackages() {
   writeFileSync(join(packages, "published.json"), JSON.stringify(published))
 }
 
-const spawn = async (cmd: string[], env: Record<string, string> = {}) => {
+const spawn = async (cmd: string[], env: Record<string, string> = {}, limitMs = LIMIT_MS) => {
   const p = Bun.spawn(cmd, {
     env: { ...process.env, ...env },
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
-    timeout: LIMIT_MS,
+    timeout: limitMs,
     killSignal: "SIGKILL",
   })
   const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited])
-  const stopped = p.signalCode === null ? "" : `\n(stopped after ${LIMIT_MS / 1000} seconds)`
+  const stopped = p.signalCode === null ? "" : `\n(stopped after ${limitMs / 1000} seconds)`
   return { code, out: `${out}${err}${stopped}`.trim() }
 }
 
@@ -96,7 +99,9 @@ async function getTool(spec: string) {
   mkdirSync(home, { recursive: true })
   const env = { HOME: home, npm_config_cache: join(home, ".npm") }
   const npm = join(dirname(node), "npm")
-  const got = await spawn([npm, "install", "--ignore-scripts", "--prefix", dir, "--no-audit", "--no-fund", spec], env)
+  const install = [npm, "install", "--ignore-scripts", "--prefix", dir, "--no-audit", "--no-fund", spec]
+  let got = await spawn(install, env, GET_LIMIT_MS)
+  for (let tries = 1; got.code !== 0 && tries < GET_TRIES; tries++) got = await spawn(install, env, GET_LIMIT_MS)
   if (got.code !== 0) throw new Error(`could not get ${spec}:\n${got.out}`)
   const built = await spawnClosed(join(home, "tmp"), [npm, "rebuild", "--prefix", dir], env)
   if (built.code !== 0) throw new Error(`could not set up ${spec}:\n${built.out}`)

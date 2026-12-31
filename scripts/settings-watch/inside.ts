@@ -1,6 +1,6 @@
 // 場合 1 つを流す（scripts/settings-watch.ts が、外に出られないネットワークと、作業フォルダのほかは読むだけのファイルの中で起こす）
 //   bun scripts/settings-watch/inside.ts <作業フォルダ> <場合の番号>
-// 初めの行に使った道具の版を出す。前後が違えば 1、調べられなければ 2 で終わる
+// 初めの行に使った道具の版を出す。利用者のファイルが変われば 1、変わらなくても、入れる・更新する・取り外すが場合のとおりに進まなければ（調べた事にならない）2 で終わる
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { CASES, NEW, OLD } from "./cases"
@@ -56,7 +56,7 @@ const waiting = published.filter(p => p.ageMinutes < 24 * 60)
 const released = published.filter(p => !waiting.includes(p))
 const registry = serveRegistry(join(work, "packages"), released)
 const problems: string[] = []
-let checked = false
+let changed = false
 try {
   console.log(`${tool.name} is ${(await must([tool.name.split(" ")[0] as string, "--version"])).out}`)
   // ほかの物がもう入っている人の環境から始める
@@ -70,7 +70,9 @@ try {
   const start = files()
   const compare = (when: string, ran: string) => {
     const changes = changesOf(start, files())
-    if (changes.length > 0) problems.push(`${when}:\n${changes.map(shownChange).join("\n")}\n${ran}`)
+    if (changes.length === 0) return
+    changed = true
+    problems.push(`${when}:\n${changes.map(shownChange).join("\n")}\n${ran}`)
   }
   const version = async (want: string, ran: string) => {
     const { out, all } = await must(["matomezu", "version"])
@@ -90,7 +92,6 @@ try {
     problems.push(`matomezu update did not end as this case expects\n${updated.all}`)
   const parts = await must(["matomezu", "plugin", "remove"])
   compare("after removing matomezu", `${parts.all}\n${(await must(tool.remove("matomezu"))).all}`)
-  checked = true
 } catch (e) {
   problems.push(e instanceof Error ? e.message : String(e))
 } finally {
@@ -98,5 +99,5 @@ try {
 }
 if (problems.length > 0) {
   console.log(problems.join("\n\n"))
-  process.exit(checked ? 1 : 2)
+  process.exit(changed ? 1 : 2)
 }
