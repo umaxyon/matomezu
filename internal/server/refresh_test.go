@@ -732,6 +732,11 @@ func TestWatchRefreshAckFailureAndDisconnectSafety(t *testing.T) {
 		if ev.name != "wake" || !strings.Contains(ev.data, "could not be cleared") {
 			t.Fatalf("failure wake = %+v", ev)
 		}
+		var out aiwire.WakeOut
+		if err := json.Unmarshal([]byte(ev.data), &out); err != nil {
+			t.Fatal(err)
+		}
+		hub.AckWake(out.Line, out.ID, aiwire.WakeDelivered, time.Now())
 	case <-time.After(3 * time.Second):
 		t.Fatal("timed out waiting for failure wake")
 	}
@@ -771,6 +776,20 @@ func TestWatchRefreshAckFailureAndDisconnectSafety(t *testing.T) {
 			break
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+	// 次のターンを待たず、つなぎ直した通り道に通常の知らせが届く
+	again, stop := openWatch(t, s.URL, "host=200&refresh=clear")
+	defer stop()
+	hub.mu.Lock()
+	hub.enqueueWake(wakeItem{participant: a, kind: wakeHost, line: "matomezu: after disconnect"})
+	hub.mu.Unlock()
+	select {
+	case ev := <-again:
+		if ev.name != "wake" || !strings.Contains(ev.data, "after disconnect") {
+			t.Fatalf("wake after disconnect = %+v", ev)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("no wake after disconnect")
 	}
 	out2, _ := call(t, "POST", s.URL+"/api/ai/handoff-due", `{"sessionId":"SA"}`, nil)
 	due.Text = ""

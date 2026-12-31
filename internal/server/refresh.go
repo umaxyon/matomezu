@@ -88,7 +88,17 @@ func (h *Hub) TakeRefresh(session string) (refreshDue, error) {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.lendRefreshLocked(id, session, "")
+	due, err := h.lendRefreshLocked(id, session, "")
+	if due.Mode == aiwire.RefreshClear {
+		// フックで受け取る部品でも、今の会話につながっている間は旧会話への知らせを待たせる
+		for l := range h.wakeLines {
+			if h.lendsTo(l, h.participantNotes[id]) && !h.wakeAbsent[id][l.id] {
+				h.waitForClearLocked(id, l)
+				break
+			}
+		}
+	}
+	return due, err
 }
 
 // lendRefreshLocked は、参加者 id の RefreshDue を RefreshLent へ移して置き場所に書く（h.mu を持って呼ぶ）。
@@ -111,6 +121,7 @@ func (h *Hub) lendRefreshLocked(id, session, clearIn string) (refreshDue, error)
 		return refreshDue{}, err
 	}
 	delete(h.refreshReady, id)
+	delete(h.clearing, id)
 	delete(h.clearedInPlace, id)
 	if due.Mode == aiwire.RefreshClear {
 		h.rememberLent(due.Text)
@@ -218,15 +229,23 @@ const watchCompactFailedText = noticeHead + compactFailedText
 // watchCompactShortenedText は、頼んだ会話のコンパクトで、AI のプログラムが会話を要約できずに短く切り詰めたとき、会話へ 1 度だけ送る知らせの文
 const watchCompactShortenedText = noticeHead + "You asked for your conversation to be compacted, but your AI program could not summarize it and cut it short instead. Tell the user, in the user's language: the conversation could not be summarized, so the AI program cut it short, and some details may be missing. Read again what you need for your work before you go on."
 
-// clearingInPlace は、同じ会話のまま空にする頼みを流した watch の通り道 line と、その結果を待つ間のターンの様子
-type clearingInPlace struct {
+// pendingClear は、クリアを頼んだときの通り道 line と、その結果を待つ間のターンの様子
+type pendingClear struct {
 	line   *wakeLine
 	ended  bool // 結果が来る前に、ほかの文のターンが終わった（次のターンが始まるまで）
 	waited bool // ターンの終わりに、結果が来るのを 1 度待った
 }
 
+// waitForClearLocked は、クリアの間、通り道が切れるまで通常の知らせを待たせる（h.mu を持って呼ぶ）
+func (h *Hub) waitForClearLocked(id string, l *wakeLine) {
+	if h.clearing == nil {
+		h.clearing = map[string]*pendingClear{}
+	}
+	h.clearing[id] = &pendingClear{line: l}
+}
+
 // clearingInPlaceLocked は、参加者 id の会話を同じ会話のまま空にする頼みを、つながっている watch 側に流して結果を待っているなら、その様子（なければ nil。h.mu を持って呼ぶ）
-func (h *Hub) clearingInPlaceLocked(id string) *clearingInPlace {
+func (h *Hub) clearingInPlaceLocked(id string) *pendingClear {
 	c := h.clearing[id]
 	if c == nil {
 		return nil
@@ -256,7 +275,7 @@ func (h *Hub) refreshingOnWatchLocked(id string) bool {
 	if h.refreshReady[id] && n.RefreshDue.Mode != "" || h.compactingOnWatchLocked(id) {
 		return true
 	}
-	return n.RefreshLent.Mode == aiwire.RefreshClear && n.RefreshLent.Session != "" && n.RefreshLent.Session == n.SessionID
+	return h.clearing[id] != nil && n.RefreshLent.Mode == aiwire.RefreshClear && n.RefreshLent.Session != "" && n.RefreshLent.Session == n.SessionID
 }
 
 // MarkRefreshReady は、セッション session のターンが正常終了し、watch 側のリフレッシュを実行してよいと覚える。
@@ -346,13 +365,9 @@ func (h *Hub) nextWatchRefresh(l *wakeLine) (aiwire.WatchRefresh, bool) {
 			fmt.Fprintf(os.Stderr, "%s could not take watch refresh of %s: %v\n", stamp(), id, err)
 			return aiwire.WatchRefresh{}, false
 		}
-		if due.Mode == aiwire.RefreshClear && l.limits.ClearIn == aiwire.ClearInSame {
-			if h.clearing == nil {
-				h.clearing = map[string]*clearingInPlace{}
-			}
-			h.clearing[id] = &clearingInPlace{line: l}
-		}
-		if due.Mode != aiwire.RefreshClear {
+		if due.Mode == aiwire.RefreshClear {
+			h.waitForClearLocked(id, l)
+		} else {
 			if h.compacting == nil {
 				h.compacting = map[string]*wakeLine{}
 			}
