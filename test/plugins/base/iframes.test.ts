@@ -54,3 +54,26 @@ test("外れた iframe の文書の押しは受けず、残っている iframe �
   stop()
   view.remove()
 })
+
+test("枠の中で押したキーはステージへ渡すが、入力Formで打ったキーと変換中のキーは渡さない（Escape と、離したキーは渡す）", () => {
+  const frame = frameIn(document.body)
+  const doc = frame.contentDocument as Document
+  doc.body.innerHTML = "<p>字</p><input>"
+  const passed: string[] = []
+  const listen = (e: KeyboardEvent) => passed.push(`${e.type} ${e.key}`)
+  frame.addEventListener("keydown", listen)
+  frame.addEventListener("keyup", listen)
+  const remove = addStageIframe(frame)
+  const press = (selector: string, type: string, key: string, init: KeyboardEventInit = {}) =>
+    doc.querySelector(selector)?.dispatchEvent(new KeyboardEvent(type, { key, bubbles: true, ...init }))
+  press("p", "keydown", "Delete")
+  press("p", "keydown", "a", { isComposing: true })
+  press("input", "keydown", "Delete")
+  press("input", "keydown", "z", { ctrlKey: true })
+  press("input", "keyup", " ")
+  press("input", "keydown", "Escape", { isComposing: true })
+  press("input", "keydown", "Escape")
+  expect(passed).toEqual(["keydown Delete", "keyup  ", "keydown Escape"])
+  remove()
+  frame.remove()
+})
