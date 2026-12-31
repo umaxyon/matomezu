@@ -84,7 +84,7 @@ func (c aiClient) isProcess(pid int, name string) bool {
 	return procName(name) == c.command()
 }
 
-// configParts は、AI のプログラムの設定に書いて入れる部品: 入っているか（installed）、部品の行がある設定のファイル（files）、版 version（空なら最新）の部品を入れるコマンド（add）、
+// configParts は、AI のプログラムの設定に書いて入れる部品: 入っているか（installed）、部品の行がある（か、読めずに確かめられない）設定のファイル（files）、版 version（空なら最新）の部品を入れるコマンド（add）、
 // 設定の行に合わせて部品を外すコマンド（remove）。コマンドの最初の語は AI のプログラムのコマンド
 type configParts struct {
 	installed func() bool

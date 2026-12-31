@@ -15,8 +15,9 @@ import (
 // listing は、matomezu のプラグインの行がある設定のファイルと、その行のパッケージの書き方（matomezu-opencode か、版の付いた matomezu-opencode@<版>）。
 // 開けないファイルと、パッケージの名前が出てくるのに JSON として読めないファイルは、行があるかもしれないので入れ、specs は空
 type listing struct {
-	file  string
-	specs []string
+	file     string
+	specs    []string
+	unopened bool // 開けなかった
 }
 
 func listings() []listing {
@@ -36,7 +37,7 @@ func listings() []listing {
 			continue
 		}
 		if err != nil {
-			found = append(found, listing{file: file})
+			found = append(found, listing{file: file, unopened: true})
 			continue
 		}
 		specs, err := pluginSpecs(b)
@@ -47,10 +48,12 @@ func listings() []listing {
 	return found
 }
 
-// Installed は、opencode の利用者の設定に matomezu のプラグインがあるか
-func Installed() bool { return len(listings()) > 0 }
+// Installed は、opencode の利用者の設定に matomezu のプラグインがあるか（開けないファイルは数えない: matomezu update が、入れていない利用者に入れないように）
+func Installed() bool {
+	return slices.ContainsFunc(listings(), func(l listing) bool { return !l.unopened })
+}
 
-// Files は、matomezu のプラグインの行がある、opencode の利用者の設定のファイル
+// Files は、matomezu のプラグインの行がある（か、読めずに確かめられない）、opencode の利用者の設定のファイル
 func Files() []string {
 	var files []string
 	for _, l := range listings() {

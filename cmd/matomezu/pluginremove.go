@@ -138,6 +138,7 @@ func stopHere() error {
 }
 
 // remove は、名前 names の AI（空なら全部）のプラグインを外す。AI のプログラムが見つからない AI は、ファイルで置いたプラグインがあれば消し、外すのに失敗しても残りを続ける。
+// 設定に書いて入れる部品は、外したあとも（AI のプログラムが見つからなくても）設定に行が残っていれば失敗にする。
 // 入れていないプラグインを外すと、AI の CLI によっては失敗で返る（入れたかは CLI ごとに見分け方が違うので、確かめずに打つ）
 func (r remover) remove(names []string) error {
 	want, err := namedAIs(names)

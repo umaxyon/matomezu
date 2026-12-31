@@ -25,7 +25,7 @@ func writeSettings(t *testing.T, files map[string]string) string {
 	return dir
 }
 
-// 開けない設定は、行が無いとしない（ここではフォルダを置いて、読むのを失敗させる）
+// 開けない設定は、残っているかもしれないファイルには入れ、入っているとはしない（ここではフォルダを置いて、読むのを失敗させる）
 func TestUnreadableSettingsMayHaveThePlugin(t *testing.T) {
 	dir := writeSettings(t, nil)
 	file := filepath.Join(dir, "opencode.json")
@@ -34,6 +34,9 @@ func TestUnreadableSettingsMayHaveThePlugin(t *testing.T) {
 	}
 	if got := Files(); !slices.Equal(got, []string{file}) {
 		t.Errorf("files %q, want %q", got, file)
+	}
+	if Installed() {
+		t.Error("installed, though the settings could not be opened")
 	}
 }
 
