@@ -1,6 +1,6 @@
 // 環境（製品 × OS × デスクトップ版・端末版）を、同じ段と同じ合格の条件で確かめる。使い方は README.md
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
-import { release } from "node:os"
+import { type as osType, release } from "node:os"
 import { basename, join } from "node:path"
 import { commonDir } from "../../scripts/git-main"
 import { queueDir } from "../../scripts/merge-queue"
@@ -16,7 +16,8 @@ import type { EnvProgram, Model } from "./programs/program"
 import { handsIn } from "./programs/window"
 import { BACK, type Fake, order, Script, startFake } from "./tool/fake"
 import { closed, outside } from "./tool/guard"
-import { makePlace, STATE, stopAll } from "./tool/place"
+import { makePlace, OS, STATE, stopAll } from "./tool/place"
+import { Watched } from "./tool/processes"
 import { FAKE_STEPS, REAL_STEPS, type Result, report, type Step, STEPS, stopsAt, verdict } from "./tool/steps"
 import { EnvUser } from "./tool/user"
 import { openScreen } from "./tool/xvfb"
@@ -54,17 +55,20 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
   const repo = join(import.meta.dir, "../..")
   const cache = join(STATE, ".cache", basename(repo))
   mkdirSync(cache, { recursive: true })
-  buildOnLoopback(repo, cache)
+  if (!process.env.EVAL_MATOMEZU) buildOnLoopback(repo, cache)
   // 実行ファイルは作り置きを使い回す。作ったときのコミットを横に書いておき、今と違えば作り直す
   const builtAt = join(cache, "matomezu.commit")
   const git = Bun.spawnSync(["git", "rev-parse", "--short=9", "HEAD"], { cwd: join(import.meta.dir, "../..") })
-  const head = git.stdout.toString().trim()
+  // Go の無い機械では、よそで作った実行ファイルと、そのコミットを渡す
+  const head = process.env.EVAL_MATOMEZU_COMMIT ?? git.stdout.toString().trim()
   const stale = !existsSync(builtAt) || readFileSync(builtAt, "utf8") !== head
-  const binary = await ensureBinary(cache, rebuild || stale)
-  writeFileSync(builtAt, head)
+  const binary = process.env.EVAL_MATOMEZU ?? (await ensureBinary(cache, rebuild || stale))
+  if (!process.env.EVAL_MATOMEZU) writeFileSync(builtAt, head)
   const place = makePlace(`${new Date().toISOString().slice(5, 19).replace(/\D/g, "")}-${name}`, binary)
   const resident = await startResident(place.dir, binary, undefined, join(place.dir, "resident.log"))
   const user = new EnvUser(resident)
+  const residentPid = (JSON.parse(readFileSync(join(place.home, "server.json"), "utf8")) as { pid: number }).pid
+  const watched = OS === "linux" ? undefined : new Watched(place.dir)
   const script = new Script(newWord())
   let fake: Fake | undefined
   let app: Bun.Subprocess | undefined
@@ -112,12 +116,14 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
   const step = async (s: Step, run: () => Promise<string>): Promise<boolean> => {
     console.log(`\n== ${STEPS[s]}`)
     const from = performance.now()
+    watched?.look()
     let ok = true
     const note = await run().catch(async (e: Error) => {
       ok = false
       await keepScreen(s)
       return e.message
     })
+    watched?.look()
     results.push({ step: s, ok, seconds: (performance.now() - from) / 1000, note })
     console.log(`${ok ? "合格" : "不合格"}: ${note}`)
     return ok || !stopsAt(s)
@@ -269,13 +275,16 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
     for (const s of steps) if (!(await step(s, flow[s] as () => Promise<string>))) break
   } finally {
     // 版が読めなくても片付くように、止めるのを先にする
-    await stopAll(place)
+    const kept = await (watched ? watched.stop([residentPid]) : stopAll(place)).then(
+      () => undefined,
+      (e: Error) => e,
+    )
     await resident.stop()
     fake?.stop()
     const about = {
       title: program.title,
       version: program.version(place),
-      os: `Linux ${release()}`,
+      os: `${osType()} ${release()}`,
       commit: head,
       model: real ?? "偽のモデル",
       plugin: program.plugin,
@@ -287,9 +296,10 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
       const { failed, missing } = verdict(steps, results)
       const dir = queueDir(commonDir(repo))
       const now = { version: versionIn(about.version), failed: failed.length > 0 ? failed : missing, at: new Date().toISOString(), commit: head }
-      writeAtomic(join(dir, RUNS), { ...readRuns(dir), [`${name}-linux`]: now })
+      writeAtomic(join(dir, RUNS), { ...readRuns(dir), [`${name}-${OS}`]: now })
     }
     console.log(`\n${text}\n記録: ${place.dir}`)
+    if (kept) throw kept
   }
   return verdict(steps, results).pass
 }

@@ -186,7 +186,7 @@ export const opencodeTerminal: EnvProgram = {
     quit: place => typeIn(socketOf(place), "/exit", ready),
     screen: place => screenOf(socketOf(place)),
   },
-  title: "WSL の OpenCode 端末版",
+  title: "OpenCode 端末版",
   humanOpen: ["道具が出したコマンドを別の端末で打って、画面を開く"],
   humanReopen: "/exit で閉じる。道具がもう一度開いたら、同じコマンドを打つ",
   prepare: async (place, model): Promise<Launch> => {

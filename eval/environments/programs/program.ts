@@ -1,5 +1,5 @@
 // 環境ごとに違う所: 起動の仕方と、有れば会話への文の送り方。ほかは run.ts が同じ順で流す
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import type { Window } from "./window"
 
 export interface Place {
@@ -29,14 +29,38 @@ export interface Hands {
 }
 
 // どの製品にも渡す環境変数。ふだんのサインインや設定の環境変数は渡さない
-export const baseEnv = (place: Place): Record<string, string> => ({
-  HOME: join(place.dir, "user"),
+export const baseEnv = (place: Place): Record<string, string> => {
+  const HOME = join(place.dir, "user")
+  if (process.platform !== "win32") return { ...posixEnv(place), HOME }
+  const root = process.env.SystemRoot ?? "C:\\Windows"
+  const system = join(root, "System32")
+  // Claude Code は、フックを Git Bash で流す
+  const git = Bun.which("git")
+  const kept = ["SystemRoot", "SystemDrive", "ComSpec", "PATHEXT", "ProgramFiles", "ProgramData", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE"]
+  return {
+    ...Object.fromEntries(kept.flatMap(k => (process.env[k] ? [[k, process.env[k] as string]] : []))),
+    HOME,
+    USERPROFILE: HOME,
+    APPDATA: join(HOME, "AppData", "Roaming"),
+    LOCALAPPDATA: join(HOME, "AppData", "Local"),
+    TEMP: join(place.dir, "tmp"),
+    TMP: join(place.dir, "tmp"),
+    TERM: "xterm-256color",
+    PATH: [place.bin, system, root, join(system, "WindowsPowerShell", "v1.0"), ...(git ? [dirname(git)] : [])].join(";"),
+    MATOMEZU_HOME: place.home,
+  }
+}
+// HOME のほかに、Windows でふだんの設定の場所を指す環境変数
+export const HOMES = process.platform === "win32" ? ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP"] : ["HOME"]
+
+const posixEnv = (place: Place) => ({
   USER: process.env.USER ?? "user",
   SHELL: "/bin/bash",
   LANG: "ja_JP.UTF-8",
   TERM: "xterm-256color",
   PATH: `${place.bin}:/usr/local/bin:/usr/bin:/bin`,
   MATOMEZU_HOME: place.home,
+  ...(process.platform === "darwin" && process.env.TMPDIR ? { TMPDIR: process.env.TMPDIR } : {}),
 })
 
 export interface EnvProgram {

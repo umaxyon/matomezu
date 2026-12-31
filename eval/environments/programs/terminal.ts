@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs"
 import { join } from "node:path"
 import { howToOpen, inWindow, type Known, screenOf, shows, typeIn } from "../tool/terminal-window"
 import { closed } from "../tool/guard"
-import { baseEnv, type EnvProgram, type Launch, type Place } from "./program"
+import { baseEnv, type EnvProgram, HOMES, type Launch, type Place } from "./program"
 
 export interface Terminal {
   title: string
@@ -72,14 +72,14 @@ export function inTerminal(t: Terminal): EnvProgram {
     prepare: async (place, model): Promise<Launch> => {
       if (!("fake" in model)) throw new Error("本物のモデルは、サインインが要るので道具では流さない（README の「道具の無い環境」）")
       const base = { ...baseEnv(place), ...closed() }
-      mkdirSync(base.HOME as string, { recursive: true })
+      for (const k of HOMES) mkdirSync(base[k] as string, { recursive: true })
       const run = (cmd: string[], add: Record<string, string>) => {
         const r = Bun.spawnSync(cmd, { cwd: place.work, env: { ...base, ...add }, stdin: "ignore", stdout: "pipe", stderr: "pipe" })
         if (r.exitCode !== 0) throw new Error(`${cmd.join(" ")}: ${(r.stderr.toString() || r.stdout.toString()).trim()}`)
       }
       env = { ...base, ...t.prepare(place, model.fake, run) }
       console.log(howToOpen(socketOf(place)))
-      return { cmd: () => inWindow(socketOf(place), place.work, t.command(place, opened)), env, own: ["HOME", "MATOMEZU_HOME", ...t.own] }
+      return { cmd: () => inWindow(socketOf(place), place.work, t.command(place, opened)), env, own: [...HOMES, "MATOMEZU_HOME", ...t.own] }
     },
   }
 }

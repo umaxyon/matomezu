@@ -8,7 +8,7 @@ import { inTerminal } from "./terminal"
 const program = () => process.env.EVAL_CLAUDE ?? Bun.which("claude") ?? "claude"
 
 export const claudeTerminal = inTerminal({
-  title: "WSL の Claude Code 端末版",
+  title: "Claude Code 端末版",
   plugin: "リポジトリの clients/claude-code の写しを --plugin-dir で渡した（マーケットプレイスからの導入は確かめていない）",
   program,
   command: (place, session) =>
@@ -21,7 +21,9 @@ export const claudeTerminal = inTerminal({
     mkdirSync(config, { recursive: true })
     // Claude Code はプラグインのフォルダに型のファイルを書くので、写しを渡す
     cpSync(join(place.repo, "clients/claude-code"), join(place.dir, "plugin"), { recursive: true })
-    const known = { hasCompletedOnboarding: true, projects: { [place.work]: { hasTrustDialogAccepted: true } } }
+    // Windows では、会話のフォルダの名前を / で書く
+    const projects = Object.fromEntries([place.work, place.work.replaceAll("\\", "/")].map(w => [w, { hasTrustDialogAccepted: true }]))
+    const known = { hasCompletedOnboarding: true, projects }
     writeFileSync(join(config, ".claude.json"), JSON.stringify(known))
     // 会話のフォルダの上にある、ふだんの指示の文を読まない
     const excludes = [`${homedir()}/.claude/**`, `${homedir()}/CLAUDE.md`, `${homedir()}/CLAUDE.local.md`]

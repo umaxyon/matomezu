@@ -6,7 +6,7 @@ import { inTerminal } from "./terminal"
 const program = () => process.env.EVAL_GROK ?? Bun.which("grok") ?? "grok"
 
 export const grokTerminal = inTerminal({
-  title: "WSL の Grok Build 端末版",
+  title: "Grok Build 端末版",
   plugin: "リポジトリの clients/grok の写しを grok plugin install で入れた（npm からの導入は確かめていない）",
   program,
   command: (_, session) => ["matomezu", "run", "grok", "--always-approve", ...(session ? ["--resume", session] : [])],
