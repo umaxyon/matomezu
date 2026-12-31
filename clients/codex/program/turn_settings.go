@@ -1,6 +1,6 @@
 package program
 
-// 最後のターンの設定: Codex の会話の記録（rollout の jsonl。フックの入力の transcript_path）の turn_context の行から、許可の問いに答えるのが誰かと、モデルの effort を読む。
+// 最後のターンの設定: Codex の会話の記録（rollout の jsonl。フックの入力の transcript_path）の turn_context の行から、許可の問いに答えるのが誰か・許可をまとめて求めた問いが出るか・モデルの effort を読む。
 // 会話の記録の形は Codex が公式に約束した物ではないので、頼る所はこのファイルに閉じ、根拠を書く。
 
 import (
@@ -21,6 +21,8 @@ const turnContext = "turn_context"
 type turnSettings struct {
 	ApprovalsReviewer string `json:"approvals_reviewer"`
 	Effort            string `json:"effort"` // モデルの effort（medium など）。出どころ: Codex 0.179.0 の会話の記録
+	// ApprovalPolicy は、許可を利用者に聞く決まり。文字列か、種類ごとの決まりを持つ物なので、そのまま受ける。出どころ: Codex 0.180.0 の会話の記録
+	ApprovalPolicy json.RawMessage `json:"approval_policy"`
 }
 
 // lastTurnSettings は、会話の記録 rollout の最後のターンの設定（記録が無い・読めない・読む上限までに設定の行が無いなら ok が偽）
@@ -47,6 +49,30 @@ func lastTurnSettings(rollout string) (settings turnSettings, ok bool) {
 func AutoReviewed(rollout string) bool {
 	settings, _ := lastTurnSettings(rollout)
 	return settings.ApprovalsReviewer == autoReviewer
+}
+
+// neverAsk は、許可を利用者に聞かないターンの、turn_context の payload.approval_policy
+const neverAsk = "never"
+
+// asksPermissions は、許可をまとめて求めるツール（RequestPermissionsName）の問いが、会話の記録 rollout の最後のターンで利用者に出るかを読む。
+// 自動の判定が答えるか、利用者に聞かない決まりなら出ない。設定が読めなければ真（出ると見る）
+func asksPermissions(rollout string) bool {
+	settings, _ := lastTurnSettings(rollout)
+	if settings.ApprovalsReviewer == autoReviewer {
+		return false
+	}
+	var policy string
+	if json.Unmarshal(settings.ApprovalPolicy, &policy) == nil {
+		return policy != neverAsk
+	}
+	var byKind struct {
+		Granular struct {
+			RequestPermissions *bool `json:"request_permissions"`
+		} `json:"granular"`
+	}
+	_ = json.Unmarshal(settings.ApprovalPolicy, &byKind)
+	asks := byKind.Granular.RequestPermissions
+	return asks == nil || *asks
 }
 
 // Effort は、会話の記録 rollout の最後のターンのモデルの effort（effort の無いターンなら空。設定が読めなければ nil）
