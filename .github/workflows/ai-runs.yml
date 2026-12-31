@@ -50,7 +50,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/before"
           # 始めずに終わった回には、結果が無い
           for run in $(runs ai-runs.yml completed); do
-            gh run download "$run" --repo "$GITHUB_REPOSITORY" --name ai-runs --dir "$RUNNER_TEMP/before" && break
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" --name ai-runs --dir "$RUNNER_TEMP/before" && break || true
           done
       - id: plan
         run: bun eval/environments/updates/on-github.ts plan "$RUNNER_TEMP/updates/ai-updates.json" "$RUNNER_TEMP/before/ai-runs.json" ${{ github.event_name == 'workflow_dispatch' && '--all' || '' }}
