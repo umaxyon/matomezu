@@ -338,7 +338,7 @@ func (o Options) aiFolder(w http.ResponseWriter, r *http.Request) {
 	}
 	annotations, err := o.Hub.AIAnnotations(ids)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		readFailed(w, err)
 		return
 	}
 	// ブック・ブックの外のバインダそのもののアノテーション（読むのがバインダなら、そのバインダの物）
@@ -353,7 +353,7 @@ func (o Options) aiFolder(w http.ResponseWriter, r *http.Request) {
 	}
 	bookAnnotations, err := o.Hub.AIBookAnnotations(noted)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		readFailed(w, err)
 		return
 	}
 	if f.Kind == storage.RoleBinder {

@@ -16,6 +16,7 @@ import (
 	"slices"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/dop251/goja"
 	"github.com/umaxyon/matomezu/internal/plugin"
@@ -61,6 +62,7 @@ type Engine struct {
 	mu             sync.Mutex
 	vm             *goja.Runtime
 	rows           map[string]json.RawMessage              // 行っている間だけある、その回に鍵で渡した行（行の鍵 → 本文。keyedRows）
+	limit          time.Duration                           // 時間切れのある口（lockTimed）の 1 回の計算を待つ時間（New が ReadTimeoutSec にする。テストが短くする）
 	source         Source                                  // 行っている間だけある、レコードを引く口（PerformWith）
 	staged         Staged                                  // 読んだアーカイブを確かめる間だけある、その中のレコードを引く口（archive.go）
 	assemblies     atomic.Int64                            // 機能台帳を組み直した回数（Assemblies）
@@ -181,7 +183,7 @@ func New() (*Engine, error) {
 	if _, err := vm.RunProgram(prog); err != nil {
 		return nil, fmt.Errorf("engine.js: %w", err)
 	}
-	e := &Engine{vm: vm}
+	e := &Engine{vm: vm, limit: ReadTimeoutSec * time.Second}
 	if err := e.setStagedReads(); err != nil {
 		return nil, err
 	}
@@ -477,6 +479,33 @@ func (e *Engine) lock(err *error) func() {
 	return func() {
 		if r := recover(); r != nil {
 			*err = fmt.Errorf("engine: %v", r)
+		}
+		e.mu.Unlock()
+	}
+}
+
+// ReadTimeoutSec は、時間切れのある口（lockTimed。AI がページとブックを読む計算など）の 1 回の計算を待つ秒数。待つ間は Engine（と、その上の Hub）の鍵を持ったままなので、終わらない計算に全員が巻き込まれないよう打ち切る
+const ReadTimeoutSec = 30
+
+// ErrTimedOut は、計算が決まった時間で終わらず打ち切った事を表す
+var ErrTimedOut = errors.New("the calculation did not end in time")
+
+// lockTimed は、lock と同じく鍵を取り、計算が走った時間が e.limit を超えたら打ち切って err を ErrTimedOut にする（使い方も lock と同じ）。
+// 数え始めは鍵を取ったあと（ほかの呼び出しを待った時間は数えない）。goja の組み込みの 1 つの処理（長い正規表現など）の途中では打ち切れない
+func (e *Engine) lockTimed(err *error) func() {
+	e.mu.Lock()
+	stop := interruptAfterRun(e.vm, e.limit)
+	return func() {
+		r := recover()
+		stop()
+		e.vm.ClearInterrupt()
+		if r != nil {
+			var stopped *goja.InterruptedError
+			if re, ok := r.(error); ok && errors.As(re, &stopped) {
+				*err = fmt.Errorf("engine: %w: %v", ErrTimedOut, r)
+			} else {
+				*err = fmt.Errorf("engine: %v", r)
+			}
 		}
 		e.mu.Unlock()
 	}

@@ -60,17 +60,21 @@ func (h *Hub) actorSpeaksForUserHeld(actor *engine.Actor, byWindow bool) bool {
 // hostMessageLineHeld は、常駐メッセージ m の届く 1 行（h.mu を持って呼ぶ。書き込みのあとに呼び、Briefing があれば、その時点の参加の文のその部分を本文に続ける。
 // asUser なら利用者の頼みの印を付ける。Briefing に続ける指示は含まない）
 func (h *Hub) hostMessageLineHeld(m engine.HostMessage, asUser bool) string {
-	text := m.Text
+	text, missing := m.Text, ""
 	if m.Briefing != "" {
-		if b := h.joinedBriefingHeld(m.Workroom, math.MaxInt32, m.Briefing); b != "" {
+		b, ok := h.joinedBriefingHeld(m.Workroom, math.MaxInt32, m.Briefing)
+		if b != "" {
 			text += "\n" + b
+		}
+		if !ok {
+			missing = "\n" + hostLine(briefingMissing) // matomezu の文なので、プラグインの行（利用者の頼みの印が付くことがある）に入れない
 		}
 	}
 	line := pluginHostLine(m.Plugin, text)
 	if asUser {
 		line = pluginRequestLine(m.Plugin, text)
 	}
-	return line
+	return line + missing
 }
 
 // deliverHost は、常駐メッセージ e を送り先の参加者のキューに入れる（h.mu を持って呼ぶ。書き込みのあとに呼ぶ）

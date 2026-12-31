@@ -335,6 +335,8 @@ func (h *Hub) matchRecordVersions(before map[string]engine.Kind) error {
 			rows[i] = engine.OtherVersionRow{Subject: r.Subject, ID: r.ID, Record: r.Body, DefVersion: r.DefVersion}
 			versions[recordKey{r.Subject, r.ID}] = r.Version
 		}
+		// 合わせる計算が終わらずに戻っても、別の版の行を無い物と見て上書きしないよう、先に覚える
+		h.hiddenRecords = hidden
 		matched, err := h.engine.MatchRecordVersions(rows)
 		if err != nil {
 			return err
