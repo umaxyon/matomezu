@@ -526,25 +526,32 @@ func (h *Hub) handoffAheadHeld(id string) (engine.Handoff, bool) {
 	if !slices.Contains(h.refreshModesLocked(id), aiwire.RefreshClear) {
 		return engine.Handoff{}, false
 	}
-	return h.handoffDueHeld(id)
+	due, ok, err := h.handoffDueHeld(id)
+	return due, ok && err == nil
 }
 
-// handoffDueHeld は、参加者 id が会話のクリアをできるなら渡す頼み（リフレッシュリクエストを受けていない間の、ワークルームの引継ぎ対象チケットへの頼み。h.mu を持って呼ぶ）
-func (h *Hub) handoffDueHeld(id string) (engine.Handoff, bool) {
+// handoffDueHeld は、参加者 id が会話のクリアをできるなら渡す頼み（リフレッシュリクエストを受けていない間の、ワークルームの引継ぎ対象チケットへの頼み。h.mu を持って呼ぶ）。
+// 頼みが有るかを読めなければ err（無いとは限らない）
+func (h *Hub) handoffDueHeld(id string) (engine.Handoff, bool, error) {
 	n := h.participantNotes[id]
 	if n.RefreshDue.Mode != "" || n.RefreshLent.lent() {
-		return engine.Handoff{}, false
+		return engine.Handoff{}, false, nil
 	}
 	room := h.actorOfParticipantHeld(id).Workroom
 	if room == "" {
-		return engine.Handoff{}, false
+		return engine.Handoff{}, false, nil
 	}
 	due, ok, err := h.engine.HandoffDue(room, hubSource{h})
 	if err != nil {
+		if h.handoffUnread == nil {
+			h.handoffUnread = map[string]bool{}
+		}
+		h.handoffUnread[id] = true
 		fmt.Fprintf(os.Stderr, "%s could not read the handoff of %s: %v\n", stamp(), id, err)
-		return engine.Handoff{}, false
+		return engine.Handoff{}, false, err
 	}
-	return due, ok
+	delete(h.handoffUnread, id)
+	return due, ok, nil
 }
 
 // handoffGone は、キューの会話を空にする頼み it が、もう要らないか（空にする頼みを受けた・前の作業が替わった・無くなった・自動判定の断りで止まった。h.mu を持って呼ぶ）。
@@ -553,13 +560,16 @@ func (h *Hub) handoffGone(it wakeItem) bool {
 	if !slices.Contains(h.refreshModesLocked(it.participant), aiwire.RefreshClear) && !h.clearUntoldLocked(it.participant) {
 		return true
 	}
-	due, ok := h.handoffDueHeld(it.participant)
+	due, ok, err := h.handoffDueHeld(it.participant)
+	if err != nil {
+		return h.deniedLocked(it.participant) != nil // 要らなくなったとは言えないので残す（渡しもしない。handoffWaits）
+	}
 	return !ok || due.Target != it.handoff || h.deniedLocked(it.participant) != nil
 }
 
-// handoffWaits は、キューの会話を空にする頼み it が、今は会話を空にできないので、できると伝えられるまで待つか（clearUntoldLocked。後ろの知らせは待たせない。h.mu を持って呼ぶ）
+// handoffWaits は、キューの会話を空にする頼み it が、今は会話を空にできないので、できると伝えられるまで待つか（clearUntoldLocked）か、頼みがまだ要るかを読めるまで待つか（この問いの前に handoffGone で訊く。後ろの知らせは待たせない。h.mu を持って呼ぶ）
 func (h *Hub) handoffWaits(it wakeItem) bool {
-	return it.kind == wakeHandoff && !slices.Contains(h.refreshModesLocked(it.participant), aiwire.RefreshClear)
+	return it.kind == wakeHandoff && (h.handoffUnread[it.participant] || !slices.Contains(h.refreshModesLocked(it.participant), aiwire.RefreshClear))
 }
 
 // askHandoffAheadHeld は、このバルクで常駐メッセージを受けた参加者に、前の作業の事とノートを書いて会話を空にする頼みを先に渡す（同じ前の作業には 1 度。h.mu を持って呼ぶ）。

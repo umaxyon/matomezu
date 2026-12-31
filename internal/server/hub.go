@@ -141,6 +141,7 @@ type Hub struct {
 	tended                 []string                              // どこかの窓が進めているレコードの id（最後に窓へ知らせた並び。tending.go）
 	developerLog           developerLog                          // 実行ログの持ち物（メモリだけ。developer_log.go）
 	recordedCallSeq        int64                                 // 記録した呼び出しの番号の最後（recorded_calls.go）
+	handoffUnread          map[string]bool                       // 会話を空にする頼みが有るかを、最後に訊いたときに読めなかった参加者（handoffDueHeld が書く。読めるまで、キューの頼みを捨ても渡しもしない）
 	participantNotes       map[string]participantNote            // 参加者の id → 常駐だけが持つ参加者の記録（join.go。結ぶのは join_session.go、呼ばれたのは join_calls.go）
 	joinMu                 sync.Mutex                            // 参加の頼みを 1 つずつ受ける（join.go）
 	rejoin                 rejoinPasses                          // 開発用の、前もって承認した再参加（rejoin_pass.go。リリースの実行ファイルには無い）
