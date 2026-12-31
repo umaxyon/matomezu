@@ -14,7 +14,7 @@ export interface Place {
 export type Model = { fake: string } | { real: string }
 
 export interface Launch {
-  cmd: string[]
+  cmd(): string[] // 開くたびに呼ぶ（開き直すと、前の会話を開くコマンドになる物がある）
   env: Record<string, string>
   own: string[] // 試しのフォルダの中を指さないと起動しない環境変数
 }
@@ -25,7 +25,7 @@ export interface Hands {
   shows(place: Place, text: string): Promise<void> // 窓に出るまで待つ
   quit(place: Place, session: string): Promise<void> // 窓を閉じる。session は、次に開き直す会話
   compact?: string[] // 要約のために窓に順に打つ文（program.compact があれば使わない）
-  screen(place: Place): string // 今の窓の字（落ちたときに残す）
+  screen(place: Place): Promise<string> // 今の窓の字（落ちたときに残す）
 }
 
 // どの製品にも渡す環境変数。ふだんのサインインや設定の環境変数は渡さない

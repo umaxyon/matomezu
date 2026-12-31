@@ -4,7 +4,7 @@ import { createServer } from "node:net"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 import { STATE } from "../tool/place"
-import { inTmux, screenOf, shows, typeIn } from "../tool/tmux"
+import { howToOpen, inWindow, screenOf, shows, typeIn } from "../tool/terminal-window"
 import { baseEnv, type EnvProgram, type Launch, type Model, type Place } from "./program"
 
 const DENIED = ["shell", "read", "grep", "glob", "edit", "write", "patch", "webfetch", "websearch", "subagent"]
@@ -170,7 +170,7 @@ export const opencodeDesktop: EnvProgram = {
     for (const name of ["DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"])
       if (process.env[name]) env[name] = process.env[name]
     const app = desktop()
-    return { cmd: [app], env: { ...env, ...(app.endsWith("AppRun") ? { APPDIR: dirname(app) } : {}) }, own: OWN }
+    return { cmd: () => [app], env: { ...env, ...(app.endsWith("AppRun") ? { APPDIR: dirname(app) } : {}) }, own: OWN }
   },
 }
 
@@ -187,14 +187,18 @@ export const opencodeTerminal: EnvProgram = {
     screen: place => screenOf(socketOf(place)),
   },
   title: "WSL の OpenCode 端末版",
-  humanOpen: ["道具が出した tmux のコマンドを別の端末で打って、画面を開く"],
-  humanReopen: "/exit で閉じる。道具がもう一度開いたら、同じ tmux のコマンドを打つ",
+  humanOpen: ["道具が出したコマンドを別の端末で打って、画面を開く"],
+  humanReopen: "/exit で閉じる。道具がもう一度開いたら、同じコマンドを打つ",
   prepare: async (place, model): Promise<Launch> => {
     const env = await prepare(place, model)
     const socket = socketOf(place)
-    console.log(`画面を開くコマンド: tmux -S ${socket} attach`)
-    // -D で前に居続けさせ、画面を閉じたら終わるようにする。2 度目からは、前の会話を開く
-    const open = `if [ -e ${place.dir}/opened ]; then exec ${terminal()} -c; else touch ${place.dir}/opened; exec ${terminal()}; fi`
-    return { cmd: inTmux(socket, place.work, open), env, own: OWN }
+    console.log(howToOpen(socket))
+    let opened = false // 2 度目からは、前の会話を開く
+    const cmd = () => {
+      const again = opened ? ["-c"] : []
+      opened = true
+      return inWindow(socket, place.work, [terminal(), ...again])
+    }
+    return { cmd, env, own: OWN }
   },
 }

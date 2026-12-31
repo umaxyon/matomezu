@@ -1,6 +1,7 @@
 // Codex の端末版（matomezu run の中）とデスクトップ版（ChatGPT のアプリ）。WSL・Linux だけ。サインインの代わりに、設定の model_providers で偽のモデルにつなぐ
 import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
+import { closed } from "../tool/guard"
 import { baseEnv, type EnvProgram, type Launch, type Place } from "./program"
 import { inTerminal } from "./terminal"
 
@@ -10,7 +11,7 @@ export const codexTerminal = inTerminal({
   title: "WSL の Codex 端末版",
   plugin: "リポジトリの clients/codex の写しをマーケットプレイスとして足した（npm からの導入は確かめていない）",
   program,
-  command: (_, session) => `matomezu run codex${session ? ` resume ${session}` : ""}`,
+  command: (_, session) => ["matomezu", "run", "codex", ...(session ? ["resume", session] : [])],
   ready: screen => /^› /m.test(screen) && screen.includes("? for shortcuts") && !screen.includes("esc to interrupt"),
   quit: "/quit",
   // 初めて動かすフックの承認。中身は、試しのフォルダに写した matomezu のフックだけ
@@ -149,10 +150,10 @@ export const codexDesktop: EnvProgram = {
     const env = baseEnv(place)
     mkdirSync(env.HOME as string, { recursive: true })
     const own = configure(place, model.fake, (cmd, more) => {
-      const r = Bun.spawnSync(cmd, { cwd: place.work, env: { ...env, ...more }, stdin: "ignore", stdout: "pipe", stderr: "pipe" })
+      const r = Bun.spawnSync(cmd, { cwd: place.work, env: { ...env, ...closed(), ...more }, stdin: "ignore", stdout: "pipe", stderr: "pipe" })
       if (r.exitCode !== 0) throw new Error(`${cmd.join(" ")}: ${(r.stderr.toString() || r.stdout.toString()).trim()}`)
     })
     await trustHooks(place, { ...env, ...own })
-    return { cmd: [desktop(), "--no-sandbox", "--disable-gpu"], env: { ...env, ...own }, own: ["HOME", "MATOMEZU_HOME", "CODEX_HOME"] }
+    return { cmd: () => [desktop(), "--no-sandbox", "--disable-gpu"], env: { ...env, ...own }, own: ["HOME", "MATOMEZU_HOME", "CODEX_HOME"] }
   },
 }

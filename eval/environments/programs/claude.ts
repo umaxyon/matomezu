@@ -12,7 +12,7 @@ export const claudeTerminal = inTerminal({
   plugin: "リポジトリの clients/claude-code の写しを --plugin-dir で渡した（マーケットプレイスからの導入は確かめていない）",
   program,
   command: (place, session) =>
-    `${program()} --permission-mode default --plugin-dir ${join(place.dir, "plugin")} --allowedTools mcp__plugin_matomezu_matomezu${session ? ` --resume ${session}` : ""}`,
+    [program(), "--permission-mode", "default", "--plugin-dir", join(place.dir, "plugin"), "--allowedTools", "mcp__plugin_matomezu_matomezu", ...(session ? ["--resume", session] : [])],
   ready: screen => /^❯/m.test(screen) && /\? for shortcuts| mode on/.test(screen) && !screen.includes("esc to interrupt"),
   quit: "/exit",
   own: ["CLAUDE_CONFIG_DIR"],
@@ -105,7 +105,7 @@ export const claudeDesktop: EnvProgram = {
       if (r.exitCode !== 0) throw new Error(`claude plugin ${args.join(" ")}: ${(r.stderr.toString() || r.stdout.toString()).trim()}`)
     }
     gateway = provider.inferenceGatewayBaseUrl
-    return { cmd: [desktop(), "--no-sandbox", "--disable-gpu"], env, own: ["HOME", "MATOMEZU_HOME"] }
+    return { cmd: () => [desktop(), "--no-sandbox", "--disable-gpu"], env, own: ["HOME", "MATOMEZU_HOME"] }
   },
   // 窓の一覧に前の会話は出ないので、同じ会話を CLI で開き直して送る
   resume: async (place, session, text) => {

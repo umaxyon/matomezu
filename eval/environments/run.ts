@@ -89,8 +89,8 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
     await hands?.type(place, text)
   }
   const wait = hands ? QUICK : HUMAN
-  const open = (launch: { cmd: string[]; env: Record<string, string> }) =>
-    Bun.spawn(launch.cmd, {
+  const open = (launch: { cmd(): string[]; env: Record<string, string> }) =>
+    Bun.spawn(launch.cmd(), {
       cwd: place.work,
       env: launch.env,
       stdin: "ignore",
@@ -98,11 +98,11 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
       stderr: "inherit",
       detached: true,
     })
-  const keepScreen = (s: Step) => {
+  const keepScreen = async (s: Step) => {
     if (!hands) return
     try {
       const file = join(place.dir, `screen-${s}.txt`)
-      writeFileSync(file, hands.screen(place))
+      writeFileSync(file, await hands.screen(place))
       console.log(`落ちたときの画面: ${file}`)
     } catch (e) {
       console.log(`落ちたときの画面を読めない: ${(e as Error).message}`)
@@ -113,9 +113,9 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
     console.log(`\n== ${STEPS[s]}`)
     const from = performance.now()
     let ok = true
-    const note = await run().catch((e: Error) => {
+    const note = await run().catch(async (e: Error) => {
       ok = false
-      keepScreen(s)
+      await keepScreen(s)
       return e.message
     })
     results.push({ step: s, ok, seconds: (performance.now() - from) / 1000, note })
