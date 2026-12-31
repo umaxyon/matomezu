@@ -50,6 +50,14 @@ export const SETTINGS_MESSAGES = defineMessages({
     en: "⚠ It could not be turned on. Tell its maker. Ask the AI for the reason",
     ja: "⚠ オンにできませんでした。作り手に伝えてください。理由は AI に聞いてください",
   },
+  "⚠ Turned off because it did not finish loading. Tell its maker": {
+    en: "⚠ Turned off because it did not finish loading. Tell its maker",
+    ja: "⚠ 読み込みが終わらないので、オフに戻しました。作り手に伝えてください",
+  },
+  "⚠ Turned off because checking your data with it did not finish. Tell its maker": {
+    en: "⚠ Turned off because checking your data with it did not finish. Tell its maker",
+    ja: "⚠ データの確認が終わらないので、オフに戻しました。作り手に伝えてください",
+  },
   "⚠ Not working: its dependencies form a loop": {
     en: "⚠ Not working: its dependencies form a loop",
     ja: "⚠ 動いていません: 依存が輪になっています",

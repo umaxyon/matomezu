@@ -924,6 +924,10 @@ export const ZH_CN_BASE = {
   "@matomezu/base:⚠ Not working: its dependency {plugin} is off": "⚠ 无法运行：其依赖项 {plugin} 已关闭",
   "@matomezu/base:⚠ Not working: its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ 无法运行：其依赖项 {plugin} 的版本 v{version} 不符合 {range}",
+  "@matomezu/base:⚠ Turned off because it did not finish loading. Tell its maker":
+    "⚠ 因加载未能完成，已停用。请告知其作者",
+  "@matomezu/base:⚠ Turned off because checking your data with it did not finish. Tell its maker":
+    "⚠ 因数据检查未能完成，已停用。请告知其作者",
   "@matomezu/base:⚠ It could not be turned on. Tell its maker. Ask the AI for the reason":
     "⚠ 无法启用。请告知其作者。请向 AI 询问原因",
   "@matomezu/base:⚠ Not working: its dependencies form a loop": "⚠ 无法运行：其依赖项形成了循环",

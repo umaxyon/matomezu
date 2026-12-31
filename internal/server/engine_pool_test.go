@@ -4,6 +4,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/plugin"
@@ -77,6 +78,8 @@ func testEngine(t *testing.T) *engine.Engine {
 			t.Fatal(err)
 		}
 	}
+	// ほかのテストと並んで遅いだけの計算を、終わらないと見て打ち切らない
+	e.SetLimitForTest(5 * time.Minute)
 	cleanup(t, func() {
 		if e.RanAddedForTest() {
 			return

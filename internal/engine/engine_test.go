@@ -107,12 +107,16 @@ func changed(rows []json.RawMessage, changes []RowChange) []json.RawMessage {
 	return out
 }
 
+// patientLimit は、テストの 1 回の計算を待つ時間。ほかのテストと並んで遅いだけの計算を、終わらないと見て打ち切らない
+const patientLimit = 5 * time.Minute
+
 func newEngine(t *testing.T) *Engine {
 	t.Helper()
 	e, err := New()
 	if err != nil {
 		t.Fatal(err)
 	}
+	e.limit = patientLimit
 	return e
 }
 
