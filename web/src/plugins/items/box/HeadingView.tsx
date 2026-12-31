@@ -1,10 +1,12 @@
 // 見出しのビュー: 改行で分けた行を、字の大きさ fontSize の太字で上から並べる（heading.ts の headingLines。折り返さない）。
 // 見出しを置いたとき・ダブルクリックしたとき・選んで Enter を押したとき、字をその場で書く（heading-write.ts。Enter は自分の要素が名乗るキーの範囲で受け、
-// 1 つだけ選ばれたときに焦点がどこにも無ければ自分に入れる。書いている間は、行の代わりに入力Formを描き、Enter で改行する）
+// 1 つだけ選ばれたときに焦点がどこにも無ければ自分に入れる。書いている間は、行の代わりに入力Formを描き、Enter で改行する）。
+// 書いている字（変換中の字も）はその場の編集の下書きにし、紙が選択の枠を字に合わせて描く（入力Form は枠を持たない）
+import { useLayoutEffect } from "react"
 import { type ItemProps, NO_STAGE } from "../../../plugin-api"
 import { type ItemViewProps, useActions, useCommand, useMessages, useStagePick } from "../../../plugin-api/ui"
 import { NO_DRAFT } from "../../base"
-import { NO_WRITING, RichInput, RichText, useInPlaceFocus, useInPlaceInput } from "../../base/ui"
+import { NO_WRITING, NOT_COMPOSING, RichInput, RichText, useInPlaceFocus, useInPlaceInput } from "../../base/ui"
 import styles from "./HeadingView.module.css"
 import { type HEADING, HEADING_LINE_HEIGHT, headingLines } from "./heading"
 import {
@@ -26,7 +28,7 @@ export function HeadingView({ id, props }: ItemViewProps<Props>) {
     editing: at === NO_STAGE ? "none" : at.editing,
     pans: at !== NO_STAGE && at.pans,
   }))
-  const { select } = useActions()
+  const { select, previewEditing } = useActions()
   const start = useCommand(HEADING_WRITE_START.id)
   const writing = stage.only && headingWriting(stage.editing)
   const input = useInPlaceInput(kit, HEADING_DRAFT, {
@@ -36,6 +38,10 @@ export function HeadingView({ id, props }: ItemViewProps<Props>) {
     commit: HEADING_WRITE_END.id,
     multiline: true,
   })
+  const written = input.composing === NOT_COMPOSING ? input.text : input.composing
+  useLayoutEffect(() => {
+    if (writing && written !== NO_DRAFT) previewEditing({ item: id, props: { text: written } })
+  }, [writing, written, id, previewEditing])
   const { root, editor } = useInPlaceFocus({ only: stage.only, writing, settle: input.settle })
   const lineHeight = props.fontSize * HEADING_LINE_HEIGHT
   return (

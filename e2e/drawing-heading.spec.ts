@@ -1,6 +1,7 @@
 // 図面の見出し: 道具箱から置くとすぐ字を書き、改行で行を分け（幅では折り返さない）、角のつまみで字ごと大きさを変える
 import { expect, type Page, test } from "./fixtures"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
+import { imeCompose } from "./helpers/ime"
 import { TO_TEXT_END } from "./helpers/keys"
 import { items, onPaper } from "./helpers/paper"
 import { openFirstBook } from "./helpers/url"
@@ -88,4 +89,62 @@ test("右下の角のつまみを広げると、字ごと大きくなる（高�
   expect(Math.abs(after.x - before.x)).toBeLessThan(1)
   expect(Math.abs(after.y - before.y)).toBeLessThan(1)
   expect(await fontOf()).toBeGreaterThan(fontBefore * 1.8)
+})
+
+// 書いている間の枠は選択の枠 1 つだけで、書いている字の全部を囲む（入力Form は枠を持たず、選択の枠の要素と同じ大きさ。
+// ブラウザは字の幅を字ごとに px へ丸めるので、幅は 5% までの差を許す）
+async function expectOneFrame(page: Page) {
+  const heading = items(page)
+  await expect(heading).toHaveAttribute("data-selected", "true")
+  await expect(heading).toHaveCSS("outline-style", "solid")
+  await expect(writer(page)).toHaveCSS("outline-style", "none")
+  await expect
+    .poll(async () => {
+      const frame = (await heading.boundingBox())!
+      const input = (await writer(page).boundingBox())!
+      return Math.max(
+        Math.abs(frame.x - input.x),
+        Math.abs(frame.y - input.y),
+        Math.abs(frame.width - input.width) - input.width * 0.05,
+        Math.abs(frame.height - input.height),
+      )
+    })
+    .toBeLessThan(1.5)
+}
+
+test("書いている間の枠は 1 つだけで、置いた直後も、字と行を足しても、書き直しても、拡大しても字に合う", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  await pickFooterMenuTool(page, "見出し")
+  const at = await onPaper(page, 200, 150)
+  await page.mouse.click(at.x, at.y)
+  await expect(writer(page)).toBeFocused()
+  await expectOneFrame(page)
+  await appendOnSameLine(page, "aaaaa")
+  await expectOneFrame(page)
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("問い合わせの一覧")
+  await expectOneFrame(page)
+  await page.keyboard.press("Escape")
+  await expect(writer(page)).toBeHidden()
+  const before = (await items(page).boundingBox())!
+  await page.getByRole("button", { name: "拡大" }).first().click()
+  await expect.poll(async () => (await items(page).boundingBox())!.width).toBeGreaterThan(before.width)
+  await items(page).dblclick()
+  await expect(writer(page)).toBeFocused()
+  await page.keyboard.press(TO_TEXT_END)
+  await appendOnSameLine(page, "をずっと長く書き足す")
+  await expectOneFrame(page)
+})
+
+test("変換中の字にも、書いている間の枠が合う", { tag: "@chromium" }, async ({ page }) => {
+  await openFirstBook(page)
+  await pickFooterMenuTool(page, "見出し")
+  const at = await onPaper(page, 200, 150)
+  await page.mouse.click(at.x, at.y)
+  await expect(writer(page)).toBeFocused()
+  await imeCompose(page, "ながいみだしをかいている")
+  await expect(writer(page)).toHaveText("ながいみだしをかいている")
+  await expectOneFrame(page)
 })
