@@ -65,6 +65,7 @@ func fakeUpdater(found map[string]bool, plugins map[string]bool, opencode bool) 
 			return nil
 		},
 		forgetPaneKeys: func() { ran = append(ran, "forget the pane keys") },
+		newest:         func() (string, error) { return "2.0.0", nil },
 	}
 	return u, &ran, out
 }
@@ -231,5 +232,66 @@ func TestUpdateDoesNotInstallThePluginsWhileMatomezuOfOtherVersionsAreOnPath(t *
 	want := "matomezu of different versions are found on this machine. Update all of them:\n  /old/bin/matomezu update   (1.0.0)\n  /bin/matomezu update   (2.0.0)\n"
 	if !strings.Contains(out.String(), want) {
 		t.Fatalf("out = %s", out)
+	}
+}
+
+// pnpm は、latest と頼むと、出て 1 日以内の版を黙って飛ばす（前の版に戻すこともある）。版を名指しすれば入る
+func TestUpdateNamesTheVersionForPnpm(t *testing.T) {
+	pnpm, _ := installerFor("/home/me/.local/share/pnpm/global/5/node_modules/matomezu")
+	for _, c := range []struct {
+		name string
+		err  error
+		want string
+	}{
+		{"named", nil, "pnpm add -g matomezu@2.0.0"},
+		{"the registry does not answer", errors.New("no network"), "pnpm add -g matomezu@latest"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			u, ran, out := fakeUpdater(map[string]bool{"matomezu": true}, nil, false)
+			u.newest = func() (string, error) { return "2.0.0", c.err }
+			if err := u.update(pnpm, true, "1.0.0", false); err != nil {
+				t.Fatal(err)
+			}
+			if (*ran)[1] != c.want || !strings.Contains(out.String(), c.want) {
+				t.Fatalf("ran %q, out %s; want %q", *ran, out, c.want)
+			}
+		})
+	}
+}
+
+func TestTheRestFailsWhenTheInstallerLeftAnOlderVersion(t *testing.T) {
+	const left = "matomezu 2.0.0 is out, but npm installed "
+	for _, c := range []struct {
+		name     string
+		in       installer
+		from, to string
+		err      error
+		want     string
+		out      string
+	}{
+		{"not updated", npmInstaller, "1.0.0", "1.0.0", nil, left + "1.0.0.", ""},
+		{"updated partway", npmInstaller, "1.0.0", "1.5.0", nil, left + "1.5.0.", "from 1.0.0 to 1.5.0"},
+		{"newest", npmInstaller, "2.0.0", "2.0.0", nil, "", "matomezu 2.0.0 is the newest."},
+		{"the registry does not answer", npmInstaller, "1.0.0", "1.0.0", errors.New("no network"), "", "matomezu 1.0.0 is the newest."},
+		{"install.ps1", installer{name: "install.ps1", app: "/app/matomezu"}, "1.0.0", "1.0.0", nil, "", "matomezu 1.0.0 is the newest."},
+		{"unknown installer", installer{}, "", "1.0.0", nil, "", "matomezu 1.0.0 is the newest."},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			u, ran, out := fakeUpdater(map[string]bool{"matomezu": true}, nil, false)
+			u.newest = func() (string, error) { return "2.0.0", c.err }
+			got := ""
+			if err := u.finish(c.in, c.from, c.to); err != nil {
+				got = err.Error()
+			}
+			if got != c.want {
+				t.Errorf("err = %q; want %q", got, c.want)
+			}
+			if !strings.Contains(out.String(), c.out) || (c.want != "" && strings.Contains(out.String(), "is the newest")) {
+				t.Errorf("out = %s", out)
+			}
+			if (*ran)[len(*ran)-1] != "restart the server" {
+				t.Errorf("ran %q", *ran)
+			}
+		})
 	}
 }
