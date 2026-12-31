@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures"
 import { footerMenu } from "./helpers/footer-menu"
-import { addFromTabs } from "./helpers/new-book"
+import { addFromTabs, addPage } from "./helpers/new-book"
 import { addBodyBox, addBox, items, onPaper } from "./helpers/paper"
 import { openFirstBook } from "./helpers/url"
 
@@ -21,7 +21,7 @@ test("基本設定のダイアログでテーマと紙の色を選ぶと、す�
   const theme = dialog.getByLabel("テーマ")
   await expect(theme).toHaveValue("@matomezu/base:calm")
   for (const [label, light, dark] of [
-    ["凪", ["248, 251, 252", "231, 243, 244"], ["16, 30, 43", "27, 54, 70"]],
+    ["凪", ["255, 255, 255", "231, 243, 244"], ["255, 255, 255", "231, 243, 244"]],
     ["活版", ["255, 250, 240", "255, 250, 240"], ["33, 31, 27", "33, 31, 27"]],
     ["果実", ["255, 253, 251", "236, 229, 252"], ["36, 29, 49", "71, 54, 98"]],
   ] as const) {
@@ -225,4 +225,14 @@ test("上下左右へ増やす可変ページを開くと、左上の空きの�
   await expect
     .poll(async () => Math.abs((await at()).x - corner.x) + Math.abs((await at()).y - corner.y))
     .toBeLessThan(1)
+})
+
+test("暗い OS でも既存の図面と追加した図面の紙は白い", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" })
+  await openFirstBook(page)
+  const surface = page.locator("[data-paper-surface]")
+  await expect(surface).toHaveCSS("background-color", "rgb(255, 255, 255)")
+  await addPage(page)
+  await addBox(page, 150, 120, "新しい図面")
+  await expect(surface).toHaveCSS("background-color", "rgb(255, 255, 255)")
 })
