@@ -3,12 +3,12 @@
 // 未登録のストーリーカードなら: 上の帯に期限、その下に名前・本文・消す。
 // 本文の見出しの右に、ストーリープロンプトのボタン（ダイアログで書く。利用者だけ。未登録のストーリーカードには出さない）。
 // 期限は、「期限」の横のカレンダーで選び、選んだ日を右に出す（選んだときに直す。消すのはカレンダーの側で）。
-// ほかの入力Formは、離れたときに変わっていれば、ストーリーならその入力Formだけを直すアクションを、未登録のストーリーカードならその値でストーリーを足すアクションを 1 回行う（名前を空にして離れたら、元の名前に戻す）。
-// 入力している入力Formは、ほかで同じストーリーが直されても書き換えない（離れたときに、その入力Formの今の値を入れ直す）。断られたら枠の中に出す
+// ほかの入力Formは、離れたときに書き始めの字から変わっていれば、ストーリーならその入力Formだけを直すアクションを、未登録のストーリーカードなら書いてある値の全部でストーリーを足すアクションを 1 回行う（名前を空にして離れたら、元の名前に戻す）。
+// 入力している間は、ストーリーに編集ロックを掛け、ほかの窓で同じストーリーが直されても書き換えない（離れたときに、その入力Formの今の値を入れ直す）。断られたら枠の中に出す
 // ストーリーなら、枠にアンカーを付ける（鳥ツールの伝言はストーリーに付く。カードとは別の id: storySideIdOf）
 import { type Ref, useEffect, useMemo, useRef, useState } from "react"
 import { useActions, useAllowedOn, useAllowedOnRecords, useHoldUnfinished, useMessages } from "../../../plugin-api/ui"
-import { ActionButton, IconButton, joinRefs, Problem, TrashIcon, useAnchorRef } from "../../base/ui"
+import { ActionButton, IconButton, joinRefs, Problem, TrashIcon, useAnchorRef, useRecordEditLock } from "../../base/ui"
 import { CalendarIcon } from "../icons"
 import { kit } from "../kit"
 import { PROJECT, type Project } from "../project"
@@ -27,6 +27,9 @@ import { useStoryRefusal } from "./useStoryRefusal"
 type FieldKey = "name" | "due" | "body"
 type Values = Record<FieldKey, string>
 const FIELD_KEYS = ["name", "due", "body"] as const
+// 書いている入力Form と、書き始めたときに保存してあった字（離れたときに、これから変わったかを見る。今のレコードの値と比べると、書いている間にほかで変わった値を、触っていない古い字で戻してしまう）
+type Editing = { field: FieldKey; from: string } | { field: "none" }
+const NOT_EDITING: Editing = { field: "none" }
 const STATE_TEXT: Record<StoryState, "Not started" | "In progress" | "Finished"> = {
   "not-started": "Not started",
   "in-progress": "In progress",
@@ -65,28 +68,31 @@ export function StorySide({
   const story = shown.kind === "story" ? shown.story : undefined
   const tickets = shown.kind === "story" ? shown.tickets : []
   const values: Values = story ? valuesOf(story) : { name: t("New story"), due: "", body: "" }
-  const [editing, setEditing] = useState<FieldKey | "none">("none")
+  const [editing, setEditing] = useState<Editing>(NOT_EDITING)
   const [draft, setDraft] = useState<Values>(values)
   const { refused, check: done } = useStoryRefusal()
   // 直せるかは登録したストーリーにだけ問う（未登録のストーリーカードは足せるかで決まる）
   const updatable = useAllowedOnRecords(STORY_UPDATE.id, {}, story ? [story.id] : [])
   const adding = useAllowedOn(STORY_ADD.id, { project: project.id, name: values.name })
   const canEdit = story ? updatable.has(story.id) : adding.ok
+  useRecordEditLock(STORY.id, story && editing.field !== "none" ? [story.id] : [])
 
   // 入力していない入力Formは、レコードの今の値にそろえる
   useEffect(() => {
     if (!story) return
     setDraft(d => {
       const next = { ...d }
-      for (const k of FIELD_KEYS) if (k !== editing) next[k] = valuesOf(story)[k]
+      for (const k of FIELD_KEYS) if (k !== editing.field) next[k] = valuesOf(story)[k]
       return next
     })
   }, [story, editing])
 
-  // 入力Form k を離れた（期限は選んだ）: 変わっていれば、ストーリーならその入力Formだけを直し、未登録のストーリーカードならその値で足す
+  // 入力Form k を書き始める（もう書いていれば、書き始めの字は変えない）
+  const begin = (k: FieldKey) => setEditing(now => (now.field === k ? now : { field: k, from: values[k] }))
+  // 入力Form k を離れた（期限は選んだ）: 変わっていれば、ストーリーならその入力Formだけを直し、未登録のストーリーカードなら書いてある値の全部で足す
   const leave = (k: FieldKey, v = draft[k]) => {
-    setEditing("none")
-    if (v === values[k]) return
+    setEditing(now => (now.field === k ? NOT_EDITING : now))
+    if (v === (editing.field === k ? editing.from : values[k])) return
     if (k === "name" && v.trim() === "") {
       setDraft(d => ({ ...d, name: values.name }))
       return
@@ -96,12 +102,21 @@ export function StorySide({
       done(actions.perform(STORY_UPDATE.id, args, { record: shown.story.id }))
       return
     }
-    const added = actions.perform(STORY_ADD.id, { project: project.id, name: values.name, pos: shown.pos, [k]: v })
+    const written: Values = { ...draft, [k]: v }
+    const { name, due, body } = written
+    const added = actions.perform(STORY_ADD.id, {
+      project: project.id,
+      name: name.trim() === "" ? values.name : name,
+      pos: shown.pos,
+      ...(due === "" ? {} : { due }),
+      ...(body === "" ? {} : { body }),
+    })
     done(added)
     const id = added.ok ? (added.result as { story?: string } | undefined)?.story : undefined
     if (id) onAdded(id)
   }
-  // 本文は書きかけ置き場にも預ける（読み直したあと、同じストーリーを開くと戻る）
+  // 本文は書きかけ置き場にも預ける（読み直したあと、同じストーリーを開くと戻る）。戻した本文は、ストーリーなら書いている途中の形で出す
+  // （入力Form を閉じたままだと、レコードにそろえるときに消える）。未登録のストーリーカードは、名前を書けるように閉じたまま持ち、足すときに付ける
   useHoldUnfinished(
     kit,
     story
@@ -110,9 +125,12 @@ export function StorySide({
           on: { record: { kind: PROJECT.id, id: project.id } },
           form: unregisteredFormOf(shown),
         },
-    values.body,
+    editing.field === "body" ? editing.from : values.body,
     draft.body,
-    body => setDraft(d => ({ ...d, body })),
+    body => {
+      setDraft(d => ({ ...d, body }))
+      if (story && body !== values.body) begin("body")
+    },
   )
   // 詳細にアンカーを付ける（鳥ツールで押すか囲むと、伝言はストーリーに付き、スタンドは詳細のそばに出る）
   const anchorRef = useAnchorRef()
@@ -150,7 +168,7 @@ export function StorySide({
         value={draft.name}
         fresh={shown.kind === "unregistered-card"}
         canEdit={canEdit}
-        onFocus={() => setEditing("name")}
+        onFocus={() => begin("name")}
         onBlur={() => leave("name")}
         onChange={name => setDraft(d => ({ ...d, name }))}
       />
@@ -158,7 +176,8 @@ export function StorySide({
         of={story ? story.id : unregisteredFormOf(shown)}
         value={draft.body}
         canEdit={canEdit}
-        onFocus={() => setEditing("body")}
+        writing={editing.field === "body"}
+        onWrite={() => begin("body")}
         onBlur={() => leave("body")}
         onChange={body => setDraft(d => ({ ...d, body }))}
         prompt={story ? <StoryPromptButton story={story} buttonRef={tour?.prompt} /> : undefined}

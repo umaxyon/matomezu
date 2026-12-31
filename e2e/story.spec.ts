@@ -4,7 +4,7 @@
 // 様子（開始前・進行中・終了）と［終了させる］・［再開］を右の枠の上に出し、本文は Markdown として描いて鉛筆で原文を直す。カードを空いた目へドラッグすると 1 回だけ動き、
 // 選んだカードの右の点から別のカードへ引くと矢印を足し、矢印を選んで Delete で外す。チケットスクリーンでチケットのストーリーを選べる
 import type { Locator, Page } from "@playwright/test"
-import { expect, test } from "./fixtures"
+import { expect, joinedAiAuth, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { stillBox } from "./helpers/motion"
 import { storedRecords } from "./helpers/stored"
@@ -306,6 +306,40 @@ test("右の枠: 本文は小見出しの下に Markdown として描き、鉛�
         (await storedRecords<Story & { body: string }>(page.request, STORY)).find(s => s.id === story.id)?.body,
     )
     .toBe("## ねらい\n- **速く**出す")
+})
+
+test("右の枠: 本文を書いている間は、AI がそのストーリーを変えると断られ（being-edited）、離れると変えられる。書きかけて読み直すと、書いている途中の形で戻る", async ({
+  page,
+}) => {
+  const { project, board } = await ready(page)
+  await addStory(page, project.id, "書くストーリー")
+  const story = (await storyNamed(page, "書くストーリー"))!
+  const card = board.locator(`[data-story-card="${story.id}"]`)
+  await card.click()
+  const side = board.getByRole("complementary", { name: "ストーリー" })
+  const ai = await joinedAiAuth()
+  // 呼ぶたびに期限を替える（同じ値では何も変わらないので、ロックが届く前に一度通ると、そのあとは断られない）
+  let day = 10
+  const setDue = () =>
+    aiPerform(
+      page,
+      { action: "@matomezu/taskboard:story-update", args: { due: `2027-01-${day++}` }, on: { record: story.id } },
+      ai,
+    )
+  await side.getByRole("button", { name: "本文を編集" }).click()
+  await expect.poll(async () => (await setDue()).reason).toBe("being-edited")
+  const area = side.locator("textarea")
+  await area.blur()
+  await expect.poll(async () => (await setDue()).ok).toBe(true)
+
+  await side.getByRole("button", { name: "本文を編集" }).click()
+  await area.fill("書きかけ")
+  await page.reload()
+  await boardEntered(board)
+  if (!(await side.isVisible())) await card.click()
+  await expect(area).toHaveValue("書きかけ")
+  await area.blur()
+  await expect(side.getByText("書きかけ", { exact: true })).toBeVisible()
 })
 
 test("右の枠: 本文の見出しの右の［プロンプト］でダイアログを開いて書き、保存すると印が付く。？で働きを出す", async ({

@@ -17,7 +17,8 @@ export function Fact({ name, children }: { name: string; children: React.ReactNo
   )
 }
 
-// チケットの名前: 鉛筆で直す。Enter かフォーカスが外れたら決め、Esc でやめる。空なら元の名前に戻す
+// チケットの名前: 鉛筆で直す。Enter かフォーカスが外れたら決め、Esc でやめる。空なら元の名前に戻す。
+// 決めるのは、鉛筆を押したときの名前 from から字を変えたときだけ（今の名前と比べると、書いている間にほかで変わった名前を、触っていない古い字で戻してしまう）
 export function TicketNameField({
   name,
   canEdit,
@@ -30,10 +31,11 @@ export function TicketNameField({
   onRename: (name: string) => void
 }) {
   const t = useMessages(kit)
-  const [draft, setDraft] = useState<string | null>(null)
+  const [draft, setDraft] = useState<{ from: string; text: string } | null>(null)
   const { onKeyDown, endOf } = useNameKeys("revert")
   const finish = () => {
-    if (endOf() === "commit" && draft !== null && draft.trim() !== "" && draft.trim() !== name) onRename(draft.trim())
+    const next = draft?.text.trim() ?? ""
+    if (endOf() === "commit" && draft !== null && next !== "" && next !== draft.from) onRename(next)
     setDraft(null)
     onEditing(false)
   }
@@ -49,7 +51,7 @@ export function TicketNameField({
               small
               label={t("Edit the name")}
               onClick={() => {
-                setDraft(name)
+                setDraft({ from: name, text: name })
                 onEditing(true)
               }}
             >
@@ -62,10 +64,10 @@ export function TicketNameField({
           ref={el => el?.focus()}
           className={styles.nameInput}
           aria-label={t("Ticket name")}
-          aria-invalid={draft.trim() === ""}
+          aria-invalid={draft.text.trim() === ""}
           maxLength={TICKET_NAME_MAX}
-          value={draft}
-          onChange={e => setDraft(e.target.value)}
+          value={draft.text}
+          onChange={e => setDraft({ ...draft, text: e.target.value })}
           onKeyDown={onKeyDown}
           onBlur={finish}
         />
