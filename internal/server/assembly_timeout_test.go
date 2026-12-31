@@ -14,6 +14,9 @@ import (
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
+// shortLimit は、終わらない計算を打ち切るまでの時間。ふつうの組む計算が越えないよう、これを使うテストは、ほかのテストと並べない（中の組だけを並べる）
+const shortLimit = 10 * time.Second
+
 // changedPlugin は、見本の追加プラグイン name を変換し、コードの from を to に替えた物（from が空なら、入口のコードを to だけにする）
 func changedPlugin(t *testing.T, eng *engine.Engine, name, from, to string) *plugin.Bundle {
 	t.Helper()
@@ -35,7 +38,7 @@ func changedPlugin(t *testing.T, eng *engine.Engine, name, from, to string) *plu
 // 組む計算か、組んだあとにデータを確かめる計算が終わらない追加プラグインがあっても、常駐は立ち、動いている間の組み直しも終わる。
 // その追加プラグインだけを無効に戻して訳を残し、ほかの追加プラグインは有効のまま
 func TestAPluginThatDoesNotEndIsTurnedOff(t *testing.T) {
-	t.Parallel()
+	serial(t, "ふつうの組む計算が、短い時間切れ shortLimit を越えないようにする")
 	const forever = "while (true) {}"
 	// 組む途中にも作例のページで holds を呼ぶので、ブックのページ p1 でだけ終わらない
 	cases := []struct {
@@ -62,7 +65,7 @@ func TestAPluginThatDoesNotEndIsTurnedOff(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				eng.SetLimitForTest(6 * time.Second)
+				eng.SetLimitForTest(shortLimit)
 				h, err := NewHub(store, eng, changedPlugin(t, eng, "ex9", " ", " "), changedPlugin(t, eng, c.plugin, c.from, c.to))
 				if err != nil {
 					t.Fatal(err)
@@ -88,7 +91,7 @@ func TestAPluginThatDoesNotEndIsTurnedOff(t *testing.T) {
 // 有効のまま入れ替えた新しい版で、データを確かめる計算が終わらないとき。まだデータを新しい版に移し替えていなければ、前の版に戻して断り、
 // 有効の設定も、レコードも残す。もう移し替えていれば、前の版では読めないので、戻さずに新しい版を無効のまま残す
 func TestAReplacementThatDoesNotEnd(t *testing.T) {
-	t.Parallel()
+	serial(t, "ふつうの組む計算が、短い時間切れ shortLimit を越えないようにする")
 	const never = "function () { while (true) {} }"
 	const secondTime = "(() => { let n = 0; return () => { while (n > 0) {} n++; return 1 } })()"
 	for _, c := range []struct {
@@ -109,7 +112,7 @@ func TestAReplacementThatDoesNotEnd(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			eng.SetLimitForTest(6 * time.Second)
+			eng.SetLimitForTest(shortLimit)
 			next := changedPlugin(t, eng, "ex13", `type: "number", of: `, `type: "number", of: true ? `+c.of+` : `)
 			const described = `aiDescription: "A short memo on a board.`
 			if !strings.Contains(next.Engine, described) {
@@ -139,7 +142,7 @@ func TestAReplacementThatDoesNotEnd(t *testing.T) {
 
 // 前から組めなかった追加プラグインの訳は、ほかの追加プラグインを無効に戻しても残る
 func TestATimeoutKeepsTheReasonsOfTheOthers(t *testing.T) {
-	t.Parallel()
+	serial(t, "ふつうの組む計算が、短い時間切れ shortLimit を越えないようにする")
 	eng := testEngine(t)
 	store := joinStore(t)
 	if err := store.Apply(storage.Batch{
@@ -148,7 +151,7 @@ func TestATimeoutKeepsTheReasonsOfTheOthers(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	eng.SetLimitForTest(6 * time.Second)
+	eng.SetLimitForTest(shortLimit)
 	h, err := NewHub(store, eng,
 		changedPlugin(t, eng, "ex9", "", `throw new Error("broken")`),
 		changedPlugin(t, eng, "ex13", `type: "number", of: `, `type: "number", of: true ? function () { while (true) {} } : `))

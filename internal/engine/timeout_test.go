@@ -53,7 +53,7 @@ func TestStopsAPageLookThatDoesNotEnd(t *testing.T) {
 	if out, err := lookOf(e, json.RawMessage(deckPage)); !errors.Is(err, ErrTimedOut) {
 		t.Fatalf("AIPageLook = %s, %v", out, err)
 	}
-	e.limit = ReadTimeoutSec * time.Second
+	e.limit = patientLimit
 	if out, err := lookOf(e, linedPage(5)); err != nil || !strings.Contains(string(out), `"placed"`) {
 		t.Fatalf("AIPageLook after a timeout = %s, %v", out, err)
 	}
@@ -75,7 +75,7 @@ func TestAPageLookStoppedHalfwayLeavesNothingWrong(t *testing.T) {
 	if stops == 0 {
 		t.Fatal("the page was read before it could be stopped: give it more lines")
 	}
-	e.limit = ReadTimeoutSec * time.Second
+	e.limit = patientLimit
 	got, err := lookOf(e, page)
 	if err != nil {
 		t.Fatal(err)
@@ -109,7 +109,7 @@ func TestStopsAnAssemblyThatDoesNotEnd(t *testing.T) {
 		if len(e.checkedClosures) != 0 {
 			t.Errorf("%s: a check that was stopped is remembered as passed", name)
 		}
-		e.limit = ReadTimeoutSec * time.Second
+		e.limit = patientLimit
 		if _, err := e.UseFor([]*plugin.Bundle{good}, nil, nil, nil); err != nil {
 			t.Fatalf("%s: a good plugin after it: %v", name, err)
 		}
@@ -144,7 +144,7 @@ func TestStopsACheckOfTheBooksThatDoesNotEnd(t *testing.T) {
 	if !errors.As(err, &stopped) || stopped.Plugin != "ex8" {
 		t.Fatalf("CheckBooks = %v", err)
 	}
-	e.limit = ReadTimeoutSec * time.Second
+	e.limit = patientLimit
 	if _, err := e.UseAllForTest([]*plugin.Bundle{build()}); err != nil {
 		t.Fatal(err)
 	}
