@@ -805,7 +805,7 @@ func TestAVisitorGetsTheRecordNotesItSees(t *testing.T) {
 	defer h.mu.Unlock()
 	shownKind, hiddenKind := "", ""
 	for id, k := range h.kinds {
-		if k.Visitor && shownKind == "" {
+		if k.Visitor && k.BoundEntry == "" && shownKind == "" { // エントリに結び付く種類は、そのエントリを見せるかでも変わる
 			shownKind = id
 		} else if !k.Visitor && hiddenKind == "" {
 			hiddenKind = id
@@ -934,4 +934,12 @@ func TestAVisitorDoesNotSeeTheAnswersOfATrashedBook(t *testing.T) {
 		t.Errorf("after restoring, the notes told are %+v", got.RecordAnnotations)
 	}
 	reads("after restoring", true)
+	// 渡した覚えが残っていても（捨てる間、種類のプラグインが切れていた）、戻したら渡す
+	perform("@matomezu/base:entry-trash")
+	hub.mu.Lock()
+	hub.visitorHandedRecords[recordKey{receipt, "r1"}] = true
+	hub.mu.Unlock()
+	if got := perform("@matomezu/base:entry-restore"); len(got.Records) != 1 || len(got.RecordAnnotations) != 1 {
+		t.Errorf("after restoring with a mark left, a visitor window was told %+v", got)
+	}
 }

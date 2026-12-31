@@ -27,7 +27,7 @@ type Kind struct {
 	AI      bool      `json:"ai"`      // AI に見せる種類か（read_records）
 	Visitor bool      `json:"visitor"` // ビジターの窓に見せる種類か（書かない種類のレコードは、常駐がビジターの窓に渡さない）
 	// 書庫のエントリに結び付く種類の、そのエントリの id を値に持つ索引キーの名前（結び付かない種類は空）
-	BoundEntry string `json:"boundEntry,omitempty"`
+	BoundEntry string `json:"entryKey,omitempty"`
 	// 後読みフィールドの宣言（heldLater。書かない種類には無い。窓が中身を持たないレコードからは、これを抜いて渡す）
 	HeldLater  *HeldLater `json:"heldLater,omitempty"`
 	PageCopies bool       `json:"pageCopies,omitempty"` // ページの写しを持つ種類か（種類を伝えたあとに、写しの中の物の定義の版を合わせる。MatchPageCopies）

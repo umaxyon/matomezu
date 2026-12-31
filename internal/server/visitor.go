@@ -137,7 +137,8 @@ func (h *Hub) withBoundRecords(event map[string]any) map[string]any {
 	added := false
 	for k, entry := range h.recordBounds {
 		sees := h.visitorSeesRecord(k.subject, k.id)
-		if !flipped[entry] || sees == h.visitorHandedRecords[k] {
+		// 見せるようになった物は、渡した覚えがあっても渡す（種類のプラグインが切れていた間に見せなくなった物は、覚えが残る）
+		if !flipped[entry] || !sees && !h.visitorHandedRecords[k] {
 			continue
 		}
 		added = true
