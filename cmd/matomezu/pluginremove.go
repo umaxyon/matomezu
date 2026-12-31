@@ -67,21 +67,58 @@ func tellBooksStay() {
 	}
 }
 
+// pluginRemoval は、matomezu plugin remove の全体に使う、OS への口（テストで差し替える）
+type pluginRemoval struct {
+	out io.Writer
+	// removePlugins は、常駐を止めて、名前の AI（空なら全部）のプラグインを外す
+	removePlugins func(names []string) error
+	// app は、install.ps1 で入れた物か（本体は matomezu uninstall が消す）
+	app           bool
+	binDir        func() (string, error)
+	tellBooksStay func()
+}
+
 func (c *pluginRemoveCmd) removeInstalled() error {
-	err := removePlugins(c.AI)
-	if home.AppOf(selfExecutable()) != "" {
-		fmt.Println("To remove matomezu itself: matomezu uninstall")
+	return pluginRemoval{
+		out: os.Stdout, removePlugins: removePlugins, app: home.AppOf(selfExecutable()) != "", binDir: home.BinDir, tellBooksStay: tellBooksStay,
+	}.remove(c.AI)
+}
+
+// remove は、名前 names の AI（空なら全部）のプラグインを外す。AI を選んだときは、ほかの AI が使い続けるので、本体の写しを消さず、本体の消し方も出さない
+func (p pluginRemoval) remove(names []string) error {
+	if _, err := namedAIs(names); err != nil {
+		return err
+	}
+	err := p.removePlugins(names)
+	if len(names) > 0 {
+		return err
+	}
+	if p.app {
+		fmt.Fprintln(p.out, "To remove matomezu itself: matomezu uninstall")
 		return err
 	}
 	// 写した実行ファイル（npm の入口が版ごとに写した物）も消す。Windows では動いている物が残る
-	if dir, derr := home.BinDir(); derr == nil {
+	if dir, derr := p.binDir(); derr == nil {
 		if rerr := os.RemoveAll(dir); rerr != nil {
-			fmt.Printf("Some copies of matomezu are in use and stay in %s. Delete the folder after closing the AI programs.\n", dir)
+			fmt.Fprintf(p.out, "Some copies of matomezu are in use and stay in %s. Delete the folder after closing the AI programs.\n", dir)
 		}
 	}
-	tellBooksStay()
-	fmt.Printf("Close %s, then remove matomezu: %s uninstall -g matomezu\n", aiAppTitles(), typedName("npm"))
+	p.tellBooksStay()
+	fmt.Fprintf(p.out, "Close %s, then remove matomezu: %s uninstall -g matomezu\n", aiAppTitles(), typedName("npm"))
 	return err
+}
+
+// namedAIs は、名前 names の AI の、部品の組の名前の集まり（知らない名前は断る）
+func namedAIs(names []string) (map[string]bool, error) {
+	want := map[string]bool{}
+	for _, n := range names {
+		c, ok := aiClientNamed(n)
+		if !ok {
+			return nil, fmt.Errorf("unknown AI program %q (%s)", n, aiClientNames(func(aiClient) bool { return true }))
+		}
+		want[c.name] = true
+	}
+	return want, nil
 }
 
 // stopHere は、この OS の常駐を止める（相手の常駐を使う保管庫では、その常駐は止めない。相手の OS の AI のプログラムが使っている）
@@ -103,13 +140,9 @@ func stopHere() error {
 // remove は、名前 names の AI（空なら全部）のプラグインを外す。AI のプログラムが見つからない AI は、ファイルで置いたプラグインがあれば消し、外すのに失敗しても残りを続ける。
 // 入れていないプラグインを外すと、AI の CLI によっては失敗で返る（入れたかは CLI ごとに見分け方が違うので、確かめずに打つ）
 func (r remover) remove(names []string) error {
-	want := map[string]bool{}
-	for _, n := range names {
-		c, ok := aiClientNamed(n)
-		if !ok {
-			return fmt.Errorf("unknown AI program %q (%s)", n, aiClientNames(func(aiClient) bool { return true }))
-		}
-		want[c.name] = true
+	want, err := namedAIs(names)
+	if err != nil {
+		return err
 	}
 	var failed []string
 	var failures []error

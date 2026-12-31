@@ -98,6 +98,24 @@ test("画面から辺をつかんで大きさを変える: 辺はその辺だけ
   expect(items(store)[0]).toMatchObject({ y: 200 - BOX_MIN.h, h: BOX_MIN.h })
 })
 
+test("比を保って角を引くと、幅と高さの比のまま変わる。辺は、比を保たずその辺だけが動く", () => {
+  const store = ready()
+  placeBox(store, { at: { x: 100, y: 100 } }, "本文", { page: "p1" })
+  const zoom = screenOf(store.state.getState().window).stages[0]!.zoom
+  const drag = (edges: object, x: number, y: number) =>
+    store.actions.command("s1", "@matomezu/paper:paper-resize", {
+      item: "n1",
+      edges,
+      by: { x: x * zoom, y: y * zoom },
+      ratio: true,
+    })
+  const was = items(store)[0] as { w: number; h: number }
+  drag({ x: "right", y: "bottom" }, 3, was.h)
+  expect(items(store)[0]).toMatchObject({ x: 100, y: 100, w: was.w * 2, h: was.h * 2 })
+  drag({ x: "right" }, 40, 30)
+  expect(items(store)[0]).toMatchObject({ x: 100, y: 100, w: was.w * 2 + 40, h: was.h * 2 })
+})
+
 test("箱にテーマを当てられる。表に無いテーマと、ページのタイプが使えないテーマは断る。テーマの箱のテーマキーは、宣言の値かテーマの上書きで決まる", () => {
   const store = ready()
   expect(place(store, { theme: "@matomezu/base:sticky" }).ok).toBe(true)

@@ -3,6 +3,7 @@ package main
 // 配る版の常駐の実行ファイル: 入っている版を読み、立てる実行ファイルを決め、古い版を消す。常駐を探す・立てる・止めるのは serve.go
 
 import (
+	"fmt"
 	"os"
 
 	"github.com/umaxyon/matomezu/internal/home"
@@ -55,6 +56,15 @@ func olderServer(running string) bool {
 		return false
 	}
 	return versionLess(running, now)
+}
+
+// newerServerNote は、この OS の常駐の版 running が、今入っている版より新しいときの、update するようにという知らせ（前の版を入れ直しても、常駐は古くする向きには入れ替えない。同じ・古い・開発の版なら空）
+func newerServerNote(running string) string {
+	now := installedVersion()
+	if now == devVersion || running == "" || running == devVersion || !versionLess(now, running) {
+		return ""
+	}
+	return fmt.Sprintf("The running server is matomezu %s, newer than this one (%s). Run: matomezu update", running, now)
 }
 
 // pruneBins は、配る版の常駐が立つときに、写した実行ファイルの古い版を消す（今入っている版・自分の版と、それ以外で一番新しく写した版は残す）

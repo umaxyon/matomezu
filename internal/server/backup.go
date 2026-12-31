@@ -6,15 +6,17 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"os"
 	"slices"
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
-// Backups は、バックアップの口。Dir は置き場、DefaultDir は既定の置き場、Take は今すぐの分を取り、Restore は置き場のファイル path にリストアし始める
-// （常駐を止めて立て直すので、終わりは待たない）。Settings はバックアップの設定（データの外に持つ）を読み、Configure は書く
+// Backups は、バックアップの口。Dir は置き場、DefaultDir は既定の置き場、Take は今すぐの分を取り、Restore は置き場のファイル path にリストアする。
+// Settings はバックアップの設定（データの外に持つ）を読み、Configure は書く
 // （置き場に書けなければ storage.ErrBackupsDirNotWritable を包んで返し、何も変えない）
 type Backups struct {
 	// Database は、常駐が使う データベースの接続文字列（パスワードは伏せた物。画面は見せるだけ）
@@ -22,9 +24,10 @@ type Backups struct {
 	Dir        func() string
 	DefaultDir string
 	Take       func(now time.Time) (storage.BackupEntry, error)
-	Restore    func(path string) error
-	Settings   func() (BackupSettings, error)
-	Configure  func(BackupSettings) error
+	// Restore は、データをファイル path にリストアし、終わるまで待つ（入れ替えるときは、この常駐を止める）
+	Restore   func(path string) error
+	Settings  func() (BackupSettings, error)
+	Configure func(BackupSettings) error
 }
 
 // BackupDaily は、毎日の分を取るか
@@ -213,10 +216,13 @@ func (o Options) backupRoutes(mux *lanRoutes) {
 			return
 		}
 		o.Hub.restoreFailed.Store(false)
-		if err := b.Restore(all[i].Path(dir)); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
+		// この常駐を止める前に失敗したなら、立て直しが無いので、ここで伝える
+		go func(path string) {
+			if err := b.Restore(path); err != nil {
+				fmt.Fprintln(os.Stderr, "restore:", err)
+				o.Hub.restoreFailed.Store(true)
+			}
+		}(all[i].Path(dir))
 		writeJSON(w, map[string]any{"ok": true})
 	}))
 	// matomezu restore が入れ替えられずに常駐を立て直したとき、立て直した常駐に伝える（窓は一覧で知る）

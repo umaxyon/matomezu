@@ -86,6 +86,21 @@ func TestInitPostgresOnlyIntoAnEmptyDatabase(t *testing.T) {
 	}
 }
 
+func TestOpenPostgresRefusesNewerData(t *testing.T) {
+	url := pgURL(t)
+	if err := InitPostgres(url); err != nil {
+		t.Fatal(err)
+	}
+	db, _ := sql.Open("pgx", url)
+	defer db.Close()
+	if _, err := db.Exec(`UPDATE ` + metaTable + ` SET value = '9999' WHERE key = 'form'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := openPGForTest(t, url); !errors.Is(err, ErrNewerData) {
+		t.Fatalf("open the data of a newer form: %v", err)
+	}
+}
+
 // 開くのは matomezu の表があるデータベース（表が無ければ ErrNoSchema）。ほかの表があっても開け、
 // 写す・移し替える・リストアするときも、ほかの表は触らない
 func TestOpenPostgresBesideOtherTables(t *testing.T) {
