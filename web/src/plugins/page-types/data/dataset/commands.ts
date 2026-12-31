@@ -16,6 +16,9 @@ import {
   moveNext,
   NO_ADDED,
   paste,
+  positionOf,
+  ROW_GONE,
+  type RowRef,
   removeRowAt,
   type SheetState,
   STUCK,
@@ -208,7 +211,7 @@ export const DATASET_SHEET_REPLACE = kit.defineCommand({
 // データセットのページの右クリックのメニュー（行番号の外。ページのメニューの共通の行だけを出す）
 export const DATASET_CONTEXT = kit.name("dataset-context")
 
-// 行番号の右クリックのメニュー（引数は右クリックした行の位置）
+// 行番号の右クリックのメニュー（引数は右クリックした行。選ぶまでにその行が消えていたら、何も変えずにトーストで知らせる）
 export const DATASET_ROW_CONTEXT = kit.name("sheet-row-context")
 const rowCommand = <const Id extends string>(
   id: Id,
@@ -221,9 +224,12 @@ const rowCommand = <const Id extends string>(
     title,
     performs: [PAGE_UPDATE],
     permissionScope: "opened-page",
-    run: (ctx, a, { row }: { row: number }) => {
+    run: (ctx, a, { row }: { row: RowRef }) => {
       const at = sheetOf(ctx)
-      if (at && enabled(at.s, at.table)) apply(ctx, a, at.page, run(at.s, at.table, row))
+      if (!at || !enabled(at.s, at.table)) return
+      const position = positionOf(at.s, at.table, row)
+      if (position === ROW_GONE) a.showToast({ kind: "warn", message: kit.message("Could not write the cells") })
+      else apply(ctx, a, at.page, run(at.s, at.table, position))
     },
     when: ctx => sheetOf(ctx) !== null,
     enabled: ctx => {

@@ -27,4 +27,4 @@ export {
   type DATASET_SHEET_UP,
 } from "./commands"
 export { DATASET, DATASET_PRESENTATION, DATASETS } from "./dataset"
-export { DATASET_SHEET } from "./sheet"
+export { DATASET_SHEET, type RowRef } from "./sheet"

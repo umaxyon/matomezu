@@ -115,6 +115,44 @@ test("行番号の外を右クリックすると基本設定…が出て、名�
   expect(screen.queryByRole("menuitem", { name: "基本設定…" })).toBeNull()
 })
 
+// ほかの窓か AI が表の行を書き換える（行のメニューを開いている間に）
+const writeRows = (store: ReturnType<typeof setup>["store"], fields: Record<string, unknown>) =>
+  act(() => void store.actions.perform("@matomezu/base:page-update", { fields }, { page: "d1" }))
+const rowMenu = (row: number, name: string) => {
+  fireEvent.contextMenu(document.querySelector(`th[data-row="${row}"]`) as HTMLElement)
+  return screen.getByRole("menuitem", { name })
+}
+
+test("行のメニューを開いている間に、上に行が足されても消えても、押した行を消す", () => {
+  const { store, tableOf } = setup()
+  const remove = rowMenu(1, "行を消す")
+  writeRows(store, { addRows: [{ at: 0, cells: ["0月", 5] }] })
+  fireEvent.click(remove)
+  expect(tableOf().rows.map(r => r.cells[0])).toEqual(["0月", "1月"])
+
+  const again = rowMenu(1, "行を消す")
+  writeRows(store, { removeRows: [tableOf().rows[0]?.id], addRows: [{ at: 1, cells: ["9月", 90] }] })
+  fireEvent.click(again)
+  expect(tableOf().rows.map(r => r.cells[0])).toEqual(["9月"])
+})
+
+test("行のメニューを開いている間に上に行が足されても、「下に行を足す」は押した行の下に足す", () => {
+  const { store } = setup()
+  const below = rowMenu(0, "下に行を足す")
+  writeRows(store, { addRows: [{ at: 0, cells: ["0月", 5] }] })
+  fireEvent.click(below)
+  expect([0, 1, 2, 3].map(r => cell(r, 0).textContent)).toEqual(["0月", "1月", "", "2月"])
+})
+
+test("行のメニューを開いている間に押した行が消えたら、ほかの行を変えずにトーストで知らせる", () => {
+  const { store, tableOf } = setup()
+  const remove = rowMenu(0, "行を消す")
+  writeRows(store, { removeRows: ["r1"] })
+  fireEvent.click(remove)
+  expect(tableOf().rows.map(r => r.id)).toEqual(["r2"])
+  expect(store.state.getState().toasts.length).toBe(1)
+})
+
 // クリップボードのイベントが運ぶ物（text/plain だけ）
 const carried = (text: string) => ({
   getData: (f: string) => (f === "text/plain" ? text : ""),

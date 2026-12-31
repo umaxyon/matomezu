@@ -4,7 +4,7 @@ import { MENU_ICONS } from "../../base/ui"
 import { DATA_PLUGIN } from "."
 import { CHART, CHART_EDIT_DIALOG } from "./chart"
 import { ChartItemView, EditChartDialog } from "./chart/ui"
-import { DATASET, DATASET_CONTEXT, DATASET_PRESENTATION, DATASET_ROW_CONTEXT, DATASETS } from "./dataset"
+import { DATASET, DATASET_CONTEXT, DATASET_PRESENTATION, DATASET_ROW_CONTEXT, DATASETS, type RowRef } from "./dataset"
 import { DatasetExample, DatasetView } from "./dataset/ui"
 import { kit } from "./kit"
 import { MENU_ROW_ICONS } from "./menu-icons"
@@ -62,6 +62,6 @@ export const DATA_UI = definePluginUi(DATA_PLUGIN, {
 declare module "../../../core/catalog" {
   interface ContextMenuTable {
     "@matomezu/data:dataset-context": Record<string, never> // データセットのページ（行番号の外。何も受け取らない）
-    "@matomezu/data:sheet-row-context": { row: number } // データセットの行（右クリックした行番号の、見せる行の中の位置）
+    "@matomezu/data:sheet-row-context": { row: RowRef } // データセットの行（右クリックした行番号の行）
   }
 }
