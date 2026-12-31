@@ -134,7 +134,7 @@ type Engine struct {
 	briefing       func(string, string, string, int, string) string
 	handoffDue     func(string) string
 	activities     func(string) string
-	stall          func(string, string, float64) string
+	stall          func(string, string, float64, string) string
 	mergeNudge     func(string, string, string) string
 	worktreeNudge  func(string, string) string
 	goOnNudge      func(string, string) string

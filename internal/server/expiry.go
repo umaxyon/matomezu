@@ -30,15 +30,16 @@ func (h *Hub) Expire(now time.Time) error {
 	watched := h.watched()
 	at := storage.Stamp(now)
 	stopped := false // 時間切れになったら、この回の残りの並びは計算しない（次の回に、終わらない物を休ませて続ける）
+	failed := false
 	unexpired := func(body json.RawMessage, kept []string) (json.RawMessage, bool) {
 		if stopped {
 			return body, false
 		}
 		out, changed, err := h.engine.AnnotationsUnexpired(body, h.settings, at, kept, resting)
 		if err != nil {
-			// その並びだけを次の回に回し、ほかの並びは続ける
+			// その並びだけを次の回に回し、時間切れでなければ、ほかの並びは続ける
 			fmt.Fprintf(os.Stderr, "%s could not tell which annotations expired: %v\n", stamp(), err)
-			stopped = h.clockStopped(clockExpiry, err, now)
+			failed, stopped = true, h.clockStopped(clockExpiry, err, now)
 		}
 		return out, changed && err == nil
 	}
@@ -62,7 +63,7 @@ func (h *Hub) Expire(now time.Time) error {
 		kept, changed := unexpired(body, watching)
 		return kept, changed, nil
 	})
-	if !stopped {
+	if !failed && err == nil {
 		h.clockEnded(clockExpiry, now)
 	}
 	return err

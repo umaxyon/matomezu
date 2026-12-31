@@ -2,12 +2,14 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
@@ -17,7 +19,7 @@ func clockWarned(h *Hub) []string {
 }
 
 // 期限の計算が終わらない追加プラグインがあっても、次の回からその種類の物だけを休ませて、ほかの期限の過ぎた物は消える。
-// 休みのあとも終わらなければ warning になり、有効の設定は変わらず、組み直すと消える
+// 休みのあとも終わらなければ warning になり（有効の設定は変わらない）、終わるようになれば消える
 func TestAnExpiryThatDoesNotEndRests(t *testing.T) {
 	serial(t, "ふつうの計算が、短い時間切れ shortLimit を越えないようにする")
 	eng := testEngine(t)
@@ -33,7 +35,7 @@ func TestAnExpiryThatDoesNotEndRests(t *testing.T) {
 		t.Fatal(err)
 	}
 	h, err := NewHub(store, eng, changedPlugin(t, eng, "ex9", "subjects: [SHELF, CARD],",
-		`subjects: [SHELF, CARD], annotations: [kit.defineAnnotation({ id: "stuck", title: "card", aiDescription: "x", props: z.strictObject({}), expiresAt: () => { while (true) {} } })],`))
+		`subjects: [SHELF, CARD], annotations: [kit.defineAnnotation({ id: "stuck", title: "card", aiDescription: "x", props: z.strictObject({}), expiresAt: (() => { let n = 0; return () => { if (n++ < 2) while (true) {} return null } })() })],`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,13 +64,14 @@ func TestAnExpiryThatDoesNotEndRests(t *testing.T) {
 	if !pluginStates(h)["ex9"] {
 		t.Fatal("the plugin was turned off")
 	}
-	enablePlugins(t, h, `[]`)
-	if got := clockWarned(h); len(got) != 0 {
-		t.Fatalf("warnings without the plugin = %v", got)
+	// 3 度目は終わるので、忘れて warning も消える
+	if got := expire(2*clockRest + time.Minute); !strings.Contains(got, `"c2"`) || len(clockWarned(h)) != 0 || len(h.clockStops) != 0 {
+		t.Fatalf("after it ended = %s, %v, %v", got, clockWarned(h), h.clockStops)
 	}
 }
 
-// 停滞の確かめが終わらないとき、その計算を休ませ、参加者の印は変えない。休みの間は計算せず、ワークルームを抜けた参加者の覚えだけを捨てる
+// 停滞の確かめが終わらない追加プラグインがあっても、次の回からその種類には聞かずに確かめる。抜けた参加者の覚えは、止まった回にも捨てる。
+// 休みのあとも終わらなければ warning になり、組み直すと消える
 func TestAStallCheckThatDoesNotEndRests(t *testing.T) {
 	serial(t, "ふつうの計算が、短い時間切れ shortLimit を越えないようにする")
 	s, hub := joinWorld(t, joinStore(t))
@@ -93,14 +96,11 @@ func TestAStallCheckThatDoesNotEndRests(t *testing.T) {
 		defer hub.mu.Unlock()
 		return hub.clockStops[clockKey{clockStalls, "ex9"}]
 	}
-	if got := check(0); got.times != 1 || hub.ParticipantLive()[a].Stalled {
-		t.Fatalf("after the first stop = %+v", got)
-	}
 	hub.mu.Lock()
 	hub.stalls["gone"] = stallNote{}
 	hub.mu.Unlock()
-	if got := check(time.Minute); got.times != 1 {
-		t.Fatalf("while it rests = %+v", got)
+	if got := check(0); got.times != 1 || hub.ParticipantLive()[a].Stalled {
+		t.Fatalf("after the first stop = %+v", got)
 	}
 	hub.mu.Lock()
 	_, gone := hub.stalls["gone"]
@@ -109,7 +109,34 @@ func TestAStallCheckThatDoesNotEndRests(t *testing.T) {
 	if gone || !kept {
 		t.Fatalf("the notes: gone %v, kept %v", gone, kept)
 	}
+	if got := check(time.Minute); got.times != 1 || !hub.ParticipantLive()[a].Stalled {
+		t.Fatalf("while the plugin rests = %+v, stalled %v", got, hub.ParticipantLive()[a].Stalled)
+	}
 	if got := check(clockRest); got.times != 2 || len(clockWarned(hub)) != 1 {
 		t.Fatalf("after the rest = %+v, %v", got, clockWarned(hub))
+	}
+	enablePlugins(t, hub, `[]`)
+	if got := clockWarned(hub); len(got) != 0 {
+		t.Fatalf("warnings without the plugin = %v", got)
+	}
+}
+
+// 待ち催促の時間切れは計算の全部を休ませ、休みが明けてしばらく時間切れにならなければ、最後まで通った回が無くても忘れる
+func TestAClockStopIsForgotten(t *testing.T) {
+	t.Parallel()
+	h := &Hub{clockStops: map[clockKey]clockStop{}}
+	at := time.Now()
+	err := fmt.Errorf("wrapped: %w", engine.ErrTimedOut)
+	if h.clockStopped(clockWaitNudges, errors.New("other"), at) || !h.clockStopped(clockWaitNudges, err, at) {
+		t.Fatal("only a timeout is a stop")
+	}
+	if _, all := h.clockResting(clockWaitNudges, at.Add(clockRest-time.Second)); !all {
+		t.Fatal("it does not rest")
+	}
+	if _, all := h.clockResting(clockWaitNudges, at.Add(clockRest)); all || len(h.clockStops) != 1 {
+		t.Fatalf("after the rest: all %v, %v", all, h.clockStops)
+	}
+	if h.clockResting(clockExpiry, at.Add(2*clockRest)); len(h.clockStops) != 0 {
+		t.Fatalf("not forgotten: %v", h.clockStops)
 	}
 }

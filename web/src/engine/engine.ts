@@ -578,8 +578,8 @@ const settingsForAI = (catalog: CoreCatalog, settings: Settings): Settings => ({
 
 // ワークルームの参加者が停滞しているか（facts は常駐だけが知る様子の JSON、now はミリ秒。常駐が、停滞の知らせと参加者の様子に使う）。作業はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
 ;(
-  globalThis as { matomezuWorkroomStall?: (workroom: string, facts: string, now: number) => string }
-).matomezuWorkroomStall = (workroom, facts, now) => workroomStall(assembled, workroom, facts, now)
+  globalThis as { matomezuWorkroomStall?: (workroom: string, facts: string, now: number, resting: string) => string }
+).matomezuWorkroomStall = (workroom, facts, now, resting) => workroomStall(assembled, workroom, facts, now, resting)
 
 // 常駐で利用者の言語が変わったときと機能台帳を組んだときに、登録された値ごとに行う書庫操作。
 ;(globalThis as { matomezuCatalogRuns?: (settings: string, fallback: string) => string }).matomezuCatalogRuns = (

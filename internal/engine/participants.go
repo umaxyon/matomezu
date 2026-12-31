@@ -178,8 +178,13 @@ type StallFacts struct {
 
 // WorkroomStall は、ワークルーム workroom の参加者が時点 now に停滞しているか（停滞なら、AI に知らせるか told と、その AI に送る文 notice と、文を書いたプラグイン plugin。AI に届く行の出どころに出す）。
 // 停滞していても知らせないとき（続行催促が止められている）は told が false で、停滞の印だけを出す。作業はレコードから決まるので、レコードを引く口 src を渡す
-func (e *Engine) WorkroomStall(workroom string, facts StallFacts, now time.Time, src Source) (stalled, told bool, notice, plugin string, err error) {
+// resting のプラグインの種類には聞かない
+func (e *Engine) WorkroomStall(workroom string, facts StallFacts, now time.Time, resting []string, src Source) (stalled, told bool, notice, plugin string, err error) {
 	b, err := json.Marshal(facts)
+	if err != nil {
+		return false, false, "", "", err
+	}
+	r, err := restingJSON(resting)
 	if err != nil {
 		return false, false, "", "", err
 	}
@@ -191,7 +196,7 @@ func (e *Engine) WorkroomStall(workroom string, facts StallFacts, now time.Time,
 		Notice  *string `json:"notice"`
 		Plugin  string  `json:"plugin"`
 	}
-	if err := json.Unmarshal([]byte(e.stall(workroom, string(b), float64(now.UnixMilli()))), &got); err != nil {
+	if err := json.Unmarshal([]byte(e.stall(workroom, string(b), float64(now.UnixMilli()), r)), &got); err != nil {
 		return false, false, "", "", err
 	}
 	if got.Notice == nil {

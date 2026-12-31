@@ -92,8 +92,8 @@ func (h *Hub) checkStallsLocked(now time.Time) ([]engine.HostPerform, error) {
 	occupant := h.occupants(records)
 	seen := map[string]bool{}
 	// 時間切れになったら、残りの参加者の印は変えない（ワークルームにいない参加者の覚えは、下で捨てる）
-	_, resting := h.clockResting(clockStalls, now)
-	stopped := resting
+	resting, stopped := h.clockResting(clockStalls, now)
+	failed := false
 	for room, p := range occupant {
 		seen[p] = true
 		if stopped {
@@ -106,11 +106,11 @@ func (h *Hub) checkStallsLocked(now time.Time) ([]engine.HostPerform, error) {
 		}
 		st := h.stalls[p]
 		facts := h.stallFactsLocked(p, alive)
-		stalled, told, notice, plugin, err := h.engine.WorkroomStall(room, facts, now, hubSource{h})
+		stalled, told, notice, plugin, err := h.engine.WorkroomStall(room, facts, now, resting, hubSource{h})
 		if err != nil {
-			// この参加者の印は変えず、ほかの参加者を続ける
+			// この参加者の印は変えず、時間切れでなければ、ほかの参加者を続ける
 			fmt.Fprintf(os.Stderr, "%s could not tell whether %s is stalled: %v\n", stamp(), p, err)
-			stopped = h.clockStopped(clockStalls, err, now)
+			failed, stopped = true, h.clockStopped(clockStalls, err, now)
 			continue
 		}
 		rooms = append(rooms, engine.WaitNudgeRoom{Workroom: room, Facts: facts})
@@ -145,7 +145,9 @@ func (h *Hub) checkStallsLocked(now time.Time) ([]engine.HostPerform, error) {
 	if stopped {
 		return nil, nil
 	}
-	h.clockEnded(clockStalls, now)
+	if !failed {
+		h.clockEnded(clockStalls, now)
+	}
 	if _, resting := h.clockResting(clockWaitNudges, now); resting {
 		return nil, nil
 	}

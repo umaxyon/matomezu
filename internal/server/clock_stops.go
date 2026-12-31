@@ -42,6 +42,8 @@ type clockStop struct {
 
 // clockResting は、時点 now に計算 task で休ませる追加プラグインと、計算の全部を休ませるか（h.mu を持って呼ぶ）
 func (h *Hub) clockResting(task clockTask, now time.Time) (plugins []string, all bool) {
+	// 休みが明けてから clockRest の間、また時間切れにならなかった物は、最後まで通った回が無くても（ほかの物が止まり続けていても）忘れる
+	maps.DeleteFunc(h.clockStops, func(k clockKey, s clockStop) bool { return !now.Before(s.until.Add(clockRest)) })
 	for k, s := range h.clockStops {
 		if k.task != task || !now.Before(s.until) {
 			continue
@@ -56,8 +58,8 @@ func (h *Hub) clockResting(task clockTask, now time.Time) (plugins []string, all
 }
 
 // clockStopped は、時点 now の計算 task の失敗 err が時間切れなら覚えて休ませる（時間切れだったかを返す。h.mu を持って呼ぶ）。
-// 期限は、追加プラグインごとに休ませる。どの追加プラグインか分からないとき、休ませても終わらないとき、分けて計算できない物（停滞と待ち催促）は、
-// 計算の全部を休ませる
+// 追加プラグインごとに休ませる。どの追加プラグインか分からないとき、休ませても終わらないときと、待ち催促は、計算の全部を休ませる
+// （待ち催促は、聞かない種類があると、まだ待っている物を答え済みと記すので、分けない）
 func (h *Hub) clockStopped(task clockTask, err error, now time.Time) bool {
 	if !errors.Is(err, engine.ErrTimedOut) {
 		return false
@@ -65,7 +67,7 @@ func (h *Hub) clockStopped(task clockTask, err error, now time.Time) bool {
 	id := timedOutPlugin(err)
 	resting, _ := h.clockResting(task, now)
 	h.restClock(clockKey{task, id}, now)
-	if id != "" && (task != clockExpiry || slices.Contains(resting, id)) {
+	if id != "" && (task == clockWaitNudges || slices.Contains(resting, id)) {
 		h.restClock(clockKey{task, ""}, now)
 	}
 	return true

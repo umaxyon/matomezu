@@ -3,6 +3,7 @@
 
 import { lineupWithoutHiddenOf } from "../core/book"
 import { rowsLibraryOf } from "../core/folders-tree"
+import { splitId } from "../core/names"
 import { waitLongActions } from "../core/participant"
 import { readerOf } from "../core/record-source"
 import type { Book } from "../core/schema/book"
@@ -81,10 +82,14 @@ export function workroomActivities(of: Assembled, workrooms: string): string {
 
 // engine.ts の matomezuWorkroomStall の中身: ワークルーム workroom の参加者が時点 now（ミリ秒）に停滞しているか（StallAnswer の JSON）。
 // facts は常駐だけが知る様子（StallFacts の JSON）
-export function workroomStall(of: Assembled, workroom: string, facts: string, now: number): string {
-  return JSON.stringify(
-    workroomStallFrom(of.catalog.core, hostSourceOrEmpty(), workroom, JSON.parse(facts) as StallFacts, now),
-  )
+// resting（プラグインの id の並び）の種類には聞かない（計算が終わらず、常駐がしばらく計算しない物）
+export function workroomStall(of: Assembled, workroom: string, facts: string, now: number, resting: string): string {
+  const core = of.catalog.core
+  const off = new Set(JSON.parse(resting) as string[])
+  const asked = off.size
+    ? { ...core, subjects: new Map([...core.subjects].filter(([id]) => !off.has(splitId(id).owner ?? ""))) }
+    : core
+  return JSON.stringify(workroomStallFrom(asked, hostSourceOrEmpty(), workroom, JSON.parse(facts) as StallFacts, now))
 }
 
 // engine.ts の matomezuWorkroomGoOnNudge の中身: ターンを終えようとするワークルーム workroom の参加者に、今の作業を続けるよう促すか（GoOnNudgeAnswer の JSON）。
