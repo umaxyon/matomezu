@@ -12,7 +12,7 @@ export interface Net {
   onFocus(listener: () => void): () => void // 窓がフォーカスされたら呼ぶ。止める関数を返す
   visible(): boolean // 窓が見えているか（裏のタブでないか）
   onVisible(listener: () => void): () => void // 窓が見えるようになったら呼ぶ。止める関数を返す
-  importModule(url: string): Promise<{ default?: unknown }> // ES モジュールを読む
+  importModule?(url: string): Promise<{ default?: unknown }> // ES モジュールを読む（会話の横の画面では読めない）
   addStyle(url: string): void // CSS を読む
   // 画面を読み直す。carry を渡すと、読み直したあとの窓の carried が 1 回だけそれを返す（そのタブの sessionStorage に置く）
   reload(carry?: string): void

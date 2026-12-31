@@ -111,7 +111,11 @@ func TestPanelTicketOnlyOnce(t *testing.T) {
 func TestPanelScreenRoutes(t *testing.T) {
 	t.Parallel()
 	p := NewPaneTabs()
-	s := newServerWith(t, Options{Panes: p})
+	opened := make(chan string, 1)
+	s := newServerWith(t, Options{Panes: p, Open: func(url string) error {
+		opened <- url
+		return nil
+	}})
 	in := aiwire.PanelCall{Step: "show", Session: "a"}
 	call := func(step string) aiwire.PanelResult {
 		t.Helper()
@@ -151,6 +155,29 @@ func TestPanelScreenRoutes(t *testing.T) {
 		}
 	}
 	in.Method = "POST"
+	var hello struct{ Client string }
+	if err := json.Unmarshal([]byte(events[1].Data), &hello); err != nil || hello.Client == "" {
+		t.Fatalf("hello = %s", events[1].Data)
+	}
+	for path, body := range map[string]string{
+		"api/log":             `{"client":"` + hello.Client + `","lines":[]}`,
+		"api/warnings":        `{"client":"` + hello.Client + `","warnings":[]}`,
+		"api/ai-edit-tickets": `{"act":"a","places":["p"],"outcome":"seen"}`,
+	} {
+		in.Path, in.Body = path, body
+		if out := call("request"); out.Status != 200 {
+			t.Errorf("%s = %d %s", path, out.Status, out.Body)
+		}
+	}
+	in.Path, in.Body = "api/pane/open", "{}"
+	if call("request").Status != 403 {
+		t.Fatal("open without a press")
+	}
+	in.Input = paneSeq(t, p, in.Key)
+	if out := call("request"); out.Status != 200 || !strings.Contains(out.Body, `"ok":true`) || len(opened) != 1 {
+		t.Fatalf("open = %d %s", out.Status, out.Body)
+	}
+	in.Input = ""
 	in.Path = "api/perform"
 	in.Body = "{}"
 	if call("request").Status != 403 {

@@ -155,6 +155,8 @@ type Hub struct {
 	visitorHanded          map[string]bool                       // ビジターの窓に渡したページとフォルダの行の id（visitor.go。見せない所へ移るか消えたときだけ、消した知らせを送る。窓ごとでなく、ビジターの窓が 1 つも無くなると捨てる）
 	visitorHidden          map[string]bool                       // ビジターの窓に見せない書庫の id（visitor.go。一番上のフォルダの行かプラグインが変わると決め直す。決められなければ nil）
 	visitorAnnotationKinds map[string]bool                       // ビジターの窓に見せるアノテーションの種類の id（visitor.go。同じ）
+	recordBounds           map[recordKey]string                  // 書庫のエントリに結び付く種類（対象の定義の boundEntry）のレコード → 結び付くエントリの id
+	visitorHandedRecords   map[recordKey]bool                    // recordBounds のうち、ビジターの窓に渡したレコード（visitorHanded と同じく使い、同じ時に捨てる）
 	windowsGoneAt          time.Time                             // つながっている窓が 0 になった時刻（初めは起動した時刻。window.go の noWindow）
 	answeringGoneAt        time.Time                             // 許可の問いに答えられる窓が 0 になった時刻（初めは起動した時刻。window.go の noAnsweringWindow）
 	refusedNoWindow        bool                                  // 窓が無いのでほかのホストからの封筒を断ったか（窓が開いたら、ペアリングしたホストみなとつながりを確かめ直す。window.go の Join）
@@ -171,7 +173,7 @@ type Hub struct {
 	refreshShown           map[string][]string                   // 参加者の id → 窓に知らせた、リフレッシュリクエストのやり方（watch_lines.go の refreshModesLocked）
 	clearedInPlace         map[string]string                     // 参加者の id → 同じ会話のまま空になったと見た会話のセッション id（あとから失敗の報告が来たら伝える。次の頼みを渡すまで。メモリだけ。refresh.go）
 	refreshReady           map[string]bool                       // 参加者の id → ターンが正常終了し、watch 側へリフレッシュリクエストを流してよい状態（メモリだけ。refresh.go）
-	clearing               map[string]*clearingInPlace           // 参加者の id → 同じ会話のまま空にする頼みを流した watch の様子（メモリだけ。refresh.go）
+	clearing               map[string]*pendingClear              // 参加者の id → クリアを頼んだときの通り道とターンの様子（メモリだけ。refresh.go）
 	compacting             map[string]*wakeLine                  // 参加者の id → 会話のコンパクトの頼みを流した watch の通り道（メモリだけ。refresh.go）
 	wakeLostAt             map[string]time.Time                  // 参加者の id → つながっていた通り道が切れた時点（つながるか、呼ばれたら消す。watch.go）
 	watchToldAt            map[string]time.Time                  // 参加者の id → 通り道が無いので watch を動かすよう、AI に最後に伝えた時点（つながるか、会話が移ったら消す。watch_due.go）
@@ -346,7 +348,7 @@ func NewHubReinstalled(store storage.Storage, eng *engine.Engine, reinstalled []
 			return nil, fmt.Errorf("the AI edit tickets cannot be read: %w", err)
 		}
 	}
-	h := &Hub{store: store, engine: eng, pageWarnings: map[string]engine.Warning{}, settings: settings, annotations: annotations, recordAnnotations: recordAnnotations, bookAnnotations: bookAnnotations, participantNotes: notes, departures: departures, clients: map[string]*client{}, conns: map[string]*conn{}, visitorHanded: map[string]bool{}, windowsGoneAt: time.Now(), answeringGoneAt: time.Now(), startedAt: time.Now(), viewed: make(chan struct{}), bookWarnings: map[string]engine.BookWarning{}, windowWarnings: map[string][]engine.Warning{}, windowWarned: map[string][]string{}, aiEditTickets: aiEditTickets, actPrefix: strconv.FormatInt(time.Now().UnixNano(), 36)}
+	h := &Hub{store: store, engine: eng, pageWarnings: map[string]engine.Warning{}, settings: settings, annotations: annotations, recordAnnotations: recordAnnotations, bookAnnotations: bookAnnotations, participantNotes: notes, departures: departures, clients: map[string]*client{}, conns: map[string]*conn{}, visitorHanded: map[string]bool{}, recordBounds: map[recordKey]string{}, visitorHandedRecords: map[recordKey]bool{}, windowsGoneAt: time.Now(), answeringGoneAt: time.Now(), startedAt: time.Now(), viewed: make(chan struct{}), bookWarnings: map[string]engine.BookWarning{}, windowWarnings: map[string][]engine.Warning{}, windowWarned: map[string][]string{}, aiEditTickets: aiEditTickets, actPrefix: strconv.FormatInt(time.Now().UnixNano(), 36)}
 	if err := h.loadTables(); err != nil {
 		return nil, err
 	}

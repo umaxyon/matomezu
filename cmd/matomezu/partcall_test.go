@@ -189,7 +189,7 @@ func TestPartLinesHaveTheCurrentLines(t *testing.T) {
 			if argv[len(argv)-1] == "--session" {
 				argv = append(argv, "<id>")
 			}
-			if slices.Contains(argv, "open-choice") {
+			if slices.Contains(argv, "open-choice") || slices.Contains(argv, "refresh-failed") {
 				argv = append(argv, "--session=<id>")
 			}
 			if argv[len(argv)-2] == "--done" {

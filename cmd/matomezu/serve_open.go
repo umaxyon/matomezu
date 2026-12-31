@@ -22,7 +22,7 @@ func (c *openCmd) Run() error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintln(os.Stderr, "vault:", residentDir(h))
+	tellResident(os.Stderr, h, s)
 	return openBrowser(s)
 }
 

@@ -32,15 +32,15 @@ export function shownShape(
   catalog: CoreCatalog,
   shownPage: ItemPage,
   placed: PlacedShape,
-  stretching: { item: string; edges: Edges; by: Point } | null,
+  stretching: { item: string; edges: Edges; by: Point; ratio: boolean } | null,
   paper: Size | null,
 ): PlacedShape {
   const found = findShape(shownPage, placed.id)
   const item = found === NO_ITEM ? placed : found.shape
   const st = stretching
   if (!st || st.item !== item.id || !paper) return item
-  if (st.edges.figure) return figureStretched(catalog, item, st.edges, st.by)
-  const to = stretchedBy(catalog, item, st.edges, st.by, paper)
+  if (st.edges.figure) return figureStretched(catalog, item, st.edges, st.by, st.ratio)
+  const to = stretchedBy(catalog, item, st.edges, st.by, paper, st.ratio)
   // 大きさを項目に写す形は、写した項目で描く（w・h を書いても、大きさは項目から決まるため）
   return to !== CANNOT_RESIZE ? { ...sizedTo(catalog, item, to), x: to.x, y: to.y } : item
 }
@@ -83,9 +83,15 @@ export function dragLook(
   return s.above || (wanted === "faded" && s.holds) ? undefined : wanted
 }
 
-// ピクトの角 corner をつかんで紙の上で by だけ動かした形（ピクトの大きさを変える。変えられなければ item のまま）
-export function figureStretched(catalog: CoreCatalog, item: PlacedShape, corner: Edges, by: Point): PlacedShape {
-  const size = figureStretchedBy(catalog, item, corner, by)
+// ピクトの角 corner をつかんで紙の上で by だけ動かした形（ピクトの大きさを変える。ratio なら幅と高さの比を保つ。変えられなければ item のまま）
+export function figureStretched(
+  catalog: CoreCatalog,
+  item: PlacedShape,
+  corner: Edges,
+  by: Point,
+  ratio = false,
+): PlacedShape {
+  const size = figureStretchedBy(catalog, item, corner, by, ratio)
   if (size === CANNOT_RESIZE) return item
   const next = figureResized(catalog, item, size, corner)
   return next === CANNOT_RESIZE ? item : next

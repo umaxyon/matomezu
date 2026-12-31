@@ -147,6 +147,7 @@ func (h *Hub) drop(c *conn) {
 	// ビジターの窓が 1 つも無い間は変わりを見ていないので、渡した物の覚えを捨てる（あとで来た窓に、見せない所へ移った物の id を送らない）
 	if len(h.conns) == len(h.clients) {
 		clear(h.visitorHanded)
+		clear(h.visitorHandedRecords)
 	}
 	if len(h.windowWarnings[c.id]) > 0 {
 		defer h.tellDeveloperLogHeld()

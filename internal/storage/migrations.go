@@ -4,6 +4,7 @@ package storage
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -408,6 +409,9 @@ var goMigrations = map[int]func(tx *sql.Tx) error{
 // DataVersion は、この matomezu が書くデータの形の番号（移し替えの数）
 func DataVersion() int { return len(migrations) }
 
+// ErrNewerData は、データが、この matomezu の知らない新しい形で書かれているという誤り
+var ErrNewerData = errors.New("the data was written by a newer matomezu")
+
 // migrateTo は表の形を形 target まで移し替える。移し替える物があり、backups が空でなければ、移し替える前のデータベースをそこへ写す（作ったばかりの空のデータベースは写さない）
 func migrateTo(db *sql.DB, backups string, target int) error {
 	var have int
@@ -415,7 +419,7 @@ func migrateTo(db *sql.DB, backups string, target int) error {
 		return err
 	}
 	if have > len(migrations) {
-		return fmt.Errorf("the data was written by a newer matomezu (form %d, this one knows %d)", have, len(migrations))
+		return ErrNewerData
 	}
 	if backups != "" && have > 0 && have < target {
 		if err := backupBeforeMigrate(db, backups, have); err != nil {

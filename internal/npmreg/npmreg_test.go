@@ -5,11 +5,13 @@ import (
 	"crypto/sha512"
 	"encoding/base64"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -337,7 +339,7 @@ func TestErrorsHideTheKeysOfURLs(t *testing.T) {
 	}
 }
 
-// https のレジストリが http の中身を指したら断る。利用者が選んだ http のレジストリからは取る（TestFetch）
+// https のレジストリが http の中身を指したら断る。このマシンの http のレジストリからは取る（TestFetch）
 func TestFetchRefusesAPlainTarballOfAnHTTPSRegistry(t *testing.T) {
 	tgz := []byte("the tarball")
 	plain := newRegistry(t, func(string) string { return "" }, tgz)
@@ -365,6 +367,8 @@ func TestRegistryURLIsChecked(t *testing.T) {
 		{"me:secret@reg.example/", ErrRegistryURL},
 		{"https:me:secret@reg.example/", ErrRegistryURL},
 		{"https://reg.example/?token=secret/", ErrRegistryURL},
+		{"http://reg.example/", ErrPlain},
+		{"http://192.168.0.2:4873/", ErrPlain},
 	} {
 		_, err := Config{registry: c.registry}.Latest(context.Background(), http.DefaultClient, "hello")
 		if !errors.Is(err, c.want) || strings.Contains(err.Error(), "secret") {
@@ -372,3 +376,37 @@ func TestRegistryURLIsChecked(t *testing.T) {
 		}
 	}
 }
+
+// http のレジストリはこのマシンだけ。そこから、このマシンの外の http の中身やリダイレクトの先へは、取りに行かない
+func TestPlainHTTPOnlyOnThisMachine(t *testing.T) {
+	const outside = "http://reg.example/hello.tgz"
+	var asked []string
+	client := &http.Client{Transport: roundTrip(func(q *http.Request) (*http.Response, error) {
+		asked = append(asked, q.URL.Host)
+		res := &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Request: q}
+		body := ""
+		switch q.URL.Path {
+		case "/hello":
+			body = `{"versions":{"1.0.0":{"dist":{"tarball":"` + outside + `","integrity":"` + sri(nil) + `"}}}}`
+		case "/moved":
+			res.StatusCode = http.StatusFound
+			res.Header.Set("Location", outside)
+		}
+		res.Body = io.NopCloser(strings.NewReader(body))
+		return res, nil
+	})}
+	cfg := Config{registry: "http://localhost:4873/"}
+	if _, err := cfg.Fetch(context.Background(), client, "hello@1.0.0", 100); !errors.Is(err, ErrPlain) {
+		t.Errorf("a tarball: err = %v; want %v", err, ErrPlain)
+	}
+	if _, err := cfg.get(context.Background(), client, "http://localhost:4873/moved", "", 100); !errors.Is(err, ErrPlain) {
+		t.Errorf("a redirect: err = %v; want %v", err, ErrPlain)
+	}
+	if slices.Contains(asked, "reg.example") {
+		t.Errorf("asked %v", asked)
+	}
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(q *http.Request) (*http.Response, error) { return f(q) }
