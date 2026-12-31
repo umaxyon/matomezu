@@ -1,6 +1,8 @@
 package server
 
 import (
+	"os"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -59,5 +61,65 @@ func TestOpenedClearsEnded(t *testing.T) {
 	opened(t, s.URL, "200", false, "S1")
 	if got := hub.ParticipantLive()[a].Wake; got == engine.WakeEnded {
 		t.Fatalf("after: %q", got)
+	}
+}
+
+// 開き直した窓の通り道は、プロセス id を持たず、開いた会話だけを名乗る。
+// ツールを呼ぶ前に手でクリアしても、最初の入力で参加が伝わる。
+func TestOpenedBeforeManualClear(t *testing.T) {
+	for _, session := range []string{"S1", "S2"} {
+		for _, first := range []bool{false, true} {
+			t.Run(session+"/openedFirst="+strconv.FormatBool(first), func(t *testing.T) {
+				s, hub := joinWorld(t, joinStore(t))
+				old := deadPid(t)
+				id := claudeIn(t, s.URL, "LA", old, "S1", "すずめ")
+				line := hub.OpenWakesWith("", "", "S1", WakeLimits{})
+				if session == "S2" {
+					talkedAs(t, s.URL, `{"sessionId":"S2","host":"`+old+`"}`)
+				}
+				hub.CloseWakes(line)
+				if first {
+					opened(t, s.URL, "400", true, session)
+				}
+				resumed := hub.OpenWakesWith("", "", session, WakeLimits{})
+				opened(t, s.URL, "300", true, "other")
+				if out := talkedAs(t, s.URL, `{"sessionId":"other2","host":"300"}`); out.ForAI != "" || noteOf(hub, id).SessionID != session {
+					t.Fatalf("unrelated session: %+v", out)
+				}
+				if !first {
+					opened(t, s.URL, "400", true, session)
+				}
+				body := `{"sessionId":"S3","host":"400"}`
+				out := talkedAs(t, s.URL, body)
+				n := noteOf(hub, id)
+				if !strings.Contains(out.ForAI, "Workroom name: すずめ") || n.SessionID != "S3" || !resumed.reaches(n) {
+					t.Fatalf("first turn: %q, %+v", out.ForAI, n)
+				}
+				if again := talkedAs(t, s.URL, body); again.ForAI != "" {
+					t.Fatalf("told twice: %+v", again)
+				}
+			})
+		}
+	}
+}
+
+// 同じ会話を別の窓でも開いたとき、元のプロセスが生きていれば、知らせの通り道の有無によらず移さない。
+func TestOpenedKeepsLiveProgramOnManualClear(t *testing.T) {
+	s, hub := joinWorld(t, joinStore(t))
+	host := strconv.Itoa(os.Getpid())
+	id := claudeIn(t, s.URL, "LA", host, "S1", "すずめ")
+	line := hub.OpenWakesWith("", "", "S1", WakeLimits{})
+	for _, session := range []string{"S1", "S3"} {
+		if session == "S3" {
+			talkedAs(t, s.URL, `{"sessionId":"S3","host":"`+host+`"}`)
+			hub.CloseWakes(line)
+			hub.OpenWakesWith("", "", session, WakeLimits{})
+		}
+		opened(t, s.URL, "300", true, session)
+		call(t, "POST", s.URL+"/api/ai/model", `{"sessionId":"`+session+`","host":"300","model":"opus"}`, nil)
+		out := talkedAs(t, s.URL, `{"sessionId":"S2","host":"300"}`)
+		if n := noteOf(hub, id); out.ForAI != "" || n.SessionID != session || n.Host != host {
+			t.Fatalf("taken: %+v", n)
+		}
 	}
 }

@@ -34,7 +34,18 @@ func (h *Hub) NoteOpened(p aiProgram, sessions []string, endWithHost bool) error
 			continue
 		}
 		h.wakeStateLocked(s.ID, time.Now()) // 会話が終わっていれば、終わった印を付ける
-		h.followHost(s.ID, before.SessionID, p, true)
+		current := h.participantNotes[s.ID]
+		if endWithHost && current.keepsProgram(p) {
+			continue
+		}
+		// Windows の通り道が会話だけで届いていると followHost は送り先を変えない。
+		// 元のプロセスが終わったか、通り道に移したときに消した場合は、同じ会話に新しいプロセスを補う。
+		if endWithHost && current.WakeSession == current.SessionID && (current.Ended || current.WakeHost == "") && h.wakeReachKept(s.ID) {
+			current.moveWakeTarget(p, current.SessionID)
+			h.participantNotes[s.ID] = current
+		} else {
+			h.followHost(s.ID, before.SessionID, p, true)
+		}
 		n := h.participantNotes[s.ID]
 		if !p.is(n.wakeTarget()) {
 			continue
