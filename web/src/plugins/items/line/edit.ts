@@ -86,9 +86,10 @@ export function endDragged(
     line.from === line.to
       ? Math.round(nearestAt(perimeter(r), q) * 1000) / 1000
       : Math.round(nearestAt(path, q) * 10000) / 10000
-  // 動かした端は、描いた範囲（ピクトか形の全体）のまま、そのふちの割合で固定する
+  // 動かした端は、描いた範囲（ピクトか形の全体）のまま、そのふちの割合で固定する（自分に戻る線は両端とも同じ範囲）
+  const other = line.from === line.to ? on : undefined
   const fixed =
-    end === "exit" ? { exitAt: value, ...endOnProps(on, undefined) } : { enterAt: value, ...endOnProps(undefined, on) }
+    end === "exit" ? { exitAt: value, ...endOnProps(on, other) } : { enterAt: value, ...endOnProps(other, on) }
   // ふちに沿って動かした端は、接点パートから外れる
   const { [partKey(end)]: _part, ...rest } = line.props
   return { props: { ...rest, ...fixed }, snap }
@@ -122,6 +123,23 @@ function snapTarget(
     }
   }
   return best
+}
+
+// ドラッグで動かした物: 途中の区間・キャプションの札・始点・終点
+export type Dragged = "via" | "caption" | "from" | "to"
+
+// ドラッグを離したときに書く項目: 動かした物 what の項目だけを、下書きの項目 props から取る（下書きに無い項目は null で消す）。
+// 固定の位置はピクトか形の全体のふちの割合なので、どちらの割合か（exitOn・enterOn）も必ず一緒に書く（書かないと、離したときに線が別の所へ飛ぶ）。
+// 自分に戻る線は、両端が同じ所につながる決まりなので、片方を動かしても両方を書く
+export function draggedPatch(line: PlacedLine, what: Dragged, props: Props): Record<string, unknown> {
+  const loop = line.from === line.to
+  const keys: Record<Dragged, readonly (keyof Props)[]> = {
+    via: ["via", "exitAt", "enterAt", "exitOn", "enterOn"],
+    caption: ["captionAt", "captionOffset"],
+    from: ["exitAt", "exitOn", "exitPart", ...(loop ? (["enterOn"] as const) : [])],
+    to: ["enterAt", "enterOn", "enterPart", ...(loop ? (["exitOn"] as const) : [])],
+  }
+  return Object.fromEntries(keys[what].map(k => [k, props[k] ?? null]))
 }
 
 // キャプションの札を、ポインタ p に近い線の上の位置と、線から離す量（±CAPTION_OFFSET_MAX まで）に置いた項目

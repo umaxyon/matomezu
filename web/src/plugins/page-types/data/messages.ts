@@ -119,6 +119,7 @@ export const DATA_MESSAGES = defineMessages({
   "Dataset cells": { en: "Dataset cells", ja: "データセットのセル" },
   "No columns yet": { en: "No columns yet", ja: "列がまだありません" },
   "Could not write the cells": { en: "Could not write the cells", ja: "セルを書けませんでした" },
+  "This row is no longer there": { en: "This row is no longer there", ja: "この行はもうありません" },
   "Some pasted cells are not numbers": {
     en: "Text that is not a number cannot be pasted into a number column",
     ja: "数の列に数でない字は貼れません",

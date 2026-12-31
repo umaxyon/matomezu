@@ -114,6 +114,7 @@ export const PT_BR_DATA = {
   "@matomezu/data:Dataset cells": "Células do conjunto de dados",
   "@matomezu/data:No columns yet": "Ainda sem colunas",
   "@matomezu/data:Could not write the cells": "Não foi possível escrever as células",
+  "@matomezu/data:This row is no longer there": "Esta linha não existe mais",
   "@matomezu/data:Some pasted cells are not numbers":
     "Texto que não é número não pode ser colado em uma coluna de números",
   "@matomezu/data:Fill the added row first":

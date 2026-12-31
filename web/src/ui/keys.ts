@@ -10,7 +10,7 @@ import { useEffect } from "react"
 import type { CommandId } from "../core/catalog"
 import { keyLabel, pressedKey, seenInText } from "../core/keys"
 import { keyShownFor } from "../store/keys"
-import { editableOf } from "./editable"
+import { pressableOf, textFieldOf } from "./editable"
 import { useInstance, useMatomezuState, useStoreActions } from "./store-context"
 
 // Mac か（Mod を Cmd にし、キーの名前を記号で出す）
@@ -18,10 +18,9 @@ export const isMac = (): boolean => typeof navigator !== "undefined" && /Mac|iPh
 
 // 文字を打つ入力Form（テキストForm・セレクトForm・contenteditable。チェックボックスなどは除く）なら、その要素と、1 行か複数行か
 function textField(el: Element | null): { el: Element; lines: "line" | "multi" } | null {
-  const field = editableOf(el)
+  const field = textFieldOf(el)
   if (!field) return null
-  if (field instanceof HTMLInputElement)
-    return ["checkbox", "radio", "button", "submit"].includes(field.type) ? null : { el: field, lines: "line" }
+  if (field instanceof HTMLInputElement) return { el: field, lines: "line" }
   // contenteditable は、1 行と名乗っていれば（aria-multiline="false"）1 行
   return { el: field, lines: field.getAttribute("aria-multiline") === "false" ? "line" : "multi" }
 }
@@ -58,8 +57,7 @@ export function KeyListener() {
         return
       }
       // 焦点のあるボタン・リンクの Space と Enter は、それを押す動き（ブラウザ）に任せる。自分で範囲を名乗るボタン・リンクの Enter だけは、その範囲で引く
-      const pressable =
-        key === "Space" || key === "Enter" ? target?.closest("button, a[href], [role=button], summary") : null
+      const pressable = key === "Space" || key === "Enter" ? pressableOf(target) : null
       if (pressable) {
         const own = pressable.getAttribute("data-key-scope")
         if (key === "Enter" && own && pressKey(key, [own], "named") === true) e.preventDefault()
