@@ -98,6 +98,8 @@ type updater struct {
 	updateApp func(from string) error
 	// newest は、レジストリの一番新しい版
 	newest func() (string, error)
+	// modules は、本体のパッケージがある node_modules のフォルダ（npm で入れた物でなければ使わない）
+	modules string
 }
 
 func (c *updateCmd) Run() error {
@@ -137,6 +139,7 @@ func (c *updateCmd) Run() error {
 		partsInstalled:          func(c aiClient) bool { return c.parts.installed() },
 		restartServer:           restartOlderServer,
 		forgetPaneKeys:          forgetPaneKeys,
+		modules:                 filepath.Dir(os.Getenv(packageDirEnv)),
 		newest: func() (string, error) {
 			return latestVersion(context.Background(), http.DefaultClient, npmreg.FromEnv())
 		},
@@ -281,9 +284,31 @@ func (u updater) install(in installer, from string) error {
 	cmd := strings.Join(args, " ")
 	fmt.Fprintf(u.out, "Updating matomezu with %s: %s\n", in.name, cmd)
 	if err := u.run(args[0], args[1:]...); err != nil {
-		return fmt.Errorf("%s: %w", cmd, err)
+		return fmt.Errorf("%s: %w%s", cmd, err, u.stoppedNpm(in))
 	}
 	return nil
+}
+
+// stoppedNpm は、道具 in が npm で、止まった npm の残りがあるときの直し方（無ければ空）。
+// npm は入れ替える間、前の物を .matomezu-<英数字> に改名しておき、残っていると次に入れるのを断る版がある。別の npm が動いている最中のこともあるので、自分では消さない
+func (u updater) stoppedNpm(in installer) string {
+	if in.name != "npm" {
+		return ""
+	}
+	entries, err := os.ReadDir(u.modules)
+	if err != nil {
+		return ""
+	}
+	var left strings.Builder
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), ".matomezu-") {
+			fmt.Fprintf(&left, "\n  1. Delete this folder: %s", filepath.Join(u.modules, e.Name()))
+		}
+	}
+	if left.Len() == 0 {
+		return ""
+	}
+	return "\na stopped npm install left a folder that blocks the next one. To repair it:" + left.String() + "\n  2. Run: " + strings.Join(in.cmd, " ")
 }
 
 // placed は、入れ終えた matomezu の実行ファイル。

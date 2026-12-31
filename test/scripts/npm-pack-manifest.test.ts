@@ -41,17 +41,18 @@ test("本体は、実行ファイルのパッケージを全部、同じ版で o
 test("実行ファイルのパッケージは、その OS と CPU のときだけ入る", () => {
   const t = TARGETS.find(x => x.os === "win32")
   if (!t) throw new Error("no win32")
-  expect(platformPackageJson(t, "1.2.3")).toMatchObject({
+  expect(platformPackageJson(t, "1.2.3", 7)).toMatchObject({
     name: "@matomezu/cli-win32-x64",
     os: ["win32"],
     cpu: ["x64"],
+    executableSize: 7,
   })
 })
 
 test("Windows の実行ファイルのパッケージだけが、AI のプラグインも持つ（install.ps1 はこれだけを取る）", () => {
   for (const t of TARGETS) {
-    expect(platformPackageJson(t, "1.2.3").license).toBe("Apache-2.0")
-    expect(platformPackageJson(t, "1.2.3").files).toEqual([
+    expect(platformPackageJson(t, "1.2.3", 7).license).toBe("Apache-2.0")
+    expect(platformPackageJson(t, "1.2.3", 7).files).toEqual([
       "bin",
       ...(t.os === "win32" ? ["plugin", "codex-plugin", "antigravity-plugin", "grok-plugin", "muse-plugin"] : []),
       "LICENSE",

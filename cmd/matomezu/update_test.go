@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -232,6 +233,46 @@ func TestUpdateDoesNotInstallThePluginsWhileMatomezuOfOtherVersionsAreOnPath(t *
 	want := "matomezu of different versions are found on this machine. Update all of them:\n  /old/bin/matomezu update   (1.0.0)\n  /bin/matomezu update   (2.0.0)\n"
 	if !strings.Contains(out.String(), want) {
 		t.Fatalf("out = %s", out)
+	}
+}
+
+// 止まった npm の残りがあると、入れ直しを断る npm がある。残りは消さずに、消すフォルダと打つコマンドを見せる
+func TestUpdateTellsTheFolderAStoppedNpmLeft(t *testing.T) {
+	pnpm, _ := installerFor("/home/me/.local/share/pnpm/global/5/node_modules/matomezu")
+	for _, c := range []struct {
+		name string
+		in   installer
+		left bool
+		fail error
+		told bool
+	}{
+		{"left", npmInstaller, true, errors.New("exit status 1"), true},
+		{"nothing left", npmInstaller, false, errors.New("exit status 1"), false},
+		{"npm did not fail", npmInstaller, true, nil, false},
+		{"another tool", pnpm, true, errors.New("exit status 1"), false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			u, _, _ := fakeUpdater(map[string]bool{"matomezu": true}, nil, false)
+			u.modules = t.TempDir()
+			left := filepath.Join(u.modules, ".matomezu-AbCd1234")
+			if c.left {
+				if err := os.MkdirAll(left, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			u.run = func(string, ...string) error { return c.fail }
+			err := u.update(c.in, true, "1.0.0", false)
+			if !errors.Is(err, c.fail) {
+				t.Fatalf("err = %v", err)
+			}
+			want := "a stopped npm install left a folder that blocks the next one. To repair it:\n  1. Delete this folder: " + left + "\n  2. Run: npm install -g matomezu@latest"
+			if told := err != nil && strings.HasSuffix(err.Error(), want); told != c.told {
+				t.Fatalf("err = %v", err)
+			}
+			if _, err := os.Stat(left); c.left && err != nil {
+				t.Fatal("the folder was removed")
+			}
+		})
 	}
 }
 

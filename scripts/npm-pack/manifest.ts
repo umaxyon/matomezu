@@ -44,7 +44,8 @@ export const PLUGIN_DIRS = ["plugin", "codex-plugin", "antigravity-plugin", "gro
 
 export const LICENSE_FILES = ["LICENSE", "NOTICE"]
 
-export const platformPackageJson = (t: Target, version: string) => ({
+/** executableSize は、中の実行ファイルの大きさ。入口（binEntry）が、入れる途中で止まって途中までしか無い物を見分ける */
+export const platformPackageJson = (t: Target, version: string, executableSize: number) => ({
   name: platformPackageName(t),
   version,
   license: "Apache-2.0",
@@ -53,6 +54,7 @@ export const platformPackageJson = (t: Target, version: string) => ({
   cpu: [t.cpu],
   files: ["bin", ...(t.os === "win32" ? PLUGIN_DIRS : []), ...LICENSE_FILES, "THIRD-PARTY.txt"],
   preferUnplugged: true,
+  executableSize,
 })
 
 export const mainPackageJson = (version: string, targets: Target[] = TARGETS) => ({
@@ -159,6 +161,7 @@ export const BIN_DIR = [".matomezu", "bin"]
 export const INSTALLED_NAME = "installed.json"
 
 /** 本体の入口: OS と CPU に合うパッケージの実行ファイルを、版ごとの置き場（BIN_DIR/<版>/）に写して、そこから動かす。写せないときは、パッケージの物をそのまま動かす。
+ * 写した物が途中までなら写し直す。そろった実行ファイルがどこにも無ければ、動かさずに、入れ直すコマンドを見せる。
  * 写した物と版を印（INSTALLED_NAME）に書き、常駐はその版で立てる。
  * 実行ファイルは親をたどって AI のプログラムを探すので、飛ばしてよい入口の node として自分のプロセス id を伝える。
  * 本体のパッケージのフォルダ（AI のプラグインの置き場所。node の入れ方で場所が変わる）も伝える */
@@ -169,19 +172,45 @@ const path = require("node:path")
 const os = require("node:os")
 const pkg = \`@matomezu/cli-\${process.platform}-\${process.arch}\`
 const exe = process.platform === "win32" ? "matomezu.exe" : "matomezu"
+const me = require(path.join(__dirname, "..", "package.json"))
+// 止まった npm の残り（npm は入れ替える間、前の物を .matomezu-<英数字> に改名しておく。残っていると、次に入れるのを断る npm がある）
+const leftovers = () => {
+  const dir = path.join(__dirname, "..", "..")
+  try {
+    return fs.readdirSync(dir).filter(n => n.startsWith(".matomezu-")).map(n => path.join(dir, n))
+  } catch {
+    return []
+  }
+}
+const again = "npm install -g matomezu@latest"
+const stop = text => {
+  const left = leftovers()
+  if (left.length > 0) {
+    console.error("matomezu: a stopped npm install left a folder that blocks the next one. To repair it:")
+    for (const dir of left) console.error(\`  1. Delete this folder: \${dir}\`)
+    console.error(\`  2. Run: \${again}\`)
+  } else console.error(\`matomezu: \${text}: \${again}\`)
+  process.exit(1)
+}
 let bin
 try {
   bin = require.resolve(\`\${pkg}/bin/\${exe}\`)
 } catch {
   // 入った版の optionalDependencies にこの OS と CPU のパッケージが無ければ、その版にはこの OS の実行ファイルが無い（一部の OS だけで出した版か、この OS か CPU を配っていない）
-  const me = require(path.join(__dirname, "..", "package.json"))
   if (pkg in (me.optionalDependencies || {}))
     console.error(\`matomezu: \${pkg} is not installed (optional dependencies were skipped, or it failed to install)\`)
   else
     console.error(\`matomezu: matomezu \${me.version} has no executable for \${process.platform}-\${process.arch} (\${pkg} is not in this version: it was published for other OSes only, or this OS or CPU is not supported)\`)
-  console.error("matomezu: install the newest version again with: npm install -g matomezu@latest")
-  process.exit(1)
+  stop("install the newest version again with")
 }
+// 実行ファイルのパッケージの package.json が無いか、版が本体と違えば、入れる途中で止まっている。大きさ（executableSize）が違う実行ファイルは、途中までしか無い
+let cli
+try {
+  cli = JSON.parse(fs.readFileSync(path.join(path.dirname(bin), "..", "package.json"), "utf8"))
+} catch {}
+const placed = cli?.version === me.version
+const whole = file => !placed || cli.executableSize === undefined || fs.statSync(file).size === cli.executableSize
+const usable = placed && whole(bin)
 // 一時の名前に書いてから改名する（同時に何本動いても、半分だけ書かれた物を動かさない）
 const put = (to, write) => {
   const tmp = \`\${to}.\${process.pid}.tmp\`
@@ -194,16 +223,18 @@ const put = (to, write) => {
   }
 }
 const copied = () => {
-  const version = require(path.join(__dirname, "..", "package.json")).version
+  const version = me.version
   const dir = path.join(os.homedir(), ${JSON.stringify(BIN_DIR[0])}, ${JSON.stringify(BIN_DIR[1])})
   const to = path.join(dir, version, exe)
-  if (!fs.existsSync(to)) {
+  if (!fs.existsSync(to) || !whole(to)) {
+    if (!usable) return undefined
     // 本体より先に保管庫フォルダを作ることがあるので、本人だけの権限で作る
     fs.mkdirSync(path.dirname(to), { recursive: true, mode: 0o700 })
     put(to, tmp => {
       fs.copyFileSync(bin, tmp)
       fs.chmodSync(tmp, 0o755)
     })
+    if (!whole(to)) throw new Error(\`\${to} is incomplete and could not be replaced\`)
   }
   const mark = path.join(dir, ${JSON.stringify(INSTALLED_NAME)})
   const text = JSON.stringify({ version, exe: to })
@@ -217,8 +248,11 @@ const copied = () => {
 try {
   bin = copied()
 } catch (e) {
-  console.error(\`matomezu: could not copy the executable out of the package, so it runs from there: \${e.message}\`)
+  if (!usable) bin = undefined
+  else console.error(\`matomezu: could not copy the executable out of the package, so it runs from there: \${e.message}\`)
 }
+if (!bin) stop("the installation is incomplete. To repair it, run")
 const r = spawnSync(bin, process.argv.slice(2), { stdio: "inherit", env: { ...process.env, MATOMEZU_ENTRY_PID: String(process.pid), MATOMEZU_PACKAGE_DIR: path.join(__dirname, "..") } })
+if (r.error) console.error(\`matomezu: could not start \${bin}: \${r.error.message}\`)
 process.exit(r.status ?? 1)
 `
