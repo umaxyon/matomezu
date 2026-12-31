@@ -258,7 +258,10 @@ const ANTIGRAVITY_DESKTOP: Depends[] = [
 ]
 
 const GROK_TERMINAL: Depends[] = [
-  { file: "clients/grok/program/run.go", names: [":select", "no-leader"] },
+  {
+    file: "clients/grok/program/run.go",
+    names: [":select", "no-leader", "Compacting…", "Esc close", "Esc back", "/session-info", "/release-notes", "/compact-mode"],
+  },
   {
     file: "clients/grok/program/context.go",
     names: ["updates.jsonl", "signals.json", "compaction_checkpoint", "auto_compact_completed", "turn_completed"],
