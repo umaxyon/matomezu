@@ -241,7 +241,7 @@ func OpenPostgres(url string, o PostgresOptions) (Storage, error) {
 		return failLocked(err)
 	}
 	if form > DataVersion() {
-		return failLocked(fmt.Errorf("the data was written by a newer matomezu (form %d, this one knows %d)", form, DataVersion()))
+		return failLocked(ErrNewerData)
 	}
 	if form < DataVersion() {
 		if err := upgradePG(c, form, o.BackupsDir, o.TempDir); err != nil {

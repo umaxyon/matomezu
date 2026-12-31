@@ -2,10 +2,13 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
 	"github.com/alecthomas/kong"
+
+	"github.com/umaxyon/matomezu/internal/storage"
 )
 
 var version = devVersion
@@ -67,9 +70,17 @@ func main() {
 	}
 	parser.FatalIfErrorf(err)
 	if err := ctx.Run(call); err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(os.Stderr, "error:", errorText(err))
 		os.Exit(1)
 	}
+}
+
+// errorText は、コマンドの誤り err を利用者に見せる文。常駐を裏で起動したコマンドは、常駐の最後の 1 行だけを見せる（lastLogLine）ので、直し方は同じ行に足す
+func errorText(err error) string {
+	if errors.Is(err, storage.ErrNewerData) {
+		return err.Error() + ". To open it, run: matomezu update"
+	}
+	return err.Error()
 }
 
 func (versionCmd) Run() error {

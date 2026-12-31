@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net"
 	"net/http"
@@ -229,14 +230,7 @@ func (c *serveCmd) Run() error {
 		Take:       daily.TakeNow,
 		Settings:   func() (server.BackupSettings, error) { return backupSettings(h) },
 		Configure:  func(s server.BackupSettings) error { return configureBackups(h, s) },
-		Restore: func(path string) error {
-			go func() {
-				if err := runRestore(h, path); err != nil {
-					fmt.Fprintln(os.Stderr, "restore:", err)
-				}
-			}()
-			return nil
-		},
+		Restore:    func(path string) error { return runRestore(h, path) },
 	})
 	// 新しい版を、立ったときと 1 日ごとに確かめる（利用者の設定が許せば。開発の版は確かめない）
 	if version == devVersion {
@@ -398,7 +392,7 @@ func (c *startCmd) Run() error {
 		return err
 	}
 	fmt.Println(s.URL)
-	fmt.Fprintln(os.Stderr, "vault:", residentDir(h))
+	tellResident(os.Stderr, h, s)
 	if c.Open {
 		return openBrowser(s)
 	}
@@ -607,6 +601,17 @@ func residentDir(h *home.Home) string {
 		return u.Vault
 	}
 	return h.Dir
+}
+
+// tellResident は、start と open が、使う常駐 s の保管庫フォルダと、この OS の常駐の方が新しければその知らせを out に出す（相手の OS の常駐の版の違いは versionNote が知らせる）
+func tellResident(out io.Writer, h *home.Home, s *home.Server) {
+	fmt.Fprintln(out, "vault:", residentDir(h))
+	if u, err := h.ReadCounterpart(); err != nil || u != nil {
+		return
+	}
+	if note := newerServerNote(s.Version); note != "" {
+		fmt.Fprintln(out, note)
+	}
 }
 
 // localRunning は、この保管庫の常駐が立っていて答えるなら、そのつなぎ方（鍵を持つ常駐の server.json）
