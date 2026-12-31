@@ -16,6 +16,8 @@ export interface Screen {
   settled(): Promise<void>
   // 点 (x, y) のまわりが暗く（または明るく）なるまで待つ。ボタンや問いが出たかを、その色で見る
   until(x: number, y: number, shade: "dark" | "light", limit?: number): Promise<void>
+  // points を順に押し、点 (x, y) が shade になるまで、何度か押し直す（機械が混んでいると、アプリが受け付ける前に押してしまう）
+  clickUntil(points: [number, number][], x: number, y: number, shade: "dark" | "light"): Promise<void>
   close(): Promise<void> // 窓の × を押したのと同じ知らせを、アプリに送る
   save(file: string): void // 今の画面を png に残す
 }
@@ -117,7 +119,7 @@ export async function openScreen(env: Record<string, string>, run: string): Prom
     Bun.spawnSync(
       ["ffmpeg", "-loglevel", "error", "-f", "x11grab", "-draw_mouse", "0", "-video_size", `${WIDTH}x${HEIGHT}`, "-i", display, "-frames:v", "1", "-vf", `${filter},format=gray`, "-f", "rawvideo", "-"],
     ).stdout
-  return {
+  const screen: Screen = {
     display,
     env: { DISPLAY: display, XDG_RUNTIME_DIR: run, XDG_SESSION_TYPE: "x11", DBUS_SESSION_BUS_ADDRESS: "disabled:" },
     async type(text) {
@@ -173,6 +175,19 @@ export async function openScreen(env: Record<string, string>, run: string): Prom
         await Bun.sleep(500)
       }
     },
+    async clickUntil(points, px, py, shade) {
+      for (let i = 0; ; i++) {
+        for (const [cx, cy] of points) {
+          await screen.click(cx, cy)
+          await screen.settled()
+        }
+        try {
+          return await screen.until(px, py, shade, 10_000)
+        } catch (e) {
+          if (i === 5) throw e
+        }
+      }
+    },
     async close() {
       const top = await focus()
       const atom = (name: string) => x.XInternAtom(d, ptr(Buffer.from(`${name}\0`)), 0)
@@ -185,4 +200,5 @@ export async function openScreen(env: Record<string, string>, run: string): Prom
       Bun.spawnSync(["ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-video_size", `${WIDTH}x${HEIGHT}`, "-i", display, "-frames:v", "1", file])
     },
   }
+  return screen
 }

@@ -15,7 +15,7 @@ import { museTerminal } from "./programs/muse"
 import type { EnvProgram, Model } from "./programs/program"
 import { handsIn } from "./programs/window"
 import { BACK, type Fake, order, Script, startFake } from "./tool/fake"
-import { outside } from "./tool/guard"
+import { closed, outside } from "./tool/guard"
 import { makePlace, STATE, stopAll } from "./tool/place"
 import { FAKE_STEPS, REAL_STEPS, type Result, report, type Step, STEPS, stopsAt, verdict } from "./tool/steps"
 import { EnvUser } from "./tool/user"
@@ -162,6 +162,7 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
     if (!real) fake = startFake(script, line => appendFileSync(requests, `${JSON.stringify(line)}\n`))
     const model: Model = fake ? { fake: fake.url } : { real: real as string }
     const launch = await program.prepare(place, model)
+    if (!real) Object.assign(launch.env, closed(program.needs))
     // 利用者の画面につなぐ物を外し、道具だけの画面に替える
     if (screen) {
       delete launch.env.WAYLAND_DISPLAY
