@@ -55,6 +55,22 @@ type TalkedRequest struct {
 	PendingUpdate string        `json:"pendingUpdate,omitempty"` // 古い部品の直し方（reload か restart）
 	Installed     *string       `json:"installed,omitempty"`     // 今入っている部品の印
 	PartMismatch  *PartMismatch `json:"partMismatch,omitempty"`
+	Hooks         *HooksOf      `json:"hooks,omitempty"` // この知らせを送ったフックの持ち主（更新のあとフックを止める AI のプログラムだけが書く。動いたので、止まっている印を下ろす）
+}
+
+// HooksOf は、matomezu のフックの持ち主: AI のプログラムの名前（部品の組の名前）と、動いている所の印（process.Space。もう一方の OS の同じ AI のプログラムと取り違えない）
+type HooksOf struct {
+	Program string `json:"program"`
+	Space   string `json:"space"`
+}
+
+// UpdateHooksPath は、matomezu のコマンドが、AI のプログラムが更新したフックを承認されるまで止めているか（HooksState）を常駐に知らせる口（POST）
+const UpdateHooksPath = "api/update/hooks"
+
+// HooksState は、AI のプログラムが matomezu のフックを、利用者が承認し直すまで止めているか
+type HooksState struct {
+	HooksOf
+	Stopped bool `json:"stopped"`
 }
 
 // ContextReport は会話の量やツールの状態を伝える。ContextUse は量、ContextUnknown、または省略。

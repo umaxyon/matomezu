@@ -191,6 +191,7 @@ export const UpdateStatusSchema = z.object({
   latest: z.string().optional(),
   checkedAt: z.string().optional(),
   run: z.enum(["ready", "running", "failed"]).optional(),
+  hooksStopped: z.array(z.string()).optional(), // 古い常駐は送らない
 }) satisfies z.ZodType<UpdateStatus>
 const WSL_PROXY_STATES = z.enum([
   "starting",
@@ -423,6 +424,7 @@ export const DataSchema = z.object({
         asksHookTrust: z.boolean(),
         tips: z.array(z.string()).optional(), // 知らない名前は、画面が出さない
         open: z.string().optional(),
+        trustTip: z.string().optional(), // 知らない名前は、画面が出さない
       }),
     )
     .optional(),

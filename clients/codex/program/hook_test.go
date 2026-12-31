@@ -86,7 +86,7 @@ func fakeHooks(t *testing.T, replies map[string]string) (Hooks, *hookSteps) {
 }
 
 // Codex のターンの終わり: 作業名・呼び出しの結果に載せた知らせ・コンテキストの量の順に伝え、続けさせないときだけ、matomezu run に入力待ちとリフレッシュリクエストを伝える。
-// 割り込まれたか matomezu run が頼みを待っているなら、続けさせるかもリフレッシュリクエストも訊かない。やり方が無くても、続けさせるかは訊く
+// 割り込まれたなら、ターンの終わりを先に伝える。割り込まれたか matomezu run が頼みを待っているなら、続けさせるかもリフレッシュリクエストも訊かない。やり方が無くても、続けさせるかは訊く
 func TestStop(t *testing.T) {
 	const handoff, interrupt = `{"text":"go on"}`, `{"session_id":"S","hook_event_name":"Interrupt","transcript_path":"/none/rollout.jsonl"}`
 	idle := "run " + RunEventIdle
@@ -113,7 +113,12 @@ func TestStop(t *testing.T) {
 			}
 			var out bytes.Buffer
 			h.Stop(&out, aHook(c.in))
-			s.check(t, append(slices.Clone(told), c.want...)...)
+			want := append(slices.Clone(told), c.want...)
+			if c.in == interrupt {
+				// Codex は中断のフックを 1 秒で打ち切るので、ターンが終わった事を先に伝える
+				want = []string{"context-use", idle, "replied-notices", "work-title", "rename T", "title C"}
+			}
+			s.check(t, want...)
 			for _, due := range []string{"handoff-due", "refresh-due"} {
 				if slices.Contains(s.opened, due) != slices.Contains(c.want, due) {
 					t.Errorf("opened %q", s.opened)
@@ -189,6 +194,47 @@ func TestAutoReviewedPermission(t *testing.T) {
 	}
 	h.ContextUse(&bytes.Buffer{}, agenthook.Input{SessionID: "S", HookEventName: PermissionRequestName, ToolName: "Bash", TranscriptPath: rollout})
 	s.check(t, "run "+RunEvent(PermissionRequestName))
+}
+
+// 許可をまとめて求めるツールの前は、問いが利用者に出るなら、許可を求めたと matomezu run と常駐に伝える。
+// 問いが出ない設定のターンと、ほかのツールと、使い終えたあとでは、何も伝えない
+func TestAsksForPermissions(t *testing.T) {
+	asked := []string{"run " + RunEventAsk, "context-use"}
+	for name, c := range map[string]struct {
+		event, tool, turn string
+		want              []string
+	}{
+		"asks":          {"PreToolUse", RequestPermissionsName, userTurnLine, asked},
+		"no settings":   {"PreToolUse", RequestPermissionsName, messageLine, asked},
+		"never asks":    {"PreToolUse", RequestPermissionsName, neverTurnLine, nil},
+		"auto review":   {"PreToolUse", RequestPermissionsName, autoTurnLine, nil},
+		"another tool":  {"PreToolUse", "Bash", userTurnLine, nil},
+		"after the use": {"PostToolUse", RequestPermissionsName, userTurnLine, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, s := fakeHooks(t, nil)
+			h.BeforeTool(agenthook.Input{SessionID: "S", HookEventName: c.event, ToolName: c.tool, ToolUseID: "u", TranscriptPath: writeRollout(t, lines(c.turn))})
+			s.check(t, c.want...)
+			if c.want == nil {
+				return
+			}
+			if b := s.bodies["context-use"]; b["event"] != aiwire.EventPermissionAsked || b["host"] != "42" {
+				t.Errorf("context-use %v", b)
+			}
+		})
+	}
+}
+
+// 許可をまとめて求めたときの鍵は、使い終えたときの鍵と同じ（常駐が許可待ちの印を下ろせる）
+func TestAskedPermissionsAreAnswered(t *testing.T) {
+	h, s := fakeHooks(t, nil)
+	const call = `"session_id":"S","tool_name":"request_permissions","tool_use_id":"u","tool_input":{"permissions":{"network":{"enabled":true}}}}`
+	h.BeforeTool(aHook(`{"hook_event_name":"PreToolUse",` + call))
+	asked := s.bodies["context-use"]["tool"]
+	h.ContextUse(&bytes.Buffer{}, aHook(`{"hook_event_name":"PostToolUse",`+call))
+	if used := s.bodies["context-use"]["tool"]; asked == nil || asked != used {
+		t.Errorf("asked %v, used %v", asked, used)
+	}
 }
 
 // サブエージェントのターンの始まりは、matomezu run にも常駐にも伝えない

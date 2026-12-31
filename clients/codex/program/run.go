@@ -159,6 +159,9 @@ const ClearWait = 2 * time.Second
 // PermissionRequestName は、ツールの使用の許可を求めるフックの名前（hook_event_name）
 const PermissionRequestName = "PermissionRequest"
 
+// RequestPermissionsName は、AI が許可をまとめて利用者に求めるツールの名前（tool_name）。出どころ: Codex 0.180.0 のフックの入力
+const RequestPermissionsName = "request_permissions"
+
 // PostCompactName は、会話のコンパクトのあとのフックの名前（hook_event_name）
 const PostCompactName = "PostCompact"
 

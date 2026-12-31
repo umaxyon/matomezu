@@ -33,7 +33,7 @@ func PaneNote(in agenthook.Input) (aiwire.PaneCall,bool) {
 // outsidePanel は横の文書に触れないと分かっているツールだけを挙げる。
 func outsidePanel(name string) bool {
 	switch name {
-	case "Bash", "apply_patch", "exec_command", "write_stdin", "update_plan", "view_image", "web_search":
+	case "Bash", "apply_patch", "exec_command", "write_stdin", "update_plan", "view_image", "web_search", RequestPermissionsName:
 		return true
 	}
 	return strings.HasPrefix(name,"mcp__matomezu__")

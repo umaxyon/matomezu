@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/gofrs/flock"
+	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/process"
 )
 
 type pluginCmd struct {
@@ -134,6 +136,8 @@ type aiPlugin struct {
 	setEnabled      func(string, bool) error
 	// afterUpdate は、包みのフォルダ bundle から入れ直したあとに、AI のプログラムが更新した部品を止めていれば直し、利用者に伝える文を返す（無ければ空。nil なら何もしない）
 	afterUpdate func(executable, bundle string) string
+	// hooksStopped は、AI のプログラム executable が、更新で変わった部品のフックを、利用者が承認し直すまで止めているか（known は、読めたか。止めることの無い AI のプログラムなら nil）
+	hooksStopped func(executable string) (stopped, known bool)
 	// installNote は、AI のプログラム executable にプラグインを入れたあと（入っていたときも）、要る設定を利用者に訊いて書き、利用者に伝える文を返す（無ければ空。nil なら何もしない）
 	installNote func(executable string) string
 	// files は、AI のプログラムのコマンドが無いときに、プラグインのファイルを matomezu が自分で出し入れする物（できない AI のプログラムなら nil）
@@ -299,6 +303,7 @@ func (p aiPlugin) installBundled(access pluginAccess) error {
 	}
 	if found && installed == bundled {
 		fmt.Printf("%s: matomezu plugin %s is already installed.\n", p.program, bundled)
+		p.trustAgain(executable, dir)
 		p.note(access)
 		return nil
 	}
@@ -326,16 +331,35 @@ func (p aiPlugin) installBundled(access pluginAccess) error {
 		return fmt.Errorf("%s did not report the bundled plugin version %s as installed and enabled", p.program, bundled)
 	}
 	fmt.Printf("%s: matomezu plugin %s is installed. Open a new session to load it.\n", p.program, bundled)
-	if installed != "" && p.afterUpdate != nil {
-		if text := p.afterUpdate(executable, dir); text != "" {
-			fmt.Println(text)
-		}
+	if installed != "" {
+		p.trustAgain(executable, dir)
 	}
 	p.note(access)
 	if c, ok := aiClientOfProgram(p.program); ok && fromDesktop(p.program, executable) {
 		fmt.Println(c.desktop.restart)
 	}
 	return nil
+}
+
+// trustAgain は、更新した部品を AI のプログラムが止めていれば直し（afterUpdate）、まだ止めているかを常駐に知らせる（画面が直し方を出す）。
+// 同じ版が入っているときにも通る（端末の無い更新や、断ったあとに、利用者が打ち直して承認できるように）
+func (p aiPlugin) trustAgain(executable, bundle string) {
+	if p.afterUpdate != nil {
+		if text := p.afterUpdate(executable, bundle); text != "" {
+			fmt.Println(text)
+		}
+	}
+	p.tellHooks(executable)
+}
+
+// tellHooks は、AI のプログラムが、更新した部品のフックを止めているかを常駐に知らせる（読めなければ何もしない）
+func (p aiPlugin) tellHooks(executable string) {
+	if p.hooksStopped == nil {
+		return
+	}
+	if stopped, known := p.hooksStopped(executable); known {
+		tellHooksState(aiwire.HooksState{HooksOf: aiwire.HooksOf{Program: p.name, Space: process.Space()}, Stopped: stopped})
+	}
 }
 
 // mayInstall は、初めて入れる（入っている版 installed が空の）ときに、askFirst を yes で利用者に訊く。はいでなければ、入れないわけを返す

@@ -128,6 +128,9 @@ func (o Options) aiPane(w http.ResponseWriter, r *http.Request) {
 	case call.Session == "" || call.Opens < 0 || call.Opens > paneOpensMax:
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
+	case call.Step == aiwire.PaneToolHeard:
+		writeJSON(w, aiwire.PaneHeard{Heard: o.Panes.Heard(call.Session)})
+		return
 	case call.Step == aiwire.PaneToolStart && tool:
 		o.Panes.Replace(call.Session, aiProgram{call.Host, call.HostSpace})
 		if wait := o.Panes.Lingers(call.Session); call.Opens > 0 && wait > 0 {

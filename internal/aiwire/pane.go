@@ -12,6 +12,7 @@ const (
 	PaneToolEnd   PaneStep = "end"       // ツールが終わった（失敗した物も）
 	PaneTurnEnd   PaneStep = "turn"      // ターンが終わった
 	PaneInterrupt PaneStep = "interrupt" // 利用者がターンを止めた
+	PaneToolHeard PaneStep = "heard"     // MCP が、呼ばれている間に訊く: その会話のツールの始まりの知らせが来ているか（PaneHeard で答える。来ていなければ、フックが動いていない）
 	PaneForget    PaneStep = "forget"    // matomezu のコマンドがこれから消えるか入れ替わる（会話によらず、鍵を全部無効にする。Session は空）
 )
 
@@ -34,4 +35,9 @@ type PaneCall struct {
 type PaneMarks struct {
 	Marks []string `json:"marks"`
 	Wait  int      `json:"wait,omitempty"`
+}
+
+// PaneHeard は PaneToolHeard の答え: 会話が今動かしているツールの始まりの知らせを、常駐が聞いているか
+type PaneHeard struct {
+	Heard bool `json:"heard"`
 }
