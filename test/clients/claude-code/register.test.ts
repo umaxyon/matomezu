@@ -166,6 +166,6 @@ for (const failure of ["clear", "submit", "none"]) {
     }
     await hooks.get("turn.complete")?.($, {}, async () => ({}))
     await new Promise(done => setTimeout(done, 0))
-    expect(calls).toEqual(failure === "none" ? [] : [["matomezu", "claude-code", "refresh-failed", "--session", "S1"]])
+    expect(calls).toEqual(failure === "none" ? [] : [["matomezu", "claude-code", "refresh-failed", "--session=S1"]])
   })
 }

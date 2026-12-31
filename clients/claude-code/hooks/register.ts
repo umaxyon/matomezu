@@ -22,7 +22,7 @@ import { Watch } from "./watch"
 
 const WATCH = ["matomezu", "claude-code", "watch", "--via", "mod", "--ack=mod"]
 const WATCH_ACK = ["matomezu", "claude-code", "watch-ack"]
-const REFRESH_FAILED = ["matomezu", "claude-code", "refresh-failed", "--session"]
+const REFRESH_FAILED = ["matomezu", "claude-code", "refresh-failed"]
 const REFRESH_DUE = ["matomezu", "claude-code", "refresh-due", "--json", "--session"]
 const RELOAD_DUE = ["matomezu", "claude-code", "reload-due", "--session"]
 const ANSWERED = ["matomezu", "claude-code", "hook", "context-use"]
@@ -168,7 +168,7 @@ async function refreshIfDue($: Parameters<Hook<"turn.complete">>[0]) {
         await $.prompt.submit({ text: due.text, asUser: true })
       } catch {
         // クリアのあとに会話の id が替わっていても、頼みを受けた会話の id で返す
-        await $.process.run([...REFRESH_FAILED, session], { env: await $.process.hookEnv() })
+        await $.process.run([...REFRESH_FAILED, `--session=${session}`], { env: await $.process.hookEnv() })
       }
     }
   } catch {
