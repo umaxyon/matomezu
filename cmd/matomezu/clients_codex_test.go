@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -61,12 +62,40 @@ func TestCodexWatchReopened(t *testing.T) {
 	}
 }
 
-// 共有の app-server でない Codex の会話は伝えない
-func TestCodexWatchNotDaemon(t *testing.T) {
-	t.Setenv("CODEX_HOME", t.TempDir())
-	bare := codexWatchCmd{Host: "12"}.watch()
-	if got := bare.Opened.sessions(); got != nil || bare.Opened.endWithHost {
-		t.Fatalf("not the daemon: %v %v", got, bare.Opened.endWithHost)
+// アプリの app-server が開いているロックだけを伝える。同じファイルを端末で開いても伝えない。
+func TestCodexWatchApp(t *testing.T) {
+	app := slices.Contains(os.Args, "app-server")
+	if !app {
+		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestCodexWatchApp$", "app-server")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+	}
+	home := t.TempDir()
+	t.Setenv("CODEX_HOME", home)
+	dir := filepath.Join(home, "thread-writer-locks")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	const id = "01a29e03-9ab0-7273-ae5d-8ebc4fb675d3"
+	f, err := os.Create(filepath.Join(dir, id+".lock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	look := codexWatchCmd{Host: strconv.Itoa(os.Getpid())}.watch().Opened
+	var want []string
+	if app {
+		want = []string{id}
+	}
+	if got := look.sessions(); !slices.Equal(got, want) || look.endWithHost {
+		t.Fatalf("app %v: %v %v", app, got, look.endWithHost)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if got := look.sessions(); len(got) != 0 {
+		t.Fatalf("closed: %v", got)
 	}
 }
 
