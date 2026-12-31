@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -92,6 +94,54 @@ func TestPluginRemove(t *testing.T) {
 			}
 			if !strings.Contains(out.String(), c.out) {
 				t.Errorf("output %q does not contain %q", out.String(), c.out)
+			}
+		})
+	}
+}
+
+// AI を選んで外したときは、ほかの AI が使う本体の写しを残し、本体の消し方も出さない。知らない名前は、常駐を止める前に断る
+func TestPluginRemoveKeepsTheCopiesUnlessAllAreRemoved(t *testing.T) {
+	cases := []struct {
+		name    string
+		ai      []string
+		app     bool
+		kept    bool // 写しが残る
+		called  bool // プラグインを外しに行く
+		out     string
+		wantErr bool
+	}{
+		{name: "all", called: true, out: "uninstall -g matomezu"},
+		{name: "all, installed with install.ps1", app: true, kept: true, called: true, out: "matomezu uninstall"},
+		{name: "only the named", ai: []string{"claude"}, kept: true, called: true},
+		{name: "only the named, installed with install.ps1", ai: []string{"claude"}, app: true, kept: true, called: true},
+		{name: "unknown name", ai: []string{"claude", "gemini"}, kept: true, wantErr: true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			bin := filepath.Join(t.TempDir(), "bin")
+			if err := os.MkdirAll(filepath.Join(bin, "1.0.0"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			var out bytes.Buffer
+			called := false
+			err := pluginRemoval{
+				out:           &out,
+				removePlugins: func([]string) error { called = true; return nil },
+				app:           c.app,
+				binDir:        func() (string, error) { return bin, nil },
+				tellBooksStay: func() {},
+			}.remove(c.ai)
+			if (err != nil) != c.wantErr {
+				t.Errorf("err = %v", err)
+			}
+			if _, serr := os.Stat(bin); (serr == nil) != c.kept {
+				t.Errorf("the copies are kept: %v, want %v", serr == nil, c.kept)
+			}
+			if called != c.called {
+				t.Errorf("went on to remove the plugins: %v, want %v", called, c.called)
+			}
+			if c.out == "" && out.Len() > 0 || !strings.Contains(out.String(), c.out) {
+				t.Errorf("out = %q, want %q", out.String(), c.out)
 			}
 		})
 	}

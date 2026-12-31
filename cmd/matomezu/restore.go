@@ -26,7 +26,7 @@ var restoreKinds = map[string]string{
 }
 
 // Run は、引数が無ければバックアップを新しい順に番号付きで並べる。数字ならその番号のバックアップ、ほかはそのファイルを戻す物にし、
-// 端末の利用者にその日時を見せて訊いてから（画面から頼まれた物は、画面で訊いてある）、常駐を止めて鍵を取り、今のデータを「リストアする前」のバックアップに取ってから差し替え、鍵を放してから、動いていたなら（差し替えられなくても）立て直す
+// 端末の利用者にその日時を見せて訊いてから（画面から頼まれた物は、画面で訊いてある）、常駐を止めて鍵を取り、今のデータを「リストアする前」のバックアップに取ってから差し替え、鍵を放してから、動いていたなら（止めきれなくても、差し替えられなくても）立て直す
 func (c *restoreCmd) Run() error {
 	useDevHere()
 	h, err := openHome()
@@ -72,13 +72,12 @@ func (c *restoreCmd) run(h *home.Home, t terminalIO) error {
 	if err != nil {
 		return err
 	}
-	lock, err := stopAndLock(h)
-	if err != nil {
-		return err
-	}
-	failed := swapData(h, src, time.Now())
-	if err := lock.Unlock(); err != nil {
-		failed = errors.Join(failed, err)
+	lock, failed := stopForRestore(h)
+	if failed == nil {
+		failed = swapData(h, src, time.Now())
+		if err := lock.Unlock(); err != nil {
+			failed = errors.Join(failed, err)
+		}
 	}
 	if failed == nil {
 		fmt.Fprintf(os.Stderr, "restored the data of %s (the data before it is kept as a backup)\n", filepath.Base(src))
@@ -87,7 +86,7 @@ func (c *restoreCmd) run(h *home.Home, t terminalIO) error {
 	if s == nil {
 		return failed
 	}
-	started, err := ensure(h, devHere(serverFlags{}))
+	started, err := startAfterRestore(h)
 	if err != nil {
 		return errors.Join(failed, err)
 	}
@@ -98,6 +97,12 @@ func (c *restoreCmd) run(h *home.Home, t terminalIO) error {
 	fmt.Println(started.URL)
 	return failed
 }
+
+// stopForRestore と startAfterRestore は、リストアの前に常駐を止めて鍵を取るのと、あとに立て直すの（テストが替える）
+var (
+	stopForRestore    = stopAndLock
+	startAfterRestore = func(h *home.Home) (*home.Server, error) { return ensure(h, devHere(serverFlags{})) }
+)
 
 // pruneBackups は、古いバックアップを消す（テストが失敗に替える）
 var pruneBackups = storage.PruneBackups
