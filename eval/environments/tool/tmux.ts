@@ -40,15 +40,16 @@ async function waitFor(what: string, socket: string, ok: (screen: string) => boo
 
 export const shows = (socket: string, text: string) => waitFor(`「${text}」が出る`, socket, s => s.includes(text))
 
-// 名前を知っている問い: 画面に出たら、label の選択肢を選ぶ
+// 名前を知っている問い: 画面に出たら、label の選択肢を選ぶ（key があれば、そのキーを打つ）
 export interface Known {
   asks: string
-  label: string
+  label?: string
+  key?: string // 選択肢まで動かさずに、このキーで選ぶ
 }
 
-// 選んでいる行（› か ❯ が付く）が label になるまで下へ動かして、決める
+// 選んでいる行（› か ❯ か ⟩ が付く）が label になるまで下へ動かして、決める
 async function choose(socket: string, label: string): Promise<void> {
-  const chosen = () => screenOf(socket).split("\n").some(l => /^\s*[›❯]/.test(l) && l.includes(label))
+  const chosen = () => screenOf(socket).split("\n").some(l => /^\s*[›❯⟩]/.test(l) && l.includes(label))
   for (let i = 0; i < 6; i++) {
     if (chosen()) {
       tmux(socket, "send-keys", "Enter")
@@ -67,7 +68,10 @@ export async function typeIn(socket: string, text: string, ready: (screen: strin
   await waitFor("文を待つ画面になる", socket, async s => {
     const asked = known.find(k => s.includes(k.asks))
     if (asked) {
-      await choose(socket, asked.label)
+      if (asked.key) {
+        tmux(socket, "send-keys", asked.key)
+        await Bun.sleep(1000) // 打ったあと、問いが画面から消えるまで
+      } else await choose(socket, asked.label ?? "")
       return false
     }
     if (s !== last) {
@@ -78,5 +82,6 @@ export async function typeIn(socket: string, text: string, ready: (screen: strin
   })
   tmux(socket, "send-keys", "-l", text)
   await waitFor(`打った「${text}」が入力欄に出る`, socket, s => count(s, text) > count(last, text))
+  await Bun.sleep(500) // 続けて打つと、貼り付けの一部と見て、送らずに改行にする製品がある
   tmux(socket, "send-keys", "Enter")
 }
