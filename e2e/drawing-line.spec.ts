@@ -351,7 +351,7 @@ test("線のキャプションを押すと線が選ばれ、ドラッグする�
   await expect.poll(first).not.toBe(was)
 })
 
-test("図面の線の色は、既定の凪では端末の明暗によらず白い紙の色で、標準では白い紙に灰色を4割混ぜた色に固定される", async ({
+test("図面の線の色は、既定の凪では端末の明暗によらず濃い青緑に固定され、標準では白い紙に灰色を4割混ぜた色に固定される", async ({
   page,
 }) => {
   await openFirstBook(page)
@@ -361,7 +361,7 @@ test("図面の線の色は、既定の凪では端末の明暗によらず白�
   ] as const) {
     await addBox(page, x, y, caption)
   }
-  const empty = await onPaper(page, 900, 650)
+  const empty = await onPaper(page, 900, 450)
   await page.mouse.click(empty.x, empty.y)
   await drawLine(page, "始", "終")
   const stroke = page.locator("[data-item]:not([data-shape]) polyline").first()
