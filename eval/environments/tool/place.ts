@@ -1,5 +1,5 @@
 // この回の試しのフォルダ: 会話のフォルダ・試しの常駐の保管庫フォルダ・PATH の matomezu の包みを、リポジトリの外に作る
-import { chmodSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join, resolve } from "node:path"
 import type { Place } from "../programs/program"
@@ -7,16 +7,31 @@ import type { Place } from "../programs/program"
 export const STATE = process.env.EVAL_ENVIRONMENTS_STATE ?? join(homedir(), ".local/state/matomezu-env")
 const REPO = resolve(import.meta.dir, "../../..")
 
+// PATH の先頭に置く、exe を起動する入口。Windows は、npm で入れたときと同じに、.cmd と、Git Bash が読む sh の 2 つを置く
+export function entrance(bin: string, name: string, exe: string, env: Record<string, string> = {}): void {
+  const sh = Object.entries(env).map(([k, v]) => `export ${k}='${v}'\n`)
+  writeFileSync(join(bin, name), `#!/bin/sh\n${sh.join("")}exec '${exe.replaceAll("\\", "/")}' "$@"\n`, { mode: 0o755 })
+  if (process.platform !== "win32") return
+  const cmd = Object.entries(env).map(([k, v]) => `set "${k}=${v}"\r\n`)
+  writeFileSync(join(bin, `${name}.cmd`), `@echo off\r\nsetlocal\r\n${cmd.join("")}"${exe}" %*\r\n`)
+}
+
 export function makePlace(key: string, binary: string): Place {
-  const dir = join(STATE, "runs", key)
+  mkdirSync(join(STATE, "runs"), { recursive: true })
+  // Windows の短い名前（RUNNER~1 など）のままだと、中を指すかの比べが外れる
+  const dir = join(realpathSync.native(join(STATE, "runs")), key)
+  // matomezu run はホームの下にソケットを置く。その名前は、短い OS で 103 字まで
+  if (join(dir, "user/.matomezu/run/1234567.sock").length > 103) throw new Error(`試しの場所が長すぎる。EVAL_ENVIRONMENTS_STATE に短い場所を渡す: ${dir}`)
   const place: Place = { dir, work: join(dir, "work"), bin: join(dir, "bin"), home: join(dir, ".home"), repo: REPO }
   for (const d of [place.work, place.bin, join(dir, ".cache")]) mkdirSync(d, { recursive: true })
-  writeFileSync(join(place.bin, "matomezu"), `#!/bin/sh\nexport MATOMEZU_HOME='${place.home}'\nexec '${binary}' "$@"\n`)
-  chmodSync(join(place.bin, "matomezu"), 0o755)
+  entrance(place.bin, "matomezu", binary, { MATOMEZU_HOME: place.home })
   return place
 }
 
-// 環境変数に試しのフォルダを持つプロセス（この回に起動した物とその子だけ）を止める
+// この OS の、結果の名前（updates/targets.ts の id の末尾）
+export const OS = process.platform === "win32" ? "windows" : process.platform === "darwin" ? "mac" : "linux"
+
+// Linux: 環境変数に試しのフォルダを持つプロセス（この回に起動した物とその子だけ）を止める
 export async function stopAll(place: Place): Promise<void> {
   const mine = () =>
     readdirSync("/proc")

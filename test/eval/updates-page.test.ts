@@ -1,7 +1,8 @@
 // 見回りの結果の表
 import { expect, test } from "bun:test"
 import type { Found } from "../../eval/environments/updates/check"
-import { pageOf, type Runs, versionIn } from "../../eval/environments/updates/page"
+import { pageOf, versionIn } from "../../eval/environments/updates/page"
+import type { Runs } from "../../eval/environments/updates/runs"
 
 const found = (over: Partial<Found> = {}): Found => ({
   id: "grok-desktop-mac",

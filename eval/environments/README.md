@@ -44,7 +44,7 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 
 ### 道具が窓に打つとき（--auto）
 
-- 端末の画面を tmux の中で開き、入力欄に打って送り、画面の字を読む。API では送らないので、窓が動くかも確かめになる
+- 端末の画面を裏で開き（WSL は tmux。`EVAL_SCREEN=pty` を付けると、tmux の無い OS と同じ `tool/pty.ts`）、入力欄に打って送り、画面の字を読む。API では送らないので、窓が動くかも確かめになる
 - 新しい版を、ふだんの物を更新せずに試すときは、配布物を一時フォルダに広げて、上の環境変数で渡す
 - 落ちた段の画面は、その回のフォルダの `screen-<段>.txt` に残る。起動の画面の言葉が変わって落ちることもあるので、連携が壊れたと決める前に見る
 - Codex と Grok Build は、クリアのあとも窓が前の会話を開いたままにする。前の会話が参加から外れたかは、窓を閉じてから「開き直しのあと」の段で見る
@@ -101,7 +101,7 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 
 今の道具のままでは通らない所:
 
-- 道具は Linux だけで動く（`tool/place.ts` が `/proc` を読む。`run.ts` は OS の名前を Linux と書く）
+- ほかの製品とデスクトップ版の道具は、Linux だけで動く（Windows と Mac で動くのは、Claude Code と Codex の端末版だけ）
 - 偽のモデル（`tool/fake.ts`）は、OpenCode（chat/completions）・Claude Code（messages）・Codex（responses）・Grok Build（chat/completions）・Muse Code（responses）の要求の形に頼る: 会話の id のヘッダ・ツールの名前・要約と題名の依頼の見分け。ほかの製品では、ここも合わせる
 
 ## 新しい版の見回り
@@ -115,7 +115,21 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 - 新しい版で通しを流すときは、`run.ts <名前> --auto --record` とする。結果が表の「通し」に出る（git の共通 dir の `merge-queue/ai-runs.json` に残り、次に見張りが読んだときに表の書き直しが頼まれる）。試しの回では `--record` を付けない
 - 人が新しい版で動きを確かめたら、`updates/checked.json` のその id の版を書き直す（確かめた中身は `docs/manual-checks.md` に書く）。main に入ると、表の「人」と色が変わる
 
-手元で流す（配布物は 1 つ 100〜750 MB。終わったら消す）:
+### GitHub での通し
+
+`.github/workflows/ai-runs.yml` が、Claude Code と Codex の端末版を、GitHub の標準の Windows と Mac の機械で `--auto` で流す。見回りが終わるたびに `updates/runs.ts` の `plan` が、新しい版が出た・つながりに関わる所（`LINKED`）が変わった・結果が無い、のどれかの環境だけを選ぶ。GitHub の画面から手で始めたら、全部を流す。
+
+- 秘密もサインインも使わない。偽のモデルにつなぎ、配布物は残さない。リポジトリは公開なので、残した物は誰でも見られる: 残すのは、合否（90 日）、段の表と画面の字（14 日）、作った `matomezu` と前の合否の写し（次のジョブに渡すための 1 日）だけ
+- 不合格なら同じ回で 1 度だけ流し直し、2 度目の結果を残す。不合格でもワークフローは成功で終わる。失敗で終わるのは、道具が動かず結果が無いときと、起動した物を止めきれなかったときで、その環境は次の日にまた流れる
+- 手元の見張り（`scripts/ai-updates.ts`）が読み、表の「通し」に出す。手元の `--record` の結果とは、環境ごとに新しい方を採る。不合格と、新しい版が出て 3 日たっても結果が無い事は、main_manager に 1 回だけ知らせる
+- 道具の合格だけでは、公式サイトの表の ✓ を付けない（窓の文字の見た目を人が見ていない）
+- 流す環境を足すときは、`updates/runs.ts` の `ON_GITHUB` に並べる
+
+手元の Windows で流すときは、Windows 用の `matomezu`・`bun`・AI の配布物を短い名前の一時フォルダに置き、`EVAL_MATOMEZU`・`EVAL_MATOMEZU_COMMIT`・`EVAL_CLAUDE` か `EVAL_CODEX`・`EVAL_ENVIRONMENTS_STATE` を渡す（場所の名前が長いと、`matomezu run` のソケットを作れない）。
+
+### 見回りを手元で流す
+
+配布物は 1 つ 100〜750 MB。終わったら消す:
 
 ```sh
 EVAL_7ZZ=<7zz> bun eval/environments/updates/check.ts --only codex-   # id の頭で絞る。--out <結果.json>・--before <前の結果.json>・--jobs <数>
