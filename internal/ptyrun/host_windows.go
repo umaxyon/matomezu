@@ -118,8 +118,13 @@ func commandLine(args []string) (string, error) {
 			}
 			words = append(words, arg)
 		}
+		// 名前だけで起動すると、Windows は今のフォルダ（利用者のプロジェクト）の cmd.exe を先に見つける
+		system, err := windows.GetSystemDirectory()
+		if err != nil {
+			return "", err
+		}
 		// 利用者の設定によらず、% の書き換え（quoteForCmd）を効かせ、! は解かせない
-		return `cmd.exe /d /e:on /v:off /s /c "` + strings.Join(words, " ") + `"`, nil
+		return windows.EscapeArg(filepath.Join(system, "cmd.exe")) + ` /d /e:on /v:off /s /c "` + strings.Join(words, " ") + `"`, nil
 	}
 	return windows.ComposeCommandLine(append([]string{exe}, args[1:]...)), nil
 }

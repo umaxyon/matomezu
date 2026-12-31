@@ -135,3 +135,44 @@ func TestStartWrapper(t *testing.T) {
 		}
 	}
 }
+
+// npm の包み（.cmd）は、今のフォルダ（利用者のプロジェクト）に cmd.exe が置いてあっても、Windows の cmd.exe で動く
+func TestStartWrapperIgnoresAPlantedCmd(t *testing.T) {
+	planted, wrapper := t.TempDir(), filepath.Join(t.TempDir(), "ai.cmd")
+	other, err := os.ReadFile(filepath.Join(os.Getenv("SystemRoot"), "System32", "whoami.exe"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(planted, "cmd.exe"), other, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(wrapper, []byte("@echo off\r\necho the-wrapper-ran\r\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// 在ると、Windows が今のフォルダを探さない（ふだんは無い）
+	t.Setenv("NoDefaultCurrentDirectoryInExePath", "")
+	os.Unsetenv("NoDefaultCurrentDirectoryInExePath")
+	t.Chdir(planted)
+	c, err := startChild([]string{wrapper, "x"}, 80, 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.close()
+	out := make(chan string, 1)
+	go func() {
+		b, _ := io.ReadAll(c)
+		out <- string(b)
+	}()
+	if _, err := c.wait(); err != nil {
+		t.Fatal(err)
+	}
+	c.ended()
+	select {
+	case got := <-out:
+		if !strings.Contains(got, "the-wrapper-ran") {
+			t.Errorf("another cmd.exe ran: %q", got)
+		}
+	case <-time.After(10 * time.Second):
+		t.Error("the output did not end")
+	}
+}
