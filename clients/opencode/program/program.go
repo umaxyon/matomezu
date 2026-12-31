@@ -2,12 +2,6 @@
 // opencode の事情（matomezu opencode の中身のうち、opencode に依る所）。
 package program
 
-import (
-	"os"
-	"path/filepath"
-	"strings"
-)
-
 // Package は、opencode のプラグインの npm のパッケージの名前（opencode plugin add で入れる）
 const Package = "matomezu-opencode"
 
@@ -36,7 +30,7 @@ var DeliverArgs = []string{"opencode", "deliver"}
 // RestartFix は、opencode のサーバーを立て直すために利用者がする操作（プラグインはサーバーの中で動き、見張りもそこから起こすので、画面を開き直しても替わらない）
 const RestartFix = "run `opencode service restart` in a terminal (closing and opening opencode's screen is not enough; a reply in progress is interrupted, and goes on after the restart)."
 
-// Remove は、opencode から matomezu のプラグインを外すコマンド
+// Remove は、opencode から、版を付けずに入れた matomezu のプラグインを外すコマンド（設定の行に合わせた物は RemoveListed）
 var Remove = [][]string{
 	{"opencode", "plugin", "remove", Package},
 }
@@ -48,22 +42,4 @@ func Add(version string) []string {
 		name += "@" + version
 	}
 	return []string{"opencode", "plugin", "add", name}
-}
-
-// Installed は、opencode の利用者の設定（XDG_CONFIG_HOME か ~/.config の opencode/opencode.json か .jsonc）に matomezu のプラグインがあるか
-func Installed() bool {
-	dir := os.Getenv("XDG_CONFIG_HOME")
-	if dir == "" {
-		h, err := os.UserHomeDir()
-		if err != nil {
-			return false
-		}
-		dir = filepath.Join(h, ".config")
-	}
-	for _, name := range []string{"opencode.json", "opencode.jsonc"} {
-		if b, err := os.ReadFile(filepath.Join(dir, "opencode", name)); err == nil && strings.Contains(string(b), Package) {
-			return true
-		}
-	}
-	return false
 }

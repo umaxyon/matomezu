@@ -138,6 +138,7 @@ func stopHere() error {
 }
 
 // remove は、名前 names の AI（空なら全部）のプラグインを外す。AI のプログラムが見つからない AI は、ファイルで置いたプラグインがあれば消し、外すのに失敗しても残りを続ける。
+// 設定に書いて入れる部品は、外したあとも（AI のプログラムが見つからなくても）設定に行が残っていれば失敗にする。
 // 入れていないプラグインを外すと、AI の CLI によっては失敗で返る（入れたかは CLI ごとに見分け方が違うので、確かめずに打つ）
 func (r remover) remove(names []string) error {
 	want, err := namedAIs(names)
@@ -163,12 +164,18 @@ func (r remover) remove(names []string) error {
 				fmt.Fprintf(r.out, "%s: skipped (%s was not found)\n", rm.name, prog)
 			}
 		} else {
-			for _, c := range rm.remove {
+			for _, c := range rm.removeCommands() {
 				fmt.Fprintf(r.out, "%s: %s\n", rm.name, strings.Join(c, " "))
 				if err := r.run(executable, c[1:]...); err != nil {
 					fmt.Fprintf(r.out, "%s: failed: %v\n", rm.name, err)
 					failed = append(failed, strings.Join(c, " "))
 				}
+			}
+		}
+		// 外せなくても成功で終わる AI のプログラムがあり、見つからない AI のプログラムの設定にも行は残るので、設定を読み直して確かめる
+		if rm.parts != nil {
+			if left := rm.parts.files(); len(left) > 0 {
+				failures = append(failures, fmt.Errorf("%s: the matomezu plugin may still be in %s. If its line is in the plugins there, delete it", rm.name, strings.Join(left, " and ")))
 			}
 		}
 		// 利用者の設定に書いた物は、AI のプログラムが見つからなくても消せる

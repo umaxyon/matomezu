@@ -89,7 +89,7 @@ func leftPlugins() []string {
 			continue
 		}
 		if !withPlugin(c) {
-			if c.parts != nil && c.parts.installed() {
+			if c.parts != nil && len(c.parts.files()) > 0 {
 				left = append(left, c.name)
 			}
 			continue
