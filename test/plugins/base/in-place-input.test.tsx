@@ -2,13 +2,18 @@
 // 直接ほかの物へ移っても字が混ざらず、確定・取り消しのほかで終わったら、残った字を捨てる
 import { afterEach, describe, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render } from "@testing-library/react"
+import { USER } from "../../../web/src/core/actor"
 import { pagesOf } from "../../../web/src/core/book"
+import { NO_CONTROL_CENTER } from "../../../web/src/core/def/action"
 import type { ItemPage } from "../../../web/src/core/placed"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { inPlaceText, NO_DRAFT } from "../../../web/src/plugins/base"
 import { HEADING, HEADING_WRITE } from "../../../web/src/plugins/items/box/heading"
-import { CAPTION_WRITE } from "../../../web/src/plugins/items/rating/commands"
+import { HEADING_DRAFT, HEADING_WRITE_END } from "../../../web/src/plugins/items/box/heading-write"
+import { CAPTION_WRITE, RATING_DRAFT, RATING_WRITE_COMMIT } from "../../../web/src/plugins/items/rating/commands"
 import { RATING } from "../../../web/src/plugins/items/rating/rating"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
+import { commandContext } from "../../../web/src/store/commands"
 import { createMatomezu } from "../../../web/src/store/create"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
 import { WindowRoot } from "../../../web/src/ui/WindowRoot"
@@ -19,8 +24,26 @@ import { savedRows, showFirstBook } from "../../support"
 afterEach(cleanup)
 
 const KINDS = [
-  { name: "見出し", item: HEADING.id, prop: "text", label: "見出し", editing: HEADING_WRITE, commit: "Escape" },
-  { name: "星の段階評価", item: RATING.id, prop: "caption", label: "字", editing: CAPTION_WRITE, commit: "Enter" },
+  {
+    name: "見出し",
+    item: HEADING.id,
+    prop: "text",
+    label: "見出し",
+    editing: HEADING_WRITE,
+    draft: HEADING_DRAFT,
+    end: HEADING_WRITE_END.id,
+    commit: "Escape",
+  },
+  {
+    name: "星の段階評価",
+    item: RATING.id,
+    prop: "caption",
+    label: "字",
+    editing: CAPTION_WRITE,
+    draft: RATING_DRAFT,
+    end: RATING_WRITE_COMMIT.id,
+    commit: "Enter",
+  },
 ] as const
 
 function renderTwo(kind: (typeof KINDS)[number]) {
@@ -63,9 +86,16 @@ function renderTwo(kind: (typeof KINDS)[number]) {
   const stop = () => act(() => store.actions.setEditing("s1", "none"))
   const write = (text: string) => act(() => writeRich(input()!, text))
   const commit = () => act(() => void fireEvent.keyDown(input()!, { key: kind.commit }))
+  // ステージに残っている、物 id の下書き
+  const drafted = (id: string) =>
+    inPlaceText(
+      commandContext(store.catalog.core, NO_CONTROL_CENTER, USER, store.state.getState(), "s1", kind.end)!,
+      kind.draft,
+      id,
+    )
   const composeStart = () => act(() => void fireEvent.compositionStart(input()!))
   const composeEnd = () => act(() => void fireEvent.compositionEnd(input()!))
-  return { open, input, texts, start, stop, write, commit, composeStart, composeEnd }
+  return { open, input, texts, start, stop, write, commit, drafted, composeStart, composeEnd }
 }
 
 describe.each(KINDS)("$name を同じ紙に 2 つ置く", kind => {
@@ -95,10 +125,12 @@ describe.each(KINDS)("$name を同じ紙に 2 つ置く", kind => {
   })
 
   test("確定・取り消しのほかで終わったら、残った字を捨て、書き直すと元の字から始まる", () => {
-    const { input, texts, start, stop, write } = renderTwo(kind)
+    const { input, texts, start, stop, write, drafted } = renderTwo(kind)
     start("a")
     write("捨てる字")
+    expect(drafted("a")).toBe("捨てる字")
     stop()
+    expect(drafted("a")).toBe(NO_DRAFT)
     start("a")
     expect(input()?.textContent).toBe("一")
     expect(texts()).toEqual(["一", "二"])
