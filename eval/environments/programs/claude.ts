@@ -53,21 +53,15 @@ export const claudeDesktop: EnvProgram = {
   plugin: "リポジトリの clients/claude-code の写しを、claude plugin で入れた（公開のマーケットプレイスからの導入は確かめていない）",
   humanOpen: ["Continue を押し、仕事の種類を選び、左上の </> を押す"],
   humanReopen: "アプリの窓を閉じる。道具がもう一度開いたら、左上の </> を押して、前の会話を開く",
+  needs: ["downloads.claude.ai"], // アプリが、中で使う Claude Code を取りに行く
   window: {
     opened: async (s, _, again) => {
       if (!again) {
         // 「続ける」（文の行数で位置が少し動く）→ 仕事の種類の 1 つ目 → 「続ける」
         await s.until(500, 502, "dark", 120_000)
-        await s.click(640, 502)
-        await s.until(500, 502, "light")
-        await s.settled()
-        await s.click(640, 437)
-        await s.settled()
-        await s.click(510, 482)
-        await s.settled()
-        await s.until(500, 507, "dark")
-        await s.click(640, 507)
-        await s.until(500, 507, "light")
+        await s.clickUntil([[640, 502]], 500, 502, "light")
+        await s.clickUntil([[640, 437], [510, 482]], 500, 507, "dark")
+        await s.clickUntil([[640, 507]], 500, 507, "light")
       }
       await s.settled()
       // 左上の </>

@@ -38,7 +38,12 @@ function config(model: Model, plugin: string): object {
         }
       : {}),
     plugins: [`file://${plugin}`],
-    permissions: DENIED.map(action => ({ action, resource: "*", effect: "deny" })),
+    permissions: [
+      ...DENIED.map(action => ({ action, resource: "*", effect: "deny" })),
+      // 会話のフォルダの上のフォルダ（ふだんのホーム）にある個人のスキルを、モデルに見せない
+      { action: "skill", resource: "*", effect: "deny" },
+      { action: "skill", resource: "matomezu*", effect: "allow" },
+    ],
   }
 }
 
@@ -70,6 +75,8 @@ async function prepare(place: Place, model: Model): Promise<Record<string, strin
     XDG_DATA_HOME: xdg("data"),
     XDG_CACHE_HOME: xdg("cache"),
     OPENCODE_DISABLE_AUTOUPDATE: "1",
+    // 設定のモデルを読む前に会話ができると、無料の本物のモデルが選ばれる
+    ...("fake" in model ? { OPENCODE_DISABLE_FREE_MODELS: "1" } : {}),
   }
 }
 
