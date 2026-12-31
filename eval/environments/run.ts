@@ -100,7 +100,9 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
       stdin: "ignore",
       stdout: Bun.file(join(place.dir, `app-${Date.now()}.log`)),
       stderr: "inherit",
-      detached: true,
+      // Windows では、離すと新しい窓が開く
+      detached: process.platform !== "win32",
+      windowsHide: true,
     })
   const keepScreen = async (s: Step) => {
     if (!hands) return
@@ -179,7 +181,11 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
       const out = outside(place.dir, launch.env, launch.own)
       if (out.length > 0) throw new Error(`起動しない: ${out.join("、")}`)
       app = open(launch)
-      await until("試しの場所での起動", hands && !screen ? QUICK : 180_000, () => program.started(place))
+      await until("試しの場所での起動", hands && !screen ? QUICK : 180_000, async () => {
+        if (await program.started(place)) return true
+        if (app?.exitCode != null) throw new Error(`起動してすぐ終わった（終了コード ${app.exitCode}。出力は app-*.log）`)
+        return false
+      })
       return "設定・会話・ポート・常駐は、試しの場所の物だけ"
     }
     flow.window = async () => {

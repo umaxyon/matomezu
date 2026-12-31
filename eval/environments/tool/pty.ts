@@ -28,5 +28,7 @@ const server = Bun.serve({
 writeFileSync(at, `${server.port} ${key}`, { mode: 0o600 })
 const code = await p.exited
 rmSync(at, { force: true })
+await new Promise<void>(done => screen.write("", done))
+console.log(`終了コード ${code}。最後の画面:\n${lines().trimEnd()}`)
 await server.stop() // 受けた頼みには答えてから終わる
 process.exit(code)

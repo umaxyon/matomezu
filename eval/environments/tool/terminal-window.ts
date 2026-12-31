@@ -39,7 +39,7 @@ export const inWindow = (at: string, work: string, cmd: string[], on = back()): 
 export const howToOpen = (at: string): string =>
   back() === "tmux" ? `画面を開くコマンド: tmux -S ${at} attach` : "この OS では、人は画面を開けない（--auto だけ）"
 
-const overPty = (at: string): boolean => existsSync(at) && lstatSync(at).isFile()
+const overPty = (at: string): boolean => (existsSync(at) ? lstatSync(at).isFile() : back() === "pty")
 export const screenOf = async (at: string): Promise<string> => (overPty(at) ? pty(at) : tmux(at, "capture-pane", "-p"))
 
 const SENT = { Enter: "\r", Down: "\x1b[B" }
