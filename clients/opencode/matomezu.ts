@@ -378,7 +378,7 @@ export const failedText = (m: Matomezu, args: string[], failed: string) => {
     m.root === undefined
       ? "update that matomezu the way it was installed"
       : "build that matomezu again from its repository"
-  return `matomezu: the matomezu plugin of opencode could not run \`matomezu ${args.join(" ")}\` with ${m.bin} (${failed}), so matomezu does not work in this conversation (that matomezu may be older than the plugin). Tell the user, in the user's language, what happened and how to fix it: ${update}, or remove the plugin (\`${REMOVE}\`), then ${RESTART_FIX}`
+  return `matomezu: the matomezu plugin of opencode could not run \`matomezu ${args.join(" ")}\` with ${m.bin} (${failed}), so matomezu does not work in this conversation (that matomezu may be older than the plugin). Tell the user, in the user's language, what happened and how to fix it: ${update}, or remove the plugin (\`${REMOVE}\`, with @ and the version added when the plugins in opencode's settings name one), then ${RESTART_FIX}`
 }
 
 // TalkedAnswer は、matomezu opencode hook prompt --joined=split の答え（matomezu talked --format split と同じ形）と、matomezu opencode hook compacted の答え

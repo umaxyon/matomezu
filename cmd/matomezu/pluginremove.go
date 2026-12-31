@@ -163,11 +163,17 @@ func (r remover) remove(names []string) error {
 				fmt.Fprintf(r.out, "%s: skipped (%s was not found)\n", rm.name, prog)
 			}
 		} else {
-			for _, c := range rm.remove {
+			for _, c := range rm.removeCommands() {
 				fmt.Fprintf(r.out, "%s: %s\n", rm.name, strings.Join(c, " "))
 				if err := r.run(executable, c[1:]...); err != nil {
 					fmt.Fprintf(r.out, "%s: failed: %v\n", rm.name, err)
 					failed = append(failed, strings.Join(c, " "))
+				}
+			}
+			// 外せなくても成功で終わる AI のプログラムがあるので、設定を読み直して確かめる
+			if rm.parts != nil {
+				if left := rm.parts.files(); len(left) > 0 {
+					failures = append(failures, fmt.Errorf("%s: the matomezu plugin is still in %s. Delete its line from the plugins there", rm.name, strings.Join(left, " and ")))
 				}
 			}
 		}

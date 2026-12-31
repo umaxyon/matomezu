@@ -68,6 +68,14 @@ type aiClient struct {
 // command は、AI のプログラムのコマンドの名前（プラグインを外すコマンドの最初の語）
 func (c aiClient) command() string { return c.remove[0][0] }
 
+// removeCommands は、いま入っているプラグインを外すコマンド（並びは打つ順）
+func (c aiClient) removeCommands() [][]string {
+	if c.parts != nil {
+		return c.parts.remove()
+	}
+	return c.remove
+}
+
 // isProcess は、名前 name のプロセス pid が、この AI のプログラムか
 func (c aiClient) isProcess(pid int, name string) bool {
 	if c.process != nil {
@@ -76,10 +84,13 @@ func (c aiClient) isProcess(pid int, name string) bool {
 	return procName(name) == c.command()
 }
 
-// configParts は、AI のプログラムの設定に書いて入れる部品: 入っているか（installed）と、版 version（空なら最新）の部品を入れるコマンド（add。最初の語が AI のプログラムのコマンド）
+// configParts は、AI のプログラムの設定に書いて入れる部品: 入っているか（installed）、部品の行がある設定のファイル（files）、版 version（空なら最新）の部品を入れるコマンド（add）、
+// 設定の行に合わせて部品を外すコマンド（remove）。コマンドの最初の語は AI のプログラムのコマンド
 type configParts struct {
 	installed func() bool
+	files     func() []string
 	add       func(version string) []string
+	remove    func() [][]string
 }
 
 // desktopCLI は、デスクトップアプリが置いた CLI: アプリの利用者に見せる名前（appTitle）、置き場（roots）、置き場から一番新しい物を探す（find）、プラグインを入れたあと利用者に伝える文（restart）
@@ -131,7 +142,7 @@ var aiClients = []aiClient{
 	},
 	{name: "opencode", title: "opencode", remove: opencodeprogram.Remove, splitAnswer: true,
 		pluginRootEnvs: []string{opencodeprogram.PluginRootEnv}, partManifest: "package.json", tips: []string{opencodeprogram.TipPersonalInstructions},
-		parts: &configParts{installed: opencodeprogram.Installed, add: opencodeprogram.Add}},
+		parts: &configParts{installed: opencodeprogram.Installed, files: opencodeprogram.Files, add: opencodeprogram.Add, remove: opencodeprogram.RemoveListed}},
 	{
 		name: "antigravity", aliases: []string{"agy"}, typed: "antigravity", title: "Antigravity", remove: agyprogram.Remove, afterRemove: antigravityAfterRemove, hookFailed: antigravityPartFailed, run: antigravityRun,
 		packageFolder: agyprogram.PackageFolder, pluginRootEnvs: agyprogram.PluginRootEnvs, partManifest: filepath.Join(agyprogram.ManifestDir, "plugin.json"),
