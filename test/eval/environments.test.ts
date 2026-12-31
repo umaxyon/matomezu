@@ -1,8 +1,9 @@
 // 環境を確かめる道具の、合否の判定・起動前の守り・偽のモデルの応答
 import { expect, test } from "bun:test"
 import { answer, BACK, type Message, order, Script, sse } from "../../eval/environments/tool/fake"
-import { outside } from "../../eval/environments/tool/guard"
+import { closed, outside } from "../../eval/environments/tool/guard"
 import { FAKE_STEPS, type Result, report, type Step, stopsAt, verdict } from "../../eval/environments/tool/steps"
+import { FREE, KEYS, keysym } from "../../eval/environments/tool/xvfb"
 
 const all = (failed: Step[] = []): Result[] =>
   FAKE_STEPS.map(step => ({ step, ok: !failed.includes(step), seconds: 1, note: "a|b\nc" }))
@@ -36,6 +37,14 @@ test("試しのフォルダの外を指す環境変数と、無い環境変数�
   expect(outside("/t/run", env, ["HOME"])).toEqual([])
   expect(outside("/t/run", env, ["HOME", "XDG_STATE_HOME", "MATOMEZU_HOME", "XDG_DATA_HOME"])).toHaveLength(3)
   expect(outside("/t/run", { HOME: "/t/run/../me" }, ["HOME"])).toHaveLength(1)
+})
+
+test("偽のモデルの回は、この機械の中と、要る配布元のほかにつながせない", () => {
+  const env = closed(["downloads.example.com"])
+  for (const k of ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"])
+    expect(env[k]).toBe("http://127.0.0.1:9")
+  for (const k of ["NO_PROXY", "no_proxy"]) expect(env[k]).toBe("127.0.0.1,localhost,::1,downloads.example.com")
+  expect(closed().NO_PROXY).toBe("127.0.0.1,localhost,::1")
 })
 
 const tools = ["question", "execute"]
@@ -103,8 +112,8 @@ test("要約の依頼と会話の題名には、ツールを呼ばずに答え�
 function asked(path: string, headers: Record<string, string>, body: object) {
   const script = new Script("w")
   const got = answer(script, `/v1${path}`, new Headers(headers), body)
-  const data = (got?.sse ?? "").split("\n").filter(l => l.startsWith("data: "))
-  return { script, ask: got?.ask, data: data.map(l => JSON.parse(l.slice(6))) }
+  const data = (got?.sse ?? "").split("\n").filter(l => l.startsWith("data: {"))
+  return { script, ask: got?.ask, whole: got?.whole, data: data.map(l => JSON.parse(l.slice(6))) }
 }
 
 test("Claude Code の形: 塊を分けて読み、ツールの呼び出しを tool_use で返す", async () => {
@@ -169,8 +178,13 @@ test("Codex の形: namespace の中のツールを、namespace を付けて呼�
   )
   expect(ask?.session).toBe("t1")
   expect(ask?.messages.map(m => m.role)).toEqual(["assistant", "tool", "user"])
-  expect(data.map(e => e.type)).toEqual(["response.created", "response.output_item.done", "response.completed"])
-  expect(data[1].item).toMatchObject({ type: "function_call", namespace: "mcp__matomezu", name: "send_message" })
+  expect(data.map(e => e.sequence_number)).toEqual(data.map((_, n) => n))
+  expect(data.at(-1).type).toBe("response.completed")
+  expect(data.find(e => e.type === "response.output_item.done").item).toMatchObject({
+    type: "function_call",
+    namespace: "mcp__matomezu",
+    name: "send_message",
+  })
 })
 
 test("Codex の要約の頼みは、ツールが無くても題名の頼みと取り違えない", async () => {
@@ -182,6 +196,120 @@ test("Codex の要約の頼みは、ツールが無くても題名の頼みと�
     },
   )
   expect(script.summaries).toBe(1)
+})
+
+test("Codex のデスクトップ版の形: 入力の中のツールを読み、exec の JavaScript から呼ぶ", () => {
+  const input = [
+    {
+      type: "additional_tools",
+      role: "developer",
+      tools: [{ type: "namespace", name: "functions", tools: [{ name: "exec" }, { name: "wait" }] }],
+    },
+    { type: "custom_tool_call", call_id: "c0" },
+    { type: "custom_tool_call_output", call_id: "c0", output: [{ type: "input_text", text: "済み" }] },
+    { type: "message", role: "user", content: [{ type: "input_text", text: order("ping", "zz") }] },
+  ]
+  const { ask, data } = asked("/responses", { "thread-id": "t1" }, { stream: true, input })
+  expect(ask?.messages.map(m => m.role)).toEqual(["assistant", "tool", "user"])
+  const { item } = data.find(e => e.type === "response.output_item.done")
+  expect(item).toMatchObject({ type: "custom_tool_call", namespace: "functions", name: "exec" })
+  expect(item.input).toContain('await tools.mcp__matomezu__send_message({"to":"tester"')
+  // 題名の頼みにも同じツールが付くが、会話とは数えない
+  const title = asked(
+    "/responses",
+    { "thread-id": "t2" },
+    { stream: true, input, text: { format: { type: "json_schema" } } },
+  )
+  expect(title.script.sessions.size).toBe(0)
+})
+
+test("決まり文だけで起こされたら、matomezu のツールを呼んで中身を読む", () => {
+  const { script } = asked(
+    "/responses",
+    { "thread-id": "t1" },
+    {
+      tools: [
+        { type: "namespace", name: "mcp__matomezu", tools: [{ name: "list_workrooms" }, { name: "send_message" }] },
+      ],
+      input: [{ role: "user", content: "matomezu: You have a notice. Call any matomezu tool to read it.\n" }],
+    },
+  )
+  expect([...script.calls.values()].map(c => c.kind)).toEqual(["read"])
+})
+
+test("窓に打つ字は、Unicode の番号のキーにする。割り当てるキーは、修飾キーと Enter などに重ならない", () => {
+  expect(keysym("a")).toBe(0x61)
+  expect(keysym("あ")).toBe(0x01003042)
+  const taken = [...Object.values(KEYS), 22, 37, 50, 62, 64, 66, 77, 108] // Backspace・Ctrl・Shift・Alt・CapsLock・NumLock
+  expect(FREE.filter(k => taken.includes(k))).toEqual([])
+})
+
+test("Grok Build の形: MCP のツールを、サーバーと名前を渡して呼ぶ", () => {
+  const { ask, data } = asked(
+    "/chat/completions",
+    { "x-grok-session-id": "g1" },
+    {
+      tools: ["Shell", "CallMcpTool"].map(name => ({ type: "function", function: { name } })),
+      messages: [{ role: "user", content: order("ping", "zz") }],
+    },
+  )
+  expect(ask?.session).toBe("g1")
+  const call = data[0].choices[0].delta.tool_calls[0].function
+  expect(call.name).toBe("CallMcpTool")
+  expect(JSON.parse(call.arguments)).toMatchObject({ server: "matomezu", toolName: "send_message" })
+})
+
+test("Grok Build の要約の頼みは、system の文で見分ける", () => {
+  const { script } = asked(
+    "/chat/completions",
+    {},
+    {
+      messages: [
+        { role: "system", content: "You are tasked with summarizing the following conversation." },
+        { role: "user", content: order("ping", "zz") },
+      ],
+    },
+  )
+  expect(script.summaries).toBe(1)
+})
+
+test("次の文の予測には、打つ所に文を出さない返事をする", () => {
+  const reply = new Script("w").decide({
+    session: "a",
+    tools: [],
+    messages: [{ role: "user", content: "Predict the user's next message" }],
+  })
+  expect(reply).toEqual({ say: "NONE" })
+})
+
+test("Muse Code の形: namespace と名前を . でつないで呼ぶ", () => {
+  const { ask, data } = asked(
+    "/responses",
+    { "x-tbh-session-id": "m1" },
+    {
+      stream: true,
+      tools: [
+        { type: "function", name: "bash" },
+        { type: "namespace", name: "mcp__matomezu", tools: [{ name: "send_message" }] },
+      ],
+      input: [{ role: "user", content: order("ping", "zz") }],
+    },
+  )
+  expect(ask?.session).toBe("m1")
+  const { item } = data.find(e => e.type === "response.output_item.done")
+  expect(item.name).toBe("mcp__matomezu.send_message")
+  expect(item.namespace).toBeUndefined()
+})
+
+test("Muse Code の要約は、頼まれた見出しを全部そろえ、1 つの JSON で返す", () => {
+  const { script, whole } = asked(
+    "/responses",
+    { "x-tbh-session-id": "m1" },
+    { input: [{ role: "user", content: "Summarize the preceding session.\n## Current State\n## Pending Tasks\n" }] },
+  )
+  expect(script.summaries).toBe(1)
+  expect(whole.status).toBe("completed")
+  expect(whole.output[0].content[0].text.match(/^## .+$/gm)).toEqual(["## Current State", "## Pending Tasks"])
 })
 
 test("SSE は、ツールの呼び出しと終わりの印を含む", () => {

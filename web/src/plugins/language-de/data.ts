@@ -114,6 +114,7 @@ export const DE_DATA = {
   "@matomezu/data:Dataset cells": "Datensatzzellen",
   "@matomezu/data:No columns yet": "Noch keine Spalten",
   "@matomezu/data:Could not write the cells": "Zellen konnten nicht geschrieben werden",
+  "@matomezu/data:This row is no longer there": "Diese Zeile ist nicht mehr vorhanden",
   "@matomezu/data:Some pasted cells are not numbers":
     "In eine Zahlenspalte kann kein Text eingefügt werden, der keine Zahl ist",
   "@matomezu/data:Fill the added row first":

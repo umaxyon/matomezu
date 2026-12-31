@@ -155,6 +155,8 @@ type Hub struct {
 	visitorHanded          map[string]bool                       // ビジターの窓に渡したページとフォルダの行の id（visitor.go。見せない所へ移るか消えたときだけ、消した知らせを送る。窓ごとでなく、ビジターの窓が 1 つも無くなると捨てる）
 	visitorHidden          map[string]bool                       // ビジターの窓に見せない書庫の id（visitor.go。一番上のフォルダの行かプラグインが変わると決め直す。決められなければ nil）
 	visitorAnnotationKinds map[string]bool                       // ビジターの窓に見せるアノテーションの種類の id（visitor.go。同じ）
+	recordBounds           map[recordKey]string                  // 書庫のエントリに結び付く種類（対象の定義の boundEntry）のレコード → 結び付くエントリの id
+	visitorHandedRecords   map[recordKey]bool                    // recordBounds のうち、ビジターの窓に渡したレコード（visitorHanded と同じく使い、同じ時に捨てる）
 	windowsGoneAt          time.Time                             // つながっている窓が 0 になった時刻（初めは起動した時刻。window.go の noWindow）
 	answeringGoneAt        time.Time                             // 許可の問いに答えられる窓が 0 になった時刻（初めは起動した時刻。window.go の noAnsweringWindow）
 	refusedNoWindow        bool                                  // 窓が無いのでほかのホストからの封筒を断ったか（窓が開いたら、ペアリングしたホストみなとつながりを確かめ直す。window.go の Join）
@@ -346,7 +348,7 @@ func NewHubReinstalled(store storage.Storage, eng *engine.Engine, reinstalled []
 			return nil, fmt.Errorf("the AI edit tickets cannot be read: %w", err)
 		}
 	}
-	h := &Hub{store: store, engine: eng, pageWarnings: map[string]engine.Warning{}, settings: settings, annotations: annotations, recordAnnotations: recordAnnotations, bookAnnotations: bookAnnotations, participantNotes: notes, departures: departures, clients: map[string]*client{}, conns: map[string]*conn{}, visitorHanded: map[string]bool{}, windowsGoneAt: time.Now(), answeringGoneAt: time.Now(), startedAt: time.Now(), viewed: make(chan struct{}), bookWarnings: map[string]engine.BookWarning{}, windowWarnings: map[string][]engine.Warning{}, windowWarned: map[string][]string{}, aiEditTickets: aiEditTickets, actPrefix: strconv.FormatInt(time.Now().UnixNano(), 36)}
+	h := &Hub{store: store, engine: eng, pageWarnings: map[string]engine.Warning{}, settings: settings, annotations: annotations, recordAnnotations: recordAnnotations, bookAnnotations: bookAnnotations, participantNotes: notes, departures: departures, clients: map[string]*client{}, conns: map[string]*conn{}, visitorHanded: map[string]bool{}, recordBounds: map[recordKey]string{}, visitorHandedRecords: map[recordKey]bool{}, windowsGoneAt: time.Now(), answeringGoneAt: time.Now(), startedAt: time.Now(), viewed: make(chan struct{}), bookWarnings: map[string]engine.BookWarning{}, windowWarnings: map[string][]engine.Warning{}, windowWarned: map[string][]string{}, aiEditTickets: aiEditTickets, actPrefix: strconv.FormatInt(time.Now().UnixNano(), 36)}
 	if err := h.loadTables(); err != nil {
 		return nil, err
 	}
@@ -393,6 +395,10 @@ func NewHubReinstalled(store storage.Storage, eng *engine.Engine, reinstalled []
 		return nil, err
 	}
 	h.loadSystemFolders()
+	if err := h.judgeBooksInParts(); err != nil {
+		// 下準備なので、失敗しても続ける。起動を止めるかは、このあとの確かめ（読めない物のフォルダの中のブックを除く）が決める
+		fmt.Fprintln(os.Stderr, "engine: could not check the books in parts:", err)
+	}
 	// 書庫を整える（読めない物を移す・戻す、足りないシステムフォルダを足す、名前の重なりに番号を付ける）
 	_, _, pages := h.settleLibrary(true)
 	h.startMigrated = h.takeRecordsMigrated(pages)
@@ -466,6 +472,30 @@ func (h *Hub) checkBooks(ids []string) error {
 		return err
 	}
 	h.holdBookWarnings(ids, found)
+	return nil
+}
+
+// judgeBooksInParts は、全部のブックを本文の大きさで分けて確かめ、エンジンに 1 冊ごとの判定を覚えさせる（答えは使わない）。
+// このあと全部を一度に渡す計算（書庫を整える・全部のブックの確かめ）は、覚えた判定を使い回すので、ブックを判定し直さない。
+// 冊をまたぐ確かめ（同じ id のページを持つブック）は分けると見つからないので、全部の確かめは別に行う
+// （h.mu を持って呼ぶか、起動の途中で呼ぶ）
+func (h *Hub) judgeBooksInParts() error {
+	sizes := make([]int, len(h.order))
+	for i := range h.order {
+		pages, folders := h.rowsOf(h.order[i : i+1])
+		for _, body := range slices.Concat(pages, folders) {
+			sizes[i] += len(body)
+		}
+	}
+	parts := engine.PartsBySize(len(sizes), func(i int) int { return sizes[i] })
+	if len(parts) < 2 {
+		return nil
+	}
+	for _, p := range parts {
+		if _, err := h.engine.CheckBooks(h.rowsOf(h.order[p[0]:p[1]])); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

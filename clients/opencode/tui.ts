@@ -3,7 +3,9 @@
 // - 置き換えた会話: /new と /clear は、会話を離れて空の画面へ移る。離れた会話と、そのあと開いた会話を、RPC のメソッドでサーバーのプラグインに渡す（replaced.ts）
 // - 出ていない会話: 出している会話と、実行中の会話（ほかの会話へ移っても、ターンの途中の会話は寝かせない）を、変わったときと SHOWN_EVERY ごとに、
 //   RPC のメソッドでサーバーのプラグインに渡す（offscreen.ts。閉じた・落ちた TUI は渡さなくなる）
+// - サーバーのイベントは、つなぎが切れたら購読し直す（watchEvents）
 // - 会話のクリア: 出している会話を、クリアを引き受けられる会話として同じ間隔で渡し（clearable.ts）、頼みを引き受けて新しい会話へ移る（clearShown）
+import { setTimeout as sleep } from "node:timers/promises"
 import {
   ARRIVED_METHOD,
   type ArrivedData,
@@ -25,6 +27,8 @@ import { SHOWN_EVERY } from "./offscreen"
 // Route は、TUI が今出している画面（空の画面は、次の発言で会話を作るフォルダを持つ）
 export type Route = { type: string; sessionID?: string; location?: { directory?: string } }
 
+type ServerEvent = { type: string; data?: unknown }
+
 // TUI のプラグインの setup が受け取る物のうち、使う所
 type Api = {
   client: {
@@ -38,8 +42,9 @@ type Api = {
         metadata: Record<string, string>
         delivery: string
       }): Promise<unknown>
+      active(): Promise<Record<string, unknown>>
     }
-    event: { subscribe(input: { signal: AbortSignal }): AsyncIterable<{ type: string; data?: unknown }> }
+    event: { subscribe(input: { signal: AbortSignal }): AsyncIterable<ServerEvent> }
     rpc: {
       call(input: { rpcID: string; method: string; location?: { directory: string }; input: unknown }): Promise<unknown>
     }
@@ -54,6 +59,12 @@ const TYPE = `rpc.${RPC_ID}.${MESSAGE_EVENT}`
 
 // ROUTE_POLL は、TUI の画面の移りを見る間隔
 const ROUTE_POLL = 150
+
+// RESUBSCRIBE_WAIT は、サーバーのイベントのつなぎが切れてから、購読し直すまでの間
+const RESUBSCRIBE_WAIT = 1_000
+
+// RUNNING_WAIT は、実行中の会話の読み取りを待つ上限（待つ間は、後のイベントを渡せない）
+const RUNNING_WAIT = 3_000
 
 // Moves は、画面の移りから、サーバーのプラグインに渡す物
 type Moves = { left(d: LeftData, directory?: string): void; arrived(d: ArrivedData, directory?: string): void }
@@ -85,11 +96,47 @@ export const watchRoutes = (tui: string, moves: Moves) => {
 const EXECUTION_STARTED = "session.execution.started"
 
 // watchRunning は、サーバーのイベントを受けるたびに呼ぶ関数を返す: 実行中の会話の集まり running を、実行の始まりと終わりで直す
-export const watchRunning = (running: Set<string>) => (event: { type: string; data?: unknown }) => {
+export const watchRunning = (running: Set<string>) => (event: ServerEvent) => {
   const sessionID = (event.data as { sessionID?: unknown } | undefined)?.sessionID
   if (typeof sessionID !== "string") return
   if (event.type === EXECUTION_STARTED) running.add(sessionID)
   else if (EXECUTION_ENDED.has(event.type)) running.delete(sessionID)
+}
+
+// CONNECTED は、購読がサーバーにつながるたびに、初めに来るイベントの種類
+const CONNECTED = "server.connected"
+
+// watchEvents は、サーバーのイベントを、signal が止めるまで on に渡す。opencode v2.6.7 のクライアントは、つなぎが切れると購読を終わらせ、つなぎ直さないので、
+// 間をおいて、そのときのクライアントで購読し直す。切れている間のイベントは来ないので、つながるたびに実行中の会話の集まり running を読み直す
+// （読めなければ、前のまま使う。購読をやめると、読む口の無い opencode で何も受けられない）
+export const watchEvents = async (
+  api: {
+    client: { session: Pick<Api["client"]["session"], "active">; event: Api["client"]["event"] }
+  },
+  running: Set<string>,
+  on: (event: ServerEvent) => void,
+  signal: AbortSignal,
+  waits = { resubscribe: RESUBSCRIBE_WAIT, running: RUNNING_WAIT },
+) => {
+  const readRunning = async () => {
+    const late = sleep(waits.running, undefined, { signal, ref: false })
+    const active = await Promise.race([api.client.session.active(), late])
+    if (active === undefined) return
+    running.clear()
+    for (const id of Object.keys(active)) running.add(id)
+  }
+  const ran = watchRunning(running)
+  while (!signal.aborted) {
+    try {
+      for await (const event of api.client.event.subscribe({ signal })) {
+        // 読んでいる間に来たイベントは購読が溜めているので、読んだ集まりのあとから当たる
+        if (event.type === CONNECTED) await readRunning().catch(() => {})
+        ran(event)
+        on(event)
+      }
+    } catch {}
+    await sleep(waits.resubscribe, undefined, { signal }).catch(() => {})
+  }
 }
 
 // watchShown は、TUI の画面を読むたびに呼ぶ関数を返す: 出している会話と実行中の会話 running のそれぞれを、前に渡してから SHOWN_EVERY を過ぎたか、
@@ -166,20 +213,17 @@ export default {
   async setup(api: Api) {
     const stop = new AbortController()
     const running = new Set<string>()
-    const ran = watchRunning(running)
-    void (async () => {
-      for await (const event of api.client.event.subscribe({ signal: stop.signal })) {
-        ran(event)
-        if (event.type === `rpc.${RPC_ID}.${CLEAR_EVENT}`) {
-          void clearShown(api, running, event.data as ClearData).catch(() => {})
-          continue
-        }
-        if (event.type !== TYPE) continue
-        const data = event.data as MessageData
-        const here = api.ui.router.current()
-        if (here.type === "session" && here.sessionID === data.sessionID) api.ui.toast.show({ message: data.message })
+    const on = (event: ServerEvent) => {
+      if (event.type === `rpc.${RPC_ID}.${CLEAR_EVENT}`) {
+        void clearShown(api, running, event.data as ClearData).catch(() => {})
+        return
       }
-    })().catch(() => {})
+      if (event.type !== TYPE) return
+      const data = event.data as MessageData
+      const here = api.ui.router.current()
+      if (here.type === "session" && here.sessionID === data.sessionID) api.ui.toast.show({ message: data.message })
+    }
+    void watchEvents(api, running, on, stop.signal)
     // サーバーのプラグインが無いフォルダ（matomezu が見つからない）では断られるので、捨てる
     const send = (method: string, input: unknown, directory?: string) =>
       void api.client.rpc

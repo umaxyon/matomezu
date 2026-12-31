@@ -43,6 +43,8 @@ var (
 	ErrRegistryUser = errors.New("the npm registry URL must not have a user name or a password in it: use _authToken in .npmrc")
 	// ErrPlainTarball は、https のレジストリが、https でない所のパッケージの中身を指した
 	ErrPlainTarball = errors.New("the npm registry is https, but it points to a package that is not on https")
+	// ErrPlain は、このマシンの外へ http で取りに行くことになる（レジストリ・中身・リダイレクトの先）。途中で書き換えた者が integrity も選べるので断る
+	ErrPlain = errors.New("npm packages are taken only over https (http only from this computer)")
 	// ErrRegistryUnset は、npm の設定のレジストリが ${名前} を持ち、その環境変数が常駐に無い
 	ErrRegistryUnset = errors.New("the npm registry in the npm settings names an environment variable that is not set")
 	// ErrTokenUnset は、.npmrc のトークンが ${名前} で、その環境変数が常駐に無い
@@ -256,19 +258,14 @@ func (c Config) authorize(req *http.Request) error {
 	return err
 }
 
-// withheld は、答え res の文に足す、トークンを送らなかった訳（送ったか、鍵が無ければ空）
-func (c Config) withheld(res *http.Response) string {
-	if u := res.Request.URL; !safe(u) && c.tokenKey(u) != "" {
-		return " (the token in .npmrc was not sent: it is sent only over https or to localhost)"
-	}
-	return ""
-}
-
-// get は、URL u を取る（トークンがあれば付ける。リダイレクトのたびに、行き先で選び直す）。max を超えたら ErrTooLarge
+// get は、URL u を取る（https か、このマシンからだけ。トークンがあれば付ける。リダイレクトのたびに、行き先で選び直す）。max を超えたら ErrTooLarge
 func (c Config) get(ctx context.Context, client *http.Client, u, accept string, max int64) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return nil, CleanError(err)
+	}
+	if !safe(req.URL) {
+		return nil, ErrPlain
 	}
 	if accept != "" {
 		req.Header.Set("Accept", accept)
@@ -282,6 +279,9 @@ func (c Config) get(ctx context.Context, client *http.Client, u, accept string, 
 		if err := check(req, via); err != nil {
 			return err
 		}
+		if !safe(req.URL) {
+			return ErrPlain
+		}
 		return c.authorize(req)
 	}
 	res, err := hc.Do(req)
@@ -290,10 +290,10 @@ func (c Config) get(ctx context.Context, client *http.Client, u, accept string, 
 	}
 	defer res.Body.Close()
 	if res.StatusCode == http.StatusNotFound {
-		return nil, fmt.Errorf("%w%s", ErrNotFound, c.withheld(res))
+		return nil, ErrNotFound
 	}
 	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s answered %s%s", res.Request.URL.Host, res.Status, c.withheld(res))
+		return nil, fmt.Errorf("%s answered %s", res.Request.URL.Host, res.Status)
 	}
 	body, err := io.ReadAll(io.LimitReader(res.Body, max+1))
 	if err != nil {
@@ -329,6 +329,8 @@ func checkRegistry(raw string) error {
 		return ErrRegistryUser
 	case strings.ContainsAny(raw, "?#"):
 		return ErrRegistryURL
+	case !safe(u):
+		return ErrPlain
 	}
 	return nil
 }

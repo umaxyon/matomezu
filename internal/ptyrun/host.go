@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/umaxyon/matomezu/internal/privatefile"
 )
@@ -47,6 +48,9 @@ type runner struct {
 	screen *screen
 	// slow は、文が 1 字ずつのキーとして届き、読み終えるまで Enter が改行になりうる疑似端末か（Windows）
 	slow bool
+	// below は、slow のとき、最後に打った文の Enter を送る前の、文の下の画面の文字（belowText）。belowSeen は、文が見えていたか
+	below     string
+	belowSeen bool
 	// typing は、文を打ち始めて、まだ Enter を送っていないか。その間の利用者のキーは held に溜め、送ったあとに渡す（mu を持って読み書きする）
 	typing bool
 	held   []byte
@@ -349,7 +353,7 @@ func (h *runner) handle(conn net.Conn) {
 // 会話のクリアかコンパクトの頼みが残っている間は待つ（空にした新しい会話が、その頼みの文で始まるように。会話のコンパクトの要約に、文が割り込まないように）。
 // 送ったあと h.startWait のうちに話しかけのフックが来なければ、Unstarted と答える（送った Enter が文でなく、フックの来ない画面の選択を押した見込み）
 func (h *runner) typeText(session, text string) Result {
-	turns := 0
+	turns, works := 0, 0
 	var busySince time.Time // ターンが動いていると続けて見ている初めの時点（動いていなければ 0）
 	sent := time.Time{}
 	got := h.typeWhen(h.waitFor(text), func(now time.Time) Verdict {
@@ -369,8 +373,8 @@ func (h *runner) typeText(session, text string) Result {
 			return VerdictGiveUp
 		}
 		return v
-	}, func() { turns, sent = h.gate.Turns, time.Now() }, text, true)
-	if got != Delivered || h.started(turns, sent) {
+	}, func() { turns, works, sent = h.gate.Turns, h.gate.Works, time.Now() }, text, true)
+	if got != Delivered || h.started(text, turns, works, sent) {
 		return got
 	}
 	return Unstarted
@@ -378,8 +382,10 @@ func (h *runner) typeText(session, text string) Result {
 
 // started は、話しかけのフックの数が turns より増えるのを、h.startWait まで待つ。
 // slow なら、半分待っても増えなければ Enter を 1 度だけ送り直す（初めの Enter が改行になった見込み）。
-// 文を打ち始めた時 since のあとに利用者がキーを押していれば、書きかけを送らないよう送り直さない
-func (h *runner) started(turns int, since time.Time) bool {
+// 文を打ち始めた時 since のあとに利用者がキーを押していれば、書きかけを送らないよう送り直さない。
+// ターンが動いていると分かるフックの数が works より増えていれば、文は届いていて、許可の問いの選択を決めてしまうので送り直さない
+// 文を送る前に見えていた、文の下の画面が変わっていれば（フックの知らせが遅れている間に、許可の問いが出たときなど。文が見えないのも）、送り直さない
+func (h *runner) started(text string, turns, works int, since time.Time) bool {
 	end := time.Now().Add(h.startWait)
 	again := time.Now().Add(h.startWait / 2)
 	for {
@@ -387,7 +393,7 @@ func (h *runner) started(turns int, since time.Time) bool {
 		now := h.gate.Turns
 		if h.slow && now == turns && time.Now().After(again) {
 			again = end.Add(time.Hour)
-			if !h.typing && h.gate.LastKey.Before(since) {
+			if !h.typing && h.gate.Works == works && h.gate.LastKey.Before(since) && h.sameBelow(text) {
 				_, _ = h.ptmx.Write([]byte("\r"))
 			}
 		}
@@ -416,18 +422,18 @@ func (h *runner) can() []Can {
 // その会話が無くなったら、または次の頼み（mine より後の番号）が来たら降りる（頼んだ側は、会話が替わって text で始まったかを常駐で確かめる）
 func (h *runner) typeAfterClear(mine, after int, session string, clear Clear, text string) {
 	defer h.settle(mine)
-	if !h.typeRefusable(mine, after, session, clear.Command) {
+	if !h.typeRefusable(mine, after, session, clear.Command, func() {}) {
 		return
 	}
 	h.mu.Lock()
 	// 会話を空にするコマンドではフックが来ないので、入力を待ったままと見る
 	h.gate.Cleared()
 	h.mu.Unlock()
-	turns, sent := 0, time.Time{}
+	turns, works, sent := 0, 0, time.Time{}
 	got := h.typeWhen(0, h.unlessReplaced(mine, func(now time.Time) Verdict { return h.gate.Check("", now) }),
-		func() { turns, sent = h.gate.Turns, time.Now() }, text, true)
+		func() { turns, works, sent = h.gate.Turns, h.gate.Works, time.Now() }, text, true)
 	if got == Delivered && h.slow {
-		h.started(turns, sent)
+		h.started(text, turns, works, sent)
 	}
 }
 
@@ -439,7 +445,12 @@ func (h *runner) typeCompact(mine, after int, session string, compact Compact) {
 	h.mu.Lock()
 	before, turns := h.gate.Compactions, h.gate.Turns
 	h.mu.Unlock()
-	if !h.typeRefusable(mine, after, session, compact.Command) {
+	defer func() {
+		h.mu.Lock()
+		h.gate.Compacting = false
+		h.mu.Unlock()
+	}()
+	if !h.typeRefusable(mine, after, session, compact.Command, func() { h.gate.Compacting = true }) {
 		return
 	}
 	end := time.Now().Add(compact.Most)
@@ -472,9 +483,9 @@ func (h *runner) unlessReplaced(mine int, verdict func(now time.Time) Verdict) f
 }
 
 // typeRefusable は、セッション session の会話が入力を待ち、プロセス id after のプロセスが終わったら（0 なら待たない）、cmd.Line を打ち、間 cmd.Wait を置く。
-// 間のうちに出力に cmd.Refused が出たら、まだターンの中だったと見て打ち直す。打てて断られなければ true。
+// begin は、打つ直前に呼ぶ（h.mu を持って）。間のうちに出力に cmd.Refused が出たら、まだターンの中だったと見て打ち直す。打てて断られなければ true。
 // refusedTries 回断られた・その会話が無くなった・次の頼み（mine より後の番号）が来たなら false
-func (h *runner) typeRefusable(mine, after int, session string, cmd Command) bool {
+func (h *runner) typeRefusable(mine, after int, session string, cmd Command, begin func()) bool {
 	for try := 1; ; try++ {
 		typed := h.typeWhen(0, h.unlessReplaced(mine, func(now time.Time) Verdict {
 			if after > 0 && running(after) {
@@ -482,6 +493,7 @@ func (h *runner) typeRefusable(mine, after int, session string, cmd Command) boo
 			}
 			return h.gate.Check(session, now)
 		}), func() {
+			begin()
 			if cmd.Refused != "" {
 				h.refusal.Watch(cmd.Refused)
 			}
@@ -545,6 +557,9 @@ func (h *runner) paste(text string, turn bool) error {
 		h.mu.Unlock()
 		arrived()
 		h.mu.Lock()
+		if h.slow {
+			h.below, h.belowSeen = h.belowText(text)
+		}
 		_, err = h.ptmx.Write([]byte("\r"))
 	}
 	if err == nil && turn {
@@ -570,6 +585,12 @@ func (h *runner) newlines(text string) string {
 // arriveTail は、文が届いたかを画面で見るのに使う、文の終わりの字の数
 const arriveTail = 8
 
+// textTail は、文 text が画面に出ているかを見るのに使う、文の終わりの字（空白は除く）
+func textTail(text string) string {
+	tail := []rune(strings.Join(strings.Fields(text), ""))
+	return string(tail[max(0, len(tail)-arriveTail):])
+}
+
 // arriveQuiet は、文の終わりが画面に出てから、出力が止んだと見るまでの間
 const arriveQuiet = 300 * time.Millisecond
 
@@ -592,14 +613,13 @@ func (h *runner) arrival(text string) func() {
 	if !h.slow {
 		return func() { time.Sleep(submitDelay) }
 	}
-	tail := []rune(strings.Join(strings.Fields(text), ""))
-	tail = tail[max(0, len(tail)-arriveTail):]
-	before := h.shownCount(string(tail))
+	tail := textTail(text)
+	before := h.shownCount(tail)
 	from := time.Now()
 	return func() {
 		for {
 			time.Sleep(30 * time.Millisecond)
-			seen := h.shownCount(string(tail)) > before
+			seen := h.shownCount(tail) > before
 			h.mu.Lock()
 			last := h.wrote
 			h.mu.Unlock()
@@ -621,4 +641,40 @@ func (h *runner) shownCount(tail string) int {
 	}
 	rows, _ := h.screen.rows()
 	return strings.Count(strings.Join(strings.Fields(strings.Join(rows, "")), ""), tail)
+}
+
+// belowText は、利用者の端末に出ている画面で、文 text の終わりが最後に出ている行より下の文字。文が見えなければ ok は false。
+// 枠・空の行・数字（使った量や時刻）は、文が改行で伸びたときや待つ間にも変わるので除く
+func (h *runner) belowText(text string) (below string, ok bool) {
+	tail := textTail(pasteText(text))
+	if h.screen == nil || tail == "" {
+		return "", false
+	}
+	rows, _ := h.screen.rows()
+	all, ends := "", make([]int, len(rows)) // ends は、各行の終わりの、all の中の位置
+	for i, row := range rows {
+		all += strings.Join(strings.Fields(row), "")
+		ends[i] = len(all)
+	}
+	at := strings.LastIndex(all, tail)
+	if at < 0 {
+		return "", false
+	}
+	for _, end := range ends {
+		if end >= at+len(tail) {
+			return strings.Map(func(r rune) rune {
+				if unicode.IsLetter(r) {
+					return r
+				}
+				return -1
+			}, all[end:]), true
+		}
+	}
+	return "", false
+}
+
+// sameBelow は、文 text の下の画面が、Enter を送る前と変わっていないか（h.mu を持って呼ぶ）
+func (h *runner) sameBelow(text string) bool {
+	below, ok := h.belowText(text)
+	return ok && h.belowSeen && below == h.below
 }
