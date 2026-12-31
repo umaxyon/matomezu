@@ -143,7 +143,7 @@ func TestCommandLineWithLineBreaks(t *testing.T) {
 				t.Errorf("%s: starts %q, %v, want %q", c.name, got, err, want)
 			}
 		}
-		if got, err := commandLine([]string{wrapper, "one", "two"}); err != nil || !strings.HasPrefix(got, "cmd.exe ") {
+		if got, err := commandLine([]string{wrapper, "one", "two"}); err != nil || !strings.Contains(got, `\cmd.exe /d `) {
 			t.Errorf("%s: without a line break: %q, %v", c.name, got, err)
 		}
 	}

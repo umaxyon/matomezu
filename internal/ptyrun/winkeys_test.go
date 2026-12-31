@@ -124,6 +124,8 @@ func TestTypeKeyByKeySendsEnterAgain(t *testing.T) {
 			got, _ := Type(t.Context(), socket, "S", "hi")
 			done <- got
 		}()
+		waitFor(t, func() bool { return strings.Contains(out.String(), "hi") })
+		_, _ = screenWriter{h}.Write([]byte("hi"))
 		waitFor(t, func() bool { return strings.Contains(out.String(), "\r") })
 		if keyed {
 			h.typeKeys("z")
@@ -137,6 +139,32 @@ func TestTypeKeyByKeySendsEnterAgain(t *testing.T) {
 		}
 		if got := strings.Count(out.String(), "\r"); got != want {
 			t.Errorf("keyed %v: %d Enters, want %d", keyed, got, want)
+		}
+	}
+}
+
+// slow で、送ったあとに話しかけのほかのフックが来ていれば、文は届いてターンが動いているので、Enter を送り直さない（許可の問いが出ていれば、その選択を決めてしまう）
+func TestTypeKeyByKeyLeavesTheQuestionAlone(t *testing.T) {
+	for _, event := range []Event{EventAsk, EventTool, EventOther} {
+		h, out, socket := serveHostWith(t, 5*time.Second, Options{})
+		h.slow = true
+		h.screen = newScreen(80, 24)
+		defer h.screen.close()
+		h.gate.Note(EventIdle, "S")
+		done := make(chan Result)
+		go func() {
+			got, _ := Type(t.Context(), socket, "S", "hi")
+			done <- got
+		}()
+		waitFor(t, func() bool { return strings.Contains(out.String(), "\r") })
+		h.mu.Lock()
+		h.gate.Note(event, "S")
+		h.mu.Unlock()
+		if got := <-done; got != Unstarted {
+			t.Errorf("%s: Type = %q", event, got)
+		}
+		if got := strings.Count(out.String(), "\r"); got != 1 {
+			t.Errorf("%s: %d Enters, want 1", event, got)
 		}
 	}
 }
@@ -171,5 +199,44 @@ func TestWholeKeys(t *testing.T) {
 	close(chunks)
 	if _, ok := wholeKeys(chunks); ok {
 		t.Error("read after the end")
+	}
+}
+
+// slow で、フックがまだ 1 つも来ていなくても、Enter を送ったあとに打った文の下の画面が変わっていれば（許可の問いなど）、送り直さない。
+// 初めの Enter が改行になっただけなら、文の下には空の行が増えるだけなので、送り直す
+func TestEnterAgain(t *testing.T) {
+	const box = "> say hello\r\n+-------+\r\n  42% context, ? for shortcuts"
+	for _, c := range []struct {
+		name, after string
+		want        int
+	}{
+		{"same", box, 2},
+		{"line", "> say hello\r\n|\r\n+-------+\r\n  43% context, ? for shortcuts", 2},
+		{"question", "> say hello\r\n\r\nRun rm -rf build?\r\n> 1. Yes\r\n  2. No", 1},
+		{"gone", "Run rm -rf build?\r\n> 1. Yes\r\n  2. No", 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h, out, socket := serveHostWith(t, 5*time.Second, Options{})
+			h.slow = true
+			h.startWait = time.Second
+			h.screen = newScreen(80, 24)
+			defer h.screen.close()
+			h.gate.Note(EventIdle, "S")
+			done := make(chan Result)
+			go func() {
+				got, _ := Type(t.Context(), socket, "S", "say hello")
+				done <- got
+			}()
+			waitFor(t, func() bool { return strings.Contains(out.String(), "say hello") })
+			_, _ = screenWriter{h}.Write([]byte(box))
+			waitFor(t, func() bool { return strings.Contains(out.String(), "\r") })
+			_, _ = screenWriter{h}.Write([]byte("\x1b[2J\x1b[H" + c.after))
+			if got := <-done; got != Unstarted {
+				t.Errorf("Type = %q", got)
+			}
+			if got := strings.Count(out.String(), "\r"); got != c.want {
+				t.Errorf("%d Enters, want %d", got, c.want)
+			}
+		})
 	}
 }

@@ -805,7 +805,7 @@ func TestAVisitorGetsTheRecordNotesItSees(t *testing.T) {
 	defer h.mu.Unlock()
 	shownKind, hiddenKind := "", ""
 	for id, k := range h.kinds {
-		if k.Visitor && shownKind == "" {
+		if k.Visitor && k.BoundEntry == "" && shownKind == "" { // エントリに結び付く種類は、そのエントリを見せるかでも変わる
 			shownKind = id
 		} else if !k.Visitor && hiddenKind == "" {
 			hiddenKind = id
@@ -836,5 +836,110 @@ func TestAVisitorGetsTheRecordNotesItSees(t *testing.T) {
 	if len(got) != 2 || got[0].ID != "r1" || string(got[0].Annotations) != string(list(note)) ||
 		got[1].ID != "r3" || string(got[1].Annotations) != "[]" {
 		t.Fatalf("record notes for a visitor = %+v", got)
+	}
+}
+
+// ゴミ箱に入れたブックに結び付くレコード（アンサー控え）は、読み物・知らせ・名乗って取る中身・指す画像のどれでも、ビジターの窓に渡さない。捨てると消した知らせが届き、戻すとアノテーションと一緒にまた届く
+func TestAVisitorDoesNotSeeTheAnswersOfATrashedBook(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "data.db")
+	store, err := storage.OpenSQLite(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	putBook(t, store, boxed)
+	const receipt = "@matomezu/base:answer-receipt"
+	body := `{"id":"r1","book":"b1","title":"Q","workroom":"w1","answers":{},"sent":[],"openedAt":"t","submittedAt":"t","pages":[]}`
+	if err := store.Apply(storage.Batch{Records: []storage.RecordWrite{{Subject: receipt, ID: "r1", Body: json.RawMessage(body),
+		Keys: map[string]any{"book": "b1", "workroom": "w1", "submittedAt": "t"}}}}); err != nil {
+		t.Fatal(err)
+	}
+	store.Close()
+	hub, _ := hubAt(t, path)
+	c := hub.Join("")
+	cleanup(t, func() { hub.Leave(c.conn) })
+	v := hub.JoinVisitor("k")
+	cleanup(t, func() { hub.Leave(v) })
+	<-v.ch // hello
+	hub.mu.Lock()
+	note := ""
+	for id, shown := range hub.visitorAnnotationKinds {
+		if shown {
+			note = id
+			break
+		}
+	}
+	key := storage.RecordKey{Subject: receipt, Record: "r1"}
+	hub.recordAnnotations[key] = json.RawMessage(`[{"id":"n1","annotation":"` + note + `"}]`)
+	hub.mu.Unlock()
+	// reads は、読み物と、名乗って取る中身と、画像を指す物に、控えが在るか（どれも同じ答えのはず）
+	reads := func(when string, want bool) {
+		t.Helper()
+		records, _ := hub.Records("")
+		_, held, _ := hub.Hold(v.id, nil, []engine.RecordRef{{Subject: receipt, ID: "r1"}})
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+		data := hub.forVisitor(map[string]any{"records": records, "recordAnnotations": []engine.RecordAnnotations{{Subject: receipt, ID: "r1", Annotations: hub.recordAnnotations[key]}}}, visitorData)
+		_, read := data["records"].(map[string]map[string]json.RawMessage)[receipt]["r1"]
+		notes := len(data["recordAnnotations"].([]engine.RecordAnnotations)) == 1
+		_, points := hub.pointingBodies(hub.visitorSees, hub.visitorSees, hub.visitorSeesRecord, hub.visitorAnnotationsOf).records[receipt]["r1"]
+		if read != want || notes != want || (len(held) == 1) != want || points != want {
+			t.Errorf("%s: read %v, notes %v, held %v, points %v; want %v", when, read, notes, len(held) == 1, points, want)
+		}
+	}
+	type change struct {
+		Records []struct {
+			Subject, ID string
+			Record      json.RawMessage
+		}
+		RecordAnnotations []engine.RecordAnnotations
+	}
+	perform := func(action string) change {
+		t.Helper()
+		if done, err := hub.Perform(Perform{Actions: []engine.BulkAction{step(action, `{"entry":"b1"}`, nil)}, Client: c.id}); err != nil || !done.OK {
+			t.Fatalf("%s = %+v, %v", action, done, err)
+		}
+		got := drained(&client{conn: v})
+		if len(got) != 1 || got[0].name != "changed" {
+			t.Fatalf("after %s a visitor window got %v", action, got)
+		}
+		var out change
+		if err := json.Unmarshal(got[0].data, &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	hub.mu.Lock()
+	pages, folders := hub.tables()
+	hub.forVisitor(map[string]any{"pages": pages, "folders": folders}, visitorData)
+	hub.mu.Unlock()
+	reads("before trashing", true)
+	if got := perform("@matomezu/base:entry-trash"); len(got.Records) != 1 || got.Records[0].ID != "r1" || string(got.Records[0].Record) != removedRecord {
+		t.Errorf("after trashing, a visitor window was told %+v", got)
+	}
+	reads("in the trash", false)
+	// 見せない間の変わりは、在ることも知らせない
+	hub.mu.Lock()
+	quiet := hub.changedForVisitor(map[string]any{"records": []map[string]any{{"subject": receipt, "id": "r1", "record": json.RawMessage(body), "version": int64(2)}},
+		"recordAnnotations": []engine.RecordAnnotations{{Subject: receipt, ID: "r1", Annotations: hub.recordAnnotations[key]}}})
+	hub.mu.Unlock()
+	if !nothingIn(quiet) {
+		t.Errorf("a change in the trash was told: %v", quiet)
+	}
+	got := perform("@matomezu/base:entry-restore")
+	if len(got.Records) != 1 || !strings.Contains(string(got.Records[0].Record), `"title":"Q"`) {
+		t.Errorf("after restoring, a visitor window was told %+v", got)
+	}
+	if len(got.RecordAnnotations) != 1 || !strings.Contains(string(got.RecordAnnotations[0].Annotations), "n1") {
+		t.Errorf("after restoring, the notes told are %+v", got.RecordAnnotations)
+	}
+	reads("after restoring", true)
+	// 渡した覚えが残っていても（捨てる間、種類のプラグインが切れていた）、戻したら渡す
+	perform("@matomezu/base:entry-trash")
+	hub.mu.Lock()
+	hub.visitorHandedRecords[recordKey{receipt, "r1"}] = true
+	hub.mu.Unlock()
+	if got := perform("@matomezu/base:entry-restore"); len(got.Records) != 1 || len(got.RecordAnnotations) != 1 {
+		t.Errorf("after restoring with a mark left, a visitor window was told %+v", got)
 	}
 }
