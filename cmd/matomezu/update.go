@@ -280,7 +280,23 @@ func (u updater) installCmd(in installer) []string {
 	if err != nil {
 		return in.cmd
 	}
-	return []string{"pnpm", "add", "-g", "matomezu@" + newest}
+	cmd := []string{"pnpm", "add", "-g"}
+	if u.pnpmWaitUnset() {
+		cmd = append(cmd, "--config.minimum-release-age=0")
+	}
+	return append(cmd, "matomezu@"+newest)
+}
+
+// pnpmWaitUnset は、出て間もない版を待つ決まりを、利用者が pnpm の設定で決めていないか（聞けない・読めない答えなら偽）。
+// pnpm は、待つはずの版を名指しで入れると、その版を利用者の設定の minimumReleaseAgeExclude に書き足す（pnpm 11 では、利用者が書いた一覧が効かなくなる）。
+// 待たないように頼めば書き足さないが、利用者の決めも破るので、決めていないときだけ頼む。-g が無いと、流したフォルダのプロジェクトの設定が混ざる
+func (u updater) pnpmWaitUnset() bool {
+	for _, key := range []string{"minimumReleaseAge", "minimumReleaseAgeStrict"} {
+		if v, err := u.output("pnpm", "config", "get", "-g", key); err != nil || v != "undefined" {
+			return false
+		}
+	}
+	return true
 }
 
 // install は、入れた道具 in で新しい版を入れる

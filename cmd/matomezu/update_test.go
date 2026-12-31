@@ -289,20 +289,38 @@ func TestUpdateTellsTheFolderAStoppedNpmLeft(t *testing.T) {
 	}
 }
 
-// pnpm は、latest と頼むと、出て 1 日以内の版を黙って飛ばす（前の版に戻すこともある）。版を名指しすれば入る
+// pnpm は、latest と頼むと、出て 1 日以内の版を黙って飛ばす（前の版に戻すこともある）。版を名指しすれば入るが、そのままだと pnpm の設定に版を書き足す。
+// 利用者が待ち時間を決めていないと分かったときだけ、その 1 回の待ちを外して、書き足させない
 func TestUpdateNamesTheVersionForPnpm(t *testing.T) {
 	pnpm, _ := installerFor("/home/me/.local/share/pnpm/global/5/node_modules/matomezu")
+	const noWait = "pnpm add -g --config.minimum-release-age=0 matomezu@2.0.0"
+	const asSet = "pnpm add -g matomezu@2.0.0"
+	unset := map[string]string{"minimumReleaseAge": "undefined", "minimumReleaseAgeStrict": "undefined"}
 	for _, c := range []struct {
-		name string
-		err  error
-		want string
+		name     string
+		settings map[string]string
+		newest   error
+		get      error
+		want     string
 	}{
-		{"named", nil, "pnpm add -g matomezu@2.0.0"},
-		{"the registry does not answer", errors.New("no network"), "pnpm add -g matomezu@latest"},
+		{"the user set no wait", unset, nil, nil, noWait},
+		{"the user set a wait", map[string]string{"minimumReleaseAge": "2880", "minimumReleaseAgeStrict": "undefined"}, nil, nil, asSet},
+		{"the user set only the strict wait", map[string]string{"minimumReleaseAge": "undefined", "minimumReleaseAgeStrict": "true"}, nil, nil, asSet},
+		{"pnpm answers nothing", map[string]string{}, nil, nil, asSet},
+		{"pnpm cannot tell", unset, nil, errors.New("exit status 1"), asSet},
+		{"the registry does not answer", unset, errors.New("no network"), nil, "pnpm add -g matomezu@latest"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			u, ran, out := fakeUpdater(map[string]bool{"matomezu": true}, nil, false)
-			u.newest = func() (string, error) { return "2.0.0", c.err }
+			u.newest = func() (string, error) { return "2.0.0", c.newest }
+			u.output = func(name string, args ...string) (string, error) {
+				// -g が無いと、流したフォルダのプロジェクトの設定が混ざる
+				if name != "pnpm" || len(args) != 4 || !slices.Equal(args[:3], []string{"config", "get", "-g"}) {
+					t.Errorf("asked %s %q", name, args)
+					return "", errors.New("unknown command")
+				}
+				return c.settings[args[3]], c.get
+			}
 			if err := u.update(pnpm, true, "1.0.0", false); err != nil {
 				t.Fatal(err)
 			}
