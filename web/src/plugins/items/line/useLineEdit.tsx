@@ -9,7 +9,7 @@ import { LINE_UPDATE } from "./actions"
 import { LINE_RECONNECT_DROP } from "./commands"
 import { reconnectTargets } from "./connect"
 import type { DrawnLine } from "./drawn"
-import { captionDragged, endDragged, viaDragged, viaSettled } from "./edit"
+import { captionDragged, draggedPatch, endDragged, viaDragged, viaSettled } from "./edit"
 import { dropPart, partKey } from "./part-ends"
 
 // 端のつまみを行の上で動かすとき、形の左右の縁から外へずれても行のままとみなす幅（紙の上）
@@ -127,7 +127,11 @@ export function useLineEdit(catalog: CoreCatalog, localOf: (e: PointerEvent<Elem
         // 接点パートを持つ形では、ポインタの下の中身につなぐ（同じ形の別の行へも動かせる）
         const part = dropPart(scene.rects, own, p, PART_GRIP_MARGIN)
         if (part !== undefined) {
-          const { [end === "exit" ? "exitAt" : "enterAt"]: _at, ...rest } = line.props
+          const {
+            [end === "exit" ? "exitAt" : "enterAt"]: _at,
+            [end === "exit" ? "exitOn" : "enterOn"]: _on,
+            ...rest
+          } = line.props
           setDraft({ id: line.id, props: { ...rest, [partKey(end)]: part } })
           return setSnap(null)
         }
@@ -149,15 +153,7 @@ export function useLineEdit(catalog: CoreCatalog, localOf: (e: PointerEvent<Elem
       const w = d.what
       if (w.kind === "end" && to && at !== NO_POINT) return drop.run({ line: line.id, end: w.end, item: to, at })
       const props = w.kind === "via" ? viaSettled(line, drawn, scene.rects, scene.elbow) : line.props
-      const keys =
-        w.kind === "via"
-          ? (["via", "exitAt", "enterAt"] as const)
-          : w.kind === "caption"
-            ? (["captionAt", "captionOffset"] as const)
-            : w.end === "from"
-              ? (["exitAt", "exitPart"] as const)
-              : (["enterAt", "enterPart"] as const)
-      const patch = Object.fromEntries(keys.map(k => [k, props[k] ?? null]))
+      const patch = draggedPatch(line, w.kind === "end" ? w.end : w.kind, props)
       perform(LINE_UPDATE.id, { line: line.id, props: patch }, { page: scene.page.id })
     },
   }

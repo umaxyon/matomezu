@@ -40,6 +40,8 @@ export const HISTORY_REVERT = kit.defineAction({
   aiDescription: "The screen's undo and redo: put back what one step of the user's history changed.",
   title: "Undo or redo",
   target: "library",
+  // 置き直すステージエントリと、置き直すページの中身だけを読む。窓がそれを持っていれば画面で先に行う（答えを待つ間に古い文が残ると、続けて書いた文が、戻した字を探す書き込みになって常駐に断られる）
+  readsPages: args => [...args.outermosts.map(e => e.id), ...Object.keys(args.pages)],
   // 変えるステージエントリがブック 1 冊で、置き直すページが 1 つなら、そのページとアイテムを名指す。ほかは所を言えず、ロックは行った後の keeps が止める。
   // ブックの外のページは、そのページの全部を、ブックの外のバインダは、中のページの全部を変えるとして問う
   permissionScope: (args: RevertArgs): LibraryTargets => {

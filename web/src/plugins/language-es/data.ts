@@ -113,6 +113,7 @@ export const ES_DATA = {
   "@matomezu/data:Dataset cells": "Celdas del conjunto de datos",
   "@matomezu/data:No columns yet": "Aún no hay columnas",
   "@matomezu/data:Could not write the cells": "No se pudieron escribir las celdas",
+  "@matomezu/data:This row is no longer there": "Esta fila ya no existe",
   "@matomezu/data:Some pasted cells are not numbers":
     "No se puede pegar texto que no sea un número en una columna de números",
   "@matomezu/data:Fill the added row first":
