@@ -3,8 +3,8 @@
 // 1 つだけ選ばれたときに焦点がどこにも無ければ自分に入れる。書いている間は、行の代わりに入力Formを描き、Enter で改行する）。
 // 書いている字（変換中の字も）はその場の編集の下書きにし、紙が選択の枠を字に合わせて描く（入力Form は枠を持たない）
 import { useLayoutEffect } from "react"
-import { type ItemProps, NO_STAGE } from "../../../plugin-api"
-import { type ItemViewProps, useActions, useCommand, useMessages, useStagePick } from "../../../plugin-api/ui"
+import { findShape, type ItemProps, NO_ITEM, NO_PAGE, NO_STAGE } from "../../../plugin-api"
+import { type ItemViewProps, useActions, useCommand, useMessages, usePage, useStagePick } from "../../../plugin-api/ui"
 import { NO_DRAFT } from "../../base"
 import { NO_WRITING, NOT_COMPOSING, RichInput, RichText, useInPlaceFocus, useInPlaceInput } from "../../base/ui"
 import styles from "./HeadingView.module.css"
@@ -28,6 +28,7 @@ export function HeadingView({ id, props }: ItemViewProps<Props>) {
     editing: at === NO_STAGE ? "none" : at.editing,
     pans: at !== NO_STAGE && at.pans,
   }))
+  const page = usePage()
   const { select, previewEditing } = useActions()
   const start = useCommand(HEADING_WRITE_START.id)
   const writing = stage.only && headingWriting(stage.editing)
@@ -38,10 +39,14 @@ export function HeadingView({ id, props }: ItemViewProps<Props>) {
     commit: HEADING_WRITE_END.id,
     multiline: true,
   })
-  const written = input.composing === NOT_COMPOSING ? input.text : input.composing
+  // props は下書きを重ねた後の物なので、入力Form の元の字は確定したページから読む（下書きの字を渡すと、変換中に描き直される）
+  const found = page === NO_PAGE ? NO_ITEM : findShape(page, id)
+  const saved = found === NO_ITEM ? props.text : (found.shape.props as Props).text
+  const text = input.text === NO_DRAFT ? saved : input.text
+  const shown = input.composing === NOT_COMPOSING ? text : input.composing
   useLayoutEffect(() => {
-    if (writing && written !== NO_DRAFT) previewEditing({ item: id, props: { text: written } })
-  }, [writing, written, id, previewEditing])
+    if (writing) previewEditing({ item: id, props: { text: shown } })
+  }, [writing, shown, id, previewEditing])
   const { root, editor } = useInPlaceFocus({ only: stage.only, writing, settle: input.settle })
   const lineHeight = props.fontSize * HEADING_LINE_HEIGHT
   return (
@@ -66,7 +71,7 @@ export function HeadingView({ id, props }: ItemViewProps<Props>) {
           className={styles.editor}
           style={{ whiteSpace: "pre" }}
           label={t("Heading")}
-          value={input.text === NO_DRAFT ? props.text : input.text}
+          value={text}
         />
       ) : (
         headingLines(props).map((line, i) => (

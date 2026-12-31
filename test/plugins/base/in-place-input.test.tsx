@@ -63,7 +63,9 @@ function renderTwo(kind: (typeof KINDS)[number]) {
   const stop = () => act(() => store.actions.setEditing("s1", "none"))
   const write = (text: string) => act(() => writeRich(input()!, text))
   const commit = () => act(() => void fireEvent.keyDown(input()!, { key: kind.commit }))
-  return { open, input, texts, start, stop, write, commit }
+  const composeStart = () => act(() => void fireEvent.compositionStart(input()!))
+  const composeEnd = () => act(() => void fireEvent.compositionEnd(input()!))
+  return { open, input, texts, start, stop, write, commit, composeStart, composeEnd }
 }
 
 describe.each(KINDS)("$name を同じ紙に 2 つ置く", kind => {
@@ -126,5 +128,17 @@ describe.each(KINDS)("$name を同じ紙に 2 つ置く", kind => {
     stop()
     start("a")
     expect(input()?.textContent).toBe("一")
+  })
+
+  test("書き始めの最初の字が変換でも、確定した字が書いた物に入る", () => {
+    const { input, texts, start, write, commit, composeStart, composeEnd } = renderTwo(kind)
+    start("b")
+    composeStart()
+    write("にほん")
+    write("にほんご")
+    composeEnd()
+    expect(input()?.textContent).toBe("にほんご")
+    commit()
+    expect(texts()).toEqual(["一", "にほんご"])
   })
 })

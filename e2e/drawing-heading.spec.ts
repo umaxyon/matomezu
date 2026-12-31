@@ -139,7 +139,9 @@ test("書いている間の枠は 1 つだけで、置いた直後も、字と�
   await expectOneFrame(page)
 })
 
-test("変換中の字にも、書いている間の枠が合う", { tag: "@chromium" }, async ({ page }) => {
+test("変換中の字にも書いている間の枠が合い、変換をやめると戻り、確定した字が残る", { tag: "@chromium" }, async ({
+  page,
+}) => {
   await openFirstBook(page)
   await pickFooterMenuTool(page, "見出し")
   const at = await onPaper(page, 200, 150)
@@ -148,6 +150,18 @@ test("変換中の字にも、書いている間の枠が合う", { tag: "@chrom
   await imeCompose(page, "ながいみだしをかいている")
   await expect(writer(page)).toHaveText("ながいみだしをかいている")
   await expectOneFrame(page)
+  // 変換をやめると、枠も空の見出しの大きさへ戻る
+  const composed = (await items(page).boundingBox())!.width
+  await imeCompose(page, "")
+  await expect.poll(async () => (await items(page).boundingBox())!.width).toBeLessThan(composed / 2)
+  await imeCompose(page, "みだ")
+  await imeCompose(page, "みだし")
+  await page.keyboard.insertText("みだし")
+  await expect(writer(page)).toHaveText("みだし")
+  await expectOneFrame(page)
+  await page.keyboard.press("Escape")
+  await expect(writer(page)).toBeHidden()
+  await expect(items(page)).toHaveText("みだし")
 })
 
 test("見出しを 2 つ置いても、2 つ目にも 1 つ目にも字を書け、Backspace で消せる", async ({ page }) => {
