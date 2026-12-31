@@ -143,7 +143,7 @@ test("npm に出すどのパッケージも、ソースの在り処に GitHub �
     mainPackageJson("1.2.3"),
     opencodePackageJson("1.2.3"),
     pluginSdkPackageJson("0.1.0", installed),
-    ...TARGETS.map(t => platformPackageJson(t, "1.2.3")),
+    ...TARGETS.map(t => platformPackageJson(t, "1.2.3", 7)),
   ])
     expect(pkg.repository, pkg.name).toEqual(REPOSITORY)
 })
