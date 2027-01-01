@@ -34,11 +34,11 @@ const EXES = [
   ["codex", "package/vendor/x86_64-pc-windows-msvc/bin/codex.exe", "package/vendor/aarch64-apple-darwin/bin/codex"],
   ["opencode", "opencode.exe", "opencode"],
   ["grok", "grok.exe", "grok"],
-  ["muse", "muse.exe", "muse"],
+  ["muse", "muse.exe", ""], // Mac の Muse Code には、知らせが届かない（M-1012）ので流さない
 ] as const
 export const ON_GITHUB = EXES.flatMap(([ai, windows, mac]) => [
   { id: `${ai}-terminal-windows`, ai, os: "windows-latest", exe: windows as string },
-  { id: `${ai}-terminal-mac`, ai, os: "macos-latest", exe: mac as string },
+  ...(mac ? [{ id: `${ai}-terminal-mac`, ai, os: "macos-latest", exe: mac as string }] : []),
 ])
 export type OnGithub = (typeof ON_GITHUB)[number]
 
