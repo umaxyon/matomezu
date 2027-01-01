@@ -44,6 +44,15 @@ type grokDesktopMCPCmd struct{}
 // Run は、アプリの MCP を出す。会話は、ツールを使う前のフックが、入力の形に出した引数に書き足す。
 // 起こす知らせは、子のプロセスの watch（WatchArgs）がアプリごとに受ける。AI が動かす watch は会話の id だけを名乗るので、参加の送り先にも会話の id を添える（CallSession）
 func (grokDesktopMCPCmd) Run() error {
+	c := grokDesktopMCP()
+	if root := grokDesktopDev(selfExecutable()); root != "" {
+		c.DevDir = root
+		c.serverFlags = devServerFlags(root)
+	}
+	return c.Run()
+}
+
+func grokDesktopMCP() mcpCmd {
 	c := mcpCmd{
 		ai:       grokprogram.Title,
 		callArg:  mcp.CallArg{Name: grokdesktop.CallArg, Missing: grokdesktop.CallArgMissing, Shown: true, Written: func(call json.RawMessage) json.RawMessage { return desktopCallMarks().Take(call) }},
@@ -51,11 +60,7 @@ func (grokDesktopMCPCmd) Run() error {
 		WatchArgs: grokdesktop.WatchArgs,
 	}
 	c.metaOwn = grokdesktop.CallOwn
-	if root := grokDesktopDev(selfExecutable()); root != "" {
-		c.DevDir = root
-		c.serverFlags = devServerFlags(root)
-	}
-	return c.Run()
+	return c
 }
 
 type grokDesktopHookCmd struct {

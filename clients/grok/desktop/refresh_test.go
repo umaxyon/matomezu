@@ -316,6 +316,7 @@ func TestClearUnanswered(t *testing.T) {
 		{name: "fails after it was put in the queue", from: 1, status: http.StatusServiceUnavailable, want: late, undone: true},
 		{name: "started at once, without waiting in the queue", streams: [][]string{{clearedMine, startedMine, saidMine}}},
 		{name: "another message started", streams: [][]string{{startedOther, `{"eventId":"9","interactionUpdate":{"userMessageAppended":{"userMessage":{"messageId":"other"}}}}`}}, want: "SendAction"},
+		{name: "canceled after it was put in the queue", from: 1, status: statusCanceled, want: late, undone: true},
 		{name: "never in the queue", want: "SendAction"},
 		{name: "refused", from: 1, status: http.StatusBadRequest, want: "SendAction"},
 	} {

@@ -208,14 +208,22 @@ func (d Daemon) Clear(ctx context.Context, session, text string, decoration Turn
 	return err
 }
 
+// refusedBy は、失敗 err が、daemon が頼みを受けずに断った物か（時間切れ・取りやめ・daemon の中の失敗は、受けたあとにも来る）
+func refusedBy(err error) bool {
+	var e *DaemonError
+	return errors.As(err, &e) && e.Status < http.StatusInternalServerError && e.Status != http.StatusRequestTimeout && e.Status != statusCanceled
+}
+
+// statusCanceled は、daemon が取りやめ（canceled）に使う HTTP の状態
+const statusCanceled = 499
+
 // unansweredTurn は、送った文 message の答えを受け取れずに err で失敗したとき、その文のターンの id を、並びと、送る前の出来事 after より後の出来事から探す（見つからなければ空）。
 // daemon が遅れて受けることがあるので、しばらく探す。探し終えたあとで受けた文は見つからず、失敗と伝えたあとで会話が空になる
 func (d Daemon) unansweredTurn(ctx context.Context, session, after, message string, err error, waits RefreshWaits) string {
-	var refused *DaemonError
-	if errors.As(err, &refused) && refused.Status < http.StatusInternalServerError {
-		return "" // daemon が断ったので、受けていない
+	if refusedBy(err) {
+		return ""
 	}
-	waits.Grace /= 3
+	waits.Grace /= 3 // 探す長さ。daemon が黙っていても探し直せるように、1 回の呼び出しはさらにその 3 分の 1 であきらめる
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), waits.Grace)
 	defer cancel()
 	events, cuts := make(chan daemonEvent), make(chan error)
@@ -232,7 +240,7 @@ func (d Daemon) unansweredTurn(ctx context.Context, session, after, message stri
 			if e.TurnStarted != nil {
 				started = e.TurnStarted.TurnID
 			}
-			if e.Update != nil && e.Update.UserMessageAppended != nil && e.Update.UserMessageAppended.UserMessage.MessageID == message {
+			if e.Update != nil && e.Update.UserMessageAppended != nil && e.Update.UserMessageAppended.UserMessage.MessageID == message && started != "" {
 				return started
 			}
 		case <-look.C:
