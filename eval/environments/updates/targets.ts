@@ -296,6 +296,7 @@ const GROK_DESKTOP: Depends[] = [
       "cursorVersion",
     ],
   },
+  { file: "clients/grok/desktop/allow.go", names: ["run-modes.json", "mcpAllowlist", "grok-agents"] },
   {
     file: "clients/grok/desktop/refresh.go",
     names: [

@@ -41,7 +41,7 @@ func TestAppChange(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			put, removed, asked := false, false, false
 			app := &aiApp{
-				title: "the app", then: "what to allow", exists: func() bool { return c.app }, installed: func() bool { return c.had },
+				title: "the app", then: func(func(string) bool) string { return "what to allow" }, exists: func() bool { return c.app }, installed: func() bool { return c.had },
 				install: func() error { put = true; return nil }, remove: func() (bool, error) { removed = c.had; return c.had, nil },
 			}
 			var out bytes.Buffer
@@ -64,7 +64,7 @@ func TestAppTakeOutTellsItsFailure(t *testing.T) {
 	if text, err := broken.takeOut(); text != "" || err == nil {
 		t.Errorf("%q, %v", text, err)
 	}
-	if got := broken.afterRemove(); len(got) != 1 || !strings.Contains(got[0], "unreadable") {
+	if got := broken.afterRemove(nil); len(got) != 1 || !strings.Contains(got[0], "unreadable") {
 		t.Errorf("after remove: %v", got)
 	}
 }
@@ -166,7 +166,7 @@ func TestInstallWithApp(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			put, ran := false, false
-			app := &aiApp{title: "the app", exists: func() bool { return c.app }, installed: func() bool { return c.had }, install: func() error { put = true; return nil }, then: "what to allow"}
+			app := &aiApp{title: "the app", exists: func() bool { return c.app }, installed: func() bool { return c.had }, install: func() error { put = true; return nil }, then: func(func(string) bool) string { return "what to allow" }}
 			var out bytes.Buffer
 			var terminal func() error
 			if c.terminal {

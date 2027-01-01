@@ -18,7 +18,10 @@ type aiApp struct {
 	install   func() error
 	remove    func() (removed bool, err error)
 	ask       string // 初めて入れる前に利用者に訊く文
-	then      string // 入れたあとに、利用者がアプリでする事を伝える文
+	// then は、入れたあとに、要る設定を yes で利用者に訊いて書き、利用者がアプリでする事を伝える文を返す
+	then func(yes func(question string) bool) string
+	// forget は、外したあとに、matomezu のためにアプリの設定に足した物を消し、利用者に伝える文を返す（消す物が無ければ空。nil なら何もしない）
+	forget func(yes func(question string) bool) []string
 }
 
 // grokApp は、Grok Build のアプリ（ホームフォルダが分からなければ nil）
@@ -30,7 +33,7 @@ func grokApp() *aiApp {
 	a := grokdesktop.App{Home: home}
 	return &aiApp{
 		title: "the " + grokprogram.Title + " app", exists: a.Exists, installed: a.Installed, install: a.Install, remove: a.Remove,
-		ask: a.AskInstall(), then: grokdesktop.AllowText(),
+		ask: a.AskInstall(), then: userGrokAllows(a).offer, forget: userGrokAllows(a).forget,
 	}
 }
 
@@ -60,7 +63,7 @@ func (a *aiApp) put(out io.Writer, installedOnly bool, command string, yes func(
 	}
 	fmt.Fprintf(out, "matomezu is installed in %s. Close the app and open it again to apply the change.\n", a.title)
 	if !installedOnly {
-		fmt.Fprintln(out, a.then)
+		fmt.Fprintln(out, a.then(yes))
 	}
 	return nil
 }
@@ -101,15 +104,22 @@ func (a *aiApp) takeOut() (string, error) {
 }
 
 // afterRemove は、端末のプログラムのプラグインを外したあとにアプリからも消し、利用者に伝える文を返す（消せなければその訳）
-func (a *aiApp) afterRemove() []string {
+func (a *aiApp) afterRemove(yes func(question string) bool) []string {
+	if a == nil {
+		return nil
+	}
+	var told []string
 	text, err := a.takeOut()
 	if err != nil {
 		text = err.Error()
 	}
-	if text == "" {
-		return nil
+	if text != "" {
+		told = append(told, text)
 	}
-	return []string{text}
+	if a.forget != nil {
+		told = append(told, a.forget(yes)...)
+	}
+	return told
 }
 
 // installWithApp は、端末のプログラムと、そのデスクトップアプリ app のうち、在る物に部品を入れる（片方を断っても、もう片方は入れる）。
