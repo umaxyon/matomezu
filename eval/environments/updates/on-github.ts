@@ -5,7 +5,7 @@
 import { appendFileSync, chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { basename, join, resolve } from "node:path"
 import type { Step } from "../tool/steps"
-import type { Report } from "./check"
+import { download, type Report } from "./check"
 import { cleanRuns, isVersion, LINKED, mergeRuns, ON_GITHUB, type OnGithub, plan, RUNS, type Run, type Runs } from "./runs"
 import { TARGETS } from "./targets"
 
@@ -36,7 +36,7 @@ async function planned(updates: string, before: string, all: boolean): Promise<v
         if (!isVersion(got?.version) || !got?.url?.startsWith("https://")) throw new Error("版か URL が読めない")
         return [{ id: t.id, os: t.os, version: got.version, url: got.url }]
       } catch (e) {
-        console.log(`::warning::${t.id} は流さない: ${e}`) // 次の回にまた選ばれる
+        console.log(`::warning::${t.id} は流さない: ${String(e).replaceAll(/\s+/g, " ")}`) // 次の回にまた選ばれる
         return []
       }
     }),
@@ -50,19 +50,19 @@ async function planned(updates: string, before: string, all: boolean): Promise<v
 async function take(t: OnGithub, dir: string): Promise<string> {
   mkdirSync(dir, { recursive: true })
   const url = process.env.EVAL_URL as string
-  const res = await fetch(url)
-  if (!res.ok) throw new Error(`配布物を取れない: ${res.status} ${url}`)
-  const got = new Uint8Array(await res.arrayBuffer())
   const exe = join(dir, t.exe)
   const packed = /\.(tgz|zip|zst)$/.exec(new URL(url).pathname)?.[1]
   if (packed === "tgz" || packed === "zip") {
     const file = join(dir, `dist.${packed}`)
-    writeFileSync(file, got)
+    await download(url, file)
     // Windows と Mac の tar は zip も広げる。Git Bash の tar は広げない
     const tar = process.platform === "win32" ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar"
     const r = Bun.spawnSync([tar, "-xf", file, "-C", dir])
     if (r.exitCode !== 0) throw new Error(`配布物を広げられない: ${r.stderr}`)
-  } else writeFileSync(exe, packed === "zst" ? await Bun.zstdDecompress(got) : got)
+  } else {
+    await download(url, exe)
+    if (packed === "zst") writeFileSync(exe, await Bun.zstdDecompress(readFileSync(exe)))
+  }
   chmodSync(exe, 0o755)
   return exe
 }

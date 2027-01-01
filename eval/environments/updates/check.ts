@@ -39,7 +39,7 @@ const namesOf = (t: Target) => [...new Set(t.depends.flatMap(d => d.names))]
 const SEARCHED = "utf8"
 const markOf = (t: Target) => Bun.hash(JSON.stringify([SEARCHED, ...namesOf(t)])).toString(16)
 
-async function download(url: string, to: string): Promise<void> {
+export async function download(url: string, to: string): Promise<void> {
   // 途中で止まった取り込みを待ち続けない
   const curl = ["curl", "-sSfL", "--retry", "2", "--speed-limit", "10000", "--speed-time", "60", "-o", to, url]
   const r = Bun.spawn(curl, { stdout: "ignore", stderr: "pipe" })
