@@ -274,34 +274,39 @@ func TestClear(t *testing.T) {
 	}
 }
 
-// 送った文の答えが届かなくても、並んだ文を取り下げ、失敗と伝えたあとで会話を空にしない
+// 送った文の答えが届かなくても、並んだ文を見つけて、届いたときと同じに見届けるか取り下げる
 func TestClearUnanswered(t *testing.T) {
+	const late = "stopped without starting"
 	for _, c := range []struct {
-		name   string
-		from   int // この回数だけ見られてから、送った文が並ぶ（0 なら並ばない）
-		broken int // はじめに、並びを答えられない回数
-		stuck  int
-		refuse bool // 答えないのでなく、断る
-		undone int  // 取り下げを頼まれる回数
+		name    string
+		from    int // この回数だけ見られてから、送った文が並ぶ（0 なら並ばない）
+		broken  int // はじめに、並びを答えられない回数
+		status  int // 送った文への答え（0 なら答えない）
+		gone    bool
+		streams [][]string
+		want    string // 失敗の文にある語（空なら成功）
+		undone  bool
 	}{
-		{name: "already in the queue", from: 1, undone: 1},
-		{name: "put in the queue late", from: 3, undone: 1},
-		{name: "the queue cannot be read at first", from: 1, broken: 2, undone: 1},
-		{name: "withdrawn at the second try", from: 1, stuck: 1, undone: 2},
-		{name: "never in the queue"},
-		{name: "refused", from: 1, refuse: true},
+		{name: "in the queue, then cleared", from: 1, streams: [][]string{{clearedMine}}},
+		{name: "put in the queue late", from: 3, want: late, undone: true},
+		{name: "the queue cannot be read at first", from: 1, broken: 2, want: late, undone: true},
+		{name: "another turn starts first", from: 1, streams: [][]string{{startedOther}}, want: ErrOthersMessage.Error(), undone: true},
+		{name: "too late to withdraw, then cleared", from: 1, gone: true, streams: [][]string{{startedOther, clearedMine}}, undone: true},
+		{name: "fails after it was put in the queue", from: 1, status: http.StatusServiceUnavailable, want: late, undone: true},
+		{name: "never in the queue", want: "SendAction"},
+		{name: "refused", from: 1, status: http.StatusBadRequest, want: "SendAction"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			f := &fakeDaemon{status: sessionIdle, stuck: c.stuck}
+			f := &fakeDaemon{status: sessionIdle, gone: c.gone, streams: c.streams}
 			f.refuse = func(w http.ResponseWriter, r *http.Request) {
 				var body map[string]any
 				_ = json.NewDecoder(r.Body).Decode(&body)
 				f.mu.Lock()
 				f.sent = append(f.sent, body)
 				f.mu.Unlock()
-				if c.refuse {
-					w.WriteHeader(http.StatusBadRequest)
+				if c.status != 0 {
+					w.WriteHeader(c.status)
 					return
 				}
 				<-r.Context().Done()
@@ -315,15 +320,16 @@ func TestClearUnanswered(t *testing.T) {
 				}
 				return turns, looks > c.broken
 			}
-			if err := f.serve(t).Clear(t.Context(), "C", "go on", nil, quickWaits); err == nil {
-				t.Fatal("no failure")
+			err := f.serve(t).Clear(t.Context(), "C", "go on", nil, quickWaits)
+			if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+				t.Fatalf("err = %v, want %q", err, c.want)
 			}
 			f.mu.Lock()
 			defer f.mu.Unlock()
-			if len(f.undone) != c.undone || slices.ContainsFunc(f.undone, func(id string) bool { return id != "T" }) {
-				t.Errorf("withdrawn = %v, want T %d times", f.undone, c.undone)
+			if (len(f.undone) > 0) != c.undone || c.undone && f.undone[0] != "T" {
+				t.Errorf("withdrawn = %v", f.undone)
 			}
-			if c.refuse && f.looks > 0 {
+			if c.status == http.StatusBadRequest && f.looks > 0 {
 				t.Errorf("looked %d times after a refusal", f.looks)
 			}
 		})

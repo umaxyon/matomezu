@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"net/http"
 	"runtime"
 	"time"
 
@@ -171,7 +172,7 @@ func (d Daemon) Compact(ctx context.Context, session string, waits RefreshWaits)
 		return err
 	}
 	action := map[string]any{"action": map[string]any{"summarizeAction": struct{}{}}}
-	return d.ask(ctx, session, before, action, waits, func(id string) askedTurn { return &compactTurn{id: id} })
+	return d.ask(ctx, session, before, "", action, waits, func(id string) askedTurn { return &compactTurn{id: id} })
 }
 
 // Clear は、会話 session の履歴を空にし、同じ会話のまま文 text から始めるよう頼み、空になるまで待つ。
@@ -194,7 +195,7 @@ func (d Daemon) Clear(ctx context.Context, session, text string, decoration Turn
 	// 空の履歴に置き換える。ほかの項目（baseHistoryKnownTurns など）を添えると、置き換えを黙って飛ばすことや、作業のファイルを戻すことがある
 	action["baseHistory"] = struct{}{}
 	var turn *clearTurn
-	err = d.ask(ctx, session, before, action, waits, func(id string) askedTurn {
+	err = d.ask(ctx, session, before, message, action, waits, func(id string) askedTurn {
 		turn = &clearTurn{id: id, withdraw: func() (bool, error) { return d.cancelQueued(ctx, session, id, waits) }}
 		return turn
 	})
@@ -204,33 +205,29 @@ func (d Daemon) Clear(ctx context.Context, session, text string, decoration Turn
 			return ErrOthersMessage
 		}
 	}
-	if err != nil && turn == nil {
-		d.withdrawUnanswered(ctx, session, message, err, waits)
-	}
 	return err
 }
 
-// withdrawUnanswered は、送った文 message の答えを受け取れずに err で失敗したとき、並んでいればそのターンを取り下げる（失敗と伝えたあとで、遅れて空にしない）。
-// daemon が遅れて並べることがあるので、しばらく探す。もう始まっていたか、探し終えたあとで並んだ文は取り下げられず、会話は空になる
-func (d Daemon) withdrawUnanswered(ctx context.Context, session, message string, err error, waits RefreshWaits) {
+// unansweredTurn は、送った文 message の答えを受け取れずに err で失敗したとき、並んでいる文のターンの id（見つからなければ空）。
+// daemon が遅れて並べることがあるので、しばらく探す。もう始まっていたか、探し終えたあとで並んだ文は見つからず、失敗と伝えたあとで会話が空になる
+func (d Daemon) unansweredTurn(ctx context.Context, session, message string, err error, waits RefreshWaits) string {
 	var refused *DaemonError
-	if errors.As(err, &refused) {
-		return // daemon が断ったので、並んでいない
+	if errors.As(err, &refused) && refused.Status < http.StatusInternalServerError {
+		return "" // daemon が断ったので、並ばない
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), waits.Grace/3)
+	waits.Grace /= 3
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), waits.Grace)
 	defer cancel()
-	for ctx.Err() == nil {
+	for {
 		turns, _ := d.queuedTurns(ctx, session, waits)
 		for _, t := range turns {
-			if t.Action.UserMessageAction.UserMessage.MessageID != message {
-				continue
-			}
-			if _, err := d.cancelQueued(ctx, session, t.TurnID, waits); err == nil {
-				return
+			if t.Action.UserMessageAction.UserMessage.MessageID == message {
+				return t.TurnID
 			}
 		}
 		select {
 		case <-ctx.Done():
+			return ""
 		case <-time.After(waits.Interval):
 		}
 	}
@@ -244,14 +241,18 @@ func newMessageID() string {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:])
 }
 
-// ask は、会話 session に action を送り、turn が見る頼みのターンの結果を待つ。before は送る前の会話の様子で、そのあとの出来事を turn に見せる
-func (d Daemon) ask(ctx context.Context, session string, before daemonSession, action map[string]any, waits RefreshWaits, turn func(id string) askedTurn) error {
+// ask は、会話 session に action を送り、turn が見る頼みのターンの結果を待つ。before は送る前の会話の様子で、そのあとの出来事を turn に見せる。
+// message は action の文の id（文でなければ空）。送った答えが届かなくても、その文が並んでいれば、届いたときと同じに待つ
+func (d Daemon) ask(ctx context.Context, session string, before daemonSession, message string, action map[string]any, waits RefreshWaits, turn func(id string) askedTurn) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	send, sent := context.WithTimeout(ctx, waits.Grace)
 	defer sent()
 	id, err := d.send(send, before, action)
-	if err != nil {
+	if err != nil && message != "" {
+		id = d.unansweredTurn(ctx, session, message, err, waits)
+	}
+	if id == "" {
 		return err
 	}
 	events, cuts := make(chan daemonEvent), make(chan error)
