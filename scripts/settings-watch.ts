@@ -7,7 +7,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } fr
 import { dirname, join, resolve } from "node:path"
 import { goBuild } from "./go-build"
 import { binEntry, mainPackageJson, platformPackageJson, TARGETS } from "./npm-pack/manifest"
-import { CASES, NEW, OLD } from "./settings-watch/cases"
+import { CASES, NEW, OLD, OLDER } from "./settings-watch/cases"
 import { CHANGED_EXIT } from "./settings-watch/files"
 import type { Published } from "./settings-watch/registry"
 
@@ -44,6 +44,7 @@ async function buildPackages() {
   const other = { name: "other", version: "1.0.0" }
   publish(other, folder("other"), 3 * 24 * 60)
   for (const [version, age] of [
+    [OLDER, 10 * 24 * 60],
     [OLD, 3 * 24 * 60],
     [NEW, 60],
   ] as const) {

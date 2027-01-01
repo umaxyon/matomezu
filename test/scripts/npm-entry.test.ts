@@ -102,18 +102,20 @@ test("この OS の実行ファイルが入っていない版が入ると、入�
   expect(err).toContain("npm install -g matomezu@latest")
 })
 
-test("この OS の実行ファイルが版にはあるのに入っていなければ、入口は入らなかったと言い、同じ打ち方を添える", async () => {
+test("この OS の実行ファイルが版にはあるのに入っていなければ、入口は入らなかったと言い、待ち時間から外す物と、その版を入れ直す打ち方を添える", async () => {
   const { entry, home } = installed("1.0.0", { cli: false, optionalDependencies: { [pkg]: "1.0.0" } })
   const p = run(entry, home)
   const err = await new Response(p.stderr).text()
   expect(await p.exited).toBe(1)
   expect(err).toContain(`${pkg} is not installed`)
-  expect(err).toContain("npm install -g matomezu@latest")
+  expect(err).toEndWith(
+    `If you set a waiting time for new versions, exclude ${pkg} from it as well as matomezu.\nmatomezu: install it again with: npm install -g matomezu@1.0.0\n`,
+  )
 })
 
 // 入れる途中で止まると、実行ファイルが途中までのことがある。大きさは、実行ファイルのパッケージの package.json にある
 const whole = { cliJson: (executableSize: number) => ({ version: "1.0.0", executableSize }) }
-const incomplete = "matomezu: the installation is incomplete. To repair it, run: npm install -g matomezu@latest\n"
+const incomplete = "matomezu: the installation is incomplete. To repair it, run: npm install -g matomezu@1.0.0\n"
 
 const ended = async (entry: string, home: string) => {
   const p = run(entry, home)
@@ -173,12 +175,13 @@ test("止まった npm の残りがあれば、入口は消すフォルダと入
   rmSync(join(home, BIN_DIR[0]!), { recursive: true })
   const told = `matomezu: a stopped npm install left a folder that blocks the next one. To repair it:
   1. Delete this folder: ${left}
-  2. Run: npm install -g matomezu@latest
+  2. Run: npm install -g matomezu@1.0.0
 `
   expect(await ended(entry, home)).toEqual({ out: "", err: told, code: 1 })
   rmSync(inPackage)
+  // 版にこの OS の実行ファイルが無いときは、同じ版を入れ直しても直らない
   const gone = await ended(entry, home)
-  expect(gone.err).toEndWith(told)
+  expect(gone.err).toEndWith(told.replace("matomezu@1.0.0", "matomezu@latest"))
   expect(gone.code).toBe(1)
   expect(existsSync(left)).toBe(true)
 })
