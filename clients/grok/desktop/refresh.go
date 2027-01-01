@@ -24,7 +24,7 @@ var provenRefreshes = []struct {
 	how Refresh
 	on  provenOn
 }{
-	{RefreshClear, provenOn{"windows": {3, 36, 4}, "darwin": {3, 36, 19}}},
+	{RefreshClear, provenOn{"windows": {3, 36, 4}, "darwin": {3, 37, 9}}},
 	{RefreshCompact, provenOn{"windows": {3, 36, 4}, "darwin": {3, 36, 4}}},
 }
 

@@ -231,7 +231,7 @@ func (k *Wakes) release(ctx context.Context, open []string) {
 }
 
 // WakeDecoration は、起こす文に添える設定。会話の作業フォルダ folders が別の機械（://）にあれば、添えてどう効くかを確かめていないので添えない。
-// この機械の作業フォルダの許可のファイルの、止める指示は、添えても効く（アプリ 3.36.19 の Windows で確かめた）
+// この機械の作業フォルダの許可のファイルの、止める指示は、添えても効く（アプリ 3.36.19 の Windows と 3.37.9 の Mac で確かめた）
 func WakeDecoration(home, appData string, folders []string) TurnDecoration {
 	for _, folder := range folders {
 		if strings.Contains(folder, "://") {
