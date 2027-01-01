@@ -21,7 +21,7 @@ func (a App) AskInstall() string { return fmt.Sprintf(askInstall, a.HooksPath(),
 // AllowTools は、プラグイン名を含む MCP サーバー名で全ツールを許可する指定。
 const AllowTools = "plugin-matomezu-matomezu-app:*"
 
-// AllowText は導入後の手順。ファイルに許可リストを作ると、同じ種類の画面の設定が使われなくなるため、自動では書かない。
+// AllowText は、許可を利用者が画面で足す、導入後の手順
 func AllowText() string { return allowText(WakeProven()) }
 
 // allowText は、アプリに頼んで会話を起こせる OS（wakes）なら、WatchCommand の許可を、AI が頼んだときだけの手順にする
@@ -32,10 +32,15 @@ func allowText(wakes bool) string {
 	if wakes {
 		steps = "1. " + allowToolsText + "   " + allowPersistText +
 			"2. Only if the AI asks to run the command below to receive notices, add it to Command Allowlist:\n   " + WatchCommand + "\n"
-		last = "Then open each joined conversation: matomezu notices arrive once it is open. If they do not, send a message in it."
+		last = openJoinedText
 	}
 	return "Open Settings > Agents in Grok Build. You can keep Auto-Review on.\n" + steps + allowNotesText + last
 }
+
+const openJoinedText = "Then open each joined conversation: matomezu notices arrive once it is open. If they do not, send a message in it."
+
+// AllowedNextText は、全部のツールの許可があるときの、導入後の手順
+const AllowedNextText = "Only if the AI asks to run the command below to receive notices, add it to Command Allowlist in Settings > Agents:\n   " + WatchCommand + "\n" + openJoinedText
 
 const allowToolsText = "Optional: to reduce Run prompts, add one entry to MCP Allowlist.\n" +
 	"   For replies and other messages only:\n" +

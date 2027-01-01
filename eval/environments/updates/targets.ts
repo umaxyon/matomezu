@@ -297,6 +297,11 @@ const GROK_DESKTOP: Depends[] = [
     ],
   },
   {
+    file: "clients/grok/desktop/allow.go",
+    names: ["run-modes.json", "mcpAllowlist", "mcpToolsProtection", "yolo_with_sandbox", "smart_auto_with_sandbox", "approvalMode", "grok-agents"],
+  },
+  { file: "clients/grok/desktop/autoreview.go", names: ["hosted-account.json"] },
+  {
     file: "clients/grok/desktop/refresh.go",
     names: [
       "ListQueuedTurns",
@@ -339,7 +344,7 @@ const CLAUDE_FILES = ["app.asar", "ion-dist.asar"]
 // Code タブの起動のされ方。これで Desktop と見分けて、知らせの届け方を選ぶ
 const CLAUDE_ENTRYPOINT: Depends = { file: "clients/claude-code/program/program.go", names: ["claude-desktop-3p"] }
 const claudeDesktop = [CLAUDE_BROWSER, CLAUDE_THREAD, CLAUDE_ENTRYPOINT]
-const GROK_FILES = ["daemon.cjs", "workbench.*.main.js"]
+const GROK_FILES = ["daemon.cjs", "engine.cjs", "workbench.*.main.js"]
 const inTar = (files: string[]) => files.map(f => `*/${f}`)
 
 export const TARGETS: Target[] = [

@@ -256,6 +256,7 @@ Windows 11 の `matomezu run muse` で Muse Code 1.5.5-R11585.1、muse-wonder-1.
 | 起こす役の子のプロセスだけを止めると、次に話しかけたとき、AI が見張りを動かす形に戻る | できる | できる |
 
 - Mac の会話のクリア（M-1039）は、2027-01-01 に、macOS 27.2.1（arm64）、アプリ 3.37.9、Grok 4.7 で確かめた。画面から頼むと、待っている会話でも、ターンの途中の会話（そのターンが終わってから）でも空になる。前のやり取りは会話の記録から消え、会話の id と参加は変わらず、参加の案内が届き、そのあとの知らせで起きる。見張り（matomezu grok desktop watch）の形のクリアは、Mac では見ていない
+- Mac の、導入で足す許可（M-1042）は、2027-01-01 に、アプリ 3.37.9、Run Mode が初めの設定（yolo_with_sandbox）で確かめた。アプリを閉じている間に run-modes.json の mcpAllowlist に書くと、次に開いたときから画面の一覧に出て、確認なしで呼べる。開いている間に書くと画面に出ず、次の保存で消える。ほかの許可と項目は変わらない。出来た `matomezu plugin install grok` と `plugin remove grok` も同じ日に動かし、開いたままの Enter では書かずに問い直す・終えたあとに書く・確認なしで呼べる・外すと消える、まで通った。ほかの Run Mode（Auto-Review と、サンドボックスの無い形は、アプリのコードで同じ並びを見ると読んだだけ）、ほかの許可が並びにある形、問いを飛ばす・断る形、Windows、WSL では見ていない（Windows と WSL は M-1119）
 - サンドボックスが使える Mac では、Run Mode にサンドボックスなしの Auto-Review が出ない（アプリ 3.37.9）。Run Everything のときは、作業フォルダの permissions.json の止める指示は効かない
 - 起こす役は、公式に約束されていない daemon の口（SendAction）に頼る。使えないと分かったら終え、見張りに戻る。確かめた版（Windows は 3.36.16、Mac は 3.36.4）より古いアプリでは使わない
 - 一度も開いていない会話を起こすと、道具が断られたのに成功に見える。開くまで預かるのはこのため
@@ -365,7 +366,7 @@ Auto の形を基本にし、全部を許す形（Claude Code の bypassPermissi
 | Codex | ~/.codex/config.toml の最上段に `approvals_reviewer = "auto_review"` | `matomezu plugin install codex` の問いに y | ~/.codex/rules/default.rules に `prefix_rule(pattern=["git", ["add", "commit"]], decision="allow")` |
 | Antigravity | デスクトップ版は Settings > Permissions の Auto、CLI は既定の auto | `matomezu plugin install antigravity` の問いに y | 許可に `command(git add)`・`command(git commit)`。CLI は ~/.gemini/antigravity-cli/settings.json の `permissions.allow` |
 | opencode | 初めの設定のまま（全部許す） | 同左 | 同左 |
-| Grok Build のデスクトップ版 | Settings > Agents の Run Mode を Auto-Review（初めの設定のまま） | WSL では、通知を受けるには Command Allowlist に `matomezu grok desktop watch` を追加し、新しい会話で参加する。Windows と Mac では、AI がこのコマンドの実行を頼んだときだけ追加する。実行確認を減らしたい場合は MCP Allowlist に、送信だけなら `plugin-matomezu-matomezu-app:send_message`、記録の更新を含む全ツールなら `plugin-matomezu-matomezu-app:*` を追加する。確認が続く場合は同じ範囲で先頭の `plugin-matomezu-` を外して試す。既に `permissions.json` で管理している項目は該当する配列（terminalAllowlist・mcpAllowlist）に追記する。新たに配列を作ると、同じ種類の画面設定が無効になる。 設定の変更や Grok Build の更新が反映されないときは、アプリを終了して開き直し、参加中の会話を開く。WSL と、Windows・Mac で通知が届かないときは、会話ごとに一度話しかける（matomezu の watch などの裏のコマンドが動いている間は反映されない。Windows の 3.36.4 の記録で確かめた。M-0945、2026-12-27） | 試していない |
+| Grok Build のデスクトップ版 | Settings > Agents の Run Mode を Auto-Review（初めの設定のまま） | WSL では、通知を受けるには Command Allowlist に `matomezu grok desktop watch` を追加し、新しい会話で参加する。Windows と Mac では、AI がこのコマンドの実行を頼んだときだけ追加する。実行確認を減らしたい場合は、Mac では `matomezu plugin install grok` の問いに y（アプリを閉じている間に書く。M-1042）。Windows と WSL、手で足すときは MCP Allowlist に、送信だけなら `plugin-matomezu-matomezu-app:send_message`、記録の更新を含む全ツールなら `plugin-matomezu-matomezu-app:*` を追加する。確認が続く場合は同じ範囲で先頭の `plugin-matomezu-` を外して試す。既に `permissions.json` で管理している項目は該当する配列（terminalAllowlist・mcpAllowlist）に追記する。新たに配列を作ると、同じ種類の画面設定が無効になる。 設定の変更や Grok Build の更新が反映されないときは、アプリを終了して開き直し、参加中の会話を開く。WSL と、Windows・Mac で通知が届かないときは、会話ごとに一度話しかける（matomezu の watch などの裏のコマンドが動いている間は反映されない。Windows の 3.36.4 の記録で確かめた。M-0945、2026-12-27） | 試していない |
 
 push・switch・fetch は、次の事を伝えたうえで利用者の判断にゆだねる:
 

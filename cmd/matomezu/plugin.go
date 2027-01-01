@@ -50,7 +50,7 @@ func (c *pluginInstallCmd) Run() error {
 			}
 		}
 		return installWithApp(app, terminal, missing, func() error {
-			return app.put(os.Stdout, c.InstalledOnly, "matomezu plugin install "+ai.typed, askYes)
+			return app.put(os.Stdout, c.InstalledOnly, "matomezu plugin install "+ai.typed, askYes, askYes)
 		})
 	})
 }
