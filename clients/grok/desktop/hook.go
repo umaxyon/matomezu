@@ -17,6 +17,7 @@ import (
 type Hooks struct {
 	agenthook.Ports
 	grokprogram.Held
+	Calls     CallMarks
 	Tools     []string                             // MCP 公開ツールの名前
 	WatchText func() string                        // 起こす知らせの watch を動かすよう AI に伝える文
 	AppWakes  func() (since time.Time, wakes bool) // アプリの MCP の側に、アプリに頼んで会話を起こすプロセスが今いるかと、いればそれが待ち始めた時
@@ -203,6 +204,7 @@ func AskWatchDue(session string, talked bool, api agenthook.API) (due aiwire.Wat
 
 func (h Hooks) SessionStart(in Input) []byte {
 	h.DropOld()
+	h.Calls.dropOld()
 	h.SendSession(h.input("SessionStart", in))
 	return nil
 }
@@ -232,7 +234,7 @@ func (h Hooks) PreTool(in Input) []byte {
 		if parent != "" && in.Joins() {
 			return DenyCall(agenthook.SubagentJoinText)
 		}
-		return AddCall(in, parent)
+		return AddCall(in, parent, h.Calls)
 	}
 	if paths := in.EditPaths(); len(paths) > 0 {
 		hook := h.input("PreToolUse", in)

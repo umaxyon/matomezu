@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -43,18 +44,23 @@ type grokDesktopMCPCmd struct{}
 // Run は、アプリの MCP を出す。会話は、ツールを使う前のフックが、入力の形に出した引数に書き足す。
 // 起こす知らせは、子のプロセスの watch（WatchArgs）がアプリごとに受ける。AI が動かす watch は会話の id だけを名乗るので、参加の送り先にも会話の id を添える（CallSession）
 func (grokDesktopMCPCmd) Run() error {
-	c := mcpCmd{
-		ai:       grokprogram.Title,
-		callArg:  mcp.CallArg{Name: grokdesktop.CallArg, Missing: grokdesktop.CallArgMissing, Shown: true},
-		sessions: true, CallSession: true, AiUi: "desktop",
-		WatchArgs: grokdesktop.WatchArgs,
-	}
-	c.metaOwn = grokdesktop.CallOwn
+	c := grokDesktopMCP()
 	if root := grokDesktopDev(selfExecutable()); root != "" {
 		c.DevDir = root
 		c.serverFlags = devServerFlags(root)
 	}
 	return c.Run()
+}
+
+func grokDesktopMCP() mcpCmd {
+	c := mcpCmd{
+		ai:       grokprogram.Title,
+		callArg:  mcp.CallArg{Name: grokdesktop.CallArg, Missing: grokdesktop.CallArgMissing, Shown: true, Written: func(call json.RawMessage) json.RawMessage { return desktopCallMarks().Take(call) }},
+		sessions: true, CallSession: true, AiUi: "desktop",
+		WatchArgs: grokdesktop.WatchArgs,
+	}
+	c.metaOwn = grokdesktop.CallOwn
+	return c
 }
 
 type grokDesktopHookCmd struct {
@@ -84,7 +90,7 @@ func liveDesktopHooks() grokdesktop.Hooks {
 	ports.RenameSession = grokdesktop.RenameSession
 	return grokdesktop.Hooks{
 		Ports: ports, Held: grokprogram.Held{Dir: grokHeldFolder()},
-		Tools: mcp.ToolNames(), WatchText: desktopWatchText, AppWakes: desktopAppWakes,
+		Calls: desktopCallMarks(), Tools: mcp.ToolNames(), WatchText: desktopWatchText, AppWakes: desktopAppWakes,
 	}
 }
 
@@ -95,6 +101,11 @@ func desktopAppWakes() (since time.Time, wakes bool) {
 		return since, false
 	}
 	return note.Waking(process.Alive)
+}
+
+// desktopCallMarks は、アプリのフックが付け、アプリの MCP が確かめる印の置き場（どちらも grokDesktopDev で同じ常駐を選んだあとに呼ぶ）
+func desktopCallMarks() grokdesktop.CallMarks {
+	return grokdesktop.CallMarks{Dir: heldFolder("grok-call")}
 }
 
 func stdinDesktopInput() grokdesktop.Input { return grokdesktop.ReadInput(stdinHookBytes()) }

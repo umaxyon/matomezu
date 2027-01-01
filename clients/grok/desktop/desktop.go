@@ -53,7 +53,7 @@ const claudePartText = "This matomezu plugin was installed for Claude Code, but 
 const CallArg = grokprogram.CallArg
 
 // CallArgMissing は、会話の書き足されていない呼び出しに返す文
-const CallArgMissing = "matomezu cannot tell which conversation this call comes from, because its hook did not run in the Grok Build app. Ask the user to do this: 1. Run `matomezu plugin install grok` in a terminal. 2. Close the Grok Build app and open it again."
+const CallArgMissing = "matomezu cannot tell which conversation this call comes from, because its hook in the Grok Build app did not write it (the hook did not run, or an older matomezu ran it). Ask the user to do this: 1. Run `matomezu plugin install grok` in a terminal. 2. Close the Grok Build app and open it again."
 
 // mcpTool は、フックに来る MCP のツールの名前の頭（どのサーバーの物かは来ない）
 const mcpTool = "MCP:"
@@ -177,7 +177,7 @@ const CallOwn = "/own"
 
 // AddCall は、matomezu の MCP の呼び出し in の引数に、会話を書き足す答え（parent は、サブエージェントの呼び出しなら、始めた側の会話。読めない引数なら nil）。
 // 許可（permission）は答えない: 呼び出しを許すかは、アプリの設定と利用者が決める
-func AddCall(in Input, parent string) []byte {
+func AddCall(in Input, parent string, marks CallMarks) []byte {
 	var args map[string]json.RawMessage
 	if in.ConversationID == "" || json.Unmarshal(in.ToolInput, &args) != nil || args == nil {
 		return nil
@@ -186,7 +186,7 @@ func AddCall(in Input, parent string) []byte {
 	if parent != "" {
 		call = map[string]string{"sessionId": parent, "own": in.ConversationID}
 	}
-	args[CallArg], _ = json.Marshal(call)
+	args[CallArg], _ = json.Marshal(marks.put(call))
 	return answer(map[string]any{"updated_input": args})
 }
 

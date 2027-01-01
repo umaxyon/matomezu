@@ -28,6 +28,7 @@ const (
 	startedOther  = `{"eventId":"8","turnStarted":{"turnId":"O"}}`
 	clearedMine   = `{"eventId":"9","conversationState":{},"historyRevision":{"cause":"AGENT_HOST_HISTORY_CHANGE_CAUSE_REWRITE","turnId":"T"}}`
 	clearedOther  = `{"eventId":"9","conversationState":{},"historyRevision":{"cause":"AGENT_HOST_HISTORY_CHANGE_CAUSE_REWRITE","turnId":"O"}}`
+	saidMine      = `{"eventId":"12","interactionUpdate":{"userMessageAppended":{"userMessage":{"messageId":"SENT"}}}}`
 	settledOther  = `{"eventId":"10","turnSettled":{"turnId":"O","outcome":"AGENT_HOST_TURN_OUTCOME_COMPLETED"}}`
 )
 
@@ -39,13 +40,16 @@ type fakeDaemon struct {
 	sent    []map[string]any
 	afters  []string
 	streams [][]string
-	refuse  http.HandlerFunc // SendAction の代わりの答え
-	noFlow  http.HandlerFunc // AttachSession の代わりの答え
-	list    http.HandlerFunc // ListSessions の代わりの答え
-	waiting int              // ListQueuedTurns が答える、並んでいるターンの数
-	gone    bool             // 取り下げを頼まれても、もう始まっている
-	stuck   int              // 取り下げの頼みに、はじめに失敗を答える回数
-	undone  []string         // 取り下げを頼まれたターン
+	refuse  http.HandlerFunc                                  // SendAction の代わりの答え
+	noFlow  http.HandlerFunc                                  // AttachSession の代わりの答え
+	list    http.HandlerFunc                                  // ListSessions の代わりの答え
+	waiting int                                               // ListQueuedTurns が答える、並んでいるターンの数
+	queued  func(looks int) (turns []map[string]any, ok bool) // ListQueuedTurns の代わりの答え（looks は、送ったあとに見られた回数。ok が偽なら失敗を答える）
+	looks   int
+	replay  bool     // つなぐたびに、初めの流れを頭から流して黙る（SENT は、送った文の id に替える）
+	gone    bool     // 取り下げを頼まれても、もう始まっている
+	stuck   int      // 取り下げの頼みに、はじめに失敗を答える回数
+	undone  []string // 取り下げを頼まれたターン
 }
 
 func (f *fakeDaemon) serve(t *testing.T) Daemon {
@@ -71,8 +75,14 @@ func (f *fakeDaemon) serveOn(t *testing.T, listener net.Listener) {
 			f.list(w, r)
 			return
 		}
+		last := "7"
+		f.mu.Lock()
+		if f.replay && len(f.sent) > 0 && len(f.streams) > 0 {
+			last = "20"
+		}
+		f.mu.Unlock()
 		reply(w, map[string]any{"sessions": []any{map[string]any{
-			"sessionId": "C", "title": "previous", "status": f.status, "lastEventId": "7", "requestedModel": map[string]any{"modelId": "grok-4.7", "parameters": []any{"kept as it is"}},
+			"sessionId": "C", "title": "previous", "status": f.status, "lastEventId": last, "requestedModel": map[string]any{"modelId": "grok-4.7", "parameters": []any{"kept as it is"}},
 		}}})
 	})
 	if f.titles != nil {
@@ -98,6 +108,22 @@ func (f *fakeDaemon) serveOn(t *testing.T, listener net.Listener) {
 		reply(w, map[string]any{"turnId": "T"})
 	})
 	mux.HandleFunc(daemonService+"ListQueuedTurns", func(w http.ResponseWriter, _ *http.Request) {
+		f.mu.Lock()
+		sent := len(f.sent) > 0
+		if sent {
+			f.looks++
+		}
+		looks := f.looks
+		f.mu.Unlock()
+		if sent && f.queued != nil {
+			turns, ok := f.queued(looks)
+			if !ok {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			reply(w, map[string]any{"turns": turns})
+			return
+		}
 		reply(w, map[string]any{"turns": make([]struct{}, f.waiting)})
 	})
 	mux.HandleFunc(daemonService+"CancelQueuedTurn", func(w http.ResponseWriter, r *http.Request) {
@@ -133,7 +159,12 @@ func (f *fakeDaemon) serveOn(t *testing.T, listener net.Listener) {
 		f.afters = append(f.afters, body.After)
 		var events []string
 		quiet := len(f.streams) == 0
-		if !quiet {
+		if f.replay && !quiet {
+			events, quiet = slices.Clone(f.streams[0]), true
+			for i := range events {
+				events[i] = strings.ReplaceAll(events[i], "SENT", sentMessage(f.sent))
+			}
+		} else if !quiet {
 			events, f.streams = f.streams[0], f.streams[1:]
 		}
 		f.mu.Unlock()
@@ -156,6 +187,14 @@ func (f *fakeDaemon) serveOn(t *testing.T, listener net.Listener) {
 		server.CloseClientConnections()
 		server.Close()
 	})
+}
+
+// sentMessage は、送った action の並び sent の、初めの文の id（まだ無ければ空）
+func sentMessage(sent []map[string]any) string {
+	if len(sent) == 0 {
+		return ""
+	}
+	return sent[0]["action"].(map[string]any)["userMessageAction"].(map[string]any)["userMessage"].(map[string]any)["messageId"].(string)
 }
 
 var quickWaits = RefreshWaits{Interval: 5 * time.Millisecond, Grace: 300 * time.Millisecond, Most: 2 * time.Second}
@@ -251,6 +290,74 @@ func TestClear(t *testing.T) {
 			raw, _ := json.Marshal(f.sent)
 			if want := `[{"action":{"userMessageAction":{"userMessage":{"text":"go on"}}},"baseHistory":{},"requestedModel":{"modelId":"grok-4.7","parameters":["kept as it is"]},"sessionId":"C","turnOptions":{"hostFiresTurnHooks":true}}]`; string(raw) != want {
 				t.Errorf("sent = %s", raw)
+			}
+		})
+	}
+}
+
+// 送った文の答えが届かなくても、並んだ文を見つけて、届いたときと同じに見届けるか取り下げる
+func TestClearUnanswered(t *testing.T) {
+	const late = "stopped without starting"
+	for _, c := range []struct {
+		name    string
+		from    int // この回数だけ見られてから、送った文が並ぶ（0 なら並ばない）
+		broken  int // はじめに、並びを答えられない回数
+		status  int // 送った文への答え（0 なら答えない）
+		gone    bool
+		streams [][]string
+		want    string // 失敗の文にある語（空なら成功）
+		undone  bool
+	}{
+		{name: "in the queue, then cleared", from: 1, streams: [][]string{{clearedMine}}},
+		{name: "put in the queue late", from: 3, want: late, undone: true},
+		{name: "the queue cannot be read at first", from: 1, broken: 2, want: late, undone: true},
+		{name: "another turn starts first", from: 1, streams: [][]string{{startedOther}}, want: ErrOthersMessage.Error(), undone: true},
+		{name: "too late to withdraw, then cleared", from: 1, gone: true, streams: [][]string{{startedOther, clearedMine}}, undone: true},
+		{name: "fails after it was put in the queue", from: 1, status: http.StatusServiceUnavailable, want: late, undone: true},
+		{name: "started at once, without waiting in the queue", streams: [][]string{{clearedMine, startedMine, saidMine}}},
+		{name: "another message started", streams: [][]string{{startedOther, `{"eventId":"9","interactionUpdate":{"userMessageAppended":{"userMessage":{"messageId":"other"}}}}`}}, want: "SendAction"},
+		{name: "canceled after it was put in the queue", from: 1, status: statusCanceled, want: late, undone: true},
+		{name: "never in the queue", want: "SendAction"},
+		{name: "refused", from: 1, status: http.StatusBadRequest, want: "SendAction"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			f := &fakeDaemon{status: sessionIdle, gone: c.gone, streams: c.streams, replay: true}
+			f.refuse = func(w http.ResponseWriter, r *http.Request) {
+				var body map[string]any
+				_ = json.NewDecoder(r.Body).Decode(&body)
+				f.mu.Lock()
+				f.sent = append(f.sent, body)
+				f.mu.Unlock()
+				if c.status != 0 {
+					w.WriteHeader(c.status)
+					return
+				}
+				<-r.Context().Done()
+			}
+			f.queued = func(looks int) ([]map[string]any, bool) {
+				f.mu.Lock()
+				defer f.mu.Unlock()
+				turns := []map[string]any{{"turnId": "O", "action": map[string]any{"summarizeAction": struct{}{}}}}
+				if c.from > 0 && looks >= c.from {
+					turns = append(turns, map[string]any{"turnId": "T", "action": f.sent[0]["action"]})
+				}
+				return turns, looks > c.broken
+			}
+			err := f.serve(t).Clear(t.Context(), "C", "go on", nil, quickWaits)
+			if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+				t.Fatalf("err = %v, want %q", err, c.want)
+			}
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			if (len(f.undone) > 0) != c.undone || c.undone && f.undone[0] != "T" {
+				t.Errorf("withdrawn = %v", f.undone)
+			}
+			if c.name == "never in the queue" && len(f.afters) > 0 {
+				t.Errorf("attached to a conversation that did not move: %v", f.afters)
+			}
+			if c.status == http.StatusBadRequest && f.looks > 0 {
+				t.Errorf("looked %d times after a refusal", f.looks)
 			}
 		})
 	}

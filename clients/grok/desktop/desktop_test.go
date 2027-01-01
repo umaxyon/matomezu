@@ -30,10 +30,10 @@ func TestAddCall(t *testing.T) {
 				Call   map[string]string `json:"matomezu_call"`
 			} `json:"updated_input"`
 		}
-		if err := json.Unmarshal(AddCall(in, parent), &got); err != nil {
+		if err := json.Unmarshal(AddCall(in, parent, CallMarks{Dir: t.TempDir()}), &got); err != nil {
 			t.Fatal(err)
 		}
-		if got.Permission != nil || got.Input.Action != "a" || len(got.Input.Call) != len(want) || got.Input.Call["sessionId"] != want["sessionId"] || got.Input.Call["own"] != want["own"] {
+		if got.Permission != nil || got.Input.Action != "a" || len(got.Input.Call) != len(want)+1 || got.Input.Call["mark"] == "" || got.Input.Call["sessionId"] != want["sessionId"] || got.Input.Call["own"] != want["own"] {
 			t.Errorf("parent %q: %+v", parent, got)
 		}
 	}
@@ -52,7 +52,7 @@ func TestReadInputRestoresQuotesDoubledOnWindows(t *testing.T) {
 				Text string `json:"text"`
 			} `json:"updated_input"`
 		}
-		if err := json.Unmarshal(AddCall(in, ""), &got); err != nil {
+		if err := json.Unmarshal(AddCall(in, "", CallMarks{}), &got); err != nil {
 			t.Fatal(err)
 		}
 		if in.Prompt != c.want || got.Input.Text != c.want {

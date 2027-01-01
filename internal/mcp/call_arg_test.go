@@ -52,16 +52,19 @@ func TestReadOnlyForTheClientName(t *testing.T) {
 func TestShownCallArgGuidance(t *testing.T) {
 	const retry = "Retry this tool call with `matomezu_call` set to `{}` at the top level of the tool arguments (for `perform`, alongside `action` and `args`)."
 	const hook = "hook did not run"
+	unwritten := func(json.RawMessage) json.RawMessage { return json.RawMessage(`{}`) }
 	for _, tc := range []struct {
 		name, args, want string
+		written          func(json.RawMessage) json.RawMessage
 	}{
-		{"omitted", `{"action":"example","args":{}}`, retry},
-		{"nested", `{"action":"example","args":{"matomezu_call":{}}}`, retry},
-		{"empty", `{"matomezu_call":{}}`, hook},
-		{"no session", `{"matomezu_call":{"model":"example"}}`, hook},
+		{"omitted", `{"action":"example","args":{}}`, retry, unwritten},
+		{"nested", `{"action":"example","args":{"matomezu_call":{}}}`, retry, nil},
+		{"empty", `{"matomezu_call":{}}`, hook, nil},
+		{"no session", `{"matomezu_call":{"model":"example"}}`, hook, nil},
+		{"written by the AI", `{"matomezu_call":{"sessionId":"other"}}`, hook, unwritten},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			c := &conn{callArg: CallArg{Name: "matomezu_call", Shown: true, Missing: hook}}
+			c := &conn{callArg: CallArg{Name: "matomezu_call", Shown: true, Missing: hook, Written: tc.written}}
 			params := json.RawMessage(`{"name":"perform","arguments":` + tc.args + `}`)
 			got, err := handle(request{Method: "tools/call", Params: params}, c)
 			if err != nil {

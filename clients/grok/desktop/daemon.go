@@ -240,9 +240,9 @@ func (s daemonSession) opened() bool { return s.LastEventID != "" && s.LastEvent
 func (s daemonSession) modelKnown() bool { return len(s.Model) > 0 && string(s.Model) != "null" }
 
 // userMessage は、利用者の発言の形で text を送り、設定 decoration を添える（nil なら添えない）頼み
-func userMessage(text string, decoration TurnDecoration) map[string]any {
+func userMessage(id, text string, decoration TurnDecoration) map[string]any {
 	ask := map[string]any{"action": map[string]any{"userMessageAction": map[string]any{
-		"userMessage": map[string]any{"text": text, "messageId": newMessageID()},
+		"userMessage": map[string]any{"text": text, "messageId": id},
 	}}}
 	if decoration != nil {
 		ask["requestContextDecoration"] = decoration
@@ -275,7 +275,12 @@ type daemonEvent struct {
 		TurnID string `json:"turnId"`
 	} `json:"turnStarted"`
 	Update *struct {
-		SummaryCompleted *summaryCompleted `json:"summaryCompleted"`
+		SummaryCompleted    *summaryCompleted `json:"summaryCompleted"`
+		UserMessageAppended *struct {
+			UserMessage struct {
+				MessageID string `json:"messageId"`
+			} `json:"userMessage"`
+		} `json:"userMessageAppended"`
 	} `json:"interactionUpdate"`
 	TurnSettled *struct {
 		TurnID  string `json:"turnId"`
@@ -342,6 +347,6 @@ func (d Daemon) wake(ctx context.Context, s daemonSession, text string, decorati
 	if !s.modelKnown() {
 		return &DaemonError{Method: "ListSessions", Code: "unknown-shape"}
 	}
-	_, err := d.send(ctx, s, userMessage(text, decoration))
+	_, err := d.send(ctx, s, userMessage(newMessageID(), text, decoration))
 	return err
 }
