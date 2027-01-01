@@ -136,7 +136,7 @@ type aiPlugin struct {
 	setEnabled      func(string, bool) error
 	// afterUpdate は、包みのフォルダ bundle から入れ直したあとに、AI のプログラムが更新した部品を止めていれば直し、利用者に伝える文を返す（無ければ空。nil なら何もしない）
 	afterUpdate func(executable, bundle string) string
-	// hooksStopped は、AI のプログラム executable が、更新で変わった部品のフックを、利用者が承認し直すまで止めているか（known は、読めたか。止めることの無い AI のプログラムなら nil）
+	// hooksStopped は、AI のプログラム executable が、更新で変わったか増えた部品のフックを、利用者が承認するまで止めているか（known は、読めたか。止めることの無い AI のプログラムなら nil）
 	hooksStopped func(executable string) (stopped, known bool)
 	// installNote は、AI のプログラム executable にプラグインを入れたあと（入っていたときも）、要る設定を利用者に訊いて書き、利用者に伝える文を返す（無ければ空。nil なら何もしない）
 	installNote func(executable string) string

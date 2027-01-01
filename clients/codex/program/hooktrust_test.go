@@ -29,8 +29,14 @@ func TestHookStates(t *testing.T) {
 	edits, foreign, err := ChangedHooks(list, bundled)
 	stop := "matomezu@matomezu:hooks/hooks.json:stop:0:0"
 	prompt := "matomezu@matomezu:hooks/hooks.json:user_prompt_submit:0:0"
-	if err != nil || foreign || len(edits) != 2 || edits[stop] == nil || edits[prompt] == nil {
-		t.Fatalf("ChangedHooks = %v, %v, %v, want only the modified hooks %s and %s (not the untrusted one)", edits, foreign, err, stop, prompt)
+	added := 0
+	for key, s := range states {
+		if s.status == hookUntrusted && edits[key] != nil {
+			added++
+		}
+	}
+	if err != nil || foreign || len(edits) != 3 || edits[stop] == nil || edits[prompt] == nil || added != 1 {
+		t.Fatalf("ChangedHooks = %v, %v, %v, want the modified hooks %s and %s and the untrusted one", edits, foreign, err, stop, prompt)
 	}
 	if got := edits[stop].(map[string]string)["trusted_hash"]; got != states[stop].hash || got == "" {
 		t.Fatalf("trusted_hash = %q, want the current hash %q", got, states[stop].hash)

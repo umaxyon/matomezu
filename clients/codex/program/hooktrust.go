@@ -18,9 +18,10 @@ import (
 
 // Codex の app-server が答えるフックの承認の様子（hooks/list の trustStatus）
 const (
-	hookTrusted  = "trusted"
-	hookManaged  = "managed"  // 管理者の設定が入れた物（承認は要らない）
-	hookModified = "modified" // 承認したあとで変わった
+	hookTrusted   = "trusted"
+	hookManaged   = "managed"   // 管理者の設定が入れた物（承認は要らない）
+	hookModified  = "modified"  // 承認したあとで変わった
+	hookUntrusted = "untrusted" // 一度も承認していない
 )
 
 // hookStates は、hooks/list の答え list のうち、matomezu のプラグインのフックの、設定の鍵 → 承認の様子と今の印
@@ -55,19 +56,37 @@ type hookState struct{ status, hash string }
 // runs は、そのフックを Codex が動かすか
 func (s hookState) runs() bool { return s.status == hookTrusted || s.status == hookManaged }
 
-// ChangedHooks は、hooks/list の答え list のうち、承認したあとで変わった matomezu のフックで、中身が content（入れた包みの BundleHash）と同じ物の、
-// 設定の鍵 → 承認するときに書く値（hooks.state に書く形）。foreign は、変わったフックの中身が包みと違う（入れた物でない物が混ざった）か。
-// 一度も承認していない物（untrusted）は入れない（Codex が起動のときに利用者に訊く）
+// stoppedByUpdate は、matomezu のフック states のうち、更新のあと Codex が止めている物: 承認したあとで変わった物と、承認した物に増えた物。
+// 承認した物が 1 つも無ければ（入れたばかり）、空（Codex が起動のときに利用者に訊く）
+func stoppedByUpdate(states map[string]hookState) map[string]hookState {
+	trusted := false
+	stopped := map[string]hookState{}
+	for key, s := range states {
+		switch s.status {
+		case hookTrusted:
+			trusted = true
+		case hookModified:
+			trusted = true
+			stopped[key] = s
+		case hookUntrusted:
+			stopped[key] = s
+		}
+	}
+	if !trusted {
+		return nil
+	}
+	return stopped
+}
+
+// ChangedHooks は、hooks/list の答え list のうち、更新で変わったか増えた matomezu のフック（stoppedByUpdate）で、中身が content（入れた包みの BundleHash）と同じ物の、
+// 設定の鍵 → 承認するときに書く値（hooks.state に書く形）。foreign は、変わったか増えたフックの中身が包みと違う（入れた物でない物が混ざった）か
 func ChangedHooks(list []byte, content string) (edits map[string]any, foreign bool, err error) {
 	states, err := hookStates(list)
 	if err != nil {
 		return nil, false, err
 	}
 	edits = map[string]any{}
-	for key, s := range states {
-		if s.status != hookModified {
-			continue
-		}
+	for key, s := range stoppedByUpdate(states) {
 		// 今の印は「宣言の印/中身の印」（Codex の app-server が設定に書くときに 2 つに分ける）
 		if _, got, ok := strings.Cut(s.hash, "/"); !ok || got != content {
 			foreign = true
@@ -81,19 +100,13 @@ func ChangedHooks(list []byte, content string) (edits map[string]any, foreign bo
 	return edits, false, nil
 }
 
-// HooksChanged は、hooks/list の答え list で、承認したあとで変わったために Codex が止めている matomezu のフックがあるか。
-// 一度も承認していない物は数えない（Codex が起動のときに利用者に訊く）
+// HooksChanged は、hooks/list の答え list で、更新で変わったか増えたために Codex が止めている matomezu のフック（stoppedByUpdate）があるか
 func HooksChanged(list []byte) (bool, error) {
 	states, err := hookStates(list)
 	if err != nil {
 		return false, err
 	}
-	for _, s := range states {
-		if s.status == hookModified {
-			return true, nil
-		}
-	}
-	return false, nil
+	return len(stoppedByUpdate(states)) > 0, nil
 }
 
 // TrustTip は、止まったフックをデスクトップ版で承認する所の名前（文は画面が持つ）
@@ -146,10 +159,10 @@ func HooksStopped(lists ...[]byte) bool {
 	return false
 }
 
-// matomezu update と plugin install が、変わったフックについて利用者に出す文
+// matomezu update と plugin install が、変わったか増えたフックについて利用者に出す文
 const (
 	// AskText は、代わりに承認してよいかを訊く文（端末のときだけ）
-	AskText = "Codex stops matomezu's hooks after an update until you trust them again. Trust them now for Codex? [Y/n] "
+	AskText = "Codex does not run the matomezu hooks that an update changed or added until you trust them. Trust them now for Codex? [Y/n] "
 	// ForeignText は、Codex が読むプラグインの中身が、入れた包みと違うので承認しなかったこと（%s は包みのフォルダ）
 	ForeignText = "matomezu did not trust its hooks for Codex, because the plugin Codex reads is not the same as the one installed from %s."
 )
