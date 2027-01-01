@@ -102,7 +102,7 @@ func (a *aiApp) takeOut() (string, error) {
 	if !removed {
 		return "", nil
 	}
-	return fmt.Sprintf("matomezu is removed from %s. Close the app and open it again to apply the change.", a.title), nil
+	return fmt.Sprintf("matomezu is removed from %s. If the app is open, close it and open it again to apply the change.", a.title), nil
 }
 
 // afterRemove は、端末のプログラムのプラグインを外したあとにアプリからも消し、利用者に伝える文を返す（消せなければその訳）
