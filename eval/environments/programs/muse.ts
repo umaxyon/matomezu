@@ -1,9 +1,12 @@
-// Muse Code の端末版。WSL・Linux だけ。サインインの代わりに --base-url で偽のモデルにつなぐ
-import { cpSync, writeFileSync } from "node:fs"
+// Muse Code の端末版。サインインの代わりに --base-url で偽のモデルにつなぐ
+import { cpSync } from "node:fs"
 import { join } from "node:path"
+import { entrance } from "../tool/place"
 import { inTerminal } from "./terminal"
 
 const program = () => process.env.EVAL_MUSE ?? Bun.which("muse") ?? "muse"
+// Windows の Muse Code は会話の外からの文を受け取らないので、matomezu run の中で開く
+const opened = () => (process.platform === "win32" ? ["matomezu", "run", "muse"] : [program()])
 let base = ""
 
 export const museTerminal = inTerminal({
@@ -11,7 +14,7 @@ export const museTerminal = inTerminal({
   plugin: "リポジトリの clients/muse の写しを muse plugins install で入れて承認した（npm からの導入は確かめていない）",
   program,
   command: (_, session) =>
-    [program(), ...(session ? ["resume", session] : []), "--provider", "meta", "--base-url", base, "--model", "fake", "--trust-workspace", "--disable-approval"],
+    [...opened(), ...(session ? ["resume", session] : []), "--provider", "meta", "--base-url", base, "--model", "fake", "--trust-workspace", "--disable-approval"],
   ready: screen => /^\s*[❯›⟩>]/m.test(screen) && !/esc to interrupt/i.test(screen),
   quit: "/exit",
   known: [{ asks: "Colors for your terminal's background", label: "Match my terminal" }],
@@ -22,7 +25,7 @@ export const museTerminal = inTerminal({
   prepare: (place, url, run) => {
     base = url
     // matomezu は、PATH の muse で会話に知らせを送る
-    writeFileSync(join(place.bin, "muse"), `#!/bin/sh\nexec '${program()}' "$@"\n`, { mode: 0o755 })
+    entrance(place.bin, "muse", program())
     const plugin = join(place.dir, "plugin")
     cpSync(join(place.repo, "clients/muse"), plugin, { recursive: true })
     const env = { META_API_KEY: "fake" }

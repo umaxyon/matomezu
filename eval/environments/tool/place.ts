@@ -20,8 +20,8 @@ export function makePlace(key: string, binary: string): Place {
   mkdirSync(join(STATE, "runs"), { recursive: true })
   // Windows の短い名前（RUNNER~1 など）のままだと、中を指すかの比べが外れる
   const dir = join(realpathSync.native(join(STATE, "runs")), key)
-  // matomezu run はホームの下にソケットを置く。その名前は、短い OS で 103 字まで
-  if (join(dir, "user/.matomezu/run/1234567.sock").length > 103) throw new Error(`試しの場所が長すぎる。EVAL_ENVIRONMENTS_STATE に短い場所を渡す: ${dir}`)
+  // matomezu run はホームの下にソケットを置く。その名前は、Linux で 107 字、ほかで 103 字まで
+  if (join(dir, "user/.matomezu/run/1234567.sock").length > (process.platform === "linux" ? 107 : 103)) throw new Error(`試しの場所が長すぎる。EVAL_ENVIRONMENTS_STATE に短い場所を渡す: ${dir}`)
   const place: Place = { dir, work: join(dir, "work"), bin: join(dir, "bin"), home: join(dir, ".home"), repo: REPO }
   for (const d of [place.work, place.bin, join(dir, ".cache")]) mkdirSync(d, { recursive: true })
   entrance(place.bin, "matomezu", binary, { MATOMEZU_HOME: place.home })

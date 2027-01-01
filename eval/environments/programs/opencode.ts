@@ -1,14 +1,15 @@
-// OpenCode（v2.6.7 で確かめた）のデスクトップ版と端末版。WSL・Linux だけ
+// OpenCode（v2.6.7 で確かめた）のデスクトップ版（WSL・Linux だけ）と端末版
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
 import { createServer } from "node:net"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { STATE } from "../tool/place"
 import { howToOpen, inWindow, screenOf, shows, typeIn } from "../tool/terminal-window"
-import { baseEnv, type EnvProgram, type Launch, type Model, type Place } from "./program"
+import { baseEnv, type EnvProgram, HOMES, type Launch, type Model, type Place } from "./program"
 
 const DENIED = ["shell", "read", "grep", "glob", "edit", "write", "patch", "webfetch", "websearch", "subagent"]
-const OWN = ["HOME", "MATOMEZU_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"]
+const OWN = [...HOMES, "MATOMEZU_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"]
 
 // 端末版の実行ファイル
 const terminal = () => process.env.EVAL_OPENCODE ?? join(homedir(), ".opencode/bin/opencode")
@@ -37,7 +38,7 @@ function config(model: Model, plugin: string): object {
           },
         }
       : {}),
-    plugins: [`file://${plugin}`],
+    plugins: [pathToFileURL(plugin).href],
     permissions: [
       ...DENIED.map(action => ({ action, resource: "*", effect: "deny" })),
       // 会話のフォルダの上のフォルダ（ふだんのホーム）にある個人のスキルを、モデルに見せない
@@ -61,7 +62,8 @@ const freePort = () =>
 async function prepare(place: Place, model: Model): Promise<Record<string, string>> {
   const xdg = (name: string) => join(place.dir, "xdg", name)
   const conf = join(xdg("config"), "opencode")
-  for (const d of [conf, xdg("state"), xdg("data"), xdg("cache"), join(place.dir, "user")]) mkdirSync(d, { recursive: true })
+  const base = baseEnv(place)
+  for (const d of [conf, xdg("state"), xdg("data"), xdg("cache"), ...HOMES.map(k => base[k] as string)]) mkdirSync(d, { recursive: true })
   const plugin = join(place.dir, "plugin")
   cpSync(join(place.repo, "clients/opencode"), plugin, { recursive: true })
   writeFileSync(join(conf, "opencode.jsonc"), JSON.stringify(config(model, plugin), null, 2))
@@ -69,7 +71,7 @@ async function prepare(place: Place, model: Model): Promise<Record<string, strin
   writeFileSync(join(conf, "AGENTS.md"), "<!-- 環境の確かめ -->\n")
   writeFileSync(join(conf, "service.json"), JSON.stringify({ port: await freePort() }))
   return {
-    ...baseEnv(place),
+    ...base,
     XDG_CONFIG_HOME: xdg("config"),
     XDG_STATE_HOME: xdg("state"),
     XDG_DATA_HOME: xdg("data"),
