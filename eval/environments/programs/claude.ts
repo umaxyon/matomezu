@@ -1,4 +1,4 @@
-// Claude Code の端末版と、Claude デスクトップ版の Code タブ。WSL・Linux だけ。サインインの代わりに、端末版は ANTHROPIC_BASE_URL、デスクトップ版は 3P の設定で偽のモデルにつなぐ
+// Claude Code の端末版と、Claude デスクトップ版の Code タブ（WSL・Linux だけ）。サインインの代わりに、端末版は ANTHROPIC_BASE_URL、デスクトップ版は 3P の設定で偽のモデルにつなぐ
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
