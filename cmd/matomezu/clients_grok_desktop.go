@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -45,7 +46,7 @@ type grokDesktopMCPCmd struct{}
 func (grokDesktopMCPCmd) Run() error {
 	c := mcpCmd{
 		ai:       grokprogram.Title,
-		callArg:  mcp.CallArg{Name: grokdesktop.CallArg, Missing: grokdesktop.CallArgMissing, Shown: true},
+		callArg:  mcp.CallArg{Name: grokdesktop.CallArg, Missing: grokdesktop.CallArgMissing, Shown: true, Written: func(call json.RawMessage) json.RawMessage { return desktopCallMarks().Take(call) }},
 		sessions: true, CallSession: true, AiUi: "desktop",
 		WatchArgs: grokdesktop.WatchArgs,
 	}
@@ -84,7 +85,7 @@ func liveDesktopHooks() grokdesktop.Hooks {
 	ports.RenameSession = grokdesktop.RenameSession
 	return grokdesktop.Hooks{
 		Ports: ports, Held: grokprogram.Held{Dir: grokHeldFolder()},
-		Tools: mcp.ToolNames(), WatchText: desktopWatchText, AppWakes: desktopAppWakes,
+		Calls: desktopCallMarks(), Tools: mcp.ToolNames(), WatchText: desktopWatchText, AppWakes: desktopAppWakes,
 	}
 }
 
@@ -95,6 +96,11 @@ func desktopAppWakes() (since time.Time, wakes bool) {
 		return since, false
 	}
 	return note.Waking(process.Alive)
+}
+
+// desktopCallMarks は、アプリのフックが付け、アプリの MCP が確かめる印の置き場（どちらも grokDesktopDev で同じ常駐を選んだあとに呼ぶ）
+func desktopCallMarks() grokdesktop.CallMarks {
+	return grokdesktop.CallMarks{Dir: heldFolder("grok-call")}
 }
 
 func stdinDesktopInput() grokdesktop.Input { return grokdesktop.ReadInput(stdinHookBytes()) }

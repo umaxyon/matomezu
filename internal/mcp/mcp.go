@@ -351,6 +351,9 @@ func handle(req request, c *conn) (any, *rpcError) {
 		}
 		if c.callArg.Name != "" {
 			p.Arguments, p.Meta = c.callArg.take(p.Arguments)
+			if p.Meta != nil && c.callArg.Written != nil {
+				p.Meta = c.callArg.Written(p.Meta)
+			}
 		}
 		var own string
 		c.sessionID, own, c.model, c.toolUse = fromMeta(p.Meta, c.meta)
@@ -403,6 +406,8 @@ type CallArg struct {
 	Missing string // フックが会話を書き足していないときに AI に返す文
 	// Shown なら、この引数を必須としてツールの入力の形に出す（フックに来るツールの名前だけでは、どの MCP の物か分からない AI のプログラムで、この引数のある呼び出しだけをフックが書き換える）
 	Shown bool
+	// Written は、抜き取った物から、フックが書いたと確かめた物を返す（フックの物でなければ、会話の無い {}）。nil なら確かめない
+	Written func(meta json.RawMessage) json.RawMessage
 }
 
 // take は、引数 args から Name の物を抜き取り、残りの引数と、抜き取った物を返す（付け忘れなら nil、空の {} もそのまま返す）

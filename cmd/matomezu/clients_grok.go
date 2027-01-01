@@ -134,12 +134,15 @@ func liveGrokHooks() grokprogram.Hooks {
 }
 
 // grokHeldFolder は、文を書き留めるフォルダ（作れなければ空）
-func grokHeldFolder() string {
+func grokHeldFolder() string { return heldFolder("grok") }
+
+// heldFolder は、HeldTextPath の name のフォルダ（作れなければ空）
+func heldFolder(name string) string {
 	h, err := openHome()
 	if err != nil {
 		return ""
 	}
-	dir := h.HeldTextPath("grok")
+	dir := h.HeldTextPath(name)
 	if os.MkdirAll(dir, 0o700) != nil {
 		return ""
 	}
