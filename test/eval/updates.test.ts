@@ -131,6 +131,16 @@ test("版だけを見る物と、確かめた版と違う物", async () => {
   expect((await look(target({ known: () => "2" }), undefined, "t1", REPO, good)).known).toBeUndefined()
 })
 
+test("ASCII でない名前も、塊のどこで切れても見つける", () => {
+  const all = Buffer.from("xxCompacting…yy")
+  for (let at = 1; at < all.length; at++) {
+    const s = new Search(["Compacting…"])
+    s.push(all.subarray(0, at))
+    s.push(all.subarray(at))
+    expect([at, ...s.missing]).toEqual([at])
+  }
+})
+
 test("塊の境目にまたがる名前を見つけ、別のファイルとはつなげない", () => {
   const s = new Search(["turn_trigger"])
   s.push(Buffer.from("xxturn_"))

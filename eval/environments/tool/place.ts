@@ -24,7 +24,9 @@ export function makePlace(key: string, binary: string): Place {
   if (join(dir, "user/.matomezu/run/1234567.sock").length > (process.platform === "linux" ? 107 : 103)) throw new Error(`試しの場所が長すぎる。EVAL_ENVIRONMENTS_STATE に短い場所を渡す: ${dir}`)
   const place: Place = { dir, work: join(dir, "work"), bin: join(dir, "bin"), home: join(dir, ".home"), repo: REPO }
   for (const d of [place.work, place.bin, join(dir, ".cache")]) mkdirSync(d, { recursive: true })
-  entrance(place.bin, "matomezu", binary, { MATOMEZU_HOME: place.home })
+  // Windows の Muse Code は、フックと MCP に USERPROFILE を渡さない。無いと matomezu は、ふだんのホームを使う
+  const user = process.platform === "win32" ? { USERPROFILE: join(dir, "user") } : undefined
+  entrance(place.bin, "matomezu", binary, { MATOMEZU_HOME: place.home, ...user })
   return place
 }
 

@@ -35,7 +35,9 @@ export interface Report {
 const REPO = resolve(import.meta.dir, "../../..")
 
 const namesOf = (t: Target) => [...new Set(t.depends.flatMap(d => d.names))]
-const markOf = (t: Target) => Bun.hash(JSON.stringify(namesOf(t))).toString(16)
+// 探し方を変えたら SEARCHED を変える（前の回の結果を引き継がず、取り直す）
+const SEARCHED = "utf8"
+const markOf = (t: Target) => Bun.hash(JSON.stringify([SEARCHED, ...namesOf(t)])).toString(16)
 
 async function download(url: string, to: string): Promise<void> {
   // 途中で止まった取り込みを待ち続けない
