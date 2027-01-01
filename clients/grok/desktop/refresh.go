@@ -219,7 +219,7 @@ func (d Daemon) unansweredTurn(ctx context.Context, session, after, message stri
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), waits.Grace)
 	defer cancel()
 	events, cuts := make(chan daemonEvent), make(chan error)
-	go d.followAgain(ctx, session, after, waits.Interval, events, cuts)
+	following := false
 	look := time.NewTimer(0)
 	defer look.Stop()
 	started := "" // 最後に始まったターン（文の出来事には、ターンの id が無い）
@@ -241,6 +241,11 @@ func (d Daemon) unansweredTurn(ctx context.Context, session, after, message stri
 				if t.Action.UserMessageAction.UserMessage.MessageID == message {
 					return t.TurnID
 				}
+			}
+			// 何も届いていない、止まったままの会話にはつながない（follow の、残っている goal）
+			if now, err := d.sessionSoon(ctx, session, waits); !following && err == nil && (now.Status != sessionIdle || now.LastEventID != after) {
+				following = true
+				go d.followAgain(ctx, session, after, waits.Interval, events, cuts)
 			}
 			look.Reset(waits.Interval)
 		}

@@ -290,6 +290,7 @@ const GROK_DESKTOP: Depends[] = [
       "queuedTurnIds",
       "lastEventId",
       "summaryCompleted",
+      "userMessageAppended",
       "turnSettled",
       "historyRevision",
       "daemon.json",

@@ -75,8 +75,14 @@ func (f *fakeDaemon) serveOn(t *testing.T, listener net.Listener) {
 			f.list(w, r)
 			return
 		}
+		last := "7"
+		f.mu.Lock()
+		if f.replay && len(f.sent) > 0 && len(f.streams) > 0 {
+			last = "20"
+		}
+		f.mu.Unlock()
 		reply(w, map[string]any{"sessions": []any{map[string]any{
-			"sessionId": "C", "title": "previous", "status": f.status, "lastEventId": "7", "requestedModel": map[string]any{"modelId": "grok-4.7", "parameters": []any{"kept as it is"}},
+			"sessionId": "C", "title": "previous", "status": f.status, "lastEventId": last, "requestedModel": map[string]any{"modelId": "grok-4.7", "parameters": []any{"kept as it is"}},
 		}}})
 	})
 	if f.titles != nil {
@@ -345,6 +351,9 @@ func TestClearUnanswered(t *testing.T) {
 			defer f.mu.Unlock()
 			if (len(f.undone) > 0) != c.undone || c.undone && f.undone[0] != "T" {
 				t.Errorf("withdrawn = %v", f.undone)
+			}
+			if c.name == "never in the queue" && len(f.afters) > 0 {
+				t.Errorf("attached to a conversation that did not move: %v", f.afters)
 			}
 			if c.status == http.StatusBadRequest && f.looks > 0 {
 				t.Errorf("looked %d times after a refusal", f.looks)
