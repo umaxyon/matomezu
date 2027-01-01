@@ -275,7 +275,12 @@ type daemonEvent struct {
 		TurnID string `json:"turnId"`
 	} `json:"turnStarted"`
 	Update *struct {
-		SummaryCompleted *summaryCompleted `json:"summaryCompleted"`
+		SummaryCompleted    *summaryCompleted `json:"summaryCompleted"`
+		UserMessageAppended *struct {
+			UserMessage struct {
+				MessageID string `json:"messageId"`
+			} `json:"userMessage"`
+		} `json:"userMessageAppended"`
 	} `json:"interactionUpdate"`
 	TurnSettled *struct {
 		TurnID  string `json:"turnId"`

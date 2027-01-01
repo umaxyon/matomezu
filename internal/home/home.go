@@ -303,7 +303,7 @@ func (h *Home) RestoreLogPath() string {
 	return filepath.Join(h.Dir, "restore.log")
 }
 
-// HeldTextPath は、AI のプログラム ai のフックが、AI に渡せるまで文を書き留めるフォルダ
+// HeldTextPath は、AI のプログラム ai のフックが、AI に渡せるまでの文や、MCP に渡す物を書き留めるフォルダ
 func (h *Home) HeldTextPath(ai string) string {
 	return filepath.Join(h.Dir, ai+"-held")
 }

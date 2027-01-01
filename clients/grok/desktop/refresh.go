@@ -208,27 +208,41 @@ func (d Daemon) Clear(ctx context.Context, session, text string, decoration Turn
 	return err
 }
 
-// unansweredTurn は、送った文 message の答えを受け取れずに err で失敗したとき、並んでいる文のターンの id（見つからなければ空）。
-// daemon が遅れて並べることがあるので、しばらく探す。もう始まっていたか、探し終えたあとで並んだ文は見つからず、失敗と伝えたあとで会話が空になる
-func (d Daemon) unansweredTurn(ctx context.Context, session, message string, err error, waits RefreshWaits) string {
+// unansweredTurn は、送った文 message の答えを受け取れずに err で失敗したとき、その文のターンの id を、並びと、送る前の出来事 after より後の出来事から探す（見つからなければ空）。
+// daemon が遅れて受けることがあるので、しばらく探す。探し終えたあとで受けた文は見つからず、失敗と伝えたあとで会話が空になる
+func (d Daemon) unansweredTurn(ctx context.Context, session, after, message string, err error, waits RefreshWaits) string {
 	var refused *DaemonError
 	if errors.As(err, &refused) && refused.Status < http.StatusInternalServerError {
-		return "" // daemon が断ったので、並ばない
+		return "" // daemon が断ったので、受けていない
 	}
 	waits.Grace /= 3
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), waits.Grace)
 	defer cancel()
+	events, cuts := make(chan daemonEvent), make(chan error)
+	go d.followAgain(ctx, session, after, waits.Interval, events, cuts)
+	look := time.NewTimer(0)
+	defer look.Stop()
+	started := "" // 最後に始まったターン（文の出来事には、ターンの id が無い）
 	for {
-		turns, _ := d.queuedTurns(ctx, session, waits)
-		for _, t := range turns {
-			if t.Action.UserMessageAction.UserMessage.MessageID == message {
-				return t.TurnID
-			}
-		}
 		select {
 		case <-ctx.Done():
 			return ""
-		case <-time.After(waits.Interval):
+		case <-cuts:
+		case e := <-events:
+			if e.TurnStarted != nil {
+				started = e.TurnStarted.TurnID
+			}
+			if e.Update != nil && e.Update.UserMessageAppended != nil && e.Update.UserMessageAppended.UserMessage.MessageID == message {
+				return started
+			}
+		case <-look.C:
+			turns, _ := d.queuedTurns(ctx, session, waits)
+			for _, t := range turns {
+				if t.Action.UserMessageAction.UserMessage.MessageID == message {
+					return t.TurnID
+				}
+			}
+			look.Reset(waits.Interval)
 		}
 	}
 }
@@ -242,7 +256,7 @@ func newMessageID() string {
 }
 
 // ask は、会話 session に action を送り、turn が見る頼みのターンの結果を待つ。before は送る前の会話の様子で、そのあとの出来事を turn に見せる。
-// message は action の文の id（文でなければ空）。送った答えが届かなくても、その文が並んでいれば、届いたときと同じに待つ
+// message は action の文の id（文でなければ空）。送った答えが届かなくても、その文を daemon が受けていれば、届いたときと同じに待つ
 func (d Daemon) ask(ctx context.Context, session string, before daemonSession, message string, action map[string]any, waits RefreshWaits, turn func(id string) askedTurn) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -250,7 +264,7 @@ func (d Daemon) ask(ctx context.Context, session string, before daemonSession, m
 	defer sent()
 	id, err := d.send(send, before, action)
 	if err != nil && message != "" {
-		id = d.unansweredTurn(ctx, session, message, err, waits)
+		id = d.unansweredTurn(ctx, session, before.LastEventID, message, err, waits)
 	}
 	if id == "" {
 		return err

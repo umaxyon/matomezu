@@ -28,6 +28,7 @@ const (
 	startedOther  = `{"eventId":"8","turnStarted":{"turnId":"O"}}`
 	clearedMine   = `{"eventId":"9","conversationState":{},"historyRevision":{"cause":"AGENT_HOST_HISTORY_CHANGE_CAUSE_REWRITE","turnId":"T"}}`
 	clearedOther  = `{"eventId":"9","conversationState":{},"historyRevision":{"cause":"AGENT_HOST_HISTORY_CHANGE_CAUSE_REWRITE","turnId":"O"}}`
+	saidMine      = `{"eventId":"12","interactionUpdate":{"userMessageAppended":{"userMessage":{"messageId":"SENT"}}}}`
 	settledOther  = `{"eventId":"10","turnSettled":{"turnId":"O","outcome":"AGENT_HOST_TURN_OUTCOME_COMPLETED"}}`
 )
 
@@ -45,6 +46,7 @@ type fakeDaemon struct {
 	waiting int                                               // ListQueuedTurns が答える、並んでいるターンの数
 	queued  func(looks int) (turns []map[string]any, ok bool) // ListQueuedTurns の代わりの答え（looks は、送ったあとに見られた回数。ok が偽なら失敗を答える）
 	looks   int
+	replay  bool     // つなぐたびに、初めの流れを頭から流して黙る（SENT は、送った文の id に替える）
 	gone    bool     // 取り下げを頼まれても、もう始まっている
 	stuck   int      // 取り下げの頼みに、はじめに失敗を答える回数
 	undone  []string // 取り下げを頼まれたターン
@@ -151,7 +153,12 @@ func (f *fakeDaemon) serveOn(t *testing.T, listener net.Listener) {
 		f.afters = append(f.afters, body.After)
 		var events []string
 		quiet := len(f.streams) == 0
-		if !quiet {
+		if f.replay && !quiet {
+			events, quiet = slices.Clone(f.streams[0]), true
+			for i := range events {
+				events[i] = strings.ReplaceAll(events[i], "SENT", sentMessage(f.sent))
+			}
+		} else if !quiet {
 			events, f.streams = f.streams[0], f.streams[1:]
 		}
 		f.mu.Unlock()
@@ -174,6 +181,14 @@ func (f *fakeDaemon) serveOn(t *testing.T, listener net.Listener) {
 		server.CloseClientConnections()
 		server.Close()
 	})
+}
+
+// sentMessage は、送った action の並び sent の、初めの文の id（まだ無ければ空）
+func sentMessage(sent []map[string]any) string {
+	if len(sent) == 0 {
+		return ""
+	}
+	return sent[0]["action"].(map[string]any)["userMessageAction"].(map[string]any)["userMessage"].(map[string]any)["messageId"].(string)
 }
 
 var quickWaits = RefreshWaits{Interval: 5 * time.Millisecond, Grace: 300 * time.Millisecond, Most: 2 * time.Second}
@@ -293,12 +308,14 @@ func TestClearUnanswered(t *testing.T) {
 		{name: "another turn starts first", from: 1, streams: [][]string{{startedOther}}, want: ErrOthersMessage.Error(), undone: true},
 		{name: "too late to withdraw, then cleared", from: 1, gone: true, streams: [][]string{{startedOther, clearedMine}}, undone: true},
 		{name: "fails after it was put in the queue", from: 1, status: http.StatusServiceUnavailable, want: late, undone: true},
+		{name: "started at once, without waiting in the queue", streams: [][]string{{clearedMine, startedMine, saidMine}}},
+		{name: "another message started", streams: [][]string{{startedOther, `{"eventId":"9","interactionUpdate":{"userMessageAppended":{"userMessage":{"messageId":"other"}}}}`}}, want: "SendAction"},
 		{name: "never in the queue", want: "SendAction"},
 		{name: "refused", from: 1, status: http.StatusBadRequest, want: "SendAction"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			f := &fakeDaemon{status: sessionIdle, gone: c.gone, streams: c.streams}
+			f := &fakeDaemon{status: sessionIdle, gone: c.gone, streams: c.streams, replay: true}
 			f.refuse = func(w http.ResponseWriter, r *http.Request) {
 				var body map[string]any
 				_ = json.NewDecoder(r.Body).Decode(&body)

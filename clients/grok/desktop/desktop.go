@@ -53,7 +53,7 @@ const claudePartText = "This matomezu plugin was installed for Claude Code, but 
 const CallArg = grokprogram.CallArg
 
 // CallArgMissing は、会話の書き足されていない呼び出しに返す文
-const CallArgMissing = "matomezu cannot tell which conversation this call comes from, because its hook did not run in the Grok Build app. Ask the user to do this: 1. Run `matomezu plugin install grok` in a terminal. 2. Close the Grok Build app and open it again."
+const CallArgMissing = "matomezu cannot tell which conversation this call comes from, because its hook in the Grok Build app did not write it (the hook did not run, or an older matomezu ran it). Ask the user to do this: 1. Run `matomezu plugin install grok` in a terminal. 2. Close the Grok Build app and open it again."
 
 // mcpTool は、フックに来る MCP のツールの名前の頭（どのサーバーの物かは来ない）
 const mcpTool = "MCP:"
