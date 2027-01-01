@@ -24,7 +24,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/npmreg"
 )
 
-// updateCmd の隠しの引数（NoWait のほか）は、リリース済みの古い版（placedArgs）と install.ps1 が呼ぶ。消さず、意味も変えず、必ず要る引数を足さない
+// updateCmd の隠しの引数は、リリース済みの古い版（placedArgs）と install.ps1 が呼ぶ。消さず、意味も変えず、必ず要る引数を足さない
 type updateCmd struct {
 	NoWait     bool   `help:"Install the newest version now, this one time, even if your npm, pnpm or bun settings make new versions wait."`
 	Placed     bool   `hidden:"" help:"The new matomezu is already installed (by the matomezu update of the version before, or install.ps1): only update the plugins and the server."`
@@ -91,8 +91,8 @@ type updater struct {
 	// runNoInput は、端末の入力を渡さずに流す（pnpm は、入力があると、待ちの中の版を利用者の設定に書き足して入れるかを聞く）
 	runNoInput func(name string, args ...string) error
 	output     func(name string, args ...string) (string, error)
-	// ask は、端末に何も出さずに道具に聞く（時間を限る）。失敗したときの誤りに、道具の出した文が入る
-	ask func(name string, args ...string) (string, error)
+	// ask は、フォルダ dir（空なら今のフォルダ）で、端末に何も出さずに道具に聞く（時間を限る）。失敗したときの誤りに、道具の出した文が入る
+	ask func(dir, name string, args ...string) (string, error)
 	// pluginInstalled は、AI のプログラム ai（claude・codex）に matomezu のプラグインが入っているか
 	pluginInstalled func(ai, executable string) bool
 	// installedWithoutProgram は、AI のプログラムのコマンドが無くても、部品が入っていると分かるか（デスクトップアプリに別に入れる部品か、ファイルで置いた部品）
@@ -107,6 +107,7 @@ type updater struct {
 	forgetPaneKeys func()
 	// updateApp は、install.ps1 で入れた本体を、版 from より新しい版があれば置き直す
 	updateApp func(from string) error
+	now       func() time.Time
 	// newest は、npm の設定のレジストリに聞いた一番新しい版
 	newest func() (string, error)
 	// modules は、本体のパッケージがある node_modules のフォルダ（npm で入れた物でなければ使わない）
@@ -144,6 +145,7 @@ func (c *updateCmd) Run() error {
 			return strings.TrimSpace(string(b)), err
 		},
 		ask: askTool,
+		now: time.Now,
 		pluginInstalled: func(ai, executable string) bool {
 			p, err := aiPluginFor(ai)
 			if err != nil {
@@ -181,10 +183,11 @@ func (c *updateCmd) Run() error {
 // askLimit は、道具に聞くのを待つ長さ（pnpm は、つながらないと 1 分より長くやり直す）
 const askLimit = 60 * time.Second
 
-func askTool(name string, args ...string) (string, error) {
+func askTool(dir, name string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), askLimit)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Dir = dir
 	// 道具の入口（npm.cmd など）だけが止まり、その子が出力を掴んだままでも、待ち続けない
 	cmd.WaitDelay = time.Second
 	var told strings.Builder
@@ -343,11 +346,12 @@ func (u updater) toolsNewest(in installer) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		return u.ask("pnpm", append([]string{"-C", dir, "view"}, want...)...)
+		// pnpm 11 からは view に -g が無く、pnpm 10 までは -C を npm にそのまま渡して失敗する
+		return u.ask(dir, "pnpm", append([]string{"view"}, want...)...)
 	case "bun":
-		return u.ask("bun", append([]string{"pm", "view", "-g"}, want...)...)
+		return u.ask("", "bun", append([]string{"pm", "view", "-g"}, want...)...)
 	}
-	return u.ask("npm", append([]string{"view", "-g"}, want...)...)
+	return u.ask("", "npm", append([]string{"view", "-g"}, want...)...)
 }
 
 // waitFlags は、版を入れるコマンドに付ける、待ち時間の指定。noWait なら、この 1 回だけ待たない。
@@ -364,8 +368,8 @@ func (u updater) waitFlags(in installer, noWait bool) []string {
 	case in.tool == "bun":
 		return []string{"--minimum-release-age=0"}
 	}
-	// min-release-age を知らない npm もあり、知る npm でも before は min-release-age に勝つ。時計のずれに掛からないよう、明日の日付にする
-	return []string{"--before=" + time.Now().AddDate(0, 0, 1).Format(time.DateOnly)}
+	// min-release-age を知らない npm もあり、知る npm でも before は min-release-age に勝つ。時計のずれに掛からないよう、明日の日付にする（npm は日付だけを UTC の 0 時と読む）
+	return []string{"--before=" + u.now().UTC().AddDate(0, 0, 1).Format(time.DateOnly)}
 }
 
 // pnpmGlobalDir は、pnpm がグローバルに入れるフォルダ
@@ -423,7 +427,7 @@ func (u updater) executableRefused(in installer, want string) error {
 	pkg := executablePackage(runtime.GOOS, runtime.GOARCH) + "@" + want
 	switch in.tool {
 	case "bun":
-		_, err := u.ask("bun", "add", "-g", "--dry-run", pkg)
+		_, err := u.ask("", "bun", "add", "-g", "--dry-run", pkg)
 		return err
 	case "npm":
 		// -g を付けると、Volta が受けて本当に入れようとする。空のフォルダに入れる形で試す
@@ -432,7 +436,7 @@ func (u updater) executableRefused(in installer, want string) error {
 			return err
 		}
 		defer os.RemoveAll(dir)
-		_, err = u.ask("npm", "install", "--dry-run", "--no-audit", "--no-fund", "--prefix", dir, pkg)
+		_, err = u.ask("", "npm", "install", "--dry-run", "--no-audit", "--no-fund", "--prefix", dir, pkg)
 		return err
 	}
 	return nil
@@ -461,7 +465,6 @@ func (u updater) install(in installer, from string, noWait bool) error {
 	}
 	args := append(append([]string{in.tool, verb, "-g"}, flags...), "matomezu@"+newest)
 	cmd := strings.Join(args, " ")
-	fmt.Fprintf(u.out, "Updating matomezu with %s: %s\n", in.name, cmd)
 	// 待ちを外して入れるなら、待ちのせいで失敗する事は無い
 	waits := !noWait && !slices.Contains(flags, "--config.minimum-release-age=0")
 	if waits {
@@ -469,6 +472,7 @@ func (u updater) install(in installer, from string, noWait bool) error {
 			return fmt.Errorf("%w%s", err, u.stillWaiting(in, from, newest))
 		}
 	}
+	fmt.Fprintf(u.out, "Updating matomezu with %s: %s\n", in.name, cmd)
 	run := u.run
 	if in.tool == "pnpm" {
 		run = u.runNoInput
@@ -490,7 +494,7 @@ func (u updater) stillWaiting(in installer, from, newest string) string {
 	if err != nil {
 		return ""
 	}
-	if v, err := u.ask(self, "version"); err != nil || v != from {
+	if v, err := u.ask("", self, "version"); err != nil || v != from {
 		return ""
 	}
 	me := typedName("matomezu")

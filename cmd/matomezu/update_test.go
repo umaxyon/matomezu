@@ -66,7 +66,7 @@ func fakeUpdater(found map[string]bool, plugins map[string]bool, opencode bool) 
 			return "2.0.0", nil
 		},
 		// 道具に最新を聞けば 2.0.0、入っている本体に版を聞けば 1.0.0 と答え、試しに入れるのは通る
-		ask: func(_ string, args ...string) (string, error) {
+		ask: func(_, _ string, args ...string) (string, error) {
 			switch args[len(args)-1] {
 			case "dist-tags.latest":
 				return "2.0.0", nil
@@ -85,6 +85,8 @@ func fakeUpdater(found map[string]bool, plugins map[string]bool, opencode bool) 
 		tellHooks:      func(aiClient, string) {},
 		forgetPaneKeys: func() { ran = append(ran, "forget the pane keys") },
 		newest:         func() (string, error) { return "2.0.0", nil },
+		// UTC ではもう 1 月 2 日
+		now: func() time.Time { return time.Date(2027, 1, 1, 17, 0, 0, 0, time.FixedZone("", -8*60*60)) },
 	}
 	return u, &ran, out
 }
@@ -368,8 +370,8 @@ func TestUpdateNeverInstallsAnOlderVersion(t *testing.T) {
 	const rest = "/bin/matomezu update --placed --from=1.0.0"
 	noNetwork := errors.New("no network")
 	installs := map[string][2]string{ // 入っているフォルダ → 入れるコマンドと、待たずに入れるコマンド（版の前まで）
-		"/usr/lib/node_modules/matomezu":                                          {"npm install -g ", "npm install -g --before=" + time.Now().AddDate(0, 0, 1).Format(time.DateOnly) + " "},
-		"/home/me/.volta/tools/image/packages/matomezu/lib/node_modules/matomezu": {"npm install -g ", "npm install -g --before=" + time.Now().AddDate(0, 0, 1).Format(time.DateOnly) + " "},
+		"/usr/lib/node_modules/matomezu":                                          {"npm install -g ", "npm install -g --before=2027-01-03 "},
+		"/home/me/.volta/tools/image/packages/matomezu/lib/node_modules/matomezu": {"npm install -g ", "npm install -g --before=2027-01-03 "},
 		"/home/me/.bun/install/global/node_modules/matomezu":                      {"bun add -g ", "bun add -g --minimum-release-age=0 "},
 		"/home/me/.local/share/pnpm/global/5/node_modules/matomezu":               {"no input: pnpm add -g --config.minimum-release-age-strict=true ", "no input: pnpm add -g --config.minimum-release-age=0 "},
 	}
@@ -398,7 +400,7 @@ func TestUpdateNeverInstallsAnOlderVersion(t *testing.T) {
 			t.Run(in.name+": "+c.name, func(t *testing.T) {
 				u, ran, _ := fakeUpdater(map[string]bool{"matomezu": true}, nil, false)
 				u.output = func(string, ...string) (string, error) { return "/global", nil }
-				u.ask = func(_ string, args ...string) (string, error) {
+				u.ask = func(_, _ string, args ...string) (string, error) {
 					if slices.Contains(args, "dist-tags.latest") {
 						return c.told, c.toldErr
 					}
@@ -447,7 +449,7 @@ func TestUpdateTellsTheWaitWhenTheToolRefuses(t *testing.T) {
 			u, ran, _ := fakeUpdater(map[string]bool{"matomezu": true}, nil, false)
 			u.output = func(string, ...string) (string, error) { return "/global", nil }
 			ask := u.ask
-			u.ask = func(name string, args ...string) (string, error) {
+			u.ask = func(dir, name string, args ...string) (string, error) {
 				switch {
 				case slices.Contains(args, "--dry-run"):
 					if want := executablePackage(runtime.GOOS, runtime.GOARCH) + "@2.0.0"; args[len(args)-1] != want {
@@ -457,7 +459,7 @@ func TestUpdateTellsTheWaitWhenTheToolRefuses(t *testing.T) {
 				case args[0] == "version":
 					return c.installed, nil
 				}
-				return ask(name, args...)
+				return ask(dir, name, args...)
 			}
 			fail := func(name string, args ...string) error {
 				*ran = append(*ran, name)
@@ -510,7 +512,7 @@ func TestTheRestFailsWhenTheInstallerLeftAnOlderVersion(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			u, ran, out := fakeUpdater(map[string]bool{"matomezu": true}, nil, false)
 			u.newest = func() (string, error) { return "2.0.0", c.err }
-			u.ask = func(string, ...string) (string, error) { return "", errors.New("the tool does not answer") }
+			u.ask = func(string, string, ...string) (string, error) { return "", errors.New("the tool does not answer") }
 			got := ""
 			if err := u.finish(c.in, c.from, c.to); err != nil {
 				got = err.Error()
